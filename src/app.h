@@ -355,6 +355,7 @@ struct App {
     // F12: ultima anteprima (lettura e decodifica sul thread, texture sul thread UI), primo caricamento di WIC
     const wchar_t* prevKind = nullptr;
     double prevReadMs = 0, prevDecodeMs = 0, prevTexMs = 0;
+    double prevLayoutMs = -1;               // impaginazione del Markdown letto (UI); -1: nessuna ancora
     double prevPaneMs = 0, prevPaneMax = 0; // F12: disegno della lista dell'anteprima (UI, per frame)
     // F12: aggiornamento automatico dell'anteprima di una cartella, come quello della lista
     int prevNotifyCount = 0, prevRefreshCount = 0;

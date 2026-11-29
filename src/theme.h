@@ -61,7 +61,8 @@
     X(C_SYN_KEY,        rgba(0x9c, 0xdc, 0xfe),            rgba(0x04, 0x51, 0xa5))         /* chiave di un oggetto */ \
     X(C_SYN_STRING,     rgba(0xce, 0x91, 0x78),            rgba(0xa3, 0x15, 0x15))         /* stringa */ \
     X(C_SYN_NUMBER,     rgba(0xb5, 0xce, 0xa8),            rgba(0x09, 0x86, 0x58))         /* numero */ \
-    X(C_SYN_LITERAL,    rgba(0x56, 0x9c, 0xd6),            rgba(0x00, 0x00, 0xff))         /* true, false, null */
+    X(C_SYN_LITERAL,    rgba(0x56, 0x9c, 0xd6),            rgba(0x00, 0x00, 0xff))         /* true, false, null */ \
+    X(C_CODE,           rgba(0x23, 0x24, 0x27),            rgba(0xee, 0xee, 0xee))         /* fondo del codice nel Markdown letto (scuro come C_BAR; chiaro più scuro di F5F5F5, che sul bianco non si vedeva) */
 
 #define X(name, dark, light) static uint32_t name = dark;
 ZF_COLORS(X)
@@ -163,6 +164,10 @@ constexpr int PREVIEW_TAB = 4; // tabulazione nel testo dell'anteprima, in spazi
 // Nodi richiudibili nell'anteprima formattata: quadratino con + o − in una colonna a sinistra del
 // testo, larga NODE_BOX + GAP_M; segno a GAP_XS dal bordo del quadratino
 constexpr float NODE_BOX = 9;
+// Markdown letto nell'anteprima (DESIGN.md §7): titoli di livello 1 e 2 in multipli del testo; rientro
+// di un livello di elenco o di citazione, che è anche la colonna del segno di una voce
+constexpr float MD_H1 = 1.5f, MD_H2 = 1.25f;
+constexpr float MD_INDENT = 24;
 // Vista a icone: lato del riquadro delle miniature per ogni livello di zoom, da 20% a 100% (Ctrl+rotellina;
 // Ctrl+Shift+4/5/6 portano a 40, 70 e 100%: ZOOM_SMALL, ZOOM_MEDIUM, ZOOM_LARGE in app.h); icona
 // dei file senza miniatura in frazione del riquadro; righe del nome sotto la miniatura

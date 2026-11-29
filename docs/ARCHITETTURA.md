@@ -703,7 +703,7 @@ Mostra la voce sotto il cursore e la segue mentre ci si muove con le frecce.
     75,0 MB prima e 74,6 dopo, working set 64,5 e 63,0 (rumore); oggetti GDI 64 (picco 76) e
     USER 29 (picco 33) in tutte e due. Stima, non misurata: per quel file circa 0,23 MB tra
     intervalli e nodi.
-  - *Markdown (`pvMd`, prompt 004; il disegno nei prompt dopo):* per le estensioni di `kMdExt`
+  - *Markdown (`pvMd`, prompt 004; il disegno nel 005):* per le estensioni di `kMdExt`
     (`.md`, `.markdown`, tolte da `kTextExt`). Non usa `syn` e `nodes`: scrive `PvRes::md`, i
     blocchi in ordine (`MdBlock`: tipo, livello del titolo, livello di elenco e di citazione,
     spazio sopra, segno della voce), e `PvRes::mdRuns`, i pezzi di testo visibile di ogni
@@ -726,8 +726,23 @@ Mostra la voce sotto il cursore e la segue mentre ci si muove con le frecce.
     macchina `pvJson` 0,56 ms e `pvXml` 0,73 sui loro 252 KB. Più caro perché passa il testo più
     volte (0,74 ms i blocchi, il resto gli stili e i pezzi). Exe di prova (MSVC) da 1 267 200 a
     1 295 872 byte (+28 KB, 2,3%). Stima, non misurata: circa 0,4 MB tra blocchi (24 byte l'uno)
-    e pezzi (12 byte) per il file da 252 KB. Finché il disegno non c'è, un `.md` paga il
-    tokenizer senza mostrarlo (scelto con Zyruel: il disegno è il prompt dopo).
+    e pezzi (12 byte) per il file da 252 KB.
+  - *Markdown, disegno (`drawPvMd`, prompt 005):* `mdLayout` impagina sul thread UI tutto il
+    documento in righe visive (`MdLine`: y, altezza, linea di base) fatte di pezzi (`MdPiece`: un
+    tratto di `MdRun` con la x e il carattere), più un `MdBox` per blocco (righe, rientro, alto e
+    basso). A capo sulle parole col carattere di ogni pezzo (`MS_SOFT` è uno spazio, `MS_HARD` va a
+    capo); si rifà solo quando cambiano contenuto, larghezza o caratteri (`F.fontGen`). Il disegno
+    cerca la prima riga visibile con una ricerca binaria e ritaglia il corpo (`clipBegin`). Lo
+    scorrimento è in pixel (`PV.mdY`, `mdScroll`). I caratteri del Markdown (`FS`, `SF_*` in
+    `text.cpp`: Semibold, corsivo, Semibold corsivo, titoli 1 e 2) si creano al primo uso e si
+    liberano con `styleReset` quando l'anteprima passa ad altro; nell'atlante ogni glifo è alto
+    quanto il suo carattere (`glyphRaster` con l'altezza), così i titoli non ingrandiscono gli
+    altri. La selezione è spenta sul Markdown fino al prompt 006.
+  - *Misurato, disegno del Markdown* (prompt 005, build MSVC di prova, monitor a 175%,
+    `md_252k.md` di `prove\formattata-prova.py`): impaginazione 1,31 ms; preparazione del frame
+    scorrendo 0,15–0,16 ms (peggiore 0,29–0,36), come il testo semplice; oggetti GDI 69 (picco 76–77)
+    con il `.md` aperto, 64 dopo su un altro file (i caratteri si liberano); atlante dei glifi
+    svuotato 0 volte (riga nuova in F12, con l'impaginazione).
 - **Cartelle:** il contenuto ordinato come la lista, al massimo `kPvDirMax` (5000) voci o 300 ms
   di lettura. Il `Listing` letto passa alla **lista dell'anteprima** (`PV.pane`, un `ListPane`),
   che è una seconda lista vera (sotto).

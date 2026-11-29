@@ -20,6 +20,18 @@ aveva portato **Questo PC** nella barra laterale, **connetti e disconnetti unit�
 0000); la 0.19 la **vista a griglia** e **annulla e ripeti**. Le prove delle sezioni 000 e 00
 restano da fare. Se qualcosa non va, la 0.20 è in `build\z-f-0.20.exe`.
 
+## 00000000000000000000000000000000000000000000000000000000000000000. Markdown letto nell'anteprima (z-f-dev, novembre 2026)
+
+Provati da Claude il 29/11/2026: `md_tutto.md` nei due temi al 175%, misure su `md_252k.md`.
+Restano:
+
+- tema chiaro: il fondo del codice ora è `#EEEEEE` (prima `#F5F5F5`, che non si vedeva): si vede
+  bene, senza pesare?
+- allargare e stringere il pannello con un `.md` aperto: il testo va a capo di nuovo, niente scatti
+  (l'impaginazione è 1,3 ms sul file da 252 KB);
+- con il monitor al 100% e con un altro carattere scelto nelle opzioni: titoli e codice allineati
+  sulla linea di base.
+
 ## 0000000000000000000000000000000000000000000000000000000000000000. XML formattato nell'anteprima (z-f-dev, novembre 2026)
 
 Prompt 003. MSVC senza avvisi; zig non provato (sezione sotto). Il tokenizer provato da Claude il

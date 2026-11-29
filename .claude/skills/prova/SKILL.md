@@ -147,7 +147,9 @@ può (con il controllo dello schermo); altrimenti gli si chiede uno screenshot. 
     separata.
 - **Non scrivere nel registro** al posto di Zyruel: l'interruttore "[z]f al posto di
   Explorer" lo usa lui (anche questo lo ferma `.claude/hooks/regole.sh`).
-- **Il permesso (`request_access`):** prima si avvia la finestra di prova (`prove\dev.bat`), poi
+- **Il permesso (`request_access`):** la richiesta compare solo sul PC; se Zyruel non è lì viene
+  rifiutata da sola, anche se in chat ha detto di sì (prompt 005): si chiede prima se è al PC.
+  Prima si avvia la finestra di prova (`prove\dev.bat`), poi
   si chiede, in una sola richiesta, `["z-f-dev.exe", "File Explorer"]`:
   - `"z-f-dev.exe"` o il percorso completo dell'exe. `"z-f-dev"` e `"[z]f"` non sono
     riconosciuti, e nemmeno l'exe se non è in esecuzione (39 richieste fallite nelle sessioni

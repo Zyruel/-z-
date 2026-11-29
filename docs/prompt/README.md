@@ -6,7 +6,6 @@
 
 | Prompt | Stato | Dopo | In parallelo con |
 | --- | --- | --- | --- |
-| [005 · Markdown letto: disegno](005-markdown-disegno.md) | in corso · ramo claude/project-thread-bm5lwf | — | — |
 | [006 · Markdown letto: selezione e misure](006-markdown-selezione.md) | pronto | 005 | — |
 
 Il prossimo passo si sceglie con Zyruel da `docs/idee.md` e diventa un prompt qui.

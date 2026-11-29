@@ -46,6 +46,14 @@ versione sono nelle sezioni di `prove\da-verificare.md`; i dettagli tecnici in
   `.vcxproj`, `.vbproj`, `.fsproj`, `.props`, `.targets`, `.filters`) e `.resx`, `.nuspec`,
   `.natvis`, `.xsd`, `.xsl`, `.xslt`, `.plist`, `.xlf`. Come per il JSON, un file sbagliato o
   troppo grande si colora fin dove si capisce, e l'interruttore è lo stesso.
+- **Markdown letto nell'anteprima:** i file `.md` e `.markdown` si vedono come un documento e non
+  come testo coi segni: titoli più grandi, grassetto, corsivo, barrato, link nel colore d'accento,
+  elenchi coi pallini e i numeri, citazioni con la barra a sinistra, codice su un fondo suo, linee;
+  le righe di un paragrafo vanno a capo alla larghezza del pannello. Tabelle e intestazione YAML
+  restano come nel file. Scorre con la rotellina; la selezione del testo arriverà dopo.
+  L'interruttore è lo stesso, "Anteprima formattata".
+- **Pannello F12:** anche il tempo dell'impaginazione del Markdown e quante volte l'atlante dei
+  glifi si è riempito.
 
 ## 1.0.0-beta.9 (novembre 2026)
 

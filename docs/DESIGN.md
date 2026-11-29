@@ -625,7 +625,7 @@ doppione.
     sotto; le tabelle in un prompt a parte; le strade non prese in `idee.md`. È la seconda eccezione
     alla sezione 4, dopo il carattere a spaziatura fissa: un documento letto ha titoli più grandi
     e grassetto, perché sono contenuto del file e non interfaccia. `MD_H1`, `MD_H2`, `MD_INDENT` e
-    `C_CODE` entrano in `theme.h` con il disegno (il prompt dopo il tokenizer `pvMd`).
+    `C_CODE` sono in `theme.h` (prompt 005).
     - **caratteri**: il testo nel carattere dell'interfaccia (Segoe UI, o quello scelto), alla sua
       dimensione, `C_TEXT`; il grassetto (`**`, `__`) e i titoli in Semibold, come i titoli di
       Windows 11; il corsivo (`*`, `_`) in corsivo; grassetto e corsivo insieme in Semibold
@@ -648,7 +648,8 @@ doppione.
       il testo a `GAP_L` dalla barra, in `C_DIM`. Una citazione dentro una citazione rientra di
       nuovo;
     - **codice**: in linea (`` `x` ``) nel carattere dell'anteprima su un fondo `C_CODE` (nuovo:
-      scuro come `C_BAR`, chiaro `#F5F5F5`) con angoli `R_S` e `GAP_XS` di margine a sinistra e a
+      scuro come `C_BAR`, chiaro `#EEEEEE`: `#F5F5F5`, scelto prima, sul bianco non si vedeva; cambiato
+      su richiesta di Zyruel il 29/11/2026) con angoli `R_S` e `GAP_XS` di margine a sinistra e a
       destra; un blocco (` ``` ` o rientro di 4 spazi) su un fondo `C_CODE` largo tutto il
       pannello, angoli `R_S`, `GAP_M` di margine dentro, a capo sulle parole come il testo di
       oggi, senza colori della sintassi. Le tabelle e l'intestazione YAML in cima (`---`) si

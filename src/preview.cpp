@@ -1664,6 +1664,13 @@ struct PvItem {
     int icon = ICON_EXT;         // iconSource: un percorso di rete ha l'icona di cartella
 };
 
+// Impaginazione del Markdown letto (mdLayout), sul thread UI: righe visive di altezze diverse, ognuna coi
+// suoi pezzi (un pezzo di MdRun che sta in una riga). Le x dal bordo sinistro del testo, le y dall'inizio
+// del documento
+struct MdPiece { uint32_t s, e; float x, w; uint16_t st; int8_t font; }; // font: TF_UI, TF_MONO o SF_*
+struct MdLine { float y, h, base; uint32_t p0, p1; uint32_t block; };     // base: la linea di base, dall'alto della riga
+struct MdBox { uint32_t l0, l1; float left, top, bot; };                 // le righe di un blocco, il rientro, da dove a dove
+
 struct Preview {
     // Voce sotto il cursore: a ogni frame si confrontano cartella e indice (economico); solo se
     // cambiano si guarda la voce vera (percorso, data, dimensione)
@@ -1697,6 +1704,14 @@ struct Preview {
     // mouse (quadratino o "… N voci"), -1 nessuno
     std::vector<int> closed;
     int nodeHover = -1;
+    // Markdown letto: l'impaginazione per la larghezza mdW, i caratteri di fontGen e il contenuto mdRes;
+    // scorrimento in pixel (mdY, dall'inizio del documento, alto mdH)
+    std::vector<MdPiece> mdP;
+    std::vector<MdLine> mdL;
+    std::vector<MdBox> mdB;
+    const PvRes* mdRes = nullptr;
+    float mdW = -1, mdH = 0, mdY = 0, mdView = 0;
+    int mdGen = -1;
     // Una cartella è una lista come quella principale (ListPane: voci, selezione, vista), che si
     // scambia con App nei PaneScope per disegnarla e agirci. Possiede il Listing (preso da PvRes).
     ListPane pane;
@@ -1787,6 +1802,14 @@ static void pvSetResult(PvRes* o) {
     delete PV.res;
     PV.res = o;
     pvClosedRebuild();
+    // L'impaginazione del Markdown è del contenuto di prima; i suoi caratteri servono solo a un Markdown
+    PV.mdRes = nullptr;
+    if (!o || o->md.empty()) {
+        std::vector<MdPiece>().swap(PV.mdP);
+        std::vector<MdLine>().swap(PV.mdL);
+        std::vector<MdBox>().swap(PV.mdB);
+        styleReset();
+    }
     double t0 = nowMs();
     previewUpload();
     if (o && !o->px.empty()) A.prevTexMs = nowMs() - t0;
@@ -1971,6 +1994,7 @@ static void pvClear() {
     pvSetResult(nullptr);
     pvPaneClear();
     PV.top = PV.topSub = 0;
+    PV.mdY = 0;
     pvSelClear();
 }
 
@@ -2020,7 +2044,7 @@ static void onPreviewResult(PvRes* o) {
     PV.running--;
     if (o->gen != PV.gen || !PV.want) { delete o; pvPump(); return; } // superato
     bool same = PV.shown.path == PV.item.path;
-    if (!same) PV.top = PV.topSub = 0; // stessa voce (un log che cresce): si resta dove si era
+    if (!same) { PV.top = PV.topSub = 0; PV.mdY = 0; } // stessa voce (un log che cresce): si resta dove si era
     // Lo stesso testo riletto tiene selezione e tastiera (il file è cresciuto: l'inizio è quello di
     // prima); un'altra voce, o un altro contenuto, le perde
     bool sameText = same && o->kind == PV_TEXT && PV.res && PV.res->kind == PV_TEXT;
@@ -2386,6 +2410,11 @@ static void pvSelectLine(int i) {
     PV.selAnchor = a;
     PV.selCaret = b;
 }
+// Il Markdown letto scorre in pixel (le righe hanno altezze diverse); il fondo non sale oltre la vista
+static void mdScroll(float dy) {
+    PV.mdY = floorf(std::max(0.0f, std::min(PV.mdY + dy, PV.mdH - PV.mdView)));
+}
+
 static bool previewWheel(int x, int y, float lines) {
     if (!inPreview(x, y)) return false;
     if (!PV.res) return true;
@@ -2398,7 +2427,8 @@ static bool previewWheel(int x, int y, float lines) {
     int d = (int)PV.wheelAcc;
     PV.wheelAcc -= (float)d;
     if (!d) return true;
-    if (PV.res->kind == PV_TEXT && pvLineCount() > 0 && PV.wrapW > 0) pvTextScroll(d);
+    if (PV.res->kind == PV_TEXT && !PV.res->md.empty()) mdScroll(d * ((float)F.lineH + px(ui::LINE_GAP))); // righe di testo normale
+    else if (PV.res->kind == PV_TEXT && pvLineCount() > 0 && PV.wrapW > 0) pvTextScroll(d);
     A.dirty = true;
     return true;
 }
@@ -2621,13 +2651,9 @@ static void pvDrawNodeBox(float x, float y, float lh, bool closed, bool hot) {
     if (closed) rect(bx + m, by + 1 + in, 1, b - 2 - 2 * in, sign);
 }
 
-static void drawPvText(const PvGeom& g) {
+// Banda in fondo di un testo (anche il Markdown letto): codifica, righe e dimensione, o la parte letta
+static void pvTextFoot(const PvGeom& g) {
     const PvRes& o = *PV.res;
-    monoEnsure();
-    float lh = pvLineH(), tx = pvTextX(g);
-    int rows = std::max(1, (int)((g.bodyBot - g.bodyTop) / lh));
-    PV.visRows = rows;
-    PV.wrapW = g.x1 - tx;
     std::wstring foot = o.enc;
     wchar_t b[64], lim[32];
     fmtSize(o.fileSize, b);
@@ -2635,6 +2661,16 @@ static void drawPvText(const PvGeom& g) {
     if (o.truncated) foot += L" \x00B7 primi " + std::wstring(lim) + L" di " + b;
     else if (!o.text.empty()) foot += L" \x00B7 " + withThousands((uint64_t)o.lineCount) + (o.lineCount == 1 ? L" riga" : L" righe") + L" \x00B7 " + b;
     pvBarData(g, pvBar(g, IC_TEXT, L"Testo", true), foot);
+}
+
+static void drawPvText(const PvGeom& g) {
+    const PvRes& o = *PV.res;
+    monoEnsure();
+    float lh = pvLineH(), tx = pvTextX(g);
+    int rows = std::max(1, (int)((g.bodyBot - g.bodyTop) / lh));
+    PV.visRows = rows;
+    PV.wrapW = g.x1 - tx;
+    pvTextFoot(g);
     if (o.text.empty() && pvLineCount() <= 1) { pvNote(g, L"File vuoto"); return; }
     int n = pvLineCount();
     PV.top = pvShownLine(std::max(0, std::min(PV.top, n - 1)));
@@ -2687,6 +2723,216 @@ static void drawPvText(const PvGeom& g) {
     // La barra conta le righe che si vedono: senza quelle dei nodi chiusi
     int hidden = pvHiddenBefore(n);
     drawPanelScroll(A.prevX + A.prevW, g.bodyTop, rows * lh, PV.top - pvHiddenBefore(PV.top), std::max(1, whole), n - hidden, 1);
+}
+
+// --- Markdown letto (DESIGN.md §7) ---
+// Il carattere di un pezzo: codice e blocchi come nel file in quello dell'anteprima, i titoli nei loro
+static int mdFontOf(const MdBlock& b, uint16_t st) {
+    if (b.kind == MD_CODE || b.kind == MD_RAW || b.kind == MD_HTML || (st & MS_CODE)) return TF_MONO;
+    if (b.kind == MD_HEAD) return b.level == 1 ? SF_H1 : b.level == 2 ? SF_H2 : SF_BOLD;
+    bool bo = (st & MS_BOLD) != 0, it = (st & MS_ITALIC) != 0;
+    return bo && it ? SF_BOLD_ITALIC : bo ? SF_BOLD : it ? SF_ITALIC : TF_UI;
+}
+// Codice in linea: GAP_XS di fondo a sinistra e a destra (un blocco di codice ha il suo margine)
+static bool mdInlineCode(const MdBlock& b, uint16_t st) { return (st & MS_CODE) && b.kind != MD_CODE; }
+// Il testo di un blocco: rientro delle citazioni (barra e spazio) e degli elenchi; il codice ha GAP_M dentro
+static float mdLeft(const MdBlock& b) { return b.quote * (px(ui::EDGE) + px(ui::GAP_L)) + b.list * px(ui::MD_INDENT); }
+static float mdPad(const MdBlock& b) { return b.kind == MD_CODE ? px(ui::GAP_M) : 0.0f; }
+// Avanzamento di un carattere; x dall'inizio della riga, per le tabulazioni del carattere dell'anteprima
+static float mdAdv(int f, uint32_t cp, float x) { return f == TF_MONO ? monoAdv(cp, x) : (float)fontGlyph(f, cp).adv; }
+
+// Impagina tutto il documento alla larghezza W: a capo sulle parole col carattere di ogni pezzo (un
+// MS_SOFT è uno spazio dopo cui si può andare a capo, un MS_HARD va a capo); una parola più larga della
+// riga si spezza dove non ci sta più. Gli spazi alla fine della riga possono uscire dal margine
+static void mdLayout(float W) {
+    double t0 = nowMs();
+    const PvRes& o = *PV.res;
+    const wchar_t* t = o.text.c_str();
+    std::vector<MdPiece>& P = PV.mdP;
+    std::vector<MdLine>& Ls = PV.mdL;
+    P.clear();
+    Ls.clear();
+    PV.mdB.assign(o.md.size(), MdBox{});
+    float y = 0, gapIn = px(ui::LINE_GAP), xs = px(ui::GAP_XS);
+    for (size_t bi = 0; bi < o.md.size(); bi++) {
+        const MdBlock& b = o.md[bi];
+        MdBox& box = PV.mdB[bi];
+        if (bi && b.gap) y += b.gap == 2 ? px(ui::GAP_L) : px(ui::GAP_M);
+        box.left = mdLeft(b);
+        box.top = y;
+        float pad = mdPad(b), l = box.left + pad, r = std::max(l + 1, W - pad);
+        y += pad;
+        box.l0 = (uint32_t)Ls.size();
+        int f0 = mdFontOf(b, 0);
+        size_t p0 = P.size();
+        float x = l;
+        bool any = false, fresh = true, open = false;
+        // Dopo l'ultimo spazio della riga si può andare a capo: il pezzo che lo contiene, dove ricomincia
+        long brkP = -1;
+        uint32_t brkR = 0, brkI = 0;
+        float brkX = 0;
+        auto closePiece = [&]() {
+            if (!open) return;
+            MdPiece& p = P.back();
+            p.w = x - p.x;
+            if (mdInlineCode(b, p.st)) x += xs;
+            open = false;
+        };
+        auto emit = [&](size_t pEnd) {
+            float asc = 0, desc = 0;
+            for (size_t k = p0; k < pEnd; k++) {
+                int f = P[k].font;
+                asc = std::max(asc, (float)fontAscent(f));
+                desc = std::max(desc, (float)(fontLineH(f) - fontAscent(f)));
+            }
+            if (pEnd == p0) { asc = (float)fontAscent(f0); desc = (float)(fontLineH(f0) - fontAscent(f0)); }
+            if (Ls.size() > box.l0) y += gapIn;
+            Ls.push_back({ y, asc + desc, asc, (uint32_t)p0, (uint32_t)pEnd, (uint32_t)bi });
+            y += asc + desc;
+            P.resize(pEnd);
+            p0 = P.size();
+            x = l;
+            any = open = false;
+            brkP = -1;
+        };
+        uint32_t ri = b.r0, i = ri < b.r1 ? o.mdRuns[ri].s : 0;
+        while (b.kind != MD_RULE && ri < b.r1) {
+            const MdRun& run = o.mdRuns[ri];
+            if (i >= run.e && !(run.st & (MS_SOFT | MS_HARD))) { closePiece(); if (++ri < b.r1) i = o.mdRuns[ri].s; continue; }
+            if (run.st & MS_HARD) {
+                closePiece();
+                emit(P.size());
+                fresh = true;
+                if (++ri < b.r1) i = o.mdRuns[ri].s;
+                continue;
+            }
+            int f = mdFontOf(b, run.st);
+            if (run.st & MS_SOFT) { // uno spazio, che non si disegna
+                closePiece();
+                float a = mdAdv(f, L' ', x - l);
+                P.push_back({ run.s, run.e, x, a, run.st, (int8_t)f });
+                x += a;
+                brkP = (long)P.size() - 1; brkX = x;
+                brkR = ri + 1; brkI = brkR < b.r1 ? o.mdRuns[brkR].s : 0;
+                if (++ri < b.r1) i = o.mdRuns[ri].s;
+                continue;
+            }
+            if (!open) {
+                if (mdInlineCode(b, run.st)) x += xs;
+                P.push_back({ i, i, x, 0, run.st, (int8_t)f });
+                open = true;
+            }
+            bool wrapped = false;
+            while (i < run.e) {
+                int j = (int)i;
+                uint32_t cp = decodeUtf16(t, (int)run.e, j);
+                float a = mdAdv(f, cp, x - l);
+                bool sp = cp == L' ' || cp == L'\t';
+                if (!sp && any && x + a > r) {
+                    if (brkP >= 0) { // a capo dopo l'ultimo spazio: quello che c'era dopo si rifà nella riga nuova
+                        MdPiece& bp = P[(size_t)brkP];
+                        if (!(bp.st & MS_SOFT)) { bp.e = brkI; bp.w = brkX - bp.x; } // il pezzo finisce dopo lo spazio
+                        open = false;
+                        emit((size_t)brkP + 1);
+                        fresh = false;
+                        ri = brkR; // si riparte da dopo lo spazio (il giro esterno salta un pezzo finito)
+                        i = brkI;
+                    } else { // una parola più larga della riga
+                        closePiece();
+                        emit(P.size());
+                        fresh = false;
+                    }
+                    wrapped = true;
+                    break;
+                }
+                x += a;
+                i = (uint32_t)j;
+                P.back().e = i;
+                any = true;
+                if (sp) { brkP = (long)P.size() - 1; brkX = x; brkR = ri; brkI = i; }
+            }
+            if (wrapped) continue;
+            closePiece();
+            if (++ri < b.r1) i = o.mdRuns[ri].s;
+        }
+        if (P.size() > p0 || fresh) emit(P.size());
+        box.l1 = (uint32_t)Ls.size();
+        y += pad;
+        box.bot = y;
+    }
+    PV.mdH = y;
+    PV.mdW = W;
+    PV.mdRes = PV.res;
+    PV.mdGen = F.fontGen;
+    A.prevLayoutMs = nowMs() - t0;
+    if (A.prevLayoutMs > ui::LOG_MSG) hitchLog("impaginazione del Markdown lenta", (unsigned)o.md.size(), A.prevLayoutMs);
+}
+
+// Il segno di una voce di elenco: pallino del suo livello, o il numero com'è nel file ("3.")
+static std::wstring mdMark(const MdBlock& b) {
+    if (b.mark == 2) return PV.res->text.substr(b.mk0, b.mk1 - b.mk0);
+    return std::wstring(1, b.list <= 1 ? L'\x2022' : b.list == 2 ? L'\x25E6' : L'\x25AA');
+}
+
+static void drawPvMd(const PvGeom& g) {
+    const PvRes& o = *PV.res;
+    const wchar_t* t = o.text.c_str();
+    pvTextFoot(g);
+    float W = g.x1 - g.x0, top = g.bodyTop, viewH = g.bodyBot - g.bodyTop;
+    if (PV.mdRes != PV.res || PV.mdW != W || PV.mdGen != F.fontGen) mdLayout(W);
+    PV.mdView = viewH;
+    mdScroll(0); // la larghezza può essere cambiata
+    float y0 = top - PV.mdY, x0 = g.x0, one = 1.0f, xs = px(ui::GAP_XS), rs = px(ui::R_S), edge = px(ui::EDGE);
+    float qStep = edge + px(ui::GAP_L);
+    const std::vector<MdLine>& Ls = PV.mdL;
+    // La prima riga che si vede (anche solo in parte), e il suo blocco
+    size_t first = (size_t)(std::upper_bound(Ls.begin(), Ls.end(), PV.mdY, [](float v, const MdLine& l) { return v < l.y + l.h; }) - Ls.begin());
+    clipBegin(g.x0 - A.padX, top, g.x1 + A.padX, g.bodyBot);
+    for (size_t bi = first < Ls.size() ? Ls[first].block : o.md.size(); bi < o.md.size(); bi++) {
+        const MdBlock& bk = o.md[bi];
+        const MdBox& box = PV.mdB[bi];
+        float by0 = y0 + box.top, by1 = y0 + box.bot;
+        if (by0 > g.bodyBot) break;
+        // Le barre delle citazioni, unite a quelle del blocco di prima se è nella stessa citazione
+        for (int k = 0; k < bk.quote; k++) {
+            float qt = by0;
+            if (bi && o.md[bi - 1].quote > k) qt = y0 + PV.mdB[bi - 1].bot;
+            rrect(x0 + k * qStep, qt, edge, by1 - qt, edge * 0.5f, C_FAINT);
+        }
+        if (bk.kind == MD_CODE) rrect(x0 + box.left, by0, W - box.left, by1 - by0, rs, C_CODE);
+        float pad = mdPad(bk), l = x0 + box.left + pad;
+        uint32_t base = bk.quote ? C_DIM : C_TEXT;
+        for (uint32_t li = box.l0; li < box.l1; li++) {
+            const MdLine& ln = Ls[li];
+            float ly = y0 + ln.y;
+            if (ly + ln.h <= top) continue;
+            if (ly >= g.bodyBot) break;
+            if (bk.kind == MD_RULE) { rect(x0 + box.left, floorf(ly + ln.h * 0.5f), W - box.left, one, C_LINE); continue; }
+            if (li == box.l0 && bk.mark) {
+                std::wstring m = mdMark(bk);
+                float mw = (float)textWidth(m.c_str(), (int)m.size());
+                drawText(x0 + box.left - px(ui::GAP_S) - mw, ly + ln.base - F.ascent, m, C_DIM);
+            }
+            for (uint32_t pi = ln.p0; pi < ln.p1; pi++) {
+                const MdPiece& p = PV.mdP[pi];
+                if (p.st & (MS_SOFT | MS_HARD)) continue;
+                int f = p.font;
+                float gy = floorf(ly + ln.base - fontAscent(f));
+                if (mdInlineCode(bk, p.st)) rrect(x0 + p.x - xs, gy, p.w + 2 * xs, (float)fontLineH(f), rs, C_CODE);
+                uint32_t col = (p.st & MS_LINK) ? C_ACCENT : (p.st & (MS_DIM | MS_STRIKE)) ? C_DIM : base;
+                float gx = floorf(x0 + p.x), w = 0;
+                for (int k = (int)p.s; k < (int)p.e;) {
+                    uint32_t cp = decodeUtf16(t, (int)p.e, k);
+                    float a = mdAdv(f, cp, p.x + w - (l - x0));
+                    if (!(f == TF_MONO && monoBlank(cp)) && cp != L' ') drawGlyph(gx + w, gy, fontGlyph(f, cp), col);
+                    w += a;
+                }
+                if (p.st & MS_STRIKE) rect(gx, floorf(ly + ln.base - fontXh(f) * 0.5f), p.w, one, col);
+            }
+        }
+    }
+    clipEnd();
+    drawPanelScroll(A.prevX + A.prevW, top, viewH, (int)PV.mdY, (int)viewH, std::max((int)viewH, (int)ceilf(PV.mdH)), 1);
 }
 
 static void drawPvImage(const PvGeom& g) {
@@ -2816,7 +3062,7 @@ static void drawPreviewBody(double dt) {
         return;
     }
     switch (PV.res->kind) {
-    case PV_TEXT:  drawPvText(g); break;
+    case PV_TEXT:  if (PV.res->md.empty()) drawPvText(g); else drawPvMd(g); break;
     case PV_IMAGE: drawPvImage(g); break;
     case PV_DIR:   drawPvDir(g, dt, nowMs()); break;
     case PV_INFO:  drawPvInfo(g); break;

@@ -14,7 +14,9 @@ struct GlyphCache {
     HFONT    font = nullptr;
     uint32_t* bits = nullptr;
     int      bw = 0, bh = 0;
-    int      lineH = 0;
+    int      baseH = 0;             // altezza dei glifi di interfaccia, icone e anteprima nell'atlante
+    int      lineH = 0, ascent = 0, xh = 0; // xh: altezza delle minuscole (barrato)
+    int      fontGen = 0;           // cambia quando cambiano i caratteri: le impaginazioni si rifanno
     Glyph    ascii[128];
     bool     has[128];
     std::unordered_map<uint32_t, Glyph> map;
@@ -25,6 +27,7 @@ struct GlyphCache {
     bool     clearType = true;
     float    scale = 1;        // scala DPI dell'ultimo fontCreate
     int      rasterCount = 0;  // statistiche
+    int      fullCount = 0;    // svuotamenti dell'atlante pieno (F12)
     double   rasterMs = 0;
 } F;
 
@@ -43,12 +46,28 @@ struct IconFont {
 // segue la dimensione del testo. Lo si sceglie nelle opzioni (carattere_anteprima).
 struct MonoFont {
     HFONT font = nullptr;
-    int lineH = 0;
+    int lineH = 0, ascent = 0, xh = 0;
     std::wstring face = L"Cascadia Mono";
     Glyph ascii[128];
     bool has[128];
     std::unordered_map<uint32_t, Glyph> map;
 } FM;
+
+// Caratteri del Markdown letto (DESIGN.md §4, seconda eccezione): nel carattere dell'interfaccia,
+// Semibold, corsivo, Semibold corsivo, titoli di livello 1 e 2. Ognuno si crea al primo uso e si
+// libera quando l'anteprima passa ad altro (styleReset). Nell'atlante ogni glifo è alto quanto il
+// suo carattere: i titoli non fanno più alti anche i glifi del testo
+enum { SF_BOLD, SF_ITALIC, SF_BOLD_ITALIC, SF_H1, SF_H2, SF_COUNT };
+// Quale carattere disegna un pezzo di testo: uno di SF_*, o quello dell'interfaccia o dell'anteprima
+enum { TF_UI = -1, TF_MONO = -2 };
+struct StyleFont {
+    HFONT font = nullptr;
+    int lineH = 0, ascent = 0, xh = 0;
+    Glyph ascii[128];
+    bool has[128];
+    std::unordered_map<uint32_t, Glyph> map;
+};
+static StyleFont FS[SF_COUNT];
 
 // Codici delle icone (uguali nei due font)
 enum : uint32_t {
@@ -71,12 +90,15 @@ static void glyphReset() {
     FM.map.clear();
     memset(F.has, 0, sizeof(F.has));
     memset(FM.has, 0, sizeof(FM.has));
+    for (StyleFont& s : FS) { s.map.clear(); memset(s.has, 0, sizeof(s.has)); }
     F.penX = 8; F.penY = 0; F.shelfH = 0;
 }
 
 // Bitmap su cui GDI rasterizza i glifi: alta quanto la riga più alta dei caratteri in uso
 static void glyphDib() {
-    F.bh = std::max(F.lineH, std::max(FI.lineH, FM.lineH));
+    F.baseH = std::max(F.lineH, std::max(FI.lineH, FM.lineH));
+    F.bh = F.baseH;
+    for (const StyleFont& s : FS) F.bh = std::max(F.bh, s.lineH);
     F.bw = F.bh * 4;
     BITMAPINFO bi = {};
     bi.bmiHeader.biSize = sizeof(bi.bmiHeader);
@@ -98,14 +120,46 @@ static void monoReset() {
     FM.lineH = 0;
     FM.map.clear();
     memset(FM.has, 0, sizeof(FM.has));
+    F.fontGen++;
+}
+
+// I caratteri del Markdown letto non servono più (o la dimensione è cambiata): si liberano, e la
+// bitmap dei glifi torna all'altezza dell'interfaccia. I glifi già nell'atlante restano, inutili,
+// fino al prossimo svuotamento
+static void styleReset() {
+    bool any = false;
+    for (StyleFont& s : FS) {
+        if (!s.font) continue;
+        DeleteObject(s.font); // mai selezionato fuori da glyphRaster
+        s.font = nullptr;
+        s.lineH = s.ascent = s.xh = 0;
+        s.map.clear();
+        memset(s.has, 0, sizeof(s.has));
+        any = true;
+    }
+    if (!any) return;
+    F.fontGen++;
+    if (F.dc && F.bh > F.baseH) glyphDib();
 }
 
 static DWORD fontQuality() { return F.clearType ? CLEARTYPE_QUALITY : ANTIALIASED_QUALITY; }
+
+// Metriche del carattere selezionato in F.dc: altezza della riga, ascendente, altezza della "x"
+static void fontMetrics(int& lineH, int& ascent, int& xh) {
+    TEXTMETRICW tm;
+    GetTextMetricsW(F.dc, &tm);
+    lineH = tm.tmHeight;
+    ascent = tm.tmAscent;
+    GLYPHMETRICS gm;
+    static const MAT2 id = { { 0, 1 }, { 0, 0 }, { 0, 0 }, { 0, 1 } };
+    xh = GetGlyphOutlineW(F.dc, L'x', GGO_METRICS, &gm, 0, nullptr, &id) != GDI_ERROR ? gm.gmptGlyphOrigin.y : ascent / 2;
+}
 
 static void fontCreate(float scale) {
     if (!F.dc) F.dc = CreateCompatibleDC(nullptr);
     if (F.font) { SelectObject(F.dc, GetStockObject(SYSTEM_FONT)); DeleteObject(F.font); F.font = nullptr; }
     monoReset();
+    styleReset();
     F.scale = scale;
     int px = (int)lroundf(F.px * scale);
     // ClearType solo se Windows lo usa (Impostazioni → Regola testo ClearType)
@@ -128,9 +182,7 @@ static void fontCreate(float scale) {
                              CLIP_DEFAULT_PRECIS, quality, DEFAULT_PITCH, F.face.c_str());
         SelectObject(F.dc, F.font);
     }
-    TEXTMETRICW tm;
-    GetTextMetricsW(F.dc, &tm);
-    F.lineH = tm.tmHeight;
+    fontMetrics(F.lineH, F.ascent, F.xh);
     if (FI.font) { DeleteObject(FI.font); FI.font = nullptr; }
     FI.px = (int)lroundf(F.px * ui::ICON_FONT * scale); // un po' più grande del testo
     FI.ok = false;
@@ -169,25 +221,41 @@ static void monoEnsure() {
         DeleteObject(FM.font);
         FM.font = nullptr;
     }
-    TEXTMETRICW tm;
-    GetTextMetricsW(F.dc, &tm);
-    FM.lineH = tm.tmHeight;
+    fontMetrics(FM.lineH, FM.ascent, FM.xh);
     SelectObject(F.dc, F.font);
-    if (FM.lineH > F.bh) glyphDib(); // riga più alta di quella dell'interfaccia: bitmap più grande
+    if (FM.lineH > F.baseH) glyphDib(); // riga più alta di quella dell'interfaccia: bitmap più grande
 }
 
-static Glyph glyphRasterImpl(uint32_t cp);
-static Glyph glyphRaster(uint32_t cp, HFONT font = nullptr) {
+// Crea un carattere del Markdown letto (SF_*), alla prima volta che serve
+static StyleFont& styleEnsure(int i) {
+    StyleFont& s = FS[i];
+    if (s.font) return s;
+    float k = i == SF_H1 ? ui::MD_H1 : i == SF_H2 ? ui::MD_H2 : 1.0f;
+    int px = (int)lroundf(F.px * k * F.scale);
+    s.font = CreateFontW(-px, 0, 0, 0, i == SF_ITALIC ? FW_NORMAL : FW_SEMIBOLD, i == SF_ITALIC || i == SF_BOLD_ITALIC, FALSE,
+                         FALSE, DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, fontQuality(), DEFAULT_PITCH, F.face.c_str());
+    SelectObject(F.dc, s.font);
+    fontMetrics(s.lineH, s.ascent, s.xh);
+    SelectObject(F.dc, F.font);
+    memset(s.has, 0, sizeof(s.has));
+    F.fontGen++;
+    if (s.lineH > F.bh) glyphDib();
+    return s;
+}
+
+static Glyph glyphRasterImpl(uint32_t cp, int h);
+// h: altezza del glifo nell'atlante (0: quella dei caratteri dell'interfaccia)
+static Glyph glyphRaster(uint32_t cp, HFONT font = nullptr, int h = 0) {
     double t0 = nowMs();
     if (font) SelectObject(F.dc, font);
-    Glyph g = glyphRasterImpl(cp);
+    Glyph g = glyphRasterImpl(cp, h > 0 ? std::min(h, F.bh) : F.baseH);
     if (font) SelectObject(F.dc, F.font);
     F.rasterMs += nowMs() - t0;
     F.rasterCount++;
     return g;
 }
 
-static Glyph glyphRasterImpl(uint32_t cp) {
+static Glyph glyphRasterImpl(uint32_t cp, int h) {
     wchar_t s[2];
     int n = 1;
     if (cp >= 0x10000) {
@@ -202,7 +270,6 @@ static Glyph glyphRasterImpl(uint32_t cp) {
     GetTextExtentPoint32W(F.dc, s, n, &sz);
     int pad = F.lineH / 4 + 1;
     int w = std::min((int)sz.cx + pad * 2, F.bw);
-    int h = F.bh;
     RECT rc = { 0, 0, w, h };
     ExtTextOutW(F.dc, pad, 0, ETO_OPAQUE | ETO_CLIPPED, &rc, s, (UINT)n, nullptr);
     GdiFlush();
@@ -219,7 +286,7 @@ static Glyph glyphRasterImpl(uint32_t cp) {
 
     int gw = maxx - minx + 1;
     if (F.penX + gw + 1 > ATLAS) { F.penX = 0; F.penY += F.shelfH + 1; F.shelfH = 0; }
-    if (F.penY + h > ATLAS) glyphReset(); // atlante pieno: si riparte da zero
+    if (F.penY + h > ATLAS) { glyphReset(); F.fullCount++; } // atlante pieno: si riparte da zero
 
     // DIB: 0x00RRGGBB (copertura per subpixel, bianco su nero) → texture RGBA, alfa = massimo
     for (int y = 0; y < h; y++) {
@@ -274,6 +341,29 @@ static Glyph monoGlyph(uint32_t cp) {
     FM.map[cp] = g;
     return g;
 }
+
+static Glyph styleGlyph(int i, uint32_t cp) {
+    StyleFont& s = styleEnsure(i);
+    if (cp < 128) {
+        if (!s.has[cp]) { s.ascii[cp] = glyphRaster(cp, s.font, s.lineH); s.has[cp] = true; }
+        return s.ascii[cp];
+    }
+    auto it = s.map.find(cp);
+    if (it != s.map.end()) return it->second;
+    Glyph g = glyphRaster(cp, s.font, s.lineH);
+    s.map[cp] = g;
+    return g;
+}
+
+// Glifo, riga, ascendente e altezza delle minuscole di un carattere qualsiasi (TF_UI, TF_MONO o SF_*).
+// Il carattere dell'anteprima mostra i caratteri di controllo come spazi (monoBlank)
+static bool monoBlank(uint32_t cp);
+static Glyph fontGlyph(int f, uint32_t cp) {
+    return f == TF_UI ? glyphGet(cp) : f == TF_MONO ? monoGlyph(monoBlank(cp) ? L' ' : cp) : styleGlyph(f, cp);
+}
+static int fontLineH(int f) { return f == TF_UI ? F.lineH : f == TF_MONO ? (monoEnsure(), FM.lineH) : styleEnsure(f).lineH; }
+static int fontAscent(int f) { return f == TF_UI ? F.ascent : f == TF_MONO ? (monoEnsure(), FM.ascent) : styleEnsure(f).ascent; }
+static int fontXh(int f) { return f == TF_UI ? F.xh : f == TF_MONO ? (monoEnsure(), FM.xh) : styleEnsure(f).xh; }
 
 static void drawGlyph(float x, float y, const Glyph& g, uint32_t col);
 
