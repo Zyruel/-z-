@@ -23,6 +23,8 @@ versione sono nelle sezioni di `prove\da-verificare.md`; i dettagli tecnici in
     Windows, e lì si possono anche cambiare) o di togliere la voce (dai preferiti, disconnettere
     l'unità, eliminare il percorso di rete, che va nel Cestino). "Ricollega…" c'è anche nel menu col
     tasto destro. Nei preferiti sotto il mouse si vedono sia il cestino sia l'icona.
+- **Pannello F12:** mostra anche la memoria del processo (privata e working set, col picco) e gli
+  oggetti GDI e USER in uso, col picco.
 
 ## 1.0.0-beta.9 (novembre 2026)
 

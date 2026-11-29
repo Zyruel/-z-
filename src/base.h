@@ -30,6 +30,7 @@
 #include <thumbcache.h>     // cache delle miniature di Windows (griglia)
 #include <winhttp.h>        // aggiornamento: winhttp.dll si carica sul thread del controllo (update.cpp)
 #include <bcrypt.h>         // aggiornamento: impronta SHA-256 e firma ECDSA dell'exe scaricato
+#include <psapi.h>          // solo K32GetProcessMemoryInfo, che è in kernel32 (pannello F12)
 #include <d3d11.h>
 #include <dxgi1_3.h>
 #include <stdint.h>

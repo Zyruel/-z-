@@ -20,6 +20,16 @@ aveva portato **Questo PC** nella barra laterale, **connetti e disconnetti unit�
 0000); la 0.19 la **vista a griglia** e **annulla e ripeti**. Le prove delle sezioni 000 e 00
 restano da fare. Se qualcosa non va, la 0.20 è in `build\z-f-0.20.exe`.
 
+## 0000000000000000000000000000000000000000000000000000000000000. Peso del processo nel pannello F12 (z-f-dev, novembre 2026)
+
+Fase 0 delle anteprime formattate (`docs/prompt/002-anteprima-json.md` e seguenti): il
+riferimento di oggi per memoria e oggetti GDI. Provato da Claude il 29/11 (MSVC senza avvisi; le
+righe compaiono sotto "risoluzione" e a 175% non passano sotto l'etichetta; numeri in
+`docs/ARCHITETTURA.md`, "Pannello F12").
+
+- [ ] Una finestra grande: con la finestra di prova a 984×672 il pannello F12 è più alto della
+  finestra e le prime righe escono in alto (c'era già prima di queste righe).
+
 ## 000000000000000000000000000000000000000000000000000000000000. Voci di rete non raggiungibili nella barra laterale (z-f-dev, novembre 2026)
 
 Compilate senza avvisi (MSVC). Provato da Claude il 29/11 in z-f-dev, con due preferiti finti nei

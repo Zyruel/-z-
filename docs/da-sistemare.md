@@ -5,6 +5,21 @@ quel codice, o tutti insieme in un momento tranquillo. Quando una voce è fatta 
 (la storia resta in git). Le idee nuove sono in `idee.md`, le prove a mano in
 `prove\da-verificare.md`, i debiti tecnici più grandi in `CLAUDE.md`.
 
+- [ ] **Menu completo di Windows aperto da tastiera che non si chiude** (`shell.cpp`, visto il
+  29/11 in z-f-dev durante le prove della fase 0). Dopo una quindicina di aperture con Maiusc+F10
+  e chiusure con Esc, mandate dal controllo dello schermo, l'ultimo menu è rimasto a schermo: Esc
+  e un clic sulla barra laterale non lo chiudevano, le frecce si muovevano nel menu. Il thread
+  dell'interfaccia rispondeva, ma `taskkill` senza `/F` non ha chiuso la finestra (WM_CLOSE dentro
+  il ciclo modale del menu?). Nel registro ogni menu aperto da tastiera è un "messaggio lento
+  0x0105" lungo quanto è rimasto aperto: il ciclo modale gira dentro WM_SYSKEYUP. Da riprovare a
+  mano; se si ripete, catturare le pile con `prove\uscita-prova.cpp`.
+- [ ] **Compilazione incrociata da Linux** (skill `/prova`). Con zig 0.14 e 0.17 da `pip install
+  ziglang` non compila: le intestazioni mingw non dichiarano `IWICBitmapSourceTransform`
+  (`preview.cpp`, la decodifica JPEG ridotta), e escono avvisi che con zig sul PC non escono
+  (`-Wcast-function-type-mismatch` su `GetProcAddress`, `-Wmissing-field-initializers`,
+  `float s` inutilizzato in `render.cpp`). Da decidere: fissare nella skill la versione di zig che
+  va, o dichiarare l'interfaccia in `base.h` quando manca (novembre 2026).
+
 - [ ] **Atlante delle miniature con lista e anteprima in Icone a misure diverse** (`thumbs.cpp`).
   I posti sono grandi quanto il riquadro più grande in uso (calano solo quando quello scende alla
   metà o meno): a 175% l'anteprima in Icone grandi ha riquadri di 448 px, quindi nell'atlante

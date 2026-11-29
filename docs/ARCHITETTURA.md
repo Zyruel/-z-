@@ -119,7 +119,17 @@ condivise sono in `app.h`.
   il registro stesso non tocca il disco dal thread dell'interfaccia. Il primo Present su una
   swapchain nuova della GPU (15–30 ms per il driver) si chiama "primo Present GPU" ed è normale.
 - **Pannello F12:** l'adattatore usato, i tempi di ogni fase dell'avvio e di ogni funzione (quali,
-  lo dice ogni area qui sotto), il messaggio più lento e l'attesa del vsync più lunga.
+  lo dice ogni area qui sotto), il messaggio più lento e l'attesa del vsync più lunga. In fondo
+  alla sezione della cartella il peso del processo: memoria privata e working set
+  (`K32GetProcessMemoryInfo`, in kernel32: niente psapi.dll) e gli oggetti GDI e USER con il loro
+  picco (`GetGuiResources`), il riferimento per misurare una funzione nuova. Windows limita gli
+  oggetti GDI di un processo (10.000 di solito): uno che cresce a ogni uso è una perdita.
+  Misurato (29/11/2026, z-f-dev MSVC, RTX 5070 Ti, 175%, finestra 984×672 sulla cartella del
+  progetto, con l'anteprima aperta): all'avvio privata 83 MB, working set 71 MB, GDI 63, USER 33;
+  dopo l'anteprima su una ventina di voci GDI 65, USER 32; dodici aperture delle opzioni non
+  cambiano niente. Il menu completo di Windows (estensioni della shell) porta GDI a 315 e USER a
+  133-135 nei primi giri, poi restano lì per altri cinque: è un livello, non una crescita a ogni
+  apertura (`prove/memoria.ps1`, nello stesso momento: privata 85 MB, 1437 handle, 47 thread).
 - **Barra dei tempi** (opzione `barra_tempi`, spenta di solito): lettura, ordinamento, filtro,
   costruzione del frame e avvio, dalla creazione del processo al primo frame.
 - **Crash:** `crashFilter` (`main.cpp`) scrive codice e indirizzo dell'errore, relativo al modulo,
