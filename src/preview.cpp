@@ -46,21 +46,26 @@ struct PvReq {
     int boxW, boxH;      // spazio per un'immagine (pixel)
     int iconPx;          // lato dell'icona grande
     bool (*superseded)(uint64_t gen) = nullptr; // chi ha chiesto non la vuole più (nullptr: l'anteprima)
-    bool format = false; // anteprima formattata (A.prevFormat): un JSON con le classi della sintassi e i nodi
+    bool format = false; // anteprima formattata (A.prevFormat): JSON o XML con le classi della sintassi e i nodi
 };
 
-// Un oggetto o un array del JSON che va a capo: si chiude e si riapre col quadratino. line ed endLine
-// sono righe di PvRes::lines (quella della parentesi che apre e quella che chiude), open e close gli
-// offset delle due parentesi in PvRes::text, items le voci dirette (chiavi di un oggetto, valori di un
-// array). closed lo cambia il thread UI.
+// Un oggetto o un array del JSON, o un elemento dell'XML, che va a capo: si chiude e si riapre col
+// quadratino. line ed endLine sono righe di PvRes::lines (quella dove comincia e quella dove finisce);
+// da chiuso resta il testo fino a open compreso e da close in poi: nel JSON le due parentesi, nell'XML
+// il ">" del tag che apre (o l'ultimo carattere della sua prima riga, se va a capo) e il "<" di quello
+// che chiude. items le voci dirette (chiavi di un oggetto, valori di un array; elementi e pezzi di
+// testo di un elemento). closed lo cambia il thread UI.
 struct PvNode {
     int line, endLine;
     uint32_t open, close, items;
     bool closed;
 };
 
-// Classi della sintassi (PvRes::syn): colori da pvSynColor
-enum { SYN_PUNCT, SYN_KEY, SYN_STRING, SYN_NUMBER, SYN_LITERAL, SYN_PLAIN, SYN_COMMENT };
+// Classi della sintassi (PvRes::syn): colori da pvSynColor. L'XML usa i colori del JSON (scelta con
+// Zyruel, come gli editor): il nome di un tag come true/null, il nome di un attributo come una chiave,
+// un'entità (&amp;) come un numero, il valore di un attributo come una stringa
+enum { SYN_PUNCT, SYN_KEY, SYN_STRING, SYN_NUMBER, SYN_LITERAL, SYN_PLAIN, SYN_COMMENT,
+       SYN_TAG = SYN_LITERAL, SYN_ATTR = SYN_KEY, SYN_ENTITY = SYN_NUMBER };
 
 struct PvRes {
     uint64_t gen = 0;
@@ -74,11 +79,12 @@ struct PvRes {
     const wchar_t* enc = L"";
     bool truncated = false;
     uint64_t fileSize = 0;
-    // anteprima formattata (pvJson): la classe della sintassi come intervalli, (inizio << 3) | classe in
-    // ordine di inizio, ognuno fino al successivo (non un byte per carattere); i nodi in ordine di riga,
+    // anteprima formattata (pvJson, pvXml): la classe della sintassi come intervalli, (inizio << 3) | classe
+    // in ordine di inizio, ognuno fino al successivo (non un byte per carattere); i nodi in ordine di riga,
     // uno per riga. Vuoti: testo semplice
     std::vector<uint32_t> syn;
     std::vector<PvNode> nodes;
+    bool xml = false;                  // i nodi sono elementi dell'XML (per il tooltip)
     // immagine o icona grande: BGRA non premoltiplicato, w × h (già orientata)
     std::vector<uint32_t> px;
     int w = 0, h = 0;
@@ -126,13 +132,19 @@ static bool extIn(const wchar_t* ext, const wchar_t* const* list) {
 // Formati che WIC legge (WebP, HEIC, AVIF solo con il codec di Windows: senza, si vedono le informazioni)
 static const wchar_t* const kImgExt[] = { L".png", L".jpg", L".jpeg", L".jpe", L".jfif", L".gif", L".bmp", L".dib",
     L".tif", L".tiff", L".ico", L".webp", L".heic", L".heif", L".avif", L".jxr", L".wdp", L".hdp", nullptr };
-static const wchar_t* const kTextExt[] = { L".txt", L".md", L".markdown", L".log", L".json", L".jsonc", L".ini", L".cfg",
-    L".conf", L".config", L".toml", L".yaml", L".yml", L".xml", L".csv", L".tsv", L".c", L".h", L".cpp", L".hpp", L".cc",
+static const wchar_t* const kTextExt[] = { L".txt", L".md", L".markdown", L".log", L".ini", L".cfg",
+    L".conf", L".toml", L".yaml", L".yml", L".csv", L".tsv", L".c", L".h", L".cpp", L".hpp", L".cc",
     L".cxx", L".hh", L".inl", L".cs", L".java", L".kt", L".js", L".mjs", L".cjs", L".ts", L".tsx", L".jsx", L".py", L".rb",
     L".go", L".rs", L".swift", L".php", L".pl", L".lua", L".sh", L".bash", L".ps1", L".psm1", L".bat", L".cmd", L".sql",
-    L".html", L".htm", L".css", L".scss", L".less", L".hlsl", L".glsl", L".vue", L".svg", L".gitignore", L".gitattributes",
+    L".html", L".htm", L".css", L".scss", L".less", L".hlsl", L".glsl", L".vue", L".gitignore", L".gitattributes",
     L".editorconfig", L".env", L".properties", L".reg", L".srt", L".vtt", L".nfo", L".diff", L".patch", L".tex", L".rst",
-    L".asm", L".cmake", L".sln", L".vcxproj", L".csproj", L".props", L".targets", L".manifest", L".inf", L".url", L".m3u", nullptr };
+    L".asm", L".cmake", L".sln", L".inf", L".url", L".m3u", nullptr };
+// Testi che l'anteprima formattata colora (A.prevFormat), anche loro testo: decide l'estensione, non il
+// contenuto (un .txt con dentro un JSON resta testo semplice). Le estensioni dell'XML scelte con Zyruel
+static const wchar_t* const kJsonExt[] = { L".json", L".jsonc", nullptr };
+static const wchar_t* const kXmlExt[] = { L".xml", L".xaml", L".svg", L".config", L".manifest", L".csproj", L".vcxproj",
+    L".vbproj", L".fsproj", L".props", L".targets", L".filters", L".resx", L".nuspec", L".natvis", L".xsd", L".xsl",
+    L".xslt", L".plist", L".xlf", nullptr };
 static const wchar_t* const kBinExt[] = { L".exe", L".dll", L".sys", L".msi", L".zip", L".7z", L".rar", L".gz", L".tar",
     L".xz", L".bz2", L".zst", L".iso", L".img", L".vhd", L".vhdx", L".pdf", L".doc", L".docx", L".xls", L".xlsx", L".ppt",
     L".pptx", L".odt", L".ods", L".mp3", L".wav", L".flac", L".ogg", L".m4a", L".aac", L".mp4", L".mkv", L".avi", L".mov",
@@ -142,7 +154,7 @@ static const wchar_t* const kBinExt[] = { L".exe", L".dll", L".sys", L".msi", L"
 // 1: testo, -1: binario, 0: da capire leggendo i primi byte
 static int pvTextKind(const wchar_t* ext) {
     if (!ext) return 0;
-    if (extIn(ext, kTextExt)) return 1;
+    if (extIn(ext, kTextExt) || extIn(ext, kJsonExt) || extIn(ext, kXmlExt)) return 1;
     if (extIn(ext, kBinExt)) return -1;
     return 0;
 }
@@ -570,6 +582,44 @@ static bool pvText(const PvReq& r, PvRes& o, bool known) {
     return true;
 }
 
+// Fine della riga L di o (in PvRes::lines), prima del suo a capo (una riga spezzata a kPvLineMax non ne ha)
+static uint32_t pvLineEndOf(const PvRes& o, int L) {
+    const wchar_t* t = o.text.c_str();
+    uint32_t s = o.lines[(size_t)L], e = L + 1 < (int)o.lines.size() ? o.lines[(size_t)L + 1] : (uint32_t)o.text.size();
+    if (e > s && t[e - 1] == L'\n') e--;
+    if (e > s && t[e - 1] == L'\r') e--;
+    return e;
+}
+
+// L'a capo vero (non una riga spezzata a kPvLineMax) che finisce in i: \n, o \r da solo (Mac)
+static bool pvNewline(const wchar_t* t, uint32_t n, uint32_t i) {
+    return t[i] == L'\n' || (t[i] == L'\r' && !(i + 1 < n && t[i + 1] == L'\n'));
+}
+
+// L'uscita di un tokenizer dell'anteprima formattata (pvJson, pvXml) in o: gli intervalli della sintassi e i nodi
+struct PvSynOut {
+    PvRes& o;
+    int L = 0; // riga di lines che contiene l'ultimo offset chiesto a lineOf (gli offset chiesti crescono)
+    explicit PvSynOut(PvRes& r) : o(r) {}
+    int lineOf(uint32_t i) {
+        while (L + 1 < (int)o.lines.size() && o.lines[(size_t)L + 1] <= i) L++;
+        return L;
+    }
+    // Da at vale cls; due intervalli vicini della stessa classe sono uno
+    void mark(uint32_t at, int cls) {
+        if (!o.syn.empty() && (o.syn.back() & 7) == (uint32_t)cls) return;
+        o.syn.push_back(at << 3 | (uint32_t)cls);
+    }
+    // I nodi arrivano quando si chiudono (prima quelli dentro): in ordine di riga, e per ogni riga
+    // quello che comincia prima (in "[{" l'array, che contiene l'oggetto)
+    void done() {
+        std::sort(o.nodes.begin(), o.nodes.end(), [](const PvNode& a, const PvNode& b) { return a.line != b.line ? a.line < b.line : a.open < b.open; });
+        o.nodes.erase(std::unique(o.nodes.begin(), o.nodes.end(), [](const PvNode& a, const PvNode& b) { return a.line == b.line; }), o.nodes.end());
+        o.nodes.shrink_to_fit();
+        o.syn.shrink_to_fit();
+    }
+};
+
 // JSON (e JSONC, con i commenti) già in righe → classi della sintassi e nodi richiudibili, in un
 // passaggio. Non controlla che il JSON sia valido: un testo sbagliato o tagliato a kPvTextMax si colora
 // fin dove si capisce (una parola che non è JSON resta SYN_PLAIN) e i nodi non chiusi non si chiudono.
@@ -578,16 +628,11 @@ static void pvJson(PvRes& o) {
     uint32_t n = (uint32_t)o.text.size();
     struct Frame { uint32_t open; int line, nl; uint32_t items; bool obj, wantKey; };
     std::vector<Frame> st;
-    int L = 0, nl = 0; // riga di lines che contiene l'offset (gli offset chiesti crescono); a capo veri visti
-    auto lineOf = [&](uint32_t i) {
-        while (L + 1 < (int)o.lines.size() && o.lines[(size_t)L + 1] <= i) L++;
-        return L;
-    };
-    auto mark = [&](uint32_t at, int cls) { // da at vale cls; due intervalli vicini della stessa classe sono uno
-        if (!o.syn.empty() && (o.syn.back() & 7) == (uint32_t)cls) return;
-        o.syn.push_back(at << 3 | (uint32_t)cls);
-    };
-    auto newline = [&](uint32_t i) { return t[i] == L'\n' || (t[i] == L'\r' && !(i + 1 < n && t[i + 1] == L'\n')); };
+    PvSynOut out(o);
+    int nl = 0; // a capo veri visti
+    auto lineOf = [&](uint32_t i) { return out.lineOf(i); };
+    auto mark = [&](uint32_t at, int cls) { out.mark(at, cls); };
+    auto newline = [&](uint32_t i) { return pvNewline(t, n, i); };
     auto value = [&] { if (!st.empty() && !st.back().obj) st.back().items++; }; // un valore conta in un array
     for (uint32_t i = 0; i < n;) {
         wchar_t c = t[i];
@@ -647,12 +692,138 @@ static void pvJson(PvRes& o) {
         mark(s, cls);
         value();
     }
-    // I nodi arrivano quando si chiudono (prima quelli dentro): in ordine di riga, e per ogni riga
-    // quello che comincia prima (in "[{" l'array, che contiene l'oggetto)
-    std::sort(o.nodes.begin(), o.nodes.end(), [](const PvNode& a, const PvNode& b) { return a.line != b.line ? a.line < b.line : a.open < b.open; });
-    o.nodes.erase(std::unique(o.nodes.begin(), o.nodes.end(), [](const PvNode& a, const PvNode& b) { return a.line == b.line; }), o.nodes.end());
-    o.nodes.shrink_to_fit();
-    o.syn.shrink_to_fit();
+    out.done();
+}
+
+// XML già in righe → classi della sintassi e nodi richiudibili (gli elementi che vanno a capo), in un
+// passaggio. Non controlla che l'XML sia valido: un testo sbagliato o tagliato a kPvTextMax si colora fin
+// dove si capisce. Un tag che chiude chiude l'elemento aperto più vicino con lo stesso nome (quelli aperti
+// dentro e mai chiusi non diventano nodi); uno senza elemento aperto si colora e basta. Dichiarazioni
+// (<?xml …?>, <!DOCTYPE …>) come un tag, senza nodo; DTD e schema non si leggono.
+static void pvXml(PvRes& o) {
+    const wchar_t* t = o.text.c_str();
+    uint32_t n = (uint32_t)o.text.size();
+    o.xml = true;
+    PvSynOut out(o);
+    // Un elemento aperto: cut il PvNode::open, name e nameLen il nome nel testo, line e nl la riga e
+    // gli a capo veri prima del suo "<"
+    struct Frame { uint32_t cut, name, nameLen, items; int line, nl; };
+    std::vector<Frame> st;
+    uint32_t nc = 0;
+    int nl = 0; // a capo veri prima di nc (gli offset chiesti crescono)
+    auto nlTo = [&](uint32_t i) { for (; nc < i; nc++) if (pvNewline(t, n, nc)) nl++; return nl; };
+    // Un pezzo di testo (testo, entità e CDATA tra due tag) è una voce dell'elemento: si conta una volta
+    bool inText = false;
+    auto textPiece = [&] { if (!inText && !st.empty()) st.back().items++; inText = true; };
+    auto space = [](wchar_t c) { return c == L' ' || c == L'\t' || c == L'\r' || c == L'\n'; };
+    auto at = [&](uint32_t i, const wchar_t* s) { size_t k = wcslen(s); return i + k <= n && !wcsncmp(t + i, s, k); };
+    auto find = [&](uint32_t i, const wchar_t* s) { // il primo s da i, o n
+        size_t k = wcslen(s);
+        for (; i + k <= n; i++) if (t[i] == s[0] && !wcsncmp(t + i, s, k)) return i;
+        return n;
+    };
+    // Fine di un nome (di tag o di attributo) che comincia in i; lo zero lo ferma (wcschr lo trova)
+    auto nameEnd = [&](uint32_t i) { while (i < n && !wcschr(L" \t\r\n<>/=\"'?", t[i])) i++; return i; };
+    // Gli attributi di un tag da i, fino a ">" (1), "/>" o "?>" (2); 0 se il tag non finisce (un "<" o la
+    // fine del testo). gt: l'offset di ">"
+    auto attrs = [&](uint32_t& i, uint32_t& gt) {
+        while (i < n) {
+            wchar_t c = t[i];
+            if (space(c)) { i++; continue; }
+            if (c == L'<') return 0;
+            if (c == L'>') { out.mark(i, SYN_PUNCT); gt = i++; return 1; }
+            if ((c == L'/' || c == L'?') && i + 1 < n && t[i + 1] == L'>') { out.mark(i, SYN_PUNCT); gt = i + 1; i += 2; return 2; }
+            if (c == L'"' || c == L'\'') { // valore, anche su più righe; non contiene "<": senza la virgoletta finisce lì
+                out.mark(i, SYN_STRING);
+                for (i++; i < n && t[i] != c && t[i] != L'<'; i++) {}
+                if (i < n && t[i] == c) i++;
+                continue;
+            }
+            uint32_t e = nameEnd(i);
+            if (e > i) { out.mark(i, SYN_ATTR); i = e; }
+            else { out.mark(i, SYN_PUNCT); i++; } // "=" e i segni fuori posto
+        }
+        return 0;
+    };
+    for (uint32_t i = 0; i < n;) {
+        wchar_t c = t[i];
+        if (c == L'<' && at(i, L"<!--")) { // commento, anche su più righe
+            out.mark(i, SYN_COMMENT);
+            i = std::min(n, find(i + 4, L"-->") + 3);
+            continue;
+        }
+        if (c == L'<' && at(i, L"<![CDATA[")) { // testo com'è: i segni in C_DIM, il contenuto come testo
+            out.mark(i, SYN_PUNCT);
+            uint32_t e = find(i + 9, L"]]>");
+            if (e > i + 9) out.mark(i + 9, SYN_PLAIN);
+            if (e < n) out.mark(e, SYN_PUNCT);
+            textPiece();
+            i = std::min(n, e + 3);
+            continue;
+        }
+        if (c == L'<' && i + 1 < n && (t[i + 1] == L'?' || t[i + 1] == L'!')) { // dichiarazione: come un tag
+            out.mark(i, SYN_PUNCT);
+            uint32_t e = nameEnd(i + 2), gt = 0;
+            if (e > i + 2) out.mark(i + 2, SYN_TAG);
+            i = e;
+            attrs(i, gt);
+            continue;
+        }
+        if (c == L'<' && i + 1 < n && t[i + 1] == L'/') { // tag che chiude
+            uint32_t lt = i, s = i + 2, e = nameEnd(s);
+            out.mark(lt, SYN_PUNCT);
+            if (e > s) out.mark(s, SYN_TAG);
+            for (i = e; i < n && space(t[i]); i++) {}
+            if (i < n && t[i] == L'>') { out.mark(i, SYN_PUNCT); i++; }
+            inText = false;
+            size_t k = st.size();
+            while (k > 0 && !(st[k - 1].nameLen == e - s && !wcsncmp(t + st[k - 1].name, t + s, e - s))) k--;
+            if (k > 0) {
+                Frame f = st[k - 1];
+                st.resize(k - 1);
+                if (nlTo(lt) > f.nl) o.nodes.push_back({ f.line, out.lineOf(lt), f.cut, lt, f.items, false }); // va a capo
+            }
+            continue;
+        }
+        if (c == L'<') {
+            uint32_t lt = i, s = i + 1, e = nameEnd(s);
+            if (e > s) { // tag che apre, o che si chiude da solo ("/>")
+                out.mark(lt, SYN_PUNCT);
+                out.mark(s, SYN_TAG);
+                if (!st.empty()) st.back().items++;
+                inText = false;
+                int line = out.lineOf(lt), nl0 = nlTo(lt);
+                uint32_t gt = 0;
+                i = e;
+                if (attrs(i, gt) == 1) {
+                    // Da chiuso resta il tag fino a ">", o fino alla fine della sua prima riga se va a capo
+                    uint32_t cut = out.lineOf(gt) == line ? gt : pvLineEndOf(o, line) - 1;
+                    st.push_back({ cut, s, e - s, 0, line, nl0 });
+                }
+                continue;
+            }
+        }
+        if (c == L'&') { // entità (&amp; &#169;): fino a ";", se arriva presto
+            uint32_t e = i + 1;
+            while (e < n && e - i < 32 && (iswalnum(t[e]) || (t[e] && wcschr(L"#_-.:", t[e])))) e++;
+            if (e > i + 1 && e < n && t[e] == L';') {
+                out.mark(i, SYN_ENTITY);
+                textPiece();
+                i = e + 1;
+                continue;
+            }
+        }
+        // Testo fino al prossimo "<" o "&" (un "<" che non apre niente, o una "&" da sola, è testo); gli
+        // spazi restano della classe di prima
+        uint32_t s = i++;
+        while (i < n && t[i] != L'<' && t[i] != L'&') i++;
+        while (s < i && space(t[s])) s++;
+        if (s < i) {
+            out.mark(s, SYN_PLAIN);
+            textPiece();
+        }
+    }
+    out.done();
 }
 
 // Contenuto di una cartella, ordinato come la lista (cartelle prima, ordine naturale)
@@ -750,9 +921,10 @@ static void pvBuild(const PvReq& r, PvRes& o) {
         } else {
             int t = pvTextKind(ext);
             if (t >= 0 && pvText(r, o, t > 0)) {
-                if (r.format && ext && (!_wcsicmp(ext, L".json") || !_wcsicmp(ext, L".jsonc"))) {
+                if (r.format && ext) { // anteprima formattata: decide l'estensione
                     double t1 = nowMs();
-                    pvJson(o);
+                    if (extIn(ext, kJsonExt)) pvJson(o);
+                    else if (extIn(ext, kXmlExt)) pvXml(o);
                     o.decodeMs += nowMs() - t1;
                 }
                 return;
@@ -1263,14 +1435,7 @@ static int pvHiddenBefore(int L) {
 // --- testo che va a capo --------------------------------------------------------------------
 static int pvLineCount() { return (int)PV.res->lines.size(); }
 static int pvLineStart(int L) { return (int)PV.res->lines[(size_t)L]; }
-// Fine della riga L, prima del suo a capo (una riga spezzata a kPvLineMax non ne ha)
-static int pvLineEnd(int L) {
-    const std::wstring& t = PV.res->text;
-    int s = pvLineStart(L), e = L + 1 < pvLineCount() ? pvLineStart(L + 1) : (int)t.size();
-    if (e > s && t[(size_t)e - 1] == L'\n') e--;
-    if (e > s && t[(size_t)e - 1] == L'\r') e--;
-    return e;
-}
+static int pvLineEnd(int L) { return (int)pvLineEndOf(*PV.res, L); }
 
 // Fine della riga visiva che comincia in s (la riga logica finisce in e): a capo dopo l'ultimo
 // spazio che ci sta, altrimenti dove finisce lo spazio
@@ -1457,11 +1622,10 @@ static const void* previewNodeOwner() { return PV.res; }
 static bool previewNodeTip(int k, const void* owner) {
     if (!PV.res || owner != PV.res || k < 0 || k >= (int)PV.res->nodes.size()) return false;
     const PvNode& nd = PV.res->nodes[(size_t)k];
-    bool obj = PV.res->text[nd.open] == L'{';
-    T.title = obj ? L"Oggetto" : L"Array";
+    bool xml = PV.res->xml, obj = !xml && PV.res->text[nd.open] == L'{';
+    T.title = xml ? L"Elemento" : obj ? L"Oggetto" : L"Array";
     tipRow(L"Voci", withThousands(nd.items));
-    tipRow(L"", nd.closed ? (obj ? L"Clic: apri l'oggetto" : L"Clic: apri l'array")
-                          : (obj ? L"Clic: chiudi l'oggetto" : L"Clic: chiudi l'array"));
+    tipRow(L"", std::wstring(nd.closed ? L"Clic: apri " : L"Clic: chiudi ") + (xml ? L"l'elemento" : obj ? L"l'oggetto" : L"l'array"));
     return true;
 }
 

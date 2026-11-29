@@ -1,0 +1,137 @@
+# [z]f — cartella di prova per l'anteprima formattata (JSON e XML): file finti, piccoli e grandi,
+# validi, sbagliati e tagliati a 256 KB. Per le misure: json_10k, json_252k, xml_10k, xml_252k.
+# Uso:  python -I prove\formattata-prova.py <cartella>
+import os, sys
+sys.stdout.reconfigure(encoding="utf-8")   # la console di Windows non è UTF-8, e -I ignora PYTHONUTF8
+
+root = sys.argv[1]
+os.makedirs(root, exist_ok=True)
+
+def w(name, text):
+    with open(os.path.join(root, name), 'wb') as f:
+        f.write(text.encode('utf-8'))
+
+def fill(make, target):
+    """Concatena make(i) finché il testo arriva a target caratteri."""
+    out, n, i = [], 0, 0
+    while n < target:
+        s = make(i)
+        out.append(s)
+        n += len(s)
+        i += 1
+    return ''.join(out)
+
+# --- JSON -------------------------------------------------------------------------------------
+def json_item(i, ind='    '):
+    return (f'{ind}{{\n{ind}    "id": {i},\n{ind}    "nome": "voce àèì {i}",\n{ind}    "attivo": {"true" if i % 2 else "false"},\n'
+            f'{ind}    "padre": null,\n{ind}    "peso": {i * 1.5},\n{ind}    "etichette": ["a", "b", "c"],\n'
+            f'{ind}    "posizione": {{\n{ind}        "x": {i % 100},\n{ind}        "y": -{i % 37}\n{ind}    }}\n{ind}}}')
+
+def json_doc(target):
+    items = fill(lambda i: json_item(i) + ',\n', target)
+    return '{\n  "versione": "1.0",\n  "voci": [\n' + items.rstrip(',\n') + '\n  ]\n}\n'
+
+w('json_10k.json', json_doc(10_000))
+w('json_252k.json', json_doc(252_000))
+w('json_oltre_256k.json', json_doc(300_000))           # tagliato: gli ultimi nodi non si chiudono
+w('json_minimizzato.json', '{"voci":[' + ','.join('{"id":%d,"v":[1,2,3]}' % i for i in range(4000)) + ']}')
+w('jsonc_commenti.jsonc', '// impostazioni\n{\n  /* blocco\n     su più righe */\n  "a": 1, // fine riga\n'
+  '  "b": [\n    1,\n    2,\n  ],\n  "c": { "d": "x\\"y", },\n}\n')
+w('json_non_valido.json', '{\n  "a": [1, 2,\n  "b": parola_sbagliata,\n  "c": { "d": "senza fine\n}\n')
+w('json_dentro.txt', '{\n  "resta": "testo semplice"\n}\n')
+
+# --- XML --------------------------------------------------------------------------------------
+def xml_item(i):
+    return (f'  <voce id="{i}" attiva="{"sì" if i % 2 else "no"}">\n'
+            f'    <nome>Voce àèì {i} &amp; altro</nome>\n'
+            f'    <!-- commento {i} -->\n'
+            f'    <posizione x="{i % 100}" y=\'{i % 37}\'/>\n'
+            f'    <note>\n      Testo su più righe,\n      con &lt;segni&gt; e &#169;.\n    </note>\n'
+            f'  </voce>\n')
+
+def xml_doc(target):
+    head = '<?xml version="1.0" encoding="utf-8"?>\n<elenco xmlns:x="urn:prova">\n'
+    return head + fill(xml_item, target - len(head)) + '</elenco>\n'
+
+w('xml_10k.xml', xml_doc(10_000))
+w('xml_252k.xml', xml_doc(252_000))
+w('xml_oltre_256k.xml', xml_doc(300_000))               # tagliato: gli elementi aperti non diventano nodi
+w('xml_minimizzato.xml', '<r>' + ''.join('<v i="%d"><a>x</a></v>' % i for i in range(4000)) + '</r>')  # una riga: niente nodi
+
+w('xml_tutto.xml', '''<?xml version="1.0" encoding="utf-8"?>
+<?xml-stylesheet href="stile.xsl" type="text/xsl"?>
+<!DOCTYPE nota [
+  <!ELEMENT nota (a, b)>
+]>
+<!-- commento
+     su più righe -->
+<nota xmlns="urn:a" xmlns:b="urn:b"
+      lingua="it"
+      versione='2'>
+  <a>Testo &amp; entità &#x263A; &sconosciuta; & da sola</a>
+  <b:figlio attr="valore
+su più righe"/>
+  <codice><![CDATA[
+    if (a < b && c > d) { return "<non è un tag>"; }
+  ]]></codice>
+  <misto>prima <em>in mezzo</em> dopo
+    e ancora</misto>
+  <vuoto></vuoto>
+  <unariga>niente nodo</unariga><dopo>
+    il nodo di questa riga è "dopo"
+  </dopo>
+  <a><b>
+    due elementi sulla stessa riga: il nodo è il primo
+  </b></a>
+</nota>
+''')
+
+w('xml_non_valido.xml', '''<radice>
+  <aperto>
+    <dentro>mai chiuso
+  </aperto>
+  </orfano>
+  <x attr="senza fine>
+  <y>dopo la virgoletta mancante</y>
+  a < b e c > d nel testo
+  <z>
+''')
+
+w('progetto.csproj', '''<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(Configuration)'=='Debug'">
+    <PackageReference Include="Esempio" Version="1.2.3" />
+  </ItemGroup>
+</Project>
+''')
+w('finestra.xaml', '''<Window x:Class="Prova.Finestra"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Prova" Height="350" Width="525">
+    <Grid>
+        <TextBlock Text="{Binding Nome}" Margin="8"/>
+    </Grid>
+</Window>
+''')
+w('disegno.svg', '''<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100"
+     viewBox="0 0 100 100">
+  <path d="M 10 10
+           L 90 10
+           L 50 90 Z"
+        fill="#3a8ed0"/>
+  <circle cx="50" cy="50" r="20"/>
+</svg>
+''')
+w('web.config', '''<?xml version="1.0"?>
+<configuration>
+  <appSettings>
+    <add key="chiave" value="valore"/>
+  </appSettings>
+</configuration>
+''')
+w('ini_non_xml.config', '[sezione]\nchiave=valore\n; un .config che non è XML: resta come testo\n')
+w('xml_dentro.txt', '<resta>\n  testo semplice\n</resta>\n')
+print('ok:', root)

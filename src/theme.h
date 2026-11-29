@@ -55,7 +55,8 @@
     X(C_ON_CLOSE,       rgba(0xff, 0xff, 0xff),            rgba(0xff, 0xff, 0xff))         /* il suo simbolo */ \
     X(C_KNOB_ON,        rgba(0x10, 0x10, 0x10),            rgba(0xff, 0xff, 0xff))         /* pallino di un interruttore acceso, sul fondo C_ACCENT */ \
     X(C_SEL_EDGE_PARENT, rgba(0x3a, 0x8e, 0xd0, 153),      rgba(0x00, 0x78, 0xd4, 153))    /* pillola dell'unità che contiene la cartella aperta (C_SEL_EDGE al 60%) */ \
-    /* Sintassi nell'anteprima formattata (JSON): punteggiatura e commenti in C_DIM, il resto C_TEXT. */ \
+    /* Sintassi nell'anteprima formattata (JSON, e XML con gli stessi: SYN_TAG, SYN_ATTR, SYN_ENTITY in */ \
+    /* preview.cpp): punteggiatura e commenti in C_DIM, il resto C_TEXT. */ \
     /* Contrasti su C_BG: scuro 11,4 6,5 10 5,8; chiaro 7,7 7,8 4,6 8,6 */ \
     X(C_SYN_KEY,        rgba(0x9c, 0xdc, 0xfe),            rgba(0x04, 0x51, 0xa5))         /* chiave di un oggetto */ \
     X(C_SYN_STRING,     rgba(0xce, 0x91, 0x78),            rgba(0xa3, 0x15, 0x15))         /* stringa */ \

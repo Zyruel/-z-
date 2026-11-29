@@ -101,6 +101,25 @@ le opzioni che Zyruel non ha scelto e una proposta fuori dal compito:
   copia esattamente il file), più memoria (fino a circa il doppio dei 256 KB) e tempo sul thread;
   e un modo di dire che il testo è riformattato (la banda in fondo).
 
+### XML formattato: le strade non prese (novembre 2026, prompt 003 della 1.0.0-beta.10)
+
+L'XML nell'anteprima ha i colori e i nodi del JSON (DESIGN.md, "testo formattato"). Restano qui
+le opzioni che Zyruel non ha scelto il 29/11/2026 e due proposte fuori dal compito:
+
+- **Scartate da Zyruel:** come estensioni XML, solo le otto già lette come testo più `.xaml`; o
+  in più ogni testo che comincia con `<?xml` (`.gpx`, `.kml`, `.rss`…), che avrebbe cambiato la
+  regola "decide l'estensione"; colori più calmi, col nome del tag in `C_SYN_KEY` e gli attributi
+  in `C_TEXT`; "… N elementi" al posto di "… N voci" (un elemento con solo testo direbbe "0
+  elementi").
+- **Proposta, non chiesta a Zyruel: un elemento che si chiude da solo su più righe come nodo**
+  (`<path d="…" … />` degli SVG, `<PackageReference … />` con gli attributi a capo). Oggi non lo
+  è, perché non ha figli: "… 0 voci" non direbbe niente. Si potrebbe chiudere su
+  `<path … />` contando gli attributi; costo piccolo nel tokenizer, ma un testo nuovo da decidere.
+- **Proposta, non chiesta a Zyruel: HTML** (fuori dal compito del 003). Il tokenizer dell'XML
+  lo colora già quasi tutto, ma i nodi sarebbero sbagliati: gli elementi senza chiusura (`<br>`,
+  `<img>`, `<p>` e `<li>` lasciati aperti) resterebbero sulla pila. Servirebbe la tabella degli
+  elementi vuoti e le chiusure implicite, e `<script>`/`<style>` come testo.
+
 ## Archivi
 
 ### Modificare gli zip (novembre 2026, dopo la 0.26)

@@ -20,6 +20,25 @@ aveva portato **Questo PC** nella barra laterale, **connetti e disconnetti unit�
 0000); la 0.19 la **vista a griglia** e **annulla e ripeti**. Le prove delle sezioni 000 e 00
 restano da fare. Se qualcosa non va, la 0.20 è in `build\z-f-0.20.exe`.
 
+## 0000000000000000000000000000000000000000000000000000000000000000. XML formattato nell'anteprima (z-f-dev, novembre 2026)
+
+Prompt 003. MSVC senza avvisi; zig non provato (sezione sotto). Il tokenizer provato da Claude il
+29/11 con `prove\formattata-tokenizer.py` su tutti i file di `prove\formattata-prova.py`: classi
+e nodi giusti anche su dichiarazioni, DOCTYPE, commenti e CDATA su più righe, tag che vanno a
+capo, valori su più righe, testo misto, due elementi sulla stessa riga, l'XML non valido (tag
+mai chiusi, chiusure orfane, virgoletta mancante, `a < b` nel testo), il tagliato a 256 KB e il
+minimizzato (niente nodi); `.txt` con un XML e `.config` non XML restano testo. Poi a schermo in
+z-f-dev, finestra ingrandita, anteprima a destra: colori nel tema scuro e nel chiaro (tag e
+attributi, due blu, si distinguono), chiusura dal quadratino e riapertura da "… 8 voci" del
+nodo con il tag su tre righe (`<nota xmlns="urn:a" xmlns:b="urn:b" … 8 voci </nota>`), tooltip
+"Elemento", la descrizione nuova dell'opzione. Misure in `docs/ARCHITETTURA.md`, "Testo
+formattato".
+
+- [ ] L'aspetto dei colori dell'XML a 175%, da vicino (gli screenshot di Claude sono ridotti).
+- [ ] Un `.csproj` o `.xaml` vero, grande, con i nodi chiusi e riaperti mentre si scorre.
+- [ ] La scorciatoia "Clic sul quadratino di un JSON o XML" nell'elenco delle scorciatoie (non
+  guardata).
+
 ## 000000000000000000000000000000000000000000000000000000000000000. JSON formattato nell'anteprima (z-f-dev, novembre 2026)
 
 Prompt 002. MSVC senza avvisi; zig non provato (non nel PATH di questa sessione, e la build con

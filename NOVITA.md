@@ -39,6 +39,13 @@ versione sono nelle sezioni di `prove\da-verificare.md`; i dettagli tecnici in
   − li chiude in una riga, `"scripts": { … 4 voci },`, un clic sul + (o su "… 4 voci") li riapre.
   Un file non valido o troppo grande si colora fin dove si capisce. Si spegne nelle opzioni,
   "Anteprima formattata".
+- **XML formattato nell'anteprima:** anche i file XML hanno i colori della sintassi (tag,
+  attributi, valori, entità come `&amp;`; commenti e segni più tenui) e gli elementi su più righe
+  si chiudono e si riaprono col quadratino: `<PropertyGroup> … 2 voci </PropertyGroup>`. Vale per
+  `.xml`, `.xaml`, `.svg`, `.config`, `.manifest`, i progetti di Visual Studio (`.csproj`,
+  `.vcxproj`, `.vbproj`, `.fsproj`, `.props`, `.targets`, `.filters`) e `.resx`, `.nuspec`,
+  `.natvis`, `.xsd`, `.xsl`, `.xslt`, `.plist`, `.xlf`. Come per il JSON, un file sbagliato o
+  troppo grande si colora fin dove si capisce, e l'interruttore è lo stesso.
 
 ## 1.0.0-beta.9 (novembre 2026)
 

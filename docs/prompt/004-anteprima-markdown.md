@@ -8,7 +8,7 @@ Nell'anteprima un file .md (e .markdown) si legge formattato: titoli, grassetto 
 Terza fase delle anteprime formattate (vedi 002), la più impegnativa: il testo non è più monospazio e va a capo con larghezze diverse, e servono font in più.
 
 ## Da leggere
-DESIGN.md (tipografia, anteprima); ARCHITETTURA.md, "Testo" (atlante dei glifi, `text.cpp`) e "Tooltip e anteprima".
+DESIGN.md (tipografia, anteprima); ARCHITETTURA.md, "Testo" (atlante dei glifi, `text.cpp`) e "Tooltip e anteprima", con "Testo formattato" (i tokenizer del JSON e dell'XML scrivono con `PvSynOut`; le estensioni in tabelle accanto a `kTextExt`). I file finti: `prove\formattata-prova.py`, da allargare ai Markdown; `prove\formattata-tokenizer.py` prova un tokenizer senza schermo.
 
 ## Da fare
 1. Aspetto in DESIGN.md prima del codice (misure dei titoli, rientri, fondo del codice), da far confermare a Zyruel.

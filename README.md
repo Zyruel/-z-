@@ -37,7 +37,7 @@ bit (provato su Windows 11).
 - **Anteprima** (Alt+P) di immagini, testo e cartelle, a destra o in basso (˅ accanto a ◨, Alt+Shift+P);
   una cartella nell'anteprima è una seconda lista, con la sua vista e il suo filtro, su cui si
   seleziona, si copia, si trascina e si rinomina; il testo si seleziona e si copia com'è nel file;
-  i JSON hanno i colori della sintassi e gli oggetti che si chiudono e si riaprono (+ e −).
+  JSON e XML hanno i colori della sintassi, e oggetti ed elementi che si chiudono e si riaprono (+ e −).
 - **Viste con lo zoom** (Ctrl+rotellina): Dettagli, Elenco a colonne, Icone con le miniature da
   piccole a molto grandi; la vista si ricorda per cartella.
 - **Operazioni sui file** con il motore di Explorer (avanzamento, conflitti, permessi), **annulla e
@@ -139,7 +139,7 @@ Le stesse che elencano le opzioni (Ctrl+,), dove si possono anche cercare.
 | Tab · clic nel pannello | Passa la tastiera alla lista o all'anteprima di una cartella |
 | Doppio clic nell'anteprima | Apre il file; una cartella in una nuova scheda in background |
 | Trascina nel testo dell'anteprima · doppio clic · triplo clic | Seleziona il testo · la parola · la riga |
-| Clic sul quadratino di un JSON | Nell'anteprima: chiude (−) o riapre (+) l'oggetto o l'array |
+| Clic sul quadratino di un JSON o XML | Nell'anteprima: chiude (−) o riapre (+) l'oggetto, l'array o l'elemento |
 | Ctrl+C · Ctrl+A | Nel testo dell'anteprima: copia la selezione · seleziona tutto il testo |
 | Ctrl+Shift+2 · Ctrl+Shift+3 | Passa alla vista Dettagli · Elenco |
 | Ctrl+Shift+4 · Ctrl+Shift+5 · Ctrl+Shift+6 | Passa alle icone piccole · medie · grandi (zoom 40 · 70 · 100%) |

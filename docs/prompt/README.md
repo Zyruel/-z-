@@ -6,7 +6,6 @@
 
 | Prompt | Stato | Dopo | In parallelo con |
 | --- | --- | --- | --- |
-| [003 · Anteprima dell'XML](003-anteprima-xml.md) | bozza | 002 | — |
 | [004 · Anteprima del Markdown](004-anteprima-markdown.md) | bozza | 002 | 003 |
 
 Il prossimo passo si sceglie con Zyruel da `docs/idee.md` e diventa un prompt qui.

@@ -640,9 +640,25 @@ Mostra la voce sotto il cursore e la segue mentre ci si muove con le frecce.
     0,43 ms (peggiore 0,60). Memoria privata con lo stesso file a schermo 85,7 MB prima, 84,6–85,6
     dopo (la selezione sono due interi); oggetti GDI 65 in tutte e due. Ctrl+A e Ctrl+C sul
     minimizzato: 262 144 caratteri, senza a capo dove la riga è spezzata a `kPvLineMax`.
-- **Testo formattato** (JSON e JSONC con `A.prevFormat`, opzione "Anteprima formattata"; aspetto in
-  DESIGN.md). Lo stesso testo, con due vettori in più in `PvRes`, fatti sul thread da `pvJson` dopo
-  `pvText` (la richiesta porta `PvReq::format`):
+- **Testo formattato** (JSON e JSONC, XML, con `A.prevFormat`, opzione "Anteprima formattata";
+  aspetto in DESIGN.md). Lo stesso testo, con due vettori in più in `PvRes`, fatti sul thread da
+  un tokenizer dopo `pvText` (la richiesta porta `PvReq::format`): `pvJson` per le estensioni di
+  `kJsonExt`, `pvXml` per quelle di `kXmlExt` (le tabelle accanto a `kTextExt`, e anche loro
+  testo per `pvTextKind`: decide l'estensione, non il contenuto). I due tokenizer scrivono con
+  `PvSynOut` (`mark` per gli intervalli, `lineOf` per la riga di un offset, `done` per ordinare
+  i nodi); il resto (disegno, nodi, clic, selezione) non sa da quale formato vengono, tranne il
+  tooltip (`PvRes::xml`: "Elemento").
+  - *XML (`pvXml`):* un passaggio, senza validare. Tag, attributi e valori (anche su più righe;
+    un valore senza la virgoletta finisce al primo `<`, che nell'XML non può contenere),
+    commenti, CDATA, dichiarazioni (`<?…?>`, `<!…>` come un tag, senza nodo), entità. Una pila
+    degli elementi aperti: un tag che chiude chiude il più vicino con lo stesso nome, e quelli
+    aperti dentro e mai chiusi non diventano nodi; uno senza elemento aperto si colora e basta.
+    Il nodo comincia nella riga del `<`; `PvNode::open` è il `>` del tag (o l'ultimo carattere
+    della sua prima riga, se il tag va a capo: il testo di un nodo chiuso sta in una riga),
+    `close` il `<` del tag che chiude. Gli a capo veri si contano a parte (`nlTo`, che avanza con
+    gli offset), non nel ciclo come in `pvJson`, perché valori, commenti, CDATA e testo ne
+    contengono. Le classi sono quelle del JSON con un altro nome (`SYN_TAG`, `SYN_ATTR`,
+    `SYN_ENTITY`): i colori restano in un posto solo.
   - *Sintassi:* `PvRes::syn`, intervalli `(inizio << 3) | classe` in ordine, ognuno fino al
     successivo (non un byte per carattere); due vicini della stessa classe sono uno, gli spazi
     restano della classe di prima. `pvDrawRun` disegna un pezzo di riga a pezzi con `drawMono`,
@@ -672,8 +688,21 @@ Mostra la voce sotto il cursore e la segue mentre ci si muove con le frecce.
     schermo scorrendo 0,15 ms prima, 0,16 dopo (peggiore 0,54 e 0,40); oggetti GDI 64 (picco 76)
     in tutte e due, USER 29 e 28. Memoria privata 75,5 MB prima e 72,9 dopo, working set 69,3 e
     61,8: la differenza è del rumore (le due finestre hanno avuto storie diverse). Stima, non
-    misurata: per quel file circa 0,2 MB tra intervalli (4 byte l'uno) e nodi (20 byte l'uno),
+    misurata: per quel file circa 0,2 MB tra intervalli (4 byte l'uno) e nodi (24 byte l'uno),
     liberati cambiando voce.
+  - *Misurato, XML* (1.0.0-beta.10, prompt 003, stesso PC, finestra ingrandita, anteprima a
+    destra; build di prima e di dopo sugli stessi file finti di `prove\formattata-prova.py`):
+    exe di prova (MSVC) da 1 261 568 a 1 267 200 byte (+5,5 KB, 0,4%). Decodifica (F12, lettura
+    del testo e tokenizer) di un XML da 10 KB 0,0 ms prima e 0,1 dopo, da 251 KB (10 236 righe,
+    2 275 nodi, 45 496 intervalli) 0,5 ms prima e 1,0 dopo, sul thread. Il tokenizer da solo
+    (`pvXml` con `prove\formattata-tokenizer.py`, mediana di 21 giri): 0,02 ms
+    sui 10 KB, 0,75 ms sui 251 KB, 0,74 su quello tagliato a 256 KB, 0,50 ms su un minimizzato
+    di 93 KB (48 righe spezzate, nessun nodo); `pvJson` sui 252 KB dello stesso script 0,52 ms.
+    Preparazione del frame col file da 251 KB a schermo scorrendo 0,19 ms prima, 0,23 dopo
+    (peggiore 0,31 e 0,42: i pezzi colorati di ogni riga sono più `drawMono`). Memoria privata
+    75,0 MB prima e 74,6 dopo, working set 64,5 e 63,0 (rumore); oggetti GDI 64 (picco 76) e
+    USER 29 (picco 33) in tutte e due. Stima, non misurata: per quel file circa 0,23 MB tra
+    intervalli e nodi.
 - **Cartelle:** il contenuto ordinato come la lista, al massimo `kPvDirMax` (5000) voci o 300 ms
   di lettura. Il `Listing` letto passa alla **lista dell'anteprima** (`PV.pane`, un `ListPane`),
   che è una seconda lista vera (sotto).

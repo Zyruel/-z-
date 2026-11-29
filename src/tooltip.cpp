@@ -14,7 +14,7 @@ enum TipKind { TIP_NONE, TIP_ROW, TIP_SIDE, TIP_TAB, TIP_TABPLUS, TIP_TABCLOSE, 
                TIP_OPTIONS, // pannello delle opzioni: scorciatoia troncata, o riga con una scorciatoia (options.cpp)
                TIP_COLFILTER, // imbuto del filtro di una colonna nell'intestazione (columns.cpp)
                TIP_GROUP,     // intestazione di un gruppo nella lista (indice in A.groups)
-               TIP_NODE };    // quadratino di un nodo del JSON nell'anteprima (indice in PvRes::nodes, preview.cpp)
+               TIP_NODE };    // quadratino di un nodo del JSON o dell'XML nell'anteprima (indice in PvRes::nodes, preview.cpp)
 
 struct TipInfo {           // risultato del thread
     uint64_t gen = 0;
@@ -396,7 +396,7 @@ static bool tipBuild() {
         T.groupCol = A.groupCol;
         break;
     }
-    case TIP_NODE: // quadratino di un nodo del JSON: chiude o apre
+    case TIP_NODE: // quadratino di un nodo del JSON o dell'XML: chiude o apre
         if (!previewNodeTip(T.index, T.owner)) return false;
         break;
     case TIP_COLFILTER: { // imbuto del filtro di una colonna

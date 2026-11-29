@@ -82,7 +82,7 @@ static Shortcut kView[] = {
     { { K(M_PANE_KEYS, 0, VK_TAB), { L"clic nel pannello", 0 } }, L"Passa la tastiera alla lista o all'anteprima di una cartella" },
     { { { L"Doppio clic nell'anteprima", 0 } }, L"Apre il file; una cartella in una nuova scheda in background" },
     { { { L"Trascina nel testo dell'anteprima", 0 }, { L"doppio clic", 0 }, { L"triplo clic", 0 } }, L"Seleziona il testo · la parola · la riga" },
-    { { { L"Clic sul quadratino di un JSON", 0 } }, L"Nell'anteprima: chiude (\x2212) o riapre (+) l'oggetto o l'array" },
+    { { { L"Clic sul quadratino di un JSON o XML", 0 } }, L"Nell'anteprima: chiude (\x2212) o riapre (+) l'oggetto, l'array o l'elemento" },
     // Scritti a mano in previewTextKey: valgono solo con la tastiera nel testo (altrimenti Ctrl+C copia i file)
     { { { L"Ctrl+C", M_TEXT_COPY }, { L"Ctrl+A", M_TEXT_ALL } }, L"Nel testo dell'anteprima: copia la selezione · seleziona tutto il testo" },
     { { K(M_VIEW_DETAILS, KC | KS, '2'), K(M_VIEW_LIST, KC | KS, '3') }, L"Passa alla vista Dettagli · Elenco" },
@@ -683,7 +683,7 @@ static void drawOptions(double dt) {
         opt(L"Anteprima", nullptr, A.prevOpen, OP.knobPreview, OPT_PREVIEW, C_DIM, M_PREVIEW);
         namePick(L"Posizione dell'anteprima", A.prevBottom ? L"In basso" : L"A destra", OPT_PREVIEW_POS_PREV, OPT_PREVIEW_POS_NEXT, M_PREVIEW_SWAP);
         namePick(L"Carattere dell'anteprima", FM.face, OPT_MONO_PREV, OPT_MONO_NEXT);
-        opt(L"Anteprima formattata", L"JSON con i colori della sintassi e gli oggetti che si chiudono (+ e \x2212)",
+        opt(L"Anteprima formattata", L"JSON e XML: colori della sintassi, oggetti ed elementi che si chiudono (+ e \x2212)",
             A.prevFormat, OP.knobFormat, OPT_PREVIEW_FMT);
         cy += px(ui::GAP_M);
 

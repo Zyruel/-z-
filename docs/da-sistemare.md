@@ -17,11 +17,6 @@ quel codice, o tutti insieme in un momento tranquillo. Quando una voce è fatta 
   1 068 ms, fino all'Esc. Deduzione (da verificare): il rilascio di F10 arriva a `DefWindowProc`,
   che entra nella modalità menu della finestra (`SC_KEYMENU`) e ci resta fino a Esc; se è così,
   basta non passare a `DefWindowProc` il WM_SYSKEYUP di F10 quando ha già aperto un menu.
-- [ ] **Cartella di prova dei JSON in `prove\`** (prompt 002, 29/11). Lo script che crea i file
-  finti (10 KB, 252 KB, oltre 256 KB, minimizzato, JSONC con commenti e virgole finali, non
-  valido, un `.txt` con un JSON) è stato scritto nello scratchpad della sessione, che si perde.
-  Va rifatto come `prove\json-prova.py <cartella>`, accanto ad `anteprima-prova.py`, e allargato
-  agli XML del 003 e ai Markdown del 004: servirà a tutte e due.
 - [ ] **zig non nel PATH della sessione** (29/11, prompt 002): `build_zig.bat` dice "zig non
   trovato", mentre il 001 lo aveva installato (0.17.1). Da capire se la finestra di Claude non
   vede il PATH nuovo; la build con zig resta comunque ferma su `pvImage` (sotto).
