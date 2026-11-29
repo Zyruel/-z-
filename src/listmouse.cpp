@@ -213,8 +213,7 @@ static void mqTick() {
     float edgeLo = (lst ? A.listX : A.listTop) + A.rowH, edgeHi = (lst ? itemsRight() : A.listTop + A.listH) - A.rowH;
     float d = m < edgeLo ? m - edgeLo : m > edgeHi ? m - edgeHi : 0;
     if (d != 0 && maxScroll() > 0) {
-        float k = std::min(ui::MARQUEE_SCROLL_MAX, 1 + fabsf(d) / A.rowH);
-        A.scrollTarget += (d < 0 ? -1 : 1) * A.rowH * ui::DRAG_SCROLL * k;
+        A.scrollTarget += A.rowH * dragScrollRows(d, A.rowH);
         clampScroll();
         A.scrollY = A.scrollTarget;
     }

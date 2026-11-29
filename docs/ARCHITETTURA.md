@@ -636,8 +636,9 @@ Mostra la voce sotto il cursore e la segue mentre ci si muove con le frecce.
     il doppio clic, con `under`, il carattere sotto il mouse: col confine più vicino, sulla metà
     destra dell'ultima lettera di una parola si prendevano gli spazi dopo).
     Trascinando oltre il bordo alto o basso scorre col timer 20 (`pvSelTick`, ogni `DRAG_TICK`,
-    con la velocità del rettangolo della lista: `DRAG_SCROLL` righe per passo, fino a
-    `MARQUEE_SCROLL_MAX` volte più il mouse è lontano): niente frame continui mentre il mouse sta
+    con la velocità del rettangolo della lista, `dragScrollRows` in `app.cpp`: `DRAG_SCROLL` righe
+    per passo, fino a `MARQUEE_SCROLL_MAX` volte più il mouse è lontano; le righe intere da
+    `pvDragSteps`): niente frame continui mentre il mouse sta
     fermo dentro il testo. Doppio clic `pvSelectWord`, triplo clic (un clic entro il tempo del
     doppio clic, nello stesso punto) `pvSelectLine`, la riga del file col suo a capo. Ctrl+C manda
     la parte selezionata a `clipSetText` (sul suo thread): `previewTextCopy`, come "Seleziona

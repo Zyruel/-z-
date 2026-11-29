@@ -2746,6 +2746,16 @@ static bool previewTextUp(int x, int y) {
     return true;
 }
 
+// Le righe intere da scorrere in questo passo del timer (dragScrollRows), con le frazioni che restano in
+// acc per il passo dopo; col mouse dentro i bordi (d 0) niente, e acc si azzera
+static int pvDragSteps(float d, float lh, float& acc) {
+    if (d == 0) { acc = 0; return 0; }
+    acc += dragScrollRows(d, lh);
+    int k = (int)acc;
+    acc -= (float)k;
+    return k;
+}
+
 // Di lato, mentre si trascina nel Markdown: la tabella della riga sotto il mouse scorre se il mouse è
 // prima del suo rientro o oltre il bordo destro del testo, come il testo in verticale. true se si è mossa
 static bool mdSelTickX(const PvGeom& g, float lh) {
@@ -2754,15 +2764,12 @@ static bool mdSelTickX(const PvGeom& g, float lh) {
     int bi = mdLineTable(line);
     float l = bi >= 0 ? g.x0 + PV.mdB[(size_t)bi].left : 0;
     float d = bi < 0 ? 0 : PV.dragX < l ? PV.dragX - l : PV.dragX >= g.x1 ? PV.dragX - g.x1 + 1 : 0;
-    if (d == 0) { PV.dragAccX = 0; return false; }
-    PV.dragAccX += (d < 0 ? -1 : 1) * ui::DRAG_SCROLL * std::min(ui::MARQUEE_SCROLL_MAX, 1 + fabsf(d) / lh);
-    int k = (int)PV.dragAccX;
-    PV.dragAccX -= (float)k;
+    int k = pvDragSteps(d, lh, PV.dragAccX);
     return k && mdSetX((size_t)bi, PV.mdSX[(size_t)bi] + k * lh);
 }
 
 // Timer 20, mentre si trascina: col mouse sopra o sotto le righe il testo scorre, più veloce quanto
-// più il mouse è lontano, come il rettangolo della lista (DRAG_SCROLL, MARQUEE_SCROLL_MAX); nel
+// più il mouse è lontano, come il rettangolo della lista (dragScrollRows); nel
 // Markdown, oltre i bordi di una tabella che scorre, anche la tabella di lato
 static void pvSelTick() {
     if (!PV.selDrag || GetCapture() != A.hwnd || !PV.textShown) { pvSelDragStop(); return; }
@@ -2772,14 +2779,7 @@ static void pvSelTick() {
     float lh = md ? mdLineStep() : pvLineH(), top = g.bodyTop, bot = md ? g.bodyBot : g.bodyTop + PV.visRows * lh;
     bool moved = md && mdSelTickX(g, lh);
     float d = PV.dragY < top ? PV.dragY - top : PV.dragY > bot ? PV.dragY - bot : 0;
-    int k = 0;
-    if (d != 0) {
-        PV.dragAcc += (d < 0 ? -1 : 1) * ui::DRAG_SCROLL * std::min(ui::MARQUEE_SCROLL_MAX, 1 + fabsf(d) / lh);
-        k = (int)PV.dragAcc;
-        PV.dragAcc -= (float)k;
-    } else {
-        PV.dragAcc = 0;
-    }
+    int k = pvDragSteps(d, lh, PV.dragAcc);
     if (k && md) {
         float y0 = PV.mdY;
         mdScroll(k * lh);
