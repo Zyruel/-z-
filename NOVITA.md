@@ -8,6 +8,11 @@ erano `0.N`. Ogni rilascio, dalla 1.0.0-beta.2, ha un tag `v<versione>` e una
 versione sono nelle sezioni di `prove\da-verificare.md`; i dettagli tecnici in
 [`ARCHITETTURA.md`](docs/ARCHITETTURA.md).
 
+## 1.0.0-beta.10 (in corso)
+
+- **Pannello F12:** mostra anche la memoria del processo (privata e working set, col picco) e gli
+  oggetti GDI e USER in uso, col picco.
+
 ## 1.0.0-beta.9 (novembre 2026)
 
 - **Colonne a scelta:** col tasto destro sull'intestazione si scelgono le colonne da mostrare tra

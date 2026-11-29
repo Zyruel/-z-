@@ -6,8 +6,9 @@
 
 | Prompt | Stato | Dopo | In parallelo con |
 | --- | --- | --- | --- |
-
-Nessun prompt. Il prossimo passo si sceglie con Zyruel da `docs/idee.md` e diventa un prompt qui.
+| [001 · Anteprima del JSON](001-anteprima-json.md) | pronto | — | — |
+| [002 · Anteprima dell'XML](002-anteprima-xml.md) | bozza | 001 | — |
+| [003 · Anteprima del Markdown](003-anteprima-markdown.md) | bozza | 001 | 002 |
 
 ## Il modello
 

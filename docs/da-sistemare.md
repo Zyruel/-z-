@@ -5,6 +5,13 @@ quel codice, o tutti insieme in un momento tranquillo. Quando una voce è fatta 
 (la storia resta in git). Le idee nuove sono in `idee.md`, le prove a mano in
 `prove\da-verificare.md`, i debiti tecnici più grandi in `CLAUDE.md`.
 
+- [ ] **Compilazione incrociata da Linux** (skill `/prova`). Con zig 0.14 e 0.17 da `pip install
+  ziglang` non compila: le intestazioni mingw non dichiarano `IWICBitmapSourceTransform`
+  (`preview.cpp`, la decodifica JPEG ridotta), e escono avvisi che con zig sul PC non escono
+  (`-Wcast-function-type-mismatch` su `GetProcAddress`, `-Wmissing-field-initializers`,
+  `float s` inutilizzato in `render.cpp`). Da decidere: fissare nella skill la versione di zig che
+  va, o dichiarare l'interfaccia in `base.h` quando manca (novembre 2026).
+
 - [ ] **Atlante delle miniature con lista e anteprima in Icone a misure diverse** (`thumbs.cpp`).
   I posti sono grandi quanto il riquadro più grande in uso (calano solo quando quello scende alla
   metà o meno): a 175% l'anteprima in Icone grandi ha riquadri di 448 px, quindi nell'atlante

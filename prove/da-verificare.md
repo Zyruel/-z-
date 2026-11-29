@@ -20,6 +20,20 @@ aveva portato **Questo PC** nella barra laterale, **connetti e disconnetti unit�
 0000); la 0.19 la **vista a griglia** e **annulla e ripeti**. Le prove delle sezioni 000 e 00
 restano da fare. Se qualcosa non va, la 0.20 è in `build\z-f-0.20.exe`.
 
+## 00000000000000000000000000000000000000000000000000000000000. Peso del processo nel pannello F12 (z-f-dev, novembre 2026)
+
+Fase 0 delle anteprime formattate (`docs/prompt/001-anteprima-json.md` e seguenti): il
+riferimento di oggi per memoria e oggetti GDI. Compilato solo con zig da Linux, non ancora provato
+su un PC.
+
+- [ ] F12 aperto: le righe "memoria: privata · working set" e "oggetti GDI · USER" compaiono sotto
+  "risoluzione", con i numeri che non passano sotto l'etichetta a 175%.
+- [ ] I numeri di riferimento, da scrivere in `docs/ARCHITETTURA.md` ("Misurato:"): all'avvio in
+  una cartella normale; dopo aver scorso l'anteprima su 20 file di testo e immagini; dopo aver
+  aperto e chiuso 10 volte il menu e le opzioni (GDI e USER devono tornare dove erano: se crescono
+  a ogni giro è una perdita).
+- [ ] Zero avvisi con MSVC (`build.bat dev`).
+
 ## 0000000000000000000000000000000000000000000000000000000000. Correzioni della revisione prima della 1.0.0-beta.9 (z-f-dev, novembre 2026)
 
 Revisione e `/controllo` del ramo prima del rilascio (28/11), corretti in più sessioni.

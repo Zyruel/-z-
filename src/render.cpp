@@ -815,6 +815,25 @@ static void render() {
             rows[nr].label = L"risoluzione"; rows[nr].head = false;
             wcsncpy(rows[nr].val, ex, 95); nr++;
         }
+        {
+            // Il peso del processo, il riferimento per ogni funzione nuova (memoria e oggetti GDI e
+            // USER, che Windows limita per processo). K32GetProcessMemoryInfo è in kernel32: nessuna
+            // DLL in più. Costa qualche microsecondo, solo con F12 aperto.
+            PROCESS_MEMORY_COUNTERS_EX pm = {};
+            pm.cb = sizeof(pm);
+            if (K32GetProcessMemoryInfo(GetCurrentProcess(), (PROCESS_MEMORY_COUNTERS*)&pm, sizeof(pm))) {
+                rows[nr].label = L"memoria: privata · working set"; rows[nr].head = false;
+                _snwprintf(rows[nr].val, 95, L"%.1f MB · %.1f MB (picco %.1f)", pm.PrivateUsage / 1048576.0,
+                           pm.WorkingSetSize / 1048576.0, pm.PeakWorkingSetSize / 1048576.0);
+                rows[nr].val[95] = 0; nr++;
+            }
+            HANDLE self = GetCurrentProcess();
+            rows[nr].label = L"oggetti GDI · USER"; rows[nr].head = false;
+            _snwprintf(rows[nr].val, 95, L"%lu (picco %lu) · %lu (picco %lu)", GetGuiResources(self, GR_GDIOBJECTS),
+                       GetGuiResources(self, GR_GDIOBJECTS_PEAK), GetGuiResources(self, GR_USEROBJECTS),
+                       GetGuiResources(self, GR_USEROBJECTS_PEAK));
+            rows[nr].val[95] = 0; nr++;
+        }
         head(L"Avvio (dalla creazione del processo)");
         row(L"caricamento → main", L"%.1f ms%s", A.stMain, L"");
         {

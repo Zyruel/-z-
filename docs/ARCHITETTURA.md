@@ -119,7 +119,11 @@ condivise sono in `app.h`.
   il registro stesso non tocca il disco dal thread dell'interfaccia. Il primo Present su una
   swapchain nuova della GPU (15–30 ms per il driver) si chiama "primo Present GPU" ed è normale.
 - **Pannello F12:** l'adattatore usato, i tempi di ogni fase dell'avvio e di ogni funzione (quali,
-  lo dice ogni area qui sotto), il messaggio più lento e l'attesa del vsync più lunga.
+  lo dice ogni area qui sotto), il messaggio più lento e l'attesa del vsync più lunga. In fondo
+  alla sezione della cartella il peso del processo: memoria privata e working set
+  (`K32GetProcessMemoryInfo`, in kernel32: niente psapi.dll) e gli oggetti GDI e USER con il loro
+  picco (`GetGuiResources`), il riferimento per misurare una funzione nuova. Windows limita gli
+  oggetti GDI di un processo (10.000 di solito): uno che cresce a ogni uso è una perdita.
 - **Barra dei tempi** (opzione `barra_tempi`, spenta di solito): lettura, ordinamento, filtro,
   costruzione del frame e avvio, dalla creazione del processo al primo frame.
 - **Crash:** `crashFilter` (`main.cpp`) scrive codice e indirizzo dell'errore, relativo al modulo,
