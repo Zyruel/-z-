@@ -11,8 +11,8 @@
 | [da-sistemare.md](da-sistemare.md) | Aperti: piccole correzioni e scelte minori da confermare | Quando si tocca quel codice | Appena viene fuori qualcosa; la voce fatta si toglie |
 | [prove/da-verificare.md](../prove/da-verificare.md) | Aperti: le prove a mano che restano, per sezione | Dopo una funzione, prima di un rilascio | Appena viene fuori qualcosa; la prova fatta si toglie |
 | [idee.md](idee.md) | Idee non ancora decise, con cosa servirebbe e cosa le frena rispetto ai principi | Per scegliere il prossimo passo | Appena viene in mente; quando diventa lavoro diventa un prompt |
-| [prompt/](prompt/README.md) | La coda del lavoro pronto da lanciare, un file per prompt | Per scegliere la prossima sessione (`/zw:prossimo`) | Chi lancia mette "in corso", chi chiude toglie il file |
+| [prompt/](prompt/README.md) | La coda del lavoro pronto da lanciare, un file per prompt | Per scegliere la prossima sessione (`/zw:next`) | Chi lancia mette "in corso", chi chiude toglie il file |
 | [NOVITA.md](../NOVITA.md) | Storia: cosa cambia in ogni versione; la sezione del rilascio è la nota della Release | Prima di un rilascio | Con ogni funzione, nella sezione della versione in corso |
 | [README.md](../README.md) | Per chi usa [z]f: cos'è, dove scaricarlo, cosa sa fare, scorciatoie, come compilarlo. Breve, niente misure né dettagli interni | — | Solo se cambia qualcosa per chi lo usa |
 
-La storia del codice è quella di git. Fuori da git: `build/` (eseguibili, registro `z-f-log.txt`, i bilanci di `/bilancio` in `build/bilanci/`) e `locale/` (i dati di `/zw:bilancio`).
+La storia del codice è quella di git. Fuori da git: `build/` (eseguibili, registro `z-f-log.txt`, i bilanci di `/bilancio` in `build/bilanci/`) e `locale/` (i dati di `/zw:review`).

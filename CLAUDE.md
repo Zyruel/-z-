@@ -50,8 +50,8 @@ commit solo quando li chiede, la chiusura e la guardia (`docs/decisioni.md`, D-0
 - **Bilancio:** dopo un rilascio, `/bilancio` (skill in `.claude/skills/bilancio`, la lancia solo
   Zyruel) valuta come si è lavorato nel ciclo: processo, decisioni, skill, script, permessi.
   Prende i dati dalle trascrizioni delle sessioni e da git e scrive un resoconto privato in
-  `build\bilanci\`; si applicano solo le proposte che Zyruel sceglie. Resta finché `/zw:bilancio`
-  del plugin, con i dati in `locale/bilanci/` e la configurazione in `.claude/bilancio.json`, non
+  `build\bilanci\`; si applicano solo le proposte che Zyruel sceglie. Resta finché `/zw:review`
+  del plugin, con i dati in `locale/reviews/` e la configurazione in `.claude/review.json`, non
   lo sostituisce su un ciclo vero (D-002).
 - **Repository pubblico:** nei file e nei messaggi di commit niente dati personali (l'autore è
   Zyruel, mai il nome di battesimo; niente riferimenti ad amici o altre persone; niente percorsi con
@@ -176,7 +176,7 @@ Come si compila e si prova, passo per passo: `/prova` (skill in `.claude/skills/
 
 ## Il lavoro
 
-Il lavoro pronto è in `docs/prompt/`, un prompt per sessione (`/zw:prossimo`, D-003); il
+Il lavoro pronto è in `docs/prompt/`, un prompt per sessione (`/zw:next`, D-003); il
 prossimo passo si sceglie con Zyruel da `docs/idee.md`. Prove a mano, piccole correzioni e idee
 si scrivono nei loro elenchi appena vengono fuori, non a memoria (`docs/README.md`). Il monitor
 di Zyruel è a 175%.
