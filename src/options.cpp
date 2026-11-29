@@ -82,6 +82,7 @@ static Shortcut kView[] = {
     { { K(M_PANE_KEYS, 0, VK_TAB), { L"clic nel pannello", 0 } }, L"Passa la tastiera alla lista o all'anteprima di una cartella" },
     { { { L"Doppio clic nell'anteprima", 0 } }, L"Apre il file; una cartella in una nuova scheda in background" },
     { { { L"Trascina nel testo dell'anteprima", 0 }, { L"doppio clic", 0 }, { L"triplo clic", 0 } }, L"Seleziona il testo · la parola · la riga" },
+    { { { L"Clic sul quadratino di un JSON", 0 } }, L"Nell'anteprima: chiude (\x2212) o riapre (+) l'oggetto o l'array" },
     // Scritti a mano in previewTextKey: valgono solo con la tastiera nel testo (altrimenti Ctrl+C copia i file)
     { { { L"Ctrl+C", M_TEXT_COPY }, { L"Ctrl+A", M_TEXT_ALL } }, L"Nel testo dell'anteprima: copia la selezione · seleziona tutto il testo" },
     { { K(M_VIEW_DETAILS, KC | KS, '2'), K(M_VIEW_LIST, KC | KS, '3') }, L"Passa alla vista Dettagli · Elenco" },
@@ -211,7 +212,7 @@ enum OptId { OPT_NONE = -1, OPT_CLOSE = 1, OPT_FONT_MINUS, OPT_FONT_PLUS, OPT_FA
              OPT_ANIM, OPT_SIDEBAR, OPT_DEFAULT, OPT_FOLDER, OPT_PREVIEW, OPT_MONO_PREV, OPT_MONO_NEXT,
              OPT_PREVIEW_POS_PREV, OPT_PREVIEW_POS_NEXT, OPT_THEME_PREV, OPT_THEME_NEXT,
              OPT_UNDO_PERSIST, OPT_SHELL_MENU, OPT_DIR_SIZES, OPT_EXT, OPT_DIALOGS, OPT_TIMES,
-             OPT_REOPEN, OPT_UPDATES, OPT_BETA, OPT_UPD_ACT, OPT_SEPARATE, OPT_VERSION };
+             OPT_REOPEN, OPT_UPDATES, OPT_BETA, OPT_UPD_ACT, OPT_SEPARATE, OPT_VERSION, OPT_PREVIEW_FMT };
 enum { OPT_TIP_ROW = 1 << 16 }; // OptionsPanel::tips: oltre, una riga troncata o con una scorciatoia (sotto, una scorciatoia troncata)
 
 struct OptionsPanel {
@@ -231,7 +232,7 @@ struct OptionsPanel {
     std::vector<RowTip> rowTips;       // righe dell'ultimo frame troncate o con una scorciatoia: etichetta e comandi
     int hover = OPT_NONE;
     HoverFade fade;
-    float knobAnim = 0, knobSide = 0, knobDefault = 0, knobPreview = 0, knobUndo = 0, knobMenu = 0, knobDirSizes = 0, knobDialogs = 0, knobTimes = 0; // posizione animata degli interruttori
+    float knobAnim = 0, knobSide = 0, knobDefault = 0, knobPreview = 0, knobFormat = 0, knobUndo = 0, knobMenu = 0, knobDirSizes = 0, knobDialogs = 0, knobTimes = 0; // posizione animata degli interruttori
     float knobReopen = 0, knobUpdates = 0, knobBeta = 0, knobSeparate = 0, knobExt = 0;
 } OP;
 
@@ -278,6 +279,7 @@ static void optionsOpen() {
     OP.knobSide = A.sideVisible ? 1.0f : 0.0f;
     OP.knobDefault = OP.defaultState == 1 ? 1.0f : 0.0f;
     OP.knobPreview = A.prevOpen ? 1.0f : 0.0f;
+    OP.knobFormat = A.prevFormat ? 1.0f : 0.0f;
     OP.knobUndo = A.undoPersist ? 1.0f : 0.0f;
     OP.knobMenu = A.shellMenu ? 1.0f : 0.0f;
     OP.knobDirSizes = A.dirSizes ? 1.0f : 0.0f;
@@ -356,6 +358,7 @@ static void optionsExec(int id) {
     case OPT_ANIM:       A.animations = !A.animations; settingsSave(); break;
     case OPT_SIDEBAR:    sidebarToggle(); break;
     case OPT_PREVIEW:    previewToggle(); break;
+    case OPT_PREVIEW_FMT: A.prevFormat = !A.prevFormat; settingsSave(); previewFormatChanged(); break;
     case OPT_PREVIEW_POS_PREV: case OPT_PREVIEW_POS_NEXT: previewPlace(!A.prevBottom); break; // due posizioni: ‹ e › si alternano
     case OPT_MONO_PREV:  optionsMonoFace(-1); break;
     case OPT_MONO_NEXT:  optionsMonoFace(1); break;
@@ -680,6 +683,8 @@ static void drawOptions(double dt) {
         opt(L"Anteprima", nullptr, A.prevOpen, OP.knobPreview, OPT_PREVIEW, C_DIM, M_PREVIEW);
         namePick(L"Posizione dell'anteprima", A.prevBottom ? L"In basso" : L"A destra", OPT_PREVIEW_POS_PREV, OPT_PREVIEW_POS_NEXT, M_PREVIEW_SWAP);
         namePick(L"Carattere dell'anteprima", FM.face, OPT_MONO_PREV, OPT_MONO_NEXT);
+        opt(L"Anteprima formattata", L"JSON con i colori della sintassi e gli oggetti che si chiudono (+ e \x2212)",
+            A.prevFormat, OP.knobFormat, OPT_PREVIEW_FMT);
         cy += px(ui::GAP_M);
 
         section(L"Integrazione con Windows");

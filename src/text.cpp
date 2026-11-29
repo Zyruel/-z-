@@ -375,18 +375,22 @@ static float monoAdv(uint32_t cp, float x) {
     return (float)monoGlyph(monoBlank(cp) ? L' ' : cp).adv;
 }
 
-// Testo col carattere dell'anteprima, fino a maxX (le righe arrivano già spezzate: niente "…")
-static void drawMono(float x, float y, const wchar_t* s, int n, uint32_t col, float maxX) {
+// Testo col carattere dell'anteprima, fino a maxX (le righe arrivano già spezzate: niente "…").
+// tab0: quanto testo della riga c'è prima, per le tabulazioni (un pezzo di riga disegnato da solo, in
+// un altro colore). Restituisce la larghezza disegnata; oltre maxX una larghezza che porta oltre maxX,
+// così i pezzi dopo non disegnano niente
+static float drawMono(float x, float y, const wchar_t* s, int n, uint32_t col, float maxX, float tab0 = 0) {
     float gx = floorf(x), gy = floorf(y), w = 0;
     for (int i = 0; i < n;) {
         uint32_t cp = decodeUtf16(s, n, i);
         bool blank = monoBlank(cp);
         Glyph g = monoGlyph(blank ? L' ' : cp); // una ricerca sola: misura e disegno
-        float a = cp == L'\t' ? monoAdv(cp, w) : (float)g.adv;
-        if (gx + w + a > maxX + 0.5f) break;
+        float a = cp == L'\t' ? monoAdv(cp, tab0 + w) : (float)g.adv;
+        if (gx + w + a > maxX + 0.5f) return maxX + 1 - gx;
         if (!blank) drawGlyph(gx + w, gy, g, col);
         w += a;
     }
+    return w;
 }
 
 // Disegna solo i glifi che stanno interi tra clipL e clipR (testo che scorre in una casella)

@@ -86,6 +86,21 @@ caso.
   davvero nuovi), e due percorsi visibili insieme possono confondere su quale cartella agiscono
   Incolla e Nuova cartella.
 
+### JSON formattato: le strade non prese (novembre 2026, prompt 002 della 1.0.0-beta.10)
+
+Il JSON nell'anteprima ha colori e nodi richiudibili (DESIGN.md, "testo formattato"). Restano qui
+le opzioni che Zyruel non ha scelto e una proposta fuori dal compito:
+
+- **Scartate da Zyruel il 29/11/2026:** le frecce ˅/› dei gruppi al posto del quadratino con + e
+  −; il clic su tutta la riga del nodo (toglierebbe la selezione del testo su quella riga);
+  ricordare i nodi chiusi di un file finché [z]f è aperto (oggi tornando su un file si riapre
+  tutto); una tavolozza più sobria, con le chiavi in `C_TEXT`.
+- **Proposta, non chiesta a Zyruel: riformattare un JSON minimizzato** (su più righe, rientrato),
+  così si legge e ha i nodi. Costo: il testo mostrato non sarebbe più quello del file, quindi
+  servirebbe un secondo testo con la mappa degli offset per la selezione e la copia (che oggi
+  copia esattamente il file), più memoria (fino a circa il doppio dei 256 KB) e tempo sul thread;
+  e un modo di dire che il testo è riformattato (la banda in fondo).
+
 ## Archivi
 
 ### Modificare gli zip (novembre 2026, dopo la 0.26)

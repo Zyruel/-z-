@@ -6,7 +6,6 @@
 
 | Prompt | Stato | Dopo | In parallelo con |
 | --- | --- | --- | --- |
-| [002 · Anteprima del JSON](002-anteprima-json.md) | pronto | 001 | — |
 | [003 · Anteprima dell'XML](003-anteprima-xml.md) | bozza | 002 | — |
 | [004 · Anteprima del Markdown](004-anteprima-markdown.md) | bozza | 002 | 003 |
 

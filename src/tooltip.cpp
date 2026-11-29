@@ -13,7 +13,8 @@ enum TipKind { TIP_NONE, TIP_ROW, TIP_SIDE, TIP_TAB, TIP_TABPLUS, TIP_TABCLOSE, 
                TIP_VIEW,   // vista e zoom nella barra di stato
                TIP_OPTIONS, // pannello delle opzioni: scorciatoia troncata, o riga con una scorciatoia (options.cpp)
                TIP_COLFILTER, // imbuto del filtro di una colonna nell'intestazione (columns.cpp)
-               TIP_GROUP };   // intestazione di un gruppo nella lista (indice in A.groups)
+               TIP_GROUP,     // intestazione di un gruppo nella lista (indice in A.groups)
+               TIP_NODE };    // quadratino di un nodo del JSON nell'anteprima (indice in PvRes::nodes, preview.cpp)
 
 struct TipInfo {           // risultato del thread
     uint64_t gen = 0;
@@ -395,6 +396,9 @@ static bool tipBuild() {
         T.groupCol = A.groupCol;
         break;
     }
+    case TIP_NODE: // quadratino di un nodo del JSON: chiude o apre
+        if (!previewNodeTip(T.index, T.owner)) return false;
+        break;
     case TIP_COLFILTER: { // imbuto del filtro di una colonna
         if (!colFilterable(T.index)) return false;
         T.title = kCols[T.index].filterBy;
@@ -586,6 +590,7 @@ static void tipTarget(int x, int y, int& kind, int& index, bool& preview) {
     if (si >= 0) { kind = TIP_SIDE; index = si; return; }
     if (si == -2 || si == -3) { kind = TIP_DRIVES; index = si; return; }
     if (y >= A.pathY && y < A.pathY + A.topH) { kind = TIP_PATH; index = crumbHit(x, y); return; }
+    if (int nd = pvNodeHit(x, y); nd >= 0) { kind = TIP_NODE; index = nd; return; }
     if (ListPane* pp = pvPaneAt(x, y)) { // anteprima di una cartella: le sue voci, come quelle della lista
         PaneScope ps(pp);
         int r = itemAt(x, y);
@@ -630,7 +635,8 @@ static void tipMouseMove(int x, int y) {
     tipTarget(x, y, kind, index, preview);
     if (A.menu.open) kind = TIP_NONE;
     const void* owner = kind == TIP_ROW || kind == TIP_LINK ? (preview ? (const void*)pvPane()->cur : (const void*)A.cur)
-                      : kind == TIP_GROUP ? (const void*)A.cur : nullptr; // un gruppo è della cartella
+                      : kind == TIP_GROUP ? (const void*)A.cur // un gruppo è della cartella
+                      : kind == TIP_NODE ? previewNodeOwner() : nullptr; // un nodo, del file mostrato
     if (kind == T.kind && index == T.index && owner == T.owner) return;
     bool wasVisible = T.visible;
     tipHide();

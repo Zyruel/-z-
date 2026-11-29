@@ -20,6 +20,27 @@ aveva portato **Questo PC** nella barra laterale, **connetti e disconnetti unit�
 0000); la 0.19 la **vista a griglia** e **annulla e ripeti**. Le prove delle sezioni 000 e 00
 restano da fare. Se qualcosa non va, la 0.20 è in `build\z-f-0.20.exe`.
 
+## 000000000000000000000000000000000000000000000000000000000000000. JSON formattato nell'anteprima (z-f-dev, novembre 2026)
+
+Prompt 002. MSVC senza avvisi; zig non provato (non nel PATH di questa sessione, e la build con
+zig si ferma comunque in `pvImage`, sezione sotto). Provato da Claude il 29/11 in z-f-dev, tema
+scuro, finestra normale e ingrandita, su file finti (JSON da 10 KB e 252 KB, uno oltre 256 KB,
+un minimizzato, un JSONC con commenti, virgole finali e tabulazioni, uno non valido, un `.txt`
+con un JSON): colori; quadratini solo sugli oggetti e array su più righe; chiusura e riapertura
+dal quadratino e da "… N voci", anche della radice ("{ … 2 voci }") e di un array di 805 voci;
+riga illuminata sotto il mouse; il file tagliato senza quadratini sui nodi non chiusi; il non
+valido e il minimizzato colorati senza nodi; il `.txt` semplice; l'interruttore spento (testo di
+prima, colonna sparita) e riacceso; selezione trascinata allineata dopo la colonna e attraverso
+un nodo chiuso. Misure in `docs/ARCHITETTURA.md`, "Testo formattato".
+
+- [ ] Il tema chiaro: colori della sintassi e quadratini (non guardato).
+- [ ] L'aspetto del quadratino a 175%: dimensione, segno al centro, distanza dal testo.
+- [ ] Ctrl+C di una selezione che attraversa un nodo chiuso: negli appunti anche il testo
+  nascosto, com'è nel file (non provato: niente permesso di leggere gli appunti).
+- [ ] Un JSON che cresce mentre ha nodi chiusi (rilettura dello stesso file): restano chiusi.
+- [ ] L'anteprima in basso, e una finestra stretta in cui il nodo chiuso supera la larghezza.
+- [ ] La manina sul quadratino.
+
 ## 00000000000000000000000000000000000000000000000000000000000000. Selezionare e copiare il testo nell'anteprima (z-f-dev, novembre 2026)
 
 Prompt 001. MSVC senza avvisi. Con zig 0.17.1 (installato il 29/11) la build si ferma su

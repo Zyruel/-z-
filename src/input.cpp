@@ -335,8 +335,10 @@ static LRESULT CALLBACK wndProcImpl(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             // Destinazione di un collegamento: la manina dice che è un collegamento da seguire
             // (non durante il rettangolo o un trascinamento, quando conta il gesto in corso)
             // Lo stesso sui glifi della barra laterale che al clic fanno qualcosa: il cestino di un
-            // preferito e il glifo di una voce non raggiungibile
-            bool sideGlyph = A.favPress < 0 && (favTrashAt(c.x, c.y) >= 0 || sideOffAt(c.x, c.y) >= 0);
+            // preferito e il glifo di una voce non raggiungibile; e sul quadratino di un nodo
+            // nell'anteprima formattata (o su "… N voci"), che non seleziona ma chiude e apre
+            bool sideGlyph = (A.favPress < 0 && (favTrashAt(c.x, c.y) >= 0 || sideOffAt(c.x, c.y) >= 0)) ||
+                             (!PV.selDrag && pvNodeHit(c.x, c.y) >= 0);
             if (!MQ.active && !DD.armed && (linkHit(c.x, c.y) >= 0 || sideGlyph)) {
                 SetCursor(LoadCursorW(nullptr, IDC_HAND));
                 return TRUE;
@@ -621,6 +623,7 @@ static LRESULT CALLBACK wndProcImpl(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         if (A.draggingThumb) { listThumbDrag(x, y); return 0; }
         if (ListPane* p = pvPane(); p && p->draggingThumb) { PaneScope ps(p); listThumbDrag(x, y); return 0; }
         listHoverAt(x, y);
+        previewNodeHover(x, y); // quadratino o "… N voci" di un nodo nel testo dell'anteprima
         if (pvViewAt(x, y) != PV.viewHover) { PV.viewHover = !PV.viewHover; A.dirty = true; }
         bool closeHit, plusHit;
         int t = tabHit(x, y, &closeHit, &plusHit);
@@ -660,6 +663,7 @@ static LRESULT CALLBACK wndProcImpl(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         if (A.groupHover >= 0) { A.groupHover = -1; A.dirty = true; }
         if (ListPane* p = pvPane(); p && p->hover >= 0) { p->hover = -1; A.dirty = true; }
         if (PV.viewHover) { PV.viewHover = false; A.dirty = true; }
+        if (PV.nodeHover >= 0) { PV.nodeHover = -1; A.dirty = true; }
         if (ListPane* p = pvPane(); p && p->fltClearHover) { p->fltClearHover = false; A.dirty = true; }
         favDisarm();
         if (A.hover != -1 || A.linkHover != -1 || A.tabHover != -1 || A.tabPlusHover || A.sideHover != -1 || CB.hover != -1 || A.fltClearHover || A.viewHover) {

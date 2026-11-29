@@ -640,6 +640,40 @@ Mostra la voce sotto il cursore e la segue mentre ci si muove con le frecce.
     0,43 ms (peggiore 0,60). Memoria privata con lo stesso file a schermo 85,7 MB prima, 84,6–85,6
     dopo (la selezione sono due interi); oggetti GDI 65 in tutte e due. Ctrl+A e Ctrl+C sul
     minimizzato: 262 144 caratteri, senza a capo dove la riga è spezzata a `kPvLineMax`.
+- **Testo formattato** (JSON e JSONC con `A.prevFormat`, opzione "Anteprima formattata"; aspetto in
+  DESIGN.md). Lo stesso testo, con due vettori in più in `PvRes`, fatti sul thread da `pvJson` dopo
+  `pvText` (la richiesta porta `PvReq::format`):
+  - *Sintassi:* `PvRes::syn`, intervalli `(inizio << 3) | classe` in ordine, ognuno fino al
+    successivo (non un byte per carattere); due vicini della stessa classe sono uno, gli spazi
+    restano della classe di prima. `pvDrawRun` disegna un pezzo di riga a pezzi con `drawMono`,
+    che ora riceve `tab0` (il testo prima, per le tabulazioni) e restituisce la larghezza.
+    Vuoto: `C_TEXT` come prima.
+  - *Nodi:* `PvRes::nodes` (`PvNode`: riga e offset delle due parentesi, voci dirette), solo per
+    gli oggetti e gli array chiusi che contengono un a capo vero (non le righe spezzate a
+    `kPvLineMax`), uno per riga (il primo che comincia), in ordine di riga. Uno non chiuso (file
+    tagliato o sbagliato) non c'è. `PvNode::closed` lo cambia il thread UI; `PV.closed` tiene gli
+    indici dei chiusi, così `pvShownLine` (la riga che si vede al posto di una nascosta: il nodo
+    chiuso più esterno), `pvNextLine` e `pvHiddenBefore` (per la barra di scorrimento) guardano
+    solo quelli. `pvEachRow` passa il nodo chiuso della riga (`cn`): una riga sola, poi la riga
+    dopo il nodo; `pvRows`, `pvStepUp`/`pvStepDown` e `pvTextScroll` saltano le righe nascoste.
+    `pvClosedRow` dà le tre parti della riga di un nodo chiuso, la stessa per disegno, clic
+    (`pvTextHit`, `pvNodeHit`) e selezione. Il testo comincia a `pvTextX`, dopo la colonna dei
+    quadratini se ci sono nodi. Il clic sul quadratino passa prima della selezione
+    (`previewTextDown`; in `previewTextDblClk` il secondo clic si ignora, come per i gruppi); l'hover
+    da `previewNodeHover` (`WM_MOUSEMOVE`); il tooltip `TIP_NODE` da `previewNodeTip`, con
+    `PvRes` come proprietario (un altro contenuto non usa l'indice di prima).
+    Un risultato dello stesso file (`same` in `onPreviewResult`) riprende i nodi chiusi per riga.
+  - *Interruttore:* `previewFormatChanged` rifà la richiesta del file mostrato come una rilettura
+    (`pvRequest(true)`: resta dov'era).
+  - *Misurato* (1.0.0-beta.10, F12, RTX 5070 Ti, 2560×1392, finestra ingrandita, anteprima a
+    destra; build di prima e di dopo sugli stessi file finti): exe di prova (MSVC) da 1 242 624 a
+    1 260 032 byte (+17 KB, 1,4%); decodifica di un JSON da 10 KB 0,1 ms, da 252 KB (12 279
+    righe, 805 voci) da 0,4 a 0,7–0,8 ms, sul thread; preparazione del frame col JSON da 252 KB a
+    schermo scorrendo 0,15 ms prima, 0,16 dopo (peggiore 0,54 e 0,40); oggetti GDI 64 (picco 76)
+    in tutte e due, USER 29 e 28. Memoria privata 75,5 MB prima e 72,9 dopo, working set 69,3 e
+    61,8: la differenza è del rumore (le due finestre hanno avuto storie diverse). Stima, non
+    misurata: per quel file circa 0,2 MB tra intervalli (4 byte l'uno) e nodi (20 byte l'uno),
+    liberati cambiando voce.
 - **Cartelle:** il contenuto ordinato come la lista, al massimo `kPvDirMax` (5000) voci o 300 ms
   di lettura. Il `Listing` letto passa alla **lista dell'anteprima** (`PV.pane`, un `ListPane`),
   che è una seconda lista vera (sotto).

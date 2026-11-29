@@ -33,6 +33,12 @@ versione sono nelle sezioni di `prove\da-verificare.md`; i dettagli tecnici in
   selezione e poi ridà la tastiera alla lista. Un clic nella lista e Ctrl+C copia di nuovo i file.
   Col tasto destro sul testo un piccolo menu: Copia e Seleziona tutto.
   Il testo si apre anche un po' più in fretta: una copia in meno.
+- **JSON formattato nell'anteprima:** i file `.json` e `.jsonc` hanno i colori della sintassi
+  (chiavi, stringhe, numeri, true/false/null; commenti e punteggiatura più tenui), nel tema scuro
+  e nel chiaro. Gli oggetti e gli array su più righe hanno a sinistra un quadratino: un clic sul
+  − li chiude in una riga, `"scripts": { … 4 voci },`, un clic sul + (o su "… 4 voci") li riapre.
+  Un file non valido o troppo grande si colora fin dove si capisce. Si spegne nelle opzioni,
+  "Anteprima formattata".
 
 ## 1.0.0-beta.9 (novembre 2026)
 

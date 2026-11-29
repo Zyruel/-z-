@@ -46,7 +46,21 @@ struct PvReq {
     int boxW, boxH;      // spazio per un'immagine (pixel)
     int iconPx;          // lato dell'icona grande
     bool (*superseded)(uint64_t gen) = nullptr; // chi ha chiesto non la vuole più (nullptr: l'anteprima)
+    bool format = false; // anteprima formattata (A.prevFormat): un JSON con le classi della sintassi e i nodi
 };
+
+// Un oggetto o un array del JSON che va a capo: si chiude e si riapre col quadratino. line ed endLine
+// sono righe di PvRes::lines (quella della parentesi che apre e quella che chiude), open e close gli
+// offset delle due parentesi in PvRes::text, items le voci dirette (chiavi di un oggetto, valori di un
+// array). closed lo cambia il thread UI.
+struct PvNode {
+    int line, endLine;
+    uint32_t open, close, items;
+    bool closed;
+};
+
+// Classi della sintassi (PvRes::syn): colori da pvSynColor
+enum { SYN_PUNCT, SYN_KEY, SYN_STRING, SYN_NUMBER, SYN_LITERAL, SYN_PLAIN, SYN_COMMENT };
 
 struct PvRes {
     uint64_t gen = 0;
@@ -60,6 +74,11 @@ struct PvRes {
     const wchar_t* enc = L"";
     bool truncated = false;
     uint64_t fileSize = 0;
+    // anteprima formattata (pvJson): la classe della sintassi come intervalli, (inizio << 3) | classe in
+    // ordine di inizio, ognuno fino al successivo (non un byte per carattere); i nodi in ordine di riga,
+    // uno per riga. Vuoti: testo semplice
+    std::vector<uint32_t> syn;
+    std::vector<PvNode> nodes;
     // immagine o icona grande: BGRA non premoltiplicato, w × h (già orientata)
     std::vector<uint32_t> px;
     int w = 0, h = 0;
@@ -551,6 +570,91 @@ static bool pvText(const PvReq& r, PvRes& o, bool known) {
     return true;
 }
 
+// JSON (e JSONC, con i commenti) già in righe → classi della sintassi e nodi richiudibili, in un
+// passaggio. Non controlla che il JSON sia valido: un testo sbagliato o tagliato a kPvTextMax si colora
+// fin dove si capisce (una parola che non è JSON resta SYN_PLAIN) e i nodi non chiusi non si chiudono.
+static void pvJson(PvRes& o) {
+    const wchar_t* t = o.text.c_str();
+    uint32_t n = (uint32_t)o.text.size();
+    struct Frame { uint32_t open; int line, nl; uint32_t items; bool obj, wantKey; };
+    std::vector<Frame> st;
+    int L = 0, nl = 0; // riga di lines che contiene l'offset (gli offset chiesti crescono); a capo veri visti
+    auto lineOf = [&](uint32_t i) {
+        while (L + 1 < (int)o.lines.size() && o.lines[(size_t)L + 1] <= i) L++;
+        return L;
+    };
+    auto mark = [&](uint32_t at, int cls) { // da at vale cls; due intervalli vicini della stessa classe sono uno
+        if (!o.syn.empty() && (o.syn.back() & 7) == (uint32_t)cls) return;
+        o.syn.push_back(at << 3 | (uint32_t)cls);
+    };
+    auto newline = [&](uint32_t i) { return t[i] == L'\n' || (t[i] == L'\r' && !(i + 1 < n && t[i + 1] == L'\n')); };
+    auto value = [&] { if (!st.empty() && !st.back().obj) st.back().items++; }; // un valore conta in un array
+    for (uint32_t i = 0; i < n;) {
+        wchar_t c = t[i];
+        if (newline(i)) { nl++; i++; continue; }
+        if (c == L' ' || c == L'\t' || c == L'\r') { i++; continue; } // gli spazi restano della classe di prima
+        if (c == L'"') { // stringa o chiave, fino alle virgolette (le sequenze con \ saltate) o alla fine della riga
+            bool key = !st.empty() && st.back().obj && st.back().wantKey;
+            mark(i, key ? SYN_KEY : SYN_STRING);
+            if (key) { st.back().items++; st.back().wantKey = false; } else value();
+            for (i++; i < n && t[i] != L'"' && t[i] != L'\n' && t[i] != L'\r'; i++)
+                if (t[i] == L'\\' && i + 1 < n && t[i + 1] != L'\n' && t[i + 1] != L'\r') i++;
+            if (i < n && t[i] == L'"') i++;
+            continue;
+        }
+        if (c == L'/' && i + 1 < n && (t[i + 1] == L'/' || t[i + 1] == L'*')) { // commento (JSONC)
+            mark(i, SYN_COMMENT);
+            if (t[i + 1] == L'/') {
+                while (i < n && t[i] != L'\n' && t[i] != L'\r') i++;
+            } else {
+                for (i += 2; i < n && !(t[i] == L'*' && i + 1 < n && t[i + 1] == L'/'); i++)
+                    if (newline(i)) nl++;
+                i = std::min(n, i + 2);
+            }
+            continue;
+        }
+        if (c == L'{' || c == L'[') {
+            mark(i, SYN_PUNCT);
+            value();
+            st.push_back({ i, lineOf(i), nl, 0, c == L'{', c == L'{' });
+            i++;
+            continue;
+        }
+        if (c == L'}' || c == L']') {
+            mark(i, SYN_PUNCT);
+            if (!st.empty()) {
+                Frame f = st.back();
+                st.pop_back();
+                if (nl > f.nl) o.nodes.push_back({ f.line, lineOf(i), f.open, i, f.items, false }); // va a capo
+            }
+            i++;
+            continue;
+        }
+        if (c == L',' || c == L':') {
+            mark(i, SYN_PUNCT);
+            if (c == L',' && !st.empty() && st.back().obj) st.back().wantKey = true;
+            i++;
+            continue;
+        }
+        // Una parola fino al prossimo separatore: numero, true/false/null o qualcosa che non è JSON
+        uint32_t s = i;
+        while (i < n && !wcschr(L" \t\r\n,:{}[]\"/", t[i])) i++;
+        if (i == s) i++; // una / da sola
+        int cls = SYN_PLAIN;
+        if (c == L'-' || c == L'+' || c == L'.' || (c >= L'0' && c <= L'9')) cls = SYN_NUMBER;
+        else if ((i - s == 4 && (!wcsncmp(t + s, L"true", 4) || !wcsncmp(t + s, L"null", 4))) ||
+                 (i - s == 5 && !wcsncmp(t + s, L"false", 5))) cls = SYN_LITERAL;
+        mark(s, cls);
+        value();
+    }
+    // I nodi arrivano quando si chiudono (prima quelli dentro): in ordine di riga, e per ogni riga
+    // quello che comincia prima (in "[{" l'array, che contiene l'oggetto)
+    std::sort(o.nodes.begin(), o.nodes.end(), [](const PvNode& a, const PvNode& b) { return a.line != b.line ? a.line < b.line : a.open < b.open; });
+    o.nodes.erase(std::unique(o.nodes.begin(), o.nodes.end(), [](const PvNode& a, const PvNode& b) { return a.line == b.line; }), o.nodes.end());
+    o.nodes.shrink_to_fit();
+    o.syn.shrink_to_fit();
+}
+
 // Contenuto di una cartella, ordinato come la lista (cartelle prima, ordine naturale)
 static void pvDir(const PvReq& r, PvRes& o) {
     double t0 = nowMs();
@@ -645,7 +749,14 @@ static void pvBuild(const PvReq& r, PvRes& o) {
             if (pvImage(r, o, ext)) return;
         } else {
             int t = pvTextKind(ext);
-            if (t >= 0 && pvText(r, o, t > 0)) return;
+            if (t >= 0 && pvText(r, o, t > 0)) {
+                if (r.format && ext && (!_wcsicmp(ext, L".json") || !_wcsicmp(ext, L".jsonc"))) {
+                    double t1 = nowMs();
+                    pvJson(o);
+                    o.decodeMs += nowMs() - t1;
+                }
+                return;
+            }
         }
     }
     if (pvCancelled(r)) return;
@@ -707,6 +818,10 @@ struct Preview {
     float dragAcc = 0;          // frazioni di riga dello scorrimento automatico
     double dblAt = -1e9;        // doppio clic nel testo: un terzo clic subito dopo, lì, prende la riga
     POINT dblPt = {};
+    // Anteprima formattata: i nodi chiusi (indici in PvRes::nodes, in ordine di riga) e quello sotto il
+    // mouse (quadratino o "… N voci"), -1 nessuno
+    std::vector<int> closed;
+    int nodeHover = -1;
     // Una cartella è una lista come quella principale (ListPane: voci, selezione, vista), che si
     // scambia con App nei PaneScope per disegnarla e agirci. Possiede il Listing (preso da PvRes).
     ListPane pane;
@@ -784,9 +899,19 @@ static void previewUpload() {
     if (SUCCEEDED(G.dev->CreateTexture2D(&td, &sd, &G.prevTex))) G.dev->CreateShaderResourceView(G.prevTex, nullptr, &G.prevSrv);
 }
 
+// I nodi chiusi del contenuto mostrato, dai loro PvNode::closed
+static void pvClosedRebuild() {
+    PV.closed.clear();
+    PV.nodeHover = -1;
+    if (!PV.res) return;
+    for (int i = 0; i < (int)PV.res->nodes.size(); i++)
+        if (PV.res->nodes[(size_t)i].closed) PV.closed.push_back(i);
+}
+
 static void pvSetResult(PvRes* o) {
     delete PV.res;
     PV.res = o;
+    pvClosedRebuild();
     double t0 = nowMs();
     previewUpload();
     if (o && !o->px.empty()) A.prevTexMs = nowMs() - t0;
@@ -822,7 +947,7 @@ static void pvRequest(bool refresh) {
     InterlockedExchange64(&g_pvLatest, (LONG64)PV.gen);
     int bw, bh;
     pvBox(bw, bh);
-    PvReq* r = new PvReq{ A.hwnd, PV.gen, PV.item.path, PV.item.attr, PV.item.drive, PV.item.icon, bw, bh, (int)px(ui::PREVIEW_ICON), nullptr };
+    PvReq* r = new PvReq{ A.hwnd, PV.gen, PV.item.path, PV.item.attr, PV.item.drive, PV.item.icon, bw, bh, (int)px(ui::PREVIEW_ICON), nullptr, A.prevFormat };
     if (!refresh) PV.refreshAgain = false; // un'altra voce: la rilettura di quella di prima non serve più
     delete PV.pending;
     PV.pending = r;
@@ -1036,6 +1161,14 @@ static void onPreviewResult(PvRes* o) {
     // Una cartella: il suo Listing passa alla lista dell'anteprima (PvRes resta per contatori ed errore)
     if (o->kind == PV_DIR && o->dir && !o->err) { pvPaneSet(o->dir, same, o->more); o->dir = nullptr; }
     else pvPaneClear();
+    // Lo stesso file riletto (un log che cresce, l'anteprima formattata accesa): i nodi chiusi restano,
+    // per la riga dove cominciano. Un altro file si mostra tutto aperto
+    if (same && PV.res)
+        for (int k : PV.closed) {
+            int line = PV.res->nodes[(size_t)k].line;
+            auto it = std::lower_bound(o->nodes.begin(), o->nodes.end(), line, [](const PvNode& a, int l) { return a.line < l; });
+            if (it != o->nodes.end() && it->line == line) it->closed = true;
+        }
     if (textKeys) PV.keys = true; // pvPaneClear la ridà alla lista
     pvSetResult(o);
     PV.stale = false;
@@ -1080,6 +1213,53 @@ static void previewPlace(bool bottom) {
     A.dirty = true;
 }
 
+// L'interruttore dell'anteprima formattata (opzioni): il file mostrato si rilegge, con colori e nodi
+// o come testo semplice, e resta dov'era come una rilettura dello stesso file
+static void previewFormatChanged() {
+    A.dirty = true;
+    if (PV.want && PV.res && PV.res->kind == PV_TEXT && !PV.stale) pvRequest(true);
+}
+
+// --- nodi richiudibili ----------------------------------------------------------------------
+// Il nodo che comincia nella riga L (al più uno), o nullptr
+static PvNode* pvNodeAt(int L) {
+    std::vector<PvNode>& v = PV.res->nodes;
+    auto it = std::lower_bound(v.begin(), v.end(), L, [](const PvNode& a, int l) { return a.line < l; });
+    return it != v.end() && it->line == L ? &*it : nullptr;
+}
+static const PvNode* pvClosedAt(int L) {
+    if (PV.closed.empty()) return nullptr;
+    const PvNode* nd = pvNodeAt(L);
+    return nd && nd->closed ? nd : nullptr;
+}
+// La riga che si vede dopo L: oltre il nodo, se L ne chiude uno
+static int pvNextLine(int L) {
+    const PvNode* nd = pvClosedAt(L);
+    return nd ? nd->endLine + 1 : L + 1;
+}
+// La riga che si vede al posto di L: quella del nodo chiuso più esterno che la nasconde, o L
+static int pvShownLine(int L) {
+    for (int k : PV.closed) {
+        const PvNode& nd = PV.res->nodes[(size_t)k];
+        if (nd.line >= L) break;
+        if (L <= nd.endLine) return nd.line; // in ordine di riga: il primo che la contiene è il più esterno
+    }
+    return L;
+}
+// Righe nascoste dai nodi chiusi che cominciano prima della riga L (tutte, con L oltre la fine)
+static int pvHiddenBefore(int L) {
+    int hidden = 0, end = -1;
+    for (int k : PV.closed) {
+        const PvNode& nd = PV.res->nodes[(size_t)k];
+        if (nd.line >= L) break;
+        if (nd.line <= end) continue; // dentro un nodo chiuso già contato
+        int e = std::min(nd.endLine, L - 1);
+        hidden += e - nd.line;
+        end = nd.endLine;
+    }
+    return hidden;
+}
+
 // --- testo che va a capo --------------------------------------------------------------------
 static int pvLineCount() { return (int)PV.res->lines.size(); }
 static int pvLineStart(int L) { return (int)PV.res->lines[(size_t)L]; }
@@ -1117,19 +1297,22 @@ static int pvWrap(int s, int e, float width) {
     return e;
 }
 
-static int pvRows(int L) { // righe visive della riga logica L (almeno una, anche vuota)
+static int pvRows(int L) { // righe visive della riga logica L (almeno una, anche vuota; un nodo chiuso una)
+    if (pvClosedAt(L)) return 1;
     int s = pvLineStart(L), e = pvLineEnd(L), n = 0;
     do { s = pvWrap(s, e, PV.wrapW); n++; } while (s < e);
     return n;
 }
+// Una riga visiva giù o su, saltando le righe dei nodi chiusi
 static bool pvStepDown(int& L, int& sub) {
     if (sub + 1 < pvRows(L)) { sub++; return true; }
-    if (L + 1 < pvLineCount()) { L++; sub = 0; return true; }
+    int nx = pvNextLine(L);
+    if (nx < pvLineCount()) { L = nx; sub = 0; return true; }
     return false;
 }
 static bool pvStepUp(int& L, int& sub) {
     if (sub > 0) { sub--; return true; }
-    if (L > 0) { L--; sub = pvRows(L) - 1; return true; }
+    if (L > 0) { L = pvShownLine(L - 1); sub = pvRows(L) - 1; return true; }
     return false;
 }
 
@@ -1138,7 +1321,7 @@ static void pvTextScroll(int delta) {
     int L = PV.top, sub = PV.topSub;
     for (int i = 0; i < abs(delta); i++)
         if (!(delta > 0 ? pvStepDown(L, sub) : pvStepUp(L, sub))) break;
-    int mL = pvLineCount() - 1, mS = pvRows(mL) - 1;
+    int mL = pvShownLine(pvLineCount() - 1), mS = pvRows(mL) - 1;
     for (int k = 1; k < PV.visRows && pvStepUp(mL, mS); k++) {}
     if (L > mL || (L == mL && sub > mS)) { L = mL; sub = mS; }
     PV.top = L;
@@ -1148,21 +1331,23 @@ static void pvTextScroll(int delta) {
 static float pvLineH() { return (float)FM.lineH + px(ui::LINE_GAP); }
 
 // Le righe visive nella vista, dall'alto (da PV.top e PV.topSub, come le ha sistemate drawPvText):
-// per ognuna fn(L, s, q, e, y), con la riga logica L, il pezzo [s, q) che sta nella riga visiva, la
-// fine e della riga logica e la y. fn restituisce false per fermarsi. Lo stesso giro per il disegno
-// e per il mouse, così il carattere sotto il punto è quello disegnato lì. Restituisce le righe
-// logiche finite nella vista (per la barra di scorrimento)
+// per ognuna fn(L, s, q, e, y, cn), con la riga logica L, il pezzo [s, q) che sta nella riga visiva, la
+// fine e della riga logica, la y e il nodo chiuso cn che comincia in L (nullptr se non c'è: allora la
+// riga è una sola, il pezzo è tutta la riga L e dopo viene la riga oltre il nodo). fn restituisce
+// false per fermarsi. Lo stesso giro per il disegno e per il mouse, così il carattere sotto il punto è
+// quello disegnato lì. Restituisce le righe logiche finite nella vista (per la barra di scorrimento)
 template <class F> static int pvEachRow(float y0, F&& fn) {
     int n = pvLineCount(), L = PV.top, s = pvLineStart(L), e = pvLineEnd(L), whole = 0;
-    for (int k = 0; k < PV.topSub; k++) s = pvWrap(s, e, PV.wrapW);
+    const PvNode* cn = pvClosedAt(L);
+    if (!cn) for (int k = 0; k < PV.topSub; k++) s = pvWrap(s, e, PV.wrapW);
     float lh = pvLineH(), y = y0;
     for (int r = 0; r < PV.visRows && L < n; r++) {
-        int q = pvWrap(s, e, PV.wrapW);
-        if (!fn(L, s, q, e, y)) break;
+        int q = cn ? e : pvWrap(s, e, PV.wrapW);
+        if (!fn(L, s, q, e, y, cn)) break;
         y += lh;
         if (q >= e) {
             whole++;
-            if (++L < n) { s = pvLineStart(L); e = pvLineEnd(L); }
+            if ((L = pvNextLine(L)) < n) { s = pvLineStart(L); e = pvLineEnd(L); cn = pvClosedAt(L); }
         } else {
             s = q;
         }
@@ -1170,36 +1355,134 @@ template <class F> static int pvEachRow(float y0, F&& fn) {
     return whole;
 }
 
-// Larghezza del testo da s a i, nella stessa riga visiva
-static float pvRowX(int s, int i) {
+// Larghezza del testo da s a i, nella stessa riga visiva (tab0: dove comincia, per le tabulazioni)
+static float pvRowX(int s, int i, float tab0 = 0) {
     const wchar_t* t = PV.res->text.c_str();
     float x = 0;
-    for (int k = s; k < i;) x += monoAdv(decodeUtf16(t, i, k), x);
+    for (int k = s; k < i;) x += monoAdv(decodeUtf16(t, i, k), tab0 + x);
     return x;
 }
 
+// Inizio del testo: dopo la colonna dei quadratini, se il file ha nodi
+static float pvTextX(const PvGeom& g) {
+    return g.x0 + (PV.res && !PV.res->nodes.empty() ? px(ui::NODE_BOX) + px(ui::GAP_M) : 0.0f);
+}
+
+// "… N voci" di un nodo chiuso, tra le due parentesi: " … 4 voci "
+static std::wstring pvNodeLabel(const PvNode& nd) {
+    return L" \x2026 " + withThousands(nd.items) + (nd.items == 1 ? L" voce " : L" voci ");
+}
+// Le parti della riga di un nodo chiuso, che comincia in s: il testo fino alla parentesi che apre
+// (largo pre), "… N voci" (largo lab), poi dalla parentesi che chiude alla fine della sua riga
+struct PvClosedRow { int preEnd, post, postEnd; float pre, lab; };
+static PvClosedRow pvClosedRow(int s, const PvNode& nd) {
+    PvClosedRow c;
+    c.preEnd = (int)nd.open + 1;
+    c.post = (int)nd.close;
+    c.postEnd = pvLineEnd(nd.endLine);
+    c.pre = pvRowX(s, c.preEnd);
+    std::wstring l = pvNodeLabel(nd);
+    c.lab = 0;
+    for (int k = 0; k < (int)l.size();) c.lab += monoAdv(decodeUtf16(l.c_str(), (int)l.size(), k), c.pre + c.lab);
+    return c;
+}
+
+// Il carattere di [s, q) prima del quale cade dx (metà carattere a sinistra o a destra), o q
+static int pvScanHit(int s, int q, float dx, float tab0) {
+    const wchar_t* t = PV.res->text.c_str();
+    float cx = 0;
+    for (int i = s; i < q;) {
+        int j = i;
+        float a = monoAdv(decodeUtf16(t, q, j), tab0 + cx);
+        if (dx < cx + a * 0.5f) return i;
+        cx += a;
+        i = j;
+    }
+    return q;
+}
+
 // Il punto (x, y) nel testo: l'offset del carattere prima del quale cade (metà carattere a
-// sinistra o a destra). Sopra il testo l'inizio della prima riga visibile, sotto la fine dell'ultima
+// sinistra o a destra). Sopra il testo l'inizio della prima riga visibile, sotto la fine dell'ultima.
+// Su un nodo chiuso: il testo prima, "… N voci" (le sue parentesi, dalla parte più vicina), il testo dopo
 static int pvTextHit(int x, int y) {
     PvGeom g = pvGeom();
-    float dx = x - g.x0, lh = pvLineH();
-    const wchar_t* t = PV.res->text.c_str();
+    float dx = x - pvTextX(g), lh = pvLineH();
     int hit = 0;
-    pvEachRow(g.bodyTop, [&](int, int s, int q, int, float ry) {
+    pvEachRow(g.bodyTop, [&](int, int s, int q, int, float ry, const PvNode* cn) {
         if (y < ry) { hit = s; return false; }
+        if (cn) {
+            PvClosedRow c = pvClosedRow(s, *cn);
+            hit = c.postEnd;
+            if (y >= ry + lh) return true;
+            if (dx < c.pre) hit = pvScanHit(s, c.preEnd, dx, 0);
+            else if (dx < c.pre + c.lab) hit = dx < c.pre + c.lab * 0.5f ? c.preEnd : c.post;
+            else hit = pvScanHit(c.post, c.postEnd, dx - c.pre - c.lab, c.pre + c.lab);
+            return false;
+        }
         hit = q;
         if (y >= ry + lh) return true; // più in basso: intanto la fine di questa riga
-        float cx = 0;
-        for (int i = s; i < q;) {
-            int j = i;
-            float a = monoAdv(decodeUtf16(t, q, j), cx);
-            if (dx < cx + a * 0.5f) { hit = i; break; }
-            cx += a;
-            i = j;
-        }
+        hit = pvScanHit(s, q, dx, 0);
         return false;
     });
     return hit;
+}
+
+// Il nodo sotto il punto, come indice in PvRes::nodes: il quadratino (tutta la sua colonna, alta
+// quanto la prima riga visiva del nodo) o "… N voci" di un nodo chiuso; -1 altrimenti
+static int pvNodeHit(int x, int y) {
+    if (!PV.textShown || g_inPane || !PV.res || PV.res->nodes.empty()) return -1;
+    PvGeom g = pvGeom();
+    if (!inPreview(x, y) || y < g.bodyTop || y >= g.bodyBot) return -1;
+    float tx = pvTextX(g), lh = pvLineH();
+    int hit = -1;
+    pvEachRow(g.bodyTop, [&](int L, int s, int, int, float ry, const PvNode* cn) {
+        if (y >= ry + lh) return true;
+        if (y < ry || s != pvLineStart(L)) return false; // il quadratino sta nella prima riga visiva
+        PvNode* nd = pvNodeAt(L);
+        if (!nd) return false;
+        bool on = x >= g.x0 - A.padX && x < tx;
+        if (!on && cn) {
+            PvClosedRow c = pvClosedRow(s, *cn);
+            on = x >= tx + c.pre && x < tx + c.pre + c.lab;
+        }
+        if (on) hit = (int)(nd - PV.res->nodes.data());
+        return false;
+    });
+    return hit;
+}
+
+// Tooltip del quadratino, come quello dell'intestazione di un gruppo: cos'è, quante voci, cosa fa il
+// clic. owner: il contenuto per cui l'indice valeva (un altro file, o lo stesso riletto, non è più lui)
+static const void* previewNodeOwner() { return PV.res; }
+static bool previewNodeTip(int k, const void* owner) {
+    if (!PV.res || owner != PV.res || k < 0 || k >= (int)PV.res->nodes.size()) return false;
+    const PvNode& nd = PV.res->nodes[(size_t)k];
+    bool obj = PV.res->text[nd.open] == L'{';
+    T.title = obj ? L"Oggetto" : L"Array";
+    tipRow(L"Voci", withThousands(nd.items));
+    tipRow(L"", nd.closed ? (obj ? L"Clic: apri l'oggetto" : L"Clic: apri l'array")
+                          : (obj ? L"Clic: chiudi l'oggetto" : L"Clic: chiudi l'array"));
+    return true;
+}
+
+// Chiude o apre un nodo (clic sul quadratino o su "… N voci"). La riga in cima resta dov'è; chiudendo
+// vicino al fondo il testo scende, come la rotellina, per non lasciare spazio vuoto sotto
+static void pvNodeToggle(int k) {
+    PvNode& nd = PV.res->nodes[(size_t)k];
+    nd.closed = !nd.closed;
+    int hover = PV.nodeHover;
+    pvClosedRebuild();
+    PV.nodeHover = hover;
+    PV.top = pvShownLine(PV.top);
+    if (pvClosedAt(PV.top)) PV.topSub = 0;
+    if (PV.wrapW > 0) pvTextScroll(0);
+    A.dirty = true;
+}
+
+// Mouse sopra un quadratino o "… N voci": la riga si illumina (drawPvText)
+static void previewNodeHover(int x, int y) {
+    int h = PV.selDrag ? -1 : pvNodeHit(x, y);
+    if (h != PV.nodeHover) { PV.nodeHover = h; A.dirty = true; }
 }
 
 // Classe di un carattere per il doppio clic: spazi, lettere e cifre, a capo, il resto
@@ -1279,6 +1562,7 @@ static bool previewTextDown(int x, int y, bool shift) {
     if (!pvTextAt(x, y)) return false;
     PV.keys = true;
     A.dirty = true;
+    if (int k = pvNodeHit(x, y); k >= 0) { pvNodeToggle(k); return true; } // quadratino o "… N voci"
     int i = pvTextHit(x, y);
     if (nowMs() - PV.dblAt < GetDoubleClickTime() && abs(x - PV.dblPt.x) <= GetSystemMetrics(SM_CXDOUBLECLK) / 2 &&
         abs(y - PV.dblPt.y) <= GetSystemMetrics(SM_CYDOUBLECLK) / 2) {
@@ -1299,6 +1583,9 @@ static bool previewTextDown(int x, int y, bool shift) {
 
 static bool previewTextDblClk(int x, int y) {
     if (!pvTextAt(x, y)) return false;
+    // Sul quadratino il secondo clic non fa niente, come sull'intestazione di un gruppo: non riapre ciò
+    // che il primo ha chiuso, e non è una parola da selezionare
+    if (pvNodeHit(x, y) >= 0) return true;
     pvSelectWord(pvTextHit(x, y));
     PV.keys = true;
     PV.dblAt = nowMs();
@@ -1423,13 +1710,57 @@ static void pvNote(const PvGeom& g, const wchar_t* t) {
     drawText(g.x0, g.bodyTop, t, (int)wcslen(t), C_DIM, g.x1);
 }
 
+static uint32_t pvSynColor(int cls) {
+    switch (cls) {
+    case SYN_KEY:     return C_SYN_KEY;
+    case SYN_STRING:  return C_SYN_STRING;
+    case SYN_NUMBER:  return C_SYN_NUMBER;
+    case SYN_LITERAL: return C_SYN_LITERAL;
+    case SYN_PLAIN:   return C_TEXT;
+    default:          return C_DIM; // punteggiatura e commenti
+    }
+}
+
+// Il testo [s, q) a x, a pezzi coi colori della sintassi (C_TEXT senza anteprima formattata); tab0
+// come in drawMono. Restituisce la larghezza disegnata
+static float pvDrawRun(float x, float y, int s, int q, float maxX, float tab0) {
+    const PvRes& o = *PV.res;
+    const wchar_t* t = o.text.c_str();
+    if (o.syn.empty()) return drawMono(x, y, t + s, q - s, C_TEXT, maxX, tab0);
+    size_t k = (size_t)(std::upper_bound(o.syn.begin(), o.syn.end(), (uint32_t)s << 3 | 7) - o.syn.begin()); // il primo dopo s
+    int cls = k ? (int)(o.syn[k - 1] & 7) : SYN_PLAIN;
+    float w = 0;
+    for (int a = s; a < q;) {
+        int b = k < o.syn.size() ? std::min(q, (int)(o.syn[k] >> 3)) : q;
+        if (b > a) w += drawMono(x + w, y, t + a, b - a, pvSynColor(cls), maxX, tab0 + w);
+        if (b >= q) break;
+        cls = (int)(o.syn[k++] & 7);
+        a = b;
+    }
+    return w;
+}
+
+// Quadratino di un nodo nella colonna a sinistra del testo, centrato nella riga: − aperto, + chiuso.
+// Lato dispari, così il segno cade al centro di un pixel. hot: sotto il mouse
+static void pvDrawNodeBox(float x, float y, float lh, bool closed, bool hot) {
+    float b = (float)((int)px(ui::NODE_BOX) | 1), in = px(ui::GAP_XS);
+    float bx = floorf(x), by = floorf(y + (lh - b) * 0.5f), m = floorf(b * 0.5f);
+    uint32_t edge = hot ? C_DIM : C_FAINT, sign = hot ? C_TEXT : C_DIM;
+    rect(bx, by, b, 1, edge);
+    rect(bx, by + b - 1, b, 1, edge);
+    rect(bx, by + 1, 1, b - 2, edge);
+    rect(bx + b - 1, by + 1, 1, b - 2, edge);
+    rect(bx + 1 + in, by + m, b - 2 - 2 * in, 1, sign);
+    if (closed) rect(bx + m, by + 1 + in, 1, b - 2 - 2 * in, sign);
+}
+
 static void drawPvText(const PvGeom& g) {
     const PvRes& o = *PV.res;
     monoEnsure();
-    float lh = pvLineH();
+    float lh = pvLineH(), tx = pvTextX(g);
     int rows = std::max(1, (int)((g.bodyBot - g.bodyTop) / lh));
     PV.visRows = rows;
-    PV.wrapW = g.x1 - g.x0;
+    PV.wrapW = g.x1 - tx;
     std::wstring foot = o.enc;
     wchar_t b[64], lim[32];
     fmtSize(o.fileSize, b);
@@ -1439,7 +1770,7 @@ static void drawPvText(const PvGeom& g) {
     pvBarData(g, pvBar(g, IC_TEXT, L"Testo", true), foot);
     if (o.text.empty() && pvLineCount() <= 1) { pvNote(g, L"File vuoto"); return; }
     int n = pvLineCount();
-    PV.top = std::max(0, std::min(PV.top, n - 1));
+    PV.top = pvShownLine(std::max(0, std::min(PV.top, n - 1)));
     PV.topSub = std::max(0, std::min(PV.topSub, pvRows(PV.top) - 1)); // la larghezza può essere cambiata
     PV.textShown = true;
     // Selezione sotto il testo: C_SEL_TEXT con la tastiera nell'anteprima, C_SEL senza (come una
@@ -1448,18 +1779,47 @@ static void drawPvText(const PvGeom& g) {
     int sa = std::min(PV.selAnchor, PV.selCaret), sb = std::max(PV.selAnchor, PV.selCaret);
     uint32_t selCol = PV.keys ? C_SEL_TEXT : C_SEL;
     float space = monoAdv(L' ', 0);
-    int whole = pvEachRow(g.bodyTop, [&](int, int s, int q, int e, float y) {
+    // La parte selezionata di [a, b), che nella riga comincia a x (tab0 per le tabulazioni)
+    auto selRun = [&](float x, float y, int a, int b, float tab0) {
+        int lo = std::max(sa, a), hi = std::min(sb, b);
+        if (lo >= hi) return;
+        float x0 = x + pvRowX(a, lo, tab0);
+        rect(x0, y, std::min(pvRowX(lo, hi, tab0 + x0 - x), g.x1 - x0), lh, selCol);
+    };
+    float rowL = g.x0 - A.padX, rowR = g.x1 + A.padX; // la riga di un nodo sotto il mouse, da bordo a bordo
+    const PvNode* hot = PV.nodeHover >= 0 && PV.nodeHover < (int)o.nodes.size() ? &o.nodes[(size_t)PV.nodeHover] : nullptr;
+    int whole = pvEachRow(g.bodyTop, [&](int L, int s, int q, int e, float y, const PvNode* cn) {
+        const PvNode* nd = !o.nodes.empty() && s == pvLineStart(L) ? pvNodeAt(L) : nullptr; // quadratino nella prima riga visiva
+        if (nd && nd == hot) rect(rowL, y, rowR - rowL, lh, C_HOVER);
+        if (nd) pvDrawNodeBox(g.x0, y, lh, nd->closed, nd == hot);
+        if (cn) { // nodo chiuso: il testo fino alla parentesi, "… N voci", dalla parentesi che chiude
+            PvClosedRow c = pvClosedRow(s, *cn);
+            selRun(tx, y, s, c.preEnd, 0);
+            if (sa <= c.preEnd && sb >= c.post) rect(tx + c.pre, y, std::min(c.lab, g.x1 - tx - c.pre), lh, selCol);
+            selRun(tx + c.pre + c.lab, y, c.post, c.postEnd, c.pre + c.lab);
+            if (sa <= c.postEnd && sb > c.postEnd) {
+                float x0 = tx + c.pre + c.lab + pvRowX(c.post, c.postEnd, c.pre + c.lab);
+                if (x0 < g.x1) rect(x0, y, std::min(space, g.x1 - x0), lh, selCol);
+            }
+            pvDrawRun(tx, y, s, c.preEnd, g.x1, 0);
+            std::wstring l = pvNodeLabel(*cn);
+            drawMono(tx + c.pre, y, l.c_str(), (int)l.size(), C_DIM, g.x1, c.pre);
+            pvDrawRun(tx + c.pre + c.lab, y, c.post, c.postEnd, g.x1, c.pre + c.lab);
+            return true;
+        }
         int lo = std::max(sa, s), hi = std::min(sb, q);
         bool nl = q >= e && sa <= e && sb > e;
         if (lo < hi || nl) {
-            float x0 = g.x0 + (lo < hi ? pvRowX(s, lo) : pvRowX(s, q));
+            float x0 = tx + (lo < hi ? pvRowX(s, lo) : pvRowX(s, q));
             float w = (lo < hi ? pvRowX(lo, hi) : 0) + (nl ? space : 0);
             rect(x0, y, std::min(w, g.x1 - x0), lh, selCol);
         }
-        drawMono(g.x0, y, o.text.c_str() + s, q - s, C_TEXT, g.x1);
+        pvDrawRun(tx, y, s, q, g.x1, 0);
         return true;
     });
-    drawPanelScroll(A.prevX + A.prevW, g.bodyTop, rows * lh, PV.top, std::max(1, whole), n, 1);
+    // La barra conta le righe che si vedono: senza quelle dei nodi chiusi
+    int hidden = pvHiddenBefore(n);
+    drawPanelScroll(A.prevX + A.prevW, g.bodyTop, rows * lh, PV.top - pvHiddenBefore(PV.top), std::max(1, whole), n - hidden, 1);
 }
 
 static void drawPvImage(const PvGeom& g) {

@@ -74,6 +74,7 @@ sotto sono del tema scuro.
 | `C_CLOSE`, `C_ON_CLOSE` | pulsante chiudi della finestra sotto il mouse: il rosso di Windows (#C42B1C), simbolo bianco |
 | `C_KNOB_ON` | pallino di un interruttore acceso, sul fondo `C_ACCENT` |
 | `C_SEL_EDGE_PARENT` | pillola dell'unità che contiene la cartella aperta (`C_SEL_EDGE` al 60%) |
+| `C_SYN_KEY`, `C_SYN_STRING`, `C_SYN_NUMBER`, `C_SYN_LITERAL` | sintassi nell'anteprima formattata (JSON): chiave, stringa, numero, true/false/null. Tutti sopra 4,5:1 in tutti e due i temi (il più vicino al minimo: il numero nel chiaro, 4,6:1) |
 
 **Gerarchia del testo: si fa con il colore** (`C_TEXT` → `C_DIM` → `C_FAINT`), mai con la
 dimensione o con il grassetto.
@@ -572,6 +573,33 @@ doppione.
     `C_SEL` senza, come una voce selezionata della lista che non ha la tastiera; una selezione
     che continua oltre la fine di una riga prende anche il suo a capo, largo uno spazio. Cambiando
     voce la selezione si perde; lo stesso file riletto (un log che cresce) la tiene;
+  - **testo formattato** (JSON e JSONC, con l'opzione "Anteprima formattata", accesa all'inizio;
+    `anteprima_formattata`; scelte con Zyruel il 29/11/2026):
+    - **colori della sintassi**: chiave `C_SYN_KEY`, stringa `C_SYN_STRING`, numero
+      `C_SYN_NUMBER`, true/false/null `C_SYN_LITERAL`, punteggiatura e commenti `C_DIM`, una
+      parola che non è JSON `C_TEXT`. Un file non valido o tagliato a 256 KB si colora fin dove si
+      capisce; un `.txt` con dentro un JSON resta testo semplice (decide l'estensione);
+    - **nodi richiudibili**: un oggetto o un array che va a capo ha a sinistra della riga che lo
+      apre un **quadratino con − (aperto) o + (chiuso)**, in una colonna larga `NODE_BOX` +
+      `GAP_M` che sposta tutto il testo; lato `NODE_BOX` (9) reso dispari, bordo 1 px `C_FAINT`,
+      segno 1 px `C_DIM` a `GAP_XS` dal bordo; solo nella prima riga visiva della riga. È
+      un'**eccezione per gli alberi di testo**: gruppi e barra laterale restano con ˅/› (scelta
+      con Zyruel: il segno dice cosa fa il clic). Senza nodi (un JSON su una riga) la colonna non
+      c'è;
+    - un nodo chiuso è una riga sola, che non va a capo: il testo fino alla parentesi che apre,
+      " … N voci " in `C_DIM` (1 voce, N voci: le chiavi di un oggetto, i valori di un array), il
+      testo dalla parentesi che chiude alla fine della sua riga: `"scripts": { … 4 voci },`;
+    - **clic sul quadratino** (tutta la colonna, alta quanto la riga) o su "… N voci" di un nodo
+      chiuso: si chiude o si apre; il resto della riga si seleziona come il testo (scartato: il
+      clic su tutta la riga, che toglierebbe la selezione su quella riga). Sotto il mouse fondo
+      `C_HOVER` sulla riga da bordo a bordo, quadratino `C_DIM`, segno `C_TEXT`, manina (come i
+      glifi della barra laterale). Il secondo clic di un doppio clic non fa niente, come
+      sull'intestazione di un gruppo. Tooltip come quello di un gruppo: "Oggetto" o "Array", le
+      voci, "Clic: chiudi l'oggetto" (o apri, o l'array). Niente tastiera, come i gruppi;
+    - scorrimento, a capo e barra di scorrimento saltano le righe dei nodi chiusi; la riga in cima
+      resta dov'è. Passando a un altro file e tornando si riapre tutto (come lo scorrimento);
+      lo stesso file riletto tiene chiusi i nodi che cominciano nella stessa riga;
+    - la selezione attraversa un nodo chiuso: si copia anche il testo nascosto, com'è nel file;
   - **cartella**: è una **seconda lista**, la stessa della finestra (`ListPane` in un
     `PaneScope`, `drawListItems`), con le righe allineate a quelle della lista sotto
     l'intestazione. Non si scende nelle sue sottocartelle, ma sulle voci si agisce come nella
@@ -910,6 +938,7 @@ doppione.
 | tasto destro sull'intestazione | il menu delle colonne: quali si vedono, "Raggruppa per…" |
 | clic sull'imbuto accanto al titolo di una colonna | il menu del filtro della colonna, con i valori presenti |
 | clic sull'intestazione di un gruppo | chiude o apre il gruppo |
+| clic sul quadratino di un nodo (o su "… N voci") nell'anteprima di un JSON | chiude o apre l'oggetto o l'array |
 | trascina nel testo dell'anteprima | seleziona i caratteri (oltre il bordo alto o basso il testo scorre); doppio clic la parola, triplo clic la riga, Shift+clic allunga la selezione; il clic dà la tastiera all'anteprima |
 | trascina il bordo della barra laterale o dell'anteprima | larghezza del pannello (altezza dell'anteprima in basso); doppio clic: predefinita |
 | clic su ˅ accanto a ◨ | posizione dell'anteprima: a destra o in basso |
