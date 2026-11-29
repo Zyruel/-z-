@@ -640,7 +640,7 @@ Mostra la voce sotto il cursore e la segue mentre ci si muove con le frecce.
     0,43 ms (peggiore 0,60). Memoria privata con lo stesso file a schermo 85,7 MB prima, 84,6–85,6
     dopo (la selezione sono due interi); oggetti GDI 65 in tutte e due. Ctrl+A e Ctrl+C sul
     minimizzato: 262 144 caratteri, senza a capo dove la riga è spezzata a `kPvLineMax`.
-- **Testo formattato** (JSON e JSONC, XML, con `A.prevFormat`, opzione "Anteprima formattata";
+- **Testo formattato** (JSON e JSONC, XML, Markdown, con `A.prevFormat`, opzione "Anteprima formattata";
   aspetto in DESIGN.md). Lo stesso testo, con due vettori in più in `PvRes`, fatti sul thread da
   un tokenizer dopo `pvText` (la richiesta porta `PvReq::format`): `pvJson` per le estensioni di
   `kJsonExt`, `pvXml` per quelle di `kXmlExt` (le tabelle accanto a `kTextExt`, e anche loro
@@ -703,6 +703,31 @@ Mostra la voce sotto il cursore e la segue mentre ci si muove con le frecce.
     75,0 MB prima e 74,6 dopo, working set 64,5 e 63,0 (rumore); oggetti GDI 64 (picco 76) e
     USER 29 (picco 33) in tutte e due. Stima, non misurata: per quel file circa 0,23 MB tra
     intervalli e nodi.
+  - *Markdown (`pvMd`, prompt 004; il disegno nei prompt dopo):* per le estensioni di `kMdExt`
+    (`.md`, `.markdown`, tolte da `kTextExt`). Non usa `syn` e `nodes`: scrive `PvRes::md`, i
+    blocchi in ordine (`MdBlock`: tipo, livello del titolo, livello di elenco e di citazione,
+    spazio sopra, segno della voce), e `PvRes::mdRuns`, i pezzi di testo visibile di ogni
+    blocco (`MdRun`: intervallo del file e stile `MS_*`). I segni (`#`, `**`, `` ` ``, `[](url)`,
+    i `>`) restano fuori dai pezzi, quindi selezione e copia restano offset nel file; l'a capo
+    dentro un paragrafo è un pezzo `MS_SOFT` (uno spazio), quello che resta `MS_HARD`. Due
+    passaggi in `MdParse`: le righe vere (non quelle spezzate a `kPvLineMax`) in blocchi, con le
+    regole di CommonMark semplificate (citazioni e elenchi come contenitori, righe "pigre",
+    titoli `#` e sottolineati, codice recintato e rientrato, linee, tabelle e intestazione YAML
+    come nel file, HTML a blocchi; prima si raccolgono le definizioni dei riferimenti); poi gli
+    stili in linea di paragrafi e titoli, sulle righe unite: `\`, codice, `<indirizzo>`, link e
+    immagini con una pila delle `[` (un'immagine dentro un link, come i badge, è l'una e
+    l'altro), indirizzi scritti per intero, e `*` `_` `~` con le regole di CommonMark (chi apre e
+    chi chiude, la regola del 3, `bottom` contro i testi pieni di segni). I vettori di lavoro si
+    riusano da un paragrafo all'altro.
+  - *Misurato, Markdown* (1.0.0-beta.10, prompt 004, tokenizer da solo con
+    `prove\formattata-tokenizer.py`, mediana di 21 giri, file finti di `prove\formattata-prova.py`):
+    0,11 ms su 10 KB, 2,8 ms su 252 KB (7 484 blocchi, 21 381 pezzi), 2,9 sul tagliato a 256 KB,
+    3,1 ms su 170 KB pieni di segni senza chiusura (niente tempi quadratici); sulla stessa
+    macchina `pvJson` 0,56 ms e `pvXml` 0,73 sui loro 252 KB. Più caro perché passa il testo più
+    volte (0,74 ms i blocchi, il resto gli stili e i pezzi). Exe di prova (MSVC) da 1 267 200 a
+    1 295 872 byte (+28 KB, 2,3%). Stima, non misurata: circa 0,4 MB tra blocchi (24 byte l'uno)
+    e pezzi (12 byte) per il file da 252 KB. Finché il disegno non c'è, un `.md` paga il
+    tokenizer senza mostrarlo (scelto con Zyruel: il disegno è il prompt dopo).
 - **Cartelle:** il contenuto ordinato come la lista, al massimo `kPvDirMax` (5000) voci o 300 ms
   di lettura. Il `Listing` letto passa alla **lista dell'anteprima** (`PV.pane`, un `ListPane`),
   che è una seconda lista vera (sotto).

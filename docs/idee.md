@@ -120,6 +120,21 @@ le opzioni che Zyruel non ha scelto il 29/11/2026 e due proposte fuori dal compi
   `<img>`, `<p>` e `<li>` lasciati aperti) resterebbero sulla pila. Servirebbe la tabella degli
   elementi vuoti e le chiusure implicite, e `<script>`/`<style>` come testo.
 
+### Markdown letto: le strade non prese (novembre 2026, prompt 004 della 1.0.0-beta.10)
+
+Il Markdown nell'anteprima si legge formattato (DESIGN.md, "Markdown letto"). Restano qui le
+opzioni che Zyruel non ha scelto il 29/11/2026 e le proposte rimandate:
+
+- **Scartate da Zyruel:** il sorgente colorato come negli editor (monospazio, segni visibili in
+  `C_DIM`, titoli richiudibili come i nodi del JSON; una sessione sola); il Markdown letto con i
+  titoli alla misura del testo (righe alte uguali, due sessioni); titoli come la pagina di GitHub
+  (livello 1 a 2×, livello 2 a 1,5×, con una linea sotto); Ctrl+C che copia il Markdown del file
+  con i segni (costo quasi nullo, ma incollando compaiono segni che non si vedevano).
+- **Rimandate, da proporre con il costo:** le tabelle con le colonne allineate (oggi come nel
+  file, in monospazio); le immagini; il clic su un link e il tooltip con l'indirizzo; le voci da
+  spuntare (`- [ ]`) con un quadratino; i colori della sintassi nei blocchi di codice con la
+  lingua (` ```json `); i titoli richiudibili.
+
 ## Archivi
 
 ### Modificare gli zip (novembre 2026, dopo la 0.26)

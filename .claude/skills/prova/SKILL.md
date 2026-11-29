@@ -113,10 +113,12 @@ può (con il controllo dello schermo); altrimenti gli si chiede uno screenshot. 
   l'aggiornamento con `--aggiorna-da=http://127.0.0.1:8766` su una **copia** dell'exe in una
   cartella di prova (l'exe viene sostituito);
 - cartelle di prova con file finti: `griglia-prova.py` (griglia e miniature),
-  `anteprima-prova.py` (anteprima), `formattata-prova.py` (anteprima formattata: JSON e XML,
-  piccoli e grandi, sbagliati e tagliati a 256 KB). Senza schermo, `formattata-tokenizer.py`
+  `anteprima-prova.py` (anteprima), `formattata-prova.py` (anteprima formattata: JSON, XML e
+  Markdown, piccoli e grandi, sbagliati e tagliati a 256 KB). Senza schermo, `formattata-tokenizer.py`
   copia i tokenizer veri di `preview.cpp` in un programma a parte che dice classi, nodi e tempo
-  di un file (i passi in cima allo script);
+  di un file, e con `--righe` il Markdown com'è letto (i passi in cima allo script). Gli spazi
+  a fine riga nei file finti si scrivono `\x20`: lo strumento Edit li toglie (nel 004 i "due
+  spazi che vanno a capo" erano spariti);
 - misure e confronti a parte, senza interfaccia: `zip-prova.cpp`, `collegamenti-prova.cpp`,
   `dialoghi-prova.cpp`, `shell-verbi.cpp`, `vai-a-misura.cpp`, `costi-frame.cpp`,
   `ime-avvio.cpp`, `icona-grande-prova.cpp`, `icona-misure.cpp` (l'icona di [z]f a ogni misura

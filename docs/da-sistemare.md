@@ -19,7 +19,8 @@ quel codice, o tutti insieme in un momento tranquillo. Quando una voce è fatta 
   basta non passare a `DefWindowProc` il WM_SYSKEYUP di F10 quando ha già aperto un menu.
 - [ ] **zig non nel PATH della sessione** (29/11, prompt 002): `build_zig.bat` dice "zig non
   trovato", mentre il 001 lo aveva installato (0.17.1). Da capire se la finestra di Claude non
-  vede il PATH nuovo; la build con zig resta comunque ferma su `pvImage` (sotto).
+  vede il PATH nuovo; la build con zig resta comunque ferma su `pvImage` (sotto). Nel 004 (stesso
+  giorno, sessione nuova) zig c'era e si è fermato lì, su `IWICBitmapSourceTransform`.
 - [ ] **Compilazione incrociata da Linux** (skill `/prova`). Con zig 0.14 e 0.17 da `pip install
   ziglang` non compila: le intestazioni mingw non dichiarano `IWICBitmapSourceTransform`
   (`preview.cpp`, la decodifica JPEG ridotta), e escono avvisi che con zig sul PC non escono

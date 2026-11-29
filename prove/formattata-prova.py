@@ -134,4 +134,114 @@ w('web.config', '''<?xml version="1.0"?>
 ''')
 w('ini_non_xml.config', '[sezione]\nchiave=valore\n; un .config che non è XML: resta come testo\n')
 w('xml_dentro.txt', '<resta>\n  testo semplice\n</resta>\n')
+
+# --- Markdown ---------------------------------------------------------------------------------
+w('md_tutto.md', '''---
+titolo: Prova
+tag: [a, b]
+---
+# Titolo di livello 1 #
+Un paragrafo con **grassetto**, *corsivo*, ***tutti e due***, __grassetto__ e _corsivo_,
+~~barrato~~, `codice in linea` e ``codice con ` dentro``. Un nome_con_trattini_bassi resta com'è,
+come 2 * 3 * 4 e un \\*asterisco\\* scritto con la barra.
+Due spazi alla fine vanno a capo:\x20\x20
+questa è la riga dopo, e anche con la barra:\\
+questa.
+
+Titolo sottolineato
+===================
+
+Sottotitolo sottolineato
+------------------------
+
+## Link e immagini ##
+
+Un [link](https://esempio.it "con titolo"), un [riferimento][rif], un [rif] da solo, un
+<https://esempio.it/automatico>, un indirizzo https://esempio.it/percorso_(1). e www.esempio.it.
+Un badge: [![Compilazione](https://img.esempio.it/badge.svg)](https://esempio.it/ci) e
+un'immagine senza testo ![](immagini/foto.png) e una con testo ![Una foto](foto.jpg).
+Nota a piè di pagina[^1] e una [parentesi] che non è un link.
+
+[rif]: https://esempio.it/riferimento
+[^1]: Il testo della nota si legge.
+
+### Elenchi
+
+- primo
+- secondo con **grassetto**
+  che continua nella riga dopo
+  - dentro, secondo livello
+    - terzo livello
+- terzo
+
+  con un paragrafo dopo una riga vuota
+* altro segno
++ e un altro
+
+1. uno
+2. due
+10) dieci con la parentesi
+
+- [ ] da fare
+- [x] fatto
+
+> Una citazione
+> su due righe, con *corsivo*
+continua pigra.
+>
+> > dentro un'altra
+>
+> - un elenco nella citazione
+
+#### Codice
+
+```cpp
+int main() {
+    return 0; // **non** è grassetto
+}
+```
+
+    codice rientrato
+        con il suo rientro
+
+    dopo una riga vuota
+
+~~~
+recinzione con le tilde
+~~~
+
+***
+- - -
+___
+
+| Nome | Valore |
+|------|:------:|
+| a    | 1      |
+| b    | 2      |
+
+<details>
+<summary>HTML</summary>
+resta testo
+</details>
+
+<img src="logo.png" width="100">
+
+Un paragrafo con <kbd>Ctrl</kbd>+<kbd>C</kbd> in linea.
+##### Livello 5
+###### Livello 6
+####### non è un titolo
+#senza spazio non è un titolo
+''')
+
+def md_section(i):
+    return (f'## Sezione {i}\n\nUn paragrafo con **grassetto {i}**, *corsivo*, `codice` e un '
+            f'[link](https://esempio.it/{i}) che va avanti\nsu due righe con àèì.\n\n'
+            f'- voce uno\n- voce due con `x`\n  - dentro\n\n'
+            f'> citazione {i}\n\n```\nblocco {i}\n  rientrato\n```\n\n')
+
+w('md_10k.md', '# Documento\n\n' + fill(md_section, 10_000))
+w('md_252k.md', '# Documento\n\n' + fill(md_section, 252_000))
+w('md_oltre_256k.md', '# Documento\n\n' + fill(md_section, 300_000))   # tagliato: l'ultimo blocco a metà
+w('md_segni.md', ('*a _b ' * 20000) + '\n\n' + ('[' * 20000) + '\n\n' + ('`' * 3 + 'x' + '`' * 2) * 5000 + '\n')  # tanti segni senza chiusura
+w('markdown_dentro.txt', '# resta\n\ntesto **semplice**\n')
 print('ok:', root)

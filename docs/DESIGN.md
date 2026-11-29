@@ -118,6 +118,8 @@ arrotonda per difetto, così i bordi cadono su pixel interi.
   l'allineamento. È contenuto del file, non interfaccia; si sceglie nelle opzioni
   (`carattere_anteprima`). Intestazione, banda in fondo e note dell'anteprima restano in
   Segoe UI.
+- **Seconda eccezione: il Markdown letto nell'anteprima** ha titoli più grandi, grassetto e
+  corsivo, perché sono il contenuto del file (sezione 7, "Markdown letto").
 - **Testo su più righe** (tooltip, testo nell'anteprima, spiegazioni delle opzioni): interlinea
   `LINE_GAP` (3); a capo dopo l'ultimo spazio che ci sta (`textLineEnd`).
 - **ClearType** se Windows lo usa, altrimenti scala di grigi.
@@ -617,6 +619,56 @@ doppione.
       resta dov'è. Passando a un altro file e tornando si riapre tutto (come lo scorrimento);
       lo stesso file riletto tiene chiusi i nodi che cominciano nella stessa riga;
     - la selezione attraversa un nodo chiuso: si copia anche il testo nascosto, com'è nel file;
+  - **Markdown letto** (`.md`, `.markdown`; con la stessa opzione "Anteprima formattata", spenta
+    è il testo di oggi). Scelto con Zyruel il 29/11/2026 (prompt 004): letto e non sorgente
+    colorato, perché un `.md` si apre per leggerlo (README, note, documentazione); le misure qui
+    sotto; le tabelle in un prompt a parte; le strade non prese in `idee.md`. È la seconda eccezione
+    alla sezione 4, dopo il carattere a spaziatura fissa: un documento letto ha titoli più grandi
+    e grassetto, perché sono contenuto del file e non interfaccia. `MD_H1`, `MD_H2`, `MD_INDENT` e
+    `C_CODE` entrano in `theme.h` con il disegno (il prompt dopo il tokenizer `pvMd`).
+    - **caratteri**: il testo nel carattere dell'interfaccia (Segoe UI, o quello scelto), alla sua
+      dimensione, `C_TEXT`; il grassetto (`**`, `__`) e i titoli in Semibold, come i titoli di
+      Windows 11; il corsivo (`*`, `_`) in corsivo; grassetto e corsivo insieme in Semibold
+      corsivo. Titolo di livello 1 a `MD_H1` (1,5) volte il testo, di livello 2 a `MD_H2`
+      (1,25), dal 3 al 6 alla misura del testo. Codice nel carattere dell'anteprima (sezione 4).
+      Ogni carattere si crea la prima volta che serve e si libera quando l'anteprima passa ad
+      altro;
+    - **i segni non si vedono**: `#`, `**`, `_`, `` ` ``, `>`, `[ ](url)`, `\` davanti a un
+      segno. Le righe di un paragrafo si uniscono e vanno a capo sulle parole alla larghezza del
+      pannello (un a capo da solo nel file è uno spazio); due spazi o `\` alla fine della riga
+      vanno a capo;
+    - **spazi tra i blocchi**: `GAP_M` tra due blocchi (paragrafi, elenchi, citazioni, codice);
+      `GAP_L` sopra un titolo, tranne in cima; interlinea `LINE_GAP` dentro un blocco, come il
+      testo; le voci di un elenco senza spazio tra loro;
+    - **elenchi**: il segno (• al primo livello, ◦ al secondo, ▪ dal terzo; il numero con il punto
+      per quelli numerati) in `C_DIM`, allineato a destra in una colonna larga `MD_INDENT` (24),
+      a `GAP_S` dal testo; ogni livello rientra di `MD_INDENT`. Le voci da spuntare (`- [ ]`,
+      `- [x]`) restano testo (proposta per dopo);
+    - **citazioni** (`>`): una barra larga `EDGE` in `C_FAINT`, a pillola, alta quanto il blocco;
+      il testo a `GAP_L` dalla barra, in `C_DIM`. Una citazione dentro una citazione rientra di
+      nuovo;
+    - **codice**: in linea (`` `x` ``) nel carattere dell'anteprima su un fondo `C_CODE` (nuovo:
+      scuro come `C_BAR`, chiaro `#F5F5F5`) con angoli `R_S` e `GAP_XS` di margine a sinistra e a
+      destra; un blocco (` ``` ` o rientro di 4 spazi) su un fondo `C_CODE` largo tutto il
+      pannello, angoli `R_S`, `GAP_M` di margine dentro, a capo sulle parole come il testo di
+      oggi, senza colori della sintassi. Le tabelle e l'intestazione YAML in cima (`---`) si
+      vedono come nel file, nel carattere dell'anteprima e senza fondo, così le colonne restano
+      allineate come le ha scritte l'autore;
+    - **link** (`[testo](url)`, `<https://…>` e gli indirizzi scritti per intero): il testo in
+      `C_ACCENT`, l'indirizzo non si vede. Il clic e il tooltip con l'indirizzo sono per dopo;
+    - **immagini** (`![testo](file)`): il testo alternativo in `C_DIM` (il nome del file se è
+      vuoto); l'immagine no (fuori dal prompt 004);
+    - **barrato** (`~~`): il testo in `C_DIM` con una linea di 1 px a metà dell'altezza delle
+      minuscole; **linea** (`---`, `***` da soli): 1 px `C_LINE` largo tutto il pannello, a metà
+      di una riga;
+    - l'HTML dentro il Markdown resta testo, com'è nel file;
+    - **scorrimento**: le righe hanno altezze diverse, quindi lo scorrimento è in pixel: uno scatto
+      della rotellina sposta `WHEEL_LINES` righe di testo normale; la barra di scorrimento misura i
+      pixel;
+    - **selezione**: si seleziona quello che si vede, come il testo di oggi (stessi colori, doppio
+      e triplo clic sulla parola e sul paragrafo); Ctrl+C copia **il testo che si vede**, senza i
+      segni nascosti (le righe di un paragrafo unite, un a capo tra i blocchi), come un browser.
+      È l'eccezione alla copia uguale al file degli altri testi.
   - **cartella**: è una **seconda lista**, la stessa della finestra (`ListPane` in un
     `PaneScope`, `drawListItems`), con le righe allineate a quelle della lista sotto
     l'intestazione. Non si scende nelle sue sottocartelle, ma sulle voci si agisce come nella

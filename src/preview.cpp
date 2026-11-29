@@ -46,7 +46,7 @@ struct PvReq {
     int boxW, boxH;      // spazio per un'immagine (pixel)
     int iconPx;          // lato dell'icona grande
     bool (*superseded)(uint64_t gen) = nullptr; // chi ha chiesto non la vuole più (nullptr: l'anteprima)
-    bool format = false; // anteprima formattata (A.prevFormat): JSON o XML con le classi della sintassi e i nodi
+    bool format = false; // anteprima formattata (A.prevFormat): JSON e XML con le classi della sintassi e i nodi, Markdown letto
 };
 
 // Un oggetto o un array del JSON, o un elemento dell'XML, che va a capo: si chiude e si riapre col
@@ -67,6 +67,24 @@ struct PvNode {
 enum { SYN_PUNCT, SYN_KEY, SYN_STRING, SYN_NUMBER, SYN_LITERAL, SYN_PLAIN, SYN_COMMENT,
        SYN_TAG = SYN_LITERAL, SYN_ATTR = SYN_KEY, SYN_ENTITY = SYN_NUMBER };
 
+// Markdown letto (pvMd, DESIGN.md "Markdown letto"): il testo in blocchi (paragrafi, titoli, codice…),
+// ognuno con i suoi pezzi di testo visibile, in ordine. Un pezzo è un intervallo del testo del file con
+// uno stile; i segni (#, **, `, [](url), i ">" delle citazioni…) restano fuori dai pezzi, cioè non si
+// vedono. Così selezione e copia lavorano sugli offset di sempre.
+enum { MD_PARA, MD_HEAD, MD_CODE, MD_RAW, MD_HTML, MD_RULE }; // MD_RAW: tabelle e intestazione YAML, come nel file
+// Stile di un pezzo. MS_SOFT: l'a capo dentro un paragrafo, che si vede come uno spazio; MS_HARD: un a
+// capo che resta (due spazi o \ alla fine della riga, le righe del codice e dei blocchi come nel file)
+enum { MS_BOLD = 1, MS_ITALIC = 2, MS_CODE = 4, MS_LINK = 8, MS_STRIKE = 16, MS_DIM = 32, MS_SOFT = 64, MS_HARD = 128 };
+struct MdRun { uint32_t s, e; uint16_t st; };
+struct MdBlock {
+    uint32_t r0, r1;     // i suoi pezzi in PvRes::mdRuns
+    uint32_t mk0, mk1;   // il numero di una voce numerata nel testo ("3.")
+    uint8_t kind, level; // level: da 1 a 6 per un titolo
+    uint8_t list, quote; // livello dell'elenco (0: fuori) e della citazione (0: fuori)
+    uint8_t gap;         // spazio sopra: 0 nessuno, 1 tra due blocchi (GAP_M), 2 sopra un titolo (GAP_L)
+    uint8_t mark;        // la prima riga di una voce: 0 no, 1 col pallino, 2 numerata (mk0, mk1)
+};
+
 struct PvRes {
     uint64_t gen = 0;
     int kind = PV_NONE;
@@ -85,6 +103,9 @@ struct PvRes {
     std::vector<uint32_t> syn;
     std::vector<PvNode> nodes;
     bool xml = false;                  // i nodi sono elementi dell'XML (per il tooltip)
+    // Markdown letto (pvMd): i blocchi in ordine e i loro pezzi. Vuoti: testo semplice
+    std::vector<MdBlock> md;
+    std::vector<MdRun> mdRuns;
     // immagine o icona grande: BGRA non premoltiplicato, w × h (già orientata)
     std::vector<uint32_t> px;
     int w = 0, h = 0;
@@ -132,7 +153,7 @@ static bool extIn(const wchar_t* ext, const wchar_t* const* list) {
 // Formati che WIC legge (WebP, HEIC, AVIF solo con il codec di Windows: senza, si vedono le informazioni)
 static const wchar_t* const kImgExt[] = { L".png", L".jpg", L".jpeg", L".jpe", L".jfif", L".gif", L".bmp", L".dib",
     L".tif", L".tiff", L".ico", L".webp", L".heic", L".heif", L".avif", L".jxr", L".wdp", L".hdp", nullptr };
-static const wchar_t* const kTextExt[] = { L".txt", L".md", L".markdown", L".log", L".ini", L".cfg",
+static const wchar_t* const kTextExt[] = { L".txt", L".log", L".ini", L".cfg",
     L".conf", L".toml", L".yaml", L".yml", L".csv", L".tsv", L".c", L".h", L".cpp", L".hpp", L".cc",
     L".cxx", L".hh", L".inl", L".cs", L".java", L".kt", L".js", L".mjs", L".cjs", L".ts", L".tsx", L".jsx", L".py", L".rb",
     L".go", L".rs", L".swift", L".php", L".pl", L".lua", L".sh", L".bash", L".ps1", L".psm1", L".bat", L".cmd", L".sql",
@@ -145,6 +166,8 @@ static const wchar_t* const kJsonExt[] = { L".json", L".jsonc", nullptr };
 static const wchar_t* const kXmlExt[] = { L".xml", L".xaml", L".svg", L".config", L".manifest", L".csproj", L".vcxproj",
     L".vbproj", L".fsproj", L".props", L".targets", L".filters", L".resx", L".nuspec", L".natvis", L".xsd", L".xsl",
     L".xslt", L".plist", L".xlf", nullptr };
+// Il Markdown con l'anteprima formattata non si colora: si legge formattato (pvMd)
+static const wchar_t* const kMdExt[] = { L".md", L".markdown", nullptr };
 static const wchar_t* const kBinExt[] = { L".exe", L".dll", L".sys", L".msi", L".zip", L".7z", L".rar", L".gz", L".tar",
     L".xz", L".bz2", L".zst", L".iso", L".img", L".vhd", L".vhdx", L".pdf", L".doc", L".docx", L".xls", L".xlsx", L".ppt",
     L".pptx", L".odt", L".ods", L".mp3", L".wav", L".flac", L".ogg", L".m4a", L".aac", L".mp4", L".mkv", L".avi", L".mov",
@@ -154,7 +177,7 @@ static const wchar_t* const kBinExt[] = { L".exe", L".dll", L".sys", L".msi", L"
 // 1: testo, -1: binario, 0: da capire leggendo i primi byte
 static int pvTextKind(const wchar_t* ext) {
     if (!ext) return 0;
-    if (extIn(ext, kTextExt) || extIn(ext, kJsonExt) || extIn(ext, kXmlExt)) return 1;
+    if (extIn(ext, kTextExt) || extIn(ext, kJsonExt) || extIn(ext, kXmlExt) || extIn(ext, kMdExt)) return 1;
     if (extIn(ext, kBinExt)) return -1;
     return 0;
 }
@@ -826,6 +849,685 @@ static void pvXml(PvRes& o) {
     out.done();
 }
 
+// --- Markdown letto -------------------------------------------------------------------------
+// Il Markdown di CommonMark e di GitHub, semplificato: blocchi a righe (citazioni, elenchi, titoli,
+// codice, linee, tabelle, HTML) e poi, dentro paragrafi e titoli, gli stili in linea (codice, link e
+// immagini, indirizzi, grassetto, corsivo, barrato) con le regole di CommonMark per * e _. Non
+// controlla niente: un testo sbagliato o tagliato a kPvTextMax si legge fin dove si capisce.
+
+static const int kMdDepthMax = 64; // citazioni una dentro l'altra lette, al più (oltre, i ">" sono testo)
+
+static bool mdSpace(wchar_t c) { return c == L' ' || c == L'\t'; }
+// Spazio e punteggiatura di Unicode per gli stili in linea, con l'ASCII senza chiamare il CRT (si
+// guardano quasi tutti i caratteri)
+static bool mdWs(wchar_t c) { return c < 128 ? c == L' ' || (c >= 9 && c <= 13) : iswspace(c) != 0; }
+static bool mdPunct(wchar_t c) {
+    if (c < 128) return (c >= 33 && c <= 47) || (c >= 58 && c <= 64) || (c >= 91 && c <= 96) || (c >= 123 && c <= 126);
+    return iswpunct(c) != 0;
+}
+
+// Colonne del rientro da i (la tabulazione arriva al multiplo di 4 dopo); restituisce il primo non spazio
+static uint32_t mdIndent(const wchar_t* t, uint32_t i, uint32_t e, int& col) {
+    for (; i < e && mdSpace(t[i]); i++) col = t[i] == L'\t' ? (col / 4 + 1) * 4 : col + 1;
+    return i;
+}
+// Salta al più cols colonne di rientro da i (il rientro di un contenitore, dalle righe di codice)
+static uint32_t mdSkipCols(const wchar_t* t, uint32_t i, uint32_t e, int cols) {
+    for (int col = 0; i < e && col < cols && mdSpace(t[i]); i++) col = t[i] == L'\t' ? (col / 4 + 1) * 4 : col + 1;
+    return i;
+}
+static bool mdHas(const wchar_t* t, uint32_t p, uint32_t e, wchar_t c) {
+    for (; p < e; p++) if (t[p] == c) return true;
+    return false;
+}
+// I ">" delle citazioni all'inizio della riga, al più maxDepth: restituisce dove comincia il contenuto
+static uint32_t mdQuote(const wchar_t* t, uint32_t i, uint32_t e, int maxDepth, int& depth) {
+    depth = 0;
+    while (depth < maxDepth) {
+        uint32_t j = i;
+        for (int sp = 0; j < e && t[j] == L' ' && sp < 3; sp++) j++;
+        if (j >= e || t[j] != L'>') break;
+        depth++;
+        i = j + 1;
+        if (i < e && mdSpace(t[i])) i++;
+    }
+    return i;
+}
+// Linea: tre o più dello stesso segno tra * - _, con solo spazi in mezzo
+static bool mdRule(const wchar_t* t, uint32_t p, uint32_t e) {
+    if (p >= e || !wcschr(L"*-_", t[p])) return false;
+    int k = 0;
+    for (uint32_t i = p; i < e; i++) {
+        if (t[i] == t[p]) k++;
+        else if (!mdSpace(t[i])) return false;
+    }
+    return k >= 3;
+}
+// Segno di una voce di elenco in p: 1 pallino (- + *), 2 numero (1. o 1)), 0 nessuno. m1: dove finisce
+// il segno; after: dove comincia il contenuto; w: le colonne dal segno al contenuto
+static int mdMarker(const wchar_t* t, uint32_t p, uint32_t e, uint32_t& m1, uint32_t& after, int& w) {
+    int kind = 0;
+    uint32_t i = p;
+    if (i < e && wcschr(L"-+*", t[i])) { i++; kind = 1; }
+    else {
+        while (i < e && i - p < 9 && t[i] >= L'0' && t[i] <= L'9') i++;
+        if (i == p || i >= e || (t[i] != L'.' && t[i] != L')')) return 0;
+        i++;
+        kind = 2;
+    }
+    if (i < e && !mdSpace(t[i])) return 0;
+    m1 = i;
+    int col = 0;
+    after = mdIndent(t, i, e, col);
+    if (after >= e) col = 1;                            // voce vuota: il contenuto nella riga dopo
+    else if (col > 4) { col = 1; after = i + 1; }       // contenuto rientrato di 5 o più: è codice
+    w = (int)(m1 - p) + col;
+    return kind;
+}
+// Recinzione del codice: ``` o ~~~ (anche più lunghe); la parola dopo i ``` non contiene `
+static int mdFence(const wchar_t* t, uint32_t p, uint32_t e, wchar_t& ch) {
+    if (p >= e || (t[p] != L'`' && t[p] != L'~')) return 0;
+    ch = t[p];
+    uint32_t i = p;
+    while (i < e && t[i] == ch) i++;
+    if (i - p < 3) return 0;
+    if (ch == L'`') for (uint32_t k = i; k < e; k++) if (t[k] == L'`') return 0;
+    return (int)(i - p);
+}
+// Riga che apre un blocco HTML (CommonMark, tipi 1–7). Il 7, un tag da solo nella riga, non interrompe
+// un paragrafo (inPara)
+static bool mdHtml(const wchar_t* t, uint32_t p, uint32_t e, bool inPara) {
+    if (p + 1 >= e || t[p] != L'<') return false;
+    wchar_t c = t[p + 1];
+    if (c == L'!' || c == L'?') return true; // commento, <?…?>, <!DOCTYPE>, CDATA
+    uint32_t i = p + 1;
+    if (t[i] == L'/') i++;
+    uint32_t n0 = i;
+    while (i < e && (iswalnum(t[i]) || t[i] == L'-')) i++;
+    if (i == n0 || !iswalpha(t[n0])) return false;
+    if (i < e && !mdSpace(t[i]) && t[i] != L'>' && !(t[i] == L'/' && i + 1 < e && t[i + 1] == L'>')) return false;
+    static const wchar_t* const kBlock[] = { L"address", L"article", L"aside", L"base", L"blockquote", L"body",
+        L"caption", L"center", L"col", L"colgroup", L"dd", L"details", L"dialog", L"div", L"dl", L"dt", L"fieldset",
+        L"figcaption", L"figure", L"footer", L"form", L"h1", L"h2", L"h3", L"h4", L"h5", L"h6", L"head", L"header",
+        L"hr", L"html", L"iframe", L"legend", L"li", L"link", L"main", L"menu", L"nav", L"ol", L"p", L"pre",
+        L"script", L"section", L"style", L"summary", L"table", L"tbody", L"td", L"textarea", L"tfoot", L"th",
+        L"thead", L"title", L"tr", L"ul", nullptr };
+    std::wstring name(t + n0, i - n0);
+    for (wchar_t& ch : name) ch = (wchar_t)towlower(ch);
+    for (int k = 0; kBlock[k]; k++) if (name == kBlock[k]) return true;
+    if (inPara) return false;
+    uint32_t j = e; // tipo 7: la riga finisce con il tag
+    while (j > p && mdSpace(t[j - 1])) j--;
+    return t[j - 1] == L'>';
+}
+// Riga di separazione di una tabella: solo | : - e spazi, con almeno un - e un |
+static bool mdTableSep(const wchar_t* t, uint32_t p, uint32_t e) {
+    bool dash = false, bar = false;
+    for (uint32_t i = p; i < e; i++) {
+        if (t[i] == L'-') dash = true;
+        else if (t[i] == L'|') bar = true;
+        else if (t[i] != L':' && !mdSpace(t[i])) return false;
+    }
+    return dash && bar;
+}
+// Etichetta di un riferimento ([Nome  Lungo] e [nome lungo] sono la stessa): minuscole, spazi uniti
+static std::wstring mdLabel(const wchar_t* s, size_t n) {
+    std::wstring l;
+    for (size_t i = 0; i < n; i++) {
+        wchar_t c = s[i];
+        if (iswspace(c)) { if (!l.empty() && l.back() != L' ') l += L' '; }
+        else l += (wchar_t)towlower(c);
+    }
+    if (!l.empty() && l.back() == L' ') l.pop_back();
+    return l;
+}
+// Definizione di un riferimento in p: "[etichetta]: indirizzo" (le note [^1] no: il loro testo si legge)
+static bool mdDef(const wchar_t* t, uint32_t p, uint32_t e, uint32_t* l0 = nullptr, uint32_t* l1 = nullptr) {
+    if (p + 1 >= e || t[p] != L'[' || t[p + 1] == L'^' || t[p + 1] == L']') return false;
+    uint32_t k = p + 1;
+    while (k < e && t[k] != L']' && t[k] != L'[') k += t[k] == L'\\' ? 2 : 1;
+    if (k + 1 >= e || t[k] != L']' || t[k + 1] != L':') return false;
+    if (l0) { *l0 = p + 1; *l1 = k; }
+    return true;
+}
+
+struct MdParse {
+    PvRes& o;
+    const wchar_t* t;
+    uint32_t n;
+    struct Line { uint32_t s, e, nx; };          // inizio, fine prima dell'a capo, inizio della riga dopo
+    std::vector<Line> ln;
+    std::unordered_set<std::wstring> defs;      // etichette dei riferimenti definiti nel file
+    // Riga di un paragrafo o di un titolo: il testo visibile [s, e) e l'a capo dopo, [e, nx); hard: va
+    // a capo davvero; bs: l'a capo è una \ (nell'ultima riga torna testo)
+    struct Seg { uint32_t s, e, nx; bool hard, bs; };
+    enum { B_NONE, B_PARA, B_FENCE, B_ICODE, B_HTML, B_TABLE };
+    int open = B_NONE, openQ = 0;
+    std::vector<Seg> para;
+    int paraList = 0;
+    // Elenchi aperti: la colonna del contenuto delle voci (dall'inizio dopo le citazioni) e la citazione
+    struct Lv { int ccol, q; };
+    std::vector<Lv> ls;
+    // Segno della voce che aspetta il suo primo blocco
+    struct Mark { int kind = 0, list = 0, q = 0; uint32_t m0 = 0, m1 = 0; } pend, paraMark;
+    // Codice recintato: segno, lunghezza, colonne da togliere, citazione ed elenco in cui sta
+    wchar_t fch = 0;
+    int flen = 0, fstrip = 0, fcont = 0;
+    size_t fls = 0;
+    int icStrip = 0;
+    std::vector<size_t> icBlank;                 // righe vuote dentro un codice rientrato, in attesa
+    // Righe di un blocco come nel file (codice, tabelle, HTML): l'a capo dopo l'ultima
+    bool lineAny = false;
+    uint32_t lastE = 0, lastNx = 0;
+    // Stili in linea: il testo di un paragrafo con le righe unite da \n, l'offset nel file di ogni
+    // carattere, lo stile; i \n delle unioni (joins) diventano i pezzi MS_SOFT o MS_HARD
+    std::vector<wchar_t> v;
+    std::vector<uint32_t> map, joins;
+    std::vector<uint16_t> st;
+    // Le serie di ` (con la prossima lunga uguale), le [ aperte, i * _ ~ che possono aprire, e dove
+    // grassetto, corsivo e barrato cominciano (+1) e finiscono (-1). Riusati da un paragrafo all'altro:
+    // allocarli a ogni paragrafo costava più degli stili
+    struct Bt { size_t pos; int len; int next; };
+    struct Br { size_t pos; bool img, active; };
+    struct Dl { size_t pos; int len, orig; wchar_t ch; bool open, close; };
+    std::vector<Bt> bt;
+    std::vector<Br> bs;
+    std::vector<Dl> ds;
+    std::vector<int> dB, dI, dS;
+    enum : uint16_t { MH = 0x8000, ML = 0x4000 }; // nascosto; letterale (non è un segno)
+
+    explicit MdParse(PvRes& r) : o(r), t(r.text.c_str()), n((uint32_t)r.text.size()) {}
+
+    // --- blocchi ---
+    size_t begin(int kind, int list, int q, const Mark& mk, int level = 0) {
+        MdBlock b = {};
+        b.r0 = b.r1 = (uint32_t)o.mdRuns.size();
+        b.kind = (uint8_t)kind;
+        b.level = (uint8_t)level;
+        b.list = (uint8_t)std::min(list, 255);
+        b.quote = (uint8_t)std::min(q, 255);
+        b.mark = (uint8_t)mk.kind;
+        b.mk0 = mk.m0;
+        b.mk1 = mk.m1;
+        // Le voci di un elenco senza spazio tra loro, anche se nel file c'è una riga vuota
+        b.gap = o.md.empty() ? 0 : kind == MD_HEAD ? 2 : mk.kind && list && o.md.back().list ? 0 : 1;
+        o.md.push_back(b);
+        lineAny = false;
+        return o.md.size() - 1;
+    }
+    void end() { o.md.back().r1 = (uint32_t)o.mdRuns.size(); }
+    Mark takePend() { Mark m = pend; pend = Mark(); return m; }
+    // Una voce rimasta senza contenuto (un "-" da solo) ha comunque il suo pallino
+    void flushPend() {
+        if (!pend.kind) return;
+        Mark m = takePend();
+        begin(MD_PARA, m.list, m.q, m);
+        end();
+    }
+    // Una riga di un blocco come nel file: prima l'a capo della riga di prima
+    void lineRun(uint32_t s, uint32_t e, uint32_t nx) {
+        if (lineAny && lastNx > lastE) o.mdRuns.push_back({ lastE, lastNx, MS_HARD });
+        if (e > s) o.mdRuns.push_back({ s, e, 0 });
+        lineAny = true;
+        lastE = e;
+        lastNx = nx;
+    }
+    Seg seg(uint32_t p, const Line& L) {
+        uint32_t e = L.e;
+        while (e > p && mdSpace(t[e - 1])) e--;
+        Seg s = { p, e, L.nx, L.e - e >= 2, false };
+        if (e > p && t[e - 1] == L'\\' && !(e - 1 > p && t[e - 2] == L'\\')) { s.e = e - 1; s.hard = s.bs = true; }
+        return s;
+    }
+    void closePara(int kind, int level) {
+        Seg& last = para.back();
+        if (last.bs) last.e++; // la \ alla fine dell'ultima riga è testo
+        last.hard = false;
+        begin(kind, paraList, openQ, paraMark, level);
+        inl(para);
+        end();
+        para.clear();
+    }
+    void close() {
+        if (open == B_PARA) closePara(MD_PARA, 0);
+        else if (open != B_NONE) end();
+        open = B_NONE;
+        icBlank.clear();
+    }
+
+    void run() {
+        for (uint32_t i = 0; i <= n;) { // le righe vere: un a capo spezzato a kPvLineMax non lo è
+            uint32_t s = i;
+            while (i < n && t[i] != L'\n' && t[i] != L'\r') i++;
+            uint32_t e = i;
+            if (i < n) i += t[i] == L'\r' && i + 1 < n && t[i + 1] == L'\n' ? 2 : 1;
+            else i = n + 1;
+            ln.push_back({ s, e, std::min(i, n) });
+        }
+        for (const Line& L : ln) { // prima tutte le definizioni: un riferimento può venire prima
+            int q, col = 0;
+            uint32_t p = mdIndent(t, mdQuote(t, L.s, L.e, kMdDepthMax, q), L.e, col), l0, l1;
+            if (mdDef(t, p, L.e, &l0, &l1)) defs.insert(mdLabel(t + l0, l1 - l0));
+        }
+        size_t li = 0;
+        if (ln.size() > 2 && ln[0].e - ln[0].s >= 3 && !wcsncmp(t + ln[0].s, L"---", 3) && mdRule(t, ln[0].s, ln[0].e)) {
+            // Intestazione YAML: da "---" a "---" o "...", come nel file
+            for (size_t k = 1; k < ln.size() && k < 1000; k++) {
+                const wchar_t* s = t + ln[k].s;
+                uint32_t len = ln[k].e - ln[k].s;
+                if (len >= 3 && (!wcsncmp(s, L"---", 3) || !wcsncmp(s, L"...", 3)) && mdRule(t, ln[k].s, ln[k].e) == (s[0] == L'-')) {
+                    begin(MD_RAW, 0, 0, Mark());
+                    for (size_t j = 0; j <= k; j++) lineRun(ln[j].s, ln[j].e, ln[j].nx);
+                    end();
+                    li = k + 1;
+                    break;
+                }
+            }
+        }
+        for (; li < ln.size(); li++) line(li);
+        close();
+        flushPend();
+        o.md.shrink_to_fit();
+        o.mdRuns.shrink_to_fit();
+    }
+
+    // Una riga che interrompe un paragrafo invece di continuarlo
+    bool interrupts(int q, uint32_t p, uint32_t e) {
+        if (q > openQ) return true;
+        uint32_t m1, after;
+        int w;
+        wchar_t ch;
+        if (p < e && t[p] == L'#') {
+            uint32_t i = p;
+            while (i < e && t[i] == L'#') i++;
+            if (i - p <= 6 && (i == e || mdSpace(t[i]))) return true;
+        }
+        if (mdFence(t, p, e, ch) || mdRule(t, p, e) || mdHtml(t, p, e, true)) return true;
+        int k = mdMarker(t, p, e, m1, after, w);
+        // Dentro un elenco ogni voce comincia un blocco; fuori, un elenco interrompe un paragrafo se la
+        // voce ha del testo, e se numerata comincia da 1
+        return k && (paraList || (after < e && (k == 1 || (m1 - p == 2 && t[p] == L'1'))));
+    }
+
+    void line(size_t li) {
+        const Line& L = ln[li];
+        int q, col = 0;
+        if (open == B_FENCE) {
+            uint32_t c = mdQuote(t, L.s, L.e, openQ, q);
+            uint32_t p = mdIndent(t, c, L.e, col);
+            bool out = q < openQ || (p < L.e && fls && (ls.size() < fls || col < ls[fls - 1].ccol));
+            if (!out) {
+                wchar_t ch;
+                int k = col - fcont < 4 ? mdFence(t, p, L.e, ch) : 0;
+                uint32_t r = p + (uint32_t)k;
+                while (r < L.e && mdSpace(t[r])) r++;
+                if (k >= flen && ch == fch && r == L.e) { close(); return; }
+                lineRun(mdSkipCols(t, c, L.e, fstrip), L.e, L.nx);
+                return;
+            }
+            close();
+        }
+        uint32_t c = mdQuote(t, L.s, L.e, kMdDepthMax, q);
+        uint32_t p = mdIndent(t, c, L.e, col);
+        if (p >= L.e) { // riga vuota: chiude paragrafi e blocchi, non gli elenchi
+            if (open == B_ICODE && q == openQ) { icBlank.push_back(li); return; }
+            close();
+            return;
+        }
+        if (open == B_PARA) {
+            // "===" o "---" sotto un paragrafo: è un titolo
+            if (q == openQ && (t[p] == L'=' || t[p] == L'-')) {
+                uint32_t i = p;
+                while (i < L.e && t[i] == t[p]) i++;
+                while (i < L.e && mdSpace(t[i])) i++;
+                if (i == L.e) { closePara(MD_HEAD, t[p] == L'=' ? 1 : 2); open = B_NONE; return; }
+            }
+            if (!interrupts(q, p, L.e)) { para.push_back(seg(p, L)); return; } // anche una riga "pigra"
+            close();
+        }
+        if (open == B_HTML || open == B_TABLE) {
+            bool more = q == openQ && (open == B_HTML || mdHas(t, p, L.e, L'|'));
+            if (more) { lineRun(mdSkipCols(t, c, L.e, ls.empty() ? 0 : ls.back().ccol), L.e, L.nx); return; }
+            close();
+        }
+        // Gli elenchi di cui questa riga non fa parte: di un'altra citazione, o meno rientrati
+        while (!ls.empty() && (ls.back().q != q || ls.back().ccol > col)) ls.pop_back();
+        int base = ls.empty() ? 0 : ls.back().ccol;
+        if (col - base >= 4) { // codice rientrato
+            if (open != B_ICODE) {
+                close();
+                begin(MD_CODE, (int)ls.size(), q, takePend());
+                open = B_ICODE;
+                openQ = q;
+                icStrip = base + 4;
+            }
+            for (size_t b : icBlank) lineRun(ln[b].e, ln[b].e, ln[b].nx);
+            icBlank.clear();
+            lineRun(mdSkipCols(t, c, L.e, icStrip), L.e, L.nx);
+            return;
+        }
+        if (open == B_ICODE) close();
+        uint32_t m1, after;
+        int w;
+        int mk = mdRule(t, p, L.e) ? 0 : mdMarker(t, p, L.e, m1, after, w);
+        if (mk) {
+            flushPend();
+            ls.push_back({ col + w, q });
+            pend.kind = mk;
+            pend.list = (int)ls.size();
+            pend.q = q;
+            pend.m0 = p;
+            pend.m1 = m1;
+            col += w;
+            p = after;
+            if (p >= L.e) return; // il contenuto della voce nella riga dopo
+        }
+        int list = (int)ls.size();
+        if (t[p] == L'#') { // titolo
+            uint32_t i = p;
+            while (i < L.e && t[i] == L'#') i++;
+            int level = (int)(i - p);
+            if (level <= 6 && (i == L.e || mdSpace(t[i]))) {
+                uint32_t hs = i, he = L.e;
+                while (hs < he && mdSpace(t[hs])) hs++;
+                while (he > hs && mdSpace(t[he - 1])) he--;
+                uint32_t j = he; // i # che chiudono, se staccati
+                while (j > hs && t[j - 1] == L'#') j--;
+                if (j == hs || mdSpace(t[j - 1])) { he = j; while (he > hs && mdSpace(t[he - 1])) he--; }
+                begin(MD_HEAD, list, q, takePend(), level);
+                std::vector<Seg> one = { { hs, he, L.nx, false, false } };
+                inl(one);
+                end();
+                return;
+            }
+        }
+        wchar_t ch;
+        if (int k = mdFence(t, p, L.e, ch)) {
+            begin(MD_CODE, list, q, takePend());
+            open = B_FENCE;
+            openQ = q;
+            fch = ch;
+            flen = k;
+            fcont = base;
+            fstrip = col;
+            fls = ls.size();
+            return;
+        }
+        if (mdRule(t, p, L.e)) { begin(MD_RULE, list, q, takePend()); end(); return; }
+        if (mdHtml(t, p, L.e, false)) {
+            begin(MD_HTML, list, q, takePend());
+            open = B_HTML;
+            openQ = q;
+            lineRun(p, L.e, L.nx);
+            return;
+        }
+        if (li + 1 < ln.size() && mdHas(t, p, L.e, L'|')) { // tabella: la riga dopo è | --- |
+            const Line& N = ln[li + 1];
+            int q2, c2 = 0;
+            uint32_t p2 = mdIndent(t, mdQuote(t, N.s, N.e, kMdDepthMax, q2), N.e, c2);
+            if (q2 == q && mdTableSep(t, p2, N.e)) {
+                begin(MD_RAW, list, q, takePend());
+                open = B_TABLE;
+                openQ = q;
+                lineRun(p, L.e, L.nx);
+                return;
+            }
+        }
+        if (!mk && mdDef(t, p, L.e)) return; // la definizione di un riferimento non si vede
+        open = B_PARA;
+        openQ = q;
+        paraList = list;
+        paraMark = takePend();
+        para.push_back(seg(p, L));
+    }
+
+    // --- stili in linea ---
+    void hide(size_t a, size_t b) { for (size_t k = a; k < b; k++) st[k] |= MH; }
+    void add(size_t a, size_t b, uint16_t f) { for (size_t k = a; k < b; k++) st[k] |= f; }
+    bool isFree(size_t i) const { return !(st[i] & (MH | ML)); }
+
+    // Destinazione di un link dopo "(" in p: <indirizzo> o senza spazi con le parentesi bilanciate,
+    // poi un titolo facoltativo tra "", '' o (), poi ")". end: dopo la ")"; d0, d1: l'indirizzo
+    bool dest(size_t p, size_t& endp, size_t& d0, size_t& d1) {
+        size_t m = v.size(), j = p + 1;
+        while (j < m && mdWs(v[j])) j++;
+        if (j < m && v[j] == L'<') {
+            d0 = ++j;
+            while (j < m && v[j] != L'>' && v[j] != L'\n' && v[j] != L'<') j++;
+            if (j >= m || v[j] != L'>') return false;
+            d1 = j++;
+        } else {
+            d0 = j;
+            for (int depth = 0; j < m && !mdWs(v[j]); j++) {
+                if (v[j] == L'\\' && j + 1 < m) { j++; continue; }
+                if (v[j] == L'(') depth++;
+                else if (v[j] == L')') { if (!depth) break; depth--; }
+            }
+            d1 = j;
+        }
+        while (j < m && mdWs(v[j])) j++;
+        if (j < m && (v[j] == L'"' || v[j] == L'\'' || v[j] == L'(')) { // titolo
+            wchar_t cl = v[j] == L'(' ? L')' : v[j];
+            for (j++; j < m && v[j] != cl; j++) if (v[j] == L'\\') j++;
+            if (j >= m) return false;
+            j++;
+            while (j < m && mdWs(v[j])) j++;
+        }
+        if (j >= m || v[j] != L')') return false;
+        endp = j + 1;
+        return true;
+    }
+
+    void inl(std::vector<Seg>& sg) {
+        v.clear();
+        map.clear();
+        joins.clear();
+        for (size_t k = 0; k < sg.size(); k++) {
+            if (k) { joins.push_back((uint32_t)v.size()); v.push_back(L'\n'); map.push_back(sg[k - 1].e); }
+            for (uint32_t i = sg[k].s; i < sg[k].e; i++) { v.push_back(t[i]); map.push_back(i); }
+        }
+        size_t m = v.size();
+        st.assign(m, 0);
+        // 1. \ davanti a un segno, `codice`, <indirizzo>. Per ogni serie di ` la prossima lunga uguale
+        bt.clear();
+        for (size_t i = 0; i < m;) {
+            if (v[i] != L'`') { i++; continue; }
+            size_t j = i;
+            while (j < m && v[j] == L'`') j++;
+            bt.push_back({ i, (int)(j - i), -1 });
+            i = j;
+        }
+        {
+            int last[64];
+            for (int& x : last) x = -1;
+            for (int k = (int)bt.size() - 1; k >= 0; k--) {
+                if (bt[(size_t)k].len >= 64) continue;
+                bt[(size_t)k].next = last[bt[(size_t)k].len];
+                last[bt[(size_t)k].len] = k;
+            }
+        }
+        size_t bk = 0;
+        for (size_t i = 0; i < m;) {
+            wchar_t c = v[i];
+            if (c == L'\\' && i + 1 < m && v[i + 1] < 128 && mdPunct(v[i + 1])) { st[i] |= MH; st[i + 1] |= ML; i += 2; continue; }
+            if (c == L'`') {
+                while (bk < bt.size() && bt[bk].pos < i) bk++;
+                int L = bk < bt.size() && bt[bk].pos == i ? bt[bk].len : 1;
+                int nx = bk < bt.size() && bt[bk].pos == i ? bt[bk].next : -1;
+                if (nx < 0) { add(i, i + (size_t)L, ML); i += (size_t)L; continue; } // senza chiusura: testo
+                size_t a = i + (size_t)L, b = bt[(size_t)nx].pos;
+                hide(i, a);
+                hide(b, b + (size_t)L);
+                bool blank = true;
+                for (size_t k = a; k < b && blank; k++) blank = v[k] == L' ' || v[k] == L'\n';
+                if (!blank && b - a >= 2 && (v[a] == L' ' || v[a] == L'\n') && (v[b - 1] == L' ' || v[b - 1] == L'\n')) { st[a] |= MH; st[b - 1] |= MH; }
+                add(a, b, MS_CODE | ML);
+                i = b + (size_t)L;
+                continue;
+            }
+            if (c == L'<') { // <https://…> o <nome@dominio>
+                size_t j = i + 1;
+                bool at = false, colon = false;
+                while (j < m && j - i < 2000 && v[j] != L'>' && v[j] != L'<' && !mdWs(v[j])) {
+                    if (v[j] == L'@') at = true;
+                    if (v[j] == L':' && j - i >= 3 && j - i <= 33 && !colon) {
+                        colon = iswalpha(v[i + 1]) != 0;
+                        for (size_t k = i + 1; k < j && colon; k++) colon = iswalnum(v[k]) || v[k] == L'+' || v[k] == L'.' || v[k] == L'-';
+                    }
+                    j++;
+                }
+                if (j < m && v[j] == L'>' && j > i + 1 && (colon || at)) {
+                    st[i] |= MH;
+                    st[j] |= MH;
+                    add(i + 1, j, MS_LINK | ML);
+                    i = j + 1;
+                    continue;
+                }
+            }
+            i++;
+        }
+        // 2. Link e immagini: ogni "]" con l'ultimo "[" o "![" aperto (così un'immagine dentro un link,
+        // come i badge dei README, è l'immagine e poi il link)
+        bs.clear();
+        for (size_t i = 0; i < m; i++) {
+            if (!isFree(i)) continue;
+            if (v[i] == L'[') { bs.push_back({ i, false, true }); continue; }
+            if (v[i] == L'!' && i + 1 < m && v[i + 1] == L'[' && isFree(i + 1)) { bs.push_back({ i, true, true }); i++; continue; }
+            if (v[i] != L']' || bs.empty()) continue;
+            Br b = bs.back();
+            bs.pop_back();
+            if (!b.active) continue;
+            size_t t0 = b.pos + (b.img ? 2 : 1), endp = 0, d0 = 0, d1 = 0;
+            bool ok = i + 1 < m && v[i + 1] == L'(' && dest(i + 1, endp, d0, d1);
+            if (!ok && i + 1 < m && v[i + 1] == L'[') { // [testo][etichetta], [testo][]
+                size_t k = i + 2;
+                while (k < m && k - i < 1000 && v[k] != L']' && v[k] != L'[') k++;
+                if (k < m && v[k] == L']') {
+                    std::wstring l = k == i + 2 ? mdLabel(&v[t0], i - t0) : mdLabel(&v[i + 2], k - i - 2);
+                    if (defs.count(l)) { ok = true; endp = k + 1; }
+                }
+            } else if (!ok && !(i + 1 < m && v[i + 1] == L'(') && i > t0 && defs.count(mdLabel(&v[t0], i - t0))) {
+                ok = true; // [etichetta]
+                endp = i + 1;
+            }
+            if (!ok) continue;
+            hide(b.pos, t0);
+            add(i, endp, MH | ML);
+            if (b.img) {
+                add(t0, i, MS_DIM);
+                if (t0 == i && d1 > d0) { // senza testo alternativo: il nome del file
+                    size_t f = d1;
+                    while (f > d0 && v[f - 1] != L'/' && v[f - 1] != L'\\') f--;
+                    for (size_t k = f; k < d1; k++) st[k] = (uint16_t)((st[k] & ~MH) | MS_DIM);
+                }
+            } else {
+                add(t0, i, MS_LINK);
+                for (Br& x : bs) if (!x.img) x.active = false; // un link non ne contiene altri
+            }
+            i = endp - 1;
+        }
+        // 3. Indirizzi scritti per intero (https://…, www.…), senza la punteggiatura che li segue
+        for (size_t i = 0; i < m; i++) {
+            wchar_t c0 = (wchar_t)(v[i] | 0x20); // prima la lettera, che scarta quasi tutto
+            if (c0 != L'h' && c0 != L'w') continue;
+            if (!isFree(i) || (st[i] & MS_LINK) || (i && !mdWs(v[i - 1]) && !wcschr(L"(*_~", v[i - 1]))) continue;
+            size_t pre = 0;
+            if (m - i > 8 && !_wcsnicmp(&v[i], L"https://", 8)) pre = 8;
+            else if (m - i > 7 && !_wcsnicmp(&v[i], L"http://", 7)) pre = 7;
+            else if (m - i > 4 && !_wcsnicmp(&v[i], L"www.", 4) && iswalnum(v[i + 4])) pre = 4;
+            if (!pre) continue;
+            size_t j = i + pre;
+            while (j < m && !mdWs(v[j]) && v[j] != L'<' && !(st[j] & MH)) j++;
+            while (j > i + pre && wcschr(L"?!.,:;*_~'\"", v[j - 1])) j--;
+            int bal = 0;
+            for (size_t k = i; k < j; k++) bal += v[k] == L'(' ? 1 : v[k] == L')' ? -1 : 0;
+            while (bal < 0 && j > i + pre && v[j - 1] == L')') { j--; bal++; }
+            if (j <= i + pre) continue;
+            add(i, j, MS_LINK | ML);
+            i = j - 1;
+        }
+        // 4. Grassetto, corsivo e barrato: le serie di * _ ~ con le regole di CommonMark (chi può aprire
+        // e chiudere, la regola del 3), su una pila degli apri. bottom: sotto quel punto della pila non c'è
+        // un apri per quel tipo di chiudi (così un testo pieno di segni non diventa quadratico)
+        ds.clear();
+        int bottom[3][3][2] = {};
+        bool any = false; // i vettori degli stili si azzerano solo per un paragrafo che ne ha
+        auto ws = mdWs;
+        auto pu = mdPunct;
+        for (size_t i = 0; i < m;) {
+            wchar_t c = v[i];
+            if ((c != L'*' && c != L'_' && c != L'~') || !isFree(i)) { i++; continue; }
+            size_t j = i;
+            while (j < m && v[j] == c && isFree(j)) j++;
+            wchar_t prev = i ? v[i - 1] : L' ', next = j < m ? v[j] : L' ';
+            bool left = !ws(next) && (!pu(next) || ws(prev) || pu(prev));
+            bool right = !ws(prev) && (!pu(prev) || ws(next) || pu(next));
+            Dl d = { i, (int)(j - i), (int)(j - i), c, left, right };
+            if (c == L'_') { d.open = left && (!right || pu(prev)); d.close = right && (!left || pu(next)); }
+            if (c == L'~' && d.len > 2) d.open = d.close = false; // ~~~ non barra
+            int ci = c == L'*' ? 0 : c == L'_' ? 1 : 2;
+            while (d.close && d.len) {
+                int& bot = bottom[ci][d.orig % 3][d.open ? 1 : 0];
+                int lo = std::min(bot, (int)ds.size()), k = (int)ds.size() - 1;
+                for (; k >= lo; k--) {
+                    const Dl& op = ds[(size_t)k];
+                    if (op.ch != c) continue;
+                    if (c == L'~') { if (op.len == d.len) break; continue; }
+                    if ((op.close || d.open) && (op.orig + d.orig) % 3 == 0 && (op.orig % 3 || d.orig % 3)) continue;
+                    break;
+                }
+                if (k < lo) { bot = (int)ds.size(); break; }
+                Dl& op = ds[(size_t)k];
+                int use = c == L'~' ? d.len : op.len >= 2 && d.len >= 2 ? 2 : 1;
+                size_t oe = op.pos + (size_t)op.len, cs = d.pos + (size_t)(d.orig - d.len);
+                hide(oe - (size_t)use, oe);
+                hide(cs, cs + (size_t)use);
+                if (!any) { dB.assign(m + 1, 0); dI.assign(m + 1, 0); dS.assign(m + 1, 0); any = true; }
+                std::vector<int>& df = c == L'~' ? dS : use == 2 ? dB : dI;
+                df[oe]++;
+                df[cs]--;
+                op.len -= use;
+                d.len -= use;
+                ds.resize((size_t)k + (op.len ? 1 : 0)); // gli apri in mezzo non si chiudono più
+            }
+            if (d.len && d.open) { d.pos += (size_t)(d.orig - d.len); ds.push_back(d); }
+            i = j;
+        }
+        int cb = 0, cit = 0, cs = 0;
+        for (size_t k = 0; any && k < m; k++) {
+            cb += dB[k];
+            cit += dI[k];
+            cs += dS[k];
+            st[k] |= (cb > 0 ? MS_BOLD : 0) | (cit > 0 ? MS_ITALIC : 0) | (cs > 0 ? MS_STRIKE : 0);
+        }
+        // 5. I pezzi: caratteri visibili vicini nel file con lo stesso stile; gli a capo tra le righe a parte
+        const uint16_t kStyle = MS_BOLD | MS_ITALIC | MS_CODE | MS_LINK | MS_STRIKE | MS_DIM;
+        MdRun cur = { 0, 0, 0 };
+        bool has = false;
+        size_t jn = 0;
+        for (size_t k = 0; k < m; k++) {
+            if (jn < joins.size() && joins[jn] == k) {
+                if (has) { o.mdRuns.push_back(cur); has = false; }
+                const Seg& s = sg[jn++];
+                if (!(st[k] & MH)) o.mdRuns.push_back({ s.e, s.nx, (uint16_t)((st[k] & kStyle) | (s.hard ? MS_HARD : MS_SOFT)) });
+                continue;
+            }
+            if (st[k] & MH) { if (has) { o.mdRuns.push_back(cur); has = false; } continue; }
+            uint16_t s = st[k] & kStyle;
+            if (has && cur.st == s && cur.e == map[k]) { cur.e++; continue; }
+            if (has) o.mdRuns.push_back(cur);
+            cur = { map[k], map[k] + 1, s };
+            has = true;
+        }
+        if (has) o.mdRuns.push_back(cur);
+    }
+};
+
+static void pvMd(PvRes& o) {
+    MdParse p(o);
+    p.run();
+}
+
 // Contenuto di una cartella, ordinato come la lista (cartelle prima, ordine naturale)
 static void pvDir(const PvReq& r, PvRes& o) {
     double t0 = nowMs();
@@ -925,6 +1627,7 @@ static void pvBuild(const PvReq& r, PvRes& o) {
                     double t1 = nowMs();
                     if (extIn(ext, kJsonExt)) pvJson(o);
                     else if (extIn(ext, kXmlExt)) pvXml(o);
+                    else if (extIn(ext, kMdExt)) pvMd(o);
                     o.decodeMs += nowMs() - t1;
                 }
                 return;
