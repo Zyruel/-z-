@@ -18,7 +18,7 @@
 // nero trasparente: si vedono uguali su sfondo, barre e barra laterale, che lì sono più vicini.
 //   nome               scuro                              chiaro
 #define ZF_COLORS(X) \
-    X(C_INPUT,          rgba(0x14, 0x15, 0x17),            rgba(0xff, 0xff, 0xff))         /* fondo delle caselle di testo */ \
+    X(C_INPUT,          rgba(0x14, 0x15, 0x17),            rgba(0xe8, 0xe8, 0xe8))         /* fondo delle caselle di testo (nei due temi più scuro di ciò che lo circonda: bianco su C_MENU non si vedeva) */ \
     X(C_TABBAR,         rgba(0x17, 0x18, 0x1a),            rgba(0xeb, 0xeb, 0xeb))         /* barra schede e barra laterale */ \
     X(C_BG,             rgba(0x1b, 0x1c, 0x1e),            rgba(0xff, 0xff, 0xff))         /* sfondo della lista */ \
     X(C_HEADER,         rgba(0x20, 0x21, 0x24),            rgba(0xfa, 0xfa, 0xfa))         /* intestazione delle colonne */ \
