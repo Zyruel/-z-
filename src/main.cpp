@@ -11,15 +11,6 @@ static void enableDpiAwareness() {
     SetProcessDPIAware();
 }
 
-static void darkTitleBar(HWND hwnd) {
-    HMODULE dwm = LoadLibraryW(L"dwmapi.dll"); // resta caricata: serve anche a DwmFlush
-    if (!dwm) return;
-    typedef HRESULT(WINAPI * PFN)(HWND, DWORD, LPCVOID, DWORD);
-    PFN set = (PFN)GetProcAddress(dwm, "DwmSetWindowAttribute");
-    BOOL on = TRUE;
-    if (set) set(hwnd, 20 /* DWMWA_USE_IMMERSIVE_DARK_MODE */, &on, sizeof(on));
-}
-
 // In caso di crash: codice e indirizzo (relativo al modulo) in z-f-crash.txt accanto all'exe
 static LONG WINAPI crashFilter(EXCEPTION_POINTERS* ep) {
     wchar_t path[MAX_PATH];
@@ -208,6 +199,10 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
         start = (n && n < MAX_PATH) ? buf : L"C:\\";
     }
 
+    // Il tema prima della finestra, così il fondo che compare subito è già quello giusto. Si parte da
+    // "Come Windows" (predefinito): un tema scelto a mano arriva con impostazioni.txt (onSideLoaded),
+    // prima del primo frame di D3D
+    themeApply();
     WNDCLASSEXW wc = {};
     wc.cbSize = sizeof(wc);
     wc.style = CS_DBLCLKS;
@@ -215,7 +210,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
     wc.hInstance = inst;
     wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
     wc.hIcon = LoadIconW(nullptr, IDI_APPLICATION); // la nostra arriva dopo il primo frame (appIconSet)
-    wc.hbrBackground = CreateSolidBrush((COLORREF)(C_BG & 0xFFFFFF)); // finché D3D non è pronto
+    wc.hbrBackground = themeBrush(); // finché D3D non è pronto
     wc.lpszClassName = ZF_ID;
     RegisterClassExW(&wc);
     WNDCLASSEXW wv = {};
@@ -243,7 +238,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
         wp.rcNormalPosition = place;
         SetWindowPlacement(A.hwnd, &wp);
     }
-    darkTitleBar(A.hwnd);
+    themeWindow(A.hwnd);
     A.viewWnd = createView(A.hwnd);
     InterlockedExchangePointer(&g_mainHwnd, A.hwnd);
     if (InterlockedCompareExchange(&g_hwDone, 0, 0)) PostMessageW(A.hwnd, WM_APP_GPU, 0, 0);

@@ -33,8 +33,16 @@ due non coincidono, va corretto uno dei due nello stesso momento.
 
 ## 2. Colori
 
-Tema scuro unico. Sono ammessi solo i colori di `theme.h`: un colore nuovo si aggiunge lì, con un
-nome che dice a cosa serve.
+Due temi, **scuro** e **chiaro**, più **Come Windows** (il predefinito), che segue la modalità
+delle app scelta in Windows e cambia insieme a lei, senza riavviare. Il tema si sceglie nelle
+opzioni (Aspetto, "Tema") e cambia tutto subito, anche la cornice della finestra e il menu
+completo di Windows. Sono ammessi solo i colori di `theme.h`: un colore nuovo si aggiunge lì
+(nella tabella `ZF_COLORS`), con un nome che dice a cosa serve e con **i due valori**, scuro e
+chiaro; vale anche per i colori che verranno (per esempio la sintassi nell'anteprima). Il chiaro
+tiene i rapporti di contrasto dello scuro; lì lo sfondo della lista è il più chiaro, le barre un
+po' più scure, e gli stati del mouse (`C_HOVER`, `C_HOVER_STRONG`, `C_HOVER_PANEL`) sono nero
+trasparente, così si vedono uguali su sfondo, barre e barra laterale. I contrasti scritti qui
+sotto sono del tema scuro.
 
 | Nome | Uso |
 |---|---|
@@ -770,7 +778,7 @@ doppione.
   - una riga di un'opzione che ha anche una scorciatoia (Dimensione del testo, Barra laterale,
     Anteprima, Posizione dell'anteprima) la dice nel tooltip: l'etichetta come titolo e la riga
     "Scorciatoia" (per la dimensione del testo anche "Predefinita", Ctrl+0), come in §8;
-  - sezioni: Aspetto (dimensione del testo, carattere, animazioni), Finestra (barra laterale,
+  - sezioni: Aspetto (tema: Come Windows, Scuro, Chiaro; dimensione del testo, carattere, animazioni), Finestra (barra laterale,
     anteprima, sua posizione, carattere dell'anteprima), Integrazione con Windows ("[z]f al posto
     di Explorer", "Una finestra per ogni cartella aperta da fuori", menu completo, dialoghi), File
     ("Annullamento anche dopo il riavvio", dimensione delle cartelle, "Estensioni dei file nei

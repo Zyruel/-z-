@@ -6,6 +6,7 @@
 //   barra_laterale=1       Ctrl+B
 //   barra_laterale_larghezza=210  in pixel a scala 100% (trascinando il bordo; doppio clic: predefinita)
 //   barra_tempi=0          1: sopra la barra di stato, i tempi misurati (lettura, ordinamento, frame…)
+//   tema=sistema           sistema (chiaro o scuro come le app di Windows), scuro, chiaro
 //   animazioni=1           0: niente animazioni (tutto cambia di colpo)
 //   preferiti_aperti=1     0: la sezione Preferiti della barra laterale è chiusa (clic sul titolo)
 //   unita_aperte=1         0: il ramo delle unità sotto Questo PC è chiuso (clic sulla freccia)
@@ -151,6 +152,60 @@ static void saveDataAsync(const wchar_t* name, std::string data) {
     if (h) CloseHandle(h);
 }
 
+// --- tema -----------------------------------------------------------------------------------
+// I colori dei due temi sono in theme.h (ZF_COLORS); qui si sceglie quale vale. "Come Windows"
+// segue l'impostazione delle app (Personalizzazione → Colori → "Scegli la modalità app
+// predefinita"), che Windows tiene nel registro e annuncia con WM_SETTINGCHANGE "ImmersiveColorSet".
+static const wchar_t* const kThemeKeys[THEME_COUNT] = { L"sistema", L"scuro", L"chiaro" };    // impostazioni.txt
+static const wchar_t* const kThemeNames[THEME_COUNT] = { L"Come Windows", L"Scuro", L"Chiaro" }; // opzioni
+
+// Le app di Windows in chiaro? Il registro di HKCU è in memoria: è una lettura di qualche
+// microsecondo, non un accesso al disco, e si fa sul thread UI all'avvio e al cambio di tema.
+// Senza il valore (Windows 10 prima della 1809) resta lo scuro, il tema di sempre di [z]f.
+static bool themeSystemLight() {
+    DWORD v = 0, size = sizeof(v);
+    if (RegGetValueW(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize",
+                     L"AppsUseLightTheme", RRF_RT_REG_DWORD, nullptr, &v, &size) != ERROR_SUCCESS) return false;
+    return v != 0;
+}
+
+static bool themeWanted() {
+    return A.theme == THEME_LIGHT || (A.theme == THEME_SYSTEM && themeSystemLight());
+}
+
+// Cornice di Windows (bordo, ombra, colori della finestra mentre non è attiva) come il tema
+static void themeWindow(HWND hwnd) {
+    static HMODULE dwm = LoadLibraryW(L"dwmapi.dll"); // resta caricata: serve anche a DwmFlush
+    if (!dwm) return;
+    typedef HRESULT(WINAPI * PFN)(HWND, DWORD, LPCVOID, DWORD);
+    static PFN set = (PFN)GetProcAddress(dwm, "DwmSetWindowAttribute");
+    BOOL dark = !g_themeLight;
+    if (set) set(hwnd, 20 /* DWMWA_USE_IMMERSIVE_DARK_MODE */, &dark, sizeof(dark));
+}
+
+// Fondo che GDI disegna prima che D3D sia pronto (e in un ridimensionamento prima del frame)
+static HBRUSH g_bgBrush;
+static HBRUSH themeBrush() {
+    if (!g_bgBrush) g_bgBrush = CreateSolidBrush((COLORREF)(C_BG & 0xFFFFFF));
+    return g_bgBrush;
+}
+
+// Mette in uso il tema voluto, se non lo è già: colori, cornice, fondo delle due classi di finestra
+static void themeApply() {
+    bool light = themeWanted();
+    if (light == (g_themeLight != 0)) return;
+    themeColors(light);
+    if (!A.hwnd) return; // all'avvio, prima della finestra: la classe nasce col fondo giusto
+    themeWindow(A.hwnd);
+    HBRUSH old = g_bgBrush;
+    g_bgBrush = nullptr;
+    LONG_PTR b = (LONG_PTR)themeBrush();
+    SetClassLongPtrW(A.hwnd, GCLP_HBRBACKGROUND, b);
+    if (A.viewWnd) SetClassLongPtrW(A.viewWnd, GCLP_HBRBACKGROUND, b);
+    if (old) DeleteObject(old);
+    A.dirty = true;
+}
+
 // --- impostazioni -------------------------------------------------------------------------
 // impostazioni.txt arriva dal thread veloce della barra laterale, e l'attesa all'avvio (main.cpp)
 // dura al massimo 100 ms: con il disco lento (antivirus, avvio a freddo) l'utente può cambiare
@@ -169,6 +224,7 @@ static std::string settingsText() {
     d += std::string("barra_laterale=") + (A.sideVisible ? "1" : "0") + "\r\n";
     d += "barra_laterale_larghezza=" + std::to_string(lroundf(A.sideWidth)) + "\r\n";
     d += std::string("barra_tempi=") + (A.timesBar ? "1" : "0") + "\r\n";
+    d += std::string("tema=") + toUtf8(kThemeKeys[A.theme]) + "\r\n";
     d += std::string("animazioni=") + (A.animations ? "1" : "0") + "\r\n";
     d += std::string("preferiti_aperti=") + (A.favOpen ? "1" : "0") + "\r\n";
     d += std::string("unita_aperte=") + (A.drvOpen ? "1" : "0") + "\r\n";
@@ -229,6 +285,9 @@ static bool settingsApply(const std::vector<std::wstring>& lines) {
             if (n >= (int)ui::SIDE_MIN && n <= 8000) A.sideWidth = (float)n;
         }
         else if (k == L"barra_tempi") A.timesBar = v == L"1";
+        else if (k == L"tema") {
+            for (int t = 0; t < THEME_COUNT; t++) if (v == kThemeKeys[t]) A.theme = t;
+        }
         else if (k == L"animazioni") A.animations = v != L"0";
         else if (k == L"preferiti_aperti") A.favOpen = v != L"0";
         else if (k == L"unita_aperte") A.drvOpen = v != L"0";
