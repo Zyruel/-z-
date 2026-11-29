@@ -2287,14 +2287,16 @@ static PvClosedRow pvClosedRow(int s, const PvNode& nd) {
     return c;
 }
 
-// Il carattere di [s, q) prima del quale cade dx (metà carattere a sinistra o a destra), o q
-static int pvScanHit(int s, int q, float dx, float tab0) {
+// Il carattere di [s, q) prima del quale cade dx (metà carattere a sinistra o a destra), o q.
+// under: quello sotto dx, per il doppio clic (sulla metà destra dell'ultima lettera di una parola il
+// confine più vicino è lo spazio dopo, e si prenderebbero gli spazi)
+static int pvScanHit(int s, int q, float dx, float tab0, bool under) {
     const wchar_t* t = PV.res->text.c_str();
     float cx = 0;
     for (int i = s; i < q;) {
         int j = i;
         float a = monoAdv(decodeUtf16(t, q, j), tab0 + cx);
-        if (dx < cx + a * 0.5f) return i;
+        if (dx < cx + (under ? a : a * 0.5f)) return i;
         cx += a;
         i = j;
     }
@@ -2311,9 +2313,10 @@ static bool pvIsMd() { return PV.res && !PV.res->md.empty(); }
 
 // Il punto (x, y) nel testo: l'offset del carattere prima del quale cade (metà carattere a
 // sinistra o a destra). Sopra il testo l'inizio della prima riga visibile, sotto la fine dell'ultima.
-// Su un nodo chiuso: il testo prima, "… N voci" (le sue parentesi, dalla parte più vicina), il testo dopo
-static int pvTextHit(int x, int y) {
-    if (pvIsMd()) return mdHit(x, y, false, nullptr);
+// Su un nodo chiuso: il testo prima, "… N voci" (le sue parentesi, dalla parte più vicina), il testo dopo.
+// under: il carattere sotto il punto (pvScanHit)
+static int pvTextHit(int x, int y, bool under = false) {
+    if (pvIsMd()) return mdHit(x, y, under, nullptr);
     PvGeom g = pvGeom();
     float dx = x - pvTextX(g), lh = pvLineH();
     int hit = 0;
@@ -2323,14 +2326,14 @@ static int pvTextHit(int x, int y) {
             PvClosedRow c = pvClosedRow(s, *cn);
             hit = c.postEnd;
             if (y >= ry + lh) return true;
-            if (dx < c.pre) hit = pvScanHit(s, c.preEnd, dx, 0);
+            if (dx < c.pre) hit = pvScanHit(s, c.preEnd, dx, 0, under);
             else if (dx < c.pre + c.lab) hit = dx < c.pre + c.lab * 0.5f ? c.preEnd : c.post;
-            else hit = pvScanHit(c.post, c.postEnd, dx - c.pre - c.lab, c.pre + c.lab);
+            else hit = pvScanHit(c.post, c.postEnd, dx - c.pre - c.lab, c.pre + c.lab, under);
             return false;
         }
         hit = q;
         if (y >= ry + lh) return true; // più in basso: intanto la fine di questa riga
-        hit = pvScanHit(s, q, dx, 0);
+        hit = pvScanHit(s, q, dx, 0, under);
         return false;
     });
     return hit;
@@ -2508,7 +2511,7 @@ static bool previewTextDblClk(int x, int y) {
         int line = -1, i = mdHit(x, y, true, &line); // il carattere sotto il mouse
         mdSelectWord(i, line);
     } else {
-        pvSelectWord(pvTextHit(x, y));
+        pvSelectWord(pvTextHit(x, y, true)); // il carattere sotto il mouse, come nel Markdown
     }
     PV.keys = true;
     PV.dblAt = nowMs();

@@ -189,6 +189,19 @@ condivise sono in `app.h`.
   altrimenti scala di grigi con lo stesso percorso.
 - **Icone e testo in un solo shader:** le icone stanno in un atlante BGRA letto dallo stesso
   shader del testo; le UV con x ≥ 1 indicano l'atlante delle icone.
+- **Un buffer di vertici per tutto il frame** (`gfx.cpp`): `quad` e `rrect` scrivono in coda in un
+  buffer dinamico di `MAXQ` quadrati (16 384, 2,4 MB). A inizio frame `mapVB` lo mappa con
+  `D3D11_MAP_WRITE_DISCARD`; quando la coda si svuota a metà frame (`flushQuads`: un ritaglio,
+  l'atlante dei glifi che cambia) si continua nello stesso buffer dopo i quadrati già mandati, con
+  `D3D11_MAP_WRITE_NO_OVERWRITE` e `DrawIndexed` dal vertice `base * 4`; di nuovo `DISCARD` solo
+  col buffer pieno. Con `DISCARD` a ogni svuotamento il driver dava ogni volta un buffer nuovo, con
+  la GPU ancora al lavoro sul vecchio, e ne teneva più d'uno. Misurato (29/11, RTX 5070 Ti,
+  finestre nuove di z-f-dev con la misura di partenza, `prove\memoria.ps1`): memoria GPU
+  condivisa con un Markdown letto da 16,4 a 8,0 MB, con l'anteprima di una cartella da 16,4 a
+  7,9, col testo semplice 7,9 prima e dopo; memoria privata da 85,4 a 76,6 MB e da 83,9 a 75,5.
+  Il frame non costa di più: Markdown da 252 KB fatto scorrere a finestra ingrandita con F12
+  aperto, preparazione 0,36 ms (peggiore 0,42) prima e 0,33 (0,43) dopo, lavoro della GPU 0,06 e
+  0,04 ms. Con WARP il disegno è lo stesso.
 - **Tema** (`theme.h`, `settings.cpp`): i colori sono una tabella sola, `ZF_COLORS`, con il
   valore scuro e quello chiaro di ogni colore sulla stessa riga; i nomi `C_*` sono variabili che
   `themeColors` riempie con la colonna del tema in uso. `themeApply` sceglie: `tema=scuro` o
@@ -619,7 +632,9 @@ Mostra la voce sotto il cursore e la segue mentre ci si muove con le frecce.
     con le tabulazioni già in spazi.
   - *Selezione:* due offset in `PvRes::text` (`PV.selAnchor`, `PV.selCaret`). `pvEachRow` è il giro
     delle righe visive da `PV.top`/`PV.topSub`, lo stesso per `drawPvText` (fondo della selezione
-    sotto ogni riga, poi il testo) e per `pvTextHit` (dal punto all'offset, a metà carattere).
+    sotto ogni riga, poi il testo) e per `pvTextHit` (dal punto all'offset, a metà carattere; per
+    il doppio clic, con `under`, il carattere sotto il mouse: col confine più vicino, sulla metà
+    destra dell'ultima lettera di una parola si prendevano gli spazi dopo).
     Trascinando oltre il bordo alto o basso scorre col timer 20 (`pvSelTick`, ogni `DRAG_TICK`,
     con la velocità del rettangolo della lista: `DRAG_SCROLL` righe per passo, fino a
     `MARQUEE_SCROLL_MAX` volte più il mouse è lontano): niente frame continui mentre il mouse sta
@@ -774,10 +789,10 @@ Mostra la voce sotto il cursore e la segue mentre ci si muove con le frecce.
     trascinando la selezione con lo scorrimento automatico 0,16 (peggiore 0,45). Memoria privata
     in finestre nuove (`prove\memoria.ps1`, il file selezionato all'avvio): 88,1 MB col Markdown
     letto, 75,8 con lo stesso file come testo semplice, 84,1 col Markdown da 10 KB, 83,9 con
-    l'anteprima di una cartella. Della differenza 8,4–9,1 MB sono memoria GPU condivisa (8,0 MB
-    col testo semplice, 16,4–17,1 col Markdown e con la cartella): vengono dal ritaglio del corpo,
-    non dal Markdown (`da-sistemare.md`); il resto, circa 4 MB tra il file da 10 KB e quello da
-    252 KB, cresce col file. Nella stessa prova build del 005 e del 006: 85,9 e 85,7 MB. Oggetti
+    l'anteprima di una cartella. Della differenza 8,4–9,1 MB erano memoria GPU condivisa (8,0 MB
+    col testo semplice, 16,4–17,1 col Markdown e con la cartella), che veniva dal ritaglio del
+    corpo, non dal Markdown: non c'è più (vedi "Avvio, finestra e rendering", il buffer di
+    vertici); il resto, circa 4 MB tra il file da 10 KB e quello da 252 KB, cresce col file. Nella stessa prova build del 005 e del 006: 85,9 e 85,7 MB. Oggetti
     GDI 68 col `.md` aperto, 64 dopo su un altro file; atlante dei glifi svuotato 0 volte. Stima,
     non misurata: la selezione aggiunge 12 byte per riga visiva (`s0`, `s1`, `brk`).
 - **Cartelle:** il contenuto ordinato come la lista, al massimo `kPvDirMax` (5000) voci o 300 ms
@@ -1102,6 +1117,16 @@ thread, ognuna rifà la ricerca) si misura a parte con `prove\vai-a-misura.cpp`.
   finestra di "Apri con" è di OpenWith.exe, un processo a parte. Se la shell non trova le voci
   (rete che non risponde, cartella sparita) non compare niente: il motivo torna nel risultato
   (`SmRes::verbErr`) e il thread UI dà l'avviso di errore (`smVerbFailed`).
+- **Da tastiera:** il tasto Menu passa da `onKey`; Maiusc+F10 da `WM_SYSKEYDOWN`, che manda
+  `WM_CONTEXTMENU` a [z]f stesso, alla pressione e non quando il tasto si ripete. F10 non arriva
+  mai a `DefWindowProc`: al rilascio entrerebbe nella modalità menu (`SC_KEYMENU`) di una barra
+  dei menu che non c'è, invisibile, fino a Esc. Con il menu della shell aperto da Maiusc+F10 sul
+  suo thread, quell'Esc chiudeva solo la modalità e il menu restava a schermo, senza più
+  rispondere a Esc né ai clic (lo chiudeva solo un `WM_CLOSE`). Misurato (29/11, z-f-dev): prima,
+  alla prima apertura, menu rimasto a schermo dopo due Esc e nel registro un "messaggio lento
+  0x0105" di 4,7 s; dopo, undici aperture e chiusure di fila, un Esc ciascuna, nessun messaggio
+  lento; il menu del testo dell'anteprima si chiude anche lui al primo Esc. Alt da solo entra
+  ancora in quella modalità (`da-sistemare.md`).
 - Nel registro "menu della shell lento" e "comando della shell lento" oltre `LOG_MENU` (50 ms, sul
   thread); in F12 "comando della shell: preparazione".
 
@@ -1549,7 +1574,12 @@ quadre.
 
 **Senza Visual Studio:** `winget install zig.zig`, poi `build_zig.bat`, che scrive
 `build\z-f-dev.exe` (la build di prova) e non tocca `build\z-f.exe`. Usa gli shader precompilati se
-`build.bat` li ha già prodotti in `build\`.
+`build.bat` li ha già prodotti in `build\`. Le intestazioni mingw di zig (anche la 0.17) non
+dichiarano `IWICBitmapSourceTransform`, la decodifica JPEG ridotta dell'anteprima: la dichiara
+`base.h` quando manca, con la dichiarazione del Windows SDK. Misurato (29/11, zig 0.17.1): nessun
+avviso con i flag di `build_zig.bat` né con quelli della compilazione incrociata di `/prova`;
+un JPEG da 3840×2400 si decodifica in 23,1 ms, contro 21,4 della build MSVC, quindi anche con zig
+passa dalla decodifica ridotta.
 
 La build consigliata è quella MSVC. Confronto misurato sullo stesso codice e sulla stessa cartella
 (WinSxS, 30.000 voci):

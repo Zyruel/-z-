@@ -487,7 +487,6 @@ static void render() {
     hoverFollowList(); // la lista si è spostata sotto il mouse fermo: l'hover la segue
 
     float W = (float)G.w, H = (float)G.h;
-    float s = A.scale;
     float textOff = floorf((A.rowH - F.lineH) * 0.5f);
 
     G.ctx->OMSetRenderTargets(1, &G.rtv, nullptr);

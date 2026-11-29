@@ -20,6 +20,28 @@ aveva portato **Questo PC** nella barra laterale, **connetti e disconnetti unit�
 0000); la 0.19 la **vista a griglia** e **annulla e ripeti**. Le prove delle sezioni 000 e 00
 restano da fare. Se qualcosa non va, la 0.20 è in `build\z-f-0.20.exe`.
 
+## 000000000000000000000000000000000000000000000000000000000000000000. Correzioni di da-sistemare prima della 1.0.0-beta.10 (z-f-dev, novembre 2026)
+
+Compilate senza avvisi con MSVC e con zig 0.17.1. Provate da Claude il 29/11 a schermo, in
+z-f-dev, in una cartella di prova con file finti (`formattata-prova.py` più `testo.txt` e una
+sottocartella):
+- Maiusc+F10 sulla lista: il menu completo di Windows si apre e il primo Esc lo chiude, undici
+  volte di fila; prima della correzione, già alla prima volta, restava a schermo dopo due Esc.
+  F10 e poi Freccia giù: la selezione scende. Maiusc+F10 col testo dell'anteprima: il menu del
+  testo, chiuso dal primo Esc. Nel registro nessun "messaggio lento 0x0105";
+- doppio clic nel testo semplice, a passi di 1,5 px sulla fine di "prima": fino alla fine della
+  "a" prende "prima", anche sulla sua metà destra; oltre, lo spazio;
+- memoria (sezione "Avvio, finestra e rendering" di `ARCHITETTURA.md`): Markdown e cartella da
+  16,4 a 8 MB di memoria GPU condivisa; Markdown e cartella disegnati e fatti scorrere, anche con
+  WARP (`--gpu=warp`), col ritaglio giusto;
+- build zig: un JPEG da 3840×2400 nell'anteprima, decodificato in 23,1 ms (MSVC 21,4).
+
+Da provare:
+- [ ] con l'opzione "Menu completo di Windows col tasto destro" accesa, Maiusc+F10 sulla lista apre
+      il menu di [z]f e il primo Esc lo chiude;
+- [ ] tenendo premuti Maiusc+F10 il menu si apre una volta sola, non a ogni ripetizione del tasto;
+- [ ] compilazione incrociata da Linux col comando di `/prova` (sessione cloud): zero avvisi.
+
 ## 00000000000000000000000000000000000000000000000000000000000000000. Markdown letto nell'anteprima (z-f-dev, novembre 2026)
 
 Provati da Claude il 29/11/2026: `md_tutto.md` nei due temi al 175%, misure su `md_252k.md`.

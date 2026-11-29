@@ -57,6 +57,14 @@ versione sono nelle sezioni di `prove\da-verificare.md`; i dettagli tecnici in
   descrizione nomina anche il Markdown.
 - **Pannello F12:** anche il tempo dell'impaginazione del Markdown e quante volte l'atlante dei
   glifi si è riempito.
+- **Meno memoria con l'anteprima di una cartella o di un Markdown:** circa 8 MB in meno di memoria
+  condivisa della scheda video (da 16,4 a 8 MB) e di memoria del processo.
+- **Correzioni:**
+  - Maiusc+F10 apre il menu e il primo Esc lo chiude. Prima Windows entrava anche in una modalità
+    menu invisibile: il primo Esc chiudeva solo quella, e il menu completo di Windows poteva
+    restare a schermo senza più chiudersi. F10 da solo non fa più niente;
+  - `build_zig.bat` compila di nuovo: alle intestazioni di zig mancava un'interfaccia di WIC usata
+    dall'anteprima delle immagini.
 
 ## 1.0.0-beta.9 (novembre 2026)
 

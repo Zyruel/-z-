@@ -544,6 +544,18 @@ static LRESULT CALLBACK wndProcImpl(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         // Alt+frecce, Alt+Invio, Alt+P (il riquadro di anteprima di Explorer)…: quelli della tabella.
         // Gli altri (Alt+F4, Alt+Spazio) restano a Windows.
         if (shortcutCmd((UINT)wp, altMods())) { onKey(wp, true); return 0; }
+        // F10 non passa da DefWindowProc: al rilascio entrerebbe nella modalità menu (SC_KEYMENU) di una
+        // barra dei menu che non c'è, invisibile, fino a Esc. Con il menu della shell aperto da
+        // Maiusc+F10 quell'Esc chiudeva la modalità e il menu restava a schermo. Il menu lo apre [z]f,
+        // alla pressione (non quando il tasto si ripete)
+        if (wp == VK_F10) {
+            if (GetKeyState(VK_SHIFT) < 0 && GetKeyState(VK_MENU) >= 0 && !(lp & (1 << 30)))
+                SendMessageW(hwnd, WM_CONTEXTMENU, (WPARAM)hwnd, MAKELPARAM(-1, -1));
+            return 0;
+        }
+        break;
+    case WM_SYSKEYUP:
+        if (wp == VK_F10) return 0; // vedi WM_SYSKEYDOWN
         break;
     case WM_SYSCHAR: // un tasto Alt della tabella: niente segnale acustico di Windows
         if (wp < 128 && shortcutCmd((UINT)towupper((wint_t)wp), altMods())) return 0;

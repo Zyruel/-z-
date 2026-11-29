@@ -42,10 +42,14 @@ può (con il controllo dello schermo); altrimenti gli si chiede uno screenshot. 
 - **Compilazione incrociata da Linux** (sessione cloud), equivalente:
   ```
   python3 -m ziglang c++ -target x86_64-windows-gnu -O2 -std=c++17 -municode -Wall -Wextra \
-    -Wno-unused-parameter -Wno-date-time -DUNICODE -D_UNICODE -DZF_DEV src/z-f.cpp src/z-f.rc -o build/z-f-dev.exe \
+    -Wno-unused-parameter -Wno-missing-field-initializers -Wno-date-time -DUNICODE -D_UNICODE -DZF_DEV \
+    src/z-f.cpp src/z-f.rc -o build/z-f-dev.exe \
     -Wl,--subsystem,windows -luser32 -lgdi32 -ld3d11 -lshell32 -lole32 -luuid -ladvapi32 -lwinhttp -lbcrypt
   ```
-  Anche qui: zero avvisi. `ZF_DEV` (anche in `build_zig.bat`): la build di prova non si aggiorna
+  Anche qui: zero avvisi. `-Wno-missing-field-initializers` perché il codice inizializza le
+  strutture solo in parte apposta (`{ L"Shift+F10", M_MORE }` in `kShortcuts`, 83 avvisi senza; MSVC
+  non li dà). Provato il 29/11 sul PC con zig 0.17.1 e questi flag: zero avvisi; da Linux non
+  ancora. `ZF_DEV` (anche in `build_zig.bat`): la build di prova non si aggiorna
   da sola. `src/z-f.rc` (l'icona) lo compila zig stesso, dalla 0.12; MSVC con `rc` in `build.bat`.
 - **Percorsi con `[z]f`:** PowerShell non gestisce le parentesi quadre nei percorsi (Copy-Item,
   Get-FileHash): per copiare e verificare gli exe si usa Bash (`cp`, `sha1sum`). Dalla shell Bash
@@ -72,7 +76,10 @@ può (con il controllo dello schermo); altrimenti gli si chiede uno screenshot. 
   - qualsiasi opzione `--` apre una finestra separata;
   - con un file già selezionato (e nell'anteprima): da Bash
     `build/z-f-dev.exe --new-window "/select,<percorso>" &`. Con `prove\dev.bat` le virgolette di
-    `/select` non arrivano e si apre la cartella utente (prompt 006).
+    `/select` non arrivano e si apre la cartella utente (prompt 006). Il percorso si fa intero con
+    `W=$(cygpath -w "<cartella>/<file>")`: `"$W\\$f"` arriva come `…\prova$f`, e si apre la
+    cartella sopra con la cartella di prova selezionata (29/11, due tentativi a vuoto). Le righe di
+    comando si controllano con `Get-CimInstance Win32_Process` (`CommandLine`).
 - **I dati della build di prova** stanno in `%APPDATA%\z-f-dev` (`ZF_ID` in `base.h`), non in
   quelli veri di Zyruel in `%APPDATA%\z-f`. L'`%APPDATA%` delle finestre avviate da Claude **non**
   è virtualizzata: fino al 28/11 le prove scrivevano nelle impostazioni, nei preferiti, nei
