@@ -1,0 +1,18 @@
+# Documenti di [z]f
+
+> Indice dei documenti: a cosa serve ogni file e quando si legge. Si aggiorna quando un file nasce, cambia nome o sparisce.
+
+| File | A cosa serve | Quando si legge | Come si aggiorna |
+| --- | --- | --- | --- |
+| [CLAUDE.md](../CLAUDE.md) | Regole: i principi, come si compila e si prova, le convenzioni del codice | A ogni sessione (lo carica Claude Code) | Solo con un sì di Zyruel |
+| [DESIGN.md](DESIGN.md) | Regole dell'interfaccia, vincolanti: componenti, colori, misure, tempi, testi | Prima di cominciare una funzione | Quando nasce un elemento davvero nuovo, con un sì di Zyruel |
+| [ARCHITETTURA.md](ARCHITETTURA.md) | Com'è fatto, per area: come funziona, perché così, "Misurato:", la tabella dei moduli. Niente storia né comportamento visibile | Prima di toccare un'area | Nello stesso commit del codice |
+| [decisioni.md](decisioni.md) | Le scelte sul modo di lavorare, con data, stato e motivo | Prima di proporre qualcosa che le tocca | Si aggiunge, non si riscrive |
+| [da-sistemare.md](da-sistemare.md) | Aperti: piccole correzioni e scelte minori da confermare | Quando si tocca quel codice | Appena viene fuori qualcosa; la voce fatta si toglie |
+| [prove/da-verificare.md](../prove/da-verificare.md) | Aperti: le prove a mano che restano, per sezione | Dopo una funzione, prima di un rilascio | Appena viene fuori qualcosa; la prova fatta si toglie |
+| [idee.md](idee.md) | Idee non ancora decise, con cosa servirebbe e cosa le frena rispetto ai principi | Per scegliere il prossimo passo | Appena viene in mente; quando diventa lavoro diventa un prompt |
+| [prompt/](prompt/README.md) | La coda del lavoro pronto da lanciare, un file per prompt | Per scegliere la prossima sessione (`/zw:prossimo`) | Chi lancia mette "in corso", chi chiude toglie il file |
+| [NOVITA.md](../NOVITA.md) | Storia: cosa cambia in ogni versione; la sezione del rilascio è la nota della Release | Prima di un rilascio | Con ogni funzione, nella sezione della versione in corso |
+| [README.md](../README.md) | Per chi usa [z]f: cos'è, dove scaricarlo, cosa sa fare, scorciatoie, come compilarlo. Breve, niente misure né dettagli interni | — | Solo se cambia qualcosa per chi lo usa |
+
+La storia del codice è quella di git. Fuori da git: `build/` (eseguibili, registro `z-f-log.txt`, i bilanci di `/bilancio` in `build/bilanci/`) e `locale/` (i dati di `/zw:bilancio`).

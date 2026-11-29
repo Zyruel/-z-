@@ -1,8 +1,8 @@
 # Idee per [z]f
 
 Cose venute in mente, non ancora decise né in programma. Per ognuna: da dove viene, cosa
-servirebbe, cosa la frena rispetto ai principi di `CLAUDE.md`. Quando un'idea diventa lavoro si
-sposta in "Prossimi passi" di `CLAUDE.md` e si toglie da qui. Le piccole correzioni sono in
+servirebbe, cosa la frena rispetto ai principi di `CLAUDE.md`. Quando un'idea diventa lavoro
+diventa un prompt in `prompt/` e si toglie da qui. Le piccole correzioni sono in
 `da-sistemare.md`, le prove a mano in `prove\da-verificare.md`.
 
 ## Interfaccia
@@ -130,3 +130,15 @@ ricavate dalle cartelle recenti, con lo spazio libero. Windows non tiene un elen
   sotto Questo PC dopo i percorsi di rete, con lo spazio letto dal thread dei percorsi di rete.
 - **Frena:** una voce che compare da sola va anche tolta (cestino come i preferiti, o una voce di
   menu), e si mescola con i percorsi di rete veri. Forse basta creare un percorso di rete.
+
+## Modo di lavorare
+
+Le opzioni non scelte delle decisioni in `decisioni.md`.
+
+- **Tenere in `CLAUDE.md` lingua, commit e regole di git** anche se li porta la base, oppure non
+  togliere niente (alternative a D-001). Non scelte da Zyruel: una regola sta in un posto solo,
+  e [z]f si lavora dal PC, dove ci sono base e guardia.
+- **I dati di `/zw:bilancio` in `build/bilanci/`** con `--out build/bilanci` (alternativa a D-002).
+  Non scelta: un'opzione da ricordare a ogni bilancio, e una cartella diversa dagli altri progetti.
+- **Restare con "Prossimi passi" in `CLAUDE.md`** senza la coda (alternativa a D-003). Non scelta:
+  le skill di coda della base in [z]f non avrebbero su cosa lavorare.
