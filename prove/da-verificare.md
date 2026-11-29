@@ -20,6 +20,25 @@ aveva portato **Questo PC** nella barra laterale, **connetti e disconnetti unit�
 0000); la 0.19 la **vista a griglia** e **annulla e ripeti**. Le prove delle sezioni 000 e 00
 restano da fare. Se qualcosa non va, la 0.20 è in `build\z-f-0.20.exe`.
 
+## 0000000000000000000000000000000000000000000000000000000000000000000. Tabelle nel Markdown letto (z-f-dev, novembre 2026)
+
+Compilate senza avvisi con MSVC e con zig. Provate da Claude il 29/11 a schermo, in z-f-dev al
+175%, tema scuro, su `md_tabelle.md` e `md_tabelle_252k.md` di `formattata-prova.py`: griglia,
+righe alterne, allineamenti, intestazione centrata, codice e link nelle celle, tabella in un elenco
+e in una citazione, tabella sbagliata rimasta paragrafo; pannello stretto con le celle a capo e il
+testo a metà della riga; selezione trascinata tra due righe e Ctrl+C (tabulazioni tra le celle, a
+capo tra le righe), doppio clic su una parola in una cella, a destra del testo con la `|`
+attaccata (`attaccata|senza spazi`) e in una cella vuota (niente), triplo clic su una riga;
+`a\|b` nel codice con un fondo solo. Misure in `ARCHITETTURA.md`.
+
+Da provare:
+- [ ] Zyruel: l'aspetto (bordi, righe alterne, margini delle celle) e i dettagli presi da GitHub
+      che DESIGN.md segna "da confermare" (intestazione centrata, testo a metà della riga, copia
+      con le tabulazioni);
+- [ ] tema chiaro: bordi `C_LINE` e righe alterne `C_CODE` si vedono sul bianco;
+- [ ] una tabella copiata e incollata in LibreOffice Calc: ogni cella nella sua;
+- [ ] un README vero con tabelle (non i file finti).
+
 ## 000000000000000000000000000000000000000000000000000000000000000000. Correzioni di da-sistemare prima della 1.0.0-beta.10 (z-f-dev, novembre 2026)
 
 Compilate senza avvisi con MSVC e con zig 0.17.1. Provate da Claude il 29/11 a schermo, in

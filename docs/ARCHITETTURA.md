@@ -728,13 +728,22 @@ Mostra la voce sotto il cursore e la segue mentre ci si muove con le frecce.
     dentro un paragrafo è un pezzo `MS_SOFT` (uno spazio), quello che resta `MS_HARD`. Due
     passaggi in `MdParse`: le righe vere (non quelle spezzate a `kPvLineMax`) in blocchi, con le
     regole di CommonMark semplificate (citazioni e elenchi come contenitori, righe "pigre",
-    titoli `#` e sottolineati, codice recintato e rientrato, linee, tabelle e intestazione YAML
+    titoli `#` e sottolineati, codice recintato e rientrato, linee, tabelle, intestazione YAML
     come nel file, HTML a blocchi; prima si raccolgono le definizioni dei riferimenti); poi gli
     stili in linea di paragrafi e titoli, sulle righe unite: `\`, codice, `<indirizzo>`, link e
     immagini con una pila delle `[` (un'immagine dentro un link, come i badge, è l'una e
     l'altro), indirizzi scritti per intero, e `*` `_` `~` con le regole di CommonMark (chi apre e
     chi chiude, la regola del 3, `bottom` contro i testi pieni di segni). I vettori di lavoro si
     riusano da un paragrafo all'altro.
+  - *Tabelle (`MD_TABLE`):* una riga con `|` e sotto la riga `| --- |` con le stesse celle
+    (`mdTableSep`, che dà l'allineamento di ogni colonna; `mdCells` divide una riga come GitHub:
+    `|` ai lati facoltative, `\|` non divide). `tableRow` scrive per ogni colonna un pezzo vuoto
+    `MS_CELL` con l'allineamento (`MS_LEFT`, `MS_CENTER`, `MS_RIGHT`) dove sta la `|` prima della
+    cella, poi il contenuto con gli stili in linea (`inl` su una sola riga; `inCell` nasconde il
+    `\` di `\|` anche nel codice); l'intestazione con `MS_BOLD`; tra due righe `MS_HARD`, e la riga
+    `| --- |` resta fuori dai pezzi. Ogni riga ha le celle dell'intestazione (quelle che mancano
+    vuote, quelle in più non scritte). La tabella finisce a una riga vuota o a un altro blocco
+    (`starts`, ora in comune con `interrupts`, o una voce di elenco).
   - *Misurato, Markdown* (1.0.0-beta.10, prompt 004, tokenizer da solo con
     `prove\formattata-tokenizer.py`, mediana di 21 giri, file finti di `prove\formattata-prova.py`):
     0,11 ms su 10 KB, 2,8 ms su 252 KB (7 484 blocchi, 21 381 pezzi), 2,9 sul tagliato a 256 KB,
@@ -753,7 +762,34 @@ Mostra la voce sotto il cursore e la segue mentre ci si muove con le frecce.
     `text.cpp`: Semibold, corsivo, Semibold corsivo, titoli 1 e 2) si creano al primo uso e si
     liberano con `styleReset` quando l'anteprima passa ad altro; nell'atlante ogni glifo è alto
     quanto il suo carattere (`glyphRaster` con l'altezza), così i titoli non ingrandiscono gli
-    altri.
+    altri. Il ciclo che manda a capo è `mdWrap` (pezzi di un intervallo di `MdRun` tra due x, una
+    funzione per ogni riga), usato per i blocchi e per le celle.
+  - *Markdown, tabelle (`mdTableLayout`):* ogni riga della tabella è una `MdLine` coi pezzi di
+    tutte le sue celle in ordine di file, così ricerca binaria, selezione, triplo clic (`brk`) e
+    copia restano quelli dei blocchi; `MdPiece::y` porta la riga di testo dentro la cella (0 fuori
+    dalle tabelle, e il disegno usa sempre `ly + p.y + ln.base`). Le colonne: per ogni cella la
+    parola più lunga e il testo su una riga (con i margini del codice in linea, come `mdWrap`);
+    larghe quanto il testo se la tabella ci sta, altrimenti tra le due misure in proporzione a
+    quanto possono cedere; se non bastano neanche le parole, dalla colonna con la parola più corta
+    ognuna tiene la sua fino alla sua parte del resto. Le x delle linee verticali in `PV.mdC`
+    (`MdBox::c0`, `nc`), l'altezza di una riga di testo in `MdBox::sub` (dai caratteri usati in
+    tutta la tabella). Il pezzo `MS_CELL` ha la x dell'inizio della cella: da lì contano le
+    tabulazioni nel disegno, nel clic e nella selezione. Il mouse (`mdCellHit`) cerca la colonna
+    tra le linee, poi la riga di testo più vicina, poi il carattere (`mdPieceHit`, lo stesso di
+    `mdHit`); il doppio clic si ferma alla cella (un `MS_CELL` proprio sull'offset vuol dire la
+    cella vuota solo se lo è: `a|b` a destra di "a" prende "a"); `mdCopy` mette `\t` per ogni
+    `MS_CELL` tranne il primo di una riga. Due pezzi di codice
+    di seguito (il `\` nascosto di `\|`) hanno un fondo solo: in `mdWrap` il secondo riprende il
+    margine del primo.
+  - *Misurato, tabelle* (1.0.0-beta.10, sessione delle tabelle senza prompt; build MSVC di prova, RTX 5070 Ti,
+    2560×1392 a 175%, file di `prove\formattata-prova.py`): exe di prova da 1 323 520 a 1 340 416
+    byte (+16,5 KB, 1,3%). Tokenizer da solo (`prove\formattata-tokenizer.py`, mediana di 21
+    giri): `md_tabelle_252k.md` (941 tabelle, 45 591 pezzi) 2,7 ms, come `md_252k.md` (2,7 ms).
+    Nella finestra (F12): decodifica 3,1 ms; impaginazione la prima volta 2,96 ms (con i glifi),
+    dopo un cambio di larghezza 1,56 ms (circa 10 400 righe di tabella); `md_252k.md`, senza
+    tabelle, 0,92 ms dopo un cambio di larghezza (1,06 nella misura del prompt 006: niente
+    peggioramento da `mdWrap`). Preparazione del frame scorrendo con la rotellina tra le tabelle
+    0,13–0,20 ms; registro senza voci nuove.
   - *Misurato, disegno del Markdown* (prompt 005, build MSVC di prova, monitor a 175%,
     `md_252k.md` di `prove\formattata-prova.py`): impaginazione 1,31 ms; preparazione del frame
     scorrendo 0,15–0,16 ms (peggiore 0,29–0,36), come il testo semplice; oggetti GDI 69 (picco 76–77)

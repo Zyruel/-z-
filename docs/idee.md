@@ -134,8 +134,13 @@ opzioni che Zyruel non ha scelto il 29/11/2026 e le proposte rimandate:
   di codice o una tabella interi con un clic) e la riga a schermo (in un paragrafo lungo ne prende
   un pezzo, diversa dal testo semplice che prende la riga del file). Tutte e tre costavano uguale;
   Zyruel ha scelto gli a capo veri perché coerenti col testo semplice e uguali ai browser.
-- **Rimandate, da proporre con il costo:** le tabelle con le colonne allineate (oggi come nel
-  file, in monospazio); le immagini; il clic su un link e il tooltip con l'indirizzo; le voci da
+- **Tabelle, scartate da Zyruel il 29/11/2026:** come aspetto, solo linee orizzontali (sotto
+  l'intestazione e tra le righe, niente verticali né righe alterne, come la vista Dettagli:
+  consigliata da Claude) o solo la linea sotto l'intestazione; per una tabella più larga del
+  pannello, solo le celle a capo senza scorrere (consigliata da Claude prima di sapere che GitHub
+  fa le due cose), ogni riga su una riga sola che scorre sempre di lato, o la tabella tagliata al
+  bordo.
+- **Rimandate, da proporre con il costo:** le immagini; il clic su un link e il tooltip con l'indirizzo; le voci da
   spuntare (`- [ ]`) con un quadratino; i colori della sintassi nei blocchi di codice con la
   lingua (` ```json `); i titoli richiudibili.
 

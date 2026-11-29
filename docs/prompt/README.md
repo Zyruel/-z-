@@ -6,6 +6,7 @@
 
 | Prompt | Stato | Dopo | In parallelo con |
 | --- | --- | --- | --- |
+| [007 · Tabelle del Markdown: scorrimento orizzontale](007-tabelle-scorrimento.md) | pronto | — | — |
 
 Il prossimo passo si sceglie con Zyruel da `docs/idee.md` e diventa un prompt qui.
 

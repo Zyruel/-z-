@@ -71,10 +71,13 @@ enum { SYN_PUNCT, SYN_KEY, SYN_STRING, SYN_NUMBER, SYN_LITERAL, SYN_PLAIN, SYN_C
 // ognuno con i suoi pezzi di testo visibile, in ordine. Un pezzo è un intervallo del testo del file con
 // uno stile; i segni (#, **, `, [](url), i ">" delle citazioni…) restano fuori dai pezzi, cioè non si
 // vedono. Così selezione e copia lavorano sugli offset di sempre.
-enum { MD_PARA, MD_HEAD, MD_CODE, MD_RAW, MD_HTML, MD_RULE }; // MD_RAW: tabelle e intestazione YAML, come nel file
+enum { MD_PARA, MD_HEAD, MD_CODE, MD_RAW, MD_HTML, MD_RULE, MD_TABLE }; // MD_RAW: intestazione YAML, come nel file
 // Stile di un pezzo. MS_SOFT: l'a capo dentro un paragrafo, che si vede come uno spazio; MS_HARD: un a
-// capo che resta (due spazi o \ alla fine della riga, le righe del codice e dei blocchi come nel file)
-enum { MS_BOLD = 1, MS_ITALIC = 2, MS_CODE = 4, MS_LINK = 8, MS_STRIKE = 16, MS_DIM = 32, MS_SOFT = 64, MS_HARD = 128 };
+// capo che resta (due spazi o \ alla fine della riga, le righe del codice e dei blocchi come nel file).
+// MS_CELL: l'inizio di una cella di tabella, un pezzo vuoto con l'allineamento della colonna (MS_LEFT,
+// MS_CENTER, MS_RIGHT; nessuno dei tre se non è scritto); le righe della tabella sono separate da MS_HARD
+enum { MS_BOLD = 1, MS_ITALIC = 2, MS_CODE = 4, MS_LINK = 8, MS_STRIKE = 16, MS_DIM = 32, MS_SOFT = 64, MS_HARD = 128,
+       MS_CELL = 256, MS_LEFT = 512, MS_CENTER = 1024, MS_RIGHT = 2048 };
 struct MdRun { uint32_t s, e; uint16_t st; };
 struct MdBlock {
     uint32_t r0, r1;     // i suoi pezzi in PvRes::mdRuns
@@ -960,15 +963,48 @@ static bool mdHtml(const wchar_t* t, uint32_t p, uint32_t e, bool inPara) {
     while (j > p && mdSpace(t[j - 1])) j--;
     return t[j - 1] == L'>';
 }
-// Riga di separazione di una tabella: solo | : - e spazi, con almeno un - e un |
-static bool mdTableSep(const wchar_t* t, uint32_t p, uint32_t e) {
-    bool dash = false, bar = false;
-    for (uint32_t i = p; i < e; i++) {
-        if (t[i] == L'-') dash = true;
-        else if (t[i] == L'|') bar = true;
-        else if (t[i] != L':' && !mdSpace(t[i])) return false;
+// Le celle di una riga di tabella in [p, e), come le legge GitHub: le "|" all'inizio e alla fine non
+// separano, "\|" non separa (il "\" poi lo nascondono gli stili in linea, anche dentro il codice). Di
+// ogni cella il contenuto senza gli spazi intorno [s, e) e la "|" prima (bar; per la prima, s)
+struct MdCell { uint32_t bar, s, e; };
+static void mdCells(const wchar_t* t, uint32_t p, uint32_t e, std::vector<MdCell>& out) {
+    out.clear();
+    while (e > p && mdSpace(t[e - 1])) e--;
+    auto isBar = [&](uint32_t i) {
+        uint32_t k = i;
+        while (k > p && t[k - 1] == L'\\') k--;
+        return t[i] == L'|' && (i - k) % 2 == 0;
+    };
+    uint32_t i = p, bar = p;
+    if (i < e && t[i] == L'|') i++;
+    if (e > i && isBar(e - 1)) e--;
+    for (;;) {
+        uint32_t cs = i;
+        while (i < e && !isBar(i)) i++;
+        uint32_t ce = i;
+        while (cs < ce && mdSpace(t[cs])) cs++;
+        while (ce > cs && mdSpace(t[ce - 1])) ce--;
+        out.push_back({ out.empty() ? cs : bar, cs, ce });
+        if (i >= e) break;
+        bar = i++;
     }
-    return dash && bar;
+}
+// Riga di separazione di una tabella (con almeno una "|"): in ogni cella solo trattini, con ":"
+// facoltativi ai lati. al: l'allineamento di ogni colonna (MS_LEFT, MS_CENTER, MS_RIGHT, 0 se non è scritto)
+static bool mdTableSep(const wchar_t* t, uint32_t p, uint32_t e, std::vector<MdCell>& cells, std::vector<uint16_t>& al) {
+    if (!mdHas(t, p, e, L'|')) return false;
+    mdCells(t, p, e, cells);
+    al.clear();
+    for (const MdCell& c : cells) {
+        uint32_t s = c.s, f = c.e;
+        bool l = s < f && t[s] == L':', r = f > s && t[f - 1] == L':';
+        if (l) s++;
+        if (r && f > s) f--;
+        if (s >= f) return false;
+        for (uint32_t i = s; i < f; i++) if (t[i] != L'-') return false;
+        al.push_back((uint16_t)(l && r ? MS_CENTER : r ? MS_RIGHT : l ? MS_LEFT : 0));
+    }
+    return true;
 }
 // Etichetta di un riferimento ([Nome  Lungo] e [nome lungo] sono la stessa): minuscole, spazi uniti
 static std::wstring mdLabel(const wchar_t* s, size_t n) {
@@ -1016,9 +1052,16 @@ struct MdParse {
     size_t fls = 0;
     int icStrip = 0;
     std::vector<size_t> icBlank;                 // righe vuote dentro un codice rientrato, in attesa
-    // Righe di un blocco come nel file (codice, tabelle, HTML): l'a capo dopo l'ultima
+    // Righe di un blocco come nel file (codice, HTML) e di una tabella: l'a capo dopo l'ultima
     bool lineAny = false;
     uint32_t lastE = 0, lastNx = 0;
+    // Tabella aperta: l'allineamento delle colonne, la riga | --- | (che non si vede), le celle di una
+    // riga; inCell: gli stili in linea sono di una cella (dove "\|" è una "|" anche nel codice)
+    std::vector<uint16_t> talign;
+    std::vector<MdCell> cells;
+    std::vector<Seg> cellSeg;
+    size_t tsep = 0;
+    bool inCell = false;
     // Stili in linea: il testo di un paragrafo con le righe unite da \n, l'offset nel file di ogni
     // carattere, lo stile; i \n delle unioni (joins) diventano i pezzi MS_SOFT o MS_HARD
     std::vector<wchar_t> v;
@@ -1131,18 +1174,22 @@ struct MdParse {
         o.mdRuns.shrink_to_fit();
     }
 
-    // Una riga che interrompe un paragrafo invece di continuarlo
-    bool interrupts(int q, uint32_t p, uint32_t e) {
-        if (q > openQ) return true;
-        uint32_t m1, after;
-        int w;
+    // Una riga che comincia un blocco: titolo #, codice recintato, linea, HTML (non il tipo 7)
+    bool starts(uint32_t p, uint32_t e) {
         wchar_t ch;
         if (p < e && t[p] == L'#') {
             uint32_t i = p;
             while (i < e && t[i] == L'#') i++;
             if (i - p <= 6 && (i == e || mdSpace(t[i]))) return true;
         }
-        if (mdFence(t, p, e, ch) || mdRule(t, p, e) || mdHtml(t, p, e, true)) return true;
+        return mdFence(t, p, e, ch) || mdRule(t, p, e) || mdHtml(t, p, e, true);
+    }
+    // Una riga che interrompe un paragrafo invece di continuarlo
+    bool interrupts(int q, uint32_t p, uint32_t e) {
+        if (q > openQ) return true;
+        uint32_t m1, after;
+        int w;
+        if (starts(p, e)) return true;
         int k = mdMarker(t, p, e, m1, after, w);
         // Dentro un elenco ogni voce comincia un blocco; fuori, un elenco interrompe un paragrafo se la
         // voce ha del testo, e se numerata comincia da 1
@@ -1185,9 +1232,17 @@ struct MdParse {
             if (!interrupts(q, p, L.e)) { para.push_back(seg(p, L)); return; } // anche una riga "pigra"
             close();
         }
-        if (open == B_HTML || open == B_TABLE) {
-            bool more = q == openQ && (open == B_HTML || mdHas(t, p, L.e, L'|'));
-            if (more) { lineRun(mdSkipCols(t, c, L.e, ls.empty() ? 0 : ls.back().ccol), L.e, L.nx); return; }
+        if (open == B_HTML) {
+            if (q == openQ) { lineRun(mdSkipCols(t, c, L.e, ls.empty() ? 0 : ls.back().ccol), L.e, L.nx); return; }
+            close();
+        }
+        if (open == B_TABLE) {
+            if (li == tsep) return; // la riga | --- | non si vede
+            // Come su GitHub la tabella finisce a una riga vuota o dove comincia un altro blocco; una
+            // riga senza "|" è una riga di una cella
+            uint32_t m1, after;
+            int w;
+            if (q == openQ && !starts(p, L.e) && !mdMarker(t, p, L.e, m1, after, w)) { tableRow(p, L, false); return; }
             close();
         }
         // Gli elenchi di cui questa riga non fa parte: di un'altra citazione, o meno rientrati
@@ -1266,16 +1321,20 @@ struct MdParse {
             lineRun(p, L.e, L.nx);
             return;
         }
-        if (li + 1 < ln.size() && mdHas(t, p, L.e, L'|')) { // tabella: la riga dopo è | --- |
+        if (li + 1 < ln.size() && mdHas(t, p, L.e, L'|')) { // tabella: la riga dopo è | --- |, con le stesse celle
             const Line& N = ln[li + 1];
             int q2, c2 = 0;
             uint32_t p2 = mdIndent(t, mdQuote(t, N.s, N.e, kMdDepthMax, q2), N.e, c2);
-            if (q2 == q && mdTableSep(t, p2, N.e)) {
-                begin(MD_RAW, list, q, takePend());
-                open = B_TABLE;
-                openQ = q;
-                lineRun(p, L.e, L.nx);
-                return;
+            if (q2 == q && mdTableSep(t, p2, N.e, cells, talign)) {
+                mdCells(t, p, L.e, cells);
+                if (cells.size() == talign.size()) {
+                    begin(MD_TABLE, list, q, takePend());
+                    open = B_TABLE;
+                    openQ = q;
+                    tsep = li + 1;
+                    tableRow(p, L, true);
+                    return;
+                }
             }
         }
         if (!mk && mdDef(t, p, L.e)) return; // la definizione di un riferimento non si vede
@@ -1284,6 +1343,31 @@ struct MdParse {
         paraList = list;
         paraMark = takePend();
         para.push_back(seg(p, L));
+    }
+
+    // Una riga della tabella: per ogni colonna un pezzo vuoto MS_CELL con l'allineamento, dove sta la "|"
+    // prima della cella (per la prima dove comincia il contenuto: copiando, la tabulazione va tra le
+    // celle), poi il contenuto con gli stili in linea; le celle che mancano sono vuote, alla fine della
+    // riga, quelle in più non si vedono (come su GitHub). L'intestazione in grassetto. Tra due righe l'a
+    // capo della prima: dopo l'intestazione la riga | --- | resta fuori dai pezzi
+    void tableRow(uint32_t p, const Line& L, bool head) {
+        if (lineAny && lastNx > lastE) o.mdRuns.push_back({ lastE, lastNx, MS_HARD });
+        mdCells(t, p, L.e, cells);
+        inCell = true;
+        for (size_t c = 0; c < talign.size(); c++) {
+            uint16_t cs = (uint16_t)(MS_CELL | talign[c]);
+            if (c >= cells.size()) { o.mdRuns.push_back({ L.e, L.e, cs }); continue; }
+            const MdCell& k = cells[c];
+            o.mdRuns.push_back({ k.bar, k.bar, cs });
+            size_t r0 = o.mdRuns.size();
+            cellSeg.assign(1, { k.s, k.e, k.e, false, false });
+            inl(cellSeg);
+            if (head) for (size_t r = r0; r < o.mdRuns.size(); r++) o.mdRuns[r].st |= MS_BOLD;
+        }
+        inCell = false;
+        lineAny = true;
+        lastE = L.e;
+        lastNx = L.nx;
     }
 
     // --- stili in linea ---
@@ -1367,6 +1451,7 @@ struct MdParse {
                 for (size_t k = a; k < b && blank; k++) blank = v[k] == L' ' || v[k] == L'\n';
                 if (!blank && b - a >= 2 && (v[a] == L' ' || v[a] == L'\n') && (v[b - 1] == L' ' || v[b - 1] == L'\n')) { st[a] |= MH; st[b - 1] |= MH; }
                 add(a, b, MS_CODE | ML);
+                if (inCell) for (size_t k = a; k + 1 < b; k++) if (v[k] == L'\\' && v[k + 1] == L'|') st[k] |= MH;
                 i = b + (size_t)L;
                 continue;
             }
@@ -1671,13 +1756,17 @@ struct PvItem {
 
 // Impaginazione del Markdown letto (mdLayout), sul thread UI: righe visive di altezze diverse, ognuna coi
 // suoi pezzi (un pezzo di MdRun che sta in una riga). Le x dal bordo sinistro del testo, le y dall'inizio
-// del documento
-struct MdPiece { uint32_t s, e; float x, w; uint16_t st; int8_t font; }; // font: TF_UI, TF_MONO o SF_*
-// base: la linea di base, dall'alto della riga. [s0, s1): dove comincia e finisce nel file il testo che
-// si vede (una riga vuota: tutti e due dove sta); brk: finisce con un a capo vero (MS_HARD o la fine del
-// blocco), non perché il testo va a capo da solo. Selezione e copia passano da qui
+// del documento. font: TF_UI, TF_MONO o SF_*; y: dall'alto della riga, 0 tranne nelle tabelle, dove una
+// riga della tabella ha i pezzi di tutte le sue celle e il testo di una cella va a capo
+struct MdPiece { uint32_t s, e; float x, w; uint16_t st; int8_t font; float y; };
+// base: la linea di base, dall'alto della riga (in una tabella, dall'alto di una riga di testo di una
+// cella). [s0, s1): dove comincia e finisce nel file il testo che si vede (una riga vuota: tutti e due
+// dove sta); brk: finisce con un a capo vero (MS_HARD o la fine del blocco), non perché il testo va a capo
+// da solo. Selezione e copia passano da qui
 struct MdLine { float y, h, base; uint32_t p0, p1; uint32_t block; uint32_t s0, s1; bool brk; };
-struct MdBox { uint32_t l0, l1; float left, top, bot; };                 // le righe di un blocco, il rientro, da dove a dove
+// Le righe di un blocco, il rientro, da dove a dove; per una tabella le nc + 1 linee verticali da c0 in
+// Preview::mdC (la x come i pezzi) e l'altezza di una riga di testo delle celle (sub)
+struct MdBox { uint32_t l0, l1; float left, top, bot; uint32_t c0, nc; float sub; };
 
 struct Preview {
     // Voce sotto il cursore: a ogni frame si confrontano cartella e indice (economico); solo se
@@ -1717,6 +1806,7 @@ struct Preview {
     std::vector<MdPiece> mdP;
     std::vector<MdLine> mdL;
     std::vector<MdBox> mdB;
+    std::vector<float> mdC;
     const PvRes* mdRes = nullptr;
     float mdW = -1, mdH = 0, mdY = 0, mdView = 0;
     int mdGen = -1;
@@ -1816,6 +1906,7 @@ static void pvSetResult(PvRes* o) {
         std::vector<MdPiece>().swap(PV.mdP);
         std::vector<MdLine>().swap(PV.mdL);
         std::vector<MdBox>().swap(PV.mdB);
+        std::vector<float>().swap(PV.mdC);
         styleReset();
     }
     double t0 = nowMs();
@@ -2781,19 +2872,266 @@ static float mdPad(const MdBlock& b) { return b.kind == MD_CODE ? px(ui::GAP_M) 
 // Avanzamento di un carattere; x dall'inizio della riga, per le tabulazioni del carattere dell'anteprima
 static float mdAdv(int f, uint32_t cp, float x) { return f == TF_MONO ? monoAdv(cp, x) : (float)fontGlyph(f, cp).adv; }
 
-// Impagina tutto il documento alla larghezza W: a capo sulle parole col carattere di ogni pezzo (un
-// MS_SOFT è uno spazio dopo cui si può andare a capo, un MS_HARD va a capo); una parola più larga della
-// riga si spezza dove non ci sta più. Gli spazi alla fine della riga possono uscire dal margine
+// A capo sulle parole dei pezzi [r0, r1) di un blocco, tra l e r: col carattere di ogni pezzo (un MS_SOFT
+// è uno spazio dopo cui si può andare a capo, un MS_HARD va a capo); una parola più larga della riga si
+// spezza dove non ci sta più, gli spazi alla fine della riga possono uscire dal margine. Per ogni riga
+// line(p0, pEnd, at, brk): i suoi pezzi [p0, pEnd) in PV.mdP (dopo, quelli oltre pEnd si tolgono: si
+// rifanno nella riga dopo), dove sta nel file se è vuota (at; empty per un blocco senza pezzi) e se
+// finisce con un a capo vero
+template <class F> static void mdWrap(const MdBlock& b, uint32_t r0, uint32_t r1, float l, float r, uint32_t empty, F&& line) {
+    const PvRes& o = *PV.res;
+    const wchar_t* t = o.text.c_str();
+    std::vector<MdPiece>& P = PV.mdP;
+    float xs = px(ui::GAP_XS);
+    size_t p0 = P.size();
+    float x = l;
+    bool any = false, fresh = true, open = false;
+    // Dopo l'ultimo spazio della riga si può andare a capo: il pezzo che lo contiene, dove ricomincia
+    long brkP = -1;
+    uint32_t brkR = 0, brkI = 0;
+    float brkX = 0;
+    auto closePiece = [&]() {
+        if (!open) return;
+        MdPiece& p = P.back();
+        p.w = x - p.x;
+        if (mdInlineCode(b, p.st)) x += xs;
+        open = false;
+    };
+    auto emit = [&](size_t pEnd, uint32_t at, bool brk) {
+        line(p0, pEnd, at, brk);
+        P.resize(pEnd);
+        p0 = P.size();
+        x = l;
+        any = open = false;
+        brkP = -1;
+    };
+    uint32_t ri = r0, i = ri < r1 ? o.mdRuns[ri].s : 0;
+    while (b.kind != MD_RULE && ri < r1) {
+        const MdRun& run = o.mdRuns[ri];
+        if (i >= run.e && !(run.st & (MS_SOFT | MS_HARD))) { closePiece(); if (++ri < r1) i = o.mdRuns[ri].s; continue; }
+        if (run.st & MS_HARD) {
+            closePiece();
+            emit(P.size(), run.s, true);
+            fresh = true;
+            if (++ri < r1) i = o.mdRuns[ri].s;
+            continue;
+        }
+        int f = mdFontOf(b, run.st);
+        if (run.st & MS_SOFT) { // uno spazio, che non si disegna
+            closePiece();
+            float a = mdAdv(f, L' ', x - l);
+            P.push_back({ run.s, run.e, x, a, run.st, (int8_t)f });
+            x += a;
+            brkP = (long)P.size() - 1; brkX = x;
+            brkR = ri + 1; brkI = brkR < r1 ? o.mdRuns[brkR].s : 0;
+            if (++ri < r1) i = o.mdRuns[ri].s;
+            continue;
+        }
+        if (!open) {
+            // Due pezzi di codice di seguito, con in mezzo solo segni nascosti (il "\" di "\|" in una
+            // cella): un fondo solo, senza i due margini in mezzo
+            if (mdInlineCode(b, run.st))
+                x += P.size() > p0 && ri > r0 && mdInlineCode(b, P.back().st) && P.back().e == o.mdRuns[ri - 1].e ? -xs : xs;
+            P.push_back({ i, i, x, 0, run.st, (int8_t)f });
+            open = true;
+        }
+        bool wrapped = false;
+        while (i < run.e) {
+            int j = (int)i;
+            uint32_t cp = decodeUtf16(t, (int)run.e, j);
+            float a = mdAdv(f, cp, x - l);
+            bool sp = cp == L' ' || cp == L'\t';
+            if (!sp && any && x + a > r) {
+                if (brkP >= 0) { // a capo dopo l'ultimo spazio: quello che c'era dopo si rifà nella riga nuova
+                    MdPiece& bp = P[(size_t)brkP];
+                    if (!(bp.st & MS_SOFT)) { bp.e = brkI; bp.w = brkX - bp.x; } // il pezzo finisce dopo lo spazio
+                    open = false;
+                    emit((size_t)brkP + 1, 0, false);
+                    fresh = false;
+                    ri = brkR; // si riparte da dopo lo spazio (il giro esterno salta un pezzo finito)
+                    i = brkI;
+                } else { // una parola più larga della riga
+                    closePiece();
+                    emit(P.size(), 0, false);
+                    fresh = false;
+                }
+                wrapped = true;
+                break;
+            }
+            x += a;
+            i = (uint32_t)j;
+            P.back().e = i;
+            any = true;
+            if (sp) { brkP = (long)P.size() - 1; brkX = x; brkR = ri; brkI = i; }
+        }
+        if (wrapped) continue;
+        closePiece();
+        if (++ri < r1) i = o.mdRuns[ri].s;
+    }
+    // Una riga vuota alla fine sta dove finisce l'ultimo pezzo (l'a capo del codice, il posto della linea)
+    if (P.size() > p0 || fresh) emit(P.size(), r1 > r0 ? o.mdRuns[r1 - 1].e : empty, true);
+}
+
+// Una tabella (DESIGN.md, "Markdown letto"), da y: ogni sua riga è una MdLine coi pezzi di tutte le celle
+// in ordine (così selezione e copia restano nell'ordine del file), ognuno con la sua y, perché il testo di
+// una cella va a capo. Le colonne come in un browser: larghe quanto il loro testo se la tabella ci sta;
+// se no si stringono, mai sotto la parola più lunga, di più quelle col testo più lungo; se neanche così,
+// in proporzione alla parola più lunga, e le parole si spezzano. Ogni cella ha in testa il suo MS_CELL
+// (non si disegna, la x è l'inizio della cella); le righe di testo alte uguali in tutta la tabella, così
+// in una riga le linee di base delle celle coincidono; in verticale il testo è a metà della riga, come su
+// GitHub, e l'intestazione di una colonna senza allineamento scritto è centrata
+static void mdTableLayout(size_t bi, float W, float& y, uint32_t& last) {
+    const PvRes& o = *PV.res;
+    const MdBlock& b = o.md[bi];
+    MdBox& box = PV.mdB[bi];
+    const wchar_t* t = o.text.c_str();
+    std::vector<MdPiece>& P = PV.mdP;
+    std::vector<MdLine>& Ls = PV.mdL;
+    float one = 1.0f, padX = px(ui::GAP_M), padY = px(ui::GAP_S), gapIn = px(ui::LINE_GAP), xs = px(ui::GAP_XS);
+    // Le celle (il pezzo MS_CELL, il contenuto [r0, r1), la parola più lunga e tutto il testo su una riga)
+    // e le righe, dalla cella rows[k]. Riusati da una tabella all'altra
+    struct Cell { uint32_t cr, r0, r1; float mn, mx; };
+    struct Sub { uint32_t p0, p1; float w; };
+    static std::vector<Cell> cells;
+    static std::vector<uint32_t> rows, subAt;
+    static std::vector<Sub> subs;
+    static std::vector<float> cw, cmn, cmx;
+    cells.clear();
+    rows.clear();
+    bool newRow = true;
+    for (uint32_t ri = b.r0; ri < b.r1; ri++) {
+        uint16_t st = o.mdRuns[ri].st;
+        if (!(st & (MS_HARD | MS_CELL))) continue;
+        if (!cells.empty() && cells.back().r1 == UINT32_MAX) cells.back().r1 = ri;
+        if (st & MS_HARD) { newRow = true; continue; }
+        if (newRow) rows.push_back((uint32_t)cells.size());
+        newRow = false;
+        cells.push_back({ ri, ri + 1, UINT32_MAX, 0, 0 });
+    }
+    if (cells.empty()) return;
+    if (cells.back().r1 == UINT32_MAX) cells.back().r1 = b.r1;
+    size_t nc = (rows.size() > 1 ? rows[1] : (uint32_t)cells.size()) - rows[0]; // tutte le righe hanno le stesse celle
+    rows.push_back((uint32_t)cells.size());
+    // Le misure del testo: la parola più lunga e tutto su una riga, come lo manda a capo mdWrap (il codice
+    // in linea col suo margine); l'altezza delle righe di testo, dai caratteri che la tabella usa
+    float asc = (float)fontAscent(TF_UI), desc = (float)(fontLineH(TF_UI) - fontAscent(TF_UI));
+    cmn.assign(nc, 0);
+    cmx.assign(nc, 0);
+    for (size_t k = 0; k < cells.size(); k++) {
+        Cell& c = cells[k];
+        float w = 0, word = 0;
+        for (uint32_t ri = c.r0; ri < c.r1; ri++) {
+            const MdRun& run = o.mdRuns[ri];
+            int f = mdFontOf(b, run.st);
+            asc = std::max(asc, (float)fontAscent(f));
+            desc = std::max(desc, (float)(fontLineH(f) - fontAscent(f)));
+            bool code = mdInlineCode(b, run.st);
+            if (code) { // come in mdWrap: due pezzi di codice di seguito hanno un fondo solo
+                float m = ri > c.r0 && mdInlineCode(b, o.mdRuns[ri - 1].st) ? -xs : xs;
+                w += m;
+                word += m;
+            }
+            for (int i = (int)run.s; i < (int)run.e;) {
+                uint32_t cp = decodeUtf16(t, (int)run.e, i);
+                float a = mdAdv(f, cp, w);
+                w += a;
+                if (cp == L' ' || cp == L'\t') word = 0;
+                else { word += a; c.mn = std::max(c.mn, word); }
+            }
+            if (code) { w += xs; word += xs; c.mn = std::max(c.mn, word); }
+        }
+        c.mx = w;
+        cmn[k % nc] = std::max(cmn[k % nc], ceilf(c.mn));
+        cmx[k % nc] = std::max(cmx[k % nc], ceilf(c.mx));
+    }
+    float sub = asc + desc, avail = W - box.left - (float)(nc + 1) * one - (float)nc * 2 * padX, sMn = 0, sMx = 0;
+    for (size_t c = 0; c < nc; c++) { sMn += cmn[c]; sMx += cmx[c]; }
+    cw.resize(nc);
+    if (sMn > avail) {
+        // Neanche le parole più lunghe ci stanno: dalla colonna con la parola più corta, ognuna tiene la
+        // sua se non supera la sua parte di quello che resta; le altre si dividono il resto e le parole si
+        // spezzano (così una parola enorme in una colonna non stringe le altre a una lettera per riga)
+        static std::vector<uint32_t> by;
+        by.resize(nc);
+        for (size_t c = 0; c < nc; c++) by[c] = (uint32_t)c;
+        std::sort(by.begin(), by.end(), [](uint32_t a, uint32_t z) { return cmn[a] < cmn[z]; });
+        float left = std::max(0.0f, avail);
+        for (size_t k = 0; k < nc; k++) {
+            cw[by[k]] = std::max(1.0f, floorf(std::min(cmn[by[k]], left / (float)(nc - k))));
+            left = std::max(0.0f, left - cw[by[k]]);
+        }
+    } else {
+        for (size_t c = 0; c < nc; c++)
+            cw[c] = sMx <= avail ? cmx[c] : floorf(cmn[c] + (cmx[c] - cmn[c]) * (avail - sMn) / (sMx - sMn));
+    }
+    // Le linee verticali: la x di ognuna, larga one; tra due, il margine, il testo e il margine
+    box.c0 = (uint32_t)PV.mdC.size();
+    box.nc = (uint32_t)nc;
+    box.sub = sub;
+    float xc = box.left;
+    for (size_t c = 0; c < nc; c++) {
+        PV.mdC.push_back(xc);
+        xc += one + 2 * padX + cw[c];
+    }
+    PV.mdC.push_back(xc);
+    subAt.resize(nc + 1);
+    for (size_t r = 0; r + 1 < rows.size(); r++) {
+        size_t lp0 = P.size();
+        float textH = 0;
+        subs.clear();
+        for (size_t c = 0; c < nc; c++) {
+            const Cell& k = cells[rows[r] + c];
+            const MdRun& cr = o.mdRuns[k.cr];
+            float l = PV.mdC[box.c0 + c] + one + padX;
+            P.push_back({ cr.s, cr.e, l, 0, cr.st, (int8_t)TF_UI });
+            subAt[c] = (uint32_t)subs.size();
+            // Mezzo pixel di tolleranza: qui le larghezze si sommano da l, nella misura da 0, e i float
+            // possono differire di poco; senza, un testo largo quanto la colonna andrebbe a capo
+            mdWrap(b, k.r0, k.r1, l, l + cw[c] + 0.5f, cr.e, [&](size_t p0, size_t pEnd, uint32_t, bool) {
+                float w = 0;
+                if (pEnd > p0) {
+                    const MdPiece& q = P[pEnd - 1];
+                    w = q.x + q.w + (mdInlineCode(b, q.st) ? xs : 0.0f) - l;
+                }
+                subs.push_back({ (uint32_t)p0, (uint32_t)pEnd, w });
+            });
+            float n = (float)(subs.size() - subAt[c]);
+            textH = std::max(textH, n * sub + (n - 1) * gapIn);
+        }
+        subAt[nc] = (uint32_t)subs.size();
+        for (size_t c = 0; c < nc; c++) {
+            uint16_t al = o.mdRuns[cells[rows[r] + c].cr].st & (MS_LEFT | MS_CENTER | MS_RIGHT);
+            if (!al && r == 0) al = MS_CENTER;
+            float n = (float)(subAt[c + 1] - subAt[c]);
+            float top = one + padY + floorf((textH - (n * sub + (n - 1) * gapIn)) * 0.5f);
+            for (uint32_t j = subAt[c]; j < subAt[c + 1]; j++) {
+                const Sub& s = subs[j];
+                float dx = al == MS_RIGHT ? cw[c] - s.w : al == MS_CENTER ? floorf((cw[c] - s.w) * 0.5f) : 0.0f;
+                for (uint32_t pi = s.p0; pi < s.p1; pi++) {
+                    P[pi].x += std::max(0.0f, dx);
+                    P[pi].y = top + (float)(j - subAt[c]) * (sub + gapIn);
+                }
+            }
+        }
+        float h = one + 2 * padY + textH;
+        Ls.push_back({ y, h, asc, (uint32_t)lp0, (uint32_t)P.size(), (uint32_t)bi, P[lp0].s, P.back().e, true });
+        last = P.back().e;
+        y += h;
+    }
+    y += one; // la linea sotto l'ultima riga
+}
+
+// Impagina tutto il documento alla larghezza W (mdWrap; le tabelle con mdTableLayout)
 static void mdLayout(float W) {
     double t0 = nowMs();
     const PvRes& o = *PV.res;
-    const wchar_t* t = o.text.c_str();
     std::vector<MdPiece>& P = PV.mdP;
     std::vector<MdLine>& Ls = PV.mdL;
     P.clear();
     Ls.clear();
+    PV.mdC.clear();
     PV.mdB.assign(o.md.size(), MdBox{});
-    float y = 0, gapIn = px(ui::LINE_GAP), xs = px(ui::GAP_XS);
+    float y = 0, gapIn = px(ui::LINE_GAP);
     uint32_t last = 0; // dove finisce nel file la riga di prima
     for (size_t bi = 0; bi < o.md.size(); bi++) {
         const MdBlock& b = o.md[bi];
@@ -2801,109 +3139,33 @@ static void mdLayout(float W) {
         if (bi && b.gap) y += b.gap == 2 ? px(ui::GAP_L) : px(ui::GAP_M);
         box.left = mdLeft(b);
         box.top = y;
-        float pad = mdPad(b), l = box.left + pad, r = std::max(l + 1, W - pad);
-        y += pad;
         box.l0 = (uint32_t)Ls.size();
-        int f0 = mdFontOf(b, 0);
-        size_t p0 = P.size();
-        float x = l;
-        bool any = false, fresh = true, open = false;
-        // Dopo l'ultimo spazio della riga si può andare a capo: il pezzo che lo contiene, dove ricomincia
-        long brkP = -1;
-        uint32_t brkR = 0, brkI = 0;
-        float brkX = 0;
-        auto closePiece = [&]() {
-            if (!open) return;
-            MdPiece& p = P.back();
-            p.w = x - p.x;
-            if (mdInlineCode(b, p.st)) x += xs;
-            open = false;
-        };
-        // Una riga coi pezzi da p0 a pEnd; at: dove sta nel file se è vuota; brk: finisce con un a capo vero
-        auto emit = [&](size_t pEnd, uint32_t at, bool brk) {
-            float asc = 0, desc = 0;
-            for (size_t k = p0; k < pEnd; k++) {
-                int f = P[k].font;
-                asc = std::max(asc, (float)fontAscent(f));
-                desc = std::max(desc, (float)(fontLineH(f) - fontAscent(f)));
-            }
-            if (pEnd == p0) { asc = (float)fontAscent(f0); desc = (float)(fontLineH(f0) - fontAscent(f0)); }
-            if (Ls.size() > box.l0) y += gapIn;
-            uint32_t s0 = pEnd > p0 ? P[p0].s : at, s1 = pEnd > p0 ? P[pEnd - 1].e : at;
-            Ls.push_back({ y, asc + desc, asc, (uint32_t)p0, (uint32_t)pEnd, (uint32_t)bi, s0, s1, brk });
-            last = s1;
-            y += asc + desc;
-            P.resize(pEnd);
-            p0 = P.size();
-            x = l;
-            any = open = false;
-            brkP = -1;
-        };
-        uint32_t ri = b.r0, i = ri < b.r1 ? o.mdRuns[ri].s : 0;
-        while (b.kind != MD_RULE && ri < b.r1) {
-            const MdRun& run = o.mdRuns[ri];
-            if (i >= run.e && !(run.st & (MS_SOFT | MS_HARD))) { closePiece(); if (++ri < b.r1) i = o.mdRuns[ri].s; continue; }
-            if (run.st & MS_HARD) {
-                closePiece();
-                emit(P.size(), run.s, true);
-                fresh = true;
-                if (++ri < b.r1) i = o.mdRuns[ri].s;
-                continue;
-            }
-            int f = mdFontOf(b, run.st);
-            if (run.st & MS_SOFT) { // uno spazio, che non si disegna
-                closePiece();
-                float a = mdAdv(f, L' ', x - l);
-                P.push_back({ run.s, run.e, x, a, run.st, (int8_t)f });
-                x += a;
-                brkP = (long)P.size() - 1; brkX = x;
-                brkR = ri + 1; brkI = brkR < b.r1 ? o.mdRuns[brkR].s : 0;
-                if (++ri < b.r1) i = o.mdRuns[ri].s;
-                continue;
-            }
-            if (!open) {
-                if (mdInlineCode(b, run.st)) x += xs;
-                P.push_back({ i, i, x, 0, run.st, (int8_t)f });
-                open = true;
-            }
-            bool wrapped = false;
-            while (i < run.e) {
-                int j = (int)i;
-                uint32_t cp = decodeUtf16(t, (int)run.e, j);
-                float a = mdAdv(f, cp, x - l);
-                bool sp = cp == L' ' || cp == L'\t';
-                if (!sp && any && x + a > r) {
-                    if (brkP >= 0) { // a capo dopo l'ultimo spazio: quello che c'era dopo si rifà nella riga nuova
-                        MdPiece& bp = P[(size_t)brkP];
-                        if (!(bp.st & MS_SOFT)) { bp.e = brkI; bp.w = brkX - bp.x; } // il pezzo finisce dopo lo spazio
-                        open = false;
-                        emit((size_t)brkP + 1, 0, false);
-                        fresh = false;
-                        ri = brkR; // si riparte da dopo lo spazio (il giro esterno salta un pezzo finito)
-                        i = brkI;
-                    } else { // una parola più larga della riga
-                        closePiece();
-                        emit(P.size(), 0, false);
-                        fresh = false;
-                    }
-                    wrapped = true;
-                    break;
+        if (b.kind == MD_TABLE) {
+            mdTableLayout(bi, W, y, last);
+        } else {
+            float pad = mdPad(b), l = box.left + pad, r = std::max(l + 1, W - pad);
+            int f0 = mdFontOf(b, 0);
+            y += pad;
+            // Una riga coi pezzi da p0 a pEnd, alta quanto il carattere più grande; una riga vuota (una
+            // riga vuota del codice, una linea, un blocco senza pezzi dove finiva la riga di prima) alta
+            // quanto il carattere del blocco
+            mdWrap(b, b.r0, b.r1, l, r, last, [&](size_t p0, size_t pEnd, uint32_t at, bool brk) {
+                float asc = 0, desc = 0;
+                for (size_t k = p0; k < pEnd; k++) {
+                    int f = P[k].font;
+                    asc = std::max(asc, (float)fontAscent(f));
+                    desc = std::max(desc, (float)(fontLineH(f) - fontAscent(f)));
                 }
-                x += a;
-                i = (uint32_t)j;
-                P.back().e = i;
-                any = true;
-                if (sp) { brkP = (long)P.size() - 1; brkX = x; brkR = ri; brkI = i; }
-            }
-            if (wrapped) continue;
-            closePiece();
-            if (++ri < b.r1) i = o.mdRuns[ri].s;
+                if (pEnd == p0) { asc = (float)fontAscent(f0); desc = (float)(fontLineH(f0) - fontAscent(f0)); }
+                if (Ls.size() > box.l0) y += gapIn;
+                uint32_t s0 = pEnd > p0 ? P[p0].s : at, s1 = pEnd > p0 ? P[pEnd - 1].e : at;
+                Ls.push_back({ y, asc + desc, asc, (uint32_t)p0, (uint32_t)pEnd, (uint32_t)bi, s0, s1, brk });
+                last = s1;
+                y += asc + desc;
+            });
+            y += pad;
         }
-        // Una riga vuota alla fine del blocco sta dove finisce il suo ultimo pezzo (l'a capo del codice,
-        // il posto della linea); un blocco senza pezzi dove finiva la riga di prima
-        if (P.size() > p0 || fresh) emit(P.size(), b.r1 > b.r0 ? o.mdRuns[b.r1 - 1].e : last, true);
         box.l1 = (uint32_t)Ls.size();
-        y += pad;
         box.bot = y;
     }
     PV.mdH = y;
@@ -2940,6 +3202,54 @@ static float mdPieceX(const MdPiece& p, uint32_t k, float l) {
     return p.x + w;
 }
 
+// Il carattere del pezzo p (non MS_SOFT) prima del quale cade dx: metà carattere a sinistra o a destra,
+// o con edge 1 quello sotto dx; -1 oltre la sua fine. l: da dove contano le tabulazioni
+static int mdPieceHit(const MdPiece& p, float dx, float l, float edge) {
+    const wchar_t* t = PV.res->text.c_str();
+    float cx = p.x;
+    for (int i = (int)p.s; i < (int)p.e;) {
+        int j = i;
+        float adv = mdAdv(p.font, decodeUtf16(t, (int)p.e, j), cx - l);
+        if (dx < cx + adv * edge) return i;
+        cx += adv;
+        i = j;
+    }
+    return -1;
+}
+
+// Il punto in una riga di tabella (dx dal bordo sinistro del testo, dy dall'alto della riga): la cella
+// tra le linee verticali (prima della prima la prima, dopo l'ultima l'ultima), la sua riga di testo più
+// vicina a dy, poi il carattere come nelle altre righe; prima del testo il suo inizio, dopo la sua fine.
+// Una cella vuota: dove sta il suo MS_CELL
+static int mdCellHit(const MdLine& ln, float dx, float dy, float edge) {
+    const MdBox& box = PV.mdB[ln.block];
+    const std::vector<MdPiece>& P = PV.mdP;
+    uint32_t col = 0;
+    while (col + 1 < box.nc && dx >= PV.mdC[box.c0 + col + 1]) col++;
+    uint32_t a = ln.p0;
+    for (uint32_t n = 0; a < ln.p1; a++) if ((P[a].st & MS_CELL) && n++ == col) break;
+    if (a >= ln.p1) return (int)ln.s1;
+    uint32_t e = a + 1;
+    while (e < ln.p1 && !(P[e].st & MS_CELL)) e++;
+    if (e == a + 1) return (int)P[a].s;
+    float sy = P[a + 1].y, best = 1e30f;
+    for (uint32_t k = a + 1; k < e; k++) {
+        float y = P[k].y, d = dy < y ? y - dy : dy > y + box.sub ? dy - y - box.sub : 0.0f;
+        if (d < best) { best = d; sy = y; }
+    }
+    float cl = P[a].x; // l'inizio della cella, per le tabulazioni (come in mdTableLayout)
+    int end = (int)P[a].s;
+    for (uint32_t k = a + 1; k < e; k++) {
+        const MdPiece& p = P[k];
+        if (p.y != sy) continue;
+        if (dx < p.x) return (int)p.s;
+        int i = mdPieceHit(p, dx, cl, edge);
+        if (i >= 0) return i;
+        end = (int)p.e;
+    }
+    return end;
+}
+
 // Il punto (x, y) nel Markdown: l'offset nel file del carattere prima del quale cade (metà carattere a
 // sinistra o a destra; under: quello sotto il punto, per il doppio clic). Prima di un pezzo (rientro,
 // margine del codice in linea) il suo inizio, dopo l'ultimo la fine della riga. Nel vuoto tra due righe
@@ -2963,8 +3273,8 @@ static int mdHit(int x, int y, bool under, int* line) {
     if (line) *line = (int)k;
     if (above) return (int)ln.s0;
     if (below || past) return (int)ln.s1;
-    const wchar_t* t = PV.res->text.c_str();
     float dx = x - g.x0, l = mdLineLeft(ln), edge = under ? 1.0f : 0.5f;
+    if (PV.res->md[ln.block].kind == MD_TABLE) return mdCellHit(ln, dx, dy - ln.y, edge);
     for (uint32_t pi = ln.p0; pi < ln.p1; pi++) {
         const MdPiece& p = PV.mdP[pi];
         if (dx < p.x) return (int)p.s;
@@ -2972,14 +3282,8 @@ static int mdHit(int x, int y, bool under, int* line) {
             if (dx < p.x + p.w * edge) return (int)p.s;
             continue;
         }
-        float cx = p.x;
-        for (int i = (int)p.s; i < (int)p.e;) {
-            int j = i;
-            float a = mdAdv(p.font, decodeUtf16(t, (int)p.e, j), cx - l);
-            if (dx < cx + a * edge) return i;
-            cx += a;
-            i = j;
-        }
+        int i = mdPieceHit(p, dx, l, edge);
+        if (i >= 0) return i;
     }
     return (int)ln.s1;
 }
@@ -2997,6 +3301,14 @@ static void mdSelectWord(int i, int li) {
     for (uint32_t pi = ln.p0; pi < ln.p1; pi++) {
         const MdPiece& p = PV.mdP[pi];
         bool in = (int)p.s <= i && i < (int)p.e;
+        // In una tabella conta solo la cella di i (in una vuota niente). Il MS_CELL di una cella sta
+        // sulla sua "|": se è proprio i, i è nella cella solo se è vuota (dopo viene un'altra cella o la
+        // fine della riga); altrimenti è la fine del testo della cella prima, attaccato alla "|" (a|b)
+        if (p.st & MS_CELL) {
+            bool empty = pi + 1 >= ln.p1 || (PV.mdP[pi + 1].st & MS_CELL);
+            if ((int)p.s < i || ((int)p.s == i && empty)) at = -1;
+            continue;
+        }
         if (p.st & MS_SOFT) { // lo spazio che unisce due righe: è lui la serie di spazi
             if (in) { PV.selAnchor = (int)p.s; PV.selCaret = (int)p.e; return; }
             continue;
@@ -3048,9 +3360,10 @@ static void mdSelectPara(int li) {
 }
 
 // Il testo che si vede tra gli offset a e b (Ctrl+C e il menu del testo): i pezzi com'è nel file, un
-// MS_SOFT come spazio, un a capo vero (MS_HARD, la fine di un blocco) come a capo di Windows; i segni
-// nascosti e i segni delle voci di elenco no. Gli offset delle righe crescono: si parte dalla prima che
-// arriva fino ad a
+// MS_SOFT come spazio, un a capo vero (MS_HARD, la fine di un blocco, la fine di una riga di tabella)
+// come a capo di Windows, tra due celle una tabulazione (incollata in un foglio di calcolo, ogni cella
+// va nella sua, come copiando una tabella da un browser); i segni nascosti e i segni delle voci di
+// elenco no. Gli offset delle righe crescono: si parte dalla prima che arriva fino ad a
 static std::wstring mdCopy(int a, int b) {
     std::wstring out;
     if (!mdLaidOut()) return out;
@@ -3061,8 +3374,8 @@ static std::wstring mdCopy(int a, int b) {
         const MdLine& ln = Ls[k];
         for (uint32_t pi = ln.p0; pi < ln.p1; pi++) {
             const MdPiece& p = PV.mdP[pi];
-            if (p.st & MS_SOFT) {
-                if (a <= (int)p.s && (int)p.s < b) out += L' ';
+            if (p.st & (MS_SOFT | MS_CELL)) { // la prima cella di una riga non ha la tabulazione prima
+                if (a <= (int)p.s && (int)p.s < b && !((p.st & MS_CELL) && pi == ln.p0)) out += p.st & MS_CELL ? L'\t' : L' ';
                 continue;
             }
             int lo = std::max(a, (int)p.s), hi = std::min(b, (int)p.e);
@@ -3115,6 +3428,27 @@ static void drawPvMd(const PvGeom& g) {
         float rx = x0 + sx0;
         rect(rx, ly, std::min(sx1 - sx0, g.x1 - rx), h, selCol);
     };
+    // In una riga di tabella: il testo selezionato di ogni riga di testo di una cella, dal primo
+    // all'ultimo punto, alto fino alla riga di testo dopo nella stessa cella (come in un blocco). Le
+    // tabulazioni e l'a capo che la copia mette tra celle e righe non si vedono: sono il bordo
+    auto cellSel = [&](const MdLine& ln, float ly, float sub) {
+        if (sa >= sb || (int)ln.s0 >= sb || (int)ln.s1 < sa) return;
+        float cl = 0, sx0 = -1, sx1 = 0, sy = 0, gap = px(ui::LINE_GAP);
+        auto flush = [&](float h) {
+            if (sx0 >= 0) rect(x0 + sx0, ly + sy, sx1 - sx0, h, selCol);
+            sx0 = -1;
+        };
+        for (uint32_t pi = ln.p0; pi < ln.p1; pi++) {
+            const MdPiece& p = PV.mdP[pi];
+            if (p.st & MS_CELL) { flush(sub); cl = p.x; continue; }
+            if (p.y != sy) { flush(sub + gap); sy = p.y; }
+            int lo = std::max(sa, (int)p.s), hi = std::min(sb, (int)p.e);
+            if (lo >= hi) continue;
+            if (sx0 < 0) sx0 = mdPieceX(p, (uint32_t)lo, cl);
+            sx1 = mdPieceX(p, (uint32_t)hi, cl);
+        }
+        flush(sub);
+    };
     // La prima riga che si vede (anche solo in parte), e il suo blocco
     size_t first = (size_t)(std::upper_bound(Ls.begin(), Ls.end(), PV.mdY, [](float v, const MdLine& l) { return v < l.y + l.h; }) - Ls.begin());
     clipBegin(g.x0 - A.padX, top, g.x1 + A.padX, g.bodyBot);
@@ -3143,32 +3477,45 @@ static void drawPvMd(const PvGeom& g) {
                 rect(x0 + box.left, floorf(ly + ln.h * 0.5f), W - box.left, one, C_LINE);
                 continue;
             }
-            if (li == box.l0 && bk.mark) {
+            bool table = bk.kind == MD_TABLE;
+            if (table) { // la griglia come su GitHub: righe alterne (la seconda del corpo, la quarta…) e bordi
+                float tx = x0 + PV.mdC[box.c0], tw = PV.mdC[box.c0 + box.nc] + one - PV.mdC[box.c0];
+                uint32_t r = li - box.l0;
+                if (r >= 2 && r % 2 == 0) rect(tx, ly, tw, ln.h, C_CODE);
+                rect(tx, ly, tw, one, C_LINE);
+                for (uint32_t c = 0; c <= box.nc; c++) rect(x0 + PV.mdC[box.c0 + c], ly, one, ln.h, C_LINE);
+                if (li + 1 == box.l1) rect(tx, ly + ln.h, tw, one, C_LINE);
+            }
+            if (li == box.l0 && bk.mark) { // in una tabella accanto alla prima riga di testo
                 std::wstring m = mdMark(bk);
-                float mw = (float)textWidth(m.c_str(), (int)m.size());
-                drawText(x0 + box.left - px(ui::GAP_S) - mw, ly + ln.base - F.ascent, m, C_DIM);
+                float mw = (float)textWidth(m.c_str(), (int)m.size()), my = 0;
+                for (uint32_t pi = ln.p0; table && pi < ln.p1; pi++) if (!(PV.mdP[pi].st & MS_CELL)) { my = PV.mdP[pi].y; break; }
+                drawText(x0 + box.left - px(ui::GAP_S) - mw, ly + my + ln.base - F.ascent, m, C_DIM);
             }
             // Prima il fondo del codice in linea, poi la selezione sopra, poi il testo
             for (uint32_t pi = ln.p0; pi < ln.p1; pi++) {
                 const MdPiece& p = PV.mdP[pi];
                 if (!(p.st & MS_SOFT) && mdInlineCode(bk, p.st))
-                    rrect(x0 + p.x - xs, floorf(ly + ln.base - fontAscent(p.font)), p.w + 2 * xs, (float)fontLineH(p.font), rs, C_CODE);
+                    rrect(x0 + p.x - xs, floorf(ly + p.y + ln.base - fontAscent(p.font)), p.w + 2 * xs, (float)fontLineH(p.font), rs, C_CODE);
             }
-            lineSel(li, ln, bk, ly, selH);
+            if (table) cellSel(ln, ly, box.sub);
+            else lineSel(li, ln, bk, ly, selH);
+            float cl = l - x0; // dove cominciano le tabulazioni: la riga, o la cella (il suo MS_CELL)
             for (uint32_t pi = ln.p0; pi < ln.p1; pi++) {
                 const MdPiece& p = PV.mdP[pi];
-                if (p.st & (MS_SOFT | MS_HARD)) continue;
+                if (p.st & MS_CELL) cl = p.x;
+                if (p.st & (MS_SOFT | MS_HARD | MS_CELL)) continue;
                 int f = p.font;
-                float gy = floorf(ly + ln.base - fontAscent(f));
+                float gy = floorf(ly + p.y + ln.base - fontAscent(f));
                 uint32_t col = (p.st & MS_LINK) ? C_ACCENT : (p.st & (MS_DIM | MS_STRIKE)) ? C_DIM : base;
                 float gx = floorf(x0 + p.x), w = 0;
                 for (int k = (int)p.s; k < (int)p.e;) {
                     uint32_t cp = decodeUtf16(t, (int)p.e, k);
-                    float a = mdAdv(f, cp, p.x + w - (l - x0));
+                    float a = mdAdv(f, cp, p.x + w - cl);
                     if (!(f == TF_MONO && monoBlank(cp)) && cp != L' ') drawGlyph(gx + w, gy, fontGlyph(f, cp), col);
                     w += a;
                 }
-                if (p.st & MS_STRIKE) rect(gx, floorf(ly + ln.base - fontXh(f) * 0.5f), p.w, one, col);
+                if (p.st & MS_STRIKE) rect(gx, floorf(ly + p.y + ln.base - fontXh(f) * 0.5f), p.w, one, col);
             }
         }
     }

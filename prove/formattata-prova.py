@@ -1,5 +1,6 @@
 # [z]f — cartella di prova per l'anteprima formattata (JSON e XML): file finti, piccoli e grandi,
-# validi, sbagliati e tagliati a 256 KB. Per le misure: json_10k, json_252k, xml_10k, xml_252k.
+# validi, sbagliati e tagliati a 256 KB. Per le misure: json_10k, json_252k, xml_10k, xml_252k,
+# md_10k, md_252k, md_tabelle_252k.
 # Uso:  python -I prove\formattata-prova.py <cartella>
 import os, sys
 sys.stdout.reconfigure(encoding="utf-8")   # la console di Windows non è UTF-8, e -I ignora PYTHONUTF8
@@ -253,4 +254,42 @@ w('md_selezione.md', 'Una parola spezzata dai segni: un**bel**lo, [col](https://
   '---\n\n'
   '- voce **uno**\n- voce due\n\n'
   '> citazione\n> su due righe\n\nFine.\n')
+# Tabelle del Markdown letto: allineamenti, celle che mancano e in più, "\|", stili in linea, testo
+# lungo che va a capo, dentro un elenco e una citazione, senza "|" ai lati, una riga senza "|", una
+# tabella sbagliata (le celle dell'intestazione non sono quelle della riga | --- |), una molto larga
+w('md_tabelle.md', '# Tabelle\n\n'
+  '| Nome | Tipo | Dimensione | Centro |\n'
+  '|------|:-----|-----------:|:------:|\n'
+  '| leggimi.md | Testo | 2 KB | sì |\n'
+  '| foto.jpg | Immagine | 1,4 MB | no |\n'
+  '| note.txt | Testo con **grassetto**, `codice` e un [link](https://esempio.it) | 12 KB | forse |\n'
+  '| manca |\n'
+  '| in | più | celle | di | troppo |\n\n'
+  'Paragrafo tra due tabelle.\n\n'
+  'Colonna A | Colonna B\n'
+  '--- | ---\n'
+  'senza barre ai lati | con \\| una barra e `a\\|b` nel codice\n'
+  'riga senza barre\n'
+  'attaccata|senza spazi\n\n'
+  '| Descrizione lunga | Breve |\n'
+  '|---|---|\n'
+  '| ' + 'Una cella con tanto testo che nel pannello stretto deve andare a capo sulle parole, ' * 3 + '| x |\n'
+  '| corta | ' + 'parolaLunghissimaSenzaSpaziCheNonEntraInNessunaColonna' * 2 + ' |\n\n'
+  '- Elenco con una tabella dentro:\n\n'
+  '  | a | b |\n'
+  '  |---|---|\n'
+  '  | 1 | 2 |\n\n'
+  '> | Citata | Sì |\n'
+  '> |--------|----|\n'
+  '> | dentro | la citazione |\n\n'
+  '| Non | è una tabella |\n'
+  '|-----|\n\n'
+  '| ' + ' | '.join(f'Colonna {i}' for i in range(1, 13)) + ' |\n'
+  '|' + '---|' * 12 + '\n'
+  '| ' + ' | '.join(f'valore {i}' for i in range(1, 13)) + ' |\n\n'
+  'Fine.\n')
+def md_table(i):
+    rows = ''.join(f'| riga {j} | **{i * j}** | testo `{j}` della cella {j} |\n' for j in range(10))
+    return f'## Tabella {i}\n\n| Nome | Valore | Note |\n|:-----|------:|:----:|\n{rows}\n'
+w('md_tabelle_252k.md', '# Tabelle\n\n' + fill(md_table, 252_000))
 print('ok:', root)

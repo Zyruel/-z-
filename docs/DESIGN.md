@@ -622,7 +622,7 @@ doppione.
   - **Markdown letto** (`.md`, `.markdown`; con la stessa opzione "Anteprima formattata", spenta
     è il testo di oggi). Scelto con Zyruel il 29/11/2026 (prompt 004): letto e non sorgente
     colorato, perché un `.md` si apre per leggerlo (README, note, documentazione); le misure qui
-    sotto; le tabelle in un prompt a parte; le strade non prese in `idee.md`. È la seconda eccezione
+    sotto; le strade non prese in `idee.md`. È la seconda eccezione
     alla sezione 4, dopo il carattere a spaziatura fissa: un documento letto ha titoli più grandi
     e grassetto, perché sono contenuto del file e non interfaccia. `MD_H1`, `MD_H2`, `MD_INDENT` e
     `C_CODE` sono in `theme.h` (prompt 005).
@@ -652,9 +652,39 @@ doppione.
       su richiesta di Zyruel il 29/11/2026) con angoli `R_S` e `GAP_XS` di margine a sinistra e a
       destra; un blocco (` ``` ` o rientro di 4 spazi) su un fondo `C_CODE` largo tutto il
       pannello, angoli `R_S`, `GAP_M` di margine dentro, a capo sulle parole come il testo di
-      oggi, senza colori della sintassi. Le tabelle e l'intestazione YAML in cima (`---`) si
-      vedono come nel file, nel carattere dell'anteprima e senza fondo, così le colonne restano
-      allineate come le ha scritte l'autore;
+      oggi, senza colori della sintassi. L'intestazione YAML in cima (`---`) si vede come nel
+      file, nel carattere dell'anteprima e senza fondo;
+    - **tabelle** (quelle di GitHub: `| a | b |` con la riga `| --- |` sotto). La griglia come su
+      GitHub, scelta da Zyruel il 29/11/2026 perché chi apre un README se lo aspetta come lo vede
+      su GitHub; le altre strade in `idee.md`:
+      - **griglia**: un bordo di 1 px `C_LINE` intorno a ogni cella, angoli vivi; le righe del
+        corpo alterne (la seconda, la quarta…) su un fondo `C_CODE`; l'intestazione senza fondo,
+        in Semibold. Ogni cella ha `GAP_M` di margine a sinistra e a destra e `GAP_S` sopra e
+        sotto. La tabella è larga quanto il suo testo, non quanto il pannello, e rientra con
+        elenchi e citazioni come gli altri blocchi;
+      - **celle**: il testo nel carattere dell'interfaccia, con gli stili in linea (grassetto,
+        corsivo, codice, link); `\|` è una barra, anche nel codice. L'allineamento della colonna
+        viene dalla riga `| --- |` (`:---` a sinistra, `:---:` al centro, `---:` a destra); se non
+        c'è, il corpo è a sinistra e l'intestazione al centro. In verticale il testo è a metà della
+        riga; le righe di testo sono alte uguali in tutta la tabella, così in una riga le celle
+        hanno la stessa linea di base. Questi tre dettagli li ha presi Claude da GitHub (regole CSS
+        lette il 29/11/2026, effetto dedotto e non visto su GitHub): da confermare con Zyruel;
+      - **più larga del pannello**: prima le colonne si stringono come in un browser, di più
+        quelle col testo più lungo e mai sotto la parola più lunga, e il testo va a capo sulle
+        parole nella cella; quando neanche le parole più lunghe ci stanno, la tabella scorre di
+        lato. Scelto da Zyruel il 29/11/2026, come su GitHub. Lo scorrimento è il prompt 007;
+        finché non c'è, le colonne con la parola più corta la tengono e le altre si dividono il
+        resto spezzando le parole (con molte colonne in un pannello stretto, anche a una lettera
+        per riga);
+      - **come le legge GitHub**: le celle che mancano in una riga sono vuote, quelle in più non
+        si vedono; una riga senza `|` è una riga con una cella; la tabella finisce a una riga
+        vuota o dove comincia un altro blocco; se le celle dell'intestazione non sono quante quelle
+        della riga `| --- |`, non è una tabella (resta un paragrafo);
+      - **selezione**: si seleziona il testo delle celle, riga di testo per riga di testo, come
+        nel resto; il doppio clic resta nella cella, il triplo prende la riga della tabella. Ctrl+C
+        mette una tabulazione tra due celle e un a capo tra due righe: incollata in un foglio di
+        calcolo, ogni cella va nella sua, come copiando una tabella da un browser. Tabulazione e a
+        capo non hanno un segno selezionato (lì c'è il bordo). Proposta di Claude, da confermare;
     - **link** (`[testo](url)`, `<https://…>` e gli indirizzi scritti per intero): il testo in
       `C_ACCENT`, l'indirizzo non si vede. Il clic e il tooltip con l'indirizzo sono per dopo;
     - **immagini** (`![testo](file)`): il testo alternativo in `C_DIM` (il nome del file se è
@@ -674,7 +704,7 @@ doppione.
       compresa), tra due blocchi resta lo spazio; sopra il fondo di un codice in linea c'è la
       selezione. Un a capo vero selezionato (fine di un blocco, a capo forzato, riga del codice) è
       largo uno spazio dopo la fine della riga, anche su una riga vuota o una linea: è l'a capo che
-      si copia. Pallini, numeri delle voci e barre delle citazioni non si selezionano e non si
+      si copia (nelle tabelle no: sopra). Pallini, numeri delle voci e barre delle citazioni non si selezionano e non si
       copiano. Il mouse non si ferma sui segni nascosti, e il **doppio clic** li attraversa: in
       `un**bel**lo` prende "unbello", come si vede. Nella copia l'a capo è quello di Windows (CR LF).
       Questi dettagli li ha proposti Claude nel prompt 006 seguendo il testo semplice e i browser:

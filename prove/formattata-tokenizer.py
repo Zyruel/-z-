@@ -104,7 +104,7 @@ int wmain(int argc, wchar_t** argv) {
         wprintf(L"%zu caratteri%ls, %zu blocchi, %zu pezzi, tokenizer %.3f ms (min %.3f, max %.3f)\n", o.text.size(),
                 o.truncated ? L" (tagliato)" : L"", o.md.size(), o.mdRuns.size(), ms[10], ms[0], ms[20]);
         if (!dump) return 0;
-        static const wchar_t* kKind[] = { L"P", L"H", L"CODICE", L"COME NEL FILE", L"HTML", L"LINEA" };
+        static const wchar_t* kKind[] = { L"P", L"H", L"CODICE", L"COME NEL FILE", L"HTML", L"LINEA", L"TABELLA" };
         static const wchar_t kSt[] = L"gcklbd"; // grassetto, corsivo, codice, link, barrato, tenue
         for (size_t b = 0; b < o.md.size(); b++) {
             const MdBlock& k = o.md[b];
@@ -128,6 +128,8 @@ int wmain(int argc, wchar_t** argv) {
                 }
                 if (x.st & MS_SOFT) row += L'\x00B7';
                 else if (x.st & MS_HARD) row += L"\x23CE\n    ";
+                else if (x.st & MS_CELL) // inizio di una cella, con l'allineamento: | < ^ > (nessuno, sinistra, centro, destra)
+                    row += x.st & MS_CENTER ? L"|^ " : x.st & MS_RIGHT ? L"|> " : x.st & MS_LEFT ? L"|< " : L"| ";
                 else row += o.text.substr(x.s, x.e - x.s);
             }
             wprintf(L"%ls\n", row.c_str());

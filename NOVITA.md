@@ -49,8 +49,12 @@ versione sono nelle sezioni di `prove\da-verificare.md`; i dettagli tecnici in
 - **Markdown letto nell'anteprima:** i file `.md` e `.markdown` si vedono come un documento e non
   come testo coi segni: titoli più grandi, grassetto, corsivo, barrato, link nel colore d'accento,
   elenchi coi pallini e i numeri, citazioni con la barra a sinistra, codice su un fondo suo, linee;
-  le righe di un paragrafo vanno a capo alla larghezza del pannello. Tabelle e intestazione YAML
-  restano come nel file. Scorre con la rotellina. Il testo si seleziona come quello semplice
+  le righe di un paragrafo vanno a capo alla larghezza del pannello. Le tabelle hanno la griglia
+  come su GitHub (bordi intorno alle celle, righe alterne, intestazione in grassetto, colonne
+  allineate a sinistra, al centro o a destra come dice il file); se il pannello è stretto le
+  colonne si stringono e il testo va a capo dentro le celle. Copiando da una tabella, tra le celle
+  c'è una tabulazione: incollata in un foglio di calcolo, ogni cella va nella sua. L'intestazione
+  YAML resta come nel file. Scorre con la rotellina. Il testo si seleziona come quello semplice
   (trascinando, doppio clic sulla parola, triplo clic sul paragrafo, Shift+clic, Ctrl+A) e Ctrl+C
   copia il testo che si vede, senza i segni: le righe di un paragrafo unite, un a capo tra i
   blocchi, come da un browser. L'interruttore è lo stesso, "Anteprima formattata", e ora la sua
