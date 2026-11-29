@@ -6,9 +6,12 @@
 
 | Prompt | Stato | Dopo | In parallelo con |
 | --- | --- | --- | --- |
-| [001 · Anteprima del JSON](001-anteprima-json.md) | pronto | — | — |
-| [002 · Anteprima dell'XML](002-anteprima-xml.md) | bozza | 001 | — |
-| [003 · Anteprima del Markdown](003-anteprima-markdown.md) | bozza | 001 | 002 |
+| [001 · Selezionare e copiare il testo nell'anteprima](001-selezione-testo-anteprima.md) | pronto | — | — |
+| [002 · Anteprima del JSON](002-anteprima-json.md) | pronto | 001 | — |
+| [003 · Anteprima dell'XML](003-anteprima-xml.md) | bozza | 002 | — |
+| [004 · Anteprima del Markdown](004-anteprima-markdown.md) | bozza | 002 | 003 |
+
+Il prossimo passo si sceglie con Zyruel da `docs/idee.md` e diventa un prompt qui.
 
 ## Il modello
 

@@ -61,6 +61,7 @@ enum : uint32_t {
     IC_TEXT = 0xE8A5, IC_IMAGE = 0xE91B, IC_INFO = 0xE946, // contenuto dell'anteprima: testo, immagine, informazioni
     IC_MIN = 0xE921, IC_MAX = 0xE922, IC_RESTORE = 0xE923, IC_WCLOSE = 0xE8BB,
     IC_SYNC = 0xE895, IC_DOWNLOAD = 0xE896, IC_DONE = 0xEC61, // aggiornamento: controlla, scarica, aggiornato
+    IC_OFFLINE = 0xE8CD, // DisconnectDrive: unità o percorso di rete scollegato (barra laterale)
 };
 
 static void glyphReset() {

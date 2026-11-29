@@ -66,11 +66,14 @@ static void menuOpenSide(float cx, float cy, int i) {
     menuAdd(L"Apri", M_SIDE_OPEN);
     menuAdd(L"Apri in nuova scheda", M_NEWTAB);
     menuSep();
+    std::wstring remote, local;
+    if (sideOff(*it) && sideNetTarget(*it, remote, local)) menuAdd(L"Ricollega\x2026", M_NET_RECONNECT, !g_netBusy);
     if (it->path.empty()) { // Questo PC
         menuAdd(L"Connetti unità di rete\x2026", M_NET_CONNECT);
         menuAdd(L"Aggiungi percorso di rete\x2026", M_NET_PLACE); // le parole di Windows, come la voce sopra
         menuAdd(L"Proprietà", M_SIDE_PROPS);
     } else if (it->place) {
+        menuAdd(L"Elimina percorso di rete", M_NET_PLACE_DEL);
         menuAdd(L"Proprietà", M_SIDE_PROPS);
     } else if (!it->drive) {
         menuAdd(L"Sposta su", M_SIDE_UP, i > 0);
@@ -82,6 +85,24 @@ static void menuOpenSide(float cx, float cy, int i) {
     }
     menuPlace(cx, cy, false, t0);
 }
+// Clic sul glifo di una voce non raggiungibile (sideOffAt): ricollegarla o toglierla, sotto il glifo.
+// "Togli" è quello della voce: dai preferiti, la connessione dell'unità, il percorso di rete di Windows.
+static void menuOpenSideOff(int i) {
+    double t0 = nowMs();
+    const SideItem* it = sideItem(i);
+    if (!it) return;
+    PopupMenu& m = A.menu;
+    m.items.clear();
+    m.kind = MENU_SIDE;
+    m.target = i;
+    std::wstring remote, local;
+    if (sideNetTarget(*it, remote, local)) menuAdd(L"Ricollega\x2026", M_NET_RECONNECT, !g_netBusy); // non per una lettera che non c'è
+    if (it->place) menuAdd(L"Elimina percorso di rete", M_NET_PLACE_DEL);
+    else if (it->drive) menuAdd(L"Disconnetti", M_NET_DISCONNECT);
+    else menuAdd(L"Togli dai preferiti", M_SIDE_REMOVE);
+    menuPlace(sideOffX(i, i < (int)A.favs.size() ? 1.0f : 0.0f), sideItemY(i) + A.sideItemH, false, t0);
+}
+
 static void menuOpenTab(float cx, float cy, int i) {
     double t0 = nowMs();
     PopupMenu& m = A.menu;
@@ -499,6 +520,13 @@ static void menuRun(int id, const CmdCtx& c) {
     case M_SIDE_UP:     favMove(target, -1); break;
     case M_SIDE_DOWN:   favMove(target, 1); break;
     case M_SIDE_REMOVE: if (si && !si->drive) favToggle(sidePath); break;
+    case M_NET_RECONNECT: if (si) sideReconnect(*si); break;
+    case M_NET_PLACE_DEL: // la sua cartella in Network Shortcuts, nel Cestino: si annulla con Ctrl+Z
+        if (si && si->place) {
+            std::wstring d = netPlacesDir();
+            if (!d.empty()) recyclePaths({ d + si->label });
+        }
+        break;
     case M_SIDE_PROPS:
         if (si && sidePath.empty()) thisPcProperties();
         else if (si) shellVerbPath("properties", sidePath, si->label); // unità o percorso di rete

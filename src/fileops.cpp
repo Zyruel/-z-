@@ -913,6 +913,11 @@ static void onFileJob(FileJob* j) {
             bool notify = j->notify || (A.cur && !samePath(j->dest, A.cur->path)); // nel frattempo si è cambiata cartella
             if (j->shell) transferNotice(fx, j->shellOk, hrCancelled(j->hr), notify, -1, 0, j->destName);
             else if (j->asked > 0) transferNotice(fx, ok, j->aborted, notify, j->done, (size_t)j->asked, j->destName);
+        } else if (std::wstring np = netPlacesDir(); j->done > 0 && j->src.size() == 1 && !np.empty() && insidePath(j->src[0], np)) {
+            // Un percorso di rete di Windows (dal menu della barra laterale): la sua voce sparisce
+            // alla rilettura, e non c'è una lista aperta che mostri dov'è andato
+            notice(L"Percorso di rete nel Cestino", true);
+            sideLoad();
         }
         undoPush(std::move(j->op));
     }

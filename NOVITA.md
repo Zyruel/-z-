@@ -10,6 +10,19 @@ versione sono nelle sezioni di `prove\da-verificare.md`; i dettagli tecnici in
 
 ## 1.0.0-beta.10 (in corso)
 
+- **Tema chiaro:** nelle opzioni, sezione Aspetto, "Tema" sceglie tra **Come Windows**
+  (predefinito: chiaro o scuro come le app di Windows, e cambia da solo quando lo si cambia in
+  Windows), **Scuro** (quello di sempre) e **Chiaro**. Cambia subito tutta la finestra, cornice
+  compresa, e il menu completo di Windows col tasto destro.
+- **Unità e percorsi di rete che non si aprono, subito visibili:** nella barra laterale, al posto
+  dello spazio libero, un'unità o un percorso di rete che non si apre (server spento, credenziali
+  rifiutate) ha un'icona rossa di unità scollegata; la hanno anche i preferiti lì sopra e quelli su
+  una lettera che non c'è più (una chiavetta tolta). Il tooltip dice il perché; un clic ci riprova.
+  Aprendo una di queste voci non compare più l'avviso rosso in fondo: lo dice già la voce.
+  - L'icona si clicca: un menu propone **Ricollega…** (se servono nome utente e password li chiede
+    Windows, e lì si possono anche cambiare) o di togliere la voce (dai preferiti, disconnettere
+    l'unità, eliminare il percorso di rete, che va nel Cestino). "Ricollega…" c'è anche nel menu col
+    tasto destro. Nei preferiti sotto il mouse si vedono sia il cestino sia l'icona.
 - **Pannello F12:** mostra anche la memoria del processo (privata e working set, col picco) e gli
   oggetti GDI e USER in uso, col picco.
 

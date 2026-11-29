@@ -17,6 +17,7 @@ enum MenuId { M_OPEN = 1, M_OPENWITH, M_CUT, M_COPY, M_PASTE, M_COPYPATH, M_RENA
               M_UNDO, M_REDO, // annulla, ripeti (fileops.cpp)
               M_ICONS_S, M_ICONS_M, M_ICONS_L, M_VIEW_LIST, M_VIEW_DETAILS, // viste: Icone (40, 70, 100%), Elenco, Dettagli
               M_NET_CONNECT, M_NET_DISCONNECT, M_NET_PLACE, // unità e percorsi di rete (sidebar.cpp)
+              M_NET_RECONNECT, M_NET_PLACE_DEL, // voce non raggiungibile: ricollega; percorso di rete: nel Cestino
               M_LINK_OPEN,   // collegamento: cartella della destinazione, con la destinazione selezionata (links.cpp)
               // Comandi senza voce di menu: legano i loro tasti in kShortcuts ai tooltip
               M_BACK, M_FWD, M_UP, M_EDIT_PATH, M_SIDEBAR, M_FILTER_CLEAR, M_GOTO_NEWTAB, M_GOTO_ENTER,
@@ -117,6 +118,7 @@ struct SideItem {
     std::wstring unc;             // unità o percorso di rete: \\server\condivisione
     bool drive = false;
     bool place = false;           // percorso di rete di Windows (netPlacesRead): path è dove porta
+    DWORD offErr = 0;             // di rete e non raggiungibile: l'errore dell'ultima lettura (sideOff)
     UINT driveType = 0;
     uint64_t total = 0, free = 0;
 };
@@ -274,6 +276,8 @@ struct App {
     double lastFrame = 0;
     bool trackingMouse = false;
 
+    int theme = THEME_SYSTEM;         // tema scelto (tema=sistema|scuro|chiaro); quello in uso è g_themeLight (theme.h)
+
     // Animazioni: brevi (≈ 60–150 ms) e solo con uno scopo. Disattivabili (animazioni=0).
     bool animations = true;
     bool animActive = false;          // qualcosa si sta ancora muovendo: serve un altro frame
@@ -303,6 +307,7 @@ struct App {
     // trascina); cestino sotto il mouse e cestino già cliccato una volta (il secondo clic toglie)
     int favPress = -1, favPressX = 0, favPressY = 0, favDropAt = -1;
     int favTrashHover = -1, favTrashArmed = -1;
+    int sideOffHover = -1; // glifo "non raggiungibile" sotto il mouse (sideOffAt)
     float sideScroll = 0;
     uint64_t sideGen = 0;
     double sideLoadedAt = -1e9;
@@ -569,6 +574,7 @@ static void updateTitle();                        // tabs.cpp
 static LRESULT onCopyData(const COPYDATASTRUCT* cd); // main.cpp
 static void drawTabs(double dt);                   // tabs.cpp
 static void drawSidebar(double dt);                // sidebar.cpp
+static bool sideNetResult(const std::wstring& p, DWORD err); // sidebar.cpp: esito della lettura di p per le voci di rete
 static void drawTooltip();                        // tooltip.cpp
 static void tipHide();                            // tooltip.cpp
 static void drawOptions(double dt);               // options.cpp

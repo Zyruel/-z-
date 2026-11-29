@@ -33,8 +33,16 @@ due non coincidono, va corretto uno dei due nello stesso momento.
 
 ## 2. Colori
 
-Tema scuro unico. Sono ammessi solo i colori di `theme.h`: un colore nuovo si aggiunge lì, con un
-nome che dice a cosa serve.
+Due temi, **scuro** e **chiaro**, più **Come Windows** (il predefinito), che segue la modalità
+delle app scelta in Windows e cambia insieme a lei, senza riavviare. Il tema si sceglie nelle
+opzioni (Aspetto, "Tema") e cambia tutto subito, anche la cornice della finestra e il menu
+completo di Windows. Sono ammessi solo i colori di `theme.h`: un colore nuovo si aggiunge lì
+(nella tabella `ZF_COLORS`), con un nome che dice a cosa serve e con **i due valori**, scuro e
+chiaro; vale anche per i colori che verranno (per esempio la sintassi nell'anteprima). Il chiaro
+tiene i rapporti di contrasto dello scuro; lì lo sfondo della lista è il più chiaro, le barre un
+po' più scure, e gli stati del mouse (`C_HOVER`, `C_HOVER_STRONG`, `C_HOVER_PANEL`) sono nero
+trasparente, così si vedono uguali su sfondo, barre e barra laterale. I contrasti scritti qui
+sotto sono del tema scuro.
 
 | Nome | Uso |
 |---|---|
@@ -60,7 +68,7 @@ nome che dice a cosa serve.
 | `C_DIM_SEL` | il testo secondario di `C_DIM` sopra `C_SEL` (voce selezionata, voce attiva di un menu o di "Vai a"): lì `C_DIM` scende a 3,5:1 (2,9 su `C_SEL_HOVER`), questo è 5,4 e 4,4 |
 | `C_FAINT` | voci disattivate, file nascosti, suggerimento a casella vuota ("Cerca…"): ciò che si può non leggere. Contrasto 2,5–3:1, sotto il minimo per il testo: mai per un testo che porta un'informazione |
 | `C_ACCENT` | stato attivo, informazione, filtro, scheda attiva |
-| `C_ERR` | errori, spazio su disco oltre il 90% |
+| `C_ERR` | errori, spazio su disco oltre il 90%, voci non raggiungibili della barra laterale |
 | `C_FOLDER`, `C_FILE` | segnaposto delle icone |
 | `C_ICON`, `C_ICON_HIDDEN` | icone e immagini come sono (bianco, che moltiplica la texture); file nascosti al 43% |
 | `C_CLOSE`, `C_ON_CLOSE` | pulsante chiudi della finestra sotto il mouse: il rosso di Windows (#C42B1C), simbolo bianco |
@@ -629,8 +637,8 @@ doppione.
     (oltre la soglia di trascinamento di Windows): linea d'inserimento `C_SEL_EDGE` alta `EDGE`,
     la stessa di quando si rilasciano cartelle da fuori; Esc annulla. Cambia solo l'ordine, mai la
     cartella vera. Sotto il mouse la voce ha a destra, nella colonna delle frecce dei titoli, un
-    cestino (`C_DIM`, `C_TEXT` sopra di esso con il fondo `C_HOVER_STRONG`, in dissolvenza con
-    l'hover). **Conferma sul posto, niente dialoghi**: il primo clic lo fa diventare `C_ERR` con
+    cestino (`C_DIM`, `C_TEXT` sopra di esso con il fondo `C_HOVER_STRONG` e il cursore a manina,
+    in dissolvenza con l'hover). **Conferma sul posto, niente dialoghi**: il primo clic lo fa diventare `C_ERR` con
     "Togli?" accanto; il secondo toglie la voce (avviso "Tolta dai preferiti"); uscendo dalla voce
     o con Esc la conferma si annulla;
   - voci con icona e nome; le unità hanno lo spazio libero a destra in `C_DIM` e la barra d'uso
@@ -649,12 +657,33 @@ doppione.
   - unità di rete e ottiche, percorsi di rete e preferiti su di loro arrivano dopo le voci locali,
     una alla volta: intanto hanno il nome generico ("Unità di rete (G:)", senza spazio né barra
     d'uso) o quello della lettura precedente. Niente "caricamento…": la voce c'è già e si completa;
+  - **voci non raggiungibili**: un'unità o un percorso di rete che non si apre (server spento,
+    credenziali rifiutate), un preferito lì sopra o su una lettera che non c'è più hanno nella
+    colonna delle frecce dei titoli il glifo "unità scollegata" (`IC_OFFLINE`, DisconnectDrive) in
+    `C_ERR`, al posto dello spazio libero e della barra d'uso. In un preferito sotto il mouse il
+    cestino entra nella colonna e spinge il glifo alla sua sinistra, a `GAP_M`, con la stessa
+    dissolvenza: si vedono tutti e due (scelta di Zyruel). Il tooltip della voce ha in testa "Stato"
+    col motivo ("scollegato: il server non risponde", "non raggiungibile: il server non accetta le
+    credenziali", "scollegato: l'unità Q: non c'è") e in fondo "Clic: riprova". Aprendo la voce (o
+    una cartella lì dentro) senza riuscirci, nessun avviso: lo dice la voce; l'avviso resta se la
+    voce non si vede (barra nascosta, sezione chiusa) o se l'errore riguarda solo quella cartella;
+  - **il glifo si clicca** (scelta di Zyruel): cursore a manina e, sotto il mouse, il fondo
+    `C_HOVER_STRONG` del cestino; tooltip "Ricollega o togli" con lo stato e "Clic: scegli". Il clic
+    apre sotto il glifo un menu: "Ricollega…" (non per una lettera che non c'è) e il "togli" della
+    voce: "Togli dai preferiti", "Disconnetti" (unità di rete), "Elimina percorso di rete" (nel
+    Cestino, si annulla con Ctrl+Z; avviso "Percorso di rete nel Cestino"). "Ricollega…" è anche
+    nel menu col tasto destro della voce. Mentre ricollega, al posto del glifo l'anello di
+    `drawSpinner` (almeno un giro); se Windows chiede le credenziali è la sua finestra; riuscito, si
+    apre la voce; fallito, l'avviso con il motivo e la condivisione (è un'azione chiesta: si dice
+    anche se la voce mostra già il glifo); annullato nella finestra di Windows, niente. Il doppio
+    clic sul glifo conta come un clic;
   - **percorsi di rete** di Windows (una condivisione senza lettera, da "Aggiungi un percorso di
     rete"): dopo le unità, sotto Questo PC, come in Explorer. Icona di cartella (quella di
     Explorer, e niente rete per chiederla), il nome dato in Windows, spazio libero e barra d'uso
     come le unità quando arrivano; la pillola come le unità, sulla voce che contiene la cartella
     aperta. Tooltip: Tipo "Percorso di rete", `\\server\condivisione`, spazio. Menu: Apri, Apri in
-    nuova scheda, Proprietà. In "Questo PC" nella lista hanno il tipo "Percorso di rete";
+    nuova scheda, Elimina percorso di rete, Proprietà. In "Questo PC" nella lista hanno il tipo
+    "Percorso di rete";
   - arriva in fondo alla finestra, con il bordo `C_LINE` per tutta l'altezza, e resta tutta per
     le sue voci;
   - **larghezza**: predefinita `SIDE_W` (210), minima `SIDE_MIN` (150), al massimo `SIDE_MAX`
@@ -770,7 +799,7 @@ doppione.
   - una riga di un'opzione che ha anche una scorciatoia (Dimensione del testo, Barra laterale,
     Anteprima, Posizione dell'anteprima) la dice nel tooltip: l'etichetta come titolo e la riga
     "Scorciatoia" (per la dimensione del testo anche "Predefinita", Ctrl+0), come in §8;
-  - sezioni: Aspetto (dimensione del testo, carattere, animazioni), Finestra (barra laterale,
+  - sezioni: Aspetto (tema: Come Windows, Scuro, Chiaro; dimensione del testo, carattere, animazioni), Finestra (barra laterale,
     anteprima, sua posizione, carattere dell'anteprima), Integrazione con Windows ("[z]f al posto
     di Explorer", "Una finestra per ogni cartella aperta da fuori", menu completo, dialoghi), File
     ("Annullamento anche dopo il riavvio", dimensione delle cartelle, "Estensioni dei file nei

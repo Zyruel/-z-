@@ -1,11 +1,11 @@
-# 003 · Anteprima del Markdown formattato
-Stato: bozza · Dopo: 001 · In parallelo con: 002
+# 004 · Anteprima del Markdown formattato
+Stato: bozza · Dopo: 002 · In parallelo con: 003
 
 ## Obiettivo
-Nell'anteprima un file .md (e .markdown) si legge formattato: titoli, grassetto e corsivo, elenchi, citazioni, blocchi di codice, link colorati; con lo stesso interruttore di 001 (spento = il testo di oggi).
+Nell'anteprima un file .md (e .markdown) si legge formattato: titoli, grassetto e corsivo, elenchi, citazioni, blocchi di codice, link colorati; con lo stesso interruttore di 002 (spento = il testo di oggi).
 
 ## Perché
-Terza fase delle anteprime formattate (vedi 001), la più impegnativa: il testo non è più monospazio e va a capo con larghezze diverse, e servono font in più.
+Terza fase delle anteprime formattate (vedi 002), la più impegnativa: il testo non è più monospazio e va a capo con larghezze diverse, e servono font in più.
 
 ## Da leggere
 DESIGN.md (tipografia, anteprima); ARCHITETTURA.md, "Testo" (atlante dei glifi, `text.cpp`) e "Tooltip e anteprima".
