@@ -20,6 +20,29 @@ aveva portato **Questo PC** nella barra laterale, **connetti e disconnetti unit�
 0000); la 0.19 la **vista a griglia** e **annulla e ripeti**. Le prove delle sezioni 000 e 00
 restano da fare. Se qualcosa non va, la 0.20 è in `build\z-f-0.20.exe`.
 
+## 00000000000000000000000000000000000000000000000000000000000. Tema chiaro, scuro e come Windows (z-f-dev, novembre 2026)
+
+Scritto in una sessione nel cloud: compilato senza avvisi nuovi con zig (incrociata da Linux),
+**non ancora compilato con MSVC né provato a schermo**. Da provare a 100% e a 175%:
+
+- **Avvio** con Windows in chiaro e in scuro, `tema` assente (Come Windows): il fondo che compare
+  prima del primo frame è già del tema giusto; nessun lampo dell'altro tema. Con `tema=chiaro` e
+  Windows in scuro (e il contrario) il lampo prima del primo frame è al massimo quello del fondo
+  della finestra (il tema scelto arriva con `impostazioni.txt`, entro i 100 ms dell'attesa).
+- **Opzioni → Aspetto → Tema**: ‹ e › passano Come Windows → Scuro → Chiaro; tutto cambia subito
+  (lista, barra laterale, schede, barre, menu, tooltip, pannelli, F12, anteprima di testo e
+  cartelle, Vai a, campo del filtro, interruttori); `impostazioni.txt` ha `tema=…`.
+- **Cambio in Windows** (Personalizzazione → Colori → modalità app) con Come Windows: [z]f segue
+  senza riavvio; con Scuro o Chiaro scelti a mano non cambia. Nel registro (`z-f-log.txt`) nessun
+  "messaggio lento" per il cambio.
+- **Cornice**: bordo e ombra della finestra di Windows nel tema; pulsanti riduci/ingrandisci/chiudi.
+- **Menu completo di Windows** (Shift+tasto destro o l'opzione) chiaro nel tema chiaro, scuro
+  nello scuro, anche dopo un cambio di tema a finestra aperta.
+- **Leggibilità nel chiaro**: testo ClearType scuro su chiaro (il glifo è fuso in modo lineare: può
+  sembrare più sottile che nelle app di Windows), testo secondario (`C_DIM`) sulle voci
+  selezionate, file nascosti (`C_FAINT`), hover su lista, barra laterale, schede, barre e menu
+  (nero trasparente), selezione, rettangolo di selezione, barra d'uso delle unità, accento.
+
 ## 0000000000000000000000000000000000000000000000000000000000. Correzioni della revisione prima della 1.0.0-beta.9 (z-f-dev, novembre 2026)
 
 Revisione e `/controllo` del ramo prima del rilascio (28/11), corretti in più sessioni.

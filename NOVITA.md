@@ -8,6 +8,13 @@ erano `0.N`. Ogni rilascio, dalla 1.0.0-beta.2, ha un tag `v<versione>` e una
 versione sono nelle sezioni di `prove\da-verificare.md`; i dettagli tecnici in
 [`ARCHITETTURA.md`](docs/ARCHITETTURA.md).
 
+## 1.0.0-beta.10 (in corso)
+
+- **Tema chiaro:** nelle opzioni, sezione Aspetto, "Tema" sceglie tra **Come Windows**
+  (predefinito: chiaro o scuro come le app di Windows, e cambia da solo quando lo si cambia in
+  Windows), **Scuro** (quello di sempre) e **Chiaro**. Cambia subito tutta la finestra, cornice
+  compresa, e il menu completo di Windows col tasto destro.
+
 ## 1.0.0-beta.9 (novembre 2026)
 
 - **Colonne a scelta:** col tasto destro sull'intestazione si scelgono le colonne da mostrare tra

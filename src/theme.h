@@ -6,44 +6,74 @@
 // e arrotonda per difetto, così i bordi cadono su pixel interi).
 
 // --- colori -----------------------------------------------------------------------------
-// Superfici, dalla più scura: barre di contorno → sfondo → barre → menu
-static const uint32_t C_INPUT      = rgba(0x14, 0x15, 0x17); // fondo delle caselle di testo
-static const uint32_t C_TABBAR     = rgba(0x17, 0x18, 0x1a); // barra schede e barra laterale
-static const uint32_t C_BG         = rgba(0x1b, 0x1c, 0x1e); // sfondo della lista
-static const uint32_t C_HEADER     = rgba(0x20, 0x21, 0x24); // intestazione delle colonne
-static const uint32_t C_BAR        = rgba(0x23, 0x24, 0x27); // barra del percorso, di stato, scheda attiva
-static const uint32_t C_MENU       = rgba(0x27, 0x28, 0x2c); // menu, tooltip, pannelli sovrapposti
-static const uint32_t C_LINE       = rgba(0x30, 0x32, 0x36); // separatori e bordi (1 px)
-static const uint32_t C_SHADOW     = rgba(0, 0, 0, 90);      // ombra dei pannelli sovrapposti
-// Stati
-static const uint32_t C_HOVER      = rgba(0x29, 0x2b, 0x2f); // sotto il mouse
-static const uint32_t C_HOVER_STRONG = rgba(0x3a, 0x3d, 0x42); // sotto il mouse, su un controllo piccolo (×)
-static const uint32_t C_HOVER_PANEL = rgba(0x33, 0x35, 0x39); // sotto il mouse nei pannelli sovrapposti: su C_MENU si vede quanto C_HOVER su C_BG (1,2:1)
-static const uint32_t C_SEL        = rgba(0x1c, 0x3d, 0x5a); // selezionato / corrente
-static const uint32_t C_SEL_HOVER  = rgba(0x23, 0x4a, 0x6b); // selezionato e sotto il mouse
-static const uint32_t C_SEL_EDGE   = rgba(0x3a, 0x8e, 0xd0); // cursore da tastiera
-static const uint32_t C_SEL_TEXT   = rgba(0x2a, 0x5f, 0x93); // selezione dentro una casella di testo
-static const uint32_t C_MARQUEE    = rgba(0x3a, 0x8e, 0xd0, 48); // fondo del rettangolo di selezione (C_SEL_EDGE trasparente)
-static const uint32_t C_SCROLL     = rgba(0x4a, 0x4d, 0x52); // barra di scorrimento, barra d'uso
-// Testo: la gerarchia si fa con il colore, non con dimensione o grassetto
-static const uint32_t C_TEXT       = rgba(0xdc, 0xdc, 0xdc); // primario
-static const uint32_t C_DIM        = rgba(0x8c, 0x8f, 0x94); // secondario (date, etichette, scorciatoie)
-static const uint32_t C_DIM_SEL    = rgba(0xb0, 0xb3, 0xb8); // secondario su una voce selezionata: C_DIM lì è 3,5:1 (2,9 sotto il mouse), questo 5,4 e 4,4
-static const uint32_t C_FAINT      = rgba(0x62, 0x65, 0x6a); // terziario, disattivato, file nascosti
-static const uint32_t C_ACCENT     = rgba(0x4a, 0xa3, 0xff); // attivo, informazione, filtro
-static const uint32_t C_ERR        = rgba(0xff, 0x6b, 0x6b); // errore, spazio quasi esaurito
-// Segnaposto delle icone (prima che arrivi l'icona vera)
-static const uint32_t C_FOLDER     = rgba(0xe8, 0xb8, 0x4a);
-static const uint32_t C_FILE       = rgba(0x8a, 0x90, 0x98);
-// Icone e immagini (texture): il colore le moltiplica, quindi il bianco le disegna come sono.
-// I file nascosti hanno l'icona al 43% di opacità.
-static const uint32_t C_ICON        = rgba(0xff, 0xff, 0xff);
-static const uint32_t C_ICON_HIDDEN = rgba(0xff, 0xff, 0xff, 110);
-// Elementi singoli
-static const uint32_t C_CLOSE      = rgba(0xc4, 0x2b, 0x1c); // pulsante chiudi della finestra sotto il mouse (il rosso di Windows)
-static const uint32_t C_ON_CLOSE   = rgba(0xff, 0xff, 0xff); // il suo simbolo
-static const uint32_t C_KNOB_ON    = rgba(0x10, 0x10, 0x10); // pallino di un interruttore acceso, sul fondo C_ACCENT
-static const uint32_t C_SEL_EDGE_PARENT = rgba(0x3a, 0x8e, 0xd0, 153); // pillola dell'unità che contiene la cartella aperta (C_SEL_EDGE al 60%)
+// Due temi, scuro e chiaro: ogni colore ha il suo valore in tutti e due, sulla stessa riga, così
+// un colore nuovo (anche quelli della sintassi dell'anteprima) nasce già con la coppia e non si
+// dimentica un tema. Il codice usa i nomi C_* come sempre: sono variabili che themeSet riempie
+// con la colonna del tema in uso (settings.cpp, sezione "tema"), sul thread UI.
+// I commenti stanno tra /* */ perché un // si mangerebbe la riga dopo (continua con \).
+// I contrasti scritti sono del tema scuro; nel chiaro si sono tenuti gli stessi rapporti.
+//
+// Superfici, nello scuro dalla più scura: barre di contorno → sfondo → barre → menu. Nel chiaro lo
+// sfondo è il più chiaro e le barre sono un po' più scure. Gli stati del mouse nel chiaro sono
+// nero trasparente: si vedono uguali su sfondo, barre e barra laterale, che lì sono più vicini.
+//   nome               scuro                              chiaro
+#define ZF_COLORS(X) \
+    X(C_INPUT,          rgba(0x14, 0x15, 0x17),            rgba(0xff, 0xff, 0xff))         /* fondo delle caselle di testo */ \
+    X(C_TABBAR,         rgba(0x17, 0x18, 0x1a),            rgba(0xeb, 0xeb, 0xeb))         /* barra schede e barra laterale */ \
+    X(C_BG,             rgba(0x1b, 0x1c, 0x1e),            rgba(0xff, 0xff, 0xff))         /* sfondo della lista */ \
+    X(C_HEADER,         rgba(0x20, 0x21, 0x24),            rgba(0xfa, 0xfa, 0xfa))         /* intestazione delle colonne */ \
+    X(C_BAR,            rgba(0x23, 0x24, 0x27),            rgba(0xf5, 0xf5, 0xf5))         /* barra del percorso, di stato, scheda attiva */ \
+    X(C_MENU,           rgba(0x27, 0x28, 0x2c),            rgba(0xf5, 0xf5, 0xf5))         /* menu, tooltip, pannelli sovrapposti */ \
+    X(C_LINE,           rgba(0x30, 0x32, 0x36),            rgba(0xdc, 0xdc, 0xdc))         /* separatori e bordi (1 px) */ \
+    X(C_SHADOW,         rgba(0, 0, 0, 90),                 rgba(0, 0, 0, 40))              /* ombra dei pannelli sovrapposti */ \
+    /* Stati */ \
+    X(C_HOVER,          rgba(0x29, 0x2b, 0x2f),            rgba(0, 0, 0, 18))              /* sotto il mouse */ \
+    X(C_HOVER_STRONG,   rgba(0x3a, 0x3d, 0x42),            rgba(0, 0, 0, 38))              /* sotto il mouse, su un controllo piccolo (×) */ \
+    X(C_HOVER_PANEL,    rgba(0x33, 0x35, 0x39),            rgba(0, 0, 0, 20))              /* sotto il mouse nei pannelli sovrapposti: su C_MENU si vede quanto C_HOVER su C_BG (1,2:1) */ \
+    X(C_SEL,            rgba(0x1c, 0x3d, 0x5a),            rgba(0xcc, 0xe4, 0xf7))         /* selezionato / corrente */ \
+    X(C_SEL_HOVER,      rgba(0x23, 0x4a, 0x6b),            rgba(0xbb, 0xdb, 0xf4))         /* selezionato e sotto il mouse */ \
+    X(C_SEL_EDGE,       rgba(0x3a, 0x8e, 0xd0),            rgba(0x00, 0x78, 0xd4))         /* cursore da tastiera */ \
+    X(C_SEL_TEXT,       rgba(0x2a, 0x5f, 0x93),            rgba(0x99, 0xc9, 0xef))         /* selezione dentro una casella di testo */ \
+    X(C_MARQUEE,        rgba(0x3a, 0x8e, 0xd0, 48),        rgba(0x00, 0x78, 0xd4, 40))     /* fondo del rettangolo di selezione (C_SEL_EDGE trasparente) */ \
+    X(C_SCROLL,         rgba(0x4a, 0x4d, 0x52),            rgba(0xb4, 0xb4, 0xb4))         /* barra di scorrimento, barra d'uso */ \
+    /* Testo: la gerarchia si fa con il colore, non con dimensione o grassetto */ \
+    X(C_TEXT,           rgba(0xdc, 0xdc, 0xdc),            rgba(0x1b, 0x1b, 0x1b))         /* primario */ \
+    X(C_DIM,            rgba(0x8c, 0x8f, 0x94),            rgba(0x5f, 0x62, 0x66))         /* secondario (date, etichette, scorciatoie) */ \
+    X(C_DIM_SEL,        rgba(0xb0, 0xb3, 0xb8),            rgba(0x45, 0x48, 0x4c))         /* secondario su una voce selezionata: C_DIM lì è 3,5:1 (2,9 sotto il mouse), questo 5,4 e 4,4 */ \
+    X(C_FAINT,          rgba(0x62, 0x65, 0x6a),            rgba(0x9a, 0x9d, 0xa1))         /* terziario, disattivato, file nascosti */ \
+    X(C_ACCENT,         rgba(0x4a, 0xa3, 0xff),            rgba(0x00, 0x5f, 0xb8))         /* attivo, informazione, filtro */ \
+    X(C_ERR,            rgba(0xff, 0x6b, 0x6b),            rgba(0xc4, 0x2b, 0x1c))         /* errore, spazio quasi esaurito */ \
+    /* Segnaposto delle icone (prima che arrivi l'icona vera) */ \
+    X(C_FOLDER,         rgba(0xe8, 0xb8, 0x4a),            rgba(0xe0, 0xa8, 0x30)) \
+    X(C_FILE,           rgba(0x8a, 0x90, 0x98),            rgba(0xa8, 0xad, 0xb4)) \
+    /* Icone e immagini (texture): il colore le moltiplica, quindi il bianco le disegna come sono. */ \
+    /* I file nascosti hanno l'icona al 43% di opacità. Uguali nei due temi */ \
+    X(C_ICON,           rgba(0xff, 0xff, 0xff),            rgba(0xff, 0xff, 0xff)) \
+    X(C_ICON_HIDDEN,    rgba(0xff, 0xff, 0xff, 110),       rgba(0xff, 0xff, 0xff, 110)) \
+    /* Elementi singoli */ \
+    X(C_CLOSE,          rgba(0xc4, 0x2b, 0x1c),            rgba(0xc4, 0x2b, 0x1c))         /* pulsante chiudi della finestra sotto il mouse (il rosso di Windows) */ \
+    X(C_ON_CLOSE,       rgba(0xff, 0xff, 0xff),            rgba(0xff, 0xff, 0xff))         /* il suo simbolo */ \
+    X(C_KNOB_ON,        rgba(0x10, 0x10, 0x10),            rgba(0xff, 0xff, 0xff))         /* pallino di un interruttore acceso, sul fondo C_ACCENT */ \
+    X(C_SEL_EDGE_PARENT, rgba(0x3a, 0x8e, 0xd0, 153),      rgba(0x00, 0x78, 0xd4, 153))    /* pillola dell'unità che contiene la cartella aperta (C_SEL_EDGE al 60%) */
+
+#define X(name, dark, light) static uint32_t name = dark;
+ZF_COLORS(X)
+#undef X
+
+// Tema scelto nelle opzioni (A.theme): come Windows (predefinito), scuro, chiaro
+enum { THEME_SYSTEM, THEME_DARK, THEME_LIGHT, THEME_COUNT };
+
+// Tema in uso: false scuro, true chiaro. Lo legge anche il thread del menu completo della shell
+// (enableDarkMenus), per questo è atomico
+static volatile LONG g_themeLight = 0;
+
+// Riempie i colori con la colonna del tema. Solo dal thread UI, che è l'unico a disegnare
+static void themeColors(bool light) {
+#define X(name, dark, lt) name = light ? lt : dark;
+    ZF_COLORS(X)
+#undef X
+    InterlockedExchange(&g_themeLight, light ? 1 : 0);
+}
 
 namespace ui {
 // --- misure (px a scala 100%) -----------------------------------------------------------
