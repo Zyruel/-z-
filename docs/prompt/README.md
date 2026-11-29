@@ -6,8 +6,9 @@
 
 | Prompt | Stato | Dopo | In parallelo con |
 | --- | --- | --- | --- |
+| [001 · Selezionare e copiare il testo nell'anteprima](001-selezione-testo-anteprima.md) | pronto | — | — |
 
-Nessun prompt. Il prossimo passo si sceglie con Zyruel da `docs/idee.md` e diventa un prompt qui.
+Il prossimo passo si sceglie con Zyruel da `docs/idee.md` e diventa un prompt qui.
 
 ## Il modello
 
