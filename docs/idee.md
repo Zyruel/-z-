@@ -47,6 +47,13 @@ toglie il filtro", "Cartella vuota · Ctrl+Shift+N per una nuova cartella".
 - **Frena:** DESIGN §1.5 ("poco testo"): chi usa [z]f ogni giorno lo sa già, e il testo in più si
   vede in ogni cartella vuota. È una scelta di Zyruel.
 
+### Alt da solo: la strada non presa (novembre 2026, revisione prima della 1.0.0-beta.10)
+
+- **Lasciare che Alt da solo entri nella modalità menu di Windows** (`SC_KEYMENU`), il
+  comportamento standard delle finestre senza barra dei menu, togliendo solo dal registro il
+  "messaggio lento 0x0105", che è tempo dell'utente. Non scelta da Zyruel il 30/11
+  (`da-sistemare.md`): Alt non passa più a `DefWindowProc`, come F10.
+
 ## Finestre
 
 ### Tutte le finestre in un solo processo, con i profili (novembre 2026, dopo la 1.0.0-beta.5)
@@ -195,6 +202,13 @@ ricavate dalle cartelle recenti, con lo spazio libero. Windows non tiene un elen
 - **Frena:** una voce che compare da sola va anche tolta (cestino come i preferiti, o una voce di
   menu), e si mescola con i percorsi di rete veri. Forse basta creare un percorso di rete.
 
+### Dopo "Ricollega…": la strada non presa (novembre 2026, revisione prima della 1.0.0-beta.10)
+
+- **Aprire sempre la voce ricollegata**, anche se intanto la scheda è andata altrove, scrivendo
+  in DESIGN §7 che "Ricollega…" è un'eccezione a "l'esito di un lavoro non porta via da dove si è
+  andati". Non scelta da Zyruel il 30/11 (`da-sistemare.md`, n. 41): si apre solo se la scheda è
+  ferma dov'era.
+
 ## Modo di lavorare
 
 Le opzioni non scelte delle decisioni in `decisioni.md`.
@@ -202,7 +216,11 @@ Le opzioni non scelte delle decisioni in `decisioni.md`.
 - **Tenere in `CLAUDE.md` lingua, commit e regole di git** anche se li porta la base, oppure non
   togliere niente (alternative a D-001). Non scelte da Zyruel: una regola sta in un posto solo,
   e [z]f si lavora dal PC, dove ci sono base e guardia.
-- **I dati di `/zw:bilancio` in `build/bilanci/`** con `--out build/bilanci` (alternativa a D-002).
+- **I dati di `/zw:review` (allora `/zw:bilancio`) in `build/bilanci/`** con `--out build/bilanci` (alternativa a D-002).
   Non scelta: un'opzione da ricordare a ogni bilancio, e una cartella diversa dagli altri progetti.
 - **Restare con "Prossimi passi" in `CLAUDE.md`** senza la coda (alternativa a D-003). Non scelta:
   le skill di coda della base in [z]f non avrebbero su cosa lavorare.
+- **Una D-004 per i nomi nuovi delle skill del plugin**, lasciando D-001–D-003 come erano
+  (30/11, n. 34 della revisione prima della 1.0.0-beta.10). Non scelta: Zyruel ha preferito
+  correggere i nomi in posto, con una nota in fondo a D-003. Motivo proposto da Claude, da
+  confermare: è un cambio di nomi, non di scelte.

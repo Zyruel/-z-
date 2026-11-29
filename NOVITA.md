@@ -23,8 +23,9 @@ versione sono nelle sezioni di `prove\da-verificare.md`; i dettagli tecnici in
     Windows, e lì si possono anche cambiare) o di togliere la voce (dai preferiti, disconnettere
     l'unità, eliminare il percorso di rete, che va nel Cestino). "Ricollega…" c'è anche nel menu col
     tasto destro. Nei preferiti sotto il mouse si vedono sia il cestino sia l'icona.
-- **Pannello F12:** mostra anche la memoria del processo (privata e working set, col picco) e gli
-  oggetti GDI e USER in uso, col picco.
+- **Pannello F12:** mostra anche la memoria del processo (privata e working set, col picco), gli
+  oggetti GDI e USER in uso, col picco, il tempo dell'impaginazione del Markdown e quante volte
+  l'atlante dei glifi si è riempito.
 - **Selezionare e copiare il testo nell'anteprima:** trascinando col mouse si selezionano i
   caratteri (oltre il bordo alto o basso il testo scorre), il doppio clic prende la parola, il
   triplo clic la riga, Shift+clic allunga la selezione. Con la tastiera nell'anteprima (dopo un
@@ -54,7 +55,7 @@ versione sono nelle sezioni di `prove\da-verificare.md`; i dettagli tecnici in
   allineate a sinistra, al centro o a destra come dice il file); se il pannello è stretto le
   colonne si stringono e il testo va a capo dentro le celle, e quando neanche così ci sta la
   tabella scorre di lato senza spezzare le parole: con la rotellina orizzontale, con
-  Maiusc+rotellina o con la barra che compare sotto la tabella col mouse sopra; un'ombra al bordo
+  Shift+rotellina o con la barra che compare sotto la tabella col mouse sopra; un'ombra al bordo
   dice che di lato c'è altro, e selezionando oltre il bordo la tabella scorre. Copiando da una
   tabella, tra le celle c'è una tabulazione: incollata in un foglio di calcolo, ogni cella va
   nella sua. L'intestazione
@@ -63,12 +64,10 @@ versione sono nelle sezioni di `prove\da-verificare.md`; i dettagli tecnici in
   copia il testo che si vede, senza i segni: le righe di un paragrafo unite, un a capo tra i
   blocchi, come da un browser. L'interruttore è lo stesso, "Anteprima formattata", e ora la sua
   descrizione nomina anche il Markdown.
-- **Pannello F12:** anche il tempo dell'impaginazione del Markdown e quante volte l'atlante dei
-  glifi si è riempito.
 - **Meno memoria con l'anteprima di una cartella o di un Markdown:** circa 8 MB in meno di memoria
   condivisa della scheda video (da 16,4 a 8 MB) e di memoria del processo.
 - **Correzioni:**
-  - Maiusc+F10 apre il menu e il primo Esc lo chiude. Prima Windows entrava anche in una modalità
+  - Shift+F10 apre il menu e il primo Esc lo chiude. Prima Windows entrava anche in una modalità
     menu invisibile: il primo Esc chiudeva solo quella, e il menu completo di Windows poteva
     restare a schermo senza più chiudersi. F10 da solo non fa più niente;
   - il menu aperto col tasto Menu comincia sempre dalla prima voce. Prima poteva avere evidenziata

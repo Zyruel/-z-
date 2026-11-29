@@ -74,7 +74,8 @@ sotto sono del tema scuro.
 | `C_CLOSE`, `C_ON_CLOSE` | pulsante chiudi della finestra sotto il mouse: il rosso di Windows (#C42B1C), simbolo bianco |
 | `C_KNOB_ON` | pallino di un interruttore acceso, sul fondo `C_ACCENT` |
 | `C_SEL_EDGE_PARENT` | pillola dell'unità che contiene la cartella aperta (`C_SEL_EDGE` al 60%) |
-| `C_SYN_KEY`, `C_SYN_STRING`, `C_SYN_NUMBER`, `C_SYN_LITERAL` | sintassi nell'anteprima formattata (JSON): chiave, stringa, numero, true/false/null. Tutti sopra 4,5:1 in tutti e due i temi (il più vicino al minimo: il numero nel chiaro, 4,6:1) |
+| `C_SYN_KEY`, `C_SYN_STRING`, `C_SYN_NUMBER`, `C_SYN_LITERAL` | sintassi nell'anteprima formattata: nel JSON chiave, stringa, numero, true/false/null; l'XML usa gli stessi (§7, "Pannello di anteprima"). Tutti sopra 4,5:1 in tutti e due i temi (il più vicino al minimo: il numero nel chiaro, 4,6:1) |
+| `C_CODE` | fondo del codice nel Markdown letto (in linea e a blocchi) e delle righe alterne delle tabelle |
 
 **Gerarchia del testo: si fa con il colore** (`C_TEXT` → `C_DIM` → `C_FAINT`), mai con la
 dimensione o con il grassetto.
@@ -984,7 +985,7 @@ doppione.
     Anteprima, Posizione dell'anteprima) la dice nel tooltip: l'etichetta come titolo e la riga
     "Scorciatoia" (per la dimensione del testo anche "Predefinita", Ctrl+0), come in §8;
   - sezioni: Aspetto (tema: Come Windows, Scuro, Chiaro; dimensione del testo, carattere, animazioni), Finestra (barra laterale,
-    anteprima, sua posizione, carattere dell'anteprima), Integrazione con Windows ("[z]f al posto
+    anteprima, sua posizione, carattere dell'anteprima, "Anteprima formattata"), Integrazione con Windows ("[z]f al posto
     di Explorer", "Una finestra per ogni cartella aperta da fuori", menu completo, dialoghi), File
     ("Annullamento anche dopo il riavvio", dimensione delle cartelle, "Estensioni dei file nei
     nomi"), Avvio e aggiornamenti
@@ -996,7 +997,7 @@ doppione.
     dell'aggiornamento (cliccabile, vedi "Versione e aggiornamento");
   - si chiude con Esc (prima svuota la ricerca), con la × o cliccando fuori.
 - **Interruttore:** pillola 32×16 come in Windows 11: spento è un contorno `C_DIM` con il pallino
-  `C_DIM`; acceso è pieno `C_ACCENT` con il pallino scuro. Il pallino scorre (τ come l'indicatore
+  `C_DIM`; acceso è pieno `C_ACCENT` con il pallino `C_KNOB_ON` (scuro nel tema scuro, bianco nel chiaro). Il pallino scorre (τ come l'indicatore
   della scheda). Tutta la riga è cliccabile.
 - **Selettore:** "−  13 px  +" o "‹  Segoe UI  ›": su un fondo `C_INPUT` arrotondato `R_S`
   attorno a tutto il selettore, come una casella, così si vede che il valore si cambia; pulsanti
@@ -1050,7 +1051,8 @@ doppione.
   - mouse: la voce sotto il mouse diventa attiva; clic apre, clic centrale o Ctrl+clic in una
     nuova scheda; clic fuori chiude e basta, come i menu; tooltip con il percorso completo.
 - **Icona dell'applicazione** (`src\z-f.ico`, risorsa di `src\z-f.rc`): "[z]" in `C_ACCENT` su un
-  quadrato arrotondato `C_BG`, gli stessi due colori dell'interfaccia. Forma geometrica, senza font:
+  quadrato arrotondato `C_BG`, con i valori del tema scuro (l'icona è una sola per tutti e due i
+  temi; `strumenti\icona.py` li legge da `theme.h`). Forma geometrica, senza font:
   parentesi quadre con asta e grazie dello stesso spessore, "z" minuscola centrata fra le due.
   - misure: quelle di ogni DPI comune, piccola e grande (100% 16/32, 125% 20/40, 150% 24/48, 175%
     28/56, 200% 32/64, 225% 36/72), più 256, tutte in PNG: una misura che manca Windows la

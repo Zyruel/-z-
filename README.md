@@ -139,9 +139,10 @@ Le stesse che elencano le opzioni (Ctrl+,), dove si possono anche cercare.
 | Alt+Shift+P | Sposta l'anteprima a destra o in basso |
 | Tab · clic nel pannello | Passa la tastiera alla lista o all'anteprima di una cartella |
 | Doppio clic nell'anteprima | Apre il file; una cartella in una nuova scheda in background |
-| Trascina nel testo dell'anteprima · doppio clic · triplo clic | Seleziona il testo · la parola · la riga |
-| Clic sul quadratino di un JSON o XML | Nell'anteprima: chiude (−) o riapre (+) l'oggetto, l'array o l'elemento |
-| Ctrl+C · Ctrl+A | Nel testo dell'anteprima: copia la selezione · seleziona tutto il testo |
+| Trascina nel testo dell'anteprima · doppio clic · triplo clic | Seleziona il testo · la parola · la riga (nel Markdown letto: il paragrafo) |
+| Clic sul quadratino di un JSON o XML | Chiude (−) o riapre (+) l'oggetto o l'array del JSON, l'elemento dell'XML |
+| Ctrl+C · Ctrl+A | Copia il testo selezionato · seleziona tutto il testo dell'anteprima, quando ha la tastiera |
+| Rotellina di lato · Shift+rotellina | Scorre di lato la tabella del Markdown sotto il mouse, se è più larga dell'anteprima |
 | Ctrl+Shift+2 · Ctrl+Shift+3 | Passa alla vista Dettagli · Elenco |
 | Ctrl+Shift+4 · Ctrl+Shift+5 · Ctrl+Shift+6 | Passa alle icone piccole · medie · grandi (zoom 40 · 70 · 100%) |
 | Ctrl+rotellina | Cambia lo zoom della lista: Dettagli, Elenco, Icone da 20 a 100% (sull'anteprima: la sua vista) |

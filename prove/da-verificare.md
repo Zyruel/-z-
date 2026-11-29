@@ -20,6 +20,15 @@ aveva portato **Questo PC** nella barra laterale, **connetti e disconnetti unit�
 0000); la 0.19 la **vista a griglia** e **annulla e ripeti**. Le prove delle sezioni 000 e 00
 restano da fare. Se qualcosa non va, la 0.20 è in `build\z-f-0.20.exe`.
 
+## 0000000000000000000000000000000000000000000000000000000000000000000000. Scorciatoie della revisione prima della 1.0.0-beta.10 (z-f-dev, novembre 2026)
+
+Compilate senza avvisi con MSVC (`build.bat dev`) e zig 0.17.1 il 30/11; non provate a schermo.
+In Opzioni, Scorciatoie, sezione Vista (n. 31 di `docs/da-sistemare.md`, ora tolto):
+- le descrizioni nuove (triplo clic "nel Markdown letto: il paragrafo", il quadratino del JSON o
+  XML, Ctrl+C · Ctrl+A "quando ha la tastiera", la riga nuova "Rotellina di lato · Shift+rotellina")
+  a 100% e a 175%: se sono troncate, il tooltip ha il testo intero;
+- scrivendo "rotellina" nella ricerca compare anche la riga nuova.
+
 ## 000000000000000000000000000000000000000000000000000000000000000000000. Correzioni della revisione prima della 1.0.0-beta.10 (z-f-dev, novembre 2026)
 
 Compilate senza avvisi con MSVC (`build.bat dev` e `build.bat`) e con zig 0.17.1. Provate da

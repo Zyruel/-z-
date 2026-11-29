@@ -12,9 +12,10 @@ quel codice, o tutti insieme in un momento tranquillo. Quando una voce è fatta 
   sistema (Sposta, Ripristina, Riduci a icona…) e i tasti normali non arrivano a [z]f fino a Esc.
   Nel registro un "messaggio lento 0x0105" lungo quanto la modalità (8,4 s nella prova), che è
   tempo dell'utente, non nostro. È il comportamento di Windows per le finestre senza barra dei
-  menu, e dà l'accesso da tastiera al menu di sistema (che resta anche con Alt+Spazio). Da
-  decidere con Zyruel: lasciarlo com'è e togliere dal registro quel tempo, o non passare a
-  `DefWindowProc` il rilascio di Alt da solo.
+  menu, e dà l'accesso da tastiera al menu di sistema (che resta anche con Alt+Spazio).
+  **Deciso** (Zyruel, 30/11): il rilascio di Alt da solo non passa a `DefWindowProc`, come F10; il
+  menu di sistema resta con Alt+Spazio. Motivo proposto da Claude, da confermare: i tasti dopo Alt
+  arrivano subito a [z]f. L'altra strada è in `idee.md`, "Interfaccia".
 
 - [ ] **Atlante delle miniature con lista e anteprima in Icone a misure diverse** (`thumbs.cpp`).
   I posti sono grandi quanto il riquadro più grande in uso (calano solo quando quello scende alla
@@ -33,7 +34,9 @@ quel codice, o tutti insieme in un momento tranquillo. Quando una voce è fatta 
 
 Trovati da `/code-review` e `/controllo cambiati` sul ramo `dev` (commit a1450b5), verificati sul
 codice da chi li ha trovati, non a schermo se non è scritto; "n." è il numero nel resoconto della
-revisione. Le righe sono quelle dopo le correzioni dei punti 1–9.
+revisione. Le righe sono quelle dopo le correzioni dei punti 1–9. Il 30/11 le voci rimaste sono
+divise per gruppo nei prompt 008 (anteprima, Markdown, tastiera, con "Alt da solo"), 009 (barra
+laterale e rete) e 010 (misure e tema), in `prompt/`.
 
 ### Anteprima e Markdown
 
@@ -102,27 +105,6 @@ revisione. Le righe sono quelle dopo le correzioni dei punti 1–9.
   `ShowWindow`; con `tema=scuro` e Windows in chiaro, fondo GDI e cornice sono chiari fino al primo
   frame. Dubbio, da provare a schermo.
 
-### Testi, scorciatoie e documenti
-
-- [ ] **`kShortcuts` e README** (`src/options.cpp:84–87`, n. 31): mancano la rotellina orizzontale
-  e Maiusc+rotellina sulle tabelle; "triplo clic → la riga" non dice "nel Markdown il paragrafo";
-  due descrizioni cominciano col luogo invece che col verbo (DESIGN §9).
-- [ ] **ARCHITETTURA, l'elenco delle opzioni** (n. 32): manca `anteprima_formattata`.
-- [ ] **DESIGN** (n. 33): nella tabella §2 manca `C_CODE`, e la riga `C_SYN_*` dice "(JSON)" ma vale
-  anche per l'XML; l'elenco della sezione Finestra delle opzioni non ha "Anteprima formattata"
-  (neanche in ARCHITETTURA); l'interruttore acceso ha "il pallino scuro", che nel tema chiaro è
-  bianco; l'icona usa "gli stessi due colori dell'interfaccia", ora quelli del tema scuro (dubbio).
-- [ ] **`docs/decisioni.md`: D-002 e D-003 hanno i nomi vecchi delle skill** (n. 34):
-  `/zw:bilancio`, `.claude/bilancio.json`, `/zw:prossimo`, `/zw:chiudi-sessione`; CLAUDE.md e gli
-  indici usano `/zw:review`, `.claude/review.json`, `/zw:next`, `/zw:close`. Serve una decisione
-  nuova che lo registri (di Zyruel).
-- [ ] **Commenti rimasti indietro** (n. 35): `src/theme.h:11` nomina `themeSet`, che non esiste;
-  `C_SEL_TEXT` non dice che vale anche per il testo dell'anteprima; `anteprima_formattata` e
-  `prevFormat` dicono "JSON e XML" senza il Markdown (`src/settings.cpp:24`, `src/app.h:354`); il
-  commento di `previewTextDown` dice "la riga" (nel Markdown è il paragrafo).
-- [ ] **NOVITA: due voci "Pannello F12:"** nella sezione della 1.0.0-beta.10, che è la nota della
-  Release (n. 36).
-
 ### Pulizia
 
 - [ ] **Il "togli" di una voce si decide in tre posti** (n. 37): i due menu (`menuOpenSide`,
@@ -139,18 +121,13 @@ revisione. Le righe sono quelle dopo le correzioni dei punti 1–9.
 - [ ] **`kPvDirMs` (300 ms) è una costante locale** (`src/preview.cpp:26`, n. 40) e non sta in
   `theme.h`.
 
-### Domande di comportamento, per Zyruel
+### Domande di comportamento
 
 - [ ] **Dopo "Ricollega…" riuscito si apre la voce nella scheda attiva** anche se intanto si è
   andati altrove (n. 41). DESIGN §7 dice due cose diverse: "riuscito, si apre la voce" e "l'esito
-  di un lavoro non porta via da dove si è andati".
+  di un lavoro non porta via da dove si è andati". **Deciso** (Zyruel, 30/11): si apre solo se la
+  scheda è ancora nella cartella in cui era al clic; altrimenti il glifo sparisce e un avviso
+  (`notice`) dice che la voce è ricollegata; DESIGN §7 si chiarisce insieme al codice. L'altra
+  strada è in `idee.md`, "Rete".
 - [ ] **"Percorso di rete nel Cestino" compare anche quando la shell lo ha eliminato per sempre**
   (Cestino disattivato, n. 42). Dubbio.
-
-### Processo
-
-- [ ] **`/rilascio`, passo 2, con la cartella su un ramo già unito** (`.claude/skills/rilascio`,
-  n. 43). La skill presume la cartella su `dev` e vieta i cambi di ramo. Il 29/11 era sul ramo
-  della sessione `claude/project-thread-bm5lwf`, già unito in `origin/dev` con la pull request 10;
-  Zyruel ha scelto di passarla su `dev` (`git fetch origin dev:dev`, poi `git switch dev`: albero
-  identico, nessun file cambiato). La skill va aggiornata per questo caso.

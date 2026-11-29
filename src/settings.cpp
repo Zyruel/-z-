@@ -21,7 +21,7 @@
 //   anteprima_posizione=destra  dove sta l'anteprima: destra o basso (˅ accanto a ◨, opzioni)
 //   anteprima_altezza=280  in basso, in pixel a scala 100% (trascinando il bordo; doppio clic: predefinita)
 //   anteprima_vista=dettagli  vista delle cartelle nell'anteprima: dettagli, elenco, icone 40 (come viste.txt)
-//   anteprima_formattata=1  0: i file JSON e XML nell'anteprima come testo semplice, senza colori né nodi
+//   anteprima_formattata=1  0: JSON, XML e Markdown nell'anteprima come testo semplice, senza colori né nodi
 //   carattere_anteprima=Cascadia Mono  testo nell'anteprima (se non è installato: Cascadia Mono, Consolas)
 //   annulla_dopo_riavvio=0 1: la cronologia di Ctrl+Z si salva in annulla.txt e si ritrova al riavvio
 //   menu_completo=0        1: il tasto destro apre il menu completo della shell (Shift quello di [z]f)

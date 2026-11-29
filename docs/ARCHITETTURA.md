@@ -1593,12 +1593,13 @@ sul thread; con il server spento l'errore arriva dopo 2 s, sempre sul thread.
   `colonna_data`, `colonna_creazione`, `colonna_dimensione`, `colonna_attributi`,
   `colonna_destinazione`), `estensioni`, `anteprima`,
   `anteprima_larghezza`, `anteprima_posizione` (`destra` o `basso`), `anteprima_altezza`,
-  `anteprima_vista`, `carattere_anteprima`, `annulla_dopo_riavvio`, `menu_completo`,
+  `anteprima_vista`, `carattere_anteprima`, `anteprima_formattata`, `annulla_dopo_riavvio`, `menu_completo`,
   `dimensione_cartelle`, `dialoghi`, `riapri_schede`, `finestre_separate`, `aggiornamenti`,
   `aggiornamenti_beta`, `aggiornamenti_ultimo` (e, solo in lettura, `griglia_dimensione` delle
   versioni fino alla 1.0.0-beta.5). Il pannello delle opzioni (`options.cpp`) le
   cambia con effetto immediato, per sezioni: Aspetto (tema, dimensione e carattere del testo,
-  animazioni), Finestra (barra laterale, anteprima, sua posizione e suo carattere), Integrazione
+  animazioni), Finestra (barra laterale, anteprima, sua posizione, suo carattere e anteprima
+  formattata), Integrazione
   con Windows ("[z]f al posto di Explorer", "Menu completo di Windows col tasto destro", "Dialoghi
   Apri e Salva nella cartella di [z]f"…), File ("Dimensione delle cartelle nella colonna"…), Avvio
   e aggiornamenti, l'elenco delle scorciatoie con ricerca e, per ultima, Diagnostica (barra dei

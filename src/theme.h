@@ -8,8 +8,9 @@
 // --- colori -----------------------------------------------------------------------------
 // Due temi, scuro e chiaro: ogni colore ha il suo valore in tutti e due, sulla stessa riga, così
 // un colore nuovo (anche quelli della sintassi dell'anteprima) nasce già con la coppia e non si
-// dimentica un tema. Il codice usa i nomi C_* come sempre: sono variabili che themeSet riempie
-// con la colonna del tema in uso (settings.cpp, sezione "tema"), sul thread UI.
+// dimentica un tema. Il codice usa i nomi C_* come sempre: sono variabili che themeColors (qui
+// sotto) riempie con la colonna del tema in uso, chiamata da themeApply (settings.cpp, sezione
+// "tema") sul thread UI.
 // I commenti stanno tra /* */ perché un // si mangerebbe la riga dopo (continua con \).
 // I contrasti scritti sono del tema scuro; nel chiaro si sono tenuti gli stessi rapporti.
 //
@@ -33,7 +34,7 @@
     X(C_SEL,            rgba(0x1c, 0x3d, 0x5a),            rgba(0xcc, 0xe4, 0xf7))         /* selezionato / corrente */ \
     X(C_SEL_HOVER,      rgba(0x23, 0x4a, 0x6b),            rgba(0xbb, 0xdb, 0xf4))         /* selezionato e sotto il mouse */ \
     X(C_SEL_EDGE,       rgba(0x3a, 0x8e, 0xd0),            rgba(0x00, 0x78, 0xd4))         /* cursore da tastiera */ \
-    X(C_SEL_TEXT,       rgba(0x2a, 0x5f, 0x93),            rgba(0x99, 0xc9, 0xef))         /* selezione dentro una casella di testo */ \
+    X(C_SEL_TEXT,       rgba(0x2a, 0x5f, 0x93),            rgba(0x99, 0xc9, 0xef))         /* selezione dentro una casella di testo, e nel testo dell'anteprima che ha la tastiera */ \
     X(C_MARQUEE,        rgba(0x3a, 0x8e, 0xd0, 48),        rgba(0x00, 0x78, 0xd4, 40))     /* fondo del rettangolo di selezione (C_SEL_EDGE trasparente) */ \
     X(C_SCROLL,         rgba(0x4a, 0x4d, 0x52),            rgba(0xb4, 0xb4, 0xb4))         /* barra di scorrimento, barra d'uso */ \
     /* Testo: la gerarchia si fa con il colore, non con dimensione o grassetto */ \

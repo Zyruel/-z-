@@ -2695,7 +2695,8 @@ static void mdBarMove(int x) {
 }
 
 // Clic nel testo: dà la tastiera all'anteprima e comincia una selezione (con Shift la allunga dal
-// suo inizio); subito dopo un doppio clic, nello stesso punto, prende la riga. Sulla barra di una
+// suo inizio); subito dopo un doppio clic, nello stesso punto, prende la riga (nel Markdown letto
+// il paragrafo). Sulla barra di una
 // tabella la trascina
 static bool previewTextDown(int x, int y, bool shift) {
     if (!pvTextAt(x, y)) return false;

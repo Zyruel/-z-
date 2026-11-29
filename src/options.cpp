@@ -81,10 +81,12 @@ static Shortcut kView[] = {
     { { K(M_PREVIEW_SWAP, KA | KS, 'P') }, L"Sposta l'anteprima a destra o in basso" },
     { { K(M_PANE_KEYS, 0, VK_TAB), { L"clic nel pannello", 0 } }, L"Passa la tastiera alla lista o all'anteprima di una cartella" },
     { { { L"Doppio clic nell'anteprima", 0 } }, L"Apre il file; una cartella in una nuova scheda in background" },
-    { { { L"Trascina nel testo dell'anteprima", 0 }, { L"doppio clic", 0 }, { L"triplo clic", 0 } }, L"Seleziona il testo · la parola · la riga" },
-    { { { L"Clic sul quadratino di un JSON o XML", 0 } }, L"Nell'anteprima: chiude (\x2212) o riapre (+) l'oggetto, l'array o l'elemento" },
+    { { { L"Trascina nel testo dell'anteprima", 0 }, { L"doppio clic", 0 }, { L"triplo clic", 0 } }, L"Seleziona il testo · la parola · la riga (nel Markdown letto: il paragrafo)" },
+    { { { L"Clic sul quadratino di un JSON o XML", 0 } }, L"Chiude (\x2212) o riapre (+) l'oggetto o l'array del JSON, l'elemento dell'XML" },
     // Scritti a mano in previewTextKey: valgono solo con la tastiera nel testo (altrimenti Ctrl+C copia i file)
-    { { { L"Ctrl+C", M_TEXT_COPY }, { L"Ctrl+A", M_TEXT_ALL } }, L"Nel testo dell'anteprima: copia la selezione · seleziona tutto il testo" },
+    { { { L"Ctrl+C", M_TEXT_COPY }, { L"Ctrl+A", M_TEXT_ALL } }, L"Copia il testo selezionato · seleziona tutto il testo dell'anteprima, quando ha la tastiera" },
+    // Scritti a mano in WM_MOUSEWHEEL e WM_MOUSEHWHEEL (previewHWheel)
+    { { { L"Rotellina di lato", 0 }, { L"Shift+rotellina", 0 } }, L"Scorre di lato la tabella del Markdown sotto il mouse, se è più larga dell'anteprima" },
     { { K(M_VIEW_DETAILS, KC | KS, '2'), K(M_VIEW_LIST, KC | KS, '3') }, L"Passa alla vista Dettagli · Elenco" },
     { { K(M_ICONS_S, KC | KS, '4'), K(M_ICONS_M, KC | KS, '5'), K(M_ICONS_L, KC | KS, '6') },
       L"Passa alle icone piccole · medie · grandi (zoom 40 · 70 · 100%)" },
