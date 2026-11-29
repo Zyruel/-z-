@@ -333,7 +333,10 @@ static LRESULT CALLBACK wndProcImpl(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             }
             // Destinazione di un collegamento: la manina dice che è un collegamento da seguire
             // (non durante il rettangolo o un trascinamento, quando conta il gesto in corso)
-            if (!MQ.active && !DD.armed && linkHit(c.x, c.y) >= 0) {
+            // Lo stesso sui glifi della barra laterale che al clic fanno qualcosa: il cestino di un
+            // preferito e il glifo di una voce non raggiungibile
+            bool sideGlyph = A.favPress < 0 && (favTrashAt(c.x, c.y) >= 0 || sideOffAt(c.x, c.y) >= 0);
+            if (!MQ.active && !DD.armed && (linkHit(c.x, c.y) >= 0 || sideGlyph)) {
                 SetCursor(LoadCursorW(nullptr, IDC_HAND));
                 return TRUE;
             }
@@ -621,6 +624,8 @@ static LRESULT CALLBACK wndProcImpl(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         if (sh != A.sideHover) { A.sideHover = sh; A.dirty = true; }
         int ft = favTrashAt(x, y);
         if (ft != A.favTrashHover) { A.favTrashHover = ft; A.dirty = true; }
+        int so = sideOffAt(x, y);
+        if (so != A.sideOffHover) { A.sideOffHover = so; A.dirty = true; }
         if (A.favTrashArmed >= 0 && sh != A.favTrashArmed) favDisarm(); // uscendo dalla voce la conferma si annulla
         int ch = crumbHit(x, y);
         if (ch != CB.hover) { CB.hover = ch; A.dirty = true; }
@@ -644,6 +649,7 @@ static LRESULT CALLBACK wndProcImpl(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         if (A.colHover >= 0) { A.colHover = -1; A.dirty = true; }
         if (A.colFltHead >= 0 || A.colFltGlyph >= 0) { A.colFltHead = A.colFltGlyph = -1; A.dirty = true; }
         if (A.favTrashHover >= 0) { A.favTrashHover = -1; A.dirty = true; }
+        if (A.sideOffHover >= 0) { A.sideOffHover = -1; A.dirty = true; }
         if (A.groupHover >= 0) { A.groupHover = -1; A.dirty = true; }
         if (ListPane* p = pvPane(); p && p->hover >= 0) { p->hover = -1; A.dirty = true; }
         if (PV.viewHover) { PV.viewHover = false; A.dirty = true; }
@@ -707,6 +713,9 @@ static LRESULT CALLBACK wndProcImpl(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             return 0;
         }
         if (int pe = panelEdgeAt(x, y); pe >= 0) { colDragStart(pe, x, y); return 0; } // bordo di un pannello: larghezza (altezza)
+        if (x < A.sideW) { // voce non raggiungibile: il suo glifo chiede se ricollegare o togliere
+            if (int so = sideOffAt(x, y); so >= 0) { tipHide(); menuOpenSideOff(so); return 0; }
+        }
         if (x < A.sideW && favMouseDown(x, y)) return 0; // preferito: cestino, o clic che vale al rilascio (si può trascinare)
         if (x < A.sideW) { // barra laterale
             int si = sideHit(x, y);
@@ -863,6 +872,7 @@ static LRESULT CALLBACK wndProcImpl(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         if (optionsMouseDown(x, y, true)) return 0; // nel pannello il secondo clic conta come un clic
         if (nav) { chromeExec(chId); return 0; } // doppio clic rapido su ← → ↑: due passi
         if (y < A.pathY) return 0;
+        if (x < A.sideW && sideOffAt(x, y) >= 0) return 0; // il primo clic ha aperto il menu del glifo: il secondo non lo richiude
         if (int pe = panelEdgeAt(x, y); pe >= 0) { panelEdgeReset(pe); return 0; } // bordo di un pannello: larghezza (o altezza) predefinita
         int b = colBorderAt(x, y);
         if (b >= 0) { colFit(b); return 0; } // bordo tra due colonne: adatta al contenuto

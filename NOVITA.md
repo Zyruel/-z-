@@ -8,6 +8,18 @@ erano `0.N`. Ogni rilascio, dalla 1.0.0-beta.2, ha un tag `v<versione>` e una
 versione sono nelle sezioni di `prove\da-verificare.md`; i dettagli tecnici in
 [`ARCHITETTURA.md`](docs/ARCHITETTURA.md).
 
+## Prossima versione (in preparazione)
+
+- **Unità e percorsi di rete che non si aprono, subito visibili:** nella barra laterale, al posto
+  dello spazio libero, un'unità o un percorso di rete che non si apre (server spento, credenziali
+  rifiutate) ha un'icona rossa di unità scollegata; la hanno anche i preferiti lì sopra e quelli su
+  una lettera che non c'è più (una chiavetta tolta). Il tooltip dice il perché; un clic ci riprova.
+  Aprendo una di queste voci non compare più l'avviso rosso in fondo: lo dice già la voce.
+  - L'icona si clicca: un menu propone **Ricollega…** (se servono nome utente e password li chiede
+    Windows, e lì si possono anche cambiare) o di togliere la voce (dai preferiti, disconnettere
+    l'unità, eliminare il percorso di rete, che va nel Cestino). "Ricollega…" c'è anche nel menu col
+    tasto destro. Nei preferiti sotto il mouse si vedono sia il cestino sia l'icona.
+
 ## 1.0.0-beta.9 (novembre 2026)
 
 - **Colonne a scelta:** col tasto destro sull'intestazione si scelgono le colonne da mostrare tra

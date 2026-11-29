@@ -20,6 +20,39 @@ aveva portato **Questo PC** nella barra laterale, **connetti e disconnetti unit�
 0000); la 0.19 la **vista a griglia** e **annulla e ripeti**. Le prove delle sezioni 000 e 00
 restano da fare. Se qualcosa non va, la 0.20 è in `build\z-f-0.20.exe`.
 
+## 00000000000000000000000000000000000000000000000000000000000. Voci di rete non raggiungibili nella barra laterale (z-f-dev, novembre 2026)
+
+Compilate senza avvisi (MSVC). Provato da Claude il 29/11 in z-f-dev, con due preferiti finti nei
+dati di prova (un server inesistente `\\192.0.2.1\prova` e `Q:\prova`, lettera che non c'è) e il
+percorso di rete vero di Zyruel che rifiuta l'accesso: tutte e tre le voci hanno il glifo rosso al
+posto dello spazio (la lettera subito, il server finto dopo circa 40 s); tooltip con "Stato" e
+"Clic: riprova"; clic sul percorso di rete e sul preferito sulla lettera mancante: nessun avviso in
+fondo; sotto il mouse il cestino del preferito prende il posto del glifo. Da provare:
+- [ ] a 175%: glifo allineato con il cestino e le frecce dei titoli, leggibile;
+- [ ] un'unità di rete con la lettera (Connetti unità di rete…) col server spento: glifo sulla
+      lettera e sui preferiti lì sopra; riaccendendo il server e cliccando la voce, il glifo sparisce
+      e torna lo spazio libero al giro dopo delle voci lente;
+- [ ] una chiavetta tolta con un preferito sopra: il glifo compare appena Windows toglie la
+      lettera, e sparisce rimettendola;
+- [ ] "Vai a" o la barra del percorso verso una cartella sul server spento con la barra laterale
+      nascosta: l'avviso c'è ("Rete non raggiungibile" o "Il server non accetta le credenziali").
+
+Il glifo cliccabile (stessa sessione, 29/11). Provato da Claude: nei preferiti sotto il mouse il
+glifo sta a sinistra del cestino, tutti e due visibili; sul glifo fondo, tooltip "Ricollega o
+togli" (sul preferito della lettera che non c'è, "Togli dai preferiti") e cursore a manina (letto
+da Windows: è quello di `IDC_HAND`); il clic apre il menu sotto il glifo con "Ricollega…" e "Togli
+dai preferiti"; "Ricollega…" sul server finto: l'anello, poi l'avviso rosso; tasto destro sul
+percorso di rete: "Ricollega…" ed "Elimina percorso di rete". Da provare:
+- [ ] "Ricollega…" sul percorso di rete che rifiuta le credenziali: compare la finestra di Windows
+      per nome utente e password, davanti a [z]f; con le credenziali giuste si apre e il glifo
+      sparisce; annullando, nessun avviso e il glifo resta;
+- [ ] "Ricollega…" su un'unità di rete con la lettera e il server riacceso: la lettera torna (se
+      Windows rifiuta la lettera, la sola condivisione: la lettera poi funziona?);
+- [ ] "Elimina percorso di rete" su un percorso di prova (non su uno vero): sparisce dalla barra con
+      l'avviso, e Ctrl+Z lo rimette (alla rilettura della barra, tornando su [z]f);
+- [ ] doppio clic sul glifo: il menu resta aperto;
+- [ ] "Disconnetti" dal glifo di un'unità di rete scollegata: la lettera sparisce.
+
 ## 0000000000000000000000000000000000000000000000000000000000. Correzioni della revisione prima della 1.0.0-beta.9 (z-f-dev, novembre 2026)
 
 Revisione e `/controllo` del ramo prima del rilascio (28/11), corretti in più sessioni.

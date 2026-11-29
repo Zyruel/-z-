@@ -742,6 +742,35 @@ tolto 2.842 voci su 10.266 in 0,6 ms, con il lock tenuto al massimo 0,17 ms per 
     fanno uno alla fine. Intanto queste voci hanno il nome generico o i valori della lettura
     precedente; una lettura che fallisce (disco tolto, server spento) li azzera, come un'unità
     vuota. I nomi dei preferiti cambiati si salvano una volta, a fine giro.
+- **Voci non raggiungibili** (`SideItem::offErr`, `sideOff`, `sideNetResult`): l'errore di
+  Windows dell'ultima lettura di una voce di rete. Lo scrivono `volumeRead` (una radice di rete che
+  non si legge, per qualunque motivo) e, per i preferiti di rete, `sideSlowThread` con un
+  `GetFileAttributesW` prima del nome dalla shell, solo per gli errori di `netBlocked` (rete che
+  non risponde, credenziali rifiutate): una cartella sparita o un accesso negato non dicono niente
+  della condivisione. Un preferito su un'unità trovata non raggiungibile nello stesso giro non
+  aspetta di nuovo la rete. Lo scrive anche ogni navigazione (`onListing` → `sideNetResult`):
+  fallita con `netBlocked`, segna le voci che contengono la cartella; riuscita, le rimette a posto;
+  se una voce visibile ora lo mostra, l'avviso non serve. `sideOff` (solo memoria, a ogni frame)
+  aggiunge i preferiti su una voce non raggiungibile o su una lettera che non c'è
+  (`ERROR_DEV_NOT_EXIST`). Nessuna lettura in più sul thread UI. Provato (29/11): un percorso di
+  rete con il server che risponde e rifiuta l'accesso dà 1326 (`ERROR_LOGON_FAILURE`) in circa 2 s,
+  non un errore di rete; lo stesso percorso da PowerShell dava 3 (`ERROR_PATH_NOT_FOUND`).
+  Misurato (29/11, F12 "barra laterale: rete e ottiche"): con un preferito su un server che non
+  esiste e un percorso di rete che rifiuta l'accesso il giro dura 21 040 ms, quasi tutti
+  dell'attesa di Windows sul server che non c'è, che c'era già prima (la chiedeva il nome dalla
+  shell, che ora per una voce non raggiungibile si salta). Su una condivisione raggiungibile il
+  `GetFileAttributesW` in più per preferito non è misurato (nessuna sul PC di prova).
+- **Ricollegare** (il glifo o il menu della voce, `sideReconnect` → `netThread`, `NET_RECONNECT`):
+  `WNetAddConnection3W` con `CONNECT_INTERACTIVE`, così se le credenziali mancano o sono sbagliate
+  Windows le chiede con la sua finestra (documentazione Microsoft, `WNetAddConnection3W`); con
+  `CONNECT_PROMPT` le offre anche se ne ha di salvate, solo quando l'errore era di credenziali (per un
+  server spento sarebbe una finestra inutile). La condivisione viene da `sideNetTarget`: quella
+  dell'unità (`SideItem::unc`, con la lettera) o del percorso (`volumeOf`). Per una lettera prima
+  si ricollega la lettera; se Windows la dà per già assegnata, la sola condivisione (da verificare
+  su un'unità vera). `WNetRestoreSingleConnectionW`, che Explorer usa, non ha una pagina nella
+  documentazione: non si usa. Riuscito: `sideLoad` e si apre la voce. "Elimina percorso di rete"
+  manda nel Cestino la sua cartella in Network Shortcuts (`netPlacesDir`) con `recyclePaths`, quindi
+  si annulla con Ctrl+Z; alla fine del lavoro `onFileJob` rilegge la barra.
 - **Quando si rilegge:** quando si collega o scollega un'unità e quando si torna su [z]f (al
   massimo ogni `SIDE_RELOAD`, 5 s). Un'unità ottica si rilegge solo all'avvio e a
   `WM_DEVICECHANGE` (disco inserito o tolto).
