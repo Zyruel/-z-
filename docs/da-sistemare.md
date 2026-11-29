@@ -5,27 +5,16 @@ quel codice, o tutti insieme in un momento tranquillo. Quando una voce è fatta 
 (la storia resta in git). Le idee nuove sono in `idee.md`, le prove a mano in
 `prove\da-verificare.md`, i debiti tecnici più grandi in `CLAUDE.md`.
 
-- [ ] **Menu completo di Windows aperto da tastiera che non si chiude** (`shell.cpp`, visto il
-  29/11 in z-f-dev durante le prove della fase 0). Dopo una quindicina di aperture con Maiusc+F10
-  e chiusure con Esc, mandate dal controllo dello schermo, l'ultimo menu è rimasto a schermo: Esc
-  e un clic sulla barra laterale non lo chiudevano, le frecce si muovevano nel menu. Il thread
-  dell'interfaccia rispondeva, ma `taskkill` senza `/F` non ha chiuso la finestra (WM_CLOSE dentro
-  il ciclo modale del menu?). Nel registro ogni menu aperto da tastiera è un "messaggio lento
-  0x0105" lungo quanto è rimasto aperto: il ciclo modale gira dentro WM_SYSKEYUP. Da riprovare a
-  mano; se si ripete, catturare le pile con `prove\uscita-prova.cpp`. Succede anche col menu
-  nostro: il 29/11 Maiusc+F10 sul testo dell'anteprima ha dato un "messaggio lento 0x0105" di
-  1 068 ms, fino all'Esc. Deduzione (da verificare): il rilascio di F10 arriva a `DefWindowProc`,
-  che entra nella modalità menu della finestra (`SC_KEYMENU`) e ci resta fino a Esc; se è così,
-  basta non passare a `DefWindowProc` il WM_SYSKEYUP di F10 quando ha già aperto un menu.
-- [ ] **Compilazione incrociata da Linux** (skill `/prova`). Con zig 0.14 e 0.17 da `pip install
-  ziglang` non compila: le intestazioni mingw non dichiarano `IWICBitmapSourceTransform`
-  (`preview.cpp`, la decodifica JPEG ridotta), e escono avvisi che con zig sul PC non escono
-  (`-Wcast-function-type-mismatch` su `GetProcAddress`, `-Wmissing-field-initializers`,
-  `float s` inutilizzato in `render.cpp`). Da decidere: fissare nella skill la versione di zig che
-  va, o dichiarare l'interfaccia in `base.h` quando manca (novembre 2026). Il 29/11 lo stesso
-  errore anche sul PC, con zig 0.17.1 da `winget install zig.zig` e `build_zig.bat`: oggi nessuna
-  build con zig compila, quindi "zero avvisi con zig" non si può verificare. Nessun altro avviso
-  in quella prova.
+- [ ] **Alt da solo entra nella modalità menu invisibile** (`input.cpp`, provato il 29/11 in
+  z-f-dev). Come F10 prima della correzione (vedi `ARCHITETTURA.md`, "Menu e comandi della
+  shell"), il rilascio di Alt arriva a `DefWindowProc`, che entra nella modalità menu
+  (`SC_KEYMENU`) di una barra dei menu che non c'è: non si vede niente, Freccia giù apre il menu di
+  sistema (Sposta, Ripristina, Riduci a icona…) e i tasti normali non arrivano a [z]f fino a Esc.
+  Nel registro un "messaggio lento 0x0105" lungo quanto la modalità (8,4 s nella prova), che è
+  tempo dell'utente, non nostro. È il comportamento di Windows per le finestre senza barra dei
+  menu, e dà l'accesso da tastiera al menu di sistema (che resta anche con Alt+Spazio). Da
+  decidere con Zyruel: lasciarlo com'è e togliere dal registro quel tempo, o non passare a
+  `DefWindowProc` il rilascio di Alt da solo.
 
 - [ ] **Atlante delle miniature con lista e anteprima in Icone a misure diverse** (`thumbs.cpp`).
   I posti sono grandi quanto il riquadro più grande in uso (calano solo quando quello scende alla
@@ -39,9 +28,3 @@ quel codice, o tutti insieme in un momento tranquillo. Quando una voce è fatta 
   lista in Icone a 20% con circa 220 miniature visibili e anteprima in Icone grandi, tutte piene
   anche scorrendo. A 175% resta da provare (`prove\da-verificare.md`): lì i posti sono 81, ma
   anche le miniature visibili sono circa un terzo.
-
-- [ ] **Dialoghi Apri e Salva con z-f-dev e [z]f aperti insieme** (`filedlg.cpp`). Dal 28/11 la
-  build di prova ha un suo nome (`ZF_ID`), quindi anche la sua "ultima finestra di [z]f" per i
-  dialoghi: se entrambe hanno l'opzione accesa (z-f-dev la ha di base, con le impostazioni
-  predefinite), un dialogo può ricevere due salti verso cartelle diverse. Prima saltavano tutte e
-  due verso la stessa. Da decidere se la build di prova deve partire con `dialoghi=0`.

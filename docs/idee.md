@@ -86,6 +86,70 @@ caso.
   davvero nuovi), e due percorsi visibili insieme possono confondere su quale cartella agiscono
   Incolla e Nuova cartella.
 
+### JSON formattato: le strade non prese (novembre 2026, prompt 002 della 1.0.0-beta.10)
+
+Il JSON nell'anteprima ha colori e nodi richiudibili (DESIGN.md, "testo formattato"). Restano qui
+le opzioni che Zyruel non ha scelto e una proposta fuori dal compito:
+
+- **Scartate da Zyruel il 29/11/2026:** le frecce ˅/› dei gruppi al posto del quadratino con + e
+  −; il clic su tutta la riga del nodo (toglierebbe la selezione del testo su quella riga);
+  ricordare i nodi chiusi di un file finché [z]f è aperto (oggi tornando su un file si riapre
+  tutto); una tavolozza più sobria, con le chiavi in `C_TEXT`.
+- **Proposta, non chiesta a Zyruel: riformattare un JSON minimizzato** (su più righe, rientrato),
+  così si legge e ha i nodi. Costo: il testo mostrato non sarebbe più quello del file, quindi
+  servirebbe un secondo testo con la mappa degli offset per la selezione e la copia (che oggi
+  copia esattamente il file), più memoria (fino a circa il doppio dei 256 KB) e tempo sul thread;
+  e un modo di dire che il testo è riformattato (la banda in fondo).
+
+### XML formattato: le strade non prese (novembre 2026, prompt 003 della 1.0.0-beta.10)
+
+L'XML nell'anteprima ha i colori e i nodi del JSON (DESIGN.md, "testo formattato"). Restano qui
+le opzioni che Zyruel non ha scelto il 29/11/2026 e due proposte fuori dal compito:
+
+- **Scartate da Zyruel:** come estensioni XML, solo le otto già lette come testo più `.xaml`; o
+  in più ogni testo che comincia con `<?xml` (`.gpx`, `.kml`, `.rss`…), che avrebbe cambiato la
+  regola "decide l'estensione"; colori più calmi, col nome del tag in `C_SYN_KEY` e gli attributi
+  in `C_TEXT`; "… N elementi" al posto di "… N voci" (un elemento con solo testo direbbe "0
+  elementi").
+- **Proposta, non chiesta a Zyruel: un elemento che si chiude da solo su più righe come nodo**
+  (`<path d="…" … />` degli SVG, `<PackageReference … />` con gli attributi a capo). Oggi non lo
+  è, perché non ha figli: "… 0 voci" non direbbe niente. Si potrebbe chiudere su
+  `<path … />` contando gli attributi; costo piccolo nel tokenizer, ma un testo nuovo da decidere.
+- **Proposta, non chiesta a Zyruel: HTML** (fuori dal compito del 003). Il tokenizer dell'XML
+  lo colora già quasi tutto, ma i nodi sarebbero sbagliati: gli elementi senza chiusura (`<br>`,
+  `<img>`, `<p>` e `<li>` lasciati aperti) resterebbero sulla pila. Servirebbe la tabella degli
+  elementi vuoti e le chiusure implicite, e `<script>`/`<style>` come testo.
+
+### Markdown letto: le strade non prese (novembre 2026, prompt 004 della 1.0.0-beta.10)
+
+Il Markdown nell'anteprima si legge formattato (DESIGN.md, "Markdown letto"). Restano qui le
+opzioni che Zyruel non ha scelto il 29/11/2026 e le proposte rimandate:
+
+- **Scartate da Zyruel:** il sorgente colorato come negli editor (monospazio, segni visibili in
+  `C_DIM`, titoli richiudibili come i nodi del JSON; una sessione sola); il Markdown letto con i
+  titoli alla misura del testo (righe alte uguali, due sessioni); titoli come la pagina di GitHub
+  (livello 1 a 2×, livello 2 a 1,5×, con una linea sotto); Ctrl+C che copia il Markdown del file
+  con i segni (costo quasi nullo, ma incollando compaiono segni che non si vedevano).
+- **Triplo clic, scartate da Zyruel il 29/11/2026 (prompt 006):** il blocco intero (un blocco
+  di codice o una tabella interi con un clic) e la riga a schermo (in un paragrafo lungo ne prende
+  un pezzo, diversa dal testo semplice che prende la riga del file). Tutte e tre costavano uguale;
+  Zyruel ha scelto gli a capo veri perché coerenti col testo semplice e uguali ai browser.
+- **Tabelle, scartate da Zyruel il 29/11/2026:** come aspetto, solo linee orizzontali (sotto
+  l'intestazione e tra le righe, niente verticali né righe alterne, come la vista Dettagli:
+  consigliata da Claude) o solo la linea sotto l'intestazione; per una tabella più larga del
+  pannello, solo le celle a capo senza scorrere (consigliata da Claude prima di sapere che GitHub
+  fa le due cose), ogni riga su una riga sola che scorre sempre di lato, o la tabella tagliata al
+  bordo.
+- **Tabella che scorre di lato, scartate da Zyruel il 29/11/2026 (prompt 007):** la barra sotto la
+  tabella sempre visibile (consigliata da Claude: come GitHub su Windows, e dice da sola che c'è
+  altro) e spessa come quella di Elenco (striscia `SCROLL_W`, cursore spesso 6: consigliata da
+  Claude, più facile da prendere); nessun segno al bordo, come GitHub (consigliato da Claude). Scelte
+  invece: barra solo col mouse sopra, sottile `EDGE`, ombra al bordo. Presa la consigliata: la
+  selezione trascinata oltre il bordo che fa scorrere la tabella (scartato: si ferma al bordo).
+- **Rimandate, da proporre con il costo:** le immagini; il clic su un link e il tooltip con l'indirizzo; le voci da
+  spuntare (`- [ ]`) con un quadratino; i colori della sintassi nei blocchi di codice con la
+  lingua (` ```json `); i titoli richiudibili.
+
 ## Archivi
 
 ### Modificare gli zip (novembre 2026, dopo la 0.26)

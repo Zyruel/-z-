@@ -42,10 +42,14 @@ può (con il controllo dello schermo); altrimenti gli si chiede uno screenshot. 
 - **Compilazione incrociata da Linux** (sessione cloud), equivalente:
   ```
   python3 -m ziglang c++ -target x86_64-windows-gnu -O2 -std=c++17 -municode -Wall -Wextra \
-    -Wno-unused-parameter -Wno-date-time -DUNICODE -D_UNICODE -DZF_DEV src/z-f.cpp src/z-f.rc -o build/z-f-dev.exe \
+    -Wno-unused-parameter -Wno-missing-field-initializers -Wno-date-time -DUNICODE -D_UNICODE -DZF_DEV \
+    src/z-f.cpp src/z-f.rc -o build/z-f-dev.exe \
     -Wl,--subsystem,windows -luser32 -lgdi32 -ld3d11 -lshell32 -lole32 -luuid -ladvapi32 -lwinhttp -lbcrypt
   ```
-  Anche qui: zero avvisi. `ZF_DEV` (anche in `build_zig.bat`): la build di prova non si aggiorna
+  Anche qui: zero avvisi. `-Wno-missing-field-initializers` perché il codice inizializza le
+  strutture solo in parte apposta (`{ L"Shift+F10", M_MORE }` in `kShortcuts`, 83 avvisi senza; MSVC
+  non li dà). Provato il 29/11 sul PC con zig 0.17.1 e questi flag: zero avvisi; da Linux non
+  ancora. `ZF_DEV` (anche in `build_zig.bat`): la build di prova non si aggiorna
   da sola. `src/z-f.rc` (l'icona) lo compila zig stesso, dalla 0.12; MSVC con `rc` in `build.bat`.
 - **Percorsi con `[z]f`:** PowerShell non gestisce le parentesi quadre nei percorsi (Copy-Item,
   Get-FileHash): per copiare e verificare gli exe si usa Bash (`cp`, `sha1sum`). Dalla shell Bash
@@ -69,7 +73,13 @@ può (con il controllo dello schermo); altrimenti gli si chiede uno screenshot. 
   finestra esistente ed esce. Quindi:
   - per una finestra di prova separata: `prove\dev.bat [cartella]`, che avvia `build\z-f-dev.exe`
     con `--new-window`; da Bash `cmd //c '.\prove\dev.bat <cartella>'`;
-  - qualsiasi opzione `--` apre una finestra separata.
+  - qualsiasi opzione `--` apre una finestra separata;
+  - con un file già selezionato (e nell'anteprima): da Bash
+    `build/z-f-dev.exe --new-window "/select,<percorso>" &`. Con `prove\dev.bat` le virgolette di
+    `/select` non arrivano e si apre la cartella utente (prompt 006). Il percorso si fa intero con
+    `W=$(cygpath -w "<cartella>/<file>")`: `"$W\\$f"` arriva come `…\prova$f`, e si apre la
+    cartella sopra con la cartella di prova selezionata (29/11, due tentativi a vuoto). Le righe di
+    comando si controllano con `Get-CimInstance Win32_Process` (`CommandLine`).
 - **I dati della build di prova** stanno in `%APPDATA%\z-f-dev` (`ZF_ID` in `base.h`), non in
   quelli veri di Zyruel in `%APPDATA%\z-f`. L'`%APPDATA%` delle finestre avviate da Claude **non**
   è virtualizzata: fino al 28/11 le prove scrivevano nelle impostazioni, nei preferiti, nei
@@ -99,11 +109,15 @@ può (con il controllo dello schermo); altrimenti gli si chiede uno screenshot. 
   fin.", l'icona della finestra con la misura grande nel codice; la finestra si chiude dopo la
   prima icona; predefiniti 10 volte e `build\z-f-dev.exe`). Ogni
   avvio porta una finestra in primo piano: **solo a PC libero**;
-- `rotella.py <pid> <scatti> [ctrl|semplice] [x y]`: rotellina e Ctrl+rotellina mandate alla
-  finestra di quel PID (`WM_MOUSEWHEEL`, senza toccare mouse e tastiera), nel punto x y della
-  finestra o al centro. Lo strumento dello schermo non tiene Ctrl con la rotellina: lo zoom
-  della lista si prova da qui (`python -I prove/rotella.py <pid> 1`), poi si guarda con uno
-  screenshot;
+- `rotella.py <pid> <scatti> [ctrl|maiusc|semplice] [x y]`: rotellina, Ctrl+rotellina e
+  Maiusc+rotellina mandate alla finestra di quel PID (`WM_MOUSEWHEEL`, senza toccare mouse e
+  tastiera), nel punto x y della finestra (pixel veri dall'angolo dell'area interna: la x dello
+  screenshot per il suo fattore di scala, meno l'origine data da `ClientToScreen`) o al centro.
+  Lo strumento dello schermo non tiene Ctrl né Maiusc con la rotellina (prompt 007: Maiusc+su ha
+  fatto scorrere in verticale): lo zoom della lista e lo scorrimento di lato delle tabelle del
+  Markdown si provano da qui (`python -I prove/rotella.py <pid> 1`), poi si guarda con uno
+  screenshot. La rotellina orizzontale invece la manda lo strumento (`scroll` a destra o a
+  sinistra);
 - `predefinito.bat`: [z]f al posto di Explorer (apre cartelle come un altro programma e simula
   Win+E); `ripristina-explorer.bat` è l'emergenza che rimette Explorer;
 - `hw.bat`, `warp.bat`, `ibrido.bat`: GPU (WinSxS con `--gpu=hw`, `--gpu=warp`, ibrido);
@@ -113,7 +127,12 @@ può (con il controllo dello schermo); altrimenti gli si chiede uno screenshot. 
   l'aggiornamento con `--aggiorna-da=http://127.0.0.1:8766` su una **copia** dell'exe in una
   cartella di prova (l'exe viene sostituito);
 - cartelle di prova con file finti: `griglia-prova.py` (griglia e miniature),
-  `anteprima-prova.py` (anteprima);
+  `anteprima-prova.py` (anteprima), `formattata-prova.py` (anteprima formattata: JSON, XML e
+  Markdown, piccoli e grandi, sbagliati e tagliati a 256 KB). Senza schermo, `formattata-tokenizer.py`
+  copia i tokenizer veri di `preview.cpp` in un programma a parte che dice classi, nodi e tempo
+  di un file, e con `--righe` il Markdown com'è letto (i passi in cima allo script). Gli spazi
+  a fine riga nei file finti si scrivono `\x20`: lo strumento Edit li toglie (nel 004 i "due
+  spazi che vanno a capo" erano spariti);
 - misure e confronti a parte, senza interfaccia: `zip-prova.cpp`, `collegamenti-prova.cpp`,
   `dialoghi-prova.cpp`, `shell-verbi.cpp`, `vai-a-misura.cpp`, `costi-frame.cpp`,
   `ime-avvio.cpp`, `icona-grande-prova.cpp`, `icona-misure.cpp` (l'icona di [z]f a ogni misura
@@ -142,7 +161,9 @@ può (con il controllo dello schermo); altrimenti gli si chiede uno screenshot. 
     separata.
 - **Non scrivere nel registro** al posto di Zyruel: l'interruttore "[z]f al posto di
   Explorer" lo usa lui (anche questo lo ferma `.claude/hooks/regole.sh`).
-- **Il permesso (`request_access`):** prima si avvia la finestra di prova (`prove\dev.bat`), poi
+- **Il permesso (`request_access`):** la richiesta compare solo sul PC; se Zyruel non è lì viene
+  rifiutata da sola, anche se in chat ha detto di sì (prompt 005): si chiede prima se è al PC.
+  Prima si avvia la finestra di prova (`prove\dev.bat`), poi
   si chiede, in una sola richiesta, `["z-f-dev.exe", "File Explorer"]`:
   - `"z-f-dev.exe"` o il percorso completo dell'exe. `"z-f-dev"` e `"[z]f"` non sono
     riconosciuti, e nemmeno l'exe se non è in esecuzione (39 richieste fallite nelle sessioni
@@ -165,12 +186,19 @@ può (con il controllo dello schermo); altrimenti gli si chiede uno screenshot. 
   con Windows Forms è stato negato dal classificatore).
 - **Trascinamenti nel batch:** fra `left_mouse_down` e `left_mouse_up` solo movimenti e attese,
   niente tasti (il batch viene rifiutato). Una breve `wait` prima del primo movimento evita "could
-  not be verified this soon".
+  not be verified this soon". Il mouse non esce dalla finestra di prova: sul desktop (Explorer,
+  solo clic) il movimento viene rifiutato e il batch si ferma col tasto premuto (si rilascia con
+  `left_mouse_up`). Per far scorrere oltre il bordo basso si ingrandisce la finestra e si va sulla
+  banda in fondo (prompt 006).
 - **Prove col mouse nella lista:** si fanno in una cartella di prova con file finti, mai in
   cartelle vere. Il trascinamento dei file parte da icona e nome di una voce selezionata, e in
   una cartella con nomi lunghi il nome occupa tutta la colonna: un punto che sembra vuoto può
   avviare uno spostamento vero (è successo in WinSxS, annullato). **Prima di premere, uno zoom
   sul punto.**
+- **Le coordinate si leggono dallo screenshot intero, non dallo zoom:** l'immagine dello zoom non
+  dice la sua scala, e una x stimata da lì sbaglia di qualche pixel (prompt 007: un doppio clic su
+  "10" è caduto sullo spazio prima). Lo zoom serve a guardare, poi il punto si prende sullo
+  screenshot.
 - Attenzione a dove si clicca nella barra del titolo di [z]f: a destra ci sono riduci,
   ingrandisci e chiudi.
 - Non usare `open_application` per un programma di confronto già aperto, perché ne apre una
@@ -217,6 +245,16 @@ Tutto il resto si legge e si spiega.
   1 ms. I tempi li danno la barra di stato, il pannello F12 e il registro.
 - **Avvio:** `prove\avvio.bat [volte] [exe]`, solo a PC libero; per un confronto, giri alternati
   della build di prima e di quella nuova, e si confrontano le mediane di "prova avvio: contenuto".
+- **Memoria:** nella stessa finestra la privata scende col tempo (la memoria liberata resta al
+  processo, e le misure di F12 una dopo l'altra non si confrontano): un confronto si fa su
+  finestre nuove, una per caso, con il file selezionato all'avvio e `prove\memoria.ps1` (prompt
+  006: lo stesso Markdown aperto da 87 a 80 MB nella stessa finestra).
+- **Impaginazione e primo disegno:** la prima volta comprende la rasterizzazione dei glifi; per
+  confrontare due build si legge la seconda, dopo un cambio di larghezza (prompt 006: 2,4–2,7 ms
+  la prima, 1,06 la seconda).
+- **Build di prima per un confronto:** `git worktree add --detach <scratchpad>/prima <commit>`,
+  `build.bat dev` lì, il permesso dello schermo per quell'exe (percorso completo), poi
+  `git worktree remove`.
 - Un peggioramento si discute con Zyruel prima di tenerlo.
 
 ## 8. Cosa resta

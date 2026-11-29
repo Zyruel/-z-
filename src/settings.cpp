@@ -21,6 +21,7 @@
 //   anteprima_posizione=destra  dove sta l'anteprima: destra o basso (˅ accanto a ◨, opzioni)
 //   anteprima_altezza=280  in basso, in pixel a scala 100% (trascinando il bordo; doppio clic: predefinita)
 //   anteprima_vista=dettagli  vista delle cartelle nell'anteprima: dettagli, elenco, icone 40 (come viste.txt)
+//   anteprima_formattata=1  0: i file JSON e XML nell'anteprima come testo semplice, senza colori né nodi
 //   carattere_anteprima=Cascadia Mono  testo nell'anteprima (se non è installato: Cascadia Mono, Consolas)
 //   annulla_dopo_riavvio=0 1: la cronologia di Ctrl+Z si salva in annulla.txt e si ritrova al riavvio
 //   menu_completo=0        1: il tasto destro apre il menu completo della shell (Shift quello di [z]f)
@@ -240,6 +241,7 @@ static std::string settingsText() {
     d += std::string("anteprima_posizione=") + (A.prevBottom ? "basso" : "destra") + "\r\n";
     d += "anteprima_altezza=" + std::to_string(lroundf(A.prevHeight)) + "\r\n";
     d += "anteprima_vista=" + viewText(A.prevZoom) + "\r\n";
+    d += std::string("anteprima_formattata=") + (A.prevFormat ? "1" : "0") + "\r\n";
     d += "carattere_anteprima=" + toUtf8(FM.face) + "\r\n";
     d += std::string("annulla_dopo_riavvio=") + (A.undoPersist ? "1" : "0") + "\r\n";
     d += std::string("menu_completo=") + (A.shellMenu ? "1" : "0") + "\r\n";
@@ -319,6 +321,7 @@ static bool settingsApply(const std::vector<std::wstring>& lines) {
             if (n >= (int)ui::PREVIEW_MIN && n <= 8000) A.prevWidth = (float)n;
         }
         else if (k == L"anteprima_posizione") A.prevBottom = v == L"basso";
+        else if (k == L"anteprima_formattata") A.prevFormat = v != L"0";
         else if (k == L"anteprima_altezza") {
             int n = _wtoi(v.c_str()); // il massimo lo decide la finestra (layout)
             if (n >= (int)ui::PREVIEW_HMIN && n <= 8000) A.prevHeight = (float)n;

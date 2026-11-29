@@ -36,13 +36,29 @@ static float drawPanelItem(float x, float w, float y, float ih, float pad, bool 
     return tx + iconW;
 }
 
+// Il cursore di una barra di scorrimento su un binario lungo trackLen: dove comincia (dall'inizio del
+// binario) e quanto è lungo; first, visible, n come drawPanelScroll. false se non c'è niente da scorrere.
+// Lo usa anche il mouse sulla barra di una tabella del Markdown, così si prende quello che si vede
+static bool panelThumb(float trackLen, float first, float visible, float n, float& t0, float& tl) {
+    if (visible >= n) return false;
+    tl = std::max(px(ui::THUMB_MIN), trackLen * visible / n);
+    t0 = (trackLen - tl) * first / std::max(1.0f, n - visible);
+    return true;
+}
+
 // Barra di scorrimento di un pannello sovrapposto, al bordo destro right. first, visible, n: in
 // voci per un elenco che scorre voce per voce (menu, "Vai a"), in pixel per le opzioni
 static void drawPanelScroll(float right, float trackY, float trackH, int first, int visible, int n, float k) {
-    if (visible >= n) return;
-    float th = std::max(px(ui::THUMB_MIN), trackH * visible / (float)n);
-    float ty = trackY + (trackH - th) * first / (float)std::max(1, n - visible);
-    rrect(right - px(ui::GAP_S) - px(ui::EDGE), floorf(ty), px(ui::EDGE), floorf(th), px(ui::EDGE), fadeA(C_SCROLL, k));
+    float t0, tl;
+    if (!panelThumb(trackH, (float)first, (float)visible, (float)n, t0, tl)) return;
+    rrect(right - px(ui::GAP_S) - px(ui::EDGE), floorf(trackY + t0), px(ui::EDGE), floorf(tl), px(ui::EDGE), fadeA(C_SCROLL, k));
+}
+// La stessa barra in orizzontale, GAP_S sotto la linea above, col binario da trackX largo trackW (una
+// tabella del Markdown che scorre di lato); first, visible, n in pixel
+static void drawPanelScrollH(float trackX, float trackW, float above, float first, float visible, float n, float k) {
+    float t0, tl;
+    if (!panelThumb(trackW, first, visible, n, t0, tl)) return;
+    rrect(floorf(trackX + t0), above + px(ui::GAP_S), floorf(tl), px(ui::EDGE), px(ui::EDGE), fadeA(C_SCROLL, k));
 }
 
 // Anello di punti di un lavoro in corso, centrato in (cx, cy), diametro d: SPIN_DOTS punti fermi
@@ -487,7 +503,6 @@ static void render() {
     hoverFollowList(); // la lista si è spostata sotto il mouse fermo: l'hover la segue
 
     float W = (float)G.w, H = (float)G.h;
-    float s = A.scale;
     float textOff = floorf((A.rowH - F.lineH) * 0.5f);
 
     G.ctx->OMSetRenderTargets(1, &G.rtv, nullptr);
@@ -765,6 +780,8 @@ static void render() {
                 row(L"anteprima: lettura (thread)", L"%.1f ms%s", A.prevReadMs, ex);
                 row(L"anteprima: decodifica (thread)", L"%.1f ms%s", A.prevDecodeMs, L"");
                 row(L"anteprima: texture (thread UI)", L"%.2f ms%s", A.prevTexMs, L"");
+                if (A.prevLayoutMs >= 0) row(L"anteprima: impaginazione del Markdown (UI)", L"%.2f ms%s", A.prevLayoutMs, L"");
+                row(L"atlante dei glifi: svuotato perché pieno", L"%d%s", F.fullCount, L" volte");
                 if (A.prevPaneMax > 0) row2(L"anteprima: voci di una cartella (UI, per frame)", A.prevPaneMs, A.prevPaneMax);
                 if (previewWatching() || A.prevNotifyCount || A.prevRefreshCount) { // come l'aggiornamento della lista
                     rows[nr].label = L"anteprima: aggiornamento automatico"; rows[nr].head = false;

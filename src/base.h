@@ -63,6 +63,24 @@
 #define WM_DPICHANGED 0x02E0
 #endif
 
+// Le intestazioni mingw di zig (anche la 0.17) non dichiarano IWICBitmapSourceTransform, la
+// decodifica JPEG ridotta dell'anteprima (pvImage): la dichiarazione è quella di wincodec.h del
+// Windows SDK 10.0.26100
+#if defined(__MINGW32__) && !defined(__IWICBitmapSourceTransform_INTERFACE_DEFINED__)
+#define __IWICBitmapSourceTransform_INTERFACE_DEFINED__
+MIDL_INTERFACE("3b16811b-6a43-4ec9-b713-3d5a0c13b940")
+IWICBitmapSourceTransform : public IUnknown {
+    virtual HRESULT STDMETHODCALLTYPE CopyPixels(const WICRect* prc, UINT uiWidth, UINT uiHeight, WICPixelFormatGUID* pguidDstFormat,
+                                                 WICBitmapTransformOptions dstTransform, UINT nStride, UINT cbBufferSize, BYTE* pbBuffer) = 0;
+    virtual HRESULT STDMETHODCALLTYPE GetClosestSize(UINT* puiWidth, UINT* puiHeight) = 0;
+    virtual HRESULT STDMETHODCALLTYPE GetClosestPixelFormat(WICPixelFormatGUID* pguidDstFormat) = 0;
+    virtual HRESULT STDMETHODCALLTYPE DoesSupportTransform(WICBitmapTransformOptions dstTransform, BOOL* pfIsSupported) = 0;
+};
+#ifdef __CRT_UUID_DECL
+__CRT_UUID_DECL(IWICBitmapSourceTransform, 0x3b16811b, 0x6a43, 0x4ec9, 0xb7, 0x13, 0x3d, 0x5a, 0x0c, 0x13, 0xb9, 0x40)
+#endif
+#endif
+
 // Shader precompilati da build.bat (fxc). Se mancano, si compila a runtime.
 #if defined(__has_include)
 #if __has_include("shader_vs.h") && __has_include("shader_ps.h")

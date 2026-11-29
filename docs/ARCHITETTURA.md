@@ -89,7 +89,7 @@ condivise sono in `app.h`.
 | `chrome.cpp` | cornice della finestra: barra del titolo con le schede, pulsanti (anche quelli della riga del percorso), area non client e menu di sistema (`chromeSysMenu`: `DefWindowProc` non lo apre, perché la barra del titolo per lui è area client), icona della finestra |
 | `crumbs.cpp` | percorso a segmenti cliccabili, menu delle sottocartelle |
 | `tooltip.cpp` | tooltip: contenuto, informazioni lette su un thread (anche per l'anteprima), disegno |
-| `preview.cpp` | pannello di anteprima: immagini (WIC), testo (con la selezione e la copia), cartelle come seconda lista (`ListPane`), informazioni; lettura e decodifica su un thread |
+| `preview.cpp` | pannello di anteprima: immagini (WIC), testo (con la selezione e la copia), testo formattato (JSON, XML, Markdown letto, anche lui con la selezione), cartelle come seconda lista (`ListPane`), informazioni; lettura e decodifica su un thread |
 | `thumbs.cpp` | vista a icone: miniature (cache di Windows, WIC, shell, icone) su thread, atlante sulla GPU, per la lista e l'anteprima (`ThClient`); zoom e vista per cartella (`viste.txt`) |
 | `options.cpp` | pannello delle opzioni, tabella delle scorciatoie (anche per i menu), versione |
 | `goto.cpp` | "Vai a": cartelle recenti (`recenti.txt`), ricerca fuzzy, sottocartelle lette su un thread, pannello |
@@ -189,6 +189,19 @@ condivise sono in `app.h`.
   altrimenti scala di grigi con lo stesso percorso.
 - **Icone e testo in un solo shader:** le icone stanno in un atlante BGRA letto dallo stesso
   shader del testo; le UV con x ≥ 1 indicano l'atlante delle icone.
+- **Un buffer di vertici per tutto il frame** (`gfx.cpp`): `quad` e `rrect` scrivono in coda in un
+  buffer dinamico di `MAXQ` quadrati (16 384, 2,4 MB). A inizio frame `mapVB` lo mappa con
+  `D3D11_MAP_WRITE_DISCARD`; quando la coda si svuota a metà frame (`flushQuads`: un ritaglio,
+  l'atlante dei glifi che cambia) si continua nello stesso buffer dopo i quadrati già mandati, con
+  `D3D11_MAP_WRITE_NO_OVERWRITE` e `DrawIndexed` dal vertice `base * 4`; di nuovo `DISCARD` solo
+  col buffer pieno. Con `DISCARD` a ogni svuotamento il driver dava ogni volta un buffer nuovo, con
+  la GPU ancora al lavoro sul vecchio, e ne teneva più d'uno. Misurato (29/11, RTX 5070 Ti,
+  finestre nuove di z-f-dev con la misura di partenza, `prove\memoria.ps1`): memoria GPU
+  condivisa con un Markdown letto da 16,4 a 8,0 MB, con l'anteprima di una cartella da 16,4 a
+  7,9, col testo semplice 7,9 prima e dopo; memoria privata da 85,4 a 76,6 MB e da 83,9 a 75,5.
+  Il frame non costa di più: Markdown da 252 KB fatto scorrere a finestra ingrandita con F12
+  aperto, preparazione 0,36 ms (peggiore 0,42) prima e 0,33 (0,43) dopo, lavoro della GPU 0,06 e
+  0,04 ms. Con WARP il disegno è lo stesso.
 - **Tema** (`theme.h`, `settings.cpp`): i colori sono una tabella sola, `ZF_COLORS`, con il
   valore scuro e quello chiaro di ogni colore sulla stessa riga; i nomi `C_*` sono variabili che
   `themeColors` riempie con la colonna del tema in uso. `themeApply` sceglie: `tema=scuro` o
@@ -619,10 +632,13 @@ Mostra la voce sotto il cursore e la segue mentre ci si muove con le frecce.
     con le tabulazioni già in spazi.
   - *Selezione:* due offset in `PvRes::text` (`PV.selAnchor`, `PV.selCaret`). `pvEachRow` è il giro
     delle righe visive da `PV.top`/`PV.topSub`, lo stesso per `drawPvText` (fondo della selezione
-    sotto ogni riga, poi il testo) e per `pvTextHit` (dal punto all'offset, a metà carattere).
+    sotto ogni riga, poi il testo) e per `pvTextHit` (dal punto all'offset, a metà carattere; per
+    il doppio clic, con `under`, il carattere sotto il mouse: col confine più vicino, sulla metà
+    destra dell'ultima lettera di una parola si prendevano gli spazi dopo).
     Trascinando oltre il bordo alto o basso scorre col timer 20 (`pvSelTick`, ogni `DRAG_TICK`,
-    con la velocità del rettangolo della lista: `DRAG_SCROLL` righe per passo, fino a
-    `MARQUEE_SCROLL_MAX` volte più il mouse è lontano): niente frame continui mentre il mouse sta
+    con la velocità del rettangolo della lista, `dragScrollRows` in `app.cpp`: `DRAG_SCROLL` righe
+    per passo, fino a `MARQUEE_SCROLL_MAX` volte più il mouse è lontano; le righe intere da
+    `pvDragSteps`): niente frame continui mentre il mouse sta
     fermo dentro il testo. Doppio clic `pvSelectWord`, triplo clic (un clic entro il tempo del
     doppio clic, nello stesso punto) `pvSelectLine`, la riga del file col suo a capo. Ctrl+C manda
     la parte selezionata a `clipSetText` (sul suo thread): `previewTextCopy`, come "Seleziona
@@ -631,7 +647,8 @@ Mostra la voce sotto il cursore e la segue mentre ci si muove con le frecce.
     `kShortcuts`); Ctrl+A ed Esc in `previewTextKey`,
     chiamato da `onKey` prima delle scorciatoie quando `PV.keys` e un testo è disegnato
     (`PV.textShown`). Un'altra voce toglie selezione e tastiera; lo stesso testo riletto le tiene
-    (offset limitati alla lunghezza nuova).
+    (offset limitati alla lunghezza nuova). Il Markdown letto ha la sua strada per il punto, la
+    parola, il paragrafo e la copia (sotto, "Markdown, selezione").
   - *Misurato* (1.0.0-beta.10, F12, RTX 5070 Ti, 2560×1392 a 175%, anteprima larga metà
     finestra; build di prima e di dopo sugli stessi file): decodifica di 256 KB a righe corte
     (UTF-8, con lettere accentate) da 0,7 a 0,4 ms, di 256 KB di un JS minimizzato su una riga da
@@ -640,6 +657,211 @@ Mostra la voce sotto il cursore e la segue mentre ci si muove con le frecce.
     0,43 ms (peggiore 0,60). Memoria privata con lo stesso file a schermo 85,7 MB prima, 84,6–85,6
     dopo (la selezione sono due interi); oggetti GDI 65 in tutte e due. Ctrl+A e Ctrl+C sul
     minimizzato: 262 144 caratteri, senza a capo dove la riga è spezzata a `kPvLineMax`.
+- **Testo formattato** (JSON e JSONC, XML, Markdown, con `A.prevFormat`, opzione "Anteprima formattata";
+  aspetto in DESIGN.md). Lo stesso testo, con due vettori in più in `PvRes`, fatti sul thread da
+  un tokenizer dopo `pvText` (la richiesta porta `PvReq::format`): `pvJson` per le estensioni di
+  `kJsonExt`, `pvXml` per quelle di `kXmlExt` (le tabelle accanto a `kTextExt`, e anche loro
+  testo per `pvTextKind`: decide l'estensione, non il contenuto). I due tokenizer scrivono con
+  `PvSynOut` (`mark` per gli intervalli, `lineOf` per la riga di un offset, `done` per ordinare
+  i nodi); il resto (disegno, nodi, clic, selezione) non sa da quale formato vengono, tranne il
+  tooltip (`PvRes::xml`: "Elemento").
+  - *XML (`pvXml`):* un passaggio, senza validare. Tag, attributi e valori (anche su più righe;
+    un valore senza la virgoletta finisce al primo `<`, che nell'XML non può contenere),
+    commenti, CDATA, dichiarazioni (`<?…?>`, `<!…>` come un tag, senza nodo), entità. Una pila
+    degli elementi aperti: un tag che chiude chiude il più vicino con lo stesso nome, e quelli
+    aperti dentro e mai chiusi non diventano nodi; uno senza elemento aperto si colora e basta.
+    Il nodo comincia nella riga del `<`; `PvNode::open` è il `>` del tag (o l'ultimo carattere
+    della sua prima riga, se il tag va a capo: il testo di un nodo chiuso sta in una riga),
+    `close` il `<` del tag che chiude. Gli a capo veri si contano a parte (`nlTo`, che avanza con
+    gli offset), non nel ciclo come in `pvJson`, perché valori, commenti, CDATA e testo ne
+    contengono. Le classi sono quelle del JSON con un altro nome (`SYN_TAG`, `SYN_ATTR`,
+    `SYN_ENTITY`): i colori restano in un posto solo.
+  - *Sintassi:* `PvRes::syn`, intervalli `(inizio << 3) | classe` in ordine, ognuno fino al
+    successivo (non un byte per carattere); due vicini della stessa classe sono uno, gli spazi
+    restano della classe di prima. `pvDrawRun` disegna un pezzo di riga a pezzi con `drawMono`,
+    che ora riceve `tab0` (il testo prima, per le tabulazioni) e restituisce la larghezza.
+    Vuoto: `C_TEXT` come prima.
+  - *Nodi:* `PvRes::nodes` (`PvNode`: riga e offset delle due parentesi, voci dirette), solo per
+    gli oggetti e gli array chiusi che contengono un a capo vero (non le righe spezzate a
+    `kPvLineMax`), uno per riga (il primo che comincia), in ordine di riga. Uno non chiuso (file
+    tagliato o sbagliato) non c'è. `PvNode::closed` lo cambia il thread UI; `PV.closed` tiene gli
+    indici dei chiusi, così `pvShownLine` (la riga che si vede al posto di una nascosta: il nodo
+    chiuso più esterno), `pvNextLine` e `pvHiddenBefore` (per la barra di scorrimento) guardano
+    solo quelli. `pvEachRow` passa il nodo chiuso della riga (`cn`): una riga sola, poi la riga
+    dopo il nodo; `pvRows`, `pvStepUp`/`pvStepDown` e `pvTextScroll` saltano le righe nascoste.
+    `pvClosedRow` dà le tre parti della riga di un nodo chiuso, la stessa per disegno, clic
+    (`pvTextHit`, `pvNodeHit`) e selezione. Il testo comincia a `pvTextX`, dopo la colonna dei
+    quadratini se ci sono nodi. Il clic sul quadratino passa prima della selezione
+    (`previewTextDown`; in `previewTextDblClk` il secondo clic si ignora, come per i gruppi); l'hover
+    da `previewNodeHover` (`WM_MOUSEMOVE`); il tooltip `TIP_NODE` da `previewNodeTip`, con
+    `PvRes` come proprietario (un altro contenuto non usa l'indice di prima).
+    Un risultato dello stesso file (`same` in `onPreviewResult`) riprende i nodi chiusi per riga.
+  - *Interruttore:* `previewFormatChanged` rifà la richiesta del file mostrato come una rilettura
+    (`pvRequest(true)`: resta dov'era).
+  - *Misurato* (1.0.0-beta.10, F12, RTX 5070 Ti, 2560×1392, finestra ingrandita, anteprima a
+    destra; build di prima e di dopo sugli stessi file finti): exe di prova (MSVC) da 1 242 624 a
+    1 260 032 byte (+17 KB, 1,4%); decodifica di un JSON da 10 KB 0,1 ms, da 252 KB (12 279
+    righe, 805 voci) da 0,4 a 0,7–0,8 ms, sul thread; preparazione del frame col JSON da 252 KB a
+    schermo scorrendo 0,15 ms prima, 0,16 dopo (peggiore 0,54 e 0,40); oggetti GDI 64 (picco 76)
+    in tutte e due, USER 29 e 28. Memoria privata 75,5 MB prima e 72,9 dopo, working set 69,3 e
+    61,8: la differenza è del rumore (le due finestre hanno avuto storie diverse). Stima, non
+    misurata: per quel file circa 0,2 MB tra intervalli (4 byte l'uno) e nodi (24 byte l'uno),
+    liberati cambiando voce.
+  - *Misurato, XML* (1.0.0-beta.10, prompt 003, stesso PC, finestra ingrandita, anteprima a
+    destra; build di prima e di dopo sugli stessi file finti di `prove\formattata-prova.py`):
+    exe di prova (MSVC) da 1 261 568 a 1 267 200 byte (+5,5 KB, 0,4%). Decodifica (F12, lettura
+    del testo e tokenizer) di un XML da 10 KB 0,0 ms prima e 0,1 dopo, da 251 KB (10 236 righe,
+    2 275 nodi, 45 496 intervalli) 0,5 ms prima e 1,0 dopo, sul thread. Il tokenizer da solo
+    (`pvXml` con `prove\formattata-tokenizer.py`, mediana di 21 giri): 0,02 ms
+    sui 10 KB, 0,75 ms sui 251 KB, 0,74 su quello tagliato a 256 KB, 0,50 ms su un minimizzato
+    di 93 KB (48 righe spezzate, nessun nodo); `pvJson` sui 252 KB dello stesso script 0,52 ms.
+    Preparazione del frame col file da 251 KB a schermo scorrendo 0,19 ms prima, 0,23 dopo
+    (peggiore 0,31 e 0,42: i pezzi colorati di ogni riga sono più `drawMono`). Memoria privata
+    75,0 MB prima e 74,6 dopo, working set 64,5 e 63,0 (rumore); oggetti GDI 64 (picco 76) e
+    USER 29 (picco 33) in tutte e due. Stima, non misurata: per quel file circa 0,23 MB tra
+    intervalli e nodi.
+  - *Markdown (`pvMd`, prompt 004; il disegno nel 005):* per le estensioni di `kMdExt`
+    (`.md`, `.markdown`, tolte da `kTextExt`). Non usa `syn` e `nodes`: scrive `PvRes::md`, i
+    blocchi in ordine (`MdBlock`: tipo, livello del titolo, livello di elenco e di citazione,
+    spazio sopra, segno della voce), e `PvRes::mdRuns`, i pezzi di testo visibile di ogni
+    blocco (`MdRun`: intervallo del file e stile `MS_*`). I segni (`#`, `**`, `` ` ``, `[](url)`,
+    i `>`) restano fuori dai pezzi, quindi selezione e copia restano offset nel file; l'a capo
+    dentro un paragrafo è un pezzo `MS_SOFT` (uno spazio), quello che resta `MS_HARD`. Due
+    passaggi in `MdParse`: le righe vere (non quelle spezzate a `kPvLineMax`) in blocchi, con le
+    regole di CommonMark semplificate (citazioni e elenchi come contenitori, righe "pigre",
+    titoli `#` e sottolineati, codice recintato e rientrato, linee, tabelle, intestazione YAML
+    come nel file, HTML a blocchi; prima si raccolgono le definizioni dei riferimenti); poi gli
+    stili in linea di paragrafi e titoli, sulle righe unite: `\`, codice, `<indirizzo>`, link e
+    immagini con una pila delle `[` (un'immagine dentro un link, come i badge, è l'una e
+    l'altro), indirizzi scritti per intero, e `*` `_` `~` con le regole di CommonMark (chi apre e
+    chi chiude, la regola del 3, `bottom` contro i testi pieni di segni). I vettori di lavoro si
+    riusano da un paragrafo all'altro.
+  - *Tabelle (`MD_TABLE`):* una riga con `|` e sotto la riga `| --- |` con le stesse celle
+    (`mdTableSep`, che dà l'allineamento di ogni colonna; `mdCells` divide una riga come GitHub:
+    `|` ai lati facoltative, `\|` non divide). `tableRow` scrive per ogni colonna un pezzo vuoto
+    `MS_CELL` con l'allineamento (`MS_LEFT`, `MS_CENTER`, `MS_RIGHT`) dove sta la `|` prima della
+    cella, poi il contenuto con gli stili in linea (`inl` su una sola riga; `inCell` nasconde il
+    `\` di `\|` anche nel codice); l'intestazione con `MS_BOLD`; tra due righe `MS_HARD`, e la riga
+    `| --- |` resta fuori dai pezzi. Ogni riga ha le celle dell'intestazione (quelle che mancano
+    vuote, quelle in più non scritte). La tabella finisce a una riga vuota o a un altro blocco
+    (`starts`, ora in comune con `interrupts`, o una voce di elenco).
+  - *Misurato, Markdown* (1.0.0-beta.10, prompt 004, tokenizer da solo con
+    `prove\formattata-tokenizer.py`, mediana di 21 giri, file finti di `prove\formattata-prova.py`):
+    0,11 ms su 10 KB, 2,8 ms su 252 KB (7 484 blocchi, 21 381 pezzi), 2,9 sul tagliato a 256 KB,
+    3,1 ms su 170 KB pieni di segni senza chiusura (niente tempi quadratici); sulla stessa
+    macchina `pvJson` 0,56 ms e `pvXml` 0,73 sui loro 252 KB. Più caro perché passa il testo più
+    volte (0,74 ms i blocchi, il resto gli stili e i pezzi). Exe di prova (MSVC) da 1 267 200 a
+    1 295 872 byte (+28 KB, 2,3%). Stima, non misurata: circa 0,4 MB tra blocchi (24 byte l'uno)
+    e pezzi (12 byte) per il file da 252 KB.
+  - *Markdown, disegno (`drawPvMd`, prompt 005):* `mdLayout` impagina sul thread UI tutto il
+    documento in righe visive (`MdLine`: y, altezza, linea di base) fatte di pezzi (`MdPiece`: un
+    tratto di `MdRun` con la x e il carattere), più un `MdBox` per blocco (righe, rientro, alto e
+    basso). A capo sulle parole col carattere di ogni pezzo (`MS_SOFT` è uno spazio, `MS_HARD` va a
+    capo); si rifà solo quando cambiano contenuto, larghezza o caratteri (`F.fontGen`). Il disegno
+    cerca la prima riga visibile con una ricerca binaria e ritaglia il corpo (`clipBegin`). Lo
+    scorrimento è in pixel (`PV.mdY`, `mdScroll`). I caratteri del Markdown (`FS`, `SF_*` in
+    `text.cpp`: Semibold, corsivo, Semibold corsivo, titoli 1 e 2) si creano al primo uso e si
+    liberano con `styleReset` quando l'anteprima passa ad altro; nell'atlante ogni glifo è alto
+    quanto il suo carattere (`glyphRaster` con l'altezza), così i titoli non ingrandiscono gli
+    altri. Il ciclo che manda a capo è `mdWrap` (pezzi di un intervallo di `MdRun` tra due x, una
+    funzione per ogni riga), usato per i blocchi e per le celle.
+  - *Markdown, tabelle (`mdTableLayout`):* ogni riga della tabella è una `MdLine` coi pezzi di
+    tutte le sue celle in ordine di file, così ricerca binaria, selezione, triplo clic (`brk`) e
+    copia restano quelli dei blocchi; `MdPiece::y` porta la riga di testo dentro la cella (0 fuori
+    dalle tabelle, e il disegno usa sempre `ly + p.y + ln.base`). Le colonne: per ogni cella la
+    parola più lunga e il testo su una riga (con i margini del codice in linea, come `mdWrap`);
+    larghe quanto il testo se la tabella ci sta, altrimenti tra le due misure in proporzione a
+    quanto possono cedere; se non bastano neanche le parole, ognuna alla sua parola più lunga e la
+    tabella scorre di lato (sotto, "Markdown, tabelle che scorrono"). Le x delle linee verticali in
+    `PV.mdC` (`MdBox::c0`, `nc`), l'altezza di una riga di testo in `MdBox::sub` (dai caratteri
+    usati in tutta la tabella). Il pezzo `MS_CELL` ha la x dell'inizio della cella: da lì contano le
+    tabulazioni nel disegno, nel clic e nella selezione. Il mouse (`mdCellHit`) cerca la colonna
+    tra le linee, poi la riga di testo più vicina, poi il carattere (`mdPieceHit`, lo stesso di
+    `mdHit`); il doppio clic si ferma alla cella (un `MS_CELL` proprio sull'offset vuol dire la
+    cella vuota solo se lo è: `a|b` a destra di "a" prende "a"); `mdCopy` mette `\t` per ogni
+    `MS_CELL` tranne il primo di una riga. Due pezzi di codice
+    di seguito (il `\` nascosto di `\|`) hanno un fondo solo: in `mdWrap` il secondo riprende il
+    margine del primo.
+  - *Markdown, tabelle che scorrono (prompt 007):* `mdTableLayout` scrive in `MdBox::sxMax`
+    quanto la tabella è più larga della parte che si vede (dal rientro al bordo destro del testo;
+    0 se ci sta) e in `MdBox::grid` dove finisce la griglia; sotto, `GAP_S` + `EDGE` per la barra.
+    Lo scorrimento è in `PV.mdSX`, uno per blocco: `mdLayout` lo tiene e lo limita al massimo
+    nuovo (cambio di larghezza), `onPreviewResult` lo svuota per un altro file; `mdSetX` lo
+    sposta, sempre a pixel interi. Il disegno sposta i pezzi, la griglia e la selezione della
+    tabella di `mdSx` (`ox` in `drawPvMd`) dentro un `clipBegin` suo (due draw call in più per
+    tabella tagliata a schermo), salta i pezzi fuori dalla parte che si vede, poi rimette il
+    ritaglio del corpo e disegna ombra e barra (`drawMdTableEdges`: l'ombra a strisce di 1 px
+    con alfa crescente, perché non c'è una primitiva per le sfumature; la barra con
+    `drawPanelScrollH`, `render.cpp`). Il mouse: `mdHit` porta la x dentro la parte che si vede e
+    aggiunge lo scorrimento prima di `mdCellHit`; `mdTableAt` trova la tabella sotto il punto
+    (ricerca binaria sui `MdBox`), `mdBarAt` la sua barra; la geometria del cursore è
+    `panelThumb` (`render.cpp`), la stessa del disegno, attraverso `mdBar`. La tabella sotto il
+    mouse è `PV.mdHot` (`previewTableHover`, da `WM_MOUSEMOVE` e dopo la rotellina), con la
+    dissolvenza `PV.mdBarFade` aggiornata in `drawPreviewBody`; trascinando la selezione è quella
+    della riga sotto il mouse (`mdLineTable`). `WM_MOUSEHWHEEL` e Maiusc+`WM_MOUSEWHEEL` vanno a
+    `previewHWheel` (frazioni dei touchpad sommate in `PV.hwheelAcc`); la barra si trascina con
+    `PV.barDrag` (cattura del mouse, chiusa da `pvSelDragStop` come la selezione); `pvSelTick`
+    fa scorrere di lato con `mdSelTickX`, con la velocità del verticale.
+  - *Misurato, tabelle che scorrono* (prompt 007, build MSVC di prova, RTX 5070 Ti, 2560×1392 a
+    175%, finestra ingrandita, anteprima larga circa 1290 px, pannello F12 aperto;
+    `md_tabelle_larghe_252k.md` di `prove\formattata-prova.py`, 184 tabelle da 16 colonne, 7
+    tagliate a schermo): exe di prova da 1 340 416 a 1 345 024 byte (+4,5 KB). Impaginazione 1,76
+    ms dopo un cambio di larghezza (1,61 in un'altra finestra). Le tabelle che ci stanno non sono
+    state rimisurate: il loro codice è lo stesso (l'impaginazione ha perso un ordinamento, il
+    disegno un confronto per blocco). Preparazione del frame scorrendo di lato con la rotellina
+    0,31–0,36 ms (peggiore 0,48), in verticale nella stessa finestra 0,24–0,32: lo scorrimento di
+    lato non costa di più. Lavoro della GPU 0,09 ms. `WM_MOUSEHWHEEL` 0,31 ms il più lento.
+    Registro senza voci nuove.
+  - *Misurato, tabelle* (1.0.0-beta.10, sessione delle tabelle senza prompt; build MSVC di prova, RTX 5070 Ti,
+    2560×1392 a 175%, file di `prove\formattata-prova.py`): exe di prova da 1 323 520 a 1 340 416
+    byte (+16,5 KB, 1,3%). Tokenizer da solo (`prove\formattata-tokenizer.py`, mediana di 21
+    giri): `md_tabelle_252k.md` (941 tabelle, 45 591 pezzi) 2,7 ms, come `md_252k.md` (2,7 ms).
+    Nella finestra (F12): decodifica 3,1 ms; impaginazione la prima volta 2,96 ms (con i glifi),
+    dopo un cambio di larghezza 1,56 ms (circa 10 400 righe di tabella); `md_252k.md`, senza
+    tabelle, 0,92 ms dopo un cambio di larghezza (1,06 nella misura del prompt 006: niente
+    peggioramento da `mdWrap`). Preparazione del frame scorrendo con la rotellina tra le tabelle
+    0,13–0,20 ms; registro senza voci nuove.
+  - *Misurato, disegno del Markdown* (prompt 005, build MSVC di prova, monitor a 175%,
+    `md_252k.md` di `prove\formattata-prova.py`): impaginazione 1,31 ms; preparazione del frame
+    scorrendo 0,15–0,16 ms (peggiore 0,29–0,36), come il testo semplice; oggetti GDI 69 (picco 76–77)
+    con il `.md` aperto, 64 dopo su un altro file (i caratteri si liberano); atlante dei glifi
+    svuotato 0 volte (riga nuova in F12, con l'impaginazione).
+  - *Markdown, selezione (prompt 006):* resta due offset in `PvRes::text`, come nel testo
+    semplice. `mdLayout` scrive in ogni `MdLine` dove comincia e finisce nel file il testo che si
+    vede (`s0`, `s1`; una riga vuota dove sta: l'a capo del codice, o il pezzo vuoto che il
+    tokenizer ora dà a una linea) e se finisce con un a capo vero (`brk`: `MS_HARD` o la fine del
+    blocco) e non perché il testo va a capo da solo. Gli offset delle righe crescono: copia e
+    disegno trovano la prima riga con una ricerca binaria. `mdHit` porta il punto all'offset (la
+    riga con una ricerca binaria sulle y, nel vuoto tra due righe la più vicina; poi i pezzi, che
+    i segni nascosti non hanno; `under` per il carattere sotto il mouse del doppio clic);
+    `mdSelectWord` allarga la parola sui pezzi del blocco (`MdRun`) attraversando i segni nascosti
+    ma non `MS_SOFT` e `MS_HARD`; `mdSelectPara` va fino ai `brk`; `mdCopy` mette i pezzi com'è nel
+    file, `MS_SOFT` come spazio e `\r\n` dopo una riga `brk` se la selezione va oltre il suo `s1`.
+    `pvTextHit`, `previewTextDown`, `previewTextDblClk`, `pvSelTick` (scorrimento in pixel con
+    `mdScroll`, a righe di testo normale come la rotellina) e `previewTextCopy` scelgono con
+    `pvIsMd`. Il disegno (`lineSel` in `drawPvMd`) fa un rettangolo per riga, dal primo
+    all'ultimo punto selezionato (i margini del codice in linea e i segni nascosti in mezzo non
+    lasciano buchi), alto fino alla riga dopo dello stesso blocco; prima il fondo del codice in
+    linea, poi la selezione, poi i glifi. L'a capo largo uno spazio si disegna con la stessa
+    condizione con cui si copia (`brk`, `s1`): quello che si vede è quello che si copia.
+  - *Misurato, Markdown intero* (prompt 006, build MSVC di prova, RTX 5070 Ti, 2560×1392 a 175%,
+    finestra ingrandita, anteprima a destra, `md_252k.md`; la build del 005 compilata a parte per
+    il confronto): exe di prova da 1 267 200 byte prima del 004 a 1 315 328 dopo il 005 e
+    1 323 520 dopo il 006 (+56 KB in tutto, 4,4%; la selezione +8 KB). Decodifica (F12, lettura e
+    tokenizer, sul thread) 3,2–3,7 ms, contro 0,4 dello stesso file come testo semplice.
+    Impaginazione: la prima 2,4–2,7 ms, perché comprende la rasterizzazione dei glifi dei caratteri
+    nuovi; dopo un cambio di larghezza 1,06 ms, contro 0,98 della build del 005 nella stessa prova
+    (le tre informazioni in più per riga). Preparazione del frame scorrendo con la rotellina 0,18 ms
+    (peggiore 0,45), build del 005 0,19 (0,44); con tutto selezionato 0,19 (peggiore 0,34);
+    trascinando la selezione con lo scorrimento automatico 0,16 (peggiore 0,45). Memoria privata
+    in finestre nuove (`prove\memoria.ps1`, il file selezionato all'avvio): 88,1 MB col Markdown
+    letto, 75,8 con lo stesso file come testo semplice, 84,1 col Markdown da 10 KB, 83,9 con
+    l'anteprima di una cartella. Della differenza 8,4–9,1 MB erano memoria GPU condivisa (8,0 MB
+    col testo semplice, 16,4–17,1 col Markdown e con la cartella), che veniva dal ritaglio del
+    corpo, non dal Markdown: non c'è più (vedi "Avvio, finestra e rendering", il buffer di
+    vertici); il resto, circa 4 MB tra il file da 10 KB e quello da 252 KB, cresce col file. Nella stessa prova build del 005 e del 006: 85,9 e 85,7 MB. Oggetti
+    GDI 68 col `.md` aperto, 64 dopo su un altro file; atlante dei glifi svuotato 0 volte. Stima,
+    non misurata: la selezione aggiunge 12 byte per riga visiva (`s0`, `s1`, `brk`).
 - **Cartelle:** il contenuto ordinato come la lista, al massimo `kPvDirMax` (5000) voci o 300 ms
   di lettura. Il `Listing` letto passa alla **lista dell'anteprima** (`PV.pane`, un `ListPane`),
   che è una seconda lista vera (sotto).
@@ -962,6 +1184,16 @@ thread, ognuna rifà la ricerca) si misura a parte con `prove\vai-a-misura.cpp`.
   finestra di "Apri con" è di OpenWith.exe, un processo a parte. Se la shell non trova le voci
   (rete che non risponde, cartella sparita) non compare niente: il motivo torna nel risultato
   (`SmRes::verbErr`) e il thread UI dà l'avviso di errore (`smVerbFailed`).
+- **Da tastiera:** il tasto Menu passa da `onKey`; Maiusc+F10 da `WM_SYSKEYDOWN`, che manda
+  `WM_CONTEXTMENU` a [z]f stesso, alla pressione e non quando il tasto si ripete. F10 non arriva
+  mai a `DefWindowProc`: al rilascio entrerebbe nella modalità menu (`SC_KEYMENU`) di una barra
+  dei menu che non c'è, invisibile, fino a Esc. Con il menu della shell aperto da Maiusc+F10 sul
+  suo thread, quell'Esc chiudeva solo la modalità e il menu restava a schermo, senza più
+  rispondere a Esc né ai clic (lo chiudeva solo un `WM_CLOSE`). Misurato (29/11, z-f-dev): prima,
+  alla prima apertura, menu rimasto a schermo dopo due Esc e nel registro un "messaggio lento
+  0x0105" di 4,7 s; dopo, undici aperture e chiusure di fila, un Esc ciascuna, nessun messaggio
+  lento; il menu del testo dell'anteprima si chiude anche lui al primo Esc. Alt da solo entra
+  ancora in quella modalità (`da-sistemare.md`).
 - Nel registro "menu della shell lento" e "comando della shell lento" oltre `LOG_MENU` (50 ms, sul
   thread); in F12 "comando della shell: preparazione".
 
@@ -1409,7 +1641,12 @@ quadre.
 
 **Senza Visual Studio:** `winget install zig.zig`, poi `build_zig.bat`, che scrive
 `build\z-f-dev.exe` (la build di prova) e non tocca `build\z-f.exe`. Usa gli shader precompilati se
-`build.bat` li ha già prodotti in `build\`.
+`build.bat` li ha già prodotti in `build\`. Le intestazioni mingw di zig (anche la 0.17) non
+dichiarano `IWICBitmapSourceTransform`, la decodifica JPEG ridotta dell'anteprima: la dichiara
+`base.h` quando manca, con la dichiarazione del Windows SDK. Misurato (29/11, zig 0.17.1): nessun
+avviso con i flag di `build_zig.bat` né con quelli della compilazione incrociata di `/prova`;
+un JPEG da 3840×2400 si decodifica in 23,1 ms, contro 21,4 della build MSVC, quindi anche con zig
+passa dalla decodifica ridotta.
 
 La build consigliata è quella MSVC. Confronto misurato sullo stesso codice e sulla stessa cartella
 (WinSxS, 30.000 voci):

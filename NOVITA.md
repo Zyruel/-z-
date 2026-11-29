@@ -33,6 +33,46 @@ versione sono nelle sezioni di `prove\da-verificare.md`; i dettagli tecnici in
   selezione e poi ridà la tastiera alla lista. Un clic nella lista e Ctrl+C copia di nuovo i file.
   Col tasto destro sul testo un piccolo menu: Copia e Seleziona tutto.
   Il testo si apre anche un po' più in fretta: una copia in meno.
+- **JSON formattato nell'anteprima:** i file `.json` e `.jsonc` hanno i colori della sintassi
+  (chiavi, stringhe, numeri, true/false/null; commenti e punteggiatura più tenui), nel tema scuro
+  e nel chiaro. Gli oggetti e gli array su più righe hanno a sinistra un quadratino: un clic sul
+  − li chiude in una riga, `"scripts": { … 4 voci },`, un clic sul + (o su "… 4 voci") li riapre.
+  Un file non valido o troppo grande si colora fin dove si capisce. Si spegne nelle opzioni,
+  "Anteprima formattata".
+- **XML formattato nell'anteprima:** anche i file XML hanno i colori della sintassi (tag,
+  attributi, valori, entità come `&amp;`; commenti e segni più tenui) e gli elementi su più righe
+  si chiudono e si riaprono col quadratino: `<PropertyGroup> … 2 voci </PropertyGroup>`. Vale per
+  `.xml`, `.xaml`, `.svg`, `.config`, `.manifest`, i progetti di Visual Studio (`.csproj`,
+  `.vcxproj`, `.vbproj`, `.fsproj`, `.props`, `.targets`, `.filters`) e `.resx`, `.nuspec`,
+  `.natvis`, `.xsd`, `.xsl`, `.xslt`, `.plist`, `.xlf`. Come per il JSON, un file sbagliato o
+  troppo grande si colora fin dove si capisce, e l'interruttore è lo stesso.
+- **Markdown letto nell'anteprima:** i file `.md` e `.markdown` si vedono come un documento e non
+  come testo coi segni: titoli più grandi, grassetto, corsivo, barrato, link nel colore d'accento,
+  elenchi coi pallini e i numeri, citazioni con la barra a sinistra, codice su un fondo suo, linee;
+  le righe di un paragrafo vanno a capo alla larghezza del pannello. Le tabelle hanno la griglia
+  come su GitHub (bordi intorno alle celle, righe alterne, intestazione in grassetto, colonne
+  allineate a sinistra, al centro o a destra come dice il file); se il pannello è stretto le
+  colonne si stringono e il testo va a capo dentro le celle, e quando neanche così ci sta la
+  tabella scorre di lato senza spezzare le parole: con la rotellina orizzontale, con
+  Maiusc+rotellina o con la barra che compare sotto la tabella col mouse sopra; un'ombra al bordo
+  dice che di lato c'è altro, e selezionando oltre il bordo la tabella scorre. Copiando da una
+  tabella, tra le celle c'è una tabulazione: incollata in un foglio di calcolo, ogni cella va
+  nella sua. L'intestazione
+  YAML resta come nel file. Scorre con la rotellina. Il testo si seleziona come quello semplice
+  (trascinando, doppio clic sulla parola, triplo clic sul paragrafo, Shift+clic, Ctrl+A) e Ctrl+C
+  copia il testo che si vede, senza i segni: le righe di un paragrafo unite, un a capo tra i
+  blocchi, come da un browser. L'interruttore è lo stesso, "Anteprima formattata", e ora la sua
+  descrizione nomina anche il Markdown.
+- **Pannello F12:** anche il tempo dell'impaginazione del Markdown e quante volte l'atlante dei
+  glifi si è riempito.
+- **Meno memoria con l'anteprima di una cartella o di un Markdown:** circa 8 MB in meno di memoria
+  condivisa della scheda video (da 16,4 a 8 MB) e di memoria del processo.
+- **Correzioni:**
+  - Maiusc+F10 apre il menu e il primo Esc lo chiude. Prima Windows entrava anche in una modalità
+    menu invisibile: il primo Esc chiudeva solo quella, e il menu completo di Windows poteva
+    restare a schermo senza più chiudersi. F10 da solo non fa più niente;
+  - `build_zig.bat` compila di nuovo: alle intestazioni di zig mancava un'interfaccia di WIC usata
+    dall'anteprima delle immagini.
 
 ## 1.0.0-beta.9 (novembre 2026)
 

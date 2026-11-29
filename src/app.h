@@ -351,9 +351,11 @@ struct App {
     // pannello è chiuso o non c'è spazio, in tutte e due le posizioni
     float prevX = 0, prevY = 0, prevW = 0, prevH = 0;
     int prevZoom = 0;                 // vista delle cartelle nell'anteprima, una per il pannello (anteprima_vista)
+    bool prevFormat = true;           // anteprima formattata: JSON e XML con i colori e i nodi richiudibili (anteprima_formattata)
     // F12: ultima anteprima (lettura e decodifica sul thread, texture sul thread UI), primo caricamento di WIC
     const wchar_t* prevKind = nullptr;
     double prevReadMs = 0, prevDecodeMs = 0, prevTexMs = 0;
+    double prevLayoutMs = -1;               // impaginazione del Markdown letto (UI); -1: nessuna ancora
     double prevPaneMs = 0, prevPaneMax = 0; // F12: disegno della lista dell'anteprima (UI, per frame)
     // F12: aggiornamento automatico dell'anteprima di una cartella, come quello della lista
     int prevNotifyCount = 0, prevRefreshCount = 0;
@@ -612,6 +614,9 @@ static bool listsBusy();                             // preview.cpp: la lista o 
 static void previewKeysToggle();                     // preview.cpp: Tab
 static void previewKeysFor(bool preview);            // preview.cpp: la tastiera all'anteprima (true) o alla lista
 static bool pvViewAt(int x, int y);                  // preview.cpp: il controllo della vista nella banda dell'anteprima
+static int pvNodeHit(int x, int y);                  // preview.cpp: il nodo del JSON o dell'XML sotto il punto (quadratino o "… N voci"), -1 nessuno
+static const void* previewNodeOwner();               // preview.cpp: di chi sono gli indici dei nodi (il contenuto mostrato)
+static bool previewNodeTip(int k, const void* owner); // preview.cpp: titolo e righe del tooltip del nodo k
 static void previewToggle();                         // preview.cpp: Alt+P, pulsante, menu
 static const wchar_t* previewNoRoom();               // preview.cpp: perché l'anteprima aperta non si vede (finestra troppo stretta o bassa)
 static void previewPlace(bool bottom);               // preview.cpp: a destra o in basso (menu di ˅, opzioni)

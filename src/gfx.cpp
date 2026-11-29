@@ -35,8 +35,9 @@ struct Gfx {
     HANDLE                    waitable = nullptr;
     UINT                      swapFlags = 0;
     int                       w = 0, h = 0;
-    Vtx*                      mapped = nullptr;
-    int                       nq = 0;
+    Vtx*                      mapped = nullptr;   // dove scrive quad(): il buffer dei vertici dal quadrato base in poi
+    int                       nq = 0;             // quadrati in coda, da base
+    int                       base = 0;           // quadrati già mandati a disegnare in questo frame (mapVB)
     double                    deviceMs = 0, resMs = 0, swapMs = 0;
     wchar_t                   adapterName[128] = L"?";
     bool                      isWarp = false;
@@ -383,22 +384,28 @@ static void gfxResize(int w, int h) {
     G.w = w; G.h = h;
 }
 
-static void mapVB() {
+// discard: a inizio frame, o col buffer pieno, un buffer nuovo (la GPU può ancora leggere il vecchio).
+// Dopo una coda svuotata a metà frame (ritaglio, atlante dei glifi) si continua nello stesso buffer
+// dopo i quadrati già mandati (NO_OVERWRITE): con DISCARD a ogni svuotamento il driver dava ogni volta
+// una copia nuova e ne teneva più d'una, circa 8 MB di memoria GPU condivisa in più con il ritaglio
+static void mapVB(bool discard = true) {
     D3D11_MAPPED_SUBRESOURCE m;
     G.nq = 0;
+    if (discard) G.base = 0;
     // Fallisce con la GPU persa (driver aggiornato o reimpostato): senza buffer quad() non scrive
     // niente, e Present segnala la perdita a render(), che ne fa creare un altro (hybrid.cpp)
-    if (FAILED(G.ctx->Map(G.vb, 0, D3D11_MAP_WRITE_DISCARD, 0, &m))) { G.mapped = nullptr; return; }
-    G.mapped = (Vtx*)m.pData;
+    if (FAILED(G.ctx->Map(G.vb, 0, discard ? D3D11_MAP_WRITE_DISCARD : D3D11_MAP_WRITE_NO_OVERWRITE, 0, &m))) { G.mapped = nullptr; return; }
+    G.mapped = (Vtx*)m.pData + G.base * 4;
 }
 
 static void flushQuads(bool remap = true) {
     if (!G.mapped) return;
     G.ctx->Unmap(G.vb, 0);
-    if (G.nq) G.ctx->DrawIndexed((UINT)G.nq * 6, 0, 0);
+    if (G.nq) G.ctx->DrawIndexed((UINT)G.nq * 6, 0, G.base * 4); // gli indici contano da base
+    G.base += G.nq;
     G.mapped = nullptr;
     G.nq = 0;
-    if (remap) mapVB();
+    if (remap) mapVB(G.base >= MAXQ);
 }
 
 // Ritaglio: quello che si disegna fino a clipEnd resta dentro il rettangolo. Due draw call in più
@@ -415,7 +422,7 @@ static void clipEnd() {
 }
 
 static inline void quad(float x0, float y0, float x1, float y1, float u0, float v0, float u1, float v1, uint32_t c) {
-    if (G.nq >= MAXQ) flushQuads();
+    if (G.base + G.nq >= MAXQ) flushQuads();
     if (!G.mapped) return; // GPU persa
     Vtx* v = G.mapped + G.nq * 4;
     v[0] = { x0, y0, u0, v0, c, 0, 0, 0, 0 };
@@ -435,7 +442,7 @@ static inline void rrect(float x, float y, float w, float h, float r, uint32_t c
         quad(x, y, x + w, y + h, u, u, u, u, c);
         return;
     }
-    if (G.nq >= MAXQ) flushQuads();
+    if (G.base + G.nq >= MAXQ) flushQuads();
     if (!G.mapped) return; // GPU persa
     Vtx* v = G.mapped + G.nq * 4;
     float hw = w * 0.5f, hh = h * 0.5f, rr = std::max(r, 0.01f);

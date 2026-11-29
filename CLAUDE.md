@@ -95,7 +95,8 @@ Come si compila e si prova, passo per passo: `/prova` (skill in `.claude/skills/
     fondo e contorno, in `render.cpp`): ogni pannello nuovo passa da lì;
   - il menu (`menuAdd`, `menuPlace`), anche per gli elenchi che scorrono;
   - le voci e la barra di scorrimento degli elenchi nei pannelli (`drawPanelItem`,
-    `drawPanelScroll`), usate dal menu e da "Vai a";
+    `drawPanelScroll`), usate dal menu e da "Vai a"; la stessa barra in orizzontale
+    (`drawPanelScrollH`, le tabelle del Markdown) e il suo cursore per il mouse (`panelThumb`);
   - `drawTextMarked` per evidenziare le lettere trovate da una ricerca;
   - la lettura delle sottocartelle su un thread (`readSubfolders`, in `crumbs.cpp`);
   - il tooltip (`tipRow`); le informazioni di un file (`readInfo` sul thread, `fileRows`,

@@ -295,6 +295,13 @@ static float hoverAlpha(const HoverFade& h, int i) { return i < 0 ? 0 : i == h.c
 
 static float easeOut(float t) { t = t < 0 ? 0 : (t > 1 ? 1 : t); float u = 1 - t; return 1 - u * u * u; }
 
+// Scorrimento automatico trascinando oltre un bordo (rettangolo della lista, selezione nell'anteprima):
+// righe per passo del timer, col segno di d (dove sta il mouse rispetto al bordo), più veloce quanto più il
+// mouse è lontano, fino a MARQUEE_SCROLL_MAX volte. unit: l'altezza di una riga
+static float dragScrollRows(float d, float unit) {
+    return (d < 0 ? -1 : 1) * ui::DRAG_SCROLL * std::min(ui::MARQUEE_SCROLL_MAX, 1 + fabsf(d) / unit);
+}
+
 // --- scorrimento: le voci stanno su linee (righe; colonne in Elenco), che scorrono lungo un asse
 // Lunghezza di una linea e spazio visibile lungo l'asse
 static float lineLen() { return listView() ? A.cellW : A.cellH; }
