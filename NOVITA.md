@@ -52,8 +52,12 @@ versione sono nelle sezioni di `prove\da-verificare.md`; i dettagli tecnici in
   le righe di un paragrafo vanno a capo alla larghezza del pannello. Le tabelle hanno la griglia
   come su GitHub (bordi intorno alle celle, righe alterne, intestazione in grassetto, colonne
   allineate a sinistra, al centro o a destra come dice il file); se il pannello è stretto le
-  colonne si stringono e il testo va a capo dentro le celle. Copiando da una tabella, tra le celle
-  c'è una tabulazione: incollata in un foglio di calcolo, ogni cella va nella sua. L'intestazione
+  colonne si stringono e il testo va a capo dentro le celle, e quando neanche così ci sta la
+  tabella scorre di lato senza spezzare le parole: con la rotellina orizzontale, con
+  Maiusc+rotellina o con la barra che compare sotto la tabella col mouse sopra; un'ombra al bordo
+  dice che di lato c'è altro, e selezionando oltre il bordo la tabella scorre. Copiando da una
+  tabella, tra le celle c'è una tabulazione: incollata in un foglio di calcolo, ogni cella va
+  nella sua. L'intestazione
   YAML resta come nel file. Scorre con la rotellina. Il testo si seleziona come quello semplice
   (trascinando, doppio clic sulla parola, triplo clic sul paragrafo, Shift+clic, Ctrl+A) e Ctrl+C
   copia il testo che si vede, senza i segni: le righe di un paragrafo unite, un a capo tra i

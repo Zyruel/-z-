@@ -671,11 +671,35 @@ doppione.
         lette il 29/11/2026, effetto dedotto e non visto su GitHub): da confermare con Zyruel;
       - **più larga del pannello**: prima le colonne si stringono come in un browser, di più
         quelle col testo più lungo e mai sotto la parola più lunga, e il testo va a capo sulle
-        parole nella cella; quando neanche le parole più lunghe ci stanno, la tabella scorre di
-        lato. Scelto da Zyruel il 29/11/2026, come su GitHub. Lo scorrimento è il prompt 007;
-        finché non c'è, le colonne con la parola più corta la tengono e le altre si dividono il
-        resto spezzando le parole (con molte colonne in un pannello stretto, anche a una lettera
-        per riga);
+        parole nella cella; quando neanche le parole più lunghe ci stanno, ogni colonna resta
+        alla sua parola più lunga e la tabella scorre di lato: le parole non si spezzano.
+        Scelto da Zyruel il 29/11/2026, come su GitHub;
+      - **scorrimento di lato** (prompt 007): la tabella si sposta dentro la parte che si vede,
+        dal suo rientro al bordo destro del testo, e lì è tagliata (non passa sotto il segno di
+        un elenco o la barra di una citazione). Si scorre con la rotellina orizzontale, con
+        Maiusc+rotellina (in giù verso destra, come nei browser) e con la barra; la rotellina
+        senza Maiusc resta verticale. Uno scatto sposta `WHEEL_LINES` righe di testo, come in
+        verticale. Ogni tabella ha il suo scorrimento, da 0: si azzera cambiando file e resta,
+        entro il massimo nuovo, a un cambio di larghezza. Scelte di Zyruel del 29/11/2026 (le
+        altre strade in `idee.md`):
+        - **barra**: solo il cursore, `C_SCROLL`, spesso `EDGE` come la barra verticale
+          dell'anteprima, perché le due barre dello stesso pannello siano uguali; `GAP_S` sotto
+          la griglia, sul binario largo quanto la parte che si vede. Si vede **solo col mouse
+          sopra la tabella** (dissolvenza dell'hover), perché a riposo la pagina resta pulita; lo
+          spazio sotto la tabella (`GAP_S` + `EDGE`) c'è anche quando non si vede, se no la barra
+          coprirebbe l'ultima riga. Si prende in una striscia alta `SCROLL_W` (fino a `GAP_S`
+          sotto la barra): sul cursore lo si trascina, sul binario il cursore salta lì e si
+          trascina da lì, come la barra di Elenco; un doppio clic lì conta come un clic;
+        - **ombra al bordo** dove la tabella continua, a sinistra e a destra: `C_BG` sempre più
+          fitto verso il bordo, largo `GAP_L`, sopra il testo tagliato; più leggera quanto meno
+          resta da scorrere, sparisce arrivati in fondo. GitHub non ce l'ha: serve perché la
+          barra si vede solo col mouse sopra, e l'ombra dice anche senza mouse che di lato c'è
+          altro;
+        - **selezione trascinata oltre il bordo** sinistro (prima del rientro) o destro della
+          tabella in cui si seleziona: la tabella scorre, più veloce quanto più il mouse è
+          lontano, come il testo in verticale e come in un browser; intanto si vede la sua barra.
+          Il mouse prende solo quello che si vede: oltre i bordi della parte visibile il punto è
+          al bordo;
       - **come le legge GitHub**: le celle che mancano in una riga sono vuote, quelle in più non
         si vedono; una riga senza `|` è una riga con una cella; la tabella finisce a una riga
         vuota o dove comincia un altro blocco; se le celle dell'intestazione non sono quante quelle
@@ -1054,7 +1078,7 @@ doppione.
 | clic sull'imbuto accanto al titolo di una colonna | il menu del filtro della colonna, con i valori presenti |
 | clic sull'intestazione di un gruppo | chiude o apre il gruppo |
 | clic sul quadratino di un nodo (o su "… N voci") nell'anteprima di un JSON o XML | chiude o apre l'oggetto, l'array o l'elemento |
-| trascina nel testo dell'anteprima | seleziona i caratteri (oltre il bordo alto o basso il testo scorre); doppio clic la parola, triplo clic la riga (nel Markdown letto il paragrafo), Shift+clic allunga la selezione; il clic dà la tastiera all'anteprima |
+| trascina nel testo dell'anteprima | seleziona i caratteri (oltre il bordo alto o basso il testo scorre; nel Markdown letto, oltre il bordo sinistro o destro di una tabella più larga del pannello, la tabella scorre di lato); doppio clic la parola, triplo clic la riga (nel Markdown letto il paragrafo), Shift+clic allunga la selezione; il clic dà la tastiera all'anteprima |
 | trascina il bordo della barra laterale o dell'anteprima | larghezza del pannello (altezza dell'anteprima in basso); doppio clic: predefinita |
 | clic su ˅ accanto a ◨ | posizione dell'anteprima: a destra o in basso |
 | trascina un preferito | lo sposta tra gli altri preferiti (solo l'ordine); Esc annulla |
@@ -1062,6 +1086,7 @@ doppione.
 | trascina col tasto destro | al rilascio, un menu chiede cosa fare |
 | rotellina | scorre l'elemento sotto il mouse, non quello attivo; le frazioni di scatto dei touchpad si sommano (negli elenchi a righe intere) |
 | Ctrl+rotellina | zoom della lista: Dettagli, Elenco, Icone da 20 a 100% (solo la lista; il testo con Ctrl +/−); sopra l'anteprima di una cartella, la vista dell'anteprima |
+| rotellina orizzontale, Maiusc+rotellina | sopra una tabella del Markdown letto più larga del pannello, la fa scorrere di lato (Maiusc+rotellina in giù: verso destra); altrove la rotellina orizzontale non fa niente e Maiusc+rotellina è la rotellina |
 | tasti laterali; tasti Indietro/Avanti della tastiera; gesti del touchpad "Spostamento indietro/avanti" di Windows | indietro / avanti (sopra le opzioni e "Vai a": niente) |
 
 ### Tastiera
@@ -1141,7 +1166,8 @@ doppione.
   tocca quel codice.
 - **Componenti riusati:** `rect`, `drawText` (`drawTextMarked` per evidenziare lettere), `TextField`,
   `drawPanel`, il menu (`menuAdd`/`menuPlace`), le voci e la barra di scorrimento degli elenchi nei
-  pannelli (`drawPanelItem`, `drawPanelScroll`), il tooltip (`tipRow`), `notice`. Niente seconde
+  pannelli (`drawPanelItem`, `drawPanelScroll`; in orizzontale `drawPanelScrollH`, con il cursore di
+  `panelThumb` anche per il mouse), il tooltip (`tipRow`), `notice`. Niente seconde
   implementazioni dello stesso componente.
 - **Animazioni** solo con `approach`, `hoverFadeUpdate`/`hoverAlpha`, `easeOut` e `fadeA`.
   Ogni animazione imposta `A.animActive` finché si muove: è l'unico modo per avere un altro frame.

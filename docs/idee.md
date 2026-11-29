@@ -140,6 +140,12 @@ opzioni che Zyruel non ha scelto il 29/11/2026 e le proposte rimandate:
   pannello, solo le celle a capo senza scorrere (consigliata da Claude prima di sapere che GitHub
   fa le due cose), ogni riga su una riga sola che scorre sempre di lato, o la tabella tagliata al
   bordo.
+- **Tabella che scorre di lato, scartate da Zyruel il 29/11/2026 (prompt 007):** la barra sotto la
+  tabella sempre visibile (consigliata da Claude: come GitHub su Windows, e dice da sola che c'è
+  altro) e spessa come quella di Elenco (striscia `SCROLL_W`, cursore spesso 6: consigliata da
+  Claude, più facile da prendere); nessun segno al bordo, come GitHub (consigliato da Claude). Scelte
+  invece: barra solo col mouse sopra, sottile `EDGE`, ombra al bordo. Presa la consigliata: la
+  selezione trascinata oltre il bordo che fa scorrere la tabella (scartato: si ferma al bordo).
 - **Rimandate, da proporre con il costo:** le immagini; il clic su un link e il tooltip con l'indirizzo; le voci da
   spuntare (`- [ ]`) con un quadratino; i colori della sintassi nei blocchi di codice con la
   lingua (` ```json `); i titoli richiudibili.

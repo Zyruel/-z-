@@ -20,6 +20,29 @@ aveva portato **Questo PC** nella barra laterale, **connetti e disconnetti unit�
 0000); la 0.19 la **vista a griglia** e **annulla e ripeti**. Le prove delle sezioni 000 e 00
 restano da fare. Se qualcosa non va, la 0.20 è in `build\z-f-0.20.exe`.
 
+## 00000000000000000000000000000000000000000000000000000000000000000000. Tabelle del Markdown che scorrono di lato (z-f-dev, novembre 2026)
+
+Compilate senza avvisi con MSVC e con zig 0.17.1. Provate da Claude il 29/11 a schermo, in z-f-dev
+al 175%, tema scuro, su `md_tabelle.md` e `md_tabelle_larghe_252k.md` di `formattata-prova.py`
+(prompt 007): la tabella da 12 colonne in un pannello stretto ha le parole intere ("Colonna" e il
+numero su due righe) e scorre con la rotellina orizzontale (quella dello strumento dello schermo),
+con Maiusc+rotellina (`prove\rotella.py <pid> 1 maiusc x y`: in su verso sinistra) e con la barra
+(trascinata, clic sul binario); la barra compare col mouse sopra e sparisce fuori; ombra a sinistra
+e a destra, che sparisce arrivati in fondo; la selezione trascinata oltre il bordo destro e oltre
+quello sinistro fa scorrere la tabella, e Ctrl+C copia quello che si vede selezionato; doppio clic
+su "10" e triplo clic sulla riga con la tabella spostata (copiati "10" e la riga con le tabulazioni
+e l'a capo); a finestra ingrandita la tabella ci sta (niente barra né ombra) e tornando stretta
+riparte da 0; allargando di poco l'anteprima lo scorrimento resta. La tabella con la parola lunga
+(`corta | parolaLunghissima…`) ora scorre invece di spezzarla. Misure in `ARCHITETTURA.md`.
+
+Da provare:
+- [ ] Zyruel: l'aspetto di barra e ombra a 175% (spessore, larghezza dell'ombra, dissolvenza);
+- [ ] tema chiaro: l'ombra `C_BG` sul bianco e la barra `C_SCROLL` sotto la tabella;
+- [ ] un touchpad: lo scorrimento di lato con due dita (frazioni di scatto) e il ritorno della
+      rotellina verticale;
+- [ ] una volta sola, dopo un triplo clic e Ctrl+C, la barra è rimasta visibile col mouse spostato
+      fuori dalla tabella; ripetuto tre volte senza rivederlo.
+
 ## 0000000000000000000000000000000000000000000000000000000000000000000. Tabelle nel Markdown letto (z-f-dev, novembre 2026)
 
 Compilate senza avvisi con MSVC e con zig. Provate da Claude il 29/11 a schermo, in z-f-dev al

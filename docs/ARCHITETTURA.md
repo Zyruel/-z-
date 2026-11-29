@@ -770,10 +770,10 @@ Mostra la voce sotto il cursore e la segue mentre ci si muove con le frecce.
     dalle tabelle, e il disegno usa sempre `ly + p.y + ln.base`). Le colonne: per ogni cella la
     parola più lunga e il testo su una riga (con i margini del codice in linea, come `mdWrap`);
     larghe quanto il testo se la tabella ci sta, altrimenti tra le due misure in proporzione a
-    quanto possono cedere; se non bastano neanche le parole, dalla colonna con la parola più corta
-    ognuna tiene la sua fino alla sua parte del resto. Le x delle linee verticali in `PV.mdC`
-    (`MdBox::c0`, `nc`), l'altezza di una riga di testo in `MdBox::sub` (dai caratteri usati in
-    tutta la tabella). Il pezzo `MS_CELL` ha la x dell'inizio della cella: da lì contano le
+    quanto possono cedere; se non bastano neanche le parole, ognuna alla sua parola più lunga e la
+    tabella scorre di lato (sotto, "Markdown, tabelle che scorrono"). Le x delle linee verticali in
+    `PV.mdC` (`MdBox::c0`, `nc`), l'altezza di una riga di testo in `MdBox::sub` (dai caratteri
+    usati in tutta la tabella). Il pezzo `MS_CELL` ha la x dell'inizio della cella: da lì contano le
     tabulazioni nel disegno, nel clic e nella selezione. Il mouse (`mdCellHit`) cerca la colonna
     tra le linee, poi la riga di testo più vicina, poi il carattere (`mdPieceHit`, lo stesso di
     `mdHit`); il doppio clic si ferma alla cella (un `MS_CELL` proprio sull'offset vuol dire la
@@ -781,6 +781,36 @@ Mostra la voce sotto il cursore e la segue mentre ci si muove con le frecce.
     `MS_CELL` tranne il primo di una riga. Due pezzi di codice
     di seguito (il `\` nascosto di `\|`) hanno un fondo solo: in `mdWrap` il secondo riprende il
     margine del primo.
+  - *Markdown, tabelle che scorrono (prompt 007):* `mdTableLayout` scrive in `MdBox::sxMax`
+    quanto la tabella è più larga della parte che si vede (dal rientro al bordo destro del testo;
+    0 se ci sta) e in `MdBox::grid` dove finisce la griglia; sotto, `GAP_S` + `EDGE` per la barra.
+    Lo scorrimento è in `PV.mdSX`, uno per blocco: `mdLayout` lo tiene e lo limita al massimo
+    nuovo (cambio di larghezza), `onPreviewResult` lo svuota per un altro file; `mdSetX` lo
+    sposta, sempre a pixel interi. Il disegno sposta i pezzi, la griglia e la selezione della
+    tabella di `mdSx` (`ox` in `drawPvMd`) dentro un `clipBegin` suo (due draw call in più per
+    tabella tagliata a schermo), salta i pezzi fuori dalla parte che si vede, poi rimette il
+    ritaglio del corpo e disegna ombra e barra (`drawMdTableEdges`: l'ombra a strisce di 1 px
+    con alfa crescente, perché non c'è una primitiva per le sfumature; la barra con
+    `drawPanelScrollH`, `render.cpp`). Il mouse: `mdHit` porta la x dentro la parte che si vede e
+    aggiunge lo scorrimento prima di `mdCellHit`; `mdTableAt` trova la tabella sotto il punto
+    (ricerca binaria sui `MdBox`), `mdBarAt` la sua barra; la geometria del cursore è
+    `panelThumb` (`render.cpp`), la stessa del disegno, attraverso `mdBar`. La tabella sotto il
+    mouse è `PV.mdHot` (`previewTableHover`, da `WM_MOUSEMOVE` e dopo la rotellina), con la
+    dissolvenza `PV.mdBarFade` aggiornata in `drawPreviewBody`; trascinando la selezione è quella
+    della riga sotto il mouse (`mdLineTable`). `WM_MOUSEHWHEEL` e Maiusc+`WM_MOUSEWHEEL` vanno a
+    `previewHWheel` (frazioni dei touchpad sommate in `PV.hwheelAcc`); la barra si trascina con
+    `PV.barDrag` (cattura del mouse, chiusa da `pvSelDragStop` come la selezione); `pvSelTick`
+    fa scorrere di lato con `mdSelTickX`, con la velocità del verticale.
+  - *Misurato, tabelle che scorrono* (prompt 007, build MSVC di prova, RTX 5070 Ti, 2560×1392 a
+    175%, finestra ingrandita, anteprima larga circa 1290 px, pannello F12 aperto;
+    `md_tabelle_larghe_252k.md` di `prove\formattata-prova.py`, 184 tabelle da 16 colonne, 7
+    tagliate a schermo): exe di prova da 1 340 416 a 1 345 024 byte (+4,5 KB). Impaginazione 1,76
+    ms dopo un cambio di larghezza (1,61 in un'altra finestra). Le tabelle che ci stanno non sono
+    state rimisurate: il loro codice è lo stesso (l'impaginazione ha perso un ordinamento, il
+    disegno un confronto per blocco). Preparazione del frame scorrendo di lato con la rotellina
+    0,31–0,36 ms (peggiore 0,48), in verticale nella stessa finestra 0,24–0,32: lo scorrimento di
+    lato non costa di più. Lavoro della GPU 0,09 ms. `WM_MOUSEHWHEEL` 0,31 ms il più lento.
+    Registro senza voci nuove.
   - *Misurato, tabelle* (1.0.0-beta.10, sessione delle tabelle senza prompt; build MSVC di prova, RTX 5070 Ti,
     2560×1392 a 175%, file di `prove\formattata-prova.py`): exe di prova da 1 323 520 a 1 340 416
     byte (+16,5 KB, 1,3%). Tokenizer da solo (`prove\formattata-tokenizer.py`, mediana di 21

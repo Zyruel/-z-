@@ -36,13 +36,29 @@ static float drawPanelItem(float x, float w, float y, float ih, float pad, bool 
     return tx + iconW;
 }
 
+// Il cursore di una barra di scorrimento su un binario lungo trackLen: dove comincia (dall'inizio del
+// binario) e quanto è lungo; first, visible, n come drawPanelScroll. false se non c'è niente da scorrere.
+// Lo usa anche il mouse sulla barra di una tabella del Markdown, così si prende quello che si vede
+static bool panelThumb(float trackLen, float first, float visible, float n, float& t0, float& tl) {
+    if (visible >= n) return false;
+    tl = std::max(px(ui::THUMB_MIN), trackLen * visible / n);
+    t0 = (trackLen - tl) * first / std::max(1.0f, n - visible);
+    return true;
+}
+
 // Barra di scorrimento di un pannello sovrapposto, al bordo destro right. first, visible, n: in
 // voci per un elenco che scorre voce per voce (menu, "Vai a"), in pixel per le opzioni
 static void drawPanelScroll(float right, float trackY, float trackH, int first, int visible, int n, float k) {
-    if (visible >= n) return;
-    float th = std::max(px(ui::THUMB_MIN), trackH * visible / (float)n);
-    float ty = trackY + (trackH - th) * first / (float)std::max(1, n - visible);
-    rrect(right - px(ui::GAP_S) - px(ui::EDGE), floorf(ty), px(ui::EDGE), floorf(th), px(ui::EDGE), fadeA(C_SCROLL, k));
+    float t0, tl;
+    if (!panelThumb(trackH, (float)first, (float)visible, (float)n, t0, tl)) return;
+    rrect(right - px(ui::GAP_S) - px(ui::EDGE), floorf(trackY + t0), px(ui::EDGE), floorf(tl), px(ui::EDGE), fadeA(C_SCROLL, k));
+}
+// La stessa barra in orizzontale, GAP_S sotto la linea above, col binario da trackX largo trackW (una
+// tabella del Markdown che scorre di lato); first, visible, n in pixel
+static void drawPanelScrollH(float trackX, float trackW, float above, float first, float visible, float n, float k) {
+    float t0, tl;
+    if (!panelThumb(trackW, first, visible, n, t0, tl)) return;
+    rrect(floorf(trackX + t0), above + px(ui::GAP_S), floorf(tl), px(ui::EDGE), px(ui::EDGE), fadeA(C_SCROLL, k));
 }
 
 // Anello di punti di un lavoro in corso, centrato in (cx, cy), diametro d: SPIN_DOTS punti fermi

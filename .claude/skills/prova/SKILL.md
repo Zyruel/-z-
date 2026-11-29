@@ -109,11 +109,15 @@ può (con il controllo dello schermo); altrimenti gli si chiede uno screenshot. 
   fin.", l'icona della finestra con la misura grande nel codice; la finestra si chiude dopo la
   prima icona; predefiniti 10 volte e `build\z-f-dev.exe`). Ogni
   avvio porta una finestra in primo piano: **solo a PC libero**;
-- `rotella.py <pid> <scatti> [ctrl|semplice] [x y]`: rotellina e Ctrl+rotellina mandate alla
-  finestra di quel PID (`WM_MOUSEWHEEL`, senza toccare mouse e tastiera), nel punto x y della
-  finestra o al centro. Lo strumento dello schermo non tiene Ctrl con la rotellina: lo zoom
-  della lista si prova da qui (`python -I prove/rotella.py <pid> 1`), poi si guarda con uno
-  screenshot;
+- `rotella.py <pid> <scatti> [ctrl|maiusc|semplice] [x y]`: rotellina, Ctrl+rotellina e
+  Maiusc+rotellina mandate alla finestra di quel PID (`WM_MOUSEWHEEL`, senza toccare mouse e
+  tastiera), nel punto x y della finestra (pixel veri dall'angolo dell'area interna: la x dello
+  screenshot per il suo fattore di scala, meno l'origine data da `ClientToScreen`) o al centro.
+  Lo strumento dello schermo non tiene Ctrl né Maiusc con la rotellina (prompt 007: Maiusc+su ha
+  fatto scorrere in verticale): lo zoom della lista e lo scorrimento di lato delle tabelle del
+  Markdown si provano da qui (`python -I prove/rotella.py <pid> 1`), poi si guarda con uno
+  screenshot. La rotellina orizzontale invece la manda lo strumento (`scroll` a destra o a
+  sinistra);
 - `predefinito.bat`: [z]f al posto di Explorer (apre cartelle come un altro programma e simula
   Win+E); `ripristina-explorer.bat` è l'emergenza che rimette Explorer;
 - `hw.bat`, `warp.bat`, `ibrido.bat`: GPU (WinSxS con `--gpu=hw`, `--gpu=warp`, ibrido);
@@ -191,6 +195,10 @@ può (con il controllo dello schermo); altrimenti gli si chiede uno screenshot. 
   una cartella con nomi lunghi il nome occupa tutta la colonna: un punto che sembra vuoto può
   avviare uno spostamento vero (è successo in WinSxS, annullato). **Prima di premere, uno zoom
   sul punto.**
+- **Le coordinate si leggono dallo screenshot intero, non dallo zoom:** l'immagine dello zoom non
+  dice la sua scala, e una x stimata da lì sbaglia di qualche pixel (prompt 007: un doppio clic su
+  "10" è caduto sullo spazio prima). Lo zoom serve a guardare, poi il punto si prende sullo
+  screenshot.
 - Attenzione a dove si clicca nella barra del titolo di [z]f: a destra ci sono riduci,
   ingrandisci e chiudi.
 - Non usare `open_application` per un programma di confronto già aperto, perché ne apre una

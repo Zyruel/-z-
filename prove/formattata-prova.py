@@ -1,6 +1,6 @@
 # [z]f — cartella di prova per l'anteprima formattata (JSON e XML): file finti, piccoli e grandi,
 # validi, sbagliati e tagliati a 256 KB. Per le misure: json_10k, json_252k, xml_10k, xml_252k,
-# md_10k, md_252k, md_tabelle_252k.
+# md_10k, md_252k, md_tabelle_252k, md_tabelle_larghe_252k.
 # Uso:  python -I prove\formattata-prova.py <cartella>
 import os, sys
 sys.stdout.reconfigure(encoding="utf-8")   # la console di Windows non è UTF-8, e -I ignora PYTHONUTF8
@@ -292,4 +292,11 @@ def md_table(i):
     rows = ''.join(f'| riga {j} | **{i * j}** | testo `{j}` della cella {j} |\n' for j in range(10))
     return f'## Tabella {i}\n\n| Nome | Valore | Note |\n|:-----|------:|:----:|\n{rows}\n'
 w('md_tabelle_252k.md', '# Tabelle\n\n' + fill(md_table, 252_000))
+# Tabelle più larghe del pannello anche a finestra ingrandita (16 colonne): lo scorrimento di lato,
+# per le misure del frame con molte tabelle tagliate a schermo
+def md_wide(i):
+    head = '| ' + ' | '.join(f'Colonna {c}' for c in range(1, 17)) + ' |\n|' + '---|' * 16 + '\n'
+    rows = ''.join('| ' + ' | '.join(f'valore-{i}-{j}-{c}' for c in range(1, 17)) + ' |\n' for j in range(4))
+    return f'## Tabella larga {i}\n\n{head}{rows}\n'
+w('md_tabelle_larghe_252k.md', '# Tabelle larghe\n\n' + fill(md_wide, 252_000))
 print('ok:', root)

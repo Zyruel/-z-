@@ -1765,8 +1765,9 @@ struct MdPiece { uint32_t s, e; float x, w; uint16_t st; int8_t font; float y; }
 // da solo. Selezione e copia passano da qui
 struct MdLine { float y, h, base; uint32_t p0, p1; uint32_t block; uint32_t s0, s1; bool brk; };
 // Le righe di un blocco, il rientro, da dove a dove; per una tabella le nc + 1 linee verticali da c0 in
-// Preview::mdC (la x come i pezzi) e l'altezza di una riga di testo delle celle (sub)
-struct MdBox { uint32_t l0, l1; float left, top, bot; uint32_t c0, nc; float sub; };
+// Preview::mdC (la x come i pezzi), l'altezza di una riga di testo delle celle (sub), dove finisce la
+// griglia (grid: sotto c'è lo spazio della barra) e quanto può scorrere di lato (sxMax, 0 se ci sta)
+struct MdBox { uint32_t l0, l1; float left, top, bot; uint32_t c0, nc; float sub, grid, sxMax; };
 
 struct Preview {
     // Voce sotto il cursore: a ogni frame si confrontano cartella e indice (economico); solo se
@@ -1810,6 +1811,13 @@ struct Preview {
     const PvRes* mdRes = nullptr;
     float mdW = -1, mdH = 0, mdY = 0, mdView = 0;
     int mdGen = -1;
+    // Tabelle più larghe del pannello (DESIGN.md, "Markdown letto"): lo scorrimento di lato di ognuna (per
+    // blocco, in pixel: si azzera cambiando file, resta a un cambio di larghezza), quella sotto il mouse
+    // (la sua barra si vede) e quella di cui si trascina la barra (barOff: il punto preso nel cursore)
+    std::vector<float> mdSX;
+    int mdHot = -1, barDrag = -1;
+    HoverFade mdBarFade;
+    float barOff = 0, hwheelAcc = 0, dragAccX = 0;
     // Una cartella è una lista come quella principale (ListPane: voci, selezione, vista), che si
     // scambia con App nei PaneScope per disegnarla e agirci. Possiede il Listing (preso da PvRes).
     ListPane pane;
@@ -1858,10 +1866,11 @@ static ListPane* previewPaneFor(const std::wstring& folder) {
     return p && !_wcsicmp(p->cur->path.c_str(), folder.c_str()) ? p : nullptr;
 }
 
-// Il trascinamento della selezione del testo finisce: il mouse torna libero
+// Il trascinamento della selezione del testo, o della barra di una tabella, finisce: il mouse torna libero
 static void pvSelDragStop() {
-    if (PV.selDrag && GetCapture() == A.hwnd) ReleaseCapture();
+    if ((PV.selDrag || PV.barDrag >= 0) && GetCapture() == A.hwnd) ReleaseCapture();
     PV.selDrag = false;
+    PV.barDrag = -1;
     KillTimer(A.hwnd, 20);
 }
 // Il testo cambia (un'altra voce, il pannello chiuso): niente selezione
@@ -1902,11 +1911,14 @@ static void pvSetResult(PvRes* o) {
     pvClosedRebuild();
     // L'impaginazione del Markdown è del contenuto di prima; i suoi caratteri servono solo a un Markdown
     PV.mdRes = nullptr;
+    PV.mdHot = -1; // gli indici dei blocchi sono del contenuto di prima
+    PV.mdBarFade = HoverFade();
     if (!o || o->md.empty()) {
         std::vector<MdPiece>().swap(PV.mdP);
         std::vector<MdLine>().swap(PV.mdL);
         std::vector<MdBox>().swap(PV.mdB);
         std::vector<float>().swap(PV.mdC);
+        std::vector<float>().swap(PV.mdSX);
         styleReset();
     }
     double t0 = nowMs();
@@ -2143,7 +2155,7 @@ static void onPreviewResult(PvRes* o) {
     PV.running--;
     if (o->gen != PV.gen || !PV.want) { delete o; pvPump(); return; } // superato
     bool same = PV.shown.path == PV.item.path;
-    if (!same) { PV.top = PV.topSub = 0; PV.mdY = 0; } // stessa voce (un log che cresce): si resta dove si era
+    if (!same) { PV.top = PV.topSub = 0; PV.mdY = 0; PV.mdSX.clear(); } // stessa voce (un log che cresce): si resta dove si era
     // Lo stesso testo riletto tiene selezione e tastiera (il file è cresciuto: l'inizio è quello di
     // prima); un'altra voce, o un altro contenuto, le perde
     bool sameText = same && o->kind == PV_TEXT && PV.res && PV.res->kind == PV_TEXT;
@@ -2395,6 +2407,8 @@ static int pvScanHit(int s, int q, float dx, float tab0, bool under) {
 }
 
 // Selezione nel Markdown letto: con la sua impaginazione, più avanti
+static bool mdLaidOut();
+static void previewTableHover(int x, int y);
 static int mdHit(int x, int y, bool under, int* line);
 static void mdSelectWord(int i, int li);
 static void mdSelectPara(int li);
@@ -2541,8 +2555,10 @@ static bool previewWheel(int x, int y, float lines) {
     int d = (int)PV.wheelAcc;
     PV.wheelAcc -= (float)d;
     if (!d) return true;
-    if (pvIsMd()) mdScroll(d * mdLineStep());
-    else if (PV.res->kind == PV_TEXT && pvLineCount() > 0 && PV.wrapW > 0) pvTextScroll(d);
+    if (pvIsMd()) {
+        mdScroll(d * mdLineStep());
+        previewTableHover(x, y); // sotto il mouse ora c'è un'altra riga, forse un'altra tabella
+    } else if (PV.res->kind == PV_TEXT && pvLineCount() > 0 && PV.wrapW > 0) pvTextScroll(d);
     A.dirty = true;
     return true;
 }
@@ -2567,12 +2583,105 @@ static bool pvTextAt(int x, int y) {
     return inPreview(x, y) && y >= g.bodyTop && y < g.bodyBot;
 }
 
+// --- tabelle del Markdown che scorrono di lato (DESIGN.md, "Markdown letto", tabelle) ---
+// Lo scorrimento della tabella bi, e lo spostamento entro quanto può scorrere (true se è cambiato).
+// Solo con l'impaginazione del contenuto mostrato (mdLaidOut), che ha dato a mdSX un posto per blocco
+static float mdSx(size_t bi) { return bi < PV.mdSX.size() ? PV.mdSX[bi] : 0.0f; }
+static bool mdSetX(size_t bi, float v) {
+    float was = PV.mdSX[bi];
+    PV.mdSX[bi] = std::max(0.0f, std::min(floorf(v), PV.mdB[bi].sxMax));
+    return PV.mdSX[bi] != was;
+}
+// La tabella che scorre di lato sotto il punto (l'indice del blocco), -1 nessuna: dalla prima riga a
+// GAP_S sotto il posto della barra (così la barra si prende alta quanto SCROLL_W), dal rientro al bordo
+// destro del testo
+static int mdTableAt(int x, int y) {
+    if (!pvTextAt(x, y) || !pvIsMd() || !mdLaidOut()) return -1;
+    PvGeom g = pvGeom();
+    float dy = (float)y - g.bodyTop + PV.mdY, gs = px(ui::GAP_S);
+    const std::vector<MdBox>& B = PV.mdB;
+    size_t k = (size_t)(std::upper_bound(B.begin(), B.end(), dy, [](float v, const MdBox& b) { return v < b.top; }) - B.begin());
+    // L'ultimo blocco che comincia sopra dy, o quello prima, se la sua barra sporge nel blocco dopo
+    for (size_t i = k; i > 0 && i + 2 > k; i--) {
+        const MdBox& b = B[i - 1];
+        if (b.sxMax > 0 && dy < b.bot + gs) return x >= g.x0 + b.left && x < g.x1 ? (int)(i - 1) : -1;
+    }
+    return -1;
+}
+// La riga li (indice in PV.mdL) è di una tabella che scorre: il suo blocco, se no -1
+static int mdLineTable(int li) {
+    if (li < 0 || !mdLaidOut()) return -1;
+    uint32_t bi = PV.mdL[(size_t)li].block;
+    return PV.mdB[bi].sxMax > 0 ? (int)bi : -1;
+}
+// La barra della tabella bi, nella finestra: il binario dal rientro al bordo destro del testo (la parte
+// della tabella che si vede) e la linea sotto la griglia; il cursore come lo disegna drawPanelScrollH
+struct MdBar { float x, w, above, t0, tl; };
+static bool mdBar(size_t bi, MdBar& r) {
+    PvGeom g = pvGeom();
+    const MdBox& b = PV.mdB[bi];
+    r.x = g.x0 + b.left;
+    r.w = g.x1 - r.x;
+    r.above = g.bodyTop - PV.mdY + b.grid;
+    return panelThumb(r.w, mdSx(bi), r.w, r.w + b.sxMax, r.t0, r.tl);
+}
+// La barra sotto il punto: la tabella, se no -1. Sotto la griglia, alta GAP_S + EDGE + GAP_S (SCROLL_W)
+static int mdBarAt(int x, int y) {
+    int bi = mdTableAt(x, y);
+    MdBar r;
+    if (bi < 0 || !mdBar((size_t)bi, r)) return -1;
+    return (float)y >= r.above && (float)y < r.above + 2 * px(ui::GAP_S) + px(ui::EDGE) ? bi : -1;
+}
+// Il mouse sopra una tabella che scorre: si vede la sua barra (con la dissolvenza, in drawPreviewBody).
+// Mentre se ne trascina la barra resta quella
+static void previewTableHover(int x, int y) {
+    int h = PV.barDrag >= 0 ? PV.barDrag : mdTableAt(x, y);
+    if (h != PV.mdHot) { PV.mdHot = h; A.dirty = true; }
+}
+// Rotellina di lato, o Maiusc+rotellina (notches: verso destra), sopra una tabella che scorre: la sposta
+// di WHEEL_LINES righe di testo per scatto, come in verticale; i touchpad danno frazioni di pixel, che si
+// accumulano. false altrove: lì la rotellina fa quello che faceva
+static bool previewHWheel(int x, int y, float notches) {
+    int bi = mdTableAt(x, y);
+    if (bi < 0) return false;
+    PV.hwheelAcc += notches * ui::WHEEL_LINES * mdLineStep();
+    float d = (float)(int)PV.hwheelAcc;
+    PV.hwheelAcc -= d;
+    if (d != 0 && mdSetX((size_t)bi, PV.mdSX[(size_t)bi] + d)) A.dirty = true;
+    return true;
+}
+// Clic sulla barra di una tabella: sul cursore lo si tiene dove lo si è preso; sul binario il cursore
+// salta lì, centrato sul mouse, e si trascina da lì, come la barra della lista
+static bool mdBarDown(int x, int y) {
+    int bi = mdBarAt(x, y);
+    MdBar r;
+    if (bi < 0 || !mdBar((size_t)bi, r)) return false;
+    float m = (float)x - r.x;
+    if (m < r.t0 || m > r.t0 + r.tl) {
+        mdSetX((size_t)bi, (m - r.tl * 0.5f) / std::max(1.0f, r.w - r.tl) * PV.mdB[(size_t)bi].sxMax);
+        mdBar((size_t)bi, r);
+    }
+    PV.barDrag = PV.mdHot = bi;
+    PV.barOff = m - r.t0;
+    SetCapture(A.hwnd);
+    A.dirty = true;
+    return true;
+}
+static void mdBarMove(int x) {
+    size_t bi = (size_t)PV.barDrag;
+    MdBar r;
+    if (!mdLaidOut() || bi >= PV.mdB.size() || !mdBar(bi, r)) { pvSelDragStop(); return; } // un altro contenuto
+    if (mdSetX(bi, ((float)x - r.x - PV.barOff) / std::max(1.0f, r.w - r.tl) * PV.mdB[bi].sxMax)) A.dirty = true;
+}
+
 // Clic nel testo: dà la tastiera all'anteprima e comincia una selezione (con Shift la allunga dal
-// suo inizio); subito dopo un doppio clic, nello stesso punto, prende la riga
+// suo inizio); subito dopo un doppio clic, nello stesso punto, prende la riga. Sulla barra di una
+// tabella la trascina
 static bool previewTextDown(int x, int y, bool shift) {
     if (!pvTextAt(x, y)) return false;
     PV.keys = true;
     A.dirty = true;
+    if (mdBarDown(x, y)) return true;
     if (int k = pvNodeHit(x, y); k >= 0) { pvNodeToggle(k); return true; } // quadratino o "… N voci"
     int line = -1, i = pvIsMd() ? mdHit(x, y, false, &line) : pvTextHit(x, y);
     if (nowMs() - PV.dblAt < GetDoubleClickTime() && abs(x - PV.dblPt.x) <= GetSystemMetrics(SM_CXDOUBLECLK) / 2 &&
@@ -2587,7 +2696,7 @@ static bool previewTextDown(int x, int y, bool shift) {
     PV.selDrag = true;
     PV.dragX = x;
     PV.dragY = y;
-    PV.dragAcc = 0;
+    PV.dragAcc = PV.dragAccX = 0;
     SetCapture(A.hwnd);
     SetTimer(A.hwnd, 20, ui::DRAG_TICK, nullptr); // oltre i bordi il testo scorre (pvSelTick)
     return true;
@@ -2596,8 +2705,10 @@ static bool previewTextDown(int x, int y, bool shift) {
 static bool previewTextDblClk(int x, int y) {
     if (!pvTextAt(x, y)) return false;
     // Sul quadratino il secondo clic non fa niente, come sull'intestazione di un gruppo: non riapre ciò
-    // che il primo ha chiuso, e non è una parola da selezionare
+    // che il primo ha chiuso, e non è una parola da selezionare. Sulla barra di una tabella è un clic
+    // come il primo (non c'è una parola da prendere)
     if (pvNodeHit(x, y) >= 0) return true;
+    if (mdBarDown(x, y)) return true;
     if (pvIsMd()) {
         int line = -1, i = mdHit(x, y, true, &line); // il carattere sotto il mouse
         mdSelectWord(i, line);
@@ -2612,44 +2723,73 @@ static bool previewTextDblClk(int x, int y) {
 }
 
 static bool previewTextMove(int x, int y, WPARAM wp) {
+    if (PV.barDrag >= 0) { // la barra di una tabella
+        if (!(wp & MK_LBUTTON) || !PV.textShown) { pvSelDragStop(); return false; }
+        mdBarMove(x);
+        return true;
+    }
     if (!PV.selDrag) return false;
     if (!(wp & MK_LBUTTON) || !PV.textShown) { pvSelDragStop(); return false; } // il rilascio si è perso
     PV.dragX = x;
     PV.dragY = y;
-    int c = pvTextHit(x, y);
+    int line = -1, c = pvIsMd() ? mdHit(x, y, false, &line) : pvTextHit(x, y);
     if (c != PV.selCaret) { PV.selCaret = c; A.dirty = true; }
+    // Si vede la barra della tabella in cui si seleziona, anche col mouse oltre i suoi bordi (scorre)
+    if (int h = mdLineTable(line); h != PV.mdHot) { PV.mdHot = h; A.dirty = true; }
     return true;
 }
 
-static bool previewTextUp() {
-    if (!PV.selDrag) return false;
+static bool previewTextUp(int x, int y) {
+    if (!PV.selDrag && PV.barDrag < 0) return false;
     pvSelDragStop();
+    previewTableHover(x, y); // la barra resta solo se il mouse è sulla sua tabella
     return true;
+}
+
+// Di lato, mentre si trascina nel Markdown: la tabella della riga sotto il mouse scorre se il mouse è
+// prima del suo rientro o oltre il bordo destro del testo, come il testo in verticale. true se si è mossa
+static bool mdSelTickX(const PvGeom& g, float lh) {
+    int line = -1;
+    mdHit(PV.dragX, PV.dragY, false, &line);
+    int bi = mdLineTable(line);
+    float l = bi >= 0 ? g.x0 + PV.mdB[(size_t)bi].left : 0;
+    float d = bi < 0 ? 0 : PV.dragX < l ? PV.dragX - l : PV.dragX >= g.x1 ? PV.dragX - g.x1 + 1 : 0;
+    if (d == 0) { PV.dragAccX = 0; return false; }
+    PV.dragAccX += (d < 0 ? -1 : 1) * ui::DRAG_SCROLL * std::min(ui::MARQUEE_SCROLL_MAX, 1 + fabsf(d) / lh);
+    int k = (int)PV.dragAccX;
+    PV.dragAccX -= (float)k;
+    return k && mdSetX((size_t)bi, PV.mdSX[(size_t)bi] + k * lh);
 }
 
 // Timer 20, mentre si trascina: col mouse sopra o sotto le righe il testo scorre, più veloce quanto
-// più il mouse è lontano, come il rettangolo della lista (DRAG_SCROLL, MARQUEE_SCROLL_MAX)
+// più il mouse è lontano, come il rettangolo della lista (DRAG_SCROLL, MARQUEE_SCROLL_MAX); nel
+// Markdown, oltre i bordi di una tabella che scorre, anche la tabella di lato
 static void pvSelTick() {
     if (!PV.selDrag || GetCapture() != A.hwnd || !PV.textShown) { pvSelDragStop(); return; }
     PvGeom g = pvGeom();
     // Il Markdown scorre in pixel, col passo della rotellina, fino al bordo del corpo
     bool md = pvIsMd();
     float lh = md ? mdLineStep() : pvLineH(), top = g.bodyTop, bot = md ? g.bodyBot : g.bodyTop + PV.visRows * lh;
+    bool moved = md && mdSelTickX(g, lh);
     float d = PV.dragY < top ? PV.dragY - top : PV.dragY > bot ? PV.dragY - bot : 0;
-    if (d == 0) { PV.dragAcc = 0; return; }
-    PV.dragAcc += (d < 0 ? -1 : 1) * ui::DRAG_SCROLL * std::min(ui::MARQUEE_SCROLL_MAX, 1 + fabsf(d) / lh);
-    int k = (int)PV.dragAcc;
-    PV.dragAcc -= (float)k;
-    if (!k) return;
-    if (md) {
+    int k = 0;
+    if (d != 0) {
+        PV.dragAcc += (d < 0 ? -1 : 1) * ui::DRAG_SCROLL * std::min(ui::MARQUEE_SCROLL_MAX, 1 + fabsf(d) / lh);
+        k = (int)PV.dragAcc;
+        PV.dragAcc -= (float)k;
+    } else {
+        PV.dragAcc = 0;
+    }
+    if (k && md) {
         float y0 = PV.mdY;
         mdScroll(k * lh);
-        if (PV.mdY == y0) return; // già in cima o in fondo
-    } else {
+        moved |= PV.mdY != y0; // se no già in cima o in fondo
+    } else if (k) {
         int top0 = PV.top, sub0 = PV.topSub;
         pvTextScroll(k);
-        if (PV.top == top0 && PV.topSub == sub0) return; // già in cima o in fondo
+        moved |= PV.top != top0 || PV.topSub != sub0;
     }
+    if (!moved) return;
     PV.selCaret = pvTextHit(PV.dragX, PV.dragY);
     A.dirty = true;
 }
@@ -2976,7 +3116,8 @@ template <class F> static void mdWrap(const MdBlock& b, uint32_t r0, uint32_t r1
 // in ordine (così selezione e copia restano nell'ordine del file), ognuno con la sua y, perché il testo di
 // una cella va a capo. Le colonne come in un browser: larghe quanto il loro testo se la tabella ci sta;
 // se no si stringono, mai sotto la parola più lunga, di più quelle col testo più lungo; se neanche così,
-// in proporzione alla parola più lunga, e le parole si spezzano. Ogni cella ha in testa il suo MS_CELL
+// ognuna alla sua parola più lunga, e la tabella più larga del pannello scorre di lato, con sotto lo
+// spazio della sua barra (le parole non si spezzano). Ogni cella ha in testa il suo MS_CELL
 // (non si disegna, la x è l'inizio della cella); le righe di testo alte uguali in tutta la tabella, così
 // in una riga le linee di base delle celle coincidono; in verticale il testo è a metà della riga, come su
 // GitHub, e l'intestazione di una colonna senza allineamento scritto è centrata
@@ -3047,23 +3188,8 @@ static void mdTableLayout(size_t bi, float W, float& y, uint32_t& last) {
     float sub = asc + desc, avail = W - box.left - (float)(nc + 1) * one - (float)nc * 2 * padX, sMn = 0, sMx = 0;
     for (size_t c = 0; c < nc; c++) { sMn += cmn[c]; sMx += cmx[c]; }
     cw.resize(nc);
-    if (sMn > avail) {
-        // Neanche le parole più lunghe ci stanno: dalla colonna con la parola più corta, ognuna tiene la
-        // sua se non supera la sua parte di quello che resta; le altre si dividono il resto e le parole si
-        // spezzano (così una parola enorme in una colonna non stringe le altre a una lettera per riga)
-        static std::vector<uint32_t> by;
-        by.resize(nc);
-        for (size_t c = 0; c < nc; c++) by[c] = (uint32_t)c;
-        std::sort(by.begin(), by.end(), [](uint32_t a, uint32_t z) { return cmn[a] < cmn[z]; });
-        float left = std::max(0.0f, avail);
-        for (size_t k = 0; k < nc; k++) {
-            cw[by[k]] = std::max(1.0f, floorf(std::min(cmn[by[k]], left / (float)(nc - k))));
-            left = std::max(0.0f, left - cw[by[k]]);
-        }
-    } else {
-        for (size_t c = 0; c < nc; c++)
-            cw[c] = sMx <= avail ? cmx[c] : floorf(cmn[c] + (cmx[c] - cmn[c]) * (avail - sMn) / (sMx - sMn));
-    }
+    for (size_t c = 0; c < nc; c++) // neanche le parole più lunghe ci stanno: ognuna la sua, e si scorre
+        cw[c] = sMn > avail ? cmn[c] : sMx <= avail ? cmx[c] : floorf(cmn[c] + (cmx[c] - cmn[c]) * (avail - sMn) / (sMx - sMn));
     // Le linee verticali: la x di ognuna, larga one; tra due, il margine, il testo e il margine
     box.c0 = (uint32_t)PV.mdC.size();
     box.nc = (uint32_t)nc;
@@ -3119,6 +3245,11 @@ static void mdTableLayout(size_t bi, float W, float& y, uint32_t& last) {
         y += h;
     }
     y += one; // la linea sotto l'ultima riga
+    box.grid = y;
+    // Più larga del pannello: quanto scorre (la parte che si vede va dal rientro al bordo destro del testo)
+    // e sotto lo spazio della barra, che c'è anche quando la barra non si vede (se no coprirebbe l'ultima riga)
+    box.sxMax = sMn > avail ? std::max(0.0f, ceilf(xc + one - W)) : 0.0f;
+    if (box.sxMax > 0) y += px(ui::GAP_S) + px(ui::EDGE);
 }
 
 // Impagina tutto il documento alla larghezza W (mdWrap; le tabelle con mdTableLayout)
@@ -3131,6 +3262,7 @@ static void mdLayout(float W) {
     Ls.clear();
     PV.mdC.clear();
     PV.mdB.assign(o.md.size(), MdBox{});
+    PV.mdSX.resize(o.md.size(), 0.0f); // le tabelle restano scorse dov'erano (entro il massimo nuovo, sotto)
     float y = 0, gapIn = px(ui::LINE_GAP);
     uint32_t last = 0; // dove finisce nel file la riga di prima
     for (size_t bi = 0; bi < o.md.size(); bi++) {
@@ -3165,6 +3297,7 @@ static void mdLayout(float W) {
             });
             y += pad;
         }
+        PV.mdSX[bi] = std::min(PV.mdSX[bi], box.sxMax); // 0 per gli altri blocchi
         box.l1 = (uint32_t)Ls.size();
         box.bot = y;
     }
@@ -3274,7 +3407,10 @@ static int mdHit(int x, int y, bool under, int* line) {
     if (above) return (int)ln.s0;
     if (below || past) return (int)ln.s1;
     float dx = x - g.x0, l = mdLineLeft(ln), edge = under ? 1.0f : 0.5f;
-    if (PV.res->md[ln.block].kind == MD_TABLE) return mdCellHit(ln, dx, dy - ln.y, edge);
+    if (PV.res->md[ln.block].kind == MD_TABLE) { // il punto nella parte che si vede, con lo scorrimento di lato
+        float vx = std::max(PV.mdB[ln.block].left, std::min(dx, g.x1 - g.x0 - 1));
+        return mdCellHit(ln, vx + mdSx(ln.block), dy - ln.y, edge);
+    }
     for (uint32_t pi = ln.p0; pi < ln.p1; pi++) {
         const MdPiece& p = PV.mdP[pi];
         if (dx < p.x) return (int)p.s;
@@ -3392,6 +3528,26 @@ static std::wstring mdMark(const MdBlock& b) {
     return std::wstring(1, b.list <= 1 ? L'\x2022' : b.list == 2 ? L'\x25E6' : L'\x25AA');
 }
 
+// I bordi di una tabella che scorre di lato (bi; y0: la y 0 del documento nella finestra). L'ombra dove
+// la tabella continua: C_BG sempre più fitto verso il bordo, larga GAP_L, che copre il testo tagliato e si
+// vede anche senza mouse; più leggera quanto meno resta da scorrere, arrivati in fondo sparisce. Poi la
+// barra, col mouse sopra la tabella (dissolvenza dell'hover)
+static void drawMdTableEdges(const PvGeom& g, size_t bi, float y0) {
+    const MdBox& box = PV.mdB[bi];
+    float sx = mdSx(bi), sw = px(ui::GAP_L), one = 1.0f, l = g.x0 + box.left;
+    float ty = std::max(g.bodyTop, y0 + box.top), th = std::min(g.bodyBot, y0 + box.grid) - ty;
+    float kl = std::min(1.0f, sx / sw), kr = std::min(1.0f, (box.sxMax - sx) / sw);
+    int n = (int)sw;
+    for (int i = 0; i < n && th > 0; i++) {
+        float a = (float)(n - i) / (float)n; // 1 al bordo
+        if (kl > 0) rect(l + (float)i, ty, one, th, fadeA(C_BG, a * kl));
+        if (kr > 0) rect(g.x1 - one - (float)i, ty, one, th, fadeA(C_BG, a * kr));
+    }
+    MdBar r;
+    float k = hoverAlpha(PV.mdBarFade, (int)bi);
+    if (k > 0 && mdBar(bi, r)) drawPanelScrollH(r.x, r.w, r.above, sx, r.w, r.w + box.sxMax, k);
+}
+
 static void drawPvMd(const PvGeom& g) {
     const PvRes& o = *PV.res;
     const wchar_t* t = o.text.c_str();
@@ -3431,11 +3587,11 @@ static void drawPvMd(const PvGeom& g) {
     // In una riga di tabella: il testo selezionato di ogni riga di testo di una cella, dal primo
     // all'ultimo punto, alto fino alla riga di testo dopo nella stessa cella (come in un blocco). Le
     // tabulazioni e l'a capo che la copia mette tra celle e righe non si vedono: sono il bordo
-    auto cellSel = [&](const MdLine& ln, float ly, float sub) {
+    auto cellSel = [&](const MdLine& ln, float ox, float ly, float sub) { // ox: la x 0 dei pezzi, spostata di lato
         if (sa >= sb || (int)ln.s0 >= sb || (int)ln.s1 < sa) return;
         float cl = 0, sx0 = -1, sx1 = 0, sy = 0, gap = px(ui::LINE_GAP);
         auto flush = [&](float h) {
-            if (sx0 >= 0) rect(x0 + sx0, ly + sy, sx1 - sx0, h, selCol);
+            if (sx0 >= 0) rect(ox + sx0, ly + sy, sx1 - sx0, h, selCol);
             sx0 = -1;
         };
         for (uint32_t pi = ln.p0; pi < ln.p1; pi++) {
@@ -3466,6 +3622,18 @@ static void drawPvMd(const PvGeom& g) {
         if (bk.kind == MD_CODE) rrect(x0 + box.left, by0, W - box.left, by1 - by0, rs, C_CODE);
         float pad = mdPad(bk), l = x0 + box.left + pad;
         uint32_t base = bk.quote ? C_DIM : C_TEXT;
+        bool table = bk.kind == MD_TABLE, cut = table && box.sxMax > 0;
+        if (bk.mark && box.l1 > box.l0 && bk.kind != MD_RULE) { // in una tabella accanto alla prima riga di testo
+            const MdLine& ln = Ls[box.l0];
+            std::wstring m = mdMark(bk);
+            float mw = (float)textWidth(m.c_str(), (int)m.size()), my = 0;
+            for (uint32_t pi = ln.p0; table && pi < ln.p1; pi++) if (!(PV.mdP[pi].st & MS_CELL)) { my = PV.mdP[pi].y; break; }
+            drawText(x0 + box.left - px(ui::GAP_S) - mw, y0 + ln.y + my + ln.base - F.ascent, m, C_DIM);
+        }
+        // Una tabella più larga del pannello: spostata di lato (ox è la x 0 dei suoi pezzi) e ritagliata dal
+        // suo rientro al bordo destro del testo, così non passa sotto il segno dell'elenco o la citazione
+        float ox = x0 - mdSx(bi);
+        if (cut) clipBegin(x0 + box.left, top, g.x1, g.bodyBot);
         for (uint32_t li = box.l0; li < box.l1; li++) {
             const MdLine& ln = Ls[li];
             float ly = y0 + ln.y;
@@ -3477,28 +3645,21 @@ static void drawPvMd(const PvGeom& g) {
                 rect(x0 + box.left, floorf(ly + ln.h * 0.5f), W - box.left, one, C_LINE);
                 continue;
             }
-            bool table = bk.kind == MD_TABLE;
             if (table) { // la griglia come su GitHub: righe alterne (la seconda del corpo, la quarta…) e bordi
-                float tx = x0 + PV.mdC[box.c0], tw = PV.mdC[box.c0 + box.nc] + one - PV.mdC[box.c0];
+                float tx = ox + PV.mdC[box.c0], tw = PV.mdC[box.c0 + box.nc] + one - PV.mdC[box.c0];
                 uint32_t r = li - box.l0;
                 if (r >= 2 && r % 2 == 0) rect(tx, ly, tw, ln.h, C_CODE);
                 rect(tx, ly, tw, one, C_LINE);
-                for (uint32_t c = 0; c <= box.nc; c++) rect(x0 + PV.mdC[box.c0 + c], ly, one, ln.h, C_LINE);
+                for (uint32_t c = 0; c <= box.nc; c++) rect(ox + PV.mdC[box.c0 + c], ly, one, ln.h, C_LINE);
                 if (li + 1 == box.l1) rect(tx, ly + ln.h, tw, one, C_LINE);
-            }
-            if (li == box.l0 && bk.mark) { // in una tabella accanto alla prima riga di testo
-                std::wstring m = mdMark(bk);
-                float mw = (float)textWidth(m.c_str(), (int)m.size()), my = 0;
-                for (uint32_t pi = ln.p0; table && pi < ln.p1; pi++) if (!(PV.mdP[pi].st & MS_CELL)) { my = PV.mdP[pi].y; break; }
-                drawText(x0 + box.left - px(ui::GAP_S) - mw, ly + my + ln.base - F.ascent, m, C_DIM);
             }
             // Prima il fondo del codice in linea, poi la selezione sopra, poi il testo
             for (uint32_t pi = ln.p0; pi < ln.p1; pi++) {
                 const MdPiece& p = PV.mdP[pi];
                 if (!(p.st & MS_SOFT) && mdInlineCode(bk, p.st))
-                    rrect(x0 + p.x - xs, floorf(ly + p.y + ln.base - fontAscent(p.font)), p.w + 2 * xs, (float)fontLineH(p.font), rs, C_CODE);
+                    rrect(ox + p.x - xs, floorf(ly + p.y + ln.base - fontAscent(p.font)), p.w + 2 * xs, (float)fontLineH(p.font), rs, C_CODE);
             }
-            if (table) cellSel(ln, ly, box.sub);
+            if (table) cellSel(ln, ox, ly, box.sub);
             else lineSel(li, ln, bk, ly, selH);
             float cl = l - x0; // dove cominciano le tabulazioni: la riga, o la cella (il suo MS_CELL)
             for (uint32_t pi = ln.p0; pi < ln.p1; pi++) {
@@ -3508,7 +3669,8 @@ static void drawPvMd(const PvGeom& g) {
                 int f = p.font;
                 float gy = floorf(ly + p.y + ln.base - fontAscent(f));
                 uint32_t col = (p.st & MS_LINK) ? C_ACCENT : (p.st & (MS_DIM | MS_STRIKE)) ? C_DIM : base;
-                float gx = floorf(x0 + p.x), w = 0;
+                float gx = floorf(ox + p.x), w = 0;
+                if (cut && (gx >= g.x1 || gx + p.w <= x0 + box.left)) continue; // di lato, fuori dalla parte che si vede
                 for (int k = (int)p.s; k < (int)p.e;) {
                     uint32_t cp = decodeUtf16(t, (int)p.e, k);
                     float a = mdAdv(f, cp, p.x + w - cl);
@@ -3517,6 +3679,10 @@ static void drawPvMd(const PvGeom& g) {
                 }
                 if (p.st & MS_STRIKE) rect(gx, floorf(ly + p.y + ln.base - fontXh(f) * 0.5f), p.w, one, col);
             }
+        }
+        if (cut) {
+            clipBegin(g.x0 - A.padX, top, g.x1 + A.padX, g.bodyBot); // di nuovo il corpo
+            drawMdTableEdges(g, bi, y0);
         }
     }
     clipEnd();
@@ -3617,6 +3783,7 @@ static void drawPreview(double dt) {
 static void drawPreviewBody(double dt) {
     if (A.prevW <= 0) return;
     hoverFadeUpdate(PV.viewFade, PV.viewHover ? 0 : -1, dt);
+    hoverFadeUpdate(PV.mdBarFade, PV.mdHot, dt); // la barra della tabella del Markdown sotto il mouse
     float x = A.prevX, W = A.prevX + A.prevW;
     PvGeom g = pvGeom();
     // Bordo con la lista (C_SEL_EDGE mentre lo si trascina): a sinistra per tutta l'altezza, o sopra.
