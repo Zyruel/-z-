@@ -632,7 +632,9 @@ doppione.
       corsivo. Titolo di livello 1 a `MD_H1` (1,5) volte il testo, di livello 2 a `MD_H2`
       (1,25), dal 3 al 6 alla misura del testo. Codice nel carattere dell'anteprima (sezione 4).
       Ogni carattere si crea la prima volta che serve e si libera quando l'anteprima passa ad
-      altro;
+      altro. Tabulazioni e caratteri di controllo sono spazi: nel codice come nel testo semplice,
+      negli altri caratteri uno spazio solo, come in un browser (Segoe UI ha un glifo per 0x0C e un
+      riquadro per gli altri);
     - **i segni non si vedono**: `#`, `**`, `_`, `` ` ``, `>`, `[ ](url)`, `\` davanti a un
       segno. Le righe di un paragrafo si uniscono e vanno a capo sulle parole alla larghezza del
       pannello (un a capo da solo nel file è uno spazio); due spazi o `\` alla fine della riga
@@ -836,14 +838,18 @@ doppione.
     cestino entra nella colonna e spinge il glifo alla sua sinistra, a `GAP_M`, con la stessa
     dissolvenza: si vedono tutti e due (scelta di Zyruel). Il tooltip della voce ha in testa "Stato"
     col motivo ("scollegato: il server non risponde", "non raggiungibile: il server non accetta le
-    credenziali", "scollegato: l'unità Q: non c'è") e in fondo "Clic: riprova". Aprendo la voce (o
-    una cartella lì dentro) senza riuscirci, nessun avviso: lo dice la voce; l'avviso resta se la
-    voce non si vede (barra nascosta, sezione chiusa) o se l'errore riguarda solo quella cartella;
+    credenziali", "non raggiungibile: condivisione non trovata", "scollegato: l'unità Q: non c'è")
+    e in fondo "Clic: riprova". Aprendo la voce (o una cartella lì dentro) senza riuscirci, nessun
+    avviso: lo dice la voce; l'avviso resta se la voce non si vede (barra nascosta, sezione chiusa)
+    o se l'errore riguarda solo quella cartella. Se la rete cade con una cartella lì dentro aperta,
+    la rilettura che non riesce lascia la lista com'è (la cartella non è sparita) e lo dice la voce;
+    F5 riprova;
   - **il glifo si clicca** (scelta di Zyruel): cursore a manina e, sotto il mouse, il fondo
     `C_HOVER_STRONG` del cestino; tooltip "Ricollega o togli" con lo stato e "Clic: scegli". Il clic
-    apre sotto il glifo un menu: "Ricollega…" (non per una lettera che non c'è) e il "togli" della
-    voce: "Togli dai preferiti", "Disconnetti" (unità di rete), "Elimina percorso di rete" (nel
-    Cestino, si annulla con Ctrl+Z; avviso "Percorso di rete nel Cestino"). "Ricollega…" è anche
+    apre sotto il glifo (se sotto non ci sta, sopra la riga: mai sul glifo, dove cadrebbe il
+    secondo clic di un doppio clic) un menu: "Ricollega…" (non per una lettera che non c'è) e il
+    "togli" della voce: "Togli dai preferiti", "Disconnetti" (unità di rete), "Elimina percorso di
+    rete" (nel Cestino, si annulla con Ctrl+Z; avviso "Percorso di rete nel Cestino"). "Ricollega…" è anche
     nel menu col tasto destro della voce. Mentre ricollega, al posto del glifo l'anello di
     `drawSpinner` (almeno un giro); se Windows chiede le credenziali è la sua finestra; riuscito, si
     apre la voce; fallito, l'avviso con il motivo e la condivisione (è un'azione chiesta: si dice
@@ -918,6 +924,8 @@ doppione.
     Windows col tasto destro" (`menu_completo`) i ruoli si scambiano nella lista: il tasto destro
     apre il menu della shell, Shift+tasto destro il nostro; schede, barra laterale e percorso
     tengono sempre il nostro;
+  - aperto dalla tastiera (tasto Menu) ha evidenziata la prima voce attiva, mai quella che il mouse
+    aveva in un menu usato prima;
   - **sul testo dell'anteprima** (tasto destro, anche con Shift, o tasto Menu con la tastiera nel
     testo, aperto sotto la prima riga): "Copia" (disattivata senza selezione) e "Seleziona tutto",
     come in ogni testo di Windows, con le scorciatoie Ctrl+C e Ctrl+A. Il tasto destro dà la

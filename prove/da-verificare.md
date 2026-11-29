@@ -20,6 +20,44 @@ aveva portato **Questo PC** nella barra laterale, **connetti e disconnetti unit�
 0000); la 0.19 la **vista a griglia** e **annulla e ripeti**. Le prove delle sezioni 000 e 00
 restano da fare. Se qualcosa non va, la 0.20 è in `build\z-f-0.20.exe`.
 
+## 000000000000000000000000000000000000000000000000000000000000000000000. Correzioni della revisione prima della 1.0.0-beta.10 (z-f-dev, novembre 2026)
+
+Compilate senza avvisi con MSVC (`build.bat dev` e `build.bat`) e con zig 0.17.1. Provate da
+Claude il 29/11 a schermo, in z-f-dev a 100%, tema scuro, in cartelle di prova con file finti
+(`formattata-prova.py` e tre file scritti per la prova); i numeri sono quelli del resoconto della
+revisione:
+- tabulazione, 0x0C e 0x01 in un paragrafo e in una cella del Markdown letto: prima 0x0C aveva un
+  glifo e 0x01 un riquadro (la tabulazione era già uno spazio), ora sono spazi (n. 8);
+- `_foo bar* baz_ *qux*`: "qux" in corsivo, senza asterischi; col tokenizer di
+  `formattata-tokenizer.py`, prima `*qux*` e dopo `{c}qux` (n. 5);
+- menu del testo da tastiera (Maiusc+F10 col testo dell'anteprima) dopo il menu di una voce
+  chiuso con Esc sopra "Proprietà": si apre con "Seleziona tutto" evidenziata, prima la voce
+  ereditata era oltre le due del menu; il menu della lista col tasto Menu (mandato con uno script,
+  lo strumento dello schermo non ha quel tasto) dopo il menu della scheda chiuso sopra "Chiudi
+  scheda": "Apri" evidenziata (n. 3);
+- F12, "atlante dei glifi: svuotato perché pieno": il numero vero, 0 volte con quattro Markdown
+  grandi (misura in `ARCHITETTURA.md`) (n. 4);
+- un JSON da 602 righe scorso in fondo e riscritto 21 volte da un altro programma, alternando 102
+  e 602 righe, col mouse che si muoveva sui quadratini: niente crash, registro pulito. Il caso
+  esatto (il mouse tra l'arrivo del file e il frame) non si cronometra a mano (n. 1);
+- il glifo rosso di un preferito su Q: in fondo alla finestra: il menu si apre sopra la riga e il
+  glifo resta scoperto; doppio clic sul glifo: il menu resta aperto, il preferito c'è ancora
+  (n. 2).
+
+Da provare:
+- [ ] una cartella di rete aperta e la rete che cade (server spento, cavo staccato): la lista
+      resta, niente "La cartella è stata eliminata o spostata", la voce di rete prende il glifo;
+      con la rete tornata F5 rilegge e il glifo sparisce (n. 7);
+- [ ] una condivisione scritta male su un server acceso (`\\server\nonce`): avviso "Condivisione
+      non trovata" (o il glifo, se la voce si vede), tooltip "non raggiungibile: condivisione non
+      trovata"; e se Windows dà 67 anche per una condivisione tolta dal server o per un server
+      spento (n. 9);
+- [ ] "Anteprima formattata" cambiata mentre un file lento si carica (da una condivisione o da un
+      disco lento): arriva col formato nuovo (n. 6);
+- [ ] doppio clic sul glifo di un'unità di rete in fondo alla finestra: l'unità resta collegata
+      (n. 2, provato solo con un preferito);
+- [ ] l'atlante dei glifi a 175% con i Markdown grandi (n. 4: la misura del 29/11 è a 100%).
+
 ## 00000000000000000000000000000000000000000000000000000000000000000000. Tabelle del Markdown che scorrono di lato (z-f-dev, novembre 2026)
 
 Compilate senza avvisi con MSVC e con zig 0.17.1. Provate da Claude il 29/11 a schermo, in z-f-dev

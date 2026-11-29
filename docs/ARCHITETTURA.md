@@ -410,7 +410,11 @@ condivise sono in `app.h`.
   `WATCH_BATCH`, 50 ms) e la cartella si rilegge in background, conservando selezione, scroll e
   filtro. Lo stesso thread osserva anche la cartella superiore: se la cartella corrente viene
   rinominata o spostata la segue (`GetFinalPathNameByHandleW`); se viene eliminata o finisce nel
-  Cestino, risale di un livello. Aprire e chiudere le cartelle osservate lo fa il thread.
+  Cestino, risale di un livello. Aprire e chiudere le cartelle osservate lo fa il thread. Una
+  rilettura che fallisce perché la condivisione non si apre (`netBlocked`: la rete cade, il thread
+  perde la cartella e chiede la rilettura) non vuol dire che la cartella non c'è: la lista resta,
+  la voce di rete lo dice (`listErrNotice` → `sideNetResult`) e F5 riprova; gli altri errori
+  passano da `folderGone`. Fino alla 1.0.0-beta.9 anche quelli di rete risalivano di un livello.
 
 **Perché così.**
 
@@ -631,7 +635,9 @@ Mostra la voce sotto il cursore e la segue mentre ci si muove con le frecce.
     Così la copia è uguale al file. Fino alla 1.0.0-beta.9 `pvLines` faceva una seconda copia
     con le tabulazioni già in spazi.
   - *Selezione:* due offset in `PvRes::text` (`PV.selAnchor`, `PV.selCaret`). `pvEachRow` è il giro
-    delle righe visive da `PV.top`/`PV.topSub`, lo stesso per `drawPvText` (fondo della selezione
+    delle righe visive da `PV.top`/`PV.topSub` (`pvTopClamp` li tiene dentro le righe: nel disegno
+    e all'arrivo dello stesso file riletto, che può essere più corto, prima che il mouse li usi),
+    lo stesso per `drawPvText` (fondo della selezione
     sotto ogni riga, poi il testo) e per `pvTextHit` (dal punto all'offset, a metà carattere; per
     il doppio clic, con `under`, il carattere sotto il mouse: col confine più vicino, sulla metà
     destra dell'ultima lettera di una parola si prendevano gli spazi dopo).
@@ -697,7 +703,8 @@ Mostra la voce sotto il cursore e la segue mentre ci si muove con le frecce.
     `PvRes` come proprietario (un altro contenuto non usa l'indice di prima).
     Un risultato dello stesso file (`same` in `onPreviewResult`) riprende i nodi chiusi per riga.
   - *Interruttore:* `previewFormatChanged` rifà la richiesta del file mostrato come una rilettura
-    (`pvRequest(true)`: resta dov'era).
+    (`pvRequest(true)`: resta dov'era). Durante un caricamento la richiesta che aspetta un thread
+    prende l'opzione nuova (`PvReq::format`); quella già sul thread si rifà (`pvRequest(false)`).
   - *Misurato* (1.0.0-beta.10, F12, RTX 5070 Ti, 2560×1392, finestra ingrandita, anteprima a
     destra; build di prima e di dopo sugli stessi file finti): exe di prova (MSVC) da 1 242 624 a
     1 260 032 byte (+17 KB, 1,4%); decodifica di un JSON da 10 KB 0,1 ms, da 252 KB (12 279
@@ -734,7 +741,8 @@ Mostra la voce sotto il cursore e la segue mentre ci si muove con le frecce.
     stili in linea di paragrafi e titoli, sulle righe unite: `\`, codice, `<indirizzo>`, link e
     immagini con una pila delle `[` (un'immagine dentro un link, come i badge, è l'una e
     l'altro), indirizzi scritti per intero, e `*` `_` `~` con le regole di CommonMark (chi apre e
-    chi chiude, la regola del 3, `bottom` contro i testi pieni di segni). I vettori di lavoro si
+    chi chiude, la regola del 3, `bottom` contro i testi pieni di segni, riportato dentro la pila
+    quando la pila cala: senza, `_a* b_ *c*` lasciava `*c*` coi segni). I vettori di lavoro si
     riusano da un paragrafo all'altro.
   - *Tabelle (`MD_TABLE`):* una riga con `|` e sotto la riga `| --- |` con le stesse celle
     (`mdTableSep`, che dà l'allineamento di ogni colonna; `mdCells` divide una riga come GitHub:
@@ -764,7 +772,9 @@ Mostra la voce sotto il cursore e la segue mentre ci si muove con le frecce.
     liberano con `styleReset` quando l'anteprima passa ad altro; nell'atlante ogni glifo è alto
     quanto il suo carattere (`glyphRaster` con l'altezza), così i titoli non ingrandiscono gli
     altri. Il ciclo che manda a capo è `mdWrap` (pezzi di un intervallo di `MdRun` tra due x, una
-    funzione per ogni riga), usato per i blocchi e per le celle.
+    funzione per ogni riga), usato per i blocchi e per le celle. Misura e disegno passano da
+    `mdAdv`: i caratteri di controllo (`monoBlank`) sono spazi anche fuori dal carattere
+    dell'anteprima, e non si disegnano.
   - *Markdown, tabelle (`mdTableLayout`):* ogni riga della tabella è una `MdLine` coi pezzi di
     tutte le sue celle in ordine di file, così ricerca binaria, selezione, triplo clic (`brk`) e
     copia restano quelli dei blocchi; `MdPiece::y` porta la riga di testo dentro la cella (0 fuori
@@ -824,8 +834,13 @@ Mostra la voce sotto il cursore e la segue mentre ci si muove con le frecce.
   - *Misurato, disegno del Markdown* (prompt 005, build MSVC di prova, monitor a 175%,
     `md_252k.md` di `prove\formattata-prova.py`): impaginazione 1,31 ms; preparazione del frame
     scorrendo 0,15–0,16 ms (peggiore 0,29–0,36), come il testo semplice; oggetti GDI 69 (picco 76–77)
-    con il `.md` aperto, 64 dopo su un altro file (i caratteri si liberano); atlante dei glifi
-    svuotato 0 volte (riga nuova in F12, con l'impaginazione).
+    con il `.md` aperto, 64 dopo su un altro file (i caratteri si liberano). L'atlante dei glifi
+    "svuotato 0 volte" (riga nuova in F12, con l'impaginazione) non valeva: la riga stampava il
+    numero con `%d` su un double e diceva sempre 0. Rifatta il 29/11 con la riga corretta, build
+    MSVC di prova, schermo a 100% (non a 175%, da rifare lì: `prove\da-verificare.md`), una
+    finestra nuova: `md_252k.md` fatto scorrere per 400 scatti, poi `md_10k.md`,
+    `md_tabelle_252k.md` e `md_tabelle_larghe_252k.md`: svuotato 0 volte; impaginazione di
+    `md_252k.md` 2,22 ms la prima volta (coi glifi da rasterizzare), oggetti GDI 68.
   - *Markdown, selezione (prompt 006):* resta due offset in `PvRes::text`, come nel testo
     semplice. `mdLayout` scrive in ogni `MdLine` dove comincia e finisce nel file il testo che si
     vede (`s0`, `s1`; una riga vuota dove sta: l'a capo del codice, o il pezzo vuoto che il
@@ -860,7 +875,8 @@ Mostra la voce sotto il cursore e la segue mentre ci si muove con le frecce.
     col testo semplice, 16,4–17,1 col Markdown e con la cartella), che veniva dal ritaglio del
     corpo, non dal Markdown: non c'è più (vedi "Avvio, finestra e rendering", il buffer di
     vertici); il resto, circa 4 MB tra il file da 10 KB e quello da 252 KB, cresce col file. Nella stessa prova build del 005 e del 006: 85,9 e 85,7 MB. Oggetti
-    GDI 68 col `.md` aperto, 64 dopo su un altro file; atlante dei glifi svuotato 0 volte. Stima,
+    GDI 68 col `.md` aperto, 64 dopo su un altro file; atlante dei glifi "svuotato 0 volte", una
+    lettura che non valeva (vedi la misura del disegno qui sopra, rifatta il 29/11). Stima,
     non misurata: la selezione aggiunge 12 byte per riga visiva (`s0`, `s1`, `brk`).
 - **Cartelle:** il contenuto ordinato come la lista, al massimo `kPvDirMax` (5000) voci o 300 ms
   di lettura. Il `Listing` letto passa alla **lista dell'anteprima** (`PV.pane`, un `ListPane`),
@@ -1021,9 +1037,11 @@ tolto 2.842 voci su 10.266 in 0,6 ms, con il lock tenuto al massimo 0,17 ms per 
   `GetFileAttributesW` prima del nome dalla shell, solo per gli errori di `netBlocked` (rete che
   non risponde, credenziali rifiutate): una cartella sparita o un accesso negato non dicono niente
   della condivisione. Un preferito su un'unità trovata non raggiungibile nello stesso giro non
-  aspetta di nuovo la rete. Lo scrive anche ogni navigazione (`onListing` → `sideNetResult`):
-  fallita con `netBlocked`, segna le voci che contengono la cartella; riuscita, le rimette a posto;
-  se una voce visibile ora lo mostra, l'avviso non serve. `sideOff` (solo memoria, a ogni frame)
+  aspetta di nuovo la rete. Lo scrive anche ogni navigazione e ogni rilettura (`onListing` →
+  `sideNetResult`): fallita con `netBlocked`, segna le voci che contengono la cartella; riuscita,
+  le rimette a posto; se una voce visibile ora lo mostra, l'avviso non serve (`listErrNotice`).
+  67 (`ERROR_BAD_NET_NAME`) è anche una condivisione scritta male su un server acceso: resta in
+  `netDown` (la voce prende il glifo), ma avviso e tooltip dicono "condivisione non trovata". `sideOff` (solo memoria, a ogni frame)
   aggiunge i preferiti su una voce non raggiungibile o su una lettera che non c'è
   (`ERROR_DEV_NOT_EXIST`). Nessuna lettura in più sul thread UI. Provato (29/11): un percorso di
   rete con il server che risponde e rifiuta l'accesso dà 1326 (`ERROR_LOGON_FAILURE`) in circa 2 s,

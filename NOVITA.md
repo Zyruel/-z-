@@ -71,6 +71,12 @@ versione sono nelle sezioni di `prove\da-verificare.md`; i dettagli tecnici in
   - Maiusc+F10 apre il menu e il primo Esc lo chiude. Prima Windows entrava anche in una modalità
     menu invisibile: il primo Esc chiudeva solo quella, e il menu completo di Windows poteva
     restare a schermo senza più chiudersi. F10 da solo non fa più niente;
+  - il menu aperto col tasto Menu comincia sempre dalla prima voce. Prima poteva avere evidenziata
+    la voce su cui era il mouse in un menu usato prima (anche un altro, come quello delle schede),
+    e Invio eseguiva quella;
+  - se la rete cade con una cartella di rete aperta, la lista resta com'è e la voce di rete nella
+    barra laterale prende l'icona rossa; F5 riprova. Prima [z]f diceva "La cartella è stata
+    eliminata o spostata", passava alla cartella sopra e la toglieva dai suggerimenti di "Vai a";
   - `build_zig.bat` compila di nuovo: alle intestazioni di zig mancava un'interfaccia di WIC usata
     dall'anteprima delle immagini.
 

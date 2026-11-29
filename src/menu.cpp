@@ -100,7 +100,11 @@ static void menuOpenSideOff(int i) {
     if (it->place) menuAdd(L"Elimina percorso di rete", M_NET_PLACE_DEL);
     else if (it->drive) menuAdd(L"Disconnetti", M_NET_DISCONNECT);
     else menuAdd(L"Togli dai preferiti", M_SIDE_REMOVE);
-    menuPlace(sideOffX(i, i < (int)A.favs.size() ? 1.0f : 0.0f), sideItemY(i) + A.sideItemH, false, t0);
+    float rowY = sideItemY(i);
+    menuPlace(sideOffX(i, i < (int)A.favs.size() ? 1.0f : 0.0f), rowY + A.sideItemH, false, t0);
+    // Sotto non ci sta: sopra la riga, non sopra il glifo. Il secondo clic di un doppio clic cadrebbe
+    // nel menu e al rilascio eseguirebbe la voce lì sotto ("Disconnetti", che Ctrl+Z non annulla)
+    if (m.y < rowY + A.sideItemH) m.y = std::max(px(ui::GAP_XS), floorf(rowY - m.h));
 }
 
 static void menuOpenTab(float cx, float cy, int i) {
@@ -125,6 +129,7 @@ static void menuOpenText(float cx, float cy, bool fromKeyboard) {
     m.items.clear();
     m.kind = MENU_TEXT;
     m.target = -1;
+    m.hot = -1; // quella del menu di prima: da tastiera menuPlace la terrebbe, anche oltre le due voci
     menuAdd(L"Copia", M_TEXT_COPY, pvTextHasSel());
     menuAdd(L"Seleziona tutto", M_TEXT_ALL);
     menuPlace(cx, cy, fromKeyboard, t0);
@@ -322,6 +327,7 @@ static void menuOpen(float cx, float cy, POINT screenPt, bool background, bool f
     m.items.clear();
     m.kind = MENU_LIST;
     m.target = -1;
+    m.hot = -1; // quella del menu di prima: da tastiera si comincia dalla prima voce attiva
     m.background = background;
     m.screenPt = screenPt;
     bool drives = A.cur->isDrives;
@@ -419,6 +425,7 @@ static void menuPlace(float cx, float cy, bool fromKeyboard, double t0) {
     m.y = cy + m.h > G.h - edge ? std::max(edge, cy - m.h) : cy;
     m.x = floorf(m.x);
     m.y = floorf(m.y);
+    // Da tastiera resta la voce scelta da chi apre il menu (Rilascio, briciole); m.hot = -1 per la prima attiva
     if (!fromKeyboard) m.hot = -1;
     if (fromKeyboard && m.hot < 0)
         for (int i = 0; i < (int)m.items.size(); i++) if (m.items[i].id && m.items[i].enabled) { m.hot = i; break; }

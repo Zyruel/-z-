@@ -1579,6 +1579,9 @@ struct MdParse {
                 op.len -= use;
                 d.len -= use;
                 ds.resize((size_t)k + (op.len ? 1 : 0)); // gli apri in mezzo non si chiudono più
+                // Un bottom oltre la pila indicherebbe apri messi dopo, che non sono stati guardati:
+                // `_a* b_ *c*` lascerebbe *c* con gli asterischi. Sotto la pila nuova resta vero
+                for (auto& a : bottom) for (auto& b2 : a) for (int& x : b2) x = std::min(x, (int)ds.size());
             }
             if (d.len && d.open) { d.pos += (size_t)(d.orig - d.len); ds.push_back(d); }
             i = j;
@@ -1949,6 +1952,7 @@ static void pvBox(int& w, int& h) {
 }
 
 static void pvPump();
+static void pvTopClamp();
 
 // Nuova richiesta per PV.item. refresh: stessa voce in un'altra misura, il contenuto resta visibile
 static void pvRequest(bool refresh) {
@@ -2181,6 +2185,8 @@ static void onPreviewResult(PvRes* o) {
         }
     if (textKeys) PV.keys = true; // pvPaneClear la ridà alla lista
     pvSetResult(o);
+    // Il mouse (pvNodeHit, pvTextHit) legge le righe da PV.top prima del frame che lo sistema
+    if (same && o->kind == PV_TEXT) pvTopClamp();
     PV.stale = false;
     KillTimer(A.hwnd, 12);
     static const wchar_t* kinds[] = { L"", L"testo", L"immagine", L"cartella", L"informazioni" };
@@ -2224,10 +2230,15 @@ static void previewPlace(bool bottom) {
 }
 
 // L'interruttore dell'anteprima formattata (opzioni): il file mostrato si rilegge, con colori e nodi
-// o come testo semplice, e resta dov'era come una rilettura dello stesso file
+// o come testo semplice, e resta dov'era come una rilettura dello stesso file. Durante un caricamento:
+// la richiesta che aspetta un thread prende l'opzione nuova; quella che si sta già leggendo ha preso
+// la vecchia, e si rifà (la voce chiesta può essere un testo: non si sa ancora)
 static void previewFormatChanged() {
     A.dirty = true;
-    if (PV.want && PV.res && PV.res->kind == PV_TEXT && !PV.stale) pvRequest(true);
+    if (!PV.want) return;
+    if (PV.pending) PV.pending->format = A.prevFormat;
+    else if (PV.stale) pvRequest(false);
+    else if (PV.res && PV.res->kind == PV_TEXT) pvRequest(true);
 }
 
 // --- nodi richiudibili ----------------------------------------------------------------------
@@ -2329,6 +2340,15 @@ static void pvTextScroll(int delta) {
     if (L > mL || (L == mL && sub > mS)) { L = mL; sub = mS; }
     PV.top = L;
     PV.topSub = sub;
+}
+
+// PV.top e PV.topSub dentro le righe del testo mostrato: il file riletto può essere più corto, la
+// larghezza può essere cambiata
+static void pvTopClamp() {
+    int n = pvLineCount();
+    if (n < 1) { PV.top = PV.topSub = 0; return; }
+    PV.top = pvShownLine(std::max(0, std::min(PV.top, n - 1)));
+    PV.topSub = std::max(0, std::min(PV.topSub, pvRows(PV.top) - 1));
 }
 
 static float pvLineH() { return (float)FM.lineH + px(ui::LINE_GAP); }
@@ -2944,8 +2964,7 @@ static void drawPvText(const PvGeom& g) {
     pvTextFoot(g);
     if (o.text.empty() && pvLineCount() <= 1) { pvNote(g, L"File vuoto"); return; }
     int n = pvLineCount();
-    PV.top = pvShownLine(std::max(0, std::min(PV.top, n - 1)));
-    PV.topSub = std::max(0, std::min(PV.topSub, pvRows(PV.top) - 1)); // la larghezza può essere cambiata
+    pvTopClamp();
     PV.textShown = true;
     // Selezione sotto il testo: C_SEL_TEXT con la tastiera nell'anteprima, C_SEL senza (come una
     // voce selezionata della lista che non ha la tastiera). Se continua oltre la fine di una riga,
@@ -3009,8 +3028,10 @@ static bool mdInlineCode(const MdBlock& b, uint16_t st) { return (st & MS_CODE) 
 // Il testo di un blocco: rientro delle citazioni (barra e spazio) e degli elenchi; il codice ha GAP_M dentro
 static float mdLeft(const MdBlock& b) { return b.quote * (px(ui::EDGE) + px(ui::GAP_L)) + b.list * px(ui::MD_INDENT); }
 static float mdPad(const MdBlock& b) { return b.kind == MD_CODE ? px(ui::GAP_M) : 0.0f; }
-// Avanzamento di un carattere; x dall'inizio della riga, per le tabulazioni del carattere dell'anteprima
-static float mdAdv(int f, uint32_t cp, float x) { return f == TF_MONO ? monoAdv(cp, x) : (float)fontGlyph(f, cp).adv; }
+// Avanzamento di un carattere; x dall'inizio della riga, per le tabulazioni del carattere dell'anteprima.
+// Negli altri caratteri un carattere di controllo, tabulazione compresa, è uno spazio (come in un
+// browser): Segoe UI ha un glifo per 0x0C e un riquadro per gli altri
+static float mdAdv(int f, uint32_t cp, float x) { return f == TF_MONO ? monoAdv(cp, x) : (float)fontGlyph(f, monoBlank(cp) ? L' ' : cp).adv; }
 
 // A capo sulle parole dei pezzi [r0, r1) di un blocco, tra l e r: col carattere di ogni pezzo (un MS_SOFT
 // è uno spazio dopo cui si può andare a capo, un MS_HARD va a capo); una parola più larga della riga si
@@ -3674,7 +3695,7 @@ static void drawPvMd(const PvGeom& g) {
                 for (int k = (int)p.s; k < (int)p.e;) {
                     uint32_t cp = decodeUtf16(t, (int)p.e, k);
                     float a = mdAdv(f, cp, p.x + w - cl);
-                    if (!(f == TF_MONO && monoBlank(cp)) && cp != L' ') drawGlyph(gx + w, gy, fontGlyph(f, cp), col);
+                    if (!monoBlank(cp) && cp != L' ') drawGlyph(gx + w, gy, fontGlyph(f, cp), col); // controlli: spazi (mdAdv)
                     w += a;
                 }
                 if (p.st & MS_STRIKE) rect(gx, floorf(ly + p.y + ln.base - fontXh(f) * 0.5f), p.w, one, col);

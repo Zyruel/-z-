@@ -252,6 +252,7 @@ static void offlineRows(InfoRows& rows, const SideItem& it) {
     DWORD e = sideOff(it);
     if (!e) return;
     std::wstring s = e == ERROR_DEV_NOT_EXIST ? L"scollegato: l'unità " + it.path.substr(0, 2) + L" non c'è"
+                   : e == ERROR_BAD_NET_NAME  ? L"non raggiungibile: condivisione non trovata" // il server risponde
                    : netDown(e)               ? L"scollegato: il server non risponde"
                    : e == ERROR_LOGON_FAILURE ? L"non raggiungibile: il server non accetta le credenziali"
                    : e == ERROR_ACCESS_DENIED ? L"non raggiungibile: accesso negato"
