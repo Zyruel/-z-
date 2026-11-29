@@ -23,14 +23,28 @@ restano da fare. Se qualcosa non va, la 0.20 è in `build\z-f-0.20.exe`.
 ## 00000000000000000000000000000000000000000000000000000000000000000. Markdown letto nell'anteprima (z-f-dev, novembre 2026)
 
 Provati da Claude il 29/11/2026: `md_tutto.md` nei due temi al 175%, misure su `md_252k.md`.
-Restano:
+La selezione (prompt 006), provata da Claude il 29/11 in z-f-dev, tema scuro, finestra
+ingrandita a 175%, su `md_selezione.md` (nuovo in `prove\formattata-prova.py`), `md_tutto.md` e
+`md_252k.md`, leggendo gli appunti: doppio clic su `un**bel**lo` ("unbello"), su un link
+attaccato al testo ("collegamento"); triplo clic sul primo paragrafo (le due righe unite da uno
+spazio, col suo a capo); Ctrl+A e Ctrl+C (righe unite, a capo forzato, codice con righe vuote e
+tabulazione, linea come riga vuota, niente pallini, niente segni); trascinamento da un codice a
+un elenco; Shift+clic; il menu col tasto destro; trascinamento oltre il bordo basso su 252 KB
+(scorre da Sezione 0 a Sezione 15); il colore senza tastiera (`C_SEL`) dopo un clic nella lista;
+la descrizione dell'opzione su due righe. Registro con le sole voci normali. Misure in
+`docs/ARCHITETTURA.md`, "Misurato, Markdown intero". Restano:
 
 - tema chiaro: il fondo del codice ora è `#EEEEEE` (prima `#F5F5F5`, che non si vedeva): si vede
   bene, senza pesare?
 - allargare e stringere il pannello con un `.md` aperto: il testo va a capo di nuovo, niente scatti
-  (l'impaginazione è 1,3 ms sul file da 252 KB);
+  (l'impaginazione è 1,06 ms sul file da 252 KB coi glifi già pronti, 2,4–2,7 la prima volta);
 - con il monitor al 100% e con un altro carattere scelto nelle opzioni: titoli e codice allineati
-  sulla linea di base.
+  sulla linea di base;
+- la selezione da vicino, a 175% (gli screenshot di Claude sono ridotti): il fondo allineato al
+  testo nei titoli, nel codice in linea e nelle righe di altezze diverse; l'a capo largo uno spazio
+  sulle righe vuote e sulle linee (tre quadratini a sinistra con `***`, `- - -`, `___`) ti va bene?
+- la selezione nel tema chiaro, trascinando oltre il bordo alto e con l'anteprima in basso;
+- incollare il testo copiato in un programma vero (Blocco note, Word): gli a capo CR LF.
 
 ## 0000000000000000000000000000000000000000000000000000000000000000. XML formattato nell'anteprima (z-f-dev, novembre 2026)
 

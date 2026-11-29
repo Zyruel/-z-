@@ -244,4 +244,13 @@ w('md_252k.md', '# Documento\n\n' + fill(md_section, 252_000))
 w('md_oltre_256k.md', '# Documento\n\n' + fill(md_section, 300_000))   # tagliato: l'ultimo blocco a metà
 w('md_segni.md', ('*a _b ' * 20000) + '\n\n' + ('[' * 20000) + '\n\n' + ('`' * 3 + 'x' + '`' * 2) * 5000 + '\n')  # tanti segni senza chiusura
 w('markdown_dentro.txt', '# resta\n\ntesto **semplice**\n')
+# Selezione e copia del Markdown letto (prompt 006): parole attraverso i segni nascosti, righe unite, a
+# capo forzato, codice con righe vuote e tabulazione, linea, elenco, citazione
+w('md_selezione.md', 'Una parola spezzata dai segni: un**bel**lo, [col](https://esempio.it)legamento e `co`dice.\n'
+  'Questa riga si unisce alla prima con uno spazio.\n\n'
+  'Paragrafo con un a capo forzato:\\\nriga dopo.\n\n'
+  '```\nprima\n\n\tcon tabulazione\n\n```\n\n'
+  '---\n\n'
+  '- voce **uno**\n- voce due\n\n'
+  '> citazione\n> su due righe\n\nFine.\n')
 print('ok:', root)

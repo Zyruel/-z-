@@ -5,6 +5,23 @@ quel codice, o tutti insieme in un momento tranquillo. Quando una voce è fatta 
 (la storia resta in git). Le idee nuove sono in `idee.md`, le prove a mano in
 `prove\da-verificare.md`, i debiti tecnici più grandi in `CLAUDE.md`.
 
+- [ ] **Il ritaglio costa circa 9 MB di memoria GPU condivisa** (`gfx.cpp`, misurato il 29/11 nel
+  prompt 006 con `prove\memoria.ps1` su finestre nuove di z-f-dev): 8,0 MB con un testo semplice
+  nell'anteprima, 16,4–17,1 con un Markdown letto (anche da 10 KB) o con l'anteprima di una
+  cartella, le due cose che usano `clipBegin`/`clipEnd`. Deduzione (da verificare): ogni ritaglio
+  svuota la coda con `flushQuads`, che rimappa il buffer dei vertici (16 384 quadrati, 2,4 MB) con
+  `D3D11_MAP_WRITE_DISCARD`; con la GPU ancora al lavoro il driver ne dà una copia nuova, e ne
+  tiene più d'una. Proposta: dopo il primo `Map` del frame mappare con
+  `D3D11_MAP_WRITE_NO_OVERWRITE` e continuare dopo i quadrati già scritti (`DrawIndexed` con il
+  vertice di partenza), con `DISCARD` solo a inizio frame o col buffer pieno. Da misurare prima e
+  dopo con lo stesso metodo.
+- [ ] **Doppio clic sulla metà destra dell'ultima lettera di una parola nel testo semplice**
+  (`preview.cpp`, `previewTextDblClk`). Deduzione dal codice (non provato a schermo): `pvTextHit`
+  dà il confine più vicino, quindi oltre la metà dell'ultima lettera l'offset è quello dello spazio
+  dopo, e `pvSelectWord` prende gli spazi invece della parola. Nel Markdown letto (prompt 006) il
+  doppio clic usa il carattere sotto il mouse (`mdHit` con `under`); lo stesso si può fare con
+  `pvScanHit`.
+
 - [ ] **Menu completo di Windows aperto da tastiera che non si chiude** (`shell.cpp`, visto il
   29/11 in z-f-dev durante le prove della fase 0). Dopo una quindicina di aperture con Maiusc+F10
   e chiusure con Esc, mandate dal controllo dello schermo, l'ultimo menu è rimasto a schermo: Esc

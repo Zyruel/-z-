@@ -130,6 +130,10 @@ opzioni che Zyruel non ha scelto il 29/11/2026 e le proposte rimandate:
   titoli alla misura del testo (righe alte uguali, due sessioni); titoli come la pagina di GitHub
   (livello 1 a 2×, livello 2 a 1,5×, con una linea sotto); Ctrl+C che copia il Markdown del file
   con i segni (costo quasi nullo, ma incollando compaiono segni che non si vedevano).
+- **Triplo clic, scartate da Zyruel il 29/11/2026 (prompt 006):** il blocco intero (un blocco
+  di codice o una tabella interi con un clic) e la riga a schermo (in un paragrafo lungo ne prende
+  un pezzo, diversa dal testo semplice che prende la riga del file). Tutte e tre costavano uguale;
+  Zyruel ha scelto gli a capo veri perché coerenti col testo semplice e uguali ai browser.
 - **Rimandate, da proporre con il costo:** le tabelle con le colonne allineate (oggi come nel
   file, in monospazio); le immagini; il clic su un link e il tooltip con l'indirizzo; le voci da
   spuntare (`- [ ]`) con un quadratino; i colori della sintassi nei blocchi di codice con la

@@ -37,7 +37,8 @@ bit (provato su Windows 11).
 - **Anteprima** (Alt+P) di immagini, testo e cartelle, a destra o in basso (˅ accanto a ◨, Alt+Shift+P);
   una cartella nell'anteprima è una seconda lista, con la sua vista e il suo filtro, su cui si
   seleziona, si copia, si trascina e si rinomina; il testo si seleziona e si copia com'è nel file;
-  JSON e XML hanno i colori della sintassi, e oggetti ed elementi che si chiudono e si riaprono (+ e −).
+  JSON e XML hanno i colori della sintassi, e oggetti ed elementi che si chiudono e si riaprono (+ e −);
+  il Markdown si legge come un documento (titoli, grassetto, elenchi, codice), e se ne copia il testo che si vede.
 - **Viste con lo zoom** (Ctrl+rotellina): Dettagli, Elenco a colonne, Icone con le miniature da
   piccole a molto grandi; la vista si ricorda per cartella.
 - **Operazioni sui file** con il motore di Explorer (avanzamento, conflitti, permessi), **annulla e

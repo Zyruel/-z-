@@ -89,7 +89,7 @@ condivise sono in `app.h`.
 | `chrome.cpp` | cornice della finestra: barra del titolo con le schede, pulsanti (anche quelli della riga del percorso), area non client e menu di sistema (`chromeSysMenu`: `DefWindowProc` non lo apre, perché la barra del titolo per lui è area client), icona della finestra |
 | `crumbs.cpp` | percorso a segmenti cliccabili, menu delle sottocartelle |
 | `tooltip.cpp` | tooltip: contenuto, informazioni lette su un thread (anche per l'anteprima), disegno |
-| `preview.cpp` | pannello di anteprima: immagini (WIC), testo (con la selezione e la copia), cartelle come seconda lista (`ListPane`), informazioni; lettura e decodifica su un thread |
+| `preview.cpp` | pannello di anteprima: immagini (WIC), testo (con la selezione e la copia), testo formattato (JSON, XML, Markdown letto, anche lui con la selezione), cartelle come seconda lista (`ListPane`), informazioni; lettura e decodifica su un thread |
 | `thumbs.cpp` | vista a icone: miniature (cache di Windows, WIC, shell, icone) su thread, atlante sulla GPU, per la lista e l'anteprima (`ThClient`); zoom e vista per cartella (`viste.txt`) |
 | `options.cpp` | pannello delle opzioni, tabella delle scorciatoie (anche per i menu), versione |
 | `goto.cpp` | "Vai a": cartelle recenti (`recenti.txt`), ricerca fuzzy, sottocartelle lette su un thread, pannello |
@@ -631,7 +631,8 @@ Mostra la voce sotto il cursore e la segue mentre ci si muove con le frecce.
     `kShortcuts`); Ctrl+A ed Esc in `previewTextKey`,
     chiamato da `onKey` prima delle scorciatoie quando `PV.keys` e un testo è disegnato
     (`PV.textShown`). Un'altra voce toglie selezione e tastiera; lo stesso testo riletto le tiene
-    (offset limitati alla lunghezza nuova).
+    (offset limitati alla lunghezza nuova). Il Markdown letto ha la sua strada per il punto, la
+    parola, il paragrafo e la copia (sotto, "Markdown, selezione").
   - *Misurato* (1.0.0-beta.10, F12, RTX 5070 Ti, 2560×1392 a 175%, anteprima larga metà
     finestra; build di prima e di dopo sugli stessi file): decodifica di 256 KB a righe corte
     (UTF-8, con lettere accentate) da 0,7 a 0,4 ms, di 256 KB di un JS minimizzato su una riga da
@@ -737,12 +738,48 @@ Mostra la voce sotto il cursore e la segue mentre ci si muove con le frecce.
     `text.cpp`: Semibold, corsivo, Semibold corsivo, titoli 1 e 2) si creano al primo uso e si
     liberano con `styleReset` quando l'anteprima passa ad altro; nell'atlante ogni glifo è alto
     quanto il suo carattere (`glyphRaster` con l'altezza), così i titoli non ingrandiscono gli
-    altri. La selezione è spenta sul Markdown fino al prompt 006.
+    altri.
   - *Misurato, disegno del Markdown* (prompt 005, build MSVC di prova, monitor a 175%,
     `md_252k.md` di `prove\formattata-prova.py`): impaginazione 1,31 ms; preparazione del frame
     scorrendo 0,15–0,16 ms (peggiore 0,29–0,36), come il testo semplice; oggetti GDI 69 (picco 76–77)
     con il `.md` aperto, 64 dopo su un altro file (i caratteri si liberano); atlante dei glifi
     svuotato 0 volte (riga nuova in F12, con l'impaginazione).
+  - *Markdown, selezione (prompt 006):* resta due offset in `PvRes::text`, come nel testo
+    semplice. `mdLayout` scrive in ogni `MdLine` dove comincia e finisce nel file il testo che si
+    vede (`s0`, `s1`; una riga vuota dove sta: l'a capo del codice, o il pezzo vuoto che il
+    tokenizer ora dà a una linea) e se finisce con un a capo vero (`brk`: `MS_HARD` o la fine del
+    blocco) e non perché il testo va a capo da solo. Gli offset delle righe crescono: copia e
+    disegno trovano la prima riga con una ricerca binaria. `mdHit` porta il punto all'offset (la
+    riga con una ricerca binaria sulle y, nel vuoto tra due righe la più vicina; poi i pezzi, che
+    i segni nascosti non hanno; `under` per il carattere sotto il mouse del doppio clic);
+    `mdSelectWord` allarga la parola sui pezzi del blocco (`MdRun`) attraversando i segni nascosti
+    ma non `MS_SOFT` e `MS_HARD`; `mdSelectPara` va fino ai `brk`; `mdCopy` mette i pezzi com'è nel
+    file, `MS_SOFT` come spazio e `\r\n` dopo una riga `brk` se la selezione va oltre il suo `s1`.
+    `pvTextHit`, `previewTextDown`, `previewTextDblClk`, `pvSelTick` (scorrimento in pixel con
+    `mdScroll`, a righe di testo normale come la rotellina) e `previewTextCopy` scelgono con
+    `pvIsMd`. Il disegno (`lineSel` in `drawPvMd`) fa un rettangolo per riga, dal primo
+    all'ultimo punto selezionato (i margini del codice in linea e i segni nascosti in mezzo non
+    lasciano buchi), alto fino alla riga dopo dello stesso blocco; prima il fondo del codice in
+    linea, poi la selezione, poi i glifi. L'a capo largo uno spazio si disegna con la stessa
+    condizione con cui si copia (`brk`, `s1`): quello che si vede è quello che si copia.
+  - *Misurato, Markdown intero* (prompt 006, build MSVC di prova, RTX 5070 Ti, 2560×1392 a 175%,
+    finestra ingrandita, anteprima a destra, `md_252k.md`; la build del 005 compilata a parte per
+    il confronto): exe di prova da 1 267 200 byte prima del 004 a 1 315 328 dopo il 005 e
+    1 323 520 dopo il 006 (+56 KB in tutto, 4,4%; la selezione +8 KB). Decodifica (F12, lettura e
+    tokenizer, sul thread) 3,2–3,7 ms, contro 0,4 dello stesso file come testo semplice.
+    Impaginazione: la prima 2,4–2,7 ms, perché comprende la rasterizzazione dei glifi dei caratteri
+    nuovi; dopo un cambio di larghezza 1,06 ms, contro 0,98 della build del 005 nella stessa prova
+    (le tre informazioni in più per riga). Preparazione del frame scorrendo con la rotellina 0,18 ms
+    (peggiore 0,45), build del 005 0,19 (0,44); con tutto selezionato 0,19 (peggiore 0,34);
+    trascinando la selezione con lo scorrimento automatico 0,16 (peggiore 0,45). Memoria privata
+    in finestre nuove (`prove\memoria.ps1`, il file selezionato all'avvio): 88,1 MB col Markdown
+    letto, 75,8 con lo stesso file come testo semplice, 84,1 col Markdown da 10 KB, 83,9 con
+    l'anteprima di una cartella. Della differenza 8,4–9,1 MB sono memoria GPU condivisa (8,0 MB
+    col testo semplice, 16,4–17,1 col Markdown e con la cartella): vengono dal ritaglio del corpo,
+    non dal Markdown (`da-sistemare.md`); il resto, circa 4 MB tra il file da 10 KB e quello da
+    252 KB, cresce col file. Nella stessa prova build del 005 e del 006: 85,9 e 85,7 MB. Oggetti
+    GDI 68 col `.md` aperto, 64 dopo su un altro file; atlante dei glifi svuotato 0 volte. Stima,
+    non misurata: la selezione aggiunge 12 byte per riga visiva (`s0`, `s1`, `brk`).
 - **Cartelle:** il contenuto ordinato come la lista, al massimo `kPvDirMax` (5000) voci o 300 ms
   di lettura. Il `Listing` letto passa alla **lista dell'anteprima** (`PV.pane`, un `ListPane`),
   che è una seconda lista vera (sotto).

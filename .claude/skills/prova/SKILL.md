@@ -69,7 +69,10 @@ può (con il controllo dello schermo); altrimenti gli si chiede uno screenshot. 
   finestra esistente ed esce. Quindi:
   - per una finestra di prova separata: `prove\dev.bat [cartella]`, che avvia `build\z-f-dev.exe`
     con `--new-window`; da Bash `cmd //c '.\prove\dev.bat <cartella>'`;
-  - qualsiasi opzione `--` apre una finestra separata.
+  - qualsiasi opzione `--` apre una finestra separata;
+  - con un file già selezionato (e nell'anteprima): da Bash
+    `build/z-f-dev.exe --new-window "/select,<percorso>" &`. Con `prove\dev.bat` le virgolette di
+    `/select` non arrivano e si apre la cartella utente (prompt 006).
 - **I dati della build di prova** stanno in `%APPDATA%\z-f-dev` (`ZF_ID` in `base.h`), non in
   quelli veri di Zyruel in `%APPDATA%\z-f`. L'`%APPDATA%` delle finestre avviate da Claude **non**
   è virtualizzata: fino al 28/11 le prove scrivevano nelle impostazioni, nei preferiti, nei
@@ -172,7 +175,10 @@ può (con il controllo dello schermo); altrimenti gli si chiede uno screenshot. 
   con Windows Forms è stato negato dal classificatore).
 - **Trascinamenti nel batch:** fra `left_mouse_down` e `left_mouse_up` solo movimenti e attese,
   niente tasti (il batch viene rifiutato). Una breve `wait` prima del primo movimento evita "could
-  not be verified this soon".
+  not be verified this soon". Il mouse non esce dalla finestra di prova: sul desktop (Explorer,
+  solo clic) il movimento viene rifiutato e il batch si ferma col tasto premuto (si rilascia con
+  `left_mouse_up`). Per far scorrere oltre il bordo basso si ingrandisce la finestra e si va sulla
+  banda in fondo (prompt 006).
 - **Prove col mouse nella lista:** si fanno in una cartella di prova con file finti, mai in
   cartelle vere. Il trascinamento dei file parte da icona e nome di una voce selezionata, e in
   una cartella con nomi lunghi il nome occupa tutta la colonna: un punto che sembra vuoto può
@@ -224,6 +230,16 @@ Tutto il resto si legge e si spiega.
   1 ms. I tempi li danno la barra di stato, il pannello F12 e il registro.
 - **Avvio:** `prove\avvio.bat [volte] [exe]`, solo a PC libero; per un confronto, giri alternati
   della build di prima e di quella nuova, e si confrontano le mediane di "prova avvio: contenuto".
+- **Memoria:** nella stessa finestra la privata scende col tempo (la memoria liberata resta al
+  processo, e le misure di F12 una dopo l'altra non si confrontano): un confronto si fa su
+  finestre nuove, una per caso, con il file selezionato all'avvio e `prove\memoria.ps1` (prompt
+  006: lo stesso Markdown aperto da 87 a 80 MB nella stessa finestra).
+- **Impaginazione e primo disegno:** la prima volta comprende la rasterizzazione dei glifi; per
+  confrontare due build si legge la seconda, dopo un cambio di larghezza (prompt 006: 2,4–2,7 ms
+  la prima, 1,06 la seconda).
+- **Build di prima per un confronto:** `git worktree add --detach <scratchpad>/prima <commit>`,
+  `build.bat dev` lì, il permesso dello schermo per quell'exe (percorso completo), poi
+  `git worktree remove`.
 - Un peggioramento si discute con Zyruel prima di tenerlo.
 
 ## 8. Cosa resta

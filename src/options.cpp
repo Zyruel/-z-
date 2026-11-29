@@ -683,7 +683,7 @@ static void drawOptions(double dt) {
         opt(L"Anteprima", nullptr, A.prevOpen, OP.knobPreview, OPT_PREVIEW, C_DIM, M_PREVIEW);
         namePick(L"Posizione dell'anteprima", A.prevBottom ? L"In basso" : L"A destra", OPT_PREVIEW_POS_PREV, OPT_PREVIEW_POS_NEXT, M_PREVIEW_SWAP);
         namePick(L"Carattere dell'anteprima", FM.face, OPT_MONO_PREV, OPT_MONO_NEXT);
-        opt(L"Anteprima formattata", L"JSON e XML: colori della sintassi, oggetti ed elementi che si chiudono (+ e \x2212)",
+        opt(L"Anteprima formattata", L"JSON e XML: colori della sintassi, oggetti ed elementi che si chiudono (+ e \x2212). Markdown: letto, senza i segni",
             A.prevFormat, OP.knobFormat, OPT_PREVIEW_FMT);
         cy += px(ui::GAP_M);
 

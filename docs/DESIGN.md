@@ -669,7 +669,22 @@ doppione.
     - **selezione**: si seleziona quello che si vede, come il testo di oggi (stessi colori, doppio
       e triplo clic sulla parola e sul paragrafo); Ctrl+C copia **il testo che si vede**, senza i
       segni nascosti (le righe di un paragrafo unite, un a capo tra i blocchi), come un browser.
-      È l'eccezione alla copia uguale al file degli altri testi.
+      È l'eccezione alla copia uguale al file degli altri testi. Il fondo copre il testo selezionato
+      per tutta l'altezza della riga; dentro un blocco le righe selezionate si toccano (interlinea
+      compresa), tra due blocchi resta lo spazio; sopra il fondo di un codice in linea c'è la
+      selezione. Un a capo vero selezionato (fine di un blocco, a capo forzato, riga del codice) è
+      largo uno spazio dopo la fine della riga, anche su una riga vuota o una linea: è l'a capo che
+      si copia. Pallini, numeri delle voci e barre delle citazioni non si selezionano e non si
+      copiano. Il mouse non si ferma sui segni nascosti, e il **doppio clic** li attraversa: in
+      `un**bel**lo` prende "unbello", come si vede. Nella copia l'a capo è quello di Windows (CR LF).
+      Questi dettagli li ha proposti Claude nel prompt 006 seguendo il testo semplice e i browser:
+      da confermare con Zyruel.
+      Il **triplo clic** prende il testo
+      fino agli a capo veri, col suo a capo: un paragrafo intero anche se a schermo occupa più
+      righe; nel codice, nelle tabelle e dopo un a capo forzato (due spazi o `\`) la riga. Scelto
+      da Zyruel il 29/11/2026 (prompt 006), perché è la regola del testo semplice (la riga del
+      file) applicata a quello che si vede, ed è quello che fanno i browser e Word; le altre strade
+      in `idee.md`.
   - **cartella**: è una **seconda lista**, la stessa della finestra (`ListPane` in un
     `PaneScope`, `drawListItems`), con le righe allineate a quelle della lista sotto
     l'intestazione. Non si scende nelle sue sottocartelle, ma sulle voci si agisce come nella
@@ -1009,7 +1024,7 @@ doppione.
 | clic sull'imbuto accanto al titolo di una colonna | il menu del filtro della colonna, con i valori presenti |
 | clic sull'intestazione di un gruppo | chiude o apre il gruppo |
 | clic sul quadratino di un nodo (o su "… N voci") nell'anteprima di un JSON o XML | chiude o apre l'oggetto, l'array o l'elemento |
-| trascina nel testo dell'anteprima | seleziona i caratteri (oltre il bordo alto o basso il testo scorre); doppio clic la parola, triplo clic la riga, Shift+clic allunga la selezione; il clic dà la tastiera all'anteprima |
+| trascina nel testo dell'anteprima | seleziona i caratteri (oltre il bordo alto o basso il testo scorre); doppio clic la parola, triplo clic la riga (nel Markdown letto il paragrafo), Shift+clic allunga la selezione; il clic dà la tastiera all'anteprima |
 | trascina il bordo della barra laterale o dell'anteprima | larghezza del pannello (altezza dell'anteprima in basso); doppio clic: predefinita |
 | clic su ˅ accanto a ◨ | posizione dell'anteprima: a destra o in basso |
 | trascina un preferito | lo sposta tra gli altri preferiti (solo l'ordine); Esc annulla |
@@ -1043,7 +1058,7 @@ doppione.
 - **Tab** passa la tastiera tra la lista e l'anteprima di una cartella; la lista che ce l'ha
   mostra il cursore (Ctrl+Tab resta il cambio di scheda).
 - **Il testo dell'anteprima** prende la tastiera col clic: Ctrl+C copia la selezione (com'è nel
-  file: tabulazioni e a capo compresi), Ctrl+A seleziona tutto il testo letto; gli altri tasti
+  file: tabulazioni e a capo compresi; del Markdown letto il testo che si vede), Ctrl+A seleziona tutto il testo letto; gli altri tasti
   restano della lista (le frecce cambiano voce). Un clic nella lista ridà la tastiera alla lista
   e Ctrl+C copia di nuovo i file.
 
