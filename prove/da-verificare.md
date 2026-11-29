@@ -20,7 +20,7 @@ aveva portato **Questo PC** nella barra laterale, **connetti e disconnetti unit�
 0000); la 0.19 la **vista a griglia** e **annulla e ripeti**. Le prove delle sezioni 000 e 00
 restano da fare. Se qualcosa non va, la 0.20 è in `build\z-f-0.20.exe`.
 
-## 00000000000000000000000000000000000000000000000000000000000. Voci di rete non raggiungibili nella barra laterale (z-f-dev, novembre 2026)
+## 000000000000000000000000000000000000000000000000000000000000. Voci di rete non raggiungibili nella barra laterale (z-f-dev, novembre 2026)
 
 Compilate senza avvisi (MSVC). Provato da Claude il 29/11 in z-f-dev, con due preferiti finti nei
 dati di prova (un server inesistente `\\192.0.2.1\prova` e `Q:\prova`, lettera che non c'è) e il
@@ -29,7 +29,7 @@ posto dello spazio (la lettera subito, il server finto dopo circa 40 s); tooltip
 "Clic: riprova"; clic sul percorso di rete e sul preferito sulla lettera mancante: nessun avviso in
 fondo; sotto il mouse il cestino del preferito prende il posto del glifo. Da provare:
 - [ ] a 175%: glifo allineato con il cestino e le frecce dei titoli, leggibile;
-- [ ] un'unità di rete con la lettera (Connetti unità di rete…) col server spento: glifo sulla
+- [x] un'unità di rete con la lettera (Connetti unità di rete…) col server spento: glifo sulla
       lettera e sui preferiti lì sopra; riaccendendo il server e cliccando la voce, il glifo sparisce
       e torna lo spazio libero al giro dopo delle voci lente;
 - [ ] una chiavetta tolta con un preferito sopra: il glifo compare appena Windows toglie la
@@ -43,7 +43,7 @@ togli" (sul preferito della lettera che non c'è, "Togli dai preferiti") e curso
 da Windows: è quello di `IDC_HAND`); il clic apre il menu sotto il glifo con "Ricollega…" e "Togli
 dai preferiti"; "Ricollega…" sul server finto: l'anello, poi l'avviso rosso; tasto destro sul
 percorso di rete: "Ricollega…" ed "Elimina percorso di rete". Da provare:
-- [ ] "Ricollega…" sul percorso di rete che rifiuta le credenziali: compare la finestra di Windows
+- [x] "Ricollega…" sul percorso di rete che rifiuta le credenziali: compare la finestra di Windows
       per nome utente e password, davanti a [z]f; con le credenziali giuste si apre e il glifo
       sparisce; annullando, nessun avviso e il glifo resta;
 - [ ] "Ricollega…" su un'unità di rete con la lettera e il server riacceso: la lettera torna (se
@@ -52,6 +52,29 @@ percorso di rete: "Ricollega…" ed "Elimina percorso di rete". Da provare:
       l'avviso, e Ctrl+Z lo rimette (alla rilettura della barra, tornando su [z]f);
 - [ ] doppio clic sul glifo: il menu resta aperto;
 - [ ] "Disconnetti" dal glifo di un'unità di rete scollegata: la lettera sparisce.
+
+## 00000000000000000000000000000000000000000000000000000000000. Tema chiaro, scuro e come Windows (z-f-dev, novembre 2026)
+
+Scritto in una sessione nel cloud: compilato senza avvisi nuovi con zig (incrociata da Linux),
+**non ancora compilato con MSVC né provato a schermo**. Da provare a 100% e a 175%:
+
+- **Avvio** con Windows in chiaro e in scuro, `tema` assente (Come Windows): il fondo che compare
+  prima del primo frame è già del tema giusto; nessun lampo dell'altro tema. Con `tema=chiaro` e
+  Windows in scuro (e il contrario) il lampo prima del primo frame è al massimo quello del fondo
+  della finestra (il tema scelto arriva con `impostazioni.txt`, entro i 100 ms dell'attesa).
+- **Opzioni → Aspetto → Tema**: ‹ e › passano Come Windows → Scuro → Chiaro; tutto cambia subito
+  (lista, barra laterale, schede, barre, menu, tooltip, pannelli, F12, anteprima di testo e
+  cartelle, Vai a, campo del filtro, interruttori); `impostazioni.txt` ha `tema=…`.
+- **Cambio in Windows** (Personalizzazione → Colori → modalità app) con Come Windows: [z]f segue
+  senza riavvio; con Scuro o Chiaro scelti a mano non cambia. Nel registro (`z-f-log.txt`) nessun
+  "messaggio lento" per il cambio.
+- **Cornice**: bordo e ombra della finestra di Windows nel tema; pulsanti riduci/ingrandisci/chiudi.
+- **Menu completo di Windows** (Shift+tasto destro o l'opzione) chiaro nel tema chiaro, scuro
+  nello scuro, anche dopo un cambio di tema a finestra aperta.
+- **Leggibilità nel chiaro**: testo ClearType scuro su chiaro (il glifo è fuso in modo lineare: può
+  sembrare più sottile che nelle app di Windows), testo secondario (`C_DIM`) sulle voci
+  selezionate, file nascosti (`C_FAINT`), hover su lista, barra laterale, schede, barre e menu
+  (nero trasparente), selezione, rettangolo di selezione, barra d'uso delle unità, accento.
 
 ## 0000000000000000000000000000000000000000000000000000000000. Correzioni della revisione prima della 1.0.0-beta.9 (z-f-dev, novembre 2026)
 

@@ -206,7 +206,7 @@ static std::wstring shortcutsOf(int cmd) {
 
 enum OptId { OPT_NONE = -1, OPT_CLOSE = 1, OPT_FONT_MINUS, OPT_FONT_PLUS, OPT_FACE_PREV, OPT_FACE_NEXT,
              OPT_ANIM, OPT_SIDEBAR, OPT_DEFAULT, OPT_FOLDER, OPT_PREVIEW, OPT_MONO_PREV, OPT_MONO_NEXT,
-             OPT_PREVIEW_POS_PREV, OPT_PREVIEW_POS_NEXT,
+             OPT_PREVIEW_POS_PREV, OPT_PREVIEW_POS_NEXT, OPT_THEME_PREV, OPT_THEME_NEXT,
              OPT_UNDO_PERSIST, OPT_SHELL_MENU, OPT_DIR_SIZES, OPT_EXT, OPT_DIALOGS, OPT_TIMES,
              OPT_REOPEN, OPT_UPDATES, OPT_BETA, OPT_UPD_ACT, OPT_SEPARATE, OPT_VERSION };
 enum { OPT_TIP_ROW = 1 << 16 }; // OptionsPanel::tips: oltre, una riga troncata o con una scorciatoia (sotto, una scorciatoia troncata)
@@ -310,6 +310,13 @@ static void optionsFace(int d) {
     settingsSave();
 }
 
+// Tema: Come Windows → Scuro → Chiaro, in giro
+static void optionsTheme(int d) {
+    A.theme = (A.theme + d + THEME_COUNT) % THEME_COUNT;
+    themeApply();
+    settingsSave();
+}
+
 static void optionsMonoFace(int d) {
     if (OP.monoFaces.size() < 2) return;
     FM.face = faceStep(OP.monoFaces, FM.face, d);
@@ -341,6 +348,8 @@ static void optionsExec(int id) {
     case OPT_FONT_PLUS:  fontSizeStep(1); break;
     case OPT_FACE_PREV:  optionsFace(-1); break;
     case OPT_FACE_NEXT:  optionsFace(1); break;
+    case OPT_THEME_PREV: optionsTheme(-1); break;
+    case OPT_THEME_NEXT: optionsTheme(1); break;
     case OPT_ANIM:       A.animations = !A.animations; settingsSave(); break;
     case OPT_SIDEBAR:    sidebarToggle(); break;
     case OPT_PREVIEW:    previewToggle(); break;
@@ -654,6 +663,7 @@ static void drawOptions(double dt) {
     bool searching = !OP.search.text.empty();
     if (!searching) {
         section(L"Aspetto");
+        namePick(L"Tema", kThemeNames[A.theme], OPT_THEME_PREV, OPT_THEME_NEXT);
         wchar_t b[16];
         _snwprintf(b, 15, L"%d px", F.px);
         b[15] = 0;

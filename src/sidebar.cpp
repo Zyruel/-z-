@@ -387,6 +387,7 @@ static void onSideLoaded(SideLoad* L) {
     if (L->fast) {
         A.sideFastDone = true;
         if (settingsLoaded(L->settings)) fontCreate(A.scale);
+        themeApply(); // tema scelto a mano in impostazioni.txt
         if (!A.favsReady && L->fileFound && favAdopt(L->favs)) favSave();
         if (A.drives.empty()) A.drives.swap(L->drives);
         recentLoaded(L->recents);

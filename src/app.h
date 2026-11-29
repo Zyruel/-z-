@@ -276,6 +276,8 @@ struct App {
     double lastFrame = 0;
     bool trackingMouse = false;
 
+    int theme = THEME_SYSTEM;         // tema scelto (tema=sistema|scuro|chiaro); quello in uso è g_themeLight (theme.h)
+
     // Animazioni: brevi (≈ 60–150 ms) e solo con uno scopo. Disattivabili (animazioni=0).
     bool animations = true;
     bool animActive = false;          // qualcosa si sta ancora muovendo: serve un altro frame

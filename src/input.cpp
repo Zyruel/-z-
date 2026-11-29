@@ -446,6 +446,9 @@ static LRESULT CALLBACK wndProcImpl(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             sideLoad(true);
         }
         return TRUE;
+    case WM_SETTINGCHANGE: // modalità chiaro/scuro delle app cambiata in Windows: con "Come Windows" la si segue
+        if (lp && !wcscmp((const wchar_t*)lp, L"ImmersiveColorSet") && A.theme == THEME_SYSTEM) themeApply();
+        break;
     case WM_TIMECHANGE: // ora di sistema cambiata: "Oggi", "Ieri"… dei filtri e dei gruppi per data
         onDayChange(true);
         return 0;

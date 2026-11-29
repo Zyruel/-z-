@@ -57,6 +57,7 @@ bit (provato su Windows 11).
 - **Si aggiorna da solo:** una volta al giorno guarda se c'è una versione nuova, la scarica, ne
   controlla la firma e la installa per il prossimo avvio. Un pallino su ⚙ lo segnala, e in fondo
   alle opzioni "Aggiorna" riavvia subito [z]f con le stesse schede. Si spegne nelle opzioni.
+- **Tema chiaro o scuro**, o come le app di Windows (il predefinito), anche quando lo si cambia.
 - **Opzioni** (⚙ in alto a sinistra, Ctrl+,) con effetto immediato.
 
 ## Scorciatoie

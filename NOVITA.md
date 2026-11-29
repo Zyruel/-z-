@@ -8,8 +8,12 @@ erano `0.N`. Ogni rilascio, dalla 1.0.0-beta.2, ha un tag `v<versione>` e una
 versione sono nelle sezioni di `prove\da-verificare.md`; i dettagli tecnici in
 [`ARCHITETTURA.md`](docs/ARCHITETTURA.md).
 
-## Prossima versione (in preparazione)
+## 1.0.0-beta.10 (in corso)
 
+- **Tema chiaro:** nelle opzioni, sezione Aspetto, "Tema" sceglie tra **Come Windows**
+  (predefinito: chiaro o scuro come le app di Windows, e cambia da solo quando lo si cambia in
+  Windows), **Scuro** (quello di sempre) e **Chiaro**. Cambia subito tutta la finestra, cornice
+  compresa, e il menu completo di Windows col tasto destro.
 - **Unità e percorsi di rete che non si aprono, subito visibili:** nella barra laterale, al posto
   dello spazio libero, un'unità o un percorso di rete che non si apre (server spento, credenziali
   rifiutate) ha un'icona rossa di unità scollegata; la hanno anche i preferiti lì sopra e quelli su

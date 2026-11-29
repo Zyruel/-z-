@@ -1,7 +1,7 @@
 # Disegna l'icona di [z]f e scrive src\z-f.ico.  Uso:  python strumenti\icona.py [--anteprima cartella]
 #
 # "[z]" nel blu d'accento su un quadrato arrotondato col fondo di [z]f: i colori si leggono da
-# C_ACCENT e C_BG di src\theme.h, così stanno in un posto solo (se cambiano lì, si rigenera).
+# C_ACCENT e C_BG di src\theme.h (i valori del tema scuro), così stanno in un posto solo (se cambiano lì, si rigenera).
 # Disegno geometrico, senza font, così non ci sono questioni di licenza. Serve Pillow (pip install pillow): è uno strumento
 # usato una volta, come strumenti\firma.cpp, non una dipendenza di [z]f. Il file .ico si committa.
 #
@@ -26,9 +26,10 @@ QUI = os.path.dirname(os.path.abspath(__file__))
 
 
 def colore(nome):
-    """Un colore di src\\theme.h, scritto lì come rgba(0xRR, 0xGG, 0xBB)."""
+    """Il valore scuro (l'icona è scura) di un colore di src\\theme.h, scritto lì nella tabella
+    ZF_COLORS come X(nome, rgba(0xRR, 0xGG, 0xBB), <chiaro>)."""
     with open(os.path.join(QUI, "..", "src", "theme.h"), encoding="utf-8") as f:
-        m = re.search(r"\b" + nome + r"\s*=\s*rgba\(\s*(0x[0-9a-fA-F]+)\s*,\s*(0x[0-9a-fA-F]+)\s*,\s*(0x[0-9a-fA-F]+)\s*\)", f.read())
+        m = re.search(r"\bX\(\s*" + nome + r"\s*,\s*rgba\(\s*(0x[0-9a-fA-F]+)\s*,\s*(0x[0-9a-fA-F]+)\s*,\s*(0x[0-9a-fA-F]+)\s*\)", f.read())
     if not m:
         sys.exit(nome + " non trovato in src\\theme.h")
     return tuple(int(x, 16) for x in m.groups()) + (255,)

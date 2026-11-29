@@ -179,6 +179,17 @@ condivise sono in `app.h`.
   altrimenti scala di grigi con lo stesso percorso.
 - **Icone e testo in un solo shader:** le icone stanno in un atlante BGRA letto dallo stesso
   shader del testo; le UV con x ≥ 1 indicano l'atlante delle icone.
+- **Tema** (`theme.h`, `settings.cpp`): i colori sono una tabella sola, `ZF_COLORS`, con il
+  valore scuro e quello chiaro di ogni colore sulla stessa riga; i nomi `C_*` sono variabili che
+  `themeColors` riempie con la colonna del tema in uso. `themeApply` sceglie: `tema=scuro` o
+  `chiaro`, oppure `sistema` (predefinito), che legge `AppsUseLightTheme` in HKCU. Si applica
+  prima di creare la finestra (il fondo che GDI disegna prima di D3D è già giusto), all'arrivo di
+  `impostazioni.txt`, dalle opzioni e a `WM_SETTINGCHANGE` "ImmersiveColorSet" (Windows cambia
+  modalità). Cambia anche la cornice (`DWMWA_USE_IMMERSIVE_DARK_MODE`), il fondo delle classi di
+  finestra e, alla prossima apertura, il menu completo della shell (`SetPreferredAppMode` di
+  uxtheme, ForceDark o ForceLight, in `enableDarkMenus`). Niente si ridisegna in anticipo: gli
+  atlanti di glifi e icone hanno solo coperture e immagini, e il colore lo dà il quad, quindi
+  il frame dopo il cambio è già tutto nel tema nuovo.
 - **Animazioni:** un solo meccanismo, l'avvicinamento esponenziale con una costante di tempo nota
   (`approach`, `ui::TAU_*`), più le durate fisse `ui::DUR_*`; si ridisegna solo finché qualcosa si
   muove. Quali animazioni ci sono e come si spengono: [`DESIGN.md`](DESIGN.md) §5.
@@ -201,7 +212,7 @@ condivise sono in `app.h`.
 - **Il file dell'icona** (`src\z-f.ico`, aspetto in `DESIGN.md`): risorsa dell'exe (`src\z-f.rc`,
   con l'ID `ZF_ICON` in `src\risorse.h`, incluso sia dal .rc sia da `base.h`), compilata da `rc`
   in `build.bat` e da zig stesso in `build_zig.bat`. La scrive `strumenti\icona.py`, uno script
-  Pillow usato una volta come `strumenti\firma.cpp`, che legge i due colori da `theme.h`: 16 e 20
+  Pillow usato una volta come `strumenti\firma.cpp`, che legge i due colori da `theme.h` (i valori scuri): 16 e 20
   px disegnate a pixel, le altre dalla stessa geometria agganciata ai pixel, disegnata a 4× e
   ridotta con una media esatta (BOX: niente aloni scuri). Ci sono le misure di ogni DPI comune fino
   a 225% (28 e 56 per 175%, 36 e 72 per 225%), tutte in PNG. Misurato (novembre 2026): il .ico
@@ -1286,7 +1297,8 @@ sul thread; con il server spento l'errore arriva dopo 2 s, sempre sul thread.
   durante un aggiornamento. Si scrivono solo con `saveDataAsync`, su un thread, con un file
   temporaneo poi rinominato: un file non resta mai a metà.
 - **Le impostazioni** di `impostazioni.txt`, modificabili anche a mano: `dimensione`, `carattere`,
-  `barra_laterale`, `barra_laterale_larghezza`, `barra_tempi`, `animazioni`, `preferiti_aperti`,
+  `barra_laterale`, `barra_laterale_larghezza`, `barra_tempi`, `tema` (`sistema`, `scuro` o
+  `chiaro`), `animazioni`, `preferiti_aperti`,
   `unita_aperte`, `colonne` (quelle mostrate), `colonna_<chiave>` per ogni colonna (`colonna_tipo`,
   `colonna_data`, `colonna_creazione`, `colonna_dimensione`, `colonna_attributi`,
   `colonna_destinazione`), `estensioni`, `anteprima`,
@@ -1295,7 +1307,7 @@ sul thread; con il server spento l'errore arriva dopo 2 s, sempre sul thread.
   `dimensione_cartelle`, `dialoghi`, `riapri_schede`, `finestre_separate`, `aggiornamenti`,
   `aggiornamenti_beta`, `aggiornamenti_ultimo` (e, solo in lettura, `griglia_dimensione` delle
   versioni fino alla 1.0.0-beta.5). Il pannello delle opzioni (`options.cpp`) le
-  cambia con effetto immediato, per sezioni: Aspetto (dimensione e carattere del testo,
+  cambia con effetto immediato, per sezioni: Aspetto (tema, dimensione e carattere del testo,
   animazioni), Finestra (barra laterale, anteprima, sua posizione e suo carattere), Integrazione
   con Windows ("[z]f al posto di Explorer", "Menu completo di Windows col tasto destro", "Dialoghi
   Apri e Salva nella cartella di [z]f"…), File ("Dimensione delle cartelle nella colonna"…), Avvio

@@ -14,15 +14,18 @@ static bool oleReady() {
     return st > 0;
 }
 
-// Menu scuri come il resto dell'app (API non documentate di uxtheme, stabili da Windows 10 1903).
-// La modalità è del processo e si imposta una volta; ogni finestra che possiede un menu va permessa.
-// La chiama il thread del menu completo della shell, per la sua finestra.
+// Menu della shell come il tema di [z]f (API non documentate di uxtheme, stabili da Windows 10 1903).
+// La modalità è del processo: si imposta quando il tema in uso cambia (g_themeLight); ogni finestra
+// che possiede un menu va permessa. La chiama il thread del menu completo della shell, per la sua finestra.
 static void enableDarkMenus(HWND w) {
     typedef int(WINAPI * PFN_SetPreferredAppMode)(int);
     typedef BOOL(WINAPI * PFN_AllowDarkModeForWindow)(HWND, BOOL);
     typedef void(WINAPI * PFN_FlushMenuThemes)();
     static INIT_ONCE once = INIT_ONCE_STATIC_INIT;
     static PFN_AllowDarkModeForWindow allow = nullptr;
+    static PFN_SetPreferredAppMode setMode = nullptr;
+    static PFN_FlushMenuThemes flush = nullptr;
+    static volatile LONG mode = -1; // modalità impostata: 2 ForceDark, 3 ForceLight
     InitOnceExecuteOnce(&once, [](PINIT_ONCE, PVOID, PVOID*) -> BOOL {
         typedef LONG(WINAPI * PFN_RtlGetVersion)(OSVERSIONINFOW*);
         PFN_RtlGetVersion rtl = (PFN_RtlGetVersion)GetProcAddress(GetModuleHandleW(L"ntdll.dll"), "RtlGetVersion");
@@ -31,14 +34,18 @@ static void enableDarkMenus(HWND w) {
         if (!rtl || rtl(&vi) != 0 || vi.dwBuildNumber < 18362) return TRUE;
         HMODULE ux = LoadLibraryExW(L"uxtheme.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
         if (!ux) return TRUE;
-        auto setMode = (PFN_SetPreferredAppMode)GetProcAddress(ux, MAKEINTRESOURCEA(135));
-        auto flush = (PFN_FlushMenuThemes)GetProcAddress(ux, MAKEINTRESOURCEA(136));
+        setMode = (PFN_SetPreferredAppMode)GetProcAddress(ux, MAKEINTRESOURCEA(135));
+        flush = (PFN_FlushMenuThemes)GetProcAddress(ux, MAKEINTRESOURCEA(136));
         allow = (PFN_AllowDarkModeForWindow)GetProcAddress(ux, MAKEINTRESOURCEA(133));
-        if (setMode) setMode(2); // ForceDark
-        if (flush) flush();
         return TRUE;
     }, nullptr, nullptr);
-    if (allow) allow(w, TRUE);
+    bool light = g_themeLight != 0;
+    LONG want = light ? 3 : 2;
+    if (setMode && InterlockedExchange(&mode, want) != want) {
+        setMode(want);
+        if (flush) flush();
+    }
+    if (allow) allow(w, !light);
 }
 
 // hr: perché non c'è (per l'avviso di un comando della shell)
