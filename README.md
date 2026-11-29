@@ -36,7 +36,7 @@ bit (provato su Windows 11).
   viste e ricordati per cartella; un clic sull'intestazione chiude o apre un gruppo.
 - **Anteprima** (Alt+P) di immagini, testo e cartelle, a destra o in basso (˅ accanto a ◨, Alt+Shift+P);
   una cartella nell'anteprima è una seconda lista, con la sua vista e il suo filtro, su cui si
-  seleziona, si copia, si trascina e si rinomina.
+  seleziona, si copia, si trascina e si rinomina; il testo si seleziona e si copia com'è nel file.
 - **Viste con lo zoom** (Ctrl+rotellina): Dettagli, Elenco a colonne, Icone con le miniature da
   piccole a molto grandi; la vista si ricorda per cartella.
 - **Operazioni sui file** con il motore di Explorer (avanzamento, conflitti, permessi), **annulla e
@@ -95,7 +95,7 @@ Le stesse che elencano le opzioni (Ctrl+,), dove si possono anche cercare.
 | Ctrl+A | Seleziona tutto ciò che è visibile |
 | Lettere | Filtra i nomi mentre si scrive |
 | Backspace | Toglie l'ultima lettera del filtro |
-| Esc | Toglie il filtro per nome, poi quelli delle colonne, poi la selezione (nell'anteprima, poi torna alla lista) |
+| Esc | Toglie il filtro per nome, poi quelli delle colonne, poi la selezione (nell'anteprima anche quella del testo, poi torna alla lista) |
 
 ### File
 
@@ -137,6 +137,8 @@ Le stesse che elencano le opzioni (Ctrl+,), dove si possono anche cercare.
 | Alt+Shift+P | Sposta l'anteprima a destra o in basso |
 | Tab · clic nel pannello | Passa la tastiera alla lista o all'anteprima di una cartella |
 | Doppio clic nell'anteprima | Apre il file; una cartella in una nuova scheda in background |
+| Trascina nel testo dell'anteprima · doppio clic · triplo clic | Seleziona il testo · la parola · la riga |
+| Ctrl+C · Ctrl+A | Nel testo dell'anteprima: copia la selezione · seleziona tutto il testo |
 | Ctrl+Shift+2 · Ctrl+Shift+3 | Passa alla vista Dettagli · Elenco |
 | Ctrl+Shift+4 · Ctrl+Shift+5 · Ctrl+Shift+6 | Passa alle icone piccole · medie · grandi (zoom 40 · 70 · 100%) |
 | Ctrl+rotellina | Cambia lo zoom della lista: Dettagli, Elenco, Icone da 20 a 100% (sull'anteprima: la sua vista) |

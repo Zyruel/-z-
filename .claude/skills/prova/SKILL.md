@@ -77,6 +77,12 @@ può (con il controllo dello schermo); altrimenti gli si chiede uno screenshot. 
   per provare con quelle di Zyruel si copiano (`cp "$APPDATA/z-f/impostazioni.txt" "$APPDATA/z-f-dev/"`),
   mai il contrario. Anche classe della finestra, mutex e messaggi sono di z-f-dev: le finestre di
   prova non parlano con quelle di Zyruel (un'opzione cambiata in prova non arriva alle sue).
+- **Una finestra nuova prende la tastiera:** se Zyruel sta scrivendo (anche in chat a Claude),
+  i suoi tasti finiscono nel filtro della finestra di prova (29/11: "o chi" di "ho chiuso"). Prima
+  di avviarla, uno screenshot; se c'è testo che non è nostro, la si chiude per PID e si aspetta.
+- **`build\z-f-dev.exe` in uso da una finestra non nostra** (il link fallisce con LNK1104): non la
+  si chiude. Si rinomina l'exe (`mv build/z-f-dev.exe build/z-f-dev-in-uso-<pid>.exe`: Windows lo
+  permette e la finestra continua) e si ricompila; la copia si toglie quando quella finestra è chiusa.
 - Si annota il **PID** della finestra di prova appena avviata (per esempio
   `tasklist //FI "IMAGENAME eq z-f-dev.exe"` prima e dopo l'avvio): serve per chiuderla.
 - **Chiudere:** per PID (`taskkill //PID <pid>`, `Stop-Process -Id <pid>`) o per cartella,

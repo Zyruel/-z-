@@ -25,6 +25,14 @@ versione sono nelle sezioni di `prove\da-verificare.md`; i dettagli tecnici in
     tasto destro. Nei preferiti sotto il mouse si vedono sia il cestino sia l'icona.
 - **Pannello F12:** mostra anche la memoria del processo (privata e working set, col picco) e gli
   oggetti GDI e USER in uso, col picco.
+- **Selezionare e copiare il testo nell'anteprima:** trascinando col mouse si selezionano i
+  caratteri (oltre il bordo alto o basso il testo scorre), il doppio clic prende la parola, il
+  triplo clic la riga, Shift+clic allunga la selezione. Con la tastiera nell'anteprima (dopo un
+  clic nel testo) Ctrl+C copia la selezione esattamente com'è nel file, tabulazioni e a capo
+  compresi, anche da un file dentro uno zip; Ctrl+A seleziona tutto il testo letto, Esc toglie la
+  selezione e poi ridà la tastiera alla lista. Un clic nella lista e Ctrl+C copia di nuovo i file.
+  Col tasto destro sul testo un piccolo menu: Copia e Seleziona tutto.
+  Il testo si apre anche un po' più in fretta: una copia in meno.
 
 ## 1.0.0-beta.9 (novembre 2026)
 

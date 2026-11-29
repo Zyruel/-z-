@@ -365,14 +365,27 @@ static float drawTextKeepTail(float x, float y, const std::wstring& s, int tail,
     return drawText(ex, y, s.c_str() + n - tail, tail, col);
 }
 
+// Il testo dell'anteprima resta com'è nel file (si copia uguale): tabulazioni e caratteri di
+// controllo diventano spazi solo qui, nella misura e nel disegno
+static bool monoBlank(uint32_t cp) { return cp < 0x20 || cp == 0x7F; } // si vede come uno spazio (o più, la tabulazione)
+// Avanzamento di un carattere a x dall'inizio della riga: la tabulazione arriva al prossimo
+// multiplo di PREVIEW_TAB spazi
+static float monoAdv(uint32_t cp, float x) {
+    if (cp == L'\t') { float tab = (float)(ui::PREVIEW_TAB * monoGlyph(L' ').adv); return tab - fmodf(x, tab); }
+    return (float)monoGlyph(monoBlank(cp) ? L' ' : cp).adv;
+}
+
 // Testo col carattere dell'anteprima, fino a maxX (le righe arrivano già spezzate: niente "…")
 static void drawMono(float x, float y, const wchar_t* s, int n, uint32_t col, float maxX) {
-    float gx = floorf(x), gy = floorf(y);
+    float gx = floorf(x), gy = floorf(y), w = 0;
     for (int i = 0; i < n;) {
-        Glyph g = monoGlyph(decodeUtf16(s, n, i));
-        if (gx + g.adv > maxX + 0.5f) break;
-        drawGlyph(gx, gy, g, col);
-        gx += g.adv;
+        uint32_t cp = decodeUtf16(s, n, i);
+        bool blank = monoBlank(cp);
+        Glyph g = monoGlyph(blank ? L' ' : cp); // una ricerca sola: misura e disegno
+        float a = cp == L'\t' ? monoAdv(cp, w) : (float)g.adv;
+        if (gx + w + a > maxX + 0.5f) break;
+        if (!blank) drawGlyph(gx + w, gy, g, col);
+        w += a;
     }
 }
 

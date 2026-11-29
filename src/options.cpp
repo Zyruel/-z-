@@ -46,7 +46,7 @@ static Shortcut kSel[] = {
     { { { L"Ctrl+A", 0 } }, L"Seleziona tutto ciò che è visibile" },
     { { { L"Lettere", 0 } }, L"Filtra i nomi mentre si scrive" },
     { { { L"Backspace", 0 } }, L"Toglie l'ultima lettera del filtro" },
-    { { { L"Esc", M_FILTER_CLEAR } }, L"Toglie il filtro per nome, poi quelli delle colonne, poi la selezione (nell'anteprima, poi torna alla lista)" },
+    { { { L"Esc", M_FILTER_CLEAR } }, L"Toglie il filtro per nome, poi quelli delle colonne, poi la selezione (nell'anteprima anche quella del testo, poi torna alla lista)" },
 };
 static Shortcut kFiles[] = {
     { { K(M_COPY, KC, 'C'), K(M_CUT, KC, 'X') }, L"Copia · taglia" },
@@ -81,6 +81,9 @@ static Shortcut kView[] = {
     { { K(M_PREVIEW_SWAP, KA | KS, 'P') }, L"Sposta l'anteprima a destra o in basso" },
     { { K(M_PANE_KEYS, 0, VK_TAB), { L"clic nel pannello", 0 } }, L"Passa la tastiera alla lista o all'anteprima di una cartella" },
     { { { L"Doppio clic nell'anteprima", 0 } }, L"Apre il file; una cartella in una nuova scheda in background" },
+    { { { L"Trascina nel testo dell'anteprima", 0 }, { L"doppio clic", 0 }, { L"triplo clic", 0 } }, L"Seleziona il testo · la parola · la riga" },
+    // Scritti a mano in previewTextKey: valgono solo con la tastiera nel testo (altrimenti Ctrl+C copia i file)
+    { { { L"Ctrl+C", M_TEXT_COPY }, { L"Ctrl+A", M_TEXT_ALL } }, L"Nel testo dell'anteprima: copia la selezione · seleziona tutto il testo" },
     { { K(M_VIEW_DETAILS, KC | KS, '2'), K(M_VIEW_LIST, KC | KS, '3') }, L"Passa alla vista Dettagli · Elenco" },
     { { K(M_ICONS_S, KC | KS, '4'), K(M_ICONS_M, KC | KS, '5'), K(M_ICONS_L, KC | KS, '6') },
       L"Passa alle icone piccole · medie · grandi (zoom 40 · 70 · 100%)" },

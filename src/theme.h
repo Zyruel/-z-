@@ -152,6 +152,7 @@ constexpr float PREVIEW_W = 360, PREVIEW_MIN = 220, PREVIEW_MAX = 0.5f;
 constexpr float PREVIEW_H = 280, PREVIEW_HMIN = 140;
 constexpr int PREVIEW_LIST_ROWS = 4;
 constexpr float PREVIEW_ICON = 96;
+constexpr int PREVIEW_TAB = 4; // tabulazione nel testo dell'anteprima, in spazi (monoAdv)
 // Vista a icone: lato del riquadro delle miniature per ogni livello di zoom, da 20% a 100% (Ctrl+rotellina;
 // Ctrl+Shift+4/5/6 portano a 40, 70 e 100%: ZOOM_SMALL, ZOOM_MEDIUM, ZOOM_LARGE in app.h); icona
 // dei file senza miniatura in frazione del riquadro; righe del nome sotto la miniatura

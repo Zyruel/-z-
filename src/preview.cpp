@@ -22,7 +22,6 @@ enum { PV_NONE, PV_TEXT, PV_IMAGE, PV_DIR, PV_INFO };
 static const DWORD kPvTextMax = 256 * 1024;     // byte di testo letti
 static const DWORD kPvSniff = 8192;             // byte per capire se un file sconosciuto è testo
 static const int kPvLineMax = 2000;             // caratteri per riga: oltre si va a capo comunque (file minimizzati)
-static const int kPvTab = 4;                    // tabulazione
 static const int kPvDirMax = 5000;              // voci lette di una cartella
 static const double kPvDirMs = 300;             // tempo massimo di lettura di una cartella
 static const uint64_t kPvImgMaxPx = 50000000;   // pixel oltre cui un'immagine non si decodifica intera
@@ -53,7 +52,8 @@ struct PvRes {
     uint64_t gen = 0;
     int kind = PV_NONE;
     DWORD err = 0;                     // errore di lettura (file o cartella)
-    // testo: senza a capo; la riga i va da lines[i] a lines[i + 1]
+    // testo: com'è nel file (a capo, tabulazioni, caratteri di controllo: la copia è uguale); la
+    // riga i comincia in lines[i] e finisce prima del suo a capo (pvLineEnd)
     std::wstring text;
     std::vector<uint32_t> lines;
     int lineCount = 0;                 // righe vere del file (lines conta anche quelle spezzate a kPvLineMax)
@@ -444,27 +444,32 @@ static int pvEncoding(const uint8_t* p, size_t n, bool complete) {
     return ascii ? ENC_ASCII : ENC_UTF8;
 }
 
-// Testo decodificato → righe: a capo di Windows, Unix e Mac; tabulazioni in spazi; caratteri di
-// controllo in spazi; righe troppo lunghe spezzate a kPvLineMax
-static void pvLines(const std::wstring& w, PvRes& o) {
-    o.text.reserve(w.size());
+// Testo decodificato → righe: a capo di Windows, Unix e Mac; righe troppo lunghe spezzate a
+// kPvLineMax (lì non c'è un a capo). Il testo resta com'è, senza copie: tabulazioni e caratteri
+// di controllo li trasforma il disegno (monoAdv)
+static void pvLines(std::wstring& w, PvRes& o) {
+    o.text.swap(w);
+    const wchar_t* t = o.text.c_str();
+    size_t n = o.text.size();
     o.lines.push_back(0);
     int col = 0, newlines = 0;
     bool lastNewline = false;
-    for (size_t i = 0; i < w.size(); i++) {
-        wchar_t c = w[i];
-        if (c == L'\r') { if (i + 1 < w.size() && w[i + 1] == L'\n') i++; c = L'\n'; }
-        if (c == L'\n') { o.lines.push_back((uint32_t)o.text.size()); col = 0; newlines++; lastNewline = true; continue; }
+    for (size_t i = 0; i < n; i++) {
+        wchar_t c = t[i];
+        if (c == L'\r' || c == L'\n') {
+            if (c == L'\r' && i + 1 < n && t[i + 1] == L'\n') i++;
+            o.lines.push_back((uint32_t)(i + 1));
+            col = 0;
+            newlines++;
+            lastNewline = true;
+            continue;
+        }
         lastNewline = false;
-        if (c == 0xFEFF) continue;
-        if (col >= kPvLineMax) { o.lines.push_back((uint32_t)o.text.size()); col = 0; }
-        if (c == L'\t') { int n = kPvTab - col % kPvTab; o.text.append((size_t)n, L' '); col += n; continue; }
-        if (c < 0x20 || c == 0x7F) c = L' ';
-        o.text.push_back(c);
+        if (col >= kPvLineMax && !(c >= 0xDC00 && c <= 0xDFFF)) { o.lines.push_back((uint32_t)i); col = 0; } // non in mezzo a una coppia
         col++;
     }
     // "a\nb\n" sono due righe, non tre
-    if (o.lines.size() > 1 && o.lines.back() == o.text.size() && !o.truncated) o.lines.pop_back();
+    if (o.lines.size() > 1 && o.lines.back() == n && !o.truncated) o.lines.pop_back();
     o.lineCount = newlines + 1 - (lastNewline && newlines > 0 ? 1 : 0);
 }
 
@@ -694,6 +699,14 @@ struct Preview {
     // Scorrimento del testo: riga logica in cima e riga visiva dentro di essa
     int top = 0, topSub = 0, visRows = 0;
     float wrapW = 0, wheelAcc = 0;
+    bool textShown = false;     // un testo disegnato in questo frame: il mouse lo può selezionare
+    // Selezione del testo: offset in PvRes::text, da selAnchor (dove è cominciata) a selCaret
+    int selAnchor = 0, selCaret = 0;
+    bool selDrag = false;       // si trascina la selezione (mouse catturato, timer 20)
+    int dragX = 0, dragY = 0;   // ultimo punto del trascinamento: oltre i bordi il testo scorre
+    float dragAcc = 0;          // frazioni di riga dello scorrimento automatico
+    double dblAt = -1e9;        // doppio clic nel testo: un terzo clic subito dopo, lì, prende la riga
+    POINT dblPt = {};
     // Una cartella è una lista come quella principale (ListPane: voci, selezione, vista), che si
     // scambia con App nei PaneScope per disegnarla e agirci. Possiede il Listing (preso da PvRes).
     ListPane pane;
@@ -740,6 +753,18 @@ static void previewKeysFor(bool preview) {
 static ListPane* previewPaneFor(const std::wstring& folder) {
     ListPane* p = pvPane();
     return p && !_wcsicmp(p->cur->path.c_str(), folder.c_str()) ? p : nullptr;
+}
+
+// Il trascinamento della selezione del testo finisce: il mouse torna libero
+static void pvSelDragStop() {
+    if (PV.selDrag && GetCapture() == A.hwnd) ReleaseCapture();
+    PV.selDrag = false;
+    KillTimer(A.hwnd, 20);
+}
+// Il testo cambia (un'altra voce, il pannello chiuso): niente selezione
+static void pvSelClear() {
+    pvSelDragStop();
+    PV.selAnchor = PV.selCaret = 0;
 }
 
 // Texture del contenuto mostrato, sul device corrente (anche dopo il passaggio WARP → GPU)
@@ -946,6 +971,7 @@ static void pvClear() {
     pvSetResult(nullptr);
     pvPaneClear();
     PV.top = PV.topSub = 0;
+    pvSelClear();
 }
 
 static void previewSync() {
@@ -995,10 +1021,22 @@ static void onPreviewResult(PvRes* o) {
     if (o->gen != PV.gen || !PV.want) { delete o; pvPump(); return; } // superato
     bool same = PV.shown.path == PV.item.path;
     if (!same) PV.top = PV.topSub = 0; // stessa voce (un log che cresce): si resta dove si era
+    // Lo stesso testo riletto tiene selezione e tastiera (il file è cresciuto: l'inizio è quello di
+    // prima); un'altra voce, o un altro contenuto, le perde
+    bool sameText = same && o->kind == PV_TEXT && PV.res && PV.res->kind == PV_TEXT;
+    bool textKeys = sameText && PV.keys;
+    if (sameText) {
+        int n = (int)o->text.size();
+        PV.selAnchor = std::min(PV.selAnchor, n);
+        PV.selCaret = std::min(PV.selCaret, n);
+    } else {
+        pvSelClear();
+    }
     PV.shown = PV.item;
     // Una cartella: il suo Listing passa alla lista dell'anteprima (PvRes resta per contatori ed errore)
     if (o->kind == PV_DIR && o->dir && !o->err) { pvPaneSet(o->dir, same, o->more); o->dir = nullptr; }
     else pvPaneClear();
+    if (textKeys) PV.keys = true; // pvPaneClear la ridà alla lista
     pvSetResult(o);
     PV.stale = false;
     KillTimer(A.hwnd, 12);
@@ -1045,7 +1083,14 @@ static void previewPlace(bool bottom) {
 // --- testo che va a capo --------------------------------------------------------------------
 static int pvLineCount() { return (int)PV.res->lines.size(); }
 static int pvLineStart(int L) { return (int)PV.res->lines[(size_t)L]; }
-static int pvLineEnd(int L) { return L + 1 < pvLineCount() ? pvLineStart(L + 1) : (int)PV.res->text.size(); }
+// Fine della riga L, prima del suo a capo (una riga spezzata a kPvLineMax non ne ha)
+static int pvLineEnd(int L) {
+    const std::wstring& t = PV.res->text;
+    int s = pvLineStart(L), e = L + 1 < pvLineCount() ? pvLineStart(L + 1) : (int)t.size();
+    if (e > s && t[(size_t)e - 1] == L'\n') e--;
+    if (e > s && t[(size_t)e - 1] == L'\r') e--;
+    return e;
+}
 
 // Fine della riga visiva che comincia in s (la riga logica finisce in e): a capo dopo l'ultimo
 // spazio che ci sta, altrimenti dove finisce lo spazio
@@ -1056,17 +1101,17 @@ static int pvWrap(int s, int e, float width) {
     for (int i = s; i < e;) {
         int j = i;
         uint32_t cp = decodeUtf16(t, e, j);
-        float a = (float)monoGlyph(cp).adv;
+        float a = monoAdv(cp, w);
         if (w + a > width && i > s) {
             if (lastSpace <= s) return i;
             // Una parola più lunga di una riga intera (file minimizzati) andrebbe a capo da sola
             // lasciando una riga quasi vuota: la si spezza qui. Basta misurarla fino a width.
             float ww = 0;
-            for (int k = lastSpace; k < e && t[k] != L' ' && ww <= width;) ww += (float)monoGlyph(decodeUtf16(t, e, k)).adv;
+            for (int k = lastSpace; k < e && t[k] != L' ' && t[k] != L'\t' && ww <= width;) ww += monoAdv(decodeUtf16(t, e, k), ww);
             return ww > width ? i : lastSpace;
         }
         w += a;
-        if (cp == L' ') lastSpace = j;
+        if (cp == L' ' || cp == L'\t') lastSpace = j;
         i = j;
     }
     return e;
@@ -1100,7 +1145,97 @@ static void pvTextScroll(int delta) {
     PV.topSub = sub;
 }
 
-// --- input ----------------------------------------------------------------------------------
+static float pvLineH() { return (float)FM.lineH + px(ui::LINE_GAP); }
+
+// Le righe visive nella vista, dall'alto (da PV.top e PV.topSub, come le ha sistemate drawPvText):
+// per ognuna fn(L, s, q, e, y), con la riga logica L, il pezzo [s, q) che sta nella riga visiva, la
+// fine e della riga logica e la y. fn restituisce false per fermarsi. Lo stesso giro per il disegno
+// e per il mouse, così il carattere sotto il punto è quello disegnato lì. Restituisce le righe
+// logiche finite nella vista (per la barra di scorrimento)
+template <class F> static int pvEachRow(float y0, F&& fn) {
+    int n = pvLineCount(), L = PV.top, s = pvLineStart(L), e = pvLineEnd(L), whole = 0;
+    for (int k = 0; k < PV.topSub; k++) s = pvWrap(s, e, PV.wrapW);
+    float lh = pvLineH(), y = y0;
+    for (int r = 0; r < PV.visRows && L < n; r++) {
+        int q = pvWrap(s, e, PV.wrapW);
+        if (!fn(L, s, q, e, y)) break;
+        y += lh;
+        if (q >= e) {
+            whole++;
+            if (++L < n) { s = pvLineStart(L); e = pvLineEnd(L); }
+        } else {
+            s = q;
+        }
+    }
+    return whole;
+}
+
+// Larghezza del testo da s a i, nella stessa riga visiva
+static float pvRowX(int s, int i) {
+    const wchar_t* t = PV.res->text.c_str();
+    float x = 0;
+    for (int k = s; k < i;) x += monoAdv(decodeUtf16(t, i, k), x);
+    return x;
+}
+
+// Il punto (x, y) nel testo: l'offset del carattere prima del quale cade (metà carattere a
+// sinistra o a destra). Sopra il testo l'inizio della prima riga visibile, sotto la fine dell'ultima
+static int pvTextHit(int x, int y) {
+    PvGeom g = pvGeom();
+    float dx = x - g.x0, lh = pvLineH();
+    const wchar_t* t = PV.res->text.c_str();
+    int hit = 0;
+    pvEachRow(g.bodyTop, [&](int, int s, int q, int, float ry) {
+        if (y < ry) { hit = s; return false; }
+        hit = q;
+        if (y >= ry + lh) return true; // più in basso: intanto la fine di questa riga
+        float cx = 0;
+        for (int i = s; i < q;) {
+            int j = i;
+            float a = monoAdv(decodeUtf16(t, q, j), cx);
+            if (dx < cx + a * 0.5f) { hit = i; break; }
+            cx += a;
+            i = j;
+        }
+        return false;
+    });
+    return hit;
+}
+
+// Classe di un carattere per il doppio clic: spazi, lettere e cifre, a capo, il resto
+static int pvCharClass(wchar_t c) {
+    if (c == L' ' || c == L'\t') return 0;
+    if (iswalnum(c) || c == L'_' || (c >= 0xD800 && c <= 0xDFFF)) return 1;
+    if (c == L'\r' || c == L'\n') return 2;
+    return 3;
+}
+
+// Doppio clic: la parola (o la serie di spazi, o di segni) che contiene i; oltre la fine della
+// riga, quella prima
+static void pvSelectWord(int i) {
+    const std::wstring& t = PV.res->text;
+    int n = (int)t.size();
+    if (i > 0 && (i >= n || pvCharClass(t[(size_t)i]) == 2) && pvCharClass(t[(size_t)i - 1]) != 2) i--;
+    PV.selAnchor = PV.selCaret = i;
+    if (i >= n || pvCharClass(t[(size_t)i]) == 2) return;
+    int c = pvCharClass(t[(size_t)i]), a = i, b = i + 1;
+    while (a > 0 && pvCharClass(t[(size_t)a - 1]) == c) a--;
+    while (b < n && pvCharClass(t[(size_t)b]) == c) b++;
+    PV.selAnchor = a;
+    PV.selCaret = b;
+}
+
+// Triplo clic: la riga del file che contiene i, col suo a capo (non il pezzo spezzato a kPvLineMax)
+static void pvSelectLine(int i) {
+    const std::wstring& t = PV.res->text;
+    int n = (int)t.size(), a = i, b = i;
+    while (a > 0 && t[(size_t)a - 1] != L'\n' && t[(size_t)a - 1] != L'\r') a--;
+    while (b < n && t[(size_t)b] != L'\n' && t[(size_t)b] != L'\r') b++;
+    if (b < n && t[(size_t)b] == L'\r') { b++; if (b < n && t[(size_t)b] == L'\n') b++; }
+    else if (b < n) b++; // \n
+    PV.selAnchor = a;
+    PV.selCaret = b;
+}
 static bool previewWheel(int x, int y, float lines) {
     if (!inPreview(x, y)) return false;
     if (!PV.res) return true;
@@ -1128,6 +1263,119 @@ static ListPane* pvPaneAt(int x, int y) {
 // Controllo della vista nella banda dell'anteprima (solo per una cartella)
 static bool pvViewAt(int x, int y) {
     return PV.viewW > 0 && inPreview(x, y) && y >= G.h - A.statusH && x >= PV.viewX && x < PV.viewX + PV.viewW;
+}
+
+// --- selezione del testo --------------------------------------------------------------------
+// Il corpo di un testo disegnato è sotto il punto (dal bordo con la lista a quello della finestra)
+static bool pvTextAt(int x, int y) {
+    if (!PV.textShown || g_inPane) return false;
+    PvGeom g = pvGeom();
+    return inPreview(x, y) && y >= g.bodyTop && y < g.bodyBot;
+}
+
+// Clic nel testo: dà la tastiera all'anteprima e comincia una selezione (con Shift la allunga dal
+// suo inizio); subito dopo un doppio clic, nello stesso punto, prende la riga
+static bool previewTextDown(int x, int y, bool shift) {
+    if (!pvTextAt(x, y)) return false;
+    PV.keys = true;
+    A.dirty = true;
+    int i = pvTextHit(x, y);
+    if (nowMs() - PV.dblAt < GetDoubleClickTime() && abs(x - PV.dblPt.x) <= GetSystemMetrics(SM_CXDOUBLECLK) / 2 &&
+        abs(y - PV.dblPt.y) <= GetSystemMetrics(SM_CYDOUBLECLK) / 2) {
+        PV.dblAt = -1e9;
+        pvSelectLine(i);
+        return true;
+    }
+    if (!shift) PV.selAnchor = i;
+    PV.selCaret = i;
+    PV.selDrag = true;
+    PV.dragX = x;
+    PV.dragY = y;
+    PV.dragAcc = 0;
+    SetCapture(A.hwnd);
+    SetTimer(A.hwnd, 20, ui::DRAG_TICK, nullptr); // oltre i bordi il testo scorre (pvSelTick)
+    return true;
+}
+
+static bool previewTextDblClk(int x, int y) {
+    if (!pvTextAt(x, y)) return false;
+    pvSelectWord(pvTextHit(x, y));
+    PV.keys = true;
+    PV.dblAt = nowMs();
+    PV.dblPt = POINT{ x, y };
+    A.dirty = true;
+    return true;
+}
+
+static bool previewTextMove(int x, int y, WPARAM wp) {
+    if (!PV.selDrag) return false;
+    if (!(wp & MK_LBUTTON) || !PV.textShown) { pvSelDragStop(); return false; } // il rilascio si è perso
+    PV.dragX = x;
+    PV.dragY = y;
+    int c = pvTextHit(x, y);
+    if (c != PV.selCaret) { PV.selCaret = c; A.dirty = true; }
+    return true;
+}
+
+static bool previewTextUp() {
+    if (!PV.selDrag) return false;
+    pvSelDragStop();
+    return true;
+}
+
+// Timer 20, mentre si trascina: col mouse sopra o sotto le righe il testo scorre, più veloce quanto
+// più il mouse è lontano, come il rettangolo della lista (DRAG_SCROLL, MARQUEE_SCROLL_MAX)
+static void pvSelTick() {
+    if (!PV.selDrag || GetCapture() != A.hwnd || !PV.textShown) { pvSelDragStop(); return; }
+    PvGeom g = pvGeom();
+    float lh = pvLineH(), top = g.bodyTop, bot = g.bodyTop + PV.visRows * lh;
+    float d = PV.dragY < top ? PV.dragY - top : PV.dragY > bot ? PV.dragY - bot : 0;
+    if (d == 0) { PV.dragAcc = 0; return; }
+    PV.dragAcc += (d < 0 ? -1 : 1) * ui::DRAG_SCROLL * std::min(ui::MARQUEE_SCROLL_MAX, 1 + fabsf(d) / lh);
+    int k = (int)PV.dragAcc;
+    PV.dragAcc -= (float)k;
+    if (!k) return;
+    int top0 = PV.top, sub0 = PV.topSub;
+    pvTextScroll(k);
+    if (PV.top == top0 && PV.topSub == sub0) return; // già in cima o in fondo
+    PV.selCaret = pvTextHit(PV.dragX, PV.dragY);
+    A.dirty = true;
+}
+
+// La tastiera è del testo dell'anteprima, e il testo si vede
+static bool previewTextHasKeys() { return PV.keys && PV.textShown && !g_inPane; }
+static bool pvTextHasSel() { return PV.selAnchor != PV.selCaret; }
+
+// Copia (Ctrl+C e il menu del testo): la parte selezionata, com'è nel file, sul thread degli appunti
+static void previewTextCopy() {
+    if (!PV.textShown || !pvTextHasSel()) { notice(L"Nessun testo selezionato", true); return; }
+    int a = std::min(PV.selAnchor, PV.selCaret), b = std::max(PV.selAnchor, PV.selCaret);
+    clipSetText(new ClipSet{ A.hwnd, PV.res->text.substr((size_t)a, (size_t)(b - a)), L"Testo copiato", L"Impossibile copiare il testo" });
+}
+
+// Seleziona tutto (Ctrl+A e il menu del testo): il testo letto, fino a 256 KB
+static void previewTextAll() {
+    if (!PV.textShown) return;
+    pvSelDragStop();
+    PV.selAnchor = 0;
+    PV.selCaret = (int)PV.res->text.size();
+    A.dirty = true;
+}
+
+// Tasti con la tastiera nel testo dell'anteprima: Ctrl+C copia la selezione, Ctrl+A prende tutto,
+// Esc toglie la selezione e poi ridà la tastiera alla lista. Gli altri tasti restano della lista
+static bool previewTextKey(WPARAM vk, bool ctrl, bool shift, bool alt) {
+    if (!previewTextHasKeys() || alt || shift) return false;
+    if (ctrl && vk == 'C') { previewTextCopy(); return true; }
+    if (ctrl && vk == 'A') { previewTextAll(); return true; }
+    if (!ctrl && vk == VK_ESCAPE) {
+        pvSelDragStop();
+        if (pvTextHasSel()) PV.selAnchor = PV.selCaret;
+        else PV.keys = false;
+        A.dirty = true;
+        return true;
+    }
+    return false;
 }
 
 // --- disegno --------------------------------------------------------------------------------
@@ -1178,7 +1426,7 @@ static void pvNote(const PvGeom& g, const wchar_t* t) {
 static void drawPvText(const PvGeom& g) {
     const PvRes& o = *PV.res;
     monoEnsure();
-    float lh = (float)FM.lineH + px(ui::LINE_GAP);
+    float lh = pvLineH();
     int rows = std::max(1, (int)((g.bodyBot - g.bodyTop) / lh));
     PV.visRows = rows;
     PV.wrapW = g.x1 - g.x0;
@@ -1193,21 +1441,24 @@ static void drawPvText(const PvGeom& g) {
     int n = pvLineCount();
     PV.top = std::max(0, std::min(PV.top, n - 1));
     PV.topSub = std::max(0, std::min(PV.topSub, pvRows(PV.top) - 1)); // la larghezza può essere cambiata
-    int L = PV.top, e = pvLineEnd(L), s = pvLineStart(L);
-    for (int k = 0; k < PV.topSub; k++) s = pvWrap(s, e, PV.wrapW);
-    float y = g.bodyTop;
-    int whole = 0; // righe logiche finite nella vista (per la barra di scorrimento)
-    for (int r = 0; r < rows && L < n; r++) {
-        int q = pvWrap(s, e, PV.wrapW);
-        drawMono(g.x0, y, o.text.c_str() + s, q - s, C_TEXT, g.x1);
-        y += lh;
-        if (q >= e) {
-            whole++;
-            if (++L < n) { s = pvLineStart(L); e = pvLineEnd(L); }
-        } else {
-            s = q;
+    PV.textShown = true;
+    // Selezione sotto il testo: C_SEL_TEXT con la tastiera nell'anteprima, C_SEL senza (come una
+    // voce selezionata della lista che non ha la tastiera). Se continua oltre la fine di una riga,
+    // anche il suo a capo: uno spazio in più
+    int sa = std::min(PV.selAnchor, PV.selCaret), sb = std::max(PV.selAnchor, PV.selCaret);
+    uint32_t selCol = PV.keys ? C_SEL_TEXT : C_SEL;
+    float space = monoAdv(L' ', 0);
+    int whole = pvEachRow(g.bodyTop, [&](int, int s, int q, int e, float y) {
+        int lo = std::max(sa, s), hi = std::min(sb, q);
+        bool nl = q >= e && sa <= e && sb > e;
+        if (lo < hi || nl) {
+            float x0 = g.x0 + (lo < hi ? pvRowX(s, lo) : pvRowX(s, q));
+            float w = (lo < hi ? pvRowX(lo, hi) : 0) + (nl ? space : 0);
+            rect(x0, y, std::min(w, g.x1 - x0), lh, selCol);
         }
-    }
+        drawMono(g.x0, y, o.text.c_str() + s, q - s, C_TEXT, g.x1);
+        return true;
+    });
     drawPanelScroll(A.prevX + A.prevW, g.bodyTop, rows * lh, PV.top, std::max(1, whole), n, 1);
 }
 
@@ -1296,6 +1547,7 @@ static void drawPvInfo(const PvGeom& g) {
 
 static void drawPreview(double dt) {
     PV.paneShown = false;
+    PV.textShown = false;
     PV.viewW = 0;
     drawPreviewBody(dt);
     if (!PV.paneShown) thumbsPreviewIdle(); // in Icone la sua lista chiede miniature solo quando si vede

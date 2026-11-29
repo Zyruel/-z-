@@ -12,13 +12,20 @@ quel codice, o tutti insieme in un momento tranquillo. Quando una voce è fatta 
   dell'interfaccia rispondeva, ma `taskkill` senza `/F` non ha chiuso la finestra (WM_CLOSE dentro
   il ciclo modale del menu?). Nel registro ogni menu aperto da tastiera è un "messaggio lento
   0x0105" lungo quanto è rimasto aperto: il ciclo modale gira dentro WM_SYSKEYUP. Da riprovare a
-  mano; se si ripete, catturare le pile con `prove\uscita-prova.cpp`.
+  mano; se si ripete, catturare le pile con `prove\uscita-prova.cpp`. Succede anche col menu
+  nostro: il 29/11 Maiusc+F10 sul testo dell'anteprima ha dato un "messaggio lento 0x0105" di
+  1 068 ms, fino all'Esc. Deduzione (da verificare): il rilascio di F10 arriva a `DefWindowProc`,
+  che entra nella modalità menu della finestra (`SC_KEYMENU`) e ci resta fino a Esc; se è così,
+  basta non passare a `DefWindowProc` il WM_SYSKEYUP di F10 quando ha già aperto un menu.
 - [ ] **Compilazione incrociata da Linux** (skill `/prova`). Con zig 0.14 e 0.17 da `pip install
   ziglang` non compila: le intestazioni mingw non dichiarano `IWICBitmapSourceTransform`
   (`preview.cpp`, la decodifica JPEG ridotta), e escono avvisi che con zig sul PC non escono
   (`-Wcast-function-type-mismatch` su `GetProcAddress`, `-Wmissing-field-initializers`,
   `float s` inutilizzato in `render.cpp`). Da decidere: fissare nella skill la versione di zig che
-  va, o dichiarare l'interfaccia in `base.h` quando manca (novembre 2026).
+  va, o dichiarare l'interfaccia in `base.h` quando manca (novembre 2026). Il 29/11 lo stesso
+  errore anche sul PC, con zig 0.17.1 da `winget install zig.zig` e `build_zig.bat`: oggi nessuna
+  build con zig compila, quindi "zero avvisi con zig" non si può verificare. Nessun altro avviso
+  in quella prova.
 
 - [ ] **Atlante delle miniature con lista e anteprima in Icone a misure diverse** (`thumbs.cpp`).
   I posti sono grandi quanto il riquadro più grande in uso (calano solo quando quello scende alla

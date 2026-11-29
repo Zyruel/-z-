@@ -60,7 +60,7 @@ sotto sono del tema scuro.
 | `C_SEL` | selezionato; elemento corrente (cartella corrente nella barra laterale, voce attiva di un menu) |
 | `C_SEL_HOVER` | selezionato e sotto il mouse |
 | `C_SEL_EDGE` | cursore da tastiera |
-| `C_SEL_TEXT` | testo selezionato dentro una casella di testo |
+| `C_SEL_TEXT` | testo selezionato dentro una casella di testo, e nel testo dell'anteprima che ha la tastiera (senza: `C_SEL`) |
 | `C_MARQUEE` | fondo del rettangolo di selezione (`C_SEL_EDGE` trasparente) |
 | `C_SCROLL` | barra di scorrimento, barra d'uso delle unità |
 | `C_TEXT` | testo primario |
@@ -566,7 +566,12 @@ doppione.
   - **immagine**: centrata nello spazio, 1:1 (la decodifica la riduce già alla misura), mai
     ingrandita; nessuna cornice, nessuna scacchiera dietro la trasparenza;
   - **testo**: carattere dell'anteprima (sezione 4), `C_TEXT`, a capo sulle parole, interlinea
-    `LINE_GAP`; "File vuoto" in `C_DIM`;
+    `LINE_GAP`; tabulazioni ogni 4 spazi, caratteri di controllo come spazi; "File vuoto" in
+    `C_DIM`. Si seleziona (sezione 8): fondo `C_SEL_TEXT` per tutta l'altezza della riga
+    (interlinea compresa, così le righe selezionate si toccano) con la tastiera nell'anteprima,
+    `C_SEL` senza, come una voce selezionata della lista che non ha la tastiera; una selezione
+    che continua oltre la fine di una riga prende anche il suo a capo, largo uno spazio. Cambiando
+    voce la selezione si perde; lo stesso file riletto (un log che cresce) la tiene;
   - **cartella**: è una **seconda lista**, la stessa della finestra (`ListPane` in un
     `PaneScope`, `drawListItems`), con le righe allineate a quelle della lista sotto
     l'intestazione. Non si scende nelle sue sottocartelle, ma sulle voci si agisce come nella
@@ -746,6 +751,10 @@ doppione.
     Windows col tasto destro" (`menu_completo`) i ruoli si scambiano nella lista: il tasto destro
     apre il menu della shell, Shift+tasto destro il nostro; schede, barra laterale e percorso
     tengono sempre il nostro;
+  - **sul testo dell'anteprima** (tasto destro, anche con Shift, o tasto Menu con la tastiera nel
+    testo, aperto sotto la prima riga): "Copia" (disattivata senza selezione) e "Seleziona tutto",
+    come in ogni testo di Windows, con le scorciatoie Ctrl+C e Ctrl+A. Il tasto destro dà la
+    tastiera all'anteprima e non tocca la selezione. Proposta di Zyruel del 29/11/2026;
   - il menu completo della shell compare quando Windows l'ha costruito (200–450 ms): lo fa un
     thread suo e intanto l'interfaccia continua. Un clic o un tasto in quell'attesa lo annulla:
     l'utente è passato ad altro e un menu che compare dopo sarebbe una sorpresa;
@@ -901,6 +910,7 @@ doppione.
 | tasto destro sull'intestazione | il menu delle colonne: quali si vedono, "Raggruppa per…" |
 | clic sull'imbuto accanto al titolo di una colonna | il menu del filtro della colonna, con i valori presenti |
 | clic sull'intestazione di un gruppo | chiude o apre il gruppo |
+| trascina nel testo dell'anteprima | seleziona i caratteri (oltre il bordo alto o basso il testo scorre); doppio clic la parola, triplo clic la riga, Shift+clic allunga la selezione; il clic dà la tastiera all'anteprima |
 | trascina il bordo della barra laterale o dell'anteprima | larghezza del pannello (altezza dell'anteprima in basso); doppio clic: predefinita |
 | clic su ˅ accanto a ◨ | posizione dell'anteprima: a destra o in basso |
 | trascina un preferito | lo sposta tra gli altri preferiti (solo l'ordine); Esc annulla |
@@ -926,12 +936,17 @@ doppione.
   testo Ctrl+Z non tocca i file.
 - **Esc toglie un livello alla volta:** rettangolo, bordo o preferito trascinato (si torna a prima), conferma del cestino → menu →
   modifica in corso → filtro per nome → filtri delle colonne → selezione → (nell'anteprima) la
-  tastiera torna alla lista. Nei pannelli
+  tastiera torna alla lista. Nel testo dell'anteprima: selezione del testo → la tastiera torna
+  alla lista. Nei pannelli
   con una ricerca (opzioni, "Vai a"): prima svuota la ricerca, poi chiude.
 - **Digitare filtra subito:** nessun campo da attivare prima. Filtra la lista che ha la tastiera:
   la lista principale o l'anteprima di una cartella, ognuna col suo campo.
 - **Tab** passa la tastiera tra la lista e l'anteprima di una cartella; la lista che ce l'ha
   mostra il cursore (Ctrl+Tab resta il cambio di scheda).
+- **Il testo dell'anteprima** prende la tastiera col clic: Ctrl+C copia la selezione (com'è nel
+  file: tabulazioni e a capo compresi), Ctrl+A seleziona tutto il testo letto; gli altri tasti
+  restano della lista (le frecce cambiano voce). Un clic nella lista ridà la tastiera alla lista
+  e Ctrl+C copia di nuovo i file.
 
 ### Tooltip
 - Compaiono dopo `TIP_DELAY` (500 ms) fermi su un elemento; passando a un elemento vicino entro

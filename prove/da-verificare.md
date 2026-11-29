@@ -20,6 +20,28 @@ aveva portato **Questo PC** nella barra laterale, **connetti e disconnetti unit�
 0000); la 0.19 la **vista a griglia** e **annulla e ripeti**. Le prove delle sezioni 000 e 00
 restano da fare. Se qualcosa non va, la 0.20 è in `build\z-f-0.20.exe`.
 
+## 00000000000000000000000000000000000000000000000000000000000000. Selezionare e copiare il testo nell'anteprima (z-f-dev, novembre 2026)
+
+Prompt 001. MSVC senza avvisi. Con zig 0.17.1 (installato il 29/11) la build si ferma su
+`IWICBitmapSourceTransform` in `pvImage`, codice di prima (`docs/da-sistemare.md`); nessun avviso
+sul codice di questa funzione.
+Provato da Claude il 29/11 in z-f-dev, finestra ingrandita a 175%, su file finti
+(`prove\anteprima-prova.py` più un file con tabulazioni, caratteri di controllo e i tre a capo, e
+lo stesso in uno zip): trascinamento con Ctrl+C (`col2\tcol3\r\nab\tcd\te` negli appunti), doppio
+clic (`parola_lunga`), triplo clic (`unix\r`, la riga con l'a capo da Mac), Ctrl+A, Esc due volte,
+clic nella lista e Ctrl+C (negli appunti il file), Ctrl+A e Ctrl+C dentro lo zip (uguale al file),
+trascinamento oltre il bordo basso su 256 KB a righe corte e su un minimizzato (scorre, frame
+0,43 ms), Ctrl+A e Ctrl+C sul minimizzato (262 144 caratteri, nessun a capo aggiunto). Poi il
+menu col tasto destro sul testo (proposta di Zyruel): "Copia" spenta senza selezione, "Seleziona
+tutto" e "Copia" dal menu (negli appunti il file intero, uguale), Shift+F10 con la tastiera nel
+testo (il menu sotto la prima riga), tasto destro sulla lista (il menu dei file, come prima).
+
+- [ ] Con zig: `build_zig.bat`, zero avvisi, quando la build con zig torna a compilare.
+- [ ] Il colore della selezione, con e senza la tastiera nell'anteprima, nei due temi (chiaro non
+  guardato): si distingue dal testo e dal fondo?
+- [ ] Trascinamento oltre il bordo alto, e con l'anteprima in basso.
+- [ ] Un log che cresce mentre è selezionato: selezione e tastiera restano.
+
 ## 0000000000000000000000000000000000000000000000000000000000000. Peso del processo nel pannello F12 (z-f-dev, novembre 2026)
 
 Fase 0 delle anteprime formattate (`docs/prompt/002-anteprima-json.md` e seguenti): il

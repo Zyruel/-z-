@@ -119,6 +119,7 @@ static void onKey(WPARAM vk, bool alt) {
     if (gotoIsOpen() && alt) return; // Alt+frecce non navigano sotto il pannello
     if (gotoKey(vk, ctrl, shift)) return;
     if (optionsKey(vk, ctrl, shift)) return;
+    if (previewTextKey(vk, ctrl, shift, alt)) return; // Ctrl+C, Ctrl+A, Esc nel testo dell'anteprima
     // Con la tastiera nell'anteprima di una cartella i tasti della lista (frecce, Invio, Canc,
     // Ctrl+C/X/V, F2, la vista…) agiscono lì, nel suo PaneScope; quelli della finestra (schede,
     // cronologia, pannelli, Vai a, annulla, F12) restano della lista principale
@@ -347,6 +348,7 @@ static LRESULT CALLBACK wndProcImpl(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             mqEnd(); colDragEnd(true); favMouseUp(false, false); zipDragCancel();
             A.draggingThumb = false; // senza, lo scorrimento seguirebbe il mouse senza tasto premuto
             if (ListPane* p = pvPane()) p->draggingThumb = false;
+            pvSelDragStop(); // la selezione del testo resta com'è
         }
         break;
     case WM_CONTEXTMENU:
@@ -512,6 +514,7 @@ static LRESULT CALLBACK wndProcImpl(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         if (wp == 7) { crumbOnTimer(); return 0; }
         if (wp == 8) { dragTick(); return 0; }
         if (wp == 10) { mqTick(); return 0; }
+        if (wp == 20) { pvSelTick(); return 0; } // selezione del testo dell'anteprima trascinata oltre i bordi
         if (wp == 11 || wp == 12) { previewOnTimer(wp); return 0; }
         if (wp == 6) { if (T.waiting) tipShow(); KillTimer(hwnd, 6); return 0; }
         if (wp == 1) { A.error.clear(); KillTimer(hwnd, 1); }
@@ -608,6 +611,7 @@ static LRESULT CALLBACK wndProcImpl(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             A.trackingMouse = true;
         }
         if (A.colDrag >= 0) { colDragMove(x, y); return 0; }
+        if (previewTextMove(x, y, wp)) return 0; // selezione del testo dell'anteprima
         if (favMouseMove(x, y)) return 0;
         if (gotoMouseMove(x, y)) { tipMouseMove(x, y); return 0; }
         if (optionsMouseMove(x, y)) { tipMouseMove(x, y); return 0; }
@@ -731,8 +735,9 @@ static LRESULT CALLBACK wndProcImpl(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         }
         // Le voci dell'anteprima di una cartella si usano come quelle della lista: lo stesso codice qui
         // sotto, nel suo PaneScope. Il clic dà la tastiera alla lista o all'anteprima
+        if (previewTextDown(x, y, (wp & MK_SHIFT) != 0)) return 0; // nel testo: la selezione, e la tastiera all'anteprima
         ListPane* pp = pvPaneAt(x, y);
-        if (inPreview(x, y) && !pp) return 0; // nell'anteprima, fuori dalle voci di una cartella, niente da cliccare
+        if (inPreview(x, y) && !pp) return 0; // nell'anteprima, fuori dalle voci di una cartella e dal testo, niente da cliccare
         PV.keys = pp != nullptr;
         if (!pp && inListFoot(x, y)) return 0; // barra dei tempi e di stato: niente da cliccare oltre la × del filtro
         if (!pp && y < A.listTop) { // intestazione: bordo → larghezza della colonna; altrove → ordinamento
@@ -817,7 +822,7 @@ static LRESULT CALLBACK wndProcImpl(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             int x = GET_X_LPARAM(lp), y = GET_Y_LPARAM(lp);
             ListPane* pp = pvPaneAt(x, y);
             if (A.menu.open) {} // sopra un menu aperto la tastiera resta dov'è
-            else if (pp) PV.keys = true; // come il clic: la tastiera a chi si è toccato
+            else if (pp || pvTextAt(x, y)) PV.keys = true; // come il clic: la tastiera a chi si è toccato (la selezione del testo resta)
             else if (x >= A.listX && x < A.listR && y >= A.listTop && y < A.listTop + A.listH) PV.keys = false;
             PaneScope ps(pp);
             dragPressRight(x, y);
@@ -839,6 +844,7 @@ static LRESULT CALLBACK wndProcImpl(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         }
         if (A.draggingThumb) { A.draggingThumb = false; ReleaseCapture(); }
         if (ListPane* p = pvPane(); p && p->draggingThumb) { p->draggingThumb = false; ReleaseCapture(); }
+        if (previewTextUp()) return 0;
         if (colDragEnd(true) || favMouseUp(true, (wp & MK_CONTROL) != 0)) return 0;
         {
             // Clic sulla destinazione di un collegamento: premuto e rilasciato lì, senza rettangolo
@@ -889,6 +895,7 @@ static LRESULT CALLBACK wndProcImpl(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         if (groupHeadAt(x, y) >= 0) return 0;
         // Nell'anteprima: un file si apre; una cartella (o uno zip) in una nuova scheda in background
         // (navigate, dal PaneScope)
+        if (previewTextDblClk(x, y)) return 0; // nel testo dell'anteprima: la parola
         PaneScope ps(pvPaneAt(x, y));
         if (itemAt(x, y) >= 0 && !(wp & (MK_SHIFT | MK_CONTROL))) { A.sel = itemAt(x, y); openSelected(); }
         return 0;

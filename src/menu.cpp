@@ -117,6 +117,19 @@ static void menuOpenTab(float cx, float cy, int i) {
     menuPlace(cx, cy, false, t0);
 }
 
+// Menu del testo dell'anteprima (tasto destro sul testo, o tasto Menu con la tastiera lì): come
+// in ogni testo di Windows, Copia (spenta senza selezione) e Seleziona tutto
+static void menuOpenText(float cx, float cy, bool fromKeyboard) {
+    double t0 = nowMs();
+    PopupMenu& m = A.menu;
+    m.items.clear();
+    m.kind = MENU_TEXT;
+    m.target = -1;
+    menuAdd(L"Copia", M_TEXT_COPY, pvTextHasSel());
+    menuAdd(L"Seleziona tutto", M_TEXT_ALL);
+    menuPlace(cx, cy, fromKeyboard, t0);
+}
+
 // Rilascio col tasto destro: cosa fare dei file. allowed: effetti che la sorgente permette;
 // preferred: quello che farebbe un trascinamento normale, già evidenziato come la voce
 // predefinita di Explorer.
@@ -572,6 +585,8 @@ static void menuRun(int id, const CmdCtx& c) {
     }
     case M_CUT:       shellVerb("cut"); break;
     case M_COPY:      shellVerb("copy"); break;
+    case M_TEXT_COPY: previewTextCopy(); break;
+    case M_TEXT_ALL:  previewTextAll(); break;
     case M_PASTE:     pasteFiles(); break;
     case M_UNDO:      undoRun(false); break;
     case M_REDO:      undoRun(true); break;
@@ -666,6 +681,7 @@ static void onContextMenu(POINT pt) {
         int t = tabHit(c.x, c.y, &closeHit, &plusHit);
         if (t >= 0) { menuOpenTab((float)c.x, (float)c.y, t); return; }
         if (c.y < A.pathY) return; // ⚙ e "+": niente menu (lo spazio vuoto ha quello di sistema)
+        if (pvTextAt(c.x, c.y)) { menuOpenText((float)c.x, (float)c.y, false); return; } // anche con Shift: la shell qui non ha niente
         int si = sideHit(c.x, c.y);
         if (si == -2) si = (int)A.favs.size(); // la freccia è sulla riga di Questo PC: il suo menu
         if (si >= 0) { menuOpenSide((float)c.x, (float)c.y, si); return; }
@@ -673,6 +689,10 @@ static void onContextMenu(POINT pt) {
             if (A.colDrag < 0) menuOpenHeader((float)c.x, (float)c.y);
             return;
         }
+    } else if (previewTextHasKeys()) { // tasto Menu con la tastiera nel testo: sotto la prima riga
+        PvGeom g = pvGeom();
+        menuOpenText(g.x0 + px(ui::MENU_KEYBOARD_X), g.bodyTop + pvLineH(), true);
+        return;
     }
     if (!A.cur) return;
     bool keyboard = pt.x == -1 && pt.y == -1;

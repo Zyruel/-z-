@@ -89,7 +89,7 @@ condivise sono in `app.h`.
 | `chrome.cpp` | cornice della finestra: barra del titolo con le schede, pulsanti (anche quelli della riga del percorso), area non client e menu di sistema (`chromeSysMenu`: `DefWindowProc` non lo apre, perché la barra del titolo per lui è area client), icona della finestra |
 | `crumbs.cpp` | percorso a segmenti cliccabili, menu delle sottocartelle |
 | `tooltip.cpp` | tooltip: contenuto, informazioni lette su un thread (anche per l'anteprima), disegno |
-| `preview.cpp` | pannello di anteprima: immagini (WIC), testo, cartelle come seconda lista (`ListPane`), informazioni; lettura e decodifica su un thread |
+| `preview.cpp` | pannello di anteprima: immagini (WIC), testo (con la selezione e la copia), cartelle come seconda lista (`ListPane`), informazioni; lettura e decodifica su un thread |
 | `thumbs.cpp` | vista a icone: miniature (cache di Windows, WIC, shell, icone) su thread, atlante sulla GPU, per la lista e l'anteprima (`ThClient`); zoom e vista per cartella (`viste.txt`) |
 | `options.cpp` | pannello delle opzioni, tabella delle scorciatoie (anche per i menu), versione |
 | `goto.cpp` | "Vai a": cartelle recenti (`recenti.txt`), ricerca fuzzy, sottocartelle lette su un thread, pannello |
@@ -610,6 +610,36 @@ Mostra la voce sotto il cursore e la segue mentre ci si muove con le frecce.
 - **Testo** (`pvText`; codice, log, json, ini, md… e i file senza estensione nota che sembrano
   testo): codifica riconosciuta (BOM, UTF-16 anche senza BOM, UTF-8 valido, altrimenti ANSI), al
   massimo 256 KB.
+  - *Il testo resta com'è:* `PvRes::text` è il testo decodificato, spostato (non copiato) da
+    `pvLines`, con a capo, tabulazioni e caratteri di controllo; `lines` dà gli inizi di riga e
+    `pvLineEnd` la fine prima dell'a capo (le righe spezzate a `kPvLineMax` non ne hanno). Le
+    tabulazioni (ogni `ui::PREVIEW_TAB` spazi) e i caratteri di controllo (uno spazio) li trasforma solo
+    `monoAdv` (`text.cpp`), usato da `pvWrap` per andare a capo e da `drawMono` per disegnare.
+    Così la copia è uguale al file. Fino alla 1.0.0-beta.9 `pvLines` faceva una seconda copia
+    con le tabulazioni già in spazi.
+  - *Selezione:* due offset in `PvRes::text` (`PV.selAnchor`, `PV.selCaret`). `pvEachRow` è il giro
+    delle righe visive da `PV.top`/`PV.topSub`, lo stesso per `drawPvText` (fondo della selezione
+    sotto ogni riga, poi il testo) e per `pvTextHit` (dal punto all'offset, a metà carattere).
+    Trascinando oltre il bordo alto o basso scorre col timer 20 (`pvSelTick`, ogni `DRAG_TICK`,
+    con la velocità del rettangolo della lista: `DRAG_SCROLL` righe per passo, fino a
+    `MARQUEE_SCROLL_MAX` volte più il mouse è lontano): niente frame continui mentre il mouse sta
+    fermo dentro il testo. Doppio clic `pvSelectWord`, triplo clic (un clic entro il tempo del
+    doppio clic, nello stesso punto) `pvSelectLine`, la riga del file col suo a capo. Ctrl+C manda
+    la parte selezionata a `clipSetText` (sul suo thread): `previewTextCopy`, come "Seleziona
+    tutto" (`previewTextAll`), è lo stesso codice per i tasti e per il menu del testo
+    (`menuOpenText`, `MENU_TEXT`, voci `M_TEXT_COPY` e `M_TEXT_ALL`, con le scorciatoie scritte in
+    `kShortcuts`); Ctrl+A ed Esc in `previewTextKey`,
+    chiamato da `onKey` prima delle scorciatoie quando `PV.keys` e un testo è disegnato
+    (`PV.textShown`). Un'altra voce toglie selezione e tastiera; lo stesso testo riletto le tiene
+    (offset limitati alla lunghezza nuova).
+  - *Misurato* (1.0.0-beta.10, F12, RTX 5070 Ti, 2560×1392 a 175%, anteprima larga metà
+    finestra; build di prima e di dopo sugli stessi file): decodifica di 256 KB a righe corte
+    (UTF-8, con lettere accentate) da 0,7 a 0,4 ms, di 256 KB di un JS minimizzato su una riga da
+    0,9 a 0,3 ms (niente seconda copia del testo); preparazione del frame col minimizzato a
+    schermo 0,32 prima, 0,31–0,35 dopo; trascinando la selezione con lo scorrimento automatico
+    0,43 ms (peggiore 0,60). Memoria privata con lo stesso file a schermo 85,7 MB prima, 84,6–85,6
+    dopo (la selezione sono due interi); oggetti GDI 65 in tutte e due. Ctrl+A e Ctrl+C sul
+    minimizzato: 262 144 caratteri, senza a capo dove la riga è spezzata a `kPvLineMax`.
 - **Cartelle:** il contenuto ordinato come la lista, al massimo `kPvDirMax` (5000) voci o 300 ms
   di lettura. Il `Listing` letto passa alla **lista dell'anteprima** (`PV.pane`, un `ListPane`),
   che è una seconda lista vera (sotto).
