@@ -23,16 +23,12 @@ restano da fare. Se qualcosa non va, la 0.20 è in `build\z-f-0.20.exe`.
 ## 00000000000000000000000000000000000000000000000000000000000. Peso del processo nel pannello F12 (z-f-dev, novembre 2026)
 
 Fase 0 delle anteprime formattate (`docs/prompt/001-anteprima-json.md` e seguenti): il
-riferimento di oggi per memoria e oggetti GDI. Compilato solo con zig da Linux, non ancora provato
-su un PC.
+riferimento di oggi per memoria e oggetti GDI. Provato da Claude il 29/11 (MSVC senza avvisi; le
+righe compaiono sotto "risoluzione" e a 175% non passano sotto l'etichetta; numeri in
+`docs/ARCHITETTURA.md`, "Pannello F12").
 
-- [ ] F12 aperto: le righe "memoria: privata · working set" e "oggetti GDI · USER" compaiono sotto
-  "risoluzione", con i numeri che non passano sotto l'etichetta a 175%.
-- [ ] I numeri di riferimento, da scrivere in `docs/ARCHITETTURA.md` ("Misurato:"): all'avvio in
-  una cartella normale; dopo aver scorso l'anteprima su 20 file di testo e immagini; dopo aver
-  aperto e chiuso 10 volte il menu e le opzioni (GDI e USER devono tornare dove erano: se crescono
-  a ogni giro è una perdita).
-- [ ] Zero avvisi con MSVC (`build.bat dev`).
+- [ ] Una finestra grande: con la finestra di prova a 984×672 il pannello F12 è più alto della
+  finestra e le prime righe escono in alto (c'era già prima di queste righe).
 
 ## 0000000000000000000000000000000000000000000000000000000000. Correzioni della revisione prima della 1.0.0-beta.9 (z-f-dev, novembre 2026)
 
