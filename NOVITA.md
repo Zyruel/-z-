@@ -70,6 +70,9 @@ versione sono nelle sezioni di `prove\da-verificare.md`; i dettagli tecnici in
   - Shift+F10 apre il menu e il primo Esc lo chiude. Prima Windows entrava anche in una modalità
     menu invisibile: il primo Esc chiudeva solo quella, e il menu completo di Windows poteva
     restare a schermo senza più chiudersi. F10 da solo non fa più niente;
+  - Alt premuto e rilasciato da solo non fa più niente. Prima Windows entrava nella stessa modalità
+    menu invisibile, e i tasti dopo (una lettera per il filtro) non arrivavano a [z]f fino a Esc. Il
+    menu della finestra (Sposta, Riduci a icona…) resta con Alt+Spazio;
   - il menu aperto col tasto Menu comincia sempre dalla prima voce. Prima poteva avere evidenziata
     la voce su cui era il mouse in un menu usato prima (anche un altro, come quello delle schede),
     e Invio eseguiva quella;

@@ -178,7 +178,7 @@ Valgono per righe, voci della barra laterale, schede e voci di menu.
 | Stato | Aspetto |
 |---|---|
 | normale | nessun fondo |
-| sotto il mouse | `C_HOVER`, in dissolvenza; nei pannelli sovrapposti (fondo `C_MENU`) `C_HOVER_PANEL`. Nella lista e nell'anteprima segue anche il contenuto che si sposta sotto il mouse fermo (rotellina, filtro, ricarica); lo stesso l'intestazione delle colonne (bordo e imbuto del filtro), dopo Esc da un menu o con Ctrl+B e Alt+P che la spostano |
+| sotto il mouse | `C_HOVER`, in dissolvenza; nei pannelli sovrapposti (fondo `C_MENU`) `C_HOVER_PANEL`. Nella lista, nella barra laterale (anche il cestino e il glifo di una voce) e nell'anteprima (anche il quadratino di un nodo e la barra di una tabella) segue anche il contenuto che si sposta sotto il mouse fermo (rotellina, filtro, ricarica); lo stesso l'intestazione delle colonne (bordo e imbuto del filtro), dopo Esc da un menu o con Ctrl+B e Alt+P che la spostano |
 | selezionato | `C_SEL`; sotto il mouse `C_SEL_HOVER`; il testo secondario (date, dimensioni) in `C_DIM_SEL` |
 | corrente (cartella aperta, scheda attiva) | `C_SEL` nella barra laterale; per le schede fondo `C_BAR` e barra `C_ACCENT` in alto |
 | cursore da tastiera | pillola verticale `PILL_W` a sinistra in `C_SEL_EDGE` (metà dell'altezza della riga), più un contorno 1 px arrotondato se l'elemento non è selezionato |
@@ -610,8 +610,9 @@ doppione.
       anche su più righe;
     - **clic sul quadratino** (tutta la colonna, alta quanto la riga) o su "… N voci" di un nodo
       chiuso: si chiude o si apre; il resto della riga si seleziona come il testo (scartato: il
-      clic su tutta la riga, che toglierebbe la selezione su quella riga). Sotto il mouse fondo
-      `C_HOVER` sulla riga da bordo a bordo, quadratino `C_DIM`, segno `C_TEXT`, manina (come i
+      clic su tutta la riga, che toglierebbe la selezione su quella riga). Sotto il mouse, in
+      dissolvenza (§6), fondo `C_HOVER` sulla riga da bordo a bordo, quadratino `C_DIM`, segno
+      `C_TEXT`, manina (come i
       glifi della barra laterale). Il secondo clic di un doppio clic non fa niente, come
       sull'intestazione di un gruppo. Tooltip come quello di un gruppo: "Oggetto", "Array" o
       "Elemento", le voci, "Clic: chiudi l'oggetto" (o apri, o l'array, o l'elemento). Niente
@@ -1126,6 +1127,9 @@ doppione.
   file: tabulazioni e a capo compresi; del Markdown letto il testo che si vede), Ctrl+A seleziona tutto il testo letto; gli altri tasti
   restano della lista (le frecce cambiano voce). Un clic nella lista ridà la tastiera alla lista
   e Ctrl+C copia di nuovo i file.
+- **Durante una rinomina la tastiera resta alla casella:** il tasto destro, che lì non apre menu,
+  non la passa al testo o all'anteprima; Invio, Esc e Ctrl+A restano della rinomina. Il clic
+  altrove la conferma, come prima.
 
 ### Tooltip
 - Compaiono dopo `TIP_DELAY` (500 ms) fermi su un elemento; passando a un elemento vicino entro

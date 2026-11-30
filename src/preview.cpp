@@ -22,8 +22,7 @@ enum { PV_NONE, PV_TEXT, PV_IMAGE, PV_DIR, PV_INFO };
 static const DWORD kPvTextMax = 256 * 1024;     // byte di testo letti
 static const DWORD kPvSniff = 8192;             // byte per capire se un file sconosciuto è testo
 static const int kPvLineMax = 2000;             // caratteri per riga: oltre si va a capo comunque (file minimizzati)
-static const int kPvDirMax = 5000;              // voci lette di una cartella
-static const double kPvDirMs = 300;             // tempo massimo di lettura di una cartella
+static const int kPvDirMax = 5000;              // voci lette di una cartella (il tempo: ui::PREVIEW_DIR_READ)
 static const uint64_t kPvImgMaxPx = 50000000;   // pixel oltre cui un'immagine non si decodifica intera
 static const int kPvThreads = 3;                // thread insieme, al massimo (letture lente)
 static const int kPvIconSrc = 256;              // icone grandi della shell (SHIL_JUMBO)
@@ -859,6 +858,18 @@ static void pvXml(PvRes& o) {
 // controlla niente: un testo sbagliato o tagliato a kPvTextMax si legge fin dove si capisce.
 
 static const int kMdDepthMax = 64; // citazioni una dentro l'altra lette, al più (oltre, i ">" sono testo)
+// Due regole di CommonMark sulle colonne, non misure del disegno (la tabulazione che si vede nel testo
+// dell'anteprima è ui::PREVIEW_TAB): per i blocchi una tabulazione arriva alla colonna multipla di
+// kMdTab dopo, e un rientro di kMdCode colonne oltre quello del contenitore è un codice (e il rientro
+// di una recinzione ``` resta sotto)
+static const int kMdTab = 4, kMdCode = 4;
+// Etichetta di un riferimento ([etichetta]), al più: oltre è testo (CommonMark), e un testo pieno di
+// parentesi non fa confrontare etichette sempre più lunghe
+static const size_t kMdLabelMax = 999;
+// Caratteri che le destinazioni dei link di un paragrafo guardano in tutto, al più, per carattere del
+// paragrafo (dest). In un testo vero ogni destinazione si chiude presto e si guarda una volta: il limite
+// ferma solo i testi fatti apposta, che sarebbero quadratici (secondi sul thread)
+static const size_t kMdDestScan = 16;
 
 static bool mdSpace(wchar_t c) { return c == L' ' || c == L'\t'; }
 // Spazio e punteggiatura di Unicode per gli stili in linea, con l'ASCII senza chiamare il CRT (si
@@ -869,15 +880,16 @@ static bool mdPunct(wchar_t c) {
     return iswpunct(c) != 0;
 }
 
-// Colonne del rientro da i (la tabulazione arriva al multiplo di 4 dopo); restituisce il primo non spazio
-static uint32_t mdIndent(const wchar_t* t, uint32_t i, uint32_t e, int& col) {
-    for (; i < e && mdSpace(t[i]); i++) col = t[i] == L'\t' ? (col / 4 + 1) * 4 : col + 1;
+// Colonne del rientro da i (la tabulazione arriva al multiplo di kMdTab dopo), da col, finché col arriva
+// a upTo: restituisce dove si ferma (senza upTo, il primo non spazio)
+static uint32_t mdIndent(const wchar_t* t, uint32_t i, uint32_t e, int& col, int upTo = INT32_MAX) {
+    for (; i < e && col < upTo && mdSpace(t[i]); i++) col = t[i] == L'\t' ? (col / kMdTab + 1) * kMdTab : col + 1;
     return i;
 }
 // Salta al più cols colonne di rientro da i (il rientro di un contenitore, dalle righe di codice)
 static uint32_t mdSkipCols(const wchar_t* t, uint32_t i, uint32_t e, int cols) {
-    for (int col = 0; i < e && col < cols && mdSpace(t[i]); i++) col = t[i] == L'\t' ? (col / 4 + 1) * 4 : col + 1;
-    return i;
+    int col = 0;
+    return mdIndent(t, i, e, col, cols);
 }
 static bool mdHas(const wchar_t* t, uint32_t p, uint32_t e, wchar_t c) {
     for (; p < e; p++) if (t[p] == c) return true;
@@ -923,7 +935,7 @@ static int mdMarker(const wchar_t* t, uint32_t p, uint32_t e, uint32_t& m1, uint
     int col = 0;
     after = mdIndent(t, i, e, col);
     if (after >= e) col = 1;                            // voce vuota: il contenuto nella riga dopo
-    else if (col > 4) { col = 1; after = i + 1; }       // contenuto rientrato di 5 o più: è codice
+    else if (col > kMdCode) { col = 1; after = i + 1; } // contenuto rientrato di 5 o più: è codice (oltre lo spazio dopo il segno)
     w = (int)(m1 - p) + col;
     return kind;
 }
@@ -1033,7 +1045,11 @@ struct MdParse {
     uint32_t n;
     struct Line { uint32_t s, e, nx; };          // inizio, fine prima dell'a capo, inizio della riga dopo
     std::vector<Line> ln;
-    std::unordered_set<std::wstring> defs;      // etichette dei riferimenti definiti nel file
+    // Etichette dei riferimenti definiti nel file: raccolte riga per riga prima dei blocchi (defs, un
+    // riferimento può venire prima della sua definizione), e quelle che i blocchi trovano davvero (found:
+    // non nel codice, nell'intestazione YAML, dentro un paragrafo). scanDefs: la raccolta di prima
+    std::unordered_set<std::wstring> defs, found;
+    bool scanDefs = true;
     // Riga di un paragrafo o di un titolo: il testo visibile [s, e) e l'a capo dopo, [e, nx); hard: va
     // a capo davvero; bs: l'a capo è una \ (nell'ultima riga torna testo)
     struct Seg { uint32_t s, e, nx; bool hard, bs; };
@@ -1071,12 +1087,13 @@ struct MdParse {
     // grassetto, corsivo e barrato cominciano (+1) e finiscono (-1). Riusati da un paragrafo all'altro:
     // allocarli a ogni paragrafo costava più degli stili
     struct Bt { size_t pos; int len; int next; };
-    struct Br { size_t pos; bool img, active; };
+    struct Br { size_t pos; bool img; };
     struct Dl { size_t pos; int len, orig; wchar_t ch; bool open, close; };
     std::vector<Bt> bt;
     std::vector<Br> bs;
     std::vector<Dl> ds;
     std::vector<int> dB, dI, dS;
+    size_t destLeft = 0; // caratteri che le destinazioni dei link del paragrafo possono ancora guardare (dest)
     enum : uint16_t { MH = 0x8000, ML = 0x4000 }; // nascosto; letterale (non è un segno)
 
     explicit MdParse(PvRes& r) : o(r), t(r.text.c_str()), n((uint32_t)r.text.size()) {}
@@ -1147,7 +1164,8 @@ struct MdParse {
             else i = n + 1;
             ln.push_back({ s, e, std::min(i, n) });
         }
-        for (const Line& L : ln) { // prima tutte le definizioni: un riferimento può venire prima
+        for (size_t k = 0; scanDefs && k < ln.size(); k++) { // prima tutte le definizioni: un riferimento può venire prima
+            const Line& L = ln[k];
             int q, col = 0;
             uint32_t p = mdIndent(t, mdQuote(t, L.s, L.e, kMdDepthMax, q), L.e, col), l0, l1;
             if (mdDef(t, p, L.e, &l0, &l1)) defs.insert(mdLabel(t + l0, l1 - l0));
@@ -1205,7 +1223,7 @@ struct MdParse {
             bool out = q < openQ || (p < L.e && fls && (ls.size() < fls || col < ls[fls - 1].ccol));
             if (!out) {
                 wchar_t ch;
-                int k = col - fcont < 4 ? mdFence(t, p, L.e, ch) : 0;
+                int k = col - fcont < kMdCode ? mdFence(t, p, L.e, ch) : 0;
                 uint32_t r = p + (uint32_t)k;
                 while (r < L.e && mdSpace(t[r])) r++;
                 if (k >= flen && ch == fch && r == L.e) { close(); return; }
@@ -1248,13 +1266,13 @@ struct MdParse {
         // Gli elenchi di cui questa riga non fa parte: di un'altra citazione, o meno rientrati
         while (!ls.empty() && (ls.back().q != q || ls.back().ccol > col)) ls.pop_back();
         int base = ls.empty() ? 0 : ls.back().ccol;
-        if (col - base >= 4) { // codice rientrato
+        if (col - base >= kMdCode) { // codice rientrato
             if (open != B_ICODE) {
                 close();
                 begin(MD_CODE, (int)ls.size(), q, takePend());
                 open = B_ICODE;
                 openQ = q;
-                icStrip = base + 4;
+                icStrip = base + kMdCode;
             }
             for (size_t b : icBlank) lineRun(ln[b].e, ln[b].e, ln[b].nx);
             icBlank.clear();
@@ -1337,7 +1355,8 @@ struct MdParse {
                 }
             }
         }
-        if (!mk && mdDef(t, p, L.e)) return; // la definizione di un riferimento non si vede
+        uint32_t l0, l1;
+        if (!mk && mdDef(t, p, L.e, &l0, &l1)) { found.insert(mdLabel(t + l0, l1 - l0)); return; } // la definizione di un riferimento non si vede
         open = B_PARA;
         openQ = q;
         paraList = list;
@@ -1376,35 +1395,44 @@ struct MdParse {
     bool isFree(size_t i) const { return !(st[i] & (MH | ML)); }
 
     // Destinazione di un link dopo "(" in p: <indirizzo> o senza spazi con le parentesi bilanciate,
-    // poi un titolo facoltativo tra "", '' o (), poi ")". end: dopo la ")"; d0, d1: l'indirizzo
+    // poi un titolo facoltativo tra "", '' o (), poi ")". end: dopo la ")"; d0, d1: l'indirizzo.
+    // Guarda al più destLeft caratteri, che poi toglie: una destinazione che non si chiude si cerca fino
+    // alla fine del paragrafo, e un testo fatto apposta ("[a](" ripetuto) la cercherebbe da ogni "(".
+    // Finiti quelli, i link dopo restano testo. Una funzione sola, con le uscite in fondo (do/while): divisa
+    // in due il tokenizer costava 0,1 ms in più su 252 KB (disposizione del codice di inl, misurata)
     bool dest(size_t p, size_t& endp, size_t& d0, size_t& d1) {
-        size_t m = v.size(), j = p + 1;
-        while (j < m && mdWs(v[j])) j++;
-        if (j < m && v[j] == L'<') {
-            d0 = ++j;
-            while (j < m && v[j] != L'>' && v[j] != L'\n' && v[j] != L'<') j++;
-            if (j >= m || v[j] != L'>') return false;
-            d1 = j++;
-        } else {
-            d0 = j;
-            for (int depth = 0; j < m && !mdWs(v[j]); j++) {
-                if (v[j] == L'\\' && j + 1 < m) { j++; continue; }
-                if (v[j] == L'(') depth++;
-                else if (v[j] == L')') { if (!depth) break; depth--; }
-            }
-            d1 = j;
-        }
-        while (j < m && mdWs(v[j])) j++;
-        if (j < m && (v[j] == L'"' || v[j] == L'\'' || v[j] == L'(')) { // titolo
-            wchar_t cl = v[j] == L'(' ? L')' : v[j];
-            for (j++; j < m && v[j] != cl; j++) if (v[j] == L'\\') j++;
-            if (j >= m) return false;
-            j++;
+        size_t m = std::min(v.size(), p + 1 + destLeft), j = p + 1;
+        bool ok = false;
+        do {
             while (j < m && mdWs(v[j])) j++;
-        }
-        if (j >= m || v[j] != L')') return false;
-        endp = j + 1;
-        return true;
+            if (j < m && v[j] == L'<') {
+                d0 = ++j;
+                while (j < m && v[j] != L'>' && v[j] != L'\n' && v[j] != L'<') j++;
+                if (j >= m || v[j] != L'>') break;
+                d1 = j++;
+            } else {
+                d0 = j;
+                for (int depth = 0; j < m && !mdWs(v[j]); j++) {
+                    if (v[j] == L'\\' && j + 1 < m) { j++; continue; }
+                    if (v[j] == L'(') depth++;
+                    else if (v[j] == L')') { if (!depth) break; depth--; }
+                }
+                d1 = j;
+            }
+            while (j < m && mdWs(v[j])) j++;
+            if (j < m && (v[j] == L'"' || v[j] == L'\'' || v[j] == L'(')) { // titolo
+                wchar_t cl = v[j] == L'(' ? L')' : v[j];
+                for (j++; j < m && v[j] != cl; j++) if (v[j] == L'\\') j++;
+                if (j >= m) break;
+                j++;
+                while (j < m && mdWs(v[j])) j++;
+            }
+            if (j >= m || v[j] != L')') break;
+            endp = j + 1;
+            ok = true;
+        } while (false);
+        destLeft -= std::min(destLeft, j - p);
+        return ok;
     }
 
     void inl(std::vector<Seg>& sg) {
@@ -1477,26 +1505,33 @@ struct MdParse {
             i++;
         }
         // 2. Link e immagini: ogni "]" con l'ultimo "[" o "![" aperto (così un'immagine dentro un link,
-        // come i badge dei README, è l'immagine e poi il link)
+        // come i badge dei README, è l'immagine e poi il link). Dopo un link le "[" ancora aperte sotto
+        // di lui non fanno più link (linkOff: quelle sotto quel punto della pila), senza rigirare la pila
+        // a ogni link
         bs.clear();
+        size_t linkOff = 0;
+        destLeft = kMdDestScan * m;
         for (size_t i = 0; i < m; i++) {
             if (!isFree(i)) continue;
-            if (v[i] == L'[') { bs.push_back({ i, false, true }); continue; }
-            if (v[i] == L'!' && i + 1 < m && v[i + 1] == L'[' && isFree(i + 1)) { bs.push_back({ i, true, true }); i++; continue; }
+            if (v[i] == L'[') { bs.push_back({ i, false }); continue; }
+            if (v[i] == L'!' && i + 1 < m && v[i + 1] == L'[' && isFree(i + 1)) { bs.push_back({ i, true }); i++; continue; }
             if (v[i] != L']' || bs.empty()) continue;
             Br b = bs.back();
             bs.pop_back();
-            if (!b.active) continue;
+            bool under = !b.img && bs.size() < linkOff; // era aperta sotto un link già fatto: la "]" è testo
+            linkOff = std::min(linkOff, bs.size());
+            if (under) continue;
             size_t t0 = b.pos + (b.img ? 2 : 1), endp = 0, d0 = 0, d1 = 0;
             bool ok = i + 1 < m && v[i + 1] == L'(' && dest(i + 1, endp, d0, d1);
-            if (!ok && i + 1 < m && v[i + 1] == L'[') { // [testo][etichetta], [testo][]
+            if (!ok && !defs.empty() && i + 1 < m && v[i + 1] == L'[') { // [testo][etichetta], [testo][]
                 size_t k = i + 2;
-                while (k < m && k - i < 1000 && v[k] != L']' && v[k] != L'[') k++;
-                if (k < m && v[k] == L']') {
+                while (k < m && k - (i + 2) < kMdLabelMax && v[k] != L']' && v[k] != L'[') k++;
+                if (k < m && v[k] == L']' && (k > i + 2 || i - t0 <= kMdLabelMax)) {
                     std::wstring l = k == i + 2 ? mdLabel(&v[t0], i - t0) : mdLabel(&v[i + 2], k - i - 2);
                     if (defs.count(l)) { ok = true; endp = k + 1; }
                 }
-            } else if (!ok && !(i + 1 < m && v[i + 1] == L'(') && i > t0 && defs.count(mdLabel(&v[t0], i - t0))) {
+            } else if (!ok && !defs.empty() && !(i + 1 < m && v[i + 1] == L'(') && i > t0 && i - t0 <= kMdLabelMax &&
+                       defs.count(mdLabel(&v[t0], i - t0))) {
                 ok = true; // [etichetta]
                 endp = i + 1;
             }
@@ -1512,7 +1547,7 @@ struct MdParse {
                 }
             } else {
                 add(t0, i, MS_LINK);
-                for (Br& x : bs) if (!x.img) x.active = false; // un link non ne contiene altri
+                linkOff = bs.size(); // un link non ne contiene altri
             }
             i = endp - 1;
         }
@@ -1619,6 +1654,17 @@ struct MdParse {
 static void pvMd(PvRes& o) {
     MdParse p(o);
     p.run();
+    // Le definizioni trovate dai blocchi sono tra quelle raccolte prima (la stessa riga, lo stesso punto):
+    // se sono tante quante, i link sono giusti. Se no una era nel codice, nell'intestazione YAML o in un
+    // paragrafo, e il file si rilegge con quelle vere (i blocchi non dipendono dalle definizioni: le
+    // ritrova uguali). Succede di rado: il costo raddoppia solo allora
+    if (p.found.size() == p.defs.size()) return;
+    o.md.clear();
+    o.mdRuns.clear();
+    MdParse q(o);
+    q.defs = std::move(p.found);
+    q.scanDefs = false;
+    q.run();
 }
 
 // Contenuto di una cartella, ordinato come la lista (cartelle prima, ordine naturale)
@@ -1668,7 +1714,7 @@ static void pvDir(const PvReq& r, PvRes& o) {
             uint32_t len = (uint32_t)wcslen(fd.cFileName);
             if (isDots(fd.cFileName, len)) continue;
             if ((int)l->e.size() >= kPvDirMax ||
-                ((l->e.size() & 255) == 255 && (nowMs() - t0 > kPvDirMs || pvCancelled(r)))) { o.more = true; break; }
+                ((l->e.size() & 255) == 255 && (nowMs() - t0 > ui::PREVIEW_DIR_READ || pvCancelled(r)))) { o.more = true; break; }
             uint64_t size = ((uint64_t)fd.nFileSizeHigh << 32) | fd.nFileSizeLow;
             addEntry(l, fd.cFileName, len, fd.dwFileAttributes, size, fileTime64(fd.ftLastWriteTime), fileTime64(fd.ftCreationTime));
             if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) dirs++; else files++;
@@ -1716,7 +1762,7 @@ static void pvBuild(const PvReq& r, PvRes& o) {
         } else {
             int t = pvTextKind(ext);
             if (t >= 0 && pvText(r, o, t > 0)) {
-                if (r.format && ext) { // anteprima formattata: decide l'estensione
+                if (r.format && ext && !pvCancelled(r)) { // anteprima formattata: decide l'estensione (superata: niente)
                     double t1 = nowMs();
                     if (extIn(ext, kJsonExt)) pvJson(o);
                     else if (extIn(ext, kXmlExt)) pvXml(o);
@@ -1771,6 +1817,18 @@ struct MdLine { float y, h, base; uint32_t p0, p1; uint32_t block; uint32_t s0, 
 // Preview::mdC (la x come i pezzi), l'altezza di una riga di testo delle celle (sub), dove finisce la
 // griglia (grid: sotto c'è lo spazio della barra) e quanto può scorrere di lato (sxMax, 0 se ci sta)
 struct MdBox { uint32_t l0, l1; float left, top, bot; uint32_t c0, nc; float sub, grid, sxMax; };
+// Il lavoro di mdTableLayout, riusato da una tabella all'altra: le celle (il pezzo MS_CELL, il contenuto
+// [r0, r1), la parola più lunga e tutto il testo su una riga), le righe (dalla cella rows[k]), le righe
+// di testo delle celle, le misure delle colonne. Si libera con l'impaginazione, quando l'anteprima passa
+// a un altro contenuto (pvSetResult): statici, terrebbero per sempre la tabella più grande vista
+struct MdTableWork {
+    struct Cell { uint32_t cr, r0, r1; float mn, mx; };
+    struct Sub { uint32_t p0, p1; float w; };
+    std::vector<Cell> cells;
+    std::vector<uint32_t> rows, subAt;
+    std::vector<Sub> subs;
+    std::vector<float> cw, cmn, cmx;
+};
 
 struct Preview {
     // Voce sotto il cursore: a ogni frame si confrontano cartella e indice (economico); solo se
@@ -1805,12 +1863,14 @@ struct Preview {
     // mouse (quadratino o "… N voci"), -1 nessuno
     std::vector<int> closed;
     int nodeHover = -1;
+    HoverFade nodeFade;
     // Markdown letto: l'impaginazione per la larghezza mdW, i caratteri di fontGen e il contenuto mdRes;
     // scorrimento in pixel (mdY, dall'inizio del documento, alto mdH)
     std::vector<MdPiece> mdP;
     std::vector<MdLine> mdL;
     std::vector<MdBox> mdB;
     std::vector<float> mdC;
+    MdTableWork mdTW;
     const PvRes* mdRes = nullptr;
     float mdW = -1, mdH = 0, mdY = 0, mdView = 0;
     int mdGen = -1;
@@ -1819,6 +1879,10 @@ struct Preview {
     // (la sua barra si vede) e quella di cui si trascina la barra (barOff: il punto preso nel cursore)
     std::vector<float> mdSX;
     int mdHot = -1, barDrag = -1;
+    // L'interruttore dell'anteprima formattata su un Markdown: il punto del file in cima alla vista
+    // (fmtAt), che il testo semplice ritrova per riga e il Markdown letto, dopo l'impaginazione, per
+    // pixel (mdAt); -1 nessuno
+    int fmtAt = -1, mdAt = -1;
     HoverFade mdBarFade;
     float barOff = 0, hwheelAcc = 0, dragAccX = 0;
     // Una cartella è una lista come quella principale (ListPane: voci, selezione, vista), che si
@@ -1914,14 +1978,15 @@ static void pvSetResult(PvRes* o) {
     pvClosedRebuild();
     // L'impaginazione del Markdown è del contenuto di prima; i suoi caratteri servono solo a un Markdown
     PV.mdRes = nullptr;
-    PV.mdHot = -1; // gli indici dei blocchi sono del contenuto di prima
-    PV.mdBarFade = HoverFade();
+    PV.mdHot = -1; // gli indici dei blocchi e dei nodi sono del contenuto di prima
+    PV.mdBarFade = PV.nodeFade = HoverFade();
     if (!o || o->md.empty()) {
         std::vector<MdPiece>().swap(PV.mdP);
         std::vector<MdLine>().swap(PV.mdL);
         std::vector<MdBox>().swap(PV.mdB);
         std::vector<float>().swap(PV.mdC);
         std::vector<float>().swap(PV.mdSX);
+        PV.mdTW = MdTableWork();
         styleReset();
     }
     double t0 = nowMs();
@@ -2184,6 +2249,15 @@ static void onPreviewResult(PvRes* o) {
             if (it != o->nodes.end() && it->line == line) it->closed = true;
         }
     if (textKeys) PV.keys = true; // pvPaneClear la ridà alla lista
+    // L'anteprima formattata accesa o spenta su un Markdown (previewFormatChanged): il punto che era in
+    // cima, ritrovato nell'altro modo; il Markdown letto lo cerca dopo l'impaginazione (drawPvMd)
+    bool fmtMove = sameText && PV.fmtAt >= 0 && o->md.empty() != PV.res->md.empty();
+    PV.mdAt = fmtMove && !o->md.empty() ? PV.fmtAt : -1;
+    if (fmtMove && o->md.empty()) {
+        PV.top = (int)(std::upper_bound(o->lines.begin(), o->lines.end(), (uint32_t)PV.fmtAt) - o->lines.begin()) - 1;
+        PV.topSub = 0;
+    }
+    PV.fmtAt = -1;
     pvSetResult(o);
     // Il mouse (pvNodeHit, pvTextHit) legge le righe da PV.top prima del frame che lo sistema
     if (same && o->kind == PV_TEXT) pvTopClamp();
@@ -2229,16 +2303,25 @@ static void previewPlace(bool bottom) {
     A.dirty = true;
 }
 
+static int pvTopOffset();
+
 // L'interruttore dell'anteprima formattata (opzioni): il file mostrato si rilegge, con colori e nodi
 // o come testo semplice, e resta dov'era come una rilettura dello stesso file. Durante un caricamento:
 // la richiesta che aspetta un thread prende l'opzione nuova; quella che si sta già leggendo ha preso
 // la vecchia, e si rifà (la voce chiesta può essere un testo: non si sa ancora)
 static void previewFormatChanged() {
     A.dirty = true;
+    PV.fmtAt = -1;
     if (!PV.want) return;
     if (PV.pending) PV.pending->format = A.prevFormat;
     else if (PV.stale) pvRequest(false);
-    else if (PV.res && PV.res->kind == PV_TEXT) pvRequest(true);
+    else if (PV.res && PV.res->kind == PV_TEXT) {
+        // Un Markdown passa tra letto (scorre in pixel) e testo semplice (scorre a righe): la posizione si
+        // porta come il punto del file in cima, ritrovato quando arriva il risultato. JSON e XML hanno le
+        // stesse righe nei due modi, e restano dove sono senza
+        PV.fmtAt = pvTopOffset();
+        pvRequest(true);
+    }
 }
 
 // --- nodi richiudibili ----------------------------------------------------------------------
@@ -2515,10 +2598,14 @@ static void pvNodeToggle(int k) {
     A.dirty = true;
 }
 
-// Mouse sopra un quadratino o "… N voci": la riga si illumina (drawPvText)
-static void previewNodeHover(int x, int y) {
+// Mouse sopra un quadratino o "… N voci": la riga si illumina, in dissolvenza (drawPvText). true se è
+// cambiato
+static bool previewNodeHover(int x, int y) {
     int h = PV.selDrag ? -1 : pvNodeHit(x, y);
-    if (h != PV.nodeHover) { PV.nodeHover = h; A.dirty = true; }
+    if (h == PV.nodeHover) return false;
+    PV.nodeHover = h;
+    A.dirty = true;
+    return true;
 }
 
 // Classe di un carattere per il doppio clic: spazi, lettere e cifre, a capo, il resto
@@ -2743,6 +2830,15 @@ static bool previewTextDblClk(int x, int y) {
     return true;
 }
 
+// Trascinando la selezione: la fine va al punto del mouse (PV.dragX, dragY), che il mouse si sia mosso o
+// che il testo sia scorso sotto di lui; si vede la barra della tabella in cui si seleziona, anche col
+// mouse oltre i suoi bordi (scorre)
+static void pvDragCaret() {
+    int line = -1, c = pvIsMd() ? mdHit(PV.dragX, PV.dragY, false, &line) : pvTextHit(PV.dragX, PV.dragY);
+    if (c != PV.selCaret) { PV.selCaret = c; A.dirty = true; }
+    if (int h = mdLineTable(line); h != PV.mdHot) { PV.mdHot = h; A.dirty = true; }
+}
+
 static bool previewTextMove(int x, int y, WPARAM wp) {
     if (PV.barDrag >= 0) { // la barra di una tabella
         if (!(wp & MK_LBUTTON) || !PV.textShown) { pvSelDragStop(); return false; }
@@ -2753,10 +2849,7 @@ static bool previewTextMove(int x, int y, WPARAM wp) {
     if (!(wp & MK_LBUTTON) || !PV.textShown) { pvSelDragStop(); return false; } // il rilascio si è perso
     PV.dragX = x;
     PV.dragY = y;
-    int line = -1, c = pvIsMd() ? mdHit(x, y, false, &line) : pvTextHit(x, y);
-    if (c != PV.selCaret) { PV.selCaret = c; A.dirty = true; }
-    // Si vede la barra della tabella in cui si seleziona, anche col mouse oltre i suoi bordi (scorre)
-    if (int h = mdLineTable(line); h != PV.mdHot) { PV.mdHot = h; A.dirty = true; }
+    pvDragCaret();
     return true;
 }
 
@@ -2811,7 +2904,7 @@ static void pvSelTick() {
         moved |= PV.top != top0 || PV.topSub != sub0;
     }
     if (!moved) return;
-    PV.selCaret = pvTextHit(PV.dragX, PV.dragY);
+    pvDragCaret(); // il testo è scorso sotto il mouse fermo: forse un'altra tabella
     A.dirty = true;
 }
 
@@ -2931,16 +3024,20 @@ static float pvDrawRun(float x, float y, int s, int q, float maxX, float tab0) {
 
 // Quadratino di un nodo nella colonna a sinistra del testo, centrato nella riga: − aperto, + chiuso.
 // Lato dispari, così il segno cade al centro di un pixel. hot: sotto il mouse
-static void pvDrawNodeBox(float x, float y, float lh, bool closed, bool hot) {
+// hot: la dissolvenza dell'hover (0 lontano dal mouse, 1 sotto), che porta bordo e segno ai colori dell'hover
+static void pvDrawNodeBox(float x, float y, float lh, bool closed, float hot) {
     float b = (float)((int)px(ui::NODE_BOX) | 1), in = px(ui::GAP_XS);
     float bx = floorf(x), by = floorf(y + (lh - b) * 0.5f), m = floorf(b * 0.5f);
-    uint32_t edge = hot ? C_DIM : C_FAINT, sign = hot ? C_TEXT : C_DIM;
-    rect(bx, by, b, 1, edge);
-    rect(bx, by + b - 1, b, 1, edge);
-    rect(bx, by + 1, 1, b - 2, edge);
-    rect(bx + b - 1, by + 1, 1, b - 2, edge);
-    rect(bx + 1 + in, by + m, b - 2 - 2 * in, 1, sign);
-    if (closed) rect(bx + m, by + 1 + in, 1, b - 2 - 2 * in, sign);
+    auto box = [&](uint32_t edge, uint32_t sign) {
+        rect(bx, by, b, 1, edge);
+        rect(bx, by + b - 1, b, 1, edge);
+        rect(bx, by + 1, 1, b - 2, edge);
+        rect(bx + b - 1, by + 1, 1, b - 2, edge);
+        rect(bx + 1 + in, by + m, b - 2 - 2 * in, 1, sign);
+        if (closed) rect(bx + m, by + 1 + in, 1, b - 2 - 2 * in, sign);
+    };
+    box(C_FAINT, C_DIM);
+    if (hot > 0) box(fadeA(C_DIM, hot), fadeA(C_TEXT, hot)); // sopra: in dissolvenza verso i colori dell'hover
 }
 
 // Banda in fondo di un testo (anche il Markdown letto): codifica, righe e dimensione, o la parte letta
@@ -2981,11 +3078,11 @@ static void drawPvText(const PvGeom& g) {
         rect(x0, y, std::min(pvRowX(lo, hi, tab0 + x0 - x), g.x1 - x0), lh, selCol);
     };
     float rowL = g.x0 - A.padX, rowR = g.x1 + A.padX; // la riga di un nodo sotto il mouse, da bordo a bordo
-    const PvNode* hot = PV.nodeHover >= 0 && PV.nodeHover < (int)o.nodes.size() ? &o.nodes[(size_t)PV.nodeHover] : nullptr;
     int whole = pvEachRow(g.bodyTop, [&](int L, int s, int q, int e, float y, const PvNode* cn) {
         const PvNode* nd = !o.nodes.empty() && s == pvLineStart(L) ? pvNodeAt(L) : nullptr; // quadratino nella prima riga visiva
-        if (nd && nd == hot) rect(rowL, y, rowR - rowL, lh, C_HOVER);
-        if (nd) pvDrawNodeBox(g.x0, y, lh, nd->closed, nd == hot);
+        float ha = nd ? hoverAlpha(PV.nodeFade, (int)(nd - o.nodes.data())) : 0.0f;
+        if (ha > 0) rect(rowL, y, rowR - rowL, lh, fadeA(C_HOVER, ha));
+        if (nd) pvDrawNodeBox(g.x0, y, lh, nd->closed, ha);
         if (cn) { // nodo chiuso: il testo fino alla parentesi, "… N voci", dalla parentesi che chiude
             PvClosedRow c = pvClosedRow(s, *cn);
             selRun(tx, y, s, c.preEnd, 0);
@@ -3151,14 +3248,16 @@ static void mdTableLayout(size_t bi, float W, float& y, uint32_t& last) {
     std::vector<MdPiece>& P = PV.mdP;
     std::vector<MdLine>& Ls = PV.mdL;
     float one = 1.0f, padX = px(ui::GAP_M), padY = px(ui::GAP_S), gapIn = px(ui::LINE_GAP), xs = px(ui::GAP_XS);
-    // Le celle (il pezzo MS_CELL, il contenuto [r0, r1), la parola più lunga e tutto il testo su una riga)
-    // e le righe, dalla cella rows[k]. Riusati da una tabella all'altra
-    struct Cell { uint32_t cr, r0, r1; float mn, mx; };
-    struct Sub { uint32_t p0, p1; float w; };
-    static std::vector<Cell> cells;
-    static std::vector<uint32_t> rows, subAt;
-    static std::vector<Sub> subs;
-    static std::vector<float> cw, cmn, cmx;
+    using Cell = MdTableWork::Cell;
+    using Sub = MdTableWork::Sub;
+    MdTableWork& tw = PV.mdTW;
+    std::vector<Cell>& cells = tw.cells;
+    std::vector<uint32_t>& rows = tw.rows;
+    std::vector<uint32_t>& subAt = tw.subAt;
+    std::vector<Sub>& subs = tw.subs;
+    std::vector<float>& cw = tw.cw;
+    std::vector<float>& cmn = tw.cmn;
+    std::vector<float>& cmx = tw.cmx;
     cells.clear();
     rows.clear();
     bool newRow = true;
@@ -3336,6 +3435,19 @@ static void mdLayout(float W) {
 // vede tra i due. I segni nascosti non si prendono: il mouse si ferma solo sui pezzi, e la copia li salta.
 // L'impaginazione è quella dell'ultimo frame, e vale solo per il contenuto che ha disegnato
 static bool mdLaidOut() { return PV.res && PV.mdRes == PV.res && !PV.mdL.empty(); }
+
+// Il punto del file in cima alla vista di un testo: nel Markdown letto l'inizio della prima riga che si
+// vede, nel testo semplice quello della riga in cima; -1 se non si sa (non ancora impaginato)
+static int pvTopOffset() {
+    if (!PV.res || PV.res->kind != PV_TEXT) return -1;
+    if (pvIsMd()) {
+        if (!mdLaidOut()) return -1;
+        const std::vector<MdLine>& Ls = PV.mdL;
+        size_t k = (size_t)(std::upper_bound(Ls.begin(), Ls.end(), PV.mdY, [](float v, const MdLine& l) { return v < l.y + l.h; }) - Ls.begin());
+        return k < Ls.size() ? (int)Ls[k].s0 : -1;
+    }
+    return PV.top >= 0 && PV.top < pvLineCount() ? pvLineStart(PV.top) : -1;
+}
 
 // Inizio del testo di una riga (dal bordo sinistro del testo): rientro e margine del codice
 static float mdLineLeft(const MdLine& ln) { return PV.mdB[ln.block].left + mdPad(PV.res->md[ln.block]); }
@@ -3577,6 +3689,12 @@ static void drawPvMd(const PvGeom& g) {
     float W = g.x1 - g.x0, top = g.bodyTop, viewH = g.bodyBot - g.bodyTop;
     if (PV.mdRes != PV.res || PV.mdW != W || PV.mdGen != F.fontGen) mdLayout(W);
     PV.mdView = viewH;
+    if (PV.mdAt >= 0) { // dal testo semplice (l'interruttore): in cima la riga che contiene quel punto del file
+        const std::vector<MdLine>& L = PV.mdL;
+        size_t k = (size_t)(std::upper_bound(L.begin(), L.end(), (uint32_t)PV.mdAt, [](uint32_t v, const MdLine& l) { return v < l.s0; }) - L.begin());
+        if (k) PV.mdY = L[k - 1].y;
+        PV.mdAt = -1;
+    }
     mdScroll(0); // la larghezza può essere cambiata
     PV.textShown = true;
     float y0 = top - PV.mdY, x0 = g.x0, one = 1.0f, xs = px(ui::GAP_XS), rs = px(ui::R_S), edge = px(ui::EDGE);
@@ -3627,10 +3745,14 @@ static void drawPvMd(const PvGeom& g) {
         }
         flush(sub);
     };
-    // La prima riga che si vede (anche solo in parte), e il suo blocco
+    // La prima riga che si vede (anche solo in parte), e il primo blocco che finisce sotto il bordo alto:
+    // il margine in fondo a un codice, o lo spazio della barra di una tabella, può vedersi anche quando
+    // le righe del blocco sono tutte sopra
+    const std::vector<MdBox>& B = PV.mdB;
     size_t first = (size_t)(std::upper_bound(Ls.begin(), Ls.end(), PV.mdY, [](float v, const MdLine& l) { return v < l.y + l.h; }) - Ls.begin());
+    size_t b0 = (size_t)(std::upper_bound(B.begin(), B.end(), PV.mdY, [](float v, const MdBox& b) { return v < b.bot; }) - B.begin());
     clipBegin(g.x0 - A.padX, top, g.x1 + A.padX, g.bodyBot);
-    for (size_t bi = first < Ls.size() ? Ls[first].block : o.md.size(); bi < o.md.size(); bi++) {
+    for (size_t bi = b0; bi < o.md.size(); bi++) {
         const MdBlock& bk = o.md[bi];
         const MdBox& box = PV.mdB[bi];
         float by0 = y0 + box.top, by1 = y0 + box.bot;
@@ -3656,7 +3778,7 @@ static void drawPvMd(const PvGeom& g) {
         // suo rientro al bordo destro del testo, così non passa sotto il segno dell'elenco o la citazione
         float ox = x0 - mdSx(bi);
         if (cut) clipBegin(x0 + box.left, top, g.x1, g.bodyBot);
-        for (uint32_t li = box.l0; li < box.l1; li++) {
+        for (uint32_t li = std::max(box.l0, (uint32_t)first); li < box.l1; li++) { // le righe sopra la vista no
             const MdLine& ln = Ls[li];
             float ly = y0 + ln.y;
             if (ly + ln.h <= top) continue;
@@ -3806,6 +3928,7 @@ static void drawPreviewBody(double dt) {
     if (A.prevW <= 0) return;
     hoverFadeUpdate(PV.viewFade, PV.viewHover ? 0 : -1, dt);
     hoverFadeUpdate(PV.mdBarFade, PV.mdHot, dt); // la barra della tabella del Markdown sotto il mouse
+    hoverFadeUpdate(PV.nodeFade, PV.nodeHover, dt); // la riga del nodo sotto il mouse (JSON, XML)
     float x = A.prevX, W = A.prevX + A.prevW;
     PvGeom g = pvGeom();
     // Bordo con la lista (C_SEL_EDGE mentre lo si trascina): a sinistra per tutta l'altezza, o sopra.

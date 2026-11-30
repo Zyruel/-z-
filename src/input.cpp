@@ -95,11 +95,27 @@ static bool colHeadHoverAt(int x, int y) {
     return changed;
 }
 
+// Ciò che sta sotto il mouse nella barra laterale: la voce, il cestino di un preferito, il glifo di una
+// voce non raggiungibile. Uscendo dalla voce la conferma del cestino si annulla. true se è cambiato
+static bool sideHoverAt(int x, int y) {
+    bool changed = false;
+    int sh = sideHit(x, y);
+    if (sh != A.sideHover) { A.sideHover = sh; changed = true; }
+    int ft = favTrashAt(x, y);
+    if (ft != A.favTrashHover) { A.favTrashHover = ft; changed = true; }
+    int so = sideOffAt(x, y);
+    if (so != A.sideOffHover) { A.sideOffHover = so; changed = true; }
+    if (A.favTrashArmed >= 0 && sh != A.favTrashArmed) favDisarm();
+    if (changed) A.dirty = true;
+    return changed;
+}
+
 // A ogni frame, dopo scorrimento e layout: la lista può essersi spostata sotto il mouse fermo
 // (rotellina, filtro, ricarica, un gruppo chiuso, la barra laterale nascosta). Senza, l'hover resta
-// sulla voce di prima, che si allontana dal puntatore, finché il mouse non si muove. Non durante
-// ciò che usa il mouse a modo suo (tasti premuti, trascinamenti, menu e pannelli), dove neanche
-// WM_MOUSEMOVE lo aggiorna
+// sulla voce di prima, che si allontana dal puntatore, finché il mouse non si muove. Lo stesso per la
+// barra laterale (anche il cestino e il glifo di una voce) e per il testo dell'anteprima (il
+// quadratino di un nodo, la tabella del Markdown con la sua barra). Non durante ciò che usa il mouse a
+// modo suo (tasti premuti, trascinamenti, menu e pannelli), dove neanche WM_MOUSEMOVE lo aggiorna
 static void hoverFollowList() {
     tipGroupFollow(); // anche col mouse fermo sulla stessa intestazione, il gruppo può essere cambiato
     if (!A.trackingMouse || A.menu.open || OP.open || gotoIsOpen() || DD.over || DD.own || GetCapture()) return;
@@ -108,8 +124,12 @@ static void hoverFollowList() {
     if (!GetCursorPos(&c) || !ScreenToClient(A.hwnd, &c)) return;
     // Anche l'intestazione delle colonne: dopo Esc dal menu del filtro, o con Ctrl+B e Alt+P che la
     // spostano, l'imbuto resterebbe acceso su una colonna che non è più sotto il mouse
-    bool head = colHeadHoverAt(c.x, c.y);
-    if (listHoverAt(c.x, c.y) || head) tipHide(); // il tooltip in arrivo o aperto era della voce di prima
+    bool moved = colHeadHoverAt(c.x, c.y);
+    moved |= listHoverAt(c.x, c.y);
+    moved |= sideHoverAt(c.x, c.y);
+    moved |= previewNodeHover(c.x, c.y);
+    previewTableHover(c.x, c.y); // la barra non ha un tooltip
+    if (moved) tipHide(); // il tooltip in arrivo o aperto era di ciò che c'era prima
 }
 
 static void onKey(WPARAM vk, bool alt) {
@@ -555,7 +575,10 @@ static LRESULT CALLBACK wndProcImpl(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         }
         break;
     case WM_SYSKEYUP:
-        if (wp == VK_F10) return 0; // vedi WM_SYSKEYDOWN
+        // F10 (vedi WM_SYSKEYDOWN) e Alt rilasciato da solo: DefWindowProc entrerebbe nella stessa modalità
+        // menu invisibile, e i tasti dopo non arriverebbero a [z]f fino a Esc. Il menu di sistema resta
+        // con Alt+Spazio, che passa da WM_SYSCHAR
+        if (wp == VK_F10 || wp == VK_MENU) return 0;
         break;
     case WM_SYSCHAR: // un tasto Alt della tabella: niente segnale acustico di Windows
         if (wp < 128 && shortcutCmd((UINT)towupper((wint_t)wp), altMods())) return 0;
@@ -608,7 +631,7 @@ static LRESULT CALLBACK wndProcImpl(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         if (previewWheel(c.x, c.y, lines)) return 0; // sopra l'anteprima: scorre quella
         if (c.x < A.sideW && c.y >= A.sideTop) { // sopra la barra laterale: scorre quella
             A.sideScroll = std::min(sideMaxScroll(), std::max(0.0f, A.sideScroll - lines * A.sideItemH * ui::WHEEL_LINES));
-            A.sideHover = sideHit(c.x, c.y);
+            sideHoverAt(c.x, c.y);
             A.dirty = true;
             return 0;
         }
@@ -654,13 +677,7 @@ static LRESULT CALLBACK wndProcImpl(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         if (t != A.tabHover || closeHit != A.tabCloseHover || plusHit != A.tabPlusHover) {
             A.tabHover = t; A.tabCloseHover = closeHit; A.tabPlusHover = plusHit; A.dirty = true;
         }
-        int sh = sideHit(x, y);
-        if (sh != A.sideHover) { A.sideHover = sh; A.dirty = true; }
-        int ft = favTrashAt(x, y);
-        if (ft != A.favTrashHover) { A.favTrashHover = ft; A.dirty = true; }
-        int so = sideOffAt(x, y);
-        if (so != A.sideOffHover) { A.sideOffHover = so; A.dirty = true; }
-        if (A.favTrashArmed >= 0 && sh != A.favTrashArmed) favDisarm(); // uscendo dalla voce la conferma si annulla
+        sideHoverAt(x, y);
         int ch = crumbHit(x, y);
         if (ch != CB.hover) { CB.hover = ch; A.dirty = true; }
         chromeSetHover(chromeHit(x, y));
@@ -850,7 +867,9 @@ static LRESULT CALLBACK wndProcImpl(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         else {
             int x = GET_X_LPARAM(lp), y = GET_Y_LPARAM(lp);
             ListPane* pp = pvPaneAt(x, y);
-            if (A.menu.open) {} // sopra un menu aperto la tastiera resta dov'è
+            // Sopra un menu aperto la tastiera resta dov'è; durante una rinomina anche (il tasto destro lì
+            // non apre menu, onContextMenu): Invio, Esc e Ctrl+A restano della casella
+            if (A.menu.open || A.renaming || PV.pane.renaming) {}
             else if (pp || pvTextAt(x, y)) PV.keys = true; // come il clic: la tastiera a chi si è toccato (la selezione del testo resta)
             else if (x >= A.listX && x < A.listR && y >= A.listTop && y < A.listTop + A.listH) PV.keys = false;
             PaneScope ps(pp);

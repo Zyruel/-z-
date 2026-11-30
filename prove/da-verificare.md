@@ -20,6 +20,51 @@ aveva portato **Questo PC** nella barra laterale, **connetti e disconnetti unit�
 0000); la 0.19 la **vista a griglia** e **annulla e ripeti**. Le prove delle sezioni 000 e 00
 restano da fare. Se qualcosa non va, la 0.20 è in `build\z-f-0.20.exe`.
 
+## 00000000000000000000000000000000000000000000000000000000000000000000000. Anteprima, Markdown e tastiera: prompt 008 (z-f-dev, novembre 2026)
+
+Compilate senza avvisi con MSVC (`build.bat dev`) e zig 0.17.1 (`-Wall -Wextra`) il 30/11.
+Provate senza schermo:
+- col tokenizer di `prove\formattata-tokenizer.py` (`--righe`, build di prima e di dopo): le
+  definizioni in un codice, nell'intestazione YAML e dentro un paragrafo non fanno più link
+  (`md_riferimenti.md`), gli altri file di `formattata-prova.py` si leggono uguali; i tempi dei
+  testi fatti apposta in `ARCHITETTURA.md` (n. 12, 13);
+- U+FEFF con le chiamate GDI di `glyphRaster`: largo 0, nessun pixel, in Cascadia Mono, Consolas,
+  Segoe UI e Segoe UI Semibold (n. 11).
+
+Provate da Claude il 30/11 a schermo, in z-f-dev a 175%, tema scuro, coi file di
+`python -I prove\formattata-prova.py <cartella>`:
+- Alt premuto e rilasciato da solo, poi "j": la lettera va nel filtro. Alt+Spazio apre il menu
+  della finestra (Esc lo chiude), Alt+P chiude e riapre l'anteprima, Alt+Su e Alt+Sinistra
+  navigano. Nel registro nessun "messaggio lento 0x0105" (ma 0x0106 per il menu di Alt+Spazio
+  rimasto aperto: `docs/da-sistemare.md`);
+- `bom_uniti.txt`: "terza riga" allineata alle altre, nessun segno (n. 11);
+- `md_riferimenti.md`: "vero" è un link, [codice], [rientro], [yaml] e [para] testo (n. 12);
+- `md_link_aperti.md`: F12, decodifica 7,9 ms, impaginazione 1,46 ms (n. 13);
+- `md_252k.md` scorso alla sezione 7, "Anteprima formattata" spenta: il testo semplice comincia
+  dal paragrafo della sezione 7; scorso alla sezione 10 e riaccesa: il Markdown letto comincia
+  dall'ultima riga del codice della sezione 9, che conteneva quel punto (n. 15);
+- `json_252k.json`, mouse fermo sul quadratino di una voce: riga accesa e tooltip; uno scatto di
+  rotellina e la riga accesa (spostata in su) si spegne, il tooltip si chiude; tre scatti ancora e
+  si accende la riga del nodo arrivato sotto il mouse (n. 16). F12 scorrendo col mouse sui
+  quadratini: preparazione del frame 0,16 ms, peggiore 0,24;
+- F2 su un file, tasto destro sul testo dell'anteprima, Ctrl+A: tutto il nome selezionato nella
+  casella, il testo dell'anteprima no; Esc annulla la rinomina (n. 28).
+
+Da provare:
+- [ ] `md_blocchi.md`, col margine in fondo a un codice (o lo spazio sotto una tabella larga, col
+      mouse sopra) proprio al bordo alto: il fondo del codice e la barra si vedono (n. 10). Non
+      riuscita il 30/11: la rotellina scorre di una riga di testo alla volta e lì i blocchi sono
+      allineati alle righe, quindi il margine (14 px a 175%) non cade mai al bordo; forse
+      trascinando la barra di scorrimento o cambiando la dimensione del testo;
+- [ ] l'hover della n. 16 in dissolvenza (entrando e uscendo da un quadratino: troppo breve per uno
+      screenshot), e nella barra laterale col mouse fermo sul glifo di una voce non raggiungibile
+      (o sul cestino di un preferito) mentre la barra scorre: con pochi preferiti non scorre;
+- [ ] `md_tabelle_larghe_252k.md`: trascinando la selezione oltre il bordo basso col mouse fermo,
+      la barra della tabella che arriva sotto il mouse compare (n. 17). Il 30/11 la selezione
+      scorreva, ma la barra sta sotto la griglia e restava fuori dalla vista;
+- [ ] Alt+F4, Alt+Tab e Alt+trascina (crea un collegamento) dopo la correzione di Alt: non provati,
+      il cambio tocca solo il rilascio di Alt da solo (deduzione).
+
 ## 0000000000000000000000000000000000000000000000000000000000000000000000. Scorciatoie della revisione prima della 1.0.0-beta.10 (z-f-dev, novembre 2026)
 
 Compilate senza avvisi con MSVC (`build.bat dev`) e zig 0.17.1 il 30/11; non provate a schermo.

@@ -255,6 +255,11 @@ Tutto il resto si legge e si spiega.
 - **Build di prima per un confronto:** `git worktree add --detach <scratchpad>/prima <commit>`,
   `build.bat dev` lì, il permesso dello schermo per quell'exe (percorso completo), poi
   `git worktree remove`.
+- **Tokenizer di prima** (Markdown, JSON, XML): `formattata-tokenizer.py` legge `src\preview.cpp`
+  accanto a sé, quindi si copia in `<scratchpad>/prima/prove/` con `git show <commit>:src/preview.cpp`
+  in `<scratchpad>/prima/src/`; il `.cpp` che scrive si porta in `build\` con un altro nome e si
+  compila con `build.bat prova`. Le due build si alternano (6–8 giri: un processo dopo l'altro
+  varia di 0,1 ms) e si confronta anche `--righe` (prompt 008, fatto a mano due volte).
 - Un peggioramento si discute con Zyruel prima di tenerlo.
 
 ## 8. Cosa resta

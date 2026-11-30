@@ -5,17 +5,11 @@ quel codice, o tutti insieme in un momento tranquillo. Quando una voce è fatta 
 (la storia resta in git). Le idee nuove sono in `idee.md`, le prove a mano in
 `prove\da-verificare.md`, i debiti tecnici più grandi in `CLAUDE.md`.
 
-- [ ] **Alt da solo entra nella modalità menu invisibile** (`input.cpp`, provato il 29/11 in
-  z-f-dev). Come F10 prima della correzione (vedi `ARCHITETTURA.md`, "Menu e comandi della
-  shell"), il rilascio di Alt arriva a `DefWindowProc`, che entra nella modalità menu
-  (`SC_KEYMENU`) di una barra dei menu che non c'è: non si vede niente, Freccia giù apre il menu di
-  sistema (Sposta, Ripristina, Riduci a icona…) e i tasti normali non arrivano a [z]f fino a Esc.
-  Nel registro un "messaggio lento 0x0105" lungo quanto la modalità (8,4 s nella prova), che è
-  tempo dell'utente, non nostro. È il comportamento di Windows per le finestre senza barra dei
-  menu, e dà l'accesso da tastiera al menu di sistema (che resta anche con Alt+Spazio).
-  **Deciso** (Zyruel, 30/11): il rilascio di Alt da solo non passa a `DefWindowProc`, come F10; il
-  menu di sistema resta con Alt+Spazio. Motivo proposto da Claude, da confermare: i tasti dopo Alt
-  arrivano subito a [z]f. L'altra strada è in `idee.md`, "Interfaccia".
+- [ ] **Il menu della finestra aperto con Alt+Spazio finisce nel registro** (`input.cpp`,
+  `wndProc`, visto il 30/11 in z-f-dev nelle prove del prompt 008). `DefWindowProc` apre il menu
+  dentro `WM_SYSCHAR`, che non è tra i messaggi esclusi dalla misura: "messaggio lento 0x0106"
+  lungo quanto il menu resta aperto (7,3 s nella prova), tempo dell'utente. C'era già prima del
+  prompt 008. Proposta: un contatore in `WM_ENTERMENULOOP`, guardato come `g_shellCalls`.
 
 - [ ] **Atlante delle miniature con lista e anteprima in Icone a misure diverse** (`thumbs.cpp`).
   I posti sono grandi quanto il riquadro più grande in uso (calano solo quando quello scende alla
@@ -35,34 +29,9 @@ quel codice, o tutti insieme in un momento tranquillo. Quando una voce è fatta 
 Trovati da `/code-review` e `/controllo cambiati` sul ramo `dev` (commit a1450b5), verificati sul
 codice da chi li ha trovati, non a schermo se non è scritto; "n." è il numero nel resoconto della
 revisione. Le righe sono quelle dopo le correzioni dei punti 1–9. Il 30/11 le voci rimaste sono
-divise per gruppo nei prompt 008 (anteprima, Markdown, tastiera, con "Alt da solo"), 009 (barra
-laterale e rete) e 010 (misure e tema), in `prompt/`.
-
-### Anteprima e Markdown
-
-- [ ] **Margine di un blocco sopra la vista non disegnato** (`src/preview.cpp:3632`, `drawPvMd`,
-  n. 10). Il disegno comincia dal blocco della prima riga visibile: il margine in fondo a un blocco
-  di codice, o lo spazio della barra di una tabella, che sta sopra la vista non si disegna.
-- [ ] **U+FEFF in mezzo al testo** (`src/preview.cpp:507`, `pvLines`, n. 11). Non è più saltato:
-  due file con BOM uniti mostrano un glifo in più. Da verificare.
-- [ ] **Definizioni dei riferimenti dentro il codice** (`src/preview.cpp:1150`, n. 12). Si
-  raccolgono anche nei blocchi di codice e nell'intestazione YAML: `[key]: value` in un blocco di
-  codice fa di `[key]` un link nel resto del file.
-- [ ] **Stili in linea quadratici con file costruiti apposta** (`src/preview.cpp:1496`, `:1515`,
-  `dest`, n. 13): secondi sul thread dell'anteprima.
-- [ ] **Il tokenizer parte con la richiesta già superata** (`src/preview.cpp:1720`, n. 14):
-  aggiungere `!pvCancelled(r)` prima di `pvJson`, `pvXml` e `pvMd`.
-- [ ] **Anteprima formattata spenta e riaccesa: un `.md` non tiene la posizione**
-  (`src/preview.cpp:2236`, `previewFormatChanged`, n. 15). `PV.top` (testo semplice) e `PV.mdY`
-  (Markdown letto) sono separati; il commento dice "resta dov'era".
-- [ ] **L'hover non segue la rotellina col mouse fermo** (`src/preview.cpp:2566` `previewWheel`,
-  `src/input.cpp:103` `hoverFollowList`, n. 16), né per un nodo né per il glifo nella barra
-  laterale. L'hover dei nodi non ha la dissolvenza (DESIGN §6).
-- [ ] **La barra della tabella non compare trascinando oltre i bordi** (`src/preview.cpp:2794`,
-  `pvSelTick`, n. 17): con la selezione che scorre e il mouse fermo, la tabella che arriva sotto il
-  mouse non aggiorna `PV.mdHot`.
-- [ ] **I vettori `static` di `mdTableLayout`** (`src/preview.cpp:3157`, n. 18) tengono per sempre
-  la capacità della tabella più grande vista.
+divise per gruppo nei prompt 008 (anteprima, Markdown, tastiera, con "Alt da solo": fatto il
+30/11, le prove a schermo in `prove\da-verificare.md`), 009 (barra laterale e rete) e 010 (misure
+e tema), in `prompt/`.
 
 ### Barra laterale e voci di rete
 
@@ -90,12 +59,6 @@ laterale e rete) e 010 (misure e tema), in `prompt/`.
   entrato e il clic arma il cestino. Visto a schermo il 29/11 in z-f-dev: un clic sul glifo col
   mouse che arrivava da fuori ha chiesto "Togli?".
 
-### Tastiera e mouse
-
-- [ ] **Tasto destro sul testo dell'anteprima durante una rinomina** (`src/input.cpp:854`, n. 28):
-  la tastiera va al testo senza confermare la rinomina, e Ctrl+A ed Esc vanno al testo
-  (`previewTextKey` viene prima di `A.renaming`).
-
 ### Misure
 
 - [ ] **Misure mancanti** (n. 29): il cambio di tema (anche `RegGetValueW` sul thread UI e
@@ -110,16 +73,12 @@ laterale e rete) e 010 (misure e tema), in `prompt/`.
 - [ ] **Il "togli" di una voce si decide in tre posti** (n. 37): i due menu (`menuOpenSide`,
   `menuOpenSideOff` in `src/menu.cpp`) e il titolo del tooltip ("Elimina percorso di rete",
   "Disconnetti", "Togli dai preferiti").
-- [ ] **Il 4 della tabulazione di CommonMark è scritto in sei punti** (n. 38), accanto a
-  `ui::PREVIEW_TAB`, che vuol dire un'altra cosa; `mdIndent` e `mdSkipCols` sono quasi uguali.
 
 ### C'erano già prima del ramo
 
 - [ ] **Il menu della barra laterale ritrova la voce per indice** (n. 39): con una rilettura della
   barra a menu aperto, "Elimina percorso di rete" o "Ricollega…" possono andare a un'altra voce.
   Dubbio.
-- [ ] **`kPvDirMs` (300 ms) è una costante locale** (`src/preview.cpp:26`, n. 40) e non sta in
-  `theme.h`.
 
 ### Domande di comportamento
 

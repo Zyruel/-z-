@@ -1,6 +1,7 @@
-# [z]f — cartella di prova per l'anteprima formattata (JSON e XML): file finti, piccoli e grandi,
-# validi, sbagliati e tagliati a 256 KB. Per le misure: json_10k, json_252k, xml_10k, xml_252k,
-# md_10k, md_252k, md_tabelle_252k, md_tabelle_larghe_252k.
+# [z]f — cartella di prova per l'anteprima formattata (JSON, XML e Markdown): file finti, piccoli e
+# grandi, validi, sbagliati e tagliati a 256 KB. Per le misure: json_10k, json_252k, xml_10k, xml_252k,
+# md_10k, md_252k, md_tabelle_252k, md_tabelle_larghe_252k; i testi fatti apposta md_link_aperti,
+# md_titoli_aperti, md_parentesi, md_link_dentro.
 # Uso:  python -I prove\formattata-prova.py <cartella>
 import os, sys
 sys.stdout.reconfigure(encoding="utf-8")   # la console di Windows non è UTF-8, e -I ignora PYTHONUTF8
@@ -299,4 +300,41 @@ def md_wide(i):
     rows = ''.join('| ' + ' | '.join(f'valore-{i}-{j}-{c}' for c in range(1, 17)) + ' |\n' for j in range(4))
     return f'## Tabella larga {i}\n\n{head}{rows}\n'
 w('md_tabelle_larghe_252k.md', '# Tabelle larghe\n\n' + fill(md_wide, 252_000))
+
+# --- Prompt 008 (revisione prima della 1.0.0-beta.10) -----------------------------------------
+def wb(name, data):
+    with open(os.path.join(root, name), 'wb') as f:
+        f.write(data)
+# Due file con BOM uniti: il secondo BOM in mezzo al testo non si vede (n. 11)
+bom = b'\xef\xbb\xbf'
+wb('bom_uniti.txt', bom + 'prima parte: testo semplice\r\nseconda riga\r\n'.encode('utf-8') +
+   bom + 'terza riga: dopo il secondo BOM\r\nquarta riga\r\n'.encode('utf-8'))
+wb('bom_uniti.md', bom + '# Primo file\r\n\r\nUn paragrafo.\r\n'.encode('utf-8') +
+   bom + '# Secondo file\r\n\r\nAltro paragrafo.\r\n'.encode('utf-8'))
+# Definizioni dei riferimenti: valgono solo fuori da codice, intestazione YAML e paragrafi (n. 12)
+w('md_riferimenti.md', '---\ntitolo: prova\n[yaml]: https://yaml.example\n---\n\n'
+  'Link veri: [vero] e [vero][]. Falsi: [codice], [rientro], [yaml], [para].\n\n'
+  '```\n[codice]: https://codice.example\n```\n\n'
+  '    [rientro]: https://rientro.example\n\n'
+  'Un paragrafo che continua\n[para]: https://para.example\n\n'
+  '[vero]: https://vero.example\n')
+# Blocchi di codice e tabelle larghe: il margine in fondo che resta sopra la vista si disegna (n. 10).
+# Codici di 1, 2 o 3 righe: con sezioni alte uguali la rotellina (3 righe per scatto) ritrovava sempre
+# lo stesso punto della sezione al bordo alto, e il margine non ci cadeva mai
+def md_block(i):
+    code = ''.join(f'codice {i} riga {k}\n' for k in range(1, i % 3 + 2))
+    s = (f'## Sezione {i}\n\nTesto della sezione {i}, qualche parola per riempire la riga.\n\n'
+         f'```\n{code}```\n\n')
+    if i % 5 == 0:
+        s += ('| ' + ' | '.join(f'colonna_lunghissima_{k}_senza_spazi' for k in range(12)) + ' |\n|' + '---|' * 12 + '\n'
+              '| ' + ' | '.join(f'valore_{k}' for k in range(12)) + ' |\n\n')
+    return s
+w('md_blocchi.md', ''.join(md_block(i) for i in range(40)))
+# Stili in linea fatti apposta, prima quadratici (secondi sul thread, n. 13): destinazioni che non si
+# chiudono, titoli tra parentesi aperti, parentesi annidate con una definizione, link dentro "[" aperte
+n = 60000
+w('md_link_aperti.md', '[a](' * n)
+w('md_titoli_aperti.md', '[a](u (' * (n // 2))
+w('md_parentesi.md', '[d]: https://d.example\n\n' + '[' * n + ']' * n)
+w('md_link_dentro.md', '[' * (n // 2) + '[a](b)' * (n // 4))
 print('ok:', root)

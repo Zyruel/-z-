@@ -51,8 +51,9 @@ toglie il filtro", "Cartella vuota · Ctrl+Shift+N per una nuova cartella".
 
 - **Lasciare che Alt da solo entri nella modalità menu di Windows** (`SC_KEYMENU`), il
   comportamento standard delle finestre senza barra dei menu, togliendo solo dal registro il
-  "messaggio lento 0x0105", che è tempo dell'utente. Non scelta da Zyruel il 30/11
-  (`da-sistemare.md`): Alt non passa più a `DefWindowProc`, come F10.
+  "messaggio lento 0x0105", che è tempo dell'utente. Non scelta da Zyruel il 30/11: Alt non passa
+  più a `DefWindowProc`, come F10 (`ARCHITETTURA.md`, "Menu e comandi della shell"; fatto nel
+  prompt 008). Motivo proposto da Claude, da confermare: i tasti dopo Alt arrivano subito a [z]f.
 
 ## Finestre
 

@@ -205,8 +205,9 @@ constexpr int NOTICE_INFO = 2500, NOTICE_ERROR = 4000;
 constexpr int NOTICE_RENEW = NOTICE_INFO / 2; // un avviso che vale finché dura un lavoro ("Estrazione…") si rinnova prima di scadere
 constexpr int LOADING_AFTER = 150; // "caricamento…" solo se la lettura supera questo tempo
 // Anteprima: una lettura che dura più di così (rete) non trattiene la successiva, che parte su
-// un altro thread
-constexpr int PREVIEW_SLOW = 300;
+// un altro thread. Il contenuto di una cartella si legge al massimo per PREVIEW_DIR_READ (sul
+// thread; poi "+" dopo i numeri, come oltre le 5000 voci)
+constexpr int PREVIEW_SLOW = 300, PREVIEW_DIR_READ = 300;
 // Trascinamento dei file
 constexpr int DRAG_SPRING = 500;   // fermi su una scheda: si apre
 constexpr int DRAG_TICK = 16;      // passo del timer durante il trascinamento (scorrimento, disegno)

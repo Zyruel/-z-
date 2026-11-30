@@ -221,7 +221,10 @@ condivise sono in `app.h`.
   il mouse si rileggono dalla sua posizione (`GetCursorPos`), con lo stesso codice di
   `WM_MOUSEMOVE` (`listHoverAt`); così anche bordo, colonna e imbuto del filtro nell'intestazione
   delle colonne (`colHeadHoverAt`), che dopo Esc da un menu o con Ctrl+B e Alt+P resterebbero su
-  una colonna non più sotto il mouse. Se cambiano, il tooltip in arrivo si chiude, perché era della voce
+  una colonna non più sotto il mouse; così la barra laterale (`sideHoverAt`: la voce, il cestino di
+  un preferito, il glifo di una voce non raggiungibile) e il testo dell'anteprima (il quadratino di
+  un nodo, `previewNodeHover`; la tabella del Markdown con la sua barra, `previewTableHover`). Se
+  cambiano, il tooltip in arrivo si chiude, perché era della voce
   di prima. Un tooltip di gruppo aperto si confronta col gruppo che ora sta a quell'indice
   (`tipGroupFollow`, per valore e non per `Listing`, che una ricarica può rifare allo stesso
   indirizzo): un altro gruppo lo chiude, lo stesso con altre voci ne rifà il testo. Non con un tasto del mouse premuto, durante un trascinamento o con un menu o un
@@ -633,7 +636,11 @@ Mostra la voce sotto il cursore e la segue mentre ci si muove con le frecce.
     tabulazioni (ogni `ui::PREVIEW_TAB` spazi) e i caratteri di controllo (uno spazio) li trasforma solo
     `monoAdv` (`text.cpp`), usato da `pvWrap` per andare a capo e da `drawMono` per disegnare.
     Così la copia è uguale al file. Fino alla 1.0.0-beta.9 `pvLines` faceva una seconda copia
-    con le tabulazioni già in spazi.
+    con le tabulazioni già in spazi. Un U+FEFF in mezzo (due file con BOM uniti) resta nel
+    testo e non si vede: GDI lo misura largo 0 e non accende pixel in Cascadia
+    Mono, Consolas, Segoe UI e Segoe UI Semibold (provato il 30/11 con un programma che chiama
+    `GetTextExtentPoint32W` ed `ExtTextOutW` come `glyphRaster`). Nel Markdown una riga che comincia
+    con U+FEFF non è un titolo, come in CommonMark, che toglie solo quello in cima.
   - *Selezione:* due offset in `PvRes::text` (`PV.selAnchor`, `PV.selCaret`). `pvEachRow` è il giro
     delle righe visive da `PV.top`/`PV.topSub` (`pvTopClamp` li tiene dentro le righe: nel disegno
     e all'arrivo dello stesso file riletto, che può essere più corto, prima che il mouse li usi),
@@ -665,7 +672,8 @@ Mostra la voce sotto il cursore e la segue mentre ci si muove con le frecce.
     minimizzato: 262 144 caratteri, senza a capo dove la riga è spezzata a `kPvLineMax`.
 - **Testo formattato** (JSON e JSONC, XML, Markdown, con `A.prevFormat`, opzione "Anteprima formattata";
   aspetto in DESIGN.md). Lo stesso testo, con due vettori in più in `PvRes`, fatti sul thread da
-  un tokenizer dopo `pvText` (la richiesta porta `PvReq::format`): `pvJson` per le estensioni di
+  un tokenizer dopo `pvText`, se intanto la richiesta non è stata superata (la richiesta porta
+  `PvReq::format`): `pvJson` per le estensioni di
   `kJsonExt`, `pvXml` per quelle di `kXmlExt` (le tabelle accanto a `kTextExt`, e anche loro
   testo per `pvTextKind`: decide l'estensione, non il contenuto). I due tokenizer scrivono con
   `PvSynOut` (`mark` per gli intervalli, `lineOf` per la riga di un offset, `done` per ordinare
@@ -699,12 +707,19 @@ Mostra la voce sotto il cursore e la segue mentre ci si muove con le frecce.
     (`pvTextHit`, `pvNodeHit`) e selezione. Il testo comincia a `pvTextX`, dopo la colonna dei
     quadratini se ci sono nodi. Il clic sul quadratino passa prima della selezione
     (`previewTextDown`; in `previewTextDblClk` il secondo clic si ignora, come per i gruppi); l'hover
-    da `previewNodeHover` (`WM_MOUSEMOVE`); il tooltip `TIP_NODE` da `previewNodeTip`, con
-    `PvRes` come proprietario (un altro contenuto non usa l'indice di prima).
+    da `previewNodeHover` (`WM_MOUSEMOVE`, e a ogni frame `hoverFollowList`, così segue il testo che
+    scorre sotto il mouse fermo; F12 scorrendo `json_252k.json` col mouse sui quadratini, 30/11:
+    preparazione del frame 0,16 ms, peggiore 0,24), in dissolvenza con `PV.nodeFade`; il tooltip `TIP_NODE` da
+    `previewNodeTip`, con `PvRes` come proprietario (un altro contenuto non usa l'indice di prima).
     Un risultato dello stesso file (`same` in `onPreviewResult`) riprende i nodi chiusi per riga.
   - *Interruttore:* `previewFormatChanged` rifà la richiesta del file mostrato come una rilettura
     (`pvRequest(true)`: resta dov'era). Durante un caricamento la richiesta che aspetta un thread
     prende l'opzione nuova (`PvReq::format`); quella già sul thread si rifà (`pvRequest(false)`).
+    JSON e XML hanno le stesse righe nei due modi, e `PV.top` vale per tutti e due; il Markdown
+    letto scorre in pixel (`PV.mdY`) e il testo semplice a righe, quindi la posizione passa come il
+    punto del file in cima (`pvTopOffset` → `PV.fmtAt`): all'arrivo `onPreviewResult` lo porta alla
+    riga del testo semplice che lo contiene, o in `PV.mdAt`, che `drawPvMd` ritrova dopo
+    l'impaginazione (la riga impaginata che lo contiene, col suo `s0`).
   - *Misurato* (1.0.0-beta.10, F12, RTX 5070 Ti, 2560×1392, finestra ingrandita, anteprima a
     destra; build di prima e di dopo sugli stessi file finti): exe di prova (MSVC) da 1 242 624 a
     1 260 032 byte (+17 KB, 1,4%); decodifica di un JSON da 10 KB 0,1 ms, da 252 KB (12 279
@@ -743,7 +758,32 @@ Mostra la voce sotto il cursore e la segue mentre ci si muove con le frecce.
     l'altro), indirizzi scritti per intero, e `*` `_` `~` con le regole di CommonMark (chi apre e
     chi chiude, la regola del 3, `bottom` contro i testi pieni di segni, riportato dentro la pila
     quando la pila cala: senza, `_a* b_ *c*` lasciava `*c*` coi segni). I vettori di lavoro si
-    riusano da un paragrafo all'altro.
+    riusano da un paragrafo all'altro. Le colonne del rientro vengono da due regole di CommonMark,
+    `kMdTab` (la tabulazione arriva al multiplo di 4) e `kMdCode` (4 colonne oltre il contenitore
+    sono un codice), in `mdIndent`, che con un limite fa anche `mdSkipCols`.
+  - *Definizioni dei riferimenti:* si raccolgono riga per riga prima dei blocchi (`MdParse::defs`:
+    un riferimento può venire prima), e una riga così può stare in un codice, nell'intestazione
+    YAML o dentro un paragrafo, dove non vale. I blocchi segnano quelle vere (`found`, dove una
+    definizione comincia un paragrafo): sono tra quelle raccolte, quindi se sono tante quante i link
+    sono giusti; se no `pvMd` rilegge il file con quelle vere (i blocchi non dipendono dalle
+    definizioni). Il costo raddoppia solo per i file con una definizione finta.
+  - *Stili in linea e testi fatti apposta:* tre punti erano quadratici, con secondi sul thread
+    (misurati il 30/11 col tokenizer da solo, 120–240 mila caratteri in un paragrafo):
+    un'etichetta (`[testo][]`, `[etichetta]`) si confronta solo fino a `kMdLabelMax` (999)
+    caratteri, come in CommonMark (`[` e `]` annidati con una definizione nel file: oltre 14 s,
+    dopo 3,9 ms); dopo un link le `[` ancora aperte non fanno link, segnate con l'altezza della
+    pila (`linkOff`) invece di rigirarla (`[[[…[a](b)[a](b)…`: 135 ms, dopo 2,0); le destinazioni
+    (`dest`) di un paragrafo guardano in tutto al più `kMdDestScan` (16) caratteri per carattere
+    del paragrafo, poi i link sono testo (`[a](` ripetuto: 9,0 s, dopo 7,0 ms; `[a](u (` ripetuto:
+    1,2 s, dopo 3,9 ms). In un testo vero ogni destinazione si chiude presto: i file di
+    `prove\formattata-prova.py` si leggono come prima, pezzo per pezzo (`--righe` delle due build).
+    Il costo, misurato col tokenizer da solo (mediana di 21 giri, sei giri alternati delle due
+    build): `md_252k.md` da 2,65 a 2,81 ms (+0,16, 6%), sul thread dell'anteprima. Il lavoro in più
+    è poco (qualche confronto per `]` e per link); il resto viene da come il compilatore dispone
+    `inl`: togliendo uno qualsiasi dei cambi il tempo torna quasi quello di prima, e `dest` divisa
+    in due funzioni costava altri 0,1 ms. Tenuto da Zyruel il 30/11 (CLAUDE.md, principio 2);
+    motivo proposto da Claude, da confermare: 0,16 ms su un thread, solo per i Markdown, contro
+    secondi sul thread con i file fatti apposta.
   - *Tabelle (`MD_TABLE`):* una riga con `|` e sotto la riga `| --- |` con le stesse celle
     (`mdTableSep`, che dà l'allineamento di ogni colonna; `mdCells` divide una riga come GitHub:
     `|` ai lati facoltative, `\|` non divide). `tableRow` scrive per ogni colonna un pezzo vuoto
@@ -766,7 +806,10 @@ Mostra la voce sotto il cursore e la segue mentre ci si muove con le frecce.
     tratto di `MdRun` con la x e il carattere), più un `MdBox` per blocco (righe, rientro, alto e
     basso). A capo sulle parole col carattere di ogni pezzo (`MS_SOFT` è uno spazio, `MS_HARD` va a
     capo); si rifà solo quando cambiano contenuto, larghezza o caratteri (`F.fontGen`). Il disegno
-    cerca la prima riga visibile con una ricerca binaria e ritaglia il corpo (`clipBegin`). Lo
+    cerca con due ricerche binarie la prima riga visibile e il primo blocco che finisce sotto il
+    bordo alto (non quello della prima riga: il margine in fondo a un codice, o lo spazio della
+    barra di una tabella, si vede anche con le righe del blocco tutte sopra), parte da lì e
+    ritaglia il corpo (`clipBegin`). Lo
     scorrimento è in pixel (`PV.mdY`, `mdScroll`). I caratteri del Markdown (`FS`, `SF_*` in
     `text.cpp`: Semibold, corsivo, Semibold corsivo, titoli 1 e 2) si creano al primo uso e si
     liberano con `styleReset` quando l'anteprima passa ad altro; nell'atlante ogni glifo è alto
@@ -791,7 +834,10 @@ Mostra la voce sotto il cursore e la segue mentre ci si muove con le frecce.
     cella vuota solo se lo è: `a|b` a destra di "a" prende "a"); `mdCopy` mette `\t` per ogni
     `MS_CELL` tranne il primo di una riga. Due pezzi di codice
     di seguito (il `\` nascosto di `\|`) hanno un fondo solo: in `mdWrap` il secondo riprende il
-    margine del primo.
+    margine del primo. I vettori di lavoro (celle, righe, misure delle colonne: `MdTableWork`) si
+    riusano da una tabella all'altra in `PV.mdTW` e si liberano con l'impaginazione quando
+    l'anteprima passa a un altro contenuto (`pvSetResult`): `static`, terrebbero per sempre la
+    capacità della tabella più grande vista.
   - *Markdown, tabelle che scorrono (prompt 007):* `mdTableLayout` scrive in `MdBox::sxMax`
     quanto la tabella è più larga della parte che si vede (dal rientro al bordo destro del testo;
     0 se ci sta) e in `MdBox::grid` dove finisce la griglia; sotto, `GAP_S` + `EDGE` per la barra.
@@ -808,7 +854,8 @@ Mostra la voce sotto il cursore e la segue mentre ci si muove con le frecce.
     `panelThumb` (`render.cpp`), la stessa del disegno, attraverso `mdBar`. La tabella sotto il
     mouse è `PV.mdHot` (`previewTableHover`, da `WM_MOUSEMOVE` e dopo la rotellina), con la
     dissolvenza `PV.mdBarFade` aggiornata in `drawPreviewBody`; trascinando la selezione è quella
-    della riga sotto il mouse (`mdLineTable`). `WM_MOUSEHWHEEL` e Maiusc+`WM_MOUSEWHEEL` vanno a
+    della riga sotto il mouse (`mdLineTable`, in `pvDragCaret`, anche quando è il testo a scorrere
+    sotto il mouse fermo, da `pvSelTick`). `WM_MOUSEHWHEEL` e Maiusc+`WM_MOUSEWHEEL` vanno a
     `previewHWheel` (frazioni dei touchpad sommate in `PV.hwheelAcc`); la barra si trascina con
     `PV.barDrag` (cattura del mouse, chiusa da `pvSelDragStop` come la selezione); `pvSelTick`
     fa scorrere di lato con `mdSelTickX`, con la velocità del verticale.
@@ -878,8 +925,9 @@ Mostra la voce sotto il cursore e la segue mentre ci si muove con le frecce.
     GDI 68 col `.md` aperto, 64 dopo su un altro file; atlante dei glifi "svuotato 0 volte", una
     lettura che non valeva (vedi la misura del disegno qui sopra, rifatta il 29/11). Stima,
     non misurata: la selezione aggiunge 12 byte per riga visiva (`s0`, `s1`, `brk`).
-- **Cartelle:** il contenuto ordinato come la lista, al massimo `kPvDirMax` (5000) voci o 300 ms
-  di lettura. Il `Listing` letto passa alla **lista dell'anteprima** (`PV.pane`, un `ListPane`),
+- **Cartelle:** il contenuto ordinato come la lista, al massimo `kPvDirMax` (5000) voci o
+  `PREVIEW_DIR_READ` (300 ms, `theme.h`) di lettura. Il `Listing` letto passa alla **lista
+  dell'anteprima** (`PV.pane`, un `ListPane`),
   che è una seconda lista vera (sotto).
 - **La lista dell'anteprima: lo stato scambiato.** Tutto il codice della lista (geometria
   delle voci, disegno, selezione, rettangolo, menu, comandi, trascinamento, rinomina, tastiera)
@@ -1210,8 +1258,13 @@ thread, ognuna rifà la ricerca) si misura a parte con `prove\vai-a-misura.cpp`.
   rispondere a Esc né ai clic (lo chiudeva solo un `WM_CLOSE`). Misurato (29/11, z-f-dev): prima,
   alla prima apertura, menu rimasto a schermo dopo due Esc e nel registro un "messaggio lento
   0x0105" di 4,7 s; dopo, undici aperture e chiusure di fila, un Esc ciascuna, nessun messaggio
-  lento; il menu del testo dell'anteprima si chiude anche lui al primo Esc. Alt da solo entra
-  ancora in quella modalità (`da-sistemare.md`).
+  lento; il menu del testo dell'anteprima si chiude anche lui al primo Esc. Lo stesso per Alt
+  rilasciato da solo (`WM_SYSKEYUP` con `VK_MENU`, scelto da Zyruel il 30/11): nella stessa modalità
+  i tasti dopo non arrivavano a [z]f fino a Esc (nel registro un "messaggio lento 0x0105" lungo
+  quanto la modalità, 8,4 s in una prova del 29/11). Il menu di sistema resta con Alt+Spazio, che
+  passa da `WM_SYSCHAR`, non dal rilascio di Alt; la strada non presa è in `idee.md`. Provato il
+  30/11 in z-f-dev: Alt da solo e poi una lettera, la lettera va nel filtro; Alt+Spazio, Alt+P e
+  Alt+frecce come prima; nessun "messaggio lento 0x0105".
 - Nel registro "menu della shell lento" e "comando della shell lento" oltre `LOG_MENU` (50 ms, sul
   thread); in F12 "comando della shell: preparazione".
 
@@ -1337,7 +1390,9 @@ elementi 3,6 ms sul thread (mandarli nel Cestino 98 ms).
 - **Rinomina nella riga:** una casella di testo vera (`TextField`, la stessa della barra del
   percorso: cursore, selezione, Ctrl+frecce, appunti), con il nome preselezionato senza
   estensione; lo spostamento avviene su un thread
-  (`fsStart`).
+  (`fsStart`). La tastiera resta alla lista che rinomina (`beginRename`, `previewKeysFor`):
+  durante la rinomina il tasto destro, che non apre menu (`onContextMenu`), non la passa al testo
+  o all'anteprima (`WM_RBUTTONDOWN`), così Invio, Esc e Ctrl+A restano della casella.
 
 **Perché così.**
 
