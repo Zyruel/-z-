@@ -72,7 +72,7 @@ static Shortcut kTabs[] = {
     { { K(M_TAB_CLOSE, KC, 'W'), { L"clic centrale sulla scheda", 0 } }, L"Chiude la scheda" },
     { { { L"Ctrl+Tab", 0 }, { L"Ctrl+Shift+Tab", 0 } }, L"Passa alla scheda successiva · precedente" },
     { { { L"Ctrl+1…8", 0 }, { L"Ctrl+9", 0 } }, L"Passa alla scheda n · all'ultima" },
-    { { { L"Clic centrale", M_NEWTAB }, { L"Ctrl+clic su un preferito", 0 } }, L"Apre in una nuova scheda in background" },
+    { { { L"Clic centrale", M_NEWTAB }, { L"Ctrl+clic su un preferito", 0 } }, L"Apre in una nuova scheda in background (un file: la sua cartella, con il file selezionato)" },
     { { { L"Trascina su una scheda", 0 } }, L"Passa a quella scheda dopo un momento" },
 };
 static Shortcut kView[] = {
@@ -99,7 +99,7 @@ static Shortcut kView[] = {
     { { { L"Clic sull'intestazione di un gruppo", 0 } }, L"Chiude o apre il gruppo" },
     { { { L"Trascina il bordo di una colonna", 0 }, { L"doppio clic", 0 } }, L"Cambia la larghezza della colonna · la adatta al contenuto" },
     { { K(M_FAV_TOGGLE, KC, 'D') }, L"Aggiunge o toglie dai preferiti" },
-    { { { L"Trascina tra i preferiti", 0 } }, L"Aggiunge le cartelle ai preferiti" },
+    { { { L"Trascina tra i preferiti", 0 } }, L"Aggiunge le cartelle e i file ai preferiti" },
     { { { L"Trascina un preferito", 0 } }, L"Cambia l'ordine dei preferiti" },
     { { { L"Clic su Preferiti", 0 }, { L"sulla freccia di Questo PC", 0 } }, L"Chiude o riapre i preferiti · le unità" },
     { { { L"Ctrl+/−", M_FONT_STEP } }, L"Cambia la dimensione del testo" },

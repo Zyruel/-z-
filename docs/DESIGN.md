@@ -818,6 +818,22 @@ doppione.
     o con Esc la conferma si annulla;
   - voci con icona e nome; le unità hanno lo spazio libero a destra in `C_DIM` e la barra d'uso
     sotto; un nome che non ci sta perde le lettere prima di " (C:)" (sezione 4);
+  - **file tra i preferiti**: "Aggiungi ai preferiti" anche nel menu di un file della lista (non
+    dentro uno zip né in Questo PC), o trascinandolo tra i preferiti; avvisi al maschile ("Aggiunto
+    ai preferiti", "Tolto dai preferiti"). La voce ha l'icona del file com'è nella lista e il nome
+    del file con l'estensione. Clic: lo apre con la sua app, come il doppio clic nella lista; clic
+    centrale o Ctrl+clic: la cartella che lo contiene in una nuova scheda in background, con il file
+    selezionato (scelta di Zyruel: "nuova scheda" vuol dire la stessa cosa ovunque). Menu: Apri,
+    **Apri percorso file** (la stessa cartella nella scheda attuale, come per un collegamento),
+    Sposta su e giù, Togli dai preferiti (scelta di Zyruel: la cartella del file anche senza il clic
+    centrale; niente "Apri in nuova scheda"). Tooltip:
+    il percorso e "Clic: apri · clic centrale: la sua cartella in nuova scheda". Un file che non c'è
+    più dà l'avviso come una cartella ("Percorso non trovato: …"); su una rete spenta lo dice il
+    glifo, e mentre il clic aspetta la rete al posto del glifo c'è l'anello. Un preferito nascosto
+    (file o cartella) ha l'icona attenuata come nella lista. Uno zip si apre come una cartella (clic, nuova scheda, "Vai
+    a"), ma è un file per l'icona, gli avvisi al maschile (anche con Ctrl+D a zip aperto) e i file
+    trascinati, che non riceve; "Vai a" non elenca i preferiti-file. I file trascinati da uno zip
+    aperto in [z]f (copie temporanee) non si rilasciano tra i preferiti;
   - dopo i preferiti, a `GAP_L`, "Questo PC" (icona della shell) come nodo dell'albero, come
     nella navigazione di Explorer, con le unità sotto rientrate di `SIDE_INDENT`. Ha a destra la
     freccia ˅/› dei titoli (`C_FAINT`, `C_DIM` sotto il mouse): clic sulla freccia, il ramo delle
@@ -1032,7 +1048,9 @@ doppione.
     solo il bordo, attorno a tutta la lista;
   - tra i preferiti, una **linea d'inserimento**: pillola alta `EDGE` in `C_SEL_EDGE`, larga come le
     voci; si inserisce nella fascia `DRAG_GAP` (un quarto) in alto o in basso di una voce, o sul
-    titolo "Preferiti" (in fondo); al centro della voce si rilascia nella cartella;
+    titolo "Preferiti" (in fondo); al centro della voce si rilascia nella cartella (un preferito-file,
+    anche uno zip, non riceve niente); si aggiungono cartelle e file (scelta di Zyruel: come dal
+    menu); le copie temporanee di file trascinati da uno zip non si rilasciano;
   - l'azione si scrive accanto al cursore con le parole di Windows ("Sposta in %1", "Copia in %1",
     "Crea collegamento in %1", "Aggiungi ai preferiti"), sotto l'immagine trascinata di Windows. Se
     la sorgente non la mostra, la scriviamo noi in un pannello come il tooltip;
@@ -1101,7 +1119,7 @@ doppione.
 | doppio clic | apre; una cartella nell'anteprima in una nuova scheda in background |
 | clic sulla destinazione di un collegamento | la cartella che la contiene, con la destinazione selezionata |
 | clic centrale | apre in una nuova scheda in background; su una scheda la chiude |
-| Ctrl+clic | nella lista alterna la selezione; su un preferito apre in nuova scheda |
+| Ctrl+clic | nella lista alterna la selezione; su un preferito apre in nuova scheda (un file: la sua cartella, col file selezionato) |
 | tasto destro | il nostro menu contestuale |
 | Shift+tasto destro | il menu completo della shell (con "Menu completo di Windows": il nostro) |
 | trascina da icona o nome di una voce selezionata | sposta sulla stessa unità, altrimenti copia; Ctrl copia, Shift sposta, Alt collega |

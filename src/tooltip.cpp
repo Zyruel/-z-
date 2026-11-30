@@ -353,7 +353,10 @@ static bool tipBuild() {
         } else {
             offlineRows(T.rows, *it);
             tipRow(L"Percorso", it->path);
-            tipRow(L"", off ? L"Clic: riprova \x00B7 clic centrale: nuova scheda" : L"Clic centrale: nuova scheda");
+            if (favPlain(*it)) // un file: il clic lo apre, la nuova scheda è della sua cartella
+                tipRow(L"", off ? L"Clic: riprova \x00B7 clic centrale: la sua cartella in nuova scheda"
+                                : L"Clic: apri \x00B7 clic centrale: la sua cartella in nuova scheda");
+            else tipRow(L"", off ? L"Clic: riprova \x00B7 clic centrale: nuova scheda" : L"Clic centrale: nuova scheda");
         }
         break;
     }

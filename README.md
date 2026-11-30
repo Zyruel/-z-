@@ -19,7 +19,7 @@ bit (provato su Windows 11).
 - **È veloce:** il contenuto compare circa 70 ms dopo l'avvio, un frame si disegna in meno di un
   millisecondo e, quando non succede niente, non usa CPU. Il disco si legge sempre in background,
   quindi l'interfaccia non si blocca mai.
-- **Schede** e **barra laterale** con i preferiti (si riordinano trascinandoli) e Questo PC, con
+- **Schede** e **barra laterale** con i preferiti, cartelle e file (si riordinano trascinandoli) e Questo PC, con
   le unità e i percorsi di rete; si connettono e disconnettono unità di rete e si aggiungono
   percorsi di rete.
 - **Percorso a segmenti** cliccabili, con le sottocartelle in un menu su ogni "›".
@@ -127,7 +127,7 @@ Le stesse che elencano le opzioni (Ctrl+,), dove si possono anche cercare.
 | Ctrl+W · clic centrale sulla scheda | Chiude la scheda |
 | Ctrl+Tab · Ctrl+Shift+Tab | Passa alla scheda successiva · precedente |
 | Ctrl+1…8 · Ctrl+9 | Passa alla scheda n · all'ultima |
-| Clic centrale · Ctrl+clic su un preferito | Apre in una nuova scheda in background |
+| Clic centrale · Ctrl+clic su un preferito | Apre in una nuova scheda in background (un file: la sua cartella, con il file selezionato) |
 | Trascina su una scheda | Passa a quella scheda dopo un momento |
 
 ### Vista
@@ -154,7 +154,7 @@ Le stesse che elencano le opzioni (Ctrl+,), dove si possono anche cercare.
 | Clic sull'intestazione di un gruppo | Chiude o apre il gruppo |
 | Trascina il bordo di una colonna · doppio clic | Cambia la larghezza della colonna · la adatta al contenuto |
 | Ctrl+D | Aggiunge o toglie dai preferiti |
-| Trascina tra i preferiti | Aggiunge le cartelle ai preferiti |
+| Trascina tra i preferiti | Aggiunge le cartelle e i file ai preferiti |
 | Trascina un preferito | Cambia l'ordine dei preferiti |
 | Clic su Preferiti · sulla freccia di Questo PC | Chiude o riapre i preferiti · le unità |
 | Ctrl+/− | Cambia la dimensione del testo |

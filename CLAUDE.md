@@ -122,6 +122,8 @@ Come si compila e si prova, passo per passo: `/prova` (skill in `.claude/skills/
     con `SideItem::place`;
     la cartella che contiene un percorso: `parentOf` (`app.cpp`);
   - `notice`;
+  - aprire un file con la sua app o un indirizzo con la shell: `shellOpenStart` (`shell.cpp`, su un
+    thread);
   - `drawSpinner` (`render.cpp`), l'anello di punti di un lavoro in corso (almeno un giro):
     l'unica animazione continua, solo dove l'utente guarda (DESIGN.md §5);
   - le barre in fondo, della lista e dell'anteprima: `drawBarBand`, `drawBarCounts`,

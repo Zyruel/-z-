@@ -105,7 +105,7 @@ static void onZipJob(ZipJob* j) {
             // come fuori dagli zip, e la cartella in cui si è non conta per un programma esterno.
             if (zipNameEnd(j->out[0], j->out[0].size())) {
                 if (latest && stillAt(j->tab, j->from)) navigate(j->out[0], 1, L"");
-            } else if (HANDLE h = CreateThread(nullptr, 0, openThread, _wcsdup(j->out[0].c_str()), 0, nullptr)) CloseHandle(h);
+            } else shellOpenStart(j->out[0]);
         } else if (j->err == ZE_CRYPT || j->err == ZE_METHOD) { // lo lasciamo a Windows: Esplora file, sulla voce
             notice(first + L" " + zipWhy(j->err) + L": si apre in Esplora file", true);
             wchar_t win[MAX_PATH];

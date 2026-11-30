@@ -319,7 +319,8 @@ static void gotoBuild() {
     if ((int)GT.dirs.size() > gotolim::CACHE_MAX) { GT.dirs.clear(); GT.dirIdx.clear(); }
     std::unordered_map<std::wstring, int> seen;
     uint64_t now = fileTimeNow();
-    for (const SideItem& f : A.favs) gotoAddItem(seen, f.path, f.label, GB_FAV, -1, false);
+    for (const SideItem& f : A.favs) // "Vai a" va nelle cartelle: un preferito-file no (uno zip sì)
+        if (!favPlain(f)) gotoAddItem(seen, f.path, f.label, GB_FAV, -1, false);
     for (const SideItem& d : A.drives) gotoAddItem(seen, d.path, d.label, GB_DRIVE, -1, d.drive); // percorsi di rete: icona di cartella
     // Schede: la cartella aperta (o in arrivo) di ognuna
     for (int i = 0; i < (int)A.tabs.size(); i++) {
@@ -361,7 +362,7 @@ static void gotoBuild() {
         const Listing* l = i == A.tab ? A.cur : A.tabs[i].cur;
         if (l && !l->path.empty() && !l->isDrives) activate(gotoDirFromListing(l), i == A.tab ? GB_CUR_CHILD : GB_TAB_CHILD);
     }
-    for (const SideItem& f : A.favs) activate(gotoDir(f.path), 0);
+    for (const SideItem& f : A.favs) if (!favPlain(f)) activate(gotoDir(f.path), 0);
     std::sort(ranked.begin(), ranked.end(), [](const std::pair<float, int>& a, const std::pair<float, int>& b) { return a.first > b.first; });
     for (int i = 0; i < (int)ranked.size() && i < gotolim::READ_RECENTS; i++) activate(gotoDir(RC.v[ranked[i].second].path), 0);
     for (const GoActive& a : GT.active) A.gotoCands += (int)GT.dirs[a.dir].names.size();

@@ -1191,8 +1191,56 @@ tolto 2.842 voci su 10.266 in 0,6 ms, con il lock tenuto al massimo 0,17 ms per 
   percorso nuovo è una cartella in più in `Network Shortcuts`.
 - **Proprietà di Questo PC** apre Impostazioni › Sistema › Informazioni (`ms-settings:about`) su
   un thread.
-- **Preferiti** in `%APPDATA%\z-f\preferiti.txt`: una riga per cartella, con il nome mostrato dopo
-  un tab (facoltativo, modificabile a mano).
+- **Preferiti** in `%APPDATA%\z-f\preferiti.txt`: una riga per preferito, con il nome mostrato dopo
+  un tab (facoltativo, modificabile a mano) e, per un file, un altro tab e `file`
+  (`percorso\t\tfile` se il nome è quello del file). Una riga senza il terzo campo è una cartella,
+  così i file di prima si leggono come prima.
+- **File tra i preferiti** (`SideItem::file`): che è un file lo dice `preferiti.txt`, così il primo
+  frame ha l'icona giusta senza il disco; `sideThread` (voci locali) e `sideSlowThread` (rete e
+  ottiche) lo correggono con `GetFileAttributesW`, che il secondo faceva già e il primo fa ora per
+  ogni preferito locale, e il file si risalva se cambia (una riga scritta a mano, un file diventato
+  cartella). Gli attributi letti restano in `SideItem::attr` (non si salvano) per l'icona. Uno zip è
+  un file già dal nome (`readFavFile`, `favToggle`: anche Ctrl+D con lo zip aperto), perché
+  `sideSlowStart` non tocca gli zip e su una rete nessuno lo correggerebbe. Un file tiene il suo
+  nome: quello della shell perderebbe l'estensione secondo Explorer. `favPlain` distingue i file
+  che si aprono con la loro app da uno zip, che si apre come una cartella (anche in una nuova scheda
+  e in "Vai a"), guardando solo il nome. `sideOpen` è l'apertura di ogni voce della barra (clic, menu, clic centrale,
+  Ctrl+clic): la cartella del file in una nuova scheda con `linkReveal`; il file con
+  `favOpenThread`, che prima ne legge gli attributi e poi chiama la shell (`shellOpenNow`, la
+  stessa chiamata del doppio clic), e consegna l'esito (`WM_APP_FAVOPEN`): un errore va a
+  `listErrNotice` come per una cartella (il glifo della voce se la rete non risponde, altrimenti
+  l'avviso, per esempio "Percorso non trovato"); un file dentro uno zip (solo da una riga scritta a
+  mano) non c'è sul disco e finisce lì, senza la shell; riuscito toglie il glifo (`sideNetResult`);
+  se intanto è diventato una cartella la corregge e la apre, se la scheda è ancora dov'era
+  (`hereNow`/`stillAt`). Un secondo clic sullo stesso file mentre il primo aspetta non lo riapre
+  (`g_favPending`, un'apertura per file); "Ricollega…" riuscito lo riapre comunque, e l'esito
+  dell'apertura di prima, ormai vecchio, si scarta (`FavOpen::gen`). Se la shell non lo apre lo dice
+  Windows; il codice va solo in F12.
+  Mentre aspetta (una rete spenta: 20–45 s) una voce col glifo mostra l'anello, almeno un giro
+  (`favOpening`); una voce senza glifo (la rete appena caduta) no: dopo l'attesa prende il glifo.
+  F12: "preferito-file aperto (thread)", dal clic all'esito, col codice se non si è aperto.
+  L'icona è quella che il file ha nella lista (`iconForFile`, con `iconReal` e `iconExt` divise
+  da `iconFor`): un tipo con l'icona per file (.exe, .lnk) aspetta gli attributi senza icona, così
+  un file solo online non si legge (`onlineOnly`) e non si vede l'icona del tipo cambiare in quella
+  vera; un file che i thread non trovano (`SideItem::attr` = `INVALID_FILE_ATTRIBUTES`) o su una
+  voce non raggiungibile ha l'icona del tipo (la shell aspetterebbe la rete); un preferito nascosto,
+  file o cartella, ha `C_ICON_HIDDEN`. Limiti noti: una versione di [z]f di prima legge una riga
+  `percorso\t\tfile` come una cartella col nome "→file" (tornare indietro non è previsto); una
+  cartella vera chiamata `x.zip` tra i preferiti è segnata file dal nome e corretta da `sideThread`
+  a ogni avvio (si risalva), su una rete mai (`sideSlowStart` non tocca gli zip). Un file non riceve file trascinati; "Vai a" non elenca i preferiti-file;
+  "Ricollega…" su un preferito-file lo apre con la sua app (`NetJob::openFile`). Dal menu della
+  lista si aggiunge un file solo fuori da uno zip (dentro andrebbe estratto per aprirsi) e non in
+  Questo PC (`selectedFav`); trascinati sui preferiti si aggiungono file e cartelle che ci sono sul
+  disco; le copie temporanee estratte da uno zip per il trascinamento (`zipTempRoot`) si rifiutano
+  già mentre si trascina (`DD.srcZipTemp`, calcolato una volta). `shellOpenStart` (`shell.cpp`)
+  avvia il thread che apre un percorso o un indirizzo con la shell (`shellOpenNow`): il doppio clic,
+  un file estratto da uno zip, la pagina dell'aggiornamento, le Proprietà di Questo PC; il
+  preferito-file ha il suo thread perché prima guarda il file e consegna l'esito.
+  Misurato (30/11, `prove\avvio.bat`, 20 avvii per build alternati con quella di prima): mediana di
+  "prova avvio: contenuto" 39,3 e 37,6 ms contro 40,0 e 35,2 ms, cioè rumore. Il primo frame non ha
+  codice nuovo oltre al terzo campo letto da `readFavFile`. Il `GetFileAttributesW` in più per
+  preferito locale in `sideThread` (F12, "barra laterale: voci locali") non è misurato: a schermo
+  non si è potuto provare (`prove\da-verificare.md`).
 - F12 mostra i due tempi ("barra laterale: voci locali", "rete e ottiche" con il numero di voci).
 - **Nome di un'unità troncato:** `drawTextKeepTail` (`text.cpp`) mette "…" prima di " (C:)", che
   resta: due misure del testo in più, solo per le voci che non ci stanno.
@@ -1377,8 +1425,8 @@ elementi 3,6 ms sul thread (mandarli nel Cestino 98 ms).
 **Come funziona** (`drag.cpp`; aspetto in `DESIGN.md`, "Trascinamento dei file").
 
 - **Destinazioni:** una cartella della lista, lo spazio vuoto (la cartella aperta), un preferito o
-  un'unità, un segmento del percorso, una scheda (fermi `DRAG_SPRING`, la scheda si apre); tra i
-  preferiti le cartelle si aggiungono ai preferiti. Stessa unità sposta, altra unità copia; Ctrl
+  un'unità (non un preferito-file), un segmento del percorso, una scheda (fermi `DRAG_SPRING`, la
+  scheda si apre); tra i preferiti le cartelle e i file si aggiungono ai preferiti. Stessa unità sposta, altra unità copia; Ctrl
   copia, Shift sposta, Alt crea un collegamento; col tasto destro, al rilascio, il nostro menu.
 - **Mentre il mouse si muove** l'effetto si decide senza disco né shell; il controllo "dentro sé
   stessa" si rifà solo quando cambia la destinazione. Durante il trascinamento il mouse non manda

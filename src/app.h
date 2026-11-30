@@ -7,8 +7,9 @@ enum MenuId { M_OPEN = 1, M_OPENWITH, M_CUT, M_COPY, M_PASTE, M_COPYPATH, M_RENA
               M_NEWFOLDER, M_REFRESH, M_TERMINAL,
               M_NEWTAB,      // cartella selezionata, o voce della barra laterale, in una nuova scheda
               M_FAV_TOGGLE,  // cartella corrente nei preferiti (Ctrl+D)
-              M_FAV_SEL,     // cartella selezionata nei preferiti
+              M_FAV_SEL,     // cartella o file selezionato nei preferiti
               M_SIDE_OPEN, M_SIDE_UP, M_SIDE_DOWN, M_SIDE_REMOVE, M_SIDE_PROPS,
+              M_SIDE_REVEAL, // preferito-file: la cartella che lo contiene, con il file selezionato
               M_TAB_NEW, M_TAB_CLOSE, M_TAB_OTHERS, M_OPTIONS, M_NEW_WINDOW,
               M_DROP_COPY, M_DROP_MOVE, M_DROP_LINK, M_DROP_CANCEL, // trascinamento col tasto destro
               M_GOTO,        // "Vai a" (goto.cpp)
@@ -68,6 +69,12 @@ struct SideItem {
     std::wstring unc;             // unità o percorso di rete: \\server\condivisione
     bool drive = false;
     bool place = false;           // percorso di rete di Windows (netPlacesRead): path è dove porta
+    // Preferito che è un file (uno zip compreso): scritto in preferiti.txt quando si aggiunge, così il
+    // primo frame lo sa senza il disco; i thread della barra lo correggono con gli attributi che leggono
+    bool file = false;
+    // Preferito: attributi letti dai thread della barra, per l'icona (0: non ancora;
+    // INVALID_FILE_ATTRIBUTES: letti, e il file non c'è)
+    DWORD attr = 0;
     DWORD offErr = 0;             // di rete e non raggiungibile: l'errore dell'ultima lettura (sideOff)
     // Quando si è saputo offErr (nowMs): una lettura delle voci lente partita prima di una navigazione
     // non lo cambia più (sideOffSet, offCopy)
@@ -326,6 +333,9 @@ struct App {
     // F12: ultimo "Ricollega…", dal clic all'arrivo dell'esito e l'esito stesso (UI), col codice di Windows
     double netReconnectMs = -1, netDoneMs = 0;
     DWORD netReconnectErr = 0;
+    // F12: ultimo preferito-file aperto, sul thread dal clic all'esito (attributi e shell), e il codice
+    double favOpenMs = -1;
+    DWORD favOpenErr = 0;
     bool favsReady = false;          // preferiti letti dal file (o creati al primo avvio)
     bool sideFastDone = false;        // prima lettura veloce (file e lettere delle unità) arrivata
     bool sideStarted = false;         // il thread della barra parte solo dopo il primo frame
@@ -581,7 +591,7 @@ static bool shellMenuBusy();                      // shell.cpp: un menu completo
 static void gpuLost(HRESULT why);                 // hybrid.cpp: Present dice che il device non c'è più
 static void undoLoaded(const std::vector<std::wstring>& lines); // fileops.cpp: annulla.txt letto all'avvio
 static void undoCounts(int& undo, int& redo);     // fileops.cpp: lunghezza della cronologia (F12)
-static DWORD WINAPI openThread(void* p);          // shell.cpp
+static void shellOpenStart(const std::wstring& path); // shell.cpp
 static uint64_t zipJobStart(int kind, std::vector<uint32_t> items); // zipout.cpp: estrae le voci (ZJ_OPEN, ZJ_COPY, ZJ_DRAG)
 static void dirSizeQueueCurrent();                // dirsize.cpp: colonna Dimensione della cartella aperta
 static void dirSizeForget(const std::wstring& path); // dirsize.cpp: totale non più valido (e quelli sopra)

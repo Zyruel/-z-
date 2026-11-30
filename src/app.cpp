@@ -731,7 +731,8 @@ static bool netDown(DWORD e) {
 // entrare. "Accesso negato" no: può riguardare una cartella sola.
 static bool netBlocked(DWORD e) { return netDown(e) || e == ERROR_LOGON_FAILURE; }
 
-static const wchar_t* errText(DWORD e) {
+// file: l'errore è di un file (un preferito-file), non di una cartella
+static const wchar_t* errText(DWORD e, bool file = false) {
     // 67 è anche una condivisione scritta male su un server acceso: il suo testo, ma resta in netDown
     // (la voce prende il glifo come per una condivisione sparita)
     if (e != ERROR_BAD_NETPATH && e != ERROR_BAD_NET_NAME && netDown(e)) return L"Rete non raggiungibile";
@@ -746,16 +747,17 @@ static const wchar_t* errText(DWORD e) {
     case ERROR_BAD_NET_NAME:     return L"Condivisione non trovata";
     case ERROR_INVALID_NAME:     return L"Nome non valido";
     case ERROR_BAD_FORMAT:       return L"Archivio zip non valido o non supportato";
-    default:                     return L"Impossibile aprire la cartella";
+    default:                     return file ? L"Impossibile aprire il file" : L"Impossibile aprire la cartella";
     }
 }
 
 // La cartella p non si legge (err). Un'unità o un percorso di rete scollegato lo dice la sua voce
 // nella barra laterale (glifo e tooltip): l'avviso serve solo se nessuna voce visibile lo mostra
-static void listErrNotice(const std::wstring& p, DWORD err) {
+// file: p è un file (un preferito-file che non si apre), per il testo
+static void listErrNotice(const std::wstring& p, DWORD err, bool file = false) {
     if (sideNetResult(p, err)) return;
     wchar_t buf[512];
-    _snwprintf(buf, 511, L"%s: %s (codice %lu)", errText(err), p.c_str(), (unsigned long)err);
+    _snwprintf(buf, 511, L"%s: %s (codice %lu)", errText(err, file), p.c_str(), (unsigned long)err);
     buf[511] = 0;
     A.noticeKeep = false; // questo errore sostituisce l'avviso che doveva restare
     notice(buf, false);
@@ -1038,8 +1040,7 @@ static void openSelected() {
     } else if (zipNameEnd(full, full.size())) { // uno zip si apre come una cartella
         navigate(full, 1, L"");
     } else {
-        HANDLE h = CreateThread(nullptr, 0, openThread, _wcsdup(full.c_str()), 0, nullptr);
-        if (h) CloseHandle(h);
+        shellOpenStart(full);
     }
 }
 

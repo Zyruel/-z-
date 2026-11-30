@@ -454,6 +454,9 @@ static LRESULT CALLBACK wndProcImpl(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     case WM_APP_FAVDROP:
         onFavDrop((FavDrop*)lp);
         return 0;
+    case WM_APP_FAVOPEN:
+        onFavOpen((FavOpen*)lp);
+        return 0;
     case WM_APP_GOTO:
         onGotoDir((GoDirRes*)lp);
         return 0;
@@ -771,10 +774,7 @@ static LRESULT CALLBACK wndProcImpl(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         if (x < A.sideW) { // barra laterale
             int si = sideHit(x, y);
             if (si == -2 || si == -3) sideToggleSection(si);
-            else if (const SideItem* it = sideItem(si)) {
-                if (wp & MK_CONTROL) tabNew(it->path, false);
-                else navigate(it->path, 1, L"");
-            }
+            else if (const SideItem* it = sideItem(si)) sideOpen(SideItem(*it), (wp & MK_CONTROL) != 0); // unità, percorsi di rete, Questo PC
             return 0;
         }
         // Le voci dell'anteprima di una cartella si usano come quelle della lista: lo stesso codice qui
@@ -850,7 +850,7 @@ static LRESULT CALLBACK wndProcImpl(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         int t = tabHit(x, y, &closeHit, &plusHit);
         if (t >= 0) { tabClose(t); return 0; }
         if (crumbMiddle(x, y)) return 0;
-        if (const SideItem* it = sideItem(sideHit(x, y))) { tabNew(it->path, false); return 0; }
+        if (const SideItem* it = sideItem(sideHit(x, y))) { sideOpen(SideItem(*it), true); return 0; }
         if (int lh = linkHit(x, y); lh >= 0) { linkOpen(lh, true); return 0; } // destinazione di un collegamento
         PaneScope ps(pvPaneAt(x, y)); // una cartella dell'anteprima: anche lei in una nuova scheda
         int r = itemAt(x, y);

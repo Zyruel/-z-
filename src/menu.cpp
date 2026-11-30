@@ -52,6 +52,18 @@ static std::wstring selectedFolder() {
     return joinPath(A.cur->path, A.cur->name(A.cur->e[sel[0]]));
 }
 
+// Ciò che va tra i preferiti dalla selezione (singola): una cartella o un file, "" altrimenti. Non un
+// file dentro uno zip, che per aprirsi va estratto, né un'unità di Questo PC
+static std::wstring selectedFav(bool& file) {
+    file = false;
+    std::wstring f = selectedFolder();
+    if (!f.empty() || !A.cur || A.cur->zipLen || A.cur->isDrives) return f;
+    std::vector<uint32_t> sel = selectedEntries();
+    if (sel.size() != 1) return L"";
+    file = true;
+    return joinPath(A.cur->path, A.cur->name(A.cur->e[sel[0]]));
+}
+
 static void menuPlace(float cx, float cy, bool fromKeyboard, double t0);
 
 // Menu di una voce della barra laterale (i = indice di sideHit) o di una scheda
@@ -65,7 +77,10 @@ static void menuOpenSide(float cx, float cy, int i) {
     if (!it) return;
     m.side = *it;
     menuAdd(L"Apri", M_SIDE_OPEN);
-    menuAdd(L"Apri in nuova scheda", M_NEWTAB);
+    // Un preferito-file non va in una scheda: la sua cartella sì, come "Apri percorso file" di un
+    // collegamento nella lista (scelta di Zyruel)
+    if (favPlain(*it)) menuAdd(L"Apri percorso file", M_SIDE_REVEAL);
+    else menuAdd(L"Apri in nuova scheda", M_NEWTAB);
     menuSep();
     std::wstring remote, local;
     if (sideOff(*it) && sideNetTarget(*it, remote, local)) menuAdd(L"Ricollega\x2026", M_NET_RECONNECT, !g_netBusy);
@@ -338,11 +353,10 @@ static void menuOpen(float cx, float cy, POINT screenPt, bool background, bool f
         menuAdd(L"Apri", M_OPEN);
         if (file && !drives && !zip) menuAdd(L"Apri con…", M_OPENWITH);
         if (file && linkOf(A.cur, sel[0])) menuAdd(L"Apri percorso file", M_LINK_OPEN); // come Explorer
-        std::wstring folder = selectedFolder();
-        if (!folder.empty()) {
-            menuAdd(L"Apri in nuova scheda", M_NEWTAB);
-            menuAdd(favIndex(folder) >= 0 ? L"Togli dai preferiti" : L"Aggiungi ai preferiti", M_FAV_SEL);
-        }
+        if (!selectedFolder().empty()) menuAdd(L"Apri in nuova scheda", M_NEWTAB);
+        bool favFile;
+        std::wstring fav = selectedFav(favFile);
+        if (!fav.empty()) menuAdd(favIndex(fav) >= 0 ? L"Togli dai preferiti" : L"Aggiungi ai preferiti", M_FAV_SEL);
         menuSep();
         if (!drives) {
             menuAdd(L"Taglia", M_CUT, !zip);
@@ -521,8 +535,10 @@ static void menuRun(int id, const CmdCtx& c) {
     switch (id) {
     case M_GROUP_MENU: menuOpenGroup(A.menu.x, A.menu.y); break; // il menu delle colonne si è appena chiuso: al suo posto
     case M_NEWTAB: {
-        std::wstring f = kind == MENU_SIDE ? sidePath : selectedFolder();
-        if (!f.empty() || (kind == MENU_SIDE && si)) tabNew(f, false); // "" dalla barra laterale: Questo PC
+        // Dalla barra come il clic centrale (sideOpen): se la voce, riletta a menu aperto, si è
+        // scoperta un file, va in una nuova scheda la sua cartella; "" è Questo PC
+        if (kind == MENU_SIDE) { if (si) sideOpen(SideItem(*si), true); }
+        else if (std::wstring f = selectedFolder(); !f.empty()) tabNew(f, false);
         break;
     }
     case M_NET_CONNECT: netStart(NET_CONNECT, L""); break;
@@ -537,8 +553,14 @@ static void menuRun(int id, const CmdCtx& c) {
         break;
     }
     case M_FAV_TOGGLE: if (A.cur) favToggle(A.cur->path); break;
-    case M_FAV_SEL:    favToggle(selectedFolder()); break;
-    case M_SIDE_OPEN:   if (si) navigate(sidePath, 1, L""); break;
+    case M_FAV_SEL: {
+        bool file;
+        std::wstring p = selectedFav(file);
+        favToggle(p, file);
+        break;
+    }
+    case M_SIDE_OPEN:   if (si) sideOpen(*si, false); break;
+    case M_SIDE_REVEAL: if (si) linkReveal(sidePath, false); break;
     case M_SIDE_UP:     favMove(target, -1); break;
     case M_SIDE_DOWN:   favMove(target, 1); break;
     case M_SIDE_REMOVE: if (si && !si->drive) favToggle(sidePath); break;

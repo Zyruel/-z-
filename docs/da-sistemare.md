@@ -5,6 +5,18 @@ quel codice, o tutti insieme in un momento tranquillo. Quando una voce è fatta 
 (la storia resta in git). Le idee nuove sono in `idee.md`, le prove a mano in
 `prove\da-verificare.md`, i debiti tecnici più grandi in `CLAUDE.md`.
 
+- [ ] **Uno script per la prova di `preferiti.txt` senza schermo** (dal prompt 012, fatta a mano tre
+  volte): scrivere in `%APPDATA%\z-f-dev\preferiti.txt` righe vecchie e nuove su una cartella di
+  prova (file, zip, cartella segnata `file` per sbaglio, nome dato a mano), avviare z-f-dev,
+  rileggere il file riscritto, chiudere per PID e rimettere il file di prima. Proposta:
+  `prove\preferiti-formato.sh`, con il confronto col risultato atteso.
+
+- [ ] **Il clic su un preferito-file con la rete appena caduta non mostra niente per 20–45 s**
+  (`sidebar.cpp`, `favOpening`; dal controllo del prompt 012, dubbio). L'anello c'è solo se la voce
+  ha già il glifo; senza, il glifo arriva dopo l'attesa, in silenzio. Proposta: l'anello nella
+  colonna del glifo anche senza glifo quando `slowPath`, o "caricamento…" dopo `LOADING_AFTER` come
+  per una cartella.
+
 - [ ] **Copia "nome (2)", Nuova cartella e Annulla rileggono la cartella due volte in locale**
   (`fileops.cpp`, `onFileJob` e `onFsDone`; dal controllo del prompt 011, dubbio). Chiedono una
   rilettura per mettere il cursore sulla voce, che si somma a quella dell'osservatore, spesso già

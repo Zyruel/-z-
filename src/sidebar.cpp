@@ -10,9 +10,11 @@
 // il file dei preferiti e le lettere delle unità: decimi di millisecondo, così il primo frame
 // mostra già la barra completa. Il thread UI non tocca il disco nemmeno qui.
 //
-// I preferiti si salvano in %APPDATA%\z-f\preferiti.txt, una riga per cartella (UTF-8):
-// il percorso, poi facoltativi un tab e il nome mostrato (così all'avvio non serve la shell).
-// Si può modificare a mano.
+// I preferiti si salvano in %APPDATA%\z-f\preferiti.txt, una riga per preferito (UTF-8):
+// il percorso, poi facoltativi un tab e il nome mostrato (così all'avvio non serve la shell), poi
+// un tab e "file" se è un file (anche col nome vuoto: "percorso\t\tfile"). Una riga senza il terzo
+// campo è una cartella, come nei file scritti prima che i file potessero esserci: se invece è un
+// file lo dice il thread della barra, che ne legge gli attributi. Si può modificare a mano.
 
 struct SideLoad {
     HWND hwnd;
@@ -60,8 +62,15 @@ static bool readFavFile(std::vector<SideItem>& out) {
         SideItem it;
         size_t tab = w.find(L'\t');
         it.path = w.substr(0, tab);
-        if (tab != std::wstring::npos) it.label = w.substr(tab + 1);
+        if (tab != std::wstring::npos) {
+            size_t tab2 = w.find(L'\t', tab + 1);
+            it.label = w.substr(tab + 1, tab2 == std::wstring::npos ? std::wstring::npos : tab2 - tab - 1);
+            it.file = tab2 != std::wstring::npos && w.compare(tab2 + 1, std::wstring::npos, L"file") == 0;
+        }
         if (it.label.empty()) it.label = folderTitle(it.path);
+        // Uno zip è un file già dal nome: i preferiti di prima non lo dicono, e su una rete o un'unità
+        // ottica nessun thread lo correggerebbe (sideSlowStart non tocca gli zip)
+        if (zipNameEnd(it.path, it.path.size())) it.file = true;
         if (!it.path.empty()) out.push_back(std::move(it));
     }
     return true;
@@ -208,7 +217,15 @@ static DWORD WINAPI sideThread(void* p) {
         }
     }
     for (SideItem& it : L->favs) {
-        std::wstring n = slowDriveType(pathDriveType(it.path, L->drives)) ? L"" : favShellName(it.path);
+        bool slow = slowDriveType(pathDriveType(it.path, L->drives));
+        // File o cartella: preferiti.txt lo dice già, ma una riga scritta a mano o prima dei file no
+        if (!slow) {
+            DWORD a = GetFileAttributesW(longPath(it.path).c_str());
+            if (a != INVALID_FILE_ATTRIBUTES) it.file = !(a & FILE_ATTRIBUTE_DIRECTORY);
+            it.attr = a; // anche INVALID_FILE_ATTRIBUTES: letto, e non c'è (l'icona non aspetta più)
+        }
+        // Un file tiene il suo nome: quello della shell perderebbe l'estensione secondo Explorer
+        std::wstring n = slow || it.file ? L"" : favShellName(it.path);
         if (!n.empty()) it.label = n;
         else if (it.label.empty()) it.label = folderTitle(it.path);
     }
@@ -237,7 +254,7 @@ static DWORD WINAPI sideThread(void* p) {
 
 struct SlowItem {
     SideItem it;
-    bool fav = false;  // preferito: se ne cerca solo il nome
+    bool fav = false;  // preferito: se ne cercano solo il nome e se è un file
     bool done = false; // fine del giro: n voci in ms
     int n = 0;
     double ms = 0;
@@ -273,11 +290,13 @@ static DWORD WINAPI sideSlowThread(void* p) {
             // aspetterebbe lo stesso
             it.offErr = 0;
             for (const SideItem& d : down) if (sideHolds(d, it.path)) { it.offErr = d.offErr; break; }
-            if (!it.offErr && GetFileAttributesW(it.path.c_str()) == INVALID_FILE_ATTRIBUTES) {
-                DWORD e = GetLastError();
-                if (netBlocked(e)) it.offErr = e;
+            if (!it.offErr) {
+                DWORD a = GetFileAttributesW(longPath(it.path).c_str());
+                if (a != INVALID_FILE_ATTRIBUTES) { it.file = !(a & FILE_ATTRIBUTE_DIRECTORY); it.attr = a; } // come sideThread
+                else if (DWORD e = GetLastError(); netBlocked(e)) it.offErr = e;
+                else it.attr = a; // non c'è: letto
             }
-            std::wstring name = it.offErr ? L"" : favShellName(it.path);
+            std::wstring name = it.offErr || it.file ? L"" : favShellName(it.path);
             if (!name.empty()) it.label = name;
         } else if (it.place) {
             volumeRead(it, it.path.back() == L'\\' ? it.path : it.path + L'\\'); // GetDiskFreeSpaceExW vuole la barra finale
@@ -346,9 +365,9 @@ static bool slowCopy(SideItem& to, const SideItem& from) {
 }
 
 // Una voce lenta letta: nelle voci attuali con lo stesso percorso e tipo (la barra può essere
-// cambiata intanto); dei preferiti solo il nome, come in onSideLoaded
+// cambiata intanto); dei preferiti solo il nome e se è un file, come in onSideLoaded
 static void onSideSlow(SlowItem* r) {
-    static bool favChanged = false; // preferiti rinominati in questo giro: si salvano una volta, alla fine
+    static bool favChanged = false; // preferiti rinominati (o file diventati cartelle) in questo giro: si salvano una volta, alla fine
     if (r->done) {
         A.sideSlowMs = r->ms;
         A.sideSlowN = r->n;
@@ -358,6 +377,8 @@ static void onSideSlow(SlowItem* r) {
         for (SideItem& f : A.favs)
             if (samePath(f.path, r->it.path)) {
                 if (f.label != r->it.label) { f.label = r->it.label; favChanged = true; }
+                if (f.file != r->it.file) { f.file = r->it.file; favChanged = true; }
+                if (r->it.attr) f.attr = r->it.attr;
                 offCopy(f, r->it);
                 break;
             }
@@ -423,13 +444,15 @@ static void onSideLoaded(SideLoad* L) {
         changed = true;
     } else {
         // Nel frattempo i preferiti possono essere stati riordinati o modificati: dal risultato
-        // si prendono solo i nomi, abbinati per percorso. Non quelli su unità lente, che il thread
+        // si prendono solo nomi, file o cartella e attributi, abbinati per percorso. Non quelli su unità lente, che il thread
         // non ha toccato: il nome arrivato intanto da sideSlowThread tornerebbe quello di prima.
         for (SideItem& f : A.favs)
             for (const SideItem& r : L->favs)
                 if (samePath(f.path, r.path)) {
                     if (slowDriveType(pathDriveType(r.path, L->drives))) break;
                     if (f.label != r.label) { f.label = r.label; changed = true; }
+                    if (f.file != r.file) { f.file = r.file; changed = true; }
+                    if (r.attr) f.attr = r.attr;
                     break;
                 }
     }
@@ -459,7 +482,9 @@ static void favSave() {
     std::string data;
     for (const SideItem& f : A.favs) {
         data += toUtf8(f.path);
-        if (f.label != folderTitle(f.path)) data += "\t" + toUtf8(f.label); // il nome serve solo se diverso
+        bool named = f.label != folderTitle(f.path); // il nome serve solo se diverso
+        if (named || f.file) data += "\t" + (named ? toUtf8(f.label) : std::string());
+        if (f.file) data += "\tfile";
         data += "\r\n";
     }
     saveDataAsync(L"preferiti.txt", std::move(data));
@@ -477,9 +502,115 @@ static int favIndex(const std::wstring& path) {
     return -1;
 }
 
-// Mette la cartella tra i preferiti alla posizione at; se c'è già, la sposta lì.
+// Preferito che si apre con la sua app: un file che non è uno zip (uno zip si apre come una cartella,
+// e come una cartella va in una nuova scheda e in "Vai a"). Solo il nome, sul thread UI. Un file
+// dentro uno zip (solo da una riga scritta a mano) resta un file: favOpenThread non lo trova sul
+// disco e lo dice, senza arrivare alla shell (zipfldr)
+static bool favPlain(const SideItem& it) {
+    return it.file && !zipNameEnd(it.path, it.path.size());
+}
+
+// --- aprire un preferito-file ----------------------------------------------------------------
+// Su un thread: prima un'occhiata al file, poi la shell. Il file può essere sparito (rinominato da
+// fuori) o su una rete spenta, che fa aspettare 20–45 s: l'esito torna alla finestra e lo dice come
+// per una cartella (listErrNotice: il glifo della voce, o l'avviso). Mentre aspetta, una voce che ha
+// già il glifo mostra al suo posto l'anello (almeno un giro, come "Ricollega…").
+struct FavOpen {
+    HWND hwnd; std::wstring path;
+    uint64_t gen = 0;          // superata da un'apertura dello stesso file chiesta dopo (Ricollega…)
+    DWORD err = 0;             // il file non si legge (sparito, rete)
+    DWORD shellErr = 0;        // la shell non l'ha aperto: solo F12 (Windows lo dice da sé; annullato non è un errore)
+    bool dir = false;          // intanto è diventato una cartella: si apre come tale
+    uint32_t tab = 0;          // scheda e cartella al clic (hereNow): la cartella si apre solo se si è
+    std::wstring from;         // ancora lì
+    double t0 = 0, ms = 0;     // F12: dal clic all'esito, sul thread (attesa della rete e della shell)
+};
+// Aperture in corso, una per file: un altro clic sullo stesso file mentre aspetta non lo riapre una
+// seconda volta. L'anello dopo l'esito (almeno un giro) vale per l'ultimo, fino a g_favOpenEnd
+struct FavPending { std::wstring path; uint64_t gen; };
+static std::vector<FavPending> g_favPending;
+static uint64_t g_favOpenGen = 0;
+static std::wstring g_favOpening;
+static double g_favOpenAt = 0, g_favOpenEnd = 0;
+
+static DWORD WINAPI favOpenThread(void* p) {
+    FavOpen* o = (FavOpen*)p;
+    sideNoDiskBox();
+    DWORD a = GetFileAttributesW(longPath(o->path).c_str());
+    if (a == INVALID_FILE_ATTRIBUTES) o->err = GetLastError();
+    else if (a & FILE_ATTRIBUTE_DIRECTORY) o->dir = true;
+    else o->shellErr = shellOpenNow(o->path.c_str());
+    o->ms = nowMs() - o->t0;
+    if (!PostMessageW(o->hwnd, WM_APP_FAVOPEN, 0, (LPARAM)o)) delete o;
+    return 0;
+}
+
+// again: chiesta di nuovo da un esito (Ricollega… riuscito): parte anche se un clic sullo stesso file
+// aspetta ancora la rete, e il suo esito, ormai vecchio, si scarta
+static void favOpenStart(const std::wstring& path, bool again = false) {
+    for (const FavPending& f : g_favPending)
+        if (samePath(f.path, path) && !again) return; // già in corso: un'apertura sola
+    FavOpen* o = new FavOpen{ A.hwnd, path, ++g_favOpenGen };
+    o->t0 = nowMs();
+    hereNow(o->tab, o->from);
+    HANDLE h = CreateThread(nullptr, 0, favOpenThread, o, 0, nullptr);
+    if (!h) { delete o; notice(L"Impossibile aprire " + path, false); return; }
+    CloseHandle(h);
+    g_favPending.push_back({ path, o->gen });
+    g_favOpening = path;
+    g_favOpenAt = nowMs();
+    g_favOpenEnd = 0;
+    A.dirty = true;
+}
+
+// La voce si sta aprendo: al posto del glifo l'anello
+static bool favOpening(const SideItem& it) {
+    if (it.drive || it.place) return false;
+    for (const FavPending& f : g_favPending) if (samePath(f.path, it.path)) return true;
+    return nowMs() < g_favOpenEnd && samePath(it.path, g_favOpening);
+}
+
+static void onFavOpen(FavOpen* o) {
+    // Superata: una più recente sullo stesso file è partita dopo (e dirà lei)
+    bool stale = false;
+    for (size_t i = 0; i < g_favPending.size(); i++) {
+        if (!samePath(g_favPending[i].path, o->path)) continue;
+        if (g_favPending[i].gen > o->gen) stale = true;
+        if (g_favPending[i].gen == o->gen) { g_favPending.erase(g_favPending.begin() + i); i--; }
+    }
+    if (stale) { delete o; A.dirty = true; return; }
+    if (samePath(o->path, g_favOpening)) // almeno un giro d'anello; senza animazioni l'esito subito
+        g_favOpenEnd = A.animations ? std::max(nowMs(), g_favOpenAt + ui::SPIN_PERIOD) : 0;
+    A.favOpenMs = o->ms;
+    A.favOpenErr = o->err ? o->err : o->shellErr;
+    if (o->err) {
+        listErrNotice(o->path, o->err, true); // il glifo della voce, se la rete non risponde; altrimenti l'avviso
+    } else {
+        sideNetResult(o->path, 0); // il file c'è: la sua rete risponde, via il glifo
+        if (o->dir) { // era un file, ora è una cartella: si corregge e la si apre
+            int i = favIndex(o->path);
+            if (i >= 0 && A.favs[i].file) { A.favs[i].file = false; A.favs[i].attr = FILE_ATTRIBUTE_DIRECTORY; favSave(); }
+            if (stillAt(o->tab, o->from)) navigate(o->path, 1, L"");
+        }
+    }
+    delete o;
+    A.dirty = true;
+}
+
+// Apre la voce della barra: la cartella (newTab: in una nuova scheda); un preferito-file con la sua
+// app, come il doppio clic nella lista, e in una nuova scheda la cartella che lo contiene, con il
+// file selezionato (scelta di Zyruel: "nuova scheda" vuol dire la stessa cosa ovunque)
+static void sideOpen(const SideItem& it, bool newTab) {
+    if (favPlain(it)) {
+        if (newTab) linkReveal(it.path, true);
+        else favOpenStart(it.path);
+    } else if (newTab) tabNew(it.path, false);
+    else navigate(it.path, 1, L"");
+}
+
+// Mette la cartella o il file tra i preferiti alla posizione at; se c'è già, la sposta lì.
 // Chi chiama salva (favSave) e avvisa: così più cartelle insieme fanno un salvataggio solo.
-static void favPut(const std::wstring& path, int at) {
+static void favPut(const std::wstring& path, int at, bool file = false) {
     if (path.empty()) return;
     int i = favIndex(path);
     at = std::max(0, std::min(at, (int)A.favs.size()));
@@ -491,6 +622,7 @@ static void favPut(const std::wstring& path, int at) {
     } else {
         SideItem it;
         it.path = path;
+        it.file = file;
         it.label = folderTitle(path); // il nome localizzato arriva col prossimo caricamento
         A.favs.insert(A.favs.begin() + at, std::move(it));
         sideLoad();
@@ -498,16 +630,20 @@ static void favPut(const std::wstring& path, int at) {
     A.dirty = true;
 }
 
-// Ctrl+D: aggiunge la cartella corrente ai preferiti, o la toglie se c'è già
-static void favToggle(const std::wstring& path) {
+// Ctrl+D: aggiunge la cartella corrente ai preferiti, o la toglie se c'è già; file: è un file
+// (dal menu della lista; uno zip lo è sempre, anche aperto come una cartella con Ctrl+D). L'avviso
+// concorda: la cartella, il file
+static void favToggle(const std::wstring& path, bool file = false) {
     if (path.empty()) return;
+    file = file || zipNameEnd(path, path.size());
     int i = favIndex(path);
     if (i >= 0) {
+        file = A.favs[i].file;
         A.favs.erase(A.favs.begin() + i);
-        notice(L"Tolta dai preferiti", true);
+        notice(file ? L"Tolto dai preferiti" : L"Tolta dai preferiti", true);
     } else {
-        favPut(path, (int)A.favs.size());
-        notice(L"Aggiunta ai preferiti", true);
+        favPut(path, (int)A.favs.size(), file);
+        notice(file ? L"Aggiunto ai preferiti" : L"Aggiunta ai preferiti", true);
     }
     favSave();
     A.dirty = true;
@@ -626,7 +762,7 @@ static bool favMouseDown(int x, int y) {
     if (t >= 0) {
         if (A.favTrashArmed == t) { // secondo clic: si toglie
             A.favTrashArmed = A.favTrashHover = -1;
-            favToggle(A.favs[t].path); // salva e avvisa "Tolta dai preferiti"
+            favToggle(A.favs[t].path); // salva e avvisa ("Tolta dai preferiti", "Tolto" per un file)
         } else {
             A.favTrashArmed = t;
         }
@@ -656,7 +792,7 @@ static bool favMouseMove(int x, int y) {
     return true;
 }
 
-// Rilascio: trascinato → nuova posizione; altrimenti clic → ci va (Ctrl: nuova scheda).
+// Rilascio: trascinato → nuova posizione; altrimenti clic → sideOpen (Ctrl: nuova scheda).
 // keep false (Esc, mouse preso da un'altra finestra): non succede niente.
 static bool favMouseUp(bool keep, bool ctrl) {
     if (A.favPress < 0) return false;
@@ -665,12 +801,11 @@ static bool favMouseUp(bool keep, bool ctrl) {
     if (GetCapture() == A.hwnd) ReleaseCapture();
     A.dirty = true;
     if (!keep || i >= (int)A.favs.size()) return true;
-    std::wstring path = A.favs[i].path;
+    SideItem it = A.favs[i];
     if (at >= 0) {
-        favPut(path, at);
-        if (favIndex(path) != i) favSave();
-    } else if (ctrl) tabNew(path, false);
-    else navigate(path, 1, L"");
+        favPut(it.path, at);
+        if (favIndex(it.path) != i) favSave();
+    } else sideOpen(it, ctrl);
     return true;
 }
 
@@ -824,13 +959,16 @@ static void drawSidebar(double dt) {
             rrect(bx, y + floorf((A.sideItemH - ph) * 0.5f), pw, ph, pw * 0.5f, cur ? C_SEL_EDGE : C_SEL_EDGE_PARENT);
         }
         float iy = y + floorf((A.sideItemH - iconS) * 0.5f);
+        bool off = sideOff(it) != 0; // non raggiungibile: il glifo al posto dello spazio (che sarebbe vecchio)
         const IconEntry* ie = it.drive ? iconForKey(it.path, it.path, 0, false, false, slowDriveType(it.driveType))
                             : it.path.empty() ? iconForKey(L"<questo-pc>", kThisPc, 0, false, false)
+                            : it.file         ? iconForFile(it.path, it.attr, off) // come nella lista: del tipo, o sua (.exe, .lnk)
                                               : iconForKey(L"<dir>", L"cartella", FILE_ATTRIBUTE_DIRECTORY, true, false);
-        if (ie) drawIcon(x0 + pad + indent, iy, *ie, C_ICON);
+        // Un preferito nascosto (file o cartella) ha l'icona attenuata, come nella lista
+        bool hidden = !it.drive && !it.place && it.attr != INVALID_FILE_ATTRIBUTES && (it.attr & FILE_ATTRIBUTE_HIDDEN);
+        if (ie) drawIcon(x0 + pad + indent, iy, *ie, hidden ? C_ICON_HIDDEN : C_ICON);
         float tx = x0 + pad + indent + iconS + px(ui::GAP_M);
         if (right <= 0) right = x0 + w - pad;
-        bool off = sideOff(it) != 0; // non raggiungibile: il glifo al posto dello spazio (che sarebbe vecchio)
         bool space = it.total && !off;
         if (space) { // unità e percorsi di rete: spazio libero a destra, barra d'uso sotto
             wchar_t b[32];
@@ -858,7 +996,7 @@ static void drawSidebar(double dt) {
         if (off) {
             float gx = sideOffX(idx);
             if (A.sideOffHover == idx) rrect(gx - g, y + g, (float)F.lineH + g * 2, A.sideItemH - g * 2, px(ui::R_S), C_HOVER_STRONG);
-            if (sideReconnecting(it)) drawSpinner(gx + F.lineH * 0.5f, y + A.sideItemH * 0.5f, floorf(FI.lineH * ui::SPIN_SIZE), C_DIM);
+            if (sideReconnecting(it) || favOpening(it)) drawSpinner(gx + F.lineH * 0.5f, y + A.sideItemH * 0.5f, floorf(FI.lineH * ui::SPIN_SIZE), C_DIM);
             else drawUiIcon(gx, y, (float)F.lineH, A.sideItemH, IC_OFFLINE, C_ERR);
             right = std::min(right, gx - px(ui::GAP_M));
         }
@@ -904,7 +1042,8 @@ static void drawSidebar(double dt) {
 enum NetOp { NET_CONNECT, NET_DISCONNECT, NET_PLACE, NET_RECONNECT };
 struct NetJob {
     HWND hwnd; NetOp op; std::wstring drive; DWORD err; HANDLE watcher = nullptr;
-    std::wstring remote, open; // ricollega: la condivisione e la cartella da aprire dopo
+    std::wstring remote, open; // ricollega: la condivisione e la voce da aprire dopo
+    bool openFile = false;     // …che è un preferito-file: si apre con la sua app (favPlain)
     bool prompt = false;       // ricollega: Windows chiede comunque nome utente e password (erano stati rifiutati)
     uint32_t tab = 0;          // ricollega: scheda e cartella al clic (hereNow): la voce si apre solo
     std::wstring from;         // se si è ancora lì
@@ -1059,6 +1198,7 @@ static void sideReconnect(const SideItem& it) {
     NetJob* j = new NetJob{ A.hwnd, NET_RECONNECT, local, 0 };
     j->remote = remote;
     j->open = it.path;
+    j->openFile = favPlain(it);
     hereNow(j->tab, j->from);
     DWORD e = sideOff(it);
     j->prompt = e == ERROR_LOGON_FAILURE || e == ERROR_ACCESS_DENIED;
@@ -1089,8 +1229,10 @@ static void onNetDone(NetJob* j) {
             sideLoad(); // spazio libero, e le altre voci sulla stessa condivisione
             // La voce si apre solo se la scheda è ancora dov'era al clic: l'esito di un lavoro non
             // porta via da dove si è andati nel frattempo (DESIGN §7, "Avvisi"). Altrimenti lo si dice
-            if (stillAt(j->tab, j->from)) navigate(j->open, 1, L"");
-            else notice(d.empty() ? L"Condivisione " + j->remote + L" ricollegata" : L"Unità " + d + L" ricollegata", true);
+            if (stillAt(j->tab, j->from)) {
+                if (j->openFile) favOpenStart(j->open, true);
+                else navigate(j->open, 1, L"");
+            } else notice(d.empty() ? L"Condivisione " + j->remote + L" ricollegata" : L"Unità " + d + L" ricollegata", true);
         } else if (j->err != ERROR_CANCELLED) { // annullata nella finestra di Windows: niente da dire
             // Chiesto dall'utente: l'esito si dice anche se la voce mostra già il glifo
             sideNetResult(j->open, j->err);
@@ -1124,7 +1266,5 @@ static void onNetDone(NetJob* j) {
 // Proprietà di "Questo PC": Impostazioni › Sistema › Informazioni, come in Explorer. Il verbo
 // "properties" sul CLSID non apre niente (provato). Su un thread: sul thread UI costava 222 ms.
 static void thisPcProperties() {
-    wchar_t* uri = _wcsdup(L"ms-settings:about");
-    HANDLE h = uri ? CreateThread(nullptr, 0, openThread, uri, 0, nullptr) : nullptr;
-    if (h) CloseHandle(h); else free(uri);
+    shellOpenStart(L"ms-settings:about");
 }

@@ -20,6 +20,61 @@ aveva portato **Questo PC** nella barra laterale, **connetti e disconnetti unit�
 0000); la 0.19 la **vista a griglia** e **annulla e ripeti**. Le prove delle sezioni 000 e 00
 restano da fare. Se qualcosa non va, la 0.20 è in `build\z-f-0.20.exe`.
 
+## 00000000000000000000000000000000000000000000000000000000000000000000000000. File tra i preferiti: prompt 012 (z-f-dev, novembre 2026)
+
+Compilata senza avvisi con MSVC e con zig il 30/11. Provate da Claude il 30/11 senza schermo
+(Zyruel lontano, il permesso dello schermo non si può dare), in z-f-dev:
+- [x] Un `preferiti.txt` con le righe di prima (cartelle, alcune col nome) più un `documento.txt`
+      e un `archivio.zip` senza terzo campo, una cartella segnata `file` per sbaglio e un file con
+      nome e `file`: alla chiusura il file riscritto ha le cartelle com'erano, `documento.txt` e
+      `archivio.zip` con `\t\tfile`, la cartella senza `file`, il nome dato a mano tenuto.
+- [x] Avvio, 20 avvii alternati con la build di prima: nessuna differenza (ARCHITETTURA, barra
+      laterale).
+- [x] Dopo le correzioni del controllo (zero avvisi MSVC e zig): la stessa prova di `preferiti.txt`
+      dà lo stesso file.
+
+Da provare a schermo, in una cartella di prova con un testo, uno zip e una sottocartella:
+- [ ] Tasto destro su un file → "Aggiungi ai preferiti": compare con l'icona del tipo e il nome con
+      l'estensione, avviso "Aggiunto ai preferiti"; lo stesso menu ora dice "Togli dai preferiti".
+      Su un .exe o un .lnk l'icona sua (col .lnk la freccia). Dentro uno zip e in Questo PC la voce
+      non c'è per un file.
+- [ ] Clic sul preferito-file: si apre con la sua app; la cartella di [z]f non cambia.
+- [ ] Clic centrale e Ctrl+clic: nuova scheda in background con la cartella del file e il file
+      selezionato. Menu della voce: Apri, Apri percorso file (nella scheda attuale, file
+      selezionato), Sposta su e giù, Togli dai preferiti; niente "Apri in nuova scheda".
+- [ ] Lo zip tra i preferiti: icona dello zip; clic, clic centrale e "Vai a" come una cartella.
+- [ ] Tooltip del preferito-file: percorso e "Clic: apri · clic centrale: la sua cartella in nuova
+      scheda".
+- [ ] Trascinare il preferito-file tra gli altri (ordine), il cestino (Togli?, poi "Tolto dai
+      preferiti"); dopo un riavvio di z-f-dev i preferiti-file ci sono ancora, con la loro icona dal
+      primo frame.
+- [ ] Trascinare file dalla lista sul titolo "Preferiti": "Aggiunto ai preferiti", con più file
+      "N file aggiunti", con file e cartelle "N elementi aggiunti"; trascinando file sul centro di un
+      preferito-file non si rilascia niente. Da uno zip aperto: niente linea d'inserimento, cursore
+      di divieto.
+- [ ] Un preferito-file rinominato da fuori: il clic dà "Percorso non trovato: …"; un preferito-file
+      diventato cartella (cancellato e ricreato come cartella con lo stesso nome): il clic la apre e
+      la voce prende l'icona di cartella.
+- [ ] Ctrl+D con uno zip aperto: "Aggiunto ai preferiti", icona dello zip; di nuovo Ctrl+D: "Tolto".
+- [ ] Un .exe e un file nascosto tra i preferiti: l'icona sua (senza vedere prima quella del tipo) e
+      l'icona attenuata; anche una cartella nascosta tra i preferiti è attenuata. Il .exe cancellato
+      e [z]f riavviato: l'icona del tipo, non uno spazio vuoto.
+- [ ] Clic su un preferito-file col glifo rosso (rete spenta): l'anello per almeno un giro, poi
+      il glifo resta (o l'avviso); con `animazioni=0` niente anello che resta acceso. Due clic
+      mentre aspetta: si apre una volta sola. Doppio clic su un preferito-file: si apre una volta.
+- [ ] F12 dopo un clic su un preferito-file: "preferito-file aperto (thread)" con i ms (e il codice
+      se non si è aperto).
+- [ ] Ctrl+clic su un'unità e su Questo PC: nuova scheda come prima (ora da `sideOpen`).
+- [ ] Opzioni (Ctrl+,), ricerca "preferit": "Aggiunge le cartelle e i file ai preferiti" e il clic
+      centrale con "(un file: la sua cartella…)".
+- [ ] Il doppio clic su un file della lista, la pagina dell'aggiornamento e Proprietà di Questo PC
+      si aprono come prima (ora da `shellOpenStart`).
+- [ ] "Vai a" (Ctrl+P): i preferiti-file non ci sono, lo zip sì.
+- [ ] F12 "barra laterale: voci locali" con qualche preferito: il tempo di prima più il
+      `GetFileAttributesW` per preferito (da scrivere in ARCHITETTURA).
+- [ ] Un preferito-file su un'unità di rete spenta: glifo rosso; "Ricollega…" riuscito apre il
+      file con la sua app (serve una rete, Zyruel).
+
 ## 0000000000000000000000000000000000000000000000000000000000000000000000000. Backspace e copia nella stessa cartella: prompt 011 (z-f-dev, novembre 2026)
 
 Compilata senza avvisi con MSVC il 30/11. Provate da Claude il 30/11 a schermo, in z-f-dev, in una

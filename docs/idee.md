@@ -55,6 +55,19 @@ toglie il filtro", "Cartella vuota · Ctrl+Shift+N per una nuova cartella".
   più a `DefWindowProc`, come F10 (`ARCHITETTURA.md`, "Menu e comandi della shell"; fatto nel
   prompt 008). Motivo proposto da Claude, da confermare: i tasti dopo Alt arrivano subito a [z]f.
 
+### File tra i preferiti: le strade non prese (30/11/2026, prompt 012)
+
+Scelte di Zyruel il 30/11 (DESIGN §7, "Barra laterale"), con i motivi confermati da lui. Non
+scelti:
+- **Clic centrale e Ctrl+clic su un preferito-file che lo aprono come il clic:** più semplice da
+  ricordare, ma il gesto "nuova scheda" su un file non farebbe niente di diverso. Scelta: la
+  cartella che lo contiene in una nuova scheda, con il file selezionato ("nuova scheda" vuol dire
+  la stessa cosa ovunque).
+- **Menu del preferito-file con solo Apri:** più corto, ma la cartella del file resterebbe solo al
+  clic centrale. Scelta: anche "Apri percorso file", come per i collegamenti nella lista.
+- **Trascinati sui preferiti, solo le cartelle come prima:** i file solo dal menu della lista.
+  Scelta: file e cartelle, come dal menu.
+
 ### Tema scelto a mano già alla comparsa della finestra: la correzione non fatta (novembre 2026, prompt 010)
 
 Un tema scelto a mano diverso da quello di Windows arriva con `impostazioni.txt` dopo

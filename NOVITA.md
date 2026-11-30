@@ -10,6 +10,14 @@ versione sono nelle sezioni di `prove\da-verificare.md`; i dettagli tecnici in
 
 ## 1.0.0-beta.11 (in corso)
 
+- **File tra i preferiti:** "Aggiungi ai preferiti" c'è anche nel menu di un file, e i file
+  trascinati sui preferiti si aggiungono come le cartelle. Il preferito ha l'icona del file; un
+  clic lo apre con la sua app, il clic centrale (o Ctrl+clic) apre in una nuova scheda la cartella
+  che lo contiene, con il file selezionato, e nel suo menu "Apri percorso file" fa lo stesso nella
+  scheda attuale. Si sposta e si toglie come una cartella. Uno zip si apre come una cartella, come
+  nella lista. I preferiti di prima restano com'erano. Un preferito-file che non c'è più lo dice un
+  avviso; uno su una rete spenta ha l'icona rossa come le cartelle. Un preferito nascosto (file o
+  cartella) ha l'icona attenuata, come nella lista.
 - **Copia nella stessa cartella:** copiando e incollando un file o una cartella dove già si trova
   (o trascinandolo lì con Ctrl) non compare più la finestra di Windows "la cartella di
   destinazione e quella di origine coincidono": la copia si chiama "relazione (2).docx", poi
