@@ -31,7 +31,8 @@ versione sono nelle sezioni di `prove\da-verificare.md`; i dettagli tecnici in
     preferiti sulla stessa condivisione.
 - **Pannello F12:** mostra anche la memoria del processo (privata e working set, col picco), gli
   oggetti GDI e USER in uso, col picco, il tempo dell'impaginazione del Markdown e quante volte
-  l'atlante dei glifi si è riempito.
+  l'atlante dei glifi si è riempito; e i tempi del cambio di tema, di "Ricollega…" (dal clic
+  all'esito) e della copia del testo dell'anteprima.
 - **Selezionare e copiare il testo nell'anteprima:** trascinando col mouse si selezionano i
   caratteri (oltre il bordo alto o basso il testo scorre), il doppio clic prende la parola, il
   triplo clic la riga, Shift+clic allunga la selezione. Con la tastiera nell'anteprima (dopo un

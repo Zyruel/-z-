@@ -136,8 +136,8 @@ condivise sono in `app.h`.
   in `z-f-crash.txt` accanto all'eseguibile.
 - **Diagnostica del rendering:** `--gpu=hw` (solo GPU, attende il driver), `--gpu=warp` (solo
   rendering software).
-- **Prove ripetibili** in `prove\` (avvio, istanza unica, dialoghi, appunti, zip, collegamenti,
-  file solo online…), citate nelle aree che le usano; come si usano lo dice la skill `/prova`.
+- **Prove ripetibili** in `prove\` (avvio, tema all'avvio, istanza unica, dialoghi, appunti, zip,
+  collegamenti, file solo online…), citate nelle aree che le usano; come si usano lo dice la skill `/prova`.
 
 ## Avvio, finestra e rendering
 
@@ -212,7 +212,24 @@ condivise sono in `app.h`.
   finestra e, alla prossima apertura, il menu completo della shell (`SetPreferredAppMode` di
   uxtheme, ForceDark o ForceLight, in `enableDarkMenus`). Niente si ridisegna in anticipo: gli
   atlanti di glifi e icone hanno solo coperture e immagini, e il colore lo dà il quad, quindi
-  il frame dopo il cambio è già tutto nel tema nuovo.
+  il frame dopo il cambio è già tutto nel tema nuovo. In F12 "tema prima della finestra" e "tema:
+  ultima applicazione" (anche quando il tema resta: con "Come Windows" è la lettura del registro).
+  Misurato (30/11/2026, z-f-dev MSVC, RTX 5070 Ti, 175%, finestra ingrandita 2560×1392, Windows
+  in scuro): prima della finestra 0,048 ms (registro, tema uguale); dalle opzioni Scuro → Chiaro
+  0,086–0,095 ms, Chiaro → Come Windows (registro e cambio) 0,102–0,114 ms, Come Windows → Scuro
+  (uguale, senza registro) 0,000 ms; frame dopo il cambio 0,21 ms (peggiore 0,50).
+  `WM_SETTINGCHANGE` "ImmersiveColorSet" mandato alla sola finestra di prova
+  (`SendMessageTimeoutW`, Windows non cambiato): 0,058–0,129 ms, tutta lettura del registro. Un
+  cambio vero da Windows è quella lettura più il cambio, come Chiaro → Come Windows (deduzione: non
+  provato cambiando Windows). `RegGetValueW` sul thread UI quindi non aspetta (al massimo 0,13 ms;
+  HKCU è in memoria). Un tema scelto a mano diverso da quello di Windows arriva con
+  `impostazioni.txt` dopo `ShowWindow`, nell'attesa prima del primo frame: per 20–30 ms
+  (finestra visibile a 12–15 ms, primo frame a 35–47 ms) fondo GDI e cornice sono dell'altro tema.
+  A schermo non si vede (`prove\tema-avvio.cpp`, 30/11, `tema=chiaro` e Windows in scuro: i
+  colori letti dallo schermo ogni 6 ms passano da ciò che c'è dietro al chiaro senza mai
+  scurirsi), perché in quei millisecondi l'animazione d'apertura di Windows tiene la finestra
+  quasi trasparente. Con gli effetti di animazione di Windows spenti non è provato
+  (`prove\da-verificare.md`); la correzione possibile è in `idee.md`.
 - **Animazioni:** un solo meccanismo, l'avvicinamento esponenziale con una costante di tempo nota
   (`approach`, `ui::TAU_*`), più le durate fisse `ui::DUR_*`; si ridisegna solo finché qualcosa si
   muove. Quali animazioni ci sono e come si spengono: [`DESIGN.md`](DESIGN.md) §5.
@@ -906,6 +923,12 @@ Mostra la voce sotto il cursore e la segue mentre ci si muove con le frecce.
     lasciano buchi), alto fino alla riga dopo dello stesso blocco; prima il fondo del codice in
     linea, poi la selezione, poi i glifi. L'a capo largo uno spazio si disegna con la stessa
     condizione con cui si copia (`brk`, `s1`): quello che si vede è quello che si copia.
+    In F12 "anteprima: copia del testo (UI)", coi caratteri: il testo da copiare (`mdCopy`, o il
+    pezzo del testo semplice) e la partenza del thread degli appunti (`clipSetText`). Misurato
+    (30/11/2026, z-f-dev MSVC, RTX 5070 Ti, 175%, finestra ingrandita 2560×1392, Ctrl+A e tre volte
+    Ctrl+C): `md_252k.md` (249 KB, 194.403 caratteri) 0,23–0,34 ms; `md_tabelle_252k.md` (247 KB,
+    174.968 caratteri, negli appunti con 10.340 tabulazioni) 0,45–0,53 ms. È anche il messaggio più
+    lento (`WM_KEYDOWN`, 0,34 e 0,53 ms). La scrittura negli appunti, sul suo thread, non è misurata.
   - *Misurato, Markdown intero* (prompt 006, build MSVC di prova, RTX 5070 Ti, 2560×1392 a 175%,
     finestra ingrandita, anteprima a destra, `md_252k.md`; la build del 005 compilata a parte per
     il confronto): exe di prova da 1 267 200 byte prima del 004 a 1 315 328 dopo il 005 e
@@ -1118,7 +1141,13 @@ tolto 2.842 voci su 10.266 in 0,6 ms, con il lock tenuto al massimo 0,17 ms per 
   rilegge spazio e voci, e la voce si apre solo se si è ancora nella scheda e nella cartella del
   clic (`hereNow` alla partenza, `stillAt` all'esito, in `tabs.cpp`: le usano anche gli zip in uno
   zip), altrimenti un avviso. Senza animazioni l'anello non ha il giro minimo: nessun frame lo
-  toglierebbe allo scadere. "Elimina percorso di rete"
+  toglierebbe allo scadere. In F12 "Ricollega (dal clic, thread)": dal clic all'arrivo dell'esito,
+  finestra delle credenziali compresa, poi l'esito sul thread UI (`onNetDone`) e il codice di
+  Windows. Misurato (30/11/2026, z-f-dev MSVC, RTX 5070 Ti, 175%): `\\127.0.0.1\nonesiste`
+  (codice 67) 3,5–17 ms, una volta 2.077 ms (la prima della sessione, nell'attesa di Windows sul
+  thread); un server che non c'è (`\\192.0.2.1\prova`, codice 67) 42.105 ms; l'esito sul thread UI
+  0,01 ms. Riuscito non misurato: sul PC di prova non c'è una condivisione che si possa staccare e
+  riattaccare. "Elimina percorso di rete"
   manda nel Cestino la sua cartella in Network Shortcuts (`netPlacesDir`) con `recyclePaths`, quindi
   si annulla con Ctrl+Z; alla fine del lavoro `onFileJob` rilegge la barra, e così dopo Ctrl+Z e
   Ctrl+Y di un elemento in Network Shortcuts. Senza Cestino la shell lo elimina per sempre (dopo la

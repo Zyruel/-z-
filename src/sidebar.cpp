@@ -1073,9 +1073,13 @@ static void sideReconnect(const SideItem& it) {
 }
 
 static void onNetDone(NetJob* j) {
+    double t0 = nowMs();
+    NetOp op = j->op;
     if (j->op != NET_PLACE) g_netBusy = false;
     std::wstring d = j->drive.substr(0, std::min<size_t>(2, j->drive.size()));
     if (j->op == NET_RECONNECT) {
+        A.netReconnectMs = t0 - g_netReconnectAt; // F12: dal clic, finestra delle credenziali compresa
+        A.netReconnectErr = j->err;
         // Almeno un giro d'anello; senza animazioni l'anello è fermo e nessun frame lo toglierebbe
         // allo scadere: l'esito si mostra subito (come l'icona dell'aggiornamento)
         g_netReconnectEnd = A.animations ? std::max(nowMs(), g_netReconnectAt + ui::SPIN_PERIOD) : 0;
@@ -1113,6 +1117,7 @@ static void onNetDone(NetJob* j) {
         notice(L"Impossibile disconnettere " + d + L": " + why + L" (codice " + std::to_wstring(j->err) + L")", false);
     }
     delete j;
+    if (op == NET_RECONNECT) A.netDoneMs = nowMs() - t0;
     A.dirty = true;
 }
 

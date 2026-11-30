@@ -749,6 +749,12 @@ static void render() {
                 _snwprintf(ex, 47, L" · %d voci", A.sideSlowN); ex[47] = 0;
                 row(L"barra laterale: rete e ottiche (thread)", L"%.1f ms%s", A.sideSlowMs, ex);
             }
+            if (A.netReconnectMs >= 0) {
+                wchar_t ex[64];
+                _snwprintf(ex, 63, L" · esito UI %.2f ms · codice %lu", A.netDoneMs, (unsigned long)A.netReconnectErr); ex[63] = 0;
+                row(L"Ricollega (dal clic, thread)", L"%.1f ms%s", A.netReconnectMs, ex);
+            }
+            if (A.themeMs >= 0) row(L"tema: ultima applicazione (UI)", L"%.3f ms%s", A.themeMs, A.themeChanged ? L" (cambiato)" : L" (uguale)");
             if (A.fdHookMs > 0) row(L"dialoghi: notifica più lenta (UI)", L"%.3f ms%s", A.fdHookMs, L"");
             if (A.fdJumpUs > 0) row(L"dialoghi: ultimo salto (thread)", L"%.1f ms%s", (double)A.fdJumpUs / 1000, L"");
             int nUndo = 0, nRedo = 0;
@@ -781,6 +787,10 @@ static void render() {
                 row(L"anteprima: decodifica (thread)", L"%.1f ms%s", A.prevDecodeMs, L"");
                 row(L"anteprima: texture (thread UI)", L"%.2f ms%s", A.prevTexMs, L"");
                 if (A.prevLayoutMs >= 0) row(L"anteprima: impaginazione del Markdown (UI)", L"%.2f ms%s", A.prevLayoutMs, L"");
+                if (A.textCopyMs >= 0) {
+                    _snwprintf(ex, 47, L" (%d caratteri)", A.textCopyChars); ex[47] = 0;
+                    row(L"anteprima: copia del testo (UI)", L"%.2f ms%s", A.textCopyMs, ex);
+                }
                 row(L"atlante dei glifi: svuotato perché pieno", L"%.0f%s", (double)F.fullCount, L" volte"); // row prende un double
                 if (A.prevPaneMax > 0) row2(L"anteprima: voci di una cartella (UI, per frame)", A.prevPaneMs, A.prevPaneMax);
                 if (previewWatching() || A.prevNotifyCount || A.prevRefreshCount) { // come l'aggiornamento della lista
@@ -858,6 +868,7 @@ static void render() {
             _snwprintf(rows[nr].val, 95, L"%s (%s)", G.adapterName, kGpuPrefName[g_gpuPref]);
             rows[nr].val[95] = 0; nr++;
         }
+        if (A.themeStartMs >= 0) row(L"tema prima della finestra", L"%.3f ms%s", A.themeStartMs, L"");
         row(L"finestra visibile", L"a %.1f ms%s", A.stWindow, L"");
         bool hybrid = g_gpuPref == GPU_HYBRID;
         if (hybrid || G.isWarp) {

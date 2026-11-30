@@ -191,20 +191,26 @@ static HBRUSH themeBrush() {
     return g_bgBrush;
 }
 
-// Mette in uso il tema voluto, se non lo è già: colori, cornice, fondo delle due classi di finestra
+// Mette in uso il tema voluto, se non lo è già: colori, cornice, fondo delle due classi di finestra.
+// Il tempo va in F12, anche quando il tema resta (con "Come Windows" è la lettura del registro)
 static void themeApply() {
-    bool light = themeWanted();
-    if (light == (g_themeLight != 0)) return;
-    themeColors(light);
-    if (!A.hwnd) return; // all'avvio, prima della finestra: la classe nasce col fondo giusto
-    themeWindow(A.hwnd);
-    HBRUSH old = g_bgBrush;
-    g_bgBrush = nullptr;
-    LONG_PTR b = (LONG_PTR)themeBrush();
-    SetClassLongPtrW(A.hwnd, GCLP_HBRBACKGROUND, b);
-    if (A.viewWnd) SetClassLongPtrW(A.viewWnd, GCLP_HBRBACKGROUND, b);
-    if (old) DeleteObject(old);
-    A.dirty = true;
+    double t0 = nowMs();
+    bool light = themeWanted(), change = light != (g_themeLight != 0);
+    if (change) themeColors(light);
+    // all'avvio, prima della finestra, basta così: la classe nasce col fondo giusto
+    if (change && A.hwnd) {
+        themeWindow(A.hwnd);
+        HBRUSH old = g_bgBrush;
+        g_bgBrush = nullptr;
+        LONG_PTR b = (LONG_PTR)themeBrush();
+        SetClassLongPtrW(A.hwnd, GCLP_HBRBACKGROUND, b);
+        if (A.viewWnd) SetClassLongPtrW(A.viewWnd, GCLP_HBRBACKGROUND, b);
+        if (old) DeleteObject(old);
+        A.dirty = true;
+    }
+    double ms = nowMs() - t0;
+    if (!A.hwnd) A.themeStartMs = ms;
+    else { A.themeMs = ms; A.themeChanged = change; }
 }
 
 // --- impostazioni -------------------------------------------------------------------------

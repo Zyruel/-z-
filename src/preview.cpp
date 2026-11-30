@@ -2916,10 +2916,13 @@ static bool pvTextHasSel() { return PV.selAnchor != PV.selCaret; }
 // che si vede, mdCopy), sul thread degli appunti
 static void previewTextCopy() {
     if (!PV.textShown || !pvTextHasSel()) { notice(L"Nessun testo selezionato", true); return; }
+    double t0 = nowMs();
     int a = std::min(PV.selAnchor, PV.selCaret), b = std::max(PV.selAnchor, PV.selCaret);
     std::wstring s = pvIsMd() ? mdCopy(a, b) : PV.res->text.substr((size_t)a, (size_t)(b - a));
     if (s.empty()) { notice(L"Nessun testo selezionato", true); return; } // solo segni nascosti
+    A.textCopyChars = (int)s.size();
     clipSetText(new ClipSet{ A.hwnd, std::move(s), L"Testo copiato", L"Impossibile copiare il testo" });
+    A.textCopyMs = nowMs() - t0; // F12
 }
 
 // Seleziona tutto (Ctrl+A e il menu del testo): il testo letto, fino a 256 KB

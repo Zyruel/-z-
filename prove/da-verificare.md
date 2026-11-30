@@ -20,6 +20,28 @@ aveva portato **Questo PC** nella barra laterale, **connetti e disconnetti unit�
 0000); la 0.19 la **vista a griglia** e **annulla e ripeti**. Le prove delle sezioni 000 e 00
 restano da fare. Se qualcosa non va, la 0.20 è in `build\z-f-0.20.exe`.
 
+## 000000000000000000000000000000000000000000000000000000000000000000000000. Misure del tema, di "Ricollega…" e della copia: prompt 010 (z-f-dev, novembre 2026)
+
+Compilate senza avvisi con MSVC e zig 0.17.1 il 30/11. Le righe nuove di F12 ("tema prima della
+finestra", "tema: ultima applicazione", "Ricollega (dal clic, thread)", "anteprima: copia del
+testo") e le misure sono in `docs/ARCHITETTURA.md`. Provate da Claude il 30/11 a schermo, in
+z-f-dev a 175% col tema scuro di Windows: il tema dalle opzioni nei tre passaggi, la notifica di
+Windows mandata alla sola finestra di prova, Ctrl+A e Ctrl+C su `md_252k.md` e
+`md_tabelle_252k.md` (negli appunti 174.968 caratteri con le tabulazioni), "Ricollega…" sui
+preferiti finti `\\127.0.0.1\nonesiste` e `\\192.0.2.1\prova` (le righe di F12 ci stanno). Il
+tema all'avvio con `prove\tema-avvio.cpp` (`tema=chiaro`, Windows in scuro): la finestra compare
+già chiara, nessun lampo scuro a schermo.
+
+Da provare:
+- [ ] Il tema all'avvio con gli effetti di animazione di Windows spenti (Impostazioni ›
+      Accessibilità › Effetti visivi): `tema=chiaro` in `%APPDATA%\z-f-dev\impostazioni.txt` e
+      Windows in scuro (o il contrario), `build\tema-avvio.exe`. La finestra compare scura per 1–2
+      frame prima del chiaro? Se sì, la correzione è in `docs/idee.md`.
+- [ ] Un cambio vero del tema di Windows (Personalizzazione › Colori) con "Come Windows" e F12
+      aperto: "tema: ultima applicazione" (cambiato) intorno a 0,1 ms, come dalle opzioni.
+- [ ] "Ricollega…" riuscito su una condivisione vera che torna raggiungibile: F12 "Ricollega (dal
+      clic, thread)" con codice 0, e quanto costa l'esito sul thread UI (`sideLoad`, `navigate`).
+
 ## 00000000000000000000000000000000000000000000000000000000000000000000000. Anteprima, Markdown e tastiera: prompt 008 (z-f-dev, novembre 2026)
 
 Compilate senza avvisi con MSVC (`build.bat dev`) e zig 0.17.1 (`-Wall -Wextra`) il 30/11.

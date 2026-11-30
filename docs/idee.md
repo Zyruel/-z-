@@ -55,6 +55,23 @@ toglie il filtro", "Cartella vuota · Ctrl+Shift+N per una nuova cartella".
   più a `DefWindowProc`, come F10 (`ARCHITETTURA.md`, "Menu e comandi della shell"; fatto nel
   prompt 008). Motivo proposto da Claude, da confermare: i tasti dopo Alt arrivano subito a [z]f.
 
+### Tema scelto a mano già alla comparsa della finestra: la correzione non fatta (novembre 2026, prompt 010)
+
+Un tema scelto a mano diverso da quello di Windows arriva con `impostazioni.txt` dopo
+`ShowWindow`: per 20–30 ms fondo GDI e cornice sono dell'altro tema (`ARCHITETTURA.md`, "Tema").
+Con le animazioni di Windows accese non si vede (`prove\tema-avvio.cpp`); Zyruel il 30/11 ha
+scelto di non correggerlo ora. Motivo proposto da Claude, da confermare: il lampo non si vede.
+
+- **Aspettare `impostazioni.txt` prima di `ShowWindow`:** il thread veloce dell'avvio, appena letto
+  il file, dà il tema con un evento; il thread UI lo aspetta un tempo massimo e poi applica il
+  tema come prima della finestra. Costo stimato sotto 1 ms sul contenuto visibile (la lettura parte
+  subito prima, in `sideStartFast`), da misurare con `prove\avvio.bat` a giri alternati.
+- **Far partire il thread veloce prima di `CreateWindowEx`:** la lettura corre insieme alla
+  creazione della finestra e l'attesa sarebbe quasi sempre zero, ma il thread deve aspettare la
+  finestra per consegnare il resto: più codice nell'avvio.
+- Resta il caso del disco lento: se il file arriva dopo l'attesa di 100 ms del primo frame, il
+  primo frame è nell'altro tema, e nessuna delle due lo toglie.
+
 ## Finestre
 
 ### Tutte le finestre in un solo processo, con i profili (novembre 2026, dopo la 1.0.0-beta.5)

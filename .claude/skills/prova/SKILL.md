@@ -147,6 +147,11 @@ può (con il controllo dello schermo); altrimenti gli si chiede uno screenshot. 
   fino all'uscita (solo nomi di modulo e offset: per le funzioni di [z]f si ricompila con
   `LINK='/MAP:build\z-f-dev.map' cmd //c '.\build.bat dev'` e si cercano gli offset nel .map,
   base `0x140000000`).
+- `tema-avvio.cpp [volte] [exe] [opzione]`: il tema all'avvio, a schermo. Avvia z-f-dev in una
+  finestra separata e scrive i cambi di colore di quattro punti della finestra (letti dallo schermo
+  ogni 6 ms circa) col tempo dall'avvio; il tema lo decide `%APPDATA%\z-f-dev\impostazioni.txt`.
+  Porta la finestra in primo piano: **solo a PC libero**. Legge con una `BitBlt` sola per lettura:
+  un `GetPixel` per punto costa decine di ms (prompt 010: due letture per avvio).
 - `appunti-prova.cpp`: gli appunti occupati da un altro programma. `occupa <secondi>
   [senza-finestra]` li tiene aperti, `fermo <secondi>` li possiede e non risponde ai messaggi
   (chi li svuota lo aspetta), `chi` dice proprietario e testo; si prova intanto Copia percorso o
@@ -268,6 +273,9 @@ Tutto il resto si legge e si spiega.
   in `<scratchpad>/prima/src/`; il `.cpp` che scrive si porta in `build\` con un altro nome e si
   compila con `build.bat prova`. Le due build si alternano (6–8 giri: un processo dopo l'altro
   varia di 0,1 ms) e si confronta anche `--righe` (prompt 008, fatto a mano due volte).
+- **F12 si aggiorna solo con un frame:** una misura che non cambia niente a schermo (il tema
+  applicato di nuovo uguale, prompt 010) resta col valore di prima finché qualcosa non ridisegna:
+  si muove il mouse sulla lista, poi si legge.
 - Un peggioramento si discute con Zyruel prima di tenerlo.
 
 ## 8. Cosa resta

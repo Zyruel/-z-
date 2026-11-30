@@ -283,6 +283,9 @@ struct App {
     bool trackingMouse = false;
 
     int theme = THEME_SYSTEM;         // tema scelto (tema=sistema|scuro|chiaro); quello in uso è g_themeLight (theme.h)
+    // F12: themeApply (UI, lettura del registro compresa) prima della finestra e l'ultima volta dopo; se ha cambiato tema
+    double themeStartMs = -1, themeMs = -1;
+    bool themeChanged = false;
 
     // Animazioni: brevi (≈ 60–150 ms) e solo con uno scopo. Disattivabili (animazioni=0).
     bool animations = true;
@@ -319,6 +322,9 @@ struct App {
     double sideLoadedAt = -1e9;
     double sideMs = 0, sideSlowMs = 0; // F12: lettura delle voci locali, ultimo giro di quelle lente (thread)
     int sideSlowN = 0;                 // F12: voci lente lette nell'ultimo giro
+    // F12: ultimo "Ricollega…", dal clic all'arrivo dell'esito e l'esito stesso (UI), col codice di Windows
+    double netReconnectMs = -1, netDoneMs = 0;
+    DWORD netReconnectErr = 0;
     bool favsReady = false;          // preferiti letti dal file (o creati al primo avvio)
     bool sideFastDone = false;        // prima lettura veloce (file e lettere delle unità) arrivata
     bool sideStarted = false;         // il thread della barra parte solo dopo il primo frame
@@ -361,6 +367,8 @@ struct App {
     const wchar_t* prevKind = nullptr;
     double prevReadMs = 0, prevDecodeMs = 0, prevTexMs = 0;
     double prevLayoutMs = -1;               // impaginazione del Markdown letto (UI); -1: nessuna ancora
+    double textCopyMs = -1;                 // ultima copia del testo dell'anteprima (UI, fino al thread degli appunti)
+    int textCopyChars = 0;                  // …e i suoi caratteri
     double prevPaneMs = 0, prevPaneMax = 0; // F12: disegno della lista dell'anteprima (UI, per frame)
     // F12: aggiornamento automatico dell'anteprima di una cartella, come quello della lista
     int prevNotifyCount = 0, prevRefreshCount = 0;
