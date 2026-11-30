@@ -27,8 +27,17 @@ lì, e se i due documenti sono cambiati valgono loro (e la lista va aggiornata).
   col codice (sezione 3, *documenti*).
 - **`tutto`**: tutto `src/`, `shader.hlsl` e i documenti, con quattro subagenti (sezione 2).
 
-Con pochi file (fino a 3–4 moduli) il controllo lo fa la sessione stessa; con di più si dividono
-i file in fette come per `tutto`.
+**Il controllo lo fa sempre un subagente in sola lettura, mai la sessione che ha scritto il
+codice**, anche con un file solo: con pochi file (fino a 3–4 moduli) un subagente, con di più le
+fette come per `tutto` (sezione 2, stesso brief, con la fetta sostituita dai file e dal diff da
+guardare). La sessione poi verifica le segnalazioni (sezione 4) e scrive il resoconto. Nella
+1.0.0-beta.10 i 14 controlli fatti dalle sessioni stesse, con il contesto di chi aveva scritto il
+codice (220–407k token), hanno riferito da 0 a 3 punti; il controllo del rilascio, con subagenti a
+contesto nuovo sullo stesso codice, 56, e sono servite 4 sessioni di correzione. In più così
+`DESIGN.md` intero e il diff non entrano nel contesto della sessione.
+
+In una sessione di lavoro l'ambito di `cambiati` è il codice che va nel commit (`git diff HEAD`
+più i file nuovi), non tutto il diff da `origin/main`: il resto ha avuto il suo controllo.
 
 **Quando:** sul codice che va nel commit, cioè dopo l'ultima modifica. Se dopo il controllo si
 cambia ancora codice (una richiesta in più di Zyruel, una correzione), prima del commit si

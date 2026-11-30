@@ -798,8 +798,8 @@ Mostra la voce sotto il cursore e la segue mentre ci si muove con le frecce.
     build): `md_252k.md` da 2,65 a 2,81 ms (+0,16, 6%), sul thread dell'anteprima. Il lavoro in più
     è poco (qualche confronto per `]` e per link); il resto viene da come il compilatore dispone
     `inl`: togliendo uno qualsiasi dei cambi il tempo torna quasi quello di prima, e `dest` divisa
-    in due funzioni costava altri 0,1 ms. Tenuto da Zyruel il 30/11 (CLAUDE.md, principio 2);
-    motivo proposto da Claude, da confermare: 0,16 ms su un thread, solo per i Markdown, contro
+    in due funzioni costava altri 0,1 ms. Tenuto da Zyruel il 30/11 (CLAUDE.md, principio 2),
+    con questo motivo (confermato il 30/11): 0,16 ms su un thread, solo per i Markdown, contro
     secondi sul thread con i file fatti apposta.
   - *Tabelle (`MD_TABLE`):* una riga con `|` e sotto la riga `| --- |` con le stesse celle
     (`mdTableSep`, che dà l'allineamento di ogni colonna; `mdCells` divide una riga come GitHub:

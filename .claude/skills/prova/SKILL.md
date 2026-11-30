@@ -166,8 +166,17 @@ può (con il controllo dello schermo); altrimenti gli si chiede uno screenshot. 
     separata.
 - **Non scrivere nel registro** al posto di Zyruel: l'interruttore "[z]f al posto di
   Explorer" lo usa lui (anche questo lo ferma `.claude/hooks/regole.sh`).
-- **Il permesso (`request_access`):** la richiesta compare solo sul PC; se Zyruel non è lì viene
-  rifiutata da sola, anche se in chat ha detto di sì (prompt 005): si chiede prima se è al PC.
+- **Il permesso (`request_access`) si dà solo sul PC, una volta per sessione**
+  (https://code.claude.com/docs/en/desktop.md, "Computer use"): se Zyruel non è lì la richiesta
+  viene rifiutata da sola, anche se in chat ha detto di sì o "pc libero". Nella 1.0.0-beta.10, 6
+  richieste negate in 4 sessioni e quattro suoi messaggi per capire perché non succedeva niente.
+  - **Zyruel lontano** (scrive dal thread del progetto o dal telefono, o dice che non è al PC):
+    niente `request_access`. Si fa tutto quello che non chiede lo schermo (compilazione, registro,
+    programmi e script di `prove\`, per esempio `formattata-tokenizer.py`), si scrivono le prove a
+    schermo in `prove\da-verificare.md` (sezione 8) e lo si dice in una riga: "le prove a schermo
+    aspettano che tu sia al PC per premere Consenti".
+  - **Zyruel al PC:** prima della richiesta gli si dice che sta per comparire e che va premuto
+    "Consenti"; se non si sa dov'è, glielo si chiede.
   Prima si avvia la finestra di prova (`prove\dev.bat`), poi
   si chiede, in una sola richiesta, `["z-f-dev.exe", "File Explorer"]`:
   - `"z-f-dev.exe"` o il percorso completo dell'exe. `"z-f-dev"` e `"[z]f"` non sono

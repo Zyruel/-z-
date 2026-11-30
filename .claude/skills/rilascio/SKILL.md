@@ -74,9 +74,16 @@ gh auth status
 - **`/controllo cambiati`** (skill `controllo`) sui file diversi da `origin/main`: passato, oppure
   i punti segnalati sono stati accettati da Zyruel (o corretti, con un commit a parte). Prima di un
   rilascio Zyruel può chiedere `/controllo tutto`. I risultati della revisione e del controllo si
-  presentano insieme, numerati, così Zyruel sceglie in una volta cosa correggere.
-- Le prove a mano ancora aperte in `prove\da-verificare.md` per questa versione si ricordano a
-  Zyruel: decide lui se pubblicare lo stesso.
+  presentano insieme, numerati, così Zyruel sceglie in una volta cosa correggere. Le correzioni
+  che non si fanno qui diventano prompt con le regole di `docs/prompt/README.md` (una sola area o
+  circa 6 voci per prompt; in parallelo solo su file diversi).
+- **Le prove a mano aperte** in `prove\da-verificare.md` per questa versione: prima di pubblicare
+  si propone a Zyruel una sessione di prove a schermo fatta da Claude, quando lui è al PC (per
+  premere "Consenti", `/prova` sezione 4), con quelle sezioni come brief (CLAUDE.md, "Una funzione
+  grande in più sessioni"). Restano solo le prove che Claude non può fare (un dialogo Apri/Salva,
+  una rete o un disco che non c'è); quante sono si dice a Zyruel, che decide se pubblicare lo
+  stesso. Nella 1.0.0-beta.10 le prove aperte della versione erano 32 e il file è cresciuto del
+  17% nel ciclo (2.531 righe).
 
 ## 3. Versione nei documenti
 
@@ -260,5 +267,5 @@ sha256sum "build/z-f-$V.exe"
 - Resoconto a Zyruel: versione, link della pull request e della Release, sha di `main`, le
   dimensioni, e le prove a mano che restano in `prove\da-verificare.md`. Gli exe già distribuiti
   sul canale giusto si aggiornano da soli entro un giorno.
-- In fondo al resoconto, una riga che ricorda il bilancio del ciclo: `/bilancio $V`, meglio in
-  una sessione nuova (skill `bilancio`).
+- In fondo al resoconto, una riga che ricorda la revisione del ciclo: `/zw:review $V`, in una
+  sessione nuova.

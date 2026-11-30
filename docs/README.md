@@ -15,4 +15,4 @@
 | [NOVITA.md](../NOVITA.md) | Storia: cosa cambia in ogni versione; la sezione del rilascio è la nota della Release | Prima di un rilascio | Con ogni funzione, nella sezione della versione in corso |
 | [README.md](../README.md) | Per chi usa [z]f: cos'è, dove scaricarlo, cosa sa fare, scorciatoie, come compilarlo. Breve, niente misure né dettagli interni | — | Solo se cambia qualcosa per chi lo usa |
 
-La storia del codice è quella di git. Fuori da git: `build/` (eseguibili, registro `z-f-log.txt`, i bilanci di `/bilancio` in `build/bilanci/`) e `locale/` (i dati di `/zw:review`).
+La storia del codice è quella di git. Fuori da git: `build/` (eseguibili, registro `z-f-log.txt`, i bilanci fino alla 1.0.0-beta.7 in `build/bilanci/`) e `locale/` (dati e resoconti di `/zw:review`).

@@ -47,12 +47,12 @@ commit solo quando li chiede, la chiusura e la guardia (`docs/decisioni.md`, D-0
   `main` senza `/rilascio`, non la si apre e gli si ricorda `/rilascio`). `main` è protetto su
   GitHub e da `.githooks/pre-push` (attivo con `git config core.hooksPath .githooks`, una volta
   per copia del repository).
-- **Bilancio:** dopo un rilascio, `/bilancio` (skill in `.claude/skills/bilancio`, la lancia solo
-  Zyruel) valuta come si è lavorato nel ciclo: processo, decisioni, skill, script, permessi.
-  Prende i dati dalle trascrizioni delle sessioni e da git e scrive un resoconto privato in
-  `build\bilanci\`; si applicano solo le proposte che Zyruel sceglie. Resta finché `/zw:review`
-  del plugin, con i dati in `locale/reviews/` e la configurazione in `.claude/review.json`, non
-  lo sostituisce su un ciclo vero (D-002).
+- **Revisione del ciclo:** dopo un rilascio, `/zw:review` del plugin (la lancia solo Zyruel)
+  valuta come si è lavorato nel ciclo: processo, decisioni, skill, script, permessi. Prende i dati
+  dalle trascrizioni delle sessioni e da git e scrive un resoconto privato in `locale/reviews/`,
+  con la configurazione di [z]f in `.claude/review.json`; si applicano solo le proposte che Zyruel
+  sceglie. Ha preso il posto di `/bilancio` (D-004); i bilanci fino alla 1.0.0-beta.7 restano in
+  `build\bilanci\`.
 - **Repository pubblico:** nei file e nei messaggi di commit niente dati personali (l'autore è
   Zyruel, mai il nome di battesimo; niente riferimenti ad amici o altre persone; niente percorsi con
   il nome utente, nomi di server, condivisioni e cartelle di lavoro: negli esempi `\\server\…`,

@@ -53,7 +53,7 @@ if [ "$1" = "--prova" ]; then
 0|python -I -X utf8 -c \"print(open('NOVITA.md',encoding='utf-8').read()[:100])\"
 0|python - <<'EOF'\nimport json\nopen('dati.json','w').write('{}')\nEOF
 0|python -I prove/rotella.py 1234 2
-0|python -I -X utf8 .claude/skills/bilancio/raccogli.py 1.0.0-beta.7
+0|python -I -X utf8 prove/formattata-prova.py
 CASI
     # Controllo dello schermo: JSON intero (atteso|strumento|input)
     while IFS='|' read -r atteso t i; do

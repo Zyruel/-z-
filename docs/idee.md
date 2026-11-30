@@ -253,3 +253,9 @@ Le opzioni non scelte delle decisioni in `decisioni.md`.
   (30/11, n. 34 della revisione prima della 1.0.0-beta.10). Non scelta: Zyruel ha preferito
   correggere i nomi in posto, con una nota in fondo a D-003. Motivo proposto da Claude, da
   confermare: è un cambio di nomi, non di scelte.
+- **Tenere `/bilancio` accanto a `/zw:review`** (alternativa a D-004). Non scelta: due strumenti
+  per la stessa cosa, e le beta.8 e beta.9 sono rimaste senza revisione.
+- **Archiviare le prove a mano vecchie** (revisione della 1.0.0-beta.10, proposta 6 b):
+  `/rilascio` sposta le prove mai fatte delle versioni passate in un elenco "mai provate" fuori
+  da `prove\da-verificare.md` (2.531 righe, +17% nel ciclo). Non scelta: il file si accorcia ma
+  le prove non si fanno; scelta la via a, una sessione di prove a schermo prima del rilascio.
