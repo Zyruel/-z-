@@ -8,7 +8,7 @@ erano `0.N`. Ogni rilascio, dalla 1.0.0-beta.2, ha un tag `v<versione>` e una
 versione sono nelle sezioni di `prove\da-verificare.md`; i dettagli tecnici in
 [`ARCHITETTURA.md`](docs/ARCHITETTURA.md).
 
-## 1.0.0-beta.10 (in corso)
+## 1.0.0-beta.10 (novembre 2026)
 
 - **Tema chiaro:** nelle opzioni, sezione Aspetto, "Tema" sceglie tra **Come Windows**
   (predefinito: chiaro o scuro come le app di Windows, e cambia da solo quando lo si cambia in

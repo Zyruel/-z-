@@ -5,6 +5,21 @@ quel codice, o tutti insieme in un momento tranquillo. Quando una voce è fatta 
 (la storia resta in git). Le idee nuove sono in `idee.md`, le prove a mano in
 `prove\da-verificare.md`, i debiti tecnici più grandi in `CLAUDE.md`.
 
+- [ ] **"Ricollega" mentre la cartella si sta ancora aprendo** (`tabs.cpp`, `hereNow`/`stillAt`;
+  `sidebar.cpp`, `onNetDone`; dal controllo prima della 1.0.0-beta.10, probabile, non provato).
+  `stillAt` vuole `!A.loading`: clic su un preferito di rete spento, la lettura resta appesa
+  20–45 s, intanto "Ricollega…" riesce; arriva solo "Unità G: ricollegata" e la cartella non si
+  apre, anche se non si è andati altrove. Proposta: `hereNow` ricorda la cartella che si sta
+  aprendo, non solo `A.cur->path`; oppure si accetta e si scrive in ARCHITETTURA.
+
+- [ ] **Rilettura dei link di riferimento nel Markdown** (`preview.cpp`, `pvMd`; dal controllo
+  prima della 1.0.0-beta.10, dubbio). Si rilegge solo se `found.size() != defs.size()`: si
+  confrontano i conteggi, non le etichette, e torna solo se `found` è sempre dentro `defs` (non
+  trovato un caso contrario). Proposta: scriverlo nel commento, o confrontare le etichette.
+
+- [ ] **Commento vecchio in `pvDrawNodeBox`** (`preview.cpp`): resta "hot: sotto il mouse" di
+  quando `hot` era un `bool`; la riga sotto descrive già la dissolvenza. Proposta: toglierlo.
+
 - [ ] **Il menu della finestra aperto con Alt+Spazio finisce nel registro** (`input.cpp`,
   `wndProc`, visto il 30/11 in z-f-dev nelle prove del prompt 008). `DefWindowProc` apre il menu
   dentro `WM_SYSCHAR`, che non è tra i messaggi esclusi dalla misura: "messaggio lento 0x0106"
