@@ -4,7 +4,7 @@ File explorer per Windows, veloce e leggero: C++ con Win32 e Direct3D 11, senza 
 dipendenze. L'obiettivo è che ogni operazione sembri istantanea. È gratuito e il codice è
 libero, con [licenza MIT](LICENSE).
 
-**Versione attuale: 1.0.0-beta.9.** Cosa cambia in ogni versione è in [`NOVITA.md`](NOVITA.md).
+**Versione attuale: 1.0.0-beta.10.** Cosa cambia in ogni versione è in [`NOVITA.md`](NOVITA.md).
 
 ## Scaricare
 
@@ -36,7 +36,9 @@ bit (provato su Windows 11).
   viste e ricordati per cartella; un clic sull'intestazione chiude o apre un gruppo.
 - **Anteprima** (Alt+P) di immagini, testo e cartelle, a destra o in basso (˅ accanto a ◨, Alt+Shift+P);
   una cartella nell'anteprima è una seconda lista, con la sua vista e il suo filtro, su cui si
-  seleziona, si copia, si trascina e si rinomina.
+  seleziona, si copia, si trascina e si rinomina; il testo si seleziona e si copia com'è nel file;
+  JSON e XML hanno i colori della sintassi, e oggetti ed elementi che si chiudono e si riaprono (+ e −);
+  il Markdown si legge come un documento (titoli, grassetto, elenchi, codice, tabelle), e se ne copia il testo che si vede.
 - **Viste con lo zoom** (Ctrl+rotellina): Dettagli, Elenco a colonne, Icone con le miniature da
   piccole a molto grandi; la vista si ricorda per cartella.
 - **Operazioni sui file** con il motore di Explorer (avanzamento, conflitti, permessi), **annulla e
@@ -57,6 +59,7 @@ bit (provato su Windows 11).
 - **Si aggiorna da solo:** una volta al giorno guarda se c'è una versione nuova, la scarica, ne
   controlla la firma e la installa per il prossimo avvio. Un pallino su ⚙ lo segnala, e in fondo
   alle opzioni "Aggiorna" riavvia subito [z]f con le stesse schede. Si spegne nelle opzioni.
+- **Tema chiaro o scuro**, o come le app di Windows (il predefinito), anche quando lo si cambia.
 - **Opzioni** (⚙ in alto a sinistra, Ctrl+,) con effetto immediato.
 
 ## Scorciatoie
@@ -94,7 +97,7 @@ Le stesse che elencano le opzioni (Ctrl+,), dove si possono anche cercare.
 | Ctrl+A | Seleziona tutto ciò che è visibile |
 | Lettere | Filtra i nomi mentre si scrive |
 | Backspace | Toglie l'ultima lettera del filtro |
-| Esc | Toglie il filtro per nome, poi quelli delle colonne, poi la selezione (nell'anteprima, poi torna alla lista) |
+| Esc | Toglie il filtro per nome, poi quelli delle colonne, poi la selezione (nell'anteprima anche quella del testo, poi torna alla lista) |
 
 ### File
 
@@ -136,6 +139,10 @@ Le stesse che elencano le opzioni (Ctrl+,), dove si possono anche cercare.
 | Alt+Shift+P | Sposta l'anteprima a destra o in basso |
 | Tab · clic nel pannello | Passa la tastiera alla lista o all'anteprima di una cartella |
 | Doppio clic nell'anteprima | Apre il file; una cartella in una nuova scheda in background |
+| Trascina nel testo dell'anteprima · doppio clic · triplo clic | Seleziona il testo · la parola · la riga (nel Markdown letto: il paragrafo) |
+| Clic sul quadratino di un JSON o XML | Chiude (−) o riapre (+) l'oggetto o l'array del JSON, l'elemento dell'XML |
+| Ctrl+C · Ctrl+A | Copia il testo selezionato · seleziona tutto il testo dell'anteprima, quando ha la tastiera |
+| Rotellina di lato · Shift+rotellina | Scorre di lato la tabella del Markdown sotto il mouse, se è più larga dell'anteprima |
 | Ctrl+Shift+2 · Ctrl+Shift+3 | Passa alla vista Dettagli · Elenco |
 | Ctrl+Shift+4 · Ctrl+Shift+5 · Ctrl+Shift+6 | Passa alle icone piccole · medie · grandi (zoom 40 · 70 · 100%) |
 | Ctrl+rotellina | Cambia lo zoom della lista: Dettagli, Elenco, Icone da 20 a 100% (sull'anteprima: la sua vista) |

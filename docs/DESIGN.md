@@ -33,8 +33,16 @@ due non coincidono, va corretto uno dei due nello stesso momento.
 
 ## 2. Colori
 
-Tema scuro unico. Sono ammessi solo i colori di `theme.h`: un colore nuovo si aggiunge lì, con un
-nome che dice a cosa serve.
+Due temi, **scuro** e **chiaro**, più **Come Windows** (il predefinito), che segue la modalità
+delle app scelta in Windows e cambia insieme a lei, senza riavviare. Il tema si sceglie nelle
+opzioni (Aspetto, "Tema") e cambia tutto subito, anche la cornice della finestra e il menu
+completo di Windows. Sono ammessi solo i colori di `theme.h`: un colore nuovo si aggiunge lì
+(nella tabella `ZF_COLORS`), con un nome che dice a cosa serve e con **i due valori**, scuro e
+chiaro; vale anche per i colori che verranno (per esempio la sintassi nell'anteprima). Il chiaro
+tiene i rapporti di contrasto dello scuro; lì lo sfondo della lista è il più chiaro, le barre un
+po' più scure, e gli stati del mouse (`C_HOVER`, `C_HOVER_STRONG`, `C_HOVER_PANEL`) sono nero
+trasparente, così si vedono uguali su sfondo, barre e barra laterale. I contrasti scritti qui
+sotto sono del tema scuro.
 
 | Nome | Uso |
 |---|---|
@@ -52,7 +60,7 @@ nome che dice a cosa serve.
 | `C_SEL` | selezionato; elemento corrente (cartella corrente nella barra laterale, voce attiva di un menu) |
 | `C_SEL_HOVER` | selezionato e sotto il mouse |
 | `C_SEL_EDGE` | cursore da tastiera |
-| `C_SEL_TEXT` | testo selezionato dentro una casella di testo |
+| `C_SEL_TEXT` | testo selezionato dentro una casella di testo, e nel testo dell'anteprima che ha la tastiera (senza: `C_SEL`) |
 | `C_MARQUEE` | fondo del rettangolo di selezione (`C_SEL_EDGE` trasparente) |
 | `C_SCROLL` | barra di scorrimento, barra d'uso delle unità |
 | `C_TEXT` | testo primario |
@@ -60,12 +68,14 @@ nome che dice a cosa serve.
 | `C_DIM_SEL` | il testo secondario di `C_DIM` sopra `C_SEL` (voce selezionata, voce attiva di un menu o di "Vai a"): lì `C_DIM` scende a 3,5:1 (2,9 su `C_SEL_HOVER`), questo è 5,4 e 4,4 |
 | `C_FAINT` | voci disattivate, file nascosti, suggerimento a casella vuota ("Cerca…"): ciò che si può non leggere. Contrasto 2,5–3:1, sotto il minimo per il testo: mai per un testo che porta un'informazione |
 | `C_ACCENT` | stato attivo, informazione, filtro, scheda attiva |
-| `C_ERR` | errori, spazio su disco oltre il 90% |
+| `C_ERR` | errori, spazio su disco oltre il 90%, voci non raggiungibili della barra laterale |
 | `C_FOLDER`, `C_FILE` | segnaposto delle icone |
 | `C_ICON`, `C_ICON_HIDDEN` | icone e immagini come sono (bianco, che moltiplica la texture); file nascosti al 43% |
 | `C_CLOSE`, `C_ON_CLOSE` | pulsante chiudi della finestra sotto il mouse: il rosso di Windows (#C42B1C), simbolo bianco |
 | `C_KNOB_ON` | pallino di un interruttore acceso, sul fondo `C_ACCENT` |
 | `C_SEL_EDGE_PARENT` | pillola dell'unità che contiene la cartella aperta (`C_SEL_EDGE` al 60%) |
+| `C_SYN_KEY`, `C_SYN_STRING`, `C_SYN_NUMBER`, `C_SYN_LITERAL` | sintassi nell'anteprima formattata: nel JSON chiave, stringa, numero, true/false/null; l'XML usa gli stessi (§7, "Pannello di anteprima"). Tutti sopra 4,5:1 in tutti e due i temi (il più vicino al minimo: il numero nel chiaro, 4,6:1) |
+| `C_CODE` | fondo del codice nel Markdown letto (in linea e a blocchi) e delle righe alterne delle tabelle |
 
 **Gerarchia del testo: si fa con il colore** (`C_TEXT` → `C_DIM` → `C_FAINT`), mai con la
 dimensione o con il grassetto.
@@ -109,6 +119,8 @@ arrotonda per difetto, così i bordi cadono su pixel interi.
   l'allineamento. È contenuto del file, non interfaccia; si sceglie nelle opzioni
   (`carattere_anteprima`). Intestazione, banda in fondo e note dell'anteprima restano in
   Segoe UI.
+- **Seconda eccezione: il Markdown letto nell'anteprima** ha titoli più grandi, grassetto e
+  corsivo, perché sono il contenuto del file (sezione 7, "Markdown letto").
 - **Testo su più righe** (tooltip, testo nell'anteprima, spiegazioni delle opzioni): interlinea
   `LINE_GAP` (3); a capo dopo l'ultimo spazio che ci sta (`textLineEnd`).
 - **ClearType** se Windows lo usa, altrimenti scala di grigi.
@@ -166,7 +178,7 @@ Valgono per righe, voci della barra laterale, schede e voci di menu.
 | Stato | Aspetto |
 |---|---|
 | normale | nessun fondo |
-| sotto il mouse | `C_HOVER`, in dissolvenza; nei pannelli sovrapposti (fondo `C_MENU`) `C_HOVER_PANEL`. Nella lista e nell'anteprima segue anche il contenuto che si sposta sotto il mouse fermo (rotellina, filtro, ricarica); lo stesso l'intestazione delle colonne (bordo e imbuto del filtro), dopo Esc da un menu o con Ctrl+B e Alt+P che la spostano |
+| sotto il mouse | `C_HOVER`, in dissolvenza; nei pannelli sovrapposti (fondo `C_MENU`) `C_HOVER_PANEL`. Nella lista, nella barra laterale (anche il cestino e il glifo di una voce) e nell'anteprima (anche il quadratino di un nodo e la barra di una tabella) segue anche il contenuto che si sposta sotto il mouse fermo (rotellina, filtro, ricarica); lo stesso l'intestazione delle colonne (bordo e imbuto del filtro), dopo Esc da un menu o con Ctrl+B e Alt+P che la spostano |
 | selezionato | `C_SEL`; sotto il mouse `C_SEL_HOVER`; il testo secondario (date, dimensioni) in `C_DIM_SEL` |
 | corrente (cartella aperta, scheda attiva) | `C_SEL` nella barra laterale; per le schede fondo `C_BAR` e barra `C_ACCENT` in alto |
 | cursore da tastiera | pillola verticale `PILL_W` a sinistra in `C_SEL_EDGE` (metà dell'altezza della riga), più un contorno 1 px arrotondato se l'elemento non è selezionato |
@@ -447,9 +459,8 @@ doppione.
     dà "Estratto e copiato: foto.jpg" / "Estratti e copiati 3 elementi"; un errore dice cosa e perché
     ("Impossibile estrarre a.txt: è danneggiato (e altri 2)"). Il trascinamento parte quando i file
     ci sono, col tasto ancora premuto, ed è sempre una copia. Uno zip dentro uno zip si apre nella
-    lista solo se è l'ultima apertura chiesta e l'utente è ancora nella scheda e nella cartella da
-    cui l'ha chiesto (l'esito di un lavoro non lo porta mai via da dove è andato nel frattempo); un
-    file si apre comunque;
+    lista solo se è l'ultima apertura chiesta e si è ancora dove la si è chiesta ("Avvisi": l'esito
+    di un lavoro non porta via); un file si apre comunque;
   - un file cifrato o compresso in un modo che [z]f non conosce si lascia a Windows: avviso
     informativo ("a.txt è cifrato: si apre in Esplora file") ed Esplora file selezionato sulla voce.
 - **Rettangolo di selezione** (`listmouse.cpp`):
@@ -558,7 +569,179 @@ doppione.
   - **immagine**: centrata nello spazio, 1:1 (la decodifica la riduce già alla misura), mai
     ingrandita; nessuna cornice, nessuna scacchiera dietro la trasparenza;
   - **testo**: carattere dell'anteprima (sezione 4), `C_TEXT`, a capo sulle parole, interlinea
-    `LINE_GAP`; "File vuoto" in `C_DIM`;
+    `LINE_GAP`; tabulazioni ogni 4 spazi, caratteri di controllo come spazi; "File vuoto" in
+    `C_DIM`. Si seleziona (sezione 8): fondo `C_SEL_TEXT` per tutta l'altezza della riga
+    (interlinea compresa, così le righe selezionate si toccano) con la tastiera nell'anteprima,
+    `C_SEL` senza, come una voce selezionata della lista che non ha la tastiera; una selezione
+    che continua oltre la fine di una riga prende anche il suo a capo, largo uno spazio. Cambiando
+    voce la selezione si perde; lo stesso file riletto (un log che cresce) la tiene;
+  - **testo formattato** (JSON e JSONC, XML; con l'opzione "Anteprima formattata", accesa
+    all'inizio; `anteprima_formattata`; scelte con Zyruel il 29/11/2026, il 002 per il JSON e il
+    003 per l'XML):
+    - **colori della sintassi**: chiave `C_SYN_KEY`, stringa `C_SYN_STRING`, numero
+      `C_SYN_NUMBER`, true/false/null `C_SYN_LITERAL`, punteggiatura e commenti `C_DIM`, una
+      parola che non è JSON `C_TEXT`. Un file non valido o tagliato a 256 KB si colora fin dove si
+      capisce; un `.txt` con dentro un JSON resta testo semplice (decide l'estensione);
+    - **XML**, con gli stessi colori, come gli editor: nome di un tag (anche di `<?xml …?>` e
+      `<!DOCTYPE …>`) `C_SYN_LITERAL`, nome di un attributo `C_SYN_KEY`, valore `C_SYN_STRING`,
+      entità (`&amp;`, `&#169;`) `C_SYN_NUMBER`, testo tra i tag e contenuto di un CDATA
+      `C_TEXT`, i segni `< > / = ?`, `<![CDATA[ ]]>` e i commenti `C_DIM`. Nel tema chiaro tag e
+      attributi sono due blu vicini, ma si distinguono. Le estensioni (`kXmlExt`): `.xml .xaml
+      .svg .config .manifest .csproj .vcxproj .vbproj .fsproj .props .targets .filters .resx
+      .nuspec .natvis .xsd .xsl .xslt .plist .xlf`; anche qui decide l'estensione (un `.txt` con
+      dentro un XML resta semplice, un `.config` che non è XML resta testo);
+    - **nodi richiudibili**: un oggetto o un array che va a capo, o un elemento XML con il tag che
+      chiude su un'altra riga, ha a sinistra della riga che lo
+      apre un **quadratino con − (aperto) o + (chiuso)**, in una colonna larga `NODE_BOX` +
+      `GAP_M` che sposta tutto il testo; lato `NODE_BOX` (9) reso dispari, bordo 1 px `C_FAINT`,
+      segno 1 px `C_DIM` a `GAP_XS` dal bordo; solo nella prima riga visiva della riga. È
+      un'**eccezione per gli alberi di testo**: gruppi e barra laterale restano con ˅/› (scelta
+      con Zyruel: il segno dice cosa fa il clic). Senza nodi (un JSON su una riga) la colonna non
+      c'è;
+    - un nodo chiuso è una riga sola, che non va a capo: il testo fino alla parentesi che apre,
+      " … N voci " in `C_DIM` (1 voce, N voci: le chiavi di un oggetto, i valori di un array), il
+      testo dalla parentesi che chiude alla fine della sua riga: `"scripts": { … 4 voci },`.
+      Nell'XML il testo fino al `>` del tag che apre (fino alla fine della sua prima riga, se il
+      tag va a capo) e dal tag che chiude: `<PropertyGroup> … 2 voci </PropertyGroup>`; le voci
+      sono gli elementi figli e i pezzi di testo non vuoti (i commenti no, come nel JSONC), così un
+      elemento con solo testo su più righe dice "… 1 voce" (scartato con Zyruel: "… N elementi",
+      che lì direbbe "0 elementi"). Un elemento che si chiude da solo (`<path … />`) non è un nodo,
+      anche su più righe;
+    - **clic sul quadratino** (tutta la colonna, alta quanto la riga) o su "… N voci" di un nodo
+      chiuso: si chiude o si apre; il resto della riga si seleziona come il testo (scartato: il
+      clic su tutta la riga, che toglierebbe la selezione su quella riga). Sotto il mouse, in
+      dissolvenza (§6), fondo `C_HOVER` sulla riga da bordo a bordo, quadratino `C_DIM`, segno
+      `C_TEXT`, manina (come i
+      glifi della barra laterale). Il secondo clic di un doppio clic non fa niente, come
+      sull'intestazione di un gruppo. Tooltip come quello di un gruppo: "Oggetto", "Array" o
+      "Elemento", le voci, "Clic: chiudi l'oggetto" (o apri, o l'array, o l'elemento). Niente
+      tastiera, come i gruppi;
+    - scorrimento, a capo e barra di scorrimento saltano le righe dei nodi chiusi; la riga in cima
+      resta dov'è. Passando a un altro file e tornando si riapre tutto (come lo scorrimento);
+      lo stesso file riletto tiene chiusi i nodi che cominciano nella stessa riga;
+    - la selezione attraversa un nodo chiuso: si copia anche il testo nascosto, com'è nel file;
+  - **Markdown letto** (`.md`, `.markdown`; con la stessa opzione "Anteprima formattata", spenta
+    è il testo di oggi). Scelto con Zyruel il 29/11/2026 (prompt 004): letto e non sorgente
+    colorato, perché un `.md` si apre per leggerlo (README, note, documentazione); le misure qui
+    sotto; le strade non prese in `idee.md`. È la seconda eccezione
+    alla sezione 4, dopo il carattere a spaziatura fissa: un documento letto ha titoli più grandi
+    e grassetto, perché sono contenuto del file e non interfaccia. `MD_H1`, `MD_H2`, `MD_INDENT` e
+    `C_CODE` sono in `theme.h` (prompt 005).
+    - **caratteri**: il testo nel carattere dell'interfaccia (Segoe UI, o quello scelto), alla sua
+      dimensione, `C_TEXT`; il grassetto (`**`, `__`) e i titoli in Semibold, come i titoli di
+      Windows 11; il corsivo (`*`, `_`) in corsivo; grassetto e corsivo insieme in Semibold
+      corsivo. Titolo di livello 1 a `MD_H1` (1,5) volte il testo, di livello 2 a `MD_H2`
+      (1,25), dal 3 al 6 alla misura del testo. Codice nel carattere dell'anteprima (sezione 4).
+      Ogni carattere si crea la prima volta che serve e si libera quando l'anteprima passa ad
+      altro. Tabulazioni e caratteri di controllo sono spazi: nel codice come nel testo semplice,
+      negli altri caratteri uno spazio solo, come in un browser (Segoe UI ha un glifo per 0x0C e un
+      riquadro per gli altri);
+    - **i segni non si vedono**: `#`, `**`, `_`, `` ` ``, `>`, `[ ](url)`, `\` davanti a un
+      segno. Le righe di un paragrafo si uniscono e vanno a capo sulle parole alla larghezza del
+      pannello (un a capo da solo nel file è uno spazio); due spazi o `\` alla fine della riga
+      vanno a capo;
+    - **spazi tra i blocchi**: `GAP_M` tra due blocchi (paragrafi, elenchi, citazioni, codice);
+      `GAP_L` sopra un titolo, tranne in cima; interlinea `LINE_GAP` dentro un blocco, come il
+      testo; le voci di un elenco senza spazio tra loro;
+    - **elenchi**: il segno (• al primo livello, ◦ al secondo, ▪ dal terzo; il numero con il punto
+      per quelli numerati) in `C_DIM`, allineato a destra in una colonna larga `MD_INDENT` (24),
+      a `GAP_S` dal testo; ogni livello rientra di `MD_INDENT`. Le voci da spuntare (`- [ ]`,
+      `- [x]`) restano testo (proposta per dopo);
+    - **citazioni** (`>`): una barra larga `EDGE` in `C_FAINT`, a pillola, alta quanto il blocco;
+      il testo a `GAP_L` dalla barra, in `C_DIM`. Una citazione dentro una citazione rientra di
+      nuovo;
+    - **codice**: in linea (`` `x` ``) nel carattere dell'anteprima su un fondo `C_CODE` (nuovo:
+      scuro come `C_BAR`, chiaro `#EEEEEE`: `#F5F5F5`, scelto prima, sul bianco non si vedeva; cambiato
+      su richiesta di Zyruel il 29/11/2026) con angoli `R_S` e `GAP_XS` di margine a sinistra e a
+      destra; un blocco (` ``` ` o rientro di 4 spazi) su un fondo `C_CODE` largo tutto il
+      pannello, angoli `R_S`, `GAP_M` di margine dentro, a capo sulle parole come il testo di
+      oggi, senza colori della sintassi. L'intestazione YAML in cima (`---`) si vede come nel
+      file, nel carattere dell'anteprima e senza fondo;
+    - **tabelle** (quelle di GitHub: `| a | b |` con la riga `| --- |` sotto). La griglia come su
+      GitHub, scelta da Zyruel il 29/11/2026 perché chi apre un README se lo aspetta come lo vede
+      su GitHub; le altre strade in `idee.md`:
+      - **griglia**: un bordo di 1 px `C_LINE` intorno a ogni cella, angoli vivi; le righe del
+        corpo alterne (la seconda, la quarta…) su un fondo `C_CODE`; l'intestazione senza fondo,
+        in Semibold. Ogni cella ha `GAP_M` di margine a sinistra e a destra e `GAP_S` sopra e
+        sotto. La tabella è larga quanto il suo testo, non quanto il pannello, e rientra con
+        elenchi e citazioni come gli altri blocchi;
+      - **celle**: il testo nel carattere dell'interfaccia, con gli stili in linea (grassetto,
+        corsivo, codice, link); `\|` è una barra, anche nel codice. L'allineamento della colonna
+        viene dalla riga `| --- |` (`:---` a sinistra, `:---:` al centro, `---:` a destra); se non
+        c'è, il corpo è a sinistra e l'intestazione al centro. In verticale il testo è a metà della
+        riga; le righe di testo sono alte uguali in tutta la tabella, così in una riga le celle
+        hanno la stessa linea di base. Questi tre dettagli li ha presi Claude da GitHub (regole CSS
+        lette il 29/11/2026, effetto dedotto e non visto su GitHub): da confermare con Zyruel;
+      - **più larga del pannello**: prima le colonne si stringono come in un browser, di più
+        quelle col testo più lungo e mai sotto la parola più lunga, e il testo va a capo sulle
+        parole nella cella; quando neanche le parole più lunghe ci stanno, ogni colonna resta
+        alla sua parola più lunga e la tabella scorre di lato: le parole non si spezzano.
+        Scelto da Zyruel il 29/11/2026, come su GitHub;
+      - **scorrimento di lato** (prompt 007): la tabella si sposta dentro la parte che si vede,
+        dal suo rientro al bordo destro del testo, e lì è tagliata (non passa sotto il segno di
+        un elenco o la barra di una citazione). Si scorre con la rotellina orizzontale, con
+        Maiusc+rotellina (in giù verso destra, come nei browser) e con la barra; la rotellina
+        senza Maiusc resta verticale. Uno scatto sposta `WHEEL_LINES` righe di testo, come in
+        verticale. Ogni tabella ha il suo scorrimento, da 0: si azzera cambiando file e resta,
+        entro il massimo nuovo, a un cambio di larghezza. Scelte di Zyruel del 29/11/2026 (le
+        altre strade in `idee.md`):
+        - **barra**: solo il cursore, `C_SCROLL`, spesso `EDGE` come la barra verticale
+          dell'anteprima, perché le due barre dello stesso pannello siano uguali; `GAP_S` sotto
+          la griglia, sul binario largo quanto la parte che si vede. Si vede **solo col mouse
+          sopra la tabella** (dissolvenza dell'hover), perché a riposo la pagina resta pulita; lo
+          spazio sotto la tabella (`GAP_S` + `EDGE`) c'è anche quando non si vede, se no la barra
+          coprirebbe l'ultima riga. Si prende in una striscia alta `SCROLL_W` (fino a `GAP_S`
+          sotto la barra): sul cursore lo si trascina, sul binario il cursore salta lì e si
+          trascina da lì, come la barra di Elenco; un doppio clic lì conta come un clic;
+        - **ombra al bordo** dove la tabella continua, a sinistra e a destra: `C_BG` sempre più
+          fitto verso il bordo, largo `GAP_L`, sopra il testo tagliato; più leggera quanto meno
+          resta da scorrere, sparisce arrivati in fondo. GitHub non ce l'ha: serve perché la
+          barra si vede solo col mouse sopra, e l'ombra dice anche senza mouse che di lato c'è
+          altro;
+        - **selezione trascinata oltre il bordo** sinistro (prima del rientro) o destro della
+          tabella in cui si seleziona: la tabella scorre, più veloce quanto più il mouse è
+          lontano, come il testo in verticale e come in un browser; intanto si vede la sua barra.
+          Il mouse prende solo quello che si vede: oltre i bordi della parte visibile il punto è
+          al bordo;
+      - **come le legge GitHub**: le celle che mancano in una riga sono vuote, quelle in più non
+        si vedono; una riga senza `|` è una riga con una cella; la tabella finisce a una riga
+        vuota o dove comincia un altro blocco; se le celle dell'intestazione non sono quante quelle
+        della riga `| --- |`, non è una tabella (resta un paragrafo);
+      - **selezione**: si seleziona il testo delle celle, riga di testo per riga di testo, come
+        nel resto; il doppio clic resta nella cella, il triplo prende la riga della tabella. Ctrl+C
+        mette una tabulazione tra due celle e un a capo tra due righe: incollata in un foglio di
+        calcolo, ogni cella va nella sua, come copiando una tabella da un browser. Tabulazione e a
+        capo non hanno un segno selezionato (lì c'è il bordo). Proposta di Claude, da confermare;
+    - **link** (`[testo](url)`, `<https://…>` e gli indirizzi scritti per intero): il testo in
+      `C_ACCENT`, l'indirizzo non si vede. Il clic e il tooltip con l'indirizzo sono per dopo;
+    - **immagini** (`![testo](file)`): il testo alternativo in `C_DIM` (il nome del file se è
+      vuoto); l'immagine no (fuori dal prompt 004);
+    - **barrato** (`~~`): il testo in `C_DIM` con una linea di 1 px a metà dell'altezza delle
+      minuscole; **linea** (`---`, `***` da soli): 1 px `C_LINE` largo tutto il pannello, a metà
+      di una riga;
+    - l'HTML dentro il Markdown resta testo, com'è nel file;
+    - **scorrimento**: le righe hanno altezze diverse, quindi lo scorrimento è in pixel: uno scatto
+      della rotellina sposta `WHEEL_LINES` righe di testo normale; la barra di scorrimento misura i
+      pixel;
+    - **selezione**: si seleziona quello che si vede, come il testo di oggi (stessi colori, doppio
+      e triplo clic sulla parola e sul paragrafo); Ctrl+C copia **il testo che si vede**, senza i
+      segni nascosti (le righe di un paragrafo unite, un a capo tra i blocchi), come un browser.
+      È l'eccezione alla copia uguale al file degli altri testi. Il fondo copre il testo selezionato
+      per tutta l'altezza della riga; dentro un blocco le righe selezionate si toccano (interlinea
+      compresa), tra due blocchi resta lo spazio; sopra il fondo di un codice in linea c'è la
+      selezione. Un a capo vero selezionato (fine di un blocco, a capo forzato, riga del codice) è
+      largo uno spazio dopo la fine della riga, anche su una riga vuota o una linea: è l'a capo che
+      si copia (nelle tabelle no: sopra). Pallini, numeri delle voci e barre delle citazioni non si selezionano e non si
+      copiano. Il mouse non si ferma sui segni nascosti, e il **doppio clic** li attraversa: in
+      `un**bel**lo` prende "unbello", come si vede. Nella copia l'a capo è quello di Windows (CR LF).
+      Questi dettagli li ha proposti Claude nel prompt 006 seguendo il testo semplice e i browser:
+      da confermare con Zyruel.
+      Il **triplo clic** prende il testo
+      fino agli a capo veri, col suo a capo: un paragrafo intero anche se a schermo occupa più
+      righe; nel codice, nelle tabelle e dopo un a capo forzato (due spazi o `\`) la riga. Scelto
+      da Zyruel il 29/11/2026 (prompt 006), perché è la regola del testo semplice (la riga del
+      file) applicata a quello che si vede, ed è quello che fanno i browser e Word; le altre strade
+      in `idee.md`.
   - **cartella**: è una **seconda lista**, la stessa della finestra (`ListPane` in un
     `PaneScope`, `drawListItems`), con le righe allineate a quelle della lista sotto
     l'intestazione. Non si scende nelle sue sottocartelle, ma sulle voci si agisce come nella
@@ -629,8 +812,8 @@ doppione.
     (oltre la soglia di trascinamento di Windows): linea d'inserimento `C_SEL_EDGE` alta `EDGE`,
     la stessa di quando si rilasciano cartelle da fuori; Esc annulla. Cambia solo l'ordine, mai la
     cartella vera. Sotto il mouse la voce ha a destra, nella colonna delle frecce dei titoli, un
-    cestino (`C_DIM`, `C_TEXT` sopra di esso con il fondo `C_HOVER_STRONG`, in dissolvenza con
-    l'hover). **Conferma sul posto, niente dialoghi**: il primo clic lo fa diventare `C_ERR` con
+    cestino (`C_DIM`, `C_TEXT` sopra di esso con il fondo `C_HOVER_STRONG` e il cursore a manina,
+    in dissolvenza con l'hover). **Conferma sul posto, niente dialoghi**: il primo clic lo fa diventare `C_ERR` con
     "Togli?" accanto; il secondo toglie la voce (avviso "Tolta dai preferiti"); uscendo dalla voce
     o con Esc la conferma si annulla;
   - voci con icona e nome; le unità hanno lo spazio libero a destra in `C_DIM` e la barra d'uso
@@ -649,12 +832,52 @@ doppione.
   - unità di rete e ottiche, percorsi di rete e preferiti su di loro arrivano dopo le voci locali,
     una alla volta: intanto hanno il nome generico ("Unità di rete (G:)", senza spazio né barra
     d'uso) o quello della lettura precedente. Niente "caricamento…": la voce c'è già e si completa;
+  - **voci non raggiungibili**: un'unità o un percorso di rete che non si apre (server spento,
+    credenziali rifiutate), un preferito lì sopra o su una lettera che non c'è più hanno nella
+    colonna delle frecce dei titoli il glifo "unità scollegata" (`IC_OFFLINE`, DisconnectDrive) in
+    `C_ERR`, al posto dello spazio libero e della barra d'uso. In un preferito sotto il mouse il
+    cestino entra nella colonna e spinge il glifo alla sua sinistra, a `GAP_M`, con la stessa
+    dissolvenza: si vedono tutti e due (scelta di Zyruel); il clic va al glifo o al cestino dove si
+    vedono in quell'istante, anche durante la dissolvenza. Il tooltip della voce ha in testa "Stato"
+    col motivo ("scollegato: il server non risponde", "non raggiungibile: il server non accetta le
+    credenziali", "non raggiungibile: condivisione non trovata", "scollegato: l'unità Q: non c'è")
+    e in fondo "Clic: riprova". Aprendo la voce (o una cartella lì dentro) senza riuscirci, nessun
+    avviso: lo dice la voce; l'avviso resta se la voce non si vede (barra nascosta, sezione chiusa,
+    riga fuori dalla parte scorsa della barra) o se l'errore riguarda solo quella cartella
+    ("Percorso non trovato" su G: si dice anche se G: ha il glifo; non su una lettera che non c'è,
+    dove ogni errore viene da lì). Una cartella che si apre toglie il glifo dalle voci che la
+    contengono e dai preferiti sulla stessa unità o condivisione. Se la rete cade con una cartella lì
+    dentro aperta, la rilettura che non riesce lascia la lista com'è (la cartella non è sparita) e
+    lo dice la voce; F5 riprova;
+  - **il glifo si clicca** (scelta di Zyruel): cursore a manina e, sotto il mouse, il fondo
+    `C_HOVER_STRONG` del cestino; tooltip "Ricollega o togli" con lo stato e "Clic: scegli". Il clic
+    apre sotto il glifo (se sotto non ci sta, sopra la riga: mai sul glifo, dove cadrebbe il
+    secondo clic di un doppio clic) un menu: "Ricollega…" (non per una lettera che non c'è) e il
+    "togli" della voce, lo stesso del menu col tasto destro e del titolo del tooltip quando non c'è
+    niente da ricollegare (`sideRemove`): "Togli dai preferiti", "Disconnetti" (unità di rete),
+    "Elimina percorso di rete" (nel Cestino, si annulla con Ctrl+Z; avviso "Percorso di rete nel
+    Cestino"; se il Cestino non c'è, la shell chiede se eliminarlo per sempre e l'avviso è
+    "Percorso di rete eliminato definitivamente": scelta di Zyruel, la parola dice da sola che Ctrl+Z
+    non lo rimette). Ctrl+Z e Ctrl+Y di un percorso di rete aggiornano subito la barra. "Ricollega…"
+    è anche nel menu col tasto destro della voce. Mentre un'operazione di rete è in corso
+    (ricollega, connetti, disconnetti) "Ricollega…", "Connetti unità di rete…" e "Disconnetti" sono
+    spente. Mentre ricollega, al posto del glifo l'anello di `drawSpinner` (almeno un giro; senza
+    animazioni, solo finché lavora); se Windows chiede le credenziali è la sua finestra; riuscito, il
+    glifo sparisce subito e la voce si apre se la scheda è ancora nella cartella in cui era al clic,
+    altrimenti si resta lì e l'avviso dice "Unità G: ricollegata" o "Condivisione
+    `\\server\condivisione` ricollegata" ("Avvisi": l'esito di un lavoro non porta via; scelta di
+    Zyruel); fallito, l'avviso con il motivo e la condivisione (è un'azione chiesta: si dice anche se
+    la voce mostra già il glifo); annullato nella finestra di Windows, niente. Il doppio clic sul
+    glifo conta come un clic. Un menu della barra agisce sulla voce per cui si è aperto anche se
+    intanto la barra è stata riletta (una lettera in più sposta le altre); se la voce non c'è più,
+    l'avviso "La voce non è più nella barra laterale";
   - **percorsi di rete** di Windows (una condivisione senza lettera, da "Aggiungi un percorso di
     rete"): dopo le unità, sotto Questo PC, come in Explorer. Icona di cartella (quella di
     Explorer, e niente rete per chiederla), il nome dato in Windows, spazio libero e barra d'uso
     come le unità quando arrivano; la pillola come le unità, sulla voce che contiene la cartella
     aperta. Tooltip: Tipo "Percorso di rete", `\\server\condivisione`, spazio. Menu: Apri, Apri in
-    nuova scheda, Proprietà. In "Questo PC" nella lista hanno il tipo "Percorso di rete";
+    nuova scheda, Elimina percorso di rete, Proprietà. In "Questo PC" nella lista hanno il tipo
+    "Percorso di rete";
   - arriva in fondo alla finestra, con il bordo `C_LINE` per tutta l'altezza, e resta tutta per
     le sue voci;
   - **larghezza**: predefinita `SIDE_W` (210), minima `SIDE_MIN` (150), al massimo `SIDE_MAX`
@@ -693,6 +916,10 @@ doppione.
 - **Avvisi** (`notice`): una riga a sinistra nella barra di stato.
   - informazione in `C_ACCENT` per 2,5 s, errore in `C_ERR` per 4 s;
   - ogni azione che non ha un effetto visibile immediato dà un avviso ("Percorso copiato", "Aggiunta ai preferiti");
+  - **l'esito di un lavoro non porta via da dove si è andati nel frattempo:** un lavoro il cui esito
+    apre una cartella (uno zip dentro uno zip estratto, una voce di rete ricollegata) la apre solo se
+    si è ancora nella scheda e nella cartella da cui lo si è chiesto (`hereNow`, `stillAt`);
+    altrimenti si resta dove si è;
   - **annulla e ripeti** danno sempre un avviso, perché possono agire in un'altra cartella: cosa
     e dove ("Annullato lo spostamento: 3 elementi di nuovo in Download", "Annullata la copia di
     a.txt: nel Cestino", "Ripetuta la rinomina: di nuovo foto.jpg"). Se qualcosa non si è potuto
@@ -717,6 +944,12 @@ doppione.
     Windows col tasto destro" (`menu_completo`) i ruoli si scambiano nella lista: il tasto destro
     apre il menu della shell, Shift+tasto destro il nostro; schede, barra laterale e percorso
     tengono sempre il nostro;
+  - aperto dalla tastiera (tasto Menu) ha evidenziata la prima voce attiva, mai quella che il mouse
+    aveva in un menu usato prima;
+  - **sul testo dell'anteprima** (tasto destro, anche con Shift, o tasto Menu con la tastiera nel
+    testo, aperto sotto la prima riga): "Copia" (disattivata senza selezione) e "Seleziona tutto",
+    come in ogni testo di Windows, con le scorciatoie Ctrl+C e Ctrl+A. Il tasto destro dà la
+    tastiera all'anteprima e non tocca la selezione. Proposta di Zyruel del 29/11/2026;
   - il menu completo della shell compare quando Windows l'ha costruito (200–450 ms): lo fa un
     thread suo e intanto l'interfaccia continua. Un clic o un tasto in quell'attesa lo annulla:
     l'utente è passato ad altro e un menu che compare dopo sarebbe una sorpresa;
@@ -770,8 +1003,8 @@ doppione.
   - una riga di un'opzione che ha anche una scorciatoia (Dimensione del testo, Barra laterale,
     Anteprima, Posizione dell'anteprima) la dice nel tooltip: l'etichetta come titolo e la riga
     "Scorciatoia" (per la dimensione del testo anche "Predefinita", Ctrl+0), come in §8;
-  - sezioni: Aspetto (dimensione del testo, carattere, animazioni), Finestra (barra laterale,
-    anteprima, sua posizione, carattere dell'anteprima), Integrazione con Windows ("[z]f al posto
+  - sezioni: Aspetto (tema: Come Windows, Scuro, Chiaro; dimensione del testo, carattere, animazioni), Finestra (barra laterale,
+    anteprima, sua posizione, carattere dell'anteprima, "Anteprima formattata"), Integrazione con Windows ("[z]f al posto
     di Explorer", "Una finestra per ogni cartella aperta da fuori", menu completo, dialoghi), File
     ("Annullamento anche dopo il riavvio", dimensione delle cartelle, "Estensioni dei file nei
     nomi"), Avvio e aggiornamenti
@@ -783,7 +1016,7 @@ doppione.
     dell'aggiornamento (cliccabile, vedi "Versione e aggiornamento");
   - si chiude con Esc (prima svuota la ricerca), con la × o cliccando fuori.
 - **Interruttore:** pillola 32×16 come in Windows 11: spento è un contorno `C_DIM` con il pallino
-  `C_DIM`; acceso è pieno `C_ACCENT` con il pallino scuro. Il pallino scorre (τ come l'indicatore
+  `C_DIM`; acceso è pieno `C_ACCENT` con il pallino `C_KNOB_ON` (scuro nel tema scuro, bianco nel chiaro). Il pallino scorre (τ come l'indicatore
   della scheda). Tutta la riga è cliccabile.
 - **Selettore:** "−  13 px  +" o "‹  Segoe UI  ›": su un fondo `C_INPUT` arrotondato `R_S`
   attorno a tutto il selettore, come una casella, così si vede che il valore si cambia; pulsanti
@@ -837,7 +1070,8 @@ doppione.
   - mouse: la voce sotto il mouse diventa attiva; clic apre, clic centrale o Ctrl+clic in una
     nuova scheda; clic fuori chiude e basta, come i menu; tooltip con il percorso completo.
 - **Icona dell'applicazione** (`src\z-f.ico`, risorsa di `src\z-f.rc`): "[z]" in `C_ACCENT` su un
-  quadrato arrotondato `C_BG`, gli stessi due colori dell'interfaccia. Forma geometrica, senza font:
+  quadrato arrotondato `C_BG`, con i valori del tema scuro (l'icona è una sola per tutti e due i
+  temi; `strumenti\icona.py` li legge da `theme.h`). Forma geometrica, senza font:
   parentesi quadre con asta e grazie dello stesso spessore, "z" minuscola centrata fra le due.
   - misure: quelle di ogni DPI comune, piccola e grande (100% 16/32, 125% 20/40, 150% 24/48, 175%
     28/56, 200% 32/64, 225% 36/72), più 256, tutte in PNG: una misura che manca Windows la
@@ -872,6 +1106,8 @@ doppione.
 | tasto destro sull'intestazione | il menu delle colonne: quali si vedono, "Raggruppa per…" |
 | clic sull'imbuto accanto al titolo di una colonna | il menu del filtro della colonna, con i valori presenti |
 | clic sull'intestazione di un gruppo | chiude o apre il gruppo |
+| clic sul quadratino di un nodo (o su "… N voci") nell'anteprima di un JSON o XML | chiude o apre l'oggetto, l'array o l'elemento |
+| trascina nel testo dell'anteprima | seleziona i caratteri (oltre il bordo alto o basso il testo scorre; nel Markdown letto, oltre il bordo sinistro o destro di una tabella più larga del pannello, la tabella scorre di lato); doppio clic la parola, triplo clic la riga (nel Markdown letto il paragrafo), Shift+clic allunga la selezione; il clic dà la tastiera all'anteprima |
 | trascina il bordo della barra laterale o dell'anteprima | larghezza del pannello (altezza dell'anteprima in basso); doppio clic: predefinita |
 | clic su ˅ accanto a ◨ | posizione dell'anteprima: a destra o in basso |
 | trascina un preferito | lo sposta tra gli altri preferiti (solo l'ordine); Esc annulla |
@@ -879,6 +1115,7 @@ doppione.
 | trascina col tasto destro | al rilascio, un menu chiede cosa fare |
 | rotellina | scorre l'elemento sotto il mouse, non quello attivo; le frazioni di scatto dei touchpad si sommano (negli elenchi a righe intere) |
 | Ctrl+rotellina | zoom della lista: Dettagli, Elenco, Icone da 20 a 100% (solo la lista; il testo con Ctrl +/−); sopra l'anteprima di una cartella, la vista dell'anteprima |
+| rotellina orizzontale, Maiusc+rotellina | sopra una tabella del Markdown letto più larga del pannello, la fa scorrere di lato (Maiusc+rotellina in giù: verso destra); altrove la rotellina orizzontale non fa niente e Maiusc+rotellina è la rotellina |
 | tasti laterali; tasti Indietro/Avanti della tastiera; gesti del touchpad "Spostamento indietro/avanti" di Windows | indietro / avanti (sopra le opzioni e "Vai a": niente) |
 
 ### Tastiera
@@ -897,12 +1134,20 @@ doppione.
   testo Ctrl+Z non tocca i file.
 - **Esc toglie un livello alla volta:** rettangolo, bordo o preferito trascinato (si torna a prima), conferma del cestino → menu →
   modifica in corso → filtro per nome → filtri delle colonne → selezione → (nell'anteprima) la
-  tastiera torna alla lista. Nei pannelli
+  tastiera torna alla lista. Nel testo dell'anteprima: selezione del testo → la tastiera torna
+  alla lista. Nei pannelli
   con una ricerca (opzioni, "Vai a"): prima svuota la ricerca, poi chiude.
 - **Digitare filtra subito:** nessun campo da attivare prima. Filtra la lista che ha la tastiera:
   la lista principale o l'anteprima di una cartella, ognuna col suo campo.
 - **Tab** passa la tastiera tra la lista e l'anteprima di una cartella; la lista che ce l'ha
   mostra il cursore (Ctrl+Tab resta il cambio di scheda).
+- **Il testo dell'anteprima** prende la tastiera col clic: Ctrl+C copia la selezione (com'è nel
+  file: tabulazioni e a capo compresi; del Markdown letto il testo che si vede), Ctrl+A seleziona tutto il testo letto; gli altri tasti
+  restano della lista (le frecce cambiano voce). Un clic nella lista ridà la tastiera alla lista
+  e Ctrl+C copia di nuovo i file.
+- **Durante una rinomina la tastiera resta alla casella:** il tasto destro, che lì non apre menu,
+  non la passa al testo o all'anteprima; Invio, Esc e Ctrl+A restano della rinomina. Il clic
+  altrove la conferma, come prima.
 
 ### Tooltip
 - Compaiono dopo `TIP_DELAY` (500 ms) fermi su un elemento; passando a un elemento vicino entro
@@ -953,7 +1198,8 @@ doppione.
   tocca quel codice.
 - **Componenti riusati:** `rect`, `drawText` (`drawTextMarked` per evidenziare lettere), `TextField`,
   `drawPanel`, il menu (`menuAdd`/`menuPlace`), le voci e la barra di scorrimento degli elenchi nei
-  pannelli (`drawPanelItem`, `drawPanelScroll`), il tooltip (`tipRow`), `notice`. Niente seconde
+  pannelli (`drawPanelItem`, `drawPanelScroll`; in orizzontale `drawPanelScrollH`, con il cursore di
+  `panelThumb` anche per il mouse), il tooltip (`tipRow`), `notice`. Niente seconde
   implementazioni dello stesso componente.
 - **Animazioni** solo con `approach`, `hoverFadeUpdate`/`hoverAlpha`, `easeOut` e `fadeA`.
   Ogni animazione imposta `A.animActive` finché si muove: è l'unico modo per avere un altro frame.

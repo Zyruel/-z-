@@ -26,6 +26,17 @@ static void tabSwap(TabState& t) {
     std::swap(A.zoom, t.zoom);
 }
 
+// Dove si è ora: la scheda attiva (TabState::id) e la sua cartella, da ricordare alla partenza di un
+// lavoro il cui esito apre una cartella. La apre solo se si è ancora lì (stillAt): l'esito di un
+// lavoro non porta via da dove si è andati nel frattempo (DESIGN §7, "Avvisi")
+static void hereNow(uint32_t& tab, std::wstring& path) {
+    tab = A.tabs[(size_t)A.tab].id;
+    path = A.cur ? A.cur->path : L"\x1"; // prima della prima cartella: in nessun posto
+}
+static bool stillAt(uint32_t tab, const std::wstring& path) {
+    return A.tabs[(size_t)A.tab].id == tab && A.cur && !A.loading && A.cur->path == path;
+}
+
 // Nome breve di una cartella: "Documenti", "C:\", "Questo PC"
 static std::wstring folderTitle(const std::wstring& path) {
     if (path.empty()) return L"Questo PC";

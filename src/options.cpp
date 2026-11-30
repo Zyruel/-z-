@@ -46,7 +46,7 @@ static Shortcut kSel[] = {
     { { { L"Ctrl+A", 0 } }, L"Seleziona tutto ciò che è visibile" },
     { { { L"Lettere", 0 } }, L"Filtra i nomi mentre si scrive" },
     { { { L"Backspace", 0 } }, L"Toglie l'ultima lettera del filtro" },
-    { { { L"Esc", M_FILTER_CLEAR } }, L"Toglie il filtro per nome, poi quelli delle colonne, poi la selezione (nell'anteprima, poi torna alla lista)" },
+    { { { L"Esc", M_FILTER_CLEAR } }, L"Toglie il filtro per nome, poi quelli delle colonne, poi la selezione (nell'anteprima anche quella del testo, poi torna alla lista)" },
 };
 static Shortcut kFiles[] = {
     { { K(M_COPY, KC, 'C'), K(M_CUT, KC, 'X') }, L"Copia · taglia" },
@@ -81,6 +81,12 @@ static Shortcut kView[] = {
     { { K(M_PREVIEW_SWAP, KA | KS, 'P') }, L"Sposta l'anteprima a destra o in basso" },
     { { K(M_PANE_KEYS, 0, VK_TAB), { L"clic nel pannello", 0 } }, L"Passa la tastiera alla lista o all'anteprima di una cartella" },
     { { { L"Doppio clic nell'anteprima", 0 } }, L"Apre il file; una cartella in una nuova scheda in background" },
+    { { { L"Trascina nel testo dell'anteprima", 0 }, { L"doppio clic", 0 }, { L"triplo clic", 0 } }, L"Seleziona il testo · la parola · la riga (nel Markdown letto: il paragrafo)" },
+    { { { L"Clic sul quadratino di un JSON o XML", 0 } }, L"Chiude (\x2212) o riapre (+) l'oggetto o l'array del JSON, l'elemento dell'XML" },
+    // Scritti a mano in previewTextKey: valgono solo con la tastiera nel testo (altrimenti Ctrl+C copia i file)
+    { { { L"Ctrl+C", M_TEXT_COPY }, { L"Ctrl+A", M_TEXT_ALL } }, L"Copia il testo selezionato · seleziona tutto il testo dell'anteprima, quando ha la tastiera" },
+    // Scritti a mano in WM_MOUSEWHEEL e WM_MOUSEHWHEEL (previewHWheel)
+    { { { L"Rotellina di lato", 0 }, { L"Shift+rotellina", 0 } }, L"Scorre di lato la tabella del Markdown sotto il mouse, se è più larga dell'anteprima" },
     { { K(M_VIEW_DETAILS, KC | KS, '2'), K(M_VIEW_LIST, KC | KS, '3') }, L"Passa alla vista Dettagli · Elenco" },
     { { K(M_ICONS_S, KC | KS, '4'), K(M_ICONS_M, KC | KS, '5'), K(M_ICONS_L, KC | KS, '6') },
       L"Passa alle icone piccole · medie · grandi (zoom 40 · 70 · 100%)" },
@@ -206,9 +212,9 @@ static std::wstring shortcutsOf(int cmd) {
 
 enum OptId { OPT_NONE = -1, OPT_CLOSE = 1, OPT_FONT_MINUS, OPT_FONT_PLUS, OPT_FACE_PREV, OPT_FACE_NEXT,
              OPT_ANIM, OPT_SIDEBAR, OPT_DEFAULT, OPT_FOLDER, OPT_PREVIEW, OPT_MONO_PREV, OPT_MONO_NEXT,
-             OPT_PREVIEW_POS_PREV, OPT_PREVIEW_POS_NEXT,
+             OPT_PREVIEW_POS_PREV, OPT_PREVIEW_POS_NEXT, OPT_THEME_PREV, OPT_THEME_NEXT,
              OPT_UNDO_PERSIST, OPT_SHELL_MENU, OPT_DIR_SIZES, OPT_EXT, OPT_DIALOGS, OPT_TIMES,
-             OPT_REOPEN, OPT_UPDATES, OPT_BETA, OPT_UPD_ACT, OPT_SEPARATE, OPT_VERSION };
+             OPT_REOPEN, OPT_UPDATES, OPT_BETA, OPT_UPD_ACT, OPT_SEPARATE, OPT_VERSION, OPT_PREVIEW_FMT };
 enum { OPT_TIP_ROW = 1 << 16 }; // OptionsPanel::tips: oltre, una riga troncata o con una scorciatoia (sotto, una scorciatoia troncata)
 
 struct OptionsPanel {
@@ -228,7 +234,7 @@ struct OptionsPanel {
     std::vector<RowTip> rowTips;       // righe dell'ultimo frame troncate o con una scorciatoia: etichetta e comandi
     int hover = OPT_NONE;
     HoverFade fade;
-    float knobAnim = 0, knobSide = 0, knobDefault = 0, knobPreview = 0, knobUndo = 0, knobMenu = 0, knobDirSizes = 0, knobDialogs = 0, knobTimes = 0; // posizione animata degli interruttori
+    float knobAnim = 0, knobSide = 0, knobDefault = 0, knobPreview = 0, knobFormat = 0, knobUndo = 0, knobMenu = 0, knobDirSizes = 0, knobDialogs = 0, knobTimes = 0; // posizione animata degli interruttori
     float knobReopen = 0, knobUpdates = 0, knobBeta = 0, knobSeparate = 0, knobExt = 0;
 } OP;
 
@@ -275,6 +281,7 @@ static void optionsOpen() {
     OP.knobSide = A.sideVisible ? 1.0f : 0.0f;
     OP.knobDefault = OP.defaultState == 1 ? 1.0f : 0.0f;
     OP.knobPreview = A.prevOpen ? 1.0f : 0.0f;
+    OP.knobFormat = A.prevFormat ? 1.0f : 0.0f;
     OP.knobUndo = A.undoPersist ? 1.0f : 0.0f;
     OP.knobMenu = A.shellMenu ? 1.0f : 0.0f;
     OP.knobDirSizes = A.dirSizes ? 1.0f : 0.0f;
@@ -310,6 +317,13 @@ static void optionsFace(int d) {
     settingsSave();
 }
 
+// Tema: Come Windows → Scuro → Chiaro, in giro
+static void optionsTheme(int d) {
+    A.theme = (A.theme + d + THEME_COUNT) % THEME_COUNT;
+    themeApply();
+    settingsSave();
+}
+
 static void optionsMonoFace(int d) {
     if (OP.monoFaces.size() < 2) return;
     FM.face = faceStep(OP.monoFaces, FM.face, d);
@@ -341,9 +355,12 @@ static void optionsExec(int id) {
     case OPT_FONT_PLUS:  fontSizeStep(1); break;
     case OPT_FACE_PREV:  optionsFace(-1); break;
     case OPT_FACE_NEXT:  optionsFace(1); break;
+    case OPT_THEME_PREV: optionsTheme(-1); break;
+    case OPT_THEME_NEXT: optionsTheme(1); break;
     case OPT_ANIM:       A.animations = !A.animations; settingsSave(); break;
     case OPT_SIDEBAR:    sidebarToggle(); break;
     case OPT_PREVIEW:    previewToggle(); break;
+    case OPT_PREVIEW_FMT: A.prevFormat = !A.prevFormat; settingsSave(); previewFormatChanged(); break;
     case OPT_PREVIEW_POS_PREV: case OPT_PREVIEW_POS_NEXT: previewPlace(!A.prevBottom); break; // due posizioni: ‹ e › si alternano
     case OPT_MONO_PREV:  optionsMonoFace(-1); break;
     case OPT_MONO_NEXT:  optionsMonoFace(1); break;
@@ -654,6 +671,7 @@ static void drawOptions(double dt) {
     bool searching = !OP.search.text.empty();
     if (!searching) {
         section(L"Aspetto");
+        namePick(L"Tema", kThemeNames[A.theme], OPT_THEME_PREV, OPT_THEME_NEXT);
         wchar_t b[16];
         _snwprintf(b, 15, L"%d px", F.px);
         b[15] = 0;
@@ -667,6 +685,8 @@ static void drawOptions(double dt) {
         opt(L"Anteprima", nullptr, A.prevOpen, OP.knobPreview, OPT_PREVIEW, C_DIM, M_PREVIEW);
         namePick(L"Posizione dell'anteprima", A.prevBottom ? L"In basso" : L"A destra", OPT_PREVIEW_POS_PREV, OPT_PREVIEW_POS_NEXT, M_PREVIEW_SWAP);
         namePick(L"Carattere dell'anteprima", FM.face, OPT_MONO_PREV, OPT_MONO_NEXT);
+        opt(L"Anteprima formattata", L"JSON e XML: colori della sintassi, oggetti ed elementi che si chiudono (+ e \x2212). Markdown: letto, senza i segni",
+            A.prevFormat, OP.knobFormat, OPT_PREVIEW_FMT);
         cy += px(ui::GAP_M);
 
         section(L"Integrazione con Windows");

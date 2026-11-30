@@ -17,7 +17,9 @@ enum MenuId { M_OPEN = 1, M_OPENWITH, M_CUT, M_COPY, M_PASTE, M_COPYPATH, M_RENA
               M_UNDO, M_REDO, // annulla, ripeti (fileops.cpp)
               M_ICONS_S, M_ICONS_M, M_ICONS_L, M_VIEW_LIST, M_VIEW_DETAILS, // viste: Icone (40, 70, 100%), Elenco, Dettagli
               M_NET_CONNECT, M_NET_DISCONNECT, M_NET_PLACE, // unità e percorsi di rete (sidebar.cpp)
+              M_NET_RECONNECT, M_NET_PLACE_DEL, // voce non raggiungibile: ricollega; percorso di rete: nel Cestino
               M_LINK_OPEN,   // collegamento: cartella della destinazione, con la destinazione selezionata (links.cpp)
+              M_TEXT_COPY, M_TEXT_ALL, // testo dell'anteprima: copia la selezione, seleziona tutto (preview.cpp)
               // Comandi senza voce di menu: legano i loro tasti in kShortcuts ai tooltip
               M_BACK, M_FWD, M_UP, M_EDIT_PATH, M_SIDEBAR, M_FILTER_CLEAR, M_GOTO_NEWTAB, M_GOTO_ENTER,
               M_PANE_KEYS,   // Tab: la tastiera tra la lista e l'anteprima di una cartella (preview.cpp)
@@ -38,7 +40,7 @@ static const wchar_t kThisPc[] = L"::{20D04FE0-3AEA-1069-A2D8-08002B30309D}";
 // spunta (la scelta attuale). dim: elemento nascosto. keep: voce a spunta, il clic la cambia e il
 // menu resta aperto (si sceglie più di un valore: il filtro di una colonna)
 struct MenuItem { const wchar_t* label; const wchar_t* keys; int id; bool enabled; int icon = 0; bool dim = false; bool keep = false; };
-enum { MENU_LIST, MENU_SIDE, MENU_TAB, MENU_CRUMB, MENU_DROP, MENU_VIEW, MENU_PREVIEW_POS, MENU_HEADER, MENU_FILTER, MENU_GROUP }; // HEADER: le colonne, dall'intestazione; FILTER: il filtro di una colonna (target); GROUP: "Raggruppa per…"; POS: la posizione dell'anteprima, da non confondere con PopupMenu::preview (un menu aperto nell'anteprima)
+enum { MENU_LIST, MENU_SIDE, MENU_TAB, MENU_CRUMB, MENU_DROP, MENU_VIEW, MENU_PREVIEW_POS, MENU_HEADER, MENU_FILTER, MENU_GROUP, MENU_TEXT }; // TEXT: il testo dell'anteprima; HEADER: le colonne, dall'intestazione; FILTER: il filtro di una colonna (target); GROUP: "Raggruppa per…"; POS: la posizione dell'anteprima, da non confondere con PopupMenu::preview (un menu aperto nell'anteprima)
 
 // Valore di una colonna nel filtro (columns.cpp, colBucket): la chiave e, per un'estensione di
 // Tipo, l'estensione in minuscolo
@@ -58,6 +60,21 @@ struct ColFilter {
 // sue voci nella vista (da first, n: 0 se è chiuso), quelle che passano i filtri (total), e dove
 // comincia lungo l'asse dello scorrimento, in coordinate del contenuto (at, groupsPlace in app.cpp)
 struct Group { ColValue v; int first = 0, n = 0, total = 0; bool closed = false; float at = 0; };
+// Voce della barra laterale (preferito, unità o percorso di rete). Unità e percorsi di rete stanno
+// insieme in A.drives, sotto Questo PC: le unità hanno drive, i percorsi di rete place.
+struct SideItem {
+    std::wstring label, path;
+    std::wstring fs;              // file system dell'unità (NTFS, exFAT, ...)
+    std::wstring unc;             // unità o percorso di rete: \\server\condivisione
+    bool drive = false;
+    bool place = false;           // percorso di rete di Windows (netPlacesRead): path è dove porta
+    DWORD offErr = 0;             // di rete e non raggiungibile: l'errore dell'ultima lettura (sideOff)
+    // Quando si è saputo offErr (nowMs): una lettura delle voci lente partita prima di una navigazione
+    // non lo cambia più (sideOffSet, offCopy)
+    double offAt = 0;
+    UINT driveType = 0;
+    uint64_t total = 0, free = 0;
+};
 struct PopupMenu {
     bool open = false, background = false, pressed = false;
     float x = 0, y = 0, w = 0, h = 0, ih = 0, sepH = 0, pad = 0, vpad = 0;
@@ -66,6 +83,9 @@ struct PopupMenu {
     int kind = 0;        // MENU_LIST, MENU_SIDE, MENU_TAB
     double openedAt = 0; // per la dissolvenza d'apertura
     int target = -1;     // voce della barra laterale o scheda a cui si riferisce
+    // MENU_SIDE: la voce stessa, ritrovata per percorso e tipo quando si esegue (sideFind): una
+    // rilettura della barra a menu aperto (un'unità collegata, un'altra disconnessa) sposta gli indici
+    SideItem side;
     bool preview = false; // della lista dell'anteprima (voci, sfondo, vista): si esegue nel suo PaneScope
     std::wstring forPath;  // …e di questa sua cartella: se intanto è cambiata, non si esegue
     std::vector<MenuItem> items;
@@ -107,18 +127,6 @@ struct TabState {
     std::wstring pendingPath; // "" = Questo PC
     std::wstring pendingSelect; // voce da selezionare all'arrivo
     int pendingHistory = 0;
-};
-
-// Voce della barra laterale (preferito, unità o percorso di rete). Unità e percorsi di rete stanno
-// insieme in A.drives, sotto Questo PC: le unità hanno drive, i percorsi di rete place.
-struct SideItem {
-    std::wstring label, path;
-    std::wstring fs;              // file system dell'unità (NTFS, exFAT, ...)
-    std::wstring unc;             // unità o percorso di rete: \\server\condivisione
-    bool drive = false;
-    bool place = false;           // percorso di rete di Windows (netPlacesRead): path è dove porta
-    UINT driveType = 0;
-    uint64_t total = 0, free = 0;
 };
 
 // Evidenziazione al passaggio del mouse che sfuma: entra la voce nuova, esce la precedente
@@ -274,6 +282,11 @@ struct App {
     double lastFrame = 0;
     bool trackingMouse = false;
 
+    int theme = THEME_SYSTEM;         // tema scelto (tema=sistema|scuro|chiaro); quello in uso è g_themeLight (theme.h)
+    // F12: themeApply (UI, lettura del registro compresa) prima della finestra e l'ultima volta dopo; se ha cambiato tema
+    double themeStartMs = -1, themeMs = -1;
+    bool themeChanged = false;
+
     // Animazioni: brevi (≈ 60–150 ms) e solo con uno scopo. Disattivabili (animazioni=0).
     bool animations = true;
     bool animActive = false;          // qualcosa si sta ancora muovendo: serve un altro frame
@@ -303,11 +316,15 @@ struct App {
     // trascina); cestino sotto il mouse e cestino già cliccato una volta (il secondo clic toglie)
     int favPress = -1, favPressX = 0, favPressY = 0, favDropAt = -1;
     int favTrashHover = -1, favTrashArmed = -1;
+    int sideOffHover = -1; // glifo "non raggiungibile" sotto il mouse (sideOffAt)
     float sideScroll = 0;
     uint64_t sideGen = 0;
     double sideLoadedAt = -1e9;
     double sideMs = 0, sideSlowMs = 0; // F12: lettura delle voci locali, ultimo giro di quelle lente (thread)
     int sideSlowN = 0;                 // F12: voci lente lette nell'ultimo giro
+    // F12: ultimo "Ricollega…", dal clic all'arrivo dell'esito e l'esito stesso (UI), col codice di Windows
+    double netReconnectMs = -1, netDoneMs = 0;
+    DWORD netReconnectErr = 0;
     bool favsReady = false;          // preferiti letti dal file (o creati al primo avvio)
     bool sideFastDone = false;        // prima lettura veloce (file e lettere delle unità) arrivata
     bool sideStarted = false;         // il thread della barra parte solo dopo il primo frame
@@ -345,9 +362,13 @@ struct App {
     // pannello è chiuso o non c'è spazio, in tutte e due le posizioni
     float prevX = 0, prevY = 0, prevW = 0, prevH = 0;
     int prevZoom = 0;                 // vista delle cartelle nell'anteprima, una per il pannello (anteprima_vista)
+    bool prevFormat = true;           // anteprima formattata: JSON e XML con i colori e i nodi richiudibili, Markdown letto (anteprima_formattata)
     // F12: ultima anteprima (lettura e decodifica sul thread, texture sul thread UI), primo caricamento di WIC
     const wchar_t* prevKind = nullptr;
     double prevReadMs = 0, prevDecodeMs = 0, prevTexMs = 0;
+    double prevLayoutMs = -1;               // impaginazione del Markdown letto (UI); -1: nessuna ancora
+    double textCopyMs = -1;                 // ultima copia del testo dell'anteprima (UI, fino al thread degli appunti)
+    int textCopyChars = 0;                  // …e i suoi caratteri
     double prevPaneMs = 0, prevPaneMax = 0; // F12: disegno della lista dell'anteprima (UI, per frame)
     // F12: aggiornamento automatico dell'anteprima di una cartella, come quello della lista
     int prevNotifyCount = 0, prevRefreshCount = 0;
@@ -569,6 +590,7 @@ static void updateTitle();                        // tabs.cpp
 static LRESULT onCopyData(const COPYDATASTRUCT* cd); // main.cpp
 static void drawTabs(double dt);                   // tabs.cpp
 static void drawSidebar(double dt);                // sidebar.cpp
+static bool sideNetResult(const std::wstring& p, DWORD err); // sidebar.cpp: esito della lettura di p per le voci di rete
 static void drawTooltip();                        // tooltip.cpp
 static void tipHide();                            // tooltip.cpp
 static void drawOptions(double dt);               // options.cpp
@@ -605,6 +627,9 @@ static bool listsBusy();                             // preview.cpp: la lista o 
 static void previewKeysToggle();                     // preview.cpp: Tab
 static void previewKeysFor(bool preview);            // preview.cpp: la tastiera all'anteprima (true) o alla lista
 static bool pvViewAt(int x, int y);                  // preview.cpp: il controllo della vista nella banda dell'anteprima
+static int pvNodeHit(int x, int y);                  // preview.cpp: il nodo del JSON o dell'XML sotto il punto (quadratino o "… N voci"), -1 nessuno
+static const void* previewNodeOwner();               // preview.cpp: di chi sono gli indici dei nodi (il contenuto mostrato)
+static bool previewNodeTip(int k, const void* owner); // preview.cpp: titolo e righe del tooltip del nodo k
 static void previewToggle();                         // preview.cpp: Alt+P, pulsante, menu
 static const wchar_t* previewNoRoom();               // preview.cpp: perché l'anteprima aperta non si vede (finestra troppo stretta o bassa)
 static void previewPlace(bool bottom);               // preview.cpp: a destra o in basso (menu di ˅, opzioni)

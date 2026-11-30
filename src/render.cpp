@@ -36,13 +36,29 @@ static float drawPanelItem(float x, float w, float y, float ih, float pad, bool 
     return tx + iconW;
 }
 
+// Il cursore di una barra di scorrimento su un binario lungo trackLen: dove comincia (dall'inizio del
+// binario) e quanto è lungo; first, visible, n come drawPanelScroll. false se non c'è niente da scorrere.
+// Lo usa anche il mouse sulla barra di una tabella del Markdown, così si prende quello che si vede
+static bool panelThumb(float trackLen, float first, float visible, float n, float& t0, float& tl) {
+    if (visible >= n) return false;
+    tl = std::max(px(ui::THUMB_MIN), trackLen * visible / n);
+    t0 = (trackLen - tl) * first / std::max(1.0f, n - visible);
+    return true;
+}
+
 // Barra di scorrimento di un pannello sovrapposto, al bordo destro right. first, visible, n: in
 // voci per un elenco che scorre voce per voce (menu, "Vai a"), in pixel per le opzioni
 static void drawPanelScroll(float right, float trackY, float trackH, int first, int visible, int n, float k) {
-    if (visible >= n) return;
-    float th = std::max(px(ui::THUMB_MIN), trackH * visible / (float)n);
-    float ty = trackY + (trackH - th) * first / (float)std::max(1, n - visible);
-    rrect(right - px(ui::GAP_S) - px(ui::EDGE), floorf(ty), px(ui::EDGE), floorf(th), px(ui::EDGE), fadeA(C_SCROLL, k));
+    float t0, tl;
+    if (!panelThumb(trackH, (float)first, (float)visible, (float)n, t0, tl)) return;
+    rrect(right - px(ui::GAP_S) - px(ui::EDGE), floorf(trackY + t0), px(ui::EDGE), floorf(tl), px(ui::EDGE), fadeA(C_SCROLL, k));
+}
+// La stessa barra in orizzontale, GAP_S sotto la linea above, col binario da trackX largo trackW (una
+// tabella del Markdown che scorre di lato); first, visible, n in pixel
+static void drawPanelScrollH(float trackX, float trackW, float above, float first, float visible, float n, float k) {
+    float t0, tl;
+    if (!panelThumb(trackW, first, visible, n, t0, tl)) return;
+    rrect(floorf(trackX + t0), above + px(ui::GAP_S), floorf(tl), px(ui::EDGE), px(ui::EDGE), fadeA(C_SCROLL, k));
 }
 
 // Anello di punti di un lavoro in corso, centrato in (cx, cy), diametro d: SPIN_DOTS punti fermi
@@ -487,7 +503,6 @@ static void render() {
     hoverFollowList(); // la lista si è spostata sotto il mouse fermo: l'hover la segue
 
     float W = (float)G.w, H = (float)G.h;
-    float s = A.scale;
     float textOff = floorf((A.rowH - F.lineH) * 0.5f);
 
     G.ctx->OMSetRenderTargets(1, &G.rtv, nullptr);
@@ -734,6 +749,12 @@ static void render() {
                 _snwprintf(ex, 47, L" · %d voci", A.sideSlowN); ex[47] = 0;
                 row(L"barra laterale: rete e ottiche (thread)", L"%.1f ms%s", A.sideSlowMs, ex);
             }
+            if (A.netReconnectMs >= 0) {
+                wchar_t ex[64];
+                _snwprintf(ex, 63, L" · esito UI %.2f ms · codice %lu", A.netDoneMs, (unsigned long)A.netReconnectErr); ex[63] = 0;
+                row(L"Ricollega (dal clic, thread)", L"%.1f ms%s", A.netReconnectMs, ex);
+            }
+            if (A.themeMs >= 0) row(L"tema: ultima applicazione (UI)", L"%.3f ms%s", A.themeMs, A.themeChanged ? L" (cambiato)" : L" (uguale)");
             if (A.fdHookMs > 0) row(L"dialoghi: notifica più lenta (UI)", L"%.3f ms%s", A.fdHookMs, L"");
             if (A.fdJumpUs > 0) row(L"dialoghi: ultimo salto (thread)", L"%.1f ms%s", (double)A.fdJumpUs / 1000, L"");
             int nUndo = 0, nRedo = 0;
@@ -765,6 +786,12 @@ static void render() {
                 row(L"anteprima: lettura (thread)", L"%.1f ms%s", A.prevReadMs, ex);
                 row(L"anteprima: decodifica (thread)", L"%.1f ms%s", A.prevDecodeMs, L"");
                 row(L"anteprima: texture (thread UI)", L"%.2f ms%s", A.prevTexMs, L"");
+                if (A.prevLayoutMs >= 0) row(L"anteprima: impaginazione del Markdown (UI)", L"%.2f ms%s", A.prevLayoutMs, L"");
+                if (A.textCopyMs >= 0) {
+                    _snwprintf(ex, 47, L" (%d caratteri)", A.textCopyChars); ex[47] = 0;
+                    row(L"anteprima: copia del testo (UI)", L"%.2f ms%s", A.textCopyMs, ex);
+                }
+                row(L"atlante dei glifi: svuotato perché pieno", L"%.0f%s", (double)F.fullCount, L" volte"); // row prende un double
                 if (A.prevPaneMax > 0) row2(L"anteprima: voci di una cartella (UI, per frame)", A.prevPaneMs, A.prevPaneMax);
                 if (previewWatching() || A.prevNotifyCount || A.prevRefreshCount) { // come l'aggiornamento della lista
                     rows[nr].label = L"anteprima: aggiornamento automatico"; rows[nr].head = false;
@@ -815,6 +842,25 @@ static void render() {
             rows[nr].label = L"risoluzione"; rows[nr].head = false;
             wcsncpy(rows[nr].val, ex, 95); nr++;
         }
+        {
+            // Il peso del processo, il riferimento per ogni funzione nuova (memoria e oggetti GDI e
+            // USER, che Windows limita per processo). K32GetProcessMemoryInfo è in kernel32: nessuna
+            // DLL in più. Costa qualche microsecondo, solo con F12 aperto.
+            PROCESS_MEMORY_COUNTERS_EX pm = {};
+            pm.cb = sizeof(pm);
+            if (K32GetProcessMemoryInfo(GetCurrentProcess(), (PROCESS_MEMORY_COUNTERS*)&pm, sizeof(pm))) {
+                rows[nr].label = L"memoria: privata · working set"; rows[nr].head = false;
+                _snwprintf(rows[nr].val, 95, L"%.1f MB · %.1f MB (picco %.1f)", pm.PrivateUsage / 1048576.0,
+                           pm.WorkingSetSize / 1048576.0, pm.PeakWorkingSetSize / 1048576.0);
+                rows[nr].val[95] = 0; nr++;
+            }
+            HANDLE self = GetCurrentProcess();
+            rows[nr].label = L"oggetti GDI · USER"; rows[nr].head = false;
+            _snwprintf(rows[nr].val, 95, L"%lu (picco %lu) · %lu (picco %lu)", GetGuiResources(self, GR_GDIOBJECTS),
+                       GetGuiResources(self, GR_GDIOBJECTS_PEAK), GetGuiResources(self, GR_USEROBJECTS),
+                       GetGuiResources(self, GR_USEROBJECTS_PEAK));
+            rows[nr].val[95] = 0; nr++;
+        }
         head(L"Avvio (dalla creazione del processo)");
         row(L"caricamento → main", L"%.1f ms%s", A.stMain, L"");
         {
@@ -822,6 +868,7 @@ static void render() {
             _snwprintf(rows[nr].val, 95, L"%s (%s)", G.adapterName, kGpuPrefName[g_gpuPref]);
             rows[nr].val[95] = 0; nr++;
         }
+        if (A.themeStartMs >= 0) row(L"tema prima della finestra", L"%.3f ms%s", A.themeStartMs, L"");
         row(L"finestra visibile", L"a %.1f ms%s", A.stWindow, L"");
         bool hybrid = g_gpuPref == GPU_HYBRID;
         if (hybrid || G.isWarp) {

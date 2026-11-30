@@ -63,25 +63,49 @@ static void menuOpenSide(float cx, float cy, int i) {
     m.target = i;
     const SideItem* it = sideItem(i);
     if (!it) return;
+    m.side = *it;
     menuAdd(L"Apri", M_SIDE_OPEN);
     menuAdd(L"Apri in nuova scheda", M_NEWTAB);
     menuSep();
+    std::wstring remote, local;
+    if (sideOff(*it) && sideNetTarget(*it, remote, local)) menuAdd(L"Ricollega\x2026", M_NET_RECONNECT, !g_netBusy);
     if (it->path.empty()) { // Questo PC
-        menuAdd(L"Connetti unità di rete\x2026", M_NET_CONNECT);
+        menuAdd(L"Connetti unità di rete\x2026", M_NET_CONNECT, !g_netBusy);
         menuAdd(L"Aggiungi percorso di rete\x2026", M_NET_PLACE); // le parole di Windows, come la voce sopra
         menuAdd(L"Proprietà", M_SIDE_PROPS);
-    } else if (it->place) {
-        menuAdd(L"Proprietà", M_SIDE_PROPS);
-    } else if (!it->drive) {
-        menuAdd(L"Sposta su", M_SIDE_UP, i > 0);
-        menuAdd(L"Sposta giù", M_SIDE_DOWN, i + 1 < (int)A.favs.size());
-        menuAdd(L"Togli dai preferiti", M_SIDE_REMOVE);
     } else {
-        if (it->driveType == DRIVE_REMOTE) menuAdd(L"Disconnetti", M_NET_DISCONNECT);
-        menuAdd(L"Proprietà", M_SIDE_PROPS);
+        bool fav = !it->drive && !it->place;
+        if (fav) {
+            menuAdd(L"Sposta su", M_SIDE_UP, i > 0);
+            menuAdd(L"Sposta giù", M_SIDE_DOWN, i + 1 < (int)A.favs.size());
+        }
+        SideRemove r = sideRemove(*it);
+        if (r.label) menuAdd(r.label, r.id, r.on);
+        if (!fav) menuAdd(L"Proprietà", M_SIDE_PROPS);
     }
     menuPlace(cx, cy, false, t0);
 }
+// Clic sul glifo di una voce non raggiungibile (sideOffAt): ricollegarla o toglierla, sotto il glifo
+static void menuOpenSideOff(int i) {
+    double t0 = nowMs();
+    const SideItem* it = sideItem(i);
+    if (!it) return;
+    PopupMenu& m = A.menu;
+    m.items.clear();
+    m.kind = MENU_SIDE;
+    m.target = i;
+    m.side = *it;
+    std::wstring remote, local;
+    if (sideNetTarget(*it, remote, local)) menuAdd(L"Ricollega\x2026", M_NET_RECONNECT, !g_netBusy); // non per una lettera che non c'è
+    SideRemove r = sideRemove(*it);
+    if (r.label) menuAdd(r.label, r.id, r.on);
+    float rowY = sideItemY(i);
+    menuPlace(sideOffX(i), rowY + A.sideItemH, false, t0);
+    // Sotto non ci sta: sopra la riga, non sopra il glifo. Il secondo clic di un doppio clic cadrebbe
+    // nel menu e al rilascio eseguirebbe la voce lì sotto ("Disconnetti", che Ctrl+Z non annulla)
+    if (m.y < rowY + A.sideItemH) m.y = std::max(px(ui::GAP_XS), floorf(rowY - m.h));
+}
+
 static void menuOpenTab(float cx, float cy, int i) {
     double t0 = nowMs();
     PopupMenu& m = A.menu;
@@ -94,6 +118,20 @@ static void menuOpenTab(float cx, float cy, int i) {
     menuAdd(L"Chiudi scheda", M_TAB_CLOSE);
     menuAdd(L"Chiudi le altre schede", M_TAB_OTHERS, A.tabs.size() > 1);
     menuPlace(cx, cy, false, t0);
+}
+
+// Menu del testo dell'anteprima (tasto destro sul testo, o tasto Menu con la tastiera lì): come
+// in ogni testo di Windows, Copia (spenta senza selezione) e Seleziona tutto
+static void menuOpenText(float cx, float cy, bool fromKeyboard) {
+    double t0 = nowMs();
+    PopupMenu& m = A.menu;
+    m.items.clear();
+    m.kind = MENU_TEXT;
+    m.target = -1;
+    m.hot = -1; // quella del menu di prima: da tastiera menuPlace la terrebbe, anche oltre le due voci
+    menuAdd(L"Copia", M_TEXT_COPY, pvTextHasSel());
+    menuAdd(L"Seleziona tutto", M_TEXT_ALL);
+    menuPlace(cx, cy, fromKeyboard, t0);
 }
 
 // Rilascio col tasto destro: cosa fare dei file. allowed: effetti che la sorgente permette;
@@ -288,6 +326,7 @@ static void menuOpen(float cx, float cy, POINT screenPt, bool background, bool f
     m.items.clear();
     m.kind = MENU_LIST;
     m.target = -1;
+    m.hot = -1; // quella del menu di prima: da tastiera si comincia dalla prima voce attiva
     m.background = background;
     m.screenPt = screenPt;
     bool drives = A.cur->isDrives;
@@ -315,9 +354,12 @@ static void menuOpen(float cx, float cy, POINT screenPt, bool background, bool f
             menuAdd(L"Rinomina", M_RENAME, single && !zip);
             menuAdd(L"Sposta nel Cestino", M_DELETE, !zip);
             menuSep();
-        } else if (single && A.cur->e[sel[0]].size == DRIVE_REMOTE) { // per le unità size è il tipo
-            menuAdd(L"Disconnetti", M_NET_DISCONNECT);
-            menuSep();
+        } else if (single) { // un'unità: il "togli" della sua voce nella barra ("Disconnetti" se è di rete)
+            SideItem u;
+            u.drive = true;
+            u.driveType = (UINT)A.cur->e[sel[0]].size; // per le unità size è il tipo
+            SideRemove r = sideRemove(u);
+            if (r.label) { menuAdd(r.label, r.id, r.on); menuSep(); }
         }
     } else if (!drives) {
         menuAdd(L"Incolla", M_PASTE, !zip && clipHasFiles());
@@ -335,7 +377,7 @@ static void menuOpen(float cx, float cy, POINT screenPt, bool background, bool f
         menuAdd(L"Aggiorna", M_REFRESH);
         menuAddView();
         menuSep();
-        menuAdd(L"Connetti unità di rete\x2026", M_NET_CONNECT);
+        menuAdd(L"Connetti unità di rete\x2026", M_NET_CONNECT, !g_netBusy);
         menuAdd(L"Aggiungi percorso di rete\x2026", M_NET_PLACE);
         menuSep();
     }
@@ -385,6 +427,7 @@ static void menuPlace(float cx, float cy, bool fromKeyboard, double t0) {
     m.y = cy + m.h > G.h - edge ? std::max(edge, cy - m.h) : cy;
     m.x = floorf(m.x);
     m.y = floorf(m.y);
+    // Da tastiera resta la voce scelta da chi apre il menu (Rilascio, briciole); m.hot = -1 per la prima attiva
     if (!fromKeyboard) m.hot = -1;
     if (fromKeyboard && m.hot < 0)
         for (int i = 0; i < (int)m.items.size(); i++) if (m.items[i].id && m.items[i].enabled) { m.hot = i; break; }
@@ -499,6 +542,13 @@ static void menuRun(int id, const CmdCtx& c) {
     case M_SIDE_UP:     favMove(target, -1); break;
     case M_SIDE_DOWN:   favMove(target, 1); break;
     case M_SIDE_REMOVE: if (si && !si->drive) favToggle(sidePath); break;
+    case M_NET_RECONNECT: if (si) sideReconnect(*si); break;
+    case M_NET_PLACE_DEL: // la sua cartella in Network Shortcuts, nel Cestino: si annulla con Ctrl+Z
+        if (si && si->place) {
+            std::wstring d = netPlacesDir();
+            if (!d.empty()) recyclePaths({ d + si->label });
+        }
+        break;
     case M_SIDE_PROPS:
         if (si && sidePath.empty()) thisPcProperties();
         else if (si) shellVerbPath("properties", sidePath, si->label); // unità o percorso di rete
@@ -544,6 +594,8 @@ static void menuRun(int id, const CmdCtx& c) {
     }
     case M_CUT:       shellVerb("cut"); break;
     case M_COPY:      shellVerb("copy"); break;
+    case M_TEXT_COPY: previewTextCopy(); break;
+    case M_TEXT_ALL:  previewTextAll(); break;
     case M_PASTE:     pasteFiles(); break;
     case M_UNDO:      undoRun(false); break;
     case M_REDO:      undoRun(true); break;
@@ -580,8 +632,12 @@ static void menuExec(int i) {
     c.pt = m.screenPt;
     c.target = m.target;
     c.kind = m.kind;
+    // La barra laterale può essere stata riletta a menu aperto: la voce si ritrova per percorso e
+    // tipo, non per indice, così "Disconnetti" non va all'unità che ha preso il suo posto
+    if (c.kind == MENU_SIDE) c.target = sideFind(m.side);
     std::wstring itemPath = (c.kind == MENU_CRUMB && i < (int)m.paths.size()) ? m.paths[i] : L"";
     menuClose();
+    if (c.kind == MENU_SIDE && c.target < 0) { notice(L"La voce non è più nella barra laterale", false); return; }
     if (c.kind == MENU_CRUMB) { if (!itemPath.empty()) navigate(itemPath, 1, L""); return; }
     if (c.kind == MENU_DROP) { g_dropChoice = id; return; } // lo esegue chi ha aperto il menu (drag.cpp)
     if (m.preview) { // dell'anteprima: nel suo PaneScope, se mostra ancora quella cartella
@@ -638,6 +694,7 @@ static void onContextMenu(POINT pt) {
         int t = tabHit(c.x, c.y, &closeHit, &plusHit);
         if (t >= 0) { menuOpenTab((float)c.x, (float)c.y, t); return; }
         if (c.y < A.pathY) return; // ⚙ e "+": niente menu (lo spazio vuoto ha quello di sistema)
+        if (pvTextAt(c.x, c.y)) { menuOpenText((float)c.x, (float)c.y, false); return; } // anche con Shift: la shell qui non ha niente
         int si = sideHit(c.x, c.y);
         if (si == -2) si = (int)A.favs.size(); // la freccia è sulla riga di Questo PC: il suo menu
         if (si >= 0) { menuOpenSide((float)c.x, (float)c.y, si); return; }
@@ -645,6 +702,10 @@ static void onContextMenu(POINT pt) {
             if (A.colDrag < 0) menuOpenHeader((float)c.x, (float)c.y);
             return;
         }
+    } else if (previewTextHasKeys()) { // tasto Menu con la tastiera nel testo: sotto la prima riga
+        PvGeom g = pvGeom();
+        menuOpenText(g.x0 + px(ui::MENU_KEYBOARD_X), g.bodyTop + pvLineH(), true);
+        return;
     }
     if (!A.cur) return;
     bool keyboard = pt.x == -1 && pt.y == -1;

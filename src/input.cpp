@@ -95,11 +95,27 @@ static bool colHeadHoverAt(int x, int y) {
     return changed;
 }
 
+// Ciò che sta sotto il mouse nella barra laterale: la voce, il cestino di un preferito, il glifo di una
+// voce non raggiungibile. Uscendo dalla voce la conferma del cestino si annulla. true se è cambiato
+static bool sideHoverAt(int x, int y) {
+    bool changed = false;
+    int sh = sideHit(x, y);
+    if (sh != A.sideHover) { A.sideHover = sh; changed = true; }
+    int ft = favTrashAt(x, y);
+    if (ft != A.favTrashHover) { A.favTrashHover = ft; changed = true; }
+    int so = sideOffAt(x, y);
+    if (so != A.sideOffHover) { A.sideOffHover = so; changed = true; }
+    if (A.favTrashArmed >= 0 && sh != A.favTrashArmed) favDisarm();
+    if (changed) A.dirty = true;
+    return changed;
+}
+
 // A ogni frame, dopo scorrimento e layout: la lista può essersi spostata sotto il mouse fermo
 // (rotellina, filtro, ricarica, un gruppo chiuso, la barra laterale nascosta). Senza, l'hover resta
-// sulla voce di prima, che si allontana dal puntatore, finché il mouse non si muove. Non durante
-// ciò che usa il mouse a modo suo (tasti premuti, trascinamenti, menu e pannelli), dove neanche
-// WM_MOUSEMOVE lo aggiorna
+// sulla voce di prima, che si allontana dal puntatore, finché il mouse non si muove. Lo stesso per la
+// barra laterale (anche il cestino e il glifo di una voce) e per il testo dell'anteprima (il
+// quadratino di un nodo, la tabella del Markdown con la sua barra). Non durante ciò che usa il mouse a
+// modo suo (tasti premuti, trascinamenti, menu e pannelli), dove neanche WM_MOUSEMOVE lo aggiorna
 static void hoverFollowList() {
     tipGroupFollow(); // anche col mouse fermo sulla stessa intestazione, il gruppo può essere cambiato
     if (!A.trackingMouse || A.menu.open || OP.open || gotoIsOpen() || DD.over || DD.own || GetCapture()) return;
@@ -108,8 +124,12 @@ static void hoverFollowList() {
     if (!GetCursorPos(&c) || !ScreenToClient(A.hwnd, &c)) return;
     // Anche l'intestazione delle colonne: dopo Esc dal menu del filtro, o con Ctrl+B e Alt+P che la
     // spostano, l'imbuto resterebbe acceso su una colonna che non è più sotto il mouse
-    bool head = colHeadHoverAt(c.x, c.y);
-    if (listHoverAt(c.x, c.y) || head) tipHide(); // il tooltip in arrivo o aperto era della voce di prima
+    bool moved = colHeadHoverAt(c.x, c.y);
+    moved |= listHoverAt(c.x, c.y);
+    moved |= sideHoverAt(c.x, c.y);
+    moved |= previewNodeHover(c.x, c.y);
+    previewTableHover(c.x, c.y); // la barra non ha un tooltip
+    if (moved) tipHide(); // il tooltip in arrivo o aperto era di ciò che c'era prima
 }
 
 static void onKey(WPARAM vk, bool alt) {
@@ -119,6 +139,7 @@ static void onKey(WPARAM vk, bool alt) {
     if (gotoIsOpen() && alt) return; // Alt+frecce non navigano sotto il pannello
     if (gotoKey(vk, ctrl, shift)) return;
     if (optionsKey(vk, ctrl, shift)) return;
+    if (previewTextKey(vk, ctrl, shift, alt)) return; // Ctrl+C, Ctrl+A, Esc nel testo dell'anteprima
     // Con la tastiera nell'anteprima di una cartella i tasti della lista (frecce, Invio, Canc,
     // Ctrl+C/X/V, F2, la vista…) agiscono lì, nel suo PaneScope; quelli della finestra (schede,
     // cronologia, pannelli, Vai a, annulla, F12) restano della lista principale
@@ -333,7 +354,12 @@ static LRESULT CALLBACK wndProcImpl(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             }
             // Destinazione di un collegamento: la manina dice che è un collegamento da seguire
             // (non durante il rettangolo o un trascinamento, quando conta il gesto in corso)
-            if (!MQ.active && !DD.armed && linkHit(c.x, c.y) >= 0) {
+            // Lo stesso sui glifi della barra laterale che al clic fanno qualcosa: il cestino di un
+            // preferito e il glifo di una voce non raggiungibile; e sul quadratino di un nodo
+            // nell'anteprima formattata (o su "… N voci"), che non seleziona ma chiude e apre
+            bool sideGlyph = (A.favPress < 0 && (favTrashAt(c.x, c.y) >= 0 || sideOffAt(c.x, c.y) >= 0)) ||
+                             (!PV.selDrag && pvNodeHit(c.x, c.y) >= 0);
+            if (!MQ.active && !DD.armed && (linkHit(c.x, c.y) >= 0 || sideGlyph)) {
                 SetCursor(LoadCursorW(nullptr, IDC_HAND));
                 return TRUE;
             }
@@ -344,6 +370,7 @@ static LRESULT CALLBACK wndProcImpl(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             mqEnd(); colDragEnd(true); favMouseUp(false, false); zipDragCancel();
             A.draggingThumb = false; // senza, lo scorrimento seguirebbe il mouse senza tasto premuto
             if (ListPane* p = pvPane()) p->draggingThumb = false;
+            pvSelDragStop(); // la selezione del testo resta com'è
         }
         break;
     case WM_CONTEXTMENU:
@@ -443,6 +470,9 @@ static LRESULT CALLBACK wndProcImpl(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             sideLoad(true);
         }
         return TRUE;
+    case WM_SETTINGCHANGE: // modalità chiaro/scuro delle app cambiata in Windows: con "Come Windows" la si segue
+        if (lp && !wcscmp((const wchar_t*)lp, L"ImmersiveColorSet") && A.theme == THEME_SYSTEM) themeApply();
+        break;
     case WM_TIMECHANGE: // ora di sistema cambiata: "Oggi", "Ieri"… dei filtri e dei gruppi per data
         onDayChange(true);
         return 0;
@@ -506,6 +536,7 @@ static LRESULT CALLBACK wndProcImpl(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         if (wp == 7) { crumbOnTimer(); return 0; }
         if (wp == 8) { dragTick(); return 0; }
         if (wp == 10) { mqTick(); return 0; }
+        if (wp == 20) { pvSelTick(); return 0; } // selezione del testo dell'anteprima trascinata oltre i bordi
         if (wp == 11 || wp == 12) { previewOnTimer(wp); return 0; }
         if (wp == 6) { if (T.waiting) tipShow(); KillTimer(hwnd, 6); return 0; }
         if (wp == 1) { A.error.clear(); KillTimer(hwnd, 1); }
@@ -533,6 +564,21 @@ static LRESULT CALLBACK wndProcImpl(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         // Alt+frecce, Alt+Invio, Alt+P (il riquadro di anteprima di Explorer)…: quelli della tabella.
         // Gli altri (Alt+F4, Alt+Spazio) restano a Windows.
         if (shortcutCmd((UINT)wp, altMods())) { onKey(wp, true); return 0; }
+        // F10 non passa da DefWindowProc: al rilascio entrerebbe nella modalità menu (SC_KEYMENU) di una
+        // barra dei menu che non c'è, invisibile, fino a Esc. Con il menu della shell aperto da
+        // Maiusc+F10 quell'Esc chiudeva la modalità e il menu restava a schermo. Il menu lo apre [z]f,
+        // alla pressione (non quando il tasto si ripete)
+        if (wp == VK_F10) {
+            if (GetKeyState(VK_SHIFT) < 0 && GetKeyState(VK_MENU) >= 0 && !(lp & (1 << 30)))
+                SendMessageW(hwnd, WM_CONTEXTMENU, (WPARAM)hwnd, MAKELPARAM(-1, -1));
+            return 0;
+        }
+        break;
+    case WM_SYSKEYUP:
+        // F10 (vedi WM_SYSKEYDOWN) e Alt rilasciato da solo: DefWindowProc entrerebbe nella stessa modalità
+        // menu invisibile, e i tasti dopo non arriverebbero a [z]f fino a Esc. Il menu di sistema resta
+        // con Alt+Spazio, che passa da WM_SYSCHAR
+        if (wp == VK_F10 || wp == VK_MENU) return 0;
         break;
     case WM_SYSCHAR: // un tasto Alt della tabella: niente segnale acustico di Windows
         if (wp < 128 && shortcutCmd((UINT)towupper((wint_t)wp), altMods())) return 0;
@@ -579,14 +625,25 @@ static LRESULT CALLBACK wndProcImpl(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             while (A.wheelAcc <= -WHEEL_DELTA) { A.wheelAcc += WHEEL_DELTA; pv ? previewZoom(A.prevZoom - 1) : zoomStep(-1); }
             return 0;
         }
+        // Maiusc+rotellina sopra una tabella del Markdown più larga del pannello: di lato (in giù verso
+        // destra, come nei browser)
+        if ((GET_KEYSTATE_WPARAM(wp) & MK_SHIFT) && previewHWheel(c.x, c.y, -lines)) return 0;
         if (previewWheel(c.x, c.y, lines)) return 0; // sopra l'anteprima: scorre quella
         if (c.x < A.sideW && c.y >= A.sideTop) { // sopra la barra laterale: scorre quella
             A.sideScroll = std::min(sideMaxScroll(), std::max(0.0f, A.sideScroll - lines * A.sideItemH * ui::WHEEL_LINES));
-            A.sideHover = sideHit(c.x, c.y);
+            sideHoverAt(c.x, c.y);
             A.dirty = true;
             return 0;
         }
         listWheel(lines);
+        return 0;
+    }
+    case WM_MOUSEHWHEEL: { // rotellina di lato (o il touchpad): per ora solo le tabelle del Markdown che scorrono
+        tipHide();
+        if (A.menu.open || OP.open || gotoIsOpen()) return 0;
+        POINT c = { GET_X_LPARAM(lp), GET_Y_LPARAM(lp) }; // coordinate schermo
+        ScreenToClient(hwnd, &c);
+        previewHWheel(c.x, c.y, (float)GET_WHEEL_DELTA_WPARAM(wp) / WHEEL_DELTA); // positivo: verso destra
         return 0;
     }
     case WM_MOUSEMOVE: {
@@ -602,6 +659,7 @@ static LRESULT CALLBACK wndProcImpl(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             A.trackingMouse = true;
         }
         if (A.colDrag >= 0) { colDragMove(x, y); return 0; }
+        if (previewTextMove(x, y, wp)) return 0; // selezione del testo dell'anteprima
         if (favMouseMove(x, y)) return 0;
         if (gotoMouseMove(x, y)) { tipMouseMove(x, y); return 0; }
         if (optionsMouseMove(x, y)) { tipMouseMove(x, y); return 0; }
@@ -611,17 +669,15 @@ static LRESULT CALLBACK wndProcImpl(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         if (A.draggingThumb) { listThumbDrag(x, y); return 0; }
         if (ListPane* p = pvPane(); p && p->draggingThumb) { PaneScope ps(p); listThumbDrag(x, y); return 0; }
         listHoverAt(x, y);
+        previewNodeHover(x, y); // quadratino o "… N voci" di un nodo nel testo dell'anteprima
+        previewTableHover(x, y); // una tabella del Markdown che scorre: la sua barra
         if (pvViewAt(x, y) != PV.viewHover) { PV.viewHover = !PV.viewHover; A.dirty = true; }
         bool closeHit, plusHit;
         int t = tabHit(x, y, &closeHit, &plusHit);
         if (t != A.tabHover || closeHit != A.tabCloseHover || plusHit != A.tabPlusHover) {
             A.tabHover = t; A.tabCloseHover = closeHit; A.tabPlusHover = plusHit; A.dirty = true;
         }
-        int sh = sideHit(x, y);
-        if (sh != A.sideHover) { A.sideHover = sh; A.dirty = true; }
-        int ft = favTrashAt(x, y);
-        if (ft != A.favTrashHover) { A.favTrashHover = ft; A.dirty = true; }
-        if (A.favTrashArmed >= 0 && sh != A.favTrashArmed) favDisarm(); // uscendo dalla voce la conferma si annulla
+        sideHoverAt(x, y);
         int ch = crumbHit(x, y);
         if (ch != CB.hover) { CB.hover = ch; A.dirty = true; }
         chromeSetHover(chromeHit(x, y));
@@ -644,9 +700,12 @@ static LRESULT CALLBACK wndProcImpl(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         if (A.colHover >= 0) { A.colHover = -1; A.dirty = true; }
         if (A.colFltHead >= 0 || A.colFltGlyph >= 0) { A.colFltHead = A.colFltGlyph = -1; A.dirty = true; }
         if (A.favTrashHover >= 0) { A.favTrashHover = -1; A.dirty = true; }
+        if (A.sideOffHover >= 0) { A.sideOffHover = -1; A.dirty = true; }
         if (A.groupHover >= 0) { A.groupHover = -1; A.dirty = true; }
         if (ListPane* p = pvPane(); p && p->hover >= 0) { p->hover = -1; A.dirty = true; }
         if (PV.viewHover) { PV.viewHover = false; A.dirty = true; }
+        if (PV.nodeHover >= 0) { PV.nodeHover = -1; A.dirty = true; }
+        if (PV.mdHot >= 0 && PV.barDrag < 0 && !PV.selDrag) { PV.mdHot = -1; A.dirty = true; }
         if (ListPane* p = pvPane(); p && p->fltClearHover) { p->fltClearHover = false; A.dirty = true; }
         favDisarm();
         if (A.hover != -1 || A.linkHover != -1 || A.tabHover != -1 || A.tabPlusHover || A.sideHover != -1 || CB.hover != -1 || A.fltClearHover || A.viewHover) {
@@ -707,6 +766,9 @@ static LRESULT CALLBACK wndProcImpl(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             return 0;
         }
         if (int pe = panelEdgeAt(x, y); pe >= 0) { colDragStart(pe, x, y); return 0; } // bordo di un pannello: larghezza (altezza)
+        if (x < A.sideW) { // voce non raggiungibile: il suo glifo chiede se ricollegare o togliere
+            if (int so = sideOffAt(x, y); so >= 0) { tipHide(); menuOpenSideOff(so); return 0; }
+        }
         if (x < A.sideW && favMouseDown(x, y)) return 0; // preferito: cestino, o clic che vale al rilascio (si può trascinare)
         if (x < A.sideW) { // barra laterale
             int si = sideHit(x, y);
@@ -719,8 +781,9 @@ static LRESULT CALLBACK wndProcImpl(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         }
         // Le voci dell'anteprima di una cartella si usano come quelle della lista: lo stesso codice qui
         // sotto, nel suo PaneScope. Il clic dà la tastiera alla lista o all'anteprima
+        if (previewTextDown(x, y, (wp & MK_SHIFT) != 0)) return 0; // nel testo: la selezione, e la tastiera all'anteprima
         ListPane* pp = pvPaneAt(x, y);
-        if (inPreview(x, y) && !pp) return 0; // nell'anteprima, fuori dalle voci di una cartella, niente da cliccare
+        if (inPreview(x, y) && !pp) return 0; // nell'anteprima, fuori dalle voci di una cartella e dal testo, niente da cliccare
         PV.keys = pp != nullptr;
         if (!pp && inListFoot(x, y)) return 0; // barra dei tempi e di stato: niente da cliccare oltre la × del filtro
         if (!pp && y < A.listTop) { // intestazione: bordo → larghezza della colonna; altrove → ordinamento
@@ -804,8 +867,10 @@ static LRESULT CALLBACK wndProcImpl(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         else {
             int x = GET_X_LPARAM(lp), y = GET_Y_LPARAM(lp);
             ListPane* pp = pvPaneAt(x, y);
-            if (A.menu.open) {} // sopra un menu aperto la tastiera resta dov'è
-            else if (pp) PV.keys = true; // come il clic: la tastiera a chi si è toccato
+            // Sopra un menu aperto la tastiera resta dov'è; durante una rinomina anche (il tasto destro lì
+            // non apre menu, onContextMenu): Invio, Esc e Ctrl+A restano della casella
+            if (A.menu.open || A.renaming || PV.pane.renaming) {}
+            else if (pp || pvTextAt(x, y)) PV.keys = true; // come il clic: la tastiera a chi si è toccato (la selezione del testo resta)
             else if (x >= A.listX && x < A.listR && y >= A.listTop && y < A.listTop + A.listH) PV.keys = false;
             PaneScope ps(pp);
             dragPressRight(x, y);
@@ -827,6 +892,7 @@ static LRESULT CALLBACK wndProcImpl(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         }
         if (A.draggingThumb) { A.draggingThumb = false; ReleaseCapture(); }
         if (ListPane* p = pvPane(); p && p->draggingThumb) { p->draggingThumb = false; ReleaseCapture(); }
+        if (previewTextUp(GET_X_LPARAM(lp), GET_Y_LPARAM(lp))) return 0;
         if (colDragEnd(true) || favMouseUp(true, (wp & MK_CONTROL) != 0)) return 0;
         {
             // Clic sulla destinazione di un collegamento: premuto e rilasciato lì, senza rettangolo
@@ -863,6 +929,7 @@ static LRESULT CALLBACK wndProcImpl(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         if (optionsMouseDown(x, y, true)) return 0; // nel pannello il secondo clic conta come un clic
         if (nav) { chromeExec(chId); return 0; } // doppio clic rapido su ← → ↑: due passi
         if (y < A.pathY) return 0;
+        if (x < A.sideW && sideOffAt(x, y) >= 0) return 0; // il primo clic ha aperto il menu del glifo: il secondo non lo richiude
         if (int pe = panelEdgeAt(x, y); pe >= 0) { panelEdgeReset(pe); return 0; } // bordo di un pannello: larghezza (o altezza) predefinita
         int b = colBorderAt(x, y);
         if (b >= 0) { colFit(b); return 0; } // bordo tra due colonne: adatta al contenuto
@@ -876,6 +943,7 @@ static LRESULT CALLBACK wndProcImpl(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         if (groupHeadAt(x, y) >= 0) return 0;
         // Nell'anteprima: un file si apre; una cartella (o uno zip) in una nuova scheda in background
         // (navigate, dal PaneScope)
+        if (previewTextDblClk(x, y)) return 0; // nel testo dell'anteprima: la parola
         PaneScope ps(pvPaneAt(x, y));
         if (itemAt(x, y) >= 0 && !(wp & (MK_SHIFT | MK_CONTROL))) { A.sel = itemAt(x, y); openSelected(); }
         return 0;

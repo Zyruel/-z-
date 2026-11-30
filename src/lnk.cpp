@@ -225,12 +225,18 @@ static bool linkRead(const std::wstring& path, std::wstring& target, bool& dir) 
 // \\server\condivisione. Si leggono con il lettore qui sopra: niente shell e niente rete, decimi di
 // millisecondo (si fa anche nella lettura veloce dell'avvio). Solo cartelle: i siti web e FTP che
 // la stessa procedura crea [z]f non li apre. Ordine per nome, come in Explorer.
-static std::vector<NetPlace> netPlacesRead() {
-    std::vector<NetPlace> out;
+// La loro cartella, con la barra finale; "" senza %APPDATA%. Solo testo: vale anche sul thread UI.
+static std::wstring netPlacesDir() {
     wchar_t buf[MAX_PATH];
     DWORD n = GetEnvironmentVariableW(L"APPDATA", buf, MAX_PATH);
-    if (!n || n >= MAX_PATH) return out;
-    std::wstring dir = std::wstring(buf) + L"\\Microsoft\\Windows\\Network Shortcuts\\";
+    if (!n || n >= MAX_PATH) return L"";
+    return std::wstring(buf) + L"\\Microsoft\\Windows\\Network Shortcuts\\";
+}
+
+static std::vector<NetPlace> netPlacesRead() {
+    std::vector<NetPlace> out;
+    std::wstring dir = netPlacesDir();
+    if (dir.empty()) return out;
     WIN32_FIND_DATAW fd;
     HANDLE h = FindFirstFileExW((dir + L"*").c_str(), FindExInfoBasic, &fd, FindExSearchLimitToDirectories, nullptr, 0);
     if (h == INVALID_HANDLE_VALUE) return out;

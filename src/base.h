@@ -30,6 +30,7 @@
 #include <thumbcache.h>     // cache delle miniature di Windows (griglia)
 #include <winhttp.h>        // aggiornamento: winhttp.dll si carica sul thread del controllo (update.cpp)
 #include <bcrypt.h>         // aggiornamento: impronta SHA-256 e firma ECDSA dell'exe scaricato
+#include <psapi.h>          // solo K32GetProcessMemoryInfo, che è in kernel32 (pannello F12)
 #include <d3d11.h>
 #include <dxgi1_3.h>
 #include <stdint.h>
@@ -60,6 +61,24 @@
 
 #ifndef WM_DPICHANGED
 #define WM_DPICHANGED 0x02E0
+#endif
+
+// Le intestazioni mingw di zig (anche la 0.17) non dichiarano IWICBitmapSourceTransform, la
+// decodifica JPEG ridotta dell'anteprima (pvImage): la dichiarazione è quella di wincodec.h del
+// Windows SDK 10.0.26100
+#if defined(__MINGW32__) && !defined(__IWICBitmapSourceTransform_INTERFACE_DEFINED__)
+#define __IWICBitmapSourceTransform_INTERFACE_DEFINED__
+MIDL_INTERFACE("3b16811b-6a43-4ec9-b713-3d5a0c13b940")
+IWICBitmapSourceTransform : public IUnknown {
+    virtual HRESULT STDMETHODCALLTYPE CopyPixels(const WICRect* prc, UINT uiWidth, UINT uiHeight, WICPixelFormatGUID* pguidDstFormat,
+                                                 WICBitmapTransformOptions dstTransform, UINT nStride, UINT cbBufferSize, BYTE* pbBuffer) = 0;
+    virtual HRESULT STDMETHODCALLTYPE GetClosestSize(UINT* puiWidth, UINT* puiHeight) = 0;
+    virtual HRESULT STDMETHODCALLTYPE GetClosestPixelFormat(WICPixelFormatGUID* pguidDstFormat) = 0;
+    virtual HRESULT STDMETHODCALLTYPE DoesSupportTransform(WICBitmapTransformOptions dstTransform, BOOL* pfIsSupported) = 0;
+};
+#ifdef __CRT_UUID_DECL
+__CRT_UUID_DECL(IWICBitmapSourceTransform, 0x3b16811b, 0x6a43, 0x4ec9, 0xb7, 0x13, 0x3d, 0x5a, 0x0c, 0x13, 0xb9, 0x40)
+#endif
 #endif
 
 // Shader precompilati da build.bat (fxc). Se mancano, si compila a runtime.
@@ -145,7 +164,7 @@ static inline uint32_t fadeA(uint32_t c, float a) {
 
 
 // Messaggi interni (thread di lavoro → finestra)
-#define ZF_VERSION L"1.0.0-beta.9" // versione (SemVer) mostrata in fondo alle opzioni
+#define ZF_VERSION L"1.0.0-beta.10" // versione (SemVer) mostrata in fondo alle opzioni
 // Il nome con cui le finestre di [z]f si riconoscono tra loro: classe della finestra, mutex,
 // messaggi tra finestre, cartella in %APPDATA% e in %TEMP%. La build di prova (ZF_DEV) ha il suo,
 // così le finestre di prova non parlano con quelle di chi usa [z]f né ne toccano i file.

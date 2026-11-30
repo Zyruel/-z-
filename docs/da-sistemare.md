@@ -5,6 +5,60 @@ quel codice, o tutti insieme in un momento tranquillo. Quando una voce è fatta 
 (la storia resta in git). Le idee nuove sono in `idee.md`, le prove a mano in
 `prove\da-verificare.md`, i debiti tecnici più grandi in `CLAUDE.md`.
 
+- [ ] **"Ricollega" mentre la cartella si sta ancora aprendo** (`tabs.cpp`, `hereNow`/`stillAt`;
+  `sidebar.cpp`, `onNetDone`; dal controllo prima della 1.0.0-beta.10, probabile, non provato).
+  `stillAt` vuole `!A.loading`: clic su un preferito di rete spento, la lettura resta appesa
+  20–45 s, intanto "Ricollega…" riesce; arriva solo "Unità G: ricollegata" e la cartella non si
+  apre, anche se non si è andati altrove. Proposta: `hereNow` ricorda la cartella che si sta
+  aprendo, non solo `A.cur->path`; oppure si accetta e si scrive in ARCHITETTURA.
+
+- [ ] **Rilettura dei link di riferimento nel Markdown** (`preview.cpp`, `pvMd`; dal controllo
+  prima della 1.0.0-beta.10, dubbio). Si rilegge solo se `found.size() != defs.size()`: si
+  confrontano i conteggi, non le etichette, e torna solo se `found` è sempre dentro `defs` (non
+  trovato un caso contrario). Proposta: scriverlo nel commento, o confrontare le etichette.
+
+- [ ] **Commento vecchio in `pvDrawNodeBox`** (`preview.cpp`): resta "hot: sotto il mouse" di
+  quando `hot` era un `bool`; la riga sotto descrive già la dissolvenza. Proposta: toglierlo.
+
+- [ ] **Il menu della finestra aperto con Alt+Spazio finisce nel registro** (`input.cpp`,
+  `wndProc`, visto il 30/11 in z-f-dev nelle prove del prompt 008). `DefWindowProc` apre il menu
+  dentro `WM_SYSCHAR`, che non è tra i messaggi esclusi dalla misura: "messaggio lento 0x0106"
+  lungo quanto il menu resta aperto (7,3 s nella prova), tempo dell'utente. C'era già prima del
+  prompt 008. Proposta: un contatore in `WM_ENTERMENULOOP`, guardato come `g_shellCalls`.
+
+- [ ] **Percorsi di rete verso una sottocartella o un percorso con lettera** (`sidebar.cpp`,
+  `sideSlowThread`; `crumbs.cpp`, `crumbsBuild`; visti il 30/11 nelle prove del prompt 009 con un
+  percorso di rete di prova verso una cartella su C:, c'erano già). `volumeRead` chiede
+  `GetVolumeInformationW` sul percorso intero, che vuole la radice del volume: su `C:\…\cartella`
+  dà 144 (`ERROR_DIR_NOT_ROOT`, provato) e la voce ha il glifo "non raggiungibile (codice 144)"
+  anche se si apre; su `\\server\condivisione\cartella` è da verificare (la documentazione
+  Microsoft chiede la radice, non provato su una condivisione vera). E il primo segmento del
+  percorso di ogni cartella su C: prende il nome di quel percorso di rete ("Questo PC › zz-prova ›
+  Users"): `crumbsBuild` prende l'ultima voce di `A.drives` con la stessa lettera, senza guardare
+  se è un'unità. Proposta: lo spazio dalla radice (`volumeOf(path)` più la barra) e in
+  `crumbsBuild` solo le voci `drive`.
+
+- [ ] **Il glifo di un preferito scivola via da sotto il mouse** (DESIGN §7, scelta di Zyruel: il
+  cestino entra e spinge il glifo a sinistra). Arrivando sul glifo dalla lista, in circa 100 ms il
+  glifo si sposta di una colonna e sotto il puntatore entra il cestino: un clic poco dopo arma il
+  cestino ("Togli?") invece di aprire il menu del glifo. È ciò che si era visto il 29/11 (n. 27
+  della revisione, che correggeva solo il clic durante la dissolvenza: fatta nel prompt 009).
+  Domanda per Zyruel: va bene così (la conferma sul posto non toglie niente da sola) o il glifo
+  resta fermo nella colonna e il cestino entra alla sua sinistra?
+
+- [ ] **Due strumenti di prova fatti a mano nel prompt 009** (`prove\`): uno script che manda
+  movimento e clic insieme alla finestra di un PID in un punto dello screenshot (come
+  `rotella.py`), per i clic durante una dissolvenza; e uno che crea e toglie i dati di prova della
+  rete (percorsi di rete di prova verso cartelle locali in Network Shortcuts, preferiti finti in
+  `%APPDATA%\z-f-dev`), fatti a mano due volte; i preferiti finti una terza nel prompt 010 (con
+  uno script Python nello scratchpad che li aggiunge e rimette il file di prima). Proposta:
+  `prove\clic.py` e `prove\rete-prova.ps1`.
+
+- [ ] **Un "messaggio lento 0x0020" (WM_SETCURSOR) di 27,8 ms all'avvio** (z-f-dev, 30/11, prove
+  del prompt 009): il mouse era sopra la finestra mentre compariva. Il gestore fa solo test di
+  posizione in memoria; al riavvio nello stesso punto non si è ripetuto. Forse il primo
+  caricamento del cursore di Windows: da guardare se torna.
+
 - [ ] **Atlante delle miniature con lista e anteprima in Icone a misure diverse** (`thumbs.cpp`).
   I posti sono grandi quanto il riquadro più grande in uso (calano solo quando quello scende alla
   metà o meno): a 175% l'anteprima in Icone grandi ha riquadri di 448 px, quindi nell'atlante
@@ -17,9 +71,3 @@ quel codice, o tutti insieme in un momento tranquillo. Quando una voce è fatta 
   lista in Icone a 20% con circa 220 miniature visibili e anteprima in Icone grandi, tutte piene
   anche scorrendo. A 175% resta da provare (`prove\da-verificare.md`): lì i posti sono 81, ma
   anche le miniature visibili sono circa un terzo.
-
-- [ ] **Dialoghi Apri e Salva con z-f-dev e [z]f aperti insieme** (`filedlg.cpp`). Dal 28/11 la
-  build di prova ha un suo nome (`ZF_ID`), quindi anche la sua "ultima finestra di [z]f" per i
-  dialoghi: se entrambe hanno l'opzione accesa (z-f-dev la ha di base, con le impostazioni
-  predefinite), un dialogo può ricevere due salti verso cartelle diverse. Prima saltavano tutte e
-  due verso la stessa. Da decidere se la build di prova deve partire con `dialoghi=0`.

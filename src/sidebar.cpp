@@ -111,24 +111,31 @@ static void netPlacesAdd(std::vector<SideItem>& out) {
 }
 
 // Etichetta, file system e spazio del volume che contiene root (con la barra finale). Può
-// aspettare: un'unità ottica o di rete, una condivisione che non risponde. Solo sul thread.
+// aspettare: un'unità ottica o di rete, una condivisione che non risponde. Solo sui thread della
+// barra, che non mostrano "inserire un disco" (sideNoDiskBox).
 // La voce arriva con i valori della lettura prima: se questa fallisce (disco tolto, server spento)
 // non devono restare, quindi si parte da zero, come un'unità vuota.
 static std::wstring volumeRead(SideItem& it, const std::wstring& root) {
     wchar_t label[MAX_PATH + 1] = {}, fs[32] = {};
     it.fs.clear();
     it.free = it.total = 0;
-    // niente "inserire un disco"; per questo thread solo (SetErrorMode vale per tutto il processo)
-    DWORD oldMode = 0;
-    SetThreadErrorMode(SEM_FAILCRITICALERRORS, &oldMode);
     bool ready = GetVolumeInformationW(root.c_str(), label, MAX_PATH + 1, nullptr, nullptr, nullptr, fs, 32) != 0;
+    DWORD e = ready ? 0 : GetLastError();
     if (ready) it.fs = fs;
     else label[0] = 0;
+    // Radice di rete che non si legge, per qualunque motivo: non si raggiunge (il perché nel tooltip).
+    // Un'unità ottica vuota invece non è scollegata.
+    it.offErr = !ready && (it.place || it.driveType == DRIVE_REMOTE) ? (e ? e : ERROR_GEN_FAILURE) : 0;
     ULARGE_INTEGER fr, tot;
     if (ready && GetDiskFreeSpaceExW(root.c_str(), &fr, &tot, nullptr)) { it.free = fr.QuadPart; it.total = tot.QuadPart; }
-    SetThreadErrorMode(oldMode, nullptr);
     return label;
 }
+
+// Niente finestra di sistema "inserire un disco" per tutto il thread della barra che la chiama: non
+// solo per lo spazio (volumeRead) ma anche per il nome dalla shell e l'occhiata ai preferiti, che su
+// un'unità ottica o un lettore di schede vuoto la potrebbero mostrare (documentazione Microsoft,
+// SetErrorMode). Per il thread solo: SetErrorMode varrebbe per tutto il processo.
+static void sideNoDiskBox() { SetThreadErrorMode(SEM_FAILCRITICALERRORS, nullptr); }
 
 // Avvio: solo operazioni economiche e senza shell (file piccolo, lettere delle unità, percorsi di rete)
 static DWORD WINAPI sideFastThread(void* p) {
@@ -188,6 +195,7 @@ static std::wstring favShellName(const std::wstring& path) {
 static DWORD WINAPI sideThread(void* p) {
     SideLoad* L = (SideLoad*)p;
     double t0 = nowMs();
+    sideNoDiskBox(); // anche un preferito su un lettore di schede vuoto
     HRESULT co = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
     drivesList(L->drives); // prima di tutto: il tipo delle unità dice quali preferiti sono lenti
     if (L->readFile && !readFavFile(L->favs)) { // primo avvio: cartelle di sistema
@@ -238,16 +246,38 @@ struct SideSlow { HWND hwnd; std::vector<SlowItem> items; };
 static volatile LONG g_slowBusy = 0; // scritto anche dal thread, alla fine: un giro perso non ferma i successivi
 static bool g_slowAgain = false, g_opticalStale = true;
 
+static bool samePath(const std::wstring& a, const std::wstring& b);
+static bool insidePath(const std::wstring& child, const std::wstring& dir); // fileops.cpp
+static std::wstring volumeOf(const std::wstring& p);                         // fileops.cpp
+
+// La cartella p sta sull'unità d o nel percorso di rete d (anche d stesso). Solo testo.
+static bool sideHolds(const SideItem& d, const std::wstring& p) {
+    if (d.drive) return p.size() >= 2 && p[1] == L':' && !_wcsnicmp(p.c_str(), d.path.c_str(), 2);
+    return d.place && (samePath(p, d.path) || insidePath(p, d.path));
+}
+
 static DWORD WINAPI sideSlowThread(void* p) {
     SideSlow* S = (SideSlow*)p;
     HWND hwnd = S->hwnd;
     double t0 = nowMs();
     int n = (int)S->items.size();
+    std::vector<SideItem> down; // unità e percorsi di rete trovati scollegati in questo giro
+    sideNoDiskBox(); // un preferito su un'unità ottica vuota
     HRESULT co = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
     for (SlowItem& s : S->items) {
         SideItem& it = s.it;
+        it.offAt = nowMs(); // quello che si saprà vale da qui: una navigazione dopo ne sa di più (slowCopy)
         if (s.fav) {
-            std::wstring name = favShellName(it.path);
+            // Su un'unità già trovata scollegata non si aspetta di nuovo la rete (20–45 s con un
+            // server spento); altrimenti un'occhiata alla cartella, prima del nome dalla shell, che
+            // aspetterebbe lo stesso
+            it.offErr = 0;
+            for (const SideItem& d : down) if (sideHolds(d, it.path)) { it.offErr = d.offErr; break; }
+            if (!it.offErr && GetFileAttributesW(it.path.c_str()) == INVALID_FILE_ATTRIBUTES) {
+                DWORD e = GetLastError();
+                if (netBlocked(e)) it.offErr = e;
+            }
+            std::wstring name = it.offErr ? L"" : favShellName(it.path);
             if (!name.empty()) it.label = name;
         } else if (it.place) {
             volumeRead(it, it.path.back() == L'\\' ? it.path : it.path + L'\\'); // GetDiskFreeSpaceExW vuole la barra finale
@@ -260,6 +290,7 @@ static DWORD WINAPI sideSlowThread(void* p) {
                 if (!name.empty()) it.label = name;
             }
         }
+        if (!s.fav && it.offErr) down.push_back(it);
         SlowItem* r = new SlowItem(std::move(s));
         if (!PostMessageW(hwnd, WM_APP_SIDESLOW, 0, (LPARAM)r)) delete r;
     }
@@ -290,15 +321,27 @@ static void sideSlowStart() {
     else { InterlockedExchange(&g_slowBusy, 0); delete S; }
 }
 
-static bool samePath(const std::wstring& a, const std::wstring& b);
 static void favSave();
 
+// a e b sono la stessa voce della barra: stesso tipo (preferito, unità dello stesso tipo, percorso di
+// rete) e stesso percorso. Una lettera riassegnata (G: di rete, poi una chiavetta) è un'altra voce
+static bool sideSame(const SideItem& a, const SideItem& b) {
+    return a.drive == b.drive && a.place == b.place && a.driveType == b.driveType && samePath(a.path, b.path);
+}
+
+// Lo stato di rete letto in from vale per to se non è più vecchio di quello che to sa già: una
+// lettura partita prima che una navigazione riuscisse (o fallisse) non lo rimette com'era
+static void offCopy(SideItem& to, const SideItem& from) {
+    if (from.offAt >= to.offAt) { to.offErr = from.offErr; to.offAt = from.offAt; }
+}
+
 // Ciò che il thread delle voci lente legge di un'unità o di un percorso di rete, da from a to se
-// sono la stessa voce (percorso e tipo); true se lo erano
+// sono la stessa voce; true se lo erano
 static bool slowCopy(SideItem& to, const SideItem& from) {
-    if (to.place != from.place || to.driveType != from.driveType || !samePath(to.path, from.path)) return false;
+    if (!sideSame(to, from)) return false;
     if (to.drive) { to.label = from.label; to.unc = from.unc; } // dei percorsi di rete il nome è quello di Windows
     to.fs = from.fs; to.free = from.free; to.total = from.total;
+    offCopy(to, from);
     return true;
 }
 
@@ -315,6 +358,7 @@ static void onSideSlow(SlowItem* r) {
         for (SideItem& f : A.favs)
             if (samePath(f.path, r->it.path)) {
                 if (f.label != r->it.label) { f.label = r->it.label; favChanged = true; }
+                offCopy(f, r->it);
                 break;
             }
     } else {
@@ -363,6 +407,7 @@ static void onSideLoaded(SideLoad* L) {
     if (L->fast) {
         A.sideFastDone = true;
         if (settingsLoaded(L->settings)) fontCreate(A.scale);
+        themeApply(); // tema scelto a mano in impostazioni.txt
         if (!A.favsReady && L->fileFound && favAdopt(L->favs)) favSave();
         if (A.drives.empty()) A.drives.swap(L->drives);
         recentLoaded(L->recents);
@@ -629,13 +674,113 @@ static bool favMouseUp(bool keep, bool ctrl) {
     return true;
 }
 
-static bool insidePath(const std::wstring& child, const std::wstring& dir); // fileops.cpp
+// --- voci non raggiungibili ------------------------------------------------------------------
+// Un'unità o un percorso di rete che non si apre (server spento, credenziali rifiutate), o un
+// preferito lì sopra o su una lettera che non c'è più, lo dice la sua voce: glifo a destra al posto
+// dello spazio libero, il motivo nel tooltip. Lo stato arriva dal thread delle voci lente e
+// dall'esito di ogni navigazione (sideNetResult): niente letture in più.
 
-// La cartella aperta p sta sull'unità d o nel percorso di rete d (anche d stesso)
-static bool sideHolds(const SideItem& d, const std::wstring& p) {
-    if (d.drive) return p.size() >= 2 && p[1] == L':' && !_wcsnicmp(p.c_str(), d.path.c_str(), 2);
-    return d.place && (samePath(p, d.path) || insidePath(p, d.path));
+static bool sideNetItem(const SideItem& d) { return d.place || (d.drive && d.driveType == DRIVE_REMOTE); }
+
+// Perché la voce non si raggiunge: l'errore di Windows, ERROR_DEV_NOT_EXIST per un preferito su una
+// lettera che non c'è (chiavetta tolta), 0 se si raggiunge. Solo voci in memoria: si chiede a ogni frame.
+static DWORD sideOff(const SideItem& it) {
+    if (it.offErr) return it.offErr;
+    if (it.drive || it.place || it.path.empty()) return 0;
+    for (const SideItem& d : A.drives) if (d.offErr && sideHolds(d, it.path)) return d.offErr;
+    // prima della lettura veloce le unità non si sanno
+    if (!A.sideFastDone || it.path.size() < 2 || it.path[1] != L':') return 0;
+    for (const SideItem& d : A.drives) if (d.drive && towupper(d.path[0]) == towupper(it.path[0])) return 0;
+    return ERROR_DEV_NOT_EXIST;
 }
+
+// Stato di rete della voce, saputo all'istante at
+static void sideOffSet(SideItem& it, DWORD e, double at) {
+    if (it.offErr != e) { it.offErr = e; A.dirty = true; }
+    it.offAt = at;
+}
+
+// Le due cartelle stanno sulla stessa unità o condivisione (G:, \\server\condivisione). Solo testo.
+static bool sameShare(const std::wstring& a, const std::wstring& b) {
+    std::wstring va = volumeOf(a), vb = volumeOf(b);
+    return !va.empty() && _wcsicmp(va.c_str(), vb.c_str()) == 0;
+}
+
+// La riga della voce i (come sideHit) si vede tutta, nella parte della barra scorsa fin lì
+static bool sideRowShown(int i) {
+    float y = sideItemY(i);
+    return y >= A.sideTop && y + A.sideItemH <= (float)G.h;
+}
+
+// Esito della lettura della cartella p (err 0: letta). Se la condivisione non si è aperta, le voci
+// di rete che contengono p, i preferiti che la contengono e quelli in p diventano non raggiungibili;
+// se è letta, la condivisione risponde: tornano a posto le voci che contengono p e i preferiti sulla
+// stessa condivisione (G:\foto, aprendo G:). Un altro errore (cartella sparita, accesso negato) non
+// dice niente della condivisione e non cambia niente. true se una voce visibile (sezione aperta,
+// riga nella parte scorsa) che contiene p spiega l'errore: l'avviso non serve.
+static bool sideNetResult(const std::wstring& p, DWORD err) {
+    DWORD mark = netBlocked(err) ? err : 0;
+    if (!err || mark) {
+        double now = nowMs();
+        for (SideItem& d : A.drives)
+            if (sideNetItem(d) && sideHolds(d, p)) sideOffSet(d, mark, now);
+        for (SideItem& f : A.favs)
+            if (mark ? samePath(f.path, p) || insidePath(p, f.path) || insidePath(f.path, p) : sameShare(f.path, p))
+                sideOffSet(f, mark, now);
+    }
+    if (!err || A.sideW <= 0) return false;
+    // La spiega il glifo che mostra ora proprio questo errore di rete, o quello di una lettera che non
+    // c'è più (ogni errore lì viene da quello). Il glifo di prima, con un altro errore, no: "percorso
+    // non trovato" su G: si dice anche se G: aveva ancora il glifo
+    auto explains = [&](const SideItem& it) { DWORD s = sideOff(it); return s && (mark || s == ERROR_DEV_NOT_EXIST); };
+    int nf = (int)A.favs.size();
+    if (A.favOpen)
+        for (int i = 0; i < nf; i++)
+            if ((samePath(A.favs[i].path, p) || insidePath(p, A.favs[i].path)) && explains(A.favs[i]) && sideRowShown(i)) return true;
+    if (A.drvOpen)
+        for (int i = 0; i < (int)A.drives.size(); i++)
+            if (sideHolds(A.drives[i], p) && explains(A.drives[i]) && sideRowShown(nf + 1 + i)) return true;
+    return false;
+}
+
+// Quanto è entrato il cestino del preferito i (1: tutto; 0: niente, o non è un preferito): segue
+// l'hover in dissolvenza, e armato resta; non mentre si riordina. Disegno, glifo e menu del glifo
+// usano questo, così il clic trova il glifo dove si vede anche mentre il cestino entra
+static float favTrashIn(int i) {
+    if (i < 0 || i >= (int)A.favs.size() || A.favDropAt >= 0) return 0;
+    return A.favTrashArmed == i ? 1.0f : hoverAlpha(A.sideFade, i);
+}
+
+// Dove sta il glifo "non raggiungibile" della voce i: nella colonna delle frecce; in un preferito, a
+// sinistra del cestino quanto il cestino è entrato
+static float sideOffX(int i) {
+    return sideChevronX() - favTrashIn(i) * ((float)F.lineH + px(ui::GAP_M));
+}
+
+// Glifo "non raggiungibile" sotto il mouse: indice della voce (come sideHit), o -1
+static int sideOffAt(int x, int y) {
+    int si = sideHit(x, y);
+    if (si < 0 || si == (int)A.favs.size()) return -1; // Questo PC
+    const SideItem* it = sideItem(si);
+    if (!it || !sideOff(*it)) return -1;
+    float gx = sideOffX(si), g = px(ui::GAP_XS);
+    return x >= gx - g && x < gx + F.lineH + g ? si : -1;
+}
+
+// Indice attuale (come sideHit) della voce it, ritrovata per percorso e tipo; -1 se non c'è più.
+// Per i menu della barra: tra l'apertura e il clic la barra può essere stata riletta
+static int sideFind(const SideItem& it) {
+    int nf = (int)A.favs.size();
+    if (it.path.empty()) return nf; // Questo PC
+    if (!it.drive && !it.place) {
+        for (int i = 0; i < nf; i++) if (samePath(A.favs[i].path, it.path)) return i;
+        return -1;
+    }
+    for (int i = 0; i < (int)A.drives.size(); i++) if (sideSame(A.drives[i], it)) return nf + 1 + i;
+    return -1;
+}
+
+static bool sideReconnecting(const SideItem& it);
 
 static void drawSidebar(double dt) {
     if (A.sideW <= 0) return;
@@ -685,7 +830,9 @@ static void drawSidebar(double dt) {
         if (ie) drawIcon(x0 + pad + indent, iy, *ie, C_ICON);
         float tx = x0 + pad + indent + iconS + px(ui::GAP_M);
         if (right <= 0) right = x0 + w - pad;
-        if (it.total) { // unità e percorsi di rete: spazio libero a destra, barra d'uso sotto
+        bool off = sideOff(it) != 0; // non raggiungibile: il glifo al posto dello spazio (che sarebbe vecchio)
+        bool space = it.total && !off;
+        if (space) { // unità e percorsi di rete: spazio libero a destra, barra d'uso sotto
             wchar_t b[32];
             int n = fmtSize(it.free, b);
             float fw = (float)textWidth(b, n);
@@ -698,23 +845,30 @@ static void drawSidebar(double dt) {
         }
         // Preferito sotto il mouse: cestino nella colonna delle frecce, in dissolvenza con l'hover
         // (non mentre si riordina); cliccato una volta resta, in C_ERR, con "Togli?" accanto
-        if (idx < (int)A.favs.size() && A.favDropAt < 0) {
-            bool armed = A.favTrashArmed == idx, hot = armed || A.favTrashHover == idx;
-            float ta = armed ? 1.0f : ha;
-            if (ta > 0) {
-                float chx = sideChevronX(), g = px(ui::GAP_XS);
-                if (hot) rrect(chx - g, y + g, (float)F.lineH + g * 2, A.sideItemH - g * 2, px(ui::R_S), fadeA(C_HOVER_STRONG, ta));
-                drawUiIcon(chx, y, (float)F.lineH, A.sideItemH, IC_DELETE, armed ? C_ERR : hot ? C_TEXT : fadeA(C_DIM, ta));
-                right = chx - px(ui::GAP_M);
-                if (armed) {
-                    static const wchar_t q[] = L"Togli?";
-                    float qw = (float)textWidth(q, 6);
-                    drawText(right - qw, y + textOff, q, 6, C_ERR);
-                    right -= qw + px(ui::GAP_M);
-                }
-            }
+        float ta = favTrashIn(idx), chx = sideChevronX(), g = px(ui::GAP_XS);
+        bool armed = ta > 0 && A.favTrashArmed == idx;
+        if (ta > 0) {
+            bool hot = armed || A.favTrashHover == idx;
+            if (hot) rrect(chx - g, y + g, (float)F.lineH + g * 2, A.sideItemH - g * 2, px(ui::R_S), fadeA(C_HOVER_STRONG, ta));
+            drawUiIcon(chx, y, (float)F.lineH, A.sideItemH, IC_DELETE, armed ? C_ERR : hot ? C_TEXT : fadeA(C_DIM, ta));
+            right = chx - px(ui::GAP_M);
         }
-        float lift = it.total ? px(ui::GAP_XS) : 0; // spazio per la barra d'uso
+        // Non raggiungibile: nella colonna delle frecce; in un preferito il cestino che entra lo
+        // spinge a sinistra, con la stessa dissolvenza (sideOffX). Si clicca: fondo come il cestino.
+        if (off) {
+            float gx = sideOffX(idx);
+            if (A.sideOffHover == idx) rrect(gx - g, y + g, (float)F.lineH + g * 2, A.sideItemH - g * 2, px(ui::R_S), C_HOVER_STRONG);
+            if (sideReconnecting(it)) drawSpinner(gx + F.lineH * 0.5f, y + A.sideItemH * 0.5f, floorf(FI.lineH * ui::SPIN_SIZE), C_DIM);
+            else drawUiIcon(gx, y, (float)F.lineH, A.sideItemH, IC_OFFLINE, C_ERR);
+            right = std::min(right, gx - px(ui::GAP_M));
+        }
+        if (armed) {
+            static const wchar_t q[] = L"Togli?";
+            float qw = (float)textWidth(q, 6);
+            drawText(right - qw, y + textOff, q, 6, C_ERR);
+            right -= qw + px(ui::GAP_M);
+        }
+        float lift = space ? px(ui::GAP_XS) : 0; // spazio per la barra d'uso
         // Unità: il nome finisce con " (C:)" (vedi sopra), che resta anche quando il nome non ci sta
         const std::wstring& lb = it.label;
         bool letter = it.drive && lb.size() > 5 && lb.compare(lb.size() - 2, 2, L":)") == 0;
@@ -747,9 +901,19 @@ static void drawSidebar(double dt) {
 // mpr.dll può aspettare la rete: tutto gira su un thread. Il dialogo di Windows "Connetti unità
 // di rete" ha la nostra finestra come proprietaria, così resta davanti e la blocca come in Explorer.
 
-enum NetOp { NET_CONNECT, NET_DISCONNECT, NET_PLACE };
-struct NetJob { HWND hwnd; NetOp op; std::wstring drive; DWORD err; HANDLE watcher = nullptr; };
-static bool g_netBusy = false; // connetti o disconnetti in corso (la procedura dei percorsi di rete no)
+enum NetOp { NET_CONNECT, NET_DISCONNECT, NET_PLACE, NET_RECONNECT };
+struct NetJob {
+    HWND hwnd; NetOp op; std::wstring drive; DWORD err; HANDLE watcher = nullptr;
+    std::wstring remote, open; // ricollega: la condivisione e la cartella da aprire dopo
+    bool prompt = false;       // ricollega: Windows chiede comunque nome utente e password (erano stati rifiutati)
+    uint32_t tab = 0;          // ricollega: scheda e cartella al clic (hereNow): la voce si apre solo
+    std::wstring from;         // se si è ancora lì
+};
+static bool g_netBusy = false; // connetti, disconnetti o ricollega in corso (la procedura dei percorsi di rete no)
+// La condivisione che si sta ricollegando: le sue voci hanno l'anello fino a g_netReconnectEnd
+// (almeno un giro, DESIGN §5: un rifiuto immediato sarebbe solo un lampo)
+static std::wstring g_netReconnect;
+static double g_netReconnectAt = 0, g_netReconnectEnd = 0;
 
 // "Aggiungi percorso di rete": la procedura è di Windows e gira in un suo processo, che si aspetta
 // qui finché la si chiude. Il comando è quello di Explorer, letto da dove lo legge Explorer
@@ -797,6 +961,28 @@ static DWORD WINAPI netThread(void* p) {
         SetForegroundWindow(j->hwnd);
         if (j->err == NO_ERROR && c.dwDevNum >= 1 && c.dwDevNum <= 26)
             j->drive = std::wstring(1, (wchar_t)(L'A' + c.dwDevNum - 1)) + L":\\";
+    } else if (j->op == NET_RECONNECT) {
+        // Interattivo: se le credenziali mancano o sono sbagliate Windows le chiede con la sua finestra,
+        // che ha la nostra come proprietaria; con prompt le offre anche se ne ha di salvate, per
+        // cambiarle (WNetAddConnection3W, documentazione Microsoft)
+        typedef DWORD(WINAPI * PFN_Add3)(HWND, LPNETRESOURCEW, LPCWSTR, LPCWSTR, DWORD);
+        auto add = (PFN_Add3)mprProc("WNetAddConnection3W");
+        NETRESOURCEW nr = {};
+        nr.dwType = RESOURCETYPE_DISK;
+        nr.lpRemoteName = &j->remote[0];
+        DWORD fl = CONNECT_INTERACTIVE | (j->prompt ? CONNECT_PROMPT : 0);
+        j->err = ERROR_PROC_NOT_FOUND;
+        if (add && !j->drive.empty()) { // un'unità con la lettera: la sua connessione ricordata
+            nr.lpLocalName = &j->drive[0];
+            j->err = add(j->hwnd, &nr, nullptr, nullptr, fl);
+        }
+        // Senza lettera, o se Windows la dà per già assegnata: la sola condivisione, che poi la
+        // lettera usa
+        if (add && (j->drive.empty() || j->err == ERROR_ALREADY_ASSIGNED || j->err == ERROR_DEVICE_ALREADY_REMEMBERED)) {
+            nr.lpLocalName = nullptr;
+            j->err = add(j->hwnd, &nr, nullptr, nullptr, fl);
+        }
+        SetForegroundWindow(j->hwnd); // come dopo il dialogo di Connetti: si torna su [z]f
     } else {
         // Il watcher della cartella che era aperta sull'unità chiude i suoi handle da sé: si aspetta
         // qui, sul thread, che l'abbia fatto (in pratica pochi millisecondi), poi si disconnette
@@ -831,10 +1017,86 @@ static void netStart(NetOp op, const std::wstring& drive) {
     else { if (watcher) CloseHandle(watcher); delete j; }
 }
 
+// Cosa ricollegare per la voce it: la condivisione (\\server\condivisione) e, per un'unità di rete,
+// la lettera ("G:"). Un preferito usa la voce di rete che lo contiene, o la sua condivisione. false
+// se non c'è niente da ricollegare (una lettera che non c'è, un'unità di cui non si sa la condivisione).
+static bool sideNetTarget(const SideItem& it, std::wstring& remote, std::wstring& local) {
+    const SideItem* d = &it;
+    if (!it.drive && !it.place)
+        for (const SideItem& x : A.drives) if (sideNetItem(x) && sideHolds(x, it.path)) { d = &x; break; }
+    local.clear();
+    if (d->drive) {
+        if (d->driveType != DRIVE_REMOTE) return false;
+        remote = d->unc;
+        local = d->path.substr(0, 2);
+    } else remote = volumeOf(d->path);
+    return remote.size() > 2 && remote[0] == L'\\' && remote[1] == L'\\';
+}
+
+// Il "togli" della voce: dai preferiti, la connessione di un'unità di rete, il percorso di rete di
+// Windows (nel Cestino). In un posto solo per i due menu della voce, il tooltip del glifo e il menu
+// di un'unità nella lista di Questo PC. label nullptr: non c'è (Questo PC, un'unità locale). on: si può ora; "Disconnetti" aspetta, come
+// "Ricollega…", che finisca un'altra operazione di rete (netStart la rifiuterebbe senza dirlo)
+struct SideRemove { const wchar_t* label; int id; bool on; };
+static SideRemove sideRemove(const SideItem& it) {
+    if (it.place) return { L"Elimina percorso di rete", M_NET_PLACE_DEL, true };
+    if (it.drive) return { it.driveType == DRIVE_REMOTE ? L"Disconnetti" : nullptr, M_NET_DISCONNECT, !g_netBusy };
+    if (it.path.empty()) return { nullptr, 0, false }; // Questo PC
+    return { L"Togli dai preferiti", M_SIDE_REMOVE, true };
+}
+
+// La voce si sta ricollegando: al posto del glifo l'anello di un lavoro in corso
+static bool sideReconnecting(const SideItem& it) {
+    std::wstring r, l;
+    return nowMs() < g_netReconnectEnd && sideNetTarget(it, r, l) && samePath(r, g_netReconnect);
+}
+
+// "Ricollega…": la condivisione su un thread (può aspettare la rete, o la finestra delle credenziali
+// di Windows), poi si apre la voce, se intanto non si è andati altrove
+static void sideReconnect(const SideItem& it) {
+    std::wstring remote, local;
+    if (g_netBusy || !sideNetTarget(it, remote, local)) return;
+    NetJob* j = new NetJob{ A.hwnd, NET_RECONNECT, local, 0 };
+    j->remote = remote;
+    j->open = it.path;
+    hereNow(j->tab, j->from);
+    DWORD e = sideOff(it);
+    j->prompt = e == ERROR_LOGON_FAILURE || e == ERROR_ACCESS_DENIED;
+    HANDLE h = CreateThread(nullptr, 0, netThread, j, 0, nullptr);
+    if (!h) { delete j; return; }
+    CloseHandle(h);
+    g_netBusy = true;
+    g_netReconnect = remote;
+    g_netReconnectAt = nowMs();
+    g_netReconnectEnd = 1e300; // finché non torna
+    A.dirty = true;
+}
+
 static void onNetDone(NetJob* j) {
+    double t0 = nowMs();
+    NetOp op = j->op;
     if (j->op != NET_PLACE) g_netBusy = false;
     std::wstring d = j->drive.substr(0, std::min<size_t>(2, j->drive.size()));
-    if (j->op == NET_PLACE) {
+    if (j->op == NET_RECONNECT) {
+        A.netReconnectMs = t0 - g_netReconnectAt; // F12: dal clic, finestra delle credenziali compresa
+        A.netReconnectErr = j->err;
+        // Almeno un giro d'anello; senza animazioni l'anello è fermo e nessun frame lo toglierebbe
+        // allo scadere: l'esito si mostra subito (come l'icona dell'aggiornamento)
+        g_netReconnectEnd = A.animations ? std::max(nowMs(), g_netReconnectAt + ui::SPIN_PERIOD) : 0;
+        if (j->err == NO_ERROR) {
+            // La condivisione risponde: via il glifo subito, non quando la cartella sarà letta
+            sideNetResult(j->open, 0);
+            sideLoad(); // spazio libero, e le altre voci sulla stessa condivisione
+            // La voce si apre solo se la scheda è ancora dov'era al clic: l'esito di un lavoro non
+            // porta via da dove si è andati nel frattempo (DESIGN §7, "Avvisi"). Altrimenti lo si dice
+            if (stillAt(j->tab, j->from)) navigate(j->open, 1, L"");
+            else notice(d.empty() ? L"Condivisione " + j->remote + L" ricollegata" : L"Unità " + d + L" ricollegata", true);
+        } else if (j->err != ERROR_CANCELLED) { // annullata nella finestra di Windows: niente da dire
+            // Chiesto dall'utente: l'esito si dice anche se la voce mostra già il glifo
+            sideNetResult(j->open, j->err);
+            notice(std::wstring(errText(j->err)) + L": " + j->remote + L" (codice " + std::to_wstring(j->err) + L")", false);
+        }
+    } else if (j->op == NET_PLACE) {
         // La procedura non dice se ha creato qualcosa: si rilegge comunque. Il percorso nuovo
         // compare sotto Questo PC (e lo apre Windows, se lo si sceglie nell'ultima pagina).
         if (j->err == NO_ERROR) sideLoad();
@@ -855,6 +1117,7 @@ static void onNetDone(NetJob* j) {
         notice(L"Impossibile disconnettere " + d + L": " + why + L" (codice " + std::to_wstring(j->err) + L")", false);
     }
     delete j;
+    if (op == NET_RECONNECT) A.netDoneMs = nowMs() - t0;
     A.dirty = true;
 }
 

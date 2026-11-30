@@ -8,6 +8,87 @@ erano `0.N`. Ogni rilascio, dalla 1.0.0-beta.2, ha un tag `v<versione>` e una
 versione sono nelle sezioni di `prove\da-verificare.md`; i dettagli tecnici in
 [`ARCHITETTURA.md`](docs/ARCHITETTURA.md).
 
+## 1.0.0-beta.10 (novembre 2026)
+
+- **Tema chiaro:** nelle opzioni, sezione Aspetto, "Tema" sceglie tra **Come Windows**
+  (predefinito: chiaro o scuro come le app di Windows, e cambia da solo quando lo si cambia in
+  Windows), **Scuro** (quello di sempre) e **Chiaro**. Cambia subito tutta la finestra, cornice
+  compresa, e il menu completo di Windows col tasto destro.
+- **Unità e percorsi di rete che non si aprono, subito visibili:** nella barra laterale, al posto
+  dello spazio libero, un'unità o un percorso di rete che non si apre (server spento, credenziali
+  rifiutate) ha un'icona rossa di unità scollegata; la hanno anche i preferiti lì sopra e quelli su
+  una lettera che non c'è più (una chiavetta tolta). Il tooltip dice il perché; un clic ci riprova.
+  Aprendo una di queste voci non compare più l'avviso rosso in fondo: lo dice già la voce.
+  - L'icona si clicca: un menu propone **Ricollega…** (se servono nome utente e password li chiede
+    Windows, e lì si possono anche cambiare) o di togliere la voce (dai preferiti, disconnettere
+    l'unità, eliminare il percorso di rete, che va nel Cestino e torna con Ctrl+Z). "Ricollega…" c'è
+    anche nel menu col tasto destro. Nei preferiti sotto il mouse si vedono sia il cestino sia
+    l'icona.
+  - Ricollegata la voce, l'icona sparisce subito e la voce si apre, ma solo se intanto non si è
+    andati in un'altra cartella: in quel caso lo dice un avviso ("Unità G: ricollegata") e si resta
+    dove si è.
+  - Aprendo una cartella su una condivisione tornata raggiungibile, l'icona sparisce anche dai
+    preferiti sulla stessa condivisione.
+- **Pannello F12:** mostra anche la memoria del processo (privata e working set, col picco), gli
+  oggetti GDI e USER in uso, col picco, il tempo dell'impaginazione del Markdown e quante volte
+  l'atlante dei glifi si è riempito; e i tempi del cambio di tema, di "Ricollega…" (dal clic
+  all'esito) e della copia del testo dell'anteprima.
+- **Selezionare e copiare il testo nell'anteprima:** trascinando col mouse si selezionano i
+  caratteri (oltre il bordo alto o basso il testo scorre), il doppio clic prende la parola, il
+  triplo clic la riga, Shift+clic allunga la selezione. Con la tastiera nell'anteprima (dopo un
+  clic nel testo) Ctrl+C copia la selezione esattamente com'è nel file, tabulazioni e a capo
+  compresi, anche da un file dentro uno zip; Ctrl+A seleziona tutto il testo letto, Esc toglie la
+  selezione e poi ridà la tastiera alla lista. Un clic nella lista e Ctrl+C copia di nuovo i file.
+  Col tasto destro sul testo un piccolo menu: Copia e Seleziona tutto.
+  Il testo si apre anche un po' più in fretta: una copia in meno.
+- **JSON formattato nell'anteprima:** i file `.json` e `.jsonc` hanno i colori della sintassi
+  (chiavi, stringhe, numeri, true/false/null; commenti e punteggiatura più tenui), nel tema scuro
+  e nel chiaro. Gli oggetti e gli array su più righe hanno a sinistra un quadratino: un clic sul
+  − li chiude in una riga, `"scripts": { … 4 voci },`, un clic sul + (o su "… 4 voci") li riapre.
+  Un file non valido o troppo grande si colora fin dove si capisce. Si spegne nelle opzioni,
+  "Anteprima formattata".
+- **XML formattato nell'anteprima:** anche i file XML hanno i colori della sintassi (tag,
+  attributi, valori, entità come `&amp;`; commenti e segni più tenui) e gli elementi su più righe
+  si chiudono e si riaprono col quadratino: `<PropertyGroup> … 2 voci </PropertyGroup>`. Vale per
+  `.xml`, `.xaml`, `.svg`, `.config`, `.manifest`, i progetti di Visual Studio (`.csproj`,
+  `.vcxproj`, `.vbproj`, `.fsproj`, `.props`, `.targets`, `.filters`) e `.resx`, `.nuspec`,
+  `.natvis`, `.xsd`, `.xsl`, `.xslt`, `.plist`, `.xlf`. Come per il JSON, un file sbagliato o
+  troppo grande si colora fin dove si capisce, e l'interruttore è lo stesso.
+- **Markdown letto nell'anteprima:** i file `.md` e `.markdown` si vedono come un documento e non
+  come testo coi segni: titoli più grandi, grassetto, corsivo, barrato, link nel colore d'accento,
+  elenchi coi pallini e i numeri, citazioni con la barra a sinistra, codice su un fondo suo, linee;
+  le righe di un paragrafo vanno a capo alla larghezza del pannello. Le tabelle hanno la griglia
+  come su GitHub (bordi intorno alle celle, righe alterne, intestazione in grassetto, colonne
+  allineate a sinistra, al centro o a destra come dice il file); se il pannello è stretto le
+  colonne si stringono e il testo va a capo dentro le celle, e quando neanche così ci sta la
+  tabella scorre di lato senza spezzare le parole: con la rotellina orizzontale, con
+  Shift+rotellina o con la barra che compare sotto la tabella col mouse sopra; un'ombra al bordo
+  dice che di lato c'è altro, e selezionando oltre il bordo la tabella scorre. Copiando da una
+  tabella, tra le celle c'è una tabulazione: incollata in un foglio di calcolo, ogni cella va
+  nella sua. L'intestazione
+  YAML resta come nel file. Scorre con la rotellina. Il testo si seleziona come quello semplice
+  (trascinando, doppio clic sulla parola, triplo clic sul paragrafo, Shift+clic, Ctrl+A) e Ctrl+C
+  copia il testo che si vede, senza i segni: le righe di un paragrafo unite, un a capo tra i
+  blocchi, come da un browser. L'interruttore è lo stesso, "Anteprima formattata", e ora la sua
+  descrizione nomina anche il Markdown.
+- **Meno memoria con l'anteprima di una cartella o di un Markdown:** circa 8 MB in meno di memoria
+  condivisa della scheda video (da 16,4 a 8 MB) e di memoria del processo.
+- **Correzioni:**
+  - Shift+F10 apre il menu e il primo Esc lo chiude. Prima Windows entrava anche in una modalità
+    menu invisibile: il primo Esc chiudeva solo quella, e il menu completo di Windows poteva
+    restare a schermo senza più chiudersi. F10 da solo non fa più niente;
+  - Alt premuto e rilasciato da solo non fa più niente. Prima Windows entrava nella stessa modalità
+    menu invisibile, e i tasti dopo (una lettera per il filtro) non arrivavano a [z]f fino a Esc. Il
+    menu della finestra (Sposta, Riduci a icona…) resta con Alt+Spazio;
+  - il menu aperto col tasto Menu comincia sempre dalla prima voce. Prima poteva avere evidenziata
+    la voce su cui era il mouse in un menu usato prima (anche un altro, come quello delle schede),
+    e Invio eseguiva quella;
+  - se la rete cade con una cartella di rete aperta, la lista resta com'è e la voce di rete nella
+    barra laterale prende l'icona rossa; F5 riprova. Prima [z]f diceva "La cartella è stata
+    eliminata o spostata", passava alla cartella sopra e la toglieva dai suggerimenti di "Vai a";
+  - `build_zig.bat` compila di nuovo: alle intestazioni di zig mancava un'interfaccia di WIC usata
+    dall'anteprima delle immagini.
+
 ## 1.0.0-beta.9 (novembre 2026)
 
 - **Colonne a scelta:** col tasto destro sull'intestazione si scelgono le colonne da mostrare tra
@@ -60,7 +141,7 @@ versione sono nelle sezioni di `prove\da-verificare.md`; i dettagli tecnici in
   dicono nel tooltip la loro scorciatoia. Le etichette arrivano fino al loro controllo (prima si
   fermavano molto prima, a una misura fissa) e, se non ci stanno, il tooltip le mostra intere.
 - **Tooltip:** un titolo lungo (il nome di un file) va a capo tra le parole, non a metà di una.
-- **Alt+Shift+P con l'anteprima chiusa** dice dove si aprirà ("L'anteprima si aprirà in basso").
+- **Alt+Shift+P con l'anteprima chiusa** dice dove si aprirà ("Anteprima spostata in basso: si aprirà lì").
 - **F5 nella lista** riaccende anche l'osservatore dell'anteprima di una cartella, se si era perso.
 - **Filtro e gruppi per Dimensione** in una cartella enorme si aggiornano coi totali delle
   cartelle ogni 250 ms invece di 50: meno lavoro per l'interfaccia mentre il conto va avanti.

@@ -20,6 +20,373 @@ aveva portato **Questo PC** nella barra laterale, **connetti e disconnetti unit�
 0000); la 0.19 la **vista a griglia** e **annulla e ripeti**. Le prove delle sezioni 000 e 00
 restano da fare. Se qualcosa non va, la 0.20 è in `build\z-f-0.20.exe`.
 
+## 000000000000000000000000000000000000000000000000000000000000000000000000. Misure del tema, di "Ricollega…" e della copia: prompt 010 (z-f-dev, novembre 2026)
+
+Compilate senza avvisi con MSVC e zig 0.17.1 il 30/11. Le righe nuove di F12 ("tema prima della
+finestra", "tema: ultima applicazione", "Ricollega (dal clic, thread)", "anteprima: copia del
+testo") e le misure sono in `docs/ARCHITETTURA.md`. Provate da Claude il 30/11 a schermo, in
+z-f-dev a 175% col tema scuro di Windows: il tema dalle opzioni nei tre passaggi, la notifica di
+Windows mandata alla sola finestra di prova, Ctrl+A e Ctrl+C su `md_252k.md` e
+`md_tabelle_252k.md` (negli appunti 174.968 caratteri con le tabulazioni), "Ricollega…" sui
+preferiti finti `\\127.0.0.1\nonesiste` e `\\192.0.2.1\prova` (le righe di F12 ci stanno). Il
+tema all'avvio con `prove\tema-avvio.cpp` (`tema=chiaro`, Windows in scuro): la finestra compare
+già chiara, nessun lampo scuro a schermo.
+
+Da provare:
+- [ ] Il tema all'avvio con gli effetti di animazione di Windows spenti (Impostazioni ›
+      Accessibilità › Effetti visivi): `tema=chiaro` in `%APPDATA%\z-f-dev\impostazioni.txt` e
+      Windows in scuro (o il contrario), `build\tema-avvio.exe`. La finestra compare scura per 1–2
+      frame prima del chiaro? Se sì, la correzione è in `docs/idee.md`.
+- [ ] Un cambio vero del tema di Windows (Personalizzazione › Colori) con "Come Windows" e F12
+      aperto: "tema: ultima applicazione" (cambiato) intorno a 0,1 ms, come dalle opzioni.
+- [ ] "Ricollega…" riuscito su una condivisione vera che torna raggiungibile: F12 "Ricollega (dal
+      clic, thread)" con codice 0, e quanto costa l'esito sul thread UI (`sideLoad`, `navigate`).
+
+## 00000000000000000000000000000000000000000000000000000000000000000000000. Anteprima, Markdown e tastiera: prompt 008 (z-f-dev, novembre 2026)
+
+Compilate senza avvisi con MSVC (`build.bat dev`) e zig 0.17.1 (`-Wall -Wextra`) il 30/11.
+Provate senza schermo:
+- col tokenizer di `prove\formattata-tokenizer.py` (`--righe`, build di prima e di dopo): le
+  definizioni in un codice, nell'intestazione YAML e dentro un paragrafo non fanno più link
+  (`md_riferimenti.md`), gli altri file di `formattata-prova.py` si leggono uguali; i tempi dei
+  testi fatti apposta in `ARCHITETTURA.md` (n. 12, 13);
+- U+FEFF con le chiamate GDI di `glyphRaster`: largo 0, nessun pixel, in Cascadia Mono, Consolas,
+  Segoe UI e Segoe UI Semibold (n. 11).
+
+Provate da Claude il 30/11 a schermo, in z-f-dev a 175%, tema scuro, coi file di
+`python -I prove\formattata-prova.py <cartella>`:
+- Alt premuto e rilasciato da solo, poi "j": la lettera va nel filtro. Alt+Spazio apre il menu
+  della finestra (Esc lo chiude), Alt+P chiude e riapre l'anteprima, Alt+Su e Alt+Sinistra
+  navigano. Nel registro nessun "messaggio lento 0x0105" (ma 0x0106 per il menu di Alt+Spazio
+  rimasto aperto: `docs/da-sistemare.md`);
+- `bom_uniti.txt`: "terza riga" allineata alle altre, nessun segno (n. 11);
+- `md_riferimenti.md`: "vero" è un link, [codice], [rientro], [yaml] e [para] testo (n. 12);
+- `md_link_aperti.md`: F12, decodifica 7,9 ms, impaginazione 1,46 ms (n. 13);
+- `md_252k.md` scorso alla sezione 7, "Anteprima formattata" spenta: il testo semplice comincia
+  dal paragrafo della sezione 7; scorso alla sezione 10 e riaccesa: il Markdown letto comincia
+  dall'ultima riga del codice della sezione 9, che conteneva quel punto (n. 15);
+- `json_252k.json`, mouse fermo sul quadratino di una voce: riga accesa e tooltip; uno scatto di
+  rotellina e la riga accesa (spostata in su) si spegne, il tooltip si chiude; tre scatti ancora e
+  si accende la riga del nodo arrivato sotto il mouse (n. 16). F12 scorrendo col mouse sui
+  quadratini: preparazione del frame 0,16 ms, peggiore 0,24;
+- F2 su un file, tasto destro sul testo dell'anteprima, Ctrl+A: tutto il nome selezionato nella
+  casella, il testo dell'anteprima no; Esc annulla la rinomina (n. 28).
+
+Da provare:
+- [ ] `md_blocchi.md`, col margine in fondo a un codice (o lo spazio sotto una tabella larga, col
+      mouse sopra) proprio al bordo alto: il fondo del codice e la barra si vedono (n. 10). Non
+      riuscita il 30/11: la rotellina scorre di una riga di testo alla volta e lì i blocchi sono
+      allineati alle righe, quindi il margine (14 px a 175%) non cade mai al bordo; forse
+      trascinando la barra di scorrimento o cambiando la dimensione del testo;
+- [ ] l'hover della n. 16 in dissolvenza (entrando e uscendo da un quadratino: troppo breve per uno
+      screenshot), e nella barra laterale col mouse fermo sul glifo di una voce non raggiungibile
+      (o sul cestino di un preferito) mentre la barra scorre: con pochi preferiti non scorre;
+- [ ] `md_tabelle_larghe_252k.md`: trascinando la selezione oltre il bordo basso col mouse fermo,
+      la barra della tabella che arriva sotto il mouse compare (n. 17). Il 30/11 la selezione
+      scorreva, ma la barra sta sotto la griglia e restava fuori dalla vista;
+- [ ] Alt+F4, Alt+Tab e Alt+trascina (crea un collegamento) dopo la correzione di Alt: non provati,
+      il cambio tocca solo il rilascio di Alt da solo (deduzione).
+
+## 0000000000000000000000000000000000000000000000000000000000000000000000. Scorciatoie della revisione prima della 1.0.0-beta.10 (z-f-dev, novembre 2026)
+
+Compilate senza avvisi con MSVC (`build.bat dev`) e zig 0.17.1 il 30/11; non provate a schermo.
+In Opzioni, Scorciatoie, sezione Vista (n. 31 di `docs/da-sistemare.md`, ora tolto):
+- le descrizioni nuove (triplo clic "nel Markdown letto: il paragrafo", il quadratino del JSON o
+  XML, Ctrl+C · Ctrl+A "quando ha la tastiera", la riga nuova "Rotellina di lato · Shift+rotellina")
+  a 100% e a 175%: se sono troncate, il tooltip ha il testo intero;
+- scrivendo "rotellina" nella ricerca compare anche la riga nuova.
+
+## 000000000000000000000000000000000000000000000000000000000000000000000. Correzioni della revisione prima della 1.0.0-beta.10 (z-f-dev, novembre 2026)
+
+Compilate senza avvisi con MSVC (`build.bat dev` e `build.bat`) e con zig 0.17.1. Provate da
+Claude il 29/11 a schermo, in z-f-dev a 100%, tema scuro, in cartelle di prova con file finti
+(`formattata-prova.py` e tre file scritti per la prova); i numeri sono quelli del resoconto della
+revisione:
+- tabulazione, 0x0C e 0x01 in un paragrafo e in una cella del Markdown letto: prima 0x0C aveva un
+  glifo e 0x01 un riquadro (la tabulazione era già uno spazio), ora sono spazi (n. 8);
+- `_foo bar* baz_ *qux*`: "qux" in corsivo, senza asterischi; col tokenizer di
+  `formattata-tokenizer.py`, prima `*qux*` e dopo `{c}qux` (n. 5);
+- menu del testo da tastiera (Maiusc+F10 col testo dell'anteprima) dopo il menu di una voce
+  chiuso con Esc sopra "Proprietà": si apre con "Seleziona tutto" evidenziata, prima la voce
+  ereditata era oltre le due del menu; il menu della lista col tasto Menu (mandato con uno script,
+  lo strumento dello schermo non ha quel tasto) dopo il menu della scheda chiuso sopra "Chiudi
+  scheda": "Apri" evidenziata (n. 3);
+- F12, "atlante dei glifi: svuotato perché pieno": il numero vero, 0 volte con quattro Markdown
+  grandi (misura in `ARCHITETTURA.md`) (n. 4);
+- un JSON da 602 righe scorso in fondo e riscritto 21 volte da un altro programma, alternando 102
+  e 602 righe, col mouse che si muoveva sui quadratini: niente crash, registro pulito. Il caso
+  esatto (il mouse tra l'arrivo del file e il frame) non si cronometra a mano (n. 1);
+- il glifo rosso di un preferito su Q: in fondo alla finestra: il menu si apre sopra la riga e il
+  glifo resta scoperto; doppio clic sul glifo: il menu resta aperto, il preferito c'è ancora
+  (n. 2).
+
+Da provare:
+- [ ] una cartella di rete aperta e la rete che cade (server spento, cavo staccato): la lista
+      resta, niente "La cartella è stata eliminata o spostata", la voce di rete prende il glifo;
+      con la rete tornata F5 rilegge e il glifo sparisce (n. 7);
+- [ ] una condivisione scritta male su un server acceso (`\\server\nonce`): avviso "Condivisione
+      non trovata" (o il glifo, se la voce si vede), tooltip "non raggiungibile: condivisione non
+      trovata"; e se Windows dà 67 anche per una condivisione tolta dal server o per un server
+      spento (n. 9);
+- [ ] "Anteprima formattata" cambiata mentre un file lento si carica (da una condivisione o da un
+      disco lento): arriva col formato nuovo (n. 6);
+- [ ] doppio clic sul glifo di un'unità di rete in fondo alla finestra: l'unità resta collegata
+      (n. 2, provato solo con un preferito);
+- [ ] l'atlante dei glifi a 175% con i Markdown grandi (n. 4: la misura del 29/11 è a 100%).
+
+## 00000000000000000000000000000000000000000000000000000000000000000000. Tabelle del Markdown che scorrono di lato (z-f-dev, novembre 2026)
+
+Compilate senza avvisi con MSVC e con zig 0.17.1. Provate da Claude il 29/11 a schermo, in z-f-dev
+al 175%, tema scuro, su `md_tabelle.md` e `md_tabelle_larghe_252k.md` di `formattata-prova.py`
+(prompt 007): la tabella da 12 colonne in un pannello stretto ha le parole intere ("Colonna" e il
+numero su due righe) e scorre con la rotellina orizzontale (quella dello strumento dello schermo),
+con Maiusc+rotellina (`prove\rotella.py <pid> 1 maiusc x y`: in su verso sinistra) e con la barra
+(trascinata, clic sul binario); la barra compare col mouse sopra e sparisce fuori; ombra a sinistra
+e a destra, che sparisce arrivati in fondo; la selezione trascinata oltre il bordo destro e oltre
+quello sinistro fa scorrere la tabella, e Ctrl+C copia quello che si vede selezionato; doppio clic
+su "10" e triplo clic sulla riga con la tabella spostata (copiati "10" e la riga con le tabulazioni
+e l'a capo); a finestra ingrandita la tabella ci sta (niente barra né ombra) e tornando stretta
+riparte da 0; allargando di poco l'anteprima lo scorrimento resta. La tabella con la parola lunga
+(`corta | parolaLunghissima…`) ora scorre invece di spezzarla. Misure in `ARCHITETTURA.md`.
+
+Da provare:
+- [ ] Zyruel: l'aspetto di barra e ombra a 175% (spessore, larghezza dell'ombra, dissolvenza);
+- [ ] tema chiaro: l'ombra `C_BG` sul bianco e la barra `C_SCROLL` sotto la tabella;
+- [ ] un touchpad: lo scorrimento di lato con due dita (frazioni di scatto) e il ritorno della
+      rotellina verticale;
+- [ ] una volta sola, dopo un triplo clic e Ctrl+C, la barra è rimasta visibile col mouse spostato
+      fuori dalla tabella; ripetuto tre volte senza rivederlo.
+
+## 0000000000000000000000000000000000000000000000000000000000000000000. Tabelle nel Markdown letto (z-f-dev, novembre 2026)
+
+Compilate senza avvisi con MSVC e con zig. Provate da Claude il 29/11 a schermo, in z-f-dev al
+175%, tema scuro, su `md_tabelle.md` e `md_tabelle_252k.md` di `formattata-prova.py`: griglia,
+righe alterne, allineamenti, intestazione centrata, codice e link nelle celle, tabella in un elenco
+e in una citazione, tabella sbagliata rimasta paragrafo; pannello stretto con le celle a capo e il
+testo a metà della riga; selezione trascinata tra due righe e Ctrl+C (tabulazioni tra le celle, a
+capo tra le righe), doppio clic su una parola in una cella, a destra del testo con la `|`
+attaccata (`attaccata|senza spazi`) e in una cella vuota (niente), triplo clic su una riga;
+`a\|b` nel codice con un fondo solo. Misure in `ARCHITETTURA.md`.
+
+Da provare:
+- [ ] Zyruel: l'aspetto (bordi, righe alterne, margini delle celle) e i dettagli presi da GitHub
+      che DESIGN.md segna "da confermare" (intestazione centrata, testo a metà della riga, copia
+      con le tabulazioni);
+- [ ] tema chiaro: bordi `C_LINE` e righe alterne `C_CODE` si vedono sul bianco;
+- [ ] una tabella copiata e incollata in LibreOffice Calc: ogni cella nella sua;
+- [ ] un README vero con tabelle (non i file finti).
+
+## 000000000000000000000000000000000000000000000000000000000000000000. Correzioni di da-sistemare prima della 1.0.0-beta.10 (z-f-dev, novembre 2026)
+
+Compilate senza avvisi con MSVC e con zig 0.17.1. Provate da Claude il 29/11 a schermo, in
+z-f-dev, in una cartella di prova con file finti (`formattata-prova.py` più `testo.txt` e una
+sottocartella):
+- Maiusc+F10 sulla lista: il menu completo di Windows si apre e il primo Esc lo chiude, undici
+  volte di fila; prima della correzione, già alla prima volta, restava a schermo dopo due Esc.
+  F10 e poi Freccia giù: la selezione scende. Maiusc+F10 col testo dell'anteprima: il menu del
+  testo, chiuso dal primo Esc. Nel registro nessun "messaggio lento 0x0105";
+- doppio clic nel testo semplice, a passi di 1,5 px sulla fine di "prima": fino alla fine della
+  "a" prende "prima", anche sulla sua metà destra; oltre, lo spazio;
+- memoria (sezione "Avvio, finestra e rendering" di `ARCHITETTURA.md`): Markdown e cartella da
+  16,4 a 8 MB di memoria GPU condivisa; Markdown e cartella disegnati e fatti scorrere, anche con
+  WARP (`--gpu=warp`), col ritaglio giusto;
+- build zig: un JPEG da 3840×2400 nell'anteprima, decodificato in 23,1 ms (MSVC 21,4).
+
+Da provare:
+- [ ] con l'opzione "Menu completo di Windows col tasto destro" accesa, Maiusc+F10 sulla lista apre
+      il menu di [z]f e il primo Esc lo chiude;
+- [ ] tenendo premuti Maiusc+F10 il menu si apre una volta sola, non a ogni ripetizione del tasto;
+- [ ] compilazione incrociata da Linux col comando di `/prova` (sessione cloud): zero avvisi.
+
+## 00000000000000000000000000000000000000000000000000000000000000000. Markdown letto nell'anteprima (z-f-dev, novembre 2026)
+
+Provati da Claude il 29/11/2026: `md_tutto.md` nei due temi al 175%, misure su `md_252k.md`.
+La selezione (prompt 006), provata da Claude il 29/11 in z-f-dev, tema scuro, finestra
+ingrandita a 175%, su `md_selezione.md` (nuovo in `prove\formattata-prova.py`), `md_tutto.md` e
+`md_252k.md`, leggendo gli appunti: doppio clic su `un**bel**lo` ("unbello"), su un link
+attaccato al testo ("collegamento"); triplo clic sul primo paragrafo (le due righe unite da uno
+spazio, col suo a capo); Ctrl+A e Ctrl+C (righe unite, a capo forzato, codice con righe vuote e
+tabulazione, linea come riga vuota, niente pallini, niente segni); trascinamento da un codice a
+un elenco; Shift+clic; il menu col tasto destro; trascinamento oltre il bordo basso su 252 KB
+(scorre da Sezione 0 a Sezione 15); il colore senza tastiera (`C_SEL`) dopo un clic nella lista;
+la descrizione dell'opzione su due righe. Registro con le sole voci normali. Misure in
+`docs/ARCHITETTURA.md`, "Misurato, Markdown intero". Restano:
+
+- tema chiaro: il fondo del codice ora è `#EEEEEE` (prima `#F5F5F5`, che non si vedeva): si vede
+  bene, senza pesare?
+- allargare e stringere il pannello con un `.md` aperto: il testo va a capo di nuovo, niente scatti
+  (l'impaginazione è 1,06 ms sul file da 252 KB coi glifi già pronti, 2,4–2,7 la prima volta);
+- con il monitor al 100% e con un altro carattere scelto nelle opzioni: titoli e codice allineati
+  sulla linea di base;
+- la selezione da vicino, a 175% (gli screenshot di Claude sono ridotti): il fondo allineato al
+  testo nei titoli, nel codice in linea e nelle righe di altezze diverse; l'a capo largo uno spazio
+  sulle righe vuote e sulle linee (tre quadratini a sinistra con `***`, `- - -`, `___`) ti va bene?
+- la selezione nel tema chiaro, trascinando oltre il bordo alto e con l'anteprima in basso;
+- incollare il testo copiato in un programma vero (Blocco note, Word): gli a capo CR LF.
+
+## 0000000000000000000000000000000000000000000000000000000000000000. XML formattato nell'anteprima (z-f-dev, novembre 2026)
+
+Prompt 003. MSVC senza avvisi; zig non provato (sezione sotto). Il tokenizer provato da Claude il
+29/11 con `prove\formattata-tokenizer.py` su tutti i file di `prove\formattata-prova.py`: classi
+e nodi giusti anche su dichiarazioni, DOCTYPE, commenti e CDATA su più righe, tag che vanno a
+capo, valori su più righe, testo misto, due elementi sulla stessa riga, l'XML non valido (tag
+mai chiusi, chiusure orfane, virgoletta mancante, `a < b` nel testo), il tagliato a 256 KB e il
+minimizzato (niente nodi); `.txt` con un XML e `.config` non XML restano testo. Poi a schermo in
+z-f-dev, finestra ingrandita, anteprima a destra: colori nel tema scuro e nel chiaro (tag e
+attributi, due blu, si distinguono), chiusura dal quadratino e riapertura da "… 8 voci" del
+nodo con il tag su tre righe (`<nota xmlns="urn:a" xmlns:b="urn:b" … 8 voci </nota>`), tooltip
+"Elemento", la descrizione nuova dell'opzione. Misure in `docs/ARCHITETTURA.md`, "Testo
+formattato".
+
+- [ ] L'aspetto dei colori dell'XML a 175%, da vicino (gli screenshot di Claude sono ridotti).
+- [ ] Un `.csproj` o `.xaml` vero, grande, con i nodi chiusi e riaperti mentre si scorre.
+- [ ] La scorciatoia "Clic sul quadratino di un JSON o XML" nell'elenco delle scorciatoie (non
+  guardata).
+
+## 000000000000000000000000000000000000000000000000000000000000000. JSON formattato nell'anteprima (z-f-dev, novembre 2026)
+
+Prompt 002. MSVC senza avvisi; zig non provato (non nel PATH di questa sessione, e la build con
+zig si ferma comunque in `pvImage`, sezione sotto). Provato da Claude il 29/11 in z-f-dev, tema
+scuro, finestra normale e ingrandita, su file finti (JSON da 10 KB e 252 KB, uno oltre 256 KB,
+un minimizzato, un JSONC con commenti, virgole finali e tabulazioni, uno non valido, un `.txt`
+con un JSON): colori; quadratini solo sugli oggetti e array su più righe; chiusura e riapertura
+dal quadratino e da "… N voci", anche della radice ("{ … 2 voci }") e di un array di 805 voci;
+riga illuminata sotto il mouse; il file tagliato senza quadratini sui nodi non chiusi; il non
+valido e il minimizzato colorati senza nodi; il `.txt` semplice; l'interruttore spento (testo di
+prima, colonna sparita) e riacceso; selezione trascinata allineata dopo la colonna e attraverso
+un nodo chiuso. Misure in `docs/ARCHITETTURA.md`, "Testo formattato".
+
+- [ ] Il tema chiaro: colori della sintassi e quadratini (non guardato).
+- [ ] L'aspetto del quadratino a 175%: dimensione, segno al centro, distanza dal testo.
+- [ ] Ctrl+C di una selezione che attraversa un nodo chiuso: negli appunti anche il testo
+  nascosto, com'è nel file (non provato: niente permesso di leggere gli appunti).
+- [ ] Un JSON che cresce mentre ha nodi chiusi (rilettura dello stesso file): restano chiusi.
+- [ ] L'anteprima in basso, e una finestra stretta in cui il nodo chiuso supera la larghezza.
+- [ ] La manina sul quadratino.
+
+## 00000000000000000000000000000000000000000000000000000000000000. Selezionare e copiare il testo nell'anteprima (z-f-dev, novembre 2026)
+
+Prompt 001. MSVC senza avvisi. Con zig 0.17.1 (installato il 29/11) la build si ferma su
+`IWICBitmapSourceTransform` in `pvImage`, codice di prima (`docs/da-sistemare.md`); nessun avviso
+sul codice di questa funzione.
+Provato da Claude il 29/11 in z-f-dev, finestra ingrandita a 175%, su file finti
+(`prove\anteprima-prova.py` più un file con tabulazioni, caratteri di controllo e i tre a capo, e
+lo stesso in uno zip): trascinamento con Ctrl+C (`col2\tcol3\r\nab\tcd\te` negli appunti), doppio
+clic (`parola_lunga`), triplo clic (`unix\r`, la riga con l'a capo da Mac), Ctrl+A, Esc due volte,
+clic nella lista e Ctrl+C (negli appunti il file), Ctrl+A e Ctrl+C dentro lo zip (uguale al file),
+trascinamento oltre il bordo basso su 256 KB a righe corte e su un minimizzato (scorre, frame
+0,43 ms), Ctrl+A e Ctrl+C sul minimizzato (262 144 caratteri, nessun a capo aggiunto). Poi il
+menu col tasto destro sul testo (proposta di Zyruel): "Copia" spenta senza selezione, "Seleziona
+tutto" e "Copia" dal menu (negli appunti il file intero, uguale), Shift+F10 con la tastiera nel
+testo (il menu sotto la prima riga), tasto destro sulla lista (il menu dei file, come prima).
+
+- [ ] Con zig: `build_zig.bat`, zero avvisi, quando la build con zig torna a compilare.
+- [ ] Il colore della selezione, con e senza la tastiera nell'anteprima, nei due temi (chiaro non
+  guardato): si distingue dal testo e dal fondo?
+- [ ] Trascinamento oltre il bordo alto, e con l'anteprima in basso.
+- [ ] Un log che cresce mentre è selezionato: selezione e tastiera restano.
+
+## 0000000000000000000000000000000000000000000000000000000000000. Peso del processo nel pannello F12 (z-f-dev, novembre 2026)
+
+Fase 0 delle anteprime formattate (`docs/prompt/002-anteprima-json.md` e seguenti): il
+riferimento di oggi per memoria e oggetti GDI. Provato da Claude il 29/11 (MSVC senza avvisi; le
+righe compaiono sotto "risoluzione" e a 175% non passano sotto l'etichetta; numeri in
+`docs/ARCHITETTURA.md`, "Pannello F12").
+
+- [ ] Una finestra grande: con la finestra di prova a 984×672 il pannello F12 è più alto della
+  finestra e le prime righe escono in alto (c'era già prima di queste righe).
+
+## 000000000000000000000000000000000000000000000000000000000000. Voci di rete non raggiungibili nella barra laterale (z-f-dev, novembre 2026)
+
+Compilate senza avvisi (MSVC). Provato da Claude il 29/11 in z-f-dev, con due preferiti finti nei
+dati di prova (un server inesistente `\\192.0.2.1\prova` e `Q:\prova`, lettera che non c'è) e il
+percorso di rete vero di Zyruel che rifiuta l'accesso: tutte e tre le voci hanno il glifo rosso al
+posto dello spazio (la lettera subito, il server finto dopo circa 40 s); tooltip con "Stato" e
+"Clic: riprova"; clic sul percorso di rete e sul preferito sulla lettera mancante: nessun avviso in
+fondo; sotto il mouse il cestino del preferito prende il posto del glifo. Da provare:
+- [ ] a 175%: glifo allineato con il cestino e le frecce dei titoli, leggibile;
+- [x] un'unità di rete con la lettera (Connetti unità di rete…) col server spento: glifo sulla
+      lettera e sui preferiti lì sopra; riaccendendo il server e cliccando la voce, il glifo sparisce
+      e torna lo spazio libero al giro dopo delle voci lente;
+- [ ] una chiavetta tolta con un preferito sopra: il glifo compare appena Windows toglie la
+      lettera, e sparisce rimettendola;
+- [ ] "Vai a" o la barra del percorso verso una cartella sul server spento con la barra laterale
+      nascosta: l'avviso c'è ("Rete non raggiungibile" o "Il server non accetta le credenziali").
+
+Il glifo cliccabile (stessa sessione, 29/11). Provato da Claude: nei preferiti sotto il mouse il
+glifo sta a sinistra del cestino, tutti e due visibili; sul glifo fondo, tooltip "Ricollega o
+togli" (sul preferito della lettera che non c'è, "Togli dai preferiti") e cursore a manina (letto
+da Windows: è quello di `IDC_HAND`); il clic apre il menu sotto il glifo con "Ricollega…" e "Togli
+dai preferiti"; "Ricollega…" sul server finto: l'anello, poi l'avviso rosso; tasto destro sul
+percorso di rete: "Ricollega…" ed "Elimina percorso di rete". Da provare:
+- [x] "Ricollega…" sul percorso di rete che rifiuta le credenziali: compare la finestra di Windows
+      per nome utente e password, davanti a [z]f; con le credenziali giuste si apre e il glifo
+      sparisce; annullando, nessun avviso e il glifo resta;
+- [ ] "Ricollega…" su un'unità di rete con la lettera e il server riacceso: la lettera torna (se
+      Windows rifiuta la lettera, la sola condivisione: la lettera poi funziona?);
+- [x] "Elimina percorso di rete" su un percorso di prova (non su uno vero): sparisce dalla barra con
+      l'avviso, e Ctrl+Z lo rimette (dal prompt 009 subito, senza tornare su [z]f);
+- [ ] doppio clic sul glifo: il menu resta aperto;
+- [ ] "Disconnetti" dal glifo di un'unità di rete scollegata: la lettera sparisce.
+
+Correzioni del prompt 009 (30/11). Compilate senza avvisi con MSVC e zig 0.17.1. Provate da Claude
+a schermo in z-f-dev (monitor a 175%), con preferiti finti (`\\192.0.2.1\prova`, `Q:\prova`,
+`\\127.0.0.1\nonesiste`) e due percorsi di rete di prova verso cartelle locali, tolti alla fine.
+"Ricollega…" riuscito e la rilettura durante un menu aperto con una copia strumentata
+(ricollegamento finto di 4 s, rilettura della barra ritardata di 4 s), non rimasta nel codice:
+- clic sul glifo di un preferito durante la dissolvenza del cestino (movimento e clic mandati
+  insieme alla finestra): si apre il menu del glifo, non "Togli?";
+- menu col tasto destro di preferito, percorso di rete, Questo PC e unità: le voci di prima; menu
+  e tooltip del glifo di un percorso di rete senza condivisione: "Elimina percorso di rete";
+- "Elimina percorso di rete", Ctrl+Y e Ctrl+Z: la voce sparisce e torna subito, con gli avvisi;
+- preferiti fuori dalla parte scorsa della barra (finestra bassa): Ctrl+L verso `Q:\prova` dà
+  "Percorso non trovato"; con la voce visibile, il clic su `Q:\prova` resta senza avviso;
+- un menu aperto su un percorso di rete mentre la barra si rilegge dopo Ctrl+Z (le voci si
+  spostano di una riga): "Apri in nuova scheda" apre la voce del menu, non quella arrivata al suo
+  posto;
+- "Ricollega…" e poi un'altra cartella prima dell'esito: la scheda resta lì, il glifo sparisce e
+  c'è l'avviso "Condivisione `\\192.0.2.1\prova` ricollegata"; senza cambiare cartella il glifo
+  sparisce e la voce si apre (sul server finto la lettura poi fallisce: il glifo torna, senza
+  avviso);
+- con le animazioni spente, "Ricollega…" che fallisce subito (`\\127.0.0.1\nonesiste`, 67 in 2 ms):
+  torna subito il glifo, con l'avviso, senza anello fermo;
+- durante "Ricollega…" il menu di Questo PC ha "Connetti unità di rete…" spenta.
+
+Da provare:
+- [ ] "Disconnetti" spenta durante un'altra operazione di rete, su un'unità di rete vera;
+- [ ] un server che torna mentre la barra rilegge le voci lente: aperta una cartella lì, il glifo
+      non torna a fine giro;
+- [ ] aperta una cartella su una condivisione, il glifo sparisce anche dai preferiti sulla stessa
+      condivisione (G:\foto aprendo G:);
+- [ ] un preferito su un'unità ottica o un lettore di schede vuoto: nessuna finestra "Nessun
+      disco" (sul PC di prova non ce ne sono);
+- [ ] "Elimina percorso di rete" con il Cestino disattivato su C:: la shell chiede l'eliminazione
+      definitiva, poi l'avviso "Percorso di rete eliminato definitivamente" (non provato: andrebbero
+      cambiate le impostazioni del Cestino).
+
+## 00000000000000000000000000000000000000000000000000000000000. Tema chiaro, scuro e come Windows (z-f-dev, novembre 2026)
+
+Scritto in una sessione nel cloud: compilato senza avvisi nuovi con zig (incrociata da Linux),
+**non ancora compilato con MSVC né provato a schermo**. Da provare a 100% e a 175%:
+
+- **Avvio** con Windows in chiaro e in scuro, `tema` assente (Come Windows): il fondo che compare
+  prima del primo frame è già del tema giusto; nessun lampo dell'altro tema. Con `tema=chiaro` e
+  Windows in scuro (e il contrario) il lampo prima del primo frame è al massimo quello del fondo
+  della finestra (il tema scelto arriva con `impostazioni.txt`, entro i 100 ms dell'attesa).
+- **Opzioni → Aspetto → Tema**: ‹ e › passano Come Windows → Scuro → Chiaro; tutto cambia subito
+  (lista, barra laterale, schede, barre, menu, tooltip, pannelli, F12, anteprima di testo e
+  cartelle, Vai a, campo del filtro, interruttori); `impostazioni.txt` ha `tema=…`.
+- **Cambio in Windows** (Personalizzazione → Colori → modalità app) con Come Windows: [z]f segue
+  senza riavvio; con Scuro o Chiaro scelti a mano non cambia. Nel registro (`z-f-log.txt`) nessun
+  "messaggio lento" per il cambio.
+- **Cornice**: bordo e ombra della finestra di Windows nel tema; pulsanti riduci/ingrandisci/chiudi.
+- **Menu completo di Windows** (Shift+tasto destro o l'opzione) chiaro nel tema chiaro, scuro
+  nello scuro, anche dopo un cambio di tema a finestra aperta.
+- **Leggibilità nel chiaro**: testo ClearType scuro su chiaro (il glifo è fuso in modo lineare: può
+  sembrare più sottile che nelle app di Windows), testo secondario (`C_DIM`) sulle voci
+  selezionate, file nascosti (`C_FAINT`), hover su lista, barra laterale, schede, barre e menu
+  (nero trasparente), selezione, rettangolo di selezione, barra d'uso delle unità, accento.
+
 ## 0000000000000000000000000000000000000000000000000000000000. Correzioni della revisione prima della 1.0.0-beta.9 (z-f-dev, novembre 2026)
 
 Revisione e `/controllo` del ramo prima del rilascio (28/11), corretti in più sessioni.

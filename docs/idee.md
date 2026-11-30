@@ -1,8 +1,8 @@
 # Idee per [z]f
 
 Cose venute in mente, non ancora decise né in programma. Per ognuna: da dove viene, cosa
-servirebbe, cosa la frena rispetto ai principi di `CLAUDE.md`. Quando un'idea diventa lavoro si
-sposta in "Prossimi passi" di `CLAUDE.md` e si toglie da qui. Le piccole correzioni sono in
+servirebbe, cosa la frena rispetto ai principi di `CLAUDE.md`. Quando un'idea diventa lavoro
+diventa un prompt in `prompt/` e si toglie da qui. Le piccole correzioni sono in
 `da-sistemare.md`, le prove a mano in `prove\da-verificare.md`.
 
 ## Interfaccia
@@ -47,6 +47,31 @@ toglie il filtro", "Cartella vuota · Ctrl+Shift+N per una nuova cartella".
 - **Frena:** DESIGN §1.5 ("poco testo"): chi usa [z]f ogni giorno lo sa già, e il testo in più si
   vede in ogni cartella vuota. È una scelta di Zyruel.
 
+### Alt da solo: la strada non presa (novembre 2026, revisione prima della 1.0.0-beta.10)
+
+- **Lasciare che Alt da solo entri nella modalità menu di Windows** (`SC_KEYMENU`), il
+  comportamento standard delle finestre senza barra dei menu, togliendo solo dal registro il
+  "messaggio lento 0x0105", che è tempo dell'utente. Non scelta da Zyruel il 30/11: Alt non passa
+  più a `DefWindowProc`, come F10 (`ARCHITETTURA.md`, "Menu e comandi della shell"; fatto nel
+  prompt 008). Motivo proposto da Claude, da confermare: i tasti dopo Alt arrivano subito a [z]f.
+
+### Tema scelto a mano già alla comparsa della finestra: la correzione non fatta (novembre 2026, prompt 010)
+
+Un tema scelto a mano diverso da quello di Windows arriva con `impostazioni.txt` dopo
+`ShowWindow`: per 20–30 ms fondo GDI e cornice sono dell'altro tema (`ARCHITETTURA.md`, "Tema").
+Con le animazioni di Windows accese non si vede (`prove\tema-avvio.cpp`); Zyruel il 30/11 ha
+scelto di non correggerlo ora. Motivo proposto da Claude, da confermare: il lampo non si vede.
+
+- **Aspettare `impostazioni.txt` prima di `ShowWindow`:** il thread veloce dell'avvio, appena letto
+  il file, dà il tema con un evento; il thread UI lo aspetta un tempo massimo e poi applica il
+  tema come prima della finestra. Costo stimato sotto 1 ms sul contenuto visibile (la lettura parte
+  subito prima, in `sideStartFast`), da misurare con `prove\avvio.bat` a giri alternati.
+- **Far partire il thread veloce prima di `CreateWindowEx`:** la lettura corre insieme alla
+  creazione della finestra e l'attesa sarebbe quasi sempre zero, ma il thread deve aspettare la
+  finestra per consegnare il resto: più codice nell'avvio.
+- Resta il caso del disco lento: se il file arriva dopo l'attesa di 100 ms del primo frame, il
+  primo frame è nell'altro tema, e nessuna delle due lo toglie.
+
 ## Finestre
 
 ### Tutte le finestre in un solo processo, con i profili (novembre 2026, dopo la 1.0.0-beta.5)
@@ -85,6 +110,70 @@ caso.
 - **Frena:** è un elemento nuovo in un pannello stretto (DESIGN §1: si inventa solo per elementi
   davvero nuovi), e due percorsi visibili insieme possono confondere su quale cartella agiscono
   Incolla e Nuova cartella.
+
+### JSON formattato: le strade non prese (novembre 2026, prompt 002 della 1.0.0-beta.10)
+
+Il JSON nell'anteprima ha colori e nodi richiudibili (DESIGN.md, "testo formattato"). Restano qui
+le opzioni che Zyruel non ha scelto e una proposta fuori dal compito:
+
+- **Scartate da Zyruel il 29/11/2026:** le frecce ˅/› dei gruppi al posto del quadratino con + e
+  −; il clic su tutta la riga del nodo (toglierebbe la selezione del testo su quella riga);
+  ricordare i nodi chiusi di un file finché [z]f è aperto (oggi tornando su un file si riapre
+  tutto); una tavolozza più sobria, con le chiavi in `C_TEXT`.
+- **Proposta, non chiesta a Zyruel: riformattare un JSON minimizzato** (su più righe, rientrato),
+  così si legge e ha i nodi. Costo: il testo mostrato non sarebbe più quello del file, quindi
+  servirebbe un secondo testo con la mappa degli offset per la selezione e la copia (che oggi
+  copia esattamente il file), più memoria (fino a circa il doppio dei 256 KB) e tempo sul thread;
+  e un modo di dire che il testo è riformattato (la banda in fondo).
+
+### XML formattato: le strade non prese (novembre 2026, prompt 003 della 1.0.0-beta.10)
+
+L'XML nell'anteprima ha i colori e i nodi del JSON (DESIGN.md, "testo formattato"). Restano qui
+le opzioni che Zyruel non ha scelto il 29/11/2026 e due proposte fuori dal compito:
+
+- **Scartate da Zyruel:** come estensioni XML, solo le otto già lette come testo più `.xaml`; o
+  in più ogni testo che comincia con `<?xml` (`.gpx`, `.kml`, `.rss`…), che avrebbe cambiato la
+  regola "decide l'estensione"; colori più calmi, col nome del tag in `C_SYN_KEY` e gli attributi
+  in `C_TEXT`; "… N elementi" al posto di "… N voci" (un elemento con solo testo direbbe "0
+  elementi").
+- **Proposta, non chiesta a Zyruel: un elemento che si chiude da solo su più righe come nodo**
+  (`<path d="…" … />` degli SVG, `<PackageReference … />` con gli attributi a capo). Oggi non lo
+  è, perché non ha figli: "… 0 voci" non direbbe niente. Si potrebbe chiudere su
+  `<path … />` contando gli attributi; costo piccolo nel tokenizer, ma un testo nuovo da decidere.
+- **Proposta, non chiesta a Zyruel: HTML** (fuori dal compito del 003). Il tokenizer dell'XML
+  lo colora già quasi tutto, ma i nodi sarebbero sbagliati: gli elementi senza chiusura (`<br>`,
+  `<img>`, `<p>` e `<li>` lasciati aperti) resterebbero sulla pila. Servirebbe la tabella degli
+  elementi vuoti e le chiusure implicite, e `<script>`/`<style>` come testo.
+
+### Markdown letto: le strade non prese (novembre 2026, prompt 004 della 1.0.0-beta.10)
+
+Il Markdown nell'anteprima si legge formattato (DESIGN.md, "Markdown letto"). Restano qui le
+opzioni che Zyruel non ha scelto il 29/11/2026 e le proposte rimandate:
+
+- **Scartate da Zyruel:** il sorgente colorato come negli editor (monospazio, segni visibili in
+  `C_DIM`, titoli richiudibili come i nodi del JSON; una sessione sola); il Markdown letto con i
+  titoli alla misura del testo (righe alte uguali, due sessioni); titoli come la pagina di GitHub
+  (livello 1 a 2×, livello 2 a 1,5×, con una linea sotto); Ctrl+C che copia il Markdown del file
+  con i segni (costo quasi nullo, ma incollando compaiono segni che non si vedevano).
+- **Triplo clic, scartate da Zyruel il 29/11/2026 (prompt 006):** il blocco intero (un blocco
+  di codice o una tabella interi con un clic) e la riga a schermo (in un paragrafo lungo ne prende
+  un pezzo, diversa dal testo semplice che prende la riga del file). Tutte e tre costavano uguale;
+  Zyruel ha scelto gli a capo veri perché coerenti col testo semplice e uguali ai browser.
+- **Tabelle, scartate da Zyruel il 29/11/2026:** come aspetto, solo linee orizzontali (sotto
+  l'intestazione e tra le righe, niente verticali né righe alterne, come la vista Dettagli:
+  consigliata da Claude) o solo la linea sotto l'intestazione; per una tabella più larga del
+  pannello, solo le celle a capo senza scorrere (consigliata da Claude prima di sapere che GitHub
+  fa le due cose), ogni riga su una riga sola che scorre sempre di lato, o la tabella tagliata al
+  bordo.
+- **Tabella che scorre di lato, scartate da Zyruel il 29/11/2026 (prompt 007):** la barra sotto la
+  tabella sempre visibile (consigliata da Claude: come GitHub su Windows, e dice da sola che c'è
+  altro) e spessa come quella di Elenco (striscia `SCROLL_W`, cursore spesso 6: consigliata da
+  Claude, più facile da prendere); nessun segno al bordo, come GitHub (consigliato da Claude). Scelte
+  invece: barra solo col mouse sopra, sottile `EDGE`, ombra al bordo. Presa la consigliata: la
+  selezione trascinata oltre il bordo che fa scorrere la tabella (scartato: si ferma al bordo).
+- **Rimandate, da proporre con il costo:** le immagini; il clic su un link e il tooltip con l'indirizzo; le voci da
+  spuntare (`- [ ]`) con un quadratino; i colori della sintassi nei blocchi di codice con la
+  lingua (` ```json `); i titoli richiudibili.
 
 ## Archivi
 
@@ -130,3 +219,37 @@ ricavate dalle cartelle recenti, con lo spazio libero. Windows non tiene un elen
   sotto Questo PC dopo i percorsi di rete, con lo spazio letto dal thread dei percorsi di rete.
 - **Frena:** una voce che compare da sola va anche tolta (cestino come i preferiti, o una voce di
   menu), e si mescola con i percorsi di rete veri. Forse basta creare un percorso di rete.
+
+### Dopo "Ricollega…": la strada non presa (novembre 2026, revisione prima della 1.0.0-beta.10)
+
+- **Aprire sempre la voce ricollegata**, anche se intanto la scheda è andata altrove, scrivendo
+  in DESIGN §7 che "Ricollega…" è un'eccezione a "l'esito di un lavoro non porta via da dove si è
+  andati". Non scelta da Zyruel il 30/11 (`da-sistemare.md`, n. 41): si apre solo se la scheda è
+  ferma dov'era.
+
+### Percorso di rete eliminato per sempre: gli avvisi non scelti (novembre 2026, prompt 009)
+
+Senza Cestino la shell elimina per sempre la cartella di "Elimina percorso di rete" (dopo la sua
+conferma). Zyruel il 30/11 ha scelto l'avviso "Percorso di rete eliminato definitivamente", perché
+la parola dice da sola che Ctrl+Z non lo rimette (DESIGN §7). Non scelti:
+
+- **"Percorso di rete eliminato":** più corto, come gli altri avvisi, ma che non si annulla lo si
+  scopre solo con Ctrl+Z ("Niente da annullare").
+- **Nessun avviso:** la finestra della shell ha già chiesto l'eliminazione definitiva e la voce
+  sparisce dalla barra; ma sarebbe l'unica azione della barra senza un esito scritto.
+
+## Modo di lavorare
+
+Le opzioni non scelte delle decisioni in `decisioni.md`.
+
+- **Tenere in `CLAUDE.md` lingua, commit e regole di git** anche se li porta la base, oppure non
+  togliere niente (alternative a D-001). Non scelte da Zyruel: una regola sta in un posto solo,
+  e [z]f si lavora dal PC, dove ci sono base e guardia.
+- **I dati di `/zw:review` (allora `/zw:bilancio`) in `build/bilanci/`** con `--out build/bilanci` (alternativa a D-002).
+  Non scelta: un'opzione da ricordare a ogni bilancio, e una cartella diversa dagli altri progetti.
+- **Restare con "Prossimi passi" in `CLAUDE.md`** senza la coda (alternativa a D-003). Non scelta:
+  le skill di coda della base in [z]f non avrebbero su cosa lavorare.
+- **Una D-004 per i nomi nuovi delle skill del plugin**, lasciando D-001–D-003 come erano
+  (30/11, n. 34 della revisione prima della 1.0.0-beta.10). Non scelta: Zyruel ha preferito
+  correggere i nomi in posto, con una nota in fondo a D-003. Motivo proposto da Claude, da
+  confermare: è un cambio di nomi, non di scelte.

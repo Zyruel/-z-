@@ -295,6 +295,13 @@ static float hoverAlpha(const HoverFade& h, int i) { return i < 0 ? 0 : i == h.c
 
 static float easeOut(float t) { t = t < 0 ? 0 : (t > 1 ? 1 : t); float u = 1 - t; return 1 - u * u * u; }
 
+// Scorrimento automatico trascinando oltre un bordo (rettangolo della lista, selezione nell'anteprima):
+// righe per passo del timer, col segno di d (dove sta il mouse rispetto al bordo), più veloce quanto più il
+// mouse è lontano, fino a MARQUEE_SCROLL_MAX volte. unit: l'altezza di una riga
+static float dragScrollRows(float d, float unit) {
+    return (d < 0 ? -1 : 1) * ui::DRAG_SCROLL * std::min(ui::MARQUEE_SCROLL_MAX, 1 + fabsf(d) / unit);
+}
+
 // --- scorrimento: le voci stanno su linee (righe; colonne in Elenco), che scorrono lungo un asse
 // Lunghezza di una linea e spazio visibile lungo l'asse
 static float lineLen() { return listView() ? A.cellW : A.cellH; }
@@ -702,18 +709,49 @@ static void navigate(const std::wstring& path, int history, const std::wstring& 
     SetTimer(A.hwnd, 2, ui::LOADING_AFTER, nullptr); // per mostrare "caricamento…" se è lento
 }
 
-static const wchar_t* errText(DWORD e) {
+// La rete non ha risposto (server spento, condivisione o connessione sparita)
+static bool netDown(DWORD e) {
     switch (e) {
+    case ERROR_BAD_NETPATH: case ERROR_UNEXP_NET_ERR: case ERROR_NETNAME_DELETED: case ERROR_BAD_NET_NAME:
+    case ERROR_SEM_TIMEOUT: case ERROR_CONNECTION_UNAVAIL: case ERROR_NO_NET_OR_BAD_PATH: case ERROR_NO_NETWORK:
+    case ERROR_NETWORK_UNREACHABLE: case ERROR_HOST_UNREACHABLE: case ERROR_CONNECTION_ABORTED: case ERROR_NOT_CONNECTED:
+        return true;
+    default: return false;
+    }
+}
+// La condivisione intera non si apre: la rete non risponde o il server rifiuta le credenziali (1326,
+// provato con un server raggiungibile). Non dice niente della cartella, che c'è ancora quando si può
+// entrare. "Accesso negato" no: può riguardare una cartella sola.
+static bool netBlocked(DWORD e) { return netDown(e) || e == ERROR_LOGON_FAILURE; }
+
+static const wchar_t* errText(DWORD e) {
+    // 67 è anche una condivisione scritta male su un server acceso: il suo testo, ma resta in netDown
+    // (la voce prende il glifo come per una condivisione sparita)
+    if (e != ERROR_BAD_NETPATH && e != ERROR_BAD_NET_NAME && netDown(e)) return L"Rete non raggiungibile";
+    switch (e) {
+    case ERROR_LOGON_FAILURE:    return L"Il server non accetta le credenziali";
     case ERROR_ACCESS_DENIED:    return L"Accesso negato";
     case ERROR_PATH_NOT_FOUND:
     case ERROR_FILE_NOT_FOUND:   return L"Percorso non trovato";
     case ERROR_DIRECTORY:        return L"Non è una cartella";
     case ERROR_NOT_READY:        return L"Dispositivo non pronto";
     case ERROR_BAD_NETPATH:      return L"Percorso di rete non trovato";
+    case ERROR_BAD_NET_NAME:     return L"Condivisione non trovata";
     case ERROR_INVALID_NAME:     return L"Nome non valido";
     case ERROR_BAD_FORMAT:       return L"Archivio zip non valido o non supportato";
     default:                     return L"Impossibile aprire la cartella";
     }
+}
+
+// La cartella p non si legge (err). Un'unità o un percorso di rete scollegato lo dice la sua voce
+// nella barra laterale (glifo e tooltip): l'avviso serve solo se nessuna voce visibile lo mostra
+static void listErrNotice(const std::wstring& p, DWORD err) {
+    if (sideNetResult(p, err)) return;
+    wchar_t buf[512];
+    _snwprintf(buf, 511, L"%s: %s (codice %lu)", errText(err), p.c_str(), (unsigned long)err);
+    buf[511] = 0;
+    A.noticeKeep = false; // questo errore sostituisce l'avviso che doveva restare
+    notice(buf, false);
 }
 
 
@@ -803,12 +841,17 @@ static void onListing(Listing* l) {
     if (l->gen != A.gen) { delete l; return; }
     if (l->refresh) A.refreshInFlight = false;
     if (l->refresh) {
-        if (l->err) { // la cartella non esiste più
+        if (l->err) {
             std::wstring p = l->path;
+            DWORD e = l->err;
             delete l;
-            folderGone(p);
+            // La condivisione non si apre (rete giù, credenziali): la cartella c'è ancora, la lista resta
+            // com'è e F5 riprova. Gli altri errori: la cartella non esiste più
+            if (netBlocked(e)) listErrNotice(p, e);
+            else folderGone(p);
             return;
         }
+        sideNetResult(l->path, 0); // riletta (F5 dopo un errore di rete): la sua voce di rete è tornata
         std::wstring oldPath = A.cur ? A.cur->path : L"";
         applyRefresh(l);
         dirSizeForget(l->path); // è cambiato qualcosa qui dentro: il totale di qui e di sopra non vale più
@@ -823,11 +866,7 @@ static void onListing(Listing* l) {
     }
     A.loading = false;
     if (l->err) {
-        wchar_t buf[512];
-        _snwprintf(buf, 511, L"%s: %s (codice %lu)", errText(l->err), l->path.c_str(), (unsigned long)l->err);
-        buf[511] = 0;
-        A.noticeKeep = false; // questo errore sostituisce l'avviso che doveva restare
-        notice(buf, false);
+        listErrNotice(l->path, l->err);
         if (l->err == ERROR_PATH_NOT_FOUND || l->err == ERROR_FILE_NOT_FOUND || l->err == ERROR_DIRECTORY ||
             l->err == ERROR_INVALID_NAME)
             recentForget(l->path); // sparita: "Vai a" non la propone più (un'unità non pronta invece resta)
@@ -851,6 +890,7 @@ static void onListing(Listing* l) {
     }
     A.cur = l;
     recentVisit(l->path);
+    sideNetResult(l->path, 0); // letta: la sua voce di rete, se era scollegata, è tornata
     A.order.swap(l->order);
     std::vector<uint32_t>().swap(l->order);
     A.sortMs = l->sortMs;

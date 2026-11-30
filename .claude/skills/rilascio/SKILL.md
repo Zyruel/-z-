@@ -17,7 +17,8 @@ Regole che valgono per tutta la procedura:
 - **Mai `--no-verify`**, mai push diretto su `main` (lo bloccano GitHub e `.githooks/pre-push`).
   Se il pre-push ferma un commit, si corregge il commit.
 - Si committano **solo i file del rilascio, per nome** (mai `git add -a` o `.`); niente stash,
-  reset o cambi di branch: nella cartella possono lavorare altre sessioni.
+  reset o cambi di branch (tranne il passaggio a `dev` del passo 2, con il sì di Zyruel): nella
+  cartella possono lavorare altre sessioni.
 - Repository pubblico: nei file, nei messaggi di commit, nella pull request e nelle note della
   Release niente dati personali (CLAUDE.md, "Repository pubblico").
 - I comandi da Bash si danno dalla cartella del progetto, con percorsi relativi (`build/…`):
@@ -50,6 +51,14 @@ git config core.hooksPath                         # .githooks
 gh auth status
 ```
 
+- **La cartella su un altro ramo** (per esempio quello di una sessione, `claude/…`, già unito con
+  una pull request; successo il 29/11): ci si ferma e lo si dice a Zyruel. Se la cartella è pulita
+  e quel ramo è tutto dentro `origin/dev` (`git merge-base --is-ancestor HEAD origin/dev && echo
+  unito`), gli si propone di passare su `dev`, mostrando quali file cambierebbero
+  (`git fetch origin dev:dev`, che porta avanti `dev` locale, poi `git diff --stat HEAD dev`).
+  Con il suo sì: `git switch dev`. Se `git fetch origin dev:dev` rifiuta, `dev` locale ha commit
+  che `origin/dev` non ha: ci si ferma. Se il ramo non è unito, il rilascio non parte da lì.
+  **Verifica:** `git branch --show-current` dà `dev` e `git status --porcelain` è vuoto.
 - **`dev` pulito:** se ci sono modifiche non committate (anche di un'altra sessione), ci si ferma
   e si chiede a Zyruel cosa farne: non si committano né si mettono da parte file altrui.
 - `dev` può essere **avanti** a `origin/dev` (commit non ancora pushati): vanno nel rilascio,
@@ -205,16 +214,23 @@ rinominare l'exe in `z-f.exe` e che il `.sig` non serve scaricarlo). Si mostrano
 di pubblicare.
 
 La sezione si estrae con le righe a capo unite (GitHub mostra ogni a capo; le righe che
-continuano un punto in `NOVITA.md` cominciano con due spazi), in `build/note-$V.md`:
+continuano un punto in `NOVITA.md` cominciano con degli spazi), in `build/note-$V.md`. Un
+sottopunto (`  - …`) resta una riga a sé, col suo rientro:
 
 ```
 awk -v v="$V" 'index($0, "## " v " ") == 1 {f=1; next} /^## / {if (f) exit} f' NOVITA.md |
-  awk '/^  / && n {sub(/^ +/, ""); o[n] = o[n] " " $0; next} /[^[:space:]]/ {sub(/[[:space:]]+$/, ""); o[++n] = $0} END {for (i = 1; i <= n; i++) print o[i]}' \
+  awk '/^ *- / {sub(/[[:space:]]+$/, ""); o[++n] = $0; next} /^ +[^ ]/ && n {s = $0; sub(/^ +/, "", s); sub(/[[:space:]]+$/, "", s); o[n] = o[n] " " s; next} /[^[:space:]]/ {sub(/[[:space:]]+$/, ""); o[++n] = $0} END {for (i = 1; i <= n; i++) print o[i]}' \
   > "build/note-$V.md"
 ```
 
-Provato sulla 1.0.0-beta.7: uguale alle note pubblicate. Un'aggiunta per l'installazione si
-scrive con Edit.
+Provato sulla 1.0.0-beta.9, con i sottopunti: la versione di prima, provata sulla 1.0.0-beta.7
+che non ne aveva, li univa al punto sopra. Il testo che in `NOVITA.md` segue una sottolista resta
+attaccato all'ultimo sottopunto, come lo mostra GitHub anche in `NOVITA.md`. Un'aggiunta per
+l'installazione si scrive con Edit.
+
+Prima di pubblicare si rileggono le note contro il codice: una frase di `NOVITA.md` può essere
+rimasta indietro rispetto alle correzioni dopo la revisione (nella 1.0.0-beta.9 l'avviso di
+Alt+Shift+P era quello di prima).
 
 ```
 gh release create "v$V" "build/z-f-$V.exe" "build/z-f-$V.exe.sig" \

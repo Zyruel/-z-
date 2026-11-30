@@ -8,11 +8,13 @@
 
 enum TipKind { TIP_NONE, TIP_ROW, TIP_SIDE, TIP_TAB, TIP_TABPLUS, TIP_TABCLOSE, TIP_HEADER, TIP_STATS, TIP_PATH, TIP_DRIVES,
                TIP_CHROME, TIP_FILTER, TIP_GOTO, TIP_FAVDEL, // cestino di un preferito (sidebar.cpp)
+               TIP_SIDEOFF, // glifo di una voce non raggiungibile della barra laterale (sideOffAt)
                TIP_LINK,  // destinazione di un collegamento nella colonna Destinazione (links.cpp)
                TIP_VIEW,   // vista e zoom nella barra di stato
                TIP_OPTIONS, // pannello delle opzioni: scorciatoia troncata, o riga con una scorciatoia (options.cpp)
                TIP_COLFILTER, // imbuto del filtro di una colonna nell'intestazione (columns.cpp)
-               TIP_GROUP };   // intestazione di un gruppo nella lista (indice in A.groups)
+               TIP_GROUP,     // intestazione di un gruppo nella lista (indice in A.groups)
+               TIP_NODE };    // quadratino di un nodo del JSON o dell'XML nell'anteprima (indice in PvRes::nodes, preview.cpp)
 
 struct TipInfo {           // risultato del thread
     uint64_t gen = 0;
@@ -245,11 +247,25 @@ static const SideItem* driveInfo(const std::wstring& path) {
     return nullptr;
 }
 
+// Voce della barra laterale non raggiungibile (sideOff): il perché del glifo che ha al posto dello spazio
+static void offlineRows(InfoRows& rows, const SideItem& it) {
+    DWORD e = sideOff(it);
+    if (!e) return;
+    std::wstring s = e == ERROR_DEV_NOT_EXIST ? L"scollegato: l'unità " + it.path.substr(0, 2) + L" non c'è"
+                   : e == ERROR_BAD_NET_NAME  ? L"non raggiungibile: condivisione non trovata" // il server risponde
+                   : netDown(e)               ? L"scollegato: il server non risponde"
+                   : e == ERROR_LOGON_FAILURE ? L"non raggiungibile: il server non accetta le credenziali"
+                   : e == ERROR_ACCESS_DENIED ? L"non raggiungibile: accesso negato"
+                                              : L"non raggiungibile (codice " + std::to_wstring(e) + L")";
+    infoRow(rows, L"Stato", s);
+}
+
 static void driveRows(InfoRows& rows, const SideItem& d) {
+    offlineRows(rows, d);
     infoRow(rows, L"Tipo", d.place ? driveKind(DRIVE_NETPLACE) : d.label.find(L'(') != std::wstring::npos ? driveKind(d.driveType) : L"");
     infoRow(rows, L"Percorso di rete", d.unc);
     infoRow(rows, L"File system", d.fs);
-    if (d.total) {
+    if (d.total && !d.offErr) { // scollegata: lo spazio della lettura prima non vale più
         wchar_t a[32], b[32], c[64];
         fmtSize(d.total, a);
         infoRow(rows, L"Capacità", a);
@@ -330,8 +346,15 @@ static bool tipBuild() {
         const SideItem* it = sideItem(T.index);
         if (!it) return false;
         T.title = it->label;
-        if (it->drive || it->place) driveRows(T.rows, *it);
-        else { tipRow(L"Percorso", it->path); tipRow(L"", L"Clic centrale: nuova scheda"); }
+        bool off = sideOff(*it) != 0; // un clic ci riprova: la rete può essere tornata
+        if (it->drive || it->place) {
+            driveRows(T.rows, *it);
+            if (off) tipRow(L"", L"Clic: riprova");
+        } else {
+            offlineRows(T.rows, *it);
+            tipRow(L"Percorso", it->path);
+            tipRow(L"", off ? L"Clic: riprova \x00B7 clic centrale: nuova scheda" : L"Clic centrale: nuova scheda");
+        }
         break;
     }
     case TIP_TAB: {
@@ -347,6 +370,16 @@ static bool tipBuild() {
     case TIP_TABPLUS:  T.title = L"Nuova scheda"; tipRow(L"Scorciatoia", shortcutsOf(M_TAB_NEW)); break;
     case TIP_TABCLOSE: T.title = L"Chiudi scheda"; tipRow(L"Scorciatoia", shortcutsOf(M_TAB_CLOSE)); break;
     case TIP_FAVDEL: T.title = L"Togli dai preferiti"; tipRow(L"", L"Clic, poi un altro clic per confermare"); break;
+    case TIP_SIDEOFF: { // come il menu che apre: senza condivisione da ricollegare c'è solo "togli"
+        const SideItem* it = sideItem(T.index);
+        if (!it || !sideOff(*it)) return false;
+        std::wstring remote, local;
+        const wchar_t* rl = sideRemove(*it).label;
+        T.title = sideNetTarget(*it, remote, local) ? L"Ricollega o togli" : rl ? rl : L"";
+        offlineRows(T.rows, *it);
+        tipRow(L"", L"Clic: scegli");
+        break;
+    }
     case TIP_HEADER: {
         if (T.index < 0 || T.index >= COL_COUNT) return false;
         T.title = kCols[T.index].sortBy;
@@ -364,6 +397,9 @@ static bool tipBuild() {
         T.groupCol = A.groupCol;
         break;
     }
+    case TIP_NODE: // quadratino di un nodo del JSON o dell'XML: chiude o apre
+        if (!previewNodeTip(T.index, T.owner)) return false;
+        break;
     case TIP_COLFILTER: { // imbuto del filtro di una colonna
         if (!colFilterable(T.index)) return false;
         T.title = kCols[T.index].filterBy;
@@ -550,10 +586,12 @@ static void tipTarget(int x, int y, int& kind, int& index, bool& preview) {
     if (A.timesH > 0 && inListFoot(x, y) && y < A.footY - A.statusH) { kind = TIP_STATS; return; }
     if (t >= 0) { kind = closeHit ? TIP_TABCLOSE : TIP_TAB; index = t; return; }
     if (int ft = favTrashAt(x, y); ft >= 0) { kind = TIP_FAVDEL; index = ft; return; }
+    if (int so = sideOffAt(x, y); so >= 0) { kind = TIP_SIDEOFF; index = so; return; }
     int si = sideHit(x, y);
     if (si >= 0) { kind = TIP_SIDE; index = si; return; }
     if (si == -2 || si == -3) { kind = TIP_DRIVES; index = si; return; }
     if (y >= A.pathY && y < A.pathY + A.topH) { kind = TIP_PATH; index = crumbHit(x, y); return; }
+    if (int nd = pvNodeHit(x, y); nd >= 0) { kind = TIP_NODE; index = nd; return; }
     if (ListPane* pp = pvPaneAt(x, y)) { // anteprima di una cartella: le sue voci, come quelle della lista
         PaneScope ps(pp);
         int r = itemAt(x, y);
@@ -598,7 +636,8 @@ static void tipMouseMove(int x, int y) {
     tipTarget(x, y, kind, index, preview);
     if (A.menu.open) kind = TIP_NONE;
     const void* owner = kind == TIP_ROW || kind == TIP_LINK ? (preview ? (const void*)pvPane()->cur : (const void*)A.cur)
-                      : kind == TIP_GROUP ? (const void*)A.cur : nullptr; // un gruppo è della cartella
+                      : kind == TIP_GROUP ? (const void*)A.cur // un gruppo è della cartella
+                      : kind == TIP_NODE ? previewNodeOwner() : nullptr; // un nodo, del file mostrato
     if (kind == T.kind && index == T.index && owner == T.owner) return;
     bool wasVisible = T.visible;
     tipHide();

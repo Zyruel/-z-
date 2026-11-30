@@ -8,8 +8,12 @@ problemi (file, cartelle, registro, classe della finestra, mutex); `ZF_` negli i
 Fino alla 0.15 si chiamava zx (le copie `build\zx-0.N.exe` sono di allora; il codice di
 transizione è in `cleanupLegacyZx` e `migrateLegacyData`).
 
-**Lingua:** con Zyruel si parla in italiano. Commenti nel codice, testi dell'interfaccia e
-documentazione sono in italiano; `shader.hlsl` è solo ASCII.
+**Lingua:** commenti nel codice, testi dell'interfaccia e documentazione sono in italiano;
+`shader.hlsl` è solo ASCII.
+
+**Documenti:** l'indice è `docs/README.md` (a cosa serve ogni file, quando si legge, come si
+aggiorna). La base (CLAUDE.md utente e plugin `zw`) porta la lingua con Zyruel, le domande, i
+commit solo quando li chiede, la chiusura e la guardia (`docs/decisioni.md`, D-001).
 
 ## Principi (da prendere sul serio, sempre)
 
@@ -33,28 +37,22 @@ documentazione sono in italiano; `shader.hlsl` è solo ASCII.
 
 - **Unity build:** si compila solo `src/z-f.cpp`, che include i moduli in ordine di dipendenza.
   Le dichiarazioni anticipate stanno in `app.h`.
-- **Documenti:**
-  - `README.md`: breve, per chi usa [z]f (cos'è, dove scaricarlo, cosa sa fare, scorciatoie, come
-    compilarlo). Niente misure né dettagli interni;
-  - `docs/ARCHITETTURA.md`: come è fatto, per area (come funziona, perché così, "Misurato:"), con
-    la tabella dei moduli. Niente storia (sta in `NOVITA.md`) né comportamento visibile (sta in
-    DESIGN e README);
-  - `NOVITA.md`: cosa cambia in ogni versione; la sezione del rilascio è anche la nota della Release.
 - **Versione:** `ZF_VERSION` in `src/base.h`, con il Semantic Versioning dalla 1.0
   (`1.0.0-beta.N`, `1.0.0-rc.N`, `1.0.0`, poi `1.0.1`, `1.1.0`, `2.0.0`: le regole in `/rilascio`).
   Fino alla 0.28 le versioni erano `0.N`.
 - **Repository:** `origin` = github.com/Zyruel/-z-f, **pubblico** (licenza MIT); la storia fino alla
-  1.0.0-beta.1 è nel remoto privato `archivio`, dove non si pusha più. Commit e push solo quando
-  Zyruel lo chiede, su `dev`. `main` riceve solo i rilasci, con la pull request di `/rilascio`
+  1.0.0-beta.1 è nel remoto privato `archivio`, dove non si pusha più. Commit e push su `dev`.
+  `main` riceve solo i rilasci, con la pull request di `/rilascio`
   (skill in `.claude/skills/rilascio`, la lancia solo Zyruel: se chiede una pull request `dev` →
-  `main` senza `/rilascio`, non la si apre e gli si ricorda `/rilascio`). Mai `--no-verify`, push
-  su `main` o push forzati: li ferma `.claude/hooks/regole.sh`, e `main` è protetto anche su
+  `main` senza `/rilascio`, non la si apre e gli si ricorda `/rilascio`). `main` è protetto su
   GitHub e da `.githooks/pre-push` (attivo con `git config core.hooksPath .githooks`, una volta
   per copia del repository).
 - **Bilancio:** dopo un rilascio, `/bilancio` (skill in `.claude/skills/bilancio`, la lancia solo
   Zyruel) valuta come si è lavorato nel ciclo: processo, decisioni, skill, script, permessi.
   Prende i dati dalle trascrizioni delle sessioni e da git e scrive un resoconto privato in
-  `build\bilanci\`; si applicano solo le proposte che Zyruel sceglie.
+  `build\bilanci\`; si applicano solo le proposte che Zyruel sceglie. Resta finché `/zw:review`
+  del plugin, con i dati in `locale/reviews/` e la configurazione in `.claude/review.json`, non
+  lo sostituisce su un ciclo vero (D-002).
 - **Repository pubblico:** nei file e nei messaggi di commit niente dati personali (l'autore è
   Zyruel, mai il nome di battesimo; niente riferimenti ad amici o altre persone; niente percorsi con
   il nome utente, nomi di server, condivisioni e cartelle di lavoro: negli esempi `\\server\…`,
@@ -97,7 +95,8 @@ Come si compila e si prova, passo per passo: `/prova` (skill in `.claude/skills/
     fondo e contorno, in `render.cpp`): ogni pannello nuovo passa da lì;
   - il menu (`menuAdd`, `menuPlace`), anche per gli elenchi che scorrono;
   - le voci e la barra di scorrimento degli elenchi nei pannelli (`drawPanelItem`,
-    `drawPanelScroll`), usate dal menu e da "Vai a";
+    `drawPanelScroll`), usate dal menu e da "Vai a"; la stessa barra in orizzontale
+    (`drawPanelScrollH`, le tabelle del Markdown) e il suo cursore per il mouse (`panelThumb`);
   - `drawTextMarked` per evidenziare le lettere trovate da una ricerca;
   - la lettura delle sottocartelle su un thread (`readSubfolders`, in `crumbs.cpp`);
   - il tooltip (`tipRow`); le informazioni di un file (`readInfo` sul thread, `fileRows`,
@@ -140,6 +139,8 @@ Come si compila e si prova, passo per passo: `/prova` (skill in `.claude/skills/
   - le voci di una lista, la principale e (nel suo `PaneScope`) l'anteprima di una cartella:
     `drawListItems`, `layoutItems` (`ListPane`, `paneSwap` in `app.h`);
   - le schede da salvare o riaprire: `tabsSerialize`, `tabsRestore` (`tabs.cpp`);
+  - l'esito di un lavoro che apre una cartella: `hereNow` alla partenza, `stillAt` all'esito
+    (`tabs.cpp`; DESIGN §7, "Avvisi");
   - l'aggiornamento (`update.cpp`): `updCheck`, `updAction`, `drawUpdateIcon`, e il riavvio di
     tutte le finestre (`updRestartAll`, `restartLaunch`);
   - il pannello delle opzioni;
@@ -176,22 +177,12 @@ Come si compila e si prova, passo per passo: `/prova` (skill in `.claude/skills/
   più l'input, ma la causa non è dimostrata: forse la cattura dello schermo da remoto, forse le
   transizioni di Windows.
 
-## Prossimi passi (concordati, in quest'ordine)
+## Il lavoro
 
-**Colonne (1.0.0-beta.9): fatte tutte e tre le fasi** (colonne a scelta ed estensioni nascoste,
-filtro per colonna, gruppi), da committare quando Zyruel lo chiede. Restano le prove a mano di
-`prove\da-verificare.md` (175%, gruppi per Dimensione mentre si contano le cartelle); le scelte
-minori dei gruppi sono confermate (27/11). Il prossimo passo si sceglie con Zyruel da
-`docs/idee.md`.
-
-Le altre idee non ancora decise sono in `docs/idee.md`, e quando Zyruel ne sceglie una si scrive qui. Cosa c'è in ogni versione è in `NOVITA.md`. Il monitor di
-Zyruel è a 175%.
-
-**Tre elenchi da tenere aggiornati** (si scrive lì appena viene fuori qualcosa, non a memoria):
-- `prove\da-verificare.md`: le prove a mano che restano, per sezione;
-- `docs/idee.md`: le idee venute in mente e non ancora decise (per esempio modificare gli zip, 7z e rar),
-  con cosa servirebbe e cosa le frena rispetto ai principi;
-- `docs/da-sistemare.md`: le piccole correzioni e le scelte minori da confermare con Zyruel.
+Il lavoro pronto è in `docs/prompt/`, un prompt per sessione (`/zw:next`, D-003); il
+prossimo passo si sceglie con Zyruel da `docs/idee.md`. Prove a mano, piccole correzioni e idee
+si scrivono nei loro elenchi appena vengono fuori, non a memoria (`docs/README.md`). Il monitor
+di Zyruel è a 175%.
 
 Prima di cominciare una funzione: rileggere `docs/DESIGN.md` e la parte di `docs/ARCHITETTURA.md` che la
 riguarda.

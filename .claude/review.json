@@ -1,0 +1,15 @@
+{
+  "categories": [
+    ["Bloccato da \\.claude/hooks/regole\\.sh: ([^.(]*)", "hook regole.sh: {0}"],
+    ["build\\.bat.*(non .* riconosciuto|not recognized)|riconosciuto come comando", "build.bat not found (folder or .\\)"],
+    ["vswhere|vcvars", "Visual Studio not found"],
+    ["LNK1104", "link: exe in use (LNK1104)"],
+    ["error C\\d{4}", "build: compiler error"],
+    ["NON TROVATO", "Edit: text to replace not found"]
+  ],
+  "build": {
+    "command": "(?:^|[;&|]\\s*|cmd\\s+/+c\\s+['\"]?)(?:&\\s*)?['\"]?\\.?[\\\\/]?build(_zig)?\\.bat",
+    "warning": "\\bwarning (C|LNK)\\d{4}|\\.(cpp|h|hlsl):\\d+:\\d+: warning:"
+  },
+  "process_files": "^(\\.claude/|\\.githooks/|CLAUDE\\.md|NOVITA\\.md|README\\.md|docs/|prove/da-verificare\\.md|build.*\\.bat)"
+}
