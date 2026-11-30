@@ -26,6 +26,20 @@ quel codice, o tutti insieme in un momento tranquillo. Quando una voce è fatta 
   lungo quanto il menu resta aperto (7,3 s nella prova), tempo dell'utente. C'era già prima del
   prompt 008. Proposta: un contatore in `WM_ENTERMENULOOP`, guardato come `g_shellCalls`.
 
+- [ ] **Percorso di rete scritto in "Vai a": si apre una cartella vuota invece della cartella giusta**
+  (visto da Zyruel al lavoro il 30/11 su un Windows Server, non riprodotto). Scrivendo
+  `\\server\condivisione\sub` e Invio si apriva "sub" vuota; con `\\server\condivisione\` e Invio
+  la condivisione si apriva e mostrava SUB. Se le sottocartelle della condivisione non sono ancora
+  arrivate, `gotoSearchPath` (`goto.cpp`) ha solo la voce col testo scritto e Invio apre il
+  percorso così come è scritto. Due ipotesi scartate il 30/11 con `FindFirstFileExW` su
+  `\\localhost\c$` (Windows): il minuscolo non conta (si apre), e una sottocartella che non c'è dà
+  3 (`ERROR_PATH_NOT_FOUND`, "Percorso non trovato"), non il 2 che `enumFindFirst` (`listing.cpp`)
+  scambia per "radice vuota". Resta da sapere, al lavoro: se aprendo SUB dalla condivisione si
+  vedono i suoi file; che cosa dicevano titolo, barra di stato e avviso della cartella vuota; le
+  righe di `z-f-log.txt` di quel momento; se si ripete scrivendo di nuovo il percorso intero
+  (forse un collegamento DFS o l'enumerazione basata sull'accesso, non verificato). Da notare
+  comunque: `ERROR_FILE_NOT_FOUND` vale "vuota" per ogni cartella, non solo per una radice.
+
 - [ ] **Percorsi di rete verso una sottocartella o un percorso con lettera** (`sidebar.cpp`,
   `sideSlowThread`; `crumbs.cpp`, `crumbsBuild`; visti il 30/11 nelle prove del prompt 009 con un
   percorso di rete di prova verso una cartella su C:, c'erano già). `volumeRead` chiede

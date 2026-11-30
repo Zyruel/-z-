@@ -72,14 +72,43 @@ scelto di non correggerlo ora. Motivo proposto da Claude, da confermare: il lamp
 - Resta il caso del disco lento: se il file arriva dopo l'attesa di 100 ms del primo frame, il
   primo frame è nell'altro tema, e nessuna delle due lo toglie.
 
+## Operazioni sui file
+
+### Copia nella stessa cartella: le strade non prese (30/11/2026, prompt 011)
+
+Copiando un elemento nella sua stessa cartella la shell dice "la cartella di destinazione e quella
+di origine coincidono" (Ignora o Annulla): Zyruel il 30/11 ha scelto il nome nuovo "nome (2)"
+(prompt 011). Non scelti:
+
+- **"nome - Copia", poi "nome - Copia (2)"**, come Esplora file in italiano. Motivo della scelta
+  non detto.
+- **Nome nuovo anche incollando da un'altra cartella** dove c'è già lo stesso nome (oggi la
+  finestra della shell a tre scelte, che permette di sostituire), o anche per lo spostamento:
+  proposta di Claude tenerla, non chiesta a Zyruel.
+
 ## Finestre
+
+### Cartelle affiancate: fino a 4 liste nella finestra (Zyruel, 30/11/2026)
+
+Due cartelle una accanto all'altra (o una sotto l'altra), fino a quattro.
+
+- **Cosa servirebbe:** la base c'è: `ListPane` e `PaneScope` (`app.h`) fanno già dell'anteprima di
+  una cartella una seconda lista con le sue voci, filtro e tastiera. Andrebbero generalizzati a N
+  liste vere, ognuna con la sua cartella, cronologia e barra del percorso (oggi `crumbs.cpp` è
+  legata a `CB`, lo stesso nodo di "Navigazione dentro l'anteprima"); la lista attiva riceve
+  tastiera e comandi (Incolla, Nuova cartella); il trascinamento tra due liste è una copia o uno
+  spostamento già gestito da `drag.cpp`.
+- **Frena:** è il lavoro più grande dell'elenco: una lista attiva al posto di "la" lista tocca
+  quasi ogni modulo che usa `A`, e va deciso in DESIGN.md come si vede quale lista è attiva, come
+  si dividono e si richiudono, cosa succede alle schede (una fila per lista o una per finestra) e
+  all'anteprima. Memoria: una `Listing` e le sue icone per lista, nessun device in più. Prima un
+  piano in più fasi e le scelte di design con Zyruel.
 
 ### Tutte le finestre in un solo processo, con i profili (novembre 2026, dopo la 1.0.0-beta.5)
 
 Oggi ogni finestra è un processo con il suo device Direct3D: circa 75 MB di memoria privata a
 finestra, quasi tutti del driver della GPU (`ARCHITETTURA.md`, misure della memoria). Zyruel
-preferisce lavorare con tutto in una finestra e con una gestione dei profili, che non c'è ancora
-(cosa contiene un profilo è da definire con lui).
+preferisce lavorare con tutto in una finestra e con una gestione dei profili (prompt 013).
 
 - **Cosa servirebbe:** lo stesso device per tutte le finestre, ognuna con la sua swapchain. Un
   processo con un device per finestra risparmierebbe poco, se la memoria del driver è per device:
