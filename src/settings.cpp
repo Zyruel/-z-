@@ -31,6 +31,7 @@
 //                          "griglia" di viste.txt, che diventano Icone piccole, medie o grandi
 //   riapri_schede=0        1: la finestra principale riapre all'avvio le schede che aveva alla chiusura (schede.txt)
 //   finestre_separate=0    1: una cartella aperta da fuori (doppio clic, altri programmi) apre una finestra nuova, non una scheda
+//   profili_apertura=schede  un profilo scelto prende il posto delle schede della finestra; finestra: si apre in una finestra nuova
 //   aggiornamenti=1        0: niente controllo automatico degli aggiornamenti (il clic sulla versione nelle opzioni controlla lo stesso)
 //   aggiornamenti_beta=1   anche le beta; senza la riga: sì se la versione in uso è una beta
 //   aggiornamenti_ultimo=0 ultimo controllo degli aggiornamenti (secondi dal 1970): uno al giorno
@@ -73,10 +74,13 @@ static void migrateLegacyData() {
 }
 
 // Righe di un file UTF-8 piccolo di %APPDATA%\z-f (senza fine riga e spazi finali). false se non esiste.
+// FILE_SHARE_DELETE: un'altra finestra (un altro processo) che intanto salva lo stesso file lo
+// sostituisce con MoveFileEx; se la rinomina fallisce lo stesso, saveThread la riprova
+// (profili.txt si rilegge a ogni apertura della tendina)
 static bool readDataLines(const wchar_t* name, std::vector<std::wstring>& out) {
     std::wstring fp = zfDataPath(name);
     if (fp.empty()) return false;
-    HANDLE h = CreateFileW(fp.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, 0, nullptr);
+    HANDLE h = CreateFileW(fp.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING, 0, nullptr);
     if (h == INVALID_HANDLE_VALUE) return false;
     std::string data;
     LARGE_INTEGER sz;
@@ -122,14 +126,22 @@ static DWORD WINAPI saveThread(void*) {
         std::wstring fp = zfDataPath(w.name.c_str());
         if (fp.empty()) continue;
         CreateDirectoryW(fp.substr(0, fp.find_last_of(L'\\')).c_str(), nullptr);
-        std::wstring tmp = fp + L".tmp";
+        // Il temporaneo è di questo processo: due finestre che salvano insieme lo stesso file
+        // (profili.txt) non si contendono lo stesso .tmp
+        std::wstring tmp = fp + L"." + std::to_wstring(GetCurrentProcessId()) + L".tmp";
         HANDLE h = CreateFileW(tmp.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, 0, nullptr);
         if (h == INVALID_HANDLE_VALUE) continue;
         DWORD n = 0;
         bool ok = WriteFile(h, w.data.data(), (DWORD)w.data.size(), &n, nullptr) && n == w.data.size();
         CloseHandle(h);
-        if (ok) MoveFileExW(tmp.c_str(), fp.c_str(), MOVEFILE_REPLACE_EXISTING); // mai un file a metà
-        else DeleteFileW(tmp.c_str());
+        // Mai un file a metà. Se un'altra finestra lo sta leggendo proprio adesso la rinomina può
+        // fallire: si riprova (è un thread, l'attesa non tocca l'interfaccia)
+        for (int t = 0; ok && !MoveFileExW(tmp.c_str(), fp.c_str(), MOVEFILE_REPLACE_EXISTING); t++) {
+            DWORD e = GetLastError();
+            if (t + 1 >= ui::SAVE_TRIES || (e != ERROR_ACCESS_DENIED && e != ERROR_SHARING_VIOLATION)) ok = false;
+            else Sleep(ui::SAVE_RETRY);
+        }
+        if (!ok) DeleteFileW(tmp.c_str());
     }
     LeaveCriticalSection(&g_writeLock);
     return 0;
@@ -255,6 +267,7 @@ static std::string settingsText() {
     d += std::string("dialoghi=") + (A.dialogJump ? "1" : "0") + "\r\n";
     d += std::string("riapri_schede=") + (A.reopenTabs ? "1" : "0") + "\r\n";
     d += std::string("finestre_separate=") + (A.separateWindows ? "1" : "0") + "\r\n";
+    d += std::string("profili_apertura=") + (A.profileNewWindow ? "finestra" : "schede") + "\r\n";
     d += std::string("aggiornamenti=") + (A.updAuto ? "1" : "0") + "\r\n";
     if (A.updBeta >= 0) d += std::string("aggiornamenti_beta=") + (A.updBeta ? "1" : "0") + "\r\n";
     d += "aggiornamenti_ultimo=" + std::to_string(A.updLast) + "\r\n";
@@ -343,6 +356,7 @@ static bool settingsApply(const std::vector<std::wstring>& lines) {
         }
         else if (k == L"riapri_schede") A.reopenTabs = v == L"1";
         else if (k == L"finestre_separate") A.separateWindows = v == L"1";
+        else if (k == L"profili_apertura") A.profileNewWindow = v == L"finestra";
         else if (k == L"aggiornamenti") A.updAuto = v != L"0";
         else if (k == L"aggiornamenti_beta") A.updBeta = v == L"1" ? 1 : v == L"0" ? 0 : -1;
         else if (k == L"aggiornamenti_ultimo") A.updLast = _wtoi64(v.c_str());

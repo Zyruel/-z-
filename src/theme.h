@@ -103,6 +103,8 @@ constexpr float CAPTION_W = 46;    // pulsanti riduci/ingrandisci/chiudi (come i
 constexpr float NAV_W = 1.25f;     // pulsanti della riga del percorso (▯ ← → ↑ ☆ ◨), in righe
 constexpr float NAV_MENU_W = 0.75f; // ˅ accanto a ◨ (posizione dell'anteprima), in righe: metà pulsante doppio
 constexpr float DRAG_MIN = 48;     // spazio minimo per trascinare la finestra nella barra del titolo
+constexpr float PROFILE_NAME_MAX = 160; // pulsante dei profili: il nome del profilo in uso, al massimo (poi "…")
+constexpr float PROFILE_MENU_W = 220;   // tendina dei profili, larghezza minima: la casella del nome ci sta
 constexpr float PAD_X = 12;        // margine orizzontale dei contenuti
 constexpr float SCROLL_W = 10, THUMB_MIN = 24;
 // Barra laterale: larghezza predefinita e minima (impostazioni.txt la cambia), massima in frazione della finestra
@@ -219,6 +221,7 @@ constexpr float MARQUEE_SCROLL_MAX = 6;
 // Lavoro in background
 constexpr int WATCH_BATCH = 50;    // notifiche della cartella aperta raggruppate: al massimo una ricarica ogni tanto
 constexpr int SIDE_RELOAD = 5000;  // tornando a [z]f, unità e preferiti si rileggono se più vecchi di così
+constexpr int SAVE_RETRY = 20, SAVE_TRIES = 5; // file di [z]f: un'altra finestra lo sta leggendo, la rinomina si riprova (ms, volte)
 constexpr int ZIP_TEMP_KEEP = 3 * 24 * 3600 * 1000; // file estratti da uno zip (%TEMP%\z-f): tolti all'estrazione dopo questo tempo
 // Copia nella stessa cartella ("nome (2)", fileops.cpp): da tante copie in su si leggono i nomi della
 // cartella una volta (5.000 nomi in locale: 5,1 ms invece di 153); sotto, due richieste per copia

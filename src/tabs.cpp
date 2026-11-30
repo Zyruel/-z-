@@ -200,7 +200,11 @@ static void openFromOutside(const std::wstring& path, const std::wstring& select
 // mai '|'. Si scrivono uscendo (WM_DESTROY, WM_ENDSESSION) e si leggono sul thread veloce dell'avvio.
 
 struct SavedTab { std::wstring path, select; };
-struct StartTabs { bool restart = false; std::vector<std::wstring> lines; }; // WM_APP_START
+struct StartTabs { // WM_APP_START
+    bool restart = false;
+    std::vector<std::wstring> lines;
+    std::wstring missing; // --profilo=<nome> di un profilo che in profili.txt non c'è
+};
 
 // Cartella e voce selezionata della scheda i, come le ritroverebbe chi la riapre
 static bool tabPlace(int i, std::wstring& path, std::wstring& select) {
@@ -238,11 +242,13 @@ static std::string tabsSerialize() {
     return d;
 }
 
-// Uscendo: le schede vanno nella coda dei salvataggi, che saveFlush scrive prima della fine del processo
+// Uscendo: le schede vanno nella coda dei salvataggi, che saveFlush scrive prima della fine del
+// processo. Con il profilo in uso ("profilo=<nome>", profiles.cpp), che torna con le schede
 static void tabsSaveOnExit() {
-    if (A.mainInstance && A.reopenTabs) saveDataAsync(L"schede.txt", tabsSerialize());
+    std::string pre = A.profile.empty() ? std::string() : "profilo=" + toUtf8(A.profile) + "\r\n";
+    if (A.mainInstance && A.reopenTabs) saveDataAsync(L"schede.txt", pre + tabsSerialize());
     if (A.restartOnExit)
-        saveDataAsync((L"riavvio-" + std::to_wstring(GetCurrentProcessId()) + L".txt").c_str(), tabsSerialize());
+        saveDataAsync((L"riavvio-" + std::to_wstring(GetCurrentProcessId()) + L".txt").c_str(), pre + tabsSerialize());
 }
 
 static bool tabsParse(const std::vector<std::wstring>& lines, std::vector<SavedTab>& tabs, int& active) {
@@ -296,11 +302,35 @@ static void tabsRestore(const std::vector<SavedTab>& saved, int active, bool rep
     A.dirty = true;
 }
 
-// Dal thread veloce dell'avvio: le schede da riaprire (anche nessuna)
+// Un profilo aperto nella finestra (profiles.cpp): le sue schede al posto di quelle aperte. Entrano
+// in attesa in fondo, la sua scheda attiva diventa quella della finestra (tabActivate la carica e
+// rimette la vecchia nel suo guscio), poi le vecchie si chiudono: sono tutte prima di lei, quindi
+// la scheda attiva non è mai la prima finché ne resta una
+static void tabsReplace(const std::vector<SavedTab>& saved, int active) {
+    int old = (int)A.tabs.size();
+    for (const SavedTab& s : saved) {
+        TabState t;
+        t.pending = true;
+        t.pendingPath = s.path;
+        t.pendingSelect = s.select;
+        A.tabs.push_back(std::move(t));
+    }
+    tabActivate(old + active);
+    while (old-- > 0) tabClose(0);
+}
+
+// Dal thread veloce dell'avvio: le schede da riaprire (anche nessuna), con il profilo in uso
 static void onStartTabs(StartTabs* s) {
     std::vector<SavedTab> saved;
     int active = 0;
     bool ok = tabsParse(s->lines, saved, active);
+    for (const std::wstring& l : s->lines) if (!l.compare(0, 8, L"profilo=")) { A.profile = l.substr(8); layout(); }
+    if (!s->missing.empty()) {
+        notice(L"Profilo " + s->missing + L" non trovato", false);
+        // La prima cartella che arriva (la cartella utente, o una della riga di comando ancora in
+        // lettura) altrimenti lo cancellerebbe; se è già arrivata, resterebbe acceso per il cambio dopo
+        A.noticeKeep = !A.cur;
+    }
     delete s;
     if (A.startDeferred) {
         A.startDeferred = false;

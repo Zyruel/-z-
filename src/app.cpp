@@ -153,12 +153,22 @@ static void layout() {
     // basso proprio mentre si sta cliccando.
     A.tabH = floorf(A.rowH * ui::TAB_BAR);
     A.tabY = 0;
-    // Barra del titolo: [⚙] schede [+] · spazio per trascinare · [–][□][×]
+    // Barra del titolo: [⚙] [profili ˅] schede [+] · spazio per trascinare · [–][□][×]
     A.btnW = A.tabH;
     A.capW = px(ui::CAPTION_W);
     A.navW = floorf(A.rowH * ui::NAV_W);
     A.navMenuW = floorf(A.rowH * ui::NAV_MENU_W);
-    A.tabStripX = A.btnW + px(ui::GAP_S);
+    // Profili: icona, nome del profilo in uso (se c'è, fino a PROFILE_NAME_MAX), ˅ (chrome.cpp). Il
+    // nome prende solo lo spazio che resta dopo una scheda, "+", DRAG_MIN e i pulsanti di sistema:
+    // in una finestra stretta si accorcia, e se non ci sta resta solo icona e ˅ (il tooltip lo dice)
+    float profFixed = px(ui::GAP_S) * 2 + (float)F.lineH * 2 + px(ui::GAP_XS);
+    float nameRoom = G.w - A.capW * 3 - px(ui::DRAG_MIN) - A.btnW - profFixed - px(ui::GAP_S) * 2
+                   - A.rowH * ui::TAB_PLUS_W - px(ui::TAB_MIN);
+    A.profNameW = A.profile.empty() ? 0
+                : floorf(std::min({ px(ui::PROFILE_NAME_MAX), nameRoom, (float)textWidth(A.profile.c_str(), (int)A.profile.size()) }));
+    if (std::min(px(ui::PROFILE_NAME_MAX), nameRoom) < (float)F.lineH) A.profNameW = 0; // lo spazio, non il nome: "Io" si vede
+    A.profW = floorf(profFixed + (A.profNameW > 0 ? px(ui::GAP_S) + A.profNameW : 0));
+    A.tabStripX = A.btnW + A.profW + px(ui::GAP_S);
     A.tabStripW = std::max(0.0f, G.w - A.capW * 3 - px(ui::DRAG_MIN) - A.tabStripX - A.rowH * ui::TAB_PLUS_W);
     A.pathY = A.tabH;
     A.sideTop = A.pathY + A.topH;

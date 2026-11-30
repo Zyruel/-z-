@@ -29,6 +29,9 @@ struct SideLoad {
     std::vector<std::wstring> views;    // righe di viste.txt (solo lettura veloce)
     bool startTabs = false;             // lettura veloce: cercare le schede da riaprire (WM_APP_START)
     DWORD restartPid = 0;               // …in riavvio-<pid>.txt (riavvio dopo un aggiornamento)
+    std::wstring profile;               // …o nel profilo di --profilo=<nome>, in profili.txt
+    std::vector<std::wstring> profiles; // righe di profili.txt (solo lettura veloce)
+    bool profilesRead = false;
     double ms = 0;                      // F12: tempo del thread (non della lettura veloce)
 };
 
@@ -154,7 +157,11 @@ static DWORD WINAPI sideFastThread(void* p) {
     // Le schede da riaprire, subito: la prima cartella le aspetta (main.cpp), il resto no
     if (L->startTabs) {
         StartTabs* s = new StartTabs;
-        if (L->restartPid) {
+        if (!L->profile.empty()) { // le righe dell'anteprima dopo quelle di impostazioni.txt: valgono loro
+            readDataLines(L"profili.txt", L->profiles);
+            L->profilesRead = true;
+            if (!profileFind(L->profiles, L->profile, s->lines, L->settings)) s->missing = L->profile;
+        } else if (L->restartPid) {
             std::wstring name = L"riavvio-" + std::to_wstring(L->restartPid) + L".txt";
             s->restart = true;
             readDataLines(name.c_str(), s->lines);
@@ -169,6 +176,7 @@ static DWORD WINAPI sideFastThread(void* p) {
     readDataLines(L"recenti.txt", L->recents);
     readDataLines(L"annulla.txt", L->undo);
     readDataLines(L"viste.txt", L->views);
+    if (!L->profilesRead) readDataLines(L"profili.txt", L->profiles);
     drivesList(L->drives);
     netPlacesAdd(L->drives);
     if (!PostMessageW(L->hwnd, WM_APP_SIDEBAR, 0, (LPARAM)L)) delete L;
@@ -178,8 +186,9 @@ static void sideStartFast() {
     settingsMarkStart();
     SideLoad* L = new SideLoad{ A.hwnd, 0, true, true, false, {}, {}, {}, {}, {}, {} };
     // La finestra principale cerca le schede da riaprire; dopo un aggiornamento ogni finestra le sue
-    L->startTabs = A.mainInstance || A.restartPid;
+    L->startTabs = A.mainInstance || A.restartPid || !A.startProfile.empty();
     L->restartPid = A.restartPid;
+    L->profile = A.startProfile;
     HANDLE h = CreateThread(nullptr, 0, sideFastThread, L, 0, nullptr);
     if (h) CloseHandle(h);
     else {
@@ -187,6 +196,7 @@ static void sideStartFast() {
         A.sideFastDone = true;
         recentLoaded({});
         viewsLoaded({});
+        profilesLoaded({});
         if (A.startDeferred) { A.startDeferred = false; navigate(A.startDefault, 0, L""); }
     }
 }
@@ -434,6 +444,7 @@ static void onSideLoaded(SideLoad* L) {
         recentLoaded(L->recents);
         undoLoaded(L->undo); // dopo le impostazioni: vale solo con "Annullamento anche dopo il riavvio"
         viewsLoaded(L->views);
+        profilesLoaded(L->profiles);
         A.dirty = true;
         delete L;
         return;

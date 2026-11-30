@@ -579,6 +579,7 @@ static void menuRun(int id, const CmdCtx& c) {
     case M_TAB_CLOSE:   tabClose(target); break;
     case M_OPTIONS:     optionsOpen(); break;
     case M_GOTO:        gotoOpen(); break;
+    case M_PROFILE_MENU: profMenuOpen(true); break; // da tastiera: la prima voce già attiva
     case M_PREVIEW:     previewToggle(); break;
     case M_PREVIEW_RIGHT:  previewPlace(false); break;
     case M_PREVIEW_BOTTOM: previewPlace(true); break;
@@ -643,6 +644,7 @@ static void menuRun(int id, const CmdCtx& c) {
 static void menuExec(int i) {
     PopupMenu& m = A.menu;
     if (i < 0 || i >= (int)m.items.size() || !m.items[i].id || !m.items[i].enabled) return;
+    if (m.kind == MENU_PROFILE) { profMenuExec(i); return; } // voce, glifi e casella del nome: profiles.cpp
     if (m.items[i].keep) { // voce a spunta: cambia e il menu resta, con la voce attiva
         m.hot = i;
         if (m.kind == MENU_FILTER) menuFilterToggle(i);
@@ -678,6 +680,7 @@ static void menuExec(int i) {
 
 static void menuKey(WPARAM vk) {
     PopupMenu& m = A.menu;
+    if (m.kind == MENU_PROFILE && profMenuKey(vk)) return; // la casella del nome, Canc su un profilo
     int n = (int)m.items.size();
     if (vk == VK_UP || vk == VK_DOWN) {
         int d = vk == VK_DOWN ? 1 : -1, i = m.hot;
@@ -715,7 +718,7 @@ static void onContextMenu(POINT pt) {
         bool closeHit, plusHit;
         int t = tabHit(c.x, c.y, &closeHit, &plusHit);
         if (t >= 0) { menuOpenTab((float)c.x, (float)c.y, t); return; }
-        if (c.y < A.pathY) return; // ⚙ e "+": niente menu (lo spazio vuoto ha quello di sistema)
+        if (c.y < A.pathY) return; // ⚙, profili e "+": niente menu (lo spazio vuoto ha quello di sistema)
         if (pvTextAt(c.x, c.y)) { menuOpenText((float)c.x, (float)c.y, false); return; } // anche con Shift: la shell qui non ha niente
         int si = sideHit(c.x, c.y);
         if (si == -2) si = (int)A.favs.size(); // la freccia è sulla riga di Questo PC: il suo menu

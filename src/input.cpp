@@ -7,6 +7,7 @@ static TextField* clipField(void* target) {
     if (ListPane* p = pvPane(); target == &A.renameField && p && p->renaming) return &p->renameField;
     if (target == &GT.field && gotoIsOpen()) return &GT.field;
     if (target == &OP.search && OP.open) return &OP.search;
+    if (target == &PM.field && profNaming()) return &PM.field;
     return nullptr;
 }
 
@@ -150,6 +151,7 @@ static void onKey(WPARAM vk, bool alt) {
     switch (cmd) {
     case M_BACK: case M_FWD: case M_UP: case M_EDIT_PATH: case M_GOTO: case M_PREVIEW: case M_PREVIEW_SWAP: case M_SIDEBAR: case M_OPTIONS:
     case M_NEW_WINDOW: case M_TAB_NEW: case M_TAB_CLOSE: case M_FAV_TOGGLE: case M_UNDO: case M_REDO: case M_PANE_KEYS:
+    case M_PROFILE_MENU:
         window = true;
         break;
     case 0:
@@ -243,7 +245,8 @@ static int altMods() {
 }
 
 static void onChar(wchar_t c) {
-    if (c < 32 || c == 127 || A.menu.open) return;
+    if (c < 32 || c == 127) return;
+    if (A.menu.open) { profMenuChar(c); return; } // solo la casella del nome di un profilo prende caratteri
     if (GetKeyState(VK_CONTROL) < 0 && GetKeyState(VK_MENU) >= 0) return; // scorciatoie Ctrl
     if (gotoChar(c)) return;
     if (optionsChar(c)) return;
@@ -341,6 +344,10 @@ static LRESULT CALLBACK wndProcImpl(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             SetCursor(LoadCursorW(nullptr, IDC_HAND));
             return TRUE;
         }
+        if (LOWORD(lp) == HTCLIENT && A.menu.open && A.menu.kind == MENU_PROFILE && PM.glyph != PG_NONE) { // salva, elimina:
+            SetCursor(LoadCursorW(nullptr, IDC_HAND));                                                     // come il cestino
+            return TRUE;                                                                                  // dei preferiti
+        }
         if (LOWORD(lp) == HTCLIENT && !A.menu.open && !OP.open && !gotoIsOpen()) {
             POINT c;
             GetCursorPos(&c);
@@ -398,6 +405,9 @@ static LRESULT CALLBACK wndProcImpl(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         return 0;
     case WM_APP_START:
         onStartTabs((StartTabs*)lp);
+        return 0;
+    case WM_APP_PROFILES:
+        onProfilesRead((ProfRead*)lp);
         return 0;
     case WM_APP_UPDATE:
         onUpdate((UpdJob*)lp);
@@ -558,6 +568,9 @@ static LRESULT CALLBACK wndProcImpl(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         // Tasti del browser e multimediali (li mandano anche i gesti del touchpad "Spostamento
         // indietro/avanti"): DefWindowProc li trasforma in WM_APPCOMMAND, qui sotto
         if (wp >= VK_BROWSER_BACK && wp <= VK_LAUNCH_APP2) break;
+        g_keyRepeat = (lp & (1 << 30)) != 0; // profiles.cpp: Canc tenuto premuto nella tendina
+        if (!g_keyRepeat) g_profDelHeld = false;
+        else if (wp == VK_DELETE && g_profDelHeld) return 0; // ha confermato un'eliminazione: non manda la lista nel Cestino
         onKey(wp, false);
         return 0;
     case WM_SYSKEYDOWN:
@@ -650,6 +663,7 @@ static LRESULT CALLBACK wndProcImpl(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     case WM_MOUSEMOVE: {
         int x = GET_X_LPARAM(lp), y = GET_Y_LPARAM(lp);
         if (A.menu.open) {
+            if (A.menu.kind == MENU_PROFILE) { profMenuMove(x, y); return 0; } // voce e glifo, casella del nome
             int h = menuHit(x, y);
             if (h != A.menu.hot) { A.menu.hot = h; A.dirty = true; }
             return 0;
@@ -735,7 +749,7 @@ static LRESULT CALLBACK wndProcImpl(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         renameCommitAll();
         bool onPath = onPathBar(y);
         int chId = chromeHit(x, y);
-        if (chId != CH_NONE) { chromeExec(chId); return 0; } // ⚙, ▯, ← → ↑, ☆, ◨, ˅
+        if (chId != CH_NONE) { chromeExec(chId); return 0; } // ⚙, profili, ▯, ← → ↑, ☆, ◨, ˅
         if (fltClearAt(x, y)) {
             A.filter.clear(); // × del filtro
             rebuildView(true);
@@ -884,7 +898,13 @@ static LRESULT CALLBACK wndProcImpl(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         break;
     case WM_LBUTTONUP:
         if (A.menu.open) {
-            if (A.menu.pressed) { g_menuClickAt = nowMs(); menuExec(menuHit(GET_X_LPARAM(lp), GET_Y_LPARAM(lp))); }
+            if (A.menu.pressed) {
+                g_menuClickAt = nowMs();
+                // Profili: voce e glifo dal punto del clic, non dall'ultimo movimento (aperta da
+                // tastiera, col mouse fermo su un glifo, il clic aprirebbe il profilo invece di salvarlo)
+                if (A.menu.kind == MENU_PROFILE) profMenuMove(GET_X_LPARAM(lp), GET_Y_LPARAM(lp));
+                menuExec(menuHit(GET_X_LPARAM(lp), GET_Y_LPARAM(lp)));
+            }
             A.menu.pressed = false;
             return 0;
         }
@@ -921,7 +941,7 @@ static LRESULT CALLBACK wndProcImpl(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         if (nowMs() - g_menuClickAt < GetDoubleClickTime()) return 0;
         int chId = chromeHit(x, y);
         bool nav = chId >= CH_BACK && chId <= CH_UP;
-        // ⚙ ▯ ☆ ˅ ◨: il secondo clic non riapre né richiude. Prima delle opzioni: su ⚙, appena
+        // ⚙, profili, ▯ ☆ ˅ ◨: il secondo clic non riapre né richiude. Prima delle opzioni: su ⚙, appena
         // aperte, sarebbe un clic fuori dal pannello e le richiuderebbe
         if (chId != CH_NONE && !nav) return 0;
         if (optionsMouseDown(x, y, true)) return 0; // nel pannello il secondo clic conta come un clic

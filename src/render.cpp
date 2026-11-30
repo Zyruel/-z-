@@ -131,12 +131,16 @@ static void drawMenu() {
             y += m.sepH;
             continue;
         }
-        float tx = drawPanelItem(m.x, m.w, y, m.ih, m.pad, i == m.hot, it.icon,
-                                 i < (int)m.paths.size() ? &m.paths[i] : nullptr, it.dim, m.iconW, k);
         int kn = (int)wcslen(it.keys);
         float keysX = m.x + m.w - m.pad - (kn ? textWidth(it.keys, kn) : 0);
-        uint32_t tc = !it.enabled ? C_FAINT : it.dim ? C_FAINT : C_TEXT;
         float textEnd = kn ? keysX - px(ui::GAP_M) : m.x + m.w - m.pad;
+        if (m.kind == MENU_PROFILE) { // la casella del nome al posto della voce, o i glifi sulla voce attiva
+            if (it.id == M_PROFILE_NEW && profMenuItem(i, y, k, textEnd) < 0) { y += m.ih; continue; }
+        }
+        float tx = drawPanelItem(m.x, m.w, y, m.ih, m.pad, i == m.hot, it.icon,
+                                 i < (int)m.paths.size() ? &m.paths[i] : nullptr, it.dim, m.iconW, k);
+        if (m.kind == MENU_PROFILE && it.id == M_PROFILE) textEnd = profMenuItem(i, y, k, textEnd);
+        uint32_t tc = !it.enabled ? C_FAINT : it.dim ? C_FAINT : C_TEXT;
         drawText(tx, y + textOff, it.label, (int)wcslen(it.label), fadeA(tc, k), textEnd);
         if (kn) drawText(keysX, y + textOff, it.keys, kn, fadeA(!it.enabled ? C_FAINT : i == m.hot ? C_DIM_SEL : C_DIM, k));
         y += m.ih;

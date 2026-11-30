@@ -1,5 +1,5 @@
 # 013 · Profili: le schede aperte salvate con un nome
-Stato: pronto · Dopo: 012 (gli stessi documenti) · In parallelo con: —
+Stato: in corso · Dopo: 012 (gli stessi documenti) · In parallelo con: —
 
 ## Obiettivo
 Si salvano con un nome le cartelle aperte in quel momento e si riapre al volo un profilo scelto.

@@ -10,6 +10,13 @@ versione sono nelle sezioni di `prove\da-verificare.md`; i dettagli tecnici in
 
 ## 1.0.0-beta.11 (in corso)
 
+- **Profili:** le schede di una finestra e la sua anteprima (aperta, a destra o in basso, con le
+  sue misure) si salvano con un nome e si riaprono con un clic. Il pulsante dopo ⚙ (o
+  Ctrl+Shift+P) apre la tendina: i profili, con la spunta su quello in uso, e "Crea profilo…",
+  che diventa una casella per il nome. Sulla voce sotto il mouse, salva aggiorna il profilo con le
+  schede di adesso ed elimina lo toglie (al secondo clic). Un profilo si apre al posto delle
+  schede della finestra o, con l'opzione "Un profilo si apre", in una finestra nuova. I profili
+  stanno in `profili.txt`, nella cartella delle impostazioni, e si possono modificare a mano.
 - **File tra i preferiti:** "Aggiungi ai preferiti" c'è anche nel menu di un file, e i file
   trascinati sui preferiti si aggiungono come le cartelle. Il preferito ha l'icona del file; un
   clic lo apre con la sua app, il clic centrale (o Ctrl+clic) apre in una nuova scheda la cartella

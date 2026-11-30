@@ -21,9 +21,11 @@ enum MenuId { M_OPEN = 1, M_OPENWITH, M_CUT, M_COPY, M_PASTE, M_COPYPATH, M_RENA
               M_NET_RECONNECT, M_NET_PLACE_DEL, // voce non raggiungibile: ricollega; percorso di rete: nel Cestino
               M_LINK_OPEN,   // collegamento: cartella della destinazione, con la destinazione selezionata (links.cpp)
               M_TEXT_COPY, M_TEXT_ALL, // testo dell'anteprima: copia la selezione, seleziona tutto (preview.cpp)
+              M_PROFILE, M_PROFILE_NEW, // tendina dei profili: un profilo (la voce i è PF.v[i]), "Crea profilo…" (profiles.cpp)
               // Comandi senza voce di menu: legano i loro tasti in kShortcuts ai tooltip
               M_BACK, M_FWD, M_UP, M_EDIT_PATH, M_SIDEBAR, M_FILTER_CLEAR, M_GOTO_NEWTAB, M_GOTO_ENTER,
               M_PANE_KEYS,   // Tab: la tastiera tra la lista e l'anteprima di una cartella (preview.cpp)
+              M_PROFILE_MENU, // Ctrl+Shift+P: la tendina dei profili (profiles.cpp)
               M_PREVIEW_SWAP, // Alt+Shift+P: l'anteprima da destra in basso e viceversa
               M_FONT_STEP, M_FONT_RESET, // Ctrl+/−, Ctrl+0: dimensione del testo (scritti in onKey; l'id serve ai tooltip)
               M_COLUMN,      // menu delle colonne: M_COLUMN + COL_* mostra o nasconde quella colonna (columns.cpp)
@@ -41,7 +43,11 @@ static const wchar_t kThisPc[] = L"::{20D04FE0-3AEA-1069-A2D8-08002B30309D}";
 // spunta (la scelta attuale). dim: elemento nascosto. keep: voce a spunta, il clic la cambia e il
 // menu resta aperto (si sceglie più di un valore: il filtro di una colonna)
 struct MenuItem { const wchar_t* label; const wchar_t* keys; int id; bool enabled; int icon = 0; bool dim = false; bool keep = false; };
-enum { MENU_LIST, MENU_SIDE, MENU_TAB, MENU_CRUMB, MENU_DROP, MENU_VIEW, MENU_PREVIEW_POS, MENU_HEADER, MENU_FILTER, MENU_GROUP, MENU_TEXT }; // TEXT: il testo dell'anteprima; HEADER: le colonne, dall'intestazione; FILTER: il filtro di una colonna (target); GROUP: "Raggruppa per…"; POS: la posizione dell'anteprima, da non confondere con PopupMenu::preview (un menu aperto nell'anteprima)
+// TEXT: il testo dell'anteprima; HEADER: le colonne, dall'intestazione; FILTER: il filtro di una
+// colonna (target); GROUP: "Raggruppa per…"; POS: la posizione dell'anteprima, da non confondere con
+// PopupMenu::preview (un menu aperto nell'anteprima); PROFILE: la tendina dei profili (profiles.cpp)
+enum { MENU_LIST, MENU_SIDE, MENU_TAB, MENU_CRUMB, MENU_DROP, MENU_VIEW, MENU_PREVIEW_POS, MENU_HEADER, MENU_FILTER, MENU_GROUP, MENU_TEXT,
+       MENU_PROFILE };
 
 // Valore di una colonna nel filtro (columns.cpp, colBucket): la chiave e, per un'estensione di
 // Tipo, l'estensione in minuscolo
@@ -443,6 +449,7 @@ struct App {
     int sortC[COL_COUNT] = {}, sortN = 0;
     float btnW, capW, navW, tabStripX, tabStripW; // barra del titolo e riga del percorso
     float navMenuW = 0;                           // ˅ della posizione dell'anteprima, accanto a ◨
+    float profW = 0, profNameW = 0;               // pulsante dei profili, dopo ⚙, e il nome che mostra (0: niente nome)
     float fltX = 0, fltW = 0, fltClearW = 0;      // campo del filtro, a sinistra nella barra di stato
     float fltWant = 0;                            // larghezza voluta del filtro (layout); fltW è quella che ci sta
     bool fltClearHover = false;
@@ -454,6 +461,10 @@ struct App {
     bool startDeferred = false; // avvio senza cartella: la prima aspetta di sapere se ci sono schede da riaprire
     std::wstring startDefault; // …e se non ce ne sono si va qui (la cartella utente)
     DWORD restartPid = 0;      // avviata da un aggiornamento: le schede sono in riavvio-<pid>.txt
+    // Profili (profiles.cpp)
+    std::wstring profile;      // profilo in uso: aperto o salvato da questa finestra ("" nessuno)
+    std::wstring startProfile; // --profilo=<nome>: la finestra si apre con quel profilo
+    bool profileNewWindow = false; // profili_apertura=finestra: un profilo si apre in una finestra nuova
     bool restartOnExit = false; // aggiornamento: uscendo, [z]f si riapre con l'exe nuovo
     bool restartActive = false; // …ed era la finestra in primo piano: quella nuova lo sarà
     WINDOWPLACEMENT restartPlace = {};
@@ -590,6 +601,17 @@ static void closeIfIdle();                        // fileops.cpp: chiusura riman
 static bool shellMenuBusy();                      // shell.cpp: un menu completo della shell, o un suo comando, in corso
 static void gpuLost(HRESULT why);                 // hybrid.cpp: Present dice che il device non c'è più
 static void undoLoaded(const std::vector<std::wstring>& lines); // fileops.cpp: annulla.txt letto all'avvio
+static void profilesLoaded(const std::vector<std::wstring>& lines); // profiles.cpp: profili.txt letto
+static bool profileFind(const std::vector<std::wstring>& lines, const std::wstring& name, // profiles.cpp: un
+                        std::vector<std::wstring>& tabs, std::vector<std::wstring>& prev); // profilo, su un thread
+// profiles.cpp, la tendina dei profili: apertura, clic su una voce, mouse, tasti, caratteri, disegno
+// di una voce (restituisce dove finisce l'etichetta; < 0 se ha disegnato tutta la riga)
+static void profMenuOpen(bool fromKeyboard);
+static void profMenuExec(int i);
+static void profMenuMove(int x, int y);
+static bool profMenuKey(WPARAM vk);
+static void profMenuChar(wchar_t c);
+static float profMenuItem(int i, float y, float k, float textEnd);
 static void undoCounts(int& undo, int& redo);     // fileops.cpp: lunghezza della cronologia (F12)
 static void shellOpenStart(const std::wstring& path); // shell.cpp
 static uint64_t zipJobStart(int kind, std::vector<uint32_t> items); // zipout.cpp: estrae le voci (ZJ_OPEN, ZJ_COPY, ZJ_DRAG)

@@ -20,6 +20,64 @@ aveva portato **Questo PC** nella barra laterale, **connetti e disconnetti unit�
 0000); la 0.19 la **vista a griglia** e **annulla e ripeti**. Le prove delle sezioni 000 e 00
 restano da fare. Se qualcosa non va, la 0.20 è in `build\z-f-0.20.exe`.
 
+## 000000000000000000000000000000000000000000000000000000000000000000000000000. Profili: prompt 013 (z-f-dev, novembre 2026)
+
+Compilata senza avvisi con MSVC e con zig il 30/11. Provate da Claude il 30/11 senza schermo
+(Zyruel lontano), in z-f-dev con un `profili.txt` scritto a mano in `%APPDATA%\z-f-dev`:
+- [x] `--profilo=prova a` (il nome senza maiuscole) apre il profilo "Prova A" sulla sua scheda
+      attiva (la seconda, `attiva=1`): titolo della finestra `C:\Windows\Web`.
+- [x] Un profilo che non c'è, e un `profili.txt` rovinato (byte a caso, `profilo` senza `=`):
+      la finestra si apre nella cartella utente, senza errori nel registro.
+- [x] `scheda=|` apre Questo PC; blocchi senza nome, senza schede o con righe sconosciute
+      saltati; `impostazioni.txt` non cambia aprendo una finestra con un profilo.
+- [x] Dopo la tendina: l'avvio con `--profilo=` funziona ancora, registro pulito.
+- [x] Dopo le correzioni del controllo: un profilo salvato a mano come `Prova A\` si apre con
+      `--profilo=Prova A`; con "Èlite" ed "èlite" nel file resta solo il primo, e `--profilo=ÈLITE`
+      lo apre.
+
+Da provare a schermo, in z-f-dev con `prove\dev.bat`, anche a 175%:
+- [ ] Barra del titolo: dopo ⚙ il pulsante dei profili (icona e ˅, senza nome); tooltip "Profili"
+      con "Aprire un profilo" e la scorciatoia Ctrl+Shift+P. Le schede partono dopo il pulsante.
+- [ ] Clic sul pulsante: la tendina sotto, con solo "Crea profilo…"; il pulsante resta evidenziato.
+      Clic su "Crea profilo…": diventa una casella "Nome del profilo"; scrivere "Lavoro", Invio:
+      avviso "Profilo Lavoro salvato", il pulsante mostra "Lavoro". Esc nella casella torna alla
+      voce e il menu resta; Invio a casella vuota non fa niente; Ctrl+V incolla nella casella.
+- [ ] Con tre schede (una con una voce selezionata) e l'anteprima aperta in basso: salvare
+      "Lavoro"; poi chiudere due schede, spostare l'anteprima a destra e chiuderla; aprire
+      "Lavoro" dalla tendina: tornano le tre schede nello stesso ordine, la scheda attiva e la voce
+      selezionata, l'anteprima aperta in basso con la sua altezza. Le schede inattive si leggono
+      solo quando le si apre.
+- [ ] Un secondo profilo "Foto" con altre cartelle: aprire uno e l'altro, le schede non si
+      mescolano; la spunta nella tendina segue il profilo in uso.
+- [ ] Sulla voce sotto il mouse i glifi salva ed elimina; salva aggiorna il profilo ("Profilo
+      Lavoro aggiornato"). Elimina: il primo clic diventa rosso con "Elimina?", il secondo
+      elimina ("Profilo Foto eliminato"); un doppio clic non elimina; uscendo dalla voce o con Esc
+      la conferma si annulla. Se era il profilo in uso il pulsante torna senza nome.
+- [ ] Ctrl+Shift+P: la tendina con la prima voce attiva; frecce, Invio apre, Canc due volte
+      elimina, Esc chiude. Con "Elimina?" attivo, Invio e Spazio tolgono solo la conferma (il
+      profilo non si apre). La manina sopra i glifi; il tooltip del pulsante ha "Sulla voce".
+- [ ] In una cartella di prova con un file selezionato: Canc tenuto premuto su un profilo mostra
+      solo "Elimina?"; la seconda pressione, tenuta a lungo, elimina il profilo e il file della
+      lista **non** va nel Cestino.
+- [ ] Aperta con Ctrl+Shift+P col mouse fermo sul glifo salva della prima voce: un clic senza
+      muovere il mouse salva (non apre).
+- [ ] Con una ventina di profili a 175%, in una finestra bassa: la tendina scorre (rotellina,
+      frecce) e "Crea profilo…" si raggiunge.
+- [ ] `--profilo=` con un nome che non c'è: la cartella utente e l'avviso "Profilo … non trovato",
+      che resta. Con `--profilo=lavoro` il pulsante dice "Lavoro", com'è salvato.
+- [ ] Il profilo in uso eliminato in un'altra finestra: aprendo qui la tendina, il pulsante perde il
+      nome e le schede restano.
+- [ ] Finestra stretta (420 px) con un nome lungo: il nome si accorcia o sparisce, le schede e "+"
+      non finiscono sotto i pulsanti di sistema.
+- [ ] Opzioni → Finestra → "Un profilo si apre": "In una finestra nuova"; scegliere un profilo
+      apre un'altra finestra con le sue schede e l'anteprima; quella di prima non cambia. Doppio
+      clic su ‹ › del selettore: cambia una volta sola.
+- [ ] Con "Schede riaperte all'avvio": chiudere la finestra principale con un profilo in uso e
+      riaprirla: il pulsante mostra ancora il nome.
+- [ ] Due finestre: salvare un profilo nella prima, aprire la tendina nella seconda: c'è.
+- [ ] Un nome lungo (più di 160 px): troncato con "…" sul pulsante, intero nel tooltip.
+- [ ] Registro pulito dopo le prove.
+
 ## 00000000000000000000000000000000000000000000000000000000000000000000000000. File tra i preferiti: prompt 012 (z-f-dev, novembre 2026)
 
 Compilata senza avvisi con MSVC e con zig il 30/11. Provate da Claude il 30/11 senza schermo

@@ -149,6 +149,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
         else if (!wcscmp(argv[i], L"--prova-avvio")) startupProbe = true; // prove\avvio.bat
         else if (!wcsncmp(argv[i], L"--riavvio=", 10)) A.restartPid = (DWORD)wcstoul(argv[i] + 10, nullptr, 10);
         else if (!wcscmp(argv[i], L"--principale")) principal = true; // la finestra principale che si riapre
+        else if (!wcsncmp(argv[i], L"--profilo=", 10)) A.startProfile = argv[i] + 10; // profiles.cpp, profileOpen
         else if (!wcsncmp(argv[i], L"--finestra=", 11)) { // sinistra,alto,destra,basso,stato,primo piano
             long v[6];
             wchar_t* p = argv[i] + 11;
@@ -190,9 +191,10 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
     if (g_gpuPref != GPU_WARP && g_gpuPref != GPU_HYBRID) hwTh = CreateThread(nullptr, 0, hwThread, nullptr, 0, nullptr);
 
     // Senza cartella si va nella cartella utente; la finestra principale (o una che si riapre dopo un
-    // aggiornamento) prima guarda se ci sono schede da riaprire: lo dice il thread veloce
-    // dell'avvio appena ha letto le impostazioni (WM_APP_START), meno di un millisecondo dopo
-    bool deferStart = start.empty() && (A.mainInstance || A.restartPid);
+    // aggiornamento, o una aperta con un profilo) prima guarda se ci sono schede da riaprire: lo dice
+    // il thread veloce dell'avvio appena ha letto le impostazioni (WM_APP_START), meno di un
+    // millisecondo dopo
+    bool deferStart = start.empty() && (A.mainInstance || A.restartPid || !A.startProfile.empty());
     if (start.empty()) {
         wchar_t buf[MAX_PATH];
         DWORD n = GetEnvironmentVariableW(L"USERPROFILE", buf, MAX_PATH);

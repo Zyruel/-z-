@@ -472,6 +472,14 @@ static bool tipBuild() {
             tipRow(L"", L"Clic per scegliere: a destra o in basso");
             tipRow(L"Scorciatoia", shortcutFor(M_PREVIEW_SWAP));
             break;
+        case CH_PROFILE: // il nome intero: sul pulsante può essere troncato
+            T.title = L"Profili";
+            if (!A.profile.empty()) tipRow(L"In uso", A.profile);
+            tipRow(L"", L"Le schede e l'anteprima di questa finestra, salvate con un nome");
+            tipRow(L"Aprire un profilo", A.profileNewWindow ? L"in una finestra nuova" : L"al posto delle schede");
+            tipRow(L"Sulla voce", L"salva (aggiorna) \x00B7 elimina (due clic, o Canc due volte)"); // i glifi non hanno un tooltip loro: sono in un menu
+            tipRow(L"Scorciatoia", shortcutsOf(M_PROFILE_MENU));
+            break;
         default: return false;
         }
         break;

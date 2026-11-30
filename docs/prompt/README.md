@@ -6,7 +6,7 @@
 
 | Prompt | Stato | Dopo | In parallelo con |
 | --- | --- | --- | --- |
-| [013](013-profili.md) Profili: le schede aperte salvate con un nome | pronto | 012 | — |
+| [013](013-profili.md) Profili: le schede aperte salvate con un nome | in corso | 012 | — |
 
 Il prossimo passo si sceglie con Zyruel da `docs/idee.md` e diventa un prompt qui.
 

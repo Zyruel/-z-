@@ -123,7 +123,9 @@ Due cartelle una accanto all'altra (o una sotto l'altra), fino a quattro.
 
 Oggi ogni finestra è un processo con il suo device Direct3D: circa 75 MB di memoria privata a
 finestra, quasi tutti del driver della GPU (`ARCHITETTURA.md`, misure della memoria). Zyruel
-preferisce lavorare con tutto in una finestra e con una gestione dei profili (prompt 013).
+preferisce lavorare con tutto in una finestra e con una gestione dei profili: i profili ci sono
+dal prompt 013 (le schede di una finestra; sezione qui sotto), e con un processo solo potrebbero
+tenere tutte le finestre.
 
 - **Cosa servirebbe:** lo stesso device per tutte le finestre, ognuna con la sua swapchain. Un
   processo con un device per finestra risparmierebbe poco, se la memoria del driver è per device:
@@ -133,6 +135,26 @@ preferisce lavorare con tutto in una finestra e con una gestione dei profili (pr
 - **Frena:** un crash chiuderebbe tutte le finestre (si attenua riaprendole con le schede,
   `tabsSerialize`), e con `thread_local` un thread di lavoro che legge `A` troverebbe una copia
   vuota senza che nessuno se ne accorga. Ristrutturazione grande.
+
+### Profili: le strade non prese (30/11/2026, prompt 013)
+
+Scelte di Zyruel il 30/11 (DESIGN §7, "Profili"): un profilo tiene le schede di una finestra
+(cartelle, ordine, voce selezionata) e l'anteprima (aperta, posizione, misure); un'opzione dice
+se aprirlo sostituisce le schede (predefinito) o apre una finestra nuova; una tendina nella barra
+del titolo dopo ⚙, con i profili, i glifi salva ed elimina al passaggio e "Crea profilo…" in
+fondo. Motivo (Zyruel): più lavori, si passa dall'uno all'altro con un clic. Non scelti:
+- **Le schede di tutte le finestre:** ogni finestra è un processo, servirebbe chiederle a ognuna
+  con un messaggio e ricreare più finestre all'apertura. Con un processo solo (sezione sopra)
+  tornerebbe semplice.
+- **Aggiungere le schede del profilo a quelle aperte:** niente si perde, ma le schede si
+  accumulano.
+- **Salvare e scegliere dal menu delle schede, o da "Vai a", o da un gruppo della barra
+  laterale:** il menu è nascosto sotto il tasto destro; "Vai a" va bene da tastiera ma non mostra
+  l'elenco; la barra laterale occupa spazio. Si potrebbe aggiungere "Vai a" in un secondo tempo.
+- **Pulsante dopo il + delle schede, o solo un'icona:** il primo si sposta con le schede, il
+  secondo non dice quale profilo è aperto.
+- **Dell'anteprima solo aperta/chiusa e posizione, o solo la posizione:** Zyruel vuole anche le
+  misure, così il profilo riporta la finestra com'era.
 
 ## Anteprima
 

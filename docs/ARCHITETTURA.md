@@ -97,6 +97,7 @@ condivise sono in `app.h`.
 | `zipout.cpp` | dallo zip verso fuori: aprire, copiare e trascinare con i file estratti su un thread in `%TEMP%\z-f` |
 | `listmouse.cpp` | lista col mouse: selezione col rettangolo, colonne ridimensionabili (trascinamento, adattamento al contenuto), bordi dei pannelli |
 | `menu.cpp` | menu contestuale nostro (lista, voci della barra laterale, schede, rilascio col tasto destro, vista) |
+| `profiles.cpp` | profili: schede e anteprima di una finestra salvate con un nome (`profili.txt`), apertura al posto delle schede o in una finestra nuova, tendina nella barra del titolo |
 | `hybrid.cpp` | WARP all'avvio, poi passaggio alla GPU |
 | `input.cpp` | tastiera, mouse, messaggi della finestra |
 | `main.cpp` | avvio, istanza unica e ciclo dei messaggi |
@@ -489,10 +490,31 @@ condivise sono in `app.h`.
   scheda attiva, le altre restano in attesa come quelle aperte in background. Avviando [z]f su
   una cartella, le schede riaperte vanno prima e quella cartella resta attiva (senza doppioni).
   Solo la finestra principale: quelle aperte con "Nuova finestra" non si riaprono, e quelle
-  aperte con un'opzione `--` non salvano niente.
+  aperte con un'opzione `--` non salvano niente. Con un profilo in uso la prima riga è
+  `profilo=<nome>`, e il nome torna sul pulsante dei profili.
+- **Profili** (`profiles.cpp`, prompt 013): le righe di `tabsSerialize` più quelle dell'anteprima
+  di `impostazioni.txt` (`anteprima`, `anteprima_posizione`, `anteprima_larghezza`,
+  `anteprima_altezza`), salvate con un nome in `profili.txt` (un blocco per profilo che comincia con
+  `profilo=<nome>`; un blocco senza nome, senza schede o con un nome già visto si salta). Il file lo
+  legge il thread veloce dell'avvio (un file in più, piccolo o assente) e un thread a ogni apertura
+  della tendina (`profilesRefresh`), perché ogni finestra è un processo e un'altra può averlo
+  cambiato: la rilettura tiene `g_writeLock` e lascia la memoria com'è se un salvataggio di
+  questa finestra è ancora in coda, e un contatore di scritture scarta quella partita prima di una
+  scrittura. Si scrive intero con `saveDataAsync`.
+  - **Al posto delle schede** (`tabsReplace`): le schede del profilo entrano in attesa in fondo,
+    la sua scheda attiva diventa quella della finestra con `tabActivate` (che rimette la vecchia
+    nel suo guscio), poi le vecchie si chiudono con `tabClose`: nessuna lettura in più, nessuno
+    stato da rifare a mano. Prima l'anteprima (`profilePreview`: `settingsApply` sulle righe del
+    profilo, poi `previewPlace` e `previewToggle`, che sanno cosa liberare e ridisporre).
+  - **In una finestra nuova:** `--profilo=<nome>`; il thread veloce del processo nuovo cerca il
+    profilo (`profileFind`) e lo consegna come le schede da riaprire, con le righe dell'anteprima
+    in fondo a quelle di `impostazioni.txt` (valgono loro, senza riscrivere il file). Un nome che
+    non c'è: la cartella utente e un avviso.
 
 **Perché così.** La barra delle schede è sempre visibile: se comparisse alla seconda scheda, il
-contenuto salterebbe in basso proprio mentre si clicca.
+contenuto salterebbe in basso proprio mentre si clicca. I profili sono le schede di una finestra,
+non di tutte: ogni finestra è un processo, e raccoglierle tutte vorrebbe un messaggio a ognuna
+(scelta di Zyruel; l'idea di un processo solo è in `idee.md`).
 
 ## Icone
 
@@ -1779,9 +1801,12 @@ sul thread; con il server spento l'errore arriva dopo 2 s, sempre sul thread.
 **Come funziona** (`settings.cpp`).
 
 - **I file**, in `%APPDATA%\z-f`: `impostazioni.txt`, `preferiti.txt`, `recenti.txt`, `viste.txt`,
-  e solo con le loro opzioni `annulla.txt` e `schede.txt`; `riavvio-<pid>.txt` per un istante
+  `profili.txt` (quando c'è un profilo), e solo con le loro opzioni `annulla.txt` e `schede.txt`; `riavvio-<pid>.txt` per un istante
   durante un aggiornamento. Si scrivono solo con `saveDataAsync`, su un thread, con un file
-  temporaneo poi rinominato: un file non resta mai a metà.
+  temporaneo poi rinominato: un file non resta mai a metà. Il temporaneo ha il PID nel nome (due
+  finestre che salvano insieme `profili.txt` non si contendono lo stesso), e la rinomina si
+  riprova fino a `SAVE_TRIES` volte se un'altra finestra sta leggendo il file proprio allora
+  (`readDataLines` apre anche con `FILE_SHARE_DELETE`).
 - **Le impostazioni** di `impostazioni.txt`, modificabili anche a mano: `dimensione`, `carattere`,
   `barra_laterale`, `barra_laterale_larghezza`, `barra_tempi`, `tema` (`sistema`, `scuro` o
   `chiaro`), `animazioni`, `preferiti_aperti`,
@@ -1790,12 +1815,13 @@ sul thread; con il server spento l'errore arriva dopo 2 s, sempre sul thread.
   `colonna_destinazione`), `estensioni`, `anteprima`,
   `anteprima_larghezza`, `anteprima_posizione` (`destra` o `basso`), `anteprima_altezza`,
   `anteprima_vista`, `carattere_anteprima`, `anteprima_formattata`, `annulla_dopo_riavvio`, `menu_completo`,
-  `dimensione_cartelle`, `dialoghi`, `riapri_schede`, `finestre_separate`, `aggiornamenti`,
+  `dimensione_cartelle`, `dialoghi`, `riapri_schede`, `finestre_separate`, `profili_apertura`
+  (`schede` o `finestra`), `aggiornamenti`,
   `aggiornamenti_beta`, `aggiornamenti_ultimo` (e, solo in lettura, `griglia_dimensione` delle
   versioni fino alla 1.0.0-beta.5). Il pannello delle opzioni (`options.cpp`) le
   cambia con effetto immediato, per sezioni: Aspetto (tema, dimensione e carattere del testo,
   animazioni), Finestra (barra laterale, anteprima, sua posizione, suo carattere e anteprima
-  formattata), Integrazione
+  formattata, "Un profilo si apre"), Integrazione
   con Windows ("[z]f al posto di Explorer", "Menu completo di Windows col tasto destro", "Dialoghi
   Apri e Salva nella cartella di [z]f"…), File ("Dimensione delle cartelle nella colonna"…), Avvio
   e aggiornamenti, l'elenco delle scorciatoie con ricerca e, per ultima, Diagnostica (barra dei
@@ -1812,7 +1838,7 @@ sul thread; con il server spento l'errore arriva dopo 2 s, sempre sul thread.
   scorciatoie, così i risultati sono in cima senza calcolare dove cade la loro sezione.
   Misurato: frame con il pannello aperto 0,07–0,08 ms (barra dei tempi, z-f-dev, 2560×1440 a
   100%), anche con tutte le scorciatoie in vista.
-- **Lettura all'avvio:** impostazioni, preferiti, viste, recenti, annulla e schede li legge
+- **Lettura all'avvio:** impostazioni, preferiti, viste, recenti, annulla, schede e profili li legge
   `sideFastThread`, e il primo frame lo aspetta al massimo 100 ms.
 - **Mai sovrascritti prima della lettura:** nessuno di questi file si scrive prima che sia stato
   letto (`A.sideFastDone`), e quando arriva si unisce a ciò che è cambiato intanto:
@@ -1823,7 +1849,8 @@ sul thread; con il server spento l'errore arriva dopo 2 s, sempre sul thread.
     primo avvio (`favAdopt`);
   - viste: le griglie scelte prima restano, come le più recenti (`viewsLoaded`);
   - annulla: le operazioni fatte prima restano le più recenti (`undoLoaded`);
-  - recenti: si sommano (`recentLoaded`).
+  - recenti: si sommano (`recentLoaded`);
+  - profili: nessun salvataggio prima della lettura (`PF.loaded`).
 
   Dopo l'unione si salva una volta. Un avvio normale non scrive niente.
 

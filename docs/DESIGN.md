@@ -196,7 +196,7 @@ uno esistente basta con una piccola estensione.
 ### Composizione della finestra
 
 ```
-[⚙] [scheda][scheda][+]  ·····trascina·····              [–][□][×]    barra del titolo (C_TABBAR)
+[⚙] [▤ Lavoro ˅] [scheda][scheda][+]  ·····trascina·····    [–][□][×]    barra del titolo (C_TABBAR)
 [▯][←][→][↑]  Questo PC › Disco locale (C:) › Users          [☆][˅][◨]    riga del percorso (C_BAR)
 Preferiti ˅  │ Nome ↑              Data       Dimensione │ foto.jpg         intestazione (C_HEADER)
   Desktop    │ …                                         │                  lista (C_BG) │ anteprima (C_BG)
@@ -480,14 +480,47 @@ doppione.
   - clic sullo spazio vuoto sotto le righe, senza trascinare: toglie la selezione (il cursore
     resta), come Explorer.
 - **Barra del titolo** (sempre visibile): a sinistra ⚙ (`IC_SETTINGS`), che apre direttamente le
-  opzioni, senza menu (tooltip "Opzioni · Ctrl+,"); poi le schede e "+"; a destra i pulsanti
+  opzioni, senza menu (tooltip "Opzioni · Ctrl+,"); poi il pulsante dei profili (sotto), le schede e "+"; a destra i pulsanti
   di sistema, larghi `CAPTION_W` (46), con la chiusura in rosso Windows (#C42B1C) al passaggio del mouse.
-  - tasto destro su ⚙ e "+": niente menu; sulle schede il loro (nuova scheda, nuova finestra,
+  - tasto destro su ⚙, sul pulsante dei profili e su "+": niente menu; sulle schede il loro (nuova scheda, nuova finestra,
     chiudi); sullo spazio vuoto quello di sistema;
   - lo spazio vuoto trascina la finestra (doppio clic: ingrandisci; tasto destro: menu di sistema); ne resta sempre almeno `DRAG_MIN`;
   - il bordo superiore ridimensiona; su Windows 11 il pulsante ingrandisci mostra gli snap layout;
   - scheda attiva in `C_BAR` con barra `C_ACCENT` in alto; schede inattive in `C_TABBAR`, separate da un trattino `C_LINE`;
   - la × compare solo sulla scheda attiva o sotto il mouse.
+- **Profili** (pulsante dopo ⚙ · Ctrl+Shift+P, `profiles.cpp`): le schede di una finestra
+  (cartelle, ordine, voce selezionata, scheda attiva) e la sua anteprima (aperta, posizione,
+  larghezza e altezza) salvate con un nome, per passare da un lavoro all'altro con un clic (scelte
+  di Zyruel del 30/11/2026; le strade non prese in `idee.md`).
+  - il pulsante: icona `IC_PROFILE` in `C_TEXT`, il nome del profilo in uso (aperto o salvato da
+    questa finestra, com'è salvato; troncato a `PROFILE_NAME_MAX`, intero nel tooltip) e ˅ in
+    `C_DIM`; senza profilo solo icona e ˅. In una finestra stretta il nome si accorcia per lasciare
+    una scheda, "+" e `DRAG_MIN`, fino a sparire. Un profilo in uso eliminato da un'altra finestra
+    (o a mano) lascia il pulsante alla rilettura; le schede restano (scelta di Zyruel). Fondo dei
+    pulsanti sotto il mouse, e anche a tendina aperta (come ˅ accanto a ◨). Tasto destro: niente
+    menu, come su ⚙. Il tooltip dice anche cosa fanno i glifi della tendina ("Sulla voce");
+  - la tendina è un menu (larga almeno `PROFILE_MENU_W`, sotto il pulsante): i profili, con la
+    spunta su quello in uso, poi "Crea profilo…", senza separatore perché con molti profili il
+    menu scorre. Sulla voce attiva, a destra,
+    due glifi quadrati alti una riga, `C_DIM_SEL` (`C_TEXT` con il fondo `C_HOVER_STRONG` e la
+    manina sotto il mouse, come il cestino dei preferiti; scelta di Zyruel): **salva** (`IC_SAVE`)
+    aggiorna il profilo con le schede e l'anteprima di adesso
+    ("Profilo Lavoro aggiornato"); **elimina** (`IC_DELETE`) con la conferma sul posto del cestino
+    dei preferiti: il primo clic lo fa `C_ERR` con "Elimina?" al posto di salva, il secondo elimina
+    ("Profilo Lavoro eliminato"); un doppio clic conta come un clic; uscendo dalla voce, con un
+    tasto o con Esc la conferma si annulla. Da tastiera Canc due volte (due pressioni: Canc
+    tenuto premuto non conferma); Invio e Spazio con la
+    conferma attiva la tolgono e basta (scelta di Zyruel: aprirebbero il profilo a chi voleva
+    confermare);
+  - **"Crea profilo…"** diventa nella tendina stessa una casella di testo ("Nome del profilo"):
+    Invio salva ("Profilo Lavoro salvato"; un nome che c'è già, anche con altre maiuscole,
+    aggiorna quel profilo), Esc torna alla voce e il menu resta, ↑ ↓ tornano alle voci;
+  - **aprire un profilo** (clic, Invio): opzione "Un profilo si apre" (Finestra): "Al posto delle
+    schede" (predefinito) chiude le schede della finestra e mette quelle del profilo, in attesa
+    come le schede aperte in background, con la sua anteprima; "In una finestra nuova" apre
+    un'altra finestra con il profilo. Nessun avviso: il cambio si vede;
+  - i profili stanno in `profili.txt`, modificabile a mano; si rileggono a ogni apertura della
+    tendina, così un profilo salvato in un'altra finestra c'è.
 - **Versione e aggiornamento** (`update.cpp`): nel piede delle opzioni, a sinistra, la versione
   ("[z]f 1.0.0-beta.5") in `C_DIM`, seguita da un'icona di stato larga quanto il font di icone.
   La versione è un collegamento alla sua Release su GitHub (novità e download): sotto il mouse il
@@ -508,10 +541,11 @@ doppione.
 - **Pulsanti a icona** (⚙, ▯, ← → ↑, ☆, ◨, pulsanti di sistema): quadrati o larghi `NAV_W` righe,
   icona centrata, hover come le voci. Disattivati in `C_FAINT` (← senza cronologia). Uno stato
   attivo si mostra col colore dell'icona (☆ piena in `C_ACCENT` se la cartella è tra i preferiti).
-  Il doppio clic ripete il comando solo su ← → ↑ (due passi); su ⚙ ▯ ☆ ˅ ◨ conta come un clic.
+  Il doppio clic ripete il comando solo su ← → ↑ (due passi); su ⚙ ▯ ☆ ˅ ◨ e sul pulsante dei
+  profili conta come un clic.
   Nel pannello delle opzioni il secondo clic conta come un clic, tranne sulla versione e
-  sull'icona dell'aggiornamento (aprirebbero la pagina due volte) e su ‹ › della posizione
-  dell'anteprima (con due valori, la riporterebbe dov'era). Se il primo clic le chiude (fuori, ×,
+  sull'icona dell'aggiornamento (aprirebbero la pagina due volte) e su ‹ › dei selettori a due
+  valori, posizione dell'anteprima e "Un profilo si apre" (riporterebbero il valore di prima). Se il primo clic le chiude (fuori, ×,
   Apri cartella), il secondo non va a ciò che c'è sotto; chiuse da tastiera (Esc, Ctrl+,) un
   doppio clic subito dopo vale com'è.
 - **Icone:** dal font di icone di Windows (Segoe Fluent Icons, Segoe MDL2 Assets su Windows 10),
@@ -1024,7 +1058,7 @@ doppione.
     Anteprima, Posizione dell'anteprima) la dice nel tooltip: l'etichetta come titolo e la riga
     "Scorciatoia" (per la dimensione del testo anche "Predefinita", Ctrl+0), come in §8;
   - sezioni: Aspetto (tema: Come Windows, Scuro, Chiaro; dimensione del testo, carattere, animazioni), Finestra (barra laterale,
-    anteprima, sua posizione, carattere dell'anteprima, "Anteprima formattata"), Integrazione con Windows ("[z]f al posto
+    anteprima, sua posizione, carattere dell'anteprima, "Anteprima formattata", "Un profilo si apre"), Integrazione con Windows ("[z]f al posto
     di Explorer", "Una finestra per ogni cartella aperta da fuori", menu completo, dialoghi), File
     ("Annullamento anche dopo il riavvio", dimensione delle cartelle, "Estensioni dei file nei
     nomi"), Avvio e aggiornamenti
@@ -1132,6 +1166,7 @@ doppione.
 | trascina nel testo dell'anteprima | seleziona i caratteri (oltre il bordo alto o basso il testo scorre; nel Markdown letto, oltre il bordo sinistro o destro di una tabella più larga del pannello, la tabella scorre di lato); doppio clic la parola, triplo clic la riga (nel Markdown letto il paragrafo), Shift+clic allunga la selezione; il clic dà la tastiera all'anteprima |
 | trascina il bordo della barra laterale o dell'anteprima | larghezza del pannello (altezza dell'anteprima in basso); doppio clic: predefinita |
 | clic su ˅ accanto a ◨ | posizione dell'anteprima: a destra o in basso |
+| clic sul pulsante dei profili (dopo ⚙) | la tendina dei profili: apri, salva, elimina, "Crea profilo…" |
 | trascina un preferito | lo sposta tra gli altri preferiti (solo l'ordine); Esc annulla |
 | cestino a destra di un preferito | primo clic: "Togli?"; secondo clic: lo toglie dai preferiti |
 | trascina col tasto destro | al rilascio, un menu chiede cosa fare |

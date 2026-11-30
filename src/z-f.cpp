@@ -35,6 +35,7 @@
 #include "thumbs.cpp" // vista a griglia: miniature, vista per cartella
 #include "fileops.cpp" // operazioni sui file con l'esito di ogni elemento, annulla e ripeti
 #include "menu.cpp"   // menu contestuale nostro
+#include "profiles.cpp" // profili: schede e anteprima di una finestra salvate con un nome
 #include "options.cpp" // pannello delle opzioni, scorciatoie, versione
 #include "goto.cpp"   // "Vai a": ricerca fuzzy su cartelle recenti, preferiti, sottocartelle
 #include "drag.cpp"   // trascinamento dei file, da e verso [z]f
