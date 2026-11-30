@@ -60,6 +60,21 @@ struct ColFilter {
 // sue voci nella vista (da first, n: 0 se è chiuso), quelle che passano i filtri (total), e dove
 // comincia lungo l'asse dello scorrimento, in coordinate del contenuto (at, groupsPlace in app.cpp)
 struct Group { ColValue v; int first = 0, n = 0, total = 0; bool closed = false; float at = 0; };
+// Voce della barra laterale (preferito, unità o percorso di rete). Unità e percorsi di rete stanno
+// insieme in A.drives, sotto Questo PC: le unità hanno drive, i percorsi di rete place.
+struct SideItem {
+    std::wstring label, path;
+    std::wstring fs;              // file system dell'unità (NTFS, exFAT, ...)
+    std::wstring unc;             // unità o percorso di rete: \\server\condivisione
+    bool drive = false;
+    bool place = false;           // percorso di rete di Windows (netPlacesRead): path è dove porta
+    DWORD offErr = 0;             // di rete e non raggiungibile: l'errore dell'ultima lettura (sideOff)
+    // Quando si è saputo offErr (nowMs): una lettura delle voci lente partita prima di una navigazione
+    // non lo cambia più (sideOffSet, offCopy)
+    double offAt = 0;
+    UINT driveType = 0;
+    uint64_t total = 0, free = 0;
+};
 struct PopupMenu {
     bool open = false, background = false, pressed = false;
     float x = 0, y = 0, w = 0, h = 0, ih = 0, sepH = 0, pad = 0, vpad = 0;
@@ -68,6 +83,9 @@ struct PopupMenu {
     int kind = 0;        // MENU_LIST, MENU_SIDE, MENU_TAB
     double openedAt = 0; // per la dissolvenza d'apertura
     int target = -1;     // voce della barra laterale o scheda a cui si riferisce
+    // MENU_SIDE: la voce stessa, ritrovata per percorso e tipo quando si esegue (sideFind): una
+    // rilettura della barra a menu aperto (un'unità collegata, un'altra disconnessa) sposta gli indici
+    SideItem side;
     bool preview = false; // della lista dell'anteprima (voci, sfondo, vista): si esegue nel suo PaneScope
     std::wstring forPath;  // …e di questa sua cartella: se intanto è cambiata, non si esegue
     std::vector<MenuItem> items;
@@ -109,19 +127,6 @@ struct TabState {
     std::wstring pendingPath; // "" = Questo PC
     std::wstring pendingSelect; // voce da selezionare all'arrivo
     int pendingHistory = 0;
-};
-
-// Voce della barra laterale (preferito, unità o percorso di rete). Unità e percorsi di rete stanno
-// insieme in A.drives, sotto Questo PC: le unità hanno drive, i percorsi di rete place.
-struct SideItem {
-    std::wstring label, path;
-    std::wstring fs;              // file system dell'unità (NTFS, exFAT, ...)
-    std::wstring unc;             // unità o percorso di rete: \\server\condivisione
-    bool drive = false;
-    bool place = false;           // percorso di rete di Windows (netPlacesRead): path è dove porta
-    DWORD offErr = 0;             // di rete e non raggiungibile: l'errore dell'ultima lettura (sideOff)
-    UINT driveType = 0;
-    uint64_t total = 0, free = 0;
 };
 
 // Evidenziazione al passaggio del mouse che sfuma: entra la voce nuova, esce la precedente

@@ -1086,8 +1086,15 @@ tolto 2.842 voci su 10.266 in 0,6 ms, con il lock tenuto al massimo 0,17 ms per 
   non risponde, credenziali rifiutate): una cartella sparita o un accesso negato non dicono niente
   della condivisione. Un preferito su un'unità trovata non raggiungibile nello stesso giro non
   aspetta di nuovo la rete. Lo scrive anche ogni navigazione e ogni rilettura (`onListing` →
-  `sideNetResult`): fallita con `netBlocked`, segna le voci che contengono la cartella; riuscita,
-  le rimette a posto; se una voce visibile ora lo mostra, l'avviso non serve (`listErrNotice`).
+  `sideNetResult`): fallita con `netBlocked`, segna le voci che contengono la cartella e i preferiti
+  lì dentro; riuscita, rimette a posto le voci che la contengono e i preferiti sulla stessa unità o
+  condivisione (`sameShare`, solo testo con `volumeOf`); un altro errore non cambia niente. L'avviso
+  non serve (`listErrNotice`) se una voce che contiene la cartella, con la sezione aperta e la riga
+  tutta nella parte scorsa della barra (`sideRowShown`), spiega l'errore: mostra ora proprio questo
+  errore di rete, o è su una lettera che non c'è. Ogni stato ha l'ora in cui lo si è saputo
+  (`SideItem::offAt`, `sideOffSet`): una lettura delle voci lente partita prima di una navigazione
+  non lo cambia più (`offCopy`), perché una chiamata partita a server spento può tornare con
+  l'errore 20–45 s dopo, quando il server è già tornato.
   67 (`ERROR_BAD_NET_NAME`) è anche una condivisione scritta male su un server acceso: resta in
   `netDown` (la voce prende il glifo), ma avviso e tooltip dicono "condivisione non trovata". `sideOff` (solo memoria, a ogni frame)
   aggiunge i preferiti su una voce non raggiungibile o su una lettera che non c'è
@@ -1107,9 +1114,29 @@ tolto 2.842 voci su 10.266 in 0,6 ms, con il lock tenuto al massimo 0,17 ms per 
   dell'unità (`SideItem::unc`, con la lettera) o del percorso (`volumeOf`). Per una lettera prima
   si ricollega la lettera; se Windows la dà per già assegnata, la sola condivisione (da verificare
   su un'unità vera). `WNetRestoreSingleConnectionW`, che Explorer usa, non ha una pagina nella
-  documentazione: non si usa. Riuscito: `sideLoad` e si apre la voce. "Elimina percorso di rete"
+  documentazione: non si usa. Riuscito: `sideNetResult(…, 0)` toglie subito il glifo, `sideLoad`
+  rilegge spazio e voci, e la voce si apre solo se si è ancora nella scheda e nella cartella del
+  clic (`hereNow` alla partenza, `stillAt` all'esito, in `tabs.cpp`: le usano anche gli zip in uno
+  zip), altrimenti un avviso. Senza animazioni l'anello non ha il giro minimo: nessun frame lo
+  toglierebbe allo scadere. "Elimina percorso di rete"
   manda nel Cestino la sua cartella in Network Shortcuts (`netPlacesDir`) con `recyclePaths`, quindi
-  si annulla con Ctrl+Z; alla fine del lavoro `onFileJob` rilegge la barra.
+  si annulla con Ctrl+Z; alla fine del lavoro `onFileJob` rilegge la barra, e così dopo Ctrl+Z e
+  Ctrl+Y di un elemento in Network Shortcuts. Senza Cestino la shell lo elimina per sempre (dopo la
+  sua conferma, `FOF_WANTNUKEWARNING`): `runRecycle` non ha niente da annullare e l'avviso lo dice.
+- **Menu e tooltip delle voci:** il "togli" di una voce (etichetta, comando, se si può ora) è in
+  `sideRemove`, per i due menu, il tooltip del glifo e il menu di un'unità nella lista di Questo
+  PC; "Disconnetti" e "Connetti unità di rete…"
+  sono spente con `g_netBusy`, come "Ricollega…" (`netStart` le rifiuterebbe senza dirlo). Il menu
+  ricorda la voce (`PopupMenu::side`) e all'esecuzione la ritrova per percorso e tipo (`sideFind`,
+  `sideSame`): una rilettura a menu aperto (`WM_DEVICECHANGE`, la fine di un'operazione di rete)
+  sposta gli indici, e "Disconnetti" andrebbe all'unità che ha preso il posto. Il glifo di un
+  preferito si cerca dove è disegnato in quell'istante (`favTrashIn`: quanto è entrato il cestino),
+  anche durante la dissolvenza.
+- **Niente "inserire un disco":** i due thread della barra (`sideThread`, `sideSlowThread`) hanno
+  `SEM_FAILCRITICALERRORS` per tutto il thread (`sideNoDiskBox`), non solo per lo spazio: anche il
+  nome dalla shell e l'occhiata ai preferiti su un'unità ottica o un lettore di schede vuoto
+  potrebbero mostrare la finestra di sistema (documentazione Microsoft, `SetErrorMode`; non provato:
+  sul PC di prova non ci sono unità ottiche).
 - **Quando si rilegge:** quando si collega o scollega un'unità e quando si torna su [z]f (al
   massimo ogni `SIDE_RELOAD`, 5 s). Un'unità ottica si rilegge solo all'avvio e a
   `WM_DEVICECHANGE` (disco inserito o tolto).
@@ -1437,8 +1464,9 @@ lettore nostro, senza dipendenze e senza zipfldr della shell.
   trascinamento è quello di `dragObjectFor`. Oltre `LOADING_AFTER` la barra di stato dice
   "Estrazione dall'archivio…", rinnovato ogni `NOTICE_RENEW` finché dura.
 - **Uno zip dentro uno zip** si apre in [z]f solo se è l'ultima richiesta di apertura e l'utente è
-  ancora nella scheda e nella cartella da cui l'ha chiesto (salvate nel `ZipJob`; la scheda con
-  `TabState::id`, che non cambia chiudendone un'altra) e non ne sta
+  ancora nella scheda e nella cartella da cui l'ha chiesto (salvate nel `ZipJob` con `hereNow` e
+  controllate con `stillAt`; la scheda con `TabState::id`, che non cambia chiudendone un'altra) e
+  non ne sta
   caricando un'altra; la copia estratta resta in `%TEMP%\z-f` e il doppio clic successivo estrae di
   nuovo. Un file invece si apre sempre: ogni doppio clic è una richiesta, come fuori dagli zip, e
   la cartella in cui si è non conta per un programma esterno.

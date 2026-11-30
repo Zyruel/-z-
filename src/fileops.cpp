@@ -884,6 +884,11 @@ static void onFileJob(FileJob* j) {
         UH.busy = false;
         A.undoMs = j->ms;
         invertNotice(j);
+        // Un percorso di rete di Windows tornato dal Cestino (o rimandato con Ripeti): la barra
+        // laterale lo mostra (o lo toglie) subito, non al prossimo ritorno su [z]f
+        if (std::wstring np = netPlacesDir(); !np.empty())
+            for (const UndoItem& it : j->op.items)
+                if ((!it.a.empty() && insidePath(it.a, np)) || (!it.b.empty() && insidePath(it.b, np))) { sideLoad(); break; }
         // Il cursore sull'elemento tornato nella cartella aperta
         for (const UndoItem& it : j->op.items) {
             if (it.kind == IK_RECYCLED || it.kind == IK_RMDIR || !A.cur || !samePath(parentPath(it.b), A.cur->path)) continue;
@@ -915,8 +920,10 @@ static void onFileJob(FileJob* j) {
             else if (j->asked > 0) transferNotice(fx, ok, j->aborted, notify, j->done, (size_t)j->asked, j->destName);
         } else if (std::wstring np = netPlacesDir(); j->done > 0 && j->src.size() == 1 && !np.empty() && insidePath(j->src[0], np)) {
             // Un percorso di rete di Windows (dal menu della barra laterale): la sua voce sparisce
-            // alla rilettura, e non c'è una lista aperta che mostri dov'è andato
-            notice(L"Percorso di rete nel Cestino", true);
+            // alla rilettura, e non c'è una lista aperta che mostri dov'è andato. Senza Cestino la
+            // shell l'ha eliminato per sempre, dopo la sua conferma: niente da annullare, e l'avviso
+            // lo dice (scelta di Zyruel, DESIGN §7)
+            notice(j->op.items.empty() ? L"Percorso di rete eliminato definitivamente" : L"Percorso di rete nel Cestino", true);
             sideLoad();
         }
         undoPush(std::move(j->op));

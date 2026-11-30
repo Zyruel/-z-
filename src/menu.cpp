@@ -63,30 +63,29 @@ static void menuOpenSide(float cx, float cy, int i) {
     m.target = i;
     const SideItem* it = sideItem(i);
     if (!it) return;
+    m.side = *it;
     menuAdd(L"Apri", M_SIDE_OPEN);
     menuAdd(L"Apri in nuova scheda", M_NEWTAB);
     menuSep();
     std::wstring remote, local;
     if (sideOff(*it) && sideNetTarget(*it, remote, local)) menuAdd(L"Ricollega\x2026", M_NET_RECONNECT, !g_netBusy);
     if (it->path.empty()) { // Questo PC
-        menuAdd(L"Connetti unità di rete\x2026", M_NET_CONNECT);
+        menuAdd(L"Connetti unità di rete\x2026", M_NET_CONNECT, !g_netBusy);
         menuAdd(L"Aggiungi percorso di rete\x2026", M_NET_PLACE); // le parole di Windows, come la voce sopra
         menuAdd(L"Proprietà", M_SIDE_PROPS);
-    } else if (it->place) {
-        menuAdd(L"Elimina percorso di rete", M_NET_PLACE_DEL);
-        menuAdd(L"Proprietà", M_SIDE_PROPS);
-    } else if (!it->drive) {
-        menuAdd(L"Sposta su", M_SIDE_UP, i > 0);
-        menuAdd(L"Sposta giù", M_SIDE_DOWN, i + 1 < (int)A.favs.size());
-        menuAdd(L"Togli dai preferiti", M_SIDE_REMOVE);
     } else {
-        if (it->driveType == DRIVE_REMOTE) menuAdd(L"Disconnetti", M_NET_DISCONNECT);
-        menuAdd(L"Proprietà", M_SIDE_PROPS);
+        bool fav = !it->drive && !it->place;
+        if (fav) {
+            menuAdd(L"Sposta su", M_SIDE_UP, i > 0);
+            menuAdd(L"Sposta giù", M_SIDE_DOWN, i + 1 < (int)A.favs.size());
+        }
+        SideRemove r = sideRemove(*it);
+        if (r.label) menuAdd(r.label, r.id, r.on);
+        if (!fav) menuAdd(L"Proprietà", M_SIDE_PROPS);
     }
     menuPlace(cx, cy, false, t0);
 }
-// Clic sul glifo di una voce non raggiungibile (sideOffAt): ricollegarla o toglierla, sotto il glifo.
-// "Togli" è quello della voce: dai preferiti, la connessione dell'unità, il percorso di rete di Windows.
+// Clic sul glifo di una voce non raggiungibile (sideOffAt): ricollegarla o toglierla, sotto il glifo
 static void menuOpenSideOff(int i) {
     double t0 = nowMs();
     const SideItem* it = sideItem(i);
@@ -95,13 +94,13 @@ static void menuOpenSideOff(int i) {
     m.items.clear();
     m.kind = MENU_SIDE;
     m.target = i;
+    m.side = *it;
     std::wstring remote, local;
     if (sideNetTarget(*it, remote, local)) menuAdd(L"Ricollega\x2026", M_NET_RECONNECT, !g_netBusy); // non per una lettera che non c'è
-    if (it->place) menuAdd(L"Elimina percorso di rete", M_NET_PLACE_DEL);
-    else if (it->drive) menuAdd(L"Disconnetti", M_NET_DISCONNECT);
-    else menuAdd(L"Togli dai preferiti", M_SIDE_REMOVE);
+    SideRemove r = sideRemove(*it);
+    if (r.label) menuAdd(r.label, r.id, r.on);
     float rowY = sideItemY(i);
-    menuPlace(sideOffX(i, i < (int)A.favs.size() ? 1.0f : 0.0f), rowY + A.sideItemH, false, t0);
+    menuPlace(sideOffX(i), rowY + A.sideItemH, false, t0);
     // Sotto non ci sta: sopra la riga, non sopra il glifo. Il secondo clic di un doppio clic cadrebbe
     // nel menu e al rilascio eseguirebbe la voce lì sotto ("Disconnetti", che Ctrl+Z non annulla)
     if (m.y < rowY + A.sideItemH) m.y = std::max(px(ui::GAP_XS), floorf(rowY - m.h));
@@ -355,9 +354,12 @@ static void menuOpen(float cx, float cy, POINT screenPt, bool background, bool f
             menuAdd(L"Rinomina", M_RENAME, single && !zip);
             menuAdd(L"Sposta nel Cestino", M_DELETE, !zip);
             menuSep();
-        } else if (single && A.cur->e[sel[0]].size == DRIVE_REMOTE) { // per le unità size è il tipo
-            menuAdd(L"Disconnetti", M_NET_DISCONNECT);
-            menuSep();
+        } else if (single) { // un'unità: il "togli" della sua voce nella barra ("Disconnetti" se è di rete)
+            SideItem u;
+            u.drive = true;
+            u.driveType = (UINT)A.cur->e[sel[0]].size; // per le unità size è il tipo
+            SideRemove r = sideRemove(u);
+            if (r.label) { menuAdd(r.label, r.id, r.on); menuSep(); }
         }
     } else if (!drives) {
         menuAdd(L"Incolla", M_PASTE, !zip && clipHasFiles());
@@ -375,7 +377,7 @@ static void menuOpen(float cx, float cy, POINT screenPt, bool background, bool f
         menuAdd(L"Aggiorna", M_REFRESH);
         menuAddView();
         menuSep();
-        menuAdd(L"Connetti unità di rete\x2026", M_NET_CONNECT);
+        menuAdd(L"Connetti unità di rete\x2026", M_NET_CONNECT, !g_netBusy);
         menuAdd(L"Aggiungi percorso di rete\x2026", M_NET_PLACE);
         menuSep();
     }
@@ -630,8 +632,12 @@ static void menuExec(int i) {
     c.pt = m.screenPt;
     c.target = m.target;
     c.kind = m.kind;
+    // La barra laterale può essere stata riletta a menu aperto: la voce si ritrova per percorso e
+    // tipo, non per indice, così "Disconnetti" non va all'unità che ha preso il suo posto
+    if (c.kind == MENU_SIDE) c.target = sideFind(m.side);
     std::wstring itemPath = (c.kind == MENU_CRUMB && i < (int)m.paths.size()) ? m.paths[i] : L"";
     menuClose();
+    if (c.kind == MENU_SIDE && c.target < 0) { notice(L"La voce non è più nella barra laterale", false); return; }
     if (c.kind == MENU_CRUMB) { if (!itemPath.empty()) navigate(itemPath, 1, L""); return; }
     if (c.kind == MENU_DROP) { g_dropChoice = id; return; } // lo esegue chi ha aperto il menu (drag.cpp)
     if (m.preview) { // dell'anteprima: nel suo PaneScope, se mostra ancora quella cartella

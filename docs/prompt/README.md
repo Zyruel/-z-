@@ -6,7 +6,6 @@
 
 | Prompt | Stato | Dopo | In parallelo con |
 | --- | --- | --- | --- |
-| [009 · Barra laterale e voci di rete: piccole correzioni](009-rete-piccole-correzioni.md) | pronto | — | — |
 | [010 · Misure mancanti e tema all'avvio](010-misure-tema.md) | pronto | — | — |
 
 Il prossimo passo si sceglie con Zyruel da `docs/idee.md` e diventa un prompt qui.

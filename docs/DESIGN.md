@@ -459,9 +459,8 @@ doppione.
     dà "Estratto e copiato: foto.jpg" / "Estratti e copiati 3 elementi"; un errore dice cosa e perché
     ("Impossibile estrarre a.txt: è danneggiato (e altri 2)"). Il trascinamento parte quando i file
     ci sono, col tasto ancora premuto, ed è sempre una copia. Uno zip dentro uno zip si apre nella
-    lista solo se è l'ultima apertura chiesta e l'utente è ancora nella scheda e nella cartella da
-    cui l'ha chiesto (l'esito di un lavoro non lo porta mai via da dove è andato nel frattempo); un
-    file si apre comunque;
+    lista solo se è l'ultima apertura chiesta e si è ancora dove la si è chiesta ("Avvisi": l'esito
+    di un lavoro non porta via); un file si apre comunque;
   - un file cifrato o compresso in un modo che [z]f non conosce si lascia a Windows: avviso
     informativo ("a.txt è cifrato: si apre in Esplora file") ed Esplora file selezionato sulla voce.
 - **Rettangolo di selezione** (`listmouse.cpp`):
@@ -838,25 +837,40 @@ doppione.
     colonna delle frecce dei titoli il glifo "unità scollegata" (`IC_OFFLINE`, DisconnectDrive) in
     `C_ERR`, al posto dello spazio libero e della barra d'uso. In un preferito sotto il mouse il
     cestino entra nella colonna e spinge il glifo alla sua sinistra, a `GAP_M`, con la stessa
-    dissolvenza: si vedono tutti e due (scelta di Zyruel). Il tooltip della voce ha in testa "Stato"
+    dissolvenza: si vedono tutti e due (scelta di Zyruel); il clic va al glifo o al cestino dove si
+    vedono in quell'istante, anche durante la dissolvenza. Il tooltip della voce ha in testa "Stato"
     col motivo ("scollegato: il server non risponde", "non raggiungibile: il server non accetta le
     credenziali", "non raggiungibile: condivisione non trovata", "scollegato: l'unità Q: non c'è")
     e in fondo "Clic: riprova". Aprendo la voce (o una cartella lì dentro) senza riuscirci, nessun
-    avviso: lo dice la voce; l'avviso resta se la voce non si vede (barra nascosta, sezione chiusa)
-    o se l'errore riguarda solo quella cartella. Se la rete cade con una cartella lì dentro aperta,
-    la rilettura che non riesce lascia la lista com'è (la cartella non è sparita) e lo dice la voce;
-    F5 riprova;
+    avviso: lo dice la voce; l'avviso resta se la voce non si vede (barra nascosta, sezione chiusa,
+    riga fuori dalla parte scorsa della barra) o se l'errore riguarda solo quella cartella
+    ("Percorso non trovato" su G: si dice anche se G: ha il glifo; non su una lettera che non c'è,
+    dove ogni errore viene da lì). Una cartella che si apre toglie il glifo dalle voci che la
+    contengono e dai preferiti sulla stessa unità o condivisione. Se la rete cade con una cartella lì
+    dentro aperta, la rilettura che non riesce lascia la lista com'è (la cartella non è sparita) e
+    lo dice la voce; F5 riprova;
   - **il glifo si clicca** (scelta di Zyruel): cursore a manina e, sotto il mouse, il fondo
     `C_HOVER_STRONG` del cestino; tooltip "Ricollega o togli" con lo stato e "Clic: scegli". Il clic
     apre sotto il glifo (se sotto non ci sta, sopra la riga: mai sul glifo, dove cadrebbe il
     secondo clic di un doppio clic) un menu: "Ricollega…" (non per una lettera che non c'è) e il
-    "togli" della voce: "Togli dai preferiti", "Disconnetti" (unità di rete), "Elimina percorso di
-    rete" (nel Cestino, si annulla con Ctrl+Z; avviso "Percorso di rete nel Cestino"). "Ricollega…" è anche
-    nel menu col tasto destro della voce. Mentre ricollega, al posto del glifo l'anello di
-    `drawSpinner` (almeno un giro); se Windows chiede le credenziali è la sua finestra; riuscito, si
-    apre la voce; fallito, l'avviso con il motivo e la condivisione (è un'azione chiesta: si dice
-    anche se la voce mostra già il glifo); annullato nella finestra di Windows, niente. Il doppio
-    clic sul glifo conta come un clic;
+    "togli" della voce, lo stesso del menu col tasto destro e del titolo del tooltip quando non c'è
+    niente da ricollegare (`sideRemove`): "Togli dai preferiti", "Disconnetti" (unità di rete),
+    "Elimina percorso di rete" (nel Cestino, si annulla con Ctrl+Z; avviso "Percorso di rete nel
+    Cestino"; se il Cestino non c'è, la shell chiede se eliminarlo per sempre e l'avviso è
+    "Percorso di rete eliminato definitivamente": scelta di Zyruel, la parola dice da sola che Ctrl+Z
+    non lo rimette). Ctrl+Z e Ctrl+Y di un percorso di rete aggiornano subito la barra. "Ricollega…"
+    è anche nel menu col tasto destro della voce. Mentre un'operazione di rete è in corso
+    (ricollega, connetti, disconnetti) "Ricollega…", "Connetti unità di rete…" e "Disconnetti" sono
+    spente. Mentre ricollega, al posto del glifo l'anello di `drawSpinner` (almeno un giro; senza
+    animazioni, solo finché lavora); se Windows chiede le credenziali è la sua finestra; riuscito, il
+    glifo sparisce subito e la voce si apre se la scheda è ancora nella cartella in cui era al clic,
+    altrimenti si resta lì e l'avviso dice "Unità G: ricollegata" o "Condivisione
+    `\\server\condivisione` ricollegata" ("Avvisi": l'esito di un lavoro non porta via; scelta di
+    Zyruel); fallito, l'avviso con il motivo e la condivisione (è un'azione chiesta: si dice anche se
+    la voce mostra già il glifo); annullato nella finestra di Windows, niente. Il doppio clic sul
+    glifo conta come un clic. Un menu della barra agisce sulla voce per cui si è aperto anche se
+    intanto la barra è stata riletta (una lettera in più sposta le altre); se la voce non c'è più,
+    l'avviso "La voce non è più nella barra laterale";
   - **percorsi di rete** di Windows (una condivisione senza lettera, da "Aggiungi un percorso di
     rete"): dopo le unità, sotto Questo PC, come in Explorer. Icona di cartella (quella di
     Explorer, e niente rete per chiederla), il nome dato in Windows, spazio libero e barra d'uso
@@ -902,6 +916,10 @@ doppione.
 - **Avvisi** (`notice`): una riga a sinistra nella barra di stato.
   - informazione in `C_ACCENT` per 2,5 s, errore in `C_ERR` per 4 s;
   - ogni azione che non ha un effetto visibile immediato dà un avviso ("Percorso copiato", "Aggiunta ai preferiti");
+  - **l'esito di un lavoro non porta via da dove si è andati nel frattempo:** un lavoro il cui esito
+    apre una cartella (uno zip dentro uno zip estratto, una voce di rete ricollegata) la apre solo se
+    si è ancora nella scheda e nella cartella da cui lo si è chiesto (`hereNow`, `stillAt`);
+    altrimenti si resta dove si è;
   - **annulla e ripeti** danno sempre un avviso, perché possono agire in un'altra cartella: cosa
     e dove ("Annullato lo spostamento: 3 elementi di nuovo in Download", "Annullata la copia di
     a.txt: nel Cestino", "Ripetuta la rinomina: di nuovo foto.jpg"). Se qualcosa non si è potuto

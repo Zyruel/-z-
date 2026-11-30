@@ -139,6 +139,8 @@ Come si compila e si prova, passo per passo: `/prova` (skill in `.claude/skills/
   - le voci di una lista, la principale e (nel suo `PaneScope`) l'anteprima di una cartella:
     `drawListItems`, `layoutItems` (`ListPane`, `paneSwap` in `app.h`);
   - le schede da salvare o riaprire: `tabsSerialize`, `tabsRestore` (`tabs.cpp`);
+  - l'esito di un lavoro che apre una cartella: `hereNow` alla partenza, `stillAt` all'esito
+    (`tabs.cpp`; DESIGN §7, "Avvisi");
   - l'aggiornamento (`update.cpp`): `updCheck`, `updAction`, `drawUpdateIcon`, e il riavvio di
     tutte le finestre (`updRestartAll`, `restartLaunch`);
   - il pannello delle opzioni;

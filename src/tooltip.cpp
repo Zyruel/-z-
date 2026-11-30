@@ -374,8 +374,8 @@ static bool tipBuild() {
         const SideItem* it = sideItem(T.index);
         if (!it || !sideOff(*it)) return false;
         std::wstring remote, local;
-        bool link = sideNetTarget(*it, remote, local);
-        T.title = link ? L"Ricollega o togli" : it->place ? L"Elimina percorso di rete" : it->drive ? L"Disconnetti" : L"Togli dai preferiti";
+        const wchar_t* rl = sideRemove(*it).label;
+        T.title = sideNetTarget(*it, remote, local) ? L"Ricollega o togli" : rl ? rl : L"";
         offlineRows(T.rows, *it);
         tipRow(L"", L"Clic: scegli");
         break;

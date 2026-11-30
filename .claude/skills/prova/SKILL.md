@@ -199,6 +199,14 @@ può (con il controllo dello schermo); altrimenti gli si chiede uno screenshot. 
   dice la sua scala, e una x stimata da lì sbaglia di qualche pixel (prompt 007: un doppio clic su
   "10" è caduto sullo spazio prima). Lo zoom serve a guardare, poi il punto si prende sullo
   screenshot.
+- **Ciò che si sposta sotto il mouse:** lo strumento muove il mouse e clicca dopo più dei ~100 ms
+  di una dissolvenza. Il glifo rosso di un preferito, sotto il mouse, scivola a sinistra del
+  cestino: col solo strumento lo si clicca dove sta dopo l'hover (`mouse_move`, attesa, clic); un
+  clic durante la dissolvenza si prova mandando movimento e clic insieme alla finestra, come fa
+  `rotella.py` con la rotellina (prompt 009: il clic dello strumento armava il cestino).
+- **Un avviso che non si vede:** sta tra il filtro e i contatori, e con la finestra di prova
+  stretta e l'anteprima larga non ha spazio (prompt 009): si chiude l'anteprima (Alt+P) o si
+  allarga la finestra prima di guardarlo.
 - Attenzione a dove si clicca nella barra del titolo di [z]f: a destra ci sono riduci,
   ingrandisci e chiudi.
 - Non usare `open_application` per un programma di confronto già aperto, perché ne apre una

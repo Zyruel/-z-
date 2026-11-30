@@ -302,10 +302,45 @@ percorso di rete: "Ricollega…" ed "Elimina percorso di rete". Da provare:
       sparisce; annullando, nessun avviso e il glifo resta;
 - [ ] "Ricollega…" su un'unità di rete con la lettera e il server riacceso: la lettera torna (se
       Windows rifiuta la lettera, la sola condivisione: la lettera poi funziona?);
-- [ ] "Elimina percorso di rete" su un percorso di prova (non su uno vero): sparisce dalla barra con
-      l'avviso, e Ctrl+Z lo rimette (alla rilettura della barra, tornando su [z]f);
+- [x] "Elimina percorso di rete" su un percorso di prova (non su uno vero): sparisce dalla barra con
+      l'avviso, e Ctrl+Z lo rimette (dal prompt 009 subito, senza tornare su [z]f);
 - [ ] doppio clic sul glifo: il menu resta aperto;
 - [ ] "Disconnetti" dal glifo di un'unità di rete scollegata: la lettera sparisce.
+
+Correzioni del prompt 009 (30/11). Compilate senza avvisi con MSVC e zig 0.17.1. Provate da Claude
+a schermo in z-f-dev (monitor a 175%), con preferiti finti (`\\192.0.2.1\prova`, `Q:\prova`,
+`\\127.0.0.1\nonesiste`) e due percorsi di rete di prova verso cartelle locali, tolti alla fine.
+"Ricollega…" riuscito e la rilettura durante un menu aperto con una copia strumentata
+(ricollegamento finto di 4 s, rilettura della barra ritardata di 4 s), non rimasta nel codice:
+- clic sul glifo di un preferito durante la dissolvenza del cestino (movimento e clic mandati
+  insieme alla finestra): si apre il menu del glifo, non "Togli?";
+- menu col tasto destro di preferito, percorso di rete, Questo PC e unità: le voci di prima; menu
+  e tooltip del glifo di un percorso di rete senza condivisione: "Elimina percorso di rete";
+- "Elimina percorso di rete", Ctrl+Y e Ctrl+Z: la voce sparisce e torna subito, con gli avvisi;
+- preferiti fuori dalla parte scorsa della barra (finestra bassa): Ctrl+L verso `Q:\prova` dà
+  "Percorso non trovato"; con la voce visibile, il clic su `Q:\prova` resta senza avviso;
+- un menu aperto su un percorso di rete mentre la barra si rilegge dopo Ctrl+Z (le voci si
+  spostano di una riga): "Apri in nuova scheda" apre la voce del menu, non quella arrivata al suo
+  posto;
+- "Ricollega…" e poi un'altra cartella prima dell'esito: la scheda resta lì, il glifo sparisce e
+  c'è l'avviso "Condivisione `\\192.0.2.1\prova` ricollegata"; senza cambiare cartella il glifo
+  sparisce e la voce si apre (sul server finto la lettura poi fallisce: il glifo torna, senza
+  avviso);
+- con le animazioni spente, "Ricollega…" che fallisce subito (`\\127.0.0.1\nonesiste`, 67 in 2 ms):
+  torna subito il glifo, con l'avviso, senza anello fermo;
+- durante "Ricollega…" il menu di Questo PC ha "Connetti unità di rete…" spenta.
+
+Da provare:
+- [ ] "Disconnetti" spenta durante un'altra operazione di rete, su un'unità di rete vera;
+- [ ] un server che torna mentre la barra rilegge le voci lente: aperta una cartella lì, il glifo
+      non torna a fine giro;
+- [ ] aperta una cartella su una condivisione, il glifo sparisce anche dai preferiti sulla stessa
+      condivisione (G:\foto aprendo G:);
+- [ ] un preferito su un'unità ottica o un lettore di schede vuoto: nessuna finestra "Nessun
+      disco" (sul PC di prova non ce ne sono);
+- [ ] "Elimina percorso di rete" con il Cestino disattivato su C:: la shell chiede l'eliminazione
+      definitiva, poi l'avviso "Percorso di rete eliminato definitivamente" (non provato: andrebbero
+      cambiate le impostazioni del Cestino).
 
 ## 00000000000000000000000000000000000000000000000000000000000. Tema chiaro, scuro e come Windows (z-f-dev, novembre 2026)
 

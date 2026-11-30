@@ -210,6 +210,17 @@ ricavate dalle cartelle recenti, con lo spazio libero. Windows non tiene un elen
   andati". Non scelta da Zyruel il 30/11 (`da-sistemare.md`, n. 41): si apre solo se la scheda è
   ferma dov'era.
 
+### Percorso di rete eliminato per sempre: gli avvisi non scelti (novembre 2026, prompt 009)
+
+Senza Cestino la shell elimina per sempre la cartella di "Elimina percorso di rete" (dopo la sua
+conferma). Zyruel il 30/11 ha scelto l'avviso "Percorso di rete eliminato definitivamente", perché
+la parola dice da sola che Ctrl+Z non lo rimette (DESIGN §7). Non scelti:
+
+- **"Percorso di rete eliminato":** più corto, come gli altri avvisi, ma che non si annulla lo si
+  scopre solo con Ctrl+Z ("Niente da annullare").
+- **Nessun avviso:** la finestra della shell ha già chiesto l'eliminazione definitiva e la voce
+  sparisce dalla barra; ma sarebbe l'unica azione della barra senza un esito scritto.
+
 ## Modo di lavorare
 
 Le opzioni non scelte delle decisioni in `decisioni.md`.

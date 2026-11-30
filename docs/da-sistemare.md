@@ -11,6 +11,37 @@ quel codice, o tutti insieme in un momento tranquillo. Quando una voce è fatta 
   lungo quanto il menu resta aperto (7,3 s nella prova), tempo dell'utente. C'era già prima del
   prompt 008. Proposta: un contatore in `WM_ENTERMENULOOP`, guardato come `g_shellCalls`.
 
+- [ ] **Percorsi di rete verso una sottocartella o un percorso con lettera** (`sidebar.cpp`,
+  `sideSlowThread`; `crumbs.cpp`, `crumbsBuild`; visti il 30/11 nelle prove del prompt 009 con un
+  percorso di rete di prova verso una cartella su C:, c'erano già). `volumeRead` chiede
+  `GetVolumeInformationW` sul percorso intero, che vuole la radice del volume: su `C:\…\cartella`
+  dà 144 (`ERROR_DIR_NOT_ROOT`, provato) e la voce ha il glifo "non raggiungibile (codice 144)"
+  anche se si apre; su `\\server\condivisione\cartella` è da verificare (la documentazione
+  Microsoft chiede la radice, non provato su una condivisione vera). E il primo segmento del
+  percorso di ogni cartella su C: prende il nome di quel percorso di rete ("Questo PC › zz-prova ›
+  Users"): `crumbsBuild` prende l'ultima voce di `A.drives` con la stessa lettera, senza guardare
+  se è un'unità. Proposta: lo spazio dalla radice (`volumeOf(path)` più la barra) e in
+  `crumbsBuild` solo le voci `drive`.
+
+- [ ] **Il glifo di un preferito scivola via da sotto il mouse** (DESIGN §7, scelta di Zyruel: il
+  cestino entra e spinge il glifo a sinistra). Arrivando sul glifo dalla lista, in circa 100 ms il
+  glifo si sposta di una colonna e sotto il puntatore entra il cestino: un clic poco dopo arma il
+  cestino ("Togli?") invece di aprire il menu del glifo. È ciò che si era visto il 29/11 (n. 27
+  della revisione, che correggeva solo il clic durante la dissolvenza: fatta nel prompt 009).
+  Domanda per Zyruel: va bene così (la conferma sul posto non toglie niente da sola) o il glifo
+  resta fermo nella colonna e il cestino entra alla sua sinistra?
+
+- [ ] **Due strumenti di prova fatti a mano nel prompt 009** (`prove\`): uno script che manda
+  movimento e clic insieme alla finestra di un PID in un punto dello screenshot (come
+  `rotella.py`), per i clic durante una dissolvenza; e uno che crea e toglie i dati di prova della
+  rete (percorsi di rete di prova verso cartelle locali in Network Shortcuts, preferiti finti in
+  `%APPDATA%\z-f-dev`), fatti a mano due volte. Proposta: `prove\clic.py` e `prove\rete-prova.ps1`.
+
+- [ ] **Un "messaggio lento 0x0020" (WM_SETCURSOR) di 27,8 ms all'avvio** (z-f-dev, 30/11, prove
+  del prompt 009): il mouse era sopra la finestra mentre compariva. Il gestore fa solo test di
+  posizione in memoria; al riavvio nello stesso punto non si è ripetuto. Forse il primo
+  caricamento del cursore di Windows: da guardare se torna.
+
 - [ ] **Atlante delle miniature con lista e anteprima in Icone a misure diverse** (`thumbs.cpp`).
   I posti sono grandi quanto il riquadro più grande in uso (calano solo quando quello scende alla
   metà o meno): a 175% l'anteprima in Icone grandi ha riquadri di 448 px, quindi nell'atlante
@@ -30,34 +61,8 @@ Trovati da `/code-review` e `/controllo cambiati` sul ramo `dev` (commit a1450b5
 codice da chi li ha trovati, non a schermo se non è scritto; "n." è il numero nel resoconto della
 revisione. Le righe sono quelle dopo le correzioni dei punti 1–9. Il 30/11 le voci rimaste sono
 divise per gruppo nei prompt 008 (anteprima, Markdown, tastiera, con "Alt da solo": fatto il
-30/11, le prove a schermo in `prove\da-verificare.md`), 009 (barra laterale e rete) e 010 (misure
-e tema), in `prompt/`.
-
-### Barra laterale e voci di rete
-
-- [ ] **`sideNetResult` e la voce fuori vista** (`src/sidebar.cpp:691`, n. 19). Conta come visibile
-  una voce fuori dalla parte scorsa della barra, e guarda lo stato già noto della voce, non
-  l'errore di questa lettura: con G: ancora col glifo, un "percorso non trovato" su G: non dà
-  nessun avviso.
-- [ ] **Una lettura riuscita non rimette a posto i preferiti lì dentro** (`src/sidebar.cpp:686`,
-  n. 20): G:\foto resta col glifo dopo aver aperto G:.
-- [ ] **Un giro lento partito prima può rimettere il glifo** dopo una navigazione riuscita
-  (`src/sidebar.cpp:324`, `:341`, n. 21). Probabile.
-- [ ] **Dopo "Ricollega…" riuscito il glifo torna per un momento**, finché la cartella non è letta
-  (`src/sidebar.cpp:1004`, n. 22): chiamare `sideNetResult(open, 0)` prima di `navigate`.
-- [ ] **Ctrl+Z di "Elimina percorso di rete" non rilegge la barra laterale**
-  (`src/fileops.cpp:916`, n. 23): lo fa solo per `J_RECYCLE`.
-- [ ] **"Disconnetti" resta attiva con un'altra operazione di rete in corso** (`src/menu.cpp:83`,
-  `:101`, n. 24) e non fa niente, senza avviso; "Ricollega…" invece è spenta con `g_netBusy`.
-- [ ] **L'anello di "Ricollega…" con `animazioni=0`** resta fermo fino al prossimo ridisegno
-  (`src/sidebar.cpp:1004`, n. 25); `src/update.cpp:606` lo evita con `A.animations &&`.
-- [ ] **`GetFileAttributesW` sui preferiti senza `SEM_FAILCRITICALERRORS`**
-  (`src/sidebar.cpp:269`, n. 26): su un'unità ottica vuota potrebbe comparire la finestra di
-  sistema "Nessun disco". Dubbio.
-- [ ] **Clic sul glifo durante la dissolvenza del cestino** (`src/sidebar.cpp:713`, `sideOffAt`,
-  n. 27): nei circa 100 ms in cui il cestino entra, `sideOffAt` usa la posizione a cestino già
-  entrato e il clic arma il cestino. Visto a schermo il 29/11 in z-f-dev: un clic sul glifo col
-  mouse che arrivava da fuori ha chiesto "Togli?".
+30/11, le prove a schermo in `prove\da-verificare.md`), 009 (barra laterale e rete: fatto il
+30/11, compresa la n. 42 decisa da Zyruel) e 010 (misure e tema), in `prompt/`.
 
 ### Misure
 
@@ -67,26 +72,3 @@ e tema), in `prompt/`.
 - [ ] **Tema scelto a mano dopo `ShowWindow`** (n. 30): arriva con `impostazioni.txt` dopo
   `ShowWindow`; con `tema=scuro` e Windows in chiaro, fondo GDI e cornice sono chiari fino al primo
   frame. Dubbio, da provare a schermo.
-
-### Pulizia
-
-- [ ] **Il "togli" di una voce si decide in tre posti** (n. 37): i due menu (`menuOpenSide`,
-  `menuOpenSideOff` in `src/menu.cpp`) e il titolo del tooltip ("Elimina percorso di rete",
-  "Disconnetti", "Togli dai preferiti").
-
-### C'erano già prima del ramo
-
-- [ ] **Il menu della barra laterale ritrova la voce per indice** (n. 39): con una rilettura della
-  barra a menu aperto, "Elimina percorso di rete" o "Ricollega…" possono andare a un'altra voce.
-  Dubbio.
-
-### Domande di comportamento
-
-- [ ] **Dopo "Ricollega…" riuscito si apre la voce nella scheda attiva** anche se intanto si è
-  andati altrove (n. 41). DESIGN §7 dice due cose diverse: "riuscito, si apre la voce" e "l'esito
-  di un lavoro non porta via da dove si è andati". **Deciso** (Zyruel, 30/11): si apre solo se la
-  scheda è ancora nella cartella in cui era al clic; altrimenti il glifo sparisce e un avviso
-  (`notice`) dice che la voce è ricollegata; DESIGN §7 si chiarisce insieme al codice. L'altra
-  strada è in `idee.md`, "Rete".
-- [ ] **"Percorso di rete nel Cestino" compare anche quando la shell lo ha eliminato per sempre**
-  (Cestino disattivato, n. 42). Dubbio.
