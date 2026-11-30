@@ -778,7 +778,7 @@ doppione.
     - si rilegge da sola quando la cartella cambia (operazioni fatte lì o da fuori, sulle unità
       locali; in rete solo dopo le operazioni di [z]f e della shell fatte da [z]f, e con F5),
       tenendo selezione, cursore e scorrimento; dopo Annulla o Ripeti il cursore va sull'elemento
-      tornato, come nella lista;
+      tornato, e dopo una copia nella stessa cartella ("nome (2)") sulla copia, come nella lista;
     - scorre con la rotellina come la lista (scorrimento morbido) e ha la sua barra di
       scorrimento; voci ritagliate al corpo del pannello;
   - **altri file, unità**: icona grande della shell (`PREVIEW_ICON`, 96, mai ingrandita) centrata
@@ -919,7 +919,11 @@ doppione.
   - **l'esito di un lavoro non porta via da dove si è andati nel frattempo:** un lavoro il cui esito
     apre una cartella (uno zip dentro uno zip estratto, una voce di rete ricollegata) la apre solo se
     si è ancora nella scheda e nella cartella da cui lo si è chiesto (`hereNow`, `stillAt`);
-    altrimenti si resta dove si è;
+    altrimenti si resta dove si è. Allo stesso modo la **copia nella stessa cartella** ("nome (2)",
+    un nome che l'utente non ha scelto) porta il cursore sulla copia solo se intanto lì non si è
+    cambiato cursore o selezione (`selMark`); se la copia c'è ma un filtro o un gruppo chiuso la
+    nasconde, un avviso col suo nome e il motivo ("Copia creata: note (6).txt, nascosta dal
+    filtro", "…, in un gruppo chiuso");
   - **annulla e ripeti** danno sempre un avviso, perché possono agire in un'altra cartella: cosa
     e dove ("Annullato lo spostamento: 3 elementi di nuovo in Download", "Annullata la copia di
     a.txt: nel Cestino", "Ripetuta la rinomina: di nuovo foto.jpg"). Se qualcosa non si è potuto

@@ -1892,6 +1892,7 @@ struct Preview {
     bool keys = false;          // la tastiera è dell'anteprima (clic nel pannello, Tab)
     std::wstring selectAfter;   // dopo un'operazione nell'anteprima: la voce su cui mettere il cursore…
     bool renameAfter = false;   // …e da rinominare (nuova cartella)
+    std::wstring selectNote;    // …e l'avviso se c'è ma non si vede (copia "nome (2)", listReload)
     int keepFirst = -1;         // vista cambiata: la prima voce visibile da tenere in vista
     float viewX = 0, viewW = 0; // controllo della vista nella banda (solo per una cartella)
     bool viewHover = false;
@@ -2115,6 +2116,7 @@ static void pvPaneClear() {
     PV.keys = false;
     PV.selectAfter.clear();
     PV.renameAfter = false;
+    PV.selectNote.clear();
     PV.keepFirst = -1;
     dropRetarget(); // un trascinamento sopra l'anteprima non punta più a una cartella che non si vede
 }
@@ -2132,10 +2134,10 @@ static void pvPaneSet(Listing* l, bool same, bool partial) {
     p.zoom = A.prevZoom;
     if (same && p.cur) { // la geometria dell'ultimo frame resta: serve a tenere in vista il cursore
         PaneScope ps(&PV.pane);
-        listReload(l, PV.selectAfter, PV.renameAfter);
+        listReload(l, PV.selectAfter, PV.renameAfter, PV.selectNote);
         // La voce nuova o rinominata può stare oltre il punto dove la lettura si è fermata: non la si
         // aspetta, una rilettura molto più tardi la selezionerebbe (e aprirebbe la rinomina) senza motivo
-        if (partial) { PV.selectAfter.clear(); PV.renameAfter = false; }
+        if (partial) { PV.selectAfter.clear(); PV.renameAfter = false; PV.selectNote.clear(); }
         return;
     }
     delete p.cur;
@@ -2157,6 +2159,7 @@ static void pvPaneSet(Listing* l, bool same, bool partial) {
     PV.keepFirst = -1;
     PV.selectAfter.clear();
     PV.renameAfter = false;
+    PV.selectNote.clear();
 }
 
 // Niente da mostrare (cartella vuota, pannello chiuso): le richieste in corso diventano superate

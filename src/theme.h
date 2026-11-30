@@ -220,6 +220,10 @@ constexpr float MARQUEE_SCROLL_MAX = 6;
 constexpr int WATCH_BATCH = 50;    // notifiche della cartella aperta raggruppate: al massimo una ricarica ogni tanto
 constexpr int SIDE_RELOAD = 5000;  // tornando a [z]f, unità e preferiti si rileggono se più vecchi di così
 constexpr int ZIP_TEMP_KEEP = 3 * 24 * 3600 * 1000; // file estratti da uno zip (%TEMP%\z-f): tolti all'estrazione dopo questo tempo
+// Copia nella stessa cartella ("nome (2)", fileops.cpp): da tante copie in su si leggono i nomi della
+// cartella una volta (5.000 nomi in locale: 5,1 ms invece di 153); sotto, due richieste per copia
+// costano meno che elencare una cartella enorme in rete per una copia sola (scelta di Zyruel, 30/11/2026)
+constexpr int COPY_NAMES_DIR_READ = 8;
 // Dimensione delle cartelle (dirsize.cpp): un totale vale DS_FRESH, poi una richiesta lo riconta;
 // il tooltip vede il parziale ogni DS_PROGRESS; la cache oltre il suo limite si pulisce
 // al massimo ogni DS_TRIM_EVERY

@@ -1434,6 +1434,42 @@ elementi 3,6 ms sul thread (mandarli nel Cestino 98 ms).
   percorso (copiati da dentro uno zip in Esplora file, da un telefono o da un allegato): negli
   appunti ci sono solo i formati della shell, e l'oggetto degli appunti va alla cartella come un
   rilascio (il suo `IDropTarget`, sul thread di Incolla), che li estrae.
+- **Copia nella stessa cartella** (Incolla, o trascinamento con Ctrl, dove l'elemento già si
+  trova): la shell la rifiuterebbe ("la cartella di destinazione e quella di origine coincidono",
+  solo Ignora o Annulla). `runTransfer` dà allora a `IFileOperation::CopyItem` un nome nuovo
+  (`copyFreeName`, sul thread): il primo libero tra "nome (2)", "nome (3)"…, prima
+  dell'estensione per un file ("relazione (2).docx"), in fondo per una cartella o un nome che
+  comincia col punto (".gitignore (2)"). Un " (N)" già in fondo al nome si continua, come fa
+  Windows: "note (5).txt" diventa "note (6).txt" (Zyruel, 30/11/2026, "come Windows"; l'altra
+  strada in `idee.md`); "x (0)" e "x (1)" diventano "x (2)". Da `COPY_NAMES_DIR_READ` (8) copie in
+  su i nomi della cartella si leggono una volta sola per lavoro (`dirNamesRead`,
+  `FindFirstFileEx`): chiederli al disco nome per nome sono due richieste per copia prima della
+  finestra di avanzamento, in rete un giro SMB ciascuna; sotto la soglia si chiede nome per nome,
+  che costa meno che elencare una cartella enorme in rete per una copia sola (Zyruel, 30/11/2026).
+  Se la lettura non riesce o si interrompe si torna nome per nome. Si aggiungono i nomi che arrivano nello stesso lavoro
+  e sul disco non ci sono ancora: quelli delle copie e, in un Incolla misto (appunti di una
+  ricerca), quelli degli elementi di altre cartelle, che arrivano col loro nome. Il nome automatico vale solo per un elemento la cui cartella è la
+  destinazione: incollando da un'altra cartella su un nome che c'è già resta la finestra della
+  shell a tre scelte (Zyruel, 30/11/2026). La copia si annulla come le altre (`IK_CREATED`, senza
+  `IF_REPLACED`).
+  - **Il cursore** va sulla prima copia, nella lista o nell'anteprima (`FileJob::copyHere`), come
+    dopo Nuova cartella, perché il nome non l'ha scelto l'utente; ma solo se intanto lì non ha
+    cambiato niente: `selMark` (lista o anteprima, scheda, voce del cursore, numero di
+    selezionate) alla partenza in `pasteFiles` e `fileTransfer` e all'esito deve essere uguale
+    (DESIGN §7, "Avvisi"). Una Nuova cartella che aspetta ancora la rilettura per la rinomina
+    resta sua: la copia non le prende cursore e rinomina (e Annulla non le prende la rinomina).
+  - **Se la copia non si vede**, `listReload` lo dice con un avviso, col motivo vero ("Copia
+    creata: note (6).txt, nascosta dal filtro" o "…, in un gruppo chiuso": `filterTestPass` sulla
+    sola voce, lo stesso controllo di `filterInto`), dal testo lasciato in `A.selectAfterNote` o
+    `PV.selectNote`; con più copie "Copie create, la prima è …" (`copiesHere`, solo le "nome (N)").
+  - **La voce attesa alla rilettura** (`selectAfterRefresh`, con rinomina e avviso) si dimentica
+    quando arriva un'altra cartella (non se la lettura fallisce e si resta lì) o si cambia scheda
+    (`selectAfterForget`): prima restava, e una
+    rilettura più tardi poteva mettere il cursore su un nome uguale in un'altra cartella (valeva
+    già per Nuova cartella e Annulla).
+  - Misurato (F12, "copia nella stessa cartella: nomi liberi"), 30/11/2026, disco locale NVMe,
+    5.000 file vuoti: 5,1 ms con la lettura unica della cartella (153 ms chiedendo nome per nome),
+    su 25,5 s della copia. In rete da misurare.
 - **Testo negli appunti** (`text.cpp`): Copia e Taglia nelle caselle e "Copia percorso" scrivono
   con `clipSetText`, Ctrl+V legge con `clipAskText`, tutti e due su un thread. Riprovano ad aprire
   gli appunti ogni `CLIP_RETRY` (50 ms) per al massimo `CLIP_WAIT_MAX` (1 s), come Windows Forms e

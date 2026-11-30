@@ -90,6 +90,7 @@ static void tabActivate(int i) {
     A.loading = false;
     A.refreshInFlight = false;
     A.refreshAgain = false; // riguardava la cartella della scheda precedente
+    selectAfterForget();    // anche la voce attesa alla rilettura: era nella cartella di prima
     A.pendingHistory = 0;
     TabState& shell = A.tabs[i];
     bool redo = shell.resort; // il flag non passa da tabSwap: resta nel guscio, si legge qui

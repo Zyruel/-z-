@@ -6,7 +6,6 @@
 
 | Prompt | Stato | Dopo | In parallelo con |
 | --- | --- | --- | --- |
-| [011](011-backspace-copia-nome.md) Backspace senza cartella superiore; copia con "nome (2)" | pronto | — | — |
 | [012](012-preferiti-file.md) File tra i preferiti | pronto | 011 | — |
 | [013](013-profili.md) Profili: le schede aperte salvate con un nome | pronto | 012 | — |
 

@@ -238,7 +238,8 @@ struct App {
     bool renaming = false;
     TextField renameField;
     int renameEntry = -1;
-    std::wstring selectAfterRefresh; // dopo una rinomina: dove mettere il cursore
+    std::wstring selectAfterRefresh; // dopo rinomina, nuova cartella, Annulla, copia "nome (2)": dove mettere il cursore alla rilettura
+    std::wstring selectAfterNote;    // copia "nome (2)": l'avviso se la voce c'è ma non si vede (listReload)
     double menuMs = 0, ourMenuMs = 0;
     int menuItems = 0;
     double verbMs = 0;   // comando della shell senza menu (Shift+Canc, Proprietà): preparazione sul thread
@@ -405,6 +406,8 @@ struct App {
     double fdHookMs = 0;               // F12: notifica più lenta dei dialoghi (UI)
     volatile LONG64 fdJumpUs = 0;      // F12: ultimo salto di un dialogo, in µs (scritto dai thread dei dialoghi)
     double fileOpMs = 0;              // F12: ultima copia, spostamento o eliminazione (sul thread)
+    double copyNamesMs = 0;           // F12: nomi liberi dell'ultima copia nella stessa cartella (thread)…
+    int copyNamesN = 0;               // …e quanti
     double undoRecMs = 0, undoMs = 0; // F12: registrazione nella cronologia (UI), ultimo annulla o ripeti (thread)
     double zipMs = 0;                 // F12: ultima estrazione da uno zip (thread, zipout.cpp)
     uint64_t zipBytes = 0;

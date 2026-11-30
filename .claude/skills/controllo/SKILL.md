@@ -44,6 +44,9 @@ cambia ancora codice (una richiesta in più di Zyruel, una correzione), prima de
 ricontrollano i file toccati dopo, con la sezione "Interazione" sulle cose nuove. Nella
 1.0.0-beta.7 il controllo delle due sessioni è venuto prima delle ultime richieste (filtro
 dell'anteprima, menu ˅), e due dei problemi trovati dal rilascio erano proprio lì.
+Il ricontrollo dopo le correzioni si fa sulle sole parti cambiate, nominate nel brief (le funzioni
+e cosa fanno ora): nel prompt 011 tre controlli sull'intero diff sono costati 220–240k token
+ciascuno, quello sulle sole righe nuove 109k.
 
 ## 2. Con `tutto`: quattro subagenti in parallelo
 

@@ -153,8 +153,7 @@ static void onKey(WPARAM vk, bool alt) {
         window = true;
         break;
     case 0:
-        // Backspace è della finestra (cartella superiore), tranne quando toglie una lettera al filtro dell'anteprima
-        window = (vk == VK_BACK && !(kp && !kp->filter.empty())) || vk == VK_F12 || (ctrl && (vk == VK_TAB || (vk >= '0' && vk <= '9') || vk == VK_NUMPAD0 ||
+        window = vk == VK_F12 || (ctrl && (vk == VK_TAB || (vk >= '0' && vk <= '9') || vk == VK_NUMPAD0 ||
                  vk == VK_OEM_PLUS || vk == VK_ADD || vk == VK_OEM_MINUS || vk == VK_SUBTRACT));
         break;
     }
@@ -192,9 +191,8 @@ static void onKey(WPARAM vk, bool alt) {
     case VK_NEXT:   if (!A.view.empty()) moveSel(pageStep(A.sel, 1, page) - A.sel); break;
     case VK_HOME:   moveSel(-(int)A.view.size()); break;
     case VK_END:    moveSel((int)A.view.size()); break;
-    case VK_BACK: // il filtro di chi ha la tastiera (anteprima: nel suo PaneScope); senza, la cartella superiore della lista
-        if (!A.filter.empty() && (g_inPane || !kp)) { A.filter.pop_back(); rebuildView(true); A.dirty = true; }
-        else goUp();
+    case VK_BACK: // solo il filtro di chi ha la tastiera (anteprima: nel suo PaneScope); la cartella superiore è solo Alt+↑
+        if (!A.filter.empty()) { A.filter.pop_back(); rebuildView(true); A.dirty = true; }
         break;
     case VK_ESCAPE: // prima toglie il filtro per nome, poi quelli delle colonne, poi la selezione (resta solo il cursore)
         if (!A.filter.empty()) { A.filter.clear(); rebuildView(true); }

@@ -426,16 +426,103 @@ struct FileJob {
     UndoOp left;                    // J_INVERT: elementi non riusciti per un motivo che può passare (da riprovare)
     int asked = 0, done = 0;        // elementi chiesti, fatti davvero
     std::vector<std::wstring> fails; // perché qualche elemento non è stato fatto (annulla, ripeti)
+    std::wstring copyHere;          // la prima copia fatta nella cartella dell'originale ("nome (2)")…
+    int copiesHere = 0;             // …e quante (in un Incolla misto le altre arrivano col loro nome)
+    std::wstring selMark;           // copia: dove guardava l'utente alla partenza (selMark), per il cursore
+    double namesMs = 0;             // copia nella stessa cartella: tempo dei nomi liberi (copyFreeName)
+    int named = 0;                  // e quanti
     uint32_t pushMark = 0;          // J_INVERT: UH.pushes alla partenza
     double ms = 0;
 };
+
+// Nome della copia di src nella sua stessa cartella, dove la shell rifiuterebbe ("origine e
+// destinazione coincidono"): il primo libero tra "nome (2)", "nome (3)"…, prima dell'estensione
+// per un file. Un " (N)" già in fondo al nome si continua, come fa Windows: "relazione (2).docx"
+// diventa "relazione (3).docx" (scelta di Zyruel, "come Windows"). Sul thread.
+// Da ui::COPY_NAMES_DIR_READ copie in su i nomi della cartella si leggono una volta sola per lavoro
+// (DirNames): chiederli al disco uno per uno sono due richieste per copia prima della finestra di
+// avanzamento, e in rete ognuna è un giro SMB (5.000 file via VPN: minuti senza niente a schermo).
+// Sotto la soglia si chiede nome per nome
+struct DirNames {
+    bool ok = false;                              // letta; se no si chiede al disco nome per nome
+    std::unordered_set<std::wstring> used, dirs;  // in minuscolo: tutti i nomi (con quelli che arrivano), le cartelle
+};
+static void dirNamesRead(const std::wstring& dir, DirNames& d) {
+    WIN32_FIND_DATAW fd;
+    HANDLE h = FindFirstFileExW(longPath(joinPath(dir, L"*")).c_str(), FindExInfoBasic, &fd, FindExSearchNameMatch,
+                                nullptr, FIND_FIRST_EX_LARGE_FETCH);
+    if (h == INVALID_HANDLE_VALUE) return;
+    do {
+        std::wstring n = pathKey(fd.cFileName);
+        if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) d.dirs.insert(n);
+        d.used.insert(std::move(n));
+    } while (FindNextFileW(h, &fd));
+    d.ok = GetLastError() == ERROR_NO_MORE_FILES; // interrotta (rete caduta): incompleta, si chiede nome per nome
+    FindClose(h);
+}
+// names.used comprende i nomi che in questo lavoro arrivano nella cartella e sul disco non ci sono
+// ancora; il nome scelto ci si aggiunge
+static std::wstring copyFreeName(const std::wstring& src, DirNames& names) {
+    std::wstring dir = parentPath(src), leaf = leafOf(src);
+    bool isDir;
+    if (names.ok) isDir = names.dirs.count(pathKey(leaf)) > 0;
+    else {
+        DWORD at = GetFileAttributesW(longPath(src).c_str());
+        isDir = at != INVALID_FILE_ATTRIBUTES && (at & FILE_ATTRIBUTE_DIRECTORY);
+    }
+    size_t dot = isDir ? std::wstring::npos : leaf.find_last_of(L'.');
+    if (dot == 0) dot = std::wstring::npos; // ".gitignore": tutto nome, niente estensione
+    std::wstring stem = dot == std::wstring::npos ? leaf : leaf.substr(0, dot);
+    std::wstring ext = dot == std::wstring::npos ? L"" : leaf.substr(dot);
+    unsigned n = 2;
+    if (stem.size() >= 4 && stem.back() == L')') {
+        size_t open = stem.find_last_of(L'(');
+        size_t k = open + 1;
+        while (k < stem.size() - 1 && stem[k] >= L'0' && stem[k] <= L'9') k++; // non iswdigit: accetta altre cifre Unicode
+        if (open != std::wstring::npos && open >= 2 && stem[open - 1] == L' ' && k == stem.size() - 1 && k > open + 1 && k - open <= 9) {
+            n = std::max(2u, (unsigned)_wtoi(stem.c_str() + open + 1) + 1); // "x (0)" e "x (1)" diventano "x (2)"
+            stem.resize(open - 1);
+        }
+    }
+    for (;; n++) {
+        std::wstring name = stem + L" (" + std::to_wstring(n) + L")" + ext;
+        std::wstring key = pathKey(name);
+        if (names.used.count(key) || (!names.ok && pathExists(joinPath(dir, name.c_str())))) continue;
+        names.used.insert(std::move(key));
+        return name;
+    }
+}
 
 // Copia o spostamento verso j->dest
 static void runTransfer(FileJob* j, bool move) {
     std::vector<FoItem> items;
     std::vector<char> existed;
+    // Copia nella stessa cartella: da COPY_NAMES_DIR_READ copie in su i nomi della cartella, una
+    // lettura sola. In un Incolla misto (appunti di una ricerca) gli elementi da altre cartelle
+    // arrivano col loro nome: una copia "nome (2)" non deve prenderlo, o la shell li metterebbe in
+    // conflitto tra loro
+    DirNames names;
+    int hereN = 0;
+    if (!move)
+        for (const std::wstring& s : j->src) hereN += samePath(parentPath(s), j->dest);
+    if (hereN) {
+        double t0 = nowMs(); // F12: nomi letti prima della finestra di avanzamento (rete!)
+        if (hereN >= ui::COPY_NAMES_DIR_READ) dirNamesRead(j->dest, names);
+        for (const std::wstring& o : j->src)
+            if (!samePath(parentPath(o), j->dest)) names.used.insert(pathKey(leafOf(o)));
+        j->namesMs = nowMs() - t0;
+    }
     for (const std::wstring& s : j->src) {
-        if (move && samePath(parentPath(s), j->dest)) continue; // già lì: niente da fare (incolla dopo Taglia)
+        bool here = samePath(parentPath(s), j->dest);
+        if (move && here) continue; // già lì: niente da fare (incolla dopo Taglia)
+        if (here) {
+            double t0 = nowMs();
+            items.push_back(FoItem{ s, j->dest, copyFreeName(s, names) });
+            j->namesMs += nowMs() - t0;
+            j->named++;
+            existed.push_back(false);
+            continue;
+        }
         items.push_back(FoItem{ s, j->dest, L"" });
         existed.push_back(pathExists(joinPath(j->dest, leafOf(s))));
     }
@@ -455,6 +542,7 @@ static void runTransfer(FileJob* j, bool move) {
         if (dir) it.flags |= IF_DIR;
         // Stesso nome di un elemento che c'era già: l'ha sostituito o ci si è unito
         if (existed[i] && samePath(it.b, joinPath(j->dest, leafOf(items[i].path)))) it.flags |= IF_REPLACED;
+        if (!items[i].name.empty()) { if (j->copyHere.empty()) j->copyHere = it.b; j->copiesHere++; }
         j->op.items.push_back(std::move(it));
     }
 }
@@ -684,6 +772,25 @@ static bool fileJobStart(FileJob* j) {
 }
 
 // --- comandi (thread dell'interfaccia) -----------------------------------------------------
+// Dove guarda l'utente nella cartella dir, nella lista o nell'anteprima che la mostra: scheda, voce
+// del cursore, quante voci selezionate. Se è uguale alla partenza e all'esito di una copia, lì
+// l'utente non ha fatto niente e il cursore può andare sulla copia. Vuoto se dir non si vede.
+// Con la tastiera nell'anteprima (Ctrl+V lì) A è già l'anteprima (PaneScope). Il segno dice anche
+// quale lista: la principale e l'anteprima possono mostrare la stessa cartella una dopo l'altra, e
+// due segni uguali per caso porterebbero il cursore in quella che l'utente non usava.
+// A.loading non si scambia col PaneScope: è della principale, e conta solo per lei
+static std::wstring selMark(const std::wstring& dir) {
+    ListPane* pp = g_inPane ? nullptr : previewPaneFor(dir);
+    bool pane = g_inPane || pp;
+    if (!pane && (!A.cur || A.loading)) return L"";
+    PaneScope ps(pp);
+    if (!A.cur || !samePath(dir, A.cur->path)) return L"";
+    std::wstring m = std::wstring(pane ? L"v|" : L"l|") + std::to_wstring(A.tabs[(size_t)A.tab].id) + L"|" +
+                     std::to_wstring(selCount(nullptr)) + L"|";
+    if (A.sel >= 0 && A.sel < (int)A.view.size()) m += A.cur->lowerName(A.cur->e[A.view[A.sel]]);
+    return m;
+}
+
 // Rilascio di file veri: copia o sposta con l'esito di ogni elemento
 static bool fileTransfer(bool move, const std::vector<std::wstring>& src, const std::wstring& dest, const std::wstring& destName, bool notify) {
     if (!oleReady()) return false;
@@ -693,6 +800,7 @@ static bool fileTransfer(bool move, const std::vector<std::wstring>& src, const 
     j->dest = dest;
     j->destName = destName;
     j->notify = notify;
+    if (!move) j->selMark = selMark(dest);
     if (fileJobStart(j)) return true;
     delete j;
     return false;
@@ -706,6 +814,7 @@ static void pasteFiles(const std::wstring& dest) {
     j->kind = J_PASTE;
     j->dest = dest.empty() ? A.cur->path : dest;
     j->destName = tabTitleFor(j->dest);
+    j->selMark = selMark(j->dest); // Taglia o Copia si sa solo sul thread: serve solo a una copia
     if (!fileJobStart(j)) delete j;
 }
 
@@ -869,6 +978,8 @@ static void onFileJob(FileJob* j) {
         for (const UndoItem& it : j->op.items) {
             if (it.kind == IK_RECYCLED || it.kind == IK_RMDIR || it.b.empty() || !previewPaneFor(parentPath(it.b))) continue;
             PV.selectAfter = leafOf(it.b);
+            PV.selectNote.clear();
+            PV.renameAfter = false; // la rinomina di una Nuova cartella in attesa non va all'elemento tornato
             pp = pvPane();
             pvSelect = true;
             break;
@@ -877,6 +988,33 @@ static void onFileJob(FileJob* j) {
             const UndoItem& it = j->op.items[i];
             if (!it.b.empty()) pp = previewPaneFor(parentPath(it.b));
             if (!pp && !it.a.empty()) pp = previewPaneFor(parentPath(it.a));
+        }
+    }
+    // Una copia nella cartella dell'originale ha un nome nuovo ("nome (2)") che l'utente non ha
+    // scelto: il cursore ci va, come dopo Nuova cartella, ma solo se intanto lì non ha cambiato
+    // cursore o selezione (DESIGN §7, "Avvisi": l'esito di un lavoro non porta via). Se un filtro o
+    // un gruppo chiuso la nasconde lo dice un avviso (listReload). Una Nuova cartella che aspetta
+    // ancora la sua rilettura per la rinomina resta sua: la copia non le prende cursore e rinomina.
+    // Si rilegge anche in locale, come per Annulla: la rilettura dell'osservatore può essere arrivata
+    // prima di selectAfter, e da sola non sposterebbe il cursore
+    if (j->named) { A.copyNamesMs = j->namesMs; A.copyNamesN = j->named; } // anche se annullata: il tempo è speso
+    if (!j->copyHere.empty()) {
+        std::wstring dir = parentPath(j->copyHere);
+        ListPane* cp = previewPaneFor(dir);
+        bool renamePending = cp ? PV.renameAfter : A.renameAfterRefresh;
+        if (!renamePending && !j->selMark.empty() && selMark(dir) == j->selMark) {
+            std::wstring leaf = leafOf(j->copyHere);
+            std::wstring note = j->copiesHere > 1 ? L"Copie create, la prima è " + leaf : L"Copia creata: " + leaf;
+            if (cp) {
+                PV.selectAfter = leaf;
+                PV.selectNote = note;
+                pp = cp;
+                pvSelect = true; // una rilettura sola qui sotto, anche in rete
+            } else {
+                A.selectAfterRefresh = leaf;
+                A.selectAfterNote = note;
+                requestRefresh();
+            }
         }
     }
     if (pp && (pvSelect || slowPath(pp->cur->path))) previewRefresh();
@@ -893,6 +1031,8 @@ static void onFileJob(FileJob* j) {
         for (const UndoItem& it : j->op.items) {
             if (it.kind == IK_RECYCLED || it.kind == IK_RMDIR || !A.cur || !samePath(parentPath(it.b), A.cur->path)) continue;
             A.selectAfterRefresh = leafOf(it.b);
+            A.selectAfterNote.clear();
+            A.renameAfterRefresh = false; // la rinomina di una Nuova cartella in attesa non va all'elemento tornato
             requestRefresh();
             break;
         }
@@ -980,10 +1120,12 @@ static void onFsDone(DWORD err, FsJob* j) {
         if (previewPaneFor(dir)) {
             PV.selectAfter = j->name;
             PV.renameAfter = j->op == FS_MKDIR;
+            PV.selectNote.clear();
             previewRefresh();
         } else if (A.cur && samePath(dir, A.cur->path)) {
             A.selectAfterRefresh = j->name; // il watcher ricarica: il cursore va sulla voce nuova
             A.renameAfterRefresh = j->op == FS_MKDIR;
+            A.selectAfterNote.clear();
             A.changeAt = nowMs();
             requestRefresh();
         }

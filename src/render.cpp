@@ -717,6 +717,11 @@ static void render() {
             if (A.dropMs > 0) row(L"trascinamento: rilascio e operazione (thread)", L"%.1f ms%s", A.dropMs, L"");
             if (A.dropUiMax > 0) row(L"trascinamento: chiamata più lenta (UI)", L"%.2f ms%s", A.dropUiMax, L"");
             if (A.fileOpMs > 0) row(L"copia, spostamento, Cestino (thread)", L"%.1f ms%s", A.fileOpMs, L"");
+            if (A.copyNamesN > 0) {
+                wchar_t ex[32];
+                _snwprintf(ex, 31, L" (%d nomi)", A.copyNamesN); ex[31] = 0;
+                row(L"copia nella stessa cartella: nomi liberi (thread)", L"%.2f ms%s", A.copyNamesMs, ex);
+            }
             if (g_zipLastMs > 0) {
                 wchar_t ex[48];
                 _snwprintf(ex, 47, L" (%ld voci)", (long)g_zipLastEntries); ex[47] = 0;

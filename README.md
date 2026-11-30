@@ -71,7 +71,7 @@ Le stesse che elencano le opzioni (Ctrl+,), dove si possono anche cercare.
 | Tasto | Azione |
 |---|---|
 | Invio · doppio clic | Apre la cartella o il file |
-| Alt+↑ · Backspace | Va alla cartella superiore (Backspace: se non c'è un filtro per nome) |
+| Alt+↑ | Va alla cartella superiore |
 | Alt+← · tasto Indietro del mouse o della tastiera · gesto Indietro del touchpad | Va indietro |
 | Alt+→ · tasto Avanti del mouse o della tastiera · gesto Avanti del touchpad | Va avanti |
 | Clic su un segmento del percorso | Va alla cartella di quel segmento |

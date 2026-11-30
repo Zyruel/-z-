@@ -85,6 +85,8 @@ di origine coincidono" (Ignora o Annulla): Zyruel il 30/11 ha scelto il nome nuo
 - **Nome nuovo anche incollando da un'altra cartella** dove c'è già lo stesso nome (oggi la
   finestra della shell a tre scelte, che permette di sostituire), o anche per lo spostamento:
   proposta di Claude tenerla, non chiesta a Zyruel.
+- **Un nome che finisce già con " (2)" diventa " (2) (2)"** invece di " (3)": il più semplice, ma
+  ogni copia di una copia allunga il nome. Zyruel il 30/11 ha scelto " (3)", "come Windows".
 
 ## Finestre
 
@@ -133,7 +135,7 @@ caso.
     decidere: se il percorso parte dalla voce sotto il cursore della lista o da Questo PC, se ha i
     segmenti cliccabili, ← → ↑ e i menu "›";
   - cosa succede alla discesa quando il cursore della lista si sposta;
-  - Backspace e Alt+↑ con la tastiera nell'anteprima;
+  - Alt+↑ con la tastiera nell'anteprima;
   - `PV.item` diverso dalla voce sotto il cursore (oggi `previewSync` li tiene uguali);
   - la barra del percorso (`crumbs.cpp`) usabile anche per una seconda riga, oggi legata a `CB`.
 - **Frena:** è un elemento nuovo in un pannello stretto (DESIGN §1: si inventa solo per elementi

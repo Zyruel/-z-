@@ -20,6 +20,47 @@ aveva portato **Questo PC** nella barra laterale, **connetti e disconnetti unit�
 0000); la 0.19 la **vista a griglia** e **annulla e ripeti**. Le prove delle sezioni 000 e 00
 restano da fare. Se qualcosa non va, la 0.20 è in `build\z-f-0.20.exe`.
 
+## 0000000000000000000000000000000000000000000000000000000000000000000000000. Backspace e copia nella stessa cartella: prompt 011 (z-f-dev, novembre 2026)
+
+Compilata senza avvisi con MSVC il 30/11. Provate da Claude il 30/11 a schermo, in z-f-dev, in una
+cartella di prova con file finti (`relazione.docx`, `note (5).txt`, `.gitignore`, `cartella`):
+- [x] Backspace senza filtro resta nella cartella; con il filtro "rel" toglie una lettera, e
+      svuotato il filtro altri Backspace non fanno niente; Alt+↑ risale, Alt+← torna.
+- [x] Con la tastiera nell'anteprima di una cartella (Tab): Backspace toglie le lettere del suo
+      filtro, poi non fa niente (né la lista né l'anteprima cambiano cartella).
+- [x] Ctrl+A, Ctrl+C, Ctrl+V nella stessa cartella: "cartella (2)", ".gitignore (2)",
+      "note (6).txt", "relazione (2).docx", senza finestre, cursore su "cartella (2)"; di nuovo
+      Ctrl+V: "(3)" e "note (7).txt"; Ctrl+Z toglie solo le ultime quattro.
+- [x] Nell'anteprima: Ctrl+C e Ctrl+V su "sotto" danno "sotto (2)" col cursore lì; Ctrl+Z la toglie.
+- [x] Opzioni (Ctrl+,), ricerca "superiore": solo "Va alla cartella superiore · Alt+↑".
+- [x] Dopo il controllo, con il filtro "(5)": Ctrl+C e Ctrl+V su "note (5).txt" danno l'avviso
+      "Copiato come note (8).txt: il filtro la nasconde".
+- [x] Copia di un file da 3 GB (993 ms) e clic su "a.txt" durante la copia: il cursore resta su
+      "a.txt"; la stessa copia senza toccare niente porta il cursore su "grande (3).bin".
+- [x] 5.000 file vuoti copiati nella stessa cartella: F12 "nomi liberi" 153 ms (5000 nomi), copia
+      25,4 s; cursore su "f1 (2).txt". Dopo il secondo controllo, con la lettura unica della
+      cartella: 5,1 ms.
+- [x] Dopo il secondo controllo: "x (0).txt" diventa "x (2).txt" e poi "x (3).txt"; con il filtro
+      "(0)" l'avviso "Copia creata: x (4).txt, nascosta dal filtro".
+- [x] Dopo il terzo controllo (soglia di 8 copie): una cartella sola dà "cartella (4)" (nome per
+      nome); 16 voci insieme danno "cartella (5)"…"(8)", "note (8)"…"(10)" (lettura della cartella).
+
+Da provare (lo strumento dello schermo non tiene Ctrl durante un trascinamento):
+- [ ] Trascinamento con Ctrl di un file nella sua stessa cartella (e col tasto destro, "Copia
+      qui"): "nome (2)" come con Incolla.
+- [ ] Su una condivisione di rete: copia nella stessa cartella e Ctrl+Z; con molti file, il tempo
+      di F12 "nomi liberi" (una lettura della cartella prima della finestra di avanzamento).
+- [ ] Gruppi per Tipo col gruppo TXT chiuso: Ctrl+V di un .txt nella stessa cartella dà
+      "Copia creata: … , in un gruppo chiuso".
+- [ ] Nuova cartella (Ctrl+Shift+N) durante una copia lunga nella stessa cartella: la rinomina
+      resta sulla cartella nuova, non va sulla copia.
+- [ ] La stessa cartella aperta da un'unità mappata e copiata da Esplora file col percorso UNC (o
+      il contrario): i due percorsi non si riconoscono uguali e torna la finestra di Windows
+      "origine e destinazione coincidono" (non corretto: proposta di Claude dopo il controllo del
+      30/11, da decidere con Zyruel se succede davvero).
+- [ ] Un Incolla misto (appunti di una ricerca di Esplora file con "a\note.txt" e "b\note (2).txt",
+      incollati in "a"): la copia diventa "note (3).txt" e "note (2).txt" arriva col suo nome.
+
 ## 000000000000000000000000000000000000000000000000000000000000000000000000. Misure del tema, di "Ricollega…" e della copia: prompt 010 (z-f-dev, novembre 2026)
 
 Compilate senza avvisi con MSVC e zig 0.17.1 il 30/11. Le righe nuove di F12 ("tema prima della

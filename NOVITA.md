@@ -8,6 +8,18 @@ erano `0.N`. Ogni rilascio, dalla 1.0.0-beta.2, ha un tag `v<versione>` e una
 versione sono nelle sezioni di `prove\da-verificare.md`; i dettagli tecnici in
 [`ARCHITETTURA.md`](docs/ARCHITETTURA.md).
 
+## 1.0.0-beta.11 (in corso)
+
+- **Copia nella stessa cartella:** copiando e incollando un file o una cartella dove già si trova
+  (o trascinandolo lì con Ctrl) non compare più la finestra di Windows "la cartella di
+  destinazione e quella di origine coincidono": la copia si chiama "relazione (2).docx", poi
+  "relazione (3).docx", e un nome che finisce già con " (2)" passa a " (3)", come in Windows. Il
+  cursore va sulla copia (se intanto non si è selezionato altro); se un filtro la nasconde lo dice
+  un avviso. Ctrl+Z la toglie. Da un'altra cartella su un nome che c'è già resta la domanda di
+  Windows (sostituire, saltare o tenerli tutti e due).
+- **Backspace non risale più alla cartella superiore:** toglie solo l'ultima lettera del filtro
+  per nome, e senza filtro non fa niente. Per la cartella superiore resta Alt+↑.
+
 ## 1.0.0-beta.10 (novembre 2026)
 
 - **Tema chiaro:** nelle opzioni, sezione Aspetto, "Tema" sceglie tra **Come Windows**

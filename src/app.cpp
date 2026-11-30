@@ -542,24 +542,31 @@ static void selKeepVisible() {
     A.selFlags.swap(vis);
 }
 
+// Il filtro per nome e quelli delle colonne, preparati una volta: per tutta la vista (filterInto)
+// o per una voce sola (l'avviso di una copia nascosta, listReload). Falso se non c'è niente da filtrare
+struct FilterTest { std::wstring needle; ColMatch m; bool cols = false; };
+static bool filterTestInit(FilterTest& t, int skip, const ColCtx* ctx) {
+    t.cols = A.cur && colMatchInit(t.m, A.colFilter, A.cur, skip, ctx);
+    t.needle = A.filter;
+    if (!t.needle.empty()) CharLowerBuffW(&t.needle[0], (DWORD)t.needle.size());
+    return !t.needle.empty() || t.cols;
+}
+static bool filterTestPass(const FilterTest& t, const Entry& e) {
+    if (!t.needle.empty() && !wcsstr(A.cur->lowerName(e), t.needle.c_str())) return false;
+    return !t.cols || colMatches(t.m, e);
+}
+
 // Le voci dell'ordine corrente che passano il filtro per nome (sottostringa, maiuscole/minuscole
 // indifferenti) e quelli delle colonne (columns.cpp), tranne quello della colonna skip (-1: tutti):
 // la vista, e le voci da contare nel menu del filtro di una colonna. ctx: già preparato per tutte le
 // colonne filtrate (applyFilter), o nullptr
 static void filterInto(std::vector<uint32_t>& out, int skip, const ColCtx* ctx = nullptr) {
     out.clear();
-    ColMatch m;
-    bool cols = A.cur && colMatchInit(m, A.colFilter, A.cur, skip, ctx);
-    if (A.filter.empty() && !cols) { out = A.order; return; }
-    std::wstring needle = A.filter;
-    if (!needle.empty()) CharLowerBuffW(&needle[0], (DWORD)needle.size());
+    FilterTest t;
+    if (!filterTestInit(t, skip, ctx)) { out = A.order; return; }
     out.reserve(A.order.size());
-    for (uint32_t i : A.order) {
-        const Entry& e = A.cur->e[i];
-        if (!needle.empty() && !wcsstr(A.cur->lowerName(e), needle.c_str())) continue;
-        if (cols && !colMatches(m, e)) continue;
-        out.push_back(i);
-    }
+    for (uint32_t i : A.order)
+        if (filterTestPass(t, A.cur->e[i])) out.push_back(i);
 }
 
 // Filtro o gruppi per una data: alla prossima mezzanotte locale la vista si rifà (timer 19,
@@ -757,10 +764,11 @@ static void listErrNotice(const std::wstring& p, DWORD err) {
 
 // La stessa cartella riletta (l) nella lista di App: la principale (applyRefresh) o, nel suo
 // PaneScope, l'anteprima (pvPaneSet). Restano filtro e scorrimento; selezione, cursore, ancora e voce
-// in rinomina si ritrovano per nome (minuscolo: buildLower). selectAfter: dopo una rinomina o una
-// nuova cartella, la voce su cui mettere il cursore (renameAfter: da rinominare); se la lettura non
-// la contiene ancora, resta per la prossima
-static void listReload(Listing* l, std::wstring& selectAfter, bool& renameAfter) {
+// in rinomina si ritrovano per nome (minuscolo: buildLower). selectAfter: dopo una rinomina, una
+// nuova cartella, Annulla o una copia "nome (2)", la voce su cui mettere il cursore (renameAfter: da
+// rinominare; noteIfHidden: l'avviso se c'è ma non si vede); se la lettura non la contiene ancora,
+// resta per la prossima
+static void listReload(Listing* l, std::wstring& selectAfter, bool& renameAfter, std::wstring& noteIfHidden) {
     std::unordered_map<std::wstring, bool> selNames;
     std::wstring curName, anchorName, renameName;
     int oldSel = A.sel;
@@ -819,20 +827,41 @@ static void listReload(Listing* l, std::wstring& selectAfter, bool& renameAfter)
                 if (renameAfter) { renameAfter = false; beginRename(); }
                 break;
             }
-        // C'è ma il filtro la nasconde: non la si aspetta più. Altrimenti, tolto il filtro, una
-        // rilettura molto più tardi la selezionerebbe (e aprirebbe la rinomina) senza motivo
-        if (!found)
-            for (size_t i = 0; i < l->e.size() && !found; i++) found = want == l->lowerName(l->e[i]);
-        if (found) { selectAfter.clear(); renameAfter = false; }
+        // C'è ma il filtro (o un gruppo chiuso) la nasconde: non la si aspetta più. Altrimenti, tolto
+        // il filtro, una rilettura molto più tardi la selezionerebbe (e aprirebbe la rinomina) senza
+        // motivo. Una voce col nome scelto da [z]f ("nome (2)") lo dice, o non si saprebbe dov'è
+        if (!found) {
+            uint32_t hit = 0;
+            for (uint32_t i = 0; i < (uint32_t)l->e.size() && !found; i++)
+                if (want == l->lowerName(l->e[i])) { found = true; hit = i; }
+            if (found && !noteIfHidden.empty()) {
+                // Il motivo vero: la voce non passa i filtri, o li passa ma il suo gruppo è chiuso
+                // (senza ctx, colMatchInit prepara solo le colonne filtrate)
+                FilterTest t;
+                bool byFilter = filterTestInit(t, -1, nullptr) && !filterTestPass(t, l->e[hit]);
+                notice(noteIfHidden + (byFilter ? L", nascosta dal filtro" : L", in un gruppo chiuso"), true);
+            }
+        }
+        if (found) { selectAfter.clear(); renameAfter = false; noteIfHidden.clear(); }
     }
 }
 
 static void applyRefresh(Listing* l) {
     A.sortMs = l->sortMs;
-    listReload(l, A.selectAfterRefresh, A.renameAfterRefresh);
+    listReload(l, A.selectAfterRefresh, A.renameAfterRefresh, A.selectAfterNote);
     A.refreshCount++;
     A.refreshLatency = nowMs() - A.refreshStart;
     A.dirty = true;
+}
+
+// La voce attesa alla prossima rilettura (selectAfterRefresh: nuova cartella, rinomina, Annulla, copia
+// "nome (2)") era della cartella di prima: si dimentica quando ne arriva un'altra o si cambia scheda,
+// o una rilettura più tardi metterebbe il cursore (o la rinomina, o un avviso) su una voce con lo
+// stesso nome in un'altra cartella
+static void selectAfterForget() {
+    A.selectAfterRefresh.clear();
+    A.renameAfterRefresh = false;
+    A.selectAfterNote.clear();
 }
 
 static void onListing(Listing* l) {
@@ -882,6 +911,7 @@ static void onListing(Listing* l) {
         }
         return;
     }
+    selectAfterForget(); // dopo l'errore: se la cartella nuova non si apre si resta in quella di prima, con la sua voce attesa
     if (A.cur) {
         if (A.pendingHistory == 1) { A.back.push_back(A.cur->path); A.fwd.clear(); }
         else if (A.pendingHistory == 2) { A.fwd.push_back(A.cur->path); }
