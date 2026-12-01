@@ -32,28 +32,31 @@ trascinamento, e in Dettagli per Dimensione con un totale di cartella arrivato a
 due finestre di `prove\dev.bat` e file finti. Con la build finale (0cb09d3) Claude ha ripetuto il
 rettangolo da file-30 in Dettagli con un file nuovo in cima (2/12): l'inizio resta su file-30; la
 misura della ricarica in WinSxS è in `docs/ARCHITETTURA.md` ("Selezione col rettangolo").
+Provate da Claude il 2/12 sulla build finale anche: il tooltip dopo Alt+Tab verso una seconda
+z-f-dev sopra il mouse (spostata poi senza attivarla: la prima, inattiva col mouse sopra, non lo
+rimette); F12 con gruppi per Tipo, filtro "file" e tre .lnk a 984 × 672 (due colonne), 1984 × 1382
+(una colonna) e 404 × 664 (si perdono le ultime righe); Ctrl+rotellina con `rotella.py` e finestra
+ridimensionata con `SetWindowPos` col tasto del mouse premuto, poi un file nuovo in cima (l'inizio
+resta su file-30, anche quando in Elenco passa in un'altra colonna); rettangolo dallo spazio vuoto
+in Icone sotto file-20, che con un file nuovo va a capo a sinistra (il punto scende di una riga,
+file-20 resta fuori); rinomina aperta su file-20 con un file nuovo in cima (la casella scende con
+lei, col testo).
 
-- [ ] Tooltip dopo Alt+Tab con un'app davanti che copre il mouse: non torna (provato solo con
-      l'app su un altro monitor).
-- [ ] Pannello F12 in una cartella con gruppi, filtro e collegamenti (provato senza, a finestra
-      ingrandita, a 984 × 672 e alla larghezza minima).
 - [ ] F12 a 175%.
 - [ ] Shift tenuto premuto (non solo premuto e lasciato) col menu aperto: a Zyruel, lo strumento
       non ripete i tasti.
 - [ ] Rettangolo e ricarica con Ctrl e con Shift, Esc durante il rettangolo, Esc col tasto ancora
       premuto: a Zyruel (lo strumento non preme tasti col mouse giù).
-- [ ] Ctrl+rotellina (o finestra ridimensionata) durante il rettangolo partito da una voce, poi un
-      file nuovo in cima: l'inizio resta sulla sua voce, senza salti. A Zyruel: lo strumento non
-      manda la rotellina col tasto del mouse premuto da `rotella.py`.
-- [ ] Rettangolo dallo spazio vuoto in Icone (sotto l'ultima riga), con un file nuovo in cima che
-      manda a capo la voce più vicina: il punto si sposta solo di una riga in giù, non di lato.
-      Provato da Claude solo il rettangolo partito da una voce (file-28 a fine riga: l'inizio va
-      a capo con lei).
-- [ ] Ricarica senza rettangolo con la rinomina aperta e un file che arriva da fuori: la casella
-      resta sulla sua voce col testo scritto (`listReload` ora passa da `remapByName`). Provati da
-      Claude Canc da fuori con la selezione e i file nuovi.
 - [ ] "frame lento (CPU)" 25,3 ms al primo frame aprendo WinSxS con `prove\dev.bat` (1/12, 23:56):
-      su WARP, prima di qualsiasi ricarica; capire se è normale per 30.000 voci.
+      su WARP, prima di qualsiasi ricarica; capire se è normale per 30.000 voci. Il 2/12 WinSxS
+      aperta due volte (00:12 e 00:13) senza questa voce.
+- [ ] "frame lento (CPU)" 67,1 ms (2/12, 00:22:02) ridimensionando con `SetWindowPos` la finestra
+      di prova da 404 × 664 a 984 × 672, con F12 aperto, gruppi per Tipo e filtro: `WM_SIZE` disegna
+      subito; da capire cosa costa in quel frame. Il primo ridimensionamento di un'altra finestra
+      (00:17:40) ha dato "Present lento" 28,6 ms: forse il primo Present dopo `ResizeBuffers`
+      (deduzione).
+- [ ] Menu di una colonna → "Raggruppa per…" → Tipo: una volta (2/12) il clic non ha raggruppato;
+      rifatto subito dopo, e poi con Data modifica, ha raggruppato al primo clic. Non riprodotto.
 
 ## 000000000000000000000000000000000000000000000000000000000000000000000000000. Profili: prompt 013 (z-f-dev, novembre 2026)
 

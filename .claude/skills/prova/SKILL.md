@@ -125,7 +125,12 @@ può (con il controllo dello schermo); altrimenti gli si chiede uno screenshot. 
   fatto scorrere in verticale): lo zoom della lista e lo scorrimento di lato delle tabelle del
   Markdown si provano da qui (`python -I prove/rotella.py <pid> 1`), poi si guarda con uno
   screenshot. La rotellina orizzontale invece la manda lo strumento (`scroll` a destra o a
-  sinistra);
+  sinistra). Funziona anche col tasto del mouse premuto dallo strumento (2/12: Ctrl+rotellina
+  durante un rettangolo);
+- `sposta.ps1 <pid> <x> <y> <larghezza> <altezza>`: sposta e ridimensiona la finestra di quel PID
+  senza attivarla (pixel veri dello schermo). Serve a portarla fuori dalla zona coperta dello
+  screenshot (sezione 4), a una misura precisa (984 × 672, la larghezza minima), a ridimensionarla
+  durante un trascinamento e a spostare una seconda finestra di prova senza cambiare chi è attiva;
 - `predefinito.bat`: [z]f al posto di Explorer (apre cartelle come un altro programma e simula
   Win+E); `ripristina-explorer.bat` è l'emergenza che rimette Explorer;
 - `hw.bat`, `warp.bat`, `ibrido.bat`: GPU (WinSxS con `--gpu=hw`, `--gpu=warp`, ibrido);
@@ -271,10 +276,13 @@ può (con il controllo dello schermo); altrimenti gli si chiede uno screenshot. 
   cestino: col solo strumento lo si clicca dove sta dopo l'hover (`mouse_move`, attesa, clic); un
   clic durante la dissolvenza si prova mandando movimento e clic insieme alla finestra, come fa
   `rotella.py` con la rotellina (prompt 009: il clic dello strumento armava il cestino).
-- **Una zona coperta nello screenshot:** una finestra non concessa e sempre in primo piano copre
-  un rettangolo dello schermo (prompt 016: il centro, sopra la finestra ingrandita). Le prove si
-  fanno nelle parti che restano visibili (la colonna Nome a sinistra, la prima riga di Icone,
-  l'anteprima in basso con Alt+Shift+P e il bordo alzato), senza cliccare nella zona coperta.
+- **Una zona coperta nello screenshot:** lo strumento copre con un rettangolo la finestra di
+  un'app non concessa, anche quando sta dietro (prompt 016: il centro dello schermo, sopra la
+  finestra ingrandita). `cattura.ps1` lì vede i pixel veri di z-f-dev (2/12: i valori di F12),
+  quindi la zona si legge da lì; per cliccare si porta la finestra di prova fuori dalla zona con
+  `sposta.ps1` (2/12: a sinistra, 600 × 1330), mai un clic dentro la zona coperta. La barra di
+  Claude, in alto a destra e sempre in primo piano, invece copre davvero: una finestra ingrandita
+  ci finisce sotto (anche per `cattura.ps1`), una larga 2000 px no.
 - **Un avviso che non si vede:** sta tra il filtro e i contatori, e con la finestra di prova
   stretta e l'anteprima larga non ha spazio (prompt 009): si chiude l'anteprima (Alt+P) o si
   allarga la finestra prima di guardarlo.
