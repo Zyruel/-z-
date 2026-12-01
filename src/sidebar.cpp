@@ -524,8 +524,8 @@ static bool favPlain(const SideItem& it) {
 // --- aprire un preferito-file ----------------------------------------------------------------
 // Su un thread: prima un'occhiata al file, poi la shell. Il file può essere sparito (rinominato da
 // fuori) o su una rete spenta, che fa aspettare 20–45 s: l'esito torna alla finestra e lo dice come
-// per una cartella (listErrNotice: il glifo della voce, o l'avviso). Mentre aspetta, una voce che ha
-// già il glifo mostra al suo posto l'anello (almeno un giro, come "Ricollega…").
+// per una cartella (listErrNotice: il glifo della voce, o l'avviso). Mentre aspetta, dopo
+// LOADING_AFTER, la voce mostra l'anello nella colonna del glifo, con o senza glifo (favOpening).
 struct FavOpen {
     HWND hwnd; std::wstring path;
     uint64_t gen = 0;          // superata da un'apertura dello stesso file chiesta dopo (Ricollega…)
@@ -537,12 +537,14 @@ struct FavOpen {
     double t0 = 0, ms = 0;     // F12: dal clic all'esito, sul thread (attesa della rete e della shell)
 };
 // Aperture in corso, una per file: un altro clic sullo stesso file mentre aspetta non lo riapre una
-// seconda volta. L'anello dopo l'esito (almeno un giro) vale per l'ultimo, fino a g_favOpenEnd
-struct FavPending { std::wstring path; uint64_t gen; };
+// seconda volta. L'anello compare dopo LOADING_AFTER dal clic (spin: da quando si vede), come
+// "caricamento…" di una cartella: un file che si apre subito non lampeggia, uno che aspetta la rete
+// lo dice. Dopo l'esito (almeno un giro) vale per l'ultimo, fino a g_favOpenEnd
+struct FavPending { std::wstring path; uint64_t gen; double spin; };
 static std::vector<FavPending> g_favPending;
 static uint64_t g_favOpenGen = 0;
 static std::wstring g_favOpening;
-static double g_favOpenAt = 0, g_favOpenEnd = 0;
+static double g_favOpenSpin = 0, g_favOpenEnd = 0;
 
 static DWORD WINAPI favOpenThread(void* p) {
     FavOpen* o = (FavOpen*)p;
@@ -567,18 +569,24 @@ static void favOpenStart(const std::wstring& path, bool again = false) {
     HANDLE h = CreateThread(nullptr, 0, favOpenThread, o, 0, nullptr);
     if (!h) { delete o; notice(L"Impossibile aprire " + path, false); return; }
     CloseHandle(h);
-    g_favPending.push_back({ path, o->gen });
+    // L'anello che si vede già (dopo Ricollega, o il giro finale dell'apertura di prima) continua:
+    // senza, sparirebbe per LOADING_AFTER e tornerebbe, un lampo
+    bool shown = again || (nowMs() < g_favOpenEnd && samePath(path, g_favOpening));
+    double spin = shown ? nowMs() : nowMs() + ui::LOADING_AFTER;
+    g_favPending.push_back({ path, o->gen, spin });
     g_favOpening = path;
-    g_favOpenAt = nowMs();
+    g_favOpenSpin = spin;
     g_favOpenEnd = 0;
+    if (!shown) SetTimer(A.hwnd, 21, ui::LOADING_AFTER, nullptr); // un frame quando l'anello deve comparire
     A.dirty = true;
 }
 
-// La voce si sta aprendo: al posto del glifo l'anello
+// La voce si sta aprendo da più di LOADING_AFTER: l'anello nella colonna del glifo
 static bool favOpening(const SideItem& it) {
     if (it.drive || it.place) return false;
-    for (const FavPending& f : g_favPending) if (samePath(f.path, it.path)) return true;
-    return nowMs() < g_favOpenEnd && samePath(it.path, g_favOpening);
+    double now = nowMs();
+    for (const FavPending& f : g_favPending) if (samePath(f.path, it.path)) return now >= f.spin;
+    return now < g_favOpenEnd && samePath(it.path, g_favOpening);
 }
 
 static void onFavOpen(FavOpen* o) {
@@ -590,8 +598,9 @@ static void onFavOpen(FavOpen* o) {
         if (g_favPending[i].gen == o->gen) { g_favPending.erase(g_favPending.begin() + i); i--; }
     }
     if (stale) { delete o; A.dirty = true; return; }
-    if (samePath(o->path, g_favOpening)) // almeno un giro d'anello; senza animazioni l'esito subito
-        g_favOpenEnd = A.animations ? std::max(nowMs(), g_favOpenAt + ui::SPIN_PERIOD) : 0;
+    // Se l'anello si è visto, almeno un giro; senza animazioni (o senza anello) l'esito subito
+    if (samePath(o->path, g_favOpening))
+        g_favOpenEnd = A.animations && nowMs() >= g_favOpenSpin ? g_favOpenSpin + ui::SPIN_PERIOD : 0;
     A.favOpenMs = o->ms;
     A.favOpenErr = o->err ? o->err : o->shellErr;
     if (o->err) {
@@ -1004,10 +1013,13 @@ static void drawSidebar(double dt) {
         }
         // Non raggiungibile: nella colonna delle frecce; in un preferito il cestino che entra lo
         // spinge a sinistra, con la stessa dissolvenza (sideOffX). Si clicca: fondo come il cestino.
-        if (off) {
+        // Un preferito-file che si sta aprendo ha l'anello allo stesso posto, glifo o no: con la rete
+        // appena caduta il glifo arriverebbe solo dopo l'attesa
+        bool opening = favOpening(it);
+        if (off || opening) {
             float gx = sideOffX(idx);
-            if (A.sideOffHover == idx) rrect(gx - g, y + g, (float)F.lineH + g * 2, A.sideItemH - g * 2, px(ui::R_S), C_HOVER_STRONG);
-            if (sideReconnecting(it) || favOpening(it)) drawSpinner(gx + F.lineH * 0.5f, y + A.sideItemH * 0.5f, floorf(FI.lineH * ui::SPIN_SIZE), C_DIM);
+            if (off && A.sideOffHover == idx) rrect(gx - g, y + g, (float)F.lineH + g * 2, A.sideItemH - g * 2, px(ui::R_S), C_HOVER_STRONG);
+            if (opening || sideReconnecting(it)) drawSpinner(gx + F.lineH * 0.5f, y + A.sideItemH * 0.5f, floorf(FI.lineH * ui::SPIN_SIZE), C_DIM);
             else drawUiIcon(gx, y, (float)F.lineH, A.sideItemH, IC_OFFLINE, C_ERR);
             right = std::min(right, gx - px(ui::GAP_M));
         }

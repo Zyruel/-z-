@@ -207,6 +207,9 @@ può (con il controllo dello schermo); altrimenti gli si chiede uno screenshot. 
     finestra di prova (3 volte nella 1.0.0-beta.6, lo ferma `regole.sh`).
   - La finestra di avanzamento di Windows di una copia lunga va davanti e prende la tastiera:
     un tasto durante la copia va a lei (1/12, Ctrl+Shift+N perso). Prima si clicca sulla lista.
+    Compare con un ritardo e può riprendere la tastiera anche dopo quel clic (prompt 015: ↓ è
+    arrivato a [z]f, il "txt" del filtro subito dopo no): un filtro "durante la copia" si scrive
+    prima di incollare, e durante si cambia solo il cursore, con un clic e una freccia.
   - La barra del titolo di [z]f è la barra delle schede: dopo aver ristretto la finestra il "+"
     si sposta, e un clic "al centro" può aprire una scheda (1/12). Il punto si riprende dallo
     screenshot dopo ogni cambio di dimensione.

@@ -31,14 +31,17 @@ restano sono in `prove\da-verificare.md`; i dettagli tecnici in
   scheda attuale. Si sposta e si toglie come una cartella. Uno zip si apre come una cartella, come
   nella lista. I preferiti di prima restano com'erano. Un preferito-file che non c'è più lo dice un
   avviso; uno su una rete spenta ha l'icona rossa come le cartelle. Un preferito nascosto (file o
-  cartella) ha l'icona attenuata, come nella lista.
+  cartella) ha l'icona attenuata, come nella lista. Se dopo il clic il file non si apre subito (una
+  rete appena caduta può tenerlo fermo 20–45 s), accanto alla voce gira l'anello finché si apre o
+  arriva l'icona rossa; un file che si apre subito non lo mostra.
 - **Copia nella stessa cartella:** copiando e incollando un file o una cartella dove già si trova
   (o trascinandolo lì con Ctrl) non compare più la finestra di Windows "la cartella di
   destinazione e quella di origine coincidono": la copia si chiama "relazione (2).docx", poi
   "relazione (3).docx", e un nome che finisce già con " (2)" passa a " (3)", come in Windows. Il
   cursore va sulla copia (se intanto non si è selezionato altro); se un filtro la nasconde lo dice
-  un avviso. Ctrl+Z la toglie. Da un'altra cartella su un nome che c'è già resta la domanda di
-  Windows (sostituire, saltare o tenerli tutti e due).
+  un avviso, anche quando intanto si è selezionato altro e il cursore resta dov'è. Ctrl+Z la
+  toglie. Da un'altra cartella su un nome che c'è già resta la domanda di Windows (sostituire,
+  saltare o tenerli tutti e due).
 - **Backspace non risale più alla cartella superiore:** toglie solo l'ultima lettera del filtro
   per nome, e senza filtro non fa niente. Per la cartella superiore resta Alt+↑.
 - **Correzioni:**

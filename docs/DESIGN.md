@@ -882,7 +882,9 @@ doppione.
     centrale; niente "Apri in nuova scheda"). Tooltip:
     il percorso e "Clic: apri · clic centrale: la sua cartella in nuova scheda". Un file che non c'è
     più dà l'avviso come una cartella ("Percorso non trovato: …"); su una rete spenta lo dice il
-    glifo, e mentre il clic aspetta la rete al posto del glifo c'è l'anello. Un preferito nascosto
+    glifo. Mentre il clic aspetta, nella colonna del glifo c'è l'anello, con o senza glifo (la rete
+    appena caduta non l'ha ancora), dopo `LOADING_AFTER` come "caricamento…" di una cartella: un
+    file che si apre subito non lampeggia (scelta di Zyruel, prompt 015). Un preferito nascosto
     (file o cartella) ha l'icona attenuata come nella lista. Uno zip si apre come una cartella (clic, nuova scheda, "Vai
     a"), ma è un file per l'icona, gli avvisi al maschile (anche con Ctrl+D a zip aperto) e i file
     trascinati, che non riceve; "Vai a" non elenca i preferiti-file. I file trascinati da uno zip
@@ -992,7 +994,8 @@ doppione.
     un nome che l'utente non ha scelto) porta il cursore sulla copia solo se intanto lì non si è
     cambiato cursore o selezione (`selMark`); se la copia c'è ma un filtro o un gruppo chiuso la
     nasconde, un avviso col suo nome e il motivo ("Copia creata: note (6).txt, nascosta dal
-    filtro", "…, in un gruppo chiuso");
+    filtro", "…, in un gruppo chiuso"), anche quando il cursore non ci va perché nella stessa
+    lista si è cambiata selezione (scelta di Zyruel, prompt 015: si sa sempre dov'è la copia);
   - **annulla e ripeti** danno sempre un avviso, perché possono agire in un'altra cartella: cosa
     e dove ("Annullato lo spostamento: 3 elementi di nuovo in Download", "Annullata la copia di
     a.txt: nel Cestino", "Ripetuta la rinomina: di nuovo foto.jpg"). Se qualcosa non si è potuto

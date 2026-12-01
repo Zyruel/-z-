@@ -252,7 +252,8 @@ struct App {
     TextField renameField;
     int renameEntry = -1;
     std::wstring selectAfterRefresh; // dopo rinomina, nuova cartella, Annulla, copia "nome (2)": dove mettere il cursore alla rilettura
-    std::wstring selectAfterNote;    // copia "nome (2)": l'avviso se la voce c'è ma non si vede (listReload)
+    std::wstring selectAfterNote;    // copia "nome (2)": l'avviso se la voce c'è ma non si vede (listReload)…
+    bool selectAfterQuiet = false;   // …e solo quello, senza cursore (selezione cambiata); conta solo con la nota
     double menuMs = 0, ourMenuMs = 0;
     int menuItems = 0;
     double verbMs = 0;   // comando della shell senza menu (Shift+Canc, Proprietà): preparazione sul thread

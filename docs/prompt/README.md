@@ -6,7 +6,6 @@
 
 | Prompt | Stato | Dopo | In parallelo con |
 | --- | --- | --- | --- |
-| [015](015-preferito-file-copia-avviso.md) · Preferito-file con la rete caduta; avviso della copia nascosta | pronto | 014 | — |
 | [016](016-rettangolo-ricarica.md) · Rettangolo dopo una ricarica | pronto | 015 | — |
 
 Il prossimo passo si sceglie con Zyruel da `docs/idee.md` e diventa un prompt qui.

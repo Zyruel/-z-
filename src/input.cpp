@@ -561,6 +561,7 @@ static LRESULT CALLBACK wndProcImpl(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         if (wp == 1) { A.error.clear(); KillTimer(hwnd, 1); }
         if (wp == 2) KillTimer(hwnd, 2);
         if (wp == 9) KillTimer(hwnd, 9); // "Vai a": cartella lenta da leggere, si mostra "caricamento…"
+        if (wp == 21) KillTimer(hwnd, 21); // preferito-file che non si è ancora aperto: l'anello (favOpening)
         if (wp == 3) { KillTimer(hwnd, 3); A.changePending = false; requestRefresh(); }
         if (wp == 4) { KillTimer(hwnd, 4); onGpuReady(); }
         if (wp == 13) { KillTimer(hwnd, 13); gpuRecoverStart(); return 0; } // GPU persa: nuovo tentativo

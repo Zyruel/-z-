@@ -11,23 +11,11 @@ quel codice, o tutti insieme in un momento tranquillo. Quando una voce è fatta 
   rileggere il file riscritto, chiudere per PID e rimettere il file di prima. Proposta:
   `prove\preferiti-formato.sh`, con il confronto col risultato atteso.
 
-- [ ] **Il clic su un preferito-file con la rete appena caduta non mostra niente per 20–45 s**
-  (`sidebar.cpp`, `favOpening`; dal controllo del prompt 012, dubbio). L'anello c'è solo se la voce
-  ha già il glifo; senza, il glifo arriva dopo l'attesa, in silenzio. Proposta: l'anello nella
-  colonna del glifo anche senza glifo quando `slowPath`, o "caricamento…" dopo `LOADING_AFTER` come
-  per una cartella.
-
 - [ ] **Copia "nome (2)", Nuova cartella e Annulla rileggono la cartella due volte in locale**
   (`fileops.cpp`, `onFileJob` e `onFsDone`; dal controllo del prompt 011, dubbio). Chiedono una
   rilettura per mettere il cursore sulla voce, che si somma a quella dell'osservatore, spesso già
   arrivata. Proposta: se la voce è già in `A.cur` (o nell'anteprima) selezionarla subito, senza
   rilettura.
-
-- [ ] **Copia "nome (2)" nascosta senza avviso se intanto si è cambiata selezione** (`fileops.cpp`,
-  `onFileJob`; dal controllo del prompt 011, dubbio). Se durante la copia si scrive un filtro o
-  si chiude un gruppo, `selMark` cambia: niente cursore e niente avviso, anche se la copia resta
-  nascosta. Proposta: tenere l'avviso senza spostare il cursore, o dire in DESIGN §7 che
-  l'avviso c'è solo col cursore.
 
 - [ ] **"Ricollega" mentre la cartella si sta ancora aprendo** (`tabs.cpp`, `hereNow`/`stillAt`;
   `sidebar.cpp`, `onNetDone`; dal controllo prima della 1.0.0-beta.10, probabile, non provato).

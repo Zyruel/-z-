@@ -6,6 +6,22 @@ aperta, con tra parentesi la parte già provata. Le sezioni vanno dalla più nuo
 vecchia. Le idee per dopo sono in `docs/idee.md`, le piccole cose da sistemare in
 `docs/da-sistemare.md`; le versioni vecchie sono in `build\` (`z-f-0.N.exe`).
 
+## 00000000000000000000000000000000000000000000000000000000000000000000000000000. Preferito-file con la rete caduta; avviso della copia nascosta: prompt 015 (z-f-dev, dicembre 2026)
+
+Compilato senza avvisi con MSVC (`build.bat dev`) l'1/12. Provato a schermo da Claude l'1/12 sera
+(z-f-dev con `prove\dev.bat`, cartella di prova con file finti, un preferito-file finto su
+`\\192.0.2.1\prova`, che non risponde; registro con le sole voci normali):
+
+- [ ] Il primo clic sulla finestra appena avviata (non ancora attiva), con `animazioni=0`, su una
+      voce col glifo: non ha aperto niente, il secondo sì; non capito se il primo clic arriva.
+- [ ] Un preferito-file locale che si apre subito: nessun anello (non provato per non aprire app
+      sul PC; dipende da `LOADING_AFTER`, 150 ms).
+- [ ] Il filtro scritto durante la copia (non prima): la finestra di avanzamento di Windows prende
+      la tastiera, e le lettere vanno a lei; con un clic sulla lista prima di scrivere dovrebbe
+      andare come la prova col filtro già scritto.
+- [ ] Copia nascosta da un gruppo chiuso durante la copia: "…, in un gruppo chiuso".
+- [ ] Le stesse due prove della copia nell'anteprima di una cartella.
+
 ## 0000000000000000000000000000000000000000000000000000000000000000000000000000. Sei correzioni dalle prove dell'1/12 (z-f-dev, dicembre 2026)
 
 Le sei voci sono state tolte da `docs/da-sistemare.md`; restano lì tre punti venuti dal controllo

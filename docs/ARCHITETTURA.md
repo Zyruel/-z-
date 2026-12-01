@@ -1311,8 +1311,12 @@ tolto 2.842 voci su 10.266 in 0,6 ms, con il lock tenuto al massimo 0,17 ms per 
   (`g_favPending`, un'apertura per file); "Ricollega…" riuscito lo riapre comunque, e l'esito
   dell'apertura di prima, ormai vecchio, si scarta (`FavOpen::gen`). Se la shell non lo apre lo dice
   Windows; il codice va solo in F12.
-  Mentre aspetta (una rete spenta: 20–45 s) una voce col glifo mostra l'anello, almeno un giro
-  (`favOpening`); una voce senza glifo (la rete appena caduta) no: dopo l'attesa prende il glifo.
+  Mentre aspetta (una rete spenta: 20–45 s) la voce mostra l'anello nella colonna del glifo, con o
+  senza glifo (`favOpening`): dopo `LOADING_AFTER` dal clic, come "caricamento…" di una cartella,
+  così un file che si apre subito non lampeggia (scelta di Zyruel, prompt 015). Il frame in cui
+  compare lo chiede il timer 21; `FavPending::spin` dice da quando si vede, e dopo l'esito resta
+  almeno un giro da lì, se si è visto. Un anello che si vede già (dopo "Ricollega…", `again`, o il
+  giro finale dell'apertura di prima quando si riclicca) continua senza attesa.
   F12: "preferito-file aperto (thread)", dal clic all'esito, col codice se non si è aperto.
   L'icona è quella che il file ha nella lista (`iconForFile`, con `iconReal` e `iconExt` divise
   da `iconFor`): un tipo con l'icona per file (.exe, .lnk) aspetta gli attributi senza icona, così
@@ -1642,6 +1646,10 @@ elementi 3,6 ms sul thread (mandarli nel Cestino 98 ms).
     creata: note (6).txt, nascosta dal filtro" o "…, in un gruppo chiuso": `filterTestPass` sulla
     sola voce, lo stesso controllo di `filterInto`), dal testo lasciato in `A.selectAfterNote` o
     `PV.selectNote`; con più copie "Copie create, la prima è …" (`copiesHere`, solo le "nome (N)").
+    Anche quando il cursore non ci va perché intanto, nella stessa lista e scheda
+    (`selMarkSameList`), si è cambiata selezione (un filtro scritto durante la copia, un gruppo
+    chiuso): allora la rilettura dà solo l'avviso, se la copia è nascosta, e il cursore resta
+    (`A.selectAfterQuiet`, `PV.selectQuiet`, letti solo con la nota; scelta di Zyruel, prompt 015).
   - **La voce attesa alla rilettura** (`selectAfterRefresh`, con rinomina e avviso) si dimentica
     quando arriva un'altra cartella (non se la lettura fallisce e si resta lì) o si cambia scheda
     (`selectAfterForget`): prima restava, e una

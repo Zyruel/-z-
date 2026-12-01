@@ -791,6 +791,13 @@ static std::wstring selMark(const std::wstring& dir) {
     return m;
 }
 
+// Stessa lista e stessa scheda, il resto del segno a parte: l'utente lì ha cambiato solo cursore o
+// selezione, e la copia non prende il cursore ma, se è nascosta, dice ancora dov'è
+static bool selMarkSameList(const std::wstring& a, const std::wstring& b) {
+    size_t n = a.find(L'|', 2);
+    return n != std::wstring::npos && b.size() > n && a.compare(0, n + 1, b, 0, n + 1) == 0;
+}
+
 // Rilascio di file veri: copia o sposta con l'esito di ogni elemento
 static bool fileTransfer(bool move, const std::vector<std::wstring>& src, const std::wstring& dest, const std::wstring& destName, bool notify) {
     if (!oleReady()) return false;
@@ -993,7 +1000,9 @@ static void onFileJob(FileJob* j) {
     // Una copia nella cartella dell'originale ha un nome nuovo ("nome (2)") che l'utente non ha
     // scelto: il cursore ci va, come dopo Nuova cartella, ma solo se intanto lì non ha cambiato
     // cursore o selezione (DESIGN §7, "Avvisi": l'esito di un lavoro non porta via). Se un filtro o
-    // un gruppo chiuso la nasconde lo dice un avviso (listReload). Una Nuova cartella che aspetta
+    // un gruppo chiuso la nasconde lo dice un avviso (listReload), anche se il cursore non ci va
+    // perché intanto, nella stessa lista, si è cambiata selezione (un filtro scritto durante la
+    // copia, un gruppo chiuso): così si sa sempre dov'è. Una Nuova cartella che aspetta
     // ancora la sua rilettura per la rinomina resta sua: la copia non le prende cursore e rinomina.
     // Si rilegge anche in locale, come per Annulla: la rilettura dell'osservatore può essere arrivata
     // prima di selectAfter, e da sola non sposterebbe il cursore
@@ -1002,17 +1011,21 @@ static void onFileJob(FileJob* j) {
         std::wstring dir = parentPath(j->copyHere);
         ListPane* cp = previewPaneFor(dir);
         bool renamePending = cp ? PV.renameAfter : A.renameAfterRefresh;
-        if (!renamePending && !j->selMark.empty() && selMark(dir) == j->selMark) {
+        std::wstring markNow = renamePending || j->selMark.empty() ? L"" : selMark(dir);
+        bool same = !markNow.empty() && markNow == j->selMark;
+        if (same || (!markNow.empty() && selMarkSameList(markNow, j->selMark))) {
             std::wstring leaf = leafOf(j->copyHere);
             std::wstring note = j->copiesHere > 1 ? L"Copie create, la prima è " + leaf : L"Copia creata: " + leaf;
             if (cp) {
                 PV.selectAfter = leaf;
                 PV.selectNote = note;
+                PV.selectQuiet = !same;
                 pp = cp;
                 pvSelect = true; // una rilettura sola qui sotto, anche in rete
             } else {
                 A.selectAfterRefresh = leaf;
                 A.selectAfterNote = note;
+                A.selectAfterQuiet = !same;
                 requestRefresh();
             }
         }

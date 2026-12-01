@@ -813,9 +813,9 @@ static void listErrNotice(const std::wstring& p, DWORD err, bool file = false) {
 // PaneScope, l'anteprima (pvPaneSet). Restano filtro e scorrimento; selezione, cursore, ancora e voce
 // in rinomina si ritrovano per nome (minuscolo: buildLower). selectAfter: dopo una rinomina, una
 // nuova cartella, Annulla o una copia "nome (2)", la voce su cui mettere il cursore (renameAfter: da
-// rinominare; noteIfHidden: l'avviso se c'è ma non si vede); se la lettura non la contiene ancora,
-// resta per la prossima
-static void listReload(Listing* l, std::wstring& selectAfter, bool& renameAfter, std::wstring& noteIfHidden) {
+// rinominare; noteIfHidden: l'avviso se c'è ma non si vede; quiet, con la nota: solo l'avviso, il
+// cursore resta dov'è); se la lettura non la contiene ancora, resta per la prossima
+static void listReload(Listing* l, std::wstring& selectAfter, bool& renameAfter, std::wstring& noteIfHidden, bool quiet) {
     std::unordered_map<std::wstring, bool> selNames;
     std::wstring curName, anchorName, renameName;
     int oldSel = A.sel;
@@ -869,10 +869,11 @@ static void listReload(Listing* l, std::wstring& selectAfter, bool& renameAfter,
         bool found = false;
         for (int i = 0; i < (int)A.view.size(); i++)
             if (want == l->lowerName(l->e[A.view[i]])) {
+                found = true;
+                if (quiet && !noteIfHidden.empty()) break; // si vede: niente da dire, e il cursore è dell'utente
                 A.sel = i;
                 selOnly(i);
                 ensureVisible();
-                found = true;
                 if (renameAfter) { renameAfter = false; beginRename(); }
                 break;
             }
@@ -897,7 +898,7 @@ static void listReload(Listing* l, std::wstring& selectAfter, bool& renameAfter,
 
 static void applyRefresh(Listing* l) {
     A.sortMs = l->sortMs;
-    listReload(l, A.selectAfterRefresh, A.renameAfterRefresh, A.selectAfterNote);
+    listReload(l, A.selectAfterRefresh, A.renameAfterRefresh, A.selectAfterNote, A.selectAfterQuiet);
     A.refreshCount++;
     A.refreshLatency = nowMs() - A.refreshStart;
     A.dirty = true;
