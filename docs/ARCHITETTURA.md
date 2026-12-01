@@ -172,6 +172,12 @@ condivise sono in `app.h`.
 - **Finestra Win32** con swapchain D3D11 in modalità flip e latenza di un frame
   (`SetMaximumFrameLatency(1)` e l'oggetto d'attesa della swapchain). La finestra compare subito
   con lo sfondo del tema.
+- **Attivazione dopo il primo frame** (`main.cpp`, dopo la 0.25, deciso con Zyruel): la finestra
+  si mostra con `SW_SHOWNOACTIVATE`, poi si crea D3D e si disegna il primo frame, e solo dopo
+  `SetForegroundWindow`. Se chi avvia [z]f chiede la finestra ridotta a icona o ingrandita
+  (`STARTUPINFO`), si mostra come prima. In F12 "attivazione (dopo il primo frame)";
+  `--prova-avvio` scrive nel registro "prova avvio: contenuto" e "prova avvio: primo fuoco" (con 1
+  se la finestra è in primo piano) e chiude la finestra.
 - **Rendering ibrido** (predefinito, `hybrid.cpp`): il primo frame lo disegna WARP, il renderer
   software di Direct3D. Quando WARP è pronto, un thread inizializza la GPU; poi il programma passa
   alla GPU senza sfarfallio: disegna su una seconda finestra figlia posta sotto la prima, aspetta
@@ -279,6 +285,16 @@ condivise sono in `app.h`.
   `CreateWindowEx` ritardavano tutto l'avvio (1,6–2,8 ms, contro 0,0 dell'icona generica).
 - Con la finestra coperta l'attesa del vsync può arrivare a 100 ms: per questo il ciclo aspetta
   vsync e messaggi insieme.
+- L'attivazione va dopo il primo frame perché il primo fuoco di una finestra costa a Windows
+  14–17 ms (il secondo 0,5 ms): avvia il Text Input Framework del thread (`textinputframework.dll`,
+  `CoreMessaging.dll`, `CoreUIComponents.dll`, `wintypes.dll`, `Oleacc.dll`, `OLEAUT32.dll`…), che
+  serve a IME, pannello delle emoji e dettatura. Nel registro è il "messaggio lento 0x0006" (a
+  volte con dentro `0x0281`, `WM_IME_SETCONTEXT`), in `DefWindowProc`: [z]f non gestisce né
+  `WM_ACTIVATE` né `WM_IME_SETCONTEXT`. Caricare prima quelle DLL su un altro thread toglie solo
+  circa 3 ms: il resto è l'avvio per thread, che si fa solo sul thread della finestra.
+  Disattivare il Text Input Framework per [z]f toglierebbe anche IME ed emoji: no. Le volte lente
+  (25–80 ms) sono probabilmente l'attesa di un altro processo di Windows, come TextInputHost, o la
+  cache del disco fredda.
 - L'hover si ricalcola a ogni frame invece che dopo ogni cosa che sposta la lista (rotellina,
   scorrimento morbido, filtro, ricarica, gruppi, pannelli che si aprono): un punto solo le copre
   tutte, anche quelle che verranno, e un frame si disegna solo quando qualcosa è cambiato.
@@ -304,6 +320,19 @@ condivise sono in `app.h`.
   58 ms, a disco freddo): è anche il costo in più di una finestra separata, prima del suo avvio.
 - con l'icona l'exe cresce di 46 KB, quasi tutti suoi (1.050.624 → 1.097.728 byte); il contenuto
   visibile non cambia (`prove\avvio.bat`, 20 avvii alternati: mediana 52,5 ms senza, 52,9 con).
+- primo fuoco con `prove\ime-avvio.cpp` (una finestra nascosta che prende il fuoco solo nel suo
+  thread), 20 processi: 14–17 ms. Prima dello spostamento il registro aveva "messaggio lento
+  0x0006" in 3 avvii su 91 (25,5, 58,9 e 77,6 ms), sempre 40–85 ms dopo "--- avvio", cioè in
+  `ShowWindow`. Attivazione dentro `ShowWindow` e dopo il primo frame a confronto
+  (`prove\avvio.bat` con `--prova-avvio`, 16 avvii alternati per build):
+
+  | | contenuto visibile (mediana, min–max) | primo fuoco | in primo piano |
+  |---|---|---|---|
+  | in `ShowWindow` | 74 ms (56–120) | 29 ms (16–65), prima del frame | 16 su 16 |
+  | dopo il primo frame | **51 ms** (37–63) | 11,5 ms (10–14), dopo il frame | 16 su 16 |
+
+  Con `--prova-avvio` la chiusura subito dopo l'avvio registra "messaggio lento 0x0010" (30–100 ms,
+  a volte con dentro "0x0086"): è la chiusura a metà del passaggio WARP → GPU, solo nella prova.
 
 ## Lettura delle cartelle e lista
 
@@ -579,8 +608,9 @@ non di tutte: ogni finestra è un processo, e raccoglierle tutte vorrebbe un mes
   shell (`shellReady`). Lo stesso aspetta l'icona grande dell'anteprima e delle miniature
   (`pvBigIcon`), che usa le stesse icone di sistema su un altro thread.
 - L'alfa si ricava disegnando l'icona due volte, su nero e su bianco. Le icone vanno nell'atlante
-  BGRA sulla GPU; finché un'icona non è pronta si vede un segnaposto, che l'icona sostituisce con
-  una dissolvenza incrociata, e il thread UI non aspetta mai. Per la cache c'è anche una copia
+  BGRA sulla GPU; finché un'icona non è pronta si vede un segnaposto (`render.cpp`, linguetta e
+  corpo di una cartella o un foglio, con le proporzioni `PH_*` di `theme.h`), che l'icona
+  sostituisce con una dissolvenza incrociata, e il thread UI non aspetta mai. Per la cache c'è anche una copia
   sulla CPU, così le icone si ricaricano quando si passa da WARP alla GPU.
 
 **Perché così.**
@@ -1385,6 +1415,14 @@ thread, ognuna rifà la ricerca) si misura a parte con `prove\vai-a-misura.cpp`.
 (F4 in System32, 1/12, z-f-dev, 100%): apertura 0,28 ms con 3.403 candidati, ricerca 0,36 ms a
 tasto (peggiore 0,37), sottocartelle lette sul thread in 45,1 ms (25 cartelle).
 
+**Caso peggiore** (0.25, Ryzen 9 7900, `prove\vai-a-misura.cpp`): 30 cartelle attive con 3.000
+sottocartelle ciascuna (`DIR_MAX`), 90.000 nomi. Ogni ricerca costa 2,5–5,8 ms; la peggiore è una
+ricerca che sta tutta nel percorso delle cartelle, come "users\utente", perché ogni sottocartella
+passa al confronto col percorso intero. Con le cartelle che arrivano una alla volta la somma è
+40–70 ms, ma divisa in 30 messaggi, ognuno sotto `LOG_GOTO`, con frame in mezzo: niente da
+cambiare. Con i dati veri (preferiti e 20 recenti: 25 cartelle, 248 nomi) 0,04 ms. A campo vuoto,
+il caso più comune all'apertura, le cartelle che arrivano non entrano nemmeno nella ricerca.
+
 ## Menu e comandi della shell
 
 **Come funziona.**
@@ -1403,6 +1441,15 @@ tasto (peggiore 0,37), sottocartelle lette sul thread in 45,1 ms (25 cartelle).
   Le scorciatoie delle voci vengono da `kShortcuts` (`options.cpp`, `shortcutFor`). Regole del
   menu (voci disattivate o assenti, scambio con `menu_completo`): `DESIGN.md`, "Menu
   contestuale".
+- **Tasti dalla tabella** (0.25, deciso con Zyruel): un tasto che esegue solo un comando è una riga
+  `K(comando, modificatori, tasto)` di `kShortcuts`. `onKey` lo cerca lì (`shortcutCmd`) e lo
+  esegue con lo stesso codice del menu (`menuRun(id, CmdCtx)`, con i `case` dei comandi senza voce:
+  `M_BACK`, `M_FWD`, `M_UP`, `M_EDIT_PATH`, `M_SIDEBAR`); `WM_SYSKEYDOWN` e `WM_SYSCHAR` passano a
+  `onKey` i tasti Alt della tabella, gli altri (Alt+F4) restano a Windows; il nome mostrato si
+  ricava dal tasto (`keyName`). I modificatori devono essere esattamente quelli della tabella:
+  Ctrl+Shift+W, Ctrl+Shift+T, Ctrl+Invio, Shift+Invio e Shift+F5, che prima facevano la stessa cosa
+  senza il tasto in più, non fanno niente. Alt+P con un menu aperto chiude il menu, come ogni
+  tasto; con "Vai a" aperto non fa niente, come Alt+frecce.
 - **Indietro e Avanti senza la tastiera normale** (`historyCmd`, `input.cpp`): i tasti laterali
   del mouse alla pressione (`WM_XBUTTONDOWN`); i tasti del browser e i gesti del touchpad
   ("Spostamento indietro/avanti" di Windows) come `WM_APPCOMMAND`. Secondo la documentazione è
@@ -1458,7 +1505,22 @@ tasto (peggiore 0,37), sottocartelle lette sul thread in 45,1 ms (25 cartelle).
 - oggetto della shell: 20.000 file 1,6 s in locale, 8 s su una condivisione, sul thread; una voce
   sola 8–10 ms (Proprietà di un file 9,7 ms, "Apri con…" 8,2 ms); un percorso di rete di un NAS,
   la prima volta, 22,4 s di attesa della rete, solo sul thread del menu. Shift+Canc e Proprietà
-  di più voci si misurano a parte, con gli stessi passi, con `prove\shell-verbi.cpp`.
+  di più voci si misurano a parte, con gli stessi passi, con `prove\shell-verbi.cpp`;
+- Shift+Canc e Proprietà di più voci prima del comando (0.25, Ryzen 9 7900, file vuoti; fino ad
+  allora sul thread dell'interfaccia e fuori dal registro):
+
+  | voci | locale | `\\localhost\c$` |
+  |---|---|---|
+  | 20 | 8 ms (40 la prima volta) | 14 ms |
+  | 500 | 38 ms | 160 ms |
+  | 2.000 | 131 ms | 680 ms |
+  | 20.000 | 1.620 ms (ParseDisplayName 530, QueryContextMenu 1.100) | 8.100 ms (ParseDisplayName 8.070) |
+
+  Poi, dentro `InvokeCommand`: Shift+Canc con 20.000 voci conta gli elementi per 1,4 s prima della
+  conferma (3,1 s dal tasto alla finestra) e, risposto "Sì", elimina lì dentro (21 s per 20.000
+  file vuoti); Proprietà torna in 3 ms e la sua finestra arriva dopo 7 s dal suo thread. La
+  condivisione era SMB verso lo stesso PC: una rete vera costa di più. Un clic durante l'attesa
+  non annulla il comando (il menu sì).
 
 ## Operazioni sui file e annulla
 
@@ -1915,7 +1977,9 @@ predefiniti, tre preferiti diventati uno, due viste diventate una.
 perché `vcvars64.bat` lo chiama per nome: senza, scrive "vswhere.exe non è riconosciuto" (innocuo, ma
 in mezzo all'uscita dove si cercano gli avvisi). Se nel PATH c'è anche `fxc.exe` (incluso nel
 Windows SDK), gli shader vengono precompilati e l'avvio è più rapido; altrimenti vengono compilati
-all'avvio, e la barra di stato lo segnala. L'icona (`src\z-f.rc`) la compila `rc.exe`, anche lui
+all'avvio, e la barra di stato lo segnala. Per questo `kShaderSrc` in `gfx.cpp` è una copia di
+`shader.hlsl`, doppia di proposito: senza, zig e MSVC senza fxc non avrebbero shader. Chi cambia
+`shader.hlsl` cambia anche lei. L'icona (`src\z-f.rc`) la compila `rc.exe`, anche lui
 del Windows SDK, in `build\z-f.res`, che va al link con il resto.
 
 Oltre alla build di rilascio (`build\z-f.exe`) e a `debug`:
