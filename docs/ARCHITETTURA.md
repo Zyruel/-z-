@@ -512,6 +512,14 @@ condivise sono in `app.h`.
     profilo (`profileFind`) e lo consegna come le schede da riaprire, con le righe dell'anteprima
     in fondo a quelle di `impostazioni.txt` (valgono loro, senza riscrivere il file). Un nome che
     non c'è: la cartella utente e un avviso.
+  - **Misurato** (1/12/2026, `--prova-avvio`, 8 giri alternati, mediane di "contenuto" e
+    "icone"): build di prima del prompt (3aee222) 65,6 e 98,0 ms; build di oggi senza
+    `profili.txt` 49,9 e 76,7 ms, con `profili.txt` (2 profili) 41,1 e 68,0 ms: nessun
+    peggioramento, le differenze stanno nella variazione da un avvio all'altro (min–max 36–112 ms).
+    Un profilo in una finestra nuova (`--profilo=Lavoro`: 2 schede, anteprima in basso su un
+    file di testo) 55,9 e 81,2 ms, dentro il riferimento di 64–80 ms per il contenuto.
+    Aprire un profilo al posto delle schede costa quanto aprire la sua cartella attiva: le altre
+    schede non si leggono finché non diventano attive (non misurato a parte).
   - **Il nome sul pulsante** lo misura `titleLayout` (`app.cpp`, la barra del titolo: `layout()`
     la chiama a ogni frame, e da sola `tabNew`, `tabClose`, `tabsRestore` e `tabsReplace`, perché i
     clic tra un cambio di schede e il frame dopo trovino la geometria giusta): prende lo spazio che

@@ -252,7 +252,12 @@ può (con il controllo dello schermo); altrimenti gli si chiede uno screenshot. 
 - **Le coordinate si leggono dallo screenshot intero, non dallo zoom:** l'immagine dello zoom non
   dice la sua scala, e una x stimata da lì sbaglia di qualche pixel (prompt 007: un doppio clic su
   "10" è caduto sullo spazio prima). Lo zoom serve a guardare, poi il punto si prende sullo
-  screenshot.
+  screenshot. Lo stesso per il PNG di `cattura.ps1` (1/12: un clic su "… 3 voci" stimato da lì è
+  caduto sulla parentesi, e sembrava un difetto).
+- **Alt+Tab verso Claude:** la finestra di Claude sta sull'altro monitor, quindi dopo Alt+Tab il
+  mouse resta sopra z-f-dev e Windows le manda un movimento: si prova il caso "un'altra app
+  davanti che non copre il mouse" (1/12, tooltip che tornava). Chi è davanti lo dice
+  `GetForegroundWindow` (da PowerShell con `Add-Type`), non lo screenshot, che non mostra Claude.
 - **Ciò che si sposta sotto il mouse:** lo strumento muove il mouse e clicca dopo più dei ~100 ms
   di una dissolvenza. Il glifo rosso di un preferito, sotto il mouse, scivola a sinistra del
   cestino: col solo strumento lo si clicca dove sta dopo l'hover (`mouse_move`, attesa, clic); un

@@ -188,6 +188,12 @@ quel codice, o tutti insieme in un momento tranquillo. Quando una voce è fatta 
   (`<Elem…>`). "… N voci" si vede e si clicca. Proposta: tagliare con "…" anche il tag che chiude
   quando da solo non ci sta.
 
+- [ ] **`prove\avvio.bat` non confronta due build** (strumento; visto l'1/12 chiudendo il prompt
+  013, proposta): i giri alternati della build di prima e di quella nuova, con o senza un file di
+  `%APPDATA%\z-f-dev` e con argomenti (`--profilo=`), e le mediane li ha fatti uno script scritto
+  sul momento nello scratchpad, come nei prompt prima. Proposta: un `prove\avvio-confronto.sh`
+  con i casi come argomenti e le mediane in fondo, citato in `/prova` sezione 7.
+
 - [ ] **Tooltip delle voci sotto il pannello F12** (`tooltip.cpp`, `tipTarget`; visto a schermo
   l'1/12 sera, dubbio): col pannello F12 aperto, il mouse sopra il pannello mostra il tooltip
   della voce della lista o della barra laterale che sta sotto, disegnato sopra il pannello. Da
