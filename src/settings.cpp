@@ -397,6 +397,7 @@ static void fontSizeStep(int delta) {
     int first = firstVisibleItem(); // resta in vista la stessa voce
     F.px = px;
     fontCreate(A.scale);
+    titleHoldRelease(); // larghezze tenute misurate col testo di prima
     layout();
     scrollToItem(first);
     clampScroll();

@@ -164,6 +164,7 @@ static void profileSave(const std::wstring& raw) {
     if (i >= 0) PF.v[i].lines = profileCapture();
     else PF.v.push_back(Profile{ name, profileCapture() });
     A.profile = i >= 0 ? PF.v[i].name : name;
+    titleHoldRelease(); // un nome nuovo si vede intero, e la barra si ridispone una volta sola
     layout(); // il nome sul pulsante della barra del titolo
     profilesWrite();
     notice(L"Profilo " + A.profile + (i >= 0 ? L" aggiornato" : L" salvato"), true);

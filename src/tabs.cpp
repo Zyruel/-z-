@@ -124,19 +124,35 @@ static void tabNew(const std::wstring& path, bool activate, const std::wstring& 
     int at = (A.tabOpenAfter > A.tab && A.tabOpenAfter < (int)A.tabs.size() ? A.tabOpenAfter : A.tab) + 1;
     A.tabs.insert(A.tabs.begin() + at, std::move(t));
     A.tabOpenAfter = at;
+    titleHoldRelease(); // una scheda nuova chiude la serie di chiusure
+    titleLayout(); // una scheda in più: il nome del profilo può doversi accorciare
     if (activate) tabActivate(at);
     A.dirty = true;
 }
 
+static float tabWidth();
+static int tabHit(int x, int y, bool* closeHit, bool* plusHit);
+
 static void tabClose(int i) {
     if (i < 0 || i >= (int)A.tabs.size()) return;
     if (A.tabs.size() == 1) { PostMessageW(A.hwnd, WM_CLOSE, 0, 0); return; }
+    if (A.tabHoldW <= 0 && titleMouseOver()) { // la prossima × resta sotto il mouse (titleHoldCheck)
+        A.tabHoldW = tabWidth();
+        A.profHoldW = A.profNameW;
+    }
     if (i == A.tab) tabActivate(i + 1 < (int)A.tabs.size() ? i + 1 : i - 1);
     delete A.tabs[i].cur; // non è più la scheda attiva: il suo stato è nel guscio
     A.tabs.erase(A.tabs.begin() + i);
     if (A.tab > i) A.tab--;
     A.tabHover = -1;
+    A.tabCloseHover = A.tabPlusHover = false;
     A.tabOpenAfter = -1;
+    titleLayout(); // una scheda in meno: il nome del profilo torna a starci
+    if (A.tabHoldW > 0) { // il mouse è fermo sulla barra: la scheda arrivata sotto mostra subito la sua ×
+        POINT p;
+        if (GetCursorPos(&p) && ScreenToClient(A.hwnd, &p))
+            A.tabHover = tabHit(p.x, p.y, &A.tabCloseHover, &A.tabPlusHover);
+    }
     A.dirty = true;
 }
 
@@ -299,6 +315,8 @@ static void tabsRestore(const std::vector<SavedTab>& saved, int active, bool rep
         A.tab += (int)add.size();
         A.tabOpenAfter = -1;
     }
+    titleHoldRelease();
+    titleLayout(); // altre schede: il nome del profilo può doversi accorciare
     A.dirty = true;
 }
 
@@ -317,6 +335,8 @@ static void tabsReplace(const std::vector<SavedTab>& saved, int active) {
     }
     tabActivate(old + active);
     while (old-- > 0) tabClose(0);
+    titleHoldRelease(); // schede di un profilo, non chiuse una a una: niente da tenere
+    titleLayout();
 }
 
 // Dal thread veloce dell'avvio: le schede da riaprire (anche nessuna), con il profilo in uso
@@ -344,7 +364,9 @@ static void onStartTabs(StartTabs* s) {
 // --- barra delle schede -------------------------------------------------------
 
 static float tabWidth() {
-    return floorf(std::max(px(ui::TAB_MIN), std::min(px(ui::TAB_MAX), A.tabStripW / (float)A.tabs.size())));
+    float n = (float)A.tabs.size();
+    if (A.tabHoldW > 0 && A.tabHoldW * n <= A.tabStripW) return A.tabHoldW; // chiusura col mouse qui: ferma
+    return floorf(std::max(px(ui::TAB_MIN), std::min(px(ui::TAB_MAX), A.tabStripW / n)));
 }
 
 // Indice della scheda sotto il punto, -1 se nessuna. closeHit: sopra la ×. plusHit: sopra il +.

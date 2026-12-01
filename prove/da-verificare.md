@@ -35,48 +35,73 @@ Compilata senza avvisi con MSVC e con zig il 30/11. Provate da Claude il 30/11 s
       `--profilo=Prova A`; con "Èlite" ed "èlite" nel file resta solo il primo, e `--profilo=ÈLITE`
       lo apre.
 
-Da provare a schermo, in z-f-dev con `prove\dev.bat`, anche a 175%:
-- [ ] Barra del titolo: dopo ⚙ il pulsante dei profili (icona e ˅, senza nome); tooltip "Profili"
-      con "Aprire un profilo" e la scorciatoia Ctrl+Shift+P. Le schede partono dopo il pulsante.
-- [ ] Clic sul pulsante: la tendina sotto, con solo "Crea profilo…"; il pulsante resta evidenziato.
-      Clic su "Crea profilo…": diventa una casella "Nome del profilo"; scrivere "Lavoro", Invio:
-      avviso "Profilo Lavoro salvato", il pulsante mostra "Lavoro". Esc nella casella torna alla
-      voce e il menu resta; Invio a casella vuota non fa niente; Ctrl+V incolla nella casella.
-- [ ] Con tre schede (una con una voce selezionata) e l'anteprima aperta in basso: salvare
-      "Lavoro"; poi chiudere due schede, spostare l'anteprima a destra e chiuderla; aprire
-      "Lavoro" dalla tendina: tornano le tre schede nello stesso ordine, la scheda attiva e la voce
-      selezionata, l'anteprima aperta in basso con la sua altezza. Le schede inattive si leggono
-      solo quando le si apre.
-- [ ] Un secondo profilo "Foto" con altre cartelle: aprire uno e l'altro, le schede non si
-      mescolano; la spunta nella tendina segue il profilo in uso.
-- [ ] Sulla voce sotto il mouse i glifi salva ed elimina; salva aggiorna il profilo ("Profilo
-      Lavoro aggiornato"). Elimina: il primo clic diventa rosso con "Elimina?", il secondo
-      elimina ("Profilo Foto eliminato"); un doppio clic non elimina; uscendo dalla voce o con Esc
-      la conferma si annulla. Se era il profilo in uso il pulsante torna senza nome.
-- [ ] Ctrl+Shift+P: la tendina con la prima voce attiva; frecce, Invio apre, Canc due volte
-      elimina, Esc chiude. Con "Elimina?" attivo, Invio e Spazio tolgono solo la conferma (il
-      profilo non si apre). La manina sopra i glifi; il tooltip del pulsante ha "Sulla voce".
-- [ ] In una cartella di prova con un file selezionato: Canc tenuto premuto su un profilo mostra
-      solo "Elimina?"; la seconda pressione, tenuta a lungo, elimina il profilo e il file della
-      lista **non** va nel Cestino.
-- [ ] Aperta con Ctrl+Shift+P col mouse fermo sul glifo salva della prima voce: un clic senza
-      muovere il mouse salva (non apre).
-- [ ] Con una ventina di profili a 175%, in una finestra bassa: la tendina scorre (rotellina,
-      frecce) e "Crea profilo…" si raggiunge.
-- [ ] `--profilo=` con un nome che non c'è: la cartella utente e l'avviso "Profilo … non trovato",
-      che resta. Con `--profilo=lavoro` il pulsante dice "Lavoro", com'è salvato.
-- [ ] Il profilo in uso eliminato in un'altra finestra: aprendo qui la tendina, il pulsante perde il
-      nome e le schede restano.
-- [ ] Finestra stretta (420 px) con un nome lungo: il nome si accorcia o sparisce, le schede e "+"
-      non finiscono sotto i pulsanti di sistema.
-- [ ] Opzioni → Finestra → "Un profilo si apre": "In una finestra nuova"; scegliere un profilo
-      apre un'altra finestra con le sue schede e l'anteprima; quella di prima non cambia. Doppio
-      clic su ‹ › del selettore: cambia una volta sola.
-- [ ] Con "Schede riaperte all'avvio": chiudere la finestra principale con un profilo in uso e
-      riaprirla: il pulsante mostra ancora il nome.
-- [ ] Due finestre: salvare un profilo nella prima, aprire la tendina nella seconda: c'è.
-- [ ] Un nome lungo (più di 160 px): troncato con "…" sul pulsante, intero nel tooltip.
-- [ ] Registro pulito dopo le prove.
+Provate da Claude l'1/12 a schermo, in z-f-dev con `prove\dev.bat` (Zyruel al PC), in una cartella
+di prova con file finti:
+- [x] Barra del titolo: dopo ⚙ il pulsante dei profili (icona e ˅, senza nome); tooltip "Profili"
+      con "Aprire un profilo", "Sulla voce" e la scorciatoia Ctrl+Shift+P (con un profilo in uso
+      anche "In uso" col nome intero). Le schede partono dopo il pulsante.
+- [x] Clic sul pulsante: la tendina sotto, con solo "Crea profilo…"; il pulsante resta evidenziato.
+      "Crea profilo…" diventa la casella "Nome del profilo"; Esc torna alla voce e il menu resta;
+      Invio a casella vuota non fa niente; Ctrl+V incolla; Invio: "Profilo Lavoro salvato" e il
+      pulsante mostra "Lavoro".
+- [x] Tre schede, la seconda attiva con un file selezionato, anche la prima con una selezione,
+      anteprima in basso: salvato "Lavoro"; chiuse due schede, anteprima a destra e chiusa; aperto
+      "Lavoro": tornano le tre schede nell'ordine, la scheda attiva, le due selezioni e l'anteprima
+      in basso alla stessa altezza.
+- [x] Un secondo profilo "Foto" con altre cartelle e senza anteprima: aprendo uno e l'altro le
+      schede non si mescolano; la spunta segue il profilo in uso.
+- [x] Glifi salva ed elimina sulla voce sotto il mouse; salva dà "Profilo Lavoro aggiornato".
+      Elimina: il primo clic "Elimina?" in rosso, uscendo dalla voce si annulla, un doppio clic non
+      elimina, Esc toglie la conferma e il menu resta; due clic separati: "Profilo Foto eliminato",
+      il pulsante torna senza nome, le schede restano. Dopo un'eliminazione la tendina si chiude.
+- [x] Ctrl+Shift+P: la prima voce attiva; frecce, Invio apre, Canc due volte elimina ("Profilo Tre
+      eliminato"), Esc chiude. Con "Elimina?" attivo, Invio e Spazio tolgono solo la conferma.
+- [x] Con file2.txt selezionato nella lista: Canc tenuto 1,5 s su un profilo mostra solo
+      "Elimina?"; tenuto 2 s di nuovo elimina il profilo, e file2.txt è ancora nella cartella.
+- [x] Aperta con Ctrl+Shift+P col mouse già fermo sul glifo salva: il clic senza muovere salva
+      ("Profilo Lavoro aggiornato", le schede restano due), non apre.
+- [x] 21 profili scritti a mano in `profili.txt`, finestra alta 450 px fisici: la tendina ha la
+      barra di scorrimento, la rotellina la porta in fondo, 21 volte ↓ arriva a "Crea profilo…".
+- [x] `--profilo=Inesistente`: la cartella utente e "Profilo Inesistente non trovato" in rosso
+      (dura i 4 s degli avvisi d'errore, non lo cancella l'arrivo della cartella).
+      `--profilo=lavoro`: il pulsante dice "Lavoro".
+- [x] "Cinque" in uso in una finestra, eliminato da un'altra: aprendo qui la tendina il pulsante
+      perde il nome e le schede restano.
+- [x] Due finestre: il profilo salvato nella prima c'è nella tendina della seconda.
+- [x] Un nome lungo: "Progetto con un nome da…" sul pulsante, intero nel tooltip ("In uso").
+- [x] Opzioni → Finestra → "Un profilo si apre": il doppio clic su › cambia una volta sola ("In una
+      finestra nuova"); scegliendo "Lavoro" si apre un'altra finestra con le sue schede e
+      l'anteprima, quella di prima non cambia.
+- [x] "Schede riaperte all'avvio": finestra principale chiusa con "Lavoro" in uso e riaperta: il
+      pulsante dice "Lavoro", tornano le schede.
+- [x] Registro pulito: solo `primo Present GPU`, `0x8002`, `attesa vsync lunga`, una chiusura da
+      0,5 ms.
+- [x] Finestra al minimo (420 px logici, 735 fisici sul PC di Zyruel) col nome lungo. Prima: con 6
+      schede l'ultima e "+" finivano sopra riduci, ingrandisci e chiudi, perché il nome lasciava
+      posto a una sola scheda da `TAB_MIN`. Corretto l'1/12 (`titleLayout` in `app.cpp`, chiamata
+      anche da `tabNew`, `tabClose` e `tabsRestore`): con 1–3 schede "Progetto con un nome da…",
+      con 4 "Progetto con un nom…", con 6 il nome sparisce e schede e "+" restano prima dei
+      pulsanti; chiudendone tre torna; lo stesso con le schede aperte in background col clic
+      centrale. Senza profilo le schede sforano ancora da 9 (`docs/da-sistemare.md`).
+- [x] Chiudere più schede di fila (dal controllo dell'1/12: dopo la correzione sopra, chiudendo una
+      scheda il nome cresceva e la barra scivolava a destra). Con la tenuta (`titleHoldCheck`),
+      finestra al minimo, nome lungo, 6 schede: tre clic nello stesso punto sulla × della terza
+      chiudono una dopo l'altra le schede che arrivano lì (6 → 3), larghezze e nome fermi; il mouse
+      sulla lista: il nome torna e le schede si riallargano. Col mouse spostato sullo spazio vuoto
+      della barra dopo la chiusura la tenuta resta; uscendo dalla finestra verso l'alto si lascia.
+- [x] Senza profilo, 12 schede strette in una finestra di 1400 px fisici: due clic centrali nello
+      stesso punto e un Ctrl+W col mouse sulla barra chiudono tre schede senza che le altre si
+      allarghino; col mouse sulla lista si riallargano. Registro pulito.
+- [x] Dopo il ricontrollo (1/12): un triplo clic rapido sulla × chiude 3 schede (6 → 3) e la
+      scheda arrivata sotto il mouse mostra subito la ×; due clic centrali rapidi ne chiudono 2;
+      dopo una chiusura, il mouse dai pulsanti di sistema al bordo destro lascia la tenuta; Ctrl++
+      col mouse sulla barra la lascia (nome e schede alla misura del testo nuovo). Registro pulito.
+- [ ] Alt+Tab verso un'altra app dopo aver chiuso schede, e un cambio di scala (finestra
+      trascinata su un monitor con un'altra scala) con la tenuta attiva: tornando, schede e nome
+      alla loro larghezza. Lo strumento dello schermo non manda Alt+Tab; il passaggio fra i due
+      monitor non è stato provato.
+- [ ] La manina sopra i glifi: gli screenshot non mostrano il cursore.
+- [ ] Le schede inattive di un profilo lette solo quando le si apre: non guardato.
 
 ## 00000000000000000000000000000000000000000000000000000000000000000000000000. File tra i preferiti: prompt 012 (z-f-dev, novembre 2026)
 
@@ -91,45 +116,51 @@ Compilata senza avvisi con MSVC e con zig il 30/11. Provate da Claude il 30/11 s
 - [x] Dopo le correzioni del controllo (zero avvisi MSVC e zig): la stessa prova di `preferiti.txt`
       dà lo stesso file.
 
-Da provare a schermo, in una cartella di prova con un testo, uno zip e una sottocartella:
-- [ ] Tasto destro su un file → "Aggiungi ai preferiti": compare con l'icona del tipo e il nome con
-      l'estensione, avviso "Aggiunto ai preferiti"; lo stesso menu ora dice "Togli dai preferiti".
-      Su un .exe o un .lnk l'icona sua (col .lnk la freccia). Dentro uno zip e in Questo PC la voce
-      non c'è per un file.
-- [ ] Clic sul preferito-file: si apre con la sua app; la cartella di [z]f non cambia.
-- [ ] Clic centrale e Ctrl+clic: nuova scheda in background con la cartella del file e il file
+Provate da Claude l'1/12 a schermo, in z-f-dev, in una cartella di prova con testi, uno zip, un
+.exe (copia di una build vecchia), un .lnk, un file e una cartella nascosti e un .bat che scrive una
+riga in un file a ogni apertura (per contarle):
+- [x] Tasto destro su un file → "Aggiungi ai preferiti": compare con l'icona del tipo e il nome con
+      l'estensione, "Aggiunto ai preferiti"; lo stesso menu poi dice "Togli dai preferiti". Il .exe
+      con la sua icona; nascosto.txt e la cartella nascosta attenuati.
+- [x] Clic sul preferito-file nota.txt: si apre con la sua app (Notepad++), la cartella di [z]f non
+      cambia. Tooltip: percorso e "Clic: apri · clic centrale: la sua cartella in nuova scheda".
+- [x] Clic centrale e Ctrl+clic: nuova scheda in background con la cartella del file e il file
       selezionato. Menu della voce: Apri, Apri percorso file (nella scheda attuale, file
-      selezionato), Sposta su e giù, Togli dai preferiti; niente "Apri in nuova scheda".
-- [ ] Lo zip tra i preferiti: icona dello zip; clic, clic centrale e "Vai a" come una cartella.
-- [ ] Tooltip del preferito-file: percorso e "Clic: apri · clic centrale: la sua cartella in nuova
-      scheda".
-- [ ] Trascinare il preferito-file tra gli altri (ordine), il cestino (Togli?, poi "Tolto dai
-      preferiti"); dopo un riavvio di z-f-dev i preferiti-file ci sono ancora, con la loro icona dal
-      primo frame.
-- [ ] Trascinare file dalla lista sul titolo "Preferiti": "Aggiunto ai preferiti", con più file
-      "N file aggiunti", con file e cartelle "N elementi aggiunti"; trascinando file sul centro di un
-      preferito-file non si rilascia niente. Da uno zip aperto: niente linea d'inserimento, cursore
-      di divieto.
-- [ ] Un preferito-file rinominato da fuori: il clic dà "Percorso non trovato: …"; un preferito-file
-      diventato cartella (cancellato e ricreato come cartella con lo stesso nome): il clic la apre e
-      la voce prende l'icona di cartella.
-- [ ] Ctrl+D con uno zip aperto: "Aggiunto ai preferiti", icona dello zip; di nuovo Ctrl+D: "Tolto".
-- [ ] Un .exe e un file nascosto tra i preferiti: l'icona sua (senza vedere prima quella del tipo) e
-      l'icona attenuata; anche una cartella nascosta tra i preferiti è attenuata. Il .exe cancellato
-      e [z]f riavviato: l'icona del tipo, non uno spazio vuoto.
+      selezionato), Sposta su, Sposta giù, Togli dai preferiti; niente "Apri in nuova scheda".
+- [x] Lo zip tra i preferiti, con la stessa icona che ha nella lista: clic e clic centrale lo aprono
+      come una cartella; in "Vai a" c'è, nota.txt no.
+- [x] Ctrl+D con lo zip aperto: "Tolto dai preferiti", di nuovo "Aggiunto ai preferiti". Con "Vai a"
+      aperto Ctrl+D non fa niente.
+- [x] Trascinato nota.txt in cima ai preferiti: resta lì, anche dopo il riavvio. Cestino su un
+      preferito: "Togli?", poi "Tolto dai preferiti".
+- [x] Dopo il riavvio i preferiti-file ci sono tutti; il .exe cancellato prima del riavvio ha
+      l'icona generica degli .exe, non uno spazio vuoto.
+- [x] Dalla lista sul titolo "Preferiti" (durante il trascinamento "Aggiungi ai preferiti"): un
+      file "Aggiunto ai preferiti", due file "2 file aggiunti ai preferiti", un file e una cartella
+      "2 elementi aggiunti ai preferiti". Sul centro di un preferito-file e dall'interno di uno zip:
+      cursore di divieto, niente linea d'inserimento, niente aggiunto né spostato.
+- [x] Un preferito-file rinominato da fuori: "Percorso non trovato: …". Uno cancellato e ricreato
+      come cartella: il clic la apre, la voce prende l'icona e il tooltip di cartella, e
+      `preferiti.txt` la riscrive senza `file`.
+- [x] Doppio clic su un preferito-file (.bat): una sola apertura. Doppio clic su un .bat della
+      lista (`shellOpenStart`): una sola apertura.
+- [x] F12 dopo il clic: "preferito-file aperto (thread)" 22,9 ms. "Barra laterale: voci locali":
+      16,7 ms con 5 preferiti-cartella, 23,6–23,8 ms con 17 preferiti di cui 9 file (in
+      ARCHITETTURA).
+- [x] Ctrl+clic su "Disco locale (C:)" e su Questo PC: schede nuove "C:\" e "Questo PC".
+- [x] Opzioni, ricerca "preferit": "Aggiunge le cartelle e i file ai preferiti · Trascina tra i
+      preferiti", e nel tooltip del clic centrale "(un file: la sua cartella, con il file
+      selezionato)".
+- [x] Registro pulito.
+- [ ] La freccia del .lnk tra i preferiti: lo zoom dello schermo non ingrandisce abbastanza.
+- [ ] Le icone dei preferiti-file dal primo frame (senza vedere prima quella del tipo): troppo
+      veloce per uno screenshot.
+- [ ] La pagina dell'aggiornamento e Proprietà di Questo PC (ora da `shellOpenStart`): non
+      provate, avrebbero aperto pagine nel browser e nelle Impostazioni di Zyruel.
+- [ ] Dentro uno zip e in Questo PC "Aggiungi ai preferiti" non c'è per un file: non guardato.
 - [ ] Clic su un preferito-file col glifo rosso (rete spenta): l'anello per almeno un giro, poi
       il glifo resta (o l'avviso); con `animazioni=0` niente anello che resta acceso. Due clic
-      mentre aspetta: si apre una volta sola. Doppio clic su un preferito-file: si apre una volta.
-- [ ] F12 dopo un clic su un preferito-file: "preferito-file aperto (thread)" con i ms (e il codice
-      se non si è aperto).
-- [ ] Ctrl+clic su un'unità e su Questo PC: nuova scheda come prima (ora da `sideOpen`).
-- [ ] Opzioni (Ctrl+,), ricerca "preferit": "Aggiunge le cartelle e i file ai preferiti" e il clic
-      centrale con "(un file: la sua cartella…)".
-- [ ] Il doppio clic su un file della lista, la pagina dell'aggiornamento e Proprietà di Questo PC
-      si aprono come prima (ora da `shellOpenStart`).
-- [ ] "Vai a" (Ctrl+P): i preferiti-file non ci sono, lo zip sì.
-- [ ] F12 "barra laterale: voci locali" con qualche preferito: il tempo di prima più il
-      `GetFileAttributesW` per preferito (da scrivere in ARCHITETTURA).
+      mentre aspetta: si apre una volta sola.
 - [ ] Un preferito-file su un'unità di rete spenta: glifo rosso; "Ricollega…" riuscito apre il
       file con la sua app (serve una rete, Zyruel).
 

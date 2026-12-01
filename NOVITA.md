@@ -17,6 +17,10 @@ versione sono nelle sezioni di `prove\da-verificare.md`; i dettagli tecnici in
   schede di adesso ed elimina lo toglie (al secondo clic). Un profilo si apre al posto delle
   schede della finestra o, con l'opzione "Un profilo si apre", in una finestra nuova. I profili
   stanno in `profili.txt`, nella cartella delle impostazioni, e si possono modificare a mano.
+  In una finestra stretta, o con molte schede, il nome sul pulsante si accorcia fino a sparire.
+- **Chiudere più schede di fila:** chiudendo una scheda col mouse sulla barra, le altre restano
+  larghe com'erano finché il mouse non esce dalla barra, così la × della scheda dopo arriva sotto
+  il mouse e si chiudono più schede senza spostarlo.
 - **File tra i preferiti:** "Aggiungi ai preferiti" c'è anche nel menu di un file, e i file
   trascinati sui preferiti si aggiungono come le cartelle. Il preferito ha l'icona del file; un
   clic lo apre con la sua app, il clic centrale (o Ctrl+clic) apre in una nuova scheda la cartella

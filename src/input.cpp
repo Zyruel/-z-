@@ -260,6 +260,7 @@ static void onDpi(UINT dpi) {
     A.scale = dpi / 96.0f;
     fontCreate(A.scale);
     iconSetSize((int)lroundf(ui::LIST_ICON * A.scale));
+    titleHoldRelease(); // larghezze tenute in pixel della scala di prima
     layout(); // in griglia il riquadro delle miniature cambia: si rifanno alla misura nuova
     if (A.sideStarted) appIconSet(); // prima del primo frame la carica main.cpp
     A.dirty = true;
@@ -493,6 +494,7 @@ static LRESULT CALLBACK wndProcImpl(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     case WM_ACTIVATEAPP: // tornando su [z]f lo spazio libero può essere cambiato (al massimo ogni 5 s)
         if (wp && nowMs() - A.sideLoadedAt > ui::SIDE_RELOAD) sideLoad();
         if (wp) fdActivated(); // i dialoghi Apri e Salva guardano questa finestra
+        if (!wp) titleHoldRelease(); // un'altra app davanti (Alt+Tab): il mouse non tornerà a dirlo
         break;
     case WM_ENTERSIZEMOVE:
         A.inSizeMove = true;
@@ -517,6 +519,7 @@ static LRESULT CALLBACK wndProcImpl(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         menuClose();
         if (A.viewWnd) MoveWindow(A.viewWnd, 0, 0, LOWORD(lp), HIWORD(lp), FALSE);
         gfxResize(LOWORD(lp), HIWORD(lp));
+        titleHoldRelease(); // ingrandita o ridimensionata: le larghezze tenute non valgono più
         if (G.swap && LOWORD(lp) > 0) { A.dirty = true; render(); } // ridimensionamento fluido
         return 0;
     case WM_PAINT: {
@@ -662,6 +665,7 @@ static LRESULT CALLBACK wndProcImpl(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     }
     case WM_MOUSEMOVE: {
         int x = GET_X_LPARAM(lp), y = GET_Y_LPARAM(lp);
+        titleHoldCheck(); // uscito dalla barra del titolo: le schede tornano alla loro larghezza
         if (A.menu.open) {
             if (A.menu.kind == MENU_PROFILE) { profMenuMove(x, y); return 0; } // voce e glifo, casella del nome
             int h = menuHit(x, y);
@@ -710,6 +714,7 @@ static LRESULT CALLBACK wndProcImpl(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     }
     case WM_MOUSELEAVE:
         A.trackingMouse = false;
+        titleHoldCheck(); // fuori dalla finestra, o sullo spazio vuoto della barra (lì resta)
         tipHide();
         chromeSetHover(CH_NONE);
         if (A.colHover >= 0) { A.colHover = -1; A.dirty = true; }
@@ -872,6 +877,16 @@ static LRESULT CALLBACK wndProcImpl(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             tabNew(joinPath(A.cur->path, A.cur->name(A.cur->e[A.view[r]])), false);
         return 0;
     }
+    case WM_MBUTTONDBLCLK: { // clic centrali in fretta sulle schede: chiude anche quella arrivata sotto il mouse
+        int x = GET_X_LPARAM(lp), y = GET_Y_LPARAM(lp);
+        if (y < A.tabH && A.tabHoldW > 0 && !A.menu.open && !OP.open) {
+            bool closeHit, plusHit;
+            int t = tabHit(x, y, &closeHit, &plusHit);
+            if (t >= 0) tabClose(t);
+            return 0;
+        }
+        break; // altrove come prima
+    }
     case WM_RBUTTONDOWN:
         tipHide();
         if (A.menu.open && !menuInside(GET_X_LPARAM(lp), GET_Y_LPARAM(lp))) menuClose(); // poi WM_CONTEXTMENU lo riapre qui
@@ -946,6 +961,12 @@ static LRESULT CALLBACK wndProcImpl(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         if (chId != CH_NONE && !nav) return 0;
         if (optionsMouseDown(x, y, true)) return 0; // nel pannello il secondo clic conta come un clic
         if (nav) { chromeExec(chId); return 0; } // doppio clic rapido su ← → ↑: due passi
+        if (y < A.tabH && A.tabHoldW > 0) { // × cliccate in fretta: sotto il mouse c'è già la × della scheda dopo
+            bool closeHit, plusHit;
+            int t = tabHit(x, y, &closeHit, &plusHit);
+            if (t >= 0 && closeHit) tabClose(t);
+            return 0;
+        }
         if (y < A.pathY) return 0;
         if (x < A.sideW && sideOffAt(x, y) >= 0) return 0; // il primo clic ha aperto il menu del glifo: il secondo non lo richiude
         if (int pe = panelEdgeAt(x, y); pe >= 0) { panelEdgeReset(pe); return 0; } // bordo di un pannello: larghezza (o altezza) predefinita

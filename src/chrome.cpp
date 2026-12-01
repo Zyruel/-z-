@@ -200,6 +200,7 @@ static bool chromeNcMouse(HWND hwnd, UINT msg, WPARAM wp) {
     int id = ncToChrome(wp);
     switch (msg) {
     case WM_NCMOUSEMOVE:
+        titleHoldCheck(); // dai pulsanti di sistema al bordo destro: nessuna uscita in mezzo
         chromeSetHover(id);
         if (!CH.ncTracking) {
             TRACKMOUSEEVENT t = { sizeof(t), TME_LEAVE | TME_NONCLIENT, hwnd, 0 };
@@ -209,6 +210,7 @@ static bool chromeNcMouse(HWND hwnd, UINT msg, WPARAM wp) {
         return false; // il resto (snap layout) lo fa Windows
     case WM_NCMOUSELEAVE:
         CH.ncTracking = false;
+        titleHoldCheck(); // dallo spazio vuoto o dai pulsanti di sistema verso fuori o verso la lista
         chromeSetHover(CH_NONE);
         CH.pressed = CH_NONE;
         return false;
@@ -283,7 +285,7 @@ static void drawChromeProfile() {
     float iw = (float)F.lineH, cx = x + px(ui::GAP_S);
     drawUiIcon(cx, y, iw, h, IC_PROFILE, C_TEXT);
     cx += iw;
-    if (A.profNameW > 0) { // la larghezza la decide layout, con lo spazio della barra
+    if (A.profNameW > 0) { // la larghezza la decide titleLayout, con lo spazio della barra e le schede aperte
         cx += px(ui::GAP_S);
         drawText(cx, y + floorf((h - F.lineH) * 0.5f), A.profile.c_str(), (int)A.profile.size(), C_TEXT, cx + A.profNameW);
         cx += A.profNameW;

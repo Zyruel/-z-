@@ -450,6 +450,10 @@ struct App {
     float btnW, capW, navW, tabStripX, tabStripW; // barra del titolo e riga del percorso
     float navMenuW = 0;                           // ˅ della posizione dell'anteprima, accanto a ◨
     float profW = 0, profNameW = 0;               // pulsante dei profili, dopo ⚙, e il nome che mostra (0: niente nome)
+    // Schede chiuse col mouse sulla barra del titolo: larghezza delle schede e del nome del profilo
+    // restano quelle di prima finché il mouse non esce dalla barra (titleHoldCheck), così la × della
+    // scheda dopo arriva sotto il mouse invece di scivolare via. 0 e -1: niente da tenere
+    float tabHoldW = 0, profHoldW = -1;
     float fltX = 0, fltW = 0, fltClearW = 0;      // campo del filtro, a sinistra nella barra di stato
     float fltWant = 0;                            // larghezza voluta del filtro (layout); fltW è quella che ci sta
     bool fltClearHover = false;

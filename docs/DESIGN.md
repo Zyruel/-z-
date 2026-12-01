@@ -487,15 +487,22 @@ doppione.
   - lo spazio vuoto trascina la finestra (doppio clic: ingrandisci; tasto destro: menu di sistema); ne resta sempre almeno `DRAG_MIN`;
   - il bordo superiore ridimensiona; su Windows 11 il pulsante ingrandisci mostra gli snap layout;
   - scheda attiva in `C_BAR` con barra `C_ACCENT` in alto; schede inattive in `C_TABBAR`, separate da un trattino `C_LINE`;
-  - la × compare solo sulla scheda attiva o sotto il mouse.
+  - la × compare solo sulla scheda attiva o sotto il mouse;
+  - chiudendo schede col mouse sulla barra (×, clic centrale, Ctrl+W), le schede restano larghe
+    com'erano e il nome del profilo non cresce finché il mouse non esce dalla barra: la × della
+    scheda dopo arriva sotto il mouse, con la sua × già visibile, e si chiudono più schede di fila
+    senza muoverlo, anche con clic rapidi (il doppio clic conta come due clic). Anche ridimensionare
+    la finestra, cambiare scala o testo, passare a un'altra app rimettono le larghezze (scelta di
+    Zyruel dell'1/12/2026, come nei browser).
 - **Profili** (pulsante dopo ⚙ · Ctrl+Shift+P, `profiles.cpp`): le schede di una finestra
   (cartelle, ordine, voce selezionata, scheda attiva) e la sua anteprima (aperta, posizione,
   larghezza e altezza) salvate con un nome, per passare da un lavoro all'altro con un clic (scelte
   di Zyruel del 30/11/2026; le strade non prese in `idee.md`).
   - il pulsante: icona `IC_PROFILE` in `C_TEXT`, il nome del profilo in uso (aperto o salvato da
     questa finestra, com'è salvato; troncato a `PROFILE_NAME_MAX`, intero nel tooltip) e ˅ in
-    `C_DIM`; senza profilo solo icona e ˅. In una finestra stretta il nome si accorcia per lasciare
-    una scheda, "+" e `DRAG_MIN`, fino a sparire. Un profilo in uso eliminato da un'altra finestra
+    `C_DIM`; senza profilo solo icona e ˅. In una finestra stretta, o con molte schede, il nome si
+    accorcia per lasciare le schede aperte (ognuna larga `TAB_MIN`), "+" e `DRAG_MIN`, fino a
+    sparire; chiudendo schede torna, quando il mouse lascia la barra. Un profilo in uso eliminato da un'altra finestra
     (o a mano) lascia il pulsante alla rilettura; le schede restano (scelta di Zyruel). Fondo dei
     pulsanti sotto il mouse, e anche a tendina aperta (come ˅ accanto a ◨). Tasto destro: niente
     menu, come su ⚙. Il tooltip dice anche cosa fanno i glifi della tendina ("Sulla voce");

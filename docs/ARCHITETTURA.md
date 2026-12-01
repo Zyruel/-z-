@@ -510,6 +510,22 @@ condivise sono in `app.h`.
     profilo (`profileFind`) e lo consegna come le schede da riaprire, con le righe dell'anteprima
     in fondo a quelle di `impostazioni.txt` (valgono loro, senza riscrivere il file). Un nome che
     non c'è: la cartella utente e un avviso.
+  - **Il nome sul pulsante** lo misura `titleLayout` (`app.cpp`, la barra del titolo: `layout()`
+    la chiama a ogni frame, e da sola `tabNew`, `tabClose`, `tabsRestore` e `tabsReplace`, perché i
+    clic tra un cambio di schede e il frame dopo trovino la geometria giusta): prende lo spazio che
+    resta dopo le schede aperte, ognuna larga `TAB_MIN`. Un `textWidth` per chiamata, solo con un
+    profilo in uso.
+  - **Schede chiuse col mouse sulla barra** (`tabClose`, `titleMouseOver` con `GetCursorPos`):
+    `A.tabHoldW` e `A.profHoldW` tengono la larghezza delle schede e del nome di prima, così la ×
+    della scheda dopo arriva sotto il mouse, e `tabClose` rifà subito l'hover nel punto del cursore
+    perché la si veda senza muovere il mouse. `titleHoldCheck` la lascia andare quando il mouse esce
+    dalla barra (`WM_MOUSEMOVE`, `WM_MOUSELEAVE`, `WM_NCMOUSEMOVE`, `WM_NCMOUSELEAVE`);
+    `titleHoldRelease` subito, e solo lei azzera i due valori, con una scheda nuova, un profilo
+    aperto o salvato, `WM_SIZE`, un cambio di scala (`onDpi`) o di testo (`fontSizeStep`) e
+    `WM_ACTIVATEAPP` verso un'altra app. Con la tenuta il secondo clic rapido (`WM_LBUTTONDBLCLK`
+    sulla ×, `WM_MBUTTONDBLCLK` su una scheda) chiude come il primo, altrimenti tre clic in fretta
+    ne chiuderebbero due. Senza tenuta, chiudendo una scheda il nome cresceva e la barra scivolava a
+    destra: il clic dopo chiudeva la scheda di sinistra (dal controllo dell'1/12).
 
 **Perché così.** La barra delle schede è sempre visibile: se comparisse alla seconda scheda, il
 contenuto salterebbe in basso proprio mentre si clicca. I profili sono le schede di una finestra,
@@ -1261,8 +1277,11 @@ tolto 2.842 voci su 10.266 in 0,6 ms, con il lock tenuto al massimo 0,17 ms per 
   Misurato (30/11, `prove\avvio.bat`, 20 avvii per build alternati con quella di prima): mediana di
   "prova avvio: contenuto" 39,3 e 37,6 ms contro 40,0 e 35,2 ms, cioè rumore. Il primo frame non ha
   codice nuovo oltre al terzo campo letto da `readFavFile`. Il `GetFileAttributesW` in più per
-  preferito locale in `sideThread` (F12, "barra laterale: voci locali") non è misurato: a schermo
-  non si è potuto provare (`prove\da-verificare.md`).
+  preferito locale in `sideThread` (F12, "barra laterale: voci locali", al primo giro di una
+  finestra nuova; 1/12): 16,7 ms con i 5 preferiti-cartella predefiniti, 23,6 e 23,8 ms con 17
+  preferiti, 9 dei quali file (uno cancellato), tutti nella stessa cartella. Circa 0,6 ms per
+  preferito in più, cartelle comprese, sul thread della barra laterale: il primo frame non aspetta.
+  Il clic su un preferito-file, F12 "preferito-file aperto (thread)": 22,9 ms per un .bat.
 - F12 mostra i due tempi ("barra laterale: voci locali", "rete e ottiche" con il numero di voci).
 - **Nome di un'unità troncato:** `drawTextKeepTail` (`text.cpp`) mette "…" prima di " (C:)", che
   resta: due misure del testo in più, solo per le voci che non ci stanno.
