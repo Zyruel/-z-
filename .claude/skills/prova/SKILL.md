@@ -301,7 +301,7 @@ segnalare:
 - può comparire `messaggio lento 0x0006`, con dentro `0x0281`: è il primo fuoco della finestra,
   in cui Windows avvia il Text Input Framework (di solito 12 ms, a volte 25–80;
   `prove\ime-avvio.cpp`). Dopo la 0.25 succede dopo il primo frame (F12, "attivazione"), quindi
-  non ritarda più il contenuto (`prove\da-verificare.md` sezione 00000000000000);
+  non ritarda più il contenuto (`docs/ARCHITETTURA.md`, "Avvio, finestra e rendering");
 - `attesa vsync lunga` (40–110 ms) è un debito tecnico noto (CLAUDE.md): si segnala solo se
   cambia;
 - `chiusura: file salvati` a ogni chiusura della finestra principale (0,2–0,8 ms): si segnala
