@@ -133,6 +133,26 @@ static void tabNew(const std::wstring& path, bool activate, const std::wstring& 
 static float tabWidth();
 static int tabHit(int x, int y, bool* closeHit, bool* plusHit);
 
+// La scheda (e la sua × o il +) sotto il punto: da WM_MOUSEMOVE, da WM_LBUTTONUP (il + spostato da un
+// clic) e da hoverFollowList a ogni frame, così con una scheda nuova, la fine della tenuta, il testo o
+// la scala la × evidenziata resta quella sotto il mouse fermo
+static bool tabHoverAt(int x, int y) {
+    bool closeHit, plusHit;
+    int t = tabHit(x, y, &closeHit, &plusHit);
+    if (t == A.tabHover && closeHit == A.tabCloseHover && plusHit == A.tabPlusHover) return false;
+    A.tabHover = t; A.tabCloseHover = closeHit; A.tabPlusHover = plusHit;
+    A.dirty = true;
+    return true;
+}
+
+// Chiusa una scheda col clic sulla ×, il tasto è ancora premuto e hoverFollowList aspetta: la
+// scheda arrivata sotto il mouse mostra subito la sua × da qui
+static void tabHoverAtCursor() {
+    POINT p;
+    if (!titleMouseOver() || !GetCursorPos(&p) || !ScreenToClient(A.hwnd, &p)) return;
+    tabHoverAt(p.x, p.y);
+}
+
 static void tabClose(int i) {
     if (i < 0 || i >= (int)A.tabs.size()) return;
     if (A.tabs.size() == 1) { PostMessageW(A.hwnd, WM_CLOSE, 0, 0); return; }
@@ -148,12 +168,25 @@ static void tabClose(int i) {
     A.tabCloseHover = A.tabPlusHover = false;
     A.tabOpenAfter = -1;
     titleLayout(); // una scheda in meno: il nome del profilo torna a starci
-    if (A.tabHoldW > 0) { // il mouse è fermo sulla barra: la scheda arrivata sotto mostra subito la sua ×
-        POINT p;
-        if (GetCursorPos(&p) && ScreenToClient(A.hwnd, &p))
-            A.tabHover = tabHit(p.x, p.y, &A.tabCloseHover, &A.tabPlusHover);
-    }
+    if (A.tabHoldW > 0) tabHoverAtCursor(); // il mouse è fermo sulla barra
     A.dirty = true;
+}
+
+// Ogni pressione sulla barra delle schede (sinistra o centrale, anche doppia), prima di tutto il
+// resto: anche quella che chiude solo un menu o "Vai a" fa parte di una serie rapida (tabClickClose)
+static void tabBarPress(int y) {
+    if (y < 0 || y >= A.tabH) { A.tabClickAt = -1e18; return; } // un clic altrove interrompe la serie
+    A.tabClickPrev = A.tabClickAt;
+    A.tabClickAt = nowMs();
+}
+
+// Una scheda chiusa da un clic (× o clic centrale). L'ultima chiude la finestra solo con un clic non
+// in fretta: con clic rapidi Windows manda DOWN, DBLCLK, DOWN…, e il terzo arriverebbe come clic
+// singolo sull'ultima scheda (scelta di Zyruel dell'1/12/2026). Conta il clic prima sulla barra,
+// qualunque cosa abbia fatto, così una serie rapida non chiude mai la finestra
+static void tabClickClose(int i) {
+    if (A.tabs.size() == 1 && A.tabClickAt - A.tabClickPrev < GetDoubleClickTime()) return;
+    tabClose(i);
 }
 
 static bool samePath(const std::wstring& a, const std::wstring& b); // sidebar.cpp
@@ -372,7 +405,7 @@ static float tabWidth() {
 // Indice della scheda sotto il punto, -1 se nessuna. closeHit: sopra la ×. plusHit: sopra il +.
 static int tabHit(int x, int y, bool* closeHit, bool* plusHit) {
     *closeHit = *plusHit = false;
-    if (A.tabH <= 0 || y >= A.tabH) return -1;
+    if (A.tabH <= 0 || y < 0 || y >= A.tabH) return -1; // y < 0: il mouse sopra la finestra
     float tw = tabWidth(), x0 = A.tabStripX;
     int n = (int)A.tabs.size();
     if (x >= x0 + n * tw && x < x0 + n * tw + A.rowH * ui::TAB_PLUS_W) { *plusHit = true; return -1; }

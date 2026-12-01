@@ -20,7 +20,10 @@ versione sono nelle sezioni di `prove\da-verificare.md`; i dettagli tecnici in
   In una finestra stretta, o con molte schede, il nome sul pulsante si accorcia fino a sparire.
 - **Chiudere più schede di fila:** chiudendo una scheda col mouse sulla barra, le altre restano
   larghe com'erano finché il mouse non esce dalla barra, così la × della scheda dopo arriva sotto
-  il mouse e si chiudono più schede senza spostarlo.
+  il mouse e si chiudono più schede senza spostarlo. Clic rapidi chiudono più schede ma non
+  l'ultima: la finestra si chiude solo con un clic non in fretta. Con un menu aperto, il clic
+  centrale chiude solo il menu (prima chiudeva anche la scheda sotto, o apriva in una nuova
+  scheda la cartella sotto).
 - **File tra i preferiti:** "Aggiungi ai preferiti" c'è anche nel menu di un file, e i file
   trascinati sui preferiti si aggiungono come le cartelle. Il preferito ha l'icona del file; un
   clic lo apre con la sua app, il clic centrale (o Ctrl+clic) apre in una nuova scheda la cartella

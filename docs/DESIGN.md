@@ -178,7 +178,7 @@ Valgono per righe, voci della barra laterale, schede e voci di menu.
 | Stato | Aspetto |
 |---|---|
 | normale | nessun fondo |
-| sotto il mouse | `C_HOVER`, in dissolvenza; nei pannelli sovrapposti (fondo `C_MENU`) `C_HOVER_PANEL`. Nella lista, nella barra laterale (anche il cestino e il glifo di una voce) e nell'anteprima (anche il quadratino di un nodo e la barra di una tabella) segue anche il contenuto che si sposta sotto il mouse fermo (rotellina, filtro, ricarica); lo stesso l'intestazione delle colonne (bordo e imbuto del filtro), dopo Esc da un menu o con Ctrl+B e Alt+P che la spostano |
+| sotto il mouse | `C_HOVER`, in dissolvenza; nei pannelli sovrapposti (fondo `C_MENU`) `C_HOVER_PANEL`. Nella lista, nella barra laterale (anche il cestino e il glifo di una voce) e nell'anteprima (anche il quadratino di un nodo e la barra di una tabella) segue anche il contenuto che si sposta sotto il mouse fermo (rotellina, filtro, ricarica); lo stesso l'intestazione delle colonne (bordo e imbuto del filtro), dopo Esc da un menu o con Ctrl+B e Alt+P che la spostano; e le schede (e la loro ×), dopo una chiusura, una scheda nuova, il testo o la scala che le spostano, col mouse su una scheda (sullo spazio vuoto della barra, che trascina la finestra, la scheda arrivata sotto si accende al primo movimento) |
 | selezionato | `C_SEL`; sotto il mouse `C_SEL_HOVER`; il testo secondario (date, dimensioni) in `C_DIM_SEL` |
 | corrente (cartella aperta, scheda attiva) | `C_SEL` nella barra laterale; per le schede fondo `C_BAR` e barra `C_ACCENT` in alto |
 | cursore da tastiera | pillola verticale `PILL_W` a sinistra in `C_SEL_EDGE` (metà dell'altezza della riga), più un contorno 1 px arrotondato se l'elemento non è selezionato |
@@ -496,7 +496,13 @@ doppione.
     scheda dopo arriva sotto il mouse, con la sua × già visibile, e si chiudono più schede di fila
     senza muoverlo, anche con clic rapidi (il doppio clic conta come due clic). Anche ridimensionare
     la finestra, cambiare scala o testo, passare a un'altra app rimettono le larghezze (scelta di
-    Zyruel dell'1/12/2026, come nei browser).
+    Zyruel dell'1/12/2026, come nei browser). Un clic in una serie rapida (il secondo, il terzo…,
+    entro il tempo del doppio clic dal precedente) non chiude l'ultima scheda: la finestra si chiude
+    solo con un clic non in fretta (scelte di Zyruel dell'1/12/2026; il motivo, proposto da Claude:
+    un clic in fretta non deve far sparire la finestra). Con un menu o "Vai a" aperti il clic
+    centrale li chiude e basta, e il secondo clic rapido non chiude la scheda sotto (scelta di
+    Zyruel dell'1/12/2026); "Vai a" chiuso da tastiera conta allo stesso modo, come col tasto
+    sinistro (scelta di Zyruel dell'1/12/2026: caso raro, non vale una distinzione).
 - **Profili** (pulsante dopo ⚙ · Ctrl+Shift+P, `profiles.cpp`): le schede di una finestra
   (cartelle, ordine, voce selezionata, scheda attiva) e la sua anteprima (aperta, posizione,
   larghezza e altezza) salvate con un nome, per passare da un lavoro all'altro con un clic (scelte
@@ -1171,7 +1177,7 @@ doppione.
 | clic | seleziona o attiva |
 | doppio clic | apre; una cartella nell'anteprima in una nuova scheda in background |
 | clic sulla destinazione di un collegamento | la cartella che la contiene, con la destinazione selezionata |
-| clic centrale | apre in una nuova scheda in background; su una scheda la chiude |
+| clic centrale | apre in una nuova scheda in background; su una scheda la chiude; con un menu o "Vai a" aperti li chiude e basta |
 | Ctrl+clic | nella lista alterna la selezione; su un preferito apre in nuova scheda (un file: la sua cartella, col file selezionato) |
 | tasto destro | il nostro menu contestuale |
 | Shift+tasto destro | il menu completo della shell (con "Menu completo di Windows": il nostro) |

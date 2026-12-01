@@ -121,31 +121,6 @@ quel codice, o tutti insieme in un momento tranquillo. Quando una voce è fatta 
   alta 672 px fisici le prime righe ("Cartella corrente" e i tempi del frame) restano fuori, senza
   modo di vederle. Proposta: il pannello scorre con la rotellina, come la tendina dei profili.
 
-- [ ] **Due clic centrali rapidi su una scheda con "Vai a" aperto chiudono anche la scheda**
-  (`input.cpp`, `WM_MBUTTONDBLCLK`; dal controllo dell'1/12, sicuro, raro). Con la tenuta delle
-  schede attiva il primo clic chiude "Vai a", il secondo arriva come doppio clic e chiude la scheda;
-  col tasto sinistro no, perché `gotoDblClk` guarda `GT.closedAt`. Proposta: aggiungere alla
-  condizione `!gotoIsOpen() && nowMs() - GT.closedAt >= GetDoubleClickTime()`.
-
-- [ ] **Un doppio clic sulla × con due schede chiude la finestra** (`input.cpp`, `WM_LBUTTONDBLCLK`
-  e `WM_MBUTTONDBLCLK`, `tabClose`; dal controllo dell'1/12, da decidere con Zyruel). Con la
-  tenuta il secondo clic chiude la scheda arrivata sotto il mouse; se è l'ultima, `tabClose` manda
-  `WM_CLOSE`. Prima il doppio clic ne chiudeva una sola. Proposta di Claude: nei due rami del
-  doppio clic `A.tabs.size() > 1`, così la finestra si chiude solo con un clic suo; l'alternativa è
-  lasciarlo com'è, come nei browser (DESIGN §7, "il doppio clic conta come due clic").
-
-- [ ] **La × evidenziata resta sulla scheda sbagliata dopo Ctrl+T o Ctrl++ col mouse fermo sulla
-  barra** (`app.cpp`, `titleHoldRelease`; `tabs.cpp`, `tabClose`; dal controllo dell'1/12,
-  probabile, solo visivo). L'hover si rifà nel punto del cursore solo in `tabClose`: quando la
-  tenuta finisce per una scheda nuova, il testo o le misure, le schede si riallargano ma
-  `A.tabHover` resta quello di prima fino al primo movimento. Il clic usa già la geometria nuova.
-  Proposta: le righe dell'hover di `tabClose` in una funzione (`tabHoverAtCursor`), chiamata anche
-  da `titleHoldRelease`.
-
-- [ ] **Commento `// altrove come prima` in `WM_MBUTTONDBLCLK`** (`input.cpp`; dal controllo
-  dell'1/12, minore): parla del codice di prima. Proposta: "altrove il secondo clic centrale non fa
-  niente (DefWindowProc)".
-
 - [ ] **Pannello F12 con l'anteprima in basso** (`render.cpp`, pannello statistiche; dal controllo
   delle correzioni dell'1/12, dubbio): il pannello sta tra la riga del percorso e le barre della
   lista, e con l'anteprima in basso le barre sono quelle sopra l'anteprima (`A.footY` = `A.prevY`):

@@ -527,15 +527,28 @@ condivise sono in `app.h`.
     profilo in uso.
   - **Schede chiuse col mouse sulla barra** (`tabClose`, `titleMouseOver` con `GetCursorPos`):
     `A.tabHoldW` e `A.profHoldW` tengono la larghezza delle schede e del nome di prima, così la ×
-    della scheda dopo arriva sotto il mouse, e `tabClose` rifà subito l'hover nel punto del cursore
-    perché la si veda senza muovere il mouse. `titleHoldCheck` la lascia andare quando il mouse esce
-    dalla barra (`WM_MOUSEMOVE`, `WM_MOUSELEAVE`, `WM_NCMOUSEMOVE`, `WM_NCMOUSELEAVE`);
-    `titleHoldRelease` subito, e solo lei azzera i due valori, con una scheda nuova, un profilo
-    aperto o salvato, `WM_SIZE`, un cambio di scala (`onDpi`) o di testo (`fontSizeStep`) e
-    `WM_ACTIVATEAPP` verso un'altra app. Con la tenuta il secondo clic rapido (`WM_LBUTTONDBLCLK`
-    sulla ×, `WM_MBUTTONDBLCLK` su una scheda) chiude come il primo, altrimenti tre clic in fretta
-    ne chiuderebbero due. Senza tenuta, chiudendo una scheda il nome cresceva e la barra scivolava a
-    destra: il clic dopo chiudeva la scheda di sinistra (dal controllo dell'1/12).
+    della scheda dopo arriva sotto il mouse. L'hover delle schede è `tabHoverAt` (da
+    `WM_MOUSEMOVE` e da `hoverFollowList` a ogni frame, con le sue esclusioni: trascinamenti, menu,
+    pannelli, tasto premuto): con una scheda nuova, la fine della tenuta, il testo o la scala la ×
+    evidenziata resta quella sotto il mouse fermo. Chiusa una scheda col clic il tasto è ancora
+    premuto, e `tabClose` la rifà subito con `tabHoverAtCursor` (solo col mouse sulla barra).
+    `tabHit` scarta la y sotto zero (il mouse sopra la finestra). `titleHoldCheck` lascia andare
+    la tenuta quando il mouse esce dalla barra (`WM_MOUSEMOVE`, `WM_MOUSELEAVE`, `WM_NCMOUSEMOVE`,
+    `WM_NCMOUSELEAVE`); `titleHoldRelease` subito, e solo lei azzera i due valori, con una scheda
+    nuova, un profilo aperto o salvato, `WM_SIZE`, un cambio di scala (`onDpi`) o di testo
+    (`fontSizeStep`) e `WM_ACTIVATEAPP` verso un'altra app. Con la tenuta il secondo clic rapido
+    (`WM_LBUTTONDBLCLK` sulla ×, `WM_MBUTTONDBLCLK` su una scheda) chiude come il primo,
+    altrimenti tre clic in fretta ne chiuderebbero due. I clic chiudono con `tabClickClose`:
+    l'ultima scheda solo se dal clic precedente sulla barra delle schede è passato più del tempo
+    del doppio clic, perché il terzo clic rapido arriva come `WM_LBUTTONDOWN`. `tabBarPress`, in
+    testa ai quattro gestori (giù e doppio, sinistro e centrale), registra ogni pressione sulla
+    barra (`A.tabClickAt`, `A.tabClickPrev`), anche quella che chiude solo un menu o "Vai a".
+    Il clic centrale con un menu aperto lo chiude e basta (`g_menuClickAt`), con "Vai a" aperto
+    lo stesso (`gotoMouseDown`), e il secondo clic rapido allora non chiude la scheda
+    (`GT.closedAt`, `g_menuClickAt`, come `gotoDblClk`). `WM_LBUTTONUP` rifà l'hover delle schede:
+    dopo un clic sul +, che si sposta, un frame può non arrivare più.
+    Senza tenuta, chiudendo una scheda il nome cresceva e la barra scivolava a destra: il clic dopo
+    chiudeva la scheda di sinistra (dal controllo dell'1/12).
 
 **Perché così.** La barra delle schede è sempre visibile: se comparisse alla seconda scheda, il
 contenuto salterebbe in basso proprio mentre si clicca. I profili sono le schede di una finestra,

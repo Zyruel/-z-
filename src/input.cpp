@@ -114,8 +114,9 @@ static bool sideHoverAt(int x, int y) {
 // A ogni frame, dopo scorrimento e layout: la lista può essersi spostata sotto il mouse fermo
 // (rotellina, filtro, ricarica, un gruppo chiuso, la barra laterale nascosta). Senza, l'hover resta
 // sulla voce di prima, che si allontana dal puntatore, finché il mouse non si muove. Lo stesso per la
-// barra laterale (anche il cestino e il glifo di una voce) e per il testo dell'anteprima (il
-// quadratino di un nodo, la tabella del Markdown con la sua barra). Non durante ciò che usa il mouse a
+// barra laterale (anche il cestino e il glifo di una voce), per il testo dell'anteprima (il
+// quadratino di un nodo, la tabella del Markdown con la sua barra) e per le schede (una scheda nuova,
+// la fine della tenuta, il testo o la scala le spostano). Non durante ciò che usa il mouse a
 // modo suo (tasti premuti, trascinamenti, menu e pannelli), dove neanche WM_MOUSEMOVE lo aggiorna
 static void hoverFollowList() {
     tipGroupFollow(); // anche col mouse fermo sulla stessa intestazione, il gruppo può essere cambiato
@@ -128,6 +129,7 @@ static void hoverFollowList() {
     bool moved = colHeadHoverAt(c.x, c.y);
     moved |= listHoverAt(c.x, c.y);
     moved |= sideHoverAt(c.x, c.y);
+    moved |= tabHoverAt(c.x, c.y);
     moved |= previewNodeHover(c.x, c.y);
     previewTableHover(c.x, c.y); // la barra non ha un tooltip
     if (moved || tipRowStale()) tipHide(); // il tooltip in arrivo o aperto era di ciò che c'era prima
@@ -694,11 +696,7 @@ static LRESULT CALLBACK wndProcImpl(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         previewNodeHover(x, y); // quadratino o "… N voci" di un nodo nel testo dell'anteprima
         previewTableHover(x, y); // una tabella del Markdown che scorre: la sua barra
         if (pvViewAt(x, y) != PV.viewHover) { PV.viewHover = !PV.viewHover; A.dirty = true; }
-        bool closeHit, plusHit;
-        int t = tabHit(x, y, &closeHit, &plusHit);
-        if (t != A.tabHover || closeHit != A.tabCloseHover || plusHit != A.tabPlusHover) {
-            A.tabHover = t; A.tabCloseHover = closeHit; A.tabPlusHover = plusHit; A.dirty = true;
-        }
+        tabHoverAt(x, y);
         sideHoverAt(x, y);
         int ch = crumbHit(x, y);
         if (ch != CB.hover) { CB.hover = ch; A.dirty = true; }
@@ -742,6 +740,7 @@ static LRESULT CALLBACK wndProcImpl(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         tipHide();
         MQ.lost = false; // una pressione nuova: il rettangolo chiuso prima non tiene più fermo il mouse
         int x = GET_X_LPARAM(lp), y = GET_Y_LPARAM(lp);
+        tabBarPress(y);
         if (A.menu.open) { // clic fuori: chiude e basta, come i menu di Windows
             if (menuInside(x, y)) { A.menu.pressed = true; return 0; }
             // eccezione: da un menu del percorso si passa direttamente a quello di un altro "›"
@@ -781,7 +780,7 @@ static LRESULT CALLBACK wndProcImpl(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             bool closeHit, plusHit;
             int t = tabHit(x, y, &closeHit, &plusHit);
             if (plusHit) tabNew(A.cur ? A.cur->path : L"", true);
-            else if (t >= 0 && closeHit) tabClose(t);
+            else if (t >= 0 && closeHit) tabClickClose(t);
             else if (t >= 0) tabActivate(t);
             return 0;
         }
@@ -866,12 +865,16 @@ static LRESULT CALLBACK wndProcImpl(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     case WM_MBUTTONDOWN: { // clic centrale: cartella in nuova scheda, scheda chiusa
         tipHide();
         int x = GET_X_LPARAM(lp), y = GET_Y_LPARAM(lp);
-        menuClose();
+        tabBarPress(y);
+        // Un menu aperto: il clic serve a chiuderlo e basta, come col tasto sinistro e come "Vai a"
+        // (DESIGN §7): non chiude la scheda sotto (con una sola, la finestra) né apre in una nuova
+        // scheda la cartella che c'è sotto (scelta di Zyruel dell'1/12/2026)
+        if (A.menu.open) { menuClose(); g_menuClickAt = nowMs(); return 0; }
         if (gotoMouseDown(x, y, true, false)) return 0;
         if (OP.open) return 0;
         bool closeHit, plusHit;
         int t = tabHit(x, y, &closeHit, &plusHit);
-        if (t >= 0) { tabClose(t); return 0; }
+        if (t >= 0) { tabClickClose(t); return 0; }
         if (crumbMiddle(x, y)) return 0;
         if (const SideItem* it = sideItem(sideHit(x, y))) { sideOpen(SideItem(*it), true); return 0; }
         if (int lh = linkHit(x, y); lh >= 0) { linkOpen(lh, true); return 0; } // destinazione di un collegamento
@@ -883,13 +886,19 @@ static LRESULT CALLBACK wndProcImpl(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     }
     case WM_MBUTTONDBLCLK: { // clic centrali in fretta sulle schede: chiude anche quella arrivata sotto il mouse
         int x = GET_X_LPARAM(lp), y = GET_Y_LPARAM(lp);
+        tabBarPress(y);
+        // Se il primo clic ha chiuso "Vai a" o un menu, il secondo non chiude la scheda (come
+        // gotoDblClk e g_menuClickAt col tasto sinistro); l'ultima scheda resta (tabClickClose)
         if (y < A.tabH && A.tabHoldW > 0 && !A.menu.open && !OP.open) {
             bool closeHit, plusHit;
             int t = tabHit(x, y, &closeHit, &plusHit);
-            if (t >= 0) tabClose(t);
+            double now = nowMs();
+            if (t >= 0 && !gotoIsOpen() && now - GT.closedAt >= GetDoubleClickTime() &&
+                now - g_menuClickAt >= GetDoubleClickTime())
+                tabClickClose(t);
             return 0;
         }
-        break; // altrove come prima
+        break; // altrove il secondo clic centrale non fa niente (DefWindowProc)
     }
     case WM_RBUTTONDOWN:
         tipHide();
@@ -928,6 +937,10 @@ static LRESULT CALLBACK wndProcImpl(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             A.menu.pressed = false;
             return 0;
         }
+        // Il + ha aperto una scheda e si è spostato: col tasto premuto hoverFollowList aspettava, e
+        // dopo il rilascio un frame può non arrivare più. Non con un pannello aperto: lì neanche
+        // WM_MOUSEMOVE e hoverFollowList toccano l'hover, e resterebbe acceso
+        if (!OP.open && !gotoIsOpen()) tabHoverAt(GET_X_LPARAM(lp), GET_Y_LPARAM(lp));
         if (A.draggingThumb) { A.draggingThumb = false; ReleaseCapture(); }
         if (ListPane* p = pvPane(); p && p->draggingThumb) { p->draggingThumb = false; ReleaseCapture(); }
         if (previewTextUp(GET_X_LPARAM(lp), GET_Y_LPARAM(lp))) return 0;
@@ -952,6 +965,7 @@ static LRESULT CALLBACK wndProcImpl(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         return 0;
     case WM_LBUTTONDBLCLK: {
         int y = GET_Y_LPARAM(lp), x = GET_X_LPARAM(lp);
+        tabBarPress(y);
         if (gotoDblClk(x, y, (wp & MK_CONTROL) != 0)) return 0;
         // Un menu rimasto aperto dopo il primo clic (voci a spunta): il secondo conta come un clic, al
         // rilascio. Senza, finirebbe alla voce della lista che il menu copre
@@ -969,7 +983,7 @@ static LRESULT CALLBACK wndProcImpl(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         if (y < A.tabH && A.tabHoldW > 0) { // × cliccate in fretta: sotto il mouse c'è già la × della scheda dopo
             bool closeHit, plusHit;
             int t = tabHit(x, y, &closeHit, &plusHit);
-            if (t >= 0 && closeHit) tabClose(t);
+            if (t >= 0 && closeHit) tabClickClose(t); // l'ultima solo con un clic non in fretta
             return 0;
         }
         if (y < A.pathY) return 0;

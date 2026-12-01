@@ -150,6 +150,27 @@ di prova con file finti:
       strette; dopo Alt+Tab, con z-f-dev dietro, le schede sono già alla loro larghezza. Il
       tooltip della scheda restava a schermo con la finestra dietro: corretto, vedi "Tooltip e
       Alt+Tab" nella sezione delle sei correzioni dell'1/12.
+- [x] Clic rapidi sulle schede (Claude, 1/12, prompt 014). Doppio clic sulla × della prima di due
+      schede: ne resta una, la finestra resta aperta; lo stesso col doppio clic centrale (mandato
+      alla finestra con `WM_MBUTTONDOWN` e `WM_MBUTTONDBLCLK`: i due clic centrali dello strumento
+      arrivano separati). Con la tenuta e "Vai a" aperto il doppio clic centrale chiude solo "Vai
+      a" (3 schede restano); senza "Vai a" ne chiude due (3 → 1). Dopo due chiusure e un Ctrl+T col
+      mouse fermo, e a ogni Ctrl+T senza tenuta, la × evidenziata è quella della scheda sotto il
+      mouse (prima restava sulla scheda di prima). Dopo il controllo l'hover si rifà in
+      `titleLayout`: con la tenuta, quattro Ctrl++ col mouse fermo e la × evidenziata è quella sotto
+      il mouse; col mouse sul desktop appena sopra la finestra, un Ctrl+T non evidenzia nessuna
+      scheda. Dopo il ricontrollo l'hover è in `hoverFollowList` (non più in `titleLayout`, che gira
+      a ogni frame): rifatte le prove di Ctrl+T dopo due chiusure, Ctrl++ ×3 e Ctrl+0 col mouse
+      fermo, e "Vai a" con il doppio clic centrale. Tre clic rapidi sulla × con due schede (mandati
+      alla finestra): ne resta una, finestra aperta. Menu della scheda aperto e clic centrale sulla
+      scheda, con una scheda sola: si chiude solo il menu. Controprova: un clic centrale non in
+      fretta sull'ultima scheda chiude la finestra. Dopo il secondo ricontrollo (`tabBarPress`
+      conta ogni pressione sulla barra): una scheda sola col suo menu aperto e tre clic centrali
+      rapidi sulla scheda, si chiude il menu e la finestra resta; tre clic sinistri rapidi sulla ×
+      con due schede, ne resta una; un clic dopo un secondo chiude la finestra. Registro pulito.
+- [ ] Un trascinamento di file sopra la barra delle schede (rilascio non permesso sulla scheda
+      della stessa cartella): la scheda non si evidenzia. Non provato a schermo; nel codice
+      `hoverFollowList` esce con `DD.over`.
 - [ ] Un cambio di scala (finestra trascinata su un monitor con un'altra scala) con la tenuta
       attiva: tornando, schede e nome alla loro larghezza. Non provato: serve il secondo monitor.
 - [ ] La manina sopra i glifi: gli screenshot non mostrano il cursore.

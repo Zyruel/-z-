@@ -454,6 +454,7 @@ struct App {
     // restano quelle di prima finché il mouse non esce dalla barra (titleHoldCheck), così la × della
     // scheda dopo arriva sotto il mouse invece di scivolare via. 0 e -1: niente da tenere
     float tabHoldW = 0, profHoldW = -1;
+    double tabClickAt = -1e18, tabClickPrev = -1e18; // gli ultimi due clic sulla barra delle schede: tabBarPress
     float fltX = 0, fltW = 0, fltClearW = 0;      // campo del filtro, a sinistra nella barra di stato
     float fltWant = 0;                            // larghezza voluta del filtro (layout); fltW è quella che ci sta
     bool fltClearHover = false;

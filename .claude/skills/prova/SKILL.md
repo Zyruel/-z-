@@ -258,6 +258,11 @@ può (con il controllo dello schermo); altrimenti gli si chiede uno screenshot. 
   mouse resta sopra z-f-dev e Windows le manda un movimento: si prova il caso "un'altra app
   davanti che non copre il mouse" (1/12, tooltip che tornava). Chi è davanti lo dice
   `GetForegroundWindow` (da PowerShell con `Add-Type`), non lo screenshot, che non mostra Claude.
+- **Clic rapidi (doppi, tripli):** due `middle_click` o `left_click` di fila nel batch arrivano
+  come due clic separati, non come doppio clic (prompt 014: due clic centrali hanno chiuso due
+  schede invece di provare `WM_MBUTTONDBLCLK`). Si mandano alla finestra nel punto del mouse come
+  li manda Windows (DOWN, UP, DBLCLK, UP, DOWN…) con `PostMessageW`, come fa `rotella.py`; il
+  `double_click` dello strumento invece arriva come doppio clic.
 - **Ciò che si sposta sotto il mouse:** lo strumento muove il mouse e clicca dopo più dei ~100 ms
   di una dissolvenza. Il glifo rosso di un preferito, sotto il mouse, scivola a sinistra del
   cestino: col solo strumento lo si clicca dove sta dopo l'hover (`mouse_move`, attesa, clic); un
