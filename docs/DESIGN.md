@@ -477,6 +477,9 @@ doppione.
     quanto più il mouse è lontano, fino a `MARQUEE_SCROLL_MAX` volte. Il punto di partenza resta
     attaccato alla sua riga;
   - Esc lo annulla e rimette la selezione di prima del clic;
+  - una ricarica della stessa cartella (un file arrivato da fuori) non lo chiude: la selezione di
+    prima del clic si ritrova per nome e il rettangolo continua. Se finisce col tasto ancora
+    premuto (Esc, un'altra cartella), fino al rilascio niente hover e niente tooltip;
   - clic sullo spazio vuoto sotto le righe, senza trascinare: toglie la selezione (il cursore
     resta), come Explorer.
 - **Barra del titolo** (sempre visibile): a sinistra ⚙ (`IC_SETTINGS`), che apre direttamente le
@@ -641,7 +644,10 @@ doppione.
       c'è;
     - un nodo chiuso è una riga sola, che non va a capo: il testo fino alla parentesi che apre,
       " … N voci " in `C_DIM` (1 voce, N voci: le chiavi di un oggetto, i valori di un array), il
-      testo dalla parentesi che chiude alla fine della sua riga: `"scripts": { … 4 voci },`.
+      testo dalla parentesi che chiude alla fine della sua riga: `"scripts": { … 4 voci },`. Se la
+      riga non ci sta nel pannello, il testo prima della parentesi che apre si taglia con "…"
+      (`"scrip…{ … 4 voci },`): "{ … N voci }" e la parentesi che chiude (nell'XML il tag che
+      chiude) restano sempre dentro, e si cliccano.
       Nell'XML il testo fino al `>` del tag che apre (fino alla fine della sua prima riga, se il
       tag va a capo) e dal tag che chiude: `<PropertyGroup> … 2 voci </PropertyGroup>`; le voci
       sono gli elementi figli e i pezzi di testo non vuoti (i commenti no, come nel JSONC), così un
@@ -1007,6 +1013,8 @@ doppione.
     tengono sempre il nostro;
   - aperto dalla tastiera (tasto Menu) ha evidenziata la prima voce attiva, mai quella che il mouse
     aveva in un menu usato prima;
+  - lo chiude Esc o un altro tasto, ma non Shift, Ctrl e Alt da soli: Shift tenuto al clic su una
+    voce ("Sposta nel Cestino") non deve chiuderlo prima del clic;
   - **sul testo dell'anteprima** (tasto destro, anche con Shift, o tasto Menu con la tastiera nel
     testo, aperto sotto la prima riga): "Copia" (disattivata senza selezione) e "Seleziona tutto",
     come in ogni testo di Windows, con le scorciatoie Ctrl+C e Ctrl+A. Il tasto destro dà la
@@ -1033,7 +1041,7 @@ doppione.
     compare sotto Questo PC. I nomi delle due voci sono quelli di Windows;
   - **voci a spunta che non chiudono** (`MenuItem::keep`, il menu del filtro di una colonna): il
     clic, Invio o Spazio cambiano la spunta della voce e il menu resta aperto, con la voce ancora
-    attiva, per sceglierne altre; lo chiudono Esc, un altro tasto o il clic fuori. Il doppio clic
+    attiva, per sceglierne altre; lo chiudono Esc, un altro tasto (non un modificatore da solo) o il clic fuori. Il doppio clic
     sulla voce conta come due clic. Si usano solo dove si sceglie più di un valore insieme; le scelte
     singole (vista, posizione dell'anteprima, colonne da mostrare) chiudono il menu come sempre;
   - **annulla e ripeti:** la voce dice cosa annulla ("Annulla spostamento", "Annulla nuova
@@ -1103,7 +1111,11 @@ doppione.
   - col tasto destro, al rilascio, il menu Copia qui / Sposta qui / Crea collegamento qui / Annulla,
     con la voce che farebbe un trascinamento normale già evidenziata.
 - **Pannello F12:** diagnostica, stile dei pannelli sovrapposti, largo `STATS_W` (440); compare
-  come il menu. In fondo "F12 chiude" in `C_DIM`.
+  come il menu. In fondo "F12 chiude" in `C_DIM`. Sta sempre nella finestra, tra la riga del
+  percorso e le barre della lista: le righe che non ci stanno in una colonna vanno in colonne
+  affiancate verso sinistra, larghe `STATS_W` (o quanto permette una finestra più stretta), a `GAP_XL` l'una dall'altra, della stessa altezza (un
+  titolo non resta in fondo a una colonna); se neanche così ci stanno si perdono le ultime, mai le
+  prime.
 - **"Vai a"** (Ctrl+P · Ctrl+G · clic sul percorso vuoto, `goto.cpp`): pannello sovrapposto (`drawPanel`,
   `R_M`, compare come il menu) centrato in orizzontale, appena sotto la riga del percorso, largo
   al massimo `GOTO_W` (600). Il resto della finestra non si attenua: è un'azione rapida, come un menu.
@@ -1216,7 +1228,10 @@ doppione.
 ### Tooltip
 - Compaiono dopo `TIP_DELAY` (500 ms) fermi su un elemento; passando a un elemento vicino entro
   `TIP_NEAR_WINDOW`, dopo `TIP_DELAY_NEAR` (60 ms).
-- Spariscono a qualsiasi clic, tasto o rotellina.
+- Spariscono a qualsiasi clic, tasto o rotellina, quando un'altra app passa davanti (Alt+Tab) e
+  quando sotto il mouse fermo arriva un'altra voce (una ricarica che sposta le righe).
+- Solo a finestra attiva, come i tooltip di Windows: con un'altra app davanti che non copre il
+  mouse (su un altro monitor) l'hover resta, il tooltip no.
 - Le informazioni lente (dal disco) si leggono su un thread; il tooltip le aspetta al massimo
   `TIP_INFO_WAIT` (150 ms), così compare già completo invece di allargarsi sotto gli occhi.
 - Ogni elemento interattivo ha un tooltip che dice cosa fa e la sua scorciatoia. La scorciatoia

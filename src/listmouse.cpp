@@ -25,10 +25,11 @@ struct Marquee {
     float x0 = 0, y0 = 0;       // inizio in coordinate del contenuto (itemRect: con lo scorrimento)
     int x = 0, y = 0;           // ultima posizione del mouse (client, anche fuori dalla finestra)
     int mode = MQ_REPLACE;
-    const Listing* cur = nullptr; // cartella su cui è partito: se cambia (ricarica, scheda) si smette
+    const Listing* cur = nullptr; // cartella su cui è partito: una ricarica la aggiorna (mqReload); se cambia (un'altra cartella, scheda) si smette
     bool preview = false;       // partito nell'anteprima: si aggiorna nel suo PaneScope (mqScope)
     std::vector<uint8_t> base;  // selezione prima del clic (per indice di voce)
     int sel = 0, anchor = -1;   // cursore e ancora prima del clic
+    bool lost = false;          // chiuso col tasto ancora premuto (un'altra cartella, Esc): fino al rilascio niente hover né tooltip
 } MQ;
 
 static bool boxHit(const Box& b, float x, float y) { return x >= b.x && x < b.x + b.w && y >= b.y && y < b.y + b.h; }
@@ -93,6 +94,9 @@ static void mqEnd() {
     bool was = MQ.armed || MQ.active;
     MQ.armed = MQ.active = false;
     if (!was) return;
+    // Col tasto ancora premuto il WM_MOUSEMOVE che segue ReleaseCapture rimetterebbe hover e tooltip
+    // a metà del gesto (mqMouseMove li tiene fermi fino al rilascio)
+    MQ.lost = GetKeyState(VK_LBUTTON) < 0;
     KillTimer(A.hwnd, 10);
     std::vector<uint8_t>().swap(MQ.base);
     if (GetCapture() == A.hwnd) ReleaseCapture();
@@ -188,6 +192,10 @@ static void mqStart() {
 
 // Movimento col tasto premuto. true se il rettangolo prende il mouse
 static bool mqMouseMove(int x, int y, WPARAM wp) {
+    if (MQ.lost) {
+        if (wp & MK_LBUTTON) return true; // il gesto del rettangolo chiuso non è finito
+        MQ.lost = false;
+    }
     if (!MQ.armed && !MQ.active) return false;
     if (!(wp & MK_LBUTTON)) { mqEnd(); return false; }
     if (MQ.preview && !mqScope()) { mqEnd(); return false; } // l'anteprima non mostra più una cartella
@@ -218,6 +226,30 @@ static void mqTick() {
         A.scrollY = A.scrollTarget;
     }
     mqUpdate(); // anche senza scorrere: la rotellina può aver spostato la lista sotto il rettangolo
+}
+
+// Una ricarica della cartella del rettangolo col tasto premuto (un file arrivato da fuori, Download
+// durante uno scaricamento): il Listing è nuovo e gli indici delle voci cambiano. La selezione di prima
+// del clic e l'ancora si rifanno per nome, come listReload fa con la selezione, e il rettangolo
+// continua: prima si chiudeva col tasto ancora premuto. Il cursore di prima del clic è una posizione
+// nella vista: resta lì, come in listReload una voce eliminata. Da listReload, nel PaneScope della
+// lista ricaricata, con la vista nuova e il Listing vecchio ancora vivo
+static void mqReload(const Listing* o, const Listing* l) {
+    if ((!MQ.armed && !MQ.active) || MQ.cur != o || MQ.preview != (g_inPane > 0) || MQ.base.size() != o->e.size()) return;
+    std::unordered_set<std::wstring> names;
+    for (size_t i = 0; i < MQ.base.size(); i++)
+        if (MQ.base[i]) names.insert(o->lowerName(o->e[i]));
+    std::wstring anchorName = MQ.anchor >= 0 && MQ.anchor < (int)o->e.size() ? o->lowerName(o->e[MQ.anchor]) : L"";
+    MQ.base.assign(l->e.size(), 0);
+    MQ.anchor = -1;
+    if (!names.empty() || !anchorName.empty())
+        for (size_t i = 0; i < l->e.size(); i++) {
+            const wchar_t* n = l->lowerName(l->e[i]);
+            if (!names.empty() && names.count(n)) MQ.base[i] = 1;
+            if (MQ.anchor < 0 && anchorName == n) MQ.anchor = (int)i;
+        }
+    MQ.sel = std::max(0, std::min(MQ.sel, (int)A.view.size() - 1));
+    MQ.cur = l;
 }
 
 // Esc: rimette la selezione di prima del clic

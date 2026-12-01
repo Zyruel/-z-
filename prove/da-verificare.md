@@ -20,6 +20,55 @@ aveva portato **Questo PC** nella barra laterale, **connetti e disconnetti unit�
 0000); la 0.19 la **vista a griglia** e **annulla e ripeti**. Le prove delle sezioni 000 e 00
 restano da fare. Se qualcosa non va, la 0.20 è in `build\z-f-0.20.exe`.
 
+## 0000000000000000000000000000000000000000000000000000000000000000000000000000. Sei correzioni dalle prove dell'1/12 (z-f-dev, dicembre 2026)
+
+Compilate senza avvisi con MSVC (`build.bat dev`) l'1/12. Le sei voci sono state tolte da
+`docs/da-sistemare.md`; restano lì tre punti venuti dal controllo (F12 con l'anteprima in basso,
+punto di partenza del rettangolo dopo una ricarica, rimappatura per nome ripetuta). Provate a
+schermo da Claude l'1/12 sera (z-f-dev delle 9:18, due finestre di prova con `prove\dev.bat`,
+file finti; registro pulito, `messaggio lento 0x0106` di 8 s è il menu della finestra aperto con
+Alt+Spazio, che gira nel suo ciclo finché non si chiude).
+
+- [x] Tooltip e Alt+Tab (Claude, 1/12 sera). Prima prova: Alt+Tab verso la finestra di Claude,
+      sull'altro monitor, col mouse rimasto sopra z-f-dev: il tooltip restava, perché [z]f lo
+      mostrava anche a finestra non attiva e il cambio di finestra attiva manda un movimento del
+      mouse che lo riaccendeva dopo il `tipHide` di `WM_ACTIVATEAPP`. Corretto (niente tooltip a
+      finestra non attiva, `tipMouseMove`) e riprovato: dopo Alt+Tab verso un'app su un altro
+      monitor il tooltip sparisce e non torna, nemmeno muovendo il mouse sulla scheda; tornando
+      su z-f-dev i tooltip di scheda e voci compaiono come prima. Con un'app davanti che copre il
+      mouse non provato.
+- [x] Pannello F12 (Claude, 1/12 sera): a finestra ingrandita (2560 × 1392) una colonna, tutte
+      le righe da "Cartella corrente" a "F12 chiude"; a 984 × 672 due colonne affiancate della
+      stessa altezza, dentro la finestra, "Avvio" con le sue righe in cima alla seconda, mancano
+      solo le ultime; alla larghezza minima una colonna, dentro a destra e a sinistra, le prime
+      righe ci sono. Non provato in una cartella con gruppi, filtro e collegamenti.
+- [ ] F12 a 175%.
+- [x] Nodo chiuso nell'anteprima stretta (Claude, 1/12 sera, `chiave-lunga.json` e
+      `nome-lungo.xml` finti): la chiave si taglia con "…" e "{ … 3 voci }" resta dentro; hover
+      sulla riga con il tooltip "Oggetto"; clic su "… 3 voci" riapre; allargando l'anteprima il
+      "…" sparisce. Selezione fino al "…" e Ctrl+C: la chiave intera con `": `; la riga intera: la
+      chiave e tutto il nodo chiuso. XML: con l'anteprima larga `<ElementoConUnNome…PerL…> … 2 voci
+      </…>` giusto; più stretta il tag che apre diventa solo "…>" e, se il tag che chiude è più
+      largo del pannello, esce dal bordo (`docs/da-sistemare.md`). Radice `{` chiusa nell'anteprima
+      più stretta: "{ … 2 voci }" subito dopo il quadratino, senza spazio.
+- [x] Tooltip dopo una ricarica col mouse fermo (Claude, 1/12 sera): file nuovo creato da Bash
+      sopra la voce sotto il mouse: il tooltip sparisce, muovendo appena il mouse compare quello
+      della voce nuova. Lo stesso nell'anteprima di una cartella.
+- [x] Menu e modificatori (Claude, 1/12 sera): col menu di un file aperto Shift, Ctrl e Alt da
+      soli non lo chiudono; Shift+clic su "Sposta nel Cestino" manda il file nel Cestino; Esc
+      chiude; una lettera chiude e va nel filtro. Menu dei profili con la casella del nome aperta:
+      Shift non cambia niente, Shift+← seleziona. Fuori dal menu Alt e F10 seguiti da ↓ muovono la
+      selezione; Alt+Spazio apre il menu della finestra.
+- [ ] Shift tenuto premuto (non solo premuto e lasciato) col menu aperto: a Zyruel, lo strumento
+      non ripete i tasti.
+- [x] Rettangolo e ricarica (Claude, 1/12 sera): un file creato da Bash mentre si tira il
+      rettangolo: il rettangolo continua, la selezione lo segue, al rilascio resta. Il punto di
+      partenza si sposta davvero: partito da file-30, dopo un file nuovo in cima la selezione è
+      file-25…29 (`docs/da-sistemare.md`).
+- [ ] Rettangolo e ricarica con Ctrl e con Shift, Esc durante il rettangolo, Esc col tasto ancora
+      premuto: a Zyruel (lo strumento non preme tasti col mouse giù).
+- [ ] Rettangolo e ricarica nell'anteprima di una cartella: non fatto.
+
 ## 000000000000000000000000000000000000000000000000000000000000000000000000000. Profili: prompt 013 (z-f-dev, novembre 2026)
 
 Compilata senza avvisi con MSVC e con zig il 30/11. Provate da Claude il 30/11 senza schermo
@@ -96,10 +145,13 @@ di prova con file finti:
       scheda arrivata sotto il mouse mostra subito la ×; due clic centrali rapidi ne chiudono 2;
       dopo una chiusura, il mouse dai pulsanti di sistema al bordo destro lascia la tenuta; Ctrl++
       col mouse sulla barra la lascia (nome e schede alla misura del testo nuovo). Registro pulito.
-- [ ] Alt+Tab verso un'altra app dopo aver chiuso schede, e un cambio di scala (finestra
-      trascinata su un monitor con un'altra scala) con la tenuta attiva: tornando, schede e nome
-      alla loro larghezza. Lo strumento dello schermo non manda Alt+Tab; il passaggio fra i due
-      monitor non è stato provato.
+- [x] Alt+Tab verso un'altra app dopo aver chiuso schede (Claude, 1/12, col permesso dei tasti di
+      sistema): 12 schede senza profilo, tre clic centrali nello stesso punto, le altre restano
+      strette; dopo Alt+Tab, con z-f-dev dietro, le schede sono già alla loro larghezza. Il
+      tooltip della scheda restava a schermo con la finestra dietro: corretto, vedi "Tooltip e
+      Alt+Tab" nella sezione delle sei correzioni dell'1/12.
+- [ ] Un cambio di scala (finestra trascinata su un monitor con un'altra scala) con la tenuta
+      attiva: tornando, schede e nome alla loro larghezza. Non provato: serve il secondo monitor.
 - [ ] La manina sopra i glifi: gli screenshot non mostrano il cursore.
 - [ ] Le schede inattive di un profilo lette solo quando le si apre: non guardato.
 
@@ -157,7 +209,9 @@ riga in un file a ogni apertura (per contarle):
       veloce per uno screenshot.
 - [ ] La pagina dell'aggiornamento e Proprietà di Questo PC (ora da `shellOpenStart`): non
       provate, avrebbero aperto pagine nel browser e nelle Impostazioni di Zyruel.
-- [ ] Dentro uno zip e in Questo PC "Aggiungi ai preferiti" non c'è per un file: non guardato.
+- [x] Dentro uno zip "Aggiungi ai preferiti" non c'è per un file (Claude, 1/12: tasto destro su
+      `dentro.txt`, il menu ha Apri, Copia, Copia percorso e le voci spente). Questo PC mostra
+      solo unità, nessun file.
 - [ ] Clic su un preferito-file col glifo rosso (rete spenta): l'anello per almeno un giro, poi
       il glifo resta (o l'avviso); con `animazioni=0` niente anello che resta acceso. Due clic
       mentre aspetta: si apre una volta sola.
@@ -194,16 +248,20 @@ Da provare (lo strumento dello schermo non tiene Ctrl durante un trascinamento):
       qui"): "nome (2)" come con Incolla.
 - [ ] Su una condivisione di rete: copia nella stessa cartella e Ctrl+Z; con molti file, il tempo
       di F12 "nomi liberi" (una lettura della cartella prima della finestra di avanzamento).
-- [ ] Gruppi per Tipo col gruppo TXT chiuso: Ctrl+V di un .txt nella stessa cartella dà
-      "Copia creata: … , in un gruppo chiuso".
-- [ ] Nuova cartella (Ctrl+Shift+N) durante una copia lunga nella stessa cartella: la rinomina
-      resta sulla cartella nuova, non va sulla copia.
+- [x] Gruppi per Tipo col gruppo TXT chiuso: Ctrl+V di un .txt nella stessa cartella dà
+      "Copia creata: nota (2).txt, in un gruppo chiuso" (Claude, 1/12).
+- [x] Nuova cartella (Ctrl+Shift+N) durante una copia lunga nella stessa cartella: la rinomina
+      resta sulla cartella nuova, non va sulla copia (Claude, 1/12: tre cartelle da 4.000 file
+      vuoti copiate in circa 50 s, Ctrl+Shift+N dopo 3 s con 3.425 file copiati; a copia finita la
+      casella è ancora su "Nuova cartella (2)", e il nome scritto va a lei). La finestra di
+      avanzamento di Windows prende la tastiera: prima del tasto si clicca sulla lista.
 - [ ] La stessa cartella aperta da un'unità mappata e copiata da Esplora file col percorso UNC (o
       il contrario): i due percorsi non si riconoscono uguali e torna la finestra di Windows
       "origine e destinazione coincidono" (non corretto: proposta di Claude dopo il controllo del
       30/11, da decidere con Zyruel se succede davvero).
-- [ ] Un Incolla misto (appunti di una ricerca di Esplora file con "a\note.txt" e "b\note (2).txt",
-      incollati in "a"): la copia diventa "note (3).txt" e "note (2).txt" arriva col suo nome.
+- [x] Un Incolla misto (appunti di una ricerca di Esplora file con "a\note.txt" e "b\note (2).txt",
+      incollati in "a"): la copia diventa "note (3).txt" e "note (2).txt" arriva col suo nome
+      (Claude, 1/12, appunti scritti con `Set-Clipboard -LiteralPath`; contenuti controllati).
 
 ## 000000000000000000000000000000000000000000000000000000000000000000000000. Misure del tema, di "Ricollega…" e della copia: prompt 010 (z-f-dev, novembre 2026)
 
@@ -262,15 +320,22 @@ Da provare:
       mouse sopra) proprio al bordo alto: il fondo del codice e la barra si vedono (n. 10). Non
       riuscita il 30/11: la rotellina scorre di una riga di testo alla volta e lì i blocchi sono
       allineati alle righe, quindi il margine (14 px a 175%) non cade mai al bordo; forse
-      trascinando la barra di scorrimento o cambiando la dimensione del testo;
+      trascinando la barra di scorrimento o cambiando la dimensione del testo. Non riuscita
+      nemmeno l'1/12: con la finestra ingrandita e l'anteprima a destra lo strumento non prende la
+      barra di scorrimento al bordo dello schermo (tre tentativi, ogni volta parte una selezione
+      del testo); da riprovare con la finestra non ingrandita;
 - [ ] l'hover della n. 16 in dissolvenza (entrando e uscendo da un quadratino: troppo breve per uno
       screenshot), e nella barra laterale col mouse fermo sul glifo di una voce non raggiungibile
       (o sul cestino di un preferito) mentre la barra scorre: con pochi preferiti non scorre;
 - [ ] `md_tabelle_larghe_252k.md`: trascinando la selezione oltre il bordo basso col mouse fermo,
       la barra della tabella che arriva sotto il mouse compare (n. 17). Il 30/11 la selezione
       scorreva, ma la barra sta sotto la griglia e restava fuori dalla vista;
-- [ ] Alt+F4, Alt+Tab e Alt+trascina (crea un collegamento) dopo la correzione di Alt: non provati,
-      il cambio tocca solo il rilascio di Alt da solo (deduzione).
+- [x] Alt+F4 e Alt+Tab dopo la correzione di Alt (Claude, 1/12, col permesso dei tasti di
+      sistema): Alt+Tab porta davanti l'altra app, Alt+F4 chiude la finestra di prova (processo
+      uscito, registro pulito).
+- [ ] Alt+trascina (crea un collegamento) dopo la correzione di Alt: non provato, lo strumento non
+      tiene un tasto durante un trascinamento; il cambio tocca solo il rilascio di Alt da solo
+      (deduzione).
 
 ## 0000000000000000000000000000000000000000000000000000000000000000000000. Scorciatoie della revisione prima della 1.0.0-beta.10 (z-f-dev, novembre 2026)
 
@@ -309,15 +374,21 @@ Da provare:
 - [ ] una cartella di rete aperta e la rete che cade (server spento, cavo staccato): la lista
       resta, niente "La cartella è stata eliminata o spostata", la voce di rete prende il glifo;
       con la rete tornata F5 rilegge e il glifo sparisce (n. 7);
-- [ ] una condivisione scritta male su un server acceso (`\\server\nonce`): avviso "Condivisione
+- [x] una condivisione scritta male su un server acceso (`\\server\nonce`): avviso "Condivisione
       non trovata" (o il glifo, se la voce si vede), tooltip "non raggiungibile: condivisione non
       trovata"; e se Windows dà 67 anche per una condivisione tolta dal server o per un server
-      spento (n. 9);
+      spento (n. 9). Claude, 1/12 (z-f-dev, 100%): Ctrl+L `\\127.0.0.1\nonce` dà l'avviso rosso
+      "Condivisione non trovata: \\127.0.0.1\nonce (codice 67)"; un server che non risponde
+      (`\\192.0.2.1\prova\sotto`) dà 53, "Percorso di rete non trovato", non 67. Il tooltip della
+      voce col glifo era già provato col preferito `\\127.0.0.1\nonesiste` (prompt 009);
+- [ ] una condivisione tolta dal server: Windows dà 67 o un altro codice? (staccato dalla voce
+      sopra l'1/12: serve un server con una condivisione da togliere);
 - [ ] "Anteprima formattata" cambiata mentre un file lento si carica (da una condivisione o da un
       disco lento): arriva col formato nuovo (n. 6);
 - [ ] doppio clic sul glifo di un'unità di rete in fondo alla finestra: l'unità resta collegata
       (n. 2, provato solo con un preferito);
 - [ ] l'atlante dei glifi a 175% con i Markdown grandi (n. 4: la misura del 29/11 è a 100%).
+      L'1/12 il monitor era a 100% (F12: 2560 × 1392, icone 16 px): non fatta.
 
 ## 00000000000000000000000000000000000000000000000000000000000000000000. Tabelle del Markdown che scorrono di lato (z-f-dev, novembre 2026)
 
@@ -336,11 +407,16 @@ riparte da 0; allargando di poco l'anteprima lo scorrimento resta. La tabella co
 
 Da provare:
 - [ ] Zyruel: l'aspetto di barra e ombra a 175% (spessore, larghezza dell'ombra, dissolvenza);
-- [ ] tema chiaro: l'ombra `C_BG` sul bianco e la barra `C_SCROLL` sotto la tabella;
+- [x] tema chiaro: l'ombra `C_BG` sul bianco e la barra `C_SCROLL` sotto la tabella. Claude, 1/12
+      (z-f-dev, 100%, `md_tabelle.md` nella finestra normale, letto con una cattura dei pixel
+      veri): la barra grigia sotto la tabella da 12 colonne col mouse sopra, l'ombra bianca che
+      sfuma il testo a destra e, scorsa di lato, anche a sinistra;
 - [ ] un touchpad: lo scorrimento di lato con due dita (frazioni di scatto) e il ritorno della
       rotellina verticale;
-- [ ] una volta sola, dopo un triplo clic e Ctrl+C, la barra è rimasta visibile col mouse spostato
-      fuori dalla tabella; ripetuto tre volte senza rivederlo.
+- [x] una volta sola, dopo un triplo clic e Ctrl+C, la barra è rimasta visibile col mouse spostato
+      fuori dalla tabella; ripetuto tre volte senza rivederlo. Claude, 1/12: altre cinque volte nel
+      tema chiaro (triplo clic in punti diversi della riga scorsa, Ctrl+C, mouse fuori), la barra
+      sparisce sempre; negli appunti la riga con le tabulazioni e `\r\n`. Non si riproduce.
 
 ## 0000000000000000000000000000000000000000000000000000000000000000000. Tabelle nel Markdown letto (z-f-dev, novembre 2026)
 
@@ -357,9 +433,14 @@ Da provare:
 - [ ] Zyruel: l'aspetto (bordi, righe alterne, margini delle celle) e i dettagli presi da GitHub
       che DESIGN.md segna "da confermare" (intestazione centrata, testo a metà della riga, copia
       con le tabulazioni);
-- [ ] tema chiaro: bordi `C_LINE` e righe alterne `C_CODE` si vedono sul bianco;
+- [x] tema chiaro: bordi `C_LINE` e righe alterne `C_CODE` si vedono sul bianco. Claude, 1/12
+      (cattura dei pixel veri: lo screenshot dello strumento li cancella): bordi `#DCDCDC` e righe
+      alterne `#EEEEEE` si vedono, anche il fondo del codice nella cella;
 - [ ] una tabella copiata e incollata in LibreOffice Calc: ogni cella nella sua;
-- [ ] un README vero con tabelle (non i file finti).
+- [x] un README vero con tabelle (non i file finti). Claude, 1/12: il README di `debug` (npm, 22
+      KB, due tabelle con codice nelle celle e una cella lunga) e il README di [z]f (le tabelle
+      delle scorciatoie), copiati in una cartella di prova: griglia, intestazioni e righe alterne
+      giuste; l'HTML (`<img …>`) resta testo, come previsto.
 
 ## 000000000000000000000000000000000000000000000000000000000000000000. Correzioni di da-sistemare prima della 1.0.0-beta.10 (z-f-dev, novembre 2026)
 
@@ -378,9 +459,14 @@ sottocartella):
 - build zig: un JPEG da 3840×2400 nell'anteprima, decodificato in 23,1 ms (MSVC 21,4).
 
 Da provare:
-- [ ] con l'opzione "Menu completo di Windows col tasto destro" accesa, Maiusc+F10 sulla lista apre
-      il menu di [z]f e il primo Esc lo chiude;
-- [ ] tenendo premuti Maiusc+F10 il menu si apre una volta sola, non a ogni ripetizione del tasto;
+- [x] con l'opzione "Menu completo di Windows col tasto destro" accesa, Maiusc+F10 sulla lista apre
+      il menu di [z]f e il primo Esc lo chiude. Claude, 1/12: tre volte di fila, il menu di [z]f
+      (Apri … Altre opzioni…) e il primo Esc lo chiude; l'opzione poi rispenta;
+- [ ] tenendo premuti Maiusc+F10 il menu si apre una volta sola, non a ogni ripetizione del tasto.
+      L'1/12 non provabile con lo strumento dello schermo: `hold_key` tiene il tasto ma Windows
+      non manda le ripetizioni per i tasti simulati (X tenuta 2 s nel filtro scrive una X sola);
+      il menu si è aperto una volta e il primo Esc l'ha chiuso, ma senza ripetizioni non dice
+      niente. Serve la tastiera vera (Zyruel);
 - [ ] compilazione incrociata da Linux col comando di `/prova` (sessione cloud): zero avvisi.
 
 ## 00000000000000000000000000000000000000000000000000000000000000000. Markdown letto nell'anteprima (z-f-dev, novembre 2026)
@@ -424,9 +510,14 @@ nodo con il tag su tre righe (`<nota xmlns="urn:a" xmlns:b="urn:b" … 8 voci </
 formattato".
 
 - [ ] L'aspetto dei colori dell'XML a 175%, da vicino (gli screenshot di Claude sono ridotti).
-- [ ] Un `.csproj` o `.xaml` vero, grande, con i nodi chiusi e riaperti mentre si scorre.
-- [ ] La scorciatoia "Clic sul quadratino di un JSON o XML" nell'elenco delle scorciatoie (non
-  guardata).
+- [x] Un `.csproj` o `.xaml` vero, grande, con i nodi chiusi e riaperti mentre si scorre. Claude,
+  1/12: `aero2.normalcolor.xaml` di Visual Studio (542 KB, letto fino a 256 KB) copiato in una
+  cartella di prova: `<Style TargetType="Calendar"> … 5 voci </Style>` chiuso in cima, un
+  `ControlTemplate` chiuso e riaperto 30 scatti più giù, tornati su il primo ancora chiuso e
+  riaperto da "… 5 voci"; colori giusti nel tema scuro.
+- [x] La scorciatoia "Clic sul quadratino di un JSON o XML" nell'elenco delle scorciatoie (non
+  guardata). Claude, 1/12: cercando "quadratino" nelle opzioni, sotto "Vista"; la descrizione
+  tagliata ha il tooltip intero.
 
 ## 000000000000000000000000000000000000000000000000000000000000000. JSON formattato nell'anteprima (z-f-dev, novembre 2026)
 
@@ -441,12 +532,23 @@ valido e il minimizzato colorati senza nodi; il `.txt` semplice; l'interruttore 
 prima, colonna sparita) e riacceso; selezione trascinata allineata dopo la colonna e attraverso
 un nodo chiuso. Misure in `docs/ARCHITETTURA.md`, "Testo formattato".
 
-- [ ] Il tema chiaro: colori della sintassi e quadratini (non guardato).
+- [x] Il tema chiaro: colori della sintassi e quadratini (non guardato). Claude, 1/12 (cattura dei
+  pixel veri, `json_10k.json`): chiavi blu scuro, stringhe rosso scuro, numeri verdi, parole
+  chiave blu, quadratini grigi; si leggono bene sul bianco.
 - [ ] L'aspetto del quadratino a 175%: dimensione, segno al centro, distanza dal testo.
-- [ ] Ctrl+C di una selezione che attraversa un nodo chiuso: negli appunti anche il testo
-  nascosto, com'è nel file (non provato: niente permesso di leggere gli appunti).
-- [ ] Un JSON che cresce mentre ha nodi chiusi (rilettura dello stesso file): restano chiusi.
-- [ ] L'anteprima in basso, e una finestra stretta in cui il nodo chiuso supera la larghezza.
+- [x] Ctrl+C di una selezione che attraversa un nodo chiuso: negli appunti anche il testo
+  nascosto, com'è nel file (non provato: niente permesso di leggere gli appunti). Claude, 1/12:
+  da `"etichette"` a `"id": 1,` con `"posizione": { … 2 voci }` chiuso in mezzo: negli appunti
+  anche `"x"` e `"y"` del nodo, con i rientri e gli a capo del file.
+- [x] Un JSON che cresce mentre ha nodi chiusi (rilettura dello stesso file): restano chiusi.
+  Claude, 1/12: due voci aggiunte da fuori in fondo a `json_10k.json` (513 e poi 517 righe nella
+  barra): il nodo resta chiuso e resta anche la selezione. Nascosta e rimostrata l'anteprima
+  (finestra troppo stretta), invece, il file si rilegge da capo e i nodi tornano aperti.
+- [x] L'anteprima in basso, e una finestra stretta in cui il nodo chiuso supera la larghezza.
+  Claude, 1/12: in basso, quadratini e nodo chiuso come a destra. Con l'anteprima a destra alla
+  larghezza minima e una chiave lunga (`json_lungo.json`, scritto per la prova), aperto il nodo
+  va a capo; chiuso resta su una riga tagliata al bordo e "{ … 3 voci }" non si vede né si
+  clicca (si riapre dal quadratino): in `docs/da-sistemare.md`.
 - [ ] La manina sul quadratino.
 
 ## 00000000000000000000000000000000000000000000000000000000000000. Selezionare e copiare il testo nell'anteprima (z-f-dev, novembre 2026)
@@ -468,8 +570,15 @@ testo (il menu sotto la prima riga), tasto destro sulla lista (il menu dei file,
 - [ ] Con zig: `build_zig.bat`, zero avvisi, quando la build con zig torna a compilare.
 - [ ] Il colore della selezione, con e senza la tastiera nell'anteprima, nei due temi (chiaro non
   guardato): si distingue dal testo e dal fondo?
-- [ ] Trascinamento oltre il bordo alto, e con l'anteprima in basso.
-- [ ] Un log che cresce mentre è selezionato: selezione e tastiera restano.
+- [x] Trascinamento oltre il bordo alto, e con l'anteprima in basso. Claude, 1/12 (un `.log` di
+  400 righe scritto per la prova): con l'anteprima a destra, dalla riga 120 oltre il bordo alto
+  fino alla barra del percorso, scorre fino alla riga 1 e Ctrl+C copia le righe 1–120 con
+  `\r\n`; con l'anteprima in basso, dalla riga 70 trascinando sopra la lista, scorre fino alla
+  riga 1 e la lista non cambia.
+- [x] Un log che cresce mentre è selezionato: selezione e tastiera restano. Claude, 1/12: 60 righe
+  aggiunte da fuori in tre volte (460, poi 520 righe nella barra): la selezione resta dov'era e
+  Ctrl+C copia ancora il testo selezionato (la tastiera è rimasta al testo). Shift+↑ invece va
+  alla lista, com'è scritto in `previewTextKey`.
 
 ## 0000000000000000000000000000000000000000000000000000000000000. Peso del processo nel pannello F12 (z-f-dev, novembre 2026)
 
@@ -479,7 +588,11 @@ righe compaiono sotto "risoluzione" e a 175% non passano sotto l'etichetta; nume
 `docs/ARCHITETTURA.md`, "Pannello F12").
 
 - [ ] Una finestra grande: con la finestra di prova a 984×672 il pannello F12 è più alto della
-  finestra e le prime righe escono in alto (c'era già prima di queste righe).
+  finestra e le prime righe escono in alto (c'era già prima di queste righe). Claude, 1/12,
+  finestra ingrandita a 2560 × 1392 (100%): in una cartella di 37 file il pannello ci sta tutto;
+  nella cartella di `colonne-prova.py`, dopo filtro, gruppi, trascinamento e WinSxS (più righe:
+  griglia, zoom, collegamenti, trascinamento…), esce in alto e la prima riga visibile è "frame:
+  preparazione (CPU)". Non va: in `docs/da-sistemare.md`.
 
 ## 000000000000000000000000000000000000000000000000000000000000. Voci di rete non raggiungibili nella barra laterale (z-f-dev, novembre 2026)
 
@@ -495,8 +608,12 @@ fondo; sotto il mouse il cestino del preferito prende il posto del glifo. Da pro
       e torna lo spazio libero al giro dopo delle voci lente;
 - [ ] una chiavetta tolta con un preferito sopra: il glifo compare appena Windows toglie la
       lettera, e sparisce rimettendola;
-- [ ] "Vai a" o la barra del percorso verso una cartella sul server spento con la barra laterale
+- [x] "Vai a" o la barra del percorso verso una cartella sul server spento con la barra laterale
       nascosta: l'avviso c'è ("Rete non raggiungibile" o "Il server non accetta le credenziali").
+      Claude, 1/12: barra laterale nascosta, Ctrl+L `\\192.0.2.1\prova\sotto` (indirizzo che non
+      risponde): "caricamento…", poi l'avviso rosso "Percorso di rete non trovato:
+      \\192.0.2.1\prova\sotto (codice 53)" in meno di 25 s. Con un server vero spento il codice
+      potrebbe essere un altro (non provato).
 
 Il glifo cliccabile (stessa sessione, 29/11). Provato da Claude: nei preferiti sotto il mouse il
 glifo sta a sinistra del cestino, tutti e due visibili; sul glifo fondo, tooltip "Ricollega o
@@ -588,13 +705,21 @@ data. Provato da Claude a schermo il 28/11 (z-f-dev, 175%, lista raggruppata per
 "Fino a 4 GB", poi da fuori una sottocartella con un file sparso da 3 GB, che entra nel filtro
 appena è contata; l'opzione spenta dalle opzioni toglie subito la cartella dalla vista, riaccesa la
 rimette. Da provare a schermo:
-- [ ] coi gruppi per Dimensione e il gruppo "Cartelle" chiuso, una sottocartella grande creata da
-      fuori compare nella sua fascia;
+- [x] coi gruppi per Dimensione e il gruppo "Cartelle" chiuso, una sottocartella grande creata da
+      fuori compare nella sua fascia. Claude, 1/12 (cartella di `colonne-prova.py`): con
+      "Dimensione delle cartelle nella colonna" spenta le cartelle sono in "Cartelle · 3", chiuso;
+      creata da fuori `grande da fuori` con un file sparso da 5 GB, il tooltip del gruppo chiuso
+      passa da solo da "Voci 3" a "Voci 4"; riaccesa l'opzione, "Cartelle" sparisce e la cartella è
+      in "Oltre 4 GB · 1" con 5,0 GB. Il caso col conteggio ancora in corso (gruppo chiuso mentre
+      si contano) non si prende a mano: il conteggio è troppo veloce;
 - [ ] un filtro "Oggi" o i gruppi per Data modifica lasciati aperti a cavallo della mezzanotte:
       dopo la mezzanotte i file di ieri sono in "Ieri" senza toccare niente; lo stesso dopo una
       sospensione del PC a cavallo della mezzanotte;
-- [ ] F12 su WinSxS con filtro e gruppi per Dimensione mentre si contano le cartelle: "filtro"
-      intorno a 6 ms e "gruppi" sotto 1 ms (prima circa 6,5 e 4,4).
+- [x] F12 su WinSxS con filtro e gruppi per Dimensione mentre si contano le cartelle: "filtro"
+      intorno a 6 ms e "gruppi" sotto 1 ms (prima circa 6,5 e 4,4). Claude, 1/12: WinSxS (30 734
+      voci), gruppi per Dimensione e filtro "Fino a 1 MB" mentre le cartelle si contavano (fine
+      a 19,4 s): "filtro" 6,04 ms, "gruppi" 0,07 ms (1 gruppo, quello del filtro). Gruppi e
+      filtro poi tolti da WinSxS.
 
 **Colonne, menu delle colonne e tooltip.** Compilate senza avvisi (MSVC); z-f-dev avviata e chiusa
 nella cartella di `colonne-prova.py`, registro pulito. Provato da Claude a schermo il 28/11
@@ -605,15 +730,25 @@ nascosta in Dettagli, nelle cartelle con collegamenti"; Alt+Shift+P ad anteprima
 spostata in basso: si aprirà lì", poi "a destra"; tooltip del titolo in Dettagli: "Tasto destro:
 colonne da mostrare e raggruppamento"; filtro di Data modifica con 2024 e poi Oggi: "Mostra: Oggi ·
 2024", e il menu resta aperto. Da provare:
-- [ ] lo stesso in Elenco e Icone (l'etichetta Tipo sparisce, la freccia va su Nome); un'altra
+- [x] lo stesso in Elenco e Icone (l'etichetta Tipo sparisce, la freccia va su Nome); un'altra
       scheda ordinata per Data modifica, nascosta Data modifica dalla scheda attiva: tornando su
-      quella scheda è già per Nome, senza vedere l'ordine di prima;
-- [ ] avviso di Destinazione in Elenco e Icone anche in una cartella con .lnk; in Questo PC, Data
+      quella scheda è già per Nome, senza vedere l'ordine di prima. Claude, 1/12: in Elenco e in
+      Icone medie, ordinata per Tipo, Tipo nascosto dal menu delle etichette: resta "Nome ↑ Data
+      modifica Dimensione"; due schede sulla stessa cartella, la prima per "Data modifica ↓",
+      nascosta Data modifica dalla seconda: tornando sulla prima, "Nome ↑" (il lampo dell'ordine
+      di prima non si vede con gli screenshot);
+- [x] avviso di Destinazione in Elenco e Icone anche in una cartella con .lnk; in Questo PC, Data
       modifica: "Colonna Data modifica nascosta nelle cartelle"; in una cartella normale in
-      Dettagli, Data modifica: nessun avviso (la colonna cambia);
-- [ ] tooltip del titolo in Icone;
-- [ ] filtro per Tipo con i clic in quest'ordine: TXT, Cartelle, JPG, Senza estensione: il
+      Dettagli, Data modifica: nessun avviso (la colonna cambia). Claude, 1/12, con un .lnk scritto
+      nella cartella di prova: in Icone "Colonna Destinazione mostrata in Dettagli, nelle cartelle
+      con collegamenti", in Elenco "… nascosta …"; in Questo PC "Colonna Data modifica nascosta
+      nelle cartelle" e "… mostrata …"; in Dettagli in una cartella normale la colonna sparisce
+      senza avviso;
+- [x] tooltip del titolo in Icone. Claude, 1/12: "Ordina per tipo · Ora: crescente. Clic:
+      decrescente · Tasto destro: colonne da mostrare e raggruppamento";
+- [x] filtro per Tipo con i clic in quest'ordine: TXT, Cartelle, JPG, Senza estensione: il
       tooltip dell'imbuto dice "Cartelle · Senza estensione · JPG · TXT" (l'ordine del menu).
+      Claude, 1/12: proprio così ("Mostra: Cartelle · Senza estensione · JPG · TXT").
 
 Con la finestra ingrandita, l'imbuto di Data modifica e di Dimensione spariva portandoci sopra il
 mouse: non è [z]f, è la barra dello strumento dello schermo in alto a destra, che copre la finestra
@@ -630,14 +765,20 @@ ridisegnava solo al primo movimento del mouse (anche prima di questo ciclo: `WM_
 SendMessage e GetMessageW non torna al ciclo): corretto in `onCopyData` con un `WM_NULL`, riprovato
 senza toccare il mouse. Ctrl+B col mouse fermo sul titolo di Data modifica: l'imbuto resta su Data
 modifica, che è ancora sotto il mouse. Da provare:
-- [ ] con più voci selezionate in due gruppi, chiuderne uno: restano solo quelle dell'altro, senza
-      aggiungerne;
-- [ ] Home e Fine coi gruppi chiusi in Icone e in Elenco (a sinistra e a destra); senza gruppi
-      Home e Fine come prima;
-- [ ] mouse sull'imbuto di una colonna filtrata, clic, Esc senza muovere il mouse: l'imbuto è
+- [x] con più voci selezionate in due gruppi, chiuderne uno: restano solo quelle dell'altro, senza
+      aggiungerne. Claude, 1/12 (gruppi per Tipo): due LOG e due PNG selezionati con Ctrl+clic
+      ("4 selezionati"), chiuso LOG: "2 selezionati", le due PNG;
+- [x] Home e Fine coi gruppi chiusi in Icone e in Elenco (a sinistra e a destra); senza gruppi
+      Home e Fine come prima. Claude, 1/12, "Cartelle" e "ZIP" chiusi: in Icone medie Home mostra
+      "Cartelle · 4" in cima e seleziona la prima voce di "Senza estensione", Fine l'ultima TXT
+      con "ZIP · 12" sotto; in Elenco lo stesso a sinistra e a destra; senza gruppi, in Dettagli,
+      la prima e l'ultima voce;
+- [x] mouse sull'imbuto di una colonna filtrata, clic, Esc senza muovere il mouse: l'imbuto è
       ancora acceso solo se il mouse è ancora lì; Alt+P col mouse fermo sull'intestazione:
       l'imbuto acceso passa alla colonna che ora sta sotto il mouse (o si spegne); il tooltip
-      dell'imbuto col mouse fermo non si chiude da solo.
+      dell'imbuto col mouse fermo non si chiude da solo. Claude, 1/12 (filtro TXT su Tipo): dopo
+      Esc l'imbuto è acceso; Alt+P chiude l'anteprima, Tipo va a destra e il mouse resta su Nome:
+      l'imbuto di Tipo si spegne; il tooltip resta aperto 10 s col mouse fermo.
 
 **Opzioni, trascinamento fermo, Shift del Cestino.** Compilate senza avvisi (MSVC). Provate da
 Claude il 28/11 in z-f-dev, in una cartella di prova con file finti, registro pulito: opzioni
@@ -652,8 +793,10 @@ tolto da fuori): subito "Sposta in sotto", la cartella sotto il mouse, col bordo
       bordo e "Sposta in…" seguono la cartella che ora sta sotto il mouse, non l'indice di prima;
 - [ ] lo stesso fermo su una scheda finché si apre: la destinazione resta la scheda, e spostando
       poi il mouse sulla lista si prendono le voci della scheda nuova;
-- [ ] con un trascinamento lungo e fermo, F12: "trascinamento" non cresce e nel registro non
-      compare "trascinamento lento";
+- [x] con un trascinamento lungo e fermo, F12: "trascinamento" non cresce e nel registro non
+      compare "trascinamento lento". Claude, 1/12: un file trascinato e tenuto fermo 6 s sopra
+      altri file, poi rilasciato su sé stesso: "trascinamento: chiamata più lenta (UI)" 2,29 ms
+      durante e dopo, nel registro niente "trascinamento lento", il file non si è mosso;
 - [ ] "Sposta nel Cestino" dal menu (tasto destro) con Shift premuto su una voce di Questo PC o
       prima che OLE sia pronto (subito dopo l'avvio): resta Cestino (o il messaggio della shell
       per il Cestino), non l'eliminazione definitiva. Shift+Canc resta definitivo.
@@ -679,37 +822,77 @@ spiegazione "Nella build di prova non cambia il registro: lo cambia z-f.exe" (l'
 
 ## 000000000000000000000000000000000000000000000000000000000. Piccole correzioni di da-sistemare (z-f-dev, novembre 2026)
 
-Compilate senza avvisi (MSVC); avvio della finestra di prova con il registro pulito. Niente ancora
-provato a schermo (il 27/11 il controllo dello schermo non c'era). La cartella di prova:
-`python -I prove\colonne-prova.py <cartella>` (dal 27/11 i file grandi sono sparsi davvero:
-prima `f.truncate()` li scriveva interi, 31 GB). Da provare:
-- [ ] rotellina col mouse fermo sulla lista, in Dettagli e in Icone, anche con i gruppi: il fondo
+Compilate senza avvisi (MSVC); avvio della finestra di prova con il registro pulito. Il 27/11 il
+controllo dello schermo non c'era. La cartella di prova: `python -I prove\colonne-prova.py
+<cartella>` (dal 27/11 i file grandi sono sparsi davvero: prima `f.truncate()` li scriveva interi,
+31 GB). Provate da Claude l'1/12 in z-f-dev a 100% (2560 × 1392, tema scuro), finestra
+ingrandita, in quella cartella più file creati da fuori durante le prove; il registro senza voci
+nuove oltre un'attesa vsync. Le fasi dello scorrimento morbido lette con catture dei pixel veri ogni
+30–50 ms subito dopo la rotellina mandata alla finestra (`prove\rotella-cattura.ps1`). Le voci:
+- [x] rotellina col mouse fermo sulla lista, in Dettagli e in Icone, anche con i gruppi: il fondo
       dell'hover passa alla voce o all'intestazione che arriva sotto il puntatore, anche durante lo
-      scorrimento morbido; lo stesso nell'anteprima di una cartella;
+      scorrimento morbido; lo stesso nell'anteprima di una cartella. Claude, 1/12: in Dettagli e
+      nell'anteprima di una cartella (80 file) le catture a 100–240 ms dalla rotellina hanno il
+      fondo sulla riga che in quel momento sta sotto il puntatore, una diversa per cattura; in Icone
+      con i gruppi per Tipo il fondo passa alla miniatura nuova e l'intestazione "DOCX" arrivata
+      sotto il mouse si accende (nome chiaro, senza fondo, come vuole `render.cpp`);
 - [ ] mouse fermo su una voce mentre si scrive un filtro e mentre la cartella si ricarica (un file
-      creato da fuori): l'hover segue; un tooltip aperto o in arrivo si chiude se cambia la voce;
-- [ ] tooltip di un gruppo aperto, mouse fermo: un file creato da fuori nel gruppo porta "Voci" al
+      creato da fuori): l'hover segue; un tooltip aperto o in arrivo si chiude se cambia la voce.
+      Claude, 1/12: col filtro sì (tooltip aperto chiuso, quello in arrivo non compare). Con la
+      ricarica **no**: l'hover passa alla voce nuova, ma il tooltip della voce di prima resta, col
+      suo testo ("file 029 anno.JPG" sopra "file 020 2019.jpg") o ridotto a un riquadro vuoto,
+      finché il mouse non si muove; tre volte, con e senza gruppi. In `docs/da-sistemare.md`;
+- [x] tooltip di un gruppo aperto, mouse fermo: un file creato da fuori nel gruppo porta "Voci" al
       numero nuovo; uno che fa nascere un gruppo prima di quello chiude il tooltip; coi gruppi per
-      Dimensione mentre si contano le cartelle, il numero segue i totali;
-- [ ] Ctrl+B o ◨ col mouse sulla lista: l'hover è sulla voce che ora sta sotto il mouse;
-- [ ] durante il rettangolo, un trascinamento, un menu aperto, le opzioni e "Vai a": l'hover non
-      cambia da solo (come prima);
+      Dimensione mentre si contano le cartelle, il numero segue i totali. Claude, 1/12: "JPG" da 26
+      a 27 con un .jpg nuovo; un .htm (gruppo "HTM" prima di "JPG") chiude il tooltip; per
+      Dimensione, "Vuoti" da 19 a 20 a tooltip aperto quando "cartella vuota", svuotata da fuori,
+      viene ricontata (una ricarica dopo i 60 s di `DS_FRESH`; F5 invece chiude il tooltip, come
+      ogni tasto);
+- [x] Ctrl+B o ◨ col mouse sulla lista: l'hover è sulla voce che ora sta sotto il mouse. Claude,
+      1/12, in Icone: Ctrl+B nasconde e rimette la barra laterale, Alt+P chiude e riapre
+      l'anteprima (le colonne cambiano): il fondo è ogni volta sulla miniatura, o l'intestazione,
+      sotto il mouse fermo. Il pulsante ◨ col mouse non si prova così: il mouse è sul pulsante;
+- [x] durante il rettangolo, un trascinamento, un menu aperto, le opzioni e "Vai a": l'hover non
+      cambia da solo (come prima). Claude, 1/12: con menu, "Vai a" e opzioni aperti un file creato
+      da fuori sposta le righe e l'hover non si muove; trascinando un file (immagine di Windows
+      visibile) e col rettangolo fatto scorrere con la rotellina, nessun fondo d'hover. Ma una
+      ricarica durante il rettangolo lo chiude (`mqUpdate`: la cartella è cambiata) e, col tasto
+      ancora premuto, tornano hover e tooltip: in `docs/da-sistemare.md`;
 - [ ] "Sposta nel Cestino" dal menu col tasto destro, tenendo Shift premuto al clic: va nel
-      Cestino (Ctrl+Z lo rimette); Shift+Canc chiede ancora l'eliminazione definitiva;
-- [ ] doppio clic fuori dalle opzioni sopra un file: si chiudono e il file non si apre; lo stesso
-      con un menu aperto; la × delle opzioni con un doppio clic;
-- [ ] opzioni aperte e scorse in basso: Shift da solo, ← →, Alt+Shift+P non le riportano in cima;
-      una lettera sì (la ricerca cambia);
-- [ ] tasto destro con le opzioni o "Vai a" aperti, sopra la lista o sopra l'anteprima di una
-      cartella: niente menu, e chiuso il pannello la tastiera è dove era;
+      Cestino (Ctrl+Z lo rimette); Shift+Canc chiede ancora l'eliminazione definitiva. Claude,
+      1/12: Shift+Canc chiede "Rimuovere in modo definitivo il file?" (risposto No); senza Shift la
+      voce del menu manda nel Cestino e Ctrl+Z lo rimette. Con Shift **no**: premere Shift chiude
+      il menu (`menuKey`: ogni tasto che non è frecce, Invio o Spazio lo chiude), e il clic finisce
+      nella lista come Shift+clic (selezione da file 000d a file 056). In `docs/da-sistemare.md`;
+- [x] doppio clic fuori dalle opzioni sopra un file: si chiudono e il file non si apre; lo stesso
+      con un menu aperto; la × delle opzioni con un doppio clic. Claude, 1/12, doppio clic su
+      "cartella vuota" (una cartella: se si aprisse si vedrebbe): opzioni e menu si chiudono, la
+      lista resta nella cartella e la selezione non cambia; doppio clic sulla ×: si chiudono e
+      basta;
+- [x] opzioni aperte e scorse in basso: Shift da solo, ← →, Alt+Shift+P non le riportano in cima;
+      una lettera sì (la ricerca cambia). Claude, 1/12: scorse a "Un profilo si apre", restano lì
+      dopo Shift, ←, →, Alt+Shift+P (che sotto le opzioni non sposta l'anteprima); "t" mostra i
+      risultati della ricerca dall'inizio;
+- [x] tasto destro con le opzioni o "Vai a" aperti, sopra la lista o sopra l'anteprima di una
+      cartella: niente menu, e chiuso il pannello la tastiera è dove era. Claude, 1/12: con "Vai a"
+      e con le opzioni, tasto destro sull'anteprima di "cartella con file" e sulla lista: nessun
+      menu, il pannello resta; chiuso con Esc, ↑ muove la lista (tastiera nella lista) e, dopo
+      Tab, ↓ muove l'anteprima (tastiera nell'anteprima);
 - [ ] trascinando la barra di scorrimento della lista (e dell'anteprima), Alt+Tab: tornando, la
-      lista non segue il mouse senza tasto;
-- [ ] file trascinati da fuori fermi sopra l'anteprima di una cartella mentre la lista cambia
+      lista non segue il mouse senza tasto. Claude, 1/12: non fatta, lo strumento dello schermo non
+      manda tasti col tasto del mouse premuto (neanche in una chiamata a parte). Resta a Zyruel;
+- [x] file trascinati da fuori fermi sopra l'anteprima di una cartella mentre la lista cambia
       voce (una scheda che si apre col trascinamento): bordo ed evidenziazione passano subito alla
       lista nuova; con l'anteprima che diventa un file, nessun bordo e il rilascio non va nella
-      cartella di prima;
+      cartella di prima. Claude, 1/12, sorgente una seconda finestra z-f-dev, mouse fermo
+      sull'anteprima, la voce cambiata da fuori (non con una scheda): cartella mostrata rinominata,
+      la selezione passa a "cartella vuota", bordo e "Sposta in cartella vuota" subito; poi
+      "cartella vuota" tolta e un file al suo posto: nessun bordo, cursore "non permesso", rilasciato
+      lì il file resta nella cartella di partenza (le due cartelle vuote come prima);
 - [ ] tooltip delle righe Dimensione del testo (Scorciatoia Ctrl+/−, Predefinita Ctrl+0), Barra
       laterale (Ctrl+B), Anteprima (Alt+P), Posizione dell'anteprima (Alt+Shift+P), anche a 175%.
+      Claude, 1/12 a 100%: i quattro tooltip con quelle righe. Resta a 175% (il monitor era a 100%).
 
 Seconda parte (28/11), provata da Claude a 100% in z-f-dev: con la finestra alla larghezza minima
 e il testo a 22 px "Posizione dell'antepri…" e "Carattere dell'antepri…" finiscono a filo del
@@ -718,10 +901,13 @@ etichetta è tagliata. Alt+Shift+P ad anteprima chiusa: "L'anteprima si aprirà 
 del tooltip di un nome lungo: a capo tra le parole. Con la lista in Icone a 20% (circa 220
 miniature) e l'anteprima di una cartella in Icone grandi, tutte le miniature piene, anche
 scorrendo (F12: 256 sulla GPU). Da provare:
-- [ ] F5 nella lista con l'osservatore dell'anteprima perso (la cartella mostrata cancellata e
+- [x] F5 nella lista con l'osservatore dell'anteprima perso (la cartella mostrata cancellata e
       ricreata da fuori): l'anteprima si rilegge e torna ad aggiornarsi da sola (F12, "anteprima:
-      aggiornamento automatico" attivo);
-- [ ] le stesse etichette troncate e l'atlante delle miniature con le due liste, a 175%.
+      aggiornamento automatico" attivo). Claude, 1/12: "cartella oss" cancellata e ricreata da
+      fuori, F12 "non attivo · 2 notifiche · 1 riletture" e un file nuovo non compare; F5: "attivo",
+      il file compare, e il successivo arriva da solo ("4 notifiche · 3 riletture");
+- [ ] le stesse etichette troncate e l'atlante delle miniature con le due liste, a 175%. L'1/12 il
+      monitor era a 100%: non fatta.
 
 ## 00000000000000000000000000000000000000000000000000000000. Gruppi (z-f-dev, novembre 2026)
 
@@ -742,20 +928,22 @@ ritrovato riaprendo la finestra, gruppi chiusi riaperti; misure su WinSxS (ARCHI
 - [ ] gruppi per Dimensione con "Dimensione delle cartelle" accesa, in una cartella con
       sottocartelle ancora da contare: le cartelle passano da "Cartelle" alla loro fascia mentre
       arrivano i totali (corretto: prima restavano in "Cartelle" fino a un'altra ricarica);
-- [ ] gruppi chiusi in due schede della stessa cartella: ognuna tiene i suoi; cambiando cartella si
-      riaprono;
+- [x] gruppi chiusi in due schede della stessa cartella: ognuna tiene i suoi; cambiando cartella si
+      riaprono (Claude, 1/12, dentro uno zip);
 - [ ] rilascio di file trascinati da un'altra cartella sull'intestazione di un gruppo: vanno nella
       cartella aperta;
-- [ ] dentro uno zip: gruppi per Tipo e per Data creazione ("Senza data");
+- [x] dentro uno zip: gruppi per Tipo (Cartelle, EXE, PNG, ZIP) e per Data creazione ("Senza
+      data · 6") (Claude, 1/12);
 - [ ] anteprima di una cartella raggruppata: nell'anteprima niente gruppi;
 - [ ] Dettagli con un gruppo chiuso e la barra di scorrimento trascinata fino in fondo: l'ultima
       intestazione si vede intera;
 - [ ] clic su un'intestazione in una cartella che si ricarica di continuo (Download durante uno
       scaricamento, o un file scritto in un ciclo da uno script): il gruppo si chiude anche se tra
       pressione e rilascio arriva una ricarica (corretto: prima il clic si perdeva);
-- [ ] tasto destro sull'intestazione delle colonne, ↓ fino a "Raggruppa per…" e Invio: il menu dei
-      gruppi si apre con "Nessun gruppo" attivo, ↓ e Invio scelgono (corretto: prima nessuna voce
-      attiva); aperto col mouse, nessuna voce attiva come prima.
+- [x] tasto destro sull'intestazione delle colonne, ↓ fino a "Raggruppa per…" e Invio: il menu dei
+      gruppi si apre con "Nessun gruppo" attivo, ↓ e Invio scelgono (Claude, 1/12; con un gruppo
+      già scelto la voce attiva è ancora la prima, la spunta sul gruppo in uso). Aperto col mouse
+      non guardato.
 
 ## 0000000000000000000000000000000000000000000000000000000. Filtro per colonna (z-f-dev, novembre 2026)
 
@@ -773,12 +961,14 @@ filtro; misure (ARCHITETTURA). Restano:
 - [ ] Dimensione con "Dimensione delle cartelle" accesa in una cartella con sottocartelle ancora
       da contare: "Cartelle" nel menu, poi le cartelle entrano nella loro fascia mentre arrivano i
       totali, senza che la lista scorra;
-- [ ] filtro di una colonna in due schede diverse: ognuna tiene il suo; nascondere la colonna lo
-      toglie anche nell'altra scheda;
-- [ ] Questo PC: il filtro di Tipo con i tipi di unità;
-- [ ] dentro uno zip: Data creazione "Senza data"; Dimensione delle cartelle con l'opzione spenta
-      e accesa;
-- [ ] tooltip dell'imbuto ("Filtra per tipo", con "Mostra: JPG · PNG" se filtra);
+- [x] filtro di una colonna in due schede diverse: ognuna tiene il suo; nascondere la colonna lo
+      toglie anche nell'altra scheda (Claude, 1/12);
+- [x] Questo PC: il filtro di Tipo con i tipi di unità ("Disco locale 2", "Percorso di rete 1")
+      (Claude, 1/12);
+- [x] dentro uno zip: Data creazione "Senza data" (Claude, 1/12). Dimensione delle cartelle con
+      l'opzione spenta non provata;
+- [x] tooltip dell'imbuto ("Filtra per tipo", con "Mostra EXE · PNG" e "Togli il filtro" se
+      filtra) (Claude, 1/12);
 - [ ] con la finestra ingrandita: lo strumento dello schermo non faceva arrivare i movimenti del
       mouse in alto a destra (probabilmente la sua barra), da riprovare a mano.
 
@@ -791,10 +981,11 @@ sull'intestazione; ordinamento per Tipo; estensioni spente (cartelle e ".gitigno
 intere, F2 mostra il nome intero); Icone con le etichette delle colonne; Questo PC (Nome e Tipo);
 anteprima a destra con le colonne al minimo; doppio clic sul bordo di Tipo; WinSxS. Restano:
 - [ ] a 175%, tutte le colonne visibili: niente titoli tagliati con le larghezze predefinite;
-- [ ] una cartella con collegamenti: Destinazione tolta e rimessa dal menu, clic sul percorso;
+- [x] una cartella con collegamenti: Destinazione rimessa dal menu, clic sul percorso (Claude,
+  1/12; il menu delle colonne si chiude a ogni clic, quello del filtro no);
 - [ ] trascinare i bordi di Attributi e di Dimensione con Attributi visibile (lo spazio tra i due
   testi resta, Esc rimette la larghezza);
-- [ ] dentro uno zip: Data creazione vuota, Tipo e Attributi;
+- [x] dentro uno zip: Data creazione vuota, Tipo giusto, Attributi vuoti (Claude, 1/12);
 - [ ] riavvio: colonne scelte, larghezze ed estensioni rilette da `impostazioni.txt`.
 
 ## 00000000000000000000000000000000000000000000000000000. Correzioni della revisione prima della 1.0.0-beta.8 (z-f-dev, novembre 2026)
@@ -805,7 +996,8 @@ di prova con file finti:
   tolto il filtro, a un cambiamento nella cartella il cursore non salta su quella voce;
 - [ ] lista e anteprima in Icone alla stessa misura, una cartella di .pdf nell'anteprima, poi ↓ su
   un file: le icone .pdf della lista compaiono senza muovere il mouse;
-- [ ] Ctrl+A in una cartella con più di 1.000 voci: "1.234 selezionati", col punto.
+- [x] Ctrl+A in una cartella con più di 1.000 voci: "4.871 selezionati", col punto (Claude, 1/12,
+  System32).
 
 ## 0000000000000000000000000000000000000000000000000000. Punti minori del controllo della 1.0.0-beta.7 (z-f-dev, novembre 2026)
 
@@ -854,7 +1046,8 @@ finestra ingrandita, in una cartella di prova con file finti:
 - [x] mouse su "Indietro" (riga troncata): tooltip con il titolo e un'alternativa per riga;
 - [ ] **a 175%** (il monitor di Zyruel): le stesse cose, in particolare le spiegazioni a capo e i
   tooltip delle scorciatoie troncate (a 175% se ne troncano di più);
-- [ ] clic sulla spiegazione di un'opzione (non sull'etichetta): cambia l'interruttore.
+- [x] clic sulla spiegazione di un'opzione (non sull'etichetta): cambia l'interruttore (Claude,
+  1/12, "Anteprima formattata", spenta e riaccesa).
 
 Fase 2 (testi), provata da Claude in z-f-dev a 100%, finestra piccola:
 - [x] sezioni Aspetto (testo, carattere, animazioni), Finestra (barra laterale, anteprima, sua
@@ -1029,8 +1222,11 @@ Provato da Claude in z-f-dev (cartella `build\`):
 Restano:
 - [ ] doppio clic sulla versione in fondo alle opzioni: una sola scheda del browser (non provato
       per non aprire pagine nel browser di Zyruel);
-- [ ] menu di sistema: con la finestra ingrandita "Ripristina" attivo e Sposta, Ridimensiona,
-      Ingrandisci disattivati; una voce scelta (Riduci a icona) funziona.
+- [x] menu di sistema: con la finestra ingrandita "Ripristina" attivo e Sposta, Ridimensiona,
+      Ingrandisci disattivati; una voce scelta (Riduci a icona) funziona (Claude, 1/12, Alt+Spazio:
+      Ripristina, Riduci a icona e Chiudi attivi, le tre righe spente quasi invisibili nello
+      screenshot; Riduci a icona riduce. Nel registro "messaggio lento 0x0106" di 5,4 s, quello
+      già noto del menu rimasto aperto).
 
 ## 000000000000000000000000000000000000000000000. Versione nelle opzioni come collegamento (z-f-dev, novembre 2026)
 
@@ -1090,12 +1286,15 @@ Provato da Claude in z-f-dev (C:\Windows\Web):
 - [x] registro: solo le voci normali dell'avvio.
 
 Restano:
-- [ ] clic sulla vista (menu) e rotellina sopra (zoom) con l'anteprima aperta;
+- [x] clic sulla vista (menu) e rotellina sopra (zoom) con l'anteprima aperta (Claude, 1/12: il
+      menu delle viste; due scatti in su Icone, due in giù Dettagli);
 - [ ] rotellina sulla parte bassa dell'anteprima, con un testo o una cartella lunghi: scorre;
 - [ ] tooltip della barra dei tempi solo sopra la lista;
 - [ ] finestra così stretta che il filtro sparisce (meno di `FILTER_MIN` altezze): scrivendo nella
-      lista il filtro funziona lo stesso;
-- [ ] anteprima chiusa: barra di stato larga quanto prima;
+      lista il filtro funziona lo stesso. Claude, 1/12: non raggiunta. Alla larghezza minima, con
+      la barra laterale al massimo e il testo a +5 passi, il campo resta ("Filtra 4 elementi…"
+      accorciato): forse il caso non capita più;
+- [x] anteprima chiusa (Alt+P): barra di stato larga quanto la lista (Claude, 1/12);
 - [ ] a 175% (Zyruel).
 
 ## 000000000000000000000000000000000000000000. ⚙ al posto del menu ≡, ▯ nella riga del percorso (z-f-dev, novembre 2026)
@@ -1120,8 +1319,9 @@ Restano:
 - [ ] **versione nuova pronta** (`aggiornamenti-prova.py`): pallino su ⚙, tooltip con "Aggiorna a
       [z]f …", piede delle opzioni con "Aggiorna a [z]f …" in `C_TEXT` cliccabile insieme alla
       freccia; l'avviso dice "… o subito dalle opzioni";
-- [ ] "Ripeti …" nel menu dello sfondo dopo un Ctrl+Z, assente senza niente da ripetere;
-- [ ] tasto destro su ⚙ e su "+": nessun menu.
+- [x] "Ripeti …" nel menu dello sfondo dopo un Ctrl+Z, assente senza niente da ripetere (Claude,
+      1/12: Nuova cartella, menu senza Ripeti; Ctrl+Z, menu con "Ripeti nuova cartella Ctrl+Y");
+- [x] tasto destro su ⚙ e su "+": nessun menu (Claude, 1/12).
 
 ## 00000000000000000000000000000000000000000. Zoom della lista e vista nella barra di stato (z-f-dev, novembre 2026)
 
@@ -1294,44 +1494,50 @@ Desktop e menu Start restano tutti uguali a Windows.
 ## 000000000000000000000000000000000. "Vai a" dal percorso (z-f-dev, novembre 2026)
 
 Compilato senza avvisi (MSVC). Provato da Zyruel su un altro PC ("direi che funziona"); Claude
-non l'ha provato con lo schermo. Restano da spuntare uno per uno, in z-f-dev (`prove\dev.bat`):
+non l'ha provato con lo schermo. Provate da Claude l'1/12 a schermo (z-f-dev, 100%):
 
-- [ ] Clic sullo spazio vuoto del percorso, Ctrl+L e F4: si apre "Vai a" con il percorso della
+- [x] Clic sullo spazio vuoto del percorso, Ctrl+L e F4: si apre "Vai a" con il percorso della
   cartella aperta e "\" in fondo, tutto selezionato; sotto, la cartella stessa e le sue
-  sottocartelle, subito (vengono dalla lista, niente "caricamento…").
-- [ ] Scrivendo subito si cerca su tutto (il percorso selezionato sparisce); Fine e poi lettere:
-  si filtrano le sottocartelle; Backspace fino alla "\" precedente: le cartelle del livello sopra.
-- [ ] Ctrl+V di un percorso copiato ci va con Invio; un percorso che non esiste: avviso come prima.
-- [ ] Con "Vai a" già aperto (Ctrl+P), Ctrl+L o F4 mettono il percorso della cartella aperta;
-  Ctrl+P lo richiude.
-- [ ] In Questo PC: si apre con il campo vuoto (le cartelle recenti). Dentro uno zip: le
-  sottocartelle dello zip aperto.
-- [ ] Clic su un segmento o su "›" fa come prima; un secondo clic sul percorso vuoto con il
+  sottocartelle, subito.
+- [x] Scrivendo subito ("win") si cerca su tutto; Fine e poi "so": resta "sotto"; Backspace fino
+  alla cartella sopra e "\": le sue sottocartelle.
+- [ ] Ctrl+V di un percorso copiato ci va con Invio; un percorso che non esiste: avviso come prima
+  (non provato: avrebbe scritto negli appunti di Zyruel).
+- [x] Con "Vai a" già aperto (Esc lo svuota: le recenti), Ctrl+L mette il percorso della cartella
+  aperta; Ctrl+P lo richiude.
+- [x] In Questo PC: si apre con il campo vuoto (le cartelle recenti). Dentro uno zip: lo zip e la
+  sua cartella.
+- [x] Clic su un segmento o su "›" fa come prima; un secondo clic sul percorso vuoto con il
   pannello aperto lo chiude.
-- [ ] Doppio clic sullo spazio vuoto del percorso: "Vai a" si apre e resta aperto (prima della
-  correzione il secondo clic lo richiudeva subito).
-- [ ] **Misura:** in System32, F4 con F12 aperto: "Vai a: apertura" e "ricerca a ogni tasto"; il
-  valore va in ARCHITETTURA ("Vai a", riga "Misurato:"). Non presa da Claude: in questa sessione
-  i tasti mandati alla finestra di prova da un altro processo non arrivano.
+- [x] Doppio clic sullo spazio vuoto del percorso: "Vai a" si apre e resta aperto.
+- [x] **Misura:** in System32, F4 con F12 aperto e "drivers" scritto: "Vai a: apertura" 0,28 ms
+  (3.403 candidati), "ricerca a ogni tasto" 0,36 ms (peggiore 0,37), "sottocartelle (sul thread)"
+  45,1 ms (25 cartelle). In ARCHITETTURA ("Vai a").
 
 ## 00000000000000000000000000000000. Destinazione mai più larga di Nome (z-f-dev, novembre 2026)
 
 Compilato senza avvisi. Provato da Zyruel su un altro PC con l'anteprima aperta ("decisamente
 meglio"); Claude non l'ha provato con il mouse. Restano da spuntare, in una cartella di prova con
-collegamenti e la finestra non a tutto schermo:
+collegamenti e la finestra non a tutto schermo. Provate da Claude l'1/12 (z-f-dev, 100%, finestra
+portata da 1.700 a 2.300 px fisici con `MoveWindow` dalla sola finestra di prova; Tipo è tra
+Destinazione e Data, quindi il bordo provato è Destinazione|Tipo):
 
-- [ ] Stringendo e allargando la finestra, Nome e Destinazione crescono e calano insieme (prima
-  Nome restava al minimo); a tutto schermo Destinazione è larga quanto scelto, come prima.
-- [ ] Bordo Nome|Destinazione: verso destra Nome si allarga e Destinazione si stringe; verso
+- [x] Stringendo e allargando la finestra, Nome e Destinazione crescono e calano insieme.
+- [x] Bordo Nome|Destinazione: verso destra Nome si allarga e Destinazione si stringe; verso
   sinistra si ferma dove Destinazione sarebbe più larga di Nome.
-- [ ] Bordo Destinazione|Data: Data cambia larghezza e lo spazio si divide tra Nome e
-  Destinazione; nessun salto al rilascio.
-- [ ] Doppio clic sul bordo Nome|Destinazione con percorsi lunghi: si adatta, al massimo a metà.
-- [ ] Con l'anteprima aperta (Zyruel: "il pannello deve avere dimensione fissa"): l'anteprima
-  tiene la larghezza scelta stringendo la finestra, finché le colonne non sono tutte al minimo;
-  nessun bordo delle colonne la allarga o la stringe.
+- [x] Bordo Destinazione|Tipo con Destinazione al pari di Nome: Tipo cambia larghezza e lo spazio
+  si divide tra Nome e Destinazione; a metà trascinamento e dopo il rilascio le stesse posizioni.
+- [x] Doppio clic sul bordo Nome|Destinazione con percorsi lunghi: si adatta, al massimo a metà.
+- [x] Con l'anteprima aperta e stretta col suo bordo: l'anteprima tiene la larghezza scelta
+  stringendo la finestra (da 2.300 a 1.700 px fisici), cedono Nome e Destinazione. Con
+  `anteprima_larghezza` più larga dello spazio, invece, cresce e cala con la finestra.
 - [ ] Bordo Destinazione|Data verso sinistra: Data si allarga (prima era bloccata) e Destinazione
-  cede fino al minimo; Nome non si muove.
+  cede fino al minimo; Nome non si muove. **Non va così** (Claude, 1/12): a finestra larga, con
+  Nome più largo di Destinazione, allargando Tipo verso sinistra cede Nome e Destinazione resta
+  com'è; con Destinazione al pari di Nome cedono tutti e due. È il comportamento di
+  `layoutItems` (Nome prende quello che avanza, Destinazione cede solo quando Nome è al minimo),
+  non quello del messaggio del commit a6150e0 ("lo spazio lo cede Destinazione"): da decidere con
+  Zyruel quale dei due vuole.
 
 ## 0000000000000000000000000000000. Una finestra per ogni cartella aperta da fuori (z-f-dev, novembre 2026)
 
@@ -1521,8 +1727,8 @@ Da provare a mano:
       prova, e qui non c'è un lettore ottico);
 - [ ] **preferito su una condivisione** aggiunto con Ctrl+D: compare subito col nome della
       cartella; il nome di Windows arriva dopo, senza ritardare quello dei preferiti locali;
-- [ ] F12: le righe "barra laterale: voci locali (thread)" e "barra laterale: rete e ottiche
-      (thread)", con il numero di voci (non viste a schermo).
+- [x] F12: le righe "barra laterale: voci locali (thread)" e "barra laterale: rete e ottiche
+      (thread)", con il numero di voci (Claude, 1/12: 8,9 ms e 147,7 ms · 1 voce).
 
 ## 0000000000000000000000000. Dialoghi Apri/Salva: un salto alla volta (z-f-dev, novembre 2026)
 
@@ -1746,9 +1952,13 @@ registro solo le due voci normali dell'avvio.
 **Da provare:**
 - [ ] trascinare il bordo dell'anteprima: si comporta come prima (Esc torna a prima, doppio clic 360);
 - [ ] Esc mentre si trascina il bordo della barra laterale: torna alla larghezza di prima;
-- [ ] finestra stretta con barra laterale larga e anteprima aperta: cede prima l'anteprima, poi le colonne;
+- [x] finestra stretta con barra laterale larga e anteprima aperta: cede prima l'anteprima, poi le
+      colonne (Claude, 1/12: alla larghezza minima l'anteprima sparisce, resta aperta, e le colonne
+      vanno al minimo);
 - [ ] barra laterale con molte voci: scorre fino in fondo alla finestra e l'ultima voce si raggiunge;
-- [ ] filtro: scrivere nella lista, × per toglierlo, tooltip sul campo;
+- [x] filtro: scrivere nella lista, × per toglierlo, tooltip sul campo ("Filtro: no", "Scrivi in
+      qualsiasi punto…", "Togli il filtro Esc · ×") (Claude, 1/12). La × si prende solo sul
+      segno: due clic a 7–9 px dal centro (a 100%) non l'hanno presa;
 - [ ] un avviso lungo (per esempio un errore) con molti selezionati: finisce in "…" prima della selezione;
 - [ ] con la barra dei tempi accesa, il pannello F12 sta sopra le due barre, non le copre;
 - [ ] trascinare file sulla barra laterale in basso: il rilascio sui preferiti funziona fino all'ultima voce.
@@ -1760,11 +1970,14 @@ da fuori). La conferma del cestino è sul posto e non un dialogo, per il princip
 sha1 uguale): rientro, cestino al passaggio del mouse, una voce trascinata tra due preferiti, primo clic sul cestino "Togli?" in rosso, secondo clic tolto con l'avviso, clic semplice
 su Desktop apre la cartella.
 **Da provare:**
-- [ ] Esc durante il trascinamento di un preferito: resta dov'era; Esc con "Togli?": torna il cestino normale;
-- [ ] "Togli?" e poi il mouse su un'altra voce: la conferma sparisce;
-- [ ] Ctrl+clic e clic centrale su un preferito: nuova scheda;
-- [ ] rilasciare un preferito sotto l'ultimo o sopra il primo: va in fondo / in cima;
-- [ ] doppio clic sul cestino: non toglie (il secondo clic di un doppio clic non conta), serve un clic in più.
+- [ ] Esc durante il trascinamento di un preferito: resta dov'era (lo strumento dello schermo non
+      manda tasti col mouse premuto);
+- [x] Esc con "Togli?": torna il cestino normale (Claude, 1/12);
+- [x] "Togli?" e poi il mouse su un'altra voce: la conferma sparisce (Claude, 1/12);
+- [x] Ctrl+clic e clic centrale su un preferito: nuova scheda (Claude, 1/12);
+- [x] rilasciare un preferito sotto l'ultimo o sopra il primo: va in fondo / in cima (Claude, 1/12);
+- [x] doppio clic sul cestino: non toglie, resta "Togli?"; il clic dopo toglie, con l'avviso
+      "Tolta dai preferiti" (Claude, 1/12).
 
 ## 000000000000000000. Unità sotto Questo PC nella barra laterale (0.28, novembre 2026)
 
@@ -1774,12 +1987,13 @@ MSVC senza avvisi (in `build\z-f-dev.exe`: `build\z-f.exe` era aperto). La prova
 
 - [ ] aspetto a 175%: spazio tra i preferiti e Questo PC (`GAP_L`), rientro delle unità, freccia
   allineata a quella di "Preferiti", nomi lunghi delle unità di rete tagliati prima dello spazio libero;
-- [ ] clic sulla freccia: il ramo si chiude e si apre, ricordato al riavvio (`unita_aperte`);
-  clic sul nome: va a Questo PC; Ctrl+clic e clic centrale: nuova scheda;
-- [ ] a ramo chiuso, stando su C:\…: Questo PC con la pillola più chiara; a ramo aperto la
-  pillola è sull'unità;
-- [ ] tasto destro sulla freccia: il menu di Questo PC; tooltip sulla freccia: "Comprimi /
-  Unità di Questo PC";
+- [x] clic sulla freccia: il ramo si chiude e si apre; clic sul nome: va a Questo PC; Ctrl+clic e
+  clic centrale: nuova scheda (Claude, 1/12). Il ricordo al riavvio non provato;
+- [x] a ramo chiuso, stando su C:\…: il segno della voce in uso su Questo PC; a ramo aperto è
+  sull'unità (Claude, 1/12, la sfumatura della pillola a 175% resta a Zyruel);
+- [x] tasto destro sulla freccia: il menu di Questo PC (Apri, Apri in nuova scheda, Connetti unità
+  di rete…, Aggiungi percorso di rete…, Proprietà); tooltip sulla freccia: "Comprimi / Unità di
+  Questo PC" (Claude, 1/12);
 - [ ] preferiti vuoti: la riga "Ctrl+D aggiunge" non si sovrappone a Questo PC;
 - [ ] trascinare file su un'unità rientrata: l'indicatore è sulla riga giusta;
 - [ ] barra laterale più alta della finestra: lo scorrimento arriva fino all'ultima unità.
@@ -1802,27 +2016,32 @@ destinazione, come per Windows. MSVC senza avvisi (anche `/W4`, a parte quello g
 **Provato da Zyruel** in z-f-dev sulla cartella di prova (25/11/2026): tutto a posto; la riga di F12
 era troppo lunga e passava sotto il valore (accorciata, e ora nel pannello F12 un'etichetta che
 non ci sta finisce in "…"). **Resta da provare** su un altro PC, in una cartella con molti collegamenti a percorsi di rete e a un'unità di rete, confrontando con le proprietà di Windows. L'elenco
-completo, per riferimento (cartella di prova: si crea come sotto):
-- [ ] la colonna c'è solo dove ci sono .lnk; le destinazioni compaiono subito, in grigio; con la
-  finestra stretta cede per prima Destinazione, poi Data e Dimensione; il nome tiene il suo minimo;
-- [ ] mouse sopra la destinazione: manina e fondo chiaro solo attorno al testo (sullo spazio
-  vuoto della colonna la freccia normale), tooltip col percorso intero
-  e "Clic: apri percorso file · clic centrale: nuova scheda";
-- [ ] clic sulla destinazione: va nella cartella che la contiene, con la destinazione selezionata;
-  su `C:\`: Questo PC con l'unità selezionata; su `\\server\…` non raggiungibile: avviso di
-  errore, nessun blocco; clic centrale: nuova scheda in background;
-- [ ] doppio clic sulla destinazione (per abitudine): va lì una volta sola, non apre il
-  collegamento né la voce che arriva sotto il mouse;
-- [ ] trascinare partendo dalla destinazione: parte il rettangolo, nessuna navigazione;
-  Ctrl+clic e Shift+clic sulla destinazione: solo selezione;
-- [ ] intestazione: bordo Nome|Destinazione trascinabile, doppio clic adatta al percorso più
-  lungo, larghezza salvata (`colonna_destinazione`); clic su "Destinazione" ordina dalla A (senza
-  destinazione in fondo), "Ordina per destinazione" nel tooltip;
-- [ ] menu sul collegamento: "Apri percorso file"; tooltip della riga e anteprima: riga
+completo, per riferimento (cartella di prova: si crea come sotto). Provate da Claude l'1/12 a
+schermo (z-f-dev, 100%, tre collegamenti: a una cartella, a un file con un percorso lungo, a
+notepad.exe). Dalle colonne a scelta Destinazione è spenta finché non la si accende dal menu
+dell'intestazione:
+- [x] la colonna c'è solo dove ci sono .lnk; le destinazioni compaiono subito, in grigio; con la
+  finestra stretta cede per prima Destinazione ("C:\…"), Data troncata, Dimensione intera; il nome
+  tiene il suo minimo;
+- [x] mouse sopra la destinazione: fondo chiaro solo attorno al testo, tooltip col percorso intero
+  e "Clic: apri percorso file · clic centrale: nuova scheda"; sullo spazio vuoto della colonna il
+  tooltip della riga. La manina non si vede negli screenshot;
+- [x] clic sulla destinazione: va nella cartella che la contiene, con la destinazione selezionata
+  (anche notepad.exe in fondo a System32); clic centrale: nuova scheda in background. `C:\` e
+  `\\server\…` non provati;
+- [x] doppio clic sulla destinazione: va lì una volta sola (Alt+← torna subito alla cartella dei
+  collegamenti), non apre il collegamento né la voce che arriva sotto il mouse;
+- [x] trascinare partendo dalla destinazione: parte il rettangolo, nessuna navigazione;
+  Ctrl+clic e Shift+clic sulla destinazione: solo selezione ("2 selezionati");
+- [x] intestazione: bordo Nome|Destinazione trascinabile, doppio clic adatta (al massimo a metà);
+  clic su "Destinazione" ordina dalla A, "Ordina per destinazione" nel tooltip. Larghezza salvata
+  in `colonna_destinazione` (da 300 a 224 in `impostazioni.txt`);
+- [x] menu sul collegamento: "Apri percorso file"; tooltip della riga e anteprima: riga
   "Destinazione";
-- [ ] creare, rinominare o cambiare un collegamento mentre la cartella è aperta: la destinazione
-  si aggiorna senza lampeggiare; F12 "collegamenti (thread)";
-- [ ] `build\z-f-log.txt`: nessuna voce nuova.
+- [x] creare, rinominare e cambiare un collegamento da fuori mentre la cartella è aperta: le
+  destinazioni si aggiornano; F12 "collegamenti (thread) 0,5 ms · 6 letti · peggiore 0,1 ms". Il
+  lampeggio non si vede con gli screenshot;
+- [x] `build\z-f-log.txt`: nessuna voce nuova.
 
 Per creare la cartella di prova (PowerShell):
 `$sh = New-Object -ComObject WScript.Shell; $l = $sh.CreateShortcut("$PWD\prova.lnk"); $l.TargetPath = "C:\Windows\notepad.exe"; $l.Save()`
@@ -1846,33 +2065,42 @@ MSVC senza avvisi.
 **Da provare a mano** (l'accesso allo schermo non c'era: prima volta in z-f-dev, `prove\dev.bat`,
 in una cartella di prova con degli zip; `prove\prova.zip` va bene, oppure se ne crea uno grande con
 `Compress-Archive`):
-- [ ] doppio clic e Invio su uno zip: si apre come cartella; percorso a segmenti con il nome dello
-  zip; "›" sul segmento dello zip elenca le sue cartelle; ↑ e Backspace tornano alla cartella dello
-  zip con lo zip selezionato; ← → nella cronologia; titolo della scheda;
-- [ ] colonne Data e Dimensione (cartelle col totale), ordinamento, filtro, griglia, nascosti
-  attenuati; F12: "zip: directory centrale" con le voci, barra di stato coi tempi di lettura;
-- [ ] tooltip su file (tipo, dimensione, risoluzione delle immagini) e cartelle (contenuto,
+Provate da Claude l'1/12 a schermo (z-f-dev, 100%, uno zip con una cartella e tre file e uno con
+tre PNG, notepad.exe, una cartella e uno zip interno, fatti con `Compress-Archive`):
+- [x] doppio clic e Invio su uno zip: si apre come cartella; percorso a segmenti con il nome dello
+  zip; "›" sul segmento dello zip elenca le sue cartelle; Alt+↑ torna alla cartella dello zip con
+  lo zip selezionato (Backspace non risale più dal prompt 011); Alt+← Alt+→ nella cronologia;
+  titolo della scheda;
+- [x] colonne Data e Dimensione (cartelle col totale), griglia; F12: "zip: directory centrale
+  (thread) 0,1 ms (4 voci)". Ordinamento, filtro e nascosti attenuati non guardati;
+- [x] tooltip su file (tipo, dimensione, "640 × 480 pixel" di un PNG) e cartelle (contenuto,
   dimensione) dentro lo zip;
-- [ ] anteprima: immagine, testo, cartella dentro lo zip; lo zip stesso selezionato in una
-  cartella normale mostra il contenuto con il totale nel piede;
-- [ ] griglia: miniature delle immagini dentro lo zip, icone per estensione degli altri (anche .exe);
-- [ ] doppio clic su un file: si apre col suo programma (file in `%TEMP%\z-f\<n>`); su uno zip
-  dentro lo zip: si apre in [z]f; F12 "zip: ultima estrazione";
-- [ ] Ctrl+C su file e cartelle, poi Incolla in [z]f e in Esplora file: arrivano i file;
-  avviso "Estratto e copiato: …";
+- [x] anteprima: testo (un JSON) e cartella dentro lo zip; lo zip stesso selezionato in una
+  cartella normale mostra il contenuto, nel piede i contatori (1 cartella, 5 file: niente totale in
+  byte); l'immagine dentro lo zip nell'anteprima non guardata;
+- [x] griglia: miniature delle immagini dentro lo zip, icone per estensione degli altri (anche .exe);
+- [x] su uno zip dentro lo zip: si apre in [z]f (estratto in `%TEMP%\z-f-dev\<n>`); F12 "zip: ultima
+  estrazione (thread) 1,1 ms". Il doppio clic su un file con il suo programma non provato (avrebbe
+  aperto un'app di Zyruel);
+- [x] Ctrl+C su una cartella e un PNG dello zip: avviso "Estratti e copiati 2 elementi"; Incolla in
+  [z]f in un'altra cartella: arrivano tutti e due. Incolla in Esplora file non provato (lo
+  strumento dello schermo lì ha solo il clic);
 - [ ] trascinamento verso Esplora file e verso un'altra scheda di [z]f (copia); rilasciare prima
   della fine di un'estrazione lunga (un file grande): niente trascinamento, niente rilascio sbagliato;
-- [ ] F2, Canc, Ctrl+X, Ctrl+V, Ctrl+Shift+N dentro lo zip: avviso "L'archivio zip è in sola
-  lettura"; menu: Taglia, Rinomina, Elimina, Incolla e Nuova cartella disattivati; niente Proprietà,
-  Apri con, terminale, "Altre opzioni…"; Shift+tasto destro apre il nostro menu; trascinare file
-  dentro lo zip: cursore di divieto;
+- [x] F2, Canc, Ctrl+X, Ctrl+Shift+N dentro lo zip: avviso rosso "L'archivio zip è in sola
+  lettura"; menu del file: Taglia, Rinomina, Sposta nel Cestino spenti, niente Proprietà, Apri con,
+  terminale, "Altre opzioni…"; Shift+tasto destro apre lo stesso menu. Ctrl+V con del testo negli
+  appunti va nel filtro, come fuori dallo zip; con dei file negli appunti e il trascinamento di
+  file dentro lo zip (cursore di divieto) non provati;
 - [ ] uno zip cifrato o con un altro metodo (7-Zip, "Deflate64" o "LZMA"): avviso e Esplora file
   selezionato sulla voce (`explorer.exe /select,` con un percorso dentro lo zip: da verificare che
   Esplora file lo accetti);
-- [ ] F5 dopo aver cambiato lo zip da fuori (rilegge); zip cancellato mentre è aperto: F5 torna
-  alla cartella che lo conteneva;
-- [ ] preferito dentro uno zip: nome, clic, nessun rallentamento della barra laterale;
-- [ ] `build\z-f-log.txt` dopo le prove: "zip: elenco lento" / "zip: estrazione" solo oltre 100 ms.
+- [x] F5 dopo aver cambiato lo zip da fuori (due file aggiunti: senza F5 la lista resta com'era,
+  con F5 ci sono); zip cancellato mentre è aperto: F5 torna alla cartella che lo conteneva con
+  l'avviso "La cartella è stata eliminata o spostata";
+- [x] preferito dentro uno zip (Ctrl+D su una cartella dello zip): nome della cartella, tooltip
+  col percorso, il clic da Desktop la apre; F12 "barra laterale: voci locali (thread)" 7,8 ms;
+- [x] `build\z-f-log.txt` dopo le prove: nessuna voce "zip".
 
 **Scelta da confermare:** i nomi senza il bit UTF-8 si leggono nella codepage OEM del sistema (come
 li scrivono Esplora file e 7-Zip), non sempre in 437 come dice la specifica: in Italia (850) le
@@ -2565,8 +2793,8 @@ Restano a te (Claude non può tenere un tasto premuto mentre trascina, né usare
       foto grandi: la lista scorre come prima, l'anteprima non lampeggia.
 - [ ] **File lenti:** su un'unità di rete l'interfaccia non si blocca; se tarda si vedono il nome e
       "caricamento…".
-- [ ] **Finestra molto stretta:** sotto i 220 px di spazio l'anteprima sparisce e torna
-      riallargando; aprendola senza posto compare l'avviso.
+- [x] **Finestra molto stretta:** sotto i 220 px di spazio l'anteprima sparisce e torna
+      riallargando (Claude, 1/12); aprendola senza posto compare l'avviso (non guardato).
 - [ ] **Opzioni:** cambiare "Carattere dell'anteprima" (Consolas, Lucida Console, Courier New,
       Segoe UI) cambia subito il testo.
 - [ ] **Da decidere:** il nome nell'intestazione del pannello è in `C_TEXT` (è il contenuto, non

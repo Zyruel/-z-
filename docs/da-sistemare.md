@@ -145,3 +145,50 @@ quel codice, o tutti insieme in un momento tranquillo. Quando una voce è fatta 
 - [ ] **Commento `// altrove come prima` in `WM_MBUTTONDBLCLK`** (`input.cpp`; dal controllo
   dell'1/12, minore): parla del codice di prima. Proposta: "altrove il secondo clic centrale non fa
   niente (DefWindowProc)".
+
+- [ ] **Pannello F12 con l'anteprima in basso** (`render.cpp`, pannello statistiche; dal controllo
+  delle correzioni dell'1/12, dubbio): il pannello sta tra la riga del percorso e le barre della
+  lista, e con l'anteprima in basso le barre sono quelle sopra l'anteprima (`A.footY` = `A.prevY`):
+  con la lista al minimo (`PREVIEW_LIST_ROWS`) ci stanno 2–3 righe per colonna e la maggior parte
+  delle righe si perde. Proposta: con `A.prevBottom` il pannello copre anche l'anteprima, fino
+  alle sue barre.
+
+- [ ] **Il rettangolo continua dopo una ricarica, ma dal punto di partenza di prima** (`listmouse.cpp`,
+  `mqReload`; dal controllo delle correzioni dell'1/12; visto a schermo l'1/12 sera: partito da
+  file-30, dopo un file nuovo in cima la selezione è file-25…29). La selezione di
+  prima del clic e l'ancora si rifanno per nome, ma `MQ.x0`/`MQ.y0` restano coordinate del
+  contenuto: se la ricarica mette o toglie voci sopra la riga di partenza, il rettangolo parte da
+  quella accanto (Download per data, un file nuovo in cima: entra nella selezione la voce di una
+  riga sopra). Proposta: in `mqPress` ricordare la voce di partenza e in `mqReload` spostare
+  `y0` (in Elenco `x0`) di quanto si è spostata la sua cella, a layout fatto.
+
+- [ ] **`mqReload` ripete la rimappatura per nome di `listReload`** (`listmouse.cpp`, `app.cpp`; dal
+  controllo delle correzioni dell'1/12, minore): selezione e ancora da un Listing vecchio a uno
+  nuovo per `lowerName`, con lo stesso schema. Proposta: una funzione sola in `app.cpp` usata da
+  tutte e due.
+
+- [ ] **F5 non riconta le sottocartelle cambiate** (`dirsize.cpp`, `dirSizeForget` dalla ricarica
+  in `app.cpp`; visto l'1/12, minore): la ricarica dimentica il totale della cartella aperta e di
+  quelle sopra, non delle sottocartelle, che restano "fresche" per `DS_FRESH` (60 s): un file messo
+  in una sottocartella non cambia la sua dimensione né il suo gruppo per Dimensione con F5, solo
+  dopo un minuto. Proposta, da decidere con Zyruel: F5 (non le ricariche da notifica) dimentica
+  anche i totali delle sottocartelle dirette.
+
+- [ ] **Allargando Tipo o Data cede Nome, non Destinazione** (`app.cpp`, `layoutItems`, e
+  `listmouse.cpp`, `colSetWidth`; visto l'1/12, da decidere): il commit a6150e0 dice "allargando
+  Data o Dimensione, lo spazio lo cede Destinazione" e `prove\da-verificare.md` chiede "Nome non si
+  muove", ma a finestra larga cede Nome (prende quello che avanza) e Destinazione resta com'è;
+  Destinazione cede solo quando Nome è al minimo. Da decidere con Zyruel quale dei due vuole, poi
+  correggere il codice o la prova.
+
+- [ ] **Nodo XML chiuso con un tag lungo nell'anteprima stretta** (`preview.cpp`, `pvClosedRow`;
+  visto a schermo l'1/12 sera, minore): se il tag che chiude è più largo del pannello
+  (`</ElementoConUnNomeMoltoLungoPerLaProvaDelTaglio>` in un'anteprima di ~37 caratteri) esce dal
+  bordo, e il tag che apre diventa solo "…>" anche quando resterebbe posto per l'inizio
+  (`<Elem…>`). "… N voci" si vede e si clicca. Proposta: tagliare con "…" anche il tag che chiude
+  quando da solo non ci sta.
+
+- [ ] **Tooltip delle voci sotto il pannello F12** (`tooltip.cpp`, `tipTarget`; visto a schermo
+  l'1/12 sera, dubbio): col pannello F12 aperto, il mouse sopra il pannello mostra il tooltip
+  della voce della lista o della barra laterale che sta sotto, disegnato sopra il pannello. Da
+  capire se il pannello deve fermare l'hover come gli altri pannelli sovrapposti.

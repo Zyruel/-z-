@@ -38,6 +38,18 @@ versione sono nelle sezioni di `prove\da-verificare.md`; i dettagli tecnici in
   Windows (sostituire, saltare o tenerli tutti e due).
 - **Backspace non risale più alla cartella superiore:** toglie solo l'ultima lettera del filtro
   per nome, e senza filtro non fa niente. Per la cartella superiore resta Alt+↑.
+- **Correzioni:**
+  - Shift, Ctrl e Alt premuti da soli non chiudono più il menu: tenendo Shift al clic su "Sposta
+    nel Cestino" il file va davvero nel Cestino, invece di chiudere il menu e cambiare la selezione;
+  - il tooltip sparisce quando un'altra app passa davanti (Alt+Tab), anche se il mouse resta sopra
+    [z]f (i tooltip compaiono solo a finestra attiva), e quando una ricarica porta
+    un'altra voce sotto il mouse fermo: prima restava col nome della voce di prima, o vuoto;
+  - una cartella che cambia mentre si tira il rettangolo di selezione (Download durante uno
+    scaricamento) non lo chiude più: il rettangolo continua, con la selezione di prima del clic;
+  - il pannello F12 resta sempre nella finestra: con molte righe, o in una finestra bassa, le righe
+    vanno in più colonne affiancate invece di uscire in alto;
+  - nell'anteprima di un JSON o di un XML, un nodo chiuso con una chiave lunga in un pannello
+    stretto taglia la chiave con "…", così "{ … N voci }" si vede e si clicca per riaprirlo.
 
 ## 1.0.0-beta.10 (novembre 2026)
 

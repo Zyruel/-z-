@@ -919,25 +919,50 @@ static void render() {
             }
         }
 
-        float lh = (float)F.lineH + px(ui::GAP_S);
-        float pw = px(ui::STATS_W), ph = nr * lh + px(ui::GAP_XL) + lh;
+        // Il pannello resta nella finestra, tra la riga del percorso e le barre della lista: con molte
+        // righe (gruppi, filtro, collegamenti, un trascinamento) o in una finestra bassa usciva in alto
+        // e le prime, le più guardate, non si vedevano. Le righe che non ci stanno in una colonna vanno
+        // in colonne affiancate, verso sinistra; se neanche così ci stanno (finestra bassa e stretta)
+        // si perdono le ultime, mai le prime
+        float lh = (float)F.lineH + px(ui::GAP_S), colGap = px(ui::GAP_XL);
+        float pw = std::min(px(ui::STATS_W), W - 2 * A.padX - A.sbW); // anche nella finestra più stretta
+        float top = A.sideTop + px(ui::GAP_M), bottom = A.footY - A.footH - px(ui::GAP_M);
+        int fit = std::max(1, (int)((bottom - top - px(ui::GAP_XL) - lh) / lh)); // righe per colonna ("F12 chiude" a parte)
+        int maxCols = std::max(1, (int)((W - 2 * A.padX - A.sbW + colGap) / (pw + colGap)));
+        constexpr int kMaxCols = 8; // le righe sono al più 128: 8 colonne bastano fino a 16 righe per colonna
+        int colLim = std::min(maxCols, kMaxCols);
+        int cols = std::min(colLim, (nr + fit - 1) / fit);
+        int per = std::min(fit, (nr + cols - 1) / cols); // colonne della stessa altezza, entro fit
+        int colStart[kMaxCols] = {}, colEnd[kMaxCols] = {}, colRows = 0, nc = 0;
+        // Un titolo spostato nella colonna dopo può lasciare righe in più: una colonna ancora, se c'è posto
+        for (int s = 0; s < nr && nc < colLim; nc++) {
+            int end = std::min(nr, s + (nc >= cols - 1 ? fit : per));
+            if (end < nr && end - 1 > s && rows[end - 1].head) end--; // un titolo non resta in fondo a una colonna
+            colStart[nc] = s; colEnd[nc] = end;
+            colRows = std::max(colRows, end - s);
+            s = end;
+        }
+        cols = nc;
+        float ph = colRows * lh + px(ui::GAP_XL) + lh, pwAll = cols * pw + (cols - 1) * colGap;
         PanelEnter e = panelEnter(A.statsOpenedAt, ui::DUR_MENU);
         float k = e.k;
-        float sx = W - pw - A.padX - A.sbW, sy = A.footY - A.footH - ph - px(ui::GAP_M) - e.dy; // sopra le barre della lista
-        drawPanel(sx, sy, pw, ph, px(ui::R_M), k);
-        float yy = sy + px(ui::GAP_M);
-        float lx = sx + px(ui::GAP_L), vx = sx + pw - px(ui::GAP_L);
-        for (int i = 0; i < nr; i++, yy += lh) {
-            if (rows[i].head) { drawText(lx, yy, rows[i].label, (int)wcslen(rows[i].label), fadeA(C_ACCENT, k)); continue; }
-            int vn = (int)wcslen(rows[i].val);
-            if (wcscmp(rows[i].label, L"GPU") != 0) decimalComma(rows[i].val, vn); // il nome della scheda video resta com'è
-            float vw = (float)textWidth(rows[i].val, vn);
-            // Il valore vince: un'etichetta che non ci sta finisce in "…" invece di passarci sotto
-            drawText(lx + px(ui::GAP_M), yy, rows[i].label, (int)wcslen(rows[i].label), fadeA(C_DIM, k), vx - vw - px(ui::GAP_M));
-            drawText(vx - vw, yy, rows[i].val, vn, fadeA(C_TEXT, k));
+        float sx = W - pwAll - A.padX - A.sbW, sy = A.footY - A.footH - ph - px(ui::GAP_M) - e.dy; // sopra le barre della lista
+        drawPanel(sx, sy, pwAll, ph, px(ui::R_M), k);
+        for (int c = 0; c < cols; c++) {
+            float yy = sy + px(ui::GAP_M);
+            float lx = sx + c * (pw + colGap) + px(ui::GAP_L), vx = sx + c * (pw + colGap) + pw - px(ui::GAP_L);
+            for (int i = colStart[c]; i < colEnd[c]; i++, yy += lh) {
+                if (rows[i].head) { drawText(lx, yy, rows[i].label, (int)wcslen(rows[i].label), fadeA(C_ACCENT, k)); continue; }
+                int vn = (int)wcslen(rows[i].val);
+                if (wcscmp(rows[i].label, L"GPU") != 0) decimalComma(rows[i].val, vn); // il nome della scheda video resta com'è
+                float vw = (float)textWidth(rows[i].val, vn);
+                // Il valore vince: un'etichetta che non ci sta finisce in "…" invece di passarci sotto
+                drawText(lx + px(ui::GAP_M), yy, rows[i].label, (int)wcslen(rows[i].label), fadeA(C_DIM, k), vx - vw - px(ui::GAP_M));
+                drawText(vx - vw, yy, rows[i].val, vn, fadeA(C_TEXT, k));
+            }
         }
         const wchar_t* foot = L"F12 chiude";
-        drawText(lx, yy, foot, (int)wcslen(foot), fadeA(C_DIM, k));
+        drawText(sx + px(ui::GAP_L), sy + px(ui::GAP_M) + colRows * lh, foot, (int)wcslen(foot), fadeA(C_DIM, k));
     }
 
     drawDrop(); // destinazione del trascinamento, sopra liste e barre

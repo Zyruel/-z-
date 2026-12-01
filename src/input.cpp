@@ -130,7 +130,7 @@ static void hoverFollowList() {
     moved |= sideHoverAt(c.x, c.y);
     moved |= previewNodeHover(c.x, c.y);
     previewTableHover(c.x, c.y); // la barra non ha un tooltip
-    if (moved) tipHide(); // il tooltip in arrivo o aperto era di ciò che c'era prima
+    if (moved || tipRowStale()) tipHide(); // il tooltip in arrivo o aperto era di ciò che c'era prima
 }
 
 static void onKey(WPARAM vk, bool alt) {
@@ -494,7 +494,10 @@ static LRESULT CALLBACK wndProcImpl(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     case WM_ACTIVATEAPP: // tornando su [z]f lo spazio libero può essere cambiato (al massimo ogni 5 s)
         if (wp && nowMs() - A.sideLoadedAt > ui::SIDE_RELOAD) sideLoad();
         if (wp) fdActivated(); // i dialoghi Apri e Salva guardano questa finestra
-        if (!wp) titleHoldRelease(); // un'altra app davanti (Alt+Tab): il mouse non tornerà a dirlo
+        if (!wp) { // un'altra app davanti (Alt+Tab): il mouse non tornerà a dirlo
+            titleHoldRelease();
+            tipHide(); // resterebbe disegnato sopra la finestra dietro fino al ritorno
+        }
         break;
     case WM_ENTERSIZEMOVE:
         A.inSizeMove = true;
@@ -737,6 +740,7 @@ static LRESULT CALLBACK wndProcImpl(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         return 0;
     case WM_LBUTTONDOWN: {
         tipHide();
+        MQ.lost = false; // una pressione nuova: il rettangolo chiuso prima non tiene più fermo il mouse
         int x = GET_X_LPARAM(lp), y = GET_Y_LPARAM(lp);
         if (A.menu.open) { // clic fuori: chiude e basta, come i menu di Windows
             if (menuInside(x, y)) { A.menu.pressed = true; return 0; }
@@ -912,6 +916,7 @@ static LRESULT CALLBACK wndProcImpl(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         menuClose();
         break;
     case WM_LBUTTONUP:
+        MQ.lost = false; // rilasciato: hover e tooltip tornano
         if (A.menu.open) {
             if (A.menu.pressed) {
                 g_menuClickAt = nowMs();

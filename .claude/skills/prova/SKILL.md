@@ -104,6 +104,14 @@ può (con il controllo dello schermo); altrimenti gli si chiede uno screenshot. 
 - `istanza.bat`: istanza unica e `/select`;
 - `memoria.ps1 -Ids <pid>[,<pid>…]`: working set, memoria privata, memoria GPU, thread e handle
   di ogni PID (da Bash: `powershell -NoProfile -File prove/memoria.ps1 -Ids <pid>,<pid>`);
+- `cattura.ps1 <x> <y> <larghezza> <altezza> <file.png>`: una zona dello schermo coi pixel veri
+  (coordinate dello screenshot dello strumento), per i colori che lo screenshot schiarisce
+  (sezione 4, tema chiaro);
+- `rotella-cattura.ps1 -procId <pid> -scatti " -3" -x … -y … -w … -h … -pre <file>`: rotellina
+  mandata alla finestra nel punto del mouse e catture della zona ogni 30 ms, per vedere lo
+  scorrimento morbido a metà (lo screenshot dello strumento arriva a animazione finita); con
+  `-scatti 0` solo le catture, subito dopo un file creato da fuori. Parametri per nome: un `-3`
+  da solo PowerShell lo legge come nome di parametro (1/12);
 - `avvio.bat [volte] [exe]`: tempi di avvio con `--prova-avvio` (nel registro "prova avvio:
   contenuto", "primo fuoco", "icone", cioè la prima icona vera al posto dei segnaposto, e "icona
   fin.", l'icona della finestra con la misura grande nel codice; la finestra si chiude dopo la
@@ -183,6 +191,11 @@ può (con il controllo dello schermo); altrimenti gli si chiede uno screenshot. 
     riconosciuti, e nemmeno l'exe se non è in esecuzione (39 richieste fallite nelle sessioni
     della 1.0.0-beta.4; lo ferma `.claude/hooks/regole.sh`). Lo stesso per i programmi di prova
     (`"dialoghi-prova.exe"`, avviato prima);
+  - con `systemKeyCombos: true` lo strumento manda anche Alt+Tab e Alt+F4 (provato l'1/12: prima
+    le prove con Alt+Tab restavano da fare). Con `clipboardWrite` il `type` di un testo lungo
+    passa dagli appunti di Zyruel e li sostituisce: lo si dice. L'1/12 anche senza
+    `clipboardWrite` un `type` con un percorso (`C:\…`, `\\server\…`) è passato dagli appunti
+    ("Typed (via clipboard)"): lo si dice sempre prima di scrivere percorsi;
   - `"File Explorer"`, concesso solo per il clic: quando davanti c'è il desktop lo strumento
     rifiuta qualsiasi clic, anche quello che riporta davanti z-f-dev ("The desktop shell is
     frontmost": 13 volte in 7 sessioni della 1.0.0-beta.6, poi chiesto a parte in 5). Si usa solo
@@ -192,6 +205,33 @@ può (con il controllo dello schermo); altrimenti gli si chiede uno screenshot. 
   nel desktop o nella finestra di Claude e il batch si ferma (44 volte nella 1.0.0-beta.4).
   - Per riportarla davanti si clicca, **mai `open_application` su z-f-dev**: avvia una seconda
     finestra di prova (3 volte nella 1.0.0-beta.6, lo ferma `regole.sh`).
+  - La finestra di avanzamento di Windows di una copia lunga va davanti e prende la tastiera:
+    un tasto durante la copia va a lei (1/12, Ctrl+Shift+N perso). Prima si clicca sulla lista.
+  - La barra del titolo di [z]f è la barra delle schede: dopo aver ristretto la finestra il "+"
+    si sposta, e un clic "al centro" può aprire una scheda (1/12). Il punto si riprende dallo
+    screenshot dopo ogni cambio di dimensione.
+- **Il tema chiaro non si giudica dallo screenshot:** lo strumento schiarisce i colori quasi
+  bianchi (bordi `C_LINE`, righe alterne `C_CODE`, selezione `C_SEL` spariscono, il testo nero
+  sembra grigio), anche nello zoom. Si guarda con `prove\cattura.ps1` (pixel veri in un PNG, poi
+  Read), che però vede la barra dello strumento in alto a destra (1/12: tabelle "senza bordi" che
+  invece li avevano).
+- **`hold_key` non ripete:** tiene il tasto, ma Windows non manda le ripetizioni per i tasti
+  simulati (1/12: X tenuta 2 s nel filtro scrive una X sola). Le prove "tenendo premuto" un tasto
+  restano a Zyruel.
+- **Niente tasti col tasto del mouse premuto:** dopo `left_mouse_down` lo strumento rifiuta ogni
+  `key`, anche in una chiamata a parte (1/12: "the left mouse button is already down"). Le prove
+  "trascinando…, Alt+Tab" o "…, Esc" restano a Zyruel. Un clic con un tasto (`text: "shift"`)
+  preme prima il tasto, come una persona: con un menu di [z]f aperto Shift lo chiude.
+- **Mouse fermo e lista che cambia:** i cambi si fanno da fuori (un file creato o rinominato da
+  Bash nella cartella di prova), non coi tasti: ogni tasto chiude il tooltip (`WM_KEYDOWN` →
+  `tipHide`), anche F5. I totali delle cartelle restano in cache 60 s (`DS_FRESH`): per vederli
+  cambiare si aspetta un minuto con `wait` dello strumento (il `sleep` lungo di Bash è bloccato).
+- **Alt+Tab verso una finestra concessa:** con una seconda finestra z-f-dev aperta per ultima
+  (`prove\dev.bat` su un'altra cartella di prova) Alt+Tab va lì e i clic dopo restano permessi; la
+  stessa finestra fa da sorgente per i "file trascinati da fuori" (1/12).
+- **Ingrandire, non trascinare il bordo fuori:** un `left_click_drag` che finisce sul desktop è
+  rifiutato (Explorer solo clic), quindi la finestra si allarga col pulsante ingrandisci, e un
+  pannello si stringe trascinando il suo divisorio dentro la finestra.
   - Se davanti c'è un'app che non è né z-f-dev né il desktop (un desktop remoto, un programma
     di cattura), Zyruel sta usando il PC: ci si ferma e si aspetta (sopra, "Rispetto per
     Zyruel").

@@ -1,7 +1,8 @@
 // [z]f — tooltip: informazioni su ciò che sta sotto il mouse.
 //
 // Compaiono dopo 500 ms fermi su un elemento; passando a un elemento vicino subito dopo, in 60 ms
-// (come in Windows). Spariscono a qualsiasi clic, tasto o rotellina. Le informazioni che toccano il
+// (come in Windows), solo a finestra attiva. Spariscono a qualsiasi clic, tasto o rotellina e quando
+// un'altra app passa davanti. Le informazioni che toccano il
 // disco (data di creazione, tipo di file, contenuto di una cartella, dimensioni di un'immagine) le
 // legge un thread al momento di mostrare il tooltip; il tooltip le aspetta al massimo 150 ms, così
 // compare già completo invece di allargarsi sotto gli occhi.
@@ -555,7 +556,7 @@ static bool g_sizeRefilter = false; // timer 18 armato: la vista si rifiltra coi
 static void onDirSize() {
     InterlockedExchange(&DS.posted, 0);
     dirSizeRefill(); // il thread del conto può aspettare il pezzo successivo della coda
-    if (T.visible && T.kind == TIP_ROW) tipBuild();
+    if (T.visible && T.kind == TIP_ROW && !tipBuild()) tipHide(); // voce sparita (ricarica): niente riquadro vuoto
     // Filtro o gruppi per Dimensione: una cartella appena contata può entrare o uscire dalla vista, o
     // cambiare gruppo. Al più una volta ogni DS_REFILTER: i totali arrivano anche a centinaia al
     // secondo (il timer non si riarma finché non scatta: arrivando di continuo, i totali lo
@@ -571,7 +572,10 @@ static void onTipInfo(TipInfo* inf) {
     if (inf->gen == T.gen && T.kind == TIP_ROW) {
         T.info = *inf;
         if (T.waiting) tipShow();
-        else if (T.visible) { tipBuild(); A.dirty = true; } // arrivate dopo: si aggiorna
+        else if (T.visible) { // arrivate dopo: si aggiorna, o si chiude se la voce non c'è più
+            if (!tipBuild()) tipHide();
+            A.dirty = true;
+        }
     }
     delete inf;
 }
@@ -641,11 +645,29 @@ static void tipGroupFollow() {
     }
 }
 
+// Il tooltip di una voce è legato alla voce, l'hover alla posizione nella vista: una ricarica col
+// mouse fermo (un file nuovo sopra) mette sotto il puntatore un'altra voce, o un Listing nuovo,
+// senza cambiare l'hover, e il tooltip resterebbe col nome di prima. Da hoverFollowList, dopo
+// l'hover ricalcolato
+static bool tipRowStale() {
+    if (T.kind != TIP_ROW) return false;
+    PaneScope ps(T.preview ? pvPane() : nullptr);
+    if (T.preview && !ps.p) return true; // l'anteprima non mostra più una cartella
+    return T.owner != (const void*)A.cur || A.hover < 0 || A.hover >= (int)A.view.size() || (int)A.view[A.hover] != T.index;
+}
+
 static void tipMouseMove(int x, int y) {
+    // Niente tooltip col menu aperto né a finestra non attiva, come quelli di Windows senza
+    // TTS_ALWAYSTIP: dopo Alt+Tab verso un'app che non copre il mouse (un altro monitor) il
+    // movimento che Windows manda al cambio di finestra attiva lo riaccenderebbe subito dopo il
+    // tipHide di WM_ACTIVATEAPP. Si esce prima degli hit test: con T.kind già TIP_NONE i timer sono spenti
+    if (A.menu.open || GetForegroundWindow() != A.hwnd) {
+        if (T.kind != TIP_NONE) tipHide();
+        return;
+    }
     int kind, index;
     bool preview;
     tipTarget(x, y, kind, index, preview);
-    if (A.menu.open) kind = TIP_NONE;
     const void* owner = kind == TIP_ROW || kind == TIP_LINK ? (preview ? (const void*)pvPane()->cur : (const void*)A.cur)
                       : kind == TIP_GROUP ? (const void*)A.cur // un gruppo è della cartella
                       : kind == TIP_NODE ? previewNodeOwner() : nullptr; // un nodo, del file mostrato

@@ -828,11 +828,13 @@ static void listReload(Listing* l, std::wstring& selectAfter, bool& renameAfter,
         for (size_t i = 0; i < A.selFlags.size() && i < o->e.size(); i++)
             if (A.selFlags[i]) { selNames[o->lowerName(o->e[i])] = true; hadSel = true; }
     }
-    delete A.cur;
+    Listing* old = A.cur; // vive fino a mqReload, che rifà per nome la selezione di un rettangolo in corso
     A.cur = l;
     A.order.swap(l->order);
     std::vector<uint32_t>().swap(l->order);
     applyFilter();
+    if (old) mqReload(old, l);
+    delete old;
 
     A.selFlags.assign(l->e.size(), 0);
     A.anchor = -1;

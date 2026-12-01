@@ -679,6 +679,10 @@ static void menuExec(int i) {
 }
 
 static void menuKey(WPARAM vk) {
+    // Un modificatore da solo non è una scelta: Shift premuto per "Sposta nel Cestino" al clic
+    // chiudeva il menu, e il clic finiva nella lista come Shift+clic. Alt da solo arriva qui solo
+    // con Ctrl (WM_KEYDOWN); senza, è WM_SYSKEYDOWN e non passa da onKey
+    if (vk == VK_SHIFT || vk == VK_CONTROL || vk == VK_MENU) return;
     PopupMenu& m = A.menu;
     if (m.kind == MENU_PROFILE && profMenuKey(vk)) return; // la casella del nome, Canc su un profilo
     int n = (int)m.items.size();
@@ -701,7 +705,7 @@ static void menuKey(WPARAM vk) {
         menuExec(m.hot);
         g_menuByKey = false;
     } else {
-        menuClose(); // Esc o qualsiasi altro tasto
+        menuClose(); // Esc o qualsiasi altro tasto che non sia un modificatore
     }
 }
 

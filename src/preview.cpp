@@ -2482,17 +2482,51 @@ static std::wstring pvNodeLabel(const PvNode& nd) {
     return L" \x2026 " + withThousands(nd.items) + (nd.items == 1 ? L" voce " : L" voci ");
 }
 // Le parti della riga di un nodo chiuso, che comincia in s: il testo fino alla parentesi che apre
-// (largo pre), "… N voci" (largo lab), poi dalla parentesi che chiude alla fine della sua riga
-struct PvClosedRow { int preEnd, post, postEnd; float pre, lab; };
+// (largo pre), "… N voci" (largo lab), poi dalla parentesi che chiude alla fine della sua riga.
+// Un nodo chiuso non va a capo: se la riga non ci sta nella larghezza del testo (PV.wrapW), il testo
+// prima della parentesi si taglia con "…" ([s, cut), largo cutW, poi "…" largo ell, poi da open), così
+// "{ … N voci }" resta dentro il pannello, e si vede e si clicca. Disegno (drawPvText), mouse
+// (pvNodeHit) e testo sotto il punto (pvTextHit) passano tutti da qui: la stessa geometria
+struct PvClosedRow { int preEnd, post, postEnd, open, cut; float pre, lab, cutW, ell; };
 static PvClosedRow pvClosedRow(int s, const PvNode& nd) {
     PvClosedRow c;
-    c.preEnd = (int)nd.open + 1;
+    c.open = (int)nd.open;
+    c.preEnd = c.open + 1;
     c.post = (int)nd.close;
     c.postEnd = pvLineEnd(nd.endLine);
-    c.pre = pvRowX(s, c.preEnd);
+    c.cut = c.open;
+    c.ell = 0;
+    c.cutW = pvRowX(s, c.open);
+    c.pre = c.cutW + pvRowX(c.open, c.preEnd, c.cutW);
     std::wstring l = pvNodeLabel(nd);
-    c.lab = 0;
-    for (int k = 0; k < (int)l.size();) c.lab += monoAdv(decodeUtf16(l.c_str(), (int)l.size(), k), c.pre + c.lab);
+    auto labW = [&](float x0) {
+        float w = 0;
+        for (int k = 0; k < (int)l.size();) w += monoAdv(decodeUtf16(l.c_str(), (int)l.size(), k), x0 + w);
+        return w;
+    };
+    c.lab = labW(c.pre);
+    // La parentesi che chiude deve restare dentro: nell'XML tutto il tag che chiude, fino al ">"
+    const wchar_t* t = PV.res->text.c_str();
+    int ce = std::min(c.post + 1, c.postEnd);
+    if (PV.res->xml) while (ce < c.postEnd && t[ce - 1] != L'>') ce++;
+    float closeW = pvRowX(c.post, ce, c.pre + c.lab);
+    if (PV.wrapW <= 0 || c.pre + c.lab + closeW <= PV.wrapW) return c;
+    c.ell = monoAdv(0x2026, 0);
+    float openW = pvRowX(c.open, c.preEnd), budget = PV.wrapW - c.ell - openW - c.lab - closeW;
+    float x = 0;
+    int k = s;
+    while (k < c.open) {
+        int j = k;
+        float a = monoAdv(decodeUtf16(t, c.open, j), x);
+        if (x + a > budget) break;
+        x += a;
+        k = j;
+    }
+    c.cut = k;
+    c.cutW = x;
+    if (k == c.open) c.ell = 0; // niente da tagliare (la riga comincia con la parentesi): niente "…" né il suo spazio
+    c.pre = x + c.ell + pvRowX(c.open, c.preEnd, x + c.ell);
+    c.lab = labW(c.pre);
     return c;
 }
 
@@ -2537,7 +2571,9 @@ static int pvTextHit(int x, int y, bool under = false) {
             PvClosedRow c = pvClosedRow(s, *cn);
             hit = c.postEnd;
             if (y >= ry + lh) return true;
-            if (dx < c.pre) hit = pvScanHit(s, c.preEnd, dx, 0, under);
+            if (dx < c.cutW) hit = pvScanHit(s, c.cut, dx, 0, under);
+            else if (dx < c.cutW + c.ell) hit = under || dx < c.cutW + c.ell * 0.5f ? c.cut : c.open; // il "…" del testo tagliato
+            else if (dx < c.pre) hit = pvScanHit(c.open, c.preEnd, dx - c.cutW - c.ell, c.cutW + c.ell, under);
             else if (dx < c.pre + c.lab) hit = dx < c.pre + c.lab * 0.5f ? c.preEnd : c.post;
             else hit = pvScanHit(c.post, c.postEnd, dx - c.pre - c.lab, c.pre + c.lab, under);
             return false;
@@ -3091,14 +3127,18 @@ static void drawPvText(const PvGeom& g) {
         if (nd) pvDrawNodeBox(g.x0, y, lh, nd->closed, ha);
         if (cn) { // nodo chiuso: il testo fino alla parentesi, "… N voci", dalla parentesi che chiude
             PvClosedRow c = pvClosedRow(s, *cn);
-            selRun(tx, y, s, c.preEnd, 0);
+            selRun(tx, y, s, c.cut, 0);
+            if (c.cut < c.open && sa < sb && sa < c.open && sb > c.cut) rect(tx + c.cutW, y, c.ell, lh, selCol); // il testo tagliato
+            selRun(tx + c.cutW + c.ell, y, c.open, c.preEnd, c.cutW + c.ell);
             if (sa <= c.preEnd && sb >= c.post) rect(tx + c.pre, y, std::min(c.lab, g.x1 - tx - c.pre), lh, selCol);
             selRun(tx + c.pre + c.lab, y, c.post, c.postEnd, c.pre + c.lab);
             if (sa <= c.postEnd && sb > c.postEnd) {
                 float x0 = tx + c.pre + c.lab + pvRowX(c.post, c.postEnd, c.pre + c.lab);
                 if (x0 < g.x1) rect(x0, y, std::min(space, g.x1 - x0), lh, selCol);
             }
-            pvDrawRun(tx, y, s, c.preEnd, g.x1, 0);
+            pvDrawRun(tx, y, s, c.cut, g.x1, 0);
+            if (c.cut < c.open) drawMono(tx + c.cutW, y, L"\x2026", 1, C_DIM, g.x1, c.cutW);
+            pvDrawRun(tx + c.cutW + c.ell, y, c.open, c.preEnd, g.x1, c.cutW + c.ell);
             std::wstring l = pvNodeLabel(*cn);
             drawMono(tx + c.pre, y, l.c_str(), (int)l.size(), C_DIM, g.x1, c.pre);
             pvDrawRun(tx + c.pre + c.lab, y, c.post, c.postEnd, g.x1, c.pre + c.lab);

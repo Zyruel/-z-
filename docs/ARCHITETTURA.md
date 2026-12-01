@@ -343,8 +343,10 @@ condivise sono in `app.h`.
   un'ancora per gli intervalli. Il filtro tiene le voci selezionate che restano visibili; se la
   selezione era di una sola voce, passa al primo risultato.
 - **Selezione col rettangolo** (`listmouse.cpp`): ogni movimento ricalcola la selezione dalla
-  copia fatta al clic (memset/memcpy più le righe toccate). Comportamento: `DESIGN.md`,
-  "Rettangolo di selezione".
+  copia fatta al clic (memset/memcpy più le righe toccate). Una ricarica della stessa cartella
+  (`listReload`, anche nell'anteprima) rifà per nome quella copia e l'ancora (`mqReload`, col
+  Listing vecchio ancora vivo) e il rettangolo continua; chiuso col tasto premuto, `MQ.lost` tiene
+  fermi hover e tooltip fino al rilascio. Comportamento: `DESIGN.md`, "Rettangolo di selezione".
 - **Colonne** (`columns.cpp`): una tabella (`kCols`, per `COL_*`) dice titolo, chiave in
   `impostazioni.txt`, allineamento e verso del primo ordinamento; `kColOrder` l'ordine sullo
   schermo, `kColYield` quello in cui cedono con la finestra stretta. Layout, intestazione, celle,
@@ -661,6 +663,9 @@ non di tutte: ogni finestra è un processo, e raccoglierle tutte vorrebbe un mes
 **Come funziona: tooltip** (`tooltip.cpp`).
 
 - Compare dopo `TIP_DELAY` (500 ms) fermi, `TIP_DELAY_NEAR` (60 ms) passando tra elementi vicini.
+  Solo a finestra attiva (`tipMouseMove` guarda `GetForegroundWindow`): il movimento che Windows
+  manda al cambio di finestra attiva, col mouse ancora sopra [z]f, lo riaccenderebbe subito dopo
+  il `tipHide` di `WM_ACTIVATEAPP`.
 - Le informazioni dal disco le legge `readInfo` su un thread, e il tooltip le aspetta al massimo
   `TIP_INFO_WAIT` (150 ms), così compare già completo. `fileRows` e `driveRows` le mettono in
   righe, anche per l'anteprima.
@@ -759,7 +764,8 @@ Mostra la voce sotto il cursore e la segue mentre ci si muove con le frecce.
     solo quelli. `pvEachRow` passa il nodo chiuso della riga (`cn`): una riga sola, poi la riga
     dopo il nodo; `pvRows`, `pvStepUp`/`pvStepDown` e `pvTextScroll` saltano le righe nascoste.
     `pvClosedRow` dà le tre parti della riga di un nodo chiuso, la stessa per disegno, clic
-    (`pvTextHit`, `pvNodeHit`) e selezione. Il testo comincia a `pvTextX`, dopo la colonna dei
+    (`pvTextHit`, `pvNodeHit`) e selezione; se la riga non ci sta in `PV.wrapW` taglia il testo
+    prima della parentesi con "…" (`cut`, `cutW`, `ell`), così "… N voci" resta dentro. Il testo comincia a `pvTextX`, dopo la colonna dei
     quadratini se ci sono nodi. Il clic sul quadratino passa prima della selezione
     (`previewTextDown`; in `previewTextDblClk` il secondo clic si ignora, come per i gruppi); l'hover
     da `previewNodeHover` (`WM_MOUSEMOVE`, e a ogni frame `hoverFollowList`, così segue il testo che
@@ -1354,7 +1360,9 @@ cercare una cartella sono un solo componente.
 - **Recenti** in `%APPDATA%\z-f\recenti.txt` (percorso, visite, ultima visita).
 
 **Misurato:** 0,3 ms a tasto su 20.000 nomi. Il caso peggiore (molte cartelle che arrivano dal
-thread, ognuna rifà la ricerca) si misura a parte con `prove\vai-a-misura.cpp`.
+thread, ognuna rifà la ricerca) si misura a parte con `prove\vai-a-misura.cpp`. Dal percorso
+(F4 in System32, 1/12, z-f-dev, 100%): apertura 0,28 ms con 3.403 candidati, ricerca 0,36 ms a
+tasto (peggiore 0,37), sottocartelle lette sul thread in 45,1 ms (25 cartelle).
 
 ## Menu e comandi della shell
 
