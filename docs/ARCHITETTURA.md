@@ -389,9 +389,12 @@ condivise sono in `app.h`.
   *Perché:* con il punto fermo, un file nuovo in cima faceva partire il rettangolo dalla voce sopra
   (visto l'1/12: da file-30, selezione file-25…29). *Provato* (prompt 016): Dettagli, Elenco,
   Icone (da una voce) e anteprima di una cartella con un file nuovo in cima; Dettagli per
-  Dimensione con una cartella nuova che col totale passa nel gruppo dei file. Il costo della
-  rimappatura nella ricarica (un passaggio sulle voci, come prima) non è ancora misurato in
-  WinSxS (`prove\da-verificare.md`). Chiuso col tasto premuto, `MQ.lost` tiene
+  Dimensione con una cartella nuova che col totale passa nel gruppo dei file; con la build finale
+  di nuovo Dettagli da file-30 (2/12). *Misurato* (2/12, `build.bat dev`, WinSxS con 30.734 voci
+  tutte selezionate, F5 ripetuto, "ultima ricarica" in F12): 67,4–77,0 ms, mediana 69,1 (6
+  ricariche) con `remapByName`, contro 68,5–73,8 ms, mediana 70,6 (6) con la build di prima
+  (c0200f1): nessuna differenza fuori dal rumore. Lettura 29–31 ms, chiavi 9–9,6, ordinamento
+  4 ms in tutte e due. Chiuso col tasto premuto, `MQ.lost` tiene
   fermi hover e tooltip fino al rilascio. Comportamento: `DESIGN.md`, "Rettangolo di selezione".
 - **Colonne** (`columns.cpp`): una tabella (`kCols`, per `COL_*`) dice titolo, chiave in
   `impostazioni.txt`, allineamento e verso del primo ordinamento; `kColOrder` l'ordine sullo

@@ -166,3 +166,11 @@ quel codice, o tutti insieme in un momento tranquillo. Quando una voce è fatta 
   l'1/12 sera, dubbio): col pannello F12 aperto, il mouse sopra il pannello mostra il tooltip
   della voce della lista o della barra laterale che sta sotto, disegnato sopra il pannello. Da
   capire se il pannello deve fermare l'hover come gli altri pannelli sovrapposti.
+
+- [ ] **Ogni ricarica di WinSxS ferma il thread dell'interfaccia 25–30 ms** (`onListing` →
+  `listReload`; visto nel registro il 2/12 misurando il prompt 016, da capire): a ogni F5 il
+  registro ha "messaggio lento 0x8001" (`WM_APP_LISTING`) 25,1–30,2 ms, uguale con la build di
+  prima di `remapByName` (26,1–30,2), quindi non viene da lì. Lettura, chiavi e ordinamento sono già
+  sul thread (`listing.cpp`): resta da misurare cosa costa sul thread UI con 30.734 voci
+  (rimappatura, `applyFilter`, liberazione del Listing vecchio, layout). Forse la stessa causa del
+  "frame lento (CPU)" 25,3 ms al primo frame di WinSxS (`prove\da-verificare.md`).

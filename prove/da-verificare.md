@@ -29,7 +29,9 @@ Le sei voci sono state tolte da `docs/da-sistemare.md`; resta lì un punto venut
 per nome in un posto solo: prompt 016, provati da Claude in Dettagli, in Elenco, in Icone (da una
 voce) e nell'anteprima di una cartella (Dettagli, in basso), con un file nuovo in cima durante il
 trascinamento, e in Dettagli per Dimensione con un totale di cartella arrivato a metà. Prove con
-due finestre di `prove\dev.bat` e file finti.
+due finestre di `prove\dev.bat` e file finti. Con la build finale (0cb09d3) Claude ha ripetuto il
+rettangolo da file-30 in Dettagli con un file nuovo in cima (2/12): l'inizio resta su file-30; la
+misura della ricarica in WinSxS è in `docs/ARCHITETTURA.md` ("Selezione col rettangolo").
 
 - [ ] Tooltip dopo Alt+Tab con un'app davanti che copre il mouse: non torna (provato solo con
       l'app su un altro monitor).
@@ -40,9 +42,6 @@ due finestre di `prove\dev.bat` e file finti.
       non ripete i tasti.
 - [ ] Rettangolo e ricarica con Ctrl e con Shift, Esc durante il rettangolo, Esc col tasto ancora
       premuto: a Zyruel (lo strumento non preme tasti col mouse giù).
-- [ ] Le prove di Claude qui sopra (Dettagli, Elenco, Icone, anteprima, Dimensione) sono state fatte
-      prima dell'ultimo ritocco di `mqFollow` (`MQ.startVi`, chiamata anche da `layoutItems`):
-      ripeterne una, rettangolo da file-30 e file nuovo in cima, con la build finale.
 - [ ] Ctrl+rotellina (o finestra ridimensionata) durante il rettangolo partito da una voce, poi un
       file nuovo in cima: l'inizio resta sulla sua voce, senza salti. A Zyruel: lo strumento non
       manda la rotellina col tasto del mouse premuto da `rotella.py`.
@@ -53,8 +52,6 @@ due finestre di `prove\dev.bat` e file finti.
 - [ ] Ricarica senza rettangolo con la rinomina aperta e un file che arriva da fuori: la casella
       resta sulla sua voce col testo scritto (`listReload` ora passa da `remapByName`). Provati da
       Claude Canc da fuori con la selezione e i file nuovi.
-- [ ] Misura (prompt 016): "ultima ricarica" in F12 in WinSxS con tutto selezionato, F5 qualche
-      volta, build di HEAD contro quella nuova (`remapByName`). Interrotta: Zyruel al PC.
 - [ ] "frame lento (CPU)" 25,3 ms al primo frame aprendo WinSxS con `prove\dev.bat` (1/12, 23:56):
       su WARP, prima di qualsiasi ricarica; capire se è normale per 30.000 voci.
 
