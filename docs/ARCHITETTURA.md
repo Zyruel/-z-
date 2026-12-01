@@ -374,7 +374,24 @@ condivise sono in `app.h`.
 - **Selezione col rettangolo** (`listmouse.cpp`): ogni movimento ricalcola la selezione dalla
   copia fatta al clic (memset/memcpy più le righe toccate). Una ricarica della stessa cartella
   (`listReload`, anche nell'anteprima) rifà per nome quella copia e l'ancora (`mqReload`, col
-  Listing vecchio ancora vivo) e il rettangolo continua; chiuso col tasto premuto, `MQ.lost` tiene
+  Listing vecchio ancora vivo) e il rettangolo continua. La rimappatura per nome è una sola,
+  `remapByName` (`app.cpp`): flag di selezione e indici di voce, usata da `listReload` (selezione,
+  ancora, cursore, voce in rinomina) e da `mqReload`. Il punto di partenza è in coordinate del
+  contenuto, ma segue la sua voce (`MQ.start`, sullo spazio vuoto la più vicina, `cellAt`): a ogni
+  `applyFilter` (ricarica, filtro, gruppi, un totale di cartella arrivato: `refilterQuiet`) e a
+  ogni `layoutItems` (zoom, finestra, anteprima; cioè a ogni frame, in O(1) con l'indice di vista
+  `MQ.startVi`, ricercato solo da `applyFilter` e `mqReload`, che cambiano la vista) `mqFollow` lo
+  sposta quanto la sua cella
+  (`itemRect`); da una voce su tutti e due gli assi, dallo
+  spazio vuoto solo lungo l'asse delle linee (in Icone la voce più vicina che va a capo porterebbe
+  il punto di là dalla riga). Nella ricarica `applyFilter` la salta (`MQ.cur` è ancora il Listing
+  vecchio) e la chiama `mqReload` dopo la rimappatura.
+  *Perché:* con il punto fermo, un file nuovo in cima faceva partire il rettangolo dalla voce sopra
+  (visto l'1/12: da file-30, selezione file-25…29). *Provato* (prompt 016): Dettagli, Elenco,
+  Icone (da una voce) e anteprima di una cartella con un file nuovo in cima; Dettagli per
+  Dimensione con una cartella nuova che col totale passa nel gruppo dei file. Il costo della
+  rimappatura nella ricarica (un passaggio sulle voci, come prima) non è ancora misurato in
+  WinSxS (`prove\da-verificare.md`). Chiuso col tasto premuto, `MQ.lost` tiene
   fermi hover e tooltip fino al rilascio. Comportamento: `DESIGN.md`, "Rettangolo di selezione".
 - **Colonne** (`columns.cpp`): una tabella (`kCols`, per `COL_*`) dice titolo, chiave in
   `impostazioni.txt`, allineamento e verso del primo ordinamento; `kColOrder` l'ordine sullo

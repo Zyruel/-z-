@@ -139,7 +139,8 @@ Come si compila e si prova, passo per passo: `/prova` (skill in `.claude/skills/
     linee attraverso i gruppi); `viewUsesDirTotals` se la vista dipende dai totali delle cartelle;
   - il menu con le voci a spunta che non lo chiudono: `MenuItem::keep`;
   - le voci di una lista, la principale e (nel suo `PaneScope`) l'anteprima di una cartella:
-    `drawListItems`, `layoutItems` (`ListPane`, `paneSwap` in `app.h`);
+    `drawListItems`, `layoutItems` (`ListPane`, `paneSwap` in `app.h`); la stessa cartella
+    riletta, selezione e voci ritrovate per nome: `remapByName` (`app.cpp`);
   - le schede da salvare o riaprire: `tabsSerialize`, `tabsRestore` (`tabs.cpp`);
   - l'esito di un lavoro che apre una cartella: `hereNow` alla partenza, `stillAt` all'esito
     (`tabs.cpp`; DESIGN §7, "Avvisi");

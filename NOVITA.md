@@ -51,7 +51,8 @@ restano sono in `prove\da-verificare.md`; i dettagli tecnici in
     [z]f (i tooltip compaiono solo a finestra attiva), e quando una ricarica porta
     un'altra voce sotto il mouse fermo: prima restava col nome della voce di prima, o vuoto;
   - una cartella che cambia mentre si tira il rettangolo di selezione (Download durante uno
-    scaricamento) non lo chiude più: il rettangolo continua, con la selezione di prima del clic;
+    scaricamento) non lo chiude più: il rettangolo continua, con la selezione di prima del clic, e
+    parte ancora dalla voce dove era partito anche se sopra arrivano o spariscono file;
   - il pannello F12 resta sempre nella finestra: con molte righe, o in una finestra bassa, le righe
     vanno in più colonne affiancate invece di uscire in alto;
   - nell'anteprima di un JSON o di un XML, un nodo chiuso con una chiave lunga in un pannello

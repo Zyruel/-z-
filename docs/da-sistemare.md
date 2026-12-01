@@ -116,19 +116,24 @@ quel codice, o tutti insieme in un momento tranquillo. Quando una voce è fatta 
   delle righe si perde. Proposta: con `A.prevBottom` il pannello copre anche l'anteprima, fino
   alle sue barre.
 
-- [ ] **Il rettangolo continua dopo una ricarica, ma dal punto di partenza di prima** (`listmouse.cpp`,
-  `mqReload`; dal controllo delle correzioni dell'1/12; visto a schermo l'1/12 sera: partito da
-  file-30, dopo un file nuovo in cima la selezione è file-25…29). La selezione di
-  prima del clic e l'ancora si rifanno per nome, ma `MQ.x0`/`MQ.y0` restano coordinate del
-  contenuto: se la ricarica mette o toglie voci sopra la riga di partenza, il rettangolo parte da
-  quella accanto (Download per data, un file nuovo in cima: entra nella selezione la voce di una
-  riga sopra). Proposta: in `mqPress` ricordare la voce di partenza e in `mqReload` spostare
-  `y0` (in Elenco `x0`) di quanto si è spostata la sua cella, a layout fatto.
+- [ ] **Il rettangolo riconosce la sua cartella solo dall'indirizzo del Listing** (`listmouse.cpp`,
+  `MQ.cur`; dal ricontrollo del prompt 016, c'era già prima, dubbio che capiti): nessun `delete`
+  di un Listing fuori dalla ricarica (navigazione, schede, `pvPaneClear`) chiude il rettangolo, e
+  uno solo armato (tasto premuto, mouse fermo) non ha il timer. Premuto senza muovere, poi
+  Backspace due volte: la terza cartella può stare all'indirizzo della prima, e `mqStart`/
+  `mqUpdate`/`mqFollow` la prendono per quella del rettangolo (con lo stesso numero di voci la
+  selezione di prima del clic viene dall'altra cartella). Proposta: `mqForget(const Listing*)`
+  prima di ogni `delete` di un Listing che non passa da `mqReload`.
 
-- [ ] **`mqReload` ripete la rimappatura per nome di `listReload`** (`listmouse.cpp`, `app.cpp`; dal
-  controllo delle correzioni dell'1/12, minore): selezione e ancora da un Listing vecchio a uno
-  nuovo per `lowerName`, con lo stesso schema. Proposta: una funzione sola in `app.cpp` usata da
-  tutte e due.
+- [ ] **Rettangolo dallo spazio vuoto sotto l'ultima riga e un file nuovo dopo l'ultima voce**
+  (`listmouse.cpp`, `mqPress`/`mqFollow`; dal ricontrollo del prompt 016, c'era già prima,
+  dubbio): la voce più vicina è l'ultima, che non si sposta; la riga del file nuovo finisce sotto
+  il punto premuto e, trascinando in alto, entra nel rettangolo senza essere mai stata toccata.
+  Proposta, da valutare: ricordare da che lato della cella si è premuto e, sotto l'ultima, tenere
+  il punto dopo l'ultima voce. Dallo stesso ricontrollo, dubbio: dallo spazio vuoto, un cambio di
+  vista col tasto premuto (Dettagli → Elenco) lascia `y0` nelle coordinate di Dettagli, con lo
+  scorrimento verticale, e il rettangolo può partire sotto la lista; proposta: `mqEnd` quando cambia
+  `A.zoom`.
 
 - [ ] **F5 non riconta le sottocartelle cambiate** (`dirsize.cpp`, `dirSizeForget` dalla ricarica
   in `app.cpp`; visto l'1/12, minore): la ricarica dimentica il totale della cartella aperta e di

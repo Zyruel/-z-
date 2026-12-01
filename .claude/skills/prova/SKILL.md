@@ -271,6 +271,10 @@ può (con il controllo dello schermo); altrimenti gli si chiede uno screenshot. 
   cestino: col solo strumento lo si clicca dove sta dopo l'hover (`mouse_move`, attesa, clic); un
   clic durante la dissolvenza si prova mandando movimento e clic insieme alla finestra, come fa
   `rotella.py` con la rotellina (prompt 009: il clic dello strumento armava il cestino).
+- **Una zona coperta nello screenshot:** una finestra non concessa e sempre in primo piano copre
+  un rettangolo dello schermo (prompt 016: il centro, sopra la finestra ingrandita). Le prove si
+  fanno nelle parti che restano visibili (la colonna Nome a sinistra, la prima riga di Icone,
+  l'anteprima in basso con Alt+Shift+P e il bordo alzato), senza cliccare nella zona coperta.
 - **Un avviso che non si vede:** sta tra il filtro e i contatori, e con la finestra di prova
   stretta e l'anteprima larga non ha spazio (prompt 009): si chiude l'anteprima (Alt+P) o si
   allarga la finestra prima di guardarlo.

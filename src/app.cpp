@@ -125,6 +125,7 @@ static void layoutItems(bool noDate, const LayoutKeep& k) {
         A.cellH = A.rowH;
     }
     groupsPlace();
+    mqFollow(false); // un rettangolo in corso: il suo inizio resta sulla sua voce nella geometria nuova
     bool changed = A.perLine != k.perLine || lineLen() != k.line || viewLen() != k.view;
     if (k.cursor && changed && viewLen() > 0 && !cursorInView(A.scrollTarget, true)) ensureVisible();
 }
@@ -650,6 +651,7 @@ static void applyFilter() {
     A.counts.dirty = true; // un filtro diverso può dare lo stesso numero di voci, ma non le stesse
     dayTimerUpdate();
     dropRetarget(); // la vista è cambiata: un trascinamento fermo sopra non punta più all'indice di prima
+    mqFollow(true); // e l'inizio di un rettangolo in corso segue la sua voce, dove è andata
 }
 static bool filtering() { return !A.filter.empty() || A.colFilter.any(); }
 
@@ -809,6 +811,37 @@ static void listErrNotice(const std::wstring& p, DWORD err, bool file = false) {
 }
 
 
+// Dal Listing vecchio (o) a quello nuovo (l) della stessa cartella riletta, per nome minuscolo
+// (buildLower): i flag di selezione, rifatti alla misura di l, e gli indici di voce in idx (ancora,
+// voce in rinomina, cursore, partenza del rettangolo), -1 se la voce non c'è più. true se c'era una
+// selezione. Un posto solo per listReload e mqReload (il rettangolo in corso)
+static bool remapByName(const Listing* o, const Listing* l, std::vector<uint8_t>& flags, std::initializer_list<int*> idx) {
+    std::unordered_set<std::wstring> names;
+    for (size_t i = 0; i < flags.size() && i < o->e.size(); i++)
+        if (flags[i]) names.insert(o->lowerName(o->e[i]));
+    std::vector<std::wstring> want;
+    want.reserve(idx.size());
+    bool anyIdx = false;
+    for (int* p : idx) {
+        bool in = *p >= 0 && *p < (int)o->e.size();
+        want.push_back(in ? o->lowerName(o->e[*p]) : L"");
+        anyIdx |= in;
+        *p = -1;
+    }
+    flags.assign(l->e.size(), 0);
+    if (names.empty() && !anyIdx) return false;
+    for (size_t i = 0; i < l->e.size(); i++) {
+        const wchar_t* n = l->lowerName(l->e[i]);
+        if (!names.empty() && names.count(n)) flags[i] = 1;
+        size_t k = 0;
+        for (int* p : idx) {
+            if (*p < 0 && !want[k].empty() && want[k] == n) *p = (int)i;
+            k++;
+        }
+    }
+    return !names.empty();
+}
+
 // La stessa cartella riletta (l) nella lista di App: la principale (applyRefresh) o, nel suo
 // PaneScope, l'anteprima (pvPaneSet). Restano filtro e scorrimento; selezione, cursore, ancora e voce
 // in rinomina si ritrovano per nome (minuscolo: buildLower). selectAfter: dopo una rinomina, una
@@ -816,41 +849,27 @@ static void listErrNotice(const std::wstring& p, DWORD err, bool file = false) {
 // rinominare; noteIfHidden: l'avviso se c'è ma non si vede; quiet, con la nota: solo l'avviso, il
 // cursore resta dov'è); se la lettura non la contiene ancora, resta per la prossima
 static void listReload(Listing* l, std::wstring& selectAfter, bool& renameAfter, std::wstring& noteIfHidden, bool quiet) {
-    std::unordered_map<std::wstring, bool> selNames;
-    std::wstring curName, anchorName, renameName;
     int oldSel = A.sel;
-    bool hadSel = false;
-    if (const Listing* o = A.cur) {
-        if (A.sel >= 0 && A.sel < (int)A.view.size()) curName = o->lowerName(o->e[A.view[A.sel]]);
-        // La voce in rinomina per nome suo: il cursore può essersi spostato durante la rinomina
-        if (A.renaming && A.renameEntry >= 0 && A.renameEntry < (int)o->e.size()) renameName = o->lowerName(o->e[A.renameEntry]);
-        if (A.anchor >= 0 && A.anchor < (int)o->e.size()) anchorName = o->lowerName(o->e[A.anchor]);
-        for (size_t i = 0; i < A.selFlags.size() && i < o->e.size(); i++)
-            if (A.selFlags[i]) { selNames[o->lowerName(o->e[i])] = true; hadSel = true; }
-    }
-    Listing* old = A.cur; // vive fino a mqReload, che rifà per nome la selezione di un rettangolo in corso
+    Listing* old = A.cur; // vive fino a remapByName e mqReload
+    // Cursore (una posizione nella vista) e voce in rinomina come voci, da ritrovare per nome. La voce in
+    // rinomina è la sua: il cursore può essersi spostato durante la rinomina
+    int curEntry = old && A.sel >= 0 && A.sel < (int)A.view.size() ? (int)A.view[A.sel] : -1;
+    int renameEntry = old && A.renaming ? A.renameEntry : -1;
     A.cur = l;
     A.order.swap(l->order);
     std::vector<uint32_t>().swap(l->order);
     applyFilter();
-    if (old) mqReload(old, l);
+    bool hadSel = false;
+    if (old) {
+        hadSel = remapByName(old, l, A.selFlags, { &A.anchor, &renameEntry, &curEntry });
+        mqReload(old, l); // un rettangolo in corso: la sua selezione di prima del clic e il punto di partenza
+    } else {
+        selReset();
+    }
     delete old;
 
-    A.selFlags.assign(l->e.size(), 0);
-    A.anchor = -1;
-    int renameEntry = -1;
-    if (hadSel || !anchorName.empty() || !renameName.empty())
-        for (size_t i = 0; i < l->e.size(); i++) {
-            const wchar_t* n = l->lowerName(l->e[i]);
-            if (hadSel && selNames.count(n)) A.selFlags[i] = 1;
-            if (A.anchor < 0 && anchorName == n) A.anchor = (int)i;
-            if (renameEntry < 0 && renameName == n) renameEntry = (int)i;
-        }
     selKeepVisible();
-    A.sel = -1;
-    if (!curName.empty())
-        for (int i = 0; i < (int)A.view.size(); i++)
-            if (curName == l->lowerName(l->e[A.view[i]])) { A.sel = i; break; }
+    A.sel = viewIndexOf(curEntry);
     if (A.sel < 0) A.sel = std::max(0, std::min(oldSel, (int)A.view.size() - 1)); // eliminata: resta lì
     // Sparita la selezione (eliminata da fuori, Canc): si seleziona la voce che ne prende il posto.
     // Senza selezione prima (Ctrl+clic l'ha tolta) resta senza: la ricarica non sceglie al posto dell'utente

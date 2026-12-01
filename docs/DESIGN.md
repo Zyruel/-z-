@@ -478,7 +478,10 @@ doppione.
     attaccato alla sua riga;
   - Esc lo annulla e rimette la selezione di prima del clic;
   - una ricarica della stessa cartella (un file arrivato da fuori) non lo chiude: la selezione di
-    prima del clic si ritrova per nome e il rettangolo continua. Se finisce col tasto ancora
+    prima del clic si ritrova per nome e il rettangolo continua, e riparte dalla voce dove era
+    partito anche se prima arrivano o spariscono voci (o un totale sposta le voci tra i gruppi);
+    dallo spazio vuoto segue la voce più vicina solo lungo le linee; sparita o nascosta, resta
+    dov'era. Se finisce col tasto ancora
     premuto (Esc, un'altra cartella), fino al rilascio niente hover e niente tooltip;
   - clic sullo spazio vuoto sotto le righe, senza trascinare: toglie la selezione (il cursore
     resta), come Explorer.

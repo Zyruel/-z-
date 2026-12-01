@@ -640,6 +640,7 @@ static void dropRetarget();                       // drag.cpp: la lista sotto un
 static void hoverFollowList();                    // input.cpp: hover ricalcolato dal mouse fermo, a ogni frame
 static void drawMarquee(bool preview);            // listmouse.cpp: il rettangolo, se è di questa lista
 static void mqReload(const Listing* o, const Listing* l); // listmouse.cpp: ricarica della cartella del rettangolo, che continua
+static void mqFollow(bool viewChanged); // listmouse.cpp: vista o geometria rifatte, l'inizio del rettangolo segue la sua voce
 static void drawChromeTitle(double dt);           // chrome.cpp
 static void drawChromeToolbar();                  // chrome.cpp
 static void optionsOpen();                        // options.cpp

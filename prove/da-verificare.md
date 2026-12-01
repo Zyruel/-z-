@@ -24,9 +24,12 @@ Compilato senza avvisi con MSVC (`build.bat dev`) l'1/12. Provato a schermo da C
 
 ## 0000000000000000000000000000000000000000000000000000000000000000000000000000. Sei correzioni dalle prove dell'1/12 (z-f-dev, dicembre 2026)
 
-Le sei voci sono state tolte da `docs/da-sistemare.md`; restano lì tre punti venuti dal controllo
-(F12 con l'anteprima in basso, punto di partenza del rettangolo dopo una ricarica, rimappatura per
-nome ripetuta). Prove con due finestre di `prove\dev.bat` e file finti.
+Le sei voci sono state tolte da `docs/da-sistemare.md`; resta lì un punto venuto dal controllo
+(F12 con l'anteprima in basso). Punto di partenza del rettangolo dopo una ricarica e rimappatura
+per nome in un posto solo: prompt 016, provati da Claude in Dettagli, in Elenco, in Icone (da una
+voce) e nell'anteprima di una cartella (Dettagli, in basso), con un file nuovo in cima durante il
+trascinamento, e in Dettagli per Dimensione con un totale di cartella arrivato a metà. Prove con
+due finestre di `prove\dev.bat` e file finti.
 
 - [ ] Tooltip dopo Alt+Tab con un'app davanti che copre il mouse: non torna (provato solo con
       l'app su un altro monitor).
@@ -37,7 +40,23 @@ nome ripetuta). Prove con due finestre di `prove\dev.bat` e file finti.
       non ripete i tasti.
 - [ ] Rettangolo e ricarica con Ctrl e con Shift, Esc durante il rettangolo, Esc col tasto ancora
       premuto: a Zyruel (lo strumento non preme tasti col mouse giù).
-- [ ] Rettangolo e ricarica nell'anteprima di una cartella: non fatto.
+- [ ] Le prove di Claude qui sopra (Dettagli, Elenco, Icone, anteprima, Dimensione) sono state fatte
+      prima dell'ultimo ritocco di `mqFollow` (`MQ.startVi`, chiamata anche da `layoutItems`):
+      ripeterne una, rettangolo da file-30 e file nuovo in cima, con la build finale.
+- [ ] Ctrl+rotellina (o finestra ridimensionata) durante il rettangolo partito da una voce, poi un
+      file nuovo in cima: l'inizio resta sulla sua voce, senza salti. A Zyruel: lo strumento non
+      manda la rotellina col tasto del mouse premuto da `rotella.py`.
+- [ ] Rettangolo dallo spazio vuoto in Icone (sotto l'ultima riga), con un file nuovo in cima che
+      manda a capo la voce più vicina: il punto si sposta solo di una riga in giù, non di lato.
+      Provato da Claude solo il rettangolo partito da una voce (file-28 a fine riga: l'inizio va
+      a capo con lei).
+- [ ] Ricarica senza rettangolo con la rinomina aperta e un file che arriva da fuori: la casella
+      resta sulla sua voce col testo scritto (`listReload` ora passa da `remapByName`). Provati da
+      Claude Canc da fuori con la selezione e i file nuovi.
+- [ ] Misura (prompt 016): "ultima ricarica" in F12 in WinSxS con tutto selezionato, F5 qualche
+      volta, build di HEAD contro quella nuova (`remapByName`). Interrotta: Zyruel al PC.
+- [ ] "frame lento (CPU)" 25,3 ms al primo frame aprendo WinSxS con `prove\dev.bat` (1/12, 23:56):
+      su WARP, prima di qualsiasi ricarica; capire se è normale per 30.000 voci.
 
 ## 000000000000000000000000000000000000000000000000000000000000000000000000000. Profili: prompt 013 (z-f-dev, novembre 2026)
 

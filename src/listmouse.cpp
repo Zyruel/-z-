@@ -8,7 +8,8 @@
 // In Dettagli prende le righe che tocca in altezza, in Elenco e Icone le voci che tocca; senza
 // tasti sostituisce la selezione, Ctrl alterna, Shift aggiunge. Il punto di partenza è in
 // coordinate del contenuto: resta sulla sua voce anche quando la lista scorre (in Elenco in
-// orizzontale). Esc rimette la selezione di prima.
+// orizzontale), e quando la vista o la geometria si rifanno (mqFollow). Esc rimette la selezione
+// di prima.
 //
 // Colonne: i bordi si afferrano nell'intestazione (colBorderAt, in app.cpp); ogni bordo comanda la
 // colonna alla sua destra. Doppio clic: adatta quella colonna al testo più largo. Le larghezze si
@@ -23,6 +24,10 @@ struct Marquee {
     bool active = false;        // oltre la soglia: il rettangolo c'è
     POINT down = {};            // dove è stato premuto (client)
     float x0 = 0, y0 = 0;       // inizio in coordinate del contenuto (itemRect: con lo scorrimento)
+    int start = -1;             // voce di partenza (sullo spazio vuoto la più vicina): quando la vista si rifà l'inizio si sposta con lei (mqFollow)
+    int startVi = -1;           // il suo indice nella vista, finché A.view non cambia (mqFollow gira a ogni layout)
+    bool onItem = false;        // premuto su start, non sullo spazio vuoto
+    float startX = 0, startY = 0; // dove stava la sua cella (itemRect)
     int x = 0, y = 0;           // ultima posizione del mouse (client, anche fuori dalla finestra)
     int mode = MQ_REPLACE;
     const Listing* cur = nullptr; // cartella su cui è partito: una ricarica la aggiorna (mqReload); se cambia (un'altra cartella, scheda) si smette
@@ -115,6 +120,16 @@ static void mqPress(int x, int y, int r, bool shift, bool ctrl) {
     MQ.down = { x, y };
     MQ.x = x; MQ.y = y;
     toContent((float)x, (float)y, MQ.x0, MQ.y0);
+    MQ.start = MQ.startVi = -1;
+    MQ.onItem = r >= 0;
+    if (!A.view.empty()) {
+        int vi = r >= 0 ? r : cellAt(MQ.x0, MQ.y0);
+        Box b = itemRect(vi);
+        MQ.start = (int)A.view[vi];
+        MQ.startVi = vi;
+        MQ.startX = b.x;
+        MQ.startY = b.y;
+    }
     MQ.mode = shift ? MQ_ADD : ctrl ? MQ_TOGGLE : MQ_REPLACE;
     if (r >= 0) {
         if (ctrl && !shift) { // Ctrl+clic: alterna
@@ -230,26 +245,39 @@ static void mqTick() {
 
 // Una ricarica della cartella del rettangolo col tasto premuto (un file arrivato da fuori, Download
 // durante uno scaricamento): il Listing è nuovo e gli indici delle voci cambiano. La selezione di prima
-// del clic e l'ancora si rifanno per nome, come listReload fa con la selezione, e il rettangolo
-// continua: prima si chiudeva col tasto ancora premuto. Il cursore di prima del clic è una posizione
-// nella vista: resta lì, come in listReload una voce eliminata. Da listReload, nel PaneScope della
-// lista ricaricata, con la vista nuova e il Listing vecchio ancora vivo
+// del clic, l'ancora e la voce di partenza si rifanno per nome (remapByName, come in listReload) e il
+// rettangolo continua: prima si chiudeva col tasto ancora premuto. Il cursore di prima del clic è una
+// posizione nella vista: resta lì, come in listReload una voce eliminata. Da listReload, nel PaneScope
+// della lista ricaricata, con la vista e i gruppi nuovi (applyFilter) e il Listing vecchio ancora vivo
 static void mqReload(const Listing* o, const Listing* l) {
     if ((!MQ.armed && !MQ.active) || MQ.cur != o || MQ.preview != (g_inPane > 0) || MQ.base.size() != o->e.size()) return;
-    std::unordered_set<std::wstring> names;
-    for (size_t i = 0; i < MQ.base.size(); i++)
-        if (MQ.base[i]) names.insert(o->lowerName(o->e[i]));
-    std::wstring anchorName = MQ.anchor >= 0 && MQ.anchor < (int)o->e.size() ? o->lowerName(o->e[MQ.anchor]) : L"";
-    MQ.base.assign(l->e.size(), 0);
-    MQ.anchor = -1;
-    if (!names.empty() || !anchorName.empty())
-        for (size_t i = 0; i < l->e.size(); i++) {
-            const wchar_t* n = l->lowerName(l->e[i]);
-            if (!names.empty() && names.count(n)) MQ.base[i] = 1;
-            if (MQ.anchor < 0 && anchorName == n) MQ.anchor = (int)i;
-        }
+    remapByName(o, l, MQ.base, { &MQ.anchor, &MQ.start });
     MQ.sel = std::max(0, std::min(MQ.sel, (int)A.view.size() - 1));
     MQ.cur = l;
+    mqFollow(true); // applyFilter l'ha saltata: MQ.start era ancora un indice del Listing vecchio
+}
+
+// La vista si è rifatta (applyFilter: ricarica, filtro, gruppi, totale di una cartella arrivato) o la
+// geometria è cambiata (layoutItems: zoom, finestra, anteprima) con un rettangolo in questa lista:
+// l'inizio segue la sua voce, di quanto si è spostata la sua cella. Da una voce su tutti e due gli assi
+// (in Icone ed Elenco una voce in più prima la porta anche alla cella accanto); dallo spazio vuoto solo
+// lungo l'asse delle linee: la voce più vicina che va a capo porterebbe il punto di là dalla riga, e il
+// rettangolo prenderebbe voci mai toccate. Con l'inizio fermo un file nuovo in cima faceva partire il
+// rettangolo dalla voce sopra; con la cella ricordata nella geometria vecchia il primo applyFilter dopo
+// uno zoom lo faceva saltare. Sparita o nascosta dal filtro: resta dov'era. viewChanged: A.view è
+// cambiata (applyFilter, mqReload) e l'indice si ricerca; da layoutItems, a ogni frame, la vista è la
+// stessa e basta startVi: O(1), anche con la voce nascosta
+static void mqFollow(bool viewChanged) {
+    if ((!MQ.armed && !MQ.active) || MQ.cur != A.cur || MQ.preview != (g_inPane > 0)) return;
+    if (viewChanged) MQ.startVi = viewIndexOf(MQ.start);
+    int vi = MQ.startVi;
+    if (vi < 0 || vi >= (int)A.view.size() || (int)A.view[vi] != MQ.start) return;
+    Box b = itemRect(vi);
+    bool lst = listView();
+    if (MQ.onItem || lst) MQ.x0 += b.x - MQ.startX;
+    if (MQ.onItem || !lst) MQ.y0 += b.y - MQ.startY;
+    MQ.startX = b.x;
+    MQ.startY = b.y;
 }
 
 // Esc: rimette la selezione di prima del clic
