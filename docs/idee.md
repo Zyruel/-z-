@@ -151,6 +151,32 @@ Due cartelle una accanto all'altra (o una sotto l'altra), fino a quattro.
   all'anteprima. Memoria: una `Listing` e le sue icone per lista, nessun device in più. Prima un
   piano in più fasi e le scelte di design con Zyruel.
 
+### I preferiti come launcher, da un'icona fissa nell'area di notifica (Zyruel, 02/12/2026)
+
+Un'icona di [z]f sempre presente nell'area di notifica (la system tray, vicino all'orologio): un
+clic apre un menu con i preferiti, e scegliere una voce apre la cartella in [z]f o avvia il file o
+il programma. L'esempio che Zyruel ha mostrato (uno screenshot) è il menu di un launcher: programmi,
+cartelle, voci con un sottomenu (gruppi di voci), poi "Configurazione…" e "Chiudi".
+
+- **Cosa c'è già (verificato il 02/12 nel codice e in `ARCHITETTURA.md`):** i preferiti tengono
+  cartelle e file (`preferiti.txt`, `SideItem::file`, prompt 012), quindi anche gli exe e i
+  collegamenti; aprire un file con la sua app è `shellOpenStart`. Il menu nostro (`menuAdd`,
+  `menuPlace`) non ha sottomenu: quelli che ci sono vengono dalle estensioni della shell
+  (`shell.cpp`). I preferiti sono un elenco piatto, senza gruppi.
+- **Cosa servirebbe:** un'icona con `Shell_NotifyIcon` (non usata finora in [z]f) tenuta da un
+  processo che resta acceso anche senza finestre aperte; il menu dell'icona, disegnato col nostro
+  menu in una finestra senza cornice (coerente con DESIGN.md) o con un menu di Windows
+  (`TrackPopupMenu`, già usato in `chrome.cpp`: più semplice, ma fuori dal nostro stile); per
+  avvicinarsi all'esempio, i gruppi di preferiti (cartelle di preferiti, mostrate come sottomenu
+  qui e come voci richiudibili nella barra laterale) e un modo di aprirli all'avvio di Windows.
+- **Frena:** il principio della leggerezza: un processo sempre acceso è proprio quello che [z]f
+  evita (Deduzione: una finestra oggi pesa circa 75 MB per il device Direct3D, un processo con
+  la sola icona e un menu di Windows ne peserebbe molto meno, da misurare). Si lega a "Tutte le
+  finestre in un solo processo" qui sotto: con un processo solo, l'icona sarebbe naturalmente sua.
+  I gruppi di preferiti sono un cambio di formato di `preferiti.txt` e della barra laterale, da
+  decidere con Zyruel prima. Elementi nuovi (icona, menu dell'icona, gruppi) da scrivere in
+  DESIGN.md.
+
 ### Tutte le finestre in un solo processo, con i profili (novembre 2026, dopo la 1.0.0-beta.5)
 
 Oggi ogni finestra è un processo con il suo device Direct3D: circa 75 MB di memoria privata a
