@@ -35,6 +35,9 @@ struct Listing {
     bool                  isDrives = false;
     uint32_t              zipLen = 0;   // dentro uno zip: lunghezza del percorso dell'archivio in path (zip.cpp)
     bool                  refresh = false; // ricarica automatica: conserva selezione, scroll e filtro
+    // Data di modifica della cartella all'inizio della lettura (la voce "."): l'osservatore che parte
+    // dopo la confronta con la sua (watch.cpp, WATCH_MISSED). 0: nessuna (radice di un'unità, zip)
+    uint64_t              dirTime = 0;
     // Collegamenti (links.cpp): le voci .lnk in ordine di indice e la loro destinazione. Se ce n'è
     // almeno uno, l'elenco ha la colonna Destinazione.
     std::vector<uint32_t>   lnk;
@@ -286,11 +289,23 @@ static void enumFindFirst(Listing* l, const std::wstring& lp) {
     }
     do {
         uint32_t len = (uint32_t)wcslen(fd.cFileName);
-        if (isDots(fd.cFileName, len)) continue;
+        if (isDots(fd.cFileName, len)) {
+            // "." è la prima voce: la cartella com'era quando la lettura è cominciata. Una voce
+            // creata, rinominata o tolta dopo cambia la data (prove\osservatore-prova.cpp)
+            if (len == 1) l->dirTime = fileTime64(fd.ftLastWriteTime);
+            continue;
+        }
         uint64_t size = ((uint64_t)fd.nFileSizeHigh << 32) | fd.nFileSizeLow;
         addEntry(l, fd.cFileName, len, fd.dwFileAttributes, size, fileTime64(fd.ftLastWriteTime), fileTime64(fd.ftCreationTime));
     } while (FindNextFileW(h, &fd));
     FindClose(h);
+#ifdef ZF_DEV
+    // Prove: ZF_LETTURA_LENTA=<ms> allunga ogni lettura dopo l'ultima voce, come una rete lenta, per
+    // provare i cambiamenti tra la lettura e l'osservatore (watch.cpp, WATCH_MISSED) e la cartella
+    // spostata durante un'apertura (onDirMoved, onListing). Non prima: FindNextFileW leggerebbe anche
+    // le voci arrivate intanto, e con la cartella aperta Windows non rinomina quelle che la contengono
+    if (wchar_t ms[16]; GetEnvironmentVariableW(L"ZF_LETTURA_LENTA", ms, 16) - 1u < 15u) Sleep((DWORD)_wtoi(ms));
+#endif
 }
 
 static DWORD WINAPI listThread(void* p) {

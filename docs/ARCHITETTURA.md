@@ -545,7 +545,9 @@ condivise sono in `app.h`.
   sola). Una cartella che non c'entra non si rilegge anche se quella lasciata cambia di continuo.
   La cartella osservata spostata o eliminata durante l'apertura (`onDirMoved`) conta come una
   notifica (`changeLast`, `refreshAgain`): se si stava aprendo la cartella sopra (Backspace), la
-  sua lettura poteva avere il nome vecchio e si rilegge. Lo stesso timer lo spengono
+  sua lettura poteva avere il nome vecchio e si rilegge. Non se si apre proprio lei o una cartella
+  dentro di lei: lì `onListing` cambia solo il percorso, e rileggerla era una lettura in più (sotto,
+  percorso ribasato). Lo stesso timer lo spengono
   (`watchTimerStop`) il cambio di scheda e il ramo d'errore che rileggono subito, che prima
   leggevano due volte. Provato il 2/12 con `prove\clic.py`: un file
   creato da fuori e, 15 ms dopo, il clic su un preferito di un'altra cartella; F12 conta la
@@ -557,10 +559,62 @@ condivise sono in `app.h`.
   guscio della scheda se la si lascia a metà caricamento: `TabState::pendingMoved`) e, se si resta
   qui, il ramo d'errore di `onListing` la rilegge lì con "Cartella spostata in …" se l'errore non
   ha già un suo avviso (se l'altra si apre, è il percorso che va in Indietro); se è sparita, la
-  rilettura (`refreshAgain`) porta a `folderGone`.
+  rilettura (`refreshAgain`) porta a `folderGone`. A ogni spostamento seguito l'osservatore riparte
+  subito dove è andata la cartella (`startWatch(n)` in `onDirMoved`, durante un'apertura e no):
+  guardava il nome vecchio nella cartella sopra di prima, e un secondo spostamento non arrivava
+  (durante un'apertura `movedTo` restava il primo; a lista ferma A → A0 → A lasciava la lista su
+  A0, che non c'era più). Se si apriva proprio la cartella spostata o una cartella dentro di lei e
+  la lettura è riuscita (finita prima dello spostamento), le voci valgono ancora: `onListing` cambia
+  solo il percorso della lettura (anche `zipLen`) prima che diventi `A.cur`, con "Cartella spostata
+  in …", così titolo, "Vai a", F5 e le schede usano quello nuovo; i cambiamenti dopo la lettura li
+  dice il confronto della data dell'osservatore (sotto). Di solito non
+  succede: con la cartella aperta da una lettura, o osservata dall'anteprima, Windows rifiuta di
+  rinominare quelle che la contengono. Una cartella che durante un'apertura finisce nel Cestino
+  ferma l'osservatore: riaprendo lo stesso percorso, ricreato intanto, l'osservatore guarderebbe
+  la cartella nel Cestino (`watchingPath`, sotto).
+  Provati il 2/12 con `ZF_LETTURA_LENTA` (sotto): entrati in `A\sub` con `A` rinominata durante la
+  lettura, la lista va in `A2\sub` e Indietro in `A2`; con due rinomine nella stessa lettura in
+  `A4\sub`, e "Vai a" propone `A4\sub`; A → A0 → A a lista ferma resta su `A`.
   Un avviso (`notice`) arrivato durante un'apertura ricorda la sua generazione (`A.noticeGen`) e
   resta quando quella cartella arriva: è l'esito di un lavoro partito prima (un preferito-file
   diventato cartella, una copia), non un avviso della cartella che si lascia.
+- **Cambiamenti tra la lettura e l'osservatore:** l'osservatore della cartella nuova parte in
+  `onListing`, dopo la lettura, e il suo primo `ReadDirectoryChangesW` arriva dopo l'apertura della
+  cartella sul suo thread (in rete anche secondi). Una voce creata, rinominata o tolta in quel buco,
+  o durante la lettura dopo la prima voce, non arrivava finché non cambiava altro. La lettura
+  ricorda la data di modifica della cartella dalla voce "." (`Listing::dirTime`, gratis: è la prima
+  voce di `FindFirstFileExW`; 0 nella radice di un'unità, che non ha ".", e negli zip), e la
+  passa all'osservatore (`watchCheck`): appena pronto, l'osservatore la confronta con quella del
+  suo handle (`GetFileInformationByHandleEx`, `FileBasicInfo`); diverse, manda `WATCH_MISSED`, che
+  vale come una notifica (una rilettura). Il confronto si chiede con un evento dell'osservatore
+  (come lo stop, ognuno chiude la sua copia), con data e generazione in due `LONG64` scritti con
+  `Interlocked`: così vale anche per un osservatore già avviato, senza riavviarlo. Non vede i file
+  che cambiano solo dentro (dimensione, data), che di solito continuano a cambiare e avvisano.
+  `prove\osservatore-prova.cpp` controlla che "." e handle diano la stessa data e che creare,
+  rinominare (anche solo le maiuscole) ed eliminare la cambino: passato su NTFS il 2/12; sulla rete
+  (SMB) non provato, perché `\\localhost\C$` dalla sessione di Claude dà "percorso non trovato".
+  Se su un file system le due date non coincidono, costa una rilettura per apertura: F12 conta i
+  `WATCH_MISSED` ("cambiamenti prima dell'osservatore").
+  Un osservatore che guarda già la cartella letta (`watchingPath`) non riparte mai, né in
+  `onListing` né nella rilettura: riavviarlo scarterebbe le sue notifiche in coda (un file appena
+  creato, un secondo spostamento appena visto: la lista restava su un percorso che non c'era) e
+  riaprirebbe la cartella. Se era partito senza una lettura (cambio di scheda, F5 dopo un
+  osservatore perso, spostamento seguito: `startWatch` senza `from`), la lettura che arriva gli
+  chiede il confronto (`A.watchChecked`); se era partito da una lettura, ha visto tutto da allora.
+  Misurato: il confronto, sul thread dell'osservatore, 1,38 µs (media di 1000 letture della data
+  dall'handle, `prove\osservatore-prova.cpp`, NTFS, 3/12); dal `WATCH_MISSED` allo schermo è una
+  rilettura come le altre (F12, "ultima ricarica"). Provato il 2–3/12 con `ZF_LETTURA_LENTA`: una
+  cartella creata nel buco non compariva (F12: 0 notifiche, 0 ricariche), ora sì (1 notifica, 1
+  ricarica, 1 prima dell'osservatore); senza cambiamenti nessuna ricarica in più; tornando a una
+  scheda una sola ricarica, senza `WATCH_MISSED`.
+- **`ZF_LETTURA_LENTA`** (solo z-f-dev): la variabile d'ambiente `ZF_LETTURA_LENTA=<ms>` allunga ogni
+  lettura di una cartella dopo l'ultima voce (`enumFindFirst`), come una rete lenta, per provare
+  ciò che succede tra la lettura e `onListing`.
+- **Una voce attesa durante un'apertura** (`listSelectNow`) segna anche `A.changeLast`, come una
+  notifica: se arriva la stessa cartella la si rilegge (`late`). Prima, in una cartella senza
+  osservatore, una rinomina che cambiava solo le maiuscole durante una riapertura lasciava il nome
+  vecchio: la voce attesa si trova senza badare alle maiuscole, e nessuna notifica chiedeva la
+  rilettura. Non provato a schermo: serve una cartella senza osservatore (rete).
 
 **Perché così.**
 
@@ -1426,7 +1480,9 @@ tolto 2.842 voci su 10.266 in 0,6 ms, con il lock tenuto al massimo 0,17 ms per 
 - **Proprietà di Questo PC** apre Impostazioni › Sistema › Informazioni (`ms-settings:about`) su
   un thread.
 - **Preferiti** in `%APPDATA%\z-f\preferiti.txt`: una riga per preferito, con il nome mostrato dopo
-  un tab (facoltativo, modificabile a mano) e, per un file, un altro tab e `file`
+  un tab (facoltativo; per una cartella è la copia del nome di Windows, che serve alle unità lente,
+  e la riscrittura lo rifà: non è un soprannome da scrivere a mano, scelta di Zyruel del 2/12/2026)
+  e, per un file, un altro tab e `file`
   (`percorso\t\tfile` se il nome è quello del file). Una riga senza il terzo campo è una cartella,
   così i file di prima si leggono come prima.
 - **File tra i preferiti** (`SideItem::file`): che è un file lo dice `preferiti.txt`, così il primo

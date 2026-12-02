@@ -14,12 +14,19 @@
 // costare secondi) e chiuderle. Il thread UI crea l'evento di stop, ne dà una copia al thread e per
 // fermarlo lo segnala e basta: non aspetta. Ognuno chiude la propria copia dell'evento, così nessuno
 // chiude un handle che l'altro sta ancora usando.
-enum { WATCH_CHANGED = 0, WATCH_LOST = 1, WATCH_UNAVAILABLE = 2 }; // lParam di WM_APP_DIRCHANGED
+// lParam di WM_APP_DIRCHANGED. WATCH_MISSED: la cartella è cambiata tra l'inizio di una lettura e
+// l'osservatore pronto (watchCheck), un cambiamento che nessuna notifica dirà
+enum { WATCH_CHANGED = 0, WATCH_LOST = 1, WATCH_UNAVAILABLE = 2, WATCH_MISSED = 3 };
 struct WatchCtx {
     std::wstring path; HANDLE dir = nullptr, parent = nullptr; std::wstring name; HANDLE stop; HWND hwnd; uint64_t gen;
     UINT msg = WM_APP_DIRCHANGED; // a chi lo dice: la lista (con la superiore) o l'anteprima (WM_APP_PVCHANGED, senza)
+    HANDLE check = nullptr;       // solo la lista: watchCheck chiede il confronto della data (g_checkSince)
 };
-static HANDLE g_watchStop = nullptr, g_watchThread = nullptr;
+static HANDLE g_watchStop = nullptr, g_watchThread = nullptr, g_watchCheck = nullptr;
+static std::wstring g_watchPath; // la cartella che guarda l'osservatore della lista (watchingPath)
+// Il confronto chiesto (watchCheck): la data della lettura e la generazione dell'osservatore a cui
+// vale. Li scrive il thread UI e li legge l'osservatore, con Interlocked: la generazione per ultima
+static volatile LONG64 g_checkSince = 0, g_checkGen = 0;
 
 static HANDLE watchOpen(const std::wstring& path) {
     HANDLE h = CreateFileW(longPath(path).c_str(), FILE_LIST_DIRECTORY, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
@@ -33,6 +40,7 @@ static DWORD WINAPI watchThread(void* p) {
     if (!c->dir) { // non osservabile: come prima, niente ricarica
         PostMessageW(c->hwnd, c->msg, (WPARAM)c->gen, WATCH_UNAVAILABLE);
         CloseHandle(c->stop);
+        if (c->check) CloseHandle(c->check);
         delete c;
         return 0;
     }
@@ -59,14 +67,34 @@ static DWORD WINAPI watchThread(void* p) {
                ReadDirectoryChangesW(c->parent, pbuf, BUF, FALSE, FILE_NOTIFY_CHANGE_DIR_NAME, nullptr, &pov, nullptr);
     if (!ok) PostMessageW(c->hwnd, c->msg, (WPARAM)c->gen, WATCH_LOST);
     while (ok) {
-        HANDLE hs[3];
-        DWORD n = 0;
+        // Il confronto (check) prima della cartella sopra, così i suoi indici restano fissi
+        HANDLE hs[4];
+        DWORD n = 0, iCheck = MAXDWORD;
         hs[n++] = c->stop;
         hs[n++] = ov.hEvent;
+        if (c->check) { iCheck = n; hs[n++] = c->check; }
         if (pok) hs[n++] = pov.hEvent;
         DWORD w = WaitForMultipleObjects(n, hs, FALSE, INFINITE);
         if (w == WAIT_OBJECT_0) break; // richiesta di stop
+        if (w == WAIT_FAILED) { // un handle non valido (un evento non creato): girerebbe a vuoto. Perso, come gli altri errori: F5 riprova
+            PostMessageW(c->hwnd, c->msg, (WPARAM)c->gen, WATCH_LOST);
+            break;
+        }
         DWORD bytes = 0;
+        if (c->check && w == WAIT_OBJECT_0 + iCheck) {
+            // Qui l'osservatore è pronto: da adesso ogni cambiamento arriva come notifica. Quelli tra
+            // l'inizio della lettura e adesso (la lettura finita, onListing, l'apertura della cartella
+            // qui sopra: in rete anche secondi) li dice la data della cartella: diversa da quella
+            // della lettura, si rilegge una volta. Non vede i file che cambiano solo dentro
+            // (dimensione, data), che di solito continuano a cambiare e avvisano
+            uint64_t g = (uint64_t)InterlockedCompareExchange64(&g_checkGen, 0, 0);
+            uint64_t since = (uint64_t)InterlockedCompareExchange64(&g_checkSince, 0, 0);
+            FILE_BASIC_INFO bi;
+            if (g == c->gen && since && GetFileInformationByHandleEx(c->dir, FileBasicInfo, &bi, sizeof bi) &&
+                (uint64_t)bi.LastWriteTime.QuadPart != since)
+                PostMessageW(c->hwnd, c->msg, (WPARAM)c->gen, WATCH_MISSED);
+            continue;
+        }
         if (w == WAIT_OBJECT_0 + 1) {
             if (!GetOverlappedResult(c->dir, &ov, &bytes, FALSE)) { // cartella eliminata o non più accessibile
                 PostMessageW(c->hwnd, c->msg, (WPARAM)c->gen, WATCH_LOST);
@@ -116,6 +144,7 @@ static DWORD WINAPI watchThread(void* p) {
     CloseHandle(c->dir);
     if (c->parent) CloseHandle(c->parent);
     CloseHandle(c->stop);
+    if (c->check) CloseHandle(c->check);
     delete c;
     return 0;
 }
@@ -124,7 +153,7 @@ static DWORD WINAPI watchThread(void* p) {
 // rete) è lavoro suo. Le sue notifiche ancora in coda hanno una generazione vecchia e si scartano.
 // Con thread non nullo restituisce l'handle del thread che si sta fermando, per chi deve aspettare
 // che la cartella sia davvero chiusa (la disconnessione di un'unità di rete, sul suo thread).
-static void stopWatch(HANDLE* thread = nullptr) {
+static void stopWatch(HANDLE* thread) {
     if (g_watchStop) {
         SetEvent(g_watchStop);
         CloseHandle(g_watchStop);
@@ -135,11 +164,28 @@ static void stopWatch(HANDLE* thread = nullptr) {
         else CloseHandle(g_watchThread);
         g_watchThread = nullptr;
     }
+    if (g_watchCheck) { CloseHandle(g_watchCheck); g_watchCheck = nullptr; }
     A.watching = false;
+    A.watchChecked = false;
+    g_watchPath.clear();
     A.watchGen++; // le notifiche ancora in coda del vecchio watcher vengono ignorate
 }
 
-static void startWatch(const std::wstring& path) {
+// Chiede all'osservatore di confrontare la data della cartella con quella della lettura l, appena
+// è pronto (o subito, se lo è già): i cambiamenti tra l'inizio di l e quel momento non hanno avuto
+// notifica (WATCH_MISSED). Una volta per osservatore: poi ha visto tutto (A.watchChecked)
+static void watchCheck(const Listing* l) {
+    A.watchChecked = true;
+    if (!g_watchCheck || !l->dirTime) return; // niente "." (radice di un'unità): niente da confrontare
+    InterlockedExchange64(&g_checkSince, (LONG64)l->dirTime);
+    InterlockedExchange64(&g_checkGen, (LONG64)A.watchGen);
+    SetEvent(g_watchCheck);
+}
+
+// from: la lettura appena arrivata di path, da confrontare (watchCheck). Senza (nullptr: cambio di
+// scheda, F5 dopo un osservatore perso, spostamento seguito) il confronto lo chiede la lettura che
+// arriva dopo (onListing, watchingPath)
+static void startWatch(const std::wstring& path, const Listing* from) {
     stopWatch();
     if (path.empty()) return; // "Questo PC": niente da osservare
     if (A.cur && A.cur->zipLen && !_wcsicmp(path.c_str(), A.cur->path.c_str())) return; // dentro uno zip: F5 rilegge l'archivio se è cambiato
@@ -149,14 +195,28 @@ static void startWatch(const std::wstring& path) {
         CloseHandle(stop);
         return;
     }
+    // Il confronto: ognuno chiude la sua copia dell'evento, come per lo stop (senza, niente confronto)
+    HANDLE check = CreateEventW(nullptr, FALSE, FALSE, nullptr), myCheck = nullptr;
+    if (check && !DuplicateHandle(GetCurrentProcess(), check, GetCurrentProcess(), &myCheck, 0, FALSE, DUPLICATE_SAME_ACCESS)) {
+        CloseHandle(check);
+        check = myCheck = nullptr; // dopo un errore myCheck non è garantito
+    }
     WatchCtx* c = new WatchCtx;
-    c->path = path; c->stop = stop; c->hwnd = A.hwnd; c->gen = A.watchGen;
+    c->path = path; c->stop = stop; c->hwnd = A.hwnd; c->gen = A.watchGen; c->check = check;
     HANDLE th = CreateThread(nullptr, 0, watchThread, c, 0, nullptr);
-    if (!th) { CloseHandle(stop); CloseHandle(mine); delete c; return; }
+    if (!th) { CloseHandle(stop); CloseHandle(mine); if (check) { CloseHandle(check); CloseHandle(myCheck); } delete c; return; }
     g_watchThread = th;
     g_watchStop = mine;
+    g_watchCheck = myCheck;
+    g_watchPath = path;
     A.watching = true; // se la cartella non si può osservare, il thread lo dice (WATCH_UNAVAILABLE)
+    A.watchChecked = false;
+    if (from) watchCheck(from);
 }
+
+// L'osservatore guarda già path (e non si è perso): riavviarlo scarterebbe le sue notifiche ancora
+// in coda (uno spostamento appena visto, un file appena creato) e riaprirebbe la cartella
+static bool watchingPath(const std::wstring& path) { return A.watching && samePath(g_watchPath, path); }
 
 // --- cartella dell'anteprima ----------------------------------------------------------------
 static HANDLE g_pvWatchStop = nullptr;
@@ -246,6 +306,7 @@ static void onDirChanged(uint64_t gen, int what) {
     if (gen != A.watchGen) return;
     if (what == WATCH_UNAVAILABLE) { A.watching = false; return; } // F5 riprova
     A.notifyCount++;
+    if (what == WATCH_MISSED) A.watchMissed++; // F12: se sono tante, la data della cartella non vale qui
     A.changeLast = nowMs();
     if (what == WATCH_LOST) A.watching = false;
     if (!A.changePending) {
@@ -295,14 +356,31 @@ static void onDirMoved(uint64_t gen, wchar_t* np) {
         else A.movedTo = n;
         // Un cambiamento anche per la cartella sopra, se è lei che si sta aprendo (Backspace), sia con
         // una rinomina sia con uno spostamento altrove: la sua lettura può aver già elencato il nome
-        // vecchio, e onListing la rilegge (late, refreshAgain)
-        A.refreshAgain = true;
-        A.changeLast = nowMs();
+        // vecchio, e onListing la rilegge (late, refreshAgain). Non se si apre proprio lei o una
+        // cartella dentro di lei: onListing ne cambia solo il percorso (rebased) e il confronto della
+        // data dell'osservatore copre il resto, e rileggerla sarebbe una lettura in più (in rete secondi)
+        if (gone || !(samePath(A.loadPath, A.cur->path) || insidePath(A.loadPath, A.cur->path))) {
+            A.refreshAgain = true;
+            A.changeLast = nowMs();
+        }
+        // L'osservatore guarda ancora il nome di prima nella cartella sopra di prima: un secondo
+        // spostamento durante la stessa attesa non arriverebbe e movedTo resterebbe il primo. Lo si
+        // riavvia dov'è adesso (cambia watchGen, non A.gen: la lettura in corso resta valida). Una
+        // cartella nel Cestino non si segue: l'osservatore si ferma, o riaprendo lo stesso percorso
+        // (ricreato intanto) onListing lo terrebbe, e guarderebbe la cartella nel Cestino
+        if (gone) stopWatch();
+        else startWatch(n);
         return;
     }
     if (gone) { folderGone(A.cur->path); return; }
-    if (_wcsicmp(n.c_str(), A.cur->path.c_str()) == 0) return;
-    // Spostata o rinominata: la seguiamo, conservando selezione, scroll e filtro
+    // Tornata al nome che la lista mostra. Basta solo se nessuna rilettura è in corso: quella di uno
+    // spostamento di prima (A → A0 e subito A0 → A) leggerebbe A0, che non c'è più (folderGone)
+    if (_wcsicmp(n.c_str(), A.cur->path.c_str()) == 0 && !A.refreshInFlight) return;
+    // Spostata o rinominata: la seguiamo, conservando selezione, scroll e filtro. L'osservatore riparte
+    // subito dov'è adesso, come sopra: guardava il nome di prima, e un secondo spostamento prima che
+    // arrivi la rilettura (A → A0 → A) non arrivava e la lista restava su A0, che non c'è più. La
+    // rilettura gli chiede il confronto della data, senza riavviarlo (onListing, watchingPath)
+    startWatch(n);
     notice(L"Cartella spostata in " + n, true);
     A.refreshStart = nowMs();
     if (A.refreshInFlight) A.gen++; // scarta la ricarica in corso del vecchio percorso

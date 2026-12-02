@@ -108,7 +108,21 @@ può (con il controllo dello schermo); altrimenti gli si chiede uno screenshot. 
   testo, JSON, XML, Markdown, un binario, sottocartelle, uno zip, un collegamento, file e cartella
   nascosti) in `%LOCALAPPDATA%\Temp\z-f-prova\<nome>`, rifatta da capo; stampa il percorso Windows
   e, con `--apri`, il PID della finestra di prova. `cartella.sh --via <nome>` la toglie. Al posto
-  di `mkdir` e `rm -rf "$S/…"` a mano (4 blocchi della guardia zw nella 1.0.0-beta.11);
+  di `mkdir` e `rm -rf "$S/…"` a mano (4 blocchi della guardia zw nella 1.0.0-beta.11).
+  Aperta, quella cartella dà da sola 2 notifiche e 1 ricarica (`docs/da-sistemare.md`): per contare
+  notifiche e ricariche in F12 serve una cartella con solo qualche `.txt`;
+- `ZF_LETTURA_LENTA=<ms>` (variabile d'ambiente, solo z-f-dev): ogni lettura di una cartella dura
+  `<ms>` in più dopo l'ultima voce, come una rete lenta. Per i cambiamenti durante un'apertura
+  (cartella creata o rinominata da Bash mentre la lista legge):
+  `ZF_LETTURA_LENTA=4000 cmd //c ".\\prove\\dev.bat <cartella>" > /dev/null 2>&1`. L'uscita va
+  in un file o in `/dev/null`: con `$(…)` Bash aspetta anche la finestra, che eredita la pipe
+  (2/12, uno script bloccato). Il ritardo vale anche per la prima lettura dopo l'avvio, che parte
+  più di un secondo dopo `dev.bat`. Una sottocartella mostrata dall'anteprima, o letta in quel
+  momento, impedisce di rinominare le cartelle che la contengono ("Permission denied"): per le
+  rinomine si chiude l'anteprima (Alt+P);
+- `osservatore-prova.cpp` (`build.bat prova prove\osservatore-prova.cpp`, poi
+  `build\osservatore-prova.exe <cartella>`): la data della cartella che usa l'osservatore
+  (`WATCH_MISSED`) cambia creando, rinominando ed eliminando; su una condivisione si prova al lavoro;
 - `dati-dev.sh salva|rimetti|mostra [nome]`: i file di `%APPDATA%\z-f-dev` copiati prima di una
   prova che li cambia (profili, preferiti, impostazioni) e rimessi dopo, con le finestre di prova
   chiuse; `mostra` dice cosa è cambiato;

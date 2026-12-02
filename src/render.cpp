@@ -730,6 +730,8 @@ static void render() {
             else _snwprintf(rows[nr].val, 95, L"%s · %d notifiche · %d ricariche", A.watching ? L"attivo" : L"non attivo",
                             A.notifyCount, A.refreshCount);
             rows[nr].val[95] = 0; nr++;
+            // Cambiamenti tra la lettura e l'osservatore pronto (watch.cpp, WATCH_MISSED)
+            if (A.watchMissed) row(L"cambiamenti prima dell'osservatore", L"%.0f%s", (double)A.watchMissed, L"");
             if (A.refreshCount) row(L"ultima ricarica (da notifica a schermo)", L"%.1f ms%s", A.refreshLatency, L"");
             if (A.ourMenuMs > 0) row(L"menu contestuale: apertura", L"%.3f ms%s", A.ourMenuMs, L"");
             if (A.colFltMenuMs > 0) row(L"menu del filtro di una colonna: apertura, con i conteggi", L"%.2f ms%s", A.colFltMenuMs, L"");

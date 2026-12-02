@@ -38,6 +38,16 @@ meglio o in modo diverso) e **Correzioni** (errori sistemati). Una parte senza v
 
 ### Correzioni
 
+- **Aggiornamento in tempo reale, appena aperta una cartella:** un file o una cartella creati,
+  rinominati o eliminati mentre la cartella si apriva (o subito dopo, prima che [z]f cominciasse a
+  osservarla: in rete anche secondi) ora compaiono; prima restavano fuori fino al cambiamento
+  successivo.
+- **Cartella aperta spostata due volte:** [z]f segue anche il secondo spostamento, durante
+  l'apertura di un'altra cartella e no; prima restava sul percorso del primo, che non c'era più.
+  Se intanto si stava aprendo proprio la cartella spostata o una cartella dentro di lei, la lista
+  va al percorso nuovo.
+- **Rinomina che cambia solo le maiuscole durante una riapertura** (in rete): il nome nuovo
+  compare; prima restava quello vecchio fino al cambiamento successivo.
 - **Pannello F12:** il mouse sopra il pannello non mostra più il tooltip della voce che sta
   sotto, disegnato sopra i valori da leggere.
 - **Caselle di testo col mouse** (issue #14): in "Vai a", nel nome di un profilo nuovo, nella

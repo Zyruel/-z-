@@ -6,6 +6,27 @@ aperta, con tra parentesi la parte già provata. Le sezioni vanno dalla più nuo
 vecchia, senza numero: `## Titolo (z-f-dev, mese anno)`, e un rimando le cita per titolo. Le idee per dopo sono in `docs/idee.md`, le piccole cose da sistemare in
 `docs/da-sistemare.md`; le versioni vecchie sono in `build\` (`z-f-0.N.exe`).
 
+## Osservatore dopo la lettura, cartella spostata due volte (z-f-dev, dicembre 2026)
+
+Compilato senza avvisi con MSVC il 2/12 notte (ARCHITETTURA, "Cambiamenti tra la lettura e
+l'osservatore"). Provati da Claude il 2/12 a 100% con `ZF_LETTURA_LENTA` (lettura allungata di
+4–6 s): una cartella creata tra la lettura e l'osservatore compare (prima no), senza cambiamenti
+nessuna ricarica in più; `A` rinominata entrando in `A\sub` porta a `A2\sub` e Indietro ad `A2`;
+due rinomine nella stessa apertura portano ad `A4\sub`; A → A0 → A a lista ferma resta su `A`;
+`prove\osservatore-prova.cpp` passa su NTFS. Restano:
+- [ ] su una condivisione vera (al lavoro): `build\osservatore-prova.exe \\server\condivisione\cartella`
+      (una cartella dove si può scrivere): "." e handle danno la stessa data e la cambiano; poi in
+      z-f-dev aprire qualche cartella di rete e guardare in F12 "cambiamenti prima
+      dell'osservatore": deve restare assente senza cambiamenti (se cresce a ogni apertura, la data
+      della rete non coincide e costa una rilettura per apertura);
+- [ ] in una cartella di rete, una rinomina che cambia solo le maiuscole fatta da [z]f mentre la
+      stessa cartella si riapre (clic sul suo preferito): il nome nuovo compare;
+- [ ] una chiavetta FAT32 e una exFAT: `build\osservatore-prova.exe` su una cartella della
+      chiavetta, anche copiata con `robocopy /DCOPY:T` (su FAT "." è una voce scritta su disco con
+      le date della creazione, l'handle legge quella nella cartella sopra: potrebbero non
+      coincidere mai); poi in z-f-dev, aprendo cartelle lì, F12 senza "cambiamenti prima
+      dell'osservatore". Se non coincidono: `dirTime` a 0 su quei file system.
+
 ## Dissolvenze leggere: menu, "Vai a", glifi (z-f-dev, dicembre 2026)
 
 Compilato senza avvisi con MSVC il 2/12 sera (DESIGN §5, "Dissolvenze leggere"). Provati da

@@ -979,8 +979,11 @@ static bool listSelectNow() {
     // Si sta aprendo una cartella: A.cur è la lettura che sta per andarsene. La voce resta in attesa
     // (una rilettura qui non partirebbe); se arriva la stessa cartella la applica onListing (keepAfter),
     // se non si apre la porta la rilettura di quella in cui si resta (refreshAgain, anche in rete o
-    // senza osservatore, dove la notifica non arriva)
-    if (A.loading) { A.refreshAgain = true; return false; }
+    // senza osservatore, dove la notifica non arriva). Anche changeLast, come una notifica: se arriva
+    // la stessa cartella onListing la rilegge (late), perché la lettura può essere partita prima
+    // dell'operazione, e una rinomina che cambia solo le maiuscole la voce attesa la trova lo stesso,
+    // col nome di prima
+    if (A.loading) { A.refreshAgain = true; A.changeLast = nowMs(); return false; }
     if (selectAfterApply(A.selectAfterRefresh, A.renameAfterRefresh, A.selectAfterNote, A.selectAfterQuiet))
         A.dirty = true;
     return !A.watching || slowPath(A.cur->path);

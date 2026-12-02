@@ -543,7 +543,10 @@ doppione.
     questa finestra, com'è salvato; troncato a `PROFILE_NAME_MAX`, intero nel tooltip) e ˅ in
     `C_DIM`; senza profilo solo icona e ˅. In una finestra stretta, o con molte schede, il nome si
     accorcia per lasciare le schede aperte (ognuna larga `TAB_MIN`), "+" e `DRAG_MIN`, fino a
-    sparire; chiudendo schede torna, quando il mouse lascia la barra. Un profilo in uso eliminato da un'altra finestra
+    sparire; chiudendo schede torna, quando il mouse lascia la barra. Le schede non scendono sotto
+    `TAB_MIN`: in una finestra al minimo con molte schede (9 a 420 px logici) le ultime finiscono
+    sotto riduci, ingrandisci e chiudi, e va bene così (scelta di Zyruel del 2/12/2026: si allarga
+    la finestra). Un profilo in uso eliminato da un'altra finestra
     (o a mano) lascia il pulsante alla rilettura; le schede restano (scelta di Zyruel). Fondo dei
     pulsanti sotto il mouse, e anche a tendina aperta (come ˅ accanto a ◨). Tasto destro: niente
     menu, come su ⚙. Il tooltip dice anche cosa fanno i glifi della tendina ("Sulla voce");
@@ -1040,6 +1043,8 @@ doppione.
     nasconde, un avviso col suo nome e il motivo ("Copia creata: note (6).txt, nascosta dal
     filtro", "…, in un gruppo chiuso"), anche quando il cursore non ci va perché nella stessa
     lista si è cambiata selezione (scelta di Zyruel, prompt 015: si sa sempre dov'è la copia);
+    una copia solo fuori dalla parte visibile della lista non ha avviso (scelta di Zyruel del
+    2/12/2026: si trova scorrendo);
   - **annulla e ripeti** danno sempre un avviso, perché possono agire in un'altra cartella: cosa
     e dove ("Annullato lo spostamento: 3 elementi di nuovo in Download", "Annullata la copia di
     a.txt: nel Cestino", "Ripetuta la rinomina: di nuovo foto.jpg"). Se qualcosa non si è potuto
@@ -1178,9 +1183,9 @@ doppione.
   percorso e le barre della lista: le righe che non ci stanno in una colonna vanno in colonne
   affiancate verso sinistra, larghe `STATS_W` (o quanto permette una finestra più stretta), a `GAP_XL` l'una dall'altra, della stessa altezza (un
   titolo non resta in fondo a una colonna); se neanche così ci stanno si perdono le ultime, mai le
-  prime. Sopra il pannello non compare il tooltip di ciò che sta sotto (coprirebbe i valori;
-  proposta di Claude del 2/12, da confermare). Hover, manina e clic invece arrivano ancora a ciò
-  che sta sotto (`docs/da-sistemare.md`).
+  prime. Sopra il pannello non compare il tooltip di ciò che sta sotto (coprirebbe i valori). Hover,
+  manina e clic invece arrivano ancora a ciò che sta sotto: Zyruel il 2/12/2026 ha scelto che non
+  passi niente, come per gli altri pannelli sovrapposti; da fare (`docs/da-sistemare.md`).
 - **"Vai a"** (Ctrl+P · Ctrl+G · clic sul percorso vuoto, `goto.cpp`): pannello sovrapposto (`drawPanel`,
   `R_M`, compare come il menu) centrato in orizzontale, appena sotto la riga del percorso, largo
   al massimo `GOTO_W` (600). Il resto della finestra non si attenua: è un'azione rapida, come un menu.

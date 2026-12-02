@@ -128,6 +128,90 @@ di tenerlo così il 2/12 (DESIGN §7, "Rettangolo di selezione").
 - **Frena:** la selezione non corrisponderebbe più a ciò che il rettangolo copre a schermo, e
   servirebbe codice in più in `mqFollow` per ricordare da che lato della cella si è premuto.
 
+### Cartelle e file mescolati nell'ordinamento (Zyruel, 02/12/2026)
+
+Oggi le cartelle stanno sempre in cima, con ogni colonna e in tutti e due i versi
+(`sortListing`, `listing.cpp`): il verso inverte l'ordine solo dentro le cartelle e dentro i file.
+Un'opzione per mescolarle servirebbe soprattutto con Data modifica: un elenco solo di ciò che è
+cambiato da poco, cartelle comprese.
+
+- **Cosa servirebbe:** un interruttore nel pannello delle opzioni, salvato in `impostazioni.txt`;
+  `sortListing` salta il confronto "cartelle sempre prima" quando è acceso. Lo stesso ordine nel
+  contenuto di una cartella mostrato in anteprima (`preview.cpp`, "ordinato come la lista") e da
+  ricontrollare con i gruppi (`groupsBuild`).
+- **Frena:** con Nome e Tipo mescolare serve a poco (le cartelle non hanno estensione); con
+  Dimensione le cartelle di cui non si conosce ancora il totale valgono 0 e finirebbero tra i file
+  vuoti. La data di una cartella cambia quando si aggiunge, toglie o rinomina qualcosa
+  direttamente al suo interno, non quando si modifica un file o una sottocartella (da verificare
+  su NTFS): in cima può non esserci la cartella dove si è lavorato davvero. Da
+  decidere se l'opzione vale per tutte le colonne o solo per le date.
+
+### L'interfaccia anche in inglese (Zyruel, 02/12/2026)
+
+Oggi i testi dell'interfaccia sono in italiano e scritti direttamente nel codice (`CLAUDE.md`,
+"Lingua"). Zyruel vorrebbe anche l'inglese e chiede quanto costa un sistema di traduzione e quanto
+pesa su dimensione e velocità.
+
+- **Cosa c'è già (contato il 02/12 con uno script sui sorgenti, a meno dei commenti; stima):**
+  circa 920 testi dell'interfaccia, 750 diversi, 18.700 caratteri. Stanno soprattutto in
+  `options.cpp` (199: opzioni e scorciatoie), `render.cpp` (184), `tooltip.cpp` (140),
+  `fileops.cpp` (77), `menu.cpp` (61), `columns.cpp` (45). Le voci della shell arrivano già
+  tradotte da Windows. Date, numeri e dimensioni sono all'italiana scritti a mano: `fmtDate`
+  (`gg/mm/aaaa`), `decimalComma`, `withThousands` (punto delle migliaia) in `app.cpp`. Molte frasi
+  sono composte a pezzi e concordano col genere ("file aggiunti", "cartelle aggiunte",
+  `drag.cpp`); i nomi dei tasti sono italiani ("Invio", "Spazio", `options.cpp`); `driveKind` usa
+  "le parole di Windows" in italiano.
+- **Cosa servirebbe (Proposta):** una tabella dei testi compilata nell'exe, una riga per testo con
+  un identificatore (`T(S_COPIA)` → `kTesti[lingua][S_COPIA]`); le frasi composte diventano
+  modelli con i segnaposto e la forma singolare/plurale; date e numeri dal formato dell'utente
+  (`GetLocaleInfoEx`, da verificare) o della lingua scelta. La lingua è quella dell'interfaccia di
+  Windows (`GetUserDefaultUILanguage`), con un'opzione per cambiarla.
+- **Peso e velocità (Deduzione):** circa 37 KB in più per lingua (18.700 caratteri in UTF-16)
+  su un exe di 1,44 MB (`build\z-f.exe` del 02/12), cioè il 2–3%. A ogni testo si aggiunge
+  la lettura di una casella in una tabella: non misurabile né all'avvio né nel frame. I file di
+  lingua esterni (`.txt` letti all'avvio, aperti alle traduzioni della comunità) costerebbero
+  invece una lettura dal disco prima del primo frame, contro il contenuto visibile a 64–80 ms.
+- **Il costo vero è il lavoro, non il peso:** passare i 920 testi alla tabella, modulo per modulo;
+  rifare le frasi composte; per sempre ogni testo nuovo in due lingue, con `/controllo` che lo
+  verifica. Cambia una regola di `CLAUDE.md` (testi in italiano), quindi è da decidere. L'inglese
+  è più corto dell'italiano e le colonne e i pannelli si adattano già al testo (da verificare
+  con una prova a schermo); con altre lingue (il tedesco) i testi si allungano.
+- **Strade alternative:** solo il README e le note dei rilasci in inglese, senza toccare
+  l'interfaccia (costo piccolo, parla a chi trova [z]f su GitHub); oppure l'interfaccia solo in
+  inglese, senza sistema di traduzione (un cambio solo, ma Zyruel perde l'italiano).
+- **Da decidere con Zyruel:** se farlo; tabella compilata o file esterni (proposta di Claude:
+  compilata, per leggerezza e avvio); se partire dal README in inglese.
+
+### Le domande di da-sistemare: le strade non prese (2/12/2026)
+
+Zyruel il 2/12 ha risposto alle domande ferme in `da-sistemare.md`; le scelte che cambiano il
+codice sono lì, da fare, le altre in DESIGN e ARCHITETTURA. Motivi scelti da Zyruel tra quelli
+proposti da Claude. Non scelti:
+
+- **Glifo di un preferito non raggiungibile che scivola a sinistra quando entra il cestino**
+  (com'era): un clic poco dopo l'arrivo armava "Togli?" invece del menu del glifo. Scelta: glifo
+  fermo e cestino alla sua sinistra, perché niente si sposta sotto il mouse.
+- **Indietro che seleziona la cartella lasciata solo se ci sta dentro, come Su:** meno codice, ma
+  tornando da un preferito o da "Vai a" il cursore resterebbe sulla prima voce. Scelta: ogni passo
+  della cronologia ricorda la sua voce, perché si riprende da dove si era.
+- **F5 che lascia "fresche" le sottocartelle per un minuto:** F5 leggero, ma dopo F5 un totale
+  vecchio. Scelta: F5 riconta le sottocartelle dirette, perché F5 deve mostrare il vero.
+- **Avviso anche per una copia "nome (2)" solo fuori dalla parte visibile:** scelto di no, perché
+  si trova scorrendo.
+- **Pannello F12 che lascia passare hover e clic** (com'era), o anche il tooltip: scelto che non
+  passi niente, come per gli altri pannelli sovrapposti.
+- **Pannello F12 fermo sopra le barre della lista con l'anteprima in basso** (com'era): scelto che
+  copra anche l'anteprima, perché serve leggere tutto.
+- **Schede che si stringono sotto `TAB_MIN`, o che scorrono con la rotellina,** quando in una
+  finestra al minimo non ci stanno: scelto di lasciare com'è, perché si allarga la finestra.
+- **Lista e anteprima in Icone con un atlante solo** (com'era): niente memoria in più, ma
+  miniature vuote quando la lista prende tutti i posti. Scelto un atlante per l'anteprima (+16 MB
+  di memoria video), perché le miniature non devono mai restare vuote.
+- **Soprannome dei preferiti:** il nome scritto a mano dopo il tab in `preferiti.txt` che vince
+  anche per le cartelle (oggi lo sostituisce il nome di Windows). Zyruel il 2/12: "al momento" non
+  si gestisce; servirebbe distinguere il soprannome dalla copia del nome di Windows che il file
+  tiene per le unità lente, e un modo per scriverlo dall'interfaccia.
+
 ## Operazioni sui file
 
 ### Copia nella stessa cartella: le strade non prese (30/11/2026, prompt 011)
@@ -372,3 +456,66 @@ la parola dice da sola che Ctrl+Z non lo rimette (DESIGN §7). Non scelti:
   scopre solo con Ctrl+Z ("Niente da annullare").
 - **Nessun avviso:** la finestra della shell ha già chiesto l'eliminazione definitiva e la voce
   sparisce dalla barra; ma sarebbe l'unica azione della barra senza un esito scritto.
+
+## Altre app con lo stesso motore
+
+### Task manager, peso delle cartelle, file aperti (Zyruel, 02/12/2026)
+
+Zyruel vorrebbe sviluppare tre programmi con la stessa filosofia di [z]f (interfaccia, modo di
+lavorare, codice leggero): un task manager, un'analisi del peso delle cartelle (un albero con le
+dimensioni) e un catalogo dei file aperti, cioè chi tiene occupato un file; gli ultimi due anche
+in rete. La domanda: cosa si può mettere in comune tra le app.
+
+- **Cosa c'è già (verificato il 02/12 contando nel codice gli usi di `A.`, lo stato di [z]f):**
+  `base.h`, `gfx.cpp` e `text.cpp` non usano `A` (0 volte), `theme.h` 2 volte: sono già
+  indipendenti. `update.cpp` (24), `dirsize.cpp` (10) e `icons.cpp` (2) poco legati;
+  `render.cpp` (309), `input.cpp` (189) e `menu.cpp` (119) legati a [z]f. Anche le funzioni
+  generiche passano da `A`: `drawPanel`/`panelEnter` e `px()` leggono `A.scale`, `A.animations`,
+  `A.animActive` (`render.cpp`, `app.h`).
+- **Cosa si metterebbe in comune, a strati (Proposta):**
+  - *motore dell'interfaccia*, per tutte: `base.h` (tempo, registro dei rallentamenti),
+    `theme.h` e `DESIGN.md` (divisi in una parte comune e una per app), `gfx.cpp`, `hybrid.cpp`,
+    `text.cpp`, le primitive di `render.cpp` (pannelli, voci, barre di scorrimento,
+    `drawSpinner`, barre in fondo), la parte generica di `menu.cpp`, il disegno del tooltip,
+    `notice`, le animazioni, `chrome.cpp`, il ciclo dei messaggi, il pannello F12, `settings.cpp`
+    con `saveDataAsync`, `update.cpp` con il repository come parametro, `icons.cpp` (anche le
+    icone degli exe per il task manager);
+  - *lo schema dei thread* (thread di lavoro, `PostMessage`, contatore di generazione) come un
+    piccolo modello comune invece di una regola riscritta in ogni modulo;
+  - *la tabella*: le tre app sono tabelle (processi, file aperti, albero di cartelle), e
+    `columns.cpp` ha già colonne, ordinamento, filtro per valore (`ColFilter`, `colValues`) e
+    gruppi, `listmouse.cpp` il rettangolo e le colonne ridimensionabili; oggi lavorano su `Entry`,
+    quindi servirebbero colonne generiche con una funzione che legge il valore della riga. È il
+    pezzo più prezioso e il lavoro più grosso;
+  - *moduli di dominio*, a coppie: file system (`listing.cpp`, `dirsize.cpp`, `fileops.cpp`) per
+    [z]f e il peso delle cartelle; rete (`slowPath`, `uncShareRoot`, `netPlacesRead`,
+    "Ricollega…") per il peso delle cartelle e i file aperti; processi (non c'è) per task manager
+    e file aperti, che fanno da ponte;
+  - *modo di lavorare*: il plugin `zw` è già generico; `build.bat` da rendere parametrico;
+    `/prova` e `/controllo` per metà generici; il pre-push del repository pubblico e
+    `strumenti\firma.cpp` riusabili così come sono.
+- **Come organizzarlo (Proposta):** un repository solo, con `core/` (motore, tabella, thread,
+  impostazioni, aggiornamento), `dominio/` (fs, rete, processi) e `app/<nome>/`; ogni app è un
+  solo `.cpp` della unity build che include i file di `core/`. Niente librerie né DLL in comune,
+  quindi nessun costo all'avvio (Deduzione). Il motore non si estrae a vuoto: quando parte la
+  seconda app, un pezzo alla volta: prima i file già liberi (`base.h`, `gfx.cpp`, `text.cpp`,
+  `theme.h`), poi la divisione di `A` in stato dell'interfaccia (`scale`, `theme`, `dirty`,
+  `animActive`, `hwnd`) e stato dell'app, poi la tabella generica la prima volta che serve a una
+  seconda app.
+- **Fattibilità, solo dove cambia l'architettura (da verificare):** per sapere chi tiene aperto
+  un file in locale c'è il Restart Manager (`RmGetList`); l'elenco completo dei file aperti
+  passa da un'API non documentata (`NtQuerySystemInformation`) e chiede i diritti di
+  amministratore. In rete, `NetFileEnum` e `NetSessionEnum` interrogano il server, probabilmente
+  con i diritti di amministratore su quel server. Il peso delle cartelle in rete è lento come
+  ogni lettura su SMB (il protocollo delle condivisioni di Windows): `dirsize.cpp` per questo
+  non conta da solo le unità di rete.
+- **Da decidere con Zyruel:**
+  - il peso delle cartelle come app a sé o come vista dentro [z]f, che ha già lettura,
+    dimensioni con cache, eliminazione con annulla, anteprima, trascinamento e menu della shell;
+    lo stesso, in piccolo, per "chi blocca questo file" quando un'eliminazione fallisce. Proposta
+    di Claude: partire da funzioni di [z]f; Zyruel ha parlato di applicativi separati;
+  - un repository solo o uno per app. Proposta di Claude: uno solo, perché il motore resti in un
+    posto.
+- **Frena:** estrarre il motore tocca centinaia di usi di `A` (`render.cpp`, `input.cpp`,
+  `menu.cpp`) e va misurato perché l'avvio e il frame non peggiorino; ogni app in più porta il
+  suo `DESIGN.md`, le sue prove e i suoi rilasci.

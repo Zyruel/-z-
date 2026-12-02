@@ -1020,10 +1020,15 @@ static void onListing(Listing* l) {
         dirSizeForget(l->path); // è cambiato qualcosa qui dentro: il totale di qui e di sopra non vale più
         dirSizeQueueCurrent();
         linksQueueCurrent(); // collegamenti nuovi o cambiati (gli altri sono già arrivati con la lettura)
-        if (_wcsicmp(oldPath.c_str(), l->path.c_str()) != 0) { // cartella seguita dopo uno spostamento
-            startWatch(l->path);
-            updateTitle();
+        // L'osservatore partito senza una lettura (cambio di scheda, F5 dopo un osservatore perso,
+        // cartella seguita dopo uno spostamento: onDirMoved) confronta la data con questa, senza
+        // ripartire: riavviarlo scarterebbe le sue notifiche in coda, come un secondo spostamento
+        if (watchingPath(l->path)) {
+            if (!A.watchChecked) watchCheck(l);
+        } else if (_wcsicmp(oldPath.c_str(), l->path.c_str()) != 0) {
+            startWatch(l->path, l);
         }
+        if (_wcsicmp(oldPath.c_str(), l->path.c_str()) != 0) updateTitle(); // cartella seguita dopo uno spostamento
         if (A.refreshAgain) { A.refreshAgain = false; requestRefresh(); }
         return;
     }
@@ -1103,6 +1108,21 @@ static void onListing(Listing* l) {
         if (A.changePending) watchTimerStop();
         A.changeAt = 0; // altrimenti la prossima ricarica senza notifica (F12) partirebbe da qui
     }
+    // Si apriva la cartella spostata intanto (onDirMoved, A.movedTo) o una cartella dentro di lei: la
+    // lettura è riuscita perché è finita prima dello spostamento, ma il percorso non c'è più. Le voci
+    // valgono ancora (è la stessa cartella, altrove): cambia solo il percorso, prima che la lettura
+    // diventi A.cur, così titolo, "Vai a", F5 e le schede usano quello nuovo. I cambiamenti dopo la
+    // lettura li dice l'osservatore col confronto della data (sotto). Se intanto al posto della
+    // vecchia ne è nata una nuova con lo stesso nome (uno strumento che rinomina e ricrea) e la
+    // lettura ha letto quella, si va comunque dove è andata la cartella seguita: caso raro, lasciato così
+    std::wstring rebased;
+    if (A.cur && !A.movedTo.empty()) {
+        const std::wstring& was = A.cur->path;
+        size_t n = was.size();
+        while (n > 0 && was[n - 1] == L'\\') n--;
+        if (samePath(l->path, was)) rebased = A.movedTo;
+        else if (insidePath(l->path, was)) rebased = A.movedTo + l->path.substr(n);
+    }
     if (A.cur) {
         // Spostata durante il caricamento (onDirMoved): Indietro porta dove è andata
         std::wstring from = A.movedTo.empty() ? A.cur->path : A.movedTo;
@@ -1112,6 +1132,11 @@ static void onListing(Listing* l) {
         delete A.cur;
     }
     A.movedTo.clear();
+    const std::wstring readPath = l->path; // viste.txt ha la cartella col percorso di quando si è letta
+    if (!rebased.empty()) {
+        if (l->zipLen) l->zipLen = (uint32_t)(l->zipLen + rebased.size() - l->path.size()); // lo zip è dentro: si sposta con lei
+        l->path = rebased;
+    }
     A.cur = l;
     recentVisit(l->path);
     sideNetResult(l->path, 0); // letta: la sua voce di rete, se era scollegata, è tornata
@@ -1125,7 +1150,7 @@ static void onListing(Listing* l) {
     else if (A.noticeGen != l->gen) A.error.clear(); // non se è arrivato durante questo caricamento
     A.filter.clear();
     A.colFilter.clear(); // i filtri sono della cartella: cambiandola si tolgono tutti
-    A.zoom = viewZoomOf(l->path, &A.groupCol); // vista e gruppi sono della cartella (viste.txt)
+    A.zoom = viewZoomOf(readPath, &A.groupCol); // vista e gruppi sono della cartella (viste.txt)
     A.groupClosed.clear(); // i gruppi chiusi sono della scheda finché resta nella cartella
     applyFilter();
     A.sel = 0;
@@ -1140,7 +1165,14 @@ static void onListing(Listing* l) {
     A.menu.open = false;
     layout();
     ensureVisible();
-    startWatch(l->path);
+    if (!rebased.empty() && A.error.empty()) notice(L"Cartella spostata in " + rebased, true);
+    // Riaperta la cartella che l'osservatore guarda già (il clic sul suo preferito, una scheda
+    // tornata attiva a metà apertura, la cartella spostata intanto e seguita da onDirMoved): resta,
+    // perché riavviarlo scarterebbe una notifica arrivata dopo la lettura e prima di qui, e
+    // riaprirebbe la cartella (in rete anche secondi). Se è partito senza una lettura confronta la
+    // data con questa
+    if (!watchingPath(l->path)) startWatch(l->path, l);
+    else if (!A.watchChecked) watchCheck(l);
     updateTitle();
     dirSizeQueueCurrent();
     linksQueueCurrent();

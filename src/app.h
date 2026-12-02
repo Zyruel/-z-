@@ -273,10 +273,13 @@ struct App {
     // Aggiornamento in tempo reale
     uint64_t watchGen = 0;
     bool watching = false, changePending = false, refreshInFlight = false, refreshAgain = false;
+    bool watchChecked = false;   // l'osservatore ha già confrontato la data con una lettura (watchCheck)
     std::wstring movedTo;        // la cartella aperta spostata durante un caricamento: la si segue se si resta qui
     double changeAt = 0, refreshStart = 0, refreshLatency = 0;
-    double changeLast = 0; // ultima notifica dell'osservatore (onDirChanged): onListing sa se è arrivata prima della lettura
-    int refreshCount = 0, notifyCount = 0;
+    // Ultimo cambiamento: una notifica dell'osservatore (onDirChanged) o uno saputo senza notifica
+    // (onDirMoved, listSelectNow durante un'apertura). onListing sa se è arrivato dopo l'inizio della lettura
+    double changeLast = 0;
+    int refreshCount = 0, notifyCount = 0, watchMissed = 0; // watchMissed: WATCH_MISSED (F12)
     std::wstring pendingSelect;
 
     int sortCol = COL_NAME;
@@ -603,7 +606,11 @@ static int fmtDate(uint64_t ft64, wchar_t* buf);   // app.cpp
 static const wchar_t* driveKind(UINT t);           // app.cpp: tipo di unità con le parole di Windows
 static bool selectAfterApply(std::wstring& selectAfter, bool& renameAfter, std::wstring& noteIfHidden, bool quiet); // app.cpp: la voce attesa nella lettura che la lista ha ora
 static const SideItem* driveInfo(const std::wstring& path); // tooltip.cpp: la voce della barra di un'unità
-static void startWatch(const std::wstring& path); // watch.cpp
+static void startWatch(const std::wstring& path, const struct Listing* from = nullptr); // watch.cpp
+static void stopWatch(HANDLE* thread = nullptr);                                       // watch.cpp
+static bool watchingPath(const std::wstring& path);                                    // watch.cpp
+static void watchCheck(const struct Listing* l);                                       // watch.cpp
+static bool insidePath(const std::wstring& child, const std::wstring& dir);            // fileops.cpp
 static void requestRefresh();                     // watch.cpp
 static void watchTimerStop();                     // watch.cpp
 static bool samePath(const std::wstring& a, const std::wstring& b); // sidebar.cpp
