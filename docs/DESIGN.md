@@ -1351,7 +1351,9 @@ doppione.
   `zipReadMem`), e non chiedere niente alla shell su questi percorsi: la shell userebbe zipfldr.
 - **Ciò che la shell fa sul thread UI si misura a parte** (`hitchLog` con "oggetto della shell"): i
   messaggi che entrano nei cicli modali della shell sono esclusi dal conteggio dei messaggi lenti
-  (`g_shellCalls`), quindi senza questa misura il tempo non si vedrebbe. Il menu completo della
+  (`g_shellCalls`), quindi senza questa misura il tempo non si vedrebbe. Lo stesso contatore lo
+  alza ogni `WM_ENTERMENULOOP` (`wndProc`): un menu di Windows, come quello della finestra aperto
+  con Alt+Spazio dentro `WM_SYSCHAR`, è tempo dell'utente qualunque messaggio l'abbia aperto. Il menu completo della
   shell e i comandi della shell senza menu (Shift+Canc, Proprietà, Apri con: `shellVerb`, o
   `shellVerbPath` per un percorso intero) non stanno sul thread UI: li fa il thread del menu
   (`smRun`), che segna "menu della shell lento" e "comando della shell lento" oltre `LOG_MENU`; F12

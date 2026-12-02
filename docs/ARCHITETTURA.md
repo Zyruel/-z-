@@ -108,7 +108,9 @@ condivise sono in `app.h`.
 **Come funziona.**
 
 - **Registro dei rallentamenti:** `z-f-log.txt` accanto all'eseguibile, con l'ora di ogni evento:
-  - messaggi oltre `LOG_MSG` (25 ms);
+  - messaggi oltre `LOG_MSG` (25 ms), tranne quelli che entrano in un ciclo modale, il cui tempo
+    è dell'utente: spostamento e ridimensionamento (l'elenco in `wndProc`), trascinamento e menu
+    di Windows (`WM_ENTERMENULOOP`), contati da `g_shellCalls`;
   - frame con preparazione oltre `LOG_FRAME` (16 ms) e Present oltre 16 ms;
   - attese del vsync oltre `LOG_VSYNC` (34 ms);
   - oggetti e comandi della shell sul thread UI oltre 25 ms (`hitchLog`), che il conteggio dei
@@ -596,11 +598,14 @@ condivise sono in `app.h`.
     in fondo a quelle di `impostazioni.txt` (valgono loro, senza riscrivere il file). Un nome che
     non c'è: la cartella utente e un avviso. Il processo parte da `newWindowStart` (`menu.cpp`, lo
     stesso di "Nuova finestra" e di Esplora file per uno zip: `CreateProcessW` su un thread, un
-    avviso col codice se il thread non parte; se non parte `CreateProcessW`, oggi niente avviso).
+    avviso col codice se non parte il thread o il processo; il secondo arriva dal thread con
+    `WM_APP_NEWWIN`, `onNewWindowFail`).
     Un profilo con un salvataggio di questa finestra non ancora nel file (`profPendingSave`, cerca
-    in `g_profOps`) aspetta in `PF.openNew` (un posto solo: l'ultimo chiesto): la finestra nuova
-    parte con l'elenco scritto (`onProfilesRead`, `read` 0); se la scrittura non riesce, un avviso e
-    niente finestra (troverebbe la versione di prima, o "non trovato"). Se una scrittura è già
+    in `g_profOps`) aspetta in `PF.openNew` (un elenco, un nome per clic: ogni clic una finestra,
+    come per un profilo già nel file): ognuno parte con la scrittura del suo ultimo salvataggio
+    (`onProfilesRead`, `read` 0, quando `profPendingSave` non trova più niente); se la scrittura
+    non riesce, un avviso con i loro nomi e niente finestre (troverebbero la versione di prima, o
+    "non trovato"). Se una scrittura è già
     fallita (`g_profRetries`, atomico: dopo `PROFILE_RETRY_MAX` tentativi l'esito non arriva più)
     l'avviso è subito.
   - **Misurato** (1/12/2026, `--prova-avvio`, 8 giri alternati, mediane di "contenuto" e

@@ -19,15 +19,9 @@ quel codice, o tutti insieme in un momento tranquillo. Quando una voce è fatta 
   non serve (la copia si trova scorrendo)?
 
 - [ ] **Dal controllo dei prompt 017–019 (2/12), non corretti:**
-  - `PF.openNew` ha un posto solo (`profiles.cpp`, `profileOpen`; dubbio): due profili appena
-    salvati e aperti in una finestra nuova con `profili.txt` lento si apre solo l'ultimo, senza
-    avviso per il primo. Proposta: un vettore di nomi, o un avviso quando se ne sostituisce uno.
   - Riaprendo la stessa cartella con una voce attesa (`onListing`, `keepAfter`; dubbio) la
     cartella si rilegge una seconda volta per applicarla. Proposta: applicare la voce attesa alla
     lettura appena arrivata, col blocco di `listReload` in una funzione.
-  - `CreateProcessW` che fallisce in `newWindowThread` (`menu.cpp`; c'era già): nessun avviso per
-    "Nuova finestra", profilo in finestra nuova, Esplora file. Proposta: l'errore consegnato con
-    un `PostMessage` e `notice` col codice.
   - "Ricollega…" sulla voce dell'unità o della condivisione (non sul preferito-file) non segna le
     aperture di preferiti-file in attesa lì dentro (`sidebar.cpp`, `onNetDone`; probabile): se il
     loro controllo torna con un errore di rete il glifo torna e il file non si apre. Proposta:
@@ -59,12 +53,6 @@ quel codice, o tutti insieme in un momento tranquillo. Quando una voce è fatta 
   20–45 s, intanto "Ricollega…" riesce; arriva solo "Unità G: ricollegata" e la cartella non si
   apre, anche se non si è andati altrove. Proposta: `hereNow` ricorda la cartella che si sta
   aprendo, non solo `A.cur->path`; oppure si accetta e si scrive in ARCHITETTURA.
-
-- [ ] **Il menu della finestra aperto con Alt+Spazio finisce nel registro** (`input.cpp`,
-  `wndProc`, visto il 30/11 in z-f-dev nelle prove del prompt 008). `DefWindowProc` apre il menu
-  dentro `WM_SYSCHAR`, che non è tra i messaggi esclusi dalla misura: "messaggio lento 0x0106"
-  lungo quanto il menu resta aperto (7,3 s nella prova), tempo dell'utente. C'era già prima del
-  prompt 008. Proposta: un contatore in `WM_ENTERMENULOOP`, guardato come `g_shellCalls`.
 
 - [ ] **Percorso di rete scritto in "Vai a": si apre una cartella vuota invece della cartella giusta**
   (visto da Zyruel al lavoro il 30/11 su un Windows Server, non riprodotto). Scrivendo

@@ -21,9 +21,10 @@ struct Profiles {
     bool loaded = false; // prima del file si salverebbe un elenco parziale
     uint32_t gen = 0;    // scritture: una rilettura partita prima di una scrittura si scarta
     uint32_t reads = 0;  // riletture della tendina: vale l'ultima, anche se arriva prima di una vecchia
-    // Profilo da aprire in una finestra nuova appena profili.txt lo contiene: la finestra nuova lo
-    // legge dal file, e prima troverebbe la versione di prima, o niente (profileOpen)
-    std::wstring openNew;
+    // Profili da aprire in una finestra nuova appena profili.txt li contiene: la finestra nuova legge
+    // il suo dal file, e prima troverebbe la versione di prima, o niente (profileOpen). Più d'uno se
+    // se ne aprono due appena salvati mentre il file è lento
+    std::vector<std::wstring> openNew;
 } PF;
 
 // Una modifica di questa finestra in attesa di scrittura (profilesMake): salva (con le righe) o
@@ -171,17 +172,31 @@ static void onProfilesRead(ProfRead* r) {
     if (r->retry) { // profili.txt non scritto: un altro tentativo fra poco (timer 22, profilesRetry)
         if (!r->skip) SetTimer(A.hwnd, 22, ui::PROFILE_RETRY, nullptr);
         if (r->skip) notice(L"Impossibile salvare i profili in profili.txt: restano in questa finestra, si riprova alla chiusura", false);
-        else if (!PF.openNew.empty()) // la finestra nuova troverebbe il profilo di prima: si riprova a mano
-            notice(L"Impossibile aprire il profilo " + PF.openNew + L" in una nuova finestra: profili.txt non è ancora salvato, riprova", false);
+        else if (!PF.openNew.empty()) { // la finestra nuova troverebbe il profilo di prima: si riprova a mano
+            std::vector<std::wstring> v; // lo stesso profilo aperto due volte si nomina una volta
+            for (const std::wstring& n : PF.openNew) {
+                bool seen = false;
+                for (const std::wstring& m : v) seen = seen || profSame(m, n);
+                if (!seen) v.push_back(n);
+            }
+            std::wstring names;
+            for (size_t i = 0; i < v.size(); i++) names += (i ? (i + 1 == v.size() ? L" e " : L", ") : L"") + v[i];
+            bool many = v.size() > 1;
+            notice((many ? L"Impossibile aprire i profili " : L"Impossibile aprire il profilo ") + names +
+                   (many ? L" in finestre nuove" : L" in una nuova finestra") + L": profili.txt non è ancora salvato, riprova", false);
+        }
         PF.openNew.clear();
         delete r;
         return;
     }
-    // Un salvataggio scritto (read 0): il profilo che aspettava il file si apre nella finestra nuova
-    if (!r->read && !PF.openNew.empty() && !profPendingSave(PF.openNew)) {
-        newWindowStart(L"\"--profilo=" + PF.openNew + L"\"");
-        PF.openNew.clear();
-    }
+    // Un salvataggio scritto (read 0): i profili che aspettavano il file si aprono, ognuno nella sua
+    // finestra nuova; quelli con un altro salvataggio ancora da scrivere aspettano il prossimo
+    if (!r->read)
+        for (size_t i = 0; i < PF.openNew.size();) {
+            if (profPendingSave(PF.openNew[i])) { i++; continue; }
+            newWindowStart(L"\"--profilo=" + PF.openNew[i] + L"\"");
+            PF.openNew.erase(PF.openNew.begin() + i);
+        }
     // Superata da una scrittura di questa finestra, o da una rilettura partita dopo (due aperture
     // della tendina: quella vecchia, arrivata per ultima, rimetterebbe l'elenco di prima)
     if (!r->skip && r->gen == PF.gen && (!r->read || r->read == PF.reads)) {
@@ -372,7 +387,9 @@ static void profileDelete(int i) {
     std::wstring name = PF.v[i].name;
     PF.v.erase(PF.v.begin() + i);
     if (profSame(A.profile, name)) { A.profile.clear(); layout(); }
-    if (profSame(PF.openNew, name)) PF.openNew.clear(); // aspettava il file per aprirsi: non c'è più
+    for (size_t k = 0; k < PF.openNew.size();) // aspettava il file per aprirsi: non c'è più (anche se chiesto più volte)
+        if (profSame(PF.openNew[k], name)) PF.openNew.erase(PF.openNew.begin() + k);
+        else k++;
     profilesWrite(ProfOp{ true, name, {}, 0, nullptr });
     notice(L"Profilo " + name + L" eliminato", true);
 }
@@ -403,7 +420,7 @@ static void profileOpen(int i) {
         if (!profPendingSave(p.name)) newWindowStart(L"\"--profilo=" + p.name + L"\"");
         else if (InterlockedCompareExchange(&g_profRetries, 0, 0) > 0)
             notice(L"Impossibile aprire il profilo " + p.name + L" in una nuova finestra: profili.txt non è ancora salvato, riprova", false);
-        else PF.openNew = p.name;
+        else PF.openNew.push_back(p.name); // ogni clic una finestra, come col profilo già nel file
         return;
     }
     std::vector<std::wstring> tabs, prev;

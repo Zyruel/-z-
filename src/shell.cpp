@@ -5,7 +5,7 @@
 // Il menu è quello vero di Explorer (IContextMenu), con tutte le estensioni installate.
 // COM/OLE si inizializza solo al primo uso: l'avvio non ne paga il costo.
 
-static int g_shellCalls = 0;          // cicli modali della shell: il registro dei rallentamenti li ignora
+static int g_shellCalls = 0;          // cicli modali sul thread UI (trascinamento, menu di Windows): il registro dei rallentamenti li ignora
 static bool g_clipboardOwner = false;  // abbiamo messo file negli appunti (copia/taglia)
 
 static bool oleReady() {

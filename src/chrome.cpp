@@ -191,7 +191,7 @@ static void chromeSysMenu(HWND hwnd, int x, int y) {
     EnableMenuItem(m, SC_MAXIMIZE, max ? MF_GRAYED : MF_ENABLED);
     EnableMenuItem(m, SC_MINIMIZE, MF_ENABLED);
     EnableMenuItem(m, SC_CLOSE, MF_ENABLED);
-    g_shellCalls++; // ciclo modale del menu: il tempo è dell'utente, non va nel registro
+    // Il ciclo modale del menu manda WM_ENTERMENULOOP: wndProc lo esclude dal registro
     int cmd = (int)TrackPopupMenu(m, TPM_RETURNCMD | TPM_RIGHTBUTTON, x, y, 0, hwnd, nullptr);
     if (cmd) PostMessageW(hwnd, WM_SYSCOMMAND, (WPARAM)cmd, 0);
 }

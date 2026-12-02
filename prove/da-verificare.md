@@ -6,6 +6,28 @@ aperta, con tra parentesi la parte già provata. Le sezioni vanno dalla più nuo
 vecchia, senza numero: `## Titolo (z-f-dev, mese anno)`, e un rimando le cita per titolo. Le idee per dopo sono in `docs/idee.md`, le piccole cose da sistemare in
 `docs/da-sistemare.md`; le versioni vecchie sono in `build\` (`z-f-0.N.exe`).
 
+## Finestre nuove, profili in attesa, Alt+Spazio nel registro (z-f-dev, dicembre 2026)
+
+Compilato senza avvisi con MSVC il 2/12. Provato da Claude il 2/12 senza toccare mouse e
+tastiera: Alt+Spazio (`WM_SYSCHAR` mandato alla finestra) e tasto destro sulla barra del titolo
+(`WM_NCRBUTTONUP`) aprono il menu della finestra (finestra `#32768` visibile), che resta aperto
+3 s: la build di prima registrava "messaggio lento 0x0106" di 3009 ms, questa niente in tutti e
+due i casi. Non provato:
+
+- [ ] "Nuova finestra", un profilo in una finestra nuova e Esplora file da uno zip si aprono come
+      prima (il processo ora parte da `NewWin`, `menu.cpp`).
+- [ ] Due profili in attesa di `profili.txt` (solo con una build di prova che ritarda la scrittura,
+      per esempio uno `Sleep` di qualche secondo in `profilesMake`: un file bloccato non basta,
+      perché dopo circa 80 ms il salvataggio fallisce e da lì ogni apertura dà subito il suo
+      avviso): con "Un profilo si apre: In una finestra nuova", salvare A, aprirlo, salvare B,
+      aprirlo, entro il ritardo: a scrittura finita si aprono due finestre, ognuna col suo profilo;
+      A aperto due volte dà due finestre. Con lo stesso ritardo e il file poi bloccato (il
+      salvataggio fallisce): un avviso solo, "Impossibile aprire i profili A e B in finestre
+      nuove…", nessuna finestra.
+- [ ] L'avviso "Impossibile aprire una nuova finestra, z-f-dev.exe: non esiste più (codice 2)" quando Windows non
+      avvia il processo: per esempio l'exe di z-f-dev rinominato con la finestra aperta, poi "Nuova
+      finestra" (non provato).
+
 ## Issue #13 e #14: unità in Questo PC, caselle col mouse (z-f-dev, dicembre 2026)
 
 Compilato senza avvisi con MSVC il 2/12. Non provato a schermo:

@@ -332,14 +332,18 @@ static void renameCommitAll() {
 // Misura quanto tempo passa in ogni messaggio gestito dalla finestra principale.
 // Esclusi quelli che entrano nei cicli modali di Windows (spostamento, ridimensionamento, menu):
 // lì dentro il tempo è dell'utente, non nostro.
+// Un menu di Windows (il menu della finestra, anche da Alt+Spazio, che DefWindowProc apre dentro
+// WM_SYSCHAR) manda WM_ENTERMENULOOP: contato come i cicli della shell, esclude anche il messaggio
+// che l'ha aperto, qualunque sia.
 
 static LRESULT CALLBACK wndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     bool modal = msg == WM_NCLBUTTONDOWN || msg == WM_SYSCOMMAND || msg == WM_NCLBUTTONDBLCLK ||
                  msg == WM_NCRBUTTONDOWN || msg == WM_ENTERSIZEMOVE || msg == WM_ENTERMENULOOP;
+    if (msg == WM_ENTERMENULOOP) g_shellCalls++;
     double t0 = modal ? 0 : nowMs();
     int shellBefore = g_shellCalls;
     LRESULT r = wndProcImpl(hwnd, msg, wp, lp);
-    if (g_shellCalls != shellBefore) modal = true; // menu o dialogo della shell: tempo dell'utente
+    if (g_shellCalls != shellBefore) modal = true; // trascinamento o menu di Windows: tempo dell'utente
     if (!modal) {
         double d = nowMs() - t0;
         if (d > A.slowMsgMs) { A.slowMsgMs = d; A.slowMsg = msg; }
@@ -490,6 +494,9 @@ static LRESULT CALLBACK wndProcImpl(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         return 0;
     case WM_APP_LINKS:
         onLinks();
+        return 0;
+    case WM_APP_NEWWIN:
+        onNewWindowFail((DWORD)wp, (NewWin*)lp);
         return 0;
     case WM_APP_DEFAULT:
         onDefaultDone(wp != 0, lp != 0);

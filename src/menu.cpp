@@ -472,34 +472,51 @@ static int menuHit(int x, int y) {
     return -1;
 }
 
-// Un processo nuovo (newWindowStart): p è new std::wstring[2]{ eseguibile, riga di comando }
+// Un processo da creare (newWindowStart); fail è un testo fisso, l'avviso se non parte
+struct NewWin { HWND hwnd; std::wstring exe, cmd; const wchar_t* fail; };
+
 static DWORD WINAPI newWindowThread(void* p) {
-    std::wstring* a = (std::wstring*)p;
+    NewWin* w = (NewWin*)p;
     STARTUPINFOW si = {};
     si.cb = sizeof(si);
     PROCESS_INFORMATION pi;
-    if (CreateProcessW(a[0].c_str(), &a[1][0], nullptr, nullptr, FALSE, 0, nullptr, nullptr, &si, &pi)) {
+    if (CreateProcessW(w->exe.c_str(), &w->cmd[0], nullptr, nullptr, FALSE, 0, nullptr, nullptr, &si, &pi)) {
         CloseHandle(pi.hThread);
         CloseHandle(pi.hProcess);
+        delete w;
+        return 0;
     }
-    delete[] a;
+    DWORD e = GetLastError();
+    if (!PostMessageW(w->hwnd, WM_APP_NEWWIN, e ? e : ERROR_GEN_FAILURE, (LPARAM)w)) delete w; // l'avviso dal thread UI (onNewWindowFail)
     return 0;
+}
+
+// L'avviso di un processo nuovo che non parte, dal thread UI: thread non creato o CreateProcessW
+// fallito. Il perché di errWhy parla di un file: si nomina l'eseguibile
+static void newWindowFailed(const wchar_t* fail, const std::wstring& exe, DWORD e) {
+    std::wstring t = fail;
+    if (!exe.empty()) t += std::wstring(L", ") + leafOf(exe); // vuoto se exePath non l'ha trovato
+    notice(t + L": " + errWhy(e) + L" (codice " + std::to_wstring(e) + L")", false);
+}
+
+static void onNewWindowFail(DWORD e, NewWin* w) {
+    newWindowFailed(w->fail, w->exe, e);
+    delete w;
 }
 
 // Un processo nuovo, su un thread: crearlo (con l'antivirus che lo esamina) può costare decine di
 // ms. args dopo il percorso dell'eseguibile; exe vuoto: un'altra finestra di [z]f ("Nuova
 // finestra", un profilo in una finestra nuova), altrimenti quel programma (Esplora file per uno zip),
-// e fail il testo dell'avviso se il thread non parte (se non parte il processo, oggi niente avviso:
-// docs/da-sistemare.md)
+// e fail il testo dell'avviso se non parte il thread o il processo
 static void newWindowStart(const std::wstring& args, std::wstring exe = std::wstring(),
                            const wchar_t* fail = L"Impossibile aprire una nuova finestra") {
     if (exe.empty()) exe = exePath();
-    std::wstring* a = exe.empty() ? nullptr : new std::wstring[2]{ exe, L"\"" + exe + L"\" " + args };
-    HANDLE h = a ? CreateThread(nullptr, 0, newWindowThread, a, 0, nullptr) : nullptr;
+    NewWin* w = exe.empty() ? nullptr : new NewWin{ A.hwnd, exe, L"\"" + exe + L"\" " + args, fail };
+    HANDLE h = w ? CreateThread(nullptr, 0, newWindowThread, w, 0, nullptr) : nullptr;
     DWORD e = GetLastError();
     if (h) { CloseHandle(h); return; }
-    delete[] a;
-    notice(std::wstring(fail) + L" (codice " + std::to_wstring(e) + L")", false);
+    delete w;
+    newWindowFailed(fail, exe, e);
 }
 
 // Un comando, da una voce di menu o da un tasto di kShortcuts (onKey). Il contesto dice su cosa

@@ -39,7 +39,12 @@ meglio o in modo diverso) e **Correzioni** (errori sistemati). Una parte senza v
 - **Profili in una finestra nuova:** un profilo appena salvato o aggiornato, aperto subito "in una
   finestra nuova", si apre com'è stato salvato appena è scritto in `profili.txt`; prima la
   finestra nuova poteva trovare la versione di prima o dire "non trovato". Se il file non si
-  scrive, un avviso lo dice.
+  scrive, un avviso lo dice. Vale anche per due profili di fila: ognuno nella sua finestra.
+- **Nuova finestra che non parte:** se Windows non riesce ad avviarla ("Nuova finestra", un profilo
+  in una finestra nuova, Esplora file da uno zip), un avviso lo dice col codice; prima non
+  succedeva niente.
+- **Registro dei rallentamenti:** il menu della finestra aperto con Alt+Spazio non compare più come
+  "messaggio lento" lungo quanto resta aperto.
 - **File e cartelle trascinati sui preferiti:** se qualcosa non si aggiunge, l'avviso dice quale
   elemento e perché ("Impossibile aggiungere ai preferiti note.txt: percorso non trovato (codice 2)
   (e altri 2)"), anche quando gli altri si
