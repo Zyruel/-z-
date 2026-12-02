@@ -245,7 +245,9 @@ static void tipRow(const wchar_t* label, const std::wstring& value) { infoRow(T.
 // Unità ("C:\") o percorso di rete (dove porta) di una voce di Questo PC
 static const SideItem* driveInfo(const std::wstring& path) {
     for (const SideItem& d : A.drives)
-        if (d.place ? samePath(d.path, path) : path.size() >= 2 && path[1] == L':' && !_wcsnicmp(d.path.c_str(), path.c_str(), 2)) return &d;
+        // Un'unità solo dalla sua radice: un percorso di rete verso C:\…\cartella ha la stessa lettera
+        if (d.place ? samePath(d.path, path)
+                    : d.drive && path.size() >= 2 && path.size() <= 3 && path[1] == L':' && !_wcsnicmp(d.path.c_str(), path.c_str(), 2)) return &d;
     return nullptr;
 }
 

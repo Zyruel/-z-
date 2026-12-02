@@ -45,7 +45,8 @@ static void crumbsBuild() {
         d.path = p.substr(0, 2) + L"\\";
         d.name = d.path;
         const SideItem* di = nullptr;
-        for (const SideItem& s : A.drives) if (!_wcsnicmp(s.path.c_str(), d.path.c_str(), 2)) di = &s;
+        // Solo le unità: un percorso di rete verso una cartella su C: ha la stessa lettera, non il nome dell'unità
+        for (const SideItem& s : A.drives) if (s.drive && !_wcsnicmp(s.path.c_str(), d.path.c_str(), 2)) di = &s;
         d.label = di ? di->label : p.substr(0, 2);
         CB.segs.push_back(d);
         start = 3;

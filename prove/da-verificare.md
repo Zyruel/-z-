@@ -6,6 +6,26 @@ aperta, con tra parentesi la parte già provata. Le sezioni vanno dalla più nuo
 vecchia, senza numero: `## Titolo (z-f-dev, mese anno)`, e un rimando le cita per titolo. Le idee per dopo sono in `docs/idee.md`, le piccole cose da sistemare in
 `docs/da-sistemare.md`; le versioni vecchie sono in `build\` (`z-f-0.N.exe`).
 
+## Percorsi di rete verso una cartella, "Ricollega…" e preferiti-file (z-f-dev, dicembre 2026)
+
+Compilato senza avvisi con MSVC il 2/12. Non provato (sessione senza schermo):
+
+- [ ] Con `bash prove/rete-prova.sh crea` (finestre di z-f-dev chiuse; poi `togli`): in Questo PC
+      `zz-prova-locale` (verso una cartella su C:) e `zz-prova-unc` (la stessa da `\\localhost\C$`)
+      senza glifo "non raggiungibile", con lo spazio di C:; `zz-prova-spento` col glifo dopo circa
+      40 s, come prima. Nella lista di Questo PC `zz-prova-locale` si chiama così (non "Windows
+      (C:)"), e tooltip e anteprima sono i suoi; C: resta com'era.
+- [ ] Con gli stessi dati, una cartella qualunque su C: (per esempio `C:\Users`): il primo segmento
+      del percorso è il nome dell'unità ("Windows (C:)" o com'è in Questo PC), non `zz-prova-locale`.
+- [ ] Con una condivisione vera spenta e un preferito-file lì dentro: clic sul preferito, poi
+      "Ricollega…" sull'unità (o sul percorso di rete) mentre il clic aspetta, server riacceso: il
+      file si apre una volta, senza glifo (e la scheda va nell'unità o nel percorso di rete, se
+      intanto non ci si è spostati: è l'esito di "Ricollega…" su una cartella).
+- [ ] Come sopra con un preferito-file scritto con la lettera (`G:\doc.txt`) e "Ricollega…" su un
+      percorso di rete verso la stessa condivisione di G:: il file si apre una volta.
+- [ ] Stessa condivisione: "Ricollega…" sul preferito-file, e un clic sul preferito mentre
+      ricollega che apre il file prima che "Ricollega…" finisca: il file si apre una volta sola.
+
 ## Finestre nuove, profili in attesa, Alt+Spazio nel registro (z-f-dev, dicembre 2026)
 
 Compilato senza avvisi con MSVC il 2/12. Provato da Claude il 2/12 senza toccare mouse e

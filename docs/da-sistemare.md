@@ -22,14 +22,6 @@ quel codice, o tutti insieme in un momento tranquillo. Quando una voce è fatta 
   - Riaprendo la stessa cartella con una voce attesa (`onListing`, `keepAfter`; dubbio) la
     cartella si rilegge una seconda volta per applicarla. Proposta: applicare la voce attesa alla
     lettura appena arrivata, col blocco di `listReload` in una funzione.
-  - "Ricollega…" sulla voce dell'unità o della condivisione (non sul preferito-file) non segna le
-    aperture di preferiti-file in attesa lì dentro (`sidebar.cpp`, `onNetDone`; probabile): se il
-    loro controllo torna con un errore di rete il glifo torna e il file non si apre. Proposta:
-    segnare `reconnected` su tutte le `g_favPending` vive dentro la condivisione ricollegata.
-  - Un clic sul preferito-file durante "Ricollega…" che apre il file prima dell'esito di
-    "Ricollega…" (`onNetDone`, `favOpenLive` ignora le aperture finite; dubbio, c'era già): il
-    file si apre due volte. Proposta: `FavPending` ricorda se l'esito è riuscito, e `onNetDone`
-    non riapre.
 
 - [ ] **Domanda per Zyruel: il nome dato a mano a un preferito-cartella si perde** (`sidebar.cpp`,
   `sideThread` e `sideSlowThread`; trovato il 2/12 con `prove\preferiti-formato.sh`). ARCHITETTURA
@@ -67,18 +59,6 @@ quel codice, o tutti insieme in un momento tranquillo. Quando una voce è fatta 
   righe di `z-f-log.txt` di quel momento; se si ripete scrivendo di nuovo il percorso intero
   (forse un collegamento DFS o l'enumerazione basata sull'accesso, non verificato). Da notare
   comunque: `ERROR_FILE_NOT_FOUND` vale "vuota" per ogni cartella, non solo per una radice.
-
-- [ ] **Percorsi di rete verso una sottocartella o un percorso con lettera** (`sidebar.cpp`,
-  `sideSlowThread`; `crumbs.cpp`, `crumbsBuild`; visti il 30/11 nelle prove del prompt 009 con un
-  percorso di rete di prova verso una cartella su C:, c'erano già). `volumeRead` chiede
-  `GetVolumeInformationW` sul percorso intero, che vuole la radice del volume: su `C:\…\cartella`
-  dà 144 (`ERROR_DIR_NOT_ROOT`, provato) e la voce ha il glifo "non raggiungibile (codice 144)"
-  anche se si apre; su `\\server\condivisione\cartella` è da verificare (la documentazione
-  Microsoft chiede la radice, non provato su una condivisione vera). E il primo segmento del
-  percorso di ogni cartella su C: prende il nome di quel percorso di rete ("Questo PC › zz-prova ›
-  Users"): `crumbsBuild` prende l'ultima voce di `A.drives` con la stessa lettera, senza guardare
-  se è un'unità. Proposta: lo spazio dalla radice (`volumeOf(path)` più la barra) e in
-  `crumbsBuild` solo le voci `drive`.
 
 - [ ] **Il glifo di un preferito scivola via da sotto il mouse** (DESIGN §7, scelta di Zyruel: il
   cestino entra e spinge il glifo a sinistra). Arrivando sul glifo dalla lista, in circa 100 ms il

@@ -45,6 +45,14 @@ meglio o in modo diverso) e **Correzioni** (errori sistemati). Una parte senza v
   succedeva niente.
 - **Registro dei rallentamenti:** il menu della finestra aperto con Alt+Spazio non compare più come
   "messaggio lento" lungo quanto resta aperto.
+- **Percorsi di rete verso una cartella su un'unità con lettera** (`C:\…`): non hanno più il glifo
+  "non raggiungibile (codice 144)" quando si aprono; in Questo PC hanno il loro nome, il loro
+  tooltip e la loro anteprima, non quelli di C:; e non danno più il loro nome al primo segmento
+  del percorso delle cartelle su C: (prima: "Questo PC › nome del percorso › Users").
+- **"Ricollega…" e preferiti-file:** con "Ricollega…" su un'unità o un percorso di rete, un file
+  della stessa condivisione cliccato e ancora in attesa della rete si apre quando torna, invece di
+  rimettere il glifo; e un file cliccato durante "Ricollega…" sul suo preferito si apre una volta
+  sola anche se si apre prima che "Ricollega…" finisca (prima due).
 - **File e cartelle trascinati sui preferiti:** se qualcosa non si aggiunge, l'avviso dice quale
   elemento e perché ("Impossibile aggiungere ai preferiti note.txt: percorso non trovato (codice 2)
   (e altri 2)"), anche quando gli altri si

@@ -313,7 +313,12 @@ static DWORD WINAPI sideSlowThread(void* p) {
             std::wstring name = it.offErr || it.file ? L"" : favShellName(it.path);
             if (!name.empty()) it.label = name;
         } else if (it.place) {
-            volumeRead(it, it.path.back() == L'\\' ? it.path : it.path + L'\\'); // GetDiskFreeSpaceExW vuole la barra finale
+            // Il percorso intero, con la barra finale (GetDiskFreeSpaceExW la vuole): su una
+            // condivisione dice la cartella stessa (un collegamento DFS, un accesso negato lì). Su
+            // C:\…\cartella GetVolumeInformationW vuole la radice e dà 144 (ERROR_DIR_NOT_ROOT, il
+            // glifo su un percorso che si apre): allora la radice del volume
+            volumeRead(it, it.path.back() == L'\\' ? it.path : it.path + L'\\');
+            if (it.offErr == ERROR_DIR_NOT_ROOT) volumeRead(it, volumeOf(it.path) + L'\\');
         } else {
             std::wstring label = volumeRead(it, it.path);
             it.label = (label.empty() ? std::wstring(driveKind(it.driveType)) : label) + L" (" + it.path.substr(0, 2) + L")";
@@ -561,6 +566,11 @@ struct FavPending {
 };
 static std::vector<FavPending> g_favPending;
 static uint64_t g_favOpenGen = 0;
+// "Ricollega…" su un preferito-file in corso (sideReconnect → onNetDone): i file che intanto un clic
+// ha già aperto (esito senza errore, anche se la voce non è più in g_favPending). L'esito di
+// Ricollega non li riapre: sarebbe la seconda volta
+static bool g_favReconnectFile = false;
+static std::vector<std::wstring> g_favOpenedInReconnect;
 
 static DWORD WINAPI favOpenThread(void* p) {
     FavOpen* o = (FavOpen*)p;
@@ -668,6 +678,7 @@ static void onFavOpen(FavOpen* o) {
     }
     A.favOpenMs = o->ms;
     A.favOpenErr = o->err ? o->err : o->shellErr;
+    if (!o->err && g_favReconnectFile) g_favOpenedInReconnect.push_back(o->path);
     if (o->err) {
         listErrNotice(o->path, o->err, true); // il glifo della voce, se la rete non risponde; altrimenti l'avviso
     } else {
@@ -1299,6 +1310,8 @@ static void sideReconnect(const SideItem& it) {
     if (!h) { delete j; return; }
     CloseHandle(h);
     if (openFile) favOpenSupersede(it.path); // la riapre l'esito, se riesce
+    g_favReconnectFile = openFile;
+    g_favOpenedInReconnect.clear();
     g_netBusy = true;
     g_netReconnect = remote;
     g_netReconnectAt = nowMs();
@@ -1317,21 +1330,36 @@ static void onNetDone(NetJob* j) {
         // Almeno un giro d'anello; senza animazioni l'anello è fermo e nessun frame lo toglierebbe
         // allo scadere: l'esito si mostra subito (come l'icona dell'aggiornamento)
         g_netReconnectEnd = A.animations ? std::max(nowMs(), g_netReconnectAt + ui::SPIN_PERIOD) : 0;
+        bool openedByClick = false; // un clic sul file durante Ricollega l'ha già aperto
+        for (const std::wstring& p : g_favOpenedInReconnect) openedByClick = openedByClick || samePath(p, j->open);
+        g_favReconnectFile = false;
+        g_favOpenedInReconnect.clear();
         if (j->err == NO_ERROR) {
             // La condivisione risponde: via il glifo subito, non quando la cartella sarà letta
             sideNetResult(j->open, 0);
             sideLoad(); // spazio libero, e le altre voci sulla stessa condivisione
+            // Le aperture di preferiti-file in corso dentro la condivisione (anche da Ricollega
+            // sull'unità o sul percorso di rete, non sul file): il loro controllo può essere partito
+            // prima della connessione, e un errore di rete all'esito non vale (onFavOpen riprova).
+            // Dentro: la stessa regola dell'anello (sideReconnecting), che porta G:\… alla sua
+            // condivisione anche da un percorso di rete; o lo stesso volume, se il preferito non c'è più
+            for (FavPending& f : g_favPending) {
+                if (!favPendingLive(f)) continue;
+                std::wstring r, l;
+                int fi = favIndex(f.path);
+                if ((fi >= 0 && sideNetTarget(A.favs[fi], r, l) && samePath(r, j->remote)) ||
+                    sameShare(f.path, j->remote) || (!d.empty() && sameShare(f.path, d)))
+                    f.reconnected = true;
+            }
             // Una cartella si apre solo se la scheda è ancora dov'era al clic: l'esito di un lavoro
             // non porta via da dove si è andati nel frattempo (DESIGN §7, "Avvisi"). Altrimenti lo si dice
             if (j->openFile) {
                 // Un file si apre anche se intanto si è andati altrove: un'app non porta via dalla
                 // cartella, e il clic di prima sulla voce, superato da Ricollega, non lo apre più.
-                // Un clic sulla voce durante la ricollegatura ha già un'apertura in corso, partita
-                // dopo il clic su Ricollega: apre lei, e una seconda aprirebbe il file due volte
-                // (segnata: se il suo controllo, partito prima della connessione, torna con un errore
-                // di rete, riprova invece di dirlo)
-                if (!favOpenLive(j->open)) favOpenStart(j->open, true);
-                else for (FavPending& f : g_favPending) if (favPendingLive(f) && samePath(f.path, j->open)) f.reconnected = true;
+                // Un clic sulla voce durante la ricollegatura ha un'apertura partita dopo il clic su
+                // Ricollega: in corso apre lei (segnata qui sopra), finita l'ha già aperto; una
+                // seconda aprirebbe il file due volte
+                if (!favOpenLive(j->open) && !openedByClick) favOpenStart(j->open, true);
             } else if (stillAt(j->tab, j->from)) navigate(j->open, 1, L"");
             else notice(d.empty() ? L"Condivisione " + j->remote + L" ricollegata" : L"Unità " + d + L" ricollegata", true);
         } else if (j->err != ERROR_CANCELLED) { // annullata nella finestra di Windows: niente da dire

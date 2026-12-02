@@ -1267,7 +1267,11 @@ tolto 2.842 voci su 10.266 in 0,6 ms, con il lock tenuto al massimo 0,17 ms per 
     vuota. I nomi dei preferiti cambiati si salvano una volta, a fine giro.
 - **Voci non raggiungibili** (`SideItem::offErr`, `sideOff`, `sideNetResult`): l'errore di
   Windows dell'ultima lettura di una voce di rete. Lo scrivono `volumeRead` (una radice di rete che
-  non si legge, per qualunque motivo) e, per i preferiti di rete, `sideSlowThread` con un
+  non si legge, per qualunque motivo; per un percorso di rete il percorso intero, che su una
+  condivisione dice la cartella stessa (un collegamento DFS, un accesso negato lì), e la radice del
+  volume (`volumeOf`) solo se Windows risponde 144, `ERROR_DIR_NOT_ROOT`: provato il 2/12,
+  `C:\Users\` lo dà, e la voce aveva il glifo su un percorso che si apre; `\\localhost\C$\Users\`
+  invece riesce) e, per i preferiti di rete, `sideSlowThread` con un
   `GetFileAttributesW` prima del nome dalla shell, solo per gli errori di `netBlocked` (rete che
   non risponde, credenziali rifiutate): una cartella sparita o un accesso negato non dicono niente
   della condivisione. Un preferito su un'unità trovata non raggiungibile nello stesso giro non
@@ -1380,7 +1384,12 @@ tolto 2.842 voci su 10.266 in 0,6 ms, con il lock tenuto al massimo 0,17 ms per 
   di prima diventa superata già al clic su "Ricollega…" (`favOpenSupersede`: la rete torna proprio
   con la ricollegatura, e l'attesa vecchia finirebbe prima che parta la nuova; `FavOpen::stale`,
   condiviso con la sua voce di `g_favPending`). Un clic sulla voce durante la ricollegatura apre
-  lui, e l'esito di "Ricollega…" non riapre (`favOpenLive`), ma la segna (`FavPending::reconnected`):
+  lui, e l'esito di "Ricollega…" non riapre: se è ancora in corso (`favOpenLive`), e se ha già
+  finito senza errore (`g_favOpenedInReconnect`, i file aperti da un clic tra `sideReconnect` e
+  `onNetDone`; prima vedeva solo quelle in corso, e il file si apriva due volte). Ogni apertura in
+  corso dentro la condivisione ricollegata (da "Ricollega…" sul file, sull'unità o sul percorso di
+  rete; dentro con la regola dell'anello, `sideNetTarget` del preferito, che porta `G:\…` alla sua
+  condivisione, o con `sameShare` se il preferito non c'è più) è segnata (`FavPending::reconnected`):
   il suo `GetFileAttributes` può essere partito prima della connessione, e se torna con un errore di
   rete (`netDown`) `onFavOpen` riprova con `favOpenStart(path, true)` invece di dirlo (un tentativo
   solo: quello nuovo non è segnato). Il file si apre anche se intanto la
@@ -1477,6 +1486,10 @@ tolto 2.842 voci su 10.266 in 0,6 ms, con il lock tenuto al massimo 0,17 ms per 
 ## Percorso a segmenti e "Vai a"
 
 **Come funziona: percorso** (`crumbs.cpp`; comportamento in `DESIGN.md`, "Barra del percorso").
+Il segmento dell'unità prende il nome dalla voce dell'unità in `A.drives` (`crumbsBuild`, solo le
+voci `drive`: un percorso di rete verso una cartella su C: ha la stessa lettera, e dava il suo nome
+al primo segmento di ogni cartella su C:). Lo stesso per le voci di Questo PC (`driveInfo`, nome,
+tooltip e anteprima): un'unità solo dalla sua radice, un percorso di rete dal suo percorso.
 Un clic su un segmento ci va con selezionata la cartella da cui si arriva. Le sottocartelle del
 menu "›" le legge `readSubfolders` su un thread, ordinate come la lista; se
 la lettura supera `LOADING_AFTER` (150 ms) il menu si apre subito con "caricamento…". I menu lunghi
