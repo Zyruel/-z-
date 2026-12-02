@@ -160,10 +160,11 @@ quel codice, o tutti insieme in un momento tranquillo. Quando una voce è fatta 
 
 - [ ] **Allargando Tipo o Data cede Nome, non Destinazione** (`app.cpp`, `layoutItems`, e
   `listmouse.cpp`, `colSetWidth`; visto l'1/12, da decidere): il commit a6150e0 dice "allargando
-  Data o Dimensione, lo spazio lo cede Destinazione" e `prove\da-verificare.md` chiede "Nome non si
-  muove", ma a finestra larga cede Nome (prende quello che avanza) e Destinazione resta com'è;
-  Destinazione cede solo quando Nome è al minimo. Da decidere con Zyruel quale dei due vuole, poi
-  correggere il codice o la prova.
+  Data o Dimensione, lo spazio lo cede Destinazione" e una prova di `prove\da-verificare.md`
+  chiedeva "Nome non si muove" (tolta il 2/12 in 3dc5b24, si riscrive dopo la scelta), ma a
+  finestra larga cede Nome (prende quello che avanza) e Destinazione resta com'è; Destinazione
+  cede solo quando Nome è al minimo. Da decidere con Zyruel quale dei due vuole, poi correggere il
+  codice o riscrivere la prova.
 
 - [ ] **Tooltip delle voci sotto il pannello F12** (`tooltip.cpp`, `tipTarget`; visto a schermo
   l'1/12 sera, dubbio): col pannello F12 aperto, il mouse sopra il pannello mostra il tooltip
