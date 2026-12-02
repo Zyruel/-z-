@@ -28,6 +28,7 @@ struct DragState {
     std::vector<std::wstring> src; // percorsi trascinati (CF_HDROP), se ci sono
     // Calcolati una volta, non a ogni DragOver (con 20.300 voci il ciclo costava 2,5 ms a movimento)
     std::wstring srcParent;     // la cartella che contiene tutti i src ("" se sono in cartelle diverse)
+    bool srcZipTemp = false;    // tutti i src sono copie estratte da uno zip (zipTempRoot): non vanno tra i preferiti
     std::wstring selfFor;       // destinazione per cui vale selfHit
     bool selfHit = false;       // la destinazione è uno dei src o è dentro uno di loro
     POINT pt = {};              // coordinate client
@@ -70,6 +71,11 @@ static void dataRead(IDataObject* o) {
     DD.srcParent = DD.src.empty() ? L"" : parentPath(DD.src[0]);
     for (const std::wstring& s : DD.src)
         if (!samePath(parentPath(s), DD.srcParent)) { DD.srcParent.clear(); break; }
+    // Solo testo (GetTempPathW legge l'ambiente): una volta per trascinamento, non a ogni movimento
+    std::wstring tmp = zipTempRoot();
+    DD.srcZipTemp = !tmp.empty() && !DD.src.empty();
+    for (const std::wstring& s : DD.src)
+        if (!insidePath(s, tmp)) { DD.srcZipTemp = false; break; }
     DD.selfFor.clear();
     DD.selfHit = false;
     // Elementi senza percorso (telefoni, archivi, allegati): li riceve la shell, che sa estrarli
@@ -145,7 +151,7 @@ static void dropTargetAt(int x, int y) {
             float f = (y - fy - i * h) / h;
             if (f < ui::DRAG_GAP) { DD.kind = DT_FAVGAP; DD.favAt = i; }
             else if (f >= 1 - ui::DRAG_GAP) { DD.kind = DT_FAVGAP; DD.favAt = i + 1; }
-            else set(DT_SIDE, i, A.favs[i].path);
+            else if (!A.favs[i].file) set(DT_SIDE, i, A.favs[i].path); // un file (anche uno zip, in sola lettura) non riceve niente
         } else {
             int si = sideHit(x, y);
             if (si >= nf) if (const SideItem* it = sideItem(si)) if (!it->path.empty()) set(DT_SIDE, si, it->path); // non su "Questo PC"
@@ -180,7 +186,7 @@ static DWORD dropEffectFor() {
     if (!DD.hasData || DD.kind == DT_NONE) return DROPEFFECT_NONE;
     DWORD a = DD.allowed;
     if (DD.kind == DT_FAVGAP) { // servono percorsi veri; alla sorgente si dice "collegato" o "copiato"
-        if (DD.src.empty()) return DROPEFFECT_NONE;
+        if (DD.src.empty() || DD.srcZipTemp) return DROPEFFECT_NONE; // da uno zip: copie che si cancellano
         return (a & DROPEFFECT_LINK) ? DROPEFFECT_LINK : (a & DROPEFFECT_COPY) ? DROPEFFECT_COPY : DROPEFFECT_NONE;
     }
     if (!samePath(DD.selfFor, DD.path) || DD.selfFor.empty()) { // destinazione nuova: un giro solo
@@ -261,28 +267,38 @@ static void dropEnd() {
 }
 
 // --- rilascio ---------------------------------------------------------------------------
-// Preferiti: solo le cartelle, e per saperlo serve il disco, quindi su un thread
-struct FavDrop { HWND hwnd; std::vector<std::wstring> paths; int at; };
+// Preferiti: cartelle e file che ci sono sul disco (non quelli estratti da uno zip per il
+// trascinamento); per sapere quali sono e se sono file serve il disco, quindi su un thread
+struct FavDrop { HWND hwnd; std::vector<std::wstring> paths; int at; std::vector<char> file; };
 
 static DWORD WINAPI favDropThread(void* p) {
     FavDrop* f = (FavDrop*)p;
-    std::vector<std::wstring> dirs;
-    for (const std::wstring& s : f->paths) {
+    std::vector<std::wstring> ok;
+    std::wstring tmp = zipTempRoot(); // trascinati da uno zip: copie temporanee, che si cancellano
+    for (std::wstring& s : f->paths) {
+        if (!tmp.empty() && insidePath(s, tmp)) continue;
         DWORD a = GetFileAttributesW(longPath(s).c_str());
-        if (a != INVALID_FILE_ATTRIBUTES && (a & FILE_ATTRIBUTE_DIRECTORY)) dirs.push_back(s);
+        if (a == INVALID_FILE_ATTRIBUTES) continue;
+        f->file.push_back(!(a & FILE_ATTRIBUTE_DIRECTORY));
+        ok.push_back(std::move(s));
     }
-    f->paths.swap(dirs);
+    f->paths.swap(ok);
     if (!PostMessageW(f->hwnd, WM_APP_FAVDROP, 0, (LPARAM)f)) delete f;
     return 0;
 }
 
 static void onFavDrop(FavDrop* f) {
     int at = f->at;
-    for (const std::wstring& p : f->paths) favPut(p, at++);
-    if (!f->paths.empty()) favSave();
-    if (f->paths.empty()) notice(L"Nei preferiti vanno solo le cartelle", false);
-    else if (f->paths.size() == 1) notice(L"Aggiunta ai preferiti", true);
-    else notice(std::to_wstring(f->paths.size()) + L" cartelle aggiunte ai preferiti", true);
+    size_t n = f->paths.size(), files = 0;
+    for (size_t i = 0; i < n; i++) {
+        favPut(f->paths[i], at++, f->file[i] != 0);
+        files += f->file[i] != 0;
+    }
+    if (n) favSave();
+    // L'avviso concorda con ciò che si è aggiunto: cartelle, file, o tutti e due ("elementi")
+    if (!n) notice(L"Niente da aggiungere ai preferiti: i file non si trovano sul disco", false);
+    else if (n == 1) notice(files ? L"Aggiunto ai preferiti" : L"Aggiunta ai preferiti", true);
+    else notice(std::to_wstring(n) + (files == n ? L" file aggiunti" : files ? L" elementi aggiunti" : L" cartelle aggiunte") + L" ai preferiti", true);
     delete f;
 }
 

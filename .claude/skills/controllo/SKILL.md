@@ -27,22 +27,35 @@ lì, e se i due documenti sono cambiati valgono loro (e la lista va aggiornata).
   col codice (sezione 3, *documenti*).
 - **`tutto`**: tutto `src/`, `shader.hlsl` e i documenti, con quattro subagenti (sezione 2).
 
-Con pochi file (fino a 3–4 moduli) il controllo lo fa la sessione stessa; con di più si dividono
-i file in fette come per `tutto`.
+**Il controllo lo fa sempre un subagente in sola lettura, mai la sessione che ha scritto il
+codice**, anche con un file solo: con pochi file (fino a 3–4 moduli) un subagente, con di più le
+fette come per `tutto` (sezione 2, stesso brief, con la fetta sostituita dai file e dal diff da
+guardare). La sessione poi verifica le segnalazioni (sezione 4) e scrive il resoconto. Nella
+1.0.0-beta.10 i 14 controlli fatti dalle sessioni stesse, con il contesto di chi aveva scritto il
+codice (220–407k token), hanno riferito da 0 a 3 punti; il controllo del rilascio, con subagenti a
+contesto nuovo sullo stesso codice, 56, e sono servite 4 sessioni di correzione. In più così
+`DESIGN.md` intero e il diff non entrano nel contesto della sessione.
+
+In una sessione di lavoro l'ambito di `cambiati` è il codice che va nel commit (`git diff HEAD`
+più i file nuovi), non tutto il diff da `origin/main`: il resto ha avuto il suo controllo.
 
 **Quando:** sul codice che va nel commit, cioè dopo l'ultima modifica. Se dopo il controllo si
 cambia ancora codice (una richiesta in più di Zyruel, una correzione), prima del commit si
 ricontrollano i file toccati dopo, con la sezione "Interazione" sulle cose nuove. Nella
 1.0.0-beta.7 il controllo delle due sessioni è venuto prima delle ultime richieste (filtro
 dell'anteprima, menu ˅), e due dei problemi trovati dal rilascio erano proprio lì.
+Il ricontrollo dopo le correzioni si fa sulle sole parti cambiate, nominate nel brief (le funzioni
+e cosa fanno ora): nel prompt 011 tre controlli sull'intero diff sono costati 220–240k token
+ciascuno, quello sulle sole righe nuove 109k.
 
 ## 2. Con `tutto`: quattro subagenti in parallelo
 
 Fette (ogni nome è `src/<nome>.cpp`, salvo dove c'è l'estensione):
 
 - **A**: `main`, `app`, `app.h`, `base.h`, `theme.h`, `gfx`, `render`, `text`, `chrome`,
-  `hybrid`, `shader.hlsl`, `settings`, `integration`;
-- **B**: `input`, `listmouse`, `menu`, `options`, `goto`, `tooltip`, `sidebar`, `crumbs`, `tabs`;
+  `hybrid`, `shader.hlsl`, `settings`, `integration`, `columns`;
+- **B**: `input`, `listmouse`, `menu`, `options`, `goto`, `tooltip`, `sidebar`, `crumbs`, `tabs`,
+  `profiles`;
 - **C**: `listing`, `watch`, `icons`, `thumbs`, `preview`, `dirsize`, `links`, `lnk`;
 - **D**: `fileops`, `shell`, `drag`, `zip`, `zipout`, `filedlg`, `update`, più la coerenza dei
   documenti (sezione 3, *documenti*).
@@ -219,10 +232,11 @@ provare solo a mano va anche in `prove\da-verificare.md`.
   `pvImage`/`pvText`/`pvBigIcon`, `itemRect`/`itemBg`/`itemAt`/`gridParts`,
   `TextField`/`drawField`, `slowPath`/`onlineOnly`/`driveKind`/`uncShareRoot`,
   `clipSetFiles`/`hdropPaths`, `clipSetText`/`clipAskText`, `zipSplit`/`zipInside`/`zipReadMem`/`zipJobStart`,
-  `linkRead`/`linkOf`/`linkReveal`, `netPlacesRead`, `parentOf`, `notice`, `drawSpinner`,
+  `linkRead`/`linkOf`/`linkReveal`, `netPlacesRead`, `parentOf`, `notice`, `shellOpenStart`, `drawSpinner`,
   `drawBarBand`/`drawBarCounts`/`drawBarView`/`drawBarFilter` (barre in fondo, lista e anteprima),
   `drawListItems`/`layoutItems` con `ListPane` e `PaneScope` (lista e anteprima di una cartella),
-  `tabsSerialize`/`tabsRestore`, `updCheck`/`updAction`/`drawUpdateIcon`/`updRestartAll`/
+  `remapByName`, le colonne e i gruppi (`columns.cpp`: `colBucket`, `ColFilter`, `groupsBuild`),
+  `MenuItem::keep`, `hereNow`/`stillAt`, `tabsSerialize`/`tabsRestore`, `updCheck`/`updAction`/`drawUpdateIcon`/`updRestartAll`/
   `restartLaunch`, la cornice (`chrome.cpp`). Anche due funzioni nostre quasi uguali in moduli
   diversi.
 - **Operazioni sui file** (copia, sposta, Cestino) fuori da `foRun` e senza `undoPush`; rinomina

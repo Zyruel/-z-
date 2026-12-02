@@ -1,6 +1,6 @@
 // [z]f — cornice della finestra disegnata da [z]f: le schede stanno nella barra del titolo.
 //
-//   [⚙] [scheda][scheda][+]   ·····trascina·····   [–][□][×]
+//   [⚙] [▤ profilo ˅] [scheda][scheda][+]   ·····trascina·····   [–][□][×]
 //   [▯][←][→][↑]  Questo PC › Disco locale (C:) › Users        [☆][˅][◨]
 //
 // La barra del titolo è della finestra (schede, opzioni, pulsanti di sistema); la riga del percorso
@@ -17,7 +17,8 @@
 // La vista (Dettagli, Elenco, Icone) non è qui: sta nella barra di stato, accanto ai contatori
 enum ChromeId { CH_NONE = -1, CH_OPTIONS = 1, CH_MIN, CH_MAX, CH_CLOSE, // barra del titolo
                CH_SIDEBAR, CH_BACK, CH_FWD, CH_UP,                      // riga del percorso, a sinistra
-               CH_STAR, CH_PREVIEW_POS, CH_PREVIEW };                   // a destra: l'anteprima è l'ultimo
+               CH_STAR, CH_PREVIEW_POS, CH_PREVIEW,                     // a destra
+               CH_PROFILE };                                            // barra del titolo, dopo ⚙: i profili
 
 typedef int(WINAPI* PFN_GetSystemMetricsForDpi)(int, UINT);
 static PFN_GetSystemMetricsForDpi pGetSystemMetricsForDpi;
@@ -66,6 +67,7 @@ static bool chromeRect(int id, float& x, float& y, float& w, float& h) {
     float W = (float)G.w;
     switch (id) {
     case CH_OPTIONS: x = 0;                y = 0; w = A.btnW; h = A.tabH; return true;
+    case CH_PROFILE: x = A.btnW;           y = 0; w = A.profW; h = A.tabH; return true;
     case CH_MIN:     x = W - A.capW * 3;   y = 0; w = A.capW; h = A.tabH; return true;
     case CH_MAX:     x = W - A.capW * 2;   y = 0; w = A.capW; h = A.tabH; return true;
     case CH_CLOSE:   x = W - A.capW;       y = 0; w = A.capW; h = A.tabH; return true;
@@ -85,7 +87,7 @@ static bool chromeRect(int id, float& x, float& y, float& w, float& h) {
 }
 
 static int chromeHit(int px_, int py) {
-    for (int id = CH_OPTIONS; id <= CH_PREVIEW; id++) {
+    for (int id = CH_OPTIONS; id <= CH_PROFILE; id++) {
         float x, y, w, h;
         if (chromeRect(id, x, y, w, h) && px_ >= x && px_ < x + w && py >= y && py < y + h) return id;
     }
@@ -117,6 +119,7 @@ static void chromeExec(int id) {
     if (!chromeEnabled(id)) return;
     switch (id) {
     case CH_OPTIONS: optionsOpen(); break;
+    case CH_PROFILE: profMenuOpen(false); break;
     case CH_SIDEBAR: sidebarToggle(); break;
     case CH_MIN:     ShowWindow(A.hwnd, SW_MINIMIZE); break;
     case CH_MAX:     ShowWindow(A.hwnd, IsZoomed(A.hwnd) ? SW_RESTORE : SW_MAXIMIZE); break;
@@ -197,6 +200,7 @@ static bool chromeNcMouse(HWND hwnd, UINT msg, WPARAM wp) {
     int id = ncToChrome(wp);
     switch (msg) {
     case WM_NCMOUSEMOVE:
+        titleHoldCheck(); // dai pulsanti di sistema al bordo destro: nessuna uscita in mezzo
         chromeSetHover(id);
         if (!CH.ncTracking) {
             TRACKMOUSEEVENT t = { sizeof(t), TME_LEAVE | TME_NONCLIENT, hwnd, 0 };
@@ -206,6 +210,7 @@ static bool chromeNcMouse(HWND hwnd, UINT msg, WPARAM wp) {
         return false; // il resto (snap layout) lo fa Windows
     case WM_NCMOUSELEAVE:
         CH.ncTracking = false;
+        titleHoldCheck(); // dallo spazio vuoto o dai pulsanti di sistema verso fuori o verso la lista
         chromeSetHover(CH_NONE);
         CH.pressed = CH_NONE;
         return false;
@@ -269,9 +274,29 @@ static void drawChromeButton(int id, bool toolbar) {
     }
 }
 
+// Profili: [icona nome ˅], con il fondo dei pulsanti sotto il mouse e a tendina aperta (come ˅
+// accanto a ◨). Senza profilo in uso (o senza spazio per il nome), solo icona e ˅
+static void drawChromeProfile() {
+    float x, y, w, h;
+    chromeRect(CH_PROFILE, x, y, w, h);
+    float a = hoverAlpha(CH.fade, CH_PROFILE);
+    if (A.menu.open && A.menu.kind == MENU_PROFILE) a = 1;
+    if (a > 0) rrect(x + px(ui::GAP_XS), y + px(ui::GAP_XS), w - px(ui::GAP_XS) * 2, h - px(ui::GAP_XS) * 2, px(ui::R_S), fadeA(C_HOVER_STRONG, a));
+    float iw = (float)F.lineH, cx = x + px(ui::GAP_S);
+    drawUiIcon(cx, y, iw, h, IC_PROFILE, C_TEXT);
+    cx += iw;
+    if (A.profNameW > 0) { // la larghezza la decide titleLayout, con lo spazio della barra e le schede aperte
+        cx += px(ui::GAP_S);
+        drawText(cx, y + floorf((h - F.lineH) * 0.5f), A.profile.c_str(), (int)A.profile.size(), C_TEXT, cx + A.profNameW);
+        cx += A.profNameW;
+    }
+    drawUiIcon(cx + px(ui::GAP_XS), y, iw, h, IC_CHEVRON_DOWN, C_DIM);
+}
+
 static void drawChromeTitle(double dt) {
     hoverFadeUpdate(CH.fade, CH.hover, dt);
     drawChromeButton(CH_OPTIONS, false);
+    drawChromeProfile();
     drawChromeButton(CH_MIN, false);
     drawChromeButton(CH_MAX, false);
     drawChromeButton(CH_CLOSE, false);

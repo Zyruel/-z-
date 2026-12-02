@@ -4,9 +4,61 @@ Cosa cambia in ogni versione, dalla più recente. Dalla 1.0 le versioni seguono 
 Versioning: `1.0.0-beta.N` sono le beta, `1.0.0-rc.N` le candidate al rilascio, `1.0.0` la prima
 stabile; poi `1.0.1` per le correzioni, `1.1.0` per le funzioni nuove. Fino alla 0.28 le versioni
 erano `0.N`. Ogni rilascio, dalla 1.0.0-beta.2, ha un tag `v<versione>` e una
-[Release su GitHub](https://github.com/Zyruel/-z-f/releases) con l'exe. Le prove a mano di ogni
-versione sono nelle sezioni di `prove\da-verificare.md`; i dettagli tecnici in
+[Release su GitHub](https://github.com/Zyruel/-z-f/releases) con l'exe. Le prove a mano che
+restano sono in `prove\da-verificare.md`; i dettagli tecnici in
 [`ARCHITETTURA.md`](docs/ARCHITETTURA.md).
+
+## 1.0.0-beta.11 (dicembre 2026)
+
+- **Profili:** le schede di una finestra e la sua anteprima (aperta, a destra o in basso, con le
+  sue misure) si salvano con un nome e si riaprono con un clic. Il pulsante dopo ⚙ (o
+  Ctrl+Shift+P) apre la tendina: i profili, con la spunta su quello in uso, e "Crea profilo…",
+  che diventa una casella per il nome. Sulla voce sotto il mouse, salva aggiorna il profilo con le
+  schede di adesso ed elimina lo toglie (al secondo clic). Un profilo si apre al posto delle
+  schede della finestra o, con l'opzione "Un profilo si apre", in una finestra nuova. I profili
+  stanno in `profili.txt`, nella cartella delle impostazioni, e si possono modificare a mano; due
+  finestre che salvano profili non si cancellano a vicenda.
+  In una finestra stretta, o con molte schede, il nome sul pulsante si accorcia fino a sparire.
+- **Chiudere più schede di fila:** chiudendo una scheda col mouse sulla barra, le altre restano
+  larghe com'erano finché il mouse non esce dalla barra, così la × della scheda dopo arriva sotto
+  il mouse e si chiudono più schede senza spostarlo. Clic rapidi chiudono più schede ma non
+  l'ultima: la finestra si chiude solo con un clic non in fretta. Con un menu aperto, il clic
+  centrale chiude solo il menu (prima chiudeva anche la scheda sotto, o apriva in una nuova
+  scheda la cartella sotto).
+- **File tra i preferiti:** "Aggiungi ai preferiti" c'è anche nel menu di un file, e i file
+  trascinati sui preferiti si aggiungono come le cartelle. Il preferito ha l'icona del file; un
+  clic lo apre con la sua app, il clic centrale (o Ctrl+clic) apre in una nuova scheda la cartella
+  che lo contiene, con il file selezionato, e nel suo menu "Apri percorso file" fa lo stesso nella
+  scheda attuale. Si sposta e si toglie come una cartella. Uno zip si apre come una cartella, come
+  nella lista. I preferiti di prima restano com'erano. Un preferito-file che non c'è più lo dice un
+  avviso; uno su una rete spenta ha l'icona rossa come le cartelle. Un preferito nascosto (file o
+  cartella) ha l'icona attenuata, come nella lista. Se dopo il clic il file non si apre subito (una
+  rete appena caduta può tenerlo fermo 20–45 s), accanto alla voce gira l'anello finché si apre o
+  arriva l'icona rossa; un file che si apre subito non lo mostra.
+- **Copia nella stessa cartella:** copiando e incollando un file o una cartella dove già si trova
+  (o trascinandolo lì con Ctrl) non compare più la finestra di Windows "la cartella di
+  destinazione e quella di origine coincidono": la copia si chiama "relazione (2).docx", poi
+  "relazione (3).docx", e un nome che finisce già con " (2)" passa a " (3)", come in Windows. Il
+  cursore va sulla copia (se intanto non si è selezionato altro); se un filtro la nasconde lo dice
+  un avviso, anche quando intanto si è selezionato altro e il cursore resta dov'è. Ctrl+Z la
+  toglie. Da un'altra cartella su un nome che c'è già resta la domanda di Windows (sostituire,
+  saltare o tenerli tutti e due).
+- **Backspace non risale più alla cartella superiore:** toglie solo l'ultima lettera del filtro
+  per nome, e senza filtro non fa niente. Per la cartella superiore resta Alt+↑.
+- **Correzioni:**
+  - Shift, Ctrl e Alt premuti da soli non chiudono più il menu: tenendo Shift al clic su "Sposta
+    nel Cestino" il file va davvero nel Cestino, invece di chiudere il menu e cambiare la selezione;
+  - il tooltip sparisce quando un'altra app passa davanti (Alt+Tab), anche se il mouse resta sopra
+    [z]f (i tooltip compaiono solo a finestra attiva), e quando una ricarica porta
+    un'altra voce sotto il mouse fermo: prima restava col nome della voce di prima, o vuoto. Se
+    sotto il mouse resta la stessa voce, il tooltip resta e si aggiorna (un file che si scarica);
+  - una cartella che cambia mentre si tira il rettangolo di selezione (Download durante uno
+    scaricamento) non lo chiude più: il rettangolo continua, con la selezione di prima del clic, e
+    parte ancora dalla voce dove era partito anche se sopra arrivano o spariscono file;
+  - il pannello F12 resta sempre nella finestra: con molte righe, o in una finestra bassa, le righe
+    vanno in più colonne affiancate invece di uscire in alto;
+  - nell'anteprima di un JSON o di un XML, un nodo chiuso con una chiave lunga in un pannello
+    stretto taglia la chiave con "…", così "{ … N voci }" si vede e si clicca per riaprirlo.
 
 ## 1.0.0-beta.10 (novembre 2026)
 
@@ -436,15 +488,15 @@ Porta la destinazione dei collegamenti: nelle cartelle con dei .lnk una colonna
 "Destinazione" mostra in grigio dove porta ognuno, e un clic ci va con la voce selezionata ("Apri
 percorso file"), il clic centrale in una nuova scheda. Il formato lo legge un lettore nostro,
 senza la shell: sui 177 collegamenti del PC uguale a Windows e 9 volte più veloce di IShellLink
-(sezione 00000000000000000 di `prove\da-verificare.md`).
+(`docs/ARCHITETTURA.md`, "Collegamenti").
 
 ## 0.26
 
 Gli zip si aprono come cartelle dentro [z]f, con un
 lettore e un inflate nostri, senza la shell (70.000 voci in 17 ms; aprire, copiare, trascinare e
 anteprima estraggono su un thread), e Incolla funziona anche con file copiati da dentro uno zip in
-Esplora file, da un telefono o da un allegato (sezioni 0000000000000000 e 000000000000000 di
-`prove\da-verificare.md`).
+Esplora file, da un telefono o da un allegato (`docs/ARCHITETTURA.md`, "Zip" e "Appunti e
+rinomina").
 
 ## 0.25
 
@@ -452,7 +504,7 @@ Chiude il controllo del codice: Shift+Canc e Proprietà di molte voci passano da
 della shell (20.000 file: 1,6 s in meno di attesa dell'interfaccia, 8 s su una condivisione), i
 tasti che eseguono un comando vengono dalla tabella delle scorciatoie (con esattamente i
 modificatori scritti: Ctrl+Shift+W non chiude più la scheda), gli ultimi numeri sparsi sono in
-`theme.h` (sezione 00000000000000 di `prove\da-verificare.md`).
+`theme.h` (`docs/ARCHITETTURA.md`, "Menu e comandi della shell").
 
 ## 0.24
 

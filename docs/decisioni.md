@@ -27,4 +27,11 @@
 - **Scelta:** il lavoro pronto da lanciare è in `docs/prompt/`, un file per prompt, con la tabella e il modello in `docs/prompt/README.md`. Prende il posto di "Prossimi passi" in `CLAUDE.md`. Si parte con `/zw:next` e si chiude con `/zw:close`.
 - **Motivo (Zyruel):** così `/zw:next` e `/zw:close` lavorano anche in [z]f, e il progetto pilota le prova davvero.
 
+## D-004 · /zw:review al posto di /bilancio
+
+- **Data:** 2026-11-30 · **Stato:** Deciso
+- **Scelta:** la revisione del ciclo si fa con `/zw:review` del plugin. La skill `/bilancio` di [z]f (`.claude/skills/bilancio/`, con `raccogli.py`) esce dal repository; i bilanci fino alla 1.0.0-beta.7 restano in `build/bilanci/` come archivio. Sostituisce la parte di D-002 che teneva `/bilancio` "finché `/zw:review` non lo sostituisce su un ciclo vero": il ciclo vero è la 1.0.0-beta.10, rivista solo con `/zw:review`, i cui dati coprono quelli di `raccogli.py` (token, picco del contesto, costo, errori).
+- **Motivo:** proposto nella revisione della 1.0.0-beta.10 (le beta.8 e beta.9 sono rimaste senza revisione, con due strumenti per la stessa cosa); scelto da Zyruel per le prove del resoconto (`locale/reviews/1.0.0-beta.10.md`).
+- **Costo accettato:** i bilanci vecchi e le revisioni nuove stanno in due cartelle.
+
 Il 2026-11-30 i nomi delle skill e dei file del plugin in D-001, D-002 e D-003 sono stati portati a quelli di oggi (`/zw:review`, `.claude/review.json`, `locale/reviews/`, `/zw:next`, `/zw:close`; prima `/zw:bilancio`, `.claude/bilancio.json`, `locale/bilanci/`, `/zw:prossimo`, `/zw:chiudi-sessione`): una correzione dei nomi, scelta da Zyruel al posto di una decisione nuova, che non cambia le scelte.

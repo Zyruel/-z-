@@ -90,6 +90,7 @@ static void tabActivate(int i) {
     A.loading = false;
     A.refreshInFlight = false;
     A.refreshAgain = false; // riguardava la cartella della scheda precedente
+    selectAfterForget();    // anche la voce attesa alla rilettura: era nella cartella di prima
     A.pendingHistory = 0;
     TabState& shell = A.tabs[i];
     bool redo = shell.resort; // il flag non passa da tabSwap: resta nel guscio, si legge qui
@@ -123,20 +124,69 @@ static void tabNew(const std::wstring& path, bool activate, const std::wstring& 
     int at = (A.tabOpenAfter > A.tab && A.tabOpenAfter < (int)A.tabs.size() ? A.tabOpenAfter : A.tab) + 1;
     A.tabs.insert(A.tabs.begin() + at, std::move(t));
     A.tabOpenAfter = at;
+    titleHoldRelease(); // una scheda nuova chiude la serie di chiusure
+    titleLayout(); // una scheda in più: il nome del profilo può doversi accorciare
     if (activate) tabActivate(at);
     A.dirty = true;
+}
+
+static float tabWidth();
+static int tabHit(int x, int y, bool* closeHit, bool* plusHit);
+
+// La scheda (e la sua × o il +) sotto il punto: da WM_MOUSEMOVE, da WM_LBUTTONUP (il + spostato da un
+// clic) e da hoverFollowList a ogni frame, così con una scheda nuova, la fine della tenuta, il testo o
+// la scala la × evidenziata resta quella sotto il mouse fermo
+static bool tabHoverAt(int x, int y) {
+    bool closeHit, plusHit;
+    int t = tabHit(x, y, &closeHit, &plusHit);
+    if (t == A.tabHover && closeHit == A.tabCloseHover && plusHit == A.tabPlusHover) return false;
+    A.tabHover = t; A.tabCloseHover = closeHit; A.tabPlusHover = plusHit;
+    A.dirty = true;
+    return true;
+}
+
+// Chiusa una scheda col clic sulla ×, il tasto è ancora premuto e hoverFollowList aspetta: la
+// scheda arrivata sotto il mouse mostra subito la sua × da qui
+static void tabHoverAtCursor() {
+    POINT p;
+    if (!titleMouseOver() || !GetCursorPos(&p) || !ScreenToClient(A.hwnd, &p)) return;
+    tabHoverAt(p.x, p.y);
 }
 
 static void tabClose(int i) {
     if (i < 0 || i >= (int)A.tabs.size()) return;
     if (A.tabs.size() == 1) { PostMessageW(A.hwnd, WM_CLOSE, 0, 0); return; }
+    if (A.tabHoldW <= 0 && titleMouseOver()) { // la prossima × resta sotto il mouse (titleHoldCheck)
+        A.tabHoldW = tabWidth();
+        A.profHoldW = A.profNameW;
+    }
     if (i == A.tab) tabActivate(i + 1 < (int)A.tabs.size() ? i + 1 : i - 1);
     delete A.tabs[i].cur; // non è più la scheda attiva: il suo stato è nel guscio
     A.tabs.erase(A.tabs.begin() + i);
     if (A.tab > i) A.tab--;
     A.tabHover = -1;
+    A.tabCloseHover = A.tabPlusHover = false;
     A.tabOpenAfter = -1;
+    titleLayout(); // una scheda in meno: il nome del profilo torna a starci
+    if (A.tabHoldW > 0) tabHoverAtCursor(); // il mouse è fermo sulla barra
     A.dirty = true;
+}
+
+// Ogni pressione sulla barra delle schede (sinistra o centrale, anche doppia), prima di tutto il
+// resto: anche quella che chiude solo un menu o "Vai a" fa parte di una serie rapida (tabClickClose)
+static void tabBarPress(int y) {
+    if (y < 0 || y >= A.tabH) { A.tabClickAt = -1e18; return; } // un clic altrove interrompe la serie
+    A.tabClickPrev = A.tabClickAt;
+    A.tabClickAt = nowMs();
+}
+
+// Una scheda chiusa da un clic (× o clic centrale). L'ultima chiude la finestra solo con un clic non
+// in fretta: con clic rapidi Windows manda DOWN, DBLCLK, DOWN…, e il terzo arriverebbe come clic
+// singolo sull'ultima scheda (scelta di Zyruel dell'1/12/2026). Conta il clic prima sulla barra,
+// qualunque cosa abbia fatto, così una serie rapida non chiude mai la finestra
+static void tabClickClose(int i) {
+    if (A.tabs.size() == 1 && A.tabClickAt - A.tabClickPrev < GetDoubleClickTime()) return;
+    tabClose(i);
 }
 
 static bool samePath(const std::wstring& a, const std::wstring& b); // sidebar.cpp
@@ -199,7 +249,12 @@ static void openFromOutside(const std::wstring& path, const std::wstring& select
 // mai '|'. Si scrivono uscendo (WM_DESTROY, WM_ENDSESSION) e si leggono sul thread veloce dell'avvio.
 
 struct SavedTab { std::wstring path, select; };
-struct StartTabs { bool restart = false; std::vector<std::wstring> lines; }; // WM_APP_START
+struct StartTabs { // WM_APP_START
+    bool restart = false;
+    std::vector<std::wstring> lines;
+    std::wstring missing; // --profilo=<nome> di un profilo che in profili.txt non c'è…
+    bool missingUnread = false; // …o perché profili.txt non si è letto (profilesReadFile)
+};
 
 // Cartella e voce selezionata della scheda i, come le ritroverebbe chi la riapre
 static bool tabPlace(int i, std::wstring& path, std::wstring& select) {
@@ -237,11 +292,13 @@ static std::string tabsSerialize() {
     return d;
 }
 
-// Uscendo: le schede vanno nella coda dei salvataggi, che saveFlush scrive prima della fine del processo
+// Uscendo: le schede vanno nella coda dei salvataggi, che saveFlush scrive prima della fine del
+// processo. Con il profilo in uso ("profilo=<nome>", profiles.cpp), che torna con le schede
 static void tabsSaveOnExit() {
-    if (A.mainInstance && A.reopenTabs) saveDataAsync(L"schede.txt", tabsSerialize());
+    std::string pre = A.profile.empty() ? std::string() : "profilo=" + toUtf8(A.profile) + "\r\n";
+    if (A.mainInstance && A.reopenTabs) saveDataAsync(L"schede.txt", pre + tabsSerialize());
     if (A.restartOnExit)
-        saveDataAsync((L"riavvio-" + std::to_wstring(GetCurrentProcessId()) + L".txt").c_str(), tabsSerialize());
+        saveDataAsync((L"riavvio-" + std::to_wstring(GetCurrentProcessId()) + L".txt").c_str(), pre + tabsSerialize());
 }
 
 static bool tabsParse(const std::vector<std::wstring>& lines, std::vector<SavedTab>& tabs, int& active) {
@@ -292,14 +349,43 @@ static void tabsRestore(const std::vector<SavedTab>& saved, int active, bool rep
         A.tab += (int)add.size();
         A.tabOpenAfter = -1;
     }
+    titleHoldRelease();
+    titleLayout(); // altre schede: il nome del profilo può doversi accorciare
     A.dirty = true;
 }
 
-// Dal thread veloce dell'avvio: le schede da riaprire (anche nessuna)
+// Un profilo aperto nella finestra (profiles.cpp): le sue schede al posto di quelle aperte. Entrano
+// in attesa in fondo, la sua scheda attiva diventa quella della finestra (tabActivate la carica e
+// rimette la vecchia nel suo guscio), poi le vecchie si chiudono: sono tutte prima di lei, quindi
+// la scheda attiva non è mai la prima finché ne resta una
+static void tabsReplace(const std::vector<SavedTab>& saved, int active) {
+    int old = (int)A.tabs.size();
+    for (const SavedTab& s : saved) {
+        TabState t;
+        t.pending = true;
+        t.pendingPath = s.path;
+        t.pendingSelect = s.select;
+        A.tabs.push_back(std::move(t));
+    }
+    tabActivate(old + active);
+    while (old-- > 0) tabClose(0);
+    titleHoldRelease(); // schede di un profilo, non chiuse una a una: niente da tenere
+    titleLayout();
+}
+
+// Dal thread veloce dell'avvio: le schede da riaprire (anche nessuna), con il profilo in uso
 static void onStartTabs(StartTabs* s) {
     std::vector<SavedTab> saved;
     int active = 0;
     bool ok = tabsParse(s->lines, saved, active);
+    for (const std::wstring& l : s->lines) if (!l.compare(0, 8, L"profilo=")) { A.profile = l.substr(8); layout(); }
+    if (!s->missing.empty()) {
+        notice(s->missingUnread ? L"Impossibile aprire il profilo " + s->missing + L": profili.txt non si legge"
+                                : L"Profilo " + s->missing + L" non trovato", false);
+        // La prima cartella che arriva (la cartella utente, o una della riga di comando ancora in
+        // lettura) altrimenti lo cancellerebbe; se è già arrivata, resterebbe acceso per il cambio dopo
+        A.noticeKeep = !A.cur;
+    }
     delete s;
     if (A.startDeferred) {
         A.startDeferred = false;
@@ -313,13 +399,15 @@ static void onStartTabs(StartTabs* s) {
 // --- barra delle schede -------------------------------------------------------
 
 static float tabWidth() {
-    return floorf(std::max(px(ui::TAB_MIN), std::min(px(ui::TAB_MAX), A.tabStripW / (float)A.tabs.size())));
+    float n = (float)A.tabs.size();
+    if (A.tabHoldW > 0 && A.tabHoldW * n <= A.tabStripW) return A.tabHoldW; // chiusura col mouse qui: ferma
+    return floorf(std::max(px(ui::TAB_MIN), std::min(px(ui::TAB_MAX), A.tabStripW / n)));
 }
 
 // Indice della scheda sotto il punto, -1 se nessuna. closeHit: sopra la ×. plusHit: sopra il +.
 static int tabHit(int x, int y, bool* closeHit, bool* plusHit) {
     *closeHit = *plusHit = false;
-    if (A.tabH <= 0 || y >= A.tabH) return -1;
+    if (A.tabH <= 0 || y < 0 || y >= A.tabH) return -1; // y < 0: il mouse sopra la finestra
     float tw = tabWidth(), x0 = A.tabStripX;
     int n = (int)A.tabs.size();
     if (x >= x0 + n * tw && x < x0 + n * tw + A.rowH * ui::TAB_PLUS_W) { *plusHit = true; return -1; }

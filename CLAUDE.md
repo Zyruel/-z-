@@ -47,12 +47,12 @@ commit solo quando li chiede, la chiusura e la guardia (`docs/decisioni.md`, D-0
   `main` senza `/rilascio`, non la si apre e gli si ricorda `/rilascio`). `main` è protetto su
   GitHub e da `.githooks/pre-push` (attivo con `git config core.hooksPath .githooks`, una volta
   per copia del repository).
-- **Bilancio:** dopo un rilascio, `/bilancio` (skill in `.claude/skills/bilancio`, la lancia solo
-  Zyruel) valuta come si è lavorato nel ciclo: processo, decisioni, skill, script, permessi.
-  Prende i dati dalle trascrizioni delle sessioni e da git e scrive un resoconto privato in
-  `build\bilanci\`; si applicano solo le proposte che Zyruel sceglie. Resta finché `/zw:review`
-  del plugin, con i dati in `locale/reviews/` e la configurazione in `.claude/review.json`, non
-  lo sostituisce su un ciclo vero (D-002).
+- **Revisione del ciclo:** dopo un rilascio, `/zw:review` del plugin (la lancia solo Zyruel)
+  valuta come si è lavorato nel ciclo: processo, decisioni, skill, script, permessi. Prende i dati
+  dalle trascrizioni delle sessioni e da git e scrive un resoconto privato in `locale/reviews/`,
+  con la configurazione di [z]f in `.claude/review.json`; si applicano solo le proposte che Zyruel
+  sceglie. Ha preso il posto di `/bilancio` (D-004); i bilanci fino alla 1.0.0-beta.7 restano in
+  `build\bilanci\`.
 - **Repository pubblico:** nei file e nei messaggi di commit niente dati personali (l'autore è
   Zyruel, mai il nome di battesimo; niente riferimenti ad amici o altre persone; niente percorsi con
   il nome utente, nomi di server, condivisioni e cartelle di lavoro: negli esempi `\\server\…`,
@@ -122,6 +122,8 @@ Come si compila e si prova, passo per passo: `/prova` (skill in `.claude/skills/
     con `SideItem::place`;
     la cartella che contiene un percorso: `parentOf` (`app.cpp`);
   - `notice`;
+  - aprire un file con la sua app o un indirizzo con la shell: `shellOpenStart` (`shell.cpp`, su un
+    thread);
   - `drawSpinner` (`render.cpp`), l'anello di punti di un lavoro in corso (almeno un giro):
     l'unica animazione continua, solo dove l'utente guarda (DESIGN.md §5);
   - le barre in fondo, della lista e dell'anteprima: `drawBarBand`, `drawBarCounts`,
@@ -137,7 +139,8 @@ Come si compila e si prova, passo per passo: `/prova` (skill in `.claude/skills/
     linee attraverso i gruppi); `viewUsesDirTotals` se la vista dipende dai totali delle cartelle;
   - il menu con le voci a spunta che non lo chiudono: `MenuItem::keep`;
   - le voci di una lista, la principale e (nel suo `PaneScope`) l'anteprima di una cartella:
-    `drawListItems`, `layoutItems` (`ListPane`, `paneSwap` in `app.h`);
+    `drawListItems`, `layoutItems` (`ListPane`, `paneSwap` in `app.h`); la stessa cartella
+    riletta, selezione e voci ritrovate per nome: `remapByName` (`app.cpp`);
   - le schede da salvare o riaprire: `tabsSerialize`, `tabsRestore` (`tabs.cpp`);
   - l'esito di un lavoro che apre una cartella: `hereNow` alla partenza, `stillAt` all'esito
     (`tabs.cpp`; DESIGN §7, "Avvisi");
@@ -148,7 +151,7 @@ Come si compila e si prova, passo per passo: `/prova` (skill in `.claude/skills/
 - **Operazioni sui file** (`fileops.cpp`): copia, sposta, Cestino passano da `foRun`
   (`IFileOperation` con l'esito di ogni elemento) e si registrano con `undoPush`; rinomina e
   nuova cartella da `fsStart`. Un'operazione nuova sui file passa da lì, così si può annullare.
-- **File di [z]f** in `%APPDATA%\z-f` (`preferiti.txt`, `impostazioni.txt`, `recenti.txt`, `viste.txt`, `annulla.txt` e `schede.txt` solo con le loro opzioni, `riavvio-<pid>.txt` per un istante durante un aggiornamento),
+- **File di [z]f** in `%APPDATA%\z-f` (`preferiti.txt`, `impostazioni.txt`, `recenti.txt`, `viste.txt`, `profili.txt`, `annulla.txt` e `schede.txt` solo con le loro opzioni, `riavvio-<pid>.txt` per un istante durante un aggiornamento),
   letti all'avvio dal thread veloce della barra laterale e scritti solo con `saveDataAsync`, che
   usa un file temporaneo e poi lo rinomina.
 - **Scorciatoie:** la tabella `kShortcuts` in `options.cpp` è l'elenco di riferimento. Ogni tasto

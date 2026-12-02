@@ -125,6 +125,7 @@ static void layoutItems(bool noDate, const LayoutKeep& k) {
         A.cellH = A.rowH;
     }
     groupsPlace();
+    mqFollow(false); // un rettangolo in corso: il suo inizio resta sulla sua voce nella geometria nuova
     bool changed = A.perLine != k.perLine || lineLen() != k.line || viewLen() != k.view;
     if (k.cursor && changed && viewLen() > 0 && !cursorInView(A.scrollTarget, true)) ensureVisible();
 }
@@ -135,6 +136,57 @@ static void layoutItems(bool noDate, const LayoutKeep& k) {
 static void fltLayout() {
     A.fltX = A.listX + px(ui::GAP_S);
     A.fltWant = floorf(std::min(px(ui::FILTER_W), (A.listR - A.listX) * ui::FILTER_MAX));
+}
+
+// Barra del titolo: [⚙] [profili ˅] schede [+] · spazio per trascinare · [–][□][×]. Da layout, e
+// da sola quando cambia il numero di schede (tabs.cpp) o finisce la tenuta (titleHoldRelease): la
+// lista non va rifatta
+static void titleLayout() {
+    A.tabH = floorf(A.rowH * ui::TAB_BAR);
+    A.tabY = 0;
+    A.btnW = A.tabH;
+    A.capW = px(ui::CAPTION_W);
+    // Profili: icona, nome del profilo in uso (se c'è, fino a PROFILE_NAME_MAX), ˅ (chrome.cpp). Il
+    // nome prende solo lo spazio che resta dopo le schede aperte, ognuna larga TAB_MIN, "+",
+    // DRAG_MIN e i pulsanti di sistema: in una finestra stretta, o con molte schede, si accorcia, e
+    // se non ci sta resta solo icona e ˅ (il tooltip lo dice)
+    float profFixed = px(ui::GAP_S) * 2 + (float)F.lineH * 2 + px(ui::GAP_XS);
+    float tabsMin = px(ui::TAB_MIN) * (float)std::max<size_t>(1, A.tabs.size());
+    float nameRoom = G.w - A.capW * 3 - px(ui::DRAG_MIN) - A.btnW - profFixed - px(ui::GAP_S) * 2
+                   - A.rowH * ui::TAB_PLUS_W - tabsMin;
+    A.profNameW = A.profile.empty() ? 0
+                : floorf(std::min({ px(ui::PROFILE_NAME_MAX), nameRoom, (float)textWidth(A.profile.c_str(), (int)A.profile.size()) }));
+    if (std::min(px(ui::PROFILE_NAME_MAX), nameRoom) < (float)F.lineH) A.profNameW = 0; // lo spazio, non il nome: "Io" si vede
+    if (A.profHoldW >= 0) A.profNameW = std::min(A.profNameW, A.profHoldW); // schede chiuse col mouse qui: non cresce
+    A.profW = floorf(profFixed + (A.profNameW > 0 ? px(ui::GAP_S) + A.profNameW : 0));
+    A.tabStripX = A.btnW + A.profW + px(ui::GAP_S);
+    A.tabStripW = std::max(0.0f, G.w - A.capW * 3 - px(ui::DRAG_MIN) - A.tabStripX - A.rowH * ui::TAB_PLUS_W);
+}
+
+// Il mouse è sulla barra del titolo (schede, spazio vuoto, pulsanti): le schede chiuse da qui
+// tengono ferme le larghezze (tabClose). GetCursorPos: niente attese
+static bool titleMouseOver() {
+    POINT p;
+    if (!A.hwnd || !GetCursorPos(&p) || !ScreenToClient(A.hwnd, &p)) return false;
+    return p.x >= 0 && p.x < G.w && p.y >= 0 && p.y < (LONG)A.tabH;
+}
+
+// Finita la serie di chiusure: schede e nome del profilo tornano alle loro larghezze. Anche quando
+// cambia qualcosa che le larghezze tenute non sanno: una scheda nuova, un profilo aperto o salvato,
+// le misure della finestra, la scala, la dimensione del testo, un'altra app davanti
+static void titleHoldRelease() {
+    if (A.tabHoldW <= 0 && A.profHoldW < 0) return;
+    A.tabHoldW = 0;
+    A.profHoldW = -1;
+    titleLayout();
+    A.dirty = true;
+}
+
+// Il mouse ha lasciato la barra del titolo. Dai movimenti e dalle uscite del mouse, nell'area
+// client e fuori (input.cpp, chrome.cpp); senza tenuta esce subito
+static void titleHoldCheck() {
+    if (A.tabHoldW <= 0 && A.profHoldW < 0) return;
+    if (!titleMouseOver()) titleHoldRelease();
 }
 
 static void layout() {
@@ -151,15 +203,9 @@ static void layout() {
     // dei tempi (se scelta) e quella di stato, con il filtro: sono del corpo centrale.
     // Le schede sono sempre visibili: se comparissero alla seconda, il contenuto salterebbe in
     // basso proprio mentre si sta cliccando.
-    A.tabH = floorf(A.rowH * ui::TAB_BAR);
-    A.tabY = 0;
-    // Barra del titolo: [⚙] schede [+] · spazio per trascinare · [–][□][×]
-    A.btnW = A.tabH;
-    A.capW = px(ui::CAPTION_W);
+    titleLayout();
     A.navW = floorf(A.rowH * ui::NAV_W);
     A.navMenuW = floorf(A.rowH * ui::NAV_MENU_W);
-    A.tabStripX = A.btnW + px(ui::GAP_S);
-    A.tabStripW = std::max(0.0f, G.w - A.capW * 3 - px(ui::DRAG_MIN) - A.tabStripX - A.rowH * ui::TAB_PLUS_W);
     A.pathY = A.tabH;
     A.sideTop = A.pathY + A.topH;
     A.sideItemH = A.rowH;
@@ -542,24 +588,31 @@ static void selKeepVisible() {
     A.selFlags.swap(vis);
 }
 
+// Il filtro per nome e quelli delle colonne, preparati una volta: per tutta la vista (filterInto)
+// o per una voce sola (l'avviso di una copia nascosta, listReload). Falso se non c'è niente da filtrare
+struct FilterTest { std::wstring needle; ColMatch m; bool cols = false; };
+static bool filterTestInit(FilterTest& t, int skip, const ColCtx* ctx) {
+    t.cols = A.cur && colMatchInit(t.m, A.colFilter, A.cur, skip, ctx);
+    t.needle = A.filter;
+    if (!t.needle.empty()) CharLowerBuffW(&t.needle[0], (DWORD)t.needle.size());
+    return !t.needle.empty() || t.cols;
+}
+static bool filterTestPass(const FilterTest& t, const Entry& e) {
+    if (!t.needle.empty() && !wcsstr(A.cur->lowerName(e), t.needle.c_str())) return false;
+    return !t.cols || colMatches(t.m, e);
+}
+
 // Le voci dell'ordine corrente che passano il filtro per nome (sottostringa, maiuscole/minuscole
 // indifferenti) e quelli delle colonne (columns.cpp), tranne quello della colonna skip (-1: tutti):
 // la vista, e le voci da contare nel menu del filtro di una colonna. ctx: già preparato per tutte le
 // colonne filtrate (applyFilter), o nullptr
 static void filterInto(std::vector<uint32_t>& out, int skip, const ColCtx* ctx = nullptr) {
     out.clear();
-    ColMatch m;
-    bool cols = A.cur && colMatchInit(m, A.colFilter, A.cur, skip, ctx);
-    if (A.filter.empty() && !cols) { out = A.order; return; }
-    std::wstring needle = A.filter;
-    if (!needle.empty()) CharLowerBuffW(&needle[0], (DWORD)needle.size());
+    FilterTest t;
+    if (!filterTestInit(t, skip, ctx)) { out = A.order; return; }
     out.reserve(A.order.size());
-    for (uint32_t i : A.order) {
-        const Entry& e = A.cur->e[i];
-        if (!needle.empty() && !wcsstr(A.cur->lowerName(e), needle.c_str())) continue;
-        if (cols && !colMatches(m, e)) continue;
-        out.push_back(i);
-    }
+    for (uint32_t i : A.order)
+        if (filterTestPass(t, A.cur->e[i])) out.push_back(i);
 }
 
 // Filtro o gruppi per una data: alla prossima mezzanotte locale la vista si rifà (timer 19,
@@ -598,6 +651,7 @@ static void applyFilter() {
     A.counts.dirty = true; // un filtro diverso può dare lo stesso numero di voci, ma non le stesse
     dayTimerUpdate();
     dropRetarget(); // la vista è cambiata: un trascinamento fermo sopra non punta più all'indice di prima
+    mqFollow(true); // e l'inizio di un rettangolo in corso segue la sua voce, dove è andata
 }
 static bool filtering() { return !A.filter.empty() || A.colFilter.any(); }
 
@@ -724,7 +778,8 @@ static bool netDown(DWORD e) {
 // entrare. "Accesso negato" no: può riguardare una cartella sola.
 static bool netBlocked(DWORD e) { return netDown(e) || e == ERROR_LOGON_FAILURE; }
 
-static const wchar_t* errText(DWORD e) {
+// file: l'errore è di un file (un preferito-file), non di una cartella
+static const wchar_t* errText(DWORD e, bool file = false) {
     // 67 è anche una condivisione scritta male su un server acceso: il suo testo, ma resta in netDown
     // (la voce prende il glifo come per una condivisione sparita)
     if (e != ERROR_BAD_NETPATH && e != ERROR_BAD_NET_NAME && netDown(e)) return L"Rete non raggiungibile";
@@ -739,61 +794,82 @@ static const wchar_t* errText(DWORD e) {
     case ERROR_BAD_NET_NAME:     return L"Condivisione non trovata";
     case ERROR_INVALID_NAME:     return L"Nome non valido";
     case ERROR_BAD_FORMAT:       return L"Archivio zip non valido o non supportato";
-    default:                     return L"Impossibile aprire la cartella";
+    default:                     return file ? L"Impossibile aprire il file" : L"Impossibile aprire la cartella";
     }
 }
 
 // La cartella p non si legge (err). Un'unità o un percorso di rete scollegato lo dice la sua voce
 // nella barra laterale (glifo e tooltip): l'avviso serve solo se nessuna voce visibile lo mostra
-static void listErrNotice(const std::wstring& p, DWORD err) {
+// file: p è un file (un preferito-file che non si apre), per il testo
+static void listErrNotice(const std::wstring& p, DWORD err, bool file = false) {
     if (sideNetResult(p, err)) return;
     wchar_t buf[512];
-    _snwprintf(buf, 511, L"%s: %s (codice %lu)", errText(err), p.c_str(), (unsigned long)err);
+    _snwprintf(buf, 511, L"%s: %s (codice %lu)", errText(err, file), p.c_str(), (unsigned long)err);
     buf[511] = 0;
     A.noticeKeep = false; // questo errore sostituisce l'avviso che doveva restare
     notice(buf, false);
 }
 
 
+// Dal Listing vecchio (o) a quello nuovo (l) della stessa cartella riletta, per nome minuscolo
+// (buildLower): i flag di selezione, rifatti alla misura di l, e gli indici di voce in idx (ancora,
+// voce in rinomina, cursore, partenza del rettangolo), -1 se la voce non c'è più. true se c'era una
+// selezione. Un posto solo per listReload e mqReload (il rettangolo in corso)
+static bool remapByName(const Listing* o, const Listing* l, std::vector<uint8_t>& flags, std::initializer_list<int*> idx) {
+    std::unordered_set<std::wstring> names;
+    for (size_t i = 0; i < flags.size() && i < o->e.size(); i++)
+        if (flags[i]) names.insert(o->lowerName(o->e[i]));
+    std::vector<std::wstring> want;
+    want.reserve(idx.size());
+    bool anyIdx = false;
+    for (int* p : idx) {
+        bool in = *p >= 0 && *p < (int)o->e.size();
+        want.push_back(in ? o->lowerName(o->e[*p]) : L"");
+        anyIdx |= in;
+        *p = -1;
+    }
+    flags.assign(l->e.size(), 0);
+    if (names.empty() && !anyIdx) return false;
+    for (size_t i = 0; i < l->e.size(); i++) {
+        const wchar_t* n = l->lowerName(l->e[i]);
+        if (!names.empty() && names.count(n)) flags[i] = 1;
+        size_t k = 0;
+        for (int* p : idx) {
+            if (*p < 0 && !want[k].empty() && want[k] == n) *p = (int)i;
+            k++;
+        }
+    }
+    return !names.empty();
+}
+
 // La stessa cartella riletta (l) nella lista di App: la principale (applyRefresh) o, nel suo
 // PaneScope, l'anteprima (pvPaneSet). Restano filtro e scorrimento; selezione, cursore, ancora e voce
-// in rinomina si ritrovano per nome (minuscolo: buildLower). selectAfter: dopo una rinomina o una
-// nuova cartella, la voce su cui mettere il cursore (renameAfter: da rinominare); se la lettura non
-// la contiene ancora, resta per la prossima
-static void listReload(Listing* l, std::wstring& selectAfter, bool& renameAfter) {
-    std::unordered_map<std::wstring, bool> selNames;
-    std::wstring curName, anchorName, renameName;
+// in rinomina si ritrovano per nome (minuscolo: buildLower). selectAfter: dopo una rinomina, una
+// nuova cartella, Annulla o una copia "nome (2)", la voce su cui mettere il cursore (renameAfter: da
+// rinominare; noteIfHidden: l'avviso se c'è ma non si vede; quiet, con la nota: solo l'avviso, il
+// cursore resta dov'è); se la lettura non la contiene ancora, resta per la prossima
+static void listReload(Listing* l, std::wstring& selectAfter, bool& renameAfter, std::wstring& noteIfHidden, bool quiet) {
     int oldSel = A.sel;
-    bool hadSel = false;
-    if (const Listing* o = A.cur) {
-        if (A.sel >= 0 && A.sel < (int)A.view.size()) curName = o->lowerName(o->e[A.view[A.sel]]);
-        // La voce in rinomina per nome suo: il cursore può essersi spostato durante la rinomina
-        if (A.renaming && A.renameEntry >= 0 && A.renameEntry < (int)o->e.size()) renameName = o->lowerName(o->e[A.renameEntry]);
-        if (A.anchor >= 0 && A.anchor < (int)o->e.size()) anchorName = o->lowerName(o->e[A.anchor]);
-        for (size_t i = 0; i < A.selFlags.size() && i < o->e.size(); i++)
-            if (A.selFlags[i]) { selNames[o->lowerName(o->e[i])] = true; hadSel = true; }
-    }
-    delete A.cur;
+    Listing* old = A.cur; // vive fino a remapByName e mqReload
+    // Cursore (una posizione nella vista) e voce in rinomina come voci, da ritrovare per nome. La voce in
+    // rinomina è la sua: il cursore può essersi spostato durante la rinomina
+    int curEntry = old && A.sel >= 0 && A.sel < (int)A.view.size() ? (int)A.view[A.sel] : -1;
+    int renameEntry = old && A.renaming ? A.renameEntry : -1;
     A.cur = l;
     A.order.swap(l->order);
     std::vector<uint32_t>().swap(l->order);
     applyFilter();
+    bool hadSel = false;
+    if (old) {
+        hadSel = remapByName(old, l, A.selFlags, { &A.anchor, &renameEntry, &curEntry });
+        mqReload(old, l); // un rettangolo in corso: la sua selezione di prima del clic e il punto di partenza
+    } else {
+        selReset();
+    }
+    delete old;
 
-    A.selFlags.assign(l->e.size(), 0);
-    A.anchor = -1;
-    int renameEntry = -1;
-    if (hadSel || !anchorName.empty() || !renameName.empty())
-        for (size_t i = 0; i < l->e.size(); i++) {
-            const wchar_t* n = l->lowerName(l->e[i]);
-            if (hadSel && selNames.count(n)) A.selFlags[i] = 1;
-            if (A.anchor < 0 && anchorName == n) A.anchor = (int)i;
-            if (renameEntry < 0 && renameName == n) renameEntry = (int)i;
-        }
     selKeepVisible();
-    A.sel = -1;
-    if (!curName.empty())
-        for (int i = 0; i < (int)A.view.size(); i++)
-            if (curName == l->lowerName(l->e[A.view[i]])) { A.sel = i; break; }
+    A.sel = viewIndexOf(curEntry);
     if (A.sel < 0) A.sel = std::max(0, std::min(oldSel, (int)A.view.size() - 1)); // eliminata: resta lì
     // Sparita la selezione (eliminata da fuori, Canc): si seleziona la voce che ne prende il posto.
     // Senza selezione prima (Ctrl+clic l'ha tolta) resta senza: la ricarica non sceglie al posto dell'utente
@@ -812,27 +888,49 @@ static void listReload(Listing* l, std::wstring& selectAfter, bool& renameAfter)
         bool found = false;
         for (int i = 0; i < (int)A.view.size(); i++)
             if (want == l->lowerName(l->e[A.view[i]])) {
+                found = true;
+                if (quiet && !noteIfHidden.empty()) break; // si vede: niente da dire, e il cursore è dell'utente
                 A.sel = i;
                 selOnly(i);
                 ensureVisible();
-                found = true;
                 if (renameAfter) { renameAfter = false; beginRename(); }
                 break;
             }
-        // C'è ma il filtro la nasconde: non la si aspetta più. Altrimenti, tolto il filtro, una
-        // rilettura molto più tardi la selezionerebbe (e aprirebbe la rinomina) senza motivo
-        if (!found)
-            for (size_t i = 0; i < l->e.size() && !found; i++) found = want == l->lowerName(l->e[i]);
-        if (found) { selectAfter.clear(); renameAfter = false; }
+        // C'è ma il filtro (o un gruppo chiuso) la nasconde: non la si aspetta più. Altrimenti, tolto
+        // il filtro, una rilettura molto più tardi la selezionerebbe (e aprirebbe la rinomina) senza
+        // motivo. Una voce col nome scelto da [z]f ("nome (2)") lo dice, o non si saprebbe dov'è
+        if (!found) {
+            uint32_t hit = 0;
+            for (uint32_t i = 0; i < (uint32_t)l->e.size() && !found; i++)
+                if (want == l->lowerName(l->e[i])) { found = true; hit = i; }
+            if (found && !noteIfHidden.empty()) {
+                // Il motivo vero: la voce non passa i filtri, o li passa ma il suo gruppo è chiuso
+                // (senza ctx, colMatchInit prepara solo le colonne filtrate)
+                FilterTest t;
+                bool byFilter = filterTestInit(t, -1, nullptr) && !filterTestPass(t, l->e[hit]);
+                notice(noteIfHidden + (byFilter ? L", nascosta dal filtro" : L", in un gruppo chiuso"), true);
+            }
+        }
+        if (found) { selectAfter.clear(); renameAfter = false; noteIfHidden.clear(); }
     }
 }
 
 static void applyRefresh(Listing* l) {
     A.sortMs = l->sortMs;
-    listReload(l, A.selectAfterRefresh, A.renameAfterRefresh);
+    listReload(l, A.selectAfterRefresh, A.renameAfterRefresh, A.selectAfterNote, A.selectAfterQuiet);
     A.refreshCount++;
     A.refreshLatency = nowMs() - A.refreshStart;
     A.dirty = true;
+}
+
+// La voce attesa alla prossima rilettura (selectAfterRefresh: nuova cartella, rinomina, Annulla, copia
+// "nome (2)") era della cartella di prima: si dimentica quando ne arriva un'altra o si cambia scheda,
+// o una rilettura più tardi metterebbe il cursore (o la rinomina, o un avviso) su una voce con lo
+// stesso nome in un'altra cartella
+static void selectAfterForget() {
+    A.selectAfterRefresh.clear();
+    A.renameAfterRefresh = false;
+    A.selectAfterNote.clear();
 }
 
 static void onListing(Listing* l) {
@@ -882,6 +980,7 @@ static void onListing(Listing* l) {
         }
         return;
     }
+    selectAfterForget(); // dopo l'errore: se la cartella nuova non si apre si resta in quella di prima, con la sua voce attesa
     if (A.cur) {
         if (A.pendingHistory == 1) { A.back.push_back(A.cur->path); A.fwd.clear(); }
         else if (A.pendingHistory == 2) { A.fwd.push_back(A.cur->path); }
@@ -1008,8 +1107,7 @@ static void openSelected() {
     } else if (zipNameEnd(full, full.size())) { // uno zip si apre come una cartella
         navigate(full, 1, L"");
     } else {
-        HANDLE h = CreateThread(nullptr, 0, openThread, _wcsdup(full.c_str()), 0, nullptr);
-        if (h) CloseHandle(h);
+        shellOpenStart(full);
     }
 }
 

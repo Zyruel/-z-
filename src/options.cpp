@@ -21,7 +21,7 @@ struct ShortcutGroup { const wchar_t* title; Shortcut* items; int n; };
 
 static Shortcut kNav[] = {
     { { K(M_OPEN, 0, VK_RETURN), { L"doppio clic", 0 } }, L"Apre la cartella o il file" },
-    { { K(M_UP, KA, VK_UP), { L"Backspace", 0 } }, L"Va alla cartella superiore (Backspace: se non c'è un filtro per nome)" },
+    { { K(M_UP, KA, VK_UP) }, L"Va alla cartella superiore" },
     // Anche i tasti del browser e i gesti del touchpad (WM_APPCOMMAND, in input.cpp)
     { { K(M_BACK, KA, VK_LEFT), { L"tasto Indietro del mouse o della tastiera", 0 }, { L"gesto Indietro del touchpad", 0 } }, L"Va indietro" },
     { { K(M_FWD, KA, VK_RIGHT), { L"tasto Avanti del mouse o della tastiera", 0 }, { L"gesto Avanti del touchpad", 0 } }, L"Va avanti" },
@@ -69,10 +69,12 @@ static Shortcut kFiles[] = {
 static Shortcut kTabs[] = {
     { { K(M_TAB_NEW, KC, 'T') }, L"Apre una nuova scheda" },
     { { K(M_NEW_WINDOW, KC, 'N') }, L"Apre una nuova finestra sulla stessa cartella" },
+    { { K(M_PROFILE_MENU, KC | KS, 'P') }, L"Apre i profili: schede e anteprima salvate con un nome" },
+    { { { L"Canc due volte", 0 } }, L"Elimina il profilo evidenziato nella tendina dei profili (col mouse: due clic sul cestino)" },
     { { K(M_TAB_CLOSE, KC, 'W'), { L"clic centrale sulla scheda", 0 } }, L"Chiude la scheda" },
     { { { L"Ctrl+Tab", 0 }, { L"Ctrl+Shift+Tab", 0 } }, L"Passa alla scheda successiva · precedente" },
     { { { L"Ctrl+1…8", 0 }, { L"Ctrl+9", 0 } }, L"Passa alla scheda n · all'ultima" },
-    { { { L"Clic centrale", M_NEWTAB }, { L"Ctrl+clic su un preferito", 0 } }, L"Apre in una nuova scheda in background" },
+    { { { L"Clic centrale", M_NEWTAB }, { L"Ctrl+clic su un preferito", 0 } }, L"Apre in una nuova scheda in background (un preferito-file: la sua cartella, con il file selezionato)" },
     { { { L"Trascina su una scheda", 0 } }, L"Passa a quella scheda dopo un momento" },
 };
 static Shortcut kView[] = {
@@ -99,7 +101,7 @@ static Shortcut kView[] = {
     { { { L"Clic sull'intestazione di un gruppo", 0 } }, L"Chiude o apre il gruppo" },
     { { { L"Trascina il bordo di una colonna", 0 }, { L"doppio clic", 0 } }, L"Cambia la larghezza della colonna · la adatta al contenuto" },
     { { K(M_FAV_TOGGLE, KC, 'D') }, L"Aggiunge o toglie dai preferiti" },
-    { { { L"Trascina tra i preferiti", 0 } }, L"Aggiunge le cartelle ai preferiti" },
+    { { { L"Trascina tra i preferiti", 0 } }, L"Aggiunge le cartelle e i file ai preferiti" },
     { { { L"Trascina un preferito", 0 } }, L"Cambia l'ordine dei preferiti" },
     { { { L"Clic su Preferiti", 0 }, { L"sulla freccia di Questo PC", 0 } }, L"Chiude o riapre i preferiti · le unità" },
     { { { L"Ctrl+/−", M_FONT_STEP } }, L"Cambia la dimensione del testo" },
@@ -214,7 +216,8 @@ enum OptId { OPT_NONE = -1, OPT_CLOSE = 1, OPT_FONT_MINUS, OPT_FONT_PLUS, OPT_FA
              OPT_ANIM, OPT_SIDEBAR, OPT_DEFAULT, OPT_FOLDER, OPT_PREVIEW, OPT_MONO_PREV, OPT_MONO_NEXT,
              OPT_PREVIEW_POS_PREV, OPT_PREVIEW_POS_NEXT, OPT_THEME_PREV, OPT_THEME_NEXT,
              OPT_UNDO_PERSIST, OPT_SHELL_MENU, OPT_DIR_SIZES, OPT_EXT, OPT_DIALOGS, OPT_TIMES,
-             OPT_REOPEN, OPT_UPDATES, OPT_BETA, OPT_UPD_ACT, OPT_SEPARATE, OPT_VERSION, OPT_PREVIEW_FMT };
+             OPT_REOPEN, OPT_UPDATES, OPT_BETA, OPT_UPD_ACT, OPT_SEPARATE, OPT_VERSION, OPT_PREVIEW_FMT,
+             OPT_PROFILE_PREV, OPT_PROFILE_NEXT };
 enum { OPT_TIP_ROW = 1 << 16 }; // OptionsPanel::tips: oltre, una riga troncata o con una scorciatoia (sotto, una scorciatoia troncata)
 
 struct OptionsPanel {
@@ -378,6 +381,7 @@ static void optionsExec(int id) {
     case OPT_TIMES:      A.timesBar = !A.timesBar; settingsSave(); break;
     case OPT_REOPEN:     A.reopenTabs = !A.reopenTabs; settingsSave(); break;
     case OPT_SEPARATE:   separateWindowsToggle(); break;
+    case OPT_PROFILE_PREV: case OPT_PROFILE_NEXT: A.profileNewWindow = !A.profileNewWindow; settingsSave(); break; // due valori
     case OPT_UPDATES:    A.updAuto = !A.updAuto; settingsSave(); break;
     case OPT_BETA:       A.updBeta = updBeta() ? 0 : 1; settingsSave(); break;
     case OPT_UPD_ACT:    updAction(); break; // controlla, aggiorna, o apre la Release
@@ -404,14 +408,16 @@ static int optionsHit(int x, int y) {
 
 // --- input: true se l'evento è stato gestito dal pannello ------------------------------
 // again: secondo clic di un doppio clic. Conta come un clic, tranne su versione, aggiornamento e
-// posizione dell'anteprima: aprirebbero la pagina due volte, ripeterebbero l'aggiornamento o
-// rimetterebbero l'anteprima dov'era. Se il primo clic le ha chiuse (fuori, ×), il secondo non va
-// a ciò che c'è sotto: aprirebbe il file della lista in quel punto
+// sui selettori a due valori (posizione dell'anteprima, apertura dei profili): aprirebbero la
+// pagina due volte, ripeterebbero l'aggiornamento o rimetterebbero il valore di prima. Se il primo
+// clic le ha chiuse (fuori, ×), il secondo non va a ciò che c'è sotto: aprirebbe il file della
+// lista in quel punto
 static bool optionsMouseDown(int x, int y, bool again = false) {
     if (!OP.open) return again && nowMs() - OP.closedAt < GetDoubleClickTime();
     if (x < OP.x || x >= OP.x + OP.w || y < OP.y || y >= OP.y + OP.h) { optionsClose(true); return true; } // clic fuori
     int id = optionsHit(x, y);
-    if (again && (id == OPT_VERSION || id == OPT_UPD_ACT || id == OPT_PREVIEW_POS_PREV || id == OPT_PREVIEW_POS_NEXT)) return true;
+    if (again && (id == OPT_VERSION || id == OPT_UPD_ACT || id == OPT_PREVIEW_POS_PREV || id == OPT_PREVIEW_POS_NEXT ||
+                  id == OPT_PROFILE_PREV || id == OPT_PROFILE_NEXT)) return true;
     if (id != OPT_NONE) optionsExec(id);
     return true;
 }
@@ -687,6 +693,8 @@ static void drawOptions(double dt) {
         namePick(L"Carattere dell'anteprima", FM.face, OPT_MONO_PREV, OPT_MONO_NEXT);
         opt(L"Anteprima formattata", L"JSON e XML: colori della sintassi, oggetti ed elementi che si chiudono (+ e \x2212). Markdown: letto, senza i segni",
             A.prevFormat, OP.knobFormat, OPT_PREVIEW_FMT);
+        namePick(L"Un profilo si apre", A.profileNewWindow ? L"In una finestra nuova" : L"Al posto delle schede",
+                 OPT_PROFILE_PREV, OPT_PROFILE_NEXT);
         cy += px(ui::GAP_M);
 
         section(L"Integrazione con Windows");

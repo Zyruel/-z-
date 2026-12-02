@@ -1,7 +1,8 @@
 // [z]f — tooltip: informazioni su ciò che sta sotto il mouse.
 //
 // Compaiono dopo 500 ms fermi su un elemento; passando a un elemento vicino subito dopo, in 60 ms
-// (come in Windows). Spariscono a qualsiasi clic, tasto o rotellina. Le informazioni che toccano il
+// (come in Windows), solo a finestra attiva. Spariscono a qualsiasi clic, tasto o rotellina e quando
+// un'altra app passa davanti. Le informazioni che toccano il
 // disco (data di creazione, tipo di file, contenuto di una cartella, dimensioni di un'immagine) le
 // legge un thread al momento di mostrare il tooltip; il tooltip le aspetta al massimo 150 ms, così
 // compare già completo invece di allargarsi sotto gli occhi.
@@ -30,6 +31,7 @@ struct TipInfo {           // risultato del thread
 struct Tooltip {
     int kind = TIP_NONE, index = -1;
     const void* owner = nullptr; // la cartella a cui si riferisce l'indice di riga
+    std::wstring rowName, rowDir; // TIP_ROW: il nome della voce, minuscolo, e la sua cartella (tipRowStale)
     bool preview = false;        // la riga è dell'anteprima di una cartella: si legge nel suo PaneScope
     bool visible = false, waiting = false;
     double shownAt = 0, hiddenAt = -1e9;
@@ -353,7 +355,10 @@ static bool tipBuild() {
         } else {
             offlineRows(T.rows, *it);
             tipRow(L"Percorso", it->path);
-            tipRow(L"", off ? L"Clic: riprova \x00B7 clic centrale: nuova scheda" : L"Clic centrale: nuova scheda");
+            if (favPlain(*it)) // un file: il clic lo apre, la nuova scheda è della sua cartella
+                tipRow(L"", off ? L"Clic: riprova \x00B7 clic centrale: la sua cartella in nuova scheda"
+                                : L"Clic: apri \x00B7 clic centrale: la sua cartella in nuova scheda");
+            else tipRow(L"", off ? L"Clic: riprova \x00B7 clic centrale: nuova scheda" : L"Clic centrale: nuova scheda");
         }
         break;
     }
@@ -469,6 +474,14 @@ static bool tipBuild() {
             tipRow(L"", L"Clic per scegliere: a destra o in basso");
             tipRow(L"Scorciatoia", shortcutFor(M_PREVIEW_SWAP));
             break;
+        case CH_PROFILE: // il nome intero: sul pulsante può essere troncato
+            T.title = L"Profili";
+            if (!A.profile.empty()) tipRow(L"In uso", A.profile);
+            tipRow(L"", L"Le schede e l'anteprima di questa finestra, salvate con un nome");
+            tipRow(L"Aprire un profilo", A.profileNewWindow ? L"in una finestra nuova" : L"al posto delle schede");
+            tipRow(L"Sulla voce", L"salva (aggiorna) \x00B7 elimina (due clic, o Canc due volte)"); // i glifi non hanno un tooltip loro: sono in un menu
+            tipRow(L"Scorciatoia", shortcutsOf(M_PROFILE_MENU));
+            break;
         default: return false;
         }
         break;
@@ -544,7 +557,7 @@ static bool g_sizeRefilter = false; // timer 18 armato: la vista si rifiltra coi
 static void onDirSize() {
     InterlockedExchange(&DS.posted, 0);
     dirSizeRefill(); // il thread del conto può aspettare il pezzo successivo della coda
-    if (T.visible && T.kind == TIP_ROW) tipBuild();
+    if (T.visible && T.kind == TIP_ROW && !tipBuild()) tipHide(); // voce sparita (ricarica): niente riquadro vuoto
     // Filtro o gruppi per Dimensione: una cartella appena contata può entrare o uscire dalla vista, o
     // cambiare gruppo. Al più una volta ogni DS_REFILTER: i totali arrivano anche a centinaia al
     // secondo (il timer non si riarma finché non scatta: arrivando di continuo, i totali lo
@@ -560,7 +573,10 @@ static void onTipInfo(TipInfo* inf) {
     if (inf->gen == T.gen && T.kind == TIP_ROW) {
         T.info = *inf;
         if (T.waiting) tipShow();
-        else if (T.visible) { tipBuild(); A.dirty = true; } // arrivate dopo: si aggiorna
+        else if (T.visible) { // arrivate dopo: si aggiorna, o si chiude se la voce non c'è più
+            if (!tipBuild()) tipHide();
+            A.dirty = true;
+        }
     }
     delete inf;
 }
@@ -630,11 +646,45 @@ static void tipGroupFollow() {
     }
 }
 
+// Il tooltip di una voce è legato alla voce, l'hover alla posizione nella vista: una ricarica col
+// mouse fermo (un file nuovo sopra) mette sotto il puntatore un'altra voce, o un Listing nuovo,
+// senza cambiare l'hover, e il tooltip resterebbe col nome di prima. Da hoverFollowList, dopo
+// l'hover ricalcolato. Se sotto il mouse c'è ancora la stessa voce (per nome) in un Listing nuovo,
+// il tooltip la segue, con i dati riletti: in Download durante uno scaricamento le ricariche
+// arrivano di continuo, e chiuderlo a ognuna lo farebbe sparire, o non arrivare mai
+static bool tipRowStale() {
+    if (T.kind != TIP_ROW) return false;
+    {
+        PaneScope ps(T.preview ? pvPane() : nullptr);
+        if (T.preview && !ps.p) return true; // l'anteprima non mostra più una cartella
+        if (!A.cur || A.hover < 0 || A.hover >= (int)A.view.size()) return true;
+        int ei = (int)A.view[A.hover];
+        if (T.owner == (const void*)A.cur && ei == T.index) return false;
+        // La stessa voce: stesso nome nella stessa cartella (un'altra cartella con un file omonimo
+        // sotto il mouse avrebbe i dati del thread, T.info, dell'altro)
+        if (T.rowName != A.cur->lowerName(A.cur->e[ei]) || !samePath(T.rowDir, A.cur->path)) return true;
+        T.owner = A.cur;
+        T.index = ei;
+    }
+    if (T.visible) { // fuori dal PaneScope: tipBuild prende il suo
+        if (!tipBuild()) return true;
+        A.dirty = true;
+    }
+    return false;
+}
+
 static void tipMouseMove(int x, int y) {
+    // Niente tooltip col menu aperto né a finestra non attiva, come quelli di Windows senza
+    // TTS_ALWAYSTIP: dopo Alt+Tab verso un'app che non copre il mouse (un altro monitor) il
+    // movimento che Windows manda al cambio di finestra attiva lo riaccenderebbe subito dopo il
+    // tipHide di WM_ACTIVATEAPP. Si esce prima degli hit test: con T.kind già TIP_NONE i timer sono spenti
+    if (A.menu.open || GetForegroundWindow() != A.hwnd) {
+        if (T.kind != TIP_NONE) tipHide();
+        return;
+    }
     int kind, index;
     bool preview;
     tipTarget(x, y, kind, index, preview);
-    if (A.menu.open) kind = TIP_NONE;
     const void* owner = kind == TIP_ROW || kind == TIP_LINK ? (preview ? (const void*)pvPane()->cur : (const void*)A.cur)
                       : kind == TIP_GROUP ? (const void*)A.cur // un gruppo è della cartella
                       : kind == TIP_NODE ? previewNodeOwner() : nullptr; // un nodo, del file mostrato
@@ -643,6 +693,12 @@ static void tipMouseMove(int x, int y) {
     tipHide();
     if (kind == TIP_NONE) return;
     T.kind = kind; T.index = index; T.owner = owner; T.preview = preview;
+    T.rowName.clear();
+    T.rowDir.clear();
+    if (kind == TIP_ROW) { // per ritrovarla dopo una ricarica (tipRowStale)
+        PaneScope ps(preview ? pvPane() : nullptr);
+        if (A.cur) { T.rowName = A.cur->lowerName(A.cur->e[index]); T.rowDir = A.cur->path; }
+    }
     T.mx = x; T.my = y;
     // Appena chiuso un tooltip, il successivo compare quasi subito (scorrendo tra elementi vicini)
     bool quick = wasVisible || nowMs() - T.hiddenAt < ui::TIP_NEAR_WINDOW;

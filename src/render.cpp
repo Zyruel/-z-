@@ -131,12 +131,16 @@ static void drawMenu() {
             y += m.sepH;
             continue;
         }
-        float tx = drawPanelItem(m.x, m.w, y, m.ih, m.pad, i == m.hot, it.icon,
-                                 i < (int)m.paths.size() ? &m.paths[i] : nullptr, it.dim, m.iconW, k);
         int kn = (int)wcslen(it.keys);
         float keysX = m.x + m.w - m.pad - (kn ? textWidth(it.keys, kn) : 0);
-        uint32_t tc = !it.enabled ? C_FAINT : it.dim ? C_FAINT : C_TEXT;
         float textEnd = kn ? keysX - px(ui::GAP_M) : m.x + m.w - m.pad;
+        if (m.kind == MENU_PROFILE) { // la casella del nome al posto della voce, o i glifi sulla voce attiva
+            if (it.id == M_PROFILE_NEW && profMenuItem(i, y, k, textEnd) < 0) { y += m.ih; continue; }
+        }
+        float tx = drawPanelItem(m.x, m.w, y, m.ih, m.pad, i == m.hot, it.icon,
+                                 i < (int)m.paths.size() ? &m.paths[i] : nullptr, it.dim, m.iconW, k);
+        if (m.kind == MENU_PROFILE && it.id == M_PROFILE) textEnd = profMenuItem(i, y, k, textEnd);
+        uint32_t tc = !it.enabled ? C_FAINT : it.dim ? C_FAINT : C_TEXT;
         drawText(tx, y + textOff, it.label, (int)wcslen(it.label), fadeA(tc, k), textEnd);
         if (kn) drawText(keysX, y + textOff, it.keys, kn, fadeA(!it.enabled ? C_FAINT : i == m.hot ? C_DIM_SEL : C_DIM, k));
         y += m.ih;
@@ -717,6 +721,11 @@ static void render() {
             if (A.dropMs > 0) row(L"trascinamento: rilascio e operazione (thread)", L"%.1f ms%s", A.dropMs, L"");
             if (A.dropUiMax > 0) row(L"trascinamento: chiamata più lenta (UI)", L"%.2f ms%s", A.dropUiMax, L"");
             if (A.fileOpMs > 0) row(L"copia, spostamento, Cestino (thread)", L"%.1f ms%s", A.fileOpMs, L"");
+            if (A.copyNamesN > 0) {
+                wchar_t ex[32];
+                _snwprintf(ex, 31, A.copyNamesN == 1 ? L" (%d nome)" : L" (%d nomi)", A.copyNamesN); ex[31] = 0;
+                row(L"copia nella stessa cartella: nomi liberi (thread)", L"%.2f ms%s", A.copyNamesMs, ex);
+            }
             if (g_zipLastMs > 0) {
                 wchar_t ex[48];
                 _snwprintf(ex, 47, L" (%ld voci)", (long)g_zipLastEntries); ex[47] = 0;
@@ -754,6 +763,12 @@ static void render() {
                 _snwprintf(ex, 63, L" · esito UI %.2f ms · codice %lu", A.netDoneMs, (unsigned long)A.netReconnectErr); ex[63] = 0;
                 row(L"Ricollega (dal clic, thread)", L"%.1f ms%s", A.netReconnectMs, ex);
             }
+            if (A.favOpenMs >= 0) {
+                wchar_t ex[32];
+                _snwprintf(ex, 31, L" · codice %lu", (unsigned long)A.favOpenErr); ex[31] = 0;
+                row(L"preferito-file aperto (thread)", L"%.1f ms%s", A.favOpenMs, A.favOpenErr ? ex : L"");
+            }
+            if (A.profMergeUs > 0) row(L"profili: rilettura e unione (thread)", L"%.2f ms%s", (double)A.profMergeUs / 1000, L"");
             if (A.themeMs >= 0) row(L"tema: ultima applicazione (UI)", L"%.3f ms%s", A.themeMs, A.themeChanged ? L" (cambiato)" : L" (uguale)");
             if (A.fdHookMs > 0) row(L"dialoghi: notifica più lenta (UI)", L"%.3f ms%s", A.fdHookMs, L"");
             if (A.fdJumpUs > 0) row(L"dialoghi: ultimo salto (thread)", L"%.1f ms%s", (double)A.fdJumpUs / 1000, L"");
@@ -905,25 +920,50 @@ static void render() {
             }
         }
 
-        float lh = (float)F.lineH + px(ui::GAP_S);
-        float pw = px(ui::STATS_W), ph = nr * lh + px(ui::GAP_XL) + lh;
+        // Il pannello resta nella finestra, tra la riga del percorso e le barre della lista: con molte
+        // righe (gruppi, filtro, collegamenti, un trascinamento) o in una finestra bassa usciva in alto
+        // e le prime, le più guardate, non si vedevano. Le righe che non ci stanno in una colonna vanno
+        // in colonne affiancate, verso sinistra; se neanche così ci stanno (finestra bassa e stretta)
+        // si perdono le ultime, mai le prime
+        float lh = (float)F.lineH + px(ui::GAP_S), colGap = px(ui::GAP_XL);
+        float pw = std::min(px(ui::STATS_W), W - 2 * A.padX - A.sbW); // anche nella finestra più stretta
+        float top = A.sideTop + px(ui::GAP_M), bottom = A.footY - A.footH - px(ui::GAP_M);
+        int fit = std::max(1, (int)((bottom - top - px(ui::GAP_XL) - lh) / lh)); // righe per colonna ("F12 chiude" a parte)
+        int maxCols = std::max(1, (int)((W - 2 * A.padX - A.sbW + colGap) / (pw + colGap)));
+        constexpr int kMaxCols = 8; // le righe sono al più 128: 8 colonne bastano fino a 16 righe per colonna
+        int colLim = std::min(maxCols, kMaxCols);
+        int cols = std::min(colLim, (nr + fit - 1) / fit);
+        int per = std::min(fit, (nr + cols - 1) / cols); // colonne della stessa altezza, entro fit
+        int colStart[kMaxCols] = {}, colEnd[kMaxCols] = {}, colRows = 0, nc = 0;
+        // Un titolo spostato nella colonna dopo può lasciare righe in più: una colonna ancora, se c'è posto
+        for (int s = 0; s < nr && nc < colLim; nc++) {
+            int end = std::min(nr, s + (nc >= cols - 1 ? fit : per));
+            if (end < nr && end - 1 > s && rows[end - 1].head) end--; // un titolo non resta in fondo a una colonna
+            colStart[nc] = s; colEnd[nc] = end;
+            colRows = std::max(colRows, end - s);
+            s = end;
+        }
+        cols = nc;
+        float ph = colRows * lh + px(ui::GAP_XL) + lh, pwAll = cols * pw + (cols - 1) * colGap;
         PanelEnter e = panelEnter(A.statsOpenedAt, ui::DUR_MENU);
         float k = e.k;
-        float sx = W - pw - A.padX - A.sbW, sy = A.footY - A.footH - ph - px(ui::GAP_M) - e.dy; // sopra le barre della lista
-        drawPanel(sx, sy, pw, ph, px(ui::R_M), k);
-        float yy = sy + px(ui::GAP_M);
-        float lx = sx + px(ui::GAP_L), vx = sx + pw - px(ui::GAP_L);
-        for (int i = 0; i < nr; i++, yy += lh) {
-            if (rows[i].head) { drawText(lx, yy, rows[i].label, (int)wcslen(rows[i].label), fadeA(C_ACCENT, k)); continue; }
-            int vn = (int)wcslen(rows[i].val);
-            if (wcscmp(rows[i].label, L"GPU") != 0) decimalComma(rows[i].val, vn); // il nome della scheda video resta com'è
-            float vw = (float)textWidth(rows[i].val, vn);
-            // Il valore vince: un'etichetta che non ci sta finisce in "…" invece di passarci sotto
-            drawText(lx + px(ui::GAP_M), yy, rows[i].label, (int)wcslen(rows[i].label), fadeA(C_DIM, k), vx - vw - px(ui::GAP_M));
-            drawText(vx - vw, yy, rows[i].val, vn, fadeA(C_TEXT, k));
+        float sx = W - pwAll - A.padX - A.sbW, sy = A.footY - A.footH - ph - px(ui::GAP_M) - e.dy; // sopra le barre della lista
+        drawPanel(sx, sy, pwAll, ph, px(ui::R_M), k);
+        for (int c = 0; c < cols; c++) {
+            float yy = sy + px(ui::GAP_M);
+            float lx = sx + c * (pw + colGap) + px(ui::GAP_L), vx = sx + c * (pw + colGap) + pw - px(ui::GAP_L);
+            for (int i = colStart[c]; i < colEnd[c]; i++, yy += lh) {
+                if (rows[i].head) { drawText(lx, yy, rows[i].label, (int)wcslen(rows[i].label), fadeA(C_ACCENT, k)); continue; }
+                int vn = (int)wcslen(rows[i].val);
+                if (wcscmp(rows[i].label, L"GPU") != 0) decimalComma(rows[i].val, vn); // il nome della scheda video resta com'è
+                float vw = (float)textWidth(rows[i].val, vn);
+                // Il valore vince: un'etichetta che non ci sta finisce in "…" invece di passarci sotto
+                drawText(lx + px(ui::GAP_M), yy, rows[i].label, (int)wcslen(rows[i].label), fadeA(C_DIM, k), vx - vw - px(ui::GAP_M));
+                drawText(vx - vw, yy, rows[i].val, vn, fadeA(C_TEXT, k));
+            }
         }
         const wchar_t* foot = L"F12 chiude";
-        drawText(lx, yy, foot, (int)wcslen(foot), fadeA(C_DIM, k));
+        drawText(sx + px(ui::GAP_L), sy + px(ui::GAP_M) + colRows * lh, foot, (int)wcslen(foot), fadeA(C_DIM, k));
     }
 
     drawDrop(); // destinazione del trascinamento, sopra liste e barre

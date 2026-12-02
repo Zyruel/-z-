@@ -7,8 +7,9 @@ enum MenuId { M_OPEN = 1, M_OPENWITH, M_CUT, M_COPY, M_PASTE, M_COPYPATH, M_RENA
               M_NEWFOLDER, M_REFRESH, M_TERMINAL,
               M_NEWTAB,      // cartella selezionata, o voce della barra laterale, in una nuova scheda
               M_FAV_TOGGLE,  // cartella corrente nei preferiti (Ctrl+D)
-              M_FAV_SEL,     // cartella selezionata nei preferiti
+              M_FAV_SEL,     // cartella o file selezionato nei preferiti
               M_SIDE_OPEN, M_SIDE_UP, M_SIDE_DOWN, M_SIDE_REMOVE, M_SIDE_PROPS,
+              M_SIDE_REVEAL, // preferito-file: la cartella che lo contiene, con il file selezionato
               M_TAB_NEW, M_TAB_CLOSE, M_TAB_OTHERS, M_OPTIONS, M_NEW_WINDOW,
               M_DROP_COPY, M_DROP_MOVE, M_DROP_LINK, M_DROP_CANCEL, // trascinamento col tasto destro
               M_GOTO,        // "Vai a" (goto.cpp)
@@ -20,9 +21,11 @@ enum MenuId { M_OPEN = 1, M_OPENWITH, M_CUT, M_COPY, M_PASTE, M_COPYPATH, M_RENA
               M_NET_RECONNECT, M_NET_PLACE_DEL, // voce non raggiungibile: ricollega; percorso di rete: nel Cestino
               M_LINK_OPEN,   // collegamento: cartella della destinazione, con la destinazione selezionata (links.cpp)
               M_TEXT_COPY, M_TEXT_ALL, // testo dell'anteprima: copia la selezione, seleziona tutto (preview.cpp)
+              M_PROFILE, M_PROFILE_NEW, // tendina dei profili: un profilo (la voce i è PF.v[i]), "Crea profilo…" (profiles.cpp)
               // Comandi senza voce di menu: legano i loro tasti in kShortcuts ai tooltip
               M_BACK, M_FWD, M_UP, M_EDIT_PATH, M_SIDEBAR, M_FILTER_CLEAR, M_GOTO_NEWTAB, M_GOTO_ENTER,
               M_PANE_KEYS,   // Tab: la tastiera tra la lista e l'anteprima di una cartella (preview.cpp)
+              M_PROFILE_MENU, // Ctrl+Shift+P: la tendina dei profili (profiles.cpp)
               M_PREVIEW_SWAP, // Alt+Shift+P: l'anteprima da destra in basso e viceversa
               M_FONT_STEP, M_FONT_RESET, // Ctrl+/−, Ctrl+0: dimensione del testo (scritti in onKey; l'id serve ai tooltip)
               M_COLUMN,      // menu delle colonne: M_COLUMN + COL_* mostra o nasconde quella colonna (columns.cpp)
@@ -40,7 +43,11 @@ static const wchar_t kThisPc[] = L"::{20D04FE0-3AEA-1069-A2D8-08002B30309D}";
 // spunta (la scelta attuale). dim: elemento nascosto. keep: voce a spunta, il clic la cambia e il
 // menu resta aperto (si sceglie più di un valore: il filtro di una colonna)
 struct MenuItem { const wchar_t* label; const wchar_t* keys; int id; bool enabled; int icon = 0; bool dim = false; bool keep = false; };
-enum { MENU_LIST, MENU_SIDE, MENU_TAB, MENU_CRUMB, MENU_DROP, MENU_VIEW, MENU_PREVIEW_POS, MENU_HEADER, MENU_FILTER, MENU_GROUP, MENU_TEXT }; // TEXT: il testo dell'anteprima; HEADER: le colonne, dall'intestazione; FILTER: il filtro di una colonna (target); GROUP: "Raggruppa per…"; POS: la posizione dell'anteprima, da non confondere con PopupMenu::preview (un menu aperto nell'anteprima)
+// TEXT: il testo dell'anteprima; HEADER: le colonne, dall'intestazione; FILTER: il filtro di una
+// colonna (target); GROUP: "Raggruppa per…"; POS: la posizione dell'anteprima, da non confondere con
+// PopupMenu::preview (un menu aperto nell'anteprima); PROFILE: la tendina dei profili (profiles.cpp)
+enum { MENU_LIST, MENU_SIDE, MENU_TAB, MENU_CRUMB, MENU_DROP, MENU_VIEW, MENU_PREVIEW_POS, MENU_HEADER, MENU_FILTER, MENU_GROUP, MENU_TEXT,
+       MENU_PROFILE };
 
 // Valore di una colonna nel filtro (columns.cpp, colBucket): la chiave e, per un'estensione di
 // Tipo, l'estensione in minuscolo
@@ -68,6 +75,12 @@ struct SideItem {
     std::wstring unc;             // unità o percorso di rete: \\server\condivisione
     bool drive = false;
     bool place = false;           // percorso di rete di Windows (netPlacesRead): path è dove porta
+    // Preferito che è un file (uno zip compreso): scritto in preferiti.txt quando si aggiunge, così il
+    // primo frame lo sa senza il disco; i thread della barra lo correggono con gli attributi che leggono
+    bool file = false;
+    // Preferito: attributi letti dai thread della barra, per l'icona (0: non ancora;
+    // INVALID_FILE_ATTRIBUTES: letti, e il file non c'è)
+    DWORD attr = 0;
     DWORD offErr = 0;             // di rete e non raggiungibile: l'errore dell'ultima lettura (sideOff)
     // Quando si è saputo offErr (nowMs): una lettura delle voci lente partita prima di una navigazione
     // non lo cambia più (sideOffSet, offCopy)
@@ -238,7 +251,9 @@ struct App {
     bool renaming = false;
     TextField renameField;
     int renameEntry = -1;
-    std::wstring selectAfterRefresh; // dopo una rinomina: dove mettere il cursore
+    std::wstring selectAfterRefresh; // dopo rinomina, nuova cartella, Annulla, copia "nome (2)": dove mettere il cursore alla rilettura
+    std::wstring selectAfterNote;    // copia "nome (2)": l'avviso se la voce c'è ma non si vede (listReload)…
+    bool selectAfterQuiet = false;   // …e solo quello, senza cursore (selezione cambiata); conta solo con la nota
     double menuMs = 0, ourMenuMs = 0;
     int menuItems = 0;
     double verbMs = 0;   // comando della shell senza menu (Shift+Canc, Proprietà): preparazione sul thread
@@ -325,6 +340,10 @@ struct App {
     // F12: ultimo "Ricollega…", dal clic all'arrivo dell'esito e l'esito stesso (UI), col codice di Windows
     double netReconnectMs = -1, netDoneMs = 0;
     DWORD netReconnectErr = 0;
+    // F12: ultimo preferito-file aperto, sul thread dal clic all'esito (attributi e shell), e il codice
+    double favOpenMs = -1;
+    DWORD favOpenErr = 0;
+    volatile LONG64 profMergeUs = 0;  // F12: ultima rilettura e unione di profili.txt, in µs (scritto dal thread di scrittura)
     bool favsReady = false;          // preferiti letti dal file (o creati al primo avvio)
     bool sideFastDone = false;        // prima lettura veloce (file e lettere delle unità) arrivata
     bool sideStarted = false;         // il thread della barra parte solo dopo il primo frame
@@ -405,6 +424,8 @@ struct App {
     double fdHookMs = 0;               // F12: notifica più lenta dei dialoghi (UI)
     volatile LONG64 fdJumpUs = 0;      // F12: ultimo salto di un dialogo, in µs (scritto dai thread dei dialoghi)
     double fileOpMs = 0;              // F12: ultima copia, spostamento o eliminazione (sul thread)
+    double copyNamesMs = 0;           // F12: nomi liberi dell'ultima copia nella stessa cartella (thread)…
+    int copyNamesN = 0;               // …e quanti
     double undoRecMs = 0, undoMs = 0; // F12: registrazione nella cronologia (UI), ultimo annulla o ripeti (thread)
     double zipMs = 0;                 // F12: ultima estrazione da uno zip (thread, zipout.cpp)
     uint64_t zipBytes = 0;
@@ -430,6 +451,12 @@ struct App {
     int sortC[COL_COUNT] = {}, sortN = 0;
     float btnW, capW, navW, tabStripX, tabStripW; // barra del titolo e riga del percorso
     float navMenuW = 0;                           // ˅ della posizione dell'anteprima, accanto a ◨
+    float profW = 0, profNameW = 0;               // pulsante dei profili, dopo ⚙, e il nome che mostra (0: niente nome)
+    // Schede chiuse col mouse sulla barra del titolo: larghezza delle schede e del nome del profilo
+    // restano quelle di prima finché il mouse non esce dalla barra (titleHoldCheck), così la × della
+    // scheda dopo arriva sotto il mouse invece di scivolare via. 0 e -1: niente da tenere
+    float tabHoldW = 0, profHoldW = -1;
+    double tabClickAt = -1e18, tabClickPrev = -1e18; // gli ultimi due clic sulla barra delle schede: tabBarPress
     float fltX = 0, fltW = 0, fltClearW = 0;      // campo del filtro, a sinistra nella barra di stato
     float fltWant = 0;                            // larghezza voluta del filtro (layout); fltW è quella che ci sta
     bool fltClearHover = false;
@@ -441,6 +468,10 @@ struct App {
     bool startDeferred = false; // avvio senza cartella: la prima aspetta di sapere se ci sono schede da riaprire
     std::wstring startDefault; // …e se non ce ne sono si va qui (la cartella utente)
     DWORD restartPid = 0;      // avviata da un aggiornamento: le schede sono in riavvio-<pid>.txt
+    // Profili (profiles.cpp)
+    std::wstring profile;      // profilo in uso: aperto o salvato da questa finestra ("" nessuno)
+    std::wstring startProfile; // --profilo=<nome>: la finestra si apre con quel profilo
+    bool profileNewWindow = false; // profili_apertura=finestra: un profilo si apre in una finestra nuova
     bool restartOnExit = false; // aggiornamento: uscendo, [z]f si riapre con l'exe nuovo
     bool restartActive = false; // …ed era la finestra in primo piano: quella nuova lo sarà
     WINDOWPLACEMENT restartPlace = {};
@@ -577,8 +608,20 @@ static void closeIfIdle();                        // fileops.cpp: chiusura riman
 static bool shellMenuBusy();                      // shell.cpp: un menu completo della shell, o un suo comando, in corso
 static void gpuLost(HRESULT why);                 // hybrid.cpp: Present dice che il device non c'è più
 static void undoLoaded(const std::vector<std::wstring>& lines); // fileops.cpp: annulla.txt letto all'avvio
+static void profilesLoaded(const std::vector<std::wstring>& lines); // profiles.cpp: profili.txt letto
+static bool profilesReadFile(std::vector<std::wstring>& lines);   // profiles.cpp: su un thread; false se non si legge
+static bool profileFind(const std::vector<std::wstring>& lines, const std::wstring& name, // profiles.cpp: un
+                        std::vector<std::wstring>& tabs, std::vector<std::wstring>& prev); // profilo, su un thread
+// profiles.cpp, la tendina dei profili: apertura, clic su una voce, mouse, tasti, caratteri, disegno
+// di una voce (restituisce dove finisce l'etichetta; < 0 se ha disegnato tutta la riga)
+static void profMenuOpen(bool fromKeyboard);
+static void profMenuExec(int i);
+static void profMenuMove(int x, int y);
+static bool profMenuKey(WPARAM vk);
+static void profMenuChar(wchar_t c);
+static float profMenuItem(int i, float y, float k, float textEnd);
 static void undoCounts(int& undo, int& redo);     // fileops.cpp: lunghezza della cronologia (F12)
-static DWORD WINAPI openThread(void* p);          // shell.cpp
+static void shellOpenStart(const std::wstring& path); // shell.cpp
 static uint64_t zipJobStart(int kind, std::vector<uint32_t> items); // zipout.cpp: estrae le voci (ZJ_OPEN, ZJ_COPY, ZJ_DRAG)
 static void dirSizeQueueCurrent();                // dirsize.cpp: colonna Dimensione della cartella aperta
 static void dirSizeForget(const std::wstring& path); // dirsize.cpp: totale non più valido (e quelli sopra)
@@ -598,6 +641,8 @@ static void drawDrop();                           // drag.cpp
 static void dropRetarget();                       // drag.cpp: la lista sotto un trascinamento è cambiata, senza movimento del mouse
 static void hoverFollowList();                    // input.cpp: hover ricalcolato dal mouse fermo, a ogni frame
 static void drawMarquee(bool preview);            // listmouse.cpp: il rettangolo, se è di questa lista
+static void mqReload(const Listing* o, const Listing* l); // listmouse.cpp: ricarica della cartella del rettangolo, che continua
+static void mqFollow(bool viewChanged); // listmouse.cpp: vista o geometria rifatte, l'inizio del rettangolo segue la sua voce
 static void drawChromeTitle(double dt);           // chrome.cpp
 static void drawChromeToolbar();                  // chrome.cpp
 static void optionsOpen();                        // options.cpp

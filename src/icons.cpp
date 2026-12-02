@@ -268,30 +268,45 @@ static bool iconDrive(const Listing* l, const Entry& e) { return l->isDrives && 
 static const IconEntry* iconForKey(const std::wstring& key, const std::wstring& path, DWORD attr, bool byAttr, bool overlay,
                                    bool slow = false);
 
+// ICON_REAL: dal percorso vero (un file con l'icona sua, o un'unità: "C:\"), con la freccia dei
+// collegamenti; slow: sulla coda delle unità di rete e ottiche
+static const IconEntry* iconReal(const std::wstring& path, bool slow) {
+    const wchar_t* dot = wcsrchr(path.c_str(), L'.');
+    bool overlay = dot && (!_wcsicmp(dot, L".lnk") || !_wcsicmp(dot, L".url"));
+    return iconForKey(path, path, 0, false, overlay, slow);
+}
+// ICON_EXT: quella del tipo, per estensione
+static const IconEntry* iconExt(const wchar_t* name) {
+    const wchar_t* dot = wcsrchr(name, L'.');
+    std::wstring key = dot ? dot : L".";
+    for (auto& c : key) c = (wchar_t)towlower(c);
+    return iconForKey(key, L"file" + key, FILE_ATTRIBUTE_NORMAL, true, false);
+}
+
 // Icona per una voce della lista (accodando la richiesta se manca), o nullptr
 static const IconEntry* iconFor(const Listing* l, const Entry& e) {
     const wchar_t* name = l->name(e);
-    std::wstring key, path;
-    bool byAttr = true, overlay = false, slow = false;
-    DWORD attr = FILE_ATTRIBUTE_NORMAL;
-    const wchar_t* dot = wcsrchr(name, L'.');
     bool drive = iconDrive(l, e);
     int src = iconSource(name, e.attr, drive, l->zipLen != 0);
-    if (src == ICON_REAL) { // dal percorso vero: un file con l'icona sua, o un'unità ("C:\": la cartella di Questo PC è vuota)
-        key = path = joinPath(l->path, name);
-        byAttr = false;
-        overlay = dot && (!_wcsicmp(dot, L".lnk") || !_wcsicmp(dot, L".url"));
-        slow = drive ? slowDriveType((UINT)e.size) : slowPath(l->path); // come la griglia (thPoolFor)
-    } else if (src == ICON_DIR) {
-        key = L"<dir>";
-        path = L"cartella";
-        attr = FILE_ATTRIBUTE_DIRECTORY;
-    } else {
-        key = dot ? dot : L".";
-        for (auto& c : key) c = (wchar_t)towlower(c);
-        path = L"file" + key;
+    if (src == ICON_REAL) // come la griglia (thPoolFor)
+        return iconReal(joinPath(l->path, name), drive ? slowDriveType((UINT)e.size) : slowPath(l->path));
+    if (src == ICON_DIR) return iconForKey(L"<dir>", L"cartella", FILE_ATTRIBUTE_DIRECTORY, true, false);
+    return iconExt(name);
+}
+
+// Icona di un file dal percorso completo (un preferito-file), con le regole della lista: attr sono gli
+// attributi letti dai thread della barra (0: non ancora; INVALID_FILE_ATTRIBUTES: il file non c'è,
+// anche perché è dentro uno zip). Un tipo con l'icona per file aspetta gli attributi senza icona (un
+// file solo online non si legge, e l'icona del tipo prima di quella vera sarebbe un cambio a vista);
+// off: la sua rete non risponde, la shell aspetterebbe 20–45 s
+static const IconEntry* iconForFile(const std::wstring& path, DWORD attr, bool off) {
+    const wchar_t* name = path.c_str() + (path.find_last_of(L'\\') + 1);
+    const wchar_t* dot = wcsrchr(name, L'.');
+    if (!off && attr != INVALID_FILE_ATTRIBUTES && dot && iconPerFile(dot)) {
+        if (!attr) return nullptr;
+        if (iconSource(name, attr, false, false) == ICON_REAL) return iconReal(path, slowPath(path));
     }
-    return iconForKey(key, path, attr, byAttr, overlay, slow);
+    return iconExt(name);
 }
 
 // Ritorna l'icona per una chiave di cache (accodando la richiesta se manca), o nullptr.

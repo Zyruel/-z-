@@ -104,6 +104,14 @@ può (con il controllo dello schermo); altrimenti gli si chiede uno screenshot. 
 - `istanza.bat`: istanza unica e `/select`;
 - `memoria.ps1 -Ids <pid>[,<pid>…]`: working set, memoria privata, memoria GPU, thread e handle
   di ogni PID (da Bash: `powershell -NoProfile -File prove/memoria.ps1 -Ids <pid>,<pid>`);
+- `cattura.ps1 <x> <y> <larghezza> <altezza> <file.png>`: una zona dello schermo coi pixel veri
+  (coordinate dello screenshot dello strumento), per i colori che lo screenshot schiarisce
+  (sezione 4, tema chiaro);
+- `rotella-cattura.ps1 -procId <pid> -scatti " -3" -x … -y … -w … -h … -pre <file>`: rotellina
+  mandata alla finestra nel punto del mouse e catture della zona ogni 30 ms, per vedere lo
+  scorrimento morbido a metà (lo screenshot dello strumento arriva a animazione finita); con
+  `-scatti 0` solo le catture, subito dopo un file creato da fuori. Parametri per nome: un `-3`
+  da solo PowerShell lo legge come nome di parametro (1/12);
 - `avvio.bat [volte] [exe]`: tempi di avvio con `--prova-avvio` (nel registro "prova avvio:
   contenuto", "primo fuoco", "icone", cioè la prima icona vera al posto dei segnaposto, e "icona
   fin.", l'icona della finestra con la misura grande nel codice; la finestra si chiude dopo la
@@ -117,7 +125,12 @@ può (con il controllo dello schermo); altrimenti gli si chiede uno screenshot. 
   fatto scorrere in verticale): lo zoom della lista e lo scorrimento di lato delle tabelle del
   Markdown si provano da qui (`python -I prove/rotella.py <pid> 1`), poi si guarda con uno
   screenshot. La rotellina orizzontale invece la manda lo strumento (`scroll` a destra o a
-  sinistra);
+  sinistra). Funziona anche col tasto del mouse premuto dallo strumento (2/12: Ctrl+rotellina
+  durante un rettangolo);
+- `sposta.ps1 <pid> <x> <y> <larghezza> <altezza>`: sposta e ridimensiona la finestra di quel PID
+  senza attivarla (pixel veri dello schermo). Serve a portarla fuori dalla zona coperta dello
+  screenshot (sezione 4), a una misura precisa (984 × 672, la larghezza minima), a ridimensionarla
+  durante un trascinamento e a spostare una seconda finestra di prova senza cambiare chi è attiva;
 - `predefinito.bat`: [z]f al posto di Explorer (apre cartelle come un altro programma e simula
   Win+E); `ripristina-explorer.bat` è l'emergenza che rimette Explorer;
 - `hw.bat`, `warp.bat`, `ibrido.bat`: GPU (WinSxS con `--gpu=hw`, `--gpu=warp`, ibrido);
@@ -166,14 +179,28 @@ può (con il controllo dello schermo); altrimenti gli si chiede uno screenshot. 
     separata.
 - **Non scrivere nel registro** al posto di Zyruel: l'interruttore "[z]f al posto di
   Explorer" lo usa lui (anche questo lo ferma `.claude/hooks/regole.sh`).
-- **Il permesso (`request_access`):** la richiesta compare solo sul PC; se Zyruel non è lì viene
-  rifiutata da sola, anche se in chat ha detto di sì (prompt 005): si chiede prima se è al PC.
+- **Il permesso (`request_access`) si dà solo sul PC, una volta per sessione**
+  (https://code.claude.com/docs/en/desktop.md, "Computer use"): se Zyruel non è lì la richiesta
+  viene rifiutata da sola, anche se in chat ha detto di sì o "pc libero". Nella 1.0.0-beta.10, 6
+  richieste negate in 4 sessioni e quattro suoi messaggi per capire perché non succedeva niente.
+  - **Zyruel lontano** (scrive dal thread del progetto o dal telefono, o dice che non è al PC):
+    niente `request_access`. Si fa tutto quello che non chiede lo schermo (compilazione, registro,
+    programmi e script di `prove\`, per esempio `formattata-tokenizer.py`), si scrivono le prove a
+    schermo in `prove\da-verificare.md` (sezione 8) e lo si dice in una riga: "le prove a schermo
+    aspettano che tu sia al PC per premere Consenti".
+  - **Zyruel al PC:** prima della richiesta gli si dice che sta per comparire e che va premuto
+    "Consenti"; se non si sa dov'è, glielo si chiede.
   Prima si avvia la finestra di prova (`prove\dev.bat`), poi
   si chiede, in una sola richiesta, `["z-f-dev.exe", "File Explorer"]`:
   - `"z-f-dev.exe"` o il percorso completo dell'exe. `"z-f-dev"` e `"[z]f"` non sono
     riconosciuti, e nemmeno l'exe se non è in esecuzione (39 richieste fallite nelle sessioni
     della 1.0.0-beta.4; lo ferma `.claude/hooks/regole.sh`). Lo stesso per i programmi di prova
     (`"dialoghi-prova.exe"`, avviato prima);
+  - con `systemKeyCombos: true` lo strumento manda anche Alt+Tab e Alt+F4 (provato l'1/12: prima
+    le prove con Alt+Tab restavano da fare). Con `clipboardWrite` il `type` di un testo lungo
+    passa dagli appunti di Zyruel e li sostituisce: lo si dice. L'1/12 anche senza
+    `clipboardWrite` un `type` con un percorso (`C:\…`, `\\server\…`) è passato dagli appunti
+    ("Typed (via clipboard)"): lo si dice sempre prima di scrivere percorsi;
   - `"File Explorer"`, concesso solo per il clic: quando davanti c'è il desktop lo strumento
     rifiuta qualsiasi clic, anche quello che riporta davanti z-f-dev ("The desktop shell is
     frontmost": 13 volte in 7 sessioni della 1.0.0-beta.6, poi chiesto a parte in 5). Si usa solo
@@ -183,6 +210,36 @@ può (con il controllo dello schermo); altrimenti gli si chiede uno screenshot. 
   nel desktop o nella finestra di Claude e il batch si ferma (44 volte nella 1.0.0-beta.4).
   - Per riportarla davanti si clicca, **mai `open_application` su z-f-dev**: avvia una seconda
     finestra di prova (3 volte nella 1.0.0-beta.6, lo ferma `regole.sh`).
+  - La finestra di avanzamento di Windows di una copia lunga va davanti e prende la tastiera:
+    un tasto durante la copia va a lei (1/12, Ctrl+Shift+N perso). Prima si clicca sulla lista.
+    Compare con un ritardo e può riprendere la tastiera anche dopo quel clic (prompt 015: ↓ è
+    arrivato a [z]f, il "txt" del filtro subito dopo no): un filtro "durante la copia" si scrive
+    prima di incollare, e durante si cambia solo il cursore, con un clic e una freccia.
+  - La barra del titolo di [z]f è la barra delle schede: dopo aver ristretto la finestra il "+"
+    si sposta, e un clic "al centro" può aprire una scheda (1/12). Il punto si riprende dallo
+    screenshot dopo ogni cambio di dimensione.
+- **Il tema chiaro non si giudica dallo screenshot:** lo strumento schiarisce i colori quasi
+  bianchi (bordi `C_LINE`, righe alterne `C_CODE`, selezione `C_SEL` spariscono, il testo nero
+  sembra grigio), anche nello zoom. Si guarda con `prove\cattura.ps1` (pixel veri in un PNG, poi
+  Read), che però vede la barra dello strumento in alto a destra (1/12: tabelle "senza bordi" che
+  invece li avevano).
+- **`hold_key` non ripete:** tiene il tasto, ma Windows non manda le ripetizioni per i tasti
+  simulati (1/12: X tenuta 2 s nel filtro scrive una X sola). Le prove "tenendo premuto" un tasto
+  restano a Zyruel.
+- **Niente tasti col tasto del mouse premuto:** dopo `left_mouse_down` lo strumento rifiuta ogni
+  `key`, anche in una chiamata a parte (1/12: "the left mouse button is already down"). Le prove
+  "trascinando…, Alt+Tab" o "…, Esc" restano a Zyruel. Un clic con un tasto (`text: "shift"`)
+  preme prima il tasto, come una persona: con un menu di [z]f aperto Shift lo chiude.
+- **Mouse fermo e lista che cambia:** i cambi si fanno da fuori (un file creato o rinominato da
+  Bash nella cartella di prova), non coi tasti: ogni tasto chiude il tooltip (`WM_KEYDOWN` →
+  `tipHide`), anche F5. I totali delle cartelle restano in cache 60 s (`DS_FRESH`): per vederli
+  cambiare si aspetta un minuto con `wait` dello strumento (il `sleep` lungo di Bash è bloccato).
+- **Alt+Tab verso una finestra concessa:** con una seconda finestra z-f-dev aperta per ultima
+  (`prove\dev.bat` su un'altra cartella di prova) Alt+Tab va lì e i clic dopo restano permessi; la
+  stessa finestra fa da sorgente per i "file trascinati da fuori" (1/12).
+- **Ingrandire, non trascinare il bordo fuori:** un `left_click_drag` che finisce sul desktop è
+  rifiutato (Explorer solo clic), quindi la finestra si allarga col pulsante ingrandisci, e un
+  pannello si stringe trascinando il suo divisorio dentro la finestra.
   - Se davanti c'è un'app che non è né z-f-dev né il desktop (un desktop remoto, un programma
     di cattura), Zyruel sta usando il PC: ci si ferma e si aspetta (sopra, "Rispetto per
     Zyruel").
@@ -203,12 +260,29 @@ può (con il controllo dello schermo); altrimenti gli si chiede uno screenshot. 
 - **Le coordinate si leggono dallo screenshot intero, non dallo zoom:** l'immagine dello zoom non
   dice la sua scala, e una x stimata da lì sbaglia di qualche pixel (prompt 007: un doppio clic su
   "10" è caduto sullo spazio prima). Lo zoom serve a guardare, poi il punto si prende sullo
-  screenshot.
+  screenshot. Lo stesso per il PNG di `cattura.ps1` (1/12: un clic su "… 3 voci" stimato da lì è
+  caduto sulla parentesi, e sembrava un difetto).
+- **Alt+Tab verso Claude:** la finestra di Claude sta sull'altro monitor, quindi dopo Alt+Tab il
+  mouse resta sopra z-f-dev e Windows le manda un movimento: si prova il caso "un'altra app
+  davanti che non copre il mouse" (1/12, tooltip che tornava). Chi è davanti lo dice
+  `GetForegroundWindow` (da PowerShell con `Add-Type`), non lo screenshot, che non mostra Claude.
+- **Clic rapidi (doppi, tripli):** due `middle_click` o `left_click` di fila nel batch arrivano
+  come due clic separati, non come doppio clic (prompt 014: due clic centrali hanno chiuso due
+  schede invece di provare `WM_MBUTTONDBLCLK`). Si mandano alla finestra nel punto del mouse come
+  li manda Windows (DOWN, UP, DBLCLK, UP, DOWN…) con `PostMessageW`, come fa `rotella.py`; il
+  `double_click` dello strumento invece arriva come doppio clic.
 - **Ciò che si sposta sotto il mouse:** lo strumento muove il mouse e clicca dopo più dei ~100 ms
   di una dissolvenza. Il glifo rosso di un preferito, sotto il mouse, scivola a sinistra del
   cestino: col solo strumento lo si clicca dove sta dopo l'hover (`mouse_move`, attesa, clic); un
   clic durante la dissolvenza si prova mandando movimento e clic insieme alla finestra, come fa
   `rotella.py` con la rotellina (prompt 009: il clic dello strumento armava il cestino).
+- **Una zona coperta nello screenshot:** lo strumento copre con un rettangolo la finestra di
+  un'app non concessa, anche quando sta dietro (prompt 016: il centro dello schermo, sopra la
+  finestra ingrandita). `cattura.ps1` lì vede i pixel veri di z-f-dev (2/12: i valori di F12),
+  quindi la zona si legge da lì; per cliccare si porta la finestra di prova fuori dalla zona con
+  `sposta.ps1` (2/12: a sinistra, 600 × 1330), mai un clic dentro la zona coperta. La barra di
+  Claude, in alto a destra e sempre in primo piano, invece copre davvero: una finestra ingrandita
+  ci finisce sotto (anche per `cattura.ps1`), una larga 2000 px no.
 - **Un avviso che non si vede:** sta tra il filtro e i contatori, e con la finestra di prova
   stretta e l'anteprima larga non ha spazio (prompt 009): si chiude l'anteprima (Alt+P) o si
   allarga la finestra prima di guardarlo.
@@ -242,7 +316,7 @@ segnalare:
 - può comparire `messaggio lento 0x0006`, con dentro `0x0281`: è il primo fuoco della finestra,
   in cui Windows avvia il Text Input Framework (di solito 12 ms, a volte 25–80;
   `prove\ime-avvio.cpp`). Dopo la 0.25 succede dopo il primo frame (F12, "attivazione"), quindi
-  non ritarda più il contenuto (`prove\da-verificare.md` sezione 00000000000000);
+  non ritarda più il contenuto (`docs/ARCHITETTURA.md`, "Avvio, finestra e rendering");
 - `attesa vsync lunga` (40–110 ms) è un debito tecnico noto (CLAUDE.md): si segnala solo se
   cambia;
 - `chiusura: file salvati` a ogni chiusura della finestra principale (0,2–0,8 ms): si segnala

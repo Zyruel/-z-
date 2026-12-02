@@ -515,10 +515,7 @@ static void updRestartAll() {
 }
 
 // Una pagina web nel browser predefinito: ShellExecute può metterci, la chiama un thread
-static void updOpenPage(const wchar_t* url) {
-    HANDLE h = CreateThread(nullptr, 0, openThread, _wcsdup(url), 0, nullptr);
-    if (h) CloseHandle(h);
-}
+static void updOpenPage(const wchar_t* url) { shellOpenStart(url); }
 
 // Clic sull'icona accanto alla versione nelle opzioni: aggiorna, apre la Release, o controlla di nuovo
 static void updAction() {

@@ -97,6 +97,7 @@ condivise sono in `app.h`.
 | `zipout.cpp` | dallo zip verso fuori: aprire, copiare e trascinare con i file estratti su un thread in `%TEMP%\z-f` |
 | `listmouse.cpp` | lista col mouse: selezione col rettangolo, colonne ridimensionabili (trascinamento, adattamento al contenuto), bordi dei pannelli |
 | `menu.cpp` | menu contestuale nostro (lista, voci della barra laterale, schede, rilascio col tasto destro, vista) |
+| `profiles.cpp` | profili: schede e anteprima di una finestra salvate con un nome (`profili.txt`), apertura al posto delle schede o in una finestra nuova, tendina nella barra del titolo |
 | `hybrid.cpp` | WARP all'avvio, poi passaggio alla GPU |
 | `input.cpp` | tastiera, mouse, messaggi della finestra |
 | `main.cpp` | avvio, istanza unica e ciclo dei messaggi |
@@ -171,6 +172,12 @@ condivise sono in `app.h`.
 - **Finestra Win32** con swapchain D3D11 in modalità flip e latenza di un frame
   (`SetMaximumFrameLatency(1)` e l'oggetto d'attesa della swapchain). La finestra compare subito
   con lo sfondo del tema.
+- **Attivazione dopo il primo frame** (`main.cpp`, dopo la 0.25, deciso con Zyruel): la finestra
+  si mostra con `SW_SHOWNOACTIVATE`, poi si crea D3D e si disegna il primo frame, e solo dopo
+  `SetForegroundWindow`. Se chi avvia [z]f chiede la finestra ridotta a icona o ingrandita
+  (`STARTUPINFO`), si mostra come prima. In F12 "attivazione (dopo il primo frame)";
+  `--prova-avvio` scrive nel registro "prova avvio: contenuto" e "prova avvio: primo fuoco" (con 1
+  se la finestra è in primo piano) e chiude la finestra.
 - **Rendering ibrido** (predefinito, `hybrid.cpp`): il primo frame lo disegna WARP, il renderer
   software di Direct3D. Quando WARP è pronto, un thread inizializza la GPU; poi il programma passa
   alla GPU senza sfarfallio: disegna su una seconda finestra figlia posta sotto la prima, aspetta
@@ -278,6 +285,16 @@ condivise sono in `app.h`.
   `CreateWindowEx` ritardavano tutto l'avvio (1,6–2,8 ms, contro 0,0 dell'icona generica).
 - Con la finestra coperta l'attesa del vsync può arrivare a 100 ms: per questo il ciclo aspetta
   vsync e messaggi insieme.
+- L'attivazione va dopo il primo frame perché il primo fuoco di una finestra costa a Windows
+  14–17 ms (il secondo 0,5 ms): avvia il Text Input Framework del thread (`textinputframework.dll`,
+  `CoreMessaging.dll`, `CoreUIComponents.dll`, `wintypes.dll`, `Oleacc.dll`, `OLEAUT32.dll`…), che
+  serve a IME, pannello delle emoji e dettatura. Nel registro è il "messaggio lento 0x0006" (a
+  volte con dentro `0x0281`, `WM_IME_SETCONTEXT`), in `DefWindowProc`: [z]f non gestisce né
+  `WM_ACTIVATE` né `WM_IME_SETCONTEXT`. Caricare prima quelle DLL su un altro thread toglie solo
+  circa 3 ms: il resto è l'avvio per thread, che si fa solo sul thread della finestra.
+  Disattivare il Text Input Framework per [z]f toglierebbe anche IME ed emoji: no. Le volte lente
+  (25–80 ms) sono probabilmente l'attesa di un altro processo di Windows, come TextInputHost, o la
+  cache del disco fredda.
 - L'hover si ricalcola a ogni frame invece che dopo ogni cosa che sposta la lista (rotellina,
   scorrimento morbido, filtro, ricarica, gruppi, pannelli che si aprono): un punto solo le copre
   tutte, anche quelle che verranno, e un frame si disegna solo quando qualcosa è cambiato.
@@ -303,6 +320,19 @@ condivise sono in `app.h`.
   58 ms, a disco freddo): è anche il costo in più di una finestra separata, prima del suo avvio.
 - con l'icona l'exe cresce di 46 KB, quasi tutti suoi (1.050.624 → 1.097.728 byte); il contenuto
   visibile non cambia (`prove\avvio.bat`, 20 avvii alternati: mediana 52,5 ms senza, 52,9 con).
+- primo fuoco con `prove\ime-avvio.cpp` (una finestra nascosta che prende il fuoco solo nel suo
+  thread), 20 processi: 14–17 ms. Prima dello spostamento il registro aveva "messaggio lento
+  0x0006" in 3 avvii su 91 (25,5, 58,9 e 77,6 ms), sempre 40–85 ms dopo "--- avvio", cioè in
+  `ShowWindow`. Attivazione dentro `ShowWindow` e dopo il primo frame a confronto
+  (`prove\avvio.bat` con `--prova-avvio`, 16 avvii alternati per build):
+
+  | | contenuto visibile (mediana, min–max) | primo fuoco | in primo piano |
+  |---|---|---|---|
+  | in `ShowWindow` | 74 ms (56–120) | 29 ms (16–65), prima del frame | 16 su 16 |
+  | dopo il primo frame | **51 ms** (37–63) | 11,5 ms (10–14), dopo il frame | 16 su 16 |
+
+  Con `--prova-avvio` la chiusura subito dopo l'avvio registra "messaggio lento 0x0010" (30–100 ms,
+  a volte con dentro "0x0086"): è la chiusura a metà del passaggio WARP → GPU, solo nella prova.
 
 ## Lettura delle cartelle e lista
 
@@ -342,8 +372,30 @@ condivise sono in `app.h`.
   un'ancora per gli intervalli. Il filtro tiene le voci selezionate che restano visibili; se la
   selezione era di una sola voce, passa al primo risultato.
 - **Selezione col rettangolo** (`listmouse.cpp`): ogni movimento ricalcola la selezione dalla
-  copia fatta al clic (memset/memcpy più le righe toccate). Comportamento: `DESIGN.md`,
-  "Rettangolo di selezione".
+  copia fatta al clic (memset/memcpy più le righe toccate). Una ricarica della stessa cartella
+  (`listReload`, anche nell'anteprima) rifà per nome quella copia e l'ancora (`mqReload`, col
+  Listing vecchio ancora vivo) e il rettangolo continua. La rimappatura per nome è una sola,
+  `remapByName` (`app.cpp`): flag di selezione e indici di voce, usata da `listReload` (selezione,
+  ancora, cursore, voce in rinomina) e da `mqReload`. Il punto di partenza è in coordinate del
+  contenuto, ma segue la sua voce (`MQ.start`, sullo spazio vuoto la più vicina, `cellAt`): a ogni
+  `applyFilter` (ricarica, filtro, gruppi, un totale di cartella arrivato: `refilterQuiet`) e a
+  ogni `layoutItems` (zoom, finestra, anteprima; cioè a ogni frame, in O(1) con l'indice di vista
+  `MQ.startVi`, ricercato solo da `applyFilter` e `mqReload`, che cambiano la vista) `mqFollow` lo
+  sposta quanto la sua cella
+  (`itemRect`); da una voce su tutti e due gli assi, dallo
+  spazio vuoto solo lungo l'asse delle linee (in Icone la voce più vicina che va a capo porterebbe
+  il punto di là dalla riga). Nella ricarica `applyFilter` la salta (`MQ.cur` è ancora il Listing
+  vecchio) e la chiama `mqReload` dopo la rimappatura.
+  *Perché:* con il punto fermo, un file nuovo in cima faceva partire il rettangolo dalla voce sopra
+  (visto l'1/12: da file-30, selezione file-25…29). *Provato* (prompt 016): Dettagli, Elenco,
+  Icone (da una voce) e anteprima di una cartella con un file nuovo in cima; Dettagli per
+  Dimensione con una cartella nuova che col totale passa nel gruppo dei file; con la build finale
+  di nuovo Dettagli da file-30 (2/12). *Misurato* (2/12, `build.bat dev`, WinSxS con 30.734 voci
+  tutte selezionate, F5 ripetuto, "ultima ricarica" in F12): 67,4–77,0 ms, mediana 69,1 (6
+  ricariche) con `remapByName`, contro 68,5–73,8 ms, mediana 70,6 (6) con la build di prima
+  (c0200f1): nessuna differenza fuori dal rumore. Lettura 29–31 ms, chiavi 9–9,6, ordinamento
+  4 ms in tutte e due. Chiuso col tasto premuto, `MQ.lost` tiene
+  fermi hover e tooltip fino al rilascio. Comportamento: `DESIGN.md`, "Rettangolo di selezione".
 - **Colonne** (`columns.cpp`): una tabella (`kCols`, per `COL_*`) dice titolo, chiave in
   `impostazioni.txt`, allineamento e verso del primo ordinamento; `kColOrder` l'ordine sullo
   schermo, `kColYield` quello in cui cedono con la finestra stretta. Layout, intestazione, celle,
@@ -489,10 +541,88 @@ condivise sono in `app.h`.
   scheda attiva, le altre restano in attesa come quelle aperte in background. Avviando [z]f su
   una cartella, le schede riaperte vanno prima e quella cartella resta attiva (senza doppioni).
   Solo la finestra principale: quelle aperte con "Nuova finestra" non si riaprono, e quelle
-  aperte con un'opzione `--` non salvano niente.
+  aperte con un'opzione `--` non salvano niente. Con un profilo in uso la prima riga è
+  `profilo=<nome>`, e il nome torna sul pulsante dei profili.
+- **Profili** (`profiles.cpp`, prompt 013): le righe di `tabsSerialize` più quelle dell'anteprima
+  di `impostazioni.txt` (`anteprima`, `anteprima_posizione`, `anteprima_larghezza`,
+  `anteprima_altezza`), salvate con un nome in `profili.txt` (un blocco per profilo che comincia con
+  `profilo=<nome>`; un blocco senza nome, senza schede o con un nome già visto si salta). Il file lo
+  legge il thread veloce dell'avvio (un file in più, piccolo o assente) e un thread a ogni apertura
+  della tendina (`profilesRefresh`), perché ogni finestra è un processo e un'altra può averlo
+  cambiato: la rilettura tiene `g_writeLock` e lascia la memoria com'è se un salvataggio di
+  questa finestra è ancora in coda, un contatore di scritture scarta quella partita prima di una
+  scrittura e uno delle riletture (`PF.reads`) quella partita prima di un'altra rilettura. Un file
+  che c'è ma non si apre (un'altra finestra lo sta sostituendo, un antivirus) non vale "nessun
+  profilo" (`profilesReadFile`): la memoria resta com'è e, se non si è letto all'avvio, un
+  salvataggio lo dice invece di scrivere un elenco parziale. Si scrive intero con `saveDataAsync`,
+  ma il testo lo prepara il thread di scrittura (`PendingWrite::merge`, `MergeWrite`:
+  `profilesMake` e `profilesDone`): con `g_writeLock` e un mutex con nome (`Local\z-f-profili`,
+  le altre finestre sono altri processi) rilegge il file e ci applica solo le modifiche di questa
+  finestra (`ProfOp`, salva o elimina), così un profilo salvato intanto da un'altra finestra resta;
+  il mutex resta preso fino alla rinomina. Le modifiche escono da `g_profOps` solo a file scritto, e
+  l'elenco scritto torna alla finestra; se il file non si rilegge (riprovato `SAVE_TRIES` volte) o
+  non si scrive, restano in coda e si riprova dopo `PROFILE_RETRY` (timer 22, `profilesRetry`), o
+  prima con un altro salvataggio, al più tardi all'uscita; intanto nessuna rilettura le toglie dalla
+  memoria. Dopo `PROFILE_RETRY_MAX` tentativi di fila (disco pieno, cartella non scrivibile) il
+  timer si ferma e un avviso lo dice, una volta: resta il tentativo di un altro salvataggio o della
+  chiusura. Alla chiusura (`g_profClosing`, da `WM_DESTROY` e `WM_ENDSESSION`) nessun messaggio alla
+  finestra; `profili.txt` resta in coda per il `saveFlush` di fine processo. Una finestra aperta con `--profilo` riprova la lettura `SAVE_TRIES` volte; se il file non
+  si legge lo dice ("profili.txt non si legge"), non "profilo non trovato". Provato a schermo il 2/12 (prima della 1.0.0-beta.11): un
+  profilo aggiunto al file da fuori con la casella del nome aperta resta dopo Invio; con il file
+  bloccato da un altro processo la tendina tiene i profili, il profilo salvato intanto resta in
+  memoria e arriva nel file col salvataggio dopo lo sblocco. Misurato: rilettura e unione
+  (F12, "profili: rilettura e unione") 0,24 ms con 7 profili in locale.
+  - **Al posto delle schede** (`tabsReplace`): le schede del profilo entrano in attesa in fondo,
+    la sua scheda attiva diventa quella della finestra con `tabActivate` (che rimette la vecchia
+    nel suo guscio), poi le vecchie si chiudono con `tabClose`: nessuna lettura in più, nessuno
+    stato da rifare a mano. Prima l'anteprima (`profilePreview`: `settingsApply` sulle righe del
+    profilo, poi `previewPlace` e `previewToggle`, che sanno cosa liberare e ridisporre).
+  - **In una finestra nuova:** `--profilo=<nome>`; il thread veloce del processo nuovo cerca il
+    profilo (`profileFind`) e lo consegna come le schede da riaprire, con le righe dell'anteprima
+    in fondo a quelle di `impostazioni.txt` (valgono loro, senza riscrivere il file). Un nome che
+    non c'è: la cartella utente e un avviso.
+  - **Misurato** (1/12/2026, `--prova-avvio`, 8 giri alternati, mediane di "contenuto" e
+    "icone"): build di prima del prompt (3aee222) 65,6 e 98,0 ms; build di oggi senza
+    `profili.txt` 49,9 e 76,7 ms, con `profili.txt` (2 profili) 41,1 e 68,0 ms: nessun
+    peggioramento, le differenze stanno nella variazione da un avvio all'altro (min–max 36–112 ms).
+    Un profilo in una finestra nuova (`--profilo=Lavoro`: 2 schede, anteprima in basso su un
+    file di testo) 55,9 e 81,2 ms, dentro il riferimento di 64–80 ms per il contenuto.
+    Aprire un profilo al posto delle schede costa quanto aprire la sua cartella attiva: le altre
+    schede non si leggono finché non diventano attive (non misurato a parte).
+  - **Il nome sul pulsante** lo misura `titleLayout` (`app.cpp`, la barra del titolo: `layout()`
+    la chiama a ogni frame, e da sola `tabNew`, `tabClose`, `tabsRestore` e `tabsReplace`, perché i
+    clic tra un cambio di schede e il frame dopo trovino la geometria giusta): prende lo spazio che
+    resta dopo le schede aperte, ognuna larga `TAB_MIN`. Un `textWidth` per chiamata, solo con un
+    profilo in uso.
+  - **Schede chiuse col mouse sulla barra** (`tabClose`, `titleMouseOver` con `GetCursorPos`):
+    `A.tabHoldW` e `A.profHoldW` tengono la larghezza delle schede e del nome di prima, così la ×
+    della scheda dopo arriva sotto il mouse. L'hover delle schede è `tabHoverAt` (da
+    `WM_MOUSEMOVE` e da `hoverFollowList` a ogni frame, con le sue esclusioni: trascinamenti, menu,
+    pannelli, tasto premuto): con una scheda nuova, la fine della tenuta, il testo o la scala la ×
+    evidenziata resta quella sotto il mouse fermo. Chiusa una scheda col clic il tasto è ancora
+    premuto, e `tabClose` la rifà subito con `tabHoverAtCursor` (solo col mouse sulla barra).
+    `tabHit` scarta la y sotto zero (il mouse sopra la finestra). `titleHoldCheck` lascia andare
+    la tenuta quando il mouse esce dalla barra (`WM_MOUSEMOVE`, `WM_MOUSELEAVE`, `WM_NCMOUSEMOVE`,
+    `WM_NCMOUSELEAVE`); `titleHoldRelease` subito, e solo lei azzera i due valori, con una scheda
+    nuova, un profilo aperto o salvato, `WM_SIZE`, un cambio di scala (`onDpi`) o di testo
+    (`fontSizeStep`) e `WM_ACTIVATEAPP` verso un'altra app. Con la tenuta il secondo clic rapido
+    (`WM_LBUTTONDBLCLK` sulla ×, `WM_MBUTTONDBLCLK` su una scheda) chiude come il primo,
+    altrimenti tre clic in fretta ne chiuderebbero due. I clic chiudono con `tabClickClose`:
+    l'ultima scheda solo se dal clic precedente sulla barra delle schede è passato più del tempo
+    del doppio clic, perché il terzo clic rapido arriva come `WM_LBUTTONDOWN`. `tabBarPress`, in
+    testa ai quattro gestori (giù e doppio, sinistro e centrale), registra ogni pressione sulla
+    barra (`A.tabClickAt`, `A.tabClickPrev`), anche quella che chiude solo un menu o "Vai a".
+    Il clic centrale con un menu aperto lo chiude e basta (`g_menuClickAt`), con "Vai a" aperto
+    lo stesso (`gotoMouseDown`), e il secondo clic rapido allora non chiude la scheda
+    (`GT.closedAt`, `g_menuClickAt`, come `gotoDblClk`). `WM_LBUTTONUP` rifà l'hover delle schede:
+    dopo un clic sul +, che si sposta, un frame può non arrivare più.
+    Senza tenuta, chiudendo una scheda il nome cresceva e la barra scivolava a destra: il clic dopo
+    chiudeva la scheda di sinistra (dal controllo dell'1/12).
 
 **Perché così.** La barra delle schede è sempre visibile: se comparisse alla seconda scheda, il
-contenuto salterebbe in basso proprio mentre si clicca.
+contenuto salterebbe in basso proprio mentre si clicca. I profili sono le schede di una finestra,
+non di tutte: ogni finestra è un processo, e raccoglierle tutte vorrebbe un messaggio a ognuna
+(scelta di Zyruel; l'idea di un processo solo è in `idee.md`).
 
 ## Icone
 
@@ -518,8 +648,9 @@ contenuto salterebbe in basso proprio mentre si clicca.
   shell (`shellReady`). Lo stesso aspetta l'icona grande dell'anteprima e delle miniature
   (`pvBigIcon`), che usa le stesse icone di sistema su un altro thread.
 - L'alfa si ricava disegnando l'icona due volte, su nero e su bianco. Le icone vanno nell'atlante
-  BGRA sulla GPU; finché un'icona non è pronta si vede un segnaposto, che l'icona sostituisce con
-  una dissolvenza incrociata, e il thread UI non aspetta mai. Per la cache c'è anche una copia
+  BGRA sulla GPU; finché un'icona non è pronta si vede un segnaposto (`render.cpp`, linguetta e
+  corpo di una cartella o un foglio, con le proporzioni `PH_*` di `theme.h`), che l'icona
+  sostituisce con una dissolvenza incrociata, e il thread UI non aspetta mai. Per la cache c'è anche una copia
   sulla CPU, così le icone si ricaricano quando si passa da WARP alla GPU.
 
 **Perché così.**
@@ -623,6 +754,9 @@ contenuto salterebbe in basso proprio mentre si clicca.
 **Come funziona: tooltip** (`tooltip.cpp`).
 
 - Compare dopo `TIP_DELAY` (500 ms) fermi, `TIP_DELAY_NEAR` (60 ms) passando tra elementi vicini.
+  Solo a finestra attiva (`tipMouseMove` guarda `GetForegroundWindow`): il movimento che Windows
+  manda al cambio di finestra attiva, col mouse ancora sopra [z]f, lo riaccenderebbe subito dopo
+  il `tipHide` di `WM_ACTIVATEAPP`.
 - Le informazioni dal disco le legge `readInfo` su un thread, e il tooltip le aspetta al massimo
   `TIP_INFO_WAIT` (150 ms), così compare già completo. `fileRows` e `driveRows` le mettono in
   righe, anche per l'anteprima.
@@ -721,7 +855,8 @@ Mostra la voce sotto il cursore e la segue mentre ci si muove con le frecce.
     solo quelli. `pvEachRow` passa il nodo chiuso della riga (`cn`): una riga sola, poi la riga
     dopo il nodo; `pvRows`, `pvStepUp`/`pvStepDown` e `pvTextScroll` saltano le righe nascoste.
     `pvClosedRow` dà le tre parti della riga di un nodo chiuso, la stessa per disegno, clic
-    (`pvTextHit`, `pvNodeHit`) e selezione. Il testo comincia a `pvTextX`, dopo la colonna dei
+    (`pvTextHit`, `pvNodeHit`) e selezione; se la riga non ci sta in `PV.wrapW` taglia il testo
+    prima della parentesi con "…" (`cut`, `cutW`, `ell`), così "… N voci" resta dentro. Il testo comincia a `pvTextX`, dopo la colonna dei
     quadratini se ci sono nodi. Il clic sul quadratino passa prima della selezione
     (`previewTextDown`; in `previewTextDblClk` il secondo clic si ignora, come per i gruppi); l'hover
     da `previewNodeHover` (`WM_MOUSEMOVE`, e a ogni frame `hoverFollowList`, così segue il testo che
@@ -798,8 +933,8 @@ Mostra la voce sotto il cursore e la segue mentre ci si muove con le frecce.
     build): `md_252k.md` da 2,65 a 2,81 ms (+0,16, 6%), sul thread dell'anteprima. Il lavoro in più
     è poco (qualche confronto per `]` e per link); il resto viene da come il compilatore dispone
     `inl`: togliendo uno qualsiasi dei cambi il tempo torna quasi quello di prima, e `dest` divisa
-    in due funzioni costava altri 0,1 ms. Tenuto da Zyruel il 30/11 (CLAUDE.md, principio 2);
-    motivo proposto da Claude, da confermare: 0,16 ms su un thread, solo per i Markdown, contro
+    in due funzioni costava altri 0,1 ms. Tenuto da Zyruel il 30/11 (CLAUDE.md, principio 2),
+    con questo motivo (confermato il 30/11): 0,16 ms su un thread, solo per i Markdown, contro
     secondi sul thread con i file fatti apposta.
   - *Tabelle (`MD_TABLE`):* una riga con `|` e sotto la riga `| --- |` con le stesse celle
     (`mdTableSep`, che dà l'allineamento di ogni colonna; `mdCells` divide una riga come GitHub:
@@ -1191,8 +1326,71 @@ tolto 2.842 voci su 10.266 in 0,6 ms, con il lock tenuto al massimo 0,17 ms per 
   percorso nuovo è una cartella in più in `Network Shortcuts`.
 - **Proprietà di Questo PC** apre Impostazioni › Sistema › Informazioni (`ms-settings:about`) su
   un thread.
-- **Preferiti** in `%APPDATA%\z-f\preferiti.txt`: una riga per cartella, con il nome mostrato dopo
-  un tab (facoltativo, modificabile a mano).
+- **Preferiti** in `%APPDATA%\z-f\preferiti.txt`: una riga per preferito, con il nome mostrato dopo
+  un tab (facoltativo, modificabile a mano) e, per un file, un altro tab e `file`
+  (`percorso\t\tfile` se il nome è quello del file). Una riga senza il terzo campo è una cartella,
+  così i file di prima si leggono come prima.
+- **File tra i preferiti** (`SideItem::file`): che è un file lo dice `preferiti.txt`, così il primo
+  frame ha l'icona giusta senza il disco; `sideThread` (voci locali) e `sideSlowThread` (rete e
+  ottiche) lo correggono con `GetFileAttributesW`, che il secondo faceva già e il primo fa ora per
+  ogni preferito locale, e il file si risalva se cambia (una riga scritta a mano, un file diventato
+  cartella). Gli attributi letti restano in `SideItem::attr` (non si salvano) per l'icona. Uno zip è
+  un file già dal nome (`readFavFile`, `favToggle`: anche Ctrl+D con lo zip aperto), perché
+  `sideSlowStart` non tocca gli zip e su una rete nessuno lo correggerebbe. Un file tiene il suo
+  nome: quello della shell perderebbe l'estensione secondo Explorer. `favPlain` distingue i file
+  che si aprono con la loro app da uno zip, che si apre come una cartella (anche in una nuova scheda
+  e in "Vai a"), guardando solo il nome. `sideOpen` è l'apertura di ogni voce della barra (clic, menu, clic centrale,
+  Ctrl+clic): la cartella del file in una nuova scheda con `linkReveal`; il file con
+  `favOpenThread`, che prima ne legge gli attributi e poi chiama la shell (`shellOpenNow`, la
+  stessa chiamata del doppio clic), e consegna l'esito (`WM_APP_FAVOPEN`): un errore va a
+  `listErrNotice` come per una cartella (il glifo della voce se la rete non risponde, altrimenti
+  l'avviso, per esempio "Percorso non trovato"); un file dentro uno zip (solo da una riga scritta a
+  mano) non c'è sul disco e finisce lì, senza la shell; riuscito toglie il glifo (`sideNetResult`);
+  se intanto è diventato una cartella la corregge e la apre, se la scheda è ancora dov'era
+  (`hereNow`/`stillAt`). Un secondo clic sullo stesso file mentre il primo aspetta non lo riapre
+  (`g_favPending`, un'apertura per file); "Ricollega…" riuscito lo riapre comunque, e l'apertura
+  di prima diventa superata già al clic su "Ricollega…" (`favOpenSupersede`: la rete torna proprio
+  con la ricollegatura, e l'attesa vecchia finirebbe prima che parta la nuova; `FavOpen::stale`,
+  condiviso con la sua voce di `g_favPending`). Un clic sulla voce durante la ricollegatura apre
+  lui, e l'esito di "Ricollega…" non riapre (`favOpenLive`). Il file si apre anche se intanto la
+  scheda è andata altrove: un'app non porta via dalla cartella, e il clic di prima, superato, non
+  lo aprirebbe più. L'apertura superata: il suo
+  thread non chiama la shell (il file si aprirebbe due volte se la rete torna), il suo esito si
+  scarta anche se arriva dopo quello nuovo, e non conta più per l'anello né come apertura in corso.
+  Non provato a schermo (serve una rete che cade). Se la shell non lo apre lo dice
+  Windows; il codice va solo in F12.
+  Mentre aspetta (una rete spenta: 20–45 s) la voce mostra l'anello nella colonna del glifo, con o
+  senza glifo (`favOpening`): dopo `LOADING_AFTER` dal clic, come "caricamento…" di una cartella,
+  così un file che si apre subito non lampeggia (scelta di Zyruel, prompt 015). Il frame in cui
+  compare lo chiede il timer 21; `FavPending::spin` dice da quando si vede, e dopo l'esito resta
+  almeno un giro da lì, se si è visto. Un anello che si vede già (dopo "Ricollega…", `again`, o il
+  giro finale dell'apertura di prima quando si riclicca) continua senza attesa.
+  F12: "preferito-file aperto (thread)", dal clic all'esito, col codice se non si è aperto.
+  L'icona è quella che il file ha nella lista (`iconForFile`, con `iconReal` e `iconExt` divise
+  da `iconFor`): un tipo con l'icona per file (.exe, .lnk) aspetta gli attributi senza icona, così
+  un file solo online non si legge (`onlineOnly`) e non si vede l'icona del tipo cambiare in quella
+  vera; un file che i thread non trovano (`SideItem::attr` = `INVALID_FILE_ATTRIBUTES`) o su una
+  voce non raggiungibile ha l'icona del tipo (la shell aspetterebbe la rete); un preferito nascosto,
+  file o cartella, ha `C_ICON_HIDDEN`. Limiti noti: una versione di [z]f di prima legge una riga
+  `percorso\t\tfile` come una cartella col nome "→file" (tornare indietro non è previsto); una
+  cartella vera chiamata `x.zip` tra i preferiti è segnata file dal nome e corretta da `sideThread`
+  a ogni avvio (si risalva), su una rete mai (`sideSlowStart` non tocca gli zip). Un file non riceve file trascinati; "Vai a" non elenca i preferiti-file;
+  "Ricollega…" su un preferito-file lo apre con la sua app (`NetJob::openFile`). Dal menu della
+  lista si aggiunge un file solo fuori da uno zip (dentro andrebbe estratto per aprirsi) e non in
+  Questo PC (`selectedFav`); trascinati sui preferiti si aggiungono file e cartelle che ci sono sul
+  disco; le copie temporanee estratte da uno zip per il trascinamento (`zipTempRoot`) si rifiutano
+  già mentre si trascina (`DD.srcZipTemp`, calcolato una volta). `shellOpenStart` (`shell.cpp`)
+  avvia il thread che apre un percorso o un indirizzo con la shell (`shellOpenNow`): il doppio clic,
+  un file estratto da uno zip, la pagina dell'aggiornamento, le Proprietà di Questo PC; il
+  preferito-file ha il suo thread perché prima guarda il file e consegna l'esito.
+  Misurato (30/11, `prove\avvio.bat`, 20 avvii per build alternati con quella di prima): mediana di
+  "prova avvio: contenuto" 39,3 e 37,6 ms contro 40,0 e 35,2 ms, cioè rumore. Il primo frame non ha
+  codice nuovo oltre al terzo campo letto da `readFavFile`. Il `GetFileAttributesW` in più per
+  preferito locale in `sideThread` (F12, "barra laterale: voci locali", al primo giro di una
+  finestra nuova; 1/12): 16,7 ms con i 5 preferiti-cartella predefiniti, 23,6 e 23,8 ms con 17
+  preferiti, 9 dei quali file (uno cancellato), tutti nella stessa cartella. Circa 0,6 ms per
+  preferito in più, cartelle comprese, sul thread della barra laterale: il primo frame non aspetta.
+  Il clic su un preferito-file, F12 "preferito-file aperto (thread)": 22,9 ms per un .bat.
 - F12 mostra i due tempi ("barra laterale: voci locali", "rete e ottiche" con il numero di voci).
 - **Nome di un'unità troncato:** `drawTextKeepTail` (`text.cpp`) mette "…" prima di " (C:)", che
   resta: due misure del testo in più, solo per le voci che non ci stanno.
@@ -1265,7 +1463,17 @@ cercare una cartella sono un solo componente.
 - **Recenti** in `%APPDATA%\z-f\recenti.txt` (percorso, visite, ultima visita).
 
 **Misurato:** 0,3 ms a tasto su 20.000 nomi. Il caso peggiore (molte cartelle che arrivano dal
-thread, ognuna rifà la ricerca) si misura a parte con `prove\vai-a-misura.cpp`.
+thread, ognuna rifà la ricerca) si misura a parte con `prove\vai-a-misura.cpp`. Dal percorso
+(F4 in System32, 1/12, z-f-dev, 100%): apertura 0,28 ms con 3.403 candidati, ricerca 0,36 ms a
+tasto (peggiore 0,37), sottocartelle lette sul thread in 45,1 ms (25 cartelle).
+
+**Caso peggiore** (0.25, Ryzen 9 7900, `prove\vai-a-misura.cpp`): 30 cartelle attive con 3.000
+sottocartelle ciascuna (`DIR_MAX`), 90.000 nomi. Ogni ricerca costa 2,5–5,8 ms; la peggiore è una
+ricerca che sta tutta nel percorso delle cartelle, come "users\utente", perché ogni sottocartella
+passa al confronto col percorso intero. Con le cartelle che arrivano una alla volta la somma è
+40–70 ms, ma divisa in 30 messaggi, ognuno sotto `LOG_GOTO`, con frame in mezzo: niente da
+cambiare. Con i dati veri (preferiti e 20 recenti: 25 cartelle, 248 nomi) 0,04 ms. A campo vuoto,
+il caso più comune all'apertura, le cartelle che arrivano non entrano nemmeno nella ricerca.
 
 ## Menu e comandi della shell
 
@@ -1285,6 +1493,15 @@ thread, ognuna rifà la ricerca) si misura a parte con `prove\vai-a-misura.cpp`.
   Le scorciatoie delle voci vengono da `kShortcuts` (`options.cpp`, `shortcutFor`). Regole del
   menu (voci disattivate o assenti, scambio con `menu_completo`): `DESIGN.md`, "Menu
   contestuale".
+- **Tasti dalla tabella** (0.25, deciso con Zyruel): un tasto che esegue solo un comando è una riga
+  `K(comando, modificatori, tasto)` di `kShortcuts`. `onKey` lo cerca lì (`shortcutCmd`) e lo
+  esegue con lo stesso codice del menu (`menuRun(id, CmdCtx)`, con i `case` dei comandi senza voce:
+  `M_BACK`, `M_FWD`, `M_UP`, `M_EDIT_PATH`, `M_SIDEBAR`); `WM_SYSKEYDOWN` e `WM_SYSCHAR` passano a
+  `onKey` i tasti Alt della tabella, gli altri (Alt+F4) restano a Windows; il nome mostrato si
+  ricava dal tasto (`keyName`). I modificatori devono essere esattamente quelli della tabella:
+  Ctrl+Shift+W, Ctrl+Shift+T, Ctrl+Invio, Shift+Invio e Shift+F5, che prima facevano la stessa cosa
+  senza il tasto in più, non fanno niente. Alt+P con un menu aperto chiude il menu, come ogni
+  tasto; con "Vai a" aperto non fa niente, come Alt+frecce.
 - **Indietro e Avanti senza la tastiera normale** (`historyCmd`, `input.cpp`): i tasti laterali
   del mouse alla pressione (`WM_XBUTTONDOWN`); i tasti del browser e i gesti del touchpad
   ("Spostamento indietro/avanti" di Windows) come `WM_APPCOMMAND`. Secondo la documentazione è
@@ -1340,7 +1557,22 @@ thread, ognuna rifà la ricerca) si misura a parte con `prove\vai-a-misura.cpp`.
 - oggetto della shell: 20.000 file 1,6 s in locale, 8 s su una condivisione, sul thread; una voce
   sola 8–10 ms (Proprietà di un file 9,7 ms, "Apri con…" 8,2 ms); un percorso di rete di un NAS,
   la prima volta, 22,4 s di attesa della rete, solo sul thread del menu. Shift+Canc e Proprietà
-  di più voci si misurano a parte, con gli stessi passi, con `prove\shell-verbi.cpp`.
+  di più voci si misurano a parte, con gli stessi passi, con `prove\shell-verbi.cpp`;
+- Shift+Canc e Proprietà di più voci prima del comando (0.25, Ryzen 9 7900, file vuoti; fino ad
+  allora sul thread dell'interfaccia e fuori dal registro):
+
+  | voci | locale | `\\localhost\c$` |
+  |---|---|---|
+  | 20 | 8 ms (40 la prima volta) | 14 ms |
+  | 500 | 38 ms | 160 ms |
+  | 2.000 | 131 ms | 680 ms |
+  | 20.000 | 1.620 ms (ParseDisplayName 530, QueryContextMenu 1.100) | 8.100 ms (ParseDisplayName 8.070) |
+
+  Poi, dentro `InvokeCommand`: Shift+Canc con 20.000 voci conta gli elementi per 1,4 s prima della
+  conferma (3,1 s dal tasto alla finestra) e, risposto "Sì", elimina lì dentro (21 s per 20.000
+  file vuoti); Proprietà torna in 3 ms e la sua finestra arriva dopo 7 s dal suo thread. La
+  condivisione era SMB verso lo stesso PC: una rete vera costa di più. Un clic durante l'attesa
+  non annulla il comando (il menu sì).
 
 ## Operazioni sui file e annulla
 
@@ -1377,8 +1609,8 @@ elementi 3,6 ms sul thread (mandarli nel Cestino 98 ms).
 **Come funziona** (`drag.cpp`; aspetto in `DESIGN.md`, "Trascinamento dei file").
 
 - **Destinazioni:** una cartella della lista, lo spazio vuoto (la cartella aperta), un preferito o
-  un'unità, un segmento del percorso, una scheda (fermi `DRAG_SPRING`, la scheda si apre); tra i
-  preferiti le cartelle si aggiungono ai preferiti. Stessa unità sposta, altra unità copia; Ctrl
+  un'unità (non un preferito-file), un segmento del percorso, una scheda (fermi `DRAG_SPRING`, la
+  scheda si apre); tra i preferiti le cartelle e i file si aggiungono ai preferiti. Stessa unità sposta, altra unità copia; Ctrl
   copia, Shift sposta, Alt crea un collegamento; col tasto destro, al rilascio, il nostro menu.
 - **Mentre il mouse si muove** l'effetto si decide senza disco né shell; il controllo "dentro sé
   stessa" si rifà solo quando cambia la destinazione. Durante il trascinamento il mouse non manda
@@ -1434,6 +1666,46 @@ elementi 3,6 ms sul thread (mandarli nel Cestino 98 ms).
   percorso (copiati da dentro uno zip in Esplora file, da un telefono o da un allegato): negli
   appunti ci sono solo i formati della shell, e l'oggetto degli appunti va alla cartella come un
   rilascio (il suo `IDropTarget`, sul thread di Incolla), che li estrae.
+- **Copia nella stessa cartella** (Incolla, o trascinamento con Ctrl, dove l'elemento già si
+  trova): la shell la rifiuterebbe ("la cartella di destinazione e quella di origine coincidono",
+  solo Ignora o Annulla). `runTransfer` dà allora a `IFileOperation::CopyItem` un nome nuovo
+  (`copyFreeName`, sul thread): il primo libero tra "nome (2)", "nome (3)"…, prima
+  dell'estensione per un file ("relazione (2).docx"), in fondo per una cartella o un nome che
+  comincia col punto (".gitignore (2)"). Un " (N)" già in fondo al nome si continua, come fa
+  Windows: "note (5).txt" diventa "note (6).txt" (Zyruel, 30/11/2026, "come Windows"; l'altra
+  strada in `idee.md`); "x (0)" e "x (1)" diventano "x (2)". Da `COPY_NAMES_DIR_READ` (8) copie in
+  su i nomi della cartella si leggono una volta sola per lavoro (`dirNamesRead`,
+  `FindFirstFileEx`): chiederli al disco nome per nome sono due richieste per copia prima della
+  finestra di avanzamento, in rete un giro SMB ciascuna; sotto la soglia si chiede nome per nome,
+  che costa meno che elencare una cartella enorme in rete per una copia sola (Zyruel, 30/11/2026).
+  Se la lettura non riesce o si interrompe si torna nome per nome. Si aggiungono i nomi che arrivano nello stesso lavoro
+  e sul disco non ci sono ancora: quelli delle copie e, in un Incolla misto (appunti di una
+  ricerca), quelli degli elementi di altre cartelle, che arrivano col loro nome. Il nome automatico vale solo per un elemento la cui cartella è la
+  destinazione: incollando da un'altra cartella su un nome che c'è già resta la finestra della
+  shell a tre scelte (Zyruel, 30/11/2026). La copia si annulla come le altre (`IK_CREATED`, senza
+  `IF_REPLACED`).
+  - **Il cursore** va sulla prima copia, nella lista o nell'anteprima (`FileJob::copyHere`), come
+    dopo Nuova cartella, perché il nome non l'ha scelto l'utente; ma solo se intanto lì non ha
+    cambiato niente: `selMark` (lista o anteprima, scheda, voce del cursore, numero di
+    selezionate) alla partenza in `pasteFiles` e `fileTransfer` e all'esito deve essere uguale
+    (DESIGN §7, "Avvisi"). Una Nuova cartella che aspetta ancora la rilettura per la rinomina
+    resta sua: la copia non le prende cursore e rinomina (e Annulla non le prende la rinomina).
+  - **Se la copia non si vede**, `listReload` lo dice con un avviso, col motivo vero ("Copia
+    creata: note (6).txt, nascosta dal filtro" o "…, in un gruppo chiuso": `filterTestPass` sulla
+    sola voce, lo stesso controllo di `filterInto`), dal testo lasciato in `A.selectAfterNote` o
+    `PV.selectNote`; con più copie "Copie create, la prima è …" (`copiesHere`, solo le "nome (N)").
+    Anche quando il cursore non ci va perché intanto, nella stessa lista e scheda
+    (`selMarkSameList`), si è cambiata selezione (un filtro scritto durante la copia, un gruppo
+    chiuso): allora la rilettura dà solo l'avviso, se la copia è nascosta, e il cursore resta
+    (`A.selectAfterQuiet`, `PV.selectQuiet`, letti solo con la nota; scelta di Zyruel, prompt 015).
+  - **La voce attesa alla rilettura** (`selectAfterRefresh`, con rinomina e avviso) si dimentica
+    quando arriva un'altra cartella (non se la lettura fallisce e si resta lì) o si cambia scheda
+    (`selectAfterForget`): prima restava, e una
+    rilettura più tardi poteva mettere il cursore su un nome uguale in un'altra cartella (valeva
+    già per Nuova cartella e Annulla).
+  - Misurato (F12, "copia nella stessa cartella: nomi liberi"), 30/11/2026, disco locale NVMe,
+    5.000 file vuoti: 5,1 ms con la lettura unica della cartella (153 ms chiedendo nome per nome),
+    su 25,5 s della copia. In rete da misurare.
 - **Testo negli appunti** (`text.cpp`): Copia e Taglia nelle caselle e "Copia percorso" scrivono
   con `clipSetText`, Ctrl+V legge con `clipAskText`, tutti e due su un thread. Riprovano ad aprire
   gli appunti ogni `CLIP_RETRY` (50 ms) per al massimo `CLIP_WAIT_MAX` (1 s), come Windows Forms e
@@ -1695,9 +1967,15 @@ sul thread; con il server spento l'errore arriva dopo 2 s, sempre sul thread.
 **Come funziona** (`settings.cpp`).
 
 - **I file**, in `%APPDATA%\z-f`: `impostazioni.txt`, `preferiti.txt`, `recenti.txt`, `viste.txt`,
-  e solo con le loro opzioni `annulla.txt` e `schede.txt`; `riavvio-<pid>.txt` per un istante
+  `profili.txt` (quando c'è un profilo), e solo con le loro opzioni `annulla.txt` e `schede.txt`; `riavvio-<pid>.txt` per un istante
   durante un aggiornamento. Si scrivono solo con `saveDataAsync`, su un thread, con un file
-  temporaneo poi rinominato: un file non resta mai a metà.
+  temporaneo poi rinominato: un file non resta mai a metà. Il temporaneo ha il PID nel nome (due
+  finestre che salvano insieme `profili.txt` non si contendono lo stesso), e la rinomina si
+  riprova fino a `SAVE_TRIES` volte se un'altra finestra sta leggendo il file proprio allora
+  (`readDataLines` apre anche con `FILE_SHARE_DELETE`). Un file che scrivono anche le altre
+  finestre passa a `saveDataAsync` una funzione `merge`, che prepara il testo sul thread di
+  scrittura dal file riletto (`profili.txt`, `profilesMake`/`profilesDone`). `readDataLines` può
+  dire se ha letto tutto il file (`whole`): un pezzo non vale per chi lo riscrive.
 - **Le impostazioni** di `impostazioni.txt`, modificabili anche a mano: `dimensione`, `carattere`,
   `barra_laterale`, `barra_laterale_larghezza`, `barra_tempi`, `tema` (`sistema`, `scuro` o
   `chiaro`), `animazioni`, `preferiti_aperti`,
@@ -1706,12 +1984,13 @@ sul thread; con il server spento l'errore arriva dopo 2 s, sempre sul thread.
   `colonna_destinazione`), `estensioni`, `anteprima`,
   `anteprima_larghezza`, `anteprima_posizione` (`destra` o `basso`), `anteprima_altezza`,
   `anteprima_vista`, `carattere_anteprima`, `anteprima_formattata`, `annulla_dopo_riavvio`, `menu_completo`,
-  `dimensione_cartelle`, `dialoghi`, `riapri_schede`, `finestre_separate`, `aggiornamenti`,
+  `dimensione_cartelle`, `dialoghi`, `riapri_schede`, `finestre_separate`, `profili_apertura`
+  (`schede` o `finestra`), `aggiornamenti`,
   `aggiornamenti_beta`, `aggiornamenti_ultimo` (e, solo in lettura, `griglia_dimensione` delle
   versioni fino alla 1.0.0-beta.5). Il pannello delle opzioni (`options.cpp`) le
   cambia con effetto immediato, per sezioni: Aspetto (tema, dimensione e carattere del testo,
   animazioni), Finestra (barra laterale, anteprima, sua posizione, suo carattere e anteprima
-  formattata), Integrazione
+  formattata, "Un profilo si apre"), Integrazione
   con Windows ("[z]f al posto di Explorer", "Menu completo di Windows col tasto destro", "Dialoghi
   Apri e Salva nella cartella di [z]f"…), File ("Dimensione delle cartelle nella colonna"…), Avvio
   e aggiornamenti, l'elenco delle scorciatoie con ricerca e, per ultima, Diagnostica (barra dei
@@ -1728,7 +2007,7 @@ sul thread; con il server spento l'errore arriva dopo 2 s, sempre sul thread.
   scorciatoie, così i risultati sono in cima senza calcolare dove cade la loro sezione.
   Misurato: frame con il pannello aperto 0,07–0,08 ms (barra dei tempi, z-f-dev, 2560×1440 a
   100%), anche con tutte le scorciatoie in vista.
-- **Lettura all'avvio:** impostazioni, preferiti, viste, recenti, annulla e schede li legge
+- **Lettura all'avvio:** impostazioni, preferiti, viste, recenti, annulla, schede e profili li legge
   `sideFastThread`, e il primo frame lo aspetta al massimo 100 ms.
 - **Mai sovrascritti prima della lettura:** nessuno di questi file si scrive prima che sia stato
   letto (`A.sideFastDone`), e quando arriva si unisce a ciò che è cambiato intanto:
@@ -1739,7 +2018,8 @@ sul thread; con il server spento l'errore arriva dopo 2 s, sempre sul thread.
     primo avvio (`favAdopt`);
   - viste: le griglie scelte prima restano, come le più recenti (`viewsLoaded`);
   - annulla: le operazioni fatte prima restano le più recenti (`undoLoaded`);
-  - recenti: si sommano (`recentLoaded`).
+  - recenti: si sommano (`recentLoaded`);
+  - profili: nessun salvataggio prima della lettura (`PF.loaded`).
 
   Dopo l'unione si salva una volta. Un avvio normale non scrive niente.
 
@@ -1756,7 +2036,9 @@ predefiniti, tre preferiti diventati uno, due viste diventate una.
 perché `vcvars64.bat` lo chiama per nome: senza, scrive "vswhere.exe non è riconosciuto" (innocuo, ma
 in mezzo all'uscita dove si cercano gli avvisi). Se nel PATH c'è anche `fxc.exe` (incluso nel
 Windows SDK), gli shader vengono precompilati e l'avvio è più rapido; altrimenti vengono compilati
-all'avvio, e la barra di stato lo segnala. L'icona (`src\z-f.rc`) la compila `rc.exe`, anche lui
+all'avvio, e la barra di stato lo segnala. Per questo `kShaderSrc` in `gfx.cpp` è una copia di
+`shader.hlsl`, doppia di proposito: senza, zig e MSVC senza fxc non avrebbero shader. Chi cambia
+`shader.hlsl` cambia anche lei. L'icona (`src\z-f.rc`) la compila `rc.exe`, anche lui
 del Windows SDK, in `build\z-f.res`, che va al link con il resto.
 
 Oltre alla build di rilascio (`build\z-f.exe`) e a `debug`:

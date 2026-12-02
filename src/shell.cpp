@@ -682,13 +682,28 @@ static void endRename(bool commit) {
     fsStart(FS_RENAME, joinPath(A.cur->path, oldName.c_str()), joinPath(A.cur->path, nn.c_str()), nn);
 }
 
+// Apre con la shell, dal thread che la chiama (mai il thread UI): un file con la sua app, un indirizzo.
+// 0 se riuscito, altrimenti il codice di Windows (la shell ha già mostrato la sua finestra d'errore)
+static DWORD shellOpenNow(const wchar_t* path) {
+    HRESULT co = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
+    bool ok = (INT_PTR)ShellExecuteW(nullptr, L"open", path, nullptr, nullptr, SW_SHOWNORMAL) > 32;
+    DWORD e = ok ? 0 : GetLastError();
+    if (SUCCEEDED(co)) CoUninitialize();
+    return ok ? 0 : (e ? e : ERROR_GEN_FAILURE);
+}
+
 static DWORD WINAPI openThread(void* p) {
-    wchar_t* path = (wchar_t*)p;
-    CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
-    ShellExecuteW(nullptr, L"open", path, nullptr, nullptr, SW_SHOWNORMAL);
-    CoUninitialize();
-    free(path);
+    shellOpenNow((wchar_t*)p);
+    free(p);
     return 0;
+}
+
+// Un file con la sua app (il doppio clic), una pagina web, una pagina delle Impostazioni:
+// ShellExecuteW può aspettare la shell, quindi su un thread
+static void shellOpenStart(const std::wstring& path) {
+    wchar_t* p = _wcsdup(path.c_str());
+    HANDLE h = p ? CreateThread(nullptr, 0, openThread, p, 0, nullptr) : nullptr;
+    if (h) CloseHandle(h); else free(p);
 }
 
 // Apri con: il verbo "openas" sul thread del menu, non SHOpenWithDialog sul thread UI, che è modale

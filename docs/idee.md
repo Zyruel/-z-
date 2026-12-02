@@ -55,6 +55,19 @@ toglie il filtro", "Cartella vuota · Ctrl+Shift+N per una nuova cartella".
   più a `DefWindowProc`, come F10 (`ARCHITETTURA.md`, "Menu e comandi della shell"; fatto nel
   prompt 008). Motivo proposto da Claude, da confermare: i tasti dopo Alt arrivano subito a [z]f.
 
+### File tra i preferiti: le strade non prese (30/11/2026, prompt 012)
+
+Scelte di Zyruel il 30/11 (DESIGN §7, "Barra laterale"), con i motivi confermati da lui. Non
+scelti:
+- **Clic centrale e Ctrl+clic su un preferito-file che lo aprono come il clic:** più semplice da
+  ricordare, ma il gesto "nuova scheda" su un file non farebbe niente di diverso. Scelta: la
+  cartella che lo contiene in una nuova scheda, con il file selezionato ("nuova scheda" vuol dire
+  la stessa cosa ovunque).
+- **Menu del preferito-file con solo Apri:** più corto, ma la cartella del file resterebbe solo al
+  clic centrale. Scelta: anche "Apri percorso file", come per i collegamenti nella lista.
+- **Trascinati sui preferiti, solo le cartelle come prima:** i file solo dal menu della lista.
+  Scelta: file e cartelle, come dal menu.
+
 ### Tema scelto a mano già alla comparsa della finestra: la correzione non fatta (novembre 2026, prompt 010)
 
 Un tema scelto a mano diverso da quello di Windows arriva con `impostazioni.txt` dopo
@@ -72,14 +85,47 @@ scelto di non correggerlo ora. Motivo proposto da Claude, da confermare: il lamp
 - Resta il caso del disco lento: se il file arriva dopo l'attesa di 100 ms del primo frame, il
   primo frame è nell'altro tema, e nessuna delle due lo toglie.
 
+## Operazioni sui file
+
+### Copia nella stessa cartella: le strade non prese (30/11/2026, prompt 011)
+
+Copiando un elemento nella sua stessa cartella la shell dice "la cartella di destinazione e quella
+di origine coincidono" (Ignora o Annulla): Zyruel il 30/11 ha scelto il nome nuovo "nome (2)"
+(prompt 011). Non scelti:
+
+- **"nome - Copia", poi "nome - Copia (2)"**, come Esplora file in italiano. Motivo della scelta
+  non detto.
+- **Nome nuovo anche incollando da un'altra cartella** dove c'è già lo stesso nome (oggi la
+  finestra della shell a tre scelte, che permette di sostituire), o anche per lo spostamento:
+  proposta di Claude tenerla, non chiesta a Zyruel.
+- **Un nome che finisce già con " (2)" diventa " (2) (2)"** invece di " (3)": il più semplice, ma
+  ogni copia di una copia allunga il nome. Zyruel il 30/11 ha scelto " (3)", "come Windows".
+
 ## Finestre
+
+### Cartelle affiancate: fino a 4 liste nella finestra (Zyruel, 30/11/2026)
+
+Due cartelle una accanto all'altra (o una sotto l'altra), fino a quattro.
+
+- **Cosa servirebbe:** la base c'è: `ListPane` e `PaneScope` (`app.h`) fanno già dell'anteprima di
+  una cartella una seconda lista con le sue voci, filtro e tastiera. Andrebbero generalizzati a N
+  liste vere, ognuna con la sua cartella, cronologia e barra del percorso (oggi `crumbs.cpp` è
+  legata a `CB`, lo stesso nodo di "Navigazione dentro l'anteprima"); la lista attiva riceve
+  tastiera e comandi (Incolla, Nuova cartella); il trascinamento tra due liste è una copia o uno
+  spostamento già gestito da `drag.cpp`.
+- **Frena:** è il lavoro più grande dell'elenco: una lista attiva al posto di "la" lista tocca
+  quasi ogni modulo che usa `A`, e va deciso in DESIGN.md come si vede quale lista è attiva, come
+  si dividono e si richiudono, cosa succede alle schede (una fila per lista o una per finestra) e
+  all'anteprima. Memoria: una `Listing` e le sue icone per lista, nessun device in più. Prima un
+  piano in più fasi e le scelte di design con Zyruel.
 
 ### Tutte le finestre in un solo processo, con i profili (novembre 2026, dopo la 1.0.0-beta.5)
 
 Oggi ogni finestra è un processo con il suo device Direct3D: circa 75 MB di memoria privata a
 finestra, quasi tutti del driver della GPU (`ARCHITETTURA.md`, misure della memoria). Zyruel
-preferisce lavorare con tutto in una finestra e con una gestione dei profili, che non c'è ancora
-(cosa contiene un profilo è da definire con lui).
+preferisce lavorare con tutto in una finestra e con una gestione dei profili: i profili ci sono
+dal prompt 013 (le schede di una finestra; sezione qui sotto), e con un processo solo potrebbero
+tenere tutte le finestre.
 
 - **Cosa servirebbe:** lo stesso device per tutte le finestre, ognuna con la sua swapchain. Un
   processo con un device per finestra risparmierebbe poco, se la memoria del driver è per device:
@@ -89,6 +135,26 @@ preferisce lavorare con tutto in una finestra e con una gestione dei profili, ch
 - **Frena:** un crash chiuderebbe tutte le finestre (si attenua riaprendole con le schede,
   `tabsSerialize`), e con `thread_local` un thread di lavoro che legge `A` troverebbe una copia
   vuota senza che nessuno se ne accorga. Ristrutturazione grande.
+
+### Profili: le strade non prese (30/11/2026, prompt 013)
+
+Scelte di Zyruel il 30/11 (DESIGN §7, "Profili"): un profilo tiene le schede di una finestra
+(cartelle, ordine, voce selezionata) e l'anteprima (aperta, posizione, misure); un'opzione dice
+se aprirlo sostituisce le schede (predefinito) o apre una finestra nuova; una tendina nella barra
+del titolo dopo ⚙, con i profili, i glifi salva ed elimina al passaggio e "Crea profilo…" in
+fondo. Motivo (Zyruel): più lavori, si passa dall'uno all'altro con un clic. Non scelti:
+- **Le schede di tutte le finestre:** ogni finestra è un processo, servirebbe chiederle a ognuna
+  con un messaggio e ricreare più finestre all'apertura. Con un processo solo (sezione sopra)
+  tornerebbe semplice.
+- **Aggiungere le schede del profilo a quelle aperte:** niente si perde, ma le schede si
+  accumulano.
+- **Salvare e scegliere dal menu delle schede, o da "Vai a", o da un gruppo della barra
+  laterale:** il menu è nascosto sotto il tasto destro; "Vai a" va bene da tastiera ma non mostra
+  l'elenco; la barra laterale occupa spazio. Si potrebbe aggiungere "Vai a" in un secondo tempo.
+- **Pulsante dopo il + delle schede, o solo un'icona:** il primo si sposta con le schede, il
+  secondo non dice quale profilo è aperto.
+- **Dell'anteprima solo aperta/chiusa e posizione, o solo la posizione:** Zyruel vuole anche le
+  misure, così il profilo riporta la finestra com'era.
 
 ## Anteprima
 
@@ -104,7 +170,7 @@ caso.
     decidere: se il percorso parte dalla voce sotto il cursore della lista o da Questo PC, se ha i
     segmenti cliccabili, ← → ↑ e i menu "›";
   - cosa succede alla discesa quando il cursore della lista si sposta;
-  - Backspace e Alt+↑ con la tastiera nell'anteprima;
+  - Alt+↑ con la tastiera nell'anteprima;
   - `PV.item` diverso dalla voce sotto il cursore (oggi `previewSync` li tiene uguali);
   - la barra del percorso (`crumbs.cpp`) usabile anche per una seconda riga, oggi legata a `CB`.
 - **Frena:** è un elemento nuovo in un pannello stretto (DESIGN §1: si inventa solo per elementi
@@ -253,3 +319,9 @@ Le opzioni non scelte delle decisioni in `decisioni.md`.
   (30/11, n. 34 della revisione prima della 1.0.0-beta.10). Non scelta: Zyruel ha preferito
   correggere i nomi in posto, con una nota in fondo a D-003. Motivo proposto da Claude, da
   confermare: è un cambio di nomi, non di scelte.
+- **Tenere `/bilancio` accanto a `/zw:review`** (alternativa a D-004). Non scelta: due strumenti
+  per la stessa cosa, e le beta.8 e beta.9 sono rimaste senza revisione.
+- **Archiviare le prove a mano vecchie** (revisione della 1.0.0-beta.10, proposta 6 b):
+  `/rilascio` sposta le prove mai fatte delle versioni passate in un elenco "mai provate" fuori
+  da `prove\da-verificare.md` (2.531 righe, +17% nel ciclo). Non scelta: il file si accorcia ma
+  le prove non si fanno; scelta la via a, una sessione di prove a schermo prima del rilascio.
