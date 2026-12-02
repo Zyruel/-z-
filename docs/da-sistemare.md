@@ -5,6 +5,38 @@ quel codice, o tutti insieme in un momento tranquillo. Quando una voce è fatta 
 (la storia resta in git). Le idee nuove sono in `idee.md`, le prove a mano in
 `prove\da-verificare.md`, i debiti tecnici più grandi in `CLAUDE.md`.
 
+- [ ] **Domanda per Zyruel: dissolvenza sui glifi della tendina dei profili** (dal prompt 017,
+  punto 2). Sui glifi salva ed elimina il fondo compare di colpo; nel cestino dei preferiti entra
+  in dissolvenza il glifo intero (con l'hover della voce), ma anche lì il fondo sotto il mouse
+  compare di colpo. Le voci di menu hanno l'hover senza dissolvenza (`drawPanelItem`): i glifi
+  seguono la voce. Proposta di Claude: scriverlo in DESIGN §7 come differenza voluta (nella
+  tendina i glifi seguono l'hover del menu, che è immediato), non aggiungere la dissolvenza.
+
+- [ ] **Domanda per Zyruel: copia "nome (2)" visibile ma fuori dallo schermo** (dal prompt 019).
+  Se la selezione è cambiata il cursore non va sulla copia e, se la copia non è nascosta da filtro
+  o gruppo chiuso ma solo fuori dalla parte visibile della lista, nessun avviso: DESIGN lo prevede
+  solo per filtro e gruppo chiuso. Avviso anche lì ("Copia creata: … più in basso"), o scritto che
+  non serve (la copia si trova scorrendo)?
+
+- [ ] **Dal controllo dei prompt 017–019 (2/12), non corretti:**
+  - `PF.openNew` ha un posto solo (`profiles.cpp`, `profileOpen`; dubbio): due profili appena
+    salvati e aperti in una finestra nuova con `profili.txt` lento si apre solo l'ultimo, senza
+    avviso per il primo. Proposta: un vettore di nomi, o un avviso quando se ne sostituisce uno.
+  - Riaprendo la stessa cartella con una voce attesa (`onListing`, `keepAfter`; dubbio) la
+    cartella si rilegge una seconda volta per applicarla. Proposta: applicare la voce attesa alla
+    lettura appena arrivata, col blocco di `listReload` in una funzione.
+  - `CreateProcessW` che fallisce in `newWindowThread` (`menu.cpp`; c'era già): nessun avviso per
+    "Nuova finestra", profilo in finestra nuova, Esplora file. Proposta: l'errore consegnato con
+    un `PostMessage` e `notice` col codice.
+  - "Ricollega…" sulla voce dell'unità o della condivisione (non sul preferito-file) non segna le
+    aperture di preferiti-file in attesa lì dentro (`sidebar.cpp`, `onNetDone`; probabile): se il
+    loro controllo torna con un errore di rete il glifo torna e il file non si apre. Proposta:
+    segnare `reconnected` su tutte le `g_favPending` vive dentro la condivisione ricollegata.
+  - Un clic sul preferito-file durante "Ricollega…" che apre il file prima dell'esito di
+    "Ricollega…" (`onNetDone`, `favOpenLive` ignora le aperture finite; dubbio, c'era già): il
+    file si apre due volte. Proposta: `FavPending` ricorda se l'esito è riuscito, e `onNetDone`
+    non riapre.
+
 - [ ] **Uno script per la prova di `preferiti.txt` senza schermo** (dal prompt 012, fatta a mano tre
   volte): scrivere in `%APPDATA%\z-f-dev\preferiti.txt` righe vecchie e nuove su una cartella di
   prova (file, zip, cartella segnata `file` per sbaglio, nome dato a mano), avviare z-f-dev,

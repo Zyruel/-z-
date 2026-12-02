@@ -435,10 +435,7 @@ struct FileJob {
     double ms = 0;
 };
 
-// Nome della copia di src nella sua stessa cartella, dove la shell rifiuterebbe ("origine e
-// destinazione coincidono"): il primo libero tra "nome (2)", "nome (3)"…, prima dell'estensione
-// per un file. Un " (N)" già in fondo al nome si continua, come fa Windows: "relazione (2).docx"
-// diventa "relazione (3).docx" (scelta di Zyruel, "come Windows"). Sul thread.
+// I nomi liberi per le copie nella stessa cartella (copyFreeName, sotto).
 // Da ui::COPY_NAMES_DIR_READ copie in su i nomi della cartella si leggono una volta sola per lavoro
 // (DirNames): chiederli al disco uno per uno sono due richieste per copia prima della finestra di
 // avanzamento, e in rete ognuna è un giro SMB (5.000 file via VPN: minuti senza niente a schermo).
@@ -460,6 +457,10 @@ static void dirNamesRead(const std::wstring& dir, DirNames& d) {
     d.ok = GetLastError() == ERROR_NO_MORE_FILES; // interrotta (rete caduta): incompleta, si chiede nome per nome
     FindClose(h);
 }
+// Nome della copia di src nella sua stessa cartella, dove la shell rifiuterebbe ("origine e
+// destinazione coincidono"): il primo libero tra "nome (2)", "nome (3)"…, prima dell'estensione
+// per un file. Un " (N)" già in fondo al nome si continua, come fa Windows: "relazione (2).docx"
+// diventa "relazione (3).docx" (scelta di Zyruel, "come Windows"). Sul thread.
 // names.used comprende i nomi che in questo lavoro arrivano nella cartella e sul disco non ci sono
 // ancora; il nome scelto ci si aggiunge
 static std::wstring copyFreeName(const std::wstring& src, DirNames& names) {
@@ -773,7 +774,8 @@ static bool fileJobStart(FileJob* j) {
 
 // --- comandi (thread dell'interfaccia) -----------------------------------------------------
 // Dove guarda l'utente nella cartella dir, nella lista o nell'anteprima che la mostra: scheda, voce
-// del cursore, quante voci selezionate. Se è uguale alla partenza e all'esito di una copia, lì
+// del cursore, quali voci selezionate (quante, e un'impronta dei nomi: una selezione cambiata e
+// riportata allo stesso numero non passa per uguale). Se è uguale alla partenza e all'esito di una copia, lì
 // l'utente non ha fatto niente e il cursore può andare sulla copia. Vuoto se dir non si vede.
 // Con la tastiera nell'anteprima (Ctrl+V lì) A è già l'anteprima (PaneScope). Il segno dice anche
 // quale lista: la principale e l'anteprima possono mostrare la stessa cartella una dopo l'altra, e
@@ -785,8 +787,13 @@ static std::wstring selMark(const std::wstring& dir) {
     if (!pane && (!A.cur || A.loading)) return L"";
     PaneScope ps(pp);
     if (!A.cur || !samePath(dir, A.cur->path)) return L"";
+    // L'impronta somma quella di ogni nome: non dipende dall'ordine, che una ricarica può cambiare
+    int n = 0;
+    size_t h = 0;
+    for (uint32_t ei : A.view)
+        if (A.selFlags[ei]) { n++; h += std::hash<std::wstring_view>{}(std::wstring_view(A.cur->lowerName(A.cur->e[ei]))); }
     std::wstring m = std::wstring(pane ? L"v|" : L"l|") + std::to_wstring(A.tabs[(size_t)A.tab].id) + L"|" +
-                     std::to_wstring(selCount(nullptr)) + L"|";
+                     std::to_wstring(n) + L"." + std::to_wstring(h) + L"|";
     if (A.sel >= 0 && A.sel < (int)A.view.size()) m += A.cur->lowerName(A.cur->e[A.view[A.sel]]);
     return m;
 }

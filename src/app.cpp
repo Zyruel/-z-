@@ -164,10 +164,12 @@ static void titleLayout() {
 }
 
 // Il mouse è sulla barra del titolo (schede, spazio vuoto, pulsanti): le schede chiuse da qui
-// tengono ferme le larghezze (tabClose). GetCursorPos: niente attese
+// tengono ferme le larghezze (tabClose). GetCursorPos: niente attese. WindowFromPoint: una finestra
+// di un'altra app sopra la barra (sempre in primo piano, per esempio) non è la barra; a un'altra
+// finestra non manda messaggi (WM_NCHITTEST solo a quelle di questo thread)
 static bool titleMouseOver() {
     POINT p;
-    if (!A.hwnd || !GetCursorPos(&p) || !ScreenToClient(A.hwnd, &p)) return false;
+    if (!A.hwnd || !GetCursorPos(&p) || WindowFromPoint(p) != A.hwnd || !ScreenToClient(A.hwnd, &p)) return false;
     return p.x >= 0 && p.x < G.w && p.y >= 0 && p.y < (LONG)A.tabH;
 }
 
@@ -980,7 +982,13 @@ static void onListing(Listing* l) {
         }
         return;
     }
-    selectAfterForget(); // dopo l'errore: se la cartella nuova non si apre si resta in quella di prima, con la sua voce attesa
+    // Dopo l'errore: se la cartella nuova non si apre si resta in quella di prima, con la sua voce
+    // attesa. Riaperta la stessa cartella (clic sul suo preferito) la voce attesa resta: la
+    // rilettura che l'aspettava è stata scartata dalla navigazione, e una nuova la applica qui sotto.
+    // Non se la navigazione chiede una voce sua (pendingSelect: la destinazione di un collegamento)
+    bool keepAfter = A.cur && !A.selectAfterRefresh.empty() && A.pendingSelect.empty() &&
+                     _wcsicmp(A.cur->path.c_str(), l->path.c_str()) == 0;
+    if (!keepAfter) selectAfterForget();
     if (A.cur) {
         if (A.pendingHistory == 1) { A.back.push_back(A.cur->path); A.fwd.clear(); }
         else if (A.pendingHistory == 2) { A.fwd.push_back(A.cur->path); }
@@ -1019,6 +1027,7 @@ static void onListing(Listing* l) {
     updateTitle();
     dirSizeQueueCurrent();
     linksQueueCurrent();
+    if (keepAfter) requestRefresh(); // listReload: cursore, rinomina o avviso sulla voce attesa
     A.dirty = true;
 }
 

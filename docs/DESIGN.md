@@ -247,7 +247,14 @@ doppione.
     creazione, Tipo, Data modifica e Dimensione. Il testo che non ci sta finisce in "…";
   - **Tipo**: l'estensione in maiuscolo ("JPG"), "Cartella" per le cartelle, vuota per i file
     senza estensione (".gitignore" non ne ha). In Questo PC il tipo di unità ("Disco locale"): lì le
-    colonne sono solo Nome e Tipo;
+    colonne sono Nome, Tipo e, con un'unità o un percorso di rete, Destinazione (se è tra le
+    colonne scelte). Il nome è quello di Windows e della barra laterale ("Windows (C:)", "Disco
+    locale (C:)" senza etichetta, "Condivisione (G:)", il nome di un percorso di rete); finché la
+    barra non l'ha letto, la lettera ("C:\"). Se non ci sta, " (C:)" resta, come nella barra
+    (§4, `drawTextKeepTail`; in Icone il nome va a capo come gli altri). Nomi come Windows e
+    percorso di rete in Destinazione: scelta di Zyruel del 2/12/2026 (issue #13: nomi e percorsi
+    delle unità di rete non si vedevano). Il filtro e l'ordine per nome usano ancora la voce vera:
+    la lettera, e per i percorsi di rete il percorso;
   - **Data creazione** come Data modifica; **Attributi** come lettere, nell'ordine R (sola
     lettura), H (nascosto), S (sistema), A (archivio), C (compresso), E (crittografato);
   - **estensioni nascoste** (opzione "Estensioni dei file nei nomi", accesa di solito): spenta, il
@@ -270,7 +277,10 @@ doppione.
     clic centrale: in una nuova scheda; il doppio clic non apre altro. Il clic vale al rilascio,
     quindi trascinando da lì parte il rettangolo; Ctrl e Shift selezionano come altrove.
     Tooltip: il percorso intero e "Clic: apri percorso file · clic centrale: nuova scheda". Si
-    ordina dalla A, senza destinazione in fondo in tutti e due i versi;
+    ordina dalla A, senza destinazione in fondo in tutti e due i versi. In Questo PC la colonna
+    porta dove vanno le unità e i percorsi di rete (`\\server\condivisione`), con lo stesso
+    controllo; lì il clic apre la destinazione stessa e il tooltip dice "Clic: apri · clic
+    centrale: nuova scheda";
   - **dimensione delle cartelle** (`dirsize.cpp`, opzione `dimensione_cartelle`): nella colonna il
     totale di tutto il contenuto, in `C_DIM` come i file; mentre si conta il parziale è in
     `C_FAINT`; una cartella illeggibile resta vuota. Si conta in background, una cartella alla
@@ -287,12 +297,14 @@ doppione.
     unità) è spuntato e spento, perché lì si vede sempre; le altre restano attive per scegliere
     quelle delle cartelle (con l'avviso qui sotto). Le colonne scelte valgono per
     tutte le cartelle e le schede (`colonne` in `impostazioni.txt`; predefinite Destinazione, Tipo,
-    Data modifica, Dimensione); Destinazione compare comunque solo nelle cartelle con collegamenti.
+    Data modifica, Dimensione); Destinazione compare comunque solo nelle cartelle con collegamenti
+    e in Questo PC con un'unità o un percorso di rete.
     L'anteprima di una cartella in basso ha le stesse colonne (senza Destinazione), a destra solo
     Dimensione. Nascondere la colonna per cui la lista è ordinata la riordina per Nome dalla A, in
     ogni scheda (la freccia non resta su Nome con le voci in un altro ordine). Un clic che nella
     vista attuale non cambia niente (Destinazione in una cartella senza collegamenti o in Elenco e
-    Icone, ogni colonna in Questo PC) dà un avviso che dice dove vale: "Colonna Data modifica
+    Icone, in Questo PC ogni colonna tranne Destinazione con un'unità o un percorso di rete) dà un
+    avviso che dice dove vale: "Colonna Data modifica
     mostrata nelle cartelle", "Colonna Destinazione nascosta in Dettagli, nelle cartelle con
     collegamenti" ("Colonna" davanti, così il participio va bene per tutte, anche Tipo e
     Attributi);
@@ -887,7 +899,13 @@ doppione.
     più dà l'avviso come una cartella ("Percorso non trovato: …"); su una rete spenta lo dice il
     glifo. Mentre il clic aspetta, nella colonna del glifo c'è l'anello, con o senza glifo (la rete
     appena caduta non l'ha ancora), dopo `LOADING_AFTER` come "caricamento…" di una cartella: un
-    file che si apre subito non lampeggia (scelta di Zyruel, prompt 015). Un preferito nascosto
+    file che si apre subito non lampeggia (scelta di Zyruel, prompt 015). Un file diventato
+    cartella si corregge e si apre come cartella; se intanto si è andati altrove si resta lì e
+    l'avviso lo dice ("Il preferito … ora è una cartella: si apre con un altro clic"). Trascinando
+    sui preferiti, ciò che non si aggiunge (sparito, rete) lo dice l'avviso d'errore col primo
+    scartato, il motivo e quanti altri ("Impossibile aggiungere ai preferiti note.txt: percorso
+    non trovato (codice 2) (e altri 2)"; con una parte aggiunta "Aggiunta ai preferiti; resta
+    fuori …"; un errore senza un testo suo, "non si legge" col codice). Un preferito nascosto
     (file o cartella) ha l'icona attenuata come nella lista. Uno zip si apre come una cartella (clic, nuova scheda, "Vai
     a"), ma è un file per l'icona, gli avvisi al maschile (anche con Ctrl+D a zip aperto) e i file
     trascinati, che non riceve; "Vai a" non elenca i preferiti-file. I file trascinati da uno zip
@@ -1066,6 +1084,10 @@ doppione.
 - **Casella di testo:** fondo `C_INPUT`, selezione `C_SEL_TEXT`, margine interno `FIELD_PAD` (6).
   Una sola implementazione (`TextField`) per rinomina, ricerca delle opzioni, "Vai a" e
   ogni campo futuro. Il suggerimento a casella vuota è in `C_FAINT`, `GAP_S` dopo il cursore.
+  Col mouse come le caselle di Windows: sopra il cursore per scrivere (`IDC_IBEAM`); il clic mette
+  il cursore tra le due lettere più vicine (con Maiusc allunga la selezione), trascinando si
+  seleziona, il doppio clic seleziona la parola (tra i separatori di Ctrl+frecce). La tastiera
+  resta a chi l'aveva (issue #14).
 - **Barra di scorrimento:** solo il cursore, `C_SCROLL`, largo `SCROLL_W` (10) con margine; alto
   almeno `THUMB_MIN` (24).
 - **Pannello delle opzioni** (⚙ · Ctrl+,): pannello sovrapposto
@@ -1302,7 +1324,11 @@ doppione.
   `dwmFlush` nel passaggio WARP → GPU (una volta), l'attesa della GPU con F12 aperto (per misurarla),
   e la scrittura dei file in coda (`saveFlush`) quando la finestra non c'è più: alla fine del
   processo, in `WM_ENDSESSION` e nel `WM_DESTROY` della principale, prima di liberare il mutex
-  dell'istanza unica (0,2–0,8 ms, "chiusura: file salvati" nel registro).
+  dell'istanza unica (0,2–0,8 ms, "chiusura: file salvati" nel registro). Nel caso peggiore, un
+  file che un'altra finestra sta leggendo proprio allora, la rinomina si riprova fino a
+  (`SAVE_TRIES` − 1) × `SAVE_RETRY` = 80 ms per file; `profili.txt` può aspettare anche il mutex
+  delle altre finestre (`PROFILE_LOCK_WAIT`, 1 s) e la sua rilettura (altri 80 ms). Un tentativo
+  solo perderebbe l'ultima modifica, e lì nessuno aspetta la finestra.
 - **GPU persa** (driver aggiornato o reimpostato): non si disegna finché un thread non crea un
   device nuovo (GPU, altrimenti WARP); poi glifi e icone si rifanno al primo uso, anteprima e
   miniature tornano dalle copie in RAM (`hybrid.cpp`). Nel log: "GPU persa", "GPU ripristinata".

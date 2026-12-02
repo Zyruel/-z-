@@ -456,8 +456,7 @@ static void drawTabs(double dt) {
     }
     float plusX = x0 + A.tabs.size() * tw;
     float pa = hoverAlpha(A.tabBtnFade, 0);
-    if (pa > 0) rrect(plusX + px(ui::GAP_XS), top + px(ui::GAP_XS), A.rowH * ui::TAB_PLUS_W - px(ui::GAP_XS) * 2,
-                      A.tabH - top - px(ui::GAP_XS) * 2, px(ui::R_S), fadeA(C_HOVER, pa));
+    if (pa > 0) drawChromeBg(plusX, top, A.rowH * ui::TAB_PLUS_W, A.tabH - top, C_HOVER, pa);
     drawUiIcon(plusX, top, A.rowH * ui::TAB_PLUS_W, A.tabH - top, IC_ADD, C_DIM);
     // linea sotto la barra del titolo, interrotta sotto la scheda attiva
     float ax = x0 + A.tab * tw;

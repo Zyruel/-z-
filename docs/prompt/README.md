@@ -6,9 +6,6 @@
 
 | Prompt | Stato | Dopo | In parallelo con |
 | --- | --- | --- | --- |
-| [017 · Profili e barra del titolo: ritocchi](017-profili-ritocchi.md) | pronto | — | — |
-| [018 · Preferiti-file: avvisi e anello](018-preferiti-file-ritocchi.md) | pronto | 017 | — |
-| [019 · Copia "nome (2)", voce attesa e salvataggi](019-copia-e-salvataggi-ritocchi.md) | pronto | 018 | — |
 Il prossimo passo si sceglie con Zyruel da `docs/idee.md` e diventa un prompt qui.
 
 ## Il modello

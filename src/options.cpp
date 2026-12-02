@@ -385,7 +385,7 @@ static void optionsExec(int id) {
     case OPT_UPDATES:    A.updAuto = !A.updAuto; settingsSave(); break;
     case OPT_BETA:       A.updBeta = updBeta() ? 0 : 1; settingsSave(); break;
     case OPT_UPD_ACT:    updAction(); break; // controlla, aggiorna, o apre la Release
-    case OPT_VERSION:    updOpenPage(kUpdThisRelease); break; // novità e download di questa versione
+    case OPT_VERSION:    shellOpenStart(kUpdThisRelease); break; // novità e download di questa versione, nel browser su un thread
     case OPT_FOLDER: {
         std::wstring p = zfDataPath(L"");
         if (!p.empty()) p.pop_back(); // senza "\" finale

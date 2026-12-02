@@ -6,6 +6,95 @@ aperta, con tra parentesi la parte già provata. Le sezioni vanno dalla più nuo
 vecchia, senza numero: `## Titolo (z-f-dev, mese anno)`, e un rimando le cita per titolo. Le idee per dopo sono in `docs/idee.md`, le piccole cose da sistemare in
 `docs/da-sistemare.md`; le versioni vecchie sono in `build\` (`z-f-0.N.exe`).
 
+## Issue #13 e #14: unità in Questo PC, caselle col mouse (z-f-dev, dicembre 2026)
+
+Compilato senza avvisi con MSVC il 2/12. Non provato a schermo:
+
+- [ ] "Vai a", "Crea profilo…" (casella del nome), ricerca delle opzioni, rinomina in Dettagli,
+      Elenco, Icone e nell'anteprima di una cartella: sopra la casella il cursore per scrivere; il
+      clic mette il cursore tra le lettere più vicine, Maiusc+clic allunga la selezione,
+      trascinando si seleziona (anche uscendo dalla casella), il doppio clic seleziona la parola.
+      Dopo il clic si scrive ancora nella casella.
+- [ ] Clic nella tendina dei profili sulla casella del nome: la tendina resta aperta e non crea
+      niente; clic sulle voci sopra: come prima.
+- [ ] Rinomina e rotellina finché la riga esce dalla vista: un clic dove era la casella conferma la
+      rinomina come prima (non mette il cursore in una casella che non si vede).
+- [ ] Questo PC: dischi locali "Etichetta (C:)" o "Disco locale (C:)"; unità di rete
+      "Condivisione (G:)" con `\\server\condivisione` in Destinazione; percorsi di rete col loro nome
+      e il percorso. Clic sulla destinazione: apre la condivisione; clic centrale: nuova scheda;
+      tooltip "Clic: apri · clic centrale: nuova scheda". In Dettagli, Elenco e Icone.
+- [ ] Questo PC senza unità di rete: niente colonna Destinazione; nascosta dal menu delle colonne:
+      non compare neanche con le unità di rete.
+- [ ] Questo PC all'avvio (prima che la barra laterale legga le etichette): le lettere, poi i nomi
+      e le destinazioni delle unità di rete (il posto della colonna c'è da subito).
+- [ ] Questo PC con un nome di unità lungo e la colonna Nome stretta (o Elenco): " (G:)" resta
+      dopo "…", come nella barra laterale.
+- [ ] Icone, tasto destro su un file e doppio clic su "Rinomina" quando la voce del menu cade sopra
+      il nome: il secondo clic non seleziona una parola nella casella appena comparsa.
+- [ ] Clic centrale sulla casella della rinomina di una cartella: niente scheda nuova.
+- [ ] Trascinando una selezione in una casella, Alt+Tab: la selezione resta com'è e, tornati, il
+      mouse non seleziona più senza tasto premuto.
+- [ ] Misure in F12: un frame di Questo PC con le unità di rete; trascinando in un nome lungo in
+      rinomina. Da scrivere come "Misurato" in ARCHITETTURA ("Collegamenti", "Il mouse nelle
+      caselle").
+
+## Copia "nome (2)", voce attesa e salvataggi: prompt 019 (z-f-dev, dicembre 2026)
+
+Compilato senza avvisi con MSVC il 2/12. Provato da Claude il 2/12 senza schermo: un temporaneo
+finto `recenti.txt.<PID inesistente>.tmp` in `%APPDATA%\z-f-dev` sparisce alla prima scrittura di
+`recenti.txt`, quello col PID di Explorer resta; registro con le sole voci normali. Restano:
+
+- [ ] Copia nella stessa cartella con due voci selezionate: durante la copia (una grande, o in
+      rete) cambiare la selezione con altre due voci e lo stesso cursore: all'esito il cursore non
+      va sulla copia (prima ci andava, contava solo il numero).
+- [ ] Nuova cartella (Ctrl+Shift+N) e subito un clic sul preferito della stessa cartella: la
+      cartella nuova arriva in rinomina col cursore sopra. Lo stesso con una copia "nome (2)"
+      nascosta dal filtro: l'avviso arriva (qui il filtro si toglie con la navigazione: la copia
+      si vede e prende il cursore).
+- [ ] `pvClosedRow` col taglio "…" (XML chiuso con un tag lungo in un'anteprima stretta): il
+      tempo del frame in F12, da scrivere come "Misurato" in ARCHITETTURA.
+
+## Preferiti-file, avvisi e anello: prompt 018 (z-f-dev, dicembre 2026)
+
+Compilato senza avvisi con MSVC il 2/12. Non provato a schermo (Zyruel fuori casa):
+
+- [ ] Trascinare sui preferiti un file e una cartella, poi (prima del rilascio) cancellare il file
+      da un'altra finestra: "Aggiunta ai preferiti; resta fuori <file>: percorso non trovato
+      (codice 2)", in rosso; con due spariti "(e altri 1)"; con tutti spariti "Impossibile
+      aggiungere ai preferiti <nome>: percorso non trovato (codice 2)". (Difficile a mano: serve un
+      rilascio lento; in alternativa uno script che manda il rilascio.)
+- [ ] Due preferiti-file su una rete spenta (`\\192.0.2.1\…`) cliccati a 100 ms l'uno dall'altro:
+      l'anello compare su tutti e due, ognuno dopo il suo `LOADING_AFTER` (prima il secondo
+      clic spostava il frame del primo), e all'esito ognuno finisce il suo giro.
+- [ ] Un preferito-file diventato cartella (rinominare un file e creare una cartella con quel
+      nome), con un clic e subito un'altra cartella aperta: avviso "Il preferito … ora è una
+      cartella: si apre con un altro clic", la scheda resta dov'è.
+- [ ] Clic su un preferito-file su una condivisione spenta durante "Ricollega…" riuscito: il file
+      si apre (serve una condivisione vera che si spegne e si riaccende).
+
+## Profili e barra del titolo: prompt 017 (z-f-dev, dicembre 2026)
+
+Compilato senza avvisi con MSVC e con zig il 2/12. Provato da Claude il 2/12 senza toccare mouse e
+tastiera: `z-f-dev --profilo=Prova017` (lettura riprovata ora in `profilesReadRetry`) apre le due
+schede del profilo con quella attiva giusta, registro pulito. Non provato a schermo (Zyruel fuori
+casa):
+
+- [ ] Tendina dei profili, elimina: un doppio clic sul cestino arma soltanto ("Elimina?"); un
+      terzo clic subito dopo conferma; un primo clic sul cestino e un secondo rapido su "Elimina?"
+      a più di qualche pixel di distanza (fuori dal rettangolo del doppio clic) conferma, non si
+      perde. Un doppio clic sul cestino col secondo clic rilasciato appena fuori dal glifo, o sulla
+      voce sotto: niente si apre (prima il profilo sostituiva le schede).
+- [ ] Barra del titolo con una finestra sempre in primo piano sopra (Gestione attività con "Sempre
+      in primo piano"): chiudere due schede con la ×, poi portare il mouse sulla finestra che copre
+      la barra: le schede tornano alla loro larghezza; sulla barra libera restano ferme come prima.
+- [ ] "Nuova finestra" (menu di una scheda), un profilo con "Un profilo si apre: In una finestra
+      nuova", e uno zip cifrato aperto (Esplora file sulla voce): si aprono come prima (la riga di
+      comando ora la compone `newWindowStart`).
+- [ ] Profilo salvato (glifo salva) e subito aperto in una finestra nuova: la finestra nuova ha le
+      schede appena salvate. Con `profili.txt` bloccato da un altro processo (salvataggio che non
+      riesce): avviso "Impossibile aprire il profilo … in una nuova finestra: profili.txt non è
+      ancora salvato, riprova", nessuna finestra nuova.
+
 ## Correzioni prima della 1.0.0-beta.11 (z-f-dev, dicembre 2026)
 
 Compilato senza avvisi con MSVC (`build.bat dev`) il 2/12. Provato a schermo da Claude il 2/12

@@ -127,7 +127,33 @@ struct MergeWrite { std::string (*make)(bool& write); void (*done)(bool ok); };
 struct PendingWrite { std::wstring name; std::string data; const MergeWrite* merge = nullptr; };
 static std::vector<PendingWrite> g_pendingWrites;
 
-static DWORD WINAPI saveThread(void*) {
+// Temporanei di un file lasciati da un processo finito a metà scrittura (<file>.<pid>.tmp): li toglie
+// la prima scrittura di quel file in questo processo, sul thread di scrittura (all'avvio sarebbe una
+// lettura in più della cartella; saveFlush, sul thread UI, la salta). Quello di un processo vivo, un'altra finestra che sta scrivendo,
+// resta; anche quello di un PID riusato da un altro programma, che resta piccolo e innocuo
+static void saveTmpSweep(const std::wstring& fp) {
+    static std::vector<std::wstring> swept; // con g_writeLock
+    for (const std::wstring& s : swept) if (s == fp) return;
+    swept.push_back(fp);
+    size_t slash = fp.find_last_of(L'\\');
+    std::wstring dir = fp.substr(0, slash + 1), name = fp.substr(slash + 1) + L".";
+    WIN32_FIND_DATAW fd;
+    HANDLE f = FindFirstFileExW((fp + L".*.tmp").c_str(), FindExInfoBasic, &fd, FindExSearchNameMatch, nullptr, 0);
+    if (f == INVALID_HANDLE_VALUE) return;
+    do {
+        if (_wcsnicmp(fd.cFileName, name.c_str(), name.size())) continue; // un nome breve 8.3 che corrisponde per caso
+        wchar_t* end = nullptr;
+        DWORD pid = wcstoul(fd.cFileName + name.size(), &end, 10);
+        if (!pid || _wcsicmp(end, L".tmp") || pid == GetCurrentProcessId()) continue;
+        if (HANDLE p = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid)) { CloseHandle(p); continue; }
+        if (GetLastError() == ERROR_INVALID_PARAMETER) DeleteFileW((dir + fd.cFileName).c_str()); // nessun processo con quel PID
+    } while (FindNextFileW(f, &fd));
+    FindClose(f);
+}
+
+// flush (non nullo): saveFlush, sul thread UI all'uscita: lì niente pulizia dei temporanei, una
+// lettura della cartella in più (DESIGN §10); la fa la prossima scrittura, in un altro processo
+static DWORD WINAPI saveThread(void* flush) {
     EnterCriticalSection(&g_writeLock);
     std::vector<PendingWrite> todo;
     EnterCriticalSection(&g_saveLock);
@@ -157,6 +183,7 @@ static DWORD WINAPI saveThread(void*) {
         }
         if (!ok) DeleteFileW(tmp.c_str());
         if (w.merge) w.merge->done(ok);
+        if (!flush) saveTmpSweep(fp);
     }
     LeaveCriticalSection(&g_writeLock);
     return 0;
@@ -166,7 +193,7 @@ static DWORD WINAPI saveThread(void*) {
 // wWinMain chiuderebbe il processo con i thread di salvataggio appena partiti, e l'ultima modifica
 // (un'operazione sui file finita mentre la finestra si chiudeva) andrebbe persa.
 static void saveFlush() {
-    saveThread(nullptr); // g_writeLock aspetta la scrittura in corso; poi scrive quello che resta
+    saveThread((void*)1); // g_writeLock aspetta la scrittura in corso; poi scrive quello che resta
 }
 
 static void saveDataAsync(const wchar_t* name, std::string data, const MergeWrite* merge = nullptr) {

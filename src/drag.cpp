@@ -269,16 +269,24 @@ static void dropEnd() {
 // --- rilascio ---------------------------------------------------------------------------
 // Preferiti: cartelle e file che ci sono sul disco (non quelli estratti da uno zip per il
 // trascinamento); per sapere quali sono e se sono file serve il disco, quindi su un thread
-struct FavDrop { HWND hwnd; std::vector<std::wstring> paths; int at; std::vector<char> file; };
+// Gli scartati: quanti, e il primo col suo errore (0: una copia temporanea di uno zip), per l'avviso
+struct FavDrop {
+    HWND hwnd; std::vector<std::wstring> paths; int at; std::vector<char> file;
+    size_t skipped = 0; std::wstring skip; DWORD skipErr = 0;
+};
 
 static DWORD WINAPI favDropThread(void* p) {
     FavDrop* f = (FavDrop*)p;
+    sideNoDiskBox(); // un lettore vuoto non apre la finestra di Windows
     std::vector<std::wstring> ok;
     std::wstring tmp = zipTempRoot(); // trascinati da uno zip: copie temporanee, che si cancellano
     for (std::wstring& s : f->paths) {
-        if (!tmp.empty() && insidePath(s, tmp)) continue;
-        DWORD a = GetFileAttributesW(longPath(s).c_str());
-        if (a == INVALID_FILE_ATTRIBUTES) continue;
+        bool zipCopy = !tmp.empty() && insidePath(s, tmp);
+        DWORD a = zipCopy ? INVALID_FILE_ATTRIBUTES : GetFileAttributesW(longPath(s).c_str());
+        if (a == INVALID_FILE_ATTRIBUTES) {
+            if (!f->skipped++) { f->skipErr = zipCopy ? 0 : GetLastError(); f->skip = std::move(s); }
+            continue;
+        }
         f->file.push_back(!(a & FILE_ATTRIBUTE_DIRECTORY));
         ok.push_back(std::move(s));
     }
@@ -295,10 +303,25 @@ static void onFavDrop(FavDrop* f) {
         files += f->file[i] != 0;
     }
     if (n) favSave();
+    // Gli scartati come gli altri errori (DESIGN §9): il primo col motivo e il codice, gli altri contati
+    std::wstring why;
+    if (f->skipped) {
+        std::wstring e = f->skipErr ? errText(f->skipErr) : L"copia temporanea di uno zip";
+        if (f->skipErr) {
+            // Un codice senza testo suo: errText direbbe "impossibile aprire la cartella", anche per un file
+            if (e == errText(0)) e = L"non si legge";
+            e[0] = (wchar_t)towlower(e[0]); // dopo i due punti, minuscolo
+            e += L" (codice " + std::to_wstring(f->skipErr) + L")";
+        }
+        why = std::wstring(leafOf(f->skip)) + L": " + e;
+        if (f->skipped > 1) why += L" (e altri " + std::to_wstring(f->skipped - 1) + L")";
+    }
     // L'avviso concorda con ciò che si è aggiunto: cartelle, file, o tutti e due ("elementi")
-    if (!n) notice(L"Niente da aggiungere ai preferiti: i file non si trovano sul disco", false);
-    else if (n == 1) notice(files ? L"Aggiunto ai preferiti" : L"Aggiunta ai preferiti", true);
-    else notice(std::to_wstring(n) + (files == n ? L" file aggiunti" : files ? L" elementi aggiunti" : L" cartelle aggiunte") + L" ai preferiti", true);
+    std::wstring t = n == 1 ? (files ? L"Aggiunto ai preferiti" : L"Aggiunta ai preferiti")
+                   : std::to_wstring(n) + (files == n ? L" file aggiunti" : files ? L" elementi aggiunti" : L" cartelle aggiunte") + L" ai preferiti";
+    if (!n) notice(why.empty() ? std::wstring(L"Niente da aggiungere ai preferiti") : L"Impossibile aggiungere ai preferiti " + why, false);
+    else if (f->skipped) notice(t + L"; resta fuori " + why, false); // "resta fuori": file o cartella
+    else notice(t, true);
     delete f;
 }
 

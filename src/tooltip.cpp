@@ -341,7 +341,8 @@ static bool tipBuild() {
         const LinkTarget* t = linkOf(A.cur, (uint32_t)T.index);
         if (!t) return false;
         T.title = t->path;
-        tipRow(L"", L"Clic: apri percorso file \x00B7 clic centrale: nuova scheda");
+        // In Questo PC la destinazione è la condivisione stessa: si apre lei, non la cartella che la contiene
+        tipRow(L"", A.cur->isDrives ? L"Clic: apri \x00B7 clic centrale: nuova scheda" : L"Clic: apri percorso file \x00B7 clic centrale: nuova scheda");
         break;
     }
     case TIP_SIDE: {

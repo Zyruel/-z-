@@ -472,7 +472,7 @@ static int menuHit(int x, int y) {
     return -1;
 }
 
-// "Nuova finestra": p è new std::wstring[2]{ eseguibile, riga di comando }
+// Un processo nuovo (newWindowStart): p è new std::wstring[2]{ eseguibile, riga di comando }
 static DWORD WINAPI newWindowThread(void* p) {
     std::wstring* a = (std::wstring*)p;
     STARTUPINFOW si = {};
@@ -484,6 +484,22 @@ static DWORD WINAPI newWindowThread(void* p) {
     }
     delete[] a;
     return 0;
+}
+
+// Un processo nuovo, su un thread: crearlo (con l'antivirus che lo esamina) può costare decine di
+// ms. args dopo il percorso dell'eseguibile; exe vuoto: un'altra finestra di [z]f ("Nuova
+// finestra", un profilo in una finestra nuova), altrimenti quel programma (Esplora file per uno zip),
+// e fail il testo dell'avviso se il thread non parte (se non parte il processo, oggi niente avviso:
+// docs/da-sistemare.md)
+static void newWindowStart(const std::wstring& args, std::wstring exe = std::wstring(),
+                           const wchar_t* fail = L"Impossibile aprire una nuova finestra") {
+    if (exe.empty()) exe = exePath();
+    std::wstring* a = exe.empty() ? nullptr : new std::wstring[2]{ exe, L"\"" + exe + L"\" " + args };
+    HANDLE h = a ? CreateThread(nullptr, 0, newWindowThread, a, 0, nullptr) : nullptr;
+    DWORD e = GetLastError();
+    if (h) { CloseHandle(h); return; }
+    delete[] a;
+    notice(std::wstring(fail) + L" (codice " + std::to_wstring(e) + L")", false);
 }
 
 // Un comando, da una voce di menu o da un tasto di kShortcuts (onKey). Il contesto dice su cosa
@@ -593,15 +609,13 @@ static void menuRun(int id, const CmdCtx& c) {
     case M_VIEW_LIST:    viewZoom(ZOOM_LIST); break;
     case M_VIEW_DETAILS: viewZoom(ZOOM_DETAILS); break;
     case M_NEW_WINDOW: { // un'altra finestra di [z]f sulla stessa cartella
-        std::wstring exe = exePath(), args = L"\"" + exe + L"\" --new-window";
+        std::wstring args = L"--new-window";
         if (A.cur && !A.cur->path.empty()) {
             std::wstring p = A.cur->path;
             if (p.back() == L'\\') p += L'\\'; // "C:\" tra virgolette diventerebbe C:" per la riga di comando
             args += L" \"" + p + L"\"";
         }
-        // Su un thread: creare un processo (con l'antivirus che lo esamina) può costare decine di ms
-        HANDLE h = CreateThread(nullptr, 0, newWindowThread, new std::wstring[2]{ exe, args }, 0, nullptr);
-        if (h) CloseHandle(h);
+        newWindowStart(args);
         break;
     }
     case M_TAB_OTHERS:

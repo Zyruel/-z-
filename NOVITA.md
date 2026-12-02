@@ -12,6 +12,46 @@ Dalla 1.0.0-beta.11 ogni versione è divisa in tre parti, le stesse delle note d
 **Novità** (funzioni che prima non c'erano), **Ottimizzazioni** (ciò che c'era e ora funziona
 meglio o in modo diverso) e **Correzioni** (errori sistemati). Una parte senza voci si toglie.
 
+## 1.0.0-beta.12 (in corso)
+
+### Novità
+
+- **Unità in Questo PC** (issue #13): i nomi sono quelli di Windows ("Windows (C:)",
+  "Condivisione (G:)") invece della sola lettera, e le unità e i percorsi di rete mostrano dove
+  portano (`\\server\condivisione`) nella colonna Destinazione, che si clicca per aprirli.
+
+### Correzioni
+
+- **Caselle di testo col mouse** (issue #14): in "Vai a", nel nome di un profilo nuovo, nella
+  ricerca delle opzioni e nella rinomina il clic mette il cursore dove si clicca, trascinando si
+  seleziona e il doppio clic seleziona una parola; prima ci si spostava solo con le frecce.
+- **Profili, conferma dell'eliminazione:** il secondo clic su "Elimina?" conferma anche se arriva
+  subito dopo il primo, purché non sia il secondo clic di un doppio clic (che conta ancora come
+  uno solo, come il cestino dei preferiti). Prima un secondo clic rapido ma in un altro punto si
+  perdeva, e un doppio clic sul cestino scivolato appena fuori apriva il profilo al posto delle
+  schede.
+- **Profili in una finestra nuova:** un profilo appena salvato o aggiornato, aperto subito "in una
+  finestra nuova", si apre com'è stato salvato appena è scritto in `profili.txt`; prima la
+  finestra nuova poteva trovare la versione di prima o dire "non trovato". Se il file non si
+  scrive, un avviso lo dice.
+- **File e cartelle trascinati sui preferiti:** se qualcosa non si aggiunge, l'avviso dice quale
+  elemento e perché ("Impossibile aggiungere ai preferiti note.txt: percorso non trovato (codice 2)
+  (e altri 2)"), anche quando gli altri si
+  aggiungono; prima diceva sempre "i file non si trovano sul disco", e solo se non si aggiungeva
+  niente.
+- **Preferiti-file:** un file diventato cartella, cliccato mentre si va in un'altra cartella, lo
+  dice con un avviso invece di non fare niente; l'anello di attesa compare dopo il suo tempo e fa
+  il suo giro per ogni file cliccato, non solo per l'ultimo; un clic sul file durante "Ricollega…"
+  lo apre anche se il primo controllo del file era partito prima che la rete tornasse.
+- **Copia nella stessa cartella ("nome (2)"):** il cursore non va sulla copia se intanto si è
+  cambiata la selezione, anche quando le voci selezionate tornano allo stesso numero di prima.
+- **Nuova cartella, poi clic sul preferito della stessa cartella:** la cartella nuova resta da
+  rinominare (e l'avviso di una copia nascosta resta), invece di perdersi.
+- **File temporanei:** un `.tmp` lasciato nella cartella delle impostazioni da una finestra chiusa
+  a metà salvataggio si toglie al salvataggio dopo di quel file.
+- **Schede chiuse col mouse:** con la finestra di un'altra app sopra la barra delle schede (una
+  sempre in primo piano), il mouse lì non tiene più ferme le larghezze delle schede.
+
 ## 1.0.0-beta.11 (dicembre 2026)
 
 ### Novità

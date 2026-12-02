@@ -335,8 +335,11 @@ static void drawListItems(double dt, double now, bool preview, bool cursor) {
             drawThumb(i, Box{ p.thumb.x, p.thumb.y + dy, p.thumb.w, p.thumb.h }, hidden, now, preview);
             if (A.renaming && (int)A.view[i] == A.renameEntry)
                 drawField(A.renameField, p.name.x, p.name.y + dy, p.name.w, A.rowH, s);
-            else
-                drawGridName(A.cur->name(e), shownLen(e), p.name.x, p.name.y + dy, p.name.w, hidden ? C_FAINT : C_TEXT);
+            else {
+                int n;
+                const wchar_t* nm = shownName(A.cur, e, n);
+                drawGridName(nm, n, p.name.x, p.name.y + dy, p.name.w, hidden ? C_FAINT : C_TEXT);
+            }
         }
         if (!preview) {
             A.th.cellsMs = nowMs() - ts;
@@ -354,8 +357,12 @@ static void drawListItems(double dt, double now, bool preview, bool cursor) {
             drawRowIcon(e, p.iconX - ox, y + floorf((A.rowH - iconS) * 0.5f), now);
             if (A.renaming && (int)A.view[i] == A.renameEntry)
                 drawField(A.renameField, nx - px(ui::FIELD_PAD), y + 1, ne + px(ui::GAP_S) - nx, A.rowH - 2, s);
-            else
-                drawText(nx, y + textOff, A.cur->name(e), shownLen(e), hidden ? C_FAINT : C_TEXT, ne);
+            else {
+                int n, keep;
+                const wchar_t* nm = shownName(A.cur, e, n, &keep);
+                if (keep) drawTextKeepTail(nx, y + textOff, std::wstring(nm, n), keep, hidden ? C_FAINT : C_TEXT, ne);
+                else drawText(nx, y + textOff, nm, n, hidden ? C_FAINT : C_TEXT, ne);
+            }
         }
     } else {
         for (int i = first; i < last; i++) {
@@ -369,8 +376,12 @@ static void drawListItems(double dt, double now, bool preview, bool cursor) {
             uint32_t dimC = isSel(A.view[i]) ? C_DIM_SEL : C_DIM; // sul blu della selezione C_DIM non si legge
             if (A.renaming && (int)A.view[i] == A.renameEntry)
                 drawField(A.renameField, nameX - px(ui::FIELD_PAD), y + 1, A.nameEnd + A.padX - nameX, A.rowH - 2, s);
-            else
-                drawText(nameX, y + textOff, A.cur->name(e), shownLen(e), hidden ? C_FAINT : C_TEXT, A.nameEnd);
+            else {
+                int n, keep;
+                const wchar_t* nm = shownName(A.cur, e, n, &keep);
+                if (keep) drawTextKeepTail(nameX, y + textOff, std::wstring(nm, n), keep, hidden ? C_FAINT : C_TEXT, A.nameEnd);
+                else drawText(nameX, y + textOff, nm, n, hidden ? C_FAINT : C_TEXT, A.nameEnd);
+            }
             for (int c : kColOrder) { // le altre colonne (columns.cpp), quelle che si vedono
                 if (A.colWd[c] <= 0) continue;
                 float cx = colStart(c), ce = colEnd(c);
@@ -491,6 +502,7 @@ static void render() {
         noteVsyncWait(nowMs() - tw);
     }
     g_vsyncToken = false;
+    g_frame++; // le caselle di testo disegnate qui sotto si cliccano (TextField::at)
 
     double t0 = nowMs();
     // Dopo una pausa il primo frame di un'animazione avanza di un vsync, non del tempo trascorso

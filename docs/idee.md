@@ -85,6 +85,38 @@ scelto di non correggerlo ora. Motivo proposto da Claude, da confermare: il lamp
 - Resta il caso del disco lento: se il file arriva dopo l'attesa di 100 ms del primo frame, il
   primo frame è nell'altro tema, e nessuna delle due lo toglie.
 
+### Segnalare un problema su GitHub da [z]f (Zyruel, 02/12/2026)
+
+Un pulsante piccolo a forma di insetto, fisso in basso a sinistra nella barra laterale, che apre un
+modulo per scrivere una issue su GitHub, con la possibilità di allegare un'immagine. Fatti
+verificati il 02/12 sulla documentazione di GitHub:
+[creare una issue dall'indirizzo](https://docs.github.com/en/issues/tracking-your-work-with-issues/using-issues/creating-an-issue)
+accetta `title`, `body`, `labels` e `template`, senza allegati;
+[l'API delle issue](https://docs.github.com/en/rest/issues/issues#create-an-issue) vuole un token
+e il corpo è solo testo, senza un modo per caricare immagini (pagina letta solo in parte: da
+verificare che non ci sia altrove); il
+[device flow](https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/authorizing-oauth-apps)
+chiede solo il `client_id`, senza segreto.
+
+- **A. Il pannello prepara, il browser invia (proposta di Claude):** un pannello sovrapposto
+  (`panelEnter`/`drawPanel`, `TextField` per titolo e descrizione), con "allega uno screenshot di
+  [z]f" e la sua anteprima. "Apri su GitHub" apre con `shellOpenStart` la pagina della issue nuova
+  già compilata (versione, Windows, ultime righe di `z-f-log.txt`), mette lo screenshot negli
+  appunti e avvisa con `notice()` di incollarlo con Ctrl+V. Niente token né rete nuova; l'utente
+  deve avere un account GitHub ed essere entrato nel browser. Da verificare: il limite di
+  lunghezza dell'indirizzo (qualche migliaio di caratteri), che obbliga a tagliare il log.
+- **B. Tutto dentro [z]f:** accesso con il device flow, token salvato cifrato, issue creata con
+  WinHTTP (c'è già, in `update.cpp`). Le immagini restano senza soluzione: senza un'API per gli
+  allegati andrebbero caricate altrove, e l'utente non può scrivere in `Zyruel/-z-f`. Il permesso
+  `public_repo` dà lettura e scrittura del codice su tutti i repository pubblici dell'utente: è
+  molto da chiedere per una segnalazione.
+- **C. Un token di Zyruel dentro l'exe:** da escludere. Il programma è pubblico, il token si
+  estrae e si usa per spam o altro.
+- **Frena:** le issue sono pubbliche, e screenshot e log mostrano nomi di file e percorsi
+  dell'utente: il pannello deve far vedere esattamente cosa parte, con lo screenshot spento
+  all'inizio. È un elemento nuovo, da scrivere in DESIGN.md. Da verificare: se in fondo alla
+  barra laterale c'è posto e se il font di icone di Windows ha un glifo a insetto.
+
 ## Operazioni sui file
 
 ### Copia nella stessa cartella: le strade non prese (30/11/2026, prompt 011)

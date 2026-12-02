@@ -61,7 +61,9 @@ static bool itemGrabHit(int r, int x, int y) {
         return boxHit(p.thumb, cx, cy) || boxHit(p.name, cx, cy);
     }
     const Entry& e = A.cur->e[A.view[r]];
-    float tw = (float)textWidth(A.cur->name(e), shownLen(e));
+    int n;
+    const wchar_t* nm = shownName(A.cur, e, n);
+    float tw = (float)textWidth(nm, n);
     if (listView()) {
         RowParts p = listParts(r);
         return cx >= p.iconX && cx < std::min(p.nameX + tw, p.nameEnd) + px(ui::GAP_S);

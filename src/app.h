@@ -90,6 +90,9 @@ struct SideItem {
 };
 struct PopupMenu {
     bool open = false, background = false, pressed = false;
+    // La pressione è il secondo clic di un doppio clic (WM_LBUTTONDBLCLK): la conferma sul posto
+    // dei profili non la prende per il secondo clic, come il cestino dei preferiti
+    bool pressedDbl = false;
     float x = 0, y = 0, w = 0, h = 0, ih = 0, sepH = 0, pad = 0, vpad = 0;
     int hot = -1;
     POINT screenPt = {}; // per "Altre opzioni…"
@@ -591,6 +594,7 @@ static UINT g_msgSeparate = 0;
 // Funzioni usate prima della loro definizione (l'ordine dei moduli è in z-f.cpp)
 static int fmtDate(uint64_t ft64, wchar_t* buf);   // app.cpp
 static const wchar_t* driveKind(UINT t);           // app.cpp: tipo di unità con le parole di Windows
+static const SideItem* driveInfo(const std::wstring& path); // tooltip.cpp: la voce della barra di un'unità
 static void startWatch(const std::wstring& path); // watch.cpp
 static void requestRefresh();                     // watch.cpp
 static void folderGone(std::wstring p);           // watch.cpp
@@ -610,6 +614,7 @@ static void gpuLost(HRESULT why);                 // hybrid.cpp: Present dice ch
 static void undoLoaded(const std::vector<std::wstring>& lines); // fileops.cpp: annulla.txt letto all'avvio
 static void profilesLoaded(const std::vector<std::wstring>& lines); // profiles.cpp: profili.txt letto
 static bool profilesReadFile(std::vector<std::wstring>& lines);   // profiles.cpp: su un thread; false se non si legge
+static bool profilesReadRetry(std::vector<std::wstring>& lines);  // profiles.cpp: lo stesso, riprovato SAVE_TRIES volte
 static bool profileFind(const std::vector<std::wstring>& lines, const std::wstring& name, // profiles.cpp: un
                         std::vector<std::wstring>& tabs, std::vector<std::wstring>& prev); // profilo, su un thread
 // profiles.cpp, la tendina dei profili: apertura, clic su una voce, mouse, tasti, caratteri, disegno
@@ -644,6 +649,7 @@ static void drawMarquee(bool preview);            // listmouse.cpp: il rettangol
 static void mqReload(const Listing* o, const Listing* l); // listmouse.cpp: ricarica della cartella del rettangolo, che continua
 static void mqFollow(bool viewChanged); // listmouse.cpp: vista o geometria rifatte, l'inizio del rettangolo segue la sua voce
 static void drawChromeTitle(double dt);           // chrome.cpp
+static void drawChromeBg(float x, float y, float w, float h, uint32_t col, float a); // chrome.cpp: fondo dei pulsanti della barra
 static void drawChromeToolbar();                  // chrome.cpp
 static void optionsOpen();                        // options.cpp
 static const wchar_t* shortcutFor(int menuId);    // options.cpp: scorciatoia di una voce di menu

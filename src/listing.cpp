@@ -50,7 +50,6 @@ static inline uint16_t extOffOf(const wchar_t* name, uint32_t len) {
 
 static void dirSizeFill(Listing* l); // dirsize.cpp: per ordinare per dimensione, le cartelle col totale noto
 static void linksFind(Listing* l);   // links.cpp: voci .lnk, con le destinazioni già lette
-
 // Percorso di rete di Windows (lnk.cpp): nome mostrato e cartella a cui porta
 struct NetPlace { std::wstring name, path; };
 static std::vector<NetPlace> netPlacesRead(); // lnk.cpp, solo su un thread
@@ -300,10 +299,23 @@ static DWORD WINAPI listThread(void* p) {
         l->isDrives = true;
         wchar_t buf[512];
         DWORD n = GetLogicalDriveStringsW(511, buf);
-        for (wchar_t* d = buf; d < buf + n && *d; d += wcslen(d) + 1)
-            addEntry(l, d, (uint32_t)wcslen(d), FILE_ATTRIBUTE_DIRECTORY, GetDriveTypeW(d), 0);
-        for (const NetPlace& np : netPlacesRead()) // come in Explorer, dopo le unità
+        // Unità e percorsi di rete portano dove vanno nella colonna Destinazione, che si clicca come
+        // quella dei collegamenti (links.cpp). Il posto c'è da subito, così la lista non cambia
+        // forma; \\server\condivisione di un'unità lo mette il thread UI dalla barra laterale
+        // (linksDrivesFill), quello di un percorso di rete è già qui
+        auto dest = [l](std::wstring to) {
+            l->lnk.push_back((uint32_t)l->e.size() - 1);
+            l->lnkTo.push_back(LinkTarget{ std::move(to), true, true });
+        };
+        for (wchar_t* d = buf; d < buf + n && *d; d += wcslen(d) + 1) {
+            UINT t = GetDriveTypeW(d);
+            addEntry(l, d, (uint32_t)wcslen(d), FILE_ATTRIBUTE_DIRECTORY, t, 0);
+            if (t == DRIVE_REMOTE) dest(L"");
+        }
+        for (const NetPlace& np : netPlacesRead()) { // come in Explorer, dopo le unità
             addEntry(l, np.path.c_str(), (uint32_t)np.path.size(), FILE_ATTRIBUTE_DIRECTORY, DRIVE_NETPLACE, 0);
+            dest(np.path);
+        }
     } else if (size_t alen = 0; zipSplit(r->path, alen)) { // uno zip, o una cartella dentro uno zip
         zipList(l, alen);
     } else {

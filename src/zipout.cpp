@@ -111,10 +111,7 @@ static void onZipJob(ZipJob* j) {
             wchar_t win[MAX_PATH];
             UINT n = GetWindowsDirectoryW(win, MAX_PATH);
             if (n && n < MAX_PATH) {
-                std::wstring exe = std::wstring(win) + L"\\explorer.exe";
-                std::wstring args = L"\"" + exe + L"\" /select,\"" + j->items[0] + L"\"";
-                // Su un thread, come "Nuova finestra": creare un processo può costare decine di ms
-                if (HANDLE h = CreateThread(nullptr, 0, newWindowThread, new std::wstring[2]{ exe, args }, 0, nullptr)) CloseHandle(h);
+                newWindowStart(L"/select,\"" + j->items[0] + L"\"", std::wstring(win) + L"\\explorer.exe", L"Impossibile aprire Esplora file");
             }
         } else if (!j->cancelled) {
             zipFailNotice(j, L"");
