@@ -493,8 +493,12 @@ doppione.
     prima del clic si ritrova per nome e il rettangolo continua, e riparte dalla voce dove era
     partito anche se prima arrivano o spariscono voci (o un totale sposta le voci tra i gruppi);
     dallo spazio vuoto segue la voce più vicina solo lungo le linee; sparita o nascosta, resta
-    dov'era. Se finisce col tasto ancora
-    premuto (Esc, un'altra cartella), fino al rilascio niente hover e niente tooltip;
+    dov'era. Un file nuovo dopo l'ultima voce, con il rettangolo partito dallo spazio vuoto sotto,
+    entra nel rettangolo disegnato e si seleziona (scelta di Zyruel, 2/12/2026; il motivo proposto da
+    Claude: il rettangolo prende ciò che copre). Partito dallo spazio vuoto, si chiude, tenendo la selezione fatta, se la
+    vista passa tra Elenco e Dettagli o Icone (Ctrl+rotellina col tasto premuto): le linee cambiano
+    asse e il punto di partenza non ha più dove stare. Se finisce col tasto ancora
+    premuto (Esc, un'altra cartella, il cambio di vista), fino al rilascio niente hover e niente tooltip;
   - clic sullo spazio vuoto sotto le righe, senza trascinare: toglie la selezione (il cursore
     resta), come Explorer.
 - **Barra del titolo** (sempre visibile): a sinistra ⚙ (`IC_SETTINGS`), che apre direttamente le

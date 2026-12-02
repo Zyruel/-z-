@@ -16,7 +16,13 @@ struct Entry {
 // percorso su disco (app dello Store, Pannello di controllo) o file illeggibile
 struct LinkTarget { std::wstring path; bool dir = false; bool known = false; };
 
+static volatile LONG64 g_listingIds = 0; // Listing::id, dai thread di lettura (lista e anteprima)
+
 struct Listing {
+    // Unico per processo: chi ricorda una cartella oltre la vita del suo Listing (il rettangolo,
+    // MQ.cur; il clic su una destinazione, A.linkPressFor) confronta questo, non l'indirizzo, che un
+    // Listing nuovo può riprendere
+    const uint64_t        id = (uint64_t)InterlockedIncrement64(&g_listingIds);
     std::wstring          path;   // "" = Questo PC (elenco unità)
     std::vector<Entry>    e;
     std::vector<wchar_t>  names;  // tutti i nomi, terminati da 0

@@ -387,7 +387,20 @@ condivise sono in `app.h`.
   (`itemRect`); da una voce su tutti e due gli assi, dallo
   spazio vuoto solo lungo l'asse delle linee (in Icone la voce più vicina che va a capo porterebbe
   il punto di là dalla riga). Nella ricarica `applyFilter` la salta (`MQ.cur` è ancora il Listing
-  vecchio) e la chiama `mqReload` dopo la rimappatura.
+  vecchio) e la chiama `mqReload` dopo la rimappatura. `MQ.cur` è il `Listing::id` (un numero unico
+  per processo, dato alla creazione), non l'indirizzo: un Listing liberato fuori dalla ricarica
+  (navigazione, schede, anteprima) poteva lasciare il suo indirizzo alla cartella dopo, presa per
+  quella del rettangolo (premuto senza muovere, poi Alt+↑ due volte); lo stesso vale per il clic
+  sulla destinazione di un collegamento (`A.linkPressFor`). Dallo spazio vuoto, una vista con le
+  linee sull'altro asse (Ctrl+rotellina tra Dettagli o Icone ed Elenco, col tasto premuto;
+  `mqAxisLost`) chiude il rettangolo partito, tenendo la selezione fatta: sull'asse che non segue,
+  l'inizio resterebbe nella coordinata della vista di prima, anche fuori dalla lista. Lo controllano
+  anche `mqUpdate` e `mqStart`, perché nell'anteprima la vista cambia subito e la geometria al
+  frame dopo (`previewZoom`). Il rettangolo solo armato resta armato, così il clic sull'intestazione
+  di un gruppo vale ancora, ma non parte più (`mqStart`): riprendere il punto premuto nella vista
+  nuova non va, perché `layoutItems` gira prima che `viewRelayout` e `pvPaneLayout` fissino lo
+  scorrimento.
+  Un file nuovo dopo l'ultima voce, col rettangolo partito sotto, entra nel rettangolo (DESIGN §7).
   *Perché:* con il punto fermo, un file nuovo in cima faceva partire il rettangolo dalla voce sopra
   (visto l'1/12: da file-30, selezione file-25…29). *Provato* (prompt 016): Dettagli, Elenco,
   Icone (da una voce) e anteprima di una cartella con un file nuovo in cima; Dettagli per
@@ -1755,8 +1768,22 @@ elementi 3,6 ms sul thread (mandarli nel Cestino 98 ms).
     (`selectAfterForget`): prima restava, e una
     rilettura più tardi poteva mettere il cursore su un nome uguale in un'altra cartella (valeva
     già per Nuova cartella e Annulla). Riaprendo la stessa cartella (clic sul suo preferito)
-    resta: la navigazione scarta la rilettura che l'aspettava, e `onListing` ne chiede una nuova
-    (`keepAfter`), che la applica con `listReload` (cursore, rinomina, avviso).
+    resta: la navigazione scarta la rilettura che l'aspettava, e `onListing` la applica alla
+    lettura appena arrivata (`keepAfter`, `selectAfterApply`: cursore, rinomina, avviso). Prima
+    chiedeva sempre un'altra rilettura; ora solo se la voce manca: la lettura è partita prima che
+    la voce ci fosse (Nuova cartella e subito il clic sul preferito), e l'osservatore riavviato da
+    `startWatch` non ha visto il cambiamento.
+  - **Una rilettura sola dopo l'operazione.** All'esito (`onFileJob`, `onFsDone`) la voce attesa vale
+    subito se la lettura che la lista ha già la contiene (la rilettura dell'osservatore è arrivata
+    prima: `listSelectNow`, `pvSelectNow`, con lo stesso `selectAfterApply` di `listReload`); se no
+    la porta quella dell'osservatore. Da qui si rilegge solo dove l'osservatore non c'è o non basta
+    (rete, osservatore perso), anche con la voce già applicata: il nome si confronta in minuscolo, e
+    una rinomina che cambia solo le maiuscole la trova col nome di prima. Prima si rileggeva sempre,
+    e in locale la cartella si leggeva due volte. Non si applica mentre si apre una cartella (`A.loading`: la voce resta per `keepAfter`)
+    né nell'anteprima che sta già passando a un'altra voce (`PV.stale`, la guardia di
+    `previewRefresh`). In locale si conta sulla notifica dell'osservatore, come Incolla: su
+    un'unità che non avvisa la voce arriva con F5. Misurato: da misurare (ricariche in F12 prima
+    e dopo, `prove\da-verificare.md`).
   - Misurato (F12, "copia nella stessa cartella: nomi liberi"), 30/11/2026, disco locale NVMe,
     5.000 file vuoti: 5,1 ms con la lettura unica della cartella (153 ms chiedendo nome per nome),
     su 25,5 s della copia. In rete da misurare.

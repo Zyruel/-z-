@@ -921,37 +921,45 @@ static void listReload(Listing* l, std::wstring& selectAfter, bool& renameAfter,
         A.renameEntry = renameEntry;
         if (A.renameEntry < 0) A.renaming = false;
     }
-    if (!selectAfter.empty()) {
-        std::wstring want = selectAfter;
-        CharLowerBuffW(&want[0], (DWORD)want.size());
-        bool found = false;
-        for (int i = 0; i < (int)A.view.size(); i++)
-            if (want == l->lowerName(l->e[A.view[i]])) {
-                found = true;
-                if (quiet && !noteIfHidden.empty()) break; // si vede: niente da dire, e il cursore è dell'utente
-                A.sel = i;
-                selOnly(i);
-                ensureVisible();
-                if (renameAfter) { renameAfter = false; beginRename(); }
-                break;
-            }
-        // C'è ma il filtro (o un gruppo chiuso) la nasconde: non la si aspetta più. Altrimenti, tolto
-        // il filtro, una rilettura molto più tardi la selezionerebbe (e aprirebbe la rinomina) senza
-        // motivo. Una voce col nome scelto da [z]f ("nome (2)") lo dice, o non si saprebbe dov'è
-        if (!found) {
-            uint32_t hit = 0;
-            for (uint32_t i = 0; i < (uint32_t)l->e.size() && !found; i++)
-                if (want == l->lowerName(l->e[i])) { found = true; hit = i; }
-            if (found && !noteIfHidden.empty()) {
-                // Il motivo vero: la voce non passa i filtri, o li passa ma il suo gruppo è chiuso
-                // (senza ctx, colMatchInit prepara solo le colonne filtrate)
-                FilterTest t;
-                bool byFilter = filterTestInit(t, -1, nullptr) && !filterTestPass(t, l->e[hit]);
-                notice(noteIfHidden + (byFilter ? L", nascosta dal filtro" : L", in un gruppo chiuso"), true);
-            }
+    selectAfterApply(selectAfter, renameAfter, noteIfHidden, quiet);
+}
+
+// La voce attesa (selectAfter, con gli stessi parametri di listReload) nella lettura che la lista di
+// App ha ora (A.cur: la principale o, nel suo PaneScope, l'anteprima): cursore, rinomina o avviso.
+// true se c'è, e non la si aspetta più; false: resta per la prossima rilettura
+static bool selectAfterApply(std::wstring& selectAfter, bool& renameAfter, std::wstring& noteIfHidden, bool quiet) {
+    const Listing* l = A.cur;
+    if (selectAfter.empty() || !l) return false;
+    std::wstring want = selectAfter;
+    CharLowerBuffW(&want[0], (DWORD)want.size());
+    bool found = false;
+    for (int i = 0; i < (int)A.view.size(); i++)
+        if (want == l->lowerName(l->e[A.view[i]])) {
+            found = true;
+            if (quiet && !noteIfHidden.empty()) break; // si vede: niente da dire, e il cursore è dell'utente
+            A.sel = i;
+            selOnly(i);
+            ensureVisible();
+            if (renameAfter) { renameAfter = false; beginRename(); }
+            break;
         }
-        if (found) { selectAfter.clear(); renameAfter = false; noteIfHidden.clear(); }
+    // C'è ma il filtro (o un gruppo chiuso) la nasconde: non la si aspetta più. Altrimenti, tolto
+    // il filtro, una rilettura molto più tardi la selezionerebbe (e aprirebbe la rinomina) senza
+    // motivo. Una voce col nome scelto da [z]f ("nome (2)") lo dice, o non si saprebbe dov'è
+    if (!found) {
+        uint32_t hit = 0;
+        for (uint32_t i = 0; i < (uint32_t)l->e.size() && !found; i++)
+            if (want == l->lowerName(l->e[i])) { found = true; hit = i; }
+        if (found && !noteIfHidden.empty()) {
+            // Il motivo vero: la voce non passa i filtri, o li passa ma il suo gruppo è chiuso
+            // (senza ctx, colMatchInit prepara solo le colonne filtrate)
+            FilterTest t;
+            bool byFilter = filterTestInit(t, -1, nullptr) && !filterTestPass(t, l->e[hit]);
+            notice(noteIfHidden + (byFilter ? L", nascosta dal filtro" : L", in un gruppo chiuso"), true);
+        }
     }
+    if (found) { selectAfter.clear(); renameAfter = false; noteIfHidden.clear(); }
+    return found;
 }
 
 static void applyRefresh(Listing* l) {
@@ -1021,7 +1029,8 @@ static void onListing(Listing* l) {
     }
     // Dopo l'errore: se la cartella nuova non si apre si resta in quella di prima, con la sua voce
     // attesa. Riaperta la stessa cartella (clic sul suo preferito) la voce attesa resta: la
-    // rilettura che l'aspettava è stata scartata dalla navigazione, e una nuova la applica qui sotto.
+    // rilettura che l'aspettava è stata scartata dalla navigazione, e questa lettura la applica qui
+    // sotto (se la contiene: altrimenti ne chiede un'altra).
     // Non se la navigazione chiede una voce sua (pendingSelect: la destinazione di un collegamento)
     bool keepAfter = A.cur && !A.selectAfterRefresh.empty() && A.pendingSelect.empty() &&
                      _wcsicmp(A.cur->path.c_str(), l->path.c_str()) == 0;
@@ -1064,7 +1073,10 @@ static void onListing(Listing* l) {
     updateTitle();
     dirSizeQueueCurrent();
     linksQueueCurrent();
-    if (keepAfter) requestRefresh(); // listReload: cursore, rinomina o avviso sulla voce attesa
+    // Se manca, questa lettura è partita prima che la voce ci fosse (Nuova cartella e subito il clic sul
+    // preferito): l'osservatore appena ripartito non ha visto il cambiamento, si rilegge
+    if (keepAfter && !selectAfterApply(A.selectAfterRefresh, A.renameAfterRefresh, A.selectAfterNote, A.selectAfterQuiet))
+        requestRefresh();
     A.dirty = true;
 }
 

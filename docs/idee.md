@@ -117,6 +117,17 @@ chiede solo il `client_id`, senza segreto.
   all'inizio. È un elemento nuovo, da scrivere in DESIGN.md. Da verificare: se in fondo alla
   barra laterale c'è posto e se il font di icone di Windows ha un glifo a insetto.
 
+### Il rettangolo che esclude un file arrivato dopo l'ultima voce (dicembre 2026, non scelta)
+
+Rettangolo partito dallo spazio vuoto sotto l'ultima riga, e intanto un file nuovo arriva dopo
+l'ultima voce: la sua riga finisce dentro il rettangolo disegnato e si seleziona. Zyruel ha scelto
+di tenerlo così il 2/12 (DESIGN §7, "Rettangolo di selezione").
+
+- **L'alternativa non scelta:** l'inizio resta attaccato all'ultima voce di prima, e la riga nuova
+  resta fuori anche se il rettangolo la copre (dal ricontrollo del prompt 016).
+- **Frena:** la selezione non corrisponderebbe più a ciò che il rettangolo copre a schermo, e
+  servirebbe codice in più in `mqFollow` per ricordare da che lato della cella si è premuto.
+
 ## Operazioni sui file
 
 ### Copia nella stessa cartella: le strade non prese (30/11/2026, prompt 011)

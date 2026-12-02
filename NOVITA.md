@@ -25,6 +25,10 @@ meglio o in modo diverso) e **Correzioni** (errori sistemati). Una parte senza v
 - **Ricarica di una cartella grande con molte voci selezionate:** ritrovare la selezione dopo F5,
   o dopo file aggiunti o tolti da fuori, costava fino a 28 ms con 30.000 voci selezionate, e la
   finestra restava ferma intanto; ora tutta la ricarica la ferma circa 2 ms.
+- **Una lettura sola dopo Nuova cartella, rinomina, Annulla e copia "nome (2)":** in una cartella
+  locale si rileggeva la cartella due volte per mettere il cursore sulla voce; ora basta la
+  rilettura che segue il cambiamento. Lo stesso riaprendo la cartella con una voce che aspetta la
+  rinomina.
 
 ### Correzioni
 
@@ -68,6 +72,11 @@ meglio o in modo diverso) e **Correzioni** (errori sistemati). Una parte senza v
   rinominare (e l'avviso di una copia nascosta resta), invece di perdersi.
 - **File temporanei:** un `.tmp` lasciato nella cartella delle impostazioni da una finestra chiusa
   a metà salvataggio si toglie al salvataggio dopo di quel file.
+- **Selezione col rettangolo:** col tasto premuto e il mouse fermo, cambiando cartella due volte
+  con Alt+↑ la terza non viene più presa per quella su cui si era premuto (lo stesso per il clic
+  sulla destinazione di un collegamento); e un rettangolo partito
+  dallo spazio vuoto si chiude, invece di partire da sotto la lista, se Ctrl+rotellina passa a
+  Elenco (o da Elenco a Dettagli e Icone).
 - **Schede chiuse col mouse:** con la finestra di un'altra app sopra la barra delle schede (una
   sempre in primo piano), il mouse lì non tiene più ferme le larghezze delle schede.
 

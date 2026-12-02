@@ -6,6 +6,36 @@ aperta, con tra parentesi la parte già provata. Le sezioni vanno dalla più nuo
 vecchia, senza numero: `## Titolo (z-f-dev, mese anno)`, e un rimando le cita per titolo. Le idee per dopo sono in `docs/idee.md`, le piccole cose da sistemare in
 `docs/da-sistemare.md`; le versioni vecchie sono in `build\` (`z-f-0.N.exe`).
 
+## Rettangolo e cartella cambiata, una lettura sola dopo le operazioni (z-f-dev, dicembre 2026)
+
+Compilato senza avvisi con MSVC il 2/12. Non provato (sessione senza schermo):
+
+- [ ] Rettangolo: in una cartella di prova (`prove/cartella.sh`), tasto premuto sullo spazio vuoto
+      senza muovere, Alt+↑ due volte, poi si trascina: nessun rettangolo e la selezione della
+      cartella arrivata non cambia.
+- [ ] Rettangolo dallo spazio vuoto sotto le righe in Dettagli, poi Ctrl+rotellina fino a Elenco
+      col tasto premuto: il rettangolo si chiude e la selezione fatta fin lì resta; muovendo ancora
+      non si seleziona niente fino al rilascio. Da una voce (fuori da icona e nome) invece continua.
+      Lo stesso nell'anteprima di una cartella, muovendo il mouse durante Ctrl+rotellina: la
+      selezione non salta sulle prime voci.
+- [ ] Con i gruppi: tasto premuto sull'intestazione di un gruppo, Ctrl+rotellina fino a Elenco
+      senza muovere, rilascio: il gruppo sotto il mouse si chiude o si apre come un clic. Premuto
+      sullo spazio vuoto, Ctrl+rotellina fino a Elenco, poi trascinando: nessun rettangolo.
+- [ ] Anteprima di una cartella su una condivisione, rinomina di `readme.txt` in `README.txt`: il
+      nome nuovo si vede subito, senza F5.
+- [ ] Destinazione di un collegamento: premuto sulla destinazione, Alt+↑ due volte, rilascio:
+      non si apre niente.
+- [ ] Nuova cartella in una cartella locale: la rinomina si apre come prima; nel pannello F12 il
+      numero delle ricariche sale di uno (prima di due). Lo stesso con una copia "nome (2)"
+      (cursore sulla copia), Annulla di un'eliminazione (cursore sull'elemento tornato) e una
+      rinomina, anche nell'anteprima di una cartella.
+- [ ] Le stesse operazioni su una cartella di rete: il cursore va sulla voce come prima.
+- [ ] Nuova cartella, clic subito sul preferito della stessa cartella: la cartella nuova compare e
+      resta da rinominare (una lettura sola se l'osservatore l'aveva già portata, due se la lettura
+      del clic era partita prima).
+- [ ] Nuova cartella e subito un clic su un'altra cartella: la rinomina non compare per un istante
+      nella lista che si lascia.
+
 ## Percorsi di rete verso una cartella, "Ricollega…" e preferiti-file (z-f-dev, dicembre 2026)
 
 Compilato senza avvisi con MSVC il 2/12. Non provato (sessione senza schermo):

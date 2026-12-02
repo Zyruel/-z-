@@ -18,11 +18,6 @@ quel codice, o tutti insieme in un momento tranquillo. Quando una voce è fatta 
   solo per filtro e gruppo chiuso. Avviso anche lì ("Copia creata: … più in basso"), o scritto che
   non serve (la copia si trova scorrendo)?
 
-- [ ] **Dal controllo dei prompt 017–019 (2/12), non corretti:**
-  - Riaprendo la stessa cartella con una voce attesa (`onListing`, `keepAfter`; dubbio) la
-    cartella si rilegge una seconda volta per applicarla. Proposta: applicare la voce attesa alla
-    lettura appena arrivata, col blocco di `listReload` in una funzione.
-
 - [ ] **Domanda per Zyruel: il nome dato a mano a un preferito-cartella si perde** (`sidebar.cpp`,
   `sideThread` e `sideSlowThread`; trovato il 2/12 con `prove\preferiti-formato.sh`). ARCHITETTURA
   dice il nome in `preferiti.txt` "facoltativo, modificabile a mano", ma per una cartella il nome
@@ -32,12 +27,6 @@ quel codice, o tutti insieme in un momento tranquillo. Quando una voce è fatta 
   anche per le cartelle (serve distinguerlo dalla copia del nome di Windows, per esempio scrivendo
   la copia solo per le voci lente), oppure ARCHITETTURA dice che vale solo per i file. La prova
   controlla il comportamento di oggi: va cambiata con la scelta.
-
-- [ ] **Copia "nome (2)", Nuova cartella e Annulla rileggono la cartella due volte in locale**
-  (`fileops.cpp`, `onFileJob` e `onFsDone`; dal controllo del prompt 011, dubbio). Chiedono una
-  rilettura per mettere il cursore sulla voce, che si somma a quella dell'osservatore, spesso già
-  arrivata. Proposta: se la voce è già in `A.cur` (o nell'anteprima) selezionarla subito, senza
-  rilettura.
 
 - [ ] **"Ricollega" mentre la cartella si sta ancora aprendo** (`tabs.cpp`, `hereNow`/`stillAt`;
   `sidebar.cpp`, `onNetDone`; dal controllo prima della 1.0.0-beta.10, probabile, non provato).
@@ -113,24 +102,18 @@ quel codice, o tutti insieme in un momento tranquillo. Quando una voce è fatta 
   delle righe si perde. Proposta: con `A.prevBottom` il pannello copre anche l'anteprima, fino
   alle sue barre.
 
-- [ ] **Il rettangolo riconosce la sua cartella solo dall'indirizzo del Listing** (`listmouse.cpp`,
-  `MQ.cur`; dal ricontrollo del prompt 016, c'era già prima, dubbio che capiti): nessun `delete`
-  di un Listing fuori dalla ricarica (navigazione, schede, `pvPaneClear`) chiude il rettangolo, e
-  uno solo armato (tasto premuto, mouse fermo) non ha il timer. Premuto senza muovere, poi
-  Alt+↑ due volte: la terza cartella può stare all'indirizzo della prima, e `mqStart`/
-  `mqUpdate`/`mqFollow` la prendono per quella del rettangolo (con lo stesso numero di voci la
-  selezione di prima del clic viene dall'altra cartella). Proposta: `mqForget(const Listing*)`
-  prima di ogni `delete` di un Listing che non passa da `mqReload`.
+- [ ] **Clic sulla destinazione di un collegamento perso se la cartella si rilegge durante il clic**
+  (`input.cpp`, `A.linkPressFor`; dal ricontrollo dei gruppi C e D, 2/12, c'era già prima,
+  probabile): una rilettura tra pressione e rilascio (Download che riceve file) dà un Listing nuovo,
+  e il clic non apre la cartella. Proposta: in `listReload` portare `A.linkPressFor` all'id nuovo
+  e rifare `A.linkPress` per nome (`remapByName`, come `mqReload`).
 
-- [ ] **Rettangolo dallo spazio vuoto sotto l'ultima riga e un file nuovo dopo l'ultima voce**
-  (`listmouse.cpp`, `mqPress`/`mqFollow`; dal ricontrollo del prompt 016, c'era già prima,
-  dubbio): la voce più vicina è l'ultima, che non si sposta; la riga del file nuovo finisce sotto
-  il punto premuto e, trascinando in alto, entra nel rettangolo senza essere mai stata toccata.
-  Proposta, da valutare: ricordare da che lato della cella si è premuto e, sotto l'ultima, tenere
-  il punto dopo l'ultima voce. Dallo stesso ricontrollo, dubbio: dallo spazio vuoto, un cambio di
-  vista col tasto premuto (Dettagli → Elenco) lascia `y0` nelle coordinate di Dettagli, con lo
-  scorrimento verticale, e il rettangolo può partire sotto la lista; proposta: `mqEnd` quando cambia
-  `A.zoom`.
+- [ ] **Voce attesa che resta dopo una navigazione fallita** (`app.cpp`, `onListing` ramo
+  d'errore, e `fileops.cpp`, `listSelectNow`; dal ricontrollo dei gruppi C e D, 2/12, c'era già
+  prima, dubbio): Nuova cartella in X e subito il clic su un preferito di rete che non risponde: si
+  resta in X con la voce in attesa, la notifica arrivata durante il caricamento è stata scartata, e
+  un cambiamento qualsiasi in X molto più tardi apre la rinomina. Proposta: nel ramo d'errore di
+  `onListing`, se la cartella di prima ha una voce attesa, `requestRefresh()`.
 
 - [ ] **F5 non riconta le sottocartelle cambiate** (`dirsize.cpp`, `dirSizeForget` dalla ricarica
   in `app.cpp`; visto l'1/12, minore): la ricarica dimentica il totale della cartella aperta e di

@@ -967,6 +967,36 @@ static void closeIfIdle() {
     if (A.closePending && !UH.running && !UH.busy && !shellMenuBusy()) DestroyWindow(A.hwnd);
 }
 
+// Un'operazione finita (Nuova cartella, rinomina, Annulla, copia "nome (2)") ha appena chiesto la sua
+// voce attesa alla lista. Se la lettura che la lista ha già la contiene (la rilettura dell'osservatore
+// è arrivata prima dell'esito) vale subito; se no la porta quella rilettura, già partita o in arrivo:
+// chiederne un'altra da qui leggeva la cartella due volte. true: serve una rilettura chiesta da qui,
+// dove l'osservatore non c'è o non basta (rete, osservatore perso), anche con la voce già applicata:
+// il nome si confronta in minuscolo, e una rinomina che cambia solo le maiuscole la trova col nome di
+// prima. In locale si conta sulla notifica dell'osservatore, come Incolla: su un'unità che non
+// avvisa la voce arriva con F5
+static bool listSelectNow() {
+    // Si sta aprendo una cartella: A.cur è la lettura che sta per andarsene. La voce resta in attesa
+    // (una rilettura qui non partirebbe); se arriva la stessa cartella la applica onListing (keepAfter)
+    if (A.loading) return false;
+    if (selectAfterApply(A.selectAfterRefresh, A.renameAfterRefresh, A.selectAfterNote, A.selectAfterQuiet))
+        A.dirty = true;
+    return !A.watching || slowPath(A.cur->path);
+}
+// Lo stesso per l'anteprima pp (PV.selectAfter)
+static bool pvSelectNow(ListPane* pp) {
+    // L'anteprima sta già passando a un'altra voce: la sua lista sta per sparire, e cursore o rinomina
+    // ci comparirebbero per un istante (previewRefresh qui non rileggerebbe; pvPaneSet dimentica la voce)
+    if (PV.stale || PV.item.path != PV.shown.path) return false;
+    bool found;
+    {
+        PaneScope ps(pp);
+        found = selectAfterApply(PV.selectAfter, PV.renameAfter, PV.selectNote, PV.selectQuiet);
+    }
+    if (found) A.dirty = true;
+    return !previewWatching() || !samePath(g_pvWatchPath, pp->cur->path);
+}
+
 // Fine di un lavoro (WM_APP_FILEOP)
 static void onFileJob(FileJob* j) {
     A.changeAt = nowMs();
@@ -985,8 +1015,8 @@ static void onFileJob(FileJob* j) {
     ListPane* pp = previewPaneFor(j->dest);
     if (!pp && !j->src.empty()) pp = previewPaneFor(parentPath(j->src[0]));
     // Annulla e ripeti non hanno src né dest: valgono le cartelle dei loro elementi, e il cursore va
-    // sull'elemento tornato, come nella lista (qui anche in locale: la rilettura dell'osservatore
-    // può essere partita prima che l'elemento tornasse)
+    // sull'elemento tornato, come nella lista: subito se la rilettura dell'osservatore l'ha già
+    // portato, se no con la prossima (il ritorno dell'elemento è un cambiamento che l'osservatore vede)
     bool pvSelect = false;
     if (j->kind == J_INVERT && pvPane()) {
         for (const UndoItem& it : j->op.items) {
@@ -1011,8 +1041,8 @@ static void onFileJob(FileJob* j) {
     // perché intanto, nella stessa lista, si è cambiata selezione (un filtro scritto durante la
     // copia, un gruppo chiuso): così si sa sempre dov'è. Una Nuova cartella che aspetta
     // ancora la sua rilettura per la rinomina resta sua: la copia non le prende cursore e rinomina.
-    // Si rilegge anche in locale, come per Annulla: la rilettura dell'osservatore può essere arrivata
-    // prima di selectAfter, e da sola non sposterebbe il cursore
+    // In locale, come per Annulla, la rilettura dell'osservatore può essere arrivata prima di
+    // selectAfter: allora la voce vale subito (listSelectNow, pvSelectNow), senza rileggere
     if (j->named) { A.copyNamesMs = j->namesMs; A.copyNamesN = j->named; } // anche se annullata: il tempo è speso
     if (!j->copyHere.empty()) {
         std::wstring dir = parentPath(j->copyHere);
@@ -1033,11 +1063,11 @@ static void onFileJob(FileJob* j) {
                 A.selectAfterRefresh = leaf;
                 A.selectAfterNote = note;
                 A.selectAfterQuiet = !same;
-                requestRefresh();
+                if (listSelectNow()) requestRefresh();
             }
         }
     }
-    if (pp && (pvSelect || slowPath(pp->cur->path))) previewRefresh();
+    if (pp && ((pvSelect && pvSelectNow(pp)) || slowPath(pp->cur->path))) previewRefresh();
     if (j->kind == J_INVERT) {
         UH.busy = false;
         A.undoMs = j->ms;
@@ -1053,7 +1083,7 @@ static void onFileJob(FileJob* j) {
             A.selectAfterRefresh = leafOf(it.b);
             A.selectAfterNote.clear();
             A.renameAfterRefresh = false; // la rinomina di una Nuova cartella in attesa non va all'elemento tornato
-            requestRefresh();
+            if (listSelectNow()) requestRefresh();
             break;
         }
         // Un annullamento va tra i Ripeti solo se nel frattempo non è stata fatta un'operazione
@@ -1135,19 +1165,22 @@ static void onFsDone(DWORD err, FsJob* j) {
         }
         op.items.push_back(std::move(it));
         undoPush(std::move(op));
-        // Nella cartella dell'anteprima (rinomina o nuova cartella fatte lì): si rilegge quella
+        // Il cursore va sulla voce nuova, nella lista o nell'anteprima in cui è successo: subito se
+        // l'osservatore l'ha già portata, se no con la sua rilettura (listSelectNow, pvSelectNow)
         std::wstring dir = parentPath(j->op == FS_RENAME ? j->b : j->a);
-        if (previewPaneFor(dir)) {
+        if (ListPane* pp = previewPaneFor(dir)) {
             PV.selectAfter = j->name;
             PV.renameAfter = j->op == FS_MKDIR;
             PV.selectNote.clear();
-            previewRefresh();
+            if (pvSelectNow(pp)) previewRefresh();
         } else if (A.cur && samePath(dir, A.cur->path)) {
-            A.selectAfterRefresh = j->name; // il watcher ricarica: il cursore va sulla voce nuova
+            A.selectAfterRefresh = j->name;
             A.renameAfterRefresh = j->op == FS_MKDIR;
             A.selectAfterNote.clear();
-            A.changeAt = nowMs();
-            requestRefresh();
+            if (listSelectNow()) {
+                A.changeAt = nowMs();
+                requestRefresh();
+            }
         }
     }
     delete j;

@@ -361,7 +361,7 @@ struct App {
     // sinistro (vale al rilascio, se non è partito il rettangolo), ultimo clic (il doppio clic che
     // segue non apre la voce che intanto è arrivata sotto il mouse)
     int linkHover = -1, linkPress = -1;
-    const void* linkPressFor = nullptr;
+    uint64_t linkPressFor = 0; // Listing::id della lista premuta: un Listing nuovo può riprendere l'indirizzo
     double linkClickAt = -1e9;
     HoverFade linkFade;
     int colDragX0 = 0;                // trascinamento di un bordo: x di partenza…
@@ -594,6 +594,7 @@ static UINT g_msgSeparate = 0;
 // Funzioni usate prima della loro definizione (l'ordine dei moduli è in z-f.cpp)
 static int fmtDate(uint64_t ft64, wchar_t* buf);   // app.cpp
 static const wchar_t* driveKind(UINT t);           // app.cpp: tipo di unità con le parole di Windows
+static bool selectAfterApply(std::wstring& selectAfter, bool& renameAfter, std::wstring& noteIfHidden, bool quiet); // app.cpp: la voce attesa nella lettura che la lista ha ora
 static const SideItem* driveInfo(const std::wstring& path); // tooltip.cpp: la voce della barra di un'unità
 static void startWatch(const std::wstring& path); // watch.cpp
 static void requestRefresh();                     // watch.cpp

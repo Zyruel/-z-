@@ -906,7 +906,7 @@ static LRESULT CALLBACK wndProcImpl(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         // Destinazione di un collegamento: il clic seleziona la riga come sempre e, se al rilascio non
         // è partito il rettangolo, apre la cartella della destinazione (WM_LBUTTONUP)
         A.linkPress = shift || ctrl ? -1 : linkHit(x, y);
-        A.linkPressFor = A.cur;
+        A.linkPressFor = A.cur ? A.cur->id : 0;
         // Intestazione di un gruppo: chiude o apre al rilascio, se non è partito il rettangolo
         // (che da lì parte come dallo spazio vuoto)
         int gp = r < 0 ? groupHeadAt(x, y) : -1;
@@ -1004,7 +1004,7 @@ static LRESULT CALLBACK wndProcImpl(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             // Clic sulla destinazione di un collegamento: premuto e rilasciato lì, senza rettangolo
             int pressed = A.linkPress;
             A.linkPress = -1;
-            bool linkClick = pressed >= 0 && MQ.armed && A.cur == A.linkPressFor &&
+            bool linkClick = pressed >= 0 && MQ.armed && A.cur && A.cur->id == A.linkPressFor &&
                              linkHit(GET_X_LPARAM(lp), GET_Y_LPARAM(lp)) == pressed;
             // Clic sull'intestazione di un gruppo: premuto e rilasciato lì, senza rettangolo
             int head = A.groupPressed && MQ.armed && !MQ.preview ? groupHeadAt(GET_X_LPARAM(lp), GET_Y_LPARAM(lp)) : -1;
