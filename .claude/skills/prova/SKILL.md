@@ -248,6 +248,13 @@ può (con il controllo dello schermo); altrimenti gli si chiede uno screenshot. 
   sembra grigio), anche nello zoom. Si guarda con `prove\cattura.ps1` (pixel veri in un PNG, poi
   Read), che però vede la barra dello strumento in alto a destra (1/12: tabelle "senza bordi" che
   invece li avevano).
+- **L'exe rinominato perde il permesso:** lo strumento riconosce le finestre dal percorso
+  dell'exe del processo. Con `build\z-f-dev.exe` rinominato mentre le finestre sono aperte (per
+  la prova di "Nuova finestra" che non parte, o per LNK1104) le finestre spariscono dagli
+  screenshot e i clic vanno al desktop, anche dopo aver rimesso il nome. Si chiede il permesso
+  anche per l'exe col nome nuovo (`request_access` col percorso completo, Zyruel al PC preme
+  Consenti) e le finestre tornano visibili (2/12: così è passata la prova dell'avviso "non esiste
+  più"); senza, si chiudono per PID e si riaprono.
 - **Nomi dei tasti:** `=` e `+` si scrivono come carattere (`ctrl+=`); `ctrl+equal` e `ctrl+plus`
   fermano il batch ("Invalid key name", 1/12).
 - **`hold_key` non ripete:** tiene il tasto, ma Windows non manda le ripetizioni per i tasti
@@ -293,6 +300,14 @@ può (con il controllo dello schermo); altrimenti gli si chiede uno screenshot. 
   mouse resta sopra z-f-dev e Windows le manda un movimento: si prova il caso "un'altra app
   davanti che non copre il mouse" (1/12, tooltip che tornava). Chi è davanti lo dice
   `GetForegroundWindow` (da PowerShell con `Add-Type`), non lo screenshot, che non mostra Claude.
+- **La finestra di avanzamento di una copia** è di z-f-dev: i clic sulla lista e il testo nel
+  filtro durante la copia passano (2/12 sera). Se un batch si ferma con "Z-f-dev is not in the
+  allowed applications", davanti c'è una z-f-dev di un'altra sessione (un altro exe, nel suo
+  scratchpad): `prove\finestre.ps1` lo dice, e lo schermo si chiede a chi l'ha aperta.
+- **Un avviso informativo dura 2,5 s** (`NOTICE_INFO`): dopo uno script da Bash il batch dello
+  strumento arriva qualche secondo dopo e l'avviso è già sparito. Lo script si lancia in
+  background con un'attesa (`(sleep 4; python …) &`) e il batch guarda la barra ogni 0,6 s (2/12
+  sera: "Profilo … eliminato", creduto mancante, c'era).
 - **Clic rapidi (doppi, tripli):** due `middle_click` o `left_click` di fila nel batch arrivano
   come due clic separati, non come doppio clic (prompt 014: due clic centrali hanno chiuso due
   schede invece di provare `WM_MBUTTONDBLCLK`). Si mandano alla finestra nel punto del mouse come

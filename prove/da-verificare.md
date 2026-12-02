@@ -10,25 +10,29 @@ vecchia, senza numero: `## Titolo (z-f-dev, mese anno)`, e un rimando le cita pe
 
 Compilato senza avvisi con MSVC il 2/12. Non provato (Zyruel lontano dal PC, niente schermo):
 
-- [ ] Nuova cartella in una cartella di prova, subito clic su un preferito di rete che non
-      risponde (`prove/rete-prova.sh crea`, l'indirizzo che non risponde): all'errore si resta
-      nella cartella di prova e la rinomina della cartella nuova si apre subito; F12, una ricarica
-      in più. Creare un file da Bash nella cartella di prova durante l'attesa: si vede all'errore.
 - [ ] Clic su un preferito di rete che resta appeso, poi "Ricollega…" sulla sua unità o sul suo
       percorso di rete che riesce prima della fine: la cartella si apre (non solo "ricollegata").
       Se intanto il caricamento è fallito e si è rimasti nella cartella di prima: si apre lo
       stesso. Se è riuscito, o si è cliccata un'altra cartella: solo l'avviso, come prima (e la
-      cartella non entra due volte in Indietro).
-- [ ] Clic su un preferito di rete spento, cambio di scheda e ritorno: all'errore la cartella in
-      cui si resta mostra i file cambiati intanto. Nuova cartella su una condivisione, subito clic
-      sul preferito spento: all'errore la rinomina si apre.
-- [ ] Destinazione di un collegamento in Dettagli: tasto premuto sulla destinazione, da Bash un
-      file nuovo nella cartella, rilascio: si apre la cartella della destinazione.
+      cartella non entra due volte in Indietro). (Serve una condivisione che torna: `192.0.2.1`
+      non risponde mai.)
+- [ ] Nuova cartella su una condivisione (`\\localhost\C$`) e clic sul preferito spento
+      (`prove/rete-prova.sh crea`) **arrivato prima che la rinomina si apra**: all'errore si resta
+      nella cartella e la rinomina della cartella nuova si apre. In locale la rinomina si apre circa
+      60 ms dopo Ctrl+Shift+N: a mano e con lo strumento dello schermo il clic arriva dopo, e allora
+      conferma la rinomina (DESIGN §7, "Il clic altrove la conferma") e si resta sulla cartella
+      nuova, selezionata, senza rinomina: è ciò che si è visto il 2/12, corretto. Serve
+      Ctrl+Shift+N col clic mandati insieme (`prove\clic.py`, in `docs/da-sistemare.md`). (Passato
+      in locale, Claude, 2/12, in una copia strumentata con Nuova cartella e clic mandati per PID:
+      all'errore, 36 s dopo, la cartella si rilegge e la rinomina si apre sulla cartella nuova; il
+      file creato da Bash durante l'attesa si vede all'errore; il cambio di scheda durante l'attesa.)
 - [ ] Anteprima stretta (~37 caratteri) di un XML con
-      `<ElementoConUnNomeMoltoLungoPerLaProvaDelTaglio>` chiuso: i due tag tagliati con "…",
-      "… N voci" dentro e cliccabile; selezione col mouse sopra i due "…" e Ctrl+C: copia anche il
-      testo nascosto; doppio clic sul tag tagliato; a 175% e a 100%. Allargando l'anteprima i
-      tagli si riducono fino a sparire. JSON: come prima.
+      `<ElementoConUnNomeMoltoLungoPerLaProvaDelTaglio>` chiuso, a 100%. JSON: come prima.
+      (Claude, 2/12, a 175%: i due tag tagliati con "…", "… 3 voci" in mezzo e cliccabile, la
+      selezione col mouse sopra i due "…" e Ctrl+C copia anche il testo nascosto, il doppio clic
+      sul tag tagliato seleziona e copia il nome intero; allargando l'anteprima i tagli si
+      riducono, e alla larghezza massima resta tagliato solo l'attributo, in una riga di circa 95
+      caratteri.)
 
 ## Rettangolo e cartella cambiata, una lettura sola dopo le operazioni (z-f-dev, dicembre 2026)
 
@@ -36,41 +40,30 @@ Compilato senza avvisi con MSVC il 2/12. Non provato (sessione senza schermo):
 
 - [ ] Rettangolo: in una cartella di prova (`prove/cartella.sh`), tasto premuto sullo spazio vuoto
       senza muovere, Alt+↑ due volte, poi si trascina: nessun rettangolo e la selezione della
-      cartella arrivata non cambia.
-- [ ] Rettangolo dallo spazio vuoto sotto le righe in Dettagli, poi Ctrl+rotellina fino a Elenco
-      col tasto premuto: il rettangolo si chiude e la selezione fatta fin lì resta; muovendo ancora
-      non si seleziona niente fino al rilascio. Da una voce (fuori da icona e nome) invece continua.
-      Lo stesso nell'anteprima di una cartella, muovendo il mouse durante Ctrl+rotellina: la
-      selezione non salta sulle prime voci.
-- [ ] Con i gruppi: tasto premuto sull'intestazione di un gruppo, Ctrl+rotellina fino a Elenco
-      senza muovere, rilascio: il gruppo sotto il mouse si chiude o si apre come un clic. Premuto
-      sullo spazio vuoto, Ctrl+rotellina fino a Elenco, poi trascinando: nessun rettangolo.
-- [ ] Anteprima di una cartella su una condivisione, rinomina di `readme.txt` in `README.txt`: il
-      nome nuovo si vede subito, senza F5.
+      cartella arrivata non cambia. (Per Zyruel: lo strumento dello schermo non manda tasti col
+      tasto del mouse premuto.)
+- [ ] Rettangolo nell'anteprima di una cartella, muovendo il mouse durante Ctrl+rotellina: la
+      selezione non salta sulle prime voci. (Claude, 2/12, nella lista: dallo spazio vuoto il
+      rettangolo si chiude, la selezione resta e muovendo non si seleziona niente fino al
+      rilascio; da una voce il rettangolo continua.)
 - [ ] Destinazione di un collegamento: premuto sulla destinazione, Alt+↑ due volte, rilascio:
-      non si apre niente.
-- [ ] Nuova cartella in una cartella locale: la rinomina si apre come prima; nel pannello F12 il
-      numero delle ricariche sale di uno (prima di due). Lo stesso con una copia "nome (2)"
-      (cursore sulla copia), Annulla di un'eliminazione (cursore sull'elemento tornato) e una
-      rinomina, anche nell'anteprima di una cartella.
-- [ ] Le stesse operazioni su una cartella di rete: il cursore va sulla voce come prima.
-- [ ] Nuova cartella, clic subito sul preferito della stessa cartella: la cartella nuova compare e
-      resta da rinominare (una lettura sola se l'osservatore l'aveva già portata, due se la lettura
-      del clic era partita prima).
-- [ ] Nuova cartella e subito un clic su un'altra cartella: la rinomina non compare per un istante
-      nella lista che si lascia.
+      non si apre niente. (Per Zyruel: tasti col tasto del mouse premuto.)
+- [ ] Nuova cartella, copia "nome (2)", Annulla di un'eliminazione e rinomina nell'anteprima di
+      una cartella: la rinomina e il cursore come nella lista. (Claude, 2/12, nella lista locale:
+      la rinomina si apre, il cursore va sulla copia, sull'elemento tornato e su quello
+      rinominato, e ogni operazione fa salire le ricariche di F12 di uno.)
+- [ ] Le stesse operazioni su una cartella di rete: il cursore va sulla voce come prima. (Claude,
+      2/12: la rinomina nell'anteprima di una cartella su `\\localhost\C$`, il nome nuovo si vede
+      subito senza F5, col cursore sopra.)
+- [ ] Nuova cartella e subito un clic su un'altra cartella, arrivato prima che la rinomina si apra
+      (circa 60 ms in locale: vedi "Cartella che non si apre…"): la rinomina non compare per un
+      istante nella lista che si lascia. (Lo screenshot arriva a cambio finito: serve una cattura
+      veloce, come `prove\rotella-cattura.ps1`.)
 
 ## Percorsi di rete verso una cartella, "Ricollega…" e preferiti-file (z-f-dev, dicembre 2026)
 
 Compilato senza avvisi con MSVC il 2/12. Non provato (sessione senza schermo):
 
-- [ ] Con `bash prove/rete-prova.sh crea` (finestre di z-f-dev chiuse; poi `togli`): in Questo PC
-      `zz-prova-locale` (verso una cartella su C:) e `zz-prova-unc` (la stessa da `\\localhost\C$`)
-      senza glifo "non raggiungibile", con lo spazio di C:; `zz-prova-spento` col glifo dopo circa
-      40 s, come prima. Nella lista di Questo PC `zz-prova-locale` si chiama così (non "Windows
-      (C:)"), e tooltip e anteprima sono i suoi; C: resta com'era.
-- [ ] Con gli stessi dati, una cartella qualunque su C: (per esempio `C:\Users`): il primo segmento
-      del percorso è il nome dell'unità ("Windows (C:)" o com'è in Questo PC), non `zz-prova-locale`.
 - [ ] Con una condivisione vera spenta e un preferito-file lì dentro: clic sul preferito, poi
       "Ricollega…" sull'unità (o sul percorso di rete) mentre il clic aspetta, server riacceso: il
       file si apre una volta, senza glifo (e la scheda va nell'unità o nel percorso di rete, se
@@ -88,8 +81,9 @@ tastiera: Alt+Spazio (`WM_SYSCHAR` mandato alla finestra) e tasto destro sulla b
 3 s: la build di prima registrava "messaggio lento 0x0106" di 3009 ms, questa niente in tutti e
 due i casi. Non provato:
 
-- [ ] "Nuova finestra", un profilo in una finestra nuova e Esplora file da uno zip si aprono come
-      prima (il processo ora parte da `NewWin`, `menu.cpp`).
+- [ ] Un profilo in una finestra nuova e Esplora file da uno zip si aprono come prima (il processo
+      ora parte da `NewWin`, `menu.cpp`). (Claude, 2/12: "Nuova finestra" dal menu della scheda
+      apre una finestra nella stessa cartella.)
 - [ ] Due profili in attesa di `profili.txt` (solo con una build di prova che ritarda la scrittura,
       per esempio uno `Sleep` di qualche secondo in `profilesMake`: un file bloccato non basta,
       perché dopo circa 80 ms il salvataggio fallisce e da lì ogni apertura dà subito il suo
@@ -98,73 +92,78 @@ due i casi. Non provato:
       A aperto due volte dà due finestre. Con lo stesso ritardo e il file poi bloccato (il
       salvataggio fallisce): un avviso solo, "Impossibile aprire i profili A e B in finestre
       nuove…", nessuna finestra.
-- [ ] L'avviso "Impossibile aprire una nuova finestra, z-f-dev.exe: non esiste più (codice 2)" quando Windows non
-      avvia il processo: per esempio l'exe di z-f-dev rinominato con la finestra aperta, poi "Nuova
-      finestra" (non provato).
 
 ## Issue #13 e #14: unità in Questo PC, caselle col mouse (z-f-dev, dicembre 2026)
 
 Compilato senza avvisi con MSVC il 2/12. Non provato a schermo:
 
-- [ ] "Vai a", "Crea profilo…" (casella del nome), ricerca delle opzioni, rinomina in Dettagli,
-      Elenco, Icone e nell'anteprima di una cartella: sopra la casella il cursore per scrivere; il
-      clic mette il cursore tra le lettere più vicine, Maiusc+clic allunga la selezione,
-      trascinando si seleziona (anche uscendo dalla casella), il doppio clic seleziona la parola.
-      Dopo il clic si scrive ancora nella casella.
-- [ ] Clic nella tendina dei profili sulla casella del nome: la tendina resta aperta e non crea
-      niente; clic sulle voci sopra: come prima.
-- [ ] Rinomina e rotellina finché la riga esce dalla vista: un clic dove era la casella conferma la
-      rinomina come prima (non mette il cursore in una casella che non si vede).
-- [ ] Questo PC: dischi locali "Etichetta (C:)" o "Disco locale (C:)"; unità di rete
-      "Condivisione (G:)" con `\\server\condivisione` in Destinazione; percorsi di rete col loro nome
-      e il percorso. Clic sulla destinazione: apre la condivisione; clic centrale: nuova scheda;
-      tooltip "Clic: apri · clic centrale: nuova scheda". In Dettagli, Elenco e Icone.
-- [ ] Questo PC senza unità di rete: niente colonna Destinazione; nascosta dal menu delle colonne:
-      non compare neanche con le unità di rete.
+- [ ] Ricerca delle opzioni, rinomina in Elenco, Icone e nell'anteprima di una cartella: sopra la
+      casella il cursore per scrivere; il clic mette il cursore tra le lettere più vicine,
+      Maiusc+clic allunga la selezione, trascinando si seleziona (anche uscendo dalla casella), il
+      doppio clic seleziona la parola. Dopo il clic si scrive ancora nella casella. (Claude, 2/12:
+      tutto questo nella rinomina in Dettagli, il doppio clic e il clic in "Vai a"; la forma del
+      cursore non si vede negli screenshot, a Zyruel.)
+- [ ] Clic nella tendina dei profili sulle voci sopra la casella del nome: come prima. (Claude,
+      2/12: il clic sulla casella del nome lascia la tendina aperta, col cursore nella casella, e
+      non crea niente.)
+- [ ] Questo PC senza unità di rete né percorsi di rete: niente colonna Destinazione. (Sul PC di
+      Zyruel c'è sempre un percorso di rete vero. Claude, 2/12: nascosta dal menu delle
+      colonne non compare neanche con le unità di rete.)
 - [ ] Questo PC all'avvio (prima che la barra laterale legga le etichette): le lettere, poi i nomi
-      e le destinazioni delle unità di rete (il posto della colonna c'è da subito).
+      e le destinazioni delle unità di rete (il posto della colonna c'è da subito). (Troppo veloce
+      per gli screenshot: serve una cattura veloce.)
 - [ ] Questo PC con un nome di unità lungo e la colonna Nome stretta (o Elenco): " (G:)" resta
       dopo "…", come nella barra laterale.
 - [ ] Icone, tasto destro su un file e doppio clic su "Rinomina" quando la voce del menu cade sopra
-      il nome: il secondo clic non seleziona una parola nella casella appena comparsa.
-- [ ] Clic centrale sulla casella della rinomina di una cartella: niente scheda nuova.
+      il nome: il secondo clic non seleziona una parola nella casella appena comparsa. (Claude,
+      2/12: in Icone "Rinomina" cade circa 109 px sotto il clic, mai sul nome della stessa voce;
+      forse con la finestra bassa, dove il menu si apre verso l'alto.)
 - [ ] Trascinando una selezione in una casella, Alt+Tab: la selezione resta com'è e, tornati, il
-      mouse non seleziona più senza tasto premuto.
-- [ ] Misure in F12: un frame di Questo PC con le unità di rete; trascinando in un nome lungo in
-      rinomina. Da scrivere come "Misurato" in ARCHITETTURA ("Collegamenti", "Il mouse nelle
-      caselle").
+      mouse non seleziona più senza tasto premuto. (Per Zyruel: tasti col tasto del mouse premuto.)
+- [ ] Misura in F12 trascinando in un nome lungo in rinomina, da scrivere come "Misurato" in
+      ARCHITETTURA ("Il mouse nelle caselle"). (Il frame di Questo PC con le unità di rete è
+      misurato, in "Collegamenti".)
 
 ## Copia "nome (2)", voce attesa e salvataggi: prompt 019 (z-f-dev, dicembre 2026)
 
 Compilato senza avvisi con MSVC il 2/12. Provato da Claude il 2/12 senza schermo: un temporaneo
 finto `recenti.txt.<PID inesistente>.tmp` in `%APPDATA%\z-f-dev` sparisce alla prima scrittura di
-`recenti.txt`, quello col PID di Explorer resta; registro con le sole voci normali. Restano:
+`recenti.txt`, quello col PID di Explorer resta; registro con le sole voci normali. Provato a
+schermo da Claude il 2/12 sera (build di d247629, senza le modifiche a `src\` venute dopo; z-f-dev
+con `prove\dev.bat` e file finti da 6 GB): due voci copiate nella stessa cartella e, durante la
+copia, la selezione cambiata in altre due voci con lo stesso cursore (un clic e un Ctrl+clic): il
+cursore resta dov'era; senza cambiarla va sulla copia; la misura di `pvClosedRow` è in
+ARCHITETTURA. Resta:
 
-- [ ] Copia nella stessa cartella con due voci selezionate: durante la copia (una grande, o in
-      rete) cambiare la selezione con altre due voci e lo stesso cursore: all'esito il cursore non
-      va sulla copia (prima ci andava, contava solo il numero).
-- [ ] Nuova cartella (Ctrl+Shift+N) e subito un clic sul preferito della stessa cartella: la
-      cartella nuova arriva in rinomina col cursore sopra. Lo stesso con una copia "nome (2)"
-      nascosta dal filtro: l'avviso arriva (qui il filtro si toglie con la navigazione: la copia
-      si vede e prende il cursore).
-- [ ] `pvClosedRow` col taglio "…" (XML chiuso con un tag lungo in un'anteprima stretta): il
-      tempo del frame in F12, da scrivere come "Misurato" in ARCHITETTURA.
+- [ ] Copia "nome (2)" nascosta dal filtro e, prima che la copia finisca, un clic sul preferito
+      della stessa cartella: il filtro si toglie con la navigazione, la copia si vede e prende il
+      cursore. (Passato con Nuova cartella, Claude, 2/12, in una copia strumentata con Nuova
+      cartella e clic mandati per PID: col clic prima dell'esito la rinomina si apre sulla cartella
+      nuova; col clic 300 ms dopo la rinomina era già aperta e il clic la conferma, DESIGN §7, e la
+      cartella riaperta parte dalla prima voce, come ogni navigazione. Claude, 2/12 sera, a
+      schermo con un file di 9 byte: la copia finisce prima del clic, l'avviso "nascosta dal filtro"
+      arriva, e col clic la cartella riparte dalla prima voce con la copia visibile. La prova
+      chiede un file grande, che finisce dopo il clic.)
 
 ## Preferiti-file, avvisi e anello: prompt 018 (z-f-dev, dicembre 2026)
 
-Compilato senza avvisi con MSVC il 2/12. Non provato a schermo (Zyruel fuori casa):
+Compilato senza avvisi con MSVC il 2/12. Provato a schermo da Claude il 2/12 sera (build di
+d247629): trascinati sui preferiti file e cartella, coi file cancellati da Bash col tasto del mouse
+ancora premuto, i tre avvisi arrivano in rosso ("resta fuori file-10.txt…", "… (e altri 1)",
+"Impossibile aggiungere ai preferiti file-13.txt: … (e altri 1)" con due file spariti su due).
+Restano:
 
-- [ ] Trascinare sui preferiti un file e una cartella, poi (prima del rilascio) cancellare il file
-      da un'altra finestra: "Aggiunta ai preferiti; resta fuori <file>: percorso non trovato
-      (codice 2)", in rosso; con due spariti "(e altri 1)"; con tutti spariti "Impossibile
-      aggiungere ai preferiti <nome>: percorso non trovato (codice 2)". (Difficile a mano: serve un
-      rilascio lento; in alternativa uno script che manda il rilascio.)
 - [ ] Due preferiti-file su una rete spenta (`\\192.0.2.1\…`) cliccati a 100 ms l'uno dall'altro:
       l'anello compare su tutti e due, ognuno dopo il suo `LOADING_AFTER` (prima il secondo
-      clic spostava il frame del primo), e all'esito ognuno finisce il suo giro.
+      clic spostava il frame del primo), e all'esito ognuno finisce il suo giro. (Claude, 2/12
+      sera, coi due clic dello strumento di fila, intervallo non misurato: l'anello su tutti e due
+      a 0,5 s, a 20 s tutti e due col glifo rosso. Da rifare coi clic mandati per PID a 100 ms.)
 - [ ] Un preferito-file diventato cartella (rinominare un file e creare una cartella con quel
       nome), con un clic e subito un'altra cartella aperta: avviso "Il preferito … ora è una
-      cartella: si apre con un altro clic", la scheda resta dov'è.
+      cartella: si apre con un altro clic", la scheda resta dov'è. (Claude, 2/12 sera, coi due
+      clic mandati per PID insieme: la scheda resta nell'altra cartella e il preferito diventa
+      cartella, ma l'avviso non si vede: in `docs/da-sistemare.md`. Con 5 ms tra i clic il
+      controllo locale finisce prima e il preferito si apre, giusto.)
 - [ ] Clic su un preferito-file su una condivisione spenta durante "Ricollega…" riuscito: il file
       si apre (serve una condivisione vera che si spegne e si riaccende).
 
@@ -179,7 +178,10 @@ casa):
       terzo clic subito dopo conferma; un primo clic sul cestino e un secondo rapido su "Elimina?"
       a più di qualche pixel di distanza (fuori dal rettangolo del doppio clic) conferma, non si
       perde. Un doppio clic sul cestino col secondo clic rilasciato appena fuori dal glifo, o sulla
-      voce sotto: niente si apre (prima il profilo sostituiva le schede).
+      voce sotto: niente si apre (prima il profilo sostituiva le schede). (Claude, 2/12 sera:
+      passato tutto, coi clic dello strumento e, per i clic in punti diversi, mandati per PID come
+      li manda Windows; ma col secondo rilascio su "Crea profilo…" si apre la casella del nome: in
+      `docs/da-sistemare.md`.)
 - [ ] Barra del titolo con una finestra sempre in primo piano sopra (Gestione attività con "Sempre
       in primo piano"): chiudere due schede con la ×, poi portare il mouse sulla finestra che copre
       la barra: le schede tornano alla loro larghezza; sulla barra libera restano ferme come prima.
@@ -217,11 +219,12 @@ Compilato senza avvisi con MSVC (`build.bat dev`) l'1/12. Provato a schermo da C
       voce col glifo: non ha aperto niente, il secondo sì; non capito se il primo clic arriva.
 - [ ] Un preferito-file locale che si apre subito: nessun anello (non provato per non aprire app
       sul PC; dipende da `LOADING_AFTER`, 150 ms).
-- [ ] Il filtro scritto durante la copia (non prima): la finestra di avanzamento di Windows prende
-      la tastiera, e le lettere vanno a lei; con un clic sulla lista prima di scrivere dovrebbe
-      andare come la prova col filtro già scritto.
-- [ ] Copia nascosta da un gruppo chiuso durante la copia: "…, in un gruppo chiuso".
-- [ ] Le stesse due prove della copia nell'anteprima di una cartella.
+- [ ] Le stesse due prove della copia nell'anteprima di una cartella (il filtro scritto durante la
+      copia, la copia nascosta da un gruppo chiuso). (Claude, 2/12 sera: nella lista principale
+      passate tutte e due, "…, nascosta dal filtro" col filtro scritto durante la copia dopo un clic
+      sulla lista, "…, in un gruppo chiuso"; nell'anteprima di una cartella col filtro, scritto
+      prima o durante, arriva solo "2 elementi copiati in lavoro": in `docs/da-sistemare.md`. Il
+      gruppo chiuso nell'anteprima non provato.)
 
 ## Sei correzioni dalle prove dell'1/12 (z-f-dev, dicembre 2026)
 
@@ -260,7 +263,8 @@ lei, col testo).
       (00:17:40) ha dato "Present lento" 28,6 ms: forse il primo Present dopo `ResizeBuffers`
       (deduzione).
 - [ ] Menu di una colonna → "Raggruppa per…" → Tipo: una volta (2/12) il clic non ha raggruppato;
-      rifatto subito dopo, e poi con Data modifica, ha raggruppato al primo clic. Non riprodotto.
+      rifatto subito dopo, e poi con Data modifica, ha raggruppato al primo clic. Non riprodotto
+      (anche Claude, 2/12 sera: due volte di fila, al primo clic).
 
 ## Profili: prompt 013 (z-f-dev, novembre 2026)
 

@@ -5,6 +5,48 @@ quel codice, o tutti insieme in un momento tranquillo. Quando una voce è fatta 
 (la storia resta in git). Le idee nuove sono in `idee.md`, le prove a mano in
 `prove\da-verificare.md`, i debiti tecnici più grandi in `CLAUDE.md`.
 
+- [ ] **Preferito-file diventato cartella, clic e subito un'altra cartella: l'avviso non si vede**
+  (prove a schermo di Claude, 2/12 sera, due volte; prova in `prove\da-verificare.md`, "Preferiti-
+  file, avvisi e anello"). Un preferito-file in una cartella di prova, il file rinominato e una
+  cartella creata col suo nome, poi il clic sul preferito e il clic su un preferito-cartella mandati
+  insieme alla finestra per PID: si resta nell'altra cartella (Indietro porta a quella di prima, non
+  al preferito) e il preferito diventa cartella, ma "Il preferito … ora è una cartella: si apre con
+  un altro clic" non compare (barra guardata ogni 0,6 s per 4 s). Sospetto: l'esito arriva mentre
+  l'altra cartella si sta caricando, `notice` in `onFavOpen` (`sidebar.cpp`) scrive `A.error` e
+  `onListing` (`app.cpp`, "if (A.noticeKeep) … else A.error.clear()") lo cancella quando la lista
+  arriva. Deduzione dal codice, non verificata con il registro.
+
+- [ ] **Copia "nome (2)" nell'anteprima di una cartella, nascosta dal filtro dell'anteprima:
+  l'avviso è "2 elementi copiati in lavoro"** (prove a schermo di Claude, 2/12 sera, due volte;
+  prova in `prove\da-verificare.md`, "Preferito-file con la rete caduta; avviso della copia
+  nascosta"). Cartella `lavoro` selezionata, anteprima in basso, due file grandi copiati e incollati
+  con la tastiera nell'anteprima, filtro "txt" scritto nell'anteprima prima di incollare o durante
+  la copia: le copie si fanno in `lavoro`, nell'anteprima il filtro le nasconde, ma l'avviso nella
+  barra della lista è quello di una copia altrove, non "Copie create, la prima è …, nascosta dal
+  filtro" come nella lista principale. Sospetto: in `fileops.cpp`, esito della copia, il ramo
+  `copyHere` per l'anteprima (`PV.selectNote`) o `selMark` con `previewPaneFor` non vale qui, o
+  l'avviso "nascosta" di `app.cpp` (intorno a "nascosta dal filtro") è solo della lista principale.
+
+- [ ] **Doppio clic sul cestino della tendina dei profili col secondo rilascio su "Crea profilo…":
+  si apre la casella del nome** (prove a schermo di Claude, 2/12 sera; prova in
+  `prove\da-verificare.md`, "Profili e barra del titolo"). Pressione, rilascio e doppio clic sul
+  cestino dell'ultimo profilo, poi il rilascio sulla voce sotto, "Crea profilo…" (messaggi mandati
+  per PID come li manda Windows): compare "Nome del profilo". Sulla voce di un profilo invece non
+  si apre niente, come vuole la prova. In `profMenuExec` (`profiles.cpp`) il ramo di
+  `M_PROFILE_NEW` viene prima del controllo `A.menu.pressedDbl`, che il commento vuole valido anche
+  "sulla voce accanto". Innocuo (Esc chiude la casella), ma contro la regola.
+
+- [ ] **Una rilettura in più dopo una navigazione arrivata entro `WATCH_BATCH` da un cambiamento**
+  (trovato il 2/12 col registro, cercando la causa delle due voci di Nuova cartella e preferito).
+  Il timer 3 dell'osservatore (`onDirChanged`, `watch.cpp`), armato da un cambiamento della
+  cartella che si lascia, sopravvive a `navigate` e a `startWatch`: scatta dopo `onListing` e
+  `requestRefresh` rilegge la cartella appena arrivata, che la lettura della navigazione ha già
+  fresca. Misurato in una copia strumentata: Nuova cartella e subito il clic sul preferito della
+  stessa cartella, lettura completa a .586 e rilettura a .646 con le stesse voci. Costa una lettura
+  per navigazione, solo in quella finestra di 50 ms. Proposta di Claude: in `onListing` (lettura
+  riuscita, non di ricarica) `KillTimer(3)` e `A.changePending = false`, come già
+  `A.refreshAgain = false`; nel ramo d'errore il timer resta, perché si resta nella cartella.
+
 - [ ] **Domanda per Zyruel: dissolvenza sui glifi della tendina dei profili** (dal prompt 017,
   punto 2). Sui glifi salva ed elimina il fondo compare di colpo; nel cestino dei preferiti entra
   in dissolvenza il glifo intero (con l'hover della voce), ma anche lì il fondo sotto il mouse

@@ -910,7 +910,10 @@ Mostra la voce sotto il cursore e la segue mentre ci si muove con le frecce.
     prima della parentesi con "…" (`cut`, `cutW`, `ell`), così "… N voci" resta dentro. Nell'XML
     il tag che chiude può essere lui più largo del pannello: allora si taglia anche lui
     (`postCut`, `postW`, `ell2`) e i due tag si dividono lo spazio a metà, o il più corto resta
-    intero e l'altro prende il resto. Il testo comincia a `pvTextX`, dopo la colonna dei
+    intero e l'altro prende il resto. Misurato (2/12, F12, z-f-dev a 100%, anteprima in basso larga
+    1880 px, un XML col nodo chiuso e i due tag di 340 caratteri tagliati, mouse mosso
+    sull'anteprima): preparazione del frame 0,16 ms, peggiore 0,35; lavoro GPU 0,06 ms. Il testo
+    comincia a `pvTextX`, dopo la colonna dei
     quadratini se ci sono nodi. Il clic sul quadratino passa prima della selezione
     (`previewTextDown`; in `previewTextDblClk` il secondo clic si ignora, come per i gruppi); l'hover
     da `previewNodeHover` (`WM_MOUSEMOVE`, e a ogni frame `hoverFollowList`, così segue il testo che
@@ -1788,7 +1791,12 @@ elementi 3,6 ms sul thread (mandarli nel Cestino 98 ms).
     lettura appena arrivata (`keepAfter`, `selectAfterApply`: cursore, rinomina, avviso). Prima
     chiedeva sempre un'altra rilettura; ora solo se la voce manca: la lettura è partita prima che
     la voce ci fosse (Nuova cartella e subito il clic sul preferito), e l'osservatore riavviato da
-    `startWatch` non ha visto il cambiamento.
+    `startWatch` non ha visto il cambiamento. Tutto questo vale solo per un clic che arriva prima
+    che la voce sia applicata: in locale la rinomina di una Nuova cartella si apre circa 60 ms
+    dopo Ctrl+Shift+N (registro di una copia strumentata, 2/12). Un clic più tardo trova la
+    rinomina aperta, la conferma (`renameCommitAll`, DESIGN §7) e la voce attesa non c'è più: la
+    cartella riaperta parte dalla prima voce, e se la cartella nuova non si apre si resta sulla
+    cartella creata, selezionata, senza rinomina.
   - **Una rilettura sola dopo l'operazione.** All'esito (`onFileJob`, `onFsDone`) la voce attesa vale
     subito se la lettura che la lista ha già la contiene (la rilettura dell'osservatore è arrivata
     prima: `listSelectNow`, `pvSelectNow`, con lo stesso `selectAfterApply` di `listReload`); se no
@@ -1933,8 +1941,9 @@ lettore nostro, senza dipendenze e senza zipfldr della shell.
   `WNetGetConnectionW` e niente mpr.dll durante la lettura, anche all'avvio in Questo PC. Si rimette
   all'arrivo della lista e di ogni voce della barra. Il clic (`linkOpen`) lì apre la destinazione
   invece di `linkReveal`. Il nome mostrato viene dalla barra laterale (`shownName`, `driveInfo`),
-  al disegno: la voce resta "C:\", che serve ad aprirla. Non misurato: poche voci, una ricerca
-  lineare in `A.drives` per riga visibile (da misurare in F12, `prove\da-verificare.md`).
+  al disegno: la voce resta "C:\", che serve ad aprirla: una ricerca lineare in `A.drives` per
+  riga visibile. Misurato in F12 il 2/12 (Claude, 175%, 7 voci: tre percorsi di rete, un'unità
+  di rete, due dischi, col tooltip aperto): frame 0,14 ms di CPU, il peggiore 0,38.
 - F12 mostra il tempo del thread.
 
 **Misurato** con `prove\collegamenti-prova.cpp` su tutti i 177 collegamenti del PC: uguali a
