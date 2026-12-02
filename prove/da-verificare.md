@@ -3,10 +3,10 @@
 Solo le prove che restano: quella fatta si toglie (`docs/README.md`), e cosa è stato provato, da
 chi e come resta nella storia di git di questo file. Una prova fatta solo in parte resta come voce
 aperta, con tra parentesi la parte già provata. Le sezioni vanno dalla più nuova, in cima, alla più
-vecchia. Le idee per dopo sono in `docs/idee.md`, le piccole cose da sistemare in
+vecchia, senza numero: `## Titolo (z-f-dev, mese anno)`, e un rimando le cita per titolo. Le idee per dopo sono in `docs/idee.md`, le piccole cose da sistemare in
 `docs/da-sistemare.md`; le versioni vecchie sono in `build\` (`z-f-0.N.exe`).
 
-## 000000000000000000000000000000000000000000000000000000000000000000000000000000. Correzioni prima della 1.0.0-beta.11 (z-f-dev, dicembre 2026)
+## Correzioni prima della 1.0.0-beta.11 (z-f-dev, dicembre 2026)
 
 Compilato senza avvisi con MSVC (`build.bat dev`) il 2/12. Provato a schermo da Claude il 2/12
 (z-f-dev con `prove\dev.bat`, cartella di prova con file finti): il tooltip resta e si aggiorna se
@@ -22,7 +22,7 @@ memoria e arriva nel file col salvataggio dopo lo sblocco, o da solo col tentati
 - [ ] Due finestre di [z]f vere che salvano profili diversi una dopo l'altra, senza riaprire la
       tendina: nel file ci sono tutti e due.
 
-## 00000000000000000000000000000000000000000000000000000000000000000000000000000. Preferito-file con la rete caduta; avviso della copia nascosta: prompt 015 (z-f-dev, dicembre 2026)
+## Preferito-file con la rete caduta; avviso della copia nascosta: prompt 015 (z-f-dev, dicembre 2026)
 
 Compilato senza avvisi con MSVC (`build.bat dev`) l'1/12. Provato a schermo da Claude l'1/12 sera
 (z-f-dev con `prove\dev.bat`, cartella di prova con file finti, un preferito-file finto su
@@ -38,7 +38,7 @@ Compilato senza avvisi con MSVC (`build.bat dev`) l'1/12. Provato a schermo da C
 - [ ] Copia nascosta da un gruppo chiuso durante la copia: "…, in un gruppo chiuso".
 - [ ] Le stesse due prove della copia nell'anteprima di una cartella.
 
-## 0000000000000000000000000000000000000000000000000000000000000000000000000000. Sei correzioni dalle prove dell'1/12 (z-f-dev, dicembre 2026)
+## Sei correzioni dalle prove dell'1/12 (z-f-dev, dicembre 2026)
 
 Le sei voci sono state tolte da `docs/da-sistemare.md`; resta lì un punto venuto dal controllo
 (F12 con l'anteprima in basso). Punto di partenza del rettangolo dopo una ricarica e rimappatura
@@ -74,7 +74,7 @@ lei, col testo).
 - [ ] Menu di una colonna → "Raggruppa per…" → Tipo: una volta (2/12) il clic non ha raggruppato;
       rifatto subito dopo, e poi con Data modifica, ha raggruppato al primo clic. Non riprodotto.
 
-## 000000000000000000000000000000000000000000000000000000000000000000000000000. Profili: prompt 013 (z-f-dev, novembre 2026)
+## Profili: prompt 013 (z-f-dev, novembre 2026)
 
 Prove in z-f-dev con `prove\dev.bat`, in una cartella di prova con file finti; un `profili.txt`
 scritto a mano in `%APPDATA%\z-f-dev` basta per le prove senza schermo.
@@ -87,7 +87,7 @@ scritto a mano in `%APPDATA%\z-f-dev` basta per le prove senza schermo.
 - [ ] La manina sopra i glifi: gli screenshot non mostrano il cursore.
 - [ ] Le schede inattive di un profilo lette solo quando le si apre: non guardato.
 
-## 00000000000000000000000000000000000000000000000000000000000000000000000000. File tra i preferiti: prompt 012 (z-f-dev, novembre 2026)
+## File tra i preferiti: prompt 012 (z-f-dev, novembre 2026)
 
 Cartella di prova: testi, uno zip, un .exe (copia di una build vecchia), un .lnk, un file e una
 cartella nascosti e un .bat che scrive una riga in un file a ogni apertura (per contarle).
@@ -103,7 +103,7 @@ cartella nascosti e un .bat che scrive una riga in un file a ogni apertura (per 
 - [ ] Un preferito-file su un'unità di rete spenta: glifo rosso; "Ricollega…" riuscito apre il
       file con la sua app (serve una rete, Zyruel).
 
-## 0000000000000000000000000000000000000000000000000000000000000000000000000. Backspace e copia nella stessa cartella: prompt 011 (z-f-dev, novembre 2026)
+## Backspace e copia nella stessa cartella: prompt 011 (z-f-dev, novembre 2026)
 
 Cartella di prova con file finti (`relazione.docx`, `note (5).txt`, `.gitignore`, `cartella`).
 
@@ -117,7 +117,7 @@ Da provare (lo strumento dello schermo non tiene Ctrl durante un trascinamento):
       "origine e destinazione coincidono" (non corretto: proposta di Claude dopo il controllo del
       30/11, da decidere con Zyruel se succede davvero).
 
-## 000000000000000000000000000000000000000000000000000000000000000000000000. Misure del tema, di "Ricollega…" e della copia: prompt 010 (z-f-dev, novembre 2026)
+## Misure del tema, di "Ricollega…" e della copia: prompt 010 (z-f-dev, novembre 2026)
 
 Le righe nuove di F12 ("tema prima della finestra", "tema: ultima applicazione", "Ricollega (dal
 clic, thread)", "anteprima: copia del testo") e le misure sono in `docs/ARCHITETTURA.md`. Il tema
@@ -133,7 +133,7 @@ Da provare:
 - [ ] "Ricollega…" riuscito su una condivisione vera che torna raggiungibile: F12 "Ricollega (dal
       clic, thread)" con codice 0, e quanto costa l'esito sul thread UI (`sideLoad`, `navigate`).
 
-## 00000000000000000000000000000000000000000000000000000000000000000000000. Anteprima, Markdown e tastiera: prompt 008 (z-f-dev, novembre 2026)
+## Anteprima, Markdown e tastiera: prompt 008 (z-f-dev, novembre 2026)
 
 File di prova: `python -I prove\formattata-prova.py <cartella>`; il tokenizer di
 `prove\formattata-tokenizer.py` (`--righe`) confronta la build di prima e quella di dopo. I numeri
@@ -158,7 +158,7 @@ Da provare:
       tiene un tasto durante un trascinamento; il cambio tocca solo il rilascio di Alt da solo
       (deduzione).
 
-## 0000000000000000000000000000000000000000000000000000000000000000000000. Scorciatoie della revisione prima della 1.0.0-beta.10 (z-f-dev, novembre 2026)
+## Scorciatoie della revisione prima della 1.0.0-beta.10 (z-f-dev, novembre 2026)
 
 Non provate a schermo. In Opzioni, Scorciatoie, sezione Vista (n. 31 di `docs/da-sistemare.md`,
 ora tolto):
@@ -167,7 +167,7 @@ ora tolto):
       Shift+rotellina") a 100% e a 175%: se sono troncate, il tooltip ha il testo intero;
 - [ ] scrivendo "rotellina" nella ricerca compare anche la riga nuova.
 
-## 000000000000000000000000000000000000000000000000000000000000000000000. Correzioni della revisione prima della 1.0.0-beta.10 (z-f-dev, novembre 2026)
+## Correzioni della revisione prima della 1.0.0-beta.10 (z-f-dev, novembre 2026)
 
 I numeri sono quelli del resoconto della revisione; file di prova da `formattata-prova.py`.
 
@@ -184,7 +184,7 @@ Da provare:
 - [ ] l'atlante dei glifi a 175% con i Markdown grandi (n. 4: la misura del 29/11 è a 100%).
       L'1/12 il monitor era a 100% (F12: 2560 × 1392, icone 16 px): non fatta.
 
-## 00000000000000000000000000000000000000000000000000000000000000000000. Tabelle del Markdown che scorrono di lato (z-f-dev, novembre 2026)
+## Tabelle del Markdown che scorrono di lato (z-f-dev, novembre 2026)
 
 File di prova: `md_tabelle.md` e `md_tabelle_larghe_252k.md` di `formattata-prova.py` (prompt 007);
 Maiusc+rotellina con `prove\rotella.py <pid> 1 maiusc x y`. Misure in `ARCHITETTURA.md`.
@@ -194,7 +194,7 @@ Da provare:
 - [ ] un touchpad: lo scorrimento di lato con due dita (frazioni di scatto) e il ritorno della
       rotellina verticale;
 
-## 0000000000000000000000000000000000000000000000000000000000000000000. Tabelle nel Markdown letto (z-f-dev, novembre 2026)
+## Tabelle nel Markdown letto (z-f-dev, novembre 2026)
 
 File di prova: `md_tabelle.md` e `md_tabelle_252k.md` di `formattata-prova.py`. Misure in
 `ARCHITETTURA.md`.
@@ -205,7 +205,7 @@ Da provare:
       con le tabulazioni);
 - [ ] una tabella copiata e incollata in LibreOffice Calc: ogni cella nella sua;
 
-## 000000000000000000000000000000000000000000000000000000000000000000. Correzioni di da-sistemare prima della 1.0.0-beta.10 (z-f-dev, novembre 2026)
+## Correzioni di da-sistemare prima della 1.0.0-beta.10 (z-f-dev, novembre 2026)
 
 Da provare:
 - [ ] tenendo premuti Maiusc+F10 il menu si apre una volta sola, non a ogni ripetizione del tasto.
@@ -215,7 +215,7 @@ Da provare:
       niente. Serve la tastiera vera (Zyruel);
 - [ ] compilazione incrociata da Linux col comando di `/prova` (sessione cloud): zero avvisi.
 
-## 00000000000000000000000000000000000000000000000000000000000000000. Markdown letto nell'anteprima (z-f-dev, novembre 2026)
+## Markdown letto nell'anteprima (z-f-dev, novembre 2026)
 
 File di prova: `md_tutto.md`, `md_selezione.md` e `md_252k.md` di `prove\formattata-prova.py`.
 Misure in `docs/ARCHITETTURA.md`, "Misurato, Markdown intero".
@@ -234,20 +234,20 @@ Misure in `docs/ARCHITETTURA.md`, "Misurato, Markdown intero".
 - [ ] la selezione nel tema chiaro, trascinando oltre il bordo alto e con l'anteprima in basso;
 - [ ] incollare il testo copiato in un programma vero (Blocco note, Word): gli a capo CR LF.
 
-## 0000000000000000000000000000000000000000000000000000000000000000. XML formattato nell'anteprima (z-f-dev, novembre 2026)
+## XML formattato nell'anteprima (z-f-dev, novembre 2026)
 
 Prompt 003. Misure in `docs/ARCHITETTURA.md`, "Testo formattato".
 
 - [ ] L'aspetto dei colori dell'XML a 175%, da vicino (gli screenshot di Claude sono ridotti).
 
-## 000000000000000000000000000000000000000000000000000000000000000. JSON formattato nell'anteprima (z-f-dev, novembre 2026)
+## JSON formattato nell'anteprima (z-f-dev, novembre 2026)
 
 Prompt 002. Misure in `docs/ARCHITETTURA.md`, "Testo formattato".
 
 - [ ] L'aspetto del quadratino a 175%: dimensione, segno al centro, distanza dal testo.
 - [ ] La manina sul quadratino.
 
-## 00000000000000000000000000000000000000000000000000000000000000. Selezionare e copiare il testo nell'anteprima (z-f-dev, novembre 2026)
+## Selezionare e copiare il testo nell'anteprima (z-f-dev, novembre 2026)
 
 Prompt 001. Con zig 0.17.1 la build si fermava su `IWICBitmapSourceTransform` in `pvImage`,
 codice di prima (`docs/da-sistemare.md`).
@@ -256,7 +256,7 @@ codice di prima (`docs/da-sistemare.md`).
 - [ ] Il colore della selezione, con e senza la tastiera nell'anteprima, nei due temi (chiaro non
   guardato): si distingue dal testo e dal fondo?
 
-## 0000000000000000000000000000000000000000000000000000000000000. Peso del processo nel pannello F12 (z-f-dev, novembre 2026)
+## Peso del processo nel pannello F12 (z-f-dev, novembre 2026)
 
 Fase 0 delle anteprime formattate (`docs/prompt/002-anteprima-json.md` e seguenti): il
 riferimento di oggi per memoria e oggetti GDI (numeri in `docs/ARCHITETTURA.md`, "Pannello F12").
@@ -268,7 +268,7 @@ riferimento di oggi per memoria e oggetti GDI (numeri in `docs/ARCHITETTURA.md`,
   griglia, zoom, collegamenti, trascinamento…), esce in alto e la prima riga visibile è "frame:
   preparazione (CPU)". Non va: in `docs/da-sistemare.md`.
 
-## 000000000000000000000000000000000000000000000000000000000000. Voci di rete non raggiungibili nella barra laterale (z-f-dev, novembre 2026)
+## Voci di rete non raggiungibili nella barra laterale (z-f-dev, novembre 2026)
 
 Preferiti finti per le prove: un server inesistente `\\192.0.2.1\prova` (il glifo arriva dopo
 circa 40 s), `Q:\prova` (lettera che non c'è), `\\127.0.0.1\nonesiste` (67 in 2 ms). Da provare:
@@ -298,7 +298,7 @@ strumentata (ricollegamento finto di 4 s, rilettura della barra ritardata di 4 s
       definitiva, poi l'avviso "Percorso di rete eliminato definitivamente" (non provato: andrebbero
       cambiate le impostazioni del Cestino).
 
-## 00000000000000000000000000000000000000000000000000000000000. Tema chiaro, scuro e come Windows (z-f-dev, novembre 2026)
+## Tema chiaro, scuro e come Windows (z-f-dev, novembre 2026)
 
 Scritto in una sessione nel cloud: compilato senza avvisi nuovi con zig (incrociata da Linux),
 **non ancora compilato con MSVC né provato a schermo** quando è stato scritto (il prompt 010,
@@ -324,7 +324,7 @@ sopra, ha poi provato a schermo il tema dalle opzioni e all'avvio). Da provare a
       selezionate, file nascosti (`C_FAINT`), hover su lista, barra laterale, schede, barre e menu
       (nero trasparente), selezione, rettangolo di selezione, barra d'uso delle unità, accento.
 
-## 0000000000000000000000000000000000000000000000000000000000. Correzioni della revisione prima della 1.0.0-beta.9 (z-f-dev, novembre 2026)
+## Correzioni della revisione prima della 1.0.0-beta.9 (z-f-dev, novembre 2026)
 
 Revisione e `/controllo` del ramo prima del rilascio (28/11), corretti in più sessioni.
 
@@ -368,7 +368,7 @@ mouse: non è [z]f, è la barra dello strumento dello schermo in alto a destra, 
       o copiato da un altro PC) con la condivisione spenta: colonna Destinazione e tooltip
       mostrano `\\server\condivisione\…`.
 
-## 000000000000000000000000000000000000000000000000000000000. Piccole correzioni di da-sistemare (z-f-dev, novembre 2026)
+## Piccole correzioni di da-sistemare (z-f-dev, novembre 2026)
 
 Cartella di prova: `python -I prove\colonne-prova.py <cartella>` (dal 27/11 i file grandi sono
 sparsi davvero: prima `f.truncate()` li scriveva interi, 31 GB). Le fasi dello scorrimento morbido
@@ -396,7 +396,7 @@ Seconda parte (28/11), provata da Claude solo a 100%. Da provare:
 - [ ] le stesse etichette troncate e l'atlante delle miniature con le due liste, a 175%. L'1/12 il
       monitor era a 100%: non fatta.
 
-## 00000000000000000000000000000000000000000000000000000000. Gruppi (z-f-dev, novembre 2026)
+## Gruppi (z-f-dev, novembre 2026)
 
 Terza fase delle colonne. Cartella di prova di `prove\colonne-prova.py`; misure su WinSxS in
 `ARCHITETTURA.md`. Restano:
@@ -416,7 +416,7 @@ Terza fase delle colonne. Cartella di prova di `prove\colonne-prova.py`; misure 
 - [ ] il menu dei gruppi aperto col mouse da "Raggruppa per…" nel menu dell'intestazione (da
       tastiera provato).
 
-## 0000000000000000000000000000000000000000000000000000000. Filtro per colonna (z-f-dev, novembre 2026)
+## Filtro per colonna (z-f-dev, novembre 2026)
 
 Seconda fase delle colonne. Cartella di prova: `python -I prove\colonne-prova.py <cartella>`
 (estensioni, date in tutti i periodi, fasce di dimensione, attributi); misure in `ARCHITETTURA.md`.
@@ -430,7 +430,7 @@ Restano:
 - [ ] con la finestra ingrandita: lo strumento dello schermo non faceva arrivare i movimenti del
       mouse in alto a destra (probabilmente la sua barra), da riprovare a mano.
 
-## 000000000000000000000000000000000000000000000000000000. Colonne a scelta ed estensioni nascoste (z-f-dev, novembre 2026)
+## Colonne a scelta ed estensioni nascoste (z-f-dev, novembre 2026)
 
 Prima fase delle colonne. Restano:
 - [ ] a 175%, tutte le colonne visibili: niente titoli tagliati con le larghezze predefinite;
@@ -438,7 +438,7 @@ Prima fase delle colonne. Restano:
   testi resta, Esc rimette la larghezza);
 - [ ] riavvio: colonne scelte, larghezze ed estensioni rilette da `impostazioni.txt`.
 
-## 00000000000000000000000000000000000000000000000000000. Correzioni della revisione prima della 1.0.0-beta.8 (z-f-dev, novembre 2026)
+## Correzioni della revisione prima della 1.0.0-beta.8 (z-f-dev, novembre 2026)
 
 Revisione e controllo del ramo prima del rilascio (27/11). Da provare in z-f-dev, in una cartella
 di prova con file finti:
@@ -447,7 +447,7 @@ di prova con file finti:
 - [ ] lista e anteprima in Icone alla stessa misura, una cartella di .pdf nell'anteprima, poi ↓ su
   un file: le icone .pdf della lista compaiono senza muovere il mouse;
 
-## 0000000000000000000000000000000000000000000000000000. Punti minori del controllo della 1.0.0-beta.7 (z-f-dev, novembre 2026)
+## Punti minori del controllo della 1.0.0-beta.7 (z-f-dev, novembre 2026)
 
 Correttezza, velocità, testi e pulizia attorno all'anteprima di una cartella (`docs/da-sistemare.md`,
 27/11). Da provare in una cartella di prova con file finti:
@@ -465,7 +465,7 @@ Correttezza, velocità, testi e pulizia attorno all'anteprima di una cartella (`
 - [ ] lista e anteprima in Icone alla stessa misura, con file dello stesso tipo: passando
   l'anteprima a Dettagli le icone per tipo della lista arrivano tutte, senza scorrere.
 
-## 000000000000000000000000000000000000000000000000000. Pannello delle opzioni dalla revisione di design (z-f-dev, novembre 2026)
+## Pannello delle opzioni dalla revisione di design (z-f-dev, novembre 2026)
 
 Fase 1 della revisione di design del 27/11, provata da Claude solo a 100%:
 - [ ] **a 175%** (il monitor di Zyruel): le stesse cose, in particolare le spiegazioni a capo e i
@@ -478,7 +478,7 @@ Fase 3 (finestra), provata solo a 100%:
 - [ ] "Ctrl+D aggiunge" con i preferiti vuoti (non provato: si sarebbero dovuti togliere);
 - [ ] a 175%: le stesse cose, e quante lettere del nome di un'unità restano prima di "… (C:)".
 
-## 00000000000000000000000000000000000000000000000000. Correzioni del controllo prima della 1.0.0-beta.7 (z-f-dev, novembre 2026)
+## Correzioni del controllo prima della 1.0.0-beta.7 (z-f-dev, novembre 2026)
 
 Otto correzioni dal `/controllo cambiati` prima del rilascio. Restano:
 - [ ] **zip dentro uno zip** nell'anteprima: doppio clic su `interno.zip` mostrato dall'anteprima
@@ -492,7 +492,7 @@ Otto correzioni dal `/controllo cambiati` prima del rilascio. Restano:
 - [ ] **miniature della lista** in Icone piccole al 20% con l'anteprima in Icone grandi: scorrendo
   con ↓ tra cartelle e file, le miniature della lista non lampeggiano.
 
-## 0000000000000000000000000000000000000000000000000. Correzioni della revisione del codice (z-f-dev, novembre 2026)
+## Correzioni della revisione del codice (z-f-dev, novembre 2026)
 
 Sette correzioni dopo la revisione del ramo: atlante delle miniature, risincronizzazione delle due
 liste in Icone, trascinamento dall'anteprima, rilettura dopo un'operazione, contatori col filtro,
@@ -503,7 +503,7 @@ avviso di Ctrl+V. Restano:
 - [ ] operazione in una cartella di rete mostrata dall'anteprima: si rilegge da sola (lì non c'è
   l'osservatore).
 
-## 000000000000000000000000000000000000000000000000. Anteprima a destra o in basso (z-f-dev, novembre 2026)
+## Anteprima a destra o in basso (z-f-dev, novembre 2026)
 
 Il pannello di anteprima ha un rettangolo suo (`prevX/Y/W/H`) e la barra di stato della lista
 finisce a `footY`. Provato da Claude in z-f-dev, nella cartella di `prove\anteprima-prova.py`, a
@@ -517,7 +517,7 @@ finisce a `footY`. Provato da Claude in z-f-dev, nella cartella di `prove\antepr
 - [ ] trascinamento di file da e verso l'anteprima in basso; rettangolo nella lista accanto al
   bordo; rinomina nell'anteprima in basso;
 
-## 00000000000000000000000000000000000000000000000. Anteprima di una cartella come seconda lista (z-f-dev, novembre 2026)
+## Anteprima di una cartella come seconda lista (z-f-dev, novembre 2026)
 
 La cartella nell'anteprima è una lista vera (`ListPane` scambiato con `App` nei `PaneScope`), con
 la sua vista, selezione, menu, trascinamento, tastiera (Tab) e aggiornamento da sola. Cartella di
@@ -537,14 +537,14 @@ prova: `prove\anteprima-prova.py`.
   azzeramento cambiando voce): la ×, il tooltip, il filtro che resta quando la cartella si
   rilegge, e con la finestra stretta il campo che si accorcia e sparisce;
 
-## 0000000000000000000000000000000000000000000000. Correzioni del controllo prima della 1.0.0-beta.6 (z-f-dev, novembre 2026)
+## Correzioni del controllo prima della 1.0.0-beta.6 (z-f-dev, novembre 2026)
 
 Dal `/controllo cambiati`: doppio clic su ⚙ e sulla versione, Ctrl+rotellina con le opzioni
 aperte, menu di sistema sullo spazio vuoto della barra del titolo. Resta:
 - [ ] doppio clic sulla versione in fondo alle opzioni: una sola scheda del browser (non provato
       per non aprire pagine nel browser di Zyruel);
 
-## 000000000000000000000000000000000000000000000. Versione nelle opzioni come collegamento (z-f-dev, novembre 2026)
+## Versione nelle opzioni come collegamento (z-f-dev, novembre 2026)
 
 Tolti data e compilatore dal piede delle opzioni; la versione apre la sua Release su GitHub;
 l'anello del controllo resta almeno un giro. Restano:
@@ -552,7 +552,7 @@ l'anello del controllo resta almeno un giro. Restano:
 - [ ] con una versione nuova pronta, "Aggiorna a [z]f …" si clicca ancora per intero (niente
       collegamento).
 
-## 00000000000000000000000000000000000000000000. Banda in fondo all'anteprima (z-f-dev, novembre 2026)
+## Banda in fondo all'anteprima (z-f-dev, novembre 2026)
 
 La riga d'informazione dell'anteprima diventa una banda come la barra di stato: a destra il tipo
 di contenuto, prima i dati. Senza il totale della cartella. Restano:
@@ -562,7 +562,7 @@ di contenuto, prima i dati. Senza il totale della cartella. Restano:
 - [ ] anteprima stretta: i dati di un'immagine finiscono in "…" prima della barretta;
 - [ ] a 175% (Zyruel).
 
-## 0000000000000000000000000000000000000000000. Anteprima a tutta altezza (z-f-dev, novembre 2026)
+## Anteprima a tutta altezza (z-f-dev, novembre 2026)
 
 L'anteprima arriva in fondo alla finestra come la barra laterale; barra di stato e barra dei
 tempi stanno sotto la lista, tra i due pannelli. Il filtro si accorcia se non ci sta. Restano:
@@ -574,7 +574,7 @@ tempi stanno sotto la lista, tra i due pannelli. Il filtro si accorcia se non ci
       accorciato): forse il caso non capita più;
 - [ ] a 175% (Zyruel).
 
-## 000000000000000000000000000000000000000000. ⚙ al posto del menu ≡, ▯ nella riga del percorso (z-f-dev, novembre 2026)
+## ⚙ al posto del menu ≡, ▯ nella riga del percorso (z-f-dev, novembre 2026)
 
 Il menu ≡ non c'è più: il pulsante in alto a sinistra è ⚙ e apre le opzioni. ▯ è sceso nella
 riga del percorso, a sinistra di ←, gemello di ◨. "Nuova finestra" ha Ctrl+N ed è nel menu della
@@ -584,7 +584,7 @@ scheda; "Ripeti" è nel menu dello sfondo quando c'è. Restano:
       [z]f …", piede delle opzioni con "Aggiorna a [z]f …" in `C_TEXT` cliccabile insieme alla
       freccia; l'avviso dice "… o subito dalle opzioni";
 
-## 00000000000000000000000000000000000000000. Zoom della lista e vista nella barra di stato (z-f-dev, novembre 2026)
+## Zoom della lista e vista nella barra di stato (z-f-dev, novembre 2026)
 
 Ctrl+rotellina passa per Dettagli (0%), Elenco (10%, nuovo) e Icone da 20 a 100%; il controllo
 della vista è nella barra di stato, il pulsante ▦ della riga del percorso non c'è più. Cartella
@@ -594,7 +594,7 @@ di prova di `griglia-prova.py`. Da provare:
 - [ ] Lo stesso ridimensionando la finestra (anche in altezza, che in Elenco cambia le voci per
       colonna) e trascinando il bordo della barra laterale, in Dettagli, Elenco e Icone.
 
-## 0000000000000000000000000000000000000000. "Aggiungi percorso di rete…" in Questo PC (z-f-dev, novembre 2026)
+## "Aggiungi percorso di rete…" in Questo PC (z-f-dev, novembre 2026)
 
 La voce apre la procedura di Windows con il comando di Explorer (letto da `CommandStore`); alla
 chiusura la barra laterale si rilegge. Resta a Zyruel:
@@ -603,7 +603,7 @@ chiusura la barra laterale si rilegge. Resta a Zyruel:
       solito): il percorso si apre (in [z]f se è il file manager predefinito) e compare sotto
       Questo PC.
 
-## 000000000000000000000000000000000000000. File solo online appena scaricati: icona e miniatura (z-f-dev, novembre 2026)
+## File solo online appena scaricati: icona e miniatura (z-f-dev, novembre 2026)
 
 Un file solo online ha ora l'icona del tipo (`iconSource`), così quando si scarica la chiave
 cambia e l'icona vera arriva da sola; le miniature si rifanno anche quando cambiano solo gli
@@ -613,7 +613,7 @@ Zyruel (serve OneDrive vero):
       scarica), in [z]f l'icona diventa quella vera senza riavviare. Lo stesso per una foto in
       griglia: dopo averla aperta compare la miniatura.
 
-## 00000000000000000000000000000000000000. Icona con le misure di 175% e 225%, in PNG (z-f-dev, novembre 2026)
+## Icona con le misure di 175% e 225%, in PNG (z-f-dev, novembre 2026)
 
 Le misure si guardano con `prove\icona-misure.cpp`. Provata solo a 100%: a 175% dal vero non l'ha
 vista nessuno.
@@ -625,7 +625,7 @@ vista nessuno.
       `z-f-dev.exe` è nitida (Windows può tenere in cache quella di prima: se sembra vecchia,
       basta una copia dell'exe con un altro nome).
 
-## 0000000000000000000000000000000000000. Zip al posto di Explorer (z-f-dev, novembre 2026)
+## Zip al posto di Explorer (z-f-dev, novembre 2026)
 
 Il registro di Windows non lo tocca Claude: l'interruttore lo usa Zyruel.
 
@@ -640,7 +640,7 @@ Il registro di Windows non lo tocca Claude: l'interruttore lo usa Zyruel.
 - [ ] **Disattivando:** gli zip tornano a Esplora file (`HKCU\Software\Classes\CompressedFolder\shell`
       senza valore predefinito, senza il verbo `z-f`); idem con `prove\ripristina-explorer.bat`.
 
-## 000000000000000000000000000000000000. Memoria delle cartelle enormi (z-f-dev, novembre 2026)
+## Memoria delle cartelle enormi (z-f-dev, novembre 2026)
 
 Memoria misurata su WinSxS con `prove\memoria.ps1` (126 → 98–101 MB di privata). La pulizia della
 cache è stata provata solo con soglie abbassate apposta.
@@ -651,7 +651,7 @@ cache è stata provata solo con soglie abbassate apposta.
       un `node_modules`) e più di un minuto, la colonna della cartella aperta resta piena.
       Ordinare per dimensione mette ancora in ordine le cartelle già contate.
 
-## 00000000000000000000000000000000000. Gesti del touchpad e tasti Indietro/Avanti (z-f-dev, novembre 2026)
+## Gesti del touchpad e tasti Indietro/Avanti (z-f-dev, novembre 2026)
 
 I tasti Indietro/Avanti simulati con `PostMessage`/`SendMessage` non bastano: Windows li trasforma
 in `WM_APPCOMMAND` solo se arrivano da input vero.
@@ -663,7 +663,7 @@ in `WM_APPCOMMAND` solo se arrivano da input vero.
 - [ ] **Tastiera con i tasti del browser** (Indietro, Avanti, Aggiorna), se c'è: navigano e
       ricaricano. Volume e tasti della musica funzionano come prima.
 
-## 0000000000000000000000000000000000. Destinazione dei collegamenti su un'unità di rete (z-f-dev, novembre 2026)
+## Destinazione dei collegamenti su un'unità di rete (z-f-dev, novembre 2026)
 
 Un collegamento come lo scrive Windows per `V:\cartella\programma.exe` (LinkInfo con unità e
 condivisione, senza percorso locale) dava `cartella\programma.exe`, ora il percorso intero.
@@ -673,14 +673,14 @@ Strumento: `build\collegamenti-prova.exe`, che confronta i collegamenti con Wind
       programma selezionato, senza "Percorso non trovato".
 - [ ] `build\collegamenti-prova.exe` su quella cartella: nessun collegamento diverso da Windows.
 
-## 000000000000000000000000000000000. "Vai a" dal percorso (z-f-dev, novembre 2026)
+## "Vai a" dal percorso (z-f-dev, novembre 2026)
 
 Provato da Zyruel su un altro PC. Resta:
 
 - [ ] Ctrl+V di un percorso copiato ci va con Invio; un percorso che non esiste: avviso come prima
   (non provato: avrebbe scritto negli appunti di Zyruel).
 
-## 00000000000000000000000000000000. Destinazione mai più larga di Nome (z-f-dev, novembre 2026)
+## Destinazione mai più larga di Nome (z-f-dev, novembre 2026)
 
 Provato da Zyruel su un altro PC con l'anteprima aperta. In una cartella di prova con
 collegamenti e la finestra non a tutto schermo (con Tipo visibile il bordo è Destinazione|Tipo):
@@ -693,7 +693,7 @@ collegamenti e la finestra non a tutto schermo (con Tipo visibile il bordo è De
   non quello del messaggio del commit a6150e0 ("lo spazio lo cede Destinazione"): da decidere con
   Zyruel quale dei due vuole.
 
-## 0000000000000000000000000000000. Una finestra per ogni cartella aperta da fuori (z-f-dev, novembre 2026)
+## Una finestra per ogni cartella aperta da fuori (z-f-dev, novembre 2026)
 
 Senza schermo l'opzione si simula col messaggio `z-f.finestre-separate`. Restano:
 
@@ -712,7 +712,7 @@ Senza schermo l'opzione si simula col messaggio `z-f.finestre-separate`. Restano
   z-f-dev (`prove\memoria.ps1`). Avviato dall'app di Claude, explorer.exe apre ogni finestra in
   un processo suo anche con `SeparateProcess=0`: quella misura non vale per l'uso normale.
 
-## 000000000000000000000000000000. Correzioni del controllo prima della 1.0.0-beta.4 (z-f-dev, novembre 2026)
+## Correzioni del controllo prima della 1.0.0-beta.4 (z-f-dev, novembre 2026)
 
 I punti del controllo delle modifiche di questa versione: spazio delle unità lente azzerato se la
 lettura fallisce (`sidebar.cpp`), avviso quando Proprietà o "Apri con…" non trovano l'elemento
@@ -735,7 +735,7 @@ Da provare a mano (serve un'unità o una rete che sparisce):
 - [ ] schede: doppio clic su uno zip dentro uno zip grande e, durante l'estrazione, chiusura di
       una scheda a sinistra: finita l'estrazione si entra lo stesso nello zip interno.
 
-## 00000000000000000000000000000. Zip: zip nello zip e trascinamento misurato (z-f-dev, novembre 2026)
+## Zip: zip nello zip e trascinamento misurato (z-f-dev, novembre 2026)
 
 Correzione del controllo del codice (`zipout.cpp`, `drag.cpp`): uno zip dentro uno zip, finita
 l'estrazione, si apriva sempre, anche se intanto l'utente era andato altrove; ora solo se è
@@ -748,7 +748,7 @@ Da provare a mano:
       arriva come prima;
 - [ ] doppio clic su due file di fila dentro uno zip: si aprono tutti e due (scelta voluta).
 
-## 0000000000000000000000000000. Proprietà e "Apri con…" sul thread del menu della shell (z-f-dev, novembre 2026)
+## Proprietà e "Apri con…" sul thread del menu della shell (z-f-dev, novembre 2026)
 
 Correzione del controllo del codice (`shell.cpp`, `menu.cpp`): le Proprietà di una voce sola,
 della cartella aperta e delle voci della barra laterale erano `SHObjectProperties` sul thread
@@ -766,7 +766,7 @@ Da provare a mano:
       trova il percorso non compare niente, come prima);
 - [ ] Proprietà di un'unità ottica senza disco e di un'unità di rete con lettera.
 
-## 000000000000000000000000000. Appunti: Copia percorso e Copia/Taglia nelle caselle su un thread (z-f-dev, novembre 2026)
+## Appunti: Copia percorso e Copia/Taglia nelle caselle su un thread (z-f-dev, novembre 2026)
 
 Correzione del controllo del codice (`text.cpp`, `clipSetText`): il testo si scriveva negli
 appunti sul thread dell'interfaccia, che poteva aspettare il programma che li possedeva (se
@@ -783,7 +783,7 @@ Da provare a mano:
 - [ ] Copia percorso con migliaia di voci selezionate (il testo si prepara ancora sul thread
       dell'interfaccia: con 20.000 voci, quanto dura?).
 
-## 00000000000000000000000000. Barra laterale: prima le unità locali, poi rete e ottiche (z-f-dev, novembre 2026)
+## Barra laterale: prima le unità locali, poi rete e ottiche (z-f-dev, novembre 2026)
 
 Correzione del controllo del codice (`sidebar.cpp`): le unità si leggevano tutte nell'ordine
 delle lettere, rete e ottiche comprese, e si consegnavano insieme ai nomi dei preferiti. Un'unità
@@ -809,7 +809,7 @@ Da provare a mano:
 - [ ] **preferito su una condivisione** aggiunto con Ctrl+D: compare subito col nome della
       cartella; il nome di Windows arriva dopo, senza ritardare quello dei preferiti locali;
 
-## 0000000000000000000000000. Dialoghi Apri/Salva: un salto alla volta (z-f-dev, novembre 2026)
+## Dialoghi Apri/Salva: un salto alla volta (z-f-dev, novembre 2026)
 
 Correzione del controllo del codice (`filedlg.cpp`): tornando a un dialogo due volte di fila con
 cartelle diverse partivano due thread sullo stesso dialogo. Il secondo poteva leggere come nome
@@ -834,7 +834,7 @@ Da provare a mano:
 - [ ] F12, "dialoghi: ultimo salto (thread)": circa 200–250 ms dopo un salto (a PC bloccato
       Claude non ha potuto leggerlo).
 
-## 000000000000000000000000. File di [z]f mai sovrascritti prima della lettura (z-f-dev, novembre 2026)
+## File di [z]f mai sovrascritti prima della lettura (z-f-dev, novembre 2026)
 
 Correzione del controllo del codice (`settings.cpp`, `settingsSave`): con il disco lento il
 thread veloce della barra laterale può non aver ancora letto `impostazioni.txt` quando l'utente
@@ -853,7 +853,7 @@ Da provare a mano:
 - [ ] Su un avvio a freddo vero (PC appena acceso, antivirus), Ctrl+rotellina appena compare la
       finestra: al riavvio le altre impostazioni sono ancora quelle di prima.
 
-## 00000000000000000000000. File solo online: tooltip e anteprima (z-f-dev, novembre 2026)
+## File solo online: tooltip e anteprima (z-f-dev, novembre 2026)
 
 Correzione del controllo del codice (`tooltip.cpp`, `readInfo`): la risoluzione di un'immagine
 si leggeva aprendo il file anche quando è solo online, e così OneDrive lo scaricava. Ora, come già
@@ -873,7 +873,7 @@ Restano a Zyruel (serve OneDrive vero, con un account):
       finta non è registrata presso la shell come quella di OneDrive: da confermare che la shell
       si comporti uguale).
 
-## 0000000000000000000000. Miniature: zip, percorsi e unità di rete (z-f-dev, novembre 2026)
+## Miniature: zip, percorsi e unità di rete (z-f-dev, novembre 2026)
 
 Tre correzioni del controllo del codice (`thumbs.cpp`, `preview.cpp`, `icons.cpp`): le miniature
 dentro uno zip si rifanno sempre dallo zip (`thRestart`), i percorsi di rete di Questo PC hanno
@@ -890,7 +890,7 @@ Restano a Zyruel (servono una rete vera):
 - [ ] **Unità di rete scollegata (Z:)** in Questo PC in griglia: le altre unità hanno subito la
       loro icona; aprendo poi una cartella locale in griglia, le miniature non aspettano Z:.
 
-## 000000000000000000000. Aggiornamento automatico e riapertura delle schede (1.0.0-beta.3, novembre 2026)
+## Aggiornamento automatico e riapertura delle schede (1.0.0-beta.3, novembre 2026)
 
 Strumento: `prove\aggiornamenti-prova.py` (server locale al posto di GitHub), con una copia dell'exe
 in una cartella di prova. Il registro scrive il motivo di ogni errore ("aggiornamento: <motivo>");
@@ -909,7 +909,7 @@ Restano a Zyruel:
       pallino su ≡, "Aggiorna a [z]f …", il riavvio di tutte le finestre (anche una aperta con
       "Nuova finestra") con le loro schede e posizioni, poi "Aggiornato a [z]f …".
 
-## 00000000000000000000. Percorsi di rete sotto Questo PC (z-f-dev, novembre 2026)
+## Percorsi di rete sotto Questo PC (z-f-dev, novembre 2026)
 
 Provato da Claude con un percorso di rete verso un NAS lentissimo (50–60 s per rispondere).
 Restano a Zyruel:
@@ -922,7 +922,7 @@ Restano a Zyruel:
       solito.
 - [ ] **Condivisione del NAS:** se lo aggiungi come percorso di rete, compare anche lui.
 
-## 0000000000000000000. Barra laterale a tutta altezza, filtro nella barra di stato, barra dei tempi (0.28, novembre 2026)
+## Barra laterale a tutta altezza, filtro nella barra di stato, barra dei tempi (0.28, novembre 2026)
 
 Chiesto da Zyruel, con uno screenshot: la barra laterale arriva in fondo alla finestra, libera, e
 si allarga trascinandone il bordo come l'anteprima; il filtro sta a sinistra nella barra di stato,
@@ -948,7 +948,7 @@ da fuori). La conferma del cestino è sul posto e non un dialogo, per il princip
 - [ ] Esc durante il trascinamento di un preferito: resta dov'era (lo strumento dello schermo non
       manda tasti col mouse premuto);
 
-## 000000000000000000. Unità sotto Questo PC nella barra laterale (0.28, novembre 2026)
+## Unità sotto Questo PC nella barra laterale (0.28, novembre 2026)
 
 Chiesto da Zyruel: niente più titolo "Unità"; "Questo PC" è un nodo dell'albero, come in
 Explorer, con le unità rientrate sotto (`SIDE_INDENT`) e la freccia ˅/› a destra. La prova la fa
@@ -962,7 +962,7 @@ Zyruel.
 - [ ] trascinare file su un'unità rientrata: l'indicatore è sulla riga giusta;
 - [ ] barra laterale più alta della finestra: lo scorrimento arriva fino all'ultima unità.
 
-## 00000000000000000. Colonna Destinazione dei collegamenti (0.27, novembre 2026)
+## Colonna Destinazione dei collegamenti (0.27, novembre 2026)
 
 Chiesto da Zyruel: accanto ai collegamenti (.lnk) la loro destinazione, in
 grigio, e un clic porta lì ("Apri percorso file"). Scelta con Zyruel: una colonna "Destinazione",
@@ -982,7 +982,7 @@ Destinazione è spenta finché non la si accende dal menu dell'intestazione:
 Per creare la cartella di prova (PowerShell):
 `$sh = New-Object -ComObject WScript.Shell; $l = $sh.CreateShortcut("$PWD\prova.lnk"); $l.TargetPath = "C:\Windows\notepad.exe"; $l.Save()`
 
-## 0000000000000000. Zip come cartelle (0.26, novembre 2026)
+## Zip come cartelle (0.26, novembre 2026)
 
 Aprire uno zip apriva Esplora file. Ora uno zip
 si apre dentro [z]f, con un lettore nostro (`zip.cpp`, `zipout.cpp`; README, "archivi zip come
@@ -1002,7 +1002,7 @@ fatto con `Compress-Archive`. Da provare a mano:
   selezionato sulla voce (`explorer.exe /select,` con un percorso dentro lo zip: da verificare che
   Esplora file lo accetti);
 
-## 000000000000000. Incolla da uno zip (0.26, novembre 2026)
+## Incolla da uno zip (0.26, novembre 2026)
 
 Un file copiato con Explorer da dentro uno zip non si incollava in [z]f.
 Negli appunti, in quel caso, non c'è `CF_HDROP` ma solo i formati della shell: "Shell IDList
@@ -1031,7 +1031,7 @@ Da provare a mano:
 - [ ] da un telefono (MTP) e da un allegato di Outlook, se capita;
 - [ ] trascinare da uno zip in [z]f funziona come prima (anche il rilascio passa da `SyncData`).
 
-## 00000000000000. Ultimi punti del controllo del codice (0.25, novembre 2026)
+## Ultimi punti del controllo del codice (0.25, novembre 2026)
 
 Shift+Canc e Proprietà di più voci sul thread del menu della shell, attivazione della finestra dopo
 il primo frame, tasti ricavati dalla tabella delle scorciatoie. Come funzionano e le misure:
@@ -1054,7 +1054,7 @@ Comandi della shell e tasti, da provare a mano:
       Ctrl+Shift+2 e 4, Ctrl+Y, Ctrl+C/X/V su file, Ctrl+Shift+C; e che Alt+F4 chiuda ancora la
       finestra e Alt+Spazio apra il menu di sistema.
 
-## 0000000000000. Inizio di un trascinamento con molte voci (z-f-dev, novembre 2026)
+## Inizio di un trascinamento con molte voci (z-f-dev, novembre 2026)
 
 Compilato con MSVC senza avvisi (`/W3` e `/W4`). L'oggetto della shell per la selezione costa
 circa 25 µs a voce sul thread dell'interfaccia (20.300 voci: 550 ms prima che il trascinamento
@@ -1070,7 +1070,7 @@ Da provare a mano:
 - [ ] Alt+trascina 600 file sul desktop: crea i collegamenti;
 - [ ] 400 file: tutto come prima (immagine della shell con le miniature).
 
-## 00000000000. Chiusura del controllo del codice (z-f-dev, novembre 2026)
+## Chiusura del controllo del codice (z-f-dev, novembre 2026)
 
 Le voci di `prompt-dopo-il-controllo.md`, corrette una per una. Da provare a mano:
 - [ ] Ctrl+V nella rinomina e in "Vai a" (il testo arriva e "Vai a" cerca);
@@ -1080,7 +1080,7 @@ Le voci di `prompt-dopo-il-controllo.md`, corrette una per una. Da provare a man
       dell'altra;
 - [ ] icone di .lnk ed .exe su una condivisione lenta: le altre icone arrivano lo stesso.
 
-## 0000000000. Velocità: misure e memoria delle miniature (z-f-dev, novembre 2026)
+## Velocità: misure e memoria delle miniature (z-f-dev, novembre 2026)
 
 Quando nessuna scheda è più in griglia si libera anche la RAM delle miniature (fino a 96 MB), non
 solo la VRAM; in F12 i tempi nuovi "miniature: creazione dell'atlante (UI)" e "primo caricamento di
@@ -1092,7 +1092,7 @@ WIC"; il primo `Present` sulla GPU ora si chiama "primo Present GPU". Non provat
       valori sensati (se la prima immagine la apre la griglia);
 - [ ] **log:** all'avvio "primo Present GPU" al posto di "Present lento".
 
-## 000000000. Coerenza: colori e misure da theme.h (z-f-dev, novembre 2026)
+## Coerenza: colori e misure da theme.h (z-f-dev, novembre 2026)
 
 Colori e misure portati in `theme.h` con gli stessi valori: a 100% l'aspetto non deve cambiare; a
 scale diverse cambia al massimo un pixel (margine di tooltip e menu dal bordo, pallino
@@ -1107,7 +1107,7 @@ guardare, z-f-dev accanto a `build\z-f-0.21.exe --new-window`:
 - [ ] **tooltip e menu** vicino al bordo destro e in basso della finestra;
 - [ ] **file nascosti** con l'icona attenuata, in elenco, in griglia e nell'anteprima di una cartella.
 
-## 00000000. Niente duplicati (z-f-dev, novembre 2026)
+## Niente duplicati (z-f-dev, novembre 2026)
 
 Un posto solo per "unità lenta?" (`slowPath`), "solo online?" (`onlineOnly`) e il tipo di unità
 (`driveKind`, con le parole di Windows: "Unità rimovibile", "Unità ottica", "Disco RAM").
@@ -1116,7 +1116,7 @@ Un posto solo per "unità lenta?" (`slowPath`), "solo online?" (`onlineOnly`) e 
       "Unità rimovibile" / "Unità ottica";
 - [ ] **un file OneDrive solo online**: tooltip, anteprima e miniatura dicono tutti "solo online".
 
-## 0000000. Il thread dell'interfaccia non tocca il disco (z-f-dev, novembre 2026)
+## Il thread dell'interfaccia non tocca il disco (z-f-dev, novembre 2026)
 
 Appunti, ingresso di un trascinamento, watcher, registro e cartella delle impostazioni passati su
 un thread. Non provati a schermo:
@@ -1133,7 +1133,7 @@ un thread. Non provati a schermo:
       (sposta). Ora negli appunti ci sono solo `CF_HDROP` e l'effetto, non più l'oggetto della
       shell: è quello che usano molte app, ma va visto con Explorer, il desktop, una zip, Outlook.
 
-## 000000. Correzioni del controllo del codice (z-f-dev, novembre 2026)
+## Correzioni del controllo del codice (z-f-dev, novembre 2026)
 
 Corretti ma non provati a schermo (servono cose che Claude non può fare, o file veri):
 - [ ] **rotellina di un touchpad di precisione** nel menu che scorre, in "Vai a" e nelle opzioni:
@@ -1152,7 +1152,7 @@ Corretti ma non provati a schermo (servono cose che Claude non può fare, o file
       prima si aggiornano (prima restavano quelle di quando era aperta);
 - [ ] **riaprire [z]f mentre si chiude** con un'operazione in corso: torna la stessa finestra.
 
-## 00000. Dimensione delle cartelle e salto dei dialoghi (0.21)
+## Dimensione delle cartelle e salto dei dialoghi (0.21)
 
 Strumento per i dialoghi: `build\dialoghi-prova.exe` (`prove\dialoghi-prova.cpp`).
 
@@ -1167,7 +1167,7 @@ Restano a te (lo strumento di Claude non lascia cliccare nei dialoghi):
       per Dimensione le cartelle già contate si ordinano per totale; dopo una copia dentro una
       sottocartella il suo totale si aggiorna.
 
-## 0000. Primi commenti (0.20)
+## Primi commenti (0.20)
 
 Per provare senza una rete: `\\localhost\D$` collegata su Z: con "Connetti". Attenzione: togliere
 "Riconnetti all'accesso" nel dialogo cambia anche il predefinito di Windows (`net use` passa a
@@ -1180,7 +1180,7 @@ Restano a te:
 - [ ] con l'opzione accesa, il tasto Menu della tastiera apre il menu della shell; l'opzione
       resta dopo il riavvio.
 
-## 000. Vista a griglia con miniature (0.19)
+## Vista a griglia con miniature (0.19)
 
 Cartella di prova: `python prove\griglia-prova.py <cartella>` (circa 3.000 file finti).
 
@@ -1199,7 +1199,7 @@ Restano a te:
 - [ ] **Da decidere:** l'aspetto (riquadri, nome su due righe, cartelle e icone a metà del
       riquadro, cursore) e i 6 thread di WIC, che per un attimo occupano metà dei core.
 
-## 00. Annulla e ripeti (0.19)
+## Annulla e ripeti (0.19)
 
 Restano a te:
 - [ ] **Ctrl+trascinamento** (copia) e **Alt+trascinamento** (collegamento) → Ctrl+Z: la copia e il
@@ -1222,7 +1222,7 @@ Restano a te:
       [z]f con `IFileOperation`, non la shell. Usa per qualche giorno z-f-dev al posto di z-f per
       vedere se qualcosa si comporta diversamente da prima.
 
-## 0c. Pannello di anteprima (z-f-dev)
+## Pannello di anteprima (z-f-dev)
 
 Cartella di prova: `python prove\anteprima-prova.py <cartella>`.
 
@@ -1239,7 +1239,7 @@ Restano a te (Claude non può tenere un tasto premuto mentre trascina, né usare
       un'etichetta come "Nome ↑"). Ti va bene? L'immagine è centrata anche in verticale: su uno
       schermo alto resta a metà pannello. E 360 px di larghezza predefinita su 2560 ti bastano?
 
-## 0. "Vai a" (z-f-dev)
+## "Vai a" (z-f-dev)
 
 Provati solo senza schermo: `recenti.txt` e la ricerca su 20.000 nomi (0,3 ms a tasto). Tutto il
 resto va visto:
@@ -1270,7 +1270,7 @@ resto va visto:
 - [ ] **Da decidere:** cambiando scheda dalla barra del titolo con il pannello aperto, il
       pannello resta aperto con le voci di prima. Va chiuso?
 
-## 0b. Rettangolo di selezione e colonne (z-f-dev)
+## Rettangolo di selezione e colonne (z-f-dev)
 
 Restano soprattutto le prove con un tasto premuto insieme al mouse, che lo strumento dello schermo
 non fa:
@@ -1302,7 +1302,7 @@ non fa:
 
 Per le prove di trascinamento conviene una cartella di prova con file finti, non file veri.
 
-## 1. Pannelli e scorciatoie
+## Pannelli e scorciatoie
 
 - [ ] **Pannello F12:** ora ha il fondo `C_MENU` (un po' più chiaro di prima), l'ombra e la
       dissolvenza d'ingresso, come menu e tooltip. Va bene così?
@@ -1315,7 +1315,7 @@ Per le prove di trascinamento conviene una cartella di prova con file finti, non
 - [ ] Opzioni (Ctrl+,): la riga "Clic centrale — Apre una cartella in una nuova scheda" (prima era
       "Clic centrale su una cartella — La apre in una nuova scheda"); la ricerca trova ancora tutto.
 
-## 2. Trascinamento
+## Trascinamento
 
 Restano da provare:
 

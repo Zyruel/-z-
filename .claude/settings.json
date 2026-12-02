@@ -27,6 +27,11 @@
       "Bash(file:*)",
       "Bash(cmd //c '.\\prove\\dev.bat:*)",
       "Bash(powershell -NoProfile -File prove/memoria.ps1:*)",
+      "Bash(powershell -NoProfile -File prove/finestre.ps1)",
+      "Bash(powershell -NoProfile -File prove/cattura.ps1:*)",
+      "Bash(powershell -NoProfile -File prove/sposta.ps1:*)",
+      "Bash(bash prove/cartella.sh:*)",
+      "Bash(bash prove/dati-dev.sh:*)",
       "Bash(python -I prove/rotella.py:*)",
       "mcp__ccd_pr__get_status",
       "mcp__ccd_pr__bind_pr"

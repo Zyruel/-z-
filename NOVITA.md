@@ -8,7 +8,13 @@ erano `0.N`. Ogni rilascio, dalla 1.0.0-beta.2, ha un tag `v<versione>` e una
 restano sono in `prove\da-verificare.md`; i dettagli tecnici in
 [`ARCHITETTURA.md`](docs/ARCHITETTURA.md).
 
+Dalla 1.0.0-beta.11 ogni versione è divisa in tre parti, le stesse delle note della Release:
+**Novità** (funzioni che prima non c'erano), **Ottimizzazioni** (ciò che c'era e ora funziona
+meglio o in modo diverso) e **Correzioni** (errori sistemati). Una parte senza voci si toglie.
+
 ## 1.0.0-beta.11 (dicembre 2026)
+
+### Novità
 
 - **Profili:** le schede di una finestra e la sua anteprima (aperta, a destra o in basso, con le
   sue misure) si salvano con un nome e si riaprono con un clic. Il pulsante dopo ⚙ (o
@@ -19,12 +25,6 @@ restano sono in `prove\da-verificare.md`; i dettagli tecnici in
   stanno in `profili.txt`, nella cartella delle impostazioni, e si possono modificare a mano; due
   finestre che salvano profili non si cancellano a vicenda.
   In una finestra stretta, o con molte schede, il nome sul pulsante si accorcia fino a sparire.
-- **Chiudere più schede di fila:** chiudendo una scheda col mouse sulla barra, le altre restano
-  larghe com'erano finché il mouse non esce dalla barra, così la × della scheda dopo arriva sotto
-  il mouse e si chiudono più schede senza spostarlo. Clic rapidi chiudono più schede ma non
-  l'ultima: la finestra si chiude solo con un clic non in fretta. Con un menu aperto, il clic
-  centrale chiude solo il menu (prima chiudeva anche la scheda sotto, o apriva in una nuova
-  scheda la cartella sotto).
 - **File tra i preferiti:** "Aggiungi ai preferiti" c'è anche nel menu di un file, e i file
   trascinati sui preferiti si aggiungono come le cartelle. Il preferito ha l'icona del file; un
   clic lo apre con la sua app, il clic centrale (o Ctrl+clic) apre in una nuova scheda la cartella
@@ -43,22 +43,33 @@ restano sono in `prove\da-verificare.md`; i dettagli tecnici in
   un avviso, anche quando intanto si è selezionato altro e il cursore resta dov'è. Ctrl+Z la
   toglie. Da un'altra cartella su un nome che c'è già resta la domanda di Windows (sostituire,
   saltare o tenerli tutti e due).
+
+### Ottimizzazioni
+
+- **Chiudere più schede di fila:** chiudendo una scheda col mouse sulla barra, le altre restano
+  larghe com'erano finché il mouse non esce dalla barra, così la × della scheda dopo arriva sotto
+  il mouse e si chiudono più schede senza spostarlo. Clic rapidi chiudono più schede ma non
+  l'ultima: la finestra si chiude solo con un clic non in fretta.
 - **Backspace non risale più alla cartella superiore:** toglie solo l'ultima lettera del filtro
   per nome, e senza filtro non fa niente. Per la cartella superiore resta Alt+↑.
-- **Correzioni:**
-  - Shift, Ctrl e Alt premuti da soli non chiudono più il menu: tenendo Shift al clic su "Sposta
-    nel Cestino" il file va davvero nel Cestino, invece di chiudere il menu e cambiare la selezione;
-  - il tooltip sparisce quando un'altra app passa davanti (Alt+Tab), anche se il mouse resta sopra
-    [z]f (i tooltip compaiono solo a finestra attiva), e quando una ricarica porta
-    un'altra voce sotto il mouse fermo: prima restava col nome della voce di prima, o vuoto. Se
-    sotto il mouse resta la stessa voce, il tooltip resta e si aggiorna (un file che si scarica);
-  - una cartella che cambia mentre si tira il rettangolo di selezione (Download durante uno
-    scaricamento) non lo chiude più: il rettangolo continua, con la selezione di prima del clic, e
-    parte ancora dalla voce dove era partito anche se sopra arrivano o spariscono file;
-  - il pannello F12 resta sempre nella finestra: con molte righe, o in una finestra bassa, le righe
-    vanno in più colonne affiancate invece di uscire in alto;
-  - nell'anteprima di un JSON o di un XML, un nodo chiuso con una chiave lunga in un pannello
-    stretto taglia la chiave con "…", così "{ … N voci }" si vede e si clicca per riaprirlo.
+
+### Correzioni
+
+- Con un menu aperto, il clic centrale chiude solo il menu: prima chiudeva anche la scheda sotto,
+  o apriva in una nuova scheda la cartella sotto.
+- Shift, Ctrl e Alt premuti da soli non chiudono più il menu: tenendo Shift al clic su "Sposta nel
+  Cestino" il file va davvero nel Cestino, invece di chiudere il menu e cambiare la selezione.
+- Il tooltip sparisce quando un'altra app passa davanti (Alt+Tab), anche se il mouse resta sopra
+  [z]f (i tooltip compaiono solo a finestra attiva), e quando una ricarica porta un'altra voce
+  sotto il mouse fermo: prima restava col nome della voce di prima, o vuoto. Se sotto il mouse
+  resta la stessa voce, il tooltip resta e si aggiorna (un file che si scarica).
+- Una cartella che cambia mentre si tira il rettangolo di selezione (Download durante uno
+  scaricamento) non lo chiude più: il rettangolo continua, con la selezione di prima del clic, e
+  parte ancora dalla voce dove era partito anche se sopra arrivano o spariscono file.
+- Il pannello F12 resta sempre nella finestra: con molte righe, o in una finestra bassa, le righe
+  vanno in più colonne affiancate invece di uscire in alto.
+- Nell'anteprima di un JSON o di un XML, un nodo chiuso con una chiave lunga in un pannello
+  stretto taglia la chiave con "…", così "{ … N voci }" si vede e si clicca per riaprirlo.
 
 ## 1.0.0-beta.10 (novembre 2026)
 
@@ -479,8 +490,8 @@ barra di stato, allineato alla lista, i contatori di cartelle e file vanno a des
 stato e i tempi misurati hanno una barra loro, solo con l'opzione "Barra dei tempi". I preferiti
 stanno rientrati sotto il loro titolo, si riordinano trascinandoli e si tolgono col cestino che
 compare sotto il mouse (due clic: il primo chiede conferma sul posto, senza dialoghi). Sotto
-"Questo PC" ci sono le unità, come nell'albero di Explorer (sezioni 0000000000000000000 e
-000000000000000000 di `prove\da-verificare.md`).
+"Questo PC" ci sono le unità, come nell'albero di Explorer (sezioni "Barra laterale a tutta
+altezza…" e "Unità sotto Questo PC…" di `prove\da-verificare.md`).
 
 ## 0.27
 
@@ -524,7 +535,8 @@ Il controllo di tutto il codice rispetto ai principi: 26 bug corretti (tra cui l
 più il disco né aspetta altri processi nei casi trovati (salvataggi, watcher, registro, appunti,
 "Usa [z]f al posto di Explorer"), icone su due thread, niente duplicati, colori, misure, tempi e
 soglie tutti da `theme.h`, scorciatoie dei tooltip da `kShortcuts`, zero avvisi anche con `/W4`
-(sezioni da 000000 a 00000000000 di `prove\da-verificare.md`).
+(sezioni da "Correzioni del controllo del codice" a "Chiusura del controllo del codice" di
+`prove\da-verificare.md`).
 
 ## 0.21
 

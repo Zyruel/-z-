@@ -78,7 +78,8 @@ Come si compila e si prova, passo per passo: `/prova` (skill in `.claude/skills/
 - **Rispetto per Zyruel:** se sta usando il PC (con un'app a schermo intero, per esempio), non si
   tocca schermo né tastiera; non si interferisce con le sue finestre di [z]f (le prove in z-f-dev,
   in una finestra separata con `prove\dev.bat`; le finestre di prova si chiudono per PID, mai per
-  nome); le prove col mouse nella lista in una cartella di prova con file finti.
+  nome); le prove col mouse nella lista in una cartella di prova con file finti
+  (`prove/cartella.sh`).
 - **Non scrivere nel registro** al posto di Zyruel: l'interruttore "[z]f al posto di Explorer"
   lo usa lui. Questa regola e la chiusura per nome le ferma `.claude/hooks/regole.sh`.
 - **Dopo ogni prova:** controllare `build\z-f-log.txt` (le voci normali dell'avvio sono in `/prova`).
@@ -194,7 +195,7 @@ riguarda.
 senza avvisi si propone una sessione nuova (contesto "fresh", nella stessa cartella, senza
 worktree) con il percorso del piano, le fasi fatte e i file toccati: il lavoro non committato resta
 nella cartella. Le prove a schermo di una funzione finita si possono passare allo stesso modo, con
-la sua sezione di `prove\da-verificare.md` come brief. Nella 1.0.0-beta.7 una funzione in 4 fasi
+`/prove-schermo` e la sua sezione di `prove\da-verificare.md` come argomento. Nella 1.0.0-beta.7 una funzione in 4 fasi
 fatta tutta in una sessione ha portato il contesto da 80k a 711k token: metà del costo del ciclo.
 Una domanda di Zyruel sul modo di lavorare (sessioni, fasi, ordine) ha sempre una risposta scritta
 prima di ripresentare il piano.
@@ -202,7 +203,7 @@ prima di ripresentare il piano.
 Dopo:
 - misurare e controllare il log (`/prova`);
 - aggiornare `docs/ARCHITETTURA.md` (funzione, misure, tabella dei moduli), `NOVITA.md` (sezione della
-  versione in corso) e `docs/DESIGN.md`; il README solo se cambia qualcosa per chi usa [z]f (elenco
+  versione in corso, nella sua parte: Novità, Ottimizzazioni o Correzioni, D-005) e `docs/DESIGN.md`; il README solo se cambia qualcosa per chi usa [z]f (elenco
   "Cosa sa fare", scorciatoie), restando breve;
 - zero avvisi con MSVC;
 - `/controllo` (skill in `.claude/skills/controllo`) sui file cambiati: le regole di questo file e

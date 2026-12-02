@@ -313,6 +313,9 @@ Le opzioni non scelte delle decisioni in `decisioni.md`.
   e [z]f si lavora dal PC, dove ci sono base e guardia.
 - **I dati di `/zw:review` (allora `/zw:bilancio`) in `build/bilanci/`** con `--out build/bilanci` (alternativa a D-002).
   Non scelta: un'opzione da ricordare a ogni bilancio, e una cartella diversa dagli altri progetti.
+- **Dividere in Novità, Ottimizzazioni e Correzioni solo le note della Release**, lasciando
+  `NOVITA.md` un elenco solo (alternativa a D-005). Non scelta: Zyruel ha voluto la stessa
+  divisione anche in `NOVITA.md` e nella skill `/rilascio`.
 - **Restare con "Prossimi passi" in `CLAUDE.md`** senza la coda (alternativa a D-003). Non scelta:
   le skill di coda della base in [z]f non avrebbero su cosa lavorare.
 - **Una D-004 per i nomi nuovi delle skill del plugin**, lasciando D-001–D-003 come erano

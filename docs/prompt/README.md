@@ -9,7 +9,6 @@
 | [017 · Profili e barra del titolo: ritocchi](017-profili-ritocchi.md) | pronto | — | — |
 | [018 · Preferiti-file: avvisi e anello](018-preferiti-file-ritocchi.md) | pronto | 017 | — |
 | [019 · Copia "nome (2)", voce attesa e salvataggi](019-copia-e-salvataggi-ritocchi.md) | pronto | 018 | — |
-
 Il prossimo passo si sceglie con Zyruel da `docs/idee.md` e diventa un prompt qui.
 
 ## Il modello
@@ -45,4 +44,9 @@ Criteri verificabili.
 Regole: un prompt è una sessione; se non ci sta, diventa due prompt con la loro dipendenza. Soglia indicativa: circa 40 righe. Il file si chiama `NNN-nome.md`, con un numero mai usato (anche nella storia di git). Due prompt girano insieme solo se uno elenca l'altro in "In parallelo con".
 
 - **Correzioni:** un prompt di correzioni tiene una sola area di codice (anteprima, barra laterale, tastiera…) o al massimo circa 6 voci; di più diventano più prompt. Nella 1.0.0-beta.10 i prompt 008 (14 voci) e 009 (11) hanno fatto 118 dei 200 giri del ciclo oltre i 400k token di contesto, le funzioni divise in prompt sono rimaste sotto i 431k.
+- **Lavoro in sospeso:** una sessione che finisce con modifiche non committate (sue, o di
+  un'altra lasciate lì) aggiunge alla tabella una riga "in sospeso: cosa, file, cosa manca" (una
+  prova, lo sguardo di Zyruel, il commit); il commit che le prende toglie la riga (`/zw:close`).
+  Nella 1.0.0-beta.11 sei correzioni sono rimaste non committate e non provate per 13 ore, tre
+  sessioni sono partite sopra, e Zyruel: "non so più dove siamo arrivati".
 - **In parallelo solo su file diversi:** due prompt che toccano gli stessi file, documenti compresi (`NOVITA.md`, `ARCHITETTURA.md`, questa tabella), stanno uno "Dopo" l'altro e il secondo parte dopo il commit del primo. Nella 1.0.0-beta.10 le sessioni dei prompt 008 e 010 si sono fermate ad aspettare il lavoro non committato di un'altra.

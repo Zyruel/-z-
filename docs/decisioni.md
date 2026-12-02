@@ -35,3 +35,10 @@
 - **Costo accettato:** i bilanci vecchi e le revisioni nuove stanno in due cartelle.
 
 Il 2026-11-30 i nomi delle skill e dei file del plugin in D-001, D-002 e D-003 sono stati portati a quelli di oggi (`/zw:review`, `.claude/review.json`, `locale/reviews/`, `/zw:next`, `/zw:close`; prima `/zw:bilancio`, `.claude/bilancio.json`, `locale/bilanci/`, `/zw:prossimo`, `/zw:chiudi-sessione`): una correzione dei nomi, scelta da Zyruel al posto di una decisione nuova, che non cambia le scelte.
+
+## D-005 · Novità, Ottimizzazioni e Correzioni in NOVITA e nelle note della Release
+
+- **Data:** 2026-12-02 · **Stato:** Deciso
+- **Scelta:** dalla 1.0.0-beta.11 ogni versione di `NOVITA.md` è divisa in tre parti, `### Novità` (funzioni che prima non c'erano), `### Ottimizzazioni` (ciò che c'era e ora funziona meglio o in modo diverso) e `### Correzioni` (errori sistemati); le note della Release le riprendono uguali. La skill `/rilascio` le controlla al passo 2 e le estrae al passo 12.
+- **Motivo (Zyruel):** fino alla 1.0.0-beta.10 il testo delle note era "tutto ammassato", un elenco solo.
+- **Opzione non scelta:** dividere solo le note della Release, in `idee.md`, "Modo di lavorare".

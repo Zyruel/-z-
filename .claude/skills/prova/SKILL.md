@@ -85,7 +85,8 @@ può (con il controllo dello schermo); altrimenti gli si chiede uno screenshot. 
   è virtualizzata: fino al 28/11 le prove scrivevano nelle impostazioni, nei preferiti, nei
   recenti e nelle viste di Zyruel. La prima volta `z-f-dev` parte con le impostazioni predefinite;
   per provare con quelle di Zyruel si copiano (`cp "$APPDATA/z-f/impostazioni.txt" "$APPDATA/z-f-dev/"`),
-  mai il contrario. Anche classe della finestra, mutex e messaggi sono di z-f-dev: le finestre di
+  mai il contrario. Una prova che li cambia li salva prima e li rimette dopo con
+  `prove/dati-dev.sh` (sezione 3). Anche classe della finestra, mutex e messaggi sono di z-f-dev: le finestre di
   prova non parlano con quelle di Zyruel (un'opzione cambiata in prova non arriva alle sue).
 - **Una finestra nuova prende la tastiera:** se Zyruel sta scrivendo (anche in chat a Claude),
   i suoi tasti finiscono nel filtro della finestra di prova (29/11: "o chi" di "ho chiuso"). Prima
@@ -93,14 +94,26 @@ può (con il controllo dello schermo); altrimenti gli si chiede uno screenshot. 
 - **`build\z-f-dev.exe` in uso da una finestra non nostra** (il link fallisce con LNK1104): non la
   si chiude. Si rinomina l'exe (`mv build/z-f-dev.exe build/z-f-dev-in-uso-<pid>.exe`: Windows lo
   permette e la finestra continua) e si ricompila; la copia si toglie quando quella finestra è chiusa.
-- Si annota il **PID** della finestra di prova appena avviata (per esempio
-  `tasklist //FI "IMAGENAME eq z-f-dev.exe"` prima e dopo l'avvio): serve per chiuderla.
+- Si annota il **PID** della finestra di prova appena avviata: serve per chiuderla.
+  `bash prove/cartella.sh <nome> --apri` prepara la cartella di prova, avvia la finestra e stampa
+  il PID; `powershell -NoProfile -File prove/finestre.ps1` dice PID, posizione, misura e riga di
+  comando di tutte le finestre di z-f-dev (sezione 3).
 - **Chiudere:** per PID (`taskkill //PID <pid>`, `Stop-Process -Id <pid>`) o per cartella,
   **mai per nome**: `taskkill /IM z-f.exe` chiuderebbe anche le finestre di Zyruel, e
   `z-f-dev.exe` quelle di prova di un'altra sessione. Lo ferma `.claude/hooks/regole.sh`.
 
 ## 3. Le altre prove in `prove\`
 
+- `cartella.sh <nome> [numero di file] [--apri]`: la cartella di prova con file finti (file-NN,
+  testo, JSON, XML, Markdown, un binario, sottocartelle, uno zip, un collegamento, file e cartella
+  nascosti) in `%LOCALAPPDATA%\Temp\z-f-prova\<nome>`, rifatta da capo; stampa il percorso Windows
+  e, con `--apri`, il PID della finestra di prova. `cartella.sh --via <nome>` la toglie. Al posto
+  di `mkdir` e `rm -rf "$S/…"` a mano (4 blocchi della guardia zw nella 1.0.0-beta.11);
+- `dati-dev.sh salva|rimetti|mostra [nome]`: i file di `%APPDATA%\z-f-dev` copiati prima di una
+  prova che li cambia (profili, preferiti, impostazioni) e rimessi dopo, con le finestre di prova
+  chiuse; `mostra` dice cosa è cambiato;
+- `finestre.ps1`: le finestre di z-f-dev con PID, posizione e misura (pixel veri, per
+  `sposta.ps1`), titolo e riga di comando; al posto di `Get-CimInstance` scritto a mano;
 - `istanza.bat`: istanza unica e `/select`;
 - `memoria.ps1 -Ids <pid>[,<pid>…]`: working set, memoria privata, memoria GPU, thread e handle
   di ogni PID (da Bash: `powershell -NoProfile -File prove/memoria.ps1 -Ids <pid>,<pid>`);
@@ -223,6 +236,8 @@ può (con il controllo dello schermo); altrimenti gli si chiede uno screenshot. 
   sembra grigio), anche nello zoom. Si guarda con `prove\cattura.ps1` (pixel veri in un PNG, poi
   Read), che però vede la barra dello strumento in alto a destra (1/12: tabelle "senza bordi" che
   invece li avevano).
+- **Nomi dei tasti:** `=` e `+` si scrivono come carattere (`ctrl+=`); `ctrl+equal` e `ctrl+plus`
+  fermano il batch ("Invalid key name", 1/12).
 - **`hold_key` non ripete:** tiene il tasto, ma Windows non manda le ripetizioni per i tasti
   simulati (1/12: X tenuta 2 s nel filtro scrive una X sola). Le prove "tenendo premuto" un tasto
   restano a Zyruel.
@@ -252,8 +267,8 @@ può (con il controllo dello schermo); altrimenti gli si chiede uno screenshot. 
   solo clic) il movimento viene rifiutato e il batch si ferma col tasto premuto (si rilascia con
   `left_mouse_up`). Per far scorrere oltre il bordo basso si ingrandisce la finestra e si va sulla
   banda in fondo (prompt 006).
-- **Prove col mouse nella lista:** si fanno in una cartella di prova con file finti, mai in
-  cartelle vere. Il trascinamento dei file parte da icona e nome di una voce selezionata, e in
+- **Prove col mouse nella lista:** si fanno in una cartella di prova con file finti
+  (`prove/cartella.sh`), mai in cartelle vere. Il trascinamento dei file parte da icona e nome di una voce selezionata, e in
   una cartella con nomi lunghi il nome occupa tutta la colonna: un punto che sembra vuoto può
   avviare uno spostamento vero (è successo in WinSxS, annullato). **Prima di premere, uno zoom
   sul punto.**
