@@ -642,6 +642,9 @@ static void smartPasteText(const std::wstring& t) {
 static void notice(const std::wstring& text, bool info) {
     A.error = text;
     A.errorIsInfo = info;
+    // Arrivato durante un caricamento: dice qualcosa di nuovo (l'esito di un lavoro partito prima),
+    // non della cartella che si lascia, e resta quando quel caricamento finisce (onListing)
+    A.noticeGen = A.loading ? A.gen : 0;
     SetTimer(A.hwnd, 1, info ? ui::NOTICE_INFO : ui::NOTICE_ERROR, nullptr);
     A.dirty = true;
 }

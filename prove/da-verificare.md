@@ -6,6 +6,35 @@ aperta, con tra parentesi la parte già provata. Le sezioni vanno dalla più nuo
 vecchia, senza numero: `## Titolo (z-f-dev, mese anno)`, e un rimando le cita per titolo. Le idee per dopo sono in `docs/idee.md`, le piccole cose da sistemare in
 `docs/da-sistemare.md`; le versioni vecchie sono in `build\` (`z-f-0.N.exe`).
 
+## Avvisi durante un'apertura, copia nell'anteprima, cestino dei profili, cartella spostata durante un'apertura (z-f-dev, dicembre 2026)
+
+Compilato senza avvisi con MSVC il 2/12. Provato a schermo da Claude il 2/12 notte (z-f-dev con
+`prove\dev.bat`, cartella di prova con file finti, clic mandati per PID; registro con le sole voci
+normali): preferito-file diventato cartella, clic e subito clic su un preferito-cartella: la
+scheda resta nell'altra cartella e, arrivata quella, la barra dice "Il preferito diventa.txt ora è
+una cartella: si apre con un altro clic"; doppio clic sul cestino dell'ultimo profilo col secondo
+rilascio su "Crea profilo…": la casella del nome non si apre, e un clic normale su "Crea profilo…"
+la apre ancora; due file da 3 GB copiati e incollati nell'anteprima di `lavoro` col filtro "txt"
+dell'anteprima: "Copie create, la prima è grosso-1 (2).dat, nascosta dal filtro", senza "2
+elementi copiati in lavoro"; cartella aperta `foto` rinominata da Bash in `foto-nuova` mentre si
+apre un preferito di rete che non risponde (`\\192.0.2.1\prova`): durante l'attesa lista e titolo
+restano su `foto`, all'errore "caricamento…" sparisce, la lista segue `foto-nuova` e il preferito
+prende il glifo rosso; la stessa rinomina 6 ms dopo il clic su un preferito di `C:\Windows\WinSxS`
+(che si apre): si arriva in WinSxS senza avvisi, e Indietro porta a `foto-nuova`. Dopo il
+controllo (stessa sera): rinomina durante l'attesa, poi un'altra scheda e di nuovo questa: all'errore
+la lista segue `foto-nuova` (la scheda in background, ferma su `foto` senza osservatore, sale a
+`corr` con "La cartella è stata eliminata o spostata", come prima). Restano:
+
+- [ ] All'errore della rete dopo una rinomina durante l'attesa: "Cartella spostata in …" nella
+      barra (l'avviso dura 2,5 s e la rete fallisce tra 8 e 30 s: con lo strumento non preso).
+- [ ] Un file trascinato e rilasciato sullo spazio vuoto dell'anteprima di una cartella: niente
+      "Copiato in …"; Ctrl+trascina di un file dell'anteprima col filtro dell'anteprima che
+      nasconde la copia: "Copia creata: … (2)…, nascosta dal filtro".
+
+- [ ] La stessa cartella aperta **eliminata** (o mandata nel Cestino) da fuori durante l'apertura
+      di un preferito di rete spento: durante l'attesa resta com'è, all'errore si sale alla
+      cartella sopra con l'avviso "La cartella è stata eliminata o spostata".
+
 ## Cartella che non si apre, "Ricollega…" durante l'apertura, tag XML lunghi (z-f-dev, dicembre 2026)
 
 Compilato senza avvisi con MSVC il 2/12. Non provato (Zyruel lontano dal PC, niente schermo):
@@ -158,12 +187,6 @@ Restano:
       clic spostava il frame del primo), e all'esito ognuno finisce il suo giro. (Claude, 2/12
       sera, coi due clic dello strumento di fila, intervallo non misurato: l'anello su tutti e due
       a 0,5 s, a 20 s tutti e due col glifo rosso. Da rifare coi clic mandati per PID a 100 ms.)
-- [ ] Un preferito-file diventato cartella (rinominare un file e creare una cartella con quel
-      nome), con un clic e subito un'altra cartella aperta: avviso "Il preferito … ora è una
-      cartella: si apre con un altro clic", la scheda resta dov'è. (Claude, 2/12 sera, coi due
-      clic mandati per PID insieme: la scheda resta nell'altra cartella e il preferito diventa
-      cartella, ma l'avviso non si vede: in `docs/da-sistemare.md`. Con 5 ms tra i clic il
-      controllo locale finisce prima e il preferito si apre, giusto.)
 - [ ] Clic su un preferito-file su una condivisione spenta durante "Ricollega…" riuscito: il file
       si apre (serve una condivisione vera che si spegne e si riaccende).
 
@@ -174,14 +197,6 @@ tastiera: `z-f-dev --profilo=Prova017` (lettura riprovata ora in `profilesReadRe
 schede del profilo con quella attiva giusta, registro pulito. Non provato a schermo (Zyruel fuori
 casa):
 
-- [ ] Tendina dei profili, elimina: un doppio clic sul cestino arma soltanto ("Elimina?"); un
-      terzo clic subito dopo conferma; un primo clic sul cestino e un secondo rapido su "Elimina?"
-      a più di qualche pixel di distanza (fuori dal rettangolo del doppio clic) conferma, non si
-      perde. Un doppio clic sul cestino col secondo clic rilasciato appena fuori dal glifo, o sulla
-      voce sotto: niente si apre (prima il profilo sostituiva le schede). (Claude, 2/12 sera:
-      passato tutto, coi clic dello strumento e, per i clic in punti diversi, mandati per PID come
-      li manda Windows; ma col secondo rilascio su "Crea profilo…" si apre la casella del nome: in
-      `docs/da-sistemare.md`.)
 - [ ] Barra del titolo con una finestra sempre in primo piano sopra (Gestione attività con "Sempre
       in primo piano"): chiudere due schede con la ×, poi portare il mouse sulla finestra che copre
       la barra: le schede tornano alla loro larghezza; sulla barra libera restano ferme come prima.
@@ -222,9 +237,10 @@ Compilato senza avvisi con MSVC (`build.bat dev`) l'1/12. Provato a schermo da C
 - [ ] Le stesse due prove della copia nell'anteprima di una cartella (il filtro scritto durante la
       copia, la copia nascosta da un gruppo chiuso). (Claude, 2/12 sera: nella lista principale
       passate tutte e due, "…, nascosta dal filtro" col filtro scritto durante la copia dopo un clic
-      sulla lista, "…, in un gruppo chiuso"; nell'anteprima di una cartella col filtro, scritto
-      prima o durante, arriva solo "2 elementi copiati in lavoro": in `docs/da-sistemare.md`. Il
-      gruppo chiuso nell'anteprima non provato.)
+      sulla lista, "…, in un gruppo chiuso". Nell'anteprima di una cartella, corretto e riprovato
+      da Claude il 2/12 notte: col filtro scritto prima di incollare arriva "Copie create, la prima
+      è grosso-1 (2).dat, nascosta dal filtro". Restano nell'anteprima il filtro scritto durante la
+      copia e il gruppo chiuso.)
 
 ## Sei correzioni dalle prove dell'1/12 (z-f-dev, dicembre 2026)
 

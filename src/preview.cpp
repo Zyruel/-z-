@@ -2064,6 +2064,10 @@ static void previewOnTimer(UINT_PTR id) {
     A.dirty = true; // 12: è passato LOADING_AFTER, si mostra "caricamento…"
 }
 
+// L'anteprima sta già passando a un'altra voce (PV.item, il cursore) da quella che mostra: la sua
+// lista sta per sparire
+static bool pvLeaving() { return PV.stale || PV.item.path != PV.shown.path; }
+
 // Rilegge la cartella mostrata (un'operazione fatta lì, F5, un cambiamento da fuori): il contenuto
 // resta finché arriva il nuovo, e la lista tiene selezione e scorrimento (pvPaneSet)
 static void previewRefresh() {
@@ -2073,7 +2077,7 @@ static void previewRefresh() {
     if (!PV.want || !PV.pane.cur) { A.prevChangeAt = 0; return; }
     // Il cursore è già su un'altra voce (un file grande che si decodifica): rifarne la richiesta la
     // annullerebbe, e con una cartella che cambia di continuo non arriverebbe mai
-    if (PV.stale || PV.item.path != PV.shown.path) { A.prevChangeAt = 0; return; }
+    if (pvLeaving()) { A.prevChangeAt = 0; return; }
     // Una rilettura in corso non si supera (una cartella lenta da leggere non si aggiornerebbe mai):
     // la prossima parte quando arriva questa, come refreshAgain della lista
     if (PV.refreshGen == PV.gen) { PV.refreshAgain = true; return; }

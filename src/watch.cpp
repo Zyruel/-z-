@@ -275,7 +275,19 @@ static void onDirMoved(uint64_t gen, wchar_t* np) {
     else if (n.compare(0, 4, L"\\\\?\\") == 0) n = n.substr(4);
     std::wstring low = n;
     CharLowerBuffW(&low[0], (DWORD)low.size());
-    if (n.empty() || low.find(L"\\$recycle.bin\\") != std::wstring::npos) { folderGone(A.cur->path); return; }
+    bool gone = n.empty() || low.find(L"\\$recycle.bin\\") != std::wstring::npos;
+    // Si sta aprendo un'altra cartella: questa sta per andarsene. Seguire lo spostamento (una
+    // rilettura che cambia A.gen) scarterebbe quella lettura, con "caricamento…" senza fine; la
+    // cartella sparita (folderGone) sostituirebbe quella chiesta con la cartella sopra. Se non si
+    // apre e si resta qui, la sparita la trova la rilettura (refreshAgain → folderGone), la spostata
+    // la segue onListing (movedTo)
+    if (A.loading) {
+        if (gone) { A.movedTo.clear(); A.refreshAgain = true; }
+        else if (_wcsicmp(n.c_str(), A.cur->path.c_str()) == 0) A.movedTo.clear(); // tornata al suo nome
+        else A.movedTo = n;
+        return;
+    }
+    if (gone) { folderGone(A.cur->path); return; }
     if (_wcsicmp(n.c_str(), A.cur->path.c_str()) == 0) return;
     // Spostata o rinominata: la seguiamo, conservando selezione, scroll e filtro
     notice(L"Cartella spostata in " + n, true);

@@ -534,15 +534,16 @@ static void profMenuMove(int x, int y) {
 static void profMenuExec(int i) {
     PopupMenu& m = A.menu;
     int id = m.items[i].id;
+    // Il secondo clic di un doppio clic (il primo non ha chiuso il menu: ha armato il cestino) non
+    // apre, salva né elimina, anche se scivola fuori dal glifo o sulla voce accanto; né apre la
+    // casella del nome, se la voce accanto è "Crea profilo…"
+    if (A.menu.pressedDbl && !g_menuByKey) return;
     if (id == M_PROFILE_NEW) {
         if (!PM.naming) { PM.naming = true; PM.field.set(L"", 0, 0); }
         m.hot = i;
         A.dirty = true;
         return;
     }
-    // Il secondo clic di un doppio clic (il primo non ha chiuso il menu: ha armato il cestino) non
-    // apre, salva né elimina, anche se scivola fuori dal glifo o sulla voce accanto
-    if (A.menu.pressedDbl && !g_menuByKey) return;
     PM.naming = false;
     if (id != M_PROFILE || i >= (int)PF.v.size()) return;
     int g = g_menuByKey ? PG_NONE : PM.glyph;

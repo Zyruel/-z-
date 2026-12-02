@@ -5,36 +5,15 @@ quel codice, o tutti insieme in un momento tranquillo. Quando una voce è fatta 
 (la storia resta in git). Le idee nuove sono in `idee.md`, le prove a mano in
 `prove\da-verificare.md`, i debiti tecnici più grandi in `CLAUDE.md`.
 
-- [ ] **Preferito-file diventato cartella, clic e subito un'altra cartella: l'avviso non si vede**
-  (prove a schermo di Claude, 2/12 sera, due volte; prova in `prove\da-verificare.md`, "Preferiti-
-  file, avvisi e anello"). Un preferito-file in una cartella di prova, il file rinominato e una
-  cartella creata col suo nome, poi il clic sul preferito e il clic su un preferito-cartella mandati
-  insieme alla finestra per PID: si resta nell'altra cartella (Indietro porta a quella di prima, non
-  al preferito) e il preferito diventa cartella, ma "Il preferito … ora è una cartella: si apre con
-  un altro clic" non compare (barra guardata ogni 0,6 s per 4 s). Sospetto: l'esito arriva mentre
-  l'altra cartella si sta caricando, `notice` in `onFavOpen` (`sidebar.cpp`) scrive `A.error` e
-  `onListing` (`app.cpp`, "if (A.noticeKeep) … else A.error.clear()") lo cancella quando la lista
-  arriva. Deduzione dal codice, non verificata con il registro.
-
-- [ ] **Copia "nome (2)" nell'anteprima di una cartella, nascosta dal filtro dell'anteprima:
-  l'avviso è "2 elementi copiati in lavoro"** (prove a schermo di Claude, 2/12 sera, due volte;
-  prova in `prove\da-verificare.md`, "Preferito-file con la rete caduta; avviso della copia
-  nascosta"). Cartella `lavoro` selezionata, anteprima in basso, due file grandi copiati e incollati
-  con la tastiera nell'anteprima, filtro "txt" scritto nell'anteprima prima di incollare o durante
-  la copia: le copie si fanno in `lavoro`, nell'anteprima il filtro le nasconde, ma l'avviso nella
-  barra della lista è quello di una copia altrove, non "Copie create, la prima è …, nascosta dal
-  filtro" come nella lista principale. Sospetto: in `fileops.cpp`, esito della copia, il ramo
-  `copyHere` per l'anteprima (`PV.selectNote`) o `selMark` con `previewPaneFor` non vale qui, o
-  l'avviso "nascosta" di `app.cpp` (intorno a "nascosta dal filtro") è solo della lista principale.
-
-- [ ] **Doppio clic sul cestino della tendina dei profili col secondo rilascio su "Crea profilo…":
-  si apre la casella del nome** (prove a schermo di Claude, 2/12 sera; prova in
-  `prove\da-verificare.md`, "Profili e barra del titolo"). Pressione, rilascio e doppio clic sul
-  cestino dell'ultimo profilo, poi il rilascio sulla voce sotto, "Crea profilo…" (messaggi mandati
-  per PID come li manda Windows): compare "Nome del profilo". Sulla voce di un profilo invece non
-  si apre niente, come vuole la prova. In `profMenuExec` (`profiles.cpp`) il ramo di
-  `M_PROFILE_NEW` viene prima del controllo `A.menu.pressedDbl`, che il commento vuole valido anche
-  "sulla voce accanto". Innocuo (Esc chiude la casella), ma contro la regola.
+- [ ] **Cartella spostata durante un'apertura: due casi limite lasciati** (`watch.cpp`,
+  `onDirMoved`; `app.cpp`, `onListing`; dai controlli del 2/12 notte, non provati). Uno: durante
+  l'attesa l'osservatore guarda ancora il nome vecchio, quindi un secondo spostamento della stessa
+  cartella nella stessa attesa non arriva e `A.movedTo` resta il primo (proposta: `startWatch(n)`
+  nel ramo `A.loading`, che cambia `watchGen` e non `A.gen`). Due, dubbio: se la cartella che si
+  sta aprendo è dentro quella spostata e la lettura riesce, la lista resta su un percorso che non
+  c'è più; di solito Windows rifiuta di rinominare una cartella con una lettura aperta dentro di
+  lei, quindi forse non succede (proposta: nel ramo riuscito, con `movedTo` e `l->path` dentro
+  `A.cur->path`, rileggere al percorso ribasato).
 
 - [ ] **Una rilettura in più dopo una navigazione arrivata entro `WATCH_BATCH` da un cambiamento**
   (trovato il 2/12 col registro, cercando la causa delle due voci di Nuova cartella e preferito).
@@ -136,13 +115,6 @@ quel codice, o tutti insieme in un momento tranquillo. Quando una voce è fatta 
   con la lista al minimo (`PREVIEW_LIST_ROWS`) ci stanno 2–3 righe per colonna e la maggior parte
   delle righe si perde. Proposta: con `A.prevBottom` il pannello copre anche l'anteprima, fino
   alle sue barre.
-
-- [ ] **Cartella aperta rinominata da fuori mentre se ne apre un'altra** (`watch.cpp`,
-  `onDirMoved`; dal controllo del 2/12, c'era già prima, probabile, non provato): durante
-  `A.loading` l'osservatore è ancora sulla cartella aperta, e la sua rinomina chiama
-  `navigate(n, …, true)`, che cambia `A.gen`: la lettura in corso si scarta e `A.loading` non torna
-  più falso ("caricamento…" senza fine). Proposta: con `A.loading` non toccare `A.gen`, segnare il
-  percorso nuovo e `A.refreshAgain`.
 
 - [ ] **Destinazione di un collegamento nell'anteprima di una cartella** (`input.cpp`,
   `WM_LBUTTONDOWN`/`WM_LBUTTONUP`, e `listHoverAt`; letto nel codice il 2/12, dubbio, non provato):

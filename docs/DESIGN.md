@@ -1034,7 +1034,12 @@ doppione.
     Annulla nella finestra della shell, permessi) gli elementi restano da annullare e l'avviso
     finisce con "; si può riprovare";
   - un avviso che spiega un cambio di cartella ("La cartella è stata eliminata o spostata") resta
-    anche dopo l'arrivo della cartella nuova; gli altri spariscono quando si cambia cartella.
+    anche dopo l'arrivo della cartella nuova; gli altri spariscono quando si cambia cartella,
+    tranne quelli arrivati mentre la cartella nuova si stava aprendo (l'esito di un lavoro partito
+    prima: dicono qualcosa di nuovo, non della cartella che si lascia);
+  - un incolla o un rilascio nell'anteprima di una cartella ha l'esito sotto gli occhi: niente "N
+    elementi copiati in …", come nella lista principale; resta l'avviso della copia nascosta dal
+    filtro.
 - **Menu di elenco** (sottocartelle, livelli nascosti): stesso pannello del menu contestuale, con
   icona per voce; gli elementi nascosti in `C_FAINT`; l'elemento corrente già evidenziato. Se le
   voci non stanno nella finestra il menu scorre voce per voce (rotellina, frecce, PagSu/PagGiù),

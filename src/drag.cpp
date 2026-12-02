@@ -516,7 +516,8 @@ static void onShellDrop(ShellDrop* j) {
     UH.running--;
     A.dropMs = j->ms;
     A.changeAt = nowMs();
-    transferNotice(j->fx, j->ok, hrCancelled(j->hr), j->notify, j->done, j->src.size(), j->name);
+    // Nell'anteprima che mostra la cartella l'esito si vede: niente "Collegamento creato in …"
+    transferNotice(j->fx, j->ok, hrCancelled(j->hr), j->notify && !pvShowsStill(j->path), j->done, j->src.size(), j->name);
     // Nella cartella dell'anteprima in rete non c'è l'osservatore: i collegamenti creati si vedono
     // rileggendola qui, come dopo le operazioni di [z]f (onFileJob)
     if (ListPane* p = previewPaneFor(j->path); p && j->ok && slowPath(p->cur->path)) previewRefresh();

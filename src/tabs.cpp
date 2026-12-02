@@ -86,6 +86,7 @@ static void tabActivate(int i) {
         old.pendingPath = A.loadPath;
         old.pendingSelect = A.pendingSelect; // la sottocartella da cui si è saliti, /select da fuori…
         old.pendingHistory = A.pendingHistory;
+        old.pendingMoved.swap(A.movedTo); // la cartella in cui è, spostata intanto (onDirMoved)
     }
     tabSwap(old);           // la scheda corrente torna nel suo guscio
     A.tab = i;
@@ -97,6 +98,7 @@ static void tabActivate(int i) {
     A.loading = false;
     A.refreshInFlight = false;
     A.refreshAgain = false; // riguardava la cartella della scheda precedente
+    A.movedTo.clear();      // anche questo (una scheda lasciata a metà caricamento lo tiene nel guscio)
     selectAfterForget();    // anche la voce attesa alla rilettura: era nella cartella di prima
     A.pendingHistory = 0;
     TabState& shell = A.tabs[i];
@@ -110,7 +112,9 @@ static void tabActivate(int i) {
         // La cartella della scheda precedente non riguarda questa. Si osserva quella in cui si è,
         // come durante ogni caricamento: se la nuova non si apre ci si resta, e senza osservatore i
         // cambiamenti dopo non arriverebbero più (solo onListing riuscito lo riavvia)
-        if (A.cur) startWatch(A.cur->path);
+        // Spostata mentre si caricava: si osserva e, se si resta qui, si rilegge al percorso nuovo
+        A.movedTo.swap(shell.pendingMoved);
+        if (A.cur) startWatch(A.movedTo.empty() ? A.cur->path : A.movedTo);
         else stopWatch();
         navigate(p, shell.pendingHistory, sel);
         // Se la cartella non si apre si resta in quella di prima, non osservata mentre la scheda

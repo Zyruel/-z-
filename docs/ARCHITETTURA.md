@@ -526,6 +526,17 @@ condivise sono in `app.h`.
   rete (un secondo avviso uguale). La scheda tornata attiva a metà caricamento riprende a osservare
   la cartella in cui è, come ogni navigazione, così chi ci resta riceve ancora i cambiamenti. Prima quei cambiamenti si perdevano, e con loro la voce attesa di una
   Nuova cartella, che apriva la rinomina a un cambiamento molto più tardi.
+  Allo stesso modo la cartella aperta rinominata, spostata o eliminata durante l'apertura di
+  un'altra (`onDirMoved`) non fa partire una navigazione (fino alla 1.0.0-beta.11 lo spostamento
+  cambiava `A.gen` e scartava la lettura in corso, con "caricamento…" senza fine; l'eliminazione
+  sostituiva la cartella chiesta con quella sopra): il percorso nuovo si segna (`A.movedTo`, nel
+  guscio della scheda se la si lascia a metà caricamento: `TabState::pendingMoved`) e, se si resta
+  qui, il ramo d'errore di `onListing` la rilegge lì con "Cartella spostata in …" se l'errore non
+  ha già un suo avviso (se l'altra si apre, è il percorso che va in Indietro); se è sparita, la
+  rilettura (`refreshAgain`) porta a `folderGone`.
+  Un avviso (`notice`) arrivato durante un'apertura ricorda la sua generazione (`A.noticeGen`) e
+  resta quando quella cartella arriva: è l'esito di un lavoro partito prima (un preferito-file
+  diventato cartella, una copia), non un avviso della cartella che si lascia.
 
 **Perché così.**
 

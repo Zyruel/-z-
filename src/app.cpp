@@ -1031,9 +1031,21 @@ static void onListing(Listing* l) {
         bool same = A.cur && netBlocked(l->err) && _wcsicmp(A.cur->path.c_str(), l->path.c_str()) == 0;
         delete l;
         A.dirty = true;
-        // Si resta nella cartella di prima: i cambiamenti arrivati durante il caricamento (navigate)
-        // (F12 misura la rilettura da qui, non dalla notifica di 20–45 s fa)
-        if (A.cur && A.refreshAgain) {
+        // Si resta nella cartella di prima, spostata intanto (onDirMoved): la si rilegge dove è
+        // andata, come quando non si carica niente. Un avviso già lì (quello dell'errore, o l'esito di
+        // un lavoro arrivato intanto) resta; se no (l'errore lo dice la voce di rete, listErrNotice),
+        // "Cartella spostata"
+        if (A.cur && !A.movedTo.empty()) {
+            std::wstring to;
+            to.swap(A.movedTo);
+            A.refreshAgain = false;
+            A.changeAt = 0;
+            A.refreshStart = nowMs();
+            if (A.error.empty()) notice(L"Cartella spostata in " + to, true);
+            navigate(to, 0, L"", true);
+        } else if (A.cur && A.refreshAgain) {
+            // Si resta nella cartella di prima: i cambiamenti arrivati durante il caricamento
+            // (navigate) (F12 misura la rilettura da qui, non dalla notifica di 20–45 s fa)
             A.refreshAgain = false;
             A.changeAt = 0;
             if (!same) requestRefresh();
@@ -1057,11 +1069,14 @@ static void onListing(Listing* l) {
     if (!keepAfter) selectAfterForget();
     A.refreshAgain = false; // i cambiamenti della cartella di prima: questa lettura è fresca
     if (A.cur) {
-        if (A.pendingHistory == 1) { A.back.push_back(A.cur->path); A.fwd.clear(); }
-        else if (A.pendingHistory == 2) { A.fwd.push_back(A.cur->path); }
-        else if (A.pendingHistory == 3) { A.back.push_back(A.cur->path); }
+        // Spostata durante il caricamento (onDirMoved): Indietro porta dove è andata
+        std::wstring from = A.movedTo.empty() ? A.cur->path : A.movedTo;
+        if (A.pendingHistory == 1) { A.back.push_back(from); A.fwd.clear(); }
+        else if (A.pendingHistory == 2) { A.fwd.push_back(from); }
+        else if (A.pendingHistory == 3) { A.back.push_back(from); }
         delete A.cur;
     }
+    A.movedTo.clear();
     A.cur = l;
     recentVisit(l->path);
     sideNetResult(l->path, 0); // letta: la sua voce di rete, se era scollegata, è tornata
@@ -1072,7 +1087,7 @@ static void onListing(Listing* l) {
     A.rowFade = A.linkFade = HoverFade();
     A.linkHover = -1;
     if (A.noticeKeep) A.noticeKeep = false; // l'avviso spiega proprio questo cambio di cartella
-    else A.error.clear();
+    else if (A.noticeGen != l->gen) A.error.clear(); // non se è arrivato durante questo caricamento
     A.filter.clear();
     A.colFilter.clear(); // i filtri sono della cartella: cambiandola si tolgono tutti
     A.zoom = viewZoomOf(l->path, &A.groupCol); // vista e gruppi sono della cartella (viste.txt)

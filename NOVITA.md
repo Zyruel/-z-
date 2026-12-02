@@ -39,7 +39,7 @@ meglio o in modo diverso) e **Correzioni** (errori sistemati). Una parte senza v
   subito dopo il primo, purché non sia il secondo clic di un doppio clic (che conta ancora come
   uno solo, come il cestino dei preferiti). Prima un secondo clic rapido ma in un altro punto si
   perdeva, e un doppio clic sul cestino scivolato appena fuori apriva il profilo al posto delle
-  schede.
+  schede (o, sull'ultimo profilo, la casella del nome di "Crea profilo…").
 - **Profili in una finestra nuova:** un profilo appena salvato o aggiornato, aperto subito "in una
   finestra nuova", si apre com'è stato salvato appena è scritto in `profili.txt`; prima la
   finestra nuova poteva trovare la versione di prima o dire "non trovato". Se il file non si
@@ -74,6 +74,16 @@ meglio o in modo diverso) e **Correzioni** (errori sistemati). Una parte senza v
   di rete spento), i cambiamenti arrivati intanto nella cartella in cui si resta si vedono subito;
   prima si perdevano fino al cambiamento dopo, e una Nuova cartella appena creata poteva aprire la
   rinomina molto più tardi.
+- **Avvisi arrivati mentre una cartella si apre** (un preferito-file diventato cartella, l'esito
+  di una copia): restano quando la cartella arriva; prima sparivano subito, senza che si vedessero.
+- **Copia "nome (2)" incollata nell'anteprima di una cartella e nascosta dal suo filtro:** l'avviso
+  dice dov'è ("Copie create, la prima è …, nascosta dal filtro"); prima diceva solo "2 elementi
+  copiati in …". Più in generale un incolla o un rilascio nell'anteprima di una cartella non dice
+  più "N elementi copiati in …": l'esito si vede lì.
+- **Cartella aperta rinominata o spostata da fuori mentre se ne apre un'altra:** "caricamento…" non
+  resta più per sempre; se l'altra non si apre, la lista segue la cartella al nome nuovo (anche
+  cambiando scheda nel frattempo), e se si apre Indietro porta al nome nuovo. Eliminata nello
+  stesso momento, non sostituisce più la cartella chiesta con quella sopra.
 - **"Ricollega…" mentre una cartella di rete si sta ancora aprendo:** riuscito, apre la cartella
   invece di dire solo "ricollegata".
 - **Clic sulla destinazione di un collegamento** mentre la cartella cambia da fuori (Download che

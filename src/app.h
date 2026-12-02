@@ -143,6 +143,7 @@ struct TabState {
     std::wstring pendingPath; // "" = Questo PC
     std::wstring pendingSelect; // voce da selezionare all'arrivo
     int pendingHistory = 0;
+    std::wstring pendingMoved; // A.movedTo della scheda lasciata a metà caricamento
 };
 
 // Evidenziazione al passaggio del mouse che sfuma: entra la voce nuova, esce la precedente
@@ -271,6 +272,7 @@ struct App {
     // Aggiornamento in tempo reale
     uint64_t watchGen = 0;
     bool watching = false, changePending = false, refreshInFlight = false, refreshAgain = false;
+    std::wstring movedTo;        // la cartella aperta spostata durante un caricamento: la si segue se si resta qui
     double changeAt = 0, refreshStart = 0, refreshLatency = 0;
     int refreshCount = 0, notifyCount = 0;
     std::wstring pendingSelect;
@@ -484,6 +486,7 @@ struct App {
     long long updLast = 0;     // ultimo controllo riuscito, secondi Unix
     bool closePending = false; // chiusa durante un'operazione sui file: nascosta finché non finisce
     bool noticeKeep = false;   // l'avviso resta all'arrivo della prossima cartella (cartella sparita)
+    uint64_t noticeGen = 0;    // A.gen del caricamento in corso quando è arrivato l'avviso (0: nessuno)
     double shellObjMs = 0;     // ultimo oggetto per la selezione sul thread UI (Copia, Taglia, trascinamento)
 } A;
 

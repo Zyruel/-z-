@@ -985,11 +985,15 @@ static bool listSelectNow() {
         A.dirty = true;
     return !A.watching || slowPath(A.cur->path);
 }
+// L'anteprima mostra la cartella path e continua a mostrarla: l'esito di un lavoro lì si vede, e
+// "N elementi copiati in …" non serve (DESIGN §7, "Avvisi")
+static bool pvShowsStill(const std::wstring& path) { return previewPaneFor(path) && !pvLeaving(); }
+
 // Lo stesso per l'anteprima pp (PV.selectAfter)
 static bool pvSelectNow(ListPane* pp) {
-    // L'anteprima sta già passando a un'altra voce: la sua lista sta per sparire, e cursore o rinomina
-    // ci comparirebbero per un istante (previewRefresh qui non rileggerebbe; pvPaneSet dimentica la voce)
-    if (PV.stale || PV.item.path != PV.shown.path) return false;
+    // La lista dell'anteprima sta per sparire: cursore o rinomina ci comparirebbero per un istante
+    // (previewRefresh qui non rileggerebbe; pvPaneSet dimentica la voce)
+    if (pvLeaving()) return false;
     bool found;
     {
         PaneScope ps(pp);
@@ -1107,7 +1111,10 @@ static void onFileJob(FileJob* j) {
         if (j->kind != J_RECYCLE) {
             DWORD fx = (j->kind == J_MOVE || (j->kind == J_PASTE && j->move)) ? DROPEFFECT_MOVE : DROPEFFECT_COPY;
             bool ok = j->done > 0 || (SUCCEEDED(j->hr) && j->asked > 0);
-            bool notify = j->notify || (A.cur && !samePath(j->dest, A.cur->path)); // nel frattempo si è cambiata cartella
+            // La destinazione non si vede (un rilascio altrove, o nel frattempo si è cambiata cartella).
+            // Non se la mostra l'anteprima (un incolla o un rilascio lì): l'esito si vede, e l'avviso
+            // della copia nascosta dal filtro (pvSelectNow, qui sopra) resta
+            bool notify = (j->notify || (A.cur && !samePath(j->dest, A.cur->path))) && !pvShowsStill(j->dest);
             if (j->shell) transferNotice(fx, j->shellOk, hrCancelled(j->hr), notify, -1, 0, j->destName);
             else if (j->asked > 0) transferNotice(fx, ok, j->aborted, notify, j->done, (size_t)j->asked, j->destName);
         } else if (std::wstring np = netPlacesDir(); j->done > 0 && j->src.size() == 1 && !np.empty() && insidePath(j->src[0], np)) {
