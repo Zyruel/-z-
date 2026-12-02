@@ -7,7 +7,8 @@ prima, con la provenienza delle scelte in `locale/scelte-design.md`.
 
 ## Perché
 Seguito di 020, stessa decisione (`locale/decisioni.md`, 3/12/2026). Dopo 020 perché toccano lo
-stesso file e `locale/scelte-design.md`.
+stesso file e `locale/scelte-design.md`. In 020 la prima metà è scesa solo da 7.799 a 7.521
+parole: le note di storia erano 16, il resto sono regole; ci si aspetta un risparmio simile.
 
 ## Da leggere
 `docs/prompt/020-design-asciutto-1.md` è già chiuso: il modo è lo stesso, si guarda la prima metà

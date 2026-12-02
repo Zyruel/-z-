@@ -6,7 +6,6 @@
 
 | Prompt | Stato | Dopo | In parallelo con |
 | --- | --- | --- | --- |
-| [020](020-design-asciutto-1.md) · DESIGN più asciutto, 1 | pronto | nessuno | nessuno |
 | [021](021-design-asciutto-2.md) · DESIGN più asciutto, 2 | pronto | 020 | nessuno |
 | [022](022-architettura-asciutta-1.md) · ARCHITETTURA più asciutta, 1 | pronto | 021 | nessuno |
 | [023](023-architettura-asciutta-2.md) · ARCHITETTURA più asciutta, 2 | pronto | 022 | nessuno |
