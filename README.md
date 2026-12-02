@@ -131,7 +131,7 @@ Le stesse che elencano le opzioni (Ctrl+,), dove si possono anche cercare.
 | Ctrl+W · clic centrale sulla scheda | Chiude la scheda |
 | Ctrl+Tab · Ctrl+Shift+Tab | Passa alla scheda successiva · precedente |
 | Ctrl+1…8 · Ctrl+9 | Passa alla scheda n · all'ultima |
-| Clic centrale · Ctrl+clic su un preferito | Apre in una nuova scheda in background (un file: la sua cartella, con il file selezionato) |
+| Clic centrale · Ctrl+clic su un preferito | Apre in una nuova scheda in background (un preferito-file: la sua cartella, con il file selezionato) |
 | Trascina su una scheda | Passa a quella scheda dopo un momento |
 
 ### Vista

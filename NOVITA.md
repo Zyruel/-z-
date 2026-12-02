@@ -16,7 +16,8 @@ restano sono in `prove\da-verificare.md`; i dettagli tecnici in
   che diventa una casella per il nome. Sulla voce sotto il mouse, salva aggiorna il profilo con le
   schede di adesso ed elimina lo toglie (al secondo clic). Un profilo si apre al posto delle
   schede della finestra o, con l'opzione "Un profilo si apre", in una finestra nuova. I profili
-  stanno in `profili.txt`, nella cartella delle impostazioni, e si possono modificare a mano.
+  stanno in `profili.txt`, nella cartella delle impostazioni, e si possono modificare a mano; due
+  finestre che salvano profili non si cancellano a vicenda.
   In una finestra stretta, o con molte schede, il nome sul pulsante si accorcia fino a sparire.
 - **Chiudere più schede di fila:** chiudendo una scheda col mouse sulla barra, le altre restano
   larghe com'erano finché il mouse non esce dalla barra, così la × della scheda dopo arriva sotto
@@ -49,7 +50,8 @@ restano sono in `prove\da-verificare.md`; i dettagli tecnici in
     nel Cestino" il file va davvero nel Cestino, invece di chiudere il menu e cambiare la selezione;
   - il tooltip sparisce quando un'altra app passa davanti (Alt+Tab), anche se il mouse resta sopra
     [z]f (i tooltip compaiono solo a finestra attiva), e quando una ricarica porta
-    un'altra voce sotto il mouse fermo: prima restava col nome della voce di prima, o vuoto;
+    un'altra voce sotto il mouse fermo: prima restava col nome della voce di prima, o vuoto. Se
+    sotto il mouse resta la stessa voce, il tooltip resta e si aggiorna (un file che si scarica);
   - una cartella che cambia mentre si tira il rettangolo di selezione (Download durante uno
     scaricamento) non lo chiude più: il rettangolo continua, con la selezione di prima del clic, e
     parte ancora dalla voce dove era partito anche se sopra arrivano o spariscono file;

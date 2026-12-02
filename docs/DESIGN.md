@@ -940,7 +940,8 @@ doppione.
     glifo sparisce subito e la voce si apre se la scheda è ancora nella cartella in cui era al clic,
     altrimenti si resta lì e l'avviso dice "Unità G: ricollegata" o "Condivisione
     `\\server\condivisione` ricollegata" ("Avvisi": l'esito di un lavoro non porta via; scelta di
-    Zyruel); fallito, l'avviso con il motivo e la condivisione (è un'azione chiesta: si dice anche se
+    Zyruel); un preferito-file invece si apre con la sua app anche se intanto si è andati altrove
+    (un'app non porta via dalla cartella); fallito, l'avviso con il motivo e la condivisione (è un'azione chiesta: si dice anche se
     la voce mostra già il glifo); annullato nella finestra di Windows, niente. Il doppio clic sul
     glifo conta come un clic. Un menu della barra agisce sulla voce per cui si è aperto anche se
     intanto la barra è stata riletta (una lettera in più sposta le altre); se la voce non c'è più,
@@ -1241,7 +1242,9 @@ doppione.
 - Compaiono dopo `TIP_DELAY` (500 ms) fermi su un elemento; passando a un elemento vicino entro
   `TIP_NEAR_WINDOW`, dopo `TIP_DELAY_NEAR` (60 ms).
 - Spariscono a qualsiasi clic, tasto o rotellina, quando un'altra app passa davanti (Alt+Tab) e
-  quando sotto il mouse fermo arriva un'altra voce (una ricarica che sposta le righe).
+  quando sotto il mouse fermo arriva un'altra voce (una ricarica che sposta le righe). Se dopo una
+  ricarica sotto il mouse c'è la stessa voce, il tooltip resta, con i dati riletti (Download
+  durante uno scaricamento: la dimensione che cresce).
 - Solo a finestra attiva, come i tooltip di Windows: con un'altra app davanti che non copre il
   mouse (su un altro monitor) l'hover resta, il tooltip no.
 - Le informazioni lente (dal disco) si leggono su un thread; il tooltip le aspetta al massimo

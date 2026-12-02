@@ -53,8 +53,9 @@ ciascuno, quello sulle sole righe nuove 109k.
 Fette (ogni nome è `src/<nome>.cpp`, salvo dove c'è l'estensione):
 
 - **A**: `main`, `app`, `app.h`, `base.h`, `theme.h`, `gfx`, `render`, `text`, `chrome`,
-  `hybrid`, `shader.hlsl`, `settings`, `integration`;
-- **B**: `input`, `listmouse`, `menu`, `options`, `goto`, `tooltip`, `sidebar`, `crumbs`, `tabs`;
+  `hybrid`, `shader.hlsl`, `settings`, `integration`, `columns`;
+- **B**: `input`, `listmouse`, `menu`, `options`, `goto`, `tooltip`, `sidebar`, `crumbs`, `tabs`,
+  `profiles`;
 - **C**: `listing`, `watch`, `icons`, `thumbs`, `preview`, `dirsize`, `links`, `lnk`;
 - **D**: `fileops`, `shell`, `drag`, `zip`, `zipout`, `filedlg`, `update`, più la coerenza dei
   documenti (sezione 3, *documenti*).
@@ -234,7 +235,8 @@ provare solo a mano va anche in `prove\da-verificare.md`.
   `linkRead`/`linkOf`/`linkReveal`, `netPlacesRead`, `parentOf`, `notice`, `shellOpenStart`, `drawSpinner`,
   `drawBarBand`/`drawBarCounts`/`drawBarView`/`drawBarFilter` (barre in fondo, lista e anteprima),
   `drawListItems`/`layoutItems` con `ListPane` e `PaneScope` (lista e anteprima di una cartella),
-  `tabsSerialize`/`tabsRestore`, `updCheck`/`updAction`/`drawUpdateIcon`/`updRestartAll`/
+  `remapByName`, le colonne e i gruppi (`columns.cpp`: `colBucket`, `ColFilter`, `groupsBuild`),
+  `MenuItem::keep`, `hereNow`/`stillAt`, `tabsSerialize`/`tabsRestore`, `updCheck`/`updAction`/`drawUpdateIcon`/`updRestartAll`/
   `restartLaunch`, la cornice (`chrome.cpp`). Anche due funzioni nostre quasi uguali in moduli
   diversi.
 - **Operazioni sui file** (copia, sposta, Cestino) fuori da `foRun` e senza `undoPush`; rinomina

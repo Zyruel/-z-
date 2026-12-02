@@ -723,7 +723,7 @@ static void render() {
             if (A.fileOpMs > 0) row(L"copia, spostamento, Cestino (thread)", L"%.1f ms%s", A.fileOpMs, L"");
             if (A.copyNamesN > 0) {
                 wchar_t ex[32];
-                _snwprintf(ex, 31, L" (%d nomi)", A.copyNamesN); ex[31] = 0;
+                _snwprintf(ex, 31, A.copyNamesN == 1 ? L" (%d nome)" : L" (%d nomi)", A.copyNamesN); ex[31] = 0;
                 row(L"copia nella stessa cartella: nomi liberi (thread)", L"%.2f ms%s", A.copyNamesMs, ex);
             }
             if (g_zipLastMs > 0) {
@@ -768,6 +768,7 @@ static void render() {
                 _snwprintf(ex, 31, L" · codice %lu", (unsigned long)A.favOpenErr); ex[31] = 0;
                 row(L"preferito-file aperto (thread)", L"%.1f ms%s", A.favOpenMs, A.favOpenErr ? ex : L"");
             }
+            if (A.profMergeUs > 0) row(L"profili: rilettura e unione (thread)", L"%.2f ms%s", (double)A.profMergeUs / 1000, L"");
             if (A.themeMs >= 0) row(L"tema: ultima applicazione (UI)", L"%.3f ms%s", A.themeMs, A.themeChanged ? L" (cambiato)" : L" (uguale)");
             if (A.fdHookMs > 0) row(L"dialoghi: notifica più lenta (UI)", L"%.3f ms%s", A.fdHookMs, L"");
             if (A.fdJumpUs > 0) row(L"dialoghi: ultimo salto (thread)", L"%.1f ms%s", (double)A.fdJumpUs / 1000, L"");

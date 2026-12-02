@@ -252,7 +252,8 @@ struct SavedTab { std::wstring path, select; };
 struct StartTabs { // WM_APP_START
     bool restart = false;
     std::vector<std::wstring> lines;
-    std::wstring missing; // --profilo=<nome> di un profilo che in profili.txt non c'è
+    std::wstring missing; // --profilo=<nome> di un profilo che in profili.txt non c'è…
+    bool missingUnread = false; // …o perché profili.txt non si è letto (profilesReadFile)
 };
 
 // Cartella e voce selezionata della scheda i, come le ritroverebbe chi la riapre
@@ -379,7 +380,8 @@ static void onStartTabs(StartTabs* s) {
     bool ok = tabsParse(s->lines, saved, active);
     for (const std::wstring& l : s->lines) if (!l.compare(0, 8, L"profilo=")) { A.profile = l.substr(8); layout(); }
     if (!s->missing.empty()) {
-        notice(L"Profilo " + s->missing + L" non trovato", false);
+        notice(s->missingUnread ? L"Impossibile aprire il profilo " + s->missing + L": profili.txt non si legge"
+                                : L"Profilo " + s->missing + L" non trovato", false);
         // La prima cartella che arriva (la cartella utente, o una della riga di comando ancora in
         // lettura) altrimenti lo cancellerebbe; se è già arrivata, resterebbe acceso per il cambio dopo
         A.noticeKeep = !A.cur;

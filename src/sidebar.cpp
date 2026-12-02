@@ -31,7 +31,7 @@ struct SideLoad {
     DWORD restartPid = 0;               // …in riavvio-<pid>.txt (riavvio dopo un aggiornamento)
     std::wstring profile;               // …o nel profilo di --profilo=<nome>, in profili.txt
     std::vector<std::wstring> profiles; // righe di profili.txt (solo lettura veloce)
-    bool profilesRead = false;
+    bool profilesRead = false, profilesOk = false; // letto, e letto davvero (profilesReadFile)
     double ms = 0;                      // F12: tempo del thread (non della lettura veloce)
 };
 
@@ -158,9 +158,17 @@ static DWORD WINAPI sideFastThread(void* p) {
     if (L->startTabs) {
         StartTabs* s = new StartTabs;
         if (!L->profile.empty()) { // le righe dell'anteprima dopo quelle di impostazioni.txt: valgono loro
-            readDataLines(L"profili.txt", L->profiles);
+            // Un file che non si apre adesso (un'altra finestra lo sta sostituendo) si riprova: solo
+            // qui, una finestra aperta con un profilo, l'avvio normale non aspetta
+            for (int t = 0; t < ui::SAVE_TRIES && !(L->profilesOk = profilesReadFile(L->profiles)); t++) {
+                L->profiles.clear();
+                if (t + 1 < ui::SAVE_TRIES) Sleep(ui::SAVE_RETRY);
+            }
             L->profilesRead = true;
-            if (!profileFind(L->profiles, L->profile, s->lines, L->settings)) s->missing = L->profile;
+            if (!profileFind(L->profiles, L->profile, s->lines, L->settings)) {
+                s->missing = L->profile;
+                s->missingUnread = !L->profilesOk;
+            }
         } else if (L->restartPid) {
             std::wstring name = L"riavvio-" + std::to_wstring(L->restartPid) + L".txt";
             s->restart = true;
@@ -176,7 +184,7 @@ static DWORD WINAPI sideFastThread(void* p) {
     readDataLines(L"recenti.txt", L->recents);
     readDataLines(L"annulla.txt", L->undo);
     readDataLines(L"viste.txt", L->views);
-    if (!L->profilesRead) readDataLines(L"profili.txt", L->profiles);
+    if (!L->profilesRead) L->profilesOk = profilesReadFile(L->profiles);
     drivesList(L->drives);
     netPlacesAdd(L->drives);
     if (!PostMessageW(L->hwnd, WM_APP_SIDEBAR, 0, (LPARAM)L)) delete L;
@@ -195,8 +203,7 @@ static void sideStartFast() {
         delete L;
         A.sideFastDone = true;
         recentLoaded({});
-        viewsLoaded({});
-        profilesLoaded({});
+        viewsLoaded({}); // profili.txt no: non letto, lo rilegge la tendina (profilesRefresh)
         if (A.startDeferred) { A.startDeferred = false; navigate(A.startDefault, 0, L""); }
     }
 }
@@ -444,7 +451,7 @@ static void onSideLoaded(SideLoad* L) {
         recentLoaded(L->recents);
         undoLoaded(L->undo); // dopo le impostazioni: vale solo con "Annullamento anche dopo il riavvio"
         viewsLoaded(L->views);
-        profilesLoaded(L->profiles);
+        if (L->profilesOk) profilesLoaded(L->profiles); // non letto: PF.loaded resta falso, lo rilegge la tendina
         A.dirty = true;
         delete L;
         return;
@@ -528,7 +535,11 @@ static bool favPlain(const SideItem& it) {
 // LOADING_AFTER, la voce mostra l'anello nella colonna del glifo, con o senza glifo (favOpening).
 struct FavOpen {
     HWND hwnd; std::wstring path;
-    uint64_t gen = 0;          // superata da un'apertura dello stesso file chiesta dopo (Ricollega…)
+    uint64_t gen = 0;          // per ritrovarla in g_favPending
+    // Superata da un'apertura dello stesso file chiesta dopo (Ricollega…): la scrive il thread UI, la
+    // legge il thread prima della shell, che altrimenti aprirebbe il file una seconda volta quando la
+    // rete torna. Condivisa con FavPending: vive finché vive l'ultimo dei due
+    std::shared_ptr<LONG> stale = std::make_shared<LONG>(0); // letta e scritta solo con Interlocked*
     DWORD err = 0;             // il file non si legge (sparito, rete)
     DWORD shellErr = 0;        // la shell non l'ha aperto: solo F12 (Windows lo dice da sé; annullato non è un errore)
     bool dir = false;          // intanto è diventato una cartella: si apre come tale
@@ -539,8 +550,10 @@ struct FavOpen {
 // Aperture in corso, una per file: un altro clic sullo stesso file mentre aspetta non lo riapre una
 // seconda volta. L'anello compare dopo LOADING_AFTER dal clic (spin: da quando si vede), come
 // "caricamento…" di una cartella: un file che si apre subito non lampeggia, uno che aspetta la rete
-// lo dice. Dopo l'esito (almeno un giro) vale per l'ultimo, fino a g_favOpenEnd
-struct FavPending { std::wstring path; uint64_t gen; double spin; };
+// lo dice. Dopo l'esito (almeno un giro) vale per l'ultimo, fino a g_favOpenEnd. Una superata
+// (stale) resta qui fino al suo esito, che si scarta, ma non conta più: né per l'anello né come
+// apertura in corso
+struct FavPending { std::wstring path; uint64_t gen; double spin; std::shared_ptr<LONG> stale; };
 static std::vector<FavPending> g_favPending;
 static uint64_t g_favOpenGen = 0;
 static std::wstring g_favOpening;
@@ -552,28 +565,46 @@ static DWORD WINAPI favOpenThread(void* p) {
     DWORD a = GetFileAttributesW(longPath(o->path).c_str());
     if (a == INVALID_FILE_ATTRIBUTES) o->err = GetLastError();
     else if (a & FILE_ATTRIBUTE_DIRECTORY) o->dir = true;
-    else o->shellErr = shellOpenNow(o->path.c_str());
+    else if (!InterlockedCompareExchange(o->stale.get(), 0, 0)) o->shellErr = shellOpenNow(o->path.c_str());
     o->ms = nowMs() - o->t0;
     if (!PostMessageW(o->hwnd, WM_APP_FAVOPEN, 0, (LPARAM)o)) delete o;
     return 0;
 }
 
+static bool favPendingLive(const FavPending& f) { return !InterlockedCompareExchange(f.stale.get(), 0, 0); }
+static bool favOpenLive(const std::wstring& path) {
+    for (const FavPending& f : g_favPending) if (favPendingLive(f) && samePath(f.path, path)) return true;
+    return false;
+}
+
+// Le aperture in corso del file diventano superate: non chiamano la shell e il loro esito si scarta.
+// Da "Ricollega…" già al clic, non all'esito: la rete torna proprio con la ricollegatura, e l'attesa
+// dell'apertura vecchia finirebbe prima che la nuova parta, aprendo il file due volte
+static void favOpenSupersede(const std::wstring& path) {
+    for (const FavPending& f : g_favPending)
+        if (samePath(f.path, path)) InterlockedExchange(f.stale.get(), 1);
+}
+
 // again: chiesta di nuovo da un esito (Ricollega… riuscito): parte anche se un clic sullo stesso file
-// aspetta ancora la rete, e il suo esito, ormai vecchio, si scarta
+// aspetta ancora la rete, e quella apertura diventa superata: non apre il file e il suo esito si scarta
 static void favOpenStart(const std::wstring& path, bool again = false) {
     for (const FavPending& f : g_favPending)
-        if (samePath(f.path, path) && !again) return; // già in corso: un'apertura sola
+        if (samePath(f.path, path) && favPendingLive(f) && !again) return; // già in corso: un'apertura sola
     FavOpen* o = new FavOpen{ A.hwnd, path, ++g_favOpenGen };
     o->t0 = nowMs();
     hereNow(o->tab, o->from);
+    // Prima di CreateThread: il thread può finire e liberare o prima che si torni qui
+    uint64_t gen = o->gen;
+    std::shared_ptr<LONG> stale = o->stale;
     HANDLE h = CreateThread(nullptr, 0, favOpenThread, o, 0, nullptr);
     if (!h) { delete o; notice(L"Impossibile aprire " + path, false); return; }
     CloseHandle(h);
+    favOpenSupersede(path); // quelle di prima (again): la nuova non è ancora in g_favPending
     // L'anello che si vede già (dopo Ricollega, o il giro finale dell'apertura di prima) continua:
     // senza, sparirebbe per LOADING_AFTER e tornerebbe, un lampo
     bool shown = again || (nowMs() < g_favOpenEnd && samePath(path, g_favOpening));
     double spin = shown ? nowMs() : nowMs() + ui::LOADING_AFTER;
-    g_favPending.push_back({ path, o->gen, spin });
+    g_favPending.push_back({ path, gen, spin, std::move(stale) });
     g_favOpening = path;
     g_favOpenSpin = spin;
     g_favOpenEnd = 0;
@@ -585,19 +616,15 @@ static void favOpenStart(const std::wstring& path, bool again = false) {
 static bool favOpening(const SideItem& it) {
     if (it.drive || it.place) return false;
     double now = nowMs();
-    for (const FavPending& f : g_favPending) if (samePath(f.path, it.path)) return now >= f.spin;
+    for (const FavPending& f : g_favPending) if (favPendingLive(f) && samePath(f.path, it.path)) return now >= f.spin;
     return now < g_favOpenEnd && samePath(it.path, g_favOpening);
 }
 
 static void onFavOpen(FavOpen* o) {
-    // Superata: una più recente sullo stesso file è partita dopo (e dirà lei)
-    bool stale = false;
-    for (size_t i = 0; i < g_favPending.size(); i++) {
-        if (!samePath(g_favPending[i].path, o->path)) continue;
-        if (g_favPending[i].gen > o->gen) stale = true;
-        if (g_favPending[i].gen == o->gen) { g_favPending.erase(g_favPending.begin() + i); i--; }
-    }
-    if (stale) { delete o; A.dirty = true; return; }
+    // Superata: una più recente sullo stesso file è partita dopo (e dice lei, anche se ha già finito)
+    for (size_t i = 0; i < g_favPending.size(); i++)
+        if (g_favPending[i].gen == o->gen) { g_favPending.erase(g_favPending.begin() + i); break; }
+    if (InterlockedCompareExchange(o->stale.get(), 0, 0)) { delete o; A.dirty = true; return; }
     // Se l'anello si è visto, almeno un giro; senza animazioni (o senza anello) l'esito subito
     if (samePath(o->path, g_favOpening))
         g_favOpenEnd = A.animations && nowMs() >= g_favOpenSpin ? g_favOpenSpin + ui::SPIN_PERIOD : 0;
@@ -1214,7 +1241,7 @@ static bool sideReconnecting(const SideItem& it) {
 }
 
 // "Ricollega…": la condivisione su un thread (può aspettare la rete, o la finestra delle credenziali
-// di Windows), poi si apre la voce, se intanto non si è andati altrove
+// di Windows), poi si apre la voce: una cartella se intanto non si è andati altrove, un file sempre
 static void sideReconnect(const SideItem& it) {
     std::wstring remote, local;
     if (g_netBusy || !sideNetTarget(it, remote, local)) return;
@@ -1225,9 +1252,11 @@ static void sideReconnect(const SideItem& it) {
     hereNow(j->tab, j->from);
     DWORD e = sideOff(it);
     j->prompt = e == ERROR_LOGON_FAILURE || e == ERROR_ACCESS_DENIED;
+    bool openFile = j->openFile; // j è del thread da qui in poi
     HANDLE h = CreateThread(nullptr, 0, netThread, j, 0, nullptr);
     if (!h) { delete j; return; }
     CloseHandle(h);
+    if (openFile) favOpenSupersede(it.path); // la riapre l'esito, se riesce
     g_netBusy = true;
     g_netReconnect = remote;
     g_netReconnectAt = nowMs();
@@ -1250,12 +1279,16 @@ static void onNetDone(NetJob* j) {
             // La condivisione risponde: via il glifo subito, non quando la cartella sarà letta
             sideNetResult(j->open, 0);
             sideLoad(); // spazio libero, e le altre voci sulla stessa condivisione
-            // La voce si apre solo se la scheda è ancora dov'era al clic: l'esito di un lavoro non
-            // porta via da dove si è andati nel frattempo (DESIGN §7, "Avvisi"). Altrimenti lo si dice
-            if (stillAt(j->tab, j->from)) {
-                if (j->openFile) favOpenStart(j->open, true);
-                else navigate(j->open, 1, L"");
-            } else notice(d.empty() ? L"Condivisione " + j->remote + L" ricollegata" : L"Unità " + d + L" ricollegata", true);
+            // Una cartella si apre solo se la scheda è ancora dov'era al clic: l'esito di un lavoro
+            // non porta via da dove si è andati nel frattempo (DESIGN §7, "Avvisi"). Altrimenti lo si dice
+            if (j->openFile) {
+                // Un file si apre anche se intanto si è andati altrove: un'app non porta via dalla
+                // cartella, e il clic di prima sulla voce, superato da Ricollega, non lo apre più.
+                // Un clic sulla voce durante la ricollegatura ha già un'apertura in corso, partita
+                // dopo il clic su Ricollega: apre lei, e una seconda aprirebbe il file due volte
+                if (!favOpenLive(j->open)) favOpenStart(j->open, true);
+            } else if (stillAt(j->tab, j->from)) navigate(j->open, 1, L"");
+            else notice(d.empty() ? L"Condivisione " + j->remote + L" ricollegata" : L"Unità " + d + L" ricollegata", true);
         } else if (j->err != ERROR_CANCELLED) { // annullata nella finestra di Windows: niente da dire
             // Chiesto dall'utente: l'esito si dice anche se la voce mostra già il glifo
             sideNetResult(j->open, j->err);

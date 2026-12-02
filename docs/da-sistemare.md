@@ -120,7 +120,7 @@ quel codice, o tutti insieme in un momento tranquillo. Quando una voce è fatta 
   `MQ.cur`; dal ricontrollo del prompt 016, c'era già prima, dubbio che capiti): nessun `delete`
   di un Listing fuori dalla ricarica (navigazione, schede, `pvPaneClear`) chiude il rettangolo, e
   uno solo armato (tasto premuto, mouse fermo) non ha il timer. Premuto senza muovere, poi
-  Backspace due volte: la terza cartella può stare all'indirizzo della prima, e `mqStart`/
+  Alt+↑ due volte: la terza cartella può stare all'indirizzo della prima, e `mqStart`/
   `mqUpdate`/`mqFollow` la prendono per quella del rettangolo (con lo stesso numero di voci la
   selezione di prima del clic viene dall'altra cartella). Proposta: `mqForget(const Listing*)`
   prima di ogni `delete` di un Listing che non passa da `mqReload`.

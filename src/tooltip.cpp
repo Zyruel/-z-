@@ -31,6 +31,7 @@ struct TipInfo {           // risultato del thread
 struct Tooltip {
     int kind = TIP_NONE, index = -1;
     const void* owner = nullptr; // la cartella a cui si riferisce l'indice di riga
+    std::wstring rowName, rowDir; // TIP_ROW: il nome della voce, minuscolo, e la sua cartella (tipRowStale)
     bool preview = false;        // la riga è dell'anteprima di una cartella: si legge nel suo PaneScope
     bool visible = false, waiting = false;
     double shownAt = 0, hiddenAt = -1e9;
@@ -648,12 +649,28 @@ static void tipGroupFollow() {
 // Il tooltip di una voce è legato alla voce, l'hover alla posizione nella vista: una ricarica col
 // mouse fermo (un file nuovo sopra) mette sotto il puntatore un'altra voce, o un Listing nuovo,
 // senza cambiare l'hover, e il tooltip resterebbe col nome di prima. Da hoverFollowList, dopo
-// l'hover ricalcolato
+// l'hover ricalcolato. Se sotto il mouse c'è ancora la stessa voce (per nome) in un Listing nuovo,
+// il tooltip la segue, con i dati riletti: in Download durante uno scaricamento le ricariche
+// arrivano di continuo, e chiuderlo a ognuna lo farebbe sparire, o non arrivare mai
 static bool tipRowStale() {
     if (T.kind != TIP_ROW) return false;
-    PaneScope ps(T.preview ? pvPane() : nullptr);
-    if (T.preview && !ps.p) return true; // l'anteprima non mostra più una cartella
-    return T.owner != (const void*)A.cur || A.hover < 0 || A.hover >= (int)A.view.size() || (int)A.view[A.hover] != T.index;
+    {
+        PaneScope ps(T.preview ? pvPane() : nullptr);
+        if (T.preview && !ps.p) return true; // l'anteprima non mostra più una cartella
+        if (!A.cur || A.hover < 0 || A.hover >= (int)A.view.size()) return true;
+        int ei = (int)A.view[A.hover];
+        if (T.owner == (const void*)A.cur && ei == T.index) return false;
+        // La stessa voce: stesso nome nella stessa cartella (un'altra cartella con un file omonimo
+        // sotto il mouse avrebbe i dati del thread, T.info, dell'altro)
+        if (T.rowName != A.cur->lowerName(A.cur->e[ei]) || !samePath(T.rowDir, A.cur->path)) return true;
+        T.owner = A.cur;
+        T.index = ei;
+    }
+    if (T.visible) { // fuori dal PaneScope: tipBuild prende il suo
+        if (!tipBuild()) return true;
+        A.dirty = true;
+    }
+    return false;
 }
 
 static void tipMouseMove(int x, int y) {
@@ -676,6 +693,12 @@ static void tipMouseMove(int x, int y) {
     tipHide();
     if (kind == TIP_NONE) return;
     T.kind = kind; T.index = index; T.owner = owner; T.preview = preview;
+    T.rowName.clear();
+    T.rowDir.clear();
+    if (kind == TIP_ROW) { // per ritrovarla dopo una ricarica (tipRowStale)
+        PaneScope ps(preview ? pvPane() : nullptr);
+        if (A.cur) { T.rowName = A.cur->lowerName(A.cur->e[index]); T.rowDir = A.cur->path; }
+    }
     T.mx = x; T.my = y;
     // Appena chiuso un tooltip, il successivo compare quasi subito (scorrendo tra elementi vicini)
     bool quick = wasVisible || nowMs() - T.hiddenAt < ui::TIP_NEAR_WINDOW;

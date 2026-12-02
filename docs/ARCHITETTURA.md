@@ -550,8 +550,28 @@ condivise sono in `app.h`.
   legge il thread veloce dell'avvio (un file in più, piccolo o assente) e un thread a ogni apertura
   della tendina (`profilesRefresh`), perché ogni finestra è un processo e un'altra può averlo
   cambiato: la rilettura tiene `g_writeLock` e lascia la memoria com'è se un salvataggio di
-  questa finestra è ancora in coda, e un contatore di scritture scarta quella partita prima di una
-  scrittura. Si scrive intero con `saveDataAsync`.
+  questa finestra è ancora in coda, un contatore di scritture scarta quella partita prima di una
+  scrittura e uno delle riletture (`PF.reads`) quella partita prima di un'altra rilettura. Un file
+  che c'è ma non si apre (un'altra finestra lo sta sostituendo, un antivirus) non vale "nessun
+  profilo" (`profilesReadFile`): la memoria resta com'è e, se non si è letto all'avvio, un
+  salvataggio lo dice invece di scrivere un elenco parziale. Si scrive intero con `saveDataAsync`,
+  ma il testo lo prepara il thread di scrittura (`PendingWrite::merge`, `MergeWrite`:
+  `profilesMake` e `profilesDone`): con `g_writeLock` e un mutex con nome (`Local\z-f-profili`,
+  le altre finestre sono altri processi) rilegge il file e ci applica solo le modifiche di questa
+  finestra (`ProfOp`, salva o elimina), così un profilo salvato intanto da un'altra finestra resta;
+  il mutex resta preso fino alla rinomina. Le modifiche escono da `g_profOps` solo a file scritto, e
+  l'elenco scritto torna alla finestra; se il file non si rilegge (riprovato `SAVE_TRIES` volte) o
+  non si scrive, restano in coda e si riprova dopo `PROFILE_RETRY` (timer 22, `profilesRetry`), o
+  prima con un altro salvataggio, al più tardi all'uscita; intanto nessuna rilettura le toglie dalla
+  memoria. Dopo `PROFILE_RETRY_MAX` tentativi di fila (disco pieno, cartella non scrivibile) il
+  timer si ferma e un avviso lo dice, una volta: resta il tentativo di un altro salvataggio o della
+  chiusura. Alla chiusura (`g_profClosing`, da `WM_DESTROY` e `WM_ENDSESSION`) nessun messaggio alla
+  finestra; `profili.txt` resta in coda per il `saveFlush` di fine processo. Una finestra aperta con `--profilo` riprova la lettura `SAVE_TRIES` volte; se il file non
+  si legge lo dice ("profili.txt non si legge"), non "profilo non trovato". Provato a schermo il 2/12 (prima della 1.0.0-beta.11): un
+  profilo aggiunto al file da fuori con la casella del nome aperta resta dopo Invio; con il file
+  bloccato da un altro processo la tendina tiene i profili, il profilo salvato intanto resta in
+  memoria e arriva nel file col salvataggio dopo lo sblocco. Misurato: rilettura e unione
+  (F12, "profili: rilettura e unione") 0,24 ms con 7 profili in locale.
   - **Al posto delle schede** (`tabsReplace`): le schede del profilo entrano in attesa in fondo,
     la sua scheda attiva diventa quella della finestra con `tabActivate` (che rimette la vecchia
     nel suo guscio), poi le vecchie si chiudono con `tabClose`: nessuna lettura in più, nessuno
@@ -1328,8 +1348,16 @@ tolto 2.842 voci su 10.266 in 0,6 ms, con il lock tenuto al massimo 0,17 ms per 
   mano) non c'è sul disco e finisce lì, senza la shell; riuscito toglie il glifo (`sideNetResult`);
   se intanto è diventato una cartella la corregge e la apre, se la scheda è ancora dov'era
   (`hereNow`/`stillAt`). Un secondo clic sullo stesso file mentre il primo aspetta non lo riapre
-  (`g_favPending`, un'apertura per file); "Ricollega…" riuscito lo riapre comunque, e l'esito
-  dell'apertura di prima, ormai vecchio, si scarta (`FavOpen::gen`). Se la shell non lo apre lo dice
+  (`g_favPending`, un'apertura per file); "Ricollega…" riuscito lo riapre comunque, e l'apertura
+  di prima diventa superata già al clic su "Ricollega…" (`favOpenSupersede`: la rete torna proprio
+  con la ricollegatura, e l'attesa vecchia finirebbe prima che parta la nuova; `FavOpen::stale`,
+  condiviso con la sua voce di `g_favPending`). Un clic sulla voce durante la ricollegatura apre
+  lui, e l'esito di "Ricollega…" non riapre (`favOpenLive`). Il file si apre anche se intanto la
+  scheda è andata altrove: un'app non porta via dalla cartella, e il clic di prima, superato, non
+  lo aprirebbe più. L'apertura superata: il suo
+  thread non chiama la shell (il file si aprirebbe due volte se la rete torna), il suo esito si
+  scarta anche se arriva dopo quello nuovo, e non conta più per l'anello né come apertura in corso.
+  Non provato a schermo (serve una rete che cade). Se la shell non lo apre lo dice
   Windows; il codice va solo in F12.
   Mentre aspetta (una rete spenta: 20–45 s) la voce mostra l'anello nella colonna del glifo, con o
   senza glifo (`favOpening`): dopo `LOADING_AFTER` dal clic, come "caricamento…" di una cartella,
@@ -1944,7 +1972,10 @@ sul thread; con il server spento l'errore arriva dopo 2 s, sempre sul thread.
   temporaneo poi rinominato: un file non resta mai a metà. Il temporaneo ha il PID nel nome (due
   finestre che salvano insieme `profili.txt` non si contendono lo stesso), e la rinomina si
   riprova fino a `SAVE_TRIES` volte se un'altra finestra sta leggendo il file proprio allora
-  (`readDataLines` apre anche con `FILE_SHARE_DELETE`).
+  (`readDataLines` apre anche con `FILE_SHARE_DELETE`). Un file che scrivono anche le altre
+  finestre passa a `saveDataAsync` una funzione `merge`, che prepara il testo sul thread di
+  scrittura dal file riletto (`profili.txt`, `profilesMake`/`profilesDone`). `readDataLines` può
+  dire se ha letto tutto il file (`whole`): un pezzo non vale per chi lo riscrive.
 - **Le impostazioni** di `impostazioni.txt`, modificabili anche a mano: `dimensione`, `carattere`,
   `barra_laterale`, `barra_laterale_larghezza`, `barra_tempi`, `tema` (`sistema`, `scuro` o
   `chiaro`), `animazioni`, `preferiti_aperti`,

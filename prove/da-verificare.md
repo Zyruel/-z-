@@ -6,6 +6,22 @@ aperta, con tra parentesi la parte già provata. Le sezioni vanno dalla più nuo
 vecchia. Le idee per dopo sono in `docs/idee.md`, le piccole cose da sistemare in
 `docs/da-sistemare.md`; le versioni vecchie sono in `build\` (`z-f-0.N.exe`).
 
+## 000000000000000000000000000000000000000000000000000000000000000000000000000000. Correzioni prima della 1.0.0-beta.11 (z-f-dev, dicembre 2026)
+
+Compilato senza avvisi con MSVC (`build.bat dev`) il 2/12. Provato a schermo da Claude il 2/12
+(z-f-dev con `prove\dev.bat`, cartella di prova con file finti): il tooltip resta e si aggiorna se
+una ricarica lascia la stessa voce sotto il mouse, si chiude se ne porta un'altra; un profilo
+aggiunto a `profili.txt` da fuori con la casella del nome aperta resta dopo Invio; con il file
+bloccato da un altro processo la tendina tiene i profili, e un profilo salvato intanto resta in
+memoria e arriva nel file col salvataggio dopo lo sblocco, o da solo col tentativo a tempo
+(`PROFILE_RETRY`: sbloccato alle 01:18:09, scritto alle 01:18:12). Restano:
+
+- [ ] Preferito-file su una rete spenta, clic, poi "Ricollega…" riuscito prima che il primo clic
+      finisca l'attesa: il file si apre una volta sola, e quando il primo clic finisce non torna
+      il glifo rosso né un avviso d'errore (serve una condivisione vera che si spegne e si riaccende).
+- [ ] Due finestre di [z]f vere che salvano profili diversi una dopo l'altra, senza riaprire la
+      tendina: nel file ci sono tutti e due.
+
 ## 00000000000000000000000000000000000000000000000000000000000000000000000000000. Preferito-file con la rete caduta; avviso della copia nascosta: prompt 015 (z-f-dev, dicembre 2026)
 
 Compilato senza avvisi con MSVC (`build.bat dev`) l'1/12. Provato a schermo da Claude l'1/12 sera

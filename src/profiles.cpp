@@ -7,7 +7,9 @@
 // riga sconosciuta si salta; un blocco senza nome, senza schede o con un nome già visto non è un
 // profilo. Il file si legge all'avvio sul thread veloce della barra laterale (così la tendina si
 // apre in un frame) e di nuovo su un thread a ogni apertura della tendina: un'altra finestra, che è
-// un altro processo, può averlo cambiato. Si scrive intero, con saveDataAsync.
+// un altro processo, può averlo cambiato. Si scrive intero, con saveDataAsync, ma dal file riletto
+// sul thread di scrittura appena prima, con le sole modifiche di questa finestra (profilesMake):
+// riscrivere l'elenco in memoria cancellerebbe un profilo salvato intanto da un'altra finestra.
 //
 // Aprire un profilo (opzione profili_apertura): al posto delle schede della finestra, che entrano
 // in attesa e si leggono quando diventano attive (tabsReplace), o in una finestra nuova
@@ -18,7 +20,13 @@ struct Profiles {
     std::vector<Profile> v;
     bool loaded = false; // prima del file si salverebbe un elenco parziale
     uint32_t gen = 0;    // scritture: una rilettura partita prima di una scrittura si scarta
+    uint32_t reads = 0;  // riletture della tendina: vale l'ultima, anche se arriva prima di una vecchia
 } PF;
+
+// Una modifica di questa finestra in attesa di scrittura (profilesMake): salva (con le righe) o
+// elimina. Resta qui finché il file non la contiene (profilesDone)
+struct ProfOp { bool del; std::wstring name; std::vector<std::wstring> lines; uint32_t gen; HWND hwnd; };
+static std::vector<ProfOp> g_profOps; // con g_saveLock
 
 // L'anteprima che un profilo porta con sé: le stesse chiavi di impostazioni.txt (settingsText)
 static const wchar_t* const kProfPrevKeys[] = { L"anteprima", L"anteprima_posizione", L"anteprima_larghezza", L"anteprima_altezza" };
@@ -89,26 +97,41 @@ static void profilesLoaded(const std::vector<std::wstring>& lines) {
     A.dirty = true;
 }
 
-struct ProfRead { HWND hwnd; uint32_t gen; bool skip = false; std::vector<std::wstring> lines; }; // WM_APP_PROFILES
+// profili.txt, su un thread. Vero se letto o se non c'è (nessun profilo); falso se c'è e non si è
+// aperto (un'altra finestra lo sta sostituendo, un antivirus): righe vuote prese per "nessun
+// profilo" svuoterebbero l'elenco, e il salvataggio dopo riscriverebbe il file senza gli altri
+static bool profilesReadFile(std::vector<std::wstring>& lines) {
+    bool whole = true;
+    if (readDataLines(L"profili.txt", lines, &whole)) return whole; // letto solo in parte: non vale
+    DWORD e = GetLastError();
+    return e == ERROR_FILE_NOT_FOUND || e == ERROR_PATH_NOT_FOUND;
+}
+
+// WM_APP_PROFILES: una rilettura della tendina (read, PF.reads alla partenza), l'elenco appena
+// scritto da profilesDone (read 0), o retry: la scrittura non è riuscita, si riprova a tempo
+struct ProfRead { HWND hwnd; uint32_t gen; uint32_t read = 0; bool skip = false, retry = false; std::vector<std::wstring> lines; };
 
 static DWORD WINAPI profilesReadThread(void* p) {
     ProfRead* r = (ProfRead*)p;
-    // Con la scrittura bloccata: un salvataggio di questa finestra ancora in coda è più nuovo del
-    // file, e la memoria resta com'è
+    // Con la scrittura bloccata: un salvataggio di questa finestra ancora in coda (o non riuscito,
+    // con le sue modifiche in g_profOps) è più nuovo del file, e la memoria resta com'è. Così anche
+    // se il file non si legge
     EnterCriticalSection(&g_writeLock);
     EnterCriticalSection(&g_saveLock);
     for (const PendingWrite& w : g_pendingWrites) if (w.name == L"profili.txt") r->skip = true;
+    if (!g_profOps.empty()) r->skip = true;
     LeaveCriticalSection(&g_saveLock);
-    if (!r->skip) readDataLines(L"profili.txt", r->lines);
+    if (!r->skip && !profilesReadFile(r->lines)) r->skip = true;
     LeaveCriticalSection(&g_writeLock);
     if (!PostMessageW(r->hwnd, WM_APP_PROFILES, 0, (LPARAM)r)) delete r;
     return 0;
 }
 
-// Apertura della tendina: il file di nuovo, se un'altra finestra l'ha cambiato
+// Apertura della tendina: il file di nuovo, se un'altra finestra l'ha cambiato, o se all'avvio non
+// si è letto (PF.loaded falso)
 static void profilesRefresh() {
-    if (!PF.loaded) return; // la lettura dell'avvio non è ancora arrivata
-    ProfRead* r = new ProfRead{ A.hwnd, PF.gen };
+    if (!A.sideFastDone) return; // la lettura dell'avvio non è ancora arrivata: sarebbe più vecchia
+    ProfRead* r = new ProfRead{ A.hwnd, PF.gen, ++PF.reads };
     HANDLE h = CreateThread(nullptr, 0, profilesReadThread, r, 0, nullptr);
     if (h) CloseHandle(h);
     else delete r;
@@ -117,7 +140,15 @@ static void profilesRefresh() {
 static void profMenuRebuild();
 
 static void onProfilesRead(ProfRead* r) {
-    if (!r->skip && r->gen == PF.gen) {
+    if (r->retry) { // profili.txt non scritto: un altro tentativo fra poco (timer 22, profilesRetry)
+        if (!r->skip) SetTimer(A.hwnd, 22, ui::PROFILE_RETRY, nullptr);
+        else notice(L"Impossibile salvare i profili in profili.txt: restano in questa finestra, si riprova alla chiusura", false);
+        delete r;
+        return;
+    }
+    // Superata da una scrittura di questa finestra, o da una rilettura partita dopo (due aperture
+    // della tendina: quella vecchia, arrivata per ultima, rimetterebbe l'elenco di prima)
+    if (!r->skip && r->gen == PF.gen && (!r->read || r->read == PF.reads)) {
         std::vector<Profile> before = PF.v;
         profilesLoaded(r->lines);
         bool same = before.size() == PF.v.size();
@@ -127,14 +158,144 @@ static void onProfilesRead(ProfRead* r) {
     delete r;
 }
 
-static void profilesWrite() {
+static std::string profilesText(const std::vector<Profile>& v) {
     std::string d;
-    for (const Profile& p : PF.v) {
+    for (const Profile& p : v) {
         d += "profilo=" + toUtf8(p.name) + "\r\n";
         for (const std::wstring& l : p.lines) d += toUtf8(l) + "\r\n";
     }
-    PF.gen++;
-    saveDataAsync(L"profili.txt", std::move(d));
+    return d;
+}
+
+// --- scrittura (sul thread di scrittura, saveThread, con g_writeLock) --------------------------
+// Il file com'è adesso, con sopra le modifiche di questa finestra in attesa, così un profilo salvato
+// intanto da un'altra finestra resta. Tra la rilettura (profilesMake) e la rinomina (profilesDone)
+// un mutex con nome tiene fuori le altre finestre, che sono altri processi. Le modifiche si tolgono
+// da g_profOps solo a file scritto: se la scrittura non riesce (o il file non si rilegge) restano
+// per la prossima, al più tardi all'uscita (saveFlush), e intanto nessuna rilettura le cancella
+// dalla memoria (profilesReadThread). L'elenco scritto torna alla finestra, che così vede anche i
+// profili delle altre senza riaprire la tendina
+static HANDLE g_profMutex = nullptr;    // tenuto da profilesMake a profilesDone
+static int g_profRetries = 0;           // scritture non riuscite di fila: oltre PROFILE_RETRY_MAX si smette e si avvisa
+// La finestra si chiude (WM_DESTROY, WM_ENDSESSION, prima di saveFlush): niente più messaggi alla
+// finestra, che li riceverebbe distrutta. Scritto dal thread UI, letto dai thread di scrittura
+static volatile LONG g_profClosing = 0;
+static ProfRead* g_profWritten = nullptr; // l'elenco del testo preparato, per la finestra a file scritto
+static uint32_t g_profWrittenGen = 0;   // le modifiche comprese nel testo: gen fino a questa
+static void profilesRequeue();
+
+static void profilesUnlock() {
+    if (!g_profMutex) return;
+    ReleaseMutex(g_profMutex);
+    CloseHandle(g_profMutex);
+    g_profMutex = nullptr;
+}
+
+static std::string profilesMake(bool& write) {
+    double t0 = nowMs();
+    std::vector<ProfOp> ops;
+    EnterCriticalSection(&g_saveLock);
+    ops = g_profOps;
+    LeaveCriticalSection(&g_saveLock);
+    if (ops.empty()) { write = false; return std::string(); } // le ha già scritte una scrittura partita prima
+    g_profMutex = CreateMutexW(nullptr, FALSE, L"Local\\" ZF_ID L"-profili");
+    // Un'altra finestra ferma col mutex oltre l'attesa (non dovrebbe: è una lettura e una rinomina)
+    // non blocca il salvataggio: si scrive lo stesso, come senza mutex
+    if (g_profMutex && WaitForSingleObject(g_profMutex, ui::PROFILE_LOCK_WAIT) == WAIT_TIMEOUT) {
+        CloseHandle(g_profMutex);
+        g_profMutex = nullptr;
+    }
+    // Un file che non si apre adesso (un'altra finestra lo sta sostituendo, un antivirus) si
+    // riprova; se non si apre mai, niente scrittura: scriverci l'elenco di questa finestra
+    // cancellerebbe i profili salvati dalle altre
+    std::vector<std::wstring> lines;
+    bool read = false;
+    for (int t = 0; t < ui::SAVE_TRIES && !(read = profilesReadFile(lines)); t++) {
+        lines.clear();
+        if (t + 1 < ui::SAVE_TRIES) Sleep(ui::SAVE_RETRY);
+    }
+    if (!read) {
+        profilesUnlock();
+        profilesRequeue();
+        write = false;
+        return std::string();
+    }
+    std::vector<Profile> v = profilesParse(lines);
+    for (ProfOp& op : ops) {
+        auto it = std::find_if(v.begin(), v.end(), [&](const Profile& p) { return profSame(p.name, op.name); });
+        if (op.del) { if (it != v.end()) v.erase(it); }
+        else if (it != v.end()) it->lines = std::move(op.lines);
+        else v.push_back(Profile{ op.name, std::move(op.lines) });
+    }
+    g_profWrittenGen = ops.back().gen;
+    g_profWritten = new ProfRead{ ops.back().hwnd, ops.back().gen };
+    for (const Profile& p : v) {
+        g_profWritten->lines.push_back(L"profilo=" + p.name);
+        g_profWritten->lines.insert(g_profWritten->lines.end(), p.lines.begin(), p.lines.end());
+    }
+    InterlockedExchange64(&A.profMergeUs, (LONG64)((nowMs() - t0) * 1000)); // F12: attese comprese
+    return profilesText(v);
+}
+
+static void profilesDone(bool ok) {
+    if (ok) {
+        g_profRetries = 0;
+        EnterCriticalSection(&g_saveLock);
+        g_profOps.erase(std::remove_if(g_profOps.begin(), g_profOps.end(),
+                                       [](const ProfOp& op) { return op.gen <= g_profWrittenGen; }), g_profOps.end());
+        LeaveCriticalSection(&g_saveLock);
+        if (InterlockedCompareExchange(&g_profClosing, 0, 0) ||
+            !PostMessageW(g_profWritten->hwnd, WM_APP_PROFILES, 0, (LPARAM)g_profWritten)) delete g_profWritten;
+    } else {
+        delete g_profWritten;
+        profilesRequeue();
+    }
+    g_profWritten = nullptr;
+    profilesUnlock();
+}
+
+static const MergeWrite kProfWrite = { profilesMake, profilesDone };
+
+// Non scritto: profili.txt torna in coda senza un thread nuovo (siamo nel thread di scrittura), e la
+// finestra arma un nuovo tentativo fra PROFILE_RETRY (profilesRetry). Lo scrive anche un salvataggio
+// che arriva prima, o saveFlush all'uscita. Dopo PROFILE_RETRY_MAX tentativi di fila (disco pieno,
+// cartella non scrivibile) niente più timer, che girerebbe per sempre: la finestra lo dice una
+// volta, e resta il tentativo di un altro salvataggio o della chiusura. In coda resta anche durante
+// la chiusura: un tentativo già partito che fallisce lì lo lascia al saveFlush che segue
+static void profilesRequeue() {
+    HWND hwnd = nullptr;
+    EnterCriticalSection(&g_saveLock);
+    bool found = false;
+    for (const PendingWrite& w : g_pendingWrites) if (w.name == L"profili.txt") found = true;
+    if (!found) g_pendingWrites.push_back(PendingWrite{ L"profili.txt", std::string(), &kProfWrite });
+    if (!g_profOps.empty()) hwnd = g_profOps.back().hwnd;
+    LeaveCriticalSection(&g_saveLock);
+    if (!hwnd || InterlockedCompareExchange(&g_profClosing, 0, 0)) return;
+    int n = ++g_profRetries;
+    if (n > ui::PROFILE_RETRY_MAX + 1) return; // già detto: niente timer, niente altri avvisi
+    ProfRead* r = new ProfRead{ hwnd, 0 };
+    r->retry = true;
+    r->skip = n > ui::PROFILE_RETRY_MAX; // skip: troppi tentativi, l'avviso invece del timer
+    if (!PostMessageW(hwnd, WM_APP_PROFILES, 0, (LPARAM)r)) delete r;
+}
+
+// Timer 22: profili.txt ancora da scrivere
+static void profilesRetry() {
+    EnterCriticalSection(&g_saveLock);
+    bool pending = !g_profOps.empty();
+    LeaveCriticalSection(&g_saveLock);
+    if (pending) saveDataAsync(L"profili.txt", std::string(), &kProfWrite);
+}
+
+// Una modifica da scrivere. L'elenco in memoria è già quello nuovo (tendina, pulsante); il file lo
+// prepara profilesMake
+static void profilesWrite(ProfOp op) {
+    op.gen = ++PF.gen;
+    op.hwnd = A.hwnd;
+    EnterCriticalSection(&g_saveLock);
+    g_profOps.push_back(std::move(op));
+    LeaveCriticalSection(&g_saveLock);
+    saveDataAsync(L"profili.txt", std::string(), &kProfWrite);
 }
 
 static int profIndex(const std::wstring& name) {
@@ -159,14 +320,19 @@ static std::vector<std::wstring> profileCapture() {
 // Salva le schede e l'anteprima di adesso come profilo name: nuovo, o aggiornato se il nome c'è già
 static void profileSave(const std::wstring& raw) {
     std::wstring name = profName(raw);
-    if (name.empty() || !PF.loaded) return;
+    if (name.empty()) return;
+    if (!PF.loaded) { // l'elenco non si è letto: salvando si perderebbero gli altri profili
+        notice(L"Impossibile salvare il profilo " + name + L": profili.txt non si legge, riprova", false);
+        return;
+    }
     int i = profIndex(name);
-    if (i >= 0) PF.v[i].lines = profileCapture();
-    else PF.v.push_back(Profile{ name, profileCapture() });
+    std::vector<std::wstring> lines = profileCapture();
+    if (i >= 0) PF.v[i].lines = lines;
+    else PF.v.push_back(Profile{ name, lines });
     A.profile = i >= 0 ? PF.v[i].name : name;
     titleHoldRelease(); // un nome nuovo si vede intero, e la barra si ridispone una volta sola
     layout(); // il nome sul pulsante della barra del titolo
-    profilesWrite();
+    profilesWrite(ProfOp{ false, A.profile, std::move(lines), 0, nullptr });
     notice(L"Profilo " + A.profile + (i >= 0 ? L" aggiornato" : L" salvato"), true);
 }
 
@@ -175,7 +341,7 @@ static void profileDelete(int i) {
     std::wstring name = PF.v[i].name;
     PF.v.erase(PF.v.begin() + i);
     if (profSame(A.profile, name)) { A.profile.clear(); layout(); }
-    profilesWrite();
+    profilesWrite(ProfOp{ true, name, {}, 0, nullptr });
     notice(L"Profilo " + name + L" eliminato", true);
 }
 

@@ -221,7 +221,10 @@ constexpr float MARQUEE_SCROLL_MAX = 6;
 // Lavoro in background
 constexpr int WATCH_BATCH = 50;    // notifiche della cartella aperta raggruppate: al massimo una ricarica ogni tanto
 constexpr int SIDE_RELOAD = 5000;  // tornando a [z]f, unità e preferiti si rileggono se più vecchi di così
-constexpr int SAVE_RETRY = 20, SAVE_TRIES = 5; // file di [z]f: un'altra finestra lo sta leggendo, la rinomina si riprova (ms, volte)
+constexpr int SAVE_RETRY = 20, SAVE_TRIES = 5; // file di [z]f: un'altra finestra lo sta leggendo, la rinomina si riprova (ms, volte); anche la lettura di profili.txt che non si apre
+constexpr int PROFILE_LOCK_WAIT = 1000; // profili.txt: attesa massima del mutex delle altre finestre (rilettura e rinomina), poi si scrive lo stesso
+constexpr int PROFILE_RETRY = 5000;     // profili.txt non scritto (non si apre, antivirus): il tentativo dopo…
+constexpr int PROFILE_RETRY_MAX = 12;   // …e quanti di fila (un minuto), poi un avviso e il tentativo all'uscita
 constexpr int ZIP_TEMP_KEEP = 3 * 24 * 3600 * 1000; // file estratti da uno zip (%TEMP%\z-f): tolti all'estrazione dopo questo tempo
 // Copia nella stessa cartella ("nome (2)", fileops.cpp): da tante copie in su si leggono i nomi della
 // cartella una volta (5.000 nomi in locale: 5,1 ms invece di 153); sotto, due richieste per copia

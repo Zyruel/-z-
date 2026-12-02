@@ -343,6 +343,7 @@ struct App {
     // F12: ultimo preferito-file aperto, sul thread dal clic all'esito (attributi e shell), e il codice
     double favOpenMs = -1;
     DWORD favOpenErr = 0;
+    volatile LONG64 profMergeUs = 0;  // F12: ultima rilettura e unione di profili.txt, in µs (scritto dal thread di scrittura)
     bool favsReady = false;          // preferiti letti dal file (o creati al primo avvio)
     bool sideFastDone = false;        // prima lettura veloce (file e lettere delle unità) arrivata
     bool sideStarted = false;         // il thread della barra parte solo dopo il primo frame
@@ -608,6 +609,7 @@ static bool shellMenuBusy();                      // shell.cpp: un menu completo
 static void gpuLost(HRESULT why);                 // hybrid.cpp: Present dice che il device non c'è più
 static void undoLoaded(const std::vector<std::wstring>& lines); // fileops.cpp: annulla.txt letto all'avvio
 static void profilesLoaded(const std::vector<std::wstring>& lines); // profiles.cpp: profili.txt letto
+static bool profilesReadFile(std::vector<std::wstring>& lines);   // profiles.cpp: su un thread; false se non si legge
 static bool profileFind(const std::vector<std::wstring>& lines, const std::wstring& name, // profiles.cpp: un
                         std::vector<std::wstring>& tabs, std::vector<std::wstring>& prev); // profilo, su un thread
 // profiles.cpp, la tendina dei profili: apertura, clic su una voce, mouse, tasti, caratteri, disegno

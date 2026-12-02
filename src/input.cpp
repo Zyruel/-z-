@@ -562,6 +562,7 @@ static LRESULT CALLBACK wndProcImpl(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         if (wp == 2) KillTimer(hwnd, 2);
         if (wp == 9) KillTimer(hwnd, 9); // "Vai a": cartella lenta da leggere, si mostra "caricamento…"
         if (wp == 21) KillTimer(hwnd, 21); // preferito-file che non si è ancora aperto: l'anello (favOpening)
+        if (wp == 22) { KillTimer(hwnd, 22); profilesRetry(); return 0; } // profili.txt non ancora scritto
         if (wp == 3) { KillTimer(hwnd, 3); A.changePending = false; requestRefresh(); }
         if (wp == 4) { KillTimer(hwnd, 4); onGpuReady(); }
         if (wp == 13) { KillTimer(hwnd, 13); gpuRecoverStart(); return 0; } // GPU persa: nuovo tentativo
@@ -1027,9 +1028,10 @@ static LRESULT CALLBACK wndProcImpl(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     case WM_ENDSESSION:
         // Windows si spegne o l'utente esce: dopo questo messaggio il processo può finire senza
         // WM_DESTROY. Le schede e i salvataggi in coda si scrivono adesso: nessuno sta aspettando
-        if (wp) { tabsSaveOnExit(); saveFlush(); logFlush(); }
+        if (wp) { InterlockedExchange(&g_profClosing, 1); tabsSaveOnExit(); saveFlush(); logFlush(); }
         return 0;
     case WM_DESTROY:
+        InterlockedExchange(&g_profClosing, 1); // profili.txt: niente più messaggi a questa finestra
         tabsSaveOnExit(); // schede.txt, riavvio-<pid>.txt: li scrive saveFlush (la principale qui sotto, le altre a fine processo)
         // I dati messi negli appunti vivono in questo processo: prima di uscire vanno consegnati
         // a Windows, altrimenti un "Incolla" successivo riceve solo l'elenco dei file e perde
