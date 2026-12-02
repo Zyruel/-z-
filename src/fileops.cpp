@@ -977,8 +977,10 @@ static void closeIfIdle() {
 // avvisa la voce arriva con F5
 static bool listSelectNow() {
     // Si sta aprendo una cartella: A.cur è la lettura che sta per andarsene. La voce resta in attesa
-    // (una rilettura qui non partirebbe); se arriva la stessa cartella la applica onListing (keepAfter)
-    if (A.loading) return false;
+    // (una rilettura qui non partirebbe); se arriva la stessa cartella la applica onListing (keepAfter),
+    // se non si apre la porta la rilettura di quella in cui si resta (refreshAgain, anche in rete o
+    // senza osservatore, dove la notifica non arriva)
+    if (A.loading) { A.refreshAgain = true; return false; }
     if (selectAfterApply(A.selectAfterRefresh, A.renameAfterRefresh, A.selectAfterNote, A.selectAfterQuiet))
         A.dirty = true;
     return !A.watching || slowPath(A.cur->path);

@@ -28,13 +28,6 @@ quel codice, o tutti insieme in un momento tranquillo. Quando una voce è fatta 
   la copia solo per le voci lente), oppure ARCHITETTURA dice che vale solo per i file. La prova
   controlla il comportamento di oggi: va cambiata con la scelta.
 
-- [ ] **"Ricollega" mentre la cartella si sta ancora aprendo** (`tabs.cpp`, `hereNow`/`stillAt`;
-  `sidebar.cpp`, `onNetDone`; dal controllo prima della 1.0.0-beta.10, probabile, non provato).
-  `stillAt` vuole `!A.loading`: clic su un preferito di rete spento, la lettura resta appesa
-  20–45 s, intanto "Ricollega…" riesce; arriva solo "Unità G: ricollegata" e la cartella non si
-  apre, anche se non si è andati altrove. Proposta: `hereNow` ricorda la cartella che si sta
-  aprendo, non solo `A.cur->path`; oppure si accetta e si scrive in ARCHITETTURA.
-
 - [ ] **Percorso di rete scritto in "Vai a": si apre una cartella vuota invece della cartella giusta**
   (visto da Zyruel al lavoro il 30/11 su un Windows Server, non riprodotto). Scrivendo
   `\\server\condivisione\sub` e Invio si apriva "sub" vuota; con `\\server\condivisione\` e Invio
@@ -102,18 +95,19 @@ quel codice, o tutti insieme in un momento tranquillo. Quando una voce è fatta 
   delle righe si perde. Proposta: con `A.prevBottom` il pannello copre anche l'anteprima, fino
   alle sue barre.
 
-- [ ] **Clic sulla destinazione di un collegamento perso se la cartella si rilegge durante il clic**
-  (`input.cpp`, `A.linkPressFor`; dal ricontrollo dei gruppi C e D, 2/12, c'era già prima,
-  probabile): una rilettura tra pressione e rilascio (Download che riceve file) dà un Listing nuovo,
-  e il clic non apre la cartella. Proposta: in `listReload` portare `A.linkPressFor` all'id nuovo
-  e rifare `A.linkPress` per nome (`remapByName`, come `mqReload`).
+- [ ] **Cartella aperta rinominata da fuori mentre se ne apre un'altra** (`watch.cpp`,
+  `onDirMoved`; dal controllo del 2/12, c'era già prima, probabile, non provato): durante
+  `A.loading` l'osservatore è ancora sulla cartella aperta, e la sua rinomina chiama
+  `navigate(n, …, true)`, che cambia `A.gen`: la lettura in corso si scarta e `A.loading` non torna
+  più falso ("caricamento…" senza fine). Proposta: con `A.loading` non toccare `A.gen`, segnare il
+  percorso nuovo e `A.refreshAgain`.
 
-- [ ] **Voce attesa che resta dopo una navigazione fallita** (`app.cpp`, `onListing` ramo
-  d'errore, e `fileops.cpp`, `listSelectNow`; dal ricontrollo dei gruppi C e D, 2/12, c'era già
-  prima, dubbio): Nuova cartella in X e subito il clic su un preferito di rete che non risponde: si
-  resta in X con la voce in attesa, la notifica arrivata durante il caricamento è stata scartata, e
-  un cambiamento qualsiasi in X molto più tardi apre la rinomina. Proposta: nel ramo d'errore di
-  `onListing`, se la cartella di prima ha una voce attesa, `requestRefresh()`.
+- [ ] **Destinazione di un collegamento nell'anteprima di una cartella** (`input.cpp`,
+  `WM_LBUTTONDOWN`/`WM_LBUTTONUP`, e `listHoverAt`; letto nel codice il 2/12, dubbio, non provato):
+  la pressione calcola `A.linkPress` nel `PaneScope` dell'anteprima, il rilascio confronta
+  `A.linkPressFor` con la lista principale, e `listHoverAt` accende il fondo della destinazione
+  solo nella principale. Se l'anteprima in Dettagli mostra la colonna Destinazione, lì il clic non
+  apre niente. Da guardare a schermo prima di decidere se serve.
 
 - [ ] **F5 non riconta le sottocartelle cambiate** (`dirsize.cpp`, `dirSizeForget` dalla ricarica
   in `app.cpp`; visto l'1/12, minore): la ricarica dimentica il totale della cartella aperta e di
@@ -128,13 +122,6 @@ quel codice, o tutti insieme in un momento tranquillo. Quando una voce è fatta 
   muove", ma a finestra larga cede Nome (prende quello che avanza) e Destinazione resta com'è;
   Destinazione cede solo quando Nome è al minimo. Da decidere con Zyruel quale dei due vuole, poi
   correggere il codice o la prova.
-
-- [ ] **Nodo XML chiuso con un tag lungo nell'anteprima stretta** (`preview.cpp`, `pvClosedRow`;
-  visto a schermo l'1/12 sera, minore): se il tag che chiude è più largo del pannello
-  (`</ElementoConUnNomeMoltoLungoPerLaProvaDelTaglio>` in un'anteprima di ~37 caratteri) esce dal
-  bordo, e il tag che apre diventa solo "…>" anche quando resterebbe posto per l'inizio
-  (`<Elem…>`). "… N voci" si vede e si clicca. Proposta: tagliare con "…" anche il tag che chiude
-  quando da solo non ci sta.
 
 - [ ] **Tooltip delle voci sotto il pannello F12** (`tooltip.cpp`, `tipTarget`; visto a schermo
   l'1/12 sera, dubbio): col pannello F12 aperto, il mouse sopra il pannello mostra il tooltip

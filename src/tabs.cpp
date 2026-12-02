@@ -28,13 +28,20 @@ static void tabSwap(TabState& t) {
 
 // Dove si è ora: la scheda attiva (TabState::id) e la sua cartella, da ricordare alla partenza di un
 // lavoro il cui esito apre una cartella. La apre solo se si è ancora lì (stillAt): l'esito di un
-// lavoro non porta via da dove si è andati nel frattempo (DESIGN §7, "Avvisi")
-static void hereNow(uint32_t& tab, std::wstring& path) {
+// lavoro non porta via da dove si è andati nel frattempo (DESIGN §7, "Avvisi").
+// Durante un caricamento (loading: A.loadPath alla partenza) si è ancora lì finché quel caricamento
+// è in corso, e anche se fallisce e si resta nella cartella di prima (path); non se riesce: si è
+// andati là. Un clic su un preferito di rete spento resta appeso 20–45 s, e "Ricollega…" intanto
+// riuscito apriva solo l'avviso, anche senza essere andati altrove
+static void hereNow(uint32_t& tab, std::wstring& path, std::wstring& loading) {
     tab = A.tabs[(size_t)A.tab].id;
     path = A.cur ? A.cur->path : L"\x1"; // prima della prima cartella: in nessun posto
+    loading = A.loading ? A.loadPath : L"";
 }
-static bool stillAt(uint32_t tab, const std::wstring& path) {
-    return A.tabs[(size_t)A.tab].id == tab && A.cur && !A.loading && A.cur->path == path;
+static bool stillAt(uint32_t tab, const std::wstring& path, const std::wstring& loading) {
+    if (A.tabs[(size_t)A.tab].id != tab) return false;
+    if (A.loading) return !loading.empty() && A.loadPath == loading;
+    return A.cur && A.cur->path == path;
 }
 
 // Nome breve di una cartella: "Documenti", "C:\", "Questo PC"
@@ -100,8 +107,15 @@ static void tabActivate(int i) {
         std::wstring p, sel;
         p.swap(shell.pendingPath);
         sel.swap(shell.pendingSelect);
-        stopWatch(); // la cartella della scheda precedente non riguarda questa
+        // La cartella della scheda precedente non riguarda questa. Si osserva quella in cui si è,
+        // come durante ogni caricamento: se la nuova non si apre ci si resta, e senza osservatore i
+        // cambiamenti dopo non arriverebbero più (solo onListing riuscito lo riavvia)
+        if (A.cur) startWatch(A.cur->path);
+        else stopWatch();
         navigate(p, shell.pendingHistory, sel);
+        // Se la cartella non si apre si resta in quella di prima, non osservata mentre la scheda
+        // non era attiva: va riletta (onListing, ramo d'errore)
+        if (A.cur) A.refreshAgain = true;
         shell.pendingHistory = 0;
     } else if (A.cur) {
         if (redo) resort(); // subito: la ricarica qui sotto arriva dopo il primo frame

@@ -747,14 +747,19 @@ static void navigate(const std::wstring& path, int history, const std::wstring& 
         return;
     }
     ListRequest* r = new ListRequest{ A.hwnd, ++A.gen, path, A.sortCol, A.sortDesc, refresh };
-    A.refreshAgain = false; // la lettura che parte ora vede già tutti i cambiamenti arrivati finora
     if (refresh) {
+        A.refreshAgain = false; // la lettura che parte ora vede già tutti i cambiamenti arrivati finora
         A.refreshInFlight = true;
         HANDLE h = CreateThread(nullptr, 0, listThread, r, 0, nullptr);
         if (h) CloseHandle(h); else { delete r; A.refreshInFlight = false; }
         return;
     }
-    A.refreshInFlight = false; // la generazione nuova scarta la ricarica in corso
+    // La generazione nuova scarta la ricarica in corso, e durante il caricamento requestRefresh non
+    // rilegge: se la cartella nuova non si apre si resta in questa, che va riletta (refreshAgain,
+    // onListing ramo d'errore). Prima un cambiamento arrivato intanto si perdeva, e con lui la voce
+    // attesa di una Nuova cartella, che restava per una rilettura molto più tardi
+    if (A.refreshInFlight) A.refreshAgain = true;
+    A.refreshInFlight = false;
     A.loading = true;
     A.loadStart = nowMs();
     A.loadPath = path;
@@ -894,19 +899,24 @@ static void listReload(Listing* l, std::wstring& selectAfter, bool& renameAfter,
     // rinomina è la sua: il cursore può essersi spostato durante la rinomina
     int curEntry = old && A.sel >= 0 && A.sel < (int)A.view.size() ? (int)A.view[A.sel] : -1;
     int renameEntry = old && A.renaming ? A.renameEntry : -1;
+    // La destinazione di un collegamento premuta e non ancora rilasciata (Download che riceve file):
+    // senza ritrovarla il rilascio vedrebbe un'altra lista e il clic non aprirebbe la cartella
+    bool linkHere = old && A.linkPress >= 0 && A.linkPressFor == old->id;
+    int linkEntry = linkHere && A.linkPress < (int)A.view.size() ? (int)A.view[A.linkPress] : -1;
     A.cur = l;
     A.order.swap(l->order);
     std::vector<uint32_t>().swap(l->order);
     applyFilter();
     bool hadSel = false;
     if (old) {
-        hadSel = remapByName(old, l, A.selFlags, { &A.anchor, &renameEntry, &curEntry });
+        hadSel = remapByName(old, l, A.selFlags, { &A.anchor, &renameEntry, &curEntry, &linkEntry });
         mqReload(old, l); // un rettangolo in corso: la sua selezione di prima del clic e il punto di partenza
     } else {
         selReset();
     }
     delete old;
 
+    if (linkHere) { A.linkPressFor = l->id; A.linkPress = viewIndexOf(linkEntry); }
     selKeepVisible();
     A.sel = viewIndexOf(curEntry);
     if (A.sel < 0) A.sel = std::max(0, std::min(oldSel, (int)A.view.size() - 1)); // eliminata: resta lì
@@ -1016,8 +1026,18 @@ static void onListing(Listing* l) {
             l->err == ERROR_INVALID_NAME)
             recentForget(l->path); // sparita: "Vai a" non la propone più (un'unità non pronta invece resta)
         bool first = !A.cur;
+        // Non apriva proprio questa e la rete non risponde: rileggerla fallirebbe allo stesso modo,
+        // con un secondo avviso. Gli altri errori sì: una cartella sparita porta a quella sopra (folderGone)
+        bool same = A.cur && netBlocked(l->err) && _wcsicmp(A.cur->path.c_str(), l->path.c_str()) == 0;
         delete l;
         A.dirty = true;
+        // Si resta nella cartella di prima: i cambiamenti arrivati durante il caricamento (navigate)
+        // (F12 misura la rilettura da qui, non dalla notifica di 20–45 s fa)
+        if (A.cur && A.refreshAgain) {
+            A.refreshAgain = false;
+            A.changeAt = 0;
+            if (!same) requestRefresh();
+        }
         static bool fellBack = false;
         if (first && !fellBack) { // il percorso iniziale non esiste: ripiego (una volta) sulla cartella utente
             fellBack = true;
@@ -1035,6 +1055,7 @@ static void onListing(Listing* l) {
     bool keepAfter = A.cur && !A.selectAfterRefresh.empty() && A.pendingSelect.empty() &&
                      _wcsicmp(A.cur->path.c_str(), l->path.c_str()) == 0;
     if (!keepAfter) selectAfterForget();
+    A.refreshAgain = false; // i cambiamenti della cartella di prima: questa lettura è fresca
     if (A.cur) {
         if (A.pendingHistory == 1) { A.back.push_back(A.cur->path); A.fwd.clear(); }
         else if (A.pendingHistory == 2) { A.fwd.push_back(A.cur->path); }

@@ -919,6 +919,7 @@ struct ZipJob {
     uint32_t firstAttr = 0;             // attributi della prima (immagine trascinata)
     uint32_t tab = 0;                   // scheda (TabState::id) e cartella da cui è partita (uno zip
     std::wstring from;                  // nello zip si apre solo se l'utente è ancora lì)
+    std::wstring fromLoading;           // la cartella che si stava aprendo alla partenza (hereNow)
     // risultato
     std::vector<std::wstring> out;      // percorsi estratti (le voci riuscite, nello stesso ordine)
     DWORD openErr = 0;                  // l'archivio non si legge

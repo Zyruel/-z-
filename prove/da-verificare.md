@@ -6,6 +6,30 @@ aperta, con tra parentesi la parte già provata. Le sezioni vanno dalla più nuo
 vecchia, senza numero: `## Titolo (z-f-dev, mese anno)`, e un rimando le cita per titolo. Le idee per dopo sono in `docs/idee.md`, le piccole cose da sistemare in
 `docs/da-sistemare.md`; le versioni vecchie sono in `build\` (`z-f-0.N.exe`).
 
+## Cartella che non si apre, "Ricollega…" durante l'apertura, tag XML lunghi (z-f-dev, dicembre 2026)
+
+Compilato senza avvisi con MSVC il 2/12. Non provato (Zyruel lontano dal PC, niente schermo):
+
+- [ ] Nuova cartella in una cartella di prova, subito clic su un preferito di rete che non
+      risponde (`prove/rete-prova.sh crea`, l'indirizzo che non risponde): all'errore si resta
+      nella cartella di prova e la rinomina della cartella nuova si apre subito; F12, una ricarica
+      in più. Creare un file da Bash nella cartella di prova durante l'attesa: si vede all'errore.
+- [ ] Clic su un preferito di rete che resta appeso, poi "Ricollega…" sulla sua unità o sul suo
+      percorso di rete che riesce prima della fine: la cartella si apre (non solo "ricollegata").
+      Se intanto il caricamento è fallito e si è rimasti nella cartella di prima: si apre lo
+      stesso. Se è riuscito, o si è cliccata un'altra cartella: solo l'avviso, come prima (e la
+      cartella non entra due volte in Indietro).
+- [ ] Clic su un preferito di rete spento, cambio di scheda e ritorno: all'errore la cartella in
+      cui si resta mostra i file cambiati intanto. Nuova cartella su una condivisione, subito clic
+      sul preferito spento: all'errore la rinomina si apre.
+- [ ] Destinazione di un collegamento in Dettagli: tasto premuto sulla destinazione, da Bash un
+      file nuovo nella cartella, rilascio: si apre la cartella della destinazione.
+- [ ] Anteprima stretta (~37 caratteri) di un XML con
+      `<ElementoConUnNomeMoltoLungoPerLaProvaDelTaglio>` chiuso: i due tag tagliati con "…",
+      "… N voci" dentro e cliccabile; selezione col mouse sopra i due "…" e Ctrl+C: copia anche il
+      testo nascosto; doppio clic sul tag tagliato; a 175% e a 100%. Allargando l'anteprima i
+      tagli si riducono fino a sparire. JSON: come prima.
+
 ## Rettangolo e cartella cambiata, una lettura sola dopo le operazioni (z-f-dev, dicembre 2026)
 
 Compilato senza avvisi con MSVC il 2/12. Non provato (sessione senza schermo):

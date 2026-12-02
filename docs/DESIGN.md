@@ -672,7 +672,9 @@ doppione.
       testo dalla parentesi che chiude alla fine della sua riga: `"scripts": { … 4 voci },`. Se la
       riga non ci sta nel pannello, il testo prima della parentesi che apre si taglia con "…"
       (`"scrip…{ … 4 voci },`): "{ … N voci }" e la parentesi che chiude (nell'XML il tag che
-      chiude) restano sempre dentro, e si cliccano.
+      chiude) restano sempre dentro, e si cliccano. Un tag che chiude più largo del pannello si
+      taglia anch'esso con "…" (solo nell'XML) e divide lo spazio con quello che apre (`<Elemen…> … 2 voci
+      </Elemen…`): metà ciascuno, o il più corto intero.
       Nell'XML il testo fino al `>` del tag che apre (fino alla fine della sua prima riga, se il
       tag va a capo) e dal tag che chiude: `<PropertyGroup> … 2 voci </PropertyGroup>`; le voci
       sono gli elementi figli e i pezzi di testo non vuoti (i commenti no, come nel JSONC), così un
@@ -1016,7 +1018,8 @@ doppione.
   - **l'esito di un lavoro non porta via da dove si è andati nel frattempo:** un lavoro il cui esito
     apre una cartella (uno zip dentro uno zip estratto, una voce di rete ricollegata) la apre solo se
     si è ancora nella scheda e nella cartella da cui lo si è chiesto (`hereNow`, `stillAt`);
-    altrimenti si resta dove si è. Allo stesso modo la **copia nella stessa cartella** ("nome (2)",
+    altrimenti si resta dove si è. Chiesto mentre un'altra cartella si stava aprendo, si è ancora lì
+    finché quella si sta aprendo, o se non si apre; non se si è aperta. Allo stesso modo la **copia nella stessa cartella** ("nome (2)",
     un nome che l'utente non ha scelto) porta il cursore sulla copia solo se intanto lì non si è
     cambiato cursore o selezione (`selMark`); se la copia c'è ma un filtro o un gruppo chiuso la
     nasconde, un avviso col suo nome e il motivo ("Copia creata: note (6).txt, nascosta dal

@@ -549,7 +549,8 @@ struct FavOpen {
     bool dir = false;          // intanto è diventato una cartella: si apre come tale
     uint32_t tab = 0;          // scheda e cartella al clic (hereNow): la cartella si apre solo se si è
     std::wstring from;         // ancora lì
-    double t0 = 0, ms = 0;     // F12: dal clic all'esito, sul thread (attesa della rete e della shell)
+    std::wstring fromLoading;  // la cartella che si stava aprendo al clic (hereNow)
+    double t0 = 0, ms = 0;    // F12: dal clic all'esito, sul thread (attesa della rete e della shell)
 };
 // Aperture in corso, una per file: un altro clic sullo stesso file mentre aspetta non lo riapre una
 // seconda volta. L'anello compare dopo LOADING_AFTER dal clic (spin: da quando si vede), come
@@ -623,8 +624,8 @@ static void favOpenStart(const std::wstring& path, bool again = false, const Fav
         if (samePath(f.path, path) && favPendingLive(f) && !again) return; // già in corso: un'apertura sola
     FavOpen* o = new FavOpen{ A.hwnd, path, ++g_favOpenGen };
     o->t0 = prev ? prev->t0 : nowMs();
-    if (prev) { o->tab = prev->tab; o->from = prev->from; }
-    else hereNow(o->tab, o->from);
+    if (prev) { o->tab = prev->tab; o->from = prev->from; o->fromLoading = prev->fromLoading; }
+    else hereNow(o->tab, o->from, o->fromLoading);
     // Prima di CreateThread: il thread può finire e liberare o prima che si torni qui
     uint64_t gen = o->gen;
     std::shared_ptr<LONG> stale = o->stale;
@@ -689,7 +690,7 @@ static void onFavOpen(FavOpen* o) {
             // Se intanto si è andati altrove si resta lì (DESIGN §7, "Avvisi"), ma la correzione si
             // dice: il clic non ha aperto niente. Non se intanto il preferito è stato tolto: non
             // c'è più niente da cliccare
-            if (stillAt(o->tab, o->from)) navigate(o->path, 1, L"");
+            if (stillAt(o->tab, o->from, o->fromLoading)) navigate(o->path, 1, L"");
             else if (i >= 0) notice(L"Il preferito " + A.favs[i].label + L" ora è una cartella: si apre con un altro clic", true);
         }
     }
@@ -1150,6 +1151,7 @@ struct NetJob {
     bool prompt = false;       // ricollega: Windows chiede comunque nome utente e password (erano stati rifiutati)
     uint32_t tab = 0;          // ricollega: scheda e cartella al clic (hereNow): la voce si apre solo
     std::wstring from;         // se si è ancora lì
+    std::wstring fromLoading;  // la cartella che si stava aprendo al clic (hereNow)
 };
 static bool g_netBusy = false; // connetti, disconnetti o ricollega in corso (la procedura dei percorsi di rete no)
 // La condivisione che si sta ricollegando: le sue voci hanno l'anello fino a g_netReconnectEnd
@@ -1302,7 +1304,7 @@ static void sideReconnect(const SideItem& it) {
     j->remote = remote;
     j->open = it.path;
     j->openFile = favPlain(it);
-    hereNow(j->tab, j->from);
+    hereNow(j->tab, j->from, j->fromLoading);
     DWORD e = sideOff(it);
     j->prompt = e == ERROR_LOGON_FAILURE || e == ERROR_ACCESS_DENIED;
     bool openFile = j->openFile; // j è del thread da qui in poi
@@ -1360,7 +1362,7 @@ static void onNetDone(NetJob* j) {
                 // Ricollega: in corso apre lei (segnata qui sopra), finita l'ha già aperto; una
                 // seconda aprirebbe il file due volte
                 if (!favOpenLive(j->open) && !openedByClick) favOpenStart(j->open, true);
-            } else if (stillAt(j->tab, j->from)) navigate(j->open, 1, L"");
+            } else if (stillAt(j->tab, j->from, j->fromLoading)) navigate(j->open, 1, L"");
             else notice(d.empty() ? L"Condivisione " + j->remote + L" ricollegata" : L"Unità " + d + L" ricollegata", true);
         } else if (j->err != ERROR_CANCELLED) { // annullata nella finestra di Windows: niente da dire
             // Chiesto dall'utente: l'esito si dice anche se la voce mostra già il glifo

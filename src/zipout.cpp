@@ -21,7 +21,7 @@ static uint64_t zipJobStart(int kind, std::vector<uint32_t> items) {
     j->archive = A.cur->path.substr(0, A.cur->zipLen);
     for (uint32_t ei : items) j->items.push_back(joinPath(A.cur->path, A.cur->name(A.cur->e[ei])));
     j->firstAttr = A.cur->e[items[0]].attr;
-    hereNow(j->tab, j->from);
+    hereNow(j->tab, j->from, j->fromLoading);
     InterlockedExchange64(&g_zipLatest[kind], (LONG64)j->gen);
     HANDLE h = CreateThread(nullptr, 0, zipJobThread, j, 0, nullptr);
     if (!h) { delete j; return 0; }
@@ -104,7 +104,7 @@ static void onZipJob(ZipJob* j) {
             // Un file invece si apre sempre, anche se superato: ogni doppio clic è una richiesta,
             // come fuori dagli zip, e la cartella in cui si è non conta per un programma esterno.
             if (zipNameEnd(j->out[0], j->out[0].size())) {
-                if (latest && stillAt(j->tab, j->from)) navigate(j->out[0], 1, L"");
+                if (latest && stillAt(j->tab, j->from, j->fromLoading)) navigate(j->out[0], 1, L"");
             } else shellOpenStart(j->out[0]);
         } else if (j->err == ZE_CRYPT || j->err == ZE_METHOD) { // lo lasciamo a Windows: Esplora file, sulla voce
             notice(first + L" " + zipWhy(j->err) + L": si apre in Esplora file", true);

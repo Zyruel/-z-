@@ -215,7 +215,8 @@ static void onPreviewDirChanged(uint64_t gen, int what) {
 
 static void requestRefresh() {
     if (g_inPane) { previewRefresh(); return; } // dall'anteprima (PaneScope): si rilegge quella
-    if (!A.cur || A.loading) return;        // una navigazione in corso porterà comunque dati freschi
+    if (!A.cur) return;
+    if (A.loading) { A.refreshAgain = true; return; } // si rilegge solo se la navigazione in corso fallisce
     if (A.refreshInFlight) { A.refreshAgain = true; return; }
     A.refreshStart = A.changeAt > 0 ? A.changeAt : nowMs();
     A.changeAt = 0;

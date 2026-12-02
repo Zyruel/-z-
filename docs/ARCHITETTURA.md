@@ -391,7 +391,9 @@ condivise sono in `app.h`.
   per processo, dato alla creazione), non l'indirizzo: un Listing liberato fuori dalla ricarica
   (navigazione, schede, anteprima) poteva lasciare il suo indirizzo alla cartella dopo, presa per
   quella del rettangolo (premuto senza muovere, poi Alt+↑ due volte); lo stesso vale per il clic
-  sulla destinazione di un collegamento (`A.linkPressFor`). Dallo spazio vuoto, una vista con le
+  sulla destinazione di un collegamento (`A.linkPressFor`). Una ricarica tra pressione e rilascio
+  (Download che riceve file) porta `A.linkPressFor` al Listing nuovo e ritrova la voce premuta per
+  nome (`listReload`, con `remapByName`): prima il clic non apriva la cartella. Dallo spazio vuoto, una vista con le
   linee sull'altro asse (Ctrl+rotellina tra Dettagli o Icone ed Elenco, col tasto premuto;
   `mqAxisLost`) chiude il rettangolo partito, tenendo la selezione fatta: sull'asse che non segue,
   l'inizio resterebbe nella coordinata della vista di prima, anche fuori dalla lista. Lo controllano
@@ -516,6 +518,14 @@ condivise sono in `app.h`.
   perde la cartella e chiede la rilettura) non vuol dire che la cartella non c'è: la lista resta,
   la voce di rete lo dice (`listErrNotice` → `sideNetResult`) e F5 riprova; gli altri errori
   passano da `folderGone`. Fino alla 1.0.0-beta.9 anche quelli di rete risalivano di un livello.
+  Durante l'apertura di un'altra cartella (`A.loading`) la cartella aperta non si rilegge, ma un
+  cambiamento arrivato intanto, una ricarica scartata dalla navigazione, una voce attesa chiesta
+  intanto (`listSelectNow`) o una scheda tornata attiva a metà caricamento (non osservata mentre
+  non lo era) lo segnano (`refreshAgain`): se la cartella nuova non si apre (`onListing`, ramo
+  d'errore) si rilegge quella in cui si resta, salvo che fosse proprio lei a non aprirsi per la
+  rete (un secondo avviso uguale). La scheda tornata attiva a metà caricamento riprende a osservare
+  la cartella in cui è, come ogni navigazione, così chi ci resta riceve ancora i cambiamenti. Prima quei cambiamenti si perdevano, e con loro la voce attesa di una
+  Nuova cartella, che apriva la rinomina a un cambiamento molto più tardi.
 
 **Perché così.**
 
@@ -897,7 +907,10 @@ Mostra la voce sotto il cursore e la segue mentre ci si muove con le frecce.
     dopo il nodo; `pvRows`, `pvStepUp`/`pvStepDown` e `pvTextScroll` saltano le righe nascoste.
     `pvClosedRow` dà le tre parti della riga di un nodo chiuso, la stessa per disegno, clic
     (`pvTextHit`, `pvNodeHit`) e selezione; se la riga non ci sta in `PV.wrapW` taglia il testo
-    prima della parentesi con "…" (`cut`, `cutW`, `ell`), così "… N voci" resta dentro. Il testo comincia a `pvTextX`, dopo la colonna dei
+    prima della parentesi con "…" (`cut`, `cutW`, `ell`), così "… N voci" resta dentro. Nell'XML
+    il tag che chiude può essere lui più largo del pannello: allora si taglia anche lui
+    (`postCut`, `postW`, `ell2`) e i due tag si dividono lo spazio a metà, o il più corto resta
+    intero e l'altro prende il resto. Il testo comincia a `pvTextX`, dopo la colonna dei
     quadratini se ci sono nodi. Il clic sul quadratino passa prima della selezione
     (`previewTextDown`; in `previewTextDblClk` il secondo clic si ignora, come per i gruppi); l'hover
     da `previewNodeHover` (`WM_MOUSEMOVE`, e a ogni frame `hoverFollowList`, così segue il testo che
@@ -1320,7 +1333,10 @@ tolto 2.842 voci su 10.266 in 0,6 ms, con il lock tenuto al massimo 0,17 ms per 
   documentazione: non si usa. Riuscito: `sideNetResult(…, 0)` toglie subito il glifo, `sideLoad`
   rilegge spazio e voci, e la voce si apre solo se si è ancora nella scheda e nella cartella del
   clic (`hereNow` alla partenza, `stillAt` all'esito, in `tabs.cpp`: le usano anche gli zip in uno
-  zip), altrimenti un avviso. Senza animazioni l'anello non ha il giro minimo: nessun frame lo
+  zip), altrimenti un avviso. Durante un caricamento `hereNow` ricorda anche la cartella che si sta
+  aprendo (`A.loadPath`): si è ancora lì finché quel caricamento è in corso, o se fallisce e si
+  resta nella cartella di prima; non se riesce. Il clic sul preferito di una rete spenta resta
+  appeso 20–45 s, e "Ricollega…" riuscito intanto apre la voce invece di dare solo l'avviso. Senza animazioni l'anello non ha il giro minimo: nessun frame lo
   toglierebbe allo scadere. In F12 "Ricollega (dal clic, thread)": dal clic all'arrivo dell'esito,
   finestra delle credenziali compresa, poi l'esito sul thread UI (`onNetDone`) e il codice di
   Windows. Misurato (30/11/2026, z-f-dev MSVC, RTX 5070 Ti, 175%): `\\127.0.0.1\nonesiste`

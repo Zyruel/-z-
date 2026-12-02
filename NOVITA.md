@@ -70,6 +70,16 @@ meglio o in modo diverso) e **Correzioni** (errori sistemati). Una parte senza v
   cambiata la selezione, anche quando le voci selezionate tornano allo stesso numero di prima.
 - **Nuova cartella, poi clic sul preferito della stessa cartella:** la cartella nuova resta da
   rinominare (e l'avviso di una copia nascosta resta), invece di perdersi.
+- **Cartella che non si apre:** se si clicca un'altra cartella che poi non si apre (un preferito
+  di rete spento), i cambiamenti arrivati intanto nella cartella in cui si resta si vedono subito;
+  prima si perdevano fino al cambiamento dopo, e una Nuova cartella appena creata poteva aprire la
+  rinomina molto più tardi.
+- **"Ricollega…" mentre una cartella di rete si sta ancora aprendo:** riuscito, apre la cartella
+  invece di dire solo "ricollegata".
+- **Clic sulla destinazione di un collegamento** mentre la cartella cambia da fuori (Download che
+  riceve un file tra pressione e rilascio): apre la cartella, prima non succedeva niente.
+- **Anteprima di un XML stretta:** un elemento chiuso con un tag lungo taglia con "…" anche il tag
+  che chiude, che prima usciva dal bordo, e del tag che apre resta l'inizio invece del solo "…>".
 - **File temporanei:** un `.tmp` lasciato nella cartella delle impostazioni da una finestra chiusa
   a metà salvataggio si toglie al salvataggio dopo di quel file.
 - **Selezione col rettangolo:** col tasto premuto e il mouse fermo, cambiando cartella due volte
