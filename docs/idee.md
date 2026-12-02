@@ -372,28 +372,3 @@ la parola dice da sola che Ctrl+Z non lo rimette (DESIGN §7). Non scelti:
   scopre solo con Ctrl+Z ("Niente da annullare").
 - **Nessun avviso:** la finestra della shell ha già chiesto l'eliminazione definitiva e la voce
   sparisce dalla barra; ma sarebbe l'unica azione della barra senza un esito scritto.
-
-## Modo di lavorare
-
-Le opzioni non scelte delle decisioni in `decisioni.md`.
-
-- **Tenere in `CLAUDE.md` lingua, commit e regole di git** anche se li porta la base, oppure non
-  togliere niente (alternative a D-001). Non scelte da Zyruel: una regola sta in un posto solo,
-  e [z]f si lavora dal PC, dove ci sono base e guardia.
-- **I dati di `/zw:review` (allora `/zw:bilancio`) in `build/bilanci/`** con `--out build/bilanci` (alternativa a D-002).
-  Non scelta: un'opzione da ricordare a ogni bilancio, e una cartella diversa dagli altri progetti.
-- **Dividere in Novità, Ottimizzazioni e Correzioni solo le note della Release**, lasciando
-  `NOVITA.md` un elenco solo (alternativa a D-005). Non scelta: Zyruel ha voluto la stessa
-  divisione anche in `NOVITA.md` e nella skill `/rilascio`.
-- **Restare con "Prossimi passi" in `CLAUDE.md`** senza la coda (alternativa a D-003). Non scelta:
-  le skill di coda della base in [z]f non avrebbero su cosa lavorare.
-- **Una D-004 per i nomi nuovi delle skill del plugin**, lasciando D-001–D-003 come erano
-  (30/11, n. 34 della revisione prima della 1.0.0-beta.10). Non scelta: Zyruel ha preferito
-  correggere i nomi in posto, con una nota in fondo a D-003. Motivo proposto da Claude, da
-  confermare: è un cambio di nomi, non di scelte.
-- **Tenere `/bilancio` accanto a `/zw:review`** (alternativa a D-004). Non scelta: due strumenti
-  per la stessa cosa, e le beta.8 e beta.9 sono rimaste senza revisione.
-- **Archiviare le prove a mano vecchie** (revisione della 1.0.0-beta.10, proposta 6 b):
-  `/rilascio` sposta le prove mai fatte delle versioni passate in un elenco "mai provate" fuori
-  da `prove\da-verificare.md` (2.531 righe, +17% nel ciclo). Non scelta: il file si accorcia ma
-  le prove non si fanno; scelta la via a, una sessione di prove a schermo prima del rilascio.

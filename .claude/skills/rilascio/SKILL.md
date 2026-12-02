@@ -65,7 +65,7 @@ gh auth status
   quindi si elencano a Zyruel (`git log --oneline origin/dev..dev`).
 - `NOVITA.md` ha la sezione della versione (`## $V (in corso)`, aperta dalla prima funzione del
   ciclo) e non è vuota; dice tutto ciò che è cambiato da `v<precedente>` (`git log --oneline
-  v<precedente>..dev`), diviso in `### Novità`, `### Ottimizzazioni` e `### Correzioni` (D-005):
+  v<precedente>..dev`), diviso in `### Novità`, `### Ottimizzazioni` e `### Correzioni`:
   una voce nella parte sbagliata si sposta qui, prima delle note.
 - **Revisione della correttezza:** se dall'ultima revisione del ramo ci sono commit di codice
   (`git log --oneline origin/main..dev -- src/`), `/code-review` (skill `code-review`, livello
@@ -228,7 +228,7 @@ git push origin "v$V"
 ## 12. Release su GitHub — **chiedere conferma**, mostrando le note
 
 Note (in un file fuori dal repository): la sezione di `NOVITA.md` della versione, per chi la
-scarica, divisa come lì in **Novità**, **Ottimizzazioni** e **Correzioni** (D-005: prima le note
+scarica, divisa come lì in **Novità**, **Ottimizzazioni** e **Correzioni** (prima le note
 erano un elenco solo, "tutto ammassato"); se cambia qualcosa per l'installazione lo si dice (la
 1.0.0-beta.3 spiegava di rinominare l'exe in `z-f.exe` e che il `.sig` non serve scaricarlo). Si
 mostrano a Zyruel prima di pubblicare.
