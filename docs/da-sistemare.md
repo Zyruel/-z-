@@ -37,11 +37,15 @@ quel codice, o tutti insieme in un momento tranquillo. Quando una voce è fatta 
     file si apre due volte. Proposta: `FavPending` ricorda se l'esito è riuscito, e `onNetDone`
     non riapre.
 
-- [ ] **Uno script per la prova di `preferiti.txt` senza schermo** (dal prompt 012, fatta a mano tre
-  volte): scrivere in `%APPDATA%\z-f-dev\preferiti.txt` righe vecchie e nuove su una cartella di
-  prova (file, zip, cartella segnata `file` per sbaglio, nome dato a mano), avviare z-f-dev,
-  rileggere il file riscritto, chiudere per PID e rimettere il file di prima. Proposta:
-  `prove\preferiti-formato.sh`, con il confronto col risultato atteso.
+- [ ] **Domanda per Zyruel: il nome dato a mano a un preferito-cartella si perde** (`sidebar.cpp`,
+  `sideThread` e `sideSlowThread`; trovato il 2/12 con `prove\preferiti-formato.sh`). ARCHITETTURA
+  dice il nome in `preferiti.txt` "facoltativo, modificabile a mano", ma per una cartella il nome
+  della shell lo sostituisce sempre (`favShellName`), e alla riscrittura sparisce
+  (`…\documenti<tab>Carte` diventa `…\documenti`); un file invece tiene il suo. Il campo oggi fa da
+  copia del nome di Windows per le unità lente. Proposta di Claude: il nome scritto a mano vince
+  anche per le cartelle (serve distinguerlo dalla copia del nome di Windows, per esempio scrivendo
+  la copia solo per le voci lente), oppure ARCHITETTURA dice che vale solo per i file. La prova
+  controlla il comportamento di oggi: va cambiata con la scelta.
 
 - [ ] **Copia "nome (2)", Nuova cartella e Annulla rileggono la cartella due volte in locale**
   (`fileops.cpp`, `onFileJob` e `onFsDone`; dal controllo del prompt 011, dubbio). Chiedono una
@@ -55,14 +59,6 @@ quel codice, o tutti insieme in un momento tranquillo. Quando una voce è fatta 
   20–45 s, intanto "Ricollega…" riesce; arriva solo "Unità G: ricollegata" e la cartella non si
   apre, anche se non si è andati altrove. Proposta: `hereNow` ricorda la cartella che si sta
   aprendo, non solo `A.cur->path`; oppure si accetta e si scrive in ARCHITETTURA.
-
-- [ ] **Rilettura dei link di riferimento nel Markdown** (`preview.cpp`, `pvMd`; dal controllo
-  prima della 1.0.0-beta.10, dubbio). Si rilegge solo se `found.size() != defs.size()`: si
-  confrontano i conteggi, non le etichette, e torna solo se `found` è sempre dentro `defs` (non
-  trovato un caso contrario). Proposta: scriverlo nel commento, o confrontare le etichette.
-
-- [ ] **Commento vecchio in `pvDrawNodeBox`** (`preview.cpp`): resta "hot: sotto il mouse" di
-  quando `hot` era un `bool`; la riga sotto descrive già la dissolvenza. Proposta: toglierlo.
 
 - [ ] **Il menu della finestra aperto con Alt+Spazio finisce nel registro** (`input.cpp`,
   `wndProc`, visto il 30/11 in z-f-dev nelle prove del prompt 008). `DefWindowProc` apre il menu
@@ -104,13 +100,14 @@ quel codice, o tutti insieme in un momento tranquillo. Quando una voce è fatta 
   Domanda per Zyruel: va bene così (la conferma sul posto non toglie niente da sola) o il glifo
   resta fermo nella colonna e il cestino entra alla sua sinistra?
 
-- [ ] **Due strumenti di prova fatti a mano nel prompt 009** (`prove\`): uno script che manda
+- [ ] **Uno strumento di prova fatto a mano nel prompt 009** (`prove\`): uno script che manda
   movimento e clic insieme alla finestra di un PID in un punto dello screenshot (come
-  `rotella.py`), per i clic durante una dissolvenza; e uno che crea e toglie i dati di prova della
-  rete (percorsi di rete di prova verso cartelle locali in Network Shortcuts, preferiti finti in
-  `%APPDATA%\z-f-dev`), fatti a mano due volte; i preferiti finti una terza nel prompt 010 (con
-  uno script Python nello scratchpad che li aggiunge e rimette il file di prima). Proposta:
-  `prove\clic.py` e `prove\rete-prova.ps1`.
+  `rotella.py`), per i clic durante una dissolvenza (quello dei dati di rete è fatto:
+  `prove\rete-prova.sh`). Proposta: `prove\clic.py`, da scrivere in una sessione con lo schermo:
+  un `WM_MOUSEMOVE` mandato alla finestra fa partire `TrackMouseEvent`, che dà subito
+  `WM_MOUSELEAVE` se il mouse vero non è sopra la finestra, e il codice che legge
+  `GetCursorPos`/`GetKeyState` non vede il clic mandato; serve provarlo con il mouse vero portato
+  prima sulla finestra dallo strumento dello schermo.
 
 - [ ] **Un "messaggio lento 0x0020" (WM_SETCURSOR) di 27,8 ms all'avvio** (z-f-dev, 30/11, prove
   del prompt 009): il mouse era sopra la finestra mentre compariva. Il gestore fa solo test di
@@ -188,21 +185,7 @@ quel codice, o tutti insieme in un momento tranquillo. Quando una voce è fatta 
   (`<Elem…>`). "… N voci" si vede e si clicca. Proposta: tagliare con "…" anche il tag che chiude
   quando da solo non ci sta.
 
-- [ ] **`prove\avvio.bat` non confronta due build** (strumento; visto l'1/12 chiudendo il prompt
-  013, proposta): i giri alternati della build di prima e di quella nuova, con o senza un file di
-  `%APPDATA%\z-f-dev` e con argomenti (`--profilo=`), e le mediane li ha fatti uno script scritto
-  sul momento nello scratchpad, come nei prompt prima. Proposta: un `prove\avvio-confronto.sh`
-  con i casi come argomenti e le mediane in fondo, citato in `/prova` sezione 7.
-
 - [ ] **Tooltip delle voci sotto il pannello F12** (`tooltip.cpp`, `tipTarget`; visto a schermo
   l'1/12 sera, dubbio): col pannello F12 aperto, il mouse sopra il pannello mostra il tooltip
   della voce della lista o della barra laterale che sta sotto, disegnato sopra il pannello. Da
   capire se il pannello deve fermare l'hover come gli altri pannelli sovrapposti.
-
-- [ ] **Ogni ricarica di WinSxS ferma il thread dell'interfaccia 25–30 ms** (`onListing` →
-  `listReload`; visto nel registro il 2/12 misurando il prompt 016, da capire): a ogni F5 il
-  registro ha "messaggio lento 0x8001" (`WM_APP_LISTING`) 25,1–30,2 ms, uguale con la build di
-  prima di `remapByName` (26,1–30,2), quindi non viene da lì. Lettura, chiavi e ordinamento sono già
-  sul thread (`listing.cpp`): resta da misurare cosa costa sul thread UI con 30.734 voci
-  (rimappatura, `applyFilter`, liberazione del Listing vecchio, layout). Forse la stessa causa del
-  "frame lento (CPU)" 25,3 ms al primo frame di WinSxS (`prove\da-verificare.md`).

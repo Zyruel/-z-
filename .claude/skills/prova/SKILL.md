@@ -112,6 +112,17 @@ può (con il controllo dello schermo); altrimenti gli si chiede uno screenshot. 
 - `dati-dev.sh salva|rimetti|mostra [nome]`: i file di `%APPDATA%\z-f-dev` copiati prima di una
   prova che li cambia (profili, preferiti, impostazioni) e rimessi dopo, con le finestre di prova
   chiuse; `mostra` dice cosa è cambiato;
+- `preferiti-formato.sh`: la prova di `preferiti.txt` senza schermo (righe vecchie e nuove, zip,
+  cartella segnata `file`, nome dato a mano, UTF-8, file che manca): z-f-dev ridotta a icona e
+  senza attivarsi (non prende la tastiera), il file riscritto confrontato con quello atteso, i dati
+  di prima rimessi. Con le finestre di z-f-dev chiuse;
+- `rete-prova.sh crea|togli|mostra`: i dati di prova della rete senza un server (tre percorsi di
+  rete di Windows in Network Shortcuts, verso una cartella su C:, la stessa da `\\localhost\C$` e
+  un indirizzo che non risponde; cinque preferiti finti in `%APPDATA%\z-f-dev`). I percorsi di rete
+  valgono per tutto l'account: si vedono anche in Explorer e nelle finestre vere di [z]f di
+  Zyruel, quindi `togli` appena finita la prova;
+- `libero.ps1`: da quanti secondi il PC non riceve mouse né tastiera; le prove che portano finestre
+  in primo piano partono solo a PC libero;
 - `finestre.ps1`: le finestre di z-f-dev con PID, posizione e misura (pixel veri, per
   `sposta.ps1`), titolo e riga di comando; al posto di `Get-CimInstance` scritto a mano;
 - `istanza.bat`: istanza unica e `/select`;
@@ -129,7 +140,8 @@ può (con il controllo dello schermo); altrimenti gli si chiede uno screenshot. 
   contenuto", "primo fuoco", "icone", cioè la prima icona vera al posto dei segnaposto, e "icona
   fin.", l'icona della finestra con la misura grande nel codice; la finestra si chiude dopo la
   prima icona; predefiniti 10 volte e `build\z-f-dev.exe`). Ogni
-  avvio porta una finestra in primo piano: **solo a PC libero**;
+  avvio porta una finestra in primo piano: **solo a PC libero**. Per confrontare due build,
+  `avvio-confronto.sh` (sezione 7);
 - `rotella.py <pid> <scatti> [ctrl|maiusc|semplice] [x y]`: rotellina, Ctrl+rotellina e
   Maiusc+rotellina mandate alla finestra di quel PID (`WM_MOUSEWHEEL`, senza toccare mouse e
   tastiera), nel punto x y della finestra (pixel veri dall'angolo dell'area interna: la x dello
@@ -345,8 +357,11 @@ Tutto il resto si legge e si spiega.
 
 - Riferimento (CLAUDE.md, principio 2): contenuto visibile a 64–80 ms dall'avvio, frame sotto
   1 ms. I tempi li danno la barra di stato, il pannello F12 e il registro.
-- **Avvio:** `prove\avvio.bat [volte] [exe]`, solo a PC libero; per un confronto, giri alternati
-  della build di prima e di quella nuova, e si confrontano le mediane di "prova avvio: contenuto".
+- **Avvio:** `prove\avvio.bat [volte] [exe]`, solo a PC libero; per un confronto
+  `bash prove/avvio-confronto.sh [-n giri] [--senza file.txt] <exe prima> <exe nuova> [-- argomenti]`:
+  giri alternati, mediane di "contenuto", "primo fuoco" e "icone" con la differenza; parte solo
+  se il PC è fermo da 2 minuti (`libero.ps1`). La stessa build contro sé stessa (2/12, 3 giri):
+  differenze entro 1–2 ms, il rumore da cui partire.
 - **Memoria:** nella stessa finestra la privata scende col tempo (la memoria liberata resta al
   processo, e le misure di F12 una dopo l'altra non si confrontano): un confronto si fa su
   finestre nuove, una per caso, con il file selezionato all'avvio e `prove\memoria.ps1` (prompt

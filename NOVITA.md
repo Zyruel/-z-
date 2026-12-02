@@ -20,6 +20,12 @@ meglio o in modo diverso) e **Correzioni** (errori sistemati). Una parte senza v
   "Condivisione (G:)") invece della sola lettera, e le unità e i percorsi di rete mostrano dove
   portano (`\\server\condivisione`) nella colonna Destinazione, che si clicca per aprirli.
 
+### Ottimizzazioni
+
+- **Ricarica di una cartella grande con molte voci selezionate:** ritrovare la selezione dopo F5,
+  o dopo file aggiunti o tolti da fuori, costava fino a 28 ms con 30.000 voci selezionate, e la
+  finestra restava ferma intanto; ora tutta la ricarica la ferma circa 2 ms.
+
 ### Correzioni
 
 - **Caselle di testo col mouse** (issue #14): in "Vai a", nel nome di un profilo nuovo, nella

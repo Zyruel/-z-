@@ -1654,10 +1654,12 @@ struct MdParse {
 static void pvMd(PvRes& o) {
     MdParse p(o);
     p.run();
-    // Le definizioni trovate dai blocchi sono tra quelle raccolte prima (la stessa riga, lo stesso punto):
-    // se sono tante quante, i link sono giusti. Se no una era nel codice, nell'intestazione YAML o in un
-    // paragrafo, e il file si rilegge con quelle vere (i blocchi non dipendono dalle definizioni: le
-    // ritrova uguali). Succede di rado: il costo raddoppia solo allora
+    // Le definizioni trovate dai blocchi sono tra quelle raccolte prima (la stessa riga, lo stesso punto
+    // dopo citazioni e rientro; dopo un segno d'elenco i blocchi non le cercano, `!mk`): basta il
+    // conteggio, se sono tante quante sono le stesse e i link sono giusti. Se no una era nel codice,
+    // nell'intestazione YAML o in un paragrafo, e il file si rilegge con quelle vere (i blocchi non
+    // dipendono dalle definizioni: le ritrova uguali). Succede di rado: il costo raddoppia solo allora.
+    // Chi cambia uno dei due punti della riga rivede questo confronto
     if (p.found.size() == p.defs.size()) return;
     o.md.clear();
     o.mdRuns.clear();
@@ -3066,7 +3068,7 @@ static float pvDrawRun(float x, float y, int s, int q, float maxX, float tab0) {
 }
 
 // Quadratino di un nodo nella colonna a sinistra del testo, centrato nella riga: − aperto, + chiuso.
-// Lato dispari, così il segno cade al centro di un pixel. hot: sotto il mouse
+// Lato dispari, così il segno cade al centro di un pixel.
 // hot: la dissolvenza dell'hover (0 lontano dal mouse, 1 sotto), che porta bordo e segno ai colori dell'hover
 static void pvDrawNodeBox(float x, float y, float lh, bool closed, float hot) {
     float b = (float)((int)px(ui::NODE_BOX) | 1), in = px(ui::GAP_XS);

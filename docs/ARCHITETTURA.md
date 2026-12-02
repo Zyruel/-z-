@@ -394,7 +394,21 @@ condivise sono in `app.h`.
   tutte selezionate, F5 ripetuto, "ultima ricarica" in F12): 67,4–77,0 ms, mediana 69,1 (6
   ricariche) con `remapByName`, contro 68,5–73,8 ms, mediana 70,6 (6) con la build di prima
   (c0200f1): nessuna differenza fuori dal rumore. Lettura 29–31 ms, chiavi 9–9,6, ordinamento
-  4 ms in tutte e due. Chiuso col tasto premuto, `MQ.lost` tiene
+  4 ms in tutte e due. Di quei tempi, 22–28 ms erano `remapByName` sul thread UI (il "messaggio
+  lento 0x8001" di ogni F5 nel registro), con un nome copiato in una `std::wstring` per ogni voce
+  selezionata e per ogni voce letta. Ora le due letture si scorrono insieme, perché hanno le voci
+  nello stesso ordine: una voce si riconosce dal nome che nel Listing vecchio viene al suo posto; le
+  poche fuori posto (aggiunte, o dopo voci tolte) si cercano scorrendo il Listing vecchio (indietro
+  solo se qualche voce è stata saltata); oltre 8 si usa la tabella dei nomi selezionati, con viste
+  sul Listing vecchio e senza copie. *Misurato* (2/12, `build.bat dev`, misura temporanea intorno a
+  `remapByName`): WinSxS tutta selezionata, F5, da 22,5–27,9 ms a 1,2–1,3 (il messaggio intero
+  da 23–28,5 a 1,9–2,0; con una voce sola selezionata era 6–7 ms); cartella di prova da 30.000
+  file tutta selezionata, F5 e file aggiunti in testa e in mezzo, uno tolto in mezzo, tre tolti in
+  testa, 20 aggiunti e tolti in fondo insieme: 0,7–1,2 ms ognuna (con la sola tabella per le voci
+  fuori posto erano 9–12). *Provato*, con i conteggi nel registro: le voci aggiunte non
+  selezionate, quella tolta esce dalla selezione (30.020 → 30.019), le altre restano; nella
+  cartella di prova piccola un file nuovo in cima sposta tutte le voci e cursore e ancora seguono la
+  loro voce (provato con la prima versione; la ricerca degli indici non è cambiata dopo). Chiuso col tasto premuto, `MQ.lost` tiene
   fermi hover e tooltip fino al rilascio. Comportamento: `DESIGN.md`, "Rettangolo di selezione".
 - **Colonne** (`columns.cpp`): una tabella (`kCols`, per `COL_*`) dice titolo, chiave in
   `impostazioni.txt`, allineamento e verso del primo ordinamento; `kColOrder` l'ordine sullo

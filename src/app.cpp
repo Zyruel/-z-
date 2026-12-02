@@ -816,32 +816,69 @@ static void listErrNotice(const std::wstring& p, DWORD err, bool file = false) {
 // Dal Listing vecchio (o) a quello nuovo (l) della stessa cartella riletta, per nome minuscolo
 // (buildLower): i flag di selezione, rifatti alla misura di l, e gli indici di voce in idx (ancora,
 // voce in rinomina, cursore, partenza del rettangolo), -1 se la voce non c'è più. true se c'era una
-// selezione. Un posto solo per listReload e mqReload (il rettangolo in corso)
+// selezione. Un posto solo per listReload e mqReload (il rettangolo in corso).
+// Le due letture hanno le voci nello stesso ordine: una voce si riconosce confrontando il suo nome con
+// quello che in o viene al suo posto. Le poche fuori posto (aggiunte, o dopo voci tolte) si cercano
+// scorrendo o; se sono tante, la tabella dei nomi selezionati, fatta una volta, con viste sui nomi di
+// o (vive fino alla fine). Con stringhe copiate e la tabella per ogni voce, WinSxS tutta selezionata
+// (30.734 voci) costava 22–28 ms sul thread UI a ogni ricarica (2/12). In una cartella che distingue
+// maiuscole e minuscole due nomi minuscoli possono coincidere: il confronto tiene la selezione della
+// voce, la tabella (come prima) le seleziona tutte e due
 static bool remapByName(const Listing* o, const Listing* l, std::vector<uint8_t>& flags, std::initializer_list<int*> idx) {
-    std::unordered_set<std::wstring> names;
-    for (size_t i = 0; i < flags.size() && i < o->e.size(); i++)
-        if (flags[i]) names.insert(o->lowerName(o->e[i]));
-    std::vector<std::wstring> want;
+    size_t on = std::min(flags.size(), o->e.size());
+    bool anySel = false;
+    for (size_t i = 0; i < on && !anySel; i++) anySel = flags[i] != 0;
+    std::vector<std::wstring_view> want;
     want.reserve(idx.size());
     bool anyIdx = false;
     for (int* p : idx) {
         bool in = *p >= 0 && *p < (int)o->e.size();
-        want.push_back(in ? o->lowerName(o->e[*p]) : L"");
+        want.push_back(in ? std::wstring_view(o->lowerName(o->e[*p])) : std::wstring_view());
         anyIdx |= in;
         *p = -1;
     }
-    flags.assign(l->e.size(), 0);
-    if (names.empty() && !anyIdx) return false;
+    std::vector<uint8_t> nf(l->e.size(), 0);
+    if (!anySel && !anyIdx) { flags.swap(nf); return false; }
+    std::unordered_set<std::wstring_view> names;
+    bool namesBuilt = false;
+    const size_t osz = o->e.size();
+    size_t j = 0;       // la voce di o che dovrebbe venire ora: le due letture hanno lo stesso ordine, salvo voci aggiunte o tolte
+    size_t skipped = 0; // voci di o prima di j saltate (tolte, o più avanti in l): solo allora serve cercare indietro
+    int scans = 0;      // voci fuori posto cercate scorrendo o: oltre kScans conviene la tabella
+    const int kScans = 8;
     for (size_t i = 0; i < l->e.size(); i++) {
-        const wchar_t* n = l->lowerName(l->e[i]);
-        if (!names.empty() && names.count(n)) flags[i] = 1;
+        const wchar_t* nl = l->lowerName(l->e[i]);
+        std::wstring_view n = nl;
+        if (anySel) {
+            size_t m = SIZE_MAX;
+            bool known = true; // m dice se la voce c'era in o
+            if (j < osz && !wcscmp(nl, o->lowerName(o->e[j]))) m = j;
+            else if (j >= osz && !skipped) {} // dopo l'ultima di o, senza voci saltate: aggiunta
+            else if (scans < kScans) { // tolte (più avanti in o), aggiunte (non c'è) o, di rado, spostate (più indietro)
+                scans++;
+                for (size_t k = j; k < osz && m == SIZE_MAX; k++) if (!wcscmp(nl, o->lowerName(o->e[k]))) m = k;
+                for (size_t k = 0; k < j && skipped && m == SIZE_MAX; k++) if (!wcscmp(nl, o->lowerName(o->e[k]))) m = k;
+            } else known = false;
+            if (m != SIZE_MAX) { // la stessa voce: un nome c'è una volta sola
+                nf[i] = m < on && flags[m];
+                if (m >= j) { skipped += m - j; j = m + 1; }
+                else skipped--; // una saltata ritrovata più avanti in l: j resta
+            } else if (!known) {
+                if (!namesBuilt) {
+                    namesBuilt = true;
+                    for (size_t s = 0; s < on; s++) if (flags[s]) names.insert(o->lowerName(o->e[s]));
+                }
+                nf[i] = names.count(n) ? 1 : 0;
+            }
+        }
         size_t k = 0;
         for (int* p : idx) {
             if (*p < 0 && !want[k].empty() && want[k] == n) *p = (int)i;
             k++;
         }
     }
-    return !names.empty();
+    flags.swap(nf);
+    return anySel;
 }
 
 // La stessa cartella riletta (l) nella lista di App: la principale (applyRefresh) o, nel suo
