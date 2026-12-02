@@ -8,7 +8,7 @@ erano `0.N`. Ogni rilascio, dalla 1.0.0-beta.2, ha un tag `v<versione>` e una
 restano sono in `prove\da-verificare.md`; i dettagli tecnici in
 [`ARCHITETTURA.md`](docs/ARCHITETTURA.md).
 
-## 1.0.0-beta.11 (in corso)
+## 1.0.0-beta.11 (dicembre 2026)
 
 - **Profili:** le schede di una finestra e la sua anteprima (aperta, a destra o in basso, con le
   sue misure) si salvano con un nome e si riaprono con un clic. Il pulsante dopo ⚙ (o
