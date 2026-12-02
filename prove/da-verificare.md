@@ -321,7 +321,9 @@ Da provare:
       Windows in scuro (o il contrario), `build\tema-avvio.exe`. La finestra compare scura per 1–2
       frame prima del chiaro? Se sì, la correzione è in `docs/idee.md`.
 - [ ] Un cambio vero del tema di Windows (Personalizzazione › Colori) con "Come Windows" e F12
-      aperto: "tema: ultima applicazione" (cambiato) intorno a 0,1 ms, come dalle opzioni.
+      aperto: [z]f segue senza riavvio, "tema: ultima applicazione" (cambiato) intorno a 0,1 ms,
+      come dalle opzioni, e nel registro nessun "messaggio lento"; con Scuro o Chiaro scelti a
+      mano non cambia. (Provata il 30/11 solo con la notifica mandata alla finestra di prova.)
 - [ ] "Ricollega…" riuscito su una condivisione vera che torna raggiungibile: F12 "Ricollega (dal
       clic, thread)" con codice 0, e quanto costa l'esito sul thread UI (`sideLoad`, `navigate`).
 
@@ -441,24 +443,10 @@ Prompt 002. Misure in `docs/ARCHITETTURA.md`, "Testo formattato".
 
 ## Selezionare e copiare il testo nell'anteprima (z-f-dev, novembre 2026)
 
-Prompt 001. Con zig 0.17.1 la build si fermava su `IWICBitmapSourceTransform` in `pvImage`,
-codice di prima (`docs/da-sistemare.md`).
+Prompt 001.
 
-- [ ] Con zig: `build_zig.bat`, zero avvisi, quando la build con zig torna a compilare.
 - [ ] Il colore della selezione, con e senza la tastiera nell'anteprima, nei due temi (chiaro non
   guardato): si distingue dal testo e dal fondo?
-
-## Peso del processo nel pannello F12 (z-f-dev, novembre 2026)
-
-Fase 0 delle anteprime formattate (`docs/prompt/002-anteprima-json.md` e seguenti): il
-riferimento di oggi per memoria e oggetti GDI (numeri in `docs/ARCHITETTURA.md`, "Pannello F12").
-
-- [ ] Una finestra grande: con la finestra di prova a 984×672 il pannello F12 è più alto della
-  finestra e le prime righe escono in alto (c'era già prima di queste righe). Claude, 1/12,
-  finestra ingrandita a 2560 × 1392 (100%): in una cartella di 37 file il pannello ci sta tutto;
-  nella cartella di `colonne-prova.py`, dopo filtro, gruppi, trascinamento e WinSxS (più righe:
-  griglia, zoom, collegamenti, trascinamento…), esce in alto e la prima riga visibile è "frame:
-  preparazione (CPU)". Non va: in `docs/da-sistemare.md`.
 
 ## Voci di rete non raggiungibili nella barra laterale (z-f-dev, novembre 2026)
 
@@ -474,7 +462,6 @@ circa 40 s), `Q:\prova` (lettera che non c'è), `\\127.0.0.1\nonesiste` (67 in 2
 Il glifo cliccabile:
 - [ ] "Ricollega…" su un'unità di rete con la lettera e il server riacceso: la lettera torna (se
       Windows rifiuta la lettera, la sola condivisione: la lettera poi funziona?);
-- [ ] doppio clic sul glifo: il menu resta aperto;
 - [ ] "Disconnetti" dal glifo di un'unità di rete scollegata: la lettera sparisce.
 
 Correzioni del prompt 009 (30/11). Per "Ricollega…" riuscito senza un server vero serve una copia
@@ -492,21 +479,12 @@ strumentata (ricollegamento finto di 4 s, rilettura della barra ritardata di 4 s
 
 ## Tema chiaro, scuro e come Windows (z-f-dev, novembre 2026)
 
-Scritto in una sessione nel cloud: compilato senza avvisi nuovi con zig (incrociata da Linux),
-**non ancora compilato con MSVC né provato a schermo** quando è stato scritto (il prompt 010,
-sopra, ha poi provato a schermo il tema dalle opzioni e all'avvio). Da provare a 100% e a 175%:
+Il prompt 010 (36057fa) ha provato a schermo, a 175%, il tema dalle opzioni nei tre passaggi e
+l'avvio con `tema=chiaro` e Windows in scuro (nessun lampo); il cambio vero in Windows è nella
+sezione del prompt 010. Da provare a 100% e a 175%:
 
 - [ ] **Avvio** con Windows in chiaro e in scuro, `tema` assente (Come Windows): il fondo che
-      compare prima del primo frame è già del tema giusto; nessun lampo dell'altro tema. Con
-      `tema=chiaro` e Windows in scuro (e il contrario) il lampo prima del primo frame è al massimo
-      quello del fondo della finestra (il tema scelto arriva con `impostazioni.txt`, entro i 100 ms
-      dell'attesa).
-- [ ] **Opzioni → Aspetto → Tema**: ‹ e › passano Come Windows → Scuro → Chiaro; tutto cambia
-      subito (lista, barra laterale, schede, barre, menu, tooltip, pannelli, F12, anteprima di
-      testo e cartelle, Vai a, campo del filtro, interruttori); `impostazioni.txt` ha `tema=…`.
-- [ ] **Cambio in Windows** (Personalizzazione → Colori → modalità app) con Come Windows: [z]f
-      segue senza riavvio; con Scuro o Chiaro scelti a mano non cambia. Nel registro
-      (`z-f-log.txt`) nessun "messaggio lento" per il cambio.
+      compare prima del primo frame è già del tema giusto; nessun lampo dell'altro tema.
 - [ ] **Cornice**: bordo e ombra della finestra di Windows nel tema; pulsanti
       riduci/ingrandisci/chiudi.
 - [ ] **Menu completo di Windows** (Shift+tasto destro o l'opzione) chiaro nel tema chiaro, scuro
@@ -565,24 +543,12 @@ mouse: non è [z]f, è la barra dello strumento dello schermo in alto a destra, 
 Cartella di prova: `python -I prove\colonne-prova.py <cartella>` (dal 27/11 i file grandi sono
 sparsi davvero: prima `f.truncate()` li scriveva interi, 31 GB). Le fasi dello scorrimento morbido
 si leggono con catture dei pixel veri (`prove\rotella-cattura.ps1`). Le voci:
-- [ ] mouse fermo su una voce mentre si scrive un filtro e mentre la cartella si ricarica (un file
-      creato da fuori): l'hover segue; un tooltip aperto o in arrivo si chiude se cambia la voce.
-      Claude, 1/12: col filtro sì (tooltip aperto chiuso, quello in arrivo non compare). Con la
-      ricarica **no**: l'hover passa alla voce nuova, ma il tooltip della voce di prima resta, col
-      suo testo ("file 029 anno.JPG" sopra "file 020 2019.jpg") o ridotto a un riquadro vuoto,
-      finché il mouse non si muove; tre volte, con e senza gruppi. In `docs/da-sistemare.md`;
-- [ ] "Sposta nel Cestino" dal menu col tasto destro, tenendo Shift premuto al clic: va nel
-      Cestino (Ctrl+Z lo rimette); Shift+Canc chiede ancora l'eliminazione definitiva. Claude,
-      1/12: Shift+Canc chiede "Rimuovere in modo definitivo il file?" (risposto No); senza Shift la
-      voce del menu manda nel Cestino e Ctrl+Z lo rimette. Con Shift **no**: premere Shift chiude
-      il menu (`menuKey`: ogni tasto che non è frecce, Invio o Spazio lo chiude), e il clic finisce
-      nella lista come Shift+clic (selezione da file 000d a file 056). In `docs/da-sistemare.md`;
 - [ ] trascinando la barra di scorrimento della lista (e dell'anteprima), Alt+Tab: tornando, la
       lista non segue il mouse senza tasto. Claude, 1/12: non fatta, lo strumento dello schermo non
       manda tasti col tasto del mouse premuto (neanche in una chiamata a parte). Resta a Zyruel;
-- [ ] tooltip delle righe Dimensione del testo (Scorciatoia Ctrl+/−, Predefinita Ctrl+0), Barra
-      laterale (Ctrl+B), Anteprima (Alt+P), Posizione dell'anteprima (Alt+Shift+P), anche a 175%.
-      Claude, 1/12 a 100%: i quattro tooltip con quelle righe. Resta a 175% (il monitor era a 100%).
+- [ ] a 175%, i tooltip delle righe Dimensione del testo (Scorciatoia Ctrl+/−, Predefinita
+      Ctrl+0), Barra laterale (Ctrl+B), Anteprima (Alt+P), Posizione dell'anteprima (Alt+Shift+P)
+      (a 100% provati da Claude l'1/12).
 
 Seconda parte (28/11), provata da Claude solo a 100%. Da provare:
 - [ ] le stesse etichette troncate e l'atlante delle miniature con le due liste, a 175%. L'1/12 il
@@ -618,9 +584,7 @@ Restano:
 - [ ] Dimensione con "Dimensione delle cartelle" accesa in una cartella con sottocartelle ancora
       da contare: "Cartelle" nel menu, poi le cartelle entrano nella loro fascia mentre arrivano i
       totali, senza che la lista scorra;
-- [ ] dentro uno zip, il filtro di Dimensione con l'opzione "Dimensione delle cartelle" spenta;
-- [ ] con la finestra ingrandita: lo strumento dello schermo non faceva arrivare i movimenti del
-      mouse in alto a destra (probabilmente la sua barra), da riprovare a mano.
+- [ ] dentro uno zip, il filtro di Dimensione con l'opzione "Dimensione delle cartelle" spenta.
 
 ## Colonne a scelta ed estensioni nascoste (z-f-dev, novembre 2026)
 
@@ -667,7 +631,8 @@ Fase 2 (testi), provata solo a 100%:
 - [ ] a 175%: con le descrizioni più lunghe se ne troncano di più (tooltip col testo intero).
 
 Fase 3 (finestra), provata solo a 100%:
-- [ ] "Ctrl+D aggiunge" con i preferiti vuoti (non provato: si sarebbero dovuti togliere);
+- [ ] "Ctrl+D aggiunge" con i preferiti vuoti: si legge e non si sovrappone a Questo PC (non
+      provato: si sarebbero dovuti togliere; con `prove\dev.bat` i dati sono quelli di z-f-dev);
 - [ ] a 175%: le stesse cose, e quante lettere del nome di un'unità restano prima di "… (C:)".
 
 ## Correzioni del controllo prima della 1.0.0-beta.7 (z-f-dev, novembre 2026)
@@ -704,8 +669,8 @@ finisce a `footY`. Provato da Claude in z-f-dev, nella cartella di `prove\antepr
   controllo, sopra l'anteprima (c'era posto); ora si apre sempre sopra;
 - [ ] finestra bassa: l'anteprima sparisce (resta aperta) e torna allargandola; aprirla senza
   spazio: avviso "troppo bassa";
-- [ ] Icone grandi nell'anteprima in basso a 175% a tutto schermo (atlante, `da-sistemare.md`);
-  Elenco in basso con la barra di scorrimento orizzontale (il bordo non la prende);
+- [ ] Elenco nell'anteprima in basso con la barra di scorrimento orizzontale (il bordo non la
+  prende);
 - [ ] trascinamento di file da e verso l'anteprima in basso; rettangolo nella lista accanto al
   bordo; rinomina nell'anteprima in basso;
 
@@ -720,8 +685,6 @@ prova: `prove\anteprima-prova.py`.
   dopo una rilettura;
 - [ ] con un testo o un'immagine nell'anteprima, il controllo della vista in fondo a destra resta
   inerte;
-- [ ] a 175%: lista in Icone piccole a tutto schermo con l'anteprima in Icone grandi (atlante con 81
-  posti, `docs/da-sistemare.md`);
 - [ ] tastiera nell'anteprima (provati Tab, frecce, Fine, Canc, F2, Ctrl+Shift+N, Esc): PagSu e
   PagGiù, Home, Ctrl+A, Invio, Ctrl+C/X/V, F5, Alt+Invio, tasto Menu; Alt+← e Ctrl+T restano della
   finestra;
@@ -739,10 +702,9 @@ aperte, menu di sistema sullo spazio vuoto della barra del titolo. Resta:
 ## Versione nelle opzioni come collegamento (z-f-dev, novembre 2026)
 
 Tolti data e compilatore dal piede delle opzioni; la versione apre la sua Release su GitHub;
-l'anello del controllo resta almeno un giro. Restano:
-- [ ] con `build\z-f.exe` un clic sull'icona mostra l'anello per circa un giro, poi la spunta;
-- [ ] con una versione nuova pronta, "Aggiorna a [z]f …" si clicca ancora per intero (niente
-      collegamento).
+l'anello del controllo resta almeno un giro. Resta:
+- [ ] con una versione nuova pronta (`aggiornamenti-prova.py`), "Aggiorna a [z]f …" nel piede
+      delle opzioni, in `C_TEXT`, si clicca per intero insieme alla freccia (niente collegamento).
 
 ## Banda in fondo all'anteprima (z-f-dev, novembre 2026)
 
@@ -773,8 +735,8 @@ riga del percorso, a sinistra di ←, gemello di ◨. "Nuova finestra" ha Ctrl+N
 scheda; "Ripeti" è nel menu dello sfondo quando c'è. Restano:
 - [ ] **a 175%** (Zyruel): ⚙ e ▯ ben centrati, e la distanza fra ▯ e ← uguale a quella fra ☆ e ◨;
 - [ ] **versione nuova pronta** (`aggiornamenti-prova.py`): pallino su ⚙, tooltip con "Aggiorna a
-      [z]f …", piede delle opzioni con "Aggiorna a [z]f …" in `C_TEXT` cliccabile insieme alla
-      freccia; l'avviso dice "… o subito dalle opzioni";
+      [z]f …"; l'avviso dice "… o subito dalle opzioni" (il piede delle opzioni è nella sezione
+      "Versione nelle opzioni come collegamento").
 
 ## Zoom della lista e vista nella barra di stato (z-f-dev, novembre 2026)
 
@@ -821,9 +783,9 @@ vista nessuno.
 
 Il registro di Windows non lo tocca Claude: l'interruttore lo usa Zyruel.
 
-- [ ] **Con l'integrazione già attiva da prima:** le opzioni dicono "Attivo senza gli zip: un clic
-      li aggiunge" (menu ≡: "attivo (senza zip)"); un clic → "attivo", e l'avviso dice "cartelle,
-      unità e zip".
+- [ ] **Con l'integrazione attivata prima della 1.0.0-beta.6:** le opzioni dicono "Attivo senza
+      gli zip: un clic li aggiunge"; un clic → "attivo", e l'avviso dice "cartelle, unità e zip".
+      (Dubbio: se Zyruel ha già cliccato, sul suo PC il caso non c'è più.)
 - [ ] **Tasto destro su uno zip** in Esplora file: "Apri in [z]f" in grassetto, "Estrai tutto…"
       ancora lì.
 - [ ] **Zip cifrato** aperto in [z]f, doppio clic su un file: si apre ancora in Esplora file (il
@@ -871,19 +833,6 @@ Provato da Zyruel su un altro PC. Resta:
 
 - [ ] Ctrl+V di un percorso copiato ci va con Invio; un percorso che non esiste: avviso come prima
   (non provato: avrebbe scritto negli appunti di Zyruel).
-
-## Destinazione mai più larga di Nome (z-f-dev, novembre 2026)
-
-Provato da Zyruel su un altro PC con l'anteprima aperta. In una cartella di prova con
-collegamenti e la finestra non a tutto schermo (con Tipo visibile il bordo è Destinazione|Tipo):
-
-- [ ] Bordo Destinazione|Data verso sinistra: Data si allarga (prima era bloccata) e Destinazione
-  cede fino al minimo; Nome non si muove. **Non va così** (Claude, 1/12): a finestra larga, con
-  Nome più largo di Destinazione, allargando Tipo verso sinistra cede Nome e Destinazione resta
-  com'è; con Destinazione al pari di Nome cedono tutti e due. È il comportamento di
-  `layoutItems` (Nome prende quello che avanza, Destinazione cede solo quando Nome è al minimo),
-  non quello del messaggio del commit a6150e0 ("lo spazio lo cede Destinazione"): da decidere con
-  Zyruel quale dei due vuole.
 
 ## Una finestra per ogni cartella aperta da fuori (z-f-dev, novembre 2026)
 
@@ -1089,17 +1038,15 @@ in una cartella di prova. Il registro scrive il motivo di ogni errore ("aggiorna
 un controllo fallito si ripete da solo un'ora dopo.
 
 Restano a Zyruel:
-- [ ] **La spunta:** con GitHub vero, dopo la pubblicazione della 1.0.0-beta.3, un clic sulla
-      versione nel menu ≡ mostra l'anello e poi la spunta ("[z]f … è l'ultima versione").
 - [ ] **Schede riaperte all'avvio:** accendila, apri tre schede, chiudi [z]f e riaprilo (senza
       cartella, per esempio dal menu Start): tornano le tre schede, con quella attiva di prima.
       Poi riaprilo su una cartella (doppio clic sul desktop): le schede di prima più quella.
 - [ ] **Spegnimento:** con l'opzione accesa e [z]f aperto, riavvia Windows: le schede tornano.
-- [ ] **Avvio:** `prove\avvio.bat` (a PC libero): il contenuto deve comparire come prima (64–80 ms),
-      con l'opzione spenta e accesa.
-- [ ] **Il primo aggiornamento vero:** dalla 1.0.0-beta.3 alla successiva, quando ci sarà: il
-      pallino su ≡, "Aggiorna a [z]f …", il riavvio di tutte le finestre (anche una aperta con
-      "Nuova finestra") con le loro schede e posizioni, poi "Aggiornato a [z]f …".
+- [ ] **Avvio:** `prove\avvio.bat` (a PC libero) con l'opzione accesa: il contenuto deve comparire
+      come con l'opzione spenta (64–80 ms).
+- [ ] **Un aggiornamento vero con più finestre aperte** (anche una aperta con "Nuova finestra"):
+      il riavvio di tutte, con le loro schede e posizioni, poi "Aggiornato a [z]f …". (Con una
+      finestra sola provato il 25/11 dalla Release 1.0.0-beta.3, 731a3d4.)
 
 ## Percorsi di rete sotto Questo PC (z-f-dev, novembre 2026)
 
@@ -1127,7 +1074,10 @@ dell'anteprima è stato tolto. DESIGN, "Barra laterale", "Barra di stato", "Barr
 
 **Da provare:**
 - [ ] trascinare il bordo dell'anteprima: si comporta come prima (Esc torna a prima, doppio clic 360);
-- [ ] Esc mentre si trascina il bordo della barra laterale: torna alla larghezza di prima;
+- [ ] Esc mentre si trascina un bordo (della barra laterale, dell'anteprima, di una colonna): torna
+      alla larghezza di prima; sopra i bordi il cursore ↔ (negli screenshot non si vede); un clic
+      sul bordo di una colonna non ordina (lo strumento dello schermo non manda tasti col mouse
+      premuto: a Zyruel);
 - [ ] barra laterale con molte voci: scorre fino in fondo alla finestra e l'ultima voce si raggiunge;
 - [ ] un avviso lungo (per esempio un errore) con molti selezionati: finisce in "…" prima della selezione;
 - [ ] con la barra dei tempi accesa, il pannello F12 sta sopra le due barre, non le copre;
@@ -1150,7 +1100,6 @@ Zyruel.
   allineata a quella di "Preferiti", nomi lunghi delle unità di rete tagliati prima dello spazio libero;
 - [ ] Questo PC chiuso o aperto si ricorda al riavvio;
 - [ ] a 175%, la sfumatura della pillola della voce in uso su Questo PC e sulle unità;
-- [ ] preferiti vuoti: la riga "Ctrl+D aggiunge" non si sovrappone a Questo PC;
 - [ ] trascinare file su un'unità rientrata: l'indicatore è sulla riga giusta;
 - [ ] barra laterale più alta della finestra: lo scorrimento arriva fino all'ultima unità.
 
@@ -1232,7 +1181,6 @@ il primo frame, tasti ricavati dalla tabella delle scorciatoie. Come funzionano 
 Attivazione dopo il primo frame, da provare a mano:
 - [ ] [z]f al posto di Explorer: Win+E, una cartella aperta dal desktop, "Apri percorso file" da
       un'altra app: la finestra nuova viene in primo piano;
-- [ ] una seconda apertura mentre [z]f è già aperto: la cartella va nella finestra esistente come prima.
 
 Comandi della shell e tasti, da provare a mano:
 - [ ] Shift+Canc su pochi file in una cartella vera: conferma come prima, "Sì" li elimina e la
@@ -1242,9 +1190,10 @@ Comandi della shell e tasti, da provare a mano:
 - [ ] Proprietà di più voci da menu (tasto destro → Proprietà) e da Alt+Invio;
 - [ ] Ctrl+C e Ctrl+X su un'unità in Questo PC, poi Incolla in Explorer (ci si aspetta che
       Explorer rifiuti come prima: è la stessa operazione della shell);
-- [ ] i tasti non provati qui: Ctrl+P, Ctrl+L, F5, Ctrl+D (aggiunge e toglie dai preferiti),
-      Ctrl+Shift+2 e 4, Ctrl+Y, Ctrl+C/X/V su file, Ctrl+Shift+C; e che Alt+F4 chiuda ancora la
-      finestra e Alt+Spazio apra il menu di sistema.
+- [ ] i tasti presi dalla tabella delle scorciatoie (`kShortcuts`, Opzioni › Scorciatoie) uno per
+      uno: Ctrl+P e Ctrl+G, Ctrl+L e F4 (Vai a col percorso), F5, Ctrl+D (aggiunge e toglie dai
+      preferiti), Ctrl+Shift+2…6, Ctrl+Y e Ctrl+Shift+Z, Ctrl+C/X/V su file, Ctrl+Shift+C; e che
+      Alt+F4 chiuda ancora la finestra (Alt+Spazio: provato il 2/12, sezione "Finestre nuove").
 
 ## Inizio di un trascinamento con molte voci (z-f-dev, novembre 2026)
 
@@ -1268,8 +1217,6 @@ Le voci di `prompt-dopo-il-controllo.md`, corrette una per una. Da provare a man
 - [ ] Ctrl+V nella rinomina e in "Vai a" (il testo arriva e "Vai a" cerca);
 - [ ] "[z]f al posto di Explorer" acceso e spento dalle opzioni: l'interruttore si aggiorna
       all'avviso, nel registro una riga "al posto di Explorer" con il tempo;
-- [ ] due finestre di [z]f, chiudi quella usata per ultima: un dialogo Apri salta nella cartella
-      dell'altra;
 - [ ] icone di .lnk ed .exe su una condivisione lenta: le altre icone arrivano lo stesso.
 
 ## Velocità: misure e memoria delle miniature (z-f-dev, novembre 2026)
@@ -1281,23 +1228,7 @@ WIC"; il primo `Present` sulla GPU ora si chiama "primo Present GPU". Non provat
       Elenco (Ctrl+Shift+3): in Gestione attività la memoria di z-f-dev scende; tornando in griglia le
       miniature ricompaiono subito;
 - [ ] **F12 in griglia:** le righe "creazione dell'atlante" e "primo caricamento di WIC" hanno
-      valori sensati (se la prima immagine la apre la griglia);
-- [ ] **log:** all'avvio "primo Present GPU" al posto di "Present lento".
-
-## Coerenza: colori e misure da theme.h (z-f-dev, novembre 2026)
-
-Colori e misure portati in `theme.h` con gli stessi valori: a 100% l'aspetto non deve cambiare; a
-scale diverse cambia al massimo un pixel (margine di tooltip e menu dal bordo, pallino
-dell'interruttore, × e + delle schede). + e × delle schede e × del filtro ora sfumano. Da
-guardare, z-f-dev accanto a `build\z-f-0.21.exe --new-window`:
-- [ ] **barra del titolo:** schede, separatori, titolo, + e × (ora sfumano entrando e uscendo col
-      mouse), pulsante chiudi rosso col simbolo bianco;
-- [ ] **barra laterale:** voci, spazio libero, barra d'uso, pillola dell'unità più chiara, "Ctrl+D
-      aggiunge" con i preferiti vuoti;
-- [ ] **barra di stato:** campo del filtro e la sua × (sfuma);
-- [ ] **opzioni (Ctrl+,):** misura del pannello, interruttori (il pallino), "13 px", carattere, ricerca;
-- [ ] **tooltip e menu** vicino al bordo destro e in basso della finestra;
-- [ ] **file nascosti** con l'icona attenuata, in elenco, in griglia e nell'anteprima di una cartella.
+      valori sensati (se la prima immagine la apre la griglia).
 
 ## Niente duplicati (z-f-dev, novembre 2026)
 
@@ -1354,10 +1285,11 @@ Restano a te (lo strumento di Claude non lascia cliccare nei dialoghi):
       non deve muoversi (anche se nel dialogo sei andato altrove);
 - [ ] dialoghi veri: Blocco note (Apri, Salva con nome), Paint, un browser (carica file), Office o
       LibreOffice, un programma vecchio; nessuno deve chiudersi o cadere;
-- [ ] con due finestre di [z]f agisce l'ultima usata; con l'opzione spenta non succede niente;
-- [ ] colonna Dimensione su un disco lento o una cartella enorme: il PC resta reattivo; ordinando
-      per Dimensione le cartelle già contate si ordinano per totale; dopo una copia dentro una
-      sottocartella il suo totale si aggiorna.
+- [ ] con l'opzione dei dialoghi spenta non succede niente (con due finestre di [z]f: sezione
+      "Correzioni della revisione prima della 1.0.0-beta.9");
+- [ ] colonna Dimensione su un disco lento o una cartella enorme: il PC resta reattivo; dopo una
+      copia dentro una sottocartella il suo totale si aggiorna (dubbio: forse solo dopo `DS_FRESH`,
+      vedi "F5 non riconta le sottocartelle cambiate" in `docs/da-sistemare.md`).
 
 ## Primi commenti (0.20)
 
@@ -1368,17 +1300,15 @@ Per provare senza una rete: `\\localhost\D$` collegata su Z: con "Connetti". Att
 Restano a te:
 - [ ] **un'unità di rete vera**: deve avere il nome della condivisione, come in Explorer; un'unità non raggiungibile non deve bloccare niente;
 - [ ] **Disconnetti con un file aperto** sull'unità (in Notepad): avviso "ci sono file aperti";
-- [ ] Ctrl+clic e clic centrale su Questo PC aprono una scheda; con la sezione Unità chiusa sparisce;
-- [ ] con l'opzione accesa, il tasto Menu della tastiera apre il menu della shell; l'opzione
-      resta dopo il riavvio.
+- [ ] Ctrl+clic e clic centrale su Questo PC nella barra laterale aprono una scheda;
+- [ ] con l'opzione del menu completo della shell accesa (`menu_completo`), anche il tasto Menu
+      della tastiera apre il menu della shell; l'opzione resta dopo il riavvio.
 
 ## Vista a griglia con miniature (0.19)
 
 Cartella di prova: `python prove\griglia-prova.py <cartella>` (circa 3.000 file finti).
 
 Restano a te:
-- [ ] **Ctrl+rotellina in griglia** cambia piccole ↔ medie ↔ grandi (in elenco resta il testo).
-      Claude non riesce a tenere Ctrl con la rotellina.
 - [ ] **Trascinamento dalla griglia**: da miniatura o nome di una voce selezionata partono i file;
       da una voce non selezionata il rettangolo. Rilascio su una cartella della griglia (bordo
       attorno alla voce). Claude non l'ha provato per non spostare file veri.
@@ -1386,10 +1316,10 @@ Restano a te:
       tastiera (tasto Menu) sotto la voce del cursore.
 - [ ] **Una cartella di foto vera del telefono** (HEIC, se hai il codec) e una **di rete**: le
       miniature arrivano senza bloccare niente; uscendo dalla cartella di rete le altre restano veloci.
-- [ ] **OneDrive solo online**: niente download, solo le miniature che Windows ha già.
 - [ ] **Scala 150%** (o un altro monitor): il riquadro e le miniature si rifanno alla misura nuova.
 - [ ] **Da decidere:** l'aspetto (riquadri, nome su due righe, cartelle e icone a metà del
-      riquadro, cursore) e i 6 thread di WIC, che per un attimo occupano metà dei core.
+      riquadro, cursore) e i thread delle miniature (metà dei core, da 2 a 8), che per un attimo
+      occupano metà del processore.
 
 ## Annulla e ripeti (0.19)
 
@@ -1408,19 +1338,15 @@ Restano a te:
 - [ ] **Ctrl+Z mentre scrivi** (rinomina, percorso, "Vai a", ricerca delle opzioni): non tocca i file.
 - [ ] **Da decidere:** un annullamento che non riesce per un motivo definitivo (posto occupato,
       file sparito, modificato dopo) esce dalla cronologia, come in Explorer: il Ctrl+Z dopo annulla
-      l'operazione precedente. Per un motivo che può passare (file in uso, Annulla, permessi) ora
-      resta e si riprova (sezione 000000). Ti va bene questa divisione?
-- [ ] **Da decidere:** cambiano strada Incolla, Canc/Elimina e il rilascio di file veri: ora li fa
-      [z]f con `IFileOperation`, non la shell. Usa per qualche giorno z-f-dev al posto di z-f per
-      vedere se qualcosa si comporta diversamente da prima.
+      l'operazione precedente. Per un motivo che può passare (file in uso, Annulla, permessi)
+      resta e si riprova. Ti va bene questa divisione? (È già scritta in `docs/DESIGN.md`, "annulla
+      e ripeti": manca il sì di Zyruel.)
 
 ## Pannello di anteprima (z-f-dev)
 
 Cartella di prova: `python prove\anteprima-prova.py <cartella>`.
 
 Restano a te (Claude non può tenere un tasto premuto mentre trascina, né usare la rete):
-- [ ] **Esc a metà trascinamento del bordo:** torna la larghezza di prima. Il cursore ↔ sul bordo
-      (negli screenshot il cursore non si vede).
 - [ ] **Freccia tenuta premuta** davvero (la ripetizione della tastiera) in una cartella con molte
       foto grandi: la lista scorre come prima, l'anteprima non lampeggia.
 - [ ] **File lenti:** su un'unità di rete l'interfaccia non si blocca; se tarda si vedono il nome e
@@ -1436,8 +1362,8 @@ Restano a te (Claude non può tenere un tasto premuto mentre trascina, né usare
 Provati solo senza schermo: `recenti.txt` e la ricerca su 20.000 nomi (0,3 ms a tasto). Tutto il
 resto va visto:
 
-- [ ] **Apertura:** Ctrl+P, Ctrl+G e ≡ → "Vai a…" aprono il pannello sotto la riga del percorso,
-      in dissolvenza come un menu; lo stesso tasto lo richiude. La voce del menu ≡ mostra "Ctrl+P".
+- [ ] **Apertura:** Ctrl+P e Ctrl+G aprono il pannello sotto la riga del percorso, in dissolvenza
+      come un menu; lo stesso tasto lo richiude.
 - [ ] **Campo vuoto:** mostra le cartelle recenti (naviga un po' prima: alla prima apertura ci
       sono solo quelle visitate), non quella aperta. Il primo giorno, senza recenti: preferiti e unità.
 - [ ] **Ricerca:** "dl" → Download; "doc" → Documenti; le lettere trovate sono in blu, nel nome o
@@ -1467,14 +1393,8 @@ resto va visto:
 Restano soprattutto le prove con un tasto premuto insieme al mouse, che lo strumento dello schermo
 non fa:
 
-- [ ] **Ctrl+rettangolo** alterna le righe toccate (quelle già selezionate si deselezionano);
-      **Shift+rettangolo** le aggiunge alla selezione che c'era.
-- [ ] **Esc a metà rettangolo:** il rettangolo sparisce e torna la selezione di prima del clic.
-      **Esc a metà trascinamento di un bordo:** torna la larghezza di prima.
 - [ ] **Aspetto:** il fondo `C_MARQUEE` (azzurro al 20% circa) e il contorno 1 px ti piacciono?
       Angoli squadrati come Windows: va bene?
-- [ ] **Cursore ↔** sopra i bordi dell'intestazione, con la linea verticale sottile (non si vedeva
-      negli screenshot). Un clic sul bordo non deve ordinare.
 - [ ] **Dove parte cosa:** dal nome di una voce non selezionata parte il
       rettangolo (provato da Claude); da icona e nome di una voce già selezionata il trascinamento
       dei file (provato da Claude: parte, e senza destinazione non fa niente). Per trascinare un
@@ -1482,8 +1402,9 @@ non fa:
       trascinamento vero verso un'altra cartella di prova.
 - [ ] **Scorrimento:** la velocità vicino al bordo e oltre ti sembra giusta? Parte già quando il
       mouse è sull'ultima riga visibile: se dà fastidio si riduce la fascia.
-- [ ] **Finestra stretta:** stringendo la finestra il nome resta leggibile e cedono prima Data,
-      poi Dimensione; riallargandola tornano le larghezze scelte.
+- [ ] **Finestra stretta:** stringendo la finestra il nome resta leggibile e le colonne cedono
+      nell'ordine di `kColYield` (Destinazione, Attributi, Data creazione, Tipo, Data modifica,
+      Dimensione); riallargandola tornano le larghezze scelte.
 - [ ] **Tasto destro e doppio clic** fuori dal nome si comportano come prima (menu, apre).
 - [ ] **Copia e collegamento verificati:** Claude non ha potuto tenere premuti Ctrl o Alt durante
       il trascinamento. Prova Ctrl+trascinamento verso un'altra cartella ("Copiato in …"), verso
@@ -1498,14 +1419,9 @@ Per le prove di trascinamento conviene una cartella di prova con file finti, non
 
 - [ ] **Pannello F12:** ora ha il fondo `C_MENU` (un po' più chiaro di prima), l'ombra e la
       dissolvenza d'ingresso, come menu e tooltip. Va bene così?
-- [ ] **Menu identici a prima:** file, sfondo, ≡, scheda, preferito. Ogni voce ha la stessa
-      scorciatoia di prima.
-- [ ] Nel menu ≡, la riga della versione **non** mostra "Ctrl+,".
 - [ ] Nel menu di una cartella selezionata, "Aggiungi ai preferiti" **non** mostra Ctrl+D e
       aggiunge quella cartella, non quella aperta.
 - [ ] "Apri in nuova scheda" funziona dalla lista e dal menu di un preferito.
-- [ ] Opzioni (Ctrl+,): la riga "Clic centrale — Apre una cartella in una nuova scheda" (prima era
-      "Clic centrale su una cartella — La apre in una nuova scheda"); la ricerca trova ancora tutto.
 
 ## Trascinamento
 
