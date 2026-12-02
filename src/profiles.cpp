@@ -448,6 +448,7 @@ static bool g_keyRepeat = false;
 static bool g_profDelHeld = false;
 struct ProfileMenu {
     int glyph = PG_NONE; // glifo sotto il mouse, sulla voce attiva
+    HoverFade glyphFade; // il suo fondo in dissolvenza (DESIGN §5): voce i, glifo g → i * 4 + g
     int armed = -1;      // voce con l'eliminazione da confermare
     bool naming = false; // "Crea profilo…" è la casella del nome
     TextField field;
@@ -501,15 +502,19 @@ static void profMenuRebuild() {
     if (!A.menu.open || A.menu.kind != MENU_PROFILE) return;
     PopupMenu& m = A.menu;
     double opened = m.openedAt;
+    HoverFade fade = m.fade; // la voce attiva non rientra in dissolvenza (hoverFadeMoved, sotto)
     bool onNew = m.hot >= 0 && m.hot < (int)m.items.size() && m.items[m.hot].id == M_PROFILE_NEW;
     int hot = m.hot, first = m.first;
     bool pressed = m.pressed; // un clic già premuto vale al rilascio
     PM.armed = -1;
     PM.glyph = PG_NONE;
+    PM.glyphFade = HoverFade(); // le voci cambiano posto: il fondo di un glifo non resta su un'altra
     profMenuBuild(nowMs(), false); // menuPlace rimette in cima un menu che scorre
     m.openedAt = opened;
+    m.fade = fade;
     m.pressed = pressed;
     m.hot = onNew ? (int)m.items.size() - 1 : hot < (int)PF.v.size() ? hot : -1;
+    hoverFadeMoved(m.fade, m.hot);
     m.first = std::max(0, std::min(first, (int)m.items.size() - m.visible));
     menuEnsureVisible();
 }
@@ -603,6 +608,12 @@ static void profMenuChar(wchar_t c) {
     A.dirty = true;
 }
 
+// Una volta per frame, prima delle voci (drawMenu)
+static void profMenuFade(double dt) {
+    int hot = A.menu.hot;
+    hoverFadeUpdate(PM.glyphFade, PM.glyph != PG_NONE && hot >= 0 ? hot * 4 + PM.glyph : -1, dt);
+}
+
 // Disegno di una voce (drawMenu): la casella al posto di "Crea profilo…" (-1: la riga è fatta);
 // sulla voce attiva i glifi. Restituisce dove finisce l'etichetta
 static float profMenuItem(int i, float y, float k, float textEnd) {
@@ -616,19 +627,21 @@ static float profMenuItem(int i, float y, float k, float textEnd) {
     if (i != m.hot) return textEnd;
     float saveX, delX, gw;
     profGlyphs(saveX, delX, gw);
-    auto glyph = [&](float gx, uint32_t cp, bool hot, uint32_t col) {
-        if (hot) drawChromeBg(gx, y, gw, m.ih, C_HOVER_STRONG, k);
+    k *= hoverAlpha(m.fade, i); // i glifi entrano con la voce
+    auto glyph = [&](float gx, uint32_t cp, int g, uint32_t col) {
+        float ga = hoverAlpha(PM.glyphFade, i * 4 + g);
+        if (ga > 0) drawChromeBg(gx, y, gw, m.ih, C_HOVER_STRONG, k * ga);
         drawUiIcon(gx, y, gw, m.ih, cp, fadeA(col, k));
     };
     bool armed = PM.armed == i;
-    glyph(delX, IC_DELETE, PM.glyph == PG_DEL, armed ? C_ERR : PM.glyph == PG_DEL ? C_TEXT : C_DIM_SEL);
+    glyph(delX, IC_DELETE, PG_DEL, armed ? C_ERR : PM.glyph == PG_DEL ? C_TEXT : C_DIM_SEL);
     float left = saveX;
     if (armed) {
         int n = (int)wcslen(kProfArmed);
         left = delX - px(ui::GAP_XS) - (float)textWidth(kProfArmed, n);
         drawText(left, y + floorf((m.ih - F.lineH) * 0.5f), kProfArmed, n, fadeA(C_ERR, k));
     } else {
-        glyph(saveX, IC_SAVE, PM.glyph == PG_SAVE, PM.glyph == PG_SAVE ? C_TEXT : C_DIM_SEL);
+        glyph(saveX, IC_SAVE, PG_SAVE, PM.glyph == PG_SAVE ? C_TEXT : C_DIM_SEL);
     }
     return std::min(textEnd, left - px(ui::GAP_M));
 }

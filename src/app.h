@@ -88,6 +88,9 @@ struct SideItem {
     UINT driveType = 0;
     uint64_t total = 0, free = 0;
 };
+// Evidenziazione al passaggio del mouse che sfuma: entra la voce nuova, esce la precedente
+struct HoverFade { int cur = -1, prev = -1; float a = 0, pa = 0; };
+
 struct PopupMenu {
     bool open = false, background = false, pressed = false;
     // La pressione è il secondo clic di un doppio clic (WM_LBUTTONDBLCLK): la conferma sul posto
@@ -95,6 +98,7 @@ struct PopupMenu {
     bool pressedDbl = false;
     float x = 0, y = 0, w = 0, h = 0, ih = 0, sepH = 0, pad = 0, vpad = 0;
     int hot = -1;
+    HoverFade fade;      // la voce attiva entra in dissolvenza (DESIGN §5); da capo a ogni apertura
     POINT screenPt = {}; // per "Altre opzioni…"
     int kind = 0;        // MENU_LIST, MENU_SIDE, MENU_TAB
     double openedAt = 0; // per la dissolvenza d'apertura
@@ -145,9 +149,6 @@ struct TabState {
     int pendingHistory = 0;
     std::wstring pendingMoved; // A.movedTo della scheda lasciata a metà caricamento
 };
-
-// Evidenziazione al passaggio del mouse che sfuma: entra la voce nuova, esce la precedente
-struct HoverFade { int cur = -1, prev = -1; float a = 0, pa = 0; };
 
 // Cartelle tra le voci della vista, per i contatori della barra in fondo (viewDirs, render.cpp): si
 // contano di nuovo solo quando cambiano Listing o numero di voci, o se dirty (un filtro diverso può
@@ -339,6 +340,7 @@ struct App {
     int favPress = -1, favPressX = 0, favPressY = 0, favDropAt = -1;
     int favTrashHover = -1, favTrashArmed = -1;
     int sideOffHover = -1; // glifo "non raggiungibile" sotto il mouse (sideOffAt)
+    HoverFade sideGlyphFade; // fondo del glifo sotto il mouse: cestino della voce i (2i), "non raggiungibile" (2i + 1)
     float sideScroll = 0;
     uint64_t sideGen = 0;
     double sideLoadedAt = -1e9;
@@ -633,6 +635,7 @@ static void profMenuMove(int x, int y);
 static bool profMenuKey(WPARAM vk);
 static void profMenuChar(wchar_t c);
 static float profMenuItem(int i, float y, float k, float textEnd);
+static void profMenuFade(double dt);
 static void undoCounts(int& undo, int& redo);     // fileops.cpp: lunghezza della cronologia (F12)
 static void shellOpenStart(const std::wstring& path); // shell.cpp
 static uint64_t zipJobStart(int kind, std::vector<uint32_t> items); // zipout.cpp: estrae le voci (ZJ_OPEN, ZJ_COPY, ZJ_DRAG)
@@ -672,7 +675,7 @@ static void recentLoaded(const std::vector<std::wstring>& lines); // goto.cpp: r
 static void gotoOpen();                              // goto.cpp
 static void gotoOpenHere();                          // goto.cpp: dalla cartella aperta (clic sul percorso, Ctrl+L, F4)
 static bool gotoIsOpen();                            // goto.cpp
-static void drawGoto();                              // goto.cpp
+static void drawGoto(double dt);                     // goto.cpp
 static bool gotoTipTarget(int x, int y, int& index); // goto.cpp: voce sotto il mouse, per il tooltip
 static bool gotoTipBuild(int index);                 // goto.cpp: contenuto del tooltip di una voce
 static void previewSync();                           // preview.cpp: chiede l'anteprima se la voce è cambiata

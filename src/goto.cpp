@@ -143,6 +143,7 @@ struct GotoPanel {
     std::wstring typed;           // percorso scritto
     int absDir = -1;              // percorso scritto: la cartella di cui si mostrano le sottocartelle
     int hot = 0, first = 0, visible = 0;
+    HoverFade fade;               // la voce attiva entra in dissolvenza (DESIGN §5); da capo a ogni apertura
     float x = 0, y = 0, w = 0, h = 0, fieldY = 0, listY = 0, ih = 0; // geometria
 } GT;
 
@@ -603,6 +604,7 @@ static void gotoSearch(bool keepHot) {
         for (int i = 0; i < (int)GT.res.size(); i++)
             if (samePath(gotoResPath(GT.res[i]), hotPath)) { GT.hot = i; GT.first = first; break; }
     }
+    hoverFadeMoved(GT.fade, GT.res.empty() ? -1 : GT.hot);
     gotoEnsureVisible();
     A.gotoSearchMs = nowMs() - t0;
     if (A.gotoSearchMs > A.gotoSearchMax) A.gotoSearchMax = A.gotoSearchMs;
@@ -639,6 +641,7 @@ static void gotoStart(const std::wstring& text) {
         if (A.renaming) endRename(true); // come un clic fuori dalla casella
         GT.open = true;
         GT.openedAt = nowMs();
+        GT.fade = HoverFade();
         gotoBuild();
     }
     GT.field.set(text, 0, (int)text.size());
@@ -847,9 +850,10 @@ static void gotoRow(const GoRes& r, GoRow& o) {
     }
 }
 
-static void drawGoto() {
+static void drawGoto(double dt) {
     if (!GT.open) return;
     gotoLayout();
+    hoverFadeUpdate(GT.fade, GT.hot, dt);
     PanelEnter e = panelEnter(GT.openedAt, ui::DUR_MENU);
     float k = e.k, dy = e.dy, gap = px(ui::GAP_M), pad = px(ui::MENU_PAD_X);
     drawPanel(GT.x, GT.y - dy, GT.w, GT.h, px(ui::R_M), k);
@@ -867,7 +871,7 @@ static void drawGoto() {
     for (int i = GT.first; i < GT.first + GT.visible && i < n; i++, y += ih) {
         row = GoRow();
         gotoRow(GT.res[i], row);
-        float tx = drawPanelItem(GT.x, GT.w, y, ih, pad, i == GT.hot, row.icon, row.iconPath, row.dim, iconW, k);
+        float tx = drawPanelItem(GT.x, GT.w, y, ih, pad, hoverAlpha(GT.fade, i), row.icon, row.iconPath, row.dim, iconW, k);
         // Il nome prende quello che gli serve, fino a GOTO_NAME_MAX dello spazio se c'è il percorso
         float nameMax = row.sub.empty() ? right : tx + floorf((right - tx) * ui::GOTO_NAME_MAX);
         uint32_t lc = row.dim ? C_FAINT : C_TEXT, sc = row.dim ? C_FAINT : i == GT.hot ? C_DIM_SEL : C_DIM;

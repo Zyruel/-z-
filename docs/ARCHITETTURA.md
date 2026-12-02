@@ -241,7 +241,15 @@ condivise sono in `app.h`.
   (`prove\da-verificare.md`); la correzione possibile è in `idee.md`.
 - **Animazioni:** un solo meccanismo, l'avvicinamento esponenziale con una costante di tempo nota
   (`approach`, `ui::TAU_*`), più le durate fisse `ui::DUR_*`; si ridisegna solo finché qualcosa si
-  muove. Quali animazioni ci sono e come si spengono: [`DESIGN.md`](DESIGN.md) §5.
+  muove. Quali animazioni ci sono e come si spengono: [`DESIGN.md`](DESIGN.md) §5. Un hover che
+  sfuma è una `HoverFade` (`hoverFadeUpdate` una volta per frame, `hoverAlpha` per voce), una per
+  elenco o gruppo di glifi: la voce attiva dei pannelli (`PopupMenu::fade`, `GT.fade`, passata a
+  `drawPanelItem`, da capo a ogni apertura), i glifi della tendina dei profili
+  (`PM.glyphFade`), quelli della barra laterale (`A.sideGlyphFade`). Se le voci si rifanno a
+  pannello aperto (ricerca di "Vai a", profili riletti) `hoverFadeMoved` porta la voce attiva al
+  suo indice nuovo. Misurato (2/12, z-f-dev a 100%, dopo menu, "Vai a", profili e cestino):
+  preparazione del frame 0,20 ms, peggiore 0,34; la voce del menu entra in ~60 ms ed esce in
+  ~200 ms (pixel letti dallo schermo); a riposo 16 ms di CPU in 3 s.
 - **Hover col mouse fermo** (`hoverFollowList`, `input.cpp`): a ogni frame, dopo scorrimento e
   layout, voce, intestazione di gruppo, voce dell'anteprima e destinazione di un collegamento sotto
   il mouse si rileggono dalla sua posizione (`GetCursorPos`), con lo stesso codice di

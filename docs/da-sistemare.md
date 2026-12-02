@@ -15,13 +15,6 @@ quel codice, o tutti insieme in un momento tranquillo. Quando una voce è fatta 
   lei, quindi forse non succede (proposta: nel ramo riuscito, con `movedTo` e `l->path` dentro
   `A.cur->path`, rileggere al percorso ribasato).
 
-- [ ] **Domanda per Zyruel: dissolvenza sui glifi della tendina dei profili** (dal prompt 017,
-  punto 2). Sui glifi salva ed elimina il fondo compare di colpo; nel cestino dei preferiti entra
-  in dissolvenza il glifo intero (con l'hover della voce), ma anche lì il fondo sotto il mouse
-  compare di colpo. Le voci di menu hanno l'hover senza dissolvenza (`drawPanelItem`): i glifi
-  seguono la voce. Proposta di Claude: scriverlo in DESIGN §7 come differenza voluta (nella
-  tendina i glifi seguono l'hover del menu, che è immediato), non aggiungere la dissolvenza.
-
 - [ ] **Domanda per Zyruel: copia "nome (2)" visibile ma fuori dallo schermo** (dal prompt 019).
   Se la selezione è cambiata il cursore non va sulla copia e, se la copia non è nascosta da filtro
   o gruppo chiuso ma solo fuori dalla parte visibile della lista, nessun avviso: DESIGN lo prevede

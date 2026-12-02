@@ -22,10 +22,11 @@ static void drawPanel(float x, float y, float w, float h, float r, float k) {
 
 // Voce di un elenco in un pannello sovrapposto (menu, "Vai a"): fondo della voce attiva e icona.
 // icon: 0 nessuna, 1 cartella, 2 unità (iconPath), 3 segno di spunta; dim: elemento nascosto.
-// iconW: spazio riservato alle icone (0 se l'elenco non ne ha). Ritorna la x da cui comincia il testo.
-static float drawPanelItem(float x, float w, float y, float ih, float pad, bool hot, int icon,
+// iconW: spazio riservato alle icone (0 se l'elenco non ne ha). ha: quanto la voce è attiva, dalla
+// HoverFade del pannello (il fondo entra in dissolvenza, DESIGN §5). Ritorna la x da cui comincia il testo.
+static float drawPanelItem(float x, float w, float y, float ih, float pad, float ha, int icon,
                            const std::wstring* iconPath, bool dim, float iconW, float k) {
-    if (hot) rrect(x + px(ui::GAP_S), y, w - px(ui::GAP_M), ih, px(ui::R_S), fadeA(C_SEL, k));
+    if (ha > 0) rrect(x + px(ui::GAP_S), y, w - px(ui::GAP_M), ih, px(ui::R_S), fadeA(C_SEL, k * ha));
     float tx = x + pad;
     if (icon == 3) drawUiIcon(tx, y, (float)I.size, ih, IC_CHECK, fadeA(C_TEXT, k));
     else if (icon) { // cartella o unità: stessa icona della lista
@@ -115,8 +116,10 @@ static void drawGridName(const wchar_t* s, int n, float x, float y, float w, uin
     }
 }
 
-static void drawMenu() {
-    const PopupMenu& m = A.menu;
+static void drawMenu(double dt) {
+    PopupMenu& m = A.menu;
+    hoverFadeUpdate(m.fade, m.hot, dt);
+    if (m.kind == MENU_PROFILE) profMenuFade(dt);
     PanelEnter e = panelEnter(m.openedAt, ui::DUR_MENU);
     float k = e.k;
     float textOff = floorf((m.ih - F.lineH) * 0.5f);
@@ -137,7 +140,7 @@ static void drawMenu() {
         if (m.kind == MENU_PROFILE) { // la casella del nome al posto della voce, o i glifi sulla voce attiva
             if (it.id == M_PROFILE_NEW && profMenuItem(i, y, k, textEnd) < 0) { y += m.ih; continue; }
         }
-        float tx = drawPanelItem(m.x, m.w, y, m.ih, m.pad, i == m.hot, it.icon,
+        float tx = drawPanelItem(m.x, m.w, y, m.ih, m.pad, hoverAlpha(m.fade, i), it.icon,
                                  i < (int)m.paths.size() ? &m.paths[i] : nullptr, it.dim, m.iconW, k);
         if (m.kind == MENU_PROFILE && it.id == M_PROFILE) textEnd = profMenuItem(i, y, k, textEnd);
         uint32_t tc = !it.enabled ? C_FAINT : it.dim ? C_FAINT : C_TEXT;
@@ -982,8 +985,8 @@ static void render() {
 
     drawDrop(); // destinazione del trascinamento, sopra liste e barre
     drawOptions(dt);
-    drawGoto();
-    if (A.menu.open) drawMenu(); // sopra a tutto
+    drawGoto(dt);
+    if (A.menu.open) drawMenu(dt); // sopra a tutto
     else drawTooltip();
     flushQuads(false);
     A.frameMs = nowMs() - t0; // tempo CPU per costruire e inviare il frame

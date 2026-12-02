@@ -145,6 +145,19 @@ qualcosa è cambiato. Mai per decorazione, e mai così lente da farsi aspettare.
   - *durata fissa con ease-out* (`easeOut`, `DUR_*`) per ciò che compare: pannelli (`panelEnter`), icone.
 - **Cosa compare:** dissolvenza più uno spostamento di `ENTER_DY` (4 px).
 - **Cosa sparisce:** di colpo. Non si aspetta mai che una cosa se ne vada.
+- **Dissolvenze leggere** (scelta di Zyruel, 2/12): ciò che compare a video di colpo (un fondo
+  sotto il mouse, un glifo, una voce che si accende) entra con una dissolvenza leggera, che
+  attutisce l'apparizione. Con quattro regole:
+  - solo con i meccanismi di sopra: ciò che segue il mouse o il cursore con `hoverFadeUpdate`/
+    `hoverAlpha` (`TAU_HOVER_*`), ciò che compare con `easeOut` e un `DUR_*`; mai un tempo o una
+    curva scritti sul posto, e una costante nuova entra in `theme.h` e nella tabella qui sotto;
+  - non pesa: costa solo i frame della dissolvenza (`A.animActive`), a riposo nessun frame in più,
+    e ogni dissolvenza nuova si misura nel pannello F12;
+  - l'input non la aspetta: il clic va a ciò che si vede in quell'istante, anche a metà;
+  - vale per ciò che compare: un pannello o un glifo che sparisce va via di colpo, come sopra; il
+    fondo lasciato dal mouse esce come ogni hover (`TAU_HOVER_OUT`, tabella qui sotto); quando le
+    voci di un elenco si rifanno (ricerca, rilettura) la voce attiva resta accesa
+    (`hoverFadeMoved`) e non resta un fondo su un'altra voce; con `animazioni=0` non c'è.
 - **Salti lunghi:** niente animazione. Se il cursore deve fare più di una schermata e mezza, si
   sposta e basta.
 - **Dopo una pausa** il primo frame avanza di un vsync, non del tempo trascorso, altrimenti le
@@ -537,8 +550,9 @@ doppione.
   - la tendina è un menu (larga almeno `PROFILE_MENU_W`, sotto il pulsante): i profili, con la
     spunta su quello in uso, poi "Crea profilo…", senza separatore perché con molti profili il
     menu scorre. Sulla voce attiva, a destra,
-    due glifi quadrati alti una riga, `C_DIM_SEL` (`C_TEXT` con il fondo `C_HOVER_STRONG` e la
-    manina sotto il mouse, come il cestino dei preferiti; scelta di Zyruel): **salva** (`IC_SAVE`)
+    due glifi quadrati alti una riga, che entrano con la dissolvenza della voce, `C_DIM_SEL`
+    (`C_TEXT` con il fondo `C_HOVER_STRONG` in dissolvenza e la manina sotto il mouse, come il
+    cestino dei preferiti; scelta di Zyruel): **salva** (`IC_SAVE`)
     aggiorna il profilo con le schede e l'anteprima di adesso
     ("Profilo Lavoro aggiornato"); **elimina** (`IC_DELETE`) con la conferma sul posto del cestino
     dei preferiti: il primo clic lo fa `C_ERR` con "Elimina?" al posto di salva, il secondo elimina
@@ -887,7 +901,8 @@ doppione.
     la stessa di quando si rilasciano cartelle da fuori; Esc annulla. Cambia solo l'ordine, mai la
     cartella vera. Sotto il mouse la voce ha a destra, nella colonna delle frecce dei titoli, un
     cestino (`C_DIM`, `C_TEXT` sopra di esso con il fondo `C_HOVER_STRONG` e il cursore a manina,
-    in dissolvenza con l'hover). **Conferma sul posto, niente dialoghi**: il primo clic lo fa diventare `C_ERR` con
+    in dissolvenza con l'hover; il fondo ha la sua, anche passando dalla voce al cestino; lo
+    stesso il fondo del glifo "unità scollegata" sotto il mouse). **Conferma sul posto, niente dialoghi**: il primo clic lo fa diventare `C_ERR` con
     "Togli?" accanto; il secondo toglie la voce (avviso "Tolta dai preferiti"); uscendo dalla voce
     o con Esc la conferma si annulla;
   - voci con icona e nome; le unità hanno lo spazio libero a destra in `C_DIM` e la barra d'uso
@@ -1046,7 +1061,8 @@ doppione.
   con una barra di scorrimento `EDGE` a destra.
 - **Menu contestuale:**
   - pannello `C_MENU`; voci alte una riga, con l'etichetta a sinistra e la scorciatoia a destra in `C_DIM` (`C_DIM_SEL` sulla voce attiva);
-  - separatori `C_LINE`; voce attiva `C_SEL`;
+  - separatori `C_LINE`; voce attiva `C_SEL`, in dissolvenza come l'hover (§5, `TAU_HOVER_*`), col
+    mouse e con le frecce; anche in "Vai a" (`drawPanelItem`);
   - le voci che non si applicano a quel tipo di elemento non compaiono (Taglia su un'unità); quelle
     che si applicano ma ora non sono possibili restano, disattivate (Incolla senza file negli appunti);
   - si apre in un frame. Contiene solo le azioni essenziali; il menu completo della shell sta
@@ -1331,7 +1347,8 @@ doppione.
   pannelli (`drawPanelItem`, `drawPanelScroll`; in orizzontale `drawPanelScrollH`, con il cursore di
   `panelThumb` anche per il mouse), il tooltip (`tipRow`), `notice`. Niente seconde
   implementazioni dello stesso componente.
-- **Animazioni** solo con `approach`, `hoverFadeUpdate`/`hoverAlpha`, `easeOut` e `fadeA`.
+- **Animazioni** solo con `approach`, `hoverFadeUpdate`/`hoverAlpha`, `easeOut` e `fadeA`; quando
+  le voci di un elenco si rifanno a pannello aperto, `hoverFadeMoved` (§5, "Dissolvenze leggere").
   Ogni animazione imposta `A.animActive` finché si muove: è l'unico modo per avere un altro frame.
 - **Mai aspettare bloccando il thread dell'interfaccia:** né il disco né il vsync. Il ciclo principale
   aspetta il vsync insieme ai messaggi (`MsgWaitForMultipleObjectsEx`). Eccezioni volute e misurate:

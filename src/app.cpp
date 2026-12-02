@@ -340,6 +340,14 @@ static void hoverFadeUpdate(HoverFade& h, int target, double dt) {
     if (h.pa <= 0) h.prev = -1;
 }
 static float hoverAlpha(const HoverFade& h, int i) { return i < 0 ? 0 : i == h.cur ? h.a : i == h.prev ? h.pa : 0; }
+// Le voci sono state rifatte e la voce attiva ora sta all'indice to: resta accesa com'era, senza
+// rientrare, e sulle voci che hanno preso i vecchi indici non resta un fondo che sfuma
+static void hoverFadeMoved(HoverFade& h, int to) {
+    if (h.cur >= 0 && to >= 0) h.cur = to;
+    else { h.cur = -1; h.a = 0; }
+    h.prev = -1;
+    h.pa = 0;
+}
 
 static float easeOut(float t) { t = t < 0 ? 0 : (t > 1 ? 1 : t); float u = 1 - t; return 1 - u * u * u; }
 

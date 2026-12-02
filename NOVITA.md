@@ -32,6 +32,9 @@ meglio o in modo diverso) e **Correzioni** (errori sistemati). Una parte senza v
 - **Una lettura in meno cambiando cartella subito dopo un cambiamento:** se la cartella che si
   lasciava era appena cambiata (un file creato o copiato da fuori), quella in cui si arrivava si
   rileggeva una seconda volta poco dopo l'apertura. Lo stesso passando a un'altra scheda.
+- **Dissolvenze leggere dove un fondo compariva di colpo:** la voce attiva dei menu e di "Vai a",
+  i glifi salva ed elimina della tendina dei profili, il fondo del cestino dei preferiti e del
+  glifo "unità scollegata" nella barra laterale entrano in dissolvenza, come l'hover della lista.
 
 ### Correzioni
 

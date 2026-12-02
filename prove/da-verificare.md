@@ -6,6 +6,24 @@ aperta, con tra parentesi la parte già provata. Le sezioni vanno dalla più nuo
 vecchia, senza numero: `## Titolo (z-f-dev, mese anno)`, e un rimando le cita per titolo. Le idee per dopo sono in `docs/idee.md`, le piccole cose da sistemare in
 `docs/da-sistemare.md`; le versioni vecchie sono in `build\` (`z-f-0.N.exe`).
 
+## Dissolvenze leggere: menu, "Vai a", glifi (z-f-dev, dicembre 2026)
+
+Compilato senza avvisi con MSVC il 2/12 sera (DESIGN §5, "Dissolvenze leggere"). Provati da
+Claude il 2/12 a 100%, leggendo i pixel dello schermo ogni ~5 ms mentre il mouse o un tasto veri
+cambiavano la voce (uno script dello scratchpad con `SetCursorPos`/`keybd_event` e una `BitBlt`):
+la voce del menu entra in ~60 ms e quella lasciata esce in ~200 ms; il fondo di salva nella
+tendina dei profili entra in ~70 ms, e da salva a elimina uno esce mentre l'altro entra; il fondo
+del cestino di un preferito entra passando dalla voce al cestino; "Togli?" tiene il fondo pieno col
+mouse sul nome, Esc lo toglie; in "Vai a", con la voce attiva sulla quarta riga, una lettera
+scritta lascia la prima voce accesa subito e nessun fondo sulla quarta; F12: preparazione del
+frame 0,20 ms, peggiore 0,34; a riposo 16 ms di CPU in 3 s. Restano:
+- [ ] il glifo "unità scollegata" sotto il mouse: il fondo in dissolvenza, e anche con il cestino
+      della stessa voce in conferma ("Togli?") (`prove\rete-prova.sh crea`, poi `togli`);
+- [ ] un'altra finestra che cambia i profili a tendina aperta, col mouse su "Crea profilo…": la
+      voce resta accesa e nessun fondo su un altro profilo;
+- [ ] con `animazioni=0` tutto subito;
+- [ ] a 175%, a occhio: le dissolvenze si notano appena e non rallentano niente.
+
 ## Tooltip sopra F12, una lettura in meno cambiando cartella (z-f-dev, dicembre 2026)
 
 Compilato senza avvisi con MSVC il 2/12 sera. Provati a schermo da Claude, a 100%: il tooltip non

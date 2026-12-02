@@ -1030,6 +1030,10 @@ static void drawSidebar(double dt) {
     float pad = px(ui::SIDE_PAD), iconS = (float)I.size;
     float y = top - floorf(A.sideScroll);
     hoverFadeUpdate(A.sideFade, A.sideHover, dt);
+    // Il fondo del glifo sotto il mouse entra in dissolvenza anche passando dalla voce al glifo
+    // (DESIGN §5); quello del cestino già cliccato è pieno, senza bisogno del mouse sopra
+    hoverFadeUpdate(A.sideGlyphFade, A.favTrashHover >= 0 ? A.favTrashHover * 2
+                                     : A.sideOffHover >= 0 ? A.sideOffHover * 2 + 1 : -1, dt);
 
     auto section = [&](const wchar_t* t, bool hot, bool open) {
         if (y + sideSectionH() > top && y < bottom) {
@@ -1087,8 +1091,9 @@ static void drawSidebar(double dt) {
         bool armed = ta > 0 && A.favTrashArmed == idx;
         if (ta > 0) {
             bool hot = armed || A.favTrashHover == idx;
-            if (hot) rrect(chx - g, y + g, (float)F.lineH + g * 2, A.sideItemH - g * 2, px(ui::R_S), fadeA(C_HOVER_STRONG, ta));
-            drawUiIcon(chx, y, (float)F.lineH, A.sideItemH, IC_DELETE, armed ? C_ERR : hot ? C_TEXT : fadeA(C_DIM, ta));
+            float ga = armed ? ta : ta * hoverAlpha(A.sideGlyphFade, idx * 2);
+            if (ga > 0) rrect(chx - g, y + g, (float)F.lineH + g * 2, A.sideItemH - g * 2, px(ui::R_S), fadeA(C_HOVER_STRONG, ga));
+            drawUiIcon(chx, y, (float)F.lineH, A.sideItemH, IC_DELETE, fadeA(armed ? C_ERR : hot ? C_TEXT : C_DIM, ta));
             right = chx - px(ui::GAP_M);
         }
         // Non raggiungibile: nella colonna delle frecce; in un preferito il cestino che entra lo
@@ -1098,7 +1103,8 @@ static void drawSidebar(double dt) {
         bool opening = favOpening(it);
         if (off || opening) {
             float gx = sideOffX(idx);
-            if (off && A.sideOffHover == idx) rrect(gx - g, y + g, (float)F.lineH + g * 2, A.sideItemH - g * 2, px(ui::R_S), C_HOVER_STRONG);
+            float ga = off ? hoverAlpha(A.sideGlyphFade, idx * 2 + 1) : 0;
+            if (ga > 0) rrect(gx - g, y + g, (float)F.lineH + g * 2, A.sideItemH - g * 2, px(ui::R_S), fadeA(C_HOVER_STRONG, ga));
             if (opening || sideReconnecting(it)) drawSpinner(gx + F.lineH * 0.5f, y + A.sideItemH * 0.5f, floorf(FI.lineH * ui::SPIN_SIZE), C_DIM);
             else drawUiIcon(gx, y, (float)F.lineH, A.sideItemH, IC_OFFLINE, C_ERR);
             right = std::min(right, gx - px(ui::GAP_M));

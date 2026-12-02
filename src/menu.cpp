@@ -448,6 +448,7 @@ static void menuPlace(float cx, float cy, bool fromKeyboard, double t0) {
     menuEnsureVisible();
     m.open = true;
     m.openedAt = nowMs();
+    m.fade = HoverFade(); // le voci del menu di prima non sono queste
     m.pressed = false;
     A.hover = A.groupHover = -1;
     A.dirty = true;
