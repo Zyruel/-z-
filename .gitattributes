@@ -1,3 +1,4 @@
 # Gli script dei controlli di git e di Claude Code li esegue sh/bash: con CRLF non partirebbero.
 .githooks/* text eol=lf
 .claude/hooks/* text eol=lf
+prove/*.sh text eol=lf
