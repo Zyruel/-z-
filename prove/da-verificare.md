@@ -6,6 +6,24 @@ aperta, con tra parentesi la parte già provata. Le sezioni vanno dalla più nuo
 vecchia, senza numero: `## Titolo (z-f-dev, mese anno)`, e un rimando le cita per titolo. Le idee per dopo sono in `docs/idee.md`, le piccole cose da sistemare in
 `docs/da-sistemare.md`; le versioni vecchie sono in `build\` (`z-f-0.N.exe`).
 
+## Tooltip sopra F12, una lettura in meno cambiando cartella (z-f-dev, dicembre 2026)
+
+Compilato senza avvisi con MSVC il 2/12 sera. Provati a schermo da Claude, a 100%: il tooltip non
+compare col mouse sopra F12 su una voce della lista, e uno già aperto si chiude entrando nel
+pannello; un file creato da fuori e, 15 ms dopo, il clic (`prove\clic.py`) su un preferito di
+un'altra cartella: F12 conta la notifica e nessuna ricarica. Restano:
+- [ ] il mouse fermo sopra F12 su una voce della barra laterale e su una scheda: niente tooltip;
+- [ ] la stessa cartella riaperta (clic sul suo preferito) con un file creato da fuori subito dopo
+      il clic, durante la lettura (una cartella grande, WinSxS): il file compare da solo, con una
+      ricarica in più in F12; e un file creato appena prima del clic: compare, senza ricarica;
+- [ ] doppio clic su una sottocartella mentre un altro programma ci scrive un file: il file compare
+      da solo;
+- [ ] in una sottocartella, Backspace verso una cartella sopra grande (lettura lunga) e intanto la
+      sottocartella rinominata o mandata nel Cestino da Esplora file: la cartella sopra mostra il
+      nome nuovo (o niente), non quello vecchio;
+- [ ] passando a una scheda subito dopo un cambiamento nella cartella della scheda di prima: una
+      ricarica sola in F12.
+
 ## Avvisi durante un'apertura, copia nell'anteprima, cestino dei profili, cartella spostata durante un'apertura (z-f-dev, dicembre 2026)
 
 Compilato senza avvisi con MSVC il 2/12. Provato a schermo da Claude il 2/12 notte (z-f-dev con
@@ -567,8 +585,11 @@ si leggono con catture dei pixel veri (`prove\rotella-cattura.ps1`). Le voci:
       (a 100% provati da Claude l'1/12).
 
 Seconda parte (28/11), provata da Claude solo a 100%. Da provare:
-- [ ] le stesse etichette troncate e l'atlante delle miniature con le due liste, a 175%. L'1/12 il
-      monitor era a 100%: non fatta.
+- [ ] le stesse etichette troncate a 175%. L'1/12 il monitor era a 100%: non fatta.
+- [ ] l'atlante delle miniature con le due liste, a 175%. Il 2/12 sera Claude l'ha provato
+      credendo di essere a 175%, ma il monitor era a 100%: tutte piene con l'anteprima larga metà
+      finestra o in basso; con l'anteprima stretta al minimo quelle dell'anteprima restano vuote.
+      Il difetto e la proposta in `docs/da-sistemare.md`. A 175% i posti sono 81.
 
 ## Gruppi (z-f-dev, novembre 2026)
 

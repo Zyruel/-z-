@@ -125,6 +125,7 @@ static void tabActivate(int i) {
         if (redo) resort(); // subito: la ricarica qui sotto arriva dopo il primo frame
         startWatch(A.cur->path);
         A.changeAt = nowMs();
+        watchTimerStop(); // armato dalla scheda di prima: rileggerebbe questa una seconda volta
         requestRefresh(); // mentre non era attiva la cartella può essere cambiata
     }
     layout();
@@ -206,8 +207,6 @@ static void tabClickClose(int i) {
     if (A.tabs.size() == 1 && A.tabClickAt - A.tabClickPrev < GetDoubleClickTime()) return;
     tabClose(i);
 }
-
-static bool samePath(const std::wstring& a, const std::wstring& b); // sidebar.cpp
 
 // Seleziona per nome nella scheda attiva (già caricata)
 static void selectByName(const std::wstring& name) {

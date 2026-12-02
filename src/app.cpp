@@ -1042,13 +1042,14 @@ static void onListing(Listing* l) {
             A.changeAt = 0;
             A.refreshStart = nowMs();
             if (A.error.empty()) notice(L"Cartella spostata in " + to, true);
+            watchTimerStop(); // la rilettura che parte ora copre le notifiche arrivate finora
             navigate(to, 0, L"", true);
         } else if (A.cur && A.refreshAgain) {
             // Si resta nella cartella di prima: i cambiamenti arrivati durante il caricamento
             // (navigate) (F12 misura la rilettura da qui, non dalla notifica di 20–45 s fa)
             A.refreshAgain = false;
             A.changeAt = 0;
-            if (!same) requestRefresh();
+            if (!same) { watchTimerStop(); requestRefresh(); }
         }
         static bool fellBack = false;
         if (first && !fellBack) { // il percorso iniziale non esiste: ripiego (una volta) sulla cartella utente
@@ -1067,7 +1068,33 @@ static void onListing(Listing* l) {
     bool keepAfter = A.cur && !A.selectAfterRefresh.empty() && A.pendingSelect.empty() &&
                      _wcsicmp(A.cur->path.c_str(), l->path.c_str()) == 0;
     if (!keepAfter) selectAfterForget();
-    A.refreshAgain = false; // i cambiamenti della cartella di prima: questa lettura è fresca
+    // I cambiamenti segnati durante l'apertura (refreshAgain) e il timer dell'osservatore armato da
+    // uno di loro (onDirChanged) valgono per la cartella di prima: scattando dopo questa lettura il
+    // timer rileggerebbe quella appena arrivata, che è fresca. Non se una notifica è arrivata dopo
+    // la partenza della lettura: può dire un cambiamento che la lettura non ha visto, nella stessa
+    // cartella riaperta (Nuova cartella e subito il clic sul suo preferito), in quella spostata
+    // (A.movedTo), in una sua sottocartella (la data della sottocartella cambia) o nella cartella
+    // sopra. Allora nel dubbio si rilegge: il timer resta e, se è già scattato durante la lettura
+    // (refreshAgain), dopo startWatch. Una cartella che non c'entra non si rilegge anche se quella
+    // lasciata cambia di continuo (un download in corso). Nel ramo d'errore li usa invece la
+    // rilettura della cartella in cui si resta
+    // Spostata in un'altra cartella (A.movedTo) conta sia dove era sia dove è andata: la cartella
+    // sopra di prima ha ancora il suo nome nella lettura
+    bool late = false;
+    if (A.cur && A.changeLast >= A.loadStart) {
+        auto related = [&](const std::wstring& watched) {
+            std::wstring up, name;
+            return samePath(watched, l->path) || (parentOf(l->path, up, name) && samePath(up, watched)) ||
+                   (parentOf(watched, up, name) && samePath(up, l->path));
+        };
+        late = related(A.cur->path) || (!A.movedTo.empty() && related(A.movedTo));
+    }
+    bool again = late && A.refreshAgain;
+    A.refreshAgain = false;
+    if (!late) {
+        if (A.changePending) watchTimerStop();
+        A.changeAt = 0; // altrimenti la prossima ricarica senza notifica (F12) partirebbe da qui
+    }
     if (A.cur) {
         // Spostata durante il caricamento (onDirMoved): Indietro porta dove è andata
         std::wstring from = A.movedTo.empty() ? A.cur->path : A.movedTo;
@@ -1110,9 +1137,16 @@ static void onListing(Listing* l) {
     dirSizeQueueCurrent();
     linksQueueCurrent();
     // Se manca, questa lettura è partita prima che la voce ci fosse (Nuova cartella e subito il clic sul
-    // preferito): l'osservatore appena ripartito non ha visto il cambiamento, si rilegge
+    // preferito): l'osservatore appena ripartito non ha visto il cambiamento, si rilegge. Lo stesso
+    // con una notifica arrivata durante la lettura (again, sopra). Dopo startWatch: anche un
+    // cambiamento di adesso arriva. Una sola rilettura per le due cose
+    bool reread = again;
     if (keepAfter && !selectAfterApply(A.selectAfterRefresh, A.renameAfterRefresh, A.selectAfterNote, A.selectAfterQuiet))
+        reread = true;
+    if (reread) {
+        if (A.changePending) watchTimerStop(); // questa rilettura parte dopo la notifica: la copre
         requestRefresh();
+    }
     A.dirty = true;
 }
 

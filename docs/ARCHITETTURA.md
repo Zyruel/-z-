@@ -526,6 +526,22 @@ condivise sono in `app.h`.
   rete (un secondo avviso uguale). La scheda tornata attiva a metà caricamento riprende a osservare
   la cartella in cui è, come ogni navigazione, così chi ci resta riceve ancora i cambiamenti. Prima quei cambiamenti si perdevano, e con loro la voce attesa di una
   Nuova cartella, che apriva la rinomina a un cambiamento molto più tardi.
+  Se invece la cartella nuova si apre, `onListing` spegne anche il timer 3 (`WATCH_BATCH`) armato
+  da un cambiamento della cartella lasciata, che scattando dopo rileggeva quella appena arrivata
+  (una lettura in più per navigazione, in quella finestra di 50 ms), e azzera `refreshAgain`. Non
+  se l'ultima notifica (`A.changeLast`) è arrivata dopo la partenza della lettura (`A.loadStart`)
+  e la cartella aperta è legata a quella osservata (la stessa riaperta, quella spostata
+  `A.movedTo`, una sua sottocartella, la cartella sopra): la notifica può dire un cambiamento che
+  la lettura non ha visto. Allora il timer resta e, se è già scattato durante la lettura
+  (`refreshAgain`), si rilegge dopo `startWatch`, insieme alla rilettura della voce attesa (una
+  sola). Una cartella che non c'entra non si rilegge anche se quella lasciata cambia di continuo.
+  La cartella osservata spostata o eliminata durante l'apertura (`onDirMoved`) conta come una
+  notifica (`changeLast`, `refreshAgain`): se si stava aprendo la cartella sopra (Backspace), la
+  sua lettura poteva avere il nome vecchio e si rilegge. Lo stesso timer lo spengono
+  (`watchTimerStop`) il cambio di scheda e il ramo d'errore che rileggono subito, che prima
+  leggevano due volte. Provato il 2/12 con `prove\clic.py`: un file
+  creato da fuori e, 15 ms dopo, il clic su un preferito di un'altra cartella; F12 conta la
+  notifica in più e nessuna ricarica.
   Allo stesso modo la cartella aperta rinominata, spostata o eliminata durante l'apertura di
   un'altra (`onDirMoved`) non fa partire una navigazione (fino alla 1.0.0-beta.11 lo spostamento
   cambiava `A.gen` e scartava la lettura in corso, con "caricamento…" senza fine; l'eliminazione

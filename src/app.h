@@ -274,6 +274,7 @@ struct App {
     bool watching = false, changePending = false, refreshInFlight = false, refreshAgain = false;
     std::wstring movedTo;        // la cartella aperta spostata durante un caricamento: la si segue se si resta qui
     double changeAt = 0, refreshStart = 0, refreshLatency = 0;
+    double changeLast = 0; // ultima notifica dell'osservatore (onDirChanged): onListing sa se è arrivata prima della lettura
     int refreshCount = 0, notifyCount = 0;
     std::wstring pendingSelect;
 
@@ -288,6 +289,7 @@ struct App {
     bool showStats = false;       // F12
     bool timesBar = false;        // barra dei tempi sopra la barra di stato (opzione, barra_tempi)
     double statsOpenedAt = 0;     // per la dissolvenza d'apertura del pannello F12
+    float statsX = 0, statsY = 0, statsW = 0, statsH = 0; // pannello F12 all'ultimo frame (render.cpp; statsW 0: chiuso)
     double dropMs = 0, dropRegisterMs = 0; // trascinamento: ultimo rilascio (sul thread), registrazione OLE
     double dropUiMax = 0;         // trascinamento: chiamata più lenta sul thread dell'interfaccia
     // "Vai a" (F12): apertura, ricerca a ogni tasto, lettura delle sottocartelle sul thread
@@ -601,6 +603,8 @@ static bool selectAfterApply(std::wstring& selectAfter, bool& renameAfter, std::
 static const SideItem* driveInfo(const std::wstring& path); // tooltip.cpp: la voce della barra di un'unità
 static void startWatch(const std::wstring& path); // watch.cpp
 static void requestRefresh();                     // watch.cpp
+static void watchTimerStop();                     // watch.cpp
+static bool samePath(const std::wstring& a, const std::wstring& b); // sidebar.cpp
 static void folderGone(std::wstring p);           // watch.cpp
 static void beginRename();                        // shell.cpp
 static void notice(const std::wstring& text, bool info); // shell.cpp: avviso nella barra di stato

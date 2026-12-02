@@ -608,7 +608,7 @@ static LRESULT CALLBACK wndProcImpl(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         if (wp == 9) KillTimer(hwnd, 9); // "Vai a": cartella lenta da leggere, si mostra "caricamento…"
         if (wp == 21) { KillTimer(hwnd, 21); favSpinTimer(); } // preferito-file che non si è ancora aperto: l'anello (favOpening), e il prossimo
         if (wp == 22) { KillTimer(hwnd, 22); profilesRetry(); return 0; } // profili.txt non ancora scritto
-        if (wp == 3) { KillTimer(hwnd, 3); A.changePending = false; requestRefresh(); }
+        if (wp == 3) { watchTimerStop(); requestRefresh(); }
         if (wp == 4) { KillTimer(hwnd, 4); onGpuReady(); }
         if (wp == 13) { KillTimer(hwnd, 13); gpuRecoverStart(); return 0; } // GPU persa: nuovo tentativo
         if (wp == 18) { KillTimer(hwnd, 18); g_sizeRefilter = false; if (viewUsesDirTotals()) refilterQuiet(); return 0; } // totali di cartelle arrivati, col filtro o i gruppi per Dimensione

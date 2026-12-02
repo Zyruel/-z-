@@ -683,6 +683,7 @@ static void render() {
     }
 
     // --- pannello statistiche (F12) ---
+    A.statsW = 0;
     if (A.showStats && A.cur) {
         struct Row { const wchar_t* label; wchar_t val[96]; bool head; };
         Row rows[128]; // con tutte le sezioni aperte se ne usano una settantina: margine, non c'è un controllo per riga
@@ -961,6 +962,7 @@ static void render() {
         float k = e.k;
         float sx = W - pwAll - A.padX - A.sbW, sy = A.footY - A.footH - ph - px(ui::GAP_M) - e.dy; // sopra le barre della lista
         drawPanel(sx, sy, pwAll, ph, px(ui::R_M), k);
+        A.statsX = sx; A.statsY = sy; A.statsW = pwAll; A.statsH = ph; // per il tooltip (tipTarget)
         for (int c = 0; c < cols; c++) {
             float yy = sy + px(ui::GAP_M);
             float lx = sx + c * (pw + colGap) + px(ui::GAP_L), vx = sx + c * (pw + colGap) + pw - px(ui::GAP_L);

@@ -29,9 +29,14 @@ meglio o in modo diverso) e **Correzioni** (errori sistemati). Una parte senza v
   locale si rileggeva la cartella due volte per mettere il cursore sulla voce; ora basta la
   rilettura che segue il cambiamento. Lo stesso riaprendo la cartella con una voce che aspetta la
   rinomina.
+- **Una lettura in meno cambiando cartella subito dopo un cambiamento:** se la cartella che si
+  lasciava era appena cambiata (un file creato o copiato da fuori), quella in cui si arrivava si
+  rileggeva una seconda volta poco dopo l'apertura. Lo stesso passando a un'altra scheda.
 
 ### Correzioni
 
+- **Pannello F12:** il mouse sopra il pannello non mostra più il tooltip della voce che sta
+  sotto, disegnato sopra i valori da leggere.
 - **Caselle di testo col mouse** (issue #14): in "Vai a", nel nome di un profilo nuovo, nella
   ricerca delle opzioni e nella rinomina il clic mette il cursore dove si clicca, trascinando si
   seleziona e il doppio clic seleziona una parola; prima ci si spostava solo con le frecce.

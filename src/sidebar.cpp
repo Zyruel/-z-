@@ -277,7 +277,6 @@ struct SideSlow { HWND hwnd; std::vector<SlowItem> items; };
 static volatile LONG g_slowBusy = 0; // scritto anche dal thread, alla fine: un giro perso non ferma i successivi
 static bool g_slowAgain = false, g_opticalStale = true;
 
-static bool samePath(const std::wstring& a, const std::wstring& b);
 static bool insidePath(const std::wstring& child, const std::wstring& dir); // fileops.cpp
 static std::wstring volumeOf(const std::wstring& p);                         // fileops.cpp
 

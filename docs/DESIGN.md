@@ -1162,7 +1162,9 @@ doppione.
   percorso e le barre della lista: le righe che non ci stanno in una colonna vanno in colonne
   affiancate verso sinistra, larghe `STATS_W` (o quanto permette una finestra più stretta), a `GAP_XL` l'una dall'altra, della stessa altezza (un
   titolo non resta in fondo a una colonna); se neanche così ci stanno si perdono le ultime, mai le
-  prime.
+  prime. Sopra il pannello non compare il tooltip di ciò che sta sotto (coprirebbe i valori;
+  proposta di Claude del 2/12, da confermare). Hover, manina e clic invece arrivano ancora a ciò
+  che sta sotto (`docs/da-sistemare.md`).
 - **"Vai a"** (Ctrl+P · Ctrl+G · clic sul percorso vuoto, `goto.cpp`): pannello sovrapposto (`drawPanel`,
   `R_M`, compare come il menu) centrato in orizzontale, appena sotto la riga del percorso, largo
   al massimo `GOTO_W` (600). Il resto della finestra non si attenua: è un'azione rapida, come un menu.

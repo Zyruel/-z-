@@ -164,7 +164,18 @@ può (con il controllo dello schermo); altrimenti gli si chiede uno screenshot. 
 - `aggiornamenti-prova.py <cartella>`: un server locale che fa da GitHub, per provare
   l'aggiornamento con `--aggiorna-da=http://127.0.0.1:8766` su una **copia** dell'exe in una
   cartella di prova (l'exe viene sostituito);
-- cartelle di prova con file finti: `griglia-prova.py` (griglia e miniature),
+- `clic.py <pid> <x> <y> [attesa_ms] [--da <x0> <y0>] [--destro]`: mouse e clic veri
+  (`SendInput`) nella finestra di quel PID, il clic `attesa_ms` dopo l'arrivo sul punto
+  (predefinito 30), arrivando da x0 y0; coordinate dentro la finestra come `rotella.py`
+  (l'origine la dà `ClientToScreen`). Per ciò che cambia nei primi 100 ms sotto il mouse (glifo
+  di un preferito, cestino, dissolvenze) e per un clic a un tempo preciso dopo un cambiamento da
+  fuori (2/12: un file creato e, 15 ms dopo, il clic su un preferito, da uno script dello
+  scratchpad che importa `clic.py` con `runpy`). La finestra deve essere davanti (prima un clic
+  dello strumento sulla barra del titolo), altrimenti non fa niente; muove il mouse vero, quindi
+  solo con Zyruel che lo sa. I messaggi mandati con `PostMessage` non bastano: `WM_MOUSEMOVE` fa
+  partire `TrackMouseEvent`, che dà subito `WM_MOUSELEAVE` se il mouse vero è altrove;
+- cartelle di prova con file finti: `griglia-prova.py` (griglia e miniature; vuole Pillow, che
+  qui è nei pacchetti dell'utente: si lancia senza `-I`, che li esclude, 2/12),
   `anteprima-prova.py` (anteprima), `formattata-prova.py` (anteprima formattata: JSON, XML e
   Markdown, piccoli e grandi, sbagliati e tagliati a 256 KB). Senza schermo, `formattata-tokenizer.py`
   copia i tokenizer veri di `preview.cpp` in un programma a parte che dice classi, nodi e tempo
@@ -316,8 +327,8 @@ può (con il controllo dello schermo); altrimenti gli si chiede uno screenshot. 
 - **Ciò che si sposta sotto il mouse:** lo strumento muove il mouse e clicca dopo più dei ~100 ms
   di una dissolvenza. Il glifo rosso di un preferito, sotto il mouse, scivola a sinistra del
   cestino: col solo strumento lo si clicca dove sta dopo l'hover (`mouse_move`, attesa, clic); un
-  clic durante la dissolvenza si prova mandando movimento e clic insieme alla finestra, come fa
-  `rotella.py` con la rotellina (prompt 009: il clic dello strumento armava il cestino).
+  clic durante la dissolvenza si prova con `prove\clic.py` (sezione 3), con la finestra davanti
+  (prompt 009: il clic dello strumento armava il cestino; 2/12: anche a 37 ms dall'arrivo).
 - **Una zona coperta nello screenshot:** lo strumento copre con un rettangolo la finestra di
   un'app non concessa, anche quando sta dietro (prompt 016: il centro dello schermo, sopra la
   finestra ingrandita). `cattura.ps1` lì vede i pixel veri di z-f-dev (2/12: i valori di F12),

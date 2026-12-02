@@ -15,17 +15,6 @@ quel codice, o tutti insieme in un momento tranquillo. Quando una voce è fatta 
   lei, quindi forse non succede (proposta: nel ramo riuscito, con `movedTo` e `l->path` dentro
   `A.cur->path`, rileggere al percorso ribasato).
 
-- [ ] **Una rilettura in più dopo una navigazione arrivata entro `WATCH_BATCH` da un cambiamento**
-  (trovato il 2/12 col registro, cercando la causa delle due voci di Nuova cartella e preferito).
-  Il timer 3 dell'osservatore (`onDirChanged`, `watch.cpp`), armato da un cambiamento della
-  cartella che si lascia, sopravvive a `navigate` e a `startWatch`: scatta dopo `onListing` e
-  `requestRefresh` rilegge la cartella appena arrivata, che la lettura della navigazione ha già
-  fresca. Misurato in una copia strumentata: Nuova cartella e subito il clic sul preferito della
-  stessa cartella, lettura completa a .586 e rilettura a .646 con le stesse voci. Costa una lettura
-  per navigazione, solo in quella finestra di 50 ms. Proposta di Claude: in `onListing` (lettura
-  riuscita, non di ricarica) `KillTimer(3)` e `A.changePending = false`, come già
-  `A.refreshAgain = false`; nel ramo d'errore il timer resta, perché si resta nella cartella.
-
 - [ ] **Domanda per Zyruel: dissolvenza sui glifi della tendina dei profili** (dal prompt 017,
   punto 2). Sui glifi salva ed elimina il fondo compare di colpo; nel cestino dei preferiti entra
   in dissolvenza il glifo intero (con l'hover della voce), ma anche lì il fondo sotto il mouse
@@ -69,16 +58,47 @@ quel codice, o tutti insieme in un momento tranquillo. Quando una voce è fatta 
   cestino ("Togli?") invece di aprire il menu del glifo. È ciò che si era visto il 29/11 (n. 27
   della revisione, che correggeva solo il clic durante la dissolvenza: fatta nel prompt 009).
   Domanda per Zyruel: va bene così (la conferma sul posto non toglie niente da sola) o il glifo
-  resta fermo nella colonna e il cestino entra alla sua sinistra?
+  resta fermo nella colonna e il cestino entra alla sua sinistra? Misurato il 2/12 sera con
+  `prove\clic.py` (mouse e clic veri, dalla lista al glifo di `\\127.0.0.1\nonesiste`): già a
+  37 ms dall'arrivo il glifo è scivolato abbastanza e il clic arma il cestino ("Togli?"), perché
+  `sideOffAt` guarda dove sta il glifo in quel momento.
 
-- [ ] **Uno strumento di prova fatto a mano nel prompt 009** (`prove\`): uno script che manda
-  movimento e clic insieme alla finestra di un PID in un punto dello screenshot (come
-  `rotella.py`), per i clic durante una dissolvenza (quello dei dati di rete è fatto:
-  `prove\rete-prova.sh`). Proposta: `prove\clic.py`, da scrivere in una sessione con lo schermo:
-  un `WM_MOUSEMOVE` mandato alla finestra fa partire `TrackMouseEvent`, che dà subito
-  `WM_MOUSELEAVE` se il mouse vero non è sopra la finestra, e il codice che legge
-  `GetCursorPos`/`GetKeyState` non vede il clic mandato; serve provarlo con il mouse vero portato
-  prima sulla finestra dallo strumento dello schermo.
+- [ ] **Cambiamenti tra la lettura e il nuovo osservatore** (`app.cpp`, `onListing`, e
+  `watch.cpp`, `startWatch`; dal ricontrollo del 2/12 sera, c'era già prima, da misurare).
+  L'osservatore della cartella aperta parte in `onListing`, dopo la lettura, e il suo primo
+  `ReadDirectoryChangesW` arriva dopo l'apertura della cartella sul suo thread (in rete anche
+  secondi): un file creato tra la fine della lettura e quel momento non compare finché non arriva
+  un'altra notifica (per esempio la cartella di uscita di una compilazione in corso). Proposta del
+  ricontrollo: far partire l'osservatore della cartella nuova insieme alla lettura e confrontare
+  `changeLast` con quello. Un caso vicino: riaperta la stessa cartella, `startWatch` riparte
+  comunque (cambia `watchGen`) e scarta una notifica arrivata dopo la lettura ma prima del
+  riavvio (pochi millisecondi); proposta: non riavviare l'osservatore se guarda già quella
+  cartella (`samePath`, `A.watching`, senza `A.movedTo`).
+
+- [ ] **Rinomina che cambia solo le maiuscole durante una riapertura** (`fileops.cpp`,
+  `listSelectNow`; dal ricontrollo del 2/12 sera, dubbio, caso stretto): il `refreshAgain` messo
+  da `listSelectNow` durante un'apertura si azzera se nessuna notifica è arrivata durante la
+  lettura. In una cartella senza osservatore (`WATCH_UNAVAILABLE`), riaperta mentre si rinomina
+  un file cambiando solo le maiuscole, `selectAfterApply` ritrova il nome senza badare alle
+  maiuscole e il nome vecchio resta. Proposta: `listSelectNow` durante un'apertura segna anche
+  `A.changeLast`.
+
+- [ ] **Domanda per Zyruel: sotto il pannello F12 arrivano hover e clic** (`input.cpp`,
+  `listmouse.cpp`; dal controllo del 2/12 sera). Dal 2/12 sopra il pannello non compare il
+  tooltip di ciò che sta sotto (`tipTarget`, `A.statsX/Y/W/H`), ma nessun gestore del mouse guarda
+  il pannello: sopra una riga con la destinazione di un collegamento compare la manina, e il clic
+  sul pannello apre la cartella della destinazione (o seleziona la voce sotto). Il pannello è
+  diagnostica, non un pannello da usare. Proposta di Claude: col mouse dentro il pannello niente
+  hover né clic su ciò che sta sotto, come per gli altri pannelli sovrapposti; oppure scritto in
+  DESIGN che il pannello lascia passare il mouse.
+
+- [ ] **Indietro non ritrova la voce da cui si torna** (`app.cpp`, `goBack`; visto il 2/12 sera,
+  da decidere): la cronologia ricorda solo i percorsi e Alt+← apre la cartella con il cursore
+  sulla prima voce. Entrati in "link" da `z-f-prova` e tornati con Alt+←, il cursore era su
+  "dati-avvio-confronto" e non su "link"; Su (Backspace) invece mette il cursore sulla cartella
+  da cui si sale. Proposta di Claude: se la cartella che si lascia sta dentro quella a cui si
+  torna, Indietro la seleziona come Su (`navigate(p, 2, figlia)`); lo stesso Avanti all'inverso
+  non serve (si scende in una cartella).
 
 - [ ] **Un "messaggio lento 0x0020" (WM_SETCURSOR) di 27,8 ms all'avvio** (z-f-dev, 30/11, prove
   del prompt 009): il mouse era sopra la finestra mentre compariva. Il gestore fa solo test di
@@ -96,7 +116,17 @@ quel codice, o tutti insieme in un momento tranquillo. Quando una voce è fatta 
   file): il limite vale anche allora. Provato il 28/11 a 100% (riquadri di 256 px, 256 posti):
   lista in Icone a 20% con circa 220 miniature visibili e anteprima in Icone grandi, tutte piene
   anche scorrendo. A 175% resta da provare (`prove\da-verificare.md`): lì i posti sono 81, ma
-  anche le miniature visibili sono circa un terzo.
+  anche le miniature visibili sono circa un terzo. Provato da Claude il 2/12 sera, ma **a 100%**
+  (il monitor era a 96 DPI, 2560 × 1440, controllato dopo con `GetDpiForSystem`: la prova a 175%
+  resta da fare), con `griglia-prova.py`, la lista in Icone al 20% a finestra ingrandita e
+  l'anteprima di una cartella di 150 foto in Icone grandi: posti da 256 px, quindi 256, e F12
+  "256 sulla GPU (64 MB)". Con l'anteprima a destra larga metà finestra (circa 240 miniature nella
+  lista) o in basso, tutte piene, anche scorrendo; con l'anteprima a destra stretta al minimo la
+  lista ne mostra circa 270, occupa tutti i posti e le miniature dell'anteprima restano vuote
+  (solo i nomi): il limite c'è già a 100%, e a 175% (81 posti) arriva prima. Proposta di
+  Claude, da decidere perché costa memoria video: un atlante per l'anteprima, piccolo (2048 px,
+  16 MB, 64 posti da 256 px), separato da quello della lista, i cui posti seguono allora il
+  riquadro della sola lista (al 20% molto più piccoli: migliaia di posti nei 64 MB di oggi).
 
 - [ ] **Molte schede in una finestra stretta finiscono sotto riduci, ingrandisci e chiudi**
   (`tabs.cpp`, `tabWidth`; trovato provando il prompt 013, l'1/12). Una scheda non scende sotto
@@ -105,23 +135,14 @@ quel codice, o tutti insieme in un momento tranquillo. Quando una voce è fatta 
   prima, `titleLayout`: lo stesso limite di 9). Proposta: sotto `TAB_MIN` le schede si stringono
   ancora fino al solo titolo accorciato, o scorrono con la rotellina sulla barra delle schede.
 
-- [ ] **Il pannello F12 in una finestra bassa è tagliato in alto** (trovato l'1/12): in una finestra
-  alta 672 px fisici le prime righe ("Cartella corrente" e i tempi del frame) restano fuori, senza
-  modo di vederle. Proposta: il pannello scorre con la rotellina, come la tendina dei profili.
-
 - [ ] **Pannello F12 con l'anteprima in basso** (`render.cpp`, pannello statistiche; dal controllo
   delle correzioni dell'1/12, dubbio): il pannello sta tra la riga del percorso e le barre della
   lista, e con l'anteprima in basso le barre sono quelle sopra l'anteprima (`A.footY` = `A.prevY`):
   con la lista al minimo (`PREVIEW_LIST_ROWS`) ci stanno 2–3 righe per colonna e la maggior parte
-  delle righe si perde. Proposta: con `A.prevBottom` il pannello copre anche l'anteprima, fino
-  alle sue barre.
-
-- [ ] **Destinazione di un collegamento nell'anteprima di una cartella** (`input.cpp`,
-  `WM_LBUTTONDOWN`/`WM_LBUTTONUP`, e `listHoverAt`; letto nel codice il 2/12, dubbio, non provato):
-  la pressione calcola `A.linkPress` nel `PaneScope` dell'anteprima, il rilascio confronta
-  `A.linkPressFor` con la lista principale, e `listHoverAt` accende il fondo della destinazione
-  solo nella principale. Se l'anteprima in Dettagli mostra la colonna Destinazione, lì il clic non
-  apre niente. Da guardare a schermo prima di decidere se serve.
+  delle righe si perde. Visto da Claude il 2/12 sera a 984 × 672 con l'anteprima in basso: 8 righe
+  per colonna, 16 delle circa 70. Proposta: con `A.prevBottom` il pannello copre anche
+  l'anteprima, fino alle sue barre (cambia DESIGN, "tra la riga del percorso e le barre della
+  lista": da decidere).
 
 - [ ] **F5 non riconta le sottocartelle cambiate** (`dirsize.cpp`, `dirSizeForget` dalla ricarica
   in `app.cpp`; visto l'1/12, minore): la ricarica dimentica il totale della cartella aperta e di
@@ -137,8 +158,3 @@ quel codice, o tutti insieme in un momento tranquillo. Quando una voce è fatta 
   finestra larga cede Nome (prende quello che avanza) e Destinazione resta com'è; Destinazione
   cede solo quando Nome è al minimo. Da decidere con Zyruel quale dei due vuole, poi correggere il
   codice o riscrivere la prova.
-
-- [ ] **Tooltip delle voci sotto il pannello F12** (`tooltip.cpp`, `tipTarget`; visto a schermo
-  l'1/12 sera, dubbio): col pannello F12 aperto, il mouse sopra il pannello mostra il tooltip
-  della voce della lista o della barra laterale che sta sotto, disegnato sopra il pannello. Da
-  capire se il pannello deve fermare l'hover come gli altri pannelli sovrapposti.

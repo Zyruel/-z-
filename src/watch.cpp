@@ -235,14 +235,22 @@ static void refreshNow() {
     requestRefresh();
 }
 
+// Il timer 3 di onDirChanged non serve più: una lettura che parte ora (o appena arrivata) copre le
+// notifiche arrivate finora. Senza, scattando dopo rileggerebbe una seconda volta
+static void watchTimerStop() {
+    KillTimer(A.hwnd, 3);
+    A.changePending = false;
+}
+
 static void onDirChanged(uint64_t gen, int what) {
     if (gen != A.watchGen) return;
     if (what == WATCH_UNAVAILABLE) { A.watching = false; return; } // F5 riprova
     A.notifyCount++;
+    A.changeLast = nowMs();
     if (what == WATCH_LOST) A.watching = false;
     if (!A.changePending) {
         A.changePending = true;
-        A.changeAt = nowMs();
+        A.changeAt = A.changeLast;
         SetTimer(A.hwnd, 3, ui::WATCH_BATCH, nullptr); // raggruppa le notifiche: una ricarica ogni WATCH_BATCH al massimo
     }
 }
@@ -282,9 +290,14 @@ static void onDirMoved(uint64_t gen, wchar_t* np) {
     // apre e si resta qui, la sparita la trova la rilettura (refreshAgain → folderGone), la spostata
     // la segue onListing (movedTo)
     if (A.loading) {
-        if (gone) { A.movedTo.clear(); A.refreshAgain = true; }
+        if (gone) A.movedTo.clear();
         else if (_wcsicmp(n.c_str(), A.cur->path.c_str()) == 0) A.movedTo.clear(); // tornata al suo nome
         else A.movedTo = n;
+        // Un cambiamento anche per la cartella sopra, se è lei che si sta aprendo (Backspace), sia con
+        // una rinomina sia con uno spostamento altrove: la sua lettura può aver già elencato il nome
+        // vecchio, e onListing la rilegge (late, refreshAgain)
+        A.refreshAgain = true;
+        A.changeLast = nowMs();
         return;
     }
     if (gone) { folderGone(A.cur->path); return; }
