@@ -63,8 +63,10 @@ gh auth status
   e si chiede a Zyruel cosa farne: non si committano né si mettono da parte file altrui.
 - `dev` può essere **avanti** a `origin/dev` (commit non ancora pushati): vanno nel rilascio,
   quindi si elencano a Zyruel (`git log --oneline origin/dev..dev`).
-- `NOVITA.md` ha la sezione "Prossima versione" e non è vuota; dice tutto ciò che è cambiato da
-  `v<precedente>` (`git log --oneline v<precedente>..dev`).
+- `NOVITA.md` ha la sezione della versione (`## $V (in corso)`, aperta dalla prima funzione del
+  ciclo) e non è vuota; dice tutto ciò che è cambiato da `v<precedente>` (`git log --oneline
+  v<precedente>..dev`), diviso in `### Novità`, `### Ottimizzazioni` e `### Correzioni`:
+  una voce nella parte sbagliata si sposta qui, prima delle note.
 - **Revisione della correttezza:** se dall'ultima revisione del ramo ci sono commit di codice
   (`git log --oneline origin/main..dev -- src/`), `/code-review` (skill `code-review`, livello
   predefinito, senza `--fix`) sul ramo rispetto a `origin/main`. `/controllo` guarda le regole,
@@ -77,10 +79,19 @@ gh auth status
   presentano insieme, numerati, così Zyruel sceglie in una volta cosa correggere. Le correzioni
   che non si fanno qui diventano prompt con le regole di `docs/prompt/README.md` (una sola area o
   circa 6 voci per prompt; in parallelo solo su file diversi).
+- **Quali correzioni si fanno nel rilascio:** dopo la scelta di Zyruel, ogni punto scelto si
+  classifica e la classe si dice accanto al punto:
+  - **locale** (poche righe in una funzione, un testo, un documento): si corregge qui;
+  - **meccanismo nuovo** (stato nuovo, un thread o un timer, un blocco tra finestre, un formato di
+    file, un nuovo tentativo): diventa un prompt da fare **prima di pubblicare**, in una sessione
+    nuova; poi `/rilascio` riparte in un'altra sessione (revisione e controllo solo sui commit
+    nuovi). Nella 1.0.0-beta.11 i punti 1 e 4 (profili) sono diventati qui rilettura e fusione con
+    un blocco tra le finestre e una coda di tentativi: tre ricontrolli, tre volte errori veri nel
+    codice appena scritto, e la sessione del rilascio è arrivata a 522k di contesto con 86 giri
+    oltre i 400k. Un punto incerto fra le due classi lo decide Zyruel.
 - **Le prove a mano aperte** in `prove\da-verificare.md` per questa versione: prima di pubblicare
   si propone a Zyruel una sessione di prove a schermo fatta da Claude, quando lui è al PC (per
-  premere "Consenti", `/prova` sezione 4), con quelle sezioni come brief (CLAUDE.md, "Una funzione
-  grande in più sessioni"). Restano solo le prove che Claude non può fare (un dialogo Apri/Salva,
+  premere "Consenti", `/prova` sezione 4), con `/prove-schermo` e quelle sezioni come argomento. Restano solo le prove che Claude non può fare (un dialogo Apri/Salva,
   una rete o un disco che non c'è); quante sono si dice a Zyruel, che decide se pubblicare lo
   stesso. Nella 1.0.0-beta.10 le prove aperte della versione erano 32 e il file è cresciuto del
   17% nel ciclo (2.531 righe).
@@ -89,12 +100,13 @@ gh auth status
 
 - `src/base.h`: `#define ZF_VERSION L"$V"`.
 - `README.md`: la riga `**Versione attuale: $V.**`.
-- `NOVITA.md`: `## Prossima versione (in preparazione)` diventa `## $V (<mese> <anno>)`, con il
-  mese in italiano e minuscolo (`## 1.0.0-beta.3 (novembre 2026)`). Non si aggiunge una
-  "Prossima versione" vuota: la rimette la prima funzione nuova.
-- Se `prove\da-verificare.md` parla della versione come "in preparazione", si aggiorna.
-- **Verifica:** `git diff` mostra solo queste righe; `grep -rn "in preparazione" CLAUDE.md
-  NOVITA.md README.md` non trova più la versione che si sta pubblicando.
+- `NOVITA.md`: `## $V (in corso)` (o, nei cicli di prima, `## Prossima versione (in preparazione)`)
+  diventa `## $V (<mese> <anno>)`, con il mese in italiano e minuscolo
+  (`## 1.0.0-beta.3 (novembre 2026)`). Non si aggiunge una sezione vuota per la versione dopo: la
+  apre la prima funzione nuova, con le tre parti.
+- Se `prove\da-verificare.md` parla della versione come "in preparazione" o "in corso", si aggiorna.
+- **Verifica:** `git diff` mostra solo queste righe; `grep -rn "in preparazione\|$V (in corso)"
+  CLAUDE.md NOVITA.md README.md` non trova più la versione che si sta pubblicando.
 
 ## 4. Build di rilascio (MSVC)
 
@@ -216,22 +228,25 @@ git push origin "v$V"
 ## 12. Release su GitHub — **chiedere conferma**, mostrando le note
 
 Note (in un file fuori dal repository): la sezione di `NOVITA.md` della versione, per chi la
-scarica; se cambia qualcosa per l'installazione lo si dice (la 1.0.0-beta.3 spiegava di
-rinominare l'exe in `z-f.exe` e che il `.sig` non serve scaricarlo). Si mostrano a Zyruel prima
-di pubblicare.
+scarica, divisa come lì in **Novità**, **Ottimizzazioni** e **Correzioni** (prima le note
+erano un elenco solo, "tutto ammassato"); se cambia qualcosa per l'installazione lo si dice (la
+1.0.0-beta.3 spiegava di rinominare l'exe in `z-f.exe` e che il `.sig` non serve scaricarlo). Si
+mostrano a Zyruel prima di pubblicare.
 
 La sezione si estrae con le righe a capo unite (GitHub mostra ogni a capo; le righe che
 continuano un punto in `NOVITA.md` cominciano con degli spazi), in `build/note-$V.md`. Un
-sottopunto (`  - …`) resta una riga a sé, col suo rientro:
+sottopunto (`  - …`) resta una riga a sé, col suo rientro; un titolo (`### Novità`…) ha una riga
+vuota prima e dopo:
 
 ```
 awk -v v="$V" 'index($0, "## " v " ") == 1 {f=1; next} /^## / {if (f) exit} f' NOVITA.md |
-  awk '/^ *- / {sub(/[[:space:]]+$/, ""); o[++n] = $0; next} /^ +[^ ]/ && n {s = $0; sub(/^ +/, "", s); sub(/[[:space:]]+$/, "", s); o[n] = o[n] " " s; next} /[^[:space:]]/ {sub(/[[:space:]]+$/, ""); o[++n] = $0} END {for (i = 1; i <= n; i++) print o[i]}' \
+  awk '/^#/ {if (n) o[++n] = ""; o[++n] = $0; o[++n] = ""; next} /^ *- / {sub(/[[:space:]]+$/, ""); o[++n] = $0; next} /^ +[^ ]/ && n {s = $0; sub(/^ +/, "", s); sub(/[[:space:]]+$/, "", s); o[n] = o[n] " " s; next} /[^[:space:]]/ {sub(/[[:space:]]+$/, ""); o[++n] = $0} END {for (i = 1; i <= n; i++) print o[i]}' \
   > "build/note-$V.md"
 ```
 
-Provato sulla 1.0.0-beta.9, con i sottopunti: la versione di prima, provata sulla 1.0.0-beta.7
-che non ne aveva, li univa al punto sopra. Il testo che in `NOVITA.md` segue una sottolista resta
+Provato sulla 1.0.0-beta.11 con le tre parti: stesso testo delle note pubblicate a mano. Sulla
+1.0.0-beta.9 con i sottopunti: la versione di prima, provata sulla 1.0.0-beta.7 che non ne aveva,
+li univa al punto sopra. Il testo che in `NOVITA.md` segue una sottolista resta
 attaccato all'ultimo sottopunto, come lo mostra GitHub anche in `NOVITA.md`. Un'aggiunta per
 l'installazione si scrive con Edit.
 

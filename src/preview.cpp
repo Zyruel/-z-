@@ -1654,10 +1654,12 @@ struct MdParse {
 static void pvMd(PvRes& o) {
     MdParse p(o);
     p.run();
-    // Le definizioni trovate dai blocchi sono tra quelle raccolte prima (la stessa riga, lo stesso punto):
-    // se sono tante quante, i link sono giusti. Se no una era nel codice, nell'intestazione YAML o in un
-    // paragrafo, e il file si rilegge con quelle vere (i blocchi non dipendono dalle definizioni: le
-    // ritrova uguali). Succede di rado: il costo raddoppia solo allora
+    // Le definizioni trovate dai blocchi sono tra quelle raccolte prima (la stessa riga, lo stesso punto
+    // dopo citazioni e rientro; dopo un segno d'elenco i blocchi non le cercano, `!mk`): basta il
+    // conteggio, se sono tante quante sono le stesse e i link sono giusti. Se no una era nel codice,
+    // nell'intestazione YAML o in un paragrafo, e il file si rilegge con quelle vere (i blocchi non
+    // dipendono dalle definizioni: le ritrova uguali). Succede di rado: il costo raddoppia solo allora.
+    // Chi cambia uno dei due punti della riga rivede questo confronto
     if (p.found.size() == p.defs.size()) return;
     o.md.clear();
     o.mdRuns.clear();
@@ -2062,6 +2064,10 @@ static void previewOnTimer(UINT_PTR id) {
     A.dirty = true; // 12: è passato LOADING_AFTER, si mostra "caricamento…"
 }
 
+// L'anteprima sta già passando a un'altra voce (PV.item, il cursore) da quella che mostra: la sua
+// lista sta per sparire
+static bool pvLeaving() { return PV.stale || PV.item.path != PV.shown.path; }
+
 // Rilegge la cartella mostrata (un'operazione fatta lì, F5, un cambiamento da fuori): il contenuto
 // resta finché arriva il nuovo, e la lista tiene selezione e scorrimento (pvPaneSet)
 static void previewRefresh() {
@@ -2071,7 +2077,7 @@ static void previewRefresh() {
     if (!PV.want || !PV.pane.cur) { A.prevChangeAt = 0; return; }
     // Il cursore è già su un'altra voce (un file grande che si decodifica): rifarne la richiesta la
     // annullerebbe, e con una cartella che cambia di continuo non arriverebbe mai
-    if (PV.stale || PV.item.path != PV.shown.path) { A.prevChangeAt = 0; return; }
+    if (pvLeaving()) { A.prevChangeAt = 0; return; }
     // Una rilettura in corso non si supera (una cartella lenta da leggere non si aggiornerebbe mai):
     // la prossima parte quando arriva questa, come refreshAgain della lista
     if (PV.refreshGen == PV.gen) { PV.refreshAgain = true; return; }
@@ -2486,9 +2492,13 @@ static std::wstring pvNodeLabel(const PvNode& nd) {
 // (largo pre), "… N voci" (largo lab), poi dalla parentesi che chiude alla fine della sua riga.
 // Un nodo chiuso non va a capo: se la riga non ci sta nella larghezza del testo (PV.wrapW), il testo
 // prima della parentesi si taglia con "…" ([s, cut), largo cutW, poi "…" largo ell, poi da open), così
-// "{ … N voci }" resta dentro il pannello, e si vede e si clicca. Disegno (drawPvText), mouse
+// "{ … N voci }" resta dentro il pannello, e si vede e si clicca. Nell'XML il tag che chiude può essere
+// lui più largo del pannello: allora si taglia anche lui con "…" ([post, postCut), largo postW, poi
+// "…" largo ell2, il resto della riga non si vede) e i due tag si dividono lo spazio a metà, o il più
+// corto resta intero e l'altro prende il resto. Prima il tag che chiude usciva dal bordo e di quello
+// che apre restava solo "…>". Disegno (drawPvText), mouse
 // (pvNodeHit) e testo sotto il punto (pvTextHit) passano tutti da qui: la stessa geometria
-struct PvClosedRow { int preEnd, post, postEnd, open, cut; float pre, lab, cutW, ell; };
+struct PvClosedRow { int preEnd, post, postEnd, open, cut, postCut; float pre, lab, cutW, ell, postW, ell2; };
 static PvClosedRow pvClosedRow(int s, const PvNode& nd) {
     PvClosedRow c;
     c.open = (int)nd.open;
@@ -2496,7 +2506,8 @@ static PvClosedRow pvClosedRow(int s, const PvNode& nd) {
     c.post = (int)nd.close;
     c.postEnd = pvLineEnd(nd.endLine);
     c.cut = c.open;
-    c.ell = 0;
+    c.postCut = c.postEnd;
+    c.ell = c.ell2 = c.postW = 0;
     c.cutW = pvRowX(s, c.open);
     c.pre = c.cutW + pvRowX(c.open, c.preEnd, c.cutW);
     std::wstring l = pvNodeLabel(nd);
@@ -2513,7 +2524,23 @@ static PvClosedRow pvClosedRow(int s, const PvNode& nd) {
     float closeW = pvRowX(c.post, ce, c.pre + c.lab);
     if (PV.wrapW <= 0 || c.pre + c.lab + closeW <= PV.wrapW) return c;
     c.ell = monoAdv(0x2026, 0);
-    float openW = pvRowX(c.open, c.preEnd), budget = PV.wrapW - c.ell - openW - c.lab - closeW;
+    float openW = pvRowX(c.open, c.preEnd), avail = PV.wrapW - openW - c.lab; // per il testo prima e il tag che chiude
+    if (PV.res->xml && closeW > avail * ui::XML_CLOSE_SHARE && c.cutW + closeW > avail) { // il tag che chiude non ci sta con l'inizio della riga
+        float b = std::max(avail * ui::XML_CLOSE_SHARE, avail - c.cutW) - c.ell, x = 0;
+        int k = c.post;
+        while (k < ce) {
+            int j = k;
+            float a = monoAdv(decodeUtf16(t, ce, j), x);
+            if (x + a > b) break;
+            x += a;
+            k = j;
+        }
+        c.postCut = k;
+        c.postW = x;
+        c.ell2 = c.ell;
+        closeW = x + c.ell2;
+    }
+    float budget = c.cutW <= avail - closeW ? c.cutW : avail - c.ell - closeW; // intero, o tagliato col suo "…"
     float x = 0;
     int k = s;
     while (k < c.open) {
@@ -2528,6 +2555,7 @@ static PvClosedRow pvClosedRow(int s, const PvNode& nd) {
     if (k == c.open) c.ell = 0; // niente da tagliare (la riga comincia con la parentesi): niente "…" né il suo spazio
     c.pre = x + c.ell + pvRowX(c.open, c.preEnd, x + c.ell);
     c.lab = labW(c.pre);
+    if (c.postCut < c.postEnd) c.postW = pvRowX(c.post, c.postCut, c.pre + c.lab); // le tabulazioni da dove si disegna
     return c;
 }
 
@@ -2576,7 +2604,9 @@ static int pvTextHit(int x, int y, bool under = false) {
             else if (dx < c.cutW + c.ell) hit = under || dx < c.cutW + c.ell * 0.5f ? c.cut : c.open; // il "…" del testo tagliato
             else if (dx < c.pre) hit = pvScanHit(c.open, c.preEnd, dx - c.cutW - c.ell, c.cutW + c.ell, under);
             else if (dx < c.pre + c.lab) hit = dx < c.pre + c.lab * 0.5f ? c.preEnd : c.post;
-            else hit = pvScanHit(c.post, c.postEnd, dx - c.pre - c.lab, c.pre + c.lab, under);
+            else if (float d = dx - c.pre - c.lab; c.postCut < c.postEnd && d >= c.postW) // il "…" del tag tagliato
+                hit = under || d < c.postW + c.ell2 * 0.5f ? c.postCut : c.postEnd;
+            else hit = pvScanHit(c.post, c.postCut, d, c.pre + c.lab, under);
             return false;
         }
         hit = q;
@@ -3066,7 +3096,7 @@ static float pvDrawRun(float x, float y, int s, int q, float maxX, float tab0) {
 }
 
 // Quadratino di un nodo nella colonna a sinistra del testo, centrato nella riga: − aperto, + chiuso.
-// Lato dispari, così il segno cade al centro di un pixel. hot: sotto il mouse
+// Lato dispari, così il segno cade al centro di un pixel.
 // hot: la dissolvenza dell'hover (0 lontano dal mouse, 1 sotto), che porta bordo e segno ai colori dell'hover
 static void pvDrawNodeBox(float x, float y, float lh, bool closed, float hot) {
     float b = (float)((int)px(ui::NODE_BOX) | 1), in = px(ui::GAP_XS);
@@ -3132,9 +3162,12 @@ static void drawPvText(const PvGeom& g) {
             if (c.cut < c.open && sa < sb && sa < c.open && sb > c.cut) rect(tx + c.cutW, y, c.ell, lh, selCol); // il testo tagliato
             selRun(tx + c.cutW + c.ell, y, c.open, c.preEnd, c.cutW + c.ell);
             if (sa <= c.preEnd && sb >= c.post) rect(tx + c.pre, y, std::min(c.lab, g.x1 - tx - c.pre), lh, selCol);
-            selRun(tx + c.pre + c.lab, y, c.post, c.postEnd, c.pre + c.lab);
+            float px0 = tx + c.pre + c.lab; // dalla parentesi che chiude
+            bool postCut = c.postCut < c.postEnd;
+            selRun(px0, y, c.post, c.postCut, c.pre + c.lab);
+            if (postCut && sa < sb && sa < c.postEnd && sb > c.postCut) rect(px0 + c.postW, y, c.ell2, lh, selCol); // il tag tagliato
             if (sa <= c.postEnd && sb > c.postEnd) {
-                float x0 = tx + c.pre + c.lab + pvRowX(c.post, c.postEnd, c.pre + c.lab);
+                float x0 = px0 + (postCut ? c.postW + c.ell2 : pvRowX(c.post, c.postEnd, c.pre + c.lab));
                 if (x0 < g.x1) rect(x0, y, std::min(space, g.x1 - x0), lh, selCol);
             }
             pvDrawRun(tx, y, s, c.cut, g.x1, 0);
@@ -3142,7 +3175,8 @@ static void drawPvText(const PvGeom& g) {
             pvDrawRun(tx + c.cutW + c.ell, y, c.open, c.preEnd, g.x1, c.cutW + c.ell);
             std::wstring l = pvNodeLabel(*cn);
             drawMono(tx + c.pre, y, l.c_str(), (int)l.size(), C_DIM, g.x1, c.pre);
-            pvDrawRun(tx + c.pre + c.lab, y, c.post, c.postEnd, g.x1, c.pre + c.lab);
+            pvDrawRun(px0, y, c.post, c.postCut, g.x1, c.pre + c.lab);
+            if (postCut) drawMono(px0 + c.postW, y, L"\x2026", 1, C_DIM, g.x1, c.pre + c.lab + c.postW);
             return true;
         }
         int lo = std::max(sa, s), hi = std::min(sb, q);

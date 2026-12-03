@@ -191,7 +191,7 @@ static void chromeSysMenu(HWND hwnd, int x, int y) {
     EnableMenuItem(m, SC_MAXIMIZE, max ? MF_GRAYED : MF_ENABLED);
     EnableMenuItem(m, SC_MINIMIZE, MF_ENABLED);
     EnableMenuItem(m, SC_CLOSE, MF_ENABLED);
-    g_shellCalls++; // ciclo modale del menu: il tempo è dell'utente, non va nel registro
+    // Il ciclo modale del menu manda WM_ENTERMENULOOP: wndProc lo esclude dal registro
     int cmd = (int)TrackPopupMenu(m, TPM_RETURNCMD | TPM_RIGHTBUTTON, x, y, 0, hwnd, nullptr);
     if (cmd) PostMessageW(hwnd, WM_SYSCOMMAND, (WPARAM)cmd, 0);
 }
@@ -230,6 +230,14 @@ static bool chromeNcMouse(HWND hwnd, UINT msg, WPARAM wp) {
 }
 
 // --- disegno ---------------------------------------------------------------------------
+// Il fondo di un pulsante della barra sotto il mouse (a, dissolvenza): arrotondato e rientrato di
+// GAP_XS; ⚙, profili, "+" delle schede, i pulsanti della barra degli strumenti e i glifi della
+// tendina dei profili. Quelli di sistema sono a filo
+static void drawChromeBg(float x, float y, float w, float h, uint32_t col, float a) {
+    float g = px(ui::GAP_XS);
+    rrect(x + g, y + g, w - g * 2, h - g * 2, px(ui::R_S), fadeA(col, a));
+}
+
 static void drawChromeButton(int id, bool toolbar) {
     float x, y, w, h;
     if (!chromeRect(id, x, y, w, h)) return;
@@ -240,9 +248,9 @@ static void drawChromeButton(int id, bool toolbar) {
     if (id == CH_PREVIEW_POS && A.menu.open && A.menu.kind == MENU_PREVIEW_POS) a = 1; // col suo menu aperto, come "›" nel percorso
     if (a > 0) {
         bool caption = id == CH_MIN || id == CH_MAX || id == CH_CLOSE; // pulsanti di sistema: squadrati e a filo, come in Windows
-        uint32_t hc = fadeA(closeBtn ? C_CLOSE : (toolbar ? C_HOVER : C_HOVER_STRONG), a);
-        if (caption) rect(x, y, w, h, hc);
-        else rrect(x + px(ui::GAP_XS), y + px(ui::GAP_XS), w - px(ui::GAP_XS) * 2, h - px(ui::GAP_XS) * 2, px(ui::R_S), hc);
+        uint32_t hc = closeBtn ? C_CLOSE : (toolbar ? C_HOVER : C_HOVER_STRONG);
+        if (caption) rect(x, y, w, h, fadeA(hc, a));
+        else drawChromeBg(x, y, w, h, hc, a);
     }
     uint32_t col = !en ? C_FAINT : (closeBtn && a > 0.5f) ? C_ON_CLOSE : (toolbar ? C_DIM : C_TEXT);
     uint32_t cp = 0;
@@ -281,7 +289,7 @@ static void drawChromeProfile() {
     chromeRect(CH_PROFILE, x, y, w, h);
     float a = hoverAlpha(CH.fade, CH_PROFILE);
     if (A.menu.open && A.menu.kind == MENU_PROFILE) a = 1;
-    if (a > 0) rrect(x + px(ui::GAP_XS), y + px(ui::GAP_XS), w - px(ui::GAP_XS) * 2, h - px(ui::GAP_XS) * 2, px(ui::R_S), fadeA(C_HOVER_STRONG, a));
+    if (a > 0) drawChromeBg(x, y, w, h, C_HOVER_STRONG, a);
     float iw = (float)F.lineH, cx = x + px(ui::GAP_S);
     drawUiIcon(cx, y, iw, h, IC_PROFILE, C_TEXT);
     cx += iw;

@@ -4,13 +4,15 @@
 // Pannello di controllo) non hanno destinazione e la cella resta vuota, come "Apri percorso file"
 // disattivato in Explorer.
 //
-// La colonna c'è solo nelle cartelle con almeno un .lnk: lo dice il thread di lettura dai nomi,
+// La colonna c'è solo nelle cartelle con almeno un .lnk (e in Questo PC, sotto): lo dice il thread di lettura dai nomi,
 // senza aprire niente, quindi la lista non cambia forma quando arrivano le destinazioni. Queste le
 // legge un thread, nell'ordine della vista, e restano in memoria per percorso e data di modifica:
 // una ricarica della cartella (watcher, cambio di scheda) le ritrova già sul thread di lettura.
 //
 // Clic sulla destinazione: va nella cartella che la contiene, con la destinazione selezionata
 // ("Apri percorso file" di Explorer); clic centrale: in una nuova scheda.
+// In Questo PC la stessa colonna porta dove vanno le unità e i percorsi di rete (\\server\condivisione,
+// dal thread di lettura in listing.cpp): lì il clic apre la destinazione stessa.
 
 struct LinkJob { std::wstring path; uint64_t mtime; uint64_t listGen; uint32_t ei; uint64_t gen; };
 struct LinkDone { uint64_t listGen; uint32_t ei; LinkTarget t; };
@@ -120,8 +122,27 @@ static const LinkTarget* linkOf(const Listing* l, uint32_t ei) {
     return s >= 0 && !l->lnkTo[s].path.empty() ? &l->lnkTo[s] : nullptr;
 }
 
+// Questo PC: la destinazione delle unità di rete è \\server\condivisione che la barra laterale ha già
+// letto (SideItem::unc, sideSlowThread: mpr.dll dopo il primo frame), non una seconda lettura sul
+// thread della lista. Si rimette all'arrivo della lista e di ogni voce della barra.
+static void linksDrivesFill() {
+    if (!A.cur || !A.cur->isDrives) return;
+    bool any = false;
+    for (size_t k = 0; k < A.cur->lnk.size(); k++) {
+        const Entry& e = A.cur->e[A.cur->lnk[k]];
+        if (e.size != DRIVE_REMOTE) continue; // un percorso di rete ha già il suo (listing.cpp)
+        const SideItem* d = driveInfo(std::wstring(A.cur->name(e), e.nameLen));
+        std::wstring to = d ? d->unc : L"";
+        if (to != A.cur->lnkTo[k].path) { A.cur->lnkTo[k].path.swap(to); any = true; }
+    }
+    if (!any) return;
+    if (A.sortCol == COL_LINK) resort();
+    A.dirty = true;
+}
+
 // Cartella aperta: le destinazioni non ancora lette, nell'ordine della vista (prima quelle in alto)
 static void linksQueueCurrent() {
+    linksDrivesFill();
     if (!A.sideStarted) return; // prima del primo frame: ci pensa il ciclo principale
     std::vector<LinkJob> jobs;
     if (A.cur && !A.cur->lnk.empty())
@@ -175,7 +196,13 @@ static void linkReveal(const std::wstring& target, bool newTab) {
 // Voce della vista vi: clic (newTab false) o clic centrale sulla destinazione
 static void linkOpen(int vi, bool newTab) {
     if (!A.cur || vi < 0 || vi >= (int)A.view.size()) return;
-    if (const LinkTarget* t = linkOf(A.cur, A.view[vi])) linkReveal(t->path, newTab);
+    const LinkTarget* t = linkOf(A.cur, A.view[vi]);
+    if (!t) return;
+    if (!A.cur->isDrives) { linkReveal(t->path, newTab); return; }
+    // Questo PC: la destinazione di un'unità o di un percorso di rete (listing.cpp) si apre
+    std::wstring to = t->path; // navigate cambia A.cur
+    if (newTab) tabNew(to, false);
+    else navigate(to, 1, L"");
 }
 
 // Destinazione sotto il mouse (indice di vista), -1 se nessuna. Vale solo il testo (più GAP_S per

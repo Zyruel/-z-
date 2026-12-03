@@ -88,10 +88,17 @@ struct SideItem {
     UINT driveType = 0;
     uint64_t total = 0, free = 0;
 };
+// Evidenziazione al passaggio del mouse che sfuma: entra la voce nuova, esce la precedente
+struct HoverFade { int cur = -1, prev = -1; float a = 0, pa = 0; };
+
 struct PopupMenu {
     bool open = false, background = false, pressed = false;
+    // La pressione è il secondo clic di un doppio clic (WM_LBUTTONDBLCLK): la conferma sul posto
+    // dei profili non la prende per il secondo clic, come il cestino dei preferiti
+    bool pressedDbl = false;
     float x = 0, y = 0, w = 0, h = 0, ih = 0, sepH = 0, pad = 0, vpad = 0;
     int hot = -1;
+    HoverFade fade;      // la voce attiva entra in dissolvenza (DESIGN §5); da capo a ogni apertura
     POINT screenPt = {}; // per "Altre opzioni…"
     int kind = 0;        // MENU_LIST, MENU_SIDE, MENU_TAB
     double openedAt = 0; // per la dissolvenza d'apertura
@@ -140,10 +147,8 @@ struct TabState {
     std::wstring pendingPath; // "" = Questo PC
     std::wstring pendingSelect; // voce da selezionare all'arrivo
     int pendingHistory = 0;
+    std::wstring pendingMoved; // A.movedTo della scheda lasciata a metà caricamento
 };
-
-// Evidenziazione al passaggio del mouse che sfuma: entra la voce nuova, esce la precedente
-struct HoverFade { int cur = -1, prev = -1; float a = 0, pa = 0; };
 
 // Cartelle tra le voci della vista, per i contatori della barra in fondo (viewDirs, render.cpp): si
 // contano di nuovo solo quando cambiano Listing o numero di voci, o se dirty (un filtro diverso può
@@ -268,8 +273,13 @@ struct App {
     // Aggiornamento in tempo reale
     uint64_t watchGen = 0;
     bool watching = false, changePending = false, refreshInFlight = false, refreshAgain = false;
+    bool watchChecked = false;   // l'osservatore ha già confrontato la data con una lettura (watchCheck)
+    std::wstring movedTo;        // la cartella aperta spostata durante un caricamento: la si segue se si resta qui
     double changeAt = 0, refreshStart = 0, refreshLatency = 0;
-    int refreshCount = 0, notifyCount = 0;
+    // Ultimo cambiamento: una notifica dell'osservatore (onDirChanged) o uno saputo senza notifica
+    // (onDirMoved, listSelectNow durante un'apertura). onListing sa se è arrivato dopo l'inizio della lettura
+    double changeLast = 0;
+    int refreshCount = 0, notifyCount = 0, watchMissed = 0; // watchMissed: WATCH_MISSED (F12)
     std::wstring pendingSelect;
 
     int sortCol = COL_NAME;
@@ -283,6 +293,7 @@ struct App {
     bool showStats = false;       // F12
     bool timesBar = false;        // barra dei tempi sopra la barra di stato (opzione, barra_tempi)
     double statsOpenedAt = 0;     // per la dissolvenza d'apertura del pannello F12
+    float statsX = 0, statsY = 0, statsW = 0, statsH = 0; // pannello F12 all'ultimo frame (render.cpp; statsW 0: chiuso)
     double dropMs = 0, dropRegisterMs = 0; // trascinamento: ultimo rilascio (sul thread), registrazione OLE
     double dropUiMax = 0;         // trascinamento: chiamata più lenta sul thread dell'interfaccia
     // "Vai a" (F12): apertura, ricerca a ogni tasto, lettura delle sottocartelle sul thread
@@ -332,6 +343,7 @@ struct App {
     int favPress = -1, favPressX = 0, favPressY = 0, favDropAt = -1;
     int favTrashHover = -1, favTrashArmed = -1;
     int sideOffHover = -1; // glifo "non raggiungibile" sotto il mouse (sideOffAt)
+    HoverFade sideGlyphFade; // fondo del glifo sotto il mouse: cestino della voce i (2i), "non raggiungibile" (2i + 1)
     float sideScroll = 0;
     uint64_t sideGen = 0;
     double sideLoadedAt = -1e9;
@@ -358,7 +370,7 @@ struct App {
     // sinistro (vale al rilascio, se non è partito il rettangolo), ultimo clic (il doppio clic che
     // segue non apre la voce che intanto è arrivata sotto il mouse)
     int linkHover = -1, linkPress = -1;
-    const void* linkPressFor = nullptr;
+    uint64_t linkPressFor = 0; // Listing::id della lista premuta: un Listing nuovo può riprendere l'indirizzo
     double linkClickAt = -1e9;
     HoverFade linkFade;
     int colDragX0 = 0;                // trascinamento di un bordo: x di partenza…
@@ -481,6 +493,7 @@ struct App {
     long long updLast = 0;     // ultimo controllo riuscito, secondi Unix
     bool closePending = false; // chiusa durante un'operazione sui file: nascosta finché non finisce
     bool noticeKeep = false;   // l'avviso resta all'arrivo della prossima cartella (cartella sparita)
+    uint64_t noticeGen = 0;    // A.gen del caricamento in corso quando è arrivato l'avviso (0: nessuno)
     double shellObjMs = 0;     // ultimo oggetto per la selezione sul thread UI (Copia, Taglia, trascinamento)
 } A;
 
@@ -591,8 +604,16 @@ static UINT g_msgSeparate = 0;
 // Funzioni usate prima della loro definizione (l'ordine dei moduli è in z-f.cpp)
 static int fmtDate(uint64_t ft64, wchar_t* buf);   // app.cpp
 static const wchar_t* driveKind(UINT t);           // app.cpp: tipo di unità con le parole di Windows
-static void startWatch(const std::wstring& path); // watch.cpp
+static bool selectAfterApply(std::wstring& selectAfter, bool& renameAfter, std::wstring& noteIfHidden, bool quiet); // app.cpp: la voce attesa nella lettura che la lista ha ora
+static const SideItem* driveInfo(const std::wstring& path); // tooltip.cpp: la voce della barra di un'unità
+static void startWatch(const std::wstring& path, const struct Listing* from = nullptr); // watch.cpp
+static void stopWatch(HANDLE* thread = nullptr);                                       // watch.cpp
+static bool watchingPath(const std::wstring& path);                                    // watch.cpp
+static void watchCheck(const struct Listing* l);                                       // watch.cpp
+static bool insidePath(const std::wstring& child, const std::wstring& dir);            // fileops.cpp
 static void requestRefresh();                     // watch.cpp
+static void watchTimerStop();                     // watch.cpp
+static bool samePath(const std::wstring& a, const std::wstring& b); // sidebar.cpp
 static void folderGone(std::wstring p);           // watch.cpp
 static void beginRename();                        // shell.cpp
 static void notice(const std::wstring& text, bool info); // shell.cpp: avviso nella barra di stato
@@ -610,6 +631,7 @@ static void gpuLost(HRESULT why);                 // hybrid.cpp: Present dice ch
 static void undoLoaded(const std::vector<std::wstring>& lines); // fileops.cpp: annulla.txt letto all'avvio
 static void profilesLoaded(const std::vector<std::wstring>& lines); // profiles.cpp: profili.txt letto
 static bool profilesReadFile(std::vector<std::wstring>& lines);   // profiles.cpp: su un thread; false se non si legge
+static bool profilesReadRetry(std::vector<std::wstring>& lines);  // profiles.cpp: lo stesso, riprovato SAVE_TRIES volte
 static bool profileFind(const std::vector<std::wstring>& lines, const std::wstring& name, // profiles.cpp: un
                         std::vector<std::wstring>& tabs, std::vector<std::wstring>& prev); // profilo, su un thread
 // profiles.cpp, la tendina dei profili: apertura, clic su una voce, mouse, tasti, caratteri, disegno
@@ -620,6 +642,7 @@ static void profMenuMove(int x, int y);
 static bool profMenuKey(WPARAM vk);
 static void profMenuChar(wchar_t c);
 static float profMenuItem(int i, float y, float k, float textEnd);
+static void profMenuFade(double dt);
 static void undoCounts(int& undo, int& redo);     // fileops.cpp: lunghezza della cronologia (F12)
 static void shellOpenStart(const std::wstring& path); // shell.cpp
 static uint64_t zipJobStart(int kind, std::vector<uint32_t> items); // zipout.cpp: estrae le voci (ZJ_OPEN, ZJ_COPY, ZJ_DRAG)
@@ -644,6 +667,7 @@ static void drawMarquee(bool preview);            // listmouse.cpp: il rettangol
 static void mqReload(const Listing* o, const Listing* l); // listmouse.cpp: ricarica della cartella del rettangolo, che continua
 static void mqFollow(bool viewChanged); // listmouse.cpp: vista o geometria rifatte, l'inizio del rettangolo segue la sua voce
 static void drawChromeTitle(double dt);           // chrome.cpp
+static void drawChromeBg(float x, float y, float w, float h, uint32_t col, float a); // chrome.cpp: fondo dei pulsanti della barra
 static void drawChromeToolbar();                  // chrome.cpp
 static void optionsOpen();                        // options.cpp
 static const wchar_t* shortcutFor(int menuId);    // options.cpp: scorciatoia di una voce di menu
@@ -658,7 +682,7 @@ static void recentLoaded(const std::vector<std::wstring>& lines); // goto.cpp: r
 static void gotoOpen();                              // goto.cpp
 static void gotoOpenHere();                          // goto.cpp: dalla cartella aperta (clic sul percorso, Ctrl+L, F4)
 static bool gotoIsOpen();                            // goto.cpp
-static void drawGoto();                              // goto.cpp
+static void drawGoto(double dt);                     // goto.cpp
 static bool gotoTipTarget(int x, int y, int& index); // goto.cpp: voce sotto il mouse, per il tooltip
 static bool gotoTipBuild(int index);                 // goto.cpp: contenuto del tooltip di una voce
 static void previewSync();                           // preview.cpp: chiede l'anteprima se la voce è cambiata

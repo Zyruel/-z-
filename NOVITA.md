@@ -8,7 +8,119 @@ erano `0.N`. Ogni rilascio, dalla 1.0.0-beta.2, ha un tag `v<versione>` e una
 restano sono in `prove\da-verificare.md`; i dettagli tecnici in
 [`ARCHITETTURA.md`](docs/ARCHITETTURA.md).
 
+Dalla 1.0.0-beta.11 ogni versione è divisa in tre parti, le stesse delle note della Release:
+**Novità** (funzioni che prima non c'erano), **Ottimizzazioni** (ciò che c'era e ora funziona
+meglio o in modo diverso) e **Correzioni** (errori sistemati). Una parte senza voci si toglie.
+
+## 1.0.0-beta.12 (dicembre 2026)
+
+### Novità
+
+- **Unità in Questo PC** (issue #13): i nomi sono quelli di Windows ("Windows (C:)",
+  "Condivisione (G:)") invece della sola lettera, e le unità e i percorsi di rete mostrano dove
+  portano (`\\server\condivisione`) nella colonna Destinazione, che si clicca per aprirli.
+
+### Ottimizzazioni
+
+- **Ricarica di una cartella grande con molte voci selezionate:** ritrovare la selezione dopo F5,
+  o dopo file aggiunti o tolti da fuori, costava fino a 28 ms con 30.000 voci selezionate, e la
+  finestra restava ferma intanto; ora tutta la ricarica la ferma circa 2 ms.
+- **Una lettura sola dopo Nuova cartella, rinomina, Annulla e copia "nome (2)":** in una cartella
+  locale si rileggeva la cartella due volte per mettere il cursore sulla voce; ora basta la
+  rilettura che segue il cambiamento. Lo stesso riaprendo la cartella con una voce che aspetta la
+  rinomina.
+- **Una lettura in meno cambiando cartella subito dopo un cambiamento:** se la cartella che si
+  lasciava era appena cambiata (un file creato o copiato da fuori), quella in cui si arrivava si
+  rileggeva una seconda volta poco dopo l'apertura. Lo stesso passando a un'altra scheda.
+- **Dissolvenze leggere dove un fondo compariva di colpo:** la voce attiva dei menu e di "Vai a",
+  i glifi salva ed elimina della tendina dei profili, il fondo del cestino dei preferiti e del
+  glifo "unità scollegata" nella barra laterale entrano in dissolvenza, come l'hover della lista.
+
+### Correzioni
+
+- **Aggiornamento in tempo reale, appena aperta una cartella:** un file o una cartella creati,
+  rinominati o eliminati mentre la cartella si apriva (o subito dopo, prima che [z]f cominciasse a
+  osservarla: in rete anche secondi) ora compaiono; prima restavano fuori fino al cambiamento
+  successivo.
+- **Cartella aperta spostata due volte:** [z]f segue anche il secondo spostamento, durante
+  l'apertura di un'altra cartella e no; prima restava sul percorso del primo, che non c'era più.
+  Se intanto si stava aprendo proprio la cartella spostata o una cartella dentro di lei, la lista
+  va al percorso nuovo.
+- **Rinomina che cambia solo le maiuscole durante una riapertura** (in rete): il nome nuovo
+  compare; prima restava quello vecchio fino al cambiamento successivo.
+- **Pannello F12:** il mouse sopra il pannello non mostra più il tooltip della voce che sta
+  sotto, disegnato sopra i valori da leggere.
+- **Caselle di testo col mouse** (issue #14): in "Vai a", nel nome di un profilo nuovo, nella
+  ricerca delle opzioni e nella rinomina il clic mette il cursore dove si clicca, trascinando si
+  seleziona e il doppio clic seleziona una parola; prima ci si spostava solo con le frecce.
+- **Profili, conferma dell'eliminazione:** il secondo clic su "Elimina?" conferma anche se arriva
+  subito dopo il primo, purché non sia il secondo clic di un doppio clic (che conta ancora come
+  uno solo, come il cestino dei preferiti). Prima un secondo clic rapido ma in un altro punto si
+  perdeva, e un doppio clic sul cestino scivolato appena fuori apriva il profilo al posto delle
+  schede (o, sull'ultimo profilo, la casella del nome di "Crea profilo…").
+- **Profili in una finestra nuova:** un profilo appena salvato o aggiornato, aperto subito "in una
+  finestra nuova", si apre com'è stato salvato appena è scritto in `profili.txt`; prima la
+  finestra nuova poteva trovare la versione di prima o dire "non trovato". Se il file non si
+  scrive, un avviso lo dice. Vale anche per due profili di fila: ognuno nella sua finestra.
+- **Nuova finestra che non parte:** se Windows non riesce ad avviarla ("Nuova finestra", un profilo
+  in una finestra nuova, Esplora file da uno zip), un avviso lo dice col codice; prima non
+  succedeva niente.
+- **Registro dei rallentamenti:** il menu della finestra aperto con Alt+Spazio non compare più come
+  "messaggio lento" lungo quanto resta aperto.
+- **Percorsi di rete verso una cartella su un'unità con lettera** (`C:\…`): non hanno più il glifo
+  "non raggiungibile (codice 144)" quando si aprono; in Questo PC hanno il loro nome, il loro
+  tooltip e la loro anteprima, non quelli di C:; e non danno più il loro nome al primo segmento
+  del percorso delle cartelle su C: (prima: "Questo PC › nome del percorso › Users").
+- **"Ricollega…" e preferiti-file:** con "Ricollega…" su un'unità o un percorso di rete, un file
+  della stessa condivisione cliccato e ancora in attesa della rete si apre quando torna, invece di
+  rimettere il glifo; e un file cliccato durante "Ricollega…" sul suo preferito si apre una volta
+  sola anche se si apre prima che "Ricollega…" finisca (prima due).
+- **File e cartelle trascinati sui preferiti:** se qualcosa non si aggiunge, l'avviso dice quale
+  elemento e perché ("Impossibile aggiungere ai preferiti note.txt: percorso non trovato (codice 2)
+  (e altri 2)"), anche quando gli altri si
+  aggiungono; prima diceva sempre "i file non si trovano sul disco", e solo se non si aggiungeva
+  niente.
+- **Preferiti-file:** un file diventato cartella, cliccato mentre si va in un'altra cartella, lo
+  dice con un avviso invece di non fare niente; l'anello di attesa compare dopo il suo tempo e fa
+  il suo giro per ogni file cliccato, non solo per l'ultimo; un clic sul file durante "Ricollega…"
+  lo apre anche se il primo controllo del file era partito prima che la rete tornasse.
+- **Copia nella stessa cartella ("nome (2)"):** il cursore non va sulla copia se intanto si è
+  cambiata la selezione, anche quando le voci selezionate tornano allo stesso numero di prima.
+- **Nuova cartella, poi clic sul preferito della stessa cartella:** la cartella nuova resta da
+  rinominare (e l'avviso di una copia nascosta resta), invece di perdersi.
+- **Cartella che non si apre:** se si clicca un'altra cartella che poi non si apre (un preferito
+  di rete spento), i cambiamenti arrivati intanto nella cartella in cui si resta si vedono subito;
+  prima si perdevano fino al cambiamento dopo, e una Nuova cartella appena creata poteva aprire la
+  rinomina molto più tardi.
+- **Avvisi arrivati mentre una cartella si apre** (un preferito-file diventato cartella, l'esito
+  di una copia): restano quando la cartella arriva; prima sparivano subito, senza che si vedessero.
+- **Copia "nome (2)" incollata nell'anteprima di una cartella e nascosta dal suo filtro:** l'avviso
+  dice dov'è ("Copie create, la prima è …, nascosta dal filtro"); prima diceva solo "2 elementi
+  copiati in …". Più in generale un incolla o un rilascio nell'anteprima di una cartella non dice
+  più "N elementi copiati in …": l'esito si vede lì.
+- **Cartella aperta rinominata o spostata da fuori mentre se ne apre un'altra:** "caricamento…" non
+  resta più per sempre; se l'altra non si apre, la lista segue la cartella al nome nuovo (anche
+  cambiando scheda nel frattempo), e se si apre Indietro porta al nome nuovo. Eliminata nello
+  stesso momento, non sostituisce più la cartella chiesta con quella sopra.
+- **"Ricollega…" mentre una cartella di rete si sta ancora aprendo:** riuscito, apre la cartella
+  invece di dire solo "ricollegata".
+- **Clic sulla destinazione di un collegamento** mentre la cartella cambia da fuori (Download che
+  riceve un file tra pressione e rilascio): apre la cartella, prima non succedeva niente.
+- **Anteprima di un XML stretta:** un elemento chiuso con un tag lungo taglia con "…" anche il tag
+  che chiude, che prima usciva dal bordo, e del tag che apre resta l'inizio invece del solo "…>".
+- **File temporanei:** un `.tmp` lasciato nella cartella delle impostazioni da una finestra chiusa
+  a metà salvataggio si toglie al salvataggio dopo di quel file.
+- **Selezione col rettangolo:** col tasto premuto e il mouse fermo, cambiando cartella due volte
+  con Alt+↑ la terza non viene più presa per quella su cui si era premuto (lo stesso per il clic
+  sulla destinazione di un collegamento); e un rettangolo partito
+  dallo spazio vuoto si chiude, invece di partire da sotto la lista, se Ctrl+rotellina passa a
+  Elenco (o da Elenco a Dettagli e Icone).
+- **Schede chiuse col mouse:** con la finestra di un'altra app sopra la barra delle schede (una
+  sempre in primo piano), il mouse lì non tiene più ferme le larghezze delle schede.
+
 ## 1.0.0-beta.11 (dicembre 2026)
+
+### Novità
 
 - **Profili:** le schede di una finestra e la sua anteprima (aperta, a destra o in basso, con le
   sue misure) si salvano con un nome e si riaprono con un clic. Il pulsante dopo ⚙ (o
@@ -19,12 +131,6 @@ restano sono in `prove\da-verificare.md`; i dettagli tecnici in
   stanno in `profili.txt`, nella cartella delle impostazioni, e si possono modificare a mano; due
   finestre che salvano profili non si cancellano a vicenda.
   In una finestra stretta, o con molte schede, il nome sul pulsante si accorcia fino a sparire.
-- **Chiudere più schede di fila:** chiudendo una scheda col mouse sulla barra, le altre restano
-  larghe com'erano finché il mouse non esce dalla barra, così la × della scheda dopo arriva sotto
-  il mouse e si chiudono più schede senza spostarlo. Clic rapidi chiudono più schede ma non
-  l'ultima: la finestra si chiude solo con un clic non in fretta. Con un menu aperto, il clic
-  centrale chiude solo il menu (prima chiudeva anche la scheda sotto, o apriva in una nuova
-  scheda la cartella sotto).
 - **File tra i preferiti:** "Aggiungi ai preferiti" c'è anche nel menu di un file, e i file
   trascinati sui preferiti si aggiungono come le cartelle. Il preferito ha l'icona del file; un
   clic lo apre con la sua app, il clic centrale (o Ctrl+clic) apre in una nuova scheda la cartella
@@ -43,22 +149,33 @@ restano sono in `prove\da-verificare.md`; i dettagli tecnici in
   un avviso, anche quando intanto si è selezionato altro e il cursore resta dov'è. Ctrl+Z la
   toglie. Da un'altra cartella su un nome che c'è già resta la domanda di Windows (sostituire,
   saltare o tenerli tutti e due).
+
+### Ottimizzazioni
+
+- **Chiudere più schede di fila:** chiudendo una scheda col mouse sulla barra, le altre restano
+  larghe com'erano finché il mouse non esce dalla barra, così la × della scheda dopo arriva sotto
+  il mouse e si chiudono più schede senza spostarlo. Clic rapidi chiudono più schede ma non
+  l'ultima: la finestra si chiude solo con un clic non in fretta.
 - **Backspace non risale più alla cartella superiore:** toglie solo l'ultima lettera del filtro
   per nome, e senza filtro non fa niente. Per la cartella superiore resta Alt+↑.
-- **Correzioni:**
-  - Shift, Ctrl e Alt premuti da soli non chiudono più il menu: tenendo Shift al clic su "Sposta
-    nel Cestino" il file va davvero nel Cestino, invece di chiudere il menu e cambiare la selezione;
-  - il tooltip sparisce quando un'altra app passa davanti (Alt+Tab), anche se il mouse resta sopra
-    [z]f (i tooltip compaiono solo a finestra attiva), e quando una ricarica porta
-    un'altra voce sotto il mouse fermo: prima restava col nome della voce di prima, o vuoto. Se
-    sotto il mouse resta la stessa voce, il tooltip resta e si aggiorna (un file che si scarica);
-  - una cartella che cambia mentre si tira il rettangolo di selezione (Download durante uno
-    scaricamento) non lo chiude più: il rettangolo continua, con la selezione di prima del clic, e
-    parte ancora dalla voce dove era partito anche se sopra arrivano o spariscono file;
-  - il pannello F12 resta sempre nella finestra: con molte righe, o in una finestra bassa, le righe
-    vanno in più colonne affiancate invece di uscire in alto;
-  - nell'anteprima di un JSON o di un XML, un nodo chiuso con una chiave lunga in un pannello
-    stretto taglia la chiave con "…", così "{ … N voci }" si vede e si clicca per riaprirlo.
+
+### Correzioni
+
+- Con un menu aperto, il clic centrale chiude solo il menu: prima chiudeva anche la scheda sotto,
+  o apriva in una nuova scheda la cartella sotto.
+- Shift, Ctrl e Alt premuti da soli non chiudono più il menu: tenendo Shift al clic su "Sposta nel
+  Cestino" il file va davvero nel Cestino, invece di chiudere il menu e cambiare la selezione.
+- Il tooltip sparisce quando un'altra app passa davanti (Alt+Tab), anche se il mouse resta sopra
+  [z]f (i tooltip compaiono solo a finestra attiva), e quando una ricarica porta un'altra voce
+  sotto il mouse fermo: prima restava col nome della voce di prima, o vuoto. Se sotto il mouse
+  resta la stessa voce, il tooltip resta e si aggiorna (un file che si scarica).
+- Una cartella che cambia mentre si tira il rettangolo di selezione (Download durante uno
+  scaricamento) non lo chiude più: il rettangolo continua, con la selezione di prima del clic, e
+  parte ancora dalla voce dove era partito anche se sopra arrivano o spariscono file.
+- Il pannello F12 resta sempre nella finestra: con molte righe, o in una finestra bassa, le righe
+  vanno in più colonne affiancate invece di uscire in alto.
+- Nell'anteprima di un JSON o di un XML, un nodo chiuso con una chiave lunga in un pannello
+  stretto taglia la chiave con "…", così "{ … N voci }" si vede e si clicca per riaprirlo.
 
 ## 1.0.0-beta.10 (novembre 2026)
 
@@ -479,8 +596,8 @@ barra di stato, allineato alla lista, i contatori di cartelle e file vanno a des
 stato e i tempi misurati hanno una barra loro, solo con l'opzione "Barra dei tempi". I preferiti
 stanno rientrati sotto il loro titolo, si riordinano trascinandoli e si tolgono col cestino che
 compare sotto il mouse (due clic: il primo chiede conferma sul posto, senza dialoghi). Sotto
-"Questo PC" ci sono le unità, come nell'albero di Explorer (sezioni 0000000000000000000 e
-000000000000000000 di `prove\da-verificare.md`).
+"Questo PC" ci sono le unità, come nell'albero di Explorer (sezioni "Barra laterale a tutta
+altezza…" e "Unità sotto Questo PC…" di `prove\da-verificare.md`).
 
 ## 0.27
 
@@ -524,7 +641,8 @@ Il controllo di tutto il codice rispetto ai principi: 26 bug corretti (tra cui l
 più il disco né aspetta altri processi nei casi trovati (salvataggi, watcher, registro, appunti,
 "Usa [z]f al posto di Explorer"), icone su due thread, niente duplicati, colori, misure, tempi e
 soglie tutti da `theme.h`, scorciatoie dei tooltip da `kShortcuts`, zero avvisi anche con `/W4`
-(sezioni da 000000 a 00000000000 di `prove\da-verificare.md`).
+(sezioni da "Correzioni del controllo del codice" a "Chiusura del controllo del codice" di
+`prove\da-verificare.md`).
 
 ## 0.21
 

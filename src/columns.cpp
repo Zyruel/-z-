@@ -26,11 +26,12 @@ static const int kColOrder[COL_COUNT - 1] = { COL_LINK, COL_TYPE, COL_DATE, COL_
 static const int kColYield[COL_COUNT - 1] = { COL_LINK, COL_ATTR, COL_CTIME, COL_TYPE, COL_DATE, COL_SIZE };
 
 // La colonna c ha senso nella lista di App ed è tra quelle scelte (menu delle colonne). Questo PC
-// ha solo il tipo di unità; Destinazione c'è solo con almeno un collegamento (links.cpp);
+// ha il tipo di unità e, con un'unità o un percorso di rete, Destinazione (\\server\condivisione,
+// listing.cpp); altrove Destinazione c'è solo con almeno un collegamento (links.cpp);
 // l'anteprima a destra (noDate) ha solo Dimensione
 static bool colWanted(int c, bool noDate) {
     if (c == COL_NAME) return true;
-    if (A.cur && A.cur->isDrives) return c == COL_TYPE;
+    if (A.cur && A.cur->isDrives) return c == COL_TYPE || (c == COL_LINK && (A.colOn >> c & 1) && !A.cur->lnk.empty());
     if (!(A.colOn >> c & 1)) return false;
     if (noDate) return c == COL_SIZE;
     if (c == COL_LINK) return A.cur && !A.cur->lnk.empty();
@@ -113,6 +114,24 @@ static int colText(const Listing* l, int c, const Entry& e, wchar_t* buf) {
 // Lunghezza del nome come si mostra nella lista: senza ".estensione" se l'opzione la nasconde (le
 // cartelle non ne hanno). Tooltip, anteprima, rinomina e percorsi usano sempre il nome intero
 static inline int shownLen(const Entry& e) { return !A.showExt && e.extOff ? (int)e.extOff - 1 : (int)e.nameLen; }
+
+// Il nome di una voce come si mostra nella lista (n: quanti caratteri). In Questo PC quello della
+// barra laterale, come in Windows: "Windows (C:)", "Disco locale (C:)" senza etichetta, il nome di
+// un percorso di rete; finché la barra non l'ha letto, la lettera. Il filtro per nome usa la voce
+// vera ("C:\"). keep: i caratteri finali che restano se il nome non ci sta, " (C:)" di un'unità
+// come nella barra laterale (DESIGN §4, drawTextKeepTail); 0 per il resto
+static const wchar_t* shownName(const Listing* l, const Entry& e, int& n, int* keep = nullptr) {
+    if (keep) *keep = 0;
+    if (l->isDrives)
+        if (const SideItem* d = driveInfo(std::wstring(l->name(e), e.nameLen))) {
+            const std::wstring& lb = d->label;
+            n = (int)lb.size();
+            if (keep && d->drive && lb.size() > 5 && lb.compare(lb.size() - 2, 2, L":)") == 0) *keep = 5;
+            return lb.c_str();
+        }
+    n = shownLen(e);
+    return l->name(e);
+}
 
 // --- valori di una colonna: filtro per colonna (e i gruppi, che li riusano) -------------------------
 // colBucket dice in quale valore della colonna sta una voce. Le chiavi non dipendono dalla lettura

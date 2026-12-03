@@ -8,8 +8,8 @@
 // In Dettagli prende le righe che tocca in altezza, in Elenco e Icone le voci che tocca; senza
 // tasti sostituisce la selezione, Ctrl alterna, Shift aggiunge. Il punto di partenza è in
 // coordinate del contenuto: resta sulla sua voce anche quando la lista scorre (in Elenco in
-// orizzontale), e quando la vista o la geometria si rifanno (mqFollow). Esc rimette la selezione
-// di prima.
+// orizzontale), e quando la vista o la geometria si rifanno (mqFollow; dallo spazio vuoto, una vista
+// con le linee sull'altro asse lo chiude: mqAxisLost). Esc rimette la selezione di prima.
 //
 // Colonne: i bordi si afferrano nell'intestazione (colBorderAt, in app.cpp); ogni bordo comanda la
 // colonna alla sua destra. Doppio clic: adatta quella colonna al testo più largo. Le larghezze si
@@ -30,7 +30,8 @@ struct Marquee {
     float startX = 0, startY = 0; // dove stava la sua cella (itemRect)
     int x = 0, y = 0;           // ultima posizione del mouse (client, anche fuori dalla finestra)
     int mode = MQ_REPLACE;
-    const Listing* cur = nullptr; // cartella su cui è partito: una ricarica la aggiorna (mqReload); se cambia (un'altra cartella, scheda) si smette
+    uint64_t cur = 0;           // Listing::id della cartella su cui è partito: una ricarica lo aggiorna (mqReload); se cambia (un'altra cartella, scheda) si smette. L'id, non l'indirizzo: un Listing nuovo può prendere quello di uno liberato (navigazione, schede, anteprima)
+    bool lst = false;           // partito in Elenco (linee in orizzontale): dallo spazio vuoto, con la vista passata all'altro asse, il rettangolo non parte o si chiude (mqAxisLost)
     bool preview = false;       // partito nell'anteprima: si aggiorna nel suo PaneScope (mqScope)
     std::vector<uint8_t> base;  // selezione prima del clic (per indice di voce)
     int sel = 0, anchor = -1;   // cursore e ancora prima del clic
@@ -42,6 +43,17 @@ static bool boxHit(const Box& b, float x, float y) { return x >= b.x && x < b.x 
 // La lista del rettangolo, per un PaneScope: quella dell'anteprima se è partito lì (nullptr: la
 // principale, o si è già nello scope)
 static ListPane* mqScope() { return MQ.preview ? pvPane() : nullptr; }
+
+// La lista mostra ancora la cartella del rettangolo (nel suo PaneScope)
+static bool mqSameList() { return A.cur && A.cur->id == MQ.cur && A.selFlags.size() == MQ.base.size(); }
+
+// Partito dallo spazio vuoto, e la vista ha ora le linee sull'altro asse (Ctrl+rotellina tra Dettagli o
+// Icone ed Elenco col tasto premuto): l'inizio segue solo lungo l'asse delle linee (mqFollow), e
+// sull'altro resterebbe la coordinata della vista di prima (in Dettagli fino a migliaia di pixel più in
+// basso), fuori dalla lista. Lo chiedono anche mqUpdate e mqStart: nell'anteprima la vista cambia
+// subito e la geometria al frame dopo (previewZoom), e un movimento in mezzo selezionerebbe con le
+// coordinate di prima
+static bool mqAxisLost() { return !MQ.onItem && listView() != MQ.lst; }
 
 // Punto della finestra in coordinate del contenuto (quelle di itemRect)
 static void toContent(float x, float y, float& cx, float& cy) {
@@ -61,7 +73,9 @@ static bool itemGrabHit(int r, int x, int y) {
         return boxHit(p.thumb, cx, cy) || boxHit(p.name, cx, cy);
     }
     const Entry& e = A.cur->e[A.view[r]];
-    float tw = (float)textWidth(A.cur->name(e), shownLen(e));
+    int n;
+    const wchar_t* nm = shownName(A.cur, e, n);
+    float tw = (float)textWidth(nm, n);
     if (listView()) {
         RowParts p = listParts(r);
         return cx >= p.iconX && cx < std::min(p.nameX + tw, p.nameEnd) + px(ui::GAP_S);
@@ -95,6 +109,23 @@ static int cellAt(float cx, float cy) {
     return first + std::max(0, std::min(cnt - 1, line * pl + k));
 }
 
+// Il punto premuto in coordinate del contenuto e la voce di partenza (r: la riga premuta; -1 lo spazio
+// vuoto, dove vale la voce più vicina), nella geometria di adesso
+static void mqAnchor(int r) {
+    toContent((float)MQ.down.x, (float)MQ.down.y, MQ.x0, MQ.y0);
+    MQ.lst = listView();
+    MQ.start = MQ.startVi = -1;
+    MQ.onItem = r >= 0;
+    if (!A.view.empty()) {
+        int vi = r >= 0 ? r : cellAt(MQ.x0, MQ.y0);
+        Box b = itemRect(vi);
+        MQ.start = (int)A.view[vi];
+        MQ.startVi = vi;
+        MQ.startX = b.x;
+        MQ.startY = b.y;
+    }
+}
+
 static void mqEnd() {
     bool was = MQ.armed || MQ.active;
     MQ.armed = MQ.active = false;
@@ -114,22 +145,12 @@ static void mqPress(int x, int y, int r, bool shift, bool ctrl) {
     MQ.base = A.selFlags;
     MQ.sel = A.sel;
     MQ.anchor = A.anchor;
-    MQ.cur = A.cur;
+    MQ.cur = A.cur ? A.cur->id : 0;
     MQ.preview = g_inPane > 0;
     MQ.armed = true;
     MQ.down = { x, y };
     MQ.x = x; MQ.y = y;
-    toContent((float)x, (float)y, MQ.x0, MQ.y0);
-    MQ.start = MQ.startVi = -1;
-    MQ.onItem = r >= 0;
-    if (!A.view.empty()) {
-        int vi = r >= 0 ? r : cellAt(MQ.x0, MQ.y0);
-        Box b = itemRect(vi);
-        MQ.start = (int)A.view[vi];
-        MQ.startVi = vi;
-        MQ.startX = b.x;
-        MQ.startY = b.y;
-    }
+    mqAnchor(r);
     MQ.mode = shift ? MQ_ADD : ctrl ? MQ_TOGGLE : MQ_REPLACE;
     if (r >= 0) {
         if (ctrl && !shift) { // Ctrl+clic: alterna
@@ -151,7 +172,7 @@ static void mqPress(int x, int y, int r, bool shift, bool ctrl) {
 // O(voci) con memset/memcpy più O(righe toccate): misurato in F12.
 static void mqUpdate() {
     if (!MQ.active) return;
-    if (A.cur != MQ.cur || A.selFlags.size() != MQ.base.size()) { mqEnd(); return; } // la cartella è cambiata
+    if (!mqSameList() || mqAxisLost()) { mqEnd(); return; } // la cartella è cambiata, o la vista ha cambiato asse
     double t0 = nowMs();
     float xc, yc; // il mouse, dentro la lista, in coordinate del contenuto
     toContent(std::min(std::max((float)MQ.x, A.listX), itemsRight()),
@@ -196,7 +217,7 @@ static void mqUpdate() {
 static void mqStart() {
     MQ.active = true;
     MQ.armed = false;
-    if (A.cur != MQ.cur || A.selFlags.size() != MQ.base.size()) { mqEnd(); return; }
+    if (!mqSameList() || mqAxisLost()) { mqEnd(); return; }
     A.selFlags = MQ.base; // si riparte dalla selezione di prima del clic
     A.sel = MQ.sel;
     A.anchor = MQ.anchor;
@@ -250,10 +271,10 @@ static void mqTick() {
 // posizione nella vista: resta lì, come in listReload una voce eliminata. Da listReload, nel PaneScope
 // della lista ricaricata, con la vista e i gruppi nuovi (applyFilter) e il Listing vecchio ancora vivo
 static void mqReload(const Listing* o, const Listing* l) {
-    if ((!MQ.armed && !MQ.active) || MQ.cur != o || MQ.preview != (g_inPane > 0) || MQ.base.size() != o->e.size()) return;
+    if ((!MQ.armed && !MQ.active) || MQ.cur != o->id || MQ.preview != (g_inPane > 0) || MQ.base.size() != o->e.size()) return;
     remapByName(o, l, MQ.base, { &MQ.anchor, &MQ.start });
     MQ.sel = std::max(0, std::min(MQ.sel, (int)A.view.size() - 1));
-    MQ.cur = l;
+    MQ.cur = l->id;
     mqFollow(true); // applyFilter l'ha saltata: MQ.start era ancora un indice del Listing vecchio
 }
 
@@ -266,9 +287,18 @@ static void mqReload(const Listing* o, const Listing* l) {
 // rettangolo dalla voce sopra; con la cella ricordata nella geometria vecchia il primo applyFilter dopo
 // uno zoom lo faceva saltare. Sparita o nascosta dal filtro: resta dov'era. viewChanged: A.view è
 // cambiata (applyFilter, mqReload) e l'indice si ricerca; da layoutItems, a ogni frame, la vista è la
-// stessa e basta startVi: O(1), anche con la voce nascosta
+// stessa e basta startVi: O(1), anche con la voce nascosta.
+// Dallo spazio vuoto con la vista passata all'altro asse (mqAxisLost) il rettangolo partito si chiude,
+// e la selezione fatta fin lì resta. Quello solo armato (tasto premuto, mouse fermo) resta armato: il
+// clic al rilascio (l'intestazione di un gruppo) vale ancora, ma il rettangolo non parte più (mqStart).
+// Riprendere qui il punto premuto non va: layoutItems gira prima che chi cambia la vista fissi lo
+// scorrimento (viewRelayout, pvPaneLayout), e il punto finirebbe lontano quanto lo scorrimento di prima
 static void mqFollow(bool viewChanged) {
-    if ((!MQ.armed && !MQ.active) || MQ.cur != A.cur || MQ.preview != (g_inPane > 0)) return;
+    if ((!MQ.armed && !MQ.active) || !A.cur || A.cur->id != MQ.cur || MQ.preview != (g_inPane > 0)) return;
+    if (mqAxisLost()) {
+        if (MQ.active) mqEnd();
+        return;
+    }
     if (viewChanged) MQ.startVi = viewIndexOf(MQ.start);
     int vi = MQ.startVi;
     if (vi < 0 || vi >= (int)A.view.size() || (int)A.view[vi] != MQ.start) return;
@@ -284,7 +314,7 @@ static void mqFollow(bool viewChanged) {
 static bool mqCancel() {
     if (!MQ.active) return false;
     PaneScope ps(mqScope());
-    if (A.cur == MQ.cur && A.selFlags.size() == MQ.base.size()) {
+    if (mqSameList()) {
         A.selFlags = MQ.base;
         A.sel = MQ.sel;
         A.anchor = MQ.anchor;

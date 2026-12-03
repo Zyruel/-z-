@@ -245,7 +245,9 @@ static void tipRow(const wchar_t* label, const std::wstring& value) { infoRow(T.
 // Unità ("C:\") o percorso di rete (dove porta) di una voce di Questo PC
 static const SideItem* driveInfo(const std::wstring& path) {
     for (const SideItem& d : A.drives)
-        if (d.place ? samePath(d.path, path) : path.size() >= 2 && path[1] == L':' && !_wcsnicmp(d.path.c_str(), path.c_str(), 2)) return &d;
+        // Un'unità solo dalla sua radice: un percorso di rete verso C:\…\cartella ha la stessa lettera
+        if (d.place ? samePath(d.path, path)
+                    : d.drive && path.size() >= 2 && path.size() <= 3 && path[1] == L':' && !_wcsnicmp(d.path.c_str(), path.c_str(), 2)) return &d;
     return nullptr;
 }
 
@@ -341,7 +343,8 @@ static bool tipBuild() {
         const LinkTarget* t = linkOf(A.cur, (uint32_t)T.index);
         if (!t) return false;
         T.title = t->path;
-        tipRow(L"", L"Clic: apri percorso file \x00B7 clic centrale: nuova scheda");
+        // In Questo PC la destinazione è la condivisione stessa: si apre lei, non la cartella che la contiene
+        tipRow(L"", A.cur->isDrives ? L"Clic: apri \x00B7 clic centrale: nuova scheda" : L"Clic: apri percorso file \x00B7 clic centrale: nuova scheda");
         break;
     }
     case TIP_SIDE: {
@@ -587,6 +590,8 @@ static void tipTarget(int x, int y, int& kind, int& index, bool& preview) {
     preview = false;
     if (gotoIsOpen()) { if (gotoTipTarget(x, y, index)) kind = TIP_GOTO; return; } // sopra il resto
     if (optionsIsOpen()) { if (optionsTipTarget(x, y, index)) kind = TIP_OPTIONS; return; } // copre la finestra
+    // Pannello F12: il tooltip della voce che sta sotto si disegnerebbe sopra i valori che si leggono
+    if (A.statsW > 0 && x >= A.statsX && x < A.statsX + A.statsW && y >= A.statsY && y < A.statsY + A.statsH) return;
     bool closeHit, plusHit;
     int t = tabHit(x, y, &closeHit, &plusHit);
     if (plusHit) { kind = TIP_TABPLUS; return; }

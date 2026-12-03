@@ -21,6 +21,10 @@ struct Profiles {
     bool loaded = false; // prima del file si salverebbe un elenco parziale
     uint32_t gen = 0;    // scritture: una rilettura partita prima di una scrittura si scarta
     uint32_t reads = 0;  // riletture della tendina: vale l'ultima, anche se arriva prima di una vecchia
+    // Profili da aprire in una finestra nuova appena profili.txt li contiene: la finestra nuova legge
+    // il suo dal file, e prima troverebbe la versione di prima, o niente (profileOpen). Più d'uno se
+    // se ne aprono due appena salvati mentre il file è lento
+    std::vector<std::wstring> openNew;
 } PF;
 
 // Una modifica di questa finestra in attesa di scrittura (profilesMake): salva (con le righe) o
@@ -52,6 +56,15 @@ static std::wstring profName(const std::wstring& s) {
 // le riconosce solo per le lettere ASCII
 static bool profSame(const std::wstring& a, const std::wstring& b) {
     return CompareStringOrdinal(a.c_str(), (int)a.size(), b.c_str(), (int)b.size(), TRUE) == CSTR_EQUAL;
+}
+
+// Il profilo name ha un salvataggio di questa finestra non ancora scritto in profili.txt
+static bool profPendingSave(const std::wstring& name) {
+    bool pending = false;
+    EnterCriticalSection(&g_saveLock);
+    for (const ProfOp& op : g_profOps) if (!op.del && profSame(op.name, name)) pending = true;
+    LeaveCriticalSection(&g_saveLock);
+    return pending;
 }
 
 // Righe di profili.txt → profili. Anche su un thread (profileFind): non tocca lo stato
@@ -107,6 +120,23 @@ static bool profilesReadFile(std::vector<std::wstring>& lines) {
     return e == ERROR_FILE_NOT_FOUND || e == ERROR_PATH_NOT_FOUND;
 }
 
+// Lo stesso, riprovato SAVE_TRIES volte a SAVE_RETRY: dove serve il file e si può aspettare un
+// attimo (la scrittura, profilesMake; una finestra aperta con --profilo, sideFastThread)
+static bool profilesReadRetry(std::vector<std::wstring>& lines) {
+    for (int t = 0; t < ui::SAVE_TRIES; t++) {
+        if (profilesReadFile(lines)) return true;
+        lines.clear();
+        if (t + 1 < ui::SAVE_TRIES) Sleep(ui::SAVE_RETRY);
+    }
+    return false;
+}
+
+// profili.txt è nella coda del thread di scrittura (con g_saveLock)
+static bool profilesQueued() {
+    for (const PendingWrite& w : g_pendingWrites) if (w.name == L"profili.txt") return true;
+    return false;
+}
+
 // WM_APP_PROFILES: una rilettura della tendina (read, PF.reads alla partenza), l'elenco appena
 // scritto da profilesDone (read 0), o retry: la scrittura non è riuscita, si riprova a tempo
 struct ProfRead { HWND hwnd; uint32_t gen; uint32_t read = 0; bool skip = false, retry = false; std::vector<std::wstring> lines; };
@@ -118,8 +148,7 @@ static DWORD WINAPI profilesReadThread(void* p) {
     // se il file non si legge
     EnterCriticalSection(&g_writeLock);
     EnterCriticalSection(&g_saveLock);
-    for (const PendingWrite& w : g_pendingWrites) if (w.name == L"profili.txt") r->skip = true;
-    if (!g_profOps.empty()) r->skip = true;
+    if (profilesQueued() || !g_profOps.empty()) r->skip = true;
     LeaveCriticalSection(&g_saveLock);
     if (!r->skip && !profilesReadFile(r->lines)) r->skip = true;
     LeaveCriticalSection(&g_writeLock);
@@ -142,10 +171,32 @@ static void profMenuRebuild();
 static void onProfilesRead(ProfRead* r) {
     if (r->retry) { // profili.txt non scritto: un altro tentativo fra poco (timer 22, profilesRetry)
         if (!r->skip) SetTimer(A.hwnd, 22, ui::PROFILE_RETRY, nullptr);
-        else notice(L"Impossibile salvare i profili in profili.txt: restano in questa finestra, si riprova alla chiusura", false);
+        if (r->skip) notice(L"Impossibile salvare i profili in profili.txt: restano in questa finestra, si riprova alla chiusura", false);
+        else if (!PF.openNew.empty()) { // la finestra nuova troverebbe il profilo di prima: si riprova a mano
+            std::vector<std::wstring> v; // lo stesso profilo aperto due volte si nomina una volta
+            for (const std::wstring& n : PF.openNew) {
+                bool seen = false;
+                for (const std::wstring& m : v) seen = seen || profSame(m, n);
+                if (!seen) v.push_back(n);
+            }
+            std::wstring names;
+            for (size_t i = 0; i < v.size(); i++) names += (i ? (i + 1 == v.size() ? L" e " : L", ") : L"") + v[i];
+            bool many = v.size() > 1;
+            notice((many ? L"Impossibile aprire i profili " : L"Impossibile aprire il profilo ") + names +
+                   (many ? L" in finestre nuove" : L" in una nuova finestra") + L": profili.txt non è ancora salvato, riprova", false);
+        }
+        PF.openNew.clear();
         delete r;
         return;
     }
+    // Un salvataggio scritto (read 0): i profili che aspettavano il file si aprono, ognuno nella sua
+    // finestra nuova; quelli con un altro salvataggio ancora da scrivere aspettano il prossimo
+    if (!r->read)
+        for (size_t i = 0; i < PF.openNew.size();) {
+            if (profPendingSave(PF.openNew[i])) { i++; continue; }
+            newWindowStart(L"\"--profilo=" + PF.openNew[i] + L"\"");
+            PF.openNew.erase(PF.openNew.begin() + i);
+        }
     // Superata da una scrittura di questa finestra, o da una rilettura partita dopo (due aperture
     // della tendina: quella vecchia, arrivata per ultima, rimetterebbe l'elenco di prima)
     if (!r->skip && r->gen == PF.gen && (!r->read || r->read == PF.reads)) {
@@ -176,7 +227,9 @@ static std::string profilesText(const std::vector<Profile>& v) {
 // dalla memoria (profilesReadThread). L'elenco scritto torna alla finestra, che così vede anche i
 // profili delle altre senza riaprire la tendina
 static HANDLE g_profMutex = nullptr;    // tenuto da profilesMake a profilesDone
-static int g_profRetries = 0;           // scritture non riuscite di fila: oltre PROFILE_RETRY_MAX si smette e si avvisa
+// Scritture non riuscite di fila: oltre PROFILE_RETRY_MAX si smette e si avvisa. Scritto dal thread
+// di scrittura, letto anche dal thread UI (profileOpen): solo con Interlocked*
+static volatile LONG g_profRetries = 0;
 // La finestra si chiude (WM_DESTROY, WM_ENDSESSION, prima di saveFlush): niente più messaggi alla
 // finestra, che li riceverebbe distrutta. Scritto dal thread UI, letto dai thread di scrittura
 static volatile LONG g_profClosing = 0;
@@ -209,12 +262,7 @@ static std::string profilesMake(bool& write) {
     // riprova; se non si apre mai, niente scrittura: scriverci l'elenco di questa finestra
     // cancellerebbe i profili salvati dalle altre
     std::vector<std::wstring> lines;
-    bool read = false;
-    for (int t = 0; t < ui::SAVE_TRIES && !(read = profilesReadFile(lines)); t++) {
-        lines.clear();
-        if (t + 1 < ui::SAVE_TRIES) Sleep(ui::SAVE_RETRY);
-    }
-    if (!read) {
+    if (!profilesReadRetry(lines)) {
         profilesUnlock();
         profilesRequeue();
         write = false;
@@ -239,7 +287,7 @@ static std::string profilesMake(bool& write) {
 
 static void profilesDone(bool ok) {
     if (ok) {
-        g_profRetries = 0;
+        InterlockedExchange(&g_profRetries, 0);
         EnterCriticalSection(&g_saveLock);
         g_profOps.erase(std::remove_if(g_profOps.begin(), g_profOps.end(),
                                        [](const ProfOp& op) { return op.gen <= g_profWrittenGen; }), g_profOps.end());
@@ -265,13 +313,11 @@ static const MergeWrite kProfWrite = { profilesMake, profilesDone };
 static void profilesRequeue() {
     HWND hwnd = nullptr;
     EnterCriticalSection(&g_saveLock);
-    bool found = false;
-    for (const PendingWrite& w : g_pendingWrites) if (w.name == L"profili.txt") found = true;
-    if (!found) g_pendingWrites.push_back(PendingWrite{ L"profili.txt", std::string(), &kProfWrite });
+    if (!profilesQueued()) g_pendingWrites.push_back(PendingWrite{ L"profili.txt", std::string(), &kProfWrite });
     if (!g_profOps.empty()) hwnd = g_profOps.back().hwnd;
     LeaveCriticalSection(&g_saveLock);
     if (!hwnd || InterlockedCompareExchange(&g_profClosing, 0, 0)) return;
-    int n = ++g_profRetries;
+    LONG n = InterlockedIncrement(&g_profRetries);
     if (n > ui::PROFILE_RETRY_MAX + 1) return; // già detto: niente timer, niente altri avvisi
     ProfRead* r = new ProfRead{ hwnd, 0 };
     r->retry = true;
@@ -341,6 +387,9 @@ static void profileDelete(int i) {
     std::wstring name = PF.v[i].name;
     PF.v.erase(PF.v.begin() + i);
     if (profSame(A.profile, name)) { A.profile.clear(); layout(); }
+    for (size_t k = 0; k < PF.openNew.size();) // aspettava il file per aprirsi: non c'è più (anche se chiesto più volte)
+        if (profSame(PF.openNew[k], name)) PF.openNew.erase(PF.openNew.begin() + k);
+        else k++;
     profilesWrite(ProfOp{ true, name, {}, 0, nullptr });
     notice(L"Profilo " + name + L" eliminato", true);
 }
@@ -365,9 +414,13 @@ static void profileOpen(int i) {
     if (i < 0 || i >= (int)PF.v.size()) return;
     const Profile& p = PF.v[i];
     if (A.profileNewWindow) { // un'altra finestra, che legge il profilo da profili.txt (sideFastThread)
-        std::wstring exe = exePath(), args = L"\"" + exe + L"\" \"--profilo=" + p.name + L"\"";
-        HANDLE h = CreateThread(nullptr, 0, newWindowThread, new std::wstring[2]{ exe, args }, 0, nullptr);
-        if (h) CloseHandle(h);
+        // Salvato da poco e non ancora nel file: si apre quando c'è (onProfilesRead)
+        // Se una scrittura è già fallita l'esito può non arrivare più (dopo PROFILE_RETRY_MAX
+        // tentativi niente messaggi), o arrivare minuti dopo: lo si dice subito
+        if (!profPendingSave(p.name)) newWindowStart(L"\"--profilo=" + p.name + L"\"");
+        else if (InterlockedCompareExchange(&g_profRetries, 0, 0) > 0)
+            notice(L"Impossibile aprire il profilo " + p.name + L" in una nuova finestra: profili.txt non è ancora salvato, riprova", false);
+        else PF.openNew.push_back(p.name); // ogni clic una finestra, come col profilo già nel file
         return;
     }
     std::vector<std::wstring> tabs, prev;
@@ -395,8 +448,8 @@ static bool g_keyRepeat = false;
 static bool g_profDelHeld = false;
 struct ProfileMenu {
     int glyph = PG_NONE; // glifo sotto il mouse, sulla voce attiva
+    HoverFade glyphFade; // il suo fondo in dissolvenza (DESIGN §5): voce i, glifo g → i * 4 + g
     int armed = -1;      // voce con l'eliminazione da confermare
-    double armedAt = 0;  // il secondo clic di un doppio clic non conferma
     bool naming = false; // "Crea profilo…" è la casella del nome
     TextField field;
 } PM;
@@ -449,15 +502,19 @@ static void profMenuRebuild() {
     if (!A.menu.open || A.menu.kind != MENU_PROFILE) return;
     PopupMenu& m = A.menu;
     double opened = m.openedAt;
+    HoverFade fade = m.fade; // la voce attiva non rientra in dissolvenza (hoverFadeMoved, sotto)
     bool onNew = m.hot >= 0 && m.hot < (int)m.items.size() && m.items[m.hot].id == M_PROFILE_NEW;
     int hot = m.hot, first = m.first;
     bool pressed = m.pressed; // un clic già premuto vale al rilascio
     PM.armed = -1;
     PM.glyph = PG_NONE;
+    PM.glyphFade = HoverFade(); // le voci cambiano posto: il fondo di un glifo non resta su un'altra
     profMenuBuild(nowMs(), false); // menuPlace rimette in cima un menu che scorre
     m.openedAt = opened;
+    m.fade = fade;
     m.pressed = pressed;
     m.hot = onNew ? (int)m.items.size() - 1 : hot < (int)PF.v.size() ? hot : -1;
+    hoverFadeMoved(m.fade, m.hot);
     m.first = std::max(0, std::min(first, (int)m.items.size() - m.visible));
     menuEnsureVisible();
 }
@@ -482,6 +539,10 @@ static void profMenuMove(int x, int y) {
 static void profMenuExec(int i) {
     PopupMenu& m = A.menu;
     int id = m.items[i].id;
+    // Il secondo clic di un doppio clic (il primo non ha chiuso il menu: ha armato il cestino) non
+    // apre, salva né elimina, anche se scivola fuori dal glifo o sulla voce accanto; né apre la
+    // casella del nome, se la voce accanto è "Crea profilo…"
+    if (A.menu.pressedDbl && !g_menuByKey) return;
     if (id == M_PROFILE_NEW) {
         if (!PM.naming) { PM.naming = true; PM.field.set(L"", 0, 0); }
         m.hot = i;
@@ -492,8 +553,9 @@ static void profMenuExec(int i) {
     if (id != M_PROFILE || i >= (int)PF.v.size()) return;
     int g = g_menuByKey ? PG_NONE : PM.glyph;
     if (g == PG_DEL) {
-        if (PM.armed != i) { PM.armed = i; PM.armedAt = nowMs(); A.dirty = true; return; }
-        if (nowMs() - PM.armedAt < GetDoubleClickTime()) return; // un doppio clic sul cestino conta come un clic
+        // Un clic nuovo, anche in fretta ma fuori dal rettangolo del doppio clic (WM_LBUTTONDOWN),
+        // conferma: il secondo clic di un doppio clic si è già fermato sopra
+        if (PM.armed != i) { PM.armed = i; A.dirty = true; return; }
         menuClose();
         profileDelete(i);
         return;
@@ -546,6 +608,12 @@ static void profMenuChar(wchar_t c) {
     A.dirty = true;
 }
 
+// Una volta per frame, prima delle voci (drawMenu)
+static void profMenuFade(double dt) {
+    int hot = A.menu.hot;
+    hoverFadeUpdate(PM.glyphFade, PM.glyph != PG_NONE && hot >= 0 ? hot * 4 + PM.glyph : -1, dt);
+}
+
 // Disegno di una voce (drawMenu): la casella al posto di "Crea profilo…" (-1: la riga è fatta);
 // sulla voce attiva i glifi. Restituisce dove finisce l'etichetta
 static float profMenuItem(int i, float y, float k, float textEnd) {
@@ -559,19 +627,21 @@ static float profMenuItem(int i, float y, float k, float textEnd) {
     if (i != m.hot) return textEnd;
     float saveX, delX, gw;
     profGlyphs(saveX, delX, gw);
-    auto glyph = [&](float gx, uint32_t cp, bool hot, uint32_t col) {
-        if (hot) rrect(gx + px(ui::GAP_XS), y + px(ui::GAP_XS), gw - px(ui::GAP_XS) * 2, m.ih - px(ui::GAP_XS) * 2, px(ui::R_S), fadeA(C_HOVER_STRONG, k));
+    k *= hoverAlpha(m.fade, i); // i glifi entrano con la voce
+    auto glyph = [&](float gx, uint32_t cp, int g, uint32_t col) {
+        float ga = hoverAlpha(PM.glyphFade, i * 4 + g);
+        if (ga > 0) drawChromeBg(gx, y, gw, m.ih, C_HOVER_STRONG, k * ga);
         drawUiIcon(gx, y, gw, m.ih, cp, fadeA(col, k));
     };
     bool armed = PM.armed == i;
-    glyph(delX, IC_DELETE, PM.glyph == PG_DEL, armed ? C_ERR : PM.glyph == PG_DEL ? C_TEXT : C_DIM_SEL);
+    glyph(delX, IC_DELETE, PG_DEL, armed ? C_ERR : PM.glyph == PG_DEL ? C_TEXT : C_DIM_SEL);
     float left = saveX;
     if (armed) {
         int n = (int)wcslen(kProfArmed);
         left = delX - px(ui::GAP_XS) - (float)textWidth(kProfArmed, n);
         drawText(left, y + floorf((m.ih - F.lineH) * 0.5f), kProfArmed, n, fadeA(C_ERR, k));
     } else {
-        glyph(saveX, IC_SAVE, PM.glyph == PG_SAVE, PM.glyph == PG_SAVE ? C_TEXT : C_DIM_SEL);
+        glyph(saveX, IC_SAVE, PG_SAVE, PM.glyph == PG_SAVE ? C_TEXT : C_DIM_SEL);
     }
     return std::min(textEnd, left - px(ui::GAP_M));
 }

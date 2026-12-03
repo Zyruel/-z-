@@ -22,10 +22,11 @@ static void drawPanel(float x, float y, float w, float h, float r, float k) {
 
 // Voce di un elenco in un pannello sovrapposto (menu, "Vai a"): fondo della voce attiva e icona.
 // icon: 0 nessuna, 1 cartella, 2 unità (iconPath), 3 segno di spunta; dim: elemento nascosto.
-// iconW: spazio riservato alle icone (0 se l'elenco non ne ha). Ritorna la x da cui comincia il testo.
-static float drawPanelItem(float x, float w, float y, float ih, float pad, bool hot, int icon,
+// iconW: spazio riservato alle icone (0 se l'elenco non ne ha). ha: quanto la voce è attiva, dalla
+// HoverFade del pannello (il fondo entra in dissolvenza, DESIGN §5). Ritorna la x da cui comincia il testo.
+static float drawPanelItem(float x, float w, float y, float ih, float pad, float ha, int icon,
                            const std::wstring* iconPath, bool dim, float iconW, float k) {
-    if (hot) rrect(x + px(ui::GAP_S), y, w - px(ui::GAP_M), ih, px(ui::R_S), fadeA(C_SEL, k));
+    if (ha > 0) rrect(x + px(ui::GAP_S), y, w - px(ui::GAP_M), ih, px(ui::R_S), fadeA(C_SEL, k * ha));
     float tx = x + pad;
     if (icon == 3) drawUiIcon(tx, y, (float)I.size, ih, IC_CHECK, fadeA(C_TEXT, k));
     else if (icon) { // cartella o unità: stessa icona della lista
@@ -115,8 +116,10 @@ static void drawGridName(const wchar_t* s, int n, float x, float y, float w, uin
     }
 }
 
-static void drawMenu() {
-    const PopupMenu& m = A.menu;
+static void drawMenu(double dt) {
+    PopupMenu& m = A.menu;
+    hoverFadeUpdate(m.fade, m.hot, dt);
+    if (m.kind == MENU_PROFILE) profMenuFade(dt);
     PanelEnter e = panelEnter(m.openedAt, ui::DUR_MENU);
     float k = e.k;
     float textOff = floorf((m.ih - F.lineH) * 0.5f);
@@ -137,7 +140,7 @@ static void drawMenu() {
         if (m.kind == MENU_PROFILE) { // la casella del nome al posto della voce, o i glifi sulla voce attiva
             if (it.id == M_PROFILE_NEW && profMenuItem(i, y, k, textEnd) < 0) { y += m.ih; continue; }
         }
-        float tx = drawPanelItem(m.x, m.w, y, m.ih, m.pad, i == m.hot, it.icon,
+        float tx = drawPanelItem(m.x, m.w, y, m.ih, m.pad, hoverAlpha(m.fade, i), it.icon,
                                  i < (int)m.paths.size() ? &m.paths[i] : nullptr, it.dim, m.iconW, k);
         if (m.kind == MENU_PROFILE && it.id == M_PROFILE) textEnd = profMenuItem(i, y, k, textEnd);
         uint32_t tc = !it.enabled ? C_FAINT : it.dim ? C_FAINT : C_TEXT;
@@ -335,8 +338,11 @@ static void drawListItems(double dt, double now, bool preview, bool cursor) {
             drawThumb(i, Box{ p.thumb.x, p.thumb.y + dy, p.thumb.w, p.thumb.h }, hidden, now, preview);
             if (A.renaming && (int)A.view[i] == A.renameEntry)
                 drawField(A.renameField, p.name.x, p.name.y + dy, p.name.w, A.rowH, s);
-            else
-                drawGridName(A.cur->name(e), shownLen(e), p.name.x, p.name.y + dy, p.name.w, hidden ? C_FAINT : C_TEXT);
+            else {
+                int n;
+                const wchar_t* nm = shownName(A.cur, e, n);
+                drawGridName(nm, n, p.name.x, p.name.y + dy, p.name.w, hidden ? C_FAINT : C_TEXT);
+            }
         }
         if (!preview) {
             A.th.cellsMs = nowMs() - ts;
@@ -354,8 +360,12 @@ static void drawListItems(double dt, double now, bool preview, bool cursor) {
             drawRowIcon(e, p.iconX - ox, y + floorf((A.rowH - iconS) * 0.5f), now);
             if (A.renaming && (int)A.view[i] == A.renameEntry)
                 drawField(A.renameField, nx - px(ui::FIELD_PAD), y + 1, ne + px(ui::GAP_S) - nx, A.rowH - 2, s);
-            else
-                drawText(nx, y + textOff, A.cur->name(e), shownLen(e), hidden ? C_FAINT : C_TEXT, ne);
+            else {
+                int n, keep;
+                const wchar_t* nm = shownName(A.cur, e, n, &keep);
+                if (keep) drawTextKeepTail(nx, y + textOff, std::wstring(nm, n), keep, hidden ? C_FAINT : C_TEXT, ne);
+                else drawText(nx, y + textOff, nm, n, hidden ? C_FAINT : C_TEXT, ne);
+            }
         }
     } else {
         for (int i = first; i < last; i++) {
@@ -369,8 +379,12 @@ static void drawListItems(double dt, double now, bool preview, bool cursor) {
             uint32_t dimC = isSel(A.view[i]) ? C_DIM_SEL : C_DIM; // sul blu della selezione C_DIM non si legge
             if (A.renaming && (int)A.view[i] == A.renameEntry)
                 drawField(A.renameField, nameX - px(ui::FIELD_PAD), y + 1, A.nameEnd + A.padX - nameX, A.rowH - 2, s);
-            else
-                drawText(nameX, y + textOff, A.cur->name(e), shownLen(e), hidden ? C_FAINT : C_TEXT, A.nameEnd);
+            else {
+                int n, keep;
+                const wchar_t* nm = shownName(A.cur, e, n, &keep);
+                if (keep) drawTextKeepTail(nameX, y + textOff, std::wstring(nm, n), keep, hidden ? C_FAINT : C_TEXT, A.nameEnd);
+                else drawText(nameX, y + textOff, nm, n, hidden ? C_FAINT : C_TEXT, A.nameEnd);
+            }
             for (int c : kColOrder) { // le altre colonne (columns.cpp), quelle che si vedono
                 if (A.colWd[c] <= 0) continue;
                 float cx = colStart(c), ce = colEnd(c);
@@ -491,6 +505,7 @@ static void render() {
         noteVsyncWait(nowMs() - tw);
     }
     g_vsyncToken = false;
+    g_frame++; // le caselle di testo disegnate qui sotto si cliccano (TextField::at)
 
     double t0 = nowMs();
     // Dopo una pausa il primo frame di un'animazione avanza di un vsync, non del tempo trascorso
@@ -671,6 +686,7 @@ static void render() {
     }
 
     // --- pannello statistiche (F12) ---
+    A.statsW = 0;
     if (A.showStats && A.cur) {
         struct Row { const wchar_t* label; wchar_t val[96]; bool head; };
         Row rows[128]; // con tutte le sezioni aperte se ne usano una settantina: margine, non c'è un controllo per riga
@@ -714,6 +730,8 @@ static void render() {
             else _snwprintf(rows[nr].val, 95, L"%s · %d notifiche · %d ricariche", A.watching ? L"attivo" : L"non attivo",
                             A.notifyCount, A.refreshCount);
             rows[nr].val[95] = 0; nr++;
+            // Cambiamenti tra la lettura e l'osservatore pronto (watch.cpp, WATCH_MISSED)
+            if (A.watchMissed) row(L"cambiamenti prima dell'osservatore", L"%.0f%s", (double)A.watchMissed, L"");
             if (A.refreshCount) row(L"ultima ricarica (da notifica a schermo)", L"%.1f ms%s", A.refreshLatency, L"");
             if (A.ourMenuMs > 0) row(L"menu contestuale: apertura", L"%.3f ms%s", A.ourMenuMs, L"");
             if (A.colFltMenuMs > 0) row(L"menu del filtro di una colonna: apertura, con i conteggi", L"%.2f ms%s", A.colFltMenuMs, L"");
@@ -949,6 +967,7 @@ static void render() {
         float k = e.k;
         float sx = W - pwAll - A.padX - A.sbW, sy = A.footY - A.footH - ph - px(ui::GAP_M) - e.dy; // sopra le barre della lista
         drawPanel(sx, sy, pwAll, ph, px(ui::R_M), k);
+        A.statsX = sx; A.statsY = sy; A.statsW = pwAll; A.statsH = ph; // per il tooltip (tipTarget)
         for (int c = 0; c < cols; c++) {
             float yy = sy + px(ui::GAP_M);
             float lx = sx + c * (pw + colGap) + px(ui::GAP_L), vx = sx + c * (pw + colGap) + pw - px(ui::GAP_L);
@@ -968,8 +987,8 @@ static void render() {
 
     drawDrop(); // destinazione del trascinamento, sopra liste e barre
     drawOptions(dt);
-    drawGoto();
-    if (A.menu.open) drawMenu(); // sopra a tutto
+    drawGoto(dt);
+    if (A.menu.open) drawMenu(dt); // sopra a tutto
     else drawTooltip();
     flushQuads(false);
     A.frameMs = nowMs() - t0; // tempo CPU per costruire e inviare il frame

@@ -164,10 +164,12 @@ static void titleLayout() {
 }
 
 // Il mouse è sulla barra del titolo (schede, spazio vuoto, pulsanti): le schede chiuse da qui
-// tengono ferme le larghezze (tabClose). GetCursorPos: niente attese
+// tengono ferme le larghezze (tabClose). GetCursorPos: niente attese. WindowFromPoint: una finestra
+// di un'altra app sopra la barra (sempre in primo piano, per esempio) non è la barra; a un'altra
+// finestra non manda messaggi (WM_NCHITTEST solo a quelle di questo thread)
 static bool titleMouseOver() {
     POINT p;
-    if (!A.hwnd || !GetCursorPos(&p) || !ScreenToClient(A.hwnd, &p)) return false;
+    if (!A.hwnd || !GetCursorPos(&p) || WindowFromPoint(p) != A.hwnd || !ScreenToClient(A.hwnd, &p)) return false;
     return p.x >= 0 && p.x < G.w && p.y >= 0 && p.y < (LONG)A.tabH;
 }
 
@@ -338,6 +340,14 @@ static void hoverFadeUpdate(HoverFade& h, int target, double dt) {
     if (h.pa <= 0) h.prev = -1;
 }
 static float hoverAlpha(const HoverFade& h, int i) { return i < 0 ? 0 : i == h.cur ? h.a : i == h.prev ? h.pa : 0; }
+// Le voci sono state rifatte e la voce attiva ora sta all'indice to: resta accesa com'era, senza
+// rientrare, e sulle voci che hanno preso i vecchi indici non resta un fondo che sfuma
+static void hoverFadeMoved(HoverFade& h, int to) {
+    if (h.cur >= 0 && to >= 0) h.cur = to;
+    else { h.cur = -1; h.a = 0; }
+    h.prev = -1;
+    h.pa = 0;
+}
 
 static float easeOut(float t) { t = t < 0 ? 0 : (t > 1 ? 1 : t); float u = 1 - t; return 1 - u * u * u; }
 
@@ -745,14 +755,19 @@ static void navigate(const std::wstring& path, int history, const std::wstring& 
         return;
     }
     ListRequest* r = new ListRequest{ A.hwnd, ++A.gen, path, A.sortCol, A.sortDesc, refresh };
-    A.refreshAgain = false; // la lettura che parte ora vede già tutti i cambiamenti arrivati finora
     if (refresh) {
+        A.refreshAgain = false; // la lettura che parte ora vede già tutti i cambiamenti arrivati finora
         A.refreshInFlight = true;
         HANDLE h = CreateThread(nullptr, 0, listThread, r, 0, nullptr);
         if (h) CloseHandle(h); else { delete r; A.refreshInFlight = false; }
         return;
     }
-    A.refreshInFlight = false; // la generazione nuova scarta la ricarica in corso
+    // La generazione nuova scarta la ricarica in corso, e durante il caricamento requestRefresh non
+    // rilegge: se la cartella nuova non si apre si resta in questa, che va riletta (refreshAgain,
+    // onListing ramo d'errore). Prima un cambiamento arrivato intanto si perdeva, e con lui la voce
+    // attesa di una Nuova cartella, che restava per una rilettura molto più tardi
+    if (A.refreshInFlight) A.refreshAgain = true;
+    A.refreshInFlight = false;
     A.loading = true;
     A.loadStart = nowMs();
     A.loadPath = path;
@@ -814,32 +829,69 @@ static void listErrNotice(const std::wstring& p, DWORD err, bool file = false) {
 // Dal Listing vecchio (o) a quello nuovo (l) della stessa cartella riletta, per nome minuscolo
 // (buildLower): i flag di selezione, rifatti alla misura di l, e gli indici di voce in idx (ancora,
 // voce in rinomina, cursore, partenza del rettangolo), -1 se la voce non c'è più. true se c'era una
-// selezione. Un posto solo per listReload e mqReload (il rettangolo in corso)
+// selezione. Un posto solo per listReload e mqReload (il rettangolo in corso).
+// Le due letture hanno le voci nello stesso ordine: una voce si riconosce confrontando il suo nome con
+// quello che in o viene al suo posto. Le poche fuori posto (aggiunte, o dopo voci tolte) si cercano
+// scorrendo o; se sono tante, la tabella dei nomi selezionati, fatta una volta, con viste sui nomi di
+// o (vive fino alla fine). Con stringhe copiate e la tabella per ogni voce, WinSxS tutta selezionata
+// (30.734 voci) costava 22–28 ms sul thread UI a ogni ricarica (2/12). In una cartella che distingue
+// maiuscole e minuscole due nomi minuscoli possono coincidere: il confronto tiene la selezione della
+// voce, la tabella (come prima) le seleziona tutte e due
 static bool remapByName(const Listing* o, const Listing* l, std::vector<uint8_t>& flags, std::initializer_list<int*> idx) {
-    std::unordered_set<std::wstring> names;
-    for (size_t i = 0; i < flags.size() && i < o->e.size(); i++)
-        if (flags[i]) names.insert(o->lowerName(o->e[i]));
-    std::vector<std::wstring> want;
+    size_t on = std::min(flags.size(), o->e.size());
+    bool anySel = false;
+    for (size_t i = 0; i < on && !anySel; i++) anySel = flags[i] != 0;
+    std::vector<std::wstring_view> want;
     want.reserve(idx.size());
     bool anyIdx = false;
     for (int* p : idx) {
         bool in = *p >= 0 && *p < (int)o->e.size();
-        want.push_back(in ? o->lowerName(o->e[*p]) : L"");
+        want.push_back(in ? std::wstring_view(o->lowerName(o->e[*p])) : std::wstring_view());
         anyIdx |= in;
         *p = -1;
     }
-    flags.assign(l->e.size(), 0);
-    if (names.empty() && !anyIdx) return false;
+    std::vector<uint8_t> nf(l->e.size(), 0);
+    if (!anySel && !anyIdx) { flags.swap(nf); return false; }
+    std::unordered_set<std::wstring_view> names;
+    bool namesBuilt = false;
+    const size_t osz = o->e.size();
+    size_t j = 0;       // la voce di o che dovrebbe venire ora: le due letture hanno lo stesso ordine, salvo voci aggiunte o tolte
+    size_t skipped = 0; // voci di o prima di j saltate (tolte, o più avanti in l): solo allora serve cercare indietro
+    int scans = 0;      // voci fuori posto cercate scorrendo o: oltre kScans conviene la tabella
+    const int kScans = 8;
     for (size_t i = 0; i < l->e.size(); i++) {
-        const wchar_t* n = l->lowerName(l->e[i]);
-        if (!names.empty() && names.count(n)) flags[i] = 1;
+        const wchar_t* nl = l->lowerName(l->e[i]);
+        std::wstring_view n = nl;
+        if (anySel) {
+            size_t m = SIZE_MAX;
+            bool known = true; // m dice se la voce c'era in o
+            if (j < osz && !wcscmp(nl, o->lowerName(o->e[j]))) m = j;
+            else if (j >= osz && !skipped) {} // dopo l'ultima di o, senza voci saltate: aggiunta
+            else if (scans < kScans) { // tolte (più avanti in o), aggiunte (non c'è) o, di rado, spostate (più indietro)
+                scans++;
+                for (size_t k = j; k < osz && m == SIZE_MAX; k++) if (!wcscmp(nl, o->lowerName(o->e[k]))) m = k;
+                for (size_t k = 0; k < j && skipped && m == SIZE_MAX; k++) if (!wcscmp(nl, o->lowerName(o->e[k]))) m = k;
+            } else known = false;
+            if (m != SIZE_MAX) { // la stessa voce: un nome c'è una volta sola
+                nf[i] = m < on && flags[m];
+                if (m >= j) { skipped += m - j; j = m + 1; }
+                else skipped--; // una saltata ritrovata più avanti in l: j resta
+            } else if (!known) {
+                if (!namesBuilt) {
+                    namesBuilt = true;
+                    for (size_t s = 0; s < on; s++) if (flags[s]) names.insert(o->lowerName(o->e[s]));
+                }
+                nf[i] = names.count(n) ? 1 : 0;
+            }
+        }
         size_t k = 0;
         for (int* p : idx) {
             if (*p < 0 && !want[k].empty() && want[k] == n) *p = (int)i;
             k++;
         }
     }
-    return !names.empty();
+    flags.swap(nf);
+    return anySel;
 }
 
 // La stessa cartella riletta (l) nella lista di App: la principale (applyRefresh) o, nel suo
@@ -855,19 +907,24 @@ static void listReload(Listing* l, std::wstring& selectAfter, bool& renameAfter,
     // rinomina è la sua: il cursore può essersi spostato durante la rinomina
     int curEntry = old && A.sel >= 0 && A.sel < (int)A.view.size() ? (int)A.view[A.sel] : -1;
     int renameEntry = old && A.renaming ? A.renameEntry : -1;
+    // La destinazione di un collegamento premuta e non ancora rilasciata (Download che riceve file):
+    // senza ritrovarla il rilascio vedrebbe un'altra lista e il clic non aprirebbe la cartella
+    bool linkHere = old && A.linkPress >= 0 && A.linkPressFor == old->id;
+    int linkEntry = linkHere && A.linkPress < (int)A.view.size() ? (int)A.view[A.linkPress] : -1;
     A.cur = l;
     A.order.swap(l->order);
     std::vector<uint32_t>().swap(l->order);
     applyFilter();
     bool hadSel = false;
     if (old) {
-        hadSel = remapByName(old, l, A.selFlags, { &A.anchor, &renameEntry, &curEntry });
+        hadSel = remapByName(old, l, A.selFlags, { &A.anchor, &renameEntry, &curEntry, &linkEntry });
         mqReload(old, l); // un rettangolo in corso: la sua selezione di prima del clic e il punto di partenza
     } else {
         selReset();
     }
     delete old;
 
+    if (linkHere) { A.linkPressFor = l->id; A.linkPress = viewIndexOf(linkEntry); }
     selKeepVisible();
     A.sel = viewIndexOf(curEntry);
     if (A.sel < 0) A.sel = std::max(0, std::min(oldSel, (int)A.view.size() - 1)); // eliminata: resta lì
@@ -882,37 +939,45 @@ static void listReload(Listing* l, std::wstring& selectAfter, bool& renameAfter,
         A.renameEntry = renameEntry;
         if (A.renameEntry < 0) A.renaming = false;
     }
-    if (!selectAfter.empty()) {
-        std::wstring want = selectAfter;
-        CharLowerBuffW(&want[0], (DWORD)want.size());
-        bool found = false;
-        for (int i = 0; i < (int)A.view.size(); i++)
-            if (want == l->lowerName(l->e[A.view[i]])) {
-                found = true;
-                if (quiet && !noteIfHidden.empty()) break; // si vede: niente da dire, e il cursore è dell'utente
-                A.sel = i;
-                selOnly(i);
-                ensureVisible();
-                if (renameAfter) { renameAfter = false; beginRename(); }
-                break;
-            }
-        // C'è ma il filtro (o un gruppo chiuso) la nasconde: non la si aspetta più. Altrimenti, tolto
-        // il filtro, una rilettura molto più tardi la selezionerebbe (e aprirebbe la rinomina) senza
-        // motivo. Una voce col nome scelto da [z]f ("nome (2)") lo dice, o non si saprebbe dov'è
-        if (!found) {
-            uint32_t hit = 0;
-            for (uint32_t i = 0; i < (uint32_t)l->e.size() && !found; i++)
-                if (want == l->lowerName(l->e[i])) { found = true; hit = i; }
-            if (found && !noteIfHidden.empty()) {
-                // Il motivo vero: la voce non passa i filtri, o li passa ma il suo gruppo è chiuso
-                // (senza ctx, colMatchInit prepara solo le colonne filtrate)
-                FilterTest t;
-                bool byFilter = filterTestInit(t, -1, nullptr) && !filterTestPass(t, l->e[hit]);
-                notice(noteIfHidden + (byFilter ? L", nascosta dal filtro" : L", in un gruppo chiuso"), true);
-            }
+    selectAfterApply(selectAfter, renameAfter, noteIfHidden, quiet);
+}
+
+// La voce attesa (selectAfter, con gli stessi parametri di listReload) nella lettura che la lista di
+// App ha ora (A.cur: la principale o, nel suo PaneScope, l'anteprima): cursore, rinomina o avviso.
+// true se c'è, e non la si aspetta più; false: resta per la prossima rilettura
+static bool selectAfterApply(std::wstring& selectAfter, bool& renameAfter, std::wstring& noteIfHidden, bool quiet) {
+    const Listing* l = A.cur;
+    if (selectAfter.empty() || !l) return false;
+    std::wstring want = selectAfter;
+    CharLowerBuffW(&want[0], (DWORD)want.size());
+    bool found = false;
+    for (int i = 0; i < (int)A.view.size(); i++)
+        if (want == l->lowerName(l->e[A.view[i]])) {
+            found = true;
+            if (quiet && !noteIfHidden.empty()) break; // si vede: niente da dire, e il cursore è dell'utente
+            A.sel = i;
+            selOnly(i);
+            ensureVisible();
+            if (renameAfter) { renameAfter = false; beginRename(); }
+            break;
         }
-        if (found) { selectAfter.clear(); renameAfter = false; noteIfHidden.clear(); }
+    // C'è ma il filtro (o un gruppo chiuso) la nasconde: non la si aspetta più. Altrimenti, tolto
+    // il filtro, una rilettura molto più tardi la selezionerebbe (e aprirebbe la rinomina) senza
+    // motivo. Una voce col nome scelto da [z]f ("nome (2)") lo dice, o non si saprebbe dov'è
+    if (!found) {
+        uint32_t hit = 0;
+        for (uint32_t i = 0; i < (uint32_t)l->e.size() && !found; i++)
+            if (want == l->lowerName(l->e[i])) { found = true; hit = i; }
+        if (found && !noteIfHidden.empty()) {
+            // Il motivo vero: la voce non passa i filtri, o li passa ma il suo gruppo è chiuso
+            // (senza ctx, colMatchInit prepara solo le colonne filtrate)
+            FilterTest t;
+            bool byFilter = filterTestInit(t, -1, nullptr) && !filterTestPass(t, l->e[hit]);
+            notice(noteIfHidden + (byFilter ? L", nascosta dal filtro" : L", in un gruppo chiuso"), true);
+        }
     }
+    if (found) { selectAfter.clear(); renameAfter = false; noteIfHidden.clear(); }
+    return found;
 }
 
 static void applyRefresh(Listing* l) {
@@ -955,10 +1020,15 @@ static void onListing(Listing* l) {
         dirSizeForget(l->path); // è cambiato qualcosa qui dentro: il totale di qui e di sopra non vale più
         dirSizeQueueCurrent();
         linksQueueCurrent(); // collegamenti nuovi o cambiati (gli altri sono già arrivati con la lettura)
-        if (_wcsicmp(oldPath.c_str(), l->path.c_str()) != 0) { // cartella seguita dopo uno spostamento
-            startWatch(l->path);
-            updateTitle();
+        // L'osservatore partito senza una lettura (cambio di scheda, F5 dopo un osservatore perso,
+        // cartella seguita dopo uno spostamento: onDirMoved) confronta la data con questa, senza
+        // ripartire: riavviarlo scarterebbe le sue notifiche in coda, come un secondo spostamento
+        if (watchingPath(l->path)) {
+            if (!A.watchChecked) watchCheck(l);
+        } else if (_wcsicmp(oldPath.c_str(), l->path.c_str()) != 0) {
+            startWatch(l->path, l);
         }
+        if (_wcsicmp(oldPath.c_str(), l->path.c_str()) != 0) updateTitle(); // cartella seguita dopo uno spostamento
         if (A.refreshAgain) { A.refreshAgain = false; requestRefresh(); }
         return;
     }
@@ -969,8 +1039,31 @@ static void onListing(Listing* l) {
             l->err == ERROR_INVALID_NAME)
             recentForget(l->path); // sparita: "Vai a" non la propone più (un'unità non pronta invece resta)
         bool first = !A.cur;
+        // Non apriva proprio questa e la rete non risponde: rileggerla fallirebbe allo stesso modo,
+        // con un secondo avviso. Gli altri errori sì: una cartella sparita porta a quella sopra (folderGone)
+        bool same = A.cur && netBlocked(l->err) && _wcsicmp(A.cur->path.c_str(), l->path.c_str()) == 0;
         delete l;
         A.dirty = true;
+        // Si resta nella cartella di prima, spostata intanto (onDirMoved): la si rilegge dove è
+        // andata, come quando non si carica niente. Un avviso già lì (quello dell'errore, o l'esito di
+        // un lavoro arrivato intanto) resta; se no (l'errore lo dice la voce di rete, listErrNotice),
+        // "Cartella spostata"
+        if (A.cur && !A.movedTo.empty()) {
+            std::wstring to;
+            to.swap(A.movedTo);
+            A.refreshAgain = false;
+            A.changeAt = 0;
+            A.refreshStart = nowMs();
+            if (A.error.empty()) notice(L"Cartella spostata in " + to, true);
+            watchTimerStop(); // la rilettura che parte ora copre le notifiche arrivate finora
+            navigate(to, 0, L"", true);
+        } else if (A.cur && A.refreshAgain) {
+            // Si resta nella cartella di prima: i cambiamenti arrivati durante il caricamento
+            // (navigate) (F12 misura la rilettura da qui, non dalla notifica di 20–45 s fa)
+            A.refreshAgain = false;
+            A.changeAt = 0;
+            if (!same) { watchTimerStop(); requestRefresh(); }
+        }
         static bool fellBack = false;
         if (first && !fellBack) { // il percorso iniziale non esiste: ripiego (una volta) sulla cartella utente
             fellBack = true;
@@ -980,12 +1073,69 @@ static void onListing(Listing* l) {
         }
         return;
     }
-    selectAfterForget(); // dopo l'errore: se la cartella nuova non si apre si resta in quella di prima, con la sua voce attesa
+    // Dopo l'errore: se la cartella nuova non si apre si resta in quella di prima, con la sua voce
+    // attesa. Riaperta la stessa cartella (clic sul suo preferito) la voce attesa resta: la
+    // rilettura che l'aspettava è stata scartata dalla navigazione, e questa lettura la applica qui
+    // sotto (se la contiene: altrimenti ne chiede un'altra).
+    // Non se la navigazione chiede una voce sua (pendingSelect: la destinazione di un collegamento)
+    bool keepAfter = A.cur && !A.selectAfterRefresh.empty() && A.pendingSelect.empty() &&
+                     _wcsicmp(A.cur->path.c_str(), l->path.c_str()) == 0;
+    if (!keepAfter) selectAfterForget();
+    // I cambiamenti segnati durante l'apertura (refreshAgain) e il timer dell'osservatore armato da
+    // uno di loro (onDirChanged) valgono per la cartella di prima: scattando dopo questa lettura il
+    // timer rileggerebbe quella appena arrivata, che è fresca. Non se una notifica è arrivata dopo
+    // la partenza della lettura: può dire un cambiamento che la lettura non ha visto, nella stessa
+    // cartella riaperta (Nuova cartella e subito il clic sul suo preferito), in quella spostata
+    // (A.movedTo), in una sua sottocartella (la data della sottocartella cambia) o nella cartella
+    // sopra. Allora nel dubbio si rilegge: il timer resta e, se è già scattato durante la lettura
+    // (refreshAgain), dopo startWatch. Una cartella che non c'entra non si rilegge anche se quella
+    // lasciata cambia di continuo (un download in corso). Nel ramo d'errore li usa invece la
+    // rilettura della cartella in cui si resta
+    // Spostata in un'altra cartella (A.movedTo) conta sia dove era sia dove è andata: la cartella
+    // sopra di prima ha ancora il suo nome nella lettura
+    bool late = false;
+    if (A.cur && A.changeLast >= A.loadStart) {
+        auto related = [&](const std::wstring& watched) {
+            std::wstring up, name;
+            return samePath(watched, l->path) || (parentOf(l->path, up, name) && samePath(up, watched)) ||
+                   (parentOf(watched, up, name) && samePath(up, l->path));
+        };
+        late = related(A.cur->path) || (!A.movedTo.empty() && related(A.movedTo));
+    }
+    bool again = late && A.refreshAgain;
+    A.refreshAgain = false;
+    if (!late) {
+        if (A.changePending) watchTimerStop();
+        A.changeAt = 0; // altrimenti la prossima ricarica senza notifica (F12) partirebbe da qui
+    }
+    // Si apriva la cartella spostata intanto (onDirMoved, A.movedTo) o una cartella dentro di lei: la
+    // lettura è riuscita perché è finita prima dello spostamento, ma il percorso non c'è più. Le voci
+    // valgono ancora (è la stessa cartella, altrove): cambia solo il percorso, prima che la lettura
+    // diventi A.cur, così titolo, "Vai a", F5 e le schede usano quello nuovo. I cambiamenti dopo la
+    // lettura li dice l'osservatore col confronto della data (sotto). Se intanto al posto della
+    // vecchia ne è nata una nuova con lo stesso nome (uno strumento che rinomina e ricrea) e la
+    // lettura ha letto quella, si va comunque dove è andata la cartella seguita: caso raro, lasciato così
+    std::wstring rebased;
+    if (A.cur && !A.movedTo.empty()) {
+        const std::wstring& was = A.cur->path;
+        size_t n = was.size();
+        while (n > 0 && was[n - 1] == L'\\') n--;
+        if (samePath(l->path, was)) rebased = A.movedTo;
+        else if (insidePath(l->path, was)) rebased = A.movedTo + l->path.substr(n);
+    }
     if (A.cur) {
-        if (A.pendingHistory == 1) { A.back.push_back(A.cur->path); A.fwd.clear(); }
-        else if (A.pendingHistory == 2) { A.fwd.push_back(A.cur->path); }
-        else if (A.pendingHistory == 3) { A.back.push_back(A.cur->path); }
+        // Spostata durante il caricamento (onDirMoved): Indietro porta dove è andata
+        std::wstring from = A.movedTo.empty() ? A.cur->path : A.movedTo;
+        if (A.pendingHistory == 1) { A.back.push_back(from); A.fwd.clear(); }
+        else if (A.pendingHistory == 2) { A.fwd.push_back(from); }
+        else if (A.pendingHistory == 3) { A.back.push_back(from); }
         delete A.cur;
+    }
+    A.movedTo.clear();
+    const std::wstring readPath = l->path; // viste.txt ha la cartella col percorso di quando si è letta
+    if (!rebased.empty()) {
+        if (l->zipLen) l->zipLen = (uint32_t)(l->zipLen + rebased.size() - l->path.size()); // lo zip è dentro: si sposta con lei
+        l->path = rebased;
     }
     A.cur = l;
     recentVisit(l->path);
@@ -997,10 +1147,10 @@ static void onListing(Listing* l) {
     A.rowFade = A.linkFade = HoverFade();
     A.linkHover = -1;
     if (A.noticeKeep) A.noticeKeep = false; // l'avviso spiega proprio questo cambio di cartella
-    else A.error.clear();
+    else if (A.noticeGen != l->gen) A.error.clear(); // non se è arrivato durante questo caricamento
     A.filter.clear();
     A.colFilter.clear(); // i filtri sono della cartella: cambiandola si tolgono tutti
-    A.zoom = viewZoomOf(l->path, &A.groupCol); // vista e gruppi sono della cartella (viste.txt)
+    A.zoom = viewZoomOf(readPath, &A.groupCol); // vista e gruppi sono della cartella (viste.txt)
     A.groupClosed.clear(); // i gruppi chiusi sono della scheda finché resta nella cartella
     applyFilter();
     A.sel = 0;
@@ -1015,10 +1165,28 @@ static void onListing(Listing* l) {
     A.menu.open = false;
     layout();
     ensureVisible();
-    startWatch(l->path);
+    if (!rebased.empty() && A.error.empty()) notice(L"Cartella spostata in " + rebased, true);
+    // Riaperta la cartella che l'osservatore guarda già (il clic sul suo preferito, una scheda
+    // tornata attiva a metà apertura, la cartella spostata intanto e seguita da onDirMoved): resta,
+    // perché riavviarlo scarterebbe una notifica arrivata dopo la lettura e prima di qui, e
+    // riaprirebbe la cartella (in rete anche secondi). Se è partito senza una lettura confronta la
+    // data con questa
+    if (!watchingPath(l->path)) startWatch(l->path, l);
+    else if (!A.watchChecked) watchCheck(l);
     updateTitle();
     dirSizeQueueCurrent();
     linksQueueCurrent();
+    // Se manca, questa lettura è partita prima che la voce ci fosse (Nuova cartella e subito il clic sul
+    // preferito): l'osservatore appena ripartito non ha visto il cambiamento, si rilegge. Lo stesso
+    // con una notifica arrivata durante la lettura (again, sopra). Dopo startWatch: anche un
+    // cambiamento di adesso arriva. Una sola rilettura per le due cose
+    bool reread = again;
+    if (keepAfter && !selectAfterApply(A.selectAfterRefresh, A.renameAfterRefresh, A.selectAfterNote, A.selectAfterQuiet))
+        reread = true;
+    if (reread) {
+        if (A.changePending) watchTimerStop(); // questa rilettura parte dopo la notifica: la copre
+        requestRefresh();
+    }
     A.dirty = true;
 }
 

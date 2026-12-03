@@ -514,13 +514,10 @@ static void updRestartAll() {
     restartBegin(true);
 }
 
-// Una pagina web nel browser predefinito: ShellExecute può metterci, la chiama un thread
-static void updOpenPage(const wchar_t* url) { shellOpenStart(url); }
-
 // Clic sull'icona accanto alla versione nelle opzioni: aggiorna, apre la Release, o controlla di nuovo
 static void updAction() {
     if (U.st == UP_READY) updRestartAll();
-    else if (U.st == UP_MANUAL && !U.page.empty()) updOpenPage(U.page.c_str());
+    else if (U.st == UP_MANUAL && !U.page.empty()) shellOpenStart(U.page); // la Release nel browser, su un thread
     else updCheck(true);
 }
 

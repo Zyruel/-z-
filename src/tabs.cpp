@@ -28,13 +28,20 @@ static void tabSwap(TabState& t) {
 
 // Dove si è ora: la scheda attiva (TabState::id) e la sua cartella, da ricordare alla partenza di un
 // lavoro il cui esito apre una cartella. La apre solo se si è ancora lì (stillAt): l'esito di un
-// lavoro non porta via da dove si è andati nel frattempo (DESIGN §7, "Avvisi")
-static void hereNow(uint32_t& tab, std::wstring& path) {
+// lavoro non porta via da dove si è andati nel frattempo (DESIGN §7, "Avvisi").
+// Durante un caricamento (loading: A.loadPath alla partenza) si è ancora lì finché quel caricamento
+// è in corso, e anche se fallisce e si resta nella cartella di prima (path); non se riesce: si è
+// andati là. Un clic su un preferito di rete spento resta appeso 20–45 s, e "Ricollega…" intanto
+// riuscito apriva solo l'avviso, anche senza essere andati altrove
+static void hereNow(uint32_t& tab, std::wstring& path, std::wstring& loading) {
     tab = A.tabs[(size_t)A.tab].id;
     path = A.cur ? A.cur->path : L"\x1"; // prima della prima cartella: in nessun posto
+    loading = A.loading ? A.loadPath : L"";
 }
-static bool stillAt(uint32_t tab, const std::wstring& path) {
-    return A.tabs[(size_t)A.tab].id == tab && A.cur && !A.loading && A.cur->path == path;
+static bool stillAt(uint32_t tab, const std::wstring& path, const std::wstring& loading) {
+    if (A.tabs[(size_t)A.tab].id != tab) return false;
+    if (A.loading) return !loading.empty() && A.loadPath == loading;
+    return A.cur && A.cur->path == path;
 }
 
 // Nome breve di una cartella: "Documenti", "C:\", "Questo PC"
@@ -79,6 +86,7 @@ static void tabActivate(int i) {
         old.pendingPath = A.loadPath;
         old.pendingSelect = A.pendingSelect; // la sottocartella da cui si è saliti, /select da fuori…
         old.pendingHistory = A.pendingHistory;
+        old.pendingMoved.swap(A.movedTo); // la cartella in cui è, spostata intanto (onDirMoved)
     }
     tabSwap(old);           // la scheda corrente torna nel suo guscio
     A.tab = i;
@@ -90,6 +98,7 @@ static void tabActivate(int i) {
     A.loading = false;
     A.refreshInFlight = false;
     A.refreshAgain = false; // riguardava la cartella della scheda precedente
+    A.movedTo.clear();      // anche questo (una scheda lasciata a metà caricamento lo tiene nel guscio)
     selectAfterForget();    // anche la voce attesa alla rilettura: era nella cartella di prima
     A.pendingHistory = 0;
     TabState& shell = A.tabs[i];
@@ -100,13 +109,23 @@ static void tabActivate(int i) {
         std::wstring p, sel;
         p.swap(shell.pendingPath);
         sel.swap(shell.pendingSelect);
-        stopWatch(); // la cartella della scheda precedente non riguarda questa
+        // La cartella della scheda precedente non riguarda questa. Si osserva quella in cui si è,
+        // come durante ogni caricamento: se la nuova non si apre ci si resta, e senza osservatore i
+        // cambiamenti dopo non arriverebbero più (solo onListing riuscito lo riavvia)
+        // Spostata mentre si caricava: si osserva e, se si resta qui, si rilegge al percorso nuovo
+        A.movedTo.swap(shell.pendingMoved);
+        if (A.cur) startWatch(A.movedTo.empty() ? A.cur->path : A.movedTo);
+        else stopWatch();
         navigate(p, shell.pendingHistory, sel);
+        // Se la cartella non si apre si resta in quella di prima, non osservata mentre la scheda
+        // non era attiva: va riletta (onListing, ramo d'errore)
+        if (A.cur) A.refreshAgain = true;
         shell.pendingHistory = 0;
     } else if (A.cur) {
         if (redo) resort(); // subito: la ricarica qui sotto arriva dopo il primo frame
         startWatch(A.cur->path);
         A.changeAt = nowMs();
+        watchTimerStop(); // armato dalla scheda di prima: rileggerebbe questa una seconda volta
         requestRefresh(); // mentre non era attiva la cartella può essere cambiata
     }
     layout();
@@ -188,8 +207,6 @@ static void tabClickClose(int i) {
     if (A.tabs.size() == 1 && A.tabClickAt - A.tabClickPrev < GetDoubleClickTime()) return;
     tabClose(i);
 }
-
-static bool samePath(const std::wstring& a, const std::wstring& b); // sidebar.cpp
 
 // Seleziona per nome nella scheda attiva (già caricata)
 static void selectByName(const std::wstring& name) {
@@ -456,8 +473,7 @@ static void drawTabs(double dt) {
     }
     float plusX = x0 + A.tabs.size() * tw;
     float pa = hoverAlpha(A.tabBtnFade, 0);
-    if (pa > 0) rrect(plusX + px(ui::GAP_XS), top + px(ui::GAP_XS), A.rowH * ui::TAB_PLUS_W - px(ui::GAP_XS) * 2,
-                      A.tabH - top - px(ui::GAP_XS) * 2, px(ui::R_S), fadeA(C_HOVER, pa));
+    if (pa > 0) drawChromeBg(plusX, top, A.rowH * ui::TAB_PLUS_W, A.tabH - top, C_HOVER, pa);
     drawUiIcon(plusX, top, A.rowH * ui::TAB_PLUS_W, A.tabH - top, IC_ADD, C_DIM);
     // linea sotto la barra del titolo, interrotta sotto la scheda attiva
     float ax = x0 + A.tab * tw;

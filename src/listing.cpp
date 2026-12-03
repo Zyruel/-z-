@@ -16,7 +16,13 @@ struct Entry {
 // percorso su disco (app dello Store, Pannello di controllo) o file illeggibile
 struct LinkTarget { std::wstring path; bool dir = false; bool known = false; };
 
+static volatile LONG64 g_listingIds = 0; // Listing::id, dai thread di lettura (lista e anteprima)
+
 struct Listing {
+    // Unico per processo: chi ricorda una cartella oltre la vita del suo Listing (il rettangolo,
+    // MQ.cur; il clic su una destinazione, A.linkPressFor) confronta questo, non l'indirizzo, che un
+    // Listing nuovo può riprendere
+    const uint64_t        id = (uint64_t)InterlockedIncrement64(&g_listingIds);
     std::wstring          path;   // "" = Questo PC (elenco unità)
     std::vector<Entry>    e;
     std::vector<wchar_t>  names;  // tutti i nomi, terminati da 0
@@ -29,6 +35,9 @@ struct Listing {
     bool                  isDrives = false;
     uint32_t              zipLen = 0;   // dentro uno zip: lunghezza del percorso dell'archivio in path (zip.cpp)
     bool                  refresh = false; // ricarica automatica: conserva selezione, scroll e filtro
+    // Data di modifica della cartella all'inizio della lettura (la voce "."): l'osservatore che parte
+    // dopo la confronta con la sua (watch.cpp, WATCH_MISSED). 0: nessuna (radice di un'unità, zip)
+    uint64_t              dirTime = 0;
     // Collegamenti (links.cpp): le voci .lnk in ordine di indice e la loro destinazione. Se ce n'è
     // almeno uno, l'elenco ha la colonna Destinazione.
     std::vector<uint32_t>   lnk;
@@ -50,7 +59,6 @@ static inline uint16_t extOffOf(const wchar_t* name, uint32_t len) {
 
 static void dirSizeFill(Listing* l); // dirsize.cpp: per ordinare per dimensione, le cartelle col totale noto
 static void linksFind(Listing* l);   // links.cpp: voci .lnk, con le destinazioni già lette
-
 // Percorso di rete di Windows (lnk.cpp): nome mostrato e cartella a cui porta
 struct NetPlace { std::wstring name, path; };
 static std::vector<NetPlace> netPlacesRead(); // lnk.cpp, solo su un thread
@@ -281,11 +289,23 @@ static void enumFindFirst(Listing* l, const std::wstring& lp) {
     }
     do {
         uint32_t len = (uint32_t)wcslen(fd.cFileName);
-        if (isDots(fd.cFileName, len)) continue;
+        if (isDots(fd.cFileName, len)) {
+            // "." è la prima voce: la cartella com'era quando la lettura è cominciata. Una voce
+            // creata, rinominata o tolta dopo cambia la data (prove\osservatore-prova.cpp)
+            if (len == 1) l->dirTime = fileTime64(fd.ftLastWriteTime);
+            continue;
+        }
         uint64_t size = ((uint64_t)fd.nFileSizeHigh << 32) | fd.nFileSizeLow;
         addEntry(l, fd.cFileName, len, fd.dwFileAttributes, size, fileTime64(fd.ftLastWriteTime), fileTime64(fd.ftCreationTime));
     } while (FindNextFileW(h, &fd));
     FindClose(h);
+#ifdef ZF_DEV
+    // Prove: ZF_LETTURA_LENTA=<ms> allunga ogni lettura dopo l'ultima voce, come una rete lenta, per
+    // provare i cambiamenti tra la lettura e l'osservatore (watch.cpp, WATCH_MISSED) e la cartella
+    // spostata durante un'apertura (onDirMoved, onListing). Non prima: FindNextFileW leggerebbe anche
+    // le voci arrivate intanto, e con la cartella aperta Windows non rinomina quelle che la contengono
+    if (wchar_t ms[16]; GetEnvironmentVariableW(L"ZF_LETTURA_LENTA", ms, 16) - 1u < 15u) Sleep((DWORD)_wtoi(ms));
+#endif
 }
 
 static DWORD WINAPI listThread(void* p) {
@@ -300,10 +320,23 @@ static DWORD WINAPI listThread(void* p) {
         l->isDrives = true;
         wchar_t buf[512];
         DWORD n = GetLogicalDriveStringsW(511, buf);
-        for (wchar_t* d = buf; d < buf + n && *d; d += wcslen(d) + 1)
-            addEntry(l, d, (uint32_t)wcslen(d), FILE_ATTRIBUTE_DIRECTORY, GetDriveTypeW(d), 0);
-        for (const NetPlace& np : netPlacesRead()) // come in Explorer, dopo le unità
+        // Unità e percorsi di rete portano dove vanno nella colonna Destinazione, che si clicca come
+        // quella dei collegamenti (links.cpp). Il posto c'è da subito, così la lista non cambia
+        // forma; \\server\condivisione di un'unità lo mette il thread UI dalla barra laterale
+        // (linksDrivesFill), quello di un percorso di rete è già qui
+        auto dest = [l](std::wstring to) {
+            l->lnk.push_back((uint32_t)l->e.size() - 1);
+            l->lnkTo.push_back(LinkTarget{ std::move(to), true, true });
+        };
+        for (wchar_t* d = buf; d < buf + n && *d; d += wcslen(d) + 1) {
+            UINT t = GetDriveTypeW(d);
+            addEntry(l, d, (uint32_t)wcslen(d), FILE_ATTRIBUTE_DIRECTORY, t, 0);
+            if (t == DRIVE_REMOTE) dest(L"");
+        }
+        for (const NetPlace& np : netPlacesRead()) { // come in Explorer, dopo le unità
             addEntry(l, np.path.c_str(), (uint32_t)np.path.size(), FILE_ATTRIBUTE_DIRECTORY, DRIVE_NETPLACE, 0);
+            dest(np.path);
+        }
     } else if (size_t alen = 0; zipSplit(r->path, alen)) { // uno zip, o una cartella dentro uno zip
         zipList(l, alen);
     } else {

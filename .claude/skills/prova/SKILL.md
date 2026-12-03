@@ -54,7 +54,10 @@ può (con il controllo dello schermo); altrimenti gli si chiede uno screenshot. 
 - **Percorsi con `[z]f`:** PowerShell non gestisce le parentesi quadre nei percorsi (Copy-Item,
   Get-FileHash): per copiare e verificare gli exe si usa Bash (`cp`, `sha1sum`). Dalla shell Bash
   i backslash nei testi passati a script (heredoc, sed) possono dimezzarsi o diventare caratteri
-  di controllo: per scrivere percorsi nei file .md si usa lo strumento Edit.
+  di controllo: per scrivere percorsi nei file .md si usa lo strumento Edit. `git clone` non
+  trova `/c/…/[z]f`: si scrive `C:/…/[z]f`. Una prova che cambia file in una copia del repository
+  va in uno script con `set -euo pipefail` e il controllo di `pwd`: nel prompt 025 un `git clone`
+  fallito ha lasciato il `sed` dopo l'heredoc a cambiare il `DESIGN.md` vero.
 - **Python e la console:** `python -I -X utf8` per il codice in linea che stampa testo non ASCII
   (nomi di file, trascrizioni): la console di Windows non è UTF-8 e con `-I` le variabili
   `PYTHONUTF8` e `PYTHONIOENCODING` sono ignorate (4 errori `UnicodeEncodeError` nella
@@ -85,7 +88,8 @@ può (con il controllo dello schermo); altrimenti gli si chiede uno screenshot. 
   è virtualizzata: fino al 28/11 le prove scrivevano nelle impostazioni, nei preferiti, nei
   recenti e nelle viste di Zyruel. La prima volta `z-f-dev` parte con le impostazioni predefinite;
   per provare con quelle di Zyruel si copiano (`cp "$APPDATA/z-f/impostazioni.txt" "$APPDATA/z-f-dev/"`),
-  mai il contrario. Anche classe della finestra, mutex e messaggi sono di z-f-dev: le finestre di
+  mai il contrario. Una prova che li cambia li salva prima e li rimette dopo con
+  `prove/dati-dev.sh` (sezione 3). Anche classe della finestra, mutex e messaggi sono di z-f-dev: le finestre di
   prova non parlano con quelle di Zyruel (un'opzione cambiata in prova non arriva alle sue).
 - **Una finestra nuova prende la tastiera:** se Zyruel sta scrivendo (anche in chat a Claude),
   i suoi tasti finiscono nel filtro della finestra di prova (29/11: "o chi" di "ho chiuso"). Prima
@@ -93,14 +97,51 @@ può (con il controllo dello schermo); altrimenti gli si chiede uno screenshot. 
 - **`build\z-f-dev.exe` in uso da una finestra non nostra** (il link fallisce con LNK1104): non la
   si chiude. Si rinomina l'exe (`mv build/z-f-dev.exe build/z-f-dev-in-uso-<pid>.exe`: Windows lo
   permette e la finestra continua) e si ricompila; la copia si toglie quando quella finestra è chiusa.
-- Si annota il **PID** della finestra di prova appena avviata (per esempio
-  `tasklist //FI "IMAGENAME eq z-f-dev.exe"` prima e dopo l'avvio): serve per chiuderla.
+- Si annota il **PID** della finestra di prova appena avviata: serve per chiuderla.
+  `bash prove/cartella.sh <nome> --apri` prepara la cartella di prova, avvia la finestra e stampa
+  il PID; `powershell -NoProfile -File prove/finestre.ps1` dice PID, posizione, misura e riga di
+  comando di tutte le finestre di z-f-dev (sezione 3).
 - **Chiudere:** per PID (`taskkill //PID <pid>`, `Stop-Process -Id <pid>`) o per cartella,
   **mai per nome**: `taskkill /IM z-f.exe` chiuderebbe anche le finestre di Zyruel, e
   `z-f-dev.exe` quelle di prova di un'altra sessione. Lo ferma `.claude/hooks/regole.sh`.
 
 ## 3. Le altre prove in `prove\`
 
+- `cartella.sh <nome> [numero di file] [--apri]`: la cartella di prova con file finti (file-NN,
+  testo, JSON, XML, Markdown, un binario, sottocartelle, uno zip, un collegamento, file e cartella
+  nascosti) in `%LOCALAPPDATA%\Temp\z-f-prova\<nome>`, rifatta da capo; stampa il percorso Windows
+  e, con `--apri`, il PID della finestra di prova. `cartella.sh --via <nome>` la toglie. Al posto
+  di `mkdir` e `rm -rf "$S/…"` a mano (4 blocchi della guardia zw nella 1.0.0-beta.11).
+  Aperta, quella cartella dà da sola 2 notifiche e 1 ricarica (`docs/da-sistemare.md`): per contare
+  notifiche e ricariche in F12 serve una cartella con solo qualche `.txt`;
+- `ZF_LETTURA_LENTA=<ms>` (variabile d'ambiente, solo z-f-dev): ogni lettura di una cartella dura
+  `<ms>` in più dopo l'ultima voce, come una rete lenta. Per i cambiamenti durante un'apertura
+  (cartella creata o rinominata da Bash mentre la lista legge):
+  `ZF_LETTURA_LENTA=4000 cmd //c ".\\prove\\dev.bat <cartella>" > /dev/null 2>&1`. L'uscita va
+  in un file o in `/dev/null`: con `$(…)` Bash aspetta anche la finestra, che eredita la pipe
+  (2/12, uno script bloccato). Il ritardo vale anche per la prima lettura dopo l'avvio, che parte
+  più di un secondo dopo `dev.bat`. Una sottocartella mostrata dall'anteprima, o letta in quel
+  momento, impedisce di rinominare le cartelle che la contengono ("Permission denied"): per le
+  rinomine si chiude l'anteprima (Alt+P);
+- `osservatore-prova.cpp` (`build.bat prova prove\osservatore-prova.cpp`, poi
+  `build\osservatore-prova.exe <cartella>`): la data della cartella che usa l'osservatore
+  (`WATCH_MISSED`) cambia creando, rinominando ed eliminando; su una condivisione si prova al lavoro;
+- `dati-dev.sh salva|rimetti|mostra [nome]`: i file di `%APPDATA%\z-f-dev` copiati prima di una
+  prova che li cambia (profili, preferiti, impostazioni) e rimessi dopo, con le finestre di prova
+  chiuse; `mostra` dice cosa è cambiato;
+- `preferiti-formato.sh`: la prova di `preferiti.txt` senza schermo (righe vecchie e nuove, zip,
+  cartella segnata `file`, nome dato a mano, UTF-8, file che manca): z-f-dev ridotta a icona e
+  senza attivarsi (non prende la tastiera), il file riscritto confrontato con quello atteso, i dati
+  di prima rimessi. Con le finestre di z-f-dev chiuse;
+- `rete-prova.sh crea|togli|mostra`: i dati di prova della rete senza un server (tre percorsi di
+  rete di Windows in Network Shortcuts, verso una cartella su C:, la stessa da `\\localhost\C$` e
+  un indirizzo che non risponde; cinque preferiti finti in `%APPDATA%\z-f-dev`). I percorsi di rete
+  valgono per tutto l'account: si vedono anche in Explorer e nelle finestre vere di [z]f di
+  Zyruel, quindi `togli` appena finita la prova;
+- `libero.ps1`: da quanti secondi il PC non riceve mouse né tastiera; le prove che portano finestre
+  in primo piano partono solo a PC libero;
+- `finestre.ps1`: le finestre di z-f-dev con PID, posizione e misura (pixel veri, per
+  `sposta.ps1`), titolo e riga di comando; al posto di `Get-CimInstance` scritto a mano;
 - `istanza.bat`: istanza unica e `/select`;
 - `memoria.ps1 -Ids <pid>[,<pid>…]`: working set, memoria privata, memoria GPU, thread e handle
   di ogni PID (da Bash: `powershell -NoProfile -File prove/memoria.ps1 -Ids <pid>,<pid>`);
@@ -116,7 +157,8 @@ può (con il controllo dello schermo); altrimenti gli si chiede uno screenshot. 
   contenuto", "primo fuoco", "icone", cioè la prima icona vera al posto dei segnaposto, e "icona
   fin.", l'icona della finestra con la misura grande nel codice; la finestra si chiude dopo la
   prima icona; predefiniti 10 volte e `build\z-f-dev.exe`). Ogni
-  avvio porta una finestra in primo piano: **solo a PC libero**;
+  avvio porta una finestra in primo piano: **solo a PC libero**. Per confrontare due build,
+  `avvio-confronto.sh` (sezione 7);
 - `rotella.py <pid> <scatti> [ctrl|maiusc|semplice] [x y]`: rotellina, Ctrl+rotellina e
   Maiusc+rotellina mandate alla finestra di quel PID (`WM_MOUSEWHEEL`, senza toccare mouse e
   tastiera), nel punto x y della finestra (pixel veri dall'angolo dell'area interna: la x dello
@@ -139,7 +181,18 @@ può (con il controllo dello schermo); altrimenti gli si chiede uno screenshot. 
 - `aggiornamenti-prova.py <cartella>`: un server locale che fa da GitHub, per provare
   l'aggiornamento con `--aggiorna-da=http://127.0.0.1:8766` su una **copia** dell'exe in una
   cartella di prova (l'exe viene sostituito);
-- cartelle di prova con file finti: `griglia-prova.py` (griglia e miniature),
+- `clic.py <pid> <x> <y> [attesa_ms] [--da <x0> <y0>] [--destro]`: mouse e clic veri
+  (`SendInput`) nella finestra di quel PID, il clic `attesa_ms` dopo l'arrivo sul punto
+  (predefinito 30), arrivando da x0 y0; coordinate dentro la finestra come `rotella.py`
+  (l'origine la dà `ClientToScreen`). Per ciò che cambia nei primi 100 ms sotto il mouse (glifo
+  di un preferito, cestino, dissolvenze) e per un clic a un tempo preciso dopo un cambiamento da
+  fuori (2/12: un file creato e, 15 ms dopo, il clic su un preferito, da uno script dello
+  scratchpad che importa `clic.py` con `runpy`). La finestra deve essere davanti (prima un clic
+  dello strumento sulla barra del titolo), altrimenti non fa niente; muove il mouse vero, quindi
+  solo con Zyruel che lo sa. I messaggi mandati con `PostMessage` non bastano: `WM_MOUSEMOVE` fa
+  partire `TrackMouseEvent`, che dà subito `WM_MOUSELEAVE` se il mouse vero è altrove;
+- cartelle di prova con file finti: `griglia-prova.py` (griglia e miniature; vuole Pillow, che
+  qui è nei pacchetti dell'utente: si lancia senza `-I`, che li esclude, 2/12),
   `anteprima-prova.py` (anteprima), `formattata-prova.py` (anteprima formattata: JSON, XML e
   Markdown, piccoli e grandi, sbagliati e tagliati a 256 KB). Senza schermo, `formattata-tokenizer.py`
   copia i tokenizer veri di `preview.cpp` in un programma a parte che dice classi, nodi e tempo
@@ -223,6 +276,15 @@ può (con il controllo dello schermo); altrimenti gli si chiede uno screenshot. 
   sembra grigio), anche nello zoom. Si guarda con `prove\cattura.ps1` (pixel veri in un PNG, poi
   Read), che però vede la barra dello strumento in alto a destra (1/12: tabelle "senza bordi" che
   invece li avevano).
+- **L'exe rinominato perde il permesso:** lo strumento riconosce le finestre dal percorso
+  dell'exe del processo. Con `build\z-f-dev.exe` rinominato mentre le finestre sono aperte (per
+  la prova di "Nuova finestra" che non parte, o per LNK1104) le finestre spariscono dagli
+  screenshot e i clic vanno al desktop, anche dopo aver rimesso il nome. Si chiede il permesso
+  anche per l'exe col nome nuovo (`request_access` col percorso completo, Zyruel al PC preme
+  Consenti) e le finestre tornano visibili (2/12: così è passata la prova dell'avviso "non esiste
+  più"); senza, si chiudono per PID e si riaprono.
+- **Nomi dei tasti:** `=` e `+` si scrivono come carattere (`ctrl+=`); `ctrl+equal` e `ctrl+plus`
+  fermano il batch ("Invalid key name", 1/12).
 - **`hold_key` non ripete:** tiene il tasto, ma Windows non manda le ripetizioni per i tasti
   simulati (1/12: X tenuta 2 s nel filtro scrive una X sola). Le prove "tenendo premuto" un tasto
   restano a Zyruel.
@@ -252,8 +314,8 @@ può (con il controllo dello schermo); altrimenti gli si chiede uno screenshot. 
   solo clic) il movimento viene rifiutato e il batch si ferma col tasto premuto (si rilascia con
   `left_mouse_up`). Per far scorrere oltre il bordo basso si ingrandisce la finestra e si va sulla
   banda in fondo (prompt 006).
-- **Prove col mouse nella lista:** si fanno in una cartella di prova con file finti, mai in
-  cartelle vere. Il trascinamento dei file parte da icona e nome di una voce selezionata, e in
+- **Prove col mouse nella lista:** si fanno in una cartella di prova con file finti
+  (`prove/cartella.sh`), mai in cartelle vere. Il trascinamento dei file parte da icona e nome di una voce selezionata, e in
   una cartella con nomi lunghi il nome occupa tutta la colonna: un punto che sembra vuoto può
   avviare uno spostamento vero (è successo in WinSxS, annullato). **Prima di premere, uno zoom
   sul punto.**
@@ -266,6 +328,14 @@ può (con il controllo dello schermo); altrimenti gli si chiede uno screenshot. 
   mouse resta sopra z-f-dev e Windows le manda un movimento: si prova il caso "un'altra app
   davanti che non copre il mouse" (1/12, tooltip che tornava). Chi è davanti lo dice
   `GetForegroundWindow` (da PowerShell con `Add-Type`), non lo screenshot, che non mostra Claude.
+- **La finestra di avanzamento di una copia** è di z-f-dev: i clic sulla lista e il testo nel
+  filtro durante la copia passano (2/12 sera). Se un batch si ferma con "Z-f-dev is not in the
+  allowed applications", davanti c'è una z-f-dev di un'altra sessione (un altro exe, nel suo
+  scratchpad): `prove\finestre.ps1` lo dice, e lo schermo si chiede a chi l'ha aperta.
+- **Un avviso informativo dura 2,5 s** (`NOTICE_INFO`): dopo uno script da Bash il batch dello
+  strumento arriva qualche secondo dopo e l'avviso è già sparito. Lo script si lancia in
+  background con un'attesa (`(sleep 4; python …) &`) e il batch guarda la barra ogni 0,6 s (2/12
+  sera: "Profilo … eliminato", creduto mancante, c'era).
 - **Clic rapidi (doppi, tripli):** due `middle_click` o `left_click` di fila nel batch arrivano
   come due clic separati, non come doppio clic (prompt 014: due clic centrali hanno chiuso due
   schede invece di provare `WM_MBUTTONDBLCLK`). Si mandano alla finestra nel punto del mouse come
@@ -274,8 +344,8 @@ può (con il controllo dello schermo); altrimenti gli si chiede uno screenshot. 
 - **Ciò che si sposta sotto il mouse:** lo strumento muove il mouse e clicca dopo più dei ~100 ms
   di una dissolvenza. Il glifo rosso di un preferito, sotto il mouse, scivola a sinistra del
   cestino: col solo strumento lo si clicca dove sta dopo l'hover (`mouse_move`, attesa, clic); un
-  clic durante la dissolvenza si prova mandando movimento e clic insieme alla finestra, come fa
-  `rotella.py` con la rotellina (prompt 009: il clic dello strumento armava il cestino).
+  clic durante la dissolvenza si prova con `prove\clic.py` (sezione 3), con la finestra davanti
+  (prompt 009: il clic dello strumento armava il cestino; 2/12: anche a 37 ms dall'arrivo).
 - **Una zona coperta nello screenshot:** lo strumento copre con un rettangolo la finestra di
   un'app non concessa, anche quando sta dietro (prompt 016: il centro dello schermo, sopra la
   finestra ingrandita). `cattura.ps1` lì vede i pixel veri di z-f-dev (2/12: i valori di F12),
@@ -330,8 +400,11 @@ Tutto il resto si legge e si spiega.
 
 - Riferimento (CLAUDE.md, principio 2): contenuto visibile a 64–80 ms dall'avvio, frame sotto
   1 ms. I tempi li danno la barra di stato, il pannello F12 e il registro.
-- **Avvio:** `prove\avvio.bat [volte] [exe]`, solo a PC libero; per un confronto, giri alternati
-  della build di prima e di quella nuova, e si confrontano le mediane di "prova avvio: contenuto".
+- **Avvio:** `prove\avvio.bat [volte] [exe]`, solo a PC libero; per un confronto
+  `bash prove/avvio-confronto.sh [-n giri] [--senza file.txt] <exe prima> <exe nuova> [-- argomenti]`:
+  giri alternati, mediane di "contenuto", "primo fuoco" e "icone" con la differenza; parte solo
+  se il PC è fermo da 2 minuti (`libero.ps1`). La stessa build contro sé stessa (2/12, 3 giri):
+  differenze entro 1–2 ms, il rumore da cui partire.
 - **Memoria:** nella stessa finestra la privata scende col tempo (la memoria liberata resta al
   processo, e le misure di F12 una dopo l'altra non si confrontano): un confronto si fa su
   finestre nuove, una per caso, con il file selezionato all'avvio e `prove\memoria.ps1` (prompt

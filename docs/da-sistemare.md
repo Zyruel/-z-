@@ -5,38 +5,45 @@ quel codice, o tutti insieme in un momento tranquillo. Quando una voce è fatta 
 (la storia resta in git). Le idee nuove sono in `idee.md`, le prove a mano in
 `prove\da-verificare.md`, i debiti tecnici più grandi in `CLAUDE.md`.
 
-- [ ] **Uno script per la prova di `preferiti.txt` senza schermo** (dal prompt 012, fatta a mano tre
-  volte): scrivere in `%APPDATA%\z-f-dev\preferiti.txt` righe vecchie e nuove su una cartella di
-  prova (file, zip, cartella segnata `file` per sbaglio, nome dato a mano), avviare z-f-dev,
-  rileggere il file riscritto, chiudere per PID e rimettere il file di prima. Proposta:
-  `prove\preferiti-formato.sh`, con il confronto col risultato atteso.
+- [ ] **Due notifiche e una rilettura da sole aprendo la cartella di `prove\cartella.sh`** (visto
+  il 2/12 notte provando l'osservatore, causa non cercata). Aperta la cartella di prova (con
+  collegamento, zip, json, file nascosti) e senza toccare niente, F12 dice "2 notifiche · 1
+  ricariche" poco dopo l'apertura, anche aspettando 3 s dopo averla creata; in una cartella con
+  solo tre `.txt` 0 e 0. Forse [z]f stesso tocca qualcosa leggendola (destinazione del
+  collegamento, icone della shell, anteprima del primo elemento) e l'osservatore lo vede: una
+  lettura in più a ogni apertura di cartelle così. Da cercare togliendo un tipo di file alla volta.
 
-- [ ] **Copia "nome (2)", Nuova cartella e Annulla rileggono la cartella due volte in locale**
-  (`fileops.cpp`, `onFileJob` e `onFsDone`; dal controllo del prompt 011, dubbio). Chiedono una
-  rilettura per mettere il cursore sulla voce, che si somma a quella dell'osservatore, spesso già
-  arrivata. Proposta: se la voce è già in `A.cur` (o nell'anteprima) selezionarla subito, senza
-  rilettura.
+- [ ] **Rinomina fuori vista con la lista più bassa di una voce** (visto da Claude il 3/12 nelle
+  prove della 1.0.0-beta.12, minore; funzione sospetta: lo scorrimento che porta in vista la voce
+  all'apertura della rinomina, `beginRename` in `app.cpp`). Finestra alta 680 px a 100%, anteprima
+  in basso, lista alta circa 260 px, vista Icone grandi: la voce in basso, tagliata sopra, col nome
+  visibile; Rinomina dal menu la fa scorrere fino a mostrarne la cima, e il nome con la casella
+  della rinomina finisce sotto la barra in fondo, invisibile (la rinomina è aperta: con la
+  rotellina si vede). Con una voce più alta della lista conviene mostrare la casella, non la cima.
 
-- [ ] **"Ricollega" mentre la cartella si sta ancora aprendo** (`tabs.cpp`, `hereNow`/`stillAt`;
-  `sidebar.cpp`, `onNetDone`; dal controllo prima della 1.0.0-beta.10, probabile, non provato).
-  `stillAt` vuole `!A.loading`: clic su un preferito di rete spento, la lettura resta appesa
-  20–45 s, intanto "Ricollega…" riesce; arriva solo "Unità G: ricollegata" e la cartella non si
-  apre, anche se non si è andati altrove. Proposta: `hereNow` ricorda la cartella che si sta
-  aprendo, non solo `A.cur->path`; oppure si accetta e si scrive in ARCHITETTURA.
+- [ ] **Rettangolo e Ctrl+rotellina: la lista e l'anteprima di una cartella fanno diverso** (visto da
+  Claude il 3/12 nelle prove della 1.0.0-beta.12, da chiarire se è voluto; `listmouse.cpp`, il
+  rettangolo durante lo zoom). Nella lista (2/12) un rettangolo partito dallo spazio vuoto si chiude
+  a Ctrl+rotellina, la selezione resta e muovendo non si seleziona niente fino al rilascio.
+  Nell'anteprima di una cartella (Icone piccole, partito dallo spazio vuoto dopo l'ultima voce,
+  Ctrl+rotellina con `prove\rotella.py` col tasto premuto) il rettangolo continua: l'angolo resta
+  nello stesso punto dello schermo, nella vista nuova, e muovendo verso l'alto seleziona le voci
+  che tocca, fino alle prime righe. La selezione non salta (la prova chiedeva questo), ma le due
+  liste non si comportano allo stesso modo.
 
-- [ ] **Rilettura dei link di riferimento nel Markdown** (`preview.cpp`, `pvMd`; dal controllo
-  prima della 1.0.0-beta.10, dubbio). Si rilegge solo se `found.size() != defs.size()`: si
-  confrontano i conteggi, non le etichette, e torna solo se `found` è sempre dentro `defs` (non
-  trovato un caso contrario). Proposta: scriverlo nel commento, o confrontare le etichette.
+- [ ] **Cartella aperta rinominata cambiando solo le maiuscole** (`watch.cpp`, `onDirMoved`;
+  `app.cpp`, ramo refresh di `onListing`; dal ricontrollo del 3/12, minore). "Foto" → "foto": senza
+  una rilettura in corso [z]f non fa niente e il percorso resta "Foto"; con una rilettura in corso
+  (una notifica appena arrivata) segue, con "Cartella spostata in …\foto", ma il titolo resta
+  "Foto" perché il ramo refresh confronta i percorsi senza badare alle maiuscole. Proposta del
+  ricontrollo: seguire sempre la rinomina di sole maiuscole, senza avviso, e confrontare con
+  `wcscmp` per `updateTitle`.
 
-- [ ] **Commento vecchio in `pvDrawNodeBox`** (`preview.cpp`): resta "hot: sotto il mouse" di
-  quando `hot` era un `bool`; la riga sotto descrive già la dissolvenza. Proposta: toglierlo.
-
-- [ ] **Il menu della finestra aperto con Alt+Spazio finisce nel registro** (`input.cpp`,
-  `wndProc`, visto il 30/11 in z-f-dev nelle prove del prompt 008). `DefWindowProc` apre il menu
-  dentro `WM_SYSCHAR`, che non è tra i messaggi esclusi dalla misura: "messaggio lento 0x0106"
-  lungo quanto il menu resta aperto (7,3 s nella prova), tempo dell'utente. C'era già prima del
-  prompt 008. Proposta: un contatore in `WM_ENTERMENULOOP`, guardato come `g_shellCalls`.
+- [ ] **La coppia di eventi "uno a testa" scritta tre volte** (`watch.cpp`: stop e confronto in
+  `startWatch`, stop in `previewWatchPath`; dal ricontrollo del 3/12, pulizia). Creare l'evento,
+  duplicarlo e chiudere tutto se qualcosa fallisce si ripete con piccole differenze (lì è nato un
+  handle non azzerato dopo un `DuplicateHandle` fallito, corretto). Proposta: una funzione
+  `eventPair(manuale, loro, mio)` che in caso di errore lascia nulli tutti e due.
 
 - [ ] **Percorso di rete scritto in "Vai a": si apre una cartella vuota invece della cartella giusta**
   (visto da Zyruel al lavoro il 30/11 su un Windows Server, non riprodotto). Scrivendo
@@ -52,125 +59,68 @@ quel codice, o tutti insieme in un momento tranquillo. Quando una voce è fatta 
   (forse un collegamento DFS o l'enumerazione basata sull'accesso, non verificato). Da notare
   comunque: `ERROR_FILE_NOT_FOUND` vale "vuota" per ogni cartella, non solo per una radice.
 
-- [ ] **Percorsi di rete verso una sottocartella o un percorso con lettera** (`sidebar.cpp`,
-  `sideSlowThread`; `crumbs.cpp`, `crumbsBuild`; visti il 30/11 nelle prove del prompt 009 con un
-  percorso di rete di prova verso una cartella su C:, c'erano già). `volumeRead` chiede
-  `GetVolumeInformationW` sul percorso intero, che vuole la radice del volume: su `C:\…\cartella`
-  dà 144 (`ERROR_DIR_NOT_ROOT`, provato) e la voce ha il glifo "non raggiungibile (codice 144)"
-  anche se si apre; su `\\server\condivisione\cartella` è da verificare (la documentazione
-  Microsoft chiede la radice, non provato su una condivisione vera). E il primo segmento del
-  percorso di ogni cartella su C: prende il nome di quel percorso di rete ("Questo PC › zz-prova ›
-  Users"): `crumbsBuild` prende l'ultima voce di `A.drives` con la stessa lettera, senza guardare
-  se è un'unità. Proposta: lo spazio dalla radice (`volumeOf(path)` più la barra) e in
-  `crumbsBuild` solo le voci `drive`.
+- [ ] **Il glifo di un preferito resta fermo, il cestino entra alla sua sinistra** (`sidebar.cpp`,
+  `sideOffAt`, `favTrashIn`; deciso da Zyruel il 2/12/2026, motivo: niente si sposta sotto il
+  mouse; le strade non prese in `idee.md`). Oggi il cestino entra e spinge il glifo a sinistra:
+  misurato il 2/12 sera con `prove\clic.py`, già 37 ms dopo l'arrivo sul glifo di
+  `\\127.0.0.1\nonesiste` il clic arma il cestino ("Togli?") invece di aprire il menu del glifo.
+  Da fare: il glifo resta nella sua colonna e il cestino entra alla sua sinistra, a `GAP_M`, con la
+  stessa dissolvenza (il nome si accorcia di una colonna in più); cambia DESIGN §7 ("voci non
+  raggiungibili", dove oggi c'è "spinge il glifo alla sua sinistra").
 
-- [ ] **Il glifo di un preferito scivola via da sotto il mouse** (DESIGN §7, scelta di Zyruel: il
-  cestino entra e spinge il glifo a sinistra). Arrivando sul glifo dalla lista, in circa 100 ms il
-  glifo si sposta di una colonna e sotto il puntatore entra il cestino: un clic poco dopo arma il
-  cestino ("Togli?") invece di aprire il menu del glifo. È ciò che si era visto il 29/11 (n. 27
-  della revisione, che correggeva solo il clic durante la dissolvenza: fatta nel prompt 009).
-  Domanda per Zyruel: va bene così (la conferma sul posto non toglie niente da sola) o il glifo
-  resta fermo nella colonna e il cestino entra alla sua sinistra?
+- [ ] **Sotto il pannello F12 non passa niente** (`input.cpp`, `listmouse.cpp`; deciso da Zyruel
+  il 2/12/2026, motivo: come gli altri pannelli sovrapposti). Oggi sopra il pannello non compare il
+  tooltip di ciò che sta sotto (`tipTarget`, `A.statsX/Y/W/H`), ma hover, manina e clic arrivano
+  alla lista: sopra una riga con la destinazione di un collegamento compare la manina, e il clic
+  sul pannello apre la cartella della destinazione (o seleziona la voce sotto). Da fare: col mouse
+  dentro il pannello niente hover né clic su ciò che sta sotto; poi si toglie il "da fare" da
+  DESIGN ("Pannello F12").
 
-- [ ] **Due strumenti di prova fatti a mano nel prompt 009** (`prove\`): uno script che manda
-  movimento e clic insieme alla finestra di un PID in un punto dello screenshot (come
-  `rotella.py`), per i clic durante una dissolvenza; e uno che crea e toglie i dati di prova della
-  rete (percorsi di rete di prova verso cartelle locali in Network Shortcuts, preferiti finti in
-  `%APPDATA%\z-f-dev`), fatti a mano due volte; i preferiti finti una terza nel prompt 010 (con
-  uno script Python nello scratchpad che li aggiunge e rimette il file di prima). Proposta:
-  `prove\clic.py` e `prove\rete-prova.ps1`.
+- [ ] **Indietro e Avanti ritrovano la voce di ogni passo** (`app.cpp`, `goBack`, cronologia;
+  deciso da Zyruel il 2/12/2026, motivo: si riprende da dove si era; le strade non prese in
+  `idee.md`). Oggi la cronologia ricorda solo i percorsi e Alt+← apre la cartella con il cursore
+  sulla prima voce: entrati in "link" da `z-f-prova` e tornati con Alt+←, il cursore era su
+  "dati-avvio-confronto" e non su "link". Da fare: ogni passo della cronologia ricorda la voce
+  sotto il cursore e Indietro/Avanti la ritrovano per nome (`remapByName`), da qualunque salto si
+  torni (Su, preferito, "Vai a"); va scritto in DESIGN.
 
 - [ ] **Un "messaggio lento 0x0020" (WM_SETCURSOR) di 27,8 ms all'avvio** (z-f-dev, 30/11, prove
   del prompt 009): il mouse era sopra la finestra mentre compariva. Il gestore fa solo test di
   posizione in memoria; al riavvio nello stesso punto non si è ripetuto. Forse il primo
   caricamento del cursore di Windows: da guardare se torna.
 
-- [ ] **Atlante delle miniature con lista e anteprima in Icone a misure diverse** (`thumbs.cpp`).
-  I posti sono grandi quanto il riquadro più grande in uso (calano solo quando quello scende alla
-  metà o meno): a 175% l'anteprima in Icone grandi ha riquadri di 448 px, quindi nell'atlante
-  stanno 81 miniature; con la lista in Icone piccole a tutto schermo se ne vedono di più, e quelle
-  oltre restano vuote. Con una lista sola l'atlante segue lo zoom (provato: da 100 a 20% a tutto
-  schermo, tutte le miniature). Da provare a 175% con le due liste; se serve, un atlante per misura
-  o righe dell'atlante per misura. Dalla 1.0.0-beta.7 l'anteprima aperta in Icone conta anche
-  mentre mostra un file (così le miniature della lista non lampeggiano scorrendo tra cartelle e
-  file): il limite vale anche allora. Provato il 28/11 a 100% (riquadri di 256 px, 256 posti):
-  lista in Icone a 20% con circa 220 miniature visibili e anteprima in Icone grandi, tutte piene
-  anche scorrendo. A 175% resta da provare (`prove\da-verificare.md`): lì i posti sono 81, ma
-  anche le miniature visibili sono circa un terzo.
+- [ ] **Un atlante delle miniature per l'anteprima** (`thumbs.cpp`; deciso da Zyruel il 2/12/2026,
+  motivo: le miniature non devono mai restare vuote; costa 16 MB di memoria video). Oggi lista e
+  anteprima in Icone usano un atlante solo (`kThAtlas`, 64 MB), con i posti grandi quanto il
+  riquadro più grande in uso. Provato da Claude il 2/12 sera a 100% (96 DPI, 2560 × 1440) con
+  `griglia-prova.py`, la lista in Icone al 20% a finestra ingrandita e l'anteprima di una
+  cartella di 150 foto in Icone grandi: posti da 256 px, quindi 256, e F12 "256 sulla GPU
+  (64 MB)"; con l'anteprima a destra stretta al minimo la lista ne mostra circa 270, occupa tutti
+  i posti e le miniature dell'anteprima restano vuote (solo i nomi). A 175% i posti sono 81 e il
+  limite arriva prima. Da fare: un atlante piccolo solo per l'anteprima (2048 px, 16 MB, 64 posti
+  da 256 px), creato al primo uso, e i posti dell'atlante della lista che seguono solo il riquadro
+  della lista (al 20% migliaia di posti); misurare in F12 e aggiornare ARCHITETTURA ("Memoria").
+  La prova a 175% di `prove\da-verificare.md` si rifà dopo.
 
-- [ ] **Molte schede in una finestra stretta finiscono sotto riduci, ingrandisci e chiudi**
-  (`tabs.cpp`, `tabWidth`; trovato provando il prompt 013, l'1/12). Una scheda non scende sotto
-  `TAB_MIN`: al minimo della finestra (420 px logici) senza profilo 6 schede ci stanno, 9 no, e le
-  ultime con "+" si disegnano sopra i pulsanti di sistema (il nome di un profilo ora si toglie
-  prima, `titleLayout`: lo stesso limite di 9). Proposta: sotto `TAB_MIN` le schede si stringono
-  ancora fino al solo titolo accorciato, o scorrono con la rotellina sulla barra delle schede.
+- [ ] **Pannello F12 con l'anteprima in basso: copre anche l'anteprima** (`render.cpp`, pannello
+  statistiche; deciso da Zyruel il 2/12/2026, motivo: serve leggere tutto). Oggi il pannello sta
+  tra la riga del percorso e le barre della lista, e con l'anteprima in basso le barre sono quelle
+  sopra l'anteprima (`A.footY` = `A.prevY`): visto il 2/12 sera a 984 × 672, 8 righe per colonna,
+  16 delle circa 70; con la lista al minimo (`PREVIEW_LIST_ROWS`) 2–3. Da fare: con `A.prevBottom`
+  il pannello scende fino alle barre dell'anteprima; cambia DESIGN ("Pannello F12", "tra la riga
+  del percorso e le barre della lista").
 
-- [ ] **Il pannello F12 in una finestra bassa è tagliato in alto** (trovato l'1/12): in una finestra
-  alta 672 px fisici le prime righe ("Cartella corrente" e i tempi del frame) restano fuori, senza
-  modo di vederle. Proposta: il pannello scorre con la rotellina, come la tendina dei profili.
-
-- [ ] **Pannello F12 con l'anteprima in basso** (`render.cpp`, pannello statistiche; dal controllo
-  delle correzioni dell'1/12, dubbio): il pannello sta tra la riga del percorso e le barre della
-  lista, e con l'anteprima in basso le barre sono quelle sopra l'anteprima (`A.footY` = `A.prevY`):
-  con la lista al minimo (`PREVIEW_LIST_ROWS`) ci stanno 2–3 righe per colonna e la maggior parte
-  delle righe si perde. Proposta: con `A.prevBottom` il pannello copre anche l'anteprima, fino
-  alle sue barre.
-
-- [ ] **Il rettangolo riconosce la sua cartella solo dall'indirizzo del Listing** (`listmouse.cpp`,
-  `MQ.cur`; dal ricontrollo del prompt 016, c'era già prima, dubbio che capiti): nessun `delete`
-  di un Listing fuori dalla ricarica (navigazione, schede, `pvPaneClear`) chiude il rettangolo, e
-  uno solo armato (tasto premuto, mouse fermo) non ha il timer. Premuto senza muovere, poi
-  Alt+↑ due volte: la terza cartella può stare all'indirizzo della prima, e `mqStart`/
-  `mqUpdate`/`mqFollow` la prendono per quella del rettangolo (con lo stesso numero di voci la
-  selezione di prima del clic viene dall'altra cartella). Proposta: `mqForget(const Listing*)`
-  prima di ogni `delete` di un Listing che non passa da `mqReload`.
-
-- [ ] **Rettangolo dallo spazio vuoto sotto l'ultima riga e un file nuovo dopo l'ultima voce**
-  (`listmouse.cpp`, `mqPress`/`mqFollow`; dal ricontrollo del prompt 016, c'era già prima,
-  dubbio): la voce più vicina è l'ultima, che non si sposta; la riga del file nuovo finisce sotto
-  il punto premuto e, trascinando in alto, entra nel rettangolo senza essere mai stata toccata.
-  Proposta, da valutare: ricordare da che lato della cella si è premuto e, sotto l'ultima, tenere
-  il punto dopo l'ultima voce. Dallo stesso ricontrollo, dubbio: dallo spazio vuoto, un cambio di
-  vista col tasto premuto (Dettagli → Elenco) lascia `y0` nelle coordinate di Dettagli, con lo
-  scorrimento verticale, e il rettangolo può partire sotto la lista; proposta: `mqEnd` quando cambia
-  `A.zoom`.
-
-- [ ] **F5 non riconta le sottocartelle cambiate** (`dirsize.cpp`, `dirSizeForget` dalla ricarica
-  in `app.cpp`; visto l'1/12, minore): la ricarica dimentica il totale della cartella aperta e di
-  quelle sopra, non delle sottocartelle, che restano "fresche" per `DS_FRESH` (60 s): un file messo
-  in una sottocartella non cambia la sua dimensione né il suo gruppo per Dimensione con F5, solo
-  dopo un minuto. Proposta, da decidere con Zyruel: F5 (non le ricariche da notifica) dimentica
-  anche i totali delle sottocartelle dirette.
+- [ ] **F5 riconta anche le sottocartelle dirette** (`dirsize.cpp`, `dirSizeForget` dalla
+  ricarica in `app.cpp`; deciso da Zyruel il 2/12/2026, motivo: F5 deve mostrare il vero). Oggi la
+  ricarica dimentica il totale della cartella aperta e di quelle sopra, non delle sottocartelle,
+  che restano "fresche" per `DS_FRESH` (60 s): un file messo in una sottocartella non cambia la
+  sua dimensione né il suo gruppo per Dimensione con F5, solo dopo un minuto. Da fare: F5 (non le
+  ricariche da notifica) dimentica anche i totali delle sottocartelle dirette; aggiornare
+  ARCHITETTURA ("I risultati restano in memoria per `DS_FRESH`").
 
 - [ ] **Allargando Tipo o Data cede Nome, non Destinazione** (`app.cpp`, `layoutItems`, e
-  `listmouse.cpp`, `colSetWidth`; visto l'1/12, da decidere): il commit a6150e0 dice "allargando
-  Data o Dimensione, lo spazio lo cede Destinazione" e `prove\da-verificare.md` chiede "Nome non si
-  muove", ma a finestra larga cede Nome (prende quello che avanza) e Destinazione resta com'è;
-  Destinazione cede solo quando Nome è al minimo. Da decidere con Zyruel quale dei due vuole, poi
-  correggere il codice o la prova.
-
-- [ ] **Nodo XML chiuso con un tag lungo nell'anteprima stretta** (`preview.cpp`, `pvClosedRow`;
-  visto a schermo l'1/12 sera, minore): se il tag che chiude è più largo del pannello
-  (`</ElementoConUnNomeMoltoLungoPerLaProvaDelTaglio>` in un'anteprima di ~37 caratteri) esce dal
-  bordo, e il tag che apre diventa solo "…>" anche quando resterebbe posto per l'inizio
-  (`<Elem…>`). "… N voci" si vede e si clicca. Proposta: tagliare con "…" anche il tag che chiude
-  quando da solo non ci sta.
-
-- [ ] **`prove\avvio.bat` non confronta due build** (strumento; visto l'1/12 chiudendo il prompt
-  013, proposta): i giri alternati della build di prima e di quella nuova, con o senza un file di
-  `%APPDATA%\z-f-dev` e con argomenti (`--profilo=`), e le mediane li ha fatti uno script scritto
-  sul momento nello scratchpad, come nei prompt prima. Proposta: un `prove\avvio-confronto.sh`
-  con i casi come argomenti e le mediane in fondo, citato in `/prova` sezione 7.
-
-- [ ] **Tooltip delle voci sotto il pannello F12** (`tooltip.cpp`, `tipTarget`; visto a schermo
-  l'1/12 sera, dubbio): col pannello F12 aperto, il mouse sopra il pannello mostra il tooltip
-  della voce della lista o della barra laterale che sta sotto, disegnato sopra il pannello. Da
-  capire se il pannello deve fermare l'hover come gli altri pannelli sovrapposti.
-
-- [ ] **Ogni ricarica di WinSxS ferma il thread dell'interfaccia 25–30 ms** (`onListing` →
-  `listReload`; visto nel registro il 2/12 misurando il prompt 016, da capire): a ogni F5 il
-  registro ha "messaggio lento 0x8001" (`WM_APP_LISTING`) 25,1–30,2 ms, uguale con la build di
-  prima di `remapByName` (26,1–30,2), quindi non viene da lì. Lettura, chiavi e ordinamento sono già
-  sul thread (`listing.cpp`): resta da misurare cosa costa sul thread UI con 30.734 voci
-  (rimappatura, `applyFilter`, liberazione del Listing vecchio, layout). Forse la stessa causa del
-  "frame lento (CPU)" 25,3 ms al primo frame di WinSxS (`prove\da-verificare.md`).
+  `listmouse.cpp`, `colSetWidth`; visto l'1/12): DESIGN (colonne di Dettagli) dice "allargando una
+  colonna, lo spazio lo cede Destinazione, fino al suo minimo", come il commit a6150e0, ma a
+  finestra larga cede Nome (prende quello che avanza) e Destinazione resta com'è; Destinazione
+  cede solo quando Nome è al minimo. Da correggere il codice secondo DESIGN e riscrivere la prova
+  "Nome non si muove" di `prove\da-verificare.md` (tolta il 2/12 in 3dc5b24).

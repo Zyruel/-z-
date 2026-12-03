@@ -1,6 +1,6 @@
 ---
 name: controllo
-description: Controlla che il codice di [z]f segua le regole di CLAUDE.md e docs/DESIGN.md (thread UI, PostMessage e generazione, leggerezza, misure, notice, theme.h e px(), componenti da riusare, foRun, saveDataAsync, kShortcuts, commenti, repository pubblico; e per le cose nuove da cliccare: doppio clic, tasto destro, rotellina con un pannello aperto, dati della versione prima, nomi vecchi rimasti) e scrive un resoconto per gravità, senza toccare il codice. Da usare dopo una funzione nuova, prima di un rilascio, o quando Zyruel chiede un controllo delle regole. Argomento: moduli (thumbs, src/zip.cpp…), "cambiati" (predefinito) o "tutto".
+description: Controlla che il codice di [z]f segua le regole di CLAUDE.md e docs/DESIGN.md (thread UI, PostMessage e generazione, leggerezza, misure, notice, theme.h e px(), componenti da riusare, foRun, saveDataAsync, kShortcuts, commenti, repository pubblico; e per le cose nuove da cliccare: doppio clic, tasto destro, rotellina con un pannello aperto, dati della versione prima, nomi vecchi rimasti; e la storia o le voci troppo lunghe in DESIGN e ARCHITETTURA) e scrive un resoconto per gravità, senza toccare il codice. Da usare dopo una funzione nuova, prima di un rilascio, o quando Zyruel chiede un controllo delle regole. Argomento: moduli (thumbs, src/zip.cpp…), "cambiati" (predefinito) o "tutto".
 ---
 
 # /controllo — le regole di [z]f, controllate sul codice
@@ -104,7 +104,7 @@ con grep prima di segnalare.
   Le parole private non si scrivono mai in un file del repository, nemmeno nel resoconto in
   `build\`: si dice "parola privata" con `file:riga`.
 
-### Correttezza (CLAUDE.md, principio 3; DESIGN §1.3, §10)
+### Correttezza (CLAUDE.md, principio 3; DESIGN §1.3; ARCHITETTURA, "Regole comuni del codice")
 
 - **Disco, shell, rete o attese sul thread UI.** Da cercare: `CreateFile`, `GetFileAttributes*`,
   `FindFirstFile`, `ReadFile`/`WriteFile`, `CopyFile`/`MoveFile`/`DeleteFile`,
@@ -153,7 +153,7 @@ con grep prima di segnalare.
   collegamenti, `fdStart`, `updStartup`). Una cosa nuova messa prima di lì va giustificata con
   la misura dell'avvio (`prove\avvio.bat`).
 
-### Velocità (CLAUDE.md, principio 2; DESIGN §1.2, §10)
+### Velocità (CLAUDE.md, principio 2; DESIGN §1.2; ARCHITETTURA, "Misure e diagnostica")
 
 - Una funzione nuova ha la sua misura: una riga in F12 (`render.cpp`), un `hitchLog` con la soglia
   `LOG_*` di `theme.h` per i casi lenti, o la barra dei tempi; e in `docs/ARCHITETTURA.md` la riga
@@ -170,12 +170,12 @@ con grep prima di segnalare.
 - Ogni azione senza un effetto visibile immediato dà un avviso (DESIGN §7, *Avvisi*); gli errori
   dicono cosa e perché (§9).
 
-### Coerenza (CLAUDE.md, principio 5; DESIGN §2–§10)
+### Coerenza (CLAUDE.md, principio 5; DESIGN §2–§9)
 
 - **Numeri visivi fuori da `theme.h`/`px()`:** colori (`0xFF…`) fuori da `theme.h`, misure e
   raggi scritti come numeri, costanti `ui::` usate senza `px()`. Anche i **tempi**: durate delle
   animazioni, ritardi, timer (`SetTimer` con un numero), soglie del log e tempi del lavoro in
-  background (DESIGN §10: come `WATCH_BATCH`, `SIDE_RELOAD`, `ZIP_TEMP_KEEP`) stanno in
+  background (ARCHITETTURA, "Regole comuni del codice": come `WATCH_BATCH`, `SIDE_RELOAD`, `ZIP_TEMP_KEEP`) stanno in
   `theme.h`, non in costanti locali del modulo. Eccezioni scritte: i `+ 1`/`- 1`/`- 2` di 1 px per
   le linee, `ROW_EXTRA` arrotondato con `lroundf`, le metà per centrare (`* 0.5f`, `/ 2`), la
   scala stessa (`A.scale`). Costanti che non sono visive né tempi (id dei controlli di Windows,
@@ -254,21 +254,38 @@ provare solo a mano va anche in `prove\da-verificare.md`.
 
 ### Documenti (con `tutto`, fetta D; con `cambiati`, se i documenti sono cambiati)
 
-- Ogni componente e ogni funzione nominati in CLAUDE.md, nella sezione 10 di DESIGN.md e in
-  questa lista esiste davvero (grep nel codice).
+- Ogni componente e ogni funzione nominati in CLAUDE.md, in "Regole comuni del codice" di
+  ARCHITETTURA.md e in questa lista esiste davvero (grep nel codice).
 - `kShortcuts` contro la tabella "Scorciatoie" del README: tasti mancanti, in più o descritti in
   modo diverso.
 - Ogni modulo di `src/z-f.cpp` è nella tabella dei moduli di `docs/ARCHITETTURA.md`, e viceversa.
 - I valori citati in DESIGN.md (`PAD_X` 12, `R_M` 8…) coincidono con `theme.h`.
 - Le opzioni di `impostazioni.txt` elencate in ARCHITETTURA coincidono con quelle lette in
   `settings.cpp`.
+- **Niente storia in DESIGN e ARCHITETTURA** (`docs/README.md`, righe dei due file): la regola
+  scritta non è bastata, ARCHITETTURA è raddoppiata in tre rilasci. La parte meccanica la trova
+  `python .claude/skills/controllo/documenti.py [ref]` (in sola lettura): con `cambiati` sulle
+  righe cambiate rispetto a `HEAD` (o al ref dell'ambito, come `origin/main`), con `tutto` sui due
+  file interi. Segnala:
+  - DESIGN: date, "prompt NNN", chi ha scelto (Zyruel, Claude, "proposto da", `idee.md`): data e
+    motivo vanno in `locale/scelte-design.md`;
+  - ARCHITETTURA: date fuori da una misura, "prompt NNN", "*Provato*";
+  - voci di elenco e paragrafi oltre 100 parole (soglia scelta da Zyruel): con `cambiati` quelli
+    toccati, da accorciare o dividere; con `tutto` il numero e i dieci più lunghi, in una riga.
+
+  Chi controlla legge poi le righe che lo script dà come indizio, e giudica: in ARCHITETTURA un
+  "prima…" che racconta il codice vecchio ("prima si scriveva dal thread UI"; "prima di…" che dice
+  l'ordine nel codice va bene) e una misura con il confronto con la build di prima (di una misura
+  resta solo l'ultima; il confronto tra due modi di fare la stessa cosa, misurati insieme, resta).
 
 ### Eccezioni scritte (non sono violazioni)
 
 - Il `MessageBox` se Direct3D non parte all'avvio (`main.cpp`; DESIGN §1.7).
-- `dwmFlush` nel passaggio WARP → GPU, una volta; l'attesa della GPU con F12 aperto (DESIGN §10).
+- `dwmFlush` nel passaggio WARP → GPU, una volta; l'attesa della GPU con F12 aperto
+  (ARCHITETTURA, "Regole comuni del codice").
 - `saveFlush` a finestra già distrutta: fine processo (`main.cpp`), `WM_ENDSESSION` e `WM_DESTROY`
-  della principale prima di liberare il mutex (`input.cpp`; DESIGN §10).
+  della principale prima di liberare il mutex (`input.cpp`; ARCHITETTURA, "Regole comuni del
+  codice").
 - L'avvio prima del primo frame (`main.cpp`): la consegna della cartella a un [z]f già aperto,
   l'attesa del thread del driver con "solo GPU", la breve attesa delle prime letture.
 - I debiti tecnici noti di CLAUDE.md (l'attesa vsync lunga, i ritocchi da 1 px): non si
@@ -309,7 +326,7 @@ Forma:
 
 ## Correttezza
 - `src/modulo.cpp:123` — cosa non va, in una o due frasi (scenario concreto).
-  Regola: CLAUDE.md principio 3 / DESIGN §10. Proposta: correzione in una riga.
+  Regola: CLAUDE.md principio 3 / DESIGN §1.3. Proposta: correzione in una riga.
 ...
 
 ## Eccezioni scritte incontrate

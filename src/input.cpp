@@ -11,6 +11,37 @@ static TextField* clipField(void* target) {
     return nullptr;
 }
 
+// La casella di testo sotto il mouse, tra quelle che si vedono: della tendina dei profili, di "Vai
+// a", delle opzioni o della rinomina (nella lista o nell'anteprima). Un pannello aperto copre le
+// caselle sotto
+static TextField* fieldAt(int x, int y) {
+    if (A.menu.open) return profNaming() && PM.field.at(x, y) ? &PM.field : nullptr;
+    if (gotoIsOpen()) return GT.field.at(x, y) ? &GT.field : nullptr;
+    if (OP.open) return OP.search.at(x, y) ? &OP.search : nullptr;
+    // La rinomina solo dentro la sua lista: una riga a metà sotto l'intestazione è coperta lì
+    bool inList = x >= A.listX && x < A.listR && y >= A.listTop && y < A.listTop + A.listH;
+    if (A.renaming && inList && A.renameField.at(x, y)) return &A.renameField;
+    if (ListPane* p = pvPane(); p && p->renaming && pvPaneAt(x, y) == p && p->renameField.at(x, y)) return &p->renameField;
+    return nullptr;
+}
+
+// Casella in cui si sta selezionando col mouse premuto (fieldMouseDown), fino al rilascio
+static TextField* g_fieldDrag = nullptr;
+
+// Pressione nella casella (dbl: secondo clic di un doppio clic, la parola): il cursore va lì e,
+// trascinando, si seleziona. La tastiera resta a chi l'aveva: la casella è già quella che scrive
+static bool fieldMouseDown(int x, int y, bool shift, bool dbl) {
+    TextField* f = fieldAt(x, y);
+    if (!f) return false;
+    f->press(x, shift, dbl);
+    if (!dbl) {
+        g_fieldDrag = f;
+        SetCapture(A.hwnd);
+    }
+    A.dirty = true;
+    return true;
+}
+
 // Il testo della casella è cambiato senza un tasto: "Vai a" e le opzioni rifanno la ricerca
 static void clipFieldChanged(TextField* f) {
     if (f == &GT.field) gotoSearch(false);
@@ -301,14 +332,18 @@ static void renameCommitAll() {
 // Misura quanto tempo passa in ogni messaggio gestito dalla finestra principale.
 // Esclusi quelli che entrano nei cicli modali di Windows (spostamento, ridimensionamento, menu):
 // lì dentro il tempo è dell'utente, non nostro.
+// Un menu di Windows (il menu della finestra, anche da Alt+Spazio, che DefWindowProc apre dentro
+// WM_SYSCHAR) manda WM_ENTERMENULOOP: contato come i cicli della shell, esclude anche il messaggio
+// che l'ha aperto, qualunque sia.
 
 static LRESULT CALLBACK wndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     bool modal = msg == WM_NCLBUTTONDOWN || msg == WM_SYSCOMMAND || msg == WM_NCLBUTTONDBLCLK ||
                  msg == WM_NCRBUTTONDOWN || msg == WM_ENTERSIZEMOVE || msg == WM_ENTERMENULOOP;
+    if (msg == WM_ENTERMENULOOP) g_shellCalls++;
     double t0 = modal ? 0 : nowMs();
     int shellBefore = g_shellCalls;
     LRESULT r = wndProcImpl(hwnd, msg, wp, lp);
-    if (g_shellCalls != shellBefore) modal = true; // menu o dialogo della shell: tempo dell'utente
+    if (g_shellCalls != shellBefore) modal = true; // trascinamento o menu di Windows: tempo dell'utente
     if (!modal) {
         double d = nowMs() - t0;
         if (d > A.slowMsgMs) { A.slowMsgMs = d; A.slowMsg = msg; }
@@ -343,6 +378,12 @@ static LRESULT CALLBACK wndProcImpl(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         if (wp == HTCAPTION) { chromeSysMenu(hwnd, GET_X_LPARAM(lp), GET_Y_LPARAM(lp)); return 0; }
         break;
     case WM_SETCURSOR: // manina sulla versione e sulle destinazioni, ↔ sui bordi (la finestra figlia è trasparente al mouse)
+        if (LOWORD(lp) == HTCLIENT) { // sopra una casella di testo il cursore di Windows per scrivere: si clicca
+            POINT c;
+            GetCursorPos(&c);
+            ScreenToClient(hwnd, &c);
+            if (fieldAt(c.x, c.y)) { SetCursor(LoadCursorW(nullptr, IDC_IBEAM)); return TRUE; }
+        }
         if (LOWORD(lp) == HTCLIENT && OP.open && OP.hover == OPT_VERSION) { // la versione porta alla sua Release
             SetCursor(LoadCursorW(nullptr, IDC_HAND));
             return TRUE;
@@ -375,6 +416,7 @@ static LRESULT CALLBACK wndProcImpl(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         break;
     case WM_CAPTURECHANGED: // un'altra finestra ha preso il mouse (Alt+Tab): rettangolo, bordo e barra di scorrimento si fermano dove sono
         if ((HWND)lp != hwnd) {
+            g_fieldDrag = nullptr; // la selezione nella casella resta com'è
             mqEnd(); colDragEnd(true); favMouseUp(false, false); zipDragCancel();
             A.draggingThumb = false; // senza, lo scorrimento seguirebbe il mouse senza tasto premuto
             if (ListPane* p = pvPane()) p->draggingThumb = false;
@@ -452,6 +494,9 @@ static LRESULT CALLBACK wndProcImpl(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         return 0;
     case WM_APP_LINKS:
         onLinks();
+        return 0;
+    case WM_APP_NEWWIN:
+        onNewWindowFail((DWORD)wp, (NewWin*)lp);
         return 0;
     case WM_APP_DEFAULT:
         onDefaultDone(wp != 0, lp != 0);
@@ -561,9 +606,9 @@ static LRESULT CALLBACK wndProcImpl(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         if (wp == 1) { A.error.clear(); KillTimer(hwnd, 1); }
         if (wp == 2) KillTimer(hwnd, 2);
         if (wp == 9) KillTimer(hwnd, 9); // "Vai a": cartella lenta da leggere, si mostra "caricamento…"
-        if (wp == 21) KillTimer(hwnd, 21); // preferito-file che non si è ancora aperto: l'anello (favOpening)
+        if (wp == 21) { KillTimer(hwnd, 21); favSpinTimer(); } // preferito-file che non si è ancora aperto: l'anello (favOpening), e il prossimo
         if (wp == 22) { KillTimer(hwnd, 22); profilesRetry(); return 0; } // profili.txt non ancora scritto
-        if (wp == 3) { KillTimer(hwnd, 3); A.changePending = false; requestRefresh(); }
+        if (wp == 3) { watchTimerStop(); requestRefresh(); }
         if (wp == 4) { KillTimer(hwnd, 4); onGpuReady(); }
         if (wp == 13) { KillTimer(hwnd, 13); gpuRecoverStart(); return 0; } // GPU persa: nuovo tentativo
         if (wp == 18) { KillTimer(hwnd, 18); g_sizeRefilter = false; if (viewUsesDirTotals()) refilterQuiet(); return 0; } // totali di cartelle arrivati, col filtro o i gruppi per Dimensione
@@ -673,6 +718,11 @@ static LRESULT CALLBACK wndProcImpl(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     case WM_MOUSEMOVE: {
         int x = GET_X_LPARAM(lp), y = GET_Y_LPARAM(lp);
         titleHoldCheck(); // uscito dalla barra del titolo: le schede tornano alla loro larghezza
+        if (g_fieldDrag) { // selezione col mouse in una casella: finché si vede e il tasto è premuto
+            if ((wp & MK_LBUTTON) && g_fieldDrag->frame == g_frame) { g_fieldDrag->dragTo(x); A.dirty = true; return 0; }
+            g_fieldDrag = nullptr;
+            ReleaseCapture();
+        }
         if (A.menu.open) {
             if (A.menu.kind == MENU_PROFILE) { profMenuMove(x, y); return 0; } // voce e glifo, casella del nome
             int h = menuHit(x, y);
@@ -743,8 +793,9 @@ static LRESULT CALLBACK wndProcImpl(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         MQ.lost = false; // una pressione nuova: il rettangolo chiuso prima non tiene più fermo il mouse
         int x = GET_X_LPARAM(lp), y = GET_Y_LPARAM(lp);
         tabBarPress(y);
+        if (fieldMouseDown(x, y, (wp & MK_SHIFT) != 0, false)) { SetFocus(hwnd); return 0; } // anche nella tendina dei profili
         if (A.menu.open) { // clic fuori: chiude e basta, come i menu di Windows
-            if (menuInside(x, y)) { A.menu.pressed = true; return 0; }
+            if (menuInside(x, y)) { A.menu.pressed = true; A.menu.pressedDbl = false; return 0; }
             // eccezione: da un menu del percorso si passa direttamente a quello di un altro "›"
             int id = A.menu.kind == MENU_CRUMB ? crumbHit(x, y) : -1;
             bool other = (id == CRUMB_ELL || (id >= 0 && (id & 1))) && !(id & 1 && id / 2 == CB.menuFor);
@@ -855,7 +906,7 @@ static LRESULT CALLBACK wndProcImpl(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         // Destinazione di un collegamento: il clic seleziona la riga come sempre e, se al rilascio non
         // è partito il rettangolo, apre la cartella della destinazione (WM_LBUTTONUP)
         A.linkPress = shift || ctrl ? -1 : linkHit(x, y);
-        A.linkPressFor = A.cur;
+        A.linkPressFor = A.cur ? A.cur->id : 0;
         // Intestazione di un gruppo: chiude o apre al rilascio, se non è partito il rettangolo
         // (che da lì parte come dallo spazio vuoto)
         int gp = r < 0 ? groupHeadAt(x, y) : -1;
@@ -874,6 +925,7 @@ static LRESULT CALLBACK wndProcImpl(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         if (A.menu.open) { menuClose(); g_menuClickAt = nowMs(); return 0; }
         if (gotoMouseDown(x, y, true, false)) return 0;
         if (OP.open) return 0;
+        if (fieldAt(x, y)) return 0; // la casella della rinomina copre la voce: niente scheda su un nome che sta cambiando
         bool closeHit, plusHit;
         int t = tabHit(x, y, &closeHit, &plusHit);
         if (t >= 0) { tabClickClose(t); return 0; }
@@ -928,6 +980,7 @@ static LRESULT CALLBACK wndProcImpl(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         break;
     case WM_LBUTTONUP:
         MQ.lost = false; // rilasciato: hover e tooltip tornano
+        if (g_fieldDrag) { g_fieldDrag = nullptr; ReleaseCapture(); return 0; } // la pressione era nella casella
         if (A.menu.open) {
             if (A.menu.pressed) {
                 g_menuClickAt = nowMs();
@@ -951,7 +1004,7 @@ static LRESULT CALLBACK wndProcImpl(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             // Clic sulla destinazione di un collegamento: premuto e rilasciato lì, senza rettangolo
             int pressed = A.linkPress;
             A.linkPress = -1;
-            bool linkClick = pressed >= 0 && MQ.armed && A.cur == A.linkPressFor &&
+            bool linkClick = pressed >= 0 && MQ.armed && A.cur && A.cur->id == A.linkPressFor &&
                              linkHit(GET_X_LPARAM(lp), GET_Y_LPARAM(lp)) == pressed;
             // Clic sull'intestazione di un gruppo: premuto e rilasciato lì, senza rettangolo
             int head = A.groupPressed && MQ.armed && !MQ.preview ? groupHeadAt(GET_X_LPARAM(lp), GET_Y_LPARAM(lp)) : -1;
@@ -968,10 +1021,13 @@ static LRESULT CALLBACK wndProcImpl(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     case WM_LBUTTONDBLCLK: {
         int y = GET_Y_LPARAM(lp), x = GET_X_LPARAM(lp);
         tabBarPress(y);
+        // Doppio clic nella casella: la parola. Non se il primo clic era su una voce di menu che l'ha
+        // fatta comparire lì sotto ("Rinomina" sopra il nome, in Icone): il secondo non va a lei
+        if (nowMs() - g_menuClickAt >= GetDoubleClickTime() && fieldMouseDown(x, y, false, true)) return 0;
         if (gotoDblClk(x, y, (wp & MK_CONTROL) != 0)) return 0;
         // Un menu rimasto aperto dopo il primo clic (voci a spunta): il secondo conta come un clic, al
         // rilascio. Senza, finirebbe alla voce della lista che il menu copre
-        if (A.menu.open && menuInside(x, y)) { A.menu.pressed = true; return 0; }
+        if (A.menu.open && menuInside(x, y)) { A.menu.pressed = A.menu.pressedDbl = true; return 0; }
         // Il primo clic era su una voce di menu: il secondo non va a ciò che c'è sotto, anche se la voce
         // ha aperto un altro menu più corto al suo posto ("Raggruppa per…") e il clic cade fuori
         if (nowMs() - g_menuClickAt < GetDoubleClickTime()) return 0;

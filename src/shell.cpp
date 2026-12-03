@@ -5,7 +5,7 @@
 // Il menu è quello vero di Explorer (IContextMenu), con tutte le estensioni installate.
 // COM/OLE si inizializza solo al primo uso: l'avvio non ne paga il costo.
 
-static int g_shellCalls = 0;          // cicli modali della shell: il registro dei rallentamenti li ignora
+static int g_shellCalls = 0;          // cicli modali sul thread UI (trascinamento, menu di Windows): il registro dei rallentamenti li ignora
 static bool g_clipboardOwner = false;  // abbiamo messo file negli appunti (copia/taglia)
 
 static bool oleReady() {
@@ -642,6 +642,9 @@ static void smartPasteText(const std::wstring& t) {
 static void notice(const std::wstring& text, bool info) {
     A.error = text;
     A.errorIsInfo = info;
+    // Arrivato durante un caricamento: dice qualcosa di nuovo (l'esito di un lavoro partito prima),
+    // non della cartella che si lascia, e resta quando quel caricamento finisce (onListing)
+    A.noticeGen = A.loading ? A.gen : 0;
     SetTimer(A.hwnd, 1, info ? ui::NOTICE_INFO : ui::NOTICE_ERROR, nullptr);
     A.dirty = true;
 }

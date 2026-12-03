@@ -435,10 +435,7 @@ struct FileJob {
     double ms = 0;
 };
 
-// Nome della copia di src nella sua stessa cartella, dove la shell rifiuterebbe ("origine e
-// destinazione coincidono"): il primo libero tra "nome (2)", "nome (3)"…, prima dell'estensione
-// per un file. Un " (N)" già in fondo al nome si continua, come fa Windows: "relazione (2).docx"
-// diventa "relazione (3).docx" (scelta di Zyruel, "come Windows"). Sul thread.
+// I nomi liberi per le copie nella stessa cartella (copyFreeName, sotto).
 // Da ui::COPY_NAMES_DIR_READ copie in su i nomi della cartella si leggono una volta sola per lavoro
 // (DirNames): chiederli al disco uno per uno sono due richieste per copia prima della finestra di
 // avanzamento, e in rete ognuna è un giro SMB (5.000 file via VPN: minuti senza niente a schermo).
@@ -460,6 +457,10 @@ static void dirNamesRead(const std::wstring& dir, DirNames& d) {
     d.ok = GetLastError() == ERROR_NO_MORE_FILES; // interrotta (rete caduta): incompleta, si chiede nome per nome
     FindClose(h);
 }
+// Nome della copia di src nella sua stessa cartella, dove la shell rifiuterebbe ("origine e
+// destinazione coincidono"): il primo libero tra "nome (2)", "nome (3)"…, prima dell'estensione
+// per un file. Un " (N)" già in fondo al nome si continua, come fa Windows: "relazione (2).docx"
+// diventa "relazione (3).docx" (scelta di Zyruel, "come Windows"). Sul thread.
 // names.used comprende i nomi che in questo lavoro arrivano nella cartella e sul disco non ci sono
 // ancora; il nome scelto ci si aggiunge
 static std::wstring copyFreeName(const std::wstring& src, DirNames& names) {
@@ -773,7 +774,8 @@ static bool fileJobStart(FileJob* j) {
 
 // --- comandi (thread dell'interfaccia) -----------------------------------------------------
 // Dove guarda l'utente nella cartella dir, nella lista o nell'anteprima che la mostra: scheda, voce
-// del cursore, quante voci selezionate. Se è uguale alla partenza e all'esito di una copia, lì
+// del cursore, quali voci selezionate (quante, e un'impronta dei nomi: una selezione cambiata e
+// riportata allo stesso numero non passa per uguale). Se è uguale alla partenza e all'esito di una copia, lì
 // l'utente non ha fatto niente e il cursore può andare sulla copia. Vuoto se dir non si vede.
 // Con la tastiera nell'anteprima (Ctrl+V lì) A è già l'anteprima (PaneScope). Il segno dice anche
 // quale lista: la principale e l'anteprima possono mostrare la stessa cartella una dopo l'altra, e
@@ -785,8 +787,13 @@ static std::wstring selMark(const std::wstring& dir) {
     if (!pane && (!A.cur || A.loading)) return L"";
     PaneScope ps(pp);
     if (!A.cur || !samePath(dir, A.cur->path)) return L"";
+    // L'impronta somma quella di ogni nome: non dipende dall'ordine, che una ricarica può cambiare
+    int n = 0;
+    size_t h = 0;
+    for (uint32_t ei : A.view)
+        if (A.selFlags[ei]) { n++; h += std::hash<std::wstring_view>{}(std::wstring_view(A.cur->lowerName(A.cur->e[ei]))); }
     std::wstring m = std::wstring(pane ? L"v|" : L"l|") + std::to_wstring(A.tabs[(size_t)A.tab].id) + L"|" +
-                     std::to_wstring(selCount(nullptr)) + L"|";
+                     std::to_wstring(n) + L"." + std::to_wstring(h) + L"|";
     if (A.sel >= 0 && A.sel < (int)A.view.size()) m += A.cur->lowerName(A.cur->e[A.view[A.sel]]);
     return m;
 }
@@ -960,6 +967,45 @@ static void closeIfIdle() {
     if (A.closePending && !UH.running && !UH.busy && !shellMenuBusy()) DestroyWindow(A.hwnd);
 }
 
+// Un'operazione finita (Nuova cartella, rinomina, Annulla, copia "nome (2)") ha appena chiesto la sua
+// voce attesa alla lista. Se la lettura che la lista ha già la contiene (la rilettura dell'osservatore
+// è arrivata prima dell'esito) vale subito; se no la porta quella rilettura, già partita o in arrivo:
+// chiederne un'altra da qui leggeva la cartella due volte. true: serve una rilettura chiesta da qui,
+// dove l'osservatore non c'è o non basta (rete, osservatore perso), anche con la voce già applicata:
+// il nome si confronta in minuscolo, e una rinomina che cambia solo le maiuscole la trova col nome di
+// prima. In locale si conta sulla notifica dell'osservatore, come Incolla: su un'unità che non
+// avvisa la voce arriva con F5
+static bool listSelectNow() {
+    // Si sta aprendo una cartella: A.cur è la lettura che sta per andarsene. La voce resta in attesa
+    // (una rilettura qui non partirebbe); se arriva la stessa cartella la applica onListing (keepAfter),
+    // se non si apre la porta la rilettura di quella in cui si resta (refreshAgain, anche in rete o
+    // senza osservatore, dove la notifica non arriva). Anche changeLast, come una notifica: se arriva
+    // la stessa cartella onListing la rilegge (late), perché la lettura può essere partita prima
+    // dell'operazione, e una rinomina che cambia solo le maiuscole la voce attesa la trova lo stesso,
+    // col nome di prima
+    if (A.loading) { A.refreshAgain = true; A.changeLast = nowMs(); return false; }
+    if (selectAfterApply(A.selectAfterRefresh, A.renameAfterRefresh, A.selectAfterNote, A.selectAfterQuiet))
+        A.dirty = true;
+    return !A.watching || slowPath(A.cur->path);
+}
+// L'anteprima mostra la cartella path e continua a mostrarla: l'esito di un lavoro lì si vede, e
+// "N elementi copiati in …" non serve (DESIGN §7, "Avvisi")
+static bool pvShowsStill(const std::wstring& path) { return previewPaneFor(path) && !pvLeaving(); }
+
+// Lo stesso per l'anteprima pp (PV.selectAfter)
+static bool pvSelectNow(ListPane* pp) {
+    // La lista dell'anteprima sta per sparire: cursore o rinomina ci comparirebbero per un istante
+    // (previewRefresh qui non rileggerebbe; pvPaneSet dimentica la voce)
+    if (pvLeaving()) return false;
+    bool found;
+    {
+        PaneScope ps(pp);
+        found = selectAfterApply(PV.selectAfter, PV.renameAfter, PV.selectNote, PV.selectQuiet);
+    }
+    if (found) A.dirty = true;
+    return !previewWatching() || !samePath(g_pvWatchPath, pp->cur->path);
+}
+
 // Fine di un lavoro (WM_APP_FILEOP)
 static void onFileJob(FileJob* j) {
     A.changeAt = nowMs();
@@ -978,8 +1024,8 @@ static void onFileJob(FileJob* j) {
     ListPane* pp = previewPaneFor(j->dest);
     if (!pp && !j->src.empty()) pp = previewPaneFor(parentPath(j->src[0]));
     // Annulla e ripeti non hanno src né dest: valgono le cartelle dei loro elementi, e il cursore va
-    // sull'elemento tornato, come nella lista (qui anche in locale: la rilettura dell'osservatore
-    // può essere partita prima che l'elemento tornasse)
+    // sull'elemento tornato, come nella lista: subito se la rilettura dell'osservatore l'ha già
+    // portato, se no con la prossima (il ritorno dell'elemento è un cambiamento che l'osservatore vede)
     bool pvSelect = false;
     if (j->kind == J_INVERT && pvPane()) {
         for (const UndoItem& it : j->op.items) {
@@ -1004,8 +1050,8 @@ static void onFileJob(FileJob* j) {
     // perché intanto, nella stessa lista, si è cambiata selezione (un filtro scritto durante la
     // copia, un gruppo chiuso): così si sa sempre dov'è. Una Nuova cartella che aspetta
     // ancora la sua rilettura per la rinomina resta sua: la copia non le prende cursore e rinomina.
-    // Si rilegge anche in locale, come per Annulla: la rilettura dell'osservatore può essere arrivata
-    // prima di selectAfter, e da sola non sposterebbe il cursore
+    // In locale, come per Annulla, la rilettura dell'osservatore può essere arrivata prima di
+    // selectAfter: allora la voce vale subito (listSelectNow, pvSelectNow), senza rileggere
     if (j->named) { A.copyNamesMs = j->namesMs; A.copyNamesN = j->named; } // anche se annullata: il tempo è speso
     if (!j->copyHere.empty()) {
         std::wstring dir = parentPath(j->copyHere);
@@ -1026,11 +1072,11 @@ static void onFileJob(FileJob* j) {
                 A.selectAfterRefresh = leaf;
                 A.selectAfterNote = note;
                 A.selectAfterQuiet = !same;
-                requestRefresh();
+                if (listSelectNow()) requestRefresh();
             }
         }
     }
-    if (pp && (pvSelect || slowPath(pp->cur->path))) previewRefresh();
+    if (pp && ((pvSelect && pvSelectNow(pp)) || slowPath(pp->cur->path))) previewRefresh();
     if (j->kind == J_INVERT) {
         UH.busy = false;
         A.undoMs = j->ms;
@@ -1046,7 +1092,7 @@ static void onFileJob(FileJob* j) {
             A.selectAfterRefresh = leafOf(it.b);
             A.selectAfterNote.clear();
             A.renameAfterRefresh = false; // la rinomina di una Nuova cartella in attesa non va all'elemento tornato
-            requestRefresh();
+            if (listSelectNow()) requestRefresh();
             break;
         }
         // Un annullamento va tra i Ripeti solo se nel frattempo non è stata fatta un'operazione
@@ -1068,7 +1114,10 @@ static void onFileJob(FileJob* j) {
         if (j->kind != J_RECYCLE) {
             DWORD fx = (j->kind == J_MOVE || (j->kind == J_PASTE && j->move)) ? DROPEFFECT_MOVE : DROPEFFECT_COPY;
             bool ok = j->done > 0 || (SUCCEEDED(j->hr) && j->asked > 0);
-            bool notify = j->notify || (A.cur && !samePath(j->dest, A.cur->path)); // nel frattempo si è cambiata cartella
+            // La destinazione non si vede (un rilascio altrove, o nel frattempo si è cambiata cartella).
+            // Non se la mostra l'anteprima (un incolla o un rilascio lì): l'esito si vede, e l'avviso
+            // della copia nascosta dal filtro (pvSelectNow, qui sopra) resta
+            bool notify = (j->notify || (A.cur && !samePath(j->dest, A.cur->path))) && !pvShowsStill(j->dest);
             if (j->shell) transferNotice(fx, j->shellOk, hrCancelled(j->hr), notify, -1, 0, j->destName);
             else if (j->asked > 0) transferNotice(fx, ok, j->aborted, notify, j->done, (size_t)j->asked, j->destName);
         } else if (std::wstring np = netPlacesDir(); j->done > 0 && j->src.size() == 1 && !np.empty() && insidePath(j->src[0], np)) {
@@ -1128,19 +1177,22 @@ static void onFsDone(DWORD err, FsJob* j) {
         }
         op.items.push_back(std::move(it));
         undoPush(std::move(op));
-        // Nella cartella dell'anteprima (rinomina o nuova cartella fatte lì): si rilegge quella
+        // Il cursore va sulla voce nuova, nella lista o nell'anteprima in cui è successo: subito se
+        // l'osservatore l'ha già portata, se no con la sua rilettura (listSelectNow, pvSelectNow)
         std::wstring dir = parentPath(j->op == FS_RENAME ? j->b : j->a);
-        if (previewPaneFor(dir)) {
+        if (ListPane* pp = previewPaneFor(dir)) {
             PV.selectAfter = j->name;
             PV.renameAfter = j->op == FS_MKDIR;
             PV.selectNote.clear();
-            previewRefresh();
+            if (pvSelectNow(pp)) previewRefresh();
         } else if (A.cur && samePath(dir, A.cur->path)) {
-            A.selectAfterRefresh = j->name; // il watcher ricarica: il cursore va sulla voce nuova
+            A.selectAfterRefresh = j->name;
             A.renameAfterRefresh = j->op == FS_MKDIR;
             A.selectAfterNote.clear();
-            A.changeAt = nowMs();
-            requestRefresh();
+            if (listSelectNow()) {
+                A.changeAt = nowMs();
+                requestRefresh();
+            }
         }
     }
     delete j;

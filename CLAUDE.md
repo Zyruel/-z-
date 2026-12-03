@@ -13,7 +13,9 @@ transizione è in `cleanupLegacyZx` e `migrateLegacyData`).
 
 **Documenti:** l'indice è `docs/README.md` (a cosa serve ogni file, quando si legge, come si
 aggiorna). La base (CLAUDE.md utente e plugin `zw`) porta la lingua con Zyruel, le domande, i
-commit solo quando li chiede, la chiusura e la guardia (`docs/decisioni.md`, D-001).
+commit solo quando li chiede, la chiusura e la guardia. Le decisioni sul modo di lavorare sono
+in un repository privato di Zyruel, clonato in `locale/` (fuori da questo repository: l'indice
+dice dove).
 
 ## Principi (da prendere sul serio, sempre)
 
@@ -51,7 +53,7 @@ commit solo quando li chiede, la chiusura e la guardia (`docs/decisioni.md`, D-0
   valuta come si è lavorato nel ciclo: processo, decisioni, skill, script, permessi. Prende i dati
   dalle trascrizioni delle sessioni e da git e scrive un resoconto privato in `locale/reviews/`,
   con la configurazione di [z]f in `.claude/review.json`; si applicano solo le proposte che Zyruel
-  sceglie. Ha preso il posto di `/bilancio` (D-004); i bilanci fino alla 1.0.0-beta.7 restano in
+  sceglie. Ha preso il posto di `/bilancio`; i bilanci fino alla 1.0.0-beta.7 restano in
   `build\bilanci\`.
 - **Repository pubblico:** nei file e nei messaggi di commit niente dati personali (l'autore è
   Zyruel, mai il nome di battesimo; niente riferimenti ad amici o altre persone; niente percorsi con
@@ -78,7 +80,8 @@ Come si compila e si prova, passo per passo: `/prova` (skill in `.claude/skills/
 - **Rispetto per Zyruel:** se sta usando il PC (con un'app a schermo intero, per esempio), non si
   tocca schermo né tastiera; non si interferisce con le sue finestre di [z]f (le prove in z-f-dev,
   in una finestra separata con `prove\dev.bat`; le finestre di prova si chiudono per PID, mai per
-  nome); le prove col mouse nella lista in una cartella di prova con file finti.
+  nome); le prove col mouse nella lista in una cartella di prova con file finti
+  (`prove/cartella.sh`).
 - **Non scrivere nel registro** al posto di Zyruel: l'interruttore "[z]f al posto di Explorer"
   lo usa lui. Questa regola e la chiusura per nome le ferma `.claude/hooks/regole.sh`.
 - **Dopo ogni prova:** controllare `build\z-f-log.txt` (le voci normali dell'avvio sono in `/prova`).
@@ -182,7 +185,7 @@ Come si compila e si prova, passo per passo: `/prova` (skill in `.claude/skills/
 
 ## Il lavoro
 
-Il lavoro pronto è in `docs/prompt/`, un prompt per sessione (`/zw:next`, D-003); il
+Il lavoro pronto è in `docs/prompt/`, un prompt per sessione (`/zw:next`); il
 prossimo passo si sceglie con Zyruel da `docs/idee.md`. Prove a mano, piccole correzioni e idee
 si scrivono nei loro elenchi appena vengono fuori, non a memoria (`docs/README.md`). Il monitor
 di Zyruel è a 175%.
@@ -194,7 +197,7 @@ riguarda.
 senza avvisi si propone una sessione nuova (contesto "fresh", nella stessa cartella, senza
 worktree) con il percorso del piano, le fasi fatte e i file toccati: il lavoro non committato resta
 nella cartella. Le prove a schermo di una funzione finita si possono passare allo stesso modo, con
-la sua sezione di `prove\da-verificare.md` come brief. Nella 1.0.0-beta.7 una funzione in 4 fasi
+`/prove-schermo` e la sua sezione di `prove\da-verificare.md` come argomento. Nella 1.0.0-beta.7 una funzione in 4 fasi
 fatta tutta in una sessione ha portato il contesto da 80k a 711k token: metà del costo del ciclo.
 Una domanda di Zyruel sul modo di lavorare (sessioni, fasi, ordine) ha sempre una risposta scritta
 prima di ripresentare il piano.
@@ -202,7 +205,7 @@ prima di ripresentare il piano.
 Dopo:
 - misurare e controllare il log (`/prova`);
 - aggiornare `docs/ARCHITETTURA.md` (funzione, misure, tabella dei moduli), `NOVITA.md` (sezione della
-  versione in corso) e `docs/DESIGN.md`; il README solo se cambia qualcosa per chi usa [z]f (elenco
+  versione in corso, nella sua parte: Novità, Ottimizzazioni o Correzioni) e `docs/DESIGN.md`; il README solo se cambia qualcosa per chi usa [z]f (elenco
   "Cosa sa fare", scorciatoie), restando breve;
 - zero avvisi con MSVC;
 - `/controllo` (skill in `.claude/skills/controllo`) sui file cambiati: le regole di questo file e

@@ -636,10 +636,18 @@ static void clipSetText(ClipSet* c) {
     if (!PostMessageW(c->hwnd, WM_APP_CLIPSET, 0, (LPARAM)c)) delete c;
 }
 
+// Frame disegnato per ultimo (lo conta render): una casella che non c'era nell'ultimo frame (pannello
+// chiuso, rinomina finita o uscita dalla vista) non si clicca più dove l'aveva lasciata drawField
+static uint64_t g_frame = 0;
+
 struct TextField {
     std::wstring text;
     int caret = 0, anchor = 0; // la selezione va da anchor a caret
     float scroll = 0;          // scorrimento orizzontale (pixel)
+    // Dove l'ha messa l'ultimo drawField, per il mouse: la casella, l'inizio del testo (scorrimento
+    // compreso) e il frame
+    float bx = 0, by = 0, bw = 0, bh = 0, ox = 0;
+    uint64_t frame = 0;
 
     int selA() const { return std::min(anchor, caret); }
     int selB() const { return std::max(anchor, caret); }
@@ -673,6 +681,39 @@ struct TextField {
         caret = std::max(0, std::min((int)text.size(), i));
         if (!shift) anchor = caret;
     }
+    // --- mouse (input.cpp, fieldMouseDown) ---
+    bool at(int x, int y) const { return frame == g_frame && x >= bx && x < bx + bw && y >= by && y < by + bh; }
+    // Il punto tra due lettere più vicino a x: la prima posizione larga almeno x (le larghezze
+    // crescono), o quella prima se x è più vicino a lei
+    int indexAt(int x) const {
+        float t = (float)x - ox;
+        int lo = 0, hi = (int)text.size();
+        while (lo < hi) {
+            int m = (lo + hi) / 2;
+            if ((float)textWidth(text.c_str(), m) < t) lo = m + 1;
+            else hi = m;
+        }
+        if (lo > 0 && t - (float)textWidth(text.c_str(), lo - 1) < (float)textWidth(text.c_str(), lo) - t) lo--;
+        // Mai tra le due metà di un carattere fuori dal piano base (un'emoji): una lettera scritta lì
+        // spezzerebbe il nome. Si va prima del carattere
+        if (lo > 0 && lo < (int)text.size() && text[lo] >= 0xDC00 && text[lo] <= 0xDFFF &&
+            text[lo - 1] >= 0xD800 && text[lo - 1] <= 0xDBFF)
+            lo--;
+        return lo;
+    }
+    // Clic: il cursore lì (shift: la selezione si allunga fin lì); doppio clic: la parola, come in
+    // Windows (tra due separatori, quelli di Ctrl+frecce)
+    void press(int x, bool shift, bool word) {
+        int i = indexAt(x), n = (int)text.size();
+        if (!word) { moveTo(i, shift); return; }
+        int a = i, b = i;
+        while (a > 0 && !isSep(text[a - 1])) a--;
+        while (b < n && !isSep(text[b])) b++;
+        if (a == b && b < n) b++; // su un separatore: quello
+        anchor = a;
+        caret = b;
+    }
+    void dragTo(int x) { moveTo(indexAt(x), true); }
     // Ritorna true se il tasto è stato gestito
     bool key(HWND h, WPARAM vk, bool ctrl, bool shift) {
         switch (vk) {
@@ -739,6 +780,8 @@ static void drawField(TextField& f, float x, float y, float w, float h, float sc
     if (cx - f.scroll < 0) f.scroll = cx;
     f.scroll = std::max(0.0f, std::min(f.scroll, std::max(0.0f, total - inner + 2)));
     float ox = x + pad - f.scroll, l = x + pad, r = x + w - pad;
+    f.bx = x; f.by = y; f.bw = w; f.bh = h; f.ox = ox;
+    f.frame = g_frame;
     if (f.hasSel()) {
         float a = ox + textWidth(f.text.c_str(), f.selA()), b = ox + textWidth(f.text.c_str(), f.selB());
         a = std::max(a, l);
