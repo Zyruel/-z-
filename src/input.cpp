@@ -544,6 +544,10 @@ static LRESULT CALLBACK wndProcImpl(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         if (!wp) { // un'altra app davanti (Alt+Tab): il mouse non tornerà a dirlo
             titleHoldRelease();
             tipHide(); // resterebbe disegnato sopra la finestra dietro fino al ritorno
+            // Rinomina di una voce appena creata, rimasta aperta: altrove la voce può essere scritta
+            // (un file salvato dal Blocco note), e unita alla creazione non si annullerebbe più
+            A.renameMerge = false;
+            if (ListPane* p = pvPane()) p->renameMerge = false;
         }
         break;
     case WM_ENTERSIZEMOVE:

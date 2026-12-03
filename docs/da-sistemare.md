@@ -25,6 +25,18 @@ la voce passa in "Da correggere" con "deciso da Zyruel il …, motivo: …". Il 
 
 ## Da correggere
 
+- [ ] **Gli avvisi di creazione e rinomina non dicono su cosa o dove** (controllo del 3/12, minore;
+  `fileops.cpp`). "Impossibile creare il file: accesso negato (codice 5)" non dice quale file né
+  dove; lo stesso "Impossibile creare la cartella" e "Impossibile rinominare" (`onFsDone`):
+  aggiungere il nome (`j->name`). "Annullata la creazione di Nuovo file.txt" non dice in quale
+  cartella, e così per la nuova cartella (`invertNotice`, `UW_MKDIR`/`UW_MKFILE`: `where` c'è già).
+  DESIGN §9 e §7, "Avvisi": cosa e dove.
+
+- [ ] **Un menu con separatori non scorre** (controllo del 3/12, non prioritario; `menuPlace` in
+  `menu.cpp`, `if (!seps && …)`). Il menu di un file ha 14 voci e 5 separatori, circa 410 px a
+  100%: in una finestra bassa (circa 300 px) Proprietà e Altre opzioni… escono dal fondo e non si
+  raggiungono. Far scorrere anche i menu con i separatori, o contarli nel calcolo delle voci visibili.
+
 - [ ] **Due notifiche e una rilettura da sole aprendo la cartella di `prove\cartella.sh`** (visto
   il 2/12 notte provando l'osservatore, causa non cercata). Aperta la cartella di prova (con
   collegamento, zip, json, file nascosti) e senza toccare niente, F12 dice "2 notifiche · 1

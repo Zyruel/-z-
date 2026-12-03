@@ -1893,7 +1893,7 @@ struct Preview {
     bool paneShown = false;     // disegnata in questo frame (non "caricamento…"): il mouse la può usare
     bool keys = false;          // la tastiera è dell'anteprima (clic nel pannello, Tab)
     std::wstring selectAfter;   // dopo un'operazione nell'anteprima: la voce su cui mettere il cursore…
-    bool renameAfter = false;   // …e da rinominare (nuova cartella)
+    bool renameAfter = false;   // …e da rinominare (nuova cartella o nuovo file)
     std::wstring selectNote;    // …e l'avviso se c'è ma non si vede (copia "nome (2)", listReload)…
     bool selectQuiet = false;   // …e solo quello, senza cursore (selezione cambiata); conta solo con la nota
     int keepFirst = -1;         // vista cambiata: la prima voce visibile da tenere in vista

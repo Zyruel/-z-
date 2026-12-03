@@ -54,6 +54,7 @@ static Shortcut kFiles[] = {
     { { { L"Ctrl+V", M_PASTE } }, L"Incolla i file; un percorso ci va, un testo filtra" },
     { { K(M_COPYPATH, KC | KS, 'C') }, L"Copia il percorso" },
     { { K(M_NEWFOLDER, KC | KS, 'N') }, L"Crea una nuova cartella" },
+    { { K(M_NEWFILE, KC | KS, 'F') }, L"Crea un nuovo file" },
     { { K(M_RENAME, 0, VK_F2) }, L"Rinomina" },
     { { K(M_DELETE, 0, VK_DELETE), K(M_DELETE, KS, VK_DELETE) }, L"Sposta nel Cestino · elimina definitivamente" }, // Shift arriva a deleteSelected da CmdCtx::shift
     { { K(M_UNDO, KC, 'Z') }, L"Annulla l'ultima operazione sui file" },

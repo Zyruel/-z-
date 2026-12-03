@@ -96,7 +96,7 @@ condivise sono in `app.h`.
 | `icons.cpp` | icone della shell su un thread dedicato, atlante BGRA |
 | `render.cpp` | disegno di un frame, voci di una lista (`drawListItems`, anche per l'anteprima), pannelli sovrapposti (`drawPanel`) e pannello F12 |
 | `shell.cpp` | menu completo della shell e comandi della shell (su un thread loro), appunti, rinomina nella riga |
-| `fileops.cpp` | operazioni sui file su un thread (`IFileOperation` con l'esito di ogni elemento, rinomina, nuova cartella), cronologia per annullare e ripetere |
+| `fileops.cpp` | operazioni sui file su un thread (`IFileOperation` con l'esito di ogni elemento, rinomina, nuova cartella, nuovo file), cronologia per annullare e ripetere |
 | `tabs.cpp` | schede: scambio dello stato, barra delle schede, riapertura all'avvio |
 | `sidebar.cpp` | barra laterale: preferiti (file in `%APPDATA%\z-f`), unità e percorsi di rete, letti su thread separati |
 | `integration.cpp` | [z]f al posto di Explorer: chiavi in HKCU, salvataggio e ripristino dei valori precedenti |
@@ -1637,9 +1637,12 @@ per blocco.
 `DESIGN.md`, "Menu contestuale").
 
 - **Menu nostro** (`menu.cpp`), disegnato come il resto dell'interfaccia, con le voci essenziali:
-  - sui file: Apri, Apri con, Taglia, Copia, Copia percorso, Rinomina, Sposta nel Cestino, Proprietà;
-  - sullo sfondo: Incolla, Annulla (e Ripeti, quando c'è), Nuova cartella (che parte già in
-    rinomina), Aggiorna, Copia percorso, Apri terminale qui, Proprietà; in "Questo PC" le voci di
+  - sui file: Apri, Apri con, Taglia, Copia, Copia percorso, Nuova cartella, Nuovo file, Rinomina,
+    Sposta nel Cestino, Proprietà;
+  - sullo sfondo: Incolla, Annulla (e Ripeti, quando c'è), Nuova cartella e Nuovo file (che
+    partono già in rinomina: `newItem` in `shell.cpp`, `fsStart` con `FS_MKDIR`/`FS_MKFILE`; il
+    file si crea con `CREATE_NEW` e la sua dimensione e data vanno nella cronologia, così
+    l'annullamento non tocca un file scritto dopo), Aggiorna, Copia percorso, Apri terminale qui, Proprietà; in "Questo PC" le voci di
     rete di DESIGN;
   - sulle schede: Nuova scheda, Nuova finestra, Chiudi scheda, Chiudi le altre schede.
 
@@ -1729,14 +1732,21 @@ per blocco.
   (stesse finestre di avanzamento, conflitti e permessi), su un thread. Un
   `IFileOperationProgressSink` dà l'esito di ogni elemento: il nome finale dopo "Mantieni
   entrambi", gli elementi saltati e, per l'eliminazione, l'elemento esatto nel Cestino (`$R…`).
-  Rinomina e nuova cartella passano da `fsStart`.
+  Rinomina, nuova cartella e nuovo file passano da `fsStart`. Il nome libero ("Nuovo file
+  (2).txt") lo sceglie il thread UI sulla lettura che ha; se intanto è stato preso (due comandi
+  prima della rilettura) il thread prova il numero dopo e rimanda il nome scelto.
 - **Annulla e ripeti:** ogni operazione si registra con `undoPush`. Si annullano spostamenti
-  (trascinamento, Taglia/Incolla), copie (le copie vanno nel Cestino), rinomine, cartelle nuove
-  (vuote si rimuovono, altrimenti Cestino; creazione e rinomina subito dopo sono una voce sola),
-  eliminazioni nel Cestino (si rimette l'elemento esatto togliendo anche il suo `$I…`) e
+  (trascinamento, Taglia/Incolla), copie (le copie vanno nel Cestino), rinomine, cartelle e file
+  nuovi, eliminazioni nel Cestino (si rimette l'elemento esatto togliendo anche il suo `$I…`) e
   collegamenti creati. Elimina e Incolla del menu completo della shell passano da [z]f come i
   tasti, quindi si annullano. Restano fuori Shift+Canc, le altre voci del menu della shell e gli
   elementi senza percorso (zip, telefoni, allegati), trascinati o incollati.
+- **Cartelle e file nuovi** (`IF_EMPTYOK`): ancora vuoti, e il file non toccato, si tolgono
+  direttamente, senza Cestino (in rete non c'è, e la shell chiederebbe l'eliminazione
+  definitiva); Ripeti li ricrea vuoti. Una cartella riempita va nel Cestino, un file scritto dopo
+  non si tocca. La creazione e la rinomina partita da sola subito dopo sono una voce sola
+  (`renameMerge`), non una rinomina chiesta più tardi né confermata dopo essere passati a
+  un'altra app con la casella aperta.
 - **Prima di toccare un elemento** il thread controlla il disco: se l'elemento non c'è più, se il
   suo posto è occupato, se la cartella è sparita, se una copia è stata modificata dopo o aveva
   sostituito un file, lo salta e lo dice; non sostituisce mai niente. Se il motivo può passare

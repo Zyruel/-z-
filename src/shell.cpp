@@ -649,7 +649,7 @@ static void notice(const std::wstring& text, bool info) {
     A.dirty = true;
 }
 
-static void beginRename() {
+static void beginRename(bool afterNew) {
     if (!A.cur || A.cur->isDrives || A.sel < 0 || A.sel >= (int)A.view.size() || zipReadOnly()) return;
     uint32_t ei = A.view[A.sel];
     const Entry& e = A.cur->e[ei];
@@ -661,6 +661,9 @@ static void beginRename() {
     }
     A.renameField.set(n, 0, stop);
     A.renaming = true;
+    // Non se intanto si è passati a un'altra app (la voce arriva solo con la rilettura): lì la voce
+    // può essere stata scritta, come con la casella aperta (WM_ACTIVATEAPP)
+    A.renameMerge = afterNew && GetForegroundWindow() == A.hwnd;
     previewKeysFor(g_inPane > 0); // i tasti vanno alla lista che rinomina (anche una rinomina partita da sola, dopo Nuova cartella)
     A.renameEntry = (int)ei;
     selOnly(A.sel);
@@ -682,7 +685,7 @@ static void endRename(bool commit) {
         A.renaming = true; // si resta nella casella per correggere
         return;
     }
-    fsStart(FS_RENAME, joinPath(A.cur->path, oldName.c_str()), joinPath(A.cur->path, nn.c_str()), nn);
+    fsStart(FS_RENAME, joinPath(A.cur->path, oldName.c_str()), joinPath(A.cur->path, nn.c_str()), nn, A.renameMerge);
 }
 
 // Apre con la shell, dal thread che la chiama (mai il thread UI): un file con la sua app, un indirizzo.
@@ -741,15 +744,18 @@ static void showProperties(bool folder) {
     else shellVerb("properties");
 }
 
-static void newFolder() {
+// Nuova cartella o nuovo file (vuoto, .txt) nella cartella mostrata, con un nome libero, poi la
+// rinomina. Il file ha l'estensione perché Windows sappia con cosa aprirlo; la rinomina seleziona
+// solo "Nuovo file", come per ogni file
+static void newItem(bool file) {
     if (!A.cur || A.cur->isDrives || zipReadOnly()) return;
-    std::wstring base = L"Nuova cartella", name = base;
+    std::wstring base = file ? L"Nuovo file" : L"Nuova cartella", ext = file ? L".txt" : L"", name = base + ext;
     auto exists = [&](const std::wstring& n) {
         for (const Entry& e : A.cur->e) if (!_wcsicmp(A.cur->name(e), n.c_str())) return true;
         return false;
     };
-    for (int k = 2; exists(name); k++) name = base + L" (" + std::to_wstring(k) + L")";
-    fsStart(FS_MKDIR, joinPath(A.cur->path, name.c_str()), L"", name);
+    for (int k = 2; exists(name); k++) name = base + L" (" + std::to_wstring(k) + L")" + ext;
+    fsStart(file ? FS_MKFILE : FS_MKDIR, joinPath(A.cur->path, name.c_str()), L"", name);
 }
 
 static DWORD WINAPI terminalThread(void* p) {

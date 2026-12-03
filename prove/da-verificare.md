@@ -9,6 +9,43 @@ tenuto, un'altra app) o `(lavoro)` (una rete o un server veri): `/prove-schermo`
 rileggerla. Le voci vecchie si segnano quando una sessione di prove le incontra. Le idee per dopo sono in `docs/idee.md`, le piccole cose da sistemare in
 `docs/da-sistemare.md`; le versioni vecchie sono in `build\` (`z-f-0.N.exe`).
 
+## Nuova cartella e Nuovo file nel menu (z-f-dev, dicembre 2026)
+
+Compilato senza avvisi con MSVC il 3/12 (DESIGN, "Menu contestuale").
+- [ ] tasto destro su un file e su una cartella: dopo Copia percorso, separatore, "Nuova
+      cartella", "Nuovo file", separatore, Rinomina; sullo sfondo "Nuovo file" sotto "Nuova
+      cartella"; in "Questo PC" nessuna delle due;
+- [ ] "Nuovo file" dal menu di un file: compare "Nuovo file.txt" nella cartella mostrata, col
+      cursore sopra e in rinomina con selezionato solo "Nuovo file"; una seconda volta
+      "Nuovo file (2).txt";
+- [ ] Ctrl+Z subito dopo la rinomina: una voce sola ("Annulla nuovo file"); se ci si scrive dopo
+      l'Invio, Ctrl+Z dice che è stato modificato dopo e non lo tocca;
+- [ ] Nuovo file, con la rinomina aperta Alt+Tab e ritorno, Invio: Ctrl+Z annulla solo la
+      rinomina, un altro Ctrl+Z toglie il file;
+- [ ] lo stesso nell'anteprima di una cartella (il file nasce lì, non nella lista); dentro uno
+      zip le due voci ci sono, spente;
+- [ ] Ctrl+Shift+F crea il file come la voce di menu, e la voce mostra la scorciatoia;
+- [ ] Ctrl+Z dopo Nuovo file e rinomina: il file sparisce senza passare dal Cestino; Ctrl+Y lo
+      ricrea vuoto col nome nuovo. Lo stesso su una condivisione di rete `(lavoro)`: nessuna
+      finestra "eliminare definitivamente?";
+- [ ] Nuovo file, Esc, poi F2 e un altro nome: Ctrl+Z annulla solo la rinomina, un altro Ctrl+Z
+      toglie il file;
+- [ ] Ctrl+Shift+F due volte di fila: "Nuovo file.txt" e "Nuovo file (2).txt", nessun errore;
+- [ ] misura: tempo da Ctrl+Shift+F alla rinomina aperta (Nuova cartella: circa 60 ms), da
+      scrivere in ARCHITETTURA, "Misurato".
+
+## Voci che tolgono qualcosa in fondo ai menu (z-f-dev, dicembre 2026)
+
+Compilato senza avvisi con MSVC il 3/12 (DESIGN, "Menu contestuale").
+- [ ] tasto destro su un file della lista: Rinomina, separatore, "Sposta nel Cestino" da solo,
+      separatore, Proprietà e Altre opzioni…; nessun separatore doppio; dentro uno zip il menu
+      finisce con "Sposta nel Cestino" (spento), senza separatore in fondo;
+- [ ] tasto destro su un preferito della barra laterale: Sposta su, Sposta giù, separatore,
+      "Togli dai preferiti" in fondo; su un'unità di rete "Disconnetti" da solo tra separatori,
+      prima di Proprietà; su un percorso di rete lo stesso con "Elimina percorso di rete";
+- [ ] clic sul glifo di una voce non raggiungibile: "Ricollega…", separatore, "Togli"/
+      "Disconnetti"; il menu si apre ancora sotto (o sopra) la riga, mai sul glifo.
+
 ## Osservatore dopo la lettura, cartella spostata due volte (z-f-dev, dicembre 2026)
 
 Compilato senza avvisi con MSVC il 2/12 notte (ARCHITETTURA, "Cambiamenti tra la lettura e

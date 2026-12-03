@@ -958,7 +958,7 @@ static bool selectAfterApply(std::wstring& selectAfter, bool& renameAfter, std::
             A.sel = i;
             selOnly(i);
             ensureVisible();
-            if (renameAfter) { renameAfter = false; beginRename(); }
+            if (renameAfter) { renameAfter = false; beginRename(true); }
             break;
         }
     // C'è ma il filtro (o un gruppo chiuso) la nasconde: non la si aspetta più. Altrimenti, tolto

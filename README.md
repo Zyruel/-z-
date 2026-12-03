@@ -109,6 +109,7 @@ Le stesse che elencano le opzioni (Ctrl+,), dove si possono anche cercare.
 | Ctrl+V | Incolla i file; un percorso ci va, un testo filtra |
 | Ctrl+Shift+C | Copia il percorso |
 | Ctrl+Shift+N | Crea una nuova cartella |
+| Ctrl+Shift+F | Crea un nuovo file |
 | F2 | Rinomina |
 | Canc · Shift+Canc | Sposta nel Cestino · elimina definitivamente |
 | Ctrl+Z | Annulla l'ultima operazione sui file |

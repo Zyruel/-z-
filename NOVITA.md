@@ -12,6 +12,31 @@ Dalla 1.0.0-beta.11 ogni versione è divisa in tre parti, le stesse delle note d
 **Novità** (funzioni che prima non c'erano), **Ottimizzazioni** (ciò che c'era e ora funziona
 meglio o in modo diverso) e **Correzioni** (errori sistemati). Una parte senza voci si toglie.
 
+## 1.0.0-beta.13 (dicembre 2026)
+
+### Novità
+
+- **Nuovo file:** nel menu col tasto destro, o con Ctrl+Shift+F, crea "Nuovo file.txt", vuoto, e
+  parte subito la rinomina; Ctrl+Z lo toglie, finché non ci si scrive, senza passare dal Cestino.
+
+### Ottimizzazioni
+
+- **Nuova cartella e Nuovo file anche nel menu di un file:** valgono per la cartella mostrata, e
+  non serve più cercare uno spazio vuoto nella lista.
+
+- **Le voci che tolgono qualcosa stanno da sole nei menu:** "Sposta nel Cestino", "Togli dai
+  preferiti", "Disconnetti" ed "Elimina percorso di rete" sono in un gruppo loro, separato dalle
+  altre voci e in fondo alle azioni di [z]f (prima di Proprietà e Altre opzioni…), così non si
+  prendono per sbaglio al posto di "Rinomina" o "Sposta giù".
+
+### Correzioni
+
+- **Annulla dopo una nuova cartella rinominata più tardi:** Ctrl+Z annullava insieme la creazione
+  e la rinomina, e una cartella riempita intanto finiva tutta nel Cestino. Ora creazione e
+  rinomina sono una voce sola solo se la rinomina è quella che parte da sola subito dopo.
+- **Nuova cartella due volte di fila** prima che la lista si rileggesse: la seconda dava "esiste
+  già un elemento con questo nome"; ora prende il numero dopo, "Nuova cartella (2)".
+
 ## 1.0.0-beta.12 (dicembre 2026)
 
 ### Novità

@@ -5,6 +5,7 @@
 // mostrano tasti diversi hanno id diversi.
 enum MenuId { M_OPEN = 1, M_OPENWITH, M_CUT, M_COPY, M_PASTE, M_COPYPATH, M_RENAME, M_DELETE, M_PROPS, M_MORE,
               M_NEWFOLDER, M_REFRESH, M_TERMINAL,
+              M_NEWFILE,     // file vuoto nella cartella mostrata, subito da rinominare (shell.cpp)
               M_NEWTAB,      // cartella selezionata, o voce della barra laterale, in una nuova scheda
               M_FAV_TOGGLE,  // cartella corrente nei preferiti (Ctrl+D)
               M_FAV_SEL,     // cartella o file selezionato nei preferiti
@@ -184,6 +185,7 @@ struct ListPane {
     bool draggingThumb = false;
     float dragOffset = 0;
     bool renaming = false;
+    bool renameMerge = false; // rinomina partita da sola dopo Nuova cartella o Nuovo file: con la creazione è una voce sola di Annulla
     TextField renameField;
     int renameEntry = -1;
     // Campo del filtro nella barra in fondo (drawBarFilter): posizione, larghezza, ×
@@ -208,7 +210,7 @@ enum { ZOOM_DETAILS = 0, ZOOM_LIST = 1, ZOOM_ICONS = 2, ZOOM_MAX = 10,
 struct App {
     HWND hwnd = nullptr;      // finestra principale (riceve tutto l'input)
     PopupMenu menu;
-    bool renameAfterRefresh = false; // nuova cartella: rinomina appena compare
+    bool renameAfterRefresh = false; // nuova cartella o nuovo file: rinomina appena compare
     bool errorIsInfo = false;        // il messaggio in basso è un'informazione, non un errore
     HWND viewWnd = nullptr;   // finestra figlia su cui disegna la swapchain corrente
     HINSTANCE inst = nullptr;
@@ -254,6 +256,7 @@ struct App {
     // il contenuto si accorcia), e il secondo clic di un doppio clic non deve aprire la voce finita sotto
     double groupClickAt = -1e9;
     bool renaming = false;
+    bool renameMerge = false; // rinomina partita da sola dopo Nuova cartella o Nuovo file: con la creazione è una voce sola di Annulla
     TextField renameField;
     int renameEntry = -1;
     std::wstring selectAfterRefresh; // dopo rinomina, nuova cartella, Annulla, copia "nome (2)": dove mettere il cursore alla rilettura
@@ -528,6 +531,7 @@ static void paneSwap(ListPane& p) {
     std::swap(A.draggingThumb, p.draggingThumb);
     std::swap(A.dragOffset, p.dragOffset);
     std::swap(A.renaming, p.renaming);
+    std::swap(A.renameMerge, p.renameMerge);
     std::swap(A.renameField, p.renameField);
     std::swap(A.renameEntry, p.renameEntry);
     std::swap(A.fltX, p.fltX);
@@ -615,10 +619,10 @@ static void requestRefresh();                     // watch.cpp
 static void watchTimerStop();                     // watch.cpp
 static bool samePath(const std::wstring& a, const std::wstring& b); // sidebar.cpp
 static void folderGone(std::wstring p);           // watch.cpp
-static void beginRename();                        // shell.cpp
+static void beginRename(bool afterNew = false);   // shell.cpp
 static void notice(const std::wstring& text, bool info); // shell.cpp: avviso nella barra di stato
-enum FsOp { FS_RENAME, FS_MKDIR };                // fileops.cpp: operazioni dirette su un thread
-static void fsStart(int op, const std::wstring& a, const std::wstring& b, const std::wstring& name); // fileops.cpp
+enum FsOp { FS_RENAME, FS_MKDIR, FS_MKFILE };     // fileops.cpp: operazioni dirette su un thread
+static void fsStart(int op, const std::wstring& a, const std::wstring& b, const std::wstring& name, bool merge = false); // fileops.cpp
 static void pasteFiles(const std::wstring& dest = L""); // fileops.cpp: incolla i file degli appunti (vuoto: cartella aperta)
 static bool shellDropInto(HWND hwnd, IDataObject* data, const std::wstring& path, DWORD fx, POINTL pt, HRESULT& hr); // drag.cpp: rilascio alla shell, su un thread
 static const wchar_t* errWhy(DWORD err);          // fileops.cpp: perché un elemento non si è potuto usare, per gli avvisi

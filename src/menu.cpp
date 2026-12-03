@@ -94,9 +94,10 @@ static void menuOpenSide(float cx, float cy, int i) {
             menuAdd(L"Sposta su", M_SIDE_UP, i > 0);
             menuAdd(L"Sposta giù", M_SIDE_DOWN, i + 1 < (int)A.favs.size());
         }
+        // Togli, Disconnetti, Elimina: da soli, prima di Proprietà come nel menu della lista
         SideRemove r = sideRemove(*it);
-        if (r.label) menuAdd(r.label, r.id, r.on);
-        if (!fav) menuAdd(L"Proprietà", M_SIDE_PROPS);
+        if (r.label) { menuSep(); menuAdd(r.label, r.id, r.on); }
+        if (!fav) { menuSep(); menuAdd(L"Proprietà", M_SIDE_PROPS); }
     }
     menuPlace(cx, cy, false, t0);
 }
@@ -113,7 +114,7 @@ static void menuOpenSideOff(int i) {
     std::wstring remote, local;
     if (sideNetTarget(*it, remote, local)) menuAdd(L"Ricollega\x2026", M_NET_RECONNECT, !g_netBusy); // non per una lettera che non c'è
     SideRemove r = sideRemove(*it);
-    if (r.label) menuAdd(r.label, r.id, r.on);
+    if (r.label) { menuSep(); menuAdd(r.label, r.id, r.on); }
     float rowY = sideItemY(i);
     menuPlace(sideOffX(i), rowY + A.sideItemH, false, t0);
     // Sotto non ci sta: sopra la riga, non sopra il glifo. Il secondo clic di un doppio clic cadrebbe
@@ -364,8 +365,17 @@ static void menuOpen(float cx, float cy, POINT screenPt, bool background, bool f
         }
         menuAdd(L"Copia percorso", M_COPYPATH);
         menuSep();
+        if (!drives) { // valgono per la cartella mostrata, come sullo sfondo: non serve cercare uno spazio vuoto
+            menuAdd(L"Nuova cartella", M_NEWFOLDER, !zip);
+            menuAdd(L"Nuovo file", M_NEWFILE, !zip);
+            menuSep();
+        }
+        // Le azioni che tolgono qualcosa vanno da sole, in fondo alle nostre e prima di Proprietà e
+        // Altre opzioni…, così non si prendono per sbaglio al posto di quella accanto (DESIGN §7,
+        // "Menu contestuale"; scelta di Zyruel)
         if (!drives) {
             menuAdd(L"Rinomina", M_RENAME, single && !zip);
+            menuSep();
             menuAdd(L"Sposta nel Cestino", M_DELETE, !zip);
             menuSep();
         } else if (single) { // un'unità: il "togli" della sua voce nella barra ("Disconnetti" se è di rete)
@@ -380,6 +390,7 @@ static void menuOpen(float cx, float cy, POINT screenPt, bool background, bool f
         menuAdd(undoLabel(false), M_UNDO, undoCan(false)); // dopo Incolla, come in Explorer
         if (undoCan(true)) menuAdd(undoLabel(true), M_REDO); // Ripeti solo quando c'è, come in Explorer
         menuAdd(L"Nuova cartella", M_NEWFOLDER, !zip);
+        menuAdd(L"Nuovo file", M_NEWFILE, !zip);
         menuAdd(L"Aggiorna", M_REFRESH);
         menuAddView();
         menuSep();
@@ -659,7 +670,8 @@ static void menuRun(int id, const CmdCtx& c) {
     case M_DELETE:    deleteSelected(c.shift); break;
     case M_PROPS:     showProperties(bg); break;
     case M_MORE:      showContextMenu(pt, bg); break;
-    case M_NEWFOLDER: newFolder(); break;
+    case M_NEWFOLDER: newItem(false); break;
+    case M_NEWFILE:   newItem(true); break;
     case M_REFRESH:   refreshNow(); break;
     case M_TERMINAL:  openTerminal(); break;
     // Comandi senza voce di menu: solo da tastiera (e dai pulsanti, che chiamano le stesse funzioni)

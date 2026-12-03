@@ -489,8 +489,8 @@ dell'applicazione: ogni comando ha il suo posto, e un menu che li raccoglie sare
   viste, tooltip, anteprima) è quello di sempre. Le differenze:
   - colonna Dimensione: le cartelle hanno il totale dall'archivio, in `C_DIM` (non c'è un conteggio
     in corso), se è accesa l'opzione delle dimensioni delle cartelle;
-  - **sola lettura**: nel menu Taglia, Rinomina, Sposta nel Cestino, Incolla e Nuova cartella
-    restano, disattivate (si applicano, ma qui non si può); Proprietà, Apri con, "Apri terminale
+  - **sola lettura**: nel menu Taglia, Rinomina, Sposta nel Cestino, Incolla, Nuova cartella e
+    Nuovo file restano, disattivate (si applicano, ma qui non si può); Proprietà, Apri con, "Apri terminale
     qui" e "Altre opzioni…" non ci sono (la shell non vede dentro lo zip), e Shift+tasto destro apre
     il nostro menu. Da tastiera l'avviso di errore "L'archivio zip è in sola lettura" o "Non
     disponibile dentro un archivio zip". Un trascinamento sopra lo zip non ha destinazione (divieto);
@@ -844,7 +844,7 @@ dell'applicazione: ogni comando ha il suo posto, e un menu che li raccoglie sare
       controllo nella banda, con Ctrl+rotellina sopra il pannello e, con la tastiera
       nell'anteprima, con le scorciatoie delle viste;
     - hover, selezione (clic, Ctrl, Shift, rettangolo), tooltip, menu col tasto destro (delle
-      voci e dello sfondo: Incolla e Nuova cartella valgono per la cartella mostrata),
+      voci e dello sfondo: Incolla, Nuova cartella e Nuovo file valgono per la cartella mostrata),
       trascinamento verso fuori e rilascio sopra (su una sua sottocartella o nella cartella
       mostrata), rinomina nella cella: come nella lista;
     - **doppio clic** (e Invio): un file si apre; una cartella (o uno zip) **in una nuova scheda
@@ -1072,6 +1072,15 @@ dell'applicazione: ogni comando ha il suo posto, e un menu che li raccoglie sare
     Windows col tasto destro" (`menu_completo`) i ruoli si scambiano nella lista: il tasto destro
     apre il menu della shell, Shift+tasto destro il nostro; schede, barra laterale e percorso
     tengono sempre il nostro;
+  - le azioni che tolgono qualcosa ("Sposta nel Cestino", "Togli dai preferiti", "Disconnetti",
+    "Elimina percorso di rete") stanno in un gruppo loro, tra separatori, dopo tutte le altre
+    nostre e prima di "Proprietà" e "Altre opzioni…": non si prendono per sbaglio al posto della
+    voce accanto. L'interruttore "Aggiungi/Togli dai preferiti" del menu della lista resta al suo
+    posto, per non far saltare la voce secondo lo stato;
+  - "Nuova cartella" e "Nuovo file" ci sono sia sullo sfondo sia sulle voci (in un gruppo loro,
+    prima di Rinomina): valgono sempre per la cartella mostrata, e in una cartella piena non serve
+    cercare uno spazio vuoto. "Nuovo file" (Ctrl+Shift+F) crea "Nuovo file.txt", vuoto, e parte
+    in rinomina con selezionato "Nuovo file", come Nuova cartella;
   - aperto dalla tastiera (tasto Menu) ha evidenziata la prima voce attiva, mai quella che il mouse
     aveva in un menu usato prima;
   - lo chiude Esc o un altro tasto, ma non Shift, Ctrl e Alt da soli: Shift tenuto al clic su una
