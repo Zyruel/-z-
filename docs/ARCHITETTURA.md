@@ -36,13 +36,28 @@ l'integrazione del vecchio zx rimettendo i valori originali.
 
 ## Regole comuni del codice
 
-Valgono per ogni area qui sotto, che quindi non le ripete. Le regole complete sono in CLAUDE.md e
-in [`DESIGN.md`](DESIGN.md) §10.
+Valgono per ogni area qui sotto, che quindi non le ripete. Le regole del codice sono in
+CLAUDE.md (Principi, Convenzioni del codice); qui i dettagli che servono a seguirle.
 
 - **Il thread dell'interfaccia non tocca mai il disco e non aspetta niente** (disco, shell, rete,
   vsync). Il lavoro lento va su un thread, che consegna il risultato alla finestra con
   `PostMessage` e un contatore di generazione: un risultato superato (l'utente è andato altrove)
-  si scarta.
+  si scarta. Vale anche per le cose piccole che toccano il disco o un altro processo: creare una
+  cartella, avviare un processo, aprire o chiudere un handle su una cartella (il watcher),
+  scrivere il log. Un lock preso dal thread UI non si tiene mai durante una scrittura su disco.
+- **Attese sul thread UI, le sole eccezioni** (volute e misurate):
+  - `dwmFlush` nel passaggio WARP → GPU, una volta;
+  - l'attesa della GPU con F12 aperto, per misurarla;
+  - la scrittura dei file in coda (`saveFlush`) quando la finestra non c'è più: alla fine del
+    processo, in `WM_ENDSESSION` e nel `WM_DESTROY` della principale, prima di liberare il mutex
+    dell'istanza unica (0,2–0,8 ms, "chiusura: file salvati" nel registro). Nel caso peggiore,
+    un file che un'altra finestra sta leggendo proprio allora, la rinomina si riprova fino a
+    (`SAVE_TRIES` − 1) × `SAVE_RETRY` = 80 ms per file; `profili.txt` può aspettare anche il
+    mutex delle altre finestre (`PROFILE_LOCK_WAIT`, 1 s) e la sua rilettura (altri 80 ms). Un
+    tentativo solo perderebbe l'ultima modifica, e lì nessuno aspetta la finestra.
+- **Tempi e soglie in `theme.h`**, come gli altri valori: le soglie del registro (`LOG_*`) e i
+  tempi del lavoro in background (`WATCH_BATCH`, `SIDE_RELOAD`, `ZIP_TEMP_KEEP`, dimensione delle
+  cartelle `DS_*`, salto dei dialoghi `FD_*`, appunti aperti da un altro programma `CLIP_*`).
 - **Unità lente e file solo online**, decisi in un posto solo (`app.cpp`, solo dal thread UI):
   `slowPath` dice se un percorso è su un'unità di rete o ottica (niente letture in background,
   sempre dopo le locali: barra laterale, "Vai a", miniature, dimensione delle cartelle);
@@ -116,7 +131,8 @@ condivise sono in `app.h`.
   - oggetti e comandi della shell sul thread UI oltre 25 ms (`hitchLog`), che il conteggio dei
     messaggi non vede;
   - i casi con una soglia loro: menu e comandi della shell sul loro thread (`LOG_MENU`), ricerca
-    di "Vai a" (`LOG_GOTO`), lettura ed estrazione degli zip (`LOG_ZIP`).
+    di "Vai a" (`LOG_GOTO`), lettura ed estrazione degli zip (`LOG_ZIP`, 100 ms: "zip: elenco
+    lento", "zip: estrazione" col codice in MB).
 
   Le soglie sono tutte in `theme.h` (`LOG_*`). Le righe vanno in una coda e le scrive un thread:
   il registro stesso non tocca il disco dal thread dell'interfaccia. Il primo Present su una
@@ -161,7 +177,7 @@ condivise sono in `app.h`.
   non a fine processo: uscire può durare secondi (vedi "Barra laterale", le voci lente). Prima di
   chiuderlo scrive i file in coda (`saveFlush`, con dentro `schede.txt`): la principale nuova può
   partire subito, e senza questo leggerebbe i file di prima. La finestra non c'è più e nessuno
-  aspetta (eccezione scritta in DESIGN §10). Misurato: 0,2–0,8 ms ("chiusura: file salvati" nel
+  aspetta (eccezione in "Regole comuni del codice"). Misurato: 0,2–0,8 ms ("chiusura: file salvati" nel
   registro, a ogni chiusura della principale); con "Schede riaperte all'avvio" la principale chiusa e
   riaperta subito (39 ms dopo) ritrova le sue tre schede. L'attesa di una
   principale non ancora creata è a tempo (`FWD_WAIT`, `FWD_POLL`): a giri di `Sleep(10)` durava
@@ -188,7 +204,8 @@ condivise sono in `app.h`.
   quel momento si sta usando o trascinando la finestra, il passaggio aspetta un momento tranquillo
   (al massimo 2 s).
 - **GPU persa** (driver aggiornato o reimpostato): non si disegna finché un thread non crea un
-  device nuovo; poi [z]f ricostruisce atlanti e texture invece di cadere.
+  device nuovo (GPU, altrimenti WARP); poi glifi e icone si rifanno al primo uso, anteprima e
+  miniature tornano dalle copie in RAM. Nel registro: "GPU persa", "GPU ripristinata".
 - **Ciclo principale:** aspetta il vsync insieme ai messaggi (`MsgWaitForMultipleObjectsEx`),
   quindi un input sveglia subito il ciclo invece di restare in coda dietro a un frame. Senza vsync
   per 100 ms (finestra coperta) si disegna comunque.
@@ -1689,7 +1706,7 @@ il caso più comune all'apertura, le cartelle che arrivano non entrano nemmeno n
   passano dalle operazioni sui file e si annullano come i tasti. Un clic o un tasto mentre il menu
   si costruisce lo annulla. È sempre il menu classico con tutte le voci: il menu ridotto di
   Windows 11 esiste solo dentro Explorer, quindi non serve nessuna modifica di Windows.
-- **Comandi della shell sullo stesso thread** (`smSend`): Shift+Canc, le Proprietà, "Apri con…" e
+- **Comandi della shell sullo stesso thread** (`smSend` → `smRun`): Shift+Canc, le Proprietà, "Apri con…" e
   Copia/Taglia di unità. `shellVerb` agisce sulla selezione con i verbi "delete", "properties",
   "openas", "copy", "cut"; `shellVerbPath` su un percorso intero (Proprietà della cartella aperta
   e delle voci della barra laterale), con l'oggetto chiesto alla cartella che lo contiene. La
@@ -1954,7 +1971,9 @@ lettore nostro, senza dipendenze e senza zipfldr della shell.
   navigazione, schede, "Vai a", preferiti, filtro, ordinamento e griglia funzionano come altrove.
   Su un thread questi percorsi li riconosce `zipSplit`/`zipInside` (un `GetFileAttributes` sul
   prefisso che finisce in ".zip", solo se c'è); il thread dell'interfaccia li riconosce dalla
-  cartella aperta (`Listing::zipLen`), senza disco. Niente shell su questi percorsi.
+  cartella aperta (`Listing::zipLen`), senza disco, o con `zipPathLike` a vista dove sbagliare
+  costa solo un'icona generica. Una funzione nuova che legge un file dal suo percorso passa da lì
+  (in memoria con `zipReadMem`). Niente shell su questi percorsi: userebbe zipfldr.
 - **Decompressione:** inflate scritto da noi (tabella diretta da 10 bit per i codici di Huffman,
   CRC-32 a 8 byte per passo) e il metodo "stored"; ogni file estratto si controlla col CRC. Gli
   altri metodi (deflate64, bzip2, LZMA, zstd) e gli zip cifrati si lasciano a Windows: l'avviso lo

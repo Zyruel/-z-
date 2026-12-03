@@ -679,7 +679,7 @@ static void dragSetImage(IDataObject* obj, const std::wstring& first, DWORD attr
 }
 
 // Oggetto dei file (CF_HDROP) e immagine trascinata per dei percorsi: la shell sul thread UI, quindi
-// si misura (DESIGN §10: F12 e registro). Serve ai trascinamenti di molte voci e a quelli da uno zip
+// si misura (ARCHITETTURA, "Misure e diagnostica": F12 e registro). Serve ai trascinamenti di molte voci e a quelli da uno zip
 static IDataObject* dragObjectFor(const std::vector<std::wstring>& paths, DWORD firstAttr) {
     double t0 = nowMs();
     IDataObject* obj = hdropObject(paths, 0);

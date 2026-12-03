@@ -152,7 +152,7 @@ static void saveTmpSweep(const std::wstring& fp) {
 }
 
 // flush (non nullo): saveFlush, sul thread UI all'uscita: lì niente pulizia dei temporanei, una
-// lettura della cartella in più (DESIGN §10); la fa la prossima scrittura, in un altro processo
+// lettura della cartella in più (ARCHITETTURA, "Regole comuni del codice"); la fa la prossima scrittura, in un altro processo
 static DWORD WINAPI saveThread(void* flush) {
     EnterCriticalSection(&g_writeLock);
     std::vector<PendingWrite> todo;

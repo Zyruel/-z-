@@ -13,7 +13,8 @@ sessione. Dopo 021 perché tutte toccano la tabella della coda.
 
 ## Da leggere
 `docs/README.md`, riga di ARCHITETTURA; `docs/ARCHITETTURA.md` dall'inizio alla fine di
-"Lettura delle cartelle e lista".
+"Lettura delle cartelle e lista". "Regole comuni del codice" ha ricevuto in 021 le parti di
+DESIGN §10, tolta (D-010): le regole del codice stanno in `CLAUDE.md`, lì solo i dettagli.
 
 ## Da fare
 0. Si parte solo se `docs/ARCHITETTURA.md` non ha modifiche non committate.

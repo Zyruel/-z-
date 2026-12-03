@@ -7,6 +7,8 @@
 # Uso: prove/doc-confronto.sh docs/DESIGN.md [riferimento git, predefinito HEAD]
 # Confronta: i testi tra apici inversi (`itemRect`, `C_DIM`), i numeri con l'unità (64 ms, 1 MB,
 # 0,05–0,10 ms), le scorciatoie (Ctrl+Shift+P, Alt+↑) e i titoli in grassetto delle voci.
+# Si legge riga per riga: un testo tra apici o in grassetto spezzato da un a capo non si trova, quindi
+# una voce "sparita" (o un "2 voci" nato da apici spezzati nella versione vecchia) va cercata nel file.
 set -euo pipefail
 file=${1:?"uso: $0 <file.md> [riferimento]"}
 ref=${2:-HEAD}

@@ -677,8 +677,7 @@ dell'applicazione: ogni comando ha il suo posto, e un menu che li raccoglie sare
     che continua oltre la fine di una riga prende anche il suo a capo, largo uno spazio. Cambiando
     voce la selezione si perde; lo stesso file riletto (un log che cresce) la tiene;
   - **testo formattato** (JSON e JSONC, XML; con l'opzione "Anteprima formattata", accesa
-    all'inizio; `anteprima_formattata`; scelte con Zyruel il 29/11/2026, il 002 per il JSON e il
-    003 per l'XML):
+    all'inizio; `anteprima_formattata`):
     - **colori della sintassi**: chiave `C_SYN_KEY`, stringa `C_SYN_STRING`, numero
       `C_SYN_NUMBER`, true/false/null `C_SYN_LITERAL`, punteggiatura e commenti `C_DIM`, una
       parola che non è JSON `C_TEXT`. Un file non valido o tagliato a 256 KB si colora fin dove si
@@ -696,43 +695,36 @@ dell'applicazione: ogni comando ha il suo posto, e un menu che li raccoglie sare
       apre un **quadratino con − (aperto) o + (chiuso)**, in una colonna larga `NODE_BOX` +
       `GAP_M` che sposta tutto il testo; lato `NODE_BOX` (9) reso dispari, bordo 1 px `C_FAINT`,
       segno 1 px `C_DIM` a `GAP_XS` dal bordo; solo nella prima riga visiva della riga. È
-      un'**eccezione per gli alberi di testo**: gruppi e barra laterale restano con ˅/› (scelta
-      con Zyruel: il segno dice cosa fa il clic). Senza nodi (un JSON su una riga) la colonna non
-      c'è;
+      un'**eccezione per gli alberi di testo**, perché il segno dice cosa fa il clic: gruppi e
+      barra laterale restano con ˅/›. Senza nodi (un JSON su una riga) la colonna non c'è;
     - un nodo chiuso è una riga sola, che non va a capo: il testo fino alla parentesi che apre,
       " … N voci " in `C_DIM` (1 voce, N voci: le chiavi di un oggetto, i valori di un array), il
       testo dalla parentesi che chiude alla fine della sua riga: `"scripts": { … 4 voci },`. Se la
       riga non ci sta nel pannello, il testo prima della parentesi che apre si taglia con "…"
       (`"scrip…{ … 4 voci },`): "{ … N voci }" e la parentesi che chiude (nell'XML il tag che
-      chiude) restano sempre dentro, e si cliccano. Un tag che chiude più largo del pannello si
-      taglia anch'esso con "…" (solo nell'XML) e divide lo spazio con quello che apre (`<Elemen…> … 2 voci
-      </Elemen…`): metà ciascuno, o il più corto intero.
-      Nell'XML il testo fino al `>` del tag che apre (fino alla fine della sua prima riga, se il
-      tag va a capo) e dal tag che chiude: `<PropertyGroup> … 2 voci </PropertyGroup>`; le voci
-      sono gli elementi figli e i pezzi di testo non vuoti (i commenti no, come nel JSONC), così un
-      elemento con solo testo su più righe dice "… 1 voce" (scartato con Zyruel: "… N elementi",
-      che lì direbbe "0 elementi"). Un elemento che si chiude da solo (`<path … />`) non è un nodo,
-      anche su più righe;
+      chiude) restano sempre dentro, e si cliccano. Nell'XML un tag che chiude più largo del
+      pannello si taglia anch'esso con "…" e divide lo spazio con quello che apre
+      (`<Elemen…> … 2 voci </Elemen…`): metà ciascuno, o il più corto intero;
+    - nell'XML il nodo chiuso ha il testo fino al `>` del tag che apre (fino alla fine della sua
+      prima riga, se il tag va a capo) e dal tag che chiude:
+      `<PropertyGroup> … 2 voci </PropertyGroup>`. Le voci sono gli elementi figli e i pezzi di
+      testo non vuoti (i commenti no, come nel JSONC), così un elemento con solo testo su più righe
+      dice "… 1 voce". Un elemento che si chiude da solo (`<path … />`) non è un nodo, anche su
+      più righe;
     - **clic sul quadratino** (tutta la colonna, alta quanto la riga) o su "… N voci" di un nodo
-      chiuso: si chiude o si apre; il resto della riga si seleziona come il testo (scartato: il
-      clic su tutta la riga, che toglierebbe la selezione su quella riga). Sotto il mouse, in
-      dissolvenza (§6), fondo `C_HOVER` sulla riga da bordo a bordo, quadratino `C_DIM`, segno
-      `C_TEXT`, manina (come i
-      glifi della barra laterale). Il secondo clic di un doppio clic non fa niente, come
-      sull'intestazione di un gruppo. Tooltip come quello di un gruppo: "Oggetto", "Array" o
-      "Elemento", le voci, "Clic: chiudi l'oggetto" (o apri, o l'array, o l'elemento). Niente
-      tastiera, come i gruppi;
+      chiuso: si chiude o si apre; il resto della riga si seleziona come il testo. Sotto il mouse,
+      in dissolvenza (§6), fondo `C_HOVER` sulla riga da bordo a bordo, quadratino `C_DIM`, segno
+      `C_TEXT`, manina. Come sull'intestazione di un gruppo: il secondo clic di un doppio clic non
+      fa niente, niente tastiera, tooltip con "Oggetto", "Array" o "Elemento", le voci e "Clic:
+      chiudi l'oggetto" (o apri, o l'array, o l'elemento);
     - scorrimento, a capo e barra di scorrimento saltano le righe dei nodi chiusi; la riga in cima
-      resta dov'è. Passando a un altro file e tornando si riapre tutto (come lo scorrimento);
-      lo stesso file riletto tiene chiusi i nodi che cominciano nella stessa riga;
+      resta dov'è. Passando a un altro file e tornando si riapre tutto; lo stesso file riletto
+      tiene chiusi i nodi che cominciano nella stessa riga;
     - la selezione attraversa un nodo chiuso: si copia anche il testo nascosto, com'è nel file;
   - **Markdown letto** (`.md`, `.markdown`; con la stessa opzione "Anteprima formattata", spenta
-    è il testo di oggi). Scelto con Zyruel il 29/11/2026 (prompt 004): letto e non sorgente
-    colorato, perché un `.md` si apre per leggerlo (README, note, documentazione); le misure qui
-    sotto; le strade non prese in `idee.md`. È la seconda eccezione
-    alla sezione 4, dopo il carattere a spaziatura fissa: un documento letto ha titoli più grandi
-    e grassetto, perché sono contenuto del file e non interfaccia. `MD_H1`, `MD_H2`, `MD_INDENT` e
-    `C_CODE` sono in `theme.h` (prompt 005).
+    è testo semplice): letto e non sorgente colorato, perché un `.md` si apre per leggerlo. È la
+    seconda eccezione alla sezione 4, dopo il carattere a spaziatura fissa: titoli più grandi e
+    grassetto sono contenuto del file, non interfaccia.
     - **caratteri**: il testo nel carattere dell'interfaccia (Segoe UI, o quello scelto), alla sua
       dimensione, `C_TEXT`; il grassetto (`**`, `__`) e i titoli in Semibold, come i titoli di
       Windows 11; il corsivo (`*`, `_`) in corsivo; grassetto e corsivo insieme in Semibold
@@ -740,8 +732,8 @@ dell'applicazione: ogni comando ha il suo posto, e un menu che li raccoglie sare
       (1,25), dal 3 al 6 alla misura del testo. Codice nel carattere dell'anteprima (sezione 4).
       Ogni carattere si crea la prima volta che serve e si libera quando l'anteprima passa ad
       altro. Tabulazioni e caratteri di controllo sono spazi: nel codice come nel testo semplice,
-      negli altri caratteri uno spazio solo, come in un browser (Segoe UI ha un glifo per 0x0C e un
-      riquadro per gli altri);
+      negli altri caratteri uno spazio solo (Segoe UI ha un glifo per 0x0C e un riquadro per gli
+      altri);
     - **i segni non si vedono**: `#`, `**`, `_`, `` ` ``, `>`, `[ ](url)`, `\` davanti a un
       segno. Le righe di un paragrafo si uniscono e vanno a capo sulle parole alla larghezza del
       pannello (un a capo da solo nel file è uno spazio); due spazi o `\` alla fine della riga
@@ -756,16 +748,14 @@ dell'applicazione: ogni comando ha il suo posto, e un menu che li raccoglie sare
     - **citazioni** (`>`): una barra larga `EDGE` in `C_FAINT`, a pillola, alta quanto il blocco;
       il testo a `GAP_L` dalla barra, in `C_DIM`. Una citazione dentro una citazione rientra di
       nuovo;
-    - **codice**: in linea (`` `x` ``) nel carattere dell'anteprima su un fondo `C_CODE` (nuovo:
-      scuro come `C_BAR`, chiaro `#EEEEEE`: `#F5F5F5`, scelto prima, sul bianco non si vedeva; cambiato
-      su richiesta di Zyruel il 29/11/2026) con angoli `R_S` e `GAP_XS` di margine a sinistra e a
+    - **codice**: in linea (`` `x` ``) nel carattere dell'anteprima su un fondo `C_CODE` (scuro
+      come `C_BAR`, chiaro `#EEEEEE`) con angoli `R_S` e `GAP_XS` di margine a sinistra e a
       destra; un blocco (` ``` ` o rientro di 4 spazi) su un fondo `C_CODE` largo tutto il
-      pannello, angoli `R_S`, `GAP_M` di margine dentro, a capo sulle parole come il testo di
-      oggi, senza colori della sintassi. L'intestazione YAML in cima (`---`) si vede come nel
+      pannello, angoli `R_S`, `GAP_M` di margine dentro, a capo sulle parole come il testo
+      semplice, senza colori della sintassi. L'intestazione YAML in cima (`---`) si vede come nel
       file, nel carattere dell'anteprima e senza fondo;
-    - **tabelle** (quelle di GitHub: `| a | b |` con la riga `| --- |` sotto). La griglia come su
-      GitHub, scelta da Zyruel il 29/11/2026 perché chi apre un README se lo aspetta come lo vede
-      su GitHub; le altre strade in `idee.md`:
+    - **tabelle** (quelle di GitHub: `| a | b |` con la riga `| --- |` sotto), con la griglia di
+      GitHub, perché chi apre un README se lo aspetta come lo vede lì:
       - **griglia**: un bordo di 1 px `C_LINE` intorno a ogni cella, angoli vivi; le righe del
         corpo alterne (la seconda, la quarta…) su un fondo `C_CODE`; l'intestazione senza fondo,
         in Semibold. Ogni cella ha `GAP_M` di margine a sinistra e a destra e `GAP_S` sopra e
@@ -776,21 +766,18 @@ dell'applicazione: ogni comando ha il suo posto, e un menu che li raccoglie sare
         viene dalla riga `| --- |` (`:---` a sinistra, `:---:` al centro, `---:` a destra); se non
         c'è, il corpo è a sinistra e l'intestazione al centro. In verticale il testo è a metà della
         riga; le righe di testo sono alte uguali in tutta la tabella, così in una riga le celle
-        hanno la stessa linea di base. Questi tre dettagli li ha presi Claude da GitHub (regole CSS
-        lette il 29/11/2026, effetto dedotto e non visto su GitHub): da confermare con Zyruel;
-      - **più larga del pannello**: prima le colonne si stringono come in un browser, di più
-        quelle col testo più lungo e mai sotto la parola più lunga, e il testo va a capo sulle
-        parole nella cella; quando neanche le parole più lunghe ci stanno, ogni colonna resta
-        alla sua parola più lunga e la tabella scorre di lato: le parole non si spezzano.
-        Scelto da Zyruel il 29/11/2026, come su GitHub;
-      - **scorrimento di lato** (prompt 007): la tabella si sposta dentro la parte che si vede,
-        dal suo rientro al bordo destro del testo, e lì è tagliata (non passa sotto il segno di
-        un elenco o la barra di una citazione). Si scorre con la rotellina orizzontale, con
-        Maiusc+rotellina (in giù verso destra, come nei browser) e con la barra; la rotellina
-        senza Maiusc resta verticale. Uno scatto sposta `WHEEL_LINES` righe di testo, come in
-        verticale. Ogni tabella ha il suo scorrimento, da 0: si azzera cambiando file e resta,
-        entro il massimo nuovo, a un cambio di larghezza. Scelte di Zyruel del 29/11/2026 (le
-        altre strade in `idee.md`):
+        hanno la stessa linea di base;
+      - **più larga del pannello**: prima le colonne si stringono, di più quelle col testo più
+        lungo e mai sotto la parola più lunga, e il testo va a capo sulle parole nella cella;
+        quando neanche le parole più lunghe ci stanno, ogni colonna resta alla sua parola più
+        lunga e la tabella scorre di lato: le parole non si spezzano;
+      - **scorrimento di lato**: la tabella si sposta dentro la parte che si vede, dal suo
+        rientro al bordo destro del testo, e lì è tagliata (non passa sotto il segno di un elenco
+        o la barra di una citazione). Si scorre con la rotellina orizzontale, con
+        Maiusc+rotellina (in giù verso destra) e con la barra; la rotellina senza Maiusc resta
+        verticale. Uno scatto sposta `WHEEL_LINES` righe di testo, come in verticale. Ogni
+        tabella ha il suo scorrimento, da 0: si azzera cambiando file e resta, entro il massimo
+        nuovo, a un cambio di larghezza;
         - **barra**: solo il cursore, `C_SCROLL`, spesso `EDGE` come la barra verticale
           dell'anteprima, perché le due barre dello stesso pannello siano uguali; `GAP_S` sotto
           la griglia, sul binario largo quanto la parte che si vede. Si vede **solo col mouse
@@ -801,12 +788,11 @@ dell'applicazione: ogni comando ha il suo posto, e un menu che li raccoglie sare
           trascina da lì, come la barra di Elenco; un doppio clic lì conta come un clic;
         - **ombra al bordo** dove la tabella continua, a sinistra e a destra: `C_BG` sempre più
           fitto verso il bordo, largo `GAP_L`, sopra il testo tagliato; più leggera quanto meno
-          resta da scorrere, sparisce arrivati in fondo. GitHub non ce l'ha: serve perché la
-          barra si vede solo col mouse sopra, e l'ombra dice anche senza mouse che di lato c'è
-          altro;
+          resta da scorrere, sparisce arrivati in fondo: la barra si vede solo col mouse sopra, e
+          l'ombra dice anche senza mouse che di lato c'è altro;
         - **selezione trascinata oltre il bordo** sinistro (prima del rientro) o destro della
           tabella in cui si seleziona: la tabella scorre, più veloce quanto più il mouse è
-          lontano, come il testo in verticale e come in un browser; intanto si vede la sua barra.
+          lontano, come il testo in verticale; intanto si vede la sua barra.
           Il mouse prende solo quello che si vede: oltre i bordi della parte visibile il punto è
           al bordo;
       - **come le legge GitHub**: le celle che mancano in una riga sono vuote, quelle in più non
@@ -816,12 +802,12 @@ dell'applicazione: ogni comando ha il suo posto, e un menu che li raccoglie sare
       - **selezione**: si seleziona il testo delle celle, riga di testo per riga di testo, come
         nel resto; il doppio clic resta nella cella, il triplo prende la riga della tabella. Ctrl+C
         mette una tabulazione tra due celle e un a capo tra due righe: incollata in un foglio di
-        calcolo, ogni cella va nella sua, come copiando una tabella da un browser. Tabulazione e a
-        capo non hanno un segno selezionato (lì c'è il bordo). Proposta di Claude, da confermare;
+        calcolo, ogni cella va nella sua. Tabulazione e a capo non hanno un segno selezionato (lì
+        c'è il bordo);
     - **link** (`[testo](url)`, `<https://…>` e gli indirizzi scritti per intero): il testo in
       `C_ACCENT`, l'indirizzo non si vede. Il clic e il tooltip con l'indirizzo sono per dopo;
     - **immagini** (`![testo](file)`): il testo alternativo in `C_DIM` (il nome del file se è
-      vuoto); l'immagine no (fuori dal prompt 004);
+      vuoto); l'immagine non si mostra;
     - **barrato** (`~~`): il testo in `C_DIM` con una linea di 1 px a metà dell'altezza delle
       minuscole; **linea** (`---`, `***` da soli): 1 px `C_LINE` largo tutto il pannello, a metà
       di una riga;
@@ -829,25 +815,23 @@ dell'applicazione: ogni comando ha il suo posto, e un menu che li raccoglie sare
     - **scorrimento**: le righe hanno altezze diverse, quindi lo scorrimento è in pixel: uno scatto
       della rotellina sposta `WHEEL_LINES` righe di testo normale; la barra di scorrimento misura i
       pixel;
-    - **selezione**: si seleziona quello che si vede, come il testo di oggi (stessi colori, doppio
+    - **selezione**: si seleziona quello che si vede, come il testo semplice (stessi colori, doppio
       e triplo clic sulla parola e sul paragrafo); Ctrl+C copia **il testo che si vede**, senza i
-      segni nascosti (le righe di un paragrafo unite, un a capo tra i blocchi), come un browser.
-      È l'eccezione alla copia uguale al file degli altri testi. Il fondo copre il testo selezionato
-      per tutta l'altezza della riga; dentro un blocco le righe selezionate si toccano (interlinea
-      compresa), tra due blocchi resta lo spazio; sopra il fondo di un codice in linea c'è la
-      selezione. Un a capo vero selezionato (fine di un blocco, a capo forzato, riga del codice) è
-      largo uno spazio dopo la fine della riga, anche su una riga vuota o una linea: è l'a capo che
-      si copia (nelle tabelle no: sopra). Pallini, numeri delle voci e barre delle citazioni non si selezionano e non si
-      copiano. Il mouse non si ferma sui segni nascosti, e il **doppio clic** li attraversa: in
-      `un**bel**lo` prende "unbello", come si vede. Nella copia l'a capo è quello di Windows (CR LF).
-      Questi dettagli li ha proposti Claude nel prompt 006 seguendo il testo semplice e i browser:
-      da confermare con Zyruel.
-      Il **triplo clic** prende il testo
-      fino agli a capo veri, col suo a capo: un paragrafo intero anche se a schermo occupa più
-      righe; nel codice, nelle tabelle e dopo un a capo forzato (due spazi o `\`) la riga. Scelto
-      da Zyruel il 29/11/2026 (prompt 006), perché è la regola del testo semplice (la riga del
-      file) applicata a quello che si vede, ed è quello che fanno i browser e Word; le altre strade
-      in `idee.md`.
+      segni nascosti (le righe di un paragrafo unite, un a capo tra i blocchi): è l'eccezione alla
+      copia uguale al file degli altri testi. Nella copia l'a capo è quello di Windows (CR LF):
+      - il fondo copre il testo selezionato per tutta l'altezza della riga; dentro un blocco le
+        righe selezionate si toccano (interlinea compresa), tra due blocchi resta lo spazio; sopra
+        il fondo di un codice in linea c'è la selezione;
+      - un a capo vero selezionato (fine di un blocco, a capo forzato, riga del codice) è largo
+        uno spazio dopo la fine della riga, anche su una riga vuota o una linea: è l'a capo che si
+        copia (nelle tabelle no: sopra);
+      - pallini, numeri delle voci e barre delle citazioni non si selezionano e non si copiano;
+      - il mouse non si ferma sui segni nascosti, e il **doppio clic** li attraversa: in
+        `un**bel**lo` prende "unbello", come si vede;
+      - il **triplo clic** prende il testo fino agli a capo veri, col suo a capo: un paragrafo
+        intero anche se a schermo occupa più righe; nel codice, nelle tabelle e dopo un a capo
+        forzato (due spazi o `\`) la riga. È la regola del testo semplice (la riga del file)
+        applicata a quello che si vede.
   - **cartella**: è una **seconda lista**, la stessa della finestra (`ListPane` in un
     `PaneScope`, `drawListItems`), con le righe allineate a quelle della lista sotto
     l'intestazione. Non si scende nelle sue sottocartelle, ma sulle voci si agisce come nella
@@ -856,8 +840,7 @@ dell'applicazione: ogni comando ha il suo posto, e un menu che li raccoglie sare
       (a destra icona, nome, dimensione in `C_DIM`: niente Data né Destinazione, il pannello è
       stretto; in basso, largo quanto la lista, anche Data, con le larghezze e le regole di
       restringimento delle colonne della lista; la Destinazione dei collegamenti resta della
-      lista), Elenco, Icone con le miniature, come
-      le viste della lista. Si sceglie dal suo
+      lista), Elenco, Icone con le miniature, come le viste della lista. Si sceglie dal suo
       controllo nella banda, con Ctrl+rotellina sopra il pannello e, con la tastiera
       nell'anteprima, con le scorciatoie delle viste;
     - hover, selezione (clic, Ctrl, Shift, rettangolo), tooltip, menu col tasto destro (delle
@@ -866,8 +849,7 @@ dell'applicazione: ogni comando ha il suo posto, e un menu che li raccoglie sare
       mostrata), rinomina nella cella: come nella lista;
     - **doppio clic** (e Invio): un file si apre; una cartella (o uno zip) **in una nuova scheda
       in background**, come col clic centrale. Nell'anteprima non si scende e la lista non si
-      sposta (scelta con Zyruel: una navigazione dentro l'anteprima vorrebbe una sua barra del
-      percorso, un elemento in più da decidere a parte);
+      sposta: una navigazione dentro l'anteprima vorrebbe una sua barra del percorso;
     - **tastiera**: un clic nel pannello (o Tab) gli dà la tastiera; la riprende la lista con un
       clic nella lista, con Tab o con Esc (che prima toglie la selezione). Il **cursore** (pillola
       e contorno) si vede solo nella lista che ha la tastiera; la selezione resta in tutte e due.
@@ -908,8 +890,8 @@ dell'applicazione: ogni comando ha il suo posto, e un menu che li raccoglie sare
   - **finestra stretta**: il pannello tiene la larghezza scelta e cedono le colonne (prima
     Destinazione, poi Data e Dimensione, come sopra); il pannello si stringe solo quando le colonne
     sono tutte al minimo, e sotto `PREVIEW_MIN` sparisce, ma resta aperto e torna quando c'è
-    spazio. Aprendolo senza spazio: avviso. (Scelta con Zyruel: se il pannello cedesse per primo,
-    ogni colonna stretta col mouse lo allargherebbe, e allargare una colonna sarebbe impossibile.)
+    spazio. Aprendolo senza spazio: avviso. Se il pannello cedesse per primo, ogni colonna
+    stretta col mouse lo allargherebbe, e allargare una colonna sarebbe impossibile.
 - **Barra laterale:**
   - la sezione "Preferiti" ha il titolo in `C_DIM` (`C_TEXT` sotto il mouse) e una freccia ˅/› a destra; clic sul titolo: la sezione si chiude o si apre (ricordato);
     le voci stanno sotto il titolo rientrate di `SIDE_INDENT`, come le unità sotto Questo PC (lo
@@ -930,15 +912,14 @@ dell'applicazione: ogni comando ha il suo posto, e un menu che li raccoglie sare
     ai preferiti", "Tolto dai preferiti"). La voce ha l'icona del file com'è nella lista e il nome
     del file con l'estensione. Clic: lo apre con la sua app, come il doppio clic nella lista; clic
     centrale o Ctrl+clic: la cartella che lo contiene in una nuova scheda in background, con il file
-    selezionato (scelta di Zyruel: "nuova scheda" vuol dire la stessa cosa ovunque). Menu: Apri,
+    selezionato ("nuova scheda" vuol dire la stessa cosa ovunque). Menu: Apri,
     **Apri percorso file** (la stessa cartella nella scheda attuale, come per un collegamento),
-    Sposta su e giù, Togli dai preferiti (scelta di Zyruel: la cartella del file anche senza il clic
-    centrale; niente "Apri in nuova scheda"). Tooltip:
-    il percorso e "Clic: apri · clic centrale: la sua cartella in nuova scheda". Un file che non c'è
-    più dà l'avviso come una cartella ("Percorso non trovato: …"); su una rete spenta lo dice il
-    glifo. Mentre il clic aspetta, nella colonna del glifo c'è l'anello, con o senza glifo (la rete
-    appena caduta non l'ha ancora), dopo `LOADING_AFTER` come "caricamento…" di una cartella: un
-    file che si apre subito non lampeggia (scelta di Zyruel, prompt 015). Un file diventato
+    Sposta su e giù, Togli dai preferiti; niente "Apri in nuova scheda". Tooltip: il percorso e "Clic: apri · clic
+    centrale: la sua cartella in nuova scheda". Un file che non c'è più dà l'avviso come una
+    cartella ("Percorso non trovato: …"); su una rete spenta lo dice il glifo. Mentre il clic
+    aspetta, nella colonna del glifo c'è l'anello, con o senza glifo (la rete appena caduta non
+    l'ha ancora), dopo `LOADING_AFTER` come "caricamento…" di una cartella, così un file che si
+    apre subito non lampeggia. Un file diventato
     cartella si corregge e si apre come cartella; se intanto si è andati altrove si resta lì e
     l'avviso lo dice ("Il preferito … ora è una cartella: si apre con un altro clic"). Trascinando
     sui preferiti, ciò che non si aggiunge (sparito, rete) lo dice l'avviso d'errore col primo
@@ -949,15 +930,15 @@ dell'applicazione: ogni comando ha il suo posto, e un menu che li raccoglie sare
     a"), ma è un file per l'icona, gli avvisi al maschile (anche con Ctrl+D a zip aperto) e i file
     trascinati, che non riceve; "Vai a" non elenca i preferiti-file. I file trascinati da uno zip
     aperto in [z]f (copie temporanee) non si rilasciano tra i preferiti;
-  - dopo i preferiti, a `GAP_L`, "Questo PC" (icona della shell) come nodo dell'albero, come
-    nella navigazione di Explorer, con le unità sotto rientrate di `SIDE_INDENT`. Ha a destra la
+  - dopo i preferiti, a `GAP_L`, "Questo PC" (icona della shell) come nodo dell'albero, con le
+    unità sotto rientrate di `SIDE_INDENT`. Ha a destra la
     freccia ˅/› dei titoli (`C_FAINT`, `C_DIM` sotto il mouse): clic sulla freccia, il ramo delle
     unità si chiude o si apre (ricordato); clic sul resto della voce, ci va. È evidenziata quando
     è aperta; a ramo chiuso porta la pillola `C_SEL_EDGE_PARENT` se la cartella aperta è su
     un'unità. Non riceve file trascinati. Menu (anche col tasto destro sulla freccia): Apri, Apri
     in nuova scheda, Connetti unità di rete…, Aggiungi percorso di rete…, Proprietà;
   - preferiti vuoti: una riga con la scorciatoia che li aggiunge, in `C_DIM`;
-  - unità di rete: il nome della condivisione come in Explorer ("Condivisione (G:)", o quello dato
+  - unità di rete: il nome della condivisione, come in Windows ("Condivisione (G:)", o quello dato
     dall'utente), non l'etichetta del disco sul server; `\\server\condivisione` nel tooltip
     ("Percorso di rete"). Nel loro menu, prima di Proprietà, "Disconnetti";
   - unità di rete e ottiche, percorsi di rete e preferiti su di loro arrivano dopo le voci locali,
@@ -968,7 +949,7 @@ dell'applicazione: ogni comando ha il suo posto, e un menu che li raccoglie sare
     colonna delle frecce dei titoli il glifo "unità scollegata" (`IC_OFFLINE`, DisconnectDrive) in
     `C_ERR`, al posto dello spazio libero e della barra d'uso. In un preferito sotto il mouse il
     cestino entra nella colonna e spinge il glifo alla sua sinistra, a `GAP_M`, con la stessa
-    dissolvenza: si vedono tutti e due (scelta di Zyruel); il clic va al glifo o al cestino dove si
+    dissolvenza: si vedono tutti e due; il clic va al glifo o al cestino dove si
     vedono in quell'istante, anche durante la dissolvenza. Il tooltip della voce ha in testa "Stato"
     col motivo ("scollegato: il server non risponde", "non raggiungibile: il server non accetta le
     credenziali", "non raggiungibile: condivisione non trovata", "scollegato: l'unità Q: non c'è")
@@ -980,7 +961,7 @@ dell'applicazione: ogni comando ha il suo posto, e un menu che li raccoglie sare
     contengono e dai preferiti sulla stessa unità o condivisione. Se la rete cade con una cartella lì
     dentro aperta, la rilettura che non riesce lascia la lista com'è (la cartella non è sparita) e
     lo dice la voce; F5 riprova;
-  - **il glifo si clicca** (scelta di Zyruel): cursore a manina e, sotto il mouse, il fondo
+  - **il glifo si clicca**: cursore a manina e, sotto il mouse, il fondo
     `C_HOVER_STRONG` del cestino; tooltip "Ricollega o togli" con lo stato e "Clic: scegli". Il clic
     apre sotto il glifo (se sotto non ci sta, sopra la riga: mai sul glifo, dove cadrebbe il
     secondo clic di un doppio clic) un menu: "Ricollega…" (non per una lettera che non c'è) e il
@@ -988,24 +969,24 @@ dell'applicazione: ogni comando ha il suo posto, e un menu che li raccoglie sare
     niente da ricollegare (`sideRemove`): "Togli dai preferiti", "Disconnetti" (unità di rete),
     "Elimina percorso di rete" (nel Cestino, si annulla con Ctrl+Z; avviso "Percorso di rete nel
     Cestino"; se il Cestino non c'è, la shell chiede se eliminarlo per sempre e l'avviso è
-    "Percorso di rete eliminato definitivamente": scelta di Zyruel, la parola dice da sola che Ctrl+Z
-    non lo rimette). Ctrl+Z e Ctrl+Y di un percorso di rete aggiornano subito la barra. "Ricollega…"
+    "Percorso di rete eliminato definitivamente": la parola dice da sola che Ctrl+Z non lo
+    rimette). Ctrl+Z e Ctrl+Y di un percorso di rete aggiornano subito la barra. "Ricollega…"
     è anche nel menu col tasto destro della voce. Mentre un'operazione di rete è in corso
     (ricollega, connetti, disconnetti) "Ricollega…", "Connetti unità di rete…" e "Disconnetti" sono
     spente. Mentre ricollega, al posto del glifo l'anello di `drawSpinner` (almeno un giro; senza
     animazioni, solo finché lavora); se Windows chiede le credenziali è la sua finestra; riuscito, il
     glifo sparisce subito e la voce si apre se la scheda è ancora nella cartella in cui era al clic,
     altrimenti si resta lì e l'avviso dice "Unità G: ricollegata" o "Condivisione
-    `\\server\condivisione` ricollegata" ("Avvisi": l'esito di un lavoro non porta via; scelta di
-    Zyruel); un preferito-file invece si apre con la sua app anche se intanto si è andati altrove
+    `\\server\condivisione` ricollegata" ("Avvisi": l'esito di un lavoro non porta via); un
+    preferito-file invece si apre con la sua app anche se intanto si è andati altrove
     (un'app non porta via dalla cartella); fallito, l'avviso con il motivo e la condivisione (è un'azione chiesta: si dice anche se
     la voce mostra già il glifo); annullato nella finestra di Windows, niente. Il doppio clic sul
     glifo conta come un clic. Un menu della barra agisce sulla voce per cui si è aperto anche se
     intanto la barra è stata riletta (una lettera in più sposta le altre); se la voce non c'è più,
     l'avviso "La voce non è più nella barra laterale";
   - **percorsi di rete** di Windows (una condivisione senza lettera, da "Aggiungi un percorso di
-    rete"): dopo le unità, sotto Questo PC, come in Explorer. Icona di cartella (quella di
-    Explorer, e niente rete per chiederla), il nome dato in Windows, spazio libero e barra d'uso
+    rete"): dopo le unità, sotto Questo PC. Icona di cartella (quella di Windows, senza chiederla
+    alla rete), il nome dato in Windows, spazio libero e barra d'uso
     come le unità quando arrivano; la pillola come le unità, sulla voce che contiene la cartella
     aperta. Tooltip: Tipo "Percorso di rete", `\\server\condivisione`, spazio. Menu: Apri, Apri in
     nuova scheda, Elimina percorso di rete, Proprietà. In "Questo PC" nella lista hanno il tipo
@@ -1057,9 +1038,8 @@ dell'applicazione: ogni comando ha il suo posto, e un menu che li raccoglie sare
     cambiato cursore o selezione (`selMark`); se la copia c'è ma un filtro o un gruppo chiuso la
     nasconde, un avviso col suo nome e il motivo ("Copia creata: note (6).txt, nascosta dal
     filtro", "…, in un gruppo chiuso"), anche quando il cursore non ci va perché nella stessa
-    lista si è cambiata selezione (scelta di Zyruel, prompt 015: si sa sempre dov'è la copia);
-    una copia solo fuori dalla parte visibile della lista non ha avviso (scelta di Zyruel del
-    2/12/2026: si trova scorrendo);
+    lista si è cambiata selezione: si sa sempre dov'è la copia. Una copia solo fuori dalla parte
+    visibile della lista non ha avviso: si trova scorrendo;
   - **annulla e ripeti** danno sempre un avviso, perché possono agire in un'altra cartella: cosa
     e dove ("Annullato lo spostamento: 3 elementi di nuovo in Download", "Annullata la copia di
     a.txt: nel Cestino", "Ripetuta la rinomina: di nuovo foto.jpg"). Se qualcosa non si è potuto
@@ -1097,7 +1077,7 @@ dell'applicazione: ogni comando ha il suo posto, e un menu che li raccoglie sare
   - **sul testo dell'anteprima** (tasto destro, anche con Shift, o tasto Menu con la tastiera nel
     testo, aperto sotto la prima riga): "Copia" (disattivata senza selezione) e "Seleziona tutto",
     come in ogni testo di Windows, con le scorciatoie Ctrl+C e Ctrl+A. Il tasto destro dà la
-    tastiera all'anteprima e non tocca la selezione. Proposta di Zyruel del 29/11/2026;
+    tastiera all'anteprima e non tocca la selezione;
   - il menu completo della shell compare quando Windows l'ha costruito (200–450 ms): lo fa un
     thread suo e intanto l'interfaccia continua. Un clic o un tasto in quell'attesa lo annulla:
     l'utente è passato ad altro e un menu che compare dopo sarebbe una sorpresa;
@@ -1114,10 +1094,10 @@ dell'applicazione: ogni comando ha il suo posto, e un menu che li raccoglie sare
     (è un'azione che si vede nel dialogo stesso); la scelta di una cartella non si tocca;
   - in "Questo PC": "Connetti unità di rete…" e "Aggiungi percorso di rete…" nel menu dello
     sfondo, "Disconnetti" su un'unità di rete. Il dialogo per connettere è quello di Windows (con
-    la nostra finestra come proprietaria); dopo la connessione si apre l'unità, come in Explorer.
-    Anche la procedura per aggiungere un percorso di rete è quella di Windows, in una finestra a
-    sé come in Explorer; quando la si chiude la barra laterale si rilegge e il percorso nuovo
-    compare sotto Questo PC. I nomi delle due voci sono quelli di Windows;
+    la nostra finestra come proprietaria); dopo la connessione si apre l'unità. Anche la
+    procedura per aggiungere un percorso di rete è quella di Windows, in una finestra a sé;
+    quando la si chiude la barra laterale si rilegge e il percorso nuovo compare sotto Questo PC.
+    I nomi delle due voci sono quelli di Windows;
   - **voci a spunta che non chiudono** (`MenuItem::keep`, il menu del filtro di una colonna): il
     clic, Invio o Spazio cambiano la spunta della voce e il menu resta aperto, con la voce ancora
     attiva, per sceglierne altre; lo chiudono Esc, un altro tasto (non un modificatore da solo) o il clic fuori. Il doppio clic
@@ -1125,7 +1105,7 @@ dell'applicazione: ogni comando ha il suo posto, e un menu che li raccoglie sare
     singole (vista, posizione dell'anteprima, colonne da mostrare) chiudono il menu come sempre;
   - **annulla e ripeti:** la voce dice cosa annulla ("Annulla spostamento", "Annulla nuova
     cartella"); senza niente da annullare è "Annulla", disattivata. Nel menu dello sfondo stanno
-    subito dopo Incolla, come in Explorer: "Annulla …" sempre, "Ripeti …" solo quando c'è.
+    subito dopo Incolla: "Annulla …" sempre, "Ripeti …" solo quando c'è.
 - **Tooltip:**
   - pannello `C_MENU`: titolo in `C_TEXT`, se serve su più righe; poi coppie etichetta (`C_DIM`) / valore (`C_TEXT`); le note senza etichetta in `C_DIM`;
   - larghezza massima `TIP_MAX_W` (520).
@@ -1135,7 +1115,7 @@ dell'applicazione: ogni comando ha il suo posto, e un menu che li raccoglie sare
   Col mouse come le caselle di Windows: sopra il cursore per scrivere (`IDC_IBEAM`); il clic mette
   il cursore tra le due lettere più vicine (con Maiusc allunga la selezione), trascinando si
   seleziona, il doppio clic seleziona la parola (tra i separatori di Ctrl+frecce). La tastiera
-  resta a chi l'aveva (issue #14).
+  resta a chi l'aveva.
 - **Barra di scorrimento:** solo il cursore, `C_SCROLL`, largo `SCROLL_W` (10) con margine; alto
   almeno `THUMB_MIN` (24).
 - **Pannello delle opzioni** (⚙ · Ctrl+,): pannello sovrapposto
@@ -1181,8 +1161,8 @@ dell'applicazione: ogni comando ha il suo posto, e un menu che li raccoglie sare
   - tra i preferiti, una **linea d'inserimento**: pillola alta `EDGE` in `C_SEL_EDGE`, larga come le
     voci; si inserisce nella fascia `DRAG_GAP` (un quarto) in alto o in basso di una voce, o sul
     titolo "Preferiti" (in fondo); al centro della voce si rilascia nella cartella (un preferito-file,
-    anche uno zip, non riceve niente); si aggiungono cartelle e file (scelta di Zyruel: come dal
-    menu); le copie temporanee di file trascinati da uno zip non si rilasciano;
+    anche uno zip, non riceve niente); si aggiungono cartelle e file, come dal menu; le copie
+    temporanee di file trascinati da uno zip non si rilasciano;
   - l'azione si scrive accanto al cursore con le parole di Windows ("Sposta in %1", "Copia in %1",
     "Crea collegamento in %1", "Aggiungi ai preferiti"), sotto l'immagine trascinata di Windows. Se
     la sorgente non la mostra, la scriviamo noi in un pannello come il tooltip;
@@ -1198,9 +1178,9 @@ dell'applicazione: ogni comando ha il suo posto, e un menu che li raccoglie sare
   percorso e le barre della lista: le righe che non ci stanno in una colonna vanno in colonne
   affiancate verso sinistra, larghe `STATS_W` (o quanto permette una finestra più stretta), a `GAP_XL` l'una dall'altra, della stessa altezza (un
   titolo non resta in fondo a una colonna); se neanche così ci stanno si perdono le ultime, mai le
-  prime. Sopra il pannello non compare il tooltip di ciò che sta sotto (coprirebbe i valori). Hover,
-  manina e clic invece arrivano ancora a ciò che sta sotto: Zyruel il 2/12/2026 ha scelto che non
-  passi niente, come per gli altri pannelli sovrapposti; da fare (`docs/da-sistemare.md`).
+  prime. Come negli altri pannelli sovrapposti, a ciò che sta sotto non arriva niente: né il
+  tooltip (coprirebbe i valori), né hover, manina e clic. Il codice lascia ancora passare hover,
+  manina e clic (`docs/da-sistemare.md`).
 - **"Vai a"** (Ctrl+P · Ctrl+G · clic sul percorso vuoto, `goto.cpp`): pannello sovrapposto (`drawPanel`,
   `R_M`, compare come il menu) centrato in orizzontale, appena sotto la riga del percorso, largo
   al massimo `GOTO_W` (600). Il resto della finestra non si attenua: è un'azione rapida, come un menu.
@@ -1287,7 +1267,7 @@ dell'applicazione: ogni comando ha il suo posto, e un menu che li raccoglie sare
   (`K(M_..., KC | KS, 'N')`): la tabella lo esegue (con lo stesso codice della voce di menu) e ne
   scrive il nome ("Ctrl+Shift+N"). Vale solo con esattamente quei modificatori (Ctrl+Shift+W non
   chiude la scheda). In `onKey` restano scritti a mano solo i tasti che dipendono dal contesto.
-  Eccezione scelta con Zyruel: il menu del filtro di una colonna si apre solo col mouse (l'imbuto
+  Eccezione: il menu del filtro di una colonna si apre solo col mouse (l'imbuto
   nell'intestazione); da tastiera Esc toglie i filtri.
 - **Si seguono le convenzioni di Windows e dei browser:** Ctrl+C/X/V, F2, Canc, Alt+frecce,
   Ctrl+T/W/Tab, Ctrl+L, F5, Alt+P (il riquadro di anteprima di Explorer), Ctrl+Z e Ctrl+Y
@@ -1308,7 +1288,7 @@ dell'applicazione: ogni comando ha il suo posto, e un menu che li raccoglie sare
   e Ctrl+C copia di nuovo i file.
 - **Durante una rinomina la tastiera resta alla casella:** il tasto destro, che lì non apre menu,
   non la passa al testo o all'anteprima; Invio, Esc e Ctrl+A restano della rinomina. Il clic
-  altrove la conferma, come prima.
+  altrove la conferma.
 
 ### Tooltip
 - Compaiono dopo `TIP_DELAY` (500 ms) fermi su un elemento; passando a un elemento vicino entro
@@ -1357,68 +1337,7 @@ dell'applicazione: ogni comando ha il suo posto, e un menu che li raccoglie sare
 
 ---
 
-## 10. Codice
-
-- **Valori visivi solo da `theme.h`**, letti con `px()`. Un numero visivo scritto direttamente nel
-  codice nuovo è un errore. I valori sparsi rimasti nel codice più vecchio si migrano quando si
-  tocca quel codice.
-- **Componenti riusati:** `rect`, `drawText` (`drawTextMarked` per evidenziare lettere), `TextField`,
-  `drawPanel`, il menu (`menuAdd`/`menuPlace`), le voci e la barra di scorrimento degli elenchi nei
-  pannelli (`drawPanelItem`, `drawPanelScroll`; in orizzontale `drawPanelScrollH`, con il cursore di
-  `panelThumb` anche per il mouse), il tooltip (`tipRow`), `notice`. Niente seconde
-  implementazioni dello stesso componente.
-- **Animazioni** solo con `approach`, `hoverFadeUpdate`/`hoverAlpha`, `easeOut` e `fadeA`; quando
-  le voci di un elenco si rifanno a pannello aperto, `hoverFadeMoved` (§5, "Dissolvenze leggere").
-  Ogni animazione imposta `A.animActive` finché si muove: è l'unico modo per avere un altro frame.
-- **Mai aspettare bloccando il thread dell'interfaccia:** né il disco né il vsync. Il ciclo principale
-  aspetta il vsync insieme ai messaggi (`MsgWaitForMultipleObjectsEx`). Eccezioni volute e misurate:
-  `dwmFlush` nel passaggio WARP → GPU (una volta), l'attesa della GPU con F12 aperto (per misurarla),
-  e la scrittura dei file in coda (`saveFlush`) quando la finestra non c'è più: alla fine del
-  processo, in `WM_ENDSESSION` e nel `WM_DESTROY` della principale, prima di liberare il mutex
-  dell'istanza unica (0,2–0,8 ms, "chiusura: file salvati" nel registro). Nel caso peggiore, un
-  file che un'altra finestra sta leggendo proprio allora, la rinomina si riprova fino a
-  (`SAVE_TRIES` − 1) × `SAVE_RETRY` = 80 ms per file; `profili.txt` può aspettare anche il mutex
-  delle altre finestre (`PROFILE_LOCK_WAIT`, 1 s) e la sua rilettura (altri 80 ms). Un tentativo
-  solo perderebbe l'ultima modifica, e lì nessuno aspetta la finestra.
-- **GPU persa** (driver aggiornato o reimpostato): non si disegna finché un thread non crea un
-  device nuovo (GPU, altrimenti WARP); poi glifi e icone si rifanno al primo uso, anteprima e
-  miniature tornano dalle copie in RAM (`hybrid.cpp`). Nel log: "GPU persa", "GPU ripristinata".
-- **Lavoro lento su un thread,** con il risultato consegnato alla finestra via `PostMessage` e un
-  contatore di generazione per scartare i risultati superati. Vale anche per le cose piccole che
-  toccano il disco o un altro processo: creare una cartella, avviare un processo, aprire o chiudere
-  un handle su una cartella (il watcher), scrivere il log. Un lock preso dal thread UI non si tiene
-  mai durante una scrittura su disco.
-- **Soglie del registro dei rallentamenti** (`LOG_*`) e tempi del lavoro in background
-  (`WATCH_BATCH`, `SIDE_RELOAD`, `ZIP_TEMP_KEEP`, i tempi della dimensione delle cartelle
-  `DS_*`, le attese del salto dei dialoghi `FD_*`, i
-  tentativi sugli appunti aperti da un altro programma `CLIP_*`) stanno
-  in `theme.h` come gli altri tempi.
-  `LOG_ZIP` (100 ms) segna la lettura di una directory centrale ("zip: elenco lento") e
-  un'estrazione ("zip: estrazione", col codice in MB) sui loro thread.
-- **Percorsi dentro uno zip** (`zip.cpp`): su un thread li riconosce `zipSplit`/`zipInside` (un
-  `GetFileAttributes` solo sui prefissi che finiscono in ".zip"); sul thread UI la cartella aperta
-  (`Listing::zipLen`), o `zipPathLike` a vista dove sbagliare costa solo un'icona generica. Una
-  funzione nuova che legge un file dal suo percorso deve passare da lì (lettura in memoria con
-  `zipReadMem`), e non chiedere niente alla shell su questi percorsi: la shell userebbe zipfldr.
-- **Ciò che la shell fa sul thread UI si misura a parte** (`hitchLog` con "oggetto della shell"): i
-  messaggi che entrano nei cicli modali della shell sono esclusi dal conteggio dei messaggi lenti
-  (`g_shellCalls`), quindi senza questa misura il tempo non si vedrebbe. Lo stesso contatore lo
-  alza ogni `WM_ENTERMENULOOP` (`wndProc`): un menu di Windows, come quello della finestra aperto
-  con Alt+Spazio dentro `WM_SYSCHAR`, è tempo dell'utente qualunque messaggio l'abbia aperto. Il menu completo della
-  shell e i comandi della shell senza menu (Shift+Canc, Proprietà, Apri con: `shellVerb`, o
-  `shellVerbPath` per un percorso intero) non stanno sul thread UI: li fa il thread del menu
-  (`smRun`), che segna "menu della shell lento" e "comando della shell lento" oltre `LOG_MENU`; F12
-  mostra i due tempi. Niente `SHObjectProperties` né `SHOpenWithDialog` sul thread UI.
-- **File di [z]f** in `%APPDATA%\z-f`, scritti con `saveDataAsync`: file temporaneo, poi
-  rinominato.
-- **Ogni modulo nuovo** entra in `z-f.cpp` (unity build), nella tabella dei moduli di
-  `ARCHITETTURA.md` e qui, se ha una parte visibile.
-- **Per ogni funzione nuova:** misurare i tempi, controllare `z-f-log.txt`, provare sul PC vero,
-  aggiornare `ARCHITETTURA.md`, `NOVITA.md`, DESIGN e, se cambia l'uso, il README.
-
----
-
-## 11. Elementi previsti
+## 10. Elementi previsti
 
 Nessuno al momento. Un elemento previsto si descrive qui prima di costruirlo, poi passa nella
 sezione 7.

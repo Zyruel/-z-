@@ -104,7 +104,7 @@ con grep prima di segnalare.
   Le parole private non si scrivono mai in un file del repository, nemmeno nel resoconto in
   `build\`: si dice "parola privata" con `file:riga`.
 
-### Correttezza (CLAUDE.md, principio 3; DESIGN §1.3, §10)
+### Correttezza (CLAUDE.md, principio 3; DESIGN §1.3; ARCHITETTURA, "Regole comuni del codice")
 
 - **Disco, shell, rete o attese sul thread UI.** Da cercare: `CreateFile`, `GetFileAttributes*`,
   `FindFirstFile`, `ReadFile`/`WriteFile`, `CopyFile`/`MoveFile`/`DeleteFile`,
@@ -153,7 +153,7 @@ con grep prima di segnalare.
   collegamenti, `fdStart`, `updStartup`). Una cosa nuova messa prima di lì va giustificata con
   la misura dell'avvio (`prove\avvio.bat`).
 
-### Velocità (CLAUDE.md, principio 2; DESIGN §1.2, §10)
+### Velocità (CLAUDE.md, principio 2; DESIGN §1.2; ARCHITETTURA, "Misure e diagnostica")
 
 - Una funzione nuova ha la sua misura: una riga in F12 (`render.cpp`), un `hitchLog` con la soglia
   `LOG_*` di `theme.h` per i casi lenti, o la barra dei tempi; e in `docs/ARCHITETTURA.md` la riga
@@ -170,12 +170,12 @@ con grep prima di segnalare.
 - Ogni azione senza un effetto visibile immediato dà un avviso (DESIGN §7, *Avvisi*); gli errori
   dicono cosa e perché (§9).
 
-### Coerenza (CLAUDE.md, principio 5; DESIGN §2–§10)
+### Coerenza (CLAUDE.md, principio 5; DESIGN §2–§9)
 
 - **Numeri visivi fuori da `theme.h`/`px()`:** colori (`0xFF…`) fuori da `theme.h`, misure e
   raggi scritti come numeri, costanti `ui::` usate senza `px()`. Anche i **tempi**: durate delle
   animazioni, ritardi, timer (`SetTimer` con un numero), soglie del log e tempi del lavoro in
-  background (DESIGN §10: come `WATCH_BATCH`, `SIDE_RELOAD`, `ZIP_TEMP_KEEP`) stanno in
+  background (ARCHITETTURA, "Regole comuni del codice": come `WATCH_BATCH`, `SIDE_RELOAD`, `ZIP_TEMP_KEEP`) stanno in
   `theme.h`, non in costanti locali del modulo. Eccezioni scritte: i `+ 1`/`- 1`/`- 2` di 1 px per
   le linee, `ROW_EXTRA` arrotondato con `lroundf`, le metà per centrare (`* 0.5f`, `/ 2`), la
   scala stessa (`A.scale`). Costanti che non sono visive né tempi (id dei controlli di Windows,
@@ -254,8 +254,8 @@ provare solo a mano va anche in `prove\da-verificare.md`.
 
 ### Documenti (con `tutto`, fetta D; con `cambiati`, se i documenti sono cambiati)
 
-- Ogni componente e ogni funzione nominati in CLAUDE.md, nella sezione 10 di DESIGN.md e in
-  questa lista esiste davvero (grep nel codice).
+- Ogni componente e ogni funzione nominati in CLAUDE.md, in "Regole comuni del codice" di
+  ARCHITETTURA.md e in questa lista esiste davvero (grep nel codice).
 - `kShortcuts` contro la tabella "Scorciatoie" del README: tasti mancanti, in più o descritti in
   modo diverso.
 - Ogni modulo di `src/z-f.cpp` è nella tabella dei moduli di `docs/ARCHITETTURA.md`, e viceversa.
@@ -266,9 +266,11 @@ provare solo a mano va anche in `prove\da-verificare.md`.
 ### Eccezioni scritte (non sono violazioni)
 
 - Il `MessageBox` se Direct3D non parte all'avvio (`main.cpp`; DESIGN §1.7).
-- `dwmFlush` nel passaggio WARP → GPU, una volta; l'attesa della GPU con F12 aperto (DESIGN §10).
+- `dwmFlush` nel passaggio WARP → GPU, una volta; l'attesa della GPU con F12 aperto
+  (ARCHITETTURA, "Regole comuni del codice").
 - `saveFlush` a finestra già distrutta: fine processo (`main.cpp`), `WM_ENDSESSION` e `WM_DESTROY`
-  della principale prima di liberare il mutex (`input.cpp`; DESIGN §10).
+  della principale prima di liberare il mutex (`input.cpp`; ARCHITETTURA, "Regole comuni del
+  codice").
 - L'avvio prima del primo frame (`main.cpp`): la consegna della cartella a un [z]f già aperto,
   l'attesa del thread del driver con "solo GPU", la breve attesa delle prime letture.
 - I debiti tecnici noti di CLAUDE.md (l'attesa vsync lunga, i ritocchi da 1 px): non si
@@ -309,7 +311,7 @@ Forma:
 
 ## Correttezza
 - `src/modulo.cpp:123` — cosa non va, in una o due frasi (scenario concreto).
-  Regola: CLAUDE.md principio 3 / DESIGN §10. Proposta: correzione in una riga.
+  Regola: CLAUDE.md principio 3 / DESIGN §1.3. Proposta: correzione in una riga.
 ...
 
 ## Eccezioni scritte incontrate
