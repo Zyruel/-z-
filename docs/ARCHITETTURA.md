@@ -361,6 +361,19 @@ condivise sono in `app.h`.
   tutto è la lettura (nomi 5,6 MB, chiavi 6,2, minuscole 5,6, voci 1,2: sezione "Lettura delle
   cartelle e lista"); la cache delle dimensioni delle cartelle, con 41.000 voci, pesa da 4 a 6 MB
   (sezione "Dimensione delle cartelle");
+- un device in più nello stesso processo (3/12/2026, RTX 5070 Ti, driver 32.0.16.2124, monitor
+  a 175%, swapchain da 1600×1000 pixel fisici; `prove\device-misura.cpp`, un processo nuovo per
+  caso, tre prove ciascuno, `prove\memoria.ps1`). Il programma ha solo device, swapchain e un
+  clear, senza le risorse di [z]f:
+  - A, un device e una finestra: privata 51,9–53,1 MB, GPU dedicata 25,0, 15 thread, 342–348
+    handle; device creato in 143–167 ms (il primo carica il driver), swapchain in 3,4–4,4 ms;
+  - B, due device e due finestre: privata 65,3–65,7 MB, GPU dedicata 49,7, 25 thread, 431
+    handle; il secondo device in 33–48 ms, la seconda swapchain in 2,1–2,8 ms;
+  - C, un device e due finestre (due swapchain): privata 51,6–53,4 MB, GPU dedicata 37,5, 15
+    thread, 349 handle; la seconda swapchain in 1,1–1,8 ms;
+  - quindi, per finestra in più: un device suo costa circa 13 MB di privata, 25 MB sulla GPU e
+    10 thread (B − A); una swapchain sul device comune solo i suoi due buffer, 12,5 MB sulla GPU
+    (1600 × 1000 × 4 byte × 2), e niente di privata (C − A).
 - avvio che consegna la cartella alla principale ed esce: 11–13 ms, processo compreso (il primo
   58 ms, a disco freddo): è anche il costo in più di una finestra separata, prima del suo avvio.
 - l'icona pesa 46 KB nell'exe (1.097.728 byte) e non cambia il contenuto visibile

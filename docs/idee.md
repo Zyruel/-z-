@@ -281,8 +281,16 @@ dal prompt 013 (le schede di una finestra; sezione qui sotto), e con un processo
 tenere tutte le finestre.
 
 - **Cosa servirebbe:** lo stesso device per tutte le finestre, ognuna con la sua swapchain. Un
-  processo con un device per finestra risparmierebbe poco, se la memoria del driver è per device:
-  va misurato prima con un programma in `prove\` che crea due device nello stesso processo. Poi
+  processo con un device per finestra risparmierebbe poco, se la memoria del driver è per device.
+  **Misurato (Verificato, 3/12/2026, prompt 029, `prove\device-misura.cpp`; numeri in
+  `ARCHITETTURA.md`, misure della memoria):** la memoria del driver è soprattutto per processo,
+  non per device. In un processo che ha già un device, un secondo device con la sua finestra
+  costa circa 13 MB di privata, 25 MB sulla GPU e 10 thread, e si crea in 33–48 ms. Una seconda
+  swapchain sullo stesso device costa solo i suoi buffer (12,5 MB sulla GPU a 1600×1000, niente
+  di privata) e si crea in 1–2 ms. *Deduzione:* oggi una finestra in più è un processo intero
+  (circa 75 MB di privata); in un processo solo costerebbe circa 13 MB con un device per
+  finestra, poco più dei buffer della swapchain con il device comune. Il grosso del risparmio
+  viene già dal processo unico; il device comune toglie ancora i 13 MB e i 10 thread. Poi
   lo stato di ogni finestra (`A`, `G` e gli `static` dei moduli) separato, per esempio un thread
   per finestra con `thread_local`, e le cache di icone e miniature condivise.
 - **Frena:** un crash chiuderebbe tutte le finestre (si attenua riaprendole con le schede,

@@ -6,6 +6,9 @@
 
 | Prompt | Stato | Dopo | In parallelo con |
 | --- | --- | --- | --- |
+| [028 · Cartelle affiancate: design e piano](028-affiancate-design.md) | pronto | — | — |
+| [030 · Tutte le finestre in un solo processo: design e piano](030-processo-unico-design.md) | pronto | 029 | — |
+| [031 · I preferiti come launcher dall'area di notifica: design e piano](031-launcher-tray-design.md) | pronto | 030 | — |
 
 Il prossimo passo si sceglie con Zyruel da `docs/idee.md` e diventa un prompt qui.
 

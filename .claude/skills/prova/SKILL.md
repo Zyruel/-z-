@@ -208,8 +208,10 @@ può (con il controllo dello schermo); altrimenti gli si chiede uno screenshot. 
 - misure e confronti a parte, senza interfaccia: `zip-prova.cpp`, `collegamenti-prova.cpp`,
   `dialoghi-prova.cpp`, `shell-verbi.cpp`, `vai-a-misura.cpp`, `costi-frame.cpp`,
   `ime-avvio.cpp`, `icona-grande-prova.cpp`, `icona-misure.cpp` (l'icona di [z]f a ogni misura
-  da 100% a 225% senza cambiare il DPI: tempo e immagine); come si compilano è scritto in cima a
-  ognuno;
+  da 100% a 225% senza cambiare il DPI: tempo e immagine), `device-misura.cpp` (memoria e tempi
+  di uno o due device Direct3D e di una o due swapchain nello stesso processo: un caso per
+  processo con l'argomento `A`, `B` o `C`, PID stampato, poi `memoria.ps1`); come si compilano
+  è scritto in cima a ognuno;
 - `online-prova.cpp`: file solo online senza OneDrive (una radice di sincronizzazione finta con
   l'API Cloud Files di Windows). `passi` misura le chiamate di [z]f su segnaposto nuovi;
   `attendi <secondi>` resta in ascolto mentre si prova z-f-dev sulla cartella con
