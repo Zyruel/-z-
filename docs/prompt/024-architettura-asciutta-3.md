@@ -12,11 +12,12 @@ Ultima parte di 022–023, stessa decisione (`locale/decisioni.md`, 3/12/2026).
 `docs/ARCHITETTURA.md` da "## Barra laterale" alla fine; una sezione già riscritta come esempio.
 
 ## Da fare
-1. Come i passi 1–5 di 022 (in git: `git show <commit>:docs/prompt/022-architettura-asciutta-1.md`).
+1. Come i passi 1–5 di 022 (in git: `git show 5afbfef:docs/prompt/022-architettura-asciutta-1.md`).
 2. Le sezioni "Compilare" e "Controllo prima del push" contro `/prova`, `/rilascio` e `CLAUDE.md`:
    ciò che è già scritto lì diventa un rimando (una cosa in un posto solo).
-3. `bash prove/doc-confronto.sh docs/ARCHITETTURA.md` sull'ultimo commit prima di 022: il
-   confronto di tutto il file.
+3. `bash prove/doc-confronto.sh docs/ARCHITETTURA.md` sull'ultimo commit prima di 022
+   (`5afbfef`): il confronto di tutto il file. Le righe di 022 e 023 sono già state guardate: per
+   la sola parte di 024, prima anche contro `HEAD`.
 
 ## Fuori dal compito
 Il codice; `CLAUDE.md` e le skill (i doppioni si segnalano a Zyruel).

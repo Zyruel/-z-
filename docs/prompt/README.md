@@ -6,7 +6,6 @@
 
 | Prompt | Stato | Dopo | In parallelo con |
 | --- | --- | --- | --- |
-| [023](023-architettura-asciutta-2.md) · ARCHITETTURA più asciutta, 2 | pronto | 022 | nessuno |
 | [024](024-architettura-asciutta-3.md) · ARCHITETTURA più asciutta, 3 | pronto | 023 | nessuno |
 | [025](025-controllo-documenti.md) · /controllo sui documenti | pronto | 024 | nessuno |
 

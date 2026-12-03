@@ -9,6 +9,8 @@
 # 0,05–0,10 ms), le scorciatoie (Ctrl+Shift+P, Alt+↑) e i titoli in grassetto delle voci.
 # Si legge riga per riga: un testo tra apici o in grassetto spezzato da un a capo non si trova, quindi
 # una voce "sparita" (o un "2 voci" nato da apici spezzati nella versione vecchia) va cercata nel file.
+# Lo stesso per un nome tra apici dentro un titolo in grassetto (**Tabelle (`MD_TABLE`):**): conta il
+# grassetto intero, e il nome risulta sparito se prima stava fuori dal grassetto.
 set -euo pipefail
 file=${1:?"uso: $0 <file.md> [riferimento]"}
 ref=${2:-HEAD}
