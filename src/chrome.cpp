@@ -40,7 +40,7 @@ static int frameY() { return sysMetric(SM_CYFRAME) + sysMetric(SM_CXPADDEDBORDER
 // F12; oltre LOG_MSG va nel registro, perché la chiamata dopo il primo frame (main.cpp) non è
 // dentro un messaggio e non si conterebbe (quella di onDpi sì).
 static void appIconSet() {
-    static HICON iconBig, iconSmall;
+    static thread_local HICON iconBig, iconSmall;
     double t0 = nowMs();
     HINSTANCE inst = GetModuleHandleW(nullptr);
     HICON b = (HICON)LoadImageW(inst, MAKEINTRESOURCEW(ZF_ICON), IMAGE_ICON, sysMetric(SM_CXICON), sysMetric(SM_CYICON), 0);
@@ -60,7 +60,8 @@ struct Chrome {
     int pressed = CH_NONE;   // pulsante di sistema premuto
     HoverFade fade;
     bool ncTracking = false;
-} CH;
+};
+static thread_local Chrome CH; // della finestra: thread_local diretto, solo inizializzazioni costanti (base.h, ZF_WIN)
 
 // Rettangoli dei pulsanti (coordinate client)
 static bool chromeRect(int id, float& x, float& y, float& w, float& h) {

@@ -145,7 +145,9 @@ struct GotoPanel {
     int hot = 0, first = 0, visible = 0;
     HoverFade fade;               // la voce attiva entra in dissolvenza (DESIGN §5); da capo a ogni apertura
     float x = 0, y = 0, w = 0, h = 0, fieldY = 0, listY = 0, ih = 0; // geometria
-} GT;
+};
+static thread_local GotoPanel* t_gt = nullptr; // della finestra (base.h, ZF_WIN; winStateNew)
+#define GT ZF_WIN(t_gt, "GT")
 
 static bool gotoIsOpen() { return GT.open; }
 

@@ -128,8 +128,38 @@ static LRESULT onCopyData(const COPYDATASTRUCT* cd) {
     return 1;
 }
 
+// Lo stato di una finestra, sul thread che la fa vivere (base.h, ZF_WIN): l'elenco intero dei
+// puntatori thread_local dei moduli, qui e solo qui. Per ora la finestra è una per processo e vive
+// quanto lui: niente da liberare (prima della fase 2, prompt 033). Con le parentesi: i campi senza
+// inizializzatore (le misure del layout in App) partono da zero come quando erano statici, anche
+// se arrivano messaggi (WM_NCHITTEST) prima del primo layout
+static void winStateNew() {
+    t_app = new App();
+    t_f = new GlyphCache();
+    t_fi = new IconFont();
+    t_fm = new MonoFont();
+    t_fs = new StyleFonts();
+    t_cb = new CrumbBar();
+    t_dd = new DragState();
+    t_gt = new GotoPanel();
+    t_mq = new Marquee();
+    t_op = new OptionsPanel();
+    t_pv = new Preview();
+    t_pm = new ProfileMenu();
+    t_tip = new Tooltip();
+    t_uh = new UndoState();
+    t_sm = new std::vector<SmThread>();
+    t_favPending = new std::vector<FavPending>();
+    t_favOpenedInReconnect = new std::vector<std::wstring>();
+    t_netReconnect = new std::wstring();
+    t_watchPath = new std::wstring();
+    t_pvWatchPath = new std::wstring();
+    t_paneAfter = new std::vector<std::function<void()>>();
+}
+
 int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
     SetUnhandledExceptionFilter(crashFilter);
+    winStateNew();
 
     // Argomenti già preparati dal runtime C: niente CommandLineToArgvW, che caricherebbe
     // shell32.dll all'avvio (con MSVC si carica solo quando serve, sul thread delle icone)
@@ -314,6 +344,15 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
     MSG msg;
     double probeIconsFrom = 0;           // --prova-avvio: si aspettano le prime icone da qui
     const UINT kProbeIconWait = 2000;    // ms; se non arrivano, si chiude lo stesso
+    // --prova-avvio, dopo le icone: frame disegnati di seguito sulla stessa schermata, per il tempo
+    // CPU di un frame (A.frameMs) a regime, senza schermo né F12 (prove/avvio-confronto.sh). Solo
+    // sul renderer definitivo (nell'ibrido dopo il passaggio alla GPU: i frame di WARP e il passaggio
+    // non sono il regime) e solo i frame disegnati davvero (g_frame: render() può uscire subito, con
+    // la finestra ridotta a icona); senza GPU o senza frame si chiude dopo kProbeFrameWait
+    const size_t kProbeFrames = 120;
+    const double kProbeFrameWait = 5000; // ms
+    std::vector<double> probeFrames;
+    double probeFramesFrom = 0;          // la serie (o l'attesa della GPU) è cominciata qui
     for (;;) {
         if (!A.dirty && !animating()) {
             if (GetMessageW(&msg, nullptr, 0, 0) <= 0) break;
@@ -335,7 +374,9 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
         }
         if (quit) break;
         if ((A.dirty || animating()) && (g_vsyncToken || !G.waitable)) {
+            uint64_t drawn = g_frame;
             render();
+            if (probeFramesFrom > 0 && (A.switched || g_gpuPref == GPU_WARP) && g_frame != drawn) probeFrames.push_back(A.frameMs);
         }
         if (!A.sideStarted && A.firstFrameDone) { // dopo il primo frame: nomi delle unità, spazio libero
             if (activateLater) { // primo piano, se Windows lo permette ancora (nessun clic altrove nel frattempo)
@@ -363,7 +404,24 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
             hitchLog("prova avvio: icone", I.firstAt > 0, I.firstAt);
             hitchLog("prova avvio: icona fin.", sysMetric(SM_CXICON), A.iconMs); // appIconSet, codice = misura grande
             probeIconsFrom = 0;
-            PostMessageW(A.hwnd, WM_CLOSE, 0, 0);
+            probeFrames.reserve(kProbeFrames);
+            probeFramesFrom = nowMs();
+        }
+        if (probeFramesFrom > 0) { // il timer 16 sveglia il ciclo anche se non si disegna
+            size_t n = probeFrames.size();
+            // Ridotta a icona non c'è niente da misurare, e render() che esce prima del vsync
+            // farebbe girare il ciclo a vuoto (provato: 4,3 s di CPU in 6 s): si chiude subito
+            if (n >= kProbeFrames || nowMs() - probeFramesFrom >= kProbeFrameWait || IsIconic(A.hwnd)) {
+                if (n) { // mediana e 90%; il codice è il numero di frame
+                    std::sort(probeFrames.begin(), probeFrames.end());
+                    hitchLog("prova avvio: frame", (unsigned)n, probeFrames[n / 2]);
+                    hitchLog("prova avvio: frame 90%", (unsigned)n, probeFrames[n * 9 / 10]);
+                }
+                probeFramesFrom = 0;
+                PostMessageW(A.hwnd, WM_CLOSE, 0, 0);
+            } else if (A.switched || g_gpuPref == GPU_WARP) {
+                A.dirty = true; // un frame dopo l'altro, al ritmo del vsync
+            }
         }
     }
     saveFlush();

@@ -113,7 +113,7 @@ static void fdJump(FdWork* w, const std::wstring& path, unsigned gen, double ask
         SendMessageTimeoutW(edit, WM_SETTEXT, 0, (LPARAM)old, f, ui::FD_MSG_WAIT, &r); // il nome proposto torna
     }
     // F12. Più dialoghi insieme hanno più thread: un intero a 64 bit scritto con Interlocked non si spezza
-    InterlockedExchange64(&A.fdJumpUs, (LONG64)((nowMs() - t0) * 1000));
+    InterlockedExchange64(&g_fdJumpUs, (LONG64)((nowMs() - t0) * 1000));
 }
 
 // Il thread del salto di un dialogo: fa l'ultima richiesta controllata finché ne arrivano, poi finisce

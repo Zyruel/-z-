@@ -6,8 +6,10 @@
 #     --senza file.txt   toglie quel file di %APPDATA%\z-f-dev prima di ogni avvio (si ripete per
 #                        più file); alla fine i dati di prima tornano (prove/dati-dev.sh)
 #     -- argomenti       passati a tutte e due (per esempio -- --profilo=Lavoro)
-# Ogni avvio è "--prova-avvio" (main.cpp): la finestra si chiude da sola dopo la prima icona vera e
-# scrive nel registro accanto al suo exe "prova avvio: contenuto", "primo fuoco" e "icone". Si
+# Ogni avvio è "--prova-avvio" (main.cpp): dopo la prima icona vera la finestra disegna 120 frame di
+# seguito e si chiude da sola; scrive nel registro accanto al suo exe "prova avvio: contenuto",
+# "primo fuoco", "icone", e "frame" e "frame 90%" (tempo CPU di un frame, mediana e 90%: le build
+# senza questa misura, prima del prompt 032, danno "-"). Si
 # leggono solo le righe aggiunte da quell'avvio, così le due build possono stare nella stessa
 # cartella e condividere il registro. La build di prima si fa come in /prova sezione 7
 # (git worktree nello scratchpad, build.bat dev lì).
@@ -67,7 +69,7 @@ for i in $(seq 1 "$giri"); do
         "$e" --prova-avvio "${argomenti[@]}" || true # aspetta che si chiuda da sola
         # "hh:mm:ss.mmm  prova avvio: contenuto 0x0001     77.7 ms": la voce e il numero prima di "ms"
         tail -n +"$((righe + 1))" "$log" | tr -d '\r' | awk -v b="$b" '
-            /prova avvio: (contenuto|primo fuoco|icone) / {
+            /prova avvio: (contenuto|primo fuoco|icone|frame|frame 90%) / {
                 v = $(NF - 1); sub(/^.*prova avvio: /, ""); sub(/ +0x.*$/, ""); print b "\t" $0 "\t" v
             }' >> "$esiti"
         sleep 0.3
@@ -78,15 +80,15 @@ echo
 
 # Mediane per build e voce
 printf '%-14s %10s %10s %10s\n' "" "prima" "nuova" "differenza"
-for voce in "contenuto" "primo fuoco" "icone"; do
+for voce in "contenuto" "primo fuoco" "icone" "frame" "frame 90%"; do
     m=()
     for b in 0 1; do
         m[$b]="$(awk -F'\t' -v b="$b" -v v="$voce" '$1 == b && $2 == v { print $3 }' "$esiti" | sort -g |
-            awk '{ a[NR] = $1 } END { if (!NR) print "-"; else if (NR % 2) print a[(NR + 1) / 2]; else printf "%.1f\n", (a[NR / 2] + a[NR / 2 + 1]) / 2 }')"
+            awk '{ a[NR] = $1 } END { if (!NR) print "-"; else if (NR % 2) print a[(NR + 1) / 2]; else printf "%.2f\n", (a[NR / 2] + a[NR / 2 + 1]) / 2 }')"
     done
     n="$(awk -F'\t' -v v="$voce" '$1 == 1 && $2 == v' "$esiti" | wc -l)"
     d="-"
-    [ "${m[0]}" != "-" ] && [ "${m[1]}" != "-" ] && d="$(awk -v a="${m[0]}" -v c="${m[1]}" 'BEGIN { printf "%+.1f", c - a }')"
+    [ "${m[0]}" != "-" ] && [ "${m[1]}" != "-" ] && d="$(awk -v a="${m[0]}" -v c="${m[1]}" 'BEGIN { printf "%+.2f", c - a }')"
     printf '%-14s %10s %10s %10s   (%s avvii)\n' "$voce" "${m[0]}" "${m[1]}" "$d" "$n"
 done
-echo "tempi in ms dall'avvio del processo; mediane di $giri giri alternati"
+echo "tempi in ms: dall'avvio del processo, frame per frame; mediane di $giri giri alternati"

@@ -26,7 +26,7 @@ static TextField* fieldAt(int x, int y) {
 }
 
 // Casella in cui si sta selezionando col mouse premuto (fieldMouseDown), fino al rilascio
-static TextField* g_fieldDrag = nullptr;
+static thread_local TextField* g_fieldDrag = nullptr;
 
 // Pressione nella casella (dbl: secondo clic di un doppio clic, la parola): il cursore va lì e,
 // trascinando, si seleziona. La tastiera resta a chi l'aveva: la casella è già quella che scrive
@@ -305,7 +305,7 @@ static LRESULT CALLBACK wndProcImpl(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp);
 // precisione e le rotelle libere mandano frazioni di scatto: sommate, arrivano a una riga invece
 // di perdersi una per una nell'arrotondamento.
 static int wheelSteps(float lines) {
-    static float acc = 0;
+    static thread_local float acc = 0;
     acc += lines;
     int n = (int)acc; // verso lo zero: il resto resta per il messaggio successivo
     acc -= (float)n;

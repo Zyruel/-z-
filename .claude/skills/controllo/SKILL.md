@@ -283,6 +283,8 @@ provare solo a mano va anche in `prove\da-verificare.md`.
 ### Eccezioni scritte (non sono violazioni)
 
 - Il `MessageBox` se Direct3D non parte all'avvio (`main.cpp`; DESIGN §1.7).
+- Il `MessageBox` di `winStateMissing` (`base.h`, solo `ZF_DEV`), senza `MB_SYSTEMMODAL`: stato
+  di una finestra usato da un thread di lavoro (DESIGN §1.7).
 - `dwmFlush` nel passaggio WARP → GPU, una volta; l'attesa della GPU con F12 aperto
   (ARCHITETTURA, "Regole comuni del codice").
 - `saveFlush` a finestra già distrutta: fine processo (`main.cpp`), `WM_ENDSESSION` e `WM_DESTROY`

@@ -190,14 +190,17 @@ static bool setDefault(bool on) {
 // Scrittura del registro e SHChangeNotify (che avvisa Explorer e può aspettarlo) su un thread
 static bool g_defaultBusy = false;
 
+struct DefaultJob { HWND hwnd; bool on; }; // la finestra che aspetta l'esito: il thread non legge A
+
 static DWORD WINAPI defaultThread(void* p) {
-    bool on = p != nullptr;
+    DefaultJob j = *(DefaultJob*)p;
+    delete (DefaultJob*)p;
     double t0 = nowMs();
     HRESULT co = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE); // SHChangeNotify
-    bool ok = setDefault(on);
+    bool ok = setDefault(j.on);
     if (SUCCEEDED(co)) CoUninitialize();
-    hitchLog("al posto di Explorer", on, nowMs() - t0); // raro: il tempo si registra sempre
-    PostMessageW(A.hwnd, WM_APP_DEFAULT, on, ok);
+    hitchLog("al posto di Explorer", j.on, nowMs() - t0); // raro: il tempo si registra sempre
+    PostMessageW(j.hwnd, WM_APP_DEFAULT, j.on, ok);
     return 0;
 }
 
@@ -205,8 +208,9 @@ static void toggleDefault() {
     if (kDefaultLocked) { notice(L"Nella build di prova l'interruttore non cambia il registro: lo cambia z-f.exe", true); return; }
     if (g_defaultBusy) return;
     bool on = defaultState() != 1; // lettura del registro: microsecondi
-    HANDLE h = CreateThread(nullptr, 0, defaultThread, on ? (void*)1 : nullptr, 0, nullptr);
-    if (!h) { notice(L"Impossibile modificare il registro", false); return; }
+    DefaultJob* j = new DefaultJob{ A.hwnd, on };
+    HANDLE h = CreateThread(nullptr, 0, defaultThread, j, 0, nullptr);
+    if (!h) { delete j; notice(L"Impossibile modificare il registro", false); return; }
     CloseHandle(h);
     g_defaultBusy = true;
 }

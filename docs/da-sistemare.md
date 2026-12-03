@@ -25,6 +25,13 @@ la voce passa in "Da correggere" con "deciso da Zyruel il …, motivo: …". Il 
 
 ## Da correggere
 
+- [ ] **Build zig di prova senza toccare `build\z-f-dev.exe`** (prompt 032, strumenti). Nel 032 il
+  comando zig con `-Wall -Wextra` (quello della skill `/prova`, sezione 1) è stato scritto a mano
+  4 volte, con l'uscita nello scratchpad per non sostituire l'exe MSVC da misurare, una volta con
+  e una senza `ZF_DEV`. `build_zig.bat` non ha `-Wall -Wextra` e scrive sempre `build\z-f-dev.exe`:
+  gli servono gli avvisi e un'uscita a scelta (o una modalità "verifica" che compila le due
+  varianti e dice solo gli avvisi).
+
 - [ ] **Gli avvisi di creazione e rinomina non dicono su cosa o dove** (controllo del 3/12, minore;
   `fileops.cpp`). "Impossibile creare il file: accesso negato (codice 5)" non dice quale file né
   dove; lo stesso "Impossibile creare la cartella" e "Impossibile rinominare" (`onFsDone`):

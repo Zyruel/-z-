@@ -629,7 +629,7 @@ static void filterInto(std::vector<uint32_t>& out, int skip, const ColCtx* ctx =
 // onDayChange), perché colCtxInit calcola "Oggi", "Ieri"… solo quando si filtra. Senza date nella
 // vista il timer è spento: a riposo nessun lavoro. Della lista di App, non dell'anteprima di una
 // cartella (PaneScope: lo stato scambiato non è quello della lista)
-static uint64_t g_dayEnd = 0; // la mezzanotte (FILETIME UTC) a cui scatta il timer 19; 0: spento
+static thread_local uint64_t g_dayEnd = 0; // la mezzanotte (FILETIME UTC) a cui scatta il timer 19; 0: spento
 static void dayTimerUpdate() {
     if (g_inPane || !A.hwnd) return;
     if (!viewUsesDates()) {
@@ -1064,7 +1064,7 @@ static void onListing(Listing* l) {
             A.changeAt = 0;
             if (!same) { watchTimerStop(); requestRefresh(); }
         }
-        static bool fellBack = false;
+        static thread_local bool fellBack = false;
         if (first && !fellBack) { // il percorso iniziale non esiste: ripiego (una volta) sulla cartella utente
             fellBack = true;
             wchar_t home[MAX_PATH];

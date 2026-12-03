@@ -57,7 +57,9 @@ struct DragState {
     int deferRow = -1;          // clic su una voce già selezionata: vale al rilascio, se non si trascina
     bool deferToggle = false;   // …ed era un Ctrl+clic
     uint64_t zipWait = 0;       // trascinamento da uno zip: estrazione in corso col tasto premuto (zipout.cpp)
-} DD;
+};
+static thread_local DragState* t_dd = nullptr; // della finestra (base.h, ZF_WIN; winStateNew)
+#define DD ZF_WIN(t_dd, "DD")
 
 // --- dati trascinati (gli aiuti sui percorsi sono in fileops.cpp) ----------------------
 static bool dataHas(IDataObject* o, const wchar_t* fmt) {

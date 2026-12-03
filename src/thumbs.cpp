@@ -78,6 +78,7 @@ struct ThumbReq {
     bool slowDrive = false;      // l'unità è di rete o ottica (il tipo letto con la lista, non da A.drives)
     bool inZip = false;          // la voce è dentro uno zip: l'icona si sceglie come la chiave (thIconKeyFor)
     uint64_t gen = 0, sizeGen = 0;
+    HWND hwnd = nullptr;         // la finestra che l'aspetta (thPush): il thread non legge A
 };
 
 struct ThumbRes {
@@ -333,7 +334,7 @@ static DWORD WINAPI thThread(void* p) {
             bool wasEmpty = TH.results.empty();
             TH.results.push_back(std::move(o));
             LeaveCriticalSection(&TH.lock);
-            if (wasEmpty) PostMessageW(A.hwnd, WM_APP_THUMB, 0, 0); // un messaggio per lotto
+            if (wasEmpty) PostMessageW(r.hwnd, WM_APP_THUMB, 0, 0); // un messaggio per lotto
         }
     }
     return 0;
@@ -552,7 +553,7 @@ static void thQueuesTakeBack(int client = -1, std::vector<std::pair<bool, std::w
 static void thPush(std::vector<ThumbReq>* add) {
     EnterCriticalSection(&TH.lock);
     for (int p = 0; p < POOL_N; p++)
-        for (ThumbReq& r : add[p]) TH.pool[p].q.push_back(std::move(r));
+        for (ThumbReq& r : add[p]) { r.hwnd = A.hwnd; TH.pool[p].q.push_back(std::move(r)); }
     LeaveCriticalSection(&TH.lock);
     for (int p = 0; p < POOL_N; p++)
         if (!add[p].empty()) ReleaseSemaphore(TH.pool[p].sem, (LONG)add[p].size(), nullptr);

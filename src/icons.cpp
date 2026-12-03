@@ -21,6 +21,7 @@ struct IconReq {
     bool linkOverlay;
     int size;
     uint32_t gen;
+    HWND hwnd;          // la finestra che l'aspetta: il thread non legge A
 };
 
 struct IconRes {
@@ -163,7 +164,7 @@ static DWORD WINAPI iconThread(void* p) {
             bool wasEmpty = I.results.empty();
             I.results.push_back(std::move(res));
             LeaveCriticalSection(&I.lock);
-            if (wasEmpty) PostMessageW(A.hwnd, WM_APP_ICON, 0, 0); // un messaggio per lotto, non per icona
+            if (wasEmpty) PostMessageW(r.hwnd, WM_APP_ICON, 0, 0); // un messaggio per lotto, non per icona
         }
     }
     return 0;
@@ -317,7 +318,7 @@ static const IconEntry* iconForKey(const std::wstring& key, const std::wstring& 
     if (ce.state == 2) return &ce;
     if (ce.state == 0) {
         ce.state = 1;
-        IconReq r{ key, path, attr, byAttr, overlay, I.size, I.gen };
+        IconReq r{ key, path, attr, byAttr, overlay, I.size, I.gen, A.hwnd };
         int q = byAttr ? IQ_EXT : slow ? IQ_SLOW : IQ_FILE;
         iconThreadStart(q);
         std::wstring dropped;

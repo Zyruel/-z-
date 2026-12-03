@@ -42,7 +42,9 @@ struct Tooltip {
     std::vector<std::pair<std::wstring, std::wstring>> rows;
     Group group;                 // TIP_GROUP: il gruppo mostrato (valore, voci, chiuso) e la colonna dei gruppi
     int groupCol = -1;
-} T;
+};
+static thread_local Tooltip* t_tip = nullptr; // della finestra (base.h, ZF_WIN; winStateNew)
+#define T ZF_WIN(t_tip, "T")
 
 struct TipReq { HWND hwnd; uint64_t gen; std::wstring path; bool dir; bool drive; };
 
@@ -556,7 +558,7 @@ static void tipOnTimer() {
 }
 
 // Dimensioni delle cartelle aggiornate (dirsize.cpp): tooltip e colonna
-static bool g_sizeRefilter = false; // timer 18 armato: la vista si rifiltra coi totali arrivati
+static thread_local bool g_sizeRefilter = false; // timer 18 armato: la vista si rifiltra coi totali arrivati
 static void onDirSize() {
     InterlockedExchange(&DS.posted, 0);
     dirSizeRefill(); // il thread del conto può aspettare il pezzo successivo della coda

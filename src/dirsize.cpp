@@ -442,7 +442,7 @@ static void dirSizeForgetAll() {
 // lettura ha già (Listing::lower, con la stessa CharLowerBuffW di dsKey): l'hash continua dallo stato
 // della cartella. Misurato su WinSxS (30.732 cartelle, il filtro per Dimensione): da 11,1 a 6,6 ms;
 // il resto sono le ricerche nella cache
-template <class F> static void dsEachDir(const Listing* l, F f) {
+template <class Fn> static void dsEachDir(const Listing* l, Fn f) {
     if (!DS.wake || l->isDrives || l->zipLen) return; // zip: le cartelle hanno già il totale
     std::wstring base = dsKey(l->path);
     if (base.back() != L'\\') base += L'\\';

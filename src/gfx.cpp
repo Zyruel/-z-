@@ -39,11 +39,13 @@ struct Gfx {
     int                       nq = 0;             // quadrati in coda, da base
     int                       base = 0;           // quadrati già mandati a disegnare in questo frame (mapVB)
     double                    deviceMs = 0, resMs = 0, swapMs = 0;
-    wchar_t                   adapterName[128] = L"?";
+    wchar_t                   adapterName[128] = { L'?' }; // non L"?": con la stringa MSVC inizializzerebbe G in ogni thread (thread_local)
     bool                      isWarp = false;
 };
-static Gfx G;     // dispositivo corrente (quello che disegna)
-static Gfx g_hw;  // GPU preparata in background (modalità ibrida)
+// Dispositivo corrente (quello che disegna), della finestra di questo thread (base.h, ZF_WIN):
+// thread_local diretto, perché Gfx ha solo inizializzazioni costanti
+static thread_local Gfx G;
+static Gfx g_hw;  // GPU preparata in background (modalità ibrida), del processo: la crea hwThread
 
 // Copia di shader.hlsl per quando gli shader non sono precompilati (zig, o MSVC senza fxc): se
 // cambia shader.hlsl va cambiata anche questa. È l'unico doppione voluto (prove\da-verificare.md).

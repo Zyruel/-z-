@@ -9,6 +9,28 @@ tenuto, un'altra app) o `(lavoro)` (una rete o un server veri): `/prove-schermo`
 rileggerla. Le voci vecchie si segnano quando una sessione di prove le incontra. Le idee per dopo sono in `docs/idee.md`, le piccole cose da sistemare in
 `docs/da-sistemare.md`; le versioni vecchie sono in `build\` (`z-f-0.N.exe`).
 
+## Stato della finestra thread_local (z-f-dev, dicembre 2026)
+
+Prompt 032 (ARCHITETTURA, "Stato della finestra"). Compilato senza avvisi con MSVC (build di
+prova) e zig (di prova e normale) il 3/12; provato senza schermo: avvio, icone, barra laterale,
+passaggio alla GPU e 120 frame (`prove\avvio-confronto.sh`, 30 avvii); il controllo scatta
+davvero con un thread che usa `A` (copia di prova: "fuori finestra: A" nel registro, messaggio).
+Ogni voce: il registro non deve avere "fuori finestra", e z-f-dev non deve chiudersi da solo.
+- [ ] la build MSVC normale (`build.bat`, scrive `build\z-f.exe`: la si fa quando Zyruel lo dice)
+      compila senza avvisi;
+- [ ] anteprima di un'immagine, di un testo, di un Markdown e di una cartella; miniature in
+      Icone grandi;
+- [ ] tooltip di un file e di una cartella (dimensione totale), colonna Destinazione dei
+      collegamenti;
+- [ ] menu nostro e menu completo della shell (Shift+F10), rinomina, Copia e Incolla, Ctrl+Z;
+- [ ] trascinamento dalla lista a una cartella della barra laterale, e da un'altra finestra;
+- [ ] "Vai a", opzioni (Cartella delle impostazioni, "[z]f al posto di Explorer", che nella
+      build di prova dà solo l'avviso), profili: crea, apri, elimina;
+- [ ] uno zip: aprire un file dentro, copiarne uno fuori;
+- [ ] un dialogo Apri di un altro programma che salta nella cartella di z-f-dev;
+- [ ] una cartella che cambia mentre è aperta (osservatore) e una nell'anteprima;
+- [ ] Nuova finestra (Ctrl+N): parte e funziona come prima (resta un processo nuovo fino al 033).
+
 ## Nuova cartella e Nuovo file nel menu (z-f-dev, dicembre 2026)
 
 Compilato senza avvisi con MSVC il 3/12 (DESIGN, "Menu contestuale").

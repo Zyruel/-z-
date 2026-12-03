@@ -5,11 +5,11 @@
 // Il menu è quello vero di Explorer (IContextMenu), con tutte le estensioni installate.
 // COM/OLE si inizializza solo al primo uso: l'avvio non ne paga il costo.
 
-static int g_shellCalls = 0;          // cicli modali sul thread UI (trascinamento, menu di Windows): il registro dei rallentamenti li ignora
+static thread_local int g_shellCalls = 0;          // cicli modali sul thread UI (trascinamento, menu di Windows): il registro dei rallentamenti li ignora
 static bool g_clipboardOwner = false;  // abbiamo messo file negli appunti (copia/taglia)
 
 static bool oleReady() {
-    static int st = 0;
+    static thread_local int st = 0;
     if (!st) st = SUCCEEDED(OleInitialize(nullptr)) ? 1 : -1; // STA + appunti OLE, sul thread UI
     return st > 0;
 }
@@ -232,8 +232,9 @@ struct SmRes {
 struct SmCtx { IContextMenu2* cm2 = nullptr; IContextMenu3* cm3 = nullptr; }; // sottomenu delle estensioni
 struct SmThread { DWORD tid = 0; bool busy = false; };
 
-static std::vector<SmThread> g_sm;               // thread UI
-static uint64_t g_smGen = 0;                     // thread UI
+static thread_local std::vector<SmThread>* t_sm = nullptr;               // thread UI
+#define g_sm ZF_WIN(t_sm, "g_sm") // della finestra (base.h; winStateNew)
+static uint64_t g_smGen = 0; // thread UI; del processo come g_smLatest, con cui si confronta
 static volatile LONG64 g_smLatest = 0;           // ultima richiesta valida: le altre non si mostrano
 
 static bool shellMenuBusy() {

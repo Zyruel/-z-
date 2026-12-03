@@ -36,7 +36,9 @@ struct Marquee {
     std::vector<uint8_t> base;  // selezione prima del clic (per indice di voce)
     int sel = 0, anchor = -1;   // cursore e ancora prima del clic
     bool lost = false;          // chiuso col tasto ancora premuto (un'altra cartella, Esc): fino al rilascio niente hover né tooltip
-} MQ;
+};
+static thread_local Marquee* t_mq = nullptr; // della finestra (base.h, ZF_WIN; winStateNew)
+#define MQ ZF_WIN(t_mq, "MQ")
 
 static bool boxHit(const Box& b, float x, float y) { return x >= b.x && x < b.x + b.w && y >= b.y && y < b.y + b.h; }
 

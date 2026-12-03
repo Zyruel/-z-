@@ -281,7 +281,7 @@ static std::string profilesMake(bool& write) {
         g_profWritten->lines.push_back(L"profilo=" + p.name);
         g_profWritten->lines.insert(g_profWritten->lines.end(), p.lines.begin(), p.lines.end());
     }
-    InterlockedExchange64(&A.profMergeUs, (LONG64)((nowMs() - t0) * 1000)); // F12: attese comprese
+    InterlockedExchange64(&g_profMergeUs, (LONG64)((nowMs() - t0) * 1000)); // F12: attese comprese
     return profilesText(v);
 }
 
@@ -442,17 +442,19 @@ static void profileOpen(int i) {
 enum { PG_NONE, PG_SAVE, PG_DEL };
 // Il tasto premuto è una ripetizione automatica (WM_KEYDOWN, bit 30 di lParam; lo scrive input.cpp):
 // Canc tenuto premuto non deve confermare l'eliminazione, né poi andare alla lista come "Sposta nel Cestino"
-static bool g_keyRepeat = false;
+static thread_local bool g_keyRepeat = false;
 // Canc premuto nella tendina e non ancora rilasciato: le sue ripetizioni, anche a tendina chiusa
 // dopo la conferma, non vanno alla lista (input.cpp, WM_KEYDOWN)
-static bool g_profDelHeld = false;
+static thread_local bool g_profDelHeld = false;
 struct ProfileMenu {
     int glyph = PG_NONE; // glifo sotto il mouse, sulla voce attiva
     HoverFade glyphFade; // il suo fondo in dissolvenza (DESIGN §5): voce i, glifo g → i * 4 + g
     int armed = -1;      // voce con l'eliminazione da confermare
     bool naming = false; // "Crea profilo…" è la casella del nome
     TextField field;
-} PM;
+};
+static thread_local ProfileMenu* t_pm = nullptr; // della finestra (base.h, ZF_WIN; winStateNew)
+#define PM ZF_WIN(t_pm, "PM")
 
 static bool profNaming() { return A.menu.open && A.menu.kind == MENU_PROFILE && PM.naming; }
 

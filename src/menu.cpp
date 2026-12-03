@@ -6,11 +6,11 @@
 
 // I comandi (MenuId) stanno in app.h, perché anche i tooltip ne mostrano le scorciatoie.
 
-static int g_dropChoice = 0; // voce scelta nel menu del trascinamento col tasto destro (0: nessuna)
+static thread_local int g_dropChoice = 0; // voce scelta nel menu del trascinamento col tasto destro (0: nessuna)
 // Quando un clic ha eseguito una voce o chiuso il menu da fuori: il secondo clic di un doppio clic
 // arriva a menu chiuso e non deve aprire la voce della lista che intanto è sotto il mouse (come
 // GT.closedAt per "Vai a" e OP.closedAt per le opzioni)
-static double g_menuClickAt = -1e18;
+static thread_local double g_menuClickAt = -1e18;
 
 static void menuClose() {
     if (!A.menu.open) return;
@@ -260,7 +260,7 @@ static void menuOpenHeader(float cx, float cy) {
 // "Raggruppa per…": "Nessun gruppo" e le colonne per cui si raggruppa (colGroupable), con la spunta
 // sulla scelta attuale; una scelta sola, quindi il clic chiude il menu. Si apre al posto del menu
 // delle colonne (x, y: il suo angolo in alto a sinistra). Scelto da tastiera, con la prima voce attiva
-static bool g_menuByKey = false; // la voce che si sta eseguendo è stata scelta da tastiera (menuKey)
+static thread_local bool g_menuByKey = false; // la voce che si sta eseguendo è stata scelta da tastiera (menuKey)
 static void menuOpenGroup(float x, float y) {
     double t0 = nowMs();
     PopupMenu& m = A.menu;

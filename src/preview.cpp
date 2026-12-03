@@ -138,11 +138,11 @@ static const uint64_t kPvBigPx = 16000000;
 static SRWLOCK g_pvBigLock = SRWLOCK_INIT;
 
 // Riferimento COM che si rilascia da solo
-template <class T> struct ComRef {
-    T* p = nullptr;
+template <class C> struct ComRef {
+    C* p = nullptr;
     ~ComRef() { if (p) p->Release(); }
-    T* operator->() const { return p; }
-    T** put() { if (p) { p->Release(); p = nullptr; } return &p; }
+    C* operator->() const { return p; }
+    C** put() { if (p) { p->Release(); p = nullptr; } return &p; }
     void** putv() { return (void**)put(); }
 };
 
@@ -1900,7 +1900,9 @@ struct Preview {
     float viewX = 0, viewW = 0; // controllo della vista nella banda (solo per una cartella)
     bool viewHover = false;
     HoverFade viewFade;
-} PV;
+};
+static thread_local Preview* t_pv = nullptr; // della finestra (base.h, ZF_WIN; winStateNew)
+#define PV ZF_WIN(t_pv, "PV")
 
 // Perché l'anteprima aperta non si vede: la finestra non le lascia spazio, a destra o in basso
 static const wchar_t* previewNoRoom() {
@@ -2452,7 +2454,7 @@ static float pvLineH() { return (float)FM.lineH + px(ui::LINE_GAP); }
 // riga è una sola, il pezzo è tutta la riga L e dopo viene la riga oltre il nodo). fn restituisce
 // false per fermarsi. Lo stesso giro per il disegno e per il mouse, così il carattere sotto il punto è
 // quello disegnato lì. Restituisce le righe logiche finite nella vista (per la barra di scorrimento)
-template <class F> static int pvEachRow(float y0, F&& fn) {
+template <class Fn> static int pvEachRow(float y0, Fn&& fn) {
     int n = pvLineCount(), L = PV.top, s = pvLineStart(L), e = pvLineEnd(L), whole = 0;
     const PvNode* cn = pvClosedAt(L);
     if (!cn) for (int k = 0; k < PV.topSub; k++) s = pvWrap(s, e, PV.wrapW);
@@ -3218,7 +3220,7 @@ static float mdAdv(int f, uint32_t cp, float x) { return f == TF_MONO ? monoAdv(
 // line(p0, pEnd, at, brk): i suoi pezzi [p0, pEnd) in PV.mdP (dopo, quelli oltre pEnd si tolgono: si
 // rifanno nella riga dopo), dove sta nel file se è vuota (at; empty per un blocco senza pezzi) e se
 // finisce con un a capo vero
-template <class F> static void mdWrap(const MdBlock& b, uint32_t r0, uint32_t r1, float l, float r, uint32_t empty, F&& line) {
+template <class Fn> static void mdWrap(const MdBlock& b, uint32_t r0, uint32_t r1, float l, float r, uint32_t empty, Fn&& line) {
     const PvRes& o = *PV.res;
     const wchar_t* t = o.text.c_str();
     std::vector<MdPiece>& P = PV.mdP;

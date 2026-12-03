@@ -22,8 +22,9 @@ struct WatchCtx {
     UINT msg = WM_APP_DIRCHANGED; // a chi lo dice: la lista (con la superiore) o l'anteprima (WM_APP_PVCHANGED, senza)
     HANDLE check = nullptr;       // solo la lista: watchCheck chiede il confronto della data (g_checkSince)
 };
-static HANDLE g_watchStop = nullptr, g_watchThread = nullptr, g_watchCheck = nullptr;
-static std::wstring g_watchPath; // la cartella che guarda l'osservatore della lista (watchingPath)
+static thread_local HANDLE g_watchStop = nullptr, g_watchThread = nullptr, g_watchCheck = nullptr;
+static thread_local std::wstring* t_watchPath = nullptr; // la cartella che guarda l'osservatore della lista (watchingPath)
+#define g_watchPath ZF_WIN(t_watchPath, "g_watchPath") // della finestra (base.h; winStateNew)
 // Il confronto chiesto (watchCheck): la data della lettura e la generazione dell'osservatore a cui
 // vale. Li scrive il thread UI e li legge l'osservatore, con Interlocked: la generazione per ultima
 static volatile LONG64 g_checkSince = 0, g_checkGen = 0;
@@ -219,11 +220,12 @@ static void startWatch(const std::wstring& path, const Listing* from) {
 static bool watchingPath(const std::wstring& path) { return A.watching && samePath(g_watchPath, path); }
 
 // --- cartella dell'anteprima ----------------------------------------------------------------
-static HANDLE g_pvWatchStop = nullptr;
-static uint64_t g_pvWatchGen = 0;
-static std::wstring g_pvWatchPath;
-static bool g_pvChangePending = false; // una rilettura aspetta il timer 17: le notifiche intanto si sommano
-static bool g_pvWatchOff = false;      // l'osservatore si è perso: F5 riprova, come per la lista (A.watching)
+static thread_local HANDLE g_pvWatchStop = nullptr;
+static thread_local uint64_t g_pvWatchGen = 0;
+static thread_local std::wstring* t_pvWatchPath = nullptr;
+#define g_pvWatchPath ZF_WIN(t_pvWatchPath, "g_pvWatchPath") // della finestra (base.h; winStateNew)
+static thread_local bool g_pvChangePending = false; // una rilettura aspetta il timer 17: le notifiche intanto si sommano
+static thread_local bool g_pvWatchOff = false;      // l'osservatore si è perso: F5 riprova, come per la lista (A.watching)
 
 // Osserva la cartella path dell'anteprima ("": nessuna). Solo locali: su una condivisione aprire la
 // cartella può costare secondi e tenerla aperta la blocca; lì si rilegge con F5 e dopo le operazioni

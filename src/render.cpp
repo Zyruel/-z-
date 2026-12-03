@@ -154,7 +154,7 @@ static void drawMenu(double dt) {
 // Il permesso di disegnare un frame (lo swapchain ha posto): il ciclo principale lo ottiene
 // aspettando il vsync insieme ai messaggi, così l'input non resta mai in coda dietro a un frame.
 // Le chiamate dirette a render() (ridimensionamento) aspettano qui, al massimo 100 ms.
-static bool g_vsyncToken = false;
+static thread_local bool g_vsyncToken = false;
 
 static void noteVsyncWait(double d) {
     if (d > A.waitMax) A.waitMax = d;
@@ -786,10 +786,10 @@ static void render() {
                 _snwprintf(ex, 31, L" · codice %lu", (unsigned long)A.favOpenErr); ex[31] = 0;
                 row(L"preferito-file aperto (thread)", L"%.1f ms%s", A.favOpenMs, A.favOpenErr ? ex : L"");
             }
-            if (A.profMergeUs > 0) row(L"profili: rilettura e unione (thread)", L"%.2f ms%s", (double)A.profMergeUs / 1000, L"");
+            if (g_profMergeUs > 0) row(L"profili: rilettura e unione (thread)", L"%.2f ms%s", (double)g_profMergeUs / 1000, L"");
             if (A.themeMs >= 0) row(L"tema: ultima applicazione (UI)", L"%.3f ms%s", A.themeMs, A.themeChanged ? L" (cambiato)" : L" (uguale)");
             if (A.fdHookMs > 0) row(L"dialoghi: notifica più lenta (UI)", L"%.3f ms%s", A.fdHookMs, L"");
-            if (A.fdJumpUs > 0) row(L"dialoghi: ultimo salto (thread)", L"%.1f ms%s", (double)A.fdJumpUs / 1000, L"");
+            if (g_fdJumpUs > 0) row(L"dialoghi: ultimo salto (thread)", L"%.1f ms%s", (double)g_fdJumpUs / 1000, L"");
             int nUndo = 0, nRedo = 0;
             undoCounts(nUndo, nRedo);
             if (A.undoRecMs > 0 || nUndo || nRedo) {

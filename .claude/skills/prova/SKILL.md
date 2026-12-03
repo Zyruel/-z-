@@ -38,7 +38,9 @@ può (con il controllo dello schermo); altrimenti gli si chiede uno screenshot. 
   - `build\z-f-dev.exe`: la build di prova, da `build.bat dev`, con le finestre di prova chiuse
     (per PID). Non si aggiorna da sola (`ZF_DEV`).
 - **Alternativa senza Visual Studio:** `build_zig.bat` (`winget install zig.zig`), che scrive
-  `build\z-f-dev.exe` con `ZF_DEV` e non tocca `build\z-f.exe`.
+  `build\z-f-dev.exe` con `ZF_DEV` e non tocca `build\z-f.exe`. Un errore "sub-compilation of
+  libcxx failed … checking cache failed: file_open Unexpected" è della cache di zig, non del
+  codice: si rilancia lo stesso comando (prompt 032, due volte, passato al secondo tentativo).
 - **Compilazione incrociata da Linux** (sessione cloud), equivalente:
   ```
   python3 -m ziglang c++ -target x86_64-windows-gnu -O2 -std=c++17 -municode -Wall -Wextra \
@@ -161,8 +163,9 @@ può (con il controllo dello schermo); altrimenti gli si chiede uno screenshot. 
   da solo PowerShell lo legge come nome di parametro (1/12);
 - `avvio.bat [volte] [exe]`: tempi di avvio con `--prova-avvio` (nel registro "prova avvio:
   contenuto", "primo fuoco", "icone", cioè la prima icona vera al posto dei segnaposto, e "icona
-  fin.", l'icona della finestra con la misura grande nel codice; la finestra si chiude dopo la
-  prima icona; predefiniti 10 volte e `build\z-f-dev.exe`). Ogni
+  fin.", l'icona della finestra con la misura grande nel codice; poi 120 frame di seguito, "frame"
+  e "frame 90%", il tempo CPU di un frame senza schermo né F12; la finestra si chiude dopo i frame;
+  predefiniti 10 volte e `build\z-f-dev.exe`). Ogni
   avvio porta una finestra in primo piano: **solo a PC libero**. Per confrontare due build,
   `avvio-confronto.sh` (sezione 7);
 - `rotella.py <pid> <scatti> [ctrl|maiusc|semplice] [x y]`: rotellina, Ctrl+rotellina e
@@ -210,8 +213,9 @@ può (con il controllo dello schermo); altrimenti gli si chiede uno screenshot. 
   `ime-avvio.cpp`, `icona-grande-prova.cpp`, `icona-misure.cpp` (l'icona di [z]f a ogni misura
   da 100% a 225% senza cambiare il DPI: tempo e immagine), `device-misura.cpp` (memoria e tempi
   di uno o due device Direct3D e di una o due swapchain nello stesso processo: un caso per
-  processo con l'argomento `A`, `B` o `C`, PID stampato, poi `memoria.ps1`); come si compilano
-  è scritto in cima a ognuno;
+  processo con l'argomento `A`, `B` o `C`, PID stampato, poi `memoria.ps1`), `tls-prova.cpp`
+  (un oggetto `thread_local` con costruttore: in quanti thread lo costruiscono MSVC e zig, e il
+  costo di un thread; prompt 032); come si compilano è scritto in cima a ognuno;
 - `online-prova.cpp`: file solo online senza OneDrive (una radice di sincronizzazione finta con
   l'API Cloud Files di Windows). `passi` misura le chiamate di [z]f su segnaposto nuovi;
   `attendi <secondi>` resta in ascolto mentre si prova z-f-dev sulla cartella con
@@ -402,7 +406,9 @@ segnalare:
 - il passaggio WARP → GPU può arrivare anche come `messaggio lento 0x0113` (circa 50 ms, al
   posto di `0x8002`): è il timer che lo rimanda se l'interfaccia è occupata (`hybrid.cpp`).
 
-Tutto il resto si legge e si spiega.
+Tutto il resto si legge e si spiega. "fuori finestra: <nome>" (solo z-f-dev, che poi si chiude)
+è sempre un errore: un thread di lavoro ha usato lo stato di una finestra (ARCHITETTURA, "Stato
+della finestra"), e il codice dice il thread.
 
 ## 7. Misurare
 
@@ -412,7 +418,9 @@ Tutto il resto si legge e si spiega.
   `bash prove/avvio-confronto.sh [-n giri] [--senza file.txt] <exe prima> <exe nuova> [-- argomenti]`:
   giri alternati, mediane di "contenuto", "primo fuoco" e "icone" con la differenza; parte solo
   se il PC è fermo da 2 minuti (`libero.ps1`). La stessa build contro sé stessa (2/12, 3 giri):
-  differenze entro 1–2 ms, il rumore da cui partire.
+  differenze entro 1–2 ms, il rumore da cui partire. Dà anche "frame" e "frame 90%" (tempo CPU di
+  un frame, due decimali): così il frame si confronta senza schermo (prompt 032: 0,09 ms con la
+  cartella utente). La build di prima deve avere la misura (dal prompt 032), altrimenti "-".
 - **Memoria:** nella stessa finestra la privata scende col tempo (la memoria liberata resta al
   processo, e le misure di F12 una dopo l'altra non si confrontano): un confronto si fa su
   finestre nuove, una per caso, con il file selezionato all'avvio e `prove\memoria.ps1` (prompt

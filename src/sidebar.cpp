@@ -275,7 +275,7 @@ struct SlowItem {
 };
 struct SideSlow { HWND hwnd; std::vector<SlowItem> items; };
 static volatile LONG g_slowBusy = 0; // scritto anche dal thread, alla fine: un giro perso non ferma i successivi
-static bool g_slowAgain = false, g_opticalStale = true;
+static thread_local bool g_slowAgain = false, g_opticalStale = true;
 
 static bool insidePath(const std::wstring& child, const std::wstring& dir); // fileops.cpp
 static std::wstring volumeOf(const std::wstring& p);                         // fileops.cpp
@@ -385,7 +385,7 @@ static bool slowCopy(SideItem& to, const SideItem& from) {
 // Una voce lenta letta: nelle voci attuali con lo stesso percorso e tipo (la barra può essere
 // cambiata intanto); dei preferiti solo il nome e se è un file, come in onSideLoaded
 static void onSideSlow(SlowItem* r) {
-    static bool favChanged = false; // preferiti rinominati, o diventati da file cartelle e viceversa, in questo giro: si salvano una volta, alla fine
+    static thread_local bool favChanged = false; // preferiti rinominati, o diventati da file cartelle e viceversa, in questo giro: si salvano una volta, alla fine
     if (r->done) {
         A.sideSlowMs = r->ms;
         A.sideSlowN = r->n;
@@ -411,7 +411,7 @@ static void onSideSlow(SlowItem* r) {
 // Un thread alla volta. Ogni WM_DEVICECHANGE (più d'uno per chiavetta), il ritorno su [z]f e i
 // preferiti ne chiedevano uno nuovo: con un'unità di rete appesa (GetVolumeInformationW che non
 // torna) i thread si accumulavano. Le richieste arrivate intanto diventano una sola rilettura alla fine.
-static bool g_sideRunning = false, g_sideAgain = false;
+static thread_local bool g_sideRunning = false, g_sideAgain = false;
 
 // media: Windows ha segnalato un'unità o un disco inserito o tolto (WM_DEVICECHANGE), quindi si
 // rileggono anche le unità ottiche
@@ -564,13 +564,15 @@ struct FavPending {
     // prima della connessione, e un errore di rete all'esito non vale (onFavOpen riprova)
     bool reconnected = false;
 };
-static std::vector<FavPending> g_favPending;
-static uint64_t g_favOpenGen = 0;
+static thread_local std::vector<FavPending>* t_favPending = nullptr;
+#define g_favPending ZF_WIN(t_favPending, "g_favPending") // della finestra (base.h; winStateNew)
+static thread_local uint64_t g_favOpenGen = 0;
 // "Ricollega…" su un preferito-file in corso (sideReconnect → onNetDone): i file che intanto un clic
 // ha già aperto (esito senza errore, anche se la voce non è più in g_favPending). L'esito di
 // Ricollega non li riapre: sarebbe la seconda volta
-static bool g_favReconnectFile = false;
-static std::vector<std::wstring> g_favOpenedInReconnect;
+static thread_local bool g_favReconnectFile = false;
+static thread_local std::vector<std::wstring>* t_favOpenedInReconnect = nullptr;
+#define g_favOpenedInReconnect ZF_WIN(t_favOpenedInReconnect, "g_favOpenedInReconnect") // della finestra (base.h; winStateNew)
 
 static DWORD WINAPI favOpenThread(void* p) {
     FavOpen* o = (FavOpen*)p;
@@ -1158,11 +1160,12 @@ struct NetJob {
     std::wstring from;         // se si è ancora lì
     std::wstring fromLoading;  // la cartella che si stava aprendo al clic (hereNow)
 };
-static bool g_netBusy = false; // connetti, disconnetti o ricollega in corso (la procedura dei percorsi di rete no)
+static thread_local bool g_netBusy = false; // connetti, disconnetti o ricollega in corso (la procedura dei percorsi di rete no)
 // La condivisione che si sta ricollegando: le sue voci hanno l'anello fino a g_netReconnectEnd
 // (almeno un giro, DESIGN §5: un rifiuto immediato sarebbe solo un lampo)
-static std::wstring g_netReconnect;
-static double g_netReconnectAt = 0, g_netReconnectEnd = 0;
+static thread_local std::wstring* t_netReconnect = nullptr;
+#define g_netReconnect ZF_WIN(t_netReconnect, "g_netReconnect") // della finestra (base.h; winStateNew)
+static thread_local double g_netReconnectAt = 0, g_netReconnectEnd = 0;
 
 // "Aggiungi percorso di rete": la procedura è di Windows e gira in un suo processo, che si aspetta
 // qui finché la si chiude. Il comando è quello di Explorer, letto da dove lo legge Explorer

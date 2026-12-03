@@ -240,7 +240,9 @@ struct OptionsPanel {
     HoverFade fade;
     float knobAnim = 0, knobSide = 0, knobDefault = 0, knobPreview = 0, knobFormat = 0, knobUndo = 0, knobMenu = 0, knobDirSizes = 0, knobDialogs = 0, knobTimes = 0; // posizione animata degli interruttori
     float knobReopen = 0, knobUpdates = 0, knobBeta = 0, knobSeparate = 0, knobExt = 0;
-} OP;
+};
+static thread_local OptionsPanel* t_op = nullptr; // della finestra (base.h, ZF_WIN; winStateNew)
+#define OP ZF_WIN(t_op, "OP")
 
 static const wchar_t* kFaceChoices[] = { L"Segoe UI", L"Segoe UI Variable Text", L"Calibri", L"Tahoma", L"Verdana", nullptr };
 // Testo nell'anteprima: a spaziatura fissa, più il carattere dell'interfaccia per chi lo preferisce
@@ -336,10 +338,14 @@ static void optionsMonoFace(int d) {
 }
 
 // "Cartella delle impostazioni": crearla tocca il disco, quindi qui; la scheda la apre la finestra
+struct SettingsDirJob { HWND hwnd; std::wstring dir; }; // la finestra che apre la scheda: il thread non legge A
+
 static DWORD WINAPI settingsDirThread(void* p) {
-    std::wstring* dir = (std::wstring*)p;
-    CreateDirectoryW(dir->c_str(), nullptr);
-    if (!PostMessageW(A.hwnd, WM_APP_OPENTAB, 0, (LPARAM)dir)) delete dir;
+    SettingsDirJob* j = (SettingsDirJob*)p;
+    CreateDirectoryW(j->dir.c_str(), nullptr);
+    std::wstring* dir = new std::wstring(std::move(j->dir));
+    if (!PostMessageW(j->hwnd, WM_APP_OPENTAB, 0, (LPARAM)dir)) delete dir;
+    delete j;
     return 0;
 }
 
@@ -393,8 +399,10 @@ static void optionsExec(int id) {
         optionsClose(true);
         // La cartella può non esserci ancora (nessuna impostazione salvata): la crea un thread, che
         // poi chiede alla finestra di aprirla (WM_APP_OPENTAB)
-        HANDLE h = CreateThread(nullptr, 0, settingsDirThread, new std::wstring(p), 0, nullptr);
+        SettingsDirJob* j = new SettingsDirJob{ A.hwnd, p };
+        HANDLE h = CreateThread(nullptr, 0, settingsDirThread, j, 0, nullptr);
         if (h) CloseHandle(h);
+        else delete j;
         break;
     }
     }

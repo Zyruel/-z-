@@ -139,7 +139,7 @@ static void hitchLog(const char* what, unsigned code, double ms) {
     SYSTEMTIME st;
     GetLocalTime(&st);
     char buf[256];
-    int len = _snprintf(buf, 255, "%02u:%02u:%02u.%03u  %-22s 0x%04X  %7.1f ms\r\n", st.wHour, st.wMinute, st.wSecond,
+    int len = _snprintf(buf, 255, "%02u:%02u:%02u.%03u  %-22s 0x%04X  %7.2f ms\r\n", st.wHour, st.wMinute, st.wSecond,
                         st.wMilliseconds, what, code, ms);
     AcquireSRWLockExclusive(&g_logLock);
     g_logQueue.append(buf, (size_t)std::max(0, std::min(len, 255)));
@@ -151,6 +151,39 @@ static void hitchLog(const char* what, unsigned code, double ms) {
     if (h) CloseHandle(h);
     else logFlush(); // senza thread (non dovrebbe succedere): meglio scrivere che perdere la riga
 }
+
+// Lo stato di una finestra è del thread della finestra (DESIGN §10, "Tutte le finestre in un solo
+// processo"): App e le strutture dei moduli con vettori, stringhe e mappe sono puntatori thread_local,
+// creati da winStateNew (main.cpp) quando nasce la finestra, e si usano con il loro nome di sempre
+// (A, F, PV…) attraverso ZF_WIN. Puntatori e non oggetti thread_local: MSVC costruirebbe gli oggetti
+// in ogni thread del processo, anche in quelli della shell e di COM che non li usano, e un thread
+// di lavoro troverebbe una copia vuota senza errori (prove\tls-prova.cpp). I valori semplici (bool,
+// numeri, handle) sono thread_local diretti: inizializzazione costante, niente costruttori.
+// Nella build di prova lo stato usato fuori dal thread di una finestra ferma [z]f: il nome nel
+// registro, un messaggio, poi la fine del processo. Non FatalAppExit: chiamata da un thread di
+// lavoro ferma solo quel thread, e la finestra va avanti (provato: prova d'avvio finita da sola).
+#ifdef ZF_DEV
+[[noreturn]] static void winStateMissing(const char* what) {
+    char line[64];
+    _snprintf(line, 63, "fuori finestra: %s", what);
+    line[63] = 0;
+    hitchLog(line, GetCurrentThreadId(), 0);
+    logFlush();
+    wchar_t msg[200];
+    _snwprintf(msg, 199, L"%hs usato fuori dal thread di una finestra (thread %lu). [z]f si chiude.", what, GetCurrentThreadId());
+    msg[199] = 0;
+    MessageBoxW(nullptr, msg, L"[z]f, build di prova", MB_ICONERROR); // non in primo piano sulle altre app (DESIGN §1.7)
+    TerminateProcess(GetCurrentProcess(), 3);
+    for (;;) Sleep(INFINITE); // TerminateProcess non torna
+}
+template <class T> static inline T& winState(T* p, const char* what) {
+    if (!p) winStateMissing(what);
+    return *p;
+}
+#define ZF_WIN(p, name) (winState(p, name))
+#else
+#define ZF_WIN(p, name) (*(p))
+#endif
 
 static inline uint32_t rgba(int r, int g, int b, int a = 255) {
     return (uint32_t)r | ((uint32_t)g << 8) | ((uint32_t)b << 16) | ((uint32_t)a << 24);

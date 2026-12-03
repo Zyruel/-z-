@@ -71,6 +71,10 @@ CLAUDE.md (Principi, Convenzioni del codice); qui i dettagli che servono a segui
   pagano su un altro thread (dettagli in "Compilare: MSVC e zig").
 - **Ogni funzione si misura:** i tempi vanno nel pannello F12, i casi lenti nel registro (vedi
   "Misure e diagnostica").
+- **Stato di una finestra o del processo:** uno `static` nuovo che riguarda una finestra è
+  `thread_local` (con vettori o stringhe: un puntatore in `winStateNew`, usato con `ZF_WIN`); un
+  thread di lavoro non legge lo stato della finestra e riceve la finestra nella richiesta. Il
+  dettaglio è in "Avvio, finestra e rendering", "Stato della finestra".
 
 ## Struttura del codice
 
@@ -197,9 +201,52 @@ condivise sono in `app.h`.
   `SW_SHOWNOACTIVATE`, poi si crea D3D e si disegna il primo frame, e solo dopo
   `SetForegroundWindow` (perché: "Perché così"). Se chi avvia [z]f chiede la finestra ridotta a
   icona o ingrandita (`STARTUPINFO`), `ShowWindow` la mostra subito così, attivandola. In F12
-  "attivazione (dopo il primo frame)";
-  `--prova-avvio` scrive nel registro "prova avvio: contenuto" e "prova avvio: primo fuoco" (con 1
-  se la finestra è in primo piano) e chiude la finestra.
+  "attivazione (dopo il primo frame)".
+- **Prova d'avvio** (`--prova-avvio`, `main.cpp`):
+  - scrive nel registro "prova avvio: contenuto", "primo fuoco" (con 1 se la finestra è in primo
+    piano) e "icone";
+  - poi, sul renderer definitivo (nell'ibrido dopo il passaggio alla GPU), disegna 120 frame di
+    seguito, scrive "prova avvio: frame" e "frame 90%" (tempo CPU, `A.frameMs`, dei soli frame
+    disegnati davvero: mediana e 90%) e chiude la finestra. Il registro ha due decimali, per i
+    frame sotto il millisecondo;
+  - se il passaggio alla GPU non arriva si chiude dopo circa 5–6 s (il limite si guarda al timer
+    della prova, ogni 2 s) con i frame che ha, anche nessuno; ridotta a icona si chiude subito.
+    Con `--gpu=hw` e la GPU che non parte si misurano i frame di WARP, il renderer che resta.
+- **Stato della finestra** (processo unico, fase 1; il modello in DESIGN §10):
+  - lo stato di una finestra è del thread che la fa vivere: `A`, `G`, le strutture dei moduli che la
+    riguardano (`F`, `FI`, `FM`, `FS`, `CB`, `CH`, `DD`, `GT`, `MQ`, `OP`, `PV`, `PM`, `T`, `UH`) e
+    i loro `static` (osservatori, menu, barra laterale, appunti, zip…) sono `thread_local`; le
+    strutture con vettori, stringhe e mappe sono puntatori `thread_local`, creati tutti da
+    `winStateNew` (`main.cpp`) e usati col nome di sempre attraverso `ZF_WIN` (`base.h`); i valori
+    semplici sono `thread_local` diretti, con inizializzazione costante;
+  - restano del processo le cache e le loro code (`I`, `TH`, `DS`, `LK`, zip), impostazioni e
+    scritture (`g_saveLock`…), profili (`PF`, `g_prof*`), aggiornamento (`U`), dialoghi (`FD`),
+    shader, `g_hw` dell'ibrido, registro, `g_dropTarget` (senza stato: OLE lo chiama sul thread che
+    l'ha registrato) e le misure di F12 scritte dai thread (`g_profMergeUs`, `g_fdJumpUs`);
+  - restano del processo anche, per ora, valori che con più finestre (033) vanno nella richiesta,
+    divisi per finestra o protetti:
+    - le generazioni confrontate con un "ultimo" che legge il thread: `g_smGen` e `g_smLatest` (menu
+      della shell), `g_zipGen` e `g_zipLatest` (estrazioni), `PV.gen` (della finestra) e
+      `g_pvLatest` (anteprima), `g_thLatest` (miniature);
+    - `g_checkSince` e `g_checkGen` (osservatore), `g_slowBusy` (barra laterale), `g_clipSetGen`
+      (appunti), che un thread legge o scrive;
+    - nelle cache, lo stato della finestra che le usa: `DS.hwnd` e la coda della cartella aperta
+      (`pending`, `pendingList`, `keep`), `LK.hwnd` e la sua coda, i client di `TH` (`TH.c`, lista
+      e anteprima), `I.cache`, `I.size` e le mappe di `TH` con i posti negli atlanti di `G`;
+    - `g_mainHwnd` (ibrido: `hwThread` e `gpuRecoverThread` avvisano quella finestra),
+      `g_clipboardOwner` (gli appunti OLE sono del thread che li ha messi);
+    - `g_profClosing` (la chiusura di una finestra ferma i messaggi dei profili a tutte),
+      `g_defaultBusy`, `g_tabIds`, `shortcutsReady`;
+  - i thread di lavoro ricevono la finestra nella richiesta (`r->hwnd`; icone e miniature in
+    `IconReq` e `ThumbReq`), mai da `A`. Nella build di prova lo stato usato fuori dal thread di una
+    finestra ferma [z]f: "fuori finestra: <nome>" nel registro, un messaggio, poi la fine;
+  - *Perché puntatori:* MSVC costruisce un oggetto `thread_local` con costruttore in ogni thread del
+    processo all'avvio del thread (55 thread in una finestra, quasi tutti della shell e di COM), zig
+    al primo uso (`prove\tls-prova.cpp`: 64 thread su 64 con MSVC, 0 con zig e con un puntatore). Un
+    thread di lavoro troverebbe una copia vuota senza errori. Le strutture si creano con `new X()`,
+    che azzera i campi senza inizializzatore come per uno statico. `Gfx::adapterName` si inizializza
+    con `{ L'?' }` e non con `L"?"`, con cui MSVC dà a `G` un inizializzatore per thread (`??__EG`
+    nel `.map`, `LINK=/MAP`).
 - **Rendering ibrido** (predefinito, `hybrid.cpp`): il primo frame lo disegna WARP, il renderer
   software di Direct3D. Quando WARP è pronto, un thread inizializza la GPU; poi il programma passa
   alla GPU senza sfarfallio: disegna su una seconda finestra figlia posta sotto la prima, aspetta
@@ -374,6 +421,15 @@ condivise sono in `app.h`.
   - quindi, per finestra in più: un device suo costa circa 13 MB di privata, 25 MB sulla GPU e
     10 thread (B − A); una swapchain sul device comune solo i suoi due buffer, 12,5 MB sulla GPU
     (1600 × 1000 × 4 byte × 2), e niente di privata (C − A).
+- stato della finestra `thread_local` contro statico, misurati insieme (3/12/2026, z-f-dev MSVC con
+  il controllo `ZF_WIN`, RTX 5070 Ti, 175%; `prove\avvio-confronto.sh -n 15`, cartella utente; la
+  build statica con la stessa misura dei frame):
+  - statico e `thread_local`: contenuto 39,1 e 39,1 ms, primo fuoco 8,9 e 8,8, icone 63,0 e 64,4;
+    frame (CPU, 120 sulla GPU) 0,09 e 0,09 ms di mediana, 0,10 e 0,11 al 90%;
+  - memoria, una finestra per build sulla stessa cartella di prova (`prove\memoria.ps1`, dopo 8 s):
+    privata 75,3 e 75,4 MB, working set 65,8 e 65,0, GPU dedicata 26,7 e 26,7, thread 55 e 56;
+  - creare e chiudere un thread (`prove\tls-prova.cpp`, MSVC, 2000 thread): 55–72 µs con un oggetto
+    `thread_local` di 4 KB costruito in ognuno, 55–57 µs con un puntatore.
 - avvio che consegna la cartella alla principale ed esce: 11–13 ms, processo compreso (il primo
   58 ms, a disco freddo): è anche il costo in più di una finestra separata, prima del suo avvio.
 - l'icona pesa 46 KB nell'exe (1.097.728 byte) e non cambia il contenuto visibile

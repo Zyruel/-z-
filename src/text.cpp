@@ -29,7 +29,9 @@ struct GlyphCache {
     int      rasterCount = 0;  // statistiche
     int      fullCount = 0;    // svuotamenti dell'atlante pieno (F12)
     double   rasterMs = 0;
-} F;
+};
+static thread_local GlyphCache* t_f = nullptr; // della finestra (base.h, ZF_WIN; winStateNew)
+#define F ZF_WIN(t_f, "F")
 
 // Icone dell'interfaccia: il font di icone di Windows (Segoe Fluent Icons su Windows 11, Segoe MDL2
 // Assets su Windows 10), rasterizzato nello stesso atlante del testo, in scala di grigi (il
@@ -39,7 +41,9 @@ struct IconFont {
     int lineH = 0, px = 0;
     bool ok = false;
     std::unordered_map<uint32_t, Glyph> map;
-} FI;
+};
+static thread_local IconFont* t_fi = nullptr; // della finestra (base.h, ZF_WIN; winStateNew)
+#define FI ZF_WIN(t_fi, "FI")
 
 // Carattere a spaziatura fissa del testo nell'anteprima (codice, log): l'unica eccezione al
 // carattere unico dell'interfaccia (DESIGN.md, "Testo"). Si crea al primo uso, non all'avvio, e
@@ -51,7 +55,9 @@ struct MonoFont {
     Glyph ascii[128];
     bool has[128];
     std::unordered_map<uint32_t, Glyph> map;
-} FM;
+};
+static thread_local MonoFont* t_fm = nullptr; // della finestra (base.h, ZF_WIN; winStateNew)
+#define FM ZF_WIN(t_fm, "FM")
 
 // Caratteri del Markdown letto (DESIGN.md §4, seconda eccezione): nel carattere dell'interfaccia,
 // Semibold, corsivo, Semibold corsivo, titoli di livello 1 e 2. Ognuno si crea al primo uso e si
@@ -67,7 +73,9 @@ struct StyleFont {
     bool has[128];
     std::unordered_map<uint32_t, Glyph> map;
 };
-static StyleFont FS[SF_COUNT];
+struct StyleFonts { StyleFont f[SF_COUNT]; };
+static thread_local StyleFonts* t_fs = nullptr; // della finestra (base.h, ZF_WIN; winStateNew)
+#define FS (ZF_WIN(t_fs, "FS").f)
 
 // Codici delle icone (uguali nei due font)
 enum : uint32_t {
@@ -529,7 +537,7 @@ static std::wstring clipGetText(HWND h) {
 // quando servono (rendering ritardato: Office, per esempio), aspetta un altro processo senza limite.
 // Il testo arriva alla finestra qualche millisecondo dopo (WM_APP_CLIPTEXT, onClipText in input.cpp).
 struct ClipText { HWND hwnd; uint64_t gen; void* target; std::wstring text; };
-static uint64_t g_clipGen = 0; // vale solo l'ultima richiesta
+static thread_local uint64_t g_clipGen = 0; // vale solo l'ultima richiesta
 
 static DWORD WINAPI clipTextThread(void* p) {
     ClipText* c = (ClipText*)p;
@@ -638,7 +646,7 @@ static void clipSetText(ClipSet* c) {
 
 // Frame disegnato per ultimo (lo conta render): una casella che non c'era nell'ultimo frame (pannello
 // chiuso, rinomina finita o uscita dalla vista) non si clicca più dove l'aveva lasciata drawField
-static uint64_t g_frame = 0;
+static thread_local uint64_t g_frame = 0;
 
 struct TextField {
     std::wstring text;

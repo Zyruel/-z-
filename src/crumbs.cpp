@@ -27,7 +27,9 @@ struct CrumbBar {
     int pendingSeg = -1;
     std::wstring pendingPath;
     bool loadingShown = false;   // il menu "caricamento…" è già stato aperto
-} CB;
+};
+static thread_local CrumbBar* t_cb = nullptr; // della finestra (base.h, ZF_WIN; winStateNew)
+#define CB ZF_WIN(t_cb, "CB")
 
 enum { CRUMB_ELL = 1000 };
 enum { M_CRUMB_ITEM = 5000 };   // voci dei menu del percorso: M_CRUMB_ITEM + indice

@@ -163,7 +163,9 @@ struct UndoState {
     int running = 0;   // operazioni sui file in corso: il loro esito non è ancora nella cronologia
     bool busy = false; // annullamento o ripetizione in corso
     uint32_t pushes = 0; // operazioni registrate finora: un annullamento sa se nel frattempo ne è arrivata una
-} UH;
+};
+static thread_local UndoState* t_uh = nullptr; // della finestra (base.h, ZF_WIN; winStateNew)
+#define UH ZF_WIN(t_uh, "UH")
 
 static void undoSave();
 

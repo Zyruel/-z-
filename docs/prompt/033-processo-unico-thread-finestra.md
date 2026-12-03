@@ -11,7 +11,11 @@ qui `main` si divide in avvio del processo e thread della finestra.
 
 ## Da leggere
 - `docs/DESIGN.md` §10, "Tutte le finestre in un solo processo"; l'esito di 032 in
-  `ARCHITETTURA.md`.
+  `ARCHITETTURA.md`, "Stato della finestra": `winStateNew` (da liberare quando il thread della
+  finestra finisce) e l'elenco dei valori rimasti del processo "per ora" (generazioni con il loro
+  "ultimo", osservatore, `g_profClosing`…): con più finestre vanno nella richiesta, divisi per
+  finestra o protetti. Anche le cache del processo con posti nell'atlante di una finestra
+  (`I.cache`, `TH`) e `PF`.
 - `src/main.cpp` (tutto: avvio, ciclo dei messaggi, `saveFlush` all'uscita), `menu.cpp`
   (`newWindowThread`, `onNewWindowFail`), `hybrid.cpp`.
 - Le code comuni: `icons.cpp` (`I.results`), `thumbs.cpp` (`TH.results`), `dirsize.cpp`,

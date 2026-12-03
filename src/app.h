@@ -358,7 +358,6 @@ struct App {
     // F12: ultimo preferito-file aperto, sul thread dal clic all'esito (attributi e shell), e il codice
     double favOpenMs = -1;
     DWORD favOpenErr = 0;
-    volatile LONG64 profMergeUs = 0;  // F12: ultima rilettura e unione di profili.txt, in µs (scritto dal thread di scrittura)
     bool favsReady = false;          // preferiti letti dal file (o creati al primo avvio)
     bool sideFastDone = false;        // prima lettura veloce (file e lettere delle unità) arrivata
     bool sideStarted = false;         // il thread della barra parte solo dopo il primo frame
@@ -437,7 +436,6 @@ struct App {
     bool dirSizes = true;             // colonna Dimensione: totale delle cartelle contato in background (dirsize.cpp)
     bool dialogJump = true;           // dialoghi Apri e Salva nella cartella di [z]f (filedlg.cpp)
     double fdHookMs = 0;               // F12: notifica più lenta dei dialoghi (UI)
-    volatile LONG64 fdJumpUs = 0;      // F12: ultimo salto di un dialogo, in µs (scritto dai thread dei dialoghi)
     double fileOpMs = 0;              // F12: ultima copia, spostamento o eliminazione (sul thread)
     double copyNamesMs = 0;           // F12: nomi liberi dell'ultima copia nella stessa cartella (thread)…
     int copyNamesN = 0;               // …e quanti
@@ -498,7 +496,12 @@ struct App {
     bool noticeKeep = false;   // l'avviso resta all'arrivo della prossima cartella (cartella sparita)
     uint64_t noticeGen = 0;    // A.gen del caricamento in corso quando è arrivato l'avviso (0: nessuno)
     double shellObjMs = 0;     // ultimo oggetto per la selezione sul thread UI (Copia, Taglia, trascinamento)
-} A;
+};
+
+// Lo stato della finestra di questo thread (base.h, ZF_WIN). I thread di lavoro ricevono la
+// finestra nella richiesta (r->hwnd), non la leggono da qui
+static thread_local App* t_app = nullptr;
+#define A ZF_WIN(t_app, "A")
 
 // Scambia la lista di App con p (O(1): vettori e stringhe si scambiano, non si copiano)
 static void paneSwap(ListPane& p) {
@@ -563,8 +566,9 @@ static void paneSwap(ListPane& p) {
 // vanno in g_paneAfter e si fanno all'uscita, con App di nuovo la lista principale; render rimanda
 // il frame; requestRefresh e F5 rileggono invece l'anteprima (previewRefresh). nullptr: nessuno
 // scambio, per gli scope condizionali.
-static int g_inPane = 0;
-static std::vector<std::function<void()>> g_paneAfter;
+static thread_local int g_inPane = 0;
+static thread_local std::vector<std::function<void()>>* t_paneAfter = nullptr;
+#define g_paneAfter ZF_WIN(t_paneAfter, "g_paneAfter") // della finestra (base.h; winStateNew)
 struct PaneScope {
     ListPane* p;
     explicit PaneScope(ListPane* pane) : p(pane) { if (p) { paneSwap(*p); g_inPane++; } }
@@ -592,6 +596,10 @@ static inline float itemsRight() { return listView() ? A.listR : A.listR - A.sbW
 // Primo caricamento di WIC nel processo (la DLL e i suoi codec): lo misura preview.cpp, chiunque lo
 // chieda per primo (anteprima o miniature della griglia), su quel thread; lo mostra F12
 static volatile double g_wicFirstMs = 0;
+// F12, del processo perché le scrivono i thread di lavoro (non conoscono la finestra), in µs:
+// l'ultima rilettura e unione di profili.txt (thread di scrittura, profiles.cpp) e l'ultimo salto
+// di un dialogo Apri o Salva (thread dei dialoghi, filedlg.cpp)
+static volatile LONG64 g_profMergeUs = 0, g_fdJumpUs = 0;
 
 // Proprietà della finestra principale (istanza unica): la mette main.cpp, la toglie input.cpp alla
 // chiusura, e chi avvia [z]f la cerca per consegnarle la cartella

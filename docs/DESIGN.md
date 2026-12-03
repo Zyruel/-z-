@@ -25,7 +25,10 @@ non coincidono, si corregge uno dei due nello stesso momento.
    barra di stato. Anche chiudere non chiede niente: con un'operazione sui file in corso la
    finestra sparisce subito e il processo esce a operazione finita. Eccezioni:
    - le conferme della shell di Windows (per esempio l'eliminazione definitiva);
-   - se Direct3D non parte all'avvio, un `MessageBox` (non c'è altro modo).
+   - se Direct3D non parte all'avvio, un `MessageBox` (non c'è altro modo);
+   - solo nella build di prova, lo stato di una finestra usato da un thread di lavoro: un
+     `MessageBox` non in primo piano sulle altre app, poi [z]f si chiude (`winStateMissing`,
+     `base.h`). È un errore di programmazione, da un thread che non può dare un avviso.
 
 ---
 
@@ -1389,11 +1392,15 @@ finestra in più costa circa 13 MB con il suo device, meno con il device comune 
   - *Come si verifica la condizione — Proposta:* la prima fase (032) porta `thread_local` con una
     finestra sola e misura prima e dopo; si va avanti se il frame resta sotto 1 ms e l'avvio non
     peggiora oltre il rumore delle misure, senza avvisi con MSVC e zig.
-  - *Il rischio della copia vuota — Proposta:* un thread di lavoro che legge `A` troverebbe una
-    `App` vuota senza errori. Nella build di prova ogni accesso ad `A` controlla di essere su un
-    thread di finestra; i thread di lavoro ricevono la finestra nella richiesta (oggi già quasi
-    tutti, `r->hwnd`; fanno eccezione icone, miniature, dimensioni delle cartelle, collegamenti,
-    "al posto di Explorer" e "Cartella delle impostazioni").
+  - *Esito della prima fase — Misurato:* la condizione regge: frame, avvio e memoria uguali entro il
+    rumore, zero avvisi con MSVC e zig (i numeri in `ARCHITETTURA.md`, "Avvio, finestra e
+    rendering", "Misurato").
+  - *Il rischio della copia vuota:* un thread di lavoro che legge `A` troverebbe una `App` vuota
+    senza errori. Per questo `App` e le strutture con vettori e stringhe sono puntatori
+    `thread_local`, vuoti fuori dal thread di una finestra, e nella build di prova ogni accesso
+    controlla il puntatore (`ZF_WIN`); `G`, `CH` e i valori semplici sono `thread_local` diretti,
+    senza controllo. I thread di lavoro ricevono la finestra nella richiesta (`r->hwnd`);
+    dimensioni delle cartelle e collegamenti la hanno nella loro struttura, copiata dal thread UI.
 - **Un crash — Deciso (Zyruel, 3/12):** chiude tutte le finestre; al riavvio si riaprono tutte,
   ognuna con le sue schede, anche senza l'opzione delle schede salvate. Le schede si salvano
   mentre si lavora (con `saveDataAsync`), non solo alla chiusura. Motivo (proposto da Claude, da

@@ -7,8 +7,8 @@
 // tasto ancora premuto, e appena l'estrazione finisce parte il trascinamento di Windows. Rilasciando
 // prima, non parte niente (e l'estrazione si ferma). Di solito sono pochi millisecondi.
 
-static int g_zipRunning = 0;          // estrazioni in corso: dopo LOADING_AFTER l'avviso "Estrazione…"
-static uint64_t g_zipGen = 0;
+static thread_local int g_zipRunning = 0;          // estrazioni in corso: dopo LOADING_AFTER l'avviso "Estrazione…"
+static uint64_t g_zipGen = 0; // del processo come g_zipLatest (zip.cpp), con cui si confronta
 static const wchar_t kZipBusy[] = L"Estrazione dall'archivio\x2026";
 
 // Estrae le voci indicate della cartella aperta (dentro uno zip). Ritorna la generazione (0: non partita)
