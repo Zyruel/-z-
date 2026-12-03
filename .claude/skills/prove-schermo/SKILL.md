@@ -17,10 +17,11 @@ contesto (60 prove, picco 375k); quelle che hanno anche corretto no (45 giri olt
 - **Zyruel è al PC?** Se scrive da lontano, niente schermo (`/prova` §4): si dice in una riga e ci
   si ferma qui.
 - **Il blocco:** dalla sezione più nuova di `prove\da-verificare.md` (o da quella dell'argomento),
-  le voci `- [ ]` che Claude può fare, fino a circa 30. Si saltano quelle che chiedono una rete
-  vera, un'altra app, il secondo monitor, le impostazioni di Windows, un tasto tenuto, un giudizio
-  di Zyruel (cursore, "si vede bene"): restano com'erano. Il blocco si dice in tre righe prima di
-  cominciare.
+  le voci `- [ ]` che Claude può fare, fino a circa 30. Le voci che cominciano con `(Zyruel)` o
+  `(lavoro)` non entrano: si escludono col grep (`grep -n '^\s*- \[ \]' | grep -v '\[ \] (Zyruel)\|\[ \] (lavoro)'`).
+  Si saltano anche quelle non ancora segnate che chiedono una rete vera, un'altra app, il secondo
+  monitor, le impostazioni di Windows, un tasto tenuto, un giudizio di Zyruel (cursore, "si vede
+  bene"). Il blocco si dice in tre righe prima di cominciare.
 - **Lavoro non committato nella cartella:** `git status --short`. Se c'è lavoro di un'altra
   sessione, si dice e si chiede se provare sopra quello (la build lo contiene) o aspettare.
 - **Build:** `cmd //c '.\build.bat dev'`, zero avvisi.
@@ -33,6 +34,10 @@ contesto (60 prove, picco 375k); quelle che hanno anche corretto no (45 giri olt
 
 ## 2. Le prove
 
+- **Prima di scrivere un difetto**, si legge la regola di `docs/DESIGN.md` di quel punto: nella
+  1.0.0-beta.12 due "difetti" erano il comportamento voluto (il clic che conferma la rinomina,
+  DESIGN §7; la copia "nome (2)" che non prende il cursore). Se DESIGN non dice niente, la voce va
+  in "Da decidere" di `da-sistemare.md`, non in "Da correggere".
 - **Si prova e basta.** Un difetto trovato non si corregge in questa sessione: va in
   `docs/da-sistemare.md` con cosa si è fatto, cosa si è visto, il file e la funzione sospetta. Le
   correzioni le fa un'altra sessione, con un prompt o da `da-sistemare.md`. Così il contesto resta
@@ -46,7 +51,8 @@ contesto (60 prove, picco 375k); quelle che hanno anche corretto no (45 giri olt
   nel filtro): ci si ferma, si dice dove si è arrivati e si aspetta.
 - **Gli esiti si scrivono man mano** in `prove\da-verificare.md`: la prova fatta si toglie (resta
   nella storia di git), quella fatta in parte resta aperta con tra parentesi la parte provata e da
-  chi ("Claude, 2/12"), quella che non si può fare resta con il perché. Una misura va in
+  chi ("Claude, 2/12"), quella che Claude non può fare prende `(Zyruel)` o `(lavoro)` all'inizio,
+  con il perché, così il blocco dopo non la rilegge. Una misura va in
   `docs/ARCHITETTURA.md` ("Misurato: …").
 
 ## 3. Fermarsi
@@ -56,6 +62,8 @@ contesto (60 prove, picco 375k); quelle che hanno anche corretto no (45 giri olt
   `bash prove/cartella.sh --via <nome>`, si legge il registro (`/prova` §6).
 - **Il resoconto:** prove passate, non passate (con la voce di `da-sistemare.md`), rimaste e
   perché, appunti sostituiti, file cambiati e non committati.
+- **Le voci "Da decidere"** aggiunte a `da-sistemare.md` in questa sessione si chiedono subito con
+  `/zw:decide` (Zyruel è al PC).
 - **Il blocco dopo:** se restano prove che Claude può fare, si propone una sessione nuova
   (contesto "fresh", nella stessa cartella, senza worktree) con questa skill e la sezione da cui
   ripartire. Lo schermo è uno solo: un blocco alla volta, mai due sessioni di prove insieme.

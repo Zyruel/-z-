@@ -3,7 +3,10 @@
 Solo le prove che restano: quella fatta si toglie (`docs/README.md`), e cosa è stato provato, da
 chi e come resta nella storia di git di questo file. Una prova fatta solo in parte resta come voce
 aperta, con tra parentesi la parte già provata. Le sezioni vanno dalla più nuova, in cima, alla più
-vecchia, senza numero: `## Titolo (z-f-dev, mese anno)`, e un rimando le cita per titolo. Le idee per dopo sono in `docs/idee.md`, le piccole cose da sistemare in
+vecchia, senza numero: `## Titolo (z-f-dev, mese anno)`, e un rimando le cita per titolo. Una
+prova che Claude non può fare comincia con `(Zyruel)` (un giudizio a occhio, 175%, un tasto
+tenuto, un'altra app) o `(lavoro)` (una rete o un server veri): `/prove-schermo` la salta senza
+rileggerla. Le voci vecchie si segnano quando una sessione di prove le incontra. Le idee per dopo sono in `docs/idee.md`, le piccole cose da sistemare in
 `docs/da-sistemare.md`; le versioni vecchie sono in `build\` (`z-f-0.N.exe`).
 
 ## Osservatore dopo la lettura, cartella spostata due volte (z-f-dev, dicembre 2026)

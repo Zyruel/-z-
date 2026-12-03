@@ -112,6 +112,11 @@ può (con il controllo dello schermo); altrimenti gli si chiede uno screenshot. 
   nascosti) in `%LOCALAPPDATA%\Temp\z-f-prova\<nome>`, rifatta da capo; stampa il percorso Windows
   e, con `--apri`, il PID della finestra di prova. `cartella.sh --via <nome>` la toglie. Al posto
   di `mkdir` e `rm -rf "$S/…"` a mano (4 blocchi della guardia zw nella 1.0.0-beta.11).
+  **Si cancellano solo elementi di prova** (le cartelle di `cartella.sh`, quelle fatte dalla
+  sessione nello scratchpad, i `.tmp` di prova in `%APPDATA%\z-f-dev`), e con il percorso scritto
+  intero: niente `rm -rf "$S/…"` né `rm "$D"/*.tmp` con una variabile, che fermano la guardia zw e
+  il controllo di sicurezza di Claude Code (7 blocchi nella 1.0.0-beta.12). Una cartella di prova
+  su `\\127.0.0.1\c$` si toglie dal suo percorso locale.
   Aperta, quella cartella dà da sola 2 notifiche e 1 ricarica (`docs/da-sistemare.md`): per contare
   notifiche e ricariche in F12 serve una cartella con solo qualche `.txt`;
 - `ZF_LETTURA_LENTA=<ms>` (variabile d'ambiente, solo z-f-dev): ogni lettura di una cartella dura
@@ -145,9 +150,10 @@ può (con il controllo dello schermo); altrimenti gli si chiede uno screenshot. 
 - `istanza.bat`: istanza unica e `/select`;
 - `memoria.ps1 -Ids <pid>[,<pid>…]`: working set, memoria privata, memoria GPU, thread e handle
   di ogni PID (da Bash: `powershell -NoProfile -File prove/memoria.ps1 -Ids <pid>,<pid>`);
-- `cattura.ps1 <x> <y> <larghezza> <altezza> <file.png>`: una zona dello schermo coi pixel veri
-  (coordinate dello screenshot dello strumento), per i colori che lo screenshot schiarisce
-  (sezione 4, tema chiaro);
+- `cattura.ps1 <x> <y> <larghezza> <altezza> <file.png> [-colori]`: una zona dello schermo coi
+  pixel veri (coordinate dello screenshot dello strumento), per i colori che lo screenshot
+  schiarisce (sezione 4, tema chiaro); con `-colori` stampa anche i colori della zona, i più
+  frequenti prima, al posto di PowerShell o Python in linea sul PNG;
 - `rotella-cattura.ps1 -procId <pid> -scatti " -3" -x … -y … -w … -h … -pre <file>`: rotellina
   mandata alla finestra nel punto del mouse e catture della zona ogni 30 ms, per vedere lo
   scorrimento morbido a metà (lo screenshot dello strumento arriva a animazione finita); con

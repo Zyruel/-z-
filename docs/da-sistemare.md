@@ -5,6 +5,26 @@ quel codice, o tutti insieme in un momento tranquillo. Quando una voce è fatta 
 (la storia resta in git). Le idee nuove sono in `idee.md`, le prove a mano in
 `prove\da-verificare.md`, i debiti tecnici più grandi in `CLAUDE.md`.
 
+Due parti: **Da decidere** (la voce aspetta una scelta di Zyruel: "è voluto?", quale delle due
+strade) e **Da correggere** (la strada è chiara, o l'ha già scelta Zyruel). La sessione che
+aggiunge una voce da decidere la chiede a fine sessione con `/zw:decide`, se Zyruel c'è; decisa,
+la voce passa in "Da correggere" con "deciso da Zyruel il …, motivo: …". Il 2/12/2026 10 voci su
+15 aspettavano una decisione e il file sembrava "sempre pieno".
+
+## Da decidere
+
+- [ ] **Rettangolo e Ctrl+rotellina: la lista e l'anteprima di una cartella fanno diverso** (visto da
+  Claude il 3/12 nelle prove della 1.0.0-beta.12, da chiarire se è voluto; `listmouse.cpp`, il
+  rettangolo durante lo zoom). Nella lista (2/12) un rettangolo partito dallo spazio vuoto si chiude
+  a Ctrl+rotellina, la selezione resta e muovendo non si seleziona niente fino al rilascio.
+  Nell'anteprima di una cartella (Icone piccole, partito dallo spazio vuoto dopo l'ultima voce,
+  Ctrl+rotellina con `prove\rotella.py` col tasto premuto) il rettangolo continua: l'angolo resta
+  nello stesso punto dello schermo, nella vista nuova, e muovendo verso l'alto seleziona le voci
+  che tocca, fino alle prime righe. La selezione non salta (la prova chiedeva questo), ma le due
+  liste non si comportano allo stesso modo.
+
+## Da correggere
+
 - [ ] **Due notifiche e una rilettura da sole aprendo la cartella di `prove\cartella.sh`** (visto
   il 2/12 notte provando l'osservatore, causa non cercata). Aperta la cartella di prova (con
   collegamento, zip, json, file nascosti) e senza toccare niente, F12 dice "2 notifiche · 1
@@ -20,16 +40,6 @@ quel codice, o tutti insieme in un momento tranquillo. Quando una voce è fatta 
   visibile; Rinomina dal menu la fa scorrere fino a mostrarne la cima, e il nome con la casella
   della rinomina finisce sotto la barra in fondo, invisibile (la rinomina è aperta: con la
   rotellina si vede). Con una voce più alta della lista conviene mostrare la casella, non la cima.
-
-- [ ] **Rettangolo e Ctrl+rotellina: la lista e l'anteprima di una cartella fanno diverso** (visto da
-  Claude il 3/12 nelle prove della 1.0.0-beta.12, da chiarire se è voluto; `listmouse.cpp`, il
-  rettangolo durante lo zoom). Nella lista (2/12) un rettangolo partito dallo spazio vuoto si chiude
-  a Ctrl+rotellina, la selezione resta e muovendo non si seleziona niente fino al rilascio.
-  Nell'anteprima di una cartella (Icone piccole, partito dallo spazio vuoto dopo l'ultima voce,
-  Ctrl+rotellina con `prove\rotella.py` col tasto premuto) il rettangolo continua: l'angolo resta
-  nello stesso punto dello schermo, nella vista nuova, e muovendo verso l'alto seleziona le voci
-  che tocca, fino alle prime righe. La selezione non salta (la prova chiedeva questo), ma le due
-  liste non si comportano allo stesso modo.
 
 - [ ] **Cartella aperta rinominata cambiando solo le maiuscole** (`watch.cpp`, `onDirMoved`;
   `app.cpp`, ramo refresh di `onListing`; dal ricontrollo del 3/12, minore). "Foto" → "foto": senza
