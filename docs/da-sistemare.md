@@ -13,6 +13,24 @@ quel codice, o tutti insieme in un momento tranquillo. Quando una voce è fatta 
   collegamento, icone della shell, anteprima del primo elemento) e l'osservatore lo vede: una
   lettura in più a ogni apertura di cartelle così. Da cercare togliendo un tipo di file alla volta.
 
+- [ ] **Rinomina fuori vista con la lista più bassa di una voce** (visto da Claude il 3/12 nelle
+  prove della 1.0.0-beta.12, minore; funzione sospetta: lo scorrimento che porta in vista la voce
+  all'apertura della rinomina, `beginRename` in `app.cpp`). Finestra alta 680 px a 100%, anteprima
+  in basso, lista alta circa 260 px, vista Icone grandi: la voce in basso, tagliata sopra, col nome
+  visibile; Rinomina dal menu la fa scorrere fino a mostrarne la cima, e il nome con la casella
+  della rinomina finisce sotto la barra in fondo, invisibile (la rinomina è aperta: con la
+  rotellina si vede). Con una voce più alta della lista conviene mostrare la casella, non la cima.
+
+- [ ] **Rettangolo e Ctrl+rotellina: la lista e l'anteprima di una cartella fanno diverso** (visto da
+  Claude il 3/12 nelle prove della 1.0.0-beta.12, da chiarire se è voluto; `listmouse.cpp`, il
+  rettangolo durante lo zoom). Nella lista (2/12) un rettangolo partito dallo spazio vuoto si chiude
+  a Ctrl+rotellina, la selezione resta e muovendo non si seleziona niente fino al rilascio.
+  Nell'anteprima di una cartella (Icone piccole, partito dallo spazio vuoto dopo l'ultima voce,
+  Ctrl+rotellina con `prove\rotella.py` col tasto premuto) il rettangolo continua: l'angolo resta
+  nello stesso punto dello schermo, nella vista nuova, e muovendo verso l'alto seleziona le voci
+  che tocca, fino alle prime righe. La selezione non salta (la prova chiedeva questo), ma le due
+  liste non si comportano allo stesso modo.
+
 - [ ] **Cartella aperta rinominata cambiando solo le maiuscole** (`watch.cpp`, `onDirMoved`;
   `app.cpp`, ramo refresh di `onListing`; dal ricontrollo del 3/12, minore). "Foto" → "foto": senza
   una rilettura in corso [z]f non fa niente e il percorso resta "Foto"; con una rilettura in corso

@@ -1035,7 +1035,9 @@ dell'applicazione: ogni comando ha il suo posto, e un menu che li raccoglie sare
     altrimenti si resta dove si è. Chiesto mentre un'altra cartella si stava aprendo, si è ancora lì
     finché quella si sta aprendo, o se non si apre; non se si è aperta. Allo stesso modo la **copia nella stessa cartella** ("nome (2)",
     un nome che l'utente non ha scelto) porta il cursore sulla copia solo se intanto lì non si è
-    cambiato cursore o selezione (`selMark`); se la copia c'è ma un filtro o un gruppo chiuso la
+    cambiato cursore o selezione (`selMark`), e la cartella riaperta durante la copia (un clic sul
+    suo preferito) conta come cursore cambiato: la copia non lo prende (scelta di Zyruel: il
+    cursore è dell'utente, e dopo una navigazione una copia non lo porta via); se la copia c'è ma un filtro o un gruppo chiuso la
     nasconde, un avviso col suo nome e il motivo ("Copia creata: note (6).txt, nascosta dal
     filtro", "…, in un gruppo chiuso"), anche quando il cursore non ci va perché nella stessa
     lista si è cambiata selezione: si sa sempre dov'è la copia. Una copia solo fuori dalla parte

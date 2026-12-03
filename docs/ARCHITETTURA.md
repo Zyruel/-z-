@@ -1899,7 +1899,9 @@ elementi 3,6 ms sul thread (mandarli nel Cestino 98 ms).
   dentro la sua lista. Pressione, trascinamento (con il mouse catturato, `g_fieldDrag`) e doppio
   clic vanno a `press`/`dragTo`; la posizione tra le lettere la trova `indexAt` con una ricerca
   binaria sulle larghezze (circa 9 misure di un prefisso per un nome di 255 caratteri, a ogni
-  movimento mentre si trascina). Non misurato: da vedere in F12 trascinando in un nome lungo.
+  movimento mentre si trascina). Misurato il 3/12 in F12 (z-f-dev, 100%), trascinando avanti e
+  indietro nella rinomina di un nome di 105 caratteri: preparazione del frame 0,18 ms (peggiore
+  0,33, come all'apertura della rinomina), fine disegno 0,33 ms.
 
 **Perché così.**
 
@@ -2165,7 +2167,9 @@ di [z]f").
     scrittura di quel file in un processo dopo (`saveTmpSweep`, sul thread di scrittura: all'avvio
     sarebbe una lettura in più della cartella; non da `saveFlush`, che all'uscita gira sul thread
     UI), se nessun processo ha quel PID (`OpenProcess` dà `ERROR_INVALID_PARAMETER`); quello di una
-    finestra viva resta;
+    finestra viva resta. Misurato il 3/12 con una copia della funzione su `%APPDATA%\z-f-dev`
+    (SSD, 3 giri sui 6 file): 0,10–0,29 ms senza temporanei, 0,24–0,49 ms con uno da togliere, una
+    volta per file e processo, sul thread di scrittura;
   - un file che scrivono anche le altre finestre passa a `saveDataAsync` una funzione `merge`, che
     prepara il testo sul thread di scrittura dal file riletto (`profili.txt`,
     `profilesMake`/`profilesDone`). `readDataLines` può dire se ha letto tutto il file (`whole`):
