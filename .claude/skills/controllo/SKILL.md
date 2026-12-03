@@ -264,7 +264,7 @@ provare solo a mano va anche in `prove\da-verificare.md`.
   `settings.cpp`.
 - **Niente storia in DESIGN e ARCHITETTURA** (`docs/README.md`, righe dei due file): la regola
   scritta non è bastata, ARCHITETTURA è raddoppiata in tre rilasci. La parte meccanica la trova
-  `python .claude/skills/controllo/documenti.py [ref]` (in sola lettura): con `cambiati` sulle
+  `python .claude/skills/controllo/documenti.py [ref]` (così legge e basta): con `cambiati` sulle
   righe cambiate rispetto a `HEAD` (o al ref dell'ambito, come `origin/main`), con `tutto` sui due
   file interi. Segnala:
   - DESIGN: date, "prompt NNN", chi ha scelto (Zyruel, Claude, "proposto da", `idee.md`): data e
@@ -272,6 +272,8 @@ provare solo a mano va anche in `prove\da-verificare.md`.
   - ARCHITETTURA: date fuori da una misura, "prompt NNN", "*Provato*";
   - voci di elenco e paragrafi oltre 100 parole (soglia scelta da Zyruel): con `cambiati` quelli
     toccati, da accorciare o dividere; con `tutto` il numero e i dieci più lunghi, in una riga.
+    Chi poi le divide con Edit lancia `documenti.py riallinea [ref]`, che scrive: riporta a 100
+    caratteri, con le continuazioni rientrate, le voci con la prima riga cambiata rispetto al ref.
 
   Chi controlla legge poi le righe che lo script dà come indizio, e giudica: in ARCHITETTURA un
   "prima…" che racconta il codice vecchio ("prima si scriveva dal thread UI"; "prima di…" che dice

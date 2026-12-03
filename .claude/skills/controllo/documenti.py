@@ -10,11 +10,20 @@ Uso (dalla radice del repository):
   python .claude/skills/controllo/documenti.py            righe cambiate rispetto a HEAD
   python .claude/skills/controllo/documenti.py origin/main righe cambiate rispetto a un ref
   python .claude/skills/controllo/documenti.py tutto       i due file interi
-Legge e basta: non cambia nessun file.
+  python .claude/skills/controllo/documenti.py riallinea [ref]
+Senza "riallinea" legge e basta: non cambia nessun file.
+
+Con "riallinea" SCRIVE i due file: le voci di elenco la cui prima riga è cambiata rispetto al
+ref (HEAD se manca) si riscrivono a 100 caratteri, con le continuazioni al rientro del testo
+della voce. Serve dopo aver diviso le voci lunghe con Edit, che lascia righe spezzate a caso.
+Codice, tabelle, titoli, citazioni e paragrafi non si toccano; i fine riga (CRLF o LF) restano
+quelli del file. Prima di scrivere controlla che le parole siano le stesse e che nessuna riga
+riscritta finisca con due spazi (a capo forzato): se no non scrive niente e dice dove.
 """
 import re
 import subprocess
 import sys
+import textwrap
 
 FILES = ('docs/DESIGN.md', 'docs/ARCHITETTURA.md')
 
@@ -39,6 +48,16 @@ MEASURE = re.compile(r'isurat|\d[\d.,–-]*\s?(?:ms|µs|s|KB|MB|GB|%)(?!\w)')
 HINT = re.compile(r"\bprima (?:si|era|erano|c'era|c'erano|veniva|faceva|usava|serviva|bastava|non)\b"
                   r'|\bora invece\b|\bnon più\b|\bda quando\b|build di prima|\b(?:era|erano) \d'
                   r'|\d\s?(?:ms|µs|KB|MB|GB|%)?\s?→\s?\d', re.I)
+
+# Riallineamento: la larghezza delle righe dei due documenti.
+WIDTH = 100
+ITEM = re.compile(r'^ *(?:[-*]|\d+\.) +')
+# Solo gli spazi ASCII separano le parole: uno spazio non separabile (in "64 ms") resta dov'è.
+SPACES = re.compile(r'[ \t]+')
+# Una continuazione che cominciasse così diventerebbe un'altra cosa (sottovoce, titolo, tabella,
+# citazione, codice): la parola resta attaccata a quella prima.
+RISKY = re.compile(r'^(?:[-*+]$|\d+[.)]$|[#|>]|```)')
+GLUE = '\x00'
 
 
 def git(*args):
@@ -125,10 +144,84 @@ def check(fn, changed):
     return found, hints, long_blocks
 
 
+def words(lines):
+    return [w for w in SPACES.split(' '.join(lines)) if w]
+
+
+def rewrap(prefix, ws):
+    glued = []
+    for w in ws:
+        if glued and RISKY.match(w):
+            glued[-1] += GLUE + w
+        else:
+            glued.append(w)
+    out = textwrap.wrap(' '.join(glued), WIDTH, initial_indent=prefix,
+                        subsequent_indent=' ' * len(prefix), break_long_words=False,
+                        break_on_hyphens=False)
+    return [line.replace(GLUE, ' ') for line in out]
+
+
+def realign(base):
+    """Riscrive le voci toccate rispetto a base; scrive solo se ogni controllo passa."""
+    todo = []
+    problems = []
+    for fn in FILES:
+        changed = added_lines(base, fn)
+        with open(fn, encoding='utf-8', newline='') as f:
+            raw = f.read().splitlines(keepends=True)
+        body = [line.rstrip('\r\n') for line in raw]
+        ends = [line[len(b):] for line, b in zip(raw, body)]
+        nl = '\r\n' if '\r\n' in ends else '\n'
+        done = []
+        long_lines = []
+        # Dal fondo, così i numeri delle voci sopra restano giusti dopo ogni sostituzione.
+        for first, last, _ in reversed(blocks(body)):
+            m = ITEM.match(body[first - 1])
+            if first not in changed or not m:
+                continue
+            span = body[first - 1:last]
+            for n, line in enumerate(span, first):
+                if line.endswith('  '):
+                    problems.append('%s:%d — riga che finisce con due spazi (a capo forzato)' % (fn, n))
+            before = words([span[0][m.end():]] + span[1:])
+            if not before:
+                continue
+            new = rewrap(m.group(0), before)
+            if not new[0].startswith(m.group(0)) or words([new[0][m.end():]] + new[1:]) != before:
+                problems.append('%s:%d — il testo della voce cambierebbe' % (fn, first))
+                continue
+            if new == span:
+                continue
+            if any(len(line) > WIDTH for line in new):
+                long_lines.append(first)
+            body[first - 1:last] = new
+            ends[first - 1:last] = [ends[first - 1] or nl] * (len(new) - 1) + [ends[last - 1]]
+            done.append(first)
+        if done:
+            todo.append((fn, ''.join(b + e for b, e in zip(body, ends)), sorted(done), long_lines))
+    if problems:
+        for p in problems:
+            print('  ' + p)
+        print('Nessun file scritto.')
+        return 1
+    if not todo:
+        print('Niente da riallineare rispetto a %s.' % base)
+    for fn, text, done, long_lines in todo:
+        with open(fn, 'w', encoding='utf-8', newline='') as f:
+            f.write(text)
+        print('%s: %d voci riallineate (righe di prima %s)' % (fn, len(done), ', '.join(map(str, done))))
+        for n in sorted(long_lines):
+            print('  voce alla riga %d di prima: una riga resta oltre %d caratteri (una parola sola '
+                  'più lunga)' % (n, WIDTH))
+    return 0
+
+
 def main():
     # La console di Windows non è UTF-8: "→" e "—" la farebbero fermare.
     sys.stdout.reconfigure(encoding='utf-8')
-    arg =sys.argv[1] if len(sys.argv) > 1 else 'HEAD'
+    if len(sys.argv) > 1 and sys.argv[1] == 'riallinea':
+        sys.exit(realign(sys.argv[2] if len(sys.argv) > 2 else 'HEAD'))
+    arg = sys.argv[1] if len(sys.argv) > 1 else 'HEAD'
     everything = arg == 'tutto'
     total = 0
     for fn in FILES:
