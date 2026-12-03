@@ -1877,7 +1877,8 @@ elementi 3,6 ms sul thread (mandarli nel Cestino 98 ms).
     apre una cartella (`A.loading`: la voce resta per `keepAfter`) né nell'anteprima che sta già
     passando a un'altra voce (`PV.stale`, la guardia di `previewRefresh`). In locale si conta
     sulla notifica dell'osservatore, come Incolla: su un'unità che non avvisa la voce arriva con
-    F5. Non misurato (`prove\da-verificare.md`).
+    F5. Misurato il 2/12 in una cartella locale: Nuova cartella, copia "nome (2)", Annulla e
+    rinomina fanno salire le ricariche di F12 di una ciascuna.
 - **Testo negli appunti** (`text.cpp`): Copia e Taglia nelle caselle e "Copia percorso" scrivono
   con `clipSetText`, Ctrl+V legge con `clipAskText`, tutti e due su un thread. Riprovano ad aprire
   gli appunti ogni `CLIP_RETRY` (50 ms) per al massimo `CLIP_WAIT_MAX` (1 s), come Windows Forms e

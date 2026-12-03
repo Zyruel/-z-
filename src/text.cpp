@@ -694,6 +694,11 @@ struct TextField {
             else hi = m;
         }
         if (lo > 0 && t - (float)textWidth(text.c_str(), lo - 1) < (float)textWidth(text.c_str(), lo) - t) lo--;
+        // Mai tra le due metà di un carattere fuori dal piano base (un'emoji): una lettera scritta lì
+        // spezzerebbe il nome. Si va prima del carattere
+        if (lo > 0 && lo < (int)text.size() && text[lo] >= 0xDC00 && text[lo] <= 0xDFFF &&
+            text[lo - 1] >= 0xD800 && text[lo - 1] <= 0xDBFF)
+            lo--;
         return lo;
     }
     // Clic: il cursore lì (shift: la selezione si allunga fin lì); doppio clic: la parola, come in

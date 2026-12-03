@@ -2525,8 +2525,8 @@ static PvClosedRow pvClosedRow(int s, const PvNode& nd) {
     if (PV.wrapW <= 0 || c.pre + c.lab + closeW <= PV.wrapW) return c;
     c.ell = monoAdv(0x2026, 0);
     float openW = pvRowX(c.open, c.preEnd), avail = PV.wrapW - openW - c.lab; // per il testo prima e il tag che chiude
-    if (PV.res->xml && closeW > avail * 0.5f && c.cutW + closeW > avail) { // il tag che chiude non ci sta con l'inizio della riga
-        float b = std::max(avail * 0.5f, avail - c.cutW) - c.ell, x = 0;
+    if (PV.res->xml && closeW > avail * ui::XML_CLOSE_SHARE && c.cutW + closeW > avail) { // il tag che chiude non ci sta con l'inizio della riga
+        float b = std::max(avail * ui::XML_CLOSE_SHARE, avail - c.cutW) - c.ell, x = 0;
         int k = c.post;
         while (k < ce) {
             int j = k;

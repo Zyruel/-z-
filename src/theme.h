@@ -167,6 +167,9 @@ constexpr int PREVIEW_TAB = 4; // tabulazione nel testo dell'anteprima, in spazi
 // Nodi richiudibili nell'anteprima formattata: quadratino con + o − in una colonna a sinistra del
 // testo, larga NODE_BOX + GAP_M; segno a GAP_XS dal bordo del quadratino
 constexpr float NODE_BOX = 9;
+// Nodo XML chiuso con un tag che chiude troppo largo: la parte dello spazio che il tag che chiude ha
+// almeno, il resto al testo prima (tutti e due tagliati con "…")
+constexpr float XML_CLOSE_SHARE = 0.5f;
 // Markdown letto nell'anteprima (DESIGN.md §7): titoli di livello 1 e 2 in multipli del testo; rientro
 // di un livello di elenco o di citazione, che è anche la colonna del segno di una voce
 constexpr float MD_H1 = 1.5f, MD_H2 = 1.25f;

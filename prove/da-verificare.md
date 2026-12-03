@@ -209,6 +209,13 @@ Compilato senza avvisi con MSVC il 2/12. Non provato a schermo:
 - [ ] Misura in F12 trascinando in un nome lungo in rinomina, da scrivere come "Misurato" in
       ARCHITETTURA ("Il mouse nelle caselle"). (Il frame di Questo PC con le unità di rete è
       misurato, in "Collegamenti".)
+- [ ] Rinomina di un file con un'emoji nel nome (`foto 😀.jpg`): clic e trascinamento sopra
+      l'emoji mettono il cursore prima o dopo di lei, mai in mezzo; una lettera scritta lì lascia
+      l'emoji intera. (Correzione della revisione prima della 1.0.0-beta.12, `indexAt`.)
+- [ ] Misura dal controllo prima della 1.0.0-beta.12, da scrivere in ARCHITETTURA ("File di [z]f
+      e impostazioni"): il tempo della prima scrittura di un file di [z]f in un processo, con la
+      pulizia dei temporanei (`saveTmpSweep`, sul thread di scrittura). Attesa trascurabile: se lo
+      è, una riga "Misurato" e basta.
 
 ## Copia "nome (2)", voce attesa e salvataggi: prompt 019 (z-f-dev, dicembre 2026)
 

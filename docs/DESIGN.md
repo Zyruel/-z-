@@ -704,7 +704,7 @@ dell'applicazione: ogni comando ha il suo posto, e un menu che li raccoglie sare
       (`"scrip…{ … 4 voci },`): "{ … N voci }" e la parentesi che chiude (nell'XML il tag che
       chiude) restano sempre dentro, e si cliccano. Nell'XML un tag che chiude più largo del
       pannello si taglia anch'esso con "…" e divide lo spazio con quello che apre
-      (`<Elemen…> … 2 voci </Elemen…`): metà ciascuno, o il più corto intero;
+      (`<Elemen…> … 2 voci </Elemen…`): metà ciascuno (`XML_CLOSE_SHARE`), o il più corto intero;
     - nell'XML il nodo chiuso ha il testo fino al `>` del tag che apre (fino alla fine della sua
       prima riga, se il tag va a capo) e dal tag che chiude:
       `<PropertyGroup> … 2 voci </PropertyGroup>`. Le voci sono gli elementi figli e i pezzi di
