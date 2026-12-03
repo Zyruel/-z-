@@ -6,7 +6,6 @@
 
 | Prompt | Stato | Dopo | In parallelo con |
 | --- | --- | --- | --- |
-| [024](024-architettura-asciutta-3.md) · ARCHITETTURA più asciutta, 3 | pronto | 023 | nessuno |
 | [025](025-controllo-documenti.md) · /controllo sui documenti | pronto | 024 | nessuno |
 
 Il prossimo passo si sceglie con Zyruel da `docs/idee.md` e diventa un prompt qui.
