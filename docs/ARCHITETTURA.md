@@ -252,28 +252,30 @@ condivise sono in `app.h`.
     primo frame a 35–47 ms) fondo GDI e cornice sono dell'altro tema. Non si vede, perché in quei
     millisecondi l'animazione d'apertura di Windows tiene la finestra quasi trasparente
     (`prove\tema-avvio.cpp`, 30/11, `tema=chiaro` e Windows in scuro: i colori letti dallo schermo
-    ogni 6 ms passano da ciò che c'è dietro al chiaro senza mai scurirsi). Con gli effetti di
-    animazione di Windows spenti è da verificare (`prove\da-verificare.md`; la correzione
-    possibile è in `idee.md`);
+    ogni 6 ms passano da ciò che c'è dietro al chiaro senza mai scurirsi);
+    - con gli effetti di animazione di Windows spenti è da verificare (`prove\da-verificare.md`; la
+      correzione possibile è in `idee.md`);
   - *Misurato* (30/11/2026, z-f-dev MSVC, RTX 5070 Ti, 175%, finestra ingrandita 2560×1392,
     Windows in scuro): prima della finestra 0,048 ms (registro, tema uguale); dalle opzioni Scuro
     → Chiaro 0,086–0,095 ms, Chiaro → Come Windows (registro e cambio) 0,102–0,114 ms, Come
     Windows → Scuro (uguale, senza registro) 0,000 ms; frame dopo il cambio 0,21 ms (peggiore
-    0,50). `WM_SETTINGCHANGE` "ImmersiveColorSet" mandato alla sola finestra di prova
-    (`SendMessageTimeoutW`, Windows non cambiato): 0,058–0,129 ms, tutta lettura del registro;
-    `RegGetValueW` sul thread UI quindi non aspetta (HKCU è in memoria). Un cambio vero da Windows
-    è quella lettura più il cambio, come Chiaro → Come Windows (deduzione, non misurato).
+    0,50);
+    - `WM_SETTINGCHANGE` "ImmersiveColorSet" mandato alla sola finestra di prova
+      (`SendMessageTimeoutW`, Windows non cambiato): 0,058–0,129 ms, tutta lettura del registro;
+      `RegGetValueW` sul thread UI quindi non aspetta (HKCU è in memoria). Un cambio vero da Windows
+      è quella lettura più il cambio, come Chiaro → Come Windows (deduzione, non misurato).
 - **Animazioni:** un solo meccanismo, l'avvicinamento esponenziale con una costante di tempo nota
   (`approach`, `ui::TAU_*`), più le durate fisse `ui::DUR_*`; si ridisegna solo finché qualcosa si
-  muove. Quali animazioni ci sono e come si spengono: [`DESIGN.md`](DESIGN.md) §5. Un hover che
-  sfuma è una `HoverFade` (`hoverFadeUpdate` una volta per frame, `hoverAlpha` per voce), una per
-  elenco o gruppo di glifi: la voce attiva dei pannelli (`PopupMenu::fade`, `GT.fade`, passata a
-  `drawPanelItem`, da capo a ogni apertura), i glifi della tendina dei profili
-  (`PM.glyphFade`), quelli della barra laterale (`A.sideGlyphFade`). Se le voci si rifanno a
-  pannello aperto (ricerca di "Vai a", profili riletti) `hoverFadeMoved` porta la voce attiva al
-  suo indice nuovo. Misurato (2/12, z-f-dev a 100%, dopo menu, "Vai a", profili e cestino):
-  preparazione del frame 0,20 ms, peggiore 0,34; la voce del menu entra in ~60 ms ed esce in
-  ~200 ms (pixel letti dallo schermo); a riposo 16 ms di CPU in 3 s.
+  muove. Quali animazioni ci sono e come si spengono: [`DESIGN.md`](DESIGN.md) §5.
+  - un hover che sfuma è una `HoverFade` (`hoverFadeUpdate` una volta per frame, `hoverAlpha` per
+    voce), una per elenco o gruppo di glifi: la voce attiva dei pannelli (`PopupMenu::fade`,
+    `GT.fade`, passata a `drawPanelItem`, da capo a ogni apertura), i glifi della tendina dei
+    profili (`PM.glyphFade`), quelli della barra laterale (`A.sideGlyphFade`). Se le voci si rifanno
+    a pannello aperto (ricerca di "Vai a", profili riletti) `hoverFadeMoved` porta la voce attiva al
+    suo indice nuovo;
+  - misurato (2/12, z-f-dev a 100%, dopo menu, "Vai a", profili e cestino): preparazione del frame
+    0,20 ms, peggiore 0,34; la voce del menu entra in ~60 ms ed esce in ~200 ms (pixel letti dallo
+    schermo); a riposo 16 ms di CPU in 3 s.
 - **Hover col mouse fermo** (`hoverFollowList`, `input.cpp`): a ogni frame, dopo scorrimento e
   layout, ciò che sta sotto il mouse si rilegge dalla sua posizione (`GetCursorPos`), con lo
   stesso codice di `WM_MOUSEMOVE`:
@@ -291,6 +293,7 @@ condivise sono in `app.h`.
   `Listing`, che una ricarica può rifare allo stesso indirizzo): un altro gruppo lo chiude, lo
   stesso con altre voci ne rifà il testo. Non con un tasto del mouse premuto, durante un
   trascinamento o con un menu o un pannello aperti, dove neanche `WM_MOUSEMOVE` lo aggiorna.
+
   *Misurato* (novembre 2026, Ryzen 9 7900): 0,5 µs a frame per posizione, tasti e cattura; il
   resto è il calcolo di un `WM_MOUSEMOVE`.
 - **Icona della finestra:** la classe della finestra registra l'icona generica di Windows;
@@ -300,11 +303,12 @@ condivise sono in `app.h`.
   `LOG_MSG`, "icona della finestra lenta" nel registro.
 - **Il file dell'icona** (`src\z-f.ico`, aspetto in `DESIGN.md`): risorsa dell'exe (`src\z-f.rc`,
   con l'ID `ZF_ICON` in `src\risorse.h`, incluso sia dal .rc sia da `base.h`), compilata da `rc`
-  in `build.bat` e da zig stesso in `build_zig.bat`. La scrive `strumenti\icona.py`, uno script
-  Pillow usato una volta come `strumenti\firma.cpp`, che legge i due colori da `theme.h` (i valori scuri): 16 e 20
-  px disegnate a pixel, le altre dalla stessa geometria agganciata ai pixel, disegnata a 4× e
-  ridotta con una media esatta (BOX: niente aloni scuri). Ci sono le misure di ogni DPI comune fino
-  a 225% (28 e 56 per 175%, 36 e 72 per 225%), tutte in PNG.
+  in `build.bat` e da zig stesso in `build_zig.bat`. Ci sono le misure di ogni DPI comune fino a
+  225% (28 e 56 per 175%, 36 e 72 per 225%), tutte in PNG.
+  - la scrive `strumenti\icona.py`, uno script Pillow usato una volta come `strumenti\firma.cpp`,
+    che legge i due colori da `theme.h` (i valori scuri): 16 e 20 px disegnate a pixel, le altre
+    dalla stessa geometria agganciata ai pixel, disegnata a 4× e ridotta con una media esatta (BOX:
+    niente aloni scuri);
   - *Perché tutte le misure:* una che manca Windows la ricava riducendone un'altra, con bordi
     sfumati e un alone scuro (le immagini di `prove\icona-misure.cpp`).
   - *Perché PNG:* le sole misure fino a 64 in BMP a 32 bit pesano 45,7 KB. WindowsCodecs.dll non
@@ -392,10 +396,10 @@ condivise sono in `app.h`.
     `itemAt`, `gridParts`, `listParts` in `app.cpp`): le voci stanno su *linee* di `perLine` voci
     (una riga in Dettagli, una riga di celle in Icone, una colonna in Elenco) e lo scorrimento va
     lungo l'asse delle linee: `lineLen`, `viewLen`, `contentLen` e `scrollOffset` dicono quanto è
-    lunga una linea, quanto se ne vede e di quanto si spostano le voci in x o in y. Così tastiera,
-    rotellina, barra di scorrimento (orizzontale in Elenco), rettangolo, trascinamento e cursore
-    sono un codice solo per le tre viste; il rettangolo tiene il punto di partenza in coordinate
-    del contenuto su tutti e due gli assi.
+    lunga una linea, quanto se ne vede e di quanto si spostano le voci in x o in y;
+    - così tastiera, rotellina, barra di scorrimento (orizzontale in Elenco), rettangolo,
+      trascinamento e cursore sono un codice solo per le tre viste; il rettangolo tiene il punto di
+      partenza in coordinate del contenuto su tutti e due gli assi.
   - **Bordo destro** delle voci: `itemsRight` (`app.h`), prima della barra verticale, e in Elenco,
     che non ce l'ha, fino al bordo della lista.
   - **Cursore in vista:** quando `layout` cambia la geometria (voci per linea, lunghezza della linea
@@ -417,28 +421,31 @@ condivise sono in `app.h`.
   - **Ricarica della stessa cartella** (`listReload`, anche nell'anteprima): `mqReload`, col
     Listing vecchio ancora vivo, rifà per nome la copia e l'ancora, e il rettangolo continua.
   - **`remapByName`** (`app.cpp`), la sola rimappatura per nome (flag di selezione e indici di
-    voce), usata da `listReload` (selezione, ancora, cursore, voce in rinomina) e da `mqReload`. Le
-    due letture hanno le voci nello stesso ordine e si scorrono insieme: una voce si riconosce dal
-    nome che nel Listing vecchio viene al suo posto; le poche fuori posto (aggiunte, o dopo voci
-    tolte) si cercano scorrendo il Listing vecchio (indietro solo se qualche voce è stata
-    saltata); oltre 8 si usa la tabella dei nomi selezionati, con viste sul Listing vecchio e
-    senza copie. *Perché:* copiare un nome in una `std::wstring` per ogni voce selezionata e letta
-    costava 22–28 ms sul thread UI a ogni F5 in WinSxS (il "messaggio lento 0x8001"), e la sola
-    tabella per le voci fuori posto 9–12 ms. *Misurato* (2/12, `build.bat dev`, misura temporanea
-    intorno a `remapByName`): WinSxS tutta selezionata, F5, 1,2–1,3 ms (il messaggio intero
-    1,9–2,0; lettura 29–31 ms, chiavi 9–9,6, ordinamento 4); cartella di prova da 30.000 file
-    tutta selezionata, F5 e file aggiunti in testa e in mezzo, uno tolto in mezzo, tre tolti in
-    testa, 20 aggiunti e tolti in fondo insieme: 0,7–1,2 ms ognuna.
+    voce), usata da `listReload` (selezione, ancora, cursore, voce in rinomina) e da `mqReload`:
+    - le due letture hanno le voci nello stesso ordine e si scorrono insieme: una voce si riconosce
+      dal nome che nel Listing vecchio viene al suo posto; le poche fuori posto (aggiunte, o dopo
+      voci tolte) si cercano scorrendo il Listing vecchio (indietro solo se qualche voce è stata
+      saltata); oltre 8 si usa la tabella dei nomi selezionati, con viste sul Listing vecchio e
+      senza copie;
+    - *perché:* copiare un nome in una `std::wstring` per ogni voce selezionata e letta costava
+      22–28 ms sul thread UI a ogni F5 in WinSxS (il "messaggio lento 0x8001"), e la sola tabella
+      per le voci fuori posto 9–12 ms;
+    - *misurato* (2/12, `build.bat dev`, misura temporanea intorno a `remapByName`): WinSxS tutta
+      selezionata, F5, 1,2–1,3 ms (il messaggio intero 1,9–2,0; lettura 29–31 ms, chiavi 9–9,6,
+      ordinamento 4); cartella di prova da 30.000 file tutta selezionata, F5 e file aggiunti in
+      testa e in mezzo, uno tolto in mezzo, tre tolti in testa, 20 aggiunti e tolti in fondo
+      insieme: 0,7–1,2 ms ognuna.
   - **Punto di partenza:** in coordinate del contenuto, ma segue la sua voce (`MQ.start`, sullo
     spazio vuoto la più vicina, `cellAt`). `mqFollow` lo sposta quanto la sua cella (`itemRect`) a
     ogni `applyFilter` (ricarica, filtro, gruppi, un totale di cartella arrivato:
     `refilterQuiet`) e a ogni `layoutItems` (zoom, finestra, anteprima; cioè a ogni frame, in O(1)
     con l'indice di vista `MQ.startVi`, ricercato solo da `applyFilter` e `mqReload`, che cambiano
-    la vista). Da una voce su tutti e due gli assi, dallo spazio vuoto solo lungo l'asse delle linee
-    (in Icone la voce più vicina che va a capo porterebbe il punto di là dalla riga). Nella
-    ricarica `applyFilter` la salta (`MQ.cur` è ancora il Listing vecchio) e la chiama `mqReload`
-    dopo la rimappatura. *Perché:* con il punto fermo, un file nuovo in cima fa partire il
-    rettangolo dalla voce sopra.
+    la vista);
+    - da una voce su tutti e due gli assi, dallo spazio vuoto solo lungo l'asse delle linee (in
+      Icone la voce più vicina che va a capo porterebbe il punto di là dalla riga). Nella ricarica
+      `applyFilter` la salta (`MQ.cur` è ancora il Listing vecchio) e la chiama `mqReload` dopo la
+      rimappatura;
+    - *perché:* con il punto fermo, un file nuovo in cima fa partire il rettangolo dalla voce sopra.
   - **`MQ.cur` è il `Listing::id`** (un numero unico per processo, dato alla creazione), non
     l'indirizzo: un Listing liberato fuori dalla ricarica (navigazione, schede, anteprima) può
     lasciare il suo indirizzo alla cartella dopo, che sarebbe presa per quella del rettangolo. Lo
@@ -483,21 +490,22 @@ condivise sono in `app.h`.
   - **`ColCtx`** prepara una volta per applicazione ciò che serve oltre alla voce: gli inizi dei
     periodi in ora locale come FILETIME UTC (`TzSpecificLocalTimeToSystemTime`, e una tabella
     degli inizi d'anno dal 1980; prima del 1980 si calcola voce per voce) e i totali delle cartelle
-    già contati (`dirSizeTotals`). `applyFilter` ne prepara uno solo per filtro e gruppi
-    (`viewCtxCols`: le colonne filtrate e quella dei gruppi), passato a `filterInto` e a
-    `groupsBuild`: con filtro e gruppi per Dimensione i totali si leggono una volta, cioè una presa
-    di `DS.lock` e 30.732 ricerche in WinSxS invece di due.
+    già contati (`dirSizeTotals`);
+    - `applyFilter` ne prepara uno solo per filtro e gruppi (`viewCtxCols`: le colonne filtrate e
+      quella dei gruppi), passato a `filterInto` e a `groupsBuild`: con filtro e gruppi per
+      Dimensione i totali si leggono una volta, cioè una presa di `DS.lock` e 30.732 ricerche in
+      WinSxS invece di due.
   - **Totali che arrivano:** con il filtro per Dimensione un totale può cambiare la vista:
     `onDirSize` arma un timer (al più una volta ogni `DS_REFILTER`, 250 ms) e `refilterQuiet`
-    rifiltra senza far scorrere la lista (`viewUsesDirTotals`: anche con i gruppi per Dimensione).
-    Le cartelle non ancora contate stanno in "Cartelle", spesso fuori dalla vista:
-    `dirSizeQueueCurrent` mette in coda, dopo quelle visibili, anche le cartelle che passano gli
-    altri filtri (`filterInto` senza Dimensione), altrimenti non entrerebbero mai; accendere o
-    spegnere la dimensione delle cartelle rifiltra prima di rifare la coda. *Perché 250 ms e non
-    `WATCH_BATCH`:* in WinSxS un rifiltro con filtro e gruppi per Dimensione costa circa 6,4 ms (le
-    ricerche di 30.732 cartelle nella cache dei totali); ogni 50 ms, per tutto il conto, sarebbe più
-    del 10% del thread UI, ogni 250 ms circa il 3%. Se non bastasse: i totali tenuti per voce nel
-    `Listing`, aggiornati solo per le cartelle arrivate.
+    rifiltra senza far scorrere la lista (`viewUsesDirTotals`: anche con i gruppi per Dimensione);
+    - le cartelle non ancora contate stanno in "Cartelle", spesso fuori dalla vista:
+      `dirSizeQueueCurrent` mette in coda, dopo quelle visibili, anche le cartelle che passano gli
+      altri filtri (`filterInto` senza Dimensione), altrimenti non entrerebbero mai; accendere o
+      spegnere la dimensione delle cartelle rifiltra prima di rifare la coda;
+    - *perché 250 ms e non `WATCH_BATCH`:* in WinSxS un rifiltro con filtro e gruppi per Dimensione
+      costa circa 6,4 ms (le ricerche di 30.732 cartelle nella cache dei totali); ogni 50 ms, per
+      tutto il conto, sarebbe più del 10% del thread UI, ogni 250 ms circa il 3%. Se non bastasse: i
+      totali tenuti per voce nel `Listing`, aggiornati solo per le cartelle arrivate.
   - **Il giorno:** "Oggi", "Ieri"… valgono fino a mezzanotte. Con un filtro o i gruppi per una data
     (`viewUsesDates`) `applyFilter` arma il timer 19 alla prossima mezzanotte locale
     (`dayTimerUpdate`), che rifà la vista con `refilterQuiet` e si riarma; anche `WM_TIMECHANGE` e
@@ -515,21 +523,23 @@ condivise sono in `app.h`.
     vista, i valori contati con `ColTally` (lo stesso contatore del menu del filtro, `colValues`),
     ordinati con `colValueBefore` (rovesciato se la lista è ordinata per la stessa colonna al
     contrario), poi la vista riordinata per gruppo con un ordinamento stabile per rango in O(n):
-    dentro un gruppo resta l'ordinamento della lista. Ogni `Group` dice valore, `first` e `n` nella
-    vista (0 se chiuso: le sue voci escono dalla vista come col filtro, quindi selezione, Ctrl+A e
-    contatori non le vedono senza codice in più), `total` e `at`, l'inizio lungo l'asse.
+    dentro un gruppo resta l'ordinamento della lista;
+    - ogni `Group` dice valore, `first` e `n` nella vista (0 se chiuso: le sue voci escono dalla
+      vista come col filtro, quindi selezione, Ctrl+A e contatori non le vedono senza codice in
+      più), `total` e `at`, l'inizio lungo l'asse.
   - **`A.view` resta di sole voci:** le intestazioni stanno solo nella geometria. *Perché:* indici
     di vista, selezione, cursore, rettangolo, trascinamento e anteprima non cambiano; una voce
     finta per l'intestazione avrebbe chiesto un controllo in ognuno.
   - **Geometria:** `groupsPlace` (in `layoutItems` e dopo `applyFilter`) calcola `at`: in Dettagli e
     Icone un'intestazione alta una riga e le linee del gruppo, in Elenco la prima riga in alto è
     delle intestazioni (`perLine` - 1 voci per colonna) e ogni gruppo comincia una colonna;
-    `GROUP_GAP` tra i gruppi. Le funzioni della lista virtualizzata passano da lì: `itemAlong`
-    (inizio della linea di una voce), `itemRect`, `itemAt`, `contentLen`, `itemsInSpan` (le voci tra
-    due posizioni lungo l'asse, per il disegno e il rettangolo), `groupHeadAt` (intestazione sotto
-    il mouse), `cursorInView`, `ensureVisible`, `scrollToItem`; la tastiera per linee con
-    `lineStep` (linea accanto, attraverso i gruppi aperti) e `pageStep` (PagSu/PagGiù in pixel).
-    Senza gruppi `A.groups` è vuota e i conti sono quelli della lista semplice.
+    `GROUP_GAP` tra i gruppi. Senza gruppi `A.groups` è vuota e i conti sono quelli della lista
+    semplice;
+    - le funzioni della lista virtualizzata passano da lì: `itemAlong` (inizio della linea di una
+      voce), `itemRect`, `itemAt`, `contentLen`, `itemsInSpan` (le voci tra due posizioni lungo
+      l'asse, per il disegno e il rettangolo), `groupHeadAt` (intestazione sotto il mouse),
+      `cursorInView`, `ensureVisible`, `scrollToItem`; la tastiera per linee con `lineStep` (linea
+      accanto, attraverso i gruppi aperti) e `pageStep` (PagSu/PagGiù in pixel).
   - **Clic sull'intestazione** (`groupToggle`): vale al rilascio, come la destinazione di un
     collegamento, e rifiltra con `refilterQuiet`, così la lista non scorre. `A.groupClickAt`: un
     doppio clic non apre la voce che, chiudendo un gruppo in fondo, finisce sotto il mouse.
@@ -555,23 +565,25 @@ condivise sono in `app.h`.
   - **Durante l'apertura di un'altra cartella** (`A.loading`) la cartella aperta non si rilegge, ma
     lo segnano (`refreshAgain`) un cambiamento arrivato intanto, una ricarica scartata dalla
     navigazione, una voce attesa chiesta intanto (`listSelectNow`) o una scheda tornata attiva a
-    metà caricamento (non osservata mentre non lo era). Se la cartella nuova non si apre
-    (`onListing`, ramo d'errore) si rilegge quella in cui si resta, salvo che fosse proprio lei a
-    non aprirsi per la rete (un secondo avviso uguale). La scheda tornata attiva a metà caricamento
-    riprende a osservare la cartella in cui è, come ogni navigazione. *Perché:* senza, quei
-    cambiamenti andrebbero persi, e con loro la voce attesa di una Nuova cartella, che aprirebbe la
-    rinomina a un cambiamento molto più tardi.
+    metà caricamento (non osservata mentre non lo era);
+    - se la cartella nuova non si apre (`onListing`, ramo d'errore) si rilegge quella in cui si
+      resta, salvo che fosse proprio lei a non aprirsi per la rete (un secondo avviso uguale). La
+      scheda tornata attiva a metà caricamento riprende a osservare la cartella in cui è, come ogni
+      navigazione;
+    - *perché:* senza, quei cambiamenti andrebbero persi, e con loro la voce attesa di una Nuova
+      cartella, che aprirebbe la rinomina a un cambiamento molto più tardi.
   - **Timer 3 dopo un'apertura riuscita:** `onListing` spegne il timer 3 (`WATCH_BATCH`) armato da
     un cambiamento della cartella lasciata, che scattando dopo rileggerebbe quella appena arrivata
-    (una lettura in più per navigazione, in quella finestra di 50 ms), e azzera `refreshAgain`.
-    Non se l'ultima notifica (`A.changeLast`) è arrivata dopo la partenza della lettura
-    (`A.loadStart`) e la cartella aperta è legata a quella osservata (la stessa riaperta, quella
-    spostata `A.movedTo`, una sua sottocartella, la cartella sopra): la notifica può dire un
-    cambiamento che la lettura non ha visto. Allora il timer resta e, se è già scattato durante la
-    lettura (`refreshAgain`), si rilegge dopo `startWatch`, insieme alla rilettura della voce
-    attesa (una sola). Una cartella che non c'entra non si rilegge anche se quella lasciata cambia
-    di continuo. Lo stesso timer lo spengono (`watchTimerStop`) il cambio di scheda e il ramo
-    d'errore, che rileggono subito: altrimenti leggerebbero due volte.
+    (una lettura in più per navigazione, in quella finestra di 50 ms), e azzera `refreshAgain`;
+    - non se l'ultima notifica (`A.changeLast`) è arrivata dopo la partenza della lettura
+      (`A.loadStart`) e la cartella aperta è legata a quella osservata (la stessa riaperta, quella
+      spostata `A.movedTo`, una sua sottocartella, la cartella sopra): la notifica può dire un
+      cambiamento che la lettura non ha visto. Allora il timer resta e, se è già scattato durante la
+      lettura (`refreshAgain`), si rilegge dopo `startWatch`, insieme alla rilettura della voce
+      attesa (una sola);
+    - una cartella che non c'entra non si rilegge anche se quella lasciata cambia di continuo. Lo
+      stesso timer lo spengono (`watchTimerStop`) il cambio di scheda e il ramo d'errore, che
+      rileggono subito: altrimenti leggerebbero due volte.
   - **La cartella osservata spostata o eliminata durante un'apertura** (`onDirMoved`):
     - conta come una notifica (`changeLast`, `refreshAgain`): se si stava aprendo la cartella sopra
       (Backspace), la sua lettura poteva avere il nome vecchio e si rilegge. Non se si apre proprio
@@ -606,11 +618,11 @@ condivise sono in `app.h`.
     "." (`Listing::dirTime`, gratis: è la prima voce di `FindFirstFileExW`; 0 nella radice di
     un'unità, che non ha ".", e negli zip), e la passa all'osservatore (`watchCheck`): appena
     pronto, l'osservatore la confronta con quella del suo handle (`GetFileInformationByHandleEx`,
-    `FileBasicInfo`); diverse, manda `WATCH_MISSED`, che vale come una notifica (una rilettura).
-    Il confronto si chiede con un evento dell'osservatore (come lo stop, ognuno chiude la sua
-    copia), con data e generazione in due `LONG64` scritti con `Interlocked`: così vale anche per
-    un osservatore già avviato, senza riavviarlo. Non vede i file che cambiano solo dentro
-    (dimensione, data), che di solito continuano a cambiare e avvisano.
+    `FileBasicInfo`); diverse, manda `WATCH_MISSED`, che vale come una notifica (una rilettura);
+    - il confronto si chiede con un evento dell'osservatore (come lo stop, ognuno chiude la sua
+      copia), con data e generazione in due `LONG64` scritti con `Interlocked`: così vale anche per
+      un osservatore già avviato, senza riavviarlo. Non vede i file che cambiano solo dentro
+      (dimensione, data), che di solito continuano a cambiare e avvisano.
   - **File system:** `prove\osservatore-prova.cpp` controlla che "." e handle diano la stessa data
     e che creare, rinominare (anche solo le maiuscole) ed eliminare la cambino; passa su NTFS, la
     rete e FAT sono in `prove\da-verificare.md`. Se su un file system le due date non coincidono,
@@ -653,9 +665,10 @@ condivise sono in `app.h`.
   conteggi e filtro applicato (F12: "menu del filtro di una colonna", "filtro"): Tipo 0,3 e
   0,1 ms; Data modifica 0,7 e 0,5 ms; Dimensione, con i totali delle cartelle, 8,0 e 6,6 ms (quasi
   tutto ricerche nella cache dei totali: `dsEachDir` continua l'hash della cartella invece di
-  costruire ogni percorso). Con filtro e gruppi per Dimensione insieme, mentre si contano le
-  cartelle (tutte le fasce scelte, vista intera, mediana di circa 13 rifiltri per giro, due giri
-  alternati, copie strumentate col registro): filtro 6,1–6,5 ms e gruppi 0,2 ms;
+  costruire ogni percorso);
+- con filtro e gruppi per Dimensione insieme, mentre si contano le cartelle (tutte le fasce scelte,
+  vista intera, mediana di circa 13 rifiltri per giro, due giri alternati, copie strumentate col
+  registro): filtro 6,1–6,5 ms e gruppi 0,2 ms;
 - gruppi su WinSxS (30.734 voci), MSVC, finestra ingrandita (F12, "gruppi": tabella,
   riordino della vista e `groupsPlace`): Tipo 0,79 ms (3 gruppi), Data modifica 0,95, Data creazione
   0,69–1,02 (5 gruppi); Dimensione, con i totali delle cartelle, 7,6 ms, per le stesse ricerche
@@ -698,10 +711,11 @@ condivise sono in `app.h`.
     apertura della tendina (`profilesRefresh`). La rilettura tiene `g_writeLock` e lascia la
     memoria com'è se un salvataggio di questa finestra è ancora in coda; un contatore di scritture
     scarta quella partita prima di una scrittura, e uno delle riletture (`PF.reads`) quella partita
-    prima di un'altra rilettura. Un file che c'è ma non si apre (un'altra finestra lo sta
-    sostituendo, un antivirus) non vale "nessun profilo" (`profilesReadFile`): la memoria resta
-    com'è e, se non si è letto all'avvio, un salvataggio lo dice invece di scrivere un elenco
-    parziale. *Perché a ogni apertura:* ogni finestra è un processo e un'altra può averlo cambiato.
+    prima di un'altra rilettura;
+    - un file che c'è ma non si apre (un'altra finestra lo sta sostituendo, un antivirus) non vale
+      "nessun profilo" (`profilesReadFile`): la memoria resta com'è e, se non si è letto all'avvio,
+      un salvataggio lo dice invece di scrivere un elenco parziale;
+    - *perché a ogni apertura:* ogni finestra è un processo e un'altra può averlo cambiato.
   - **Scrittura:** intero con `saveDataAsync`, ma il testo lo prepara il thread di scrittura
     (`PendingWrite::merge`, `MergeWrite`: `profilesMake` e `profilesDone`): con `g_writeLock` e un
     mutex con nome (`Local\z-f-profili`, le altre finestre sono altri processi), tenuto fino alla
@@ -711,10 +725,11 @@ condivise sono in `app.h`.
     scritto torna alla finestra. Se il file non si rilegge (riprovato `SAVE_TRIES` volte) o non si
     scrive, restano in coda e si riprova dopo `PROFILE_RETRY` (timer 22, `profilesRetry`), o prima
     con un altro salvataggio, al più tardi all'uscita; intanto nessuna rilettura le toglie dalla
-    memoria. Dopo `PROFILE_RETRY_MAX` tentativi di fila (disco pieno, cartella non scrivibile) il
-    timer si ferma e un avviso lo dice, una volta. Alla chiusura (`g_profClosing`, da
-    `WM_DESTROY` e `WM_ENDSESSION`) nessun messaggio alla finestra; `profili.txt` resta in coda per
-    il `saveFlush` di fine processo.
+    memoria;
+    - dopo `PROFILE_RETRY_MAX` tentativi di fila (disco pieno, cartella non scrivibile) il timer si
+      ferma e un avviso lo dice, una volta. Alla chiusura (`g_profClosing`, da `WM_DESTROY` e
+      `WM_ENDSESSION`) nessun messaggio alla finestra; `profili.txt` resta in coda per il
+      `saveFlush` di fine processo.
   - **Al posto delle schede** (`tabsReplace`): le schede del profilo entrano in attesa in fondo,
     la sua scheda attiva diventa quella della finestra con `tabActivate` (che rimette la vecchia
     nel suo guscio), poi le vecchie si chiudono con `tabClose`: nessuna lettura in più, nessuno
@@ -724,10 +739,10 @@ condivise sono in `app.h`.
     profilo (`profileFind`) e lo consegna come le schede da riaprire, con le righe dell'anteprima
     in fondo a quelle di `impostazioni.txt` (valgono loro, senza riscrivere il file). Un nome che
     non c'è: la cartella utente e un avviso. Se `profili.txt` non si legge (riprovato
-    `SAVE_TRIES` volte) l'avviso dice "profili.txt non si legge", non "profilo non trovato". Il
-    processo parte da `newWindowStart` (`menu.cpp`, lo stesso di "Nuova finestra" e di Esplora
-    file per uno zip: `CreateProcessW` su un thread, un avviso col codice se non parte il thread o
-    il processo; il secondo arriva dal thread con `WM_APP_NEWWIN`, `onNewWindowFail`).
+    `SAVE_TRIES` volte) l'avviso dice "profili.txt non si legge", non "profilo non trovato";
+    - il processo parte da `newWindowStart` (`menu.cpp`, lo stesso di "Nuova finestra" e di Esplora
+      file per uno zip: `CreateProcessW` su un thread, un avviso col codice se non parte il thread o
+      il processo; il secondo arriva dal thread con `WM_APP_NEWWIN`, `onNewWindowFail`).
   - **Profilo non ancora scritto:** uno con un salvataggio di questa finestra non ancora nel file
     (`profPendingSave`, cerca in `g_profOps`) aspetta in `PF.openNew` (un elenco, un nome per clic:
     ogni clic una finestra); ognuno parte con la scrittura del suo ultimo salvataggio
@@ -763,14 +778,15 @@ condivise sono in `app.h`.
     (solo col mouse sulla barra). `tabHit` scarta la y sotto zero (il mouse sopra la finestra).
     `WM_LBUTTONUP` rifà l'hover: dopo un clic sul +, che si sposta, un frame può non arrivare più.
   - **Clic rapidi:** con la tenuta il secondo clic rapido (`WM_LBUTTONDBLCLK` sulla ×,
-    `WM_MBUTTONDBLCLK` su una scheda) chiude come il primo. I clic chiudono con `tabClickClose`:
-    l'ultima scheda solo se dal clic precedente sulla barra delle schede è passato più del tempo
-    del doppio clic, perché il terzo clic rapido arriva come `WM_LBUTTONDOWN`. `tabBarPress`, in
-    testa ai quattro gestori (giù e doppio, sinistro e centrale), registra ogni pressione sulla
-    barra (`A.tabClickAt`, `A.tabClickPrev`), anche quella che chiude solo un menu o "Vai a". Il
-    clic centrale con un menu aperto lo chiude e basta (`g_menuClickAt`), con "Vai a" aperto lo
-    stesso (`gotoMouseDown`), e il secondo clic rapido allora non chiude la scheda (`GT.closedAt`,
-    `g_menuClickAt`, come `gotoDblClk`).
+    `WM_MBUTTONDBLCLK` su una scheda) chiude come il primo;
+    - i clic chiudono con `tabClickClose`: l'ultima scheda solo se dal clic precedente sulla barra
+      delle schede è passato più del tempo del doppio clic, perché il terzo clic rapido arriva come
+      `WM_LBUTTONDOWN`. `tabBarPress`, in testa ai quattro gestori (giù e doppio, sinistro e
+      centrale), registra ogni pressione sulla barra (`A.tabClickAt`, `A.tabClickPrev`), anche
+      quella che chiude solo un menu o "Vai a";
+    - il clic centrale con un menu aperto lo chiude e basta (`g_menuClickAt`), con "Vai a" aperto lo
+      stesso (`gotoMouseDown`), e il secondo clic rapido allora non chiude la scheda (`GT.closedAt`,
+      `g_menuClickAt`, come `gotoDblClk`).
 
 **Perché così.** La barra delle schede è sempre visibile: se comparisse alla seconda scheda, il
 contenuto salterebbe in basso proprio mentre si clicca. I profili sono le schede di una finestra,
@@ -872,9 +888,9 @@ non di tutte: ogni finestra è un processo, e raccoglierle tutte vorrebbe un mes
   "griglia" delle versioni di prima valgono la misura che aveva la griglia: la vecchia
   `griglia_dimensione` di `impostazioni.txt` (piccole, medie, grandi → 40, 70, 100%; senza, 70%)
   si legge ancora in `settingsApply`, che arriva prima di `viewsLoaded`, e non si riscrive più; il
-  file delle viste si riscrive subito nella forma nuova. Ogni livello di Icone ha la sua misura
-  delle miniature: cambiando zoom l'atlante si svuota e le miniature si rifanno alla misura nuova
-  (dalla cache di Windows, meno di 1 ms l'una).
+  file delle viste si riscrive subito nella forma nuova.
+  - ogni livello di Icone ha la sua misura delle miniature: cambiando zoom l'atlante si svuota e le
+    miniature si rifanno alla misura nuova (dalla cache di Windows, meno di 1 ms l'una).
 - F12 mostra fonti, texture, memoria, il tempo di creazione dell'atlante e la prima schermata
   completa.
 
@@ -952,10 +968,10 @@ Mostra la voce sotto il cursore e la segue mentre ci si muove con le frecce.
     usi), lo stesso per `drawPvText` (fondo della selezione sotto ogni riga, poi il testo) e per
     `pvTextHit` (dal punto all'offset, a metà carattere; per il doppio clic, con `under`, il
     carattere sotto il mouse, perché col confine più vicino sulla metà destra dell'ultima lettera
-    di una parola si prenderebbero gli spazi dopo). Doppio clic `pvSelectWord`, triplo clic (un
-    clic entro il tempo del doppio clic, nello stesso punto) `pvSelectLine`, la riga del file col
-    suo a capo. Un'altra voce toglie selezione e tastiera; lo stesso testo riletto le tiene (offset
-    limitati alla lunghezza nuova).
+    di una parola si prenderebbero gli spazi dopo);
+    - doppio clic `pvSelectWord`, triplo clic (un clic entro il tempo del doppio clic, nello stesso
+      punto) `pvSelectLine`, la riga del file col suo a capo. Un'altra voce toglie selezione e
+      tastiera; lo stesso testo riletto le tiene (offset limitati alla lunghezza nuova).
   - **Scorrimento trascinando** oltre il bordo alto o basso: timer 20 (`pvSelTick`, ogni
     `DRAG_TICK`, con la velocità del rettangolo della lista, `dragScrollRows` in `app.cpp`:
     `DRAG_SCROLL` righe per passo, fino a `MARQUEE_SCROLL_MAX` volte più il mouse è lontano; le
@@ -988,13 +1004,14 @@ Mostra la voce sotto il cursore e la segue mentre ci si muove con le frecce.
     un valore senza la virgoletta finisce al primo `<`, che nell'XML non può contenere),
     commenti, CDATA, dichiarazioni (`<?…?>`, `<!…>` come un tag, senza nodo), entità. Una pila
     degli elementi aperti: un tag che chiude chiude il più vicino con lo stesso nome, e quelli
-    aperti dentro e mai chiusi non diventano nodi; uno senza elemento aperto si colora e basta.
-    Il nodo comincia nella riga del `<`; `PvNode::open` è il `>` del tag (o l'ultimo carattere
-    della sua prima riga, se il tag va a capo: il testo di un nodo chiuso sta in una riga),
-    `close` il `<` del tag che chiude. Gli a capo veri si contano a parte (`nlTo`, che avanza con
-    gli offset), non nel ciclo come in `pvJson`, perché valori, commenti, CDATA e testo ne
-    contengono. Le classi sono quelle del JSON con un altro nome (`SYN_TAG`, `SYN_ATTR`,
-    `SYN_ENTITY`): i colori restano in un posto solo.
+    aperti dentro e mai chiusi non diventano nodi; uno senza elemento aperto si colora e basta;
+    - il nodo comincia nella riga del `<`; `PvNode::open` è il `>` del tag (o l'ultimo carattere
+      della sua prima riga, se il tag va a capo: il testo di un nodo chiuso sta in una riga),
+      `close` il `<` del tag che chiude. Gli a capo veri si contano a parte (`nlTo`, che avanza con
+      gli offset), non nel ciclo come in `pvJson`, perché valori, commenti, CDATA e testo ne
+      contengono;
+    - le classi sono quelle del JSON con un altro nome (`SYN_TAG`, `SYN_ATTR`, `SYN_ENTITY`): i
+      colori restano in un posto solo.
   - **Sintassi:** `PvRes::syn`, intervalli `(inizio << 3) | classe` in ordine, ognuno fino al
     successivo (non un byte per carattere); due vicini della stessa classe sono uno, gli spazi
     restano della classe di prima. `pvDrawRun` disegna un pezzo di riga a pezzi con `drawMono`,
@@ -1003,20 +1020,22 @@ Mostra la voce sotto il cursore e la segue mentre ci si muove con le frecce.
   - **Nodi:** `PvRes::nodes` (`PvNode`: riga e offset delle due parentesi, voci dirette), solo per
     gli oggetti e gli array chiusi che contengono un a capo vero (non le righe spezzate a
     `kPvLineMax`), uno per riga (il primo che comincia), in ordine di riga. Uno non chiuso (file
-    tagliato o sbagliato) non c'è. `PvNode::closed` lo cambia il thread UI; `PV.closed` tiene gli
-    indici dei chiusi, così `pvShownLine` (la riga che si vede al posto di una nascosta: il nodo
-    chiuso più esterno), `pvNextLine` e `pvHiddenBefore` (per la barra di scorrimento) guardano
-    solo quelli. `pvEachRow` passa il nodo chiuso della riga (`cn`): una riga sola, poi la riga
-    dopo il nodo; `pvRows`, `pvStepUp`/`pvStepDown` e `pvTextScroll` saltano le righe nascoste.
-    Un risultato dello stesso file (`same` in `onPreviewResult`) riprende i nodi chiusi per riga.
+    tagliato o sbagliato) non c'è;
+    - `PvNode::closed` lo cambia il thread UI; `PV.closed` tiene gli indici dei chiusi, così
+      `pvShownLine` (la riga che si vede al posto di una nascosta: il nodo chiuso più esterno),
+      `pvNextLine` e `pvHiddenBefore` (per la barra di scorrimento) guardano solo quelli.
+      `pvEachRow` passa il nodo chiuso della riga (`cn`): una riga sola, poi la riga dopo il nodo;
+      `pvRows`, `pvStepUp`/`pvStepDown` e `pvTextScroll` saltano le righe nascoste. Un risultato
+      dello stesso file (`same` in `onPreviewResult`) riprende i nodi chiusi per riga.
   - **Riga di un nodo chiuso:** `pvClosedRow` ne dà le tre parti, le stesse per disegno, clic
     (`pvTextHit`, `pvNodeHit`) e selezione; se la riga non ci sta in `PV.wrapW` taglia il testo
     prima della parentesi con "…" (`cut`, `cutW`, `ell`), così "… N voci" resta dentro. Nell'XML il
     tag che chiude può essere lui più largo del pannello: allora si taglia anche lui (`postCut`,
     `postW`, `ell2`) e i due tag si dividono lo spazio a metà, o il più corto resta intero e
-    l'altro prende il resto. *Misurato* (2/12, F12, z-f-dev a 100%, anteprima in basso larga
-    1880 px, un XML col nodo chiuso e i due tag di 340 caratteri tagliati, mouse mosso
-    sull'anteprima): preparazione del frame 0,16 ms, peggiore 0,35; lavoro GPU 0,06 ms.
+    l'altro prende il resto;
+    - *misurato* (2/12, F12, z-f-dev a 100%, anteprima in basso larga 1880 px, un XML col nodo
+      chiuso e i due tag di 340 caratteri tagliati, mouse mosso sull'anteprima): preparazione del
+      frame 0,16 ms, peggiore 0,35; lavoro GPU 0,06 ms.
   - **Quadratini:** il testo comincia a `pvTextX`, dopo la colonna dei quadratini se ci sono nodi.
     Il clic sul quadratino passa prima della selezione (`previewTextDown`; in `previewTextDblClk`
     il secondo clic si ignora, come per i gruppi); l'hover da `previewNodeHover` (`WM_MOUSEMOVE`,
@@ -1027,11 +1046,12 @@ Mostra la voce sotto il cursore e la segue mentre ci si muove con le frecce.
   - **Interruttore:** `previewFormatChanged` rifà la richiesta del file mostrato come una
     rilettura (`pvRequest(true)`: resta dov'era). Durante un caricamento la richiesta che aspetta
     un thread prende l'opzione nuova (`PvReq::format`); quella già sul thread si rifà
-    (`pvRequest(false)`). JSON e XML hanno le stesse righe nei due modi, e `PV.top` vale per tutti
-    e due; il Markdown letto scorre in pixel (`PV.mdY`) e il testo semplice a righe, quindi la
-    posizione passa come il punto del file in cima (`pvTopOffset` → `PV.fmtAt`): all'arrivo
-    `onPreviewResult` lo porta alla riga del testo semplice che lo contiene, o in `PV.mdAt`, che
-    `drawPvMd` ritrova dopo l'impaginazione (la riga impaginata che lo contiene, col suo `s0`).
+    (`pvRequest(false)`);
+    - JSON e XML hanno le stesse righe nei due modi, e `PV.top` vale per tutti e due; il Markdown
+      letto scorre in pixel (`PV.mdY`) e il testo semplice a righe, quindi la posizione passa come
+      il punto del file in cima (`pvTopOffset` → `PV.fmtAt`): all'arrivo `onPreviewResult` lo porta
+      alla riga del testo semplice che lo contiene, o in `PV.mdAt`, che `drawPvMd` ritrova dopo
+      l'impaginazione (la riga impaginata che lo contiene, col suo `s0`).
   - *Misurato, JSON* (1.0.0-beta.10, F12, RTX 5070 Ti, 2560×1392, finestra ingrandita, anteprima
     a destra): decodifica di un JSON da 10 KB 0,1 ms, da 252 KB (12 279 righe, 805 voci)
     0,7–0,8 ms, sul thread; preparazione del frame col JSON da 252 KB a schermo scorrendo 0,16 ms
@@ -1040,14 +1060,14 @@ Mostra la voce sotto il cursore e la segue mentre ci si muove con le frecce.
     l'uno), liberati cambiando voce.
   - *Misurato, XML* (1.0.0-beta.10, stesso PC, finestra ingrandita, anteprima a destra, file finti
     di `prove\formattata-prova.py`): decodifica (F12, lettura del testo e tokenizer) di un XML da
-    10 KB 0,1 ms, da 251 KB (10 236 righe, 2 275 nodi, 45 496 intervalli) 1,0 ms, sul thread. Il
-    tokenizer da solo (`pvXml` con `prove\formattata-tokenizer.py`, mediana di 21 giri): 0,02 ms
-    sui 10 KB, 0,75 ms sui 251 KB, 0,74 su quello tagliato a 256 KB, 0,50 ms su un minimizzato di
-    93 KB (48 righe spezzate, nessun nodo); `pvJson` sui 252 KB dello stesso script 0,52 ms.
-    Preparazione del frame col file da 251 KB a schermo scorrendo 0,23 ms (peggiore 0,42: i pezzi
-    colorati di ogni riga sono più `drawMono`). Memoria privata 74,6 MB, working set 63,0; oggetti
-    GDI 64 (picco 76) e USER 29 (picco 33). Stima, non misurata: per quel file circa 0,23 MB tra
-    intervalli e nodi.
+    10 KB 0,1 ms, da 251 KB (10 236 righe, 2 275 nodi, 45 496 intervalli) 1,0 ms, sul thread;
+    - il tokenizer da solo (`pvXml` con `prove\formattata-tokenizer.py`, mediana di 21 giri): 0,02
+      ms sui 10 KB, 0,75 ms sui 251 KB, 0,74 su quello tagliato a 256 KB, 0,50 ms su un minimizzato
+      di 93 KB (48 righe spezzate, nessun nodo); `pvJson` sui 252 KB dello stesso script 0,52 ms;
+    - preparazione del frame col file da 251 KB a schermo scorrendo 0,23 ms (peggiore 0,42: i pezzi
+      colorati di ogni riga sono più `drawMono`). Memoria privata 74,6 MB, working set 63,0; oggetti
+      GDI 64 (picco 76) e USER 29 (picco 33). Stima, non misurata: per quel file circa 0,23 MB tra
+      intervalli e nodi.
   - **Peso nell'exe** (1.0.0-beta.10, build MSVC di prova): JSON 17 KB, XML 5,5 KB, Markdown 56 KB
     (selezione 8 KB), più le tabelle del Markdown 16,5 KB e il loro scorrimento 4,5 KB.
 - **Markdown letto** (`pvMd`, `drawPvMd`):
@@ -1061,15 +1081,16 @@ Mostra la voce sotto il cursore e la segue mentre ci si muove con le frecce.
   - **Due passaggi in `MdParse`:** le righe vere (non quelle spezzate a `kPvLineMax`) in blocchi,
     con le regole di CommonMark semplificate (citazioni e elenchi come contenitori, righe "pigre",
     titoli `#` e sottolineati, codice recintato e rientrato, linee, tabelle, intestazione YAML come
-    nel file, HTML a blocchi; prima si raccolgono le definizioni dei riferimenti); poi gli stili in
-    linea di paragrafi e titoli, sulle righe unite: `\`, codice, `<indirizzo>`, link e immagini con
-    una pila delle `[` (un'immagine dentro un link, come i badge, è l'una e l'altro), indirizzi
-    scritti per intero, e `*` `_` `~` con le regole di CommonMark (chi apre e chi chiude, la regola
-    del 3, `bottom` contro i testi pieni di segni, riportato dentro la pila quando la pila cala:
-    senza, `_a* b_ *c*` lascerebbe `*c*` coi segni). I vettori di lavoro si riusano da un
-    paragrafo all'altro. Le colonne del rientro vengono da due regole di CommonMark, `kMdTab` (la
-    tabulazione arriva al multiplo di 4) e `kMdCode` (4 colonne oltre il contenitore sono un
-    codice), in `mdIndent`, che con un limite fa anche `mdSkipCols`.
+    nel file, HTML a blocchi; prima si raccolgono le definizioni dei riferimenti);
+    - poi gli stili in linea di paragrafi e titoli, sulle righe unite: `\`, codice, `<indirizzo>`,
+      link e immagini con una pila delle `[` (un'immagine dentro un link, come i badge, è l'una e
+      l'altro), indirizzi scritti per intero, e `*` `_` `~` con le regole di CommonMark (chi apre e
+      chi chiude, la regola del 3, `bottom` contro i testi pieni di segni, riportato dentro la pila
+      quando la pila cala: senza, `_a* b_ *c*` lascerebbe `*c*` coi segni);
+    - i vettori di lavoro si riusano da un paragrafo all'altro. Le colonne del rientro vengono da
+      due regole di CommonMark, `kMdTab` (la tabulazione arriva al multiplo di 4) e `kMdCode` (4
+      colonne oltre il contenitore sono un codice), in `mdIndent`, che con un limite fa anche
+      `mdSkipCols`.
   - **Definizioni dei riferimenti:** si raccolgono riga per riga prima dei blocchi
     (`MdParse::defs`: un riferimento può venire prima), e una riga così può stare in un codice,
     nell'intestazione YAML o dentro un paragrafo, dove non vale. I blocchi segnano quelle vere
@@ -1077,44 +1098,51 @@ Mostra la voce sotto il cursore e la segue mentre ci si muove con le frecce.
     tante quante i link sono giusti; se no `pvMd` rilegge il file con quelle vere (i blocchi non
     dipendono dalle definizioni). Il costo raddoppia solo per i file con una definizione finta.
   - **Testi fatti apposta:** tre limiti tolgono i tempi quadratici (tokenizer da solo, 120–240
-    mila caratteri in un paragrafo; tra parentesi il tempo senza il limite e con). Un'etichetta
-    (`[testo][]`, `[etichetta]`) si confronta solo fino a `kMdLabelMax` (999) caratteri, come in
-    CommonMark (`[` e `]` annidati con una definizione nel file: oltre 14 s, 3,9 ms); dopo un link
-    le `[` ancora aperte non fanno link, segnate con l'altezza della pila (`linkOff`) invece di
-    rigirarla (`[[[…[a](b)[a](b)…`: 135 ms, 2,0 ms); le destinazioni (`dest`) di un paragrafo
-    guardano in tutto al più `kMdDestScan` (16) caratteri per carattere del paragrafo, poi i link
-    sono testo (`[a](` ripetuto: 9,0 s, 7,0 ms; `[a](u (` ripetuto: 1,2 s, 3,9 ms). In un testo vero ogni destinazione si chiude presto. Costano 0,16 ms (6%) su
-    `md_252k.md` (tokenizer da solo), quasi tutti da come il compilatore dispone `inl` (`dest`
-    divisa in due funzioni costava altri 0,1 ms); tenuti da Zyruel (CLAUDE.md, principio 2):
-    0,16 ms su un thread, solo per i Markdown, contro secondi sul thread con i file fatti apposta.
+    mila caratteri in un paragrafo; tra parentesi il tempo senza il limite e con):
+    - un'etichetta (`[testo][]`, `[etichetta]`) si confronta solo fino a `kMdLabelMax` (999)
+      caratteri, come in CommonMark (`[` e `]` annidati con una definizione nel file: oltre 14 s,
+      3,9 ms);
+    - dopo un link le `[` ancora aperte non fanno link, segnate con l'altezza della pila (`linkOff`)
+      invece di rigirarla (`[[[…[a](b)[a](b)…`: 135 ms, 2,0 ms);
+    - le destinazioni (`dest`) di un paragrafo guardano in tutto al più `kMdDestScan` (16) caratteri
+      per carattere del paragrafo, poi i link sono testo (`[a](` ripetuto: 9,0 s, 7,0 ms; `[a](u (`
+      ripetuto: 1,2 s, 3,9 ms). In un testo vero ogni destinazione si chiude presto;
+    - costano 0,16 ms (6%) su `md_252k.md` (tokenizer da solo), quasi tutti da come il compilatore
+      dispone `inl` (`dest` divisa in due funzioni costava altri 0,1 ms); tenuti da Zyruel
+      (CLAUDE.md, principio 2): 0,16 ms su un thread, solo per i Markdown, contro secondi sul thread
+      con i file fatti apposta.
   - **Tabelle (`MD_TABLE`):** una riga con `|` e sotto la riga `| --- |` con le stesse celle
     (`mdTableSep`, che dà l'allineamento di ogni colonna; `mdCells` divide una riga come GitHub:
     `|` ai lati facoltative, `\|` non divide). `tableRow` scrive per ogni colonna un pezzo vuoto
     `MS_CELL` con l'allineamento (`MS_LEFT`, `MS_CENTER`, `MS_RIGHT`) dove sta la `|` prima della
-    cella, poi il contenuto con gli stili in linea (`inl` su una sola riga; `inCell` nasconde il
-    `\` di `\|` anche nel codice); l'intestazione con `MS_BOLD`; tra due righe `MS_HARD`, e la riga
-    `| --- |` resta fuori dai pezzi. Ogni riga ha le celle dell'intestazione (quelle che mancano
-    vuote, quelle in più non scritte). La tabella finisce a una riga vuota o a un altro blocco
-    (`starts`, in comune con `interrupts`, o una voce di elenco).
+    cella;
+    - poi il contenuto con gli stili in linea (`inl` su una sola riga; `inCell` nasconde il `\` di
+      `\|` anche nel codice); l'intestazione con `MS_BOLD`; tra due righe `MS_HARD`, e la riga `|
+      --- |` resta fuori dai pezzi;
+    - ogni riga ha le celle dell'intestazione (quelle che mancano vuote, quelle in più non scritte).
+      La tabella finisce a una riga vuota o a un altro blocco (`starts`, in comune con `interrupts`,
+      o una voce di elenco).
   - *Misurato, tokenizer* (1.0.0-beta.10, `prove\formattata-tokenizer.py`, mediana di 21 giri,
     file finti di `prove\formattata-prova.py`): 0,11 ms su 10 KB, 2,8 ms su 252 KB (7 484 blocchi,
     21 381 pezzi), 2,9 sul tagliato a 256 KB, 3,1 ms su 170 KB pieni di segni senza chiusura;
     `md_tabelle_252k.md` (941 tabelle, 45 591 pezzi) 2,7 ms; sulla stessa macchina
-    `pvJson` 0,56 ms e `pvXml` 0,73 sui loro 252 KB. Più caro perché passa il testo più volte (0,74 ms i
-    blocchi, il resto gli stili e i pezzi). Stima, non misurata: circa 0,4 MB tra blocchi (24 byte
-    l'uno) e pezzi (12 byte) per il file da 252 KB.
+    `pvJson` 0,56 ms e `pvXml` 0,73 sui loro 252 KB;
+    - più caro perché passa il testo più volte (0,74 ms i blocchi, il resto gli stili e i pezzi).
+      Stima, non misurata: circa 0,4 MB tra blocchi (24 byte l'uno) e pezzi (12 byte) per il file da
+      252 KB.
   - **Disegno (`drawPvMd`):** `mdLayout` impagina sul thread UI tutto il documento in righe visive
     (`MdLine`: y, altezza, linea di base) fatte di pezzi (`MdPiece`: un tratto di `MdRun` con la x
     e il carattere), più un `MdBox` per blocco (righe, rientro, alto e basso). A capo sulle parole
     col carattere di ogni pezzo (`MS_SOFT` è uno spazio, `MS_HARD` va a capo); si rifà solo quando
-    cambiano contenuto, larghezza o caratteri (`F.fontGen`). Il disegno cerca con due ricerche
-    binarie la prima riga visibile e il primo blocco che finisce sotto il bordo alto (non quello
-    della prima riga: il margine in fondo a un codice, o lo spazio della barra di una tabella, si
-    vede anche con le righe del blocco tutte sopra), parte da lì e ritaglia il corpo
-    (`clipBegin`). Lo scorrimento è in pixel (`PV.mdY`, `mdScroll`). Il ciclo che manda a capo è
-    `mdWrap` (pezzi di un intervallo di `MdRun` tra due x, una funzione per ogni riga), usato per
-    i blocchi e per le celle. Misura e disegno passano da `mdAdv`: i caratteri di controllo
-    (`monoBlank`) sono spazi anche fuori dal carattere dell'anteprima, e non si disegnano.
+    cambiano contenuto, larghezza o caratteri (`F.fontGen`);
+    - il disegno cerca con due ricerche binarie la prima riga visibile e il primo blocco che finisce
+      sotto il bordo alto (non quello della prima riga: il margine in fondo a un codice, o lo spazio
+      della barra di una tabella, si vede anche con le righe del blocco tutte sopra), parte da lì e
+      ritaglia il corpo (`clipBegin`);
+    - lo scorrimento è in pixel (`PV.mdY`, `mdScroll`). Il ciclo che manda a capo è `mdWrap` (pezzi
+      di un intervallo di `MdRun` tra due x, una funzione per ogni riga), usato per i blocchi e per
+      le celle. Misura e disegno passano da `mdAdv`: i caratteri di controllo (`monoBlank`) sono
+      spazi anche fuori dal carattere dell'anteprima, e non si disegnano.
   - **Caratteri:** quelli del Markdown (`FS`, `SF_*` in `text.cpp`: Semibold, corsivo, Semibold
     corsivo, titoli 1 e 2) si creano al primo uso e si liberano con `styleReset` quando
     l'anteprima passa ad altro; nell'atlante ogni glifo è alto quanto il suo carattere
@@ -1122,15 +1150,16 @@ Mostra la voce sotto il cursore e la segue mentre ci si muove con le frecce.
   - **Tabelle, impaginazione (`mdTableLayout`):** ogni riga della tabella è una `MdLine` coi pezzi
     di tutte le sue celle in ordine di file, così ricerca binaria, selezione, triplo clic (`brk`) e
     copia restano quelli dei blocchi; `MdPiece::y` porta la riga di testo dentro la cella (0 fuori
-    dalle tabelle, e il disegno usa sempre `ly + p.y + ln.base`). Le colonne: per ogni cella la
-    parola più lunga e il testo su una riga (con i margini del codice in linea, come `mdWrap`);
-    larghe quanto il testo se la tabella ci sta, altrimenti tra le due misure in proporzione a
-    quanto possono cedere; se non bastano neanche le parole, ognuna alla sua parola più lunga e la
-    tabella scorre di lato. Le x delle linee verticali in `PV.mdC` (`MdBox::c0`, `nc`), l'altezza di
-    una riga di testo in `MdBox::sub` (dai caratteri usati in tutta la tabella). Il pezzo `MS_CELL`
-    ha la x dell'inizio della cella: da lì contano le tabulazioni nel disegno, nel clic e nella
-    selezione. Due pezzi di codice di seguito (il `\` nascosto di `\|`) hanno un fondo solo: in
-    `mdWrap` il secondo riprende il margine del primo.
+    dalle tabelle, e il disegno usa sempre `ly + p.y + ln.base`);
+    - le colonne: per ogni cella la parola più lunga e il testo su una riga (con i margini del
+      codice in linea, come `mdWrap`); larghe quanto il testo se la tabella ci sta, altrimenti tra
+      le due misure in proporzione a quanto possono cedere; se non bastano neanche le parole, ognuna
+      alla sua parola più lunga e la tabella scorre di lato;
+    - le x delle linee verticali in `PV.mdC` (`MdBox::c0`, `nc`), l'altezza di una riga di testo in
+      `MdBox::sub` (dai caratteri usati in tutta la tabella). Il pezzo `MS_CELL` ha la x dell'inizio
+      della cella: da lì contano le tabulazioni nel disegno, nel clic e nella selezione. Due pezzi
+      di codice di seguito (il `\` nascosto di `\|`) hanno un fondo solo: in `mdWrap` il secondo
+      riprende il margine del primo.
   - **Tabelle, mouse e copia:** `mdCellHit` cerca la colonna tra le linee, poi la riga di testo
     più vicina, poi il carattere (`mdPieceHit`, lo stesso di `mdHit`); il doppio clic si ferma alla
     cella (un `MS_CELL` proprio sull'offset vuol dire la cella vuota solo se lo è: `a|b` a destra di
@@ -1144,11 +1173,12 @@ Mostra la voce sotto il cursore e la segue mentre ci si muove con le frecce.
     `MdBox::grid` dove finisce la griglia; sotto, `GAP_S` + `EDGE` per la barra. Lo scorrimento è
     in `PV.mdSX`, uno per blocco: `mdLayout` lo tiene e lo limita al massimo nuovo (cambio di
     larghezza), `onPreviewResult` lo svuota per un altro file; `mdSetX` lo sposta, sempre a pixel
-    interi. Il disegno sposta i pezzi, la griglia e la selezione della tabella di `mdSx` (`ox` in
-    `drawPvMd`) dentro un `clipBegin` suo (due draw call in più per tabella tagliata a schermo),
-    salta i pezzi fuori dalla parte che si vede, poi rimette il ritaglio del corpo e disegna ombra
-    e barra (`drawMdTableEdges`: l'ombra a strisce di 1 px con alfa crescente, perché non c'è una
-    primitiva per le sfumature; la barra con `drawPanelScrollH`, `render.cpp`).
+    interi;
+    - il disegno sposta i pezzi, la griglia e la selezione della tabella di `mdSx` (`ox` in
+      `drawPvMd`) dentro un `clipBegin` suo (due draw call in più per tabella tagliata a schermo),
+      salta i pezzi fuori dalla parte che si vede, poi rimette il ritaglio del corpo e disegna ombra
+      e barra (`drawMdTableEdges`: l'ombra a strisce di 1 px con alfa crescente, perché non c'è una
+      primitiva per le sfumature; la barra con `drawPanelScrollH`, `render.cpp`).
   - **Tabelle che scorrono, mouse:** `mdHit` porta la x dentro la parte che si vede e aggiunge lo
     scorrimento prima di `mdCellHit`; `mdTableAt` trova la tabella sotto il punto (ricerca binaria
     sui `MdBox`), `mdBarAt` la sua barra; la geometria del cursore è `panelThumb` (`render.cpp`),
@@ -1156,23 +1186,25 @@ Mostra la voce sotto il cursore e la segue mentre ci si muove con le frecce.
     (`previewTableHover`, da `WM_MOUSEMOVE` e dopo la rotellina), con la dissolvenza
     `PV.mdBarFade` aggiornata in `drawPreviewBody`; trascinando la selezione è quella della riga
     sotto il mouse (`mdLineTable`, in `pvDragCaret`, anche quando è il testo a scorrere sotto il
-    mouse fermo, da `pvSelTick`). `WM_MOUSEHWHEEL` e Maiusc+`WM_MOUSEWHEEL` vanno a
-    `previewHWheel` (frazioni dei touchpad sommate in `PV.hwheelAcc`); la barra si trascina con
-    `PV.barDrag` (cattura del mouse, chiusa da `pvSelDragStop` come la selezione); `pvSelTick` fa
-    scorrere di lato con `mdSelTickX`, con la velocità del verticale.
+    mouse fermo, da `pvSelTick`);
+    - `WM_MOUSEHWHEEL` e Maiusc+`WM_MOUSEWHEEL` vanno a `previewHWheel` (frazioni dei touchpad
+      sommate in `PV.hwheelAcc`); la barra si trascina con `PV.barDrag` (cattura del mouse, chiusa
+      da `pvSelDragStop` come la selezione); `pvSelTick` fa scorrere di lato con `mdSelTickX`, con
+      la velocità del verticale.
   - **Selezione:** due offset in `PvRes::text`, come nel testo semplice. `mdLayout` scrive in ogni
     `MdLine` dove comincia e finisce nel file il testo che si vede (`s0`, `s1`; una riga vuota dove
     sta: l'a capo del codice, o il pezzo vuoto che il tokenizer dà a una linea) e se finisce con un
     a capo vero (`brk`: `MS_HARD` o la fine del blocco) e non perché il testo va a capo da solo. Gli
-    offset delle righe crescono: copia e disegno trovano la prima riga con una ricerca binaria.
-    `mdHit` porta il punto all'offset (la riga con una ricerca binaria sulle y, nel vuoto tra due
-    righe la più vicina; poi i pezzi, che i segni nascosti non hanno; `under` per il carattere
-    sotto il mouse del doppio clic); `mdSelectWord` allarga la parola sui pezzi del blocco
-    (`MdRun`) attraversando i segni nascosti ma non `MS_SOFT` e `MS_HARD`; `mdSelectPara` va fino
-    ai `brk`; `mdCopy` mette i pezzi com'è nel file, `MS_SOFT` come spazio e `\r\n` dopo una riga
-    `brk` se la selezione va oltre il suo `s1`. `pvTextHit`, `previewTextDown`,
-    `previewTextDblClk`, `pvSelTick` (scorrimento in pixel con `mdScroll`, a righe di testo normale
-    come la rotellina) e `previewTextCopy` scelgono con `pvIsMd`.
+    offset delle righe crescono: copia e disegno trovano la prima riga con una ricerca binaria;
+    - `mdHit` porta il punto all'offset (la riga con una ricerca binaria sulle y, nel vuoto tra due
+      righe la più vicina; poi i pezzi, che i segni nascosti non hanno; `under` per il carattere
+      sotto il mouse del doppio clic); `mdSelectWord` allarga la parola sui pezzi del blocco
+      (`MdRun`) attraversando i segni nascosti ma non `MS_SOFT` e `MS_HARD`; `mdSelectPara` va fino
+      ai `brk`; `mdCopy` mette i pezzi com'è nel file, `MS_SOFT` come spazio e `\r\n` dopo una riga
+      `brk` se la selezione va oltre il suo `s1`;
+    - `pvTextHit`, `previewTextDown`, `previewTextDblClk`, `pvSelTick` (scorrimento in pixel con
+      `mdScroll`, a righe di testo normale come la rotellina) e `previewTextCopy` scelgono con
+      `pvIsMd`.
   - **Selezione, disegno** (`lineSel` in `drawPvMd`): un rettangolo per riga, dal primo all'ultimo
     punto selezionato (i margini del codice in linea e i segni nascosti in mezzo non lasciano
     buchi), alto fino alla riga dopo dello stesso blocco; prima il fondo del codice in linea, poi la
@@ -1255,12 +1287,13 @@ Mostra la voce sotto il cursore e la segue mentre ci si muove con le frecce.
   - **Osservatore:** un secondo osservatore (`previewWatch` in `watch.cpp`, messaggio
     `WM_APP_PVCHANGED`, timer 17 per raggruppare le notifiche) segue la cartella mostrata, solo
     sulle unità locali e non dentro uno zip (lo dice `zipLen` del `Listing`, non il nome: una vera
-    cartella "Backup.zip" si osserva). In rete si rilegge dopo le operazioni di [z]f (`onFileJob`,
-    anche annulla e ripeti, `onFsDone`) e dopo i comandi della shell e i rilasci passati a lei
-    (`onShellMenu` con `SmRes::invoked`, `onShellDrop`). Un osservatore perso (`WATCH_LOST`) non
-    riparte da solo, come quello della lista: su un file system che lo perde subito rileggerebbe
-    ogni `WATCH_BATCH`; riparte con un'altra cartella o con F5, dato nell'anteprima o nella lista
-    (`refreshNow`: F5 è "rileggi tutto").
+    cartella "Backup.zip" si osserva);
+    - in rete si rilegge dopo le operazioni di [z]f (`onFileJob`, anche annulla e ripeti,
+      `onFsDone`) e dopo i comandi della shell e i rilasci passati a lei (`onShellMenu` con
+      `SmRes::invoked`, `onShellDrop`);
+    - un osservatore perso (`WATCH_LOST`) non riparte da solo, come quello della lista: su un file
+      system che lo perde subito rileggerebbe ogni `WATCH_BATCH`; riparte con un'altra cartella o
+      con F5, dato nell'anteprima o nella lista (`refreshNow`: F5 è "rileggi tutto").
   - **Rilettura:** `pvPaneSet` rilegge con lo stesso codice della ricarica della lista
     (`listReload`, nel suo PaneScope): selezione per nome, cursore, scorrimento, filtro e la
     rinomina in corso. `previewRefresh` non supera una richiesta in corso: se il cursore è già su
@@ -1293,12 +1326,13 @@ Mostra la voce sotto il cursore e la segue mentre ci si muove con le frecce.
 - **Posizione: a destra o in basso** (`A.prevBottom`).
   - **Rettangolo:** `layout` calcola una volta il rettangolo del pannello (`prevX`, `prevY`,
     `prevW`, `prevH`; `prevW` 0 se non si vede, in tutte e due le posizioni) e `footY`, il fondo
-    della barra di stato della lista (la finestra, o l'inizio dell'anteprima in basso). Il resto
-    chiede a loro: `inPreview` per i punti nel pannello, `barTop`/`inBar` per la barra in fondo
-    della lista di `App` (quella principale a `footY`, nel `PaneScope` la banda dell'anteprima in
-    fondo alla finestra), `inListFoot` per barra dei tempi e di stato; `pvGeom` e `pvPaneLayout`
-    partono dal rettangolo. *Perché un rettangolo:* la posizione sta in `layout`, e una terza
-    posizione toccherebbe solo lì.
+    della barra di stato della lista (la finestra, o l'inizio dell'anteprima in basso);
+    - il resto chiede a loro: `inPreview` per i punti nel pannello, `barTop`/`inBar` per la barra in
+      fondo della lista di `App` (quella principale a `footY`, nel `PaneScope` la banda
+      dell'anteprima in fondo alla finestra), `inListFoot` per barra dei tempi e di stato; `pvGeom`
+      e `pvPaneLayout` partono dal rettangolo;
+    - *perché un rettangolo:* la posizione sta in `layout`, e una terza posizione toccherebbe solo
+      lì.
   - **Bordo:** lo stesso `EDGE_PREVIEW`: `edgeVertical` dice se si trascina in verticale
     (cursore ↕), `colChosen` dà `prevHeight` o `prevWidth`, ognuna salvata a parte. In basso il
     pannello riempie il suo fondo di `C_BG`: le voci della lista non sono ritagliate, e una cella di
@@ -1372,12 +1406,12 @@ per blocco.
     motivo; per un percorso di rete il percorso intero, che su una condivisione dice la cartella
     stessa (un collegamento DFS, un accesso negato lì), e la radice del volume (`volumeOf`) solo se
     Windows risponde 144, `ERROR_DIR_NOT_ROOT` (`C:\Users\` lo dà, `\\localhost\C$\Users\` no).
-    *Perché:* un percorso che si apre non deve avere il glifo. Per i preferiti di rete lo scrive
-    `sideSlowThread`, con un `GetFileAttributesW` prima del nome dalla shell, solo per gli errori di
-    `netBlocked` (rete che non risponde, credenziali rifiutate): una cartella sparita o un accesso
-    negato non dicono niente della condivisione. Un preferito su un'unità trovata non raggiungibile
-    nello stesso giro non aspetta di nuovo la rete, e per una voce non raggiungibile il nome dalla
-    shell si salta.
+    *Perché:* un percorso che si apre non deve avere il glifo;
+    - per i preferiti di rete lo scrive `sideSlowThread`, con un `GetFileAttributesW` prima del nome
+      dalla shell, solo per gli errori di `netBlocked` (rete che non risponde, credenziali
+      rifiutate): una cartella sparita o un accesso negato non dicono niente della condivisione. Un
+      preferito su un'unità trovata non raggiungibile nello stesso giro non aspetta di nuovo la
+      rete, e per una voce non raggiungibile il nome dalla shell si salta.
   - **A ogni navigazione e rilettura** (`onListing` → `sideNetResult`): fallita con `netBlocked`,
     segna le voci che contengono la cartella e i preferiti lì dentro; riuscita, rimette a posto le
     voci che la contengono e i preferiti sulla stessa unità o condivisione (`sameShare`, solo testo
@@ -1412,10 +1446,11 @@ per blocco.
   - riuscito: `sideNetResult(…, 0)` toglie subito il glifo, `sideLoad` rilegge spazio e voci, e la
     voce si apre solo se si è ancora nella scheda e nella cartella del clic (`hereNow` alla
     partenza, `stillAt` all'esito, in `tabs.cpp`: le usano anche gli zip in uno zip), altrimenti un
-    avviso. Durante un caricamento `hereNow` ricorda anche la cartella che si sta aprendo
-    (`A.loadPath`): si è ancora lì finché quel caricamento è in corso, o se fallisce e si resta
-    nella cartella di prima; non se riesce. *Perché:* il clic sul preferito di una rete spenta
-    resta appeso 20–45 s, e "Ricollega…" riuscito intanto deve aprire la voce;
+    avviso;
+    - durante un caricamento `hereNow` ricorda anche la cartella che si sta aprendo (`A.loadPath`):
+      si è ancora lì finché quel caricamento è in corso, o se fallisce e si resta nella cartella di
+      prima; non se riesce. *Perché:* il clic sul preferito di una rete spenta resta appeso 20–45 s,
+      e "Ricollega…" riuscito intanto deve aprire la voce;
   - senza animazioni l'anello non ha il giro minimo: nessun frame lo toglierebbe allo scadere;
   - F12 "Ricollega (dal clic, thread)": dal clic all'arrivo dell'esito, finestra delle credenziali
     compresa, poi l'esito sul thread UI (`onNetDone`) e il codice di Windows;
@@ -1431,11 +1466,12 @@ per blocco.
 - **Menu e tooltip delle voci:** il "togli" di una voce (etichetta, comando, se si può ora) è in
   `sideRemove`, per i due menu, il tooltip del glifo e il menu di un'unità nella lista di Questo
   PC; "Disconnetti" e "Connetti unità di rete…" sono spente con `g_netBusy`, come "Ricollega…"
-  (`netStart` le rifiuterebbe senza dirlo). Il menu ricorda la voce (`PopupMenu::side`) e
-  all'esecuzione la ritrova per percorso e tipo (`sideFind`, `sideSame`): una rilettura a menu
-  aperto (`WM_DEVICECHANGE`, la fine di un'operazione di rete) sposta gli indici, e "Disconnetti"
-  andrebbe all'unità che ha preso il posto. Il glifo di un preferito si cerca dove è disegnato in
-  quell'istante (`favTrashIn`: quanto è entrato il cestino), anche durante la dissolvenza.
+  (`netStart` le rifiuterebbe senza dirlo).
+  - il menu ricorda la voce (`PopupMenu::side`) e all'esecuzione la ritrova per percorso e tipo
+    (`sideFind`, `sideSame`): una rilettura a menu aperto (`WM_DEVICECHANGE`, la fine di
+    un'operazione di rete) sposta gli indici, e "Disconnetti" andrebbe all'unità che ha preso il
+    posto. Il glifo di un preferito si cerca dove è disegnato in quell'istante (`favTrashIn`: quanto
+    è entrato il cestino), anche durante la dissolvenza.
 - **Niente "inserire un disco":** i due thread della barra (`sideThread`, `sideSlowThread`) hanno
   `SEM_FAILCRITICALERRORS` per tutto il thread (`sideNoDiskBox`), non solo per lo spazio: anche il
   nome dalla shell e l'occhiata ai preferiti su un'unità ottica o un lettore di schede vuoto
@@ -1476,23 +1512,25 @@ per blocco.
     senza il disco; `sideThread` (voci locali) e `sideSlowThread` (rete e ottiche) lo correggono
     con un `GetFileAttributesW` per preferito, e il file si risalva se cambia (una riga scritta a
     mano, un file diventato cartella). Gli attributi letti restano in `SideItem::attr` (non si
-    salvano) per l'icona. Uno zip è un file già dal nome (`readFavFile`, `favToggle`: anche Ctrl+D
-    con lo zip aperto), perché `sideSlowStart` non tocca gli zip e su una rete nessuno lo
-    correggerebbe. Un file tiene il suo nome: quello della shell perderebbe l'estensione secondo
-    Explorer. `favPlain` distingue, dal solo nome, i file che si aprono con la loro app da uno zip,
-    che si apre come una cartella (anche in una nuova scheda e in "Vai a").
+    salvano) per l'icona;
+    - uno zip è un file già dal nome (`readFavFile`, `favToggle`: anche Ctrl+D con lo zip aperto),
+      perché `sideSlowStart` non tocca gli zip e su una rete nessuno lo correggerebbe. Un file tiene
+      il suo nome: quello della shell perderebbe l'estensione secondo Explorer. `favPlain`
+      distingue, dal solo nome, i file che si aprono con la loro app da uno zip, che si apre come
+      una cartella (anche in una nuova scheda e in "Vai a").
   - **Aprirli:** `sideOpen` è l'apertura di ogni voce della barra (clic, menu, clic centrale,
     Ctrl+clic): la cartella del file in una nuova scheda con `linkReveal`; il file con
     `favOpenThread`, che prima ne legge gli attributi e poi chiama la shell (`shellOpenNow`, la
-    stessa chiamata del doppio clic), e consegna l'esito (`WM_APP_FAVOPEN`). Un errore va a
-    `listErrNotice` come per una cartella (il glifo se la rete non risponde, altrimenti l'avviso);
-    un file dentro uno zip (solo da una riga scritta a mano) non c'è sul disco e finisce lì, senza
-    la shell; riuscito toglie il glifo (`sideNetResult`); se intanto è diventato una cartella la
-    corregge e la apre se la scheda è ancora dov'era (`hereNow`/`stillAt`), altrimenti l'avviso. Se
-    la shell non lo apre lo dice Windows; il codice va solo in F12 ("preferito-file aperto
-    (thread)", dal clic all'esito). *Perché un thread suo:* `shellOpenStart` (`shell.cpp`: il
-    doppio clic, un file estratto da uno zip, la pagina dell'aggiornamento, le Proprietà di Questo
-    PC) avvia la shell e basta, mentre qui prima si guarda il file e si consegna l'esito.
+    stessa chiamata del doppio clic), e consegna l'esito (`WM_APP_FAVOPEN`);
+    - un errore va a `listErrNotice` come per una cartella (il glifo se la rete non risponde,
+      altrimenti l'avviso); un file dentro uno zip (solo da una riga scritta a mano) non c'è sul
+      disco e finisce lì, senza la shell; riuscito toglie il glifo (`sideNetResult`); se intanto è
+      diventato una cartella la corregge e la apre se la scheda è ancora dov'era
+      (`hereNow`/`stillAt`), altrimenti l'avviso. Se la shell non lo apre lo dice Windows; il codice
+      va solo in F12 ("preferito-file aperto (thread)", dal clic all'esito);
+    - *perché un thread suo:* `shellOpenStart` (`shell.cpp`: il doppio clic, un file estratto da uno
+      zip, la pagina dell'aggiornamento, le Proprietà di Questo PC) avvia la shell e basta, mentre
+      qui prima si guarda il file e si consegna l'esito.
   - **Un'apertura per file** (`g_favPending`): un secondo clic sullo stesso file mentre il primo
     aspetta non lo riapre. "Ricollega…" riuscito lo riapre comunque, e l'apertura di prima diventa
     superata già al clic su "Ricollega…" (`favOpenSupersede`; `FavOpen::stale`, condiviso con la
@@ -1502,15 +1540,15 @@ per blocco.
     nuovo, e non conta più per l'anello né come apertura in corso.
   - **Un clic durante la ricollegatura** apre lui, e l'esito di "Ricollega…" non riapre: né se il
     clic è ancora in corso (`favOpenLive`) né se ha già finito senza errore
-    (`g_favOpenedInReconnect`, i file aperti da un clic tra `sideReconnect` e `onNetDone`). Ogni
-    apertura in corso dentro la condivisione ricollegata (da "Ricollega…" sul file, sull'unità o
-    sul percorso di rete; dentro con la regola dell'anello, `sideNetTarget` del preferito, che porta
-    `G:\…` alla sua condivisione, o con `sameShare` se il preferito non c'è più) è segnata
-    (`FavPending::reconnected`): il suo `GetFileAttributes` può essere partito prima della
-    connessione, e se torna con un errore di rete (`netDown`) `onFavOpen` riprova con
-    `favOpenStart(path, true)` invece di dirlo (un tentativo solo: quello nuovo non è segnato). Il
-    file si apre anche se intanto la scheda è andata altrove: il clic di prima, superato, non lo
-    aprirebbe più. Non provato a schermo (serve una rete che cade).
+    (`g_favOpenedInReconnect`, i file aperti da un clic tra `sideReconnect` e `onNetDone`);
+    - ogni apertura in corso dentro la condivisione ricollegata (da "Ricollega…" sul file,
+      sull'unità o sul percorso di rete; dentro con la regola dell'anello, `sideNetTarget` del
+      preferito, che porta `G:\…` alla sua condivisione, o con `sameShare` se il preferito non c'è
+      più) è segnata (`FavPending::reconnected`): il suo `GetFileAttributes` può essere partito
+      prima della connessione, e se torna con un errore di rete (`netDown`) `onFavOpen` riprova con
+      `favOpenStart(path, true)` invece di dirlo (un tentativo solo: quello nuovo non è segnato);
+    - il file si apre anche se intanto la scheda è andata altrove: il clic di prima, superato, non
+      lo aprirebbe più. Non provato a schermo (serve una rete che cade).
   - **L'anello** mentre aspetta (`favOpening`), dopo `LOADING_AFTER` dal clic: il frame in cui
     compare lo chiede il timer 21, armato per lo `spin` più vicino tra le aperture in corso
     (`favSpinTimer`, riarmato a ogni scatto: con più clic di fila ognuno ha il suo).
@@ -1626,10 +1664,11 @@ per blocco.
   thread, ognuna rifà la ricerca): 30 cartelle attive con 3.000 sottocartelle ciascuna
   (`DIR_MAX`), 90.000 nomi. Ogni ricerca costa 2,5–5,8 ms; la peggiore è una ricerca che sta tutta
   nel percorso delle cartelle, come "users\utente", perché ogni sottocartella passa al confronto
-  col percorso intero. Con le cartelle che arrivano una alla volta la somma è 40–70 ms, ma divisa
-  in 30 messaggi, ognuno sotto `LOG_GOTO`, con frame in mezzo: niente da cambiare. Con i dati veri
-  (preferiti e 20 recenti: 25 cartelle, 248 nomi) 0,04 ms. A campo vuoto, il caso più comune
-  all'apertura, le cartelle che arrivano non entrano nemmeno nella ricerca.
+  col percorso intero;
+  - con le cartelle che arrivano una alla volta la somma è 40–70 ms, ma divisa in 30 messaggi,
+    ognuno sotto `LOG_GOTO`, con frame in mezzo: niente da cambiare. Con i dati veri (preferiti e 20
+    recenti: 25 cartelle, 248 nomi) 0,04 ms. A campo vuoto, il caso più comune all'apertura, le
+    cartelle che arrivano non entrano nemmeno nella ricerca.
 
 ## Menu e comandi della shell
 
@@ -1654,9 +1693,10 @@ per blocco.
   codice del menu (`menuRun(id, CmdCtx)`, con i `case` dei comandi senza voce: `M_BACK`, `M_FWD`,
   `M_UP`, `M_EDIT_PATH`, `M_SIDEBAR`); `WM_SYSKEYDOWN` e `WM_SYSCHAR` passano a `onKey` i tasti Alt
   della tabella, gli altri (Alt+F4) restano a Windows; il nome mostrato si ricava dal tasto
-  (`keyName`). I modificatori devono essere esattamente quelli della tabella: Ctrl+Shift+W,
-  Ctrl+Shift+T, Ctrl+Invio, Shift+Invio e Shift+F5 non fanno niente. Alt+P con un menu aperto
-  chiude il menu, come ogni tasto; con "Vai a" aperto non fa niente, come Alt+frecce.
+  (`keyName`).
+  - i modificatori devono essere esattamente quelli della tabella: Ctrl+Shift+W, Ctrl+Shift+T,
+    Ctrl+Invio, Shift+Invio e Shift+F5 non fanno niente. Alt+P con un menu aperto chiude il menu,
+    come ogni tasto; con "Vai a" aperto non fa niente, come Alt+frecce.
 - **Indietro e Avanti senza la tastiera normale** (`historyCmd`, `input.cpp`): i tasti laterali
   del mouse alla pressione (`WM_XBUTTONDOWN`); i tasti del browser e i gesti del touchpad
   ("Spostamento indietro/avanti" di Windows) come `WM_APPCOMMAND`. Secondo la documentazione è
@@ -1682,10 +1722,11 @@ per blocco.
   `WM_CONTEXTMENU` a [z]f stesso, alla pressione e non quando il tasto si ripete. F10 e Alt
   rilasciato da solo (`WM_SYSKEYUP` con `VK_MENU`) non arrivano mai a `DefWindowProc`: al rilascio
   entrerebbero nella modalità menu (`SC_KEYMENU`) di una barra dei menu che non c'è, invisibile,
-  fino a Esc. In quella modalità i tasti non arrivano a [z]f, il menu della shell aperto da
-  Maiusc+F10 sul suo thread resta a schermo senza rispondere a Esc né ai clic, e il registro ha un
-  "messaggio lento 0x0105" lungo quanto la modalità. Il menu di sistema resta con Alt+Spazio, che
-  passa da `WM_SYSCHAR`, non dal rilascio di Alt; la strada non presa è in `idee.md`.
+  fino a Esc.
+  - in quella modalità i tasti non arrivano a [z]f, il menu della shell aperto da Maiusc+F10 sul suo
+    thread resta a schermo senza rispondere a Esc né ai clic, e il registro ha un "messaggio lento
+    0x0105" lungo quanto la modalità. Il menu di sistema resta con Alt+Spazio, che passa da
+    `WM_SYSCHAR`, non dal rilascio di Alt; la strada non presa è in `idee.md`.
   - *Misurato* (29/11, z-f-dev): undici aperture e chiusure di fila del menu della shell, un Esc
     ciascuna, nessun messaggio lento; il menu del testo dell'anteprima si chiude anche lui al
     primo Esc.
@@ -1831,34 +1872,35 @@ elementi 3,6 ms sul thread (mandarli nel Cestino 98 ms).
     thread): il primo libero tra "nome (2)", "nome (3)"…, prima dell'estensione per un file
     ("relazione (2).docx"), in fondo per una cartella o un nome che comincia col punto
     (".gitignore (2)"). Un " (N)" già in fondo al nome si continua, come fa Windows: "note (5).txt"
-    diventa "note (6).txt" (l'altra strada in `idee.md`); "x (0)" e "x (1)" diventano "x (2)". Il
-    nome automatico vale solo per un elemento la cui cartella è la destinazione: incollando da
-    un'altra cartella su un nome che c'è già resta la finestra della shell a tre scelte. La copia
-    si annulla come le altre (`IK_CREATED`, senza `IF_REPLACED`).
+    diventa "note (6).txt" (l'altra strada in `idee.md`); "x (0)" e "x (1)" diventano "x (2)";
+    - il nome automatico vale solo per un elemento la cui cartella è la destinazione: incollando da
+      un'altra cartella su un nome che c'è già resta la finestra della shell a tre scelte. La copia
+      si annulla come le altre (`IK_CREATED`, senza `IF_REPLACED`).
   - **I nomi della cartella:** da `COPY_NAMES_DIR_READ` (8) copie in su si leggono una volta sola
     per lavoro (`dirNamesRead`, `FindFirstFileEx`); sotto la soglia si chiede nome per nome. Se la
     lettura non riesce o si interrompe si torna nome per nome. Si aggiungono i nomi che arrivano
     nello stesso lavoro e sul disco non ci sono ancora: quelli delle copie e, in un Incolla misto
-    (appunti di una ricerca), quelli degli elementi di altre cartelle, che arrivano col loro nome.
-    *Perché la soglia:* chiederli al disco nome per nome sono due richieste per copia prima della
-    finestra di avanzamento, in rete un giro SMB ciascuna; per una copia sola costa meno che
-    elencare una cartella enorme in rete.
+    (appunti di una ricerca), quelli degli elementi di altre cartelle, che arrivano col loro nome;
+    - *perché la soglia:* chiederli al disco nome per nome sono due richieste per copia prima della
+      finestra di avanzamento, in rete un giro SMB ciascuna; per una copia sola costa meno che
+      elencare una cartella enorme in rete.
   - **Il cursore** va sulla prima copia, nella lista o nell'anteprima (`FileJob::copyHere`), come
     dopo Nuova cartella, perché il nome non l'ha scelto l'utente; ma solo se intanto lì non ha
     cambiato niente: `selMark` (lista o anteprima, scheda, voce del cursore, numero di
     selezionate e un'impronta dei loro nomi, la somma degli hash del nome minuscolo, che non
     dipende dall'ordine: una selezione cambiata e riportata allo stesso numero non passa per
     uguale) alla partenza in `pasteFiles` e `fileTransfer` e all'esito deve essere uguale
-    (DESIGN §7, "Avvisi"). Una Nuova cartella che aspetta ancora la rilettura per la rinomina
-    resta sua: la copia non le prende cursore e rinomina (e Annulla non le prende la rinomina).
+    (DESIGN §7, "Avvisi");
+    - una Nuova cartella che aspetta ancora la rilettura per la rinomina resta sua: la copia non le
+      prende cursore e rinomina (e Annulla non le prende la rinomina).
   - **Se la copia non si vede**, `listReload` lo dice con un avviso, col motivo vero ("Copia
     creata: note (6).txt, nascosta dal filtro" o "…, in un gruppo chiuso": `filterTestPass` sulla
     sola voce, lo stesso controllo di `filterInto`), dal testo lasciato in `A.selectAfterNote` o
-    `PV.selectNote`; con più copie "Copie create, la prima è …" (`copiesHere`, solo le "nome (N)").
-    Anche quando il cursore non ci va perché intanto, nella stessa lista e scheda
-    (`selMarkSameList`), si è cambiata selezione (un filtro scritto durante la copia, un gruppo
-    chiuso): allora la rilettura dà solo l'avviso, se la copia è nascosta, e il cursore resta
-    (`A.selectAfterQuiet`, `PV.selectQuiet`, letti solo con la nota).
+    `PV.selectNote`; con più copie "Copie create, la prima è …" (`copiesHere`, solo le "nome (N)");
+    - anche quando il cursore non ci va perché intanto, nella stessa lista e scheda
+      (`selMarkSameList`), si è cambiata selezione (un filtro scritto durante la copia, un gruppo
+      chiuso): allora la rilettura dà solo l'avviso, se la copia è nascosta, e il cursore resta
+      (`A.selectAfterQuiet`, `PV.selectQuiet`, letti solo con la nota).
   - *Misurato* (30/11/2026, F12 "copia nella stessa cartella: nomi liberi", disco locale NVMe,
     5.000 file vuoti): 5,1 ms con la lettura unica della cartella (153 ms chiedendo nome per nome),
     su 25,5 s della copia. In rete da misurare.
@@ -1871,24 +1913,25 @@ elementi 3,6 ms sul thread (mandarli nel Cestino 98 ms).
     rilettura che l'aspettava, e `onListing` la applica alla lettura appena arrivata (`keepAfter`,
     `selectAfterApply`: cursore, rinomina, avviso). Chiede un'altra rilettura solo se la voce manca:
     la lettura è partita prima che la voce ci fosse (Nuova cartella e subito il clic sul
-    preferito), e l'osservatore riavviato da `startWatch` non ha visto il cambiamento. Vale solo
-    per un clic che arriva prima che la voce sia applicata (in locale la rinomina di una Nuova
-    cartella si apre circa 60 ms dopo Ctrl+Shift+N, misurato il 2/12 con una copia strumentata):
-    un clic più tardo trova la rinomina aperta, la conferma (`renameCommitAll`, DESIGN §7) e la
-    voce attesa non c'è più; la cartella riaperta parte dalla prima voce, e se la cartella nuova
-    non si apre si resta sulla cartella creata, selezionata, senza rinomina;
+    preferito), e l'osservatore riavviato da `startWatch` non ha visto il cambiamento;
+    - vale solo per un clic che arriva prima che la voce sia applicata (in locale la rinomina di una
+      Nuova cartella si apre circa 60 ms dopo Ctrl+Shift+N, misurato il 2/12 con una copia
+      strumentata): un clic più tardo trova la rinomina aperta, la conferma (`renameCommitAll`,
+      DESIGN §7) e la voce attesa non c'è più; la cartella riaperta parte dalla prima voce, e se la
+      cartella nuova non si apre si resta sulla cartella creata, selezionata, senza rinomina;
   - **una rilettura sola dopo l'operazione:** all'esito (`onFileJob`, `onFsDone`) la voce attesa
     vale subito se la lettura che la lista ha già la contiene (la rilettura dell'osservatore è
     arrivata prima: `listSelectNow`, `pvSelectNow`, con lo stesso `selectAfterApply` di
-    `listReload`); se no la porta quella dell'osservatore. Da qui si rilegge solo dove
-    l'osservatore non c'è o non basta (rete, osservatore perso), anche con la voce già applicata:
-    il nome si confronta in minuscolo, e una rinomina che cambia solo le maiuscole la trova col
-    nome di prima. Così in locale la cartella non si legge due volte. Non si applica mentre si
-    apre una cartella (`A.loading`: la voce resta per `keepAfter`) né nell'anteprima che sta già
-    passando a un'altra voce (`PV.stale`, la guardia di `previewRefresh`). In locale si conta
-    sulla notifica dell'osservatore, come Incolla: su un'unità che non avvisa la voce arriva con
-    F5. Misurato il 2/12 in una cartella locale: Nuova cartella, copia "nome (2)", Annulla e
-    rinomina fanno salire le ricariche di F12 di una ciascuna.
+    `listReload`); se no la porta quella dell'osservatore;
+    - da qui si rilegge solo dove l'osservatore non c'è o non basta (rete, osservatore perso), anche
+      con la voce già applicata: il nome si confronta in minuscolo, e una rinomina che cambia solo
+      le maiuscole la trova col nome di prima. Così in locale la cartella non si legge due volte;
+    - non si applica mentre si apre una cartella (`A.loading`: la voce resta per `keepAfter`) né
+      nell'anteprima che sta già passando a un'altra voce (`PV.stale`, la guardia di
+      `previewRefresh`). In locale si conta sulla notifica dell'osservatore, come Incolla: su
+      un'unità che non avvisa la voce arriva con F5. Misurato il 2/12 in una cartella locale: Nuova
+      cartella, copia "nome (2)", Annulla e rinomina fanno salire le ricariche di F12 di una
+      ciascuna.
 - **Testo negli appunti** (`text.cpp`): Copia e Taglia nelle caselle e "Copia percorso" scrivono
   con `clipSetText`, Ctrl+V legge con `clipAskText`, tutti e due su un thread. Riprovano ad aprire
   gli appunti ogni `CLIP_RETRY` (50 ms) per al massimo `CLIP_WAIT_MAX` (1 s), come Windows Forms e
@@ -1906,12 +1949,14 @@ elementi 3,6 ms sul thread (mandarli nel Cestino 98 ms).
 - **Il mouse nelle caselle** (`TextField`): `drawField` lascia nella casella dove l'ha disegnata e
   in che frame (`g_frame`, contato da `render`); `fieldAt` (`input.cpp`) trova la casella sotto il
   mouse solo tra quelle dell'ultimo frame, con un pannello aperto solo la sua, e la rinomina solo
-  dentro la sua lista. Pressione, trascinamento (con il mouse catturato, `g_fieldDrag`) e doppio
-  clic vanno a `press`/`dragTo`; la posizione tra le lettere la trova `indexAt` con una ricerca
-  binaria sulle larghezze (circa 9 misure di un prefisso per un nome di 255 caratteri, a ogni
-  movimento mentre si trascina). Misurato il 3/12 in F12 (z-f-dev, 100%), trascinando avanti e
-  indietro nella rinomina di un nome di 105 caratteri: preparazione del frame 0,18 ms (peggiore
-  0,33, come all'apertura della rinomina), fine disegno 0,33 ms.
+  dentro la sua lista.
+  - pressione, trascinamento (con il mouse catturato, `g_fieldDrag`) e doppio clic vanno a
+    `press`/`dragTo`; la posizione tra le lettere la trova `indexAt` con una ricerca binaria sulle
+    larghezze (circa 9 misure di un prefisso per un nome di 255 caratteri, a ogni movimento mentre
+    si trascina);
+  - misurato il 3/12 in F12 (z-f-dev, 100%), trascinando avanti e indietro nella rinomina di un nome
+    di 105 caratteri: preparazione del frame 0,18 ms (peggiore 0,33, come all'apertura della
+    rinomina), fine disegno 0,33 ms.
 
 **Perché così.**
 
@@ -1964,12 +2009,12 @@ lettore nostro, senza dipendenze e senza zipfldr della shell.
   successivo estrae di nuovo. Un file invece si apre sempre: ogni doppio clic è una richiesta, come
   fuori dagli zip, e la cartella in cui si è non conta per un programma esterno.
 - **Anteprima e miniature:** immagini e testo si estraggono in memoria (`zipReadMem`; WIC da un
-  `IWICStream`; del testo solo i primi 256 KB, poi l'inflate si ferma). Lo zip stesso, selezionato
-  in una cartella normale, mostra nell'anteprima il suo contenuto; uno zip dentro uno zip invece
-  mostra le informazioni di un file (`pvDir` risponde `ERROR_DIRECTORY` e `pvBuild` ripiega su
-  `pvInfo`), perché il suo contenuto non si legge senza estrarlo. Le icone sono per estensione
-  (dentro lo zip il file non c'è sul disco). Le miniature vengono sempre da WIC, anche quando si
-  rifanno dopo che l'atlante o la RAM le hanno tolte (`thRestart`).
+  `IWICStream`; del testo solo i primi 256 KB, poi l'inflate si ferma).
+  - lo zip stesso, selezionato in una cartella normale, mostra nell'anteprima il suo contenuto; uno
+    zip dentro uno zip invece mostra le informazioni di un file (`pvDir` risponde `ERROR_DIRECTORY`
+    e `pvBuild` ripiega su `pvInfo`), perché il suo contenuto non si legge senza estrarlo. Le icone
+    sono per estensione (dentro lo zip il file non c'è sul disco). Le miniature vengono sempre da
+    WIC, anche quando si rifanno dopo che l'atlante o la RAM le hanno tolte (`thRestart`).
 - **Sola lettura:** l'archivio non si osserva; F5 lo rilegge se è cambiato.
 
 **Perché così.**
@@ -2016,13 +2061,13 @@ lettore nostro, senza dipendenze e senza zipfldr della shell.
 - **Questo PC** usa la stessa colonna: il thread di lettura (`listThread`) dà il posto della
   destinazione alle unità di rete e ai percorsi di rete (`known`: niente da leggere per
   `linksQueueCurrent`), così la lista non cambia forma; il percorso di rete lo ha già.
-  `\\server\condivisione` di un'unità lo mette il thread UI (`linksDrivesFill`) da `SideItem::unc`,
-  che la barra laterale ha già letto dopo il primo frame: nessuna seconda chiamata a
-  `WNetGetConnectionW` e niente mpr.dll durante la lettura, anche all'avvio in Questo PC. Si rimette
-  all'arrivo della lista e di ogni voce della barra. Il clic (`linkOpen`) lì apre la destinazione
-  invece di `linkReveal`. Il nome mostrato viene dalla barra laterale (`shownName`, `driveInfo`),
-  al disegno: la voce resta "C:\", che serve ad aprirla: una ricerca lineare in `A.drives` per
-  riga visibile.
+  - `\\server\condivisione` di un'unità lo mette il thread UI (`linksDrivesFill`) da
+    `SideItem::unc`, che la barra laterale ha già letto dopo il primo frame: nessuna seconda
+    chiamata a `WNetGetConnectionW` e niente mpr.dll durante la lettura, anche all'avvio in Questo
+    PC. Si rimette all'arrivo della lista e di ogni voce della barra;
+  - il clic (`linkOpen`) lì apre la destinazione invece di `linkReveal`. Il nome mostrato viene
+    dalla barra laterale (`shownName`, `driveInfo`), al disegno: la voce resta "C:\", che serve ad
+    aprirla: una ricerca lineare in `A.drives` per riga visibile.
 
 **Misurato:**
 
@@ -2056,13 +2101,14 @@ lettore nostro, senza dipendenze e senza zipfldr della shell.
   timeout di rete. La richiesta passa al salto solo se è ancora l'ultima e non è passato
   `FD_WAIT_MAX` da quando è arrivata.
 - **Un salto alla volta per dialogo** (`FdWork`): ogni dialogo ha al più un thread del salto, che
-  fa l'ultima cartella controllata finché ne arrivano. Se si torna al dialogo con un'altra
-  cartella durante un salto, conta l'ultima: il salto in corso, finché non ha toccato il campo del
-  nome (attesa del dialogo, margine, lettura del nome), si lascia appena arriva la richiesta
-  nuova; dopo va fino in fondo, e l'ultima segue. `FD_WAIT_MAX` vale dalla richiesta, non
-  dall'inizio del salto: un salto che arriverebbe più tardi (dialogo lento a costruirsi, salto
-  precedente da finire) si lascia, perché intanto l'utente lavora già nel dialogo. Il thread UI
-  scrive la richiesta sotto un lock che i thread tengono solo per copiarla, quindi non aspetta.
+  fa l'ultima cartella controllata finché ne arrivano.
+  - se si torna al dialogo con un'altra cartella durante un salto, conta l'ultima: il salto in
+    corso, finché non ha toccato il campo del nome (attesa del dialogo, margine, lettura del nome),
+    si lascia appena arriva la richiesta nuova; dopo va fino in fondo, e l'ultima segue;
+  - `FD_WAIT_MAX` vale dalla richiesta, non dall'inizio del salto: un salto che arriverebbe più
+    tardi (dialogo lento a costruirsi, salto precedente da finire) si lascia, perché intanto
+    l'utente lavora già nel dialogo. Il thread UI scrive la richiesta sotto un lock che i thread
+    tengono solo per copiarla, quindi non aspetta.
 - Con più finestre di [z]f agisce l'ultima usata (HWND in memoria condivisa,
   `Local\z-f-ultima-finestra`, la stessa per `z-f.exe` e la build di prova). Se nessuna l'ha
   scritta, o il suo processo è caduto, agisce la più in alto: la build di prova, che `z-f.exe`
@@ -2277,12 +2323,12 @@ solo al primo uso (`/DELAYLOAD`):
   (`iconThread`, `IQ_EXT`), che chiama subito `CoInitializeEx` e `SHGetFileInfoW` per preparare le
   icone di sistema della shell. Il caricamento avviene su quel thread, non su quello
   dell'interfaccia, e così le icone sono pronte prima: per queste due DLL il caricamento ritardato
-  sposta il caricamento su un altro thread, ma non lo evita. È un'eccezione voluta: avviare i
-  thread delle icone dopo il primo frame è peggio su tutto (novembre 2026, `prove\avvio.bat`,
-  2 × 20 avvii alternati, mediane: contenuto 58–70 → 71–85 ms, prima icona vera 86–99 →
-  116–131 ms, "prova avvio: icone"; e il processo, chiuso appena arrivata la prima icona, restava
-  vivo circa 7 s invece di 0,2, probabilmente per il thread delle voci lente ancora sulla rete:
-  vedi "Barra laterale").
+  sposta il caricamento su un altro thread, ma non lo evita.
+  - è un'eccezione voluta: avviare i thread delle icone dopo il primo frame è peggio su tutto
+    (novembre 2026, `prove\avvio.bat`, 2 × 20 avvii alternati, mediane: contenuto 58–70 → 71–85 ms,
+    prima icona vera 86–99 → 116–131 ms, "prova avvio: icone"; e il processo, chiuso appena arrivata
+    la prima icona, restava vivo circa 7 s invece di 0,2, probabilmente per il thread delle voci
+    lente ancora sulla rete: vedi "Barra laterale").
 
 WIC (anteprima e miniature, sul loro thread) e mpr.dll (unità di rete, `LoadLibraryExW`) si
 caricano solo al primo uso.

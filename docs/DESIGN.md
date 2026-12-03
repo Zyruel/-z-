@@ -434,13 +434,15 @@ dell'applicazione: ogni comando ha il suo posto, e un menu che li raccoglie sare
     - tooltip: il nome del gruppo, le voci, "Clic: chiudi il gruppo" (o "apri");
   - sull'intestazione il tasto destro apre il menu dello sfondo, il rettangolo parte come dallo
     spazio vuoto e un rilascio di file vale per la cartella aperta: non è una voce;
-  - **tastiera**: il cursore sta solo sulle voci; le frecce passano da un gruppo all'altro saltando
-    le intestazioni (↑ ↓ in Icone, ← → in Elenco: la riga o la colonna accanto, nella stessa
-    posizione o nell'ultima voce se è più corta). Salendo si mostra anche l'intestazione del gruppo
-    della voce; Home porta la lista fino in cima e Fine fino in fondo, così si vedono anche le
-    intestazioni dei gruppi chiusi prima del primo aperto e dopo l'ultimo. Da tastiera i gruppi non
-    si chiudono, come i titoli di sezione della barra laterale: ← → sono già delle viste, e i tasti
-    senza modificatori scrivono nel filtro.
+  - **tastiera**:
+    - il cursore sta solo sulle voci; le frecce passano da un gruppo all'altro saltando le
+      intestazioni (↑ ↓ in Icone, ← → in Elenco: la riga o la colonna accanto, nella stessa
+      posizione o nell'ultima voce se è più corta);
+    - salendo si mostra anche l'intestazione del gruppo della voce; Home porta la lista fino in cima
+      e Fine fino in fondo, così si vedono anche le intestazioni dei gruppi chiusi prima del primo
+      aperto e dopo l'ultimo;
+    - da tastiera i gruppi non si chiudono, come i titoli di sezione della barra laterale: ← → sono
+      già delle viste, e i tasti senza modificatori scrivono nel filtro.
 - **Viste e zoom** (Ctrl+rotellina · controllo della vista nella barra di stato · Ctrl+Shift+2 per
   Dettagli, 3 per Elenco, 4/5/6 per le icone piccole, medie, grandi · menu dello sfondo → "Mostra
   come icone"/"Mostra come dettagli", `thumbs.cpp`): un solo livello di zoom per cartella sceglie la
@@ -495,12 +497,12 @@ dell'applicazione: ogni comando ha il suo posto, e un menu che li raccoglie sare
     il nostro menu. Da tastiera l'avviso di errore "L'archivio zip è in sola lettura" o "Non
     disponibile dentro un archivio zip". Un trascinamento sopra lo zip non ha destinazione (divieto);
   - aprire, copiare e trascinare usano copie estratte su un thread: se l'estrazione supera
-    `LOADING_AFTER`, l'avviso informativo "Estrazione dall'archivio…" resta finché finisce. Copia dà
-    "Estratto e copiato: foto.jpg" / "Estratti e copiati 3 elementi"; un errore dice cosa e perché
-    ("Impossibile estrarre a.txt: è danneggiato (e altri 2)"). Il trascinamento parte quando i file
-    ci sono, col tasto ancora premuto, ed è sempre una copia. Uno zip dentro uno zip si apre nella
-    lista solo se è l'ultima apertura chiesta e si è ancora dove la si è chiesta ("Avvisi": l'esito
-    di un lavoro non porta via); un file si apre comunque;
+    `LOADING_AFTER`, l'avviso informativo "Estrazione dall'archivio…" resta finché finisce;
+    - Copia dà "Estratto e copiato: foto.jpg" / "Estratti e copiati 3 elementi"; un errore dice cosa
+      e perché ("Impossibile estrarre a.txt: è danneggiato (e altri 2)");
+    - il trascinamento parte quando i file ci sono, col tasto ancora premuto, ed è sempre una copia;
+    - uno zip dentro uno zip si apre nella lista solo se è l'ultima apertura chiesta e si è ancora
+      dove la si è chiesta ("Avvisi": l'esito di un lavoro non porta via); un file si apre comunque;
   - un file cifrato o compresso in un modo che [z]f non conosce si lascia a Windows: avviso
     informativo ("a.txt è cifrato: si apre in Esplora file") ed Esplora file selezionato sulla voce.
 - **Rettangolo di selezione** (`listmouse.cpp`):
@@ -691,20 +693,22 @@ dell'applicazione: ogni comando ha il suo posto, e un menu che li raccoglie sare
       .nuspec .natvis .xsd .xsl .xslt .plist .xlf`; anche qui decide l'estensione (un `.txt` con
       dentro un XML resta semplice, un `.config` che non è XML resta testo);
     - **nodi richiudibili**: un oggetto o un array che va a capo, o un elemento XML con il tag che
-      chiude su un'altra riga, ha a sinistra della riga che lo
-      apre un **quadratino con − (aperto) o + (chiuso)**, in una colonna larga `NODE_BOX` +
-      `GAP_M` che sposta tutto il testo; lato `NODE_BOX` (9) reso dispari, bordo 1 px `C_FAINT`,
-      segno 1 px `C_DIM` a `GAP_XS` dal bordo; solo nella prima riga visiva della riga. È
-      un'**eccezione per gli alberi di testo**, perché il segno dice cosa fa il clic: gruppi e
-      barra laterale restano con ˅/›. Senza nodi (un JSON su una riga) la colonna non c'è;
+      chiude su un'altra riga, ha a sinistra della riga che lo apre un **quadratino con −
+      (aperto) o + (chiuso)**, in una colonna larga `NODE_BOX` + `GAP_M` che sposta tutto il
+      testo. Senza nodi (un JSON su una riga) la colonna non c'è;
+      - lato `NODE_BOX` (9) reso dispari, bordo 1 px `C_FAINT`, segno 1 px `C_DIM` a `GAP_XS` dal
+        bordo; solo nella prima riga visiva della riga;
+      - è un'**eccezione per gli alberi di testo**, perché il segno dice cosa fa il clic: gruppi e
+        barra laterale restano con ˅/›;
     - un nodo chiuso è una riga sola, che non va a capo: il testo fino alla parentesi che apre,
       " … N voci " in `C_DIM` (1 voce, N voci: le chiavi di un oggetto, i valori di un array), il
-      testo dalla parentesi che chiude alla fine della sua riga: `"scripts": { … 4 voci },`. Se la
-      riga non ci sta nel pannello, il testo prima della parentesi che apre si taglia con "…"
-      (`"scrip…{ … 4 voci },`): "{ … N voci }" e la parentesi che chiude (nell'XML il tag che
-      chiude) restano sempre dentro, e si cliccano. Nell'XML un tag che chiude più largo del
-      pannello si taglia anch'esso con "…" e divide lo spazio con quello che apre
-      (`<Elemen…> … 2 voci </Elemen…`): metà ciascuno (`XML_CLOSE_SHARE`), o il più corto intero;
+      testo dalla parentesi che chiude alla fine della sua riga: `"scripts": { … 4 voci },`;
+      - se la riga non ci sta nel pannello, il testo prima della parentesi che apre si taglia con
+        "…" (`"scrip…{ … 4 voci },`): "{ … N voci }" e la parentesi che chiude (nell'XML il tag che
+        chiude) restano sempre dentro, e si cliccano;
+      - nell'XML un tag che chiude più largo del pannello si taglia anch'esso con "…" e divide lo
+        spazio con quello che apre (`<Elemen…> … 2 voci </Elemen…`): metà ciascuno
+        (`XML_CLOSE_SHARE`), o il più corto intero;
     - nell'XML il nodo chiuso ha il testo fino al `>` del tag che apre (fino alla fine della sua
       prima riga, se il tag va a capo) e dal tag che chiude:
       `<PropertyGroup> … 2 voci </PropertyGroup>`. Le voci sono gli elementi figli e i pezzi di
@@ -728,12 +732,13 @@ dell'applicazione: ogni comando ha il suo posto, e un menu che li raccoglie sare
     - **caratteri**: il testo nel carattere dell'interfaccia (Segoe UI, o quello scelto), alla sua
       dimensione, `C_TEXT`; il grassetto (`**`, `__`) e i titoli in Semibold, come i titoli di
       Windows 11; il corsivo (`*`, `_`) in corsivo; grassetto e corsivo insieme in Semibold
-      corsivo. Titolo di livello 1 a `MD_H1` (1,5) volte il testo, di livello 2 a `MD_H2`
-      (1,25), dal 3 al 6 alla misura del testo. Codice nel carattere dell'anteprima (sezione 4).
-      Ogni carattere si crea la prima volta che serve e si libera quando l'anteprima passa ad
-      altro. Tabulazioni e caratteri di controllo sono spazi: nel codice come nel testo semplice,
-      negli altri caratteri uno spazio solo (Segoe UI ha un glifo per 0x0C e un riquadro per gli
-      altri);
+      corsivo;
+      - titolo di livello 1 a `MD_H1` (1,5) volte il testo, di livello 2 a `MD_H2` (1,25), dal 3 al
+        6 alla misura del testo. Codice nel carattere dell'anteprima (sezione 4);
+      - ogni carattere si crea la prima volta che serve e si libera quando l'anteprima passa ad
+        altro;
+      - tabulazioni e caratteri di controllo sono spazi: nel codice come nel testo semplice, negli
+        altri caratteri uno spazio solo (Segoe UI ha un glifo per 0x0C e un riquadro per gli altri);
     - **i segni non si vedono**: `#`, `**`, `_`, `` ` ``, `>`, `[ ](url)`, `\` davanti a un
       segno. Le righe di un paragrafo si uniscono e vanno a capo sulle parole alla larghezza del
       pannello (un a capo da solo nel file è uno spazio); due spazi o `\` alla fine della riga
@@ -899,37 +904,42 @@ dell'applicazione: ogni comando ha il suo posto, e un menu che li raccoglie sare
   - **preferiti col mouse**: il clic vale al rilascio, così una voce si trascina tra le altre
     (oltre la soglia di trascinamento di Windows): linea d'inserimento `C_SEL_EDGE` alta `EDGE`,
     la stessa di quando si rilasciano cartelle da fuori; Esc annulla. Cambia solo l'ordine, mai la
-    cartella vera. Sotto il mouse la voce ha a destra, nella colonna delle frecce dei titoli, un
-    cestino (`C_DIM`, `C_TEXT` sopra di esso con il fondo `C_HOVER_STRONG` e il cursore a manina,
-    in dissolvenza con l'hover; il fondo ha la sua, anche passando dalla voce al cestino; lo
-    stesso il fondo del glifo "unità scollegata" sotto il mouse). **Conferma sul posto, niente dialoghi**: il primo clic lo fa diventare `C_ERR` con
-    "Togli?" accanto; il secondo toglie la voce (avviso "Tolta dai preferiti"); uscendo dalla voce
-    o con Esc la conferma si annulla;
+    cartella vera;
+    - sotto il mouse la voce ha a destra, nella colonna delle frecce dei titoli, un cestino
+      (`C_DIM`, `C_TEXT` sopra di esso con il fondo `C_HOVER_STRONG` e il cursore a manina, in
+      dissolvenza con l'hover; il fondo ha la sua, anche passando dalla voce al cestino; lo stesso
+      il fondo del glifo "unità scollegata" sotto il mouse);
+    - **conferma sul posto, niente dialoghi**: il primo clic lo fa diventare `C_ERR` con "Togli?"
+      accanto; il secondo toglie la voce (avviso "Tolta dai preferiti"); uscendo dalla voce o con
+      Esc la conferma si annulla;
   - voci con icona e nome; le unità hanno lo spazio libero a destra in `C_DIM` e la barra d'uso
     sotto; un nome che non ci sta perde le lettere prima di " (C:)" (sezione 4);
   - **file tra i preferiti**: "Aggiungi ai preferiti" anche nel menu di un file della lista (non
     dentro uno zip né in Questo PC), o trascinandolo tra i preferiti; avvisi al maschile ("Aggiunto
     ai preferiti", "Tolto dai preferiti"). La voce ha l'icona del file com'è nella lista e il nome
-    del file con l'estensione. Clic: lo apre con la sua app, come il doppio clic nella lista; clic
-    centrale o Ctrl+clic: la cartella che lo contiene in una nuova scheda in background, con il file
-    selezionato ("nuova scheda" vuol dire la stessa cosa ovunque). Menu: Apri,
-    **Apri percorso file** (la stessa cartella nella scheda attuale, come per un collegamento),
-    Sposta su e giù, Togli dai preferiti; niente "Apri in nuova scheda". Tooltip: il percorso e "Clic: apri · clic
-    centrale: la sua cartella in nuova scheda". Un file che non c'è più dà l'avviso come una
-    cartella ("Percorso non trovato: …"); su una rete spenta lo dice il glifo. Mentre il clic
-    aspetta, nella colonna del glifo c'è l'anello, con o senza glifo (la rete appena caduta non
-    l'ha ancora), dopo `LOADING_AFTER` come "caricamento…" di una cartella, così un file che si
-    apre subito non lampeggia. Un file diventato
-    cartella si corregge e si apre come cartella; se intanto si è andati altrove si resta lì e
-    l'avviso lo dice ("Il preferito … ora è una cartella: si apre con un altro clic"). Trascinando
-    sui preferiti, ciò che non si aggiunge (sparito, rete) lo dice l'avviso d'errore col primo
-    scartato, il motivo e quanti altri ("Impossibile aggiungere ai preferiti note.txt: percorso
-    non trovato (codice 2) (e altri 2)"; con una parte aggiunta "Aggiunta ai preferiti; resta
-    fuori …"; un errore senza un testo suo, "non si legge" col codice). Un preferito nascosto
-    (file o cartella) ha l'icona attenuata come nella lista. Uno zip si apre come una cartella (clic, nuova scheda, "Vai
-    a"), ma è un file per l'icona, gli avvisi al maschile (anche con Ctrl+D a zip aperto) e i file
-    trascinati, che non riceve; "Vai a" non elenca i preferiti-file. I file trascinati da uno zip
-    aperto in [z]f (copie temporanee) non si rilasciano tra i preferiti;
+    del file con l'estensione;
+    - clic: lo apre con la sua app, come il doppio clic nella lista; clic centrale o Ctrl+clic: la
+      cartella che lo contiene in una nuova scheda in background, con il file selezionato ("nuova
+      scheda" vuol dire la stessa cosa ovunque);
+    - menu: Apri, **Apri percorso file** (la stessa cartella nella scheda attuale, come per un
+      collegamento), Sposta su e giù, Togli dai preferiti; niente "Apri in nuova scheda". Tooltip:
+      il percorso e "Clic: apri · clic centrale: la sua cartella in nuova scheda";
+    - un file che non c'è più dà l'avviso come una cartella ("Percorso non trovato: …"); su una rete
+      spenta lo dice il glifo. Mentre il clic aspetta, nella colonna del glifo c'è l'anello, con o
+      senza glifo (la rete appena caduta non l'ha ancora), dopo `LOADING_AFTER` come "caricamento…"
+      di una cartella, così un file che si apre subito non lampeggia;
+    - un file diventato cartella si corregge e si apre come cartella; se intanto si è andati altrove
+      si resta lì e l'avviso lo dice ("Il preferito … ora è una cartella: si apre con un altro
+      clic");
+    - trascinando sui preferiti, ciò che non si aggiunge (sparito, rete) lo dice l'avviso d'errore
+      col primo scartato, il motivo e quanti altri ("Impossibile aggiungere ai preferiti note.txt:
+      percorso non trovato (codice 2) (e altri 2)"; con una parte aggiunta "Aggiunta ai preferiti;
+      resta fuori …"; un errore senza un testo suo, "non si legge" col codice);
+    - un preferito nascosto (file o cartella) ha l'icona attenuata come nella lista;
+    - uno zip si apre come una cartella (clic, nuova scheda, "Vai a"), ma è un file per l'icona, gli
+      avvisi al maschile (anche con Ctrl+D a zip aperto) e i file trascinati, che non riceve; "Vai
+      a" non elenca i preferiti-file. I file trascinati da uno zip aperto in [z]f (copie temporanee)
+      non si rilasciano tra i preferiti;
   - dopo i preferiti, a `GAP_L`, "Questo PC" (icona della shell) come nodo dell'albero, con le
     unità sotto rientrate di `SIDE_INDENT`. Ha a destra la
     freccia ˅/› dei titoli (`C_FAINT`, `C_DIM` sotto il mouse): clic sulla freccia, il ramo delle
@@ -947,43 +957,49 @@ dell'applicazione: ogni comando ha il suo posto, e un menu che li raccoglie sare
   - **voci non raggiungibili**: un'unità o un percorso di rete che non si apre (server spento,
     credenziali rifiutate), un preferito lì sopra o su una lettera che non c'è più hanno nella
     colonna delle frecce dei titoli il glifo "unità scollegata" (`IC_OFFLINE`, DisconnectDrive) in
-    `C_ERR`, al posto dello spazio libero e della barra d'uso. In un preferito sotto il mouse il
-    cestino entra nella colonna e spinge il glifo alla sua sinistra, a `GAP_M`, con la stessa
-    dissolvenza: si vedono tutti e due; il clic va al glifo o al cestino dove si
-    vedono in quell'istante, anche durante la dissolvenza. Il tooltip della voce ha in testa "Stato"
-    col motivo ("scollegato: il server non risponde", "non raggiungibile: il server non accetta le
-    credenziali", "non raggiungibile: condivisione non trovata", "scollegato: l'unità Q: non c'è")
-    e in fondo "Clic: riprova". Aprendo la voce (o una cartella lì dentro) senza riuscirci, nessun
-    avviso: lo dice la voce; l'avviso resta se la voce non si vede (barra nascosta, sezione chiusa,
-    riga fuori dalla parte scorsa della barra) o se l'errore riguarda solo quella cartella
-    ("Percorso non trovato" su G: si dice anche se G: ha il glifo; non su una lettera che non c'è,
-    dove ogni errore viene da lì). Una cartella che si apre toglie il glifo dalle voci che la
-    contengono e dai preferiti sulla stessa unità o condivisione. Se la rete cade con una cartella lì
-    dentro aperta, la rilettura che non riesce lascia la lista com'è (la cartella non è sparita) e
-    lo dice la voce; F5 riprova;
-  - **il glifo si clicca**: cursore a manina e, sotto il mouse, il fondo
-    `C_HOVER_STRONG` del cestino; tooltip "Ricollega o togli" con lo stato e "Clic: scegli". Il clic
-    apre sotto il glifo (se sotto non ci sta, sopra la riga: mai sul glifo, dove cadrebbe il
-    secondo clic di un doppio clic) un menu: "Ricollega…" (non per una lettera che non c'è) e il
-    "togli" della voce, lo stesso del menu col tasto destro e del titolo del tooltip quando non c'è
-    niente da ricollegare (`sideRemove`): "Togli dai preferiti", "Disconnetti" (unità di rete),
-    "Elimina percorso di rete" (nel Cestino, si annulla con Ctrl+Z; avviso "Percorso di rete nel
-    Cestino"; se il Cestino non c'è, la shell chiede se eliminarlo per sempre e l'avviso è
-    "Percorso di rete eliminato definitivamente": la parola dice da sola che Ctrl+Z non lo
-    rimette). Ctrl+Z e Ctrl+Y di un percorso di rete aggiornano subito la barra. "Ricollega…"
-    è anche nel menu col tasto destro della voce. Mentre un'operazione di rete è in corso
-    (ricollega, connetti, disconnetti) "Ricollega…", "Connetti unità di rete…" e "Disconnetti" sono
-    spente. Mentre ricollega, al posto del glifo l'anello di `drawSpinner` (almeno un giro; senza
-    animazioni, solo finché lavora); se Windows chiede le credenziali è la sua finestra; riuscito, il
-    glifo sparisce subito e la voce si apre se la scheda è ancora nella cartella in cui era al clic,
-    altrimenti si resta lì e l'avviso dice "Unità G: ricollegata" o "Condivisione
-    `\\server\condivisione` ricollegata" ("Avvisi": l'esito di un lavoro non porta via); un
-    preferito-file invece si apre con la sua app anche se intanto si è andati altrove
-    (un'app non porta via dalla cartella); fallito, l'avviso con il motivo e la condivisione (è un'azione chiesta: si dice anche se
-    la voce mostra già il glifo); annullato nella finestra di Windows, niente. Il doppio clic sul
-    glifo conta come un clic. Un menu della barra agisce sulla voce per cui si è aperto anche se
-    intanto la barra è stata riletta (una lettera in più sposta le altre); se la voce non c'è più,
-    l'avviso "La voce non è più nella barra laterale";
+    `C_ERR`, al posto dello spazio libero e della barra d'uso;
+    - in un preferito sotto il mouse il cestino entra nella colonna e spinge il glifo alla sua
+      sinistra, a `GAP_M`, con la stessa dissolvenza: si vedono tutti e due; il clic va al glifo o
+      al cestino dove si vedono in quell'istante, anche durante la dissolvenza;
+    - il tooltip della voce ha in testa "Stato" col motivo ("scollegato: il server non risponde",
+      "non raggiungibile: il server non accetta le credenziali", "non raggiungibile: condivisione
+      non trovata", "scollegato: l'unità Q: non c'è") e in fondo "Clic: riprova";
+    - aprendo la voce (o una cartella lì dentro) senza riuscirci, nessun avviso: lo dice la voce.
+      L'avviso resta se la voce non si vede (barra nascosta, sezione chiusa, riga fuori dalla parte
+      scorsa della barra) o se l'errore riguarda solo quella cartella ("Percorso non trovato" su G:
+      si dice anche se G: ha il glifo; non su una lettera che non c'è, dove ogni errore viene da
+      lì);
+    - una cartella che si apre toglie il glifo dalle voci che la contengono e dai preferiti sulla
+      stessa unità o condivisione. Se la rete cade con una cartella lì dentro aperta, la rilettura
+      che non riesce lascia la lista com'è (la cartella non è sparita) e lo dice la voce; F5
+      riprova;
+  - **il glifo si clicca**: cursore a manina e, sotto il mouse, il fondo `C_HOVER_STRONG` del
+    cestino; tooltip "Ricollega o togli" con lo stato e "Clic: scegli". Il doppio clic sul glifo
+    conta come un clic;
+    - il clic apre sotto il glifo (se sotto non ci sta, sopra la riga: mai sul glifo, dove cadrebbe
+      il secondo clic di un doppio clic) un menu: "Ricollega…" (non per una lettera che non c'è) e
+      il "togli" della voce, lo stesso del menu col tasto destro e del titolo del tooltip quando non
+      c'è niente da ricollegare (`sideRemove`): "Togli dai preferiti", "Disconnetti" (unità di
+      rete), "Elimina percorso di rete";
+    - "Elimina percorso di rete" lo mette nel Cestino e si annulla con Ctrl+Z (avviso "Percorso di
+      rete nel Cestino"); se il Cestino non c'è, la shell chiede se eliminarlo per sempre e l'avviso
+      è "Percorso di rete eliminato definitivamente": la parola dice da sola che Ctrl+Z non lo
+      rimette. Ctrl+Z e Ctrl+Y di un percorso di rete aggiornano subito la barra;
+    - "Ricollega…" è anche nel menu col tasto destro della voce. Mentre un'operazione di rete è in
+      corso (ricollega, connetti, disconnetti) "Ricollega…", "Connetti unità di rete…" e
+      "Disconnetti" sono spente;
+    - mentre ricollega, al posto del glifo l'anello di `drawSpinner` (almeno un giro; senza
+      animazioni, solo finché lavora); se Windows chiede le credenziali è la sua finestra;
+    - riuscito, il glifo sparisce subito e la voce si apre se la scheda è ancora nella cartella in
+      cui era al clic, altrimenti si resta lì e l'avviso dice "Unità G: ricollegata" o "Condivisione
+      `\\server\condivisione` ricollegata" ("Avvisi": l'esito di un lavoro non porta via); un
+      preferito-file invece si apre con la sua app anche se intanto si è andati altrove (un'app non
+      porta via dalla cartella);
+    - fallito, l'avviso con il motivo e la condivisione (è un'azione chiesta: si dice anche se la
+      voce mostra già il glifo); annullato nella finestra di Windows, niente;
+    - un menu della barra agisce sulla voce per cui si è aperto anche se intanto la barra è stata
+      riletta (una lettera in più sposta le altre); se la voce non c'è più, l'avviso "La voce non è
+      più nella barra laterale";
   - **percorsi di rete** di Windows (una condivisione senza lettera, da "Aggiungi un percorso di
     rete"): dopo le unità, sotto Questo PC. Icona di cartella (quella di Windows, senza chiederla
     alla rete), il nome dato in Windows, spazio libero e barra d'uso
@@ -1033,15 +1049,17 @@ dell'applicazione: ogni comando ha il suo posto, e un menu che li raccoglie sare
     apre una cartella (uno zip dentro uno zip estratto, una voce di rete ricollegata) la apre solo se
     si è ancora nella scheda e nella cartella da cui lo si è chiesto (`hereNow`, `stillAt`);
     altrimenti si resta dove si è. Chiesto mentre un'altra cartella si stava aprendo, si è ancora lì
-    finché quella si sta aprendo, o se non si apre; non se si è aperta. Allo stesso modo la **copia nella stessa cartella** ("nome (2)",
-    un nome che l'utente non ha scelto) porta il cursore sulla copia solo se intanto lì non si è
-    cambiato cursore o selezione (`selMark`), e la cartella riaperta durante la copia (un clic sul
-    suo preferito) conta come cursore cambiato: la copia non lo prende (scelta di Zyruel: il
-    cursore è dell'utente, e dopo una navigazione una copia non lo porta via); se la copia c'è ma un filtro o un gruppo chiuso la
-    nasconde, un avviso col suo nome e il motivo ("Copia creata: note (6).txt, nascosta dal
-    filtro", "…, in un gruppo chiuso"), anche quando il cursore non ci va perché nella stessa
-    lista si è cambiata selezione: si sa sempre dov'è la copia. Una copia solo fuori dalla parte
-    visibile della lista non ha avviso: si trova scorrendo;
+    finché quella si sta aprendo, o se non si apre; non se si è aperta;
+    - allo stesso modo la **copia nella stessa cartella** ("nome (2)", un nome che l'utente non ha
+      scelto) porta il cursore sulla copia solo se intanto lì non si è cambiato cursore o selezione
+      (`selMark`), e la cartella riaperta durante la copia (un clic sul suo preferito) conta come
+      cursore cambiato: la copia non lo prende (il cursore è dell'utente, e dopo una navigazione una
+      copia non lo porta via);
+    - se la copia c'è ma un filtro o un gruppo chiuso la nasconde, un avviso col suo nome e il
+      motivo ("Copia creata: note (6).txt, nascosta dal filtro", "…, in un gruppo chiuso"), anche
+      quando il cursore non ci va perché nella stessa lista si è cambiata selezione: si sa sempre
+      dov'è la copia. Una copia solo fuori dalla parte visibile della lista non ha avviso: si trova
+      scorrendo;
   - **annulla e ripeti** danno sempre un avviso, perché possono agire in un'altra cartella: cosa
     e dove ("Annullato lo spostamento: 3 elementi di nuovo in Download", "Annullata la copia di
     a.txt: nel Cestino", "Ripetuta la rinomina: di nuovo foto.jpg"). Se qualcosa non si è potuto
@@ -1185,13 +1203,14 @@ dell'applicazione: ogni comando ha il suo posto, e un menu che li raccoglie sare
   - col tasto destro, al rilascio, il menu Copia qui / Sposta qui / Crea collegamento qui / Annulla,
     con la voce che farebbe un trascinamento normale già evidenziata.
 - **Pannello F12:** diagnostica, stile dei pannelli sovrapposti, largo `STATS_W` (440); compare
-  come il menu. In fondo "F12 chiude" in `C_DIM`. Sta sempre nella finestra, tra la riga del
-  percorso e le barre della lista: le righe che non ci stanno in una colonna vanno in colonne
-  affiancate verso sinistra, larghe `STATS_W` (o quanto permette una finestra più stretta), a `GAP_XL` l'una dall'altra, della stessa altezza (un
-  titolo non resta in fondo a una colonna); se neanche così ci stanno si perdono le ultime, mai le
-  prime. Come negli altri pannelli sovrapposti, a ciò che sta sotto non arriva niente: né il
-  tooltip (coprirebbe i valori), né hover, manina e clic. Il codice lascia ancora passare hover,
-  manina e clic (`docs/da-sistemare.md`).
+  come il menu. In fondo "F12 chiude" in `C_DIM`.
+  - sta sempre nella finestra, tra la riga del percorso e le barre della lista: le righe che non ci
+    stanno in una colonna vanno in colonne affiancate verso sinistra, larghe `STATS_W` (o quanto
+    permette una finestra più stretta), a `GAP_XL` l'una dall'altra, della stessa altezza (un titolo
+    non resta in fondo a una colonna); se neanche così ci stanno si perdono le ultime, mai le prime;
+  - come negli altri pannelli sovrapposti, a ciò che sta sotto non arriva niente: né il tooltip
+    (coprirebbe i valori), né hover, manina e clic. Il codice lascia ancora passare hover, manina e
+    clic (`docs/da-sistemare.md`).
 - **"Vai a"** (Ctrl+P · Ctrl+G · clic sul percorso vuoto, `goto.cpp`): pannello sovrapposto (`drawPanel`,
   `R_M`, compare come il menu) centrato in orizzontale, appena sotto la riga del percorso, largo
   al massimo `GOTO_W` (600). Il resto della finestra non si attenua: è un'azione rapida, come un menu.
@@ -1274,12 +1293,12 @@ dell'applicazione: ogni comando ha il suo posto, e un menu che li raccoglie sare
 - **Ogni comando ha una scorciatoia**, mostrata nel menu e nel tooltip ed elencata in `kShortcuts`
   (`options.cpp`): la tabella che il pannello delle opzioni mostra e cerca. Una scorciatoia nuova
   si aggiunge lì; se esegue una voce di menu, la si collega alla voce e il menu la mostra da solo.
-  Un tasto che esegue solo un comando si scrive nella tabella col suo codice e i modificatori
-  (`K(M_..., KC | KS, 'N')`): la tabella lo esegue (con lo stesso codice della voce di menu) e ne
-  scrive il nome ("Ctrl+Shift+N"). Vale solo con esattamente quei modificatori (Ctrl+Shift+W non
-  chiude la scheda). In `onKey` restano scritti a mano solo i tasti che dipendono dal contesto.
-  Eccezione: il menu del filtro di una colonna si apre solo col mouse (l'imbuto
-  nell'intestazione); da tastiera Esc toglie i filtri.
+  - un tasto che esegue solo un comando si scrive nella tabella col suo codice e i modificatori
+    (`K(M_..., KC | KS, 'N')`): la tabella lo esegue (con lo stesso codice della voce di menu) e ne
+    scrive il nome ("Ctrl+Shift+N"). Vale solo con esattamente quei modificatori (Ctrl+Shift+W non
+    chiude la scheda). In `onKey` restano scritti a mano solo i tasti che dipendono dal contesto;
+  - eccezione: il menu del filtro di una colonna si apre solo col mouse (l'imbuto
+    nell'intestazione); da tastiera Esc toglie i filtri.
 - **Si seguono le convenzioni di Windows e dei browser:** Ctrl+C/X/V, F2, Canc, Alt+frecce,
   Ctrl+T/W/Tab, Ctrl+L, F5, Alt+P (il riquadro di anteprima di Explorer), Ctrl+Z e Ctrl+Y
   (anche Ctrl+Shift+Z) per annullare e ripetere le operazioni sui file. Dentro una casella di
