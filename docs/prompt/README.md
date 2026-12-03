@@ -7,8 +7,8 @@
 | Prompt | Stato | Dopo | In parallelo con |
 | --- | --- | --- | --- |
 | [028 · Cartelle affiancate: design e piano](028-affiancate-design.md) | pronto | — | — |
-| [033 · Processo unico, fase 2: una finestra è un thread, "Nuova finestra" nello stesso processo](033-processo-unico-thread-finestra.md) | pronto | 032 | — |
-| [034 · Processo unico, fase 3: cartelle da fuori, aggiornamento e riavvio in un processo](034-processo-unico-da-fuori.md) | pronto | 033 | — |
+| [038 · Processo unico, fase 2b: una finestra è un thread, "Nuova finestra" nello stesso processo](038-processo-unico-nuova-finestra.md) | pronto | 033 | — |
+| [034 · Processo unico, fase 3: cartelle da fuori, aggiornamento e riavvio in un processo](034-processo-unico-da-fuori.md) | pronto | 038 | — |
 | [035 · Processo unico, fase 4: dopo un crash si riaprono tutte le finestre](035-processo-unico-crash.md) | pronto | 034 | — |
 | [036 · Processo unico, fase 5: un device Direct3D per tutte le finestre](036-processo-unico-device-comune.md) | pronto | 035 | — |
 | [037 · Profili con la configurazione completa: tutte le finestre](037-profili-configurazione-completa.md) | pronto | 036 | — |

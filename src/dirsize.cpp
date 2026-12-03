@@ -31,10 +31,16 @@ static constexpr size_t kDsChunk = 256;       // percorsi passati al thread in u
 static constexpr size_t kDsCacheMax = 50000;  // voci in cache oltre le quali si tolgono le scadute
 static constexpr size_t kDsTrimBuckets = 4096;  // bucket esaminati a ogni presa del lock
 
+// Più finestre nello stesso processo (DESIGN §10): la cache e il thread sono di tutte; la coda di
+// sfondo è della finestra attiva (hwnd, owner: chi l'ha riempita per ultima, dsMayQueue), la
+// richiesta urgente di chi l'ha fatta (askHwnd, askLive). Il messaggio va a tutte e due
 static struct DirSizer {
     CRITICAL_SECTION lock;
     HANDLE wake = nullptr;
-    HWND hwnd = nullptr;
+    HWND hwnd = nullptr;              // la finestra della coda di sfondo
+    std::shared_ptr<WinLive> owner;
+    HWND askHwnd[DS_SLOTS] = {};      // la finestra di ogni richiesta urgente
+    std::shared_ptr<WinLive> askLive[DS_SLOTS];
     std::unordered_map<uint64_t, DirSize> cache; // chiave: dsHash(dsKey(percorso))
     std::wstring ask[DS_SLOTS];       // richiesta urgente in attesa o in corso, per chi chiede
     bool askPending[DS_SLOTS] = {};   // in attesa (non ancora presa dal thread)
@@ -49,16 +55,21 @@ static struct DirSizer {
     uint64_t keep = 0;                // dsHash della cartella aperta: dsTrim non tocca le sue sottocartelle
     std::wstring runKey;              // cartella che il thread sta contando
     bool runStale = false;            // durante il conto è arrivato un dirSizeForget che la riguarda
-    LONG posted = 0;                  // WM_APP_DIRSIZE già in coda
     double busyMs = 0;                // F12: tempo totale del thread
     uint64_t counted = 0;             // F12: cartelle contate
     double trimAt = 0;                // ultima pulizia della cache (solo il thread)
-    // Solo il thread UI: le cartelle della lista ancora da passare al thread (indici delle voci)
+} DS;
+
+// Della finestra (base.h, winStateNew), solo il suo thread UI: le cartelle della sua lista ancora da
+// passare al thread (indici delle voci), finché la coda è sua
+struct DsPending {
     std::vector<uint32_t> pending;
     size_t pendingPos = 0;
     const Listing* pendingList = nullptr;
     uint64_t pendingGen = 0;
-} DS;
+};
+static thread_local DsPending* t_dsw = nullptr;
+#define DSW ZF_WIN(t_dsw, "DSW")
 
 static std::wstring dsKey(const std::wstring& path) {
     std::wstring k = path;
@@ -101,9 +112,21 @@ static void dsPut(const std::wstring& k, DirSize s) {
     DS.cache[dsHash(k)] = s;
 }
 
+// WM_APP_DIRSIZE alla finestra della coda e a quelle delle richieste urgenti: uno in coda per
+// finestra (WinLive::dsPosted, lo riarma onDirSize)
+static void dsPostTo(const std::shared_ptr<WinLive>& l, HWND h) {
+    if (l && h && InterlockedExchange(&l->dsPosted, 1) == 0 && !PostMessageW(h, WM_APP_DIRSIZE, 0, 0))
+        InterlockedExchange(&l->dsPosted, 0);
+}
 static void dsPost() {
-    if (InterlockedExchange(&DS.posted, 1) == 0 && !PostMessageW(DS.hwnd, WM_APP_DIRSIZE, 0, 0))
-        InterlockedExchange(&DS.posted, 0);
+    EnterCriticalSection(&DS.lock);
+    std::shared_ptr<WinLive> live = DS.owner, ask[DS_SLOTS];
+    HWND hwnd = DS.hwnd, askHwnd[DS_SLOTS];
+    for (int s = 0; s < DS_SLOTS; s++) { ask[s] = DS.askLive[s]; askHwnd[s] = DS.askHwnd[s]; }
+    LeaveCriticalSection(&DS.lock);
+    dsPostTo(live, hwnd);
+    for (int s = 0; s < DS_SLOTS; s++)
+        if (ask[s] != live) dsPostTo(ask[s], askHwnd[s]);
 }
 
 struct DsJob { std::wstring path; int slot; uint64_t gen; }; // slot -1: sfondo
@@ -294,13 +317,17 @@ static DWORD WINAPI dsThread(void*) {
     }
 }
 
+// Una volta per processo, alla prima richiesta di una finestra: lo statico locale si inizializza una
+// volta sola anche con due finestre insieme
 static void dsStart() {
-    if (DS.wake) return;
-    InitializeCriticalSection(&DS.lock);
-    DS.wake = CreateEventW(nullptr, FALSE, FALSE, nullptr);
-    DS.hwnd = A.hwnd;
-    HANDLE h = CreateThread(nullptr, 0, dsThread, nullptr, 0, nullptr);
-    if (h) CloseHandle(h);
+    static const bool once = [] {
+        InitializeCriticalSection(&DS.lock);
+        DS.wake = CreateEventW(nullptr, FALSE, FALSE, nullptr);
+        HANDLE h = CreateThread(nullptr, 0, dsThread, nullptr, 0, nullptr);
+        if (h) CloseHandle(h);
+        return true;
+    }();
+    (void)once;
 }
 
 // Dimensione nota di una cartella. computing: il conto è in corso (out è il parziale, o il
@@ -323,6 +350,8 @@ static bool dirSizeGet(const std::wstring& path, DirSize& out, bool& computing) 
 static void dirSizeAsk(int slot, const std::wstring& path) {
     dsStart();
     EnterCriticalSection(&DS.lock);
+    // "Non serve più" vale solo per la richiesta di questa finestra, non per quella di un'altra
+    if (path.empty() && DS.askLive[slot] && DS.askLive[slot] != WIN_LIVE) { LeaveCriticalSection(&DS.lock); return; }
     std::wstring k = dsKey(path);
     bool same = !path.empty() && dsKey(DS.ask[slot]) == k && (DS.askPending[slot] || DS.liveKey[slot] == k);
     if (!same) {
@@ -330,6 +359,9 @@ static void dirSizeAsk(int slot, const std::wstring& path) {
         DS.liveKey[slot].clear();
         DS.ask[slot] = path;
         DS.askPending[slot] = !path.empty() && !dsFresh(k);
+        // Chi ha chiesto riceve i messaggi del conto; senza richiesta nessuno (dsPost)
+        DS.askHwnd[slot] = path.empty() ? nullptr : A.hwnd;
+        DS.askLive[slot] = path.empty() ? nullptr : WIN_LIVE;
     }
     LeaveCriticalSection(&DS.lock);
     if (!same) SetEvent(DS.wake);
@@ -341,31 +373,47 @@ static void dirSizeAsk(int slot, const std::wstring& path) {
 static void dsRefill() {
     std::vector<std::wstring> chunk;
     const Listing* l = A.cur;
-    if (l && DS.pendingList == l && DS.pendingGen == l->gen) {
-        size_t end = std::min(DS.pendingPos + kDsChunk, DS.pending.size());
-        chunk.reserve(end - DS.pendingPos);
-        for (; DS.pendingPos < end; DS.pendingPos++) {
-            uint32_t ei = DS.pending[DS.pendingPos];
+    DsPending& w = DSW;
+    if (l && w.pendingList == l && w.pendingGen == l->gen) {
+        size_t end = std::min(w.pendingPos + kDsChunk, w.pending.size());
+        chunk.reserve(end - w.pendingPos);
+        for (; w.pendingPos < end; w.pendingPos++) {
+            uint32_t ei = w.pending[w.pendingPos];
             if (ei < l->e.size()) chunk.push_back(joinPath(l->path, l->name(l->e[ei])));
         }
     } else {
-        DS.pendingPos = DS.pending.size(); // la lista è cambiata: ci penserà la prossima dirSizeQueueCurrent
+        w.pendingPos = w.pending.size(); // la lista è cambiata: ci penserà la prossima dirSizeQueueCurrent
     }
-    bool more = DS.pendingPos < DS.pending.size();
-    if (!more) { std::vector<uint32_t>().swap(DS.pending); DS.pendingPos = 0; }
+    bool more = w.pendingPos < w.pending.size();
+    if (!more) { std::vector<uint32_t>().swap(w.pending); w.pendingPos = 0; }
     EnterCriticalSection(&DS.lock);
-    DS.queue.swap(chunk);
-    DS.next = 0;
-    DS.more = more;
-    DS.moreAsked = false;
+    // Ricontrollato qui: tra la presa di prima e questa un'altra finestra può essersi presa la coda
+    if (DS.owner == WIN_LIVE) {
+        DS.queue.swap(chunk);
+        DS.next = 0;
+        DS.more = more;
+        DS.moreAsked = false;
+    }
     LeaveCriticalSection(&DS.lock);
 }
+
+// La coda di sfondo è di questa finestra, o può diventarlo: nessuna ancora, o questa è attiva (una
+// finestra in secondo piano che si ricarica non la porta via a quella che si sta guardando). Con
+// DS.lock preso
+// In primo piano con GetForegroundWindow, che vale per tutto il sistema (GetActiveWindow dice solo
+// la finestra attiva del thread che chiama, e le finestre stanno su thread diversi), risalendo al
+// proprietario: davanti può esserci una finestra della shell di questa finestra
+static bool dsForeground() { return GetAncestor(GetForegroundWindow(), GA_ROOTOWNER) == A.hwnd; }
+static bool dsMayQueue() { return !DS.owner || DS.owner == WIN_LIVE || dsForeground(); }
 
 // Colonna Dimensione: si contano le sottocartelle della cartella aperta, nell'ordine della vista
 static void dirSizeQueueCurrent() {
     if (!A.sideStarted) return; // prima del primo frame: ci pensa il ciclo principale
     dsStart();
     EnterCriticalSection(&DS.lock);
+    if (!dsMayQueue()) { LeaveCriticalSection(&DS.lock); return; }
+    DS.hwnd = A.hwnd;
+    DS.owner = WIN_LIVE;
     DS.queueGen++;
     // Insieme alla generazione: altrimenti fino a dsRefill il thread potrebbe prendere una cartella
     // della coda vecchia con la generazione nuova, e contarla tutta prima di quelle di qui
@@ -374,16 +422,17 @@ static void dirSizeQueueCurrent() {
     DS.more = DS.moreAsked = false;
     DS.keep = A.cur && !A.cur->isDrives ? dsHash(dsKey(A.cur->path)) : 0;
     LeaveCriticalSection(&DS.lock);
-    DS.pending.clear();
-    DS.pendingPos = 0;
-    DS.pendingList = A.cur;
-    DS.pendingGen = A.cur ? A.cur->gen : 0;
+    DsPending& w = DSW;
+    w.pending.clear();
+    w.pendingPos = 0;
+    w.pendingList = A.cur;
+    w.pendingGen = A.cur ? A.cur->gen : 0;
     if (A.dirSizes && A.cur && !A.cur->isDrives && !A.cur->zipLen && !slowPath(A.cur->path)) { // zip: i totali li dà l'archivio
         const Listing* l = A.cur;
-        auto add = [l](uint32_t ei) {
+        auto add = [l, &w](uint32_t ei) {
             const Entry& e = l->e[ei];
             if ((e.attr & FILE_ATTRIBUTE_DIRECTORY) && !(e.attr & FILE_ATTRIBUTE_REPARSE_POINT))
-                DS.pending.push_back(ei);
+                w.pending.push_back(ei);
         };
         for (uint32_t ei : A.view) add(ei);
         // Filtro o gruppi per Dimensione: una cartella non ancora contata sta in "Cartelle", fuori
@@ -401,11 +450,12 @@ static void dirSizeQueueCurrent() {
     SetEvent(DS.wake);
 }
 
-// Il thread ha finito il pezzo della coda (WM_APP_DIRSIZE): gli si passa il successivo
+// Il thread ha finito il pezzo della coda (WM_APP_DIRSIZE): gli si passa il successivo, se la coda
+// è di questa finestra
 static void dirSizeRefill() {
     if (!DS.wake) return;
     EnterCriticalSection(&DS.lock);
-    bool ask = DS.moreAsked;
+    bool ask = DS.moreAsked && DS.owner == WIN_LIVE;
     LeaveCriticalSection(&DS.lock);
     if (!ask) return;
     dsRefill();

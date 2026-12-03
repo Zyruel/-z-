@@ -296,7 +296,7 @@ tenere tutte le finestre.
 - **Frena:** un crash chiuderebbe tutte le finestre (si attenua riaprendole con le schede,
   `tabsSerialize`), e con `thread_local` un thread di lavoro che legge `A` troverebbe una copia
   vuota senza che nessuno se ne accorga. Ristrutturazione grande.
-- **Scelte (prompt 030, 3/12/2026):** in `DESIGN.md` §10, fasi nei prompt 032–037. Strade non
+- **Scelte (prompt 030, 3/12/2026):** in `DESIGN.md` §10, fasi nei prompt 032–038. Strade non
   prese:
   - **Un thread UI per tutte le finestre** (la riserva, se la prima fase dice che `thread_local`
     costa troppo): un ciclo dei messaggi solo, `A` un puntatore cambiato all'ingresso di ogni

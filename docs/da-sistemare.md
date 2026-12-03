@@ -25,6 +25,15 @@ la voce passa in "Da correggere" con "deciso da Zyruel il …, motivo: …". Il 
 
 ## Da correggere
 
+- [ ] **`thQueuesTakeBack` filtra le code una voce alla volta** (controllo del 033, `thumbs.cpp`).
+  Con le richieste di più finestre nelle stesse code, riprendere quelle di questa finestra ricostruisce
+  ogni deque sotto `THS.lock`, dove prima bastava uno scambio (`client < 0`: cambio di zoom, uscita
+  dalla griglia). Costo non misurato; proposta: lo scambio come prima quando nelle code ci sono solo
+  richieste di questa finestra, e una misura con qualche migliaio di richieste.
+- [ ] **"[z]f al posto di Explorer" mentre la scrittura è già in corso: niente avviso**
+  (controllo del 033, `integration.cpp`, `toggleDefault`). Il secondo clic non fa niente e non lo
+  dice (DESIGN §7, "Avvisi"); dal 038 può venire da un'altra finestra. Proposta: un `notice`.
+
 - [ ] **Build zig di prova senza toccare `build\z-f-dev.exe`** (prompt 032, strumenti). Nel 032 il
   comando zig con `-Wall -Wextra` (quello della skill `/prova`, sezione 1) è stato scritto a mano
   4 volte, con l'uscita nello scratchpad per non sostituire l'exe MSVC da misurare, una volta con

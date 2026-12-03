@@ -273,8 +273,9 @@ struct SlowItem {
     int n = 0;
     double ms = 0;
 };
-struct SideSlow { HWND hwnd; std::vector<SlowItem> items; };
-static volatile LONG g_slowBusy = 0; // scritto anche dal thread, alla fine: un giro perso non ferma i successivi
+// live: la finestra, con il suo "giro in corso" (WinLive::slowBusy), che il thread azzera alla fine:
+// un giro perso non ferma i successivi
+struct SideSlow { HWND hwnd; std::vector<SlowItem> items; std::shared_ptr<WinLive> live; };
 static thread_local bool g_slowAgain = false, g_opticalStale = true;
 
 static bool insidePath(const std::wstring& child, const std::wstring& dir); // fileops.cpp
@@ -289,6 +290,7 @@ static bool sideHolds(const SideItem& d, const std::wstring& p) {
 static DWORD WINAPI sideSlowThread(void* p) {
     SideSlow* S = (SideSlow*)p;
     HWND hwnd = S->hwnd;
+    std::shared_ptr<WinLive> live = S->live; // S si libera prima della fine
     double t0 = nowMs();
     int n = (int)S->items.size();
     std::vector<SideItem> down; // unità e percorsi di rete trovati scollegati in questo giro
@@ -337,14 +339,14 @@ static DWORD WINAPI sideSlowThread(void* p) {
     e->done = true;
     e->n = n;
     e->ms = nowMs() - t0;
-    InterlockedExchange(&g_slowBusy, 0);
+    InterlockedExchange(&live->slowBusy, 0);
     if (!PostMessageW(hwnd, WM_APP_SIDESLOW, 0, (LPARAM)e)) delete e;
     return 0;
 }
 
 static void sideSlowStart() {
-    if (g_slowBusy) { g_slowAgain = true; return; }
-    SideSlow* S = new SideSlow{ A.hwnd, {} };
+    if (InterlockedCompareExchange(&WIN_LIVE->slowBusy, 0, 0)) { g_slowAgain = true; return; }
+    SideSlow* S = new SideSlow{ A.hwnd, {}, WIN_LIVE };
     auto wanted = [](UINT t) { return t == DRIVE_REMOTE || (t == DRIVE_CDROM && g_opticalStale); };
     for (const SideItem& d : A.drives)
         if (d.place || (d.drive && wanted(d.driveType))) S->items.push_back({ d });
@@ -352,10 +354,10 @@ static void sideSlowStart() {
         if (!zipPathLike(f.path) && wanted(pathDriveType(f.path, A.drives))) S->items.push_back({ f, true });
     g_opticalStale = g_slowAgain = false;
     if (S->items.empty()) { delete S; return; }
-    InterlockedExchange(&g_slowBusy, 1);
+    InterlockedExchange(&WIN_LIVE->slowBusy, 1);
     HANDLE h = CreateThread(nullptr, 0, sideSlowThread, S, 0, nullptr);
     if (h) CloseHandle(h);
-    else { InterlockedExchange(&g_slowBusy, 0); delete S; }
+    else { InterlockedExchange(&WIN_LIVE->slowBusy, 0); delete S; }
 }
 
 static void favSave();

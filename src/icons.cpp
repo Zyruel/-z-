@@ -22,6 +22,7 @@ struct IconReq {
     int size;
     uint32_t gen;
     HWND hwnd;          // la finestra che l'aspetta: il thread non legge A
+    std::shared_ptr<WinLive> live; // la sua parte per i thread (il messaggio in coda)
 };
 
 struct IconRes {
@@ -30,7 +31,9 @@ struct IconRes {
     int size;
     uint32_t gen;
     bool ok;
+    bool dropped = false; // tolta dalla coda piena prima di farla: si richiede se torna visibile
     double ms;
+    std::shared_ptr<WinLive> live; // la finestra che l'ha chiesta: solo lei la prende (onIconResults)
 };
 
 struct IconEntry {
@@ -42,22 +45,31 @@ struct IconEntry {
 // per estensione; dal file o dall'unità; lo stesso, su un'unità di rete o ottica
 enum { IQ_EXT = 0, IQ_FILE = 1, IQ_SLOW = 2, IQ_COUNT = 3 };
 
-static struct IconSys {
-    std::unordered_map<std::wstring, IconEntry> cache; // solo thread UI
+// Del processo: thread, code e risultati per tutte le finestre. Le icone stanno nell'atlante del
+// device della finestra, quindi la cache con i posti è della finestra (I, DESIGN §10)
+static struct IconShared {
     CRITICAL_SECTION lock;
     std::vector<IconReq> queue[IQ_COUNT]; // protetto da lock; il thread prende dal fondo (le più recenti = visibili ora)
-    std::vector<IconRes> results; // protetto da lock
-    HANDLE wake[IQ_COUNT] = {}, thread[IQ_COUNT] = {};
+    std::vector<IconRes> results; // protetto da lock; ognuno con la sua finestra (IconRes::live)
+    HANDLE wake[IQ_COUNT] = {}, thread[IQ_COUNT] = {}; // con lock (iconThreadStart)
     HANDLE shellReady = nullptr;  // il thread IQ_EXT ha fatto la prima SHGetFileInfo
+} IS;
+
+// Della finestra (base.h, winStateNew): solo il suo thread UI
+struct IconSys {
+    std::unordered_map<std::wstring, IconEntry> cache;
     uint32_t gen = 1;
     int size = 16;
     int nextSlot = 0;
     // statistiche
     int loaded = 0, failed = 0;
     double totalMs = 0, firstAt = 0;
-} I;
+};
+static thread_local IconSys* t_icons = nullptr;
+#define I ZF_WIN(t_icons, "I")
 
 static const int ICON_QUEUE_MAX = 256;
+static void iconResultPush(HWND hwnd, IconRes&& res);
 
 static void iconRaster(HDC dc, uint32_t* bits, int S, HICON h, std::vector<uint32_t>& out) {
     // Si disegna l'icona due volte, su nero e su bianco: dalla differenza si ricava l'alfa.
@@ -94,9 +106,9 @@ static DWORD WINAPI iconThread(void* p) {
     if (q == IQ_EXT) {
         SHFILEINFOW fi = {};
         SHGetFileInfoW(L"file", FILE_ATTRIBUTE_NORMAL, &fi, sizeof(fi), SHGFI_SYSICONINDEX | SHGFI_SMALLICON | SHGFI_USEFILEATTRIBUTES);
-        SetEvent(I.shellReady);
+        SetEvent(IS.shellReady);
     } else {
-        WaitForSingleObject(I.shellReady, INFINITE);
+        WaitForSingleObject(IS.shellReady, INFINITE);
     }
     HDC dc = CreateCompatibleDC(nullptr);
     HBITMAP bmp = nullptr;
@@ -110,16 +122,16 @@ static DWORD WINAPI iconThread(void* p) {
         while (PeekMessageW(&m, nullptr, 0, 0, PM_REMOVE)) { TranslateMessage(&m); DispatchMessageW(&m); }
     };
     for (;;) {
-        DWORD w = MsgWaitForMultipleObjectsEx(1, &I.wake[q], INFINITE, QS_ALLINPUT, MWMO_INPUTAVAILABLE);
+        DWORD w = MsgWaitForMultipleObjectsEx(1, &IS.wake[q], INFINITE, QS_ALLINPUT, MWMO_INPUTAVAILABLE);
         pump();
         if (w != WAIT_OBJECT_0) continue; // solo messaggi
         for (;;) {
             pump();
             IconReq r;
-            EnterCriticalSection(&I.lock);
-            bool have = !I.queue[q].empty();
-            if (have) { r = std::move(I.queue[q].back()); I.queue[q].pop_back(); }
-            LeaveCriticalSection(&I.lock);
+            EnterCriticalSection(&IS.lock);
+            bool have = !IS.queue[q].empty();
+            if (have) { r = std::move(IS.queue[q].back()); IS.queue[q].pop_back(); }
+            LeaveCriticalSection(&IS.lock);
             if (!have) break;
 
             double t0 = nowMs();
@@ -128,6 +140,7 @@ static DWORD WINAPI iconThread(void* p) {
             res.size = r.size;
             res.gen = r.gen;
             res.ok = false;
+            res.live = r.live;
             if (bmpSize != r.size) {
                 if (bmp) DeleteObject(bmp);
                 BITMAPINFO bi = {};
@@ -159,38 +172,50 @@ static DWORD WINAPI iconThread(void* p) {
                 res.ok = true;
             }
             res.ms = nowMs() - t0;
-
-            EnterCriticalSection(&I.lock);
-            bool wasEmpty = I.results.empty();
-            I.results.push_back(std::move(res));
-            LeaveCriticalSection(&I.lock);
-            if (wasEmpty) PostMessageW(r.hwnd, WM_APP_ICON, 0, 0); // un messaggio per lotto, non per icona
+            iconResultPush(r.hwnd, std::move(res));
         }
     }
     return 0;
 }
 
+// Un risultato per la finestra che l'ha chiesto: un messaggio per lotto e per finestra, non per
+// icona (lo riarma onIconResults)
+static void iconResultPush(HWND hwnd, IconRes&& res) {
+    std::shared_ptr<WinLive> live = res.live;
+    EnterCriticalSection(&IS.lock);
+    IS.results.push_back(std::move(res));
+    LeaveCriticalSection(&IS.lock);
+    if (InterlockedExchange(&live->iconPosted, 1) == 0 && !PostMessageW(hwnd, WM_APP_ICON, 0, 0))
+        InterlockedExchange(&live->iconPosted, 0);
+}
+
+// Con IS.lock preso: il thread q parte alla prima richiesta che gli spetta, da qualsiasi finestra
 static void iconThreadStart(int q) {
-    if (I.thread[q]) return;
-    I.wake[q] = CreateEventW(nullptr, FALSE, FALSE, nullptr);
-    I.thread[q] = CreateThread(nullptr, 0, iconThread, (void*)(INT_PTR)q, 0, nullptr);
+    if (IS.thread[q]) return;
+    IS.wake[q] = CreateEventW(nullptr, FALSE, FALSE, nullptr);
+    IS.thread[q] = CreateThread(nullptr, 0, iconThread, (void*)(INT_PTR)q, 0, nullptr);
 }
 
+// Una volta per processo, prima della prima finestra che chiede icone
 static void iconInit() {
-    InitializeCriticalSection(&I.lock);
-    I.shellReady = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+    InitializeCriticalSection(&IS.lock);
+    IS.shellReady = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+    EnterCriticalSection(&IS.lock);
     iconThreadStart(IQ_EXT); // IQ_FILE e IQ_SLOW alla prima richiesta (iconForKey)
+    LeaveCriticalSection(&IS.lock);
 }
 
-// L'atlante non vale più (altra dimensione, o device nuovo dopo una GPU persa): tutte le icone si
-// richiedono al primo disegno
+// L'atlante della finestra non vale più (altra dimensione, o device nuovo dopo una GPU persa): tutte
+// le sue icone si richiedono al primo disegno. Le richieste delle altre finestre restano in coda
 static void iconsForget() {
     I.gen++;           // i risultati in arrivo per l'atlante vecchio vengono scartati
     I.cache.clear();
     I.nextSlot = 0;
-    EnterCriticalSection(&I.lock);
-    for (auto& q : I.queue) q.clear();
-    LeaveCriticalSection(&I.lock);
+    const WinLive* me = WIN_LIVE.get();
+    EnterCriticalSection(&IS.lock);
+    for (auto& q : IS.queue)
+        q.erase(std::remove_if(q.begin(), q.end(), [&](const IconReq& r) { return r.live.get() == me; }), q.end());
+    LeaveCriticalSection(&IS.lock);
 }
 
 static void iconSetSize(int size) {
@@ -213,17 +238,28 @@ static int iconRowsUsed() {
     return ((I.nextSlot + per - 1) / per) * I.size;
 }
 
+// I risultati di questa finestra (WM_APP_ICON), tolti da quelli del processo; quelli delle altre
+// restano. Il messaggio si riarma prima di prenderli: un risultato che arriva dopo ne manda un altro
 static void onIconResults() {
     std::vector<IconRes> res;
-    EnterCriticalSection(&I.lock);
-    res.swap(I.results);
-    LeaveCriticalSection(&I.lock);
+    const std::shared_ptr<WinLive>& live = WIN_LIVE;
+    InterlockedExchange(&live->iconPosted, 0);
+    EnterCriticalSection(&IS.lock);
+    size_t keep = 0;
+    for (size_t i = 0; i < IS.results.size(); i++) {
+        if (IS.results[i].live == live) res.push_back(std::move(IS.results[i]));
+        else if (keep != i) IS.results[keep++] = std::move(IS.results[i]);
+        else keep++;
+    }
+    IS.results.resize(keep);
+    LeaveCriticalSection(&IS.lock);
     int per = ICON_ATLAS / I.size;
     for (IconRes& r : res) {
         if (r.gen != I.gen || r.size != I.size) continue;
         auto it = I.cache.find(r.key);
         if (it == I.cache.end()) continue;
         IconEntry& e = it->second;
+        if (r.dropped) { if (e.state == 1) e.state = 0; continue; } // verrà richiesta se torna visibile
         I.totalMs += r.ms;
         if (!r.ok) { e.state = 3; I.failed++; continue; }
         if (I.nextSlot >= per * per) { // atlante pieno: si ricomincia (raro: 4096 icone a 16 px)
@@ -318,22 +354,33 @@ static const IconEntry* iconForKey(const std::wstring& key, const std::wstring& 
     if (ce.state == 2) return &ce;
     if (ce.state == 0) {
         ce.state = 1;
-        IconReq r{ key, path, attr, byAttr, overlay, I.size, I.gen, A.hwnd };
+        IconReq r{ key, path, attr, byAttr, overlay, I.size, I.gen, A.hwnd, WIN_LIVE };
         int q = byAttr ? IQ_EXT : slow ? IQ_SLOW : IQ_FILE;
+        IconReq dropped;
+        bool drop = false;
+        EnterCriticalSection(&IS.lock);
         iconThreadStart(q);
-        std::wstring dropped;
-        EnterCriticalSection(&I.lock);
-        std::vector<IconReq>& qu = I.queue[q];
+        HANDLE wake = IS.wake[q];
+        std::vector<IconReq>& qu = IS.queue[q];
         qu.push_back(std::move(r));
         if ((int)qu.size() > ICON_QUEUE_MAX) { // scorrimento veloce: si scartano le richieste più vecchie
-            dropped = qu.front().key;
+            dropped = std::move(qu.front());
             qu.erase(qu.begin());
+            drop = true;
         }
-        LeaveCriticalSection(&I.lock);
-        if (I.wake[q]) SetEvent(I.wake[q]);
-        if (!dropped.empty()) {
-            auto it = I.cache.find(dropped);
-            if (it != I.cache.end() && it->second.state == 1) it->second.state = 0; // verrà richiesta se torna visibile
+        LeaveCriticalSection(&IS.lock);
+        if (wake) SetEvent(wake);
+        // Torna alla sua finestra (anche un'altra) come risultato: solo lei tocca la sua cache
+        if (drop) {
+            IconRes d;
+            d.key = std::move(dropped.key);
+            d.size = dropped.size;
+            d.gen = dropped.gen;
+            d.ok = false;
+            d.dropped = true;
+            d.ms = 0;
+            d.live = std::move(dropped.live);
+            iconResultPush(dropped.hwnd, std::move(d));
         }
     }
     return nullptr;

@@ -130,7 +130,7 @@ static LRESULT onCopyData(const COPYDATASTRUCT* cd) {
 
 // Lo stato di una finestra, sul thread che la fa vivere (base.h, ZF_WIN): l'elenco intero dei
 // puntatori thread_local dei moduli, qui e solo qui. Per ora la finestra è una per processo e vive
-// quanto lui: niente da liberare (prima della fase 2, prompt 033). Con le parentesi: i campi senza
+// quanto lui: niente da liberare (fino al prompt 038, che la fa vivere su un thread). Con le parentesi: i campi senza
 // inizializzatore (le misure del layout in App) partono da zero come quando erano statici, anche
 // se arrivano messaggi (WM_NCHITTEST) prima del primo layout
 static void winStateNew() {
@@ -155,6 +155,11 @@ static void winStateNew() {
     t_watchPath = new std::wstring();
     t_pvWatchPath = new std::wstring();
     t_paneAfter = new std::vector<std::function<void()>>();
+    t_live = new std::shared_ptr<WinLive>(std::make_shared<WinLive>());
+    t_pf = new Profiles();
+    t_th = new Thumbs();
+    t_icons = new IconSys();
+    t_dsw = new DsPending();
 }
 
 int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {

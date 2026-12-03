@@ -434,7 +434,7 @@ static LRESULT CALLBACK wndProcImpl(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         onListing((Listing*)lp);
         return 0;
     case WM_APP_GPU:
-        onGpuReady();
+        onGpuReady((GpuJob*)lp); // lParam: il device ricreato dopo una GPU persa (gpuRecoverStart), o niente
         return 0;
     case WM_APP_CRUMB:
         onCrumbResult((CrumbRes*)lp);
@@ -537,6 +537,9 @@ static LRESULT CALLBACK wndProcImpl(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         return 0;
     case WM_POWERBROADCAST: // ritorno dalla sospensione: la mezzanotte può essere passata mentre il PC dormiva
         if (wp == PBT_APMRESUMEAUTOMATIC) onDayChange(false);
+        break;
+    case WM_ACTIVATE: // tra finestre dello stesso processo non arriva WM_ACTIVATEAPP
+        if (LOWORD(wp) != WA_INACTIVE) bgQueuesActivated();
         break;
     case WM_ACTIVATEAPP: // tornando su [z]f lo spazio libero può essere cambiato (al massimo ogni 5 s)
         if (wp && nowMs() - A.sideLoadedAt > ui::SIDE_RELOAD) sideLoad();
@@ -1088,10 +1091,10 @@ static LRESULT CALLBACK wndProcImpl(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     case WM_ENDSESSION:
         // Windows si spegne o l'utente esce: dopo questo messaggio il processo può finire senza
         // WM_DESTROY. Le schede e i salvataggi in coda si scrivono adesso: nessuno sta aspettando
-        if (wp) { InterlockedExchange(&g_profClosing, 1); tabsSaveOnExit(); saveFlush(); logFlush(); }
+        if (wp) { InterlockedExchange(&WIN_LIVE->profClosing, 1); tabsSaveOnExit(); saveFlush(); logFlush(); }
         return 0;
     case WM_DESTROY:
-        InterlockedExchange(&g_profClosing, 1); // profili.txt: niente più messaggi a questa finestra
+        InterlockedExchange(&WIN_LIVE->profClosing, 1); // profili.txt: niente più messaggi a questa finestra
         tabsSaveOnExit(); // schede.txt, riavvio-<pid>.txt: li scrive saveFlush (la principale qui sotto, le altre a fine processo)
         // I dati messi negli appunti vivono in questo processo: prima di uscire vanno consegnati
         // a Windows, altrimenti un "Incolla" successivo riceve solo l'elenco dei file e perde

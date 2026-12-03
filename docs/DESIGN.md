@@ -1379,7 +1379,7 @@ Un elemento previsto si descrive qui prima di costruirlo, poi passa nella sezion
 Oggi ogni finestra è un processo (circa 75 MB di memoria privata); in un processo solo una
 finestra in più costa circa 13 MB con il suo device, meno con il device comune (`idee.md`,
 "Tutte le finestre in un solo processo", misura del prompt 029). Le strade non prese sono in
-`idee.md`. Le fasi sono i prompt 032–037.
+`idee.md`. Le fasi sono i prompt 032–038.
 
 - **Modello — Deciso (Zyruel, 3/12), con una condizione:** un thread per finestra. `A`, `G` e gli
   `static` che riguardano una finestra diventano `thread_local`; restano del processo le cache
@@ -1401,6 +1401,18 @@ finestra in più costa circa 13 MB con il suo device, meno con il device comune 
     controlla il puntatore (`ZF_WIN`); `G`, `CH` e i valori semplici sono `thread_local` diretti,
     senza controllo. I thread di lavoro ricevono la finestra nella richiesta (`r->hwnd`);
     dimensioni delle cartelle e collegamenti la hanno nella loro struttura, copiata dal thread UI.
+  - *Icone e miniature finché ogni finestra ha il suo device — Deciso (Zyruel, 3/12):*
+    - thread, code e lock sono del processo; la mappa chiave → posto nell'atlante (e per le
+      miniature anche le copie dei pixel in RAM) è della finestra, perché l'atlante è del suo
+      device. La stessa icona in due finestre si chiede due volte alla shell, che la tiene in cache;
+    - il device comune (036) le riunisce. Non presa: le copie in RAM delle miniature in comune con
+      un lock (più codice ora, che il 036 rifarebbe). Motivo (proposto da Claude, da confermare): la
+      cosa più semplice che il 036 toglie.
+  - *Dimensioni delle cartelle con più finestre — Deciso (Zyruel, 3/12):* la cache è comune; la
+    coda di sfondo (la colonna Dimensione) segue la finestra attiva, e una finestra in secondo piano
+    finisce il conto quando si torna da lei. Non presa: una coda per finestra servita a turno (più
+    codice, più disco occupato insieme). Motivo (proposto da Claude, da confermare): si conta quello
+    che si sta guardando.
 - **Un crash — Deciso (Zyruel, 3/12):** chiude tutte le finestre; al riavvio si riaprono tutte,
   ognuna con le sue schede, anche senza l'opzione delle schede salvate. Le schede si salvano
   mentre si lavora (con `saveDataAsync`), non solo alla chiusura. Motivo (proposto da Claude, da

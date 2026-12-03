@@ -42,7 +42,7 @@
 #include <string_view>   // estensioni contate senza copiarle (filtro per colonna, columns.cpp)
 #include <unordered_map>
 #include <unordered_set>
-#include <memory>        // shared_ptr: archivi zip letti, condivisi tra i thread (zip.cpp)
+#include <memory>        // shared_ptr: archivi zip letti (zip.cpp) e WinLive, condivisi tra i thread
 #include <functional>    // lavori della lista principale rimandati alla fine di un PaneScope (app.h)
 #include <algorithm>
 #include <iterator>
@@ -184,6 +184,26 @@ template <class T> static inline T& winState(T* p, const char* what) {
 #else
 #define ZF_WIN(p, name) (*(p))
 #endif
+
+// La parte dello stato di una finestra che leggono i thread di lavoro: le generazioni più recenti
+// con cui una richiesta in corso capisce di essere superata, e i "lavoro in corso" che il thread
+// azzera alla fine. Una richiesta ne tiene una copia del shared_ptr (WIN_LIVE): una finestra chiusa
+// lascia vivere la struttura finché l'ultimo thread che la legge non ha finito, invece di fargli
+// leggere memoria liberata. Il resto dello stato della finestra i thread non lo vedono mai.
+// Le generazioni confrontate con un "ultimo" del processo (menu della shell, estrazioni da uno zip,
+// appunti) non stanno qui: una tastiera e un mouse soli, l'ultima richiesta di qualsiasi finestra
+// supera le altre (shell.cpp, zipout.cpp, text.cpp)
+struct WinLive {
+    volatile LONG64 pvLatest = 0;        // anteprima (preview.cpp, pvSuperseded)
+    volatile LONG64 thLatest[2] = {};    // miniature, una per lista (thumbs.cpp, TC_N)
+    volatile LONG64 checkSince = 0, checkGen = 0; // osservatore della lista (watch.cpp, watchCheck)
+    volatile LONG slowBusy = 0;          // giro lento della barra laterale (sidebar.cpp)
+    volatile LONG profClosing = 0;       // finestra che chiude: niente più messaggi dei profili (profiles.cpp)
+    // WM_APP_ICON, WM_APP_THUMB, WM_APP_DIRSIZE, WM_APP_LINKS già in coda: un messaggio per lotto
+    volatile LONG iconPosted = 0, thPosted = 0, dsPosted = 0, lkPosted = 0;
+};
+static thread_local std::shared_ptr<WinLive>* t_live = nullptr;
+#define WIN_LIVE ZF_WIN(t_live, "WIN_LIVE") // il shared_ptr della finestra, da copiare nella richiesta
 
 static inline uint32_t rgba(int r, int g, int b, int a = 255) {
     return (uint32_t)r | ((uint32_t)g << 8) | ((uint32_t)b << 16) | ((uint32_t)a << 24);

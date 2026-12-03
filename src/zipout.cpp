@@ -8,7 +8,9 @@
 // prima, non parte niente (e l'estrazione si ferma). Di solito sono pochi millisecondi.
 
 static thread_local int g_zipRunning = 0;          // estrazioni in corso: dopo LOADING_AFTER l'avviso "Estrazione…"
-static uint64_t g_zipGen = 0; // del processo come g_zipLatest (zip.cpp), con cui si confronta
+// Del processo come g_zipLatest (zip.cpp), con cui si confronta: una copia superata da una copia in
+// un'altra finestra non scrive più gli appunti, e il trascinamento è uno solo alla volta
+static volatile LONG64 g_zipGen = 0;
 static const wchar_t kZipBusy[] = L"Estrazione dall'archivio\x2026";
 
 // Estrae le voci indicate della cartella aperta (dentro uno zip). Ritorna la generazione (0: non partita)
@@ -17,7 +19,7 @@ static uint64_t zipJobStart(int kind, std::vector<uint32_t> items) {
     ZipJob* j = new ZipJob;
     j->hwnd = A.hwnd;
     j->kind = kind;
-    j->gen = ++g_zipGen;
+    j->gen = (uint64_t)InterlockedIncrement64(&g_zipGen);
     j->archive = A.cur->path.substr(0, A.cur->zipLen);
     for (uint32_t ei : items) j->items.push_back(joinPath(A.cur->path, A.cur->name(A.cur->e[ei])));
     j->firstAttr = A.cur->e[items[0]].attr;

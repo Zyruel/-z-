@@ -143,21 +143,24 @@ static std::wstring keyName(UINT vk, int mods) {
 }
 
 // La prima volta: i testi dei tasti con vk, ricavati dal tasto. I testi restano in memoria per
-// tutta la vita del processo (i menu e i tooltip tengono i puntatori).
+// tutta la vita del processo (i menu e i tooltip tengono i puntatori). La tabella è del processo: la
+// prima finestra che la chiede la completa, con l'inizializzazione di uno statico locale, che C++
+// fa una volta sola anche se due thread arrivano insieme (le altre aspettano)
 static void shortcutsReady() {
-    static bool done = false;
-    static std::vector<std::wstring>* names = new std::vector<std::wstring>;
-    if (done) return;
-    done = true;
-    size_t n = 0;
-    for (const ShortcutGroup& g : kShortcuts)
-        for (int i = 0; i < g.n; i++)
-            for (const ShortcutKey& k : g.items[i].keys) n += k.vk && !k.text;
-    names->reserve(n); // niente riallocazioni: i puntatori restano validi
-    for (const ShortcutGroup& g : kShortcuts)
-        for (int i = 0; i < g.n; i++)
-            for (ShortcutKey& k : g.items[i].keys)
-                if (k.vk && !k.text) { names->push_back(keyName(k.vk, k.mods)); k.text = names->back().c_str(); }
+    static const bool done = [] {
+        std::vector<std::wstring>* names = new std::vector<std::wstring>;
+        size_t n = 0;
+        for (const ShortcutGroup& g : kShortcuts)
+            for (int i = 0; i < g.n; i++)
+                for (const ShortcutKey& k : g.items[i].keys) n += k.vk && !k.text;
+        names->reserve(n); // niente riallocazioni: i puntatori restano validi
+        for (const ShortcutGroup& g : kShortcuts)
+            for (int i = 0; i < g.n; i++)
+                for (ShortcutKey& k : g.items[i].keys)
+                    if (k.vk && !k.text) { names->push_back(keyName(k.vk, k.mods)); k.text = names->back().c_str(); }
+        return true;
+    }();
+    (void)done;
 }
 
 // Il comando del tasto vk con esattamente questi modificatori (KC, KS, KA); 0 se nessuno

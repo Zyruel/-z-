@@ -560,7 +560,7 @@ static void tipOnTimer() {
 // Dimensioni delle cartelle aggiornate (dirsize.cpp): tooltip e colonna
 static thread_local bool g_sizeRefilter = false; // timer 18 armato: la vista si rifiltra coi totali arrivati
 static void onDirSize() {
-    InterlockedExchange(&DS.posted, 0);
+    InterlockedExchange(&WIN_LIVE->dsPosted, 0);
     dirSizeRefill(); // il thread del conto può aspettare il pezzo successivo della coda
     if (T.visible && T.kind == TIP_ROW && !tipBuild()) tipHide(); // voce sparita (ricarica): niente riquadro vuoto
     // Filtro o gruppi per Dimensione: una cartella appena contata può entrare o uscire dalla vista, o

@@ -44,8 +44,9 @@ struct PvReq {
     int icon;            // da dove viene l'icona grande (iconSource)
     int boxW, boxH;      // spazio per un'immagine (pixel)
     int iconPx;          // lato dell'icona grande
-    bool (*superseded)(uint64_t gen) = nullptr; // chi ha chiesto non la vuole più (nullptr: l'anteprima)
+    bool (*superseded)(WinLive& live, uint64_t gen) = nullptr; // chi ha chiesto non la vuole più (nullptr: l'anteprima)
     bool format = false; // anteprima formattata (A.prevFormat): JSON e XML con le classi della sintassi e i nodi, Markdown letto
+    std::shared_ptr<WinLive> live; // la finestra che l'ha chiesta, con le sue generazioni (nullptr: mai superata)
 };
 
 // Un oggetto o un array del JSON, o un elemento dell'XML, che va a capo: si chiude e si riapre col
@@ -126,11 +127,14 @@ struct PvRes {
     ~PvRes() { delete dir; }
 };
 
-// Generazione più recente: un thread superato lo vede e smette prima
-static volatile LONG64 g_pvLatest = 0;
-static bool pvSuperseded(uint64_t gen) { return (uint64_t)InterlockedCompareExchange64(&g_pvLatest, 0, 0) != gen; }
+// Generazione più recente dell'anteprima della finestra (WinLive::pvLatest): un thread superato lo
+// vede e smette prima
+static bool pvSuperseded(WinLive& l, uint64_t gen) { return (uint64_t)InterlockedCompareExchange64(&l.pvLatest, 0, 0) != gen; }
 // La richiesta r è superata: anteprima o miniature della griglia (thumbs.cpp), ognuna col suo contatore
-static bool pvCancelled(const PvReq& r) { return r.superseded ? r.superseded(r.gen) : pvSuperseded(r.gen); }
+static bool pvCancelled(const PvReq& r) {
+    if (!r.live) return false;
+    return r.superseded ? r.superseded(*r.live, r.gen) : pvSuperseded(*r.live, r.gen);
+}
 static bool pvCancelThunk(void* r) { return pvCancelled(*(const PvReq*)r); } // per l'estrazione da uno zip
 static const uint64_t kPvZipMax = (uint64_t)128 << 20; // immagine dentro uno zip: oltre, niente estrazione in memoria
 // Decodifiche intere oltre kPvBigPx: una alla volta, anche con più thread di miniature (memoria)
@@ -269,7 +273,7 @@ static void pvBigIcon(const PvReq& r, PvRes& o) {
     // Come i thread delle icone (iconThread): finché il thread IQ_EXT non ha fatto la prima
     // SHGetFileInfo, una chiamata insieme alla sua fallisce (all'avvio con l'anteprima aperta
     // restava senza icona; prove\icona-grande-prova.cpp: 40 processi su 40 senza l'attesa, 0 con).
-    WaitForSingleObject(I.shellReady, INFINITE);
+    WaitForSingleObject(IS.shellReady, INFINITE);
     const wchar_t* ext = fileExt(r.path);
     bool dir = r.icon == ICON_DIR, real = r.icon == ICON_REAL;
     std::wstring fake = dir ? std::wstring(L"cartella") : std::wstring(L"file") + (ext ? ext : L"");
@@ -2028,10 +2032,10 @@ static void pvTopClamp();
 // Nuova richiesta per PV.item. refresh: stessa voce in un'altra misura, il contenuto resta visibile
 static void pvRequest(bool refresh) {
     PV.gen++;
-    InterlockedExchange64(&g_pvLatest, (LONG64)PV.gen);
+    InterlockedExchange64(&WIN_LIVE->pvLatest, (LONG64)PV.gen);
     int bw, bh;
     pvBox(bw, bh);
-    PvReq* r = new PvReq{ A.hwnd, PV.gen, PV.item.path, PV.item.attr, PV.item.drive, PV.item.icon, bw, bh, (int)px(ui::PREVIEW_ICON), nullptr, A.prevFormat };
+    PvReq* r = new PvReq{ A.hwnd, PV.gen, PV.item.path, PV.item.attr, PV.item.drive, PV.item.icon, bw, bh, (int)px(ui::PREVIEW_ICON), nullptr, A.prevFormat, WIN_LIVE };
     if (!refresh) PV.refreshAgain = false; // un'altra voce: la rilettura di quella di prima non serve più
     delete PV.pending;
     PV.pending = r;
@@ -2177,7 +2181,7 @@ static void pvClear() {
     PV.item = PvItem();
     PV.shown = PvItem();
     PV.gen++;
-    InterlockedExchange64(&g_pvLatest, (LONG64)PV.gen);
+    InterlockedExchange64(&WIN_LIVE->pvLatest, (LONG64)PV.gen);
     delete PV.pending;
     PV.pending = nullptr;
     PV.refreshAgain = false;

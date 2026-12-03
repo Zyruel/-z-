@@ -6,7 +6,9 @@
 // COM/OLE si inizializza solo al primo uso: l'avvio non ne paga il costo.
 
 static thread_local int g_shellCalls = 0;          // cicli modali sul thread UI (trascinamento, menu di Windows): il registro dei rallentamenti li ignora
-static bool g_clipboardOwner = false;  // abbiamo messo file negli appunti (copia/taglia)
+// Questa finestra ha messo file negli appunti (copia/taglia): gli appunti OLE sono del thread che li
+// ha messi, e alla chiusura li consegna a Windows (WM_DESTROY)
+static thread_local bool g_clipboardOwner = false;
 
 static bool oleReady() {
     static thread_local int st = 0;
@@ -234,8 +236,10 @@ struct SmThread { DWORD tid = 0; bool busy = false; };
 
 static thread_local std::vector<SmThread>* t_sm = nullptr;               // thread UI
 #define g_sm ZF_WIN(t_sm, "g_sm") // della finestra (base.h; winStateNew)
-static uint64_t g_smGen = 0; // thread UI; del processo come g_smLatest, con cui si confronta
-static volatile LONG64 g_smLatest = 0;           // ultima richiesta valida: le altre non si mostrano
+// L'ultima richiesta valida, di qualsiasi finestra: le altre non si mostrano. Del processo perché il
+// mouse è uno: un clic destro in un'altra finestra mentre il menu si costruisce vuol dire che
+// l'utente è passato ad altro (WinLive, base.h). Le generazioni vengono da un contatore del processo
+static volatile LONG64 g_smGen = 0, g_smLatest = 0;
 
 static bool shellMenuBusy() {
     for (const SmThread& t : g_sm) if (t.busy) return true;
@@ -489,7 +493,7 @@ static void showContextMenu(POINT screenPt, bool background) {
     }
     SmReq* r = new SmReq;
     r->main = A.hwnd;
-    r->gen = ++g_smGen;
+    r->gen = (uint64_t)InterlockedIncrement64(&g_smGen);
     r->folder = A.cur->path;
     for (uint32_t ei : items) r->names.emplace_back(A.cur->name(A.cur->e[ei]), A.cur->e[ei].nameLen);
     if (A.sel >= 0 && A.sel < (int)A.view.size()) r->cursorName = A.cur->name(A.cur->e[A.view[A.sel]]);

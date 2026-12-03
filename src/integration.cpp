@@ -187,8 +187,9 @@ static bool setDefault(bool on) {
     return ok;
 }
 
-// Scrittura del registro e SHChangeNotify (che avvisa Explorer e può aspettarlo) su un thread
-static bool g_defaultBusy = false;
+// Scrittura del registro e SHChangeNotify (che avvisa Explorer e può aspettarlo) su un thread. Una
+// alla volta nel processo, da qualsiasi finestra: il registro è uno
+static volatile LONG g_defaultBusy = 0;
 
 struct DefaultJob { HWND hwnd; bool on; }; // la finestra che aspetta l'esito: il thread non legge A
 
@@ -200,24 +201,23 @@ static DWORD WINAPI defaultThread(void* p) {
     bool ok = setDefault(j.on);
     if (SUCCEEDED(co)) CoUninitialize();
     hitchLog("al posto di Explorer", j.on, nowMs() - t0); // raro: il tempo si registra sempre
+    InterlockedExchange(&g_defaultBusy, 0); // qui e non all'esito: la finestra può chiudersi prima
     PostMessageW(j.hwnd, WM_APP_DEFAULT, j.on, ok);
     return 0;
 }
 
 static void toggleDefault() {
     if (kDefaultLocked) { notice(L"Nella build di prova l'interruttore non cambia il registro: lo cambia z-f.exe", true); return; }
-    if (g_defaultBusy) return;
+    if (InterlockedCompareExchange(&g_defaultBusy, 1, 0)) return;
     bool on = defaultState() != 1; // lettura del registro: microsecondi
     DefaultJob* j = new DefaultJob{ A.hwnd, on };
     HANDLE h = CreateThread(nullptr, 0, defaultThread, j, 0, nullptr);
-    if (!h) { delete j; notice(L"Impossibile modificare il registro", false); return; }
+    if (!h) { delete j; InterlockedExchange(&g_defaultBusy, 0); notice(L"Impossibile modificare il registro", false); return; }
     CloseHandle(h);
-    g_defaultBusy = true;
 }
 
 // Esito di toggleDefault (WM_APP_DEFAULT)
 static void onDefaultDone(bool on, bool ok) {
-    g_defaultBusy = false;
     if (!ok) notice(L"Impossibile modificare il registro", false);
     else notice(on ? L"[z]f apre cartelle, unità e zip al posto di Explorer (anche Win+E)" : L"Ripristinato Explorer", true);
 }

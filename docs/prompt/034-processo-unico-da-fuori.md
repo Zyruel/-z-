@@ -1,5 +1,5 @@
 # 034 · Processo unico, fase 3: cartelle da fuori, aggiornamento e riavvio in un processo
-Stato: pronto · Dopo: 033 · In parallelo con: —
+Stato: pronto · Dopo: 038 · In parallelo con: —
 
 ## Obiettivo
 Una cartella aperta da fuori (doppio clic, altri programmi, `finestre_separate`) arriva al

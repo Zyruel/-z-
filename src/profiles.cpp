@@ -6,9 +6,9 @@
 // come in schede.txt ("attiva=<n>", "scheda=<cartella>|<voce selezionata>", tabsSerialize). Una
 // riga sconosciuta si salta; un blocco senza nome, senza schede o con un nome già visto non è un
 // profilo. Il file si legge all'avvio sul thread veloce della barra laterale (così la tendina si
-// apre in un frame) e di nuovo su un thread a ogni apertura della tendina: un'altra finestra, che è
+// apre in un frame) e di nuovo su un thread a ogni apertura della tendina: un'altra finestra, oggi
 // un altro processo, può averlo cambiato. Si scrive intero, con saveDataAsync, ma dal file riletto
-// sul thread di scrittura appena prima, con le sole modifiche di questa finestra (profilesMake):
+// sul thread di scrittura appena prima, con le sole modifiche di questo processo (profilesMake):
 // riscrivere l'elenco in memoria cancellerebbe un profilo salvato intanto da un'altra finestra.
 //
 // Aprire un profilo (opzione profili_apertura): al posto delle schede della finestra, che entrano
@@ -16,21 +16,27 @@
 // (--profilo=<nome>, letto dal thread veloce del processo nuovo come le schede da riaprire).
 
 struct Profile { std::wstring name; std::vector<std::wstring> lines; }; // lines: anteprima e schede
+// L'elenco come lo conosce una finestra: è della finestra (base.h, winStateNew), come quando ogni
+// finestra era un processo; le finestre si parlano attraverso il file, come allora
 struct Profiles {
     std::vector<Profile> v;
     bool loaded = false; // prima del file si salverebbe un elenco parziale
-    uint32_t gen = 0;    // scritture: una rilettura partita prima di una scrittura si scarta
+    uint32_t gen = 0;    // l'ultima scrittura di questa finestra (g_profOpGen): una rilettura partita prima si scarta
     uint32_t reads = 0;  // riletture della tendina: vale l'ultima, anche se arriva prima di una vecchia
     // Profili da aprire in una finestra nuova appena profili.txt li contiene: la finestra nuova legge
     // il suo dal file, e prima troverebbe la versione di prima, o niente (profileOpen). Più d'uno se
     // se ne aprono due appena salvati mentre il file è lento
     std::vector<std::wstring> openNew;
-} PF;
+};
+static thread_local Profiles* t_pf = nullptr;
+#define PF ZF_WIN(t_pf, "PF")
 
-// Una modifica di questa finestra in attesa di scrittura (profilesMake): salva (con le righe) o
-// elimina. Resta qui finché il file non la contiene (profilesDone)
-struct ProfOp { bool del; std::wstring name; std::vector<std::wstring> lines; uint32_t gen; HWND hwnd; };
+// Una modifica di una finestra in attesa di scrittura (profilesMake): salva (con le righe) o
+// elimina. Resta qui finché il file non la contiene (profilesDone). gen viene da un contatore del
+// processo, così le modifiche di più finestre stanno in ordine nella stessa coda
+struct ProfOp { bool del; std::wstring name; std::vector<std::wstring> lines; uint32_t gen; HWND hwnd; std::shared_ptr<WinLive> live; };
 static std::vector<ProfOp> g_profOps; // con g_saveLock
+static volatile LONG g_profOpGen = 0;
 
 // L'anteprima che un profilo porta con sé: le stesse chiavi di impostazioni.txt (settingsText)
 static const wchar_t* const kProfPrevKeys[] = { L"anteprima", L"anteprima_posizione", L"anteprima_larghezza", L"anteprima_altezza" };
@@ -58,7 +64,7 @@ static bool profSame(const std::wstring& a, const std::wstring& b) {
     return CompareStringOrdinal(a.c_str(), (int)a.size(), b.c_str(), (int)b.size(), TRUE) == CSTR_EQUAL;
 }
 
-// Il profilo name ha un salvataggio di questa finestra non ancora scritto in profili.txt
+// Il profilo name ha un salvataggio di questo processo (g_profOps) non ancora scritto in profili.txt
 static bool profPendingSave(const std::wstring& name) {
     bool pending = false;
     EnterCriticalSection(&g_saveLock);
@@ -139,11 +145,11 @@ static bool profilesQueued() {
 
 // WM_APP_PROFILES: una rilettura della tendina (read, PF.reads alla partenza), l'elenco appena
 // scritto da profilesDone (read 0), o retry: la scrittura non è riuscita, si riprova a tempo
-struct ProfRead { HWND hwnd; uint32_t gen; uint32_t read = 0; bool skip = false, retry = false; std::vector<std::wstring> lines; };
+struct ProfRead { HWND hwnd; uint32_t gen; uint32_t read = 0; bool skip = false, retry = false; std::vector<std::wstring> lines; std::shared_ptr<WinLive> live; };
 
 static DWORD WINAPI profilesReadThread(void* p) {
     ProfRead* r = (ProfRead*)p;
-    // Con la scrittura bloccata: un salvataggio di questa finestra ancora in coda (o non riuscito,
+    // Con la scrittura bloccata: un salvataggio di questo processo ancora in coda (o non riuscito,
     // con le sue modifiche in g_profOps) è più nuovo del file, e la memoria resta com'è. Così anche
     // se il file non si legge
     EnterCriticalSection(&g_writeLock);
@@ -219,20 +225,25 @@ static std::string profilesText(const std::vector<Profile>& v) {
 }
 
 // --- scrittura (sul thread di scrittura, saveThread, con g_writeLock) --------------------------
-// Il file com'è adesso, con sopra le modifiche di questa finestra in attesa, così un profilo salvato
+// Il file com'è adesso, con sopra le modifiche di questo processo in attesa, così un profilo salvato
 // intanto da un'altra finestra resta. Tra la rilettura (profilesMake) e la rinomina (profilesDone)
-// un mutex con nome tiene fuori le altre finestre, che sono altri processi. Le modifiche si tolgono
+// un mutex con nome tiene fuori gli altri processi; le modifiche delle finestre dello stesso processo
+// stanno insieme in g_profOps e si scrivono con g_writeLock. Le modifiche si tolgono
 // da g_profOps solo a file scritto: se la scrittura non riesce (o il file non si rilegge) restano
 // per la prossima, al più tardi all'uscita (saveFlush), e intanto nessuna rilettura le cancella
-// dalla memoria (profilesReadThread). L'elenco scritto torna alla finestra, che così vede anche i
-// profili delle altre senza riaprire la tendina
+// dalla memoria (profilesReadThread). L'elenco scritto torna alla finestra dell'ultima modifica, che
+// così vede anche i profili delle altre senza riaprire la tendina (con più finestre nel processo,
+// a tutte quelle del lotto: prompt 038)
 static HANDLE g_profMutex = nullptr;    // tenuto da profilesMake a profilesDone
 // Scritture non riuscite di fila: oltre PROFILE_RETRY_MAX si smette e si avvisa. Scritto dal thread
 // di scrittura, letto anche dal thread UI (profileOpen): solo con Interlocked*
 static volatile LONG g_profRetries = 0;
-// La finestra si chiude (WM_DESTROY, WM_ENDSESSION, prima di saveFlush): niente più messaggi alla
-// finestra, che li riceverebbe distrutta. Scritto dal thread UI, letto dai thread di scrittura
-static volatile LONG g_profClosing = 0;
+// La finestra che chiude (WM_DESTROY, WM_ENDSESSION, prima di saveFlush) non riceve più messaggi,
+// che le arriverebbero distrutta: WinLive::profClosing della sua, nella modifica (ProfOp::live).
+// Scritto dal thread UI, letto dai thread di scrittura
+static bool profClosing(const std::shared_ptr<WinLive>& live) {
+    return !live || InterlockedCompareExchange(&live->profClosing, 0, 0);
+}
 static ProfRead* g_profWritten = nullptr; // l'elenco del testo preparato, per la finestra a file scritto
 static uint32_t g_profWrittenGen = 0;   // le modifiche comprese nel testo: gen fino a questa
 static void profilesRequeue();
@@ -277,6 +288,7 @@ static std::string profilesMake(bool& write) {
     }
     g_profWrittenGen = ops.back().gen;
     g_profWritten = new ProfRead{ ops.back().hwnd, ops.back().gen };
+    g_profWritten->live = ops.back().live;
     for (const Profile& p : v) {
         g_profWritten->lines.push_back(L"profilo=" + p.name);
         g_profWritten->lines.insert(g_profWritten->lines.end(), p.lines.begin(), p.lines.end());
@@ -292,7 +304,7 @@ static void profilesDone(bool ok) {
         g_profOps.erase(std::remove_if(g_profOps.begin(), g_profOps.end(),
                                        [](const ProfOp& op) { return op.gen <= g_profWrittenGen; }), g_profOps.end());
         LeaveCriticalSection(&g_saveLock);
-        if (InterlockedCompareExchange(&g_profClosing, 0, 0) ||
+        if (profClosing(g_profWritten->live) ||
             !PostMessageW(g_profWritten->hwnd, WM_APP_PROFILES, 0, (LPARAM)g_profWritten)) delete g_profWritten;
     } else {
         delete g_profWritten;
@@ -312,11 +324,12 @@ static const MergeWrite kProfWrite = { profilesMake, profilesDone };
 // la chiusura: un tentativo già partito che fallisce lì lo lascia al saveFlush che segue
 static void profilesRequeue() {
     HWND hwnd = nullptr;
+    std::shared_ptr<WinLive> live;
     EnterCriticalSection(&g_saveLock);
     if (!profilesQueued()) g_pendingWrites.push_back(PendingWrite{ L"profili.txt", std::string(), &kProfWrite });
-    if (!g_profOps.empty()) hwnd = g_profOps.back().hwnd;
+    if (!g_profOps.empty()) { hwnd = g_profOps.back().hwnd; live = g_profOps.back().live; }
     LeaveCriticalSection(&g_saveLock);
-    if (!hwnd || InterlockedCompareExchange(&g_profClosing, 0, 0)) return;
+    if (!hwnd || profClosing(live)) return;
     LONG n = InterlockedIncrement(&g_profRetries);
     if (n > ui::PROFILE_RETRY_MAX + 1) return; // già detto: niente timer, niente altri avvisi
     ProfRead* r = new ProfRead{ hwnd, 0 };
@@ -336,8 +349,9 @@ static void profilesRetry() {
 // Una modifica da scrivere. L'elenco in memoria è già quello nuovo (tendina, pulsante); il file lo
 // prepara profilesMake
 static void profilesWrite(ProfOp op) {
-    op.gen = ++PF.gen;
+    op.gen = PF.gen = (uint32_t)InterlockedIncrement(&g_profOpGen);
     op.hwnd = A.hwnd;
+    op.live = WIN_LIVE;
     EnterCriticalSection(&g_saveLock);
     g_profOps.push_back(std::move(op));
     LeaveCriticalSection(&g_saveLock);

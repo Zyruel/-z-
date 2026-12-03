@@ -79,10 +79,12 @@ struct ThumbReq {
     bool inZip = false;          // la voce è dentro uno zip: l'icona si sceglie come la chiave (thIconKeyFor)
     uint64_t gen = 0, sizeGen = 0;
     HWND hwnd = nullptr;         // la finestra che l'aspetta (thPush): il thread non legge A
+    std::shared_ptr<WinLive> live; // la sua parte per i thread: generazioni (thSuperseded), messaggio in coda
 };
 
 struct ThumbRes {
     std::wstring key, dir, name;
+    std::shared_ptr<WinLive> live; // la finestra che l'ha chiesta: solo lei la prende (thApply)
     uint32_t attr = 0;
     int client = 0;
     bool icon = false, local = true;
@@ -97,16 +99,19 @@ struct ThumbWarm { std::wstring dir, name; int box; };
 struct ThumbPool { std::deque<ThumbReq> q; HANDLE sem = nullptr; int threads = 0; };
 
 // Due liste possono essere in Icone insieme: quella principale e l'anteprima di una cartella
-// (preview.cpp). Ognuna ha la sua cartella, il suo lato e il suo contatore di generazione; mappa,
-// code, thread e atlante sono in comune (la stessa miniatura in tutte e due si fa una volta sola).
+// (preview.cpp). Ognuna ha la sua cartella, il suo lato e il suo contatore di generazione; mappa e
+// atlante sono in comune tra le due (la stessa miniatura in tutte e due si fa una volta sola).
+// Più finestre (DESIGN §10): code, thread e risultati sono del processo (THS), mappa, posti
+// nell'atlante e copie in RAM di ogni finestra (TH), perché l'atlante è del suo device.
 enum { TC_LIST, TC_PREVIEW, TC_N };
+static_assert(TC_N == sizeof(WinLive::thLatest) / sizeof(WinLive::thLatest[0]), "WinLive::thLatest: una per lista");
 
-// Generazione più recente di ogni lista (cartella): un thread superato lo vede e smette prima. Le
-// generazioni vengono da un solo contatore, quindi una richiesta vale se è quella di una delle due.
-static volatile LONG64 g_thLatest[TC_N] = {};
-static bool thSuperseded(uint64_t gen) {
+// Generazione più recente di ogni lista della finestra (WinLive::thLatest): un thread superato lo
+// vede e smette prima. Le generazioni vengono da un solo contatore della finestra, quindi una
+// richiesta vale se è quella di una delle due.
+static bool thSuperseded(WinLive& l, uint64_t gen) {
     for (int c = 0; c < TC_N; c++)
-        if ((uint64_t)InterlockedCompareExchange64(&g_thLatest[c], 0, 0) == gen) return false;
+        if ((uint64_t)InterlockedCompareExchange64(&l.thLatest[c], 0, 0) == gen) return false;
     return true;
 }
 
@@ -123,14 +128,20 @@ struct ThClient {
     bool fsDone = true;
 };
 
-static struct Thumbs {
-    std::unordered_map<std::wstring, ThumbEntry> map;   // miniature, per percorso e lato (thKey; solo thread UI)
-    std::unordered_map<std::wstring, ThumbEntry> icons; // icone grandi, per tipo e lato (solo thread UI)
+// Del processo: i thread e le loro code, per tutte le finestre
+static struct ThumbShared {
     CRITICAL_SECTION lock;
-    bool started = false;
+    volatile LONG started = 0;       // thread partiti (thStart, una volta sola)
+    int threads = 0;                 // quanti (F12)
     ThumbPool pool[POOL_N];          // protetto da lock
-    std::vector<ThumbRes> results;   // protetto da lock
+    std::vector<ThumbRes> results;   // protetto da lock; ognuno con la sua finestra (ThumbRes::live)
     std::deque<ThumbWarm> warm;      // protetto da lock
+} THS;
+
+// Della finestra (base.h, winStateNew): solo il suo thread UI
+struct Thumbs {
+    std::unordered_map<std::wstring, ThumbEntry> map;   // miniature, per percorso e lato (thKey)
+    std::unordered_map<std::wstring, ThumbEntry> icons; // icone grandi, per tipo e lato
     uint64_t gen = 1, sizeGen = 1;
     ThClient c[TC_N];
     int slotPx = 0;                  // lato dei posti dell'atlante: il più grande tra le liste in Icone
@@ -140,7 +151,9 @@ static struct Thumbs {
     std::vector<int> freeSlots;
     size_t ram = 0;
     double frameUpMs = 0;
-} TH;
+};
+static thread_local Thumbs* t_th = nullptr;
+#define TH ZF_WIN(t_th, "TH")
 
 // Chiave di una miniatura o di un'icona grande: lo stesso file ha un'immagine per ogni lato ("|" non
 // può stare in un percorso)
@@ -243,10 +256,10 @@ static int thFromCache(ThCtx& c, const ThumbReq& r, ThumbRes& o) {
 }
 
 static int thFromWic(const ThumbReq& r, ThumbRes& o) {
-    PvReq pr{ nullptr, r.gen, joinPath(r.dir, r.name.c_str()), r.attr, false, ICON_EXT, r.box, r.box, 0, thSuperseded };
+    PvReq pr{ nullptr, r.gen, joinPath(r.dir, r.name.c_str()), r.attr, false, ICON_EXT, r.box, r.box, 0, thSuperseded, false, r.live };
     const wchar_t* ext = fileExt(pr.path);
     PvRes pres;
-    if (!ext || !pvImage(pr, pres, ext)) return thSuperseded(r.gen) ? TR_DROP : TR_FAIL;
+    if (!ext || !pvImage(pr, pres, ext)) return thSuperseded(*r.live, r.gen) ? TR_DROP : TR_FAIL;
     o.px.swap(pres.px);
     o.w = pres.w;
     o.h = pres.h;
@@ -289,7 +302,7 @@ static DWORD WINAPI thThread(void* p) {
     int pool = (int)(INT_PTR)p;
     CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE); // shell e WIC
     ThCtx ctx;
-    HANDLE sem = TH.pool[pool].sem;
+    HANDLE sem = THS.pool[pool].sem;
     // Sotto la priorità normale: con tutti i core di WIC occupati, interfaccia e compositore passano prima
     SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_BELOW_NORMAL);
     // Un thread STA deve smistare i messaggi (come quello delle icone): la shell può creare
@@ -307,11 +320,11 @@ static DWORD WINAPI thThread(void* p) {
             ThumbReq r;
             ThumbWarm wr;
             bool have = false, warm = false;
-            EnterCriticalSection(&TH.lock);
-            std::deque<ThumbReq>& q = TH.pool[pool].q;
+            EnterCriticalSection(&THS.lock);
+            std::deque<ThumbReq>& q = THS.pool[pool].q;
             if (!q.empty()) { r = std::move(q.front()); q.pop_front(); have = true; }
-            else if (pool == POOL_SHELL && !TH.warm.empty()) { wr = std::move(TH.warm.front()); TH.warm.pop_front(); warm = true; }
-            LeaveCriticalSection(&TH.lock);
+            else if (pool == POOL_SHELL && !THS.warm.empty()) { wr = std::move(THS.warm.front()); THS.warm.pop_front(); warm = true; }
+            LeaveCriticalSection(&THS.lock);
             if (warm) { // a riposo: la miniatura entra nella cache di Windows, la volta dopo costa 0,3 ms
                 SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_LOWEST);
                 thFromShell(ctx, wr.dir, wr.name, wr.box, nullptr);
@@ -322,19 +335,20 @@ static DWORD WINAPI thThread(void* p) {
             ThumbRes o;
             o.key = r.key; o.icon = r.icon; o.src = r.src; o.box = r.box; o.gen = r.gen; o.sizeGen = r.sizeGen; o.attr = r.attr;
             o.client = r.client;
-            o.local = r.local; o.dir = r.dir; o.name = r.name;
+            o.local = r.local; o.dir = r.dir; o.name = r.name; o.live = r.live;
             double t0 = nowMs();
             if (r.icon) o.outcome = thIconWork(r, o);
-            else if (thSuperseded(r.gen)) o.outcome = TR_DROP;
+            else if (thSuperseded(*r.live, r.gen)) o.outcome = TR_DROP;
             else if (r.src == SRC_CACHE) o.outcome = thFromCache(ctx, r, o);
             else if (r.src == SRC_WIC) o.outcome = thFromWic(r, o);
             else o.outcome = thFromShell(ctx, r.dir, r.name, r.box, &o);
             o.ms = nowMs() - t0;
-            EnterCriticalSection(&TH.lock);
-            bool wasEmpty = TH.results.empty();
-            TH.results.push_back(std::move(o));
-            LeaveCriticalSection(&TH.lock);
-            if (wasEmpty) PostMessageW(r.hwnd, WM_APP_THUMB, 0, 0); // un messaggio per lotto
+            EnterCriticalSection(&THS.lock);
+            THS.results.push_back(std::move(o));
+            LeaveCriticalSection(&THS.lock);
+            // Un messaggio per lotto e per finestra: lo riarma thApply
+            if (InterlockedExchange(&r.live->thPosted, 1) == 0 && !PostMessageW(r.hwnd, WM_APP_THUMB, 0, 0))
+                InterlockedExchange(&r.live->thPosted, 0);
         }
     }
     return 0;
@@ -342,9 +356,16 @@ static DWORD WINAPI thThread(void* p) {
 
 // Thread alla prima miniatura, mai all'avvio. WIC: metà dei core fisici (da 2 a 8): misurato,
 // la prima schermata di foto da 12 MP passa da 1080 ms con un thread a 294 con 4 e 175 con 8.
+// Una volta per processo, dalla prima finestra che apre una griglia (lo statico locale si inizializza
+// una volta sola anche con due finestre insieme); ogni finestra ne copia il numero per F12
+static void thStartOnce();
 static void thStart() {
-    TH.started = true;
-    InitializeCriticalSection(&TH.lock);
+    static const bool once = (thStartOnce(), true);
+    (void)once;
+    A.th.threads = THS.threads;
+}
+static void thStartOnce() {
+    InitializeCriticalSection(&THS.lock);
     int cores = 0;
     DWORD len = 0;
     GetLogicalProcessorInformation(nullptr, &len);
@@ -353,15 +374,16 @@ static void thStart() {
         for (DWORD i = 0; i < len / sizeof(SYSTEM_LOGICAL_PROCESSOR_INFORMATION); i++)
             if (info[i].Relationship == RelationProcessorCore) cores++;
     int counts[POOL_N] = { 1, std::max(2, std::min(8, cores / 2)), 1, 2 };
-    A.th.threads = 0;
     for (int p = 0; p < POOL_N; p++) {
-        TH.pool[p].sem = CreateSemaphoreW(nullptr, 0, 0x3FFFFFFF, nullptr);
+        THS.pool[p].sem = CreateSemaphoreW(nullptr, 0, 0x3FFFFFFF, nullptr);
         for (int i = 0; i < counts[p]; i++) {
             HANDLE h = CreateThread(nullptr, 0, thThread, (void*)(INT_PTR)p, 0, nullptr);
-            if (h) { CloseHandle(h); TH.pool[p].threads++; A.th.threads++; }
+            if (h) { CloseHandle(h); THS.pool[p].threads++; THS.threads++; }
         }
     }
+    InterlockedExchange(&THS.started, 1);
 }
+static bool thStarted() { return InterlockedCompareExchange(&THS.started, 0, 0) != 0; }
 
 // --- stato sul thread dell'interfaccia ------------------------------------------------------
 // Le funzioni sulle voci ricevono la cartella: la lista principale o l'anteprima (nel suo PaneScope
@@ -528,19 +550,21 @@ static void thumbsDeviceChanged() {
 
 // --- code -----------------------------------------------------------------------------------
 // Il thread UI si riprende le richieste non ancora partite (quelle sui thread arrivano comunque):
-// di una lista (client), o di tutte (-1). Quelle dell'altra lista restano in coda. taken: le voci
-// riprese (icona, chiave), per chi deve sapere quali non sono state richieste di nuovo
+// di una lista (client), o di tutte (-1), di questa finestra. Quelle dell'altra lista e delle altre
+// finestre restano in coda. taken: le voci riprese (icona, chiave), per chi deve sapere quali non
+// sono state richieste di nuovo
 static void thQueuesTakeBack(int client = -1, std::vector<std::pair<bool, std::wstring>>* taken = nullptr) {
-    if (!TH.started) return;
+    if (!thStarted()) return;
     std::deque<ThumbReq> old[POOL_N];
-    EnterCriticalSection(&TH.lock);
+    const WinLive* me = WIN_LIVE.get();
+    EnterCriticalSection(&THS.lock);
     for (int p = 0; p < POOL_N; p++) {
-        if (client < 0) { old[p].swap(TH.pool[p].q); continue; }
         std::deque<ThumbReq> keep;
-        for (ThumbReq& r : TH.pool[p].q) (r.client == client ? old[p] : keep).push_back(std::move(r));
-        TH.pool[p].q.swap(keep);
+        for (ThumbReq& r : THS.pool[p].q)
+            (r.live.get() == me && (client < 0 || r.client == client) ? old[p] : keep).push_back(std::move(r));
+        THS.pool[p].q.swap(keep);
     }
-    LeaveCriticalSection(&TH.lock);
+    LeaveCriticalSection(&THS.lock);
     for (int p = 0; p < POOL_N; p++)
         for (const ThumbReq& r : old[p]) {
             auto& m = r.icon ? TH.icons : TH.map;
@@ -551,12 +575,13 @@ static void thQueuesTakeBack(int client = -1, std::vector<std::pair<bool, std::w
 }
 
 static void thPush(std::vector<ThumbReq>* add) {
-    EnterCriticalSection(&TH.lock);
+    const std::shared_ptr<WinLive>& live = WIN_LIVE;
+    EnterCriticalSection(&THS.lock);
     for (int p = 0; p < POOL_N; p++)
-        for (ThumbReq& r : add[p]) { r.hwnd = A.hwnd; TH.pool[p].q.push_back(std::move(r)); }
-    LeaveCriticalSection(&TH.lock);
+        for (ThumbReq& r : add[p]) { r.hwnd = A.hwnd; r.live = live; THS.pool[p].q.push_back(std::move(r)); }
+    LeaveCriticalSection(&THS.lock);
     for (int p = 0; p < POOL_N; p++)
-        if (!add[p].empty()) ReleaseSemaphore(TH.pool[p].sem, (LONG)add[p].size(), nullptr);
+        if (!add[p].empty()) ReleaseSemaphore(THS.pool[p].sem, (LONG)add[p].size(), nullptr);
 }
 
 // Icone: quelle chieste al file vero (per file, o un'unità) toccano il disco, e su un'unità di rete
@@ -643,14 +668,28 @@ static void thSync(int ci, int first, int last) {
     thOthersResync(ci, taken);
 }
 
+// I risultati di questa finestra, tolti da quelli del processo; quelli delle altre restano. Il
+// messaggio si riarma prima di prenderli: un risultato che arriva dopo ne manda un altro
+static void thTakeResults(std::vector<ThumbRes>& out) {
+    const std::shared_ptr<WinLive>& live = WIN_LIVE;
+    InterlockedExchange(&live->thPosted, 0);
+    EnterCriticalSection(&THS.lock);
+    size_t keep = 0;
+    for (size_t i = 0; i < THS.results.size(); i++) {
+        if (THS.results[i].live == live) out.push_back(std::move(THS.results[i]));
+        else if (keep != i) THS.results[keep++] = std::move(THS.results[i]);
+        else keep++;
+    }
+    THS.results.resize(keep);
+    LeaveCriticalSection(&THS.lock);
+}
+
 // Risultati arrivati dai thread: pronti, o si prova la fonte successiva, o l'icona. Il passo
 // successivo si accoda subito (rifare tutte le code a ogni risultato costava fino a 1 ms per frame).
 static void thApply() {
-    if (!TH.started) return;
+    if (!thStarted()) return;
     std::vector<ThumbRes> res;
-    EnterCriticalSection(&TH.lock);
-    res.swap(TH.results);
-    LeaveCriticalSection(&TH.lock);
+    thTakeResults(res);
     if (res.empty()) return;
     std::vector<ThumbWarm> warm;
     std::vector<ThumbReq> add[POOL_N];
@@ -708,13 +747,13 @@ static void thApply() {
     }
     thPush(add);
     if (!warm.empty()) {
-        EnterCriticalSection(&TH.lock);
+        EnterCriticalSection(&THS.lock);
         for (ThumbWarm& w : warm) {
-            if (TH.warm.size() >= kThWarmMax) TH.warm.pop_front();
-            TH.warm.push_back(std::move(w));
+            if (THS.warm.size() >= kThWarmMax) THS.warm.pop_front();
+            THS.warm.push_back(std::move(w));
         }
-        LeaveCriticalSection(&TH.lock);
-        ReleaseSemaphore(TH.pool[POOL_SHELL].sem, 1, nullptr);
+        LeaveCriticalSection(&THS.lock);
+        ReleaseSemaphore(THS.pool[POOL_SHELL].sem, 1, nullptr);
     }
     A.dirty = true;
 }
@@ -813,16 +852,14 @@ static void thumbsFrame(int first, int last, bool preview) {
         if ((G.thumbTex || !TH.map.empty() || !TH.icons.empty()) && !anyTabGrid()) {
             thReset();
             TH.slotPx = 0;
-            if (TH.started) {
+            if (thStarted()) {
                 std::vector<ThumbRes> old; // risultati arrivati intanto: hanno la misura vecchia, si buttano
-                EnterCriticalSection(&TH.lock);
-                old.swap(TH.results);
-                LeaveCriticalSection(&TH.lock);
+                thTakeResults(old);
             }
         }
         return;
     }
-    if (!TH.started) thStart();
+    if (!A.th.threads) thStart();
     if (!c.active) { c.fsStart = nowMs(); c.fsDone = false; c.first = c.last = -1; } // griglia appena aperta
     c.active = true;
     if ((int)A.thumbPx != c.box) {
@@ -846,7 +883,7 @@ static void thumbsFrame(int first, int last, bool preview) {
         c.forList = A.cur;
         c.forListGen = A.cur->gen;
         c.gen = ++TH.gen;
-        InterlockedExchange64(&g_thLatest[ci], (LONG64)c.gen); // quelle in corso per la cartella di prima smettono
+        InterlockedExchange64(&WIN_LIVE->thLatest[ci], (LONG64)c.gen); // quelle in corso per la cartella di prima smettono
         c.remote = slowPath(A.cur->path);
         c.first = c.last = -1;
         if (A.cur->path != c.forPath) { c.forPath = A.cur->path; c.fsStart = nowMs(); c.fsDone = false; }

@@ -121,11 +121,11 @@ struct PopupMenu {
 
 // Stato di una scheda. Quello della scheda attiva vive direttamente in App (il codice della vista
 // non sa nulla delle schede); cambiare scheda scambia i campi: O(1), nessuna copia.
-static uint32_t g_tabIds = 0; // thread UI
+static volatile LONG g_tabIds = 0; // del processo: un numero mai usato da nessuna finestra
 struct TabState {
     // Chi è la scheda, anche quando chiudendone una prima cambia il suo indice (l'esito di un lavoro
     // la ritrova così). Ogni scheda costruita ne ha uno nuovo; spostarla lo conserva.
-    uint32_t id = ++g_tabIds;
+    uint32_t id = (uint32_t)InterlockedIncrement(&g_tabIds);
     Listing* cur = nullptr;
     std::vector<uint32_t> order, view;
     std::vector<uint8_t> selFlags;

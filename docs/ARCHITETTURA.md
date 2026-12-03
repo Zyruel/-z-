@@ -212,34 +212,53 @@ condivise sono in `app.h`.
   - se il passaggio alla GPU non arriva si chiude dopo circa 5–6 s (il limite si guarda al timer
     della prova, ogni 2 s) con i frame che ha, anche nessuno; ridotta a icona si chiude subito.
     Con `--gpu=hw` e la GPU che non parte si misurano i frame di WARP, il renderer che resta.
-- **Stato della finestra** (processo unico, fase 1; il modello in DESIGN §10):
+- **Stato della finestra** (processo unico, fasi 1 e 2a; il modello in DESIGN §10):
   - lo stato di una finestra è del thread che la fa vivere: `A`, `G`, le strutture dei moduli che la
-    riguardano (`F`, `FI`, `FM`, `FS`, `CB`, `CH`, `DD`, `GT`, `MQ`, `OP`, `PV`, `PM`, `T`, `UH`) e
-    i loro `static` (osservatori, menu, barra laterale, appunti, zip…) sono `thread_local`; le
-    strutture con vettori, stringhe e mappe sono puntatori `thread_local`, creati tutti da
-    `winStateNew` (`main.cpp`) e usati col nome di sempre attraverso `ZF_WIN` (`base.h`); i valori
-    semplici sono `thread_local` diretti, con inizializzazione costante;
-  - restano del processo le cache e le loro code (`I`, `TH`, `DS`, `LK`, zip), impostazioni e
-    scritture (`g_saveLock`…), profili (`PF`, `g_prof*`), aggiornamento (`U`), dialoghi (`FD`),
-    shader, `g_hw` dell'ibrido, registro, `g_dropTarget` (senza stato: OLE lo chiama sul thread che
-    l'ha registrato) e le misure di F12 scritte dai thread (`g_profMergeUs`, `g_fdJumpUs`);
-  - restano del processo anche, per ora, valori che con più finestre (033) vanno nella richiesta,
-    divisi per finestra o protetti:
-    - le generazioni confrontate con un "ultimo" che legge il thread: `g_smGen` e `g_smLatest` (menu
-      della shell), `g_zipGen` e `g_zipLatest` (estrazioni), `PV.gen` (della finestra) e
-      `g_pvLatest` (anteprima), `g_thLatest` (miniature);
-    - `g_checkSince` e `g_checkGen` (osservatore), `g_slowBusy` (barra laterale), `g_clipSetGen`
-      (appunti), che un thread legge o scrive;
-    - nelle cache, lo stato della finestra che le usa: `DS.hwnd` e la coda della cartella aperta
-      (`pending`, `pendingList`, `keep`), `LK.hwnd` e la sua coda, i client di `TH` (`TH.c`, lista
-      e anteprima), `I.cache`, `I.size` e le mappe di `TH` con i posti negli atlanti di `G`;
-    - `g_mainHwnd` (ibrido: `hwThread` e `gpuRecoverThread` avvisano quella finestra),
-      `g_clipboardOwner` (gli appunti OLE sono del thread che li ha messi);
-    - `g_profClosing` (la chiusura di una finestra ferma i messaggi dei profili a tutte),
-      `g_defaultBusy`, `g_tabIds`, `shortcutsReady`;
-  - i thread di lavoro ricevono la finestra nella richiesta (`r->hwnd`; icone e miniature in
-    `IconReq` e `ThumbReq`), mai da `A`. Nella build di prova lo stato usato fuori dal thread di una
+    riguardano (`F`, `FI`, `FM`, `FS`, `CB`, `CH`, `DD`, `GT`, `MQ`, `OP`, `PV`, `PM`, `PF`, `T`,
+    `UH`, `I`, `TH`, `DSW`) e i loro `static` (osservatori, menu, barra laterale, appunti, zip…) sono
+    `thread_local`; le strutture con vettori, stringhe e mappe sono puntatori `thread_local`, creati
+    tutti da `winStateNew` (`main.cpp`) e usati col nome di sempre attraverso `ZF_WIN` (`base.h`); i
+    valori semplici sono `thread_local` diretti, con inizializzazione costante;
+  - restano del processo le cache e le loro code (`IS`, `THS`, `DS`, `LK`, zip), impostazioni e
+    scritture (`g_saveLock`…), le modifiche ai profili in attesa di scrittura (`g_profOps`, numerate
+    da `g_profOpGen`), aggiornamento (`U`), dialoghi (`FD`), shader, registro, `g_dropTarget` (senza
+    stato: OLE lo chiama sul thread che l'ha registrato) e le misure di F12 scritte dai thread
+    (`g_profMergeUs`, `g_fdJumpUs`);
+  - **`WinLive`** (`base.h`): la parte della finestra che leggono i thread di lavoro, dietro un
+    `shared_ptr` che ogni richiesta copia (`WIN_LIVE`), così un thread che finisce dopo la chiusura
+    della finestra legge memoria ancora viva. Tiene le generazioni più recenti di anteprima
+    (`pvLatest`) e miniature (`thLatest`), il confronto dell'osservatore (`checkSince`, `checkGen`),
+    il giro lento della barra laterale (`slowBusy`), la chiusura per i profili (`profClosing`) e i
+    "messaggio già in coda" di icone, miniature, dimensioni e collegamenti (`iconPosted`…);
+  - del processo apposta, con contatori atomici: le generazioni del menu della shell (`g_smGen`,
+    `g_smLatest`), delle estrazioni da zip (`g_zipGen`, `g_zipLatest`) e degli appunti
+    (`g_clipSetGen`): mouse, tastiera e appunti sono uno solo, e l'ultima richiesta di qualsiasi
+    finestra supera le altre; `g_defaultBusy` (il registro è uno), `g_tabIds` (un numero di scheda
+    mai usato da nessuna finestra); `shortcutsReady` completa la tabella una volta, con uno statico
+    locale (C++ lo inizializza una volta anche con due thread insieme), come `thStart`, `dsStart`,
+    `linksStart`;
+  - icone e miniature (DESIGN §10, finché ogni finestra ha il suo device): thread, code e
+    risultati del processo (`IS`, `THS`), mappa e posti nell'atlante della finestra (`I`, `TH`, con le
+    copie in RAM delle miniature). Ogni risultato porta la sua finestra e solo lei lo prende
+    (`onIconResults`, `thTakeResults`); una richiesta di icona scartata dalla coda piena torna alla
+    sua finestra come risultato `dropped`, così nessuna finestra tocca la cache di un'altra;
+  - dimensioni delle cartelle e collegamenti: cache e thread del processo; la coda della cartella
+    aperta è della finestra attiva (`DS.owner`, `LK.live`; una finestra in secondo piano non la porta
+    via: `dsMayQueue`), e passa a una finestra quando si attiva (`WM_ACTIVATE`, `bgQueuesActivated`);
+    la richiesta urgente del tooltip avvisa la finestra che l'ha fatta (`DS.askLive`);
+  - GPU persa: ogni finestra ricrea il suo device con una richiesta sua (`GpuJob`, nel lParam di
+    `WM_APP_GPU`); `g_hw`, `g_hwOk` e `g_mainHwnd` servono solo all'avvio grafico della prima finestra (ibrido o solo GPU);
+  - `g_clipboardOwner` è `thread_local`: gli appunti OLE sono del thread che li ha messi, che li
+    consegna a Windows quando la sua finestra chiude;
+  - i profili come li conosce una finestra (`PF`) sono della finestra, come quando ogni finestra era
+    un processo: le finestre si parlano attraverso `profili.txt`;
+  - i thread di lavoro ricevono la finestra nella richiesta (`r->hwnd`, e `WinLive` dove leggono
+    una generazione), mai da `A`. Nella build di prova lo stato usato fuori dal thread di una
     finestra ferma [z]f: "fuori finestra: <nome>" nel registro, un messaggio, poi la fine;
+  - niente si libera ancora: la finestra è una per processo e vive quanto lui (gli oggetti di
+    `winStateNew`, le sue richieste e i suoi risultati nelle code del processo, i `WM_APP_*` con un
+    puntatore rimasti in coda); `fdActivated` è su `WM_ACTIVATEAPP`, che tra finestre dello stesso
+    processo non arriverebbe;
   - *Perché puntatori:* MSVC costruisce un oggetto `thread_local` con costruttore in ogni thread del
     processo all'avvio del thread (55 thread in una finestra, quasi tutti della shell e di COM), zig
     al primo uso (`prove\tls-prova.cpp`: 64 thread su 64 con MSVC, 0 con zig e con un puntatore). Un
@@ -430,6 +449,10 @@ condivise sono in `app.h`.
     privata 75,3 e 75,4 MB, working set 65,8 e 65,0, GPU dedicata 26,7 e 26,7, thread 55 e 56;
   - creare e chiudere un thread (`prove\tls-prova.cpp`, MSVC, 2000 thread): 55–72 µs con un oggetto
     `thread_local` di 4 KB costruito in ognuno, 55–57 µs con un puntatore.
+- valori e code per finestra (fase 2a) contro la fase 1, misurati insieme (3/12/2026, z-f-dev
+  MSVC, stessa macchina e cartella; `prove\avvio-confronto.sh -n 20`): contenuto 36,6 e 36,6 ms,
+  primo fuoco 8,2 e 8,3, icone 60,9 e 61,1, frame 0,09 e 0,09 ms (0,11 e 0,12 al 90%). Memoria dopo
+  9 s: privata 76,4 e 76,0 MB, GPU dedicata 26,7 e 26,7, thread 52 e 55.
 - avvio che consegna la cartella alla principale ed esce: 11–13 ms, processo compreso (il primo
   58 ms, a disco freddo): è anche il costo in più di una finestra separata, prima del suo avvio.
 - l'icona pesa 46 KB nell'exe (1.097.728 byte) e non cambia il contenuto visibile
@@ -916,8 +939,8 @@ non di tutte: ogni finestra è un processo, e raccoglierle tutte vorrebbe un mes
 - **Due liste:** la lista principale e l'anteprima di una cartella possono essere in Icone
   insieme.
   - Ognuna è un `ThClient` (cartella, lato del riquadro, voci volute, contatore di generazione in
-    `g_thLatest[]`: una richiesta vale se è di una delle due). Mappa, code, thread e atlante sono in
-    comune, e la chiave di una miniatura è percorso più lato (`thKey`), perché le due liste possono
+    `WinLive::thLatest`: una richiesta vale se è di una delle due). Mappa e atlante sono in comune
+    tra le due liste, code e thread tra tutte le finestre (`THS`), e la chiave di una miniatura è percorso più lato (`thKey`), perché le due liste possono
     avere lati diversi.
   - **Atlante:** i posti sono grandi quanto il lato più grande in uso (`slotPx`): solo quando quel
     massimo cresce, o scende alla metà o meno, si ricomincia da capo. L'anteprima aperta in Icone

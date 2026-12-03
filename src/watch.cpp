@@ -20,14 +20,15 @@ enum { WATCH_CHANGED = 0, WATCH_LOST = 1, WATCH_UNAVAILABLE = 2, WATCH_MISSED = 
 struct WatchCtx {
     std::wstring path; HANDLE dir = nullptr, parent = nullptr; std::wstring name; HANDLE stop; HWND hwnd; uint64_t gen;
     UINT msg = WM_APP_DIRCHANGED; // a chi lo dice: la lista (con la superiore) o l'anteprima (WM_APP_PVCHANGED, senza)
-    HANDLE check = nullptr;       // solo la lista: watchCheck chiede il confronto della data (g_checkSince)
+    HANDLE check = nullptr;       // solo la lista: watchCheck chiede il confronto della data (WinLive::checkSince)
+    std::shared_ptr<WinLive> live; // con check: la finestra, dove watchCheck scrive data e generazione
 };
 static thread_local HANDLE g_watchStop = nullptr, g_watchThread = nullptr, g_watchCheck = nullptr;
 static thread_local std::wstring* t_watchPath = nullptr; // la cartella che guarda l'osservatore della lista (watchingPath)
 #define g_watchPath ZF_WIN(t_watchPath, "g_watchPath") // della finestra (base.h; winStateNew)
 // Il confronto chiesto (watchCheck): la data della lettura e la generazione dell'osservatore a cui
-// vale. Li scrive il thread UI e li legge l'osservatore, con Interlocked: la generazione per ultima
-static volatile LONG64 g_checkSince = 0, g_checkGen = 0;
+// vale, in WinLive (checkSince, checkGen). Li scrive il thread UI e li legge l'osservatore, con
+// Interlocked: la generazione per ultima
 
 static HANDLE watchOpen(const std::wstring& path) {
     HANDLE h = CreateFileW(longPath(path).c_str(), FILE_LIST_DIRECTORY, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
@@ -88,8 +89,8 @@ static DWORD WINAPI watchThread(void* p) {
             // qui sopra: in rete anche secondi) li dice la data della cartella: diversa da quella
             // della lettura, si rilegge una volta. Non vede i file che cambiano solo dentro
             // (dimensione, data), che di solito continuano a cambiare e avvisano
-            uint64_t g = (uint64_t)InterlockedCompareExchange64(&g_checkGen, 0, 0);
-            uint64_t since = (uint64_t)InterlockedCompareExchange64(&g_checkSince, 0, 0);
+            uint64_t g = (uint64_t)InterlockedCompareExchange64(&c->live->checkGen, 0, 0);
+            uint64_t since = (uint64_t)InterlockedCompareExchange64(&c->live->checkSince, 0, 0);
             FILE_BASIC_INFO bi;
             if (g == c->gen && since && GetFileInformationByHandleEx(c->dir, FileBasicInfo, &bi, sizeof bi) &&
                 (uint64_t)bi.LastWriteTime.QuadPart != since)
@@ -178,8 +179,8 @@ static void stopWatch(HANDLE* thread) {
 static void watchCheck(const Listing* l) {
     A.watchChecked = true;
     if (!g_watchCheck || !l->dirTime) return; // niente "." (radice di un'unità): niente da confrontare
-    InterlockedExchange64(&g_checkSince, (LONG64)l->dirTime);
-    InterlockedExchange64(&g_checkGen, (LONG64)A.watchGen);
+    InterlockedExchange64(&WIN_LIVE->checkSince, (LONG64)l->dirTime);
+    InterlockedExchange64(&WIN_LIVE->checkGen, (LONG64)A.watchGen);
     SetEvent(g_watchCheck);
 }
 
@@ -203,7 +204,7 @@ static void startWatch(const std::wstring& path, const Listing* from) {
         check = myCheck = nullptr; // dopo un errore myCheck non è garantito
     }
     WatchCtx* c = new WatchCtx;
-    c->path = path; c->stop = stop; c->hwnd = A.hwnd; c->gen = A.watchGen; c->check = check;
+    c->path = path; c->stop = stop; c->hwnd = A.hwnd; c->gen = A.watchGen; c->check = check; c->live = WIN_LIVE;
     HANDLE th = CreateThread(nullptr, 0, watchThread, c, 0, nullptr);
     if (!th) { CloseHandle(stop); CloseHandle(mine); if (check) { CloseHandle(check); CloseHandle(myCheck); } delete c; return; }
     g_watchThread = th;

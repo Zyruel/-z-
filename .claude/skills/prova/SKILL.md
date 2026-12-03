@@ -34,7 +34,8 @@ può (con il controllo dello schermo); altrimenti gli si chiede uno screenshot. 
 - **Gli eseguibili:**
   - `build\z-f.exe`: la build MSVC, quella che Zyruel usa ed è registrata come file manager
     predefinito. Se è aperta, il link non può riscriverla: **non si chiudono le sue finestre**.
-    Per le prove basta `build.bat dev`; per riscriverla si chiede a lui.
+    Per le prove basta `build.bat dev`; per riscriverla si chiede a lui, anche solo per
+    "controllare gli avvisi" (033: riscritta con codice non provato, a [z]f chiuso).
   - `build\z-f-dev.exe`: la build di prova, da `build.bat dev`, con le finestre di prova chiuse
     (per PID). Non si aggiorna da sola (`ZF_DEV`).
 - **Alternativa senza Visual Studio:** `build_zig.bat` (`winget install zig.zig`), che scrive

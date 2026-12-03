@@ -9,6 +9,23 @@ tenuto, un'altra app) o `(lavoro)` (una rete o un server veri): `/prove-schermo`
 rileggerla. Le voci vecchie si segnano quando una sessione di prove le incontra. Le idee per dopo sono in `docs/idee.md`, le piccole cose da sistemare in
 `docs/da-sistemare.md`; le versioni vecchie sono in `build\` (`z-f-0.N.exe`).
 
+## Valori per finestra, code che consegnano alla finestra giusta (z-f-dev, dicembre 2026)
+
+Prompt 033 (ARCHITETTURA, "Stato della finestra"). Con una finestra non deve cambiare niente.
+Compilato senza avvisi con MSVC (di prova e normale) e zig il 3/12; provato senza schermo: 50
+avvii confrontati con la build di prima (`prove\avvio-confronto.sh`), memoria uguale. Le prove a
+schermo non sono state fatte (accesso allo schermo non dato). Ogni voce: niente "fuori finestra"
+nel registro.
+- [ ] Icone grandi in una cartella con migliaia di immagini (`prove\griglia-prova.py`): miniature
+      e icone arrivano, anche scorrendo veloce (coda delle icone piena: le scartate tornano quando
+      si torna lì);
+- [ ] anteprima di un'immagine e di una cartella in Icone, cambiando voce in fretta;
+- [ ] colonna Dimensione e tooltip di una cartella (totale che cresce); colonna Destinazione;
+- [ ] menu completo della shell (Shift+F10), poi un clic altrove mentre si costruisce;
+- [ ] uno zip: copiare un file fuori, trascinarne uno; due copie di fila (vale l'ultima);
+- [ ] profili: crea, apri, elimina; una cartella che cambia mentre è aperta (osservatore);
+- [ ] unità di rete nella barra laterale (giro lento), "[z]f al posto di Explorer" (solo avviso).
+
 ## Stato della finestra thread_local (z-f-dev, dicembre 2026)
 
 Prompt 032 (ARCHITETTURA, "Stato della finestra"). Compilato senza avvisi con MSVC (build di
@@ -29,7 +46,7 @@ Ogni voce: il registro non deve avere "fuori finestra", e z-f-dev non deve chiud
 - [ ] uno zip: aprire un file dentro, copiarne uno fuori;
 - [ ] un dialogo Apri di un altro programma che salta nella cartella di z-f-dev;
 - [ ] una cartella che cambia mentre è aperta (osservatore) e una nell'anteprima;
-- [ ] Nuova finestra (Ctrl+N): parte e funziona come prima (resta un processo nuovo fino al 033).
+- [ ] Nuova finestra (Ctrl+N): parte e funziona come prima (resta un processo nuovo fino al 038).
 
 ## Nuova cartella e Nuovo file nel menu (z-f-dev, dicembre 2026)
 

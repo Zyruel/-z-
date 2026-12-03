@@ -20,16 +20,19 @@ struct LinkCached { uint64_t mtime; LinkTarget t; };
 
 static constexpr size_t kLinkCacheMax = 20000;     // destinazioni in memoria: oltre si ricomincia da capo
 
+// Più finestre nello stesso processo (DESIGN §10): cache e thread di tutte; la coda e i risultati
+// della finestra attiva (hwnd, live: chi l'ha riempita per ultima), come per le dimensioni delle
+// cartelle (dsMayQueue). Le altre trovano le destinazioni già lette nella cache (linksFind)
 static struct Links {
     CRITICAL_SECTION lock;
     HANDLE wake = nullptr;
     HWND hwnd = nullptr;
+    std::shared_ptr<WinLive> live;
     std::unordered_map<std::wstring, LinkCached> cache; // chiave: percorso del .lnk in minuscolo
     std::vector<LinkJob> queue;       // cartella aperta, nell'ordine della vista
     size_t next = 0;
     uint64_t gen = 0;                 // cambia a ogni cartella nuova: i risultati vecchi si scartano
-    std::vector<LinkDone> done;       // per il thread UI
-    LONG posted = 0;                  // WM_APP_LINKS già in coda
+    std::vector<LinkDone> done;       // per il thread UI della finestra della coda
     double busyMs = 0, maxMs = 0;     // F12: tempo totale del thread, lettura più lenta
     uint64_t read = 0;                // F12: collegamenti letti dal disco
 } LK;
@@ -40,9 +43,10 @@ static std::wstring lkKey(std::wstring p) {
     return p;
 }
 
-static void lkPost() {
-    if (InterlockedExchange(&LK.posted, 1) == 0 && !PostMessageW(LK.hwnd, WM_APP_LINKS, 0, 0))
-        InterlockedExchange(&LK.posted, 0);
+// Uno in coda per finestra (WinLive::lkPosted, lo riarma onLinks)
+static void lkPost(const std::shared_ptr<WinLive>& live, HWND hwnd) {
+    if (live && InterlockedExchange(&live->lkPosted, 1) == 0 && !PostMessageW(hwnd, WM_APP_LINKS, 0, 0))
+        InterlockedExchange(&live->lkPosted, 0);
 }
 
 static DWORD WINAPI linksThread(void*) {
@@ -75,18 +79,23 @@ static DWORD WINAPI linksThread(void*) {
         EnterCriticalSection(&LK.lock);
         bool current = LK.gen == j.gen;
         if (current) LK.done.push_back(LinkDone{ j.listGen, j.ei, std::move(t) });
+        std::shared_ptr<WinLive> live = LK.live;
+        HWND hwnd = LK.hwnd;
         LeaveCriticalSection(&LK.lock);
-        if (current) lkPost();
+        if (current) lkPost(live, hwnd);
     }
 }
 
+// Una volta per processo, come dsStart
 static void linksStart() {
-    if (LK.wake) return;
-    InitializeCriticalSection(&LK.lock);
-    LK.wake = CreateEventW(nullptr, FALSE, FALSE, nullptr);
-    LK.hwnd = A.hwnd;
-    HANDLE h = CreateThread(nullptr, 0, linksThread, nullptr, 0, nullptr);
-    if (h) CloseHandle(h);
+    static const bool once = [] {
+        InitializeCriticalSection(&LK.lock);
+        LK.wake = CreateEventW(nullptr, FALSE, FALSE, nullptr);
+        HANDLE h = CreateThread(nullptr, 0, linksThread, nullptr, 0, nullptr);
+        if (h) CloseHandle(h);
+        return true;
+    }();
+    (void)once;
 }
 
 // Thread di lettura della cartella: le voci .lnk (dal nome, senza aprirle) e le destinazioni già
@@ -154,6 +163,11 @@ static void linksQueueCurrent() {
     if (jobs.empty() && !LK.wake) return;
     linksStart();
     EnterCriticalSection(&LK.lock);
+    // Come dsMayQueue: la coda è di questa finestra, o di nessuna, o questa è attiva
+    if (LK.live && LK.live != WIN_LIVE && !dsForeground()) { LeaveCriticalSection(&LK.lock); return; }
+    if (LK.live != WIN_LIVE) LK.done.clear(); // dell'altra finestra, con le sue generazioni
+    LK.hwnd = A.hwnd;
+    LK.live = WIN_LIVE;
     LK.gen++;
     for (LinkJob& j : jobs) j.gen = LK.gen;
     LK.queue.swap(jobs);
@@ -162,12 +176,23 @@ static void linksQueueCurrent() {
     SetEvent(LK.wake);
 }
 
+// La finestra si attiva (WM_ACTIVATE): le code di sfondo delle dimensioni e dei collegamenti, se sono
+// di un'altra finestra, passano a questa (DESIGN §10). Con una finestra sola non succede niente
+static void bgQueuesActivated() {
+    if (!A.sideStarted) return;
+    bool ds = false, lk = false;
+    if (DS.wake) { EnterCriticalSection(&DS.lock); ds = DS.owner && DS.owner != WIN_LIVE; LeaveCriticalSection(&DS.lock); }
+    if (LK.wake) { EnterCriticalSection(&LK.lock); lk = LK.live && LK.live != WIN_LIVE; LeaveCriticalSection(&LK.lock); }
+    if (ds) dirSizeQueueCurrent();
+    if (lk) linksQueueCurrent();
+}
+
 // Destinazioni arrivate: nella cartella aperta, se è ancora quella
 static void onLinks() {
-    InterlockedExchange(&LK.posted, 0);
+    InterlockedExchange(&WIN_LIVE->lkPosted, 0);
     std::vector<LinkDone> d;
     EnterCriticalSection(&LK.lock);
-    d.swap(LK.done);
+    if (LK.live == WIN_LIVE) d.swap(LK.done); // la coda è passata a un'altra finestra: i risultati sono suoi
     LeaveCriticalSection(&LK.lock);
     bool any = false;
     for (LinkDone& x : d) {

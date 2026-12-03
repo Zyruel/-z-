@@ -1,5 +1,7 @@
 // [z]f — avvio grafico ibrido: si disegna subito con WARP, poi si passa alla GPU quando il driver è pronto.
 
+// Del processo, ma solo per l'avvio grafico della prima finestra, ibrido o solo GPU (g_mainHwnd): la
+// GPU persa di qualsiasi finestra passa da una richiesta sua (GpuJob)
 static volatile LONG g_hwDone = 0;
 static PVOID volatile g_mainHwnd = nullptr;
 static bool g_hwOk = false;
@@ -31,14 +33,23 @@ static HWND createView(HWND parent) {
                            parent, nullptr, A.inst, nullptr);
 }
 
+// Un device nuovo dopo la GPU persa, creato da un thread per una finestra (gpuRecoverStart): torna
+// con WM_APP_GPU nel lParam
+struct GpuJob { HWND hwnd; Gfx g; bool ok = false; };
+static void gpuRecovered(Gfx& hw, bool ok);
+
 // La GPU è pronta: nuova finestra figlia SOTTO quella di WARP, primo frame lì,
 // attesa che il compositore lo mostri, poi si rimuove WARP. Nessun frame vuoto.
 // Il passaggio tiene occupato il thread UI per qualche millisecondo: se l'utente sta usando
 // la finestra (o la sta trascinando) si aspetta un momento tranquillo, al massimo 2 secondi.
-static void gpuRecovered();
-
-static void onGpuReady() {
-    if (A.gpuLost) { gpuRecovered(); return; }
+static void onGpuReady(GpuJob* j = nullptr) {
+    if (j) { // dopo una GPU persa (un GpuJob in corso vuol dire A.gpuLost; il ramo else è una difesa)
+        if (A.gpuLost) gpuRecovered(j->g, j->ok);
+        else gfxRelease(j->g);
+        delete j;
+        return;
+    }
+    if (A.gpuLost) { gpuRecovered(g_hw, g_hwOk); return; } // ibrido prima del passaggio: la GPU dell'avvio
     if (A.switched || !g_hwOk || !g_hw.dev) return;
     if (!A.gpuReadyAt) A.gpuReadyAt = nowMs();
     bool busy = A.inSizeMove || A.menu.open || DD.own || DD.over || nowMs() - A.lastInputAt < 150;
@@ -77,22 +88,24 @@ static void onGpuReady() {
 // Il device vecchio non disegna più e non si può copiare niente da lì. Si smette di disegnare
 // (render) e un thread crea un device nuovo: la GPU, o WARP se la GPU non risponde. Poi si
 // ricostruisce come all'avvio: glifi e icone si rifanno al primo uso, anteprima e miniature
-// tornano dalle copie in RAM. Il thread UI non aspetta la creazione del device.
-constexpr UINT kGpuRetryMs = 1000; // né GPU né WARP: si riprova
+// tornano dalle copie in RAM. Il thread UI non aspetta la creazione del device; né GPU né WARP: si
+// riprova dopo ui::GPU_RETRY.
 
-static DWORD WINAPI gpuRecoverThread(void*) {
-    bool ok = g_gpuPref != GPU_WARP && gfxCreateDevice(g_hw, false);
-    if (!ok) ok = gfxCreateDevice(g_hw, true);
-    g_hwOk = ok;
-    HWND h = (HWND)InterlockedCompareExchangePointer(&g_mainHwnd, nullptr, nullptr);
-    if (h) PostMessageW(h, WM_APP_GPU, 0, 0);
+static DWORD WINAPI gpuRecoverThread(void* p) {
+    GpuJob* j = (GpuJob*)p;
+    bool ok = g_gpuPref != GPU_WARP && gfxCreateDevice(j->g, false);
+    if (!ok) ok = gfxCreateDevice(j->g, true);
+    j->ok = ok;
+    if (!PostMessageW(j->hwnd, WM_APP_GPU, 0, (LPARAM)j)) { gfxRelease(j->g); delete j; } // finestra chiusa
     return 0;
 }
 
 static void gpuRecoverStart() {
-    HANDLE h = CreateThread(nullptr, 0, gpuRecoverThread, nullptr, 0, nullptr);
-    if (h) CloseHandle(h);
-    else SetTimer(A.hwnd, 13, kGpuRetryMs, nullptr);
+    GpuJob* j = new GpuJob{ A.hwnd };
+    HANDLE h = CreateThread(nullptr, 0, gpuRecoverThread, j, 0, nullptr);
+    if (h) { CloseHandle(h); return; }
+    delete j;
+    SetTimer(A.hwnd, 13, ui::GPU_RETRY, nullptr);
 }
 
 static void gpuLost(HRESULT why) {
@@ -106,19 +119,20 @@ static void gpuLost(HRESULT why) {
     gpuRecoverStart();
 }
 
-static void gpuRecovered() {
-    if (!g_hwOk || !g_hw.dev) { gfxRelease(g_hw); SetTimer(A.hwnd, 13, kGpuRetryMs, nullptr); return; }
+// hw: il device nuovo (di GpuJob, o g_hw dell'avvio ibrido), ok se creato; passa a G o si libera
+static void gpuRecovered(Gfx& hw, bool ok) {
+    if (!ok || !hw.dev) { gfxRelease(hw); SetTimer(A.hwnd, 13, ui::GPU_RETRY, nullptr); return; }
     double t0 = nowMs();
     HWND v2 = createView(A.hwnd);
-    if (!v2 || !gfxCreateSwapchain(g_hw, v2, A.hwnd)) {
+    if (!v2 || !gfxCreateSwapchain(hw, v2, A.hwnd)) {
         if (v2) DestroyWindow(v2);
-        gfxRelease(g_hw);
-        SetTimer(A.hwnd, 13, kGpuRetryMs, nullptr);
+        gfxRelease(hw);
+        SetTimer(A.hwnd, 13, ui::GPU_RETRY, nullptr);
         return;
     }
     Gfx old = G;
-    G = g_hw;
-    g_hw = Gfx();
+    G = hw;
+    hw = Gfx();
     A.switched = true; // in modalità ibrida il passaggio non serve più
     glyphReset();
     iconsForget();

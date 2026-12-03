@@ -572,7 +572,9 @@ struct ClipSet {
     DWORD err = 0;
     std::wstring holder; // il programma che teneva aperti gli appunti ("rdpclip.exe"), se si sa
 };
-static volatile LONG g_clipSetGen = 0; // l'ultima scrittura chiesta: le precedenti non scrivono più
+// L'ultima scrittura chiesta, da qualsiasi finestra: le precedenti non scrivono più. Del processo
+// perché gli appunti sono uno solo (WinLive, base.h)
+static volatile LONG g_clipSetGen = 0;
 
 // Il programma che tiene aperti gli appunti, per l'avviso; vuoto se non si sa (aperti senza finestra)
 static std::wstring clipHolder() {
