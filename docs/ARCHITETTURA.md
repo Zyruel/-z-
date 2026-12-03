@@ -5,9 +5,11 @@ quanto costa. Cosa sa fare [z]f e le scorciatoie sono nel [README](../README.md)
 comportamento visibile in [`DESIGN.md`](DESIGN.md); la storia, versione per versione, in
 [`NOVITA.md`](../NOVITA.md) e nei commit.
 
-Ogni area ha tre parti: **come funziona** (funzioni, thread, file), **perché così** (le prove
-fatte e le alternative scartate) e **Misurato:** (i numeri di oggi). Quando si cambia il codice si
-aggiorna la sua area: una misura nuova sostituisce la vecchia, non le si aggiunge accanto.
+Ogni area ha tre parti: **come funziona** (funzioni, thread, file), **perché così** (le
+alternative scartate, in una frase) e **Misurato:** (l'ultimo numero, con data e cartella di
+prova). Quando si cambia il codice si aggiorna la sua area: una misura nuova sostituisce la
+vecchia, non le si aggiunge accanto. Niente storia (date, prompt, "prima…"): è in git e in
+`NOVITA.md`.
 
 ## Nome tecnico
 
@@ -29,10 +31,10 @@ ne riscrivono i file. Restano in comune:
   `integration.cpp`), perché registrerebbe `z-f-dev.exe` al posto di `z-f.exe`, o spegnendolo
   toglierebbe l'integrazione vera.
 
-Fino alla 0.15 si chiamava zx: le copie `build\zx-0.N.exe` sono di allora. Al primo avvio
-`migrateLegacyData` (`settings.cpp`) sposta `%APPDATA%\zx` in `%APPDATA%\z-f`; quando si attiva o
-disattiva "[z]f al posto di Explorer", `cleanupLegacyZx` (`integration.cpp`) toglie
-l'integrazione del vecchio zx rimettendo i valori originali.
+Il vecchio nome è zx (le copie `build\zx-0.N.exe`). Al primo avvio `migrateLegacyData`
+(`settings.cpp`) sposta `%APPDATA%\zx` in `%APPDATA%\z-f`; quando si attiva o disattiva "[z]f al
+posto di Explorer", `cleanupLegacyZx` (`integration.cpp`) toglie l'integrazione di zx rimettendo
+i valori originali.
 
 ## Regole comuni del codice
 
@@ -138,17 +140,18 @@ condivise sono in `app.h`.
   il registro stesso non tocca il disco dal thread dell'interfaccia. Il primo Present su una
   swapchain nuova della GPU (15–30 ms per il driver) si chiama "primo Present GPU" ed è normale.
 - **Pannello F12:** l'adattatore usato, i tempi di ogni fase dell'avvio e di ogni funzione (quali,
-  lo dice ogni area qui sotto), il messaggio più lento e l'attesa del vsync più lunga. In fondo
-  alla sezione della cartella il peso del processo: memoria privata e working set
-  (`K32GetProcessMemoryInfo`, in kernel32: niente psapi.dll) e gli oggetti GDI e USER con il loro
-  picco (`GetGuiResources`), il riferimento per misurare una funzione nuova. Windows limita gli
-  oggetti GDI di un processo (10.000 di solito): uno che cresce a ogni uso è una perdita.
-  Misurato (29/11/2026, z-f-dev MSVC, RTX 5070 Ti, 175%, finestra 984×672 sulla cartella del
-  progetto, con l'anteprima aperta): all'avvio privata 83 MB, working set 71 MB, GDI 63, USER 33;
-  dopo l'anteprima su una ventina di voci GDI 65, USER 32; dodici aperture delle opzioni non
-  cambiano niente. Il menu completo di Windows (estensioni della shell) porta GDI a 315 e USER a
-  133-135 nei primi giri, poi restano lì per altri cinque: è un livello, non una crescita a ogni
-  apertura (`prove/memoria.ps1`, nello stesso momento: privata 85 MB, 1437 handle, 47 thread).
+  lo dice ogni area qui sotto), il messaggio più lento e l'attesa del vsync più lunga.
+  - **Peso del processo**, in fondo alla sezione della cartella: memoria privata e working set
+    (`K32GetProcessMemoryInfo`, in kernel32: niente psapi.dll) e gli oggetti GDI e USER con il loro
+    picco (`GetGuiResources`), il riferimento per misurare una funzione nuova.
+  - *Perché GDI e USER:* Windows limita gli oggetti GDI di un processo (10.000 di solito): uno che
+    cresce a ogni uso è una perdita.
+  - *Misurato* (29/11/2026, z-f-dev MSVC, RTX 5070 Ti, 175%, finestra 984×672 sulla cartella del
+    progetto, con l'anteprima aperta): all'avvio privata 83 MB, working set 71 MB, GDI 63, USER 33;
+    dopo l'anteprima su una ventina di voci GDI 65, USER 32; dodici aperture delle opzioni non
+    cambiano niente. Il menu completo di Windows (estensioni della shell) porta GDI a 315 e USER a
+    133-135 nei primi giri, poi restano lì per altri cinque: è un livello, non una crescita a ogni
+    apertura (`prove/memoria.ps1`, nello stesso momento: privata 85 MB, 1437 handle, 47 thread).
 - **Barra dei tempi** (opzione `barra_tempi`, spenta di solito): lettura, ordinamento, filtro,
   costruzione del frame e avvio, dalla creazione del processo al primo frame.
 - **Crash:** `crashFilter` (`main.cpp`) scrive codice e indirizzo dell'errore, relativo al modulo,
@@ -169,31 +172,32 @@ condivise sono in `app.h`.
   la forma di Explorer `/select,<percorso>`. Con un'opzione `--` (`--new-window`, `--gpu=...`) si
   apre comunque una finestra separata, che non riceve le cartelle aperte da fuori. Prova:
   `prove\istanza.bat`.
-- **Finestre separate** (opzione `finestre_separate`): la principale risponde a `WM_COPYDATA` con
-  2 invece di 1 e chi ha avviato [z]f prosegue come una "Nuova finestra" (non principale), dopo
-  aver chiuso il suo handle del mutex: altrimenti, chiusa la principale, il mutex resterebbe in
-  vita e l'avvio successivo cercherebbe per 3 secondi una principale che non c'è. Per lo stesso
-  motivo la principale chiude il mutex in `WM_DESTROY`, insieme alla proprietà `z-f.istanza`, e
-  non a fine processo: uscire può durare secondi (vedi "Barra laterale", le voci lente). Prima di
-  chiuderlo scrive i file in coda (`saveFlush`, con dentro `schede.txt`): la principale nuova può
-  partire subito, e senza questo leggerebbe i file di prima. La finestra non c'è più e nessuno
-  aspetta (eccezione in "Regole comuni del codice"). Misurato: 0,2–0,8 ms ("chiusura: file salvati" nel
-  registro, a ogni chiusura della principale); con "Schede riaperte all'avvio" la principale chiusa e
-  riaperta subito (39 ms dopo) ritrova le sue tre schede. L'attesa di una
-  principale non ancora creata è a tempo (`FWD_WAIT`, `FWD_POLL`): a giri di `Sleep(10)` durava
-  4,7 s invece di 3, perché ogni `Sleep` dura un passo del timer di Windows (15,6 ms).
-  Misurato: principale chiusa e cartella aperta subito dopo, la finestra nuova compare 20–23 ms
-  dopo l'avvio del processo (prima 4,7 s). L'opzione la
-  conosce solo la principale, che ha già letto le impostazioni: il processo nuovo non tocca il
-  disco prima della finestra. L'interruttore può stare in un'altra finestra, che lo comunica a
-  tutte con il messaggio registrato `z-f.finestre-separate`.
+- **Finestre separate** (opzione `finestre_separate`):
+  - la principale risponde a `WM_COPYDATA` con 2 invece di 1 e chi ha avviato [z]f prosegue come
+    una "Nuova finestra" (non principale), dopo aver chiuso il suo handle del mutex: altrimenti,
+    chiusa la principale, il mutex resterebbe in vita e l'avvio successivo cercherebbe per 3
+    secondi una principale che non c'è;
+  - per lo stesso motivo la principale chiude il mutex in `WM_DESTROY`, insieme alla proprietà
+    `z-f.istanza`, e non a fine processo: uscire può durare secondi (vedi "Barra laterale", le
+    voci lente). Prima di chiuderlo scrive i file in coda (`saveFlush`, con dentro `schede.txt`),
+    perché la principale nuova può partire subito e leggerebbe i file di prima; la finestra non
+    c'è più e nessuno aspetta (eccezione in "Regole comuni del codice");
+  - l'attesa di una principale non ancora creata è a tempo (`FWD_WAIT`, `FWD_POLL`), non a giri di
+    `Sleep(10)`: ogni `Sleep` dura un passo del timer di Windows (15,6 ms) e 3 s diventavano 4,7;
+  - l'opzione la conosce solo la principale, che ha già letto le impostazioni: il processo nuovo
+    non tocca il disco prima della finestra. L'interruttore può stare in un'altra finestra, che lo
+    comunica a tutte con il messaggio registrato `z-f.finestre-separate`;
+  - *Misurato:* `saveFlush` alla chiusura 0,2–0,8 ms ("chiusura: file salvati" nel registro, a
+    ogni chiusura della principale); principale chiusa e cartella aperta subito dopo, la finestra
+    nuova compare 20–23 ms dopo l'avvio del processo.
 - **Finestra Win32** con swapchain D3D11 in modalità flip e latenza di un frame
   (`SetMaximumFrameLatency(1)` e l'oggetto d'attesa della swapchain). La finestra compare subito
   con lo sfondo del tema.
-- **Attivazione dopo il primo frame** (`main.cpp`, dopo la 0.25, deciso con Zyruel): la finestra
-  si mostra con `SW_SHOWNOACTIVATE`, poi si crea D3D e si disegna il primo frame, e solo dopo
-  `SetForegroundWindow`. Se chi avvia [z]f chiede la finestra ridotta a icona o ingrandita
-  (`STARTUPINFO`), si mostra come prima. In F12 "attivazione (dopo il primo frame)";
+- **Attivazione dopo il primo frame** (`main.cpp`): la finestra si mostra con
+  `SW_SHOWNOACTIVATE`, poi si crea D3D e si disegna il primo frame, e solo dopo
+  `SetForegroundWindow` (perché: "Perché così"). Se chi avvia [z]f chiede la finestra ridotta a
+  icona o ingrandita (`STARTUPINFO`), `ShowWindow` la mostra subito così, attivandola. In F12
+  "attivazione (dopo il primo frame)";
   `--prova-avvio` scrive nel registro "prova avvio: contenuto" e "prova avvio: primo fuoco" (con 1
   se la finestra è in primo piano) e chiude la finestra.
 - **Rendering ibrido** (predefinito, `hybrid.cpp`): il primo frame lo disegna WARP, il renderer
@@ -220,42 +224,45 @@ condivise sono in `app.h`.
   `D3D11_MAP_WRITE_DISCARD`; quando la coda si svuota a metà frame (`flushQuads`: un ritaglio,
   l'atlante dei glifi che cambia) si continua nello stesso buffer dopo i quadrati già mandati, con
   `D3D11_MAP_WRITE_NO_OVERWRITE` e `DrawIndexed` dal vertice `base * 4`; di nuovo `DISCARD` solo
-  col buffer pieno. Con `DISCARD` a ogni svuotamento il driver dava ogni volta un buffer nuovo, con
-  la GPU ancora al lavoro sul vecchio, e ne teneva più d'uno. Misurato (29/11, RTX 5070 Ti,
-  finestre nuove di z-f-dev con la misura di partenza, `prove\memoria.ps1`): memoria GPU
-  condivisa con un Markdown letto da 16,4 a 8,0 MB, con l'anteprima di una cartella da 16,4 a
-  7,9, col testo semplice 7,9 prima e dopo; memoria privata da 85,4 a 76,6 MB e da 83,9 a 75,5.
-  Il frame non costa di più: Markdown da 252 KB fatto scorrere a finestra ingrandita con F12
-  aperto, preparazione 0,36 ms (peggiore 0,42) prima e 0,33 (0,43) dopo, lavoro della GPU 0,06 e
-  0,04 ms. Con WARP il disegno è lo stesso.
-- **Tema** (`theme.h`, `settings.cpp`): i colori sono una tabella sola, `ZF_COLORS`, con il
-  valore scuro e quello chiaro di ogni colore sulla stessa riga; i nomi `C_*` sono variabili che
-  `themeColors` riempie con la colonna del tema in uso. `themeApply` sceglie: `tema=scuro` o
-  `chiaro`, oppure `sistema` (predefinito), che legge `AppsUseLightTheme` in HKCU. Si applica
-  prima di creare la finestra (il fondo che GDI disegna prima di D3D è già giusto), all'arrivo di
-  `impostazioni.txt`, dalle opzioni e a `WM_SETTINGCHANGE` "ImmersiveColorSet" (Windows cambia
-  modalità). Cambia anche la cornice (`DWMWA_USE_IMMERSIVE_DARK_MODE`), il fondo delle classi di
-  finestra e, alla prossima apertura, il menu completo della shell (`SetPreferredAppMode` di
-  uxtheme, ForceDark o ForceLight, in `enableDarkMenus`). Niente si ridisegna in anticipo: gli
-  atlanti di glifi e icone hanno solo coperture e immagini, e il colore lo dà il quad, quindi
-  il frame dopo il cambio è già tutto nel tema nuovo. In F12 "tema prima della finestra" e "tema:
-  ultima applicazione" (anche quando il tema resta: con "Come Windows" è la lettura del registro).
-  Misurato (30/11/2026, z-f-dev MSVC, RTX 5070 Ti, 175%, finestra ingrandita 2560×1392, Windows
-  in scuro): prima della finestra 0,048 ms (registro, tema uguale); dalle opzioni Scuro → Chiaro
-  0,086–0,095 ms, Chiaro → Come Windows (registro e cambio) 0,102–0,114 ms, Come Windows → Scuro
-  (uguale, senza registro) 0,000 ms; frame dopo il cambio 0,21 ms (peggiore 0,50).
-  `WM_SETTINGCHANGE` "ImmersiveColorSet" mandato alla sola finestra di prova
-  (`SendMessageTimeoutW`, Windows non cambiato): 0,058–0,129 ms, tutta lettura del registro. Un
-  cambio vero da Windows è quella lettura più il cambio, come Chiaro → Come Windows (deduzione: non
-  provato cambiando Windows). `RegGetValueW` sul thread UI quindi non aspetta (al massimo 0,13 ms;
-  HKCU è in memoria). Un tema scelto a mano diverso da quello di Windows arriva con
-  `impostazioni.txt` dopo `ShowWindow`, nell'attesa prima del primo frame: per 20–30 ms
-  (finestra visibile a 12–15 ms, primo frame a 35–47 ms) fondo GDI e cornice sono dell'altro tema.
-  A schermo non si vede (`prove\tema-avvio.cpp`, 30/11, `tema=chiaro` e Windows in scuro: i
-  colori letti dallo schermo ogni 6 ms passano da ciò che c'è dietro al chiaro senza mai
-  scurirsi), perché in quei millisecondi l'animazione d'apertura di Windows tiene la finestra
-  quasi trasparente. Con gli effetti di animazione di Windows spenti non è provato
-  (`prove\da-verificare.md`); la correzione possibile è in `idee.md`.
+  col buffer pieno. Con WARP il disegno è lo stesso.
+  - *Perché:* con `DISCARD` a ogni svuotamento il driver dà ogni volta un buffer nuovo, con la GPU
+    ancora al lavoro sul vecchio, e ne tiene più d'uno: con un Markdown letto o l'anteprima di una
+    cartella la memoria GPU condivisa raddoppiava (16,4 MB).
+  - *Misurato* (29/11, RTX 5070 Ti, finestre nuove di z-f-dev, `prove\memoria.ps1`): memoria GPU
+    condivisa 8,0 MB con un Markdown letto, 7,9 con l'anteprima di una cartella o col testo
+    semplice; memoria privata 76,6 e 75,5 MB. Markdown da 252 KB fatto scorrere a finestra
+    ingrandita con F12 aperto: preparazione 0,33 ms (peggiore 0,43), lavoro della GPU 0,04 ms.
+- **Tema** (`theme.h`, `settings.cpp`):
+  - i colori sono una tabella sola, `ZF_COLORS`, con il valore scuro e quello chiaro di ogni
+    colore sulla stessa riga; i nomi `C_*` sono variabili che `themeColors` riempie con la colonna
+    del tema in uso;
+  - `themeApply` sceglie: `tema=scuro` o `chiaro`, oppure `sistema` (predefinito), che legge
+    `AppsUseLightTheme` in HKCU. Si applica prima di creare la finestra (il fondo che GDI disegna
+    prima di D3D è già giusto), all'arrivo di `impostazioni.txt`, dalle opzioni e a
+    `WM_SETTINGCHANGE` "ImmersiveColorSet" (Windows cambia modalità);
+  - cambia anche la cornice (`DWMWA_USE_IMMERSIVE_DARK_MODE`), il fondo delle classi di finestra
+    e, alla prossima apertura, il menu completo della shell (`SetPreferredAppMode` di uxtheme,
+    ForceDark o ForceLight, in `enableDarkMenus`);
+  - niente si ridisegna in anticipo: gli atlanti di glifi e icone hanno solo coperture e immagini,
+    e il colore lo dà il quad, quindi il frame dopo il cambio è già tutto nel tema nuovo. In F12
+    "tema prima della finestra" e "tema: ultima applicazione" (anche quando il tema resta: con
+    "Come Windows" è la lettura del registro);
+  - all'avvio un tema scelto a mano diverso da quello di Windows arriva con `impostazioni.txt` dopo
+    `ShowWindow`, nell'attesa prima del primo frame: per 20–30 ms (finestra visibile a 12–15 ms,
+    primo frame a 35–47 ms) fondo GDI e cornice sono dell'altro tema. Non si vede, perché in quei
+    millisecondi l'animazione d'apertura di Windows tiene la finestra quasi trasparente
+    (`prove\tema-avvio.cpp`, 30/11, `tema=chiaro` e Windows in scuro: i colori letti dallo schermo
+    ogni 6 ms passano da ciò che c'è dietro al chiaro senza mai scurirsi). Con gli effetti di
+    animazione di Windows spenti è da verificare (`prove\da-verificare.md`; la correzione
+    possibile è in `idee.md`);
+  - *Misurato* (30/11/2026, z-f-dev MSVC, RTX 5070 Ti, 175%, finestra ingrandita 2560×1392,
+    Windows in scuro): prima della finestra 0,048 ms (registro, tema uguale); dalle opzioni Scuro
+    → Chiaro 0,086–0,095 ms, Chiaro → Come Windows (registro e cambio) 0,102–0,114 ms, Come
+    Windows → Scuro (uguale, senza registro) 0,000 ms; frame dopo il cambio 0,21 ms (peggiore
+    0,50). `WM_SETTINGCHANGE` "ImmersiveColorSet" mandato alla sola finestra di prova
+    (`SendMessageTimeoutW`, Windows non cambiato): 0,058–0,129 ms, tutta lettura del registro;
+    `RegGetValueW` sul thread UI quindi non aspetta (HKCU è in memoria). Un cambio vero da Windows
+    è quella lettura più il cambio, come Chiaro → Come Windows (deduzione, non misurato).
 - **Animazioni:** un solo meccanismo, l'avvicinamento esponenziale con una costante di tempo nota
   (`approach`, `ui::TAU_*`), più le durate fisse `ui::DUR_*`; si ridisegna solo finché qualcosa si
   muove. Quali animazioni ci sono e come si spengono: [`DESIGN.md`](DESIGN.md) §5. Un hover che
@@ -268,19 +275,24 @@ condivise sono in `app.h`.
   preparazione del frame 0,20 ms, peggiore 0,34; la voce del menu entra in ~60 ms ed esce in
   ~200 ms (pixel letti dallo schermo); a riposo 16 ms di CPU in 3 s.
 - **Hover col mouse fermo** (`hoverFollowList`, `input.cpp`): a ogni frame, dopo scorrimento e
-  layout, voce, intestazione di gruppo, voce dell'anteprima e destinazione di un collegamento sotto
-  il mouse si rileggono dalla sua posizione (`GetCursorPos`), con lo stesso codice di
-  `WM_MOUSEMOVE` (`listHoverAt`); così anche bordo, colonna e imbuto del filtro nell'intestazione
-  delle colonne (`colHeadHoverAt`), che dopo Esc da un menu o con Ctrl+B e Alt+P resterebbero su
-  una colonna non più sotto il mouse; così la barra laterale (`sideHoverAt`: la voce, il cestino di
-  un preferito, il glifo di una voce non raggiungibile) e il testo dell'anteprima (il quadratino di
-  un nodo, `previewNodeHover`; la tabella del Markdown con la sua barra, `previewTableHover`). Se
-  cambiano, il tooltip in arrivo si chiude, perché era della voce
-  di prima. Un tooltip di gruppo aperto si confronta col gruppo che ora sta a quell'indice
-  (`tipGroupFollow`, per valore e non per `Listing`, che una ricarica può rifare allo stesso
-  indirizzo): un altro gruppo lo chiude, lo stesso con altre voci ne rifà il testo. Non con un tasto del mouse premuto, durante un trascinamento o con un menu o un
-  pannello aperti, dove neanche `WM_MOUSEMOVE` lo aggiorna. Misurato (novembre 2026, Ryzen 9 7900):
-  0,5 µs a frame per posizione, tasti e cattura; il resto è il calcolo di un `WM_MOUSEMOVE`.
+  layout, ciò che sta sotto il mouse si rilegge dalla sua posizione (`GetCursorPos`), con lo
+  stesso codice di `WM_MOUSEMOVE`:
+  - nella lista (`listHoverAt`): voce, intestazione di gruppo, voce dell'anteprima, destinazione
+    di un collegamento;
+  - nell'intestazione delle colonne (`colHeadHoverAt`): bordo, colonna e imbuto del filtro, che
+    dopo Esc da un menu o con Ctrl+B e Alt+P resterebbero su una colonna non più sotto il mouse;
+  - nella barra laterale (`sideHoverAt`): la voce, il cestino di un preferito, il glifo di una
+    voce non raggiungibile;
+  - nel testo dell'anteprima: il quadratino di un nodo (`previewNodeHover`), la tabella del
+    Markdown con la sua barra (`previewTableHover`).
+
+  Se cambiano, il tooltip in arrivo si chiude, perché era della voce di prima. Un tooltip di gruppo
+  aperto si confronta col gruppo che ora sta a quell'indice (`tipGroupFollow`, per valore e non per
+  `Listing`, che una ricarica può rifare allo stesso indirizzo): un altro gruppo lo chiude, lo
+  stesso con altre voci ne rifà il testo. Non con un tasto del mouse premuto, durante un
+  trascinamento o con un menu o un pannello aperti, dove neanche `WM_MOUSEMOVE` lo aggiorna.
+  *Misurato* (novembre 2026, Ryzen 9 7900): 0,5 µs a frame per posizione, tasti e cattura; il
+  resto è il calcolo di un `WM_MOUSEMOVE`.
 - **Icona della finestra:** la classe della finestra registra l'icona generica di Windows;
   `appIconSet` (`chrome.cpp`) carica la nostra dopo il primo frame, come `dropRegister`, con
   `LoadImageW` alla misura grande e piccola del DPI della finestra, e la dà con `WM_SETICON`; di
@@ -292,13 +304,15 @@ condivise sono in `app.h`.
   Pillow usato una volta come `strumenti\firma.cpp`, che legge i due colori da `theme.h` (i valori scuri): 16 e 20
   px disegnate a pixel, le altre dalla stessa geometria agganciata ai pixel, disegnata a 4× e
   ridotta con una media esatta (BOX: niente aloni scuri). Ci sono le misure di ogni DPI comune fino
-  a 225% (28 e 56 per 175%, 36 e 72 per 225%), tutte in PNG. Misurato (novembre 2026): il .ico
-  pesa 8,7 KB, contro 45,7 KB per le sole misure fino a 64 in BMP a 32 bit, e l'exe 37 KB in meno.
-  La prima decodifica PNG del processo porta "icona della finestra" da 1,2 a 2,8 ms (mediane di
-  10 avvii alternati, `prove\avvio.bat`), dopo il primo frame: il contenuto resta a 52–53 ms. Poi
-  ogni misura costa 0,06–0,11 ms, come in BMP (`prove\icona-misure.cpp`). WindowsCodecs.dll non
-  si aggiunge, perché la carica comunque la shell. Le misure che mancavano Windows le ricavava
-  riducendone un'altra, con bordi sfumati e un alone scuro (le immagini di `prove\icona-misure.cpp`).
+  a 225% (28 e 56 per 175%, 36 e 72 per 225%), tutte in PNG.
+  - *Perché tutte le misure:* una che manca Windows la ricava riducendone un'altra, con bordi
+    sfumati e un alone scuro (le immagini di `prove\icona-misure.cpp`).
+  - *Perché PNG:* le sole misure fino a 64 in BMP a 32 bit pesano 45,7 KB. WindowsCodecs.dll non
+    si aggiunge, perché la carica comunque la shell.
+  - *Misurato* (novembre 2026): il .ico pesa 8,7 KB. La prima decodifica PNG del processo porta
+    "icona della finestra" a 2,8 ms (1,6 più della BMP; mediane di 10 avvii alternati,
+    `prove\avvio.bat`), dopo il primo frame: il contenuto resta a 52–53 ms. Poi ogni misura costa
+    0,06–0,11 ms, come in BMP (`prove\icona-misure.cpp`).
 
 **Perché così.**
 
@@ -345,18 +359,14 @@ condivise sono in `app.h`.
   (sezione "Dimensione delle cartelle");
 - avvio che consegna la cartella alla principale ed esce: 11–13 ms, processo compreso (il primo
   58 ms, a disco freddo): è anche il costo in più di una finestra separata, prima del suo avvio.
-- con l'icona l'exe cresce di 46 KB, quasi tutti suoi (1.050.624 → 1.097.728 byte); il contenuto
-  visibile non cambia (`prove\avvio.bat`, 20 avvii alternati: mediana 52,5 ms senza, 52,9 con).
+- l'icona pesa 46 KB nell'exe (1.097.728 byte) e non cambia il contenuto visibile
+  (`prove\avvio.bat`, 20 avvii alternati con e senza: mediana 52,9 e 52,5 ms).
 - primo fuoco con `prove\ime-avvio.cpp` (una finestra nascosta che prende il fuoco solo nel suo
-  thread), 20 processi: 14–17 ms. Prima dello spostamento il registro aveva "messaggio lento
-  0x0006" in 3 avvii su 91 (25,5, 58,9 e 77,6 ms), sempre 40–85 ms dopo "--- avvio", cioè in
-  `ShowWindow`. Attivazione dentro `ShowWindow` e dopo il primo frame a confronto
-  (`prove\avvio.bat` con `--prova-avvio`, 16 avvii alternati per build):
-
-  | | contenuto visibile (mediana, min–max) | primo fuoco | in primo piano |
-  |---|---|---|---|
-  | in `ShowWindow` | 74 ms (56–120) | 29 ms (16–65), prima del frame | 16 su 16 |
-  | dopo il primo frame | **51 ms** (37–63) | 11,5 ms (10–14), dopo il frame | 16 su 16 |
+  thread), 20 processi: 14–17 ms. Attivazione dentro `ShowWindow` e dopo il primo frame a
+  confronto (`prove\avvio.bat` con `--prova-avvio`, 16 avvii alternati per build): contenuto
+  visibile 74 ms (56–120) e **51 ms** (37–63), primo fuoco 29 ms prima del frame e 11,5 ms dopo,
+  in primo piano 16 su 16 in tutte e due. Dentro `ShowWindow` il registro aveva "messaggio lento
+  0x0006" in 3 avvii su 91 (25,5, 58,9 e 77,6 ms).
 
   Con `--prova-avvio` la chiusura subito dopo l'avvio registra "messaggio lento 0x0010" (30–100 ms,
   a volte con dentro "0x0086"): è la chiusura a metà del passaggio WARP → GPU, solo nella prova.
@@ -377,81 +387,73 @@ condivise sono in `app.h`.
   di token da 16 bit (minuscole, accenti rimossi, numeri confrontati per valore), poi `memcmp`.
   Sostituisce `StrCmpLogicalW` (differenze in "Differenze note rispetto a Explorer").
 - **Filtro** mentre si scrive: sottostringa sui nomi già in minuscolo.
-- **Lista virtualizzata:** si disegnano solo le voci visibili. Dettagli, Elenco e Icone passano
-  dalle stesse funzioni (`itemRect`, `itemBg`, `itemAt`, `gridParts`, `listParts` in `app.cpp`):
-  le voci stanno su *linee* di `perLine` voci (una riga in Dettagli, una riga di celle in Icone,
-  una colonna in Elenco) e lo scorrimento va lungo l'asse delle linee: `lineLen`, `viewLen`,
-  `contentLen` e `scrollOffset` dicono quanto è lunga una linea, quanto se ne vede e di quanto si
-  spostano le voci in x o in y. Così tastiera, rotellina, barra di scorrimento (orizzontale in
-  Elenco), rettangolo, trascinamento e cursore sono un codice solo per le tre viste; il
-  rettangolo tiene il punto di partenza in coordinate del contenuto su tutti e due gli assi. Il
-  bordo destro delle voci è `itemsRight` (`app.h`): prima della barra verticale, e in Elenco, che
-  non ce l'ha, fino al bordo della lista. Quando `layout` cambia la geometria (voci per linea,
-  lunghezza della linea o spazio visibile), il cursore che si vedeva resta in vista
-  (`cursorInView`, poi `ensureVisible`); se l'utente ha scorso lontano dal cursore, la lista resta
-  dov'è. *Perché in `layout`:* le cause sono tante (anteprima, finestra, barra laterale, barra dei
-  tempi) e passano tutte da lì.
-  *Perché un livello di zoom e non una vista più una misura:* Ctrl+rotellina attraversa le viste
-  in un solo gesto (Dettagli → Elenco → Icone), e la cartella si ricorda con un numero.
-  *Misurato:* la cartella di prova da 904 file in Elenco, frame 0,05–0,10 ms, come Dettagli.
+- **Lista virtualizzata:** si disegnano solo le voci visibili.
+  - **Linee:** Dettagli, Elenco e Icone passano dalle stesse funzioni (`itemRect`, `itemBg`,
+    `itemAt`, `gridParts`, `listParts` in `app.cpp`): le voci stanno su *linee* di `perLine` voci
+    (una riga in Dettagli, una riga di celle in Icone, una colonna in Elenco) e lo scorrimento va
+    lungo l'asse delle linee: `lineLen`, `viewLen`, `contentLen` e `scrollOffset` dicono quanto è
+    lunga una linea, quanto se ne vede e di quanto si spostano le voci in x o in y. Così tastiera,
+    rotellina, barra di scorrimento (orizzontale in Elenco), rettangolo, trascinamento e cursore
+    sono un codice solo per le tre viste; il rettangolo tiene il punto di partenza in coordinate
+    del contenuto su tutti e due gli assi.
+  - **Bordo destro** delle voci: `itemsRight` (`app.h`), prima della barra verticale, e in Elenco,
+    che non ce l'ha, fino al bordo della lista.
+  - **Cursore in vista:** quando `layout` cambia la geometria (voci per linea, lunghezza della linea
+    o spazio visibile), il cursore che si vedeva resta in vista (`cursorInView`, poi
+    `ensureVisible`); se l'utente ha scorso lontano dal cursore, la lista resta dov'è. *Perché in
+    `layout`:* le cause sono tante (anteprima, finestra, barra laterale, barra dei tempi) e passano
+    tutte da lì.
+  - *Perché un livello di zoom e non una vista più una misura:* Ctrl+rotellina attraversa le viste
+    in un solo gesto (Dettagli → Elenco → Icone), e la cartella si ricorda con un numero.
+  - *Misurato:* la cartella di prova da 904 file in Elenco, frame 0,05–0,10 ms, come Dettagli.
 - **Selezione multipla:** la selezione è un flag per voce, quindi resiste a ordinamento, filtro e
   ricariche automatiche, che la ricostruiscono per nome. Il cursore è separato dalla selezione, con
   un'ancora per gli intervalli. Il filtro tiene le voci selezionate che restano visibili; se la
   selezione era di una sola voce, passa al primo risultato.
-- **Selezione col rettangolo** (`listmouse.cpp`): ogni movimento ricalcola la selezione dalla
-  copia fatta al clic (memset/memcpy più le righe toccate). Una ricarica della stessa cartella
-  (`listReload`, anche nell'anteprima) rifà per nome quella copia e l'ancora (`mqReload`, col
-  Listing vecchio ancora vivo) e il rettangolo continua. La rimappatura per nome è una sola,
-  `remapByName` (`app.cpp`): flag di selezione e indici di voce, usata da `listReload` (selezione,
-  ancora, cursore, voce in rinomina) e da `mqReload`. Il punto di partenza è in coordinate del
-  contenuto, ma segue la sua voce (`MQ.start`, sullo spazio vuoto la più vicina, `cellAt`): a ogni
-  `applyFilter` (ricarica, filtro, gruppi, un totale di cartella arrivato: `refilterQuiet`) e a
-  ogni `layoutItems` (zoom, finestra, anteprima; cioè a ogni frame, in O(1) con l'indice di vista
-  `MQ.startVi`, ricercato solo da `applyFilter` e `mqReload`, che cambiano la vista) `mqFollow` lo
-  sposta quanto la sua cella
-  (`itemRect`); da una voce su tutti e due gli assi, dallo
-  spazio vuoto solo lungo l'asse delle linee (in Icone la voce più vicina che va a capo porterebbe
-  il punto di là dalla riga). Nella ricarica `applyFilter` la salta (`MQ.cur` è ancora il Listing
-  vecchio) e la chiama `mqReload` dopo la rimappatura. `MQ.cur` è il `Listing::id` (un numero unico
-  per processo, dato alla creazione), non l'indirizzo: un Listing liberato fuori dalla ricarica
-  (navigazione, schede, anteprima) poteva lasciare il suo indirizzo alla cartella dopo, presa per
-  quella del rettangolo (premuto senza muovere, poi Alt+↑ due volte); lo stesso vale per il clic
-  sulla destinazione di un collegamento (`A.linkPressFor`). Una ricarica tra pressione e rilascio
-  (Download che riceve file) porta `A.linkPressFor` al Listing nuovo e ritrova la voce premuta per
-  nome (`listReload`, con `remapByName`): prima il clic non apriva la cartella. Dallo spazio vuoto, una vista con le
-  linee sull'altro asse (Ctrl+rotellina tra Dettagli o Icone ed Elenco, col tasto premuto;
-  `mqAxisLost`) chiude il rettangolo partito, tenendo la selezione fatta: sull'asse che non segue,
-  l'inizio resterebbe nella coordinata della vista di prima, anche fuori dalla lista. Lo controllano
-  anche `mqUpdate` e `mqStart`, perché nell'anteprima la vista cambia subito e la geometria al
-  frame dopo (`previewZoom`). Il rettangolo solo armato resta armato, così il clic sull'intestazione
-  di un gruppo vale ancora, ma non parte più (`mqStart`): riprendere il punto premuto nella vista
-  nuova non va, perché `layoutItems` gira prima che `viewRelayout` e `pvPaneLayout` fissino lo
-  scorrimento.
-  Un file nuovo dopo l'ultima voce, col rettangolo partito sotto, entra nel rettangolo (DESIGN §7).
-  *Perché:* con il punto fermo, un file nuovo in cima faceva partire il rettangolo dalla voce sopra
-  (visto l'1/12: da file-30, selezione file-25…29). *Provato* (prompt 016): Dettagli, Elenco,
-  Icone (da una voce) e anteprima di una cartella con un file nuovo in cima; Dettagli per
-  Dimensione con una cartella nuova che col totale passa nel gruppo dei file; con la build finale
-  di nuovo Dettagli da file-30 (2/12). *Misurato* (2/12, `build.bat dev`, WinSxS con 30.734 voci
-  tutte selezionate, F5 ripetuto, "ultima ricarica" in F12): 67,4–77,0 ms, mediana 69,1 (6
-  ricariche) con `remapByName`, contro 68,5–73,8 ms, mediana 70,6 (6) con la build di prima
-  (c0200f1): nessuna differenza fuori dal rumore. Lettura 29–31 ms, chiavi 9–9,6, ordinamento
-  4 ms in tutte e due. Di quei tempi, 22–28 ms erano `remapByName` sul thread UI (il "messaggio
-  lento 0x8001" di ogni F5 nel registro), con un nome copiato in una `std::wstring` per ogni voce
-  selezionata e per ogni voce letta. Ora le due letture si scorrono insieme, perché hanno le voci
-  nello stesso ordine: una voce si riconosce dal nome che nel Listing vecchio viene al suo posto; le
-  poche fuori posto (aggiunte, o dopo voci tolte) si cercano scorrendo il Listing vecchio (indietro
-  solo se qualche voce è stata saltata); oltre 8 si usa la tabella dei nomi selezionati, con viste
-  sul Listing vecchio e senza copie. *Misurato* (2/12, `build.bat dev`, misura temporanea intorno a
-  `remapByName`): WinSxS tutta selezionata, F5, da 22,5–27,9 ms a 1,2–1,3 (il messaggio intero
-  da 23–28,5 a 1,9–2,0; con una voce sola selezionata era 6–7 ms); cartella di prova da 30.000
-  file tutta selezionata, F5 e file aggiunti in testa e in mezzo, uno tolto in mezzo, tre tolti in
-  testa, 20 aggiunti e tolti in fondo insieme: 0,7–1,2 ms ognuna (con la sola tabella per le voci
-  fuori posto erano 9–12). *Provato*, con i conteggi nel registro: le voci aggiunte non
-  selezionate, quella tolta esce dalla selezione (30.020 → 30.019), le altre restano; nella
-  cartella di prova piccola un file nuovo in cima sposta tutte le voci e cursore e ancora seguono la
-  loro voce (provato con la prima versione; la ricerca degli indici non è cambiata dopo). Chiuso col tasto premuto, `MQ.lost` tiene
-  fermi hover e tooltip fino al rilascio. Comportamento: `DESIGN.md`, "Rettangolo di selezione".
+- **Selezione col rettangolo** (`listmouse.cpp`; comportamento in DESIGN §7, "Rettangolo di
+  selezione"):
+  - **Selezione:** ogni movimento la ricalcola dalla copia fatta al clic (memset/memcpy più le
+    righe toccate). *Misurato:* al massimo 0,01 ms a movimento con 30.734 voci (WinSxS).
+  - **Ricarica della stessa cartella** (`listReload`, anche nell'anteprima): `mqReload`, col
+    Listing vecchio ancora vivo, rifà per nome la copia e l'ancora, e il rettangolo continua.
+  - **`remapByName`** (`app.cpp`), la sola rimappatura per nome (flag di selezione e indici di
+    voce), usata da `listReload` (selezione, ancora, cursore, voce in rinomina) e da `mqReload`. Le
+    due letture hanno le voci nello stesso ordine e si scorrono insieme: una voce si riconosce dal
+    nome che nel Listing vecchio viene al suo posto; le poche fuori posto (aggiunte, o dopo voci
+    tolte) si cercano scorrendo il Listing vecchio (indietro solo se qualche voce è stata
+    saltata); oltre 8 si usa la tabella dei nomi selezionati, con viste sul Listing vecchio e
+    senza copie. *Perché:* copiare un nome in una `std::wstring` per ogni voce selezionata e letta
+    costava 22–28 ms sul thread UI a ogni F5 in WinSxS (il "messaggio lento 0x8001"), e la sola
+    tabella per le voci fuori posto 9–12 ms. *Misurato* (2/12, `build.bat dev`, misura temporanea
+    intorno a `remapByName`): WinSxS tutta selezionata, F5, 1,2–1,3 ms (il messaggio intero
+    1,9–2,0; lettura 29–31 ms, chiavi 9–9,6, ordinamento 4); cartella di prova da 30.000 file
+    tutta selezionata, F5 e file aggiunti in testa e in mezzo, uno tolto in mezzo, tre tolti in
+    testa, 20 aggiunti e tolti in fondo insieme: 0,7–1,2 ms ognuna.
+  - **Punto di partenza:** in coordinate del contenuto, ma segue la sua voce (`MQ.start`, sullo
+    spazio vuoto la più vicina, `cellAt`). `mqFollow` lo sposta quanto la sua cella (`itemRect`) a
+    ogni `applyFilter` (ricarica, filtro, gruppi, un totale di cartella arrivato:
+    `refilterQuiet`) e a ogni `layoutItems` (zoom, finestra, anteprima; cioè a ogni frame, in O(1)
+    con l'indice di vista `MQ.startVi`, ricercato solo da `applyFilter` e `mqReload`, che cambiano
+    la vista). Da una voce su tutti e due gli assi, dallo spazio vuoto solo lungo l'asse delle linee
+    (in Icone la voce più vicina che va a capo porterebbe il punto di là dalla riga). Nella
+    ricarica `applyFilter` la salta (`MQ.cur` è ancora il Listing vecchio) e la chiama `mqReload`
+    dopo la rimappatura. *Perché:* con il punto fermo, un file nuovo in cima fa partire il
+    rettangolo dalla voce sopra.
+  - **`MQ.cur` è il `Listing::id`** (un numero unico per processo, dato alla creazione), non
+    l'indirizzo: un Listing liberato fuori dalla ricarica (navigazione, schede, anteprima) può
+    lasciare il suo indirizzo alla cartella dopo, che sarebbe presa per quella del rettangolo. Lo
+    stesso per il clic sulla destinazione di un collegamento (`A.linkPressFor`): una ricarica tra
+    pressione e rilascio (Download che riceve file) lo porta al Listing nuovo e ritrova la voce
+    premuta per nome (`listReload`, con `remapByName`).
+  - **Cambio d'asse** (`mqAxisLost`): dallo spazio vuoto, una vista con le linee sull'altro asse
+    chiude il rettangolo partito, tenendo la selezione fatta: sull'asse che non segue, l'inizio
+    resterebbe nella coordinata della vista di prima, anche fuori dalla lista. Lo controllano
+    anche `mqUpdate` e `mqStart`, perché nell'anteprima la vista cambia subito e la geometria al
+    frame dopo (`previewZoom`). Il rettangolo solo armato resta armato, così il clic
+    sull'intestazione di un gruppo vale ancora, ma non parte più (`mqStart`): riprendere il punto
+    premuto nella vista nuova non va, perché `layoutItems` gira prima che `viewRelayout` e
+    `pvPaneLayout` fissino lo scorrimento.
+  - **Chiuso col tasto premuto:** `MQ.lost` tiene fermi hover e tooltip fino al rilascio.
 - **Colonne** (`columns.cpp`): una tabella (`kCols`, per `COL_*`) dice titolo, chiave in
   `impostazioni.txt`, allineamento e verso del primo ordinamento; `kColOrder` l'ordine sullo
   schermo, `kColYield` quello in cui cedono con la finestra stretta. Layout, intestazione, celle,
@@ -464,174 +466,173 @@ condivise sono in `app.h`.
   spazio di allineamento della voce; la data di creazione porta la voce da 40 a 48 byte.
   Le estensioni nascoste accorciano solo il testo disegnato (`shownLen`): nomi, filtro e percorsi
   restano interi.
-- **Filtro per colonna** (`columns.cpp`): `colBucket(col, voce, ctx)` dice in quale valore di una
-  colonna sta una voce, con una chiave che non dipende dalla lettura (un periodo, un anno, una
-  fascia, un bit d'attributo; per Tipo l'estensione come testo, puntata dentro `Listing::lower`).
-  Il filtro (`ColFilter`: le chiavi scelte per colonna, le estensioni in ordine) è della lista come
-  quello per nome: sta in `App`, si scambia con `TabState` (`tabSwap`) e con `ListPane`
-  (`paneSwap`), si azzera in `onListing` e resta con le ricariche, che passano da `applyFilter`.
-  `filterInto` applica il filtro per nome e poi quelli delle colonne (`colMatchInit` una volta,
-  `colMatches` per voce: le chiavi sotto 64 come bit, le estensioni con la ricerca binaria);
-  saltando una colonna dà le voci da contare nel suo menu (`colValues`), così i numeri non cambiano
-  mentre si spunta. `ColCtx` prepara una volta per applicazione ciò che serve oltre alla voce: gli
-  inizi dei periodi in ora locale come FILETIME UTC (`TzSpecificLocalTimeToSystemTime`, e una
-  tabella degli inizi d'anno dal 1980; prima si calcola voce per voce) e i totali delle cartelle già
-  contati (`dirSizeTotals`). `applyFilter` ne prepara uno solo per filtro e gruppi (`viewCtxCols`:
-  le colonne filtrate e quella dei gruppi), passato a `filterInto` e a `groupsBuild`: con filtro e
-  gruppi per Dimensione i totali si leggono una volta, cioè una presa di `DS.lock` e 30.732
-  ricerche in WinSxS invece di due. Con il filtro per Dimensione un totale che arriva può cambiare
-  la vista: `onDirSize` arma un timer (al più una volta ogni `DS_REFILTER`, 250 ms) e
-  `refilterQuiet` rifiltra senza far scorrere la lista (`viewUsesDirTotals`: anche con i gruppi
-  per Dimensione). Le cartelle non ancora contate stanno in "Cartelle", spesso fuori dalla vista:
-  `dirSizeQueueCurrent` mette in coda, dopo quelle visibili, anche le cartelle che passano gli
-  altri filtri (`filterInto` senza Dimensione), altrimenti non entrerebbero mai; accendere o
-  spegnere la dimensione delle cartelle rifiltra prima di rifare la coda.
-  *Perché 250 ms e non `WATCH_BATCH`:* in WinSxS un rifiltro con filtro e gruppi per Dimensione
-  costa circa 6,4 ms (le ricerche di 30.732 cartelle nella cache dei totali); ogni 50 ms, per tutto
-  il conto, sarebbe più del 10% del thread UI, ogni 250 ms circa il 3%. Se non bastasse: i totali
-  tenuti per voce nel `Listing`, aggiornati solo per le cartelle arrivate.
-  *Il giorno:* "Oggi", "Ieri"… valgono fino a mezzanotte. Con un filtro o i gruppi per una data
-  (`viewUsesDates`) `applyFilter` arma il timer 19 alla prossima mezzanotte locale
-  (`dayTimerUpdate`), che rifà la vista con `refilterQuiet` e si riarma; anche `WM_TIMECHANGE` e
-  il ritorno dalla sospensione (`WM_POWERBROADCAST`) passano da `onDayChange`. Senza date nella
-  vista il timer è spento: a riposo nessun lavoro. Vale per la lista di App (non dall'anteprima di
-  una cartella); le altre schede si ricaricano, e quindi si rifiltrano, quando tornano attive.
-  *Perché le chiavi e non le etichette:* il confronto per voce resta un bit o un `wcscmp`, e il
-  filtro sopravvive a una rilettura della stessa cartella.
-  *Perché il menu resta aperto:* `MenuItem::keep` (voce a spunta): `menuExec` cambia la spunta e
-  non chiude; il doppio clic su un menu aperto conta come un clic in più (`WM_LBUTTONDBLCLK`).
-- **Gruppi** (`columns.cpp` per la tabella, `app.cpp` per la geometria): `A.groupCol` è della
-  cartella (`viste.txt`, terza colonna con la chiave di `kCols`; `FolderView::group`), `A.groupClosed`
-  (i valori chiusi, come `ColValue`) della scheda; tutti e due si scambiano con `TabState` e
-  `ListPane`, e l'anteprima di una cartella non ha gruppi. `applyFilter`, dopo `filterInto`, chiama
-  `groupsBuild`: `colBucket` per ogni voce della vista, i valori contati con `ColTally` (lo stesso
-  contatore del menu del filtro, `colValues`), ordinati con `colValueBefore` (rovesciato se la lista
-  è ordinata per la stessa colonna al contrario), poi la vista riordinata per gruppo con un
-  ordinamento stabile per rango in O(n): dentro un gruppo resta l'ordinamento della lista. Ogni
-  `Group` dice valore, `first` e `n` nella vista (0 se chiuso: le sue voci escono dalla vista come
-  col filtro, quindi selezione, Ctrl+A e contatori non le vedono senza codice in più), `total` e
-  `at`, l'inizio lungo l'asse. `A.view` resta di sole voci: le intestazioni stanno solo nella
-  geometria. `groupsPlace` (in `layoutItems` e dopo `applyFilter`) calcola `at`: in Dettagli e Icone
-  un'intestazione alta una riga e le linee del gruppo, in Elenco la prima riga in alto è delle
-  intestazioni (`perLine` - 1 voci per colonna) e ogni gruppo comincia una colonna; `GROUP_GAP` tra
-  i gruppi. Le funzioni della lista virtualizzata passano da lì: `itemAlong` (inizio della linea di
-  una voce), `itemRect`, `itemAt`, `contentLen`, `itemsInSpan` (le voci tra due posizioni lungo
-  l'asse, per il disegno e il rettangolo), `groupHeadAt` (intestazione sotto il mouse),
-  `cursorInView`, `ensureVisible`, `scrollToItem`; la tastiera per linee con `lineStep` (linea
-  accanto, attraverso i gruppi aperti) e `pageStep` (PagSu/PagGiù in pixel). Senza gruppi
-  `A.groups` è vuota e il codice fa i conti di prima. Il clic sull'intestazione (`groupToggle`)
-  vale al rilascio, come la destinazione di un collegamento, e rifiltra con `refilterQuiet`: la
-  lista non scorre (un doppio clic non apre la voce che, chiudendo in fondo, finisce sotto il
-  mouse: `A.groupClickAt`). Il tempo di `groupsBuild` più `groupsPlace` è `A.groupMs`: riga "gruppi" di
-  F12 (con il numero di gruppi) e "gruppi lenti" nel registro oltre `LOG_MSG`.
-  *Perché `A.view` di sole voci:* indici di vista, selezione, cursore, rettangolo, trascinamento e
-  anteprima restano quelli di prima; una voce finta per l'intestazione avrebbe chiesto un controllo
-  in ognuno.
+- **Filtro per colonna** (`columns.cpp`):
+  - **Chiavi:** `colBucket(col, voce, ctx)` dice in quale valore di una colonna sta una voce, con
+    una chiave che non dipende dalla lettura (un periodo, un anno, una fascia, un bit d'attributo;
+    per Tipo l'estensione come testo, puntata dentro `Listing::lower`). *Perché le chiavi e non le
+    etichette:* il confronto per voce resta un bit o un `wcscmp`, e il filtro sopravvive a una
+    rilettura della stessa cartella.
+  - **Il filtro** (`ColFilter`: le chiavi scelte per colonna, le estensioni in ordine) è della
+    lista come quello per nome: sta in `App`, si scambia con `TabState` (`tabSwap`) e con
+    `ListPane` (`paneSwap`), si azzera in `onListing` e resta con le ricariche, che passano da
+    `applyFilter`.
+  - **`filterInto`** applica il filtro per nome e poi quelli delle colonne (`colMatchInit` una
+    volta, `colMatches` per voce: le chiavi sotto 64 come bit, le estensioni con la ricerca
+    binaria); saltando una colonna dà le voci da contare nel suo menu (`colValues`), così i numeri
+    non cambiano mentre si spunta.
+  - **`ColCtx`** prepara una volta per applicazione ciò che serve oltre alla voce: gli inizi dei
+    periodi in ora locale come FILETIME UTC (`TzSpecificLocalTimeToSystemTime`, e una tabella
+    degli inizi d'anno dal 1980; prima del 1980 si calcola voce per voce) e i totali delle cartelle
+    già contati (`dirSizeTotals`). `applyFilter` ne prepara uno solo per filtro e gruppi
+    (`viewCtxCols`: le colonne filtrate e quella dei gruppi), passato a `filterInto` e a
+    `groupsBuild`: con filtro e gruppi per Dimensione i totali si leggono una volta, cioè una presa
+    di `DS.lock` e 30.732 ricerche in WinSxS invece di due.
+  - **Totali che arrivano:** con il filtro per Dimensione un totale può cambiare la vista:
+    `onDirSize` arma un timer (al più una volta ogni `DS_REFILTER`, 250 ms) e `refilterQuiet`
+    rifiltra senza far scorrere la lista (`viewUsesDirTotals`: anche con i gruppi per Dimensione).
+    Le cartelle non ancora contate stanno in "Cartelle", spesso fuori dalla vista:
+    `dirSizeQueueCurrent` mette in coda, dopo quelle visibili, anche le cartelle che passano gli
+    altri filtri (`filterInto` senza Dimensione), altrimenti non entrerebbero mai; accendere o
+    spegnere la dimensione delle cartelle rifiltra prima di rifare la coda. *Perché 250 ms e non
+    `WATCH_BATCH`:* in WinSxS un rifiltro con filtro e gruppi per Dimensione costa circa 6,4 ms (le
+    ricerche di 30.732 cartelle nella cache dei totali); ogni 50 ms, per tutto il conto, sarebbe più
+    del 10% del thread UI, ogni 250 ms circa il 3%. Se non bastasse: i totali tenuti per voce nel
+    `Listing`, aggiornati solo per le cartelle arrivate.
+  - **Il giorno:** "Oggi", "Ieri"… valgono fino a mezzanotte. Con un filtro o i gruppi per una data
+    (`viewUsesDates`) `applyFilter` arma il timer 19 alla prossima mezzanotte locale
+    (`dayTimerUpdate`), che rifà la vista con `refilterQuiet` e si riarma; anche `WM_TIMECHANGE` e
+    il ritorno dalla sospensione (`WM_POWERBROADCAST`) passano da `onDayChange`. Senza date nella
+    vista il timer è spento: a riposo nessun lavoro. Vale per la lista di App (non per l'anteprima
+    di una cartella); le altre schede si ricaricano, e quindi si rifiltrano, quando tornano attive.
+  - **Il menu resta aperto:** `MenuItem::keep` (voce a spunta): `menuExec` cambia la spunta e non
+    chiude; il doppio clic su un menu aperto conta come un clic in più (`WM_LBUTTONDBLCLK`).
+- **Gruppi** (`columns.cpp` per la tabella, `app.cpp` per la geometria; comportamento in DESIGN
+  §7, "Gruppi"):
+  - **Stato:** `A.groupCol` è della cartella (`viste.txt`, terza colonna con la chiave di `kCols`;
+    `FolderView::group`), `A.groupClosed` (i valori chiusi, come `ColValue`) della scheda; tutti e
+    due si scambiano con `TabState` e `ListPane`, e l'anteprima di una cartella non ha gruppi.
+  - **`groupsBuild`**, chiamata da `applyFilter` dopo `filterInto`: `colBucket` per ogni voce della
+    vista, i valori contati con `ColTally` (lo stesso contatore del menu del filtro, `colValues`),
+    ordinati con `colValueBefore` (rovesciato se la lista è ordinata per la stessa colonna al
+    contrario), poi la vista riordinata per gruppo con un ordinamento stabile per rango in O(n):
+    dentro un gruppo resta l'ordinamento della lista. Ogni `Group` dice valore, `first` e `n` nella
+    vista (0 se chiuso: le sue voci escono dalla vista come col filtro, quindi selezione, Ctrl+A e
+    contatori non le vedono senza codice in più), `total` e `at`, l'inizio lungo l'asse.
+  - **`A.view` resta di sole voci:** le intestazioni stanno solo nella geometria. *Perché:* indici
+    di vista, selezione, cursore, rettangolo, trascinamento e anteprima non cambiano; una voce
+    finta per l'intestazione avrebbe chiesto un controllo in ognuno.
+  - **Geometria:** `groupsPlace` (in `layoutItems` e dopo `applyFilter`) calcola `at`: in Dettagli e
+    Icone un'intestazione alta una riga e le linee del gruppo, in Elenco la prima riga in alto è
+    delle intestazioni (`perLine` - 1 voci per colonna) e ogni gruppo comincia una colonna;
+    `GROUP_GAP` tra i gruppi. Le funzioni della lista virtualizzata passano da lì: `itemAlong`
+    (inizio della linea di una voce), `itemRect`, `itemAt`, `contentLen`, `itemsInSpan` (le voci tra
+    due posizioni lungo l'asse, per il disegno e il rettangolo), `groupHeadAt` (intestazione sotto
+    il mouse), `cursorInView`, `ensureVisible`, `scrollToItem`; la tastiera per linee con
+    `lineStep` (linea accanto, attraverso i gruppi aperti) e `pageStep` (PagSu/PagGiù in pixel).
+    Senza gruppi `A.groups` è vuota e i conti sono quelli della lista semplice.
+  - **Clic sull'intestazione** (`groupToggle`): vale al rilascio, come la destinazione di un
+    collegamento, e rifiltra con `refilterQuiet`, così la lista non scorre. `A.groupClickAt`: un
+    doppio clic non apre la voce che, chiudendo un gruppo in fondo, finisce sotto il mouse.
+  - **Misura:** il tempo di `groupsBuild` più `groupsPlace` è `A.groupMs`: riga "gruppi" di F12
+    (con il numero di gruppi) e "gruppi lenti" nel registro oltre `LOG_MSG`.
 - **Colonne ridimensionabili** (`listmouse.cpp`): il doppio clic su un bordo adatta la colonna
   senza formattare ogni voce, perché le date hanno tutte la stessa forma, per le dimensioni basta
   il valore più grande di ogni unità, e Tipo e Attributi si misurano una volta per estensione e
   per combinazione di lettere. Le larghezze valgono per tutte le cartelle e si salvano al
   rilascio in `impostazioni.txt`. Dallo stesso codice passano i bordi della barra laterale e
   dell'anteprima.
-- **Aggiornamento in tempo reale** (`watch.cpp`): un thread osserva la cartella con
-  `ReadDirectoryChangesW`. Le notifiche si raggruppano (al massimo una ricarica ogni
-  `WATCH_BATCH`, 50 ms) e la cartella si rilegge in background, conservando selezione, scroll e
-  filtro. Lo stesso thread osserva anche la cartella superiore: se la cartella corrente viene
-  rinominata o spostata la segue (`GetFinalPathNameByHandleW`); se viene eliminata o finisce nel
-  Cestino, risale di un livello. Aprire e chiudere le cartelle osservate lo fa il thread. Una
-  rilettura che fallisce perché la condivisione non si apre (`netBlocked`: la rete cade, il thread
-  perde la cartella e chiede la rilettura) non vuol dire che la cartella non c'è: la lista resta,
-  la voce di rete lo dice (`listErrNotice` → `sideNetResult`) e F5 riprova; gli altri errori
-  passano da `folderGone`. Fino alla 1.0.0-beta.9 anche quelli di rete risalivano di un livello.
-  Durante l'apertura di un'altra cartella (`A.loading`) la cartella aperta non si rilegge, ma un
-  cambiamento arrivato intanto, una ricarica scartata dalla navigazione, una voce attesa chiesta
-  intanto (`listSelectNow`) o una scheda tornata attiva a metà caricamento (non osservata mentre
-  non lo era) lo segnano (`refreshAgain`): se la cartella nuova non si apre (`onListing`, ramo
-  d'errore) si rilegge quella in cui si resta, salvo che fosse proprio lei a non aprirsi per la
-  rete (un secondo avviso uguale). La scheda tornata attiva a metà caricamento riprende a osservare
-  la cartella in cui è, come ogni navigazione, così chi ci resta riceve ancora i cambiamenti. Prima quei cambiamenti si perdevano, e con loro la voce attesa di una
-  Nuova cartella, che apriva la rinomina a un cambiamento molto più tardi.
-  Se invece la cartella nuova si apre, `onListing` spegne anche il timer 3 (`WATCH_BATCH`) armato
-  da un cambiamento della cartella lasciata, che scattando dopo rileggeva quella appena arrivata
-  (una lettura in più per navigazione, in quella finestra di 50 ms), e azzera `refreshAgain`. Non
-  se l'ultima notifica (`A.changeLast`) è arrivata dopo la partenza della lettura (`A.loadStart`)
-  e la cartella aperta è legata a quella osservata (la stessa riaperta, quella spostata
-  `A.movedTo`, una sua sottocartella, la cartella sopra): la notifica può dire un cambiamento che
-  la lettura non ha visto. Allora il timer resta e, se è già scattato durante la lettura
-  (`refreshAgain`), si rilegge dopo `startWatch`, insieme alla rilettura della voce attesa (una
-  sola). Una cartella che non c'entra non si rilegge anche se quella lasciata cambia di continuo.
-  La cartella osservata spostata o eliminata durante l'apertura (`onDirMoved`) conta come una
-  notifica (`changeLast`, `refreshAgain`): se si stava aprendo la cartella sopra (Backspace), la
-  sua lettura poteva avere il nome vecchio e si rilegge. Non se si apre proprio lei o una cartella
-  dentro di lei: lì `onListing` cambia solo il percorso, e rileggerla era una lettura in più (sotto,
-  percorso ribasato). Lo stesso timer lo spengono
-  (`watchTimerStop`) il cambio di scheda e il ramo d'errore che rileggono subito, che prima
-  leggevano due volte. Provato il 2/12 con `prove\clic.py`: un file
-  creato da fuori e, 15 ms dopo, il clic su un preferito di un'altra cartella; F12 conta la
-  notifica in più e nessuna ricarica.
-  Allo stesso modo la cartella aperta rinominata, spostata o eliminata durante l'apertura di
-  un'altra (`onDirMoved`) non fa partire una navigazione (fino alla 1.0.0-beta.11 lo spostamento
-  cambiava `A.gen` e scartava la lettura in corso, con "caricamento…" senza fine; l'eliminazione
-  sostituiva la cartella chiesta con quella sopra): il percorso nuovo si segna (`A.movedTo`, nel
-  guscio della scheda se la si lascia a metà caricamento: `TabState::pendingMoved`) e, se si resta
-  qui, il ramo d'errore di `onListing` la rilegge lì con "Cartella spostata in …" se l'errore non
-  ha già un suo avviso (se l'altra si apre, è il percorso che va in Indietro); se è sparita, la
-  rilettura (`refreshAgain`) porta a `folderGone`. A ogni spostamento seguito l'osservatore riparte
-  subito dove è andata la cartella (`startWatch(n)` in `onDirMoved`, durante un'apertura e no):
-  guardava il nome vecchio nella cartella sopra di prima, e un secondo spostamento non arrivava
-  (durante un'apertura `movedTo` restava il primo; a lista ferma A → A0 → A lasciava la lista su
-  A0, che non c'era più). Se si apriva proprio la cartella spostata o una cartella dentro di lei e
-  la lettura è riuscita (finita prima dello spostamento), le voci valgono ancora: `onListing` cambia
-  solo il percorso della lettura (anche `zipLen`) prima che diventi `A.cur`, con "Cartella spostata
-  in …", così titolo, "Vai a", F5 e le schede usano quello nuovo; i cambiamenti dopo la lettura li
-  dice il confronto della data dell'osservatore (sotto). Di solito non
-  succede: con la cartella aperta da una lettura, o osservata dall'anteprima, Windows rifiuta di
-  rinominare quelle che la contengono. Una cartella che durante un'apertura finisce nel Cestino
-  ferma l'osservatore: riaprendo lo stesso percorso, ricreato intanto, l'osservatore guarderebbe
-  la cartella nel Cestino (`watchingPath`, sotto).
-  Provati il 2/12 con `ZF_LETTURA_LENTA` (sotto): entrati in `A\sub` con `A` rinominata durante la
-  lettura, la lista va in `A2\sub` e Indietro in `A2`; con due rinomine nella stessa lettura in
-  `A4\sub`, e "Vai a" propone `A4\sub`; A → A0 → A a lista ferma resta su `A`.
-  Un avviso (`notice`) arrivato durante un'apertura ricorda la sua generazione (`A.noticeGen`) e
-  resta quando quella cartella arriva: è l'esito di un lavoro partito prima (un preferito-file
-  diventato cartella, una copia), non un avviso della cartella che si lascia.
-- **Cambiamenti tra la lettura e l'osservatore:** l'osservatore della cartella nuova parte in
-  `onListing`, dopo la lettura, e il suo primo `ReadDirectoryChangesW` arriva dopo l'apertura della
-  cartella sul suo thread (in rete anche secondi). Una voce creata, rinominata o tolta in quel buco,
-  o durante la lettura dopo la prima voce, non arrivava finché non cambiava altro. La lettura
-  ricorda la data di modifica della cartella dalla voce "." (`Listing::dirTime`, gratis: è la prima
-  voce di `FindFirstFileExW`; 0 nella radice di un'unità, che non ha ".", e negli zip), e la
-  passa all'osservatore (`watchCheck`): appena pronto, l'osservatore la confronta con quella del
-  suo handle (`GetFileInformationByHandleEx`, `FileBasicInfo`); diverse, manda `WATCH_MISSED`, che
-  vale come una notifica (una rilettura). Il confronto si chiede con un evento dell'osservatore
-  (come lo stop, ognuno chiude la sua copia), con data e generazione in due `LONG64` scritti con
-  `Interlocked`: così vale anche per un osservatore già avviato, senza riavviarlo. Non vede i file
-  che cambiano solo dentro (dimensione, data), che di solito continuano a cambiare e avvisano.
-  `prove\osservatore-prova.cpp` controlla che "." e handle diano la stessa data e che creare,
-  rinominare (anche solo le maiuscole) ed eliminare la cambino: passato su NTFS il 2/12; sulla rete
-  (SMB) non provato, perché `\\localhost\C$` dalla sessione di Claude dà "percorso non trovato".
-  Se su un file system le due date non coincidono, costa una rilettura per apertura: F12 conta i
-  `WATCH_MISSED` ("cambiamenti prima dell'osservatore").
-  Un osservatore che guarda già la cartella letta (`watchingPath`) non riparte mai, né in
-  `onListing` né nella rilettura: riavviarlo scarterebbe le sue notifiche in coda (un file appena
-  creato, un secondo spostamento appena visto: la lista restava su un percorso che non c'era) e
-  riaprirebbe la cartella. Se era partito senza una lettura (cambio di scheda, F5 dopo un
-  osservatore perso, spostamento seguito: `startWatch` senza `from`), la lettura che arriva gli
-  chiede il confronto (`A.watchChecked`); se era partito da una lettura, ha visto tutto da allora.
-  Misurato: il confronto, sul thread dell'osservatore, 1,38 µs (media di 1000 letture della data
-  dall'handle, `prove\osservatore-prova.cpp`, NTFS, 3/12); dal `WATCH_MISSED` allo schermo è una
-  rilettura come le altre (F12, "ultima ricarica"). Provato il 2–3/12 con `ZF_LETTURA_LENTA`: una
-  cartella creata nel buco non compariva (F12: 0 notifiche, 0 ricariche), ora sì (1 notifica, 1
-  ricarica, 1 prima dell'osservatore); senza cambiamenti nessuna ricarica in più; tornando a una
-  scheda una sola ricarica, senza `WATCH_MISSED`.
+- **Aggiornamento in tempo reale** (`watch.cpp`):
+  - **Osservatore:** un thread osserva la cartella con `ReadDirectoryChangesW`. Le notifiche si
+    raggruppano (al massimo una ricarica ogni `WATCH_BATCH`, 50 ms) e la cartella si rilegge in
+    background, conservando selezione, scroll e filtro. Lo stesso thread osserva anche la cartella
+    superiore: se la cartella corrente viene rinominata o spostata la segue
+    (`GetFinalPathNameByHandleW`); se viene eliminata o finisce nel Cestino, risale di un livello.
+    Aprire e chiudere le cartelle osservate lo fa il thread.
+  - **Rete che cade:** una rilettura che fallisce perché la condivisione non si apre (`netBlocked`:
+    il thread perde la cartella e chiede la rilettura) non vuol dire che la cartella non c'è: la
+    lista resta, la voce di rete lo dice (`listErrNotice` → `sideNetResult`) e F5 riprova; gli
+    altri errori passano da `folderGone`.
+  - **Durante l'apertura di un'altra cartella** (`A.loading`) la cartella aperta non si rilegge, ma
+    lo segnano (`refreshAgain`) un cambiamento arrivato intanto, una ricarica scartata dalla
+    navigazione, una voce attesa chiesta intanto (`listSelectNow`) o una scheda tornata attiva a
+    metà caricamento (non osservata mentre non lo era). Se la cartella nuova non si apre
+    (`onListing`, ramo d'errore) si rilegge quella in cui si resta, salvo che fosse proprio lei a
+    non aprirsi per la rete (un secondo avviso uguale). La scheda tornata attiva a metà caricamento
+    riprende a osservare la cartella in cui è, come ogni navigazione. *Perché:* senza, quei
+    cambiamenti andrebbero persi, e con loro la voce attesa di una Nuova cartella, che aprirebbe la
+    rinomina a un cambiamento molto più tardi.
+  - **Timer 3 dopo un'apertura riuscita:** `onListing` spegne il timer 3 (`WATCH_BATCH`) armato da
+    un cambiamento della cartella lasciata, che scattando dopo rileggerebbe quella appena arrivata
+    (una lettura in più per navigazione, in quella finestra di 50 ms), e azzera `refreshAgain`.
+    Non se l'ultima notifica (`A.changeLast`) è arrivata dopo la partenza della lettura
+    (`A.loadStart`) e la cartella aperta è legata a quella osservata (la stessa riaperta, quella
+    spostata `A.movedTo`, una sua sottocartella, la cartella sopra): la notifica può dire un
+    cambiamento che la lettura non ha visto. Allora il timer resta e, se è già scattato durante la
+    lettura (`refreshAgain`), si rilegge dopo `startWatch`, insieme alla rilettura della voce
+    attesa (una sola). Una cartella che non c'entra non si rilegge anche se quella lasciata cambia
+    di continuo. Lo stesso timer lo spengono (`watchTimerStop`) il cambio di scheda e il ramo
+    d'errore, che rileggono subito: altrimenti leggerebbero due volte.
+  - **La cartella osservata spostata o eliminata durante un'apertura** (`onDirMoved`):
+    - conta come una notifica (`changeLast`, `refreshAgain`): se si stava aprendo la cartella sopra
+      (Backspace), la sua lettura poteva avere il nome vecchio e si rilegge. Non se si apre proprio
+      lei o una cartella dentro di lei: lì `onListing` cambia solo il percorso (sotto);
+    - non fa partire una navigazione, che cambierebbe `A.gen` e scarterebbe la lettura in corso
+      ("caricamento…" senza fine), o sostituirebbe la cartella chiesta con quella sopra. Il
+      percorso nuovo si segna (`A.movedTo`, nel guscio della scheda se la si lascia a metà
+      caricamento: `TabState::pendingMoved`) e, se si resta qui, il ramo d'errore di `onListing`
+      la rilegge lì con "Cartella spostata in …" se l'errore non ha già un suo avviso (se l'altra
+      si apre, è il percorso che va in Indietro); se è sparita, la rilettura (`refreshAgain`)
+      porta a `folderGone`;
+    - a ogni spostamento seguito l'osservatore riparte subito dove è andata la cartella
+      (`startWatch(n)` in `onDirMoved`, durante un'apertura e no): guardando il nome vecchio nella
+      cartella sopra di prima, un secondo spostamento non arriverebbe;
+    - se si apriva proprio la cartella spostata o una cartella dentro di lei e la lettura è
+      riuscita (finita prima dello spostamento), le voci valgono ancora: `onListing` cambia solo il
+      percorso della lettura (anche `zipLen`) prima che diventi `A.cur`, con "Cartella spostata in
+      …", così titolo, "Vai a", F5 e le schede usano quello nuovo; i cambiamenti dopo la lettura li
+      dice il confronto della data dell'osservatore (sotto). Di solito non succede: con la
+      cartella aperta da una lettura, o osservata dall'anteprima, Windows rifiuta di rinominare
+      quelle che la contengono;
+    - finita nel Cestino, ferma l'osservatore: riaprendo lo stesso percorso, ricreato intanto,
+      l'osservatore guarderebbe la cartella nel Cestino (`watchingPath`, sotto).
+  - **Avvisi durante un'apertura:** un `notice` ricorda la sua generazione (`A.noticeGen`) e resta
+    quando quella cartella arriva (DESIGN §7, "Avvisi").
+- **Cambiamenti tra la lettura e l'osservatore:**
+  - **Il buco:** l'osservatore della cartella nuova parte in `onListing`, dopo la lettura, e il suo
+    primo `ReadDirectoryChangesW` arriva dopo l'apertura della cartella sul suo thread (in rete
+    anche secondi). Una voce creata, rinominata o tolta in quel buco, o durante la lettura dopo la
+    prima voce, non arriverebbe finché non cambia altro.
+  - **Il confronto delle date:** la lettura ricorda la data di modifica della cartella dalla voce
+    "." (`Listing::dirTime`, gratis: è la prima voce di `FindFirstFileExW`; 0 nella radice di
+    un'unità, che non ha ".", e negli zip), e la passa all'osservatore (`watchCheck`): appena
+    pronto, l'osservatore la confronta con quella del suo handle (`GetFileInformationByHandleEx`,
+    `FileBasicInfo`); diverse, manda `WATCH_MISSED`, che vale come una notifica (una rilettura).
+    Il confronto si chiede con un evento dell'osservatore (come lo stop, ognuno chiude la sua
+    copia), con data e generazione in due `LONG64` scritti con `Interlocked`: così vale anche per
+    un osservatore già avviato, senza riavviarlo. Non vede i file che cambiano solo dentro
+    (dimensione, data), che di solito continuano a cambiare e avvisano.
+  - **File system:** `prove\osservatore-prova.cpp` controlla che "." e handle diano la stessa data
+    e che creare, rinominare (anche solo le maiuscole) ed eliminare la cambino; passa su NTFS, la
+    rete e FAT sono in `prove\da-verificare.md`. Se su un file system le due date non coincidono,
+    costa una rilettura per apertura: F12 conta i `WATCH_MISSED` ("cambiamenti prima
+    dell'osservatore").
+  - **`watchingPath`:** un osservatore che guarda già la cartella letta non riparte mai, né in
+    `onListing` né nella rilettura: riavviarlo scarterebbe le sue notifiche in coda (un file appena
+    creato, un secondo spostamento appena visto) e riaprirebbe la cartella. Se era partito senza
+    una lettura (cambio di scheda, F5 dopo un osservatore perso, spostamento seguito: `startWatch`
+    senza `from`), la lettura che arriva gli chiede il confronto (`A.watchChecked`); se era partito
+    da una lettura, ha visto tutto da allora.
+  - *Misurato:* il confronto, sul thread dell'osservatore, 1,38 µs (media di 1000 letture della
+    data dall'handle, `prove\osservatore-prova.cpp`, NTFS, 3/12); dal `WATCH_MISSED` allo schermo è
+    una rilettura come le altre (F12, "ultima ricarica").
 - **`ZF_LETTURA_LENTA`** (solo z-f-dev): la variabile d'ambiente `ZF_LETTURA_LENTA=<ms>` allunga ogni
   lettura di una cartella dopo l'ultima voce (`enumFindFirst`), come una rete lenta, per provare
   ciò che succede tra la lettura e `onListing`.
 - **Una voce attesa durante un'apertura** (`listSelectNow`) segna anche `A.changeLast`, come una
-  notifica: se arriva la stessa cartella la si rilegge (`late`). Prima, in una cartella senza
-  osservatore, una rinomina che cambiava solo le maiuscole durante una riapertura lasciava il nome
-  vecchio: la voce attesa si trova senza badare alle maiuscole, e nessuna notifica chiedeva la
-  rilettura. Non provato a schermo: serve una cartella senza osservatore (rete).
+  notifica: se arriva la stessa cartella la si rilegge (`late`). *Perché:* in una cartella senza
+  osservatore, una rinomina che cambia solo le maiuscole durante una riapertura lascerebbe il nome
+  vecchio: la voce attesa si trova senza badare alle maiuscole, e nessuna notifica chiederebbe la
+  rilettura.
 
 **Perché così.**
 
@@ -647,16 +648,14 @@ condivise sono in `app.h`.
 - con le colonne nuove (WinSxS, 30.734 voci, tutte le colonne visibili): lettura 19,2 ms, chiavi
   8,9 ms, ordinamento per Attributi 5,7 ms e per Data creazione 5,3 ms; preparazione del frame
   0,49 ms (peggiore 0,64); adattamento di Tipo al contenuto 0,22 ms;
-- rettangolo al massimo 0,01 ms a movimento con 30.734 voci (WinSxS); adattamento di una colonna
-  0,11 ms sulle stesse voci;
+- adattamento di una colonna 0,11 ms con 30.734 voci (WinSxS);
 - filtro per colonna su WinSxS (30.734 voci, 30.732 cartelle), MSVC, prima apertura del menu con i
   conteggi e filtro applicato (F12: "menu del filtro di una colonna", "filtro"): Tipo 0,3 e
-  0,1 ms; Data modifica 0,7 e 0,5 ms; Dimensione, con i totali delle cartelle, 8,0 e 6,6 ms (era
-  11,9 e 11,1 prima che `dsEachDir` continuasse l'hash della cartella invece di costruire ogni
-  percorso: il resto sono le ricerche nella cache dei totali). Con filtro e gruppi per Dimensione
-  insieme, mentre si contano le cartelle (tutte le fasce scelte, vista intera, mediana di circa 13
-  rifiltri per giro, due giri alternati, copie strumentate col registro): filtro 6,1–6,5 ms e gruppi
-  0,2 ms, somma 6,3–6,5, invece di 6,5 + 4,4 = 10,8–11,0 quando i gruppi rileggevano i totali;
+  0,1 ms; Data modifica 0,7 e 0,5 ms; Dimensione, con i totali delle cartelle, 8,0 e 6,6 ms (quasi
+  tutto ricerche nella cache dei totali: `dsEachDir` continua l'hash della cartella invece di
+  costruire ogni percorso). Con filtro e gruppi per Dimensione insieme, mentre si contano le
+  cartelle (tutte le fasce scelte, vista intera, mediana di circa 13 rifiltri per giro, due giri
+  alternati, copie strumentate col registro): filtro 6,1–6,5 ms e gruppi 0,2 ms;
 - gruppi su WinSxS (30.734 voci), MSVC, finestra ingrandita (F12, "gruppi": tabella,
   riordino della vista e `groupsPlace`): Tipo 0,79 ms (3 gruppi), Data modifica 0,95, Data creazione
   0,69–1,02 (5 gruppi); Dimensione, con i totali delle cartelle, 7,6 ms, per le stesse ricerche
