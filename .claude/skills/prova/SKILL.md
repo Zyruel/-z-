@@ -54,7 +54,10 @@ può (con il controllo dello schermo); altrimenti gli si chiede uno screenshot. 
 - **Percorsi con `[z]f`:** PowerShell non gestisce le parentesi quadre nei percorsi (Copy-Item,
   Get-FileHash): per copiare e verificare gli exe si usa Bash (`cp`, `sha1sum`). Dalla shell Bash
   i backslash nei testi passati a script (heredoc, sed) possono dimezzarsi o diventare caratteri
-  di controllo: per scrivere percorsi nei file .md si usa lo strumento Edit.
+  di controllo: per scrivere percorsi nei file .md si usa lo strumento Edit. `git clone` non
+  trova `/c/…/[z]f`: si scrive `C:/…/[z]f`. Una prova che cambia file in una copia del repository
+  va in uno script con `set -euo pipefail` e il controllo di `pwd`: nel prompt 025 un `git clone`
+  fallito ha lasciato il `sed` dopo l'heredoc a cambiare il `DESIGN.md` vero.
 - **Python e la console:** `python -I -X utf8` per il codice in linea che stampa testo non ASCII
   (nomi di file, trascrizioni): la console di Windows non è UTF-8 e con `-I` le variabili
   `PYTHONUTF8` e `PYTHONIOENCODING` sono ignorate (4 errori `UnicodeEncodeError` nella

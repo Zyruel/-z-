@@ -1,6 +1,6 @@
 ---
 name: controllo
-description: Controlla che il codice di [z]f segua le regole di CLAUDE.md e docs/DESIGN.md (thread UI, PostMessage e generazione, leggerezza, misure, notice, theme.h e px(), componenti da riusare, foRun, saveDataAsync, kShortcuts, commenti, repository pubblico; e per le cose nuove da cliccare: doppio clic, tasto destro, rotellina con un pannello aperto, dati della versione prima, nomi vecchi rimasti) e scrive un resoconto per gravità, senza toccare il codice. Da usare dopo una funzione nuova, prima di un rilascio, o quando Zyruel chiede un controllo delle regole. Argomento: moduli (thumbs, src/zip.cpp…), "cambiati" (predefinito) o "tutto".
+description: Controlla che il codice di [z]f segua le regole di CLAUDE.md e docs/DESIGN.md (thread UI, PostMessage e generazione, leggerezza, misure, notice, theme.h e px(), componenti da riusare, foRun, saveDataAsync, kShortcuts, commenti, repository pubblico; e per le cose nuove da cliccare: doppio clic, tasto destro, rotellina con un pannello aperto, dati della versione prima, nomi vecchi rimasti; e la storia o le voci troppo lunghe in DESIGN e ARCHITETTURA) e scrive un resoconto per gravità, senza toccare il codice. Da usare dopo una funzione nuova, prima di un rilascio, o quando Zyruel chiede un controllo delle regole. Argomento: moduli (thumbs, src/zip.cpp…), "cambiati" (predefinito) o "tutto".
 ---
 
 # /controllo — le regole di [z]f, controllate sul codice
@@ -262,6 +262,21 @@ provare solo a mano va anche in `prove\da-verificare.md`.
 - I valori citati in DESIGN.md (`PAD_X` 12, `R_M` 8…) coincidono con `theme.h`.
 - Le opzioni di `impostazioni.txt` elencate in ARCHITETTURA coincidono con quelle lette in
   `settings.cpp`.
+- **Niente storia in DESIGN e ARCHITETTURA** (`docs/README.md`, righe dei due file): la regola
+  scritta non è bastata, ARCHITETTURA è raddoppiata in tre rilasci. La parte meccanica la trova
+  `python .claude/skills/controllo/documenti.py [ref]` (in sola lettura): con `cambiati` sulle
+  righe cambiate rispetto a `HEAD` (o al ref dell'ambito, come `origin/main`), con `tutto` sui due
+  file interi. Segnala:
+  - DESIGN: date, "prompt NNN", chi ha scelto (Zyruel, Claude, "proposto da", `idee.md`): data e
+    motivo vanno in `locale/scelte-design.md`;
+  - ARCHITETTURA: date fuori da una misura, "prompt NNN", "*Provato*";
+  - voci di elenco e paragrafi oltre 100 parole (soglia scelta da Zyruel): con `cambiati` quelli
+    toccati, da accorciare o dividere; con `tutto` il numero e i dieci più lunghi, in una riga.
+
+  Chi controlla legge poi le righe che lo script dà come indizio, e giudica: in ARCHITETTURA un
+  "prima…" che racconta il codice vecchio ("prima si scriveva dal thread UI"; "prima di…" che dice
+  l'ordine nel codice va bene) e una misura con il confronto con la build di prima (di una misura
+  resta solo l'ultima; il confronto tra due modi di fare la stessa cosa, misurati insieme, resta).
 
 ### Eccezioni scritte (non sono violazioni)
 
