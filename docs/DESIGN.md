@@ -1369,5 +1369,43 @@ dell'applicazione: ogni comando ha il suo posto, e un menu che li raccoglie sare
 
 ## 10. Elementi previsti
 
-Nessuno al momento. Un elemento previsto si descrive qui prima di costruirlo, poi passa nella
-sezione 7.
+Un elemento previsto si descrive qui prima di costruirlo, poi passa nella sezione 7.
+
+### Tutte le finestre in un solo processo (prompt 030, 3/12/2026)
+
+Oggi ogni finestra è un processo (circa 75 MB di memoria privata); in un processo solo una
+finestra in più costa circa 13 MB con il suo device, meno con il device comune (`idee.md`,
+"Tutte le finestre in un solo processo", misura del prompt 029). Le strade non prese sono in
+`idee.md`. Le fasi sono i prompt 032–037.
+
+- **Modello — Deciso (Zyruel, 3/12), con una condizione:** un thread per finestra. `A`, `G` e gli
+  `static` che riguardano una finestra diventano `thread_local`; restano del processo le cache
+  (icone, miniature, dimensioni delle cartelle, destinazioni dei collegamenti, zip), le
+  impostazioni, i preferiti, i profili, l'aggiornamento e il device Direct3D (dalla fase del
+  device comune). Ogni finestra ha il suo ciclo dei messaggi, come oggi il suo processo: un menu
+  della shell o un trascinamento in una non ferma le altre. Motivo (Zyruel): "solo se si riesce a
+  rimanere stabili a consumo basso e prestazioni elevate"; altrimenti si ripiega su un thread UI
+  per tutte le finestre (`idee.md`).
+  - *Come si verifica la condizione — Proposta:* la prima fase (032) porta `thread_local` con una
+    finestra sola e misura prima e dopo; si va avanti se il frame resta sotto 1 ms e l'avvio non
+    peggiora oltre il rumore delle misure, senza avvisi con MSVC e zig.
+  - *Il rischio della copia vuota — Proposta:* un thread di lavoro che legge `A` troverebbe una
+    `App` vuota senza errori. Nella build di prova ogni accesso ad `A` controlla di essere su un
+    thread di finestra; i thread di lavoro ricevono la finestra nella richiesta (oggi già quasi
+    tutti, `r->hwnd`; fanno eccezione icone, miniature, dimensioni delle cartelle, collegamenti,
+    "al posto di Explorer" e "Cartella delle impostazioni").
+- **Un crash — Deciso (Zyruel, 3/12):** chiude tutte le finestre; al riavvio si riaprono tutte,
+  ognuna con le sue schede, anche senza l'opzione delle schede salvate. Le schede si salvano
+  mentre si lavora (con `saveDataAsync`), non solo alla chiusura. Motivo (proposto da Claude, da
+  confermare): il prezzo del processo unico non deve essere il lavoro perso.
+- **Nuova finestra — Deciso (Zyruel, 3/12):** sempre nello stesso processo, anche per le cartelle
+  aperte da fuori (`forwardToRunning`, `finestre_separate`). Le finestre di prova (`z-f-dev`)
+  restano un processo a parte perché sono un altro exe. Motivo (proposto da Claude, da
+  confermare): una finestra nuova costa circa 13 MB invece di 75 e si apre senza un avvio intero.
+- **Profili — Deciso (Zyruel, 3/12):** un profilo salva la configurazione completa: tutte le
+  finestre aperte, ognuna con le sue schede e l'anteprima. *Proposta:* anche posizione e misure
+  di ogni finestra; aprirlo con l'opzione "sostituisce" chiude le finestre in più e crea quelle
+  che mancano; è l'ultima fase (037), quando il processo unico funziona già.
+- **Con le cartelle affiancate (028) — Proposta:** le liste affiancate stanno dentro lo stato
+  di una finestra (`App`), il processo unico cambia solo come ci si arriva; le due cose non si
+  intralciano, ma toccano gli stessi file e vanno una dopo l'altra, non in parallelo.

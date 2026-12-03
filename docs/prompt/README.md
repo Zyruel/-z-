@@ -7,7 +7,12 @@
 | Prompt | Stato | Dopo | In parallelo con |
 | --- | --- | --- | --- |
 | [028 · Cartelle affiancate: design e piano](028-affiancate-design.md) | pronto | — | — |
-| [030 · Tutte le finestre in un solo processo: design e piano](030-processo-unico-design.md) | pronto | 029 | — |
+| [032 · Processo unico, fase 1: lo stato della finestra in thread_local, misurato](032-processo-unico-thread-local.md) | pronto | — | — |
+| [033 · Processo unico, fase 2: una finestra è un thread, "Nuova finestra" nello stesso processo](033-processo-unico-thread-finestra.md) | pronto | 032 | — |
+| [034 · Processo unico, fase 3: cartelle da fuori, aggiornamento e riavvio in un processo](034-processo-unico-da-fuori.md) | pronto | 033 | — |
+| [035 · Processo unico, fase 4: dopo un crash si riaprono tutte le finestre](035-processo-unico-crash.md) | pronto | 034 | — |
+| [036 · Processo unico, fase 5: un device Direct3D per tutte le finestre](036-processo-unico-device-comune.md) | pronto | 035 | — |
+| [037 · Profili con la configurazione completa: tutte le finestre](037-profili-configurazione-completa.md) | pronto | 036 | — |
 | [031 · I preferiti come launcher dall'area di notifica: design e piano](031-launcher-tray-design.md) | pronto | 030 | — |
 
 Il prossimo passo si sceglie con Zyruel da `docs/idee.md` e diventa un prompt qui.

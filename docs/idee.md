@@ -296,6 +296,20 @@ tenere tutte le finestre.
 - **Frena:** un crash chiuderebbe tutte le finestre (si attenua riaprendole con le schede,
   `tabsSerialize`), e con `thread_local` un thread di lavoro che legge `A` troverebbe una copia
   vuota senza che nessuno se ne accorga. Ristrutturazione grande.
+- **Scelte (prompt 030, 3/12/2026):** in `DESIGN.md` §10, fasi nei prompt 032–037. Strade non
+  prese:
+  - **Un thread UI per tutte le finestre** (la riserva, se la prima fase dice che `thread_local`
+    costa troppo): un ciclo dei messaggi solo, `A` un puntatore cambiato all'ingresso di ogni
+    WndProc, drop target OLE, hook e disegno. Niente lock né device da proteggere; ma un punto
+    d'ingresso dimenticato agisce sulla finestra sbagliata senza avvisi, il ciclo principale va
+    riscritto per più swapchain, e un frame lento o un menu modale di una finestra pesa su tutte.
+  - **Un contesto esplicito passato a ogni funzione:** il più pulito, ma tocca quasi tutte le
+    2558 righe con `A.` in 30 file (conteggio del 3/12).
+  - **Dopo un crash, schede solo con l'opzione (come oggi):** un crash perderebbe il lavoro di
+    tutte le finestre insieme.
+  - **Un modo per aprire una finestra in un processo a parte** (Ctrl+Shift+N o un'opzione):
+    isolerebbe una finestra dai crash delle altre, ma sono due strade da mantenere.
+  - **Profili che restano le schede di una finestra:** Zyruel vuole la configurazione completa.
 
 ### Profili: le strade non prese (30/11/2026, prompt 013)
 
