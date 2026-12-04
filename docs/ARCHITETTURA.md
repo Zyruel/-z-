@@ -741,6 +741,16 @@ condivise sono in `app.h`.
     domanda al server), e il percorso dopo uno spostamento riprende la radice mostrata
     (`pathShown`). *Perché:* altrimenti la lista passerebbe a `\\server\…` e una rinomina di sole
     maiuscole avrebbe l'avviso di uno spostamento.
+  - **Radici incerte:** se gli ultimi nomi dei due percorsi della cartella sopra differiscono (una
+    radice collegata, una giunzione, o la cartella sopra rinominata in quell'istante) si controlla
+    che il percorso mostrato apra ancora la stessa cartella (`sameDir`, id del file; se il server
+    non lo dà, le radici restano); se no niente radici.
+  - **Giunzioni:** aperta una giunzione (`…\Documenti` → `D:\Documenti`), l'handle è della
+    destinazione, che rinominando la giunzione non si muove. Se dopo una rinomina nella cartella
+    sopra il percorso vero non sta più lì, la lista segue il nome nuovo nella cartella sopra. Si
+    guarda la cartella, non il nome: il nome nuovo può essere quello della destinazione, e una
+    notifica può dare il nome breve (8.3). Non coperta: una giunzione verso una cartella della
+    stessa cartella sopra.
   - **Sole maiuscole:** una rinomina che cambia solo le maiuscole si segue allo stesso modo (i
     confronti di `onDirMoved` e del titolo distinguono le maiuscole), ma senza avviso; l'avviso
     confronta il percorso nuovo con l'ultimo seguito (`g_watchPath`), non con `A.cur`, che con
@@ -1064,6 +1074,14 @@ non di tutte: ogni finestra è un processo, e raccoglierle tutte vorrebbe un mes
     riprende senza volerla più, o smette di chiedere (esce da Icone, l'anteprima non mostra più una
     cartella: `thClientStop`), l'altra si risincronizza (`thOthersResync`), altrimenti la voce
     resterebbe vuota finché non si scorre.
+  - **Riprendersi le richieste** (`thQueuesTakeBack`, a ogni cambio delle voci visibili, sotto
+    `THS.lock`): con le code tutte di questa finestra e lista basta lo scambio; con richieste di
+    altre finestre o dell'altra lista le proprie vanno in un vector riservato una volta e le altre
+    si compattano sul posto. *Perché:* una deque nuova costava un'allocazione per voce (MSVC).
+    *Misurato* (4/12, `prove\coda-miniature-misura.cpp`, le due versioni a turno, mediane su tre
+    giri): una finestra sola 5 µs; due finestre con 1000 richieste a testa 47–49 µs invece di 79;
+    con 3000 a testa 144–147 invece di 533–539; con 6000 a testa 360–381 invece di 1164–1187; 50
+    sue tra 6000 altre 70–76 invece di 251–280.
 - **Fonti**, in quest'ordine, per miniatura sul thread:
   1. la cache di Windows (`IThumbnailCache`, solo quelle già pronte), creando l'elemento della
      shell dalla cartella già aperta (`IShellFolder`, una volta per thread);

@@ -43,6 +43,9 @@ meglio o in modo diverso) e **Correzioni** (errori sistemati). Una parte senza v
 - **Indietro e Avanti ritrovano la voce:** tornando in una cartella con Alt+← o Alt+→ il cursore
   è sulla voce su cui era lasciandola, non sulla prima, da qualunque salto si torni.
 
+- **Miniature con due finestre in Icone:** scorrendo, ogni finestra si riprende le sue richieste
+  in coda in meno di metà del tempo di prima, e i thread delle miniature aspettano meno.
+
 - **Per chi compila con zig:** `build_zig.bat` mostra gli avvisi (`-Wall -Wextra`), scrive anche
   in un file a scelta, con o senza `ZF_DEV`, e con `verifica` controlla le due varianti senza
   scrivere l'exe.
@@ -58,6 +61,8 @@ meglio o in modo diverso) e **Correzioni** (errori sistemati). Una parte senza v
   creata con `subst`) rinominata o spostata da fuori faceva passare la lista al percorso
   `\\server\…`, e una rinomina che cambiava solo le maiuscole diceva "Cartella spostata in". Ora
   la lista resta su `Z:\…`.
+- **Giunzione aperta come cartella e rinominata da fuori:** la lista passava alla cartella a cui
+  la giunzione porta; ora segue il nome nuovo.
 
 - **Annulla dopo una nuova cartella rinominata più tardi:** Ctrl+Z annullava insieme la creazione
   e la rinomina, e una cartella riempita intanto finiva tutta nel Cestino. Ora creazione e

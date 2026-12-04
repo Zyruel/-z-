@@ -38,22 +38,6 @@ la voce passa in "Da correggere" con "deciso da Zyruel il …, motivo: …". Il 
   di 16–45 ms subito prima di 5 "finestra nuova" su 11, che in quei casi dura 46–84 ms invece di
   30–43: si ripete e allunga il contenuto. Con `giri` si misura dopo una correzione.
 
-- [ ] **Una giunzione aperta come cartella, rinominata da fuori: la lista resta sul nome vecchio**
-  (controllo del 4/12, da verificare; `watch.cpp`, `pathShown`). Se la cartella aperta è proprio
-  una giunzione (`C:\Users\utente\Documenti` → `D:\Documenti`), `GetFinalPathNameByHandleW` dà la
-  destinazione, che non cambia rinominando la giunzione: `pathShown` ridà il percorso mostrato,
-  `onDirMoved` lo prende per "tornata al suo nome" e la lista resta su un percorso che non c'è più.
-  Prima seguiva la destinazione (`D:\Documenti`). Caso raro; proposta: se dopo la rimozione segnalata
-  dalla cartella sopra il percorso è uguale a quello osservato (con le maiuscole), mandare quello vero.
-  Simile e raro: la cartella sopra rinominata tra la sua apertura e `finalPathOf(c->parent)` dà
-  radici sbagliate (proposta: se gli ultimi nomi di `par` e del percorso vero differiscono, niente
-  radici).
-
-- [ ] **`thQueuesTakeBack` con le code miste, non misurato** (controllo del 4/12, `thumbs.cpp`).
-  Quando tutte le richieste sono di questa finestra e lista si fa lo scambio; con richieste di
-  altre finestre o dell'altra lista la coda si conta e poi si ricostruisce, due passate sotto
-  `THS.lock`. Da misurare con qualche migliaio di richieste e due finestre in Icone.
-
 - [ ] **Chiudere l'ultima finestra di prova costa 32–50 ms in `WM_CLOSE`** (visto da Claude nel 038,
   registro del 3/12 e del 4/12, "messaggio lento 0x0010"; c'era già prima delle correzioni del
   controllo). Dentro c'è `WM_DESTROY` (schede, appunti, dialoghi, OLE). La finestra sparisce subito

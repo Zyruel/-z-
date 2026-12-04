@@ -604,7 +604,8 @@ static void thumbsDeviceChanged() {
 // sono state richieste di nuovo
 static void thQueuesTakeBack(int client = -1, std::vector<std::pair<bool, std::wstring>>* taken = nullptr) {
     if (!thStarted()) return;
-    std::deque<ThumbReq> old[POOL_N];
+    std::deque<ThumbReq> all[POOL_N]; // la coda intera, quando è tutta da riprendere
+    std::vector<ThumbReq> some[POOL_N];
     const WinLive* me = WIN_LIVE.get();
     EnterCriticalSection(&THS.lock);
     auto mine = [&](const ThumbReq& r) { return r.live.get() == me && (client < 0 || r.client == client); };
@@ -612,22 +613,32 @@ static void thQueuesTakeBack(int client = -1, std::vector<std::pair<bool, std::w
         std::deque<ThumbReq>& q = THS.pool[p].q;
         // Il caso comune (una finestra sola, cambio di zoom): tutte le richieste sono da riprendere
         // e basta lo scambio; il controllo è un confronto di puntatori per voce, senza spostare niente.
-        // Solo con richieste di altre finestre (o dell'altra lista) la coda si ricostruisce
+        // Con richieste di altre finestre (o dell'altra lista): le nostre in un vector riservato una
+        // volta, le altre compattate sul posto. Una deque nuova costava un'allocazione per voce
+        // (MSVC): con 3000 + 3000 richieste 0,53 ms sotto il lock, 0,15 così
+        // (prove\coda-miniature-misura.cpp)
         size_t n = (size_t)std::count_if(q.begin(), q.end(), mine);
         if (n == 0) continue;
-        if (n == q.size()) { old[p].swap(q); continue; }
-        std::deque<ThumbReq> keep;
-        for (ThumbReq& r : q) (mine(r) ? old[p] : keep).push_back(std::move(r));
-        q.swap(keep);
+        if (n == q.size()) { all[p].swap(q); continue; }
+        some[p].reserve(n);
+        size_t w = 0;
+        for (size_t i = 0; i < q.size(); i++) {
+            if (mine(q[i])) some[p].push_back(std::move(q[i]));
+            else { if (w != i) q[w] = std::move(q[i]); w++; }
+        }
+        q.erase(q.begin() + (ptrdiff_t)w, q.end());
     }
     LeaveCriticalSection(&THS.lock);
-    for (int p = 0; p < POOL_N; p++)
-        for (const ThumbReq& r : old[p]) {
-            auto& m = r.icon ? TH.icons : TH.map;
-            auto it = m.find(r.key);
-            if (it != m.end()) it->second.queued = false;
-            if (taken) taken->emplace_back(r.icon, r.key);
-        }
+    auto back = [&](const ThumbReq& r) {
+        auto& m = r.icon ? TH.icons : TH.map;
+        auto it = m.find(r.key);
+        if (it != m.end()) it->second.queued = false;
+        if (taken) taken->emplace_back(r.icon, r.key);
+    };
+    for (int p = 0; p < POOL_N; p++) {
+        for (const ThumbReq& r : all[p]) back(r);
+        for (const ThumbReq& r : some[p]) back(r);
+    }
 }
 
 // La finestra chiude (winStateFree): le sue richieste non partite e i suoi risultati non presi

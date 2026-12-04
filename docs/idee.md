@@ -314,6 +314,16 @@ tenere tutte le finestre.
   - **Un modo per aprire una finestra in un processo a parte** (Ctrl+Shift+N o un'opzione):
     isolerebbe una finestra dai crash delle altre, ma sono due strade da mantenere.
   - **Profili che restano le schede di una finestra:** Zyruel vuole la configurazione completa.
+- **Code delle miniature con più finestre (4/12/2026, da da-sistemare):** riprendersi le richieste
+  con le code miste (`thQueuesTakeBack`) ora compatta sul posto, ma con code lunghe costa ancora
+  centinaia di µs sotto `THS.lock` (mediana 360–381 µs con 6000 richieste per finestra,
+  `ARCHITETTURA.md`, miniature), e succede a ogni riga di scorrimento. Strade non prese, Proposta
+  di Claude: una coda per finestra e lista, che i thread visitano a turno (riprendersi le richieste
+  torna uno scambio, ma cambia come i thread scelgono il lavoro); oppure richieste scartate dai
+  thread con una generazione per finestra invece di riprenderle (niente lavoro sotto il lock, ma le
+  voci in comune tra le due liste, `thOthersResync`, vanno ripensate). Con 1000 richieste per
+  finestra sono 47–49 µs (misurato); a zoom normale le code sono più corte (Deduzione): per ora non
+  servono.
 
 ### Profili: le strade non prese (30/11/2026, prompt 013)
 

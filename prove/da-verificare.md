@@ -9,6 +9,26 @@ tenuto, un'altra app) o `(lavoro)` (una rete o un server veri): `/prove-schermo`
 rileggerla. Le voci vecchie si segnano quando una sessione di prove le incontra. Le idee per dopo sono in `docs/idee.md`, le piccole cose da sistemare in
 `docs/da-sistemare.md`; le versioni vecchie sono in `build\` (`z-f-0.N.exe`).
 
+## Giunzione rinominata, code delle miniature con più finestre (z-f-dev, dicembre 2026)
+
+Da `docs/da-sistemare.md` (NOVITA 1.0.0-beta.13). Compilate senza avvisi con MSVC e zig il 4/12.
+Provato da Claude il 4/12 senza schermo (z-f-dev ridotta a icona, il titolo letto dal processo):
+una giunzione aperta e rinominata da fuori segue il nome nuovo (la build di prima andava alla
+destinazione); una cartella dentro una giunzione, rinominata, resta sul percorso con la giunzione;
+una cartella normale rinominata segue come prima; una giunzione rinominata col nome della sua
+destinazione resta nella cartella sopra; con una `subst` (`Q:`) una rinomina di sole maiuscole
+resta su `Q:\…`. Le code: misurate a parte
+(`prove\coda-miniature-misura.cpp`), stesse richieste nello stesso ordine. Restano:
+
+- [ ] (lavoro) Una giunzione su un'unità collegata (`Z:\…`), aperta e rinominata da fuori: la
+  lista va a `Z:\…\nome nuovo`.
+- [ ] (lavoro) Una cartella su `Z:\` (unità di rete collegata) rinominata cambiando solo le
+  maiuscole: la lista resta su `Z:\…`, senza avviso (le radici ora passano da `sameDir`, che in
+  rete chiede l'id del file al server).
+- [ ] Due finestre in Icone al 20% sulla stessa cartella con molte immagini (`griglia-prova.py`),
+  scorrendo in una: le miniature arrivano in tutte e due, nessuna resta vuota; F12 e registro
+  senza frame lenti nuovi.
+
 ## Indietro e Avanti con la voce, atlante dell'anteprima, unità collegate (z-f-dev, dicembre 2026)
 
 Da `docs/da-sistemare.md` (NOVITA 1.0.0-beta.13). Compilate senza avvisi con MSVC e zig il 4/12.

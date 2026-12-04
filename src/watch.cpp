@@ -82,6 +82,29 @@ static PathRoots pathRoots(std::wstring real, std::wstring shown) {
     }
     return { real.substr(0, a), shown.substr(0, b) };
 }
+// L'ultimo nome di un percorso, senza la barra finale ("C:\" → "C:")
+static std::wstring lastName(std::wstring p) {
+    while (!p.empty() && p.back() == L'\\') p.pop_back();
+    size_t k = p.find_last_of(L'\\');
+    return k == std::wstring::npos ? p : p.substr(k + 1);
+}
+// false se path non apre più la stessa cartella dell'handle h (stesso volume e stesso id). Se l'id
+// non si può leggere (un server che non lo dà) true: le radici restano come prima. Solo su un thread
+static bool sameDir(HANDLE h, const std::wstring& path) {
+    HANDLE o = CreateFileW(longPath(path).c_str(), FILE_READ_ATTRIBUTES, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+                           nullptr, OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, nullptr);
+    if (o == INVALID_HANDLE_VALUE) return false;
+    bool same = true;
+    FILE_ID_INFO a, b;
+    BY_HANDLE_FILE_INFORMATION x, y;
+    if (GetFileInformationByHandleEx(h, FileIdInfo, &a, sizeof a) && GetFileInformationByHandleEx(o, FileIdInfo, &b, sizeof b))
+        same = a.VolumeSerialNumber == b.VolumeSerialNumber && memcmp(&a.FileId, &b.FileId, sizeof a.FileId) == 0;
+    else if (GetFileInformationByHandle(h, &x) && GetFileInformationByHandle(o, &y))
+        same = x.dwVolumeSerialNumber == y.dwVolumeSerialNumber && x.nFileIndexHigh == y.nFileIndexHigh &&
+               x.nFileIndexLow == y.nFileIndexLow;
+    CloseHandle(o);
+    return same;
+}
 static std::wstring pathShown(const std::wstring& real, const PathRoots& r) {
     size_t n = r.real.size();
     if (!n || real.size() < n || _wcsnicmp(real.c_str(), r.real.c_str(), n) != 0 || (real.size() > n && real[n] != L'\\'))
@@ -127,9 +150,18 @@ static DWORD WINAPI watchThread(void* p) {
     // Le radici servono solo a seguire uno spostamento. Dopo le due letture armate: in rete è una
     // domanda al server, e prima ritarderebbe l'osservatore pronto. Dalla cartella sopra, che non
     // si muove con questa: rinominata proprio in quell'istante, il suo nome nuovo non sarebbe più
-    // uguale a quello mostrato e le radici verrebbero sbagliate
+    // uguale a quello mostrato e le radici verrebbero sbagliate. Per questo, quando gli ultimi nomi
+    // differiscono (una radice collegata, Z:\ → \\server\condivisione, una cartella sopra che è una
+    // giunzione, o la rinomina in quell'istante), si controlla che il percorso mostrato apra ancora
+    // la stessa cartella; se no niente radici, e uno spostamento si segue col percorso vero. Nel caso
+    // comune gli ultimi nomi sono uguali e il controllo (una domanda in più, in rete al server) non c'è
     PathRoots roots;
-    if (pok) roots = pathRoots(finalPathOf(c->parent), par);
+    std::wstring real; // il percorso vero della cartella sopra
+    if (pok) {
+        real = finalPathOf(c->parent);
+        if (_wcsicmp(lastName(real).c_str(), lastName(par).c_str()) == 0 || sameDir(c->parent, par))
+            roots = pathRoots(real, par);
+    }
     while (ok) {
         // Il confronto (check) prima della cartella sopra, così i suoi indici restano fissi
         HANDLE hs[4];
@@ -174,15 +206,22 @@ static DWORD WINAPI watchThread(void* p) {
             }
         } else {
             if (!GetOverlappedResult(c->parent, &pov, &bytes, FALSE)) { pok = false; continue; }
-            bool hit = false;
+            bool hit = false, renamed = false;
+            std::wstring newName; // il nome nuovo nella cartella sopra, se è una rinomina lì dentro
             if (bytes) {
                 const uint8_t* q = (const uint8_t*)pbuf;
                 for (;;) {
                     const FILE_NOTIFY_INFORMATION* fi = (const FILE_NOTIFY_INFORMATION*)q;
+                    if (renamed && fi->Action == FILE_ACTION_RENAMED_NEW_NAME) // subito dopo il nome vecchio
+                        newName.assign(fi->FileName, fi->FileNameLength / sizeof(wchar_t));
+                    renamed = false;
                     if ((fi->Action == FILE_ACTION_REMOVED || fi->Action == FILE_ACTION_RENAMED_OLD_NAME) &&
                         fi->FileNameLength / sizeof(wchar_t) == c->name.size() &&
-                        _wcsnicmp(fi->FileName, c->name.c_str(), c->name.size()) == 0)
+                        _wcsnicmp(fi->FileName, c->name.c_str(), c->name.size()) == 0) {
                         hit = true;
+                        renamed = fi->Action == FILE_ACTION_RENAMED_OLD_NAME;
+                        newName.clear();
+                    }
                     if (!fi->NextEntryOffset) break;
                     q += fi->NextEntryOffset;
                 }
@@ -190,7 +229,18 @@ static DWORD WINAPI watchThread(void* p) {
             if (hit) {
                 // L'handle segue la cartella: chiediamo a Windows dove si trova adesso
                 std::wstring np = finalPathOf(c->dir);
-                wchar_t* out = np.empty() ? nullptr : _wcsdup(pathShown(np, roots).c_str());
+                std::wstring shown = np.empty() ? np : pathShown(np, roots);
+                // Aperta da una giunzione (C:\Users\utente\Documenti → D:\Documenti) l'handle è della
+                // destinazione, che non si muove: rinominata la giunzione, il percorso vero non è
+                // nella cartella sopra. Allora si segue il nome nuovo lì, non la destinazione. Si
+                // guarda la cartella e non il nome: il nome nuovo può essere uguale a quello della
+                // destinazione, e la notifica può dare il nome breve (8.3) di una cartella normale.
+                // Non coperta: una giunzione verso una cartella della stessa cartella sopra
+                std::wstring npParent, npName;
+                if (!np.empty() && !newName.empty() && !real.empty() && parentOf(np, npParent, npName) &&
+                    _wcsicmp(npParent.c_str(), real.c_str()) != 0)
+                    shown = joinPath(par, newName.c_str());
+                wchar_t* out = shown.empty() ? nullptr : _wcsdup(shown.c_str());
                 if (!PostMessageW(c->hwnd, WM_APP_DIRMOVED, (WPARAM)c->gen, (LPARAM)out)) free(out);
             }
             ResetEvent(pov.hEvent);
