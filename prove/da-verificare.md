@@ -19,17 +19,16 @@ minimo); colonne che cedono Destinazione e poi Nome, doppio clic sul bordo; menu
 finestra bassa (rotellina, frecce, PagGiù fino ad "Altre opzioni…", barra lunga uguale e in fondo,
 nessuna riga che comincia con un separatore; "›" alto 11 voci intere); rinomina in Icone grandi
 che resta sul nome ridimensionando. Restano:
-- [ ] preferito-file che si apre: l'anello nella colonna, il cestino a sinistra (con un file locale
-      l'apertura è troppo veloce per vedere l'anello);
+- [ ] (lavoro) preferito-file che si apre: l'anello nella colonna, il cestino a sinistra (con un
+      file locale l'apertura è troppo veloce per vedere l'anello). (Claude, 4/12 notte: su
+      `\\192.0.2.1`, che non risponde, l'anello sta nella colonna del glifo e il cestino alla sua
+      sinistra; resta un file su una condivisione lenta che poi si apre.)
 - [ ] (Zyruel) F12 aperto sopra la lista, i cursori: niente manina su una destinazione di
       collegamento, freccia anche sopra il bordo di una colonna (lo screenshot non mostra il
       cursore); file trascinati da Explorer sopra il pannello: nessuna cartella evidenziata,
       cursore di divieto, il rilascio non fa niente (lo strumento non trascina da Explorer);
 - [ ] (Zyruel) colonne: Esc durante il trascinamento di un bordo rimette Destinazione e Nome (lo
       strumento non manda tasti col tasto del mouse premuto);
-- [ ] finestra alta 680 px a 100%, anteprima in basso, Icone grandi, la voce in basso tagliata:
-      Rinomina con F2 senza farla scorrere prima (il tasto destro di Claude, 4/12, l'ha portata
-      intera in vista, quindi la casella su una voce tagliata non si è vista);
 - [ ] (lavoro) preferito-file su una condivisione lenta, mouse sopra prima che compaia l'anello
       (`LOADING_AFTER`): il cestino resta nella colonna delle frecce e l'anello compare alla sua
       sinistra; uscendo, l'anello torna nella colonna; uscendo verso il preferito accanto, e
@@ -50,7 +49,6 @@ dice il nome finale); F5 che riconta una sottocartella, anche coi gruppi per Dim
 avvisi di Nuovo file e Nuova cartella in `C:\Windows` e della rinomina di un file tenuto aperto;
 annulla e ripeti della creazione da un'altra cartella, anche "nel Cestino perché non era vuota".
 Restano:
-- [ ] F5 nell'anteprima di una cartella, col tooltip della sottocartella che cambia dimensione;
 - [ ] Copia di due file in una cartella, uno più grande del Cestino, poi Ctrl+Z confermando
       l'eliminazione definitiva: "Annullata la copia: 2 elementi eliminati, 1 nel Cestino";
 - [ ] con l'ordine per Dimensione (dal più grande) in una cartella con sottocartelle già contate,
@@ -92,8 +90,6 @@ cambiando voce in fretta (immagini e cartelle), colonna Dimensione e Destinazion
 cartella, Shift+F10 con un clic subito dopo (il menu non compare) e poi normale, zip (copia fuori,
 due copie di fila: incollato solo l'ultimo; trascinamento di una cartella), profilo creato,
 osservatore, percorso di rete che non risponde nella barra laterale. Restano:
-- [ ] tooltip di una cartella grande col totale che cresce (provato solo su una cartella piccola);
-- [ ] profili: apri (al posto delle schede) ed elimina;
 - [ ] (Zyruel) "[z]f al posto di Explorer" (solo avviso): il classificatore di Claude Code ha
       fermato il clic sull'interruttore.
 
@@ -114,7 +110,6 @@ osservatore nella lista e nell'anteprima di una cartella. Restano:
       lo dice) compila senza avvisi;
 - [ ] (Zyruel) "[z]f al posto di Explorer" nelle opzioni (nella build di prova solo l'avviso: il
       classificatore di Claude Code ha fermato il clic);
-- [ ] profili: apri ed elimina;
 - [ ] (Zyruel) uno zip: aprire un file dentro (porta davanti l'app del file, che lo strumento non
       può chiudere);
 - [ ] (Zyruel) un dialogo Apri di un altro programma che salta nella cartella di z-f-dev;
@@ -153,14 +148,14 @@ l'osservatore"). Provati da Claude il 2/12 a 100% con `ZF_LETTURA_LENTA` (lettur
 nessuna ricarica in più; `A` rinominata entrando in `A\sub` porta a `A2\sub` e Indietro ad `A2`;
 due rinomine nella stessa apertura portano ad `A4\sub`; A → A0 → A a lista ferma resta su `A`;
 `prove\osservatore-prova.cpp` passa su NTFS. Restano:
-- [ ] su una condivisione vera (al lavoro): `build\osservatore-prova.exe \\server\condivisione\cartella`
+- [ ] (lavoro) su una condivisione vera: `build\osservatore-prova.exe \\server\condivisione\cartella`
       (una cartella dove si può scrivere): "." e handle danno la stessa data e la cambiano; poi in
       z-f-dev aprire qualche cartella di rete e guardare in F12 "cambiamenti prima
       dell'osservatore": deve restare assente senza cambiamenti (se cresce a ogni apertura, la data
       della rete non coincide e costa una rilettura per apertura);
-- [ ] in una cartella di rete, una rinomina che cambia solo le maiuscole fatta da [z]f mentre la
+- [ ] (lavoro) in una cartella di rete, una rinomina che cambia solo le maiuscole fatta da [z]f mentre la
       stessa cartella si riapre (clic sul suo preferito): il nome nuovo compare;
-- [ ] una chiavetta FAT32 e una exFAT: `build\osservatore-prova.exe` su una cartella della
+- [ ] (Zyruel) una chiavetta FAT32 e una exFAT (serve infilarla): `build\osservatore-prova.exe` su una cartella della
       chiavetta, anche copiata con `robocopy /DCOPY:T` (su FAT "." è una voce scritta su disco con
       le date della creazione, l'handle legge quella nella cartella sopra: potrebbero non
       coincidere mai); poi in z-f-dev, aprendo cartelle lì, F12 senza "cambiamenti prima
@@ -183,7 +178,7 @@ frame 0,20 ms, peggiore 0,34; a riposo 16 ms di CPU in 3 s. Restano:
       mouse su una voce; aperta con Ctrl+Shift+P col mouse fermo dove stava "Crea profilo…" e un
       profilo aggiunto a `profili.txt` da Bash, la voce attiva è la prima, il profilo nuovo compare
       e quello sotto il mouse non ha fondo. Serve una build che ritardi la rilettura.)
-- [ ] a 175%, a occhio: le dissolvenze si notano appena e non rallentano niente.
+- [ ] (Zyruel) a 175%, a occhio: le dissolvenze si notano appena e non rallentano niente.
 
 ## Tooltip sopra F12, una lettura in meno cambiando cartella (z-f-dev, dicembre 2026)
 
@@ -214,15 +209,16 @@ controllo (stessa sera): rinomina durante l'attesa, poi un'altra scheda e di nuo
 la lista segue `foto-nuova` (la scheda in background, ferma su `foto` senza osservatore, sale a
 `corr` con "La cartella è stata eliminata o spostata", come prima). Restano:
 
-- [ ] Un file trascinato e rilasciato sullo spazio vuoto dell'anteprima di una cartella: niente
-      "Copiato in …"; Ctrl+trascina di un file dell'anteprima col filtro dell'anteprima che
-      nasconde la copia: "Copia creata: … (2)…, nascosta dal filtro".
+- [ ] (Zyruel) Ctrl+trascina di un file dell'anteprima col filtro dell'anteprima che nasconde la
+      copia: "Copia creata: … (2)…, nascosta dal filtro" (lo strumento non tiene Ctrl durante un
+      trascinamento). (Claude, 4/12 notte: un file trascinato da un'altra finestra e rilasciato
+      sullo spazio vuoto dell'anteprima di `lavoro` arriva lì, selezionato, senza "Spostato in …".)
 
 ## Cartella che non si apre, "Ricollega…" durante l'apertura, tag XML lunghi (z-f-dev, dicembre 2026)
 
 Compilato senza avvisi con MSVC il 2/12. Non provato (Zyruel lontano dal PC, niente schermo):
 
-- [ ] Clic su un preferito di rete che resta appeso, poi "Ricollega…" sulla sua unità o sul suo
+- [ ] (lavoro) Clic su un preferito di rete che resta appeso, poi "Ricollega…" sulla sua unità o sul suo
       percorso di rete che riesce prima della fine: la cartella si apre (non solo "ricollegata").
       Se intanto il caricamento è fallito e si è rimasti nella cartella di prima: si apre lo
       stesso. Se è riuscito, o si è cliccata un'altra cartella: solo l'avviso, come prima (e la
@@ -243,13 +239,13 @@ Compilato senza avvisi con MSVC il 2/12. Non provato (Zyruel lontano dal PC, nie
 
 Compilato senza avvisi con MSVC il 2/12. Non provato (sessione senza schermo):
 
-- [ ] Rettangolo: in una cartella di prova (`prove/cartella.sh`), tasto premuto sullo spazio vuoto
+- [ ] (Zyruel) Rettangolo: in una cartella di prova (`prove/cartella.sh`), tasto premuto sullo spazio vuoto
       senza muovere, Alt+↑ due volte, poi si trascina: nessun rettangolo e la selezione della
       cartella arrivata non cambia. (Per Zyruel: lo strumento dello schermo non manda tasti col
       tasto del mouse premuto.)
-- [ ] Destinazione di un collegamento: premuto sulla destinazione, Alt+↑ due volte, rilascio:
+- [ ] (Zyruel) Destinazione di un collegamento: premuto sulla destinazione, Alt+↑ due volte, rilascio:
       non si apre niente. (Per Zyruel: tasti col tasto del mouse premuto.)
-- [ ] Le stesse operazioni su una cartella di rete vera (al lavoro): il cursore va sulla voce come
+- [ ] (lavoro) Le stesse operazioni su una cartella di rete vera: il cursore va sulla voce come
       prima. (Claude, 2/12 e 3/12, nell'anteprima di una cartella su `\\localhost\C$`: Nuova
       cartella apre la rinomina, il cursore va sulla copia "nome (2)" e sul file rinominato;
       l'eliminazione lì è definitiva, quindi Annulla non c'entra. Nell'anteprima locale, 3/12,
@@ -263,13 +259,13 @@ Compilato senza avvisi con MSVC il 2/12. Non provato (sessione senza schermo):
 
 Compilato senza avvisi con MSVC il 2/12. Non provato (sessione senza schermo):
 
-- [ ] Con una condivisione vera spenta e un preferito-file lì dentro: clic sul preferito, poi
+- [ ] (lavoro) Con una condivisione vera spenta e un preferito-file lì dentro: clic sul preferito, poi
       "Ricollega…" sull'unità (o sul percorso di rete) mentre il clic aspetta, server riacceso: il
       file si apre una volta, senza glifo (e la scheda va nell'unità o nel percorso di rete, se
       intanto non ci si è spostati: è l'esito di "Ricollega…" su una cartella).
-- [ ] Come sopra con un preferito-file scritto con la lettera (`G:\doc.txt`) e "Ricollega…" su un
+- [ ] (lavoro) Come sopra con un preferito-file scritto con la lettera (`G:\doc.txt`) e "Ricollega…" su un
       percorso di rete verso la stessa condivisione di G:: il file si apre una volta.
-- [ ] Stessa condivisione: "Ricollega…" sul preferito-file, e un clic sul preferito mentre
+- [ ] (lavoro) Stessa condivisione: "Ricollega…" sul preferito-file, e un clic sul preferito mentre
       ricollega che apre il file prima che "Ricollega…" finisca: il file si apre una volta sola.
 
 ## Finestre nuove, profili in attesa, Alt+Spazio nel registro (z-f-dev, dicembre 2026)
@@ -362,15 +358,12 @@ Compilato senza avvisi con MSVC (`build.bat dev`) l'1/12. Provato a schermo da C
 
 - [ ] Il primo clic sulla finestra appena avviata (non ancora attiva), con `animazioni=0`, su una
       voce col glifo: non ha aperto niente, il secondo sì; non capito se il primo clic arriva.
+      (Claude, 4/12 notte, preferito-file su `\\192.0.2.1`, glifo rosso, un'altra z-f-dev attiva:
+      una volta su tre il primo clic sul nome non ha fatto partire l'anello, il secondo sì, nella
+      prima finestra appena avviata; le altre due, una appena avviata e una già usata, l'anello è
+      partito al primo clic. Un preferito-cartella si apre al primo clic. Da capire quando.)
 - [ ] Un preferito-file locale che si apre subito: nessun anello (non provato per non aprire app
       sul PC; dipende da `LOADING_AFTER`, 150 ms).
-- [ ] Le stesse due prove della copia nell'anteprima di una cartella (il filtro scritto durante la
-      copia, la copia nascosta da un gruppo chiuso). (Claude, 2/12 sera: nella lista principale
-      passate tutte e due, "…, nascosta dal filtro" col filtro scritto durante la copia dopo un clic
-      sulla lista, "…, in un gruppo chiuso". Nell'anteprima di una cartella, corretto e riprovato
-      da Claude il 2/12 notte: col filtro scritto prima di incollare arriva "Copie create, la prima
-      è grosso-1 (2).dat, nascosta dal filtro". Restano nell'anteprima il filtro scritto durante la
-      copia e il gruppo chiuso.)
 
 ## Sei correzioni dalle prove dell'1/12 (z-f-dev, dicembre 2026)
 
@@ -410,16 +403,14 @@ lei, col testo).
       (deduzione).
 - [ ] Menu di una colonna → "Raggruppa per…" → Tipo: una volta (2/12) il clic non ha raggruppato;
       rifatto subito dopo, e poi con Data modifica, ha raggruppato al primo clic. Non riprodotto
-      (anche Claude, 2/12 sera: due volte di fila, al primo clic).
+      (anche Claude, 2/12 sera: due volte di fila, al primo clic; 4/12 notte: tre volte su tre,
+      alternando con "Nessun gruppo").
 
 ## Profili: prompt 013 (z-f-dev, novembre 2026)
 
 Prove in z-f-dev con `prove\dev.bat`, in una cartella di prova con file finti; un `profili.txt`
 scritto a mano in `%APPDATA%\z-f-dev` basta per le prove senza schermo.
 
-- [ ] Un trascinamento di file sopra la barra delle schede (rilascio non permesso sulla scheda
-      della stessa cartella): la scheda non si evidenzia. Non provato a schermo; nel codice
-      `hoverFollowList` esce con `DD.over`.
 - [ ] Un cambio di scala (finestra trascinata su un monitor con un'altra scala) con la tenuta
       attiva: tornando, schede e nome alla loro larghezza. Non provato: serve il secondo monitor.
 - [ ] La manina sopra i glifi: gli screenshot non mostrano il cursore.
@@ -435,9 +426,12 @@ cartella nascosti e un .bat che scrive una riga in un file a ogni apertura (per 
       veloce per uno screenshot.
 - [ ] La pagina dell'aggiornamento e Proprietà di Questo PC (ora da `shellOpenStart`): non
       provate, avrebbero aperto pagine nel browser e nelle Impostazioni di Zyruel.
-- [ ] Clic su un preferito-file col glifo rosso (rete spenta): l'anello per almeno un giro, poi
-      il glifo resta (o l'avviso); con `animazioni=0` niente anello che resta acceso. Due clic
-      mentre aspetta: si apre una volta sola.
+- [ ] (Zyruel) Clic su un preferito-file col glifo rosso, due clic mentre aspetta e la rete che
+      torna: si apre una volta sola (serve una condivisione che si riaccende). (Claude, 4/12 notte,
+      `\\192.0.2.1\prova\doc.txt`: l'anello nella colonna del glifo per tutta l'attesa, circa 35 s,
+      col cestino alla sua sinistra col mouse sopra, poi torna il glifo rosso; il secondo clic
+      durante l'attesa non cambia niente; con `animazioni=0` l'anello c'è durante l'attesa e
+      sparisce all'esito.)
 - [ ] Un preferito-file su un'unità di rete spenta: glifo rosso; "Ricollega…" riuscito apre il
       file con la sua app (serve una rete, Zyruel).
 
@@ -502,10 +496,11 @@ Da provare:
 
 Non provate a schermo. In Opzioni, Scorciatoie, sezione Vista (n. 31 di `docs/da-sistemare.md`,
 ora tolto):
-- [ ] le descrizioni nuove (triplo clic "nel Markdown letto: il paragrafo", il quadratino del JSON
-      o XML, Ctrl+C · Ctrl+A "quando ha la tastiera", la riga nuova "Rotellina di lato ·
-      Shift+rotellina") a 100% e a 175%: se sono troncate, il tooltip ha il testo intero;
-- [ ] scrivendo "rotellina" nella ricerca compare anche la riga nuova.
+- [ ] (Zyruel) le descrizioni nuove a 175% (il monitor di Zyruel): se sono troncate, il
+      tooltip ha il testo intero. (Claude, 4/12 notte, a 100%: triplo clic "nel Markdown letto: il
+      paragrafo", il quadratino del JSON o XML, Ctrl+C · Ctrl+A "quando ha la tastiera" e
+      "Rotellina di lato · Shift+rotellina" troncate, col testo intero e i tasti nel tooltip;
+      "rotellina" nella ricerca trova anche la riga nuova.)
 
 ## Correzioni della revisione prima della 1.0.0-beta.10 (z-f-dev, novembre 2026)
 
@@ -517,12 +512,12 @@ Da provare:
       con la rete tornata F5 rilegge e il glifo sparisce (n. 7);
 - [ ] una condivisione tolta dal server: Windows dà 67 o un altro codice? (staccato dalla voce
       sopra l'1/12: serve un server con una condivisione da togliere);
+- [ ] (Zyruel) l'atlante dei glifi a 175% con i Markdown grandi (n. 4: le misure del 29/11 e del
+      4/12 sono a 100%; serve il monitor a 175%, F12 dice "icone 28 px");
 - [ ] "Anteprima formattata" cambiata mentre un file lento si carica (da una condivisione o da un
       disco lento): arriva col formato nuovo (n. 6);
 - [ ] doppio clic sul glifo di un'unità di rete in fondo alla finestra: l'unità resta collegata
       (n. 2, provato solo con un preferito);
-- [ ] l'atlante dei glifi a 175% con i Markdown grandi (n. 4: la misura del 29/11 è a 100%).
-      L'1/12 il monitor era a 100% (F12: 2560 × 1392, icone 16 px): non fatta.
 
 ## Tabelle del Markdown che scorrono di lato (z-f-dev, novembre 2026)
 

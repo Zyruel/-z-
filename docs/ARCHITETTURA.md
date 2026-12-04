@@ -1419,7 +1419,9 @@ Mostra la voce sotto il cursore e la segue mentre ci si muove con le frecce.
   - *Misurato, atlante dei glifi* (29/11, build MSVC di prova, schermo a 100%, una finestra nuova:
     `md_252k.md` fatto scorrere per 400 scatti, poi `md_10k.md`, `md_tabelle_252k.md` e
     `md_tabelle_larghe_252k.md`): svuotato 0 volte; impaginazione di `md_252k.md` 2,22 ms la prima
-    volta (coi glifi da rasterizzare), oggetti GDI 68. A 175% è in `prove\da-verificare.md`.
+    volta (coi glifi da rasterizzare), oggetti GDI 68. Rifatto il 4/12, sempre a 100%, con
+    l'anteprima in basso (finestra 1684 × 1142): svuotato 0 volte, oggetti GDI 68 (picco 81). A
+    175% è in `prove\da-verificare.md`.
   - *Misurato, copia* (30/11/2026, z-f-dev MSVC, RTX 5070 Ti, 175%, finestra ingrandita
     2560×1392, Ctrl+A e tre volte Ctrl+C; F12 "anteprima: copia del testo (UI)", coi caratteri: il
     testo da copiare, `mdCopy` o il pezzo del testo semplice, e la partenza del thread degli

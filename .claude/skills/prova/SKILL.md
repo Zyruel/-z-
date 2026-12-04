@@ -342,6 +342,8 @@ può (con il controllo dello schermo); altrimenti gli si chiede uno screenshot. 
   nell'aiuto di Windows per affiancare (4/12 sera). Nell'aiuto possono comparire finestre di
   Zyruel: si clicca solo z-f-dev.
 - **Nomi dei tasti di pagina:** `pagedown` e `pageup`; `Next` e `Page_Down` fermano il batch.
+- **La scala del monitor si legge in F12, non si presume:** "icone 16 px" è 100%, "28 px" 175%.
+  Il 4/12 notte il monitor era a 100% e due esiti erano stati scritti "a 175%" (corretti dopo).
 - **Prove col mouse nella lista:** si fanno in una cartella di prova con file finti
   (`prove/cartella.sh`), mai in cartelle vere. Il trascinamento dei file parte da icona e nome di una voce selezionata, e in
   una cartella con nomi lunghi il nome occupa tutta la colonna: un punto che sembra vuoto può
