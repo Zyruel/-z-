@@ -234,7 +234,7 @@ di origine coincidono" (Ignora o Annulla): Zyruel il 30/11 ha scelto il nome nuo
 
 ## Finestre
 
-### Cartelle affiancate: fino a 4 liste nella finestra (Zyruel, 30/11/2026)
+### Riquadri affiancati (era: cartelle affiancate, fino a 4 liste; Zyruel, 30/11/2026)
 
 Due cartelle una accanto all'altra (o una sotto l'altra), fino a quattro.
 
@@ -249,6 +249,26 @@ Due cartelle una accanto all'altra (o una sotto l'altra), fino a quattro.
   si dividono e si richiudono, cosa succede alle schede (una fila per lista o una per finestra) e
   all'anteprima. Memoria: una `Listing` e le sue icone per lista, nessun device in più. Prima un
   piano in più fasi e le scelte di design con Zyruel.
+- **Scelte (prompt 028, 4/12/2026):** diventata "Riquadri affiancati", in `DESIGN.md` §10, fasi
+  nei prompt 039–044. Strade non prese:
+  - **Disposizioni fisse** (1, 2 affiancate, 2 una sopra l'altra, 3 con una grande, 2×2, come le
+    zone del desktop), o solo 1, 2 e 4: l'idea di partenza di Zyruel, superata dalla sua risposta
+    ("affiancare finestre finché lo reputa necessario").
+  - **Al massimo 4 riquadri:** più semplice da provare, ma può non bastare su un monitor grande.
+  - **Una scheda come disposizione intera** (la fila resta una nella barra del titolo, ogni scheda
+    tiene i suoi riquadri), o una fila sola che mostra le schede del riquadro attivo: niente righe
+    in più, ma lo screenshot di esempio di Zyruel ha una fila per riquadro.
+  - **Barra del titolo a parte**, larga quanto la finestra, sopra le file dei riquadri: più facile
+    da trascinare, ma una riga in più.
+  - **Una sola riga del percorso, del riquadro attivo:** meno spazio, ma non si vedono le cartelle
+    degli altri.
+  - **Riquadro attivo segnato da un contorno** (si confonde con la destinazione di un
+    trascinamento) **o dagli altri più tenui** (meno leggibili proprio quando si confrontano).
+  - **Un'anteprima per la finestra** che segue il riquadro attivo: Zyruel vuole il corpo più la sua
+    anteprima.
+  - **Profili con le sole schede:** la disposizione andrebbe rifatta a mano.
+  - **Dividere solo con i comandi**, senza trascinare una scheda: Zyruel vuole anche il
+    trascinamento.
 
 ### I preferiti come launcher, da un'icona fissa nell'area di notifica (Zyruel, 02/12/2026)
 

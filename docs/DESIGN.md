@@ -1448,3 +1448,80 @@ un processo. Le strade non prese sono in
 - **Con le cartelle affiancate (028) — Proposta:** le liste affiancate stanno dentro lo stato
   di una finestra (`App`), il processo unico cambia solo come ci si arriva; le due cose non si
   intralciano, ma toccano gli stessi file e vanno una dopo l'altra, non in parallelo.
+
+### Riquadri affiancati (prompt 028, 4/12/2026)
+
+La finestra si divide in **riquadri**, ognuno con le sue cartelle: un riquadro è il corpo di oggi
+(schede, riga del percorso, lista, barra dei tempi e barra di stato) più la **sua** anteprima. La
+barra laterale resta una per la finestra, a sinistra di tutti. Le fasi sono i prompt 039–044; le
+strade non prese sono in `idee.md` ("Riquadri affiancati").
+
+```
+[⚙][▤][Projects ×][+] ······ │[-z-w ×][+] ·········· [–][□][×]   file di schede in alto: barra del titolo
+[▯][←][→][↑] … › Projects [☆]│[←][→][↑] … › -z-w [☆][˅][◨]     riga del percorso di ogni riquadro
+Preferiti ˅ │ lista     │ anteprima │ lista     │ anteprima
+  Desktop   │ [⏷ Filtra…] 🗀 12 🗋 10 │ [⏷ Filtra…] 🗀 9 🗋 7     barra in fondo di ogni riquadro
+            ├──────────────────────┼─────────────────────────
+            │[Projects ×][+]       │[Projects ×][+]            riquadri in basso: la loro fila di schede
+            │[←][→][↑] … › Projects│[←][→][↑] … › Projects
+            │ lista                │ lista
+            │ anteprima in basso   │ anteprima in basso
+```
+
+- **Quanti e come — Deciso (Zyruel, 4/12):** si affianca finché serve, senza un numero fisso e
+  senza disposizioni prefissate: ogni riquadro si divide a destra o in basso (un albero di
+  divisioni). Motivo (Zyruel): "uno dovrebbe poter affiancare finestre finché lo reputa
+  necessario e una finestra è composta dal corpo principale più la sua anteprima".
+  - *Misura minima — Deciso (Zyruel, 4/12):* un riquadro non scende sotto la larghezza e l'altezza
+    che servono a schede, lista e barra in fondo (costanti nuove in `theme.h`); sotto, il comando
+    non divide e un avviso lo dice. Motivo (proposto da Claude, da confermare): nessun tetto
+    arbitrario, ma niente riquadri inutilizzabili.
+  - *Dividere — Deciso (Zyruel, 4/12):* "Dividi a destra" e "Dividi in basso" sul riquadro attivo,
+    nel menu delle schede e con una scorciatoia ciascuno (in `kShortcuts`); il riquadro nuovo apre
+    la stessa cartella. Anche **trascinando una scheda** sul bordo di un riquadro: l'area dove
+    nascerebbe il riquadro nuovo si evidenzia (elemento nuovo, da descrivere qui nella sua fase).
+    Motivo (proposto da Claude, da confermare): col mouse è il gesto naturale, da tastiera bastano
+    i comandi.
+  - *Richiudere — Proposta:* un riquadro si chiude con la sua ultima scheda; lo spazio va al
+    riquadro accanto nell'albero. L'ultima scheda dell'ultimo riquadro chiude la finestra, come oggi.
+  - *Bordi tra riquadri — Proposta:* si trascinano come quelli dei pannelli (`colDrag`), fino alla
+    misura minima di tutti e due.
+- **Schede — Deciso (Zyruel, 4/12, con lo screenshot di esempio):** una fila per riquadro, sopra
+  la sua riga del percorso. Motivo (proposto da Claude, da confermare): ogni riquadro è un corpo
+  intero, con le sue cartelle.
+- **Barra del titolo — Deciso (Zyruel, 4/12):** le file di schede dei riquadri in alto sono la
+  barra del titolo: ⚙ e profili all'inizio della prima a sinistra, – □ × alla fine dell'ultima a
+  destra; lo spazio vuoto di ogni fila in alto trascina la finestra (con `DRAG_MIN` per fila). I
+  riquadri più in basso hanno la loro fila senza quei pulsanti. Con un riquadro solo è la barra di
+  oggi. Motivo (proposto da Claude, da confermare): nessuna riga in più.
+- **Riga del percorso — Proposta (Zyruel non ha preferenze, 4/12):** una per riquadro, con ← → ↑,
+  segmenti e ☆; ▯ all'inizio di quella del riquadro in alto a sinistra, ˅ e ◨ alla fine di ogni
+  riquadro (aprono la *sua* anteprima). Motivo: con più cartelle visibili si vede su quale agiscono
+  Incolla e Nuova cartella.
+- **Riquadro attivo — Proposta (Zyruel non ha preferenze, 4/12):** riceve tastiera, comandi,
+  barra laterale e "Vai a"; diventa attivo col clic (anche sul fondo) e con un tasto per passare al
+  successivo (F6, come i riquadri di Windows). Si riconosce dalla barra `C_ACCENT` sulla scheda
+  attiva, che c'è solo nel suo riquadro; negli altri la scheda attiva resta `C_BAR` senza barra, e
+  cursore e selezione si disegnano come in una finestra senza fuoco. Motivo: è il segno della
+  scheda attiva che c'è già, nessun elemento nuovo.
+- **Anteprima — Deciso (Zyruel, 4/12):** una per riquadro, aperta, posizione e misure sue.
+  *Proposta:* il menu ˅ e Alt+P agiscono sul riquadro attivo; un riquadro nuovo eredita le scelte
+  di quello che si divide.
+- **Trascinamento tra riquadri — Proposta:** come oggi tra cartelle (le regole di Windows: stessa
+  unità sposta, altra unità copia; Ctrl e Shift cambiano). La destinazione è la lista sotto il
+  mouse, in qualunque riquadro.
+- **Profili e schede salvate — Deciso (Zyruel, 4/12):** un profilo salva, per ogni finestra,
+  l'albero dei riquadri con le misure e per ogni riquadro schede, cartelle e anteprima; aprirlo
+  ricrea la disposizione. Lo stesso per le schede riaperte all'avvio e dopo un crash. Motivo: è la
+  configurazione completa decisa per i profili il 3/12 (sezione sopra).
+- **Modello nel codice — Proposta di Claude (4/12):** `App` eredita da `ListPane`
+  (`struct App : ListPane`), così il codice della lista resta scritto con `A.` e `paneSwap` scambia
+  la parte comune in una riga invece di 55 campi; navigazione, cronologia e osservatore passano in
+  `ListPane`. Un riquadro (`ListPane`, schede, `CB` del percorso, `Preview` dell'anteprima) vive
+  nei campi della finestra se è attivo e in una sua struttura se no; per disegnarlo o consegnargli
+  un risultato lo si scambia con uno scope come `PaneScope`. Misura del 4/12 (Verificato, conteggio
+  di `A.<campo>`): 4052 accessi in 31 file, circa 1550 a campi già in `ListPane`, 310 alla
+  navigazione, 170 alle schede. Non presa: un puntatore al riquadro attivo in ogni accesso (circa
+  1900 righe da cambiare).
+- **Memoria — da misurare (fase 042):** un riquadro in più costa una `Listing`, le sue icone e
+  miniature e la sua anteprima, nessun device.
