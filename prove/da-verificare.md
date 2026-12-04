@@ -12,32 +12,24 @@ rileggerla. Le voci vecchie si segnano quando una sessione di prove le incontra.
 ## Glifo del preferito, pannello F12, colonne, menu, rinomina (z-f-dev, dicembre 2026)
 
 Da `docs/da-sistemare.md` (NOVITA 1.0.0-beta.13, Correzioni). Compilate senza avvisi con MSVC il
-4/12, nessuna provata a schermo:
-- [ ] preferito su `\\127.0.0.1\nonesiste` (`prove/rete-prova.sh crea`): col mouse sopra il glifo
-      rosso resta fermo nella colonna delle frecce e il cestino entra alla sua sinistra, con
-      "Togli?" ancora più a sinistra quando è armato; `prove\clic.py` sul glifo a 37 ms dall'arrivo
-      apre il menu del glifo (prima armava il cestino); il clic sul cestino lo arma, il secondo
-      toglie; un preferito-file che si apre: l'anello nella colonna, il cestino a sinistra;
-- [ ] F12 aperto sopra la lista: col mouse sul pannello niente hover sulle righe sotto, niente
-      manina su una destinazione di collegamento, freccia anche sopra il bordo di una colonna; clic,
-      doppio clic, tasto destro, clic centrale e rotellina non fanno niente; F12 aperto col mouse
-      fermo su una riga: l'hover si toglie; un rettangolo partito fuori continua passando sotto il
-      pannello; file trascinati da Explorer sopra il pannello: nessuna cartella evidenziata,
-      cursore di divieto, il rilascio non fa niente;
-- [ ] anteprima in basso, F12: il pannello va dalla riga del percorso alle barre dell'anteprima, in
-      fondo alla finestra (a 984 × 672 molte più delle 8 righe per colonna di prima; con la lista al
-      minimo non più 2–3);
-- [ ] Dettagli con Destinazione (cartella di `cartella.sh`, che ha un collegamento), finestra larga:
-      allargando Tipo o Data Nome non si muove e Destinazione si stringe, fino al suo minimo, poi
-      cede Nome; tornando indietro Destinazione si riprende lo spazio; Esc rimette tutte e due;
-      doppio clic sul bordo di Tipo (adatta al testo) più largo: cede Destinazione;
-- [ ] finestra bassa (circa 300 px a 100%), tasto destro su un file: il menu prende l'altezza
-      della finestra e scorre (rotellina, frecce, PagGiù fino ad "Altre opzioni…" anche quando il
-      passo cade su un separatore), con la barra
-      di scorrimento; senza separatori (sottocartelle di "›") resta alto un numero intero di voci;
-- [ ] lo stesso menu scorso con la rotellina, una tacca alla volta in giù e poi in su: nessuna
-      linea come prima riga (in su si passa la voce prima del separatore, non ci si ferma), il
-      cursore della barra lungo sempre uguale e in fondo al binario all'ultima posizione;
+4/12. Provate da Claude a schermo il 4/12 sera: glifo fermo, clic a 41 ms che apre il menu del
+glifo, cestino che arma e toglie; F12 senza hover, clic, tasto destro, rotellina, e rettangolo che
+passa sotto; F12 con l'anteprima in basso (24 righe per colonna a 984 × 672, anche con la lista al
+minimo); colonne che cedono Destinazione e poi Nome, doppio clic sul bordo; menu che scorre in una
+finestra bassa (rotellina, frecce, PagGiù fino ad "Altre opzioni…", barra lunga uguale e in fondo,
+nessuna riga che comincia con un separatore; "›" alto 11 voci intere); rinomina in Icone grandi
+che resta sul nome ridimensionando. Restano:
+- [ ] preferito-file che si apre: l'anello nella colonna, il cestino a sinistra (con un file locale
+      l'apertura è troppo veloce per vedere l'anello);
+- [ ] (Zyruel) F12 aperto sopra la lista, i cursori: niente manina su una destinazione di
+      collegamento, freccia anche sopra il bordo di una colonna (lo screenshot non mostra il
+      cursore); file trascinati da Explorer sopra il pannello: nessuna cartella evidenziata,
+      cursore di divieto, il rilascio non fa niente (lo strumento non trascina da Explorer);
+- [ ] (Zyruel) colonne: Esc durante il trascinamento di un bordo rimette Destinazione e Nome (lo
+      strumento non manda tasti col tasto del mouse premuto);
+- [ ] finestra alta 680 px a 100%, anteprima in basso, Icone grandi, la voce in basso tagliata:
+      Rinomina con F2 senza farla scorrere prima (il tasto destro di Claude, 4/12, l'ha portata
+      intera in vista, quindi la casella su una voce tagliata non si è vista);
 - [ ] (lavoro) preferito-file su una condivisione lenta, mouse sopra prima che compaia l'anello
       (`LOADING_AFTER`): il cestino resta nella colonna delle frecce e l'anello compare alla sua
       sinistra; uscendo, l'anello torna nella colonna; uscendo verso il preferito accanto, e
@@ -45,41 +37,30 @@ Da `docs/da-sistemare.md` (NOVITA 1.0.0-beta.13, Correzioni). Compilate senza av
 - [ ] (lavoro) lo stesso col glifo rosso: mouse su un preferito di rete raggiungibile, il server
       cade e il glifo compare alla sinistra del cestino; clic sul glifo: il menu si apre sotto il
       glifo, lì dove sta; doppio clic sul glifo: il secondo clic non richiude il menu; clic sul
-      cestino: "Togli?" subito a sinistra del cestino, il glifo più a sinistra;
-- [ ] finestra alta 680 px a 100%, anteprima in basso, Icone grandi, la voce in basso tagliata
-      sopra: Rinomina dal menu mostra la casella sul nome, sopra la barra in fondo; con la casella
-      aperta, la finestra ridimensionata (più bassa, più larga) la tiene sul nome.
+      cestino: "Togli?" subito a sinistra del cestino, il glifo più a sinistra.
 
 ## Sei piccole correzioni: avvisi, maiuscole, F5, profili (z-f-dev, dicembre 2026)
 
 Da `docs/da-sistemare.md` (NOVITA 1.0.0-beta.13, Correzioni). Provata da Claude il 4/12 senza
 schermo, col titolo della finestra (`prove\finestre.ps1`): la cartella aperta rinominata da fuori
 "Viaggi" → "viaggi" → "Vacanze" → "VACANZE", il titolo segue ogni volta; registro pulito.
+Provate da Claude a schermo il 4/12 sera: gli avvisi delle rinomine (nessuno per le maiuscole,
+"Cartella spostata in …\Vacanze"; con `ZF_LETTURA_LENTA` A → A0 → A, in due finestre, l'ultimo
+dice il nome finale); F5 che riconta una sottocartella, anche coi gruppi per Dimensione; gli
+avvisi di Nuovo file e Nuova cartella in `C:\Windows` e della rinomina di un file tenuto aperto;
+annulla e ripeti della creazione da un'altra cartella, anche "nel Cestino perché non era vuota".
 Restano:
-- [ ] "Viaggi" → "viaggi" con la cartella aperta: nessun avviso nella barra di stato; "viaggi" →
-      "Vacanze": "Cartella spostata in …\Vacanze";
-- [ ] colonna Dimensione in una cartella locale con una sottocartella: un file grande messo nella
-      sottocartella da fuori, poi F5: la dimensione della sottocartella cambia subito (senza F5 non
-      cambia finché, passato un minuto, la cartella non si rilegge o si passa col mouse); con i
-      gruppi per Dimensione la voce cambia gruppo; lo stesso con F5 nell'anteprima di una cartella,
-      col tooltip della sottocartella;
+- [ ] F5 nell'anteprima di una cartella, col tooltip della sottocartella che cambia dimensione;
 - [ ] Copia di due file in una cartella, uno più grande del Cestino, poi Ctrl+Z confermando
       l'eliminazione definitiva: "Annullata la copia: 2 elementi eliminati, 1 nel Cestino";
-- [ ] Nuovo file in una cartella dove non si può scrivere (per esempio `C:\Windows`): "Impossibile
-      creare il file Nuovo file.txt in Windows: …"; lo stesso con Nuova cartella; una rinomina che
-      non riesce (un nome con un file aperto in un'altra app): "Impossibile rinominare a.txt in
-      b.txt, in <cartella>: …";
 - [ ] con l'ordine per Dimensione (dal più grande) in una cartella con sottocartelle già contate,
-      F5: le cartelle restano al loro posto con i totali di prima, che poi si aggiornano;
-- [ ] Nuovo file, poi un'altra cartella e Ctrl+Z: "Annullata la creazione di Nuovo file.txt in
-      <cartella>"; Ctrl+Y: "Ripetuta la creazione di Nuovo file.txt in <cartella>"; lo stesso con
-      Nuova cartella (e una cartella riempita intanto: "…: nel Cestino perché non era vuota");
+      F5: le cartelle restano al loro posto con i totali di prima, che poi si aggiornano (Claude,
+      4/12: l'ordine finale è giusto, ma lo stato intermedio dura meno di quanto lo strumento
+      riesce a guardare);
 - [ ] (Zyruel) con `build\z-f.exe`, due clic veloci su "[z]f al posto di Explorer": il secondo dà
       "Modifica del registro in corso" (nella build di prova l'interruttore non scrive il registro);
       con le opzioni aperte in due finestre, il clic in una sposta l'interruttore anche nell'altra,
-      e l'avviso dell'esito compare solo nella prima;
-- [ ] cartella aperta rinominata da fuori A → A0 e subito di nuovo A (prima della rilettura, con
-      `ZF_LETTURA_LENTA`): l'ultimo avviso è "Cartella spostata in …\A".
+      e l'avviso dell'esito compare solo nella prima.
 
 ## Una finestra è un thread: correzioni del controllo (z-f-dev, dicembre 2026)
 

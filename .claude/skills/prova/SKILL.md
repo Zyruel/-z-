@@ -309,6 +309,12 @@ può (con il controllo dello schermo); altrimenti gli si chiede uno screenshot. 
   Bash nella cartella di prova), non coi tasti: ogni tasto chiude il tooltip (`WM_KEYDOWN` →
   `tipHide`), anche F5. I totali delle cartelle restano in cache 60 s (`DS_FRESH`): per vederli
   cambiare si aspetta un minuto con `wait` dello strumento (il `sleep` lungo di Bash è bloccato).
+- **Bordi delle colonne:** la fascia è larga pochi pixel e lo screenshot non mostra la linea: si
+  mette il mouse sul punto e si guarda con `cattura.ps1` (la linea compare solo sopra la fascia).
+  Un bordo comanda la colonna alla sua **destra**: per allargare Tipo si trascina il suo bordo
+  sinistro verso sinistra (4/12: trascinato quello di Data modifica, sembrava un difetto).
+  Una rinomina da fuori che cambia solo le maiuscole si fa con `cmd //c "ren Viaggi viaggi"`: `mv`
+  di Bash non la fa in un passo.
 - **Alt+Tab verso una finestra concessa:** con una seconda finestra z-f-dev aperta per ultima
   (`prove\dev.bat` su un'altra cartella di prova) Alt+Tab va lì e i clic dopo restano permessi; la
   stessa finestra fa da sorgente per i "file trascinati da fuori" (1/12).
