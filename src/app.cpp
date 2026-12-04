@@ -1028,7 +1028,7 @@ static void onListing(Listing* l) {
         } else if (_wcsicmp(oldPath.c_str(), l->path.c_str()) != 0) {
             startWatch(l->path, l);
         }
-        if (_wcsicmp(oldPath.c_str(), l->path.c_str()) != 0) updateTitle(); // cartella seguita dopo uno spostamento
+        if (oldPath != l->path) updateTitle(); // cartella seguita dopo uno spostamento, anche di sole maiuscole
         if (A.refreshAgain) { A.refreshAgain = false; requestRefresh(); }
         return;
     }
@@ -1054,7 +1054,7 @@ static void onListing(Listing* l) {
             A.refreshAgain = false;
             A.changeAt = 0;
             A.refreshStart = nowMs();
-            if (A.error.empty()) notice(L"Cartella spostata in " + to, true);
+            if (A.error.empty() && _wcsicmp(to.c_str(), A.cur->path.c_str()) != 0) notice(L"Cartella spostata in " + to, true); // sole maiuscole: niente avviso (onDirMoved)
             watchTimerStop(); // la rilettura che parte ora copre le notifiche arrivate finora
             navigate(to, 0, L"", true);
         } else if (A.cur && A.refreshAgain) {
@@ -1165,7 +1165,9 @@ static void onListing(Listing* l) {
     A.menu.open = false;
     layout();
     ensureVisible();
-    if (!rebased.empty() && A.error.empty()) notice(L"Cartella spostata in " + rebased, true);
+    // Sole maiuscole cambiate (onDirMoved segue anche quelle): niente avviso
+    if (!rebased.empty() && A.error.empty() && _wcsicmp(rebased.c_str(), readPath.c_str()) != 0)
+        notice(L"Cartella spostata in " + rebased, true);
     // Riaperta la cartella che l'osservatore guarda già (il clic sul suo preferito, una scheda
     // tornata attiva a metà apertura, la cartella spostata intanto e seguita da onDirMoved): resta,
     // perché riavviarlo scarterebbe una notifica arrivata dopo la lettura e prima di qui, e

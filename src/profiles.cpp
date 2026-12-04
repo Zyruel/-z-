@@ -24,6 +24,7 @@ struct Profiles {
     bool loaded = false; // prima del file si salverebbe un elenco parziale
     uint32_t gen = 0;    // l'ultima scrittura di questa finestra (g_profOpGen): una rilettura partita prima si scarta
     uint32_t reads = 0;  // riletture della tendina: vale l'ultima, anche se arriva prima di una vecchia
+    uint32_t written = 0; // l'elenco scritto più nuovo arrivato (g_profWrittenGen): una rilettura che ha letto il file di prima si scarta
     // Profili da aprire in una finestra nuova appena profili.txt li contiene: la finestra nuova legge
     // il suo dal file, e prima troverebbe la versione di prima, o niente (profileOpen). Più d'uno se
     // se ne aprono due appena salvati mentre il file è lento
@@ -38,6 +39,7 @@ static thread_local Profiles* t_pf = nullptr;
 struct ProfOp { bool del; std::wstring name; std::vector<std::wstring> lines; uint32_t gen; HWND hwnd; std::shared_ptr<WinLive> live; };
 static std::vector<ProfOp> g_profOps; // con g_saveLock
 static volatile LONG g_profOpGen = 0;
+static uint32_t g_profWrittenGen = 0; // le modifiche comprese nell'ultimo testo preparato: gen fino a questa (con g_writeLock)
 
 // L'anteprima che un profilo porta con sé: le stesse chiavi di impostazioni.txt (settingsText)
 static const wchar_t* const kProfPrevKeys[] = { L"anteprima", L"anteprima_posizione", L"anteprima_larghezza", L"anteprima_altezza" };
@@ -148,9 +150,10 @@ static bool profilesQueued() {
 // partenza), l'elenco appena scritto da profilesDone (read 0; gen, l'ultima modifica compresa), o
 // retry, l'esito di una scrittura non riuscita (profilesRequeue): timer, questa finestra arma il
 // tentativo dopo; mine, la finestra ha modifiche in attesa; skip, troppi tentativi (l'avviso);
-// handOff, solo il timer, da una finestra che si chiude (profilesTimerHandOff)
+// handOff, solo il timer, da una finestra che si chiude (profilesTimerHandOff). written: per una
+// rilettura, l'ultimo elenco scritto quando ha letto il file (g_profWrittenGen)
 struct ProfRead {
-    HWND hwnd; uint32_t gen; uint32_t read = 0;
+    HWND hwnd; uint32_t gen; uint32_t read = 0, written = 0;
     bool skip = false, retry = false, timer = false, mine = false, handOff = false;
     std::vector<std::wstring> lines;
 };
@@ -165,6 +168,9 @@ static DWORD WINAPI profilesReadThread(void* p) {
     if (profilesQueued() || !g_profOps.empty()) r->skip = true;
     LeaveCriticalSection(&g_saveLock);
     if (!r->skip && !profilesReadFile(r->lines)) r->skip = true;
+    // Con g_writeLock il file e la generazione scritta vanno insieme: una scrittura (profilesMake →
+    // profilesDone) è tutta prima o tutta dopo questa lettura
+    r->written = g_profWrittenGen;
     LeaveCriticalSection(&g_writeLock);
     if (!PostMessageW(r->hwnd, WM_APP_PROFILES, 0, (LPARAM)r)) delete r;
     return 0;
@@ -215,8 +221,11 @@ static void onProfilesRead(ProfRead* r) {
     // Superata da una scrittura di questa finestra, o da una rilettura partita dopo (due aperture
     // della tendina: quella vecchia, arrivata per ultima, rimetterebbe l'elenco di prima). L'elenco
     // scritto vale se comprende l'ultima modifica di questa finestra: le generazioni sono del processo,
-    // e una finestra senza modifiche nel lotto (PF.gen più piccolo) lo prende anche lei
-    bool current = r->read ? r->gen == PF.gen && r->read == PF.reads : PF.gen <= r->gen;
+    // e una finestra senza modifiche nel lotto (PF.gen più piccolo) lo prende anche lei. Una rilettura
+    // che ha letto il file prima di una scrittura e arriva dopo il suo elenco (il thread posta dopo
+    // aver lasciato g_writeLock) rimetterebbe l'elenco di prima: si scarta
+    if (!r->read) PF.written = std::max(PF.written, r->gen);
+    bool current = r->read ? r->gen == PF.gen && r->read == PF.reads && r->written >= PF.written : PF.gen <= r->gen;
     if (!r->skip && current) {
         std::vector<Profile> before = PF.v;
         profilesLoaded(r->lines);
@@ -257,7 +266,6 @@ static bool profClosing(const std::shared_ptr<WinLive>& live) {
     return !live || InterlockedCompareExchange(&live->profClosing, 0, 0);
 }
 static std::vector<std::wstring> g_profWritten; // l'elenco del testo preparato, per le finestre a file scritto
-static uint32_t g_profWrittenGen = 0;   // le modifiche comprese nel testo: gen fino a questa
 static void profilesRequeue();
 
 static void profilesUnlock() {

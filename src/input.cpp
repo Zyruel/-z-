@@ -548,7 +548,7 @@ static LRESULT CALLBACK wndProcImpl(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         onStartFail((DWORD)wp, (ProcStart*)lp);
         return 0;
     case WM_APP_DEFAULT:
-        onDefaultDone(wp != 0, lp != 0);
+        if (lp & 2) onDefaultDone(wp != 0, (lp & 1) != 0); // le altre finestre rileggono solo lo stato
         if (OP.open) OP.defaultState = defaultState();
         A.dirty = true;
         return 0;

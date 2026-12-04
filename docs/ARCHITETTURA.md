@@ -235,7 +235,8 @@ condivise sono in `app.h`.
   - del processo apposta, con contatori atomici: le generazioni del menu della shell (`g_smGen`,
     `g_smLatest`), delle estrazioni da zip (`g_zipGen`, `g_zipLatest`) e degli appunti
     (`g_clipSetGen`): mouse, tastiera e appunti sono uno solo, e l'ultima richiesta di qualsiasi
-    finestra supera le altre; `g_defaultBusy` (il registro è uno), `g_tabIds` (un numero di scheda
+    finestra supera le altre; `g_defaultBusy` (il registro è uno: l'esito va a tutte le finestre, che
+    rileggono l'interruttore, e l'avviso solo a chi l'ha chiesto), `g_tabIds` (un numero di scheda
     mai usato da nessuna finestra); `shortcutsReady` completa la tabella una volta, con uno statico
     locale (C++ lo inizializza una volta anche con due thread insieme), come `thStart`, `dsStart`,
     `linksStart`;
@@ -257,6 +258,9 @@ condivise sono in `app.h`.
     tutte le finestre del processo (`profilesDone`); vale per una finestra se comprende la sua ultima
     modifica (`PF.gen` ≤ la generazione scritta: le generazioni sono del processo), così ce l'ha
     anche una finestra la cui rilettura della tendina si è saltata per la modifica di un'altra;
+  - una rilettura della tendina porta la generazione scritta che c'era quando ha letto il file
+    (`g_profWrittenGen`, con `g_writeLock`) e si scarta se intanto è arrivato un elenco scritto più
+    nuovo (`PF.written`): posta dopo aver lasciato il lock, può arrivare dopo di lui;
   - l'esito di una scrittura fallita di `profili.txt` va a ogni finestra (`profilesRequeue`, con il
     lock delle finestre): l'avviso del salvataggio in quelle con una modifica in attesa, quello del
     profilo da aprire in una finestra nuova in chi lo aspetta, anche se l'ha salvato un'altra; il
@@ -729,6 +733,12 @@ condivise sono in `app.h`.
     superiore: se la cartella corrente viene rinominata o spostata la segue
     (`GetFinalPathNameByHandleW`); se viene eliminata o finisce nel Cestino, risale di un livello.
     Aprire e chiudere le cartelle osservate lo fa il thread.
+  - **Sole maiuscole:** una rinomina che cambia solo le maiuscole si segue allo stesso modo (i
+    confronti di `onDirMoved` e del titolo distinguono le maiuscole), ma senza avviso; l'avviso
+    confronta il percorso nuovo con l'ultimo seguito (`g_watchPath`), non con `A.cur`, che con
+    A → A0 → A prima della rilettura è ancora A.
+  - **Eventi:** quelli degli osservatori (stop, e per la lista il confronto) nascono in coppia da
+    `eventPair`, una copia al thread e una alla finestra.
   - **Rete che cade:** una rilettura che fallisce perché la condivisione non si apre (`netBlocked`:
     il thread perde la cartella e chiede la rilettura) non vuol dire che la cartella non c'è: la
     lista resta, la voce di rete lo dice (`listErrNotice` → `sideNetResult`) e F5 riprova; gli
@@ -1546,7 +1556,14 @@ nessun file si scarica.
   *Perché a pezzi:* i percorsi tutti insieme sono 8 MB in WinSxS.
 - I risultati restano in memoria per `DS_FRESH` (un minuto), con le sottocartelle dirette, così
   entrando ci sono già; una copia, uno spostamento, un'eliminazione o una ricarica li dimenticano
-  prima.
+  prima. Una ricarica dimentica la cartella aperta e quelle sopra (`dirSizeForget`).
+- F5 fa anche scadere le sottocartelle dirette (`dirSizeExpireSubs`), perché l'osservatore non vede
+  un file messo dentro di loro. Scadute e non tolte: colonna, ordine per Dimensione (`dirSizeFill`,
+  alla rilettura) e gruppi tengono il vecchio totale finché la coda, o in rete e nell'anteprima il
+  tooltip, non dà il nuovo; un conto in corso della cartella o di una sottocartella diretta si
+  rifà (`runStale`). Si segna solo la cartella (`DS.staleBefore`): `dsFresh` confronta l'ora del totale con
+  quella della sua cartella (`DirSize::parent`). *Perché:* toccare ogni voce costava 5–6 ms a F5
+  in WinSxS. Misurato (WinSxS, 30.734 voci, 4 volte F5): 0,01 ms.
 - La cache ha per chiave un hash a 64 bit del percorso in minuscolo (`dsHash`), non il percorso:
   circa 100–150 byte a voce invece di 350. Due percorsi con lo stesso hash si confonderebbero, con
   una probabilità di circa 3·10⁻¹⁰ su 100.000 cartelle. Oltre `kDsCacheMax` (50.000) voci il

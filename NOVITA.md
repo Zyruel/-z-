@@ -47,6 +47,20 @@ meglio o in modo diverso) e **Correzioni** (errori sistemati). Una parte senza v
   rinomina sono una voce sola solo se la rinomina è quella che parte da sola subito dopo.
 - **Nuova cartella due volte di fila** prima che la lista si rileggesse: la seconda dava "esiste
   già un elemento con questo nome"; ora prende il numero dopo, "Nuova cartella (2)".
+- **Cartella aperta rinominata cambiando solo le maiuscole** ("Foto" → "foto"): titolo e percorso
+  restavano col nome di prima; ora lo seguono, senza avviso.
+- **F5 riconta anche le sottocartelle:** dopo un file messo in una sottocartella, F5 non ricontava
+  la sua dimensione nella colonna Dimensione prima di un minuto; ora la riconta subito, e intanto
+  resta quella di prima, anche nell'ordine.
+- **Avvisi più chiari:** un errore creando un file o una cartella, o rinominando, dice quale
+  elemento e dove; annullare o ripetere la creazione di una cartella o di un file dice in quale
+  cartella; un annullamento con una parte nel Cestino e il resto eliminato per sempre lo dice,
+  invece di "di nuovo in"; il secondo clic su "[z]f al posto di Explorer" mentre il registro si sta ancora
+  modificando lo dice, invece di non fare niente.
+- **"[z]f al posto di Explorer" con più finestre:** l'interruttore cambiato in una finestra si
+  aggiorna anche nelle opzioni aperte nelle altre.
+- **Profili:** aprendo la tendina mentre un'altra finestra salvava un profilo, l'elenco poteva
+  tornare quello di prima.
 
 ## 1.0.0-beta.12 (dicembre 2026)
 

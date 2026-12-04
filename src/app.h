@@ -670,6 +670,7 @@ static uint64_t zipJobStart(int kind, std::vector<uint32_t> items); // zipout.cp
 static void dirSizeQueueCurrent();                // dirsize.cpp: colonna Dimensione della cartella aperta
 static void dirSizeForget(const std::wstring& path); // dirsize.cpp: totale non più valido (e quelli sopra)
 static void dirSizeForgetAll();                   // dirsize.cpp: nessun totale vale più (operazioni su migliaia di voci)
+static void dirSizeExpireSubs(const Listing* l);  // dirsize.cpp: F5, scaduti anche i totali delle sottocartelle dirette
 static void dirSizeTotals(const Listing* l, std::vector<uint64_t>& out); // dirsize.cpp: totale già contato di ogni cartella (filtro per Dimensione)
 static void linksQueueCurrent();                  // links.cpp: destinazioni dei collegamenti della cartella aperta
 static void tabNew(const std::wstring& path, bool activate, const std::wstring& select = L""); // tabs.cpp

@@ -947,18 +947,25 @@ static void invertNotice(const FileJob* j) {
     }
     // Tutto fatto. Dove sono finiti gli elementi: il primo basta (vengono da una cartella sola)
     const UndoItem* first = j->op.items.empty() ? nullptr : &j->op.items[0];
-    std::wstring name = first ? std::wstring(leafOf(first->kind == IK_RMDIR ? first->a : first->kind == IK_RECYCLED ? first->a : first->b)) : L"";
-    std::wstring where = first && first->kind != IK_RECYCLED && first->kind != IK_RMDIR ? tabTitleFor(parentPath(first->b)) : L"";
+    bool gone = first && (first->kind == IK_RMDIR || first->kind == IK_RECYCLED); // a: dov'era
+    std::wstring name = first ? std::wstring(leafOf(gone ? first->a : first->b)) : L"";
+    std::wstring where = first ? tabTitleFor(parentPath(gone ? first->a : first->b)) : L""; // dov'è, o dov'era
     int n = j->done;
     bool inBin = n == (int)j->op.items.size(); // senza Cestino (rete) l'eliminazione è definitiva
     for (const UndoItem& it : j->op.items) if (it.kind != IK_RECYCLED) inBin = false;
     std::wstring nEl = std::to_wstring(n) + L" elementi";
+    // Una parte nel Cestino e il resto eliminato per sempre (più grande del Cestino, dopo la
+    // conferma della shell): le voci sono solo quelle nel Cestino, e "di nuovo in" sarebbe falso
+    int binned = 0;
+    for (const UndoItem& it : j->op.items) if (it.kind == IK_RECYCLED) binned++;
+    std::wstring mixed = binned && n > (int)j->op.items.size() ? L" eliminati, " + std::to_wstring(binned) + L" nel Cestino" : L"";
     std::wstring t;
     switch (w) {
     case UW_MOVE:
     case UW_DELETE:
     case UW_COPY:
         if (inBin) t = n == 1 ? head + L" di " + name + L": nel Cestino" : head + L": " + nEl + L" nel Cestino";
+        else if (!mixed.empty()) t = head + L": " + nEl + mixed;
         else if (!first) t = n == 1 ? head + L": elemento eliminato" : head + L": " + nEl + L" eliminati";
         else t = n == 1 ? head + L" di " + name + L": di nuovo in " + where : head + L": " + nEl + L" di nuovo in " + where;
         break;
@@ -966,15 +973,18 @@ static void invertNotice(const FileJob* j) {
         t = head + L": di nuovo " + name;
         break;
     case UW_MKDIR:
-        t = head + L" di " + name;
-        if (first && first->kind == IK_RECYCLED) t += L": nel Cestino perché non era vuota";
+    case UW_MKFILE: {
+        // Annullata o ripetuta, la creazione dice anche in quale cartella: può essere un'altra.
+        // Senza voce (first nullo) la shell l'ha eliminata per sempre, dopo la sua conferma: senza
+        // Cestino (rete), una cartella non più vuota
+        if (!first) { t = head + (w == UW_MKDIR ? L": cartella eliminata definitivamente" : L": file eliminato definitivamente"); break; }
+        t = head + L" di " + name + L" in " + where;
+        if (first->kind == IK_RECYCLED) t += w == UW_MKDIR ? L": nel Cestino perché non era vuota" : L": nel Cestino";
         break;
-    case UW_MKFILE:
-        t = head + L" di " + name;
-        if (first && first->kind == IK_RECYCLED) t += L": nel Cestino";
-        break;
+    }
     case UW_LINK:
         if (inBin) t = n == 1 ? head + L" " + name + L": nel Cestino" : head + L": " + std::to_wstring(n) + L" collegamenti nel Cestino";
+        else if (!mixed.empty()) t = head + L": " + std::to_wstring(n) + L" collegamenti" + mixed;
         else t = n == 1 ? head + L" " + name + L": di nuovo in " + where : head + L": " + std::to_wstring(n) + L" collegamenti di nuovo in " + where;
         break;
     }
@@ -1214,12 +1224,12 @@ static void fsStart(int op, const std::wstring& a, const std::wstring& b, const 
 static void onFsDone(DWORD err, FsJob* j) {
     UH.running--;
     if (err) {
-        wchar_t buf[256];
-        _snwprintf(buf, 255, L"%s: %s (codice %lu)", j->op == FS_RENAME ? L"Impossibile rinominare"
-                                         : j->op == FS_MKFILE ? L"Impossibile creare il file" : L"Impossibile creare la cartella",
-                   errWhy(err), (unsigned long)err);
-        buf[255] = 0;
-        notice(buf, false);
+        // Cosa e dove (DESIGN §7, "Avvisi"): intanto si può essere passati a un'altra cartella
+        std::wstring what = j->op == FS_RENAME ? L"Impossibile rinominare " + std::wstring(leafOf(j->a)) + L" in " + j->name +
+                                                     L", in " + tabTitleFor(parentPath(j->a))
+                          : (j->op == FS_MKFILE ? L"Impossibile creare il file " : L"Impossibile creare la cartella ") + j->name +
+                                L" in " + tabTitleFor(parentPath(j->a));
+        notice(what + L": " + errWhy(err) + L" (codice " + std::to_wstring(err) + L")", false);
     } else {
         UndoOp op;
         UndoItem it;

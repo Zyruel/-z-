@@ -10,7 +10,8 @@
 //    cartella interrotta si riconta dopo.
 // I risultati vanno in una cache: la cartella contata e le sue sottocartelle dirette, così entrando
 // le dimensioni ci sono già. Valgono DS_FRESH, poi si ricontano; un'operazione sui file e una
-// ricarica della cartella aperta le dimenticano prima. Oltre kDsCacheMax voci quelle scadute si
+// ricarica della cartella aperta le dimenticano prima, F5 fa scadere anche le sottocartelle
+// dirette (dirSizeExpireSubs). Oltre kDsCacheMax voci quelle scadute si
 // tolgono, tranne le sottocartelle della cartella aperta (la colonna le mostra). Le unità di rete
 // non si contano da sole: solo a richiesta.
 //
@@ -42,6 +43,9 @@ static struct DirSizer {
     HWND askHwnd[DS_SLOTS] = {};      // la finestra di ogni richiesta urgente
     std::shared_ptr<WinLive> askLive[DS_SLOTS];
     std::unordered_map<uint64_t, DirSize> cache; // chiave: dsHash(dsKey(percorso))
+    // F5 (dirSizeExpireSubs): per la cartella (dsHash), da quando i totali delle sue sottocartelle
+    // dirette non sono più freschi (DirSize::parent). Poche voci: si tolgono dopo DS_FRESH
+    std::unordered_map<uint64_t, double> staleBefore;
     std::wstring ask[DS_SLOTS];       // richiesta urgente in attesa o in corso, per chi chiede
     bool askPending[DS_SLOTS] = {};   // in attesa (non ancora presa dal thread)
     uint64_t askGen[DS_SLOTS] = {};
@@ -54,7 +58,7 @@ static struct DirSizer {
     bool moreAsked = false;           // il thread ha finito il pezzo e aspetta il prossimo
     uint64_t keep = 0;                // dsHash della cartella aperta: dsTrim non tocca le sue sottocartelle
     std::wstring runKey;              // cartella che il thread sta contando
-    bool runStale = false;            // durante il conto è arrivato un dirSizeForget che la riguarda
+    bool runStale = false;            // durante il conto è arrivato un cambiamento che la riguarda (dirSizeForget, dirSizeForgetAll, F5: dirSizeExpireSubs)
     double busyMs = 0;                // F12: tempo totale del thread
     uint64_t counted = 0;             // F12: cartelle contate
     double trimAt = 0;                // ultima pulizia della cache (solo il thread)
@@ -228,7 +232,9 @@ static bool dsWalk(const std::wstring& root, DirSize& out, DsWalk& w) {
 
 static bool dsFresh(const std::wstring& key) {
     auto it = DS.cache.find(dsHash(key));
-    return it != DS.cache.end() && nowMs() - it->second.at < ui::DS_FRESH;
+    if (it == DS.cache.end() || nowMs() - it->second.at >= ui::DS_FRESH) return false;
+    auto s = DS.staleBefore.find(it->second.parent);
+    return s == DS.staleBefore.end() || it->second.at > s->second;
 }
 
 // Cache oltre kDsCacheMax voci: si tolgono le scadute, tranne le sottocartelle della cartella
@@ -475,6 +481,32 @@ static void dirSizeForget(const std::wstring& path) {
         DS.runStale = true;
     for (size_t n = k.size(); n; n = dsParentLen(k.substr(0, n)))
         DS.cache.erase(dsHash(k, n));
+    LeaveCriticalSection(&DS.lock);
+}
+
+// F5 (refreshNow): anche i totali delle sottocartelle dirette di l, che resterebbero "freschi" per
+// DS_FRESH senza vedere un file messo dentro di loro (l'osservatore guarda solo la cartella aperta).
+// Non le ricariche da notifica: lì è cambiata questa cartella, e basta dirSizeForget. Scaduti, non
+// tolti: la rilettura riordina per Dimensione con la cache (dirSizeFill), e senza totale le cartelle
+// finirebbero in fondo; così colonna, ordine e gruppi tengono il vecchio finché arriva il nuovo
+// (dirSizeGet), e la coda o il tooltip li ricontano (dsFresh). Un segno sulla cartella
+// (staleBefore) invece di toccare ogni voce: in WinSxS (30.734 voci) toccarle costava 5–6 ms a F5
+static void dirSizeExpireSubs(const Listing* l) {
+    if (!DS.wake || !l || l->isDrives || l->zipLen) return;
+    std::wstring base = dsKey(l->path);
+    double now = nowMs();
+    EnterCriticalSection(&DS.lock);
+    for (auto it = DS.staleBefore.begin(); it != DS.staleBefore.end();) // oltre DS_FRESH le voci sono scadute comunque
+        it = now - it->second >= ui::DS_FRESH ? DS.staleBefore.erase(it) : std::next(it);
+    DS.staleBefore[dsHash(base)] = now;
+    bool self = DS.runKey == base; // stessa forma di dsKey, anche per "c:\"
+    if (base.back() != L'\\') base += L'\\';
+    // Il conto in corso di una di loro, o della cartella stessa (che mette in cache anche le sue
+    // sottocartelle, ognuna con l'ora in cui finisce), darebbe il totale di prima, "fresco": il
+    // thread riconta
+    const std::wstring& rk = DS.runKey;
+    if (self || (rk.size() > base.size() && rk.compare(0, base.size(), base) == 0 && rk.find(L'\\', base.size()) == std::wstring::npos))
+        DS.runStale = true;
     LeaveCriticalSection(&DS.lock);
 }
 

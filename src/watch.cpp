@@ -30,6 +30,19 @@ static thread_local std::wstring* t_watchPath = nullptr; // la cartella che guar
 // vale, in WinLive (checkSince, checkGen). Li scrive il thread UI e li legge l'osservatore, con
 // Interlocked: la generazione per ultima
 
+// Un evento in due copie: theirs al thread, che la chiude finendo, mine a chi lo comanda. Ognuno
+// chiude la sua, così nessuno chiude un handle che l'altro sta ancora usando. Se qualcosa fallisce
+// sono nulli tutti e due: dopo un DuplicateHandle fallito mine non è garantito
+static bool eventPair(bool manual, HANDLE* theirs, HANDLE* mine) {
+    *mine = nullptr;
+    *theirs = CreateEventW(nullptr, manual, FALSE, nullptr);
+    if (*theirs && DuplicateHandle(GetCurrentProcess(), *theirs, GetCurrentProcess(), mine, 0, FALSE, DUPLICATE_SAME_ACCESS))
+        return true;
+    if (*theirs) CloseHandle(*theirs);
+    *theirs = *mine = nullptr;
+    return false;
+}
+
 static HANDLE watchOpen(const std::wstring& path) {
     HANDLE h = CreateFileW(longPath(path).c_str(), FILE_LIST_DIRECTORY, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
                            nullptr, OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OVERLAPPED, nullptr);
@@ -191,18 +204,9 @@ static void startWatch(const std::wstring& path, const Listing* from) {
     stopWatch();
     if (path.empty()) return; // "Questo PC": niente da osservare
     if (A.cur && A.cur->zipLen && !_wcsicmp(path.c_str(), A.cur->path.c_str())) return; // dentro uno zip: F5 rilegge l'archivio se è cambiato
-    HANDLE stop = CreateEventW(nullptr, TRUE, FALSE, nullptr), mine = nullptr;
-    if (!stop) return;
-    if (!DuplicateHandle(GetCurrentProcess(), stop, GetCurrentProcess(), &mine, 0, FALSE, DUPLICATE_SAME_ACCESS)) {
-        CloseHandle(stop);
-        return;
-    }
-    // Il confronto: ognuno chiude la sua copia dell'evento, come per lo stop (senza, niente confronto)
-    HANDLE check = CreateEventW(nullptr, FALSE, FALSE, nullptr), myCheck = nullptr;
-    if (check && !DuplicateHandle(GetCurrentProcess(), check, GetCurrentProcess(), &myCheck, 0, FALSE, DUPLICATE_SAME_ACCESS)) {
-        CloseHandle(check);
-        check = myCheck = nullptr; // dopo un errore myCheck non è garantito
-    }
+    HANDLE stop, mine, check, myCheck;
+    if (!eventPair(true, &stop, &mine)) return;
+    eventPair(false, &check, &myCheck); // il confronto: senza, niente confronto
     WatchCtx* c = new WatchCtx;
     c->path = path; c->stop = stop; c->hwnd = A.hwnd; c->gen = A.watchGen; c->check = check; c->live = WIN_LIVE;
     HANDLE th = CreateThread(nullptr, 0, watchThread, c, 0, nullptr);
@@ -241,12 +245,8 @@ static void previewWatchPath(std::wstring path, bool retry) {
     g_pvChangePending = false;
     A.prevChangeAt = 0;
     if (path.empty() || slowPath(path)) return;
-    HANDLE stop = CreateEventW(nullptr, TRUE, FALSE, nullptr), mine = nullptr;
-    if (!stop) return;
-    if (!DuplicateHandle(GetCurrentProcess(), stop, GetCurrentProcess(), &mine, 0, FALSE, DUPLICATE_SAME_ACCESS)) {
-        CloseHandle(stop);
-        return;
-    }
+    HANDLE stop, mine;
+    if (!eventPair(true, &stop, &mine)) return;
     WatchCtx* c = new WatchCtx;
     c->path = path; c->stop = stop; c->hwnd = A.hwnd; c->gen = g_pvWatchGen; c->msg = WM_APP_PVCHANGED;
     HANDLE th = CreateThread(nullptr, 0, watchThread, c, 0, nullptr);
@@ -290,6 +290,10 @@ static void requestRefresh() {
 // Dalla lista vale anche per l'anteprima di una cartella che non era più osservata: F5 è "rileggi
 // tutto", e l'utente non deve sapere quale delle due liste ha perso le notifiche
 static void refreshNow() {
+    // F5 fa scadere anche i totali delle sottocartelle dirette: "rileggi tutto" vale anche per quello
+    // che l'osservatore non vede. Li riconta la coda alla rilettura (dirSizeQueueCurrent), o il
+    // prossimo tooltip (in rete, nell'anteprima); fino ad allora resta il vecchio
+    dirSizeExpireSubs(A.cur);
     if (g_inPane) { previewWatch(A.cur, true); previewRefresh(); return; } // F5 o "Aggiorna" nell'anteprima
     if (g_pvWatchOff) { previewWatchPath(g_pvWatchPath, true); previewRefresh(); }
     if (!A.cur) return;
@@ -355,7 +359,7 @@ static void onDirMoved(uint64_t gen, wchar_t* np) {
     // la segue onListing (movedTo)
     if (A.loading) {
         if (gone) A.movedTo.clear();
-        else if (_wcsicmp(n.c_str(), A.cur->path.c_str()) == 0) A.movedTo.clear(); // tornata al suo nome
+        else if (n == A.cur->path) A.movedTo.clear(); // tornata al suo nome (solo le maiuscole cambiate: si segue)
         else A.movedTo = n;
         // Un cambiamento anche per la cartella sopra, se è lei che si sta aprendo (Backspace), sia con
         // una rinomina sia con uno spostamento altrove: la sua lettura può aver già elencato il nome
@@ -378,13 +382,18 @@ static void onDirMoved(uint64_t gen, wchar_t* np) {
     if (gone) { folderGone(A.cur->path); return; }
     // Tornata al nome che la lista mostra. Basta solo se nessuna rilettura è in corso: quella di uno
     // spostamento di prima (A → A0 e subito A0 → A) leggerebbe A0, che non c'è più (folderGone)
-    if (_wcsicmp(n.c_str(), A.cur->path.c_str()) == 0 && !A.refreshInFlight) return;
+    if (n == A.cur->path && !A.refreshInFlight) return;
     // Spostata o rinominata: la seguiamo, conservando selezione, scroll e filtro. L'osservatore riparte
     // subito dov'è adesso, come sopra: guardava il nome di prima, e un secondo spostamento prima che
     // arrivi la rilettura (A → A0 → A) non arrivava e la lista restava su A0, che non c'è più. La
-    // rilettura gli chiede il confronto della data, senza riavviarlo (onListing, watchingPath)
+    // rilettura gli chiede il confronto della data, senza riavviarlo (onListing, watchingPath).
+    // Cambiate solo le maiuscole ("Foto" → "foto") si segue lo stesso, perché titolo e percorso
+    // mostrino il nome vero, ma senza avviso: la cartella non è andata da nessuna parte. Il confronto
+    // è con l'ultimo percorso seguito (quello che l'osservatore guardava), non con A.cur: con A → A0
+    // → A prima della rilettura A.cur è ancora A, e il ritorno lascerebbe l'avviso di A0
+    bool moved = _wcsicmp(n.c_str(), g_watchPath.c_str()) != 0;
     startWatch(n);
-    notice(L"Cartella spostata in " + n, true);
+    if (moved) notice(L"Cartella spostata in " + n, true);
     A.refreshStart = nowMs();
     if (A.refreshInFlight) A.gen++; // scarta la ricarica in corso del vecchio percorso
     navigate(n, 0, L"", true);

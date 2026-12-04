@@ -21,15 +21,23 @@ la voce passa in "Da correggere" con "deciso da Zyruel il …, motivo: …". Il 
   Ctrl+rotellina con `prove\rotella.py` col tasto premuto) il rettangolo continua: l'angolo resta
   nello stesso punto dello schermo, nella vista nuova, e muovendo verso l'alto seleziona le voci
   che tocca, fino alle prime righe. La selezione non salta (la prova chiedeva questo), ma le due
-  liste non si comportano allo stesso modo.
+  liste non si comportano allo stesso modo. Deduzione di Claude il 4/12, da verificare: è la
+  stessa regola (DESIGN, "si chiude … se la vista passa tra Elenco e Dettagli o Icone";
+  `mqAxisLost` in `listmouse.cpp`), che chiude il rettangolo solo quando le linee cambiano asse;
+  nell'anteprima lo zoom restava in Icone. Se nella lista uno zoom dentro Icone lo lascia
+  continuare, la voce si toglie.
 
 ## Da correggere
 
-- [ ] **Rilettura della tendina dei profili che rimette l'elenco vecchio** (controllo del 038,
-  `profiles.cpp`, `profilesReadThread`; deciso da Zyruel il 4/12 di rinviarla, motivo proposto da
-  Claude: finestra di tempo minima). Una rilettura partita prima di una scrittura di profili.txt
-  può arrivare dopo l'elenco scritto e rimettere quello vecchio. Proposta: la rilettura porta la
-  generazione scritta alla partenza e si scarta se nel frattempo ne è arrivata una più nuova.
+- [ ] **Cartella su un'unità di rete collegata, rinominata da fuori: il percorso diventa UNC**
+  (ricontrollo del 4/12, da verificare; `watch.cpp`, `onDirMoved`). `GetFinalPathNameByHandleW`
+  con `VOLUME_NAME_DOS` su `Z:` collegata a `\\server\condivisione` (o su una `subst`) dà
+  probabilmente il percorso UNC o quello vero, non `Z:\…`: dopo uno spostamento seguito la lista
+  passa a `\\server\condivisione\…` (c'era già prima), e ora anche una rinomina di sole maiuscole
+  dà "Cartella spostata in \\server\…", perché il confronto vede un percorso diverso. Da provare al
+  lavoro; proposta: riportare il prefisso UNC alla lettera dell'unità prima dei confronti, o
+  confrontare solo la cartella sopra e il nome.
+
 - [ ] **Script per le prove con più finestre in `prove\`** (038, strumenti). Due sessioni di fila
   hanno scritto nello scratchpad gli stessi aiuti (`zf.py`: avviare z-f-dev, Ctrl+N, posare le
   finestre, tasti e mouse, cattura e confronto dei pixel, memoria, chiusura per HWND) e una decina
@@ -52,9 +60,6 @@ la voce passa in "Da correggere" con "deciso da Zyruel il …, motivo: …". Il 
   ogni deque sotto `THS.lock`, dove prima bastava uno scambio (`client < 0`: cambio di zoom, uscita
   dalla griglia). Costo non misurato; proposta: lo scambio come prima quando nelle code ci sono solo
   richieste di questa finestra, e una misura con qualche migliaio di richieste.
-- [ ] **"[z]f al posto di Explorer" mentre la scrittura è già in corso: niente avviso**
-  (controllo del 033, `integration.cpp`, `toggleDefault`). Il secondo clic non fa niente e non lo
-  dice (DESIGN §7, "Avvisi"); dal 038 può venire da un'altra finestra. Proposta: un `notice`.
 
 - [ ] **Build zig di prova senza toccare `build\z-f-dev.exe`** (prompt 032, strumenti). Nel 032 il
   comando zig con `-Wall -Wextra` (quello della skill `/prova`, sezione 1) è stato scritto a mano
@@ -62,13 +67,6 @@ la voce passa in "Da correggere" con "deciso da Zyruel il …, motivo: …". Il 
   e una senza `ZF_DEV`. `build_zig.bat` non ha `-Wall -Wextra` e scrive sempre `build\z-f-dev.exe`:
   gli servono gli avvisi e un'uscita a scelta (o una modalità "verifica" che compila le due
   varianti e dice solo gli avvisi).
-
-- [ ] **Gli avvisi di creazione e rinomina non dicono su cosa o dove** (controllo del 3/12, minore;
-  `fileops.cpp`). "Impossibile creare il file: accesso negato (codice 5)" non dice quale file né
-  dove; lo stesso "Impossibile creare la cartella" e "Impossibile rinominare" (`onFsDone`):
-  aggiungere il nome (`j->name`). "Annullata la creazione di Nuovo file.txt" non dice in quale
-  cartella, e così per la nuova cartella (`invertNotice`, `UW_MKDIR`/`UW_MKFILE`: `where` c'è già).
-  DESIGN §9 e §7, "Avvisi": cosa e dove.
 
 - [ ] **Un menu con separatori non scorre** (controllo del 3/12, non prioritario; `menuPlace` in
   `menu.cpp`, `if (!seps && …)`). Il menu di un file ha 14 voci e 5 separatori, circa 410 px a
@@ -90,20 +88,6 @@ la voce passa in "Da correggere" con "deciso da Zyruel il …, motivo: …". Il 
   visibile; Rinomina dal menu la fa scorrere fino a mostrarne la cima, e il nome con la casella
   della rinomina finisce sotto la barra in fondo, invisibile (la rinomina è aperta: con la
   rotellina si vede). Con una voce più alta della lista conviene mostrare la casella, non la cima.
-
-- [ ] **Cartella aperta rinominata cambiando solo le maiuscole** (`watch.cpp`, `onDirMoved`;
-  `app.cpp`, ramo refresh di `onListing`; dal ricontrollo del 3/12, minore). "Foto" → "foto": senza
-  una rilettura in corso [z]f non fa niente e il percorso resta "Foto"; con una rilettura in corso
-  (una notifica appena arrivata) segue, con "Cartella spostata in …\foto", ma il titolo resta
-  "Foto" perché il ramo refresh confronta i percorsi senza badare alle maiuscole. Proposta del
-  ricontrollo: seguire sempre la rinomina di sole maiuscole, senza avviso, e confrontare con
-  `wcscmp` per `updateTitle`.
-
-- [ ] **La coppia di eventi "uno a testa" scritta tre volte** (`watch.cpp`: stop e confronto in
-  `startWatch`, stop in `previewWatchPath`; dal ricontrollo del 3/12, pulizia). Creare l'evento,
-  duplicarlo e chiudere tutto se qualcosa fallisce si ripete con piccole differenze (lì è nato un
-  handle non azzerato dopo un `DuplicateHandle` fallito, corretto). Proposta: una funzione
-  `eventPair(manuale, loro, mio)` che in caso di errore lascia nulli tutti e due.
 
 - [ ] **Percorso di rete scritto in "Vai a": si apre una cartella vuota invece della cartella giusta**
   (visto da Zyruel al lavoro il 30/11 su un Windows Server, non riprodotto). Scrivendo
@@ -169,14 +153,6 @@ la voce passa in "Da correggere" con "deciso da Zyruel il …, motivo: …". Il 
   16 delle circa 70; con la lista al minimo (`PREVIEW_LIST_ROWS`) 2–3. Da fare: con `A.prevBottom`
   il pannello scende fino alle barre dell'anteprima; cambia DESIGN ("Pannello F12", "tra la riga
   del percorso e le barre della lista").
-
-- [ ] **F5 riconta anche le sottocartelle dirette** (`dirsize.cpp`, `dirSizeForget` dalla
-  ricarica in `app.cpp`; deciso da Zyruel il 2/12/2026, motivo: F5 deve mostrare il vero). Oggi la
-  ricarica dimentica il totale della cartella aperta e di quelle sopra, non delle sottocartelle,
-  che restano "fresche" per `DS_FRESH` (60 s): un file messo in una sottocartella non cambia la
-  sua dimensione né il suo gruppo per Dimensione con F5, solo dopo un minuto. Da fare: F5 (non le
-  ricariche da notifica) dimentica anche i totali delle sottocartelle dirette; aggiornare
-  ARCHITETTURA ("I risultati restano in memoria per `DS_FRESH`").
 
 - [ ] **Allargando Tipo o Data cede Nome, non Destinazione** (`app.cpp`, `layoutItems`, e
   `listmouse.cpp`, `colSetWidth`; visto l'1/12): DESIGN (colonne di Dettagli) dice "allargando una

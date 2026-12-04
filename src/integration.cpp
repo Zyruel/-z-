@@ -202,13 +202,18 @@ static DWORD WINAPI defaultThread(void* p) {
     if (SUCCEEDED(co)) CoUninitialize();
     hitchLog("al posto di Explorer", j.on, nowMs() - t0); // raro: il tempo si registra sempre
     InterlockedExchange(&g_defaultBusy, 0); // qui e non all'esito: la finestra può chiudersi prima
-    PostMessageW(j.hwnd, WM_APP_DEFAULT, j.on, ok);
+    // A tutte le finestre, che rileggono l'interruttore (una può aver avuto "Modifica del registro in
+    // corso"); l'avviso dell'esito solo a chi l'ha chiesto (bit 1 di lParam)
+    winsEach([&](HWND h, const std::shared_ptr<WinLive>&) {
+        PostMessageW(h, WM_APP_DEFAULT, j.on, (ok ? 1 : 0) | (h == j.hwnd ? 2 : 0));
+    });
     return 0;
 }
 
 static void toggleDefault() {
     if (kDefaultLocked) { notice(L"Nella build di prova l'interruttore non cambia il registro: lo cambia z-f.exe", true); return; }
-    if (InterlockedCompareExchange(&g_defaultBusy, 1, 0)) return;
+    // Il secondo clic (anche da un'altra finestra) non cambia niente, e lo dice (DESIGN §7, "Avvisi")
+    if (InterlockedCompareExchange(&g_defaultBusy, 1, 0)) { notice(L"Modifica del registro in corso", true); return; }
     bool on = defaultState() != 1; // lettura del registro: microsecondi
     DefaultJob* j = new DefaultJob{ A.hwnd, on };
     HANDLE h = CreateThread(nullptr, 0, defaultThread, j, 0, nullptr);

@@ -9,6 +9,37 @@ tenuto, un'altra app) o `(lavoro)` (una rete o un server veri): `/prove-schermo`
 rileggerla. Le voci vecchie si segnano quando una sessione di prove le incontra. Le idee per dopo sono in `docs/idee.md`, le piccole cose da sistemare in
 `docs/da-sistemare.md`; le versioni vecchie sono in `build\` (`z-f-0.N.exe`).
 
+## Sei piccole correzioni: avvisi, maiuscole, F5, profili (z-f-dev, dicembre 2026)
+
+Da `docs/da-sistemare.md` (NOVITA 1.0.0-beta.13, Correzioni). Provata da Claude il 4/12 senza
+schermo, col titolo della finestra (`prove\finestre.ps1`): la cartella aperta rinominata da fuori
+"Viaggi" → "viaggi" → "Vacanze" → "VACANZE", il titolo segue ogni volta; registro pulito.
+Restano:
+- [ ] "Viaggi" → "viaggi" con la cartella aperta: nessun avviso nella barra di stato; "viaggi" →
+      "Vacanze": "Cartella spostata in …\Vacanze";
+- [ ] colonna Dimensione in una cartella locale con una sottocartella: un file grande messo nella
+      sottocartella da fuori, poi F5: la dimensione della sottocartella cambia subito (senza F5 non
+      cambia finché, passato un minuto, la cartella non si rilegge o si passa col mouse); con i
+      gruppi per Dimensione la voce cambia gruppo; lo stesso con F5 nell'anteprima di una cartella,
+      col tooltip della sottocartella;
+- [ ] Copia di due file in una cartella, uno più grande del Cestino, poi Ctrl+Z confermando
+      l'eliminazione definitiva: "Annullata la copia: 2 elementi eliminati, 1 nel Cestino";
+- [ ] Nuovo file in una cartella dove non si può scrivere (per esempio `C:\Windows`): "Impossibile
+      creare il file Nuovo file.txt in Windows: …"; lo stesso con Nuova cartella; una rinomina che
+      non riesce (un nome con un file aperto in un'altra app): "Impossibile rinominare a.txt in
+      b.txt, in <cartella>: …";
+- [ ] con l'ordine per Dimensione (dal più grande) in una cartella con sottocartelle già contate,
+      F5: le cartelle restano al loro posto con i totali di prima, che poi si aggiornano;
+- [ ] Nuovo file, poi un'altra cartella e Ctrl+Z: "Annullata la creazione di Nuovo file.txt in
+      <cartella>"; Ctrl+Y: "Ripetuta la creazione di Nuovo file.txt in <cartella>"; lo stesso con
+      Nuova cartella (e una cartella riempita intanto: "…: nel Cestino perché non era vuota");
+- [ ] (Zyruel) con `build\z-f.exe`, due clic veloci su "[z]f al posto di Explorer": il secondo dà
+      "Modifica del registro in corso" (nella build di prova l'interruttore non scrive il registro);
+      con le opzioni aperte in due finestre, il clic in una sposta l'interruttore anche nell'altra,
+      e l'avviso dell'esito compare solo nella prima;
+- [ ] cartella aperta rinominata da fuori A → A0 e subito di nuovo A (prima della rilettura, con
+      `ZF_LETTURA_LENTA`): l'ultimo avviso è "Cartella spostata in …\A".
+
 ## Una finestra è un thread: correzioni del controllo (z-f-dev, dicembre 2026)
 
 Prompt 038 (ARCHITETTURA, "Stato della finestra"). Provate da Claude con script il 4/12:
