@@ -213,6 +213,10 @@ struct ListPane {
 enum { ZOOM_DETAILS = 0, ZOOM_LIST = 1, ZOOM_ICONS = 2, ZOOM_MAX = 10,
        ZOOM_SMALL = 4, ZOOM_MEDIUM = 7, ZOOM_LARGE = 10 };
 
+// Dopo un aggiornamento, un'altra finestra da riaprire: la sua riga "finestra=" e le sue schede
+// (riavvio-<pid>.txt, onStartTabs → restartOpenRest)
+struct RestartRest { std::wstring place; std::vector<std::wstring> lines; };
+
 struct App {
     HWND hwnd = nullptr;      // finestra principale (riceve tutto l'input)
     PopupMenu menu;
@@ -496,11 +500,13 @@ struct App {
     ViewCounts counts; // cartelle tra le voci della vista (viewDirs)
     // Avvio, riapertura delle schede e riavvio dopo un aggiornamento (tabs.cpp, main.cpp)
     bool reopenTabs = false;   // riapri_schede: la finestra principale riapre le sue schede all'avvio
-    bool mainInstance = false; // finestra principale: riceve le cartelle aperte da fuori, salva schede.txt
-    bool separateWindows = false; // finestre_separate: la principale rimanda le cartelle aperte da fuori a una finestra nuova
+    bool mainInstance = false; // finestra principale, la prima del processo principale: salva schede.txt, controlla gli aggiornamenti
+    bool separateWindows = false; // finestre_separate: una cartella aperta da fuori apre una finestra nuova, non una scheda
     bool startDeferred = false; // avvio senza cartella: la prima aspetta di sapere se ci sono schede da riaprire
     std::wstring startDefault; // …e se non ce ne sono si va qui (la cartella utente)
     DWORD restartPid = 0;      // avviata da un aggiornamento: le schede sono in riavvio-<pid>.txt
+    std::vector<std::wstring> startLines; // …o già lette dalla prima finestra (le altre, restartOpenRest)
+    std::vector<RestartRest> restartRest; // la prima dopo un aggiornamento: le altre finestre, da aprire dopo il suo primo frame
     // Profili (profiles.cpp)
     std::wstring profile;      // profilo in uso: aperto o salvato da questa finestra ("" nessuno)
     std::wstring startProfile; // --profilo=<nome>: la finestra si apre con quel profilo
@@ -621,16 +627,18 @@ static volatile double g_wicFirstMs = 0;
 // di un dialogo Apri o Salva (thread dei dialoghi, filedlg.cpp)
 static volatile LONG64 g_profMergeUs = 0, g_fdJumpUs = 0;
 
-// Proprietà della finestra principale (istanza unica): la mette main.cpp, la toglie input.cpp alla
-// chiusura, e chi avvia [z]f la cerca per consegnarle la cartella
+// Proprietà delle finestre del processo principale (istanza unica): la mette main.cpp, la toglie
+// input.cpp alla chiusura, e chi avvia [z]f cerca la più in alto per consegnarle la cartella
 static const wchar_t* kInstanceProp = L"z-f.istanza";
-// Mutex "Local\z-f-istanza" della principale: si chiude insieme alla proprietà (input.cpp,
-// WM_DESTROY), non a fine processo. Il processo che esce può metterci più di un secondo, e intanto chi
-// avvia [z]f troverebbe il mutex senza la finestra e aspetterebbe FWD_WAIT per niente. Prima di
-// chiuderlo si scrivono i file in coda: la principale nuova li legge già aggiornati
+// Mutex "Local\z-f-istanza" del processo principale: lo chiude l'ultima finestra del processo
+// (input.cpp, WM_DESTROY, winsClosing), non la fine del processo. Il processo che esce può metterci
+// più di un secondo, e intanto chi avvia [z]f troverebbe il mutex senza la finestra e aspetterebbe
+// FWD_WAIT per niente. Prima di chiuderlo si scrivono i file in coda: il processo principale nuovo
+// li legge già aggiornati
 static HANDLE g_instanceMutex = nullptr;
-// "finestre_separate cambiata" tra le finestre di [z]f (RegisterWindowMessage, wParam il valore
-// nuovo): la usa la principale, ma l'interruttore può essere in un'altra finestra
+// "finestre_separate cambiata" tra i processi di [z]f (RegisterWindowMessage, wParam il valore
+// nuovo): la usa il processo principale, ma l'interruttore può essere in un altro (--new-window);
+// le finestre dello stesso processo la ricevono con le impostazioni (winsShare)
 static UINT g_msgSeparate = 0;
 
 // Funzioni usate prima della loro definizione (l'ordine dei moduli è in z-f.cpp)
@@ -752,7 +760,10 @@ static void thumbsDeviceChanged();                   // thumbs.cpp: passaggio WA
 static void thumbsPreviewIdle();                     // thumbs.cpp: l'anteprima non mostra una cartella in questo frame
 static float updIconW();                             // update.cpp: spazio dell'icona di stato dell'aggiornamento
 static void drawUpdateIcon(float x, float y, float w, float h, float k); // update.cpp: accanto alla versione
-static void winOpenNew(const std::wstring& path, const std::wstring& profile = std::wstring()); // main.cpp: un'altra finestra nello stesso processo
+static void winOpenNew(const std::wstring& path, const std::wstring& profile = std::wstring(), const std::wstring& select = std::wstring()); // main.cpp: un'altra finestra nello stesso processo
+static void restartOpenRest();                       // main.cpp: dopo un aggiornamento, le altre finestre com'erano (A.restartRest)
+static bool winsClosing();                           // main.cpp: WM_DESTROY, true se è l'ultima finestra del processo
+static void othersPost(UINT msg, WPARAM wp);         // main.cpp: un messaggio alle finestre di [z]f degli altri processi
 struct WinEntry { HWND hwnd; std::shared_ptr<WinLive> live; }; // una finestra del processo (main.cpp, g_wins)
 static uint64_t winsShare(const std::string& changed); // main.cpp: impostazioni di [z]f cambiate, alle altre finestre; il numero d'ordine
 static void winsEach(const std::function<void(HWND, const std::shared_ptr<WinLive>&)>& f); // main.cpp: ogni finestra viva del processo, con il lock

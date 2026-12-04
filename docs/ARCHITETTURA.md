@@ -51,7 +51,7 @@ CLAUDE.md (Principi, Convenzioni del codice); qui i dettagli che servono a segui
   - `dwmFlush` nel passaggio WARP → GPU, una volta;
   - l'attesa della GPU con F12 aperto, per misurarla;
   - la scrittura dei file in coda (`saveFlush`) quando la finestra non c'è più: alla fine del
-    processo, in `WM_ENDSESSION` e nel `WM_DESTROY` della principale, prima di liberare il mutex
+    processo, in `WM_ENDSESSION` e nel `WM_DESTROY` dell'ultima finestra del processo principale, prima di liberare il mutex
     dell'istanza unica (0,2–0,8 ms, "chiusura: file salvati" nel registro). Nel caso peggiore,
     un file che un'altra finestra sta leggendo proprio allora, la rinomina si riprova fino a
     (`SAVE_TRIES` − 1) × `SAVE_RETRY` = 80 ms per file; `profili.txt` può aspettare anche il
@@ -179,30 +179,43 @@ condivise sono in `app.h`.
 **Come funziona.**
 
 - **Istanza unica** (`main.cpp`): se [z]f è già aperto, `z-f.exe <cartella>` consegna il percorso
-  alla finestra esistente con `WM_COPYDATA` ed esce subito, prima di creare finestre o D3D. La
-  finestra apre una scheda e va in primo piano; se la cartella è già aperta in una scheda (anche
-  ancora in caricamento) passa a quella. Accetta anche un file (apre la cartella e lo seleziona) e
-  la forma di Explorer `/select,<percorso>`. Con un'opzione `--` (`--new-window`, `--gpu=...`) si
-  apre comunque una finestra separata, che non riceve le cartelle aperte da fuori. Prova:
+  al processo che c'è con `WM_COPYDATA` ed esce subito, prima di creare finestre o D3D. Riceve la
+  finestra di [z]f più in alto (`findMainInstance`; una visibile, se c'è: una nascosta sta
+  chiudendo e aspetta un'operazione sui file); tutte le finestre del processo principale hanno la
+  proprietà `z-f.istanza` (scelta di Zyruel in DESIGN §10). La finestra apre una scheda e va in
+  primo piano; se la cartella è già aperta in una scheda (anche ancora in caricamento) passa a
+  quella. Accetta anche un file (apre la cartella e lo seleziona) e la forma di Explorer
+  `/select,<percorso>`. Con un'opzione `--` (`--new-window`, `--gpu=...`) si apre comunque un
+  processo separato, le cui finestre non ricevono le cartelle aperte da fuori. Prova:
   `prove\istanza.bat`.
-- **Finestre separate** (opzione `finestre_separate`):
-  - la principale risponde a `WM_COPYDATA` con 2 invece di 1 e chi ha avviato [z]f prosegue come
-    una "Nuova finestra" (non principale), dopo aver chiuso il suo handle del mutex: altrimenti,
-    chiusa la principale, il mutex resterebbe in vita e l'avvio successivo cercherebbe per 3
-    secondi una principale che non c'è;
-  - per lo stesso motivo la principale chiude il mutex in `WM_DESTROY`, insieme alla proprietà
-    `z-f.istanza`, e non a fine processo: uscire può durare secondi (vedi "Barra laterale", le
-    voci lente). Prima di chiuderlo scrive i file in coda (`saveFlush`, con dentro `schede.txt`),
-    perché la principale nuova può partire subito e leggerebbe i file di prima; la finestra non
-    c'è più e nessuno aspetta (eccezione in "Regole comuni del codice");
-  - l'attesa di una principale non ancora creata è a tempo (`FWD_WAIT`, `FWD_POLL`), non a giri di
-    `Sleep(10)`: ogni `Sleep` dura un passo del timer di Windows (15,6 ms) e 3 s diventavano 4,7;
-  - l'opzione la conosce solo la principale, che ha già letto le impostazioni: il processo nuovo
-    non tocca il disco prima della finestra. L'interruttore può stare in un'altra finestra, che lo
-    comunica a tutte con il messaggio registrato `z-f.finestre-separate`;
+- **Il mutex** (`Local\z-f-istanza`) dice "c'è un processo principale": lo tiene il processo finché
+  ha una finestra. Lo chiude l'ultima finestra nel suo `WM_DESTROY` (`winsClosing`: un contatore
+  delle finestre aperte o in partenza che scende all'inizio della chiusura, così due finestre che
+  chiudono insieme non si aspettano a vicenda e una che sta partendo lo tiene aperto), e non a fine processo. La
+  proprietà ogni finestra la toglie per prima cosa in `WM_DESTROY`: `OleFlushClipboard`, dopo, può
+  servire i messaggi di altri processi, e una cartella arrivata lì finirebbe in una finestra che
+  sparisce. Il mutex non si chiude a fine processo perché uscire può durare secondi (vedi "Barra laterale", le voci
+  lente). Prima di chiuderlo scrive i file in coda (`saveFlush`, con dentro `schede.txt`), perché
+  un processo principale nuovo può partire subito e leggerebbe i file di prima; la finestra non c'è
+  più e nessuno aspetta (eccezione in "Regole comuni del codice"). Se nessuna finestra arriva al
+  `WM_DESTROY` (non è partita) lo chiude `wWinMain` alla fine;
+  - l'attesa di un processo principale senza ancora una finestra è a tempo (`FWD_WAIT`,
+    `FWD_POLL`), non a giri di `Sleep(10)`: ogni `Sleep` dura un passo del timer di Windows
+    (15,6 ms) e 3 s diventavano 4,7.
+- **Finestre separate** (opzione `finestre_separate`): la finestra che riceve la cartella apre una
+  finestra nuova nello stesso processo, come Ctrl+N (`onCopyData` → `winOpenNew` con la voce da
+  selezionare), e risponde 1 come per una scheda. Chi ha avviato [z]f ha già dato al processo il
+  permesso di venire in primo piano (`AllowSetForegroundWindow`). L'opzione la conosce solo il
+  processo principale, che ha già letto le impostazioni: il processo che avvia non tocca il disco.
+  L'interruttore può stare in un altro processo di [z]f (`--new-window`), che lo comunica con il
+  messaggio registrato `z-f.finestre-separate` (`othersPost`); le finestre dello stesso processo
+  lo ricevono con le impostazioni (`winsShare`). Fino alla 1.0.0-beta.12 la principale rispondeva
+  2 ("aprila tu") e chi avviava [z]f diventava un processo a sé: la risposta 2 si gestisce ancora,
+  per un processo di prima rimasto aperto dopo un aggiornamento;
   - *Misurato:* `saveFlush` alla chiusura 0,2–0,8 ms ("chiusura: file salvati" nel registro, a
-    ogni chiusura della principale); principale chiusa e cartella aperta subito dopo, la finestra
-    nuova compare 20–23 ms dopo l'avvio del processo.
+    ogni chiusura dell'ultima finestra); il processo che consegna la cartella esce dopo 11–19 ms
+    (5/12/2026, z-f-dev MSVC), anche con `finestre_separate` e con la prima finestra già chiusa; un
+    processo solo in ogni caso.
 - **Finestra Win32** con swapchain D3D11 in modalità flip e latenza di un frame
   (`SetMaximumFrameLatency(1)` e l'oggetto d'attesa della swapchain). La finestra compare subito
   con lo sfondo del tema.
@@ -283,11 +296,12 @@ condivise sono in `app.h`.
   - **una finestra è un thread** (`main.cpp`): `wWinMain` fa una volta l'avvio del processo (classi,
     lock, tema, il driver della GPU in modalità solo GPU), poi `winRun` fa vivere una finestra dalla
     creazione alla fine del suo ciclo dei messaggi. La prima resta sul thread principale (l'avvio
-    misurato non cambia); "Nuova finestra" (Ctrl+N) e un profilo aperto in una finestra nuova
-    creano un thread con `winRun` (`winOpenNew`, `winThread`). Se non parte (thread, finestra o
+    misurato non cambia); "Nuova finestra" (Ctrl+N), un profilo aperto in una finestra nuova, una
+    cartella aperta da fuori con `finestre_separate` e le altre finestre dopo un aggiornamento
+    creano un thread con `winRun` (`winOpenNew`, `restartOpenRest`, `winLaunch`, `winThread`). Se non parte (thread, finestra o
     Direct3D) lo dice un avviso nella finestra che l'ha chiesta (`winStartFailed`, `startFailed`);
   - **una volta per processo** anche `iconInit` e `updStartup`: il controllo degli aggiornamenti vive
-    nella prima finestra, e il riavvio con più finestre non è ancora fatto. Le misure d'avvio di una
+    nella prima finestra (il riavvio con tutte le finestre: "Aggiornamento automatico"). Le misure d'avvio di una
     finestra nuova partono dal suo thread (`t_winBorn`, `winAgeMs`);
   - **il processo finisce con l'ultima finestra**: `g_winCount` conta le finestre vive o in partenza
     (prima di creare il thread, così il processo non finisce tra la richiesta e la partenza); il
@@ -305,8 +319,8 @@ condivise sono in `app.h`.
   - **i messaggi rimasti in coda**: `WM_DESTROY` libera per ultimo, dopo `saveFlush`, i `WM_APP_*`
     con un puntatore (`winDrainPosted`; `DestroyWindow` svuota la coda senza liberarli), anche un
     device in `WM_APP_GPU`. Il timer dei tentativi di profili.txt passa a un'altra finestra
-    (`profilesTimerHandOff`). La prima finestra si libera solo se ne restano altre, e non dopo un
-    aggiornamento (`restartLaunch` legge `A`). `fdActivated` è su `WM_ACTIVATE`: tra finestre dello
+    (`profilesTimerHandOff`). La prima finestra si libera solo se ne restano altre (il riavvio
+    dopo un aggiornamento non legge più `A`: `restartKeep`). `fdActivated` è su `WM_ACTIVATE`: tra finestre dello
     stesso processo `WM_ACTIVATEAPP` non arriva;
   - **le finestre vive** (`g_wins` con `g_winsLock`, `winsEach`): una finestra entra appena creata ed
     esce all'inizio di `WM_DESTROY` (`winsRemove`), così un messaggio mandato con il lock preso trova
@@ -500,8 +514,8 @@ condivise sono in `app.h`.
   driver della GPU caricato nel processo: con `--gpu=warp` la stessa finestra sta in 39 MB di
   working set e 22 di privata. Dopo il passaggio alla GPU WARP si scarica (`D3D10Warp.dll` non
   resta tra i moduli);
-- memoria, altri casi: una finestra aperta da fuori con `finestre_separate` è ancora un processo
-  con il suo driver, circa 63 MB di working set e 75 di privata. La griglia aggiunge l'atlante
+- memoria, altri casi: una finestra aperta da fuori con `finestre_separate` è una finestra in più nello stesso processo (sotto, "una finestra in
+  più"), invece di un processo con il suo driver (circa 63 MB di working set e 75 di privata). La griglia aggiunge l'atlante
   delle miniature (64 MB sulla GPU, più 16–49 con l'anteprima di una cartella in Icone) e fino a
   96 MB di copie in RAM (sezione Miniature);
 - memoria di una cartella enorme, in proporzione: WinSxS (30.734 voci, nomi di 95 caratteri in
@@ -921,8 +935,9 @@ condivise sono in `app.h`.
     `tabsRestore`): si apre la scheda attiva, le altre restano in attesa come quelle aperte in
     background. Avviando [z]f su una cartella, le schede riaperte vanno prima e quella cartella
     resta attiva (senza doppioni).
-  - Solo la finestra principale: quelle aperte con "Nuova finestra" non si riaprono, e quelle
-    aperte con un'opzione `--` non salvano niente.
+  - Solo la finestra principale (la prima del processo principale): quelle aperte con "Nuova
+    finestra" o da fuori con `finestre_separate` non si riaprono (fase 4 del processo unico, prompt
+    035), e quelle dei processi aperti con un'opzione `--` non salvano niente.
 - **Profili** (`profiles.cpp`; comportamento in DESIGN §7, "Profili"): le righe di
   `tabsSerialize` più quelle dell'anteprima di `impostazioni.txt` (`anteprima`,
   `anteprima_posizione`, `anteprima_larghezza`, `anteprima_altezza`), salvate con un nome.
@@ -2448,11 +2463,30 @@ nome proposto intatto; un salto lasciato a metà non aggiunge niente (235 ms).
   un clic sull'icona (`UpdJob::checkOnly`), per vedere l'icona di stato; ci si ferma prima del
   download e l'ora del controllo non si salva, così quello giornaliero di `z-f.exe`, che usa le
   stesse impostazioni, non si sposta.
-- **Riavvio di tutte le finestre** (`updRestartAll`, `restartLaunch`): "Aggiorna" manda alle altre
-  finestre di [z]f un messaggio registrato (`z-f.riavvio`). Ognuna salva le sue schede in
-  `riavvio-<pid>.txt` e la sua posizione, si chiude (con operazioni sui file in corso aspetta che
-  finiscano) e, uscendo, si riavvia con `--riavvio=<pid> --finestra=…`; `--principale` per quella
-  che riceve le cartelle da fuori, che tiene anche il mutex dell'istanza unica.
+- **Riavvio di tutte le finestre** (`updRestartAll`, `restartKeep`, `restartQueue`,
+  `restartLaunch`): "Aggiorna" manda alle altre finestre del processo (`winsEach`) e a quelle
+  degli altri processi di [z]f (`othersPost`, aperti con `--new-window`) un messaggio registrato
+  (`z-f.riavvio`). Ogni finestra si chiude (con operazioni sui file in corso aspetta che
+  finiscano) e nel suo `WM_DESTROY` lascia al processo posizione e schede (`restartKeep`, la
+  principale per prima). Finita l'ultima, il processo scrive `riavvio-<pid>.txt` (le schede della
+  prima, poi per ognuna delle altre una riga `finestra=<sinistra,alto,destra,basso,stato,primo
+  piano>` e le sue schede) e avvia un processo solo con `--riavvio=<pid> --finestra=…` per la
+  prima; `--principale` se il processo riceveva le cartelle da fuori (aveva il mutex), anche con
+  la principale già chiusa. Lì la prima finestra legge il file sul thread veloce (`onStartTabs`) e
+  apre le altre dopo il suo primo frame e il suo passaggio alla GPU (o la GPU che non parte;
+  `A.restartRest`, `restartOpenRest`, nel ciclo di `winRun`), così non aspettano il driver che la
+  prima sta caricando; subito se la prima è ridotta a icona (non disegna, il primo frame non
+  arriverebbe), e nel suo `WM_DESTROY` se si chiude prima (il file è già cancellato); ricevono le righe già lette (`A.startLines`)
+  senza toccare il disco. Ogni altro processo di [z]f fa lo stesso con il suo file.
+  - *Una finestra che parte durante il riavvio* (Ctrl+N, una cartella da fuori con
+    `finestre_separate`) non riceve il messaggio: `restartBegin` e `updRestartAll` segnano il
+    processo (`g_restartAll`), e `winRun`, entrata la finestra in `g_wins` con il lock, se lo manda
+    da sé. Senza, il processo aspetterebbe lei e l'exe nuovo non partirebbe finché non la si chiude.
+  - *Misurato* (5/12/2026, z-f-dev MSVC, due finestre, `prove\finestre-prova.py` come base di uno
+    script con soli messaggi): le due finestre tornano con cartelle e posizioni di prima, il file
+    sparisce, il processo nuovo riceve le cartelle da fuori. La seconda finestra ha il contenuto
+    a 32 ms dalla partenza del suo thread, come un Ctrl+N (30); aperta subito dalla lettura del
+    file, o dopo il solo primo frame della prima, erano 171–174 ms, l'attesa del driver.
 - **Prove:** `--aggiorna-da=<url>` usa un server locale (`<url>/releases.json`) al posto di GitHub,
   e il controllo parte dopo `UPD_DELAY_TEST` (2 s) anche in una finestra secondaria.
 

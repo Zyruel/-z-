@@ -261,9 +261,11 @@ static void openFromOutside(const std::wstring& path, const std::wstring& select
 
 // --- riapertura delle schede ----------------------------------------------------
 // schede.txt (opzione riapri_schede, solo la finestra principale) e riavvio-<pid>.txt (riavvio
-// dopo un aggiornamento, ogni finestra il suo): "attiva=<n>" e una riga per scheda,
+// dopo un aggiornamento, uno per processo: le altre finestre dopo la loro riga "finestra="):
+// "attiva=<n>" e una riga per scheda,
 // "scheda=<cartella>|<voce selezionata>". Cartella vuota: Questo PC. Un nome di file non contiene
-// mai '|'. Si scrivono uscendo (WM_DESTROY, WM_ENDSESSION) e si leggono sul thread veloce dell'avvio.
+// mai '|'. schede.txt si scrive uscendo (WM_DESTROY, WM_ENDSESSION), riavvio-<pid>.txt a fine
+// processo (restartQueue); si leggono sul thread veloce dell'avvio.
 
 struct SavedTab { std::wstring path, select; };
 struct StartTabs { // WM_APP_START
@@ -309,13 +311,16 @@ static std::string tabsSerialize() {
     return d;
 }
 
-// Uscendo: le schede vanno nella coda dei salvataggi, che saveFlush scrive prima della fine del
-// processo. Con il profilo in uso ("profilo=<nome>", profiles.cpp), che torna con le schede
-static void tabsSaveOnExit() {
+// Le schede da riaprire, con il profilo in uso ("profilo=<nome>", profiles.cpp), che torna con loro
+static std::string tabsSaveText() {
     std::string pre = A.profile.empty() ? std::string() : "profilo=" + toUtf8(A.profile) + "\r\n";
-    if (A.mainInstance && A.reopenTabs) saveDataAsync(L"schede.txt", pre + tabsSerialize());
-    if (A.restartOnExit)
-        saveDataAsync((L"riavvio-" + std::to_wstring(GetCurrentProcessId()) + L".txt").c_str(), pre + tabsSerialize());
+    return pre + tabsSerialize();
+}
+
+// Uscendo: le schede vanno nella coda dei salvataggi, che saveFlush scrive prima della fine del
+// processo. Quelle per il riavvio dopo un aggiornamento le raccoglie restartKeep (update.cpp)
+static void tabsSaveOnExit() {
+    if (A.mainInstance && A.reopenTabs) saveDataAsync(L"schede.txt", tabsSaveText());
 }
 
 static bool tabsParse(const std::vector<std::wstring>& lines, std::vector<SavedTab>& tabs, int& active) {
@@ -392,6 +397,21 @@ static void tabsReplace(const std::vector<SavedTab>& saved, int active) {
 
 // Dal thread veloce dell'avvio: le schede da riaprire (anche nessuna), con il profilo in uso
 static void onStartTabs(StartTabs* s) {
+    // Dopo un aggiornamento il file ha anche le altre finestre del processo di prima, ognuna dopo
+    // la sua riga "finestra=" (restartQueue): le apre questa dopo il suo primo frame e
+    // il passaggio alla GPU (winRun, restartOpenRest), e si tiene le righe prima
+    if (s->restart) {
+        size_t k = 0;
+        while (k < s->lines.size() && s->lines[k].compare(0, 9, L"finestra=")) k++;
+        while (k < s->lines.size()) {
+            std::wstring place = s->lines[k].substr(9);
+            size_t end = k + 1;
+            while (end < s->lines.size() && s->lines[end].compare(0, 9, L"finestra=")) end++;
+            std::vector<std::wstring> lines(s->lines.begin() + (ptrdiff_t)(k + 1), s->lines.begin() + (ptrdiff_t)end);
+            s->lines.erase(s->lines.begin() + (ptrdiff_t)k, s->lines.begin() + (ptrdiff_t)end);
+            A.restartRest.push_back(RestartRest{ std::move(place), std::move(lines) });
+        }
+    }
     std::vector<SavedTab> saved;
     int active = 0;
     bool ok = tabsParse(s->lines, saved, active);

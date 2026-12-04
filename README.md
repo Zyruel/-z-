@@ -53,7 +53,8 @@ bit (provato su Windows 11).
 - **Al posto di Explorer**, con l'opzione "[z]f al posto di Explorer": le cartelle aperte da
   Windows, gli zip e Win+E aprono [z]f. Scrive solo nelle impostazioni dell'utente e si annulla con lo
   stesso interruttore.
-- **Una finestra sola:** aprire una cartella con [z]f già aperto aggiunge una scheda (o, con
+- **Una finestra sola:** aprire una cartella con [z]f già aperto aggiunge una scheda nella finestra
+  usata per ultima (o, con
   l'opzione "Una finestra per ogni cartella aperta da fuori", apre una finestra nuova). Con
   l'opzione "Schede riaperte all'avvio" si riparte dalle schede che c'erano alla chiusura.
 - **Profili** (pulsante dopo ⚙, Ctrl+Shift+P): le schede di una finestra e la sua anteprima

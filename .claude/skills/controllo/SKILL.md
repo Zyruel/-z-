@@ -288,7 +288,7 @@ provare solo a mano va anche in `prove\da-verificare.md`.
 - `dwmFlush` nel passaggio WARP → GPU, una volta; l'attesa della GPU con F12 aperto
   (ARCHITETTURA, "Regole comuni del codice").
 - `saveFlush` a finestra già distrutta: fine processo (`main.cpp`), `WM_ENDSESSION` e `WM_DESTROY`
-  della principale prima di liberare il mutex (`input.cpp`; ARCHITETTURA, "Regole comuni del
+  dell'ultima finestra del processo principale prima di liberare il mutex (`input.cpp`; ARCHITETTURA, "Regole comuni del
   codice").
 - L'avvio prima del primo frame (`main.cpp`): la consegna della cartella a un [z]f già aperto,
   l'attesa del thread del driver con "solo GPU", la breve attesa delle prime letture.

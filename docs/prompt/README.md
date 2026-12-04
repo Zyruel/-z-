@@ -6,7 +6,6 @@
 
 | Prompt | Stato | Dopo | In parallelo con |
 | --- | --- | --- | --- |
-| [034 · Processo unico, fase 3: cartelle da fuori, aggiornamento e riavvio in un processo](034-processo-unico-da-fuori.md) | pronto | — | — |
 | [035 · Processo unico, fase 4: dopo un crash si riaprono tutte le finestre](035-processo-unico-crash.md) | pronto | 034 | — |
 | [036 · Processo unico, fase 5: un device Direct3D per tutte le finestre](036-processo-unico-device-comune.md) | pronto | 035 | — |
 | [037 · Profili con la configurazione completa: tutte le finestre](037-profili-configurazione-completa.md) | pronto | 036 | — |

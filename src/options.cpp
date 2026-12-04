@@ -352,13 +352,13 @@ static DWORD WINAPI settingsDirThread(void* p) {
     return 0;
 }
 
-// "Una finestra per ogni cartella aperta da fuori": decide la finestra principale (onCopyData), che
-// può essere un altro processo; lo sanno subito tutte le finestre di [z]f, anche quelle di prova
+// "Una finestra per ogni cartella aperta da fuori": decide la finestra che riceve la cartella
+// (onCopyData), che può essere in un altro processo (questo aperto con --new-window). Le finestre di
+// questo processo lo sanno con le impostazioni (settingsSave), gli altri processi con un messaggio
 static void separateWindowsToggle() {
     A.separateWindows = !A.separateWindows;
     settingsSave();
-    for (HWND w = nullptr; (w = FindWindowExW(nullptr, w, ZF_ID, nullptr)) != nullptr;)
-        if (w != A.hwnd) PostMessageW(w, g_msgSeparate, A.separateWindows ? 1 : 0, 0);
+    othersPost(g_msgSeparate, A.separateWindows ? 1 : 0);
 }
 
 // WM_APP_SETTINGS: le impostazioni di [z]f cambiate in un'altra finestra del processo (settingsShare),
@@ -758,7 +758,7 @@ static void drawOptions(double dt) {
                                    : L"Doppio clic sulle cartelle e sugli zip, Win+E, programmi che aprono una cartella",
             OP.defaultState == 1, OP.knobDefault, OPT_DEFAULT, kDefaultLocked || OP.defaultState >= 2 ? C_ACCENT : C_DIM);
         opt(L"Una finestra per ogni cartella aperta da fuori",
-            L"Invece di una scheda nella finestra principale. Una finestra occupa da 40 a 70 MB, una scheda meno di 1 MB",
+            L"Invece di una scheda nella finestra più in alto. Una finestra in più occupa circa 20–30 MB di memoria e 29 MB della scheda video, una scheda meno di 1 MB",
             A.separateWindows, OP.knobSeparate, OPT_SEPARATE);
         opt(L"Menu completo di Windows col tasto destro",
             L"Al posto del menu di [z]f; Shift+tasto destro apre quello di [z]f. Si apre in 200\x2013" L"400 ms",

@@ -37,22 +37,30 @@ static LONG WINAPI crashFilter(EXCEPTION_POINTERS* ep) {
 }
 
 // --- istanza unica ---------------------------------------------------------------
-// Una sola finestra di [z]f: aprire [z]f su una cartella quando è già in esecuzione consegna il
-// percorso alla finestra esistente (WM_COPYDATA), che apre una scheda, ed esce subito, prima di
-// creare finestre o D3D. Con un'opzione "--" (--new-window, --gpu=...) si apre comunque una
-// finestra nuova, che non riceve le cartelle aperte da fuori; tranne --principale, la finestra
-// principale che si riapre dopo un aggiornamento. Con l'opzione finestre_separate la principale
-// risponde "aprila tu" e chi ha avviato [z]f apre una finestra sua: l'opzione la conosce solo la
-// principale, che l'ha già letta, così il processo nuovo non legge le impostazioni prima della finestra.
+// Un solo processo di [z]f: aprire [z]f su una cartella quando è già in esecuzione consegna il
+// percorso a una finestra del processo che c'è (WM_COPYDATA), ed esce subito, prima di creare
+// finestre o D3D. La cartella diventa una scheda della finestra di [z]f più in alto (scelta di
+// Zyruel, DESIGN §10), o con l'opzione finestre_separate una finestra nuova dello stesso processo.
+// Con un'opzione "--" (--new-window, --gpu=...) si apre comunque un processo nuovo, le cui finestre
+// non ricevono le cartelle aperte da fuori; tranne --principale, il processo principale che si
+// riapre dopo un aggiornamento.
 
 #define ZF_COPYDATA 0x7A66 // "zf"
-enum Forward { FWD_NONE, FWD_DONE, FWD_NEW }; // finestra principale, consegnata, finestra separata
-static const LRESULT kForwardNew = 2;         // risposta di onCopyData con finestre_separate
+enum Forward { FWD_NONE, FWD_DONE, FWD_NEW }; // processo principale, consegnata, finestra separata
+// Risposta "aprila tu" delle versioni fino alla 1.0.0-beta.12 con finestre_separate: un processo
+// di prima ancora aperto dopo un aggiornamento la dà ancora
+static const LRESULT kForwardNew = 2;
 
+// La finestra del processo principale più in alto (FindWindowEx va in ordine di profondità), una
+// visibile se c'è: una nascosta sta chiudendo e aspetta un'operazione sui file (onCopyData)
 static HWND findMainInstance() {
-    for (HWND w = nullptr; (w = FindWindowExW(nullptr, w, ZF_ID, nullptr)) != nullptr;)
-        if (GetPropW(w, kInstanceProp)) return w;
-    return nullptr;
+    HWND hidden = nullptr;
+    for (HWND w = nullptr; (w = FindWindowExW(nullptr, w, ZF_ID, nullptr)) != nullptr;) {
+        if (!GetPropW(w, kInstanceProp)) continue;
+        if (IsWindowVisible(w)) return w;
+        if (!hidden) hidden = w;
+    }
+    return hidden;
 }
 
 // Percorso dalla riga di comando: assoluto, senza virgolette; un file diventa cartella + voce
@@ -82,11 +90,11 @@ static void resolveStartArg(std::wstring arg, std::wstring& path, std::wstring& 
 
 // Consegna la cartella a una finestra di [z]f già aperta (Forward)
 static Forward forwardToRunning(const std::wstring& path, const std::wstring& select) {
-    // Il mutex resta aperto finché c'è la finestra principale (si chiude nel suo WM_DESTROY,
-    // input.cpp): dice "[z]f principale in esecuzione".
+    // Il mutex resta aperto finché il processo principale ha una finestra (lo chiude l'ultima nel
+    // suo WM_DESTROY, winsClosing): dice "[z]f principale in esecuzione".
     // Serve per i due avvii quasi simultanei: il secondo aspetta che la finestra del primo esista.
     HANDLE m = CreateMutexW(nullptr, FALSE, L"Local\\" ZF_ID L"-istanza");
-    g_instanceMutex = m; // se non si consegna, la principale diventa questa (FWD_NONE)
+    g_instanceMutex = m; // se non si consegna, il processo principale diventa questo (FWD_NONE)
     if (!m || GetLastError() != ERROR_ALREADY_EXISTS) return FWD_NONE;
     HWND w = nullptr;
     // A tempo, non a giri: Sleep(10) dura un passo del timer di Windows (15,6 ms), e 300 giri
@@ -103,23 +111,26 @@ static Forward forwardToRunning(const std::wstring& path, const std::wstring& se
     if (!SendMessageTimeoutW(w, WM_COPYDATA, 0, (LPARAM)&cd, SMTO_ABORTIFHUNG, 3000, &r)) return FWD_NONE;
     if (r == 1) return FWD_DONE;
     if (r != kForwardNew) return FWD_NONE;
-    // Una finestra separata non tiene il mutex: chiusa la principale, il prossimo avvio la diventa
-    // senza aspettare (findMainInstance non troverebbe nessuno per FWD_WAIT)
+    // Una finestra separata (risposta di una versione di prima) non tiene il mutex: chiusa la
+    // principale, il prossimo avvio la diventa senza aspettare (findMainInstance non troverebbe
+    // nessuno per FWD_WAIT)
     CloseHandle(m);
     g_instanceMutex = nullptr;
     return FWD_NEW;
 }
 
-// Ricezione nella finestra principale
+// Ricezione in una finestra del processo principale (findMainInstance)
 static LRESULT onCopyData(const COPYDATASTRUCT* cd) {
     if (!cd || cd->dwData != ZF_COPYDATA || cd->cbData < sizeof(wchar_t) || !cd->lpData) return 0;
-    if (A.separateWindows) return kForwardNew; // la cartella la apre chi l'ha chiesta, in una finestra sua
-    // Chiusa ma ancora in attesa di un'operazione sui file: riaprire [z]f la fa tornare
-    if (A.closePending) { A.closePending = false; ShowWindow(A.hwnd, SW_SHOW); }
     std::wstring msg((const wchar_t*)cd->lpData, cd->cbData / sizeof(wchar_t));
     while (!msg.empty() && msg.back() == 0) msg.pop_back();
     size_t bar = msg.find(L'|');
     if (bar == std::wstring::npos) return 0;
+    // finestre_separate: una finestra nuova di questo processo, come Ctrl+N (chi ha avviato [z]f
+    // ha già dato al processo il permesso di venire in primo piano)
+    if (A.separateWindows) { winOpenNew(msg.substr(bar + 1), std::wstring(), msg.substr(0, bar)); return 1; }
+    // Chiusa ma ancora in attesa di un'operazione sui file: riaprire [z]f la fa tornare
+    if (A.closePending) { A.closePending = false; ShowWindow(A.hwnd, SW_SHOW); }
     openFromOutside(msg.substr(bar + 1), msg.substr(0, bar));
     // WM_COPYDATA arriva con SendMessage: GetMessageW lo esegue dentro di sé e non torna al ciclo, che
     // disegnerebbe solo al prossimo messaggio (la scheda già aperta con la voce scelta restava ferma
@@ -214,10 +225,15 @@ static void winStateFree() {
 
 // --- le finestre del processo -----------------------------------------------------------------
 // La prima finestra vive sul thread principale, le altre ("Nuova finestra", un profilo in una
-// finestra nuova) ognuna sul suo thread, con il suo ciclo dei messaggi (DESIGN §10). Il processo
+// finestra nuova, una cartella da fuori con finestre_separate, le altre dopo un aggiornamento)
+// ognuna sul suo thread, con il suo ciclo dei messaggi (DESIGN §10). Il processo
 // finisce con l'ultima: il thread principale, chiusa la sua, aspetta le altre e poi salva i file
 // in coda una volta sola (wWinMain).
 static volatile LONG g_winCount = 0;  // finestre vive o in partenza; si conta prima di creare il thread
+// Le stesse, finché non comincia la loro chiusura (WM_DESTROY, winsClosing): l'ultima che chiude
+// libera il mutex dell'istanza. Non g_winCount, che scende a fine thread: due finestre che
+// chiudono insieme non lo vedrebbero mai a 1, e chi avvia [z]f aspetterebbe FWD_WAIT per niente
+static volatile LONG g_winsOpen = 0;
 static HANDLE g_winsGone = nullptr;   // evento: l'ultima finestra ha finito
 static HINSTANCE g_inst = nullptr;
 static float g_sysScale = 1;          // scala del sistema, per la misura della finestra prima di conoscerne lo schermo
@@ -234,6 +250,22 @@ static void winsEach(const std::function<void(HWND, const std::shared_ptr<WinLiv
     EnterCriticalSection(&g_winsLock);
     for (const WinEntry& w : g_wins) f(w.hwnd, w.live);
     LeaveCriticalSection(&g_winsLock);
+}
+
+// Una finestra comincia a chiudere (WM_DESTROY, una volta): true se è l'ultima del processo, e
+// nessun'altra sta partendo
+static bool winsClosing() { return InterlockedDecrement(&g_winsOpen) == 0; }
+
+// Le finestre di [z]f degli altri processi di questo exe (aperti con --new-window, o una versione di
+// prima ancora aperta): quelle di questo processo hanno l'elenco (winsEach) e le impostazioni
+// (winsShare), questi solo un messaggio registrato
+static void othersPost(UINT msg, WPARAM wp) {
+    DWORD me = GetCurrentProcessId();
+    for (HWND w = nullptr; (w = FindWindowExW(nullptr, w, ZF_ID, nullptr)) != nullptr;) {
+        DWORD pid = 0;
+        GetWindowThreadProcessId(w, &pid);
+        if (pid != me) PostMessageW(w, msg, wp, 0);
+    }
 }
 
 // Le impostazioni di [z]f cambiate da quando il processo è partito, l'ultimo valore di ognuna
@@ -267,17 +299,17 @@ static void winsRemove(HWND hwnd) {
     LeaveCriticalSection(&g_winsLock);
 }
 
-// Una finestra da aprire: dalla riga di comando la prima, da "Nuova finestra" le altre
+// Una finestra da aprire: dalla riga di comando la prima, le altre da winOpenNew o restartOpenRest
 struct WinStart {
     std::wstring start, select, profile; // cartella (vuota: schede da riaprire o cartella utente), voce, profilo
-    DWORD restartPid = 0;                // dopo un aggiornamento (--riavvio)
+    DWORD restartPid = 0;                // dopo un aggiornamento (--riavvio): la prima
+    std::vector<std::wstring> lines;     // dopo un aggiornamento: le schede delle altre, lette dalla prima
     bool first = false;                  // la prima del processo: avvio grafico ibrido, misure d'avvio
-    bool mainInstance = false;           // riceve le cartelle aperte da fuori
+    bool mainInstance = false;           // la prima del processo principale: schede.txt, aggiornamenti
     bool probe = false;                  // --prova-avvio
     RECT place = {};                     // dopo un aggiornamento: posizione, stato, primo piano
     int placeState = -1, placeActive = 0;
     int show = SW_SHOWNORMAL;            // come mostrarla (la prima: come chiede chi avvia [z]f)
-    bool restartOnExit = false;          // esito: uscendo, [z]f si riapre con l'exe nuovo
     HWND opener = nullptr;               // la finestra che l'ha chiesta: l'avviso se non parte
 };
 
@@ -295,6 +327,7 @@ static void winStartFailed(const WinStart& s, DWORD e, const wchar_t* fail) {
 static int winRun(WinStart& s) {
     winStateNew();
     A.restartPid = s.restartPid;
+    A.startLines = std::move(s.lines);
     A.startProfile = s.profile;
     A.mainInstance = s.mainInstance;
     A.stMain = winAgeMs();
@@ -306,7 +339,7 @@ static int winRun(WinStart& s) {
     // il thread veloce dell'avvio appena ha letto le impostazioni (WM_APP_START), meno di un
     // millisecondo dopo
     std::wstring start = s.start;
-    bool deferStart = start.empty() && (A.mainInstance || A.restartPid || !A.startProfile.empty());
+    bool deferStart = start.empty() && (A.mainInstance || A.restartPid || !A.startLines.empty() || !A.startProfile.empty());
     if (start.empty()) {
         wchar_t buf[MAX_PATH];
         DWORD n = GetEnvironmentVariableW(L"USERPROFILE", buf, MAX_PATH);
@@ -318,6 +351,7 @@ static int winRun(WinStart& s) {
     if (!A.hwnd) {
         DWORD e = GetLastError();
         if (!s.first) winStartFailed(s, e ? e : ERROR_GEN_FAILURE, L"Impossibile aprire una nuova finestra");
+        winsClosing(); // senza finestra niente WM_DESTROY; il mutex, se era l'ultima, lo chiude wWinMain
         return 1;
     }
     // Un'impostazione cambiata in un'altra finestra può non essere ancora in impostazioni.txt: quelle
@@ -325,13 +359,18 @@ static int winRun(WinStart& s) {
     // lock dell'ingresso in g_wins: un cambio arriva o da qui o con il suo messaggio
     EnterCriticalSection(&g_winsLock);
     g_wins.push_back(WinEntry{ A.hwnd, WIN_LIVE });
+    // Un riavvio cominciato prima che entrasse in g_wins non le ha mandato il messaggio: se lo manda
+    // da sé. Dopo l'ingresso, con il lock: un riavvio che comincia ora la trova in g_wins
+    if (InterlockedCompareExchange(&g_restartAll, 0, 0)) PostMessageW(A.hwnd, g_msgRestart, 0, 0);
     if (!g_setShared.empty()) {
         std::string* m = new std::string(g_setShared);
         if (!PostMessageW(A.hwnd, WM_APP_SETTINGS, (WPARAM)g_setSeq, (LPARAM)m)) delete m;
     }
     LeaveCriticalSection(&g_winsLock);
     SetWindowPos(A.hwnd, nullptr, 0, 0, 0, 0, SWP_FRAMECHANGED | SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE); // cornice di [z]f
-    if (A.mainInstance) SetPropW(A.hwnd, kInstanceProp, (HANDLE)1); // riceve le cartelle aperte da fuori
+    // Ogni finestra del processo principale riceve le cartelle aperte da fuori (findMainInstance). Il
+    // mutex non può chiudersi intanto: questa finestra conta già in g_winsOpen
+    if (g_instanceMutex) SetPropW(A.hwnd, kInstanceProp, (HANDLE)1);
     if (s.placeState >= 0) { // si riapre dov'era (la posizione "normale"; ingrandita o ridotta si mostra dopo)
         WINDOWPLACEMENT wp = {};
         wp.length = sizeof(wp);
@@ -482,6 +521,14 @@ static int winRun(WinStart& s) {
             fdStart();             // dialoghi Apri e Salva
             if (s.first) updStartup(); // aggiornamento, del processo: pulizia della versione precedente, primo controllo più tardi
         }
+        // Dopo un aggiornamento, le altre finestre: dopo il primo frame di questa e il suo passaggio
+        // alla GPU (o la GPU che non parte). Prima, ognuna aspettava il driver che questa stava
+        // caricando: 171–174 ms al contenuto invece dei 30 di un Ctrl+N
+        // Ridotta a icona questa non disegna (area 0×0) e il primo frame non arriverebbe: subito
+        if (!A.restartRest.empty() && ((A.sideStarted
+            && (A.switched || g_gpuPref == GPU_WARP || (InterlockedCompareExchange(&g_hwDone, 0, 0) && !g_hwOk)))
+            || IsIconic(A.hwnd)))
+            restartOpenRest();
         // --prova-avvio: quando compare la prima icona vera al posto dei segnaposto (dall'avvio del processo)
         if (probeIconsFrom > 0 && (I.firstAt > 0 || nowMs() - probeIconsFrom >= kProbeIconWait)) {
             hitchLog("prova avvio: icone", I.firstAt > 0, I.firstAt);
@@ -507,7 +554,6 @@ static int winRun(WinStart& s) {
             }
         }
     }
-    s.restartOnExit = A.restartOnExit;
     return 0;
 }
 
@@ -526,21 +572,67 @@ static DWORD WINAPI winThread(void* p) {
     return 0;
 }
 
-// "Nuova finestra" (path vuoto: la cartella utente) o un profilo in una finestra nuova: un thread
-// con la sua finestra, nello stesso processo. Si conta prima del thread, così il processo non può
-// finire tra la richiesta e la partenza
-static void winOpenNew(const std::wstring& path, const std::wstring& profile) {
-    WinStart* s = new WinStart;
-    s->start = path;
-    s->profile = profile;
-    s->opener = A.hwnd;
+// Una finestra in più che si apre (la prima: wWinMain): si conta prima del thread, così il processo
+// non può finire, né liberare il mutex dell'istanza, tra la richiesta e la partenza
+static void winCount() {
     InterlockedIncrement(&g_winCount);
+    InterlockedIncrement(&g_winsOpen);
+}
+
+// Un thread con la sua finestra, nello stesso processo, chiesto da questa finestra
+static void winLaunch(WinStart* s) {
+    s->opener = A.hwnd;
+    winCount();
     HANDLE h = CreateThread(nullptr, 0, winThread, s, 0, nullptr);
     if (h) { CloseHandle(h); return; }
     DWORD e = GetLastError();
     delete s;
+    winsClosing();
     winEnded();
     startFailed(L"Impossibile aprire una nuova finestra", std::wstring(), e ? e : ERROR_GEN_FAILURE);
+}
+
+// "Nuova finestra" (path vuoto: la cartella utente), un profilo in una finestra nuova, o una
+// cartella aperta da fuori con finestre_separate (con la voce da selezionare)
+static void winOpenNew(const std::wstring& path, const std::wstring& profile, const std::wstring& select) {
+    WinStart* s = new WinStart;
+    s->start = path;
+    s->select = select;
+    s->profile = profile;
+    winLaunch(s);
+}
+
+// Posizione e stato di una finestra che si riapre dopo un aggiornamento: "sinistra,alto,destra,basso,
+// stato,primo piano" (stato 1 ingrandita, 2 ridotta a icona), da --finestra= o da riavvio-<pid>.txt
+// (restartLaunch, restartQueue)
+static bool placeParse(const wchar_t* p, WinStart& s) {
+    long v[6];
+    int n = 0;
+    for (; n < 6; n++) {
+        wchar_t* e = nullptr;
+        v[n] = wcstol(p, &e, 10);
+        p = e;
+        if (*p != L',') { n++; break; }
+        p++;
+    }
+    if (n != 6) return false;
+    s.place = RECT{ v[0], v[1], v[2], v[3] };
+    s.placeState = (int)v[4];
+    s.placeActive = (int)v[5];
+    return true;
+}
+
+// Dopo un aggiornamento: le altre finestre del processo di prima, ognuna al suo posto e con le sue
+// schede (A.restartRest, da onStartTabs nella prima finestra, che ha letto riavvio-<pid>.txt).
+// Le apre il ciclo di winRun quando la prima ha il suo frame e il suo device definitivo
+static void restartOpenRest() {
+    for (RestartRest& r : A.restartRest) {
+        WinStart* s = new WinStart;
+        placeParse(r.place.c_str(), *s);
+        s->lines = std::move(r.lines);
+        winLaunch(s);
+    }
+    A.restartRest.clear();
 }
 
 int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
@@ -562,28 +654,19 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
         else if (!wcscmp(argv[i], L"--gpu=warp")) g_gpuPref = GPU_WARP;
         else if (!wcscmp(argv[i], L"--prova-avvio")) s.probe = true; // prove\avvio.bat
         else if (!wcsncmp(argv[i], L"--riavvio=", 10)) s.restartPid = (DWORD)wcstoul(argv[i] + 10, nullptr, 10);
-        else if (!wcscmp(argv[i], L"--principale")) principal = true; // la finestra principale che si riapre
+        else if (!wcscmp(argv[i], L"--principale")) principal = true; // il processo principale che si riapre
         else if (!wcsncmp(argv[i], L"--profilo=", 10)) s.profile = argv[i] + 10; // profiles.cpp, profileOpen
-        else if (!wcsncmp(argv[i], L"--finestra=", 11)) { // sinistra,alto,destra,basso,stato,primo piano
-            long v[6];
-            wchar_t* p = argv[i] + 11;
-            int n = 0;
-            for (; n < 6; n++) {
-                v[n] = wcstol(p, &p, 10);
-                if (*p != L',') { n++; break; }
-                p++;
-            }
-            if (n == 6) { s.place = RECT{ v[0], v[1], v[2], v[3] }; s.placeState = (int)v[4]; s.placeActive = (int)v[5]; }
-        }
+        else if (!wcsncmp(argv[i], L"--finestra=", 11)) placeParse(argv[i] + 11, s);
         else if (!wcsncmp(argv[i], L"--aggiorna-da=", 14)) U.base = argv[i] + 14; // prova: server locale invece di GitHub
         if (argv[i][0] == L'-' && argv[i][1] == L'-') newWindow = true; // --new-window, --gpu=..., prove
         else resolveStartArg(argv[i], s.start, s.select);
     }
     Forward fwd = newWindow ? FWD_NONE : forwardToRunning(s.start, s.select);
     if (fwd == FWD_DONE) return 0;
-    if (fwd == FWD_NEW) newWindow = true; // finestre_separate: come "Nuova finestra"
-    // La finestra principale riceve le cartelle aperte da fuori. Quella che si riapre dopo un
-    // aggiornamento tiene anche il mutex, così chi avvia [z]f dopo la trova (forwardToRunning)
+    if (fwd == FWD_NEW) newWindow = true; // risposta 2 di una versione di prima: un processo a sé
+    // La prima finestra del processo principale è la principale (schede.txt, aggiornamenti). Il
+    // processo principale che si riapre dopo un aggiornamento (--principale) tiene anche il mutex,
+    // così chi avvia [z]f dopo lo trova (forwardToRunning)
     s.mainInstance = !newWindow || principal;
     if (principal) g_instanceMutex = CreateMutexW(nullptr, FALSE, L"Local\\" ZF_ID L"-istanza");
     g_msgRestart = RegisterWindowMessageW(ZF_ID L".riavvio");
@@ -638,14 +721,14 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
     GetStartupInfoW(&si);
     if (si.dwFlags & STARTF_USESHOWWINDOW) s.show = si.wShowWindow;
 
-    InterlockedIncrement(&g_winCount);
+    winCount();
     int ret = winRun(s);
     // Le altre finestre del processo: questa libera il suo stato (con l'ultima no: il processo
     // finisce) e si aspetta che finiscano, rispondendo ai messaggi che possono ancora arrivare a
-    // questo thread. Dopo un aggiornamento lo stato resta: restartLaunch lo legge (il riavvio con
-    // più finestre in un processo è del prompt 034)
+    // questo thread
     if (InterlockedDecrement(&g_winCount)) {
-        if (!s.restartOnExit) { winStateFree(); hwAbandon(); }
+        winStateFree();
+        hwAbandon();
         for (;;) {
             DWORD w = MsgWaitForMultipleObjects(1, &g_winsGone, FALSE, INFINITE, QS_ALLINPUT);
             if (w != WAIT_OBJECT_0 + 1) break;
@@ -653,8 +736,11 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
             while (PeekMessageW(&m, nullptr, 0, 0, PM_REMOVE)) DispatchMessageW(&m);
         }
     }
+    bool restart = restartQueue(); // le finestre da riaprire dopo un aggiornamento, in riavvio-<pid>.txt
     saveFlush();
     logFlush();
-    if (s.restartOnExit) restartLaunch(); // dopo saveFlush: le schede sono già in riavvio-<pid>.txt
+    // Di solito l'ha già chiuso l'ultima finestra (WM_DESTROY); qui se nessuna è arrivata a chiudersi
+    if (g_instanceMutex) { CloseHandle(g_instanceMutex); g_instanceMutex = nullptr; }
+    if (restart) restartLaunch(); // dopo saveFlush: le schede sono già in riavvio-<pid>.txt
     return ret;
 }

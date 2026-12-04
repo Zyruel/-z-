@@ -1391,8 +1391,9 @@ Un elemento previsto si descrive qui prima di costruirlo, poi passa nella sezion
 
 "Nuova finestra" apre la finestra nello stesso processo: costa circa 20–30 MB di memoria privata e
 29 sulla GPU con il suo device, invece dei 75 di un processo, e meno con il device comune (le
-misure in `ARCHITETTURA.md`). Le cartelle aperte da fuori con una finestra separata sono ancora
-un processo. Le strade non prese sono in
+misure in `ARCHITETTURA.md`). Dalla fase 3 (034) anche le cartelle aperte da fuori con una
+finestra separata nascono nello stesso processo, e l'aggiornamento riavvia un processo solo con
+tutte le sue finestre. Le strade non prese sono in
 `idee.md`. Le fasi sono i prompt 032–038.
 
 - **Modello — Deciso (Zyruel, 3/12), con una condizione:** un thread per finestra. `A`, `G` e gli
@@ -1435,6 +1436,11 @@ un processo. Le strade non prese sono in
   aperte da fuori (`forwardToRunning`, `finestre_separate`). Le finestre di prova (`z-f-dev`)
   restano un processo a parte perché sono un altro exe. Motivo (proposto da Claude, da
   confermare): una finestra nuova costa circa 20–30 MB invece di 75 e si apre senza un avvio intero.
+- **Quale finestra riceve una cartella da fuori — Deciso (Zyruel, 5/12):** la finestra di [z]f
+  più in alto (quella usata per ultima); tutte le finestre del processo possono riceverla, e il
+  processo resta quello che riceve finché ha una finestra. Non presa: la prima finestra, con il
+  ruolo che passa alla più vecchia quando si chiude. Motivo (proposto da Claude, da confermare):
+  la cartella arriva dove si sta lavorando.
 - **Impostazioni con più finestre — Deciso:** le impostazioni generali (tema, testo, animazioni,
   estensioni, colonne, opzioni, formattazione e carattere dell'anteprima) sono una per [z]f e
   arrivano subito a tutte le finestre; barra laterale e anteprima (aperte, misure, posizione,

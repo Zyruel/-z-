@@ -29,6 +29,15 @@ la voce passa in "Da correggere" con "deciso da Zyruel il …, motivo: …". Il 
 
 ## Da correggere
 
+- [ ] **Quattro voci di ARCHITETTURA oltre le 100 parole**, scritte nel prompt 034 (`/controllo`,
+  `documenti.py`): in "Avvio, finestra e rendering" l'istanza unica, il mutex e le finestre
+  separate; in "Aggiornamento automatico" il riavvio di tutte le finestre. Da dividere in voci più
+  corte, poi `documenti.py riallinea`.
+- [ ] **Le prove del 034 in `prove\finestre-prova.py`:** cartella da fuori con e senza
+  `finestre_separate`, nella finestra più in alto (con `davanti`), con la prima finestra chiusa, e
+  il riavvio con due finestre (anche ridotte a icona) col messaggio `z-f-dev.riavvio`. Scritte
+  nello scratchpad nel 034 e perse a fine sessione: diventano le prove `esterno` e `riavvio`.
+
 - [ ] **Chiudere una finestra costa a volte 30–55 ms in `WM_CLOSE`** (visto da Claude nel 038,
   registro del 3/12 e del 4/12, "messaggio lento 0x0010", anche con finestre non ultime; c'era già
   prima delle correzioni del controllo). La finestra sparisce subito dopo e nessuno aspetta.

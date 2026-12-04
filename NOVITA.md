@@ -30,6 +30,15 @@ meglio o in modo diverso) e **Correzioni** (errori sistemati). Una parte senza v
   finestra resta indipendente: un menu di Windows aperto in una non ferma le altre. Se una finestra
   nuova non riesce a partire, un avviso lo dice in quella da cui la si è chiesta.
 
+- **Cartelle aperte da fuori nello stesso programma:** con più finestre, una cartella aperta con un
+  doppio clic o da un altro programma diventa una scheda della finestra usata per ultima; con
+  l'opzione "Una finestra per ogni cartella aperta da fuori" la finestra nuova nasce dentro il
+  [z]f già aperto invece di avviarne un altro. Anche chiusa la prima finestra, le cartelle
+  continuano ad arrivare a quelle rimaste.
+
+- **"Aggiorna" riapre tutte le finestre insieme:** si chiudono tutte e ripartono in un [z]f solo,
+  ognuna al suo posto e con le sue schede.
+
 - **Le impostazioni valgono subito in tutte le finestre:** tema, testo, colonne, estensioni e le
   altre opzioni cambiate in una finestra arrivano anche alle altre aperte; barra laterale e
   anteprima (aperte, misure, posizione) restano di ogni finestra. Un profilo salvato o eliminato in

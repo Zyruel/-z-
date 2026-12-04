@@ -37,6 +37,7 @@ static struct Upd {
 } U;
 
 static UINT g_msgRestart = 0; // "riavviati con l'exe nuovo", tra le finestre di [z]f (RegisterWindowMessage)
+static volatile LONG g_restartAll = 0; // il processo si riavvia dopo un aggiornamento (restartBegin)
 
 static bool updBeta() { return A.updBeta >= 0 ? A.updBeta == 1 : wcschr(ZF_VERSION, L'-') != nullptr; }
 
@@ -497,9 +498,13 @@ static void onUpdate(UpdJob* j) {
     A.dirty = true;
 }
 
-// Riavvio con l'exe nuovo: tutte le finestre di [z]f (anche quelle aperte con "Nuova finestra")
-// salvano le schede ed escono, e ognuna si riapre al suo posto (main.cpp, tabsSaveOnExit)
+// Riavvio con l'exe nuovo: tutte le finestre di [z]f si chiudono, e il processo, finita l'ultima,
+// ne avvia uno solo che le riapre tutte, ognuna al suo posto e con le sue schede
+// (restartKeep, restartQueue, restartLaunch; la lettura in onStartTabs)
 static void restartBegin(bool clicked) {
+    // Il processo si riavvia: anche una finestra che sta partendo adesso (Ctrl+N, una cartella da
+    // fuori con finestre_separate), che il messaggio non raggiunge, si chiude per il riavvio (winRun)
+    InterlockedExchange(&g_restartAll, 1);
     if (A.restartOnExit || A.closePending) return;
     A.restartOnExit = true;
     A.restartActive = clicked || GetForegroundWindow() == A.hwnd;
@@ -508,9 +513,13 @@ static void restartBegin(bool clicked) {
     PostMessageW(A.hwnd, WM_CLOSE, 0, 0); // con operazioni sui file in corso aspetta che finiscano
 }
 
+// Le finestre di questo processo dal suo elenco; gli altri processi di [z]f (--new-window) si
+// riavviano ognuno per sé, con il suo file
 static void updRestartAll() {
-    for (HWND w = nullptr; (w = FindWindowExW(nullptr, w, ZF_ID, nullptr)) != nullptr;)
-        if (w != A.hwnd) PostMessageW(w, g_msgRestart, 0, 0);
+    InterlockedExchange(&g_restartAll, 1); // prima di winsEach: chi entra in g_wins dopo lo vede (winRun)
+    othersPost(g_msgRestart, 0);
+    HWND me = A.hwnd;
+    winsEach([me](HWND h, const std::shared_ptr<WinLive>&) { if (h != me) PostMessageW(h, g_msgRestart, 0, 0); });
     restartBegin(true);
 }
 
@@ -521,14 +530,52 @@ static void updAction() {
     else updCheck(true);
 }
 
-// Fine processo, dopo saveFlush: la finestra si riapre con l'exe nuovo, dov'era
-static void restartLaunch() {
-    std::wstring exe = exePath();
+// Le finestre del processo che si riaprono dopo l'aggiornamento, la principale per prima: la
+// riapre la riga di comando (restartLaunch), le altre lei (riavvio-<pid>.txt, onStartTabs)
+struct RestartWin {
+    std::wstring place; // "sinistra,alto,destra,basso,stato,primo piano" (placeParse, main.cpp)
+    bool main;          // la finestra principale: va per prima
+    std::string tabs;   // tabsSaveText
+};
+static std::vector<RestartWin> g_restartWins; // con g_restartLock: le scrivono i thread delle finestre
+static SRWLOCK g_restartLock = SRWLOCK_INIT;
+// Il processo riceveva le cartelle da fuori (aveva il mutex): quello nuovo anche (--principale),
+// pure se la finestra principale era già chiusa. Con g_restartLock
+static bool g_restartMainProc = false;
+
+// WM_DESTROY di una finestra che si chiude per il riavvio: dove era, e le sue schede
+static void restartKeep() {
+    if (!A.restartOnExit) return;
     const RECT& r = A.restartPlace.rcNormalPosition;
     int state = A.restartPlace.showCmd == SW_SHOWMAXIMIZED ? 1 : A.restartPlace.showCmd == SW_SHOWMINIMIZED ? 2 : 0;
+    wchar_t b[96];
+    _snwprintf(b, 95, L"%ld,%ld,%ld,%ld,%d,%d", r.left, r.top, r.right, r.bottom, state, A.restartActive ? 1 : 0);
+    b[95] = 0;
+    RestartWin w{ b, A.mainInstance, tabsSaveText() };
+    AcquireSRWLockExclusive(&g_restartLock);
+    g_restartWins.insert(w.main ? g_restartWins.begin() : g_restartWins.end(), std::move(w));
+    // Prima di winsClosing: il mutex lo chiude l'ultima finestra, dopo il suo restartKeep
+    if (g_instanceMutex) g_restartMainProc = true;
+    ReleaseSRWLockExclusive(&g_restartLock);
+}
+
+// Fine processo, prima di saveFlush: le schede di tutte le finestre in riavvio-<pid>.txt, quelle
+// delle altre dopo la loro riga "finestra=". true se il processo si riapre
+static bool restartQueue() {
+    if (g_restartWins.empty()) return false; // le finestre sono finite: nessun altro thread scrive
+    std::string d = g_restartWins[0].tabs;
+    for (size_t i = 1; i < g_restartWins.size(); i++)
+        d += "finestra=" + toUtf8(g_restartWins[i].place) + "\r\n" + g_restartWins[i].tabs;
+    saveDataAsync((L"riavvio-" + std::to_wstring(GetCurrentProcessId()) + L".txt").c_str(), d);
+    return true;
+}
+
+// Fine processo, dopo saveFlush: [z]f si riapre con l'exe nuovo, la prima finestra dov'era
+static void restartLaunch() {
+    std::wstring exe = exePath();
+    const RestartWin& w = g_restartWins[0];
     wchar_t b[160];
-    _snwprintf(b, 159, L" --riavvio=%lu --finestra=%ld,%ld,%ld,%ld,%d,%d%s", GetCurrentProcessId(), r.left, r.top,
-               r.right, r.bottom, state, A.restartActive ? 1 : 0, A.mainInstance ? L" --principale" : L"");
+    _snwprintf(b, 159, L" --riavvio=%lu --finestra=%s%s", GetCurrentProcessId(), w.place.c_str(), g_restartMainProc ? L" --principale" : L"");
     b[159] = 0;
     std::wstring cmd = L"\"" + exe + L"\"" + b;
     STARTUPINFOW si = {};

@@ -24,6 +24,8 @@ GPU a 1600×1000, niente di privata) e si crea in 1–2 ms.
 3. Device perso: si ricrea una volta e tutte le finestre rifanno la loro parte.
 4. Misurare memoria privata, GPU e thread con una, due e tre finestre, e il frame con due finestre
    che scorrono insieme.
+5. Con la misura nuova, aggiornare la nota dell'opzione "Una finestra per ogni cartella aperta da
+   fuori" (`options.cpp`, oggi "29 MB della scheda video") e DESIGN §10.
 
 ## Fuori dal compito
 Profili (037).

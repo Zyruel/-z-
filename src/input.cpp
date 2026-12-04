@@ -447,7 +447,7 @@ static LRESULT CALLBACK wndProcImpl(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         (msg == WM_KEYDOWN && !(lp & (1 << 30)) && wp != VK_SHIFT && wp != VK_CONTROL && wp != VK_MENU))
         shellMenuCancel();
     if (msg == g_msgRestart && msg) { restartBegin(false); return 0; } // un'altra finestra ha cliccato "Aggiorna"
-    if (msg == g_msgSeparate && msg) { A.separateWindows = wp != 0; A.dirty = true; return 0; } // l'interruttore in un'altra finestra
+    if (msg == g_msgSeparate && msg) { A.separateWindows = wp != 0; A.dirty = true; return 0; } // l'interruttore in un altro processo
     switch (msg) {
     case WM_COPYDATA: // cartella aperta da una seconda istanza di [z]f
         return onCopyData((const COPYDATASTRUCT*)lp);
@@ -1199,9 +1199,17 @@ static LRESULT CALLBACK wndProcImpl(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         DestroyParts& dp = t_destroy;
         double t0 = nowMs(), t = t0;
         auto part = [&](int i) { double n = nowMs(); dp.ms[i] = n - t; t = n; };
+        // Per prima cosa: OleFlushClipboard, qui sotto, può servire i messaggi di altri processi, e
+        // una cartella da fuori arrivata intanto finirebbe in una finestra che sparisce (findMainInstance)
+        RemovePropW(hwnd, kInstanceProp);
         winsRemove(hwnd); // niente più messaggi dalle altre finestre; quelli già in coda li libera winDrainPosted
         InterlockedExchange(&WIN_LIVE->profClosing, 1); // profili.txt: niente più messaggi a questa finestra
-        tabsSaveOnExit(); // schede.txt, riavvio-<pid>.txt: li scrive saveFlush (la principale qui sotto, le altre a fine processo)
+        tabsSaveOnExit(); // schede.txt: lo scrive saveFlush (qui sotto l'ultima finestra, o a fine processo)
+        restartKeep();    // le schede per il riavvio dopo un aggiornamento: il processo le scrive alla fine
+        // Dopo un aggiornamento, chiusa prima di aver aperto le altre finestre: le apre adesso, o si
+        // perderebbero (il file è già cancellato). Prima di winsClosing: contano, il processo resta
+        restartOpenRest();
+        bool last = winsClosing();
         part(0);
         // I dati messi negli appunti vivono in questo processo: prima di uscire vanno consegnati
         // a Windows, altrimenti un "Incolla" successivo riceve solo l'elenco dei file e perde
@@ -1211,14 +1219,13 @@ static LRESULT CALLBACK wndProcImpl(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         fdRelease();
         part(2);
         dropUnregister();
-        RemovePropW(hwnd, kInstanceProp);
         if (KillTimer(hwnd, 22)) profilesTimerHandOff(); // tentativi di profili.txt: li continua un'altra finestra
         part(3);
-        if (A.mainInstance && g_instanceMutex) { // solo la principale: le altre finestre del processo non lo tengono
-            // Prima i file in coda (schede.txt, impostazioni…): liberato il mutex, la principale nuova
-            // può partire subito e leggerli, e senza questa scrittura troverebbe quelli di prima. La
-            // finestra non c'è più e nessuno aspetta, come in saveFlush a fine processo. Una volta per
-            // chiusura: il tempo va sempre nel registro.
+        if (last && g_instanceMutex) { // l'ultima finestra del processo principale
+            // Prima i file in coda (schede.txt, impostazioni…): liberato il mutex, un processo
+            // principale nuovo può partire subito e leggerli, e senza questa scrittura troverebbe
+            // quelli di prima. La finestra non c'è più e nessuno aspetta, come in saveFlush a fine
+            // processo. Una volta per chiusura: il tempo va sempre nel registro.
             double ts = nowMs();
             saveFlush();
             hitchLog("chiusura: file salvati", 0, nowMs() - ts);

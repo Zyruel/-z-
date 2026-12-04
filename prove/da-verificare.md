@@ -9,6 +9,26 @@ tenuto, un'altra app) o `(lavoro)` (una rete o un server veri): `/prove-schermo`
 rileggerla. Le voci vecchie si segnano quando una sessione di prove le incontra. Le idee per dopo sono in `docs/idee.md`, le piccole cose da sistemare in
 `docs/da-sistemare.md`; le versioni vecchie sono in `build\` (`z-f-0.N.exe`).
 
+## Processo unico, fase 3: cartelle da fuori e riavvio (z-f-dev, dicembre 2026)
+
+Dal prompt 034 (NOVITA 1.0.0-beta.13). Compilato senza avvisi con MSVC e zig il 5/12. Provato da
+Claude il 5/12 con soli messaggi e processi (uno script dello scratchpad sopra gli aiuti di
+`prove\finestre-prova.py`, e un Alt vero per portare davanti una finestra): con
+`finestre_separate` una cartella da fuori apre una finestra nuova nello stesso processo, sulla
+cartella; senza, diventa una scheda della finestra più in alto (provato con l'una e con l'altra
+davanti); chiusa la prima finestra il processo riceve ancora; il riavvio (il messaggio
+`z-f-dev.riavvio` a tutte e due, quello che manda "Aggiorna") riapre un processo solo con le due
+finestre, cartelle e posizioni di prima, con `--principale`, e il file di riavvio sparisce. Restano:
+
+- [ ] "Aggiorna" vero dalle opzioni con due finestre (Ctrl+N), su una **copia** dell'exe con
+  `prove\aggiornamenti-prova.py` (`/prova`): tornano tutte e due con le schede, e in primo piano
+  quella da cui si è cliccato. Attenzione: la copia di `z-f.exe` ha la classe di [z]f vero, e
+  "Aggiorna" riavvia anche le finestre di Zyruel; si fa solo con le sue chiuse.
+- [ ] Con `finestre_separate`, doppio clic su una cartella in Explorer (o Win+E con [z]f al posto
+  di Explorer): la finestra nuova viene in primo piano, sopra Explorer.
+- [ ] (Zyruel) La nota dell'opzione "Una finestra per ogni cartella aperta da fuori", più lunga di
+  prima, a 175%: si legge intera e va a capo bene.
+
 ## Giunzione rinominata, code delle miniature con più finestre (z-f-dev, dicembre 2026)
 
 Da `docs/da-sistemare.md` (NOVITA 1.0.0-beta.13). Compilate senza avvisi con MSVC e zig il 4/12.

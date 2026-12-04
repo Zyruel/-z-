@@ -175,7 +175,9 @@ può (con il controllo dello schermo); altrimenti gli si chiede uno screenshot. 
   (`--forza` salta questi due: i tasti della prova stessa contano come uso del PC, quindi una prova
   subito dopo un'altra lo vuole) e si ferma se davanti non c'è una sua finestra. Gli aiuti (avvia, nuova, posa, davanti, tasto, scrivi, rotella, cattura,
   diversi, png, memoria, chiudi) si usano da uno script dello scratchpad con
-  `runpy.run_path(…)["Prova"]()`, come scritto in cima. Tutte le prove passate il 4/12 a 100%;
+  `runpy.run_path(…)["Prova"]()`, come scritto in cima. Per mettere davanti una finestra serve
+  `davanti` (un Alt vero): `SetWindowPos(HWND_TOP, SWP_NOACTIVATE)` da un altro processo torna 1
+  ma non cambia l'ordine sopra quella attiva (5/12, prompt 034). Tutte le prove passate il 4/12 a 100%;
 - `istanza.bat`: istanza unica e `/select`;
 - `memoria.ps1 -Ids <pid>[,<pid>…]`: working set, memoria privata, memoria GPU, thread e handle
   di ogni PID (da Bash: `powershell -NoProfile -File prove/memoria.ps1 -Ids <pid>,<pid>`);
