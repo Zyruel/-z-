@@ -67,16 +67,16 @@ Restano:
 Prompt 038 (ARCHITETTURA, "Stato della finestra"). Provate da Claude con script il 4/12:
 impostazioni e tema tra due finestre, finestra nuova con il testo appena cambiato, thread del menu
 della shell finiti alla chiusura, timer dei tentativi di profili.txt passato a un'altra finestra,
-20 aperture e chiusure. Restano quelle che chiedono un caso difficile da provocare:
-- [ ] tema "Come Windows" con due o tre finestre aperte, cambiando chiaro/scuro in Windows: tutte
-      cambiano, nessun fondo sbagliato in un ridimensionamento;
-- [ ] colonna Dimensione che conta una cartella grande nella seconda finestra, seconda chiusa a
-      metà: tornando sulla prima il conto delle sue cartelle riparte;
-- [ ] profili.txt bloccato, un profilo salvato nella prima e aperto in una finestra nuova dalla
-      seconda (opzione "Un profilo si apre: in una nuova finestra"): la seconda dice che non si può
-      ancora aprire;
-- [ ] il menu delle colonne aperto nella prima mentre nella seconda si nasconde una colonna: il
-      menu si chiude;
+20 aperture e chiusure. Provate da Claude a schermo il 4/12 sera (due finestre dello stesso
+processo, con Ctrl+N): C:\Windows contato nella seconda, chiusa a metà, e nella prima il conto di
+C:\ riparte e finisce; profili.txt tenuto aperto in esclusiva, "Lavoro" salvato di nuovo nella
+prima e aperto dalla seconda: "Impossibile aprire il profilo Lavoro in una nuova finestra:
+profili.txt non è ancora salvato, riprova", e dopo lo sblocco il file scritto. Il menu delle colonne
+aperto nella prima mentre la seconda nasconde una colonna non si dà con mouse e tastiera: il menu
+della prima si chiude già quando la prima perde il primo piano. Restano:
+- [ ] (Zyruel) tema "Come Windows" con due o tre finestre aperte, cambiando chiaro/scuro in
+      Windows: tutte cambiano, nessun fondo sbagliato in un ridimensionamento (le impostazioni di
+      Windows);
 - [ ] (Zyruel) una finestra nuova che non parte (difficile da provocare: troppi oggetti grafici,
       driver in errore): l'avviso compare nella finestra da cui la si è chiesta.
 
@@ -86,16 +86,16 @@ Prompt 033 (ARCHITETTURA, "Stato della finestra"). Con una finestra non deve cam
 Compilato senza avvisi con MSVC (di prova e normale) e zig il 3/12; provato senza schermo: 50
 avvii confrontati con la build di prima (`prove\avvio-confronto.sh`), memoria uguale. Le prove a
 schermo non sono state fatte (accesso allo schermo non dato). Ogni voce: niente "fuori finestra"
-nel registro.
-- [ ] Icone grandi in una cartella con migliaia di immagini (`prove\griglia-prova.py`): miniature
-      e icone arrivano, anche scorrendo veloce (coda delle icone piena: le scartate tornano quando
-      si torna lì);
-- [ ] anteprima di un'immagine e di una cartella in Icone, cambiando voce in fretta;
-- [ ] colonna Dimensione e tooltip di una cartella (totale che cresce); colonna Destinazione;
-- [ ] menu completo della shell (Shift+F10), poi un clic altrove mentre si costruisce;
-- [ ] uno zip: copiare un file fuori, trascinarne uno; due copie di fila (vale l'ultima);
-- [ ] profili: crea, apri, elimina; una cartella che cambia mentre è aperta (osservatore);
-- [ ] unità di rete nella barra laterale (giro lento), "[z]f al posto di Explorer" (solo avviso).
+nel registro. Provate da Claude a schermo il 4/12 sera, registro senza "fuori finestra": Icone
+grandi in 2.830 immagini (PagGiù ×25, Fine, PagSu ×40: le miniature arrivano), anteprima in Icone
+cambiando voce in fretta (immagini e cartelle), colonna Dimensione e Destinazione, tooltip di una
+cartella, Shift+F10 con un clic subito dopo (il menu non compare) e poi normale, zip (copia fuori,
+due copie di fila: incollato solo l'ultimo; trascinamento di una cartella), profilo creato,
+osservatore, percorso di rete che non risponde nella barra laterale. Restano:
+- [ ] tooltip di una cartella grande col totale che cresce (provato solo su una cartella piccola);
+- [ ] profili: apri (al posto delle schede) ed elimina;
+- [ ] (Zyruel) "[z]f al posto di Explorer" (solo avviso): il classificatore di Claude Code ha
+      fermato il clic sull'interruttore.
 
 ## Stato della finestra thread_local (z-f-dev, dicembre 2026)
 
@@ -104,56 +104,46 @@ prova) e zig (di prova e normale) il 3/12; provato senza schermo: avvio, icone, 
 passaggio alla GPU e 120 frame (`prove\avvio-confronto.sh`, 30 avvii); il controllo scatta
 davvero con un thread che usa `A` (copia di prova: "fuori finestra: A" nel registro, messaggio).
 Ogni voce: il registro non deve avere "fuori finestra", e z-f-dev non deve chiudersi da solo.
-- [ ] la build MSVC normale (`build.bat`, scrive `build\z-f.exe`: la si fa quando Zyruel lo dice)
-      compila senza avvisi;
-- [ ] anteprima di un'immagine, di un testo, di un Markdown e di una cartella; miniature in
-      Icone grandi;
-- [ ] tooltip di un file e di una cartella (dimensione totale), colonna Destinazione dei
-      collegamenti;
-- [ ] menu nostro e menu completo della shell (Shift+F10), rinomina, Copia e Incolla, Ctrl+Z;
-- [ ] trascinamento dalla lista a una cartella della barra laterale, e da un'altra finestra;
-- [ ] "Vai a", opzioni (Cartella delle impostazioni, "[z]f al posto di Explorer", che nella
-      build di prova dà solo l'avviso), profili: crea, apri, elimina;
-- [ ] uno zip: aprire un file dentro, copiarne uno fuori;
-- [ ] un dialogo Apri di un altro programma che salta nella cartella di z-f-dev;
-- [ ] una cartella che cambia mentre è aperta (osservatore) e una nell'anteprima;
+Provate da Claude a schermo il 4/12 sera, registro senza "fuori finestra" e nessuna chiusura:
+anteprima di immagine, testo, Markdown e cartella, miniature in Icone grandi; tooltip di un file e
+di una cartella, colonna Destinazione; menu nostro e della shell, rinomina, Copia e Incolla, due
+Ctrl+Z; trascinamento sul preferito di una cartella ("Spostato in tb") e da un'altra finestra; "Vai
+a", Cartella delle impostazioni (si apre in una scheda), profilo creato; zip, un file copiato fuori;
+osservatore nella lista e nell'anteprima di una cartella. Restano:
+- [ ] (Zyruel) la build MSVC normale (`build.bat`, scrive `build\z-f.exe`: la si fa quando Zyruel
+      lo dice) compila senza avvisi;
+- [ ] (Zyruel) "[z]f al posto di Explorer" nelle opzioni (nella build di prova solo l'avviso: il
+      classificatore di Claude Code ha fermato il clic);
+- [ ] profili: apri ed elimina;
+- [ ] (Zyruel) uno zip: aprire un file dentro (porta davanti l'app del file, che lo strumento non
+      può chiudere);
+- [ ] (Zyruel) un dialogo Apri di un altro programma che salta nella cartella di z-f-dev;
 
 ## Nuova cartella e Nuovo file nel menu (z-f-dev, dicembre 2026)
 
-Compilato senza avvisi con MSVC il 3/12 (DESIGN, "Menu contestuale").
-- [ ] tasto destro su un file e su una cartella: dopo Copia percorso, separatore, "Nuova
-      cartella", "Nuovo file", separatore, Rinomina; sullo sfondo "Nuovo file" sotto "Nuova
-      cartella"; in "Questo PC" nessuna delle due;
-- [ ] "Nuovo file" dal menu di un file: compare "Nuovo file.txt" nella cartella mostrata, col
-      cursore sopra e in rinomina con selezionato solo "Nuovo file"; una seconda volta
-      "Nuovo file (2).txt";
-- [ ] Ctrl+Z subito dopo la rinomina: una voce sola ("Annulla nuovo file"); se ci si scrive dopo
-      l'Invio, Ctrl+Z dice che è stato modificato dopo e non lo tocca;
-- [ ] Nuovo file, con la rinomina aperta Alt+Tab e ritorno, Invio: Ctrl+Z annulla solo la
-      rinomina, un altro Ctrl+Z toglie il file;
-- [ ] lo stesso nell'anteprima di una cartella (il file nasce lì, non nella lista); dentro uno
-      zip le due voci ci sono, spente;
-- [ ] Ctrl+Shift+F crea il file come la voce di menu, e la voce mostra la scorciatoia;
-- [ ] Ctrl+Z dopo Nuovo file e rinomina: il file sparisce senza passare dal Cestino; Ctrl+Y lo
-      ricrea vuoto col nome nuovo. Lo stesso su una condivisione di rete `(lavoro)`: nessuna
-      finestra "eliminare definitivamente?";
-- [ ] Nuovo file, Esc, poi F2 e un altro nome: Ctrl+Z annulla solo la rinomina, un altro Ctrl+Z
-      toglie il file;
-- [ ] Ctrl+Shift+F due volte di fila: "Nuovo file.txt" e "Nuovo file (2).txt", nessun errore;
-- [ ] misura: tempo da Ctrl+Shift+F alla rinomina aperta (Nuova cartella: circa 60 ms), da
-      scrivere in ARCHITETTURA, "Misurato".
+Compilato senza avvisi con MSVC il 3/12 (DESIGN, "Menu contestuale"). Provate da Claude a schermo
+il 4/12 sera: i menu di file, cartella, sfondo, Questo PC e di un'unità; Nuovo file dal menu e con
+Ctrl+Shift+F (scorciatoia mostrata), "Nuovo file (2).txt" la seconda volta, "Nuovo file"
+selezionato senza ".txt"; Ctrl+Z dopo la rinomina ("Annullata la creazione di alfa.txt"), Ctrl+Y
+(ricreato vuoto), scritto da fuori e Ctrl+Z ("è stato modificato dopo"); rinomina aperta,
+un'altra app davanti e ritorno, Invio, poi i due Ctrl+Z; Esc, F2, i due Ctrl+Z; nell'anteprima di
+una cartella (nasce lì); nello zip le due voci spente; niente di questi file nel Cestino.
+Ctrl+Shift+F premuto di nuovo con la rinomina aperta non crea un secondo file (va alla casella):
+voluto, deciso da Zyruel il 4/12 (DESIGN, "Menu contestuale"). Restano:
+- [ ] (lavoro) Ctrl+Z dopo Nuovo file e rinomina su una condivisione di rete: nessuna finestra
+      "eliminare definitivamente?";
+- [ ] misura: tempo da Ctrl+Shift+F alla rinomina aperta (Nuova cartella: circa 60 ms, con una
+      copia strumentata), da scrivere in ARCHITETTURA, "Misurato".
 
 ## Voci che tolgono qualcosa in fondo ai menu (z-f-dev, dicembre 2026)
 
-Compilato senza avvisi con MSVC il 3/12 (DESIGN, "Menu contestuale").
-- [ ] tasto destro su un file della lista: Rinomina, separatore, "Sposta nel Cestino" da solo,
-      separatore, Proprietà e Altre opzioni…; nessun separatore doppio; dentro uno zip il menu
-      finisce con "Sposta nel Cestino" (spento), senza separatore in fondo;
-- [ ] tasto destro su un preferito della barra laterale: Sposta su, Sposta giù, separatore,
-      "Togli dai preferiti" in fondo; su un'unità di rete "Disconnetti" da solo tra separatori,
-      prima di Proprietà; su un percorso di rete lo stesso con "Elimina percorso di rete";
-- [ ] clic sul glifo di una voce non raggiungibile: "Ricollega…", separatore, "Togli"/
-      "Disconnetti"; il menu si apre ancora sotto (o sopra) la riga, mai sul glifo.
+Compilato senza avvisi con MSVC il 3/12 (DESIGN, "Menu contestuale"). Provate da Claude a schermo
+il 4/12 sera: menu di un file (anche nello zip, che finisce con "Sposta nel Cestino" spento), di un
+preferito, di un percorso di rete; glifo di un preferito e di un percorso di rete che non
+rispondono (`prove\rete-prova.sh`, tolti subito dopo): "Ricollega…", separatore, "Togli dai
+preferiti"/"Elimina percorso di rete", menu sotto la riga. Resta:
+- [ ] (lavoro) su un'unità di rete "Disconnetti" da solo tra separatori, prima di Proprietà, e
+      nel menu del glifo.
 
 ## Osservatore dopo la lettura, cartella spostata due volte (z-f-dev, dicembre 2026)
 

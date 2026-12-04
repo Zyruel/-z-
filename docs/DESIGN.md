@@ -1107,7 +1107,9 @@ dell'applicazione: ogni comando ha il suo posto, e un menu che li raccoglie sare
   - "Nuova cartella" e "Nuovo file" ci sono sia sullo sfondo sia sulle voci (in un gruppo loro,
     prima di Rinomina): valgono sempre per la cartella mostrata, e in una cartella piena non serve
     cercare uno spazio vuoto. "Nuovo file" (Ctrl+Shift+F) crea "Nuovo file.txt", vuoto, e parte
-    in rinomina con selezionato "Nuovo file", come Nuova cartella;
+    in rinomina con selezionato "Nuovo file", come Nuova cartella. Con quella rinomina aperta
+    Ctrl+Shift+F e Ctrl+Shift+N vanno alla casella e non creano niente: la tastiera è della
+    casella, e la seconda voce nascerebbe confermando un nome non scelto (Zyruel, 4/12/2026);
   - aperto dalla tastiera (tasto Menu) ha evidenziata la prima voce attiva, mai quella che il mouse
     aveva in un menu usato prima;
   - lo chiude Esc o un altro tasto, ma non Shift, Ctrl e Alt da soli: Shift tenuto al clic su una

@@ -29,6 +29,12 @@ la voce passa in "Da correggere" con "deciso da Zyruel il …, motivo: …". Il 
 
 ## Da correggere
 
+- [ ] **"Present lento" alla prima immagine di una finestra nuova** (registro delle prove di Claude
+  del 4/12 sera, da capire; `render.cpp`, `A.firstGpuPresent`): una delle tre finestre aperte con
+  Ctrl+N ha scritto `Present lento 17,28 ms` subito prima di `finestra nuova: contenuto 44,20 ms`.
+  Forse è la swapchain nuova, come "primo Present GPU" all'avvio, e la voce dovrebbe chiamarsi così
+  (e stare tra le voci normali di `/prova` §6); se no, un rallentamento vero da guardare.
+
 - [ ] **Cartella su un'unità di rete collegata, rinominata da fuori: il percorso diventa UNC**
   (ricontrollo del 4/12, da verificare; `watch.cpp`, `onDirMoved`). `GetFinalPathNameByHandleW`
   con `VOLUME_NAME_DOS` su `Z:` collegata a `\\server\condivisione` (o su una `subst`) dà

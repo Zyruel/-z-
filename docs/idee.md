@@ -211,6 +211,10 @@ proposti da Claude. Non scelti:
   anche per le cartelle (oggi lo sostituisce il nome di Windows). Zyruel il 2/12: "al momento" non
   si gestisce; servirebbe distinguere il soprannome dalla copia del nome di Windows che il file
   tiene per le unità lente, e un modo per scriverlo dall'interfaccia.
+- **Ctrl+Shift+F (o Ctrl+Shift+N) con la rinomina di una voce nuova aperta che la conferma e crea
+  la voce dopo** (4/12/2026, dalle prove di Claude): scelto da Zyruel di no, perché con una casella
+  aperta la tastiera è sua, come in Explorer, e la seconda voce nascerebbe confermando un nome non
+  scelto (motivo proposto da Claude, confermato).
 
 ## Operazioni sui file
 

@@ -333,6 +333,15 @@ può (con il controllo dello schermo); altrimenti gli si chiede uno screenshot. 
   solo clic) il movimento viene rifiutato e il batch si ferma col tasto premuto (si rilascia con
   `left_mouse_up`). Per far scorrere oltre il bordo basso si ingrandisce la finestra e si va sulla
   banda in fondo (prompt 006).
+  - **Mai `left_click` e subito `left_mouse_down` sullo stesso punto:** arrivano come doppio clic
+    e il file si apre (4/12 sera: un .txt aperto in Notepad++, che è andato davanti col tasto del
+    mouse ancora premuto, e lo ha dovuto rilasciare Zyruel). Si seleziona col clic, poi
+    `mouse_move` di qualche pixel e `wait` di 1 s prima del tasto premuto.
+- **Due finestre dello stesso processo** (Ctrl+N): `finestre.ps1` e `sposta.ps1` vedono solo la
+  prima per PID. Per affiancarle: Win+→ sulla seconda, poi un clic sulla miniatura della prima
+  nell'aiuto di Windows per affiancare (4/12 sera). Nell'aiuto possono comparire finestre di
+  Zyruel: si clicca solo z-f-dev.
+- **Nomi dei tasti di pagina:** `pagedown` e `pageup`; `Next` e `Page_Down` fermano il batch.
 - **Prove col mouse nella lista:** si fanno in una cartella di prova con file finti
   (`prove/cartella.sh`), mai in cartelle vere. Il trascinamento dei file parte da icona e nome di una voce selezionata, e in
   una cartella con nomi lunghi il nome occupa tutta la colonna: un punto che sembra vuoto può
