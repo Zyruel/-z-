@@ -29,22 +29,6 @@ la voce passa in "Da correggere" con "deciso da Zyruel il …, motivo: …". Il 
 
 ## Da correggere
 
-- [ ] **Il cestino di un preferito-file salta di posto quando compare l'anello** (controllo del
-  4/12, dubbio; `favTrashX` in `sidebar.cpp`). Il cestino sta a sinistra della colonna delle frecce
-  quando lì c'è il glifo o l'anello di un file che si apre: sulla rete lenta l'anello compare dopo
-  `LOADING_AFTER` e sparisce a fine giro, e il cestino si sposta senza dissolvenza. Andando sul
-  cestino proprio allora il clic può cadere sul nome e riaprire il file. Proposta: decidere la
-  posizione all'ingresso del mouse sulla voce e tenerla finché resta lì.
-- [ ] **Rinomina di una voce più alta della lista, poi la finestra ridimensionata** (controllo del
-  4/12, dubbio; `beginRename` in `shell.cpp`, `layoutItems` in `app.cpp`). La voce non è mai "tutta
-  in vista", così a ogni cambio di geometria `ensureVisible` rimostra la cima e la casella torna
-  sotto le barre. Proposta: con `A.renaming` lo stesso scorrimento al fondo della voce in
-  `layoutItems` (o dentro `ensureVisible`).
-- [ ] **Barra di scorrimento di un menu con separatori** (controllo del 4/12, solo aspetto;
-  `menuFitFrom` in `menu.cpp`, `drawMenu` in `render.cpp`). Le voci visibili cambiano scorrendo e
-  il cursore della barra cambia lunghezza; scorrendo, un separatore può restare come prima riga.
-  Proposta: saltare i separatori in testa e calcolare la barra sulle altezze in pixel.
-
 - [ ] **Cartella su un'unità di rete collegata, rinominata da fuori: il percorso diventa UNC**
   (ricontrollo del 4/12, da verificare; `watch.cpp`, `onDirMoved`). `GetFinalPathNameByHandleW`
   con `VOLUME_NAME_DOS` su `Z:` collegata a `\\server\condivisione` (o su una `subst`) dà

@@ -547,6 +547,15 @@ static void ensureVisible() {
     if (A.view.empty()) return;
     float top = itemAlong(A.sel), len = lineLen(), view = viewLen();
     float s = A.scrollTarget;
+    // Una voce in rinomina più alta della lista (Icone grandi in una lista bassa) non si vede mai
+    // tutta: si mostra il fondo, dove sta la casella sul nome, non la cima. Anche a ogni cambio di
+    // geometria (layoutItems), non solo all'apertura della rinomina
+    if (A.renaming && gridView() && len > view && A.sel >= 0 && A.sel < (int)A.view.size() &&
+        (int)A.view[A.sel] == A.renameEntry) {
+        A.scrollTarget = A.scrollY = top + len - view;
+        clampScroll();
+        return;
+    }
     // La prima voce della vista porta fino all'inizio e l'ultima fino alla fine del contenuto: con
     // Home e Fine si vedono anche le intestazioni dei gruppi chiusi in cima e in fondo, che
     // nessuna voce porterebbe in vista. Senza gruppi sono le stesse posizioni della voce

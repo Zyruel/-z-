@@ -710,13 +710,7 @@ static void beginRename(bool afterNew) {
     previewKeysFor(g_inPane > 0); // i tasti vanno alla lista che rinomina (anche una rinomina partita da sola, dopo Nuova cartella)
     A.renameEntry = (int)ei;
     selOnly(A.sel);
-    ensureVisible();
-    // Una voce più alta della lista (Icone grandi in una lista bassa): ensureVisible, arrivando da
-    // sotto, ne mostra la cima, ma la casella sta sul nome, in fondo alla voce
-    if (gridView() && lineLen() > viewLen()) {
-        A.scrollTarget = A.scrollY = itemAlong(A.sel) + lineLen() - viewLen();
-        clampScroll();
-    }
+    ensureVisible(); // una voce più alta della lista: il fondo, con la casella sul nome
     A.dirty = true;
 }
 

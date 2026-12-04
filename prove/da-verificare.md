@@ -35,8 +35,20 @@ Da `docs/da-sistemare.md` (NOVITA 1.0.0-beta.13, Correzioni). Compilate senza av
       della finestra e scorre (rotellina, frecce, PagGiù fino ad "Altre opzioni…" anche quando il
       passo cade su un separatore), con la barra
       di scorrimento; senza separatori (sottocartelle di "›") resta alto un numero intero di voci;
+- [ ] lo stesso menu scorso con la rotellina, una tacca alla volta in giù e poi in su: nessuna
+      linea come prima riga (in su si passa la voce prima del separatore, non ci si ferma), il
+      cursore della barra lungo sempre uguale e in fondo al binario all'ultima posizione;
+- [ ] (lavoro) preferito-file su una condivisione lenta, mouse sopra prima che compaia l'anello
+      (`LOADING_AFTER`): il cestino resta nella colonna delle frecce e l'anello compare alla sua
+      sinistra; uscendo, l'anello torna nella colonna; uscendo verso il preferito accanto, e
+      tornando subito (ritorno rapido), cestino e anello non si scambiano di posto;
+- [ ] (lavoro) lo stesso col glifo rosso: mouse su un preferito di rete raggiungibile, il server
+      cade e il glifo compare alla sinistra del cestino; clic sul glifo: il menu si apre sotto il
+      glifo, lì dove sta; doppio clic sul glifo: il secondo clic non richiude il menu; clic sul
+      cestino: "Togli?" subito a sinistra del cestino, il glifo più a sinistra;
 - [ ] finestra alta 680 px a 100%, anteprima in basso, Icone grandi, la voce in basso tagliata
-      sopra: Rinomina dal menu mostra la casella sul nome, sopra la barra in fondo.
+      sopra: Rinomina dal menu mostra la casella sul nome, sopra la barra in fondo; con la casella
+      aperta, la finestra ridimensionata (più bassa, più larga) la tiene sul nome.
 
 ## Sei piccole correzioni: avvisi, maiuscole, F5, profili (z-f-dev, dicembre 2026)
 

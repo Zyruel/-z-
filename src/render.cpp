@@ -48,7 +48,7 @@ static bool panelThumb(float trackLen, float first, float visible, float n, floa
 }
 
 // Barra di scorrimento di un pannello sovrapposto, al bordo destro right. first, visible, n: in
-// voci per un elenco che scorre voce per voce (menu, "Vai a"), in pixel per le opzioni
+// voci per un elenco di voci alte uguali ("Vai a"), in pixel per le opzioni e il menu (menuScrollPx)
 static void drawPanelScroll(float right, float trackY, float trackH, int first, int visible, int n, float k) {
     float t0, tl;
     if (!panelThumb(trackH, (float)first, (float)visible, (float)n, t0, tl)) return;
@@ -148,7 +148,9 @@ static void drawMenu(double dt) {
         if (kn) drawText(keysX, y + textOff, it.keys, kn, fadeA(!it.enabled ? C_FAINT : i == m.hot ? C_DIM_SEL : C_DIM, k));
         y += m.ih;
     }
-    drawPanelScroll(m.x + m.w, my + m.vpad, m.h - m.vpad * 2, m.first, m.visible, (int)m.items.size(), k);
+    float sFirst, sVisible, sN; // in pixel (menuScrollPx)
+    menuScrollPx(sFirst, sVisible, sN);
+    drawPanelScroll(m.x + m.w, my + m.vpad, m.h - m.vpad * 2, (int)lroundf(sFirst), (int)lroundf(sVisible), (int)lroundf(sN), k);
 }
 
 // Il permesso di disegnare un frame (lo swapchain ha posto): il ciclo principale lo ottiene

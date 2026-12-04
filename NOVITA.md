@@ -63,15 +63,18 @@ meglio o in modo diverso) e **Correzioni** (errori sistemati). Una parte senza v
   tornare quello di prima.
 - **Preferito non raggiungibile:** col mouse sopra, il cestino spingeva a sinistra il glifo rosso e
   un clic rapido sul glifo toglieva il preferito invece di aprire il suo menu. Ora il glifo resta
-  fermo e il cestino compare alla sua sinistra.
+  fermo e il cestino compare alla sua sinistra; e se il glifo, o l'anello di un file che si apre in
+  rete, arriva col mouse già sopra, si mette lui a sinistra del cestino, che non salta.
 - **Pannello F12:** hover, manina, clic e rotellina non arrivano più a ciò che il pannello copre;
   con l'anteprima in basso il pannello scende fino in fondo e mostra molte più righe.
 - **Colonne di Dettagli:** allargando una colonna lo spazio lo cede Destinazione, come detto, e il
   nome non si stringe finché Destinazione può cedere.
 - **Menu lunghi in una finestra bassa:** il menu di un file (che ha i separatori) non scorreva e
-  le ultime voci, Proprietà e Altre opzioni…, non si raggiungevano; ora scorre.
+  le ultime voci, Proprietà e Altre opzioni…, non si raggiungevano; ora scorre, senza una linea
+  come prima riga e con la barra di scorrimento lunga sempre uguale.
 - **Rinomina di una voce più alta della lista** (Icone grandi con la lista bassa): la casella
-  finiva sotto le barre in fondo; ora la lista scorre fino al nome.
+  finiva sotto le barre in fondo; ora la lista scorre fino al nome, e ci resta anche ridimensionando
+  la finestra.
 
 ## 1.0.0-beta.12 (dicembre 2026)
 

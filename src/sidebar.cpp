@@ -843,7 +843,8 @@ static const SideItem* sideItem(int i) {
 static float favTrashX(int i);
 
 // Cestino del preferito sotto il mouse: indice, o -1. Nella colonna delle frecce fino al bordo; con
-// il glifo "non raggiungibile" o l'anello alla sua destra, solo fino a loro (favTrashX, sideOffAt)
+// il glifo "non raggiungibile" o l'anello alla sua destra, solo fino a loro (favTrashX, sideOffAt).
+// Il glifo arrivato dopo, alla sinistra del cestino (sideGlyphX), resta fuori da GAP_S in giù
 static int favTrashAt(int x, int y) {
     int si = sideHit(x, y);
     if (si < 0 || si >= (int)A.favs.size()) return -1;
@@ -1000,25 +1001,71 @@ static float favTrashIn(int i) {
     return A.favTrashArmed == i ? 1.0f : hoverAlpha(A.sideFade, i);
 }
 
-// Dove sta il cestino del preferito i: nella colonna delle frecce; se lì c'è il glifo "non
-// raggiungibile" (o l'anello di un preferito-file che si apre), che resta fermo, alla sua sinistra a
-// GAP_M. Niente si sposta sotto il mouse: il clic arrivato sul glifo mentre il cestino entra apre il
-// menu del glifo (DESIGN §7)
-static float favTrashX(int i) {
-    float chx = sideChevronX();
-    if (i < 0 || i >= (int)A.favs.size()) return chx;
-    const SideItem& f = A.favs[i];
-    return sideOff(f) || favOpening(f) ? chx - ((float)F.lineH + px(ui::GAP_M)) : chx;
+// La conferma del cestino armato, accanto al cestino (drawSidebar, sideGlyphX)
+static const wchar_t kFavTogli[] = L"Togli?";
+static float favTogliW() { return (float)textWidth(kFavTogli, (int)wcslen(kFavTogli)); }
+
+// Il glifo o l'anello occupano la colonna delle frecce del preferito
+static bool favGlyphShown(const SideItem& f) { return sideOff(f) || favOpening(f); }
+
+// Il posto deciso per il cestino del preferito i, se il cestino si vede ancora: dopo che è uscito il
+// posto scade da solo, e un preferito spostato o tolto non lo lascia a chi prende il suo indice
+// (per percorso, non per indice). nullptr: niente posto deciso
+static App::FavTrashPin* favTrashPinOf(int i) {
+    if (i < 0 || i >= (int)A.favs.size() || favTrashIn(i) <= 0) return nullptr;
+    for (auto& p : A.favTrashPins)
+        if (!p.path.empty() && samePath(p.path, A.favs[i].path)) return &p;
+    return nullptr;
 }
 
-// Glifo "non raggiungibile" sotto il mouse (sempre nella colonna delle frecce): indice della voce
-// (come sideHit), o -1
+// Il mouse entra nel preferito i (sideHoverAt, e un trascinamento da fuori, dropUpdate): il posto
+// del cestino si decide ora e resta finché il cestino si vede, anche mentre esce; rientrando a
+// cestino ancora visibile (il ritorno rapido di hoverFadeUpdate) si riprende quello di prima
+static void favTrashPinAt(int i) {
+    if (i < 0 || i >= (int)A.favs.size()) return;
+    if (App::FavTrashPin* p = favTrashPinOf(i)) {
+        if (p != &A.favTrashPins[0]) std::swap(A.favTrashPins[0], A.favTrashPins[1]);
+        return;
+    }
+    A.favTrashPins[1] = std::move(A.favTrashPins[0]); // il cestino che esce tiene il suo posto
+    A.favTrashPins[0] = { A.favs[i].path, favGlyphShown(A.favs[i]) };
+}
+
+// Il cestino del preferito i sta a sinistra della colonna delle frecce
+static bool favTrashLeft(int i) {
+    if (i < 0 || i >= (int)A.favs.size()) return false;
+    if (const App::FavTrashPin* p = favTrashPinOf(i)) return p->left;
+    return favGlyphShown(A.favs[i]);
+}
+
+// Il posto a sinistra della colonna delle frecce, a GAP_M: del cestino o del glifo che gli cede la colonna
+static float sideLeftSlotX() { return sideChevronX() - ((float)F.lineH + px(ui::GAP_M)); }
+
+// Dove sta il cestino del preferito i: nella colonna delle frecce; se lì c'è il glifo "non
+// raggiungibile" (o l'anello di un preferito-file che si apre), che resta fermo, alla sua sinistra.
+// Niente si sposta sotto il mouse: il clic arrivato sul glifo mentre il cestino entra apre il menu
+// del glifo (DESIGN §7). Il posto si decide all'ingresso del mouse (favTrashPinAt): se glifo o anello
+// compaiono dopo (rete lenta, LOADING_AFTER), si mettono loro alla sinistra del cestino
+// (sideGlyphX), che sotto il mouse non salta
+static float favTrashX(int i) { return favTrashLeft(i) ? sideLeftSlotX() : sideChevronX(); }
+
+// Dove stanno il glifo "non raggiungibile" e l'anello della voce i (come sideHit): nella colonna
+// delle frecce; in un preferito con il cestino già lì (favTrashPinAt), alla sinistra del cestino, e
+// con il cestino armato anche di "Togli?", che resta accanto al cestino che ha cliccato
+static float sideGlyphX(int i) {
+    if (i < 0 || i >= (int)A.favs.size() || favTrashIn(i) <= 0 || favTrashLeft(i)) return sideChevronX();
+    float x = sideLeftSlotX();
+    if (A.favTrashArmed == i) x -= favTogliW() + px(ui::GAP_M);
+    return x;
+}
+
+// Glifo "non raggiungibile" sotto il mouse (sideGlyphX): indice della voce (come sideHit), o -1
 static int sideOffAt(int x, int y) {
     int si = sideHit(x, y);
     if (si < 0 || si == (int)A.favs.size()) return -1; // Questo PC
     const SideItem* it = sideItem(si);
     if (!it || !sideOff(*it)) return -1;
-    float gx = sideChevronX(), g = px(ui::GAP_XS);
+    float gx = sideGlyphX(si), g = px(ui::GAP_XS);
     return x >= gx - g && x < gx + F.lineH + g ? si : -1;
 }
 
@@ -1118,24 +1165,26 @@ static void drawSidebar(double dt) {
             drawUiIcon(tx, y, (float)F.lineH, A.sideItemH, IC_DELETE, fadeA(armed ? C_ERR : hot ? C_TEXT : C_DIM, ta));
             right = tx - px(ui::GAP_M);
         }
+        // "Togli?" subito a sinistra del cestino che l'ha chiesto, prima del glifo che gli ha ceduto la
+        // colonna (sideGlyphX ne tiene conto)
+        if (armed) {
+            float qw = favTogliW();
+            drawText(right - qw, y + textOff, kFavTogli, (int)wcslen(kFavTogli), C_ERR);
+            right -= qw + px(ui::GAP_M);
+        }
         // Non raggiungibile: fermo nella colonna delle frecce; in un preferito il cestino entra alla
-        // sua sinistra (favTrashX). Si clicca: fondo come il cestino.
+        // sua sinistra (favTrashX), o, se il glifo è arrivato a cestino già entrato, il glifo alla
+        // sinistra del cestino (sideGlyphX). Si clicca: fondo come il cestino.
         // Un preferito-file che si sta aprendo ha l'anello allo stesso posto, glifo o no: con la rete
         // appena caduta il glifo arriverebbe solo dopo l'attesa
         bool opening = favOpening(it);
         if (off || opening) {
-            float gx = chx;
+            float gx = sideGlyphX(idx);
             float ga = off ? hoverAlpha(A.sideGlyphFade, idx * 2 + 1) : 0;
             if (ga > 0) rrect(gx - g, y + g, (float)F.lineH + g * 2, A.sideItemH - g * 2, px(ui::R_S), fadeA(C_HOVER_STRONG, ga));
             if (opening || sideReconnecting(it)) drawSpinner(gx + F.lineH * 0.5f, y + A.sideItemH * 0.5f, floorf(FI.lineH * ui::SPIN_SIZE), C_DIM);
             else drawUiIcon(gx, y, (float)F.lineH, A.sideItemH, IC_OFFLINE, C_ERR);
             right = std::min(right, gx - px(ui::GAP_M));
-        }
-        if (armed) {
-            static const wchar_t q[] = L"Togli?";
-            float qw = (float)textWidth(q, 6);
-            drawText(right - qw, y + textOff, q, 6, C_ERR);
-            right -= qw + px(ui::GAP_M);
         }
         float lift = space ? px(ui::GAP_XS) : 0; // spazio per la barra d'uso
         // Unità: il nome finisce con " (C:)" (vedi sopra), che resta anche quando il nome non ci sta

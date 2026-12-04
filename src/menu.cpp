@@ -37,21 +37,54 @@ static int menuFirstFor(int last) { // la prima voce da cui si vede fino a last 
     return first;
 }
 
+// Un menu scorso non comincia con un separatore (una linea come prima riga): si va alla voce dopo,
+// o, salendo (up), a quella prima, altrimenti la rotellina in su si fermerebbe sul separatore
+static int menuTopAt(int first, bool up) {
+    const PopupMenu& m = A.menu;
+    int n = (int)m.items.size();
+    if (first <= 0 || first >= n || m.items[first].id) return first;
+    return up ? first - 1 : std::min(first + 1, n - 1); // due separatori di fila non ci sono (menuSep)
+}
+static int menuMaxFirst() { return menuTopAt(menuFirstFor((int)A.menu.items.size() - 1), false); }
+
+// Altezza in pixel delle voci da a (compresa) a b (esclusa)
+static float menuSpanH(int a, int b) {
+    float h = 0;
+    for (int i = a; i < b; i++) h += menuItemH(i);
+    return h;
+}
+
+// La barra di scorrimento (drawMenu) in pixel: le voci visibili cambiano scorrendo, perché i
+// separatori sono più bassi, e contate in voci il cursore cambierebbe lunghezza. La parte visibile è
+// quella dell'ultima posizione, così il cursore è lungo sempre uguale e in fondo arriva in fondo.
+// Totale e ultima pagina li calcola menuPlace (menuScrollMeasure): non cambiano scorrendo
+static void menuScrollMeasure() {
+    PopupMenu& m = A.menu;
+    m.allH = menuSpanH(0, (int)m.items.size());
+    m.lastPageH = m.allH - menuSpanH(0, menuMaxFirst());
+}
+static void menuScrollPx(float& first, float& visible, float& n) {
+    const PopupMenu& m = A.menu;
+    n = m.allH;
+    first = m.visible < (int)m.items.size() ? menuSpanH(0, m.first) : 0; // solo un menu che scorre
+    visible = m.lastPageH;
+}
+
 // La voce sotto il cursore da tastiera resta nella parte visibile di un menu che scorre
 static void menuEnsureVisible() {
     PopupMenu& m = A.menu;
     if (m.items.empty()) return;
     if (m.hot >= 0 && m.hot < m.first) m.first = m.hot;
-    else if (m.hot >= m.first + m.visible) m.first = menuFirstFor(m.hot);
-    m.first = std::max(0, std::min(m.first, menuFirstFor((int)m.items.size() - 1)));
+    else if (m.hot >= m.first + m.visible) m.first = menuTopAt(menuFirstFor(m.hot), false);
+    m.first = std::max(0, std::min(m.first, menuMaxFirst()));
     m.visible = menuFitFrom(m.first);
 }
 
 // Rotellina sopra un menu che scorre
 static void menuScroll(int lines) {
     PopupMenu& m = A.menu;
-    int maxFirst = menuFirstFor((int)m.items.size() - 1);
-    m.first = std::max(0, std::min(maxFirst, m.first + lines));
+    int maxFirst = menuMaxFirst();
+    m.first = std::min(maxFirst, menuTopAt(std::max(0, std::min(maxFirst, m.first + lines)), lines < 0));
     m.visible = menuFitFrom(m.first);
     A.dirty = true;
 }
@@ -137,7 +170,7 @@ static void menuOpenSideOff(int i) {
     SideRemove r = sideRemove(*it);
     if (r.label) { menuSep(); menuAdd(r.label, r.id, r.on); }
     float rowY = sideItemY(i);
-    menuPlace(sideChevronX(), rowY + A.sideItemH, false, t0);
+    menuPlace(sideGlyphX(i), rowY + A.sideItemH, false, t0);
     // Sotto non ci sta: sopra la riga, non sopra il glifo. Il secondo clic di un doppio clic cadrebbe
     // nel menu e al rilascio eseguirebbe la voce lì sotto ("Disconnetti", che Ctrl+Z non annulla)
     if (m.y < rowY + A.sideItemH) m.y = std::max(px(ui::GAP_XS), floorf(rowY - m.h));
@@ -466,6 +499,7 @@ static void menuPlace(float cx, float cy, bool fromKeyboard, double t0) {
     if (h > avail) h = seps ? floorf(avail) : std::max(1, (int)((avail - m.vpad * 2) / m.ih)) * m.ih + m.vpad * 2;
     m.h = h;
     m.visible = menuFitFrom(0);
+    menuScrollMeasure();
     // Dentro la finestra: se non c'è spazio sotto si apre verso l'alto, a destra verso sinistra
     float edge = px(ui::GAP_XS); // mai a filo del bordo della finestra
     m.x = cx + m.w > G.w - edge ? std::max(edge, cx - m.w) : cx;

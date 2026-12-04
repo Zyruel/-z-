@@ -547,7 +547,7 @@ static void profMenuBuild(double t0, bool fromKeyboard) {
         menuAdd(m.labels.back().c_str(), M_PROFILE, true, L"");
         if (profSame(p.name, A.profile)) m.items.back().icon = 3;
     }
-    // Senza separatore: con molti profili il menu scorre (menuPlace non fa scorrere i menu che ne hanno)
+    // Senza separatore: con molti profili il menu scorre voce per voce, alto un numero intero di voci (menuPlace)
     menuAdd(L"Crea profilo\x2026", M_PROFILE_NEW, true, L"");
     float x, y, w, h;
     chromeRect(CH_PROFILE, x, y, w, h);

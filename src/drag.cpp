@@ -227,7 +227,9 @@ static void dropUpdate() {
     bool can = DD.effect != DROPEFFECT_NONE;
     A.hover = can && DD.kind == DT_ROW && !DD.targetPreview ? DD.index : -1;
     if (ListPane* p = pvPane()) p->hover = can && DD.kind == DT_ROW && DD.targetPreview ? DD.index : -1;
-    A.sideHover = can && DD.kind == DT_SIDE ? DD.index : -1;
+    int sh = can && DD.kind == DT_SIDE ? DD.index : -1;
+    if (sh != A.sideHover) favTrashPinAt(sh); // il cestino di un preferito entra anche qui: il suo posto, come col mouse (sideHoverAt)
+    A.sideHover = sh;
     CB.hover = can && DD.kind == DT_CRUMB ? DD.index : -1;
     A.tabHover = can && DD.kind == DT_TAB ? DD.index : -1;
     A.tabCloseHover = A.tabPlusHover = false;

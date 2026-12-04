@@ -965,6 +965,9 @@ dell'applicazione: ogni comando ha il suo posto, e un menu che li raccoglie sare
       `GAP_M`, con la stessa dissolvenza (il nome si accorcia di una colonna in più): si vedono
       tutti e due, e niente si sposta sotto il mouse, così il clic arrivato sul glifo apre il suo
       menu anche mentre il cestino entra;
+    - il posto del cestino si decide quando il mouse entra nella voce: se il glifo, o l'anello di
+      un preferito-file che si apre, arriva dopo, va lui alla sinistra del cestino (e di "Togli?",
+      che resta accanto al cestino), e torna nella colonna quando il cestino è uscito;
     - il tooltip della voce ha in testa "Stato" col motivo ("scollegato: il server non risponde",
       "non raggiungibile: il server non accetta le credenziali", "non raggiungibile: condivisione
       non trovata", "scollegato: l'unità Q: non c'è") e in fondo "Clic: riprova";
@@ -1083,7 +1086,8 @@ dell'applicazione: ogni comando ha il suo posto, e un menu che li raccoglie sare
   icona per voce; gli elementi nascosti in `C_FAINT`; l'elemento corrente già evidenziato. Se le
   voci non stanno nella finestra il menu scorre voce per voce (rotellina, frecce, PagSu/PagGiù),
   con una barra di scorrimento `EDGE` a destra. Lo stesso ogni menu, anche con i separatori (il
-  menu di un file in una finestra bassa): lì il menu prende tutta l'altezza che ha.
+  menu di un file in una finestra bassa): lì il menu prende tutta l'altezza che ha, scorso non
+  comincia mai con un separatore, e la barra si misura in pixel (il cursore è lungo sempre uguale).
 - **Menu contestuale:**
   - pannello `C_MENU`; voci alte una riga, con l'etichetta a sinistra e la scorciatoia a destra in `C_DIM` (`C_DIM_SEL` sulla voce attiva);
   - separatori `C_LINE`; voce attiva `C_SEL`, in dissolvenza come l'hover (§5, `TAU_HOVER_*`), col

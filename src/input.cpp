@@ -132,7 +132,10 @@ static bool colHeadHoverAt(int x, int y) {
 static bool sideHoverAt(int x, int y) {
     bool changed = false;
     int sh = sideHit(x, y);
-    if (sh != A.sideHover) { A.sideHover = sh; changed = true; }
+    // Il posto del cestino si decide entrando nella voce, prima di favTrashAt e sideOffAt; solo al
+    // cambio di voce: più movimenti prima di un frame (dissolvenza non ancora partita) perderebbero
+    // il posto del cestino che esce
+    if (sh != A.sideHover) { A.sideHover = sh; changed = true; favTrashPinAt(sh); }
     int ft = favTrashAt(x, y);
     if (ft != A.favTrashHover) { A.favTrashHover = ft; changed = true; }
     int so = sideOffAt(x, y);

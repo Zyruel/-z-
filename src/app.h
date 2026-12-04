@@ -114,8 +114,11 @@ struct PopupMenu {
     std::deque<std::wstring> labels;
     std::vector<std::wstring> paths; // percorso di ogni voce, stesso indice di items
     std::vector<ColValue> vals;      // MENU_FILTER: il valore di ogni voce, stesso indice di items (la prima è "Tutti")
-    // Scorrimento, se le voci non stanno nella finestra (solo menu senza separatori)
+    // Scorrimento, se le voci non stanno nella finestra: prima voce e quante se ne vedono; per la
+    // barra (menuScrollPx), altezza di tutte le voci e della parte visibile all'ultima posizione,
+    // calcolate da menuPlace
     int first = 0, visible = 0;
+    float allH = 0, lastPageH = 0;
     float iconW = 0;
 };
 
@@ -354,6 +357,10 @@ struct App {
     // trascina); cestino sotto il mouse e cestino già cliccato una volta (il secondo clic toglie)
     int favPress = -1, favPressX = 0, favPressY = 0, favDropAt = -1;
     int favTrashHover = -1, favTrashArmed = -1;
+    // Posto del cestino deciso all'ingresso del mouse nel preferito (favTrashPinAt), per percorso: a
+    // sinistra della colonna delle frecce se lì c'erano il glifo o l'anello. Due, come HoverFade:
+    // la voce sotto il mouse e quella il cui cestino sta uscendo
+    struct FavTrashPin { std::wstring path; bool left = false; } favTrashPins[2];
     int sideOffHover = -1; // glifo "non raggiungibile" sotto il mouse (sideOffAt)
     HoverFade sideGlyphFade; // fondo del glifo sotto il mouse: cestino della voce i (2i), "non raggiungibile" (2i + 1)
     float sideScroll = 0;
@@ -727,6 +734,7 @@ static void previewToggle();                         // preview.cpp: Alt+P, puls
 static const wchar_t* previewNoRoom();               // preview.cpp: perché l'anteprima aperta non si vede (finestra troppo stretta o bassa)
 static void previewPlace(bool bottom);               // preview.cpp: a destra o in basso (menu di ˅, opzioni)
 static void menuOpenPreview(float right, float top); // menu.cpp: menu della posizione dell'anteprima, sotto ˅
+static void menuScrollPx(float& first, float& visible, float& n); // menu.cpp: la barra di un menu che scorre, in pixel
 static void viewZoom(int zoom);                      // thumbs.cpp: livello di zoom della cartella corrente
 static void zoomStep(int delta);                     // thumbs.cpp: Ctrl+rotellina
 static int viewZoomOf(const std::wstring& path, int* group = nullptr); // thumbs.cpp: vista ricordata della cartella (e colonna dei gruppi)
