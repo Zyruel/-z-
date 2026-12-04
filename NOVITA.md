@@ -40,7 +40,20 @@ meglio o in modo diverso) e **Correzioni** (errori sistemati). Una parte senza v
   altre voci e in fondo alle azioni di [z]f (prima di Proprietà e Altre opzioni…), così non si
   prendono per sbaglio al posto di "Rinomina" o "Sposta giù".
 
+- **Indietro e Avanti ritrovano la voce:** tornando in una cartella con Alt+← o Alt+→ il cursore
+  è sulla voce su cui era lasciandola, non sulla prima, da qualunque salto si torni.
+
 ### Correzioni
+
+- **Miniature vuote nell'anteprima di una cartella:** con la lista in Icone piccole a finestra
+  ingrandita e l'anteprima stretta, le miniature dell'anteprima restavano vuote, perché la lista
+  occupava tutti i posti. Ora l'anteprima ha i suoi (16 MB di memoria video in più a 100%, 49 a
+  175%, solo mentre è in Icone), e quelli della lista seguono solo la sua misura: al 20% sono migliaia.
+
+- **Cartella rinominata su un'unità di rete collegata:** una cartella su `Z:` (o su un'unità
+  creata con `subst`) rinominata o spostata da fuori faceva passare la lista al percorso
+  `\\server\…`, e una rinomina che cambiava solo le maiuscole diceva "Cartella spostata in". Ora
+  la lista resta su `Z:\…`.
 
 - **Annulla dopo una nuova cartella rinominata più tardi:** Ctrl+Z annullava insieme la creazione
   e la rinomina, e una cartella riempita intanto finiva tutta nel Cestino. Ora creazione e

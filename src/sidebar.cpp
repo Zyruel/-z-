@@ -1155,7 +1155,7 @@ static void drawSidebar(double dt) {
         // Preferito sotto il mouse: cestino nella colonna delle frecce (o alla sinistra del glifo,
         // favTrashX), in dissolvenza con l'hover
         // (non mentre si riordina); cliccato una volta resta, in C_ERR, con "Togli?" accanto
-        float ta = favTrashIn(idx), chx = sideChevronX(), g = px(ui::GAP_XS);
+        float ta = favTrashIn(idx), g = px(ui::GAP_XS);
         bool armed = ta > 0 && A.favTrashArmed == idx;
         if (ta > 0) {
             bool hot = armed || A.favTrashHover == idx;

@@ -1086,8 +1086,11 @@ static void onListing(Listing* l) {
     // attesa. Riaperta la stessa cartella (clic sul suo preferito) la voce attesa resta: la
     // rilettura che l'aspettava è stata scartata dalla navigazione, e questa lettura la applica qui
     // sotto (se la contiene: altrimenti ne chiede un'altra).
-    // Non se la navigazione chiede una voce sua (pendingSelect: la destinazione di un collegamento)
-    bool keepAfter = A.cur && !A.selectAfterRefresh.empty() && A.pendingSelect.empty() &&
+    // Non se la navigazione chiede una voce sua (pendingSelect: la destinazione di un collegamento).
+    // La voce ricordata da Indietro e Avanti invece cede: la Nuova cartella appena fatta, tornando
+    // con Alt+← prima della rilettura, ha ancora la sua rinomina da far partire
+    bool fromHistory = A.pendingHistory == 2 || A.pendingHistory == 3;
+    bool keepAfter = A.cur && !A.selectAfterRefresh.empty() && (A.pendingSelect.empty() || fromHistory) &&
                      _wcsicmp(A.cur->path.c_str(), l->path.c_str()) == 0;
     if (!keepAfter) selectAfterForget();
     // I cambiamenti segnati durante l'apertura (refreshAgain) e il timer dell'osservatore armato da
@@ -1134,10 +1137,11 @@ static void onListing(Listing* l) {
     }
     if (A.cur) {
         // Spostata durante il caricamento (onDirMoved): Indietro porta dove è andata
-        std::wstring from = A.movedTo.empty() ? A.cur->path : A.movedTo;
-        if (A.pendingHistory == 1) { A.back.push_back(from); A.fwd.clear(); }
-        else if (A.pendingHistory == 2) { A.fwd.push_back(from); }
-        else if (A.pendingHistory == 3) { A.back.push_back(from); }
+        HistStep from{ A.movedTo.empty() ? A.cur->path : A.movedTo, L"" };
+        if (A.sel >= 0 && A.sel < (int)A.view.size()) from.sel = A.cur->name(A.cur->e[A.view[A.sel]]);
+        if (A.pendingHistory == 1) { A.back.push_back(std::move(from)); A.fwd.clear(); }
+        else if (A.pendingHistory == 2) { A.fwd.push_back(std::move(from)); }
+        else if (A.pendingHistory == 3) { A.back.push_back(std::move(from)); }
         delete A.cur;
     }
     A.movedTo.clear();
@@ -1263,14 +1267,14 @@ static void goUp() {
 
 static void goBack() {
     if (A.back.empty()) return;
-    std::wstring p = A.back.back(); A.back.pop_back();
-    navigate(p, 2, L"");
+    HistStep s = std::move(A.back.back()); A.back.pop_back();
+    navigate(s.path, 2, s.sel);
 }
 
 static void goForward() {
     if (A.fwd.empty()) return;
-    std::wstring p = A.fwd.back(); A.fwd.pop_back();
-    navigate(p, 3, L"");
+    HistStep s = std::move(A.fwd.back()); A.fwd.pop_back();
+    navigate(s.path, 3, s.sel);
 }
 
 static void openSelected() {

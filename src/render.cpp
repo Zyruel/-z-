@@ -541,8 +541,8 @@ static void render() {
     G.ctx->VSSetShader(G.vs, nullptr, 0);
     G.ctx->VSSetConstantBuffers(0, 1, &G.cb);
     G.ctx->PSSetShader(G.ps, nullptr, 0);
-    ID3D11ShaderResourceView* srvs[4] = { G.atlasSrv, G.iconSrv, G.prevSrv, G.thumbSrv };
-    G.ctx->PSSetShaderResources(0, 4, srvs);
+    ID3D11ShaderResourceView* srvs[5] = { G.atlasSrv, G.iconSrv, G.prevSrv, G.thumbSrv[0], G.thumbSrv[1] };
+    G.ctx->PSSetShaderResources(0, 5, srvs);
     G.ctx->PSSetSamplers(0, 1, &G.samp);
     float bf[4] = { 0, 0, 0, 0 };
     G.ctx->OMSetBlendState(G.blend, bf, 0xffffffff);

@@ -9,6 +9,31 @@ tenuto, un'altra app) o `(lavoro)` (una rete o un server veri): `/prove-schermo`
 rileggerla. Le voci vecchie si segnano quando una sessione di prove le incontra. Le idee per dopo sono in `docs/idee.md`, le piccole cose da sistemare in
 `docs/da-sistemare.md`; le versioni vecchie sono in `build\` (`z-f-0.N.exe`).
 
+## Indietro e Avanti con la voce, atlante dell'anteprima, unità collegate (z-f-dev, dicembre 2026)
+
+Da `docs/da-sistemare.md` (NOVITA 1.0.0-beta.13). Compilate senza avvisi con MSVC e zig il 4/12.
+Provato da Claude il 4/12 senza schermo: con una `subst` (`Q:` su una cartella di prova) la
+cartella aperta, rinominata da fuori, poi rinominata cambiando solo le maiuscole, poi spostata in
+un'altra cartella: il titolo resta sempre su `Q:\…` (prima diventava il percorso su C:). Provate
+da Claude a schermo il 4/12 sera, a 100% (2560 × 1440): Indietro e Avanti ritrovano la voce
+(Alt+← e Alt+→, dopo Alt+↑, dopo un preferito, l'ultima di 52 voci con la lista che scorre, la
+voce eliminata intanto con il cursore sulla prima; Backspace toglie solo dal filtro, la cartella
+sopra è Alt+↑); atlanti con `griglia-prova.py`: lista al 20% a finestra ingrandita e anteprima
+stretta in Icone grandi, tutte le miniature, F12 80 MB; lista in Dettagli e anteprima in Icone
+16 MB; anteprima chiusa 64 MB; lista da Dettagli di nuovo in Icone e da 40 a 20% senza muovere il
+mouse, miniature giuste subito; anteprima larga metà finestra al 20% (circa 120 voci), tutte, F12
+"370 sulla GPU (80 MB)". Restano:
+- [ ] (Zyruel) le dissolvenze, a occhio: scorrendo tra una cartella e un file nell'anteprima in
+      Icone le sue miniature non rientrano in dissolvenza; Ctrl+rotellina nella lista da 20 a 100%:
+      quelle dell'anteprima restano ferme (lo screenshot arriva a dissolvenza finita);
+- [ ] Nuova cartella, subito clic sul preferito della stessa cartella, poi Alt+← prima che la
+      cartella compaia: tornati, la rinomina della cartella nuova parte lo stesso. Serve una
+      creazione lenta (una cartella su `\\127.0.0.1\c$`, o `ZF_LETTURA_LENTA`): in locale la cartella
+      compare prima di Alt+←;
+- [ ] (lavoro) una cartella su una `Z:` collegata a una condivisione, rinominata da un altro PC o
+      da Explorer: la lista resta su `Z:\…`, e una rinomina di sole maiuscole non dà "Cartella
+      spostata in".
+
 ## Glifo del preferito, pannello F12, colonne, menu, rinomina (z-f-dev, dicembre 2026)
 
 Da `docs/da-sistemare.md` (NOVITA 1.0.0-beta.13, Correzioni). Compilate senza avvisi con MSVC il
@@ -696,7 +721,9 @@ Seconda parte (28/11), provata da Claude solo a 100%. Da provare:
 - [ ] l'atlante delle miniature con le due liste, a 175%. Il 2/12 sera Claude l'ha provato
       credendo di essere a 175%, ma il monitor era a 100%: tutte piene con l'anteprima larga metà
       finestra o in basso; con l'anteprima stretta al minimo quelle dell'anteprima restano vuote.
-      Il difetto e la proposta in `docs/da-sistemare.md`. A 175% i posti sono 81.
+      Corretto il 4/12 con un atlante per l'anteprima (sezione "Indietro e Avanti con la voce,
+      atlante dell'anteprima…"): da rifare a 175%, dove l'atlante dell'anteprima ha 64 posti da
+      448 px (F12: 64 + 49 MB sulla GPU), anche con l'anteprima larga metà finestra in Icone grandi.
 
 ## Gruppi (z-f-dev, novembre 2026)
 

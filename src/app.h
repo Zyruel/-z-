@@ -68,6 +68,9 @@ struct ColFilter {
 // sue voci nella vista (da first, n: 0 se è chiuso), quelle che passano i filtri (total), e dove
 // comincia lungo l'asse dello scorrimento, in coordinate del contenuto (at, groupsPlace in app.cpp)
 struct Group { ColValue v; int first = 0, n = 0, total = 0; bool closed = false; float at = 0; };
+// Un passo della cronologia: la cartella e la voce che era sotto il cursore lasciandola, che
+// Indietro e Avanti ritrovano per nome ("" = la prima)
+struct HistStep { std::wstring path, sel; };
 // Voce della barra laterale (preferito, unità o percorso di rete). Unità e percorsi di rete stanno
 // insieme in A.drives, sotto Questo PC: le unità hanno drive, i percorsi di rete place.
 struct SideItem {
@@ -139,7 +142,7 @@ struct TabState {
     int groupCol = -1;
     std::vector<Group> groups;
     std::vector<ColValue> groupClosed;
-    std::vector<std::wstring> back, fwd;
+    std::vector<HistStep> back, fwd;
     int sortCol = COL_NAME;
     bool sortDesc = false;
     // L'ordinamento è tornato per nome mentre la scheda non era attiva (la sua colonna è stata
@@ -270,7 +273,7 @@ struct App {
     double verbMs = 0;   // comando della shell senza menu (Shift+Canc, Proprietà): preparazione sul thread
     int verbItems = 0;
 
-    std::vector<std::wstring> back, fwd;
+    std::vector<HistStep> back, fwd;
     uint64_t gen = 0;
     bool loading = false;
     double loadStart = 0;
@@ -441,7 +444,7 @@ struct App {
     // texture sul thread UI (ultimo frame e peggiore); memoria; prima schermata completa
     struct ThumbStats {
         double ms[4] = {}; int n[4] = {}, miss = 0, failed = 0;
-        double texMs = 0, texMax = 0, firstMs = 0, atlasMs = 0; // atlasMs: creazione dell'atlante da 64 MB (UI)
+        double texMs = 0, texMax = 0, firstMs = 0, atlasMs = 0; // atlasMs: creazione di un atlante delle miniature, 64 o 16 MB (UI)
         double syncMs = 0, syncMax = 0, cellsMs = 0, cellsMax = 0; // thread UI: thumbsFrame, disegno delle voci
         int inRam = 0, onGpu = 0, threads = 0;
         double ramMB = 0, vramMB = 0;

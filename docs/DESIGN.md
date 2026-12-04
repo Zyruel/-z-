@@ -1320,6 +1320,10 @@ dell'applicazione: ogni comando ha il suo posto, e un menu che li raccoglie sare
   tastiera torna alla lista. Nel testo dell'anteprima: selezione del testo → la tastiera torna
   alla lista. Nei pannelli
   con una ricerca (opzioni, "Vai a"): prima svuota la ricerca, poi chiude.
+- **Indietro e Avanti ritrovano la voce:** ogni passo della cronologia ricorda la voce sotto il
+  cursore lasciando la cartella, e tornandoci il cursore è lì (e la lista scorre fino a lei), da
+  qualunque salto si torni (Su, preferito, "Vai a", una cartella aperta). Se la voce non c'è più, il
+  cursore è sulla prima.
 - **Digitare filtra subito:** nessun campo da attivare prima. Filtra la lista che ha la tastiera:
   la lista principale o l'anteprima di una cartella, ognuna col suo campo.
 - **Tab** passa la tastiera tra la lista e l'anteprima di una cartella; la lista che ce l'ha

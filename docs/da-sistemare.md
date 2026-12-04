@@ -35,14 +35,21 @@ la voce passa in "Da correggere" con "deciso da Zyruel il …, motivo: …". Il 
   Forse è la swapchain nuova, come "primo Present GPU" all'avvio, e la voce dovrebbe chiamarsi così
   (e stare tra le voci normali di `/prova` §6); se no, un rallentamento vero da guardare.
 
-- [ ] **Cartella su un'unità di rete collegata, rinominata da fuori: il percorso diventa UNC**
-  (ricontrollo del 4/12, da verificare; `watch.cpp`, `onDirMoved`). `GetFinalPathNameByHandleW`
-  con `VOLUME_NAME_DOS` su `Z:` collegata a `\\server\condivisione` (o su una `subst`) dà
-  probabilmente il percorso UNC o quello vero, non `Z:\…`: dopo uno spostamento seguito la lista
-  passa a `\\server\condivisione\…` (c'era già prima), e ora anche una rinomina di sole maiuscole
-  dà "Cartella spostata in \\server\…", perché il confronto vede un percorso diverso. Da provare al
-  lavoro; proposta: riportare il prefisso UNC alla lettera dell'unità prima dei confronti, o
-  confrontare solo la cartella sopra e il nome.
+- [ ] **Una giunzione aperta come cartella, rinominata da fuori: la lista resta sul nome vecchio**
+  (controllo del 4/12, da verificare; `watch.cpp`, `pathShown`). Se la cartella aperta è proprio
+  una giunzione (`C:\Users\utente\Documenti` → `D:\Documenti`), `GetFinalPathNameByHandleW` dà la
+  destinazione, che non cambia rinominando la giunzione: `pathShown` ridà il percorso mostrato,
+  `onDirMoved` lo prende per "tornata al suo nome" e la lista resta su un percorso che non c'è più.
+  Prima seguiva la destinazione (`D:\Documenti`). Caso raro; proposta: se dopo la rimozione segnalata
+  dalla cartella sopra il percorso è uguale a quello osservato (con le maiuscole), mandare quello vero.
+  Simile e raro: la cartella sopra rinominata tra la sua apertura e `finalPathOf(c->parent)` dà
+  radici sbagliate (proposta: se gli ultimi nomi di `par` e del percorso vero differiscono, niente
+  radici).
+
+- [ ] **`thQueuesTakeBack` con le code miste, non misurato** (controllo del 4/12, `thumbs.cpp`).
+  Quando tutte le richieste sono di questa finestra e lista si fa lo scambio; con richieste di
+  altre finestre o dell'altra lista la coda si conta e poi si ricostruisce, due passate sotto
+  `THS.lock`. Da misurare con qualche migliaio di richieste e due finestre in Icone.
 
 - [ ] **Script per le prove con più finestre in `prove\`** (038, strumenti). Due sessioni di fila
   hanno scritto nello scratchpad gli stessi aiuti (`zf.py`: avviare z-f-dev, Ctrl+N, posare le
@@ -60,12 +67,6 @@ la voce passa in "Da correggere" con "deciso da Zyruel il …, motivo: …". Il 
   Claude: caso raro). Il device GPU preparato resta fino alla fine del processo (circa 26 MB sulla
   GPU). Proposta: in `winStateFree` della prima finestra, se il passaggio non è avvenuto, liberarlo
   o darlo alla prossima finestra che si apre.
-
-- [ ] **`thQueuesTakeBack` filtra le code una voce alla volta** (controllo del 033, `thumbs.cpp`).
-  Con le richieste di più finestre nelle stesse code, riprendere quelle di questa finestra ricostruisce
-  ogni deque sotto `THS.lock`, dove prima bastava uno scambio (`client < 0`: cambio di zoom, uscita
-  dalla griglia). Costo non misurato; proposta: lo scambio come prima quando nelle code ci sono solo
-  richieste di questa finestra, e una misura con qualche migliaio di richieste.
 
 - [ ] **Build zig di prova senza toccare `build\z-f-dev.exe`** (prompt 032, strumenti). Nel 032 il
   comando zig con `-Wall -Wextra` (quello della skill `/prova`, sezione 1) è stato scritto a mano
@@ -96,28 +97,7 @@ la voce passa in "Da correggere" con "deciso da Zyruel il …, motivo: …". Il 
   (forse un collegamento DFS o l'enumerazione basata sull'accesso, non verificato). Da notare
   comunque: `ERROR_FILE_NOT_FOUND` vale "vuota" per ogni cartella, non solo per una radice.
 
-- [ ] **Indietro e Avanti ritrovano la voce di ogni passo** (`app.cpp`, `goBack`, cronologia;
-  deciso da Zyruel il 2/12/2026, motivo: si riprende da dove si era; le strade non prese in
-  `idee.md`). Oggi la cronologia ricorda solo i percorsi e Alt+← apre la cartella con il cursore
-  sulla prima voce: entrati in "link" da `z-f-prova` e tornati con Alt+←, il cursore era su
-  "dati-avvio-confronto" e non su "link". Da fare: ogni passo della cronologia ricorda la voce
-  sotto il cursore e Indietro/Avanti la ritrovano per nome (`remapByName`), da qualunque salto si
-  torni (Su, preferito, "Vai a"); va scritto in DESIGN.
-
 - [ ] **Un "messaggio lento 0x0020" (WM_SETCURSOR) di 27,8 ms all'avvio** (z-f-dev, 30/11, prove
   del prompt 009): il mouse era sopra la finestra mentre compariva. Il gestore fa solo test di
   posizione in memoria; al riavvio nello stesso punto non si è ripetuto. Forse il primo
   caricamento del cursore di Windows: da guardare se torna.
-
-- [ ] **Un atlante delle miniature per l'anteprima** (`thumbs.cpp`; deciso da Zyruel il 2/12/2026,
-  motivo: le miniature non devono mai restare vuote; costa 16 MB di memoria video). Oggi lista e
-  anteprima in Icone usano un atlante solo (`kThAtlas`, 64 MB), con i posti grandi quanto il
-  riquadro più grande in uso. Provato da Claude il 2/12 sera a 100% (96 DPI, 2560 × 1440) con
-  `griglia-prova.py`, la lista in Icone al 20% a finestra ingrandita e l'anteprima di una
-  cartella di 150 foto in Icone grandi: posti da 256 px, quindi 256, e F12 "256 sulla GPU
-  (64 MB)"; con l'anteprima a destra stretta al minimo la lista ne mostra circa 270, occupa tutti
-  i posti e le miniature dell'anteprima restano vuote (solo i nomi). A 175% i posti sono 81 e il
-  limite arriva prima. Da fare: un atlante piccolo solo per l'anteprima (2048 px, 16 MB, 64 posti
-  da 256 px), creato al primo uso, e i posti dell'atlante della lista che seguono solo il riquadro
-  della lista (al 20% migliaia di posti); misurare in F12 e aggiornare ARCHITETTURA ("Memoria").
-  La prova a 175% di `prove\da-verificare.md` si rifà dopo.

@@ -49,6 +49,48 @@ static HANDLE watchOpen(const std::wstring& path) {
     return h == INVALID_HANDLE_VALUE ? nullptr : h;
 }
 
+// Il percorso vero di una cartella aperta, senza il prefisso \\?\ ("" se Windows non lo dà). Solo su
+// un thread: in rete è una domanda al server
+static std::wstring finalPathOf(HANDLE h) {
+    wchar_t np[2048];
+    DWORD r = GetFinalPathNameByHandleW(h, np, 2048, FILE_NAME_NORMALIZED | VOLUME_NAME_DOS);
+    if (!r || r >= 2048) return L"";
+    std::wstring n = np;
+    if (n.compare(0, 8, L"\\\\?\\UNC\\") == 0) n = L"\\\\" + n.substr(8);
+    else if (n.compare(0, 4, L"\\\\?\\") == 0) n = n.substr(4);
+    return n;
+}
+
+// Windows dà il percorso vero: su un'unità di rete collegata (Z: → \\server\condivisione) o su una
+// subst quello UNC o quello della cartella sostituita, non Z:\…. La lista invece mostra il percorso
+// con cui la cartella si è aperta. Dal percorso vero all'avvio e da quello mostrato si ricavano le
+// due radici (la parte prima delle cartelle uguali in fondo), e il percorso dopo uno spostamento
+// riprende la radice mostrata: altrimenti la lista passerebbe a \\server\… e una rinomina di sole
+// maiuscole sembrerebbe uno spostamento ("Cartella spostata in")
+struct PathRoots { std::wstring real, shown; };
+static PathRoots pathRoots(std::wstring real, std::wstring shown) {
+    // Anche la barra di una radice ("Z:\" → "Z:"): il resto del percorso comincia con la sua
+    while (!real.empty() && real.back() == L'\\') real.pop_back();
+    while (!shown.empty() && shown.back() == L'\\') shown.pop_back();
+    size_t a = real.size(), b = shown.size();
+    while (a > 0 && b > 0) { // una cartella alla volta dalla fine, finché sono uguali (senza contare le maiuscole)
+        size_t ka = real.find_last_of(L'\\', a - 1), kb = shown.find_last_of(L'\\', b - 1);
+        if (ka == std::wstring::npos || kb == std::wstring::npos || a - ka != b - kb ||
+            _wcsnicmp(real.c_str() + ka, shown.c_str() + kb, a - ka) != 0)
+            break;
+        a = ka; b = kb;
+    }
+    return { real.substr(0, a), shown.substr(0, b) };
+}
+static std::wstring pathShown(const std::wstring& real, const PathRoots& r) {
+    size_t n = r.real.size();
+    if (!n || real.size() < n || _wcsnicmp(real.c_str(), r.real.c_str(), n) != 0 || (real.size() > n && real[n] != L'\\'))
+        return real;
+    std::wstring s = r.shown + real.substr(n);
+    if (s.size() == 2 && s[1] == L':') s += L'\\';
+    return s;
+}
+
 static DWORD WINAPI watchThread(void* p) {
     WatchCtx* c = (WatchCtx*)p;
     c->dir = watchOpen(c->path);
@@ -63,9 +105,10 @@ static DWORD WINAPI watchThread(void* p) {
     std::wstring pth = c->path;
     while (pth.size() > 3 && pth.back() == L'\\') pth.pop_back();
     size_t k = pth.find_last_of(L'\\');
+    std::wstring par;
     if (c->msg == WM_APP_DIRCHANGED && k != std::wstring::npos && k + 1 < pth.size() && pth.size() > 3) {
         c->name = pth.substr(k + 1);
-        std::wstring par = pth.substr(0, k);
+        par = pth.substr(0, k);
         if (par.size() == 2 && par[1] == L':') par += L'\\';
         if (par.size() > 2) c->parent = watchOpen(par);
     }
@@ -81,6 +124,12 @@ static DWORD WINAPI watchThread(void* p) {
     bool pok = c->parent &&
                ReadDirectoryChangesW(c->parent, pbuf, BUF, FALSE, FILE_NOTIFY_CHANGE_DIR_NAME, nullptr, &pov, nullptr);
     if (!ok) PostMessageW(c->hwnd, c->msg, (WPARAM)c->gen, WATCH_LOST);
+    // Le radici servono solo a seguire uno spostamento. Dopo le due letture armate: in rete è una
+    // domanda al server, e prima ritarderebbe l'osservatore pronto. Dalla cartella sopra, che non
+    // si muove con questa: rinominata proprio in quell'istante, il suo nome nuovo non sarebbe più
+    // uguale a quello mostrato e le radici verrebbero sbagliate
+    PathRoots roots;
+    if (pok) roots = pathRoots(finalPathOf(c->parent), par);
     while (ok) {
         // Il confronto (check) prima della cartella sopra, così i suoi indici restano fissi
         HANDLE hs[4];
@@ -140,9 +189,8 @@ static DWORD WINAPI watchThread(void* p) {
             }
             if (hit) {
                 // L'handle segue la cartella: chiediamo a Windows dove si trova adesso
-                wchar_t np[2048];
-                DWORD r = GetFinalPathNameByHandleW(c->dir, np, 2048, FILE_NAME_NORMALIZED | VOLUME_NAME_DOS);
-                wchar_t* out = (r && r < 2048) ? _wcsdup(np) : nullptr;
+                std::wstring np = finalPathOf(c->dir);
+                wchar_t* out = np.empty() ? nullptr : _wcsdup(pathShown(np, roots).c_str());
                 if (!PostMessageW(c->hwnd, WM_APP_DIRMOVED, (WPARAM)c->gen, (LPARAM)out)) free(out);
             }
             ResetEvent(pov.hEvent);
@@ -346,9 +394,7 @@ static void folderGone(std::wstring p) {
 static void onDirMoved(uint64_t gen, wchar_t* np) {
     std::wstring n = np ? np : L"";
     free(np);
-    if (gen != A.watchGen || !A.cur) return;
-    if (n.compare(0, 8, L"\\\\?\\UNC\\") == 0) n = L"\\\\" + n.substr(8);
-    else if (n.compare(0, 4, L"\\\\?\\") == 0) n = n.substr(4);
+    if (gen != A.watchGen || !A.cur) return; // n: già col prefisso tolto e la radice mostrata (watchThread)
     std::wstring low = n;
     CharLowerBuffW(&low[0], (DWORD)low.size());
     bool gone = n.empty() || low.find(L"\\$recycle.bin\\") != std::wstring::npos;

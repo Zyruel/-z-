@@ -22,8 +22,9 @@ struct Gfx {
     ID3D11ShaderResourceView* iconSrv = nullptr;
     ID3D11Texture2D*          prevTex = nullptr;  // anteprima: immagine o icona grande (preview.cpp)
     ID3D11ShaderResourceView* prevSrv = nullptr;
-    ID3D11Texture2D*          thumbTex = nullptr; // atlante delle miniature della griglia (thumbs.cpp), creato al primo uso
-    ID3D11ShaderResourceView* thumbSrv = nullptr;
+    // Atlanti delle miniature (thumbs.cpp), creati al primo uso: [0] della lista, [1] dell'anteprima di una cartella
+    ID3D11Texture2D*          thumbTex[2] = {};
+    ID3D11ShaderResourceView* thumbSrv[2] = {};
     ID3D11SamplerState*       samp = nullptr;
     ID3D11BlendState*         blend = nullptr;
     ID3D11RasterizerState*    rs = nullptr;
@@ -63,7 +64,8 @@ VO vs(VI i) {
 Texture2D t : register(t0);   // glifi (copertura RGBA)
 Texture2D ti : register(t1);  // icone (BGRA)
 Texture2D tp : register(t2);  // anteprima (BGRA)
-Texture2D tt : register(t3);  // miniature della griglia (BGRA)
+Texture2D tt : register(t3);  // miniature della lista (BGRA)
+Texture2D tq : register(t4);  // miniature dell'anteprima di una cartella (BGRA)
 SamplerState s : register(s0);
 // Dual-source blending: o.c is the color, o.a the per-channel coverage (ClearType: one per subpixel)
 struct PO { float4 c : SV_Target0; float4 a : SV_Target1; };
@@ -78,7 +80,13 @@ PO ps(VO i) {
         o.a = (a * i.c.a).xxxx;
         return o;
     }
-    if (i.uv.x >= 3.0) { // UV shifted by +3: thumbnail atlas (grid view)
+    if (i.uv.x >= 4.0) { // UV shifted by +4: thumbnail atlas of the folder preview
+        float4 c = tq.SampleLevel(s, float2(i.uv.x - 4.0, i.uv.y), 0);
+        o.c = float4(c.rgb, 1.0);
+        o.a = (c.a * i.c.a).xxxx;
+        return o;
+    }
+    if (i.uv.x >= 3.0) { // UV shifted by +3: thumbnail atlas of the list (grid view)
         float4 c = tt.SampleLevel(s, float2(i.uv.x - 3.0, i.uv.y), 0);
         o.c = float4(c.rgb, 1.0);
         o.a = (c.a * i.c.a).xxxx;
@@ -370,7 +378,7 @@ static void gfxCopyRows(Gfx& from, ID3D11Texture2D* src, Gfx& to, ID3D11Texture2
 static void gfxRelease(Gfx& g) {
     if (g.ctx) { g.ctx->ClearState(); g.ctx->Flush(); }
     safeRelease(g.doneQuery); safeRelease(g.tsDisjoint); safeRelease(g.tsBegin); safeRelease(g.tsEnd); safeRelease(g.rs); safeRelease(g.rsClip); safeRelease(g.blend); safeRelease(g.samp);
-    safeRelease(g.atlasSrv); safeRelease(g.atlas); safeRelease(g.iconSrv); safeRelease(g.iconAtlas); safeRelease(g.prevSrv); safeRelease(g.prevTex); safeRelease(g.thumbSrv); safeRelease(g.thumbTex); safeRelease(g.cb); safeRelease(g.ib); safeRelease(g.vb);
+    safeRelease(g.atlasSrv); safeRelease(g.atlas); safeRelease(g.iconSrv); safeRelease(g.iconAtlas); safeRelease(g.prevSrv); safeRelease(g.prevTex); for (int k = 0; k < 2; k++) { safeRelease(g.thumbSrv[k]); safeRelease(g.thumbTex[k]); } safeRelease(g.cb); safeRelease(g.ib); safeRelease(g.vb);
     safeRelease(g.il); safeRelease(g.ps); safeRelease(g.vs); safeRelease(g.rtv); safeRelease(g.swap);
     if (g.waitable) { CloseHandle(g.waitable); g.waitable = nullptr; }
     safeRelease(g.ctx); safeRelease(g.dev);

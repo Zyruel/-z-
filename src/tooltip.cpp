@@ -454,12 +454,12 @@ static bool tipBuild() {
         case CH_SIDEBAR: T.title = A.sideVisible ? L"Nascondi la barra laterale" : L"Mostra la barra laterale"; tipRow(L"Scorciatoia", shortcutsOf(M_SIDEBAR)); break;
         case CH_BACK:
             T.title = L"Indietro";
-            if (!A.back.empty()) tipRow(L"Va a", A.back.back().empty() ? L"Questo PC" : A.back.back());
+            if (!A.back.empty()) tipRow(L"Va a", A.back.back().path.empty() ? L"Questo PC" : A.back.back().path);
             tipRow(L"Scorciatoia", shortcutsOf(M_BACK));
             break;
         case CH_FWD:
             T.title = L"Avanti";
-            if (!A.fwd.empty()) tipRow(L"Va a", A.fwd.back().empty() ? L"Questo PC" : A.fwd.back());
+            if (!A.fwd.empty()) tipRow(L"Va a", A.fwd.back().path.empty() ? L"Questo PC" : A.fwd.back().path);
             tipRow(L"Scorciatoia", shortcutsOf(M_FWD));
             break;
         case CH_UP:      T.title = L"Cartella superiore"; tipRow(L"Scorciatoia", shortcutsOf(M_UP)); break;

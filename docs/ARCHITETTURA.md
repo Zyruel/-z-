@@ -491,7 +491,8 @@ condivise sono in `app.h`.
   resta tra i moduli);
 - memoria, altri casi: una finestra aperta da fuori con `finestre_separate` è ancora un processo
   con il suo driver, circa 63 MB di working set e 75 di privata. La griglia aggiunge l'atlante
-  delle miniature (64 MB sulla GPU) e fino a 96 MB di copie in RAM (sezione Miniature);
+  delle miniature (64 MB sulla GPU, più 16–49 con l'anteprima di una cartella in Icone) e fino a
+  96 MB di copie in RAM (sezione Miniature);
 - memoria di una cartella enorme, in proporzione: WinSxS (30.734 voci, nomi di 95 caratteri in
   media) porta la finestra da 76 a 98–101 MB di privata. Quasi tutto è la lettura (nomi 5,6 MB,
   chiavi 6,2, minuscole 5,6, voci 1,2: sezione "Lettura delle cartelle e lista"); la cache delle
@@ -733,6 +734,13 @@ condivise sono in `app.h`.
     superiore: se la cartella corrente viene rinominata o spostata la segue
     (`GetFinalPathNameByHandleW`); se viene eliminata o finisce nel Cestino, risale di un livello.
     Aprire e chiudere le cartelle osservate lo fa il thread.
+  - **Unità collegate e subst:** `GetFinalPathNameByHandleW` dà il percorso vero
+    (`\\server\condivisione\…` per una `Z:` collegata, la cartella sostituita per una `subst`). Il
+    thread ricava le due radici, quella vera e quella mostrata, dalle cartelle uguali in fondo ai
+    due percorsi della cartella sopra (`pathRoots`, dopo aver armato le letture: in rete è una
+    domanda al server), e il percorso dopo uno spostamento riprende la radice mostrata
+    (`pathShown`). *Perché:* altrimenti la lista passerebbe a `\\server\…` e una rinomina di sole
+    maiuscole avrebbe l'avviso di uno spostamento.
   - **Sole maiuscole:** una rinomina che cambia solo le maiuscole si segue allo stesso modo (i
     confronti di `onDirMoved` e del titolo distinguono le maiuscole), ma senza avviso; l'avviso
     confronta il percorso nuovo con l'ultimo seguito (`g_watchPath`), non con `A.cur`, che con
@@ -864,7 +872,9 @@ condivise sono in `app.h`.
 **Come funziona** (`tabs.cpp`).
 
 - Ogni scheda conserva cartella, selezione, scroll, filtro, ordinamento e cronologia avanti e
-  indietro. Lo stato della scheda attiva vive nei campi di sempre, quindi il resto del codice non
+  indietro. Un passo della cronologia (`HistStep`) è la cartella e il nome della voce sotto il
+  cursore lasciandola (`onListing`); Indietro e Avanti lo passano a `navigate` come voce da
+  ritrovare per nome, come la sottocartella da cui si sale. Lo stato della scheda attiva vive nei campi di sempre, quindi il resto del codice non
   sa nulla delle schede: cambiare scheda scambia quei campi con quelli salvati (O(1), nessuna
   copia).
 - Solo la scheda attiva è osservata dal watcher; quando una scheda torna attiva si ricarica in
@@ -1031,14 +1041,23 @@ non di tutte: ogni finestra è un processo, e raccoglierle tutte vorrebbe un mes
 - **Due liste:** la lista principale e l'anteprima di una cartella possono essere in Icone
   insieme.
   - Ognuna è un `ThClient` (cartella, lato del riquadro, voci volute, contatore di generazione in
-    `WinLive::thLatest`: una richiesta vale se è di una delle due). Mappa e atlante sono in comune
-    tra le due liste, code e thread tra tutte le finestre (`THS`), e la chiave di una miniatura è percorso più lato (`thKey`), perché le due liste possono
+    `WinLive::thLatest`: una richiesta vale se è di una delle due). La mappa è in comune tra le due
+    liste, code e thread tra tutte le finestre (`THS`), e la chiave di una miniatura è percorso più lato (`thKey`), perché le due liste possono
     avere lati diversi.
-  - **Atlante:** i posti sono grandi quanto il lato più grande in uso (`slotPx`): solo quando quel
-    massimo cresce, o scende alla metà o meno, si ricomincia da capo. L'anteprima aperta in Icone
-    conta anche mentre per un momento mostra un file. *Perché:* con la lista al 20% e l'anteprima
-    al 100%, scorrendo tra cartelle e file l'atlante si rifarebbe a ogni passo e le miniature
-    della lista rientrerebbero in dissolvenza.
+  - **Due atlanti:** ogni lista ha il suo (`ThAtlas`, `G.thumbTex[TC_LIST]` e `[TC_PREVIEW]`), con
+    posti grandi quanto il suo riquadro (`ThAtlas::slotPx`).
+    - Solo quando il riquadro cresce, o scende alla metà o meno, quell'atlante si rifà, e le copie
+      in RAM tornano sulla GPU senza rileggere. Nasce a metà frame: `thAtlasEnsure` disegna i quad
+      in coda e lega la texture nuova.
+    - Una voce sta nell'atlante della lista che l'ha disegnata per prima (`ThumbEntry::atlas`) e
+      l'altra lista la disegna da lì (la stessa icona grande nelle due); lo shader sceglie la
+      texture dalla U (+3 la lista, +4 l'anteprima).
+    - *Perché due:* con un atlante solo i posti erano grandi quanto il riquadro più grande tra le
+      due liste, e una lista al 20% a finestra ingrandita (circa 270 voci visibili, 256 posti da 256
+      px a 100%) li occupava tutti: le miniature dell'anteprima restavano vuote.
+    - Quello dell'anteprima resta finché lei è aperta in Icone, anche mentre per un momento mostra
+      un file. *Perché:* scorrendo tra cartelle e file si rifarebbe a ogni passo, con le miniature
+      di nuovo in dissolvenza.
   - **Chi fa cosa:** risultati e potature li fa la chiamata della lista principale, una volta per
     frame; le code di una lista si riprendono senza toccare quelle dell'altra. Una voce in comune
     (stessa chiave: le icone per tipo, a pari lato) la chiede una lista sola: se quella la
@@ -1062,19 +1081,24 @@ non di tutte: ogni finestra è un processo, e raccoglierle tutte vorrebbe un mes
   (`slowPath`) vanno sui thread della rete. Le code le possiede il thread UI: prima le voci
   visibili, poi una schermata nella direzione dello scorrimento, poi una dall'altra parte; uscendo
   dalla cartella le richieste in corso smettono (`PvReq::superseded`).
-- **Memoria:** un atlante `kThAtlas` 4096×4096 sulla GPU (64 MB, creato al primo uso della
-  griglia) e le copie in RAM fino a `kThRamMax` (96 MB); se ne vanno le meno usate di recente.
-  Quando nessuna scheda è più in griglia si liberano tutte e due; tornando in griglia le miniature
-  arrivano dalla cache di Windows. Al massimo `kThUploadMs` (0,25 ms) di caricamenti sulla GPU per
-  frame.
+- **Memoria:** sulla GPU l'atlante della lista, 4096×4096 (64 MB), e quello dell'anteprima, di
+  almeno 8 × 8 posti e 2048 px (`kThPreviewPer`, `kThPreviewMin`: 16 MB fino a 100%, con 1024 posti
+  al 20%; 3584×3584 e 49 MB a 175%; al massimo `kThAtlasMax`), ognuno creato al primo uso della sua
+  lista in Icone e liberato quando non lo è più. *Perché 64 posti:* con un lato fisso di 2048, a
+  175% sarebbero 16, meno delle voci di un'anteprima larga metà finestra (circa 20, stimate dal
+  layout).
+- **Copie in RAM:** fino a `kThRamMax` (96 MB); se ne vanno le meno usate di recente. Quando nessuna
+  lista è più in griglia si liberano tutte; tornando in griglia le miniature arrivano dalla cache di
+  Windows. Al massimo `kThUploadMs` (0,25 ms) di caricamenti sulla GPU per frame.
 - **Zoom per cartella** in `%APPDATA%\z-f\viste.txt`, le `kViewsMax` (500) più recenti: una riga
   "percorso<TAB>elenco" o "percorso<TAB>icone 40" per ogni cartella non in Dettagli. Le righe
   "griglia" delle versioni di prima valgono la misura che aveva la griglia: la vecchia
   `griglia_dimensione` di `impostazioni.txt` (piccole, medie, grandi → 40, 70, 100%; senza, 70%)
   si legge ancora in `settingsApply`, che arriva prima di `viewsLoaded`, e non si riscrive più; il
   file delle viste si riscrive subito nella forma nuova.
-  - ogni livello di Icone ha la sua misura delle miniature: cambiando zoom l'atlante si svuota e le
-    miniature si rifanno alla misura nuova (dalla cache di Windows, meno di 1 ms l'una).
+  - ogni livello di Icone ha la sua misura delle miniature: cambiando zoom le miniature si rifanno
+    alla misura nuova (dalla cache di Windows, meno di 1 ms l'una), e l'atlante della lista si rifà
+    se i posti non vanno più bene (sopra, "Due atlanti").
 - F12 mostra fonti, texture, memoria, il tempo di creazione dell'atlante e la prima schermata
   completa.
 
