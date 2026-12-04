@@ -272,6 +272,7 @@ constexpr double LOG_FRAME = 16;   // frame (CPU), Present, atlante delle miniat
 constexpr double LOG_VSYNC = 34;   // attesa del vsync: due frame persi
 constexpr double LOG_MSG = 25;     // un messaggio, la shell sul thread UI, un passo del trascinamento
 constexpr double LOG_MSG_F12 = 8;  // messaggio contato come lento in F12 (non scritto nel registro)
+constexpr double LOG_CLOSE_PART = 8; // una parte di WM_DESTROY, scritta solo se la chiusura supera LOG_MSG
 constexpr double LOG_MENU = 50;    // menu completo della shell e suoi comandi, sul loro thread (costano sempre: si segna solo se esagera)
 constexpr double LOG_GOTO = 8;     // ricerca di "Vai a"
 constexpr double LOG_ZIP = 100;   // zip: lettura della directory centrale, estrazione (sul loro thread)

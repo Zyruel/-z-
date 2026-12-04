@@ -5,13 +5,25 @@
 static volatile LONG g_hwDone = 0;
 static PVOID volatile g_mainHwnd = nullptr;
 static bool g_hwOk = false;
+// La prima finestra può chiudere (e il processo restare per le altre) mentre il driver parte o
+// prima del passaggio: il device preparato non serve più. Arrivano qui il thread, finito, e la
+// finestra, chiusa: il secondo dei due libera g_hw (se la finestra l'ha preso è vuoto), così non
+// lo libera mai chi può ancora vederlo scrivere
+static volatile LONG g_hwArrived = 0;
 
 static DWORD WINAPI hwThread(void*) {
     g_hwOk = gfxCreateDevice(g_hw, false);
     InterlockedExchange(&g_hwDone, 1);
+    if (InterlockedExchange(&g_hwArrived, 1)) { gfxRelease(g_hw); return 0; } // la finestra ha già chiuso
     HWND h = (HWND)InterlockedCompareExchangePointer(&g_mainHwnd, nullptr, nullptr);
     if (h) PostMessageW(h, WM_APP_GPU, 0, 0); // altrimenti lo fa il thread UI quando crea la finestra
     return 0;
+}
+
+// La prima finestra ha chiuso e il processo resta (wWinMain): il device della GPU dell'avvio, se
+// non è passato a lei, si libera qui o dal thread quando finisce (circa 26 MB sulla GPU)
+static void hwAbandon() {
+    if (InterlockedExchange(&g_hwArrived, 1)) gfxRelease(g_hw);
 }
 
 static void dwmFlush() {
@@ -143,7 +155,7 @@ static void gpuRecovered(Gfx& hw, bool ok) {
     gfxRelease(old);
     if (oldView) DestroyWindow(oldView);
     A.gpuLost = false;
-    A.firstGpuPresent = true;
+    A.firstGpuPresent = !G.isWarp; // ripristinato su WARP il primo Present non è del driver
     A.gpuRecoveries++;
     hitchLog("GPU ripristinata", (unsigned)A.gpuRecoveries, nowMs() - t0);
     A.dirty = true;

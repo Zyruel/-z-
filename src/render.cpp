@@ -1025,7 +1025,7 @@ static void render() {
         gpuLost(pr == DXGI_ERROR_DEVICE_REMOVED ? G.dev->GetDeviceRemovedReason() : pr);
         return; // A.dirty resta: il primo frame del device nuovo ridisegna tutto
     }
-    // Il primo Present su una swapchain nuova della GPU (passaggio da WARP, ripristino) è lento per il
+    // Il primo Present su una swapchain nuova della GPU (passaggio da WARP, ripristino, finestra nuova) è lento per il
     // driver, ogni volta: lo si registra col suo nome, così nel log non sembra un rallentamento nuovo
     if (A.presentMs > ui::LOG_FRAME) hitchLog(A.firstGpuPresent ? "primo Present GPU" : "Present lento", 0, A.presentMs);
     A.firstGpuPresent = false;

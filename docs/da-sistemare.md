@@ -29,36 +29,28 @@ la voce passa in "Da correggere" con "deciso da Zyruel il …, motivo: …". Il 
 
 ## Da correggere
 
-- [ ] **"Present lento" alla prima immagine di una finestra nuova** (registro delle prove di Claude
-  del 4/12 sera, da capire; `render.cpp`, `A.firstGpuPresent`): una delle tre finestre aperte con
-  Ctrl+N ha scritto `Present lento 17,28 ms` subito prima di `finestra nuova: contenuto 44,20 ms`.
-  Forse è la swapchain nuova, come "primo Present GPU" all'avvio, e la voce dovrebbe chiamarsi così
-  (e stare tra le voci normali di `/prova` §6); se no, un rallentamento vero da guardare.
-  *Misurato* il 4/12 sera con `prove\finestre-prova.py giri 10` (build MSVC, 100%): `Present lento`
-  di 16–45 ms subito prima di 5 "finestra nuova" su 11, che in quei casi dura 46–84 ms invece di
-  30–43: si ripete e allunga il contenuto. Con `giri` si misura dopo una correzione.
+- [ ] **Chiudere una finestra costa a volte 30–55 ms in `WM_CLOSE`** (visto da Claude nel 038,
+  registro del 3/12 e del 4/12, "messaggio lento 0x0010", anche con finestre non ultime; c'era già
+  prima delle correzioni del controllo). La finestra sparisce subito dopo e nessuno aspetta.
+  `WM_DESTROY` non è mai comparso da solo come messaggio lento (oltre 25 ms): il tempo può essere
+  fuori dal nostro gestore, in `DestroyWindow` (finestre figlie con la swapchain, DWM). *Dal 4/12
+  notte* `WM_CLOSE` misura le parti quando la chiusura è lenta (righe `chiusura: …`, elenco in
+  ARCHITETTURA, "Misure e diagnostica"); nelle prove `giri 10` e `tre 012` di quella notte non è successo. Alla
+  prossima volta che compare: leggere le righe e decidere se spostare qualcosa su un thread.
 
-- [ ] **Chiudere l'ultima finestra di prova costa 32–50 ms in `WM_CLOSE`** (visto da Claude nel 038,
-  registro del 3/12 e del 4/12, "messaggio lento 0x0010"; c'era già prima delle correzioni del
-  controllo). Dentro c'è `WM_DESTROY` (schede, appunti, dialoghi, OLE). La finestra sparisce subito
-  dopo e nessuno aspetta, ma la causa non è misurata. Proposta: i tempi delle parti di `WM_DESTROY`
-  nel registro per una prova, poi decidere se spostarne una su un thread. Il 4/12 sera, 6 processi
-  di `prove\finestre-prova.py` chiusi dall'ultima finestra con `WM_CLOSE` (impostazioni, tre, giri,
-  menu, profili, apri) non hanno scritto "messaggio lento 0x0010", solo "finestra chiusa: liberata"
-  da 8–24 ms: forse succede solo in certi casi (quali finestre aperte prima, l'anteprima).
-- [ ] **Avvio ibrido: `g_hw` resta se la prima finestra chiude prima del passaggio alla GPU**
-  (controllo del 038, `hybrid.cpp`; deciso da Zyruel il 4/12 di rinviarla, motivo proposto da
-  Claude: caso raro). Il device GPU preparato resta fino alla fine del processo (circa 26 MB sulla
-  GPU). Proposta: in `winStateFree` della prima finestra, se il passaggio non è avvenuto, liberarlo
-  o darlo alla prossima finestra che si apre.
-
-- [ ] **Due notifiche e una rilettura da sole aprendo la cartella di `prove\cartella.sh`** (visto
-  il 2/12 notte provando l'osservatore, causa non cercata). Aperta la cartella di prova (con
-  collegamento, zip, json, file nascosti) e senza toccare niente, F12 dice "2 notifiche · 1
-  ricariche" poco dopo l'apertura, anche aspettando 3 s dopo averla creata; in una cartella con
-  solo tre `.txt` 0 e 0. Forse [z]f stesso tocca qualcosa leggendola (destinazione del
-  collegamento, icone della shell, anteprima del primo elemento) e l'osservatore lo vede: una
-  lettura in più a ogni apertura di cartelle così. Da cercare togliendo un tipo di file alla volta.
+- [ ] **Una rilettura in più aprendo una cartella con sottocartelle non lette da un'ora** (visto il
+  2/12 notte nella cartella di `prove\cartella.sh`, "2 notifiche · 1 ricariche" in F12; *causa
+  trovata* il 4/12 notte). Leggere una sottocartella (dimensioni, anteprima, [z]f stesso) aggiorna
+  la sua ora dell'ultimo accesso, perché su questo PC la gestisce il sistema
+  (`fsutil behavior query disablelastaccess` = 2), e l'osservatore riceve "modificato" su di lei
+  anche senza `FILE_NOTIFY_CHANGE_LAST_ACCESS`: si rilegge tutta la cartella per niente. Provato
+  senza [z]f con un osservatore in Python: elencare `foto` e `documenti` dà una notifica ciascuna
+  (`lavoro` no: l'aveva appena letta Compress-Archive); creazione, scrittura e "cambio" della
+  cartella restano uguali, cambia solo l'accesso. Proposta (da provare): `ReadDirectoryChangesExW`
+  con `ReadDirectoryNotifyExtendedInformation` (Windows 10 1709+) in `watch.cpp`, e una notifica
+  fatta solo di "modificato" con data di scrittura e di cambio anteriori all'inizio della lettura
+  non rilegge; dove non c'è (rete, FAT) resta com'è ora. In una cartella con molte sottocartelle è
+  una lettura intera in più alla prima apertura.
 
 - [ ] **Percorso di rete scritto in "Vai a": si apre una cartella vuota invece della cartella giusta**
   (visto da Zyruel al lavoro il 30/11 su un Windows Server, non riprodotto). Scrivendo

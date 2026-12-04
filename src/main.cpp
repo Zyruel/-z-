@@ -403,6 +403,11 @@ static int winRun(WinStart& s) {
     RECT rc;
     GetClientRect(A.hwnd, &rc);
     gfxResize(rc.right, rc.bottom);
+    // Disegna subito sul device definitivo (una finestra in più, o solo GPU): il primo Present su
+    // una swapchain nuova costa al driver 15–30 ms, circa una volta su due (finestre-prova.py giri,
+    // 4/12). Un frame del solo fondo presentato qui non lo nasconde: la cartella è già letta e il
+    // costo si sposta soltanto. Il registro lo chiama col suo nome
+    if (A.switched && !G.isWarp) A.firstGpuPresent = true;
 
     // Breve attesa delle prime letture, così il primo frame mostra già file e barra laterale
     {
@@ -640,7 +645,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
     // questo thread. Dopo un aggiornamento lo stato resta: restartLaunch lo legge (il riavvio con
     // più finestre in un processo è del prompt 034)
     if (InterlockedDecrement(&g_winCount)) {
-        if (!s.restartOnExit) winStateFree();
+        if (!s.restartOnExit) { winStateFree(); hwAbandon(); }
         for (;;) {
             DWORD w = MsgWaitForMultipleObjects(1, &g_winsGone, FALSE, INFINITE, QS_ALLINPUT);
             if (w != WAIT_OBJECT_0 + 1) break;

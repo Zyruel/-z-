@@ -434,6 +434,10 @@ static LRESULT CALLBACK wndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     return r;
 }
 
+// I tempi delle parti di WM_DESTROY, per WM_CLOSE che li scrive nel registro se la chiusura è lenta
+struct DestroyParts { static const int N = 5; double ms[N] = {}; double total = 0; };
+static thread_local DestroyParts t_destroy; // della finestra: una per thread (DESIGN §10)
+
 static LRESULT CALLBACK wndProcImpl(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     if ((msg >= WM_MOUSEFIRST && msg <= WM_MOUSELAST) || (msg >= WM_KEYFIRST && msg <= WM_KEYLAST) ||
         msg == WM_NCLBUTTONDOWN)
@@ -1165,40 +1169,68 @@ static LRESULT CALLBACK wndProcImpl(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         historyCmd(id);
         return TRUE;
     }
-    case WM_CLOSE:
+    case WM_CLOSE: {
         if (closeDeferred()) return 0; // operazioni sui file in corso: si chiude quando finiscono
-        break;
+        // Come DefWindowProc, ma misurata: la chiusura di una finestra costava 30–55 ms senza che
+        // WM_DESTROY risultasse lento (da-sistemare, 3–4/12). Se lo è, il registro divide in parti
+        // il totale, che wndProc scrive già come "messaggio lento 0x0010"
+        double t = nowMs();
+        t_destroy = DestroyParts();
+        DestroyWindow(hwnd);
+        double all = nowMs() - t;
+        if (all > ui::LOG_MSG) {
+            const DestroyParts& p = t_destroy;
+            hitchLog("chiusura: WM_DESTROY", 0, p.total);
+            static const char* const kNames[] = { "chiusura: schede", "chiusura: appunti", "chiusura: dialoghi",
+                                                  "chiusura: trascinamento", "chiusura: salvati e coda" };
+            static_assert(sizeof(kNames) / sizeof(*kNames) == DestroyParts::N, "un nome per parte");
+            for (int i = 0; i < DestroyParts::N; i++)
+                if (p.ms[i] > ui::LOG_CLOSE_PART) hitchLog(kNames[i], 0, p.ms[i]);
+            hitchLog("chiusura: resto di DestroyWindow", 0, all - p.total); // finestre figlie (swapchain), DWM
+        }
+        return 0;
+    }
     case WM_ENDSESSION:
         // Windows si spegne o l'utente esce: dopo questo messaggio il processo può finire senza
         // WM_DESTROY. Le schede e i salvataggi in coda si scrivono adesso: nessuno sta aspettando
         if (wp) { InterlockedExchange(&WIN_LIVE->profClosing, 1); tabsSaveOnExit(); saveFlush(); logFlush(); }
         return 0;
-    case WM_DESTROY:
+    case WM_DESTROY: {
+        DestroyParts& dp = t_destroy;
+        double t0 = nowMs(), t = t0;
+        auto part = [&](int i) { double n = nowMs(); dp.ms[i] = n - t; t = n; };
         winsRemove(hwnd); // niente più messaggi dalle altre finestre; quelli già in coda li libera winDrainPosted
         InterlockedExchange(&WIN_LIVE->profClosing, 1); // profili.txt: niente più messaggi a questa finestra
         tabsSaveOnExit(); // schede.txt, riavvio-<pid>.txt: li scrive saveFlush (la principale qui sotto, le altre a fine processo)
+        part(0);
         // I dati messi negli appunti vivono in questo processo: prima di uscire vanno consegnati
         // a Windows, altrimenti un "Incolla" successivo riceve solo l'elenco dei file e perde
         // l'informazione copia/taglia.
         if (g_clipboardOwner) OleFlushClipboard();
+        part(1);
         fdRelease();
+        part(2);
         dropUnregister();
         RemovePropW(hwnd, kInstanceProp);
         if (KillTimer(hwnd, 22)) profilesTimerHandOff(); // tentativi di profili.txt: li continua un'altra finestra
+        part(3);
         if (A.mainInstance && g_instanceMutex) { // solo la principale: le altre finestre del processo non lo tengono
             // Prima i file in coda (schede.txt, impostazioni…): liberato il mutex, la principale nuova
             // può partire subito e leggerli, e senza questa scrittura troverebbe quelli di prima. La
             // finestra non c'è più e nessuno aspetta, come in saveFlush a fine processo. Una volta per
             // chiusura: il tempo va sempre nel registro.
-            double t = nowMs();
+            double ts = nowMs();
             saveFlush();
-            hitchLog("chiusura: file salvati", 0, nowMs() - t);
+            hitchLog("chiusura: file salvati", 0, nowMs() - ts);
             CloseHandle(g_instanceMutex);
             g_instanceMutex = nullptr;
         }
         winDrainPosted(hwnd); // dopo saveFlush, che dura decine di ms: anche quello arrivato intanto
         PostQuitMessage(0);
+        part(4);
+        dp.total = t - t0;
         return 0;
+    }
     }
     return DefWindowProcW(hwnd, msg, wp, lp);
 }

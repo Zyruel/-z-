@@ -435,6 +435,9 @@ segnalare:
 - all'avvio, due voci dello stesso evento, il passaggio WARP → GPU: `primo Present GPU`
   (15–30 ms, il driver prepara la swapchain nuova; fino a novembre 2026 si chiamava
   `Present lento`) e `messaggio lento 0x8002`, che lo contiene (circa 30 ms);
+- `primo Present GPU` (15–30 ms) anche subito prima di `finestra nuova: contenuto`, circa una
+  volta su due: la finestra nuova disegna subito sulla GPU con una swapchain sua (fino al 4/12
+  si chiamava `Present lento`; `prove\finestre-prova.py giri`);
 - può comparire `messaggio lento 0x0006`, con dentro `0x0281`: è il primo fuoco della finestra,
   in cui Windows avvia il Text Input Framework (di solito 12 ms, a volte 25–80;
   `prove\ime-avvio.cpp`). Dopo la 0.25 succede dopo il primo frame (F12, "attivazione"), quindi

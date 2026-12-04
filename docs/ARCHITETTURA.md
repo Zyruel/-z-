@@ -141,8 +141,17 @@ condivise sono in `app.h`.
     lento", "zip: estrazione" col codice in MB).
 
   Le soglie sono tutte in `theme.h` (`LOG_*`). Le righe vanno in una coda e le scrive un thread:
-  il registro stesso non tocca il disco dal thread dell'interfaccia. Il primo Present su una
-  swapchain nuova della GPU (15–30 ms per il driver) si chiama "primo Present GPU" ed è normale.
+  il registro stesso non tocca il disco dal thread dell'interfaccia.
+
+  Il primo Present su una swapchain nuova della GPU (15–30 ms per il driver) si chiama "primo
+  Present GPU" ed è normale, anche in una finestra nuova, dove allunga il contenuto (circa 50
+  invece di 30–45 ms) una volta su due. Un frame del solo fondo presentato prima non lo nasconde:
+  la cartella è già letta e il costo si sposta soltanto (misurato il 4/12).
+
+  Una chiusura lenta ("messaggio lento 0x0010") scrive anche le sue parti: `chiusura: WM_DESTROY`,
+  le parti di WM_DESTROY oltre `LOG_CLOSE_PART` (`chiusura: schede`, `appunti`, `dialoghi`,
+  `trascinamento`, `salvati e coda`) e `chiusura: resto di DestroyWindow` (finestre figlie con la
+  swapchain, DWM).
 - **Pannello F12:** l'adattatore usato, i tempi di ogni fase dell'avvio e di ogni funzione (quali,
   lo dice ogni area qui sotto), il messaggio più lento e l'attesa del vsync più lunga.
   - **Peso del processo**, in fondo alla sezione della cartella: memoria privata e working set
@@ -251,6 +260,8 @@ condivise sono in `app.h`.
     la richiesta urgente del tooltip avvisa la finestra che l'ha fatta (`DS.askLive`);
   - GPU persa: ogni finestra ricrea il suo device con una richiesta sua (`GpuJob`, nel lParam di
     `WM_APP_GPU`); `g_hw`, `g_hwOk` e `g_mainHwnd` servono solo all'avvio grafico della prima finestra (ibrido o solo GPU);
+    se la prima chiude prima del passaggio, il device preparato lo libera l'ultimo che arriva tra
+    lei (`hwAbandon`, in `wWinMain`) e `hwThread` finito (`g_hwArrived`);
   - `g_clipboardOwner` è `thread_local`: gli appunti OLE sono del thread che li ha messi, che li
     consegna a Windows quando la sua finestra chiude;
   - i profili come li conosce una finestra (`PF`) sono della finestra: le finestre si parlano

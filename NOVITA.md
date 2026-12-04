@@ -52,6 +52,10 @@ meglio o in modo diverso) e **Correzioni** (errori sistemati). Una parte senza v
 
 ### Correzioni
 
+- **Memoria della GPU dopo la chiusura della prima finestra:** se la prima finestra si chiudeva
+  mentre la GPU stava ancora partendo, con altre finestre aperte, il device preparato per lei
+  restava fino alla fine del programma (circa 26 MB di memoria video). Ora si libera.
+
 - **Miniature vuote nell'anteprima di una cartella:** con la lista in Icone piccole a finestra
   ingrandita e l'anteprima stretta, le miniature dell'anteprima restavano vuote, perché la lista
   occupava tutti i posti. Ora l'anteprima ha i suoi (16 MB di memoria video in più a 100%, 49 a
