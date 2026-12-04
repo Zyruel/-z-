@@ -123,6 +123,18 @@ static void glyphDib() {
     F.tmp.resize((size_t)F.bw * F.bh);
 }
 
+// La finestra chiude (winStateFree): caratteri, DC e bitmap dei glifi sono oggetti GDI, che una
+// finestra chiusa lascerebbe al processo fino all'uscita. Prima il DC, che lascia libero quello che
+// aveva selezionato
+static void textRelease() {
+    for (StyleFont& s : FS) if (s.font) { DeleteObject(s.font); s.font = nullptr; }
+    if (FM.font) { DeleteObject(FM.font); FM.font = nullptr; }
+    if (FI.font) { DeleteObject(FI.font); FI.font = nullptr; }
+    if (F.dc) { DeleteDC(F.dc); F.dc = nullptr; }
+    if (F.bmp) { DeleteObject(F.bmp); F.bmp = nullptr; }
+    if (F.font) { DeleteObject(F.font); F.font = nullptr; }
+}
+
 // Il carattere dell'anteprima si ricrea al prossimo uso (dimensione o scelta cambiata)
 static void monoReset() {
     if (FM.font) { DeleteObject(FM.font); FM.font = nullptr; }

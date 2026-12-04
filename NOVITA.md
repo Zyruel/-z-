@@ -24,6 +24,17 @@ meglio o in modo diverso) e **Correzioni** (errori sistemati). Una parte senza v
 - **Nuova cartella e Nuovo file anche nel menu di un file:** valgono per la cartella mostrata, e
   non serve più cercare uno spazio vuoto nella lista.
 
+- **Nuova finestra nello stesso programma:** Ctrl+N (e un profilo aperto in una finestra nuova)
+  non avvia più un altro [z]f: la finestra nasce dentro quello già aperto, con il suo contenuto in
+  circa 30 ms invece di un avvio intero, e costa circa 30 MB di memoria invece di 75. Ogni
+  finestra resta indipendente: un menu di Windows aperto in una non ferma le altre. Se una finestra
+  nuova non riesce a partire, un avviso lo dice in quella da cui la si è chiesta.
+
+- **Le impostazioni valgono subito in tutte le finestre:** tema, testo, colonne, estensioni e le
+  altre opzioni cambiate in una finestra arrivano anche alle altre aperte; barra laterale e
+  anteprima (aperte, misure, posizione) restano di ogni finestra. Un profilo salvato o eliminato in
+  una finestra si vede subito anche nelle altre.
+
 - **Le voci che tolgono qualcosa stanno da sole nei menu:** "Sposta nel Cestino", "Togli dai
   preferiti", "Disconnetti" ed "Elimina percorso di rete" sono in un gruppo loro, separato dalle
   altre voci e in fondo alle azioni di [z]f (prima di Proprietà e Altre opzioni…), così non si

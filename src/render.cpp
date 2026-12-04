@@ -1030,7 +1030,7 @@ static void render() {
     A.prevAnimating = animating();
     if (!A.firstFrameDone) {
         A.firstFrameDone = true;
-        A.startupMs = processAgeMs();
+        A.startupMs = winAgeMs();
         A.dirty = true; // un frame in più per mostrare il tempo di avvio
     }
 }

@@ -79,7 +79,7 @@ static void onGpuReady(GpuJob* j = nullptr) {
     A.viewWnd = v2;
     gfxRelease(old);
     DestroyWindow(oldView);
-    A.switchAt = processAgeMs();
+    A.switchAt = winAgeMs();
     A.switchCost = nowMs() - t0;
     A.dirty = true;
 }

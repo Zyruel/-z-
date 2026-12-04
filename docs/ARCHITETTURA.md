@@ -212,7 +212,7 @@ condivise sono in `app.h`.
   - se il passaggio alla GPU non arriva si chiude dopo circa 5–6 s (il limite si guarda al timer
     della prova, ogni 2 s) con i frame che ha, anche nessuno; ridotta a icona si chiude subito.
     Con `--gpu=hw` e la GPU che non parte si misurano i frame di WARP, il renderer che resta.
-- **Stato della finestra** (processo unico, fasi 1 e 2a; il modello in DESIGN §10):
+- **Stato della finestra** (processo unico, fasi 1, 2a e 2b; il modello in DESIGN §10):
   - lo stato di una finestra è del thread che la fa vivere: `A`, `G`, le strutture dei moduli che la
     riguardano (`F`, `FI`, `FM`, `FS`, `CB`, `CH`, `DD`, `GT`, `MQ`, `OP`, `PV`, `PM`, `PF`, `T`,
     `UH`, `I`, `TH`, `DSW`) e i loro `static` (osservatori, menu, barra laterale, appunti, zip…) sono
@@ -221,15 +221,17 @@ condivise sono in `app.h`.
     valori semplici sono `thread_local` diretti, con inizializzazione costante;
   - restano del processo le cache e le loro code (`IS`, `THS`, `DS`, `LK`, zip), impostazioni e
     scritture (`g_saveLock`…), le modifiche ai profili in attesa di scrittura (`g_profOps`, numerate
-    da `g_profOpGen`), aggiornamento (`U`), dialoghi (`FD`), shader, registro, `g_dropTarget` (senza
+    da `g_profOpGen`), aggiornamento (`U`), l'ultima finestra di [z]f usata per i dialoghi
+    (`fdLastZf`; l'aggancio dei dialoghi, `FD`, è della finestra), shader, registro, `g_dropTarget` (senza
     stato: OLE lo chiama sul thread che l'ha registrato) e le misure di F12 scritte dai thread
     (`g_profMergeUs`, `g_fdJumpUs`);
   - **`WinLive`** (`base.h`): la parte della finestra che leggono i thread di lavoro, dietro un
     `shared_ptr` che ogni richiesta copia (`WIN_LIVE`), così un thread che finisce dopo la chiusura
     della finestra legge memoria ancora viva. Tiene le generazioni più recenti di anteprima
     (`pvLatest`) e miniature (`thLatest`), il confronto dell'osservatore (`checkSince`, `checkGen`),
-    il giro lento della barra laterale (`slowBusy`), la chiusura per i profili (`profClosing`) e i
-    "messaggio già in coda" di icone, miniature, dimensioni e collegamenti (`iconPosted`…);
+    il giro lento della barra laterale (`slowBusy`), la chiusura per i profili (`profClosing`), la
+    chiusura per icone, miniature e thread del menu della shell (`closed`) e i "messaggio già in
+    coda" di icone, miniature, dimensioni e collegamenti (`iconPosted`…);
   - del processo apposta, con contatori atomici: le generazioni del menu della shell (`g_smGen`,
     `g_smLatest`), delle estrazioni da zip (`g_zipGen`, `g_zipLatest`) e degli appunti
     (`g_clipSetGen`): mouse, tastiera e appunti sono uno solo, e l'ultima richiesta di qualsiasi
@@ -250,15 +252,78 @@ condivise sono in `app.h`.
     `WM_APP_GPU`); `g_hw`, `g_hwOk` e `g_mainHwnd` servono solo all'avvio grafico della prima finestra (ibrido o solo GPU);
   - `g_clipboardOwner` è `thread_local`: gli appunti OLE sono del thread che li ha messi, che li
     consegna a Windows quando la sua finestra chiude;
-  - i profili come li conosce una finestra (`PF`) sono della finestra, come quando ogni finestra era
-    un processo: le finestre si parlano attraverso `profili.txt`;
+  - i profili come li conosce una finestra (`PF`) sono della finestra: le finestre si parlano
+    attraverso `profili.txt` (anche con quelle di altri processi), e l'elenco appena scritto va a
+    tutte le finestre del processo (`profilesDone`); vale per una finestra se comprende la sua ultima
+    modifica (`PF.gen` ≤ la generazione scritta: le generazioni sono del processo), così ce l'ha
+    anche una finestra la cui rilettura della tendina si è saltata per la modifica di un'altra;
+  - l'esito di una scrittura fallita di `profili.txt` va a ogni finestra (`profilesRequeue`, con il
+    lock delle finestre): l'avviso del salvataggio in quelle con una modifica in attesa, quello del
+    profilo da aprire in una finestra nuova in chi lo aspetta, anche se l'ha salvato un'altra; il
+    timer dei tentativi in una sola. La generazione di una modifica si prende dentro `g_saveLock`,
+    così le modifiche entrano in coda in ordine;
   - i thread di lavoro ricevono la finestra nella richiesta (`r->hwnd`, e `WinLive` dove leggono
     una generazione), mai da `A`. Nella build di prova lo stato usato fuori dal thread di una
     finestra ferma [z]f: "fuori finestra: <nome>" nel registro, un messaggio, poi la fine;
-  - niente si libera ancora: la finestra è una per processo e vive quanto lui (gli oggetti di
-    `winStateNew`, le sue richieste e i suoi risultati nelle code del processo, i `WM_APP_*` con un
-    puntatore rimasti in coda); `fdActivated` è su `WM_ACTIVATEAPP`, che tra finestre dello stesso
-    processo non arriverebbe;
+  - **una finestra è un thread** (`main.cpp`): `wWinMain` fa una volta l'avvio del processo (classi,
+    lock, tema, il driver della GPU in modalità solo GPU), poi `winRun` fa vivere una finestra dalla
+    creazione alla fine del suo ciclo dei messaggi. La prima resta sul thread principale (l'avvio
+    misurato non cambia); "Nuova finestra" (Ctrl+N) e un profilo aperto in una finestra nuova
+    creano un thread con `winRun` (`winOpenNew`, `winThread`). Se non parte (thread, finestra o
+    Direct3D) lo dice un avviso nella finestra che l'ha chiesta (`winStartFailed`, `startFailed`);
+  - **una volta per processo** anche `iconInit` e `updStartup`: il controllo degli aggiornamenti vive
+    nella prima finestra, e il riavvio con più finestre non è ancora fatto. Le misure d'avvio di una
+    finestra nuova partono dal suo thread (`t_winBorn`, `winAgeMs`);
+  - **il processo finisce con l'ultima finestra**: `g_winCount` conta le finestre vive o in partenza
+    (prima di creare il thread, così il processo non finisce tra la richiesta e la partenza); il
+    thread principale, chiusa la sua, aspetta le altre rispondendo ai messaggi e poi fa `saveFlush`
+    una volta;
+  - **device per finestra**: l'avvio ibrido (WARP, poi GPU) è solo della prima; le altre creano
+    direttamente il device che la prima ha scelto (la GPU, se il suo driver è partito o sta
+    partendo, altrimenti WARP);
+  - **liberare alla chiusura** (`winStateFree`): ferma gli osservatori, toglie richieste e risultati
+    della finestra dalle code di icone e miniature (`iconsWindowClosed`, `thumbsWindowClosed`; quelli
+    in lavorazione su un thread non entrano più, `WinLive::closed`), rilascia le code di dimensioni e
+    collegamenti se erano sue (`bgQueuesClosed`: le riprende la prossima finestra che si attiva),
+    chiude i suoi thread del menu della shell (`shellMenusClose`), toglie l'aggancio dei dialoghi,
+    libera caratteri GDI, device, OLE e gli oggetti di `winStateNew`;
+  - **i messaggi rimasti in coda**: `WM_DESTROY` libera per ultimo, dopo `saveFlush`, i `WM_APP_*`
+    con un puntatore (`winDrainPosted`; `DestroyWindow` svuota la coda senza liberarli), anche un
+    device in `WM_APP_GPU`. Il timer dei tentativi di profili.txt passa a un'altra finestra
+    (`profilesTimerHandOff`). La prima finestra si libera solo se ne restano altre, e non dopo un
+    aggiornamento (`restartLaunch` legge `A`). `fdActivated` è su `WM_ACTIVATE`: tra finestre dello
+    stesso processo `WM_ACTIVATEAPP` non arriva;
+  - **le finestre vive** (`g_wins` con `g_winsLock`, `winsEach`): una finestra entra appena creata ed
+    esce all'inizio di `WM_DESTROY` (`winsRemove`), così un messaggio mandato con il lock preso trova
+    la finestra viva e quello rimasto in coda lo libera `winDrainPosted`. Il lock si tiene solo per
+    `PostMessage`, che non aspetta;
+  - **impostazioni tra le finestre** (`settings.cpp`; scelta di Zyruel in DESIGN §10): barra
+    laterale e anteprima (aperte, misure, posizione, sezioni della barra, vista delle cartelle
+    nell'anteprima) sono di ogni finestra, segnate in `settingsText` accanto alla loro riga; le altre
+    sono di [z]f. `settingsSave` manda alle altre finestre solo le righe di [z]f cambiate
+    (`settingsShare`, `winsShare`, `WM_APP_SETTINGS`), e solo dopo che impostazioni.txt è letto
+    (prima manderebbe i valori predefiniti). Due cambi che si incrociano in due finestre arrivano così
+    tutti e due a tutte;
+  - **la stessa impostazione in due finestre insieme**: ogni cambio ha un numero d'ordine preso con
+    il lock (`g_setSeq`); una riga ricevuta vale solo se è più nuova dell'ultimo cambio fatto qui
+    sulla stessa chiave (`A.setSeq`), così finisce uguale in tutte;
+  - **chi le riceve** (`settingsFromOther`, `options.cpp`) le applica con quello che si portano dietro
+    (carattere e voce in vista, tema, colonne nascoste con `colHidden`, larghezze, dimensione delle
+    cartelle, anteprima formattata; menu e tooltip aperti si chiudono) e non salva; arrivate prima del
+    file le segna tra le chiavi cambiate (`A.setEarly`), che valgono sopra il file. Una finestra nuova
+    riceve, entrando in `g_wins`, le righe cambiate da quando il processo è partito (`g_setShared`):
+    un cambio appena fatto può non essere ancora scritto;
+    - *Perché un messaggio e non una copia con un lock:* ogni finestra legge le sue impostazioni a
+      ogni frame; con una copia del processo il lock si pagherebbe sempre, il messaggio solo quando
+      un'impostazione cambia (una volta per finestra, poche righe di testo). Misurato: il messaggio
+      passa da `wndProc` come gli altri (registro "messaggio lento", F12), e nelle prove non è mai
+      comparso;
+    - *Limite noto (Deduzione):* impostazioni.txt lo scrive l'ultima finestra che salva, con le sue
+      misure di barra e anteprima. Due finestre che salvano nello stesso istante possono lasciarci il
+      valore di prima di un'impostazione di [z]f, finché qualcuno non salva di nuovo;
+  - **tema**: colori e fondo delle classi sono del processo; con "Come Windows" tutte le finestre
+    sentono il cambio insieme, e `g_themeLock` fa cambiare i colori a una sola. I pennelli del fondo
+    sono uno per tema e non si cancellano (un'altra finestra può averne appena letto uno);
   - *Perché puntatori:* MSVC costruisce un oggetto `thread_local` con costruttore in ogni thread del
     processo all'avvio del thread (55 thread in una finestra, quasi tutti della shell e di COM), zig
     al primo uso (`prove\tls-prova.cpp`: 64 thread su 64 con MSVC, 0 con zig e con un puntatore). Un
@@ -419,14 +484,15 @@ condivise sono in `app.h`.
   (System32, SysWOW64, Program Files…) 78 e 88 MB, quindi meno di 1 MB a scheda. Quasi tutto è il
   driver della GPU caricato nel processo: con `--gpu=warp` la stessa finestra sta in 39 MB di
   working set e 22 di privata. Dopo il passaggio alla GPU WARP si scarica (`D3D10Warp.dll` non
-  resta tra i moduli).
-  Ogni finestra in più è un processo con il suo driver: circa 63 MB di working set e 75 di
-  privata. La griglia aggiunge l'atlante delle miniature (64 MB sulla GPU) e fino a 96 MB di
-  copie in RAM (sezione Miniature). Una cartella enorme pesa in proporzione: WinSxS (30.734
-  voci, nomi di 95 caratteri in media) porta la finestra da 76 a 98–101 MB di privata. Quasi
-  tutto è la lettura (nomi 5,6 MB, chiavi 6,2, minuscole 5,6, voci 1,2: sezione "Lettura delle
-  cartelle e lista"); la cache delle dimensioni delle cartelle, con 41.000 voci, pesa da 4 a 6 MB
-  (sezione "Dimensione delle cartelle");
+  resta tra i moduli);
+- memoria, altri casi: una finestra aperta da fuori con `finestre_separate` è ancora un processo
+  con il suo driver, circa 63 MB di working set e 75 di privata. La griglia aggiunge l'atlante
+  delle miniature (64 MB sulla GPU) e fino a 96 MB di copie in RAM (sezione Miniature);
+- memoria di una cartella enorme, in proporzione: WinSxS (30.734 voci, nomi di 95 caratteri in
+  media) porta la finestra da 76 a 98–101 MB di privata. Quasi tutto è la lettura (nomi 5,6 MB,
+  chiavi 6,2, minuscole 5,6, voci 1,2: sezione "Lettura delle cartelle e lista"); la cache delle
+  dimensioni delle cartelle, con 41.000 voci, pesa da 4 a 6 MB (sezione "Dimensione delle
+  cartelle");
 - un device in più nello stesso processo (3/12/2026, RTX 5070 Ti, driver 32.0.16.2124, monitor
   a 175%, swapchain da 1600×1000 pixel fisici; `prove\device-misura.cpp`, un processo nuovo per
   caso, tre prove ciascuno, `prove\memoria.ps1`). Il programma ha solo device, swapchain e un
@@ -453,6 +519,19 @@ condivise sono in `app.h`.
   MSVC, stessa macchina e cartella; `prove\avvio-confronto.sh -n 20`): contenuto 36,6 e 36,6 ms,
   primo fuoco 8,2 e 8,3, icone 60,9 e 61,1, frame 0,09 e 0,09 ms (0,11 e 0,12 al 90%). Memoria dopo
   9 s: privata 76,4 e 76,0 MB, GPU dedicata 26,7 e 26,7, thread 52 e 55.
+- una finestra in più nello stesso processo (Ctrl+N; 4/12/2026, z-f-dev MSVC, RTX 5070 Ti, 175%,
+  cartella di prova con 158 file, `prove\memoria.ps1`):
+  - memoria: con una finestra privata 87,1 MB, working set 66,8, GPU dedicata 28,9, 56 thread; con
+    due 107,5, 78,1, 57,5 e 77 thread: la seconda costa circa 20–30 MB di privata e 29 sulla GPU,
+    invece dei 75 di un processo. Chiusa, GPU, thread e handle tornano come prima; la privata dopo
+    1, 10 e 20 aperture e chiusure è 105,9, 123,6 e 116,7 MB. Deduzione: non cresce a ogni
+    finestra, la memoria liberata resta al processo (heap e driver la tengono per riusarla);
+  - thread del menu completo della shell: chiusa la finestra che li usava, i suoi finiscono (una
+    finestra nascosta per thread, contate: 2 con il menu, 1 dopo la chiusura, in tre giri); i
+    thread di lavoro di Windows aperti dal menu scendono da soli in circa 40 s (87 → 60);
+  - tempi, su 20 aperture e chiusure: "finestra nuova: contenuto" (dalla partenza del suo thread)
+    mediana 27,8 ms (26–48); "finestra chiusa: liberata" (`winStateFree`, sul thread della finestra
+    che chiude) mediana 8,7 ms (8–14).
 - avvio che consegna la cartella alla principale ed esce: 11–13 ms, processo compreso (il primo
   58 ms, a disco freddo): è anche il costo in più di una finestra separata, prima del suo avvio.
 - l'icona pesa 46 KB nell'exe (1.097.728 byte) e non cambia il contenuto visibile
@@ -827,14 +906,17 @@ condivise sono in `app.h`.
     nel suo guscio), poi le vecchie si chiudono con `tabClose`: nessuna lettura in più, nessuno
     stato da rifare a mano. Prima l'anteprima (`profilePreview`: `settingsApply` sulle righe del
     profilo, poi `previewPlace` e `previewToggle`, che sanno cosa liberare e ridisporre).
-  - **In una finestra nuova:** `--profilo=<nome>`; il thread veloce del processo nuovo cerca il
+  - **In una finestra nuova:** una finestra nello stesso processo (`winOpenNew` con il nome, che
+    arriva in `A.startProfile`, lo stesso campo di `--profilo=<nome>` sulla riga di comando di un
+    processo nuovo); il thread veloce della finestra nuova cerca il
     profilo (`profileFind`) e lo consegna come le schede da riaprire, con le righe dell'anteprima
     in fondo a quelle di `impostazioni.txt` (valgono loro, senza riscrivere il file). Un nome che
     non c'è: la cartella utente e un avviso. Se `profili.txt` non si legge (riprovato
     `SAVE_TRIES` volte) l'avviso dice "profili.txt non si legge", non "profilo non trovato";
-    - il processo parte da `newWindowStart` (`menu.cpp`, lo stesso di "Nuova finestra" e di Esplora
-      file per uno zip: `CreateProcessW` su un thread, un avviso col codice se non parte il thread o
-      il processo; il secondo arriva dal thread con `WM_APP_NEWWIN`, `onNewWindowFail`).
+    - la finestra parte da `winOpenNew` (`main.cpp`, lo stesso di "Nuova finestra"): un avviso se
+      non parte il thread, la finestra o Direct3D (`startFailed`, `winStartFailed`). `procStart`
+      (`CreateProcessW` su un thread, `WM_APP_STARTFAIL`, `onStartFail`) resta per Esplora file su
+      uno zip.
   - **Profilo non ancora scritto:** uno con un salvataggio di questa finestra non ancora nel file
     (`profPendingSave`, cerca in `g_profOps`) aspetta in `PF.openNew` (un elenco, un nome per clic:
     ogni clic una finestra); ognuno parte con la scrittura del suo ultimo salvataggio

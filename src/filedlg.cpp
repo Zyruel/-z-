@@ -34,12 +34,30 @@ struct FdWork {
 
 struct FdDialog { HWND h; std::wstring lastPath; double lastFgAt; std::shared_ptr<FdWork> work; };
 
-static struct FileDialogs {
+// Della finestra (base.h, ZF_WIN; winStateNew): ogni finestra ha il suo aggancio, che Windows chiama
+// sul thread che l'ha messo, e agisce solo l'ultima usata (fdLastZf), come quando ogni finestra era
+// un processo
+struct FileDialogs {
     HWINEVENTHOOK hook = nullptr;
-    volatile LONG64* lastZf = nullptr; // HWND dell'ultima finestra di [z]f usata (tutti i processi)
-    double zfActiveAt = 0;             // quando [z]f è tornato in primo piano
+    double zfActiveAt = 0;             // quando questa finestra è tornata in primo piano
     std::vector<FdDialog> seen;        // dialoghi già visti: per il salto al ritorno
-} FD;
+};
+static thread_local FileDialogs* t_fd = nullptr;
+#define FD ZF_WIN(t_fd, "FD")
+
+// HWND dell'ultima finestra di [z]f usata, in memoria condivisa (tutti i processi e tutte le
+// finestre); nullptr se non si è potuta creare. Creata dalla prima finestra che la chiede (C++
+// inizializza lo statico una volta anche con due thread insieme) e aperta fino all'uscita.
+// Il nome è lo stesso per z-f.exe e la build di prova (non ZF_ID): con tutte e due aperte, con
+// due memorie ognuna si crederebbe l'ultima usata e farebbero saltare lo stesso dialogo insieme
+// (i due salti si intreccerebbero nel campo del nome, quello che FdWork evita in un processo)
+static volatile LONG64* fdLastZf() {
+    static volatile LONG64* p = []() -> volatile LONG64* {
+        HANDLE m = CreateFileMappingW(INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE, 0, sizeof(LONG64), L"Local\\z-f-ultima-finestra");
+        return m ? (volatile LONG64*)MapViewOfFile(m, FILE_MAP_ALL_ACCESS, 0, 0, sizeof(LONG64)) : nullptr;
+    }();
+    return p;
+}
 
 static const int kFdNameOpen = 0x47C;  // Apri e dialoghi classici: ComboBoxEx32 › ComboBox › Edit
 static const int kFdNameSave = 0x3E9;  // Salva (dialoghi nuovi): Edit dentro un ComboBox
@@ -191,8 +209,8 @@ static void CALLBACK fdOnForeground(HWINEVENTHOOK, DWORD, HWND h, LONG obj, LONG
     if (!fdClass(h, L"#32770")) return;
     if (!FindWindowExW(h, nullptr, L"DUIViewWndClassName", nullptr) && !FindWindowExW(h, nullptr, L"ComboBoxEx32", nullptr))
         return; // un altro tipo di dialogo
-    if (FD.lastZf) { // agisce solo l'ultima finestra di [z]f usata
-        HWND last = (HWND)(intptr_t)*FD.lastZf;
+    if (volatile LONG64* z = fdLastZf()) { // agisce solo l'ultima finestra di [z]f usata
+        HWND last = (HWND)(intptr_t)*z;
         // Nessuna, o un processo caduto che non l'ha svuotata: la più in alto, la stessa per tutti
         if (!last || !IsWindow(last)) {
 #ifdef ZF_DEV
@@ -236,26 +254,25 @@ static void CALLBACK fdOnForeground(HWINEVENTHOOK, DWORD, HWND h, LONG obj, LONG
 }
 
 // [z]f in primo piano: diventa la finestra a cui i dialoghi guardano
+// Prima di fdStart niente: la memoria condivisa si crea dopo il primo frame
 static void fdActivated() {
     FD.zfActiveAt = nowMs();
-    if (FD.lastZf) InterlockedExchange64(FD.lastZf, (LONG64)(intptr_t)A.hwnd);
+    if (!FD.hook) return;
+    if (volatile LONG64* z = fdLastZf()) InterlockedExchange64(z, (LONG64)(intptr_t)A.hwnd);
 }
 
 // La finestra sparisce (chiusa, o nascosta in attesa di un'operazione sui file): se era l'ultima
 // usata, la memoria condivisa si svuota, così le altre finestre di [z]f tornano a far saltare i dialoghi
 static void fdRelease() {
-    if (FD.lastZf) InterlockedCompareExchange64(FD.lastZf, (LONG64)(intptr_t)fdTopWindow(A.hwnd), (LONG64)(intptr_t)A.hwnd);
+    if (!FD.hook) return;
+    if (volatile LONG64* z = fdLastZf()) InterlockedCompareExchange64(z, (LONG64)(intptr_t)fdTopWindow(A.hwnd), (LONG64)(intptr_t)A.hwnd);
 }
 
-// Dopo il primo frame (main.cpp)
+// Dopo il primo frame di ogni finestra (main.cpp, winRun)
 static void fdStart() {
     if (FD.hook) return;
-    // Il nome è lo stesso per z-f.exe e la build di prova (non ZF_ID): con tutte e due aperte, con
-    // due memorie ognuna si crederebbe l'ultima usata e farebbero saltare lo stesso dialogo insieme
-    // (i due salti si intreccerebbero nel campo del nome, quello che FdWork evita in un processo)
-    HANDLE m = CreateFileMappingW(INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE, 0, sizeof(LONG64), L"Local\\z-f-ultima-finestra");
-    if (m) FD.lastZf = (volatile LONG64*)MapViewOfFile(m, FILE_MAP_ALL_ACCESS, 0, 0, sizeof(LONG64)); // resta aperta fino all'uscita
-    if (GetForegroundWindow() == A.hwnd) fdActivated();
+    fdLastZf();
     FD.hook = SetWinEventHook(EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_FOREGROUND, nullptr, fdOnForeground, 0, 0,
                               WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS);
+    if (GetForegroundWindow() == A.hwnd) fdActivated();
 }

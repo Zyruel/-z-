@@ -1,5 +1,5 @@
 # 034 · Processo unico, fase 3: cartelle da fuori, aggiornamento e riavvio in un processo
-Stato: pronto · Dopo: 038 · In parallelo con: —
+Stato: pronto · Dopo: — · In parallelo con: —
 
 ## Obiettivo
 Una cartella aperta da fuori (doppio clic, altri programmi, `finestre_separate`) arriva al
@@ -18,8 +18,10 @@ per le cartelle aperte da fuori).
 
 ## Da fare
 1. `forwardToRunning`: con `finestre_separate` la cartella apre una finestra nuova nel processo
-   che c'è (un thread, come Ctrl+N), non un processo.
-2. I cicli `FindWindowExW(…, ZF_ID, …)` (`main.cpp`, `options.cpp`, `update.cpp`, `filedlg.cpp`):
+   che c'è (un thread, come Ctrl+N), non un processo. La nota dell'opzione nel pannello
+   (`options.cpp`, "Una finestra occupa da 40 a 70 MB") va aggiornata con la misura del 038: una
+   finestra in più circa 20–30 MB di privata e 29 sulla GPU (ARCHITETTURA, "Misurato").
+2. I cicli `FindWindowExW(…, ZF_ID, …)` (l'elenco del processo c'è già dal 038: `winsEach`) (`main.cpp`, `options.cpp`, `update.cpp`, `filedlg.cpp`):
    per le finestre dello stesso processo basta l'elenco del processo; restano per le finestre di
    un altro exe (prova) dove serve.
 3. Aggiornamento: un processo, un file di riavvio con tutte le finestre e le loro schede; il

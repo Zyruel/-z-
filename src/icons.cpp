@@ -183,8 +183,10 @@ static DWORD WINAPI iconThread(void* p) {
 static void iconResultPush(HWND hwnd, IconRes&& res) {
     std::shared_ptr<WinLive> live = res.live;
     EnterCriticalSection(&IS.lock);
-    IS.results.push_back(std::move(res));
+    bool closed = live->closed != 0; // nessuno lo prenderebbe più (iconsWindowClosed)
+    if (!closed) IS.results.push_back(std::move(res));
     LeaveCriticalSection(&IS.lock);
+    if (closed) return;
     if (InterlockedExchange(&live->iconPosted, 1) == 0 && !PostMessageW(hwnd, WM_APP_ICON, 0, 0))
         InterlockedExchange(&live->iconPosted, 0);
 }
@@ -215,6 +217,19 @@ static void iconsForget() {
     EnterCriticalSection(&IS.lock);
     for (auto& q : IS.queue)
         q.erase(std::remove_if(q.begin(), q.end(), [&](const IconReq& r) { return r.live.get() == me; }), q.end());
+    LeaveCriticalSection(&IS.lock);
+}
+
+// La finestra chiude (winStateFree): le sue richieste ancora in coda e i suoi risultati non presi
+// lasciano le code del processo, che le altre finestre continuano a usare; quelli in lavorazione su
+// un thread non ci entrano più (WinLive::closed)
+static void iconsWindowClosed() {
+    iconsForget();
+    WinLive* me = WIN_LIVE.get();
+    EnterCriticalSection(&IS.lock);
+    me->closed = 1;
+    IS.results.erase(std::remove_if(IS.results.begin(), IS.results.end(), [&](const IconRes& r) { return r.live.get() == me; }),
+                     IS.results.end());
     LeaveCriticalSection(&IS.lock);
 }
 
@@ -271,7 +286,7 @@ static void onIconResults() {
         e.readyAt = nowMs();
         iconUpload(e.slot, r.px);
         I.loaded++;
-        if (!I.firstAt) I.firstAt = processAgeMs();
+        if (!I.firstAt) I.firstAt = winAgeMs();
     }
     A.dirty = true;
 }

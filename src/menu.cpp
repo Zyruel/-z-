@@ -484,11 +484,12 @@ static int menuHit(int x, int y) {
     return -1;
 }
 
-// Un processo da creare (newWindowStart); fail è un testo fisso, l'avviso se non parte
-struct NewWin { HWND hwnd; std::wstring exe, cmd; const wchar_t* fail; };
+// Un processo da creare (procStart); fail è un testo fisso, l'avviso se non parte. Lo stesso per una
+// finestra di [z]f che non parte (winRun): exe e cmd vuoti
+struct ProcStart { HWND hwnd; std::wstring exe, cmd; const wchar_t* fail; };
 
-static DWORD WINAPI newWindowThread(void* p) {
-    NewWin* w = (NewWin*)p;
+static DWORD WINAPI procStartThread(void* p) {
+    ProcStart* w = (ProcStart*)p;
     STARTUPINFOW si = {};
     si.cb = sizeof(si);
     PROCESS_INFORMATION pi;
@@ -499,36 +500,36 @@ static DWORD WINAPI newWindowThread(void* p) {
         return 0;
     }
     DWORD e = GetLastError();
-    if (!PostMessageW(w->hwnd, WM_APP_NEWWIN, e ? e : ERROR_GEN_FAILURE, (LPARAM)w)) delete w; // l'avviso dal thread UI (onNewWindowFail)
+    if (!PostMessageW(w->hwnd, WM_APP_STARTFAIL, e ? e : ERROR_GEN_FAILURE, (LPARAM)w)) delete w; // l'avviso dal thread UI (onStartFail)
     return 0;
 }
 
-// L'avviso di un processo nuovo che non parte, dal thread UI: thread non creato o CreateProcessW
-// fallito. Il perché di errWhy parla di un file: si nomina l'eseguibile
-static void newWindowFailed(const wchar_t* fail, const std::wstring& exe, DWORD e) {
+// L'avviso di un processo nuovo o di una finestra di [z]f che non parte, dal thread UI: thread non
+// creato, CreateProcessW o la finestra falliti. Il perché di errWhy parla di un file: si nomina
+// l'eseguibile, se c'è. e 0: nessun codice di Windows, fail dice già il perché (Direct3D)
+static void startFailed(const wchar_t* fail, const std::wstring& exe, DWORD e) {
     std::wstring t = fail;
-    if (!exe.empty()) t += std::wstring(L", ") + leafOf(exe); // vuoto se exePath non l'ha trovato
-    notice(t + L": " + errWhy(e) + L" (codice " + std::to_wstring(e) + L")", false);
+    if (!exe.empty()) t += std::wstring(L", ") + leafOf(exe);
+    if (e) t += std::wstring(L": ") + errWhy(e) + L" (codice " + std::to_wstring(e) + L")";
+    notice(t, false);
 }
 
-static void onNewWindowFail(DWORD e, NewWin* w) {
-    newWindowFailed(w->fail, w->exe, e);
+static void onStartFail(DWORD e, ProcStart* w) {
+    startFailed(w->fail, w->exe, e);
     delete w;
 }
 
 // Un processo nuovo, su un thread: crearlo (con l'antivirus che lo esamina) può costare decine di
-// ms. args dopo il percorso dell'eseguibile; exe vuoto: un'altra finestra di [z]f ("Nuova
-// finestra", un profilo in una finestra nuova), altrimenti quel programma (Esplora file per uno zip),
-// e fail il testo dell'avviso se non parte il thread o il processo
-static void newWindowStart(const std::wstring& args, std::wstring exe = std::wstring(),
-                           const wchar_t* fail = L"Impossibile aprire una nuova finestra") {
-    if (exe.empty()) exe = exePath();
-    NewWin* w = exe.empty() ? nullptr : new NewWin{ A.hwnd, exe, L"\"" + exe + L"\" " + args, fail };
-    HANDLE h = w ? CreateThread(nullptr, 0, newWindowThread, w, 0, nullptr) : nullptr;
+// ms. exe il programma (Esplora file per uno zip), args dopo il suo percorso, e fail il testo
+// dell'avviso se non parte il thread o il processo. Le finestre di [z]f non passano da qui: sono
+// nello stesso processo (winOpenNew)
+static void procStart(const std::wstring& args, const std::wstring& exe, const wchar_t* fail) {
+    ProcStart* w = new ProcStart{ A.hwnd, exe, L"\"" + exe + L"\" " + args, fail };
+    HANDLE h = CreateThread(nullptr, 0, procStartThread, w, 0, nullptr);
     DWORD e = GetLastError();
     if (h) { CloseHandle(h); return; }
     delete w;
-    newWindowFailed(fail, exe, e);
+    startFailed(fail, exe, e);
 }
 
 // Un comando, da una voce di menu o da un tasto di kShortcuts (onKey). Il contesto dice su cosa
@@ -537,6 +538,23 @@ static void newWindowStart(const std::wstring& args, std::wstring exe = std::wst
 // shift: il comando viene da un tasto con Shift (Shift+Canc). Dal menu no, anche se Shift è ancora
 // premuto quando si fa clic: "Sposta nel Cestino" deve andare sempre nel Cestino
 struct CmdCtx { int kind = MENU_LIST, target = -1; bool bg = false, shift = false; POINT pt = { -1, -1 }; };
+
+// La colonna col non si mostra più (menu delle colonne, o un'altra finestra: settingsFromOther). Un
+// filtro che non si vede non resta: nemmeno nelle altre schede. Nemmeno l'ordine per quella colonna:
+// la freccia andrebbe su Nome (colArrow) con le voci ancora in un altro ordine. Si torna per nome
+// dalla A, in ogni scheda
+static void colHidden(int col) {
+    for (int i = 0; i < (int)A.tabs.size(); i++) {
+        if (i == A.tab) continue; // il guscio della scheda attiva è vuoto: il suo stato è in App
+        TabState& t = A.tabs[i];
+        t.colFilter.clear(col); // (si rileggono tornando attive)
+        if (t.sortCol == col) { t.sortCol = COL_NAME; t.sortDesc = false; t.resort = true; }
+    }
+    bool refilter = A.colFilter.on(col);
+    if (refilter) A.colFilter.clear(col);
+    if (A.sortCol == col) { A.sortCol = COL_NAME; A.sortDesc = false; resort(); } // rifà anche la vista
+    else if (refilter) rebuildView(true);
+}
 
 static void menuRun(int id, const CmdCtx& c) {
     int kind = c.kind, target = c.target;
@@ -548,20 +566,7 @@ static void menuRun(int id, const CmdCtx& c) {
         int col = id - M_COLUMN;
         uint32_t shown = colShownNow();
         A.colOn ^= 1u << col;
-        if (!(A.colOn >> col & 1)) { // un filtro che non si vede non resta: nemmeno nelle altre schede
-            // Nemmeno l'ordine per quella colonna: la freccia andrebbe su Nome (colArrow) con le voci
-            // ancora in un altro ordine. Si torna per nome dalla A, in ogni scheda
-            for (int i = 0; i < (int)A.tabs.size(); i++) {
-                if (i == A.tab) continue; // il guscio della scheda attiva è vuoto: il suo stato è in App
-                TabState& t = A.tabs[i];
-                t.colFilter.clear(col); // (si rileggono tornando attive)
-                if (t.sortCol == col) { t.sortCol = COL_NAME; t.sortDesc = false; t.resort = true; }
-            }
-            bool refilter = A.colFilter.on(col);
-            if (refilter) A.colFilter.clear(col);
-            if (A.sortCol == col) { A.sortCol = COL_NAME; A.sortDesc = false; resort(); } // rifà anche la vista
-            else if (refilter) rebuildView(true);
-        }
+        if (!(A.colOn >> col & 1)) colHidden(col);
         if (!((shown ^ colShownNow()) >> col & 1)) { // qui non si vede: si dice dove vale la scelta
             bool on = A.colOn >> col & 1;
             notice(std::wstring(L"Colonna ") + kCols[col].title + (on ? L" mostrata " : L" nascosta ") +
@@ -637,16 +642,9 @@ static void menuRun(int id, const CmdCtx& c) {
     case M_ICONS_L:       viewZoom(ZOOM_LARGE); break;
     case M_VIEW_LIST:    viewZoom(ZOOM_LIST); break;
     case M_VIEW_DETAILS: viewZoom(ZOOM_DETAILS); break;
-    case M_NEW_WINDOW: { // un'altra finestra di [z]f sulla stessa cartella
-        std::wstring args = L"--new-window";
-        if (A.cur && !A.cur->path.empty()) {
-            std::wstring p = A.cur->path;
-            if (p.back() == L'\\') p += L'\\'; // "C:\" tra virgolette diventerebbe C:" per la riga di comando
-            args += L" \"" + p + L"\"";
-        }
-        newWindowStart(args);
+    case M_NEW_WINDOW: // un'altra finestra di [z]f sulla stessa cartella, nello stesso processo (Questo PC: la cartella utente)
+        winOpenNew(A.cur ? A.cur->path : std::wstring());
         break;
-    }
     case M_TAB_OTHERS:
         tabActivate(target);
         for (int k = (int)A.tabs.size() - 1; k >= 0; k--) if (k != A.tab) tabClose(k);

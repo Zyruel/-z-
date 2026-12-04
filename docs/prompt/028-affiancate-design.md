@@ -38,6 +38,16 @@ dell'elenco. Va anche verso la sua preferenza per "tutto in una finestra" (stess
 Codice; il processo unico e il launcher nella tray (le altre due idee di "Finestre"); la
 navigazione dentro l'anteprima, se non come scelta legata (stessa barra del percorso).
 
+## Esempio portato da Zyruel (4/12)
+Due screenshot di un altro file manager (in chat, sessione del 038): ogni lista ha la sua fila di
+schede, le sue frecce e il suo percorso; il menu ⋮ di una lista ha "Dividi a destra" (Ctrl+Maiusc+S)
+e "Dividi in basso" (Ctrl+S), che dividono la lista su cui si è. Dividendo più volte si arriva a
+disposizioni libere: nello screenshot due liste sopra e tre sotto. Parole di Zyruel: "fa più di
+quello che ho chiesto io"; la sua idea è "la suddivisione in finestre da 1 a 4 all'interno della
+stessa sessione come se fosse una gestione del desktop dove disponi le app in posizioni finite
+dello schermo", cioè disposizioni fisse da scegliere (come le zone di un gestore delle finestre del
+desktop), non divisioni a piacere. Da confermare con lui nelle domande qui sotto (Disposizioni).
+
 ## Da chiedere a Zyruel
 - Disposizioni: affiancate, una sotto l'altra, 2×2; come si divide e si richiude una lista.
 - Come si vede quale lista è attiva (tastiera, comandi, barra laterale vanno a lei).

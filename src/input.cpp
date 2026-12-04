@@ -299,6 +299,52 @@ static void onDpi(UINT dpi) {
     A.dirty = true;
 }
 
+// La finestra chiude (WM_DESTROY): DestroyWindow toglie dalla coda i messaggi rimasti per lei, e
+// le strutture che portano resterebbero in memoria per sempre (con più finestre in un processo, a
+// ogni finestra chiusa; con WM_APP_GPU un device intero). Si prendono prima e si liberano senza
+// eseguirle. Un thread che consegna dopo questo momento trova la finestra già distrutta e libera
+// da sé (PostMessage fallisce), tranne nell'istante tra qui e la distruzione
+static void winDrainPosted(HWND hwnd) {
+    MSG m;
+    while (PeekMessageW(&m, hwnd, WM_APP_LISTING, WM_APP_SETTINGS, PM_REMOVE | PM_NOYIELD)) {
+        LPARAM lp = m.lParam;
+        if (!lp) continue;
+        switch (m.message) {
+        case WM_APP_FSDONE:    delete (FsJob*)lp; break;
+        case WM_APP_LISTING:   delete (Listing*)lp; break;
+        case WM_APP_GPU:       { GpuJob* j = (GpuJob*)lp; gfxRelease(j->g); delete j; break; }
+        case WM_APP_CRUMB:     delete (CrumbRes*)lp; break;
+        case WM_APP_INFO:      delete (TipInfo*)lp; break;
+        case WM_APP_SIDEBAR:   delete (SideLoad*)lp; break;
+        case WM_APP_SIDESLOW:  delete (SlowItem*)lp; break;
+        case WM_APP_START:     delete (StartTabs*)lp; break;
+        case WM_APP_PROFILES: { // il timer dei tentativi che arrivava qui passa a un'altra finestra
+            ProfRead* r = (ProfRead*)lp;
+            if (r->retry && r->timer && !r->skip) profilesTimerHandOff();
+            delete r;
+            break;
+        }
+        case WM_APP_UPDATE:    delete (UpdJob*)lp; break;
+        case WM_APP_NET:       delete (NetJob*)lp; break;
+        case WM_APP_OPENTAB:   delete (std::wstring*)lp; break;
+        case WM_APP_CLIPTEXT:  delete (ClipText*)lp; break;
+        case WM_APP_CLIPSET:   delete (ClipSet*)lp; break;
+        case WM_APP_SHELLMENU: delete (SmRes*)lp; break;
+        case WM_APP_ZIP:       delete (ZipJob*)lp; break;
+        case WM_APP_STARTFAIL: delete (ProcStart*)lp; break;
+        case WM_APP_SETTINGS:  delete (std::string*)lp; break;
+        case WM_APP_DROPDONE:  delete (ShellDrop*)lp; break;
+        case WM_APP_FILEOP:    delete (FileJob*)lp; break;
+        case WM_APP_FAVDROP:   delete (FavDrop*)lp; break;
+        case WM_APP_FAVOPEN:   delete (FavOpen*)lp; break;
+        case WM_APP_GOTO:      delete (GoDirRes*)lp; break;
+        case WM_APP_PREVIEW:   delete (PvRes*)lp; break;
+        case WM_APP_DIRMOVED:  free((void*)lp); break; // watch.cpp: allocato con malloc
+        default: break; // gli altri portano numeri (generazioni, WATCH_*, esiti)
+        }
+    }
+}
+
 static LRESULT CALLBACK wndProcImpl(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp);
 
 // Rotellina per gli elenchi che scorrono a righe intere (menu, "Vai a"). I touchpad di
@@ -454,6 +500,9 @@ static LRESULT CALLBACK wndProcImpl(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     case WM_APP_PROFILES:
         onProfilesRead((ProfRead*)lp);
         return 0;
+    case WM_APP_SETTINGS:
+        settingsFromOther((std::string*)lp, (uint64_t)wp);
+        return 0;
     case WM_APP_UPDATE:
         onUpdate((UpdJob*)lp);
         return 0;
@@ -495,8 +544,8 @@ static LRESULT CALLBACK wndProcImpl(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     case WM_APP_LINKS:
         onLinks();
         return 0;
-    case WM_APP_NEWWIN:
-        onNewWindowFail((DWORD)wp, (NewWin*)lp);
+    case WM_APP_STARTFAIL:
+        onStartFail((DWORD)wp, (ProcStart*)lp);
         return 0;
     case WM_APP_DEFAULT:
         onDefaultDone(wp != 0, lp != 0);
@@ -539,11 +588,13 @@ static LRESULT CALLBACK wndProcImpl(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         if (wp == PBT_APMRESUMEAUTOMATIC) onDayChange(false);
         break;
     case WM_ACTIVATE: // tra finestre dello stesso processo non arriva WM_ACTIVATEAPP
-        if (LOWORD(wp) != WA_INACTIVE) bgQueuesActivated();
+        if (LOWORD(wp) != WA_INACTIVE) {
+            bgQueuesActivated();
+            fdActivated(); // i dialoghi Apri e Salva guardano questa finestra
+        }
         break;
     case WM_ACTIVATEAPP: // tornando su [z]f lo spazio libero può essere cambiato (al massimo ogni 5 s)
         if (wp && nowMs() - A.sideLoadedAt > ui::SIDE_RELOAD) sideLoad();
-        if (wp) fdActivated(); // i dialoghi Apri e Salva guardano questa finestra
         if (!wp) { // un'altra app davanti (Alt+Tab): il mouse non tornerà a dirlo
             titleHoldRelease();
             tipHide(); // resterebbe disegnato sopra la finestra dietro fino al ritorno
@@ -1094,6 +1145,7 @@ static LRESULT CALLBACK wndProcImpl(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         if (wp) { InterlockedExchange(&WIN_LIVE->profClosing, 1); tabsSaveOnExit(); saveFlush(); logFlush(); }
         return 0;
     case WM_DESTROY:
+        winsRemove(hwnd); // niente più messaggi dalle altre finestre; quelli già in coda li libera winDrainPosted
         InterlockedExchange(&WIN_LIVE->profClosing, 1); // profili.txt: niente più messaggi a questa finestra
         tabsSaveOnExit(); // schede.txt, riavvio-<pid>.txt: li scrive saveFlush (la principale qui sotto, le altre a fine processo)
         // I dati messi negli appunti vivono in questo processo: prima di uscire vanno consegnati
@@ -1103,7 +1155,8 @@ static LRESULT CALLBACK wndProcImpl(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         fdRelease();
         dropUnregister();
         RemovePropW(hwnd, kInstanceProp);
-        if (g_instanceMutex) {
+        if (KillTimer(hwnd, 22)) profilesTimerHandOff(); // tentativi di profili.txt: li continua un'altra finestra
+        if (A.mainInstance && g_instanceMutex) { // solo la principale: le altre finestre del processo non lo tengono
             // Prima i file in coda (schede.txt, impostazioni…): liberato il mutex, la principale nuova
             // può partire subito e leggerli, e senza questa scrittura troverebbe quelli di prima. La
             // finestra non c'è più e nessuno aspetta, come in saveFlush a fine processo. Una volta per
@@ -1114,6 +1167,7 @@ static LRESULT CALLBACK wndProcImpl(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             CloseHandle(g_instanceMutex);
             g_instanceMutex = nullptr;
         }
+        winDrainPosted(hwnd); // dopo saveFlush, che dura decine di ms: anche quello arrivato intanto
         PostQuitMessage(0);
         return 0;
     }

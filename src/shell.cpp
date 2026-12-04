@@ -10,10 +10,16 @@ static thread_local int g_shellCalls = 0;          // cicli modali sul thread UI
 // ha messi, e alla chiusura li consegna a Windows (WM_DESTROY)
 static thread_local bool g_clipboardOwner = false;
 
+static thread_local int g_oleState = 0; // OLE su questo thread UI: 0 da provare, 1 avviato, -1 non riuscito
 static bool oleReady() {
-    static thread_local int st = 0;
-    if (!st) st = SUCCEEDED(OleInitialize(nullptr)) ? 1 : -1; // STA + appunti OLE, sul thread UI
-    return st > 0;
+    if (!g_oleState) g_oleState = SUCCEEDED(OleInitialize(nullptr)) ? 1 : -1; // STA + appunti OLE, sul thread UI
+    return g_oleState > 0;
+}
+
+// La finestra ha finito (winStateFree): OLE si chiude sul thread che l'ha avviato
+static void oleDone() {
+    if (g_oleState > 0) OleUninitialize();
+    g_oleState = 0;
 }
 
 // Menu della shell come il tema di [z]f (API non documentate di uxtheme, stabili da Windows 10 1903).
@@ -209,6 +215,7 @@ static const wchar_t kSmClass[] = L"z-f-menu-shell";
 
 struct SmReq {
     HWND main = nullptr;
+    std::shared_ptr<WinLive> live;               // la finestra: chiusa (WinLive::closed), il thread finisce (smSend)
     int slot = -1;
     uint64_t gen = 0;
     std::string verb;                            // comando senza menu ("delete"…); vuoto: il menu
@@ -232,7 +239,9 @@ struct SmRes {
     std::vector<std::wstring> names;
 };
 struct SmCtx { IContextMenu2* cm2 = nullptr; IContextMenu3* cm3 = nullptr; }; // sottomenu delle estensioni
-struct SmThread { DWORD tid = 0; bool busy = false; };
+// h: l'handle del thread, tenuto finché la finestra vive. Così il suo numero (tid) non passa a un
+// altro thread anche se questo è finito (shellMenusClose), e si sa se è ancora vivo
+struct SmThread { DWORD tid = 0; HANDLE h = nullptr; bool busy = false; };
 
 static thread_local std::vector<SmThread>* t_sm = nullptr;               // thread UI
 #define g_sm ZF_WIN(t_sm, "g_sm") // della finestra (base.h; winStateNew)
@@ -441,14 +450,37 @@ static DWORD WINAPI smThread(void* p) {
         if (SUCCEEDED(ole)) OleUninitialize();
         return 0;
     }
+    // La coda dei messaggi c'è (CreateWindowExW): un WM_QUIT mandato da qui in poi arriva. Uno mandato
+    // prima, con la finestra di [z]f chiusa mentre questo thread partiva, è andato perso: lo dice closed
+    std::shared_ptr<WinLive> live = first->live;
     smRun(w, ctx, first);
     MSG msg;
-    while (GetMessageW(&msg, nullptr, 0, 0) > 0) {
+    while (!live->closed && GetMessageW(&msg, nullptr, 0, 0) > 0) {
         if (!msg.hwnd && msg.message == kSmRequest) { smRun(w, ctx, (SmReq*)msg.lParam); continue; }
         TranslateMessage(&msg);
         DispatchMessageW(&msg);
     }
+    // WM_QUIT: la finestra di [z]f che lo usava si è chiusa (shellMenusClose). Le richieste rimaste in
+    // coda dopo il WM_QUIT sono di quella finestra: si liberano
+    while (PeekMessageW(&msg, nullptr, kSmRequest, kSmRequest, PM_REMOVE)) if (!msg.hwnd) delete (SmReq*)msg.lParam;
+    DestroyWindow(w);
+    if (SUCCEEDED(ole)) OleUninitialize();
     return 0;
+}
+
+// La finestra si chiude e il processo resta (winStateFree, dopo iconsWindowClosed che mette
+// WinLive::closed): i suoi thread del menu finiscono. WM_QUIT arriva in ordine con gli altri
+// messaggi: le richieste già in coda prima passano. Un menu ancora aperto si chiude, e così un
+// dialogo modale di un comando in corso (il suo ciclo esce con WM_QUIT). I risultati non trovano
+// più la finestra e si liberano (PostMessageW fallisce). Un thread già finito (la sua finestra
+// nascosta non si è creata) non riceve niente: il suo handle tiene il numero fuori dall'uso
+static void shellMenusClose() {
+    for (SmThread& t : g_sm) {
+        if (t.h && WaitForSingleObject(t.h, 0) == WAIT_TIMEOUT) PostThreadMessageW(t.tid, WM_QUIT, 0, 0);
+        if (t.h) CloseHandle(t.h);
+        t.h = nullptr;
+        t.tid = 0;
+    }
 }
 
 // Consegna una richiesta a un thread libero, o a uno nuovo (il primo al primo uso: niente all'avvio).
@@ -469,17 +501,23 @@ static void smSend(SmReq* r, const wchar_t* busyText) {
         slot = (int)g_sm.size() - 1;
     }
     r->slot = slot;
+    r->live = WIN_LIVE;
     if (r->verb.empty()) InterlockedExchange64(&g_smLatest, (LONG64)r->gen); // il menu da mostrare
     SmThread& t = g_sm[(size_t)slot];
     bool sent;
     if (!t.tid) {
-        HANDLE h = CreateThread(nullptr, 0, smThread, r, 0, &t.tid);
-        sent = h != nullptr;
-        if (h) CloseHandle(h);
+        t.h = CreateThread(nullptr, 0, smThread, r, 0, &t.tid);
+        sent = t.h != nullptr;
     } else {
-        sent = PostThreadMessageW(t.tid, kSmRequest, 0, (LPARAM)r) != 0;
+        sent = PostThreadMessageW(t.tid, kSmRequest, 0, (LPARAM)r) != 0; // fallisce se il thread è finito
     }
-    if (!sent) { delete r; t.tid = 0; return; }
+    if (!sent) { // il prossimo menu crea un thread nuovo
+        delete r;
+        if (t.h) CloseHandle(t.h);
+        t.h = nullptr;
+        t.tid = 0;
+        return;
+    }
     t.busy = true;
 }
 

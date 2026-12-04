@@ -113,7 +113,7 @@ static void onZipJob(ZipJob* j) {
             wchar_t win[MAX_PATH];
             UINT n = GetWindowsDirectoryW(win, MAX_PATH);
             if (n && n < MAX_PATH) {
-                newWindowStart(L"/select,\"" + j->items[0] + L"\"", std::wstring(win) + L"\\explorer.exe", L"Impossibile aprire Esplora file");
+                procStart(L"/select,\"" + j->items[0] + L"\"", std::wstring(win) + L"\\explorer.exe", L"Impossibile aprire Esplora file");
             }
         } else if (!j->cancelled) {
             zipFailNotice(j, L"");

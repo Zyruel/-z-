@@ -199,6 +199,9 @@ struct WinLive {
     volatile LONG64 checkSince = 0, checkGen = 0; // osservatore della lista (watch.cpp, watchCheck)
     volatile LONG slowBusy = 0;          // giro lento della barra laterale (sidebar.cpp)
     volatile LONG profClosing = 0;       // finestra che chiude: niente più messaggi dei profili (profiles.cpp)
+    // Finestra chiusa: i risultati di icone e miniature finiti dopo non entrano più nelle code del
+    // processo. Si scrive e si legge con il lock della coda (iconsWindowClosed, thumbsWindowClosed)
+    volatile LONG closed = 0;
     // WM_APP_ICON, WM_APP_THUMB, WM_APP_DIRSIZE, WM_APP_LINKS già in coda: un messaggio per lotto
     volatile LONG iconPosted = 0, thPosted = 0, dsPosted = 0, lkPosted = 0;
 };
@@ -262,7 +265,8 @@ static inline uint32_t fadeA(uint32_t c, float a) {
 #define WM_APP_PVCHANGED  (WM_APP + 29) // cartella dell'anteprima cambiata (watch.cpp): wParam generazione, lParam WATCH_*
 #define WM_APP_FAVOPEN    (WM_APP + 30) // preferito-file aperto, o no (sidebar.cpp): lParam FavOpen*
 #define WM_APP_PROFILES   (WM_APP + 31) // profili.txt riletto all'apertura della tendina (profiles.cpp): lParam ProfRead*
-#define WM_APP_NEWWIN     (WM_APP + 32) // processo nuovo non partito (menu.cpp): wParam codice di Windows, lParam NewWin*
+#define WM_APP_STARTFAIL  (WM_APP + 32) // processo nuovo o finestra nuova non partiti (menu.cpp, main.cpp): wParam codice di Windows, lParam ProcStart*
+#define WM_APP_SETTINGS   (WM_APP + 33) // impostazioni cambiate in un'altra finestra del processo (settingsShare): lParam std::string*
 
 template <class T> static void safeRelease(T*& p) { if (p) { p->Release(); p = nullptr; } }
 
@@ -276,3 +280,8 @@ static double processAgeMs() {
     uint64_t b = ((uint64_t)now.dwHighDateTime << 32) | now.dwLowDateTime;
     return (double)(b - a) / 10000.0;
 }
+
+// Età della finestra (ms): per la prima dalla creazione del processo, come le misure d'avvio di
+// sempre; per le altre (Nuova finestra, nello stesso processo) dalla partenza del loro thread
+static thread_local double t_winBorn = 0;
+static double winAgeMs() { return processAgeMs() - t_winBorn; }

@@ -9,6 +9,24 @@ tenuto, un'altra app) o `(lavoro)` (una rete o un server veri): `/prove-schermo`
 rileggerla. Le voci vecchie si segnano quando una sessione di prove le incontra. Le idee per dopo sono in `docs/idee.md`, le piccole cose da sistemare in
 `docs/da-sistemare.md`; le versioni vecchie sono in `build\` (`z-f-0.N.exe`).
 
+## Una finestra è un thread: correzioni del controllo (z-f-dev, dicembre 2026)
+
+Prompt 038 (ARCHITETTURA, "Stato della finestra"). Provate da Claude con script il 4/12:
+impostazioni e tema tra due finestre, finestra nuova con il testo appena cambiato, thread del menu
+della shell finiti alla chiusura, timer dei tentativi di profili.txt passato a un'altra finestra,
+20 aperture e chiusure. Restano quelle che chiedono un caso difficile da provocare:
+- [ ] tema "Come Windows" con due o tre finestre aperte, cambiando chiaro/scuro in Windows: tutte
+      cambiano, nessun fondo sbagliato in un ridimensionamento;
+- [ ] colonna Dimensione che conta una cartella grande nella seconda finestra, seconda chiusa a
+      metà: tornando sulla prima il conto delle sue cartelle riparte;
+- [ ] profili.txt bloccato, un profilo salvato nella prima e aperto in una finestra nuova dalla
+      seconda (opzione "Un profilo si apre: in una nuova finestra"): la seconda dice che non si può
+      ancora aprire;
+- [ ] il menu delle colonne aperto nella prima mentre nella seconda si nasconde una colonna: il
+      menu si chiude;
+- [ ] (Zyruel) una finestra nuova che non parte (difficile da provocare: troppi oggetti grafici,
+      driver in errore): l'avviso compare nella finestra da cui la si è chiesta.
+
 ## Valori per finestra, code che consegnano alla finestra giusta (z-f-dev, dicembre 2026)
 
 Prompt 033 (ARCHITETTURA, "Stato della finestra"). Con una finestra non deve cambiare niente.
@@ -46,7 +64,6 @@ Ogni voce: il registro non deve avere "fuori finestra", e z-f-dev non deve chiud
 - [ ] uno zip: aprire un file dentro, copiarne uno fuori;
 - [ ] un dialogo Apri di un altro programma che salta nella cartella di z-f-dev;
 - [ ] una cartella che cambia mentre è aperta (osservatore) e una nell'anteprima;
-- [ ] Nuova finestra (Ctrl+N): parte e funziona come prima (resta un processo nuovo fino al 038).
 
 ## Nuova cartella e Nuovo file nel menu (z-f-dev, dicembre 2026)
 

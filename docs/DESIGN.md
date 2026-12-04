@@ -1376,9 +1376,10 @@ Un elemento previsto si descrive qui prima di costruirlo, poi passa nella sezion
 
 ### Tutte le finestre in un solo processo (prompt 030, 3/12/2026)
 
-Oggi ogni finestra è un processo (circa 75 MB di memoria privata); in un processo solo una
-finestra in più costa circa 13 MB con il suo device, meno con il device comune (`idee.md`,
-"Tutte le finestre in un solo processo", misura del prompt 029). Le strade non prese sono in
+"Nuova finestra" apre la finestra nello stesso processo: costa circa 20–30 MB di memoria privata e
+29 sulla GPU con il suo device, invece dei 75 di un processo, e meno con il device comune (le
+misure in `ARCHITETTURA.md`). Le cartelle aperte da fuori con una finestra separata sono ancora
+un processo. Le strade non prese sono in
 `idee.md`. Le fasi sono i prompt 032–038.
 
 - **Modello — Deciso (Zyruel, 3/12), con una condizione:** un thread per finestra. `A`, `G` e gli
@@ -1420,7 +1421,13 @@ finestra in più costa circa 13 MB con il suo device, meno con il device comune 
 - **Nuova finestra — Deciso (Zyruel, 3/12):** sempre nello stesso processo, anche per le cartelle
   aperte da fuori (`forwardToRunning`, `finestre_separate`). Le finestre di prova (`z-f-dev`)
   restano un processo a parte perché sono un altro exe. Motivo (proposto da Claude, da
-  confermare): una finestra nuova costa circa 13 MB invece di 75 e si apre senza un avvio intero.
+  confermare): una finestra nuova costa circa 20–30 MB invece di 75 e si apre senza un avvio intero.
+- **Impostazioni con più finestre — Deciso:** le impostazioni generali (tema, testo, animazioni,
+  estensioni, colonne, opzioni, formattazione e carattere dell'anteprima) sono una per [z]f e
+  arrivano subito a tutte le finestre; barra laterale e anteprima (aperte, misure, posizione,
+  sezioni della barra, vista delle cartelle nell'anteprima) sono della finestra e vanno nel suo
+  profilo. Come
+  arrivano: `ARCHITETTURA.md`, "Stato della finestra".
 - **Profili — Deciso (Zyruel, 3/12):** un profilo salva la configurazione completa: tutte le
   finestre aperte, ognuna con le sue schede e l'anteprima. *Proposta:* anche posizione e misure
   di ogni finestra; aprirlo con l'opzione "sostituisce" chiude le finestre in più e crea quelle

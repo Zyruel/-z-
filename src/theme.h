@@ -76,7 +76,8 @@ enum { THEME_SYSTEM, THEME_DARK, THEME_LIGHT, THEME_COUNT };
 // (enableDarkMenus), per questo è atomico
 static volatile LONG g_themeLight = 0;
 
-// Riempie i colori con la colonna del tema. Solo dal thread UI, che è l'unico a disegnare
+// Riempie i colori con la colonna del tema. Prima delle finestre (themeStart) o dal thread di una
+// finestra con g_themeLock (themeApply): i colori sono del processo
 static void themeColors(bool light) {
 #define X(name, dark, lt) name = light ? lt : dark;
     ZF_COLORS(X)

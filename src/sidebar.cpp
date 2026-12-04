@@ -199,6 +199,10 @@ static void sideStartFast() {
     else {
         delete L;
         A.sideFastDone = true;
+        // impostazioni.txt non letto: i valori di adesso sono il punto di partenza, e alle altre
+        // finestre vanno solo quelli cambiati dopo, non i predefiniti (settingsShare)
+        A.setShared.clear();
+        settingsText(&A.setShared);
         recentLoaded({});
         viewsLoaded({}); // profili.txt no: non letto, lo rilegge la tendina (profilesRefresh)
         if (A.startDeferred) { A.startDeferred = false; navigate(A.startDefault, 0, L""); }

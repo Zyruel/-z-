@@ -315,6 +315,15 @@ struct App {
     // F12: themeApply (UI, lettura del registro compresa) prima della finestra e l'ultima volta dopo; se ha cambiato tema
     double themeStartMs = -1, themeMs = -1;
     bool themeChanged = false;
+    int themeLight = -1;              // tema della cornice e del fondo di questa finestra (themeApply); -1 prima della finestra
+    // impostazioni.txt prima del suo arrivo (settings.cpp, settingsSave): le impostazioni all'avvio e
+    // le chiavi cambiate intanto. Della finestra: ognuna legge il file al suo avvio
+    std::string setStart;
+    std::vector<std::string> setEarly;
+    std::string setShared;            // le impostazioni di [z]f come le conoscono le altre finestre (settingsShare)
+    // Per chiave, il numero d'ordine (winsShare) dell'ultimo cambio fatto qui: una riga da un'altra
+    // finestra con un numero più piccolo è più vecchia e non vale (settingsFromOther)
+    std::unordered_map<std::string, uint64_t> setSeq;
 
     // Animazioni: brevi (≈ 60–150 ms) e solo con uno scopo. Disattivabili (animazioni=0).
     bool animations = true;
@@ -729,3 +738,9 @@ static void thumbsDeviceChanged();                   // thumbs.cpp: passaggio WA
 static void thumbsPreviewIdle();                     // thumbs.cpp: l'anteprima non mostra una cartella in questo frame
 static float updIconW();                             // update.cpp: spazio dell'icona di stato dell'aggiornamento
 static void drawUpdateIcon(float x, float y, float w, float h, float k); // update.cpp: accanto alla versione
+static void winOpenNew(const std::wstring& path, const std::wstring& profile = std::wstring()); // main.cpp: un'altra finestra nello stesso processo
+struct WinEntry { HWND hwnd; std::shared_ptr<WinLive> live; }; // una finestra del processo (main.cpp, g_wins)
+static uint64_t winsShare(const std::string& changed); // main.cpp: impostazioni di [z]f cambiate, alle altre finestre; il numero d'ordine
+static void winsEach(const std::function<void(HWND, const std::shared_ptr<WinLive>&)>& f); // main.cpp: ogni finestra viva del processo, con il lock
+static void winsRemove(HWND hwnd);                   // main.cpp: la finestra esce dall'elenco (WM_DESTROY)
+static void settingsFromOther(std::string* s, uint64_t seq); // options.cpp: WM_APP_SETTINGS

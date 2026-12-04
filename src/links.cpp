@@ -177,14 +177,56 @@ static void linksQueueCurrent() {
 }
 
 // La finestra si attiva (WM_ACTIVATE): le code di sfondo delle dimensioni e dei collegamenti, se sono
-// di un'altra finestra, passano a questa (DESIGN §10). Con una finestra sola non succede niente
+// di un'altra finestra o di nessuna (quella che le aveva si è chiusa a metà del conto: bgQueuesClosed),
+// passano a questa (DESIGN §10). Con una finestra sola non succede niente
 static void bgQueuesActivated() {
     if (!A.sideStarted) return;
     bool ds = false, lk = false;
-    if (DS.wake) { EnterCriticalSection(&DS.lock); ds = DS.owner && DS.owner != WIN_LIVE; LeaveCriticalSection(&DS.lock); }
-    if (LK.wake) { EnterCriticalSection(&LK.lock); lk = LK.live && LK.live != WIN_LIVE; LeaveCriticalSection(&LK.lock); }
+    if (DS.wake) { EnterCriticalSection(&DS.lock); ds = DS.owner != WIN_LIVE; LeaveCriticalSection(&DS.lock); }
+    if (LK.wake) { EnterCriticalSection(&LK.lock); lk = LK.live != WIN_LIVE; LeaveCriticalSection(&LK.lock); }
     if (ds) dirSizeQueueCurrent();
     if (lk) linksQueueCurrent();
+}
+
+// La finestra chiude (winStateFree): le code di sfondo che erano sue si fermano e non sono più di
+// nessuno (la prossima finestra che le vuole le prende), le sue richieste urgenti del tooltip pure.
+// I totali già contati e le destinazioni lette restano nelle cache, per le altre finestre
+static void bgQueuesClosed() {
+    const std::shared_ptr<WinLive>& me = WIN_LIVE;
+    if (DS.wake) {
+        EnterCriticalSection(&DS.lock);
+        if (DS.owner == me) {
+            DS.owner = nullptr;
+            DS.hwnd = nullptr;
+            DS.queueGen++; // il conto in corso si ferma (dsCanceled)
+            DS.queue.clear();
+            DS.next = 0;
+            DS.more = DS.moreAsked = false;
+        }
+        for (int s = 0; s < DS_SLOTS; s++)
+            if (DS.askLive[s] == me) {
+                DS.askGen[s]++;
+                DS.ask[s].clear();
+                DS.askPending[s] = false;
+                DS.liveKey[s].clear();
+                DS.askHwnd[s] = nullptr;
+                DS.askLive[s] = nullptr;
+            }
+        LeaveCriticalSection(&DS.lock);
+        SetEvent(DS.wake);
+    }
+    if (LK.wake) {
+        EnterCriticalSection(&LK.lock);
+        if (LK.live == me) {
+            LK.live = nullptr;
+            LK.hwnd = nullptr;
+            LK.gen++;
+            LK.queue.clear();
+            LK.next = 0;
+            LK.done.clear();
+        }
+        LeaveCriticalSection(&LK.lock);
+    }
 }
 
 // Destinazioni arrivate: nella cartella aperta, se è ancora quella

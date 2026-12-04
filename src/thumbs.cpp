@@ -344,10 +344,11 @@ static DWORD WINAPI thThread(void* p) {
             else o.outcome = thFromShell(ctx, r.dir, r.name, r.box, &o);
             o.ms = nowMs() - t0;
             EnterCriticalSection(&THS.lock);
-            THS.results.push_back(std::move(o));
+            bool closed = r.live->closed != 0; // nessuno lo prenderebbe più (thumbsWindowClosed)
+            if (!closed) THS.results.push_back(std::move(o));
             LeaveCriticalSection(&THS.lock);
             // Un messaggio per lotto e per finestra: lo riarma thApply
-            if (InterlockedExchange(&r.live->thPosted, 1) == 0 && !PostMessageW(r.hwnd, WM_APP_THUMB, 0, 0))
+            if (!closed && InterlockedExchange(&r.live->thPosted, 1) == 0 && !PostMessageW(r.hwnd, WM_APP_THUMB, 0, 0))
                 InterlockedExchange(&r.live->thPosted, 0);
         }
     }
@@ -572,6 +573,20 @@ static void thQueuesTakeBack(int client = -1, std::vector<std::pair<bool, std::w
             if (it != m.end()) it->second.queued = false;
             if (taken) taken->emplace_back(r.icon, r.key);
         }
+}
+
+// La finestra chiude (winStateFree): le sue richieste non partite e i suoi risultati non presi
+// lasciano le code del processo (con i pixel che portano); quelli in lavorazione su un thread non ci
+// entrano più (WinLive::closed)
+static void thumbsWindowClosed() {
+    if (!thStarted()) return;
+    thQueuesTakeBack();
+    WinLive* me = WIN_LIVE.get();
+    EnterCriticalSection(&THS.lock);
+    me->closed = 1;
+    THS.results.erase(std::remove_if(THS.results.begin(), THS.results.end(), [&](const ThumbRes& r) { return r.live.get() == me; }),
+                      THS.results.end());
+    LeaveCriticalSection(&THS.lock);
 }
 
 static void thPush(std::vector<ThumbReq>* add) {

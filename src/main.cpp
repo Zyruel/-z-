@@ -129,8 +129,7 @@ static LRESULT onCopyData(const COPYDATASTRUCT* cd) {
 }
 
 // Lo stato di una finestra, sul thread che la fa vivere (base.h, ZF_WIN): l'elenco intero dei
-// puntatori thread_local dei moduli, qui e solo qui. Per ora la finestra è una per processo e vive
-// quanto lui: niente da liberare (fino al prompt 038, che la fa vivere su un thread). Con le parentesi: i campi senza
+// puntatori thread_local dei moduli, qui e solo qui. Con le parentesi: i campi senza
 // inizializzatore (le misure del layout in App) partono da zero come quando erano statici, anche
 // se arrivano messaggi (WM_NCHITTEST) prima del primo layout
 static void winStateNew() {
@@ -160,75 +159,153 @@ static void winStateNew() {
     t_th = new Thumbs();
     t_icons = new IconSys();
     t_dsw = new DsPending();
+    t_fd = new FileDialogs();
 }
 
-int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
-    SetUnhandledExceptionFilter(crashFilter);
-    winStateNew();
+template <class X> static void winDelete(X*& p) { delete p; p = nullptr; } // non T: è la macro del tooltip
 
-    // Argomenti già preparati dal runtime C: niente CommandLineToArgvW, che caricherebbe
-    // shell32.dll all'avvio (con MSVC si carica solo quando serve, sul thread delle icone)
-    std::wstring start, startSelect;
-    bool newWindow = false, startupProbe = false, principal = false;
-    // Riavvio dopo un aggiornamento (update.cpp, restartLaunch): posizione e stato della finestra
-    RECT place = {};
-    int placeState = -1, placeActive = 0;
-    wchar_t** argv = __wargv;
-    int argc = __argc;
-    for (int i = 1; argv && i < argc; i++) {
-        // --predefinito=si|no: [z]f al posto di Explorer (o ripristino), poi esce
-        if (!wcscmp(argv[i], L"--predefinito=si") || !wcscmp(argv[i], L"--predefinito=no"))
-            return setDefault(argv[i][14] == L's') ? 0 : 1;
-        if (!wcscmp(argv[i], L"--gpu=hw")) g_gpuPref = GPU_HW;
-        else if (!wcscmp(argv[i], L"--gpu=warp")) g_gpuPref = GPU_WARP;
-        else if (!wcscmp(argv[i], L"--prova-avvio")) startupProbe = true; // prove\avvio.bat
-        else if (!wcsncmp(argv[i], L"--riavvio=", 10)) A.restartPid = (DWORD)wcstoul(argv[i] + 10, nullptr, 10);
-        else if (!wcscmp(argv[i], L"--principale")) principal = true; // la finestra principale che si riapre
-        else if (!wcsncmp(argv[i], L"--profilo=", 10)) A.startProfile = argv[i] + 10; // profiles.cpp, profileOpen
-        else if (!wcsncmp(argv[i], L"--finestra=", 11)) { // sinistra,alto,destra,basso,stato,primo piano
-            long v[6];
-            wchar_t* p = argv[i] + 11;
-            int n = 0;
-            for (; n < 6; n++) {
-                v[n] = wcstol(p, &p, 10);
-                if (*p != L',') { n++; break; }
-                p++;
-            }
-            if (n == 6) { place = RECT{ v[0], v[1], v[2], v[3] }; placeState = (int)v[4]; placeActive = (int)v[5]; }
-        }
-        else if (!wcsncmp(argv[i], L"--aggiorna-da=", 14)) U.base = argv[i] + 14; // prova: server locale invece di GitHub
-        if (argv[i][0] == L'-' && argv[i][1] == L'-') newWindow = true; // --new-window, --gpu=..., prove
-        else resolveStartArg(argv[i], start, startSelect);
+// La finestra ha finito, dopo il suo ciclo dei messaggi, e il processo resta per le altre: quello
+// che è suo si libera (DESIGN §10). Prima ciò che tiene qualcosa fuori dalla memoria della
+// finestra: gli osservatori (tengono aperte le cartelle), le richieste nelle code del processo, il
+// device, gli oggetti GDI, OLE; poi lo stato stesso. I messaggi rimasti in coda li ha liberati
+// WM_DESTROY (winDrainPosted)
+static void winStateFree() {
+    double t0 = nowMs();
+    stopWatch();
+    previewWatchPath(std::wstring(), false);
+    iconsWindowClosed();
+    thumbsWindowClosed();
+    bgQueuesClosed();
+    shellMenusClose();
+    if (FD.hook) { UnhookWinEvent(FD.hook); FD.hook = nullptr; }
+    textRelease();
+    gfxRelease(G);
+    G = Gfx();
+    oleDone();
+    winDelete(t_app);
+    winDelete(t_f);
+    winDelete(t_fi);
+    winDelete(t_fm);
+    winDelete(t_fs);
+    winDelete(t_cb);
+    winDelete(t_dd);
+    winDelete(t_gt);
+    winDelete(t_mq);
+    winDelete(t_op);
+    winDelete(t_pv);
+    winDelete(t_pm);
+    winDelete(t_tip);
+    winDelete(t_uh);
+    winDelete(t_sm);
+    winDelete(t_favPending);
+    winDelete(t_favOpenedInReconnect);
+    winDelete(t_netReconnect);
+    winDelete(t_watchPath);
+    winDelete(t_pvWatchPath);
+    winDelete(t_paneAfter);
+    winDelete(t_live);
+    winDelete(t_pf);
+    winDelete(t_th);
+    winDelete(t_icons);
+    winDelete(t_dsw);
+    winDelete(t_fd);
+    hitchLog("finestra chiusa: liberata", 0, nowMs() - t0); // device e stato compresi
+}
+
+// --- le finestre del processo -----------------------------------------------------------------
+// La prima finestra vive sul thread principale, le altre ("Nuova finestra", un profilo in una
+// finestra nuova) ognuna sul suo thread, con il suo ciclo dei messaggi (DESIGN §10). Il processo
+// finisce con l'ultima: il thread principale, chiusa la sua, aspetta le altre e poi salva i file
+// in coda una volta sola (wWinMain).
+static volatile LONG g_winCount = 0;  // finestre vive o in partenza; si conta prima di creare il thread
+static HANDLE g_winsGone = nullptr;   // evento: l'ultima finestra ha finito
+static HINSTANCE g_inst = nullptr;
+static float g_sysScale = 1;          // scala del sistema, per la misura della finestra prima di conoscerne lo schermo
+static HANDLE g_hwTh = nullptr;       // solo GPU: il thread del driver, partito prima della prima finestra
+
+// Le finestre vive, per i messaggi a tutte (impostazioni, profili scritti), anche dai thread di
+// lavoro. Una finestra entra appena creata (winRun) ed esce all'inizio di WM_DESTROY (winsRemove):
+// un messaggio mandato con il lock preso trova la finestra viva, e quello rimasto in coda lo
+// libera winDrainPosted. Il lock si tiene solo per PostMessage, che non aspetta
+static std::vector<WinEntry> g_wins;  // con g_winsLock
+static CRITICAL_SECTION g_winsLock;
+
+static void winsEach(const std::function<void(HWND, const std::shared_ptr<WinLive>&)>& f) {
+    EnterCriticalSection(&g_winsLock);
+    for (const WinEntry& w : g_wins) f(w.hwnd, w.live);
+    LeaveCriticalSection(&g_winsLock);
+}
+
+// Le impostazioni di [z]f cambiate da quando il processo è partito, l'ultimo valore di ognuna
+// (settingsMerge): una finestra che si apre le riceve sopra impostazioni.txt, che può non averle
+// ancora (winRun). Con g_winsLock: chi entra in g_wins dopo un cambio le trova qui, chi c'era già
+// riceve il messaggio
+static std::string g_setShared;
+// Numero d'ordine dei cambi, con g_winsLock: la stessa impostazione cambiata insieme in due finestre
+// vale per tutte com'è l'ultima in quest'ordine, che è anche quello di g_setShared (A.setSeq)
+static uint64_t g_setSeq = 0;
+
+// Le righe cambiate in questa finestra (settingsShare) a tutte le altre (wParam: il numero d'ordine).
+// Torna il numero d'ordine del cambio
+static uint64_t winsShare(const std::string& changed) {
+    HWND me = A.hwnd;
+    EnterCriticalSection(&g_winsLock);
+    uint64_t seq = ++g_setSeq;
+    settingsMerge(g_setShared, changed);
+    for (const WinEntry& w : g_wins) {
+        if (w.hwnd == me) continue;
+        std::string* m = new std::string(changed);
+        if (!PostMessageW(w.hwnd, WM_APP_SETTINGS, (WPARAM)seq, (LPARAM)m)) delete m;
     }
-    Forward fwd = newWindow ? FWD_NONE : forwardToRunning(start, startSelect);
-    if (fwd == FWD_DONE) return 0;
-    if (fwd == FWD_NEW) newWindow = true; // finestre_separate: come "Nuova finestra"
-    // La finestra principale riceve le cartelle aperte da fuori. Quella che si riapre dopo un
-    // aggiornamento tiene anche il mutex, così chi avvia [z]f dopo la trova (forwardToRunning)
-    A.mainInstance = !newWindow || principal;
-    if (principal) g_instanceMutex = CreateMutexW(nullptr, FALSE, L"Local\\" ZF_ID L"-istanza");
-    g_msgRestart = RegisterWindowMessageW(ZF_ID L".riavvio");
-    g_msgSeparate = RegisterWindowMessageW(ZF_ID L".finestre-separate");
+    LeaveCriticalSection(&g_winsLock);
+    return seq;
+}
 
-    hitchLog("--- avvio", GetCurrentProcessId(), 0);
-    LARGE_INTEGER f;
-    QueryPerformanceFrequency(&f);
-    g_qpcFreq = (double)f.QuadPart;
-    A.stMain = processAgeMs();
-    initPunctRank();
-    enableDpiAwareness();
-    pGetDpiForWindow = (PFN_GetDpiForWindow)GetProcAddress(GetModuleHandleW(L"user32.dll"), "GetDpiForWindow");
+static void winsRemove(HWND hwnd) {
+    EnterCriticalSection(&g_winsLock);
+    g_wins.erase(std::remove_if(g_wins.begin(), g_wins.end(), [&](const WinEntry& w) { return w.hwnd == hwnd; }), g_wins.end());
+    LeaveCriticalSection(&g_winsLock);
+}
 
-    // Solo GPU: il driver si carica subito, in parallelo con la creazione della finestra.
-    // In modalità ibrida invece si parte DOPO WARP: caricare le DLL del driver tiene occupato
-    // il loader lock di Windows e bloccherebbe il caricamento di WARP (misurato: 25 → 98 ms).
-    HANDLE hwTh = nullptr;
-    if (g_gpuPref != GPU_WARP && g_gpuPref != GPU_HYBRID) hwTh = CreateThread(nullptr, 0, hwThread, nullptr, 0, nullptr);
+// Una finestra da aprire: dalla riga di comando la prima, da "Nuova finestra" le altre
+struct WinStart {
+    std::wstring start, select, profile; // cartella (vuota: schede da riaprire o cartella utente), voce, profilo
+    DWORD restartPid = 0;                // dopo un aggiornamento (--riavvio)
+    bool first = false;                  // la prima del processo: avvio grafico ibrido, misure d'avvio
+    bool mainInstance = false;           // riceve le cartelle aperte da fuori
+    bool probe = false;                  // --prova-avvio
+    RECT place = {};                     // dopo un aggiornamento: posizione, stato, primo piano
+    int placeState = -1, placeActive = 0;
+    int show = SW_SHOWNORMAL;            // come mostrarla (la prima: come chiede chi avvia [z]f)
+    bool restartOnExit = false;          // esito: uscendo, [z]f si riapre con l'exe nuovo
+    HWND opener = nullptr;               // la finestra che l'ha chiesta: l'avviso se non parte
+};
+
+// Una finestra in più che non parte: l'avviso nella finestra che l'ha chiesta (startFailed). e 0:
+// nessun codice di Windows
+static void winStartFailed(const WinStart& s, DWORD e, const wchar_t* fail) {
+    hitchLog("finestra nuova: non parte", e, 0);
+    if (!s.opener) return;
+    ProcStart* w = new ProcStart{ s.opener, std::wstring(), std::wstring(), fail };
+    if (!PostMessageW(s.opener, WM_APP_STARTFAIL, e, (LPARAM)w)) delete w;
+}
+
+// Una finestra dall'inizio alla fine del suo ciclo dei messaggi, sul thread che la chiama. 0 se è
+// vissuta, 1 se non è partita
+static int winRun(WinStart& s) {
+    winStateNew();
+    A.restartPid = s.restartPid;
+    A.startProfile = s.profile;
+    A.mainInstance = s.mainInstance;
+    A.stMain = winAgeMs();
+    if (s.first) A.themeStartMs = g_themeStartMs; // F12: il tema prima della finestra (themeStart)
+    A.inst = g_inst;
 
     // Senza cartella si va nella cartella utente; la finestra principale (o una che si riapre dopo un
     // aggiornamento, o una aperta con un profilo) prima guarda se ci sono schede da riaprire: lo dice
     // il thread veloce dell'avvio appena ha letto le impostazioni (WM_APP_START), meno di un
     // millisecondo dopo
+    std::wstring start = s.start;
     bool deferStart = start.empty() && (A.mainInstance || A.restartPid || !A.startProfile.empty());
     if (start.empty()) {
         wchar_t buf[MAX_PATH];
@@ -236,56 +313,46 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
         start = (n && n < MAX_PATH) ? buf : L"C:\\";
     }
 
-    // Il tema prima della finestra, così il fondo che compare subito è già quello giusto. Si parte da
-    // "Come Windows" (predefinito): un tema scelto a mano arriva con impostazioni.txt (onSideLoaded),
-    // prima del primo frame di D3D
-    themeApply();
-    WNDCLASSEXW wc = {};
-    wc.cbSize = sizeof(wc);
-    wc.style = CS_DBLCLKS;
-    wc.lpfnWndProc = wndProc;
-    wc.hInstance = inst;
-    wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
-    wc.hIcon = LoadIconW(nullptr, IDI_APPLICATION); // la nostra arriva dopo il primo frame (appIconSet)
-    wc.hbrBackground = themeBrush(); // finché D3D non è pronto
-    wc.lpszClassName = ZF_ID;
-    RegisterClassExW(&wc);
-    WNDCLASSEXW wv = {};
-    wv.cbSize = sizeof(wv);
-    wv.lpfnWndProc = viewProc;
-    wv.hInstance = inst;
-    wv.hbrBackground = wc.hbrBackground;
-    wv.lpszClassName = L"z-f-view";
-    RegisterClassExW(&wv);
-    A.inst = inst;
-
-    HDC sdc = GetDC(nullptr);
-    float sysScale = GetDeviceCaps(sdc, LOGPIXELSX) / 96.0f;
-    ReleaseDC(nullptr, sdc);
-
     A.hwnd = CreateWindowExW(0, ZF_ID, L"[z]f", WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN, CW_USEDEFAULT, CW_USEDEFAULT,
-                             (int)(ui::WINDOW_W * sysScale), (int)(ui::WINDOW_H * sysScale), nullptr, nullptr, inst, nullptr);
-    if (!A.hwnd) return 1;
+                             (int)(ui::WINDOW_W * g_sysScale), (int)(ui::WINDOW_H * g_sysScale), nullptr, nullptr, g_inst, nullptr);
+    if (!A.hwnd) {
+        DWORD e = GetLastError();
+        if (!s.first) winStartFailed(s, e ? e : ERROR_GEN_FAILURE, L"Impossibile aprire una nuova finestra");
+        return 1;
+    }
+    // Un'impostazione cambiata in un'altra finestra può non essere ancora in impostazioni.txt: quelle
+    // cambiate finora valgono sopra il file, come se arrivassero da un'altra finestra. Con lo stesso
+    // lock dell'ingresso in g_wins: un cambio arriva o da qui o con il suo messaggio
+    EnterCriticalSection(&g_winsLock);
+    g_wins.push_back(WinEntry{ A.hwnd, WIN_LIVE });
+    if (!g_setShared.empty()) {
+        std::string* m = new std::string(g_setShared);
+        if (!PostMessageW(A.hwnd, WM_APP_SETTINGS, (WPARAM)g_setSeq, (LPARAM)m)) delete m;
+    }
+    LeaveCriticalSection(&g_winsLock);
     SetWindowPos(A.hwnd, nullptr, 0, 0, 0, 0, SWP_FRAMECHANGED | SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE); // cornice di [z]f
     if (A.mainInstance) SetPropW(A.hwnd, kInstanceProp, (HANDLE)1); // riceve le cartelle aperte da fuori
-    if (placeState >= 0) { // si riapre dov'era (la posizione "normale"; ingrandita o ridotta si mostra dopo)
+    if (s.placeState >= 0) { // si riapre dov'era (la posizione "normale"; ingrandita o ridotta si mostra dopo)
         WINDOWPLACEMENT wp = {};
         wp.length = sizeof(wp);
         wp.showCmd = SW_HIDE;
-        wp.rcNormalPosition = place;
+        wp.rcNormalPosition = s.place;
         SetWindowPlacement(A.hwnd, &wp);
     }
+    // Prima il segno, poi la cornice: se un'altra finestra cambia tema in mezzo, questa ha il segno
+    // vecchio e il suo themeApply rifà la cornice; al contrario la cornice resterebbe quella vecchia
+    A.themeLight = g_themeLight != 0;
     themeWindow(A.hwnd);
     A.viewWnd = createView(A.hwnd);
-    InterlockedExchangePointer(&g_mainHwnd, A.hwnd);
-    if (InterlockedCompareExchange(&g_hwDone, 0, 0)) PostMessageW(A.hwnd, WM_APP_GPU, 0, 0);
-    A.scale = pGetDpiForWindow ? pGetDpiForWindow(A.hwnd) / 96.0f : sysScale;
+    if (s.first) { // l'avvio grafico ibrido o solo GPU è della prima finestra
+        InterlockedExchangePointer(&g_mainHwnd, A.hwnd);
+        if (InterlockedCompareExchange(&g_hwDone, 0, 0)) PostMessageW(A.hwnd, WM_APP_GPU, 0, 0);
+    }
+    A.scale = pGetDpiForWindow ? pGetDpiForWindow(A.hwnd) / 96.0f : g_sysScale;
 
     // Prima lettura (cartella e barra laterale) in parallelo con l'inizializzazione della GPU
-    InitializeCriticalSection(&g_saveLock);
-    InitializeCriticalSection(&g_writeLock);
     if (deferStart) { A.startDeferred = true; A.startDefault = start; }
-    else navigate(start, 0, startSelect);
+    else navigate(start, 0, s.select);
     sideStartFast();
 
     // La finestra compare subito (sfondo del tema); il contenuto arriva quando D3D è pronto.
@@ -294,40 +361,45 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
     // costa a Windows 15 ms, a volte fino a 80, per avviare il Text Input Framework del thread
     // (prove\ime-avvio.cpp), e qui ritarderebbe il contenuto. Ridotta a icona o ingrandita (come
     // chiede chi avvia [z]f) si mostra come prima.
-    STARTUPINFOW si = {};
-    si.cb = sizeof(si);
-    GetStartupInfoW(&si);
-    int show = (si.dwFlags & STARTF_USESHOWWINDOW) ? si.wShowWindow : SW_SHOWNORMAL;
-    if (placeState >= 0) // dopo un aggiornamento: com'era, e in primo piano solo quella che lo era
-        show = placeState == 1 ? (placeActive ? SW_SHOWMAXIMIZED : SW_MAXIMIZE) : placeState == 2 ? SW_SHOWMINNOACTIVE
-             : placeActive ? SW_SHOWNORMAL : SW_SHOWNOACTIVATE;
+    int show = s.show;
+    if (s.placeState >= 0) // dopo un aggiornamento: com'era, e in primo piano solo quella che lo era
+        show = s.placeState == 1 ? (s.placeActive ? SW_SHOWMAXIMIZED : SW_MAXIMIZE) : s.placeState == 2 ? SW_SHOWMINNOACTIVE
+             : s.placeActive ? SW_SHOWNORMAL : SW_SHOWNOACTIVATE;
     bool activateLater = show == SW_SHOWNORMAL || show == SW_SHOW || show == SW_SHOWDEFAULT;
-    ShowWindow(A.hwnd, activateLater ? SW_SHOWNOACTIVATE : placeState >= 0 ? show : SW_SHOWDEFAULT);
+    ShowWindow(A.hwnd, activateLater ? SW_SHOWNOACTIVATE : s.placeState >= 0 ? show : SW_SHOWDEFAULT);
     UpdateWindow(A.hwnd);
-    A.stWindow = processAgeMs();
+    A.stWindow = winAgeMs();
 
     bool ok = false;
-    if (g_gpuPref == GPU_HYBRID || g_gpuPref == GPU_WARP) {
+    if (!s.first) {
+        // Una finestra in più: niente ibrido, il device che la prima ha scelto. La GPU, se il suo
+        // driver è partito (o sta partendo), altrimenti WARP come la prima
+        A.switched = true;
+        bool gpu = g_gpuPref != GPU_WARP && (!InterlockedCompareExchange(&g_hwDone, 0, 0) || g_hwOk);
+        ok = gpu && gfxCreateDevice(G, false) && gfxCreateSwapchain(G, A.viewWnd, A.hwnd);
+        if (!ok) { gfxRelease(G); G = Gfx(); ok = gfxCreateDevice(G, true) && gfxCreateSwapchain(G, A.viewWnd, A.hwnd); }
+    } else if (g_gpuPref == GPU_HYBRID || g_gpuPref == GPU_WARP) {
         // WARP: nessun driver da caricare, primo frame in poche decine di ms
         ok = gfxCreateDevice(G, true) && gfxCreateSwapchain(G, A.viewWnd, A.hwnd);
-        if (ok && g_gpuPref == GPU_HYBRID) hwTh = CreateThread(nullptr, 0, hwThread, nullptr, 0, nullptr);
+        if (ok && g_gpuPref == GPU_HYBRID) g_hwTh = CreateThread(nullptr, 0, hwThread, nullptr, 0, nullptr);
     } else {
         // Solo GPU: si aspetta il thread del driver
-        WaitForSingleObject(hwTh, INFINITE);
+        WaitForSingleObject(g_hwTh, INFINITE);
         A.switched = true;
         if (g_hwOk) { G = g_hw; g_hw = Gfx(); ok = gfxCreateSwapchain(G, A.viewWnd, A.hwnd); }
         if (!ok) { gfxRelease(G); G = Gfx(); ok = gfxCreateDevice(G, true) && gfxCreateSwapchain(G, A.viewWnd, A.hwnd); }
     }
-    if (hwTh) CloseHandle(hwTh);
+    if (s.first && g_hwTh) { CloseHandle(g_hwTh); g_hwTh = nullptr; }
     if (!ok) {
-        MessageBoxW(A.hwnd, L"Impossibile inizializzare Direct3D 11.", L"[z]f", MB_ICONERROR);
+        if (s.first) MessageBoxW(A.hwnd, L"Impossibile inizializzare Direct3D 11.", L"[z]f", MB_ICONERROR);
+        else { winStartFailed(s, 0, L"Impossibile aprire una nuova finestra: Direct3D 11 non parte"); DestroyWindow(A.hwnd); }
         return 1;
     }
-    A.stGfx = processAgeMs();
+    A.stGfx = winAgeMs();
     fontCreate(A.scale);
-    iconInit(); // prima di iconSetSize: inizializza il lock
+    if (s.first) iconInit(); // una volta per processo, prima di iconSetSize: inizializza il lock
     iconSetSize((int)lroundf(ui::LIST_ICON * A.scale));
-    A.stFont = processAgeMs();
+    A.stFont = winAgeMs();
     RECT rc;
     GetClientRect(A.hwnd, &rc);
     gfxResize(rc.right, rc.bottom);
@@ -343,7 +415,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
             else Sleep(0);
         }
     }
-    A.stWait = processAgeMs();
+    A.stWait = winAgeMs();
     A.dirty = true;
 
     MSG msg;
@@ -389,12 +461,13 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
                 SetForegroundWindow(A.hwnd);
                 A.stActivate = nowMs() - ta;
             }
-            if (startupProbe) { // --prova-avvio: i tempi nel registro, poi si chiude
+            if (s.probe) { // --prova-avvio: i tempi nel registro, poi si chiude
                 hitchLog("prova avvio: contenuto", activateLater, A.startupMs);
                 hitchLog("prova avvio: primo fuoco", GetForegroundWindow() == A.hwnd, A.stActivate);
                 probeIconsFrom = nowMs(); // si chiude quando arriva la prima icona vera (qui sotto)
                 SetTimer(A.hwnd, 16, kProbeIconWait, nullptr); // sveglia il ciclo se le icone non arrivano
             }
+            if (!s.first) hitchLog("finestra nuova: contenuto", 0, A.startupMs); // dalla partenza del suo thread
             A.sideStarted = true;
             appIconSet();
             sideLoad();
@@ -402,7 +475,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
             dirSizeQueueCurrent(); // dimensioni delle cartelle: il disco serve prima alla lista
             linksQueueCurrent();   // destinazioni dei collegamenti, per lo stesso motivo
             fdStart();             // dialoghi Apri e Salva
-            updStartup();          // aggiornamento: pulizia della versione precedente, primo controllo più tardi
+            if (s.first) updStartup(); // aggiornamento, del processo: pulizia della versione precedente, primo controllo più tardi
         }
         // --prova-avvio: quando compare la prima icona vera al posto dei segnaposto (dall'avvio del processo)
         if (probeIconsFrom > 0 && (I.firstAt > 0 || nowMs() - probeIconsFrom >= kProbeIconWait)) {
@@ -429,8 +502,154 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
             }
         }
     }
+    s.restartOnExit = A.restartOnExit;
+    return 0;
+}
+
+// Una finestra ha finito (o non è partita): l'ultima sveglia il thread principale
+static void winEnded() {
+    if (!InterlockedDecrement(&g_winCount)) SetEvent(g_winsGone);
+}
+
+static DWORD WINAPI winThread(void* p) {
+    WinStart* s = (WinStart*)p;
+    t_winBorn = processAgeMs();
+    winRun(*s);
+    delete s;
+    winStateFree(); // anche se è l'ultima: il processo finisce sul thread principale, non qui
+    winEnded();
+    return 0;
+}
+
+// "Nuova finestra" (path vuoto: la cartella utente) o un profilo in una finestra nuova: un thread
+// con la sua finestra, nello stesso processo. Si conta prima del thread, così il processo non può
+// finire tra la richiesta e la partenza
+static void winOpenNew(const std::wstring& path, const std::wstring& profile) {
+    WinStart* s = new WinStart;
+    s->start = path;
+    s->profile = profile;
+    s->opener = A.hwnd;
+    InterlockedIncrement(&g_winCount);
+    HANDLE h = CreateThread(nullptr, 0, winThread, s, 0, nullptr);
+    if (h) { CloseHandle(h); return; }
+    DWORD e = GetLastError();
+    delete s;
+    winEnded();
+    startFailed(L"Impossibile aprire una nuova finestra", std::wstring(), e ? e : ERROR_GEN_FAILURE);
+}
+
+int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
+    SetUnhandledExceptionFilter(crashFilter);
+    t_winBorn = 0; // la prima finestra misura dalla creazione del processo
+
+    // Argomenti già preparati dal runtime C: niente CommandLineToArgvW, che caricherebbe
+    // shell32.dll all'avvio (con MSVC si carica solo quando serve, sul thread delle icone)
+    WinStart s;
+    s.first = true;
+    bool newWindow = false, principal = false;
+    wchar_t** argv = __wargv;
+    int argc = __argc;
+    for (int i = 1; argv && i < argc; i++) {
+        // --predefinito=si|no: [z]f al posto di Explorer (o ripristino), poi esce
+        if (!wcscmp(argv[i], L"--predefinito=si") || !wcscmp(argv[i], L"--predefinito=no"))
+            return setDefault(argv[i][14] == L's') ? 0 : 1;
+        if (!wcscmp(argv[i], L"--gpu=hw")) g_gpuPref = GPU_HW;
+        else if (!wcscmp(argv[i], L"--gpu=warp")) g_gpuPref = GPU_WARP;
+        else if (!wcscmp(argv[i], L"--prova-avvio")) s.probe = true; // prove\avvio.bat
+        else if (!wcsncmp(argv[i], L"--riavvio=", 10)) s.restartPid = (DWORD)wcstoul(argv[i] + 10, nullptr, 10);
+        else if (!wcscmp(argv[i], L"--principale")) principal = true; // la finestra principale che si riapre
+        else if (!wcsncmp(argv[i], L"--profilo=", 10)) s.profile = argv[i] + 10; // profiles.cpp, profileOpen
+        else if (!wcsncmp(argv[i], L"--finestra=", 11)) { // sinistra,alto,destra,basso,stato,primo piano
+            long v[6];
+            wchar_t* p = argv[i] + 11;
+            int n = 0;
+            for (; n < 6; n++) {
+                v[n] = wcstol(p, &p, 10);
+                if (*p != L',') { n++; break; }
+                p++;
+            }
+            if (n == 6) { s.place = RECT{ v[0], v[1], v[2], v[3] }; s.placeState = (int)v[4]; s.placeActive = (int)v[5]; }
+        }
+        else if (!wcsncmp(argv[i], L"--aggiorna-da=", 14)) U.base = argv[i] + 14; // prova: server locale invece di GitHub
+        if (argv[i][0] == L'-' && argv[i][1] == L'-') newWindow = true; // --new-window, --gpu=..., prove
+        else resolveStartArg(argv[i], s.start, s.select);
+    }
+    Forward fwd = newWindow ? FWD_NONE : forwardToRunning(s.start, s.select);
+    if (fwd == FWD_DONE) return 0;
+    if (fwd == FWD_NEW) newWindow = true; // finestre_separate: come "Nuova finestra"
+    // La finestra principale riceve le cartelle aperte da fuori. Quella che si riapre dopo un
+    // aggiornamento tiene anche il mutex, così chi avvia [z]f dopo la trova (forwardToRunning)
+    s.mainInstance = !newWindow || principal;
+    if (principal) g_instanceMutex = CreateMutexW(nullptr, FALSE, L"Local\\" ZF_ID L"-istanza");
+    g_msgRestart = RegisterWindowMessageW(ZF_ID L".riavvio");
+    g_msgSeparate = RegisterWindowMessageW(ZF_ID L".finestre-separate");
+
+    hitchLog("--- avvio", GetCurrentProcessId(), 0);
+    LARGE_INTEGER f;
+    QueryPerformanceFrequency(&f);
+    g_qpcFreq = (double)f.QuadPart;
+    initPunctRank();
+    enableDpiAwareness();
+    pGetDpiForWindow = (PFN_GetDpiForWindow)GetProcAddress(GetModuleHandleW(L"user32.dll"), "GetDpiForWindow");
+
+    // Solo GPU: il driver si carica subito, in parallelo con la creazione della finestra.
+    // In modalità ibrida invece si parte DOPO WARP: caricare le DLL del driver tiene occupato
+    // il loader lock di Windows e bloccherebbe il caricamento di WARP (misurato: 25 → 98 ms).
+    if (g_gpuPref != GPU_WARP && g_gpuPref != GPU_HYBRID) g_hwTh = CreateThread(nullptr, 0, hwThread, nullptr, 0, nullptr);
+
+    // Il tema prima della finestra, così il fondo che compare subito è già quello giusto. Si parte da
+    // "Come Windows" (predefinito): un tema scelto a mano arriva con impostazioni.txt (onSideLoaded),
+    // prima del primo frame di D3D
+    themeStart();
+    WNDCLASSEXW wc = {};
+    wc.cbSize = sizeof(wc);
+    wc.style = CS_DBLCLKS;
+    wc.lpfnWndProc = wndProc;
+    wc.hInstance = inst;
+    wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
+    wc.hIcon = LoadIconW(nullptr, IDI_APPLICATION); // la nostra arriva dopo il primo frame (appIconSet)
+    wc.hbrBackground = themeBrush(); // finché D3D non è pronto
+    wc.lpszClassName = ZF_ID;
+    RegisterClassExW(&wc);
+    WNDCLASSEXW wv = {};
+    wv.cbSize = sizeof(wv);
+    wv.lpfnWndProc = viewProc;
+    wv.hInstance = inst;
+    wv.hbrBackground = wc.hbrBackground;
+    wv.lpszClassName = L"z-f-view";
+    RegisterClassExW(&wv);
+    g_inst = inst;
+
+    HDC sdc = GetDC(nullptr);
+    g_sysScale = GetDeviceCaps(sdc, LOGPIXELSX) / 96.0f;
+    ReleaseDC(nullptr, sdc);
+    InitializeCriticalSection(&g_saveLock);
+    InitializeCriticalSection(&g_writeLock);
+    InitializeCriticalSection(&g_winsLock);
+    g_winsGone = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+
+    STARTUPINFOW si = {};
+    si.cb = sizeof(si);
+    GetStartupInfoW(&si);
+    if (si.dwFlags & STARTF_USESHOWWINDOW) s.show = si.wShowWindow;
+
+    InterlockedIncrement(&g_winCount);
+    int ret = winRun(s);
+    // Le altre finestre del processo: questa libera il suo stato (con l'ultima no: il processo
+    // finisce) e si aspetta che finiscano, rispondendo ai messaggi che possono ancora arrivare a
+    // questo thread. Dopo un aggiornamento lo stato resta: restartLaunch lo legge (il riavvio con
+    // più finestre in un processo è del prompt 034)
+    if (InterlockedDecrement(&g_winCount)) {
+        if (!s.restartOnExit) winStateFree();
+        for (;;) {
+            DWORD w = MsgWaitForMultipleObjects(1, &g_winsGone, FALSE, INFINITE, QS_ALLINPUT);
+            if (w != WAIT_OBJECT_0 + 1) break;
+            MSG m;
+            while (PeekMessageW(&m, nullptr, 0, 0, PM_REMOVE)) DispatchMessageW(&m);
+        }
+    }
     saveFlush();
     logFlush();
-    if (A.restartOnExit) restartLaunch(); // dopo saveFlush: le schede sono già in riavvio-<pid>.txt
-    return 0;
+    if (s.restartOnExit) restartLaunch(); // dopo saveFlush: le schede sono già in riavvio-<pid>.txt
+    return ret;
 }

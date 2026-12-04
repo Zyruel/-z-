@@ -25,6 +25,28 @@ la voce passa in "Da correggere" con "deciso da Zyruel il …, motivo: …". Il 
 
 ## Da correggere
 
+- [ ] **Rilettura della tendina dei profili che rimette l'elenco vecchio** (controllo del 038,
+  `profiles.cpp`, `profilesReadThread`; deciso da Zyruel il 4/12 di rinviarla, motivo proposto da
+  Claude: finestra di tempo minima). Una rilettura partita prima di una scrittura di profili.txt
+  può arrivare dopo l'elenco scritto e rimettere quello vecchio. Proposta: la rilettura porta la
+  generazione scritta alla partenza e si scarta se nel frattempo ne è arrivata una più nuova.
+- [ ] **Script per le prove con più finestre in `prove\`** (038, strumenti). Due sessioni di fila
+  hanno scritto nello scratchpad gli stessi aiuti (`zf.py`: avviare z-f-dev, Ctrl+N, posare le
+  finestre, tasti e mouse, cattura e confronto dei pixel, memoria, chiusura per HWND) e una decina
+  di script costruiti sopra, persi a fine sessione. Proposta: `prove\finestre-prova.py` con quegli
+  aiuti e le prove del 038 (impostazioni tra finestre, menu della shell e chiusura, profili.txt
+  bloccato, aperture e chiusure ripetute), richiamato da `/prova`.
+- [ ] **Chiudere l'ultima finestra di prova costa 32–50 ms in `WM_CLOSE`** (visto da Claude nel 038,
+  registro del 3/12 e del 4/12, "messaggio lento 0x0010"; c'era già prima delle correzioni del
+  controllo). Dentro c'è `WM_DESTROY` (schede, appunti, dialoghi, OLE). La finestra sparisce subito
+  dopo e nessuno aspetta, ma la causa non è misurata. Proposta: i tempi delle parti di `WM_DESTROY`
+  nel registro per una prova, poi decidere se spostarne una su un thread.
+- [ ] **Avvio ibrido: `g_hw` resta se la prima finestra chiude prima del passaggio alla GPU**
+  (controllo del 038, `hybrid.cpp`; deciso da Zyruel il 4/12 di rinviarla, motivo proposto da
+  Claude: caso raro). Il device GPU preparato resta fino alla fine del processo (circa 26 MB sulla
+  GPU). Proposta: in `winStateFree` della prima finestra, se il passaggio non è avvenuto, liberarlo
+  o darlo alla prossima finestra che si apre.
+
 - [ ] **`thQueuesTakeBack` filtra le code una voce alla volta** (controllo del 033, `thumbs.cpp`).
   Con le richieste di più finestre nelle stesse code, riprendere quelle di questa finestra ricostruisce
   ogni deque sotto `THS.lock`, dove prima bastava uno scambio (`client < 0`: cambio di zoom, uscita

@@ -361,6 +361,45 @@ static void separateWindowsToggle() {
         if (w != A.hwnd) PostMessageW(w, g_msgSeparate, A.separateWindows ? 1 : 0, 0);
 }
 
+// WM_APP_SETTINGS: le impostazioni di [z]f cambiate in un'altra finestra del processo (settingsShare),
+// con quello che ognuna si porta dietro anche qui, come in optionsExec, fontSizeStep e nel menu delle
+// colonne. Non si salvano: impostazioni.txt l'ha già scritto quella finestra. seq è il numero d'ordine
+// del cambio (winsShare): una riga di una chiave cambiata qui dopo (A.setSeq) è più vecchia e si salta,
+// così la stessa impostazione cambiata insieme in due finestre finisce uguale in tutte e due
+static void settingsFromOther(std::string* s, uint64_t seq) {
+    std::vector<std::wstring> lines;
+    for (size_t i = 0, e; (e = s->find("\r\n", i)) != std::string::npos; i = e + 2) {
+        auto mine = A.setSeq.find(s->substr(i, s->find('=', i) - i));
+        if (mine == A.setSeq.end() || mine->second < seq) lines.push_back(fromUtf8(s->substr(i, e - i)));
+    }
+    if (!A.sideFastDone) // il file letto dopo può essere più vecchio: queste valgono sopra (settingsLoaded)
+        for (const std::wstring& l : lines) {
+            std::string k = toUtf8(l.substr(0, l.find(L'=')));
+            if (std::find(A.setEarly.begin(), A.setEarly.end(), k) == A.setEarly.end()) A.setEarly.push_back(k);
+        }
+    int theme = A.theme, first = firstVisibleItem();
+    uint32_t colOn = A.colOn;
+    bool dirSizes = A.dirSizes, prevFormat = A.prevFormat, widths = false;
+    float colW[COL_COUNT];
+    memcpy(colW, A.colW, sizeof(colW));
+    bool font = settingsApply(lines);
+    delete s;
+    A.setShared.clear();
+    settingsText(&A.setShared); // arrivano solo le righe cambiate: le altre restano quelle di qui
+    for (int c = 0; c < COL_COUNT; c++) widths = widths || colW[c] != A.colW[c];
+    // Un menu o un tooltip aperti qui mostrerebbero il prima (la spunta di una colonna: un clic farebbe
+    // l'opposto di quello che si vede): si chiudono, come quando l'utente fa altro
+    if (font || colOn != A.colOn || A.theme != theme) { menuClose(); tipHide(); }
+    if (font) { fontCreate(A.scale); titleHoldRelease(); }
+    if (A.theme != theme) themeApply();
+    for (int c = 1; c < COL_COUNT; c++) if ((colOn & ~A.colOn) >> c & 1) colHidden(c);
+    if (font || widths || colOn != A.colOn) layout();
+    if (font) { scrollToItem(first); clampScroll(); } // resta in vista la stessa voce
+    if (dirSizes != A.dirSizes) { if (viewUsesDirTotals()) refilterQuiet(); dirSizeQueueCurrent(); }
+    if (prevFormat != A.prevFormat) previewFormatChanged();
+    A.dirty = true;
+}
+
 static void optionsExec(int id) {
     switch (id) {
     case OPT_CLOSE:      optionsClose(true); break; // optionsExec viene solo dal mouse
