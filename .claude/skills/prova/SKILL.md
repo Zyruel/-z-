@@ -39,7 +39,11 @@ può (con il controllo dello schermo); altrimenti gli si chiede uno screenshot. 
   - `build\z-f-dev.exe`: la build di prova, da `build.bat dev`, con le finestre di prova chiuse
     (per PID). Non si aggiorna da sola (`ZF_DEV`).
 - **Alternativa senza Visual Studio:** `build_zig.bat` (`winget install zig.zig`), che scrive
-  `build\z-f-dev.exe` con `ZF_DEV` e non tocca `build\z-f.exe`. Un errore "sub-compilation of
+  `build\z-f-dev.exe` con `ZF_DEV` e non tocca `build\z-f.exe`, con gli stessi avvisi del comando
+  qui sotto. `cmd //c '.\build_zig.bat <scratchpad>\z-f-zig.exe [senza-dev]'` scrive altrove (per
+  non sostituire l'exe MSVC da misurare); `cmd //c '.\build_zig.bat verifica'` compila con e senza
+  `ZF_DEV` senza exe e dice solo gli avvisi (circa 20 s, uscita 1 se ce ne sono): al posto del
+  comando scritto a mano (4 volte nel prompt 032). Un errore "sub-compilation of
   libcxx failed … checking cache failed: file_open Unexpected" è della cache di zig, non del
   codice: si rilancia lo stesso comando (prompt 032, due volte, passato al secondo tentativo).
 - **Compilazione incrociata da Linux** (sessione cloud), equivalente:
@@ -150,6 +154,21 @@ può (con il controllo dello schermo); altrimenti gli si chiede uno screenshot. 
   in primo piano partono solo a PC libero;
 - `finestre.ps1`: le finestre di z-f-dev con PID, posizione e misura (pixel veri, per
   `sposta.ps1`), titolo e riga di comando; al posto di `Get-CimInstance` scritto a mano;
+- `finestre-prova.py <prova>` (`python -I prove/finestre-prova.py …`): più finestre dello stesso
+  processo (Ctrl+N) senza lo strumento dello schermo, con tasti veri, catture e confronto dei
+  pixel. Prove: `impostazioni` (un'opzione di [z]f arriva all'altra finestra, una della finestra
+  no), `tre [ordine]` (Alt+Su cambia solo la sua finestra, chiusura in quell'ordine, processo
+  finito), `giri [n]` (memoria e mediana di "finestra nuova: contenuto"), `menu` (menu della shell
+  aperto in una: l'altra risponde e scorre; la finestra del menu sparisce con la sua finestra),
+  `profili` (`profili.txt` bloccato, scritto allo sblocco col processo vivo); `apri [n]` lascia n
+  finestre aperte per le prove a schermo e stampa PID e HWND (poi `rimetti`, a finestre chiuse).
+  Usa una sua cartella con 200 `.txt` (`%LOCALAPPDATA%\Temp\z-f-prova\finestre`), rimette i dati
+  di `%APPDATA%\z-f-dev` a processo finito, stampa le righe nuove del registro; vuole una build
+  con `ZF_DEV` (`--exe` per un'altra), parte solo a PC fermo da 20 s e senza altri z-f-dev aperti
+  (`--forza` salta questi due: i tasti della prova stessa contano come uso del PC, quindi una prova
+  subito dopo un'altra lo vuole) e si ferma se davanti non c'è una sua finestra. Gli aiuti (avvia, nuova, posa, davanti, tasto, scrivi, rotella, cattura,
+  diversi, png, memoria, chiudi) si usano da uno script dello scratchpad con
+  `runpy.run_path(…)["Prova"]()`, come scritto in cima. Tutte le prove passate il 4/12 a 100%;
 - `istanza.bat`: istanza unica e `/select`;
 - `memoria.ps1 -Ids <pid>[,<pid>…]`: working set, memoria privata, memoria GPU, thread e handle
   di ogni PID (da Bash: `powershell -NoProfile -File prove/memoria.ps1 -Ids <pid>,<pid>`);
@@ -337,7 +356,9 @@ può (con il controllo dello schermo); altrimenti gli si chiede uno screenshot. 
     e il file si apre (4/12 sera: un .txt aperto in Notepad++, che è andato davanti col tasto del
     mouse ancora premuto, e lo ha dovuto rilasciare Zyruel). Si seleziona col clic, poi
     `mouse_move` di qualche pixel e `wait` di 1 s prima del tasto premuto.
-- **Due finestre dello stesso processo** (Ctrl+N): `finestre.ps1` e `sposta.ps1` vedono solo la
+- **Due finestre dello stesso processo** (Ctrl+N): le prove senza schermo sono in
+  `finestre-prova.py` (sezione 3). `taskkill //PID` senza `/F` ne chiude una per volta: con due
+  finestre si ripete (4/12). `finestre.ps1` e `sposta.ps1` vedono solo la
   prima per PID. Per affiancarle: Win+→ sulla seconda, poi un clic sulla miniatura della prima
   nell'aiuto di Windows per affiancare (4/12 sera). Nell'aiuto possono comparire finestre di
   Zyruel: si clicca solo z-f-dev.

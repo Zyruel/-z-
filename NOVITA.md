@@ -43,6 +43,10 @@ meglio o in modo diverso) e **Correzioni** (errori sistemati). Una parte senza v
 - **Indietro e Avanti ritrovano la voce:** tornando in una cartella con Alt+← o Alt+→ il cursore
   è sulla voce su cui era lasciandola, non sulla prima, da qualunque salto si torni.
 
+- **Per chi compila con zig:** `build_zig.bat` mostra gli avvisi (`-Wall -Wextra`), scrive anche
+  in un file a scelta, con o senza `ZF_DEV`, e con `verifica` controlla le due varianti senza
+  scrivere l'exe.
+
 ### Correzioni
 
 - **Miniature vuote nell'anteprima di una cartella:** con la lista in Icone piccole a finestra

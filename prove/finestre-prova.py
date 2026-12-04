@@ -1,0 +1,600 @@
+# [z]f — prove con più finestre dello stesso processo (Ctrl+N), senza lo strumento dello schermo.
+# Uso:  python -I prove\finestre-prova.py <prova> [argomenti] [--exe <file.exe>] [--forza]
+#   apri [n]            avvia z-f-dev con n finestre (predefinito 2) affiancate sulla cartella di
+#                       prova e le lascia aperte: stampa PID e HWND, per le prove a schermo
+#   rimetti             i dati di z-f-dev salvati da "apri", a finestre chiuse
+#   impostazioni        un'opzione di [z]f cambiata in una finestra arriva all'altra (Ctrl+più,
+#                       Ctrl+0); una della finestra no (Ctrl+B barra laterale, Alt+P anteprima)
+#   tre [ordine]        tre finestre: Alt+Su in una cambia solo quella; poi le chiude nell'ordine
+#                       dato (predefinito 012; 0 è la prima, sul thread principale) e il processo
+#                       deve finire
+#   giri [n]            n aperture e chiusure (predefinito 20): memoria con una e due finestre e
+#                       dopo i giri, mediana di "finestra nuova: contenuto" nel registro
+#   menu                il menu della shell (Shift+F10) aperto nella seconda: la prima risponde e
+#                       scorre; una terza finestra chiusa toglie la sua finestra del menu
+#   profili             profili.txt bloccato da un altro programma: un profilo creato in ognuna
+#                       delle due finestre, la seconda chiusa, il file sbloccato: i profili si
+#                       scrivono col processo vivo
+# Alla fine di ogni prova: le righe nuove del registro (build\z-f-log.txt, accanto all'exe).
+#
+# Perché: nelle prove del prompt 038 due sessioni di fila hanno riscritto nello scratchpad gli
+# stessi aiuti (avviare z-f-dev, Ctrl+N, posare le finestre, tasti e mouse, cattura e confronto dei
+# pixel, memoria, chiusura per HWND) e una decina di script sopra, persi a fine sessione.
+#
+# Da un altro script (scratchpad), gli aiuti senza la riga di comando:
+#   import runpy; zf = runpy.run_path(r"<progetto>\prove\finestre-prova.py")
+#   p = zf["Prova"](); w1 = p.avvia(); w2 = p.nuova(w1); ...; p.chiudi_tutte()
+#
+# Sicurezza (skill /prova, sezioni 2 e 4):
+# - i tasti sono veri (SendInput) e vanno alla finestra davanti: la prova parte solo se il PC è
+#   fermo da 20 s e prima di ogni tasto (anche l'Alt che porta davanti una finestra) controlla che
+#   davanti ci sia una finestra sua, se no si ferma e chiude le sue finestre. Niente mouse vero:
+#   la rotellina va con PostMessage (come rotella.py, qui per HWND);
+# - si chiudono solo le finestre del processo avviato qui (WM_CLOSE per HWND), mai per nome;
+# - solo una build con ZF_DEV (dati in %APPDATA%\z-f-dev, mai quelli di Zyruel);
+# - parte solo se non ci sono altri z-f-dev aperti (dati e messaggi tra finestre sono di tutto
+#   z-f-dev) e rimette i file di %APPDATA%\z-f-dev com'erano prima, a processo finito; diversamente
+#   da dati-dev.sh toglie anche i .txt nuovi (profili.txt creato dalla prova);
+# - --forza salta la pausa di 20 s e il controllo degli altri z-f-dev aperti (Zyruel lo sa e non
+#   tocca niente; i tasti di una prova contano come uso del PC per la prova dopo).
+# Con "apri" i dati si salvano all'avvio e si rimettono, a finestre chiuse, con "rimetti".
+import ctypes, os, re, shutil, subprocess, sys, time
+from ctypes import wintypes as W
+
+sys.stdout.reconfigure(encoding="utf-8")
+sys.stderr.reconfigure(encoding="utf-8")  # i messaggi di sys.exit
+u =ctypes.windll.user32
+g = ctypes.windll.gdi32
+k = ctypes.windll.kernel32
+u.SetProcessDpiAwarenessContext(ctypes.c_void_p(-4))  # pixel veri, come la finestra di [z]f
+k.CreateFileW.restype = ctypes.c_void_p
+u.SendMessageTimeoutW.argtypes = [W.HWND, W.UINT, W.WPARAM, W.LPARAM, W.UINT, W.UINT, ctypes.POINTER(ctypes.c_size_t)]
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+TEMP = os.path.join(os.environ["LOCALAPPDATA"], "Temp", "z-f-prova")
+CARTELLA = os.path.join(TEMP, "finestre")       # file finti, rifatta a ogni avvio
+COPIA_DATI = os.path.join(TEMP, "dati-finestre-prova")
+DATI = os.path.join(os.environ["APPDATA"], "z-f-dev")
+CLASSE = "z-f-dev"
+CTRL, SHIFT, ALT = 0x11, 0x10, 0x12
+VK_RETURN, VK_ESCAPE, VK_END, VK_HOME, VK_LEFT, VK_UP, VK_F10 = 0x0D, 0x1B, 0x23, 0x24, 0x25, 0x26, 0x79
+WM_CLOSE, WM_MOUSEWHEEL = 0x0010, 0x020A
+LIBERO_S = 20
+
+
+class KI(ctypes.Structure):
+    _fields_ = [("wVk", W.WORD), ("wScan", W.WORD), ("dwFlags", W.DWORD), ("time", W.DWORD), ("dwExtraInfo", ctypes.c_size_t)]
+
+
+class INP(ctypes.Structure):
+    class _U(ctypes.Union):
+        _fields_ = [("ki", KI), ("pad", ctypes.c_byte * 32)]
+    _anonymous_ = ("u",)
+    _fields_ = [("type", W.DWORD), ("u", _U)]
+
+
+class LII(ctypes.Structure):
+    _fields_ = [("cbSize", W.UINT), ("dwTime", W.DWORD)]
+
+
+class Ferma(Exception):
+    pass
+
+
+def libero_s():
+    l = LII(); l.cbSize = ctypes.sizeof(LII)
+    u.GetLastInputInfo(ctypes.byref(l))
+    return ((k.GetTickCount() - l.dwTime) & 0xFFFFFFFF) / 1000
+
+
+def processi(nome):
+    r = subprocess.run(["tasklist", "/FI", "IMAGENAME eq " + nome, "/FO", "CSV", "/NH"], capture_output=True, text=True)
+    return [int(m) for m in re.findall(r'^"[^"]*","(\d+)"', r.stdout, re.M)]
+
+
+def area_lavoro():
+    r = W.RECT()
+    u.SystemParametersInfoW(0x0030, 0, ctypes.byref(r), 0)  # SPI_GETWORKAREA, monitor principale
+    return r.left, r.top, r.right, r.bottom
+
+
+def prepara_cartella():
+    """La cartella di prova: solo file di testo, così l'osservatore resta fermo (la cartella di
+    cartella.sh dà da sola 2 notifiche e 1 ricarica), e abbastanza da far scorrere la lista"""
+    if os.path.isdir(CARTELLA):
+        shutil.rmtree(CARTELLA)
+    os.makedirs(os.path.join(CARTELLA, "sotto"))
+    for i in range(1, 201):
+        with open(os.path.join(CARTELLA, "file-%03d.txt" % i), "w", encoding="utf-8") as f:
+            f.write("riga %d\n" % i)
+    return CARTELLA
+
+
+class Prova:
+    def __init__(self, exe=None):
+        self.exe = exe or os.path.join(ROOT, "build", "z-f-dev.exe")
+        self.registro = os.path.join(os.path.dirname(self.exe), "z-f-log.txt")
+        self.proc = None
+        self.pid = 0
+        self.inizio_registro = os.path.getsize(self.registro) if os.path.exists(self.registro) else 0
+
+    # --- finestre ---
+    def finestre(self):
+        out = []
+
+        @ctypes.WINFUNCTYPE(W.BOOL, W.HWND, W.LPARAM)
+        def cerca(h, _):
+            q = W.DWORD()
+            u.GetWindowThreadProcessId(h, ctypes.byref(q))
+            c = ctypes.create_unicode_buffer(32)
+            u.GetClassNameW(h, c, 32)
+            if q.value == self.pid and c.value == CLASSE and u.IsWindowVisible(h):
+                out.append(h)
+            return True
+        u.EnumWindows(cerca, 0)
+        return out
+
+    def finestre_di_classe(self, classe):
+        """Anche quelle nascoste (la finestra di un thread del menu della shell)"""
+        n = [0]
+
+        @ctypes.WINFUNCTYPE(W.BOOL, W.HWND, W.LPARAM)
+        def cerca(h, _):
+            q = W.DWORD()
+            u.GetWindowThreadProcessId(h, ctypes.byref(q))
+            c = ctypes.create_unicode_buffer(32)
+            u.GetClassNameW(h, c, 32)
+            if q.value == self.pid and c.value == classe:
+                n[0] += 1
+            return True
+        u.EnumWindows(cerca, 0)
+        return n[0]
+
+    def avvia(self, cartella=None):
+        """Il processo con la prima finestra (--new-window: separato dalle finestre di Zyruel)"""
+        args = [self.exe, "--new-window"] + ([cartella] if cartella else [])
+        self.proc = subprocess.Popen(args, cwd=ROOT)
+        self.pid = self.proc.pid
+        for _ in range(100):
+            time.sleep(0.05)
+            if self.finestre():
+                break
+        else:
+            raise Ferma("la prima finestra non compare")
+        time.sleep(1.5)  # contenuto, icone, barra laterale
+        return self.finestre()[0]
+
+    def nuova(self, da):
+        """Ctrl+N nella finestra da; la finestra nuova"""
+        vecchie = set(self.finestre())
+        self.davanti(da)
+        self.tasto(ord("N"), CTRL)
+        for _ in range(80):
+            time.sleep(0.05)
+            n = [h for h in self.finestre() if h not in vecchie]
+            if n:
+                time.sleep(1.2)
+                return n[0]
+        raise Ferma("Ctrl+N: nessuna finestra nuova")
+
+    def posa(self, h, i, n):
+        """La finestra i di n, affiancate nell'area di lavoro del monitor principale"""
+        l, t, r, b = area_lavoro()
+        w = (r - l) // n
+        u.ShowWindow(h, 1)
+        u.SetWindowPos(h, 0, l + w * i, t, w - 8, min(b - t, 1000), 0x14)  # SWP_NOZORDER | SWP_NOACTIVATE
+        time.sleep(0.3)
+
+    def davanti(self, h):
+        # Alt premuto e rilasciato: Windows lascia passare SetForegroundWindow da un altro processo.
+        # Prima il controllo: con un'app di Zyruel davanti, l'Alt le aprirebbe la barra dei menu
+        self._nostra_davanti()
+        self._key(ALT, False); self._key(ALT, True)
+        u.SetForegroundWindow(h)
+        time.sleep(0.3)
+        if u.GetForegroundWindow() != h:
+            raise Ferma("la finestra non è venuta davanti")
+
+    def chiudi(self, h):
+        u.PostMessageW(h, WM_CLOSE, 0, 0)
+
+    def attendi_n(self, n, s=4):
+        for _ in range(int(s / 0.05)):
+            if len(self.finestre()) == n:
+                return True
+            time.sleep(0.05)
+        return False
+
+    def fine(self, attesa=5):
+        """True se il processo è finito da solo dopo la chiusura delle finestre"""
+        try:
+            self.proc.wait(attesa)
+            return True
+        except subprocess.TimeoutExpired:
+            return False
+
+    def chiudi_tutte(self):
+        if not self.proc or self.proc.poll() is not None:
+            return
+        for h in self.finestre():
+            self.chiudi(h)
+        if not self.fine(8):
+            print("il processo %d non finisce: lo chiudo per PID" % self.pid)
+            subprocess.run(["taskkill", "/PID", str(self.pid)], capture_output=True)
+            if not self.fine(5):
+                subprocess.run(["taskkill", "/F", "/PID", str(self.pid)], capture_output=True)
+
+    # --- tastiera (vera) e rotellina (messaggio) ---
+    def _key(self, vk, up):
+        i = INP(); i.type = 1; i.ki = KI(vk, 0, 2 if up else 0, 0, 0)
+        u.SendInput(1, ctypes.byref(i), ctypes.sizeof(INP))
+
+    def _nostra_davanti(self):
+        h = u.GetForegroundWindow()
+        q = W.DWORD()
+        u.GetWindowThreadProcessId(h, ctypes.byref(q))
+        if q.value != self.pid:
+            raise Ferma("davanti non c'è una finestra della prova (qualcuno usa il PC?)")
+
+    def tasto(self, vk, *mod):
+        self._nostra_davanti()
+        for m in mod: self._key(m, False)
+        self._key(vk, False); time.sleep(0.03); self._key(vk, True)
+        for m in reversed(mod): self._key(m, True)
+        time.sleep(0.05)
+
+    def scrivi(self, testo):
+        self._nostra_davanti()
+        for ch in testo:
+            for up in (0, 2):
+                i = INP(); i.type = 1; i.ki = KI(0, ord(ch), 4 | up, 0, 0)  # KEYEVENTF_UNICODE
+                u.SendInput(1, ctypes.byref(i), ctypes.sizeof(INP))
+        time.sleep(0.05)
+
+    def rotella(self, h, scatti):
+        """WM_MOUSEWHEEL al centro della finestra, come rotella.py: niente mouse vero"""
+        r = W.RECT(); u.GetWindowRect(h, ctypes.byref(r))
+        x, y = (r.left + r.right) // 2, (r.top + r.bottom) // 2
+        u.PostMessageW(h, WM_MOUSEWHEEL, (ctypes.c_uint16(scatti * 120).value << 16), (y << 16) | (x & 0xFFFF))
+
+    def risponde(self, h):
+        """ms per una risposta a WM_NULL (None se non risponde entro 1 s)"""
+        t0 = time.perf_counter()
+        r = ctypes.c_size_t()
+        ok = u.SendMessageTimeoutW(h, 0, 0, 0, 2, 1000, ctypes.byref(r))  # SMTO_ABORTIFHUNG
+        return (time.perf_counter() - t0) * 1000 if ok else None
+
+    # --- pixel, memoria, registro ---
+    def cattura(self, h):
+        # Solo l'area interna: GetWindowRect comprende i bordi invisibili di DWM, dove si vede ciò
+        # che sta sotto e cambierebbe il confronto
+        r = W.RECT(); u.GetClientRect(h, ctypes.byref(r))
+        o = W.POINT(0, 0); u.ClientToScreen(h, ctypes.byref(o))
+        w, hh = r.right, r.bottom
+        sdc = u.GetDC(0); mdc = g.CreateCompatibleDC(sdc); bmp = g.CreateCompatibleBitmap(sdc, w, hh)
+        g.SelectObject(mdc, bmp); g.BitBlt(mdc, 0, 0, w, hh, sdc, o.x, o.y, 0x00CC0020)
+        buf = ctypes.create_string_buffer(w * hh * 4)
+
+        class BIH(ctypes.Structure):
+            _fields_ = [("biSize", W.DWORD), ("biWidth", W.LONG), ("biHeight", W.LONG), ("biPlanes", W.WORD),
+                        ("biBitCount", W.WORD), ("biCompression", W.DWORD), ("biSizeImage", W.DWORD),
+                        ("a", W.LONG), ("b", W.LONG), ("c", W.DWORD), ("d", W.DWORD)]
+        bi = BIH(); bi.biSize = ctypes.sizeof(BIH); bi.biWidth = w; bi.biHeight = -hh; bi.biPlanes = 1; bi.biBitCount = 32
+        g.GetDIBits(mdc, bmp, 0, hh, buf, ctypes.byref(bi), 0)
+        g.DeleteObject(bmp); g.DeleteDC(mdc); u.ReleaseDC(0, sdc)
+        return buf.raw
+
+    @staticmethod
+    def diversi(a, b):
+        if len(a) != len(b):
+            return -1
+        if a == b:  # il caso più comune, subito: il conto pixel per pixel in Python costa secondi
+            return 0
+        return sum(1 for i in range(0, len(a), 4) if a[i:i + 3] != b[i:i + 3])
+
+    def png(self, h, file):
+        """La finestra in un PNG coi pixel veri (prove\\cattura.ps1)"""
+        r = W.RECT(); u.GetWindowRect(h, ctypes.byref(r))
+        larg = u.GetSystemMetrics(0)
+        subprocess.run(["powershell", "-NoProfile", "-File", os.path.join(ROOT, "prove", "cattura.ps1"),
+                        str(r.left), str(r.top), str(r.right - r.left), str(r.bottom - r.top), file, str(larg)],
+                       capture_output=True)
+        return file
+
+    def memoria(self, nome):
+        r = subprocess.run(["powershell", "-NoProfile", "-File", os.path.join(ROOT, "prove", "memoria.ps1"),
+                            "-Ids", str(self.pid), "-Label", nome], capture_output=True, text=True)
+        print(r.stdout.strip())
+
+    def righe_registro(self):
+        if not os.path.exists(self.registro):
+            return []
+        with open(self.registro, "rb") as f:
+            f.seek(self.inizio_registro)
+            return f.read().decode("utf-8", "replace").splitlines()
+
+
+# --- dati di z-f-dev: salvati prima e rimessi a processo finito ---
+def salva_dati():
+    if os.path.isdir(COPIA_DATI):
+        shutil.rmtree(COPIA_DATI)
+    os.makedirs(COPIA_DATI)
+    if os.path.isdir(DATI):
+        for n in os.listdir(DATI):
+            if n.endswith(".txt"):
+                shutil.copy2(os.path.join(DATI, n), COPIA_DATI)
+
+
+def rimetti_dati():
+    if not os.path.isdir(DATI):
+        return
+    for n in os.listdir(DATI):
+        if n.endswith(".txt") and not os.path.exists(os.path.join(COPIA_DATI, n)):
+            os.remove(os.path.join(DATI, n))  # scritto dalla prova
+    for n in os.listdir(COPIA_DATI):
+        shutil.copy2(os.path.join(COPIA_DATI, n), DATI)
+
+
+def esito(nome, ok, dettaglio=""):
+    print("%-48s %s  %s" % (nome, "OK" if ok else "NO", dettaglio))
+    return ok
+
+
+# --- le prove ---
+def prova_apri(p, args):
+    n = int(args[0]) if args else 2
+    w = [p.avvia(CARTELLA)]
+    p.posa(w[0], 0, n)
+    for i in range(1, n):
+        w.append(p.nuova(w[0]))
+        p.posa(w[i], i, n)
+    print("PID %d, finestre (HWND): %s" % (p.pid, " ".join(str(h) for h in w)))
+    # taskkill senza /F chiude una finestra per volta (4/12: due finestre, due taskkill)
+    print("si chiudono con taskkill //PID %d, una volta per finestra; poi i dati di z-f-dev con:" % p.pid)
+    print("python -I prove/finestre-prova.py rimetti")
+    return True
+
+
+def prova_rimetti(p, args):
+    if not os.path.isdir(COPIA_DATI):
+        raise Ferma("nessuna copia dei dati: la fa \"apri\" all'avvio")
+    rimetti_dati()
+    return esito("dati di z-f-dev rimessi", True)
+
+
+def prova_impostazioni(p, args):
+    w1 = p.avvia(CARTELLA)
+    p.posa(w1, 0, 2)
+    w2 = p.nuova(w1)
+    p.posa(w2, 1, 2)
+    time.sleep(0.8)
+    ok = True
+    casi = [("Ctrl+più (testo, di [z]f)", (0xBB, CTRL), True),
+            ("Ctrl+0 (testo, di [z]f)", (ord("0"), CTRL), True),
+            ("Ctrl+B (barra laterale, della finestra)", (ord("B"), CTRL), False),
+            ("Ctrl+B di nuovo", (ord("B"), CTRL), False),
+            ("Alt+P (anteprima, della finestra)", (ord("P"), ALT), False),
+            ("Alt+P di nuovo", (ord("P"), ALT), False)]
+    for nome, (vk, mod), attesa in casi:
+        p.davanti(w1)
+        time.sleep(0.4)
+        prima = p.cattura(w2)
+        p.tasto(vk, mod)
+        time.sleep(0.8)
+        d = p.diversi(prima, p.cattura(w2))
+        ok &= esito(nome, (d > 0) == attesa, "pixel cambiati nella seconda: %d" % d)
+    p.chiudi(w2); time.sleep(0.8); p.chiudi(w1)
+    return esito("processo finito", p.fine()) and ok
+
+
+def prova_tre(p, args):
+    ordine = [int(c) for c in (args[0] if args else "012")]
+    if sorted(ordine) != [0, 1, 2]:
+        raise Ferma("ordine: le cifre 0, 1 e 2, una volta ciascuna (per esempio 201)")
+    w = [p.avvia(CARTELLA)]
+    p.posa(w[0], 0, 3)
+    for i in (1, 2):
+        w.append(p.nuova(w[0]))
+        p.posa(w[i], i, 3)
+    time.sleep(1)
+    ok = True
+    for i in range(3):
+        p.davanti(w[i])
+        prima = [p.cattura(h) for h in w]
+        p.tasto(VK_UP, ALT)  # la cartella sopra
+        time.sleep(0.8)
+        d = [p.diversi(a, b) for a, b in zip(prima, [p.cattura(h) for h in w])]
+        ok &= esito("Alt+Su nella %d cambia solo quella" % i, d[i] > 0 and all(d[j] == 0 for j in range(3) if j != i),
+                    "pixel cambiati %s" % d)
+        p.tasto(VK_LEFT, ALT)  # indietro
+        time.sleep(0.6)
+    for n, i in enumerate(ordine):
+        p.chiudi(w[i])
+        restano = 2 - n
+        if restano:
+            ok &= esito("chiusa la %d: restano %d finestre" % (i, restano), p.attendi_n(restano) and p.proc.poll() is None)
+    return esito("chiusa l'ultima: processo finito", p.fine()) and ok
+
+
+def prova_giri(p, args):
+    n = int(args[0]) if args else 20
+    w1 = p.avvia(CARTELLA)
+    p.posa(w1, 0, 2)
+    time.sleep(4)
+    p.memoria("una finestra")
+    w2 = p.nuova(w1)
+    p.posa(w2, 1, 2)
+    time.sleep(4)
+    p.memoria("due finestre")
+    p.chiudi(w2)
+    if not p.attendi_n(1):
+        raise Ferma("la seconda non si chiude")
+    time.sleep(2)
+    p.memoria("chiusa la seconda")
+    for i in range(n):
+        w = p.nuova(w1)
+        time.sleep(0.8)
+        p.chiudi(w)
+        if not p.attendi_n(1):
+            raise Ferma("giro %d: la finestra non si chiude" % i)
+        time.sleep(0.3)
+    time.sleep(3)
+    p.memoria("dopo %d giri" % n)
+    p.chiudi(w1)
+    ok = esito("processo finito", p.fine())
+    v = sorted(float(m.replace(",", ".")) for m in
+               re.findall(r"finestra nuova: contenuto\s+0x[0-9A-Fa-f]+\s+([\d.,]+) ms","\n".join(p.righe_registro())))
+    if v:
+        print("finestra nuova, contenuto: %d volte, mediana %.1f ms, min %.1f, max %.1f" % (len(v), v[len(v) // 2], v[0], v[-1]))
+    else:
+        print("finestra nuova, contenuto: nessuna riga nel registro")
+    return ok
+
+
+def prova_menu(p, args):
+    w1 = p.avvia(CARTELLA)
+    p.posa(w1, 0, 2)
+    w2 = p.nuova(w1)
+    p.posa(w2, 1, 2)
+    ok = True
+    menu0 = p.finestre_di_classe("z-f-menu-shell")
+    p.davanti(w2)
+    p.tasto(VK_HOME)            # la prima voce
+    p.tasto(VK_F10, SHIFT)      # il menu della shell
+    time.sleep(1.5)
+    menu1 = p.finestre_di_classe("z-f-menu-shell")
+    ms = p.risponde(w1)
+    ok &= esito("menu aperto nella seconda: la prima risponde", ms is not None, "%.1f ms" % ms if ms is not None else "")
+    prima = p.cattura(w1)
+    p.rotella(w1, -5)
+    time.sleep(0.8)
+    d = p.diversi(prima, p.cattura(w1))
+    ok &= esito("rotellina sulla prima, menu aperto nella seconda", d > 0, "pixel cambiati %d" % d)
+    # Due Esc: il menu (di Windows, su un thread del processo: davanti c'è la sua finestra) e il resto
+    p.tasto(VK_ESCAPE); time.sleep(0.3)
+    p.tasto(VK_ESCAPE); time.sleep(0.3)
+    print("finestre del menu della shell: %d all'inizio, %d col menu aperto" % (menu0, menu1))
+    for giro in range(3):
+        w3 = p.nuova(w1)
+        p.posa(w3, 1, 2)
+        p.davanti(w3)
+        p.tasto(VK_HOME)
+        p.tasto(VK_F10, SHIFT)
+        time.sleep(1.2)
+        aperti = p.finestre_di_classe("z-f-menu-shell")
+        p.tasto(VK_ESCAPE); time.sleep(0.3)
+        p.tasto(VK_ESCAPE); time.sleep(0.3)
+        p.chiudi(w3)
+        p.attendi_n(2)
+        time.sleep(1.5)
+        dopo = p.finestre_di_classe("z-f-menu-shell")
+        ok &= esito("giro %d: chiusa la terza, la sua finestra del menu sparisce" % giro, dopo < aperti,
+                    "col menu %d, dopo %d" % (aperti, dopo))
+    p.memoria("dopo tre terze")
+    p.chiudi(w2); time.sleep(0.8); p.chiudi(w1)
+    return esito("processo finito", p.fine()) and ok
+
+
+def prova_profili(p, args):
+    w1 = p.avvia(CARTELLA)
+    p.posa(w1, 0, 2)
+    w2 = p.nuova(w1)
+    p.posa(w2, 1, 2)
+    f = os.path.join(DATI, "profili.txt")
+    if not os.path.exists(f):
+        open(f, "w", encoding="utf-8").close()
+    h = k.CreateFileW(f, 0x80000000, 0, None, 3, 0, None)  # in lettura, senza condivisione
+    if h in (None, ctypes.c_void_p(-1).value):
+        raise Ferma("profili.txt non si blocca")
+    try:
+        nomi = ("ProvaUno", "ProvaDue")
+        for w, nome in zip((w1, w2), nomi):
+            p.davanti(w)
+            p.tasto(ord("P"), CTRL, SHIFT)  # la tendina dei profili
+            time.sleep(0.5)
+            p.tasto(VK_END)                 # "Crea profilo…"
+            p.tasto(VK_RETURN)
+            p.scrivi(nome)
+            p.tasto(VK_RETURN)
+            time.sleep(0.8)
+        time.sleep(2)
+        p.chiudi(w2)
+        p.attendi_n(1)
+        time.sleep(1)
+    finally:
+        k.CloseHandle(ctypes.c_void_p(h))
+    t0 = time.time()
+    scritti = False
+    while time.time() - t0 < 60:
+        testo = open(f, encoding="utf-8", errors="replace").read()
+        if all(n in testo for n in nomi):
+            scritti = True
+            break
+        time.sleep(0.2)
+    ok = esito("sbloccato il file, i due profili si scrivono", scritti,
+               "dopo %.1f s, processo vivo: %s" % (time.time() - t0, p.proc.poll() is None) if scritti else "non in 60 s")
+    p.chiudi(w1)
+    return esito("processo finito", p.fine()) and ok
+
+
+PROVE = {"apri": prova_apri, "rimetti": prova_rimetti, "impostazioni": prova_impostazioni, "tre": prova_tre, "giri": prova_giri,
+         "menu": prova_menu, "profili": prova_profili}
+
+
+def main():
+    args = sys.argv[1:]
+    forza = "--forza" in args
+    if forza: args.remove("--forza")
+    exe = None
+    if "--exe" in args:
+        i = args.index("--exe"); exe = os.path.abspath(args[i + 1]); del args[i:i + 2]
+    if not args or args[0] not in PROVE:
+        sys.exit("uso: finestre-prova.py %s [argomenti] [--exe <file.exe>] [--forza]" % "|".join(PROVE))
+    nome, resto = args[0], args[1:]
+    p = Prova(exe)
+    # Una build senza ZF_DEV userebbe i dati e la classe di Zyruel: il nome ZF_ID ("z-f-dev", in
+    # UTF-16) c'è solo nelle build di prova (4/12: in build\z-f.exe e in una zig senza-dev no)
+    aperti = []
+    if nome != "rimetti":
+        if not os.path.exists(p.exe):
+            sys.exit("non c'è %s: prima cmd //c '.\\build.bat dev'" % p.exe)
+        with open(p.exe, "rb") as f:
+            if CLASSE.encode("utf-16-le") not in f.read():
+                sys.exit("%s non è una build con ZF_DEV: userebbe i dati veri in %%APPDATA%%\\z-f" % p.exe)
+    nomi = {"z-f-dev.exe", os.path.basename(p.exe).lower()}
+    for n in nomi:
+        aperti += processi(n)
+    if aperti and (nome == "rimetti" or not forza):
+        sys.exit("z-f-dev aperti (PID %s): dati e messaggi sono in comune; chiudili per PID%s"
+                 % (" ".join(map(str, aperti)), "" if nome == "rimetti" else " o --forza"))
+    if nome == "rimetti":
+        sys.exit(0 if prova_rimetti(p, resto) else 1)
+    if not forza:
+        s = libero_s()
+        if s < LIBERO_S:
+            sys.exit("il PC è fermo da %.0f s (servono %d): qualcuno lo usa, i tasti finirebbero a lui" % (s, LIBERO_S))
+    try:
+        prepara_cartella()
+    except OSError as e:  # aperta da una finestra lasciata da "apri"
+        sys.exit("la cartella di prova non si rifà (%s): chiudi per PID le finestre che la mostrano" % e)
+    tieni = nome == "apri"
+    salva_dati()
+    ok = False
+    try:
+        ok = PROVE[nome](p, resto)
+    except Ferma as e:
+        print("fermata:", e)
+    finally:
+        if not tieni:
+            p.chiudi_tutte()
+            rimetti_dati()
+    righe = p.righe_registro()
+    if righe and not tieni:
+        print("registro (%s), righe nuove:" % p.registro)
+        for r in righe:
+            print("  " + r)
+    sys.exit(0 if ok else 1)
+
+
+if __name__ == "__main__":
+    main()

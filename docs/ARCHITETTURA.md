@@ -2523,6 +2523,14 @@ usa Zyruel) in `CLAUDE.md`. Qui come è fatta la build e perché.
   avviso con i flag di `build_zig.bat` né con quelli della compilazione incrociata di `/prova`; un
   JPEG da 3840×2400 si decodifica in 23,1 ms, contro 21,4 della build MSVC, quindi anche con zig
   passa dalla decodifica ridotta.
+- **Avvisi con zig:** `build_zig.bat` ha quelli della skill `/prova` (`-Wall -Wextra`), un'uscita a
+  scelta con o senza `ZF_DEV`, e `build_zig.bat verifica`, che compila le due varianti senza link
+  (`-c`, `-O0`) e dice solo gli avvisi, con l'uscita 1 se ce ne sono.
+  `-fsyntax-only` con `zig c++` non funziona (zig 0.17.1: "failed to rename … z-f.obj").
+  *Misurato* (4/12, zig 0.17.1): una compilazione `-c` costa 23 s con `-O2` e 10 con `-O0`; la
+  verifica intera 11 s, zero avvisi (una delle due varianti era già nella cache di zig: da zero,
+  Deduzione, circa 20 s); un avviso messo apposta in una copia esce in tutte e due le
+  varianti.
 
 La build consigliata è quella MSVC (`build\z-f.exe`). Confronto misurato sullo stesso codice e
 sulla stessa cartella (WinSxS, 30.000 voci):

@@ -34,6 +34,9 @@ la voce passa in "Da correggere" con "deciso da Zyruel il …, motivo: …". Il 
   Ctrl+N ha scritto `Present lento 17,28 ms` subito prima di `finestra nuova: contenuto 44,20 ms`.
   Forse è la swapchain nuova, come "primo Present GPU" all'avvio, e la voce dovrebbe chiamarsi così
   (e stare tra le voci normali di `/prova` §6); se no, un rallentamento vero da guardare.
+  *Misurato* il 4/12 sera con `prove\finestre-prova.py giri 10` (build MSVC, 100%): `Present lento`
+  di 16–45 ms subito prima di 5 "finestra nuova" su 11, che in quei casi dura 46–84 ms invece di
+  30–43: si ripete e allunga il contenuto. Con `giri` si misura dopo una correzione.
 
 - [ ] **Una giunzione aperta come cartella, rinominata da fuori: la lista resta sul nome vecchio**
   (controllo del 4/12, da verificare; `watch.cpp`, `pathShown`). Se la cartella aperta è proprio
@@ -51,29 +54,19 @@ la voce passa in "Da correggere" con "deciso da Zyruel il …, motivo: …". Il 
   altre finestre o dell'altra lista la coda si conta e poi si ricostruisce, due passate sotto
   `THS.lock`. Da misurare con qualche migliaio di richieste e due finestre in Icone.
 
-- [ ] **Script per le prove con più finestre in `prove\`** (038, strumenti). Due sessioni di fila
-  hanno scritto nello scratchpad gli stessi aiuti (`zf.py`: avviare z-f-dev, Ctrl+N, posare le
-  finestre, tasti e mouse, cattura e confronto dei pixel, memoria, chiusura per HWND) e una decina
-  di script costruiti sopra, persi a fine sessione. Proposta: `prove\finestre-prova.py` con quegli
-  aiuti e le prove del 038 (impostazioni tra finestre, menu della shell e chiusura, profili.txt
-  bloccato, aperture e chiusure ripetute), richiamato da `/prova`.
 - [ ] **Chiudere l'ultima finestra di prova costa 32–50 ms in `WM_CLOSE`** (visto da Claude nel 038,
   registro del 3/12 e del 4/12, "messaggio lento 0x0010"; c'era già prima delle correzioni del
   controllo). Dentro c'è `WM_DESTROY` (schede, appunti, dialoghi, OLE). La finestra sparisce subito
   dopo e nessuno aspetta, ma la causa non è misurata. Proposta: i tempi delle parti di `WM_DESTROY`
-  nel registro per una prova, poi decidere se spostarne una su un thread.
+  nel registro per una prova, poi decidere se spostarne una su un thread. Il 4/12 sera, 6 processi
+  di `prove\finestre-prova.py` chiusi dall'ultima finestra con `WM_CLOSE` (impostazioni, tre, giri,
+  menu, profili, apri) non hanno scritto "messaggio lento 0x0010", solo "finestra chiusa: liberata"
+  da 8–24 ms: forse succede solo in certi casi (quali finestre aperte prima, l'anteprima).
 - [ ] **Avvio ibrido: `g_hw` resta se la prima finestra chiude prima del passaggio alla GPU**
   (controllo del 038, `hybrid.cpp`; deciso da Zyruel il 4/12 di rinviarla, motivo proposto da
   Claude: caso raro). Il device GPU preparato resta fino alla fine del processo (circa 26 MB sulla
   GPU). Proposta: in `winStateFree` della prima finestra, se il passaggio non è avvenuto, liberarlo
   o darlo alla prossima finestra che si apre.
-
-- [ ] **Build zig di prova senza toccare `build\z-f-dev.exe`** (prompt 032, strumenti). Nel 032 il
-  comando zig con `-Wall -Wextra` (quello della skill `/prova`, sezione 1) è stato scritto a mano
-  4 volte, con l'uscita nello scratchpad per non sostituire l'exe MSVC da misurare, una volta con
-  e una senza `ZF_DEV`. `build_zig.bat` non ha `-Wall -Wextra` e scrive sempre `build\z-f-dev.exe`:
-  gli servono gli avvisi e un'uscita a scelta (o una modalità "verifica" che compila le due
-  varianti e dice solo gli avvisi).
 
 - [ ] **Due notifiche e una rilettura da sole aprendo la cartella di `prove\cartella.sh`** (visto
   il 2/12 notte provando l'osservatore, causa non cercata). Aperta la cartella di prova (con
