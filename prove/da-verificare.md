@@ -9,6 +9,35 @@ tenuto, un'altra app) o `(lavoro)` (una rete o un server veri): `/prove-schermo`
 rileggerla. Le voci vecchie si segnano quando una sessione di prove le incontra. Le idee per dopo sono in `docs/idee.md`, le piccole cose da sistemare in
 `docs/da-sistemare.md`; le versioni vecchie sono in `build\` (`z-f-0.N.exe`).
 
+## Glifo del preferito, pannello F12, colonne, menu, rinomina (z-f-dev, dicembre 2026)
+
+Da `docs/da-sistemare.md` (NOVITA 1.0.0-beta.13, Correzioni). Compilate senza avvisi con MSVC il
+4/12, nessuna provata a schermo:
+- [ ] preferito su `\\127.0.0.1\nonesiste` (`prove/rete-prova.sh crea`): col mouse sopra il glifo
+      rosso resta fermo nella colonna delle frecce e il cestino entra alla sua sinistra, con
+      "Togli?" ancora più a sinistra quando è armato; `prove\clic.py` sul glifo a 37 ms dall'arrivo
+      apre il menu del glifo (prima armava il cestino); il clic sul cestino lo arma, il secondo
+      toglie; un preferito-file che si apre: l'anello nella colonna, il cestino a sinistra;
+- [ ] F12 aperto sopra la lista: col mouse sul pannello niente hover sulle righe sotto, niente
+      manina su una destinazione di collegamento, freccia anche sopra il bordo di una colonna; clic,
+      doppio clic, tasto destro, clic centrale e rotellina non fanno niente; F12 aperto col mouse
+      fermo su una riga: l'hover si toglie; un rettangolo partito fuori continua passando sotto il
+      pannello; file trascinati da Explorer sopra il pannello: nessuna cartella evidenziata,
+      cursore di divieto, il rilascio non fa niente;
+- [ ] anteprima in basso, F12: il pannello va dalla riga del percorso alle barre dell'anteprima, in
+      fondo alla finestra (a 984 × 672 molte più delle 8 righe per colonna di prima; con la lista al
+      minimo non più 2–3);
+- [ ] Dettagli con Destinazione (cartella di `cartella.sh`, che ha un collegamento), finestra larga:
+      allargando Tipo o Data Nome non si muove e Destinazione si stringe, fino al suo minimo, poi
+      cede Nome; tornando indietro Destinazione si riprende lo spazio; Esc rimette tutte e due;
+      doppio clic sul bordo di Tipo (adatta al testo) più largo: cede Destinazione;
+- [ ] finestra bassa (circa 300 px a 100%), tasto destro su un file: il menu prende l'altezza
+      della finestra e scorre (rotellina, frecce, PagGiù fino ad "Altre opzioni…" anche quando il
+      passo cade su un separatore), con la barra
+      di scorrimento; senza separatori (sottocartelle di "›") resta alto un numero intero di voci;
+- [ ] finestra alta 680 px a 100%, anteprima in basso, Icone grandi, la voce in basso tagliata
+      sopra: Rinomina dal menu mostra la casella sul nome, sopra la barra in fondo.
+
 ## Sei piccole correzioni: avvisi, maiuscole, F5, profili (z-f-dev, dicembre 2026)
 
 Da `docs/da-sistemare.md` (NOVITA 1.0.0-beta.13, Correzioni). Provata da Claude il 4/12 senza

@@ -711,6 +711,12 @@ static void beginRename(bool afterNew) {
     A.renameEntry = (int)ei;
     selOnly(A.sel);
     ensureVisible();
+    // Una voce più alta della lista (Icone grandi in una lista bassa): ensureVisible, arrivando da
+    // sotto, ne mostra la cima, ma la casella sta sul nome, in fondo alla voce
+    if (gridView() && lineLen() > viewLen()) {
+        A.scrollTarget = A.scrollY = itemAlong(A.sel) + lineLen() - viewLen();
+        clampScroll();
+    }
     A.dirty = true;
 }
 

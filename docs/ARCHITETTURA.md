@@ -1661,8 +1661,9 @@ per blocco.
   - il menu ricorda la voce (`PopupMenu::side`) e all'esecuzione la ritrova per percorso e tipo
     (`sideFind`, `sideSame`): una rilettura a menu aperto (`WM_DEVICECHANGE`, la fine di
     un'operazione di rete) sposta gli indici, e "Disconnetti" andrebbe all'unità che ha preso il
-    posto. Il glifo di un preferito si cerca dove è disegnato in quell'istante (`favTrashIn`: quanto
-    è entrato il cestino), anche durante la dissolvenza.
+    posto. Il glifo di un preferito sta sempre nella colonna delle frecce (`sideChevronX`); il
+    cestino entra alla sua sinistra (`favTrashX`), così il clic sul glifo non cambia bersaglio
+    durante la dissolvenza.
 - **Niente "inserire un disco":** i due thread della barra (`sideThread`, `sideSlowThread`) hanno
   `SEM_FAILCRITICALERRORS` per tutto il thread (`sideNoDiskBox`), non solo per lo spazio: anche il
   nome dalla shell e l'occhiata ai preferiti su un'unità ottica o un lettore di schede vuoto

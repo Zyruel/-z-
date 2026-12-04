@@ -371,6 +371,18 @@ static void colSetWidth(int b, float w) {
     }
     w = std::max(mn, std::min(floorf(w), std::max(mn, mx)));
     colChosen(b) = (w + 0.5f) / A.scale; // px() lo riporta esattamente a w
+    // Allargando un'altra colonna lo spazio lo cede Destinazione, fino al suo minimo, e solo dopo
+    // Nome (DESIGN, colonne di Dettagli): Nome non si muove. Si conta dalla larghezza di partenza
+    // (trascinando, quella alla pressione), così tornando indietro Destinazione si riprende lo spazio.
+    // Solo se Destinazione era mostrata alla larghezza scelta: ristretta dal layout (finestra
+    // stretta, linkMax) la stretta è temporanea e non diventa la scelta salvata
+    if (b < COL_COUNT && b != COL_LINK && A.colWd[COL_LINK] > 0) {
+        bool drag = A.colDrag == b;
+        float w0 = drag ? A.colDragW0 : A.colWd[b], l0 = drag ? A.colDragLinkW0 : A.colWd[COL_LINK];
+        float lsaved = drag ? A.colDragLinkSaved : A.colW[COL_LINK];
+        if (l0 > 0 && l0 >= px(lsaved) && w > w0) A.colW[COL_LINK] = (std::max(mn, l0 - (w - w0)) + 0.5f) / A.scale;
+        else A.colW[COL_LINK] = lsaved;
+    }
     A.dirty = true;
 }
 
@@ -381,6 +393,8 @@ static void colDragStart(int b, int x, int y) {
     A.colDragX0 = edgeVertical(b) ? y : x;
     A.colDragW0 = colShown(b);
     A.colDragSaved = colChosen(b);
+    A.colDragLinkW0 = A.colWd[COL_LINK];
+    A.colDragLinkSaved = A.colW[COL_LINK];
     SetCapture(A.hwnd);
     SetCursor(LoadCursorW(nullptr, edgeVertical(b) ? IDC_SIZENS : IDC_SIZEWE)); // con il mouse catturato WM_SETCURSOR non arriva
     A.dirty = true;
@@ -390,6 +404,7 @@ static void colDragMove(int x, int y) {
     int at = edgeVertical(A.colDrag) ? y : x;
     if (at == A.colDragX0) { // tornato al punto di partenza: il valore di prima, non quello ristretto
         colChosen(A.colDrag) = A.colDragSaved;
+        A.colW[COL_LINK] = A.colDragLinkSaved; // anche Destinazione, se aveva ceduto
         A.dirty = true;
         return;
     }
@@ -409,9 +424,10 @@ static void panelEdgeReset(int b) { // doppio clic sul bordo di un pannello
 static bool colDragEnd(bool keep) {
     if (A.colDrag < 0) return false;
     float& v = colChosen(A.colDrag);
+    bool col = A.colDrag < COL_COUNT; // una colonna: Destinazione può aver ceduto (colSetWidth)
     A.colDrag = -1;
-    if (!keep) v = A.colDragSaved;
-    else if (v != A.colDragSaved) settingsSave(); // una volta sola, al rilascio
+    if (!keep) { v = A.colDragSaved; if (col) A.colW[COL_LINK] = A.colDragLinkSaved; }
+    else if (v != A.colDragSaved || (col && A.colW[COL_LINK] != A.colDragLinkSaved)) settingsSave(); // una volta sola, al rilascio
     if (GetCapture() == A.hwnd) ReleaseCapture();
     A.dirty = true;
     return true;

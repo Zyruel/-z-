@@ -61,6 +61,17 @@ meglio o in modo diverso) e **Correzioni** (errori sistemati). Una parte senza v
   aggiorna anche nelle opzioni aperte nelle altre.
 - **Profili:** aprendo la tendina mentre un'altra finestra salvava un profilo, l'elenco poteva
   tornare quello di prima.
+- **Preferito non raggiungibile:** col mouse sopra, il cestino spingeva a sinistra il glifo rosso e
+  un clic rapido sul glifo toglieva il preferito invece di aprire il suo menu. Ora il glifo resta
+  fermo e il cestino compare alla sua sinistra.
+- **Pannello F12:** hover, manina, clic e rotellina non arrivano più a ciò che il pannello copre;
+  con l'anteprima in basso il pannello scende fino in fondo e mostra molte più righe.
+- **Colonne di Dettagli:** allargando una colonna lo spazio lo cede Destinazione, come detto, e il
+  nome non si stringe finché Destinazione può cedere.
+- **Menu lunghi in una finestra bassa:** il menu di un file (che ha i separatori) non scorreva e
+  le ultime voci, Proprietà e Altre opzioni…, non si raggiungevano; ora scorre.
+- **Rinomina di una voce più alta della lista** (Icone grandi con la lista bassa): la casella
+  finiva sotto le barre in fondo; ora la lista scorre fino al nome.
 
 ## 1.0.0-beta.12 (dicembre 2026)
 

@@ -19,19 +19,40 @@ static void menuClose() {
     A.dirty = true;
 }
 
+// Un menu che scorre mostra le voci che stanno nella sua altezza. I separatori sono più bassi delle
+// voci, così quante voci si vedono dipende da dove si è scorso: si contano a ogni passo
+static float menuItemH(int i) { const PopupMenu& m = A.menu; return m.items[i].id ? m.ih : m.sepH; }
+static int menuFitFrom(int first) { // quante voci da first stanno nel menu
+    const PopupMenu& m = A.menu;
+    float room = m.h - m.vpad * 2 + 0.5f, h = 0;
+    int i = first;
+    for (; i < (int)m.items.size() && h + menuItemH(i) <= room; i++) h += menuItemH(i);
+    return std::max(1, i - first);
+}
+static int menuFirstFor(int last) { // la prima voce da cui si vede fino a last compresa
+    const PopupMenu& m = A.menu;
+    float room = m.h - m.vpad * 2 + 0.5f, h = menuItemH(last);
+    int first = last;
+    while (first > 0 && h + menuItemH(first - 1) <= room) h += menuItemH(--first);
+    return first;
+}
+
 // La voce sotto il cursore da tastiera resta nella parte visibile di un menu che scorre
 static void menuEnsureVisible() {
     PopupMenu& m = A.menu;
-    if (m.hot < 0) return;
-    if (m.hot < m.first) m.first = m.hot;
-    if (m.hot >= m.first + m.visible) m.first = m.hot - m.visible + 1;
+    if (m.items.empty()) return;
+    if (m.hot >= 0 && m.hot < m.first) m.first = m.hot;
+    else if (m.hot >= m.first + m.visible) m.first = menuFirstFor(m.hot);
+    m.first = std::max(0, std::min(m.first, menuFirstFor((int)m.items.size() - 1)));
+    m.visible = menuFitFrom(m.first);
 }
 
 // Rotellina sopra un menu che scorre
 static void menuScroll(int lines) {
     PopupMenu& m = A.menu;
-    int maxFirst = std::max(0, (int)m.items.size() - m.visible);
+    int maxFirst = menuFirstFor((int)m.items.size() - 1);
     m.first = std::max(0, std::min(maxFirst, m.first + lines));
+    m.visible = menuFitFrom(m.first);
     A.dirty = true;
 }
 
@@ -116,7 +137,7 @@ static void menuOpenSideOff(int i) {
     SideRemove r = sideRemove(*it);
     if (r.label) { menuSep(); menuAdd(r.label, r.id, r.on); }
     float rowY = sideItemY(i);
-    menuPlace(sideOffX(i), rowY + A.sideItemH, false, t0);
+    menuPlace(sideChevronX(), rowY + A.sideItemH, false, t0);
     // Sotto non ci sta: sopra la riga, non sopra il glifo. Il secondo clic di un doppio clic cadrebbe
     // nel menu e al rilascio eseguirebbe la voce lì sotto ("Disconnetti", che Ctrl+Z non annulla)
     if (m.y < rowY + A.sideItemH) m.y = std::max(px(ui::GAP_XS), floorf(rowY - m.h));
@@ -436,16 +457,15 @@ static void menuPlace(float cx, float cy, bool fromKeyboard, double t0) {
     }
     m.iconW = icons ? (float)I.size + px(ui::GAP_M) : 0;
     m.w = floorf(std::min((float)G.w - px(ui::GAP_S), lw + kw + m.iconW + m.pad * 2 + (kw > 0 ? px(ui::MENU_KEYS_GAP) : 0)));
-    // Troppe voci per la finestra: si mostrano quelle che stanno e si scorre (voce per voce)
+    // Troppe voci per la finestra: si mostrano quelle che stanno e si scorre (voce per voce). Senza
+    // separatori il menu è alto un numero intero di voci; con i separatori quante se ne vedono cambia
+    // scorrendo (menuFitFrom) e il menu prende tutta l'altezza che ha
     m.first = 0;
     m.visible = (int)m.items.size();
-    float below = G.h - px(ui::GAP_S) - cy, above = cy - px(ui::GAP_S);
-    if (!seps && h > std::max(below, above)) {
-        float avail = std::max(below, above);
-        m.visible = std::max(1, (int)((avail - m.vpad * 2) / m.ih));
-        h = m.visible * m.ih + m.vpad * 2;
-    }
+    float below = G.h - px(ui::GAP_S) - cy, above = cy - px(ui::GAP_S), avail = std::max(below, above);
+    if (h > avail) h = seps ? floorf(avail) : std::max(1, (int)((avail - m.vpad * 2) / m.ih)) * m.ih + m.vpad * 2;
     m.h = h;
+    m.visible = menuFitFrom(0);
     // Dentro la finestra: se non c'è spazio sotto si apre verso l'alto, a destra verso sinistra
     float edge = px(ui::GAP_XS); // mai a filo del bordo della finestra
     m.x = cx + m.w > G.w - edge ? std::max(edge, cx - m.w) : cx;
@@ -739,7 +759,12 @@ static void menuKey(WPARAM vk) {
     } else if (vk == VK_PRIOR || vk == VK_NEXT || vk == VK_HOME || vk == VK_END) {
         int step = vk == VK_PRIOR ? -m.visible : vk == VK_NEXT ? m.visible : vk == VK_HOME ? -n : n;
         int i = std::max(0, std::min(n - 1, (m.hot < 0 ? 0 : m.hot) + step));
-        if (m.items[i].id && m.items[i].enabled) m.hot = i;
+        // Su un separatore o una voce spenta: la prima voce attiva nella direzione del passo, se no
+        // in quella opposta (all'estremo del menu). Senza, PagGiù lì non faceva niente
+        int d = step > 0 ? 1 : -1, j = i;
+        while (j >= 0 && j < n && !(m.items[j].id && m.items[j].enabled)) j += d;
+        if (j < 0 || j >= n) for (j = i; j >= 0 && j < n && !(m.items[j].id && m.items[j].enabled); j -= d) {}
+        if (j >= 0 && j < n) m.hot = j;
         menuEnsureVisible();
         A.dirty = true;
     } else if (vk == VK_RETURN || vk == VK_SPACE) {

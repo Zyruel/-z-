@@ -593,7 +593,7 @@ static void tipTarget(int x, int y, int& kind, int& index, bool& preview) {
     if (gotoIsOpen()) { if (gotoTipTarget(x, y, index)) kind = TIP_GOTO; return; } // sopra il resto
     if (optionsIsOpen()) { if (optionsTipTarget(x, y, index)) kind = TIP_OPTIONS; return; } // copre la finestra
     // Pannello F12: il tooltip della voce che sta sotto si disegnerebbe sopra i valori che si leggono
-    if (A.statsW > 0 && x >= A.statsX && x < A.statsX + A.statsW && y >= A.statsY && y < A.statsY + A.statsH) return;
+    if (statsAt(x, y)) return;
     bool closeHit, plusHit;
     int t = tabHit(x, y, &closeHit, &plusHit);
     if (plusHit) { kind = TIP_TABPLUS; return; }

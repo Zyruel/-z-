@@ -386,6 +386,7 @@ struct App {
     HoverFade linkFade;
     int colDragX0 = 0;                // trascinamento di un bordo: x di partenza…
     float colDragW0 = 0, colDragSaved = 0; // …larghezza mostrata allora e valore scelto prima (per Esc)
+    float colDragLinkW0 = 0, colDragLinkSaved = 0; // …lo stesso per Destinazione, che cede lo spazio (colSetWidth)
     double colFitMs = 0;              // doppio clic sul bordo: adattamento al contenuto (F12)
     // Filtro per colonna nell'intestazione (columns.cpp): colonna sotto il mouse che mostra l'imbuto,
     // l'imbuto stesso sotto il mouse (il suo fondo, in dissolvenza); apertura del menu con i conteggi (F12)
@@ -685,6 +686,7 @@ static void drawOptions(double dt);               // options.cpp
 static void drawDrop();                           // drag.cpp
 static void dropRetarget();                       // drag.cpp: la lista sotto un trascinamento è cambiata, senza movimento del mouse
 static void hoverFollowList();                    // input.cpp: hover ricalcolato dal mouse fermo, a ogni frame
+static bool statsAt(int x, int y);                // input.cpp: punto nel pannello F12, che copre ciò che sta sotto
 static void drawMarquee(bool preview);            // listmouse.cpp: il rettangolo, se è di questa lista
 static void mqReload(const Listing* o, const Listing* l); // listmouse.cpp: ricarica della cartella del rettangolo, che continua
 static void mqFollow(bool viewChanged); // listmouse.cpp: vista o geometria rifatte, l'inizio del rettangolo segue la sua voce

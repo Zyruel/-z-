@@ -961,9 +961,10 @@ dell'applicazione: ogni comando ha il suo posto, e un menu che li raccoglie sare
     credenziali rifiutate), un preferito lì sopra o su una lettera che non c'è più hanno nella
     colonna delle frecce dei titoli il glifo "unità scollegata" (`IC_OFFLINE`, DisconnectDrive) in
     `C_ERR`, al posto dello spazio libero e della barra d'uso;
-    - in un preferito sotto il mouse il cestino entra nella colonna e spinge il glifo alla sua
-      sinistra, a `GAP_M`, con la stessa dissolvenza: si vedono tutti e due; il clic va al glifo o
-      al cestino dove si vedono in quell'istante, anche durante la dissolvenza;
+    - in un preferito sotto il mouse il glifo resta fermo e il cestino entra alla sua sinistra, a
+      `GAP_M`, con la stessa dissolvenza (il nome si accorcia di una colonna in più): si vedono
+      tutti e due, e niente si sposta sotto il mouse, così il clic arrivato sul glifo apre il suo
+      menu anche mentre il cestino entra;
     - il tooltip della voce ha in testa "Stato" col motivo ("scollegato: il server non risponde",
       "non raggiungibile: il server non accetta le credenziali", "non raggiungibile: condivisione
       non trovata", "scollegato: l'unità Q: non c'è") e in fondo "Clic: riprova";
@@ -1081,7 +1082,8 @@ dell'applicazione: ogni comando ha il suo posto, e un menu che li raccoglie sare
 - **Menu di elenco** (sottocartelle, livelli nascosti): stesso pannello del menu contestuale, con
   icona per voce; gli elementi nascosti in `C_FAINT`; l'elemento corrente già evidenziato. Se le
   voci non stanno nella finestra il menu scorre voce per voce (rotellina, frecce, PagSu/PagGiù),
-  con una barra di scorrimento `EDGE` a destra.
+  con una barra di scorrimento `EDGE` a destra. Lo stesso ogni menu, anche con i separatori (il
+  menu di un file in una finestra bassa): lì il menu prende tutta l'altezza che ha.
 - **Menu contestuale:**
   - pannello `C_MENU`; voci alte una riga, con l'etichetta a sinistra e la scorciatoia a destra in `C_DIM` (`C_DIM_SEL` sulla voce attiva);
   - separatori `C_LINE`; voce attiva `C_SEL`, in dissolvenza come l'hover (§5, `TAU_HOVER_*`), col
@@ -1207,13 +1209,14 @@ dell'applicazione: ogni comando ha il suo posto, e un menu che li raccoglie sare
     con la voce che farebbe un trascinamento normale già evidenziata.
 - **Pannello F12:** diagnostica, stile dei pannelli sovrapposti, largo `STATS_W` (440); compare
   come il menu. In fondo "F12 chiude" in `C_DIM`.
-  - sta sempre nella finestra, tra la riga del percorso e le barre della lista: le righe che non ci
+  - sta sempre nella finestra, tra la riga del percorso e le barre in fondo (della lista; con
+    l'anteprima in basso, quelle dell'anteprima, sopra la quale si stende): le righe che non ci
     stanno in una colonna vanno in colonne affiancate verso sinistra, larghe `STATS_W` (o quanto
     permette una finestra più stretta), a `GAP_XL` l'una dall'altra, della stessa altezza (un titolo
     non resta in fondo a una colonna); se neanche così ci stanno si perdono le ultime, mai le prime;
   - come negli altri pannelli sovrapposti, a ciò che sta sotto non arriva niente: né il tooltip
-    (coprirebbe i valori), né hover, manina e clic. Il codice lascia ancora passare hover, manina e
-    clic (`docs/da-sistemare.md`).
+    (coprirebbe i valori), né hover, manina, clic e rotellina. Un gesto già cominciato (rettangolo,
+    bordo trascinato) continua anche passandoci sopra.
 - **"Vai a"** (Ctrl+P · Ctrl+G · clic sul percorso vuoto, `goto.cpp`): pannello sovrapposto (`drawPanel`,
   `R_M`, compare come il menu) centrato in orizzontale, appena sotto la riga del percorso, largo
   al massimo `GOTO_W` (600). Il resto della finestra non si attenua: è un'azione rapida, come un menu.

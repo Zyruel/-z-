@@ -355,10 +355,10 @@ può (con il controllo dello schermo); altrimenti gli si chiede uno screenshot. 
   li manda Windows (DOWN, UP, DBLCLK, UP, DOWN…) con `PostMessageW`, come fa `rotella.py`; il
   `double_click` dello strumento invece arriva come doppio clic.
 - **Ciò che si sposta sotto il mouse:** lo strumento muove il mouse e clicca dopo più dei ~100 ms
-  di una dissolvenza. Il glifo rosso di un preferito, sotto il mouse, scivola a sinistra del
-  cestino: col solo strumento lo si clicca dove sta dopo l'hover (`mouse_move`, attesa, clic); un
-  clic durante la dissolvenza si prova con `prove\clic.py` (sezione 3), con la finestra davanti
-  (prompt 009: il clic dello strumento armava il cestino; 2/12: anche a 37 ms dall'arrivo).
+  di una dissolvenza: un clic durante la dissolvenza (il cestino che entra accanto al glifo rosso
+  di un preferito) si prova con `prove\clic.py` (sezione 3), con la finestra davanti (prompt 009 e
+  2/12: quando il glifo scivolava, il clic a 37 ms dall'arrivo armava il cestino; dal 4/12 il
+  glifo resta fermo).
 - **Una zona coperta nello screenshot:** lo strumento copre con un rettangolo la finestra di
   un'app non concessa, anche quando sta dietro (prompt 016: il centro dello schermo, sopra la
   finestra ingrandita). `cattura.ps1` lì vede i pixel veri di z-f-dev (2/12: i valori di F12),

@@ -142,6 +142,37 @@ static bool sideHoverAt(int x, int y) {
     return changed;
 }
 
+// Il punto è nel pannello F12 (all'ultimo frame, render.cpp): come negli altri pannelli sovrapposti,
+// a ciò che sta sotto non arrivano né hover, né manina, né clic, né rotellina (DESIGN, "Pannello F12").
+// Menu, opzioni e "Vai a" stanno sopra di lui: con uno di loro aperto decidono loro
+static bool statsAt(int x, int y) {
+    if (A.statsW <= 0 || A.menu.open || OP.open || gotoIsOpen()) return false;
+    return x >= A.statsX && x < A.statsX + A.statsW && y >= A.statsY && y < A.statsY + A.statsH;
+}
+
+// Toglie l'hover da tutto ciò che lo segue: il mouse è uscito dalla finestra, o è entrato nel pannello F12
+static void hoverClear() {
+    tipHide();
+    chromeSetHover(CH_NONE);
+    if (A.colHover >= 0) { A.colHover = -1; A.dirty = true; }
+    if (A.colFltHead >= 0 || A.colFltGlyph >= 0) { A.colFltHead = A.colFltGlyph = -1; A.dirty = true; }
+    if (A.favTrashHover >= 0) { A.favTrashHover = -1; A.dirty = true; }
+    if (A.sideOffHover >= 0) { A.sideOffHover = -1; A.dirty = true; }
+    if (A.groupHover >= 0) { A.groupHover = -1; A.dirty = true; }
+    if (ListPane* p = pvPane(); p && p->hover >= 0) { p->hover = -1; A.dirty = true; }
+    if (PV.viewHover) { PV.viewHover = false; A.dirty = true; }
+    if (PV.nodeHover >= 0) { PV.nodeHover = -1; A.dirty = true; }
+    if (PV.mdHot >= 0 && PV.barDrag < 0 && !PV.selDrag) { PV.mdHot = -1; A.dirty = true; }
+    if (ListPane* p = pvPane(); p && p->fltClearHover) { p->fltClearHover = false; A.dirty = true; }
+    favDisarm();
+    if (A.hover != -1 || A.linkHover != -1 || A.tabHover != -1 || A.tabPlusHover || A.sideHover != -1 || CB.hover != -1 || A.fltClearHover || A.viewHover) {
+        A.hover = A.linkHover = A.tabHover = A.sideHover = CB.hover = -1;
+        A.fltClearHover = A.viewHover = false;
+        A.tabPlusHover = A.tabCloseHover = false;
+        A.dirty = true;
+    }
+}
+
 // A ogni frame, dopo scorrimento e layout: la lista può essersi spostata sotto il mouse fermo
 // (rotellina, filtro, ricarica, un gruppo chiuso, la barra laterale nascosta). Senza, l'hover resta
 // sulla voce di prima, che si allontana dal puntatore, finché il mouse non si muove. Lo stesso per la
@@ -155,6 +186,7 @@ static void hoverFollowList() {
     if (GetKeyState(VK_LBUTTON) < 0 || GetKeyState(VK_RBUTTON) < 0) return;
     POINT c;
     if (!GetCursorPos(&c) || !ScreenToClient(A.hwnd, &c)) return;
+    if (statsAt(c.x, c.y)) { hoverClear(); return; } // nel pannello F12 (anche aperto col mouse fermo lì)
     // Anche l'intestazione delle colonne: dopo Esc dal menu del filtro, o con Ctrl+B e Alt+P che la
     // spostano, l'imbuto resterebbe acceso su una colonna che non è più sotto il mouse
     bool moved = colHeadHoverAt(c.x, c.y);
@@ -428,7 +460,7 @@ static LRESULT CALLBACK wndProcImpl(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             POINT c;
             GetCursorPos(&c);
             ScreenToClient(hwnd, &c);
-            if (fieldAt(c.x, c.y)) { SetCursor(LoadCursorW(nullptr, IDC_IBEAM)); return TRUE; }
+            if (!statsAt(c.x, c.y) && fieldAt(c.x, c.y)) { SetCursor(LoadCursorW(nullptr, IDC_IBEAM)); return TRUE; }
         }
         if (LOWORD(lp) == HTCLIENT && OP.open && OP.hover == OPT_VERSION) { // la versione porta alla sua Release
             SetCursor(LoadCursorW(nullptr, IDC_HAND));
@@ -442,6 +474,9 @@ static LRESULT CALLBACK wndProcImpl(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             POINT c;
             GetCursorPos(&c);
             ScreenToClient(hwnd, &c);
+            // Nel pannello F12 la freccia: niente manina né ↔ di ciò che sta sotto (non durante un
+            // gesto già cominciato, come un bordo trascinato)
+            if (A.colDrag < 0 && !MQ.active && !DD.armed && statsAt(c.x, c.y)) { SetCursor(LoadCursorW(nullptr, IDC_ARROW)); return TRUE; }
             int pe = A.colDrag >= 0 ? A.colDrag : panelEdgeAt(c.x, c.y);
             if (pe >= 0 || colBorderAt(c.x, c.y) >= 0) {
                 SetCursor(LoadCursorW(nullptr, edgeVertical(pe) ? IDC_SIZENS : IDC_SIZEWE)); // ↕ per l'anteprima in basso
@@ -471,6 +506,11 @@ static LRESULT CALLBACK wndProcImpl(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         break;
     case WM_CONTEXTMENU:
         if (OP.open || gotoIsOpen()) return 0;
+        if (lp != -1) { // dal mouse (da tastiera lp è -1): nel pannello F12 niente menu di ciò che copre
+            POINT c = { GET_X_LPARAM(lp), GET_Y_LPARAM(lp) };
+            ScreenToClient(hwnd, &c);
+            if (statsAt(c.x, c.y)) return 0;
+        }
         onContextMenu(POINT{ GET_X_LPARAM(lp), GET_Y_LPARAM(lp) });
         return 0;
     case WM_APP_FSDONE:
@@ -741,6 +781,7 @@ static LRESULT CALLBACK wndProcImpl(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         if (OP.open) { if (!(GET_KEYSTATE_WPARAM(wp) & MK_CONTROL)) optionsWheel(lines); return 0; }
         POINT c = { GET_X_LPARAM(lp), GET_Y_LPARAM(lp) }; // coordinate schermo
         ScreenToClient(hwnd, &c);
+        if (statsAt(c.x, c.y)) return 0; // sopra il pannello F12 non scorre ciò che copre
         // Ctrl+rotellina, o la rotellina sul controllo della vista: zoom della lista (Dettagli,
         // Elenco, Icone da 20 a 100%), un livello per scatto intero. Il resto della finestra non cambia
         // Sopra l'anteprima di una cartella (o sulla sua vista) è la vista dell'anteprima
@@ -770,7 +811,7 @@ static LRESULT CALLBACK wndProcImpl(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         if (A.menu.open || OP.open || gotoIsOpen()) return 0;
         POINT c = { GET_X_LPARAM(lp), GET_Y_LPARAM(lp) }; // coordinate schermo
         ScreenToClient(hwnd, &c);
-        previewHWheel(c.x, c.y, (float)GET_WHEEL_DELTA_WPARAM(wp) / WHEEL_DELTA); // positivo: verso destra
+        if (!statsAt(c.x, c.y)) previewHWheel(c.x, c.y, (float)GET_WHEEL_DELTA_WPARAM(wp) / WHEEL_DELTA); // positivo: verso destra
         return 0;
     }
     case WM_MOUSEMOVE: {
@@ -802,6 +843,7 @@ static LRESULT CALLBACK wndProcImpl(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         colHeadHoverAt(x, y);
         if (A.draggingThumb) { listThumbDrag(x, y); return 0; }
         if (ListPane* p = pvPane(); p && p->draggingThumb) { PaneScope ps(p); listThumbDrag(x, y); return 0; }
+        if (statsAt(x, y)) { hoverClear(); return 0; } // nel pannello F12: niente hover su ciò che copre
         listHoverAt(x, y);
         previewNodeHover(x, y); // quadratino o "… N voci" di un nodo nel testo dell'anteprima
         previewTableHover(x, y); // una tabella del Markdown che scorre: la sua barra
@@ -826,31 +868,14 @@ static LRESULT CALLBACK wndProcImpl(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     case WM_MOUSELEAVE:
         A.trackingMouse = false;
         titleHoldCheck(); // fuori dalla finestra, o sullo spazio vuoto della barra (lì resta)
-        tipHide();
-        chromeSetHover(CH_NONE);
-        if (A.colHover >= 0) { A.colHover = -1; A.dirty = true; }
-        if (A.colFltHead >= 0 || A.colFltGlyph >= 0) { A.colFltHead = A.colFltGlyph = -1; A.dirty = true; }
-        if (A.favTrashHover >= 0) { A.favTrashHover = -1; A.dirty = true; }
-        if (A.sideOffHover >= 0) { A.sideOffHover = -1; A.dirty = true; }
-        if (A.groupHover >= 0) { A.groupHover = -1; A.dirty = true; }
-        if (ListPane* p = pvPane(); p && p->hover >= 0) { p->hover = -1; A.dirty = true; }
-        if (PV.viewHover) { PV.viewHover = false; A.dirty = true; }
-        if (PV.nodeHover >= 0) { PV.nodeHover = -1; A.dirty = true; }
-        if (PV.mdHot >= 0 && PV.barDrag < 0 && !PV.selDrag) { PV.mdHot = -1; A.dirty = true; }
-        if (ListPane* p = pvPane(); p && p->fltClearHover) { p->fltClearHover = false; A.dirty = true; }
-        favDisarm();
-        if (A.hover != -1 || A.linkHover != -1 || A.tabHover != -1 || A.tabPlusHover || A.sideHover != -1 || CB.hover != -1 || A.fltClearHover || A.viewHover) {
-            A.hover = A.linkHover = A.tabHover = A.sideHover = CB.hover = -1;
-            A.fltClearHover = A.viewHover = false;
-            A.tabPlusHover = A.tabCloseHover = false;
-            A.dirty = true;
-        }
+        hoverClear();
         return 0;
     case WM_LBUTTONDOWN: {
         tipHide();
         MQ.lost = false; // una pressione nuova: il rettangolo chiuso prima non tiene più fermo il mouse
         int x = GET_X_LPARAM(lp), y = GET_Y_LPARAM(lp);
         tabBarPress(y);
+        if (statsAt(x, y)) { SetFocus(hwnd); return 0; } // nel pannello F12 il clic non va a ciò che copre
         if (fieldMouseDown(x, y, (wp & MK_SHIFT) != 0, false)) { SetFocus(hwnd); return 0; } // anche nella tendina dei profili
         if (A.menu.open) { // clic fuori: chiude e basta, come i menu di Windows
             if (menuInside(x, y)) { A.menu.pressed = true; A.menu.pressedDbl = false; return 0; }
@@ -982,7 +1007,7 @@ static LRESULT CALLBACK wndProcImpl(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         // scheda la cartella che c'è sotto (scelta di Zyruel dell'1/12/2026)
         if (A.menu.open) { menuClose(); g_menuClickAt = nowMs(); return 0; }
         if (gotoMouseDown(x, y, true, false)) return 0;
-        if (OP.open) return 0;
+        if (OP.open || statsAt(x, y)) return 0;
         if (fieldAt(x, y)) return 0; // la casella della rinomina copre la voce: niente scheda su un nome che sta cambiando
         bool closeHit, plusHit;
         int t = tabHit(x, y, &closeHit, &plusHit);
@@ -1015,7 +1040,7 @@ static LRESULT CALLBACK wndProcImpl(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     case WM_RBUTTONDOWN:
         tipHide();
         if (A.menu.open && !menuInside(GET_X_LPARAM(lp), GET_Y_LPARAM(lp))) menuClose(); // poi WM_CONTEXTMENU lo riapre qui
-        else if (OP.open || gotoIsOpen()) {} // sotto il pannello niente menu (WM_CONTEXTMENU) né tastiera che passa alla lista
+        else if (OP.open || gotoIsOpen() || statsAt(GET_X_LPARAM(lp), GET_Y_LPARAM(lp))) {} // sotto il pannello niente menu (WM_CONTEXTMENU) né tastiera che passa alla lista
         else {
             int x = GET_X_LPARAM(lp), y = GET_Y_LPARAM(lp);
             ListPane* pp = pvPaneAt(x, y);
@@ -1079,6 +1104,7 @@ static LRESULT CALLBACK wndProcImpl(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     case WM_LBUTTONDBLCLK: {
         int y = GET_Y_LPARAM(lp), x = GET_X_LPARAM(lp);
         tabBarPress(y);
+        if (statsAt(x, y)) return 0; // nel pannello F12, come il clic
         // Doppio clic nella casella: la parola. Non se il primo clic era su una voce di menu che l'ha
         // fatta comparire lì sotto ("Rinomina" sopra il nome, in Icone): il secondo non va a lei
         if (nowMs() - g_menuClickAt >= GetDoubleClickTime() && fieldMouseDown(x, y, false, true)) return 0;

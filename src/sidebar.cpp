@@ -835,14 +835,21 @@ static const SideItem* sideItem(int i) {
 // --- preferiti col mouse: riordinare e togliere ----------------------------------------
 // Un preferito si trascina tra gli altri (solo nella barra: non sposta la cartella vera); per
 // questo il clic vale al rilascio, come nella navigazione di Explorer. Sotto il mouse ha a destra
-// un cestino, nella colonna delle frecce dei titoli: il primo clic chiede conferma sul posto
+// un cestino, nella colonna delle frecce dei titoli (o alla sua sinistra, se lì c'è il glifo "non
+// raggiungibile" o l'anello: favTrashX): il primo clic chiede conferma sul posto
 // ("Togli?" in C_ERR), il secondo toglie. Uscendo dalla voce o con Esc la conferma si annulla:
 // niente dialoghi.
 
-// Cestino del preferito sotto il mouse: indice, o -1
+static float favTrashX(int i);
+
+// Cestino del preferito sotto il mouse: indice, o -1. Nella colonna delle frecce fino al bordo; con
+// il glifo "non raggiungibile" o l'anello alla sua destra, solo fino a loro (favTrashX, sideOffAt)
 static int favTrashAt(int x, int y) {
     int si = sideHit(x, y);
-    return si >= 0 && si < (int)A.favs.size() && x >= sideChevronX() - px(ui::GAP_S) ? si : -1;
+    if (si < 0 || si >= (int)A.favs.size()) return -1;
+    float tx = favTrashX(si), chx = sideChevronX();
+    if (x < tx - px(ui::GAP_S)) return -1;
+    return tx < chx && x >= chx - px(ui::GAP_XS) ? -1 : si;
 }
 
 // Posizione d'inserimento (0…n) più vicina al punto y, tra le voci dei preferiti
@@ -987,26 +994,31 @@ static bool sideNetResult(const std::wstring& p, DWORD err) {
 }
 
 // Quanto è entrato il cestino del preferito i (1: tutto; 0: niente, o non è un preferito): segue
-// l'hover in dissolvenza, e armato resta; non mentre si riordina. Disegno, glifo e menu del glifo
-// usano questo, così il clic trova il glifo dove si vede anche mentre il cestino entra
+// l'hover in dissolvenza, e armato resta; non mentre si riordina
 static float favTrashIn(int i) {
     if (i < 0 || i >= (int)A.favs.size() || A.favDropAt >= 0) return 0;
     return A.favTrashArmed == i ? 1.0f : hoverAlpha(A.sideFade, i);
 }
 
-// Dove sta il glifo "non raggiungibile" della voce i: nella colonna delle frecce; in un preferito, a
-// sinistra del cestino quanto il cestino è entrato
-static float sideOffX(int i) {
-    return sideChevronX() - favTrashIn(i) * ((float)F.lineH + px(ui::GAP_M));
+// Dove sta il cestino del preferito i: nella colonna delle frecce; se lì c'è il glifo "non
+// raggiungibile" (o l'anello di un preferito-file che si apre), che resta fermo, alla sua sinistra a
+// GAP_M. Niente si sposta sotto il mouse: il clic arrivato sul glifo mentre il cestino entra apre il
+// menu del glifo (DESIGN §7)
+static float favTrashX(int i) {
+    float chx = sideChevronX();
+    if (i < 0 || i >= (int)A.favs.size()) return chx;
+    const SideItem& f = A.favs[i];
+    return sideOff(f) || favOpening(f) ? chx - ((float)F.lineH + px(ui::GAP_M)) : chx;
 }
 
-// Glifo "non raggiungibile" sotto il mouse: indice della voce (come sideHit), o -1
+// Glifo "non raggiungibile" sotto il mouse (sempre nella colonna delle frecce): indice della voce
+// (come sideHit), o -1
 static int sideOffAt(int x, int y) {
     int si = sideHit(x, y);
     if (si < 0 || si == (int)A.favs.size()) return -1; // Questo PC
     const SideItem* it = sideItem(si);
     if (!it || !sideOff(*it)) return -1;
-    float gx = sideOffX(si), g = px(ui::GAP_XS);
+    float gx = sideChevronX(), g = px(ui::GAP_XS);
     return x >= gx - g && x < gx + F.lineH + g ? si : -1;
 }
 
@@ -1093,24 +1105,26 @@ static void drawSidebar(double dt) {
             rrect(tx, by, bw, bh, bh * 0.5f, C_LINE); // barra: estremità arrotondate
             rrect(tx, by, std::max(bh, floorf(bw * (float)used)), bh, bh * 0.5f, used > 0.9 ? C_ERR : C_SCROLL);
         }
-        // Preferito sotto il mouse: cestino nella colonna delle frecce, in dissolvenza con l'hover
+        // Preferito sotto il mouse: cestino nella colonna delle frecce (o alla sinistra del glifo,
+        // favTrashX), in dissolvenza con l'hover
         // (non mentre si riordina); cliccato una volta resta, in C_ERR, con "Togli?" accanto
         float ta = favTrashIn(idx), chx = sideChevronX(), g = px(ui::GAP_XS);
         bool armed = ta > 0 && A.favTrashArmed == idx;
         if (ta > 0) {
             bool hot = armed || A.favTrashHover == idx;
             float ga = armed ? ta : ta * hoverAlpha(A.sideGlyphFade, idx * 2);
-            if (ga > 0) rrect(chx - g, y + g, (float)F.lineH + g * 2, A.sideItemH - g * 2, px(ui::R_S), fadeA(C_HOVER_STRONG, ga));
-            drawUiIcon(chx, y, (float)F.lineH, A.sideItemH, IC_DELETE, fadeA(armed ? C_ERR : hot ? C_TEXT : C_DIM, ta));
-            right = chx - px(ui::GAP_M);
+            float tx = favTrashX(idx);
+            if (ga > 0) rrect(tx - g, y + g, (float)F.lineH + g * 2, A.sideItemH - g * 2, px(ui::R_S), fadeA(C_HOVER_STRONG, ga));
+            drawUiIcon(tx, y, (float)F.lineH, A.sideItemH, IC_DELETE, fadeA(armed ? C_ERR : hot ? C_TEXT : C_DIM, ta));
+            right = tx - px(ui::GAP_M);
         }
-        // Non raggiungibile: nella colonna delle frecce; in un preferito il cestino che entra lo
-        // spinge a sinistra, con la stessa dissolvenza (sideOffX). Si clicca: fondo come il cestino.
+        // Non raggiungibile: fermo nella colonna delle frecce; in un preferito il cestino entra alla
+        // sua sinistra (favTrashX). Si clicca: fondo come il cestino.
         // Un preferito-file che si sta aprendo ha l'anello allo stesso posto, glifo o no: con la rete
         // appena caduta il glifo arriverebbe solo dopo l'attesa
         bool opening = favOpening(it);
         if (off || opening) {
-            float gx = sideOffX(idx);
+            float gx = chx;
             float ga = off ? hoverAlpha(A.sideGlyphFade, idx * 2 + 1) : 0;
             if (ga > 0) rrect(gx - g, y + g, (float)F.lineH + g * 2, A.sideItemH - g * 2, px(ui::R_S), fadeA(C_HOVER_STRONG, ga));
             if (opening || sideReconnecting(it)) drawSpinner(gx + F.lineH * 0.5f, y + A.sideItemH * 0.5f, floorf(FI.lineH * ui::SPIN_SIZE), C_DIM);

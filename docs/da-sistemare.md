@@ -29,6 +29,22 @@ la voce passa in "Da correggere" con "deciso da Zyruel il …, motivo: …". Il 
 
 ## Da correggere
 
+- [ ] **Il cestino di un preferito-file salta di posto quando compare l'anello** (controllo del
+  4/12, dubbio; `favTrashX` in `sidebar.cpp`). Il cestino sta a sinistra della colonna delle frecce
+  quando lì c'è il glifo o l'anello di un file che si apre: sulla rete lenta l'anello compare dopo
+  `LOADING_AFTER` e sparisce a fine giro, e il cestino si sposta senza dissolvenza. Andando sul
+  cestino proprio allora il clic può cadere sul nome e riaprire il file. Proposta: decidere la
+  posizione all'ingresso del mouse sulla voce e tenerla finché resta lì.
+- [ ] **Rinomina di una voce più alta della lista, poi la finestra ridimensionata** (controllo del
+  4/12, dubbio; `beginRename` in `shell.cpp`, `layoutItems` in `app.cpp`). La voce non è mai "tutta
+  in vista", così a ogni cambio di geometria `ensureVisible` rimostra la cima e la casella torna
+  sotto le barre. Proposta: con `A.renaming` lo stesso scorrimento al fondo della voce in
+  `layoutItems` (o dentro `ensureVisible`).
+- [ ] **Barra di scorrimento di un menu con separatori** (controllo del 4/12, solo aspetto;
+  `menuFitFrom` in `menu.cpp`, `drawMenu` in `render.cpp`). Le voci visibili cambiano scorrendo e
+  il cursore della barra cambia lunghezza; scorrendo, un separatore può restare come prima riga.
+  Proposta: saltare i separatori in testa e calcolare la barra sulle altezze in pixel.
+
 - [ ] **Cartella su un'unità di rete collegata, rinominata da fuori: il percorso diventa UNC**
   (ricontrollo del 4/12, da verificare; `watch.cpp`, `onDirMoved`). `GetFinalPathNameByHandleW`
   con `VOLUME_NAME_DOS` su `Z:` collegata a `\\server\condivisione` (o su una `subst`) dà
@@ -68,11 +84,6 @@ la voce passa in "Da correggere" con "deciso da Zyruel il …, motivo: …". Il 
   gli servono gli avvisi e un'uscita a scelta (o una modalità "verifica" che compila le due
   varianti e dice solo gli avvisi).
 
-- [ ] **Un menu con separatori non scorre** (controllo del 3/12, non prioritario; `menuPlace` in
-  `menu.cpp`, `if (!seps && …)`). Il menu di un file ha 14 voci e 5 separatori, circa 410 px a
-  100%: in una finestra bassa (circa 300 px) Proprietà e Altre opzioni… escono dal fondo e non si
-  raggiungono. Far scorrere anche i menu con i separatori, o contarli nel calcolo delle voci visibili.
-
 - [ ] **Due notifiche e una rilettura da sole aprendo la cartella di `prove\cartella.sh`** (visto
   il 2/12 notte provando l'osservatore, causa non cercata). Aperta la cartella di prova (con
   collegamento, zip, json, file nascosti) e senza toccare niente, F12 dice "2 notifiche · 1
@@ -80,14 +91,6 @@ la voce passa in "Da correggere" con "deciso da Zyruel il …, motivo: …". Il 
   solo tre `.txt` 0 e 0. Forse [z]f stesso tocca qualcosa leggendola (destinazione del
   collegamento, icone della shell, anteprima del primo elemento) e l'osservatore lo vede: una
   lettura in più a ogni apertura di cartelle così. Da cercare togliendo un tipo di file alla volta.
-
-- [ ] **Rinomina fuori vista con la lista più bassa di una voce** (visto da Claude il 3/12 nelle
-  prove della 1.0.0-beta.12, minore; funzione sospetta: lo scorrimento che porta in vista la voce
-  all'apertura della rinomina, `beginRename` in `app.cpp`). Finestra alta 680 px a 100%, anteprima
-  in basso, lista alta circa 260 px, vista Icone grandi: la voce in basso, tagliata sopra, col nome
-  visibile; Rinomina dal menu la fa scorrere fino a mostrarne la cima, e il nome con la casella
-  della rinomina finisce sotto la barra in fondo, invisibile (la rinomina è aperta: con la
-  rotellina si vede). Con una voce più alta della lista conviene mostrare la casella, non la cima.
 
 - [ ] **Percorso di rete scritto in "Vai a": si apre una cartella vuota invece della cartella giusta**
   (visto da Zyruel al lavoro il 30/11 su un Windows Server, non riprodotto). Scrivendo
@@ -102,23 +105,6 @@ la voce passa in "Da correggere" con "deciso da Zyruel il …, motivo: …". Il 
   righe di `z-f-log.txt` di quel momento; se si ripete scrivendo di nuovo il percorso intero
   (forse un collegamento DFS o l'enumerazione basata sull'accesso, non verificato). Da notare
   comunque: `ERROR_FILE_NOT_FOUND` vale "vuota" per ogni cartella, non solo per una radice.
-
-- [ ] **Il glifo di un preferito resta fermo, il cestino entra alla sua sinistra** (`sidebar.cpp`,
-  `sideOffAt`, `favTrashIn`; deciso da Zyruel il 2/12/2026, motivo: niente si sposta sotto il
-  mouse; le strade non prese in `idee.md`). Oggi il cestino entra e spinge il glifo a sinistra:
-  misurato il 2/12 sera con `prove\clic.py`, già 37 ms dopo l'arrivo sul glifo di
-  `\\127.0.0.1\nonesiste` il clic arma il cestino ("Togli?") invece di aprire il menu del glifo.
-  Da fare: il glifo resta nella sua colonna e il cestino entra alla sua sinistra, a `GAP_M`, con la
-  stessa dissolvenza (il nome si accorcia di una colonna in più); cambia DESIGN §7 ("voci non
-  raggiungibili", dove oggi c'è "spinge il glifo alla sua sinistra").
-
-- [ ] **Sotto il pannello F12 non passa niente** (`input.cpp`, `listmouse.cpp`; deciso da Zyruel
-  il 2/12/2026, motivo: come gli altri pannelli sovrapposti). Oggi sopra il pannello non compare il
-  tooltip di ciò che sta sotto (`tipTarget`, `A.statsX/Y/W/H`), ma hover, manina e clic arrivano
-  alla lista: sopra una riga con la destinazione di un collegamento compare la manina, e il clic
-  sul pannello apre la cartella della destinazione (o seleziona la voce sotto). Da fare: col mouse
-  dentro il pannello niente hover né clic su ciò che sta sotto; poi si toglie il "da fare" da
-  DESIGN ("Pannello F12").
 
 - [ ] **Indietro e Avanti ritrovano la voce di ogni passo** (`app.cpp`, `goBack`, cronologia;
   deciso da Zyruel il 2/12/2026, motivo: si riprende da dove si era; le strade non prese in
@@ -145,18 +131,3 @@ la voce passa in "Da correggere" con "deciso da Zyruel il …, motivo: …". Il 
   da 256 px), creato al primo uso, e i posti dell'atlante della lista che seguono solo il riquadro
   della lista (al 20% migliaia di posti); misurare in F12 e aggiornare ARCHITETTURA ("Memoria").
   La prova a 175% di `prove\da-verificare.md` si rifà dopo.
-
-- [ ] **Pannello F12 con l'anteprima in basso: copre anche l'anteprima** (`render.cpp`, pannello
-  statistiche; deciso da Zyruel il 2/12/2026, motivo: serve leggere tutto). Oggi il pannello sta
-  tra la riga del percorso e le barre della lista, e con l'anteprima in basso le barre sono quelle
-  sopra l'anteprima (`A.footY` = `A.prevY`): visto il 2/12 sera a 984 × 672, 8 righe per colonna,
-  16 delle circa 70; con la lista al minimo (`PREVIEW_LIST_ROWS`) 2–3. Da fare: con `A.prevBottom`
-  il pannello scende fino alle barre dell'anteprima; cambia DESIGN ("Pannello F12", "tra la riga
-  del percorso e le barre della lista").
-
-- [ ] **Allargando Tipo o Data cede Nome, non Destinazione** (`app.cpp`, `layoutItems`, e
-  `listmouse.cpp`, `colSetWidth`; visto l'1/12): DESIGN (colonne di Dettagli) dice "allargando una
-  colonna, lo spazio lo cede Destinazione, fino al suo minimo", come il commit a6150e0, ma a
-  finestra larga cede Nome (prende quello che avanza) e Destinazione resta com'è; Destinazione
-  cede solo quando Nome è al minimo. Da correggere il codice secondo DESIGN e riscrivere la prova
-  "Nome non si muove" di `prove\da-verificare.md` (tolta il 2/12 in 3dc5b24).

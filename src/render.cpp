@@ -148,7 +148,7 @@ static void drawMenu(double dt) {
         if (kn) drawText(keysX, y + textOff, it.keys, kn, fadeA(!it.enabled ? C_FAINT : i == m.hot ? C_DIM_SEL : C_DIM, k));
         y += m.ih;
     }
-    drawPanelScroll(m.x + m.w, my + m.vpad, m.visible * m.ih, m.first, m.visible, (int)m.items.size(), k);
+    drawPanelScroll(m.x + m.w, my + m.vpad, m.h - m.vpad * 2, m.first, m.visible, (int)m.items.size(), k);
 }
 
 // Il permesso di disegnare un frame (lo swapchain ha posto): il ciclo principale lo ottiene
@@ -942,10 +942,12 @@ static void render() {
         // righe (gruppi, filtro, collegamenti, un trascinamento) o in una finestra bassa usciva in alto
         // e le prime, le più guardate, non si vedevano. Le righe che non ci stanno in una colonna vanno
         // in colonne affiancate, verso sinistra; se neanche così ci stanno (finestra bassa e stretta)
-        // si perdono le ultime, mai le prime
+        // si perdono le ultime, mai le prime. Con l'anteprima in basso scende fino alle barre
+        // dell'anteprima (pvGeom): sopra quelle della lista, con la lista bassa, restano poche righe
         float lh = (float)F.lineH + px(ui::GAP_S), colGap = px(ui::GAP_XL);
         float pw = std::min(px(ui::STATS_W), W - 2 * A.padX - A.sbW); // anche nella finestra più stretta
-        float top = A.sideTop + px(ui::GAP_M), bottom = A.footY - A.footH - px(ui::GAP_M);
+        float barsTop = A.prevBottom && A.prevW > 0 ? A.prevY + A.prevH - A.statusH : A.footY - A.footH;
+        float top = A.sideTop + px(ui::GAP_M), bottom = barsTop - px(ui::GAP_M);
         int fit = std::max(1, (int)((bottom - top - px(ui::GAP_XL) - lh) / lh)); // righe per colonna ("F12 chiude" a parte)
         int maxCols = std::max(1, (int)((W - 2 * A.padX - A.sbW + colGap) / (pw + colGap)));
         constexpr int kMaxCols = 8; // le righe sono al più 128: 8 colonne bastano fino a 16 righe per colonna
@@ -965,9 +967,9 @@ static void render() {
         float ph = colRows * lh + px(ui::GAP_XL) + lh, pwAll = cols * pw + (cols - 1) * colGap;
         PanelEnter e = panelEnter(A.statsOpenedAt, ui::DUR_MENU);
         float k = e.k;
-        float sx = W - pwAll - A.padX - A.sbW, sy = A.footY - A.footH - ph - px(ui::GAP_M) - e.dy; // sopra le barre della lista
+        float sx = W - pwAll - A.padX - A.sbW, sy = barsTop - ph - px(ui::GAP_M) - e.dy; // sopra le barre in fondo
         drawPanel(sx, sy, pwAll, ph, px(ui::R_M), k);
-        A.statsX = sx; A.statsY = sy; A.statsW = pwAll; A.statsH = ph; // per il tooltip (tipTarget)
+        A.statsX = sx; A.statsY = sy; A.statsW = pwAll; A.statsH = ph; // per statsAt: a ciò che copre non arriva niente
         for (int c = 0; c < cols; c++) {
             float yy = sy + px(ui::GAP_M);
             float lx = sx + c * (pw + colGap) + px(ui::GAP_L), vx = sx + c * (pw + colGap) + pw - px(ui::GAP_L);
