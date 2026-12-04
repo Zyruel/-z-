@@ -745,6 +745,15 @@ condivise sono in `app.h`.
     superiore: se la cartella corrente viene rinominata o spostata la segue
     (`GetFinalPathNameByHandleW`); se viene eliminata o finisce nel Cestino, risale di un livello.
     Aprire e chiudere le cartelle osservate lo fa il thread.
+  - **Sottocartelle appena scritte:** NTFS tiene nella cartella sopra una copia delle date di ogni
+    sottocartella e la aggiorna solo al primo accesso dopo una scrittura dentro. Aprendo una
+    cartella, la lettura delle sottocartelle (dimensioni, anteprima) fa quell'accesso e arriva
+    "modificato": di solito la rilettura porta la data vera, che la lettura aveva indietro; a volte
+    era già giusta. L'ora dell'ultimo accesso da sola non dà notifiche (`prove\accesso-prova.cpp`).
+    - Non si filtra: un filtro sull'ora perde la compressione, che cambia un attributo senza
+      spostare l'ora di cambio; il confronto con la lista risparmierebbe solo le date già giuste.
+    - *Misurato* (4/12): cartella di `prove\cartella.sh`, 2 notifiche su 2 con la data indietro;
+      nella prova, 1 su 3 uguale.
   - **Unità collegate e subst:** `GetFinalPathNameByHandleW` dà il percorso vero
     (`\\server\condivisione\…` per una `Z:` collegata, la cartella sostituita per una `subst`). Il
     thread ricava le due radici, quella vera e quella mostrata, dalle cartelle uguali in fondo ai

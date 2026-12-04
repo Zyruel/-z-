@@ -38,20 +38,6 @@ la voce passa in "Da correggere" con "deciso da Zyruel il …, motivo: …". Il 
   ARCHITETTURA, "Misure e diagnostica"); nelle prove `giri 10` e `tre 012` di quella notte non è successo. Alla
   prossima volta che compare: leggere le righe e decidere se spostare qualcosa su un thread.
 
-- [ ] **Una rilettura in più aprendo una cartella con sottocartelle non lette da un'ora** (visto il
-  2/12 notte nella cartella di `prove\cartella.sh`, "2 notifiche · 1 ricariche" in F12; *causa
-  trovata* il 4/12 notte). Leggere una sottocartella (dimensioni, anteprima, [z]f stesso) aggiorna
-  la sua ora dell'ultimo accesso, perché su questo PC la gestisce il sistema
-  (`fsutil behavior query disablelastaccess` = 2), e l'osservatore riceve "modificato" su di lei
-  anche senza `FILE_NOTIFY_CHANGE_LAST_ACCESS`: si rilegge tutta la cartella per niente. Provato
-  senza [z]f con un osservatore in Python: elencare `foto` e `documenti` dà una notifica ciascuna
-  (`lavoro` no: l'aveva appena letta Compress-Archive); creazione, scrittura e "cambio" della
-  cartella restano uguali, cambia solo l'accesso. Proposta (da provare): `ReadDirectoryChangesExW`
-  con `ReadDirectoryNotifyExtendedInformation` (Windows 10 1709+) in `watch.cpp`, e una notifica
-  fatta solo di "modificato" con data di scrittura e di cambio anteriori all'inizio della lettura
-  non rilegge; dove non c'è (rete, FAT) resta com'è ora. In una cartella con molte sottocartelle è
-  una lettura intera in più alla prima apertura.
-
 - [ ] **Percorso di rete scritto in "Vai a": si apre una cartella vuota invece della cartella giusta**
   (visto da Zyruel al lavoro il 30/11 su un Windows Server, non riprodotto). Scrivendo
   `\\server\condivisione\sub` e Invio si apriva "sub" vuota; con `\\server\condivisione\` e Invio
