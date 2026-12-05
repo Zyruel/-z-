@@ -18,6 +18,10 @@ meglio o in modo diverso) e **Correzioni** (errori sistemati). Una parte senza v
 
 - **Nuovo file:** nel menu col tasto destro, o con Ctrl+Shift+F, crea "Nuovo file.txt", vuoto, e
   parte subito la rinomina; Ctrl+Z lo toglie, finché non ci si scrive, senza passare dal Cestino.
+- **Finestre riaperte dopo un crash:** le finestre e le loro schede si salvano mentre si lavora;
+  se [z]f si chiude male (un crash, una chiusura forzata) al riavvio tornano tutte, anche con
+  "Schede riaperte all'avvio" spento, con un avviso. Con l'opzione accesa ora si riaprono tutte le
+  finestre, non solo la prima.
 
 ### Ottimizzazioni
 

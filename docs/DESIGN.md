@@ -610,6 +610,19 @@ dell'applicazione: ogni comando ha il suo posto, e un menu che li raccoglie sare
   Un clic sull'icona controlla di nuovo con le opzioni aperte (l'anello, poi l'icona del
   risultato); con una versione pronta chiude e riapre tutte le finestre di [z]f con le loro schede.
   L'esito arriva come avviso nella barra di stato ("… o subito dalle opzioni"), mai con un dialogo.
+- **Finestre riaperte** (`tabs.cpp`): le finestre del processo principale, con le loro schede e
+  il loro posto, si salvano mentre si lavora, un secondo dopo l'ultimo cambio (schede, cartella,
+  posto o misura della finestra, profilo).
+  - Con "Schede riaperte all'avvio" si riaprono tutte, com'erano quando si è chiusa l'ultima
+    (chiudere una finestra mentre le altre restano la toglie).
+  - Dopo un crash o una chiusura forzata si riaprono tutte anche con l'opzione spenta, e la prima
+    dice "[z]f non si era chiuso bene: finestre e schede riaperte" (avviso d'errore, §7 "Avvisi").
+  - Se [z]f cade di nuovo nei primi 10 s dopo averle riaperte, all'avvio dopo non si riaprono (una
+    cartella che lo fa cadere non lo farebbe cadere a ogni avvio): una finestra sola, con "[z]f si
+    era chiuso di nuovo riaprendo le finestre: non riaperte".
+  - Mentre un altro [z]f principale è ancora aperto (non ha risposto in tempo a chi avviava il
+    secondo) non si riapre niente.
+  - La prima finestra si apre dove la mette Windows, le altre dov'erano e dietro di lei.
 - **Pulsanti a icona** (⚙, ▯, ← → ↑, ☆, ◨, pulsanti di sistema): quadrati o larghi `NAV_W` righe,
   icona centrata, hover come le voci. Disattivati in `C_FAINT` (← senza cronologia). Uno stato
   attivo si mostra col colore dell'icona (☆ piena in `C_ACCENT` se la cartella è tra i preferiti).
@@ -1432,6 +1445,18 @@ tutte le sue finestre. Le strade non prese sono in
   ognuna con le sue schede, anche senza l'opzione delle schede salvate. Le schede si salvano
   mentre si lavora (con `saveDataAsync`), non solo alla chiusura. Motivo (proposto da Claude, da
   confermare): il prezzo del processo unico non deve essere il lavoro perso.
+  - *Con "Schede riaperte all'avvio" — Deciso (Zyruel, 5/12):* un avvio normale riapre tutte le
+    finestre dell'ultima sessione, come dopo un crash. Non presa: solo la finestra principale, come
+    fino alla 1.0.0-beta.12. Motivo (proposto da Claude, da confermare): un percorso solo, coerente
+    con "Profili e schede salvate" (sotto).
+  - *L'avviso — Deciso (Zyruel, 5/12):* "[z]f non si era chiuso bene: finestre e schede riaperte".
+    Non presi: "Dopo un crash: …" (falso se il processo è stato chiuso a forza), "Finestre e schede
+    di prima riaperte" (non dice che qualcosa è andato storto). Motivo (proposto da Claude, da
+    confermare): vale anche per una chiusura dal Task Manager.
+  - *Un crash mentre si riaprono — Proposta (Claude, 5/12):* nei primi 10 s dopo la riapertura un
+    altro crash non fa riaprire le finestre all'avvio dopo, con "[z]f si era chiuso di nuovo
+    riaprendo le finestre: non riaperte". Motivo: una cartella che fa cadere [z]f lo farebbe cadere
+    a ogni avvio.
 - **Nuova finestra — Deciso (Zyruel, 3/12):** sempre nello stesso processo, anche per le cartelle
   aperte da fuori (`forwardToRunning`, `finestre_separate`). Le finestre di prova (`z-f-dev`)
   restano un processo a parte perché sono un altro exe. Motivo (proposto da Claude, da

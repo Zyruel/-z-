@@ -101,7 +101,7 @@ condivise sono in `app.h`.
 | `render.cpp` | disegno di un frame, voci di una lista (`drawListItems`, anche per l'anteprima), pannelli sovrapposti (`drawPanel`) e pannello F12 |
 | `shell.cpp` | menu completo della shell e comandi della shell (su un thread loro), appunti, rinomina nella riga |
 | `fileops.cpp` | operazioni sui file su un thread (`IFileOperation` con l'esito di ogni elemento, rinomina, nuova cartella, nuovo file), cronologia per annullare e ripetere |
-| `tabs.cpp` | schede: scambio dello stato, barra delle schede, riapertura all'avvio |
+| `tabs.cpp` | schede: scambio dello stato, barra delle schede, sessione in schede.txt e riapertura all'avvio o dopo un crash |
 | `sidebar.cpp` | barra laterale: preferiti (file in `%APPDATA%\z-f`), unità e percorsi di rete, letti su thread separati |
 | `integration.cpp` | [z]f al posto di Explorer: chiavi in HKCU, salvataggio e ripristino dei valori precedenti |
 | `update.cpp` | aggiornamento automatico dalle Release di GitHub (WinHTTP, JSON, versioni, impronta e firma con CNG), scambio dell'exe, riavvio di tutte le finestre, icona di stato |
@@ -243,7 +243,8 @@ condivise sono in `app.h`.
     valori semplici sono `thread_local` diretti, con inizializzazione costante;
   - restano del processo le cache e le loro code (`IS`, `THS`, `DS`, `LK`, zip), impostazioni e
     scritture (`g_saveLock`…), le modifiche ai profili in attesa di scrittura (`g_profOps`, numerate
-    da `g_profOpGen`), aggiornamento (`U`), l'ultima finestra di [z]f usata per i dialoghi
+    da `g_profOpGen`), la sessione in `schede.txt` (`g_session`, `g_sessionLock`, `tabs.cpp`),
+    aggiornamento (`U`), l'ultima finestra di [z]f usata per i dialoghi
     (`fdLastZf`; l'aggancio dei dialoghi, `FD`, è della finestra), shader, registro, `g_dropTarget` (senza
     stato: OLE lo chiama sul thread che l'ha registrato) e le misure di F12 scritte dai thread
     (`g_profMergeUs`, `g_fdJumpUs`);
@@ -925,19 +926,65 @@ condivise sono in `app.h`.
   background, e una scheda lasciata a metà caricamento riprende quando ci si torna. Le schede
   aperte in background dalla stessa scheda si accodano in ordine, come nei browser.
 - **Riapertura all'avvio** (opzione `riapri_schede`, spenta di solito):
-  - **Scrittura:** uscendo (`WM_DESTROY`, e `WM_ENDSESSION` quando Windows si spegne, che può
-    chiudere il processo senza `WM_DESTROY`) la finestra principale scrive in
-    `%APPDATA%\z-f\schede.txt` (`tabsSerialize`) la scheda attiva e, per ogni scheda, cartella e
-    voce selezionata, anche delle schede mai aperte. Con un profilo in uso la prima riga è
-    `profilo=<nome>`, e il nome torna sul pulsante dei profili.
+  - **Il file** (la sessione; comportamento in DESIGN §7, "Finestre riaperte"): il processo
+    principale tiene in `%APPDATA%\z-f\schede.txt` tutte le sue finestre mentre si lavora, con
+    l'opzione accesa o spenta. Formato (`winsSerialize`, lo stesso di `riavvio-<pid>.txt`): le
+    schede della prima finestra (la principale, se è ancora aperta), poi ogni altra dopo la sua
+    riga `finestra=<posto>` (`placeText`). Per finestra: `profilo=<nome>` se c'è un profilo in uso,
+    la scheda attiva e, per ogni scheda, cartella e voce selezionata (`tabsSerialize`), anche delle
+    schede mai aperte. Finché il processo vive la prima riga è `aperto=<pid>,<nascita>` (l'ora
+    di creazione del processo, `procCreated`: un PID si riusa).
+  - **Quando si scrive:** `sessionTouch` (cartella o scheda attiva cambiata in `updateTitle`, scheda
+    aperta o chiusa, schede riaperte, profilo salvato o tolto, finestra spostata anche con la
+    tastiera, ridimensionata, ingrandita) arma il timer 23 (`SESSION_SAVE_DELAY`, 1 s): una serie di
+    cambi fa una scrittura sola, e il testo uguale all'ultimo non si scrive.
+  - **Chi aspetta:** una finestra entra nel file solo dopo aver creato il suo device
+    (`A.sessionOn`, `winRun`): una che non parte non lascia un falso crash. Finché la principale
+    non ha letto il file (`g_sessionStartWait`, da `sideStartFast` a `onStartTabs`, o finché il
+    messaggio non arriva) il timer non scrive: resta e riprova. Le chiusure (`sessionLeave`,
+    `sessionEnd`) scrivono comunque.
+  - **Le parti del processo:** la tabella delle finestre (`g_session`) con `g_sessionLock`;
+    `saveDataAsync` si chiama dentro il lock, così le versioni di due finestre vanno in coda
+    nell'ordine giusto. Salva solo il processo principale (`g_sessionProc`): non quelli aperti con
+    un'opzione `--` o diventati un processo a sé per la risposta 2 di una versione di prima
+    (`FWD_NEW`), salvo il principale riaperto dopo un aggiornamento (`--principale`).
+  - **Chiusura** (`sessionLeave`, in `WM_DESTROY` dopo `winsClosing`): una finestra che chiude esce
+    dal file; l'ultima ci resta e lo riscrive senza `aperto=` (lo scrive `saveFlush` prima di
+    liberare il mutex); una che chiude insieme a lei ne esce dopo, sempre senza la riga.
+    `WM_ENDSESSION` (`sessionEnd`): Windows si spegne, il file resta con tutte le finestre e senza
+    la riga, non è un crash.
+  - **Riavvio dopo un aggiornamento** (`A.restartOnExit`): nessuna finestra esce e la riga resta. Il
+    processo nuovo legge `riavvio-<pid>.txt` e riscrive `schede.txt` al primo salvataggio; se non
+    parte, l'avvio dopo riapre tutte le finestre come dopo un crash.
   - **Lettura:** all'avvio senza cartella la prima lettura aspetta il thread veloce della barra
-    laterale, che subito dopo `impostazioni.txt` legge `schede.txt` e lo consegna (`WM_APP_START`,
-    `tabsRestore`): si apre la scheda attiva, le altre restano in attesa come quelle aperte in
-    background. Avviando [z]f su una cartella, le schede riaperte vanno prima e quella cartella
-    resta attiva (senza doppioni).
-  - Solo la finestra principale (la prima del processo principale): quelle aperte con "Nuova
-    finestra" o da fuori con `finestre_separate` non si riaprono (fase 4 del processo unico, prompt
-    035), e quelle dei processi aperti con un'opzione `--` non salvano niente.
+    laterale, che subito dopo `impostazioni.txt` legge sempre `schede.txt` (nella finestra
+    principale) e lo consegna (`WM_APP_START`), con le righe solo se sono da riaprire
+    (`sessionStartLines`, sotto) o se `riapri_schede` è acceso.
+  - **`sessionStartLines`** guarda il processo della prima riga (vivo: `GetExitCodeProcess` dà
+    `STILL_ACTIVE` e l'ora di nascita è la stessa; un processo finito di cui la segnalazione degli
+    errori di Windows tiene un handle non conta):
+    - `aperto=` di un processo che non c'è più: crash (`StartTabs::crashed`), si riaprono tutte, con
+      l'avviso;
+    - `riaperto=` di un processo che non c'è più: è caduto riaprendole (una cartella che fa cadere
+      [z]f), non si riaprono, con un altro avviso;
+    - un processo ancora vivo: una sessione in corso (un secondo processo principale, quando la
+      consegna della cartella non è riuscita), non si riapre niente e questo processo non salva
+      (`StartTabs::otherLive`, che spegne `g_sessionProc`).
+  - **Dopo un crash** `onStartTabs`, prima di aprire le cartelle e solo con il device, scrive
+    `riaperto=` con le finestre di prima, e ogni finestra del processo lo tiene fino a
+    `SESSION_REOPEN_GRACE` (10 s, `g_sessionReopenUntil`); ognuna aperta in quel tempo arma il
+    timer 24 (`sessionReopenArm`) e allora salva subito (non dopo il secondo di `sessionTouch`),
+    così il file torna `aperto=` anche se la principale è stata chiusa prima.
+  - **Riapertura:** `onStartTabs` toglie i blocchi `finestra=` (le altre finestre, aperte dopo il
+    primo frame da `restartOpenRest`, come dopo un aggiornamento) e `tabsRestore` apre la scheda
+    attiva; le altre restano in attesa come quelle aperte in background. Avviando [z]f su una
+    cartella, le schede riaperte vanno prima e quella cartella resta attiva (senza doppioni). Lo
+    `schede.txt` di prima (una finestra, senza segno) si legge uguale.
+  - *Misurato* (5/12/2026, z-f-dev MSVC): una sessione con due finestre riaperte dopo una chiusura
+    forzata, una chiusa e poi l'altra, 4 scritture; avvio e chiusura di una finestra sola, 2. Il
+    numero va nel registro alla chiusura ("sessione: scritture", nel codice). Non misurato: la
+    lettura di `schede.txt` all'avvio con l'opzione spenta (`--prova-avvio` è un processo a sé,
+    che non lo legge).
 - **Profili** (`profiles.cpp`; comportamento in DESIGN §7, "Profili"): le righe di
   `tabsSerialize` più quelle dell'anteprima di `impostazioni.txt` (`anteprima`,
   `anteprima_posizione`, `anteprima_larghezza`, `anteprima_altezza`), salvate con un nome.

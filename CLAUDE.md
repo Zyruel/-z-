@@ -154,7 +154,7 @@ Come si compila e si prova, passo per passo: `/prova` (skill in `.claude/skills/
 - **Operazioni sui file** (`fileops.cpp`): copia, sposta, Cestino passano da `foRun`
   (`IFileOperation` con l'esito di ogni elemento) e si registrano con `undoPush`; rinomina e
   nuova cartella da `fsStart`. Un'operazione nuova sui file passa da lì, così si può annullare.
-- **File di [z]f** in `%APPDATA%\z-f` (`preferiti.txt`, `impostazioni.txt`, `recenti.txt`, `viste.txt`, `profili.txt`, `annulla.txt` e `schede.txt` solo con le loro opzioni, `riavvio-<pid>.txt` per un istante durante un aggiornamento),
+- **File di [z]f** in `%APPDATA%\z-f` (`preferiti.txt`, `impostazioni.txt`, `recenti.txt`, `viste.txt`, `profili.txt`, `annulla.txt` solo con la sua opzione, `schede.txt` (le finestre del processo principale, sempre), `riavvio-<pid>.txt` per un istante durante un aggiornamento),
   letti all'avvio dal thread veloce della barra laterale e scritti solo con `saveDataAsync`, che
   usa un file temporaneo e poi lo rinomina.
 - **Scorciatoie:** la tabella `kShortcuts` in `options.cpp` è l'elenco di riferimento. Ogni tasto

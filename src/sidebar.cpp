@@ -158,6 +158,7 @@ static DWORD WINAPI sideFastThread(void* p) {
     // Le schede da riaprire, subito: la prima cartella le aspetta (main.cpp), il resto no
     if (L->startTabs) {
         StartTabs* s = new StartTabs;
+        bool session = false; // letto schede.txt: le finestre aspettano onStartTabs (g_sessionStartWait)
         if (!L->profile.empty()) { // le righe dell'anteprima dopo quelle di impostazioni.txt: valgono loro
             // Un file che non si apre adesso (un'altra finestra lo sta sostituendo) si riprova: solo
             // qui, una finestra aperta con un profilo, l'avvio normale non aspetta
@@ -168,18 +169,26 @@ static DWORD WINAPI sideFastThread(void* p) {
                 s->missingUnread = !L->profilesOk;
             }
         } else if (!L->startLines.empty()) {
-            s->restart = true;
             s->lines = std::move(L->startLines);
         } else if (L->restartPid) {
             std::wstring name = L"riavvio-" + std::to_wstring(L->restartPid) + L".txt";
-            s->restart = true;
             readDataLines(name.c_str(), s->lines);
             DeleteFileW(zfDataPath(name.c_str()).c_str());
         } else {
-            for (const std::wstring& l : L->settings)
-                if (l == L"riapri_schede=1") { readDataLines(L"schede.txt", s->lines); break; }
+            // La finestra principale: schede.txt si legge sempre, per sapere se il processo di prima
+            // è finito senza chiudersi (sessionStartLines, tabs.cpp); le schede si riaprono allora,
+            // o con riapri_schede
+            readDataLines(L"schede.txt", s->lines);
+            bool reopen = false;
+            for (const std::wstring& l : L->settings) if (l == L"riapri_schede=1") reopen = true;
+            sessionStartLines(s->lines, reopen, s->crashed, s->againCrashed, s->otherLive);
+            session = true;
         }
-        if (!PostMessageW(L->hwnd, WM_APP_START, 0, (LPARAM)s)) delete s;
+        if (!PostMessageW(L->hwnd, WM_APP_START, 0, (LPARAM)s)) {
+            // onStartTabs non arriverà: le scritture non restano ferme per sempre
+            if (session) InterlockedExchange(&g_sessionStartWait, 0);
+            delete s;
+        }
     }
     L->fileFound = readFavFile(L->favs);
     readDataLines(L"recenti.txt", L->recents);
@@ -199,11 +208,15 @@ static void sideStartFast() {
     L->restartPid = A.restartPid;
     L->startLines = std::move(A.startLines);
     L->profile = A.startProfile;
+    // La principale legge schede.txt (sideFastThread): fino a onStartTabs nessuna finestra lo scrive
+    bool readsSession = A.mainInstance && !L->restartPid && L->startLines.empty() && L->profile.empty();
+    if (readsSession) InterlockedExchange(&g_sessionStartWait, 1);
     HANDLE h = CreateThread(nullptr, 0, sideFastThread, L, 0, nullptr);
     if (h) CloseHandle(h);
     else {
         delete L;
         A.sideFastDone = true;
+        if (readsSession) InterlockedExchange(&g_sessionStartWait, 0); // schede.txt non si legge: si può scrivere
         // impostazioni.txt non letto: i valori di adesso sono il punto di partenza, e alle altre
         // finestre vanno solo quelli cambiati dopo, non i predefiniti (settingsShare)
         A.setShared.clear();

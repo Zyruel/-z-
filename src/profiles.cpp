@@ -115,7 +115,7 @@ static int profIndex(const std::wstring& name);
 static void profilesLoaded(const std::vector<std::wstring>& lines) {
     PF.v = profilesParse(lines);
     PF.loaded = true;
-    if (!A.profile.empty() && profIndex(A.profile) < 0) { A.profile.clear(); layout(); }
+    if (!A.profile.empty() && profIndex(A.profile) < 0) { A.profile.clear(); layout(); sessionTouch(); }
     A.dirty = true;
 }
 
@@ -446,6 +446,7 @@ static void profileSave(const std::wstring& raw) {
     A.profile = i >= 0 ? PF.v[i].name : name;
     titleHoldRelease(); // un nome nuovo si vede intero, e la barra si ridispone una volta sola
     layout(); // il nome sul pulsante della barra del titolo
+    sessionTouch(); // il nome del profilo torna con le schede riaperte
     profilesWrite(ProfOp{ false, A.profile, std::move(lines), 0, nullptr });
     notice(L"Profilo " + A.profile + (i >= 0 ? L" aggiornato" : L" salvato"), true);
 }
@@ -454,7 +455,7 @@ static void profileDelete(int i) {
     if (i < 0 || i >= (int)PF.v.size()) return;
     std::wstring name = PF.v[i].name;
     PF.v.erase(PF.v.begin() + i);
-    if (profSame(A.profile, name)) { A.profile.clear(); layout(); }
+    if (profSame(A.profile, name)) { A.profile.clear(); layout(); sessionTouch(); }
     for (size_t k = 0; k < PF.openNew.size();) // aspettava il file per aprirsi: non c'è più (anche se chiesto più volte)
         if (profSame(PF.openNew[k], name)) PF.openNew.erase(PF.openNew.begin() + k);
         else k++;

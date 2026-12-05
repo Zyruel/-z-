@@ -435,6 +435,10 @@ static int winRun(WinStart& s) {
         return 1;
     }
     A.stGfx = winAgeMs();
+    // La finestra è partita: da qui è in schede.txt (prima, una che non parte lascerebbe un falso crash)
+    A.sessionOn = true;
+    sessionTouch();
+    sessionReopenArm(); // aperta mentre il file dice "riaperto=" (dopo un crash)
     fontCreate(A.scale);
     if (s.first) iconInit(); // una volta per processo, prima di iconSetSize: inizializza il lock
     iconSetSize((int)lroundf(ui::LIST_ICON * A.scale));
@@ -521,7 +525,7 @@ static int winRun(WinStart& s) {
             fdStart();             // dialoghi Apri e Salva
             if (s.first) updStartup(); // aggiornamento, del processo: pulizia della versione precedente, primo controllo più tardi
         }
-        // Dopo un aggiornamento, le altre finestre: dopo il primo frame di questa e il suo passaggio
+        // Dopo un aggiornamento o un crash, le altre finestre: dopo il primo frame di questa e il suo passaggio
         // alla GPU (o la GPU che non parte). Prima, ognuna aspettava il driver che questa stava
         // caricando: 171–174 ms al contenuto invece dei 30 di un Ctrl+N
         // Ridotta a icona questa non disegna (area 0×0) e il primo frame non arriverebbe: subito
@@ -622,8 +626,9 @@ static bool placeParse(const wchar_t* p, WinStart& s) {
     return true;
 }
 
-// Dopo un aggiornamento: le altre finestre del processo di prima, ognuna al suo posto e con le sue
-// schede (A.restartRest, da onStartTabs nella prima finestra, che ha letto riavvio-<pid>.txt).
+// Dopo un aggiornamento, un crash o con riapri_schede: le altre finestre del processo di prima, ognuna
+// al suo posto e con le sue schede (A.restartRest, da onStartTabs nella prima finestra, che ha letto
+// riavvio-<pid>.txt o schede.txt).
 // Le apre il ciclo di winRun quando la prima ha il suo frame e il suo device definitivo
 static void restartOpenRest() {
     for (RestartRest& r : A.restartRest) {
@@ -668,6 +673,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
     // processo principale che si riapre dopo un aggiornamento (--principale) tiene anche il mutex,
     // così chi avvia [z]f dopo lo trova (forwardToRunning)
     s.mainInstance = !newWindow || principal;
+    g_sessionProc = s.mainInstance ? 1 : 0; // le sue finestre in schede.txt mentre si lavora (tabs.cpp)
     if (principal) g_instanceMutex = CreateMutexW(nullptr, FALSE, L"Local\\" ZF_ID L"-istanza");
     g_msgRestart = RegisterWindowMessageW(ZF_ID L".riavvio");
     g_msgSeparate = RegisterWindowMessageW(ZF_ID L".finestre-separate");

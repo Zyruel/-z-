@@ -9,6 +9,31 @@ tenuto, un'altra app) o `(lavoro)` (una rete o un server veri): `/prove-schermo`
 rileggerla. Le voci vecchie si segnano quando una sessione di prove le incontra. Le idee per dopo sono in `docs/idee.md`, le piccole cose da sistemare in
 `docs/da-sistemare.md`; le versioni vecchie sono in `build\` (`z-f-0.N.exe`).
 
+## Processo unico, fase 4: finestre riaperte dopo un crash (z-f-dev, dicembre 2026)
+
+Dal prompt 035 (NOVITA 1.0.0-beta.13). Compilato senza avvisi con MSVC e zig il 5/12. Provato da
+Claude il 5/12 con soli processi e file (z-f-dev con `finestre_separate` per la seconda finestra,
+dati salvati e rimessi con `dati-dev.sh`): con due finestre `schede.txt` ha `aperto=<pid>` e due
+blocchi; `taskkill /F` e un avvio senza cartella riaprono le due finestre nello stesso processo,
+ognuna sulla sua cartella e la seconda al suo posto, con `riaperto=<pid>` per 10 s e poi
+`aperto=`; un altro `taskkill /F` in quei 10 s e l'avvio dopo apre una finestra sola; con
+`aperto=` di un processo vivo non si riapre niente; chiusa una finestra esce dal file, chiusa
+l'ultima il file resta senza segno e un avvio normale (opzione spenta) apre una finestra sola.
+Restano:
+
+- [ ] L'avviso "[z]f si era chiuso di nuovo riaprendo le finestre: non riaperte" dopo un crash nei
+  10 s della riapertura: si vede e non sparisce all'arrivo della prima cartella.
+- [ ] "Aggiorna" vero con due finestre (vedi la sezione della fase 3): dopo il riavvio `schede.txt`
+  ha le due finestre e `aperto=` del processo nuovo.
+
+- [ ] L'avviso "[z]f non si era chiuso bene: finestre e schede riaperte" nella prima finestra dopo
+  una chiusura forzata: si vede, in rosso, e non sparisce all'arrivo della prima cartella.
+- [ ] Con "Schede riaperte all'avvio" acceso: due finestre (Ctrl+N), la seconda spostata e poi
+  ingrandita; chiuse a una a una con la ×, all'avvio torna solo l'ultima chiusa; dopo un riavvio
+  di Windows con tutte e due aperte (`WM_ENDSESSION`) tornano tutte e due, senza l'avviso.
+- [ ] Un profilo aperto nella seconda finestra: dopo una chiusura forzata il suo nome torna sul
+  pulsante dei profili di quella finestra.
+
 ## Processo unico, fase 3: cartelle da fuori e riavvio (z-f-dev, dicembre 2026)
 
 Dal prompt 034 (NOVITA 1.0.0-beta.13). Compilato senza avvisi con MSVC e zig il 5/12. Provato da

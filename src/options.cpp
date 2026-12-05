@@ -780,7 +780,7 @@ static void drawOptions(double dt) {
         cy += px(ui::GAP_M);
 
         section(L"Avvio e aggiornamenti");
-        opt(L"Schede riaperte all'avvio", L"Le schede della finestra principale, com'erano alla chiusura",
+        opt(L"Schede riaperte all'avvio", L"Tutte le finestre con le loro schede, com'erano alla chiusura",
             A.reopenTabs, OP.knobReopen, OPT_REOPEN);
         std::wstring last = updLastText();
         std::wstring hint = L"Una volta al giorno da GitHub" + (last.empty() ? std::wstring() : L" \x00B7 ultimo controllo " + last);

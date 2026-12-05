@@ -72,6 +72,7 @@ static void updateTitle() {
     std::wstring t = L"[z]f";
     if (A.cur) t += L" — " + (A.cur->path.empty() ? std::wstring(L"Questo PC") : A.cur->path);
     SetWindowTextW(A.hwnd, t.c_str());
+    sessionTouch(); // cartella o scheda attiva cambiata: anche schede.txt
 }
 
 static void tabActivate(int i) {
@@ -146,6 +147,7 @@ static void tabNew(const std::wstring& path, bool activate, const std::wstring& 
     titleHoldRelease(); // una scheda nuova chiude la serie di chiusure
     titleLayout(); // una scheda in più: il nome del profilo può doversi accorciare
     if (activate) tabActivate(at);
+    sessionTouch();
     A.dirty = true;
 }
 
@@ -188,6 +190,7 @@ static void tabClose(int i) {
     A.tabOpenAfter = -1;
     titleLayout(); // una scheda in meno: il nome del profilo torna a starci
     if (A.tabHoldW > 0) tabHoverAtCursor(); // il mouse è fermo sulla barra
+    sessionTouch();
     A.dirty = true;
 }
 
@@ -260,16 +263,19 @@ static void openFromOutside(const std::wstring& path, const std::wstring& select
 }
 
 // --- riapertura delle schede ----------------------------------------------------
-// schede.txt (opzione riapri_schede, solo la finestra principale) e riavvio-<pid>.txt (riavvio
-// dopo un aggiornamento, uno per processo: le altre finestre dopo la loro riga "finestra="):
-// "attiva=<n>" e una riga per scheda,
-// "scheda=<cartella>|<voce selezionata>". Cartella vuota: Questo PC. Un nome di file non contiene
-// mai '|'. schede.txt si scrive uscendo (WM_DESTROY, WM_ENDSESSION), riavvio-<pid>.txt a fine
-// processo (restartQueue); si leggono sul thread veloce dell'avvio.
+// schede.txt (la sessione del processo principale, sotto) e riavvio-<pid>.txt (riavvio dopo un
+// aggiornamento, uno per processo), con lo stesso formato: le schede della prima finestra, poi le
+// altre finestre dopo la loro riga "finestra=". Le schede di una finestra: "attiva=<n>" e una riga
+// per scheda, "scheda=<cartella>|<voce selezionata>". Cartella vuota: Questo PC. Un nome di file non
+// contiene mai '|'. schede.txt si scrive mentre si lavora (sessionTouch), riavvio-<pid>.txt a fine
+// processo (restartQueue); si leggono sul thread veloce dell'avvio. Lo schede.txt della versione
+// di prima (una finestra sola, senza "aperto=") si legge uguale.
 
 struct SavedTab { std::wstring path, select; };
 struct StartTabs { // WM_APP_START
-    bool restart = false;
+    bool crashed = false;      // schede.txt con "aperto=": il processo di prima non si è chiuso (sessionStartLines)…
+    bool againCrashed = false; // …o "riaperto=": è caduto riaprendo le finestre, che non si riaprono
+    bool otherLive = false;    // il segno è di un altro processo principale ancora vivo: questo non salva
     std::vector<std::wstring> lines;
     std::wstring missing; // --profilo=<nome> di un profilo che in profili.txt non c'è…
     bool missingUnread = false; // …o perché profili.txt non si è letto (profilesReadFile)
@@ -317,10 +323,178 @@ static std::string tabsSaveText() {
     return pre + tabsSerialize();
 }
 
-// Uscendo: le schede vanno nella coda dei salvataggi, che saveFlush scrive prima della fine del
-// processo. Quelle per il riavvio dopo un aggiornamento le raccoglie restartKeep (update.cpp)
-static void tabsSaveOnExit() {
-    if (A.mainInstance && A.reopenTabs) saveDataAsync(L"schede.txt", tabsSaveText());
+// Dove è la finestra, per riaprirla lì: "sinistra,alto,destra,basso,stato,primo piano" (placeParse,
+// main.cpp; stato 1 ingrandita, 2 ridotta a icona). Anche per il riavvio (restartKeep)
+static std::wstring placeText(const WINDOWPLACEMENT& p, bool active) {
+    const RECT& r = p.rcNormalPosition;
+    int state = p.showCmd == SW_SHOWMAXIMIZED ? 1 : p.showCmd == SW_SHOWMINIMIZED ? 2 : 0;
+    wchar_t b[96];
+    _snwprintf(b, 95, L"%ld,%ld,%ld,%ld,%d,%d", r.left, r.top, r.right, r.bottom, state, active ? 1 : 0);
+    b[95] = 0;
+    return b;
+}
+
+// Il testo di più finestre, per schede.txt e riavvio-<pid>.txt: le schede della prima, poi ogni altra
+// dopo la sua riga "finestra=<posto>" (letto da onStartTabs). W ha place e tabs (SessionWin, RestartWin)
+template <class W> static std::string winsSerialize(const std::vector<W>& w) {
+    std::string d = w.empty() ? std::string() : w[0].tabs;
+    for (size_t i = 1; i < w.size(); i++) d += "finestra=" + toUtf8(w[i].place) + "\r\n" + w[i].tabs;
+    return d;
+}
+
+// --- la sessione in schede.txt -------------------------------------------------------------------
+// Il processo principale tiene in schede.txt tutte le sue finestre mentre si lavora (DESIGN §10, "Un
+// crash"), con winsSerialize e in testa "aperto=<pid>,<creazione>" finché il processo vive.
+// L'ultima finestra che chiude lo riscrive senza quella riga; se all'avvio c'è ancora e quel
+// processo non c'è più (sessionStartLines), il processo è finito senza chiudersi (crash, chiusura
+// forzata) e si riaprono tutte, anche con riapri_schede spento. Il processo che le riapre scrive
+// "riaperto=" per SESSION_REOPEN_GRACE: se cade anche lui, l'avvio dopo non le riapre (una cartella
+// che fa cadere [z]f non lo farebbe cadere a ogni avvio).
+// Le parti del processo, con g_sessionLock: le finestre le aggiornano dai loro thread
+struct SessionWin { HWND hwnd; bool main; std::wstring place; std::string tabs; };
+static std::vector<SessionWin> g_session; // la principale per prima
+static std::string g_sessionLast;         // l'ultimo testo mandato a saveDataAsync: uguale, non si scrive
+static bool g_sessionClean = false;       // ultima finestra chiusa o Windows che si spegne: senza "aperto="
+static ULONGLONG g_sessionReopenUntil = 0; // finestre riaperte dopo un crash: "riaperto=" fino a qui (GetTickCount64)
+static int g_sessionWrites = 0;           // quante scritture (nel registro alla chiusura)
+static SRWLOCK g_sessionLock = SRWLOCK_INIT;
+// Il processo principale (main.cpp): gli altri non salvano niente. Lo spegne onStartTabs se un altro
+// processo principale è ancora vivo (sessionStartLines): i due si sovrascriverebbero il file
+static volatile LONG g_sessionProc = 0;
+// La finestra principale non ha ancora letto schede.txt (sideStartFast → onStartTabs): finché non
+// l'ha letto nessuna finestra lo scrive, o la lettura troverebbe la sessione nuova al posto della vecchia
+static volatile LONG g_sessionStartWait = 0;
+
+// Quando è nato il processo: con il PID dice se il segno è proprio di quel processo (un PID si riusa)
+static uint64_t procCreated(HANDLE p) {
+    FILETIME c, e, k, u;
+    return GetProcessTimes(p, &c, &e, &k, &u) ? ((uint64_t)c.dwHighDateTime << 32) | c.dwLowDateTime : 0;
+}
+
+// La prima riga di schede.txt mentre il processo vive
+static std::string sessionMark(bool reopen) {
+    return (reopen ? "riaperto=" : "aperto=") + std::to_string(GetCurrentProcessId()) + ","
+         + std::to_string(procCreated(GetCurrentProcess())) + "\r\n";
+}
+
+// Con g_sessionLock: il testo del file e la scrittura, se è cambiato. Anche senza finestre (la sola
+// rimasta non ha ancora salvato): resta il segno, e il file non tiene una finestra già chiusa
+static void sessionWriteLocked() {
+    bool reopen = GetTickCount64() < g_sessionReopenUntil;
+    std::string d = (g_sessionClean ? std::string() : sessionMark(reopen)) + winsSerialize(g_session);
+    if (d == g_sessionLast) return;
+    g_sessionLast = d;
+    g_sessionWrites++;
+    // Dentro il lock: due finestre che salvano insieme mettono in coda le versioni nell'ordine giusto
+    saveDataAsync(L"schede.txt", std::move(d));
+}
+
+// Con g_sessionLock: la voce di questa finestra, aggiornata (aggiunta la prima volta)
+static void sessionUpdateLocked() {
+    WINDOWPLACEMENT p = { sizeof(p) };
+    GetWindowPlacement(A.hwnd, &p);
+    // Primo piano 0: dopo un crash la prima finestra resta davanti, le altre si aprono dietro
+    SessionWin w{ A.hwnd, A.mainInstance, placeText(p, false), tabsSaveText() };
+    for (SessionWin& s : g_session) if (s.hwnd == A.hwnd) { s = std::move(w); return; }
+    g_session.insert(w.main ? g_session.begin() : g_session.end(), std::move(w));
+}
+
+// Le schede o il posto della finestra sono cambiati: si salva poco dopo (timer 23), una volta sola
+// per una serie di cambi; il testo uguale all'ultimo non si scrive. Solo da quando la finestra ha il
+// suo device (A.sessionOn, winRun): una prima finestra che non parte non lascia un falso crash
+static void sessionTouch() {
+    if (g_sessionProc && A.sessionOn && !g_inPane) SetTimer(A.hwnd, 23, ui::SESSION_SAVE_DELAY, nullptr);
+}
+
+static void sessionOnTimer() {
+    if (InterlockedCompareExchange(&g_sessionStartWait, 0, 0)) return; // il timer resta: si riprova
+    KillTimer(A.hwnd, 23);
+    if (!g_sessionProc) return;
+    AcquireSRWLockExclusive(&g_sessionLock);
+    sessionUpdateLocked();
+    sessionWriteLocked();
+    ReleaseSRWLockExclusive(&g_sessionLock);
+}
+
+// Ogni finestra aperta mentre il file dice "riaperto=" arma il timer 24 per la fine di quel tempo:
+// allora salva, e il file torna "aperto=" anche se la principale si è chiusa prima
+static void sessionReopenArm() {
+    AcquireSRWLockShared(&g_sessionLock);
+    ULONGLONG until = g_sessionReopenUntil, now = GetTickCount64();
+    ReleaseSRWLockShared(&g_sessionLock);
+    if (until > now) SetTimer(A.hwnd, 24, (UINT)(until - now) + 1, nullptr);
+}
+
+// Subito, non con il secondo di sessionTouch: un crash in quel secondo non farebbe riaprire niente
+static void sessionReopenOver() {
+    KillTimer(A.hwnd, 24);
+    sessionOnTimer();
+}
+
+// WM_ENDSESSION: Windows si spegne o l'utente esce, il processo può finire senza WM_DESTROY. Non è
+// un crash: il file resta con tutte le finestre e senza "aperto="; lo scrive saveFlush, subito dopo
+static void sessionEnd() {
+    if (!g_sessionProc || !A.sessionOn) return;
+    KillTimer(A.hwnd, 23);
+    AcquireSRWLockExclusive(&g_sessionLock);
+    g_sessionClean = true;
+    sessionUpdateLocked();
+    sessionWriteLocked();
+    ReleaseSRWLockExclusive(&g_sessionLock);
+}
+
+// WM_DESTROY: una finestra che chiude esce dal file; l'ultima ci resta e il file diventa quello di
+// un'uscita pulita, che riapri_schede riapre. Prima di saveFlush, che lo scrive. Una finestra che
+// chiude insieme all'ultima ne esce dopo, sempre senza "aperto=". Nel riavvio dopo un aggiornamento
+// (A.restartOnExit) restano tutte e resta "aperto=": il processo nuovo legge riavvio-<pid>.txt e
+// riscrive schede.txt appena salva; se non parte, l'avvio dopo le riapre come dopo un crash
+static void sessionLeave(bool last) {
+    KillTimer(A.hwnd, 23);
+    KillTimer(A.hwnd, 24);
+    // Chiusa prima di aver letto schede.txt: le altre finestre non aspettano più
+    if (A.mainInstance) InterlockedExchange(&g_sessionStartWait, 0);
+    if (!g_sessionProc) return;
+    AcquireSRWLockExclusive(&g_sessionLock);
+    if (A.restartOnExit || last) {
+        if (!A.restartOnExit) g_sessionClean = true;
+        if (A.sessionOn) sessionUpdateLocked();
+    } else {
+        g_session.erase(std::remove_if(g_session.begin(), g_session.end(), [](const SessionWin& s) { return s.hwnd == A.hwnd; }),
+                        g_session.end());
+    }
+    sessionWriteLocked();
+    if (last) hitchLog("sessione: scritture", (unsigned)g_sessionWrites, 0);
+    ReleaseSRWLockExclusive(&g_sessionLock);
+}
+
+// Sul thread veloce dell'avvio della finestra principale (sideFastThread), con le righe di
+// schede.txt: dice se il processo di prima è finito senza chiudersi (crashed) e lascia le righe da
+// riaprire (anche con riapri_schede: reopen), o nessuna. Il segno di un processo ancora vivo è una
+// sessione in corso (un secondo processo principale, quando la consegna della cartella non è
+// riuscita): non si riapre niente e questo processo non salva (otherLive). "riaperto=" di un
+// processo finito: è caduto riaprendo le finestre, e non si riaprono (againCrashed). Lo schede.txt
+// della versione di prima, senza segno, vale come allora
+static void sessionStartLines(std::vector<std::wstring>& lines, bool reopen, bool& crashed, bool& againCrashed, bool& otherLive) {
+    crashed = againCrashed = otherLive = false;
+    for (const std::wstring& l : lines) {
+        bool re = !l.compare(0, 9, L"riaperto=");
+        if (!re && l.compare(0, 7, L"aperto=")) continue;
+        wchar_t* e = nullptr;
+        DWORD pid = (DWORD)wcstoul(l.c_str() + (re ? 9 : 7), &e, 10);
+        uint64_t made = *e == L',' ? _wcstoui64(e + 1, nullptr, 10) : 0;
+        // Vivo davvero: OpenProcess riesce anche con un processo finito di cui qualcuno tiene un
+        // handle (la segnalazione degli errori di Windows dopo un crash); il PID può essere stato
+        // riusato da un altro programma, o da questo processo
+        HANDLE p = pid && pid != GetCurrentProcessId() ? OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid) : nullptr;
+        if (p) {
+            DWORD code = 0;
+            otherLive = GetExitCodeProcess(p, &code) && code == STILL_ACTIVE && (!made || procCreated(p) == made);
+            CloseHandle(p);
+        }
+        if (!otherLive) (re ? againCrashed : crashed) = true;
+        break;
+    }
+    if (otherLive || againCrashed || (!crashed && !reopen)) lines.clear();
 }
 
 static bool tabsParse(const std::vector<std::wstring>& lines, std::vector<SavedTab>& tabs, int& active) {
@@ -373,6 +547,7 @@ static void tabsRestore(const std::vector<SavedTab>& saved, int active, bool rep
     }
     titleHoldRelease();
     titleLayout(); // altre schede: il nome del profilo può doversi accorciare
+    sessionTouch();
     A.dirty = true;
 }
 
@@ -397,10 +572,28 @@ static void tabsReplace(const std::vector<SavedTab>& saved, int active) {
 
 // Dal thread veloce dell'avvio: le schede da riaprire (anche nessuna), con il profilo in uso
 static void onStartTabs(StartTabs* s) {
-    // Dopo un aggiornamento il file ha anche le altre finestre del processo di prima, ognuna dopo
-    // la sua riga "finestra=" (restartQueue): le apre questa dopo il suo primo frame e
-    // il passaggio alla GPU (winRun, restartOpenRest), e si tiene le righe prima
-    if (s->restart) {
+    if (s->otherLive) InterlockedExchange(&g_sessionProc, 0); // il file è di un altro processo vivo
+    // Dopo un crash, prima di aprire le cartelle: "riaperto=" con le finestre di prima, così se questo
+    // processo cade riaprendole l'avvio dopo lo sa. Solo con il device (A.sessionOn): se Direct3D non
+    // parte (il suo MessageBox serve anche questo messaggio) il file resta com'era, e l'avvio dopo
+    // riapre le finestre come adesso
+    if (s->crashed && A.sessionOn) {
+        std::string d = sessionMark(true);
+        for (const std::wstring& l : s->lines)
+            if (l.compare(0, 7, L"aperto=")) d += toUtf8(l) + "\r\n";
+        AcquireSRWLockExclusive(&g_sessionLock);
+        g_sessionReopenUntil = GetTickCount64() + ui::SESSION_REOPEN_GRACE;
+        g_sessionLast = d;
+        saveDataAsync(L"schede.txt", std::move(d));
+        ReleaseSRWLockExclusive(&g_sessionLock);
+        sessionReopenArm();
+    }
+    if (A.mainInstance) InterlockedExchange(&g_sessionStartWait, 0); // schede.txt letto: si può scrivere
+    // Dopo un aggiornamento, un crash o con riapri_schede il file ha anche le altre finestre del
+    // processo di prima, ognuna dopo la sua riga "finestra=" (restartQueue, sessionWriteLocked): le
+    // apre questa dopo il suo primo frame e il passaggio alla GPU (winRun, restartOpenRest), e si
+    // tiene le righe prima
+    {
         size_t k = 0;
         while (k < s->lines.size() && s->lines[k].compare(0, 9, L"finestra=")) k++;
         while (k < s->lines.size()) {
@@ -421,6 +614,12 @@ static void onStartTabs(StartTabs* s) {
                                 : L"Profilo " + s->missing + L" non trovato", false);
         // La prima cartella che arriva (la cartella utente, o una della riga di comando ancora in
         // lettura) altrimenti lo cancellerebbe; se è già arrivata, resterebbe acceso per il cambio dopo
+        A.noticeKeep = !A.cur;
+    } else if (s->crashed) {
+        notice(L"[z]f non si era chiuso bene: finestre e schede riaperte", false);
+        A.noticeKeep = !A.cur; // come sopra
+    } else if (s->againCrashed) {
+        notice(L"[z]f si era chiuso di nuovo riaprendo le finestre: non riaperte", false);
         A.noticeKeep = !A.cur;
     }
     delete s;

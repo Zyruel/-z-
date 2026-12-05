@@ -29,6 +29,37 @@ la voce passa in "Da correggere" con "deciso da Zyruel il …, motivo: …". Il 
 
 ## Da correggere
 
+- [ ] **Crash non riconosciuti dopo un `WM_ENDSESSION` che non chiude** (`/controllo` del prompt
+  035, incerto): `sessionEnd` (`tabs.cpp`) mette `g_sessionClean` per sempre. Con
+  `ENDSESSION_CLOSEAPP` (un installer che chiede di chiudere le app) il processo può continuare, e
+  da lì `schede.txt` resta senza `aperto=`: un crash dopo non riapre le finestre. Proposta: con
+  `lParam & ENDSESSION_CLOSEAPP` non metterlo, o toglierlo al primo salvataggio dopo.
+- [ ] **Una finestra chiusa durante un'operazione sui file resta in `schede.txt`** (ricontrollo
+  del prompt 035, probabile): in `closePending` (`closeDeferred`, `fileops.cpp`) è nascosta ma
+  resta in `g_session` e conta in `winsClosing`. Copia lunga in A, si chiude A e poi B: B esce dal
+  file come non ultima, poi A come ultima, e con riapri_schede torna A. Proposta: in
+  `closeDeferred` toglierla dalla sessione come una chiusura non ultima.
+- [ ] **`schede.txt` che c'è ma non si legge all'avvio** (controllo finale del prompt 035, incerto):
+  con l'antivirus che lo tiene aperto, o un altro [z]f principale che lo sta rinominando,
+  `readDataLines` (`sideFastThread`) dà zero righe: il crash di prima non si riconosce e la
+  sessione si sovrascrive. Proposta: riprovare come `profilesReadRetry` quando il file c'è ma non
+  si apre.
+- [ ] **Ultima finestra chiusa mentre una nuova non parte** (controllo finale del prompt 035,
+  incerto): con Direct3D che non parte nella nuova, `sessionLeave` di lei (ultima, senza
+  `sessionOn`) riscrive `schede.txt` vuoto e pulito, e con riapri_schede la sessione è persa; con
+  `CreateWindowEx` che fallisce (`main.cpp`, `winsClosing` senza `sessionLeave`) il file resta con
+  `aperto=` e l'avvio dopo dà l'avviso senza finestre. Proposta: nel ramo `last` senza `sessionOn`
+  non riscrivere se `g_session` è vuoto; dopo `CreateWindowEx` fallita, se era l'ultima, la
+  scrittura pulita.
+- [ ] **`prove\finestre.ps1` mostra una finestra per processo** (prompt 035): con il processo
+  unico le altre finestre dello stesso processo non compaiono (usa `MainWindowHandle`). Nel 035
+  uno script dello scratchpad le ha elencate con `EnumWindows` sulla classe `z-f-dev`: diventa il
+  modo di `finestre.ps1`, una riga per finestra con il PID.
+- [ ] **Dopo un aggiornamento il primo salvataggio ha solo la finestra principale** (ricontrollo
+  del prompt 035, incerto): le altre si aprono dopo il passaggio alla GPU, che nell'ibrido può
+  superare 1 s; se la versione nuova cade in quel momento, l'avvio dopo riapre solo la principale.
+  Proposta: in `onStartTabs` una voce provvisoria in `g_session` per ogni `RestartRest`.
+
 - [ ] **Quattro voci di ARCHITETTURA oltre le 100 parole**, scritte nel prompt 034 (`/controllo`,
   `documenti.py`): in "Avvio, finestra e rendering" l'istanza unica, il mutex e le finestre
   separate; in "Aggiornamento automatico" il riavvio di tutte le finestre. Da dividere in voci più

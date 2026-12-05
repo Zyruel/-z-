@@ -194,7 +194,9 @@ può (con il controllo dello schermo); altrimenti gli si chiede uno screenshot. 
   contenuto", "primo fuoco", "icone", cioè la prima icona vera al posto dei segnaposto, e "icona
   fin.", l'icona della finestra con la misura grande nel codice; poi 120 frame di seguito, "frame"
   e "frame 90%", il tempo CPU di un frame senza schermo né F12; la finestra si chiude dopo i frame;
-  predefiniti 10 volte e `build\z-f-dev.exe`). Ogni
+  predefiniti 10 volte e `build\z-f-dev.exe`). `--prova-avvio` è un'opzione `--`: il processo non
+  è il principale e non misura quello che fa solo lui (lettura di `schede.txt`, aggiornamenti;
+  prompt 035). Ogni
   avvio porta una finestra in primo piano: **solo a PC libero**. Per confrontare due build,
   `avvio-confronto.sh` (sezione 7);
 - `rotella.py <pid> <scatti> [ctrl|maiusc|semplice] [x y]`: rotellina, Ctrl+rotellina e

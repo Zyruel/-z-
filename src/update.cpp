@@ -546,12 +546,7 @@ static bool g_restartMainProc = false;
 // WM_DESTROY di una finestra che si chiude per il riavvio: dove era, e le sue schede
 static void restartKeep() {
     if (!A.restartOnExit) return;
-    const RECT& r = A.restartPlace.rcNormalPosition;
-    int state = A.restartPlace.showCmd == SW_SHOWMAXIMIZED ? 1 : A.restartPlace.showCmd == SW_SHOWMINIMIZED ? 2 : 0;
-    wchar_t b[96];
-    _snwprintf(b, 95, L"%ld,%ld,%ld,%ld,%d,%d", r.left, r.top, r.right, r.bottom, state, A.restartActive ? 1 : 0);
-    b[95] = 0;
-    RestartWin w{ b, A.mainInstance, tabsSaveText() };
+    RestartWin w{ placeText(A.restartPlace, A.restartActive), A.mainInstance, tabsSaveText() };
     AcquireSRWLockExclusive(&g_restartLock);
     g_restartWins.insert(w.main ? g_restartWins.begin() : g_restartWins.end(), std::move(w));
     // Prima di winsClosing: il mutex lo chiude l'ultima finestra, dopo il suo restartKeep
@@ -563,10 +558,7 @@ static void restartKeep() {
 // delle altre dopo la loro riga "finestra=". true se il processo si riapre
 static bool restartQueue() {
     if (g_restartWins.empty()) return false; // le finestre sono finite: nessun altro thread scrive
-    std::string d = g_restartWins[0].tabs;
-    for (size_t i = 1; i < g_restartWins.size(); i++)
-        d += "finestra=" + toUtf8(g_restartWins[i].place) + "\r\n" + g_restartWins[i].tabs;
-    saveDataAsync((L"riavvio-" + std::to_wstring(GetCurrentProcessId()) + L".txt").c_str(), d);
+    saveDataAsync((L"riavvio-" + std::to_wstring(GetCurrentProcessId()) + L".txt").c_str(), winsSerialize(g_restartWins));
     return true;
 }
 

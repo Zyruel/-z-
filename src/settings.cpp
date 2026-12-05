@@ -29,7 +29,7 @@
 //   dialoghi=1             0: i dialoghi Apri e Salva degli altri programmi non saltano alla cartella di [z]f
 //   griglia_dimensione=1   (fino alla 1.0.0-beta.5) misura della griglia: si legge solo per le righe
 //                          "griglia" di viste.txt, che diventano Icone piccole, medie o grandi
-//   riapri_schede=0        1: la finestra principale riapre all'avvio le schede che aveva alla chiusura (schede.txt)
+//   riapri_schede=0        1: all'avvio si riaprono tutte le finestre con le schede che avevano alla chiusura (schede.txt)
 //   finestre_separate=0    1: una cartella aperta da fuori (doppio clic, altri programmi) apre una finestra nuova, non una scheda
 //   profili_apertura=schede  un profilo scelto prende il posto delle schede della finestra; finestra: si apre in una finestra nuova
 //   aggiornamenti=1        0: niente controllo automatico degli aggiornamenti (il clic sulla versione nelle opzioni controlla lo stesso)

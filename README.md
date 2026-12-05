@@ -56,7 +56,8 @@ bit (provato su Windows 11).
 - **Una finestra sola:** aprire una cartella con [z]f già aperto aggiunge una scheda nella finestra
   usata per ultima (o, con
   l'opzione "Una finestra per ogni cartella aperta da fuori", apre una finestra nuova). Con
-  l'opzione "Schede riaperte all'avvio" si riparte dalle schede che c'erano alla chiusura.
+  l'opzione "Schede riaperte all'avvio" si riparte dalle finestre e dalle schede che c'erano alla
+  chiusura; dopo un crash tornano comunque.
 - **Profili** (pulsante dopo ⚙, Ctrl+Shift+P): le schede di una finestra e la sua anteprima
   salvate con un nome, per passare da un lavoro all'altro con un clic.
 - **Si aggiorna da solo:** una volta al giorno guarda se c'è una versione nuova, la scarica, ne

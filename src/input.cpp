@@ -657,6 +657,7 @@ static LRESULT CALLBACK wndProcImpl(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     case WM_EXITSIZEMOVE:
         A.inSizeMove = false;
         A.dirty = true; // l'anteprima di un'immagine si rifà alla misura finale
+        sessionTouch(); // la finestra si riapre dove è adesso
         break;
     case WM_APP_DIRCHANGED:
         onDirChanged((uint64_t)wp, (int)lp);
@@ -670,11 +671,15 @@ static LRESULT CALLBACK wndProcImpl(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     case WM_APP_PVCHANGED:
         onPreviewDirChanged((uint64_t)wp, (int)lp);
         return 0;
+    case WM_MOVE: // anche spostata senza trascinarla (Win+Maiusc+freccia su un altro monitor)
+        if (!A.inSizeMove) sessionTouch();
+        break;
     case WM_SIZE:
         menuClose();
         if (A.viewWnd) MoveWindow(A.viewWnd, 0, 0, LOWORD(lp), HIWORD(lp), FALSE);
         gfxResize(LOWORD(lp), HIWORD(lp));
         titleHoldRelease(); // ingrandita o ridimensionata: le larghezze tenute non valgono più
+        if (!A.inSizeMove) sessionTouch(); // ingrandita o ridotta (col bordo: WM_EXITSIZEMOVE)
         if (G.swap && LOWORD(lp) > 0) { A.dirty = true; render(); } // ridimensionamento fluido
         return 0;
     case WM_PAINT: {
@@ -713,6 +718,8 @@ static LRESULT CALLBACK wndProcImpl(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         if (wp == 9) KillTimer(hwnd, 9); // "Vai a": cartella lenta da leggere, si mostra "caricamento…"
         if (wp == 21) { KillTimer(hwnd, 21); favSpinTimer(); } // preferito-file che non si è ancora aperto: l'anello (favOpening), e il prossimo
         if (wp == 22) { KillTimer(hwnd, 22); profilesRetry(); return 0; } // profili.txt non ancora scritto
+        if (wp == 23) { sessionOnTimer(); return 0; } // schede.txt dopo una serie di cambi
+        if (wp == 24) { sessionReopenOver(); return 0; } // finestre riaperte dopo un crash: di nuovo "aperto="
         if (wp == 3) { watchTimerStop(); requestRefresh(); }
         if (wp == 4) { KillTimer(hwnd, 4); onGpuReady(); }
         if (wp == 13) { KillTimer(hwnd, 13); gpuRecoverStart(); return 0; } // GPU persa: nuovo tentativo
@@ -1193,7 +1200,7 @@ static LRESULT CALLBACK wndProcImpl(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     case WM_ENDSESSION:
         // Windows si spegne o l'utente esce: dopo questo messaggio il processo può finire senza
         // WM_DESTROY. Le schede e i salvataggi in coda si scrivono adesso: nessuno sta aspettando
-        if (wp) { InterlockedExchange(&WIN_LIVE->profClosing, 1); tabsSaveOnExit(); saveFlush(); logFlush(); }
+        if (wp) { InterlockedExchange(&WIN_LIVE->profClosing, 1); sessionEnd(); saveFlush(); logFlush(); }
         return 0;
     case WM_DESTROY: {
         DestroyParts& dp = t_destroy;
@@ -1204,12 +1211,12 @@ static LRESULT CALLBACK wndProcImpl(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         RemovePropW(hwnd, kInstanceProp);
         winsRemove(hwnd); // niente più messaggi dalle altre finestre; quelli già in coda li libera winDrainPosted
         InterlockedExchange(&WIN_LIVE->profClosing, 1); // profili.txt: niente più messaggi a questa finestra
-        tabsSaveOnExit(); // schede.txt: lo scrive saveFlush (qui sotto l'ultima finestra, o a fine processo)
         restartKeep();    // le schede per il riavvio dopo un aggiornamento: il processo le scrive alla fine
         // Dopo un aggiornamento, chiusa prima di aver aperto le altre finestre: le apre adesso, o si
         // perderebbero (il file è già cancellato). Prima di winsClosing: contano, il processo resta
         restartOpenRest();
         bool last = winsClosing();
+        sessionLeave(last); // schede.txt: lo scrive saveFlush (qui sotto l'ultima finestra, o a fine processo)
         part(0);
         // I dati messi negli appunti vivono in questo processo: prima di uscire vanno consegnati
         // a Windows, altrimenti un "Incolla" successivo riceve solo l'elenco dei file e perde

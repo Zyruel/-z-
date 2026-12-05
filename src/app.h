@@ -499,8 +499,9 @@ struct App {
     bool fltClearHover = false;
     ViewCounts counts; // cartelle tra le voci della vista (viewDirs)
     // Avvio, riapertura delle schede e riavvio dopo un aggiornamento (tabs.cpp, main.cpp)
-    bool reopenTabs = false;   // riapri_schede: la finestra principale riapre le sue schede all'avvio
-    bool mainInstance = false; // finestra principale, la prima del processo principale: salva schede.txt, controlla gli aggiornamenti
+    bool reopenTabs = false;   // riapri_schede: all'avvio si riaprono tutte le finestre con le loro schede (schede.txt)
+    bool mainInstance = false; // finestra principale, la prima del processo principale: legge schede.txt, controlla gli aggiornamenti
+    bool sessionOn = false;    // partita (device creato): salva in schede.txt (sessionTouch)
     bool separateWindows = false; // finestre_separate: una cartella aperta da fuori apre una finestra nuova, non una scheda
     bool startDeferred = false; // avvio senza cartella: la prima aspetta di sapere se ci sono schede da riaprire
     std::wstring startDefault; // …e se non ce ne sono si va qui (la cartella utente)
@@ -761,7 +762,8 @@ static void thumbsPreviewIdle();                     // thumbs.cpp: l'anteprima 
 static float updIconW();                             // update.cpp: spazio dell'icona di stato dell'aggiornamento
 static void drawUpdateIcon(float x, float y, float w, float h, float k); // update.cpp: accanto alla versione
 static void winOpenNew(const std::wstring& path, const std::wstring& profile = std::wstring(), const std::wstring& select = std::wstring()); // main.cpp: un'altra finestra nello stesso processo
-static void restartOpenRest();                       // main.cpp: dopo un aggiornamento, le altre finestre com'erano (A.restartRest)
+static void restartOpenRest();                       // main.cpp: dopo un aggiornamento o un crash, le altre finestre com'erano (A.restartRest)
+static void sessionTouch();                          // tabs.cpp: schede o posto cambiati, schede.txt poco dopo
 static bool winsClosing();                           // main.cpp: WM_DESTROY, true se è l'ultima finestra del processo
 static void othersPost(UINT msg, WPARAM wp);         // main.cpp: un messaggio alle finestre di [z]f degli altri processi
 struct WinEntry { HWND hwnd; std::shared_ptr<WinLive> live; }; // una finestra del processo (main.cpp, g_wins)
