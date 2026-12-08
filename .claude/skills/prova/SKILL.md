@@ -451,7 +451,10 @@ può (con il controllo dello schermo); altrimenti gli si chiede uno screenshot. 
 
 ## 6. Dopo ogni prova: il registro
 
-Si legge `build\z-f-log.txt` (rallentamenti con l'ora, accanto all'exe). Voci **normali**, da non
+Si legge `build\z-f-log.txt` (rallentamenti con l'ora, accanto all'exe). Le righe hanno l'ora ma
+non la data, e nello stesso file scrive anche `build\z-f.exe` di Zyruel: si legge dalla riga
+`--- avvio` col PID della finestra di prova (in esadecimale) in giù, con `tail`, non filtrando per
+ora (prompt 039: un filtro "19:4" ha preso righe di altri giorni). Voci **normali**, da non
 segnalare:
 
 - all'avvio, due voci dello stesso evento, il passaggio WARP → GPU: `primo Present GPU`

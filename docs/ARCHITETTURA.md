@@ -97,7 +97,7 @@ condivise sono in `app.h`.
 | `listing.cpp` | lettura delle cartelle su thread di lavoro, chiavi di ordinamento naturale |
 | `zip.cpp` | archivi zip in sola lettura: directory centrale (zip64), albero delle cartelle in memoria, inflate e CRC nostri, estrazione su un thread |
 | `lnk.cpp` | lettore dei collegamenti di Windows (.lnk), senza la shell; percorsi di rete di Windows |
-| `app.h` / `app.cpp` | stato; layout, selezione, filtro, navigazione, ricariche |
+| `app.h` / `app.cpp` | stato (`App`, con le basi `ListPane` della lista e `ListNav` della sua navigazione); layout, selezione, filtro, navigazione, ricariche |
 | `columns.cpp` | colonne della lista: ordine, titoli, testo delle celle, quali si vedono, estensioni nascoste; valori di una colonna per il filtro e i gruppi (`groupsBuild`) |
 | `dirsize.cpp` | dimensione totale delle cartelle su un thread (urgenti per il tooltip, coda di sfondo per la colonna), cache |
 | `links.cpp` | colonna Destinazione dei collegamenti: destinazioni lette su un thread, cache, clic ("Apri percorso file") |
@@ -1670,9 +1670,18 @@ Mostra la voce sotto il cursore e la segue mentre ci si muove con le frecce.
   voci, disegno, selezione, rettangolo, menu, comandi, trascinamento, rinomina, tastiera) lavora
   sui campi di `App` (`A.cur`, `A.view`, `A.sel`, la geometria). Come le schede (`TabState`),
   l'anteprima tiene i suoi in un `ListPane` e li **scambia** con quelli di `App` per la durata di
-  un `PaneScope` (`paneSwap`, O(1): vettori e stringhe si scambiano). Così `drawListItems`,
+  un `PaneScope` (`paneSwap`, O(1): vettori e stringhe si spostano). Così `drawListItems`,
   `layoutItems`, `itemAt`, `menuOpen`, `mqPress`, `dragPrepare`, `beginRename`, `onKey`… valgono
   anche per l'anteprima senza saperlo.
+  - **Le due basi di `App`:** `ListPane` (la lista) e `ListNav` (la sua navigazione: cronologia,
+    caricamento, osservatore, voce attesa alla rilettura). `paneSwap` scambia la base `ListPane`
+    intera, in una riga; `ListNav` non si scambia, quindi nello scope `A.loading` e `A.gen` restano
+    della principale (`notice`, `hereNow`, `selMark` li leggono da lì). Gli stati del mouse
+    (gruppo e destinazione premuti, `groupHover`) restano in `App`: la pressione si scrive nello
+    scope e il rilascio si legge fuori.
+  - *Misurato* (8/12/2026, z-f-dev MSVC, monitor a 175%): avvio (`avvio-confronto.sh`, 10 giri)
+    contenuto 49,2 ms, icone 79,8, frame 0,09 ms; memoria privata di una finestra nuova sulla
+    cartella di prova 75,6 MB. Uguali alla build con lo scambio campo per campo, entro il rumore.
   - **Regola:** fuori da un `PaneScope` `App` è sempre la lista principale. Quello che riguarda
     solo lei (`navigate`, `requestRefresh`, `layout`) chiesto da dentro uno scope non si fa lì:
     `navigate` mette il lavoro in `g_paneAfter`, eseguito all'uscita dallo scope (e aprire una

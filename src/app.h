@@ -167,45 +167,91 @@ struct ViewCounts { const Listing* forList = nullptr; size_t n = 0; int dirs = 0
 // disegnarla o agirci la si scambia con quella di App per la durata di un PaneScope: così ogni
 // funzione della lista (voci, selezione, menu, rettangolo, comandi) vale anche nell'anteprima, come
 // le schede con TabState. Fuori da un PaneScope, App è sempre la lista principale.
+// App eredita da ListPane: lo scambio è di una riga (paneSwap) e il codice della lista resta scritto
+// con A. La navigazione della lista principale (cronologia, caricamento, osservatore) è in ListNav,
+// che il PaneScope non scambia: l'anteprima non naviga.
 struct ListPane {
     Listing* cur = nullptr;
-    std::vector<uint32_t> order, view;
-    std::vector<uint8_t> selFlags;
-    int sel = 0, anchor = -1, hover = -1;
+    std::vector<uint32_t> order;      // ordinamento corrente
+    std::vector<uint32_t> view;       // dopo il filtro
+    std::vector<uint8_t> selFlags;    // selezione, per indice di voce: resiste a ordinamento, filtro e ricariche
+    int sel = 0, hover = -1;          // sel = cursore (indice nella vista)
+    int anchor = -1;                  // voce da cui partono gli intervalli con Shift (indice di voce)
+    // Scorrimento lungo l'asse della vista: verticale in Dettagli e Icone, orizzontale in Elenco
+    // (scrollOffset dice di quanto si spostano le voci in x e in y)
     float scrollY = 0, scrollTarget = 0;
     std::wstring filter;
-    ColFilter colFilter;
-    int groupCol = -1;   // l'anteprima non ha gruppi: questi restano vuoti
+    ColFilter colFilter;              // filtri delle colonne (columns.cpp), dopo quello per nome
+    // Gruppi (columns.cpp, groupsBuild): la colonna per cui si raggruppa (-1 nessuna; della cartella,
+    // in viste.txt), la tabella dei gruppi della vista e i valori dei gruppi chiusi (della scheda).
+    // L'anteprima non ha gruppi: questi restano vuoti
+    int groupCol = -1;
     std::vector<Group> groups;
     std::vector<ColValue> groupClosed;
     double filterMs = 0; // F12: ultimo filtro applicato (applyFilter)
-    ViewCounts counts;
+    ViewCounts counts;   // cartelle tra le voci della vista (viewDirs)
     int sortCol = COL_NAME;
     bool sortDesc = false;
-    int zoom = 0;
+    int zoom = 0;        // vista della cartella (thumbs.cpp, ZOOM_*)
     HoverFade rowFade, linkFade;
-    int linkHover = -1;
-    float cursorX = 0, cursorY = 0;
-    const void* cursorFor = nullptr;
-    float listFade = 1;
+    int linkHover = -1;               // destinazione di un collegamento sotto il mouse (links.cpp)
+    float cursorX = 0, cursorY = 0;   // cursore che scivola tra le voci (coordinate del contenuto)
+    const void* cursorFor = nullptr;  // con una cartella nuova il cursore salta, non scivola
+    float listFade = 1;               // lista nuova che entra in dissolvenza
     bool draggingThumb = false;
     float dragOffset = 0;
     bool renaming = false;
     bool renameMerge = false; // rinomina partita da sola dopo Nuova cartella o Nuovo file: con la creazione è una voce sola di Annulla
     TextField renameField;
     int renameEntry = -1;
-    // Campo del filtro nella barra in fondo (drawBarFilter): posizione, larghezza, ×
+    // Campo del filtro nella barra in fondo (drawBarFilter): posizione, larghezza che ci sta, larghezza
+    // voluta (layout), ×
     float fltX = 0, fltW = 0, fltWant = 0, fltClearW = 0;
     bool fltClearHover = false;
-    HoverFade fltFade;
-    // Geometria (layoutItems; iconX e nameX da drawListItems)
+    HoverFade fltFade;   // × del filtro (0)
+    // Geometria (layoutItems; iconX e nameX da drawListItems). listR: bordo destro della lista, barra
+    // di scorrimento compresa (dopo: l'anteprima)
     float listX = 0, listR = 0, listTop = 0, listH = 0;
+    // Colonne dopo Nome (layoutItems): inizio e larghezza mostrata per COL_*; colWd 0: non si vede
     float colX[COL_COUNT] = {}, colWd[COL_COUNT] = {};
-    float nameEnd = 0, iconX = 0, nameX = 0;
+    float nameEnd = 0;                // fine del testo del nome (prima della colonna successiva)
+    float iconX = 0, nameX = 0;       // icona e nome nelle righe (da render, che conosce le icone)
+    // Voci (itemRect, itemAt), a linee: righe in Dettagli (una voce ciascuna) e in Icone (perLine
+    // voci), colonne di perLine voci in Elenco, che scorre in orizzontale
     int perLine = 1;
     float cellX = 0, cellW = 0, cellH = 0, thumbPx = 0;
+    // Elenco e Icone: etichette di ordinamento nell'intestazione, sortN, con la loro colonna (sortC)
+    // e il loro inizio (sortX; sortX[sortN] è la fine dell'ultima)
     float sortX[COL_COUNT + 1] = {};
     int sortC[COL_COUNT] = {}, sortN = 0;
+};
+
+// La navigazione di una lista: cronologia, caricamento, osservatore, voce attesa alla rilettura. Della
+// lista principale (App eredita anche da ListNav); un riquadro non attivo la terrà con il suo ListPane.
+// Non è in ListPane perché il PaneScope dell'anteprima non deve scambiarla: chi gira nello scope
+// (notice, hereNow, selMark…) guarda il caricamento della lista principale, e l'anteprima non naviga
+struct ListNav {
+    std::vector<HistStep> back, fwd;
+    uint64_t gen = 0;
+    bool loading = false;
+    double loadStart = 0;
+    std::wstring loadPath;       // cartella in caricamento (navigazione, non ricarica)
+    int pendingHistory = 0;      // 0 = nessuna, 1 = push su back, 2 = da back, 3 = da forward
+    std::wstring pendingSelect;
+    // Aggiornamento in tempo reale
+    uint64_t watchGen = 0;
+    bool watching = false, changePending = false, refreshInFlight = false, refreshAgain = false;
+    bool watchChecked = false;   // l'osservatore ha già confrontato la data con una lettura (watchCheck)
+    std::wstring movedTo;        // la cartella aperta spostata durante un caricamento: la si segue se si resta qui
+    double changeAt = 0, refreshStart = 0, refreshLatency = 0;
+    // Ultimo cambiamento: una notifica dell'osservatore (onDirChanged) o uno saputo senza notifica
+    // (onDirMoved, listSelectNow durante un'apertura). onListing sa se è arrivato dopo l'inizio della lettura
+    double changeLast = 0;
+    int refreshCount = 0, notifyCount = 0, watchMissed = 0; // watchMissed: WATCH_MISSED (F12)
+    std::wstring selectAfterRefresh; // dopo rinomina, nuova cartella, Annulla, copia "nome (2)": dove mettere il cursore alla rilettura
+    std::wstring selectAfterNote;    // copia "nome (2)": l'avviso se la voce c'è ma non si vede (listReload)…
+    bool selectAfterQuiet = false;   // …e solo quello, senza cursore (selezione cambiata); conta solo con la nota
+    bool renameAfterRefresh = false; // nuova cartella o nuovo file: rinomina appena compare
 };
 
 // Livelli di zoom della lista (Ctrl+rotellina): Dettagli 0%, Elenco 10%, poi Icone da 20% a 100%
@@ -217,10 +263,11 @@ enum { ZOOM_DETAILS = 0, ZOOM_LIST = 1, ZOOM_ICONS = 2, ZOOM_MAX = 10,
 // (riavvio-<pid>.txt, onStartTabs → restartOpenRest)
 struct RestartRest { std::wstring place; std::vector<std::wstring> lines; };
 
-struct App {
+// Lo stato di una finestra. La lista principale (la scheda attiva) e la sua navigazione stanno nelle
+// basi ListPane e ListNav, scritte anche loro con A.
+struct App : ListPane, ListNav {
     HWND hwnd = nullptr;      // finestra principale (riceve tutto l'input)
     PopupMenu menu;
-    bool renameAfterRefresh = false; // nuova cartella o nuovo file: rinomina appena compare
     bool errorIsInfo = false;        // il messaggio in basso è un'informazione, non un errore
     HWND viewWnd = nullptr;   // finestra figlia su cui disegna la swapchain corrente
     HINSTANCE inst = nullptr;
@@ -233,30 +280,13 @@ struct App {
     double warpDevMs = 0, warpSwapMs = 0, switchAt = 0, switchCost = 0;
     float scale = 1.0f;
 
-    Listing* cur = nullptr;
-    std::vector<uint32_t> order; // ordinamento corrente
-    std::vector<uint32_t> view;  // dopo il filtro
-    int sel = 0, hover = -1;          // sel = cursore (indice nella vista)
-    std::vector<uint8_t> selFlags;    // selezione, per indice di voce: resiste a ordinamento, filtro e ricariche
-    int anchor = -1;                  // voce da cui partono gli intervalli con Shift (indice di voce)
-    // Scorrimento lungo l'asse della vista: verticale in Dettagli e Icone, orizzontale in Elenco
-    // (scrollOffset dice di quanto si spostano le voci in x e in y)
-    float scrollY = 0, scrollTarget = 0;
-    bool draggingThumb = false;
-    float dragOffset = 0;
-
-    std::wstring filter;
-    ColFilter colFilter;              // filtri delle colonne (columns.cpp), dopo quello per nome
-    // Gruppi (columns.cpp, groupsBuild): la colonna per cui si raggruppa (-1 nessuna; della cartella,
-    // in viste.txt), la tabella dei gruppi della vista e i valori dei gruppi chiusi (della scheda)
-    int groupCol = -1;
-    std::vector<Group> groups;
-    std::vector<ColValue> groupClosed;
     double groupMs = 0;               // F12: ultimo raggruppamento (in applyFilter)
     // Intestazione di un gruppo sotto il mouse (indice in groups) e premuta col tasto sinistro: il
     // clic vale al rilascio, se non è partito il rettangolo (groupToggle). La premuta si ricorda col
     // valore, la cartella e la colonna, non con l'indice e il Listing: una ricarica tra pressione e
-    // rilascio (una cartella che cambia di continuo) rifà i gruppi e A.cur, ma il clic resta valido
+    // rilascio (una cartella che cambia di continuo) rifà i gruppi e A.cur, ma il clic resta valido.
+    // Della finestra (un mouse solo), non della lista: il PaneScope non li scambia, e la pressione,
+    // scritta nello scope, e il rilascio, letto fuori, vedono gli stessi campi
     int groupHover = -1;
     bool groupPressed = false;
     ColValue groupPressV;
@@ -265,41 +295,13 @@ struct App {
     // Ora dell'ultimo clic su un'intestazione: chiudere un gruppo può far scorrere la lista (in fondo
     // il contenuto si accorcia), e il secondo clic di un doppio clic non deve aprire la voce finita sotto
     double groupClickAt = -1e9;
-    bool renaming = false;
-    bool renameMerge = false; // rinomina partita da sola dopo Nuova cartella o Nuovo file: con la creazione è una voce sola di Annulla
-    TextField renameField;
-    int renameEntry = -1;
-    std::wstring selectAfterRefresh; // dopo rinomina, nuova cartella, Annulla, copia "nome (2)": dove mettere il cursore alla rilettura
-    std::wstring selectAfterNote;    // copia "nome (2)": l'avviso se la voce c'è ma non si vede (listReload)…
-    bool selectAfterQuiet = false;   // …e solo quello, senza cursore (selezione cambiata); conta solo con la nota
     double menuMs = 0, ourMenuMs = 0;
     int menuItems = 0;
     double verbMs = 0;   // comando della shell senza menu (Shift+Canc, Proprietà): preparazione sul thread
     int verbItems = 0;
 
-    std::vector<HistStep> back, fwd;
-    uint64_t gen = 0;
-    bool loading = false;
-    double loadStart = 0;
-    std::wstring loadPath;       // cartella in caricamento (navigazione, non ricarica)
-    int pendingHistory = 0;      // 0 = nessuna, 1 = push su back, 2 = da back, 3 = da forward
-    // Aggiornamento in tempo reale
-    uint64_t watchGen = 0;
-    bool watching = false, changePending = false, refreshInFlight = false, refreshAgain = false;
-    bool watchChecked = false;   // l'osservatore ha già confrontato la data con una lettura (watchCheck)
-    std::wstring movedTo;        // la cartella aperta spostata durante un caricamento: la si segue se si resta qui
-    double changeAt = 0, refreshStart = 0, refreshLatency = 0;
-    // Ultimo cambiamento: una notifica dell'osservatore (onDirChanged) o uno saputo senza notifica
-    // (onDirMoved, listSelectNow durante un'apertura). onListing sa se è arrivato dopo l'inizio della lettura
-    double changeLast = 0;
-    int refreshCount = 0, notifyCount = 0, watchMissed = 0; // watchMissed: WATCH_MISSED (F12)
-    std::wstring pendingSelect;
-
-    int sortCol = COL_NAME;
-    bool sortDesc = false;
-
     std::wstring error;
-    double sortMs = 0, filterMs = 0, frameMs = 0, startupMs = 0;
+    double sortMs = 0, frameMs = 0, startupMs = 0;
     double execMs = 0, presentMs = 0, execMax = 0; // misurati solo con F12 aperto
     double gpuMs = 0, gpuMax = 0, prepMax = 0, presentMax = 0;
     double ctxWaitMs = 0, ctxWaitMax = 0; // attesa del contesto D3D, preso da un'altra finestra (render)
@@ -343,15 +345,12 @@ struct App {
     bool animations = true;
     bool animActive = false;          // qualcosa si sta ancora muovendo: serve un altro frame
     bool prevAnimating = false;
-    HoverFade rowFade, sideFade, tabFade;
-    HoverFade tabBtnFade, fltFade; // + e × delle schede (0 = +, i + 1 = × della scheda i), × del filtro (0)
-    float cursorX = 0, cursorY = 0;   // cursore che scivola tra le voci (coordinate del contenuto)
-    const void* cursorFor = nullptr;  // con una cartella nuova il cursore salta, non scivola
-    float listFade = 1;               // lista nuova che entra in dissolvenza
+    HoverFade sideFade, tabFade;
+    HoverFade tabBtnFade;             // + e × delle schede (0 = +, i + 1 = × della scheda i)
     float tabLineX = -1, tabLineW = 0;// indicatore della scheda attiva che scorre
     int wheelAcc = 0;                 // Ctrl+rotellina: rotelline ad alta risoluzione
 
-    // Schede: tabs[tab] è un guscio vuoto, lo stato vivo della scheda attiva è nei campi sopra
+    // Schede: tabs[tab] è un guscio vuoto, lo stato vivo della scheda attiva è nelle basi ListPane e ListNav
     std::vector<TabState> tabs = std::vector<TabState>(1);
     int tab = 0, tabHover = -1;
     int tabOpenAfter = -1;            // ultima scheda aperta in background da quella attiva
@@ -395,13 +394,13 @@ struct App {
     uint32_t colOn = 1u << COL_LINK | 1u << COL_TYPE | 1u << COL_DATE | 1u << COL_SIZE;
     bool showExt = true;
     int colHover = -1, colDrag = -1;  // bordo sotto il mouse / trascinato: la colonna alla sua destra (COL_*), o EDGE_SIDE, EDGE_PREVIEW (bordi dei pannelli)
-    // Destinazione dei collegamenti (links.cpp): sotto il mouse (indice di vista), premuta col tasto
-    // sinistro (vale al rilascio, se non è partito il rettangolo), ultimo clic (il doppio clic che
-    // segue non apre la voce che intanto è arrivata sotto il mouse)
-    int linkHover = -1, linkPress = -1;
-    uint64_t linkPressFor = 0; // Listing::id della lista premuta: un Listing nuovo può riprendere l'indirizzo
+    // Destinazione dei collegamenti (links.cpp): premuta col tasto sinistro (vale al rilascio, se non è
+    // partito il rettangolo; della finestra come i gruppi premuti), con il Listing::id della lista
+    // premuta (un Listing nuovo può riprendere l'indirizzo); ultimo clic (il doppio clic che segue non
+    // apre la voce che intanto è arrivata sotto il mouse)
+    int linkPress = -1;
+    uint64_t linkPressFor = 0;
     double linkClickAt = -1e9;
-    HoverFade linkFade;
     int colDragX0 = 0;                // trascinamento di un bordo: x di partenza…
     float colDragW0 = 0, colDragSaved = 0; // …larghezza mostrata allora e valore scelto prima (per Esc)
     float colDragLinkW0 = 0, colDragLinkSaved = 0; // …lo stesso per Destinazione, che cede lo spazio (colSetWidth)
@@ -437,7 +436,6 @@ struct App {
 
     // Vista (thumbs.cpp): un livello di zoom per cartella (viste.txt). 0 Dettagli, 1 Elenco, poi
     // Icone da 20% a 100% (ZOOM_* più sotto)
-    int zoom = 0;                     // della cartella corrente (scambiato con le schede)
     struct FolderView { uint32_t use; int zoom; int group = -1; };
     std::unordered_map<std::wstring, FolderView> viewFolders; // cartelle non in Dettagli o raggruppate (minuscole) → ultimo uso, zoom, colonna dei gruppi
     uint32_t viewUse = 0;             // contatore dell'ultimo uso (si tengono le più recenti)
@@ -471,25 +469,12 @@ struct App {
     double zipMs = 0;                 // F12: ultima estrazione da uno zip (thread, zipout.cpp)
     uint64_t zipBytes = 0;
 
-    // Layout (pixel, aggiornato a ogni frame)
-    float topH, headH, rowH, statusH, listTop, listH, sbW, padX;
+    // Layout (pixel, aggiornato a ogni frame; quello della lista è in ListPane)
+    float topH, headH, rowH, statusH, sbW, padX;
     float timesH = 0;                 // barra dei tempi (0 se spenta)
     float footH = 0;                  // sotto la lista: barra dei tempi più barra di stato
     float footY = 0;                  // fondo della barra di stato: la finestra, o l'anteprima in basso
-    // Colonne dopo Nome (layoutItems): inizio e larghezza mostrata per COL_*; colWd 0: non si vede
-    float colX[COL_COUNT] = {}, colWd[COL_COUNT] = {};
-    float nameEnd = 0;                // fine del testo del nome (prima della colonna successiva)
-    float iconX = 0, nameX = 0;       // icona e nome nelle righe (da render, che conosce le icone)
-    float tabH, tabY, pathY, listX, sideW, sideTop, sideItemH;
-    float listR = 0;                  // bordo destro della lista, barra di scorrimento compresa (dopo: l'anteprima)
-    // Voci (itemRect, itemAt), a linee: righe in Dettagli (una voce ciascuna) e in Icone (perLine
-    // voci), colonne di perLine voci in Elenco, che scorre in orizzontale
-    int perLine = 1;
-    float cellX = 0, cellW = 0, cellH = 0, thumbPx = 0;
-    // Elenco e Icone: etichette di ordinamento nell'intestazione, sortN, con la loro colonna (sortC)
-    // e il loro inizio (sortX; sortX[sortN] è la fine dell'ultima)
-    float sortX[COL_COUNT + 1] = {};
-    int sortC[COL_COUNT] = {}, sortN = 0;
+    float tabH, tabY, pathY, sideW, sideTop, sideItemH;
     float btnW, capW, navW, tabStripX, tabStripW; // barra del titolo e riga del percorso
     float navMenuW = 0;                           // ˅ della posizione dell'anteprima, accanto a ◨
     float profW = 0, profNameW = 0;               // pulsante dei profili, dopo ⚙, e il nome che mostra (0: niente nome)
@@ -498,10 +483,6 @@ struct App {
     // scheda dopo arriva sotto il mouse invece di scivolare via. 0 e -1: niente da tenere
     float tabHoldW = 0, profHoldW = -1;
     double tabClickAt = -1e18, tabClickPrev = -1e18; // gli ultimi due clic sulla barra delle schede: tabBarPress
-    float fltX = 0, fltW = 0, fltClearW = 0;      // campo del filtro, a sinistra nella barra di stato
-    float fltWant = 0;                            // larghezza voluta del filtro (layout); fltW è quella che ci sta
-    bool fltClearHover = false;
-    ViewCounts counts; // cartelle tra le voci della vista (viewDirs)
     // Avvio, riapertura delle schede e riavvio dopo un aggiornamento (tabs.cpp, main.cpp)
     bool reopenTabs = false;   // riapri_schede: all'avvio si riaprono tutte le finestre con le loro schede (schede.txt)
     bool mainInstance = false; // finestra principale, la prima del processo principale: legge schede.txt, controlla gli aggiornamenti
@@ -534,63 +515,9 @@ struct App {
 static thread_local App* t_app = nullptr;
 #define A ZF_WIN(t_app, "A")
 
-// Scambia la lista di App con p (O(1): vettori e stringhe si scambiano, non si copiano)
-static void paneSwap(ListPane& p) {
-    std::swap(A.cur, p.cur);
-    A.order.swap(p.order);
-    A.view.swap(p.view);
-    A.selFlags.swap(p.selFlags);
-    std::swap(A.sel, p.sel);
-    std::swap(A.anchor, p.anchor);
-    std::swap(A.hover, p.hover);
-    std::swap(A.scrollY, p.scrollY);
-    std::swap(A.scrollTarget, p.scrollTarget);
-    A.filter.swap(p.filter);
-    std::swap(A.colFilter, p.colFilter);
-    std::swap(A.groupCol, p.groupCol);
-    A.groups.swap(p.groups);
-    A.groupClosed.swap(p.groupClosed);
-    std::swap(A.filterMs, p.filterMs);
-    std::swap(A.counts, p.counts);
-    std::swap(A.sortCol, p.sortCol);
-    std::swap(A.sortDesc, p.sortDesc);
-    std::swap(A.zoom, p.zoom);
-    std::swap(A.rowFade, p.rowFade);
-    std::swap(A.linkFade, p.linkFade);
-    std::swap(A.linkHover, p.linkHover);
-    std::swap(A.cursorX, p.cursorX);
-    std::swap(A.cursorY, p.cursorY);
-    std::swap(A.cursorFor, p.cursorFor);
-    std::swap(A.listFade, p.listFade);
-    std::swap(A.draggingThumb, p.draggingThumb);
-    std::swap(A.dragOffset, p.dragOffset);
-    std::swap(A.renaming, p.renaming);
-    std::swap(A.renameMerge, p.renameMerge);
-    std::swap(A.renameField, p.renameField);
-    std::swap(A.renameEntry, p.renameEntry);
-    std::swap(A.fltX, p.fltX);
-    std::swap(A.fltW, p.fltW);
-    std::swap(A.fltWant, p.fltWant);
-    std::swap(A.fltClearW, p.fltClearW);
-    std::swap(A.fltClearHover, p.fltClearHover);
-    std::swap(A.fltFade, p.fltFade);
-    std::swap(A.listX, p.listX);
-    std::swap(A.listR, p.listR);
-    std::swap(A.listTop, p.listTop);
-    std::swap(A.listH, p.listH);
-    for (int i = 0; i < COL_COUNT; i++) { std::swap(A.colX[i], p.colX[i]); std::swap(A.colWd[i], p.colWd[i]); }
-    std::swap(A.nameEnd, p.nameEnd);
-    std::swap(A.iconX, p.iconX);
-    std::swap(A.nameX, p.nameX);
-    std::swap(A.perLine, p.perLine);
-    std::swap(A.cellX, p.cellX);
-    std::swap(A.cellW, p.cellW);
-    std::swap(A.cellH, p.cellH);
-    std::swap(A.thumbPx, p.thumbPx);
-    for (int i = 0; i <= COL_COUNT; i++) std::swap(A.sortX[i], p.sortX[i]);
-    for (int i = 0; i < COL_COUNT; i++) std::swap(A.sortC[i], p.sortC[i]);
-    std::swap(A.sortN, p.sortN);
-}
+// Scambia la lista di App (la sua base ListPane) con p: O(1), vettori e stringhe si spostano, non si
+// copiano. ListNav resta: la navigazione è della lista principale
+static void paneSwap(ListPane& p) { std::swap(static_cast<ListPane&>(A), p); }
 
 // Dentro un PaneScope App è l'anteprima: layout, navigazione, schede e disegno non devono girare
 // (riguardano la lista principale). navigate, layout, tabActivate e onPreviewResult chiesti da lì

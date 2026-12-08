@@ -6,7 +6,6 @@
 
 | Prompt | Stato | Dopo | In parallelo con |
 | --- | --- | --- | --- |
-| [039 · Riquadri, fase 1: App eredita da ListPane, la navigazione nella lista](039-riquadri-listpane.md) | pronto | 037 | — |
 | [040 · Riquadri, fase 2: la struttura del riquadro, con un riquadro solo](040-riquadri-struttura.md) | pronto | 039 | — |
 | [041 · Riquadri, fase 3: dividere, disegnare e attivare i riquadri](041-riquadri-dividere.md) | pronto | 040 | — |
 | [042 · Riquadri, fase 4: osservatore, icone e miniature di tutti i riquadri; memoria](042-riquadri-sfondo.md) | pronto | 041 | — |

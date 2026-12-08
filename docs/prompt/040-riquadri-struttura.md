@@ -16,10 +16,15 @@ riga del percorso: `PV` (`preview.cpp`) e `CB` (`crumbs.cpp`) oggi sono uno per 
 - `docs/ARCHITETTURA.md`, "Percorso a segmenti e Vai a", "Tooltip e anteprima".
 
 ## Da fare
-1. `struct Pane` (nome da scegliere): `ListPane` della lista, schede, `Crumbs`, `Preview`,
-   `prevOpen`/`prevBottom`/misure. Quelli del riquadro attivo vivono dove vivono oggi; gli altri
-   nella loro struttura. Uno scope (come `PaneScope`) rende attivo per un momento un altro riquadro
-   (puntatori `t_cb`, `t_pv` e scambio della lista) e rimanda navigazione e layout all'uscita.
+1. `struct Pane` (nome da scegliere): `ListPane` e `ListNav` della lista (il 039 ha messo la
+   navigazione in `ListNav`, che lo scope dell'anteprima non scambia: DESIGN §10), schede,
+   `Crumbs`, `Preview`, `prevOpen`/`prevBottom`/misure. Quelli del riquadro attivo vivono dove
+   vivono oggi; gli altri nella loro struttura. Uno scope (come `PaneScope`) rende attivo per un
+   momento un altro riquadro (puntatori `t_cb`, `t_pv` e scambio di `ListPane` e `ListNav`) e
+   rimanda navigazione e layout all'uscita.
+   - *Proposta del 039, da valutare qui:* i 16 campi che `tabSwap` scambia con `TabState` (tutti
+     tranne `back`/`fwd`) in una base comune (`TabList`?) di `ListPane` e `TabState`: `tabSwap`
+     diventa uno scambio della base più la cronologia, e i nomi (`t.cur`, `A.cur`) non cambiano.
 2. Le impostazioni dell'anteprima (`anteprima`, posizione, misure) diventano del riquadro attivo;
    con un riquadro solo si leggono e salvano come oggi.
 3. I risultati dei thread (lettura, anteprima, osservatore) portano il riquadro (o la sua

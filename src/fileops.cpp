@@ -808,7 +808,7 @@ static bool fileJobStart(FileJob* j) {
 // Con la tastiera nell'anteprima (Ctrl+V lì) A è già l'anteprima (PaneScope). Il segno dice anche
 // quale lista: la principale e l'anteprima possono mostrare la stessa cartella una dopo l'altra, e
 // due segni uguali per caso porterebbero il cursore in quella che l'utente non usava.
-// A.loading non si scambia col PaneScope: è della principale, e conta solo per lei
+// A.loading (ListNav) non si scambia col PaneScope: è della principale, e conta solo per lei
 static std::wstring selMark(const std::wstring& dir) {
     ListPane* pp = g_inPane ? nullptr : previewPaneFor(dir);
     bool pane = g_inPane || pp;
