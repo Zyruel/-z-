@@ -55,6 +55,12 @@ static std::wstring tabTitle(int i) {
     return t.cur ? tabTitleFor(t.cur->path) : L"…";
 }
 
+// La cartella di una scheda del suo guscio (non quella attiva, che è nei campi di App): quella che sta
+// per aprire se è in attesa, vuoto per Questo PC o prima della prima lettura
+static std::wstring tabPathOf(const TabState& t) {
+    return t.pending ? t.pendingPath : t.cur ? t.cur->path : std::wstring();
+}
+
 static void updateTitle() {
     if (g_paneOther) { sessionTouch(); return; } // il titolo è del riquadro attivo (PaneOn, app.h)
     std::wstring t = L"[z]f";

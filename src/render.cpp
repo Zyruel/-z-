@@ -20,6 +20,29 @@ static void drawPanel(float x, float y, float w, float h, float r, float k) {
     rrect(x, y, w, h, r, fadeA(C_LINE, k), 1);
 }
 
+// Un rettangolo di selezione: fondo C_MARQUEE e contorno di 1 px C_SEL_EDGE, angoli squadrati. Lo usano il
+// rettangolo del mouse nella lista (drawMarquee) e l'area del riquadro nuovo di una scheda trascinata
+static void drawMarqueeRect(float x, float y, float w, float h) {
+    rect(x, y, w, h, C_MARQUEE);
+    rect(x, y, w, 1, C_SEL_EDGE);
+    rect(x, y + h - 1, w, 1, C_SEL_EDGE);
+    rect(x, y, 1, h, C_SEL_EDGE);
+    rect(x + w - 1, y, 1, h, C_SEL_EDGE);
+}
+
+// Il cartellino col testo vicino al mouse in pt (stesso aspetto del tooltip, R_S): l'azione di un
+// trascinamento di file che la sorgente non descrive da sé, e il titolo di una scheda trascinata. Resta
+// dentro la finestra, sopra il mouse se sotto non c'è posto
+static void drawCursorLabel(POINT pt, const std::wstring& s, float maxW) {
+    float pad = px(ui::TIP_PAD), m = px(ui::GAP_S);
+    float w = std::min(textWidth(s.c_str(), (int)s.size()) + pad * 2, maxW), h = (float)F.lineH + pad * 2;
+    float x = pt.x + px(ui::TIP_OFFSET_X), y = pt.y + px(ui::TIP_OFFSET_Y);
+    if (x + w > G.w - m) x = std::max(m, G.w - m - w);
+    if (y + h > G.h - m) y = std::max(m, (float)pt.y - h - px(ui::GAP_M));
+    drawPanel(floorf(x), floorf(y), w, h, px(ui::R_S), 1);
+    drawText(floorf(x) + pad, floorf(y) + pad, s, C_TEXT, floorf(x) + w - pad);
+}
+
 // Voce di un elenco in un pannello sovrapposto (menu, "Vai a"): fondo della voce attiva e icona.
 // icon: 0 nessuna, 1 cartella, 2 unità (iconPath), 3 segno di spunta; dim: elemento nascosto.
 // iconW: spazio riservato alle icone (0 se l'elenco non ne ha). ha: quanto la voce è attiva, dalla
@@ -1042,6 +1065,7 @@ static void render() {
     }
 
     drawDrop(); // destinazione del trascinamento, sopra liste e barre
+    drawTabDrag(); // la scheda trascinata: dove sta e il suo cartellino
     drawOptions(dt);
     drawGoto(dt);
     if (A.menu.open) drawMenu(dt); // sopra a tutto

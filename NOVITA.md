@@ -38,6 +38,12 @@ meglio o in modo diverso) e **Correzioni** (errori sistemati). Una parte senza v
   attivo. Un avviso (una cartella cancellata o spostata da fuori) compare nella barra del riquadro
   che riguarda. Un riquadro in più costa circa 1 MB di
   memoria e 0,3 MB sulla scheda video.
+- **Trascinare tra i riquadri e le schede:** i file si trascinano da un riquadro all'altro, anche
+  sulla loro anteprima, sul percorso e sulle loro schede (che si aprono, fermi mezzo secondo), con
+  le regole di sempre: stessa unità sposta, altra unità copia, e Ctrl+Z annulla. Le schede si
+  trascinano: cambiano posto nella fila (una linea dice dove), passano alla fila di un altro
+  riquadro e, portate sul bordo di un riquadro, lo dividono da quel lato; lasciate fuori dalla
+  finestra si aprono in una finestra nuova, sulla loro cartella; Esc annulla.
 
 ### Ottimizzazioni
 

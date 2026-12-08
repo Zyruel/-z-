@@ -121,6 +121,7 @@ condivise sono in `app.h`.
 | `options.cpp` | pannello delle opzioni, tabella delle scorciatoie (anche per i menu), versione |
 | `goto.cpp` | "Vai a": cartelle recenti (`recenti.txt`), ricerca fuzzy, sottocartelle lette su un thread, pannello |
 | `drag.cpp` | trascinamento dei file: sorgente (oggetto dati della shell), destinazione (IDropTarget), rilascio alla shell su un thread |
+| `tabdrag.cpp` | scheda trascinata: riordino nella fila, passaggio a un altro riquadro, divisione di un riquadro dal suo bordo |
 | `zipout.cpp` | dallo zip verso fuori: aprire, copiare e trascinare con i file estratti su un thread in `%TEMP%\z-f` |
 | `listmouse.cpp` | lista col mouse: selezione col rettangolo, colonne ridimensionabili (trascinamento, adattamento al contenuto), bordi dei pannelli |
 | `menu.cpp` | menu contestuale nostro (lista, voci della barra laterale, schede, rilascio col tasto destro, vista) |
@@ -1313,6 +1314,38 @@ Ogni riquadro ha i suoi osservatori e le sue miniature, anche se non è quello a
   attiva il riquadro accanto, mette il fratello al posto del padre, ricompatta l'albero (vuoto con
   un riquadro solo) e libera letture, anteprima (`pvClear` nel suo `PaneOn`, che non tocca il
   timer 12 dell'attivo), texture, `cb` e `pv` del chiuso. Un bordo trascinato si chiude prima.
+  `paneClose(id)` è il corpo, anche per un riquadro non attivo (se è l'attivo, attiva il primo del
+  fratello); `paneSplitWith` divide da una scheda trascinata (sotto), `paneSplitOk` dice se una metà
+  starebbe sopra il minimo. La divisione dei due modi è in un posto solo: `paneTreeCanSplit` (prima
+  di costruire il riquadro nuovo, così chi chiama non ha niente da disfare), `paneNewFrom` (le scelte
+  dell'anteprima ereditate) e `paneTreeSplit` (i nodi dell'albero).
+- **Scheda trascinata** (`tabdrag.cpp`, stato in `App::tdrag`, `TabDragState`). La pressione su una
+  scheda la attiva (come sempre) e arma il gesto (`tabDragArm`, mouse catturato); oltre `SM_CXDRAG`
+  parte, e a ogni movimento `tabDragTarget` decide dove cadrebbe, dai rettangoli dell'ultimo frame,
+  senza toccare stato (`TDK_SLOT`: tra due schede della fila di un riquadro, con `PaneOn` per la sua
+  `tabWidth`; `TDK_SPLIT`: nella fascia `PANE_DROP_EDGE` di un lato del corpo, se `paneSplitOk` e non
+  è l'unica scheda del suo riquadro; `TDK_HOME`: dove già sta). Al rilascio `tabDragCommit`:
+  `tabMove` (rotate dei gusci: quello vuoto della scheda attiva si sposta con lei, `A.tab` la segue)
+  o `tabTake` (la scheda esce con tutto lo stato; quella attiva lascia il posto a una vicina con
+  `tabActivate`; l'unica del riquadro mette il suo stato vivo nel guscio con `tabSwap`) e poi
+  `tabPut` nel `PaneOn` del riquadro di arrivo (lì diventa attiva, `tabActivate`) o `paneSplitWith`
+  (il riquadro nuovo nasce con la scheda davanti al suo guscio vuoto, che `tabActivate` manda in
+  fondo e poi si toglie); il riquadro d'arrivo diventa attivo, e se la scheda era l'ultima il
+  riquadro di partenza si chiude (`paneClose`). L'id della scheda (`TabState::id`) è del guscio e
+  viaggia con lei; la cartella (`Listing`) passa col guscio, mai copiata né liberata (salvo nel caso
+  della finestra nuova, sotto). Il rilascio lavora su una copia dello stato (`tabDragEnd` azzera
+  `A.tdrag` prima), perciò `tabDragIndex` prende lo stato da guardare. Esc e `WM_CAPTURECHANGED`
+  annullano (`tabDragEnd(false)`); fuori da ogni destinazione non succede niente. Col mouse
+  catturato le coordinate escono dall'area client: fuori da `GetClientRect` il bersaglio è
+  `TDK_WINDOW` (non se è l'unica scheda dell'unico riquadro), e il rilascio fa `tabTake`, libera la
+  cartella (`delete t.cur`: la finestra nuova la rilegge), chiude il riquadro se era l'ultima scheda
+  e apre `winOpenNew(percorso, "", &posto, pc)` (`main.cpp`: `WinStart::place` col rettangolo normale
+  della finestra di partenza, il mouse sulla sua fila di schede a `TAB_WINDOW_GRAB` dal bordo
+  sinistro, `placeState` 0, in primo piano; `pc`: il percorso vuoto è Questo PC, non la cartella
+  utente). Col gesto armato (`TabDragState::busy`) il tasto destro, il centrale e la rotellina non
+  rispondono (`input.cpp`). Il rettangolo dell'area e il cartellino col titolo sono
+  `drawMarqueeRect` e `drawCursorLabel` (`render.cpp`), gli stessi del rettangolo di selezione e
+  dell'azione del trascinamento dei file.
 - **Timer:** l'1 (avvisi) si riarma finché un riquadro ha un avviso (`panesNoticeTimer`, sopra);
   il 2 ("caricamento…") finché un riquadro qualsiasi carica (`panesLoadingTimer`); l'11 (coda
   delle anteprime) fa `pvPump` per tutti (`panesOthers`); il 12 ridisegna e basta.
@@ -2412,7 +2445,17 @@ elementi 3,6 ms sul thread (mandarli nel Cestino 98 ms).
 
 - **Destinazioni:** una cartella della lista, lo spazio vuoto (la cartella aperta), un preferito o
   un'unità, un segmento del percorso, una scheda (fermi `DRAG_SPRING`, la scheda si apre); tra i
-  preferiti le cartelle e i file si aggiungono ai preferiti. Stessa unità sposta, altra unità
+  preferiti le cartelle e i file si aggiungono ai preferiti.
+  - **In ogni riquadro:** `dropTargetAt` guarda il riquadro sotto il mouse (`paneAt`) e, se non è
+    l'attivo, ci entra con un `PaneOn`: `dropTargetIn` (il vecchio corpo) lavora con la sua lista,
+    le sue schede, il suo percorso e la sua anteprima. `DD.pane` è il suo id (0: l'attivo o la barra
+    laterale), `DD.hoverPane` il riquadro dove si è acceso l'ultimo hover (voce, anteprima,
+    segmento, `dropHoverIn`), spento lasciandolo (`dropHoverOff`). Lo stesso `PaneOn` in `dragTick`
+    (scorrimento e scheda che si apre, nel suo riquadro, che non diventa attivo) e in `drawDrop`
+    (in un riquadro non attivo l'hover non si disegna: il fondo `C_HOVER` lo dà `drawDrop`).
+    `tabHover`, della finestra, resta solo per l'attivo. L'avviso di fine copia non compare se la
+    cartella di destinazione è aperta in un riquadro (`paneShowsFolder`): l'esito si vede lì.
+    `dropUpdate` (che entra nei riquadri da sé) non si chiama mai dentro un `PaneOn`. Stessa unità sposta, altra unità
   copia; Ctrl copia, Shift sposta, Alt crea un collegamento; col tasto destro, al rilascio, il
   nostro menu.
 - **Mentre il mouse si muove** l'effetto si decide senza disco né shell; il controllo "dentro sé

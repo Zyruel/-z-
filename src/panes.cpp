@@ -184,6 +184,16 @@ static void panesOthers(void (*f)()) {
 // Lo stato del riquadro k: quello attivo è nei campi di App
 static PaneState& paneSt(int k) { return k == A.pane ? static_cast<PaneState&>(A) : A.panes[(size_t)k].st; }
 
+// path è la cartella aperta di un riquadro (non solo dell'attivo): l'esito di un lavoro sui file si vede
+// lì, e l'avviso "Spostato in …" non serve
+static bool paneShowsFolder(const std::wstring& path) {
+    for (int k = 0; k < (int)A.panes.size(); k++) {
+        const PaneState& s = paneSt(k);
+        if (s.cur && samePath(path, s.cur->path)) return true;
+    }
+    return false;
+}
+
 // --- l'albero delle divisioni --------------------------------------------------------------------
 // Ogni riquadro si divide a destra o in basso (DESIGN §10, "Quanti e come"): una foglia diventa una
 // divisione con due figli, il riquadro di prima e il nuovo. Con un riquadro solo l'albero è vuoto.
@@ -415,53 +425,107 @@ static void paneNext(int dir) {
     paneActivate(paneIndex(ids[(size_t)((at + dir + n) % n)]));
 }
 
-// Dividi a destra, Dividi in basso (DESIGN §10): il riquadro attivo lascia metà del suo spazio a uno
-// nuovo, che apre la stessa cartella con la stessa voce, eredita le scelte dell'anteprima e diventa
-// attivo. Se una delle due metà scenderebbe sotto la misura minima non si divide, e lo si dice
-static void paneSplit(bool down) {
-    if (g_inPane) { g_paneAfter.push_back([down] { paneSplit(down); }); return; }
-    if (g_paneOther) return;
-    float half = floorf(((down ? A.paneH : A.paneW) - 1) * 0.5f);
-    if (half < px(down ? ui::PANE_MIN_H : ui::PANE_MIN_W)) {
-        notice(down ? L"Il riquadro è troppo basso per dividerlo in basso" : L"Il riquadro è troppo stretto per dividerlo a destra", true);
-        return;
-    }
-    std::wstring path = A.loading ? A.loadPath : A.cur ? A.cur->path : std::wstring(), sel;
-    if (A.loading) sel = A.pendingSelect;
-    else if (A.cur && A.sel >= 0 && A.sel < (int)A.view.size()) {
-        const Entry& e = A.cur->e[A.view[(size_t)A.sel]];
-        sel.assign(A.cur->name(e), e.nameLen);
-    }
+// Il riquadro target si divide dal lato side (0 sinistra, 1 destra, 2 sopra, 3 sotto): la metà non scende
+// sotto la misura minima. Lo usa paneSplit (i comandi), la scheda trascinata (tabdrag.cpp) per mostrare
+// l'area, e paneSplitWith
+static bool paneSplitOk(uint32_t target, int side) {
+    int k = paneIndex(target);
+    if (k < 0) return false;
+    const PaneState& s = paneSt(k);
+    bool down = side >= 2;
+    return floorf(((down ? s.paneH : s.paneW) - 1) * 0.5f) >= px(down ? ui::PANE_MIN_H : ui::PANE_MIN_W);
+}
+
+// Il riquadro target sta nell'albero (o è l'unico, e l'albero ancora vuoto): si può dividere. Prima di
+// costruire il riquadro nuovo, così chi chiama non ha niente da disfare
+static bool paneTreeCanSplit(uint32_t target) {
+    if (A.paneTree.empty()) return A.panes.size() == 1 && A.panes[0].id == target;
+    return paneNodeOf(target) >= 0;
+}
+
+// Il riquadro target diventa un nodo con due figli: lui e il riquadro nuovo np (before: np per primo,
+// a sinistra o sopra), a metà. Il riquadro nuovo entra in A.panes ma non è attivo: lo rende chi chiama
+static void paneTreeSplit(uint32_t target, bool before, bool down, Pane&& np) {
     if (A.paneTree.empty()) {
         PaneNode root;
-        root.pane = A.panes[(size_t)A.pane].id;
+        root.pane = target;
         A.paneTree.push_back(root);
     }
-    int leaf = paneNodeOf(A.panes[(size_t)A.pane].id);
-    if (leaf < 0) return;
-    Pane np;
-    np.st.prevOpen = A.prevOpen;
-    np.st.prevBottom = A.prevBottom;
-    np.st.prevWidth = A.prevWidth;
-    np.st.prevHeight = A.prevHeight;
-    np.cb = new CrumbBar();
-    np.pv = new Preview();
+    int leaf = paneNodeOf(target);
     PaneNode a, b;
-    a.pane = A.panes[(size_t)A.pane].id;
+    a.pane = target;
     b.pane = np.id;
     A.panes.push_back(std::move(np));
     int ia = (int)A.paneTree.size();
     A.paneTree.push_back(a);
     A.paneTree.push_back(b);
     PaneNode& s = A.paneTree[(size_t)leaf];
-    s.a = ia;
-    s.b = ia + 1;
+    s.a = before ? ia + 1 : ia;
+    s.b = before ? ia : ia + 1;
     s.pane = 0;
     s.down = down;
     s.frac = 0.5f;
+}
+
+// Un riquadro nuovo che eredita le scelte dell'anteprima di quello che si divide (index k)
+static Pane paneNewFrom(int k) {
+    Pane np;
+    const PaneState& s = paneSt(k); // prima del push_back: la referenza al riquadro non vale più dopo
+    np.st.prevOpen = s.prevOpen;
+    np.st.prevBottom = s.prevBottom;
+    np.st.prevWidth = s.prevWidth;
+    np.st.prevHeight = s.prevHeight;
+    np.cb = new CrumbBar();
+    np.pv = new Preview();
+    return np;
+}
+
+// Dividi a destra, Dividi in basso (DESIGN §10): il riquadro attivo lascia metà del suo spazio a uno
+// nuovo, che apre la stessa cartella con la stessa voce, eredita le scelte dell'anteprima e diventa
+// attivo. Se una delle due metà scenderebbe sotto la misura minima non si divide, e lo si dice
+static void paneSplit(bool down) {
+    if (g_inPane) { g_paneAfter.push_back([down] { paneSplit(down); }); return; }
+    if (g_paneOther) return;
+    uint32_t id = A.panes[(size_t)A.pane].id;
+    if (!paneSplitOk(id, down ? 3 : 1)) {
+        notice(down ? L"Il riquadro è troppo basso per dividerlo in basso" : L"Il riquadro è troppo stretto per dividerlo a destra", true);
+        return;
+    }
+    if (!paneTreeCanSplit(id)) return;
+    std::wstring path = A.loading ? A.loadPath : A.cur ? A.cur->path : std::wstring(), sel;
+    if (A.loading) sel = A.pendingSelect;
+    else if (A.cur && A.sel >= 0 && A.sel < (int)A.view.size()) {
+        const Entry& e = A.cur->e[A.view[(size_t)A.sel]];
+        sel.assign(A.cur->name(e), e.nameLen);
+    }
+    paneTreeSplit(id, false, down, paneNewFrom(A.pane));
     paneActivate((int)A.panes.size() - 1);
     navigate(path, 0, sel);
     sessionTouch();
+}
+
+// Come paneSplit, ma da una scheda trascinata (DESIGN §7, "Barra del titolo"): il riquadro target si
+// divide dal lato side e il riquadro nuovo, dal lato della scheda (sinistra o sopra: primo figlio),
+// ha solo quella scheda, che era in un altro riquadro o nello stesso, e diventa attivo. false: non si
+// divide, la scheda resta a chi chiama (non è toccata)
+static bool paneSplitWith(uint32_t target, int side, TabState& moved) {
+    if (g_inPane || g_paneOther || !paneSplitOk(target, side) || !paneTreeCanSplit(target)) return false;
+    Pane np = paneNewFrom(paneIndex(target));
+    // La scheda davanti al guscio con cui nasce il riquadro (attivo, vuoto): tabActivate la porta in
+    // primo piano come ogni cambio di scheda, e il guscio vuoto poi si toglie
+    np.st.tabs.insert(np.st.tabs.begin(), std::move(moved));
+    np.st.tab = 1;
+    paneTreeSplit(target, side == 0 || side == 2, side >= 2, std::move(np));
+    paneActivate((int)A.panes.size() - 1);
+    tabActivate(0);
+    A.tabs.erase(A.tabs.begin() + 1); // il guscio vuoto con cui è nato il riquadro
+    A.tab = 0;
+    A.tabOpenAfter = -1;
+    titleLayout();
+    layout();
+    sessionTouch();
+    A.dirty = true;
+    return true;
 }
 
 // L'ultima scheda del riquadro attivo si chiude (tabClose): con un altro riquadro chiude questo, lo
@@ -469,14 +533,20 @@ static void paneSplit(bool down) {
 // "Richiudere"). false: è l'ultimo riquadro, si chiude la finestra
 static bool paneCloseLast() {
     if (A.panes.size() < 2 || g_inPane || g_paneOther) return false;
+    return paneClose(A.panes[(size_t)A.pane].id);
+}
+
+// Chiude il riquadro id, attivo o no (se è l'attivo, il primo del riquadro accanto lo diventa). Le sue
+// schede si liberano con le loro cartelle: una scheda già spostata altrove (tabTake) non ci è più
+static bool paneClose(uint32_t id) {
+    if (A.panes.size() < 2 || g_inPane || g_paneOther) return false;
     paneDragEnd(false); // il bordo trascinato può essere un nodo che sparisce
-    uint32_t id = A.panes[(size_t)A.pane].id;
     int leaf = paneNodeOf(id), parent = leaf < 0 ? -1 : paneParent(leaf);
     if (parent < 0) return false;
     int sib = A.paneTree[(size_t)parent].a == leaf ? A.paneTree[(size_t)parent].b : A.paneTree[(size_t)parent].a;
     std::vector<uint32_t> ids;
     paneLeaves(sib, ids);
-    paneActivate(paneIndex(ids[0]));
+    if (A.panes[(size_t)A.pane].id == id) paneActivate(paneIndex(ids[0]));
     // Il padre prende il posto del fratello (la frazione e i figli sono i suoi); poi l'albero compatto
     A.paneTree[(size_t)parent] = A.paneTree[(size_t)sib];
     std::vector<PaneNode> t;

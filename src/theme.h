@@ -223,6 +223,8 @@ constexpr int DRAG_SPRING = 500;   // fermi su una scheda: si apre
 constexpr int DRAG_TICK = 16;      // passo del timer durante il trascinamento (scorrimento, disegno)
 constexpr float DRAG_SCROLL = 0.35f; // scorrimento automatico vicino ai bordi, in righe per passo
 constexpr float DRAG_GAP = 0.25f;  // tra i preferiti: fascia in alto e in basso di una voce che inserisce
+constexpr float TAB_WINDOW_GRAB = 0.125f; // scheda lasciata fuori dalla finestra: la finestra nuova nasce con il mouse a questa frazione della sua larghezza dal bordo sinistro
+constexpr float PANE_DROP_EDGE = 0.25f; // scheda trascinata: fascia del corpo di un riquadro, per lato, che lo divide (frazione della larghezza o dell'altezza)
 // Selezione col rettangolo: scorre come il trascinamento (DRAG_SCROLL), più veloce quanto più il
 // mouse va oltre il bordo, fino a questo multiplo
 constexpr float MARQUEE_SCROLL_MAX = 6;

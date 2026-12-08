@@ -40,6 +40,7 @@
 #include "options.cpp" // pannello delle opzioni, scorciatoie, versione
 #include "goto.cpp"   // "Vai a": ricerca fuzzy su cartelle recenti, preferiti, sottocartelle
 #include "drag.cpp"   // trascinamento dei file, da e verso [z]f
+#include "tabdrag.cpp" // scheda trascinata: cambia posto, passa a un altro riquadro, divide
 #include "zipout.cpp" // dallo zip verso fuori: aprire, copiare, trascinare (estraendo su un thread)
 #include "listmouse.cpp" // selezione col rettangolo, colonne ridimensionabili
 #include "hybrid.cpp" // WARP all'avvio, poi GPU

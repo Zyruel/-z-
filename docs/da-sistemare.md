@@ -78,6 +78,21 @@ la voce passa in "Da correggere" con "deciso da Zyruel il …, motivo: …". Il 
 
 ## Da correggere
 
+- [ ] **Scheda trascinata: punti minori del controllo del prompt 043** (9/12; i punti 1, 3, 8, 9 del
+  controllo sono già corretti):
+  - il `RECT` della finestra nuova è in coordinate dello schermo (`ClientToScreen`), ma
+    `WinStart::place` va in `SetWindowPlacement`, che vuole quelle dell'area di lavoro: con la barra
+    delle applicazioni in alto o a sinistra, o su un secondo schermo, la finestra nasce spostata
+    (`tabdrag.cpp`, `main.cpp`). Da provare con la barra spostata; correzione: `GetMonitorInfo`,
+    `rcWork` meno `rcMonitor`;
+  - Esc con la scheda solo premuta (sotto la soglia) annulla il gesto ma continua nella catena e
+    svuota selezione o filtro: `tabDragEnd` torna `d.on`, non `armed` (`input.cpp`);
+  - il bersaglio non guarda "Vai a" aperto (`gotoIsOpen()`), né in `tabdrag.cpp` né in `drag.cpp`;
+  - il rilascio di una scheda non ha una misura (`hitchLog` con `ui::LOG_MSG` attorno a
+    `tabDragCommit` e una riga "Misurato" in ARCHITETTURA);
+  - DESIGN §7 "Barra del titolo" (scheda trascinata) ha date e "Zyruel/Claude" (vanno in
+    `locale/scelte-design.md`) e una voce di 122 parole; ARCHITETTURA, "Scheda trascinata", ne ha
+    una di 312 e un'altra (riquadri) di 121: da dividere.
 - [ ] **DESIGN §7, "Riquadri": storia e voce lunga** (dal controllo delle correzioni del prompt 042,
   8/12; `documenti.py`). La voce "Riquadri non attivi" ha 104 parole (soglia 100), e lei e "Avvisi
   dei riquadri" hanno "(Zyruel, 8/12: …)": data e provenienza vanno in `locale/scelte-design.md`,

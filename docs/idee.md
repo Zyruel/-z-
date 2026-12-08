@@ -269,6 +269,13 @@ Due cartelle una accanto all'altra (o una sotto l'altra), fino a quattro.
   - **Profili con le sole schede:** la disposizione andrebbe rifatta a mano.
   - **Dividere solo con i comandi**, senza trascinare una scheda: Zyruel vuole anche il
     trascinamento.
+  - **Scheda trascinata** (prompt 043, 8/12/2026; Zyruel ha deciso che si trascina e il 9/12 che,
+    rilasciata fuori dalla finestra, ne apre una nuova; il resto è di Claude): la finestra nuova
+    riceve solo il percorso, non selezione, filtro e cronologia (alternativa non presa: passare lo
+    stato intero della scheda tra finestre, thread diversi, molto più lavoro). Non presi: riordino con le schede che scorrono a ogni movimento (più disegno, più stato; ora una
+    linea d'inserimento e lo spostamento al rilascio); passare a un riquadro rilasciando sul suo
+    corpo (al centro non succede niente, solo le file e i bordi); dividere solo a destra e in basso
+    (come i comandi: a sinistra e sopra il riquadro nuovo nasce dove si rilascia).
   - **Scorciatoie per dividere** (prompt 041, 8/12/2026; scelte Alt+Shift+→ e ↓): Ctrl+\ e
     Ctrl+Shift+\ (come "Dividi editor" di VS Code, con una mano sola, ma il tasto non dice la
     direzione); Ctrl+Shift+D e Ctrl+Shift+E (E non ricorda "in basso", e Ctrl+D è accanto).

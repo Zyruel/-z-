@@ -349,9 +349,28 @@ struct PaneNode {
     float x = 0, y = 0, w = 0, h = 0;
 };
 
+// Una scheda trascinata (tabdrag.cpp, DESIGN §7, "Barra del titolo"). La scheda si riconosce per il suo
+// id (TabState::id) e il riquadro per il suo (Pane::id): gli indici cambierebbero. Partenza sempre nel
+// riquadro attivo: il clic che l'ha afferrata l'ha già reso tale
+enum TabDropKind { TDK_NONE, TDK_HOME, TDK_SLOT, TDK_SPLIT, TDK_WINDOW }; // fuori, dove già sta, tra due schede, sul bordo di un riquadro
+struct TabDragState {
+    bool armed = false;      // premuta una scheda: oltre la soglia di Windows si trascina
+    bool on = false;         // si trascina
+    POINT down = {}, pt = {};
+    uint32_t tabId = 0, pane = 0;
+    std::wstring title;
+    int kind = TDK_NONE;
+    uint32_t dstPane = 0;    // il riquadro della destinazione (Pane::id)
+    int slot = 0;            // TDK_SLOT: il posto tra le schede, 0 prima della prima… n dopo l'ultima
+    int side = 0;            // TDK_SPLIT: il lato da cui nasce il riquadro nuovo: 0 sinistra, 1 destra, 2 sopra, 3 sotto
+    float ax = 0, ay = 0, aw = 0, ah = 0; // TDK_SPLIT: l'area del riquadro nuovo
+    bool busy() const { return armed || on; } // col tasto sinistro in mano agli altri tasti del mouse e alla rotellina non si risponde
+};
+
 // Lo stato di una finestra. Il riquadro attivo (lista principale, navigazione, schede, anteprima)
 // sta nella base PaneState, scritta anche lei con A.
 struct App : PaneState {
+    TabDragState tdrag;       // scheda trascinata (tabdrag.cpp)
     HWND hwnd = nullptr;      // finestra principale (riceve tutto l'input)
     PopupMenu menu;
     HWND viewWnd = nullptr;   // finestra figlia su cui disegna la swapchain corrente
@@ -691,6 +710,14 @@ static bool paneEdgeDown(int x, int y, bool dbl); // panes.cpp: pressione su un 
 static bool paneDragMove(int x, int y);   // panes.cpp
 static bool paneDragEnd(bool keep);       // panes.cpp: rilascio (keep) o Esc
 static bool paneEdgeVertical(int n);      // panes.cpp: il bordo del nodo n si trascina in verticale
+static bool paneSplitOk(uint32_t target, int side); // panes.cpp: il riquadro si divide da questo lato (misura minima)
+static bool paneSplitWith(uint32_t target, int side, struct TabState& moved); // panes.cpp: lo divide, con la scheda nel riquadro nuovo, che diventa attivo
+static bool paneClose(uint32_t id);       // panes.cpp: chiude un riquadro (anche non attivo) senza liberare le sue schede già spostate
+static bool tabDragArm(int x, int y, int tab); // tabdrag.cpp: la scheda tab è stata premuta: oltre la soglia si trascina
+static bool tabDragMove(int x, int y, WPARAM wp); // tabdrag.cpp: movimento col tasto premuto (true: è del trascinamento)
+static bool tabDragUp();                  // tabdrag.cpp: tasto rilasciato (true: era un trascinamento, fatto)
+static bool tabDragEnd(bool commit);      // tabdrag.cpp: fine (commit: si rilascia dove si è); Esc e perdita del mouse annullano
+static void drawTabDrag();                // tabdrag.cpp: linea d'inserimento, area del riquadro nuovo, cartellino
 
 // Misura del tema (px a scala 100%) → pixel interi alla scala DPI corrente
 static inline float px(float v) { return floorf(v * A.scale); }
@@ -845,7 +872,7 @@ static void thumbsBeginFrame();                      // thumbs.cpp: una volta pe
 static void thPaneClosed(uint32_t paneId);           // thumbs.cpp: un riquadro si chiude: i suoi client di miniature se ne vanno
 static float updIconW();                             // update.cpp: spazio dell'icona di stato dell'aggiornamento
 static void drawUpdateIcon(float x, float y, float w, float h, float k); // update.cpp: accanto alla versione
-static void winOpenNew(const std::wstring& path, const std::wstring& select = std::wstring()); // main.cpp: un'altra finestra nello stesso processo
+static void winOpenNew(const std::wstring& path, const std::wstring& select = std::wstring(), const RECT* place = nullptr, bool thisPc = false); // main.cpp: un'altra finestra nello stesso processo (thisPc: path vuoto vuol dire Questo PC, non la cartella utente)
 static void restartOpenRest();                       // main.cpp: dopo un aggiornamento, un crash o con un profilo, le altre finestre (A.restartRest)
 static void winOpenPlaced(const std::wstring& place, std::vector<std::wstring> lines, HWND behind); // main.cpp: una finestra nuova al suo posto, con le schede da riaprire (un profilo), sotto behind
 static void winPlaceSet(const std::wstring& place, HWND behind); // main.cpp: questa finestra al posto scritto da placeText, sotto behind

@@ -314,6 +314,7 @@ struct WinStart {
     bool first = false;                  // la prima del processo: avvio grafico ibrido, misure d'avvio
     bool mainInstance = false;           // la prima del processo principale: schede.txt, aggiornamenti
     bool probe = false;                  // --prova-avvio
+    bool thisPc = false;                 // start vuoto: Questo PC (una scheda lasciata fuori dalla finestra), non la cartella utente
     RECT place = {};                     // dove riaprirla (aggiornamento, crash, profilo): posizione, stato, primo piano
     int placeState = -1, placeActive = 0;
     int show = SW_SHOWNORMAL;            // come mostrarla (la prima: come chiede chi avvia [z]f)
@@ -347,8 +348,8 @@ static int winRun(WinStart& s) {
     // il thread veloce dell'avvio appena ha letto le impostazioni (WM_APP_START), meno di un
     // millisecondo dopo
     std::wstring start = s.start;
-    bool deferStart = start.empty() && (A.mainInstance || A.restartPid || !A.startLines.empty() || !A.startProfile.empty());
-    if (start.empty()) {
+    bool deferStart = start.empty() && !s.thisPc && (A.mainInstance || A.restartPid || !A.startLines.empty() || !A.startProfile.empty());
+    if (start.empty() && !s.thisPc) {
         wchar_t buf[MAX_PATH];
         DWORD n = GetEnvironmentVariableW(L"USERPROFILE", buf, MAX_PATH);
         start = (n && n < MAX_PATH) ? buf : L"C:\\";
@@ -612,11 +613,18 @@ static void winLaunch(WinStart* s) {
 }
 
 // "Nuova finestra" (path vuoto: la cartella utente) o una cartella aperta da fuori con
-// finestre_separate (con la voce da selezionare)
-static void winOpenNew(const std::wstring& path, const std::wstring& select) {
+// finestre_separate (con la voce da selezionare). place: dove metterla (una scheda lasciata fuori dalla
+// finestra, tabdrag.cpp), davanti alle altre; nullptr: dove la mette Windows
+static void winOpenNew(const std::wstring& path, const std::wstring& select, const RECT* place, bool thisPc) {
     WinStart* s = new WinStart;
     s->start = path;
     s->select = select;
+    s->thisPc = thisPc;
+    if (place) {
+        s->place = *place;
+        s->placeState = 0;
+        s->placeActive = 1;
+    }
     winLaunch(s);
 }
 

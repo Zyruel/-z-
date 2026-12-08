@@ -203,7 +203,7 @@ static void hoverFollowList() {
 
 static void onKey(WPARAM vk, bool alt) {
     bool ctrl = GetKeyState(VK_CONTROL) < 0, shift = GetKeyState(VK_SHIFT) < 0;
-    if (vk == VK_ESCAPE && (mqCancel() || colDragEnd(false) || paneDragEnd(false) || favMouseUp(false, false) || favDisarm())) return; // rettangolo, bordo, preferito trascinato: si torna a prima; cestino: niente conferma
+    if (vk == VK_ESCAPE && (tabDragEnd(false) || mqCancel() || colDragEnd(false) || paneDragEnd(false) || favMouseUp(false, false) || favDisarm())) return; // rettangolo, bordo, preferito trascinato: si torna a prima; cestino: niente conferma
     if (A.menu.open) { menuKey(vk); return; }
     if (gotoIsOpen() && alt) return; // Alt+frecce non navigano sotto il pannello
     if (gotoKey(vk, ctrl, shift)) return;
@@ -528,13 +528,14 @@ static LRESULT CALLBACK wndProcImpl(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         if ((HWND)lp != hwnd) {
             g_fieldDrag = nullptr; // la selezione nella casella resta com'è
             mqEnd(); colDragEnd(true); paneDragEnd(true); favMouseUp(false, false); zipDragCancel();
+            tabDragEnd(false); // la scheda trascinata torna dov'era
             A.draggingThumb = false; // senza, lo scorrimento seguirebbe il mouse senza tasto premuto
             if (ListPane* p = pvPane()) p->draggingThumb = false;
             pvSelDragStop(); // la selezione del testo resta com'è
         }
         break;
     case WM_CONTEXTMENU:
-        if (OP.open || gotoIsOpen()) return 0;
+        if (OP.open || gotoIsOpen() || A.tdrag.busy()) return 0;
         if (lp != -1) { // dal mouse (da tastiera lp è -1): nel pannello F12 niente menu di ciò che copre
             POINT c = { GET_X_LPARAM(lp), GET_Y_LPARAM(lp) };
             ScreenToClient(hwnd, &c);
@@ -810,6 +811,7 @@ static LRESULT CALLBACK wndProcImpl(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         onChar((wchar_t)wp);
         return 0;
     case WM_MOUSEWHEEL: {
+        if (A.tdrag.busy()) return 0; // una scheda in mano: né la lista né lo zoom si muovono sotto
         tipHide();
         float lines = (float)GET_WHEEL_DELTA_WPARAM(wp) / WHEEL_DELTA;
         if (A.menu.open) {
@@ -901,6 +903,7 @@ static LRESULT CALLBACK wndProcImpl(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             A.trackingMouse = true;
         }
         if (A.colDrag >= 0) { colDragMove(x, y); return 0; }
+        if (tabDragMove(x, y, wp)) return 0; // scheda trascinata
         if (paneDragMove(x, y)) return 0; // bordo tra due riquadri
         if (previewTextMove(x, y, wp)) return 0; // selezione del testo dell'anteprima
         if (favMouseMove(x, y)) return 0;
@@ -997,7 +1000,7 @@ static LRESULT CALLBACK wndProcImpl(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             int t = tabHit(x, y, &closeHit, &plusHit);
             if (plusHit) tabNew(A.cur ? A.cur->path : L"", true);
             else if (t >= 0 && closeHit) tabClickClose(t);
-            else if (t >= 0) tabActivate(t);
+            else if (t >= 0) { tabActivate(t); tabDragArm(x, y, t); } // si attiva subito; oltre la soglia si trascina
             return 0;
         }
         if (onPath) { // segmento → ci va; "›" → sottocartelle; spazio vuoto → "Vai a" dalla cartella aperta
@@ -1079,6 +1082,7 @@ static LRESULT CALLBACK wndProcImpl(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         return 0;
     }
     case WM_MBUTTONDOWN: { // clic centrale: cartella in nuova scheda, scheda chiusa
+        if (A.tdrag.busy()) return 0; // la scheda in mano non si chiude da sotto
         tipHide();
         int x = GET_X_LPARAM(lp), y = GET_Y_LPARAM(lp);
         tabBarPress(y);
@@ -1120,6 +1124,7 @@ static LRESULT CALLBACK wndProcImpl(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         break; // altrove il secondo clic centrale non fa niente (DefWindowProc)
     }
     case WM_RBUTTONDOWN:
+        if (A.tdrag.busy()) return 0; // niente selezione né menu con una scheda in mano (WM_CONTEXTMENU sotto)
         tipHide();
         if (A.menu.open && !menuInside(GET_X_LPARAM(lp), GET_Y_LPARAM(lp))) {
             menuClose(); // poi WM_CONTEXTMENU lo riapre qui, nel riquadro toccato
@@ -1152,6 +1157,7 @@ static LRESULT CALLBACK wndProcImpl(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     case WM_LBUTTONUP:
         MQ.lost = false; // rilasciato: hover e tooltip tornano
         if (g_fieldDrag) { g_fieldDrag = nullptr; ReleaseCapture(); return 0; } // la pressione era nella casella
+        if (tabDragUp()) return 0; // una scheda trascinata: rilasciata (un clic sulla scheda prosegue sotto)
         if (A.menu.open) {
             if (A.menu.pressed) {
                 g_menuClickAt = nowMs();

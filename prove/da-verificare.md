@@ -9,6 +9,36 @@ tenuto, un'altra app) o `(lavoro)` (una rete o un server veri): `/prove-schermo`
 rileggerla. Le voci vecchie si segnano quando una sessione di prove le incontra. Le idee per dopo sono in `docs/idee.md`, le piccole cose da sistemare in
 `docs/da-sistemare.md`; le versioni vecchie sono in `build\` (`z-f-0.N.exe`).
 
+## Riquadri, fase 5: trascinamento tra riquadri e scheda trascinata (z-f-dev, dicembre 2026)
+
+Dal prompt 043 (NOVITA 1.0.0-beta.13). Compilato senza avvisi con MSVC il 9/12. Provato da Claude
+il 9/12 con lo schermo (z-f-dev MSVC, 100%, `prove/cartella.sh tab043 30`, due riquadri con
+Alt+Shift+→): file trascinati dal riquadro di sinistra al destro, con avviso e hover sul riquadro non
+attivo (lista, percorso, scheda), spostamento e Ctrl+Z; scheda trascinata su un'altra fila (diventa
+attiva lì); sul bordo destro e sul bordo inferiore di un riquadro (area mostrata, scheda sola nel
+riquadro nuovo, attivo); l'unica scheda di un riquadro sul bordo di un altro (il suo riquadro si
+chiude); fuori dalla finestra (finestra nuova sulla cartella della scheda, dove si è rilasciato, il
+riquadro di partenza chiuso). Da provare:
+
+- file: l'avviso "Spostato in …" non compare più quando la cartella di destinazione è mostrata
+  nell'altro riquadro (correzione in `onFileJob`, ricompilata ma non riprovata); la lista del
+  riquadro non attivo scorre vicino ai bordi; l'hover si spegne lasciando il riquadro;
+- scheda nella sua fila (linea d'inserimento, la scheda attiva resta attiva e il suo indicatore la
+  segue: con due schede dallo stesso titolo non si vede, usarne con titoli diversi); sui lati
+  sinistro e superiore e negli angoli; in Icone: le miniature della cartella spostata compaiono nel
+  riquadro nuovo;
+- l'unica scheda del suo riquadro sul bordo del suo stesso riquadro, o un riquadro stretto: niente
+  area; Esc a metà gesto (non si prova con gli strumenti: tasto con il mouse premuto) e rilascio al
+  centro: non succede niente; scheda con un caricamento in corso, mossa o staccata;
+- scheda "Questo PC" staccata: la finestra nuova è su Questo PC (provato da Claude il 9/12, dopo la
+  correzione); con la barra delle applicazioni in alto o a sinistra, o su un secondo schermo, la
+  finestra nuova nasce dove si è lasciato il mouse (il posto è in coordinate dello schermo, ma
+  `SetWindowPlacement` vuole quelle dell'area di lavoro: probabile sbaglio, non provato); tasto
+  destro, centrale e rotellina con la scheda in mano non fanno niente;
+- l'unica scheda dell'unico riquadro trascinata fuori dalla finestra: cursore di divieto, non
+  succede niente; staccata fuori da una finestra massimizzata o su un altro schermo;
+- (Zyruel) l'aspetto dell'area e della linea a 175%, il cartellino col titolo.
+
 ## Riquadri, fase 4: osservatori, icone e miniature di tutti i riquadri (z-f-dev, dicembre 2026)
 
 Dal prompt 042 (NOVITA 1.0.0-beta.13). Compilato senza avvisi con MSVC l'8/12. Provato da Claude

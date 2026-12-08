@@ -337,11 +337,7 @@ static void drawMarquee(bool preview) {
     float xa = std::min(std::max(MQ.x0 - ox, l0), r0), xb = std::min(std::max((float)MQ.x, l0), r0);
     float x = floorf(std::min(xa, xb)), y = floorf(std::min(ya, yb));
     float w = std::max(1.0f, floorf(std::max(xa, xb)) - x), h = std::max(1.0f, floorf(std::max(ya, yb)) - y);
-    rect(x, y, w, h, C_MARQUEE);
-    rect(x, y, w, 1, C_SEL_EDGE);
-    rect(x, y + h - 1, w, 1, C_SEL_EDGE);
-    rect(x, y, 1, h, C_SEL_EDGE);
-    rect(x + w - 1, y, 1, h, C_SEL_EDGE);
+    drawMarqueeRect(x, y, w, h);
 }
 
 // --- colonne --------------------------------------------------------------------------------

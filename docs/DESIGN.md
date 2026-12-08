@@ -575,6 +575,33 @@ dell'applicazione: ogni comando ha il suo posto, e un menu che li raccoglie sare
   - il bordo superiore ridimensiona; su Windows 11 il pulsante ingrandisci mostra gli snap layout;
   - scheda attiva in `C_BAR` con barra `C_ACCENT` in alto; schede inattive in `C_TABBAR`, separate da un trattino `C_LINE`;
   - la × compare solo sulla scheda attiva o sotto il mouse;
+  - **scheda trascinata — Deciso (Zyruel, 8/12/2026, "questa scheda deve poter essere trascinata", motivo
+    da chiedere):** si afferra una scheda (non la × né il +) e si trascina oltre la soglia di Windows
+    (`SM_CXDRAG`); la scheda si attiva già alla pressione, come oggi. *Il resto è Proposta (Claude, 8/12):*
+    - sopra la fila di schede di un riquadro (anche un altro) una **linea d'inserimento** tra due
+      schede: la pillola dei preferiti messa in verticale, larga `EDGE`, alta quanto la scheda, in
+      `C_SEL_EDGE`; al rilascio la scheda sta lì (nella sua fila cambia posto, in un'altra passa a
+      quel riquadro e lì diventa attiva). Non c'è linea dove la scheda resterebbe dov'è;
+    - sul bordo del corpo di un riquadro (lista e anteprima, sotto la riga del percorso), nella fascia
+      `PANE_DROP_EDGE` (un quarto) di un lato, l'**area del riquadro nuovo**: la metà del riquadro da
+      quel lato (sinistra, destra, sopra, sotto; negli angoli vince il lato più vicino), in `C_MARQUEE`
+      con un bordo 1 px `C_SEL_EDGE`, angoli squadrati: lo stesso aspetto del rettangolo di
+      selezione, perché la lista sotto resta leggibile; comprende anche le file in alto del riquadro,
+      come sarà il riquadro nuovo. Al rilascio il riquadro si divide
+      e la scheda sta da sola nel riquadro nuovo, attivo. Dove una metà scenderebbe sotto la misura
+      minima, o la scheda è l'unica del suo riquadro e lo si dividerebbe da solo, l'area non c'è;
+    - se la scheda era l'ultima del suo riquadro, il riquadro si chiude (come con la ×);
+    - con la scheda attaccata al mouse un cartellino col suo titolo (come l'azione del trascinamento
+      dei file: `drawPanel`, `TIP_PAD`), cursore di divieto fuori da ogni destinazione;
+    - **Deciso (Zyruel, 9/12/2026, "se trascinata fuori dalla sessione padre, ne deve creare una
+      nuova", motivo: "per ux"):** rilasciata fuori dalla finestra, la scheda lascia la sua fila e la
+      sua cartella si apre in una **finestra nuova**, nello stesso processo (come "Nuova finestra", §7
+      "Finestre"), dove si è lasciato il mouse: sulla sua fila di schede, a `TAB_WINDOW_GRAB` dal bordo
+      sinistro, della misura della finestra di partenza ("Questo PC" resta Questo PC). Alla finestra nuova arriva solo il percorso (selezione, filtro e cronologia no).
+      Con un'unica scheda e un unico riquadro non c'è da dove staccarla: cursore di divieto;
+    - con la scheda in mano il tasto destro, il centrale e la rotellina non fanno niente;
+    - Esc annulla; rilasciata altrove (al centro di un riquadro, su un menu) non succede niente, la
+      scheda resta dov'è;
   - chiudendo schede col mouse sulla barra (×, clic centrale, Ctrl+W), le schede restano larghe
     com'erano e il nome del profilo non cresce finché il mouse non esce dalla barra: la × della
     scheda dopo arriva sotto il mouse, già visibile, e si chiudono più schede di fila senza
@@ -1266,6 +1293,11 @@ dell'applicazione: ogni comando ha il suo posto, e un menu che li raccoglie sare
   - dove non si può rilasciare: niente evidenziazione, cursore di divieto;
   - fermi `DRAG_SPRING` (500 ms) su una scheda, la scheda si apre; vicino ai bordi la lista scorre
     (`DRAG_SCROLL` righe a passo);
+  - **con più riquadri** (§10) la destinazione è la voce, lo spazio vuoto della lista, il segmento del
+    percorso, la scheda o l'anteprima del riquadro sotto il mouse, non solo di quello attivo: stesse
+    regole, stesso aspetto (in un riquadro non attivo il fondo `C_HOVER` della voce non è in
+    dissolvenza, e il bordo è lo stesso), la lista scorre e la scheda si apre dove si è. Il riquadro
+    attivo non cambia; stessa cartella da cui vengono i file: niente, come sempre;
   - col tasto destro, al rilascio, il menu Copia qui / Sposta qui / Crea collegamento qui / Annulla,
     con la voce che farebbe un trascinamento normale già evidenziata.
 - **Pannello F12:** diagnostica, stile dei pannelli sovrapposti, largo `STATS_W` (440); compare
@@ -1594,7 +1626,13 @@ Preferiti ˅ │ lista     │ anteprima │ lista     │ anteprima
   di quello che si divide.
 - **Trascinamento tra riquadri — Proposta:** come oggi tra cartelle (le regole di Windows: stessa
   unità sposta, altra unità copia; Ctrl e Shift cambiano). La destinazione è la lista sotto il
-  mouse, in qualunque riquadro.
+  mouse, in qualunque riquadro. Costruito così (§7, "Trascinamento dei file", "con più riquadri"):
+  anche le sue schede, il suo percorso e la sua anteprima.
+- **Scheda trascinata — Deciso (Zyruel, 8/12) il trascinare, il resto Proposta:** cambia posto nella
+  fila, passa a un altro riquadro o, sul bordo, lo divide da quel lato (anche sinistra e sopra, non
+  solo destra e in basso: il riquadro nuovo nasce dove si rilascia). Aspetto e regole in §7, "Barra
+  del titolo". Motivo (proposto da Claude, da confermare): col mouse è il gesto naturale.
+  **Deciso (Zyruel, 9/12):** fuori dalla finestra apre una finestra nuova. Motivo: "per ux".
 - **Profili e schede salvate — Deciso (Zyruel, 4/12):** un profilo salva, per ogni finestra,
   l'albero dei riquadri con le misure e per ogni riquadro schede, cartelle e anteprima; aprirlo
   ricrea la disposizione. Lo stesso per le schede riaperte all'avvio e dopo un crash. Motivo: è la
