@@ -1,5 +1,5 @@
 # 044 · Riquadri, fase 6: profili, schede riaperte e crash con i riquadri
-Stato: pronto · Dopo: 043 · In parallelo con: —
+Stato: pronto · Dopo: 043 · In parallelo con: — · Esecuzione: Sonnet, sforzo alto
 
 ## Obiettivo
 Profili, schede riaperte all'avvio, riavvio dopo un aggiornamento e dopo un crash ricreano

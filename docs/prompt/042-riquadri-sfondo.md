@@ -1,5 +1,5 @@
 # 042 · Riquadri, fase 4: osservatore, icone e miniature di tutti i riquadri; memoria
-Stato: pronto · Dopo: 041 · In parallelo con: —
+Stato: pronto · Dopo: 041 · In parallelo con: — · Esecuzione: Sonnet, sforzo alto
 
 ## Obiettivo
 Ogni riquadro visibile si aggiorna da solo quando la sua cartella cambia e ha icone e miniature,

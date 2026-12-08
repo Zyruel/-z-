@@ -1,5 +1,5 @@
 # 031 · I preferiti come launcher dall'area di notifica: design e piano
-Stato: pronto · Dopo: 030 · In parallelo con: —
+Stato: pronto · Dopo: 030 · In parallelo con: — · Esecuzione: —
 
 ## Obiettivo
 Il launcher nell'area di notifica ha le scelte di Zyruel in `docs/DESIGN.md` §10 e un piano in
