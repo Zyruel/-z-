@@ -320,7 +320,10 @@ static Glyph glyphRasterImpl(uint32_t cp, int h) {
         }
     }
     D3D11_BOX box = { (UINT)F.penX, (UINT)F.penY, 0, (UINT)(F.penX + gw), (UINT)(F.penY + h), 1 };
-    G.ctx->UpdateSubresource(G.atlas, 0, &box, F.tmp.data(), (UINT)gw * 4, 0);
+    {
+        CtxLock l(G.d); // il contesto è di tutte le finestre (nel frame è già preso: rientra)
+        G.ctx->UpdateSubresource(G.atlas, 0, &box, F.tmp.data(), (UINT)gw * 4, 0);
+    }
 
     g.x = (uint16_t)F.penX; g.y = (uint16_t)F.penY;
     g.w = (uint16_t)gw;     g.h = (uint16_t)h;

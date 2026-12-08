@@ -5,17 +5,54 @@ struct Vtx { float x, y, u, v; uint32_t c; float hw, hh, r, bw; }; // hw..bw: re
 enum { ATLAS = 1024, MAXQ = 16384 }; // atlante glifi RGBA: 4 MB, migliaia di glifi
 static const int ICON_ATLAS = 1024;  // atlante delle icone della shell (BGRA), riempito da icons.cpp
 
-struct Gfx {
+// Il device del processo (DESIGN §10): uno per tutte le finestre, ognuna con la sua swapchain. Qui
+// ciò che non dipende dalla finestra: device, contesto, shader, stati, indici, costanti e le query
+// delle misure. Il contesto immediato non è sicuro tra thread: si usa solo con `lock` preso
+// (CtxLock), per un frame intero (render, che imposta tutto lo stato da capo) e per ogni
+// caricamento negli atlanti. Si tiene con un conteggio: uno del processo finché è il corrente
+// (g_dev), uno per ogni finestra che ci disegna; il vecchio si libera con l'ultima che lo lascia
+struct GDev {
     ID3D11Device*             dev = nullptr;
     ID3D11DeviceContext*      ctx = nullptr;
-    IDXGISwapChain1*          swap = nullptr;
-    ID3D11RenderTargetView*   rtv = nullptr;
     ID3D11VertexShader*       vs = nullptr;
     ID3D11PixelShader*        ps = nullptr;
     ID3D11InputLayout*        il = nullptr;
-    ID3D11Buffer*             vb = nullptr;
     ID3D11Buffer*             ib = nullptr;
     ID3D11Buffer*             cb = nullptr;
+    ID3D11SamplerState*       samp = nullptr;
+    ID3D11BlendState*         blend = nullptr;
+    ID3D11RasterizerState*    rs = nullptr;
+    ID3D11RasterizerState*    rsClip = nullptr;   // con il ritaglio: voci dell'anteprima che scorrono (clipBegin)
+    ID3D11Query*              doneQuery = nullptr; // per misurare quando il disegno è davvero finito
+    ID3D11Query*              tsDisjoint = nullptr; // timestamp GPU: solo il lavoro, senza attese
+    ID3D11Query*              tsBegin = nullptr;
+    ID3D11Query*              tsEnd = nullptr;
+    CRITICAL_SECTION          lock;               // rientrante: un glifo nuovo si carica dentro il frame
+    volatile LONG             refs = 1;
+    bool                      lost = false;       // con g_devLock: perso, il nuovo lo crea gpuRecoverThread
+    bool                      isWarp = false;
+    double                    deviceMs = 0, resMs = 0;
+    wchar_t                   adapterName[128] = L"?";
+};
+
+// Il contesto del device per un frame o un caricamento (vedi GDev)
+struct CtxLock {
+    GDev* d;
+    explicit CtxLock(GDev* x) : d(x) { if (d) EnterCriticalSection(&d->lock); }
+    ~CtxLock() { if (d) LeaveCriticalSection(&d->lock); }
+    CtxLock(const CtxLock&) = delete;
+    CtxLock& operator=(const CtxLock&) = delete;
+};
+
+// La parte della finestra: swapchain, vertici del frame, atlanti (quello del testo dipende dai DPI
+// della finestra; icone e miniature hanno la mappa della finestra, DESIGN §10)
+struct Gfx {
+    GDev*                     d = nullptr;        // il device, con un riferimento di questa finestra
+    ID3D11Device*             dev = nullptr;      // d->dev e d->ctx, per brevità
+    ID3D11DeviceContext*      ctx = nullptr;      // solo con CtxLock
+    IDXGISwapChain1*          swap = nullptr;
+    ID3D11RenderTargetView*   rtv = nullptr;
+    ID3D11Buffer*             vb = nullptr;
     ID3D11Texture2D*          atlas = nullptr;
     ID3D11ShaderResourceView* atlasSrv = nullptr;
     ID3D11Texture2D*          iconAtlas = nullptr;
@@ -25,28 +62,22 @@ struct Gfx {
     // Atlanti delle miniature (thumbs.cpp), creati al primo uso: [0] della lista, [1] dell'anteprima di una cartella
     ID3D11Texture2D*          thumbTex[2] = {};
     ID3D11ShaderResourceView* thumbSrv[2] = {};
-    ID3D11SamplerState*       samp = nullptr;
-    ID3D11BlendState*         blend = nullptr;
-    ID3D11RasterizerState*    rs = nullptr;
-    ID3D11RasterizerState*    rsClip = nullptr;   // con il ritaglio: voci dell'anteprima che scorrono (clipBegin)
-    ID3D11Query*              doneQuery = nullptr; // per misurare quando il disegno è davvero finito
-    ID3D11Query*              tsDisjoint = nullptr; // timestamp GPU: solo il lavoro, senza attese
-    ID3D11Query*              tsBegin = nullptr;
-    ID3D11Query*              tsEnd = nullptr;
     HANDLE                    waitable = nullptr;
     UINT                      swapFlags = 0;
     int                       w = 0, h = 0;
     Vtx*                      mapped = nullptr;   // dove scrive quad(): il buffer dei vertici dal quadrato base in poi
     int                       nq = 0;             // quadrati in coda, da base
     int                       base = 0;           // quadrati già mandati a disegnare in questo frame (mapVB)
-    double                    deviceMs = 0, resMs = 0, swapMs = 0;
-    wchar_t                   adapterName[128] = { L'?' }; // non L"?": con la stringa MSVC inizializzerebbe G in ogni thread (thread_local)
-    bool                      isWarp = false;
+    double                    swapMs = 0;
 };
-// Dispositivo corrente (quello che disegna), della finestra di questo thread (base.h, ZF_WIN):
-// thread_local diretto, perché Gfx ha solo inizializzazioni costanti
+// La grafica della finestra di questo thread (base.h, ZF_WIN): thread_local diretto, perché Gfx ha
+// solo inizializzazioni costanti (niente stringhe: MSVC la inizializzerebbe in ogni thread)
 static thread_local Gfx G;
-static Gfx g_hw;  // GPU preparata in background (modalità ibrida), del processo: la crea hwThread
+
+// Il device corrente del processo, quello che prende una finestra che parte o che lo ha perso: con
+// un riferimento suo. Lo cambiano il driver pronto (hwThread) e la GPU persa (gpuRecoverThread)
+static GDev* g_dev = nullptr;
+static SRWLOCK g_devLock = SRWLOCK_INIT;
 
 // Copia di shader.hlsl per quando gli shader non sono precompilati (zig, o MSVC senza fxc): se
 // cambia shader.hlsl va cambiata anche questa. È l'unico doppione voluto (prove\da-verificare.md).
@@ -167,15 +198,53 @@ enum GpuPref { GPU_HYBRID, GPU_HW, GPU_WARP };
 static int g_gpuPref = GPU_HYBRID;
 static const wchar_t* kGpuPrefName[] = { L"ibrido", L"--gpu=hw", L"--gpu=warp" };
 
+static void gdevRef(GDev* d) { InterlockedIncrement(&d->refs); }
+
+// L'ultimo riferimento libera il device: nessun'altra finestra lo usa più, il contesto è libero
+static void gdevUnref(GDev* d) {
+    if (!d || InterlockedDecrement(&d->refs)) return;
+    if (d->ctx) { d->ctx->ClearState(); d->ctx->Flush(); }
+    safeRelease(d->doneQuery); safeRelease(d->tsDisjoint); safeRelease(d->tsBegin); safeRelease(d->tsEnd);
+    safeRelease(d->rs); safeRelease(d->rsClip); safeRelease(d->blend); safeRelease(d->samp);
+    safeRelease(d->cb); safeRelease(d->ib); safeRelease(d->il); safeRelease(d->ps); safeRelease(d->vs);
+    safeRelease(d->ctx); safeRelease(d->dev);
+    DeleteCriticalSection(&d->lock);
+    delete d;
+}
+
+// Il device corrente, con un riferimento per chi lo chiede; nullptr se non c'è ancora o se è perso
+// (il nuovo arriva a tutte le finestre con WM_APP_GPU)
+static GDev* devCurrent() {
+    AcquireSRWLockShared(&g_devLock);
+    GDev* d = g_dev && !g_dev->lost ? g_dev : nullptr;
+    if (d) gdevRef(d);
+    ReleaseSRWLockShared(&g_devLock);
+    return d;
+}
+
+// d (con il suo riferimento, che passa al processo) diventa il corrente; il riferimento del processo
+// al vecchio si lascia: resta vivo finché una finestra ci disegna
+static void devPublish(GDev* d) {
+    AcquireSRWLockExclusive(&g_devLock);
+    GDev* old = g_dev;
+    g_dev = d;
+    ReleaseSRWLockExclusive(&g_devLock);
+    gdevUnref(old);
+}
+
 // Crea device e tutte le risorse che non dipendono dalla finestra. Chiamabile da qualsiasi thread.
-static bool gfxCreateDevice(Gfx& g, bool warp) {
+// Senza D3D11_CREATE_DEVICE_SINGLETHREADED: le finestre creano texture e buffer ognuna dal suo thread
+static GDev* gdevCreate(bool warp) {
     D3D_FEATURE_LEVEL fls[] = { D3D_FEATURE_LEVEL_11_0, D3D_FEATURE_LEVEL_10_1, D3D_FEATURE_LEVEL_10_0 };
     D3D_FEATURE_LEVEL got;
-    UINT flags = D3D11_CREATE_DEVICE_BGRA_SUPPORT | D3D11_CREATE_DEVICE_SINGLETHREADED;
+    UINT flags = D3D11_CREATE_DEVICE_BGRA_SUPPORT;
+    GDev* d = new GDev();
+    InitializeCriticalSection(&d->lock);
+    GDev& g = *d;
     double tDev = nowMs();
     HRESULT hr = D3D11CreateDevice(nullptr, warp ? D3D_DRIVER_TYPE_WARP : D3D_DRIVER_TYPE_HARDWARE, nullptr, flags,
                                    fls, 3, D3D11_SDK_VERSION, &g.dev, &got, &g.ctx);
-    if (FAILED(hr)) return false;
+    if (FAILED(hr)) { gdevUnref(d); return nullptr; }
     g.deviceMs = nowMs() - tDev;
     g.isWarp = warp;
 
@@ -195,7 +264,7 @@ static bool gfxCreateDevice(Gfx& g, bool warp) {
 
     double tRes = nowMs();
     InitOnceExecuteOnce(&g_shaderOnce, shaderOnceCb, nullptr, nullptr);
-    if (!g_shadersOk) return false;
+    if (!g_shadersOk) { gdevUnref(d); return nullptr; }
     g.dev->CreateVertexShader(g_vsCode.data(), g_vsCode.size(), nullptr, &g.vs);
     g.dev->CreatePixelShader(g_psCode.data(), g_psCode.size(), nullptr, &g.ps);
     D3D11_INPUT_ELEMENT_DESC ied[] = {
@@ -206,21 +275,14 @@ static bool gfxCreateDevice(Gfx& g, bool warp) {
     };
     g.dev->CreateInputLayout(ied, 4, g_vsCode.data(), g_vsCode.size(), &g.il);
 
-    // Vertex buffer dinamico + index buffer statico
-    D3D11_BUFFER_DESC bd = {};
-    bd.ByteWidth = sizeof(Vtx) * 4 * MAXQ;
-    bd.Usage = D3D11_USAGE_DYNAMIC;
-    bd.BindFlags = D3D11_BIND_VERTEX_BUFFER;
-    bd.CPUAccessFlags = D3D11_CPU_ACCESS_WRITE;
-    g.dev->CreateBuffer(&bd, nullptr, &g.vb);
-
+    // Index buffer statico (il vertex buffer è della finestra: gfxAttach)
     std::vector<uint16_t> idx(MAXQ * 6);
     for (int q = 0; q < MAXQ; q++) {
         uint16_t b = (uint16_t)(q * 4);
         uint16_t* p = &idx[q * 6];
         p[0] = b; p[1] = b + 1; p[2] = b + 2; p[3] = b + 2; p[4] = b + 1; p[5] = b + 3;
     }
-    bd = {};
+    D3D11_BUFFER_DESC bd = {};
     bd.ByteWidth = (UINT)(idx.size() * sizeof(uint16_t));
     bd.Usage = D3D11_USAGE_IMMUTABLE;
     bd.BindFlags = D3D11_BIND_INDEX_BUFFER;
@@ -232,24 +294,6 @@ static bool gfxCreateDevice(Gfx& g, bool warp) {
     bd.Usage = D3D11_USAGE_DEFAULT;
     bd.BindFlags = D3D11_BIND_CONSTANT_BUFFER;
     g.dev->CreateBuffer(&bd, nullptr, &g.cb);
-
-    // Atlante glifi (con un blocco bianco 4x4 in (0,0) per i rettangoli)
-    D3D11_TEXTURE2D_DESC td = {};
-    td.Width = td.Height = ATLAS;
-    td.MipLevels = td.ArraySize = 1;
-    td.Format = DXGI_FORMAT_R8G8B8A8_UNORM; // copertura per subpixel (ClearType)
-    td.SampleDesc.Count = 1;
-    td.Usage = D3D11_USAGE_DEFAULT;
-    td.BindFlags = D3D11_BIND_SHADER_RESOURCE;
-    g.dev->CreateTexture2D(&td, nullptr, &g.atlas);
-    g.dev->CreateShaderResourceView(g.atlas, nullptr, &g.atlasSrv);
-    td.Width = td.Height = ICON_ATLAS;
-    td.Format = DXGI_FORMAT_B8G8R8A8_UNORM;
-    g.dev->CreateTexture2D(&td, nullptr, &g.iconAtlas);
-    g.dev->CreateShaderResourceView(g.iconAtlas, nullptr, &g.iconSrv);
-    uint8_t white[4 * 4 * 4]; memset(white, 255, sizeof(white));
-    D3D11_BOX box = { 0, 0, 0, 4, 4, 1 };
-    g.ctx->UpdateSubresource(g.atlas, 0, &box, white, 16, 0);
 
     D3D11_SAMPLER_DESC smp = {};
     smp.Filter = D3D11_FILTER_MIN_MAG_MIP_POINT;
@@ -286,6 +330,40 @@ static bool gfxCreateDevice(Gfx& g, bool warp) {
     g.dev->CreateQuery(&qd, &g.tsBegin);
     g.dev->CreateQuery(&qd, &g.tsEnd);
     g.resMs = nowMs() - tRes;
+    return d;
+}
+
+// La finestra disegna con d, di cui prende il riferimento (anche se fallisce: lo lascia gfxRelease).
+// Le sue risorse: il buffer dei vertici e gli atlanti di glifi e icone
+static bool gfxAttach(Gfx& g, GDev* d) {
+    g.d = d;
+    g.dev = d->dev;
+    g.ctx = d->ctx;
+    D3D11_BUFFER_DESC bd = {};
+    bd.ByteWidth = sizeof(Vtx) * 4 * MAXQ;
+    bd.Usage = D3D11_USAGE_DYNAMIC;
+    bd.BindFlags = D3D11_BIND_VERTEX_BUFFER;
+    bd.CPUAccessFlags = D3D11_CPU_ACCESS_WRITE;
+    if (FAILED(g.dev->CreateBuffer(&bd, nullptr, &g.vb))) { g.vb = nullptr; return false; }
+
+    // Atlante glifi (con un blocco bianco 4x4 in (0,0) per i rettangoli)
+    D3D11_TEXTURE2D_DESC td = {};
+    td.Width = td.Height = ATLAS;
+    td.MipLevels = td.ArraySize = 1;
+    td.Format = DXGI_FORMAT_R8G8B8A8_UNORM; // copertura per subpixel (ClearType)
+    td.SampleDesc.Count = 1;
+    td.Usage = D3D11_USAGE_DEFAULT;
+    td.BindFlags = D3D11_BIND_SHADER_RESOURCE;
+    if (FAILED(g.dev->CreateTexture2D(&td, nullptr, &g.atlas))) { g.atlas = nullptr; return false; }
+    g.dev->CreateShaderResourceView(g.atlas, nullptr, &g.atlasSrv);
+    td.Width = td.Height = ICON_ATLAS;
+    td.Format = DXGI_FORMAT_B8G8R8A8_UNORM;
+    if (FAILED(g.dev->CreateTexture2D(&td, nullptr, &g.iconAtlas))) { g.iconAtlas = nullptr; return false; }
+    g.dev->CreateShaderResourceView(g.iconAtlas, nullptr, &g.iconSrv);
+    uint8_t white[4 * 4 * 4]; memset(white, 255, sizeof(white));
+    D3D11_BOX box = { 0, 0, 0, 4, 4, 1 };
+    CtxLock l(d);
+    g.ctx->UpdateSubresource(g.atlas, 0, &box, white, 16, 0);
     return true;
 }
 
@@ -319,6 +397,8 @@ static bool gfxCreateSwapchain(Gfx& g, HWND view, HWND top) {
     sd.BufferCount = 2;
     sd.SwapEffect = DXGI_SWAP_EFFECT_FLIP_DISCARD;               // Win10+
     sd.Flags = DXGI_SWAP_CHAIN_FLAG_FRAME_LATENCY_WAITABLE_OBJECT; // latenza input minima
+    // DXGI può usare il contesto immediato mentre crea la swapchain: non a metà del frame di un'altra
+    CtxLock l(g.d);
     HRESULT hr = factory->CreateSwapChainForHwnd(g.dev, view, &sd, nullptr, nullptr, &g.swap);
     if (FAILED(hr)) { // Win8.x
         sd.SwapEffect = DXGI_SWAP_EFFECT_FLIP_SEQUENTIAL;
@@ -366,27 +446,42 @@ static void gfxCopyRows(Gfx& from, ID3D11Texture2D* src, Gfx& to, ID3D11Texture2
     ID3D11Texture2D* st = nullptr;
     if (FAILED(from.dev->CreateTexture2D(&d, nullptr, &st))) return;
     D3D11_BOX box = { 0, 0, 0, d.Width, rows, 1 };
+    // Solo qui si tengono due lock insieme (gli altri ne prendono uno), quindi nessuno li prende
+    // nell'ordine opposto. Quello della GPU solo per il caricamento: le altre finestre non
+    // aspettano la copia e la lettura di WARP
+    CtxLock lf(from.d);
     from.ctx->CopySubresourceRegion(st, 0, 0, 0, 0, src, 0, &box);
     D3D11_MAPPED_SUBRESOURCE m;
     if (SUCCEEDED(from.ctx->Map(st, 0, D3D11_MAP_READ, 0, &m))) {
+        CtxLock lt(to.d);
         to.ctx->UpdateSubresource(dst, 0, &box, m.pData, m.RowPitch, 0);
         from.ctx->Unmap(st, 0);
     }
     st->Release();
 }
 
+// La parte della finestra e il suo riferimento al device; g torna vuota
 static void gfxRelease(Gfx& g) {
-    if (g.ctx) { g.ctx->ClearState(); g.ctx->Flush(); }
-    safeRelease(g.doneQuery); safeRelease(g.tsDisjoint); safeRelease(g.tsBegin); safeRelease(g.tsEnd); safeRelease(g.rs); safeRelease(g.rsClip); safeRelease(g.blend); safeRelease(g.samp);
-    safeRelease(g.atlasSrv); safeRelease(g.atlas); safeRelease(g.iconSrv); safeRelease(g.iconAtlas); safeRelease(g.prevSrv); safeRelease(g.prevTex); for (int k = 0; k < 2; k++) { safeRelease(g.thumbSrv[k]); safeRelease(g.thumbTex[k]); } safeRelease(g.cb); safeRelease(g.ib); safeRelease(g.vb);
-    safeRelease(g.il); safeRelease(g.ps); safeRelease(g.vs); safeRelease(g.rtv); safeRelease(g.swap);
-    if (g.waitable) { CloseHandle(g.waitable); g.waitable = nullptr; }
-    safeRelease(g.ctx); safeRelease(g.dev);
+    if (g.d) {
+        // Lo stato legato al contesto (di tutte le finestre) può tenere vive le risorse di questa: si
+        // toglie prima di lasciarle, e con il lock, perché DXGI chiude la swapchain sul contesto
+        CtxLock l(g.d);
+        g.ctx->ClearState();
+        g.ctx->Flush();
+        safeRelease(g.atlasSrv); safeRelease(g.atlas); safeRelease(g.iconSrv); safeRelease(g.iconAtlas); safeRelease(g.prevSrv); safeRelease(g.prevTex);
+        for (int k = 0; k < 2; k++) { safeRelease(g.thumbSrv[k]); safeRelease(g.thumbTex[k]); }
+        safeRelease(g.vb); safeRelease(g.rtv); safeRelease(g.swap);
+    }
+    if (g.waitable) CloseHandle(g.waitable);
+    GDev* d = g.d;
+    g = Gfx();
+    gdevUnref(d);
 }
 
 static void gfxResize(int w, int h) {
     if (!G.swap || w <= 0 || h <= 0) return;
     if (w == G.w && h == G.h) return;
+    CtxLock l(G.d);
     G.ctx->OMSetRenderTargets(0, nullptr, nullptr);
     if (G.rtv) { G.rtv->Release(); G.rtv = nullptr; }
     G.swap->ResizeBuffers(0, (UINT)w, (UINT)h, DXGI_FORMAT_UNKNOWN, G.swapFlags);
@@ -424,11 +519,11 @@ static void clipBegin(float x0, float y0, float x1, float y1) {
     flushQuads();
     D3D11_RECT r = { (LONG)x0, (LONG)y0, (LONG)x1, (LONG)y1 };
     G.ctx->RSSetScissorRects(1, &r);
-    G.ctx->RSSetState(G.rsClip);
+    G.ctx->RSSetState(G.d->rsClip);
 }
 static void clipEnd() {
     flushQuads();
-    G.ctx->RSSetState(G.rs);
+    G.ctx->RSSetState(G.d->rs);
 }
 
 static inline void quad(float x0, float y0, float x1, float y1, float u0, float v0, float u1, float v1, uint32_t c) {

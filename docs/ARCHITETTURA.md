@@ -57,6 +57,11 @@ CLAUDE.md (Principi, Convenzioni del codice); qui i dettagli che servono a segui
     (`SAVE_TRIES` − 1) × `SAVE_RETRY` = 80 ms per file; `profili.txt` può aspettare anche il
     mutex delle altre finestre (`PROFILE_LOCK_WAIT`, 1 s) e la sua rilettura (altri 80 ms). Un
     tentativo solo perderebbe l'ultima modifica, e lì nessuno aspetta la finestra.
+  - il contesto Direct3D preso da un'altra finestra (`CtxLock`, sezione "Avvio, finestra e
+    rendering"): al più un suo frame, con il suo Present e, con F12 aperto, la sua attesa della
+    GPU (0,17 ms al 90% con due finestre che scorrono insieme; in F12 e nel registro);
+  - una finestra che parte mentre il driver della GPU si carica ne aspetta la fine
+    (`devForWindow`), prima del suo primo frame.
 - **Tempi e soglie in `theme.h`**, come gli altri valori: le soglie del registro (`LOG_*`) e i
   tempi del lavoro in background (`WATCH_BATCH`, `SIDE_RELOAD`, `ZIP_TEMP_KEEP`, dimensione delle
   cartelle `DS_*`, salto dei dialoghi `FD_*`, appunti aperti da un altro programma `CLIP_*`).
@@ -87,7 +92,7 @@ condivise sono in `app.h`.
 |---|---|
 | `base.h` | include di sistema, misura del tempo, registro dei rallentamenti |
 | `theme.h` | colori, misure e tempi dell'interfaccia con un nome per ognuno (regole d'uso in `DESIGN.md`) |
-| `gfx.cpp` | D3D11: device, swapchain flip-model, shader, batch di quad (rettangoli, glifi, icone in un unico vertex buffer), ritaglio (`clipBegin`) |
+| `gfx.cpp` | D3D11: device del processo (`GDev`, con il lock del contesto), swapchain flip-model della finestra, shader, batch di quad (rettangoli, glifi, icone in un unico vertex buffer), ritaglio (`clipBegin`) |
 | `text.cpp` | glifi rasterizzati con GDI al primo uso in un atlante RGBA (ClearType), disegno del testo, casella di testo, testo negli appunti |
 | `listing.cpp` | lettura delle cartelle su thread di lavoro, chiavi di ordinamento naturale |
 | `zip.cpp` | archivi zip in sola lettura: directory centrale (zip64), albero delle cartelle in memoria, inflate e CRC nostri, estrazione su un thread |
@@ -119,7 +124,7 @@ condivise sono in `app.h`.
 | `listmouse.cpp` | lista col mouse: selezione col rettangolo, colonne ridimensionabili (trascinamento, adattamento al contenuto), bordi dei pannelli |
 | `menu.cpp` | menu contestuale nostro (lista, voci della barra laterale, schede, rilascio col tasto destro, vista) |
 | `profiles.cpp` | profili: schede e anteprima di una finestra salvate con un nome (`profili.txt`), apertura al posto delle schede o in una finestra nuova, tendina nella barra del titolo |
-| `hybrid.cpp` | WARP all'avvio, poi passaggio alla GPU |
+| `hybrid.cpp` | WARP all'avvio, poi passaggio alla GPU; quale device prende una finestra; GPU persa, ricreata una volta per tutte |
 | `input.cpp` | tastiera, mouse, messaggi della finestra |
 | `main.cpp` | avvio, istanza unica e ciclo dei messaggi |
 | `z-f.rc` / `z-f.ico` / `risorse.h` | risorse dell'exe: l'icona, disegnata da `strumenti\icona.py`; gli ID, in comune con `base.h` |
@@ -132,7 +137,8 @@ condivise sono in `app.h`.
   - messaggi oltre `LOG_MSG` (25 ms), tranne quelli che entrano in un ciclo modale, il cui tempo
     è dell'utente: spostamento e ridimensionamento (l'elenco in `wndProc`), trascinamento e menu
     di Windows (`WM_ENTERMENULOOP`), contati da `g_shellCalls`;
-  - frame con preparazione oltre `LOG_FRAME` (16 ms) e Present oltre 16 ms;
+  - frame con preparazione oltre `LOG_FRAME` (16 ms) e Present oltre 16 ms; attese del contesto
+    Direct3D preso da un'altra finestra oltre `LOG_FRAME` ("attesa contesto D3D");
   - attese del vsync oltre `LOG_VSYNC` (34 ms);
   - oggetti e comandi della shell sul thread UI oltre 25 ms (`hitchLog`), che il conteggio dei
     messaggi non vede;
@@ -144,9 +150,9 @@ condivise sono in `app.h`.
   il registro stesso non tocca il disco dal thread dell'interfaccia.
 
   Il primo Present su una swapchain nuova della GPU (15–30 ms per il driver) si chiama "primo
-  Present GPU" ed è normale, anche in una finestra nuova, dove allunga il contenuto (circa 50
-  invece di 30–45 ms) una volta su due. Un frame del solo fondo presentato prima non lo nasconde:
-  la cartella è già letta e il costo si sposta soltanto (misurato il 4/12).
+  Present GPU" ed è normale. In una finestra nuova, sul device del processo, non compare alla
+  nascita: arriva come "Present lento" (60–85 ms) al primo Present dopo un ridimensionamento
+  (misure in "Avvio, finestra e rendering").
 
   Una chiusura lenta ("messaggio lento 0x0010") scrive anche le sue parti: `chiusura: WM_DESTROY`,
   le parti di WM_DESTROY oltre `LOG_CLOSE_PART` (`chiusura: schede`, `appunti`, `dialoghi`,
@@ -263,8 +269,8 @@ condivise sono in `app.h`.
     mai usato da nessuna finestra); `shortcutsReady` completa la tabella una volta, con uno statico
     locale (C++ lo inizializza una volta anche con due thread insieme), come `thStart`, `dsStart`,
     `linksStart`;
-  - icone e miniature (DESIGN §10, finché ogni finestra ha il suo device): thread, code e
-    risultati del processo (`IS`, `THS`), mappa e posti nell'atlante della finestra (`I`, `TH`, con le
+  - icone e miniature (DESIGN §10): thread, code e risultati del processo (`IS`, `THS`); gli
+    atlanti sono della finestra, e con loro mappa e posti nell'atlante (`I`, `TH`, con le
     copie in RAM delle miniature). Ogni risultato porta la sua finestra e solo lei lo prende
     (`onIconResults`, `thTakeResults`); una richiesta di icona scartata dalla coda piena torna alla
     sua finestra come risultato `dropped`, così nessuna finestra tocca la cache di un'altra;
@@ -272,10 +278,39 @@ condivise sono in `app.h`.
     aperta è della finestra attiva (`DS.owner`, `LK.live`; una finestra in secondo piano non la porta
     via: `dsMayQueue`), e passa a una finestra quando si attiva (`WM_ACTIVATE`, `bgQueuesActivated`);
     la richiesta urgente del tooltip avvisa la finestra che l'ha fatta (`DS.askLive`);
-  - GPU persa: ogni finestra ricrea il suo device con una richiesta sua (`GpuJob`, nel lParam di
-    `WM_APP_GPU`); `g_hw`, `g_hwOk` e `g_mainHwnd` servono solo all'avvio grafico della prima finestra (ibrido o solo GPU);
-    se la prima chiude prima del passaggio, il device preparato lo libera l'ultimo che arriva tra
-    lei (`hwAbandon`, in `wWinMain`) e `hwThread` finito (`g_hwArrived`);
+  - **il device è del processo** (`gfx.cpp`): `GDev` tiene device, contesto,
+    shader, stati, indici, costanti e query, con un conteggio dei riferimenti (uno del processo
+    finché è il corrente, `g_dev` con `g_devLock`, uno per finestra). `Gfx` (`G`, della finestra)
+    tiene il suo `GDev`, la swapchain, il buffer dei vertici e gli atlanti di glifi, icone,
+    anteprima e miniature (le mappe di icone e miniature sono della finestra: DESIGN §10). Il
+    device si crea senza `D3D11_CREATE_DEVICE_SINGLETHREADED`, perché ogni finestra crea texture dal
+    suo thread;
+  - **il contesto immediato non è sicuro tra thread**: si usa solo con il suo lock (`CtxLock`, una
+    sezione critica rientrante), che `render` tiene dal layout al `Present` compreso,
+    e ogni caricamento negli atlanti (glifi, icone, miniature), il ridimensionamento della
+    swapchain, la sua creazione e il rilascio della parte di una finestra. Ogni frame imposta tutto
+    lo stato da capo, quindi quello lasciato da un'altra finestra non conta. L'attesa del lock è
+    in F12 ("attesa del contesto") e nel registro sopra `LOG_FRAME` ("attesa contesto D3D"), e non
+    entra nel tempo del frame;
+    - *Perché un lock nostro e non `ID3D11Multithread`:* quello rende sicura ogni chiamata, ma una
+      finestra potrebbe ancora entrare tra due chiamate di un'altra (il suo render target tra
+      quello dell'altra e il suo disegno);
+    - *Limite noto:* il Present resta dentro il lock, perché DXGI usa il contesto immediato
+      (Deduzione: fuori dal lock andrebbe verificato sulla documentazione di Direct3D). Un
+      Present lento ferma per quel tempo anche i frame delle altre finestre (60–85 ms, una volta,
+      al primo Present dopo il ridimensionamento di una finestra nuova). Da guardare se "attesa
+      contesto D3D" compare nel registro;
+  - **quale device prende una finestra** (`hybrid.cpp`): la prima, nell'avvio ibrido o con
+    `--gpu=warp`, crea WARP e lo pubblica come corrente; `hwThread` (ibrido e `--gpu=hw`) pubblica
+    la GPU e lo dice alla prima (`g_mainHwnd`), che ci passa con il passaggio WARP → GPU di sempre.
+    Le altre (`devForWindow`) aspettano il driver se sta partendo (`g_hwReady`) e prendono il
+    corrente; se non c'è creano WARP e lo pubblicano. WARP si libera quando la prima lo lascia;
+  - **GPU persa**: la prima finestra che se ne accorge segna il device come perso (`devLost`) e un
+    thread crea il nuovo una volta sola (`gpuRecoverThread`: GPU, altrimenti WARP, altrimenti
+    riprova dopo `GPU_RETRY`), lo pubblica e manda `WM_APP_GPU` a tutte le finestre (`winsEach`).
+    Ognuna, se il suo device non è il corrente, rifà la sua parte (`gpuRecovered`); il vecchio si
+    libera con l'ultima. Nell'avvio ibrido, prima del passaggio, la GPU che il driver sta preparando
+    fa da ripristino;
   - `g_clipboardOwner` è `thread_local`: gli appunti OLE sono del thread che li ha messi, che li
     consegna a Windows quando la sua finestra chiude;
   - i profili come li conosce una finestra (`PF`) sono della finestra: le finestre si parlano
@@ -308,9 +343,8 @@ condivise sono in `app.h`.
     (prima di creare il thread, così il processo non finisce tra la richiesta e la partenza); il
     thread principale, chiusa la sua, aspetta le altre rispondendo ai messaggi e poi fa `saveFlush`
     una volta;
-  - **device per finestra**: l'avvio ibrido (WARP, poi GPU) è solo della prima; le altre creano
-    direttamente il device che la prima ha scelto (la GPU, se il suo driver è partito o sta
-    partendo, altrimenti WARP);
+  - **avvio grafico**: l'avvio ibrido (WARP, poi GPU) è solo della prima; le altre disegnano
+    subito sul device del processo con una swapchain loro (sopra, "il device è del processo");
   - **liberare alla chiusura** (`winStateFree`): ferma gli osservatori, toglie richieste e risultati
     della finestra dalle code di icone e miniature (`iconsWindowClosed`, `thumbsWindowClosed`; quelli
     in lavorazione su un thread non entrano più, `WinLive::closed`), rilascia le code di dimensioni e
@@ -318,8 +352,7 @@ condivise sono in `app.h`.
     chiude i suoi thread del menu della shell (`shellMenusClose`), toglie l'aggancio dei dialoghi,
     libera caratteri GDI, device, OLE e gli oggetti di `winStateNew`;
   - **i messaggi rimasti in coda**: `WM_DESTROY` libera per ultimo, dopo `saveFlush`, i `WM_APP_*`
-    con un puntatore (`winDrainPosted`; `DestroyWindow` svuota la coda senza liberarli), anche un
-    device in `WM_APP_GPU`. Il timer dei tentativi di profili.txt passa a un'altra finestra
+    con un puntatore (`winDrainPosted`; `DestroyWindow` svuota la coda senza liberarli). Il timer dei tentativi di profili.txt passa a un'altra finestra
     (`profilesTimerHandOff`). La prima finestra si libera solo se ne restano altre (il riavvio
     dopo un aggiornamento non legge più `A`: `restartKeep`). `fdActivated` è su `WM_ACTIVATE`: tra finestre dello
     stesso processo `WM_ACTIVATEAPP` non arriva;
@@ -358,9 +391,10 @@ condivise sono in `app.h`.
     processo all'avvio del thread (55 thread in una finestra, quasi tutti della shell e di COM), zig
     al primo uso (`prove\tls-prova.cpp`: 64 thread su 64 con MSVC, 0 con zig e con un puntatore). Un
     thread di lavoro troverebbe una copia vuota senza errori. Le strutture si creano con `new X()`,
-    che azzera i campi senza inizializzatore come per uno statico. `Gfx::adapterName` si inizializza
-    con `{ L'?' }` e non con `L"?"`, con cui MSVC dà a `G` un inizializzatore per thread (`??__EG`
-    nel `.map`, `LINK=/MAP`).
+    che azzera i campi senza inizializzatore come per uno statico.
+  - *`G` senza stringhe:* `Gfx` (`G`, `thread_local` diretto) ha solo puntatori e numeri: una
+    stringa nei suoi inizializzatori darebbe a `G` un inizializzatore per thread con MSVC
+    (`??__EG` nel `.map`, `LINK=/MAP`).
 - **Rendering ibrido** (predefinito, `hybrid.cpp`): il primo frame lo disegna WARP, il renderer
   software di Direct3D. Quando WARP è pronto, un thread inizializza la GPU; poi il programma passa
   alla GPU senza sfarfallio: disegna su una seconda finestra figlia posta sotto la prima, aspetta
@@ -370,7 +404,10 @@ condivise sono in `app.h`.
   (al massimo 2 s).
 - **GPU persa** (driver aggiornato o reimpostato): non si disegna finché un thread non crea un
   device nuovo (GPU, altrimenti WARP); poi glifi e icone si rifanno al primo uso, anteprima e
-  miniature tornano dalle copie in RAM. Nel registro: "GPU persa", "GPU ripristinata".
+  miniature tornano dalle copie in RAM. Nel registro: "GPU persa", "GPU ripristinata". Il device
+  nuovo è uno per tutte le finestre (sopra, "GPU persa" nello stato della finestra). Nella build di
+  prova `ZF_GPU_PERSA=<ms>` fa perdere il device alla finestra che disegna dopo `<ms>` dalla sua
+  nascita, una volta per processo, senza reimpostare il driver vero.
 - **Ciclo principale:** aspetta il vsync insieme ai messaggi (`MsgWaitForMultipleObjectsEx`),
   quindi un input sveglia subito il ciclo invece di restare in coda dietro a un frame. Senza vsync
   per 100 ms (finestra coperta) si disegna comunque.
@@ -563,6 +600,43 @@ condivise sono in `app.h`.
   - tempi, su 20 aperture e chiusure: "finestra nuova: contenuto" (dalla partenza del suo thread)
     mediana 27,8 ms (26–48); "finestra chiusa: liberata" (`winStateFree`, sul thread della finestra
     che chiude) mediana 8,7 ms (8–14).
+- device comune contro un device per finestra, misurati insieme (8/12/2026,
+  z-f-dev MSVC, RTX 5070 Ti, scala del monitor non letta; `prove\finestre-prova.py scorri`, tre
+  finestre affiancate larghe un terzo dello schermo sulla cartella di 200 `.txt`; due giri per
+  build alternati, più uno della nuova da solo):
+  - memoria (privata, GPU dedicata, thread), una, due e tre finestre: prima 74,6–75,5 / 106,1–106,9
+    / 137,3–138,1 MB, 27,3 / 54,3 / 81,3 MB, 54 / 75 / 97 thread; ora 75,1–76,3 / 86,5–87,8 /
+    97,6–98,2 MB, 27,3 / 41,8 / 56,3 MB, 54 / 56–57 / 58–59 thread. Ogni finestra in più: prima
+    31 MB di privata, 27 sulla GPU e 21 thread, ora 10,4–11,5 MB, 14,5 e 2 thread (la GPU:
+    swapchain, buffer dei vertici e atlanti di glifi e icone);
+  - "finestra nuova: contenuto": prima 43–58 ms (con "primo Present GPU" di 16–27 ms), ora
+    8,1–10,1 ms;
+  - due finestre che scorrono insieme per 6 s (rotellina mandata alle due ogni 50 ms, circa 1140
+    frame ciascuna): frame (CPU, senza l'attesa) 0,09–0,10 ms di mediana, 0,12 al 90%, 0,19–0,23 al
+    99%. Attesa del contesto, con il lock preso prima del layout: la seconda ha aspettato in 1063
+    frame su 1148, 0,17 ms al 90%, 0,19 al 99%, 0,32 nel caso peggiore; la prima in 52 frame, al
+    massimo 0,19 ms. Con il lock preso dopo il layout la seconda aspettava in 236–240 frame (0,13 ms
+    al 90%, 0,51 nel caso peggiore), ma un glifo nuovo poteva aspettare dentro il layout, fuori dalla
+    misura;
+  - una volta per giro "Present lento" di 61–85 ms sulla seconda finestra quando lo script la
+    ridimensiona; prima, allo stesso punto, 20–25 ms, più il "primo Present GPU" alla nascita.
+    Deduzione: il driver prepara la swapchain al primo Present dopo il ridimensionamento invece che
+    alla nascita. Durante quel Present il contesto è preso: un'altra finestra che disegnasse
+    aspetterebbe (non è successo nelle prove);
+  - avvio di una finestra (`prove\avvio-confronto.sh -n 20`, PC fermo per tutta la misura):
+    contenuto 48,7 e 47,2 ms, primo fuoco 8,5 e 8,3, icone 78,3 e 75,0, frame 0,09 e 0,09 (0,10 e
+    0,10 al 90%). Due confronti con il PC toccato davano da +5 a −7 ms sul contenuto: il rumore;
+    WARP con `D3D11_CREATE_DEVICE_SINGLETHREADED` non era più veloce (+5 ms, nello stesso rumore);
+  - Ctrl+N a 145 ms dall'avvio ibrido, prima del passaggio alla GPU: la finestra nuova aspetta il
+    driver (contenuto a 139 ms dalla sua partenza) e disegna sulla GPU, la prima passa come sempre;
+  - GPU persa simulata con due finestre affiancate: "GPU persa" una volta, "GPU ripristinata" in
+    tutte e due (4 e 28 ms sul thread dell'interfaccia), tutte e due disegnano, GPU dedicata come
+    prima (48,6 MB);
+  - `--gpu=warp` e `--gpu=hw`, una finestra: frame 0,11 e 0,08 ms di mediana, privata 23,8 e
+    74,5 MB;
+  - GPU persa simulata (`ZF_GPU_PERSA=4000`, una finestra): ripristino in 53 ms, di cui 32 sul
+    thread dell'interfaccia; poi frame a 0,08 ms e GPU dedicata 26,7 MB come prima (il device
+    vecchio liberato).
 - avvio che consegna la cartella alla principale ed esce: 11–13 ms, processo compreso (il primo
   58 ms, a disco freddo): è anche il costo in più di una finestra separata, prima del suo avvio.
 - l'icona pesa 46 KB nell'exe (1.097.728 byte) e non cambia il contenuto visibile

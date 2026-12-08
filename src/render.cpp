@@ -497,9 +497,32 @@ static void drawBarFilter(float right, float y0, double dt, bool more) {
     }
 }
 
+#ifdef ZF_DEV
+// Solo nella build di prova, alla chiusura della finestra: i frame disegnati (tempo CPU) e quanto
+// hanno aspettato il contesto delle altre finestre, per le misure con più finestre che disegnano
+// insieme (prove\finestre-prova.py scorri). Il codice è il numero di frame (di attese sopra 0,01 ms)
+static void devFrameStats() {
+    size_t n = A.devFrames.size();
+    if (n < 20) return;
+    std::vector<float> f = A.devFrames, w = A.devWaits;
+    std::sort(f.begin(), f.end());
+    std::sort(w.begin(), w.end());
+    unsigned waited = (unsigned)std::count_if(w.begin(), w.end(), [](float x) { return x > 0.01f; });
+    hitchLog("frame: mediana", (unsigned)n, f[n / 2]);
+    hitchLog("frame: 90%", (unsigned)n, f[n * 9 / 10]);
+    hitchLog("frame: 99%", (unsigned)n, f[n * 99 / 100]);
+    hitchLog("contesto: attese 90%", waited, w[n * 9 / 10]);
+    hitchLog("contesto: attese 99%", waited, w[n * 99 / 100]);
+    hitchLog("contesto: peggiore", waited, w[n - 1]);
+}
+#endif
+
 static void render() {
     if (A.gpuLost) { g_vsyncToken = false; return; } // si disegna di nuovo quando il device nuovo è pronto
     if (g_inPane) { A.dirty = true; return; } // App è l'anteprima (PaneScope): si disegna all'uscita, non con lo stato scambiato
+    // Senza render target per un ridimensionamento col device perso non si arriva al Present, che
+    // è dove la perdita si vede: la si guarda qui (una chiamata al device, solo in questo caso)
+    if (!G.rtv && G.dev && G.dev->GetDeviceRemovedReason() != S_OK) { gpuLost(G.dev->GetDeviceRemovedReason()); return; }
     if (G.w <= 0 || G.h <= 0 || !G.rtv) { A.dirty = false; return; }
     if (G.waitable && !g_vsyncToken) {
         double tw = nowMs();
@@ -508,6 +531,15 @@ static void render() {
     }
     g_vsyncToken = false;
     g_frame++; // le caselle di testo disegnate qui sotto si cliccano (TextField::at)
+
+    // Il contesto è di tutte le finestre (gfx.cpp, GDev): da qui al Present ci disegna solo questa.
+    // Preso prima del layout, che può già caricare un glifo nuovo nell'atlante: così l'attesa è
+    // tutta qui, misurata a parte, e non entra nel tempo del frame
+    double tLock = nowMs();
+    CtxLock ctxLock(G.d);
+    A.ctxWaitMs = nowMs() - tLock;
+    if (A.ctxWaitMs > A.ctxWaitMax) A.ctxWaitMax = A.ctxWaitMs;
+    if (A.ctxWaitMs > ui::LOG_FRAME) hitchLog("attesa contesto D3D", 0, A.ctxWaitMs);
 
     double t0 = nowMs();
     // Dopo una pausa il primo frame di un'animazione avanza di un vsync, non del tempo trascorso
@@ -532,23 +564,23 @@ static void render() {
     float clear[4] = { (C_BG & 0xff) / 255.f, ((C_BG >> 8) & 0xff) / 255.f, ((C_BG >> 16) & 0xff) / 255.f, 1 };
     G.ctx->ClearRenderTargetView(G.rtv, clear);
     float cbData[4] = { 1.0f / W, 1.0f / H, 0, 0 };
-    G.ctx->UpdateSubresource(G.cb, 0, nullptr, cbData, 0, 0);
+    G.ctx->UpdateSubresource(G.d->cb, 0, nullptr, cbData, 0, 0);
     UINT stride = sizeof(Vtx), off = 0;
-    G.ctx->IASetInputLayout(G.il);
+    G.ctx->IASetInputLayout(G.d->il);
     G.ctx->IASetVertexBuffers(0, 1, &G.vb, &stride, &off);
-    G.ctx->IASetIndexBuffer(G.ib, DXGI_FORMAT_R16_UINT, 0);
+    G.ctx->IASetIndexBuffer(G.d->ib, DXGI_FORMAT_R16_UINT, 0);
     G.ctx->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
-    G.ctx->VSSetShader(G.vs, nullptr, 0);
-    G.ctx->VSSetConstantBuffers(0, 1, &G.cb);
-    G.ctx->PSSetShader(G.ps, nullptr, 0);
+    G.ctx->VSSetShader(G.d->vs, nullptr, 0);
+    G.ctx->VSSetConstantBuffers(0, 1, &G.d->cb);
+    G.ctx->PSSetShader(G.d->ps, nullptr, 0);
     ID3D11ShaderResourceView* srvs[5] = { G.atlasSrv, G.iconSrv, G.prevSrv, G.thumbSrv[0], G.thumbSrv[1] };
     G.ctx->PSSetShaderResources(0, 5, srvs);
-    G.ctx->PSSetSamplers(0, 1, &G.samp);
+    G.ctx->PSSetSamplers(0, 1, &G.d->samp);
     float bf[4] = { 0, 0, 0, 0 };
-    G.ctx->OMSetBlendState(G.blend, bf, 0xffffffff);
-    G.ctx->RSSetState(G.rs);
-    bool timing = A.showStats && G.tsDisjoint && G.tsBegin && G.tsEnd;
-    if (timing) { G.ctx->Begin(G.tsDisjoint); G.ctx->End(G.tsBegin); }
+    G.ctx->OMSetBlendState(G.d->blend, bf, 0xffffffff);
+    G.ctx->RSSetState(G.d->rs);
+    bool timing = A.showStats && G.d->tsDisjoint && G.d->tsBegin && G.d->tsEnd;
+    if (timing) { G.ctx->Begin(G.d->tsDisjoint); G.ctx->End(G.d->tsBegin); }
     mapVB();
 
     double now = t0;
@@ -720,6 +752,7 @@ static void render() {
         row2(L"frame: lavoro GPU (timestamp)", A.gpuMs, A.gpuMax);
         row2(L"frame: fine disegno (con attese)", A.execMs, A.execMax);
         row2(L"Present", A.presentMs, A.presentMax);
+        row2(L"attesa del contesto (altre finestre)", A.ctxWaitMs, A.ctxWaitMax);
         {
             rows[nr].label = L"messaggio più lento"; rows[nr].head = false;
             _snwprintf(rows[nr].val, 95, L"0x%04X · %.2f ms · %d sopra 8 ms", A.slowMsg, A.slowMsgMs, A.slowMsgCount);
@@ -900,19 +933,19 @@ static void render() {
         row(L"caricamento → main", L"%.1f ms%s", A.stMain, L"");
         {
             rows[nr].label = L"GPU"; rows[nr].head = false;
-            _snwprintf(rows[nr].val, 95, L"%s (%s)", G.adapterName, kGpuPrefName[g_gpuPref]);
+            _snwprintf(rows[nr].val, 95, L"%s (%s)", G.d->adapterName, kGpuPrefName[g_gpuPref]);
             rows[nr].val[95] = 0; nr++;
         }
         if (A.themeStartMs >= 0) row(L"tema prima della finestra", L"%.3f ms%s", A.themeStartMs, L"");
         row(L"finestra visibile", L"a %.1f ms%s", A.stWindow, L"");
         bool hybrid = g_gpuPref == GPU_HYBRID;
-        if (hybrid || G.isWarp) {
-            double d = A.switched ? A.warpDevMs : G.deviceMs, w = A.switched ? A.warpSwapMs : G.swapMs;
+        if (hybrid || G.d->isWarp) {
+            double d = A.switched ? A.warpDevMs : G.d->deviceMs, w = A.switched ? A.warpSwapMs : G.swapMs;
             row(L"WARP: device + swapchain", L"%.1f ms%s", d + w, L"");
         }
-        if (!G.isWarp) {
-            row(L"GPU: device (driver)", L"%.1f ms%s", G.deviceMs, hybrid ? L" (in parallelo)" : L"");
-            row(L"GPU: altre risorse", L"%.1f ms%s", G.resMs, hybrid ? L" (in parallelo)" : L"");
+        if (!G.d->isWarp) {
+            row(L"GPU: device (driver)", L"%.1f ms%s", G.d->deviceMs, hybrid ? L" (in parallelo)" : L"");
+            row(L"GPU: altre risorse", L"%.1f ms%s", G.d->resMs, hybrid ? L" (in parallelo)" : L"");
             row(L"GPU: swapchain", L"%.1f ms%s", G.swapMs, L"");
         }
         row(L"shader", L"%.1f ms%s", g_shaderMs, g_shadersPrecompiled ? L" (precompilati)" : L" (a runtime)");
@@ -995,23 +1028,23 @@ static void render() {
     if (A.menu.open) drawMenu(dt); // sopra a tutto
     else drawTooltip();
     flushQuads(false);
-    A.frameMs = nowMs() - t0; // tempo CPU per costruire e inviare il frame
+    A.frameMs = nowMs() - t0; // tempo CPU per costruire e inviare il frame (senza l'attesa del contesto)
 
     // Con F12 aperto: aspetta che la GPU (o WARP sui thread della CPU) abbia finito davvero.
     // Costa latenza, per questo non è sempre attivo.
-    if (timing) { G.ctx->End(G.tsEnd); G.ctx->End(G.tsDisjoint); }
+    if (timing) { G.ctx->End(G.d->tsEnd); G.ctx->End(G.d->tsDisjoint); }
     if (A.frameMs > A.prepMax) A.prepMax = A.frameMs;
     if (A.frameMs > ui::LOG_FRAME) hitchLog("frame lento (CPU)", 0, A.frameMs);
-    if (A.showStats && G.doneQuery) {
-        G.ctx->End(G.doneQuery);
-        while (G.ctx->GetData(G.doneQuery, nullptr, 0, 0) == S_FALSE) YieldProcessor();
+    if (A.showStats && G.d->doneQuery) {
+        G.ctx->End(G.d->doneQuery);
+        while (G.ctx->GetData(G.d->doneQuery, nullptr, 0, 0) == S_FALSE) YieldProcessor();
         A.execMs = nowMs() - t0;
         if (A.execMs > A.execMax) A.execMax = A.execMs;
         if (timing) {
             D3D11_QUERY_DATA_TIMESTAMP_DISJOINT dj;
             UINT64 b = 0, e = 0;
-            while (G.ctx->GetData(G.tsDisjoint, &dj, sizeof(dj), 0) == S_FALSE) YieldProcessor();
-            if (G.ctx->GetData(G.tsBegin, &b, sizeof(b), 0) == S_OK && G.ctx->GetData(G.tsEnd, &e, sizeof(e), 0) == S_OK &&
+            while (G.ctx->GetData(G.d->tsDisjoint, &dj, sizeof(dj), 0) == S_FALSE) YieldProcessor();
+            if (G.ctx->GetData(G.d->tsBegin, &b, sizeof(b), 0) == S_OK && G.ctx->GetData(G.d->tsEnd, &e, sizeof(e), 0) == S_OK &&
                 !dj.Disjoint && dj.Frequency) {
                 A.gpuMs = (double)(e - b) * 1000.0 / (double)dj.Frequency;
                 if (A.gpuMs > A.gpuMax) A.gpuMax = A.gpuMs;
@@ -1020,6 +1053,15 @@ static void render() {
     }
     double tp = nowMs();
     HRESULT pr = G.swap->Present(1, 0);
+#ifdef ZF_DEV
+    // Prove: ZF_GPU_PERSA=<ms> fa perdere il device (una volta per processo) alla finestra che
+    // disegna dopo <ms> dalla sua nascita, per provare il ripristino di tutte (hybrid.cpp, devLost)
+    // senza reimpostare il driver vero, che toccherebbe anche gli altri programmi
+    static volatile LONG lostDone = 0;
+    if (wchar_t ms[16]; pr == S_OK && GetEnvironmentVariableW(L"ZF_GPU_PERSA", ms, 16) - 1u < 15u
+        && winAgeMs() > _wtoi(ms) && !InterlockedExchange(&lostDone, 1))
+        pr = DXGI_ERROR_DEVICE_RESET;
+#endif
     A.presentMs = nowMs() - tp;
     if (pr == DXGI_ERROR_DEVICE_REMOVED || pr == DXGI_ERROR_DEVICE_RESET) {
         gpuLost(pr == DXGI_ERROR_DEVICE_REMOVED ? G.dev->GetDeviceRemovedReason() : pr);
@@ -1031,6 +1073,9 @@ static void render() {
     A.firstGpuPresent = false;
     if (A.showStats && A.presentMs > A.presentMax) A.presentMax = A.presentMs;
     A.dirty = false;
+#ifdef ZF_DEV
+    if (A.devFrames.size() < 100000) { A.devFrames.push_back((float)A.frameMs); A.devWaits.push_back((float)A.ctxWaitMs); }
+#endif
     A.prevAnimating = animating();
     if (!A.firstFrameDone) {
         A.firstFrameDone = true;

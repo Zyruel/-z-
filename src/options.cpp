@@ -758,7 +758,7 @@ static void drawOptions(double dt) {
                                    : L"Doppio clic sulle cartelle e sugli zip, Win+E, programmi che aprono una cartella",
             OP.defaultState == 1, OP.knobDefault, OPT_DEFAULT, kDefaultLocked || OP.defaultState >= 2 ? C_ACCENT : C_DIM);
         opt(L"Una finestra per ogni cartella aperta da fuori",
-            L"Invece di una scheda nella finestra più in alto. Una finestra in più occupa circa 20–30 MB di memoria e 29 MB della scheda video, una scheda meno di 1 MB",
+            L"Invece di una scheda nella finestra più in alto. Una finestra in più occupa circa 11 MB di memoria e 15 MB della scheda video, una scheda meno di 1 MB",
             A.separateWindows, OP.knobSeparate, OPT_SEPARATE);
         opt(L"Menu completo di Windows col tasto destro",
             L"Al posto del menu di [z]f; Shift+tasto destro apre quello di [z]f. Si apre in 200\x2013" L"400 ms",

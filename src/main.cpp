@@ -191,7 +191,6 @@ static void winStateFree() {
     if (FD.hook) { UnhookWinEvent(FD.hook); FD.hook = nullptr; }
     textRelease();
     gfxRelease(G);
-    G = Gfx();
     oleDone();
     winDelete(t_app);
     winDelete(t_f);
@@ -237,7 +236,7 @@ static volatile LONG g_winsOpen = 0;
 static HANDLE g_winsGone = nullptr;   // evento: l'ultima finestra ha finito
 static HINSTANCE g_inst = nullptr;
 static float g_sysScale = 1;          // scala del sistema, per la misura della finestra prima di conoscerne lo schermo
-static HANDLE g_hwTh = nullptr;       // solo GPU: il thread del driver, partito prima della prima finestra
+static HANDLE g_hwTh = nullptr;       // il thread del driver: con solo GPU parte prima della prima finestra, nell'ibrido dopo WARP
 
 // Le finestre vive, per i messaggi a tutte (impostazioni, profili scritti), anche dai thread di
 // lavoro. Una finestra entra appena creata (winRun) ed esce all'inizio di WM_DESTROY (winsRemove):
@@ -410,24 +409,26 @@ static int winRun(WinStart& s) {
     A.stWindow = winAgeMs();
 
     bool ok = false;
-    if (!s.first) {
-        // Una finestra in più: niente ibrido, il device che la prima ha scelto. La GPU, se il suo
-        // driver è partito (o sta partendo), altrimenti WARP come la prima
+    if (!s.first || g_gpuPref == GPU_HW) {
+        // Una finestra in più, o la prima con solo GPU: niente ibrido, il device del processo (quello
+        // che la prima ha scelto, dopo il driver se sta partendo), con la sua swapchain
         A.switched = true;
-        bool gpu = g_gpuPref != GPU_WARP && (!InterlockedCompareExchange(&g_hwDone, 0, 0) || g_hwOk);
-        ok = gpu && gfxCreateDevice(G, false) && gfxCreateSwapchain(G, A.viewWnd, A.hwnd);
-        if (!ok) { gfxRelease(G); G = Gfx(); ok = gfxCreateDevice(G, true) && gfxCreateSwapchain(G, A.viewWnd, A.hwnd); }
-    } else if (g_gpuPref == GPU_HYBRID || g_gpuPref == GPU_WARP) {
-        // WARP: nessun driver da caricare, primo frame in poche decine di ms
-        ok = gfxCreateDevice(G, true) && gfxCreateSwapchain(G, A.viewWnd, A.hwnd);
-        if (ok && g_gpuPref == GPU_HYBRID) g_hwTh = CreateThread(nullptr, 0, hwThread, nullptr, 0, nullptr);
+        GDev* d = devForWindow();
+        ok = d && gfxAttach(G, d) && gfxCreateSwapchain(G, A.viewWnd, A.hwnd);
+        if (!ok && d) { // il device del processo non va per questa finestra: un WARP suo, finché non arriva WM_APP_GPU
+            gfxRelease(G);
+            d = gdevCreate(true);
+            ok = d && gfxAttach(G, d) && gfxCreateSwapchain(G, A.viewWnd, A.hwnd);
+        }
     } else {
-        // Solo GPU: si aspetta il thread del driver
-        WaitForSingleObject(g_hwTh, INFINITE);
-        A.switched = true;
-        if (g_hwOk) { G = g_hw; g_hw = Gfx(); ok = gfxCreateSwapchain(G, A.viewWnd, A.hwnd); }
-        if (!ok) { gfxRelease(G); G = Gfx(); ok = gfxCreateDevice(G, true) && gfxCreateSwapchain(G, A.viewWnd, A.hwnd); }
+        // WARP: nessun driver da caricare, primo frame in poche decine di ms. È anche il device del
+        // processo finché il driver della GPU non è pronto (ibrido) o per sempre (--gpu=warp)
+        GDev* d = gdevCreate(true);
+        if (d) { gdevRef(d); devPublish(d); }
+        ok = d && gfxAttach(G, d) && gfxCreateSwapchain(G, A.viewWnd, A.hwnd);
+        if (ok && g_gpuPref == GPU_HYBRID) g_hwTh = hwStart();
     }
+    if (!ok) gfxRelease(G);
     if (s.first && g_hwTh) { CloseHandle(g_hwTh); g_hwTh = nullptr; }
     if (!ok) {
         if (s.first) MessageBoxW(A.hwnd, L"Impossibile inizializzare Direct3D 11.", L"[z]f", MB_ICONERROR);
@@ -450,7 +451,7 @@ static int winRun(WinStart& s) {
     // una swapchain nuova costa al driver 15–30 ms, circa una volta su due (finestre-prova.py giri,
     // 4/12). Un frame del solo fondo presentato qui non lo nasconde: la cartella è già letta e il
     // costo si sposta soltanto. Il registro lo chiama col suo nome
-    if (A.switched && !G.isWarp) A.firstGpuPresent = true;
+    if (A.switched && !G.d->isWarp) A.firstGpuPresent = true;
 
     // Breve attesa delle prime letture, così il primo frame mostra già file e barra laterale
     {
@@ -689,7 +690,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
     // Solo GPU: il driver si carica subito, in parallelo con la creazione della finestra.
     // In modalità ibrida invece si parte DOPO WARP: caricare le DLL del driver tiene occupato
     // il loader lock di Windows e bloccherebbe il caricamento di WARP (misurato: 25 → 98 ms).
-    if (g_gpuPref != GPU_WARP && g_gpuPref != GPU_HYBRID) g_hwTh = CreateThread(nullptr, 0, hwThread, nullptr, 0, nullptr);
+    if (g_gpuPref != GPU_WARP && g_gpuPref != GPU_HYBRID) g_hwTh = hwStart();
 
     // Il tema prima della finestra, così il fondo che compare subito è già quello giusto. Si parte da
     // "Come Windows" (predefinito): un tema scelto a mano arriva con impostazioni.txt (onSideLoaded),
@@ -734,7 +735,6 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
     // questo thread
     if (InterlockedDecrement(&g_winCount)) {
         winStateFree();
-        hwAbandon();
         for (;;) {
             DWORD w = MsgWaitForMultipleObjects(1, &g_winsGone, FALSE, INFINITE, QS_ALLINPUT);
             if (w != WAIT_OBJECT_0 + 1) break;

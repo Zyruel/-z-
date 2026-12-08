@@ -244,6 +244,7 @@ static void iconUpload(int slot, const std::vector<uint32_t>& px) {
     int per = ICON_ATLAS / I.size;
     int x = (slot % per) * I.size, y = (slot / per) * I.size;
     D3D11_BOX box = { (UINT)x, (UINT)y, 0, (UINT)(x + I.size), (UINT)(y + I.size), 1 };
+    CtxLock l(G.d); // il contesto è di tutte le finestre
     G.ctx->UpdateSubresource(G.iconAtlas, 0, &box, px.data(), (UINT)I.size * 4, 0);
 }
 

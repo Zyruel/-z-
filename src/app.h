@@ -302,6 +302,10 @@ struct App {
     double sortMs = 0, filterMs = 0, frameMs = 0, startupMs = 0;
     double execMs = 0, presentMs = 0, execMax = 0; // misurati solo con F12 aperto
     double gpuMs = 0, gpuMax = 0, prepMax = 0, presentMax = 0;
+    double ctxWaitMs = 0, ctxWaitMax = 0; // attesa del contesto D3D, preso da un'altra finestra (render)
+#ifdef ZF_DEV
+    std::vector<float> devFrames, devWaits; // frame e attese del contesto, riassunti alla chiusura (devFrameStats)
+#endif
     double slowMsgMs = 0, waitMax = 0; UINT slowMsg = 0; int slowMsgCount = 0;
     bool showStats = false;       // F12
     bool timesBar = false;        // barra dei tempi sopra la barra di stato (opzione, barra_tempi)

@@ -287,6 +287,9 @@ provare solo a mano va anche in `prove\da-verificare.md`.
   di una finestra usato da un thread di lavoro (DESIGN §1.7).
 - `dwmFlush` nel passaggio WARP → GPU, una volta; l'attesa della GPU con F12 aperto
   (ARCHITETTURA, "Regole comuni del codice").
+- L'attesa del contesto Direct3D preso da un'altra finestra (`CtxLock` in `render`, un suo frame
+  con il Present) e quella del driver della GPU per una finestra che parte mentre si carica
+  (`devForWindow`): ARCHITETTURA, "Regole comuni del codice".
 - `saveFlush` a finestra già distrutta: fine processo (`main.cpp`), `WM_ENDSESSION` e `WM_DESTROY`
   dell'ultima finestra del processo principale prima di liberare il mutex (`input.cpp`; ARCHITETTURA, "Regole comuni del
   codice").

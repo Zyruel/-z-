@@ -29,6 +29,21 @@ la voce passa in "Da correggere" con "deciso da Zyruel il …, motivo: …". Il 
 
 ## Da correggere
 
+- [ ] **Tempi del passaggio WARP → GPU scritti come numeri** (`/controllo` del prompt 036, c'erano
+  già prima): in `onGpuReady` (`hybrid.cpp`) i 150 ms dall'ultimo input, i 2000 ms di attesa
+  massima e il timer di 50 ms vanno in `theme.h` (`ui::GPU_SWITCH_*`).
+- [ ] **GPU persa, casi rari rimasti** (ricontrollo del prompt 036, `hybrid.cpp`; nessuno visto
+  nelle prove):
+  - una finestra ripiegata sul suo WARP dopo una swapchain fallita sul device nuovo non torna più
+    sulla GPU finché il device del processo non cambia: un timer che le rimanda `WM_APP_GPU`;
+  - nessuna attesa tra un ripristino e l'altro se ogni device nuovo nasce già perso: in
+    `gpuRecoverThread` un `Sleep(ui::GPU_RETRY)` se l'ultimo è di meno di `GPU_RETRY` fa;
+  - una swapchain che non si crea né sul device nuovo né su WARP fa creare e buttare un WARP a
+    ogni `GPU_RETRY`: tenere il WARP fra un tentativo e l'altro, o allungare l'intervallo;
+  - (c'era già prima) con `A.gpuLost` `render` esce lasciando `A.dirty`: senza l'oggetto d'attesa
+    della swapchain (Windows 7 e 8) il ciclo dei messaggi gira a vuoto finché il ripristino non
+    arriva; azzerare `A.dirty` lì (`gpuRecovered` lo rimette).
+
 - [ ] **Crash non riconosciuti dopo un `WM_ENDSESSION` che non chiude** (`/controllo` del prompt
   035, incerto): `sessionEnd` (`tabs.cpp`) mette `g_sessionClean` per sempre. Con
   `ENDSESSION_CLOSEAPP` (un installer che chiede di chiudere le app) il processo può continuare, e

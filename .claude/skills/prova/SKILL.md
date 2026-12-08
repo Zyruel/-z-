@@ -145,6 +145,10 @@ può (con il controllo dello schermo); altrimenti gli si chiede uno screenshot. 
   attributo cambiato e compressa, confrontate con la lettura della cartella; con
   `<cartella> --osserva <s>` mostra per s secondi ogni notifica e che cosa diceva la lettura di
   quella voce (per vedere che cosa arriva mentre [z]f apre la cartella);
+- `ZF_GPU_PERSA=<ms>` (variabile d'ambiente, solo z-f-dev): la finestra che disegna dopo `<ms>`
+  dalla sua nascita fa come se il Present avesse perso il device, una volta per processo: il
+  ripristino si prova senza reimpostare il driver vero (che tocca tutti i programmi). Nel registro
+  "GPU persa" (0x887A0007) e "GPU ripristinata";
 - `dati-dev.sh salva|rimetti|mostra [nome]`: i file di `%APPDATA%\z-f-dev` copiati prima di una
   prova che li cambia (profili, preferiti, impostazioni) e rimessi dopo, con le finestre di prova
   chiuse; `mostra` dice cosa è cambiato;
@@ -167,7 +171,12 @@ può (con il controllo dello schermo); altrimenti gli si chiede uno screenshot. 
   no), `tre [ordine]` (Alt+Su cambia solo la sua finestra, chiusura in quell'ordine, processo
   finito), `giri [n]` (memoria e mediana di "finestra nuova: contenuto"), `menu` (menu della shell
   aperto in una: l'altra risponde e scorre; la finestra del menu sparisce con la sua finestra),
-  `profili` (`profili.txt` bloccato, scritto allo sblocco col processo vivo); `apri [n]` lascia n
+  `profili` (`profili.txt` bloccato, scritto allo sblocco col processo vivo), `scorri [s]` (memoria
+  con 1, 2 e 3 finestre, poi due che scorrono insieme: frame e attese del contesto D3D nel registro
+  alla chiusura di ogni finestra, `devFrameStats`, solo `ZF_DEV`; con `--exe` della build di prima
+  per il confronto della memoria), `persa` (GPU persa simulata con `ZF_GPU_PERSA` e due finestre:
+  una perdita, un ripristino per ognuna, tutte e due ridisegnano; il confronto dei pixel vuole la
+  rotellina verso dove la lista può scorrere, e con finestre larghe cambia poco); `apri [n]` lascia n
   finestre aperte per le prove a schermo e stampa PID e HWND (poi `rimetti`, a finestre chiuse).
   Usa una sua cartella con 200 `.txt` (`%LOCALAPPDATA%\Temp\z-f-prova\finestre`), rimette i dati
   di `%APPDATA%\z-f-dev` a processo finito, stampa le righe nuove del registro; vuole una build

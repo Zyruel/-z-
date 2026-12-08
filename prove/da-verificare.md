@@ -9,6 +9,27 @@ tenuto, un'altra app) o `(lavoro)` (una rete o un server veri): `/prove-schermo`
 rileggerla. Le voci vecchie si segnano quando una sessione di prove le incontra. Le idee per dopo sono in `docs/idee.md`, le piccole cose da sistemare in
 `docs/da-sistemare.md`; le versioni vecchie sono in `build\` (`z-f-0.N.exe`).
 
+## Processo unico, fase 5: un device per tutte le finestre (z-f-dev, dicembre 2026)
+
+Dal prompt 036 (NOVITA 1.0.0-beta.13). Compilato senza avvisi con MSVC e zig l'8/12. Provato da
+Claude l'8/12 senza lo schermo (`finestre-prova.py scorri`, due giri alternati con la build di
+prima; i numeri in ARCHITETTURA, "Avvio, finestra e rendering"): tre finestre partono e chiudono
+col processo, due scorrono insieme con frame a 0,09 ms; avvio ibrido, `--gpu=warp` e `--gpu=hw`
+con una finestra; GPU persa simulata (`ZF_GPU_PERSA`) con una e con due finestre, ripristinata in
+tutte; Ctrl+N a 145 ms dall'avvio ibrido; tempi d'avvio uguali alla build di prima entro il rumore.
+Win+Ctrl+Shift+B mandato con lo strumento dello schermo e due finestre aperte: nel registro niente
+"GPU persa", le finestre continuano a disegnare sullo stesso device. Restano:
+
+- [ ] (Zyruel) GPU persa vera, con due finestre aperte: driver reimpostato (Win+Ctrl+Shift+B da
+  tastiera vera, con lo schermo che lampeggia; o un aggiornamento del driver): le due finestre
+  tornano a disegnare, nel registro "GPU ripristinata" per ognuna (la "GPU persa" la scrive solo
+  chi disegna dopo la perdita).
+- [ ] "messaggio lento 0x0020" (`WM_SETCURSOR`, 54 ms) visto una volta l'8/12, 105 ms dopo l'avvio
+  di una finestra di prova mentre il PC era in uso; il primo in tutto il registro. Il gestore di
+  [z]f fa solo un confronto di coordinate: Deduzione, il tempo è di Windows al primo passaggio del
+  mouse (come 0x0006). Se ricompare a PC fermo, è da capire.
+- [ ] (Zyruel) A 175%, due finestre affiancate che scorrono insieme: niente scatti né sfarfallio.
+
 ## Processo unico, fase 4: finestre riaperte dopo un crash (z-f-dev, dicembre 2026)
 
 Dal prompt 035 (NOVITA 1.0.0-beta.13). Compilato senza avvisi con MSVC e zig il 5/12. Provato da

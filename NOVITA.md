@@ -30,7 +30,8 @@ meglio o in modo diverso) e **Correzioni** (errori sistemati). Una parte senza v
 
 - **Nuova finestra nello stesso programma:** Ctrl+N (e un profilo aperto in una finestra nuova)
   non avvia più un altro [z]f: la finestra nasce dentro quello già aperto, con il suo contenuto in
-  circa 30 ms invece di un avvio intero, e costa circa 30 MB di memoria invece di 75. Ogni
+  circa 10 ms invece di un avvio intero, e costa circa 11 MB di memoria e 15 della scheda video
+  invece di 75 e 27: tutte le finestre disegnano con la stessa scheda video già pronta. Ogni
   finestra resta indipendente: un menu di Windows aperto in una non ferma le altre. Se una finestra
   nuova non riesce a partire, un avviso lo dice in quella da cui la si è chiesta.
 

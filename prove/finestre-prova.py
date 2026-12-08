@@ -15,6 +15,11 @@
 #   profili             profili.txt bloccato da un altro programma: un profilo creato in ognuna
 #                       delle due finestre, la seconda chiusa, il file sbloccato: i profili si
 #                       scrivono col processo vivo
+#   scorri [s]          memoria con 1, 2 e 3 finestre, poi due che scorrono insieme per s secondi
+#                       (predefinito 6): frame e attese del contesto D3D nel registro alla chiusura
+#                       di ogni finestra (solo ZF_DEV; prompt 036, un device per tutte)
+#   persa               GPU persa simulata (ZF_GPU_PERSA) con due finestre: una perdita, un
+#                       ripristino per ognuna, tutte e due ridisegnano (solo ZF_DEV)
 # Alla fine di ogni prova: le righe nuove del registro (build\z-f-log.txt, accanto all'exe).
 #
 # Perché: nelle prove del prompt 038 due sessioni di fila hanno riscritto nello scratchpad gli
@@ -537,8 +542,64 @@ def prova_profili(p, args):
     return esito("processo finito", p.fine()) and ok
 
 
+def prova_scorri(p, args):
+    """Memoria con 1, 2 e 3 finestre (prompt 036, device comune), poi le prime due che scorrono
+    insieme per s secondi: i frame e le attese del contesto li scrive nel registro ogni finestra
+    che chiude (devFrameStats, solo ZF_DEV)"""
+    s = float(args[0]) if args else 6
+    w = [p.avvia(CARTELLA)]
+    p.posa(w[0], 0, 3)
+    time.sleep(4)
+    p.memoria("una finestra")
+    for i in (1, 2):
+        w.append(p.nuova(w[0]))
+        p.posa(w[i], i, 3)
+        time.sleep(4)
+        p.memoria("%d finestre" % (i + 1))
+    p.chiudi(w[2])
+    if not p.attendi_n(2):
+        raise Ferma("la terza non si chiude")
+    t0, k = time.time(), 0
+    while time.time() - t0 < s:  # rotellina alle due, in un senso e nell'altro: scorrimento morbido in tutte e due
+        verso = -3 if (k // 10) % 2 == 0 else 3
+        p.rotella(w[0], verso)
+        p.rotella(w[1], verso)
+        k += 1
+        time.sleep(0.05)
+    time.sleep(1)
+    p.memoria("due, dopo lo scorrimento")
+    p.chiudi(w[1])
+    p.attendi_n(1)
+    p.chiudi(w[0])
+    return esito("processo finito", p.fine())
+
+
+def prova_persa(p, args):
+    """GPU persa simulata (ZF_GPU_PERSA, solo ZF_DEV) con due finestre: un ripristino per tutte e due,
+    poi tutte e due ridisegnano. La rotellina va verso il basso: in cima alla lista verso l'alto non
+    cambierebbe niente"""
+    os.environ["ZF_GPU_PERSA"] = "9000"  # ms dalla nascita della prima: dopo Ctrl+N e la posa
+    w = [p.avvia(CARTELLA)]
+    w.append(p.nuova(w[0]))
+    p.posa(w[0], 0, 2); p.posa(w[1], 1, 2)
+    p.memoria("prima della perdita")
+    time.sleep(6)
+    for _ in range(20):  # la prima disegna dopo i 9 s e perde il device
+        p.rotella(w[0], -3); time.sleep(0.05)
+    time.sleep(1)
+    ok = True
+    for i, h in enumerate(w):
+        a = p.cattura(h); p.rotella(h, 5 if i == 0 else -5); time.sleep(0.8)
+        ok &= esito("la %d ridisegna dopo il ripristino" % i, p.diversi(a, p.cattura(h)) > 0)
+    p.memoria("dopo il ripristino")
+    r = "\n".join(p.righe_registro())
+    ok &= esito("una GPU persa, due ripristinate", r.count("GPU persa") == 1 and r.count("GPU ripristinata") == 2)
+    p.chiudi(w[1]); p.attendi_n(1); p.chiudi(w[0])
+    return esito("processo finito", p.fine()) and ok
+
+
 PROVE = {"apri": prova_apri, "rimetti": prova_rimetti, "impostazioni": prova_impostazioni, "tre": prova_tre, "giri": prova_giri,
-         "menu": prova_menu, "profili": prova_profili}
+         "menu": prova_menu, "profili": prova_profili, "scorri": prova_scorri, "persa": prova_persa}
 
 
 def main():

@@ -547,6 +547,7 @@ static bool thAtlasEnsure(int ai) {
     // quella di prima, poi si lega la nuova. Senza, le copie in RAM che tornano qui (senza dissolvenza,
     // quindi senza un frame dopo) resterebbero disegnate con la texture vecchia o con nessuna
     flushQuads();
+    CtxLock l(G.d); // il contesto è di tutte le finestre (nel frame è già preso: rientra)
     G.ctx->PSSetShaderResources(3 + (UINT)ai, 1, &G.thumbSrv[ai]);
     return true;
 }
@@ -580,7 +581,10 @@ static bool thUpload(ThumbEntry& t, int ai) {
     double t0 = nowMs();
     UINT x = (UINT)((s % a.per) * a.slotPx), y = (UINT)((s / a.per) * a.slotPx);
     D3D11_BOX b = { x, y, 0, x + (UINT)t.w, y + (UINT)t.h, 1 };
-    G.ctx->UpdateSubresource(G.thumbTex[ai], 0, &b, t.px.data(), (UINT)t.w * 4, 0);
+    {
+        CtxLock l(G.d); // il contesto è di tutte le finestre
+        G.ctx->UpdateSubresource(G.thumbTex[ai], 0, &b, t.px.data(), (UINT)t.w * 4, 0);
+    }
     t.slot = s;
     t.atlas = (uint8_t)ai;
     a.owner[(size_t)s] = &t;

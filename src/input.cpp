@@ -291,7 +291,7 @@ static void onKey(WPARAM vk, bool alt) {
     case VK_F12:
         A.showStats = !A.showStats;
         A.statsOpenedAt = nowMs();
-        A.execMax = A.gpuMax = A.prepMax = A.presentMax = 0;
+        A.execMax = A.gpuMax = A.prepMax = A.presentMax = A.ctxWaitMax = 0;
         A.prevPaneMax = 0;
         A.slowMsgMs = A.waitMax = A.dropUiMax = A.mqMax = A.crumbMax = A.th.texMax = A.th.syncMax = A.th.cellsMax = 0; A.slowMsg = 0; A.slowMsgCount = 0;
         A.dirty = true;
@@ -336,7 +336,7 @@ static void onDpi(UINT dpi) {
 
 // La finestra chiude (WM_DESTROY): DestroyWindow toglie dalla coda i messaggi rimasti per lei, e
 // le strutture che portano resterebbero in memoria per sempre (con più finestre in un processo, a
-// ogni finestra chiusa; con WM_APP_GPU un device intero). Si prendono prima e si liberano senza
+// ogni finestra chiusa). Si prendono prima e si liberano senza
 // eseguirle. Un thread che consegna dopo questo momento trova la finestra già distrutta e libera
 // da sé (PostMessage fallisce), tranne nell'istante tra qui e la distruzione
 static void winDrainPosted(HWND hwnd) {
@@ -347,7 +347,6 @@ static void winDrainPosted(HWND hwnd) {
         switch (m.message) {
         case WM_APP_FSDONE:    delete (FsJob*)lp; break;
         case WM_APP_LISTING:   delete (Listing*)lp; break;
-        case WM_APP_GPU:       { GpuJob* j = (GpuJob*)lp; gfxRelease(j->g); delete j; break; }
         case WM_APP_CRUMB:     delete (CrumbRes*)lp; break;
         case WM_APP_INFO:      delete (TipInfo*)lp; break;
         case WM_APP_SIDEBAR:   delete (SideLoad*)lp; break;
@@ -527,7 +526,7 @@ static LRESULT CALLBACK wndProcImpl(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         onListing((Listing*)lp);
         return 0;
     case WM_APP_GPU:
-        onGpuReady((GpuJob*)lp); // lParam: il device ricreato dopo una GPU persa (gpuRecoverStart), o niente
+        onGpuReady(); // il device del processo è cambiato (driver pronto, GPU persa e ricreata)
         return 0;
     case WM_APP_CRUMB:
         onCrumbResult((CrumbRes*)lp);
@@ -722,7 +721,7 @@ static LRESULT CALLBACK wndProcImpl(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         if (wp == 24) { sessionReopenOver(); return 0; } // finestre riaperte dopo un crash: di nuovo "aperto="
         if (wp == 3) { watchTimerStop(); requestRefresh(); }
         if (wp == 4) { KillTimer(hwnd, 4); onGpuReady(); }
-        if (wp == 13) { KillTimer(hwnd, 13); gpuRecoverStart(); return 0; } // GPU persa: nuovo tentativo
+        if (wp == 13) { KillTimer(hwnd, 13); if (A.gpuLost) devLost(G.d); return 0; } // GPU persa: nuovo tentativo (hybrid.cpp)
         if (wp == 18) { KillTimer(hwnd, 18); g_sizeRefilter = false; if (viewUsesDirTotals()) refilterQuiet(); return 0; } // totali di cartelle arrivati, col filtro o i gruppi per Dimensione
         if (wp == 19) { onDayChange(false); return 0; } // mezzanotte: filtri e gruppi per data
         if (wp == 14) { zipOnTimer(); return 0; } // estrazione da uno zip che dura
@@ -1209,6 +1208,9 @@ static LRESULT CALLBACK wndProcImpl(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         // Per prima cosa: OleFlushClipboard, qui sotto, può servire i messaggi di altri processi, e
         // una cartella da fuori arrivata intanto finirebbe in una finestra che sparisce (findMainInstance)
         RemovePropW(hwnd, kInstanceProp);
+#ifdef ZF_DEV
+        devFrameStats(); // render.cpp: anche l'ultima finestra, che non passa da winStateFree
+#endif
         winsRemove(hwnd); // niente più messaggi dalle altre finestre; quelli già in coda li libera winDrainPosted
         InterlockedExchange(&WIN_LIVE->profClosing, 1); // profili.txt: niente più messaggi a questa finestra
         restartKeep();    // le schede per il riavvio dopo un aggiornamento: il processo le scrive alla fine

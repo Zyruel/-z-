@@ -1402,9 +1402,9 @@ Un elemento previsto si descrive qui prima di costruirlo, poi passa nella sezion
 
 ### Tutte le finestre in un solo processo (prompt 030, 3/12/2026)
 
-"Nuova finestra" apre la finestra nello stesso processo: costa circa 20–30 MB di memoria privata e
-29 sulla GPU con il suo device, invece dei 75 di un processo, e meno con il device comune (le
-misure in `ARCHITETTURA.md`). Dalla fase 3 (034) anche le cartelle aperte da fuori con una
+"Nuova finestra" apre la finestra nello stesso processo, con il device Direct3D comune: costa circa
+11 MB di memoria privata e 15 sulla GPU, invece dei 75 di un processo (le misure in
+`ARCHITETTURA.md`). Dalla fase 3 (034) anche le cartelle aperte da fuori con una
 finestra separata nascono nello stesso processo, e l'aggiornamento riavvia un processo solo con
 tutte le sue finestre. Le strade non prese sono in
 `idee.md`. Le fasi sono i prompt 032–038.
@@ -1423,19 +1423,26 @@ tutte le sue finestre. Le strade non prese sono in
   - *Esito della prima fase — Misurato:* la condizione regge: frame, avvio e memoria uguali entro il
     rumore, zero avvisi con MSVC e zig (i numeri in `ARCHITETTURA.md`, "Avvio, finestra e
     rendering", "Misurato").
+  - *Device comune — Misurato:* un device per tutte le finestre, ognuna con la sua
+    swapchain; il contesto lo usa una finestra alla volta, per un frame intero. Con due finestre
+    che scorrono insieme il frame resta a 0,09 ms e l'attesa dell'altra è 0,17 ms al 90% (0,3 nel
+    caso peggiore). Una GPU persa si ricrea una volta per tutte le finestre.
   - *Il rischio della copia vuota:* un thread di lavoro che legge `A` troverebbe una `App` vuota
     senza errori. Per questo `App` e le strutture con vettori e stringhe sono puntatori
     `thread_local`, vuoti fuori dal thread di una finestra, e nella build di prova ogni accesso
     controlla il puntatore (`ZF_WIN`); `G`, `CH` e i valori semplici sono `thread_local` diretti,
     senza controllo. I thread di lavoro ricevono la finestra nella richiesta (`r->hwnd`);
     dimensioni delle cartelle e collegamenti la hanno nella loro struttura, copiata dal thread UI.
-  - *Icone e miniature finché ogni finestra ha il suo device — Deciso (Zyruel, 3/12):*
+  - *Icone e miniature con più finestre — Deciso (Zyruel, 3/12):*
     - thread, code e lock sono del processo; la mappa chiave → posto nell'atlante (e per le
-      miniature anche le copie dei pixel in RAM) è della finestra, perché l'atlante è del suo
-      device. La stessa icona in due finestre si chiede due volte alla shell, che la tiene in cache;
+      miniature anche le copie dei pixel in RAM) è della finestra, perché l'atlante è della
+      finestra. La stessa icona in due finestre si chiede due volte alla shell, che la tiene in cache;
     - il device comune (036) le riunisce. Non presa: le copie in RAM delle miniature in comune con
       un lock (più codice ora, che il 036 rifarebbe). Motivo (proposto da Claude, da confermare): la
       cosa più semplice che il 036 toglie.
+    - *Con il device comune — Proposta:* in comune ci sono device, contesto, shader e stati;
+      atlanti, mappe e copie in RAM restano della finestra (gli atlanti del testo dipendono dai
+      DPI). Riunire icone e miniature è un lavoro a parte, da decidere.
   - *Dimensioni delle cartelle con più finestre — Deciso (Zyruel, 3/12):* la cache è comune; la
     coda di sfondo (la colonna Dimensione) segue la finestra attiva, e una finestra in secondo piano
     finisce il conto quando si torna da lei. Non presa: una coda per finestra servita a turno (più
