@@ -27,6 +27,13 @@ meglio o in modo diverso) e **Correzioni** (errori sistemati). Una parte senza v
   rimette le finestre com'erano: quelle che mancano si aprono, quelle in più si chiudono; "in una
   finestra nuova" le apre tutte accanto a quelle che ci sono. I profili di prima (una finestra) si
   aprono come prima.
+- **Riquadri affiancati:** "Dividi a destra" (Alt+Shift+→) e "Dividi in basso" (Alt+Shift+↓),
+  anche nel menu delle schede, dividono la finestra in riquadri, ognuno con le sue schede, la sua
+  riga del percorso, la sua lista e la sua anteprima; si divide quante volte si vuole, finché un
+  riquadro resta abbastanza grande. Un clic attiva un riquadro, F6 e Shift+F6 passano da uno
+  all'altro, il bordo tra due riquadri si trascina (doppio clic: metà e metà), e un riquadro si
+  chiude con la sua ultima scheda. Per ora i riquadri non attivi non vedono i cambiamenti della
+  cartella e in Icone mostrano le icone al posto delle miniature.
 
 ### Ottimizzazioni
 

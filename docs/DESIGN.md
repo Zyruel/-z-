@@ -255,6 +255,30 @@ pulsanti di sistema); la riga del percorso di quello che si guarda (← → ↑ 
 per i pannelli, ognuno sopra il bordo del pannello che apre); filtro e vista in basso. Nessun menu
 dell'applicazione: ogni comando ha il suo posto, e un menu che li raccoglie sarebbe un doppione.
 
+**Riquadri** (le decisioni e le parti che mancano in §10, "Riquadri affiancati"):
+
+- **Dividere:** "Dividi a destra" (Alt+Shift+→) e "Dividi in basso" (Alt+Shift+↓), anche nel menu
+  delle schede, dividono a metà il riquadro attivo. Il nuovo apre la stessa cartella con la stessa
+  voce, eredita le scelte dell'anteprima e diventa attivo. Se una metà scenderebbe sotto
+  `PANE_MIN_W` × `PANE_MIN_H`, non si divide e un avviso (informazione) lo dice.
+- **Composizione:** ogni riquadro ha fila di schede, riga del percorso, lista, anteprima e barra in
+  fondo; la barra laterale è una, a sinistra, sotto le righe in alto. Le righe del riquadro in alto
+  a sinistra cominciano al bordo della finestra (⚙, profili, ▯); – □ × stanno alla fine della fila
+  del riquadro in alto a destra; lo spazio vuoto di ogni fila in alto trascina la finestra.
+- **Bordi:** 1 px `C_LINE` tra i riquadri; si trascinano col cursore ↔ o ↕ (`C_SEL_EDGE` mentre si
+  trascina), ognuno dei due lati si ferma al suo minimo; doppio clic: metà e metà; Esc durante il
+  trascinamento rimette la misura di prima. La finestra non si stringe sotto la somma dei minimi.
+- **Riquadro attivo:** si attiva con un clic in qualunque punto (anche col tasto destro o centrale),
+  F6 e Shift+F6 passano al successivo e al precedente. Solo lì: barra `C_ACCENT` sulla scheda,
+  cursore, hover, tooltip; negli altri la selezione resta, come in una finestra senza fuoco. La
+  rotellina su un altro riquadro lo scorre senza attivarlo (Ctrl+rotellina lì non fa niente).
+  Barra laterale, "Vai a" (centrato sul riquadro attivo), Incolla e Nuova cartella agiscono sul
+  riquadro attivo.
+- **Richiudere:** l'ultima scheda di un riquadro lo chiude; lo spazio va al riquadro accanto
+  nell'albero, che diventa attivo. L'ultima scheda dell'ultimo riquadro chiude la finestra.
+- *Per ora:* gli altri riquadri non osservano la loro cartella e in Icone mostrano
+  l'icona della shell al posto della miniatura.
+
 - **Lista:**
   - righe alte una riga: icona a `PAD_X`, poi nome, data, dimensione;
   - lo sfondo di hover e selezione è arrotondato `R_S`, con un margine di `GAP_S` ai lati;
@@ -539,7 +563,7 @@ dell'applicazione: ogni comando ha il suo posto, e un menu che li raccoglie sare
   "+"; a destra i pulsanti di sistema, larghi `CAPTION_W` (46), con la chiusura in rosso Windows
   (#C42B1C) sotto il mouse.
   - tasto destro su ⚙, sul pulsante dei profili e su "+": niente menu; sulle schede il loro (nuova
-    scheda, nuova finestra, chiudi); sullo spazio vuoto quello di sistema;
+    scheda, nuova finestra, Dividi a destra, Dividi in basso, chiudi); sullo spazio vuoto quello di sistema;
   - lo spazio vuoto trascina la finestra (doppio clic: ingrandisci; tasto destro: menu di sistema); ne resta sempre almeno `DRAG_MIN`;
   - il bordo superiore ridimensiona; su Windows 11 il pulsante ingrandisci mostra gli snap layout;
   - scheda attiva in `C_BAR` con barra `C_ACCENT` in alto; schede inattive in `C_TABBAR`, separate da un trattino `C_LINE`;
@@ -1315,6 +1339,8 @@ dell'applicazione: ogni comando ha il suo posto, e un menu che li raccoglie sare
 | clic sul quadratino di un nodo (o su "… N voci") nell'anteprima di un JSON o XML | chiude o apre l'oggetto, l'array o l'elemento |
 | trascina nel testo dell'anteprima | seleziona i caratteri (oltre il bordo alto o basso il testo scorre; nel Markdown letto, oltre il bordo sinistro o destro di una tabella più larga del pannello, la tabella scorre di lato); doppio clic la parola, triplo clic la riga (nel Markdown letto il paragrafo), Shift+clic allunga la selezione; il clic dà la tastiera all'anteprima |
 | trascina il bordo della barra laterale o dell'anteprima | larghezza del pannello (altezza dell'anteprima in basso); doppio clic: predefinita |
+| trascina il bordo tra due riquadri | le loro misure, fino al minimo di ognuno; doppio clic: metà e metà |
+| clic (anche destro, centrale o laterale) in un riquadro non attivo | lo rende attivo, e il clic vale lì |
 | clic su ˅ accanto a ◨ | posizione dell'anteprima: a destra o in basso |
 | clic sul pulsante dei profili (dopo ⚙) | la tendina dei profili: apri, salva, elimina, "Crea profilo…" |
 | trascina un preferito | lo sposta tra gli altri preferiti (solo l'ordine); Esc annulla |
@@ -1521,16 +1547,23 @@ Preferiti ˅ │ lista     │ anteprima │ lista     │ anteprima
     che servono a schede, lista e barra in fondo (costanti nuove in `theme.h`); sotto, il comando
     non divide e un avviso lo dice. Motivo (proposto da Claude, da confermare): nessun tetto
     arbitrario, ma niente riquadri inutilizzabili.
+  - *Le misure minime — Proposta di Claude:* `PANE_MIN_W` × `PANE_MIN_H` = 340 × 240: fila di
+    schede, riga del percorso con ← → ↑ e qualche segmento, intestazione, qualche riga e barra in
+    fondo. La finestra non si stringe sotto la somma dei minimi.
   - *Dividere — Deciso (Zyruel, 4/12):* "Dividi a destra" e "Dividi in basso" sul riquadro attivo,
     nel menu delle schede e con una scorciatoia ciascuno (in `kShortcuts`); il riquadro nuovo apre
     la stessa cartella. Anche **trascinando una scheda** sul bordo di un riquadro: l'area dove
     nascerebbe il riquadro nuovo si evidenzia (elemento nuovo, da descrivere qui nella sua fase).
     Motivo (proposto da Claude, da confermare): col mouse è il gesto naturale, da tastiera bastano
     i comandi.
+  - *Scorciatoie — Deciso (Zyruel, 8/12):* Alt+Shift+→ divide a destra, Alt+Shift+↓ in basso.
+    Motivo (Zyruel): la freccia dice da che parte nasce il riquadro nuovo.
   - *Richiudere — Proposta:* un riquadro si chiude con la sua ultima scheda; lo spazio va al
     riquadro accanto nell'albero. L'ultima scheda dell'ultimo riquadro chiude la finestra, come oggi.
   - *Bordi tra riquadri — Proposta:* si trascinano come quelli dei pannelli (`colDrag`), fino alla
     misura minima di tutti e due.
+  - Richiudere e bordi sono costruiti così (§7, "Riquadri"), con in più il doppio clic sul bordo
+    (metà e metà, come il bordo della barra laterale); restano Proposta finché Zyruel li prova.
 - **Schede — Deciso (Zyruel, 4/12, con lo screenshot di esempio):** una fila per riquadro, sopra
   la sua riga del percorso. Motivo (proposto da Claude, da confermare): ogni riquadro è un corpo
   intero, con le sue cartelle.
@@ -1548,7 +1581,7 @@ Preferiti ˅ │ lista     │ anteprima │ lista     │ anteprima
   successivo (F6, come i riquadri di Windows). Si riconosce dalla barra `C_ACCENT` sulla scheda
   attiva, che c'è solo nel suo riquadro; negli altri la scheda attiva resta `C_BAR` senza barra, e
   cursore e selezione si disegnano come in una finestra senza fuoco. Motivo: è il segno della
-  scheda attiva che c'è già, nessun elemento nuovo.
+  scheda attiva che c'è già, nessun elemento nuovo. Costruito così (§7, "Riquadri"), con Shift+F6.
 - **Anteprima — Deciso (Zyruel, 4/12):** una per riquadro, aperta, posizione e misure sue.
   *Proposta:* il menu ˅ e Alt+P agiscono sul riquadro attivo; un riquadro nuovo eredita le scelte
   di quello che si divide.

@@ -1198,8 +1198,8 @@ messaggio a ognuna, senza attese.
 
 ## Riquadri
 
-La finestra si dividerà in riquadri affiancati (DESIGN §10, "Riquadri affiancati"). Per ora c'è la
-struttura, con un riquadro solo: [z]f si comporta come senza riquadri.
+La finestra si divide in riquadri affiancati (DESIGN §7, "Riquadri", e §10, "Riquadri affiancati").
+Osservatore e miniature dei riquadri non attivi non ci sono ancora.
 
 **Come funziona** (`panes.cpp`, tipi in `app.h`).
 
@@ -1242,8 +1242,50 @@ struttura, con un riquadro solo: [z]f si comporta come senza riquadri.
 - **Chiusura e device:** `panesFree` (in `winStateFree`, prima del device) libera texture, riga del
   percorso e anteprima dei riquadri non attivi; `panesDeviceChanged` (in `hybrid.cpp`, dopo
   `previewUpload`) rifà le loro texture sul device nuovo.
+- **L'albero delle divisioni** (`A.paneTree`, `PaneNode`): ogni nodo è una foglia (un riquadro,
+  per `id`) o una divisione in due (`a`, `b`, `down`, `frac`); la radice è il nodo 0, l'albero è
+  vuoto con un riquadro solo. I minimi di un nodo (`paneMinW`/`paneMinH`) sommano quelli dei figli
+  affiancati; `panesMinSize` dà a `WM_GETMINMAXINFO` la misura minima della finestra, e `sideMaxW`
+  ferma la barra laterale prima che stringa i riquadri.
+- **Layout:** `panesLayout` (da `layout`, dopo le misure della finestra) dà a ogni foglia il suo
+  rettangolo (`paneX`…`paneH`, con 1 px di bordo tra i due figli e ognuno almeno al suo minimo),
+  poi le sue righe in alto (`rowX0`, `rowX1`, `topRow`, `firstPane`, `lastPane`) e il suo
+  `paneLayout` (schede, percorso, lista, anteprima, barra in fondo, tutti in `PaneState`), in un
+  `PaneOn` per gli altri riquadri.
+- **Disegno** (`panesDraw`, da `render`): prima gli altri riquadri, ognuno in un `PaneOn` con
+  `previewSync` (la sua anteprima segue la lista arrivata mentre non era attivo) e il suo ritaglio
+  (`clipOuterBegin`: le forbici dell'anteprima e degli elenchi si intersecano con quelle del
+  riquadro) e la texture della sua anteprima rimessa nello slot 2 dopo `flushQuads`; poi quello
+  attivo, poi barra laterale, bordi tra i riquadri e pulsanti della barra del titolo.
+- **Nei riquadri non attivi** (`g_paneOther`) non si disegnano hover, gruppo sotto il mouse,
+  rettangolo, menu aperti, cursore né la barra `C_ACCENT`; le miniature sono solo del riquadro
+  attivo (`thumbsFrame` esce), gli altri in Icone mostrano per ora l'icona della shell.
+- **Attivare:** clic, tasto destro, centrale e laterali su un riquadro non attivo prima lo attivano
+  (`paneClickActivate` → `paneActivate`), poi fanno il loro solito; la serie di clic sulle schede
+  riparte dalla fila del nuovo (`tabBarRestart`). `paneActivate` chiude il menu, conferma le
+  rinomine, ferma i gesti in corso (bordi, pressione sulla selezione con `dragDisarm`, barra di
+  scorrimento; il resto lo ferma il mouse rilasciato, `WM_CAPTURECHANGED`) e, come `tabActivate`,
+  ferma l'osservatore del vecchio, ne apre uno sul nuovo e lo rilegge se serve. I timer della
+  finestra (12 e 20) non si spengono dentro un `PaneOn`.
+- **Mouse e tastiera:** la rotellina (anche Maiusc e di lato) scorre un riquadro non attivo in un
+  `PaneOn` senza attivarlo. F6 e Shift+F6 (`paneNext`) girano le foglie in ordine.
+  `WM_NCHITTEST` dice `HTCAPTION` sullo spazio vuoto della fila di schede in alto di qualunque
+  riquadro (`tabHit` in un `PaneOn`) e `HTCLIENT` sui bordi tra i riquadri.
+- **Dividere e chiudere:** `paneSplit` crea il `Pane` nuovo (riga del percorso e anteprima nuove,
+  scelte dell'anteprima copiate), divide la foglia, attiva il nuovo e ci naviga con la stessa
+  cartella e voce; sotto il minimo, `notice`. `paneCloseLast` (da `tabClose` con l'ultima scheda)
+  attiva il riquadro accanto, mette il fratello al posto del padre, ricompatta l'albero (vuoto con
+  un riquadro solo) e libera letture, anteprima (`pvClear` nel suo `PaneOn`, che non tocca il
+  timer 12 dell'attivo), texture, `cb` e `pv` del chiuso. Un bordo trascinato si chiude prima.
+- **Timer:** il 2 (rotella di caricamento) si riarma finché un riquadro qualsiasi carica
+  (`panesLoadingTimer`); l'11 (coda delle anteprime) fa `pvPump` per tutti (`panesOthers`); il 12
+  ridisegna e basta.
 - *Misurato* (8/12/2026, z-f-dev MSVC, un riquadro, `avvio-confronto.sh`, due volte 10 giri con
   l'ordine invertito): contenuto 53,8 e 51,8 ms, icone 85,6 e 80,1, frame 0,11 ms.
+- *Misurato* (8/12/2026, z-f-dev MSVC, 100%, finestra 2300 × 1250, una finestra dopo l'altra con le
+  stesse azioni: rotellina, mouse, frecce): con un riquadro (481 frame) frame (CPU) mediana
+  0,15 ms, 90% 0,22, 99% 1,23; con 4 riquadri con lista e anteprima (640 frame) mediana 0,21 ms,
+  90% 0,29, 99% 0,48. In F12, con 4 riquadri: preparazione 0,32 ms (peggiore 0,63), lavoro GPU 0,06.
 
 **Perché così.** Come per le schede e per la lista dell'anteprima: il riquadro attivo nei campi di
 sempre lascia intatte le circa 4000 righe scritte con `A.` (DESIGN §10, "Modello nel codice"), e

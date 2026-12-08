@@ -925,6 +925,7 @@ static bool anyTabGrid() {
 // -1, -1): prima la principale, poi l'anteprima nel suo PaneScope (preview). Il lavoro in comune
 // (risultati arrivati, potature, statistiche) lo fa la chiamata della principale.
 static void thumbsFrame(int first, int last, bool preview) {
+    if (g_paneOther) return; // un riquadro non attivo (PaneOn): le miniature sono di quello attivo (drawThumb)
     int ci = preview ? TC_PREVIEW : TC_LIST;
     ThClient& c = TH.c[ci];
     if (!preview) {
@@ -1010,6 +1011,7 @@ static void thumbsFrame(int first, int last, bool preview) {
 // L'anteprima non ha disegnato una cartella in questo frame (testo, immagine, pannello chiuso): le
 // sue richieste non servono più. Il suo atlante resta finché lei è aperta in Icone (previewGrid)
 static void thumbsPreviewIdle() {
+    if (g_paneOther) return; // l'anteprima di un riquadro non attivo: quella che chiede miniature è dell'attivo
     ThClient& c = TH.c[TC_PREVIEW];
     if (!c.active) return;
     thClientStop(TC_PREVIEW);
@@ -1035,6 +1037,15 @@ static float thFade(const ThumbEntry& t, double now) {
 // Miniatura della voce vi nel riquadro (coordinate della finestra): centrata e appoggiata al fondo.
 // Senza miniatura l'icona grande, centrata; per i tipi che ne avranno una, finché arriva, niente.
 static void drawThumb(int vi, const Box& box, bool hidden, double now, bool preview) {
+    // Un riquadro non attivo (PaneOn): i due client delle miniature (lista e anteprima) servono quello
+    // attivo, e chiederle anche per un altro le farebbe ripartire a ogni frame. Intanto l'icona piccola,
+    // al centro del posto della miniatura (le miniature di tutti i riquadri: prompt 042)
+    if (g_paneOther) {
+        const Entry& e = A.cur->e[A.view[(size_t)vi]];
+        float s = (float)I.size;
+        drawRowIcon(e, box.x + floorf((box.w - s) * 0.5f), box.y + floorf((box.h - s) * 0.5f), now);
+        return;
+    }
     const int ci = preview ? TC_PREVIEW : TC_LIST;
     const ThClient& c = TH.c[ci];
     if (!c.active) return;

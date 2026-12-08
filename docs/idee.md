@@ -269,6 +269,9 @@ Due cartelle una accanto all'altra (o una sotto l'altra), fino a quattro.
   - **Profili con le sole schede:** la disposizione andrebbe rifatta a mano.
   - **Dividere solo con i comandi**, senza trascinare una scheda: Zyruel vuole anche il
     trascinamento.
+  - **Scorciatoie per dividere** (prompt 041, 8/12/2026; scelte Alt+Shift+→ e ↓): Ctrl+\ e
+    Ctrl+Shift+\ (come "Dividi editor" di VS Code, con una mano sola, ma il tasto non dice la
+    direzione); Ctrl+Shift+D e Ctrl+Shift+E (E non ricorda "in basso", e Ctrl+D è accanto).
 
 ### Aprire due file in un programma di confronto (Zyruel, 08/12/2026)
 

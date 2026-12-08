@@ -1961,7 +1961,7 @@ static void pvSelDragStop() {
     if ((PV.selDrag || PV.barDrag >= 0) && GetCapture() == A.hwnd) ReleaseCapture();
     PV.selDrag = false;
     PV.barDrag = -1;
-    KillTimer(A.hwnd, 20);
+    if (!g_paneOther) KillTimer(A.hwnd, 20); // il timer è della finestra: del riquadro attivo (PaneOn)
 }
 // Il testo cambia (un'altra voce, il pannello chiuso): niente selezione
 static void pvSelClear() {
@@ -2079,7 +2079,7 @@ static void pvPump() {
 
 static void previewOnTimer(UINT_PTR id) {
     KillTimer(A.hwnd, id);
-    if (id == 11) pvPump();
+    if (id == 11) { pvPump(); panesOthers(pvPump); } // il timer è della finestra: anche le anteprime dei riquadri non attivi
     A.dirty = true; // 12: è passato LOADING_AFTER, si mostra "caricamento…"
 }
 
@@ -2199,7 +2199,7 @@ static void pvClear() {
     PV.pending = nullptr;
     PV.refreshAgain = false;
     PV.stale = false;
-    KillTimer(A.hwnd, 12);
+    if (!g_paneOther) KillTimer(A.hwnd, 12); // il timer è della finestra: serve all'anteprima del riquadro attivo
     pvSetResult(nullptr);
     pvPaneClear();
     PV.top = PV.topSub = 0;
@@ -2239,7 +2239,7 @@ static void previewSync() {
         }
     }
     // Immagine ridotta per un'altra misura del pannello: la si rifà, a misura finita
-    if (PV.res && PV.res->kind == PV_IMAGE && !PV.stale && A.colDrag < 0 && !A.inSizeMove && PV.gen == PV.res->gen) {
+    if (PV.res && PV.res->kind == PV_IMAGE && !PV.stale && A.colDrag < 0 && A.paneDrag < 0 && !A.inSizeMove && PV.gen == PV.res->gen) {
         int bw, bh, fw, fh;
         pvBox(bw, bh);
         pvFit(PV.res->imgW, PV.res->imgH, bw, bh, fw, fh);
@@ -2773,7 +2773,7 @@ static ListPane* pvPaneAt(int x, int y) {
 }
 // Controllo della vista nella banda dell'anteprima (solo per una cartella)
 static bool pvViewAt(int x, int y) {
-    return PV.viewW > 0 && inPreview(x, y) && y >= G.h - A.statusH && x >= PV.viewX && x < PV.viewX + PV.viewW;
+    return PV.viewW > 0 && inPreview(x, y) && y >= A.prevY + A.prevH - A.statusH && x >= PV.viewX && x < PV.viewX + PV.viewW;
 }
 
 // --- selezione del testo --------------------------------------------------------------------
@@ -2836,7 +2836,8 @@ static int mdBarAt(int x, int y) {
 // Il mouse sopra una tabella che scorre: si vede la sua barra (con la dissolvenza, in drawPreviewBody).
 // Mentre se ne trascina la barra resta quella
 static void previewTableHover(int x, int y) {
-    int h = PV.barDrag >= 0 ? PV.barDrag : mdTableAt(x, y);
+    if (g_paneOther) return; // la rotellina su un riquadro non attivo: niente hover lì (DESIGN §7, "Riquadri")
+    int h =PV.barDrag >= 0 ? PV.barDrag : mdTableAt(x, y);
     if (h != PV.mdHot) { PV.mdHot = h; A.dirty = true; }
 }
 // Rotellina di lato, o Maiusc+rotellina (notches: verso destra), sopra una tabella che scorre: la sposta
@@ -3054,7 +3055,7 @@ static float pvBar(const PvGeom& g, uint32_t icon, const wchar_t* name, bool dat
     if (choose) {
         PV.viewX = right - w;
         PV.viewW = w;
-        ha = A.menu.open && A.menu.kind == MENU_VIEW && A.menu.preview ? 1.0f : hoverAlpha(PV.viewFade, 0);
+        ha = !g_paneOther && A.menu.open && A.menu.kind == MENU_VIEW && A.menu.preview ? 1.0f : hoverAlpha(PV.viewFade, 0);
     }
     return drawBarView(right, g.footY, w, icon, name, ha, data);
 }
@@ -3970,7 +3971,7 @@ static void drawPvDir(const PvGeom& g, double dt, double now) {
             PaneScope ps(&PV.pane);
             A.scrollY = approach(A.scrollY, A.scrollTarget, dt, ui::TAU_SCROLL, 0.5f); // rotellina: come la lista
             clampScroll();
-            drawListItems(dt, now, true, PV.keys);
+            drawListItems(dt, now, true, PV.keys && !g_paneOther); // il cursore solo nel riquadro attivo
         }
         clipEnd();
         PV.paneShown = true;
@@ -4038,7 +4039,7 @@ static void drawPreviewBody(double dt) {
     PvGeom g = pvGeom();
     // Bordo con la lista (C_SEL_EDGE mentre lo si trascina): a sinistra per tutta l'altezza, o sopra.
     // In basso il fondo copre le voci della lista che scorrono oltre la barra di stato
-    uint32_t edge = A.colDrag == EDGE_PREVIEW ? C_SEL_EDGE : C_LINE;
+    uint32_t edge = !g_paneOther && A.colDrag == EDGE_PREVIEW ? C_SEL_EDGE : C_LINE;
     float bx = x;
     if (A.prevBottom) {
         rect(x, A.prevY, A.prevW, A.prevH, C_BG);

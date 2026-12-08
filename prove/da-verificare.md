@@ -9,6 +9,44 @@ tenuto, un'altra app) o `(lavoro)` (una rete o un server veri): `/prove-schermo`
 rileggerla. Le voci vecchie si segnano quando una sessione di prove le incontra. Le idee per dopo sono in `docs/idee.md`, le piccole cose da sistemare in
 `docs/da-sistemare.md`; le versioni vecchie sono in `build\` (`z-f-0.N.exe`).
 
+## Riquadri, fase 3: dividere, disegnare e attivare (z-f-dev, dicembre 2026)
+
+Dal prompt 041 (NOVITA 1.0.0-beta.13, "Riquadri affiancati"). Compilato senza avvisi con MSVC
+l'8/12. Provato da Claude l'8/12 con lo schermo (z-f-dev MSVC, 100%): divisione a destra e in
+basso fino a 4 riquadri, ognuno naviga da solo (doppio clic, barra laterale sul riquadro attivo);
+clic che attiva; F6; Ctrl+W e × sull'ultima scheda chiudono il riquadro e il vicino prende lo
+spazio; bordi verticale e orizzontale trascinati e doppio clic (metà e metà); la finestra si
+trascina dalla fila di schede del riquadro in alto a destra; finestra stretta: avviso "troppo
+stretto" e la finestra non si stringe sotto i minimi; rotellina su un riquadro non attivo; frame
+con 4 riquadri (mediana 0,18 ms, ARCHITETTURA "Riquadri"). Restano:
+
+- [ ] (Zyruel) A 175%: 1, 2 e 3 riquadri, finestra stretta; il bordo di 1 px tra i riquadri si
+  vede abbastanza, e il punto per prenderlo col mouse non è troppo stretto (a 100% sta tra la
+  barra in fondo e la fila di schede sotto, largo pochi pixel).
+- [ ] Shift+F6 torna al riquadro precedente.
+- [ ] Esc durante il trascinamento di un bordo rimette la misura di prima.
+- [ ] "Vai a" (Ctrl+P) con due riquadri: centrato sul riquadro attivo, e la cartella scelta si apre
+  lì; Incolla e Nuova cartella agiscono sul riquadro attivo.
+- [ ] Tasto destro e clic centrale su un riquadro non attivo: lo attivano e fanno il loro solito
+  (menu della voce, scheda nuova).
+- [ ] Anteprima in basso in un riquadro diviso in basso: lista, anteprima e barre dentro il riquadro.
+- [ ] Icone in un riquadro non attivo: l'icona della shell al posto delle miniature, che tornano
+  quando lo si attiva.
+- [ ] Una cartella lenta (`ZF_LETTURA_LENTA=4000`) in un riquadro non attivo: la rotella di
+  caricamento gira e la lista arriva lì, non nel riquadro attivo.
+- [ ] Ingrandire e ripristinare la finestra con 3 riquadri: le proporzioni restano.
+- [ ] Dopo le correzioni del controllo: × sull'unica scheda di un riquadro non attivo lo chiude al
+  primo clic, e un doppio clic rapido sulla × con due schede ne chiude una sola; clic centrale su
+  un altro riquadro durante una rinomina la conferma; Ctrl+W col bordo tra due riquadri ancora
+  premuto non fa crash; Alt+Tab durante il trascinamento di un bordo lo ferma; tasto destro su
+  una voce di un menu che sporge in un altro riquadro; la barra di scorrimento del riquadro di
+  sinistra si prende fino al bordo; la barra laterale non si allarga oltre i minimi dei riquadri;
+  sul bordo della barra laterale all'altezza di un riquadro non attivo c'è ↔; tooltip di ⚙ con il
+  riquadro in alto a sinistra non attivo (provato da Claude l'8/12: c'è e non sparisce muovendo
+  il mouse); F6 col tasto premuto su una voce selezionata: muovendo non si trascina la selezione
+  dell'altro riquadro; un nome non valido in una rinomina e un clic su un altro riquadro: la
+  casella resta aperta in quello attivo, con un avviso solo.
+
 ## Profili con tutte le finestre (z-f-dev, dicembre 2026)
 
 Dal prompt 037 (NOVITA 1.0.0-beta.13). Compilato senza avvisi con MSVC e zig l'8/12. Provato da

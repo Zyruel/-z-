@@ -137,11 +137,11 @@ static void dropTargetAt(int x, int y) {
     auto set = [&](int kind, int index, const std::wstring& path) {
         DD.kind = kind; DD.index = index; DD.path = path; DD.name = tabTitleFor(path);
     };
-    if (y < A.tabH) { // scheda: si rilascia nella sua cartella; fermi un momento, si apre
+    if (y >= A.tabY && y < A.tabY + A.tabH && x >= A.rowX0 && x < A.rowX1) { // scheda: si rilascia nella sua cartella; fermi un momento, si apre
         bool closeHit, plusHit;
         int t = tabHit(x, y, &closeHit, &plusHit);
         if (t >= 0 && !tabPath(t).empty()) set(DT_TAB, t, tabPath(t));
-    } else if (y >= A.pathY && y < A.pathY + A.topH) { // segmento del percorso
+    } else if (onPathBar(x, y)) { // segmento del percorso
         int id = crumbHit(x, y);
         if (id >= 0 && id != CRUMB_ELL && !(id & 1) && !CB.segs[id / 2].path.empty()) set(DT_CRUMB, id, CB.segs[id / 2].path);
     } else if (x < A.sideW && y >= A.sideTop) { // barra laterale
@@ -766,6 +766,14 @@ static bool dragPaneGone() {
     return DD.preview && (!p || !p->cur || !samePath(p->cur->path, DD.pressPath));
 }
 
+// Il riquadro attivo cambia col tasto premuto (F6): la pressione e la voce rimandata erano di
+// un'altra lista
+static void dragDisarm() {
+    if (DD.armed && GetCapture() == A.hwnd) ReleaseCapture();
+    DD.armed = false;
+    DD.deferRow = -1;
+}
+
 // Movimento col tasto premuto: oltre la soglia di Windows parte il trascinamento
 static bool dragCheck(int x, int y, WPARAM wp) {
     if (!DD.armed) return false;
@@ -874,8 +882,8 @@ static void drawDrop() {
         break;
     }
     case DT_TAB: {
-        float tw = tabWidth(), x = A.tabStripX + DD.index * tw, top = px(ui::TAB_TOP);
-        rrect(x + px(ui::GAP_XS), top + px(ui::GAP_XS), tw - 1 - px(ui::GAP_XS) * 2, A.tabH - top - px(ui::GAP_S), r, C_SEL_EDGE, t);
+        float tw = tabWidth(), x = A.tabStripX + DD.index * tw, t0 = px(ui::TAB_TOP), top = A.tabY + t0;
+        rrect(x + px(ui::GAP_XS), top + px(ui::GAP_XS), tw - 1 - px(ui::GAP_XS) * 2, A.tabH - t0 - px(ui::GAP_S), r, C_SEL_EDGE, t);
         break;
     }
     }

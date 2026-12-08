@@ -130,7 +130,7 @@ static void drawCrumbs(float x0, float x1, float y, float h, float textY, double
     CB.y = y; CB.h = h;
     hoverFadeUpdate(CB.fade, CB.hover, dt);
     auto bg = [&](float x, float w, int id) {
-        float a = (id == 2 * CB.menuFor + 1 && A.menu.open && A.menu.kind == MENU_CRUMB) ? 1.0f : hoverAlpha(CB.fade, id);
+        float a = (id == 2 * CB.menuFor + 1 && !g_paneOther && A.menu.open && A.menu.kind == MENU_CRUMB) ? 1.0f : hoverAlpha(CB.fade, id);
         if (a > 0) rrect(x, y, w, h, px(ui::R_S), fadeA(C_HOVER, a));
     };
     float segPad = px(ui::GAP_S + ui::GAP_XS), chevPad = px(ui::GAP_XS);

@@ -22,6 +22,8 @@ bit (provato su Windows 11).
 - **Schede** e **barra laterale** con i preferiti, cartelle e file (si riordinano trascinandoli) e Questo PC, con
   le unità e i percorsi di rete; si connettono e disconnettono unità di rete e si aggiungono
   percorsi di rete.
+- **Riquadri affiancati** (Alt+Shift+→, Alt+Shift+↓): la finestra si divide quante volte serve,
+  ogni riquadro con le sue schede, il suo percorso, la sua lista e la sua anteprima.
 - **Percorso a segmenti** cliccabili, con le sottocartelle in un menu su ogni "›".
 - **"Vai a"** (Ctrl+P): cerca mentre scrivi tra cartelle recenti, preferiti e le loro
   sottocartelle. Dal percorso (clic, Ctrl+L) parte dalla cartella aperta: si scrive il percorso
@@ -131,7 +133,10 @@ Le stesse che elencano le opzioni (Ctrl+,), dove si possono anche cercare.
 | Ctrl+N | Apre una nuova finestra sulla stessa cartella |
 | Ctrl+Shift+P | Apre i profili: finestre, schede e anteprima salvate con un nome |
 | Canc due volte | Elimina il profilo evidenziato nella tendina dei profili (col mouse: due clic sul cestino) |
-| Ctrl+W · clic centrale sulla scheda | Chiude la scheda |
+| Ctrl+W · clic centrale sulla scheda | Chiude la scheda (l'ultima di un riquadro chiude il riquadro) |
+| Alt+Shift+→ · Alt+Shift+↓ | Divide il riquadro a destra · in basso, sulla stessa cartella |
+| F6 · Shift+F6 · clic nel riquadro | Passa al riquadro successivo · precedente |
+| Trascina il bordo tra due riquadri · doppio clic | Cambia le misure dei riquadri · li fa uguali |
 | Ctrl+Tab · Ctrl+Shift+Tab | Passa alla scheda successiva · precedente |
 | Ctrl+1…8 · Ctrl+9 | Passa alla scheda n · all'ultima |
 | Clic centrale · Ctrl+clic su un preferito | Apre in una nuova scheda in background (un preferito-file: la sua cartella, con il file selezionato) |

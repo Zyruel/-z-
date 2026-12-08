@@ -328,7 +328,7 @@ static bool mqCancel() {
 // Contorno 1 px C_SEL_EDGE, fondo C_MARQUEE, angoli squadrati come in Windows; dentro la lista in
 // cui è partito (preview: si sta disegnando l'anteprima)
 static void drawMarquee(bool preview) {
-    if (!MQ.active || MQ.preview != preview) return;
+    if (!MQ.active || MQ.preview != preview || g_paneOther) return; // MQ è della finestra: del riquadro attivo
     float top = A.listTop, bot = A.listTop + A.listH, l0 = A.listX, r0 = itemsRight();
     float ox, oy;
     scrollOffset(ox, oy);
@@ -347,19 +347,20 @@ static void drawMarquee(bool preview) {
 // --- colonne --------------------------------------------------------------------------------
 // Larghezza w (pixel) per la colonna comandata dal bordo b: tra il minimo e lo spazio che lascia
 // al nome il suo minimo (Destinazione anche non più larga di Nome, linkMax). Pannelli: tra il
-// minimo e la frazione massima della finestra; l'anteprima anche entro quello che la lista lascia
-// con le colonne al minimo (in basso: con PREVIEW_LIST_ROWS righe; lì w è l'altezza)
+// minimo e la frazione massima della finestra (l'anteprima: del riquadro); l'anteprima anche entro
+// quello che la lista lascia con le colonne al minimo (in basso: con PREVIEW_LIST_ROWS righe; lì w è
+// l'altezza)
 static void colSetWidth(int b, float w) {
     float mn, mx;
     if (b == EDGE_SIDE) {
         mn = px(ui::SIDE_MIN);
-        mx = floorf(G.w * ui::SIDE_MAX);
+        mx = sideMaxW();
     } else if (edgeVertical(b)) {
         mn = px(ui::PREVIEW_HMIN);
-        mx = std::min(floorf(G.h * ui::PREVIEW_MAX), previewRoomH());
+        mx = std::min(floorf(A.paneH * ui::PREVIEW_MAX), previewRoomH());
     } else if (b == EDGE_PREVIEW) {
         mn = px(ui::PREVIEW_MIN);
-        mx = std::min(floorf(G.w * ui::PREVIEW_MAX), previewRoom());
+        mx = std::min(floorf(A.paneW * ui::PREVIEW_MAX), previewRoom());
     } else {
         mn = px(ui::COL_MIN);
         float others = 0; // le altre colonne mostrate, Destinazione esclusa

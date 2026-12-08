@@ -63,9 +63,11 @@ struct Chrome {
 };
 static thread_local Chrome CH; // della finestra: thread_local diretto, solo inizializzazioni costanti (base.h, ZF_WIN)
 
-// Rettangoli dei pulsanti (coordinate client)
+// Rettangoli dei pulsanti (coordinate client). Quelli della barra del titolo (⚙, profili, – □ ×)
+// sono della finestra: in alto a sinistra e in alto a destra, in qualunque riquadro. Quelli della
+// riga del percorso sono del riquadro di App, ▯ solo in quello in alto a sinistra (DESIGN §10)
 static bool chromeRect(int id, float& x, float& y, float& w, float& h) {
-    float W = (float)G.w;
+    float W = (float)G.w, X1 = A.rowX1;
     switch (id) {
     case CH_OPTIONS: x = 0;                y = 0; w = A.btnW; h = A.tabH; return true;
     case CH_PROFILE: x = A.btnW;           y = 0; w = A.profW; h = A.tabH; return true;
@@ -73,13 +75,14 @@ static bool chromeRect(int id, float& x, float& y, float& w, float& h) {
     case CH_MAX:     x = W - A.capW * 2;   y = 0; w = A.capW; h = A.tabH; return true;
     case CH_CLOSE:   x = W - A.capW;       y = 0; w = A.capW; h = A.tabH; return true;
     case CH_SIDEBAR: case CH_BACK: case CH_FWD: case CH_UP: // a sinistra: ▯ ← → ↑
-        x = px(ui::GAP_S) + (id - CH_SIDEBAR) * A.navW; y = A.pathY + floorf((A.topH - A.rowH) * 0.5f);
+        if (id == CH_SIDEBAR && !A.firstPane) return false;
+        x = A.rowX0 + px(ui::GAP_S) + (id - CH_SIDEBAR - (A.firstPane ? 0 : 1)) * A.navW; y = A.pathY + floorf((A.topH - A.rowH) * 0.5f);
         w = A.navW; h = A.rowH; return true;
     case CH_STAR: case CH_PREVIEW_POS: case CH_PREVIEW: // a destra: ☆ ˅ ◨ (˅ più stretto)
         y = A.pathY + floorf((A.topH - A.rowH) * 0.5f);
         h = A.rowH;
         w = id == CH_PREVIEW_POS ? A.navMenuW : A.navW;
-        x = W - px(ui::GAP_S) - A.navW;
+        x = X1 - px(ui::GAP_S) - A.navW;
         if (id != CH_PREVIEW) x -= A.navMenuW;
         if (id == CH_STAR) x -= A.navW;
         return true;
@@ -165,7 +168,12 @@ static LRESULT chromeNcHitTest(HWND hwnd, WPARAM wp, LPARAM lp) {
     if (id == CH_MAX) return HTMAXBUTTON; // Windows 11: snap layout al passaggio del mouse
     if (id == CH_CLOSE) return HTCLOSE;
     if (id != CH_NONE) return HTCLIENT;
+    // Le file in alto di tutti i riquadri sono la barra del titolo: le schede di quello sotto il punto,
+    // anche non attivo (le guarda nel suo PaneOn); il bordo tra due riquadri si trascina
+    if (paneEdgeAt(pt.x, pt.y) >= 0) return HTCLIENT;
+    int k = paneAt(pt.x, pt.y);
     bool closeHit, plusHit;
+    PaneOn on(k);
     if (tabHit(pt.x, pt.y, &closeHit, &plusHit) >= 0 || plusHit) return HTCLIENT;
     return HTCAPTION; // spazio vuoto: trascina la finestra
 }
@@ -243,10 +251,12 @@ static void drawChromeButton(int id, bool toolbar) {
     float x, y, w, h;
     if (!chromeRect(id, x, y, w, h)) return;
     bool en = chromeEnabled(id);
-    float a = en ? hoverAlpha(CH.fade, id) : 0;
+    // Nella riga del percorso di un riquadro non attivo niente hover né menu: sono del riquadro attivo
+    bool live = !toolbar || !g_paneOther;
+    float a = en && live ? hoverAlpha(CH.fade, id) : 0;
     bool closeBtn = id == CH_CLOSE;
-    if (CH.pressed == id && en) a = 1;
-    if (id == CH_PREVIEW_POS && A.menu.open && A.menu.kind == MENU_PREVIEW_POS) a = 1; // col suo menu aperto, come "›" nel percorso
+    if (CH.pressed == id && en && live) a = 1;
+    if (id == CH_PREVIEW_POS && live && A.menu.open && A.menu.kind == MENU_PREVIEW_POS) a = 1; // col suo menu aperto, come "›" nel percorso
     if (a > 0) {
         bool caption = id == CH_MIN || id == CH_MAX || id == CH_CLOSE; // pulsanti di sistema: squadrati e a filo, come in Windows
         uint32_t hc = closeBtn ? C_CLOSE : (toolbar ? C_HOVER : C_HOVER_STRONG);

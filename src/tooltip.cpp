@@ -599,6 +599,7 @@ static void tipTarget(int x, int y, int& kind, int& index, bool& preview) {
     if (plusHit) { kind = TIP_TABPLUS; return; }
     int chId = chromeHit(x, y);
     if (chId != CH_NONE && chId != CH_MIN && chId != CH_MAX && chId != CH_CLOSE) { kind = TIP_CHROME; index = chId; return; }
+    if (paneOutside(x, y)) return; // un riquadro non attivo: il tooltip è del riquadro attivo (il clic lo rende attivo)
     if (fltFieldAt(x, y)) { kind = TIP_FILTER; return; }
     if (ListPane* p = pvPane(); p && inPreview(x, y)) { // quello dell'anteprima
         PaneScope ps(p);
@@ -613,7 +614,7 @@ static void tipTarget(int x, int y, int& kind, int& index, bool& preview) {
     int si = sideHit(x, y);
     if (si >= 0) { kind = TIP_SIDE; index = si; return; }
     if (si == -2 || si == -3) { kind = TIP_DRIVES; index = si; return; }
-    if (y >= A.pathY && y < A.pathY + A.topH) { kind = TIP_PATH; index = crumbHit(x, y); return; }
+    if (onPathBar(x, y)) { kind = TIP_PATH; index = crumbHit(x, y); return; }
     if (int nd = pvNodeHit(x, y); nd >= 0) { kind = TIP_NODE; index = nd; return; }
     if (ListPane* pp = pvPaneAt(x, y)) { // anteprima di una cartella: le sue voci, come quelle della lista
         PaneScope ps(pp);
@@ -622,7 +623,7 @@ static void tipTarget(int x, int y, int& kind, int& index, bool& preview) {
         return;
     }
     if (x < A.listX || x >= itemsRight()) return;
-    if (y >= A.sideTop && y < A.listTop) {
+    if (y >= A.bodyY && y < A.listTop) {
         if (colBorderAt(x, y) >= 0 || A.colDrag >= 0) return; // sul bordo il clic non ordina: niente "Ordina per…"
         if (int fc = colGlyphAt(x, y); fc >= 0) { kind = TIP_COLFILTER; index = fc; return; }
         kind = TIP_HEADER; index = colAt(x);

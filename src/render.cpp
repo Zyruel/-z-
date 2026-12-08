@@ -284,7 +284,7 @@ static void drawGroupHeads(float s0, float ox, float oy) {
             end = A.cellX + g.at + groupLen(g) - ox - px(ui::GAP_XS) - px(ui::GAP_S); // come il nome in una colonna (listParts)
         }
         if (y + A.rowH <= A.listTop || y >= A.listTop + A.listH) continue;
-        bool hot = i == A.groupHover; // sotto il mouse: nome e freccia più chiari, senza fondo
+        bool hot = !g_paneOther && i == A.groupHover; // sotto il mouse: nome e freccia più chiari, senza fondo
         drawUiIcon(A.iconX + dx, y, iconS, A.rowH, g.closed ? IC_CHEVRON_RIGHT : IC_CHEVRON_DOWN, hot ? C_DIM : C_FAINT);
         std::wstring label = colValueLabel(A.groupCol, g.v), count = L" \x00B7 " + withThousands((uint64_t)g.total);
         float x = drawText(A.nameX + dx, y + textOff, label.c_str(), (int)label.size(), hot ? C_TEXT : C_DIM, end);
@@ -449,7 +449,7 @@ static void drawListItems(double dt, double now, bool preview, bool cursor) {
 
     // Elenco: le colonne tagliate a destra non entrano nell'anteprima, che non ridipinge il suo
     // fondo (a sinistra le copre la barra laterale, disegnata dopo)
-    if (listView() && !preview) rect(itemsR, A.listTop, (float)G.w - itemsR, A.listH, C_BG);
+    if (listView() && !preview) rect(itemsR, A.listTop, A.paneX + A.paneW - itemsR, A.listH, C_BG);
     // Barra di scorrimento: verticale a destra, in Elenco orizzontale in fondo alla lista
     float tStart, tLen;
     if (thumbRect(tStart, tLen)) {
@@ -517,6 +517,153 @@ static void devFrameStats() {
 }
 #endif
 
+// Un riquadro, quello di App (il riquadro attivo, o un altro nel suo PaneOn: panesDraw): lista,
+// intestazione, anteprima, fila di schede, riga del percorso, barre in fondo
+static void paneDraw(double dt, double now) {
+    // Quello che è della finestra (un mouse, un menu, i bordi trascinati, gli avvisi) si vede solo nel
+    // riquadro attivo: negli altri niente hover, menu aperti né cursore (DESIGN §10, "Riquadro attivo")
+    bool act = !g_paneOther;
+    float textOff = floorf((A.rowH - F.lineH) * 0.5f);
+    // --- voci (virtualizzate: solo quelle visibili) ---
+    drawListItems(dt, now, false, act && !previewHasKeys());
+    float LX = A.listX;            // la lista inizia dopo la barra laterale
+    float listRight = A.listR - A.sbW; // a destra della barra di scorrimento può esserci l'anteprima
+    float nameX = A.nameX;
+
+    // --- intestazione colonne (disegnata dopo le righe, le copre) ---
+    float headY = A.bodyY;
+    rect(LX, headY, A.listR - LX, A.headH, C_HEADER);
+    rect(LX, headY + A.headH - 1, A.listR - LX, 1, C_LINE);
+    if (A.zoom != ZOOM_DETAILS) { // solo le etichette per ordinare, a sinistra (le colonne non ci sono)
+        A.sortN = 0;
+        A.sortC[A.sortN++] = COL_NAME;
+        for (int c : kColOrder) if (colSortLabel(c)) A.sortC[A.sortN++] = c;
+        int arrow = colArrow();
+        float x = LX + A.padX, y = headY + textOff, xMax = listRight - A.padX;
+        for (int i = 0; i < A.sortN; i++) {
+            A.sortX[i] = x;
+            int c = A.sortC[i];
+            bool f = A.colFilter.on(c); // filtrata: in C_ACCENT, con l'imbuto dopo il titolo
+            x = drawText(x, y, colTitle(c, c == arrow), f ? C_ACCENT : C_DIM, xMax);
+            if (f && x + px(ui::GAP_XS) + F.lineH <= xMax) {
+                drawUiIcon(x + px(ui::GAP_XS), headY, (float)F.lineH, A.headH - 1, IC_FILTER, C_ACCENT);
+                x += px(ui::GAP_XS) + F.lineH;
+            }
+            x += px(ui::GAP_XL);
+        }
+        A.sortX[A.sortN] = x;
+    } else {
+        int arrow = colArrow();
+        float y = headY + textOff;
+        drawText(nameX, y, colTitle(COL_NAME, arrow == COL_NAME), C_DIM, A.nameEnd);
+        // Accanto al titolo l'imbuto del filtro sotto il mouse (sopra di lui il fondo dei pulsanti, anche
+        // col menu aperto); una colonna filtrata lo ha sempre, e titolo e imbuto in C_ACCENT
+        bool fltMenu = act && A.menu.open && A.menu.kind == MENU_FILTER;
+        if (act) hoverFadeUpdate(A.colFltFade, A.colFltGlyph, dt);
+        for (int c : kColOrder) {
+            if (A.colWd[c] <= 0) continue;
+            std::wstring t = colTitle(c, arrow == c);
+            bool f = A.colFilter.on(c), glyph = act ? colGlyphShown(c) : f;
+            HeadParts h = colHeadParts(c, t, glyph);
+            uint32_t tc = f ? C_ACCENT : C_DIM;
+            if (kCols[c].right) drawTextRight(h.textX, h.textEnd, y, t.c_str(), (int)t.size(), tc);
+            else drawText(h.textX, y, t, tc, h.textEnd);
+            if (!glyph) continue;
+            Box gb = colGlyphBox(c);
+            float ha = fltMenu && A.menu.target == c ? 1.0f : act ? hoverAlpha(A.colFltFade, c) : 0;
+            if (ha > 0) rrect(gb.x, gb.y, gb.w, gb.h, px(ui::R_S), fadeA(C_HOVER, ha));
+            uint32_t gc = f ? C_ACCENT : ha > 0 ? C_TEXT : C_DIM;
+            drawUiIcon(h.glyphX, headY, (float)F.lineH, A.headH - 1, IC_FILTER, gc);
+        }
+        // Bordo tra due colonne: si vede solo sotto il mouse (C_LINE) o mentre lo si trascina (C_SEL_EDGE)
+        int b = !act ? -1 : A.colDrag >= 0 ? A.colDrag : A.colHover;
+        if (b > COL_NAME && b < EDGE_SIDE) rect(colBorderX(b), headY + px(ui::GAP_S), 1, A.headH - 1 - px(ui::GAP_S) * 2,
+                         A.colDrag >= 0 ? C_SEL_EDGE : C_LINE);
+    }
+
+    drawPreview(dt);
+
+    drawTabs(dt); // prima della riga del percorso: la scheda attiva ci sconfina e la riga ne copre il fondo
+
+    // --- riga del percorso: [▯][←][→][↑] percorso a segmenti [☆][˅][◨] (▯ solo in alto a sinistra) ---
+    float rx0 = A.rowX0, rw = A.rowX1 - A.rowX0;
+    rect(rx0, A.pathY, rw, A.topH, C_BAR);
+    rect(rx0, A.pathY + A.topH - 1, rw, 1, C_LINE);
+    {
+        float bx = rx0 + px(ui::GAP_S) + A.navW * (A.firstPane ? 4 : 3) + px(ui::GAP_M); // a sinistra ▯ ← → ↑
+        float bw = A.rowX1 - px(ui::GAP_S) - A.navW * 2 - A.navMenuW - px(ui::GAP_M) - bx; // a destra ☆ ˅ ◨
+        float by = A.pathY + floorf((A.topH - A.rowH) * 0.5f), bh = A.rowH;
+        float ty = by + textOff;
+        drawCrumbs(bx, bx + bw, by, bh, ty, dt);
+        drawChromeToolbar();
+    }
+
+    // --- in basso: barra dei tempi e barra di stato (con il filtro) ---
+    // Barra laterale e anteprima arrivano in fondo alla finestra: queste stanno tra le due, sotto la
+    // lista, perché parlano della lista (filtro, contatori, vista). Con l'anteprima in basso stanno
+    // sopra di lei (footY).
+    float sy0 = A.footY - A.statusH, bx0 = A.listX, bx1 = A.listR;
+    drawBarBand(bx0, bx1, sy0, A.statusH);
+    if (A.timesH > 0) { // tempi misurati, solo con l'opzione (barra_tempi)
+        float ty0 = sy0 - A.timesH;
+        drawBarBand(bx0, bx1, ty0, A.timesH);
+        if (A.cur) {
+            wchar_t t[256];
+            int n = _snwprintf(t, 255,
+                L"lettura %.2f ms · chiavi %.2f · ordinamento %.2f · filtro %.2f · frame %.2f · avvio %.0f ms · F12",
+                A.cur->enumMs, A.cur->keyMs, A.sortMs, A.filterMs, A.frameMs, A.startupMs);
+            decimalComma(t, n);
+            drawText(bx0 + A.padX, ty0 + textOff, t, n, C_DIM, bx1 - A.padX);
+        }
+    }
+    {
+        wchar_t buf[256];
+        float y = sy0 + textOff;
+        float fx = A.fltX;
+        // A destra la vista con lo zoom; prima, dopo una barretta, contatori di cartelle e file (della
+        // vista, quindi rispettano il filtro) e la selezione; dopo il filtro avvisi e
+        // "caricamento…", che si fermano prima della parte destra. Si calcola prima la parte destra:
+        // con la lista stretta il filtro si accorcia per lasciarle posto.
+        float rightX = bx1 - A.padX + px(ui::GAP_S); // il fondo del controllo della vista sporge di GAP_S
+        {
+            // Vista: si clicca (menu delle viste) e ci si gira la rotellina (zoom). Sotto il mouse, e col
+            // suo menu aperto, ha il fondo dei pulsanti della barra del percorso. Largo come nella
+            // banda dell'anteprima (barViewW)
+            float w = barViewW(viewName(A.zoom));
+            A.viewX = rightX - w; A.viewW = w;
+            float ha = 0;
+            if (act) {
+                hoverFadeUpdate(A.viewFade, A.viewHover ? 0 : -1, dt);
+                ha = A.menu.open && A.menu.kind == MENU_VIEW && !A.menu.preview ? 1.0f : hoverAlpha(A.viewFade, 0);
+            }
+            rightX = drawBarView(rightX, sy0, w, viewIcon(A.zoom), viewName(A.zoom), ha, true);
+        }
+        if (A.cur) {
+            int dirs = viewDirs();
+            rightX = drawBarCounts(rightX, sy0, dirs, (int)A.view.size() - dirs, false);
+        }
+        drawBarFilter(rightX, sy0, dt, false);
+        float leftX = fx + A.fltW + px(ui::GAP_L);
+        if (A.cur) {
+            uint64_t bytes = 0;
+            int k = selCount(&bytes);
+            if (k > 1) {
+                wchar_t sz[32];
+                fmtSize(bytes, sz);
+                int n = _snwprintf(buf, 255, L"%s selezionati%s%s   \x00B7   ", withThousands((uint64_t)k).c_str(),
+                                   bytes ? L"  " : L"", bytes ? sz : L"");
+                float sx = std::max(leftX, rightX - textWidth(buf, n));
+                drawText(sx, y, buf, n, C_ACCENT, rightX);
+                rightX = sx;
+            }
+        }
+        float leftMax = rightX - px(ui::GAP_L);
+        // L'avviso è della finestra: si legge nella barra del riquadro attivo, dove si è appena agito
+        if (act && !A.error.empty()) drawText(leftX, y, A.error, A.errorIsInfo ? C_ACCENT : C_ERR, leftMax);
+        else if (A.loading && nowMs() - A.loadStart > ui::LOADING_AFTER) drawText(leftX, y, L"caricamento\x2026", 12, C_DIM, leftMax);
+    }
+}
+
 static void render() {
     if (A.gpuLost) { g_vsyncToken = false; return; } // si disegna di nuovo quando il device nuovo è pronto
     if (g_inPane) { A.dirty = true; return; } // App è l'anteprima (PaneScope): si disegna all'uscita, non con lo stato scambiato
@@ -556,7 +703,6 @@ static void render() {
     hoverFollowList(); // la lista si è spostata sotto il mouse fermo: l'hover la segue
 
     float W = (float)G.w, H = (float)G.h;
-    float textOff = floorf((A.rowH - F.lineH) * 0.5f);
 
     G.ctx->OMSetRenderTargets(1, &G.rtv, nullptr);
     D3D11_VIEWPORT vp = { 0, 0, W, H, 0, 1 };
@@ -584,140 +730,10 @@ static void render() {
     mapVB();
 
     double now = t0;
-    // --- voci (virtualizzate: solo quelle visibili) ---
-    drawListItems(dt, now, false, !previewHasKeys());
-    float LX = A.listX;            // la lista inizia dopo la barra laterale
-    float listRight = A.listR - A.sbW; // a destra della barra di scorrimento può esserci l'anteprima
-    float nameX = A.nameX;
-
-    // --- intestazione colonne (disegnata dopo le righe, le copre) ---
-    float headY = A.sideTop;
-    rect(LX, headY, A.listR - LX, A.headH, C_HEADER);
-    rect(LX, headY + A.headH - 1, A.listR - LX, 1, C_LINE);
-    if (A.zoom != ZOOM_DETAILS) { // solo le etichette per ordinare, a sinistra (le colonne non ci sono)
-        A.sortN = 0;
-        A.sortC[A.sortN++] = COL_NAME;
-        for (int c : kColOrder) if (colSortLabel(c)) A.sortC[A.sortN++] = c;
-        int arrow = colArrow();
-        float x = LX + A.padX, y = headY + textOff, xMax = listRight - A.padX;
-        for (int i = 0; i < A.sortN; i++) {
-            A.sortX[i] = x;
-            int c = A.sortC[i];
-            bool f = A.colFilter.on(c); // filtrata: in C_ACCENT, con l'imbuto dopo il titolo
-            x = drawText(x, y, colTitle(c, c == arrow), f ? C_ACCENT : C_DIM, xMax);
-            if (f && x + px(ui::GAP_XS) + F.lineH <= xMax) {
-                drawUiIcon(x + px(ui::GAP_XS), headY, (float)F.lineH, A.headH - 1, IC_FILTER, C_ACCENT);
-                x += px(ui::GAP_XS) + F.lineH;
-            }
-            x += px(ui::GAP_XL);
-        }
-        A.sortX[A.sortN] = x;
-    } else {
-        int arrow = colArrow();
-        float y = headY + textOff;
-        drawText(nameX, y, colTitle(COL_NAME, arrow == COL_NAME), C_DIM, A.nameEnd);
-        // Accanto al titolo l'imbuto del filtro sotto il mouse (sopra di lui il fondo dei pulsanti, anche
-        // col menu aperto); una colonna filtrata lo ha sempre, e titolo e imbuto in C_ACCENT
-        bool fltMenu = A.menu.open && A.menu.kind == MENU_FILTER;
-        hoverFadeUpdate(A.colFltFade, A.colFltGlyph, dt);
-        for (int c : kColOrder) {
-            if (A.colWd[c] <= 0) continue;
-            std::wstring t = colTitle(c, arrow == c);
-            bool glyph = colGlyphShown(c), f = A.colFilter.on(c);
-            HeadParts h = colHeadParts(c, t, glyph);
-            uint32_t tc = f ? C_ACCENT : C_DIM;
-            if (kCols[c].right) drawTextRight(h.textX, h.textEnd, y, t.c_str(), (int)t.size(), tc);
-            else drawText(h.textX, y, t, tc, h.textEnd);
-            if (!glyph) continue;
-            Box gb = colGlyphBox(c);
-            float ha = fltMenu && A.menu.target == c ? 1.0f : hoverAlpha(A.colFltFade, c);
-            if (ha > 0) rrect(gb.x, gb.y, gb.w, gb.h, px(ui::R_S), fadeA(C_HOVER, ha));
-            uint32_t gc = f ? C_ACCENT : ha > 0 ? C_TEXT : C_DIM;
-            drawUiIcon(h.glyphX, headY, (float)F.lineH, A.headH - 1, IC_FILTER, gc);
-        }
-        // Bordo tra due colonne: si vede solo sotto il mouse (C_LINE) o mentre lo si trascina (C_SEL_EDGE)
-        int b = A.colDrag >= 0 ? A.colDrag : A.colHover;
-        if (b > COL_NAME && b < EDGE_SIDE) rect(colBorderX(b), headY + px(ui::GAP_S), 1, A.headH - 1 - px(ui::GAP_S) * 2,
-                         A.colDrag >= 0 ? C_SEL_EDGE : C_LINE);
-    }
-
-    drawPreview(dt);
+    panesDraw(dt, now); // i riquadri non attivi, poi quello attivo (panes.cpp, paneDraw)
     drawSidebar(dt);
-
-    drawTabs(dt); // prima della riga del percorso: la scheda attiva ci sconfina e la riga ne copre il fondo
-
-    // --- riga del percorso: [▯][←][→][↑] percorso a segmenti [☆][˅][◨] ---
-    rect(0, A.pathY, W, A.topH, C_BAR);
-    rect(0, A.pathY + A.topH - 1, W, 1, C_LINE);
-    {
-        float bx = px(ui::GAP_S) + A.navW * 4 + px(ui::GAP_M); // a sinistra ▯ ← → ↑
-        float bw = W - px(ui::GAP_S) - A.navW * 2 - A.navMenuW - px(ui::GAP_M) - bx; // a destra ☆ ˅ ◨
-        float by = A.pathY + floorf((A.topH - A.rowH) * 0.5f), bh = A.rowH;
-        float ty = by + textOff;
-        drawCrumbs(bx, bx + bw, by, bh, ty, dt);
-        drawChromeToolbar();
-    }
-
-    // --- in basso: barra dei tempi e barra di stato (con il filtro) ---
-    // Barra laterale e anteprima arrivano in fondo alla finestra: queste stanno tra le due, sotto la
-    // lista, perché parlano della lista (filtro, contatori, vista). Con l'anteprima in basso stanno
-    // sopra di lei (footY).
-    float sy0 = A.footY - A.statusH, bx0 = A.sideW, bx1 = A.listR;
-    drawBarBand(bx0, bx1, sy0, A.statusH);
-    if (A.timesH > 0) { // tempi misurati, solo con l'opzione (barra_tempi)
-        float ty0 = sy0 - A.timesH;
-        drawBarBand(bx0, bx1, ty0, A.timesH);
-        if (A.cur) {
-            wchar_t t[256];
-            int n = _snwprintf(t, 255,
-                L"lettura %.2f ms · chiavi %.2f · ordinamento %.2f · filtro %.2f · frame %.2f · avvio %.0f ms · F12",
-                A.cur->enumMs, A.cur->keyMs, A.sortMs, A.filterMs, A.frameMs, A.startupMs);
-            decimalComma(t, n);
-            drawText(bx0 + A.padX, ty0 + textOff, t, n, C_DIM, bx1 - A.padX);
-        }
-    }
-    {
-        wchar_t buf[256];
-        float y = sy0 + textOff;
-        float fx = A.fltX;
-        // A destra la vista con lo zoom; prima, dopo una barretta, contatori di cartelle e file (della
-        // vista, quindi rispettano il filtro) e la selezione; dopo il filtro avvisi e
-        // "caricamento…", che si fermano prima della parte destra. Si calcola prima la parte destra:
-        // con la lista stretta il filtro si accorcia per lasciarle posto.
-        float rightX = bx1 - A.padX + px(ui::GAP_S); // il fondo del controllo della vista sporge di GAP_S
-        {
-            // Vista: si clicca (menu delle viste) e ci si gira la rotellina (zoom). Sotto il mouse, e col
-            // suo menu aperto, ha il fondo dei pulsanti della barra del percorso. Largo come nella
-            // banda dell'anteprima (barViewW)
-            float w = barViewW(viewName(A.zoom));
-            A.viewX = rightX - w; A.viewW = w;
-            hoverFadeUpdate(A.viewFade, A.viewHover ? 0 : -1, dt);
-            float ha = A.menu.open && A.menu.kind == MENU_VIEW && !A.menu.preview ? 1.0f : hoverAlpha(A.viewFade, 0);
-            rightX = drawBarView(rightX, sy0, w, viewIcon(A.zoom), viewName(A.zoom), ha, true);
-        }
-        if (A.cur) {
-            int dirs = viewDirs();
-            rightX = drawBarCounts(rightX, sy0, dirs, (int)A.view.size() - dirs, false);
-        }
-        drawBarFilter(rightX, sy0, dt, false);
-        float leftX = fx + A.fltW + px(ui::GAP_L);
-        if (A.cur) {
-            uint64_t bytes = 0;
-            int k = selCount(&bytes);
-            if (k > 1) {
-                wchar_t sz[32];
-                fmtSize(bytes, sz);
-                int n = _snwprintf(buf, 255, L"%s selezionati%s%s   \x00B7   ", withThousands((uint64_t)k).c_str(),
-                                   bytes ? L"  " : L"", bytes ? sz : L"");
-                float sx = std::max(leftX, rightX - textWidth(buf, n));
-                drawText(sx, y, buf, n, C_ACCENT, rightX);
-                rightX = sx;
-            }
-        }
-        float leftMax = rightX - px(ui::GAP_L);
-        if (!A.error.empty()) drawText(leftX, y, A.error, A.errorIsInfo ? C_ACCENT : C_ERR, leftMax);
-        else if (A.loading && nowMs() - A.loadStart > ui::LOADING_AFTER) drawText(leftX, y, L"caricamento\x2026", 12, C_DIM, leftMax);
-    }
+    panesDrawEdges();
+    drawChromeTitle(dt); // ⚙, profili e pulsanti di sistema: della finestra
 
     // --- pannello statistiche (F12) ---
     A.statsW = 0;
@@ -978,13 +994,15 @@ static void render() {
         // e le prime, le più guardate, non si vedevano. Le righe che non ci stanno in una colonna vanno
         // in colonne affiancate, verso sinistra; se neanche così ci stanno (finestra bassa e stretta)
         // si perdono le ultime, mai le prime. Con l'anteprima in basso scende fino alle barre
-        // dell'anteprima (pvGeom): sopra quelle della lista, con la lista bassa, restano poche righe
+        // dell'anteprima (pvGeom): sopra quelle della lista, con la lista bassa, restano poche righe.
+        // Con più riquadri sta in quello attivo
+        float R = A.paneX + A.paneW; // nel riquadro attivo, fino al suo bordo destro (con uno solo, la finestra)
         float lh = (float)F.lineH + px(ui::GAP_S), colGap = px(ui::GAP_XL);
-        float pw = std::min(px(ui::STATS_W), W - 2 * A.padX - A.sbW); // anche nella finestra più stretta
+        float pw = std::min(px(ui::STATS_W), R - 2 * A.padX - A.sbW); // anche nella finestra più stretta
         float barsTop = A.prevBottom && A.prevW > 0 ? A.prevY + A.prevH - A.statusH : A.footY - A.footH;
-        float top = A.sideTop + px(ui::GAP_M), bottom = barsTop - px(ui::GAP_M);
+        float top = A.bodyY + px(ui::GAP_M), bottom = barsTop - px(ui::GAP_M);
         int fit = std::max(1, (int)((bottom - top - px(ui::GAP_XL) - lh) / lh)); // righe per colonna ("F12 chiude" a parte)
-        int maxCols = std::max(1, (int)((W - 2 * A.padX - A.sbW + colGap) / (pw + colGap)));
+        int maxCols = std::max(1, (int)((R - 2 * A.padX - A.sbW + colGap) / (pw + colGap)));
         constexpr int kMaxCols = 8; // le righe sono al più 128: 8 colonne bastano fino a 16 righe per colonna
         int colLim = std::min(maxCols, kMaxCols);
         int cols = std::min(colLim, (nr + fit - 1) / fit);
@@ -1002,7 +1020,7 @@ static void render() {
         float ph = colRows * lh + px(ui::GAP_XL) + lh, pwAll = cols * pw + (cols - 1) * colGap;
         PanelEnter e = panelEnter(A.statsOpenedAt, ui::DUR_MENU);
         float k = e.k;
-        float sx = W - pwAll - A.padX - A.sbW, sy = barsTop - ph - px(ui::GAP_M) - e.dy; // sopra le barre in fondo
+        float sx = R - pwAll - A.padX - A.sbW, sy = barsTop - ph - px(ui::GAP_M) - e.dy; // sopra le barre in fondo
         drawPanel(sx, sy, pwAll, ph, px(ui::R_M), k);
         A.statsX = sx; A.statsY = sy; A.statsW = pwAll; A.statsH = ph; // per statsAt: a ciò che copre non arriva niente
         for (int c = 0; c < cols; c++) {

@@ -514,16 +514,36 @@ static void flushQuads(bool remap = true) {
 }
 
 // Ritaglio: quello che si disegna fino a clipEnd resta dentro il rettangolo. Due draw call in più
-// (quello che c'era prima, poi il ritagliato): si usa solo dove le voci sconfinerebbero
+// (quello che c'era prima, poi il ritagliato): si usa solo dove le voci sconfinerebbero.
+// Con più riquadri ognuno si disegna dentro il suo (clipOuterBegin, panes.cpp): un ritaglio dentro
+// di lui (le voci dell'anteprima) resta anche dentro il riquadro, e alla fine si torna a quello
+static thread_local D3D11_RECT t_clipOuter;   // della finestra: thread_local diretto (base.h, ZF_WIN)
+static thread_local bool t_clipOuterOn = false;
 static void clipBegin(float x0, float y0, float x1, float y1) {
     flushQuads();
     D3D11_RECT r = { (LONG)x0, (LONG)y0, (LONG)x1, (LONG)y1 };
+    if (t_clipOuterOn) {
+        r.left = std::max(r.left, t_clipOuter.left);
+        r.top = std::max(r.top, t_clipOuter.top);
+        r.right = std::max(r.left, std::min(r.right, t_clipOuter.right));
+        r.bottom = std::max(r.top, std::min(r.bottom, t_clipOuter.bottom));
+    }
     G.ctx->RSSetScissorRects(1, &r);
     G.ctx->RSSetState(G.d->rsClip);
 }
 static void clipEnd() {
     flushQuads();
+    if (t_clipOuterOn) { G.ctx->RSSetScissorRects(1, &t_clipOuter); return; }
     G.ctx->RSSetState(G.d->rs);
+}
+static void clipOuterBegin(float x0, float y0, float x1, float y1) {
+    clipBegin(x0, y0, x1, y1);
+    t_clipOuter = { (LONG)x0, (LONG)y0, (LONG)x1, (LONG)y1 };
+    t_clipOuterOn = true;
+}
+static void clipOuterEnd() {
+    t_clipOuterOn = false;
+    clipEnd();
 }
 
 static inline void quad(float x0, float y0, float x1, float y1, float u0, float v0, float u1, float v1, uint32_t c) {

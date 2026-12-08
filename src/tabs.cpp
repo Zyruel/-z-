@@ -164,7 +164,8 @@ static void tabHoverAtCursor() {
 
 static void tabClose(int i) {
     if (i < 0 || i >= (int)A.tabs.size()) return;
-    if (A.tabs.size() == 1) { PostMessageW(A.hwnd, WM_CLOSE, 0, 0); return; }
+    // L'ultima scheda chiude il riquadro (panes.cpp); quella dell'ultimo riquadro, la finestra
+    if (A.tabs.size() == 1) { if (!paneCloseLast()) PostMessageW(A.hwnd, WM_CLOSE, 0, 0); return; }
     if (A.tabHoldW <= 0 && titleMouseOver()) { // la prossima × resta sotto il mouse (titleHoldCheck)
         A.tabHoldW = tabWidth();
         A.profHoldW = A.profNameW;
@@ -185,15 +186,22 @@ static void tabClose(int i) {
 // Ogni pressione sulla barra delle schede (sinistra o centrale, anche doppia), prima di tutto il
 // resto: anche quella che chiude solo un menu o "Vai a" fa parte di una serie rapida (tabClickClose)
 static void tabBarPress(int y) {
-    if (y < 0 || y >= A.tabH) { A.tabClickAt = -1e18; return; } // un clic altrove interrompe la serie
+    if (y < A.tabY || y >= A.tabY + A.tabH) { A.tabClickAt = -1e18; return; } // un clic altrove interrompe la serie
     A.tabClickPrev = A.tabClickAt;
     A.tabClickAt = nowMs();
 }
 
-// Una scheda chiusa da un clic (× o clic centrale). L'ultima chiude la finestra solo con un clic non
-// in fretta: con clic rapidi Windows manda DOWN, DBLCLK, DOWN…, e il terzo arriverebbe come clic
-// singolo sull'ultima scheda (scelta di Zyruel dell'1/12/2026). Conta il clic prima sulla barra,
-// qualunque cosa abbia fatto, così una serie rapida non chiude mai la finestra
+// Il clic ha appena reso attivo un altro riquadro: tabBarPress guardava la fila di quello di prima,
+// la serie comincia ora nella fila del nuovo
+static void tabBarRestart(int y) {
+    A.tabClickAt = -1e18;
+    tabBarPress(y);
+}
+
+// Una scheda chiusa da un clic (× o clic centrale). L'ultima chiude il riquadro (l'ultimo: la
+// finestra) solo con un clic non in fretta: con clic rapidi Windows manda DOWN, DBLCLK, DOWN…, e il
+// terzo arriverebbe come clic singolo sull'ultima scheda (scelta di Zyruel dell'1/12/2026). Conta il
+// clic prima sulla barra, qualunque cosa abbia fatto, così una serie rapida non chiude mai l'ultima
 static void tabClickClose(int i) {
     if (A.tabs.size() == 1 && A.tabClickAt - A.tabClickPrev < GetDoubleClickTime()) return;
     tabClose(i);
@@ -625,14 +633,16 @@ static void onStartTabs(StartTabs* s) {
 
 static float tabWidth() {
     float n = (float)A.tabs.size();
-    if (A.tabHoldW > 0 && A.tabHoldW * n <= A.tabStripW) return A.tabHoldW; // chiusura col mouse qui: ferma
+    // Chiusura col mouse qui: ferma. La tenuta è della fila del riquadro attivo
+    if (!g_paneOther && A.tabHoldW > 0 && A.tabHoldW * n <= A.tabStripW) return A.tabHoldW;
     return floorf(std::max(px(ui::TAB_MIN), std::min(px(ui::TAB_MAX), A.tabStripW / n)));
 }
 
-// Indice della scheda sotto il punto, -1 se nessuna. closeHit: sopra la ×. plusHit: sopra il +.
+// Indice della scheda sotto il punto, nella fila del riquadro di App; -1 se nessuna. closeHit: sopra
+// la ×. plusHit: sopra il +.
 static int tabHit(int x, int y, bool* closeHit, bool* plusHit) {
     *closeHit = *plusHit = false;
-    if (A.tabH <= 0 || y < 0 || y >= A.tabH) return -1; // y < 0: il mouse sopra la finestra
+    if (A.tabH <= 0 || y < A.tabY || y >= A.tabY + A.tabH || x >= A.rowX1) return -1; // y < 0: il mouse sopra la finestra
     float tw = tabWidth(), x0 = A.tabStripX;
     int n = (int)A.tabs.size();
     if (x >= x0 + n * tw && x < x0 + n * tw + A.rowH * ui::TAB_PLUS_W) { *plusHit = true; return -1; }
@@ -643,49 +653,55 @@ static int tabHit(int x, int y, bool* closeHit, bool* plusHit) {
     return i;
 }
 
+// La fila di schede del riquadro di App, da rowX0 a rowX1 in tabY. Hover, + e × sotto il mouse e la
+// barra C_ACCENT della scheda attiva solo nel riquadro attivo: negli altri la scheda attiva resta C_BAR
+// senza barra (DESIGN §10, "Riquadro attivo"). ⚙, profili e pulsanti di sistema li disegna render
+// (drawChromeTitle), della finestra
 static void drawTabs(double dt) {
     if (A.tabH <= 0) return;
-    float W = (float)G.w;
-    float tw = tabWidth(), x0 = A.tabStripX, top = px(ui::TAB_TOP);
-    float textY = top + floorf((A.tabH - top - F.lineH) * 0.5f);
-    rect(0, 0, W, A.tabH, C_TABBAR);
-    hoverFadeUpdate(A.tabFade, A.tabHover, dt);
-    // + e × in dissolvenza come ogni hover: 0 è il +, i + 1 la × della scheda i
-    hoverFadeUpdate(A.tabBtnFade, A.tabPlusHover ? 0 : A.tabCloseHover && A.tabHover >= 0 ? A.tabHover + 1 : -1, dt);
+    bool pact = !g_paneOther;
+    float x1 = A.rowX1, tw = tabWidth(), x0 = A.tabStripX, t0 = px(ui::TAB_TOP), top = A.tabY + t0, th = A.tabH - t0;
+    float textY = top + floorf((th - F.lineH) * 0.5f);
+    rect(A.rowX0, A.tabY, x1 - A.rowX0, A.tabH, C_TABBAR);
+    int hover = pact ? A.tabHover : -1;
+    if (pact) {
+        hoverFadeUpdate(A.tabFade, A.tabHover, dt);
+        // + e × in dissolvenza come ogni hover: 0 è il +, i + 1 la × della scheda i
+        hoverFadeUpdate(A.tabBtnFade, A.tabPlusHover ? 0 : A.tabCloseHover && A.tabHover >= 0 ? A.tabHover + 1 : -1, dt);
+    }
     // Indicatore della scheda attiva: scorre fino alla nuova posizione
     float lx = x0 + A.tab * tw;
     if (A.tabLineX < 0 || fabsf(A.tabLineW - (tw - 1)) > 0.5f) { A.tabLineX = lx; A.tabLineW = tw - 1; }
     else A.tabLineX = approach(A.tabLineX, lx, dt, ui::TAU_TAB_LINE, 0.5f);
     for (int i = 0; i < (int)A.tabs.size(); i++) {
         float x = x0 + i * tw;
-        bool act = i == A.tab, hov = i == A.tabHover;
+        bool act = i == A.tab, hov = i == hover;
         // Scheda attiva: angoli superiori da 8 px, si fonde con la riga del percorso (che la copre sotto)
-        if (act) rrect(x, top, tw - 1, A.tabH - top + px(ui::R_M), px(ui::R_M), C_BAR);
-        float ha = act ? 0 : hoverAlpha(A.tabFade, i);
-        if (ha > 0) rrect(x + px(ui::GAP_XS), top + px(ui::GAP_XS), tw - 1 - px(ui::GAP_XS) * 2, A.tabH - top - px(ui::GAP_S), px(ui::R_S), fadeA(C_HOVER, ha));
-        if (!act && i + 1 != A.tab) rect(x + tw - 1, top + px(ui::TAB_SEP_INSET), 1, A.tabH - top - px(ui::TAB_SEP_INSET) * 2, C_LINE);
+        if (act) rrect(x, top, tw - 1, th + px(ui::R_M), px(ui::R_M), C_BAR);
+        float ha = act || !pact ? 0 : hoverAlpha(A.tabFade, i);
+        if (ha > 0) rrect(x + px(ui::GAP_XS), top + px(ui::GAP_XS), tw - 1 - px(ui::GAP_XS) * 2, th - px(ui::GAP_S), px(ui::R_S), fadeA(C_HOVER, ha));
+        if (!act && i + 1 != A.tab) rect(x + tw - 1, top + px(ui::TAB_SEP_INSET), 1, th - px(ui::TAB_SEP_INSET) * 2, C_LINE);
         std::wstring t = tabTitle(i);
         float closeW = A.rowH * ui::TAB_CLOSE_W;
         drawText(x + px(ui::TAB_TEXT_X), textY, t, act ? C_TEXT : C_DIM, x + tw - closeW);
         if (act || hov) { // × per chiudere
             float cx = x + tw - closeW;
-            float ca = hoverAlpha(A.tabBtnFade, i + 1);
+            float ca = pact ? hoverAlpha(A.tabBtnFade, i + 1) : 0;
             if (ca > 0) rrect(cx + px(ui::GAP_XS), top + px(ui::TAB_CLOSE_INSET_Y), closeW - px(ui::GAP_XS) - px(ui::GAP_S),
-                              A.tabH - top - px(ui::TAB_CLOSE_INSET_Y) * 2, px(ui::R_S), fadeA(C_HOVER_STRONG, ca));
-            drawUiIcon(cx, top, closeW, A.tabH - top, IC_CLOSE, C_DIM);
+                              th - px(ui::TAB_CLOSE_INSET_Y) * 2, px(ui::R_S), fadeA(C_HOVER_STRONG, ca));
+            drawUiIcon(cx, top, closeW, th, IC_CLOSE, C_DIM);
         }
     }
-    { // indicatore della scheda attiva: pillola in alto, lontana dagli angoli arrotondati
+    if (pact) { // indicatore della scheda attiva: pillola in alto, lontana dagli angoli arrotondati
         float in = px(ui::R_M), eh = std::max(1.0f, px(ui::EDGE));
         rrect(floorf(A.tabLineX) + in, top, A.tabLineW - in * 2, eh, eh * 0.5f, C_ACCENT);
     }
     float plusX = x0 + A.tabs.size() * tw;
-    float pa = hoverAlpha(A.tabBtnFade, 0);
-    if (pa > 0) drawChromeBg(plusX, top, A.rowH * ui::TAB_PLUS_W, A.tabH - top, C_HOVER, pa);
-    drawUiIcon(plusX, top, A.rowH * ui::TAB_PLUS_W, A.tabH - top, IC_ADD, C_DIM);
-    // linea sotto la barra del titolo, interrotta sotto la scheda attiva
-    float ax = x0 + A.tab * tw;
-    rect(0, A.tabH - 1, ax, 1, C_LINE);
-    rect(ax + tw - 1, A.tabH - 1, W - (ax + tw - 1), 1, C_LINE);
-    drawChromeTitle(dt);
+    float pa = pact ? hoverAlpha(A.tabBtnFade, 0) : 0;
+    if (pa > 0) drawChromeBg(plusX, top, A.rowH * ui::TAB_PLUS_W, th, C_HOVER, pa);
+    drawUiIcon(plusX, top, A.rowH * ui::TAB_PLUS_W, th, IC_ADD, C_DIM);
+    // linea sotto la fila, interrotta sotto la scheda attiva
+    float ax = x0 + A.tab * tw, ly = A.tabY + A.tabH - 1;
+    rect(A.rowX0, ly, ax - A.rowX0, 1, C_LINE);
+    rect(ax + tw - 1, ly, x1 - (ax + tw - 1), 1, C_LINE);
 }

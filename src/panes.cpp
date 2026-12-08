@@ -89,3 +89,410 @@ static void panesDeviceChanged() {
         previewUpload();
     }
 }
+
+// f in ogni riquadro non attivo, reso attivo per un momento: i timer della finestra che servono a
+// tutti (11, l'anteprima che aspetta un thread libero)
+static void panesOthers(void (*f)()) {
+    if (g_inPane || g_paneOther) return;
+    int act = A.pane;
+    for (int k = 0; k < (int)A.panes.size(); k++) {
+        if (k == act) continue;
+        PaneOn on(k);
+        f();
+    }
+}
+
+// Lo stato del riquadro k: quello attivo è nei campi di App
+static PaneState& paneSt(int k) { return k == A.pane ? static_cast<PaneState&>(A) : A.panes[(size_t)k].st; }
+
+// --- l'albero delle divisioni --------------------------------------------------------------------
+// Ogni riquadro si divide a destra o in basso (DESIGN §10, "Quanti e come"): una foglia diventa una
+// divisione con due figli, il riquadro di prima e il nuovo. Con un riquadro solo l'albero è vuoto.
+
+static int paneNodeOf(uint32_t id) {
+    for (int n = 0; n < (int)A.paneTree.size(); n++)
+        if (A.paneTree[(size_t)n].a < 0 && A.paneTree[(size_t)n].pane == id) return n;
+    return -1;
+}
+static int paneParent(int n) {
+    for (int p = 0; p < (int)A.paneTree.size(); p++)
+        if (A.paneTree[(size_t)p].a == n || A.paneTree[(size_t)p].b == n) return p;
+    return -1;
+}
+// I riquadri del sottoalbero n nell'ordine in cui si leggono: da sinistra a destra, dall'alto in basso
+static void paneLeaves(int n, std::vector<uint32_t>& out) {
+    const PaneNode& d = A.paneTree[(size_t)n];
+    if (d.a < 0) { out.push_back(d.pane); return; }
+    paneLeaves(d.a, out);
+    paneLeaves(d.b, out);
+}
+// Il sottoalbero n copiato in t, compatto (i nodi tolti chiudendo un riquadro restano fuori)
+static int paneTreeCopy(int n, std::vector<PaneNode>& t) {
+    PaneNode d = A.paneTree[(size_t)n];
+    int at = (int)t.size();
+    t.push_back(d);
+    if (d.a >= 0) {
+        int a = paneTreeCopy(d.a, t), b = paneTreeCopy(d.b, t);
+        t[(size_t)at].a = a;
+        t[(size_t)at].b = b;
+    }
+    return at;
+}
+
+// Larghezza e altezza minime del sottoalbero n: affiancati si sommano (più il bordo), uno sopra
+// l'altro vale il più grande
+static float paneMinW(int n) {
+    const PaneNode& d = A.paneTree[(size_t)n];
+    if (d.a < 0) return px(ui::PANE_MIN_W);
+    float a = paneMinW(d.a), b = paneMinW(d.b);
+    return d.down ? std::max(a, b) : a + b + 1;
+}
+static float paneMinH(int n) {
+    const PaneNode& d = A.paneTree[(size_t)n];
+    if (d.a < 0) return px(ui::PANE_MIN_H);
+    float a = paneMinH(d.a), b = paneMinH(d.b);
+    return d.down ? a + b + 1 : std::max(a, b);
+}
+
+// La parte del primo figlio del nodo n lungo la sua direzione (len senza il bordo di 1 px): la
+// frazione scelta, ma ognuno almeno al suo minimo; con meno spazio dei due minimi, in proporzione
+static float paneSplitLen(int n, float len, float frac) {
+    const PaneNode& d = A.paneTree[(size_t)n];
+    float ma = d.down ? paneMinH(d.a) : paneMinW(d.a), mb = d.down ? paneMinH(d.b) : paneMinW(d.b);
+    if (ma + mb > len) return floorf(len * ma / (ma + mb));
+    return std::min(std::max(floorf(len * frac), ma), len - mb);
+}
+
+// Il nodo n occupa x, y, w, h: ai riquadri delle foglie il loro rettangolo
+static void paneTreePlace(int n, float x, float y, float w, float h) {
+    PaneNode& d = A.paneTree[(size_t)n];
+    d.x = x; d.y = y; d.w = w; d.h = h;
+    if (d.a < 0) {
+        int k = paneIndex(d.pane);
+        if (k < 0) return;
+        PaneState& s = paneSt(k);
+        s.paneX = x; s.paneY = y; s.paneW = w; s.paneH = h;
+        return;
+    }
+    float len = (d.down ? h : w) - 1, la = paneSplitLen(n, len, d.frac), lb = len - la;
+    if (d.down) { paneTreePlace(d.a, x, y, w, la); paneTreePlace(d.b, x, y + la + 1, w, lb); }
+    else { paneTreePlace(d.a, x, y, la, h); paneTreePlace(d.b, x + la + 1, y, lb, h); }
+}
+
+// Da layout: il rettangolo di ogni riquadro (a destra della barra laterale), le sue righe in alto, poi
+// il suo layout. Quelle del riquadro in alto a sinistra cominciano al bordo della finestra, sopra la
+// barra laterale; ⚙ e profili stanno lì, – □ × in quello in alto a destra (DESIGN §10)
+static void panesLayout() {
+    float x0 = A.sideW, W = (float)G.w, H = (float)G.h;
+    if (A.paneTree.empty()) { A.paneX = x0; A.paneY = 0; A.paneW = W - x0; A.paneH = H; }
+    else paneTreePlace(0, x0, 0, W - x0, H);
+    for (int k = 0; k < (int)A.panes.size(); k++) {
+        PaneState& s = paneSt(k);
+        s.topRow = s.paneY <= 0;
+        s.firstPane = s.topRow && s.paneX <= x0;
+        s.lastPane = s.topRow && s.paneX + s.paneW >= W;
+        s.rowX0 = s.firstPane ? 0 : s.paneX;
+        s.rowX1 = s.paneX + s.paneW;
+    }
+    int act = A.pane;
+    for (int k = 0; k < (int)A.panes.size(); k++) {
+        if (k == act) { paneLayout(); continue; }
+        PaneOn on(k);
+        paneLayout();
+    }
+}
+
+// La misura minima dell'area interna con questi riquadri (WM_GETMINMAXINFO): stringendo la
+// finestra nessun riquadro scende sotto PANE_MIN_W × PANE_MIN_H; 0 con un riquadro solo
+static void panesMinSize(float* w, float* h) {
+    *w = *h = 0;
+    if (A.paneTree.empty()) return;
+    *w = A.sideW + paneMinW(0); *h = paneMinH(0);
+}
+
+// Il riquadro di App dentro il suo rettangolo (il ritaglio: le voci che scorrono non sconfinano nei
+// vicini), con la texture della sua anteprima nello slot 2 (render la lega a inizio frame per il
+// riquadro attivo; quella di un altro, scambiata dal PaneOn, va legata di nuovo, dopo aver mandato
+// i quadrati che usano la precedente, come le miniature con i loro atlanti)
+static void paneDrawClipped(double dt, double now) {
+    flushQuads();
+    G.ctx->PSSetShaderResources(2, 1, &G.prevSrv);
+    clipOuterBegin(A.rowX0, A.paneY, A.paneX + A.paneW, A.paneY + A.paneH);
+    paneDraw(dt, now);
+    clipOuterEnd();
+}
+
+// Da render: prima i riquadri non attivi, ognuno nel suo PaneOn (lo scorrimento con la rotellina
+// avanza anche lì), poi quello attivo. Con un riquadro solo, com'era prima dei riquadri: niente
+// ritaglio né draw call in più
+static void panesDraw(double dt, double now) {
+    if (A.panes.size() < 2) { paneDraw(dt, now); return; }
+    int act = A.pane;
+    for (int k = 0; k < (int)A.panes.size(); k++) {
+        if (k == act) continue;
+        PaneOn on(k);
+        A.scrollY = approach(A.scrollY, A.scrollTarget, dt, ui::TAU_SCROLL, 0.5f);
+        clampScroll();
+        previewSync(); // la sua lista può essere arrivata da poco (onListing nel suo PaneOn)
+        paneDrawClipped(dt, now);
+    }
+    paneDrawClipped(dt, now);
+}
+
+// La riga di 1 px tra i due figli del nodo n
+static void paneEdgeLine(int n, float& x, float& y, float& w, float& h) {
+    const PaneNode& d = A.paneTree[(size_t)n];
+    const PaneNode& a = A.paneTree[(size_t)d.a];
+    if (d.down) { x = d.x; y = a.y + a.h; w = d.w; h = 1; }
+    else { x = a.x + a.w; y = d.y; w = 1; h = d.h; }
+}
+
+// I bordi tra i riquadri, sopra tutto quello che contengono: C_LINE, C_SEL_EDGE mentre si trascina
+// (come i bordi dei pannelli)
+static void panesDrawEdges() {
+    for (int n = 0; n < (int)A.paneTree.size(); n++) {
+        if (A.paneTree[(size_t)n].a < 0) continue;
+        float x, y, w, h;
+        paneEdgeLine(n, x, y, w, h);
+        rect(x, y, w, h, n == A.paneDrag ? C_SEL_EDGE : C_LINE);
+    }
+}
+
+// --- il mouse e i riquadri ------------------------------------------------------------------------
+
+static int paneAt(int x, int y) {
+    for (int k = 0; k < (int)A.panes.size(); k++) {
+        const PaneState& s = paneSt(k);
+        if (y < s.paneY || y >= s.paneY + s.paneH || x >= s.paneX + s.paneW) continue;
+        if (x >= s.paneX || (x >= s.rowX0 && y < s.bodyY)) return k;
+    }
+    return -1;
+}
+
+// Il punto è in un riquadro non attivo: hover, tooltip e manina sono solo del riquadro attivo (il
+// clic lo rende attivo, paneClickActivate)
+static bool paneOutside(int x, int y) {
+    if (A.panes.size() < 2) return false;
+    int k = paneAt(x, y);
+    return k >= 0 && k != A.pane;
+}
+
+// Riquadro attivo: riceve tastiera, comandi, barra laterale e "Vai a" (DESIGN §10). Come una scheda
+// che torna attiva: l'osservatore passa a lui e la sua cartella si rilegge (mentre non era attivo può
+// essere cambiata); così anche la cartella mostrata dalla sua anteprima. Quello che lascia continua
+// a caricare: la lettura torna a lui con la sua generazione
+static void paneActivate(int i) {
+    if (g_inPane) { g_paneAfter.push_back([i] { paneActivate(i); }); return; } // App è l'anteprima (PaneScope): all'uscita
+    if (g_paneOther || i < 0 || i >= (int)A.panes.size() || i == A.pane) return;
+    hoverClear(); // l'hover del riquadro che si lascia non resta acceso
+    titleHoldRelease(); // la tenuta delle schede chiuse col mouse è della sua fila
+    if (A.menu.open) menuClose();
+    renameCommitAll(); // come un clic altrove: la rinomina si conferma, non si perde
+    // I gesti in corso (F6 col tasto premuto) finiscono dove sono: col mouse catturato andrebbero
+    // avanti nel riquadro nuovo, o in quello lasciato al suo ritorno. Rilasciare il mouse ferma il
+    // resto (WM_CAPTURECHANGED: rettangolo, selezione del testo, casella)
+    colDragEnd(true);
+    paneDragEnd(true);
+    dragDisarm();
+    A.draggingThumb = PV.pane.draggingThumb = false;
+    if (GetCapture() == A.hwnd) ReleaseCapture();
+    stopWatch();
+    previewWatch(nullptr);
+    paneEnter(i);
+    A.rowFade = HoverFade();
+    if (A.cur && !A.loading) {
+        startWatch(A.cur->path);
+        A.changeAt = nowMs();
+        watchTimerStop();
+        requestRefresh();
+        dirSizeQueueCurrent();
+        linksQueueCurrent();
+    }
+    previewRefresh();
+    layout();
+    clampScroll();
+    updateTitle();
+    A.dirty = true;
+}
+
+static bool paneClickActivate(int x, int y) {
+    if (A.panes.size() < 2) return false;
+    int k = paneAt(x, y);
+    if (k < 0 || k == A.pane) return false;
+    paneActivate(k);
+    return k == A.pane;
+}
+
+// F6, Maiusc+F6: il riquadro dopo (o prima) nell'ordine in cui si leggono, in giro
+static void paneNext(int dir) {
+    if (A.paneTree.empty()) { // un tasto senza effetto lo dice (DESIGN §7, "Avvisi")
+        notice(L"Un riquadro solo: Alt+Shift+→ o Alt+Shift+↓ lo dividono", true);
+        return;
+    }
+    std::vector<uint32_t> ids;
+    paneLeaves(0, ids);
+    int n = (int)ids.size(), at = 0;
+    for (int j = 0; j < n; j++) if (ids[(size_t)j] == A.panes[(size_t)A.pane].id) at = j;
+    paneActivate(paneIndex(ids[(size_t)((at + dir + n) % n)]));
+}
+
+// Dividi a destra, Dividi in basso (DESIGN §10): il riquadro attivo lascia metà del suo spazio a uno
+// nuovo, che apre la stessa cartella con la stessa voce, eredita le scelte dell'anteprima e diventa
+// attivo. Se una delle due metà scenderebbe sotto la misura minima non si divide, e lo si dice
+static void paneSplit(bool down) {
+    if (g_inPane) { g_paneAfter.push_back([down] { paneSplit(down); }); return; }
+    if (g_paneOther) return;
+    float half = floorf(((down ? A.paneH : A.paneW) - 1) * 0.5f);
+    if (half < px(down ? ui::PANE_MIN_H : ui::PANE_MIN_W)) {
+        notice(down ? L"Il riquadro è troppo basso per dividerlo in basso" : L"Il riquadro è troppo stretto per dividerlo a destra", true);
+        return;
+    }
+    std::wstring path = A.loading ? A.loadPath : A.cur ? A.cur->path : std::wstring(), sel;
+    if (A.loading) sel = A.pendingSelect;
+    else if (A.cur && A.sel >= 0 && A.sel < (int)A.view.size()) {
+        const Entry& e = A.cur->e[A.view[(size_t)A.sel]];
+        sel.assign(A.cur->name(e), e.nameLen);
+    }
+    if (A.paneTree.empty()) {
+        PaneNode root;
+        root.pane = A.panes[(size_t)A.pane].id;
+        A.paneTree.push_back(root);
+    }
+    int leaf = paneNodeOf(A.panes[(size_t)A.pane].id);
+    if (leaf < 0) return;
+    Pane np;
+    np.st.prevOpen = A.prevOpen;
+    np.st.prevBottom = A.prevBottom;
+    np.st.prevWidth = A.prevWidth;
+    np.st.prevHeight = A.prevHeight;
+    np.cb = new CrumbBar();
+    np.pv = new Preview();
+    PaneNode a, b;
+    a.pane = A.panes[(size_t)A.pane].id;
+    b.pane = np.id;
+    A.panes.push_back(std::move(np));
+    int ia = (int)A.paneTree.size();
+    A.paneTree.push_back(a);
+    A.paneTree.push_back(b);
+    PaneNode& s = A.paneTree[(size_t)leaf];
+    s.a = ia;
+    s.b = ia + 1;
+    s.pane = 0;
+    s.down = down;
+    s.frac = 0.5f;
+    paneActivate((int)A.panes.size() - 1);
+    navigate(path, 0, sel);
+    sessionTouch();
+}
+
+// L'ultima scheda del riquadro attivo si chiude (tabClose): con un altro riquadro chiude questo, lo
+// spazio va al riquadro accanto nell'albero e il primo di lì diventa attivo (DESIGN §10,
+// "Richiudere"). false: è l'ultimo riquadro, si chiude la finestra
+static bool paneCloseLast() {
+    if (A.panes.size() < 2 || g_inPane || g_paneOther) return false;
+    paneDragEnd(false); // il bordo trascinato può essere un nodo che sparisce
+    uint32_t id = A.panes[(size_t)A.pane].id;
+    int leaf = paneNodeOf(id), parent = leaf < 0 ? -1 : paneParent(leaf);
+    if (parent < 0) return false;
+    int sib = A.paneTree[(size_t)parent].a == leaf ? A.paneTree[(size_t)parent].b : A.paneTree[(size_t)parent].a;
+    std::vector<uint32_t> ids;
+    paneLeaves(sib, ids);
+    paneActivate(paneIndex(ids[0]));
+    // Il padre prende il posto del fratello (la frazione e i figli sono i suoi); poi l'albero compatto
+    A.paneTree[(size_t)parent] = A.paneTree[(size_t)sib];
+    std::vector<PaneNode> t;
+    paneTreeCopy(0, t);
+    if (t.size() == 1) t.clear(); // un riquadro solo: com'era prima di dividere
+    A.paneTree.swap(t);
+    int k = paneIndex(id);
+    if (k >= 0) {
+        { PaneOn on(k); pvClear(); } // immagine, richiesta in corso e cartella dell'anteprima: le sue
+        Pane& p = A.panes[(size_t)k];
+        delete p.st.cur;
+        for (TabState& ts : p.st.tabs) delete ts.cur;
+        safeRelease(p.prevSrv);
+        safeRelease(p.prevTex);
+        delete p.cb;
+        delete p.pv;
+        A.panes.erase(A.panes.begin() + k);
+        if (A.pane > k) A.pane--;
+    }
+    layout();
+    sessionTouch();
+    A.dirty = true;
+    return true;
+}
+
+// "caricamento…" di un riquadro che carica (timer 2): il timer è uno per la finestra, e l'ultimo
+// riquadro che naviga lo sposta in avanti; quando scatta, lo si arma di nuovo per quelli che non
+// sono ancora a LOADING_AFTER
+static void panesLoadingTimer() {
+    double now = nowMs(), wait = -1;
+    for (int k = 0; k < (int)A.panes.size(); k++) {
+        const PaneState& s = paneSt(k);
+        double left = ui::LOADING_AFTER - (now - s.loadStart);
+        if (s.loading && left > 0 && (wait < 0 || left < wait)) wait = left;
+    }
+    if (wait >= 0) SetTimer(A.hwnd, 2, (UINT)wait + 1, nullptr);
+}
+
+// --- i bordi tra i riquadri -----------------------------------------------------------------------
+// Si trascinano come quelli dei pannelli (DESIGN §10, "Bordi tra riquadri"): fino alla misura minima
+// dei due lati; Esc torna a prima; doppio clic: i due lati uguali
+
+static bool paneEdgeVertical(int n) { return n >= 0 && n < (int)A.paneTree.size() && A.paneTree[(size_t)n].down; }
+
+// La presa: GAP_XS verso il riquadro prima (a sinistra la sua barra di scorrimento, sopra la sua
+// barra in fondo), COL_GRIP verso quello dopo, che lì comincia con la lista o la fila di schede;
+// come i bordi dei pannelli (panelEdgeAt)
+static int paneEdgeAt(int x, int y) {
+    float g = px(ui::COL_GRIP), gb = px(ui::GAP_XS);
+    for (int n = 0; n < (int)A.paneTree.size(); n++) {
+        if (A.paneTree[(size_t)n].a < 0) continue;
+        float lx, ly, lw, lh;
+        paneEdgeLine(n, lx, ly, lw, lh);
+        if (A.paneTree[(size_t)n].down ? (x >= lx && x < lx + lw && y >= ly - gb && y <= ly + g)
+                                       : (y >= ly && y < ly + lh && x >= lx - gb && x <= lx + g)) return n;
+    }
+    return -1;
+}
+
+static bool paneEdgeDown(int x, int y, bool dbl) {
+    int n = paneEdgeAt(x, y);
+    if (n < 0) return false;
+    tipHide();
+    if (dbl) {
+        A.paneTree[(size_t)n].frac = 0.5f;
+    } else {
+        A.paneDrag = n;
+        A.paneDragAt0 = A.paneTree[(size_t)n].down ? y : x;
+        A.paneDragFrac0 = A.paneTree[(size_t)n].frac;
+        SetCapture(A.hwnd);
+        SetCursor(LoadCursorW(nullptr, A.paneTree[(size_t)n].down ? IDC_SIZENS : IDC_SIZEWE)); // col mouse catturato WM_SETCURSOR non arriva
+    }
+    layout();
+    A.dirty = true;
+    return true;
+}
+
+static bool paneDragMove(int x, int y) {
+    if (A.paneDrag < 0) return false;
+    PaneNode& d = A.paneTree[(size_t)A.paneDrag];
+    float len = (d.down ? d.h : d.w) - 1;
+    if (len <= 0) return true;
+    float from = floorf(len * A.paneDragFrac0), at = (float)((d.down ? y : x) - A.paneDragAt0);
+    d.frac = paneSplitLen(A.paneDrag, len, (from + at) / len) / len; // la parte che si vede, non oltre i minimi
+    layout();
+    A.dirty = true;
+    return true;
+}
+
+static bool paneDragEnd(bool keep) {
+    if (A.paneDrag < 0) return false;
+    if (!keep) A.paneTree[(size_t)A.paneDrag].frac = A.paneDragFrac0;
+    A.paneDrag = -1;
+    if (GetCapture() == A.hwnd) ReleaseCapture(); // da WM_CAPTURECHANGED l'ha già presa un altro
+    layout();
+    A.dirty = true;
+    return true;
+}

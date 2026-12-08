@@ -185,6 +185,9 @@ static void menuOpenTab(float cx, float cy, int i) {
     menuAdd(L"Nuova scheda", M_TAB_NEW);
     menuAdd(L"Nuova finestra", M_NEW_WINDOW);
     menuSep();
+    menuAdd(L"Dividi a destra", M_SPLIT_RIGHT); // il riquadro attivo, sulla stessa cartella (DESIGN §10)
+    menuAdd(L"Dividi in basso", M_SPLIT_DOWN);
+    menuSep();
     menuAdd(L"Chiudi scheda", M_TAB_CLOSE);
     menuAdd(L"Chiudi le altre schede", M_TAB_OTHERS, A.tabs.size() > 1);
     menuPlace(cx, cy, false, t0);
@@ -685,6 +688,10 @@ static void menuRun(int id, const CmdCtx& c) {
     case M_GOTO:        gotoOpen(); break;
     case M_PROFILE_MENU: profMenuOpen(true); break; // da tastiera: la prima voce già attiva
     case M_PREVIEW:     previewToggle(); break;
+    case M_SPLIT_RIGHT: paneSplit(false); break; // riquadri (panes.cpp)
+    case M_SPLIT_DOWN:  paneSplit(true); break;
+    case M_PANE_NEXT:   paneNext(1); break;
+    case M_PANE_PREV:   paneNext(-1); break;
     case M_PREVIEW_RIGHT:  previewPlace(false); break;
     case M_PREVIEW_BOTTOM: previewPlace(true); break;
     case M_PREVIEW_SWAP: // dal tasto: ad anteprima chiusa non si vedrebbe niente, quindi lo si dice
@@ -823,12 +830,12 @@ static void onContextMenu(POINT pt) {
         bool closeHit, plusHit;
         int t = tabHit(c.x, c.y, &closeHit, &plusHit);
         if (t >= 0) { menuOpenTab((float)c.x, (float)c.y, t); return; }
-        if (c.y < A.pathY) return; // ⚙, profili e "+": niente menu (lo spazio vuoto ha quello di sistema)
+        if (c.y >= A.tabY && c.y < A.pathY && c.x >= A.rowX0 && c.x < A.rowX1) return; // ⚙, profili e "+": niente menu (lo spazio vuoto ha quello di sistema)
         if (pvTextAt(c.x, c.y)) { menuOpenText((float)c.x, (float)c.y, false); return; } // anche con Shift: la shell qui non ha niente
         int si = sideHit(c.x, c.y);
         if (si == -2) si = (int)A.favs.size(); // la freccia è sulla riga di Questo PC: il suo menu
         if (si >= 0) { menuOpenSide((float)c.x, (float)c.y, si); return; }
-        if (c.y >= A.sideTop && c.y < A.listTop && c.x >= A.listX && c.x < A.listR) { // intestazione della lista
+        if (c.y >= A.bodyY && c.y < A.listTop && c.x >= A.listX && c.x < A.listR) { // intestazione della lista
             if (A.colDrag < 0) menuOpenHeader((float)c.x, (float)c.y);
             return;
         }

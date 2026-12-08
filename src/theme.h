@@ -110,6 +110,10 @@ constexpr float PAD_X = 12;        // margine orizzontale dei contenuti
 constexpr float SCROLL_W = 10, THUMB_MIN = 24;
 // Barra laterale: larghezza predefinita e minima (impostazioni.txt la cambia), massima in frazione della finestra
 constexpr float SIDE_W = 210, SIDE_MIN = 150, SIDE_MAX = 0.35f;
+// Riquadri affiancati (DESIGN §10): la misura sotto cui un riquadro non scende, larghezza e altezza.
+// Ci stanno una scheda col suo +, ← → ↑ con qualche segmento del percorso e ☆ ˅ ◨, l'intestazione,
+// qualche riga e la barra in fondo; sotto, "Dividi" non divide e un avviso lo dice
+constexpr float PANE_MIN_W = 340, PANE_MIN_H = 240;
 constexpr float SIDE_PAD = 10;     // barra laterale: margine orizzontale delle voci
 constexpr float SIDE_SECTION_H = 1.25f; // barra laterale: titolo di sezione ("Preferiti"), in righe
 constexpr float SIDE_INDENT = 16;  // barra laterale: rientro dei preferiti sotto il titolo e delle unità sotto "Questo PC" (un livello dell'albero)

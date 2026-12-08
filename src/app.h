@@ -23,11 +23,13 @@ enum MenuId { M_OPEN = 1, M_OPENWITH, M_CUT, M_COPY, M_PASTE, M_COPYPATH, M_RENA
               M_LINK_OPEN,   // collegamento: cartella della destinazione, con la destinazione selezionata (links.cpp)
               M_TEXT_COPY, M_TEXT_ALL, // testo dell'anteprima: copia la selezione, seleziona tutto (preview.cpp)
               M_PROFILE, M_PROFILE_NEW, // tendina dei profili: un profilo (la voce i è PF.v[i]), "Crea profilo…" (profiles.cpp)
+              M_SPLIT_RIGHT, M_SPLIT_DOWN, // menu delle schede: divide il riquadro attivo a destra, in basso (panes.cpp)
               // Comandi senza voce di menu: legano i loro tasti in kShortcuts ai tooltip
               M_BACK, M_FWD, M_UP, M_EDIT_PATH, M_SIDEBAR, M_FILTER_CLEAR, M_GOTO_NEWTAB, M_GOTO_ENTER,
               M_PANE_KEYS,   // Tab: la tastiera tra la lista e l'anteprima di una cartella (preview.cpp)
               M_PROFILE_MENU, // Ctrl+Shift+P: la tendina dei profili (profiles.cpp)
               M_PREVIEW_SWAP, // Alt+Shift+P: l'anteprima da destra in basso e viceversa
+              M_PANE_NEXT, M_PANE_PREV, // F6, Maiusc+F6: il riquadro successivo, il precedente (panes.cpp)
               M_FONT_STEP, M_FONT_RESET, // Ctrl+/−, Ctrl+0: dimensione del testo (scritti in onKey; l'id serve ai tooltip)
               M_COLUMN,      // menu delle colonne: M_COLUMN + COL_* mostra o nasconde quella colonna (columns.cpp)
               M_COLUMN_END = M_COLUMN + COL_COUNT,
@@ -273,9 +275,22 @@ struct PaneState : ListPane, ListNav {
     bool prevBottom = false;          // posizione scelta: sotto la lista invece che a destra (anteprima_posizione)
     float prevWidth = ui::PREVIEW_W;  // larghezza scelta a destra (px a scala 100%, in impostazioni.txt)
     float prevHeight = ui::PREVIEW_H; // altezza scelta in basso (px a scala 100%, anteprima_altezza)
-    // Rettangolo mostrato, dall'intestazione al fondo della finestra (layout). prevW è 0 se il
+    // Rettangolo mostrato, dall'intestazione al fondo del riquadro (layout). prevW è 0 se il
     // pannello è chiuso o non c'è spazio, in tutte e due le posizioni
     float prevX = 0, prevY = 0, prevW = 0, prevH = 0;
+    // Geometria del riquadro (layout, panes.cpp). Il rettangolo dall'albero delle divisioni, a destra
+    // della barra laterale; le sue due righe in alto (schede, percorso) da rowX0 a rowX1: quella del
+    // riquadro in alto a sinistra comincia al bordo della finestra, sopra la barra laterale. Sotto le
+    // righe, da bodyY, intestazione, lista e anteprima
+    float paneX = 0, paneY = 0, paneW = 0, paneH = 0, rowX0 = 0, rowX1 = 0;
+    float tabY = 0, pathY = 0, bodyY = 0;
+    // In alto (la sua fila di schede è barra del titolo: si trascina la finestra), in alto a sinistra
+    // (⚙, profili, ▯), in alto a destra (– □ ×)
+    bool topRow = true, firstPane = true, lastPane = true;
+    float tabStripX = 0, tabStripW = 0;    // schede del riquadro (titleLayout)
+    float tabLineX = -1, tabLineW = 0;     // indicatore della scheda attiva che scorre
+    float footY = 0;                       // fondo della barra di stato: il riquadro, o l'anteprima in basso
+    float viewX = 0, viewW = 0;            // controllo della vista nella barra di stato (render lo misura)
 };
 
 // Un riquadro della finestra (panes.cpp). Quello attivo vive nei campi di App (la base PaneState),
@@ -293,6 +308,16 @@ struct Pane {
     Preview* pv = nullptr;
     ID3D11Texture2D* prevTex = nullptr;
     ID3D11ShaderResourceView* prevSrv = nullptr;
+};
+// Un nodo dell'albero delle divisioni (panes.cpp). Una foglia (a < 0) è il riquadro con quell'id; una
+// divisione ha due figli, a sinistra e a destra (down: sopra e sotto), e la frazione dello spazio che
+// va al primo. x, y, w, h: il suo rettangolo all'ultimo layout (per i bordi da trascinare)
+struct PaneNode {
+    int a = -1, b = -1;
+    uint32_t pane = 0;
+    bool down = false;
+    float frac = 0.5f;
+    float x = 0, y = 0, w = 0, h = 0;
 };
 
 // Lo stato di una finestra. Il riquadro attivo (lista principale, navigazione, schede, anteprima)
@@ -379,7 +404,6 @@ struct App : PaneState {
     bool prevAnimating = false;
     HoverFade sideFade, tabFade;
     HoverFade tabBtnFade;             // + e × delle schede (0 = +, i + 1 = × della scheda i)
-    float tabLineX = -1, tabLineW = 0;// indicatore della scheda attiva che scorre
     int wheelAcc = 0;                 // Ctrl+rotellina: rotelline ad alta risoluzione
 
     // Schede (le schede stesse sono del riquadro, in PaneState): quella sotto il mouse e i suoi pulsanti
@@ -392,6 +416,12 @@ struct App : PaneState {
     std::vector<Pane> panes = std::vector<Pane>(1);
     int pane = 0;
     uint64_t genLast = 0;
+    // L'albero delle divisioni (panes.cpp): vuoto con un riquadro solo; la radice è il nodo 0
+    std::vector<PaneNode> paneTree;
+    // Bordo tra due riquadri trascinato (il nodo della divisione, -1 nessuno): punto
+    // di partenza e frazione di prima (Esc ci torna)
+    int paneDrag = -1, paneDragAt0 = 0;
+    float paneDragFrac0 = 0;
 
     // Barra laterale
     bool sideVisible = true;
@@ -474,7 +504,6 @@ struct App : PaneState {
     // Righe "griglia" di viste.txt (prima della 1.0.0-beta.6): lo zoom che valgono, dalla vecchia
     // griglia_dimensione di impostazioni.txt (letta prima di viste.txt); senza, Icone medie
     int gridLegacyZoom = ZOOM_MEDIUM;
-    float viewX = 0, viewW = 0;       // controllo della vista nella barra di stato (render lo misura)
     bool viewHover = false;
     HoverFade viewFade;
     // F12: per fonte (0 cache di Windows, 1 WIC, 2 shell, 3 icone) tempo totale e numero sul thread;
@@ -500,13 +529,13 @@ struct App : PaneState {
     double zipMs = 0;                 // F12: ultima estrazione da uno zip (thread, zipout.cpp)
     uint64_t zipBytes = 0;
 
-    // Layout (pixel, aggiornato a ogni frame; quello della lista è in ListPane)
+    // Layout (pixel, aggiornato a ogni frame; quello di ogni riquadro è in PaneState, quello della
+    // lista in ListPane)
     float topH, headH, rowH, statusH, sbW, padX;
     float timesH = 0;                 // barra dei tempi (0 se spenta)
     float footH = 0;                  // sotto la lista: barra dei tempi più barra di stato
-    float footY = 0;                  // fondo della barra di stato: la finestra, o l'anteprima in basso
-    float tabH, tabY, pathY, sideW, sideTop, sideItemH;
-    float btnW, capW, navW, tabStripX, tabStripW; // barra del titolo e riga del percorso
+    float tabH, sideW, sideTop, sideItemH;
+    float btnW, capW, navW;                       // barra del titolo e riga del percorso
     float navMenuW = 0;                           // ˅ della posizione dell'anteprima, accanto a ◨
     float profW = 0, profNameW = 0;               // pulsante dei profili, dopo ⚙, e il nome che mostra (0: niente nome)
     // Schede chiuse col mouse sulla barra del titolo: larghezza delle schede e del nome del profilo
@@ -598,6 +627,31 @@ static int paneOfListGen(uint64_t gen);   // panes.cpp: il riquadro non attivo c
 static int paneOfPreview(uint32_t owner); // panes.cpp: il riquadro della cui anteprima è owner (-1 nessuno; A.pane l'attivo)
 static void panesFree();                  // panes.cpp: alla chiusura, i riquadri non attivi
 static void panesDeviceChanged();         // panes.cpp: le texture delle anteprime dei riquadri non attivi, sul device nuovo
+static void panesLayout();                // panes.cpp: rettangoli dei riquadri e il layout di ognuno (da layout)
+static void paneLayout();                 // app.cpp: il layout del riquadro di App, nel suo rettangolo
+static void panesDraw(double dt, double now); // panes.cpp: i riquadri non attivi, poi quello attivo (render)
+static void paneDraw(double dt, double now);  // render.cpp: il riquadro di App
+static void panesDrawEdges();             // panes.cpp: i bordi tra i riquadri
+static int paneAt(int x, int y);          // panes.cpp: il riquadro sotto il punto (-1 nessuno: barra laterale, bordi)
+static bool paneOutside(int x, int y);    // panes.cpp: il punto è in un riquadro non attivo
+static bool paneClickActivate(int x, int y); // panes.cpp: un clic in un riquadro non attivo lo rende attivo (true)
+static float paneMinW(int n);             // panes.cpp: la larghezza minima del nodo n dell'albero
+static void hoverClear();                 // input.cpp: niente più sotto il mouse
+static void renameCommitAll();            // input.cpp: le rinomine aperte si confermano
+static void menuClose();                  // menu.cpp
+static bool colDragEnd(bool keep);        // listmouse.cpp: fine del trascinamento di un bordo (keep: la misura resta)
+static void dragDisarm();                 // drag.cpp: una pressione che poteva diventare trascinamento non vale più
+static void paneActivate(int i);          // panes.cpp
+static void paneSplit(bool down);         // panes.cpp: Dividi a destra, in basso
+static bool paneCloseLast();              // panes.cpp: l'ultima scheda del riquadro attivo si chiude: true se chiude il riquadro
+static void paneNext(int dir);            // panes.cpp: F6, Maiusc+F6
+static void panesOthers(void (*f)());     // panes.cpp: f in ogni riquadro non attivo (PaneOn)
+static void panesLoadingTimer();          // panes.cpp: "caricamento…" di un riquadro che carica ancora (timer 2)
+static int paneEdgeAt(int x, int y);      // panes.cpp: il bordo tra due riquadri sotto il punto (nodo, -1 nessuno)
+static bool paneEdgeDown(int x, int y, bool dbl); // panes.cpp: pressione su un bordo tra riquadri
+static bool paneDragMove(int x, int y);   // panes.cpp
+static bool paneDragEnd(bool keep);       // panes.cpp: rilascio (keep) o Esc
+static bool paneEdgeVertical(int n);      // panes.cpp: il bordo del nodo n si trascina in verticale
 
 // Misura del tema (px a scala 100%) → pixel interi alla scala DPI corrente
 static inline float px(float v) { return floorf(v * A.scale); }

@@ -100,7 +100,10 @@ con grep prima di segnalare.
   (`echo "refs/heads/dev $(git rev-parse HEAD) refs/heads/dev 0000000000000000000000000000000000000000" | sh .githooks/pre-push nessun-remoto`),
   con `cambiati` sui commit che `origin/dev` non ha (lo sha di `origin/dev` al posto degli zeri e
   `origin` come remoto). Per i file non ancora committati, le parole di
-  `.git/info/parole-private.txt` cercate con `git grep -i -F -f` (senza le righe `#` e vuote).
+  `.git/info/parole-private.txt` cercate con `git grep -i -w -F -f` (senza le righe `#` e vuote).
+  Con `-w`, parole intere, come il pre-push: senza, una parola privata contenuta in una parola
+  comune dà falsi allarmi (prompt 041: tre righe di DESIGN e `da-verificare.md` segnalate per
+  niente).
   Le parole private non si scrivono mai in un file del repository, nemmeno nel resoconto in
   `build\`: si dice "parola privata" con `file:riga`.
 

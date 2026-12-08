@@ -13,6 +13,36 @@ la voce passa in "Da correggere" con "deciso da Zyruel il …, motivo: …". Il 
 
 ## Da decidere
 
+- [ ] **Riquadro stretto in Dettagli: il nome sparisce** (visto da Claude l'8/12 nelle prove del
+  prompt 041, z-f-dev a 100%, due riquadri affiancati con la finestra alla misura minima, ognuno
+  largo circa 340 px, tutte le colonne visibili). Le voci mostrano l'icona e "…" al posto del
+  nome, e nell'intestazione "Nome" non si vede: le altre colonne, ognuna al minimo `COL_MIN`, non
+  lasciano a Nome i suoi `COL_NAME_MIN` (DESIGN §7, "Lista"). Con i riquadri una lista stretta
+  diventa normale. Strade: nascondere da sole le colonne che non ci stanno, partendo da
+  Destinazione e Attributi; oppure alzare `PANE_MIN_W` (oggi 340, proposta di Claude) a quanto
+  serve con tutte le colonne (circa 450). Da capire se con un riquadro solo, alla finestra minima,
+  succede lo stesso (Deduzione: sì, la lista è larga circa 210 px).
+- [ ] **Riquadri: clic che oggi attivano il riquadro, o no** (dal controllo del prompt 041, 8/12;
+  casi dubbi, da chiarire se sono voluti). DESIGN §7 dice "si attiva con un clic in qualunque
+  punto", ma:
+  - un clic su ⚙ o sul pulsante dei profili, che sono della finestra, attiva anche il riquadro in
+    alto a sinistra e ne rilegge la cartella;
+  - lo spazio vuoto della fila di schede in alto di un riquadro non attivo trascina la finestra
+    (`HTCAPTION`) senza attivarlo;
+  - i tasti laterali del mouse sopra la barra del titolo arrivano come `WM_APPCOMMAND` e navigano il
+    riquadro attivo, non quello sotto il mouse (sulla lista, `WM_XBUTTONDOWN`, quello sotto);
+  - tasto destro e clic centrale sulla presa del bordo tra due riquadri (cursore ↔) attivano il
+    riquadro da quel lato e aprono il menu della lista o una scheda nuova.
+- [ ] **Riquadri: piccoli costi e attese da valutare** (dal ricontrollo del prompt 041, 8/12; casi
+  dubbi, effetto piccolo):
+  - i timer 11 e 12 dell'anteprima sono uno per la finestra: la richiesta di un riquadro non
+    attivo rimanda il "caricamento…" di quello attivo, e viceversa;
+  - i caratteri del Markdown sono della finestra (`styleReset` in `pvSetResult`): un riquadro non
+    attivo che mostra un file non Markdown fa rifare l'impaginazione a quello attivo;
+  - `panesMinSize` usa la barra laterale com'è: stringendo la finestra si ferma prima che la barra
+    ceda fino a `SIDE_MIN`;
+  - l'avviso di F6 con un riquadro solo scrive i tasti a mano invece di prenderli da `kShortcuts`.
+
 - [ ] **Rettangolo e Ctrl+rotellina: la lista e l'anteprima di una cartella fanno diverso** (visto da
   Claude il 3/12 nelle prove della 1.0.0-beta.12, da chiarire se è voluto; `listmouse.cpp`, il
   rettangolo durante lo zoom). Nella lista (2/12) un rettangolo partito dallo spazio vuoto si chiude
@@ -28,6 +58,10 @@ la voce passa in "Da correggere" con "deciso da Zyruel il …, motivo: …". Il 
   continuare, la voce si toglie.
 
 ## Da correggere
+
+- [ ] **`prove/cartella.sh --apri` con la misura della finestra** (prompt 041): nelle prove dei
+  riquadri la finestra di prova si è aperta 6 volte e ogni volta si è dovuto chiamare anche
+  `sposta.ps1` col PID per portarla a 2300 × 1250. Proposta: un'opzione `--misura L A` che lo fa.
 
 - [ ] **`prove/avvio-confronto.sh` senza l'attesa del PC fermo** (prompt 040): quando Zyruel dice
   che lascia il PC fermo, lo script aspetta lo stesso 2 minuti di inattività. Nel 040 si è usata
