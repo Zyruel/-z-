@@ -29,7 +29,7 @@ struct SideLoad {
     std::vector<std::wstring> views;    // righe di viste.txt (solo lettura veloce)
     bool startTabs = false;             // lettura veloce: cercare le schede da riaprire (WM_APP_START)
     DWORD restartPid = 0;               // …in riavvio-<pid>.txt (riavvio dopo un aggiornamento)
-    std::vector<std::wstring> startLines; // …o già lette dalla prima finestra del riavvio
+    std::vector<std::wstring> startLines; // …o già lette (A.startLines: riavvio, crash, profilo)
     std::wstring profile;               // …o nel profilo di --profilo=<nome>, in profili.txt
     std::vector<std::wstring> profiles; // righe di profili.txt (solo lettura veloce)
     bool profilesRead = false, profilesOk = false; // letto, e letto davvero (profilesReadFile)
@@ -169,7 +169,9 @@ static DWORD WINAPI sideFastThread(void* p) {
                 s->missingUnread = !L->profilesOk;
             }
         } else if (!L->startLines.empty()) {
+            // Una finestra di un profilo porta anche la sua anteprima: dopo impostazioni.txt, valgono loro
             s->lines = std::move(L->startLines);
+            profSplitPrev(s->lines, L->settings);
         } else if (L->restartPid) {
             std::wstring name = L"riavvio-" + std::to_wstring(L->restartPid) + L".txt";
             readDataLines(name.c_str(), s->lines);
@@ -223,7 +225,7 @@ static void sideStartFast() {
         settingsText(&A.setShared);
         recentLoaded({});
         viewsLoaded({}); // profili.txt no: non letto, lo rilegge la tendina (profilesRefresh)
-        if (A.startDeferred) { A.startDeferred = false; navigate(A.startDefault, 0, L""); }
+        if (A.startDeferred) { A.startDeferred = false; InterlockedExchange(&WIN_LIVE->starting, 0); navigate(A.startDefault, 0, L""); }
     }
 }
 

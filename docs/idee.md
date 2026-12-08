@@ -347,6 +347,12 @@ tenere tutte le finestre.
   - **Un modo per aprire una finestra in un processo a parte** (Ctrl+Shift+N o un'opzione):
     isolerebbe una finestra dai crash delle altre, ma sono due strade da mantenere.
   - **Profili che restano le schede di una finestra:** Zyruel vuole la configurazione completa.
+- **Profili con tutte le finestre (8/12/2026, prompt 037):** fatto (DESIGN §7, "Profili"). Strade
+  non prese, scelte di Zyruel l'8/12: profili senza posto e misure delle finestre (si
+  aprirebbero dove le mette Windows: più adatti a monitor diversi, ma la disposizione si perde);
+  il posto per tutte tranne la finestra da cui si apre il profilo (meno salti, ma la disposizione
+  non è quella salvata); aprendo "al posto delle schede", lasciare com'erano le finestre in più
+  (niente si perde, ma sullo schermo non c'è più il profilo).
 - **Code delle miniature con più finestre (4/12/2026, da da-sistemare):** riprendersi le richieste
   con le code miste (`thQueuesTakeBack`) ora compatta sul posto, ma con code lunghe costa ancora
   centinaia di µs sotto `THS.lock` (mediana 360–381 µs con 6000 richieste per finestra,
@@ -367,7 +373,7 @@ del titolo dopo ⚙, con i profili, i glifi salva ed elimina al passaggio e "Cre
 fondo. Motivo (Zyruel): più lavori, si passa dall'uno all'altro con un clic. Non scelti:
 - **Le schede di tutte le finestre:** ogni finestra è un processo, servirebbe chiederle a ognuna
   con un messaggio e ricreare più finestre all'apertura. Con un processo solo (sezione sopra)
-  tornerebbe semplice.
+  tornerebbe semplice. *Fatto* con il processo unico (prompt 037, 8/12/2026).
 - **Aggiungere le schede del profilo a quelle aperte:** niente si perde, ma le schede si
   accumulano.
 - **Salvare e scegliere dal menu delle schede, o da "Vai a", o da un gruppo della barra

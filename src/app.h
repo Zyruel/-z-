@@ -510,8 +510,8 @@ struct App {
     bool startDeferred = false; // avvio senza cartella: la prima aspetta di sapere se ci sono schede da riaprire
     std::wstring startDefault; // …e se non ce ne sono si va qui (la cartella utente)
     DWORD restartPid = 0;      // avviata da un aggiornamento: le schede sono in riavvio-<pid>.txt
-    std::vector<std::wstring> startLines; // …o già lette dalla prima finestra (le altre, restartOpenRest)
-    std::vector<RestartRest> restartRest; // la prima dopo un aggiornamento: le altre finestre, da aprire dopo il suo primo frame
+    std::vector<std::wstring> startLines; // …o già lette (le altre finestre di un riavvio o di un crash, restartOpenRest; un profilo, winOpenPlaced)
+    std::vector<RestartRest> restartRest; // le altre finestre (aggiornamento, crash, profilo), da aprire dopo il primo frame (restartOpenRest)
     // Profili (profiles.cpp)
     std::wstring profile;      // profilo in uso: aperto o salvato da questa finestra ("" nessuno)
     std::wstring startProfile; // --profilo=<nome>: la finestra si apre con quel profilo
@@ -679,6 +679,7 @@ static bool profilesReadFile(std::vector<std::wstring>& lines);   // profiles.cp
 static bool profilesReadRetry(std::vector<std::wstring>& lines);  // profiles.cpp: lo stesso, riprovato SAVE_TRIES volte
 static bool profileFind(const std::vector<std::wstring>& lines, const std::wstring& name, // profiles.cpp: un
                         std::vector<std::wstring>& tabs, std::vector<std::wstring>& prev); // profilo, su un thread
+static void profSplitPrev(std::vector<std::wstring>& lines, std::vector<std::wstring>& prev); // profiles.cpp: l'anteprima della prima finestra, tolta dalle righe da riaprire
 // profiles.cpp, la tendina dei profili: apertura, clic su una voce, mouse, tasti, caratteri, disegno
 // di una voce (restituisce dove finisce l'etichetta; < 0 se ha disegnato tutta la riga)
 static void profMenuOpen(bool fromKeyboard);
@@ -765,8 +766,10 @@ static void thumbsDeviceChanged();                   // thumbs.cpp: passaggio WA
 static void thumbsPreviewIdle();                     // thumbs.cpp: l'anteprima non mostra una cartella in questo frame
 static float updIconW();                             // update.cpp: spazio dell'icona di stato dell'aggiornamento
 static void drawUpdateIcon(float x, float y, float w, float h, float k); // update.cpp: accanto alla versione
-static void winOpenNew(const std::wstring& path, const std::wstring& profile = std::wstring(), const std::wstring& select = std::wstring()); // main.cpp: un'altra finestra nello stesso processo
-static void restartOpenRest();                       // main.cpp: dopo un aggiornamento o un crash, le altre finestre com'erano (A.restartRest)
+static void winOpenNew(const std::wstring& path, const std::wstring& select = std::wstring()); // main.cpp: un'altra finestra nello stesso processo
+static void restartOpenRest();                       // main.cpp: dopo un aggiornamento, un crash o con un profilo, le altre finestre (A.restartRest)
+static void winOpenPlaced(const std::wstring& place, std::vector<std::wstring> lines, HWND behind); // main.cpp: una finestra nuova al suo posto, con le schede da riaprire (un profilo), sotto behind
+static void winPlaceSet(const std::wstring& place, HWND behind); // main.cpp: questa finestra al posto scritto da placeText, sotto behind
 static void sessionTouch();                          // tabs.cpp: schede o posto cambiati, schede.txt poco dopo
 static bool winsClosing();                           // main.cpp: WM_DESTROY, true se è l'ultima finestra del processo
 static void othersPost(UINT msg, WPARAM wp);         // main.cpp: un messaggio alle finestre di [z]f degli altri processi

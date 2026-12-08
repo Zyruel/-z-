@@ -22,6 +22,11 @@ meglio o in modo diverso) e **Correzioni** (errori sistemati). Una parte senza v
   se [z]f si chiude male (un crash, una chiusura forzata) al riavvio tornano tutte, anche con
   "Schede riaperte all'avvio" spento, con un avviso. Con l'opzione accesa ora si riaprono tutte le
   finestre, non solo la prima.
+- **Profili con tutte le finestre:** un profilo salva tutte le finestre aperte, ognuna con le sue
+  schede, la sua anteprima, la sua posizione e le sue misure. Aprirlo "al posto delle schede"
+  rimette le finestre com'erano: quelle che mancano si aprono, quelle in più si chiudono; "in una
+  finestra nuova" le apre tutte accanto a quelle che ci sono. I profili di prima (una finestra) si
+  aprono come prima.
 
 ### Ottimizzazioni
 

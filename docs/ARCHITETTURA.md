@@ -123,7 +123,7 @@ condivise sono in `app.h`.
 | `zipout.cpp` | dallo zip verso fuori: aprire, copiare e trascinare con i file estratti su un thread in `%TEMP%\z-f` |
 | `listmouse.cpp` | lista col mouse: selezione col rettangolo, colonne ridimensionabili (trascinamento, adattamento al contenuto), bordi dei pannelli |
 | `menu.cpp` | menu contestuale nostro (lista, voci della barra laterale, schede, rilascio col tasto destro, vista) |
-| `profiles.cpp` | profili: schede e anteprima di una finestra salvate con un nome (`profili.txt`), apertura al posto delle schede o in una finestra nuova, tendina nella barra del titolo |
+| `profiles.cpp` | profili: tutte le finestre, con schede, anteprima e posto, salvate con un nome (`profili.txt`), apertura al posto delle finestre aperte o in finestre nuove, tendina nella barra del titolo |
 | `hybrid.cpp` | WARP all'avvio, poi passaggio alla GPU; quale device prende una finestra; GPU persa, ricreata una volta per tutte |
 | `input.cpp` | tastiera, mouse, messaggi della finestra |
 | `main.cpp` | avvio, istanza unica e ciclo dei messaggi |
@@ -322,9 +322,8 @@ condivise sono in `app.h`.
     (`g_profWrittenGen`, con `g_writeLock`) e si scarta se intanto è arrivato un elenco scritto più
     nuovo (`PF.written`): posta dopo aver lasciato il lock, può arrivare dopo di lui;
   - l'esito di una scrittura fallita di `profili.txt` va a ogni finestra (`profilesRequeue`, con il
-    lock delle finestre): l'avviso del salvataggio in quelle con una modifica in attesa, quello del
-    profilo da aprire in una finestra nuova in chi lo aspetta, anche se l'ha salvato un'altra; il
-    timer dei tentativi in una sola. La generazione di una modifica si prende dentro `g_saveLock`,
+    lock delle finestre): l'avviso del salvataggio in quelle con una modifica in attesa; il timer
+    dei tentativi in una sola. La generazione di una modifica si prende dentro `g_saveLock`,
     così le modifiche entrano in coda in ordine;
   - i thread di lavoro ricevono la finestra nella richiesta (`r->hwnd`, e `WinLive` dove leggono
     una generazione), mai da `A`. Nella build di prova lo stato usato fuori dal thread di una
@@ -332,10 +331,10 @@ condivise sono in `app.h`.
   - **una finestra è un thread** (`main.cpp`): `wWinMain` fa una volta l'avvio del processo (classi,
     lock, tema, il driver della GPU in modalità solo GPU), poi `winRun` fa vivere una finestra dalla
     creazione alla fine del suo ciclo dei messaggi. La prima resta sul thread principale (l'avvio
-    misurato non cambia); "Nuova finestra" (Ctrl+N), un profilo aperto in una finestra nuova, una
-    cartella aperta da fuori con `finestre_separate` e le altre finestre dopo un aggiornamento
-    creano un thread con `winRun` (`winOpenNew`, `restartOpenRest`, `winLaunch`, `winThread`). Se non parte (thread, finestra o
-    Direct3D) lo dice un avviso nella finestra che l'ha chiesta (`winStartFailed`, `startFailed`);
+    misurato non cambia); le altre ("Nuova finestra", i profili, le cartelle da fuori con
+    `finestre_separate`, il riavvio) creano un thread con `winRun` (`winOpenNew`, `winOpenPlaced`,
+    `restartOpenRest`, `winLaunch`, `winThread`). Se non parte (thread, finestra o Direct3D) lo
+    dice un avviso nella finestra che l'ha chiesta (`winStartFailed`, `startFailed`);
   - **una volta per processo** anche `iconInit` e `updStartup`: il controllo degli aggiornamenti vive
     nella prima finestra (il riavvio con tutte le finestre: "Aggiornamento automatico"). Le misure d'avvio di una
     finestra nuova partono dal suo thread (`t_winBorn`, `winAgeMs`);
@@ -1059,11 +1058,32 @@ condivise sono in `app.h`.
     numero va nel registro alla chiusura ("sessione: scritture", nel codice). Non misurato: la
     lettura di `schede.txt` all'avvio con l'opzione spenta (`--prova-avvio` è un processo a sé,
     che non lo legge).
-- **Profili** (`profiles.cpp`; comportamento in DESIGN §7, "Profili"): le righe di
-  `tabsSerialize` più quelle dell'anteprima di `impostazioni.txt` (`anteprima`,
-  `anteprima_posizione`, `anteprima_larghezza`, `anteprima_altezza`), salvate con un nome.
-  - **Il file** `profili.txt`: un blocco per profilo che comincia con `profilo=<nome>`; un blocco
-    senza nome, senza schede o con un nome già visto si salta.
+- **Profili** (`profiles.cpp`; comportamento in DESIGN §7, "Profili"): per ogni finestra del
+  processo il suo posto (`finestra=<posto>`, `placeText`), le righe dell'anteprima di
+  `impostazioni.txt` (`anteprima`, `anteprima_posizione`, `anteprima_larghezza`,
+  `anteprima_altezza`) e quelle di `tabsSerialize`, salvate con un nome.
+  - **Il file** `profili.txt`: un blocco per profilo che comincia con `profilo=<nome>`, poi le
+    finestre (`profWins`), ognuna dalla sua riga `finestra=`: prima quella che ha salvato, poi le
+    altre dall'alto in basso (`profOthers`, `FindWindowExW` le dà nell'ordine dello schermo). Le
+    righe prima di ogni `finestra=` sono una finestra senza posto: così si leggono i profili fino
+    alla 1.0.0-beta.12. Un blocco senza nome, senza schede o con un nome già visto si salta;
+    - una versione fino alla 1.0.0-beta.12 ancora aperta in un altro processo salta le righe
+      `finestra=`: se salva o elimina un profilo, riscrive quelli a più finestre come una finestra
+      sola con le schede di tutte. Accettato: due versioni aperte insieme durano fino al riavvio
+      dell'aggiornamento.
+  - **Le finestre di un profilo** (`profOthers`): quelle vive del processo, senza quelle nascoste
+    (chiuse in attesa della fine di una copia, `closeDeferred`) e senza quelle che aspettano ancora
+    le schede da riaprire (`WinLive::starting`, da `winRun` a `onStartTabs`). I messaggi alle altre
+    finestre partono con il lock delle finestre (`profPost`, con `winsEach`): una che chiude o li
+    rifiuta o li trova in coda e li libera `winDrainPosted`.
+  - **Salvare** (`profileSave`): la finestra prende la sua parte (`profileCapture`) e la chiede alle
+    altre con `WM_APP_PROFGATHER` (un `ProfGather` comune, con un posto per parte e il contatore
+    `left`); ognuna la prepara sul suo thread e scala il contatore (`profGatherPart`); l'ultima
+    manda l'esito a chi salva (`PROF_GATHERED`), che scrive (`profileSaveDone`) e solo allora
+    manda il nome alle finestre che hanno risposto (`PROF_NAMED`, `profileShow`). Nessuna attesa:
+    il thread UI non aspetta le altre finestre;
+    - una finestra che chiude prima di rispondere scala il contatore da `winDrainPosted`, senza la
+      sua parte; se chiude chi salva, il salvataggio si perde e nessuna mostra il nome.
   - **Lettura:** il thread veloce dell'avvio (un file in più, piccolo o assente) e un thread a ogni
     apertura della tendina (`profilesRefresh`). La rilettura tiene `g_writeLock` e lascia la
     memoria com'è se un salvataggio di questa finestra è ancora in coda; un contatore di scritture
@@ -1072,7 +1092,8 @@ condivise sono in `app.h`.
     - un file che c'è ma non si apre (un'altra finestra lo sta sostituendo, un antivirus) non vale
       "nessun profilo" (`profilesReadFile`): la memoria resta com'è e, se non si è letto all'avvio,
       un salvataggio lo dice invece di scrivere un elenco parziale;
-    - *perché a ogni apertura:* ogni finestra è un processo e un'altra può averlo cambiato.
+    - *perché a ogni apertura:* un altro processo (una copia di prova, una finestra aperta con
+      `--new-window`) può averlo cambiato.
   - **Scrittura:** intero con `saveDataAsync`, ma il testo lo prepara il thread di scrittura
     (`PendingWrite::merge`, `MergeWrite`: `profilesMake` e `profilesDone`): con `g_writeLock` e un
     mutex con nome (`Local\z-f-profili`, le altre finestre sono altri processi), tenuto fino alla
@@ -1084,32 +1105,45 @@ condivise sono in `app.h`.
     con un altro salvataggio, al più tardi all'uscita; intanto nessuna rilettura le toglie dalla
     memoria;
     - dopo `PROFILE_RETRY_MAX` tentativi di fila (disco pieno, cartella non scrivibile) il timer si
-      ferma e un avviso lo dice, una volta. Alla chiusura (`g_profClosing`, da `WM_DESTROY` e
+      ferma e un avviso lo dice, una volta. Alla chiusura (`WinLive::profClosing`, da `WM_DESTROY` e
       `WM_ENDSESSION`) nessun messaggio alla finestra; `profili.txt` resta in coda per il
       `saveFlush` di fine processo.
-  - **Al posto delle schede** (`tabsReplace`): le schede del profilo entrano in attesa in fondo,
-    la sua scheda attiva diventa quella della finestra con `tabActivate` (che rimette la vecchia
-    nel suo guscio), poi le vecchie si chiudono con `tabClose`: nessuna lettura in più, nessuno
-    stato da rifare a mano. Prima l'anteprima (`profilePreview`: `settingsApply` sulle righe del
-    profilo, poi `previewPlace` e `previewToggle`, che sanno cosa liberare e ridisporre).
-  - **In una finestra nuova:** una finestra nello stesso processo (`winOpenNew` con il nome, che
-    arriva in `A.startProfile`, lo stesso campo di `--profilo=<nome>` sulla riga di comando di un
-    processo nuovo); il thread veloce della finestra nuova cerca il
-    profilo (`profileFind`) e lo consegna come le schede da riaprire, con le righe dell'anteprima
-    in fondo a quelle di `impostazioni.txt` (valgono loro, senza riscrivere il file). Un nome che
-    non c'è: la cartella utente e un avviso. Se `profili.txt` non si legge (riprovato
-    `SAVE_TRIES` volte) l'avviso dice "profili.txt non si legge", non "profilo non trovato";
-    - la finestra parte da `winOpenNew` (`main.cpp`, lo stesso di "Nuova finestra"): un avviso se
-      non parte il thread, la finestra o Direct3D (`startFailed`, `winStartFailed`). `procStart`
-      (`CreateProcessW` su un thread, `WM_APP_STARTFAIL`, `onStartFail`) resta per Esplora file su
-      uno zip.
-  - **Profilo non ancora scritto:** uno con un salvataggio di questa finestra non ancora nel file
-    (`profPendingSave`, cerca in `g_profOps`) aspetta in `PF.openNew` (un elenco, un nome per clic:
-    ogni clic una finestra); ognuno parte con la scrittura del suo ultimo salvataggio
-    (`onProfilesRead`, `read` 0, quando `profPendingSave` non trova più niente). Se la scrittura non
-    riesce, un avviso con i loro nomi e niente finestre (troverebbero la versione di prima, o "non
-    trovato"); se una scrittura è già fallita (`g_profRetries`, atomico: dopo `PROFILE_RETRY_MAX`
-    tentativi l'esito non arriva più) l'avviso è subito.
+  - **Al posto delle schede** (`profileOpen`): la finestra prende la prima parte, le altre
+    finestre dall'alto le parti dopo (`WM_APP_PROFAPPLY`, `ProfApply`); quelle che mancano si aprono
+    (`winOpenPlaced`), quelle in più ricevono `WM_CLOSE` (che aspetta le operazioni sui file in
+    corso, `closeDeferred`).
+  - **Una parte in una finestra** (`profileApply`): prima il posto (`winPlaceSet`,
+    `SetWindowPlacement`; Windows riporta sullo schermo un posto che non c'è più), poi l'anteprima
+    (`profilePreview`: `settingsApply` sulle righe del profilo, poi `previewPlace` e
+    `previewToggle`, che sanno cosa liberare e ridisporre), poi le schede (`tabsReplace`): quelle
+    del profilo entrano in attesa in fondo, la sua scheda attiva diventa quella della finestra con
+    `tabActivate` (che rimette la vecchia nel suo guscio), poi le vecchie si chiudono con
+    `tabClose`: nessuna lettura in più, nessuno stato da rifare a mano.
+  - **Chi resta davanti** (`winPutBehind`, `main.cpp`): le finestre applicate o create vanno sotto
+    quella che apre il profilo. `SW_SHOWNOACTIVATE` non attiva ma mette in cima, e ingrandire
+    attiva (Windows non ha un "ingrandisci senza attivare"): la finestra si mette sotto con
+    `SetWindowPos` e, se ha preso il primo piano, lo restituisce con `SetForegroundWindow` (riesce:
+    il processo è quello in primo piano). Lo stesso per le altre finestre di un riavvio o di un
+    crash (`winRun`, `WinStart::behind`).
+  - **In una finestra nuova** (`profileOpenNew`): una finestra nello stesso processo
+    (`winOpenPlaced`, `main.cpp`, con `winLaunch` come "Nuova finestra") al posto della prima
+    parte, con tutte le righe del profilo in `A.startLines` (`profStartLines`): le altre parti dopo
+    le loro righe `finestra=`. Si aprono a catena, come dopo un aggiornamento (`onStartTabs`,
+    `restartOpenRest`): ogni finestra, dopo il suo primo frame, apre solo la successiva, sotto di
+    sé, con le righe che restano;
+    - *perché a catena:* così l'ordine è certo; il costo è una finestra alla volta, più lento con
+      molte finestre;
+    - il thread veloce di ognuna toglie le righe della sua anteprima (`profSplitPrev`) e le mette
+      in fondo a quelle di `impostazioni.txt` (valgono loro, senza riscrivere il file);
+    - le righe vengono dalla memoria, anche di un salvataggio non ancora scritto: nessuna attesa del
+      file. Un avviso se non parte il thread, la finestra o Direct3D (`startFailed`,
+      `winStartFailed`). `procStart` (`CreateProcessW` su un thread, `WM_APP_STARTFAIL`,
+      `onStartFail`) resta per Esplora file su uno zip.
+  - **`--profilo=<nome>`** sulla riga di comando: il thread veloce cerca il profilo
+    (`profileFind`) e lo consegna come le righe di una finestra nuova (`profStartLines`); la prima
+    resta dove la mette Windows. Un nome che non c'è: la cartella utente e un avviso. Se `profili.txt` non si
+    legge (riprovato `SAVE_TRIES` volte) l'avviso dice "profili.txt non si legge", non "profilo non
+    trovato".
   - **Il nome sul pulsante** lo misura `titleLayout` (`app.cpp`, la barra del titolo: `layout()`
     la chiama a ogni frame, e da sola `tabNew`, `tabClose`, `tabsRestore` e `tabsReplace`, perché i
     clic tra un cambio di schede e il frame dopo trovino la geometria giusta): prende lo spazio che
@@ -1122,6 +1156,8 @@ condivise sono in `app.h`.
     rilettura e unione") 0,24 ms con 7 profili in locale. Aprire un profilo al posto delle schede
     costa quanto aprire la sua cartella attiva: le altre schede non si leggono finché non diventano
     attive (non misurato a parte).
+  - *Misurato* (8/12/2026, z-f-dev MSVC): salvare con 3 finestre, dalla richiesta alla raccolta di
+    tutte le parti ("profilo: finestre raccolte" nel registro), 0,41 ms.
 - **Schede chiuse col mouse sulla barra** (comportamento in DESIGN §7, "Barra del titolo"):
   - **Tenuta:** `A.tabHoldW` e `A.profHoldW` tengono la larghezza delle schede e del nome di prima
     (`tabClose`, `titleMouseOver` con `GetCursorPos` e `WindowFromPoint`, così la finestra di
@@ -1149,9 +1185,9 @@ condivise sono in `app.h`.
       `g_menuClickAt`, come `gotoDblClk`).
 
 **Perché così.** La barra delle schede è sempre visibile: se comparisse alla seconda scheda, il
-contenuto salterebbe in basso proprio mentre si clicca. I profili sono le schede di una finestra,
-non di tutte: ogni finestra è un processo, e raccoglierle tutte vorrebbe un messaggio a ognuna
-(scelta di Zyruel; l'idea di un processo solo è in `idee.md`).
+contenuto salterebbe in basso proprio mentre si clicca. I profili tengono tutte le finestre
+(scelta di Zyruel): con il processo unico le finestre sono tutte qui, e raccoglierle è un
+messaggio a ognuna, senza attese.
 
 ## Icone
 

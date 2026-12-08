@@ -29,6 +29,20 @@ la voce passa in "Da correggere" con "deciso da Zyruel il …, motivo: …". Il 
 
 ## Da correggere
 
+- [ ] **Profili con tutte le finestre, casi rari** (ricontrollo del prompt 037, `profiles.cpp`;
+  nessuno visto nelle prove, tutti con finestre che si aprono o si chiudono nello stesso istante;
+  da sistemare con il prompt 044, che torna sui profili):
+  - il nome sul pulsante delle altre finestre (`PROF_NAMED`, `profileShow`) si perde se intanto
+    arriva in quella finestra l'elenco di un'altra scrittura di `profili.txt` (`profilesLoaded`)
+    che non ha ancora il profilo: il pulsante resta senza nome;
+  - un salvataggio aspetta tutte le parti senza limite di tempo (`ProfGather::left`): una finestra
+    che non risponde (ferma in un ciclo modale della shell) lo tiene in sospeso, senza avviso;
+  - una parte da applicare (`ProfApply`) mandata a una finestra che proprio allora chiude la
+    libera `winDrainPosted`: quella parte del profilo non si apre, e nessuna finestra nuova la
+    sostituisce;
+  - le finestre ancora in partenza (`WinLive::starting`, `profOthers`) non sono né riusate né
+    chiuse da "al posto delle schede": restano accanto a quelle del profilo.
+
 - [ ] **Tempi del passaggio WARP → GPU scritti come numeri** (`/controllo` del prompt 036, c'erano
   già prima): in `onGpuReady` (`hybrid.cpp`) i 150 ms dall'ultimo input, i 2000 ms di attesa
   massima e il timer di 50 ms vanno in `theme.h` (`ui::GPU_SWITCH_*`).

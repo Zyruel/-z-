@@ -341,7 +341,7 @@ static void onDpi(UINT dpi) {
 // da sé (PostMessage fallisce), tranne nell'istante tra qui e la distruzione
 static void winDrainPosted(HWND hwnd) {
     MSG m;
-    while (PeekMessageW(&m, hwnd, WM_APP_LISTING, WM_APP_SETTINGS, PM_REMOVE | PM_NOYIELD)) {
+    while (PeekMessageW(&m, hwnd, WM_APP_LISTING, WM_APP_LAST, PM_REMOVE | PM_NOYIELD)) {
         LPARAM lp = m.lParam;
         if (!lp) continue;
         switch (m.message) {
@@ -367,6 +367,13 @@ static void winDrainPosted(HWND hwnd) {
         case WM_APP_ZIP:       delete (ZipJob*)lp; break;
         case WM_APP_STARTFAIL: delete (ProcStart*)lp; break;
         case WM_APP_SETTINGS:  delete (std::string*)lp; break;
+        case WM_APP_PROFGATHER: { // una parte non preparata: il salvataggio va avanti senza
+            auto* g = (std::shared_ptr<ProfGather>*)lp;
+            if (profGatherIsPart(m.wParam)) profGatherPart(*g);
+            delete g;
+            break;
+        }
+        case WM_APP_PROFAPPLY: delete (ProfApply*)lp; break;
         case WM_APP_DROPDONE:  delete (ShellDrop*)lp; break;
         case WM_APP_FILEOP:    delete (FileJob*)lp; break;
         case WM_APP_FAVDROP:   delete (FavDrop*)lp; break;
@@ -545,6 +552,12 @@ static LRESULT CALLBACK wndProcImpl(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         return 0;
     case WM_APP_PROFILES:
         onProfilesRead((ProfRead*)lp);
+        return 0;
+    case WM_APP_PROFGATHER:
+        onProfGather(wp, (std::shared_ptr<ProfGather>*)lp);
+        return 0;
+    case WM_APP_PROFAPPLY:
+        onProfApply((ProfApply*)lp);
         return 0;
     case WM_APP_SETTINGS:
         settingsFromOther((std::string*)lp, (uint64_t)wp);

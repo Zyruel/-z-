@@ -555,9 +555,12 @@ dell'applicazione: ogni comando ha il suo posto, e un menu che li raccoglie sare
   - con un menu o "Vai a" aperti il clic centrale li chiude e basta, e il secondo clic rapido non
     chiude la scheda sotto; "Vai a" chiuso da tastiera conta allo stesso modo, come col tasto
     sinistro.
-- **Profili** (pulsante dopo ⚙ · Ctrl+Shift+P, `profiles.cpp`): le schede di una finestra
-  (cartelle, ordine, voce selezionata, scheda attiva) e la sua anteprima (aperta, posizione,
-  larghezza e altezza) salvate con un nome, per passare da un lavoro all'altro con un clic.
+- **Profili** (pulsante dopo ⚙ · Ctrl+Shift+P, `profiles.cpp`): tutte le finestre aperte, ognuna
+  con le sue schede (cartelle, ordine, voce selezionata, scheda attiva), la sua anteprima (aperta,
+  posizione, larghezza e altezza) e il suo posto (posizione, misure, ingrandita o no), salvate con
+  un nome, per passare da un lavoro all'altro con un clic. La prima finestra del profilo è quella
+  che l'ha salvato, poi le altre dall'alto in basso; un profilo salvato prima (una finestra, senza
+  posto) si apre come prima.
   - il pulsante: icona `IC_PROFILE` in `C_TEXT`, il nome del profilo in uso (aperto o salvato da
     questa finestra, com'è salvato; troncato a `PROFILE_NAME_MAX`, intero nel tooltip) e ˅ in
     `C_DIM`; senza profilo solo icona e ˅. Fondo sotto il mouse, e anche a tendina aperta (come ˅
@@ -576,8 +579,8 @@ dell'applicazione: ogni comando ha il suo posto, e un menu che li raccoglie sare
   - sulla voce attiva, a destra, due glifi quadrati alti una riga, che entrano con la dissolvenza
     della voce, in `C_DIM_SEL` (sotto il mouse `C_TEXT` con il fondo `C_HOVER_STRONG` in
     dissolvenza e la manina, come il cestino dei preferiti):
-    - **salva** (`IC_SAVE`) aggiorna il profilo con le schede e l'anteprima di adesso ("Profilo
-      Lavoro aggiornato");
+    - **salva** (`IC_SAVE`) aggiorna il profilo con le finestre di adesso ("Profilo Lavoro
+      aggiornato"), che mostrano tutte il suo nome;
     - **elimina** (`IC_DELETE`), con la conferma sul posto del cestino dei preferiti: il primo clic
       lo fa `C_ERR` con "Elimina?" al posto di salva, il secondo elimina ("Profilo Lavoro
       eliminato"); un doppio clic conta come un clic; uscendo dalla voce, con un tasto o con Esc la
@@ -587,10 +590,18 @@ dell'applicazione: ogni comando ha il suo posto, e un menu che li raccoglie sare
   - **"Crea profilo…"** diventa nella tendina stessa una casella di testo ("Nome del profilo"):
     Invio salva ("Profilo Lavoro salvato"; un nome che c'è già, anche con altre maiuscole, aggiorna
     quel profilo), Esc torna alla voce e il menu resta, ↑ ↓ tornano alle voci;
-  - **aprire un profilo** (clic, Invio), secondo l'opzione "Un profilo si apre" (Finestra): "Al
-    posto delle schede" (predefinito) chiude le schede della finestra e mette quelle del profilo, in
-    attesa come le schede aperte in background, con la sua anteprima; "In una finestra nuova" apre
-    un'altra finestra con il profilo. Nessun avviso: il cambio si vede;
+  - **aprire un profilo** (clic, Invio), secondo l'opzione "Un profilo si apre" (Finestra):
+    - "Al posto delle schede" (predefinito): la finestra prende la prima finestra del profilo, le
+      altre finestre aperte, dall'alto, quelle dopo; ognuna va al suo posto, chiude le sue schede e
+      mette quelle del profilo, in attesa come le schede aperte in background, con la sua anteprima.
+      Le finestre che mancano si aprono, quelle in più si chiudono: dopo, sullo schermo c'è il
+      profilo. La finestra da cui lo si apre resta davanti e attiva, anche se un'altra si ingrandisce;
+      una finestra chiusa che aspetta la fine di una copia, o appena aperta e ancora senza le sue
+      schede, non conta;
+    - "In una finestra nuova": tutte le finestre del profilo si aprono nuove, accanto a quelle che
+      ci sono, la prima davanti.
+
+    Nessun avviso: il cambio si vede;
   - i profili stanno in `profili.txt`, modificabile a mano; si rileggono a ogni apertura della
     tendina, così c'è anche un profilo salvato in un'altra finestra.
 - **Versione e aggiornamento** (`update.cpp`): nel piede delle opzioni, a sinistra, la versione
@@ -1479,10 +1490,6 @@ tutte le sue finestre. Le strade non prese sono in
   sezioni della barra, vista delle cartelle nell'anteprima) sono della finestra e vanno nel suo
   profilo. Come
   arrivano: `ARCHITETTURA.md`, "Stato della finestra".
-- **Profili — Deciso (Zyruel, 3/12):** un profilo salva la configurazione completa: tutte le
-  finestre aperte, ognuna con le sue schede e l'anteprima. *Proposta:* anche posizione e misure
-  di ogni finestra; aprirlo con l'opzione "sostituisce" chiude le finestre in più e crea quelle
-  che mancano; è l'ultima fase (037), quando il processo unico funziona già.
 - **Con le cartelle affiancate (028) — Proposta:** le liste affiancate stanno dentro lo stato
   di una finestra (`App`), il processo unico cambia solo come ci si arriva; le due cose non si
   intralciano, ma toccano gli stessi file e vanno una dopo l'altra, non in parallelo.
@@ -1551,7 +1558,7 @@ Preferiti ˅ │ lista     │ anteprima │ lista     │ anteprima
 - **Profili e schede salvate — Deciso (Zyruel, 4/12):** un profilo salva, per ogni finestra,
   l'albero dei riquadri con le misure e per ogni riquadro schede, cartelle e anteprima; aprirlo
   ricrea la disposizione. Lo stesso per le schede riaperte all'avvio e dopo un crash. Motivo: è la
-  configurazione completa decisa per i profili il 3/12 (sezione sopra).
+  configurazione completa dei profili (§7, "Profili").
 - **Modello nel codice — Proposta di Claude (4/12):** `App` eredita da `ListPane`
   (`struct App : ListPane`), così il codice della lista resta scritto con `A.` e `paneSwap` scambia
   la parte comune in una riga invece di 55 campi; navigazione, cronologia e osservatore passano in

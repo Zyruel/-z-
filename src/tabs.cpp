@@ -625,6 +625,7 @@ static void onStartTabs(StartTabs* s) {
     delete s;
     if (A.startDeferred) {
         A.startDeferred = false;
+        InterlockedExchange(&WIN_LIVE->starting, 0); // ora ha le sue schede: entra nei profili (profOthers)
         if (ok) tabsRestore(saved, active, true);
         else navigate(A.startDefault, 0, L"");
     } else if (ok) {

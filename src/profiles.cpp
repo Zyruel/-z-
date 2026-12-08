@@ -1,21 +1,28 @@
-// [z]f — profili: le schede di una finestra e la sua anteprima salvate con un nome, da riaprire al
-// volo (tendina nella barra del titolo).
+// [z]f — profili: tutte le finestre del processo, ognuna con le sue schede, la sua anteprima e il
+// suo posto, salvate con un nome, da riaprire al volo (tendina nella barra del titolo; DESIGN §7).
 //
 // profili.txt in %APPDATA%\z-f, modificabile a mano: un blocco per profilo che comincia con
-// "profilo=<nome>"; poi l'anteprima, con le chiavi di impostazioni.txt (kProfPrevKeys), e le schede
-// come in schede.txt ("attiva=<n>", "scheda=<cartella>|<voce selezionata>", tabsSerialize). Una
-// riga sconosciuta si salta; un blocco senza nome, senza schede o con un nome già visto non è un
-// profilo. Il file si legge all'avvio sul thread veloce della barra laterale (così la tendina si
+// "profilo=<nome>"; poi una parte per finestra, la prima quella che ha salvato e le altre dall'alto
+// in basso, ognuna con "finestra=<posto>" (placeText, tabs.cpp), l'anteprima con le chiavi di
+// impostazioni.txt (kProfPrevKeys) e le schede come in schede.txt ("attiva=<n>",
+// "scheda=<cartella>|<voce selezionata>", tabsSerialize). I profili fino alla 1.0.0-beta.12 (una
+// finestra, senza "finestra=") si leggono uguali: una finestra senza posto. Una riga sconosciuta si
+// salta; un blocco senza nome, senza schede o con un nome già visto non è un profilo. Il file si legge all'avvio sul thread veloce della barra laterale (così la tendina si
 // apre in un frame) e di nuovo su un thread a ogni apertura della tendina: un altro processo di
 // [z]f (una finestra separata aperta da fuori, una copia di prova) può averlo cambiato. Si scrive intero, con saveDataAsync, ma dal file riletto
 // sul thread di scrittura appena prima, con le sole modifiche di questo processo (profilesMake):
 // riscrivere l'elenco in memoria cancellerebbe un profilo salvato intanto da un'altra finestra.
 //
-// Aprire un profilo (opzione profili_apertura): al posto delle schede della finestra, che entrano
-// in attesa e si leggono quando diventano attive (tabsReplace), o in una finestra nuova dello stesso
-// processo (winOpenNew, con il profilo letto dal suo thread veloce come le schede da riaprire).
+// Salvare chiede a ogni altra finestra la sua parte con un messaggio (WM_APP_PROFGATHER): ognuna la
+// prepara sul suo thread, e l'ultima risposta fa scrivere il profilo a chi salva. Nessuna attesa.
+// Aprire un profilo (opzione profili_apertura): "al posto delle schede" la finestra prende la prima
+// parte (le schede entrano in attesa e si leggono quando diventano attive, tabsReplace), le altre
+// finestre dall'alto le parti dopo (WM_APP_PROFAPPLY), quelle che mancano si aprono, quelle in più
+// si chiudono; "in una finestra nuova" ogni parte apre una finestra nuova dello stesso processo, con
+// le righe del profilo come le schede da riaprire (winOpenPlaced). Scelte di Zyruel il 8/12: posto
+// e misure di ogni finestra nel profilo, le finestre in più si chiudono.
 
-struct Profile { std::wstring name; std::vector<std::wstring> lines; }; // lines: anteprima e schede
+struct Profile { std::wstring name; std::vector<std::wstring> lines; }; // lines: le finestre (finestra=, anteprima, schede)
 // L'elenco come lo conosce una finestra: è della finestra (base.h, winStateNew). L'elenco scritto
 // arriva a tutte le finestre del processo (profilesDone); un altro processo lo rilegge dal file
 // all'apertura della tendina
@@ -25,10 +32,6 @@ struct Profiles {
     uint32_t gen = 0;    // l'ultima scrittura di questa finestra (g_profOpGen): una rilettura partita prima si scarta
     uint32_t reads = 0;  // riletture della tendina: vale l'ultima, anche se arriva prima di una vecchia
     uint32_t written = 0; // l'elenco scritto più nuovo arrivato (g_profWrittenGen): una rilettura che ha letto il file di prima si scarta
-    // Profili da aprire in una finestra nuova appena profili.txt li contiene: la finestra nuova legge
-    // il suo dal file, e prima troverebbe la versione di prima, o niente (profileOpen). Più d'uno se
-    // se ne aprono due appena salvati mentre il file è lento
-    std::vector<std::wstring> openNew;
 };
 static thread_local Profiles* t_pf = nullptr;
 #define PF ZF_WIN(t_pf, "PF")
@@ -51,9 +54,23 @@ static bool profPrevLine(const std::wstring& l) {
     return false;
 }
 static bool profTabLine(const std::wstring& l) { return !l.compare(0, 7, L"attiva=") || !l.compare(0, 7, L"scheda="); }
+static bool profWinLine(const std::wstring& l) { return !l.compare(0, 9, L"finestra="); }
+
+// Le finestre di un profilo: le righe di ognuna e il suo posto ("" se non c'è: un profilo di prima,
+// che ha le righe di una finestra sola senza "finestra=")
+struct ProfWin { std::wstring place; std::vector<std::wstring> lines; };
+static std::vector<ProfWin> profWins(const std::vector<std::wstring>& lines) {
+    std::vector<ProfWin> w;
+    for (const std::wstring& l : lines) {
+        if (profWinLine(l)) { w.push_back(ProfWin{ l.substr(9), {} }); continue; }
+        if (w.empty()) w.push_back(ProfWin{});
+        w.back().lines.push_back(l);
+    }
+    return w;
+}
 
 // Il nome come si salva: senza spazi ai capi, senza virgolette e senza "\" in fondo, che
-// romperebbero --profilo="…" sulla riga di comando della finestra nuova (\" è una virgoletta)
+// romperebbero --profilo="…" sulla riga di comando (\" è una virgoletta)
 static std::wstring profName(const std::wstring& s) {
     std::wstring n;
     for (wchar_t c : s) if (c != L'"' && c >= L' ') n += c;
@@ -67,21 +84,12 @@ static bool profSame(const std::wstring& a, const std::wstring& b) {
     return CompareStringOrdinal(a.c_str(), (int)a.size(), b.c_str(), (int)b.size(), TRUE) == CSTR_EQUAL;
 }
 
-// Il profilo name ha un salvataggio di questo processo (g_profOps) non ancora scritto in profili.txt
-static bool profPendingSave(const std::wstring& name) {
-    bool pending = false;
-    EnterCriticalSection(&g_saveLock);
-    for (const ProfOp& op : g_profOps) if (!op.del && profSame(op.name, name)) pending = true;
-    LeaveCriticalSection(&g_saveLock);
-    return pending;
-}
-
 // Righe di profili.txt → profili. Anche su un thread (profileFind): non tocca lo stato
 static std::vector<Profile> profilesParse(const std::vector<std::wstring>& lines) {
     std::vector<Profile> out;
     for (const std::wstring& l : lines) {
         if (!l.compare(0, 8, L"profilo=")) out.push_back(Profile{ profName(l.substr(8)), {} });
-        else if (!out.empty() && (profPrevLine(l) || profTabLine(l))) out.back().lines.push_back(l);
+        else if (!out.empty() && (profPrevLine(l) || profTabLine(l) || profWinLine(l))) out.back().lines.push_back(l);
     }
     std::vector<Profile> ok;
     for (Profile& p : out) {
@@ -93,15 +101,43 @@ static std::vector<Profile> profilesParse(const std::vector<std::wstring>& lines
     return ok;
 }
 
-// Il profilo name tra le righe di profili.txt, diviso in schede e anteprima. Dal thread veloce
-// dell'avvio di una finestra aperta con --profilo. Le schede cominciano con "profilo=<nome>" col
-// nome com'è salvato (non come l'ha scritto la riga di comando): è quello che mostra il pulsante
+// Le righe da riaprire di un profilo (A.startLines di una finestra nuova): la prima finestra, poi le
+// altre come in schede.txt, ognuna dopo la sua riga "finestra=", e ognuna con "profilo=<nome>" col
+// nome com'è salvato, quello che mostra il pulsante. Le apre a catena la prima finestra: ognuna, dopo
+// il suo primo frame, apre la successiva con le righe che restano (onStartTabs, restartOpenRest);
+// l'anteprima di ognuna la separa il suo thread veloce (profSplitPrev)
+static std::vector<std::wstring> profStartLines(const std::wstring& name, const std::vector<ProfWin>& w) {
+    std::vector<std::wstring> lines;
+    for (size_t k = 0; k < w.size(); k++) {
+        if (k) lines.push_back(L"finestra=" + w[k].place);
+        lines.push_back(L"profilo=" + name);
+        lines.insert(lines.end(), w[k].lines.begin(), w[k].lines.end());
+    }
+    return lines;
+}
+
+// Le righe dell'anteprima della prima finestra (prima di un "finestra="), tolte da lines e messe in
+// prev: vanno dopo quelle di impostazioni.txt e valgono loro. Quelle delle altre finestre restano,
+// per le loro finestre. Sul thread veloce dell'avvio (sideFastThread)
+static void profSplitPrev(std::vector<std::wstring>& lines, std::vector<std::wstring>& prev) {
+    std::vector<std::wstring> rest;
+    bool first = true;
+    for (std::wstring& l : lines) {
+        if (profWinLine(l)) first = false;
+        (first && profPrevLine(l) ? prev : rest).push_back(std::move(l));
+    }
+    lines.swap(rest);
+}
+
+// Il profilo name tra le righe di profili.txt, come righe da riaprire (profStartLines) e anteprima
+// della prima finestra. Dal thread veloce dell'avvio di una finestra aperta con --profilo, che
+// resta dove la mette Windows
 static bool profileFind(const std::vector<std::wstring>& lines, const std::wstring& name,
                         std::vector<std::wstring>& tabs, std::vector<std::wstring>& prev) {
     for (const Profile& p : profilesParse(lines)) {
         if (!profSame(p.name, name)) continue;
-        tabs.push_back(L"profilo=" + p.name);
-        for (const std::wstring& l : p.lines) (profPrevLine(l) ? prev : tabs).push_back(l);
+        tabs = profStartLines(p.name, profWins(p.lines));
+        profSplitPrev(tabs, prev);
         return true;
     }
     return false;
@@ -193,31 +229,9 @@ static void onProfilesRead(ProfRead* r) {
         if (!r->skip && r->timer) SetTimer(A.hwnd, 22, ui::PROFILE_RETRY, nullptr);
         if (r->handOff) { delete r; return; } // nessun esito nuovo: solo il timer
         if (r->skip && r->mine) notice(L"Impossibile salvare i profili in profili.txt: si riprova alla chiusura di [z]f", false);
-        else if (!PF.openNew.empty()) { // la finestra nuova troverebbe il profilo di prima: si riprova a mano
-            std::vector<std::wstring> v; // lo stesso profilo aperto due volte si nomina una volta
-            for (const std::wstring& n : PF.openNew) {
-                bool seen = false;
-                for (const std::wstring& m : v) seen = seen || profSame(m, n);
-                if (!seen) v.push_back(n);
-            }
-            std::wstring names;
-            for (size_t i = 0; i < v.size(); i++) names += (i ? (i + 1 == v.size() ? L" e " : L", ") : L"") + v[i];
-            bool many = v.size() > 1;
-            notice((many ? L"Impossibile aprire i profili " : L"Impossibile aprire il profilo ") + names +
-                   (many ? L" in finestre nuove" : L" in una nuova finestra") + L": profili.txt non è ancora salvato, riprova", false);
-        }
-        PF.openNew.clear();
         delete r;
         return;
     }
-    // Un salvataggio scritto (read 0): i profili che aspettavano il file si aprono, ognuno nella sua
-    // finestra nuova; quelli con un altro salvataggio ancora da scrivere aspettano il prossimo
-    if (!r->read)
-        for (size_t i = 0; i < PF.openNew.size();) {
-            if (profPendingSave(PF.openNew[i])) { i++; continue; }
-            winOpenNew(std::wstring(), PF.openNew[i]);
-            PF.openNew.erase(PF.openNew.begin() + i);
-        }
     // Superata da una scrittura di questa finestra, o da una rilettura partita dopo (due aperture
     // della tendina: quella vecchia, arrivata per ultima, rimetterebbe l'elenco di prima). L'elenco
     // scritto vale se comprende l'ultima modifica di questa finestra: le generazioni sono del processo,
@@ -257,7 +271,7 @@ static std::string profilesText(const std::vector<Profile>& v) {
 // loro rilettura della tendina si salta mentre un'altra finestra ha una modifica in attesa
 static HANDLE g_profMutex = nullptr;    // tenuto da profilesMake a profilesDone
 // Scritture non riuscite di fila: oltre PROFILE_RETRY_MAX si smette e si avvisa. Scritto dal thread
-// di scrittura, letto anche dal thread UI (profileOpen): solo con Interlocked*
+// di scrittura (profilesDone, profilesRequeue): con Interlocked*
 static volatile LONG g_profRetries = 0;
 // La finestra che chiude (WM_DESTROY, WM_ENDSESSION, prima di saveFlush) non riceve più messaggi,
 // che le arriverebbero distrutta: WinLive::profClosing della sua, nella modifica (ProfOp::live).
@@ -345,8 +359,7 @@ static const MergeWrite kProfWrite = { profilesMake, profilesDone };
 // volta, e resta il tentativo di un altro salvataggio o della chiusura. In coda resta anche durante
 // la chiusura: un tentativo già partito che fallisce lì lo lascia al saveFlush che segue.
 // L'esito va a ogni finestra del processo: quelle con una modifica in attesa (mine) dicono delle
-// loro, e ognuna può avere profili da aprire in una finestra nuova (PF.openNew), anche salvati da
-// un'altra. Il timer lo arma una sola: con un timer per finestra i tentativi
+// loro. Il timer lo arma una sola: con un timer per finestra i tentativi
 // sarebbero uno ogni PROFILE_RETRY per finestra, e il limite di un minuto (PROFILE_RETRY_MAX)
 // arriverebbe prima (con due finestre in 30 s, provato). Se quella si chiude, il timer passa a
 // un'altra (profilesTimerHandOff)
@@ -417,10 +430,12 @@ static int profIndex(const std::wstring& name) {
     return -1;
 }
 
-// Le righe di un profilo dalla finestra com'è ora: l'anteprima da settingsText, le schede da
-// tabsSerialize (lo stesso testo di impostazioni.txt e schede.txt)
+// La parte di un profilo di questa finestra com'è ora: il posto ("finestra=", placeText), l'anteprima
+// da settingsText, le schede da tabsSerialize (lo stesso testo di impostazioni.txt e schede.txt)
 static std::vector<std::wstring> profileCapture() {
-    std::vector<std::wstring> out;
+    WINDOWPLACEMENT wp = { sizeof(wp) };
+    GetWindowPlacement(A.hwnd, &wp);
+    std::vector<std::wstring> out{ L"finestra=" + placeText(wp, false) };
     std::string d = settingsText();
     for (size_t i = 0, e; (e = d.find("\r\n", i)) != std::string::npos; i = e + 2) {
         std::wstring l = fromUtf8(d.substr(i, e - i));
@@ -431,7 +446,91 @@ static std::vector<std::wstring> profileCapture() {
     return out;
 }
 
-// Salva le schede e l'anteprima di adesso come profilo name: nuovo, o aggiornato se il nome c'è già
+// Le altre finestre del processo che fanno parte di un profilo, dall'alto in basso (FindWindowExW le
+// dà nell'ordine dello schermo): l'ordine delle parti, salvato e aperto. Non ci sono quelle nascoste,
+// cioè chiuse e in attesa della fine di una copia (closeDeferred): una ridotta a icona è visibile;
+// né quelle che aspettano ancora le schede da riaprire (WinLive::starting), che avrebbero la cartella
+// utente, e le cui schede arriverebbero sopra quelle del profilo
+static std::vector<HWND> profOthers() {
+    std::vector<HWND> live, out;
+    HWND me = A.hwnd;
+    winsEach([&](HWND h, const std::shared_ptr<WinLive>& l) {
+        if (h != me && !profClosing(l) && !InterlockedCompareExchange(&l->starting, 0, 0)) live.push_back(h);
+    });
+    for (HWND w = nullptr; (w = FindWindowExW(nullptr, w, ZF_ID, nullptr)) != nullptr;)
+        if (IsWindowVisible(w) && std::find(live.begin(), live.end(), w) != live.end()) out.push_back(w);
+    return out;
+}
+
+// Un messaggio a un'altra finestra del processo, con il lock delle finestre (winsEach): una che sta
+// chiudendo o è già fuori (falso) o lo trova in coda e lo libera winDrainPosted. Senza il lock il
+// messaggio potrebbe arrivare dopo winDrainPosted e perdersi, e con lui una parte del profilo
+static bool profPost(HWND to, UINT msg, WPARAM wp, LPARAM lp) {
+    bool ok = false;
+    winsEach([&](HWND h, const std::shared_ptr<WinLive>& l) {
+        if (h == to && !profClosing(l)) ok = PostMessageW(h, msg, wp, lp) != 0;
+    });
+    return ok;
+}
+
+// Il nome del profilo in uso è cambiato: sul pulsante e con le schede riaperte
+static void profileShow(const std::wstring& name) {
+    A.profile = name;
+    titleHoldRelease(); // un nome nuovo si vede intero, e la barra si ridispone una volta sola
+    layout(); // il nome sul pulsante della barra del titolo
+    sessionTouch(); // il nome del profilo torna con le schede riaperte
+}
+
+// Un salvataggio che raccoglie le parti delle finestre (WM_APP_PROFGATHER, lParam
+// std::shared_ptr<ProfGather>*): wParam l'indice della parte da preparare; PROF_GATHERED a chi salva
+// quando ci sono tutte; PROF_NAMED a ogni finestra che ha dato la sua, a profilo in coda di
+// scrittura: solo allora il nome va sul pulsante, che altrimenti mostrerebbe un profilo che non c'è
+// (chi salva chiude prima della fine) o lo perderebbe alla prossima rilettura del file. Una finestra
+// che chiude prima di rispondere lascia la sua parte vuota (winDrainPosted); chi salva e chiude
+// prima della fine non salva niente
+struct ProfGather {
+    std::wstring name;
+    HWND saver;
+    std::vector<std::vector<std::wstring>> parts; // 0 chi salva, poi le altre dall'alto; ognuna scrive la sua
+    std::vector<HWND> wins;                       // le finestre delle parti, nello stesso ordine
+    volatile LONG left;                           // parti ancora da preparare
+    double t0;                                    // la partenza: nel registro il tempo della raccolta
+};
+static const WPARAM PROF_GATHERED = (WPARAM)-1, PROF_NAMED = (WPARAM)-2;
+static bool profGatherIsPart(WPARAM wp) { return wp != PROF_GATHERED && wp != PROF_NAMED; }
+
+// Una parte pronta (o persa): l'ultima manda a chi salva l'esito. Da qualunque finestra
+static void profGatherPart(const std::shared_ptr<ProfGather>& g) {
+    if (InterlockedDecrement(&g->left)) return;
+    auto* m = new std::shared_ptr<ProfGather>(g);
+    if (!profPost(g->saver, WM_APP_PROFGATHER, PROF_GATHERED, (LPARAM)m)) delete m;
+}
+
+// Tutte le parti ci sono: il profilo name, nuovo o aggiornato se il nome c'è già; il nome passa alle
+// finestre che hanno dato la loro parte
+static void profileSaveDone(const std::shared_ptr<ProfGather>& g) {
+    std::vector<std::wstring> lines;
+    unsigned n = 0;
+    for (const std::vector<std::wstring>& p : g->parts) {
+        lines.insert(lines.end(), p.begin(), p.end());
+        if (!p.empty()) n++;
+    }
+    hitchLog("profilo: finestre raccolte", n, nowMs() - g->t0); // una volta per salvataggio
+    int i = profIndex(g->name);
+    if (i >= 0) PF.v[i].lines = lines;
+    else PF.v.push_back(Profile{ g->name, lines });
+    profileShow(i >= 0 ? PF.v[i].name : g->name);
+    profilesWrite(ProfOp{ false, A.profile, std::move(lines), 0, nullptr });
+    for (size_t k = 1; k < g->parts.size(); k++) {
+        if (g->parts[k].empty()) continue;
+        auto* m = new std::shared_ptr<ProfGather>(g);
+        if (!profPost(g->wins[k], WM_APP_PROFGATHER, PROF_NAMED, (LPARAM)m)) delete m;
+    }
+    notice(L"Profilo " + A.profile + (i >= 0 ? L" aggiornato" : L" salvato"), true);
+}
+
+// Salva tutte le finestre di adesso come profilo name: questa per prima, le altre le preparano i loro
+// thread (onProfGather), e scrive quando arriva l'ultima
 static void profileSave(const std::wstring& raw) {
     std::wstring name = profName(raw);
     if (name.empty()) return;
@@ -440,15 +539,35 @@ static void profileSave(const std::wstring& raw) {
         return;
     }
     int i = profIndex(name);
-    std::vector<std::wstring> lines = profileCapture();
-    if (i >= 0) PF.v[i].lines = lines;
-    else PF.v.push_back(Profile{ name, lines });
-    A.profile = i >= 0 ? PF.v[i].name : name;
-    titleHoldRelease(); // un nome nuovo si vede intero, e la barra si ridispone una volta sola
-    layout(); // il nome sul pulsante della barra del titolo
-    sessionTouch(); // il nome del profilo torna con le schede riaperte
-    profilesWrite(ProfOp{ false, A.profile, std::move(lines), 0, nullptr });
-    notice(L"Profilo " + A.profile + (i >= 0 ? L" aggiornato" : L" salvato"), true);
+    if (i >= 0) name = PF.v[i].name; // com'è salvato, anche sul pulsante delle altre finestre
+    std::vector<HWND> others = profOthers();
+    auto g = std::make_shared<ProfGather>();
+    g->name = name;
+    g->saver = A.hwnd;
+    g->t0 = nowMs();
+    g->parts.resize(others.size() + 1);
+    g->wins.push_back(A.hwnd);
+    g->wins.insert(g->wins.end(), others.begin(), others.end());
+    g->parts[0] = profileCapture();
+    g->left = (LONG)others.size();
+    if (others.empty()) { profileSaveDone(g); return; }
+    for (size_t k = 0; k < others.size(); k++) {
+        auto* m = new std::shared_ptr<ProfGather>(g);
+        if (profPost(others[k], WM_APP_PROFGATHER, k + 1, (LPARAM)m)) continue;
+        delete m; // chiusa intanto: senza la sua parte
+        profGatherPart(g);
+    }
+}
+
+// WM_APP_PROFGATHER: la parte di questa finestra in un salvataggio di un'altra; a profilo scritto il
+// suo nome, che diventa il profilo in uso; o, a chi salva, tutte le parti
+static void onProfGather(WPARAM part, std::shared_ptr<ProfGather>* m) {
+    std::shared_ptr<ProfGather> g = std::move(*m);
+    delete m;
+    if (part == PROF_GATHERED) { profileSaveDone(g); return; }
+    if (part == PROF_NAMED) { profileShow(g->name); return; }
+    if (part < g->parts.size()) g->parts[part] = profileCapture();
+    profGatherPart(g);
 }
 
 static void profileDelete(int i) {
@@ -456,9 +575,6 @@ static void profileDelete(int i) {
     std::wstring name = PF.v[i].name;
     PF.v.erase(PF.v.begin() + i);
     if (profSame(A.profile, name)) { A.profile.clear(); layout(); sessionTouch(); }
-    for (size_t k = 0; k < PF.openNew.size();) // aspettava il file per aprirsi: non c'è più (anche se chiesto più volte)
-        if (profSame(PF.openNew[k], name)) PF.openNew.erase(PF.openNew.begin() + k);
-        else k++;
     profilesWrite(ProfOp{ true, name, {}, 0, nullptr });
     notice(L"Profilo " + name + L" eliminato", true);
 }
@@ -479,33 +595,66 @@ static void profilePreview(const std::vector<std::wstring>& prev) {
     A.dirty = true;
 }
 
-static void profileOpen(int i) {
-    if (i < 0 || i >= (int)PF.v.size()) return;
-    const Profile& p = PF.v[i];
-    if (A.profileNewWindow) { // un'altra finestra, che legge il profilo da profili.txt (sideFastThread)
-        // Salvato da poco e non ancora nel file: si apre quando c'è (onProfilesRead)
-        // Se una scrittura è già fallita l'esito può non arrivare più (dopo PROFILE_RETRY_MAX
-        // tentativi niente messaggi), o arrivare minuti dopo: lo si dice subito
-        if (!profPendingSave(p.name)) winOpenNew(std::wstring(), p.name);
-        else if (InterlockedCompareExchange(&g_profRetries, 0, 0) > 0)
-            notice(L"Impossibile aprire il profilo " + p.name + L" in una nuova finestra: profili.txt non è ancora salvato, riprova", false);
-        else PF.openNew.push_back(p.name); // ogni clic una finestra, come col profilo già nel file
-        return;
-    }
+// Una parte del profilo in questa finestra, al posto di quello che ha: posto, anteprima, schede.
+// behind: la finestra dove si è scelto il profilo, che resta davanti; nullptr se è questa
+static void profileApply(const std::wstring& name, const ProfWin& w, HWND behind) {
     std::vector<std::wstring> tabs, prev;
-    for (const std::wstring& l : p.lines) (profPrevLine(l) ? prev : tabs).push_back(l);
+    for (const std::wstring& l : w.lines) (profPrevLine(l) ? prev : tabs).push_back(l);
     std::vector<SavedTab> saved;
     int active = 0;
-    if (!tabsParse(tabs, saved, active)) return; // profilesParse vuole almeno una scheda
-    A.profile = p.name;
+    if (!tabsParse(tabs, saved, active)) return; // una finestra senza schede (scritta a mano) resta com'è
+    if (!w.place.empty()) winPlaceSet(w.place, behind);
+    A.profile = name;
     profilePreview(prev); // prima delle schede: la cartella si dispone già alla misura giusta
     tabsReplace(saved, active);
 }
 
+// Una parte da applicare in un'altra finestra (WM_APP_PROFAPPLY, lParam ProfApply*); opener resta davanti
+struct ProfApply { std::wstring name; ProfWin w; HWND opener; };
+static void onProfApply(ProfApply* a) {
+    profileApply(a->name, a->w, a->opener);
+    delete a;
+}
+
+// Le finestre del profilo, in una finestra nuova al posto della prima: le altre la seguono dopo le
+// loro righe "finestra=", e si aprono a catena, ognuna dopo il primo frame della precedente e sotto
+// di lei (onStartTabs, restartOpenRest)
+static void profileOpenNew(const std::wstring& name, const std::vector<ProfWin>& w) {
+    winOpenPlaced(w[0].place, profStartLines(name, w), nullptr);
+}
+
+// Le finestre del profilo: "in una finestra nuova" tutte nuove, accanto a quelle aperte; "al posto
+// delle schede" questa prende la prima parte, le altre finestre dall'alto le parti dopo, quelle che
+// mancano si aprono e quelle in più si chiudono. Le righe sono quelle in memoria, anche di un
+// salvataggio non ancora scritto in profili.txt
+static void profileOpen(int i) {
+    if (i < 0 || i >= (int)PF.v.size()) return;
+    const std::wstring name = PF.v[i].name;
+    std::vector<ProfWin> w = profWins(PF.v[i].lines);
+    if (w.empty()) return;
+    if (A.profileNewWindow) { profileOpenNew(name, w); return; }
+    // Ognuna sotto la precedente: le altre sono già in quest'ordine (profOthers), le nuove le apre
+    // una dopo l'altra la prima di loro, sotto l'ultima già aperta (restartOpenRest)
+    std::vector<HWND> others = profOthers();
+    std::vector<ProfWin> missing;
+    HWND last = A.hwnd;
+    for (size_t k = 1; k < w.size(); k++) {
+        if (k - 1 < others.size()) {
+            ProfApply* a = new ProfApply{ name, w[k], last };
+            if (profPost(others[k - 1], WM_APP_PROFAPPLY, 0, (LPARAM)a)) { last = others[k - 1]; continue; }
+            delete a; // chiusa intanto: al suo posto una nuova
+        }
+        missing.push_back(w[k]);
+    }
+    for (size_t k = w.size() - 1; k < others.size(); k++) profPost(others[k], WM_CLOSE, 0, 0);
+    profileApply(name, w[0], nullptr);
+    if (!missing.empty()) winOpenPlaced(missing[0].place, profStartLines(name, missing), last);
+}
+
 // --- tendina dei profili (barra del titolo) ----------------------------------------------------
 // Un menu (MENU_PROFILE): i profili, con la spunta su quello in uso, e in fondo "Crea profilo…".
-// Sulla voce attiva, al posto della scorciatoia, due glifi: salva (il profilo prende le schede e
-// l'anteprima di adesso) ed elimina, con la conferma sul posto del cestino dei preferiti ("Elimina?"
+// Sulla voce attiva, al posto della scorciatoia, due glifi: salva (il profilo prende le finestre di
+// adesso) ed elimina, con la conferma sul posto del cestino dei preferiti ("Elimina?"
 // in C_ERR, poi il secondo clic). "Crea profilo…" diventa una casella per il nome nella tendina
 // stessa: Invio salva, Esc torna alla voce. Niente finestre di dialogo (principio 6).
 enum { PG_NONE, PG_SAVE, PG_DEL };

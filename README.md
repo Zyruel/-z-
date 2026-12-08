@@ -58,8 +58,8 @@ bit (provato su Windows 11).
   l'opzione "Una finestra per ogni cartella aperta da fuori", apre una finestra nuova). Con
   l'opzione "Schede riaperte all'avvio" si riparte dalle finestre e dalle schede che c'erano alla
   chiusura; dopo un crash tornano comunque.
-- **Profili** (pulsante dopo ⚙, Ctrl+Shift+P): le schede di una finestra e la sua anteprima
-  salvate con un nome, per passare da un lavoro all'altro con un clic.
+- **Profili** (pulsante dopo ⚙, Ctrl+Shift+P): tutte le finestre aperte, con le loro schede, la
+  loro anteprima e il loro posto, salvate con un nome, per passare da un lavoro all'altro con un clic.
 - **Si aggiorna da solo:** una volta al giorno guarda se c'è una versione nuova, la scarica, ne
   controlla la firma e la installa per il prossimo avvio. Un pallino su ⚙ lo segnala, e in fondo
   alle opzioni "Aggiorna" riavvia subito [z]f con le stesse schede. Si spegne nelle opzioni.
@@ -129,7 +129,7 @@ Le stesse che elencano le opzioni (Ctrl+,), dove si possono anche cercare.
 |---|---|
 | Ctrl+T | Apre una nuova scheda |
 | Ctrl+N | Apre una nuova finestra sulla stessa cartella |
-| Ctrl+Shift+P | Apre i profili: schede e anteprima salvate con un nome |
+| Ctrl+Shift+P | Apre i profili: finestre, schede e anteprima salvate con un nome |
 | Canc due volte | Elimina il profilo evidenziato nella tendina dei profili (col mouse: due clic sul cestino) |
 | Ctrl+W · clic centrale sulla scheda | Chiude la scheda |
 | Ctrl+Tab · Ctrl+Shift+Tab | Passa alla scheda successiva · precedente |

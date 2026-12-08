@@ -9,6 +9,29 @@ tenuto, un'altra app) o `(lavoro)` (una rete o un server veri): `/prove-schermo`
 rileggerla. Le voci vecchie si segnano quando una sessione di prove le incontra. Le idee per dopo sono in `docs/idee.md`, le piccole cose da sistemare in
 `docs/da-sistemare.md`; le versioni vecchie sono in `build\` (`z-f-0.N.exe`).
 
+## Profili con tutte le finestre (z-f-dev, dicembre 2026)
+
+Dal prompt 037 (NOVITA 1.0.0-beta.13). Compilato senza avvisi con MSVC e zig l'8/12. Provato da
+Claude l'8/12 con lo schermo (z-f-dev MSVC): un profilo con tre finestre salvato e riaperto uguale
+(posti, schede, voci, anteprime); un profilo di prima (una finestra) aperto con tre finestre ne
+lascia una; tre finestre su tre aperte; "In una finestra nuova"; `--profilo=` con tre finestre; la
+finestra da cui si apre il profilo resta davanti. Dopo l'apertura a catena: un profilo di quattro
+finestre su una sola aperta, al posto delle schede e con `--profilo=`, tutte al loro posto e in
+ordine, la prima davanti. Restano:
+
+- [ ] "In una finestra nuova" con un profilo di quattro finestre: la nuova davanti, le altre sotto,
+  nell'ordine del profilo (con la catena provato solo al posto delle schede e con `--profilo=`).
+
+- [ ] Una finestra ingrandita nel profilo: si riapre ingrandita, e restringendola torna alla misura
+  salvata; una ridotta a icona resta ridotta (salvo quella da cui si apre il profilo).
+- [ ] Due monitor: un profilo salvato con una finestra sul secondo, aperto con il secondo staccato:
+  la finestra compare sul primo.
+- [ ] Una finestra chiusa mentre copia dei file (sparisce subito, si chiude a fine copia): non entra
+  in un profilo salvato intanto, e aprendo un profilo non riceve una parte.
+- [ ] Un profilo aperto al posto delle schede su tre finestre aperte (una ingrandita): l'8/12 il
+  registro ha dato un frame lento di 24 ms, quasi tutto attesa del contesto Direct3D. Ripetere:
+  se torna, va in `docs/da-sistemare.md`.
+
 ## Processo unico, fase 5: un device per tutte le finestre (z-f-dev, dicembre 2026)
 
 Dal prompt 036 (NOVITA 1.0.0-beta.13). Compilato senza avvisi con MSVC e zig l'8/12. Provato da

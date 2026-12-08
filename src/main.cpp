@@ -128,7 +128,7 @@ static LRESULT onCopyData(const COPYDATASTRUCT* cd) {
     if (bar == std::wstring::npos) return 0;
     // finestre_separate: una finestra nuova di questo processo, come Ctrl+N (chi ha avviato [z]f
     // ha già dato al processo il permesso di venire in primo piano)
-    if (A.separateWindows) { winOpenNew(msg.substr(bar + 1), std::wstring(), msg.substr(0, bar)); return 1; }
+    if (A.separateWindows) { winOpenNew(msg.substr(bar + 1), msg.substr(0, bar)); return 1; }
     // Chiusa ma ancora in attesa di un'operazione sui file: riaprire [z]f la fa tornare
     if (A.closePending) { A.closePending = false; ShowWindow(A.hwnd, SW_SHOW); }
     openFromOutside(msg.substr(bar + 1), msg.substr(0, bar));
@@ -298,18 +298,29 @@ static void winsRemove(HWND hwnd) {
     LeaveCriticalSection(&g_winsLock);
 }
 
-// Una finestra da aprire: dalla riga di comando la prima, le altre da winOpenNew o restartOpenRest
+// Questa finestra subito sotto behind, e il primo piano a chi l'aveva prima (fgBefore): ingrandire una
+// finestra la attiva (Windows non ha un "ingrandisci senza attivare"), e SW_SHOWNOACTIVATE non
+// attiva ma mette in cima. SetForegroundWindow riesce: il processo è quello in primo piano
+static void winPutBehind(HWND behind, HWND fgBefore) {
+    if (!behind || !IsWindow(behind)) return;
+    if (GetForegroundWindow() == A.hwnd && fgBefore && fgBefore != A.hwnd && IsWindow(fgBefore)) SetForegroundWindow(fgBefore);
+    SetWindowPos(A.hwnd, behind, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+}
+
+// Una finestra da aprire: dalla riga di comando la prima, le altre da winOpenNew, winOpenPlaced o
+// restartOpenRest
 struct WinStart {
-    std::wstring start, select, profile; // cartella (vuota: schede da riaprire o cartella utente), voce, profilo
+    std::wstring start, select, profile; // cartella (vuota: schede da riaprire o cartella utente), voce, --profilo
     DWORD restartPid = 0;                // dopo un aggiornamento (--riavvio): la prima
-    std::vector<std::wstring> lines;     // dopo un aggiornamento: le schede delle altre, lette dalla prima
+    std::vector<std::wstring> lines;     // le schede da riaprire, già lette: le altre finestre dopo un aggiornamento o un crash, o un profilo
     bool first = false;                  // la prima del processo: avvio grafico ibrido, misure d'avvio
     bool mainInstance = false;           // la prima del processo principale: schede.txt, aggiornamenti
     bool probe = false;                  // --prova-avvio
-    RECT place = {};                     // dopo un aggiornamento: posizione, stato, primo piano
+    RECT place = {};                     // dove riaprirla (aggiornamento, crash, profilo): posizione, stato, primo piano
     int placeState = -1, placeActive = 0;
     int show = SW_SHOWNORMAL;            // come mostrarla (la prima: come chiede chi avvia [z]f)
     HWND opener = nullptr;               // la finestra che l'ha chiesta: l'avviso se non parte
+    HWND behind = nullptr;               // compare sotto questa, senza attivarsi: le altre di un riavvio, un crash o un profilo
 };
 
 // Una finestra in più che non parte: l'avviso nella finestra che l'ha chiesta (startFailed). e 0:
@@ -389,7 +400,7 @@ static int winRun(WinStart& s) {
     A.scale = pGetDpiForWindow ? pGetDpiForWindow(A.hwnd) / 96.0f : g_sysScale;
 
     // Prima lettura (cartella e barra laterale) in parallelo con l'inizializzazione della GPU
-    if (deferStart) { A.startDeferred = true; A.startDefault = start; }
+    if (deferStart) { A.startDeferred = true; A.startDefault = start; InterlockedExchange(&WIN_LIVE->starting, 1); }
     else navigate(start, 0, s.select);
     sideStartFast();
 
@@ -400,11 +411,16 @@ static int winRun(WinStart& s) {
     // (prove\ime-avvio.cpp), e qui ritarderebbe il contenuto. Ridotta a icona o ingrandita (come
     // chiede chi avvia [z]f) si mostra come prima.
     int show = s.show;
-    if (s.placeState >= 0) // dopo un aggiornamento: com'era, e in primo piano solo quella che lo era
+    if (s.placeState >= 0) // dopo un aggiornamento, un crash, un profilo: com'era, e in primo piano solo quella che lo era
         show = s.placeState == 1 ? (s.placeActive ? SW_SHOWMAXIMIZED : SW_MAXIMIZE) : s.placeState == 2 ? SW_SHOWMINNOACTIVE
              : s.placeActive ? SW_SHOWNORMAL : SW_SHOWNOACTIVATE;
+    else if (s.behind) show = SW_SHOWNOACTIVATE; // un posto illeggibile (scritto a mano) non la porta davanti
     bool activateLater = show == SW_SHOWNORMAL || show == SW_SHOW || show == SW_SHOWDEFAULT;
-    ShowWindow(A.hwnd, activateLater ? SW_SHOWNOACTIVATE : s.placeState >= 0 ? show : SW_SHOWDEFAULT);
+    HWND fgBefore = GetForegroundWindow();
+    ShowWindow(A.hwnd, activateLater ? SW_SHOWNOACTIVATE : s.placeState >= 0 || s.behind ? show : SW_SHOWDEFAULT);
+    // Le altre finestre di un profilo, un riavvio o un crash compaiono sotto la precedente, e quella
+    // in primo piano resta davanti, anche se una si ingrandisce
+    winPutBehind(s.behind, fgBefore);
     UpdateWindow(A.hwnd);
     A.stWindow = winAgeMs();
 
@@ -597,19 +613,18 @@ static void winLaunch(WinStart* s) {
     startFailed(L"Impossibile aprire una nuova finestra", std::wstring(), e ? e : ERROR_GEN_FAILURE);
 }
 
-// "Nuova finestra" (path vuoto: la cartella utente), un profilo in una finestra nuova, o una
-// cartella aperta da fuori con finestre_separate (con la voce da selezionare)
-static void winOpenNew(const std::wstring& path, const std::wstring& profile, const std::wstring& select) {
+// "Nuova finestra" (path vuoto: la cartella utente) o una cartella aperta da fuori con
+// finestre_separate (con la voce da selezionare)
+static void winOpenNew(const std::wstring& path, const std::wstring& select) {
     WinStart* s = new WinStart;
     s->start = path;
     s->select = select;
-    s->profile = profile;
     winLaunch(s);
 }
 
-// Posizione e stato di una finestra che si riapre dopo un aggiornamento: "sinistra,alto,destra,basso,
-// stato,primo piano" (stato 1 ingrandita, 2 ridotta a icona), da --finestra= o da riavvio-<pid>.txt
-// (restartLaunch, restartQueue)
+// Posizione e stato di una finestra da riaprire: "sinistra,alto,destra,basso,stato,primo piano"
+// (stato 1 ingrandita, 2 ridotta a icona), scritto da placeText: --finestra= e riavvio-<pid>.txt
+// dopo un aggiornamento (restartLaunch, restartQueue), schede.txt dopo un crash, un profilo
 static bool placeParse(const wchar_t* p, WinStart& s) {
     long v[6];
     int n = 0;
@@ -627,18 +642,54 @@ static bool placeParse(const wchar_t* p, WinStart& s) {
     return true;
 }
 
-// Dopo un aggiornamento, un crash o con riapri_schede: le altre finestre del processo di prima, ognuna
-// al suo posto e con le sue schede (A.restartRest, da onStartTabs nella prima finestra, che ha letto
-// riavvio-<pid>.txt o schede.txt).
-// Le apre il ciclo di winRun quando la prima ha il suo frame e il suo device definitivo
+// Dopo un aggiornamento, un crash, con riapri_schede o con un profilo: le altre finestre, ognuna al suo
+// posto e con le sue schede (A.restartRest, da onStartTabs, che le ha trovate dopo le righe
+// "finestra=" di riavvio-<pid>.txt, schede.txt o delle righe di un profilo).
+// Le apre il ciclo di winRun quando questa ha il suo frame e il suo device definitivo. Una alla volta:
+// la prossima ha le righe delle altre e le apre lei sotto di sé, così l'ordine dall'alto in basso è
+// quello del file (aperte tutte da qui, ognuna dal suo thread, starebbero in un ordine a caso)
 static void restartOpenRest() {
-    for (RestartRest& r : A.restartRest) {
-        WinStart* s = new WinStart;
-        placeParse(r.place.c_str(), *s);
-        s->lines = std::move(r.lines);
-        winLaunch(s);
+    if (A.restartRest.empty()) return;
+    RestartRest& r = A.restartRest[0];
+    WinStart* s = new WinStart;
+    placeParse(r.place.c_str(), *s);
+    if (!s->placeActive) s->behind = A.hwnd; // dopo un aggiornamento quella che era in primo piano torna davanti
+    s->lines = std::move(r.lines);
+    for (size_t k = 1; k < A.restartRest.size(); k++) {
+        s->lines.push_back(L"finestra=" + A.restartRest[k].place);
+        s->lines.insert(s->lines.end(), A.restartRest[k].lines.begin(), A.restartRest[k].lines.end());
     }
     A.restartRest.clear();
+    winLaunch(s);
+}
+
+// Una finestra di un profilo (profiles.cpp): al suo posto (vuoto o illeggibile: dove la mette
+// Windows), con le righe del profilo come le schede da riaprire; behind: sotto questa, senza
+// attivarsi (nullptr: davanti alle altre)
+static void winOpenPlaced(const std::wstring& place, std::vector<std::wstring> lines, HWND behind) {
+    WinStart* s = new WinStart;
+    if (placeParse(place.c_str(), *s)) s->placeActive = behind ? 0 : 1;
+    else s->placeState = -1;
+    s->behind = behind;
+    s->lines = std::move(lines);
+    winLaunch(s);
+}
+
+// Questa finestra al posto di un profilo (placeText): la posizione normale, poi ingrandita o no.
+// behind: la finestra sopra di lei (nullptr se è quella dove si è scelto il profilo, che allora non
+// si riduce a icona); quella in primo piano resta davanti
+static void winPlaceSet(const std::wstring& place, HWND behind) {
+    WinStart s;
+    if (!placeParse(place.c_str(), s)) return;
+    WINDOWPLACEMENT wp = { sizeof(wp) };
+    if (!GetWindowPlacement(A.hwnd, &wp)) return;
+    wp.flags = 0;
+    wp.rcNormalPosition = s.place;
+    wp.showCmd = s.placeState == 1 ? SW_SHOWMAXIMIZED : s.placeState == 2 && behind ? SW_SHOWMINNOACTIVE
+               : behind ? SW_SHOWNOACTIVATE : SW_SHOWNORMAL;
+    HWND fgBefore = GetForegroundWindow();
+    SetWindowPlacement(A.hwnd, &wp);
+    winPutBehind(behind, fgBefore);
 }
 
 int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
@@ -661,7 +712,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
         else if (!wcscmp(argv[i], L"--prova-avvio")) s.probe = true; // prove\avvio.bat
         else if (!wcsncmp(argv[i], L"--riavvio=", 10)) s.restartPid = (DWORD)wcstoul(argv[i] + 10, nullptr, 10);
         else if (!wcscmp(argv[i], L"--principale")) principal = true; // il processo principale che si riapre
-        else if (!wcsncmp(argv[i], L"--profilo=", 10)) s.profile = argv[i] + 10; // profiles.cpp, profileOpen
+        else if (!wcsncmp(argv[i], L"--profilo=", 10)) s.profile = argv[i] + 10; // profiles.cpp, profileFind
         else if (!wcsncmp(argv[i], L"--finestra=", 11)) placeParse(argv[i] + 11, s);
         else if (!wcsncmp(argv[i], L"--aggiorna-da=", 14)) U.base = argv[i] + 14; // prova: server locale invece di GitHub
         if (argv[i][0] == L'-' && argv[i][1] == L'-') newWindow = true; // --new-window, --gpu=..., prove

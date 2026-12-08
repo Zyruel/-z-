@@ -70,7 +70,7 @@ static Shortcut kFiles[] = {
 static Shortcut kTabs[] = {
     { { K(M_TAB_NEW, KC, 'T') }, L"Apre una nuova scheda" },
     { { K(M_NEW_WINDOW, KC, 'N') }, L"Apre una nuova finestra sulla stessa cartella" },
-    { { K(M_PROFILE_MENU, KC | KS, 'P') }, L"Apre i profili: schede e anteprima salvate con un nome" },
+    { { K(M_PROFILE_MENU, KC | KS, 'P') }, L"Apre i profili: finestre, schede e anteprima salvate con un nome" },
     { { { L"Canc due volte", 0 } }, L"Elimina il profilo evidenziato nella tendina dei profili (col mouse: due clic sul cestino)" },
     { { K(M_TAB_CLOSE, KC, 'W'), { L"clic centrale sulla scheda", 0 } }, L"Chiude la scheda" },
     { { { L"Ctrl+Tab", 0 }, { L"Ctrl+Shift+Tab", 0 } }, L"Passa alla scheda successiva · precedente" },

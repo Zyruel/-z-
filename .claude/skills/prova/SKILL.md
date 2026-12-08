@@ -164,7 +164,9 @@ può (con il controllo dello schermo); altrimenti gli si chiede uno screenshot. 
 - `libero.ps1`: da quanti secondi il PC non riceve mouse né tastiera; le prove che portano finestre
   in primo piano partono solo a PC libero;
 - `finestre.ps1`: le finestre di z-f-dev con PID, posizione e misura (pixel veri, per
-  `sposta.ps1`), titolo e riga di comando; al posto di `Get-CimInstance` scritto a mano;
+  `sposta.ps1`), titolo e riga di comando; al posto di `Get-CimInstance` scritto a mano. Tutte le
+  finestre di ogni processo, dall'alto in basso, con quella in primo piano, ingrandita, ridotta o
+  nascosta e il posto da non ingrandita (quello di un profilo);
 - `finestre-prova.py <prova>` (`python -I prove/finestre-prova.py …`): più finestre dello stesso
   processo (Ctrl+N) senza lo strumento dello schermo, con tasti veri, catture e confronto dei
   pixel. Prove: `impostazioni` (un'opzione di [z]f arriva all'altra finestra, una della finestra
@@ -379,7 +381,7 @@ può (con il controllo dello schermo); altrimenti gli si chiede uno screenshot. 
     `mouse_move` di qualche pixel e `wait` di 1 s prima del tasto premuto.
 - **Due finestre dello stesso processo** (Ctrl+N): le prove senza schermo sono in
   `finestre-prova.py` (sezione 3). `taskkill //PID` senza `/F` ne chiude una per volta: con due
-  finestre si ripete (4/12). `finestre.ps1` e `sposta.ps1` vedono solo la
+  finestre si ripete (4/12). `finestre.ps1` le vede tutte, `sposta.ps1` solo la
   prima per PID. Per affiancarle: Win+→ sulla seconda, poi un clic sulla miniatura della prima
   nell'aiuto di Windows per affiancare (4/12 sera). Nell'aiuto possono comparire finestre di
   Zyruel: si clicca solo z-f-dev.
@@ -466,6 +468,8 @@ segnalare:
   cambia;
 - `chiusura: file salvati` a ogni chiusura della finestra principale (0,2–0,8 ms): si segnala
   solo se supera qualche millisecondo;
+- `profilo: finestre raccolte` a ogni salvataggio di un profilo, col numero di finestre in esadecimale
+  (0,4 ms con 3): si segnala solo se supera qualche millisecondo;
 - il passaggio WARP → GPU può arrivare anche come `messaggio lento 0x0113` (circa 50 ms, al
   posto di `0x8002`): è il timer che lo rimanda se l'interfaccia è occupata (`hybrid.cpp`).
 

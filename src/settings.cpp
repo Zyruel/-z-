@@ -31,7 +31,7 @@
 //                          "griglia" di viste.txt, che diventano Icone piccole, medie o grandi
 //   riapri_schede=0        1: all'avvio si riaprono tutte le finestre con le schede che avevano alla chiusura (schede.txt)
 //   finestre_separate=0    1: una cartella aperta da fuori (doppio clic, altri programmi) apre una finestra nuova, non una scheda
-//   profili_apertura=schede  un profilo scelto prende il posto delle schede della finestra; finestra: si apre in una finestra nuova
+//   profili_apertura=schede  un profilo scelto prende il posto delle finestre aperte; finestra: le sue finestre si aprono nuove
 //   aggiornamenti=1        0: niente controllo automatico degli aggiornamenti (il clic sulla versione nelle opzioni controlla lo stesso)
 //   aggiornamenti_beta=1   anche le beta; senza la riga: sì se la versione in uso è una beta
 //   aggiornamenti_ultimo=0 ultimo controllo degli aggiornamenti (secondi dal 1970): uno al giorno
