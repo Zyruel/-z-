@@ -223,6 +223,21 @@ struct ListPane : TabList {
     int sortC[COL_COUNT] = {}, sortN = 0;
 };
 
+// Il confronto della data che watchCheck chiede all'osservatore di una lista (watch.cpp): la data della
+// lettura. La scrive il thread UI e la legge il thread dell'osservatore, con Interlocked. Uno per
+// osservatore (ogni riquadro ha il suo, e muore con lui), e il thread ne tiene una copia del shared_ptr
+struct WatchCheck { volatile LONG64 since = 0; };
+
+// L'osservatore della cartella mostrata dall'anteprima, uno per Preview (watch.cpp). gen viene da
+// genNew, unica nella finestra, perché WM_APP_PVCHANGED dica di quale riquadro è
+struct PvWatch {
+    HANDLE stop = nullptr;
+    uint64_t gen = 0;
+    std::wstring path;
+    bool changePending = false; // una rilettura aspetta il timer 17: le notifiche intanto si sommano
+    bool off = false;           // l'osservatore si è perso: F5 riprova, come per la lista (watching)
+};
+
 // La navigazione di una lista: cronologia, caricamento, osservatore, voce attesa alla rilettura. Della
 // lista principale (base di PaneState, quindi di App); un riquadro non attivo la tiene nel suo
 // PaneState (Pane::st).
@@ -231,6 +246,12 @@ struct ListPane : TabList {
 struct ListNav {
     std::vector<HistStep> back, fwd;
     uint64_t gen = 0;
+    // L'osservatore della lista (watch.cpp): uno per riquadro, sulla cartella della sua scheda attiva.
+    // stop, thread e check sono dei thread di lavoro finché non si fermano; path è la cartella che
+    // guarda (watchingPath); chk il confronto della data, condiviso con il thread (watchCheck)
+    HANDLE watchStop = nullptr, watchThread = nullptr, watchCheckEv = nullptr;
+    std::wstring watchPath;
+    std::shared_ptr<WatchCheck> watchChk;
     bool loading = false;
     double loadStart = 0;
     std::wstring loadPath;       // cartella in caricamento (navigazione, non ricarica)
@@ -291,6 +312,14 @@ struct PaneState : ListPane, ListNav {
     float tabLineX = -1, tabLineW = 0;     // indicatore della scheda attiva che scorre
     float footY = 0;                       // fondo della barra di stato: il riquadro, o l'anteprima in basso
     float viewX = 0, viewW = 0;            // controllo della vista nella barra di stato (render lo misura)
+    // L'avviso in basso (notice): del riquadro da cui viene, che lo mostra nella sua barra anche se
+    // non è attivo (DESIGN §7, "Avvisi dei riquadri"). Non è in ListPane: scritto dentro il PaneScope
+    // dell'anteprima, resta del riquadro
+    std::wstring error;
+    bool errorIsInfo = false;  // il messaggio è un'informazione, non un errore
+    double noticeUntil = 0;    // quando scade (nowMs; panesNoticeTimer)
+    bool noticeKeep = false;   // l'avviso resta all'arrivo della prossima cartella (cartella sparita)
+    uint64_t noticeGen = 0;    // gen del caricamento in corso quando è arrivato l'avviso (0: nessuno)
 };
 
 // Un riquadro della finestra (panes.cpp). Quello attivo vive nei campi di App (la base PaneState),
@@ -325,7 +354,6 @@ struct PaneNode {
 struct App : PaneState {
     HWND hwnd = nullptr;      // finestra principale (riceve tutto l'input)
     PopupMenu menu;
-    bool errorIsInfo = false;        // il messaggio in basso è un'informazione, non un errore
     HWND viewWnd = nullptr;   // finestra figlia su cui disegna la swapchain corrente
     HINSTANCE inst = nullptr;
     bool switched = false;    // ibrido: già passati alla GPU?
@@ -357,7 +385,6 @@ struct App : PaneState {
     double verbMs = 0;   // comando della shell senza menu (Shift+Canc, Proprietà): preparazione sul thread
     int verbItems = 0;
 
-    std::wstring error;
     double sortMs = 0, frameMs = 0, startupMs = 0;
     double execMs = 0, presentMs = 0, execMax = 0; // misurati solo con F12 aperto
     double gpuMs = 0, gpuMax = 0, prepMax = 0, presentMax = 0;
@@ -511,7 +538,8 @@ struct App : PaneState {
     struct ThumbStats {
         double ms[4] = {}; int n[4] = {}, miss = 0, failed = 0;
         double texMs = 0, texMax = 0, firstMs = 0, atlasMs = 0; // atlasMs: creazione di un atlante delle miniature, 64 o 16 MB (UI)
-        double syncMs = 0, syncMax = 0, cellsMs = 0, cellsMax = 0; // thread UI: thumbsFrame, disegno delle voci
+        double syncMs = 0, syncMax = 0, cellsMs = 0, cellsMax = 0; // thread UI: risultati e richieste (thumbsBeginFrame + thumbsFrame), disegno delle voci
+        double beginMs = 0; // il pezzo di syncMs di thumbsBeginFrame (risultati, potature), una volta per frame
         int inRam = 0, onGpu = 0, threads = 0;
         double ramMB = 0, vramMB = 0;
     } th;
@@ -565,8 +593,6 @@ struct App : PaneState {
     int updBeta = -1;          // aggiornamenti_beta: 1 anche le beta, 0 solo le stabili, -1 come la versione in uso
     long long updLast = 0;     // ultimo controllo riuscito, secondi Unix
     bool closePending = false; // chiusa durante un'operazione sui file: nascosta finché non finisce
-    bool noticeKeep = false;   // l'avviso resta all'arrivo della prossima cartella (cartella sparita)
-    uint64_t noticeGen = 0;    // A.gen del caricamento in corso quando è arrivato l'avviso (0: nessuno)
     double shellObjMs = 0;     // ultimo oggetto per la selezione sul thread UI (Copia, Taglia, trascinamento)
 };
 
@@ -609,13 +635,16 @@ static inline uint64_t genNew() { return ++A.genLast; }
 // Dentro un PaneOn App è un riquadro non attivo, reso attivo per un momento (panes.cpp): la sua lista,
 // le sue schede, *t_cb e *t_pv sono i suoi. Quello che è della finestra e segue il riquadro attivo
 // non gira per lui: il layout si rimanda all'uscita (quello della finestra, col riquadro attivo); il
-// titolo, del riquadro attivo, non cambia (solo schede.txt); osservatori, code delle dimensioni e
-// dei collegamenti restano al riquadro attivo, come per le schede. La navigazione invece gira
-// dentro: la sua generazione la riporta a questo riquadro.
+// titolo, del riquadro attivo, non cambia (solo schede.txt); le code delle dimensioni e dei
+// collegamenti restano al riquadro attivo (come la finestra attiva se le prende). Gli osservatori
+// (della lista e dell'anteprima) sono di ogni riquadro e girano dentro: le loro notifiche arrivano
+// col PaneOn del riquadro (watchDeliver). La navigazione gira dentro: la sua generazione la riporta
+// a questo riquadro.
 // i < 0 o il riquadro attivo: nessuno scambio, per gli scope condizionali. Dentro un PaneScope non
 // si entra (App è un'anteprima): chi consegna lo rimanda con g_paneAfter
 static thread_local int g_paneOther = 0;
 static thread_local bool g_paneLayout = false; // layout chiesto dentro un PaneOn: lo fa l'uscita
+static thread_local uint32_t g_paneReal = 0; // l'id del riquadro attivo vero, mentre un PaneOn ne rende attivo un altro
 struct PaneOn {
     uint32_t back = 0;                // il riquadro attivo, da rimettere all'uscita (0: nessuno scambio)
     explicit PaneOn(int i);
@@ -623,8 +652,16 @@ struct PaneOn {
     PaneOn(const PaneOn&) = delete;
     PaneOn& operator=(const PaneOn&) = delete;
 };
+// L'id del riquadro attivo, anche dentro un PaneOn (dove A.pane è quello reso attivo per un momento)
+static inline uint32_t paneActiveId() { return g_paneOther ? g_paneReal : A.panes[(size_t)A.pane].id; }
+static int paneIndex(uint32_t id);        // panes.cpp: l'indice del riquadro con questo id (-1 se chiuso)
 static int paneOfListGen(uint64_t gen);   // panes.cpp: il riquadro non attivo che aspetta questa lettura (-1 nessuno)
 static int paneOfPreview(uint32_t owner); // panes.cpp: il riquadro della cui anteprima è owner (-1 nessuno; A.pane l'attivo)
+static void watchDeliver(UINT msg, uint64_t gen, LPARAM lp); // panes.cpp: una notifica dell'osservatore (WM_APP_DIRCHANGED, DIRMOVED, PVCHANGED) al suo riquadro
+static void panesWatchTimer(UINT id);     // panes.cpp: scatta il timer 3 (liste) o 17 (anteprime): i riquadri che aspettano una rilettura
+static bool panesWatchPending(bool pv);   // panes.cpp: un riquadro aspetta una rilettura da una notifica (lista o anteprima)
+static void panesWatchStop();             // panes.cpp: alla chiusura, gli osservatori dei riquadri non attivi
+static PvWatch& pvWatchOf();              // preview.cpp: l'osservatore dell'anteprima del riquadro di App (PV.watch)
 static void panesFree();                  // panes.cpp: alla chiusura, i riquadri non attivi
 static void panesDeviceChanged();         // panes.cpp: le texture delle anteprime dei riquadri non attivi, sul device nuovo
 static void panesLayout();                // panes.cpp: rettangoli dei riquadri e il layout di ognuno (da layout)
@@ -647,6 +684,8 @@ static bool paneCloseLast();              // panes.cpp: l'ultima scheda del riqu
 static void paneNext(int dir);            // panes.cpp: F6, Maiusc+F6
 static void panesOthers(void (*f)());     // panes.cpp: f in ogni riquadro non attivo (PaneOn)
 static void panesLoadingTimer();          // panes.cpp: "caricamento…" di un riquadro che carica ancora (timer 2)
+static void panesNoticeTimer();           // panes.cpp: gli avvisi scaduti di tutti i riquadri si tolgono, il timer 1 va al prossimo
+static void panesDriveArrived(DWORD units); // panes.cpp: unità arrivate (WM_DEVICECHANGE, maschera delle lettere): gli osservatori persi lì, in tutti i riquadri, ripartono
 static int paneEdgeAt(int x, int y);      // panes.cpp: il bordo tra due riquadri sotto il punto (nodo, -1 nessuno)
 static bool paneEdgeDown(int x, int y, bool dbl); // panes.cpp: pressione su un bordo tra riquadri
 static bool paneDragMove(int x, int y);   // panes.cpp
@@ -802,6 +841,8 @@ static void thumbsFrame(int first, int last, bool preview); // thumbs.cpp: voci 
 static void drawThumb(int vi, const Box& box, bool hidden, double now, bool preview); // thumbs.cpp: miniatura o icona nel riquadro
 static void thumbsDeviceChanged();                   // thumbs.cpp: passaggio WARP → GPU
 static void thumbsPreviewIdle();                     // thumbs.cpp: l'anteprima non mostra una cartella in questo frame
+static void thumbsBeginFrame();                      // thumbs.cpp: una volta per frame, prima dei riquadri
+static void thPaneClosed(uint32_t paneId);           // thumbs.cpp: un riquadro si chiude: i suoi client di miniature se ne vanno
 static float updIconW();                             // update.cpp: spazio dell'icona di stato dell'aggiornamento
 static void drawUpdateIcon(float x, float y, float w, float h, float k); // update.cpp: accanto alla versione
 static void winOpenNew(const std::wstring& path, const std::wstring& select = std::wstring()); // main.cpp: un'altra finestra nello stesso processo

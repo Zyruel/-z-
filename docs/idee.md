@@ -272,6 +272,20 @@ Due cartelle una accanto all'altra (o una sotto l'altra), fino a quattro.
   - **Scorciatoie per dividere** (prompt 041, 8/12/2026; scelte Alt+Shift+→ e ↓): Ctrl+\ e
     Ctrl+Shift+\ (come "Dividi editor" di VS Code, con una mano sola, ma il tasto non dice la
     direzione); Ctrl+Shift+D e Ctrl+Shift+E (E non ricorda "in basso", e Ctrl+D è accanto).
+  - **Osservatori e miniature dei riquadri non attivi** (prompt 042, 8/12/2026; Claude, da
+    confermare): un osservatore per la scheda attiva di ogni riquadro, e due atlanti per finestra
+    condivisi (non uno per riquadro: 64 MB sulla scheda video ciascuno e un'altra texture nello
+    shader). Non prese: aggiornare i riquadri non attivi solo all'attivazione (la cartella
+    resterebbe vecchia a occhio); una coda di totali delle cartelle e una dei collegamenti per
+    riquadro (una per finestra, che segue il riquadro attivo: i totali e le destinazioni dei
+    riquadri non attivi arrivano quando li si attiva; da rivedere se un riquadro in Dettagli con i
+    totali acceso accanto a un altro lo rende lento).
+  - **Avviso di un riquadro non attivo nella barra del riquadro attivo** (prove del prompt 042,
+    8/12/2026; scelto da Zyruel: nella barra del riquadro da cui viene): costo zero, ma un avviso
+    su un altro riquadro si legge come se riguardasse quello attivo.
+  - **Osservatore perso che riparte solo all'attivazione del riquadro** (prove del prompt 042,
+    8/12/2026; scelto da Zyruel: riparte quando l'unità torna): costo zero, ma una lista visibile
+    resta vecchia senza dirlo.
 
 ### Aprire due file in un programma di confronto (Zyruel, 08/12/2026)
 

@@ -42,6 +42,25 @@ la voce passa in "Da correggere" con "deciso da Zyruel il …, motivo: …". Il 
   - `panesMinSize` usa la barra laterale com'è: stringendo la finestra si ferma prima che la barra
     ceda fino a `SIDE_MIN`;
   - l'avviso di F6 con un riquadro solo scrive i tasti a mano invece di prenderli da `kShortcuts`.
+- [ ] **Riquadri: l'esito di un lavoro compare nel riquadro attivo quando finisce** (dal controllo
+  delle correzioni del prompt 042, 8/12; non visto a schermo). Gli avvisi dati dentro il `PaneOn`
+  di un riquadro (osservatore, lettura) vanno nella sua barra, ma gli esiti dei lavori (`onFileJob`,
+  `onFsDone`, annulla, `onZipJob`) arrivano nel riquadro attivo nel momento in cui finiscono:
+  Incolla nel riquadro A, clic su B prima della fine, e "N elementi copiati in …" compare in B.
+  "Estrazione dall'archivio…" si rinnova (`zipOnTimer`) nel riquadro attivo di quel momento: dopo
+  F6 per circa 1 s si vede in tutti e due. DESIGN §7, "Avvisi dei riquadri", dice "nel riquadro da
+  cui viene". Strade: i lavori portano l'id del riquadro che li ha chiesti (`paneActiveId` alla
+  partenza, vicino a `hereNow`) e l'esito va lì in un `PaneOn`; oppure DESIGN dice che l'esito di
+  un lavoro arriva nel riquadro attivo alla fine, dove si sta guardando.
+- [ ] **Riquadri: zip e Questo PC riletti a ogni attivazione** (dal controllo delle correzioni del
+  prompt 042, 8/12; c'era già prima). Dentro uno zip e in Questo PC non c'è un osservatore
+  (`startWatch` esce subito), quindi `A.watching` resta falso e `watchRetry` li tratta come
+  osservatori persi: ogni clic o F6 che attiva il riquadro rilegge l'archivio o le unità, su un
+  thread. Anche all'arrivo di un'unità, per uno zip su quella lettera. Strade: `watchRetry` salta
+  gli zip (F5 rilegge l'archivio se è cambiato) e Questo PC; oppure tenerlo, perché la rilettura
+  costa poco e mostra le unità o l'archivio aggiornati. Un caso dubbio dallo stesso controllo:
+  `panesDriveArrived` non fa niente se `WM_DEVICECHANGE` arriva dentro un `PaneOn`
+  (`g_paneOther`); nessun caso concreto trovato, da rimandare all'uscita o da spiegare nel commento.
 
 - [ ] **Rettangolo e Ctrl+rotellina: la lista e l'anteprima di una cartella fanno diverso** (visto da
   Claude il 3/12 nelle prove della 1.0.0-beta.12, da chiarire se è voluto; `listmouse.cpp`, il
@@ -58,6 +77,11 @@ la voce passa in "Da correggere" con "deciso da Zyruel il …, motivo: …". Il 
   continuare, la voce si toglie.
 
 ## Da correggere
+
+- [ ] **DESIGN §7, "Riquadri": storia e voce lunga** (dal controllo delle correzioni del prompt 042,
+  8/12; `documenti.py`). La voce "Riquadri non attivi" ha 104 parole (soglia 100), e lei e "Avvisi
+  dei riquadri" hanno "(Zyruel, 8/12: …)": data e provenienza vanno in `locale/scelte-design.md`,
+  in DESIGN resta il motivo. Proposta: l'osservatore perso in una voce a sé.
 
 - [ ] **`prove/cartella.sh --apri` con la misura della finestra** (prompt 041): nelle prove dei
   riquadri la finestra di prova si è aperta 6 volte e ogni volta si è dovuto chiamare anche

@@ -322,11 +322,11 @@ static void drawListItems(double dt, double now, bool preview, bool cursor) {
     itemsInSpan(s0, s0 + viewLen(), first, last);
     drawGroupHeads(s0, ox, oy);
     double ts = nowMs();
-    thumbsFrame(gridView() ? first : -1, gridView() ? last : -1, preview); // miniature: risultati arrivati, richieste
+    thumbsFrame(gridView() ? first : -1, gridView() ? last : -1, preview); // miniature: richieste di questa lista
     wchar_t buf[64];
     if (gridView()) {
         if (!preview) {
-            A.th.syncMs = nowMs() - ts;
+            A.th.syncMs = nowMs() - ts + A.th.beginMs; // più i risultati e le potature del frame (thumbsBeginFrame)
             A.th.syncMax = std::max(A.th.syncMax, A.th.syncMs);
         }
         ts = nowMs();
@@ -658,8 +658,8 @@ static void paneDraw(double dt, double now) {
             }
         }
         float leftMax = rightX - px(ui::GAP_L);
-        // L'avviso è della finestra: si legge nella barra del riquadro attivo, dove si è appena agito
-        if (act && !A.error.empty()) drawText(leftX, y, A.error, A.errorIsInfo ? C_ACCENT : C_ERR, leftMax);
+        // L'avviso è del riquadro: si legge nella sua barra, anche se non è attivo (DESIGN §7)
+        if (!A.error.empty()) drawText(leftX, y, A.error, A.errorIsInfo ? C_ACCENT : C_ERR, leftMax);
         else if (A.loading && nowMs() - A.loadStart > ui::LOADING_AFTER) drawText(leftX, y, L"caricamento\x2026", 12, C_DIM, leftMax);
     }
 }
@@ -730,6 +730,7 @@ static void render() {
     mapVB();
 
     double now = t0;
+    thumbsBeginFrame(); // risultati arrivati e potature delle miniature: della finestra, una volta per frame
     panesDraw(dt, now); // i riquadri non attivi, poi quello attivo (panes.cpp, paneDraw)
     drawSidebar(dt);
     panesDrawEdges();

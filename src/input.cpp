@@ -649,8 +649,11 @@ static LRESULT CALLBACK wndProcImpl(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         onThumbResults();
         return 0;
     case WM_DEVICECHANGE: // unità collegata o scollegata, disco inserito o tolto
-        if (wp == 0x8000 /*DBT_DEVICEARRIVAL*/ || wp == 0x8004 /*DBT_DEVICEREMOVECOMPLETE*/) {
+        if (wp == DBT_DEVICEARRIVAL || wp == DBT_DEVICEREMOVECOMPLETE) {
             sideLoad(true);
+            // Le lettere arrivate: ripartono solo gli osservatori persi su quelle unità
+            if (wp == DBT_DEVICEARRIVAL && lp && ((const DEV_BROADCAST_HDR*)lp)->dbch_devicetype == DBT_DEVTYP_VOLUME)
+                panesDriveArrived(((const DEV_BROADCAST_VOLUME*)lp)->dbcv_unitmask);
         }
         return TRUE;
     case WM_SETTINGCHANGE: // modalità chiaro/scuro delle app cambiata in Windows: con "Come Windows" la si segue
@@ -688,16 +691,16 @@ static LRESULT CALLBACK wndProcImpl(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         sessionTouch(); // la finestra si riapre dove è adesso
         break;
     case WM_APP_DIRCHANGED:
-        onDirChanged((uint64_t)wp, (int)lp);
+        watchDeliver(WM_APP_DIRCHANGED, (uint64_t)wp, lp);
         return 0;
     case WM_APP_ICON:
         onIconResults();
         return 0;
     case WM_APP_DIRMOVED:
-        onDirMoved((uint64_t)wp, (wchar_t*)lp);
+        watchDeliver(WM_APP_DIRMOVED, (uint64_t)wp, lp);
         return 0;
     case WM_APP_PVCHANGED:
-        onPreviewDirChanged((uint64_t)wp, (int)lp);
+        watchDeliver(WM_APP_PVCHANGED, (uint64_t)wp, lp);
         return 0;
     case WM_MOVE: // anche spostata senza trascinarla (Win+Maiusc+freccia su un altro monitor)
         if (!A.inSizeMove) sessionTouch();
@@ -752,21 +755,21 @@ static LRESULT CALLBACK wndProcImpl(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         if (wp == 20) { pvSelTick(); return 0; } // selezione del testo dell'anteprima trascinata oltre i bordi
         if (wp == 11 || wp == 12) { previewOnTimer(wp); return 0; }
         if (wp == 6) { if (T.waiting) tipShow(); KillTimer(hwnd, 6); return 0; }
-        if (wp == 1) { A.error.clear(); KillTimer(hwnd, 1); }
+        if (wp == 1) panesNoticeTimer(); // un avviso scaduto, in qualunque riquadro
         if (wp == 2) { KillTimer(hwnd, 2); panesLoadingTimer(); } // un altro riquadro che carica: anche il suo "caricamento…"
         if (wp == 9) KillTimer(hwnd, 9); // "Vai a": cartella lenta da leggere, si mostra "caricamento…"
         if (wp == 21) { KillTimer(hwnd, 21); favSpinTimer(); } // preferito-file che non si è ancora aperto: l'anello (favOpening), e il prossimo
         if (wp == 22) { KillTimer(hwnd, 22); profilesRetry(); return 0; } // profili.txt non ancora scritto
         if (wp == 23) { sessionOnTimer(); return 0; } // schede.txt dopo una serie di cambi
         if (wp == 24) { sessionReopenOver(); return 0; } // finestre riaperte dopo un crash: di nuovo "aperto="
-        if (wp == 3) { watchTimerStop(); requestRefresh(); }
+        if (wp == 3) panesWatchTimer(3); // le liste che aspettano una rilettura, in ogni riquadro
         if (wp == 4) { KillTimer(hwnd, 4); onGpuReady(); }
         if (wp == 13) { KillTimer(hwnd, 13); if (A.gpuLost) devLost(G.d); return 0; } // GPU persa: nuovo tentativo (hybrid.cpp)
         if (wp == 18) { KillTimer(hwnd, 18); g_sizeRefilter = false; if (viewUsesDirTotals()) refilterQuiet(); return 0; } // totali di cartelle arrivati, col filtro o i gruppi per Dimensione
         if (wp == 19) { onDayChange(false); return 0; } // mezzanotte: filtri e gruppi per data
         if (wp == 14) { zipOnTimer(); return 0; } // estrazione da uno zip che dura
         if (wp == 15) { updOnTimer(); return 0; } // aggiornamento: un controllo al giorno
-        if (wp == 17) { KillTimer(hwnd, 17); g_pvChangePending = false; previewRefresh(); return 0; } // cartella dell'anteprima cambiata: al massimo una rilettura ogni WATCH_BATCH
+        if (wp == 17) { panesWatchTimer(17); return 0; } // cartella dell'anteprima cambiata: al massimo una rilettura ogni WATCH_BATCH
         A.dirty = true;
         return 0;
     case WM_KEYDOWN:

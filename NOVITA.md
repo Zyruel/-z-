@@ -32,8 +32,12 @@ meglio o in modo diverso) e **Correzioni** (errori sistemati). Una parte senza v
   riga del percorso, la sua lista e la sua anteprima; si divide quante volte si vuole, finché un
   riquadro resta abbastanza grande. Un clic attiva un riquadro, F6 e Shift+F6 passano da uno
   all'altro, il bordo tra due riquadri si trascina (doppio clic: metà e metà), e un riquadro si
-  chiude con la sua ultima scheda. Per ora i riquadri non attivi non vedono i cambiamenti della
-  cartella e in Icone mostrano le icone al posto delle miniature.
+  chiude con la sua ultima scheda. Ogni riquadro vede da solo i cambiamenti della sua cartella e
+  di quella mostrata dalla sua anteprima (copiare un file lì lo fa comparire subito), anche dopo
+  che la sua unità è stata tolta e rimessa, e in Icone ha le sue miniature, anche se non è quello
+  attivo. Un avviso (una cartella cancellata o spostata da fuori) compare nella barra del riquadro
+  che riguarda. Un riquadro in più costa circa 1 MB di
+  memoria e 0,3 MB sulla scheda video.
 
 ### Ottimizzazioni
 

@@ -162,8 +162,6 @@ static void winStateNew() {
     t_favPending = new std::vector<FavPending>();
     t_favOpenedInReconnect = new std::vector<std::wstring>();
     t_netReconnect = new std::wstring();
-    t_watchPath = new std::wstring();
-    t_pvWatchPath = new std::wstring();
     t_paneAfter = new std::vector<std::function<void()>>();
     t_live = new std::shared_ptr<WinLive>(std::make_shared<WinLive>());
     t_pf = new Profiles();
@@ -184,6 +182,7 @@ static void winStateFree() {
     double t0 = nowMs();
     stopWatch();
     previewWatchPath(std::wstring(), false);
+    panesWatchStop(); // anche quelli dei riquadri non attivi
     iconsWindowClosed();
     thumbsWindowClosed();
     bgQueuesClosed();
@@ -211,8 +210,6 @@ static void winStateFree() {
     winDelete(t_favPending);
     winDelete(t_favOpenedInReconnect);
     winDelete(t_netReconnect);
-    winDelete(t_watchPath);
-    winDelete(t_pvWatchPath);
     winDelete(t_paneAfter);
     winDelete(t_live);
     winDelete(t_pf);

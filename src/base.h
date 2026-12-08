@@ -19,6 +19,7 @@
 #define NOMINMAX
 #include <windows.h>
 #include <windowsx.h>
+#include <dbt.h>            // solo tipi: le unità arrivate e tolte (WM_DEVICECHANGE)
 #include <shellapi.h>
 #include <shlobj.h>
 #include <winnetwk.h>       // solo tipi: mpr.dll si carica al primo uso (unità di rete, sidebar.cpp)
@@ -185,17 +186,15 @@ template <class T> static inline T& winState(T* p, const char* what) {
 #define ZF_WIN(p, name) (*(p))
 #endif
 
-// La parte dello stato di una finestra che leggono i thread di lavoro: le generazioni più recenti
-// con cui una richiesta in corso capisce di essere superata, e i "lavoro in corso" che il thread
-// azzera alla fine. Una richiesta ne tiene una copia del shared_ptr (WIN_LIVE): una finestra chiusa
+// La parte dello stato di una finestra che leggono i thread di lavoro: i "lavoro in corso" che il
+// thread azzera alla fine (le generazioni con cui una richiesta capisce di essere superata sono di chi
+// l'ha chiesta: Preview::latest, ThClient::latest, WatchCheck). Una richiesta ne tiene una copia del shared_ptr (WIN_LIVE): una finestra chiusa
 // lascia vivere la struttura finché l'ultimo thread che la legge non ha finito, invece di fargli
 // leggere memoria liberata. Il resto dello stato della finestra i thread non lo vedono mai.
 // Le generazioni confrontate con un "ultimo" del processo (menu della shell, estrazioni da uno zip,
 // appunti) non stanno qui: una tastiera e un mouse soli, l'ultima richiesta di qualsiasi finestra
 // supera le altre (shell.cpp, zipout.cpp, text.cpp)
 struct WinLive {
-    volatile LONG64 thLatest[2] = {};    // miniature, una per lista (thumbs.cpp, TC_N)
-    volatile LONG64 checkSince = 0, checkGen = 0; // osservatore della lista (watch.cpp, watchCheck)
     volatile LONG slowBusy = 0;          // giro lento della barra laterale (sidebar.cpp)
     volatile LONG profClosing = 0;       // finestra che chiude: niente più messaggi dei profili (profiles.cpp)
     volatile LONG starting = 0;          // aspetta ancora le schede da riaprire (A.startDeferred): non entra in un profilo (profOthers)

@@ -9,6 +9,7 @@
 //
 // Un secondo osservatore, più semplice, segue la cartella mostrata dall'anteprima (previewWatch):
 // solo la cartella, senza la superiore (se sparisce lo dice già la lista, che la contiene).
+// Ogni riquadro visibile ha i suoi due osservatori (DESIGN §10, "Riquadri affiancati").
 //
 // Tutto il lavoro col disco è sul thread: aprire le due cartelle (su una condivisione di rete può
 // costare secondi) e chiuderle. Il thread UI crea l'evento di stop, ne dà una copia al thread e per
@@ -20,15 +21,13 @@ enum { WATCH_CHANGED = 0, WATCH_LOST = 1, WATCH_UNAVAILABLE = 2, WATCH_MISSED = 
 struct WatchCtx {
     std::wstring path; HANDLE dir = nullptr, parent = nullptr; std::wstring name; HANDLE stop; HWND hwnd; uint64_t gen;
     UINT msg = WM_APP_DIRCHANGED; // a chi lo dice: la lista (con la superiore) o l'anteprima (WM_APP_PVCHANGED, senza)
-    HANDLE check = nullptr;       // solo la lista: watchCheck chiede il confronto della data (WinLive::checkSince)
-    std::shared_ptr<WinLive> live; // con check: la finestra, dove watchCheck scrive data e generazione
+    HANDLE check = nullptr;       // solo la lista: watchCheck chiede il confronto della data
+    std::shared_ptr<WatchCheck> chk; // con check: dove watchCheck scrive data e generazione (app.h)
 };
-static thread_local HANDLE g_watchStop = nullptr, g_watchThread = nullptr, g_watchCheck = nullptr;
-static thread_local std::wstring* t_watchPath = nullptr; // la cartella che guarda l'osservatore della lista (watchingPath)
-#define g_watchPath ZF_WIN(t_watchPath, "g_watchPath") // della finestra (base.h; winStateNew)
-// Il confronto chiesto (watchCheck): la data della lettura e la generazione dell'osservatore a cui
-// vale, in WinLive (checkSince, checkGen). Li scrive il thread UI e li legge l'osservatore, con
-// Interlocked: la generazione per ultima
+// Lo stato dell'osservatore di una lista è del riquadro (ListNav: watchStop, watchThread, watchCheckEv,
+// watchPath, watchChk), quello dell'anteprima della sua Preview (PvWatch): ogni riquadro visibile ha
+// i suoi, e le notifiche tornano al riquadro che le ha chieste con la generazione (genNew, unica
+// nella finestra: watchDeliver in panes.cpp)
 
 // Un evento in due copie: theirs al thread, che la chiude finendo, mine a chi lo comanda. Ognuno
 // chiude la sua, così nessuno chiude un handle che l'altro sta ancora usando. Se qualcosa fallisce
@@ -183,10 +182,9 @@ static DWORD WINAPI watchThread(void* p) {
             // qui sopra: in rete anche secondi) li dice la data della cartella: diversa da quella
             // della lettura, si rilegge una volta. Non vede i file che cambiano solo dentro
             // (dimensione, data), che di solito continuano a cambiare e avvisano
-            uint64_t g = (uint64_t)InterlockedCompareExchange64(&c->live->checkGen, 0, 0);
-            uint64_t since = (uint64_t)InterlockedCompareExchange64(&c->live->checkSince, 0, 0);
+            uint64_t since = (uint64_t)InterlockedCompareExchange64(&c->chk->since, 0, 0);
             FILE_BASIC_INFO bi;
-            if (g == c->gen && since && GetFileInformationByHandleEx(c->dir, FileBasicInfo, &bi, sizeof bi) &&
+            if (since && GetFileInformationByHandleEx(c->dir, FileBasicInfo, &bi, sizeof bi) &&
                 (uint64_t)bi.LastWriteTime.QuadPart != since)
                 PostMessageW(c->hwnd, c->msg, (WPARAM)c->gen, WATCH_MISSED);
             continue;
@@ -267,21 +265,21 @@ static DWORD WINAPI watchThread(void* p) {
 // Con thread non nullo restituisce l'handle del thread che si sta fermando, per chi deve aspettare
 // che la cartella sia davvero chiusa (la disconnessione di un'unità di rete, sul suo thread).
 static void stopWatch(HANDLE* thread) {
-    if (g_paneOther) return; // l'osservatore è del riquadro attivo (PaneOn, app.h)
-    if (g_watchStop) {
-        SetEvent(g_watchStop);
-        CloseHandle(g_watchStop);
-        g_watchStop = nullptr;
+    if (A.watchStop) {
+        SetEvent(A.watchStop);
+        CloseHandle(A.watchStop);
+        A.watchStop = nullptr;
     }
-    if (g_watchThread) {
-        if (thread) *thread = g_watchThread;
-        else CloseHandle(g_watchThread);
-        g_watchThread = nullptr;
+    if (A.watchThread) {
+        if (thread) *thread = A.watchThread;
+        else CloseHandle(A.watchThread);
+        A.watchThread = nullptr;
     }
-    if (g_watchCheck) { CloseHandle(g_watchCheck); g_watchCheck = nullptr; }
+    if (A.watchCheckEv) { CloseHandle(A.watchCheckEv); A.watchCheckEv = nullptr; }
+    A.watchChk.reset();
     A.watching = false;
     A.watchChecked = false;
-    g_watchPath.clear();
+    A.watchPath.clear();
     A.watchGen = genNew(); // le notifiche ancora in coda del vecchio watcher vengono ignorate
 }
 
@@ -290,17 +288,15 @@ static void stopWatch(HANDLE* thread) {
 // notifica (WATCH_MISSED). Una volta per osservatore: poi ha visto tutto (A.watchChecked)
 static void watchCheck(const Listing* l) {
     A.watchChecked = true;
-    if (!g_watchCheck || !l->dirTime) return; // niente "." (radice di un'unità): niente da confrontare
-    InterlockedExchange64(&WIN_LIVE->checkSince, (LONG64)l->dirTime);
-    InterlockedExchange64(&WIN_LIVE->checkGen, (LONG64)A.watchGen);
-    SetEvent(g_watchCheck);
+    if (!A.watchCheckEv || !A.watchChk || !l->dirTime) return; // niente "." (radice di un'unità): niente da confrontare
+    InterlockedExchange64(&A.watchChk->since, (LONG64)l->dirTime);
+    SetEvent(A.watchCheckEv);
 }
 
 // from: la lettura appena arrivata di path, da confrontare (watchCheck). Senza (nullptr: cambio di
 // scheda, F5 dopo un osservatore perso, spostamento seguito) il confronto lo chiede la lettura che
 // arriva dopo (onListing, watchingPath)
 static void startWatch(const std::wstring& path, const Listing* from) {
-    if (g_paneOther) return; // l'osservatore è del riquadro attivo (PaneOn, app.h)
     stopWatch();
     if (path.empty()) return; // "Questo PC": niente da osservare
     if (A.cur && A.cur->zipLen && !_wcsicmp(path.c_str(), A.cur->path.c_str())) return; // dentro uno zip: F5 rilegge l'archivio se è cambiato
@@ -308,13 +304,16 @@ static void startWatch(const std::wstring& path, const Listing* from) {
     if (!eventPair(true, &stop, &mine)) return;
     eventPair(false, &check, &myCheck); // il confronto: senza, niente confronto
     WatchCtx* c = new WatchCtx;
-    c->path = path; c->stop = stop; c->hwnd = A.hwnd; c->gen = A.watchGen; c->check = check; c->live = WIN_LIVE;
+    c->path = path; c->stop = stop; c->hwnd = A.hwnd; c->gen = A.watchGen; c->check = check;
+    if (check) c->chk = std::make_shared<WatchCheck>();
+    std::shared_ptr<WatchCheck> chk = c->chk; // il thread può finire e liberare c prima che qui si arrivi a usarlo
     HANDLE th = CreateThread(nullptr, 0, watchThread, c, 0, nullptr);
     if (!th) { CloseHandle(stop); CloseHandle(mine); if (check) { CloseHandle(check); CloseHandle(myCheck); } delete c; return; }
-    g_watchThread = th;
-    g_watchStop = mine;
-    g_watchCheck = myCheck;
-    g_watchPath = path;
+    A.watchThread = th;
+    A.watchStop = mine;
+    A.watchCheckEv = myCheck;
+    A.watchChk = chk;
+    A.watchPath = path;
     A.watching = true; // se la cartella non si può osservare, il thread lo dice (WATCH_UNAVAILABLE)
     A.watchChecked = false;
     if (from) watchCheck(from);
@@ -322,38 +321,34 @@ static void startWatch(const std::wstring& path, const Listing* from) {
 
 // L'osservatore guarda già path (e non si è perso): riavviarlo scarterebbe le sue notifiche ancora
 // in coda (uno spostamento appena visto, un file appena creato) e riaprirebbe la cartella
-static bool watchingPath(const std::wstring& path) { return A.watching && samePath(g_watchPath, path); }
+static bool watchingPath(const std::wstring& path) { return A.watching && samePath(A.watchPath, path); }
 
 // --- cartella dell'anteprima ----------------------------------------------------------------
-static thread_local HANDLE g_pvWatchStop = nullptr;
-static thread_local uint64_t g_pvWatchGen = 0;
-static thread_local std::wstring* t_pvWatchPath = nullptr;
-#define g_pvWatchPath ZF_WIN(t_pvWatchPath, "g_pvWatchPath") // della finestra (base.h; winStateNew)
-static thread_local bool g_pvChangePending = false; // una rilettura aspetta il timer 17: le notifiche intanto si sommano
-static thread_local bool g_pvWatchOff = false;      // l'osservatore si è perso: F5 riprova, come per la lista (A.watching)
+// Lo stato è della Preview del riquadro (PvWatch, PV.watch): pvWatchOf, definita dopo la Preview.
+// Anche dentro il PaneScope dell'anteprima è quella di PV, il riquadro di cui è l'anteprima
 
 // Osserva la cartella path dell'anteprima ("": nessuna). Solo locali: su una condivisione aprire la
 // cartella può costare secondi e tenerla aperta la blocca; lì si rilegge con F5 e dopo le operazioni
 // fatte da [z]f (onFileJob, onFsDone). retry: F5, anche sulla stessa cartella
 static void previewWatchPath(std::wstring path, bool retry) {
-    if (g_paneOther) return; // anche questo è del riquadro attivo (PaneOn, app.h)
-    if (path == g_pvWatchPath && !(retry && g_pvWatchOff)) return;
-    g_pvWatchPath = path;
-    g_pvWatchOff = false;
-    if (g_pvWatchStop) { SetEvent(g_pvWatchStop); CloseHandle(g_pvWatchStop); g_pvWatchStop = nullptr; }
-    g_pvWatchGen++; // le notifiche in coda della cartella di prima si scartano
-    KillTimer(A.hwnd, 17);
-    g_pvChangePending = false;
+    PvWatch& w = pvWatchOf();
+    if (path == w.path && !(retry && w.off)) return;
+    w.path = path;
+    w.off = false;
+    if (w.stop) { SetEvent(w.stop); CloseHandle(w.stop); w.stop = nullptr; }
+    w.gen = genNew(); // le notifiche in coda della cartella di prima si scartano
+    w.changePending = false;
+    if (!panesWatchPending(true)) KillTimer(A.hwnd, 17); // il timer è della finestra: serve anche agli altri riquadri
     A.prevChangeAt = 0;
     if (path.empty() || slowPath(path)) return;
     HANDLE stop, mine;
     if (!eventPair(true, &stop, &mine)) return;
     WatchCtx* c = new WatchCtx;
-    c->path = path; c->stop = stop; c->hwnd = A.hwnd; c->gen = g_pvWatchGen; c->msg = WM_APP_PVCHANGED;
+    c->path = path; c->stop = stop; c->hwnd = A.hwnd; c->gen = w.gen; c->msg = WM_APP_PVCHANGED;
     HANDLE th = CreateThread(nullptr, 0, watchThread, c, 0, nullptr);
     if (!th) { CloseHandle(stop); CloseHandle(mine); delete c; return; }
     CloseHandle(th);
-    g_pvWatchStop = mine;
+    w.stop = mine;
 }
 // La cartella mostrata dall'anteprima (nullptr: nessuna). Dentro uno zip niente: l'archivio non
 // avvisa (lo dice zipLen, non il nome: una vera cartella "Backup.zip" si osserva)
@@ -361,18 +356,38 @@ static void previewWatch(const Listing* l, bool retry = false) {
     previewWatchPath(l && !l->zipLen ? l->path : L"", retry);
 }
 
-static bool previewWatching() { return g_pvWatchStop && !g_pvWatchOff; } // F12
+static bool previewWatching() { const PvWatch& w = pvWatchOf(); return w.stop && !w.off; } // F12
 
-// Come per la lista, le notifiche si raggruppano: una rilettura ogni WATCH_BATCH al massimo (timer 17)
+// Il bit della lettera di unità di p nella maschera delle unità arrivate (DEV_BROADCAST_VOLUME, bit 0
+// è A:); 0 senza lettera (\\server\…, "Questo PC")
+static DWORD driveBit(const std::wstring& p) {
+    if (p.size() < 2 || p[1] != L':') return 0;
+    wchar_t c = (wchar_t)towupper(p[0]);
+    return c >= L'A' && c <= L'Z' ? 1u << (c - L'A') : 0;
+}
+
+// L'anteprima di una cartella che non è più osservata riparte, con la rilettura: con F5 (units 0) e
+// quando torna la sua unità (panesDriveArrived), come la lista (watchRetry)
+static void previewWatchRetry(DWORD units) {
+    PvWatch& w = pvWatchOf();
+    if (!w.off || (units && !(units & driveBit(w.path)))) return;
+    previewWatchPath(w.path, true);
+    previewRefresh();
+}
+
+// Come per la lista, le notifiche si raggruppano: una rilettura ogni WATCH_BATCH al massimo (timer 17,
+// uno per la finestra: scattando rilegge le anteprime di tutti i riquadri che l'aspettano)
 static void onPreviewDirChanged(uint64_t gen, int what) {
-    if (gen != g_pvWatchGen) return;
+    PvWatch& w = pvWatchOf();
+    if (gen != w.gen) return;
     // Non più osservata (cancellata e ricreata, inaccessibile): non riparte da sola, perché su un file
-    // system che la perde subito rileggerebbe ogni WATCH_BATCH. Riparte con F5 o con un'altra cartella
-    if (what != WATCH_CHANGED) g_pvWatchOff = true;
+    // system che la perde subito rileggerebbe ogni WATCH_BATCH. Riparte con F5, con un'altra cartella
+    // o al ritorno della sua unità (previewWatchRetry)
+    if (what != WATCH_CHANGED) w.off = true;
     if (what == WATCH_UNAVAILABLE) return;
     A.prevNotifyCount++;
-    if (g_pvChangePending) return;
-    g_pvChangePending = true;
+    if (w.changePending) return;
+    w.changePending = true;
     A.prevChangeAt = nowMs(); // F12: la rilettura si misura da qui
     SetTimer(A.hwnd, 17, ui::WATCH_BATCH, nullptr);
 }
@@ -396,7 +411,7 @@ static void refreshNow() {
     // prossimo tooltip (in rete, nell'anteprima); fino ad allora resta il vecchio
     dirSizeExpireSubs(A.cur);
     if (g_inPane) { previewWatch(A.cur, true); previewRefresh(); return; } // F5 o "Aggiorna" nell'anteprima
-    if (g_pvWatchOff) { previewWatchPath(g_pvWatchPath, true); previewRefresh(); }
+    previewWatchRetry(0);
     if (!A.cur) return;
     if (!A.watching) startWatch(A.cur->path);
     A.changeAt = nowMs();
@@ -406,8 +421,21 @@ static void refreshNow() {
 // Il timer 3 di onDirChanged non serve più: una lettura che parte ora (o appena arrivata) copre le
 // notifiche arrivate finora. Senza, scattando dopo rileggerebbe una seconda volta
 static void watchTimerStop() {
-    if (!g_paneOther) KillTimer(A.hwnd, 3); // il timer è del riquadro attivo (PaneOn, app.h)
     A.changePending = false;
+    if (!panesWatchPending(false)) KillTimer(A.hwnd, 3); // il timer è della finestra: serve anche agli altri riquadri
+}
+
+// L'osservatore perso della lista (unità tolta, cartella non osservabile) riparte, con la rilettura
+// (come F5): quando si attiva il riquadro (paneActivate, units 0) e quando tornano delle unità
+// (panesDriveArrived), solo se la sua è tra quelle: una cartella su un'unità che manca ancora,
+// riletta, ridarebbe i suoi avvisi d'errore all'arrivo di ogni altra chiavetta
+static void watchRetry(DWORD units) {
+    if (!A.cur || A.loading || A.watching) return;
+    if (units && !(units & driveBit(A.cur->path))) return;
+    startWatch(A.cur->path);
+    A.changeAt = nowMs();
+    watchTimerStop();
+    requestRefresh();
 }
 
 static void onDirChanged(uint64_t gen, int what) {
@@ -490,7 +518,7 @@ static void onDirMoved(uint64_t gen, wchar_t* np) {
     // mostrino il nome vero, ma senza avviso: la cartella non è andata da nessuna parte. Il confronto
     // è con l'ultimo percorso seguito (quello che l'osservatore guardava), non con A.cur: con A → A0
     // → A prima della rilettura A.cur è ancora A, e il ritorno lascerebbe l'avviso di A0
-    bool moved = _wcsicmp(n.c_str(), g_watchPath.c_str()) != 0;
+    bool moved = _wcsicmp(n.c_str(), A.watchPath.c_str()) != 0;
     startWatch(n);
     if (moved) notice(L"Cartella spostata in " + n, true);
     A.refreshStart = nowMs();

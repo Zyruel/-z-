@@ -257,10 +257,11 @@ condivise sono in `app.h`.
     (`g_profMergeUs`, `g_fdJumpUs`);
   - **`WinLive`** (`base.h`): la parte della finestra che leggono i thread di lavoro, dietro un
     `shared_ptr` che ogni richiesta copia (`WIN_LIVE`), così un thread che finisce dopo la chiusura
-    della finestra legge memoria ancora viva. Tiene le generazioni più recenti delle miniature
-    (`thLatest`; l'anteprima ha `Preview::latest`, sezione "Riquadri"), il confronto
-    dell'osservatore (`checkSince`, `checkGen`), il giro lento della barra laterale (`slowBusy`),
-    la chiusura per i profili (`profClosing`), la chiusura per icone, miniature e thread del menu
+    della finestra legge memoria ancora viva. Le generazioni più recenti con cui una richiesta
+    capisce di essere superata sono di chi ha chiesto (una per client delle
+    miniature, `ThClient::latest`; una per anteprima, `Preview::latest`; il confronto
+    dell'osservatore di una lista, `WatchCheck`, uno per osservatore: sezione "Riquadri").
+    Tiene il giro lento della barra laterale (`slowBusy`), la chiusura per i profili (`profClosing`), la chiusura per icone, miniature e thread del menu
     della shell (`closed`) e i "messaggio già in coda" di icone, miniature, dimensioni e
     collegamenti (`iconPosted`…);
   - del processo apposta, con contatori atomici: le generazioni del menu della shell (`g_smGen`,
@@ -863,7 +864,7 @@ condivise sono in `app.h`.
     stessa cartella sopra.
   - **Sole maiuscole:** una rinomina che cambia solo le maiuscole si segue allo stesso modo (i
     confronti di `onDirMoved` e del titolo distinguono le maiuscole), ma senza avviso; l'avviso
-    confronta il percorso nuovo con l'ultimo seguito (`g_watchPath`), non con `A.cur`, che con
+    confronta il percorso nuovo con l'ultimo seguito (`A.watchPath`), non con `A.cur`, che con
     A → A0 → A prima della rilettura è ancora A.
   - **Eventi:** quelli degli osservatori (stop, e per la lista il confronto) nascono in coppia da
     `eventPair`, una copia al thread e una alla finestra.
@@ -1002,7 +1003,7 @@ condivise sono in `app.h`.
   `TabState`: `tabSwap` scambia la base in una riga, più la cronologia (`back`, `fwd`), che in
   `App` è della navigazione (`ListNav`). Un campo nuovo della scheda va in `TabList` e si scambia
   da solo.
-- Solo la scheda attiva è osservata dal watcher; quando una scheda torna attiva si ricarica in
+- Solo la scheda attiva di ogni riquadro è osservata dal suo watcher; quando una scheda torna attiva si ricarica in
   background, e una scheda lasciata a metà caricamento riprende quando ci si torna. Le schede
   aperte in background dalla stessa scheda si accodano in ordine, come nei browser.
 - **Riapertura all'avvio** (opzione `riapri_schede`, spenta di solito):
@@ -1199,7 +1200,7 @@ messaggio a ognuna, senza attese.
 ## Riquadri
 
 La finestra si divide in riquadri affiancati (DESIGN §7, "Riquadri", e §10, "Riquadri affiancati").
-Osservatore e miniature dei riquadri non attivi non ci sono ancora.
+Ogni riquadro ha i suoi osservatori e le sue miniature, anche se non è quello attivo (sotto).
 
 **Come funziona** (`panes.cpp`, tipi in `app.h`).
 
@@ -1221,9 +1222,9 @@ Osservatore e miniature dei riquadri non attivi non ci sono ancora.
   all'uscita il contrario, ritrovando quello attivo per `id`. Dentro (`g_paneOther`):
   - `layout` si rimanda all'uscita (`g_paneLayout`) e si fa per la finestra, col riquadro attivo;
     `updateTitle` scrive solo `schede.txt` (il titolo è del riquadro attivo);
-  - osservatori (`startWatch`, `stopWatch`, `previewWatchPath`, il timer 3 di `watchTimerStop`) e
-    code delle dimensioni (`dirSizeQueueCurrent`) e dei collegamenti (`linksQueueCurrent`) non
-    girano: seguono il riquadro attivo, come la scheda attiva;
+  - le code delle dimensioni (`dirSizeQueueCurrent`) e dei collegamenti (`linksQueueCurrent`) non
+    girano: la coda è una per finestra e segue il riquadro attivo, come la finestra attiva se la
+    prende; `paneActivate` la rifà per il riquadro nuovo. Gli osservatori invece girano (sotto);
   - la navigazione invece gira: la lettura parte con la generazione del riquadro e torna a lui;
   - dentro un `PaneScope` non si entra (`App` è la lista dell'anteprima): chi consegna lo rimanda
     con `g_paneAfter`.
@@ -1237,8 +1238,40 @@ Osservatore e miniature dei riquadri non attivi non ci sono ancora.
     (`Preview::latest`, copiato in `PvReq::latest`): le richieste di un'anteprima non superano
     quelle di un'altra. Il risultato riporta l'`id` (`PvRes::owner`) e `onPreviewResult` lo
     consegna al suo riquadro (`paneOfPreview`); di un riquadro chiuso si scarta;
-  - osservatore e menu del percorso sono solo del riquadro attivo: una notifica o un menu di un
-    altro riquadro ha una generazione che non è la sua e si scarta.
+  - il menu del percorso è solo del riquadro attivo: un menu di un altro riquadro ha una
+    generazione che non è la sua e si scarta;
+  - **gli osservatori** sono di ogni riquadro (`ListNav`: `watchStop`, `watchThread`,
+    `watchCheckEv`, `watchPath`, `watchChk`; per l'anteprima `Preview::watch`, `PvWatch`): la lista
+    osserva la cartella della sua scheda attiva (con la superiore, per lo spostamento) e
+    l'anteprima la cartella che mostra (solo locali);
+    - le notifiche (`WM_APP_DIRCHANGED`, `WM_APP_DIRMOVED`, `WM_APP_PVCHANGED`) portano la
+      generazione, e `watchDeliver` le consegna al riquadro che la riconosce, in un suo `PaneOn`
+      (dentro un `PaneScope` all'uscita, con `g_paneAfter`; senza un riquadro si scartano,
+      liberando il percorso di `DIRMOVED`);
+    - i timer 3 (liste) e 17 (anteprime) sono uno per finestra: restano armati finché un riquadro
+      aspetta una rilettura (`panesWatchPending`) e scattando le fanno tutte (`panesWatchTimer`);
+      il confronto della data dopo la lettura (`WatchCheck`) è di ogni osservatore;
+    - si fermano chiudendo un riquadro (`paneCloseLast`) o la finestra (`panesWatchStop`), e
+      disconnettendo un'unità di rete (`netStart`: ogni riquadro sull'unità va a Questo PC e i
+      thread degli osservatori si aspettano tutti);
+    - uno perso (`WATCH_LOST`, unità tolta: `A.watching` falso) riparte con la rilettura
+      (`watchRetry`, come F5) quando si attiva il riquadro e quando Windows segnala unità arrivate
+      (`WM_DEVICECHANGE`, `DBT_DEVICEARRIVAL` con `DEV_BROADCAST_VOLUME`, lo stesso che rilegge la
+      barra laterale; anche `subst`, togliendo e rimettendo la lettera);
+    - `panesDriveArrived` lo fa in tutti i riquadri, per la lista e per l'anteprima persa
+      (`previewWatchRetry`, `PvWatch::off`), solo sulle unità della maschera (`dbcv_unitmask`,
+      `driveBit`): una cartella su un'unità che manca ancora, riletta all'arrivo di un'altra,
+      ridarebbe i suoi avvisi d'errore;
+    - una condivisione che torna raggiungibile non lo segnala (documentazione Microsoft,
+      `DEV_BROADCAST_VOLUME`: i messaggi delle unità di rete partono per un evento hardware, non
+      per i comandi di rete; del ritorno di un server non dice niente): lì resta l'attivazione, o F5.
+- **Avvisi:** testo, tipo, scadenza, `noticeKeep` e `noticeGen` sono in `PaneState`, quindi di ogni
+  riquadro: un `notice` dentro il `PaneOn` di un riquadro non attivo (cartella sparita,
+  spostata) resta suo e si disegna nella sua barra in fondo (DESIGN §7, "Avvisi dei riquadri").
+  Non sono in `ListPane`, così uno scritto nel `PaneScope` dell'anteprima resta del riquadro. Il
+  timer 1 è uno per finestra: `panesNoticeTimer` toglie gli avvisi scaduti di tutti i riquadri
+  (`noticeUntil`) e si riarma per il primo che resta; "Estrazione dall'archivio…" finito si toglie
+  in tutti (`onZipJob`), perché si rinnova nel riquadro attivo di quel momento.
 - **Chiusura e device:** `panesFree` (in `winStateFree`, prima del device) libera texture, riga del
   percorso e anteprima dei riquadri non attivi; `panesDeviceChanged` (in `hybrid.cpp`, dopo
   `previewUpload`) rifà le loro texture sul device nuovo.
@@ -1258,15 +1291,18 @@ Osservatore e miniature dei riquadri non attivi non ci sono ancora.
   riquadro) e la texture della sua anteprima rimessa nello slot 2 dopo `flushQuads`; poi quello
   attivo, poi barra laterale, bordi tra i riquadri e pulsanti della barra del titolo.
 - **Nei riquadri non attivi** (`g_paneOther`) non si disegnano hover, gruppo sotto il mouse,
-  rettangolo, menu aperti, cursore né la barra `C_ACCENT`; le miniature sono solo del riquadro
-  attivo (`thumbsFrame` esce), gli altri in Icone mostrano per ora l'icona della shell.
+  rettangolo, menu aperti, cursore né la barra `C_ACCENT`; le miniature invece sì: ognuno ha i suoi
+  client (sezione "Miniature e vista a icone").
 - **Attivare:** clic, tasto destro, centrale e laterali su un riquadro non attivo prima lo attivano
   (`paneClickActivate` → `paneActivate`), poi fanno il loro solito; la serie di clic sulle schede
   riparte dalla fila del nuovo (`tabBarRestart`). `paneActivate` chiude il menu, conferma le
   rinomine, ferma i gesti in corso (bordi, pressione sulla selezione con `dragDisarm`, barra di
   scorrimento; il resto lo ferma il mouse rilasciato, `WM_CAPTURECHANGED`) e, come `tabActivate`,
-  ferma l'osservatore del vecchio, ne apre uno sul nuovo e lo rilegge se serve. I timer della
-  finestra (12 e 20) non si spengono dentro un `PaneOn`.
+  rifà le code delle dimensioni e dei collegamenti per il riquadro nuovo.
+  - Gli osservatori non si fermano (sono di tutti i riquadri): solo uno perso, o mai partito,
+    riparte con la rilettura (`watchRetry`), e l'anteprima di una cartella non osservata (rete) si
+    rilegge.
+  - I timer della finestra (12 e 20) non si spengono dentro un `PaneOn`.
 - **Mouse e tastiera:** la rotellina (anche Maiusc e di lato) scorre un riquadro non attivo in un
   `PaneOn` senza attivarlo. F6 e Shift+F6 (`paneNext`) girano le foglie in ordine.
   `WM_NCHITTEST` dice `HTCAPTION` sullo spazio vuoto della fila di schede in alto di qualunque
@@ -1277,11 +1313,19 @@ Osservatore e miniature dei riquadri non attivi non ci sono ancora.
   attiva il riquadro accanto, mette il fratello al posto del padre, ricompatta l'albero (vuoto con
   un riquadro solo) e libera letture, anteprima (`pvClear` nel suo `PaneOn`, che non tocca il
   timer 12 dell'attivo), texture, `cb` e `pv` del chiuso. Un bordo trascinato si chiude prima.
-- **Timer:** il 2 (rotella di caricamento) si riarma finché un riquadro qualsiasi carica
-  (`panesLoadingTimer`); l'11 (coda delle anteprime) fa `pvPump` per tutti (`panesOthers`); il 12
-  ridisegna e basta.
+- **Timer:** l'1 (avvisi) si riarma finché un riquadro ha un avviso (`panesNoticeTimer`, sopra);
+  il 2 ("caricamento…") finché un riquadro qualsiasi carica (`panesLoadingTimer`); l'11 (coda
+  delle anteprime) fa `pvPump` per tutti (`panesOthers`); il 12 ridisegna e basta.
 - *Misurato* (8/12/2026, z-f-dev MSVC, un riquadro, `avvio-confronto.sh`, due volte 10 giri con
   l'ordine invertito): contenuto 53,8 e 51,8 ms, icone 85,6 e 80,1, frame 0,11 ms.
+- *Misurato, memoria di più riquadri* (8/12/2026, z-f-dev MSVC, 16 immagini in Icone in ogni
+  riquadro, `prove\memoria.ps1`, un processo nuovo che divide fino a 4 riquadri), con 1 · 2 · 4
+  riquadri:
+  - memoria privata 143,9 · 145,7 · 146,3 MB (circa 0,8 MB per riquadro), working set 75,6 · 76,7
+    · 77,2 MB;
+  - scheda video 112,5 · 112,8 · 113,3 MB (circa 0,3 MB: gli atlanti sono due per finestra),
+    handle 695 · 706 · 721, thread 66 · 67 · 67;
+  - frame con 4 riquadri in Icone: mediana 0,09 ms, 90% 0,16, 99% 0,70.
 - *Misurato* (8/12/2026, z-f-dev MSVC, 100%, finestra 2300 × 1250, una finestra dopo l'altra con le
   stesse azioni: rotellina, mouse, frecce): con un riquadro (481 frame) frame (CPU) mediana
   0,15 ms, 90% 0,22, 99% 1,23; con 4 riquadri con lista e anteprima (640 frame) mediana 0,21 ms,
@@ -1342,40 +1386,57 @@ uno scambio costa qualche spostamento di vettori.
 
 **Come funziona** (`thumbs.cpp`; comportamento visibile in DESIGN §7, "Viste e zoom").
 
-- **Due liste:** la lista principale e l'anteprima di una cartella possono essere in Icone
-  insieme.
-  - Ognuna è un `ThClient` (cartella, lato del riquadro, voci volute, contatore di generazione in
-    `WinLive::thLatest`: una richiesta vale se è di una delle due). La mappa è in comune tra le due
-    liste, code e thread tra tutte le finestre (`THS`), e la chiave di una miniatura è percorso più lato (`thKey`), perché le due liste possono
-    avere lati diversi.
-  - **Due atlanti:** ogni lista ha il suo (`ThAtlas`, `G.thumbTex[TC_LIST]` e `[TC_PREVIEW]`), con
-    posti grandi quanto il suo riquadro (`ThAtlas::slotPx`).
-    - Solo quando il riquadro cresce, o scende alla metà o meno, quell'atlante si rifà, e le copie
+- **Tante liste:** la lista e l'anteprima di una cartella di ogni riquadro (DESIGN §10) possono
+  essere in Icone insieme, anche quelle dei riquadri non attivi.
+  - Ognuna è un `ThClient` (cartella, lato del riquadro, voci volute, contatore di generazione),
+    in `TH.c` per chiave (`thClientKey`: id del riquadro × 2, più 1 per l'anteprima; `thClientGet`
+    lo crea, `thClientFind` lo cerca, `thPaneClosed` lo toglie chiudendo il riquadro).
+    - La generazione più recente è condivisa con i thread (`ThClient::latest`, copiata in
+      `ThumbReq::latest`: `thGone`, e `PvReq::latest` per WIC): senza un array fisso, i riquadri
+      sono quanti si vuole. Un risultato per un riquadro chiuso entra comunque nella mappa (la
+      chiave è il file) ma non chiede altro.
+    - La mappa è in comune tra tutte le liste, code e thread tra tutte le finestre (`THS`), e la
+      chiave di una miniatura è percorso più lato (`thKey`), perché le liste possono avere lati
+      diversi.
+  - **Due atlanti per finestra**, uno per le liste e uno per le anteprime (`ThAtlas`,
+    `G.thumbTex[TC_LIST]` e `[TC_PREVIEW]`), condivisi da tutti i riquadri, con posti grandi quanto
+    il più grande tra i riquadri in Icone (`ThAtlas::slotPx`, `thumbsFrame`): una lista a zoom
+    piccolo accanto a una a zoom grande non fa rifare l'atlante a ogni frame.
+    - Solo quando quel lato cresce, o scende alla metà o meno, l'atlante si rifà, e le copie
       in RAM tornano sulla GPU senza rileggere. Nasce a metà frame: `thAtlasEnsure` disegna i quad
-      in coda e lega la texture nuova.
+      in coda e lega la texture nuova. Quello delle anteprime ha i posti in più (la radice del
+      numero di anteprime in Icone, fino al lato massimo) quando nasce.
     - Una voce sta nell'atlante della lista che l'ha disegnata per prima (`ThumbEntry::atlas`) e
-      l'altra lista la disegna da lì (la stessa icona grande nelle due); lo shader sceglie la
-      texture dalla U (+3 la lista, +4 l'anteprima).
-    - *Perché due:* con un atlante solo i posti erano grandi quanto il riquadro più grande tra le
-      due liste, e una lista al 20% a finestra ingrandita (circa 270 voci visibili, 256 posti da 256
-      px a 100%) li occupava tutti: le miniature dell'anteprima restavano vuote.
+      le altre liste la disegnano da lì (la stessa icona grande); lo shader sceglie la
+      texture dalla U (+3 le liste, +4 le anteprime).
+    - *Perché due e non uno per riquadro:* con un atlante solo i posti erano grandi quanto il
+      riquadro più grande, e una lista al 20% a finestra ingrandita (circa 270 voci visibili, 256
+      posti da 256 px a 100%) li occupava tutti: le miniature dell'anteprima restavano vuote. Uno
+      per riquadro costerebbe 64 MB sulla scheda video ciascuno e un'altra texture nello shader.
     - Quello dell'anteprima resta finché lei è aperta in Icone, anche mentre per un momento mostra
       un file. *Perché:* scorrendo tra cartelle e file si rifarebbe a ogni passo, con le miniature
       di nuovo in dissolvenza.
-  - **Chi fa cosa:** risultati e potature li fa la chiamata della lista principale, una volta per
-    frame; le code di una lista si riprendono senza toccare quelle dell'altra. Una voce in comune
-    (stessa chiave: le icone per tipo, a pari lato) la chiede una lista sola: se quella la
-    riprende senza volerla più, o smette di chiedere (esce da Icone, l'anteprima non mostra più una
-    cartella: `thClientStop`), l'altra si risincronizza (`thOthersResync`), altrimenti la voce
-    resterebbe vuota finché non si scorre.
+  - **Chi fa cosa:** risultati e potature li fa `thumbsBeginFrame`, una volta per frame, da
+    `render` prima dei riquadri; ogni lista chiede le sue voci in `thumbsFrame`, dentro il disegno
+    del suo riquadro (un `PaneOn` per quelli non attivi), e le code di una lista si riprendono
+    senza toccare quelle delle altre.
+    - Le richieste del riquadro attivo vanno in cima alle code (`thPush`, `paneActiveId`: dentro
+      un `PaneOn` l'attivo vero è `g_paneReal`), quelle degli altri in fondo.
+    - Una voce in comune (stessa chiave: le icone per tipo, a pari lato) la chiede una lista sola:
+      se quella la riprende senza volerla più, o smette di chiedere (esce da Icone, l'anteprima non
+      mostra più una cartella: `thClientStop`), le altre con lo stesso lato si risincronizzano
+      (`thOthersResync`), altrimenti la voce resterebbe vuota finché non si scorre.
   - **Riprendersi le richieste** (`thQueuesTakeBack`, a ogni cambio delle voci visibili, sotto
     `THS.lock`): con le code tutte di questa finestra e lista basta lo scambio; con richieste di
     altre finestre o dell'altra lista le proprie vanno in un vector riservato una volta e le altre
     si compattano sul posto. *Perché:* una deque nuova costava un'allocazione per voce (MSVC).
-    *Misurato* (4/12, `prove\coda-miniature-misura.cpp`, le due versioni a turno, mediane su tre
-    giri): una finestra sola 5 µs; due finestre con 1000 richieste a testa 47–49 µs invece di 79;
-    con 3000 a testa 144–147 invece di 533–539; con 6000 a testa 360–381 invece di 1164–1187; 50
-    sue tra 6000 altre 70–76 invece di 251–280.
+    - *Misurato* (4/12, `prove\coda-miniature-misura.cpp`, le due versioni a turno, mediane su tre
+      giri): una finestra sola 5 µs; due finestre con 1000 richieste a testa 47–49 µs invece di
+      79; con 3000 a testa 144–147 invece di 533–539; con 6000 a testa 360–381 invece di
+      1164–1187; 50 sue tra 6000 altre 70–76 invece di 251–280.
+    - *Misurato con 4 riquadri* (8/12, una finestra, 4 liste che chiedono a turno, si riprende una
+      lista): 1000 a lista 51 µs (massimo 103) invece di 165; 3000 a lista 332 µs (massimo 2199,
+      il caso estremo) invece di 1189.
 - **Fonti**, in quest'ordine, per miniatura sul thread:
   1. la cache di Windows (`IThumbnailCache`, solo quelle già pronte), creando l'elemento della
      shell dalla cartella già aperta (`IShellFolder`, una volta per thread);

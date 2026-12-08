@@ -9,6 +9,40 @@ tenuto, un'altra app) o `(lavoro)` (una rete o un server veri): `/prove-schermo`
 rileggerla. Le voci vecchie si segnano quando una sessione di prove le incontra. Le idee per dopo sono in `docs/idee.md`, le piccole cose da sistemare in
 `docs/da-sistemare.md`; le versioni vecchie sono in `build\` (`z-f-0.N.exe`).
 
+## Riquadri, fase 4: osservatori, icone e miniature di tutti i riquadri (z-f-dev, dicembre 2026)
+
+Dal prompt 042 (NOVITA 1.0.0-beta.13). Compilato senza avvisi con MSVC l'8/12. Provato da Claude
+l'8/12 con lo schermo (z-f-dev MSVC, 100%): un file copiato nella cartella mostrata da un riquadro
+non attivo compare lì, e nell'anteprima di cartella; le miniature in Icone compaiono in tutti i
+riquadri; chiudere riquadri con le miniature in corso; memoria e frame con 1, 2 e 4 riquadri
+(ARCHITETTURA "Riquadri"). Riprovato da Claude l'8/12 sera con lo schermo (z-f-dev MSVC, 100%):
+due riquadri sulla stessa cartella (file nuovo da fuori e rinomina in uno compaiono in tutti e
+due); la cartella di un riquadro non attivo rinominata da fuori (la segue) e poi cancellata (risale
+alla cartella sopra, gli altri riquadri continuano; l'avviso però compare nella barra del riquadro
+attivo: `docs/da-sistemare.md`, "Da correggere"); un'unità fatta con `subst` e tolta mentre un
+riquadro non attivo la mostra (nessun blocco; l'osservatore riparte solo quando si attiva il
+riquadro: `da-sistemare.md`); una scheda in background di un riquadro non attivo, con un file
+creato intanto nella sua cartella, lo mostra appena la si apre (che non osservi non si vede a
+schermo). Registro pulito. Dopo le due correzioni, riprovato da Claude l'8/12 notte con lo schermo
+(z-f-dev MSVC, 100%, riquadro di sinistra non attivo su `Z:` fatta con `subst`, quello di destra
+attivo su `C:\`): la cartella del riquadro di sinistra cancellata da fuori dà l'avviso rosso nella
+barra di quel riquadro, non in quella dell'attivo, e sparisce alla scadenza; `Z:` tolta e rimessa
+due volte, i file creati dopo il ritorno compaiono nel riquadro di sinistra senza attivarlo, anche
+uno creato più tardi senza toccare l'unità (l'osservatore è ripartito). Riprovato con il filtro per
+lettera: `Z:` tolta, arriva `Y:` (un'altra `subst`), poi torna `Z:`: i file nuovi compaiono nella
+lista e nell'anteprima di cartella del riquadro di sinistra, senza attivarlo. Registro pulito. Restano:
+
+- [ ] (Zyruel) A 175%: 4 riquadri in Icone con immagini, le miniature nitide e nessun riquadro vuoto.
+- [ ] (lavoro) Una cartella di rete mostrata da un riquadro non attivo, con la rete che cade e
+  torna: nessun blocco, e la lista si aggiorna quando si attiva il riquadro o con F5 (Windows non
+  segnala il ritorno di una condivisione; con `subst` riparte da solo, provato da Claude l'8/12, sopra).
+- [ ] (lavoro) Con 4 riquadri in Icone in cartelle di centinaia di immagini, il riquadro attivo si
+  riempie per primo. Claude, 8/12: con 4 × 366 immagini finte da 3 MB (`griglia-prova.py`) e la
+  finestra allargata di colpo, le miniature nuove arrivano in tutti e quattro entro circa 100 ms
+  (catture ogni 60 ms), l'ordine non si vede; serve una decodifica più lenta (in rete, o foto vere
+  grandi). I riquadri non attivi scorsi con la rotellina hanno subito le loro miniature, senza
+  attivarli.
+
 ## Riquadri, fase 3: dividere, disegnare e attivare (z-f-dev, dicembre 2026)
 
 Dal prompt 041 (NOVITA 1.0.0-beta.13, "Riquadri affiancati"). Compilato senza avvisi con MSVC

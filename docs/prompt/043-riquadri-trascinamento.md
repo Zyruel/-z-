@@ -1,5 +1,5 @@
 # 043 · Riquadri, fase 5: trascinamento tra riquadri e scheda trascinata che divide
-Stato: pronto · Dopo: 042 · In parallelo con: — · Esecuzione: Sonnet, sforzo alto
+Stato: pronto · Dopo: — · In parallelo con: — · Esecuzione: Sonnet, sforzo alto
 
 ## Obiettivo
 Si trascinano file da un riquadro all'altro (anche sulle loro anteprime e schede), e una scheda

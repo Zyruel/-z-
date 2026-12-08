@@ -1241,7 +1241,7 @@ static void drawSidebar(double dt) {
 
 enum NetOp { NET_CONNECT, NET_DISCONNECT, NET_PLACE, NET_RECONNECT };
 struct NetJob {
-    HWND hwnd; NetOp op; std::wstring drive; DWORD err; HANDLE watcher = nullptr;
+    HWND hwnd; NetOp op; std::wstring drive; DWORD err; std::vector<HANDLE> watchers; // i thread degli osservatori da aspettare (un riquadro ciascuno)
     std::wstring remote, open; // ricollega: la condivisione e la voce da aprire dopo
     bool openFile = false;     // …che è un preferito-file: si apre con la sua app (favPlain)
     bool prompt = false;       // ricollega: Windows chiede comunque nome utente e password (erano stati rifiutati)
@@ -1325,9 +1325,10 @@ static DWORD WINAPI netThread(void* p) {
         }
         SetForegroundWindow(j->hwnd); // come dopo il dialogo di Connetti: si torna su [z]f
     } else {
-        // Il watcher della cartella che era aperta sull'unità chiude i suoi handle da sé: si aspetta
-        // qui, sul thread, che l'abbia fatto (in pratica pochi millisecondi), poi si disconnette
-        if (j->watcher) { WaitForSingleObject(j->watcher, 5000); CloseHandle(j->watcher); j->watcher = nullptr; }
+        // I watcher delle cartelle che erano aperte sull'unità (una per riquadro) chiudono i loro handle
+        // da sé: si aspetta qui, sul thread, che l'abbiano fatto (in pratica pochi millisecondi), poi si disconnette
+        for (HANDLE w : j->watchers) { WaitForSingleObject(w, 5000); CloseHandle(w); }
+        j->watchers.clear();
         typedef DWORD(WINAPI * PFN_Cancel)(LPCWSTR, DWORD, BOOL);
         auto cancel = (PFN_Cancel)mprProc("WNetCancelConnection2W");
         // senza forzare: con file aperti sull'unità Windows rifiuta, e lo si dice
@@ -1342,20 +1343,30 @@ static DWORD WINAPI netThread(void* p) {
 // connetti e disconnetti, e se ne possono aprire più d'una.
 static void netStart(NetOp op, const std::wstring& drive) {
     if (g_netBusy && op != NET_PLACE) return;
-    HANDLE watcher = nullptr;
+    std::vector<HANDLE> watchers;
     if (op == NET_DISCONNECT) {
         if (drive.size() < 2) return;
         // La cartella aperta è sull'unità: il watcher la tiene aperta e Windows rifiuterebbe.
-        // Si va subito su "Questo PC", con l'unità selezionata.
-        if (A.cur && A.cur->path.size() >= 2 && !_wcsnicmp(A.cur->path.c_str(), drive.c_str(), 2)) {
-            stopWatch(&watcher);
-            navigate(L"", 1, drive.substr(0, 2) + L"\\");
+        // Si va subito su "Questo PC", con l'unità selezionata. In ogni riquadro: ognuno ha il suo
+        // osservatore (DESIGN §10)
+        std::vector<uint32_t> ids;
+        for (const Pane& p : A.panes) ids.push_back(p.id);
+        for (uint32_t id : ids) {
+            int k = paneIndex(id);
+            if (k < 0) continue;
+            PaneOn on(k);
+            if (A.cur && A.cur->path.size() >= 2 && !_wcsnicmp(A.cur->path.c_str(), drive.c_str(), 2)) {
+                HANDLE w = nullptr;
+                stopWatch(&w);
+                if (w) watchers.push_back(w);
+                navigate(L"", 1, drive.substr(0, 2) + L"\\");
+            }
         }
     }
-    NetJob* j = new NetJob{ A.hwnd, op, drive, 0, watcher };
+    NetJob* j = new NetJob{ A.hwnd, op, drive, 0, std::move(watchers) };
     HANDLE h = CreateThread(nullptr, 0, netThread, j, 0, nullptr);
     if (h) { CloseHandle(h); if (op != NET_PLACE) g_netBusy = true; }
-    else { if (watcher) CloseHandle(watcher); delete j; }
+    else { for (HANDLE w : j->watchers) CloseHandle(w); delete j; }
 }
 
 // Cosa ricollegare per la voce it: la condivisione (\\server\condivisione) e, per un'unità di rete,

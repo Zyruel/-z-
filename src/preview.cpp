@@ -44,15 +44,13 @@ struct PvReq {
     int icon;            // da dove viene l'icona grande (iconSource)
     int boxW, boxH;      // spazio per un'immagine (pixel)
     int iconPx;          // lato dell'icona grande
-    // Miniature (thumbs.cpp): chi ha chiesto non la vuole più, con le generazioni della finestra in
-    // live. Senza superseded né latest la richiesta non è mai superata
-    bool (*superseded)(WinLive& live, uint64_t gen) = nullptr;
     bool format = false; // anteprima formattata (A.prevFormat): JSON e XML con le classi della sintassi e i nodi, Markdown letto
-    std::shared_ptr<WinLive> live; // la finestra che l'ha chiesta (miniature; l'anteprima usa latest)
-    // L'anteprima: la generazione più recente della sua (Preview::latest; ogni riquadro ha la sua
-    // anteprima, e le richieste di una non superano quelle di un'altra) e chi è (Preview::id, che il
-    // risultato riporta: onPreviewResult lo consegna al suo riquadro). Le miniature non li usano
+    // La generazione più recente di chi ha chiesto (Preview::latest per l'anteprima, ThClient::latest
+    // per le miniature: ogni riquadro ha le sue, e le richieste di uno non superano quelle di un
+    // altro). Senza, la richiesta non è mai superata
     std::shared_ptr<volatile LONG64> latest;
+    // Chi è (Preview::id), che il risultato riporta: onPreviewResult lo consegna al suo riquadro.
+    // Le miniature non lo usano
     uint32_t owner = 0;
 };
 
@@ -135,12 +133,10 @@ struct PvRes {
     ~PvRes() { delete dir; }
 };
 
-// La richiesta r è superata: anteprima (la generazione più recente della sua, PvReq::latest: un
-// thread superato lo vede e smette prima) o miniature della griglia (thumbs.cpp), col loro contatore
+// La richiesta r è superata: la generazione più recente di chi l'ha chiesta (anteprima o lista in
+// griglia, PvReq::latest) non è più la sua: un thread superato lo vede e smette prima
 static bool pvCancelled(const PvReq& r) {
-    if (r.latest) return (uint64_t)InterlockedCompareExchange64(r.latest.get(), 0, 0) != r.gen;
-    if (!r.live || !r.superseded) return false;
-    return r.superseded(*r.live, r.gen);
+    return r.latest && (uint64_t)InterlockedCompareExchange64(r.latest.get(), 0, 0) != r.gen;
 }
 static bool pvCancelThunk(void* r) { return pvCancelled(*(const PvReq*)r); } // per l'estrazione da uno zip
 static const uint64_t kPvZipMax = (uint64_t)128 << 20; // immagine dentro uno zip: oltre, niente estrazione in memoria
@@ -1850,6 +1846,7 @@ struct Preview {
     // condivisa con i thread (PvReq::latest)
     const uint32_t id = (uint32_t)InterlockedIncrement(&g_pvIds);
     std::shared_ptr<volatile LONG64> latest = std::shared_ptr<volatile LONG64>(new volatile LONG64(0));
+    PvWatch watch;              // l'osservatore della cartella che mostra (watch.cpp)
     // Voce sotto il cursore: a ogni frame si confrontano cartella e indice (economico); solo se
     // cambiano si guarda la voce vera (percorso, data, dimensione)
     const Listing* keyList = nullptr;
@@ -1920,6 +1917,7 @@ struct Preview {
 };
 static thread_local Preview* t_pv = nullptr; // della finestra (base.h, ZF_WIN; winStateNew)
 #define PV ZF_WIN(t_pv, "PV")
+static PvWatch& pvWatchOf() { return PV.watch; } // per watch.cpp, che viene prima della Preview
 
 // Perché l'anteprima aperta non si vede: la finestra non le lascia spazio, a destra o in basso
 static const wchar_t* previewNoRoom() {
@@ -2048,7 +2046,7 @@ static void pvRequest(bool refresh) {
     InterlockedExchange64(PV.latest.get(), (LONG64)PV.gen);
     int bw, bh;
     pvBox(bw, bh);
-    PvReq* r = new PvReq{ A.hwnd, PV.gen, PV.item.path, PV.item.attr, PV.item.drive, PV.item.icon, bw, bh, (int)px(ui::PREVIEW_ICON), nullptr, A.prevFormat, nullptr, PV.latest, PV.id };
+    PvReq* r = new PvReq{ A.hwnd, PV.gen, PV.item.path, PV.item.attr, PV.item.drive, PV.item.icon, bw, bh, (int)px(ui::PREVIEW_ICON), A.prevFormat, PV.latest, PV.id };
     if (!refresh) PV.refreshAgain = false; // un'altra voce: la rilettura di quella di prima non serve più
     delete PV.pending;
     PV.pending = r;

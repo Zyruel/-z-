@@ -79,7 +79,9 @@ static void onZipJob(ZipJob* j) {
     if (--g_zipRunning <= 0) {
         g_zipRunning = 0;
         KillTimer(A.hwnd, 14);
-        if (A.error == kZipBusy) A.error.clear();
+        // L'avviso è del riquadro attivo quando si è rinnovato: cambiando riquadro può essere in un altro
+        for (int k = 0; k < (int)A.panes.size(); k++)
+            if (paneSt(k).error == kZipBusy) paneSt(k).error.clear();
     }
     A.zipMs = j->ms;
     A.zipBytes = j->bytes;

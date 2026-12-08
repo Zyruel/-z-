@@ -33,6 +33,7 @@ static int paneIndex(uint32_t id) {
 PaneOn::PaneOn(int i) {
     if (i < 0 || i == A.pane || i >= (int)A.panes.size() || g_inPane) return;
     back = A.panes[(size_t)A.pane].id;
+    if (!g_paneOther) g_paneReal = back; // il più esterno: il riquadro attivo vero
     paneEnter(i);
     g_paneOther++;
 }
@@ -62,6 +63,84 @@ static int paneOfPreview(uint32_t owner) {
         if (k != A.pane && p.pv && p.pv->id == owner) return k;
     }
     return -1;
+}
+
+// Un messaggio dell'osservatore di una lista (WM_APP_DIRCHANGED, WM_APP_DIRMOVED) o di un'anteprima
+// (WM_APP_PVCHANGED) va al riquadro che l'ha avviato: la generazione (genNew) è unica nella finestra e
+// dice di chi è. Si consegna rendendo attivo il riquadro per un momento (PaneOn). Senza un riquadro che
+// la riconosca (osservatore già fermato, riquadro chiuso) si scarta, liberando il percorso di DIRMOVED.
+// Dentro il PaneScope dell'anteprima non si scambia: all'uscita
+static void watchDeliver(UINT msg, uint64_t gen, LPARAM lp) {
+    bool pv = msg == WM_APP_PVCHANGED;
+    uint32_t id = 0;
+    for (int k = 0; k < (int)A.panes.size() && !id; k++) {
+        uint64_t g;
+        if (k == A.pane) g = pv ? PV.watch.gen : A.watchGen;
+        else g = pv ? (A.panes[(size_t)k].pv ? A.panes[(size_t)k].pv->watch.gen : 0) : A.panes[(size_t)k].st.watchGen;
+        if (g == gen) id = A.panes[(size_t)k].id;
+    }
+    if (!id) {
+        if (msg == WM_APP_DIRMOVED) free((wchar_t*)lp);
+        return;
+    }
+    auto run = [msg, gen, lp, id] {
+        int k = paneIndex(id);
+        if (k < 0) { // chiuso intanto
+            if (msg == WM_APP_DIRMOVED) free((wchar_t*)lp);
+            return;
+        }
+        PaneOn on(k);
+        if (msg == WM_APP_DIRCHANGED) onDirChanged(gen, (int)lp);
+        else if (msg == WM_APP_DIRMOVED) onDirMoved(gen, (wchar_t*)lp);
+        else onPreviewDirChanged(gen, (int)lp);
+    };
+    if (g_inPane) g_paneAfter.push_back(run);
+    else run();
+}
+
+static PaneState& paneSt(int k);
+
+// Un riquadro ha una notifica che aspetta il timer: 3 per la lista, 17 per l'anteprima
+static bool panesWatchPending(bool pv) {
+    for (int k = 0; k < (int)A.panes.size(); k++) {
+        if (pv) {
+            const Preview* p = k == A.pane ? &PV : A.panes[(size_t)k].pv;
+            if (p && p->watch.changePending) return true;
+        } else if (paneSt(k).changePending) return true;
+    }
+    return false;
+}
+
+// Il timer 3 o 17 della finestra scatta: ogni riquadro che aspetta una rilettura la fa, nel suo PaneOn.
+// I timer sono uno per finestra e restano armati finché un riquadro aspetta (watchTimerStop,
+// previewWatchPath)
+static void panesWatchTimer(UINT id) {
+    bool pv = id == 17;
+    std::vector<uint32_t> ids;
+    for (int k = 0; k < (int)A.panes.size(); k++) {
+        bool pend = pv ? (k == A.pane ? PV.watch.changePending : A.panes[(size_t)k].pv && A.panes[(size_t)k].pv->watch.changePending)
+                       : paneSt(k).changePending;
+        if (pend) ids.push_back(A.panes[(size_t)k].id);
+    }
+    for (uint32_t pid : ids) {
+        int k = paneIndex(pid);
+        if (k < 0) continue;
+        PaneOn on(k);
+        if (pv) { PV.watch.changePending = false; previewRefresh(); }
+        else { watchTimerStop(); requestRefresh(); }
+    }
+    if (!panesWatchPending(pv)) KillTimer(A.hwnd, id);
+}
+
+// La finestra chiude (winStateFree): gli osservatori dei riquadri non attivi si fermano (quello del
+// riquadro attivo l'ha fermato winStateFree). Tengono aperte le cartelle
+static void panesWatchStop() {
+    for (int k = 0; k < (int)A.panes.size(); k++) {
+        if (k == A.pane) continue;
+        PaneOn on(k);
+        stopWatch();
+        previewWatchPath(std::wstring(), false);
+    }
 }
 
 // La finestra chiude (winStateFree, prima del device): i riquadri non attivi lasciano texture, riga
@@ -296,19 +375,19 @@ static void paneActivate(int i) {
     dragDisarm();
     A.draggingThumb = PV.pane.draggingThumb = false;
     if (GetCapture() == A.hwnd) ReleaseCapture();
-    stopWatch();
-    previewWatch(nullptr);
     paneEnter(i);
     A.rowFade = HoverFade();
+    // Ogni riquadro visibile ha i suoi osservatori (della lista e della sua anteprima), che continuano
+    // anche mentre non è attivo: cambiando riquadro non si fermano e non serve rileggere. Solo un
+    // osservatore perso (cartella non osservabile, rete) riparte, con la rilettura (come F5)
+    watchRetry(0);
     if (A.cur && !A.loading) {
-        startWatch(A.cur->path);
-        A.changeAt = nowMs();
-        watchTimerStop();
-        requestRefresh();
-        dirSizeQueueCurrent();
+        dirSizeQueueCurrent(); // le code di sfondo seguono il riquadro attivo (DESIGN §10)
         linksQueueCurrent();
     }
-    previewRefresh();
+    // L'anteprima di una cartella che nessuno osserva (persa, o su una condivisione, dove non si osserva)
+    // si rilegge: mentre il riquadro non era attivo nessuno l'ha avvisata
+    if (PV.watch.off || (!PV.watch.path.empty() && !PV.watch.stop)) { previewWatchPath(PV.watch.path, true); previewRefresh(); }
     layout();
     clampScroll();
     updateTitle();
@@ -406,7 +485,12 @@ static bool paneCloseLast() {
     A.paneTree.swap(t);
     int k = paneIndex(id);
     if (k >= 0) {
-        { PaneOn on(k); pvClear(); } // immagine, richiesta in corso e cartella dell'anteprima: le sue
+        { // osservatori, immagine, richiesta in corso e cartella dell'anteprima: i suoi
+            PaneOn on(k);
+            stopWatch();
+            pvClear(); // ferma anche l'osservatore dell'anteprima (pvPaneClear)
+        }
+        thPaneClosed(id); // i suoi client di miniature (lista e anteprima) con le richieste non partite
         Pane& p = A.panes[(size_t)k];
         delete p.st.cur;
         for (TabState& ts : p.st.tabs) delete ts.cur;
@@ -434,6 +518,36 @@ static void panesLoadingTimer() {
         if (s.loading && left > 0 && (wait < 0 || left < wait)) wait = left;
     }
     if (wait >= 0) SetTimer(A.hwnd, 2, (UINT)wait + 1, nullptr);
+}
+
+// Gli avvisi sono dei riquadri (notice), il timer 1 della finestra: toglie quelli scaduti e si
+// riarma per il primo che resta
+static void panesNoticeTimer() {
+    double now = nowMs(), wait = -1;
+    for (int k = 0; k < (int)A.panes.size(); k++) {
+        PaneState& s = paneSt(k);
+        if (s.error.empty()) continue;
+        double left = s.noticeUntil - now;
+        if (left <= 0) { s.error.clear(); A.dirty = true; }
+        else if (wait < 0 || left < wait) wait = left;
+    }
+    if (wait >= 0) SetTimer(A.hwnd, 1, (UINT)wait + 1, nullptr);
+    else KillTimer(A.hwnd, 1);
+}
+
+// Windows segnala delle unità arrivate (WM_DEVICECHANGE: una chiavetta, un disco, una lettera fatta
+// con subst; units è la maschera delle lettere): gli osservatori persi su quelle unità, della lista e
+// dell'anteprima, ripartono in tutti i riquadri, con una rilettura (DESIGN §7, "Riquadri non attivi").
+// Una condivisione che torna raggiungibile non lo segnala: lì riparte quando si attiva il riquadro
+// (paneActivate) o con F5
+static void panesDriveArrived(DWORD units) {
+    if (g_inPane) { g_paneAfter.push_back([units] { panesDriveArrived(units); }); return; } // App è l'anteprima: all'uscita
+    if (g_paneOther || !units) return;
+    for (int k = 0; k < (int)A.panes.size(); k++) {
+        PaneOn on(k); // il riquadro attivo: nessuno scambio
+        watchRetry(units);
+        previewWatchRetry(units);
+    }
 }
 
 // --- i bordi tra i riquadri -----------------------------------------------------------------------

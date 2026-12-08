@@ -2,7 +2,7 @@
 //
 // Lo stato della scheda attiva vive nei campi di App, così il resto del codice non sa nulla
 // delle schede. Cambiare scheda scambia quei campi con quelli salvati: O(1), nessuna copia.
-// Solo la scheda attiva è osservata dal watcher; una scheda che torna attiva viene ricaricata.
+// Solo la scheda attiva di ogni riquadro è osservata dal suo watcher; una scheda che torna attiva viene ricaricata.
 // Le schede aperte in background dalla stessa scheda si accodano in ordine, come nei browser.
 
 // La lista di App e la scheda t si scambiano la base comune (TabList) e la cronologia, che in App è

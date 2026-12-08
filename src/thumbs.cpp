@@ -20,12 +20,13 @@
 // parte; se la cartella cambia, quelle in corso smettono prima (contatore di generazione, come
 // nell'anteprima). WIC e shell si caricano solo alla prima miniatura, sui thread.
 //
-// Memoria: due atlanti sulla GPU, uno per lista, ognuno con posti grandi quanto il suo riquadro
-// (ThAtlas::slotPx): quello della lista (4096², 64 MB) e uno dell'anteprima di una cartella, di
+// Memoria: due atlanti sulla GPU per finestra, uno per le liste e uno per le anteprime di una
+// cartella, condivisi da tutti i riquadri, con posti grandi quanto il più grande tra i riquadri in
+// Icone (ThAtlas::slotPx): quello delle liste (4096², 64 MB) e quello delle anteprime, di
 // almeno 8 × 8 posti e 2048² (16 MB a 100%; a 175% 3584², 49 MB; al massimo 4096). Così una lista con tante
 // voci piccole non lascia l'anteprima senza posti, e al 20% i posti della lista sono migliaia invece
 // di quelli grandi quanto l'anteprima. Ognuno si crea al
-// primo uso e si libera quando la sua lista non è più in Icone. In RAM le copie dei
+// primo uso e si libera quando nessuna delle sue liste è più in Icone. In RAM le copie dei
 // pixel, fino a kThRamMax. Se ne vanno prima quelle usate meno di recente. Il thread UI carica sulla
 // GPU al massimo kThUploadMs per frame, il resto al frame dopo. Lo spazio di una voce è fisso: una
 // miniatura che arriva non sposta niente, entra con la dissolvenza delle icone.
@@ -77,22 +78,23 @@ struct ThumbEntry {
 struct ThumbReq {
     std::wstring key, dir, name; // percorso = joinPath(dir, name) ("C:\" per un'unità, con dir vuota); key: thKey
     uint32_t attr = 0;
-    int client = 0;              // chi la vuole: TC_LIST o TC_PREVIEW
+    int client = 0;              // chi la vuole: la chiave del suo ThClient (thClientKey)
     int box = 0, src = SRC_CACHE;
     bool icon = false, image = false, local = true;
     bool drive = false;          // un'unità di Questo PC (iconDrive: non un percorso di rete)
     bool slowDrive = false;      // l'unità è di rete o ottica (il tipo letto con la lista, non da A.drives)
     bool inZip = false;          // la voce è dentro uno zip: l'icona si sceglie come la chiave (thIconKeyFor)
     uint64_t gen = 0, sizeGen = 0;
+    std::shared_ptr<volatile LONG64> latest; // la generazione più recente del suo client: un thread superato lo vede e smette (thGone)
     HWND hwnd = nullptr;         // la finestra che l'aspetta (thPush): il thread non legge A
-    std::shared_ptr<WinLive> live; // la sua parte per i thread: generazioni (thSuperseded), messaggio in coda
+    std::shared_ptr<WinLive> live; // la sua parte per i thread: il messaggio in coda, la chiusura
 };
 
 struct ThumbRes {
     std::wstring key, dir, name;
     std::shared_ptr<WinLive> live; // la finestra che l'ha chiesta: solo lei la prende (thApply)
     uint32_t attr = 0;
-    int client = 0;
+    int client = 0;              // la chiave del ThClient che l'ha chiesta
     bool icon = false, local = true;
     int src = SRC_CACHE, box = 0, outcome = TR_FAIL;
     uint64_t gen = 0, sizeGen = 0;
@@ -104,26 +106,28 @@ struct ThumbRes {
 struct ThumbWarm { std::wstring dir, name; int box; };
 struct ThumbPool { std::deque<ThumbReq> q; HANDLE sem = nullptr; int threads = 0; };
 
-// Due liste possono essere in Icone insieme: quella principale e l'anteprima di una cartella
-// (preview.cpp). Ognuna ha la sua cartella, il suo lato, il suo contatore di generazione e il suo
-// atlante; la mappa è in comune (la stessa miniatura in tutte e due si fa una volta sola), e una
-// voce sta nell'atlante della lista che l'ha disegnata per prima.
+// Più liste possono essere in Icone insieme: la lista e l'anteprima di una cartella (preview.cpp) di
+// ogni riquadro (DESIGN §10, "Riquadri affiancati"). Ognuna è un client, con la sua cartella, il suo
+// lato e il suo contatore di generazione (ThClient, chiave thClientKey); gli atlanti sono due per
+// finestra (TC_LIST per le liste, TC_PREVIEW per le anteprime), condivisi dai client del loro tipo,
+// con posti grandi quanto il più grande tra loro. La mappa è in comune (la stessa miniatura in due
+// liste si fa una volta sola), e una voce sta nell'atlante della lista che l'ha disegnata per prima.
 // Più finestre (DESIGN §10): code, thread e risultati sono del processo (THS), mappa, atlanti e
 // copie in RAM di ogni finestra (TH), perché gli atlanti sono del suo device.
 enum { TC_LIST, TC_PREVIEW, TC_N };
-static_assert(TC_N == sizeof(WinLive::thLatest) / sizeof(WinLive::thLatest[0]), "WinLive::thLatest: una per lista");
-static_assert(TC_N == sizeof(Gfx::thumbTex) / sizeof(Gfx::thumbTex[0]), "un atlante per lista");
+static_assert(TC_N == sizeof(Gfx::thumbTex) / sizeof(Gfx::thumbTex[0]), "un atlante per tipo di lista");
 
-// Generazione più recente di ogni lista della finestra (WinLive::thLatest): un thread superato lo
-// vede e smette prima. Le generazioni vengono da un solo contatore della finestra, quindi una
-// richiesta vale se è quella di una delle due.
-static bool thSuperseded(WinLive& l, uint64_t gen) {
-    for (int c = 0; c < TC_N; c++)
-        if ((uint64_t)InterlockedCompareExchange64(&l.thLatest[c], 0, 0) == gen) return false;
-    return true;
+// Un thread superato lo vede e smette prima: la richiesta non è più l'ultima del suo client (la
+// generazione più recente è condivisa, come Preview::latest; una per client, perché i riquadri sono
+// quanti si vuole)
+static bool thGone(const ThumbReq& r) {
+    return !r.latest || (uint64_t)InterlockedCompareExchange64(r.latest.get(), 0, 0) != r.gen;
 }
 
 struct ThClient {
+    int key = 0;                     // thClientKey: il riquadro e se è la lista o l'anteprima
+    int atlas = TC_LIST;             // quale atlante disegna
+    std::shared_ptr<volatile LONG64> latest = std::shared_ptr<volatile LONG64>(new volatile LONG64(0));
     uint64_t gen = 0;
     const Listing* forList = nullptr;
     uint64_t forListGen = 0;
@@ -147,7 +151,7 @@ static struct ThumbShared {
 } THS;
 
 struct ThAtlas {
-    int slotPx = 0;                  // lato dei posti: il riquadro della sua lista
+    int slotPx = 0;                  // lato dei posti: il più grande tra i riquadri delle sue liste
     int per = 0;                     // posti per riga (0: texture non creata)
     int side = 0;                    // lato della texture, in pixel
     std::vector<ThumbEntry*> owner;  // posto → voce
@@ -159,8 +163,8 @@ struct Thumbs {
     std::unordered_map<std::wstring, ThumbEntry> map;   // miniature, per percorso e lato (thKey)
     std::unordered_map<std::wstring, ThumbEntry> icons; // icone grandi, per tipo e lato
     uint64_t gen = 1, sizeGen = 1;
-    ThClient c[TC_N];
-    ThAtlas at[TC_N];                // un atlante per lista (la texture è G.thumbTex[i])
+    std::unordered_map<int, ThClient> c; // un client per lista e per anteprima di ogni riquadro (thClientKey)
+    ThAtlas at[TC_N];                // un atlante per tipo di lista (la texture è G.thumbTex[i])
     uint64_t frame = 0;
     size_t ram = 0;
     double frameUpMs = 0;
@@ -176,6 +180,27 @@ static std::wstring thKey(std::wstring k, int box) {
     return k;
 }
 static int thIconBox(int box) { return std::max(1, (int)(box * ui::THUMB_ICON)); }
+
+// Il client della lista (preview falso) o dell'anteprima del riquadro di App: il riquadro attivo, o
+// un altro dentro il suo PaneOn. Dentro il PaneScope dell'anteprima è l'anteprima (preview vero)
+// La chiave dice anche il riquadro (id × 2, più 1 per l'anteprima): thClientKeyPane la rilegge
+static int thClientKeyOf(uint32_t paneId, bool preview) { return (int)paneId * 2 + (preview ? 1 : 0); }
+static uint32_t thClientKeyPane(int key) { return (uint32_t)key / 2; }
+static int thClientKey(bool preview) { return thClientKeyOf(A.panes[(size_t)A.pane].id, preview); }
+static ThClient* thClientFind(bool preview) {
+    auto it = TH.c.find(thClientKey(preview));
+    return it == TH.c.end() ? nullptr : &it->second;
+}
+static ThClient& thClientGet(bool preview) {
+    int k = thClientKey(preview);
+    auto it = TH.c.find(k);
+    if (it == TH.c.end()) {
+        it = TH.c.emplace(k, ThClient()).first;
+        it->second.key = k;
+        it->second.atlas = preview ? TC_PREVIEW : TC_LIST;
+    }
+    return it->second;
+}
 
 // --- lavoro sui thread ----------------------------------------------------------------------
 // Stato di un thread: la cartella aperta nella shell (gli elementi si creano da lì) e la cache
@@ -269,10 +294,10 @@ static int thFromCache(ThCtx& c, const ThumbReq& r, ThumbRes& o) {
 }
 
 static int thFromWic(const ThumbReq& r, ThumbRes& o) {
-    PvReq pr{ nullptr, r.gen, joinPath(r.dir, r.name.c_str()), r.attr, false, ICON_EXT, r.box, r.box, 0, thSuperseded, false, r.live };
+    PvReq pr{ nullptr, r.gen, joinPath(r.dir, r.name.c_str()), r.attr, false, ICON_EXT, r.box, r.box, 0, false, r.latest };
     const wchar_t* ext = fileExt(pr.path);
     PvRes pres;
-    if (!ext || !pvImage(pr, pres, ext)) return thSuperseded(*r.live, r.gen) ? TR_DROP : TR_FAIL;
+    if (!ext || !pvImage(pr, pres, ext)) return thGone(r) ? TR_DROP : TR_FAIL;
     o.px.swap(pres.px);
     o.w = pres.w;
     o.h = pres.h;
@@ -301,7 +326,7 @@ static int thFromShell(ThCtx& c, const std::wstring& dir, const std::wstring& na
 
 static int thIconWork(const ThumbReq& r, ThumbRes& o) {
     int src = iconSource(r.name.c_str(), r.attr, r.drive, r.inZip); // come la chiave (thIconKeyFor)
-    PvReq pr{ nullptr, 0, joinPath(r.dir, r.name.c_str()), r.attr, r.drive, src, 0, 0, r.box, nullptr };
+    PvReq pr{ nullptr, 0, joinPath(r.dir, r.name.c_str()), r.attr, r.drive, src, 0, 0, r.box };
     PvRes pres;
     pvBigIcon(pr, pres);
     if (pres.px.empty()) return TR_FAIL;
@@ -351,7 +376,7 @@ static DWORD WINAPI thThread(void* p) {
             o.local = r.local; o.dir = r.dir; o.name = r.name; o.live = r.live;
             double t0 = nowMs();
             if (r.icon) o.outcome = thIconWork(r, o);
-            else if (thSuperseded(*r.live, r.gen)) o.outcome = TR_DROP;
+            else if (thGone(r)) o.outcome = TR_DROP;
             else if (r.src == SRC_CACHE) o.outcome = thFromCache(ctx, r, o);
             else if (r.src == SRC_WIC) o.outcome = thFromWic(r, o);
             else o.outcome = thFromShell(ctx, r.dir, r.name, r.box, &o);
@@ -498,9 +523,9 @@ static void thAtlasForget(int ai) { // i posti non valgono più (texture rilasci
     a.owner.clear();
     a.freeSlots.clear();
     a.per = a.side = 0;
-    // Le voci tornate da fare (senza copia in RAM) si richiedono: anche quelle dell'altra lista, che
-    // può disegnare una voce di questo atlante (la stessa icona grande)
-    for (ThClient& c : TH.c) c.first = c.last = -1;
+    // Le voci tornate da fare (senza copia in RAM) si richiedono: anche quelle delle altre liste, che
+    // possono disegnare una voce di questo atlante (la stessa icona grande)
+    for (auto& kv : TH.c) kv.second.first = kv.second.last = -1;
 }
 
 static void thAtlasDrop(int ai) {
@@ -517,8 +542,14 @@ static bool thAtlasEnsure(int ai) {
     // Quello dell'anteprima ha almeno 64 posti: con un lato fisso di 2048, a 175% (posti da 448 px)
     // sarebbero 16, meno delle voci visibili di un'anteprima larga metà finestra. Almeno 2048: al
     // 20% le voci visibili sono un centinaio, e i posti 1024
-    const int side = ai == TC_PREVIEW ? std::min(kThAtlasMax, std::max(kThPreviewMin, kThPreviewPer * a.slotPx))
-                                      : kThAtlasMax;
+    // Condiviso da tutte le anteprime in Icone dei riquadri: alla nascita il lato cresce con quante
+    // sono (la radice, perché cresce con la radice dei posti), fino al lato massimo. Non si rifà se
+    // ne arrivano altre dopo: si rifà solo se cambia il lato dei posti (thumbsFrame)
+    int previews = 0;
+    for (const auto& kv : TH.c) if (kv.second.atlas == ai && kv.second.active) previews++;
+    const int side = ai == TC_PREVIEW
+        ? std::min(kThAtlasMax, std::max(kThPreviewMin, (int)ceilf(kThPreviewPer * (float)a.slotPx * sqrtf((float)std::max(1, previews)))))
+        : kThAtlasMax;
     double t0 = nowMs(); // fino a 64 MB sul thread UI (con WARP in RAM): si misura, F12 e registro
     struct Measure {
         double t0;
@@ -570,8 +601,8 @@ static int thSlotAlloc(int ai) {
     return best;
 }
 
-// Sulla GPU, nell'atlante della lista ai che la disegna, entro il limite del frame (altrimenti al
-// frame dopo). Già in quello dell'altra lista (la stessa icona grande nelle due) resta lì
+// Sulla GPU, nell'atlante ai della lista che la disegna, entro il limite del frame (altrimenti al
+// frame dopo). Già in quello di un'altra lista (la stessa icona grande in più) resta lì
 static bool thUpload(ThumbEntry& t, int ai) {
     if (TH.frameUpMs >= kThUploadMs) { A.animActive = true; return false; }
     ThAtlas& a = TH.at[ai];
@@ -603,8 +634,8 @@ static void thumbsDeviceChanged() {
 
 // --- code -----------------------------------------------------------------------------------
 // Il thread UI si riprende le richieste non ancora partite (quelle sui thread arrivano comunque):
-// di una lista (client), o di tutte (-1), di questa finestra. Quelle dell'altra lista e delle altre
-// finestre restano in coda. taken: le voci riprese (icona, chiave), per chi deve sapere quali non
+// di una lista (la chiave del client, thClientKey), o di tutte (-1), di questa finestra. Quelle delle
+// altre liste e delle altre finestre restano in coda. taken: le voci riprese (icona, chiave), per chi deve sapere quali non
 // sono state richieste di nuovo
 static void thQueuesTakeBack(int client = -1, std::vector<std::pair<bool, std::wstring>>* taken = nullptr) {
     if (!thStarted()) return;
@@ -617,7 +648,7 @@ static void thQueuesTakeBack(int client = -1, std::vector<std::pair<bool, std::w
         std::deque<ThumbReq>& q = THS.pool[p].q;
         // Il caso comune (una finestra sola, cambio di zoom): tutte le richieste sono da riprendere
         // e basta lo scambio; il controllo è un confronto di puntatori per voce, senza spostare niente.
-        // Con richieste di altre finestre (o dell'altra lista): le nostre in un vector riservato una
+        // Con richieste di altre finestre (o di altre liste): le nostre in un vector riservato una
         // volta, le altre compattate sul posto. Una deque nuova costava un'allocazione per voce
         // (MSVC): con 3000 + 3000 richieste 0,53 ms sotto il lock, 0,15 così
         // (prove\coda-miniature-misura.cpp)
@@ -659,11 +690,23 @@ static void thumbsWindowClosed() {
     LeaveCriticalSection(&THS.lock);
 }
 
+// Le richieste del riquadro attivo vanno davanti a quelle degli altri riquadri (la coda del riquadro
+// attivo prima, DESIGN §10): in cima alla coda, nel loro ordine; le altre in fondo
 static void thPush(std::vector<ThumbReq>* add) {
     const std::shared_ptr<WinLive>& live = WIN_LIVE;
+    const uint32_t activeId = paneActiveId();
     EnterCriticalSection(&THS.lock);
-    for (int p = 0; p < POOL_N; p++)
-        for (ThumbReq& r : add[p]) { r.hwnd = A.hwnd; r.live = live; THS.pool[p].q.push_back(std::move(r)); }
+    for (int p = 0; p < POOL_N; p++) {
+        std::deque<ThumbReq>& q = THS.pool[p].q;
+        std::vector<ThumbReq> front; // un solo insert in cima: uno a uno sposterebbe tutta la coda degli altri riquadri
+        for (ThumbReq& r : add[p]) {
+            r.hwnd = A.hwnd;
+            r.live = live;
+            if (thClientKeyPane(r.client) == activeId) front.push_back(std::move(r));
+            else q.push_back(std::move(r));
+        }
+        if (!front.empty()) q.insert(q.begin(), std::make_move_iterator(front.begin()), std::make_move_iterator(front.end()));
+    }
     LeaveCriticalSection(&THS.lock);
     for (int p = 0; p < POOL_N; p++)
         if (!add[p].empty()) ReleaseSemaphore(THS.pool[p].sem, (LONG)add[p].size(), nullptr);
@@ -673,15 +716,16 @@ static void thPush(std::vector<ThumbReq>* add) {
 // o ottica vanno sui thread della rete; in Questo PC (remote della lista falso) decide il tipo dell'unità,
 // quello letto con la lista (un'unità appena connessa può non essere ancora in A.drives).
 static int thPoolFor(const ThumbReq& r, bool perFile) {
-    bool remote = TH.c[r.client].remote;
+    auto cl = TH.c.find(r.client);
+    bool remote = cl != TH.c.end() && cl->second.remote;
     if (r.icon) return perFile && (r.drive ? r.slowDrive : remote) ? POOL_NET : POOL_FAST;
     return r.src == SRC_SHELL ? POOL_SHELL : remote ? POOL_NET : r.src == SRC_WIC ? POOL_WIC : POOL_FAST;
 }
 
-// Una voce ripresa alla lista ci e non più voluta da lei può servire all'altra, che non l'aveva chiesta
-// perché era già in coda: solo allora l'altra si risincronizza (sempre, le due liste si
+// Una voce ripresa alla lista me e non più voluta da lei può servire a un'altra, che non l'aveva
+// chiesta perché era già in coda: solo allora le altre si risincronizzano (sempre, le liste si
 // risincronizzerebbero a vicenda a ogni frame). Le chiavi hanno il lato: in comune solo a pari lato
-static void thOthersResync(int ci, const std::vector<std::pair<bool, std::wstring>>& taken) {
+static void thOthersResync(const ThClient& me, const std::vector<std::pair<bool, std::wstring>>& taken) {
     bool dropped = false;
     for (const auto& k : taken) {
         auto& m = k.first ? TH.icons : TH.map;
@@ -689,28 +733,39 @@ static void thOthersResync(int ci, const std::vector<std::pair<bool, std::wstrin
         if (it != m.end() && it->second.state == THS_NEW && !it->second.queued) { dropped = true; break; }
     }
     if (!dropped) return;
-    for (int k = 0; k < TC_N; k++)
-        if (k != ci && TH.c[k].active && TH.c[k].box == TH.c[ci].box) TH.c[k].needSync = true;
-    A.animActive = true; // l'altra lista richiede nel prossimo frame: A.dirty no, siamo dentro render() che alla fine lo azzera
+    for (auto& kv : TH.c)
+        if (kv.first != me.key && kv.second.active && kv.second.box == me.box) kv.second.needSync = true;
+    A.animActive = true; // le altre liste richiedono nel prossimo frame: A.dirty no, siamo dentro render() che alla fine lo azzera
 }
 
-// La lista ci smette di chiedere miniature (non è più in Icone, l'anteprima non mostra più una
-// cartella): le sue richieste in coda tornano indietro, e quelle in comune le richiede l'altra lista
-// (le icone per tipo, come .pdf, altrimenti restano vuote finché non si scorre)
-static void thClientStop(int ci) {
-    ThClient& c = TH.c[ci];
+// La lista c smette di chiedere miniature (non è più in Icone, l'anteprima non mostra più una
+// cartella): le sue richieste in coda tornano indietro, e quelle in comune le richiedono le altre
+// liste (le icone per tipo, come .pdf, altrimenti restano vuote finché non si scorre)
+static void thClientStop(ThClient& c) {
     std::vector<std::pair<bool, std::wstring>> taken;
-    thQueuesTakeBack(ci, &taken);
-    thOthersResync(ci, taken);
+    thQueuesTakeBack(c.key, &taken);
+    thOthersResync(c, taken);
     c.active = false;
     c.first = c.last = -1;
 }
 
+// Un riquadro si chiude (paneCloseLast): i suoi client se ne vanno, con le richieste non partite;
+// quelle in corso sui thread smettono (la generazione) e i loro risultati non hanno più a chi tornare
+static void thPaneClosed(uint32_t paneId) {
+    for (int preview = 0; preview < 2; preview++) {
+        auto it = TH.c.find(thClientKeyOf(paneId, preview != 0));
+        if (it == TH.c.end()) continue;
+        thClientStop(it->second);
+        InterlockedExchange64(it->second.latest.get(), 0);
+        TH.c.erase(it);
+    }
+}
+
 // Richieste per le voci volute, in ordine: visibili, una schermata avanti nella direzione dello
 // scorrimento, una dall'altra parte
-// (della lista ci, che è quella in A: la principale o l'anteprima nel suo PaneScope)
-static void thSync(int ci, int first, int last) {
-    ThClient& c = TH.c[ci];
+// (della lista c, che è quella in A: la principale o l'anteprima nel suo PaneScope)
+static void thSync(ThClient& c, int first, int last) {
+    const int ci = c.key;
     std::vector<std::pair<bool, std::wstring>> taken;
     thQueuesTakeBack(ci, &taken);
     int n = (int)A.view.size(), span = std::max(1, last - first);
@@ -730,6 +785,7 @@ static void thSync(int ci, int first, int last) {
                     r.key = thKey(joinPath(A.cur->path, name.c_str()), c.box);
                     r.dir = A.cur->path; r.name = name; r.attr = e.attr; r.box = c.box; r.src = t.src; r.client = ci;
                     r.image = kind == TK_IMAGE; r.local = !c.remote && !A.cur->zipLen; r.gen = c.gen; r.sizeGen = TH.sizeGen; // zip: niente cache di Windows da riempire
+                    r.latest = c.latest;
                     t.queued = true;
                     int pool = thPoolFor(r, false);
                     add[pool].push_back(std::move(r));
@@ -744,13 +800,14 @@ static void thSync(int ci, int first, int last) {
                 r.key = key; r.dir = A.cur->path; r.name = name; r.attr = e.attr; r.drive = iconDrive(A.cur, e);
                 r.slowDrive = r.drive && slowDriveType((UINT)e.size); r.inZip = A.cur->zipLen != 0; r.client = ci;
                 r.box = thIconBox(c.box); r.icon = true; r.sizeGen = TH.sizeGen;
+                r.latest = c.latest;
                 ic.queued = true;
                 int pool = thPoolFor(r, perFile);
                 add[pool].push_back(std::move(r));
             }
         }
     thPush(add);
-    thOthersResync(ci, taken);
+    thOthersResync(c, taken);
 }
 
 // I risultati di questa finestra, tolti da quelli del processo; quelli delle altre restano. Il
@@ -780,14 +837,17 @@ static void thApply() {
     std::vector<ThumbReq> add[POOL_N];
     // Passo successivo della stessa voce (la cartella è ancora quella: le voci sono ancora volute)
     auto next = [&](const ThumbRes& r, ThumbEntry& t, bool icon) {
-        ThClient& c = TH.c[r.client];
+        auto cl = TH.c.find(r.client);
+        if (cl == TH.c.end()) return; // il riquadro si è chiuso
+        ThClient& c = cl->second;
         // Cartella cambiata, o la stessa a un'altra misura (zoom): la fonte dopo non la vuole nessuno
-        // Tutte e due le liste si risincronizzano: l'altra può volere la stessa voce (stessa chiave),
+        // Tutte le liste si risincronizzano: un'altra può volere la stessa voce (stessa chiave),
         // che per lei era in coda e ora non lo è più
-        if (r.gen != c.gen || r.box != c.box) { for (ThClient& k : TH.c) k.needSync = true; return; }
+        if (r.gen != c.gen || r.box != c.box) { for (auto& k : TH.c) k.second.needSync = true; return; }
         ThumbReq q;
         q.dir = r.dir; q.name = r.name; q.attr = r.attr; q.local = r.local; q.gen = r.gen; q.sizeGen = r.sizeGen;
         q.client = r.client;
+        q.latest = c.latest;
         bool perFile = false;
         if (icon) { // la stessa chiave del disegno: i .ico, per esempio, hanno l'icona per file
             q.box = thIconBox(r.box);
@@ -811,7 +871,10 @@ static void thApply() {
         if (it == m.end()) continue;
         ThumbEntry& t = it->second;
         t.queued = false;
-        if (r.outcome == TR_DROP) { TH.c[r.client].needSync = true; continue; } // superata: si richiede se torna voluta
+        if (r.outcome == TR_DROP) { // superata: si richiede se torna voluta, anche da un'altra lista
+            for (auto& k : TH.c) k.second.needSync = true; // (stessa chiave: per lei era in coda)
+            continue;
+        }
         int st = r.icon ? SRC_ICON : r.src;
         A.th.ms[st] += r.ms;
         A.th.n[st]++;
@@ -846,7 +909,7 @@ static void thApply() {
     A.dirty = true;
 }
 
-static void onThumbResults() { A.dirty = true; } // si applicano nel prossimo frame (thumbsFrame)
+static void onThumbResults() { A.dirty = true; } // si applicano nel prossimo frame (thumbsBeginFrame)
 
 // Le potature girano all'inizio del frame, dopo TH.frame++: le voci sullo schermo sono quelle
 // disegnate nel frame precedente (lastUse == TH.frame - 1), e non si toccano. Togliere quelle
@@ -886,12 +949,11 @@ static void thReset() { // nessuna lista in Icone: si libera tutto, e i risultat
     TH.icons.clear();
     TH.ram = 0;
     TH.sizeGen++;
-    for (ThClient& c : TH.c) c.first = c.last = -1;
+    for (auto& kv : TH.c) kv.second.first = kv.second.last = -1;
 }
 
-// Prima schermata della lista ci (quella in A): tutte le voci visibili hanno la loro immagine sulla GPU
-static bool thVisibleDone(int ci) {
-    const ThClient& c = TH.c[ci];
+// Prima schermata della lista c (quella in A): tutte le voci visibili hanno la loro immagine sulla GPU
+static bool thVisibleDone(const ThClient& c) {
     int n = (int)A.view.size();
     for (int vi = std::max(0, c.first); vi < std::min(n, c.last); vi++) {
         const Entry& e = A.cur->e[A.view[(size_t)vi]];
@@ -906,14 +968,23 @@ static bool thVisibleDone(int ci) {
     return true;
 }
 
-// Fuori dal PaneScope dell'anteprima: la lista principale in Icone, in questa scheda o in un'altra
+// La lista in Icone in qualche scheda di qualche riquadro (non l'anteprima)
 static bool tabsGrid() {
-    if (gridView()) return true;
-    for (int i = 0; i < (int)A.tabs.size(); i++)
-        if (i != A.tab && A.tabs[(size_t)i].zoom >= ZOOM_ICONS) return true;
+    for (int k = 0; k < (int)A.panes.size(); k++) {
+        const PaneState& s = paneSt(k);
+        if (s.zoom >= ZOOM_ICONS) return true; // la scheda attiva del riquadro
+        for (int i = 0; i < (int)s.tabs.size(); i++)
+            if (i != s.tab && s.tabs[(size_t)i].zoom >= ZOOM_ICONS) return true;
+    }
     return false;
 }
-static bool previewGrid() { return A.prevOpen && A.prevZoom >= ZOOM_ICONS; } // anche mentre mostra un file
+// Un'anteprima aperta in Icone, anche mentre mostra un file
+static bool previewGrid() {
+    if (A.prevZoom < ZOOM_ICONS) return false;
+    for (int k = 0; k < (int)A.panes.size(); k++)
+        if (paneSt(k).prevOpen) return true;
+    return false;
+}
 
 static bool anyTabGrid() {
     // Se nessuna lista è in Icone si libera anche la RAM (thReset). L'anteprima aperta in Icone conta
@@ -921,45 +992,51 @@ static bool anyTabGrid() {
     return tabsGrid() || previewGrid();
 }
 
-// Una volta per frame per ogni lista, prima di disegnarne le voci [first, last) (fuori da Icone:
-// -1, -1): prima la principale, poi l'anteprima nel suo PaneScope (preview). Il lavoro in comune
-// (risultati arrivati, potature, statistiche) lo fa la chiamata della principale.
-static void thumbsFrame(int first, int last, bool preview) {
-    if (g_paneOther) return; // un riquadro non attivo (PaneOn): le miniature sono di quello attivo (drawThumb)
-    int ci = preview ? TC_PREVIEW : TC_LIST;
-    ThClient& c = TH.c[ci];
-    if (!preview) {
-        TH.frame++;
-        if (TH.frameUpMs > 0) { A.th.texMs = TH.frameUpMs; A.th.texMax = std::max(A.th.texMax, TH.frameUpMs); }
-        TH.frameUpMs = 0;
-        // Un atlante si libera quando la sua lista non è più in Icone. Quello dell'anteprima resta
-        // finché lei è aperta in Icone, anche se per un momento mostra un file: scorrendo tra
-        // cartelle e file si rifarebbe a ogni passo, con le miniature di nuovo in dissolvenza
-        if (G.thumbTex[TC_PREVIEW] && !previewGrid()) thAtlasDrop(TC_PREVIEW);
-        if (G.thumbTex[TC_LIST] && !tabsGrid()) thAtlasDrop(TC_LIST);
+// Una volta per frame, prima di disegnare i riquadri (render): numero del frame, caricamenti sulla
+// GPU, atlanti che non servono più, risultati arrivati, potature. Il lavoro è della finestra, non di
+// un riquadro: quelli lo chiedono dopo, ognuno per la sua lista (thumbsFrame).
+static void thumbsBeginFrame() {
+    TH.frame++;
+    if (TH.frameUpMs > 0) { A.th.texMs = TH.frameUpMs; A.th.texMax = std::max(A.th.texMax, TH.frameUpMs); }
+    TH.frameUpMs = 0;
+    // Un atlante si libera quando nessuna delle sue liste è più in Icone. Quello delle anteprime resta
+    // finché una è aperta in Icone, anche se per un momento mostra un file: scorrendo tra
+    // cartelle e file si rifarebbe a ogni passo, con le miniature di nuovo in dissolvenza
+    if (G.thumbTex[TC_PREVIEW] && !previewGrid()) thAtlasDrop(TC_PREVIEW);
+    if (G.thumbTex[TC_LIST] && !tabsGrid()) thAtlasDrop(TC_LIST);
+    if (anyTabGrid()) {
+        double t0 = nowMs();
+        thApply();
+        thTrimRam();
+        thTrimEntries();
+        A.th.beginMs = nowMs() - t0; // in F12 dentro "risultati e richieste" (render)
+        return;
     }
+    A.th.beginMs = 0;
+    // Nessuna griglia aperta: tornano liberi la VRAM e anche la RAM (fino a 96 MB di pixel). Le
+    // miniature si rifanno se si torna in griglia: dalla cache di Windows costano meno di 1 ms l'una.
+    if (G.thumbTex[TC_LIST] || G.thumbTex[TC_PREVIEW] || !TH.map.empty() || !TH.icons.empty()) {
+        thReset();
+        for (ThAtlas& a : TH.at) a.slotPx = 0;
+        if (thStarted()) {
+            std::vector<ThumbRes> old; // risultati arrivati intanto: hanno la misura vecchia, si buttano
+            thTakeResults(old);
+        }
+    }
+}
+
+// Una volta per frame per ogni lista di ogni riquadro, prima di disegnarne le voci [first, last)
+// (fuori da Icone: -1, -1): la lista di App (quella attiva, o di un riquadro nel suo PaneOn) e poi,
+// nel suo PaneScope, la sua anteprima (preview). Ogni lista ha il suo client (thClientKey)
+static void thumbsFrame(int first, int last, bool preview) {
     if (!gridView() || !A.cur) {
-        if (c.active) thClientStop(ci);
-        if (preview) return;
-        if (TH.c[TC_PREVIEW].active) { // solo l'anteprima è in Icone: i suoi risultati e le potature
-            thApply();
-            thTrimRam();
-            thTrimEntries();
-            return;
-        }
-        // Nessuna griglia aperta: tornano liberi la VRAM e anche la RAM (fino a 96 MB di pixel). Le
-        // miniature si rifanno se si torna in griglia: dalla cache di Windows costano meno di 1 ms l'una.
-        if ((G.thumbTex[TC_LIST] || G.thumbTex[TC_PREVIEW] || !TH.map.empty() || !TH.icons.empty()) && !anyTabGrid()) {
-            thReset();
-            for (ThAtlas& a : TH.at) a.slotPx = 0;
-            if (thStarted()) {
-                std::vector<ThumbRes> old; // risultati arrivati intanto: hanno la misura vecchia, si buttano
-                thTakeResults(old);
-            }
-        }
+        ThClient* old = thClientFind(preview);
+        if (old && old->active) thClientStop(*old);
         return;
     }
     if (!A.th.threads) thStart();
+    ThClient& c = thClientGet(preview);
+    const int ai = c.atlas;
     if (!c.active) { c.fsStart = nowMs(); c.fsDone = false; c.first = c.last = -1; } // griglia appena aperta
     c.active = true;
     if ((int)A.thumbPx != c.box) {
@@ -968,36 +1045,37 @@ static void thumbsFrame(int first, int last, bool preview) {
         c.fsStart = nowMs();
         c.fsDone = false;
     }
-    // I posti dell'atlante di questa lista sono grandi quanto il suo riquadro: se cambia l'atlante si
+    // I posti dell'atlante sono grandi quanto il più grande tra i suoi riquadri: se cambia l'atlante si
     // rifà (le copie in RAM restano, e tornano sulla GPU senza rileggere). Quando cresce, o quando
     // scende almeno alla metà: con posti grandi il doppio l'atlante ne ha un quarto, e a uno zoom
     // piccolo le voci visibili non ci starebbero (al 175%, da 100 a 20%: 81 posti invece di 1296).
-    // Le differenze minori restano
-    ThAtlas& at = TH.at[ci];
-    if (c.box > at.slotPx || c.box * 2 <= at.slotPx) { thAtlasDrop(ci); at.slotPx = c.box; }
+    // Le differenze minori restano. Con più riquadri in Icone vale il più grande: una lista a zoom
+    // piccolo accanto a una a zoom grande non fa rifare l'atlante a ogni frame
+    ThAtlas& at = TH.at[ai];
+    int want = 0;
+    for (const auto& kv : TH.c) if (kv.second.atlas == ai && kv.second.active) want = std::max(want, kv.second.box);
+    if (want > at.slotPx || want * 2 <= at.slotPx) { thAtlasDrop(ai); at.slotPx = want; }
     if (A.cur != c.forList || A.cur->gen != c.forListGen) { // cartella nuova o ricaricata
         c.forList = A.cur;
         c.forListGen = A.cur->gen;
         c.gen = ++TH.gen;
-        InterlockedExchange64(&WIN_LIVE->thLatest[ci], (LONG64)c.gen); // quelle in corso per la cartella di prima smettono
+        InterlockedExchange64(c.latest.get(), (LONG64)c.gen); // quelle in corso per la cartella di prima smettono
         c.remote = slowPath(A.cur->path);
         c.first = c.last = -1;
         if (A.cur->path != c.forPath) { c.forPath = A.cur->path; c.fsStart = nowMs(); c.fsDone = false; }
-    }
-    if (!preview) {
-        thApply();
-        thTrimRam();
-        thTrimEntries();
     }
     if (A.scrollY != c.lastScroll) { c.dir = A.scrollY > c.lastScroll ? 1 : -1; c.lastScroll = A.scrollY; }
     if (first != c.first || last != c.last || c.needSync) {
         c.first = first;
         c.last = last;
         c.needSync = false;
-        thSync(ci, first, last);
+        thSync(c, first, last);
     }
-    if (preview) return;
-    if (!c.fsDone && thVisibleDone(ci)) { c.fsDone = true; A.th.firstMs = nowMs() - c.fsStart; }
+    if (preview) return; // il resto è delle liste (F12, prima schermata)
+    // Anche un riquadro non attivo la chiude, ma il numero di F12 è del riquadro attivo: attivandolo
+    // dopo non mostra il tempo da quando la sua griglia si è aperta
+    if (!c.fsDone && thVisibleDone(c)) { c.fsDone = true; if (!g_paneOther) A.th.firstMs = nowMs() - c.fsStart; }
+    if (g_paneOther) return;
     if (A.showStats) {
         A.th.inRam = 0;
         for (auto* m : { &TH.map, &TH.icons })
@@ -1011,11 +1089,10 @@ static void thumbsFrame(int first, int last, bool preview) {
 // L'anteprima non ha disegnato una cartella in questo frame (testo, immagine, pannello chiuso): le
 // sue richieste non servono più. Il suo atlante resta finché lei è aperta in Icone (previewGrid)
 static void thumbsPreviewIdle() {
-    if (g_paneOther) return; // l'anteprima di un riquadro non attivo: quella che chiede miniature è dell'attivo
-    ThClient& c = TH.c[TC_PREVIEW];
-    if (!c.active) return;
-    thClientStop(TC_PREVIEW);
-    c.forList = nullptr; // un Listing nuovo allo stesso indirizzo non deve sembrare la stessa cartella
+    ThClient* c = thClientFind(true); // quella del riquadro di App: l'attivo, o un altro nel suo PaneOn
+    if (!c || !c->active) return;
+    thClientStop(*c);
+    c->forList = nullptr; // un Listing nuovo allo stesso indirizzo non deve sembrare la stessa cartella
 }
 
 static void thQuad(float x, float y, const ThumbEntry& t, float a, uint32_t tint) {
@@ -1037,18 +1114,10 @@ static float thFade(const ThumbEntry& t, double now) {
 // Miniatura della voce vi nel riquadro (coordinate della finestra): centrata e appoggiata al fondo.
 // Senza miniatura l'icona grande, centrata; per i tipi che ne avranno una, finché arriva, niente.
 static void drawThumb(int vi, const Box& box, bool hidden, double now, bool preview) {
-    // Un riquadro non attivo (PaneOn): i due client delle miniature (lista e anteprima) servono quello
-    // attivo, e chiederle anche per un altro le farebbe ripartire a ogni frame. Intanto l'icona piccola,
-    // al centro del posto della miniatura (le miniature di tutti i riquadri: prompt 042)
-    if (g_paneOther) {
-        const Entry& e = A.cur->e[A.view[(size_t)vi]];
-        float s = (float)I.size;
-        drawRowIcon(e, box.x + floorf((box.w - s) * 0.5f), box.y + floorf((box.h - s) * 0.5f), now);
-        return;
-    }
-    const int ci = preview ? TC_PREVIEW : TC_LIST;
-    const ThClient& c = TH.c[ci];
-    if (!c.active) return;
+    const ThClient* cp = thClientFind(preview); // di questo riquadro (anche non attivo, nel suo PaneOn)
+    if (!cp || !cp->active) return;
+    const ThClient& c = *cp;
+    const int ci = c.atlas;
     const Entry& e = A.cur->e[A.view[(size_t)vi]];
     uint32_t tint = hidden ? C_ICON_HIDDEN : C_ICON;
     if (thKind(A.cur, e) != TK_NONE) {

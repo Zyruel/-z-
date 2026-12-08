@@ -276,8 +276,15 @@ dell'applicazione: ogni comando ha il suo posto, e un menu che li raccoglie sare
   riquadro attivo.
 - **Richiudere:** l'ultima scheda di un riquadro lo chiude; lo spazio va al riquadro accanto
   nell'albero, che diventa attivo. L'ultima scheda dell'ultimo riquadro chiude la finestra.
-- *Per ora:* gli altri riquadri non osservano la loro cartella e in Icone mostrano
-  l'icona della shell al posto della miniatura.
+- **Riquadri non attivi:** si aggiornano da soli (osservatore della lista e di quella mostrata
+  dall'anteprima) e in Icone hanno le loro miniature, come quello attivo; le code di sfondo di
+  miniature e icone servono prima il riquadro attivo. Le dimensioni delle cartelle e le
+  destinazioni dei collegamenti si contano per il riquadro attivo (la coda è una per finestra:
+  negli altri compaiono quando lo si attiva). Un osservatore perso (unità tolta) riparte quando
+  l'unità torna, in tutti i riquadri, con una rilettura (Zyruel, 8/12: una lista che si vede non
+  resta vecchia senza dirlo); dove Windows non lo segnala, quando si attiva il riquadro.
+- **Avvisi dei riquadri:** un avviso compare nella barra in fondo del riquadro da cui viene, anche
+  se non è attivo (Zyruel, 8/12: si legge dove serve).
 
 - **Lista:**
   - righe alte una riga: icona a `PAD_X`, poi nome, data, dimensione;
@@ -1601,5 +1608,9 @@ Preferiti ˅ │ lista     │ anteprima │ lista     │ anteprima
   - *Misura* (conteggio di `A.<campo>`): 4052 accessi in 31 file, circa 1550 a campi già in
     `ListPane`, 310 alla navigazione, 170 alle schede. Non presa: un puntatore al riquadro attivo
     in ogni accesso (circa 1900 righe da cambiare).
-- **Memoria — da misurare (fase 042):** un riquadro in più costa una `Listing`, le sue icone e
-  miniature e la sua anteprima, nessun device.
+- **Memoria — misurata (z-f-dev MSVC, 175% non provato):** un riquadro in più
+  costa una `Listing`, le sue icone e la sua anteprima, nessun device; gli atlanti delle miniature
+  sono due per finestra, condivisi da tutti i riquadri. Con la stessa cartella di 16 immagini in
+  Icone in tutti i riquadri, in un processo nuovo: 1 riquadro 143,9 MB privata e 112,5 MB sulla
+  scheda video, 2 riquadri 145,7 e 112,8, 4 riquadri 146,3 e 113,3: circa 0,8 MB e 0,3 MB per
+  riquadro (cartelle diverse e grandi costano la loro `Listing`, non di più).

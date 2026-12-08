@@ -81,7 +81,8 @@ static ThumbReq req(int i, const std::shared_ptr<WinLive>& live, int client) {
     return r;
 }
 
-struct Caso { const char* nome; int mie, altre; bool altraLista; };
+// liste: quante liste della stessa finestra si dividono le "altre" (con altraLista; i riquadri, prompt 042)
+struct Caso { const char* nome; int mie, altre; bool altraLista; int liste = 1; };
 
 int main() {
     LARGE_INTEGER f; QueryPerformanceFrequency(&f); freq = (double)f.QuadPart;
@@ -92,6 +93,8 @@ int main() {
         { "due finestre, 3000 + 3000", 3000, 3000, false },
         { "due finestre, 6000 + 6000", 6000, 6000, false },
         { "lista e anteprima, 3000 + 3000", 3000, 3000, true },
+        { "4 riquadri, 1000 a lista", 1000, 3000, true, 3 },
+        { "4 riquadri, 3000 a lista", 3000, 9000, true, 3 },
         { "poche sue: 50 tra 6000 altre", 50, 6000, false },
         { "nessuna sua: 6000 altre (solo il conto)", 0, 6000, false },
     };
@@ -106,7 +109,7 @@ int main() {
             while (a < c.mie || b < c.altre) {
                 for (int k = 0; k < 40 && a < c.mie; k++, a++) q.push_back(req(a, me, 0));
                 for (int k = 0; k < 40 && b < c.altre; k++, b++)
-                    q.push_back(c.altraLista ? req(100000 + b, me, 1) : req(100000 + b, other, 0));
+                    q.push_back(c.altraLista ? req(100000 + b, me, 1 + b % c.liste) : req(100000 + b, other, 0));
             }
             q2 = q;
             // Le due versioni a turno per prime: la seconda troverebbe i dati più caldi nella cache

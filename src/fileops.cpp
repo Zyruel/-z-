@@ -1045,7 +1045,7 @@ static bool pvSelectNow(ListPane* pp) {
         found = selectAfterApply(PV.selectAfter, PV.renameAfter, PV.selectNote, PV.selectQuiet);
     }
     if (found) A.dirty = true;
-    return !previewWatching() || !samePath(g_pvWatchPath, pp->cur->path);
+    return !previewWatching() || !samePath(PV.watch.path, pp->cur->path);
 }
 
 // Fine di un lavoro (WM_APP_FILEOP)
