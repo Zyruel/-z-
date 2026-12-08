@@ -24,6 +24,14 @@ Fase 3 di "Riquadri affiancati" (`docs/DESIGN.md` §10): la prima fase che si ve
    avviso se il riquadro è troppo piccolo; chiusura con l'ultima scheda; F6 al riquadro dopo.
 4. Riquadro attivo: clic ovunque nel riquadro; la barra `C_ACCENT` della scheda attiva solo lì;
    barra laterale, "Vai a", Incolla, Nuova cartella al riquadro attivo.
+   Resta dal 040 (la struttura è in `docs/ARCHITETTURA.md`, "Riquadri"):
+   - attivare un riquadro come `tabActivate`: osservatore e rilettura di quello che diventa attivo;
+   - disegnare gli altri in un `PaneOn`, con il layout di ogni riquadro (oggi `layout` è della
+     finestra e dentro un `PaneOn` si rimanda) e la texture dell'anteprima legata di nuovo
+     (`render`, slot 2), con `flushQuads()` prima, come le miniature (`thumbs.cpp`, slot 3 e 4);
+   - i timer della finestra che oggi agiscono sul riquadro attivo (2 "caricamento…", 11 e 12
+     dell'anteprima), anche quando li arma un `PaneOn` (`navigate`, `pvPump`): legarli al
+     riquadro che li ha chiesti, o ripartirli al cambio di riquadro.
 5. Bordi tra riquadri trascinabili. Scrivere in DESIGN §7 quello che diventa reale.
 6. Prove a schermo con `prove\dev.bat`: 1, 2, 3 riquadri, finestra stretta, 175%.
 

@@ -97,7 +97,7 @@ condivise sono in `app.h`.
 | `listing.cpp` | lettura delle cartelle su thread di lavoro, chiavi di ordinamento naturale |
 | `zip.cpp` | archivi zip in sola lettura: directory centrale (zip64), albero delle cartelle in memoria, inflate e CRC nostri, estrazione su un thread |
 | `lnk.cpp` | lettore dei collegamenti di Windows (.lnk), senza la shell; percorsi di rete di Windows |
-| `app.h` / `app.cpp` | stato (`App`, con le basi `ListPane` della lista e `ListNav` della sua navigazione); layout, selezione, filtro, navigazione, ricariche |
+| `app.h` / `app.cpp` | stato (`App`, con la base `PaneState` del riquadro attivo: `ListPane` della lista, `ListNav` della sua navigazione, schede e anteprima); layout, selezione, filtro, navigazione, ricariche |
 | `columns.cpp` | colonne della lista: ordine, titoli, testo delle celle, quali si vedono, estensioni nascoste; valori di una colonna per il filtro e i gruppi (`groupsBuild`) |
 | `dirsize.cpp` | dimensione totale delle cartelle su un thread (urgenti per il tooltip, coda di sfondo per la colonna), cache |
 | `links.cpp` | colonna Destinazione dei collegamenti: destinazioni lette su un thread, cache, clic ("Apri percorso file") |
@@ -116,6 +116,7 @@ condivise sono in `app.h`.
 | `crumbs.cpp` | percorso a segmenti cliccabili, menu delle sottocartelle |
 | `tooltip.cpp` | tooltip: contenuto, informazioni lette su un thread (anche per l'anteprima), disegno |
 | `preview.cpp` | pannello di anteprima: immagini (WIC), testo (con la selezione e la copia), testo formattato (JSON, XML, Markdown letto, anche lui con la selezione), cartelle come seconda lista (`ListPane`), informazioni; lettura e decodifica su un thread |
+| `panes.cpp` | riquadri della finestra: il riquadro attivo nei campi di `App`, gli altri nella loro `Pane`; `PaneOn` per renderne attivo un altro per un momento, la consegna dei risultati al riquadro che li ha chiesti |
 | `thumbs.cpp` | vista a icone: miniature (cache di Windows, WIC, shell, icone) su thread, atlante sulla GPU, per la lista e l'anteprima (`ThClient`); zoom e vista per cartella (`viste.txt`) |
 | `options.cpp` | pannello delle opzioni, tabella delle scorciatoie (anche per i menu), versione |
 | `goto.cpp` | "Vai a": cartelle recenti (`recenti.txt`), ricerca fuzzy, sottocartelle lette su un thread, pannello |
@@ -256,11 +257,12 @@ condivise sono in `app.h`.
     (`g_profMergeUs`, `g_fdJumpUs`);
   - **`WinLive`** (`base.h`): la parte della finestra che leggono i thread di lavoro, dietro un
     `shared_ptr` che ogni richiesta copia (`WIN_LIVE`), così un thread che finisce dopo la chiusura
-    della finestra legge memoria ancora viva. Tiene le generazioni più recenti di anteprima
-    (`pvLatest`) e miniature (`thLatest`), il confronto dell'osservatore (`checkSince`, `checkGen`),
-    il giro lento della barra laterale (`slowBusy`), la chiusura per i profili (`profClosing`), la
-    chiusura per icone, miniature e thread del menu della shell (`closed`) e i "messaggio già in
-    coda" di icone, miniature, dimensioni e collegamenti (`iconPosted`…);
+    della finestra legge memoria ancora viva. Tiene le generazioni più recenti delle miniature
+    (`thLatest`; l'anteprima ha `Preview::latest`, sezione "Riquadri"), il confronto
+    dell'osservatore (`checkSince`, `checkGen`), il giro lento della barra laterale (`slowBusy`),
+    la chiusura per i profili (`profClosing`), la chiusura per icone, miniature e thread del menu
+    della shell (`closed`) e i "messaggio già in coda" di icone, miniature, dimensioni e
+    collegamenti (`iconPosted`…);
   - del processo apposta, con contatori atomici: le generazioni del menu della shell (`g_smGen`,
     `g_smLatest`), delle estrazioni da zip (`g_zipGen`, `g_zipLatest`) e degli appunti
     (`g_clipSetGen`): mouse, tastiera e appunti sono uno solo, e l'ultima richiesta di qualsiasi
@@ -995,6 +997,11 @@ condivise sono in `app.h`.
   ritrovare per nome, come la sottocartella da cui si sale. Lo stato della scheda attiva vive nei campi di sempre, quindi il resto del codice non
   sa nulla delle schede: cambiare scheda scambia quei campi con quelli salvati (O(1), nessuna
   copia).
+- I 16 campi della lista che sono anche della scheda (cartella, voci, selezione, scorrimento,
+  filtri, gruppi, ordinamento, vista) stanno in una base comune, `TabList`, di `ListPane` e di
+  `TabState`: `tabSwap` scambia la base in una riga, più la cronologia (`back`, `fwd`), che in
+  `App` è della navigazione (`ListNav`). Un campo nuovo della scheda va in `TabList` e si scambia
+  da solo.
 - Solo la scheda attiva è osservata dal watcher; quando una scheda torna attiva si ricarica in
   background, e una scheda lasciata a metà caricamento riprende quando ci si torna. Le schede
   aperte in background dalla stessa scheda si accodano in ordine, come nei browser.
@@ -1188,6 +1195,59 @@ condivise sono in `app.h`.
 contenuto salterebbe in basso proprio mentre si clicca. I profili tengono tutte le finestre
 (scelta di Zyruel): con il processo unico le finestre sono tutte qui, e raccoglierle è un
 messaggio a ognuna, senza attese.
+
+## Riquadri
+
+La finestra si dividerà in riquadri affiancati (DESIGN §10, "Riquadri affiancati"). Per ora c'è la
+struttura, con un riquadro solo: [z]f si comporta come senza riquadri.
+
+**Come funziona** (`panes.cpp`, tipi in `app.h`).
+
+- **Un riquadro** è la lista con la sua navigazione e le sue schede, la riga del percorso e
+  l'anteprima, con aperta, posizione e misure sue. La parte che il codice usa con `A.` è
+  `PaneState` (`ListPane`, `ListNav`, `tabs`/`tab`/`tabOpenAfter`, `prevOpen`, `prevBottom`,
+  `prevWidth`, `prevHeight`, il rettangolo `prevX`…`prevH`), base di `App`; il resto è la riga del
+  percorso (`CrumbBar`, `CB`), l'anteprima (`Preview`, `PV`) e la texture del contenuto
+  dell'anteprima (`G.prevTex`, `G.prevSrv`). Della finestra restano barra laterale, menu, mouse
+  (hover delle schede compreso), vista delle cartelle dell'anteprima (`prevZoom`) e anteprima
+  formattata (`prevFormat`), misure di F12.
+- **Il riquadro attivo vive nei campi della finestra** (la base di `App`, `*t_cb`, `*t_pv`, la
+  texture in `G`), così il codice resta scritto con `A.`, `CB` e `PV`. `A.panes` è l'elenco dei
+  riquadri (`Pane`: `id`, `PaneState st`, i puntatori `cb`, `pv` e la texture), `A.pane` l'indice
+  di quello attivo, il cui `Pane` è un guscio vuoto, come le schede.
+- **`PaneOn`** (lo scope, come `PaneScope` per la lista dell'anteprima) rende attivo per un momento
+  un altro riquadro: `paneExchange` scambia `PaneState` (una riga), i puntatori `t_cb` e `t_pv` e la
+  texture, prima con il guscio di quello attivo e poi con il riquadro chiesto (`paneEnter`);
+  all'uscita il contrario, ritrovando quello attivo per `id`. Dentro (`g_paneOther`):
+  - `layout` si rimanda all'uscita (`g_paneLayout`) e si fa per la finestra, col riquadro attivo;
+    `updateTitle` scrive solo `schede.txt` (il titolo è del riquadro attivo);
+  - osservatori (`startWatch`, `stopWatch`, `previewWatchPath`, il timer 3 di `watchTimerStop`) e
+    code delle dimensioni (`dirSizeQueueCurrent`) e dei collegamenti (`linksQueueCurrent`) non
+    girano: seguono il riquadro attivo, come la scheda attiva;
+  - la navigazione invece gira: la lettura parte con la generazione del riquadro e torna a lui;
+  - dentro un `PaneScope` non si entra (`App` è la lista dell'anteprima): chi consegna lo rimanda
+    con `g_paneAfter`.
+- **I risultati tornano al riquadro che li ha chiesti.** Le generazioni della lista (`A.gen`),
+  dell'osservatore (`A.watchGen`), dell'anteprima (`PV.gen`) e del menu del percorso (`CB.gen`)
+  vengono da un contatore della finestra (`genNew`, `App::genLast`), quindi sono uniche tra i
+  riquadri:
+  - una lettura (`onListing`) con la generazione di un riquadro non attivo gli si consegna in un
+    `PaneOn` (`paneOfListGen`); con un riquadro solo non ce n'è mai, e `onListing` fa il suo solito;
+  - l'anteprima: ogni `Preview` ha un `id` e la sua generazione più recente in un `shared_ptr`
+    (`Preview::latest`, copiato in `PvReq::latest`): le richieste di un'anteprima non superano
+    quelle di un'altra. Il risultato riporta l'`id` (`PvRes::owner`) e `onPreviewResult` lo
+    consegna al suo riquadro (`paneOfPreview`); di un riquadro chiuso si scarta;
+  - osservatore e menu del percorso sono solo del riquadro attivo: una notifica o un menu di un
+    altro riquadro ha una generazione che non è la sua e si scarta.
+- **Chiusura e device:** `panesFree` (in `winStateFree`, prima del device) libera texture, riga del
+  percorso e anteprima dei riquadri non attivi; `panesDeviceChanged` (in `hybrid.cpp`, dopo
+  `previewUpload`) rifà le loro texture sul device nuovo.
+- *Misurato* (8/12/2026, z-f-dev MSVC, un riquadro, `avvio-confronto.sh`, due volte 10 giri con
+  l'ordine invertito): contenuto 53,8 e 51,8 ms, icone 85,6 e 80,1, frame 0,11 ms.
+
+**Perché così.** Come per le schede e per la lista dell'anteprima: il riquadro attivo nei campi di
+sempre lascia intatte le circa 4000 righe scritte con `A.` (DESIGN §10, "Modello nel codice"), e
+uno scambio costa qualche spostamento di vettori.
 
 ## Icone
 
@@ -1673,8 +1733,9 @@ Mostra la voce sotto il cursore e la segue mentre ci si muove con le frecce.
   un `PaneScope` (`paneSwap`, O(1): vettori e stringhe si spostano). Così `drawListItems`,
   `layoutItems`, `itemAt`, `menuOpen`, `mqPress`, `dragPrepare`, `beginRename`, `onKey`… valgono
   anche per l'anteprima senza saperlo.
-  - **Le due basi di `App`:** `ListPane` (la lista) e `ListNav` (la sua navigazione: cronologia,
-    caricamento, osservatore, voce attesa alla rilettura). `paneSwap` scambia la base `ListPane`
+  - **Le due basi della lista:** `ListPane` (la lista) e `ListNav` (la sua navigazione: cronologia,
+    caricamento, osservatore, voce attesa alla rilettura), tutte e due in `PaneState`, la base di
+    `App` (il riquadro attivo, sezione "Riquadri"). `paneSwap` scambia la base `ListPane`
     intera, in una riga; `ListNav` non si scambia, quindi nello scope `A.loading` e `A.gen` restano
     della principale (`notice`, `hereNow`, `selMark` li leggono da lì). Gli stati del mouse
     (gruppo e destinazione premuti, `groupHover`) restano in `App`: la pressione si scrive nello

@@ -190,6 +190,7 @@ static void winStateFree() {
     shellMenusClose();
     if (FD.hook) { UnhookWinEvent(FD.hook); FD.hook = nullptr; }
     textRelease();
+    panesFree();
     gfxRelease(G);
     oleDone();
     winDelete(t_app);

@@ -44,9 +44,16 @@ struct PvReq {
     int icon;            // da dove viene l'icona grande (iconSource)
     int boxW, boxH;      // spazio per un'immagine (pixel)
     int iconPx;          // lato dell'icona grande
-    bool (*superseded)(WinLive& live, uint64_t gen) = nullptr; // chi ha chiesto non la vuole più (nullptr: l'anteprima)
+    // Miniature (thumbs.cpp): chi ha chiesto non la vuole più, con le generazioni della finestra in
+    // live. Senza superseded né latest la richiesta non è mai superata
+    bool (*superseded)(WinLive& live, uint64_t gen) = nullptr;
     bool format = false; // anteprima formattata (A.prevFormat): JSON e XML con le classi della sintassi e i nodi, Markdown letto
-    std::shared_ptr<WinLive> live; // la finestra che l'ha chiesta, con le sue generazioni (nullptr: mai superata)
+    std::shared_ptr<WinLive> live; // la finestra che l'ha chiesta (miniature; l'anteprima usa latest)
+    // L'anteprima: la generazione più recente della sua (Preview::latest; ogni riquadro ha la sua
+    // anteprima, e le richieste di una non superano quelle di un'altra) e chi è (Preview::id, che il
+    // risultato riporta: onPreviewResult lo consegna al suo riquadro). Le miniature non li usano
+    std::shared_ptr<volatile LONG64> latest;
+    uint32_t owner = 0;
 };
 
 // Un oggetto o un array del JSON, o un elemento dell'XML, che va a capo: si chiude e si riapre col
@@ -90,6 +97,7 @@ struct MdBlock {
 
 struct PvRes {
     uint64_t gen = 0;
+    uint32_t owner = 0;                // l'anteprima che l'ha chiesta (PvReq::owner)
     int kind = PV_NONE;
     DWORD err = 0;                     // errore di lettura (file o cartella)
     // testo: com'è nel file (a capo, tabulazioni, caratteri di controllo: la copia è uguale); la
@@ -127,13 +135,12 @@ struct PvRes {
     ~PvRes() { delete dir; }
 };
 
-// Generazione più recente dell'anteprima della finestra (WinLive::pvLatest): un thread superato lo
-// vede e smette prima
-static bool pvSuperseded(WinLive& l, uint64_t gen) { return (uint64_t)InterlockedCompareExchange64(&l.pvLatest, 0, 0) != gen; }
-// La richiesta r è superata: anteprima o miniature della griglia (thumbs.cpp), ognuna col suo contatore
+// La richiesta r è superata: anteprima (la generazione più recente della sua, PvReq::latest: un
+// thread superato lo vede e smette prima) o miniature della griglia (thumbs.cpp), col loro contatore
 static bool pvCancelled(const PvReq& r) {
-    if (!r.live) return false;
-    return r.superseded ? r.superseded(*r.live, r.gen) : pvSuperseded(*r.live, r.gen);
+    if (r.latest) return (uint64_t)InterlockedCompareExchange64(r.latest.get(), 0, 0) != r.gen;
+    if (!r.live || !r.superseded) return false;
+    return r.superseded(*r.live, r.gen);
 }
 static bool pvCancelThunk(void* r) { return pvCancelled(*(const PvReq*)r); } // per l'estrazione da uno zip
 static const uint64_t kPvZipMax = (uint64_t)128 << 20; // immagine dentro uno zip: oltre, niente estrazione in memoria
@@ -1789,6 +1796,7 @@ static DWORD WINAPI pvThread(void* p) {
     PvReq* r = (PvReq*)p;
     PvRes* o = new PvRes;
     o->gen = r->gen;
+    o->owner = r->owner;
     // STA senza pompa dei messaggi, a differenza dei thread delle icone e delle miniature: questo vive
     // per una richiesta sola, e le finestre nascoste che la shell crea qui spariscono con lui
     HRESULT co = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE); // WIC e shell
@@ -1836,7 +1844,12 @@ struct MdTableWork {
     std::vector<float> cw, cmn, cmx;
 };
 
+static volatile LONG g_pvIds = 0; // del processo, come g_tabIds
 struct Preview {
+    // Chi è (un riquadro ha la sua anteprima, panes.cpp) e la generazione della sua ultima richiesta,
+    // condivisa con i thread (PvReq::latest)
+    const uint32_t id = (uint32_t)InterlockedIncrement(&g_pvIds);
+    std::shared_ptr<volatile LONG64> latest = std::shared_ptr<volatile LONG64>(new volatile LONG64(0));
     // Voce sotto il cursore: a ogni frame si confrontano cartella e indice (economico); solo se
     // cambiano si guarda la voce vera (percorso, data, dimensione)
     const Listing* keyList = nullptr;
@@ -2031,11 +2044,11 @@ static void pvTopClamp();
 
 // Nuova richiesta per PV.item. refresh: stessa voce in un'altra misura, il contenuto resta visibile
 static void pvRequest(bool refresh) {
-    PV.gen++;
-    InterlockedExchange64(&WIN_LIVE->pvLatest, (LONG64)PV.gen);
+    PV.gen = genNew();
+    InterlockedExchange64(PV.latest.get(), (LONG64)PV.gen);
     int bw, bh;
     pvBox(bw, bh);
-    PvReq* r = new PvReq{ A.hwnd, PV.gen, PV.item.path, PV.item.attr, PV.item.drive, PV.item.icon, bw, bh, (int)px(ui::PREVIEW_ICON), nullptr, A.prevFormat, WIN_LIVE };
+    PvReq* r = new PvReq{ A.hwnd, PV.gen, PV.item.path, PV.item.attr, PV.item.drive, PV.item.icon, bw, bh, (int)px(ui::PREVIEW_ICON), nullptr, A.prevFormat, nullptr, PV.latest, PV.id };
     if (!refresh) PV.refreshAgain = false; // un'altra voce: la rilettura di quella di prima non serve più
     delete PV.pending;
     PV.pending = r;
@@ -2180,8 +2193,8 @@ static void pvClear() {
     PV.want = false;
     PV.item = PvItem();
     PV.shown = PvItem();
-    PV.gen++;
-    InterlockedExchange64(&WIN_LIVE->pvLatest, (LONG64)PV.gen);
+    PV.gen = genNew();
+    InterlockedExchange64(PV.latest.get(), (LONG64)PV.gen);
     delete PV.pending;
     PV.pending = nullptr;
     PV.refreshAgain = false;
@@ -2237,6 +2250,11 @@ static void previewSync() {
 static void onPreviewResult(PvRes* o) {
     // Dentro un PaneScope (un ciclo modale futuro) PV.pane è la lista principale: si applica all'uscita
     if (g_inPane) { g_paneAfter.push_back([o] { onPreviewResult(o); }); return; }
+    // Dell'anteprima di un riquadro (panes.cpp): se non è quello attivo lo diventa per un momento; un
+    // riquadro chiuso intanto non c'è più, e il suo thread nemmeno da contare
+    int pane = paneOfPreview(o->owner);
+    if (pane < 0) { delete o; return; }
+    if (pane != A.pane) { PaneOn on(pane); onPreviewResult(o); return; }
     PV.running--;
     if (o->gen != PV.gen || !PV.want) { delete o; pvPump(); return; } // superato
     bool same = PV.shown.path == PV.item.path;

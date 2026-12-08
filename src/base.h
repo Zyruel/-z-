@@ -194,7 +194,6 @@ template <class T> static inline T& winState(T* p, const char* what) {
 // appunti) non stanno qui: una tastiera e un mouse soli, l'ultima richiesta di qualsiasi finestra
 // supera le altre (shell.cpp, zipout.cpp, text.cpp)
 struct WinLive {
-    volatile LONG64 pvLatest = 0;        // anteprima (preview.cpp, pvSuperseded)
     volatile LONG64 thLatest[2] = {};    // miniature, una per lista (thumbs.cpp, TC_N)
     volatile LONG64 checkSince = 0, checkGen = 0; // osservatore della lista (watch.cpp, watchCheck)
     volatile LONG slowBusy = 0;          // giro lento della barra laterale (sidebar.cpp)

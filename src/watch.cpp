@@ -267,6 +267,7 @@ static DWORD WINAPI watchThread(void* p) {
 // Con thread non nullo restituisce l'handle del thread che si sta fermando, per chi deve aspettare
 // che la cartella sia davvero chiusa (la disconnessione di un'unità di rete, sul suo thread).
 static void stopWatch(HANDLE* thread) {
+    if (g_paneOther) return; // l'osservatore è del riquadro attivo (PaneOn, app.h)
     if (g_watchStop) {
         SetEvent(g_watchStop);
         CloseHandle(g_watchStop);
@@ -281,7 +282,7 @@ static void stopWatch(HANDLE* thread) {
     A.watching = false;
     A.watchChecked = false;
     g_watchPath.clear();
-    A.watchGen++; // le notifiche ancora in coda del vecchio watcher vengono ignorate
+    A.watchGen = genNew(); // le notifiche ancora in coda del vecchio watcher vengono ignorate
 }
 
 // Chiede all'osservatore di confrontare la data della cartella con quella della lettura l, appena
@@ -299,6 +300,7 @@ static void watchCheck(const Listing* l) {
 // scheda, F5 dopo un osservatore perso, spostamento seguito) il confronto lo chiede la lettura che
 // arriva dopo (onListing, watchingPath)
 static void startWatch(const std::wstring& path, const Listing* from) {
+    if (g_paneOther) return; // l'osservatore è del riquadro attivo (PaneOn, app.h)
     stopWatch();
     if (path.empty()) return; // "Questo PC": niente da osservare
     if (A.cur && A.cur->zipLen && !_wcsicmp(path.c_str(), A.cur->path.c_str())) return; // dentro uno zip: F5 rilegge l'archivio se è cambiato
@@ -334,6 +336,7 @@ static thread_local bool g_pvWatchOff = false;      // l'osservatore si è perso
 // cartella può costare secondi e tenerla aperta la blocca; lì si rilegge con F5 e dopo le operazioni
 // fatte da [z]f (onFileJob, onFsDone). retry: F5, anche sulla stessa cartella
 static void previewWatchPath(std::wstring path, bool retry) {
+    if (g_paneOther) return; // anche questo è del riquadro attivo (PaneOn, app.h)
     if (path == g_pvWatchPath && !(retry && g_pvWatchOff)) return;
     g_pvWatchPath = path;
     g_pvWatchOff = false;
@@ -403,7 +406,7 @@ static void refreshNow() {
 // Il timer 3 di onDirChanged non serve più: una lettura che parte ora (o appena arrivata) copre le
 // notifiche arrivate finora. Senza, scattando dopo rileggerebbe una seconda volta
 static void watchTimerStop() {
-    KillTimer(A.hwnd, 3);
+    if (!g_paneOther) KillTimer(A.hwnd, 3); // il timer è del riquadro attivo (PaneOn, app.h)
     A.changePending = false;
 }
 
@@ -491,6 +494,6 @@ static void onDirMoved(uint64_t gen, wchar_t* np) {
     startWatch(n);
     if (moved) notice(L"Cartella spostata in " + n, true);
     A.refreshStart = nowMs();
-    if (A.refreshInFlight) A.gen++; // scarta la ricarica in corso del vecchio percorso
+    if (A.refreshInFlight) A.gen = genNew(); // scarta la ricarica in corso del vecchio percorso
     navigate(n, 0, L"", true);
 }

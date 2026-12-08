@@ -6,7 +6,6 @@
 
 | Prompt | Stato | Dopo | In parallelo con |
 | --- | --- | --- | --- |
-| [040 · Riquadri, fase 2: la struttura del riquadro, con un riquadro solo](040-riquadri-struttura.md) | pronto | 039 | — |
 | [041 · Riquadri, fase 3: dividere, disegnare e attivare i riquadri](041-riquadri-dividere.md) | pronto | 040 | — |
 | [042 · Riquadri, fase 4: osservatore, icone e miniature di tutti i riquadri; memoria](042-riquadri-sfondo.md) | pronto | 041 | — |
 | [043 · Riquadri, fase 5: trascinamento tra riquadri e scheda trascinata che divide](043-riquadri-trascinamento.md) | pronto | 042 | — |

@@ -18,6 +18,9 @@ Fase 4 di "Riquadri affiancati" (`docs/DESIGN.md` §10). Oggi solo la scheda att
 
 ## Da fare
 1. Un osservatore per la scheda attiva di ogni riquadro visibile, con la consegna al riquadro.
+   Dal 040 le generazioni sono uniche nella finestra (`genNew`) e dentro un `PaneOn` osservatori,
+   code delle dimensioni e dei collegamenti non girano (`g_paneOther`): da togliere qui, insieme
+   all'osservatore dell'anteprima (`previewWatchPath`, uno per finestra).
 2. Icone e miniature per tutti i riquadri visibili, la coda del riquadro attivo prima; misurare
    `thQueuesTakeBack` con 4 riquadri.
 3. Dimensioni delle cartelle: la coda segue il riquadro attivo, come la finestra attiva.

@@ -29,6 +29,10 @@ la voce passa in "Da correggere" con "deciso da Zyruel il …, motivo: …". Il 
 
 ## Da correggere
 
+- [ ] **`prove/avvio-confronto.sh` senza l'attesa del PC fermo** (prompt 040): quando Zyruel dice
+  che lascia il PC fermo, lo script aspetta lo stesso 2 minuti di inattività. Nel 040 si è usata
+  una copia nello scratchpad senza quel controllo. Proposta: un'opzione `--subito`.
+
 - [ ] **Profili con tutte le finestre, casi rari** (ricontrollo del prompt 037, `profiles.cpp`;
   nessuno visto nelle prove, tutti con finestre che si aprono o si chiudono nello stesso istante;
   da sistemare con il prompt 044, che torna sui profili):

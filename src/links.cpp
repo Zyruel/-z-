@@ -151,6 +151,7 @@ static void linksDrivesFill() {
 
 // Cartella aperta: le destinazioni non ancora lette, nell'ordine della vista (prima quelle in alto)
 static void linksQueueCurrent() {
+    if (g_paneOther) return; // la coda segue il riquadro attivo (PaneOn, app.h)
     linksDrivesFill();
     if (!A.sideStarted) return; // prima del primo frame: ci pensa il ciclo principale
     std::vector<LinkJob> jobs;

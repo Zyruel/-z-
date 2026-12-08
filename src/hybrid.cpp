@@ -114,6 +114,7 @@ static void onGpuReady() {
     Gfx old = G;
     G = hw;
     previewUpload(); // la texture dell'anteprima si ricrea dalla copia in RAM
+    panesDeviceChanged(); // anche quelle dei riquadri non attivi
     thumbsDeviceChanged(); // le miniature tornano sulla GPU dalle copie in RAM
     A.dirty = true;
     A.firstGpuPresent = true; // il driver prepara la swapchain nuova: 15–30 ms, atteso (render lo registra col suo nome)
@@ -219,6 +220,7 @@ static void gpuRecovered(GDev* d) {
     glyphReset();
     iconsForget();
     previewUpload();
+    panesDeviceChanged();
     thumbsDeviceChanged();
     HWND oldView = A.viewWnd;
     A.viewWnd = v2;

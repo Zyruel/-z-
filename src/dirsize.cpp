@@ -414,6 +414,7 @@ static bool dsMayQueue() { return !DS.owner || DS.owner == WIN_LIVE || dsForegro
 
 // Colonna Dimensione: si contano le sottocartelle della cartella aperta, nell'ordine della vista
 static void dirSizeQueueCurrent() {
+    if (g_paneOther) return; // la coda segue il riquadro attivo (PaneOn, app.h)
     if (!A.sideStarted) return; // prima del primo frame: ci pensa il ciclo principale
     dsStart();
     EnterCriticalSection(&DS.lock);

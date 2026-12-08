@@ -1559,13 +1559,12 @@ Preferiti ˅ │ lista     │ anteprima │ lista     │ anteprima
   l'albero dei riquadri con le misure e per ogni riquadro schede, cartelle e anteprima; aprirlo
   ricrea la disposizione. Lo stesso per le schede riaperte all'avvio e dopo un crash. Motivo: è la
   configurazione completa dei profili (§7, "Profili").
-- **Modello nel codice — Proposta di Claude (4/12):** `App` eredita dalla lista e dalla sua
-  navigazione (`struct App : ListPane, ListNav`), così il codice della lista resta scritto con
-  `A.` e `paneSwap` scambia la base `ListPane` in una riga invece di 55 campi. Navigazione,
-  cronologia e osservatore stanno in `ListNav`, che lo scope dell'anteprima non scambia:
-  l'anteprima non naviga. Un riquadro (`ListPane` e `ListNav`, schede, `CB` del percorso,
-  `Preview` dell'anteprima) vive nei campi della finestra se è attivo e in una sua struttura se
-  no; per disegnarlo o consegnargli un risultato lo si scambia con uno scope come `PaneScope`.
+- **Modello nel codice — Proposta di Claude (4/12):** il riquadro attivo vive nei campi della
+  finestra (`struct App : PaneState`, con `PaneState : ListPane, ListNav`, schede e anteprima), in
+  `CB` e in `PV`, così il codice resta scritto con `A.`; gli altri riquadri in una loro `Pane`, e
+  per disegnarli o consegnar loro un risultato li si rende attivi con lo scope `PaneOn`
+  (ARCHITETTURA, "Riquadri"). `ListNav` (navigazione, cronologia, osservatore) non si scambia nello
+  scope dell'anteprima (`PaneScope`): l'anteprima non naviga.
   - *Misura* (conteggio di `A.<campo>`): 4052 accessi in 31 file, circa 1550 a campi già in
     `ListPane`, 310 alla navigazione, 170 alle schede. Non presa: un puntatore al riquadro attivo
     in ogni accesso (circa 1900 righe da cambiare).

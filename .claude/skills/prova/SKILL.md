@@ -106,7 +106,8 @@ può (con il controllo dello schermo); altrimenti gli si chiede uno screenshot. 
   permette e la finestra continua) e si ricompila; la copia si toglie quando quella finestra è chiusa.
 - Si annota il **PID** della finestra di prova appena avviata: serve per chiuderla.
   `bash prove/cartella.sh <nome> --apri` prepara la cartella di prova, avvia la finestra e stampa
-  il PID; `powershell -NoProfile -File prove/finestre.ps1` dice PID, posizione, misura e riga di
+  il PID, senza pipe (`| tail`): Bash aspetterebbe la finestra, che eredita l'uscita (prompt 040,
+  due minuti fermi); `powershell -NoProfile -File prove/finestre.ps1` dice PID, posizione, misura e riga di
   comando di tutte le finestre di z-f-dev (sezione 3).
 - **Chiudere:** per PID (`taskkill //PID <pid>`, `Stop-Process -Id <pid>`) o per cartella,
   **mai per nome**: `taskkill /IM z-f.exe` chiuderebbe anche le finestre di Zyruel, e

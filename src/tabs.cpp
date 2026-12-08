@@ -5,25 +5,12 @@
 // Solo la scheda attiva è osservata dal watcher; una scheda che torna attiva viene ricaricata.
 // Le schede aperte in background dalla stessa scheda si accodano in ordine, come nei browser.
 
+// La lista di App e la scheda t si scambiano la base comune (TabList) e la cronologia, che in App è
+// della navigazione (ListNav): vettori e stringhe si spostano, non si copiano
 static void tabSwap(TabState& t) {
-    std::swap(A.cur, t.cur);
-    A.order.swap(t.order);
-    A.view.swap(t.view);
-    A.selFlags.swap(t.selFlags);
-    std::swap(A.sel, t.sel);
-    std::swap(A.anchor, t.anchor);
-    std::swap(A.scrollY, t.scrollY);
-    std::swap(A.scrollTarget, t.scrollTarget);
-    A.filter.swap(t.filter);
-    std::swap(A.colFilter, t.colFilter);
-    std::swap(A.groupCol, t.groupCol);
-    A.groups.swap(t.groups);
-    A.groupClosed.swap(t.groupClosed);
+    std::swap(static_cast<TabList&>(A), static_cast<TabList&>(t));
     A.back.swap(t.back);
     A.fwd.swap(t.fwd);
-    std::swap(A.sortCol, t.sortCol);
-    std::swap(A.sortDesc, t.sortDesc);
-    std::swap(A.zoom, t.zoom);
 }
 
 // Dove si è ora: la scheda attiva (TabState::id) e la sua cartella, da ricordare alla partenza di un
@@ -69,6 +56,7 @@ static std::wstring tabTitle(int i) {
 }
 
 static void updateTitle() {
+    if (g_paneOther) { sessionTouch(); return; } // il titolo è del riquadro attivo (PaneOn, app.h)
     std::wstring t = L"[z]f";
     if (A.cur) t += L" — " + (A.cur->path.empty() ? std::wstring(L"Questo PC") : A.cur->path);
     SetWindowTextW(A.hwnd, t.c_str());
@@ -95,7 +83,7 @@ static void tabActivate(int i) {
     tabSwap(A.tabs[i]);     // la nuova diventa viva; il suo guscio resta vuoto
     A.listFade = ui::LIST_FADE_TAB; // cambio di scheda: dissolvenza breve
     A.rowFade = HoverFade();
-    A.gen++;                // le letture ancora in corso della scheda precedente vanno scartate
+    A.gen = genNew();       // le letture ancora in corso della scheda precedente vanno scartate
     A.loading = false;
     A.refreshInFlight = false;
     A.refreshAgain = false; // riguardava la cartella della scheda precedente

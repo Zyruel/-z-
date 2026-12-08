@@ -240,7 +240,7 @@ static void crumbChevron(int seg) {
     CB.pendingSeg = seg;
     CB.pendingPath = c.path;
     CB.loadingShown = false;
-    CrumbReq* r = new CrumbReq{ A.hwnd, ++CB.gen, c.path };
+    CrumbReq* r = new CrumbReq{ A.hwnd, CB.gen = genNew(), c.path };
     HANDLE h = CreateThread(nullptr, 0, crumbThread, r, 0, nullptr);
     if (h) { CloseHandle(h); SetTimer(A.hwnd, 7, ui::LOADING_AFTER, nullptr); }
     else { delete r; CB.pendingSeg = -1; }

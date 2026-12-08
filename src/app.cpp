@@ -193,6 +193,7 @@ static void titleHoldCheck() {
 
 static void layout() {
     if (g_inPane) { g_paneAfter.push_back(layout); return; } // App è l'anteprima (PaneScope): all'uscita
+    if (g_paneOther) { g_paneLayout = true; return; }        // un riquadro non attivo (PaneOn): all'uscita
     LayoutKeep keep = layoutKeep();
     A.rowH = (float)(F.lineH + (int)lroundf(ui::ROW_EXTRA * A.scale)); // non px(): vedi ROW_EXTRA in theme.h
     A.topH = (float)(int)(A.rowH * ui::PATH_BAR);
@@ -763,7 +764,7 @@ static void navigate(const std::wstring& path, int history, const std::wstring& 
         g_paneAfter.push_back([p, history, s, refresh] { navigate(p, history, s, refresh); });
         return;
     }
-    ListRequest* r = new ListRequest{ A.hwnd, ++A.gen, path, A.sortCol, A.sortDesc, refresh };
+    ListRequest* r = new ListRequest{ A.hwnd, A.gen = genNew(), path, A.sortCol, A.sortDesc, refresh };
     if (refresh) {
         A.refreshAgain = false; // la lettura che parte ora vede già tutti i cambiamenti arrivati finora
         A.refreshInFlight = true;
@@ -1008,6 +1009,15 @@ static void selectAfterForget() {
 }
 
 static void onListing(Listing* l) {
+    // La lettura di un riquadro non attivo (panes.cpp): gli si consegna rendendolo attivo per un
+    // momento. Dentro il PaneScope dell'anteprima non si scambia: all'uscita
+    int pane = paneOfListGen(l->gen);
+    if (pane >= 0) {
+        if (g_inPane) { g_paneAfter.push_back([l] { onListing(l); }); return; }
+        PaneOn on(pane);
+        onListing(l);
+        return;
+    }
     // Risposta superata: chi ha cambiato la generazione ha già sistemato refreshInFlight (navigazione,
     // cambio di scheda) o ha lanciato una ricarica nuova, che è quella in corso (cartella spostata)
     if (l->gen != A.gen) { delete l; return; }
