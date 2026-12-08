@@ -270,6 +270,19 @@ Due cartelle una accanto all'altra (o una sotto l'altra), fino a quattro.
   - **Dividere solo con i comandi**, senza trascinare una scheda: Zyruel vuole anche il
     trascinamento.
 
+### Aprire due file in un programma di confronto (Zyruel, 08/12/2026)
+
+Nel confronto tra cartelle (prompt 045), un file diverso dai due lati si apre nel programma di
+confronto che l'utente usa (WinMerge, Beyond Compare, `code --diff`…), con i due percorsi come
+argomenti. Fuori dal confronto, lo stesso comando su due file selezionati.
+
+- **Cosa servirebbe:** un'impostazione con il comando e il segnaposto dei due percorsi (vuota =
+  voce nascosta); una voce di menu sul file diverso, e forse il doppio clic quando il confronto è
+  acceso; l'avvio su un thread come `shellOpenStart`, con un `notice()` se il programma non parte.
+- **Frena:** nessuna dipendenza nostra, ma un'impostazione da scrivere a mano; da decidere in 045
+  se il doppio clic apre il file del lato cliccato (come oggi) o il confronto. I file dentro uno
+  zip andrebbero prima estratti (`zipJobStart`). Proposta di Claude, da confermare.
+
 ### I preferiti come launcher, da un'icona fissa nell'area di notifica (Zyruel, 02/12/2026)
 
 Un'icona di [z]f sempre presente nell'area di notifica (la system tray, vicino all'orologio): un
