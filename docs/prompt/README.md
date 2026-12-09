@@ -7,7 +7,6 @@
 | Prompt | Stato | Dopo | In parallelo con |
 | --- | --- | --- | --- |
 | [045 · Confronto tra cartelle e navigazione collegata: design e piano](045-confronto-cartelle-design.md) | bozza | 044 | — |
-| [048 · Riquadri: guide visibili quando si trascina una scheda](048-riquadri-guide-trascinamento.md) | bozza | 049 (stesso `tabdrag.cpp`) | — |
 | [031 · I preferiti come launcher dall'area di notifica: design e piano](031-launcher-tray-design.md) | pronto | 030 | — |
 
 Il prossimo passo si sceglie con Zyruel da `docs/idee.md` e diventa un prompt qui.

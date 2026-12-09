@@ -96,13 +96,13 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
     crea il suo WARP con `gdevCreate(true)` sul suo thread UI: passare anch'essa da
     `ownWarpThread`/`WM_APP_WARP`, o scrivere perché all'avvio va bene;
   - misure mancanti in ARCHITETTURA: il WARP su un thread (`onOwnWarp` sul thread UI, con
-    `ZF_GPU_PERSA` e una swapchain rifiutata) e la scheda trascinata ("*Misurato:* non ancora": una
-    serie di trascinamenti con 4 riquadri).
-- [ ] **Bande della scheda trascinata** (`tabDragTarget`, `tabdrag.cpp`): sopra e sotto la fascia è
-  un quarto dell'altezza del corpo, mentre `paneSplitOk` e la divisione disegnata usano tutto il
-  riquadro (`paneH`). Con `paneH` e le distanze ancora dal corpo, in un riquadro basso le due fasce
-  coprirebbero tutto il corpo (niente centro neutro): da decidere insieme da dove si misurano.
-  Dalla revisione del rilascio 1.0.0-beta.13, tentata e ritirata il 9/12.
+    `ZF_GPU_PERSA` e una swapchain rifiutata) e la scheda trascinata (misurata il 9/12 con 2 e 3
+    riquadri; manca una serie di trascinamenti con 4 riquadri).
+  - la prova a schermo delle guide della scheda trascinata (trascinare con `WM_MOUSEMOVE` e
+    `MK_LBUTTON`, catture a ogni passo, rilascio su una guida) è stata scritta a mano
+    nello scratchpad della sessione e si perde: da portare come `guide` in `prove\riquadri-prova.py`
+    (usa `finestre-prova.py`; `zona()` di cattura con `cattura.ps1` vuole la larghezza dello schermo
+    come sesto argomento).
 
 - [ ] **Prove a schermo con la copia di una cartella: le voci uguali fanno comparire una finestra
   di Windows "Sostituisci o ignora"** che blocca la finestra proprietaria (la X non risponde). Non è

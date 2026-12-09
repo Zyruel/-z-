@@ -141,7 +141,7 @@ Le stesse che elencano le opzioni (Ctrl+,), dove si possono anche cercare.
 | Ctrl+1…8 · Ctrl+9 | Passa alla scheda n · all'ultima |
 | Clic centrale · Ctrl+clic su un preferito | Apre in una nuova scheda in background (un preferito-file: la sua cartella, con il file selezionato) |
 | Trascina su una scheda | Passa a quella scheda dopo un momento |
-| Trascina una scheda | La riordina, la porta in un altro riquadro, divide un riquadro dal suo bordo o, lasciata fuori dalla finestra, la apre in una finestra nuova |
+| Trascina una scheda | La riordina, la porta in un altro riquadro, divide un riquadro da una guida o, lasciata fuori dalla finestra, la apre in una finestra nuova |
 
 ### Vista
 

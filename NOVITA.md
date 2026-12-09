@@ -12,6 +12,17 @@ Dalla 1.0.0-beta.11 ogni versione è divisa in tre parti, le stesse delle note d
 **Novità** (funzioni che prima non c'erano), **Ottimizzazioni** (ciò che c'era e ora funziona
 meglio o in modo diverso) e **Correzioni** (errori sistemati). Una parte senza voci si toglie.
 
+## 1.0.0-beta.14 (in corso)
+
+### Ottimizzazioni
+
+- **Scheda trascinata, guide visibili:** appena si trascina una scheda compare al centro di ogni
+  riquadro una croce di guide (sinistra, destra, sopra, sotto e "sposta qui"); quella sotto il mouse
+  si colora e al rilascio la cartella si affianca da quel lato, o passa in quel riquadro. Mancano le
+  guide che non si possono usare (un riquadro già al minimo, l'unica scheda del riquadro). Prima la
+  divisione si vedeva solo avvicinandosi ai bordi, senza sapere dove rilasciare; ora fuori dalle
+  guide non succede niente.
+
 ## 1.0.0-beta.13 (dicembre 2026)
 
 ### Novità

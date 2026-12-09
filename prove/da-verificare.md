@@ -62,6 +62,27 @@ gli handle sono aperti (punto 3 del prompt: niente da cambiare). Con due riquadr
 - [ ] **Disconnessione di un'unità di rete aperta in due riquadri** (Zyruel, rete vera): la
       disconnessione aspetta al più 5 s in tutto.
 
+## Scheda trascinata: guide visibili (prompt 048, z-f-dev, dicembre 2026)
+
+Compilato senza avvisi con MSVC. Provato da Claude il 9/12 (z-f-dev, 100%, finestra 2544 × 1000, PC
+fermo; messaggi del mouse mandati alla finestra, Esc vero, catture dei pixel; script nello
+scratchpad della sessione, non salvato): con 2 riquadri la croce compare in ogni riquadro appena
+oltre la soglia, "sposta qui" solo in quello di destinazione; la guida sotto il mouse si colora
+(sinistra, destra, sopra, sotto, qui), tornando fuori dalle guide si spegne; Esc le toglie; rilascio
+sulla guida destra: terzo riquadro tra i due, con la scheda; su "sposta qui": la scheda in fondo alla
+fila dell'altro riquadro, attiva; fuori dalle guide non succede niente. Con 3 riquadri affiancati
+(il terzo e il secondo sotto 2 × `PANE_MIN_W`): il riquadro stretto ha solo sopra, sotto e "sposta
+qui"; il riquadro della scheda unica non ha guide; "sposta qui" verso il secondo chiude il terzo.
+Registro pulito. Da provare:
+
+- [ ] **4 riquadri e riquadro basso:** con un riquadro in basso sotto `2 × PANE_MIN_H` le guide sopra
+      e sotto mancano; con 4 riquadri tutte le croci stanno nel corpo.
+- [ ] **Tema chiaro:** pixel della guida scelta e del testo (`prove\cattura.ps1 -colori`, non lo
+      screenshot dello strumento).
+- [ ] **Finestra molto bassa:** se la croce non ci sta nel corpo non compare e la fila di schede
+      resta una destinazione.
+- [ ] **Con F12 aperto:** una guida coperta dal pannello F12 non compare (e non è una destinazione).
+
 ## Scheda trascinata: correzioni del rilascio 1.0.0-beta.13 (prompt 049, z-f-dev, dicembre 2026)
 
 Non provate a schermo (sessione senza controllo dello schermo): compilato senza avvisi con MSVC.
@@ -71,8 +92,6 @@ In una cartella di prova con file finti, con due riquadri:
 - [ ] **Scheda in mano e doppio clic centrale / tasto laterale:** nessuna scheda si chiude e la
       cartella non cambia.
 - [ ] **Scheda in mano e tasti (anche lettere, tasti Indietro/Avanti del browser o gesto del touchpad):** nessun pannello si apre; Esc annulla.
-- [ ] **Angolo di un riquadro largo e basso:** vince il lato più vicino in pixel (vicino al bordo
-      alto → divide in alto, anche se in frazione sarebbe il sinistro).
 - [ ] **Tooltip di una scheda** mostra "Trascina: riordina, altro riquadro, dividi, finestra nuova";
       le opzioni (Schede) hanno la riga "Trascina una scheda".
 - [ ] **Tasto destro sul bordo tra due riquadri:** nessun menu.

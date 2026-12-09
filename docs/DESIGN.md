@@ -75,6 +75,7 @@ e cambia tutto subito, anche la cornice e il menu completo di Windows.
 | `C_CLOSE`, `C_ON_CLOSE` | pulsante chiudi della finestra sotto il mouse: il rosso di Windows (#C42B1C), simbolo bianco |
 | `C_KNOB_ON` | pallino di un interruttore acceso, sul fondo `C_ACCENT` |
 | `C_SEL_EDGE_PARENT` | pillola dell'unità che contiene la cartella aperta (`C_SEL_EDGE` al 60%) |
+| `C_ACCENT_60` | guida scelta di una scheda trascinata (`C_ACCENT` al 60%) |
 | `C_SYN_KEY`, `C_SYN_STRING`, `C_SYN_NUMBER`, `C_SYN_LITERAL` | sintassi nell'anteprima formattata: nel JSON chiave, stringa, numero, true/false/null; l'XML usa gli stessi (§7, "Pannello di anteprima"). Tutti sopra 4,5:1 nei due temi (il più vicino al minimo: il numero nel chiaro, 4,6:1) |
 | `C_CODE` | fondo del codice nel Markdown letto (in linea e a blocchi) e delle righe alterne delle tabelle |
 
@@ -613,14 +614,24 @@ Preferiti ˅ │ lista     │ anteprima │ lista     │ anteprima
       schede: la pillola dei preferiti messa in verticale, larga `EDGE`, alta quanto la scheda, in
       `C_SEL_EDGE`; al rilascio la scheda sta lì (nella sua fila cambia posto, in un'altra passa a
       quel riquadro e lì diventa attiva). Non c'è linea dove la scheda resterebbe dov'è;
-    - sul bordo del corpo di un riquadro (lista e anteprima, sotto la riga del percorso), nella
-      fascia `PANE_DROP_EDGE` (un quarto) di un lato, l'**area del riquadro nuovo**: la metà del
-      riquadro da quel lato (negli angoli vince il lato più vicino), con l'aspetto del rettangolo di
-      selezione (`C_MARQUEE`, bordo 1 px `C_SEL_EDGE`, angoli squadrati) perché la lista sotto resta
-      leggibile; comprende anche le file in alto del riquadro, come sarà il riquadro nuovo;
-    - al rilascio sull'area il riquadro si divide e la scheda sta da sola nel riquadro nuovo,
-      attivo. Dove una metà scenderebbe sotto la misura minima, o la scheda è l'unica del suo
-      riquadro e lo si dividerebbe da solo, l'area non c'è;
+    - le **guide**: appena parte il trascinamento, al centro del corpo di ogni riquadro (lista e
+      anteprima, sotto la riga del percorso) una **croce** di riquadretti in primo piano, con la
+      dissolvenza dei pannelli (`panelEnter`): sinistra, destra, sopra, sotto e, al centro,
+      **sposta qui**. Spariscono al rilascio e con Esc;
+    - ogni riquadretto è un piccolo pannello (`drawPanel`, `R_M`), un quadrato di `GUIDE_SIDE` (40) a
+      `GUIDE_GAP` (6) dagli altri, con l'icona della direzione (`drawUiIcon`: le frecce di sistema
+      ← → ↑ ↓ e "sposta nella cartella" al centro, in `C_TEXT`). Una guida si sceglie solo col
+      mouse sopra di lei: il resto del corpo non è una destinazione;
+    - la guida sotto il mouse si colora in `C_ACCENT_60` (`C_ACCENT` al 60%, la trasparenza di
+      `C_SEL_EDGE_PARENT`), con il passaggio di colore dei menu (`TAU_HOVER_IN/OUT`); non si
+      mostra l'area che occuperà il riquadro nuovo: la guida dice già il lato. Una guida sotto il
+      pannello F12 non c'è;
+    - al rilascio su una guida di lato il riquadro si divide da quel lato e la scheda sta da sola
+      nel riquadro nuovo, attivo. Dove una metà scenderebbe sotto la misura minima (`paneSplitOk`),
+      o la scheda è l'unica del suo riquadro e lo si dividerebbe da solo, quella guida non c'è;
+    - al rilascio su **sposta qui** la scheda passa in fondo alla fila di quel riquadro e lì diventa
+      attiva, come rilasciata sulla sua fila; nel riquadro della scheda questa guida non c'è (la
+      scheda resterebbe dov'è);
     - se la scheda era l'ultima del suo riquadro, il riquadro si chiude (come con la ×);
     - con la scheda attaccata al mouse un cartellino col suo titolo (come l'azione del trascinamento
       dei file: `drawPanel`, `TIP_PAD`), cursore di divieto fuori da ogni destinazione;
@@ -631,10 +642,10 @@ Preferiti ˅ │ lista     │ anteprima │ lista     │ anteprima
     - alla finestra nuova arriva solo il percorso (selezione, filtro e cronologia no). Con un'unica
       scheda e un unico riquadro non c'è da dove staccarla: cursore di divieto;
     - con la scheda in mano il tasto destro, il centrale, la rotellina (anche di lato), i tasti
-      laterali e la tastiera (tranne Esc) non fanno niente; negli angoli di un riquadro vince il
-      lato più vicino in pixel; il tooltip di una scheda e le opzioni dicono che si trascina;
+      laterali e la tastiera (tranne Esc) non fanno niente; il tooltip di una scheda e le opzioni
+      dicono che si trascina;
     - Esc annulla (anche con la scheda solo premuta, e senza svuotare selezione o filtro);
-      rilasciata altrove (al centro di un riquadro, su un menu, sotto "Vai a", le opzioni o F12) non
+      rilasciata altrove (sul corpo di un riquadro fuori dalle guide, su un menu, sotto "Vai a", le opzioni o F12) non
       succede niente, la scheda resta dov'è;
   - chiudendo schede col mouse sulla barra (×, clic centrale, Ctrl+W), le schede restano larghe
     com'erano e il nome del profilo, se dipende dalle schede (barra laterale nascosta), non cresce
@@ -1450,7 +1461,7 @@ Preferiti ˅ │ lista     │ anteprima │ lista     │ anteprima
 | clic (anche destro, centrale o laterale) in un riquadro non attivo | lo rende attivo, e il clic vale lì |
 | clic su ˅ accanto a ◨ | posizione dell'anteprima: a destra o in basso |
 | clic sul pulsante dei profili (dopo ⚙) | la tendina dei profili: apri, salva, elimina, "Crea profilo…" |
-| trascina una scheda | la riordina, la porta nella fila di un altro riquadro, sul bordo di un riquadro lo divide da quel lato, fuori dalla finestra la apre in una finestra nuova; Esc annulla |
+| trascina una scheda | la riordina, la porta nella fila di un altro riquadro, su una guida di lato divide un riquadro da quel lato (su "sposta qui" la porta in quel riquadro), fuori dalla finestra la apre in una finestra nuova; Esc annulla |
 | trascina un preferito | lo sposta tra gli altri preferiti (solo l'ordine); Esc annulla |
 | cestino a destra di un preferito | primo clic: "Togli?"; secondo clic: lo toglie dai preferiti |
 | trascina col tasto destro | al rilascio, un menu chiede cosa fare |

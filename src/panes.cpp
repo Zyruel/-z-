@@ -437,8 +437,8 @@ static void paneNext(int dir) {
 }
 
 // Il riquadro target si divide dal lato side (0 sinistra, 1 destra, 2 sopra, 3 sotto): la metà non scende
-// sotto la misura minima. Lo usa paneSplit (i comandi), la scheda trascinata (tabdrag.cpp) per mostrare
-// l'area, e paneSplitWith
+// sotto la misura minima. Lo usa paneSplit (i comandi), la scheda trascinata (guideOk in tabdrag.cpp) per
+// mostrare e accettare le guide di lato, e paneSplitWith
 static bool paneSplitOk(uint32_t target, int side) {
     int k = paneIndex(target);
     if (k < 0) return false;

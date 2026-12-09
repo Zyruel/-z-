@@ -293,6 +293,15 @@ Due cartelle una accanto all'altra (o una sotto l'altra), fino a quattro.
     linea d'inserimento e lo spostamento al rilascio); passare a un riquadro rilasciando sul suo
     corpo (al centro non succede niente, solo le file e i bordi); dividere solo a destra e in basso
     (come i comandi: a sinistra e sopra il riquadro nuovo nasce dove si rilascia).
+  - **Guide della scheda trascinata** (prompt 048, 9/12/2026; Zyruel ha scelto la croce al centro
+    di ogni riquadro con "sposta qui", la guida in accento al 60% e niente area del riquadro nuovo,
+    per una funzione chiara e non ridondante). Non presi: bande visibili lungo i bordi di ogni
+    riquadro (la fascia di prima, resa visibile: più movimento per arrivarci); la croce solo nel
+    riquadro sotto il mouse (meno rumore, ma non si vede dove si può rilasciare negli altri); colore
+    `C_MARQUEE` più pieno (un colore nuovo); l'area del riquadro nuovo sotto la guida (ridondante
+    con la guida); tenere anche la fascia lungo i bordi insieme alla croce (due modi per la stessa
+    cosa). La guida al centro sostituisce il "passare a un riquadro rilasciando sul suo corpo" non
+    preso nel prompt 043, ma solo sopra la guida.
   - **Scorciatoie per dividere** (prompt 041, 8/12/2026; scelte Alt+Shift+→ e ↓): Ctrl+\ e
     Ctrl+Shift+\ (come "Dividi editor" di VS Code, con una mano sola, ma il tasto non dice la
     direzione); Ctrl+Shift+D e Ctrl+Shift+E (E non ricorda "in basso", e Ctrl+D è accanto).

@@ -56,6 +56,7 @@
     X(C_ON_CLOSE,       rgba(0xff, 0xff, 0xff),            rgba(0xff, 0xff, 0xff))         /* il suo simbolo */ \
     X(C_KNOB_ON,        rgba(0x10, 0x10, 0x10),            rgba(0xff, 0xff, 0xff))         /* pallino di un interruttore acceso, sul fondo C_ACCENT */ \
     X(C_SEL_EDGE_PARENT, rgba(0x3a, 0x8e, 0xd0, 153),      rgba(0x00, 0x78, 0xd4, 153))    /* pillola dell'unità che contiene la cartella aperta (C_SEL_EDGE al 60%) */ \
+    X(C_ACCENT_60,      rgba(0x4a, 0xa3, 0xff, 153),       rgba(0x00, 0x5f, 0xb8, 153))    /* guida scelta di una scheda trascinata (C_ACCENT al 60%) */ \
     /* Sintassi nell'anteprima formattata (JSON, e XML con gli stessi: SYN_TAG, SYN_ATTR, SYN_ENTITY in */ \
     /* preview.cpp): punteggiatura e commenti in C_DIM, il resto C_TEXT. */ \
     /* Contrasti su C_BG: scuro 11,4 6,5 10 5,8; chiaro 7,7 7,8 4,6 8,6 */ \
@@ -224,7 +225,7 @@ constexpr int DRAG_TICK = 16;      // passo del timer durante il trascinamento (
 constexpr float DRAG_SCROLL = 0.35f; // scorrimento automatico vicino ai bordi, in righe per passo
 constexpr float DRAG_GAP = 0.25f;  // tra i preferiti: fascia in alto e in basso di una voce che inserisce
 constexpr float TAB_WINDOW_GRAB = 0.125f; // scheda lasciata fuori dalla finestra: la finestra nuova nasce con il mouse a questa frazione della sua larghezza dal bordo sinistro
-constexpr float PANE_DROP_EDGE = 0.25f; // scheda trascinata: fascia del corpo di un riquadro, per lato, che lo divide (frazione della larghezza o dell'altezza)
+constexpr float GUIDE_SIDE = 40, GUIDE_GAP = 6; // scheda trascinata: lato di un riquadretto di guida e distanza tra due riquadretti della croce
 // Selezione col rettangolo: scorre come il trascinamento (DRAG_SCROLL), più veloce quanto più il
 // mouse va oltre il bordo, fino a questo multiplo
 constexpr float MARQUEE_SCROLL_MAX = 6;

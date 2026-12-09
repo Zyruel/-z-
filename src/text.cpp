@@ -79,7 +79,8 @@ static thread_local StyleFonts* t_fs = nullptr; // della finestra (base.h, ZF_WI
 
 // Codici delle icone (uguali nei due font)
 enum : uint32_t {
-    IC_SETTINGS = 0xE713, IC_BACK = 0xE72B, IC_FORWARD = 0xE72A, IC_UP = 0xE74A, IC_SIDEBAR = 0xE90C, IC_PREVIEW = 0xE90D,
+    IC_SETTINGS = 0xE713, IC_BACK = 0xE72B, IC_FORWARD = 0xE72A, IC_UP = 0xE74A, IC_DOWN = 0xE74B, IC_SIDEBAR = 0xE90C, IC_PREVIEW = 0xE90D,
+    IC_MOVE_HERE = 0xE8DE, // MoveToFolder: la guida "sposta qui" di una scheda trascinata
     IC_PREVIEW_BOTTOM = 0xE90E, // DockBottom: l'anteprima in basso
     IC_STAR = 0xE734, IC_STAR_FILL = 0xE735, IC_ADD = 0xE710, IC_CLOSE = 0xE711,
     IC_FILTER = 0xE71C, IC_CHEVRON_DOWN = 0xE70D, IC_CHEVRON_RIGHT = 0xE76C, IC_DELETE = 0xE74D,

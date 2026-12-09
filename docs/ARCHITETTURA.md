@@ -122,7 +122,7 @@ condivise sono in `app.h`.
 | `options.cpp` | pannello delle opzioni, tabella delle scorciatoie (anche per i menu), versione |
 | `goto.cpp` | "Vai a": cartelle recenti (`recenti.txt`), ricerca fuzzy, sottocartelle lette su un thread, pannello |
 | `drag.cpp` | trascinamento dei file: sorgente (oggetto dati della shell), destinazione (IDropTarget), rilascio alla shell su un thread |
-| `tabdrag.cpp` | scheda trascinata: riordino nella fila, passaggio a un altro riquadro, divisione di un riquadro dal suo bordo |
+| `tabdrag.cpp` | scheda trascinata: riordino nella fila, passaggio a un altro riquadro, divisione di un riquadro da una guida |
 | `zipout.cpp` | dallo zip verso fuori: aprire, copiare e trascinare con i file estratti su un thread in `%TEMP%\z-f` |
 | `listmouse.cpp` | lista col mouse: selezione col rettangolo, colonne ridimensionabili (trascinamento, adattamento al contenuto), bordi dei pannelli |
 | `menu.cpp` | menu contestuale nostro (lista, voci della barra laterale, schede, rilascio col tasto destro, vista) |
@@ -1418,12 +1418,21 @@ Ogni riquadro ha i suoi osservatori e le sue miniature, anche se non è quello a
   disfare), `paneNewFrom` (le scelte dell'anteprima ereditate) e `paneTreeSplit` (i nodi
   dell'albero).
 - **Scheda trascinata** (`tabdrag.cpp`, stato in `App::tdrag`, `TabDragState`). La pressione su una
-  scheda la attiva (come sempre) e arma il gesto (`tabDragArm`, mouse catturato); oltre `SM_CXDRAG`
-  parte, e a ogni movimento `tabDragTarget` decide dove cadrebbe, dai rettangoli dell'ultimo frame,
-  senza toccare stato: `TDK_SLOT` tra due schede della fila di un riquadro (con `PaneOn` per la sua
-  `tabWidth`), `TDK_SPLIT` nella fascia `PANE_DROP_EDGE` di un lato del corpo (se `paneSplitOk` e
-  non è l'unica scheda del suo riquadro), `TDK_HOME` dove già sta. Sotto un menu, le opzioni, "Vai
-  a" o il pannello F12 non c'è bersaglio.
+  scheda la attiva e arma il gesto (`tabDragArm`, mouse catturato); oltre `SM_CXDRAG` parte, e a
+  ogni movimento `tabDragTarget` decide dove cadrebbe, senza toccare stato: `TDK_SLOT` tra due schede della fila di un riquadro (con `PaneOn` per la sua
+  `tabWidth`) o, sopra "sposta qui", in fondo alla fila di un altro riquadro (lo stesso codice);
+  `TDK_SPLIT` sopra una guida di lato; `TDK_HOME` dove già sta. Sotto un menu, le opzioni, "Vai a"
+  o il pannello F12 non c'è bersaglio; nel corpo di un riquadro fuori dalle guide nemmeno.
+- **Le guide** (`tabdrag.cpp`): la croce di cinque riquadretti (`TDG_*`) al centro del corpo di ogni
+  riquadro. `guideRect` ne dà la posizione (`GUIDE_SIDE` e `GUIDE_GAP` in `theme.h`) e la toglie se
+  la croce non ci sta nel corpo o se il pannello F12 la copre; `guideOk` dice se la guida si può
+  usare (`paneSplitOk`, `paneTreeCanSplit`, la scheda unica, "sposta qui" mai nel riquadro della
+  scheda). Il bersaglio (`tabDragTarget`) e il disegno (`drawTabDrag`) usano le stesse due funzioni:
+  quello che si vede è quello che si può usare.
+- **Il disegno delle guide:** entrano con `panelEnter` da `TabDragState::guidesAt`; il colore della
+  guida scelta (`C_ACCENT_60`) entra e quello della lasciata esce con `hoverFadeUpdate`
+  (`guideHover`, chiave riquadro × `TDG_COUNT` + guida). Un `drawPanel` per guida, niente
+  allocazioni.
 - **Il rilascio** (`tabDragCommit`) lavora su una copia dello stato (`tabDragEnd` azzera `A.tdrag`
   prima), perciò `tabDragIndex` prende lo stato da guardare. `tabMove` fa il rotate dei gusci
   (quello vuoto della scheda attiva si sposta con lei, `A.tab` la segue).
@@ -1442,12 +1451,11 @@ Ogni riquadro ha i suoi osservatori e le sue miniature, anche se non è quello a
   scheda in mano (`tdrag.on`) `onKey` e `onChar` ignorano tutto tranne Esc. Il rilascio non fa
   niente se un menu, "Vai a", le opzioni o F12 sono aperti sotto, e `tabDragCommit` controlla
   `paneTreeCanSplit` prima di `tabTake`: la scheda non esce se la divisione non può riuscire.
-- **Bersaglio negli angoli:** tra i lati la cui fascia (`PANE_DROP_EDGE` della dimensione che si
-  divide) contiene il punto, e che `paneSplitOk` lascia dividere, vince il più vicino in pixel.
 - **Misura:** il rilascio oltre `LOG_MSG` va nel registro ("scheda trascinata: rilascio lento", col
-  tipo di bersaglio), e così il calcolo del bersaglio ("bersaglio lento"). *Misurato:* non ancora
-  (prove a schermo in `prove\da-verificare.md`); `tabDragTarget` è un ciclo sui riquadri, senza
-  disco né allocazioni.
+  tipo di bersaglio), e così il calcolo del bersaglio ("bersaglio lento"). *Misurato* il 9/12
+  (z-f-dev MSVC, 100%, 2 e 3 riquadri, trascinamenti con i messaggi del mouse): nessuna riga
+  "scheda trascinata" nel registro, frame al 99° percentile 0,3–0,4 ms (0,97 in una prova);
+  `tabDragTarget` è un ciclo sui riquadri e sulle cinque guide, senza disco né allocazioni.
 - **Fuori dalla finestra:** col mouse catturato le coordinate escono dall'area client; fuori da
   `GetClientRect` il bersaglio è `TDK_WINDOW` (non se è l'unica scheda dell'unico riquadro). Il
   rilascio fa `tabTake`, libera la cartella (`delete t.cur`: la finestra nuova la rilegge), chiude
@@ -1458,9 +1466,8 @@ Ogni riquadro ha i suoi osservatori e le sue miniature, anche se non è quello a
   `TAB_WINDOW_GRAB` dal bordo sinistro. Il mouse è in coordinate dello schermo e
   `SetWindowPlacement` vuole quelle dell'area di lavoro: si toglie lo scarto tra `rcWork` e
   `rcMonitor` dello schermo principale (barra delle applicazioni in alto o a sinistra).
-- **Il disegno:** il rettangolo dell'area e il cartellino col titolo sono `drawMarqueeRect` e
-  `drawCursorLabel` (`render.cpp`), gli stessi del rettangolo di selezione e dell'azione del
-  trascinamento dei file.
+- **Il disegno:** le guide sono `drawPanel` e `drawUiIcon`, il cartellino col titolo
+  `drawCursorLabel` (`render.cpp`), lo stesso dell'azione del trascinamento dei file.
 - **Salvare e riaprire** (il formato è in "Riapertura all'avvio" e in "Profili"): i riquadri entrano
   nella sessione (`schede.txt`, `riavvio-<pid>.txt`, crash) e nei profili con `tabsSerialize`
   (albero, riquadro attivo, un blocco per riquadro). `panesRestore(lay, how)` li ricrea:

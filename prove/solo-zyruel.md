@@ -31,7 +31,8 @@ passata sola, con `prove\dev.bat` e una cartella di prova (`prove/cartella.sh`).
 
 - [ ] (Zyruel) [da «Schede del primo riquadro (prompt 047)»] A 175%: il blocco ⚙ profili ▯ sopra la barra laterale a 150 e a 252 px, con un nome di profilo lungo (si accorcia, ▯ resta tutto dentro), e la prima scheda a filo con quelle degli altri riquadri.
 - [ ] (Zyruel) [da «Riquadri nei profili e nelle finestre riaperte»] A 175%: un profilo con 3 riquadri riaperto, finestra dalla misura minima dei riquadri (`panesFit`: cornice di Windows e barra del titolo a 175%), anteprime di ogni riquadro al loro posto.
-- [ ] (Zyruel) [da «Riquadri, fase 5: trascinamento tra riquadri e scheda trascinata»] l'aspetto dell'area e della linea a 175%, il cartellino col titolo.
+- [ ] (Zyruel) [da «Scheda trascinata: guide visibili (prompt 048)»] A 175% e col mouse vero: la croce di guide (40 px, 6 px tra i riquadretti) è della misura giusta, le icone sono nitide e la guida scelta cambia colore senza scatti; se l'aspetto va bene lo si segna Deciso in DESIGN §7 ("Proposta di Claude" per ora). Anche il tema chiaro: il testo scuro sulla guida al 60% si legge.
+- [ ] (Zyruel) [da «Riquadri, fase 5: trascinamento tra riquadri e scheda trascinata»] l'aspetto della linea d'inserimento a 175%, il cartellino col titolo.
 - [ ] (Zyruel) [da «Riquadri, fase 4: osservatori, icone e miniature di tutti i riquadri»] A 175%: 4 riquadri in Icone con immagini, le miniature nitide e nessun riquadro vuoto.
 - [ ] (Zyruel) [da «Riquadri, fase 3: dividere, disegnare e attivare»] A 175%: 1, 2 e 3 riquadri, finestra stretta; il bordo di 1 px tra i riquadri si
   vede abbastanza, e il punto per prenderlo col mouse non è troppo stretto (a 100% sta tra la
@@ -96,8 +97,9 @@ passata sola, con `prove\dev.bat` e una cartella di prova (`prove/cartella.sh`).
 
 (Il contesto e le altre prove di questa sezione sono in `da-verificare.md`, sotto lo stesso titolo.)
 
-- (Zyruel) un riquadro stretto: niente area; Esc a metà gesto (non si prova con gli strumenti: tasto con il
-  mouse premuto) e rilascio al centro: non succede niente; scheda con un caricamento in corso,
+- (Zyruel) un riquadro stretto: mancano le guide di lato; Esc a metà gesto con il mouse vero premuto
+  (provato con messaggi del mouse e un Esc vero, non con il tasto fisico) e rilascio fuori dalle
+  guide: non succede niente; scheda con un caricamento in corso,
   mossa o staccata;
 - (Zyruel) Esc con la scheda solo premuta (sotto la soglia): annulla e non svuota selezione o
   filtro (serve un tasto con il mouse premuto: lo strumento lo rifiuta); un file trascinato con

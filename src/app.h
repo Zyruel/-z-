@@ -369,7 +369,8 @@ struct PaneNode {
 // Una scheda trascinata (tabdrag.cpp, DESIGN §7, "Barra del titolo"). La scheda si riconosce per il suo
 // id (TabState::id) e il riquadro per il suo (Pane::id): gli indici cambierebbero. Partenza sempre nel
 // riquadro attivo: il clic che l'ha afferrata l'ha già reso tale
-enum TabDropKind { TDK_NONE, TDK_HOME, TDK_SLOT, TDK_SPLIT, TDK_WINDOW }; // fuori, dove già sta, tra due schede, sul bordo di un riquadro
+enum TabDropKind { TDK_NONE, TDK_HOME, TDK_SLOT, TDK_SPLIT, TDK_WINDOW }; // fuori, dove già sta, tra due schede (o "sposta qui"), su una guida di lato
+enum { TDG_LEFT, TDG_RIGHT, TDG_UP, TDG_DOWN, TDG_HERE, TDG_COUNT }; // le guide di un riquadro: i quattro lati (come TabDragState::side) e "sposta qui"
 struct TabDragState {
     bool armed = false;      // premuta una scheda: oltre la soglia di Windows si trascina
     bool on = false;         // si trascina
@@ -380,7 +381,9 @@ struct TabDragState {
     uint32_t dstPane = 0;    // il riquadro della destinazione (Pane::id)
     int slot = 0;            // TDK_SLOT: il posto tra le schede, 0 prima della prima… n dopo l'ultima
     int side = 0;            // TDK_SPLIT: il lato da cui nasce il riquadro nuovo: 0 sinistra, 1 destra, 2 sopra, 3 sotto
-    float ax = 0, ay = 0, aw = 0, ah = 0; // TDK_SPLIT: l'area del riquadro nuovo
+    int guide = -1;          // la guida sotto il mouse (TDG_*, in dstPane); -1 nessuna
+    double guidesAt = 0;     // quando sono comparse le guide (panelEnter)
+    HoverFade guideHover;    // il colore della guida scelta entra e quello della lasciata esce; chiave: indice del riquadro * TDG_COUNT + guida
     bool busy() const { return armed || on; } // col tasto sinistro in mano ai tasti del mouse, alla rotellina e ai tasti laterali non si risponde
 };
 
@@ -744,7 +747,7 @@ static bool tabDragArm(int x, int y, int tab); // tabdrag.cpp: la scheda tab è 
 static bool tabDragMove(int x, int y, WPARAM wp); // tabdrag.cpp: movimento col tasto premuto (true: è del trascinamento)
 static bool tabDragUp();                  // tabdrag.cpp: tasto rilasciato (true: era un trascinamento, fatto)
 static bool tabDragEnd(bool commit);      // tabdrag.cpp: fine (commit: si rilascia dove si è); Esc e perdita del mouse annullano
-static void drawTabDrag();                // tabdrag.cpp: linea d'inserimento, area del riquadro nuovo, cartellino
+static void drawTabDrag(double dt);       // tabdrag.cpp: linea d'inserimento, guide, cartellino
 
 // Misura del tema (px a scala 100%) → pixel interi alla scala DPI corrente
 static inline float px(float v) { return floorf(v * A.scale); }

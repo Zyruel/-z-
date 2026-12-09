@@ -21,7 +21,7 @@ static void drawPanel(float x, float y, float w, float h, float r, float k) {
 }
 
 // Un rettangolo di selezione: fondo C_MARQUEE e contorno di 1 px C_SEL_EDGE, angoli squadrati. Lo usano il
-// rettangolo del mouse nella lista (drawMarquee) e l'area del riquadro nuovo di una scheda trascinata
+// rettangolo del mouse nella lista (drawMarquee)
 static void drawMarqueeRect(float x, float y, float w, float h) {
     rect(x, y, w, h, C_MARQUEE);
     rect(x, y, w, 1, C_SEL_EDGE);
@@ -1070,7 +1070,7 @@ static void render() {
     }
 
     drawDrop(); // destinazione del trascinamento, sopra liste e barre
-    drawTabDrag(); // la scheda trascinata: dove sta e il suo cartellino
+    drawTabDrag(dt); // la scheda trascinata: dove sta, le guide e il suo cartellino
     drawOptions(dt);
     drawGoto(dt);
     if (A.menu.open) drawMenu(dt); // sopra a tutto

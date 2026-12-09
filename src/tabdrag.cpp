@@ -1,12 +1,14 @@
 // [z]f — scheda trascinata (DESIGN §7, "Barra del titolo", "scheda trascinata"): cambia posto nella
-// sua fila, passa alla fila di un altro riquadro o, sul bordo di un riquadro, lo divide.
+// sua fila, passa alla fila di un altro riquadro o, su una guida di lato, lo divide.
 //
 // Si afferra con la pressione sulla scheda (che si attiva subito, come sempre) e si trascina oltre la
 // soglia di Windows, col mouse catturato. Dove si rilascerebbe lo decide tabDragTarget a ogni movimento,
 // dalla geometria dell'ultimo frame dei riquadri (rettangoli e file di schede), senza toccare disco né
-// stato: solo al rilascio la scheda si sposta (tabTake, tabPut, tabMove, paneSplitWith). La scheda si
-// riconosce per il suo id e i riquadri per il loro: gli indici cambiano. Il riquadro da cui parte è
-// sempre l'attivo, perché il clic che l'ha afferrata l'ha reso tale.
+// stato: solo al rilascio la scheda si sposta (tabTake, tabPut, tabMove, paneSplitWith). Le destinazioni
+// nel corpo di un riquadro sono solo le guide (guideRect, guideOk): la croce di quattro lati e "sposta
+// qui", che compare appena parte il trascinamento. La scheda si riconosce per il suo id e i riquadri per
+// il loro: gli indici cambiano. Il riquadro da cui parte è sempre l'attivo, perché il clic che l'ha
+// afferrata l'ha reso tale.
 
 // L'indice della scheda trascinata d nel riquadro di App; -1 se non c'è più. Il rilascio lavora su una
 // copia (tabDragEnd azzera A.tdrag prima): lo stato da guardare si passa, non si legge da A
@@ -80,12 +82,42 @@ static void tabMove(int from, int slot) {
     A.dirty = true;
 }
 
+// --- le guide -------------------------------------------------------------------------------------
+
+// La guida g (TDG_*) del riquadro s è un riquadretto della croce al centro del suo corpo (lista e anteprima,
+// sotto la riga del percorso): il suo lato e l'angolo in alto a sinistra. false se la croce non ci sta nel
+// corpo (una finestra minuscola: senza guide non c'è destinazione, ma la fila di schede resta) o se il
+// riquadretto sta sotto il pannello F12, che copre ciò che ha sotto (statsAt): quello che si vede è quello
+// che si può usare
+static bool guideRect(const PaneState& s, int g, float& x, float& y, float& side) {
+    side = px(ui::GUIDE_SIDE);
+    float step = side + px(ui::GUIDE_GAP), H = s.paneY + s.paneH - s.bodyY;
+    if (step * 2 + side > std::min(s.paneW, H)) return false;
+    float cx = s.paneX + s.paneW * 0.5f - side * 0.5f, cy = s.bodyY + H * 0.5f - side * 0.5f;
+    static const int kDx[TDG_COUNT] = { -1, 1, 0, 0, 0 }, kDy[TDG_COUNT] = { 0, 0, -1, 1, 0 };
+    x = floorf(cx + kDx[g] * step);
+    y = floorf(cy + kDy[g] * step);
+    if (A.statsW > 0 && x < A.statsX + A.statsW && x + side > A.statsX && y < A.statsY + A.statsH && y + side > A.statsY) return false;
+    return true;
+}
+
+// La guida g del riquadro con questo id si può usare con la scheda in mano: un lato solo dove il riquadro si
+// divide (paneSplitOk) e non è quello dell'unica scheda che lo dividerebbe da sola; "sposta qui" non nel
+// riquadro della scheda (resterebbe dov'è)
+static bool guideOk(uint32_t id, int g) {
+    const TabDragState& d = A.tdrag;
+    if (g == TDG_HERE) return id != d.pane;
+    if (id == d.pane && A.tabs.size() == 1) return false;
+    return paneSplitOk(id, g) && paneTreeCanSplit(id);
+}
+
 // --- dove si rilascerebbe -------------------------------------------------------------------------
 
 static void tabDragTarget(int x, int y) {
     TabDragState& d = A.tdrag;
     d.kind = TDK_NONE;
     d.dstPane = 0;
+    d.guide = -1;
     RECT rc;
     GetClientRect(A.hwnd, &rc);
     if (x < rc.left || y < rc.top || x >= rc.right || y >= rc.bottom) { // fuori dalla finestra (il mouse è catturato): una finestra nuova
@@ -108,28 +140,23 @@ static void tabDragTarget(int x, int y) {
             d.kind = id == d.pane && (slot == home || slot == home + 1) ? TDK_HOME : TDK_SLOT; // lì sta già
             return;
         }
-        if (x >= s.paneX && x < s.paneX + s.paneW && y >= s.bodyY && y < s.paneY + s.paneH) { // il corpo: i bordi dividono
-            float W = s.paneW, H = s.paneY + s.paneH - s.bodyY;
-            float dx = (float)x - s.paneX, dy = (float)y - s.bodyY;
-            float m[4] = { dx, W - dx, dy, H - dy }; // la distanza in pixel dai lati (negli angoli vince il più vicino), a pari merito il primo
-            int side = -1; // tra i lati la cui fascia contiene il punto (e che si dividono) vince il più vicino in pixel
-            for (int i = 0; i < 4; i++) {
-                if (m[i] > (i >= 2 ? H : W) * ui::PANE_DROP_EDGE || !paneSplitOk(id, i)) continue; // la fascia è una frazione del lato che si divide
-                if (side < 0 || m[i] < m[side]) side = i;
+        if (x >= s.paneX && x < s.paneX + s.paneW && y >= s.bodyY && y < s.paneY + s.paneH) { // il corpo: solo le guide sono destinazioni
+            for (int g = 0; g < TDG_COUNT; g++) {
+                float gx, gy, gs;
+                if (!guideOk(id, g) || !guideRect(s, g, gx, gy, gs) || x < gx || x >= gx + gs || y < gy || y >= gy + gs) continue;
+                d.dstPane = id;
+                d.guide = g;
+                if (g == TDG_HERE) { // in fondo alla fila di quel riquadro, come rilasciata lì
+                    PaneOn on(k);
+                    d.kind = TDK_SLOT;
+                    d.slot = (int)A.tabs.size();
+                } else {
+                    d.kind = TDK_SPLIT;
+                    d.side = g;
+                }
+                return;
             }
-            if (side < 0) return; // al centro non succede niente
-            if (id == d.pane && A.tabs.size() == 1) return; // l'unica scheda del riquadro lo dividerebbe da sola
-            bool down = side >= 2, before = side == 0 || side == 2;
-            float len = (down ? s.paneH : s.paneW) - 1, la = floorf(len * 0.5f), L = before ? la : len - la;
-            d.kind = TDK_SPLIT;
-            d.dstPane = id;
-            d.side = side;
-            d.ax = s.paneX; d.ay = s.paneY; d.aw = s.paneW; d.ah = s.paneH;
-            if (side == 0) d.aw = L;
-            else if (side == 1) { d.ax = s.paneX + s.paneW - L; d.aw = L; }
-            else if (side == 2) d.ah = L;
-            else { d.ay = s.paneY + s.paneH - L; d.ah = L; }
-            return;
+            return; // fuori dalle guide non succede niente
         }
     }
 }
@@ -161,6 +188,7 @@ static bool tabDragMove(int x, int y, WPARAM wp) {
         int i = tabDragIndex(d);
         if (i < 0) { tabDragEnd(false); return false; }
         d.on = true;
+        d.guidesAt = nowMs(); // le guide compaiono ora, con la dissolvenza dei pannelli
         d.title = tabTitle(i);
         tipHide();
         hoverClear();
@@ -250,10 +278,10 @@ static bool tabDragUp() { return tabDragEnd(true); }
 // --- disegno --------------------------------------------------------------------------------------
 
 // Sopra tutto, come la destinazione di un file (drawDrop): la linea d'inserimento tra due schede (la
-// pillola dei preferiti in verticale), l'area del riquadro nuovo (fondo e contorno del rettangolo di
-// selezione) e il cartellino col titolo vicino al mouse
-static void drawTabDrag() {
-    const TabDragState& d = A.tdrag;
+// pillola dei preferiti in verticale), la croce di guide al centro di ogni riquadro (quella sotto il
+// mouse si accende in C_ACCENT al 60%) e il cartellino col titolo vicino al mouse
+static void drawTabDrag(double dt) {
+    TabDragState& d = A.tdrag;
     if (!d.on) return;
     if (d.kind == TDK_SLOT) {
         int k = paneIndex(d.dstPane);
@@ -263,9 +291,25 @@ static void drawTabDrag() {
             float x = floorf(A.tabStripX + d.slot * tw - eh * 0.5f);
             rrect(std::max(x, A.rowX0), A.tabY + t0 + px(ui::GAP_XS), eh, A.tabH - t0 - px(ui::GAP_S), eh * 0.5f, C_SEL_EDGE);
         }
-    } else if (d.kind == TDK_SPLIT) {
-        float x = floorf(d.ax), y = floorf(d.ay), w = floorf(d.aw), h = floorf(d.ah);
-        drawMarqueeRect(x, y, w, h);
+    }
+
+    // Il colore della guida scelta entra e quello della lasciata esce, come la voce di un elenco
+    int dstK = d.guide >= 0 ? paneIndex(d.dstPane) : -1;
+    hoverFadeUpdate(d.guideHover, dstK >= 0 ? dstK * TDG_COUNT + d.guide : -1, dt);
+
+    PanelEnter e = panelEnter(d.guidesAt, ui::DUR_MENU);
+    static const uint32_t kIcon[TDG_COUNT] = { IC_BACK, IC_FORWARD, IC_UP, IC_DOWN, IC_MOVE_HERE };
+    for (int k = 0; k < (int)A.panes.size(); k++) {
+        uint32_t id = A.panes[(size_t)k].id;
+        for (int g = 0; g < TDG_COUNT; g++) {
+            float gx, gy, gs;
+            if (!guideOk(id, g) || !guideRect(paneSt(k), g, gx, gy, gs)) continue;
+            gy -= e.dy;
+            drawPanel(gx, gy, gs, gs, px(ui::R_M), e.k);
+            float a = hoverAlpha(d.guideHover, k * TDG_COUNT + g);
+            if (a > 0) rrect(gx, gy, gs, gs, px(ui::R_M), fadeA(C_ACCENT_60, e.k * a));
+            drawUiIcon(gx, gy, gs, gs, kIcon[g], fadeA(C_TEXT, e.k));
+        }
     }
     drawCursorLabel(d.pt, d.title, px(ui::TIP_MAX_W));
 }
