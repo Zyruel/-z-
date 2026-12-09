@@ -259,9 +259,9 @@ Compilato senza avvisi con MSVC il 2/12. Non provato (Zyruel lontano dal PC, nie
       (`prove/rete-prova.sh crea`) **arrivato prima che la rinomina si apra**: all'errore si resta
       nella cartella e la rinomina della cartella nuova si apre. In locale la rinomina si apre circa
       60 ms dopo Ctrl+Shift+N: a mano e con lo strumento dello schermo il clic arriva dopo, e allora
-      conferma la rinomina (DESIGN §7, "Il clic altrove la conferma") e si resta sulla cartella
+      conferma la rinomina (DESIGN §7, "Durante una rinomina la tastiera resta alla casella") e si resta sulla cartella
       nuova, selezionata, senza rinomina: è ciò che si è visto il 2/12, corretto. Serve
-      Ctrl+Shift+N col clic mandati insieme (`prove\clic.py`, in `docs/da-sistemare.md`). (Passato
+      Ctrl+Shift+N col clic mandati insieme (`prove\clic.py`). (Passato
       in locale, Claude, 2/12, in una copia strumentata con Nuova cartella e clic mandati per PID:
       all'errore, 36 s dopo, la cartella si rilegge e la rinomina si apre sulla cartella nuova; il
       file creato da Bash durante l'attesa si vede all'errore; il cambio di scheda durante l'attesa.)
@@ -400,11 +400,11 @@ scritto a mano in `%APPDATA%\z-f-dev` basta per le prove senza schermo.
 
 File di prova: `python -I prove\formattata-prova.py <cartella>`; il tokenizer di
 `prove\formattata-tokenizer.py` (`--righe`) confronta la build di prima e quella di dopo. I numeri
-sono quelli del resoconto della revisione.
+«n. N» sono quelli delle voci di `docs/da-sistemare.md` di allora, corrette nel commit f0d6dfb.
 
 Da provare:
 - [ ] `md_tabelle_larghe_252k.md`: trascinando la selezione oltre il bordo basso col mouse fermo,
-      la barra della tabella che arriva sotto il mouse compare (n. 17). Il 30/11 la selezione
+      la barra della tabella che arriva sotto il mouse compare (n. 17, commit f0d6dfb). Il 30/11 la selezione
       scorreva, ma la barra sta sotto la griglia e restava fuori dalla vista;
 
 ## Correzioni di da-sistemare prima della 1.0.0-beta.10 (z-f-dev, novembre 2026)
@@ -415,7 +415,7 @@ Da provare:
 ## Markdown letto nell'anteprima (z-f-dev, novembre 2026)
 
 File di prova: `md_tutto.md`, `md_selezione.md` e `md_252k.md` di `prove\formattata-prova.py`.
-Misure in `docs/ARCHITETTURA.md`, "Misurato, Markdown intero".
+Misure in `docs/ARCHITETTURA.md`, "Markdown letto".
 
 - [ ] allargare e stringere il pannello con un `.md` aperto: il testo va a capo di nuovo, niente
       scatti (l'impaginazione è 1,06 ms sul file da 252 KB coi glifi già pronti, 2,4–2,7 la prima
@@ -886,7 +886,7 @@ Da provare a mano:
 
 ## Chiusura del controllo del codice (z-f-dev, novembre 2026)
 
-Le voci di `prompt-dopo-il-controllo.md`, corrette una per una. Da provare a mano:
+Le voci del controllo del codice di novembre, corrette una per una. Da provare a mano:
 - [ ] Ctrl+V nella rinomina e in "Vai a" (il testo arriva e "Vai a" cerca);
 
 ## Velocità: misure e memoria delle miniature (z-f-dev, novembre 2026)
@@ -931,7 +931,8 @@ Restano a te (lo strumento di Claude non lascia cliccare nei dialoghi):
       "Correzioni della revisione prima della 1.0.0-beta.9");
 - [ ] colonna Dimensione su un disco lento o una cartella enorme: il PC resta reattivo; dopo una
       copia dentro una sottocartella il suo totale si aggiorna (dubbio: forse solo dopo `DS_FRESH`,
-      vedi "F5 non riconta le sottocartelle cambiate" in `docs/da-sistemare.md`).
+      F5 ora riconta le sottocartelle: sezione "Sei piccole correzioni: avvisi, maiuscole, F5,
+      profili").
 
 ## Primi commenti (0.20)
 

@@ -21,7 +21,9 @@ parte già provata. Le prove da fare con lo schermo, a PC libero, sono in `da-ve
 ## Passata a 175% (z-f-dev, dicembre 2026)
 
 Le prove da fare sul monitor di Zyruel, a 175%, raccolte qui il 9/12/2026 da sezioni diverse;
-tra parentesi quadre la sezione di origine. Gli screenshot di Claude sono a 100% e ridotti: per
+tra parentesi quadre la sezione di origine (le sezioni rimaste senza altre prove, come «XML
+formattato nell'anteprima» e «Scorciatoie della revisione prima della 1.0.0-beta.10», non ci sono
+più: la loro storia è in git). Gli screenshot di Claude sono a 100% e ridotti: per
 l'aspetto da vicino (nitidezza, allineamenti, troncamenti) serve il tuo schermo. Si fa in una
 passata sola, con `prove\dev.bat` e una cartella di prova (`prove/cartella.sh`).
 
@@ -34,14 +36,14 @@ passata sola, con `prove\dev.bat` e una cartella di prova (`prove/cartella.sh`).
 - [ ] (Zyruel) [da «Dissolvenze leggere: menu, "Vai a", glifi»] a 175%, a occhio: le dissolvenze si notano appena e non rallentano niente.
 - [ ] (Zyruel) [da «Sei correzioni dalle prove dell'1/12»] F12 a 175%.
 - [ ] (Zyruel) [da «Anteprima, Markdown e tastiera: prompt 008»] `md_blocchi.md`, col margine in fondo a un codice (o lo spazio sotto una tabella larga, col
-      mouse sopra) proprio al bordo alto: il fondo del codice e la barra si vedono (n. 10). Non
+      mouse sopra) proprio al bordo alto: il fondo del codice e la barra si vedono (n. 10, commit f0d6dfb). Non
       riuscita il 30/11: la rotellina scorre di una riga di testo alla volta e lì i blocchi sono
       allineati alle righe, quindi il margine (14 px a 175%) non cade mai al bordo; forse
       trascinando la barra di scorrimento o cambiando la dimensione del testo. Non riuscita
       nemmeno l'1/12: con la finestra ingrandita e l'anteprima a destra lo strumento non prende la
       barra di scorrimento al bordo dello schermo (tre tentativi, ogni volta parte una selezione
       del testo); da riprovare con la finestra non ingrandita;
-- [ ] (Zyruel) [da «Correzioni della revisione prima della 1.0.0-beta.10»] l'atlante dei glifi a 175% con i Markdown grandi (n. 4: le misure del 29/11 e del
+- [ ] (Zyruel) [da «Correzioni della revisione prima della 1.0.0-beta.10»] l'atlante dei glifi a 175% con i Markdown grandi (punto 4 del commit 543661b: le misure del 29/11 e del
       4/12 sono a 100%; serve il monitor a 175%, F12 dice "icone 28 px");
 - [ ] (Zyruel) [da «Tabelle del Markdown che scorrono di lato»] Zyruel: l'aspetto di barra e ombra a 175% (spessore, larghezza dell'ombra, dissolvenza);
 - [ ] (Zyruel) [da «Markdown letto nell'anteprima»] la selezione da vicino, a 175% (gli screenshot di Claude sono ridotti): il fondo allineato al
@@ -491,7 +493,7 @@ Da provare:
 
 (Il contesto e le altre prove di questa sezione sono in `da-verificare.md`, sotto lo stesso titolo.)
 
-- [ ] (Zyruel) l'hover della n. 16 in dissolvenza (entrando e uscendo da un quadratino: troppo breve per uno
+- [ ] (Zyruel) l'hover (n. 16, commit f0d6dfb) in dissolvenza (entrando e uscendo da un quadratino: troppo breve per uno
       screenshot), e nella barra laterale col mouse fermo sul glifo di una voce non raggiungibile
       (o sul cestino di un preferito) mentre la barra scorre: con pochi preferiti non scorre;
 - [ ] (Zyruel) Alt+trascina (crea un collegamento) dopo la correzione di Alt: non provato, lo strumento non
@@ -500,18 +502,18 @@ Da provare:
 
 ## Correzioni della revisione prima della 1.0.0-beta.10 (z-f-dev, novembre 2026)
 
-I numeri sono quelli del resoconto della revisione; file di prova da `formattata-prova.py`.
+I «punto N» sono i punti 1-9 del commit 543661b (/code-review e /controllo del ramo); file di prova da `formattata-prova.py`.
 
 Da provare:
 - [ ] (lavoro) una cartella di rete aperta e la rete che cade (server spento, cavo staccato): la lista
       resta, niente "La cartella è stata eliminata o spostata", la voce di rete prende il glifo;
-      con la rete tornata F5 rilegge e il glifo sparisce (n. 7);
+      con la rete tornata F5 rilegge e il glifo sparisce (punto 7);
 - [ ] (lavoro) una condivisione tolta dal server: Windows dà 67 o un altro codice? (staccato dalla voce
       sopra l'1/12: serve un server con una condivisione da togliere);
 - [ ] (lavoro) "Anteprima formattata" cambiata mentre un file lento si carica (da una condivisione o da un
-      disco lento): arriva col formato nuovo (n. 6);
+      disco lento): arriva col formato nuovo (punto 6);
 - [ ] (lavoro) doppio clic sul glifo di un'unità di rete in fondo alla finestra: l'unità resta collegata
-      (n. 2, provato solo con un preferito);
+      (punto 2, provato solo con un preferito);
 
 ## Tabelle del Markdown che scorrono di lato (z-f-dev, novembre 2026)
 
