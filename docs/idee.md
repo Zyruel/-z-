@@ -403,6 +403,13 @@ cartelle, voci con un sottomenu (gruppi di voci), poi "Configurazione…" e "Chi
     Zyruel: il processo normale (A).
   - **Niente gruppi** e **niente avvio con Windows** (solo la cartella Esecuzione automatica di
     Windows): non scelti.
+  - **L'icona che esce dopo i tentativi** (prompt 057, 10/12/2026): dopo un minuto senza area di
+    notifica il processo finisce, nessun processo inutile, ma con un Explorer lento l'icona manca
+    fino al prossimo accesso. Scelto da Zyruel: restare viva aspettando `TaskbarCreated`.
+  - **Riscrivere la voce `Run` se [z]f si sposta** (prompt 057, 10/12/2026): al primo avvio, se la voce
+    è accesa con un altro percorso, la si riscrive. Costa una lettura del registro in più all'avvio
+    (da misurare), e due copie di [z]f se la contenderebbero a ogni avvio. Scelto da Zyruel: lasciare
+    il clic sull'interruttore, perché una copia in un'altra cartella non deve prendere la voce.
   - **Voci fisse solo "Configurazione…" e "Chiudi"** (l'esempio di Zyruel): non scelte, c'è anche
     "Nuova finestra" e la parola è "Opzioni…" come nel resto di [z]f.
 
@@ -748,6 +755,12 @@ usarli negli altri progetti di quella che può diventare una suite (il filo dell
   di `menu.cpp` e `theme.h`. Prima però serve decidere se [z]l è un exe suo; altrimenti lo
   spostamento non ha un punto d'arrivo.
 - **Da decidere con Zyruel, quando torna:** [z]l come exe a sé o `--icona` dentro `z-f.exe`;
-  stessi preferiti o anche una lista sua; se il comando per riaprire l'icona dopo "Chiudi" ("Mostra
-  l'icona" nel menu o nelle opzioni) si fa prima in `z-f.exe`, comunque, perché vale per tutte e due
-  le strade. Quest'ultimo punto è aperto anche per il 057 (`docs/da-sistemare.md`).
+  stessi preferiti o anche una lista sua.
+- **Il comando per riaprire l'icona dopo "Chiudi"** (Zyruel, 10/12/2026): rimandato a qui, perché se
+  l'icona diventa un exe suo il comando cambia posto. Strade già pesate e non scelte:
+  - una voce "Mostra l'icona" nel menu del tasto destro e in "Vai a", che fa solo `iconStart()` senza
+    toccare il registro (era la consigliata da Claude);
+  - un pulsante sotto l'interruttore nelle opzioni, visibile solo con l'opzione accesa e l'icona
+    assente;
+  - solo il comando di Win+R scritto nella spiegazione dell'opzione.
+  Intanto si riavvia con `z-f.exe --icona`, spegnendo e riaccendendo l'opzione, o al prossimo accesso.

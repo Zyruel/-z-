@@ -131,18 +131,18 @@ Windows non legge), con tasti e clic veri da script e PC fermo: l'interruttore a
 avvia l'icona (6 ms di scrittura, icona pronta in 30 ms), il secondo `--icona` esce, spento toglie voce e
 icona (0,14 ms), registro pulito. Servono a te, sul registro vero (`z-f.exe`):
 
-- [ ] (Zyruel) Accendi l'opzione in `z-f.exe`: l'icona compare subito e l'avviso dice "Icona di [z]f
+- [x] (Zyruel) Accendi l'opzione in `z-f.exe`: l'icona compare subito e l'avviso dice "Icona di [z]f
   accesa a ogni avvio di Windows". `reg query HKCU\Software\Microsoft\Windows\CurrentVersion\Run /v z-f`
   dà `"…\z-f.exe" --icona`. Spegnila: l'icona sparisce, la voce non c'è più.
 - [ ] (Zyruel) Acceso, esci da Windows e rientra (o riavvia): l'icona c'è da sola, anche con `z-f.exe`
   chiuso, e un clic apre il menu. Se all'accesso l'icona manca, guarda `build\z-f-log.txt`: "icona del
   launcher: non si aggiunge" dice che l'area di notifica non era pronta; riprova ogni 3 secondi per un
   minuto (`ICON_RETRY_MS`, `ICON_RETRY_MAX`).
-- [ ] (Zyruel) "Chiudi" nel menu con l'opzione accesa: l'icona sparisce, l'interruttore resta acceso, e
+- [x] (Zyruel) "Chiudi" nel menu con l'opzione accesa: l'icona sparisce, l'interruttore resta acceso, e
   torna al prossimo accesso.
-- [ ] (Zyruel) Con la voce che punta a un altro eseguibile (`z-f-dev.exe` nella tua, o un exe spostato)
+- [x] (Zyruel) Con la voce che punta a un altro eseguibile (`z-f-dev.exe` nella tua, o un exe spostato)
   l'interruttore è spento e la spiegazione, azzurra, dice che un clic la assegna a questo.
-- [ ] (Zyruel) Il testo dell'etichetta e della spiegazione ("Vicino all'orologio, con i preferiti a un
+- [x] (Zyruel) Il testo dell'etichetta e della spiegazione ("Vicino all'orologio, con i preferiti a un
   clic anche senza una finestra di [z]f"): vanno bene, o li cambi?
 - La chiave `HKCU\Software\z-f-dev` (vuota) resta dalla prova di Claude, ma tu non la vedi: il 10/12
   `reg delete HKCU\Software\z-f-dev /f` ha dato "Impossibile trovare la chiave" in tre terminali (anche
