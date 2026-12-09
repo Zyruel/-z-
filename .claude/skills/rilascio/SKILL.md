@@ -91,9 +91,9 @@ gh auth status
     oltre i 400k. Un punto incerto fra le due classi lo decide Zyruel.
 - **Le prove a mano aperte** in `prove\da-verificare.md` per questa versione: prima di pubblicare
   si propone a Zyruel una sessione di prove a schermo fatta da Claude, quando lui è al PC (per
-  premere "Consenti", `/prova` sezione 4), con `/prove-schermo` e quelle sezioni come argomento. Restano solo le prove che Claude non può fare (un dialogo Apri/Salva,
-  una rete o un disco che non c'è); quante sono si dice a Zyruel, che decide se pubblicare lo
-  stesso. Nella 1.0.0-beta.10 le prove aperte della versione erano 32 e il file è cresciuto del
+  premere "Consenti", `/prova` sezione 4), con `/prove-schermo` e quelle sezioni come argomento. Le prove che Claude non può fare (un dialogo
+  Apri/Salva, una rete o un disco che non c'è) sono in `prove\solo-zyruel.md`; quante sono si dice
+  a Zyruel, che decide se pubblicare lo stesso. Nella 1.0.0-beta.10 le prove aperte della versione erano 32 e il file è cresciuto del
   17% nel ciclo (2.531 righe).
 
 ## 3. Versione nei documenti

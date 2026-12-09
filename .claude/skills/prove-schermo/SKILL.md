@@ -17,11 +17,11 @@ contesto (60 prove, picco 375k); quelle che hanno anche corretto no (45 giri olt
 - **Zyruel è al PC?** Se scrive da lontano, niente schermo (`/prova` §4): si dice in una riga e ci
   si ferma qui.
 - **Il blocco:** dalla sezione più nuova di `prove\da-verificare.md` (o da quella dell'argomento),
-  le voci `- [ ]` che Claude può fare, fino a circa 30. Le voci che cominciano con `(Zyruel)` o
-  `(lavoro)` non entrano: si escludono col grep (`grep -n '^\s*- \[ \]' | grep -v '\[ \] (Zyruel)\|\[ \] (lavoro)'`).
-  Si saltano anche quelle non ancora segnate che chiedono una rete vera, un'altra app, il secondo
-  monitor, le impostazioni di Windows, un tasto tenuto, un giudizio di Zyruel (cursore, "si vede
-  bene"). Il blocco si dice in tre righe prima di cominciare.
+  le voci `- [ ]` che Claude può fare, fino a circa 30. Quelle che Claude non può fare sono in
+  `prove\solo-zyruel.md` e non entrano. Se una voce di `da-verificare.md` chiede una rete vera,
+  un'altra app, il secondo monitor, le impostazioni di Windows, un tasto tenuto, un giudizio di
+  Zyruel (cursore, "si vede bene"), si salta e si sposta là. Il blocco si dice in tre righe prima
+  di cominciare.
 - **Lavoro non committato nella cartella:** `git status --short`. Se c'è lavoro di un'altra
   sessione, si dice e si chiede se provare sopra quello (la build lo contiene) o aspettare.
 - **Build:** `cmd //c '.\build.bat dev'`, zero avvisi.
@@ -51,8 +51,9 @@ contesto (60 prove, picco 375k); quelle che hanno anche corretto no (45 giri olt
   nel filtro): ci si ferma, si dice dove si è arrivati e si aspetta.
 - **Gli esiti si scrivono man mano** in `prove\da-verificare.md`: la prova fatta si toglie (resta
   nella storia di git), quella fatta in parte resta aperta con tra parentesi la parte provata e da
-  chi ("Claude, 2/12"), quella che Claude non può fare prende `(Zyruel)` o `(lavoro)` all'inizio,
-  con il perché, così il blocco dopo non la rilegge. Una misura va in
+  chi ("Claude, 2/12"), quella che Claude non può fare passa in `prove\solo-zyruel.md`, nella
+  sezione con lo stesso titolo, con `(Zyruel)` o `(lavoro)` all'inizio e il perché, così il blocco
+  dopo non la rilegge. Una misura va in
   `docs/ARCHITETTURA.md` ("Misurato: …").
 
 ## 3. Fermarsi
