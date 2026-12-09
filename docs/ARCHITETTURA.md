@@ -131,7 +131,7 @@ condivise sono in `app.h`.
 | `hybrid.cpp` | WARP all'avvio, poi passaggio alla GPU; quale device prende una finestra; GPU persa, ricreata una volta per tutte |
 | `input.cpp` | tastiera, mouse, messaggi della finestra |
 | `main.cpp` | avvio, istanza unica e ciclo dei messaggi |
-| `launcher.cpp` | il menu dei preferiti del launcher in una finestra sua (popup senza cornice), nel processo acceso o in un processo solo per il menu (`--menu=x,y`); la scelta e le sue azioni |
+| `launcher.cpp` | il menu dei preferiti del launcher in una finestra sua (popup senza cornice), nel processo acceso o in un processo solo per il menu (`--menu=x,y`); la scelta e le sue azioni; in fondo il processo con la sola icona nell'area di notifica (`--icona`) |
 | `z-f.rc` / `z-f.ico` / `risorse.h` | risorse dell'exe: l'icona, disegnata da `strumenti\icona.py`; gli ID, in comune con `base.h` |
 
 ## Misure e diagnostica
@@ -596,13 +596,6 @@ condivise sono in `app.h`.
   - quindi, per finestra in più: un device suo costa circa 13 MB di privata, 25 MB sulla GPU e 10
     thread (B − A); una swapchain sul device comune solo i suoi due buffer, 12,5 MB sulla GPU (1600
     × 1000 × 4 byte × 2), e niente di privata (C − A).
-- un processo con la sola icona nell'area di notifica (9/12/2026, Windows 11, MSVC `/MT`;
-  `prove\tray-misura.cpp`, `prove\memoria.ps1`): una finestra nascosta e `Shell_NotifyIcon` danno
-  1,5 MB di memoria privata, 10 MB di working set, 4 thread, 143 handle e 23 DLL (shell32, ole32 e
-  le loro dipendenze: le carica l'icona stessa); l'icona compare 46–52 ms dopo la creazione del
-  processo (`NIM_ADD` 5,5–7,4 ms). Un menu di Windows con 12 voci e un sottomenu di 6 si costruisce
-  in 0,07 ms senza icone e in 31 ms con le icone della shell (18 bitmap, `SHGetFileInfo`), e porta
-  la privata a 3,5 MB e gli handle a 175. Il menu aperto davvero non è misurato;
 - il primo frame di una finestra piccola in un processo appena partito (9/12/2026, RTX 5070 Ti,
   `prove\menu-freddo-misura.cpp`, 8 giri alternati, finestra senza cornice 280×420 senza focus,
   fuori dallo schermo, solo un clear e il Present): dalla creazione del processo, con WARP la
@@ -2592,11 +2585,46 @@ per blocco.
   condivisione era SMB verso lo stesso PC: una rete vera costa di più. Un clic durante l'attesa
   non annulla il comando (il menu sì).
 
-## Il launcher: il menu dei preferiti
+## Il launcher: l'icona e il menu dei preferiti
 
 **Come funziona** (voci, posto, chiusura, [z]f spento o acceso: `DESIGN.md` §10, "Il launcher").
-L'icona nell'area di notifica è una fase successiva; qui c'è il menu, che l'icona (o `--menu=x,y`
-dalla riga di comando) apre.
+Qui ci sono il menu e il processo con l'icona nell'area di notifica (`--icona`), che lo apre; il menu
+si apre anche con `--menu=x,y` dalla riga di comando. L'opzione che accende l'icona a ogni accesso a
+Windows è una fase successiva: finché non c'è, l'icona si avvia a mano con `z-f.exe --icona`.
+
+- **Il processo dell'icona** (`launcher.cpp`, `iconRun`, chiamato da `wWinMain` subito dopo la
+  registrazione dei messaggi, prima di tema, Direct3D, thread di lavoro e cache): il mutex
+  `Local\z-f-icona` (un secondo avvio esce subito), una finestra nascosta di classe `kIconClass`
+  (`WS_POPUP` di primo livello e mai mostrata: una finestra solo messaggi non la trova `FindWindow`
+  di "Chiudi" e non riceve `TaskbarCreated`), `Shell_NotifyIcon` con l'icona piccola dell'exe
+  (`LoadImageW(ZF_ICON)` alla misura di `SM_CXSMICON`, dopo `enableDpiAwareness`), tooltip "[z]f"
+  (`NIF_SHOWTIP`) e `NOTIFYICON_VERSION_4`. Non usa lo stato di una finestra (`A`, `G`): il menu è
+  in un altro processo.
+  - **Il clic** (`iconWinProc`): `NIN_SELECT` (sinistro), `WM_CONTEXTMENU` (destro) e `NIN_KEYSELECT`
+    (tastiera) portano la posizione dello schermo in `wParam`; gli altri messaggi del mouse non
+    contano. `iconMenu`: con un [z]f acceso `launcherPostMsg` (`AllowSetForegroundWindow` e `.menu`
+    alla sua finestra, come `--menu=` che spedisce); se non c'è o non risponde,
+    `launcherSpawn("--menu=x,y", &h)`, che dà il primo piano al nuovo processo e ne tiene l'handle:
+    finché è vivo un altro clic (doppio clic, Invio che manda `NIN_SELECT` e `NIN_KEYSELECT`) non ne
+    avvia un secondo.
+  - **"Chiudi"** (`.icona-chiudi`, `g_msgIconQuit`) distrugge la finestra; `WM_DESTROY` toglie l'icona
+    (`NIM_DELETE`) e il processo esce. `TaskbarCreated` (Explorer riavviato) rimette l'icona.
+  - **`d3d11.dll` a caricamento ritardato:** con l'importazione normale il processo dell'icona
+    caricava `d3d11.dll` e `dxgi.dll` (non il driver) senza usarle. `build.bat` ha `/DELAYLOAD:d3d11.dll`
+    e `wWinMain` la carica su un thread (`d3dPreload`) in ogni avvio che apre una finestra: né
+    `--icona` né un processo che consegna la cartella a un [z]f acceso e esce la caricano. Senza quel
+    thread l'avvio normale peggiora (`prove\avvio-confronto.sh`, mediane del contenuto: +6 ms con il
+    solo caricamento ritardato, perché Windows carica le importazioni normali in parallelo; con il
+    thread la differenza sta nel rumore, −0,3 ms su 30 avvii).
+    `build_zig.bat` non ha il caricamento ritardato: con zig il processo dell'icona le carica.
+  - **Misurato** (9/12/2026, `z-f-dev.exe --icona`, PC fermo, `prove\memoria.ps1` e l'elenco dei
+    moduli): memoria privata 1,7 MB (1,8 con `d3d11.dll`), working set 11,4 MB (quasi tutto immagini
+    di sistema condivise), 4 thread, 148 handle, 25 moduli, nessuna DLL di Direct3D né del driver
+    (`shell32` e `windows.storage` arrivano con `Shell_NotifyIcon`); icona nell'area di notifica
+    21–26 ms dopo la creazione del processo (6 avvii).
+  - **L'aggiornamento non sa dell'icona:** il processo resta sull'exe di prima (`z-f.old.exe`, che
+    `updCleanThread` non cancella finché l'icona vive) e `exePath()` dà il nome dell'exe all'avvio,
+    cioè il nuovo exe: un clic lancia il [z]f nuovo con l'icona di prima.
 
 - **Una finestra popup sul suo thread** (`launcher.cpp`, `menuWinRun`): `WS_POPUP`,
   `WS_EX_TOOLWINDOW | WS_EX_TOPMOST` (niente pulsante nella barra delle applicazioni), classe
@@ -3243,7 +3271,8 @@ sulla stessa cartella (WinSxS, 30.000 voci):
 | contenuto visibile | 67–73 ms | 69–81 ms (differenza nel rumore) |
 
 **DLL a caricamento ritardato.** Con MSVC, `shell32`, `ole32`, `winhttp` e `bcrypt` si caricano
-solo al primo uso (`/DELAYLOAD`):
+solo al primo uso (`/DELAYLOAD`); anche `d3d11.dll`, ma per un altro motivo: la caricano subito tutti
+gli avvii tranne `--icona` (vedi "Il launcher"):
 
 - `winhttp` e `bcrypt` (l'aggiornamento): il primo uso arriva `UPD_DELAY` (30 s) dopo il primo
   frame;

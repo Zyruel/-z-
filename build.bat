@@ -55,8 +55,9 @@ rem Risorse dell'exe (l'icona): rc e' nel Windows SDK, come fxc, ma non e' facol
 rem compilazione si ferma (l'exe resterebbe senza icona)
 rc /nologo /fo build\z-f.res src\z-f.rc || goto :fail
 rem shell32 e ole32 si caricano solo al primo uso (icone, menu, appunti), winhttp e bcrypt al primo
-rem controllo degli aggiornamenti: avvio piu' leggero
-set "DELAY=delayimp.lib /DELAYLOAD:shell32.dll /DELAYLOAD:ole32.dll /DELAYLOAD:winhttp.dll /DELAYLOAD:bcrypt.dll"
+rem controllo degli aggiornamenti: avvio piu' leggero. d3d11.dll (e con lei dxgi.dll) si carica alla
+rem prima finestra: il processo con la sola icona (--icona) non le carica mai
+set "DELAY=delayimp.lib /DELAYLOAD:shell32.dll /DELAYLOAD:ole32.dll /DELAYLOAD:winhttp.dll /DELAYLOAD:bcrypt.dll /DELAYLOAD:d3d11.dll"
 rem La build di prova (dev) e' quella di rilascio con ZF_DEV, che non si aggiorna da sola, scritta
 rem in z-f-dev.exe: si compila anche mentre Zyruel usa z-f.exe
 set "OUT=build\z-f.exe"

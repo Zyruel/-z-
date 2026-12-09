@@ -6,7 +6,8 @@
 // menu (--menu=x,y, con WARP, senza altre finestre: wWinMain). La scelta si esegue a finestra chiusa,
 // su questo thread: cartelle, nuova finestra e opzioni vanno a una finestra di un [z]f acceso, o a un
 // [z]f normale avviato qui (il processo del menu non diventa il principale: parte con WARP, e il
-// principale ha l'avvio grafico ibrido). Questo file sta dopo main.cpp: usa le sue finestre.
+// principale ha l'avvio grafico ibrido). Questo file sta dopo main.cpp: usa le sue finestre. In fondo,
+// il processo dell'icona nell'area di notifica (--icona, iconRun), che apre il menu in uno di questi due modi.
 
 static const wchar_t kMenuClass[] = ZF_ID L"-menu";
 static const wchar_t kIconClass[] = ZF_ID L"-icona"; // la finestra del processo dell'icona (--icona)
@@ -82,8 +83,9 @@ static std::wstring quoteArg(const std::wstring& p) { // i backslash finali si r
 
 // Un [z]f normale in un processo nuovo (args: la riga di comando dopo l'exe, già con le virgolette): per
 // quando nessun [z]f è acceso. Parte come un avvio qualunque, quindi con l'avvio grafico ibrido e il
-// suo mutex; il processo del menu intanto finisce
-static void launcherSpawn(const std::wstring& args) {
+// suo mutex; il processo del menu intanto finisce. Con keep (l'icona, che ha appena ricevuto il clic)
+// il nuovo processo può portarsi in primo piano e il suo handle resta a chi chiama, che lo chiude
+static void launcherSpawn(const std::wstring& args, HANDLE* keep = nullptr) {
     std::wstring exe = exePath();
     if (exe.empty()) { hitchLog("menu del launcher: percorso dell'exe non letto", GetLastError(), 0); return; }
     std::wstring cmd = quoteArg(exe) + (args.empty() ? std::wstring() : L" " + args);
@@ -95,19 +97,24 @@ static void launcherSpawn(const std::wstring& args) {
         return;
     }
     CloseHandle(pi.hThread);
-    CloseHandle(pi.hProcess);
+    if (keep) { AllowSetForegroundWindow(pi.dwProcessId); *keep = pi.hProcess; }
+    else CloseHandle(pi.hProcess);
 }
 
-// Un comando senza percorso (LA_*) a una finestra del processo principale; il suo processo può
-// portarsi in primo piano (l'ultimo input è stato qui)
-static bool launcherPost(int action) {
+// Un messaggio registrato del launcher a una finestra del processo principale; il suo processo può
+// portarsi in primo piano (l'ultimo input è stato qui). false se non c'è o non risponde: chi chiama
+// ripiega su un processo suo
+static bool launcherPostMsg(UINT msg, WPARAM wp, LPARAM lp) {
     HWND w = findMainInstance();
     if (!w) return false;
     DWORD pid = 0;
     GetWindowThreadProcessId(w, &pid);
     AllowSetForegroundWindow(pid);
-    return PostMessageW(w, g_msgLaunch, (WPARAM)action, 0) != 0;
+    return PostMessageW(w, msg, wp, lp) != 0;
 }
+
+// Un comando senza percorso (LA_*)
+static bool launcherPost(int action) { return launcherPostMsg(g_msgLaunch, (WPARAM)action, 0); }
 
 // Un comando arrivato a una finestra del processo principale (wndProcImpl): una finestra in più nel suo
 // processo, come Ctrl+N; le opzioni la vogliono col pannello aperto
@@ -352,4 +359,102 @@ static void winOpenMenu(int x, int y) {
     delete s;
     InterlockedExchange(&g_menuLive, 0);
     winEnded();
+}
+
+// --- l'icona -----------------------------------------------------------------------------------
+
+// Il processo che tiene l'icona nell'area di notifica (--icona, DESIGN §10): una finestra nascosta e
+// Shell_NotifyIcon, nient'altro. Niente tema, niente Direct3D, niente thread di lavoro, niente cache:
+// sta acceso tutto il giorno. Non usa lo stato di una finestra (A, G…): chi lo usa è il menu, che è in
+// un altro processo. Ce n'è uno solo (mutex Local\z-f-icona); la finestra è di primo livello (mai
+// mostrata) e non "solo messaggi": FindWindow di "Chiudi" e il TaskbarCreated di Explorer non
+// arrivano a una finestra solo messaggi
+enum { ICON_CALLBACK = WM_APP + 1, ICON_ID = 1 };
+static NOTIFYICONDATAW g_iconNid;
+static UINT g_msgTaskbar = 0;        // "TaskbarCreated": Explorer si è riavviato e l'area di notifica è nuova
+static HANDLE g_iconMenuProc = nullptr; // il processo di solo menu partito da qui, finché è vivo
+
+// L'icona nell'area di notifica (e ancora, dopo un riavvio di Explorer). L'icona piccola dell'exe
+// (src\z-f.rc) alla misura dello schermo; la versione 4 dà la posizione del clic sullo schermo
+static void iconAdd(HWND hwnd) {
+    NOTIFYICONDATAW& n = g_iconNid;
+    if (n.hIcon) DestroyIcon(n.hIcon);
+    n = {};
+    n.cbSize = sizeof(n);
+    n.hWnd = hwnd;
+    n.uID = ICON_ID;
+    n.uFlags = NIF_ICON | NIF_MESSAGE | NIF_TIP | NIF_SHOWTIP;
+    n.uCallbackMessage = ICON_CALLBACK;
+    n.hIcon = (HICON)LoadImageW(g_inst, MAKEINTRESOURCEW(ZF_ICON), IMAGE_ICON, GetSystemMetrics(SM_CXSMICON),
+                                GetSystemMetrics(SM_CYSMICON), 0);
+    if (!n.hIcon) n.hIcon = LoadIconW(nullptr, IDI_APPLICATION); // condivisa: DestroyIcon non la tocca; meglio un'icona qualunque che un clic su uno spazio vuoto
+    wcscpy(n.szTip, L"[z]f");
+    if (!Shell_NotifyIconW(NIM_ADD, &n)) { hitchLog("icona del launcher: non si aggiunge", GetLastError(), 0); return; }
+    n.uVersion = NOTIFYICON_VERSION_4;
+    Shell_NotifyIconW(NIM_SETVERSION, &n);
+}
+
+// Il clic sull'icona, in (x, y) dello schermo: il menu. Un [z]f acceso lo apre lui, in una finestra in
+// più (g_msgMenu, come --menu=x,y); spento, parte un processo di solo menu. Finché quel processo è vivo
+// un altro clic (il doppio clic, Invio che manda due messaggi) non ne fa partire un secondo
+static void iconMenu(int x, int y) {
+    // L'ultimo input è stato qui: la finestra del menu può prendere il fuoco. Se la finestra intanto
+    // si chiude (o non risponde) il clic non va perso: parte il processo di solo menu
+    if (launcherPostMsg(g_msgMenu, 0, MAKELPARAM((WORD)x, (WORD)y))) return;
+    if (g_iconMenuProc) {
+        if (WaitForSingleObject(g_iconMenuProc, 0) == WAIT_TIMEOUT) return;
+        CloseHandle(g_iconMenuProc);
+        g_iconMenuProc = nullptr;
+    }
+    wchar_t arg[48];
+    _snwprintf(arg, 47, L"--menu=%d,%d", x, y);
+    arg[47] = 0;
+    launcherSpawn(arg, &g_iconMenuProc);
+}
+
+static LRESULT CALLBACK iconWinProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
+    if (msg == ICON_CALLBACK) {
+        // Versione 4: il clic sinistro è NIN_SELECT, il destro WM_CONTEXTMENU, la tastiera NIN_KEYSELECT; gli
+        // altri messaggi del mouse (anche i WM_*BUTTONUP) arrivano ancora e non contano
+        switch (LOWORD(lp)) {
+        case NIN_SELECT: case NIN_KEYSELECT: case WM_CONTEXTMENU:
+            iconMenu(GET_X_LPARAM(wp), GET_Y_LPARAM(wp));
+            break;
+        }
+        return 0;
+    }
+    if (msg == g_msgTaskbar && msg) { iconAdd(hwnd); return 0; }
+    if (msg == g_msgIconQuit && msg) { DestroyWindow(hwnd); return 0; } // "Chiudi" del menu
+    if (msg == WM_DESTROY) {
+        Shell_NotifyIconW(NIM_DELETE, &g_iconNid);
+        PostQuitMessage(0);
+        return 0;
+    }
+    return DefWindowProcW(hwnd, msg, wp, lp);
+}
+
+// Il processo dell'icona, da wWinMain (--icona): 0 se ha vissuto e ha finito con "Chiudi", 1 se non è partito
+static int iconRun(HINSTANCE inst) {
+    // Una sola icona: un secondo avvio (l'opzione, Windows all'accesso) esce subito
+    HANDLE mx = CreateMutexW(nullptr, FALSE, L"Local\\" ZF_ID L"-icona");
+    if (!mx) { hitchLog("icona del launcher: non parte (mutex)", GetLastError(), 0); logFlush(); return 1; }
+    if (GetLastError() == ERROR_ALREADY_EXISTS) return 0;
+    enableDpiAwareness(); // senza, l'icona piccola è quella a 96 dpi, ingrandita da Explorer
+    g_inst = inst;
+    g_msgTaskbar = RegisterWindowMessageW(L"TaskbarCreated");
+    WNDCLASSEXW wc = {};
+    wc.cbSize = sizeof(wc);
+    wc.lpfnWndProc = iconWinProc;
+    wc.hInstance = inst;
+    wc.lpszClassName = kIconClass;
+    RegisterClassExW(&wc);
+    HWND hwnd = CreateWindowExW(WS_EX_TOOLWINDOW, kIconClass, L"[z]f", WS_POPUP, 0, 0, 0, 0, nullptr, nullptr, inst, nullptr);
+    if (!hwnd) { hitchLog("icona del launcher: non parte (finestra)", GetLastError(), 0); logFlush(); return 1; } // il processo finisce: il thread del registro non farebbe in tempo
+    iconAdd(hwnd);
+#ifdef ZF_DEV
+    hitchLog("icona del launcher: pronta", 0, processAgeMs()); // dalla creazione del processo; solo in prova, a ogni avvio
+#endif
+    MSG m;
+    while (GetMessageW(&m, nullptr, 0, 0) > 0) { TranslateMessage(&m); DispatchMessageW(&m); }
+    return 0;
 }

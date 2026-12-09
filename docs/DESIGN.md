@@ -1579,8 +1579,10 @@ I preferiti a portata di un clic anche senza una finestra di [z]f aperta. Si cos
 fasi (la coda in `docs/prompt/`); la regola è questa.
 
 - **L'icona** (quella di [z]f, vicino all'orologio) la tiene un processo leggero a parte
-  (`z-f.exe --icona`): solo l'icona, nessuna finestra, niente Direct3D. Ce n'è una sola. Il tooltip
-  è "[z]f". Un clic, col tasto sinistro o col destro, apre il menu.
+  (`z-f.exe --icona`): solo l'icona, nessuna finestra, niente Direct3D. Ce n'è una sola (un secondo
+  avvio esce subito). Il tooltip è "[z]f". Un clic, col tasto sinistro o col destro, apre il menu;
+  un clic mentre il menu sta partendo non ne apre un secondo. Se Explorer si riavvia l'icona
+  ricompare da sola.
 - **Si accende** solo con l'opzione "Icona di [z]f all'avvio di Windows" (spenta di predefinito;
   §7, pannello delle opzioni): accenderla avvia subito l'icona e la tiene a ogni accesso a
   Windows, spegnerla la toglie. "Chiudi" la toglie solo fino al prossimo accesso.

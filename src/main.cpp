@@ -761,6 +761,11 @@ static void winPlaceSet(const std::wstring& place, HWND behind) {
     winPutBehind(behind, fgBefore);
 }
 
+static DWORD WINAPI d3dPreload(void*) {
+    LoadLibraryExW(L"d3d11.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
+    return 0;
+}
+
 int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
     SetUnhandledExceptionFilter(crashFilter);
     t_winBorn = 0; // la prima finestra misura dalla creazione del processo
@@ -769,14 +774,15 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
     // shell32.dll all'avvio (con MSVC si carica solo quando serve, sul thread delle icone)
     WinStart s;
     s.first = true;
-    bool newWindow = false, principal = false, menuOnly = false;
+    bool newWindow = false, principal = false, menuOnly = false, iconOnly = false;
     int menuX = 0, menuY = 0;
     wchar_t** argv = __wargv;
     int argc = __argc;
     for (int i = 1; argv && i < argc; i++) {
         // Del launcher (launcher.cpp): --menu=x,y è il menu dei preferiti a (x, y) dello schermo; --opzioni
         // e --avviso=<testo> sono un avvio normale con le opzioni aperte, o con un avviso. Né l'uno né gli
-        // altri sono un percorso da aprire
+        // altri sono un percorso da aprire. --icona è il processo con la sola icona nell'area di notifica
+        if (!wcscmp(argv[i], L"--icona")) { iconOnly = true; continue; }
         if (!wcsncmp(argv[i], L"--menu=", 7)) {
             wchar_t* e = nullptr;
             menuX = (int)wcstol(argv[i] + 7, &e, 10);
@@ -803,19 +809,15 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
     g_msgMenu = RegisterWindowMessageW(ZF_ID L".menu");
     g_msgLaunch = RegisterWindowMessageW(ZF_ID L".launcher");
     g_msgIconQuit = RegisterWindowMessageW(ZF_ID L".icona-chiudi");
+    // Il processo dell'icona prima di tutto il resto: niente tema, Direct3D, thread di lavoro, cache
+    if (iconOnly) return iconRun(inst);
     // Un [z]f acceso fa lui il menu o le opzioni (una finestra in più nel suo processo): qui si chiede e
     // si esce, prima di creare finestre o D3D. Spento, il menu è questo processo, con WARP; le opzioni un
     // avvio normale
     if (menuOnly || s.options) {
-        HWND w = findMainInstance();
-        if (w) {
-            DWORD pid = 0;
-            GetWindowThreadProcessId(w, &pid);
-            AllowSetForegroundWindow(pid);
-            if (menuOnly) PostMessageW(w, g_msgMenu, 0, MAKELPARAM((WORD)menuX, (WORD)menuY));
-            else PostMessageW(w, g_msgLaunch, LA_OPTIONS, 0);
-            return 0;
-        }
+        bool sent = menuOnly ? launcherPostMsg(g_msgMenu, 0, MAKELPARAM((WORD)menuX, (WORD)menuY))
+                             : launcherPostMsg(g_msgLaunch, LA_OPTIONS, 0);
+        if (sent) return 0;
     }
     if (menuOnly) {
         g_gpuPref = GPU_WARP; // un menu piccolo: nessun driver da caricare
@@ -827,6 +829,12 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
     }
     Forward fwd = newWindow ? FWD_NONE : forwardToRunning(s.start, s.select);
     if (fwd == FWD_DONE) return 0;
+    // d3d11.dll è a caricamento ritardato (build.bat) perché il processo dell'icona, e uno che consegna
+    // la cartella e esce, non la carichino. Chi apre una finestra la carica qui, su un thread, in parallelo
+    // come faceva Windows con le importazioni normali (alla prima chiamata finirebbe sul thread della
+    // GPU, in concorrenza con i driver)
+    HANDLE d3dTh = CreateThread(nullptr, 0, d3dPreload, nullptr, 0, nullptr);
+    if (d3dTh) CloseHandle(d3dTh);
     if (fwd == FWD_NEW) newWindow = true; // risposta 2 di una versione di prima: un processo a sé
     // La prima finestra del processo principale è la principale (schede.txt, aggiornamenti). Il
     // processo principale che si riapre dopo un aggiornamento (--principale) tiene anche il mutex,

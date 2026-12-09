@@ -166,7 +166,11 @@ può (con il controllo dello schermo); altrimenti gli si chiede uno screenshot. 
   valgono per tutto l'account: si vedono anche in Explorer e nelle finestre vere di [z]f di
   Zyruel, quindi `togli` appena finita la prova;
 - `libero.ps1`: da quanti secondi il PC non riceve mouse né tastiera; le prove che portano finestre
-  in primo piano partono solo a PC libero;
+  in primo piano partono solo a PC libero, controllato **prima** di avviare qualsiasi finestra o
+  menu di prova (anche una sola, anche con un messaggio simulato: il menu prende il fuoco);
+- `icona-prova.py clic|destro|chiudi|taskbar` (prompt 056): al processo `z-f-dev.exe --icona` manda i
+  messaggi di Explorer (il clic sull'icona in X, Y dello schermo, "Chiudi", TaskbarCreated) senza
+  muovere mouse né tastiera. Il clic vero sull'icona non si simula: `prove\solo-zyruel.md`;
 - `finestre.ps1`: le finestre di z-f-dev con PID, posizione e misura (pixel veri, per
   `sposta.ps1`), titolo e riga di comando; al posto di `Get-CimInstance` scritto a mano. Tutte le
   finestre di ogni processo, dall'alto in basso, con quella in primo piano, ingrandita, ridotta o
@@ -513,6 +517,10 @@ segnalare:
   finestra da allargare): si segnala solo se supera qualche millisecondo;
 - `sessione: testo lento` solo oltre `LOG_MSG`: il testo delle schede e dei riquadri di una finestra
   (normalmente 0,02–0,03 ms con 3 riquadri);
+- `menu del launcher: primo frame` a ogni apertura del menu (codice 0 il processo solo menu, 1 un
+  menu nel [z]f acceso; 15–60 ms) e `icona del launcher: pronta` a ogni avvio di `--icona`, solo in
+  z-f-dev (21–26 ms dalla creazione del processo): sono misure, si segnalano solo se crescono;
+  `menu del launcher: … non parte` e `icona del launcher: non …` sono errori;
 - il passaggio WARP → GPU può arrivare anche come `messaggio lento 0x0113` (circa 50 ms, al
   posto di `0x8002`): è il timer che lo rimanda se l'interfaccia è occupata (`hybrid.cpp`).
 

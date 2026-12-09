@@ -88,7 +88,9 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
 
 - [ ] **Uno script per provare il menu del launcher** (proposta della chiusura del 055): in quella
   sessione sono serviti due script a mano (posizione della finestra, clic) e molti `SendKeys`; se
-  i prompt 056–057 li riusano, un `prove\menu-prova.py` accanto a `finestre-prova.py`.
+  i prompt 056–057 li riusano, un `prove\menu-prova.py` accanto a `finestre-prova.py`. (Il 056 ha
+  aggiunto `prove\icona-prova.py` per i messaggi dell'icona; la posizione della finestra del menu e i
+  clic sulle voci restano a mano.)
 
 - [ ] **GPU e WARP, dalla revisione del rilascio 1.0.0-beta.13** (rimandati da Zyruel il 9/12: casi
   rari dopo una GPU persa):
