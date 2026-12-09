@@ -280,7 +280,8 @@ static void openFromOutside(const std::wstring& path, const std::wstring& select
 //                              sopra l'altro, con n per mille dello spazio al primo dei due figli
 //   riquadro_attivo=2          il riquadro attivo (numero d'ordine, da 1)
 //   riquadro=1                 comincia il blocco del riquadro 1: le quattro righe della sua anteprima
-//   anteprima=1                (stesse chiavi di impostazioni.txt, panePrevText), poi "attiva=" e
+//   anteprima=1                (stesse chiavi di impostazioni.txt, panePrevText; nel blocco del riquadro
+//                              attivo anche le cinque della finestra, winPrevText), poi "attiva=" e
 //   …                          le sue "scheda="
 //   riquadro=2 …
 // Un riquadro solo si scrive come prima (senza "riquadri=" né blocchi), così le versioni di prima lo
@@ -330,7 +331,9 @@ static std::string paneTabsText(const PaneState& s, bool prev) {
         tabs += "scheda=" + toUtf8(path) + "|" + toUtf8(select) + "\r\n";
         n++;
     }
-    return (prev ? panePrevText(s) : std::string()) + "attiva=" + std::to_string(active) + "\r\n" + tabs;
+    // con l'anteprima del riquadro attivo anche le impostazioni della finestra (winPrevText)
+    std::string head = !prev ? std::string() : panePrevText(s) + (&s == static_cast<const PaneState*>(&A) ? winPrevText() : std::string());
+    return head + "attiva=" + std::to_string(active) + "\r\n" + tabs;
 }
 
 // L'albero dal nodo n in pre-ordine (formato in testa alla sezione); le foglie, per id, nell'ordine
@@ -344,9 +347,9 @@ static void paneTreeText(int n, std::string& t, std::vector<uint32_t>& leaves) {
 }
 
 // Le righe di questa finestra: un riquadro solo come prima, più riquadri con l'albero e un blocco
-// ciascuno. prev: anche l'anteprima (i profili; con più riquadri c'è sempre, è di ognuno). Per una
-// finestra sola quella di impostazioni.txt basta a schede.txt e al riavvio
-static std::string tabsSerialize(bool prev = false) {
+// ciascuno. prev: anche l'anteprima e le impostazioni della finestra (profili, schede.txt e riavvio;
+// con più riquadri ci sono sempre, l'anteprima è di ognuno)
+static std::string tabsSerialize(bool prev = true) {
     if (A.paneTree.empty()) return paneTabsText(A, prev);
     std::string t, d;
     std::vector<uint32_t> leaves;
@@ -766,10 +769,11 @@ static bool layoutParse(const std::vector<std::wstring>& lines, SavedLayout& L) 
     return !L.panes[0].tabs.empty();
 }
 
-// Sul thread veloce dell'avvio: l'anteprima del riquadro attivo della prima finestra di lines (con più
-// riquadri sta nel suo blocco, non prima di "riquadri=") va dopo le righe di impostazioni.txt, che
-// arrivano dopo le schede (onSideLoaded) e altrimenti la coprirebbero; con un riquadro solo la
-// separa profSplitPrev (profiles.cpp). Gli altri riquadri nascono con la loro (panesRestore)
+// Sul thread veloce dell'avvio: l'anteprima del riquadro attivo e le impostazioni della finestra (winPrevText)
+// della prima finestra di lines vanno dopo le righe di impostazioni.txt, che arrivano dopo le schede
+// (onSideLoaded) e altrimenti le coprirebbero. Un file di prima non le ha: resta impostazioni.txt. Per
+// un profilo con un riquadro solo le ha già separate profSplitPrev (profiles.cpp). Gli altri riquadri
+// nascono con la loro anteprima (panesRestore)
 static void startPrev(const std::vector<std::wstring>& lines, std::vector<std::wstring>& settings) {
     std::vector<std::wstring> first;
     for (const std::wstring& l : lines) {
@@ -777,7 +781,7 @@ static void startPrev(const std::vector<std::wstring>& lines, std::vector<std::w
         first.push_back(l);
     }
     SavedLayout L;
-    if (!layoutParse(first, L) || L.panes.size() < 2) return;
+    if (!layoutParse(first, L)) return;
     for (const std::wstring& l : L.panes[(size_t)L.active].prev) settings.push_back(l);
 }
 

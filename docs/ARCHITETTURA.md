@@ -1141,7 +1141,12 @@ condivise sono in `app.h`.
 - **Profili** (`profiles.cpp`; comportamento in DESIGN §7, "Profili"): per ogni finestra del
   processo il suo posto (`finestra=<posto>`, `placeText`), le righe dell'anteprima di
   `impostazioni.txt` (`anteprima`, `anteprima_posizione`, `anteprima_larghezza`,
-  `anteprima_altezza`) e quelle di `tabsSerialize`, salvate con un nome.
+  `anteprima_altezza`), le cinque della finestra (`winPrevText`: `barra_laterale`,
+  `barra_laterale_larghezza`, `preferiti_aperti`, `unita_aperte`, `anteprima_vista`, scritte nel
+  blocco del riquadro attivo e lette da `panePrevLine`/`winPrevKey`, che per profili, `schede.txt` e
+  riavvio sono le stesse righe dell'anteprima) e quelle di `tabsSerialize`, salvate con un nome.
+  Senza le cinque righe (file di prima) restano quelle della finestra, all'avvio `impostazioni.txt`; `startPrev` le mette dopo di esso
+  anche per un riquadro solo.
   - **Il file** `profili.txt`: un blocco per profilo che comincia con `profilo=<nome>`, poi le
     finestre (`profWins`), ognuna dalla sua riga `finestra=`: prima quella che ha salvato, poi le
     altre dall'alto in basso (`profOthers`, `FindWindowExW` le dà nell'ordine dello schermo). Le

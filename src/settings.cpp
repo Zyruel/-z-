@@ -298,14 +298,17 @@ static void themeApply() {
 // Un'impostazione arrivata da un'altra finestra prima del file (settingsFromOther) conta come cambiata
 // qui: il file letto dopo può essere più vecchio.
 
-// L'anteprima di un riquadro (aperta, posizione, misure): le quattro chiavi di impostazioni.txt, che
+// L'anteprima di un riquadro (aperta, posizione, misure): quattro chiavi di impostazioni.txt, che
 // con i riquadri tornano anche nel blocco di ognuno in schede.txt e nei profili (tabsSerialize). Un
 // posto solo per il testo e per la lettura, così il file delle impostazioni e le schede salvate
-// restano d'accordo
+// restano d'accordo. Con loro viaggiano le cinque chiavi della finestra (winPrevText: barra laterale,
+// Preferiti e Unità, vista dell'anteprima), scritte nel blocco del riquadro attivo: panePrevLine le
+// riconosce tutte, così profili, schede.txt e riavvio le portano senza altri elenchi
 static bool panePrevLine(const std::wstring& l) {
     size_t eq = l.find(L'=');
     if (eq == std::wstring::npos) return false;
-    static const wchar_t* const keys[] = { L"anteprima", L"anteprima_posizione", L"anteprima_larghezza", L"anteprima_altezza" };
+    static const wchar_t* const keys[] = { L"anteprima", L"anteprima_posizione", L"anteprima_larghezza", L"anteprima_altezza",
+        L"barra_laterale", L"barra_laterale_larghezza", L"preferiti_aperti", L"unita_aperte", L"anteprima_vista" };
     for (const wchar_t* k : keys) if (!l.compare(0, eq, k)) return true;
     return false;
 }
@@ -314,6 +317,31 @@ static std::string panePrevText(const PaneState& s) {
          + "anteprima_larghezza=" + std::to_string(lroundf(s.prevWidth)) + "\r\n"
          + "anteprima_posizione=" + (s.prevBottom ? "basso" : "destra") + "\r\n"
          + "anteprima_altezza=" + std::to_string(lroundf(s.prevHeight)) + "\r\n";
+}
+// Le cinque chiavi della finestra (non del riquadro) di impostazioni.txt, nel testo di un profilo o di
+// schede.txt
+static std::string winPrevText() {
+    return std::string("barra_laterale=") + (A.sideVisible ? "1" : "0") + "\r\n"
+         + "barra_laterale_larghezza=" + std::to_string(lroundf(A.sideWidth)) + "\r\n"
+         + "preferiti_aperti=" + (A.favOpen ? "1" : "0") + "\r\n"
+         + "unita_aperte=" + (A.drvOpen ? "1" : "0") + "\r\n"
+         + "anteprima_vista=" + viewText(A.prevZoom) + "\r\n";
+}
+// Una chiave letta (k, v): true se era una delle cinque della finestra, applicata a A
+static bool winPrevKey(const std::wstring& k, const std::wstring& v) {
+    if (k == L"barra_laterale") A.sideVisible = v != L"0";
+    else if (k == L"barra_laterale_larghezza") {
+        int n = _wtoi(v.c_str()); // il massimo lo decide la finestra (layout)
+        if (n >= (int)ui::SIDE_MIN && n <= 8000) A.sideWidth = (float)n;
+    }
+    else if (k == L"preferiti_aperti") A.favOpen = v != L"0";
+    else if (k == L"unita_aperte") A.drvOpen = v != L"0";
+    else if (k == L"anteprima_vista") {
+        int z = viewParse(v);
+        if (z >= 0) A.prevZoom = z;
+    }
+    else return false;
+    return true;
 }
 // Una chiave letta (k, v): true se era una delle quattro, applicata a s
 static bool panePrevKey(PaneState& s, const std::wstring& k, const std::wstring& v) {
@@ -335,15 +363,18 @@ static bool panePrevKey(PaneState& s, const std::wstring& k, const std::wstring&
 static void panePrevApply(PaneState& s, const std::vector<std::wstring>& lines) {
     for (const std::wstring& l : lines) {
         size_t eq = l.find(L'=');
-        if (eq != std::wstring::npos) panePrevKey(s, l.substr(0, eq), l.substr(eq + 1));
+        if (eq == std::wstring::npos) continue;
+        std::wstring k = l.substr(0, eq), v = l.substr(eq + 1);
+        // quelle della finestra solo per il riquadro che è nei campi di App: gli altri non le hanno
+        if (!panePrevKey(s, k, v) && &s == static_cast<PaneState*>(&A)) winPrevKey(k, v);
     }
 }
 
 // Le righe di impostazioni.txt. Con shared, a parte anche quelle di [z]f: con più finestre nel
 // processo (DESIGN §10) barra laterale e anteprima (aperte, misure, posizione, sezioni della barra,
 // vista delle cartelle nell'anteprima) sono di ogni finestra (win: lo dice la riga stessa, così una
-// chiave nuova non si dimentica altrove) e andranno nel suo profilo (prompt 037); le altre sono di
-// [z]f e arrivano a tutte (settingsShare). impostazioni.txt le tiene tutte, come le ha salvate
+// chiave nuova non si dimentica altrove) e vanno anche nel suo profilo e in schede.txt (winPrevText);
+// le altre sono di [z]f e arrivano a tutte (settingsShare). impostazioni.txt le tiene tutte, come le ha salvate
 // l'ultima finestra
 static std::string settingsText(std::string* shared = nullptr) {
     std::string d;
@@ -442,18 +473,12 @@ static bool settingsApply(const std::vector<std::wstring>& lines) {
         std::wstring k = l.substr(0, eq), v = l.substr(eq + 1);
         if (k == L"dimensione") { int n = _wtoi(v.c_str()); if (n >= ui::FONT_MIN && n <= ui::FONT_MAX) px = n; }
         else if (k == L"carattere" && !v.empty() && v.size() < LF_FACESIZE) face = v;
-        else if (k == L"barra_laterale") A.sideVisible = v != L"0";
-        else if (k == L"barra_laterale_larghezza") {
-            int n = _wtoi(v.c_str()); // il massimo lo decide la finestra (layout)
-            if (n >= (int)ui::SIDE_MIN && n <= 8000) A.sideWidth = (float)n;
-        }
+        else if (winPrevKey(k, v)) {}
         else if (k == L"barra_tempi") A.timesBar = v == L"1";
         else if (k == L"tema") {
             for (int t = 0; t < THEME_COUNT; t++) if (v == kThemeKeys[t]) A.theme = t;
         }
         else if (k == L"animazioni") A.animations = v != L"0";
-        else if (k == L"preferiti_aperti") A.favOpen = v != L"0";
-        else if (k == L"unita_aperte") A.drvOpen = v != L"0";
         else if (k == L"colonne") {
             A.colOn = 0;
             for (size_t i = 0; i <= v.size();) {
@@ -473,10 +498,6 @@ static bool settingsApply(const std::vector<std::wstring>& lines) {
         }
         else if (k == L"estensioni") A.showExt = v != L"0";
         else if (panePrevKey(A, k, v)) {}
-        else if (k == L"anteprima_vista") {
-            int z = viewParse(v);
-            if (z >= 0) A.prevZoom = z;
-        }
         else if (k == L"anteprima_formattata") A.prevFormat = v != L"0";
         else if (k == L"annulla_dopo_riavvio") A.undoPersist = v == L"1";
         else if (k == L"menu_completo") A.shellMenu = v == L"1";

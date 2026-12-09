@@ -631,7 +631,9 @@ dell'applicazione: ogni comando ha il suo posto, e un menu che li raccoglie sare
 - **Profili** (pulsante dopo ⚙ · Ctrl+Shift+P, `profiles.cpp`): tutte le finestre aperte, ognuna
   con le sue schede (cartelle, ordine, voce selezionata, scheda attiva), la sua anteprima (aperta,
   posizione, larghezza e altezza) e il suo posto (posizione, misure, ingrandita o no), salvate con
-  un nome, per passare da un lavoro all'altro con un clic. La prima finestra del profilo è quella
+  un nome, per passare da un lavoro all'altro con un clic; con la barra laterale della finestra
+  (aperta, larghezza, Preferiti e Unità aperti) e la vista delle cartelle nell'anteprima (un
+  profilo di prima non le ha: restano quelle della finestra, o di `impostazioni.txt` all'avvio). La prima finestra del profilo è quella
   che l'ha salvato, poi le altre dall'alto in basso; un profilo salvato prima (una finestra, senza
   posto) si apre come prima. Con i riquadri (§10, "Riquadri affiancati") ogni finestra salva anche
   la loro divisione, con le misure, e per ogni riquadro schede, cartelle e anteprima (aperta,
@@ -1585,7 +1587,8 @@ tutte le sue finestre. Le strade non prese sono in
   estensioni, colonne, opzioni, formattazione e carattere dell'anteprima) sono una per [z]f e
   arrivano subito a tutte le finestre; barra laterale e anteprima (aperte, misure, posizione,
   sezioni della barra, vista delle cartelle nell'anteprima) sono della finestra e vanno nel suo
-  profilo. Come
+  profilo e in `schede.txt`; un profilo o un file di prima, senza queste righe, segue
+  `impostazioni.txt`. Come
   arrivano: `ARCHITETTURA.md`, "Stato della finestra".
 - **Con le cartelle affiancate (028) — Proposta:** le liste affiancate stanno dentro lo stato
   di una finestra (`App`), il processo unico cambia solo come ci si arriva; le due cose non si

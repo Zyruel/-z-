@@ -11,6 +11,17 @@ schermo (`/prove-schermo`) o con gli script. Le voci vecchie si segnano quando u
 le incontra. Le idee per dopo sono in `docs/idee.md`, le piccole cose da sistemare in
 `docs/da-sistemare.md`; le versioni vecchie sono in `build\` (`z-f-0.N.exe`).
 
+## Impostazioni della finestra nel profilo (prompt 052, z-f-dev, dicembre 2026)
+
+Provato da Claude senza schermo: due finestre riaperte da `schede.txt` (barra nascosta e anteprima
+in elenco / barra a 330, Preferiti e Unità chiusi, anteprima in Dettagli) si riscrivono ognuna con
+le sue; un file senza le chiavi nuove segue `impostazioni.txt`. Da vedere a occhio:
+
+- [ ] Due finestre, una con la barra laterale nascosta e l'anteprima in elenco, l'altra con la barra
+      larga e Preferiti chiusi: "Salva profilo", cambia tutto, apri il profilo (anche "in una finestra
+      nuova"): ognuna torna com'era.
+- [ ] Chiudi [z]f dall'ultima finestra e riaprilo con "Schede riaperte all'avvio": lo stesso.
+
 ## Finestre, GPU e icone (prompt 051, z-f-dev, dicembre 2026)
 
 Provati con `prove\finestre-prova.py`: `giri 20` (handle del processo 659 dopo la seconda finestra

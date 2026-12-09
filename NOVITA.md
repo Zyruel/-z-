@@ -107,6 +107,11 @@ meglio o in modo diverso) e **Correzioni** (errori sistemati). Una parte senza v
 
 ### Correzioni
 
+- **Ogni finestra riaperta torna com'era:** un profilo e le finestre riaperte (all'avvio, dopo un
+  aggiornamento o un crash) salvano anche la barra laterale di ogni finestra (aperta, larghezza,
+  Preferiti e Unità aperti) e la vista delle cartelle nell'anteprima: prima ogni finestra riaperta
+  prendeva quelle dell'ultima che le aveva cambiate. Profili e schede di prima, senza queste
+  impostazioni, si aprono come prima.
 - **Sessione salvata meglio:** con una finestra chiusa che aspetta la fine di una copia, quella che
   si riapre dopo è l'ultima che si vedeva, non quella nascosta. Dopo un aggiornamento o un crash le
   altre finestre sono già nel file mentre aspettano di aprirsi; se una finestra nuova non parte, o

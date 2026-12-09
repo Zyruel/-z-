@@ -571,15 +571,25 @@ static void profileDelete(int i) {
     notice(L"Profilo " + name + L" eliminato", true);
 }
 
-// L'anteprima del profilo: aperta, posizione e misure. settingsApply legge le righe come quelle di
-// impostazioni.txt; apertura e posizione passano poi da previewToggle e previewPlace, che sanno
-// cosa liberare e cosa ridisporre (e salvano)
+// L'anteprima del profilo e le impostazioni della finestra: aperta, posizione, misure, barra laterale,
+// vista delle cartelle. settingsApply legge le righe come quelle di impostazioni.txt; apertura,
+// posizione e vista passano poi da previewToggle, previewPlace e previewZoom, che sanno cosa
+// liberare e cosa ridisporre (e salvano)
 static void profilePreview(const std::vector<std::wstring>& prev) {
-    bool open = A.prevOpen, bottom = A.prevBottom;
+    bool open = A.prevOpen, bottom = A.prevBottom, side = A.sideVisible;
+    int zoom = A.prevZoom;
     settingsApply(prev);
     bool wantOpen = A.prevOpen, wantBottom = A.prevBottom;
+    int wantZoom = A.prevZoom;
     A.prevOpen = open;
     A.prevBottom = bottom;
+    A.prevZoom = zoom;
+    if (A.sideVisible != side) { // la lista si sposta: niente hover vecchio
+        A.sideHover = -1;
+        A.hover = -1;
+        if (A.sideVisible && !g_inPane && !g_paneOther) panesFit(); // una finestra stretta si allarga, come in sidebarToggle
+    }
+    if (wantZoom != zoom) previewZoom(wantZoom);
     if (wantBottom != bottom) previewPlace(wantBottom);
     if (wantOpen != open) previewToggle();
     settingsSave(); // le misure, anche se apertura e posizione non sono cambiate
