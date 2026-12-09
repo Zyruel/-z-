@@ -217,6 +217,11 @@ static void tabDragCommit(const TabDragState& d) {
     } else {
         if (!paneSplitWith(d.dstPane, d.side, t)) { // dopo i controlli sopra non dovrebbe: la scheda non si perde
             tabPut(std::move(t), ti);
+            if (last) { // era l'unica: tabTake ha lasciato il guscio vuoto, ora dopo di lei (come paneSplitWith)
+                A.tabs.erase(A.tabs.begin() + 1);
+                A.tab = 0;
+                titleLayout(); // tabPut l'ha calcolata con due schede
+            }
             return;
         }
     }

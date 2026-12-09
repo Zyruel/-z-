@@ -292,6 +292,8 @@ Preferiti ˅ │ lista     │ anteprima │ lista     │ anteprima
 - **Bordi:** 1 px `C_LINE` tra i riquadri; si trascinano col cursore ↔ o ↕ (`C_SEL_EDGE` mentre si
   trascina), ognuno dei due lati si ferma al suo minimo; doppio clic: metà e metà; Esc durante il
   trascinamento rimette la misura di prima. La finestra non si stringe sotto la somma dei minimi.
+  Col tasto destro su un bordo (tra due riquadri, della barra laterale o dell'anteprima) non
+  succede niente: nessun menu e nessun riquadro attivato, come col sinistro.
 - **Riquadro attivo:** si attiva con un clic in qualunque punto (anche col tasto destro o centrale),
   F6 e Shift+F6 passano al successivo e al precedente. Solo lì: barra `C_ACCENT` sulla scheda,
   cursore, hover, tooltip; negli altri la selezione resta, come in una finestra senza fuoco. La
@@ -1448,6 +1450,7 @@ Preferiti ˅ │ lista     │ anteprima │ lista     │ anteprima
 | clic (anche destro, centrale o laterale) in un riquadro non attivo | lo rende attivo, e il clic vale lì |
 | clic su ˅ accanto a ◨ | posizione dell'anteprima: a destra o in basso |
 | clic sul pulsante dei profili (dopo ⚙) | la tendina dei profili: apri, salva, elimina, "Crea profilo…" |
+| trascina una scheda | la riordina, la porta nella fila di un altro riquadro, sul bordo di un riquadro lo divide da quel lato, fuori dalla finestra la apre in una finestra nuova; Esc annulla |
 | trascina un preferito | lo sposta tra gli altri preferiti (solo l'ordine); Esc annulla |
 | cestino a destra di un preferito | primo clic: "Togli?"; secondo clic: lo toglie dai preferiti |
 | trascina col tasto destro | al rilascio, un menu chiede cosa fare |
@@ -1470,7 +1473,8 @@ Preferiti ˅ │ lista     │ anteprima │ lista     │ anteprima
   Ctrl+T/W/Tab, Ctrl+L, F5, Alt+P (il riquadro di anteprima di Explorer), Ctrl+Z e Ctrl+Y
   (anche Ctrl+Shift+Z) per annullare e ripetere le operazioni sui file. Dentro una casella di
   testo Ctrl+Z non tocca i file.
-- **Esc toglie un livello alla volta:** rettangolo, bordo o preferito trascinato (si torna a prima), conferma del cestino → menu →
+- **Esc toglie un livello alla volta:** scheda (anche solo premuta), rettangolo, colonna, bordo o
+  preferito trascinato (si torna a prima), conferma del cestino → menu →
   modifica in corso → filtro per nome → filtri delle colonne → selezione → (nell'anteprima) la
   tastiera torna alla lista. Nel testo dell'anteprima: selezione del testo → la tastiera torna
   alla lista. Nei pannelli

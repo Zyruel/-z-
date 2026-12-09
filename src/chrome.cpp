@@ -34,18 +34,19 @@ static int sysMetric(int m) {
 // Spessore del bordo di ridimensionamento (come quello delle finestre di Windows)
 static int frameY() { return sysMetric(SM_CYFRAME) + sysMetric(SM_CXPADDEDBORDER); }
 
+static thread_local HICON t_iconBig, t_iconSmall; // di questa finestra (un thread per finestra)
+// Le icone di appIconSet: a finestra distrutta (winStateFree) o già sostituite, niente le usa più
+static void appIconRelease() {
+    if (t_iconBig) DestroyIcon(t_iconBig);
+    if (t_iconSmall) DestroyIcon(t_iconSmall);
+    t_iconBig = t_iconSmall = nullptr;
+}
 // Icona della finestra (src\z-f.rc, disegnata da strumenti\icona.py) alla misura dello schermo su
 // cui sta, grande e piccola (quale mostrare dove lo decide Windows). Si carica dopo il primo frame
 // e a ogni cambio di DPI: prima della finestra le due LoadImageW costavano 1,3–2,7 ms (misurato)
 // che ritardavano il contenuto; fino ad allora Windows mostra la sua icona generica. Il tempo è in
 // F12; oltre LOG_MSG va nel registro, perché la chiamata dopo il primo frame (main.cpp) non è
 // dentro un messaggio e non si conterebbe (quella di onDpi sì).
-static thread_local HICON t_iconBig, t_iconSmall; // di questa finestra (un thread per finestra)
-static void appIconRelease() { // la finestra è già distrutta (winStateFree): niente la usa più
-    if (t_iconBig) DestroyIcon(t_iconBig);
-    if (t_iconSmall) DestroyIcon(t_iconSmall);
-    t_iconBig = t_iconSmall = nullptr;
-}
 static void appIconSet() {
     double t0 = nowMs();
     HINSTANCE inst = GetModuleHandleW(nullptr);
@@ -53,8 +54,7 @@ static void appIconSet() {
     HICON s = (HICON)LoadImageW(inst, MAKEINTRESOURCEW(ZF_ICON), IMAGE_ICON, sysMetric(SM_CXSMICON), sysMetric(SM_CYSMICON), 0);
     SendMessageW(A.hwnd, WM_SETICON, ICON_BIG, (LPARAM)b);
     SendMessageW(A.hwnd, WM_SETICON, ICON_SMALL, (LPARAM)s);
-    if (t_iconBig) DestroyIcon(t_iconBig); // quelle di prima, non più usate dalla finestra
-    if (t_iconSmall) DestroyIcon(t_iconSmall);
+    appIconRelease(); // quelle di prima, non più usate dalla finestra
     t_iconBig = b;
     t_iconSmall = s;
     A.iconMs = nowMs() - t0;

@@ -372,35 +372,31 @@ static void panePrevApply(PaneState& s, const std::vector<std::wstring>& lines) 
 
 // Le righe di impostazioni.txt. Con shared, a parte anche quelle di [z]f: con più finestre nel
 // processo (DESIGN §7) barra laterale e anteprima (aperte, misure, posizione, sezioni della barra,
-// vista delle cartelle nell'anteprima) sono di ogni finestra (win: lo dice la riga stessa, così una
-// chiave nuova non si dimentica altrove) e vanno anche nel suo profilo e in schede.txt (winPrevText);
+// vista delle cartelle nell'anteprima) sono di ogni finestra: le scrivono solo panePrevText e
+// winPrevText, così una chiave nuova non si dimentica altrove, e vanno anche nel suo profilo e in schede.txt;
 // le altre sono di [z]f e arrivano a tutte (settingsShare). impostazioni.txt le tiene tutte, come le ha salvate
 // l'ultima finestra
 static std::string settingsText(std::string* shared = nullptr) {
     std::string d;
-    auto put = [&](const std::string& k, const std::string& v, bool win = false) {
+    auto put = [&](const std::string& k, const std::string& v) {
         std::string l = k + "=" + v + "\r\n";
         d += l;
-        if (shared && !win) *shared += l;
+        if (shared) *shared += l;
     };
     auto b = [](bool v) { return std::string(v ? "1" : "0"); };
     put("dimensione", std::to_string(F.px));
     put("carattere", toUtf8(F.face));
-    put("barra_laterale", b(A.sideVisible), true);
-    put("barra_laterale_larghezza", std::to_string(lroundf(A.sideWidth)), true);
     put("barra_tempi", b(A.timesBar));
     put("tema", toUtf8(kThemeKeys[A.theme]));
     put("animazioni", b(A.animations));
-    put("preferiti_aperti", b(A.favOpen), true);
-    put("unita_aperte", b(A.drvOpen), true);
     std::string cols;
     for (int c : kColOrder)
         if (A.colOn >> c & 1) cols += std::string(cols.empty() ? "" : ",") + kCols[c].key;
     put("colonne", cols);
     for (int c = 1; c < COL_COUNT; c++) put(std::string("colonna_") + kCols[c].key, std::to_string(lroundf(A.colW[c])));
     put("estensioni", b(A.showExt));
-    d += panePrevText(A); // della finestra, non di [z]f: non va a `shared`
-    put("anteprima_vista", viewText(A.prevZoom), true);
+    d += panePrevText(A); // della finestra, non di [z]f: non vanno a `shared`
+    d += winPrevText();
     put("anteprima_formattata", b(A.prevFormat));
     put("carattere_anteprima", toUtf8(FM.face));
     put("annulla_dopo_riavvio", b(A.undoPersist));

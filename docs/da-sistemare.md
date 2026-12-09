@@ -85,6 +85,24 @@ la voce passa in "Da correggere" con "deciso da Zyruel il …, motivo: …". Il 
 
 ## Da correggere
 
+- [ ] **GPU e WARP, dalla revisione del rilascio 1.0.0-beta.13** (rimandati da Zyruel il 9/12: casi
+  rari dopo una GPU persa):
+  - `gpuRecovered` (`hybrid.cpp`) scarta il device nuovo mentre il WARP della finestra si costruisce
+    su un thread (`A.warpPending`): con due reimpostazioni di fila la finestra resta sul WARP e
+    torna alla GPU solo dopo `GPU_REGAIN` (~5 s). Tenere il device più nuovo e provarlo in
+    `onOwnWarp` prima di adottare il WARP;
+  - una seconda finestra a cui il device del processo rifiuta la swapchain (`main.cpp`, `winRun`)
+    crea il suo WARP con `gdevCreate(true)` sul suo thread UI: passare anch'essa da
+    `ownWarpThread`/`WM_APP_WARP`, o scrivere perché all'avvio va bene;
+  - misure mancanti in ARCHITETTURA: il WARP su un thread (`onOwnWarp` sul thread UI, con
+    `ZF_GPU_PERSA` e una swapchain rifiutata) e la scheda trascinata ("*Misurato:* non ancora": una
+    serie di trascinamenti con 4 riquadri).
+- [ ] **Bande della scheda trascinata** (`tabDragTarget`, `tabdrag.cpp`): sopra e sotto la fascia è
+  un quarto dell'altezza del corpo, mentre `paneSplitOk` e la divisione disegnata usano tutto il
+  riquadro (`paneH`). Con `paneH` e le distanze ancora dal corpo, in un riquadro basso le due fasce
+  coprirebbero tutto il corpo (niente centro neutro): da decidere insieme da dove si misurano.
+  Dalla revisione del rilascio 1.0.0-beta.13, tentata e ritirata il 9/12.
+
 - [ ] **Prove a schermo con la copia di una cartella: le voci uguali fanno comparire una finestra
   di Windows "Sostituisci o ignora"** che blocca la finestra proprietaria (la X non risponde). Non è
   di [z]f: `cartella.sh dest` mette `file-01…` che coincidono con quelli di una cartella grande.

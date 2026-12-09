@@ -320,8 +320,8 @@ static bool tabPlace(const PaneState& s, int i, std::wstring& path, std::wstring
     return true;
 }
 
-// Le righe di un riquadro: la sua anteprima (se prev) e le schede
-static std::string paneTabsText(const PaneState& s, bool prev) {
+// Le righe di un riquadro: la sua anteprima e le schede
+static std::string paneTabsText(const PaneState& s) {
     std::string tabs;
     int active = 0, n = 0;
     for (int i = 0; i < (int)s.tabs.size(); i++) {
@@ -332,7 +332,7 @@ static std::string paneTabsText(const PaneState& s, bool prev) {
         n++;
     }
     // con l'anteprima del riquadro attivo anche le impostazioni della finestra (winPrevText)
-    std::string head = !prev ? std::string() : panePrevText(s) + (&s == static_cast<const PaneState*>(&A) ? winPrevText() : std::string());
+    std::string head = panePrevText(s) + (&s == static_cast<const PaneState*>(&A) ? winPrevText() : std::string());
     return head + "attiva=" + std::to_string(active) + "\r\n" + tabs;
 }
 
@@ -347,10 +347,10 @@ static void paneTreeText(int n, std::string& t, std::vector<uint32_t>& leaves) {
 }
 
 // Le righe di questa finestra: un riquadro solo come prima, più riquadri con l'albero e un blocco
-// ciascuno. prev: anche l'anteprima e le impostazioni della finestra (profili, schede.txt e riavvio;
-// con più riquadri ci sono sempre, l'anteprima è di ognuno)
-static std::string tabsSerialize(bool prev = true) {
-    if (A.paneTree.empty()) return paneTabsText(A, prev);
+// ciascuno, sempre con l'anteprima di ogni riquadro e le impostazioni della finestra (profili,
+// schede.txt e riavvio)
+static std::string tabsSerialize() {
+    if (A.paneTree.empty()) return paneTabsText(A);
     std::string t, d;
     std::vector<uint32_t> leaves;
     paneTreeText(0, t, leaves);
@@ -360,7 +360,7 @@ static std::string tabsSerialize(bool prev = true) {
     for (size_t k = 0; k < leaves.size(); k++) {
         int i = paneIndex(leaves[k]);
         if (i < 0) continue; // un albero che non torna con i riquadri non si scrive: il blocco manca e chi legge lo vede
-        d += "riquadro=" + std::to_string(k + 1) + "\r\n" + paneTabsText(paneSt(i), true);
+        d += "riquadro=" + std::to_string(k + 1) + "\r\n" + paneTabsText(paneSt(i));
     }
     return d;
 }

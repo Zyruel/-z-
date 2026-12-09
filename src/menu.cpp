@@ -827,11 +827,14 @@ static void onContextMenu(POINT pt) {
         POINT c = pt;
         ScreenToClient(A.hwnd, &c);
         if (A.menu.open && menuInside(c.x, c.y)) return;
+        // La fascia di un bordo (tra due riquadri, barra laterale, anteprima) si trascina: niente menu
+        // (DESIGN §7, "Bordi"). Prima delle schede: quella del bordo orizzontale copre le prime righe
+        // della fila di schede del riquadro sotto, come per il tasto sinistro
+        if (anyEdgeAt(c.x, c.y)) return;
         bool closeHit, plusHit;
         int t = tabHit(c.x, c.y, &closeHit, &plusHit);
         if (t >= 0) { menuOpenTab((float)c.x, (float)c.y, t); return; }
         if (c.y >= A.tabY && c.y < A.pathY && c.x >= A.rowX0 && c.x < A.rowX1) return; // ⚙, profili e "+": niente menu (lo spazio vuoto ha quello di sistema)
-        if (paneEdgeAt(c.x, c.y) >= 0) return; // la fascia del bordo tra due riquadri: niente menu, come i bordi della barra laterale
         if (pvTextAt(c.x, c.y)) { menuOpenText((float)c.x, (float)c.y, false); return; } // anche con Shift: la shell qui non ha niente
         int si = sideHit(c.x, c.y);
         if (si == -2) si = (int)A.favs.size(); // la freccia è sulla riga di Questo PC: il suo menu

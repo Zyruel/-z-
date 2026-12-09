@@ -11,6 +11,17 @@ schermo (`/prove-schermo`) o con gli script. Le voci vecchie si segnano quando u
 le incontra. Le idee per dopo sono in `docs/idee.md`, le piccole cose da sistemare in
 `docs/da-sistemare.md`; le versioni vecchie sono in `build\` (`z-f-0.N.exe`).
 
+## Correzioni della revisione del rilascio 1.0.0-beta.13 (z-f-dev, dicembre 2026)
+
+Compilate senza avvisi con MSVC e zig il 9/12; non provate a schermo (pubblicata senza, scelta di
+Zyruel). Con due riquadri, in una cartella di prova:
+
+- [ ] **Scheda premuta senza muoverla, poi Ctrl+W o Alt+Shift+→:** non succede niente; Esc la lascia.
+- [ ] **Tasto destro sul bordo tra due riquadri** (1–4 px a destra della linea), **della barra
+      laterale e dell'anteprima di un riquadro non attivo**, anche con un menu aperto: nessun menu,
+      nessun riquadro attivato, nessuna riga selezionata.
+- [ ] **Tasti del volume con una scheda in mano:** il volume cambia.
+
 ## Impostazioni della finestra nel profilo (prompt 052, z-f-dev, dicembre 2026)
 
 Provato da Claude senza schermo: due finestre riaperte da `schede.txt` (barra nascosta e anteprima

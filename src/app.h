@@ -728,6 +728,7 @@ static void panesNoticeTimer();           // panes.cpp: gli avvisi scaduti di tu
 static void panesDrivesChanged();           // panes.cpp: l'elenco delle unità è cambiato: "Questo PC" si rilegge in tutti i riquadri che lo mostrano
 static void panesDriveArrived(DWORD units); // panes.cpp: unità arrivate (WM_DEVICECHANGE, maschera delle lettere): gli osservatori persi lì, in tutti i riquadri, ripartono
 static int paneEdgeAt(int x, int y);      // panes.cpp: il bordo tra due riquadri sotto il punto (nodo, -1 nessuno)
+static bool anyEdgeAt(int x, int y);      // panes.cpp: il punto è sulla fascia di un bordo (riquadri, barra laterale, anteprima)
 static bool paneEdgeDown(int x, int y, bool dbl); // panes.cpp: pressione su un bordo tra riquadri
 static bool paneDragMove(int x, int y);   // panes.cpp
 static bool paneDragEnd(bool keep);       // panes.cpp: rilascio (keep) o Esc

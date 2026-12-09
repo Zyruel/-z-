@@ -271,9 +271,13 @@ static void onIconResults() {
     LeaveCriticalSection(&IS.lock);
     if (res.empty()) return;
     int per = ICON_ATLAS / I.size;
-    // Il contesto è di tutte le finestre: una volta per lotto, e l'attesa si misura (F12, registro)
+    // Il contesto è di tutte le finestre: una volta per lotto, e l'attesa si misura (F12, registro).
+    // Solo se il lotto ha un'icona da caricare: per risultati tutti superati, persi o falliti non si
+    // aspetta il frame di un'altra finestra
+    bool upload = false;
+    for (const IconRes& r : res) if (r.gen == I.gen && r.size == I.size && !r.dropped && r.ok) { upload = true; break; }
     double tLock = nowMs();
-    CtxLock ctxLock(G.d);
+    CtxLock ctxLock(upload ? G.d : nullptr);
     double wait = nowMs() - tLock;
     if (wait > A.ctxWaitMax) A.ctxWaitMax = wait;
     if (wait > ui::LOG_FRAME) hitchLog("attesa contesto D3D (icone)", (unsigned)res.size(), wait);

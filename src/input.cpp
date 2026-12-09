@@ -204,7 +204,7 @@ static void hoverFollowList() {
 static void onKey(WPARAM vk, bool alt) {
     bool ctrl = GetKeyState(VK_CONTROL) < 0, shift = GetKeyState(VK_SHIFT) < 0;
     if (vk == VK_ESCAPE && (tabDragEnd(false) || mqCancel() || colDragEnd(false) || paneDragEnd(false) || favMouseUp(false, false) || favDisarm())) return; // scheda in mano, rettangolo, colonna, bordo, preferito trascinato: si torna a prima; cestino: niente conferma
-    if (A.tdrag.on) return; // con una scheda in mano solo Esc agisce: nessun pannello si apre sotto il gesto
+    if (A.tdrag.busy()) return; // con una scheda in mano, anche solo premuta, agisce solo Esc: nessun pannello si apre e nessuna scheda si chiude sotto il gesto
     if (A.menu.open) { menuKey(vk); return; }
     if (gotoIsOpen() && alt) return; // Alt+frecce non navigano sotto il pannello
     if (gotoKey(vk, ctrl, shift)) return;
@@ -314,7 +314,7 @@ static int altMods() {
 }
 
 static void onChar(wchar_t c) {
-    if (c < 32 || c == 127 || A.tdrag.on) return; // con la scheda in mano nessun carattere agisce (come onKey)
+    if (c < 32 || c == 127 || A.tdrag.busy()) return; // con la scheda in mano nessun carattere agisce (come onKey)
     if (A.menu.open) { profMenuChar(c); return; } // solo la casella del nome di un profilo prende caratteri
     if (GetKeyState(VK_CONTROL) < 0 && GetKeyState(VK_MENU) >= 0) return; // scorciatoie Ctrl
     if (gotoChar(c)) return;
@@ -1143,6 +1143,10 @@ static LRESULT CALLBACK wndProcImpl(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     case WM_RBUTTONDOWN:
         if (A.tdrag.busy()) return 0; // niente selezione né menu con una scheda in mano (WM_CONTEXTMENU sotto)
         tipHide();
+        if (!(A.menu.open && menuInside(GET_X_LPARAM(lp), GET_Y_LPARAM(lp))) && anyEdgeAt(GET_X_LPARAM(lp), GET_Y_LPARAM(lp))) {
+            menuClose(); // la fascia di un bordo: niente riquadro attivato, selezione né menu (onContextMenu)
+            return 0;
+        }
         if (A.menu.open && !menuInside(GET_X_LPARAM(lp), GET_Y_LPARAM(lp))) {
             menuClose(); // poi WM_CONTEXTMENU lo riapre qui, nel riquadro toccato
             if (!A.renaming && !PV.pane.renaming && !statsAt(GET_X_LPARAM(lp), GET_Y_LPARAM(lp)))
@@ -1269,11 +1273,11 @@ static LRESULT CALLBACK wndProcImpl(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     case WM_XBUTTONUP: // già eseguito alla pressione: niente WM_APPCOMMAND da DefWindowProc, si navigherebbe due volte
         return TRUE;
     case WM_APPCOMMAND: { // tasti del browser, gesti del touchpad, tasti laterali sopra la barra del titolo
-        if (A.tdrag.busy()) return TRUE; // la cartella non cambia sotto la scheda in mano
         int c = GET_APPCOMMAND_LPARAM(lp);
         int id = c == APPCOMMAND_BROWSER_BACKWARD ? M_BACK : c == APPCOMMAND_BROWSER_FORWARD ? M_FWD
                : c == APPCOMMAND_BROWSER_REFRESH ? M_REFRESH : 0;
-        if (!id) break; // volume, musica…: a Windows
+        if (!id) break; // volume, musica…: a Windows, anche con la scheda in mano
+        if (A.tdrag.busy()) return TRUE; // la cartella non cambia sotto la scheda in mano
         PaneScope ps(id == M_REFRESH && previewHasKeys() ? pvPane() : nullptr); // Aggiorna come F5: con la tastiera nell'anteprima rilegge quella
         historyCmd(id);
         return TRUE;

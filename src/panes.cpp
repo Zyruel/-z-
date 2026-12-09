@@ -751,6 +751,17 @@ static int paneEdgeAt(int x, int y) {
     return -1;
 }
 
+// Il punto è sulla fascia di un bordo che si trascina: tra due riquadri, della barra laterale o
+// dell'anteprima di qualunque riquadro (panelEdgeAt guarda solo quello di App: gli altri dal loro
+// PaneOn). Col tasto destro lì non succede niente (DESIGN §7, "Bordi")
+static bool anyEdgeAt(int x, int y) {
+    if (paneEdgeAt(x, y) >= 0 || panelEdgeAt(x, y) == EDGE_SIDE) return true;
+    int k = paneAt(x, y);
+    if (k < 0 || k == A.pane) return panelEdgeAt(x, y) >= 0;
+    PaneOn on(k);
+    return panelEdgeAt(x, y) >= 0;
+}
+
 static bool paneEdgeDown(int x, int y, bool dbl) {
     int n = paneEdgeAt(x, y);
     if (n < 0) return false;

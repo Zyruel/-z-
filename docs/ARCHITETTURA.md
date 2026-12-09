@@ -1397,7 +1397,8 @@ Ogni riquadro ha i suoi osservatori e le sue miniature, anche se non è quello a
   rifà le code delle dimensioni e dei collegamenti per il riquadro nuovo.
   - Gli osservatori non si fermano (sono di tutti i riquadri): solo uno perso, o mai partito,
     riparte con la rilettura (`watchRetry`), e l'anteprima di una cartella non osservata (rete) si
-    rilegge.
+    rilegge. `watchRetry` salta Questo PC e gli zip, che non si osservano apposta: Questo PC si
+    rilegge in tutti i riquadri quando cambiano le unità (`panesDrivesChanged`, da `onSideLoaded`).
   - I timer della finestra (12 e 20) non si spengono dentro un `PaneOn`.
 - **Mouse e tastiera:** la rotellina (anche Maiusc e di lato) scorre un riquadro non attivo in un
   `PaneOn` senza attivarlo. F6 e Shift+F6 (`paneNext`) girano le foglie in ordine. `WM_NCHITTEST`

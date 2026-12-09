@@ -433,7 +433,7 @@ static std::vector<std::wstring> profileCapture() {
     WINDOWPLACEMENT wp = { sizeof(wp) };
     GetWindowPlacement(A.hwnd, &wp);
     std::vector<std::wstring> out{ L"finestra=" + placeText(wp, false) };
-    std::string d = tabsSerialize(true); // l'anteprima è di ogni riquadro, nel suo blocco
+    std::string d = tabsSerialize(); // l'anteprima è di ogni riquadro, nel suo blocco
     for (size_t i = 0, e; (e = d.find("\r\n", i)) != std::string::npos; i = e + 2) out.push_back(fromUtf8(d.substr(i, e - i)));
     return out;
 }
