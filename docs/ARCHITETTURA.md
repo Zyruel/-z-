@@ -58,11 +58,11 @@ CLAUDE.md (Principi, Convenzioni del codice); qui i dettagli che servono a segui
     mutex delle altre finestre (`PROFILE_LOCK_WAIT`, 1 s) e la sua rilettura (altri 80 ms). Un
     tentativo solo perderebbe l'ultima modifica, e lì nessuno aspetta la finestra.
   - il contesto Direct3D preso da un'altra finestra (`CtxLock`, sezione "Avvio, finestra e
-    rendering"): al più un suo frame, con il suo Present e, con F12 aperto, la sua attesa della
-    GPU (0,17 ms al 90% con due finestre che scorrono insieme; in F12 e nel registro); anche
+    rendering"): al più un suo frame, con il suo Present e, con F12 aperto, la sua attesa della GPU
+    (0,17 ms al 90% con due finestre che scorrono insieme; in F12 e nel registro); anche
     `onIconResults`, che lo prende una volta per lotto di icone (attesa in F12 e nel registro);
-  - una finestra che parte mentre il driver della GPU si carica ne aspetta la fine
-    (`devForWindow`), prima del suo primo frame.
+  - una finestra che parte mentre il driver della GPU si carica ne aspetta la fine (`devForWindow`),
+    prima del suo primo frame.
 - **Tempi e soglie in `theme.h`**, come gli altri valori: le soglie del registro (`LOG_*`) e i
   tempi del lavoro in background (`WATCH_BATCH`, `SIDE_RELOAD`, `ZIP_TEMP_KEEP`, dimensione delle
   cartelle `DS_*`, salto dei dialoghi `FD_*`, appunti aperti da un altro programma `CLIP_*`).
@@ -206,11 +206,11 @@ condivise sono in `app.h`.
   - prima di chiuderlo si scrivono i file in coda (`saveFlush`, con dentro `schede.txt`): un
     processo principale nuovo può partire subito e leggerebbe i file di prima; la finestra non c'è
     più e nessuno aspetta (eccezione in "Regole comuni del codice"). La proprietà ogni finestra la
-    toglie per prima cosa in `WM_DESTROY`: `OleFlushClipboard`, dopo, può servire i messaggi di altri
-    processi, e una cartella arrivata lì finirebbe in una finestra che sparisce;
-  - l'attesa di un processo principale senza ancora una finestra è a tempo (`FWD_WAIT`,
-    `FWD_POLL`), non a giri di `Sleep(10)`: ogni `Sleep` dura un passo del timer di Windows
-    (15,6 ms) e 3 s diventavano 4,7.
+    toglie per prima cosa in `WM_DESTROY`: `OleFlushClipboard`, dopo, può servire i messaggi di
+    altri processi, e una cartella arrivata lì finirebbe in una finestra che sparisce;
+  - l'attesa di un processo principale senza ancora una finestra è a tempo (`FWD_WAIT`, `FWD_POLL`),
+    non a giri di `Sleep(10)`: ogni `Sleep` dura un passo del timer di Windows (15,6 ms) e 3 s
+    diventavano 4,7.
 - **Finestre separate** (opzione `finestre_separate`): la finestra che riceve la cartella apre una
   finestra nuova nello stesso processo, come Ctrl+N (`onCopyData` → `winOpenNew` con la voce da
   selezionare), e risponde 1 come per una scheda. Chi ha avviato [z]f ha già dato al processo il
@@ -238,73 +238,74 @@ condivise sono in `app.h`.
     piano) e "icone";
   - poi, sul renderer definitivo (nell'ibrido dopo il passaggio alla GPU), disegna 120 frame di
     seguito, scrive "prova avvio: frame" e "frame 90%" (tempo CPU, `A.frameMs`, dei soli frame
-    disegnati davvero: mediana e 90%) e chiude la finestra. Il registro ha due decimali, per i
-    frame sotto il millisecondo;
+    disegnati davvero: mediana e 90%) e chiude la finestra. Il registro ha due decimali, per i frame
+    sotto il millisecondo;
   - se il passaggio alla GPU non arriva si chiude dopo circa 5–6 s (il limite si guarda al timer
-    della prova, ogni 2 s) con i frame che ha, anche nessuno; ridotta a icona si chiude subito.
-    Con `--gpu=hw` e la GPU che non parte si misurano i frame di WARP, il renderer che resta.
-- **Stato della finestra** (processo unico, fasi 1, 2a e 2b; il modello in DESIGN §10):
+    della prova, ogni 2 s) con i frame che ha, anche nessuno; ridotta a icona si chiude subito. Con
+    `--gpu=hw` e la GPU che non parte si misurano i frame di WARP, il renderer che resta.
+- **Stato della finestra** (processo unico; DESIGN §7, "Più finestre"):
   - lo stato di una finestra è del thread che la fa vivere: `A`, `G`, le strutture dei moduli che la
     riguardano (`F`, `FI`, `FM`, `FS`, `CB`, `CH`, `DD`, `GT`, `MQ`, `OP`, `PV`, `PM`, `PF`, `T`,
-    `UH`, `I`, `TH`, `DSW`) e i loro `static` (osservatori, menu, barra laterale, appunti, zip…) sono
-    `thread_local`; le strutture con vettori, stringhe e mappe sono puntatori `thread_local`, creati
-    tutti da `winStateNew` (`main.cpp`) e usati col nome di sempre attraverso `ZF_WIN` (`base.h`); i
-    valori semplici sono `thread_local` diretti, con inizializzazione costante;
+    `UH`, `I`, `TH`, `DSW`) e i loro `static` (osservatori, menu, barra laterale, appunti, zip…)
+    sono `thread_local`; le strutture con vettori, stringhe e mappe sono puntatori `thread_local`,
+    creati tutti da `winStateNew` (`main.cpp`) e usati col nome di sempre attraverso `ZF_WIN`
+    (`base.h`); i valori semplici sono `thread_local` diretti, con inizializzazione costante;
   - restano del processo le cache e le loro code (`IS`, `THS`, `DS`, `LK`, zip), impostazioni e
     scritture (`g_saveLock`…), le modifiche ai profili in attesa di scrittura (`g_profOps`, numerate
     da `g_profOpGen`), la sessione in `schede.txt` (`g_session`, `g_sessionLock`, `tabs.cpp`),
-    aggiornamento (`U`), l'ultima finestra di [z]f usata per i dialoghi
-    (`fdLastZf`; l'aggancio dei dialoghi, `FD`, è della finestra), shader, registro, `g_dropTarget` (senza
-    stato: OLE lo chiama sul thread che l'ha registrato) e le misure di F12 scritte dai thread
-    (`g_profMergeUs`, `g_fdJumpUs`);
+    aggiornamento (`U`), l'ultima finestra di [z]f usata per i dialoghi (`fdLastZf`; l'aggancio dei
+    dialoghi, `FD`, è della finestra), shader, registro, `g_dropTarget` (senza stato: OLE lo chiama
+    sul thread che l'ha registrato) e le misure di F12 scritte dai thread (`g_profMergeUs`,
+    `g_fdJumpUs`);
   - **`WinLive`** (`base.h`): la parte della finestra che leggono i thread di lavoro, dietro un
     `shared_ptr` che ogni richiesta copia (`WIN_LIVE`), così un thread che finisce dopo la chiusura
-    della finestra legge memoria ancora viva. Le generazioni più recenti con cui una richiesta
-    capisce di essere superata sono di chi ha chiesto (una per client delle
-    miniature, `ThClient::latest`; una per anteprima, `Preview::latest`; il confronto
-    dell'osservatore di una lista, `WatchCheck`, uno per osservatore: sezione "Riquadri").
-    Tiene il giro lento della barra laterale (`slowBusy`), la chiusura per i profili (`profClosing`), la chiusura per icone, miniature e thread del menu
-    della shell (`closed`) e i "messaggio già in coda" di icone, miniature, dimensioni e
-    collegamenti (`iconPosted`…);
+    della finestra legge memoria ancora viva.
+    - *Cosa tiene:* il giro lento della barra laterale (`slowBusy`), la chiusura per i profili
+      (`profClosing`), la chiusura per icone, miniature e thread del menu della shell (`closed`) e i
+      "messaggio già in coda" di icone, miniature, dimensioni e collegamenti (`iconPosted`…);
+    - *Generazioni:* quelle più recenti, con cui una richiesta capisce di essere superata, non sono
+      qui ma di chi ha chiesto (una per client delle miniature, `ThClient::latest`; una per
+      anteprima, `Preview::latest`; il confronto dell'osservatore di una lista, `WatchCheck`, uno
+      per osservatore: sezione "Riquadri");
   - del processo apposta, con contatori atomici: le generazioni del menu della shell (`g_smGen`,
     `g_smLatest`), delle estrazioni da zip (`g_zipGen`, `g_zipLatest`) e degli appunti
     (`g_clipSetGen`): mouse, tastiera e appunti sono uno solo, e l'ultima richiesta di qualsiasi
-    finestra supera le altre; `g_defaultBusy` (il registro è uno: l'esito va a tutte le finestre, che
-    rileggono l'interruttore, e l'avviso solo a chi l'ha chiesto), `g_tabIds` (un numero di scheda
-    mai usato da nessuna finestra); `shortcutsReady` completa la tabella una volta, con uno statico
-    locale (C++ lo inizializza una volta anche con due thread insieme), come `thStart`, `dsStart`,
-    `linksStart`;
-  - icone e miniature (DESIGN §10): thread, code e risultati del processo (`IS`, `THS`); gli
-    atlanti sono della finestra, e con loro mappa e posti nell'atlante (`I`, `TH`, con le
-    copie in RAM delle miniature). Ogni risultato porta la sua finestra e solo lei lo prende
-    (`onIconResults`, `thTakeResults`); una richiesta di icona scartata dalla coda piena torna alla
-    sua finestra come risultato `dropped`, così nessuna finestra tocca la cache di un'altra;
+    finestra supera le altre; `g_defaultBusy` (il registro è uno: l'esito va a tutte le finestre,
+    che rileggono l'interruttore, e l'avviso solo a chi l'ha chiesto), `g_tabIds` (un numero di
+    scheda mai usato da nessuna finestra); `shortcutsReady` completa la tabella una volta, con uno
+    statico locale (C++ lo inizializza una volta anche con due thread insieme), come `thStart`,
+    `dsStart`, `linksStart`;
+  - icone e miniature: thread, code e risultati del processo (`IS`, `THS`); gli atlanti sono della
+    finestra, e con loro mappa e posti nell'atlante (`I`, `TH`, con le copie in RAM delle
+    miniature). Ogni risultato porta la sua finestra e solo lei lo prende (`onIconResults`,
+    `thTakeResults`); una richiesta di icona scartata dalla coda piena torna alla sua finestra come
+    risultato `dropped`, così nessuna finestra tocca la cache di un'altra;
   - dimensioni delle cartelle e collegamenti: cache e thread del processo; la coda della cartella
-    aperta è della finestra attiva (`DS.owner`, `LK.live`; una finestra in secondo piano non la porta
-    via: `dsMayQueue`), e passa a una finestra quando si attiva (`WM_ACTIVATE`, `bgQueuesActivated`);
-    la richiesta urgente del tooltip avvisa la finestra che l'ha fatta (`DS.askLive`);
-  - **il device è del processo** (`gfx.cpp`): `GDev` tiene device, contesto,
-    shader, stati, indici, costanti e query, con un conteggio dei riferimenti (uno del processo
-    finché è il corrente, `g_dev` con `g_devLock`, uno per finestra). `Gfx` (`G`, della finestra)
-    tiene il suo `GDev`, la swapchain, il buffer dei vertici e gli atlanti di glifi, icone,
-    anteprima e miniature (le mappe di icone e miniature sono della finestra: DESIGN §10). Il
-    device si crea senza `D3D11_CREATE_DEVICE_SINGLETHREADED`, perché ogni finestra crea texture dal
-    suo thread;
+    aperta è della finestra attiva (`DS.owner`, `LK.live`; una finestra in secondo piano non la
+    porta via: `dsMayQueue`), e passa a una finestra quando si attiva (`WM_ACTIVATE`,
+    `bgQueuesActivated`); la richiesta urgente del tooltip avvisa la finestra che l'ha fatta
+    (`DS.askLive`);
+  - **il device è del processo** (`gfx.cpp`): `GDev` tiene device, contesto, shader, stati, indici,
+    costanti e query, con un conteggio dei riferimenti (uno del processo finché è il corrente,
+    `g_dev` con `g_devLock`, uno per finestra). `Gfx` (`G`, della finestra) tiene il suo `GDev`, la
+    swapchain, il buffer dei vertici e gli atlanti di glifi, icone, anteprima e miniature (le mappe
+    di icone e miniature sono della finestra, come i loro atlanti). Il device si crea senza
+    `D3D11_CREATE_DEVICE_SINGLETHREADED`, perché ogni finestra crea texture dal suo thread;
   - **il contesto immediato non è sicuro tra thread**: si usa solo con il suo lock (`CtxLock`, una
-    sezione critica rientrante), che `render` tiene dal layout al `Present` compreso,
-    e ogni caricamento negli atlanti (glifi, icone, miniature), il ridimensionamento della
-    swapchain, la sua creazione e il rilascio della parte di una finestra. Ogni frame imposta tutto
-    lo stato da capo, quindi quello lasciato da un'altra finestra non conta. L'attesa del lock è
-    in F12 ("attesa del contesto") e nel registro sopra `LOG_FRAME` ("attesa contesto D3D"), e non
-    entra nel tempo del frame;
+    sezione critica rientrante), che `render` tiene dal layout al `Present` compreso, e ogni
+    caricamento negli atlanti (glifi, icone, miniature), il ridimensionamento della swapchain, la
+    sua creazione e il rilascio della parte di una finestra. Ogni frame imposta tutto lo stato da
+    capo, quindi quello lasciato da un'altra finestra non conta. L'attesa del lock è in F12 ("attesa
+    del contesto") e nel registro sopra `LOG_FRAME` ("attesa contesto D3D"), e non entra nel tempo
+    del frame;
     - *Perché un lock nostro e non `ID3D11Multithread`:* quello rende sicura ogni chiamata, ma una
-      finestra potrebbe ancora entrare tra due chiamate di un'altra (il suo render target tra
-      quello dell'altra e il suo disegno);
+      finestra potrebbe ancora entrare tra due chiamate di un'altra (il suo render target tra quello
+      dell'altra e il suo disegno);
     - *Limite noto:* il Present resta dentro il lock, perché DXGI usa il contesto immediato
-      (Deduzione: fuori dal lock andrebbe verificato sulla documentazione di Direct3D). Un
-      Present lento ferma per quel tempo anche i frame delle altre finestre (60–85 ms, una volta,
-      al primo Present dopo il ridimensionamento di una finestra nuova). Da guardare se "attesa
-      contesto D3D" compare nel registro;
+      (Deduzione: fuori dal lock andrebbe verificato sulla documentazione di Direct3D). Un Present
+      lento ferma per quel tempo anche i frame delle altre finestre (60–85 ms, una volta, al primo
+      Present dopo il ridimensionamento di una finestra nuova). Da guardare se "attesa contesto D3D"
+      compare nel registro;
   - **quale device prende una finestra** (`hybrid.cpp`): la prima, nell'avvio ibrido o con
     `--gpu=warp`, crea WARP e lo pubblica come corrente; `hwThread` (ibrido e `--gpu=hw`) pubblica
     la GPU e lo dice alla prima (`g_mainHwnd`), che ci passa con il passaggio WARP → GPU di sempre.
@@ -326,82 +327,82 @@ condivise sono in `app.h`.
     `GPU_RETRY_SLOW` (ogni tentativo fallito è nel registro, "GPU: tentativo non riuscito"); una
     finestra rimasta sul suo WARP (`A.ownWarp`) riprova la GPU ogni `GPU_REGAIN` (timer 4), solo in
     un momento tranquillo e per al massimo `GPU_REGAIN_TRIES` tentativi falliti (un `WM_APP_GPU`
-    ricomincia il conto). Con la GPU persa `render` azzera
-    `A.dirty`, `A.animActive` e lo scorrimento in corso, e `gpuRecovered` rimette `A.dirty`: il ciclo
-    non gira a vuoto. L'attesa di un momento tranquillo prima del passaggio WARP → GPU sono
-    `GPU_SWITCH_*`;
+    ricomincia il conto). Con la GPU persa `render` azzera `A.dirty`, `A.animActive` e lo
+    scorrimento in corso, e `gpuRecovered` rimette `A.dirty`: il ciclo non gira a vuoto. L'attesa di
+    un momento tranquillo prima del passaggio WARP → GPU sono `GPU_SWITCH_*`;
   - `g_clipboardOwner` è `thread_local`: gli appunti OLE sono del thread che li ha messi, che li
     consegna a Windows quando la sua finestra chiude;
   - i profili come li conosce una finestra (`PF`) sono della finestra: le finestre si parlano
     attraverso `profili.txt` (anche con quelle di altri processi), e l'elenco appena scritto va a
-    tutte le finestre del processo (`profilesDone`); vale per una finestra se comprende la sua ultima
-    modifica (`PF.gen` ≤ la generazione scritta: le generazioni sono del processo), così ce l'ha
-    anche una finestra la cui rilettura della tendina si è saltata per la modifica di un'altra;
+    tutte le finestre del processo (`profilesDone`); vale per una finestra se comprende la sua
+    ultima modifica (`PF.gen` ≤ la generazione scritta: le generazioni sono del processo), così ce
+    l'ha anche una finestra la cui rilettura della tendina si è saltata per la modifica di un'altra;
   - una rilettura della tendina porta la generazione scritta che c'era quando ha letto il file
     (`g_profWrittenGen`, con `g_writeLock`) e si scarta se intanto è arrivato un elenco scritto più
     nuovo (`PF.written`): posta dopo aver lasciato il lock, può arrivare dopo di lui;
   - l'esito di una scrittura fallita di `profili.txt` va a ogni finestra (`profilesRequeue`, con il
     lock delle finestre): l'avviso del salvataggio in quelle con una modifica in attesa; il timer
-    dei tentativi in una sola. La generazione di una modifica si prende dentro `g_saveLock`,
-    così le modifiche entrano in coda in ordine;
-  - i thread di lavoro ricevono la finestra nella richiesta (`r->hwnd`, e `WinLive` dove leggono
-    una generazione), mai da `A`. Nella build di prova lo stato usato fuori dal thread di una
-    finestra ferma [z]f: "fuori finestra: <nome>" nel registro, un messaggio, poi la fine;
+    dei tentativi in una sola. La generazione di una modifica si prende dentro `g_saveLock`, così le
+    modifiche entrano in coda in ordine;
+  - i thread di lavoro ricevono la finestra nella richiesta (`r->hwnd`, e `WinLive` dove leggono una
+    generazione), mai da `A`. Nella build di prova lo stato usato fuori dal thread di una finestra
+    ferma [z]f: "fuori finestra: <nome>" nel registro, un messaggio, poi la fine;
   - **una finestra è un thread** (`main.cpp`): `wWinMain` fa una volta l'avvio del processo (classi,
     lock, tema, il driver della GPU in modalità solo GPU), poi `winRun` fa vivere una finestra dalla
     creazione alla fine del suo ciclo dei messaggi. La prima resta sul thread principale (l'avvio
     misurato non cambia); le altre ("Nuova finestra", i profili, le cartelle da fuori con
     `finestre_separate`, il riavvio) creano un thread con `winRun` (`winOpenNew`, `winOpenPlaced`,
-    `restartOpenRest`, `winLaunch`, `winThread`). Se non parte (thread, finestra o Direct3D) lo
-    dice un avviso nella finestra che l'ha chiesta (`winStartFailed`, `startFailed`);
-  - **una volta per processo** anche `iconInit` e `updStartup`: il controllo degli aggiornamenti vive
-    nella prima finestra (il riavvio con tutte le finestre: "Aggiornamento automatico"). Le misure d'avvio di una
-    finestra nuova partono dal suo thread (`t_winBorn`, `winAgeMs`);
+    `restartOpenRest`, `winLaunch`, `winThread`). Se non parte (thread, finestra o Direct3D) lo dice
+    un avviso nella finestra che l'ha chiesta (`winStartFailed`, `startFailed`);
+  - **una volta per processo** anche `iconInit` e `updStartup`: il controllo degli aggiornamenti
+    vive nella prima finestra (il riavvio con tutte le finestre: "Aggiornamento automatico"). Le
+    misure d'avvio di una finestra nuova partono dal suo thread (`t_winBorn`, `winAgeMs`);
   - **il processo finisce con l'ultima finestra**: `g_winCount` conta le finestre vive o in partenza
     (prima di creare il thread, così il processo non finisce tra la richiesta e la partenza); il
     thread principale, chiusa la sua, aspetta le altre rispondendo ai messaggi e poi fa `saveFlush`
     una volta;
-  - **avvio grafico**: l'avvio ibrido (WARP, poi GPU) è solo della prima; le altre disegnano
-    subito sul device del processo con una swapchain loro (sopra, "il device è del processo");
+  - **avvio grafico**: l'avvio ibrido (WARP, poi GPU) è solo della prima; le altre disegnano subito
+    sul device del processo con una swapchain loro (sopra, "il device è del processo");
   - **liberare alla chiusura** (`winStateFree`): ferma gli osservatori, toglie richieste e risultati
-    della finestra dalle code di icone e miniature (`iconsWindowClosed`, `thumbsWindowClosed`; quelli
-    in lavorazione su un thread non entrano più, `WinLive::closed`), rilascia le code di dimensioni e
-    collegamenti se erano sue (`bgQueuesClosed`: le riprende la prossima finestra che si attiva),
-    chiude i suoi thread del menu della shell (`shellMenusClose`), toglie l'aggancio dei dialoghi,
-    libera caratteri GDI, device, OLE e gli oggetti di `winStateNew`;
+    della finestra dalle code di icone e miniature (`iconsWindowClosed`, `thumbsWindowClosed`;
+    quelli in lavorazione su un thread non entrano più, `WinLive::closed`), rilascia le code di
+    dimensioni e collegamenti se erano sue (`bgQueuesClosed`: le riprende la prossima finestra che
+    si attiva), chiude i suoi thread del menu della shell (`shellMenusClose`), toglie l'aggancio dei
+    dialoghi, libera caratteri GDI, device, OLE e gli oggetti di `winStateNew`;
   - **i messaggi rimasti in coda**: `WM_DESTROY` libera per ultimo, dopo `saveFlush`, i `WM_APP_*`
-    con un puntatore (`winDrainPosted`; `DestroyWindow` svuota la coda senza liberarli). Il timer dei tentativi di profili.txt passa a un'altra finestra
-    (`profilesTimerHandOff`). La prima finestra si libera solo se ne restano altre (il riavvio
-    dopo un aggiornamento non legge più `A`: `restartKeep`). `fdActivated` è su `WM_ACTIVATE`: tra finestre dello
-    stesso processo `WM_ACTIVATEAPP` non arriva;
-  - **le finestre vive** (`g_wins` con `g_winsLock`, `winsEach`): una finestra entra appena creata ed
-    esce all'inizio di `WM_DESTROY` (`winsRemove`), così un messaggio mandato con il lock preso trova
-    la finestra viva e quello rimasto in coda lo libera `winDrainPosted`. Il lock si tiene solo per
-    `PostMessage`, che non aspetta;
-  - **impostazioni tra le finestre** (`settings.cpp`; scelta di Zyruel in DESIGN §10): barra
-    laterale e anteprima (aperte, misure, posizione, sezioni della barra, vista delle cartelle
-    nell'anteprima) sono di ogni finestra, segnate in `settingsText` accanto alla loro riga; le altre
-    sono di [z]f. `settingsSave` manda alle altre finestre solo le righe di [z]f cambiate
-    (`settingsShare`, `winsShare`, `WM_APP_SETTINGS`), e solo dopo che impostazioni.txt è letto
-    (prima manderebbe i valori predefiniti). Due cambi che si incrociano in due finestre arrivano così
-    tutti e due a tutte;
+    con un puntatore (`winDrainPosted`; `DestroyWindow` svuota la coda senza liberarli). Il timer
+    dei tentativi di profili.txt passa a un'altra finestra (`profilesTimerHandOff`). La prima
+    finestra si libera solo se ne restano altre (il riavvio dopo un aggiornamento non legge più `A`:
+    `restartKeep`). `fdActivated` è su `WM_ACTIVATE`: tra finestre dello stesso processo
+    `WM_ACTIVATEAPP` non arriva;
+  - **le finestre vive** (`g_wins` con `g_winsLock`, `winsEach`): una finestra entra appena creata
+    ed esce all'inizio di `WM_DESTROY` (`winsRemove`), così un messaggio mandato con il lock preso
+    trova la finestra viva e quello rimasto in coda lo libera `winDrainPosted`. Il lock si tiene
+    solo per `PostMessage`, che non aspetta;
+  - **impostazioni tra le finestre** (`settings.cpp`; DESIGN §7, "Più finestre"): barra laterale e
+    anteprima (aperte, misure, posizione, sezioni della barra, vista delle cartelle nell'anteprima)
+    sono di ogni finestra, segnate in `settingsText` accanto alla loro riga; le altre sono di [z]f.
+    `settingsSave` manda alle altre finestre solo le righe di [z]f cambiate (`settingsShare`,
+    `winsShare`, `WM_APP_SETTINGS`), e solo dopo che impostazioni.txt è letto (prima manderebbe i
+    valori predefiniti). Due cambi che si incrociano in due finestre arrivano così tutti e due a
+    tutte;
   - **la stessa impostazione in due finestre insieme**: ogni cambio ha un numero d'ordine preso con
     il lock (`g_setSeq`); una riga ricevuta vale solo se è più nuova dell'ultimo cambio fatto qui
     sulla stessa chiave (`A.setSeq`), così finisce uguale in tutte;
-  - **chi le riceve** (`settingsFromOther`, `options.cpp`) le applica con quello che si portano dietro
-    (carattere e voce in vista, tema, colonne nascoste con `colHidden`, larghezze, dimensione delle
-    cartelle, anteprima formattata; menu e tooltip aperti si chiudono) e non salva; arrivate prima del
-    file le segna tra le chiavi cambiate (`A.setEarly`), che valgono sopra il file. Una finestra nuova
-    riceve, entrando in `g_wins`, le righe cambiate da quando il processo è partito (`g_setShared`):
-    un cambio appena fatto può non essere ancora scritto;
+  - **chi le riceve** (`settingsFromOther`, `options.cpp`) le applica con quello che si portano
+    dietro (carattere e voce in vista, tema, colonne nascoste con `colHidden`, larghezze, dimensione
+    delle cartelle, anteprima formattata; menu e tooltip aperti si chiudono) e non salva; arrivate
+    prima del file le segna tra le chiavi cambiate (`A.setEarly`), che valgono sopra il file. Una
+    finestra nuova riceve, entrando in `g_wins`, le righe cambiate da quando il processo è partito
+    (`g_setShared`): un cambio appena fatto può non essere ancora scritto;
     - *Perché un messaggio e non una copia con un lock:* ogni finestra legge le sue impostazioni a
       ogni frame; con una copia del processo il lock si pagherebbe sempre, il messaggio solo quando
       un'impostazione cambia (una volta per finestra, poche righe di testo). Misurato: il messaggio
       passa da `wndProc` come gli altri (registro "messaggio lento", F12), e nelle prove non è mai
       comparso;
     - *Limite noto (Deduzione):* impostazioni.txt lo scrive l'ultima finestra che salva, con le sue
-      misure di barra e anteprima. Due finestre che salvano nello stesso istante possono lasciarci il
-      valore di prima di un'impostazione di [z]f, finché qualcuno non salva di nuovo;
+      misure di barra e anteprima. Due finestre che salvano nello stesso istante possono lasciarci
+      il valore di prima di un'impostazione di [z]f, finché qualcuno non salva di nuovo;
   - **tema**: colori e fondo delle classi sono del processo; con "Come Windows" tutte le finestre
     sentono il cambio insieme, e `g_themeLock` fa cambiare i colori a una sola. I pennelli del fondo
     sono uno per tema e non si cancellano (un'altra finestra può averne appena letto uno);
@@ -411,8 +412,8 @@ condivise sono in `app.h`.
     thread di lavoro troverebbe una copia vuota senza errori. Le strutture si creano con `new X()`,
     che azzera i campi senza inizializzatore come per uno statico.
   - *`G` senza stringhe:* `Gfx` (`G`, `thread_local` diretto) ha solo puntatori e numeri: una
-    stringa nei suoi inizializzatori darebbe a `G` un inizializzatore per thread con MSVC
-    (`??__EG` nel `.map`, `LINK=/MAP`).
+    stringa nei suoi inizializzatori darebbe a `G` un inizializzatore per thread con MSVC (`??__EG`
+    nel `.map`, `LINK=/MAP`).
 - **Rendering ibrido** (predefinito, `hybrid.cpp`): il primo frame lo disegna WARP, il renderer
   software di Direct3D. Quando WARP è pronto, un thread inizializza la GPU; poi il programma passa
   alla GPU senza sfarfallio: disegna su una seconda finestra figlia posta sotto la prima, aspetta
@@ -570,28 +571,29 @@ condivise sono in `app.h`.
   driver della GPU caricato nel processo: con `--gpu=warp` la stessa finestra sta in 39 MB di
   working set e 22 di privata. Dopo il passaggio alla GPU WARP si scarica (`D3D10Warp.dll` non
   resta tra i moduli);
-- memoria, altri casi: una finestra aperta da fuori con `finestre_separate` è una finestra in più nello stesso processo (sotto, "una finestra in
-  più"), invece di un processo con il suo driver (circa 63 MB di working set e 75 di privata). La griglia aggiunge l'atlante
-  delle miniature (64 MB sulla GPU, più 16–49 con l'anteprima di una cartella in Icone) e fino a
-  96 MB di copie in RAM (sezione Miniature);
+- memoria, altri casi: una finestra aperta da fuori con `finestre_separate` è una finestra in più
+  nello stesso processo (sotto, "una finestra in più"), invece di un processo con il suo driver
+  (circa 63 MB di working set e 75 di privata). La griglia aggiunge l'atlante delle miniature (64 MB
+  sulla GPU, più 16–49 con l'anteprima di una cartella in Icone) e fino a 96 MB di copie in RAM
+  (sezione Miniature);
 - memoria di una cartella enorme, in proporzione: WinSxS (30.734 voci, nomi di 95 caratteri in
   media) porta la finestra da 76 a 98–101 MB di privata. Quasi tutto è la lettura (nomi 5,6 MB,
   chiavi 6,2, minuscole 5,6, voci 1,2: sezione "Lettura delle cartelle e lista"); la cache delle
   dimensioni delle cartelle, con 41.000 voci, pesa da 4 a 6 MB (sezione "Dimensione delle
   cartelle");
-- un device in più nello stesso processo (3/12/2026, RTX 5070 Ti, driver 32.0.16.2124, monitor
-  a 175%, swapchain da 1600×1000 pixel fisici; `prove\device-misura.cpp`, un processo nuovo per
-  caso, tre prove ciascuno, `prove\memoria.ps1`). Il programma ha solo device, swapchain e un
-  clear, senza le risorse di [z]f:
-  - A, un device e una finestra: privata 51,9–53,1 MB, GPU dedicata 25,0, 15 thread, 342–348
-    handle; device creato in 143–167 ms (il primo carica il driver), swapchain in 3,4–4,4 ms;
-  - B, due device e due finestre: privata 65,3–65,7 MB, GPU dedicata 49,7, 25 thread, 431
-    handle; il secondo device in 33–48 ms, la seconda swapchain in 2,1–2,8 ms;
-  - C, un device e due finestre (due swapchain): privata 51,6–53,4 MB, GPU dedicata 37,5, 15
-    thread, 349 handle; la seconda swapchain in 1,1–1,8 ms;
-  - quindi, per finestra in più: un device suo costa circa 13 MB di privata, 25 MB sulla GPU e
-    10 thread (B − A); una swapchain sul device comune solo i suoi due buffer, 12,5 MB sulla GPU
-    (1600 × 1000 × 4 byte × 2), e niente di privata (C − A).
+- un device in più nello stesso processo (3/12/2026, RTX 5070 Ti, driver 32.0.16.2124, monitor a
+  175%, swapchain da 1600×1000 pixel fisici; `prove\device-misura.cpp`, un processo nuovo per caso,
+  tre prove ciascuno, `prove\memoria.ps1`). Il programma ha solo device, swapchain e un clear, senza
+  le risorse di [z]f:
+  - A, un device e una finestra: privata 51,9–53,1 MB, GPU dedicata 25,0, 15 thread, 342–348 handle;
+    device creato in 143–167 ms (il primo carica il driver), swapchain in 3,4–4,4 ms;
+  - B, due device e due finestre: privata 65,3–65,7 MB, GPU dedicata 49,7, 25 thread, 431 handle; il
+    secondo device in 33–48 ms, la seconda swapchain in 2,1–2,8 ms;
+  - C, un device e due finestre (due swapchain): privata 51,6–53,4 MB, GPU dedicata 37,5, 15 thread,
+    349 handle; la seconda swapchain in 1,1–1,8 ms;
+  - quindi, per finestra in più: un device suo costa circa 13 MB di privata, 25 MB sulla GPU e 10
+    thread (B − A); una swapchain sul device comune solo i suoi due buffer, 12,5 MB sulla GPU (1600
+    × 1000 × 4 byte × 2), e niente di privata (C − A).
 - stato della finestra `thread_local` contro statico, misurati insieme (3/12/2026, z-f-dev MSVC con
   il controllo `ZF_WIN`, RTX 5070 Ti, 175%; `prove\avvio-confronto.sh -n 15`, cartella utente; la
   build statica con la stessa misura dei frame):
@@ -601,41 +603,42 @@ condivise sono in `app.h`.
     privata 75,3 e 75,4 MB, working set 65,8 e 65,0, GPU dedicata 26,7 e 26,7, thread 55 e 56;
   - creare e chiudere un thread (`prove\tls-prova.cpp`, MSVC, 2000 thread): 55–72 µs con un oggetto
     `thread_local` di 4 KB costruito in ognuno, 55–57 µs con un puntatore.
-- valori e code per finestra (fase 2a) contro la fase 1, misurati insieme (3/12/2026, z-f-dev
-  MSVC, stessa macchina e cartella; `prove\avvio-confronto.sh -n 20`): contenuto 36,6 e 36,6 ms,
-  primo fuoco 8,2 e 8,3, icone 60,9 e 61,1, frame 0,09 e 0,09 ms (0,11 e 0,12 al 90%). Memoria dopo
-  9 s: privata 76,4 e 76,0 MB, GPU dedicata 26,7 e 26,7, thread 52 e 55.
+- valori e code per finestra (fase 2a) contro la fase 1, misurati insieme (3/12/2026, z-f-dev MSVC,
+  stessa macchina e cartella; `prove\avvio-confronto.sh -n 20`): contenuto 36,6 e 36,6 ms, primo
+  fuoco 8,2 e 8,3, icone 60,9 e 61,1, frame 0,09 e 0,09 ms (0,11 e 0,12 al 90%). Memoria dopo 9 s:
+  privata 76,4 e 76,0 MB, GPU dedicata 26,7 e 26,7, thread 52 e 55.
 - una finestra in più nello stesso processo (Ctrl+N; 4/12/2026, z-f-dev MSVC, RTX 5070 Ti, 175%,
   cartella di prova con 158 file, `prove\memoria.ps1`):
   - memoria: con una finestra privata 87,1 MB, working set 66,8, GPU dedicata 28,9, 56 thread; con
     due 107,5, 78,1, 57,5 e 77 thread: la seconda costa circa 20–30 MB di privata e 29 sulla GPU,
     invece dei 75 di un processo. Chiusa, GPU, thread e handle tornano come prima; la privata dopo
-    1, 10 e 20 aperture e chiusure è 105,9, 123,6 e 116,7 MB. Deduzione: non cresce a ogni
-    finestra, la memoria liberata resta al processo (heap e driver la tengono per riusarla);
+    1, 10 e 20 aperture e chiusure è 105,9, 123,6 e 116,7 MB. Deduzione: non cresce a ogni finestra,
+    la memoria liberata resta al processo (heap e driver la tengono per riusarla);
   - thread del menu completo della shell: chiusa la finestra che li usava, i suoi finiscono (una
-    finestra nascosta per thread, contate: 2 con il menu, 1 dopo la chiusura, in tre giri); i
-    thread di lavoro di Windows aperti dal menu scendono da soli in circa 40 s (87 → 60);
+    finestra nascosta per thread, contate: 2 con il menu, 1 dopo la chiusura, in tre giri); i thread
+    di lavoro di Windows aperti dal menu scendono da soli in circa 40 s (87 → 60);
   - tempi, su 20 aperture e chiusure: "finestra nuova: contenuto" (dalla partenza del suo thread)
     mediana 27,8 ms (26–48); "finestra chiusa: liberata" (`winStateFree`, sul thread della finestra
     che chiude) mediana 8,7 ms (8–14).
-- device comune contro un device per finestra, misurati insieme (8/12/2026,
-  z-f-dev MSVC, RTX 5070 Ti, scala del monitor non letta; `prove\finestre-prova.py scorri`, tre
-  finestre affiancate larghe un terzo dello schermo sulla cartella di 200 `.txt`; due giri per
-  build alternati, più uno della nuova da solo):
+- device comune contro un device per finestra, misurati insieme (8/12/2026, z-f-dev MSVC, RTX 5070
+  Ti, scala del monitor non letta; `prove\finestre-prova.py scorri`, tre finestre affiancate larghe
+  un terzo dello schermo sulla cartella di 200 `.txt`; due giri per build alternati, più uno della
+  nuova da solo):
   - memoria (privata, GPU dedicata, thread), una, due e tre finestre: prima 74,6–75,5 / 106,1–106,9
     / 137,3–138,1 MB, 27,3 / 54,3 / 81,3 MB, 54 / 75 / 97 thread; ora 75,1–76,3 / 86,5–87,8 /
-    97,6–98,2 MB, 27,3 / 41,8 / 56,3 MB, 54 / 56–57 / 58–59 thread. Ogni finestra in più: prima
-    31 MB di privata, 27 sulla GPU e 21 thread, ora 10,4–11,5 MB, 14,5 e 2 thread (la GPU:
-    swapchain, buffer dei vertici e atlanti di glifi e icone);
-  - "finestra nuova: contenuto": prima 43–58 ms (con "primo Present GPU" di 16–27 ms), ora
-    8,1–10,1 ms;
+    97,6–98,2 MB, 27,3 / 41,8 / 56,3 MB, 54 / 56–57 / 58–59 thread. Ogni finestra in più: prima 31
+    MB di privata, 27 sulla GPU e 21 thread, ora 10,4–11,5 MB, 14,5 e 2 thread (la GPU: swapchain,
+    buffer dei vertici e atlanti di glifi e icone);
+  - "finestra nuova: contenuto": prima 43–58 ms (con "primo Present GPU" di 16–27 ms), ora 8,1–10,1
+    ms;
   - due finestre che scorrono insieme per 6 s (rotellina mandata alle due ogni 50 ms, circa 1140
     frame ciascuna): frame (CPU, senza l'attesa) 0,09–0,10 ms di mediana, 0,12 al 90%, 0,19–0,23 al
-    99%. Attesa del contesto, con il lock preso prima del layout: la seconda ha aspettato in 1063
-    frame su 1148, 0,17 ms al 90%, 0,19 al 99%, 0,32 nel caso peggiore; la prima in 52 frame, al
-    massimo 0,19 ms. Con il lock preso dopo il layout la seconda aspettava in 236–240 frame (0,13 ms
-    al 90%, 0,51 nel caso peggiore), ma un glifo nuovo poteva aspettare dentro il layout, fuori dalla
-    misura;
+    99%;
+    - attesa del contesto, con il lock preso prima del layout: la seconda ha aspettato in 1063 frame
+      su 1148, 0,17 ms al 90%, 0,19 al 99%, 0,32 nel caso peggiore; la prima in 52 frame, al massimo
+      0,19 ms;
+    - con il lock preso dopo il layout la seconda aspettava in 236–240 frame (0,13 ms al 90%, 0,51
+      nel caso peggiore), ma un glifo nuovo poteva aspettare dentro il layout, fuori dalla misura;
   - una volta per giro "Present lento" di 61–85 ms sulla seconda finestra quando lo script la
     ridimensiona; prima, allo stesso punto, 20–25 ms, più il "primo Present GPU" alla nascita.
     Deduzione: il driver prepara la swapchain al primo Present dopo il ridimensionamento invece che
@@ -650,8 +653,8 @@ condivise sono in `app.h`.
   - GPU persa simulata con due finestre affiancate: "GPU persa" una volta, "GPU ripristinata" in
     tutte e due (4 e 28 ms sul thread dell'interfaccia), tutte e due disegnano, GPU dedicata come
     prima (48,6 MB);
-  - `--gpu=warp` e `--gpu=hw`, una finestra: frame 0,11 e 0,08 ms di mediana, privata 23,8 e
-    74,5 MB;
+  - `--gpu=warp` e `--gpu=hw`, una finestra: frame 0,11 e 0,08 ms di mediana, privata 23,8 e 74,5
+    MB;
   - GPU persa simulata (`ZF_GPU_PERSA=4000`, una finestra): ripristino in 53 ms, di cui 32 sul
     thread dell'interfaccia; poi frame a 0,08 ms e GPU dedicata 26,7 MB come prima (il device
     vecchio liberato).
@@ -852,10 +855,10 @@ condivise sono in `app.h`.
     superiore: se la cartella corrente viene rinominata o spostata la segue
     (`GetFinalPathNameByHandleW`); se viene eliminata o finisce nel Cestino, risale di un livello.
     Aprire e chiudere le cartelle osservate lo fa il thread.
-  - **Timer dei riquadri:** il 3 (lista) e il 17 (anteprima) sono uno per la finestra: una
-    notifica li arma solo se nessun altro riquadro aspetta già (`panesWatchPending`), così nessuno
-    aspetta più di `WATCH_BATCH`. Su NTFS locale la cartella sopra non si rinomina finché gli
-    handle sono aperti: il suo percorso vero non cambia sotto l'osservatore.
+  - **Timer dei riquadri:** il 3 (lista) e il 17 (anteprima) sono uno per la finestra: una notifica
+    li arma solo se nessun altro riquadro aspetta già (`panesWatchPending`), così nessuno aspetta
+    più di `WATCH_BATCH`. Su NTFS locale la cartella sopra non si rinomina finché gli handle sono
+    aperti: il suo percorso vero non cambia sotto l'osservatore.
   - **Sottocartelle appena scritte:** NTFS tiene nella cartella sopra una copia delle date di ogni
     sottocartella e la aggiorna solo al primo accesso dopo una scrittura dentro. Aprendo una
     cartella, la lettura delle sottocartelle (dimensioni, anteprima) fa quell'accesso e arriva
@@ -884,8 +887,8 @@ condivise sono in `app.h`.
     stessa cartella sopra.
   - **Sole maiuscole:** una rinomina che cambia solo le maiuscole si segue allo stesso modo (i
     confronti di `onDirMoved` e del titolo distinguono le maiuscole), ma senza avviso; l'avviso
-    confronta il percorso nuovo con l'ultimo seguito (`A.watchPath`), non con `A.cur`, che con
-    A → A0 → A prima della rilettura è ancora A.
+    confronta il percorso nuovo con l'ultimo seguito (`A.watchPath`), non con `A.cur`, che con A →
+    A0 → A prima della rilettura è ancora A.
   - **Eventi:** quelli degli osservatori (stop, e per la lista il confronto) nascono in coppia da
     `eventPair`, una copia al thread e una alla finestra.
   - **Rete che cade:** una rilettura che fallisce perché la condivisione non si apre (`netBlocked`:
@@ -1020,21 +1023,20 @@ condivise sono in `app.h`.
   copia).
 - I 16 campi della lista che sono anche della scheda (cartella, voci, selezione, scorrimento,
   filtri, gruppi, ordinamento, vista) stanno in una base comune, `TabList`, di `ListPane` e di
-  `TabState`: `tabSwap` scambia la base in una riga, più la cronologia (`back`, `fwd`), che in
-  `App` è della navigazione (`ListNav`). Un campo nuovo della scheda va in `TabList` e si scambia
-  da solo.
-- Solo la scheda attiva di ogni riquadro è osservata dal suo watcher; quando una scheda torna attiva si ricarica in
-  background, e una scheda lasciata a metà caricamento riprende quando ci si torna. Le schede
-  aperte in background dalla stessa scheda si accodano in ordine, come nei browser.
+  `TabState`: `tabSwap` scambia la base in una riga, più la cronologia (`back`, `fwd`), che in `App`
+  è della navigazione (`ListNav`). Un campo nuovo della scheda va in `TabList` e si scambia da solo.
+- Solo la scheda attiva di ogni riquadro è osservata dal suo watcher; quando una scheda torna attiva
+  si ricarica in background, e una scheda lasciata a metà caricamento riprende quando ci si torna.
+  Le schede aperte in background dalla stessa scheda si accodano in ordine, come nei browser.
 - **Riapertura all'avvio** (opzione `riapri_schede`, spenta di solito):
   - **Il file** (la sessione; comportamento in DESIGN §7, "Finestre riaperte"): il processo
     principale tiene in `%APPDATA%\z-f\schede.txt` tutte le sue finestre mentre si lavora, con
     l'opzione accesa o spenta. Formato (`winsSerialize`, lo stesso di `riavvio-<pid>.txt`): le
-    schede della prima finestra (la principale, se è ancora aperta), poi ogni altra dopo la sua
-    riga `finestra=<posto>` (`placeText`). Per finestra: `profilo=<nome>` se c'è un profilo in uso,
-    la scheda attiva e, per ogni scheda, cartella e voce selezionata (`tabsSerialize`), anche delle
-    schede mai aperte. Finché il processo vive la prima riga è `aperto=<pid>,<nascita>` (l'ora
-    di creazione del processo, `procCreated`: un PID si riusa).
+    schede della prima finestra (la principale, se è ancora aperta), poi ogni altra dopo la sua riga
+    `finestra=<posto>` (`placeText`). Per finestra: `profilo=<nome>` se c'è un profilo in uso, la
+    scheda attiva e, per ogni scheda, cartella e voce selezionata (`tabsSerialize`), anche delle
+    schede mai aperte. Finché il processo vive la prima riga è `aperto=<pid>,<nascita>` (l'ora di
+    creazione del processo, `procCreated`: un PID si riusa).
   - **Più riquadri** (formato in testa alla sezione di `tabs.cpp`, "riapertura delle schede"): una
     finestra con più riquadri scrive al posto delle sole schede `riquadri=<albero>` (pre-ordine: `R`
     un riquadro, `A<n>` due affiancati, `S<n>` uno sopra l'altro, `n` per mille per il primo figlio:
@@ -1074,11 +1076,11 @@ condivise sono in `app.h`.
     aperta o chiusa, schede riaperte, profilo salvato o tolto, finestra spostata anche con la
     tastiera, ridimensionata, ingrandita) arma il timer 23 (`SESSION_SAVE_DELAY`, 1 s): una serie di
     cambi fa una scrittura sola, e il testo uguale all'ultimo non si scrive.
-  - **Chi aspetta:** una finestra entra nel file solo dopo aver creato il suo device
-    (`A.sessionOn`, `winRun`): una che non parte non lascia un falso crash. Finché la principale
-    non ha letto il file (`g_sessionStartWait`, da `sideStartFast` a `onStartTabs`, o finché il
-    messaggio non arriva) il timer non scrive: resta e riprova. Le chiusure (`sessionLeave`,
-    `sessionEnd`) scrivono comunque.
+  - **Chi aspetta:** una finestra entra nel file solo dopo aver creato il suo device (`A.sessionOn`,
+    `winRun`): una che non parte non lascia un falso crash. Finché la principale non ha letto il
+    file (`g_sessionStartWait`, da `sideStartFast` a `onStartTabs`, o finché il messaggio non
+    arriva) il timer non scrive: resta e riprova. Le chiusure (`sessionLeave`, `sessionEnd`)
+    scrivono comunque.
   - **Le parti del processo:** la tabella delle finestre (`g_session`) con `g_sessionLock`;
     `saveDataAsync` si chiama dentro il lock, così le versioni di due finestre vanno in coda
     nell'ordine giusto. Salva solo il processo principale (`g_sessionProc`): non quelli aperti con
@@ -1089,10 +1091,10 @@ condivise sono in `app.h`.
     prima di liberare il mutex); una che chiude insieme a lei ne esce dopo, sempre senza la riga.
   - **Finestre nascoste in attesa** (`closeDeferred`, `winHidden`, `SessionWin::hidden`): non
     contano come visibili; la sessione finisce con l'ultima che si vedeva, e con più nascoste resta
-    l'ultima chiusa (`hideSeq`), non la prima che finisce. Quella che finisce dopo non cambia il file.
-    Se una nascosta torna visibile (una cartella da fuori, `sessionReshown`) o ne parte una nuova
-    (`sessionOnTimer`, quando `sessionUpdateLocked` aggiunge la voce) il file torna con `aperto=` e
-    senza le finestre già finite (`sessionDropDeadLocked`).
+    l'ultima chiusa (`hideSeq`), non la prima che finisce. Quella che finisce dopo non cambia il
+    file. Se una nascosta torna visibile (una cartella da fuori, `sessionReshown`) o ne parte una
+    nuova (`sessionOnTimer`, quando `sessionUpdateLocked` aggiunge la voce) il file torna con
+    `aperto=` e senza le finestre già finite (`sessionDropDeadLocked`).
   - **Una finestra che parte mentre un'altra chiude:** quella che esce senza altre nel file resta
     come `gone` finché una nuova non entra (`sessionUpdateLocked` la toglie): se la nuova non parte
     (Direct3D, `CreateWindowEx`: `sessionAbandon`) il file ha ancora le finestre di prima, con
@@ -1125,9 +1127,9 @@ condivise sono in `app.h`.
       (`StartTabs::otherLive`, che spegne `g_sessionProc`).
   - **Dopo un crash** `onStartTabs`, prima di aprire le cartelle e solo con il device, scrive
     `riaperto=` con le finestre di prima, e ogni finestra del processo lo tiene fino a
-    `SESSION_REOPEN_GRACE` (10 s, `g_sessionReopenUntil`); ognuna aperta in quel tempo arma il
-    timer 24 (`sessionReopenArm`) e allora salva subito (non dopo il secondo di `sessionTouch`),
-    così il file torna `aperto=` anche se la principale è stata chiusa prima.
+    `SESSION_REOPEN_GRACE` (10 s, `g_sessionReopenUntil`); ognuna aperta in quel tempo arma il timer
+    24 (`sessionReopenArm`) e allora salva subito (non dopo il secondo di `sessionTouch`), così il
+    file torna `aperto=` anche se la principale è stata chiusa prima.
   - **Riapertura:** `onStartTabs` toglie i blocchi `finestra=` (le altre finestre, aperte dopo il
     primo frame da `restartOpenRest`, come dopo un aggiornamento) e `tabsRestore` apre la scheda
     attiva; le altre restano in attesa come quelle aperte in background. Avviando [z]f su una
@@ -1136,8 +1138,8 @@ condivise sono in `app.h`.
   - *Misurato* (5/12/2026, z-f-dev MSVC): una sessione con due finestre riaperte dopo una chiusura
     forzata, una chiusa e poi l'altra, 4 scritture; avvio e chiusura di una finestra sola, 2. Il
     numero va nel registro alla chiusura ("sessione: scritture", nel codice). Non misurato: la
-    lettura di `schede.txt` all'avvio con l'opzione spenta (`--prova-avvio` è un processo a sé,
-    che non lo legge).
+    lettura di `schede.txt` all'avvio con l'opzione spenta (`--prova-avvio` è un processo a sé, che
+    non lo legge).
 - **Profili** (`profiles.cpp`; comportamento in DESIGN §7, "Profili"): per ogni finestra del
   processo il suo posto (`finestra=<posto>`, `placeText`), le righe dell'anteprima di
   `impostazioni.txt` (`anteprima`, `anteprima_posizione`, `anteprima_larghezza`,
@@ -1145,8 +1147,8 @@ condivise sono in `app.h`.
   `barra_laterale_larghezza`, `preferiti_aperti`, `unita_aperte`, `anteprima_vista`, scritte nel
   blocco del riquadro attivo e lette da `panePrevLine`/`winPrevKey`, che per profili, `schede.txt` e
   riavvio sono le stesse righe dell'anteprima) e quelle di `tabsSerialize`, salvate con un nome.
-  Senza le cinque righe (file di prima) restano quelle della finestra, all'avvio `impostazioni.txt`; `startPrev` le mette dopo di esso
-  anche per un riquadro solo.
+  Senza le cinque righe (file di prima) restano quelle della finestra, all'avvio `impostazioni.txt`;
+  `startPrev` le mette dopo di esso anche per un riquadro solo.
   - **Il file** `profili.txt`: un blocco per profilo che comincia con `profilo=<nome>`, poi le
     finestre (`profWins`), ognuna dalla sua riga `finestra=`: prima quella che ha salvato, poi le
     altre dall'alto in basso (`profOthers`, `FindWindowExW` le dà nell'ordine dello schermo). Le
@@ -1170,9 +1172,9 @@ condivise sono in `app.h`.
   - **Salvare** (`profileSave`): la finestra prende la sua parte (`profileCapture`) e la chiede alle
     altre con `WM_APP_PROFGATHER` (un `ProfGather` comune, con un posto per parte e il contatore
     `left`); ognuna la prepara sul suo thread e scala il contatore (`profGatherPart`); l'ultima
-    manda l'esito a chi salva (`PROF_GATHERED`), che scrive (`profileSaveDone`) e solo allora
-    manda il nome alle finestre che hanno risposto (`PROF_NAMED`, `profileShow`). Nessuna attesa:
-    il thread UI non aspetta le altre finestre;
+    manda l'esito a chi salva (`PROF_GATHERED`), che scrive (`profileSaveDone`) e solo allora manda
+    il nome alle finestre che hanno risposto (`PROF_NAMED`, `profileShow`). Nessuna attesa: il
+    thread UI non aspetta le altre finestre;
     - una finestra che chiude prima di rispondere scala il contatore da `winDrainPosted`, senza la
       sua parte; se chiude chi salva, il salvataggio si perde e nessuna mostra il nome.
   - **Lettura:** il thread veloce dell'avvio (un file in più, piccolo o assente) e un thread a ogni
@@ -1199,43 +1201,43 @@ condivise sono in `app.h`.
       ferma e un avviso lo dice, una volta. Alla chiusura (`WinLive::profClosing`, da `WM_DESTROY` e
       `WM_ENDSESSION`) nessun messaggio alla finestra; `profili.txt` resta in coda per il
       `saveFlush` di fine processo.
-  - **Al posto delle schede** (`profileOpen`): la finestra prende la prima parte, le altre
-    finestre dall'alto le parti dopo (`WM_APP_PROFAPPLY`, `ProfApply`); quelle che mancano si aprono
+  - **Al posto delle schede** (`profileOpen`): la finestra prende la prima parte, le altre finestre
+    dall'alto le parti dopo (`WM_APP_PROFAPPLY`, `ProfApply`); quelle che mancano si aprono
     (`winOpenPlaced`), quelle in più ricevono `WM_CLOSE` (che aspetta le operazioni sui file in
     corso, `closeDeferred`).
   - **Una parte in una finestra** (`profileApply`): prima il posto (`winPlaceSet`,
     `SetWindowPlacement`; Windows riporta sullo schermo un posto che non c'è più), poi i riquadri di
-    prima che se ne vanno (`panesCollapse`: `paneClose` per ognuno tranne l'attivo), poi
-    l'anteprima del riquadro attivo del profilo (`profilePreview`: `settingsApply` sulle righe del
-    profilo, poi `previewPlace` e `previewToggle`, che sanno cosa liberare e ridisporre), poi
-    `panesRestore` con `PR_APPLY` (sezione "Riquadri", "Salvare e riaprire");
+    prima che se ne vanno (`panesCollapse`: `paneClose` per ognuno tranne l'attivo), poi l'anteprima
+    del riquadro attivo del profilo (`profilePreview`: `settingsApply` sulle righe del profilo, poi
+    `previewPlace` e `previewToggle`, che sanno cosa liberare e ridisporre), poi `panesRestore` con
+    `PR_APPLY` (sezione "Riquadri", "Salvare e riaprire");
     - le schede del riquadro che c'è (`tabsReplace`): quelle del profilo entrano in attesa in fondo,
       la sua scheda attiva diventa quella della finestra con `tabActivate` (che rimette la vecchia
       nel suo guscio), poi le vecchie si chiudono con `tabClose`: nessuna lettura in più, nessuno
       stato da rifare a mano; gli altri riquadri del profilo si creano dopo.
   - **Chi resta davanti** (`winPutBehind`, `main.cpp`): le finestre applicate o create vanno sotto
-    quella che apre il profilo. `SW_SHOWNOACTIVATE` non attiva ma mette in cima, e ingrandire
-    attiva (Windows non ha un "ingrandisci senza attivare"): la finestra si mette sotto con
-    `SetWindowPos` e, se ha preso il primo piano, lo restituisce con `SetForegroundWindow` (riesce:
-    il processo è quello in primo piano). Lo stesso per le altre finestre di un riavvio o di un
-    crash (`winRun`, `WinStart::behind`).
+    quella che apre il profilo. `SW_SHOWNOACTIVATE` non attiva ma mette in cima, e ingrandire attiva
+    (Windows non ha un "ingrandisci senza attivare"): la finestra si mette sotto con `SetWindowPos`
+    e, se ha preso il primo piano, lo restituisce con `SetForegroundWindow` (riesce: il processo è
+    quello in primo piano). Lo stesso per le altre finestre di un riavvio o di un crash (`winRun`,
+    `WinStart::behind`).
   - **In una finestra nuova** (`profileOpenNew`): una finestra nello stesso processo
-    (`winOpenPlaced`, `main.cpp`, con `winLaunch` come "Nuova finestra") al posto della prima
-    parte, con tutte le righe del profilo in `A.startLines` (`profStartLines`): le altre parti dopo
-    le loro righe `finestra=`. Si aprono a catena, come dopo un aggiornamento (`onStartTabs`,
+    (`winOpenPlaced`, `main.cpp`, con `winLaunch` come "Nuova finestra") al posto della prima parte,
+    con tutte le righe del profilo in `A.startLines` (`profStartLines`): le altre parti dopo le loro
+    righe `finestra=`. Si aprono a catena, come dopo un aggiornamento (`onStartTabs`,
     `restartOpenRest`): ogni finestra, dopo il suo primo frame, apre solo la successiva, sotto di
     sé, con le righe che restano;
     - *perché a catena:* così l'ordine è certo; il costo è una finestra alla volta, più lento con
       molte finestre;
-    - il thread veloce di ognuna toglie le righe della sua anteprima (`profSplitPrev`) e le mette
-      in fondo a quelle di `impostazioni.txt` (valgono loro, senza riscrivere il file);
+    - il thread veloce di ognuna toglie le righe della sua anteprima (`profSplitPrev`) e le mette in
+      fondo a quelle di `impostazioni.txt` (valgono loro, senza riscrivere il file);
     - le righe vengono dalla memoria, anche di un salvataggio non ancora scritto: nessuna attesa del
       file. Un avviso se non parte il thread, la finestra o Direct3D (`startFailed`,
       `winStartFailed`). `procStart` (`CreateProcessW` su un thread, `WM_APP_STARTFAIL`,
       `onStartFail`) resta per Esplora file su uno zip.
-  - **`--profilo=<nome>`** sulla riga di comando: il thread veloce cerca il profilo
-    (`profileFind`) e lo consegna come le righe di una finestra nuova (`profStartLines`); la prima
-    resta dove la mette Windows. Un nome che non c'è: la cartella utente e un avviso. Se `profili.txt` non si
+  - **`--profilo=<nome>`** sulla riga di comando: il thread veloce cerca il profilo (`profileFind`)
+    e lo consegna come le righe di una finestra nuova (`profStartLines`); la prima resta dove la
+    mette Windows. Un nome che non c'è: la cartella utente e un avviso. Se `profili.txt` non si
     legge (riprovato `SAVE_TRIES` volte) l'avviso dice "profili.txt non si legge", non "profilo non
     trovato".
   - **Il nome sul pulsante** lo misura `titleLayout` (`app.cpp`, la barra del titolo: `layout()`
@@ -1247,10 +1249,10 @@ condivise sono in `app.h`.
     chiamata, solo con un profilo in uso.
   - **Le schede del primo riquadro** cominciano a `max(paneX, fine del blocco) + GAP_S`
     (`tabStripX`), quindi a `paneX + GAP_S` come negli altri riquadri. ▯ è `CH_SIDEBAR` in
-    `chromeRect`, della barra del titolo come ⚙. `panesMinSize` conta la barra laterale al suo minimo
-    (`SIDE_MIN`) anche con un riquadro solo, senza dipendere dalla larghezza di adesso; `sideMaxW`
-    la ferma prima che stringa il riquadro sotto `PANE_MIN_W`; `sidebarToggle` chiama `panesFit`
-    mostrandola; `g_dpiTo` dà i minimi con la scala di arrivo durante `WM_DPICHANGED`.
+    `chromeRect`, della barra del titolo come ⚙. `panesMinSize` conta la barra laterale al suo
+    minimo (`SIDE_MIN`) anche con un riquadro solo, senza dipendere dalla larghezza di adesso;
+    `sideMaxW` la ferma prima che stringa il riquadro sotto `PANE_MIN_W`; `sidebarToggle` chiama
+    `panesFit` mostrandola; `g_dpiTo` dà i minimi con la scala di arrivo durante `WM_DPICHANGED`.
   - *Misurato* (1/12/2026, `--prova-avvio`, 8 giri alternati, mediane di "contenuto" e "icone"):
     con `profili.txt` (2 profili) 41,1 e 68,0 ms, senza 49,9 e 76,7 (la variazione da un avvio
     all'altro è 36–112 ms); un profilo in una finestra nuova (`--profilo=Lavoro`: 2 schede,
@@ -1293,23 +1295,23 @@ messaggio a ognuna, senza attese.
 
 ## Riquadri
 
-La finestra si divide in riquadri affiancati (DESIGN §7, "Riquadri", e §10, "Riquadri affiancati").
+La finestra si divide in riquadri affiancati (DESIGN §7, "Riquadri").
 Ogni riquadro ha i suoi osservatori e le sue miniature, anche se non è quello attivo (sotto).
 
 **Come funziona** (`panes.cpp`, tipi in `app.h`).
 
 - **Un riquadro** è la lista con la sua navigazione e le sue schede, la riga del percorso e
-  l'anteprima, con aperta, posizione e misure sue. La parte che il codice usa con `A.` è
-  `PaneState` (`ListPane`, `ListNav`, `tabs`/`tab`/`tabOpenAfter`, `prevOpen`, `prevBottom`,
-  `prevWidth`, `prevHeight`, il rettangolo `prevX`…`prevH`), base di `App`; il resto è la riga del
-  percorso (`CrumbBar`, `CB`), l'anteprima (`Preview`, `PV`) e la texture del contenuto
-  dell'anteprima (`G.prevTex`, `G.prevSrv`). Della finestra restano barra laterale, menu, mouse
-  (hover delle schede compreso), vista delle cartelle dell'anteprima (`prevZoom`) e anteprima
-  formattata (`prevFormat`), misure di F12.
+  l'anteprima, con aperta, posizione e misure sue. La parte che il codice usa con `A.` è `PaneState`
+  (`ListPane`, `ListNav`, `tabs`/`tab`/`tabOpenAfter`, `prevOpen`, `prevBottom`, `prevWidth`,
+  `prevHeight`, il rettangolo `prevX`…`prevH`), base di `App`; il resto è la riga del percorso
+  (`CrumbBar`, `CB`), l'anteprima (`Preview`, `PV`) e la texture del contenuto dell'anteprima
+  (`G.prevTex`, `G.prevSrv`). Della finestra restano barra laterale, menu, mouse (hover delle schede
+  compreso), vista delle cartelle dell'anteprima (`prevZoom`) e anteprima formattata (`prevFormat`),
+  misure di F12.
 - **Il riquadro attivo vive nei campi della finestra** (la base di `App`, `*t_cb`, `*t_pv`, la
   texture in `G`), così il codice resta scritto con `A.`, `CB` e `PV`. `A.panes` è l'elenco dei
-  riquadri (`Pane`: `id`, `PaneState st`, i puntatori `cb`, `pv` e la texture), `A.pane` l'indice
-  di quello attivo, il cui `Pane` è un guscio vuoto, come le schede.
+  riquadri (`Pane`: `id`, `PaneState st`, i puntatori `cb`, `pv` e la texture), `A.pane` l'indice di
+  quello attivo, il cui `Pane` è un guscio vuoto, come le schede.
 - **`PaneOn`** (lo scope, come `PaneScope` per la lista dell'anteprima) rende attivo per un momento
   un altro riquadro: `paneExchange` scambia `PaneState` (una riga), i puntatori `t_cb` e `t_pv` e la
   texture, prima con il guscio di quello attivo e poi con il riquadro chiesto (`paneEnter`);
@@ -1330,21 +1332,21 @@ Ogni riquadro ha i suoi osservatori e le sue miniature, anche se non è quello a
     `PaneOn` (`paneOfListGen`); con un riquadro solo non ce n'è mai, e `onListing` fa il suo solito;
   - l'anteprima: ogni `Preview` ha un `id` e la sua generazione più recente in un `shared_ptr`
     (`Preview::latest`, copiato in `PvReq::latest`): le richieste di un'anteprima non superano
-    quelle di un'altra. Il risultato riporta l'`id` (`PvRes::owner`) e `onPreviewResult` lo
-    consegna al suo riquadro (`paneOfPreview`); di un riquadro chiuso si scarta;
-  - il menu del percorso è solo del riquadro attivo: un menu di un altro riquadro ha una
-    generazione che non è la sua e si scarta;
+    quelle di un'altra. Il risultato riporta l'`id` (`PvRes::owner`) e `onPreviewResult` lo consegna
+    al suo riquadro (`paneOfPreview`); di un riquadro chiuso si scarta;
+  - il menu del percorso è solo del riquadro attivo: un menu di un altro riquadro ha una generazione
+    che non è la sua e si scarta;
   - **gli osservatori** sono di ogni riquadro (`ListNav`: `watchStop`, `watchThread`,
     `watchCheckEv`, `watchPath`, `watchChk`; per l'anteprima `Preview::watch`, `PvWatch`): la lista
-    osserva la cartella della sua scheda attiva (con la superiore, per lo spostamento) e
-    l'anteprima la cartella che mostra (solo locali);
+    osserva la cartella della sua scheda attiva (con la superiore, per lo spostamento) e l'anteprima
+    la cartella che mostra (solo locali);
     - le notifiche (`WM_APP_DIRCHANGED`, `WM_APP_DIRMOVED`, `WM_APP_PVCHANGED`) portano la
       generazione, e `watchDeliver` le consegna al riquadro che la riconosce, in un suo `PaneOn`
-      (dentro un `PaneScope` all'uscita, con `g_paneAfter`; senza un riquadro si scartano,
-      liberando il percorso di `DIRMOVED`);
+      (dentro un `PaneScope` all'uscita, con `g_paneAfter`; senza un riquadro si scartano, liberando
+      il percorso di `DIRMOVED`);
     - i timer 3 (liste) e 17 (anteprime) sono uno per finestra: restano armati finché un riquadro
-      aspetta una rilettura (`panesWatchPending`) e scattando le fanno tutte (`panesWatchTimer`);
-      il confronto della data dopo la lettura (`WatchCheck`) è di ogni osservatore;
+      aspetta una rilettura (`panesWatchPending`) e scattando le fanno tutte (`panesWatchTimer`); il
+      confronto della data dopo la lettura (`WatchCheck`) è di ogni osservatore;
     - si fermano chiudendo un riquadro (`paneCloseLast`) o la finestra (`panesWatchStop`), e
       disconnettendo un'unità di rete (`netStart`: ogni riquadro sull'unità va a Questo PC e i
       thread degli osservatori si aspettano tutti);
@@ -1357,28 +1359,28 @@ Ogni riquadro ha i suoi osservatori e le sue miniature, anche se non è quello a
       `driveBit`): una cartella su un'unità che manca ancora, riletta all'arrivo di un'altra,
       ridarebbe i suoi avvisi d'errore;
     - una condivisione che torna raggiungibile non lo segnala (documentazione Microsoft,
-      `DEV_BROADCAST_VOLUME`: i messaggi delle unità di rete partono per un evento hardware, non
-      per i comandi di rete; del ritorno di un server non dice niente): lì resta l'attivazione, o F5.
+      `DEV_BROADCAST_VOLUME`: i messaggi delle unità di rete partono per un evento hardware, non per
+      i comandi di rete; del ritorno di un server non dice niente): lì resta l'attivazione, o F5.
 - **Avvisi:** testo, tipo, scadenza, `noticeKeep` e `noticeGen` sono in `PaneState`, quindi di ogni
-  riquadro: un `notice` dentro il `PaneOn` di un riquadro non attivo (cartella sparita,
-  spostata) resta suo e si disegna nella sua barra in fondo (DESIGN §7, "Avvisi dei riquadri").
-  Non sono in `ListPane`, così uno scritto nel `PaneScope` dell'anteprima resta del riquadro. Il
-  timer 1 è uno per finestra: `panesNoticeTimer` toglie gli avvisi scaduti di tutti i riquadri
-  (`noticeUntil`) e si riarma per il primo che resta; "Estrazione dall'archivio…" finito si toglie
-  in tutti (`onZipJob`), perché si rinnova nel riquadro attivo di quel momento.
+  riquadro: un `notice` dentro il `PaneOn` di un riquadro non attivo (cartella sparita, spostata)
+  resta suo e si disegna nella sua barra in fondo (DESIGN §7, "Avvisi dei riquadri"). Non sono in
+  `ListPane`, così uno scritto nel `PaneScope` dell'anteprima resta del riquadro. Il timer 1 è uno
+  per finestra: `panesNoticeTimer` toglie gli avvisi scaduti di tutti i riquadri (`noticeUntil`) e
+  si riarma per il primo che resta; "Estrazione dall'archivio…" finito si toglie in tutti
+  (`onZipJob`), perché si rinnova nel riquadro attivo di quel momento.
 - **Chiusura e device:** `panesFree` (in `winStateFree`, prima del device) libera texture, riga del
   percorso e anteprima dei riquadri non attivi; `panesDeviceChanged` (in `hybrid.cpp`, dopo
   `previewUpload`) rifà le loro texture sul device nuovo.
-- **L'albero delle divisioni** (`A.paneTree`, `PaneNode`): ogni nodo è una foglia (un riquadro,
-  per `id`) o una divisione in due (`a`, `b`, `down`, `frac`); la radice è il nodo 0, l'albero è
-  vuoto con un riquadro solo. I minimi di un nodo (`paneMinW`/`paneMinH`) sommano quelli dei figli
+- **L'albero delle divisioni** (`A.paneTree`, `PaneNode`): ogni nodo è una foglia (un riquadro, per
+  `id`) o una divisione in due (`a`, `b`, `down`, `frac`); la radice è il nodo 0, l'albero è vuoto
+  con un riquadro solo. I minimi di un nodo (`paneMinW`/`paneMinH`) sommano quelli dei figli
   affiancati; `panesMinSize` dà a `WM_GETMINMAXINFO` la misura minima della finestra, e `sideMaxW`
   ferma la barra laterale prima che stringa i riquadri.
 - **Layout:** `panesLayout` (da `layout`, dopo le misure della finestra) dà a ogni foglia il suo
-  rettangolo (`paneX`…`paneH`, con 1 px di bordo tra i due figli e ognuno almeno al suo minimo),
-  poi le sue righe in alto (`rowX0`, `rowX1`, `topRow`, `firstPane`, `lastPane`) e il suo
-  `paneLayout` (schede, percorso, lista, anteprima, barra in fondo, tutti in `PaneState`), in un
-  `PaneOn` per gli altri riquadri.
+  rettangolo (`paneX`…`paneH`, con 1 px di bordo tra i due figli e ognuno almeno al suo minimo), poi
+  le sue righe in alto (`rowX0`, `rowX1`, `topRow`, `firstPane`, `lastPane`) e il suo `paneLayout`
+  (schede, percorso, lista, anteprima, barra in fondo, tutti in `PaneState`), in un `PaneOn` per gli
+  altri riquadri.
 - **Disegno** (`panesDraw`, da `render`): prima gli altri riquadri, ognuno in un `PaneOn` con
   `previewSync` (la sua anteprima segue la lista arrivata mentre non era attivo) e il suo ritaglio
   (`clipOuterBegin`: le forbici dell'anteprima e degli elenchi si intersecano con quelle del
@@ -1398,9 +1400,9 @@ Ogni riquadro ha i suoi osservatori e le sue miniature, anche se non è quello a
     rilegge.
   - I timer della finestra (12 e 20) non si spengono dentro un `PaneOn`.
 - **Mouse e tastiera:** la rotellina (anche Maiusc e di lato) scorre un riquadro non attivo in un
-  `PaneOn` senza attivarlo. F6 e Shift+F6 (`paneNext`) girano le foglie in ordine.
-  `WM_NCHITTEST` dice `HTCAPTION` sullo spazio vuoto della fila di schede in alto di qualunque
-  riquadro (`tabHit` in un `PaneOn`) e `HTCLIENT` sui bordi tra i riquadri.
+  `PaneOn` senza attivarlo. F6 e Shift+F6 (`paneNext`) girano le foglie in ordine. `WM_NCHITTEST`
+  dice `HTCAPTION` sullo spazio vuoto della fila di schede in alto di qualunque riquadro (`tabHit`
+  in un `PaneOn`) e `HTCLIENT` sui bordi tra i riquadri.
 - **Dividere e chiudere:** `paneSplit` crea il `Pane` nuovo (riga del percorso e anteprima nuove,
   scelte dell'anteprima copiate), divide la foglia, attiva il nuovo e ci naviga con la stessa
   cartella e voce; sotto il minimo, `notice`.
@@ -1412,27 +1414,28 @@ Ogni riquadro ha i suoi osservatori e le sue miniature, anche se non è quello a
 - **Dividere da una scheda trascinata:** `paneSplitWith` (sotto, "Scheda trascinata"), e
   `paneSplitOk` dice se una metà starebbe sopra il minimo. La divisione dei due modi è in un posto
   solo: `paneTreeCanSplit` (prima di costruire il riquadro nuovo, così chi chiama non ha niente da
-  disfare), `paneNewFrom` (le scelte dell'anteprima ereditate) e `paneTreeSplit` (i nodi dell'albero).
+  disfare), `paneNewFrom` (le scelte dell'anteprima ereditate) e `paneTreeSplit` (i nodi
+  dell'albero).
 - **Scheda trascinata** (`tabdrag.cpp`, stato in `App::tdrag`, `TabDragState`). La pressione su una
   scheda la attiva (come sempre) e arma il gesto (`tabDragArm`, mouse catturato); oltre `SM_CXDRAG`
   parte, e a ogni movimento `tabDragTarget` decide dove cadrebbe, dai rettangoli dell'ultimo frame,
   senza toccare stato: `TDK_SLOT` tra due schede della fila di un riquadro (con `PaneOn` per la sua
-  `tabWidth`), `TDK_SPLIT` nella fascia `PANE_DROP_EDGE` di un lato del corpo (se `paneSplitOk` e non
-  è l'unica scheda del suo riquadro), `TDK_HOME` dove già sta. Sotto un menu, le opzioni, "Vai a" o
-  il pannello F12 non c'è bersaglio.
+  `tabWidth`), `TDK_SPLIT` nella fascia `PANE_DROP_EDGE` di un lato del corpo (se `paneSplitOk` e
+  non è l'unica scheda del suo riquadro), `TDK_HOME` dove già sta. Sotto un menu, le opzioni, "Vai
+  a" o il pannello F12 non c'è bersaglio.
 - **Il rilascio** (`tabDragCommit`) lavora su una copia dello stato (`tabDragEnd` azzera `A.tdrag`
-  prima), perciò `tabDragIndex` prende lo stato da guardare. `tabMove` fa il rotate dei gusci (quello
-  vuoto della scheda attiva si sposta con lei, `A.tab` la segue).
-- **Tra riquadri:** `tabTake` fa uscire la scheda con tutto lo stato (quella attiva lascia il posto a
-  una vicina con `tabActivate`; l'unica del riquadro mette il suo stato vivo nel guscio con
+  prima), perciò `tabDragIndex` prende lo stato da guardare. `tabMove` fa il rotate dei gusci
+  (quello vuoto della scheda attiva si sposta con lei, `A.tab` la segue).
+- **Tra riquadri:** `tabTake` fa uscire la scheda con tutto lo stato (quella attiva lascia il posto
+  a una vicina con `tabActivate`; l'unica del riquadro mette il suo stato vivo nel guscio con
   `tabSwap`) e poi `tabPut` la mette nel `PaneOn` del riquadro di arrivo, dove diventa attiva, o
   `paneSplitWith` la mette da sola nel riquadro nuovo. Il riquadro d'arrivo diventa attivo, e se la
   scheda era l'ultima quello di partenza si chiude (`paneClose`).
 - **Cosa viaggia con la scheda:** l'id (`TabState::id`) è del guscio e la accompagna; la cartella
   (`Listing`) passa col guscio, mai copiata né liberata (salvo nel caso della finestra nuova).
-- **Annullare:** Esc (anche con la scheda solo premuta, sotto la soglia: `tabDragEnd(false)` dà
-  vero e Esc non continua nella catena) e `WM_CAPTURECHANGED` annullano; fuori da ogni destinazione
-  non succede niente.
+- **Annullare:** Esc (anche con la scheda solo premuta, sotto la soglia: `tabDragEnd(false)` dà vero
+  e Esc non continua nella catena) e `WM_CAPTURECHANGED` annullano; fuori da ogni destinazione non
+  succede niente.
 - **Input ignorato:** col gesto armato (`TabDragState::busy`) il tasto destro, il centrale e la
   rotellina (anche di lato), i tasti laterali e `WM_APPCOMMAND` non rispondono (`input.cpp`); con la
   scheda in mano (`tdrag.on`) `onKey` e `onChar` ignorano tutto tranne Esc. Il rilascio non fa
@@ -1446,9 +1449,9 @@ Ogni riquadro ha i suoi osservatori e le sue miniature, anche se non è quello a
   disco né allocazioni.
 - **Fuori dalla finestra:** col mouse catturato le coordinate escono dall'area client; fuori da
   `GetClientRect` il bersaglio è `TDK_WINDOW` (non se è l'unica scheda dell'unico riquadro). Il
-  rilascio fa `tabTake`, libera la cartella (`delete t.cur`: la finestra nuova la rilegge), chiude il
-  riquadro se era l'ultima scheda e apre `winOpenNew(percorso, "", &posto, pc)` (`pc`: il percorso
-  vuoto è Questo PC, non la cartella utente).
+  rilascio fa `tabTake`, libera la cartella (`delete t.cur`: la finestra nuova la rilegge), chiude
+  il riquadro se era l'ultima scheda e apre `winOpenNew(percorso, "", &posto, pc)` (`pc`: il
+  percorso vuoto è Questo PC, non la cartella utente).
 - **Il posto della finestra nuova** (`WinStart::place`, `placeState` 0, in primo piano) è il
   rettangolo normale della finestra di partenza, col mouse sulla sua fila di schede a
   `TAB_WINDOW_GRAB` dal bordo sinistro. Il mouse è in coordinate dello schermo e
@@ -1477,27 +1480,28 @@ Ogni riquadro ha i suoi osservatori e le sue miniature, anche se non è quello a
   - *Misurato* (9/12/2026, z-f-dev MSVC, 3 riquadri): testo della sessione (`tabsSaveText`)
     0,02–0,03 ms; ricreare i riquadri (`panesRestore`, voce "riquadri: riaperti" nel registro) 0,21
     ms sul thread UI, le letture partono sui thread come per una cartella aperta.
-- **Timer:** l'1 (avvisi) si riarma finché un riquadro ha un avviso (`panesNoticeTimer`, sopra);
-  il 2 ("caricamento…") finché un riquadro qualsiasi carica (`panesLoadingTimer`); l'11 (coda
-  delle anteprime) fa `pvPump` per tutti (`panesOthers`); il 12 ridisegna e basta.
+- **Timer:** l'1 (avvisi) si riarma finché un riquadro ha un avviso (`panesNoticeTimer`, sopra); il
+  2 ("caricamento…") finché un riquadro qualsiasi carica (`panesLoadingTimer`); l'11 (coda delle
+  anteprime) fa `pvPump` per tutti (`panesOthers`); il 12 ridisegna e basta.
 - *Misurato* (8/12/2026, z-f-dev MSVC, un riquadro, `avvio-confronto.sh`, due volte 10 giri con
   l'ordine invertito): contenuto 53,8 e 51,8 ms, icone 85,6 e 80,1, frame 0,11 ms.
 - *Misurato, memoria di più riquadri* (8/12/2026, z-f-dev MSVC, 16 immagini in Icone in ogni
   riquadro, `prove\memoria.ps1`, un processo nuovo che divide fino a 4 riquadri), con 1 · 2 · 4
   riquadri:
-  - memoria privata 143,9 · 145,7 · 146,3 MB (circa 0,8 MB per riquadro), working set 75,6 · 76,7
-    · 77,2 MB;
-  - scheda video 112,5 · 112,8 · 113,3 MB (circa 0,3 MB: gli atlanti sono due per finestra),
-    handle 695 · 706 · 721, thread 66 · 67 · 67;
+  - memoria privata 143,9 · 145,7 · 146,3 MB (circa 0,8 MB per riquadro), working set 75,6 · 76,7 ·
+    77,2 MB;
+  - scheda video 112,5 · 112,8 · 113,3 MB (circa 0,3 MB: gli atlanti sono due per finestra), handle
+    695 · 706 · 721, thread 66 · 67 · 67;
   - frame con 4 riquadri in Icone: mediana 0,09 ms, 90% 0,16, 99% 0,70.
 - *Misurato* (8/12/2026, z-f-dev MSVC, 100%, finestra 2300 × 1250, una finestra dopo l'altra con le
-  stesse azioni: rotellina, mouse, frecce): con un riquadro (481 frame) frame (CPU) mediana
-  0,15 ms, 90% 0,22, 99% 1,23; con 4 riquadri con lista e anteprima (640 frame) mediana 0,21 ms,
-  90% 0,29, 99% 0,48. In F12, con 4 riquadri: preparazione 0,32 ms (peggiore 0,63), lavoro GPU 0,06.
+  stesse azioni: rotellina, mouse, frecce): con un riquadro (481 frame) frame (CPU) mediana 0,15 ms,
+  90% 0,22, 99% 1,23; con 4 riquadri con lista e anteprima (640 frame) mediana 0,21 ms, 90% 0,29,
+  99% 0,48. In F12, con 4 riquadri: preparazione 0,32 ms (peggiore 0,63), lavoro GPU 0,06.
 
 **Perché così.** Come per le schede e per la lista dell'anteprima: il riquadro attivo nei campi di
-sempre lascia intatte le circa 4000 righe scritte con `A.` (DESIGN §10, "Modello nel codice"), e
-uno scambio costa qualche spostamento di vettori.
+sempre lascia intatte le circa 4000 righe scritte con `A.` (circa 1550 a campi di `ListPane`, 310
+alla navigazione, 170 alle schede; un puntatore al riquadro attivo in ogni accesso ne avrebbe
+cambiate circa 1900), e uno scambio costa qualche spostamento di vettori.
 
 ## Icone
 
@@ -1550,11 +1554,11 @@ uno scambio costa qualche spostamento di vettori.
 
 **Come funziona** (`thumbs.cpp`; comportamento visibile in DESIGN §7, "Viste e zoom").
 
-- **Tante liste:** la lista e l'anteprima di una cartella di ogni riquadro (DESIGN §10) possono
-  essere in Icone insieme, anche quelle dei riquadri non attivi.
-  - Ognuna è un `ThClient` (cartella, lato del riquadro, voci volute, contatore di generazione),
-    in `TH.c` per chiave (`thClientKey`: id del riquadro × 2, più 1 per l'anteprima; `thClientGet`
-    lo crea, `thClientFind` lo cerca, `thPaneClosed` lo toglie chiudendo il riquadro).
+- **Tante liste:** la lista e l'anteprima di una cartella di ogni riquadro possono essere in Icone
+  insieme, anche quelle dei riquadri non attivi.
+  - Ognuna è un `ThClient` (cartella, lato del riquadro, voci volute, contatore di generazione), in
+    `TH.c` per chiave (`thClientKey`: id del riquadro × 2, più 1 per l'anteprima; `thClientGet` lo
+    crea, `thClientFind` lo cerca, `thPaneClosed` lo toglie chiudendo il riquadro).
     - La generazione più recente è condivisa con i thread (`ThClient::latest`, copiata in
       `ThumbReq::latest`: `thGone`, e `PvReq::latest` per WIC): senza un array fisso, i riquadri
       sono quanti si vuole. Un risultato per un riquadro chiuso entra comunque nella mappa (la
@@ -1566,13 +1570,13 @@ uno scambio costa qualche spostamento di vettori.
     `G.thumbTex[TC_LIST]` e `[TC_PREVIEW]`), condivisi da tutti i riquadri, con posti grandi quanto
     il più grande tra i riquadri in Icone (`ThAtlas::slotPx`, `thumbsFrame`): una lista a zoom
     piccolo accanto a una a zoom grande non fa rifare l'atlante a ogni frame.
-    - Solo quando quel lato cresce, o scende alla metà o meno, l'atlante si rifà, e le copie
-      in RAM tornano sulla GPU senza rileggere. Nasce a metà frame: `thAtlasEnsure` disegna i quad
-      in coda e lega la texture nuova. Quello delle anteprime ha i posti in più (la radice del
-      numero di anteprime in Icone, fino al lato massimo) quando nasce.
-    - Una voce sta nell'atlante della lista che l'ha disegnata per prima (`ThumbEntry::atlas`) e
-      le altre liste la disegnano da lì (la stessa icona grande); lo shader sceglie la
-      texture dalla U (+3 le liste, +4 le anteprime).
+    - Solo quando quel lato cresce, o scende alla metà o meno, l'atlante si rifà, e le copie in RAM
+      tornano sulla GPU senza rileggere. Nasce a metà frame: `thAtlasEnsure` disegna i quad in coda
+      e lega la texture nuova. Quello delle anteprime ha i posti in più (la radice del numero di
+      anteprime in Icone, fino al lato massimo) quando nasce.
+    - Una voce sta nell'atlante della lista che l'ha disegnata per prima (`ThumbEntry::atlas`) e le
+      altre liste la disegnano da lì (la stessa icona grande); lo shader sceglie la texture dalla U
+      (+3 le liste, +4 le anteprime).
     - *Perché due e non uno per riquadro:* con un atlante solo i posti erano grandi quanto il
       riquadro più grande, e una lista al 20% a finestra ingrandita (circa 270 voci visibili, 256
       posti da 256 px a 100%) li occupava tutti: le miniature dell'anteprima restavano vuote. Uno
@@ -1580,12 +1584,12 @@ uno scambio costa qualche spostamento di vettori.
     - Quello dell'anteprima resta finché lei è aperta in Icone, anche mentre per un momento mostra
       un file. *Perché:* scorrendo tra cartelle e file si rifarebbe a ogni passo, con le miniature
       di nuovo in dissolvenza.
-  - **Chi fa cosa:** risultati e potature li fa `thumbsBeginFrame`, una volta per frame, da
-    `render` prima dei riquadri; ogni lista chiede le sue voci in `thumbsFrame`, dentro il disegno
-    del suo riquadro (un `PaneOn` per quelli non attivi), e le code di una lista si riprendono
-    senza toccare quelle delle altre.
-    - Le richieste del riquadro attivo vanno in cima alle code (`thPush`, `paneActiveId`: dentro
-      un `PaneOn` l'attivo vero è `g_paneReal`), quelle degli altri in fondo.
+  - **Chi fa cosa:** risultati e potature li fa `thumbsBeginFrame`, una volta per frame, da `render`
+    prima dei riquadri; ogni lista chiede le sue voci in `thumbsFrame`, dentro il disegno del suo
+    riquadro (un `PaneOn` per quelli non attivi), e le code di una lista si riprendono senza toccare
+    quelle delle altre.
+    - Le richieste del riquadro attivo vanno in cima alle code (`thPush`, `paneActiveId`: dentro un
+      `PaneOn` l'attivo vero è `g_paneReal`), quelle degli altri in fondo.
     - Una voce in comune (stessa chiave: le icone per tipo, a pari lato) la chiede una lista sola:
       se quella la riprende senza volerla più, o smette di chiedere (esce da Icone, l'anteprima non
       mostra più una cartella: `thClientStop`), le altre con lo stesso lato si risincronizzano
@@ -1595,12 +1599,12 @@ uno scambio costa qualche spostamento di vettori.
     altre finestre o dell'altra lista le proprie vanno in un vector riservato una volta e le altre
     si compattano sul posto. *Perché:* una deque nuova costava un'allocazione per voce (MSVC).
     - *Misurato* (4/12, `prove\coda-miniature-misura.cpp`, le due versioni a turno, mediane su tre
-      giri): una finestra sola 5 µs; due finestre con 1000 richieste a testa 47–49 µs invece di
-      79; con 3000 a testa 144–147 invece di 533–539; con 6000 a testa 360–381 invece di
-      1164–1187; 50 sue tra 6000 altre 70–76 invece di 251–280.
+      giri): una finestra sola 5 µs; due finestre con 1000 richieste a testa 47–49 µs invece di 79;
+      con 3000 a testa 144–147 invece di 533–539; con 6000 a testa 360–381 invece di 1164–1187; 50
+      sue tra 6000 altre 70–76 invece di 251–280.
     - *Misurato con 4 riquadri* (8/12, una finestra, 4 liste che chiedono a turno, si riprende una
-      lista): 1000 a lista 51 µs (massimo 103) invece di 165; 3000 a lista 332 µs (massimo 2199,
-      il caso estremo) invece di 1189.
+      lista): 1000 a lista 51 µs (massimo 103) invece di 165; 3000 a lista 332 µs (massimo 2199, il
+      caso estremo) invece di 1189.
 - **Fonti**, in quest'ordine, per miniatura sul thread:
   1. la cache di Windows (`IThumbnailCache`, solo quelle già pronte), creando l'elemento della
      shell dalla cartella già aperta (`IShellFolder`, una volta per thread);
@@ -2002,11 +2006,11 @@ Mostra la voce sotto il cursore e la segue mentre ci si muove con le frecce.
   anche per l'anteprima senza saperlo.
   - **Le due basi della lista:** `ListPane` (la lista) e `ListNav` (la sua navigazione: cronologia,
     caricamento, osservatore, voce attesa alla rilettura), tutte e due in `PaneState`, la base di
-    `App` (il riquadro attivo, sezione "Riquadri"). `paneSwap` scambia la base `ListPane`
-    intera, in una riga; `ListNav` non si scambia, quindi nello scope `A.loading` e `A.gen` restano
-    della principale (`notice`, `hereNow`, `selMark` li leggono da lì). Gli stati del mouse
-    (gruppo e destinazione premuti, `groupHover`) restano in `App`: la pressione si scrive nello
-    scope e il rilascio si legge fuori.
+    `App` (il riquadro attivo, sezione "Riquadri"). `paneSwap` scambia la base `ListPane` intera, in
+    una riga; `ListNav` non si scambia, quindi nello scope `A.loading` e `A.gen` restano della
+    principale (`notice`, `hereNow`, `selMark` li leggono da lì). Gli stati del mouse (gruppo e
+    destinazione premuti, `groupHover`) restano in `App`: la pressione si scrive nello scope e il
+    rilascio si legge fuori.
   - *Misurato* (8/12/2026, z-f-dev MSVC, monitor a 175%): avvio (`avvio-confronto.sh`, 10 giri)
     contenuto 49,2 ms, icone 79,8, frame 0,09 ms; memoria privata di una finestra nuova sulla
     cartella di prova 75,6 MB. Uguali alla build con lo scambio campo per campo, entro il rumore.
@@ -2133,9 +2137,9 @@ nessun file si scarica.
 - F5 fa anche scadere le sottocartelle dirette (`dirSizeExpireSubs`), perché l'osservatore non vede
   un file messo dentro di loro. Scadute e non tolte: colonna, ordine per Dimensione (`dirSizeFill`,
   alla rilettura) e gruppi tengono il vecchio totale finché la coda, o in rete e nell'anteprima il
-  tooltip, non dà il nuovo; un conto in corso della cartella o di una sottocartella diretta si
-  rifà (`runStale`). Si segna solo la cartella (`DS.staleBefore`): `dsFresh` confronta l'ora del totale con
-  quella della sua cartella (`DirSize::parent`). *Perché:* toccare ogni voce costava 5–6 ms a F5
+  tooltip, non dà il nuovo; un conto in corso della cartella o di una sottocartella diretta si rifà
+  (`runStale`). Si segna solo la cartella (`DS.staleBefore`): `dsFresh` confronta l'ora del totale
+  con quella della sua cartella (`DirSize::parent`). *Perché:* toccare ogni voce costava 5–6 ms a F5
   in WinSxS. Misurato (WinSxS, 30.734 voci, 4 volte F5): 0,01 ms.
 - La cache ha per chiave un hash a 64 bit del percorso in minuscolo (`dsHash`), non il percorso:
   circa 100–150 byte a voce invece di 350. Due percorsi con lo stesso hash si confonderebbero, con
@@ -2234,12 +2238,13 @@ per blocco.
   - il menu ricorda la voce (`PopupMenu::side`) e all'esecuzione la ritrova per percorso e tipo
     (`sideFind`, `sideSame`): una rilettura a menu aperto (`WM_DEVICECHANGE`, la fine di
     un'operazione di rete) sposta gli indici, e "Disconnetti" andrebbe all'unità che ha preso il
-    posto. Il glifo di un preferito sta nella colonna delle frecce (`sideChevronX`) e il cestino
-    entra alla sua sinistra (`favTrashX`), così il clic sul glifo non cambia bersaglio durante la
-    dissolvenza. Il lato del cestino si decide all'ingresso del mouse (`favTrashPinAt`, per
-    percorso, due come `HoverFade`: la voce sotto il mouse e quella che esce) e vale finché il
-    cestino si vede; un glifo o un anello arrivati dopo vanno alla sua sinistra (`sideGlyphX`),
-    che usano anche disegno, clic e menu del glifo.
+    posto;
+  - il glifo di un preferito sta nella colonna delle frecce (`sideChevronX`) e il cestino entra alla
+    sua sinistra (`favTrashX`), così il clic sul glifo non cambia bersaglio durante la dissolvenza.
+    Il lato del cestino si decide all'ingresso del mouse (`favTrashPinAt`, per percorso, due come
+    `HoverFade`: la voce sotto il mouse e quella che esce) e vale finché il cestino si vede; un
+    glifo o un anello arrivati dopo vanno alla sua sinistra (`sideGlyphX`), che usano anche disegno,
+    clic e menu del glifo.
 - **Niente "inserire un disco":** i due thread della barra (`sideThread`, `sideSlowThread`) hanno
   `SEM_FAILCRITICALERRORS` per tutto il thread (`sideNoDiskBox`), non solo per lo spazio: anche il
   nome dalla shell e l'occhiata ai preferiti su un'unità ottica o un lettore di schede vuoto
@@ -2446,11 +2451,11 @@ per blocco.
 - **Menu nostro** (`menu.cpp`), disegnato come il resto dell'interfaccia, con le voci essenziali:
   - sui file: Apri, Apri con, Taglia, Copia, Copia percorso, Nuova cartella, Nuovo file, Rinomina,
     Sposta nel Cestino, Proprietà;
-  - sullo sfondo: Incolla, Annulla (e Ripeti, quando c'è), Nuova cartella e Nuovo file (che
-    partono già in rinomina: `newItem` in `shell.cpp`, `fsStart` con `FS_MKDIR`/`FS_MKFILE`; il
-    file si crea con `CREATE_NEW` e la sua dimensione e data vanno nella cronologia, così
-    l'annullamento non tocca un file scritto dopo), Aggiorna, Copia percorso, Apri terminale qui, Proprietà; in "Questo PC" le voci di
-    rete di DESIGN;
+  - sullo sfondo: Incolla, Annulla (e Ripeti, quando c'è), Nuova cartella e Nuovo file (che partono
+    già in rinomina: `newItem` in `shell.cpp`, `fsStart` con `FS_MKDIR`/`FS_MKFILE`; il file si crea
+    con `CREATE_NEW` e la sua dimensione e data vanno nella cronologia, così l'annullamento non
+    tocca un file scritto dopo), Aggiorna, Copia percorso, Apri terminale qui, Proprietà; in "Questo
+    PC" le voci di rete di DESIGN;
   - sulle schede: Nuova scheda, Nuova finestra, Chiudi scheda, Chiudi le altre schede.
 
   Non c'è un menu dell'applicazione: ⚙ apre direttamente le opzioni (`chromeExec`), dove stanno
@@ -2551,11 +2556,10 @@ per blocco.
   tasti, quindi si annullano. Restano fuori Shift+Canc, le altre voci del menu della shell e gli
   elementi senza percorso (zip, telefoni, allegati), trascinati o incollati.
 - **Cartelle e file nuovi** (`IF_EMPTYOK`): ancora vuoti, e il file non toccato, si tolgono
-  direttamente, senza Cestino (in rete non c'è, e la shell chiederebbe l'eliminazione
-  definitiva); Ripeti li ricrea vuoti. Una cartella riempita va nel Cestino, un file scritto dopo
-  non si tocca. La creazione e la rinomina partita da sola subito dopo sono una voce sola
-  (`renameMerge`), non una rinomina chiesta più tardi né confermata dopo essere passati a
-  un'altra app con la casella aperta.
+  direttamente, senza Cestino (in rete non c'è, e la shell chiederebbe l'eliminazione definitiva);
+  Ripeti li ricrea vuoti. Una cartella riempita va nel Cestino, un file scritto dopo non si tocca.
+  La creazione e la rinomina partita da sola subito dopo sono una voce sola (`renameMerge`), non una
+  rinomina chiesta più tardi né confermata dopo essere passati a un'altra app con la casella aperta.
 - **Prima di toccare un elemento** il thread controlla il disco: se l'elemento non c'è più, se il
   suo posto è occupato, se la cartella è sparita, se una copia è stata modificata dopo o aveva
   sostituito un file, lo salta e lo dice; non sostituisce mai niente. Se il motivo può passare
@@ -2576,19 +2580,21 @@ elementi 3,6 ms sul thread (mandarli nel Cestino 98 ms).
 
 - **Destinazioni:** una cartella della lista, lo spazio vuoto (la cartella aperta), un preferito o
   un'unità, un segmento del percorso, una scheda (fermi `DRAG_SPRING`, la scheda si apre); tra i
-  preferiti le cartelle e i file si aggiungono ai preferiti.
-  - **In ogni riquadro:** `dropTargetAt` guarda il riquadro sotto il mouse (`paneAt`) e, se non è
-    l'attivo, ci entra con un `PaneOn`: `dropTargetIn` (il vecchio corpo) lavora con la sua lista,
-    le sue schede, il suo percorso e la sua anteprima. `DD.pane` è il suo id (0: l'attivo o la barra
-    laterale), `DD.hoverPane` il riquadro dove si è acceso l'ultimo hover (voce, anteprima,
-    segmento, `dropHoverIn`), spento lasciandolo (`dropHoverOff`). Lo stesso `PaneOn` in `dragTick`
-    (scorrimento e scheda che si apre, nel suo riquadro, che non diventa attivo) e in `drawDrop`
-    (in un riquadro non attivo l'hover non si disegna: il fondo `C_HOVER` lo dà `drawDrop`).
-    `tabHover`, della finestra, resta solo per l'attivo. L'avviso di fine copia non compare se la
-    cartella di destinazione è aperta in un riquadro (`paneShowsFolder`): l'esito si vede lì.
-    `dropUpdate` (che entra nei riquadri da sé) non si chiama mai dentro un `PaneOn`. Stessa unità sposta, altra unità
+  preferiti le cartelle e i file si aggiungono ai preferiti. Stessa unità sposta, altra unità
   copia; Ctrl copia, Shift sposta, Alt crea un collegamento; col tasto destro, al rilascio, il
   nostro menu.
+  - **In ogni riquadro:** `dropTargetAt` guarda il riquadro sotto il mouse (`paneAt`) e, se non è
+    l'attivo, ci entra con un `PaneOn`: `dropTargetIn` lavora con la sua lista, le sue schede, il
+    suo percorso e la sua anteprima. `dropUpdate` (che entra nei riquadri da sé) non si chiama mai
+    dentro un `PaneOn`.
+    - *Stato:* `DD.pane` è l'id del riquadro (0: l'attivo o la barra laterale), `DD.hoverPane` il
+      riquadro dove si è acceso l'ultimo hover (voce, anteprima, segmento, `dropHoverIn`), spento
+      lasciandolo (`dropHoverOff`). `tabHover`, della finestra, resta solo per l'attivo.
+    - *Timer e disegno:* lo stesso `PaneOn` in `dragTick` (scorrimento e scheda che si apre, nel suo
+      riquadro, che non diventa attivo) e in `drawDrop` (in un riquadro non attivo l'hover non si
+      disegna: il fondo `C_HOVER` lo dà `drawDrop`).
+    - *Fine copia:* l'avviso non compare se la cartella di destinazione è aperta in un riquadro
+      (`paneShowsFolder`): l'esito si vede lì.
 - **Mentre il mouse si muove** l'effetto si decide senza disco né shell; il controllo "dentro sé
   stessa" si rifà solo quando cambia la destinazione. Durante il trascinamento il mouse non manda
   messaggi: quando la lista cambia sotto il mouse fermo (l'anteprima passa a un'altra cartella o la
@@ -2890,7 +2896,7 @@ lettore nostro, senza dipendenze e senza zipfldr della shell.
 - Con più finestre di [z]f agisce l'ultima usata (HWND in memoria condivisa,
   `Local\z-f-ultima-finestra`, la stessa per `z-f.exe` e la build di prova). Se nessuna l'ha
   scritta, o il suo processo è caduto, agisce la più in alto: la build di prova, che `z-f.exe`
-  non conosce, cede se c'è una finestra di `z-f.exe`. Il tempo per F12 (`A.fdJumpUs`, in µs) lo
+  non conosce, cede se c'è una finestra di `z-f.exe`. Il tempo per F12 (`g_fdJumpUs`, in µs) lo
   scrivono i thread dei dialoghi con `InterlockedExchange64`.
 
 **Perché così.**
@@ -2968,17 +2974,17 @@ nome proposto intatto; un salto lasciato a metà non aggiunge niente (235 ms).
   download e l'ora del controllo non si salva, così quello giornaliero di `z-f.exe`, che usa le
   stesse impostazioni, non si sposta.
 - **Riavvio di tutte le finestre** (`updRestartAll`, `restartKeep`, `restartQueue`,
-  `restartLaunch`): "Aggiorna" manda alle altre finestre del processo (`winsEach`) e a quelle
-  degli altri processi di [z]f (`othersPost`, aperti con `--new-window`) un messaggio registrato
-  (`z-f.riavvio`). Ogni finestra si chiude (con operazioni sui file in corso aspetta che
-  finiscano) e nel suo `WM_DESTROY` lascia al processo posizione e schede (`restartKeep`, la
-  principale per prima). Ogni altro processo di [z]f fa lo stesso con il suo file.
-- **Il processo nuovo:** finita l'ultima finestra, il processo scrive `riavvio-<pid>.txt` (le
-  schede della prima, poi per ognuna delle altre una riga `finestra=<sinistra,alto,destra,basso,
-  stato,primo piano>` e le sue schede) e avvia un processo solo con `--riavvio=<pid>
-  --finestra=…` per la prima; `--principale` se il processo riceveva le cartelle da fuori (aveva il
-  mutex), anche con la principale già chiusa. Lì la prima finestra legge il file sul thread
-  veloce (`onStartTabs`).
+  `restartLaunch`): "Aggiorna" manda alle altre finestre del processo (`winsEach`) e a quelle degli
+  altri processi di [z]f (`othersPost`, aperti con `--new-window`) un messaggio registrato
+  (`z-f.riavvio`). Ogni finestra si chiude (con operazioni sui file in corso aspetta che finiscano)
+  e nel suo `WM_DESTROY` lascia al processo posizione e schede (`restartKeep`, la principale per
+  prima). Ogni altro processo di [z]f fa lo stesso con il suo file.
+- **Il processo nuovo:** finita l'ultima finestra, il processo scrive `riavvio-<pid>.txt` (le schede
+  della prima, poi per ognuna delle altre una riga `finestra=<sinistra,alto,destra,basso,
+  stato,primo piano>` e le sue schede) e avvia un processo solo con `--riavvio=<pid> --finestra=…`
+  per la prima; `--principale` se il processo riceveva le cartelle da fuori (aveva il mutex), anche
+  con la principale già chiusa. Lì la prima finestra legge il file sul thread veloce
+  (`onStartTabs`).
 - **Le altre finestre** si aprono dopo il primo frame della prima e il suo passaggio alla GPU (o la
   GPU che non parte; `A.restartRest`, `restartOpenRest`, nel ciclo di `winRun`), così non aspettano
   il driver che la prima sta caricando. Subito se la prima è ridotta a icona (non disegna, il primo
@@ -2990,9 +2996,9 @@ nome proposto intatto; un salto lasciato a metà non aggiunge niente (235 ms).
     da sé. Senza, il processo aspetterebbe lei e l'exe nuovo non partirebbe finché non la si chiude.
   - *Misurato* (5/12/2026, z-f-dev MSVC, due finestre, `prove\finestre-prova.py` come base di uno
     script con soli messaggi): le due finestre tornano con cartelle e posizioni di prima, il file
-    sparisce, il processo nuovo riceve le cartelle da fuori. La seconda finestra ha il contenuto
-    a 32 ms dalla partenza del suo thread, come un Ctrl+N (30); aperta subito dalla lettura del
-    file, o dopo il solo primo frame della prima, erano 171–174 ms, l'attesa del driver.
+    sparisce, il processo nuovo riceve le cartelle da fuori. La seconda finestra ha il contenuto a
+    32 ms dalla partenza del suo thread, come un Ctrl+N (30); aperta subito dalla lettura del file,
+    o dopo il solo primo frame della prima, erano 171–174 ms, l'attesa del driver.
 - **Prove:** `--aggiorna-da=<url>` usa un server locale (`<url>/releases.json`) al posto di GitHub,
   e il controllo parte dopo `UPD_DELAY_TEST` (2 s) anche in una finestra secondaria.
 
@@ -3103,12 +3109,11 @@ usa Zyruel) in `CLAUDE.md`. Qui come è fatta la build e perché.
   passa dalla decodifica ridotta.
 - **Avvisi con zig:** `build_zig.bat` ha quelli della skill `/prova` (`-Wall -Wextra`), un'uscita a
   scelta con o senza `ZF_DEV`, e `build_zig.bat verifica`, che compila le due varianti senza link
-  (`-c`, `-O0`) e dice solo gli avvisi, con l'uscita 1 se ce ne sono.
-  `-fsyntax-only` con `zig c++` non funziona (zig 0.17.1: "failed to rename … z-f.obj").
-  *Misurato* (4/12, zig 0.17.1): una compilazione `-c` costa 23 s con `-O2` e 10 con `-O0`; la
-  verifica intera 11 s, zero avvisi (una delle due varianti era già nella cache di zig: da zero,
-  Deduzione, circa 20 s); un avviso messo apposta in una copia esce in tutte e due le
-  varianti.
+  (`-c`, `-O0`) e dice solo gli avvisi, con l'uscita 1 se ce ne sono. `-fsyntax-only` con `zig c++`
+  non funziona (zig 0.17.1: "failed to rename … z-f.obj").
+  - *Misurato* (4/12, zig 0.17.1): una compilazione `-c` costa 23 s con `-O2` e 10 con `-O0`; la
+    verifica intera 11 s, zero avvisi (una delle due varianti era già nella cache di zig: da zero,
+    Deduzione, circa 20 s); un avviso messo apposta in una copia esce in tutte e due le varianti.
 
 La build consigliata è quella MSVC (`build\z-f.exe`). Confronto misurato sullo stesso codice e
 sulla stessa cartella (WinSxS, 30.000 voci):

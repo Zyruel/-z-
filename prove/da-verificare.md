@@ -124,7 +124,8 @@ riquadri 0,02–0,03 ms; "riquadri: riaperti" 0,21 ms. Da provare:
   altri: ognuno come salvato);
 - schede in attesa di un riquadro non attivo: si leggono quando lo si attiva e il titolo della
   finestra resta quello del riquadro attivo;
-- scelte "Proposta di Claude" in DESIGN §10 ("Costruito così") da confermare da Zyruel.
+- scelte "Proposta di Claude" sulla riapertura dei profili (DESIGN §7, "Finestre riaperte"; lo
+  stato in `locale/scelte-design.md`) da confermare da Zyruel.
 
 ## Sessione, GPU e prove delle finestre: correzioni da da-sistemare (z-f-dev, dicembre 2026)
 

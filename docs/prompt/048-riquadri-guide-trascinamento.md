@@ -14,7 +14,7 @@ rettangolo di selezione (`C_MARQUEE`, bordo `C_SEL_EDGE`; DESIGN §7 "scheda tra
 trascina non sa dove può rilasciare.
 
 ## Da leggere
-DESIGN §7 "Barra del titolo" → "scheda trascinata" e §10 "Riquadri affiancati"; `src/tabdrag.cpp`
+DESIGN §7 "Barra del titolo" → "scheda trascinata" e "Riquadri"; `src/tabdrag.cpp`
 (`tabDragTarget`, `tabDragCommit`, `drawTabDrag`); `paneSplitOk`; `drawPanel` e `panelEnter`
 (`render.cpp`) per comparsa e aspetto; `C_ACCENT`, `C_MARQUEE` in `theme.h`.
 

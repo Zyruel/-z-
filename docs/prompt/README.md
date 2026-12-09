@@ -6,8 +6,6 @@
 
 | Prompt | Stato | Dopo | In parallelo con |
 | --- | --- | --- | --- |
-| [051 · Rilascio 1.0.0-beta.13: finestre, GPU e icone](051-rilascio-finestre-gpu.md) | in corso | 050 | — |
-| [053 · Rilascio 1.0.0-beta.13: DESIGN e ARCHITETTURA ripuliti](053-rilascio-documenti.md) | pronto | 052 | — |
 | [045 · Confronto tra cartelle e navigazione collegata: design e piano](045-confronto-cartelle-design.md) | bozza | 044 | — |
 | [048 · Riquadri: guide visibili quando si trascina una scheda](048-riquadri-guide-trascinamento.md) | bozza | 049 (stesso `tabdrag.cpp`) | — |
 | [031 · I preferiti come launcher dall'area di notifica: design e piano](031-launcher-tray-design.md) | pronto | 030 | — |

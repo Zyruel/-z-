@@ -255,46 +255,61 @@ la barra laterale, le schede, i pulsanti di sistema); la riga del percorso di qu
 (← → ↑ ☆ per la cartella, ◨ per l'anteprima del riquadro); filtro e vista in basso. Nessun menu
 dell'applicazione: ogni comando ha il suo posto, e un menu che li raccoglie sarebbe un doppione.
 
-**Riquadri** (le decisioni e le parti che mancano in §10, "Riquadri affiancati"):
+**Riquadri:** la finestra si divide in riquadri, ognuno con le sue cartelle: un riquadro è il
+corpo (schede, riga del percorso, lista, barra dei tempi e barra di stato) più la **sua**
+anteprima. La barra laterale resta una per la finestra, a sinistra di tutti.
 
-- **Dividere:** "Dividi a destra" (Alt+Shift+→) e "Dividi in basso" (Alt+Shift+↓), anche nel menu
-  delle schede, dividono a metà il riquadro attivo. Il nuovo apre la stessa cartella con la stessa
-  voce, eredita le scelte dell'anteprima e diventa attivo. Se una metà scenderebbe sotto
-  `PANE_MIN_W` × `PANE_MIN_H`, non si divide e un avviso (informazione) lo dice.
+```
+[⚙][▤][▯]│[Projects ×][+] ······ │[-z-w ×][+] ·········· [–][□][×]   file di schede in alto: barra del titolo
+ [←][→][↑]│… › Projects [☆]│[←][→][↑] … › -z-w [☆][˅][◨]     riga del percorso di ogni riquadro
+Preferiti ˅ │ lista     │ anteprima │ lista     │ anteprima
+  Desktop   │ [⏷ Filtra…] 🗀 12 🗋 10 │ [⏷ Filtra…] 🗀 9 🗋 7     barra in fondo di ogni riquadro
+            ├──────────────────────┼─────────────────────────
+            │[Projects ×][+]       │[Projects ×][+]            riquadri in basso: la loro fila di schede
+            │[←][→][↑] … › Projects│[←][→][↑] … › Projects
+            │ lista                │ lista
+            │ anteprima in basso   │ anteprima in basso
+```
+
+- **Dividere:** "Dividi a destra" (Alt+Shift+→) e "Dividi in basso" (Alt+Shift+↓: la freccia dice da
+  che parte nasce il riquadro nuovo), anche nel menu delle schede, dividono a metà il riquadro
+  attivo. Si divide finché serve, senza un numero fisso né disposizioni prefissate: un albero di
+  divisioni. Il nuovo apre la stessa cartella con la stessa voce, eredita le scelte dell'anteprima e
+  diventa attivo. Se una metà scenderebbe sotto `PANE_MIN_W` × `PANE_MIN_H`, non si divide e un
+  avviso (informazione) lo dice.
 - **Composizione:** ogni riquadro ha fila di schede, riga del percorso, lista, anteprima e barra in
-  fondo; la barra laterale è una, a sinistra, sotto le righe in alto. ⚙, profili e ▯ sono un
-  blocco in alto a sinistra della finestra, sopra la barra laterale e non dipendente da lei
-  (*Deciso, Zyruel, 9/12*: "indipendenti dal pannello", che potrà essere compresso; ▯ è una
-  funzione della finestra come ⚙ e profili); le schede di ogni riquadro, anche del primo, cominciano
-  a `GAP_S` dal bordo sinistro del loro riquadro. – □ × stanno alla fine della fila del riquadro in
-  alto a destra; lo spazio vuoto di ogni fila in alto trascina la finestra.
-  - *Il blocco sta nella larghezza della barra laterale — Deciso (Zyruel, 9/12):* "blocco compatto,
-    sempre sopra la barra": il pulsante dei profili si accorcia fino alla sola icona (il nome nel
-    tooltip) quando la barra è stretta (a 100% ⚙ + ▯ + profili-icona sono circa 115 px, meno di
-    `SIDE_MIN`). Con la barra nascosta il blocco resta e le schede del primo riquadro cominciano
-    dopo di lui: è l'unico caso non allineato. Motivo (proposto da Claude, da confermare): una
-    regola sola, senza una colonna in più né una fila in più. Vale sempre, anche con un riquadro
-    solo (*Deciso, Zyruel, 9/12*; motivo proposto da Claude, da confermare: una regola sola).
+  fondo; la barra laterale è una, a sinistra, sotto le righe in alto. – □ × stanno alla fine della
+  fila del riquadro in alto a destra; lo spazio vuoto di ogni fila in alto trascina la finestra.
+  - *Il blocco ⚙, profili, ▯:* in alto a sinistra della finestra, sopra la barra laterale e
+    indipendente da lei, che potrà essere compressa: ▯ è una funzione della finestra come ⚙ e
+    profili. Le schede di ogni riquadro, anche del primo, cominciano a `GAP_S` dal bordo sinistro
+    del loro riquadro, anche con un riquadro solo.
+  - *Il blocco sta nella larghezza della barra laterale:* il pulsante dei profili si accorcia fino
+    alla sola icona (il nome nel tooltip) quando la barra è stretta (a 100% ⚙ + ▯ + profili-icona
+    sono circa 115 px, meno di `SIDE_MIN`). Con la barra nascosta il blocco resta e le schede del
+    primo riquadro cominciano dopo di lui: è l'unico caso non allineato. Motivo: una regola sola,
+    senza una colonna in più né una fila in più.
 - **Bordi:** 1 px `C_LINE` tra i riquadri; si trascinano col cursore ↔ o ↕ (`C_SEL_EDGE` mentre si
   trascina), ognuno dei due lati si ferma al suo minimo; doppio clic: metà e metà; Esc durante il
   trascinamento rimette la misura di prima. La finestra non si stringe sotto la somma dei minimi.
 - **Riquadro attivo:** si attiva con un clic in qualunque punto (anche col tasto destro o centrale),
   F6 e Shift+F6 passano al successivo e al precedente. Solo lì: barra `C_ACCENT` sulla scheda,
   cursore, hover, tooltip; negli altri la selezione resta, come in una finestra senza fuoco. La
-  rotellina su un altro riquadro lo scorre senza attivarlo (Ctrl+rotellina lì non fa niente).
-  Barra laterale, "Vai a" (centrato sul riquadro attivo), Incolla e Nuova cartella agiscono sul
-  riquadro attivo.
+  rotellina su un altro riquadro lo scorre senza attivarlo (Ctrl+rotellina lì non fa niente). Barra
+  laterale, "Vai a" (centrato sul riquadro attivo), Incolla, Nuova cartella, Alt+P e Alt+Shift+P
+  agiscono sul riquadro attivo.
 - **Richiudere:** l'ultima scheda di un riquadro lo chiude; lo spazio va al riquadro accanto
   nell'albero, che diventa attivo. L'ultima scheda dell'ultimo riquadro chiude la finestra.
 - **Riquadri non attivi:** si aggiornano da soli (osservatore della lista e di quella mostrata
   dall'anteprima) e in Icone hanno le loro miniature, come quello attivo; le code di sfondo di
-  miniature e icone servono prima il riquadro attivo. Le dimensioni delle cartelle e le
-  destinazioni dei collegamenti si contano per il riquadro attivo (la coda è una per finestra:
-  negli altri compaiono quando lo si attiva).
+  miniature e icone servono prima il riquadro attivo. Le dimensioni delle cartelle e le destinazioni
+  dei collegamenti si contano per il riquadro attivo (la coda è una per finestra: negli altri
+  compaiono quando lo si attiva). Con più finestre la coda delle dimensioni segue la finestra
+  attiva: una in secondo piano finisce il conto quando si torna da lei.
 - **Osservatore perso nei riquadri:** un osservatore perso (unità tolta) riparte quando l'unità
   torna, in tutti i riquadri, con una rilettura: una lista che si vede non resta vecchia senza
-  dirlo. Dove Windows non lo segnala, riparte quando si attiva il riquadro. Un'unità che arriva o
-  va via rilegge "Questo PC" in ogni riquadro che lo mostra, non solo nell'attivo.
+  dirlo. Dove Windows non lo segnala, riparte quando si attiva il riquadro. Un'unità che arriva o va
+  via rilegge "Questo PC" in ogni riquadro che lo mostra, non solo nell'attivo.
 - **Avvisi dei riquadri:** un avviso compare nella barra in fondo del riquadro da cui viene, anche
   se non è attivo: si legge dove serve.
 
@@ -537,11 +552,12 @@ dell'applicazione: ogni comando ha il suo posto, e un menu che li raccoglie sare
   viste, tooltip, anteprima) è quello di sempre. Le differenze:
   - colonna Dimensione: le cartelle hanno il totale dall'archivio, in `C_DIM` (non c'è un conteggio
     in corso), se è accesa l'opzione delle dimensioni delle cartelle;
-  - **sola lettura**: nel menu Taglia, Rinomina, Sposta nel Cestino, Incolla, Nuova cartella e
-    Nuovo file restano, disattivate (si applicano, ma qui non si può); Proprietà, Apri con, "Apri terminale
-    qui" e "Altre opzioni…" non ci sono (la shell non vede dentro lo zip), e Shift+tasto destro apre
-    il nostro menu. Da tastiera l'avviso di errore "L'archivio zip è in sola lettura" o "Non
-    disponibile dentro un archivio zip". Un trascinamento sopra lo zip non ha destinazione (divieto);
+  - **sola lettura**: nel menu Taglia, Rinomina, Sposta nel Cestino, Incolla, Nuova cartella e Nuovo
+    file restano, disattivate (si applicano, ma qui non si può); Proprietà, Apri con, "Apri
+    terminale qui" e "Altre opzioni…" non ci sono (la shell non vede dentro lo zip), e Shift+tasto
+    destro apre il nostro menu. Da tastiera l'avviso di errore "L'archivio zip è in sola lettura" o
+    "Non disponibile dentro un archivio zip". Un trascinamento sopra lo zip non ha destinazione
+    (divieto);
   - aprire, copiare e trascinare usano copie estratte su un thread: se l'estrazione supera
     `LOADING_AFTER`, l'avviso informativo "Estrazione dall'archivio…" resta finché finisce;
     - Copia dà "Estratto e copiato: foto.jpg" / "Estratti e copiati 3 elementi"; un errore dice cosa
@@ -582,40 +598,42 @@ dell'applicazione: ogni comando ha il suo posto, e un menu che li raccoglie sare
   laterale, spostato qui dalla riga del percorso), tutti e tre sopra la barra laterale; poi le
   schede e "+", che cominciano a `GAP_S` dal bordo del loro riquadro; a destra i pulsanti di sistema, larghi `CAPTION_W` (46), con la chiusura in rosso Windows
   (#C42B1C) sotto il mouse.
-  - tasto destro su ⚙, sul pulsante dei profili, su ▯ e su "+": niente menu; sulle schede il loro (nuova
-    scheda, nuova finestra, Dividi a destra, Dividi in basso, chiudi); sullo spazio vuoto quello di sistema;
+  - tasto destro su ⚙, sul pulsante dei profili, su ▯ e su "+": niente menu; sulle schede il loro
+    (nuova scheda, nuova finestra, Dividi a destra, Dividi in basso, chiudi); sullo spazio vuoto
+    quello di sistema;
   - lo spazio vuoto trascina la finestra (doppio clic: ingrandisci; tasto destro: menu di sistema); ne resta sempre almeno `DRAG_MIN`;
   - il bordo superiore ridimensiona; su Windows 11 il pulsante ingrandisci mostra gli snap layout;
   - scheda attiva in `C_BAR` con barra `C_ACCENT` in alto; schede inattive in `C_TABBAR`, separate da un trattino `C_LINE`;
   - la × compare solo sulla scheda attiva o sotto il mouse;
-  - **scheda trascinata:** si afferra
-    una scheda (non la × né il +) e si trascina oltre la soglia di Windows (`SM_CXDRAG`); la scheda
-    si attiva già alla pressione, come oggi:
+  - **scheda trascinata:** si afferra una scheda (non la × né il +) e si trascina oltre la soglia di
+    Windows (`SM_CXDRAG`); la scheda si attiva già alla pressione, come oggi:
     - sopra la fila di schede di un riquadro (anche un altro) una **linea d'inserimento** tra due
       schede: la pillola dei preferiti messa in verticale, larga `EDGE`, alta quanto la scheda, in
       `C_SEL_EDGE`; al rilascio la scheda sta lì (nella sua fila cambia posto, in un'altra passa a
       quel riquadro e lì diventa attiva). Non c'è linea dove la scheda resterebbe dov'è;
-    - sul bordo del corpo di un riquadro (lista e anteprima, sotto la riga del percorso), nella fascia
-      `PANE_DROP_EDGE` (un quarto) di un lato, l'**area del riquadro nuovo**: la metà del riquadro da
-      quel lato (negli angoli vince il lato più vicino), con l'aspetto del rettangolo di selezione
-      (`C_MARQUEE`, bordo 1 px `C_SEL_EDGE`, angoli squadrati) perché la lista sotto resta leggibile;
-      comprende anche le file in alto del riquadro, come sarà il riquadro nuovo;
-    - al rilascio sull'area il riquadro si divide e la scheda sta da sola nel riquadro nuovo, attivo.
-      Dove una metà scenderebbe sotto la misura minima, o la scheda è l'unica del suo riquadro e lo
-      si dividerebbe da solo, l'area non c'è;
+    - sul bordo del corpo di un riquadro (lista e anteprima, sotto la riga del percorso), nella
+      fascia `PANE_DROP_EDGE` (un quarto) di un lato, l'**area del riquadro nuovo**: la metà del
+      riquadro da quel lato (negli angoli vince il lato più vicino), con l'aspetto del rettangolo di
+      selezione (`C_MARQUEE`, bordo 1 px `C_SEL_EDGE`, angoli squadrati) perché la lista sotto resta
+      leggibile; comprende anche le file in alto del riquadro, come sarà il riquadro nuovo;
+    - al rilascio sull'area il riquadro si divide e la scheda sta da sola nel riquadro nuovo,
+      attivo. Dove una metà scenderebbe sotto la misura minima, o la scheda è l'unica del suo
+      riquadro e lo si dividerebbe da solo, l'area non c'è;
     - se la scheda era l'ultima del suo riquadro, il riquadro si chiude (come con la ×);
     - con la scheda attaccata al mouse un cartellino col suo titolo (come l'azione del trascinamento
       dei file: `drawPanel`, `TIP_PAD`), cursore di divieto fuori da ogni destinazione;
-    - **rilasciata fuori dalla finestra:** la scheda lascia la sua fila e la sua
-      cartella si apre in una **finestra nuova**, nello stesso processo (come Ctrl+N, §10 "Tutte
-      le finestre in un solo processo"), dove si è lasciato il mouse: sulla sua fila di schede, a `TAB_WINDOW_GRAB` dal
-      bordo sinistro, della misura della finestra di partenza ("Questo PC" resta Questo PC);
+    - **rilasciata fuori dalla finestra:** la scheda lascia la sua fila e la sua cartella si apre in
+      una **finestra nuova**, nello stesso processo (come Ctrl+N, "Più finestre"), dove si è
+      lasciato il mouse: sulla sua fila di schede, a `TAB_WINDOW_GRAB` dal bordo sinistro, della
+      misura della finestra di partenza ("Questo PC" resta Questo PC);
     - alla finestra nuova arriva solo il percorso (selezione, filtro e cronologia no). Con un'unica
       scheda e un unico riquadro non c'è da dove staccarla: cursore di divieto;
-    - con la scheda in mano il tasto destro, il centrale, la rotellina (anche di lato), i tasti laterali e la tastiera (tranne Esc) non fanno niente; negli angoli di un riquadro vince il lato più vicino in pixel; il tooltip di una scheda e le opzioni dicono che si trascina;
-    - Esc annulla (anche con la scheda solo premuta, e senza svuotare selezione o filtro); rilasciata
-      altrove (al centro di un riquadro, su un menu, sotto "Vai a", le opzioni o F12) non succede
-      niente, la scheda resta dov'è;
+    - con la scheda in mano il tasto destro, il centrale, la rotellina (anche di lato), i tasti
+      laterali e la tastiera (tranne Esc) non fanno niente; negli angoli di un riquadro vince il
+      lato più vicino in pixel; il tooltip di una scheda e le opzioni dicono che si trascina;
+    - Esc annulla (anche con la scheda solo premuta, e senza svuotare selezione o filtro);
+      rilasciata altrove (al centro di un riquadro, su un menu, sotto "Vai a", le opzioni o F12) non
+      succede niente, la scheda resta dov'è;
   - chiudendo schede col mouse sulla barra (×, clic centrale, Ctrl+W), le schede restano larghe
     com'erano e il nome del profilo, se dipende dalle schede (barra laterale nascosta), non cresce
     finché il mouse non esce dalla barra: la × della
@@ -628,18 +646,18 @@ dell'applicazione: ogni comando ha il suo posto, e un menu che li raccoglie sare
   - con un menu o "Vai a" aperti il clic centrale li chiude e basta, e il secondo clic rapido non
     chiude la scheda sotto; "Vai a" chiuso da tastiera conta allo stesso modo, come col tasto
     sinistro.
-- **Profili** (pulsante dopo ⚙ · Ctrl+Shift+P, `profiles.cpp`): tutte le finestre aperte, ognuna
-  con le sue schede (cartelle, ordine, voce selezionata, scheda attiva), la sua anteprima (aperta,
-  posizione, larghezza e altezza) e il suo posto (posizione, misure, ingrandita o no), salvate con
-  un nome, per passare da un lavoro all'altro con un clic; con la barra laterale della finestra
-  (aperta, larghezza, Preferiti e Unità aperti) e la vista delle cartelle nell'anteprima (un
-  profilo di prima non le ha: restano quelle della finestra, o di `impostazioni.txt` all'avvio). La prima finestra del profilo è quella
-  che l'ha salvato, poi le altre dall'alto in basso; un profilo salvato prima (una finestra, senza
-  posto) si apre come prima. Con i riquadri (§10, "Riquadri affiancati") ogni finestra salva anche
-  la loro divisione, con le misure, e per ogni riquadro schede, cartelle e anteprima (aperta,
-  posizione e misure sue, non più solo quella della finestra); aprire il profilo ricrea la
-  disposizione, e il riquadro che era attivo lo resta. Un profilo di prima (senza riquadri) si apre
-  in un riquadro solo, con la sua anteprima;
+- **Profili** (pulsante dopo ⚙ · Ctrl+Shift+P, `profiles.cpp`): tutte le finestre aperte salvate con
+  un nome, per passare da un lavoro all'altro con un clic;
+  - *cosa salva, per ogni finestra:* il suo posto (posizione, misure, ingrandita o no), la barra
+    laterale (aperta, larghezza, Preferiti e Unità aperti), la vista delle cartelle nell'anteprima e
+    la divisione in riquadri, con le misure; per ogni riquadro le schede (cartelle, ordine, voce
+    selezionata, scheda attiva) e l'anteprima (aperta, posizione, larghezza e altezza). Aprire il
+    profilo ricrea la disposizione, e il riquadro che era attivo lo resta;
+  - *ordine:* la prima finestra del profilo è quella che l'ha salvato, poi le altre dall'alto in
+    basso;
+  - *profili di prima:* uno senza posto (una finestra) si apre come prima; uno senza riquadri in un
+    riquadro solo, con la sua anteprima; uno senza barra laterale e vista delle cartelle tiene
+    quelle della finestra, o di `impostazioni.txt` all'avvio;
   - il pulsante: icona `IC_PROFILE` in `C_TEXT`, il nome del profilo in uso (aperto o salvato da
     questa finestra, com'è salvato; troncato a `PROFILE_NAME_MAX`, intero nel tooltip) e ˅ in
     `C_DIM`; senza profilo solo icona e ˅. Fondo sotto il mouse, e anche a tendina aperta (come ˅
@@ -647,16 +665,16 @@ dell'applicazione: ogni comando ha il suo posto, e un menu che li raccoglie sare
     della tendina ("Sulla voce");
   - il nome prende lo spazio che resta della larghezza della barra laterale, dopo ⚙ e ▯ (anche con
     la barra nascosta, così ▯ non si sposta quando la si nasconde o mostra, salvo con così tante
-    schede che nasconderla le stringe), fino a sparire (a
-    `SIDE_MIN` col testo predefinito il blocco, a 100%, sta in circa 115 px; con un testo più
-    grande il blocco può uscire dalla barra e le schede cominciano dopo di lui). Con la barra
-    nascosta si accorcia anche per lasciare le schede aperte (ognuna larga `TAB_MIN`), "+" e
-    `DRAG_MIN`; chiudendo schede torna, quando il mouse lascia la barra. Le schede non scendono sotto
-    `TAB_MIN`: in una finestra al minimo con molte schede le ultime finiscono sotto riduci,
-    ingrandisci e chiudi, e va bene così: si allarga la finestra;
+    schede che nasconderla le stringe), fino a sparire (a `SIDE_MIN` col testo predefinito il
+    blocco, a 100%, sta in circa 115 px; con un testo più grande il blocco può uscire dalla barra e
+    le schede cominciano dopo di lui);
+  - con la barra nascosta il nome si accorcia anche per lasciare le schede aperte (ognuna larga
+    `TAB_MIN`), "+" e `DRAG_MIN`; chiudendo schede torna, quando il mouse lascia la barra. Le schede
+    non scendono sotto `TAB_MIN`: in una finestra al minimo con molte schede le ultime finiscono
+    sotto riduci, ingrandisci e chiudi, e va bene così: si allarga la finestra;
   - la finestra non scende sotto `SIDE_MIN` più `PANE_MIN_W`, anche con un riquadro solo (490 px
-    logici; nascosta la barra resta `WINDOW_MIN_W`): sotto, la fila non avrebbe posto per una
-    scheda e lo spazio per trascinare. La barra laterale si restringe fino a `SIDE_MIN` per lasciare
+    logici; nascosta la barra resta `WINDOW_MIN_W`): sotto, la fila non avrebbe posto per una scheda
+    e lo spazio per trascinare. La barra laterale si restringe fino a `SIDE_MIN` per lasciare
     `PANE_MIN_W` al riquadro, e mostrandola (▯, Ctrl+B) in una finestra più stretta, questa si
     allarga; passando a un monitor con un'altra scala il minimo è già quello della scala nuova;
   - un profilo in uso eliminato da un'altra finestra (o a mano) lascia il pulsante alla rilettura;
@@ -683,9 +701,9 @@ dell'applicazione: ogni comando ha il suo posto, e un menu che li raccoglie sare
       altre finestre aperte, dall'alto, quelle dopo; ognuna va al suo posto, chiude le sue schede e
       mette quelle del profilo, in attesa come le schede aperte in background, con la sua anteprima.
       Le finestre che mancano si aprono, quelle in più si chiudono: dopo, sullo schermo c'è il
-      profilo. La finestra da cui lo si apre resta davanti e attiva, anche se un'altra si ingrandisce;
-      una finestra chiusa che aspetta la fine di una copia, o appena aperta e ancora senza le sue
-      schede, non conta;
+      profilo. La finestra da cui lo si apre resta davanti e attiva, anche se un'altra si
+      ingrandisce; una finestra chiusa che aspetta la fine di una copia, o appena aperta e ancora
+      senza le sue schede, non conta;
     - "In una finestra nuova": tutte le finestre del profilo si aprono nuove, accanto a quelle che
       ci sono, la prima davanti.
 
@@ -709,12 +727,21 @@ dell'applicazione: ogni comando ha il suo posto, e un menu che li raccoglie sare
   Un clic sull'icona controlla di nuovo con le opzioni aperte (l'anello, poi l'icona del
   risultato); con una versione pronta chiude e riapre tutte le finestre di [z]f con le loro schede.
   L'esito arriva come avviso nella barra di stato ("… o subito dalle opzioni"), mai con un dialogo.
-- **Finestre riaperte** (`tabs.cpp`): le finestre del processo principale, con le loro schede e
-  il loro posto, si salvano mentre si lavora, un secondo dopo l'ultimo cambio (schede, cartella,
-  posto o misura della finestra, profilo, divisione in riquadri, bordo trascinato, anteprima).
-  Una finestra con più riquadri si riapre con la stessa divisione e le stesse misure, ognuno con
-  le sue schede e la sua anteprima, e con lo stesso riquadro attivo (in ogni riquadro non attivo
-  si apre la scheda attiva; le altre restano in attesa, come quelle aperte in background);
+- **Più finestre:** una finestra nuova (Ctrl+N, una scheda trascinata fuori, una cartella aperta da
+  fuori) nasce sempre nello stesso processo; le finestre della build di prova (`z-f-dev`) sono un
+  processo a parte perché sono un altro exe. Una cartella aperta da fuori va alla finestra di [z]f
+  più in alto, quella usata per ultima.
+  - *Impostazioni:* quelle generali (tema, testo, animazioni, estensioni, colonne, opzioni,
+    formattazione e carattere dell'anteprima) sono una per [z]f e arrivano subito a tutte le
+    finestre. Barra laterale e anteprima (aperte, misure, posizione, sezioni della barra, vista
+    delle cartelle nell'anteprima) sono della finestra e vanno nel suo profilo e in `schede.txt`; un
+    profilo o un file di prima, senza queste righe, segue `impostazioni.txt`.
+- **Finestre riaperte** (`tabs.cpp`): le finestre del processo principale, con le loro schede e il
+  loro posto, si salvano mentre si lavora, un secondo dopo l'ultimo cambio (schede, cartella, posto
+  o misura della finestra, profilo, divisione in riquadri, bordo trascinato, anteprima). Una
+  finestra con più riquadri si riapre con la stessa divisione e le stesse misure, ognuno con le sue
+  schede e la sua anteprima, e con lo stesso riquadro attivo (in ogni riquadro non attivo si apre la
+  scheda attiva; le altre restano in attesa, come quelle aperte in background);
   - Con "Schede riaperte all'avvio" si riaprono tutte, com'erano quando si è chiusa l'ultima
     (chiudere una finestra mentre le altre restano la toglie). Una finestra chiusa che aspetta la
     fine di un'operazione sui file non conta come ultima: vale l'ultima che si vedeva.
@@ -726,6 +753,11 @@ dell'applicazione: ogni comando ha il suo posto, e un menu che li raccoglie sare
   - Mentre un altro [z]f principale è ancora aperto (non ha risposto in tempo a chi avviava il
     secondo) non si riapre niente.
   - La prima finestra si apre dove la mette Windows, le altre dov'erano e dietro di lei.
+  - Una finestra salvata più piccola della somma dei minimi dei suoi riquadri (un altro schermo, una
+    scala diversa), qui o in un profilo, si allarga quanto serve, ma non oltre l'area di lavoro
+    dello schermo; se è ingrandita, o se l'area non basta, i riquadri si stringono in proporzione, e
+    nessuna divisione si perde. Un file che non torna (un albero che non combacia con i riquadri, un
+    riquadro senza schede) non fa perdere le schede: vanno tutte in un riquadro solo.
 - **Pulsanti a icona** (⚙, ▯, ← → ↑, ☆, ◨, pulsanti di sistema): quadrati o larghi `NAV_W` righe,
   icona centrata, hover come le voci. Disattivati in `C_FAINT` (← senza cronologia). Uno stato
   attivo si mostra col colore dell'icona (☆ piena in `C_ACCENT` se la cartella è tra i preferiti).
@@ -745,9 +777,9 @@ dell'applicazione: ogni comando ha il suo posto, e un menu che li raccoglie sare
   - nomi come altrove: unità con la loro etichetta, preferiti con il loro nome;
   - se non c'è spazio i primi livelli finiscono in "…", che li elenca in un menu;
   - a sinistra ← → ↑, a destra ☆ ˅ ◨. ▯ (barra laterale, icona DockLeft) è nella barra del titolo,
-    con ⚙ e profili (9/12, vedi "Composizione"); ◨ (anteprima, DockRight; DockBottom quando
-    l'anteprima è in basso, e allora non sta sopra un bordo) è in fondo alla riga di ogni riquadro:
-    in `C_TEXT` se il pannello è aperto e `C_DIM` se è chiuso. ◨ apre e chiude l'anteprima dove sta;
+    con ⚙ e profili (vedi "Composizione"); ◨ (anteprima, DockRight; DockBottom quando l'anteprima è
+    in basso, e allora non sta sopra un bordo) è in fondo alla riga di ogni riquadro: in `C_TEXT` se
+    il pannello è aperto e `C_DIM` se è chiuso. ◨ apre e chiude l'anteprima dove sta;
   - subito a sinistra di ◨, come la metà di un pulsante doppio, **˅** (ChevronDown, `C_DIM`, largo
     `NAV_MENU_W` righe): un clic apre sotto di lui, allineato al suo bordo destro, il menu della
     posizione dell'anteprima ("A destra", "In basso", con la spunta su quella attuale); ˅ ha il
@@ -1081,9 +1113,9 @@ dell'applicazione: ogni comando ha il suo posto, e un menu che li raccoglie sare
       `GAP_M`, con la stessa dissolvenza (il nome si accorcia di una colonna in più): si vedono
       tutti e due, e niente si sposta sotto il mouse, così il clic arrivato sul glifo apre il suo
       menu anche mentre il cestino entra;
-    - il posto del cestino si decide quando il mouse entra nella voce: se il glifo, o l'anello di
-      un preferito-file che si apre, arriva dopo, va lui alla sinistra del cestino (e di "Togli?",
-      che resta accanto al cestino), e torna nella colonna quando il cestino è uscito;
+    - il posto del cestino si decide quando il mouse entra nella voce: se il glifo, o l'anello di un
+      preferito-file che si apre, arriva dopo, va lui alla sinistra del cestino (e di "Togli?", che
+      resta accanto al cestino), e torna nella colonna quando il cestino è uscito;
     - il tooltip della voce ha in testa "Stato" col motivo ("scollegato: il server non risponde",
       "non raggiungibile: il server non accetta le credenziali", "non raggiungibile: condivisione
       non trovata", "scollegato: l'unità Q: non c'è") e in fondo "Clic: riprova";
@@ -1216,16 +1248,16 @@ dell'applicazione: ogni comando ha il suo posto, e un menu che li raccoglie sare
     apre il menu della shell, Shift+tasto destro il nostro; schede, barra laterale e percorso
     tengono sempre il nostro;
   - le azioni che tolgono qualcosa ("Sposta nel Cestino", "Togli dai preferiti", "Disconnetti",
-    "Elimina percorso di rete") stanno in un gruppo loro, tra separatori, dopo tutte le altre
-    nostre e prima di "Proprietà" e "Altre opzioni…": non si prendono per sbaglio al posto della
-    voce accanto. L'interruttore "Aggiungi/Togli dai preferiti" del menu della lista resta al suo
-    posto, per non far saltare la voce secondo lo stato;
+    "Elimina percorso di rete") stanno in un gruppo loro, tra separatori, dopo tutte le altre nostre
+    e prima di "Proprietà" e "Altre opzioni…": non si prendono per sbaglio al posto della voce
+    accanto. L'interruttore "Aggiungi/Togli dai preferiti" del menu della lista resta al suo posto,
+    per non far saltare la voce secondo lo stato;
   - "Nuova cartella" e "Nuovo file" ci sono sia sullo sfondo sia sulle voci (in un gruppo loro,
     prima di Rinomina): valgono sempre per la cartella mostrata, e in una cartella piena non serve
-    cercare uno spazio vuoto. "Nuovo file" (Ctrl+Shift+F) crea "Nuovo file.txt", vuoto, e parte
-    in rinomina con selezionato "Nuovo file", come Nuova cartella. Con quella rinomina aperta
-    Ctrl+Shift+F e Ctrl+Shift+N vanno alla casella e non creano niente: la tastiera è della
-    casella, e la seconda voce nascerebbe confermando un nome non scelto (Zyruel, 4/12/2026);
+    cercare uno spazio vuoto. "Nuovo file" (Ctrl+Shift+F) crea "Nuovo file.txt", vuoto, e parte in
+    rinomina con selezionato "Nuovo file", come Nuova cartella. Con quella rinomina aperta
+    Ctrl+Shift+F e Ctrl+Shift+N vanno alla casella e non creano niente: la tastiera è della casella,
+    e la seconda voce nascerebbe confermando un nome non scelto;
   - aperto dalla tastiera (tasto Menu) ha evidenziata la prima voce attiva, mai quella che il mouse
     aveva in un menu usato prima;
   - lo chiude Esc o un altro tasto, ma non Shift, Ctrl e Alt da soli: Shift tenuto al clic su una
@@ -1327,7 +1359,7 @@ dell'applicazione: ogni comando ha il suo posto, e un menu che li raccoglie sare
   - dove non si può rilasciare: niente evidenziazione, cursore di divieto;
   - fermi `DRAG_SPRING` (500 ms) su una scheda, la scheda si apre; vicino ai bordi la lista scorre
     (`DRAG_SCROLL` righe a passo);
-  - **con più riquadri** (§10) la destinazione è la voce, lo spazio vuoto della lista, il segmento del
+  - **con più riquadri** la destinazione è la voce, lo spazio vuoto della lista, il segmento del
     percorso, la scheda o l'anteprima del riquadro sotto il mouse, non solo di quello attivo: stesse
     regole, stesso aspetto (in un riquadro non attivo il fondo `C_HOVER` della voce non è in
     dissolvenza, e il bordo è lo stesso), la lista scorre e la scheda si apre dove si è. Il riquadro
@@ -1508,205 +1540,5 @@ dell'applicazione: ogni comando ha il suo posto, e un menu che li raccoglie sare
 
 ## 10. Elementi previsti
 
-Un elemento previsto si descrive qui prima di costruirlo, poi passa nella sezione 7.
-
-### Tutte le finestre in un solo processo (prompt 030, 3/12/2026)
-
-"Nuova finestra" apre la finestra nello stesso processo, con il device Direct3D comune: costa circa
-11 MB di memoria privata e 15 sulla GPU, invece dei 75 di un processo (le misure in
-`ARCHITETTURA.md`). Dalla fase 3 (034) anche le cartelle aperte da fuori con una
-finestra separata nascono nello stesso processo, e l'aggiornamento riavvia un processo solo con
-tutte le sue finestre. Le strade non prese sono in
-`idee.md`. Le fasi sono i prompt 032–038.
-
-- **Modello — Deciso (Zyruel, 3/12), con una condizione:** un thread per finestra. `A`, `G` e gli
-  `static` che riguardano una finestra diventano `thread_local`; restano del processo le cache
-  (icone, miniature, dimensioni delle cartelle, destinazioni dei collegamenti, zip), le
-  impostazioni, i preferiti, i profili, l'aggiornamento e il device Direct3D (dalla fase del
-  device comune). Ogni finestra ha il suo ciclo dei messaggi, come oggi il suo processo: un menu
-  della shell o un trascinamento in una non ferma le altre. Motivo (Zyruel): "solo se si riesce a
-  rimanere stabili a consumo basso e prestazioni elevate"; altrimenti si ripiega su un thread UI
-  per tutte le finestre (`idee.md`).
-  - *Come si verifica la condizione — Proposta:* la prima fase (032) porta `thread_local` con una
-    finestra sola e misura prima e dopo; si va avanti se il frame resta sotto 1 ms e l'avvio non
-    peggiora oltre il rumore delle misure, senza avvisi con MSVC e zig.
-  - *Esito della prima fase — Misurato:* la condizione regge: frame, avvio e memoria uguali entro il
-    rumore, zero avvisi con MSVC e zig (i numeri in `ARCHITETTURA.md`, "Avvio, finestra e
-    rendering", "Misurato").
-  - *Device comune — Misurato:* un device per tutte le finestre, ognuna con la sua
-    swapchain; il contesto lo usa una finestra alla volta, per un frame intero. Con due finestre
-    che scorrono insieme il frame resta a 0,09 ms e l'attesa dell'altra è 0,17 ms al 90% (0,3 nel
-    caso peggiore). Una GPU persa si ricrea una volta per tutte le finestre.
-  - *Il rischio della copia vuota:* un thread di lavoro che legge `A` troverebbe una `App` vuota
-    senza errori. Per questo `App` e le strutture con vettori e stringhe sono puntatori
-    `thread_local`, vuoti fuori dal thread di una finestra, e nella build di prova ogni accesso
-    controlla il puntatore (`ZF_WIN`); `G`, `CH` e i valori semplici sono `thread_local` diretti,
-    senza controllo. I thread di lavoro ricevono la finestra nella richiesta (`r->hwnd`);
-    dimensioni delle cartelle e collegamenti la hanno nella loro struttura, copiata dal thread UI.
-  - *Icone e miniature con più finestre — Deciso (Zyruel, 3/12):*
-    - thread, code e lock sono del processo; la mappa chiave → posto nell'atlante (e per le
-      miniature anche le copie dei pixel in RAM) è della finestra, perché l'atlante è della
-      finestra. La stessa icona in due finestre si chiede due volte alla shell, che la tiene in cache;
-    - il device comune (036) le riunisce. Non presa: le copie in RAM delle miniature in comune con
-      un lock (più codice ora, che il 036 rifarebbe). Motivo (proposto da Claude, da confermare): la
-      cosa più semplice che il 036 toglie.
-    - *Con il device comune — Proposta:* in comune ci sono device, contesto, shader e stati;
-      atlanti, mappe e copie in RAM restano della finestra (gli atlanti del testo dipendono dai
-      DPI). Riunire icone e miniature è un lavoro a parte, da decidere.
-  - *Dimensioni delle cartelle con più finestre — Deciso (Zyruel, 3/12):* la cache è comune; la
-    coda di sfondo (la colonna Dimensione) segue la finestra attiva, e una finestra in secondo piano
-    finisce il conto quando si torna da lei. Non presa: una coda per finestra servita a turno (più
-    codice, più disco occupato insieme). Motivo (proposto da Claude, da confermare): si conta quello
-    che si sta guardando.
-- **Un crash — Deciso (Zyruel, 3/12):** chiude tutte le finestre; al riavvio si riaprono tutte,
-  ognuna con le sue schede, anche senza l'opzione delle schede salvate. Le schede si salvano
-  mentre si lavora (con `saveDataAsync`), non solo alla chiusura. Motivo (proposto da Claude, da
-  confermare): il prezzo del processo unico non deve essere il lavoro perso.
-  - *Con "Schede riaperte all'avvio" — Deciso (Zyruel, 5/12):* un avvio normale riapre tutte le
-    finestre dell'ultima sessione, come dopo un crash. Non presa: solo la finestra principale, come
-    fino alla 1.0.0-beta.12. Motivo (proposto da Claude, da confermare): un percorso solo, coerente
-    con "Profili e schede salvate" (sotto).
-  - *L'avviso — Deciso (Zyruel, 5/12):* "[z]f non si era chiuso bene: finestre e schede riaperte".
-    Non presi: "Dopo un crash: …" (falso se il processo è stato chiuso a forza), "Finestre e schede
-    di prima riaperte" (non dice che qualcosa è andato storto). Motivo (proposto da Claude, da
-    confermare): vale anche per una chiusura dal Task Manager.
-  - *Un crash mentre si riaprono — Proposta (Claude, 5/12):* nei primi 10 s dopo la riapertura un
-    altro crash non fa riaprire le finestre all'avvio dopo, con "[z]f si era chiuso di nuovo
-    riaprendo le finestre: non riaperte". Motivo: una cartella che fa cadere [z]f lo farebbe cadere
-    a ogni avvio.
-- **Nuova finestra — Deciso (Zyruel, 3/12):** sempre nello stesso processo, anche per le cartelle
-  aperte da fuori (`forwardToRunning`, `finestre_separate`). Le finestre di prova (`z-f-dev`)
-  restano un processo a parte perché sono un altro exe. Motivo (proposto da Claude, da
-  confermare): una finestra nuova costa circa 20–30 MB invece di 75 e si apre senza un avvio intero.
-- **Quale finestra riceve una cartella da fuori — Deciso (Zyruel, 5/12):** la finestra di [z]f
-  più in alto (quella usata per ultima); tutte le finestre del processo possono riceverla, e il
-  processo resta quello che riceve finché ha una finestra. Non presa: la prima finestra, con il
-  ruolo che passa alla più vecchia quando si chiude. Motivo (proposto da Claude, da confermare):
-  la cartella arriva dove si sta lavorando.
-- **Impostazioni con più finestre — Deciso:** le impostazioni generali (tema, testo, animazioni,
-  estensioni, colonne, opzioni, formattazione e carattere dell'anteprima) sono una per [z]f e
-  arrivano subito a tutte le finestre; barra laterale e anteprima (aperte, misure, posizione,
-  sezioni della barra, vista delle cartelle nell'anteprima) sono della finestra e vanno nel suo
-  profilo e in `schede.txt`; un profilo o un file di prima, senza queste righe, segue
-  `impostazioni.txt`. Come
-  arrivano: `ARCHITETTURA.md`, "Stato della finestra".
-- **Con le cartelle affiancate (028) — Proposta:** le liste affiancate stanno dentro lo stato
-  di una finestra (`App`), il processo unico cambia solo come ci si arriva; le due cose non si
-  intralciano, ma toccano gli stessi file e vanno una dopo l'altra, non in parallelo.
-
-### Riquadri affiancati (prompt 028, 4/12/2026)
-
-La finestra si divide in **riquadri**, ognuno con le sue cartelle: un riquadro è il corpo di oggi
-(schede, riga del percorso, lista, barra dei tempi e barra di stato) più la **sua** anteprima. La
-barra laterale resta una per la finestra, a sinistra di tutti. Le fasi sono i prompt 039–044; le
-strade non prese sono in `idee.md` ("Riquadri affiancati").
-
-```
-[⚙][▤][▯]│[Projects ×][+] ······ │[-z-w ×][+] ·········· [–][□][×]   file di schede in alto: barra del titolo
- [←][→][↑]│… › Projects [☆]│[←][→][↑] … › -z-w [☆][˅][◨]     riga del percorso di ogni riquadro
-Preferiti ˅ │ lista     │ anteprima │ lista     │ anteprima
-  Desktop   │ [⏷ Filtra…] 🗀 12 🗋 10 │ [⏷ Filtra…] 🗀 9 🗋 7     barra in fondo di ogni riquadro
-            ├──────────────────────┼─────────────────────────
-            │[Projects ×][+]       │[Projects ×][+]            riquadri in basso: la loro fila di schede
-            │[←][→][↑] … › Projects│[←][→][↑] … › Projects
-            │ lista                │ lista
-            │ anteprima in basso   │ anteprima in basso
-```
-
-- **Quanti e come — Deciso (Zyruel, 4/12):** si affianca finché serve, senza un numero fisso e
-  senza disposizioni prefissate: ogni riquadro si divide a destra o in basso (un albero di
-  divisioni). Motivo (Zyruel): "uno dovrebbe poter affiancare finestre finché lo reputa
-  necessario e una finestra è composta dal corpo principale più la sua anteprima".
-  - *Misura minima — Deciso (Zyruel, 4/12):* un riquadro non scende sotto la larghezza e l'altezza
-    che servono a schede, lista e barra in fondo (costanti nuove in `theme.h`); sotto, il comando
-    non divide e un avviso lo dice. Motivo (proposto da Claude, da confermare): nessun tetto
-    arbitrario, ma niente riquadri inutilizzabili.
-  - *Le misure minime — Proposta di Claude:* `PANE_MIN_W` × `PANE_MIN_H` = 340 × 240: fila di
-    schede, riga del percorso con ← → ↑ e qualche segmento, intestazione, qualche riga e barra in
-    fondo. La finestra non si stringe sotto la somma dei minimi.
-  - *Dividere — Deciso (Zyruel, 4/12):* "Dividi a destra" e "Dividi in basso" sul riquadro attivo,
-    nel menu delle schede e con una scorciatoia ciascuno (in `kShortcuts`); il riquadro nuovo apre
-    la stessa cartella. Anche **trascinando una scheda** sul bordo di un riquadro: l'area dove
-    nascerebbe il riquadro nuovo si evidenzia (elemento nuovo, da descrivere qui nella sua fase).
-    Motivo (proposto da Claude, da confermare): col mouse è il gesto naturale, da tastiera bastano
-    i comandi.
-  - *Scorciatoie — Deciso (Zyruel, 8/12):* Alt+Shift+→ divide a destra, Alt+Shift+↓ in basso.
-    Motivo (Zyruel): la freccia dice da che parte nasce il riquadro nuovo.
-  - *Richiudere — Proposta:* un riquadro si chiude con la sua ultima scheda; lo spazio va al
-    riquadro accanto nell'albero. L'ultima scheda dell'ultimo riquadro chiude la finestra, come oggi.
-  - *Bordi tra riquadri — Proposta:* si trascinano come quelli dei pannelli (`colDrag`), fino alla
-    misura minima di tutti e due.
-  - Richiudere e bordi sono costruiti così (§7, "Riquadri"), con in più il doppio clic sul bordo
-    (metà e metà, come il bordo della barra laterale); restano Proposta finché Zyruel li prova.
-- **Schede — Deciso (Zyruel, 4/12, con lo screenshot di esempio):** una fila per riquadro, sopra
-  la sua riga del percorso. Motivo (proposto da Claude, da confermare): ogni riquadro è un corpo
-  intero, con le sue cartelle.
-- **Barra del titolo — Deciso (Zyruel, 4/12):** le file di schede dei riquadri in alto sono la
-  barra del titolo: – □ × alla fine dell'ultima a destra; lo spazio vuoto di ogni fila in alto
-  trascina la finestra (con `DRAG_MIN` per fila). I riquadri più in basso hanno la loro fila senza
-  quei pulsanti. Motivo (proposto da Claude, da confermare): nessuna riga in più.
-  - *⚙, profili e ▯ — Deciso (Zyruel, 9/12), cambia "⚙ e profili all'inizio della prima a sinistra"
-    del 4/12:* un blocco in alto a sinistra della finestra, sopra la barra laterale e indipendente
-    da lei; ▯ passa qui dalla riga del percorso. Così la prima scheda del primo riquadro comincia a
-    `GAP_S` dal bordo del riquadro, come le altre, anche con un riquadro solo (prompt 047). Motivo
-    (Zyruel): la barra laterale potrà essere ancora compressa, e il suo pulsante è una funzione
-    della finestra come impostazioni e profili. Il blocco sta nella larghezza della barra (profili
-    che si accorcia alla sola icona); con la barra nascosta le schede del primo riquadro cominciano
-    dopo il blocco. Motivo del "sempre" e del blocco compatto (proposto da Claude, da confermare):
-    una regola sola. L'ordine ⚙, profili, ▯ è *Proposta*.
-  - Non scelti (in `idee.md`, "Riquadri affiancati"): ⚙ e profili a destra prima di – □ ×; una fila
-    in più per il blocco; la barra laterale che non scende sotto il blocco; la regola solo con più
-    riquadri.
-- **Riga del percorso — Proposta (Zyruel non ha preferenze, 4/12):** una per riquadro, con ← → ↑,
-  segmenti e ☆; ˅ e ◨ alla fine di ogni
-  riquadro (aprono la *sua* anteprima). Motivo: con più cartelle visibili si vede su quale agiscono
-  Incolla e Nuova cartella.
-- **Riquadro attivo — Proposta (Zyruel non ha preferenze, 4/12):** riceve tastiera, comandi,
-  barra laterale e "Vai a"; diventa attivo col clic (anche sul fondo) e con un tasto per passare al
-  successivo (F6, come i riquadri di Windows). Si riconosce dalla barra `C_ACCENT` sulla scheda
-  attiva, che c'è solo nel suo riquadro; negli altri la scheda attiva resta `C_BAR` senza barra, e
-  cursore e selezione si disegnano come in una finestra senza fuoco. Motivo: è il segno della
-  scheda attiva che c'è già, nessun elemento nuovo. Costruito così (§7, "Riquadri"), con Shift+F6.
-- **Anteprima — Deciso (Zyruel, 4/12):** una per riquadro, aperta, posizione e misure sue.
-  *Proposta:* il menu ˅ e Alt+P agiscono sul riquadro attivo; un riquadro nuovo eredita le scelte
-  di quello che si divide.
-- **Trascinamento tra riquadri — Proposta:** come oggi tra cartelle (le regole di Windows: stessa
-  unità sposta, altra unità copia; Ctrl e Shift cambiano). La destinazione è la lista sotto il
-  mouse, in qualunque riquadro. Costruito così (§7, "Trascinamento dei file", "con più riquadri"):
-  anche le sue schede, il suo percorso e la sua anteprima.
-- **Scheda trascinata — Deciso (Zyruel, 8/12) il trascinare, il resto Proposta:** cambia posto nella
-  fila, passa a un altro riquadro o, sul bordo, lo divide da quel lato (anche sinistra e sopra, non
-  solo destra e in basso: il riquadro nuovo nasce dove si rilascia). Aspetto e regole in §7, "Barra
-  del titolo". Motivo (proposto da Claude, da confermare): col mouse è il gesto naturale.
-  **Deciso (Zyruel, 9/12):** fuori dalla finestra apre una finestra nuova. Motivo: "per ux".
-- **Profili e schede salvate — Deciso (Zyruel, 4/12):** un profilo salva, per ogni finestra,
-  l'albero dei riquadri con le misure e per ogni riquadro schede, cartelle e anteprima; aprirlo
-  ricrea la disposizione. Lo stesso per le schede riaperte all'avvio e dopo un crash. Motivo: è la
-  configurazione completa dei profili (§7, "Profili"). Costruito così:
-  - *Misura minima in apertura — Proposta di Claude:* una finestra salvata più piccola della somma
-    dei minimi dei suoi riquadri (un altro schermo, una scala diversa) si allarga quanto serve, ma
-    non oltre l'area di lavoro dello schermo; se è ingrandita, o se l'area non basta, i riquadri si
-    stringono in proporzione, e nessuna divisione si perde. Motivo: i dati salvati non si buttano.
-  - *Il riquadro attivo di prima — Proposta di Claude:* è quello che già c'è nella finestra (un
-    profilo aperto al posto delle schede, un avvio con una cartella): prende le schede e l'anteprima
-    del riquadro attivo salvato, e gli altri nascono nuovi. Motivo: la finestra non si ricrea, e il
-    riquadro in uso non perde la sua cartella.
-  - *Un file che non torna — Proposta di Claude:* un albero che non combacia con i blocchi dei
-    riquadri, o un blocco senza schede, non fa perdere le schede: vanno tutte in un riquadro solo.
-  - *Un riquadro solo si salva come prima:* senza albero né blocchi, così anche una versione di
-    prima legge il file.
-- **Modello nel codice — Proposta di Claude (4/12):** il riquadro attivo vive nei campi della
-  finestra (`struct App : PaneState`, con `PaneState : ListPane, ListNav`, schede e anteprima), in
-  `CB` e in `PV`, così il codice resta scritto con `A.`; gli altri riquadri in una loro `Pane`, e
-  per disegnarli o consegnar loro un risultato li si rende attivi con lo scope `PaneOn`
-  (ARCHITETTURA, "Riquadri"). `ListNav` (navigazione, cronologia, osservatore) non si scambia nello
-  scope dell'anteprima (`PaneScope`): l'anteprima non naviga.
-  - *Misura* (conteggio di `A.<campo>`): 4052 accessi in 31 file, circa 1550 a campi già in
-    `ListPane`, 310 alla navigazione, 170 alle schede. Non presa: un puntatore al riquadro attivo
-    in ogni accesso (circa 1900 righe da cambiare).
-- **Memoria — misurata (z-f-dev MSVC, 175% non provato):** un riquadro in più
-  costa una `Listing`, le sue icone e la sua anteprima, nessun device; gli atlanti delle miniature
-  sono due per finestra, condivisi da tutti i riquadri. Con la stessa cartella di 16 immagini in
-  Icone in tutti i riquadri, in un processo nuovo: 1 riquadro 143,9 MB privata e 112,5 MB sulla
-  scheda video, 2 riquadri 145,7 e 112,8, 4 riquadri 146,3 e 113,3: circa 0,8 MB e 0,3 MB per
-  riquadro (cartelle diverse e grandi costano la loro `Listing`, non di più).
+Un elemento previsto si descrive qui prima di costruirlo, poi passa nella sezione 7. Ora non ce
+n'è nessuno.

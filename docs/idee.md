@@ -249,8 +249,9 @@ Due cartelle una accanto all'altra (o una sotto l'altra), fino a quattro.
   si dividono e si richiudono, cosa succede alle schede (una fila per lista o una per finestra) e
   all'anteprima. Memoria: una `Listing` e le sue icone per lista, nessun device in più. Prima un
   piano in più fasi e le scelte di design con Zyruel.
-- **Scelte (prompt 028, 4/12/2026):** diventata "Riquadri affiancati", in `DESIGN.md` §10, fasi
-  nei prompt 039–044. Strade non prese:
+- **Scelte (prompt 028, 4/12/2026):** diventata "Riquadri affiancati", costruita nei prompt
+  039–044 (`DESIGN.md` §7, "Riquadri"; data e motivo delle scelte in `locale/scelte-design.md`).
+  Strade non prese:
   - **Disposizioni fisse** (1, 2 affiancate, 2 una sopra l'altra, 3 con una grande, 2×2, come le
     zone del desktop), o solo 1, 2 e 4: l'idea di partenza di Zyruel, superata dalla sua risposta
     ("affiancare finestre finché lo reputa necessario").
@@ -264,7 +265,7 @@ Due cartelle una accanto all'altra (o una sotto l'altra), fino a quattro.
     degli altri.
 - **Schede del primo riquadro allineate (prompt 047, 9/12/2026):** Zyruel ha scelto il blocco ⚙,
   profili e ▯ in alto a sinistra, sopra la barra laterale e indipendente da lei, e la regola
-  sempre (DESIGN §10, "Barra del titolo"). Strade non prese:
+  sempre (DESIGN §7, "Riquadri", "Composizione"). Strade non prese:
   - **⚙ e profili a destra, prima di – □ ×:** schede allineate, ma i pulsanti lontani dalla barra
     laterale, in uno spazio che oggi serve a trascinare la finestra.
   - **Il blocco in una fila a sé:** sempre allineato e indipendente da tutto, ma un'altezza in più
@@ -281,6 +282,10 @@ Due cartelle una accanto all'altra (o una sotto l'altra), fino a quattro.
   - **Profili con le sole schede:** la disposizione andrebbe rifatta a mano.
   - **Dividere solo con i comandi**, senza trascinare una scheda: Zyruel vuole anche il
     trascinamento.
+  - **Un puntatore al riquadro attivo in ogni accesso** (prompt 028, 4/12/2026; Proposta di
+    Claude): il più esplicito, ma circa 1900 righe da cambiare sui 4052 accessi `A.` in 31 file.
+    Scelto: il riquadro attivo nei campi di `App`, gli altri scambiati con `PaneOn` (ARCHITETTURA,
+    "Riquadri").
   - **Scheda trascinata** (prompt 043, 8/12/2026; Zyruel ha deciso che si trascina e il 9/12 che,
     rilasciata fuori dalla finestra, ne apre una nuova; il resto è di Claude): la finestra nuova
     riceve solo il percorso, non selezione, filtro e cronologia (alternativa non presa: passare lo
@@ -369,8 +374,9 @@ tenere tutte le finestre.
 - **Frena:** un crash chiuderebbe tutte le finestre (si attenua riaprendole con le schede,
   `tabsSerialize`), e con `thread_local` un thread di lavoro che legge `A` troverebbe una copia
   vuota senza che nessuno se ne accorga. Ristrutturazione grande.
-- **Scelte (prompt 030, 3/12/2026):** in `DESIGN.md` §10, fasi nei prompt 032–038. Strade non
-  prese:
+- **Scelte (prompt 030, 3/12/2026):** costruito nei prompt 032–038 (`DESIGN.md` §7, "Più
+  finestre" e "Finestre riaperte"; il codice in `ARCHITETTURA.md`, "Stato della finestra"; data e
+  motivo delle scelte in `locale/scelte-design.md`). Strade non prese:
   - **Un thread UI per tutte le finestre** (la riserva, se la prima fase dice che `thread_local`
     costa troppo): un ciclo dei messaggi solo, `A` un puntatore cambiato all'ingresso di ogni
     WndProc, drop target OLE, hook e disegno. Niente lock né device da proteggere; ma un punto
@@ -383,6 +389,27 @@ tenere tutte le finestre.
   - **Un modo per aprire una finestra in un processo a parte** (Ctrl+Shift+N o un'opzione):
     isolerebbe una finestra dai crash delle altre, ma sono due strade da mantenere.
   - **Profili che restano le schede di una finestra:** Zyruel vuole la configurazione completa.
+  - **Le copie in RAM delle miniature in comune tra le finestre, con un lock** (3/12/2026; Proposta
+    di Claude): più codice subito, che il device comune avrebbe rifatto. Scelto da Zyruel: thread,
+    code e lock del processo, mappa e copie in RAM della finestra.
+  - **Una coda delle dimensioni delle cartelle per finestra, servita a turno** (3/12/2026): più
+    codice, più disco occupato insieme. Scelto da Zyruel: la coda segue la finestra attiva.
+  - **Con "Schede riaperte all'avvio", solo la finestra principale** (5/12/2026), come fino alla
+    1.0.0-beta.12. Scelto da Zyruel: tutte le finestre, come dopo un crash.
+  - **L'avviso dopo un crash** (5/12/2026): "Dopo un crash: …" (falso se il processo è stato chiuso
+    a forza), "Finestre e schede di prima riaperte" (non dice che qualcosa è andato storto). Scelto
+    da Zyruel: "[z]f non si era chiuso bene: finestre e schede riaperte".
+  - **La prima finestra riceve le cartelle da fuori**, con il ruolo che passa alla più vecchia
+    quando si chiude (5/12/2026). Scelta da Zyruel: la finestra più in alto, quella usata per
+    ultima.
+- **Riunire gli atlanti di icone e miniature sul device comune** (8/12/2026, prompt 036; Proposta
+  di Claude, da decidere): con il device comune sono in comune device, contesto, shader e stati;
+  atlanti, mappe e copie in RAM restano della finestra (gli atlanti del testo dipendono dai DPI), e
+  la stessa icona in due finestre si chiede due volte alla shell, che la tiene in cache.
+  - **Cosa servirebbe** (Deduzione, da verificare nel codice): atlanti di icone e miniature del
+    processo, con la mappa protetta da un lock.
+  - **Frena:** un lavoro a parte, che tocca le code di icone e miniature; da misurare quanto
+    risparmia con più finestre sulla stessa cartella.
 - **Profili con tutte le finestre (8/12/2026, prompt 037):** fatto (DESIGN §7, "Profili"). Strade
   non prese, scelte di Zyruel l'8/12: profili senza posto e misure delle finestre (si
   aprirebbero dove le mette Windows: più adatti a monitor diversi, ma la disposizione si perde);
