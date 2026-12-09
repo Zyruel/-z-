@@ -650,7 +650,7 @@ def imposta_dati(riga):
 
 
 def prova_esterno(p, args):
-    """Cartelle consegnate da fuori a un processo con due finestre (DESIGN §10): senza
+    """Cartelle consegnate da fuori a un processo con due finestre (DESIGN §7): senza
     finestre_separate diventano una scheda della finestra più in alto, con "separate" una finestra
     nuova. La scheda si riconosce dai pixel (la fila di schede cambia), la finestra nuova dal conto"""
     separata = "separate" in args

@@ -110,7 +110,7 @@ constexpr float PAD_X = 12;        // margine orizzontale dei contenuti
 constexpr float SCROLL_W = 10, THUMB_MIN = 24;
 // Barra laterale: larghezza predefinita e minima (impostazioni.txt la cambia), massima in frazione della finestra
 constexpr float SIDE_W = 210, SIDE_MIN = 150, SIDE_MAX = 0.35f;
-// Riquadri affiancati (DESIGN §10): la misura sotto cui un riquadro non scende, larghezza e altezza.
+// Riquadri (DESIGN §7): la misura sotto cui un riquadro non scende, larghezza e altezza.
 // Ci stanno una scheda col suo +, ← → ↑ con qualche segmento del percorso e ☆ ˅ ◨, l'intestazione,
 // qualche riga e la barra in fondo; sotto, "Dividi" non divide e un avviso lo dice
 constexpr float PANE_MIN_W = 340, PANE_MIN_H = 240;

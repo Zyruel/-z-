@@ -544,7 +544,7 @@ static void devFrameStats() {
 // intestazione, anteprima, fila di schede, riga del percorso, barre in fondo
 static void paneDraw(double dt, double now) {
     // Quello che è della finestra (un mouse, un menu, i bordi trascinati, gli avvisi) si vede solo nel
-    // riquadro attivo: negli altri niente hover, menu aperti né cursore (DESIGN §10, "Riquadro attivo")
+    // riquadro attivo: negli altri niente hover, menu aperti né cursore (DESIGN §7, "Riquadro attivo")
     bool act = !g_paneOther;
     float textOff = floorf((A.rowH - F.lineH) * 0.5f);
     // --- voci (virtualizzate: solo quelle visibili) ---

@@ -46,7 +46,7 @@ struct IconEntry {
 enum { IQ_EXT = 0, IQ_FILE = 1, IQ_SLOW = 2, IQ_COUNT = 3 };
 
 // Del processo: thread, code e risultati per tutte le finestre. Le icone stanno nell'atlante del
-// device della finestra, quindi la cache con i posti è della finestra (I, DESIGN §10)
+// device della finestra, quindi la cache con i posti è della finestra (I, DESIGN §7)
 static struct IconShared {
     CRITICAL_SECTION lock;
     std::vector<IconReq> queue[IQ_COUNT]; // protetto da lock; il thread prende dal fondo (le più recenti = visibili ora)

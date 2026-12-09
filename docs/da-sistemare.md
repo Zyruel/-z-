@@ -85,13 +85,6 @@ la voce passa in "Da correggere" con "deciso da Zyruel il …, motivo: …". Il 
 
 ## Da correggere
 
-- [ ] **Commenti del codice che rimandano a "DESIGN §10"**, svuotata nel prompt 053 (9/12): circa
-  30 in `src/` (`grep -n "DESIGN §10" src/*`) e uno in `prove/finestre-prova.py`. Le regole sono
-  ora in DESIGN §7 ("Riquadri", "Più finestre", "Finestre riaperte") e il modello del codice in
-  ARCHITETTURA ("Stato della finestra", "Riquadri"); i nomi di voce citati ("Quanti e come",
-  "Bordi tra riquadri", "Modello nel codice"…) non esistono più. Un cambio meccanico, da fare
-  prima del rilascio se `/controllo` lo segnala come nome vecchio rimasto.
-
 - [ ] **Prove a schermo con la copia di una cartella: le voci uguali fanno comparire una finestra
   di Windows "Sostituisci o ignora"** che blocca la finestra proprietaria (la X non risponde). Non è
   di [z]f: `cartella.sh dest` mette `file-01…` che coincidono con quelli di una cartella grande.

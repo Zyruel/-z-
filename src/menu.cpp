@@ -185,7 +185,7 @@ static void menuOpenTab(float cx, float cy, int i) {
     menuAdd(L"Nuova scheda", M_TAB_NEW);
     menuAdd(L"Nuova finestra", M_NEW_WINDOW);
     menuSep();
-    menuAdd(L"Dividi a destra", M_SPLIT_RIGHT); // il riquadro attivo, sulla stessa cartella (DESIGN §10)
+    menuAdd(L"Dividi a destra", M_SPLIT_RIGHT); // il riquadro attivo, sulla stessa cartella (DESIGN §7)
     menuAdd(L"Dividi in basso", M_SPLIT_DOWN);
     menuSep();
     menuAdd(L"Chiudi scheda", M_TAB_CLOSE);

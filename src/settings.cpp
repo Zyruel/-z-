@@ -371,7 +371,7 @@ static void panePrevApply(PaneState& s, const std::vector<std::wstring>& lines) 
 }
 
 // Le righe di impostazioni.txt. Con shared, a parte anche quelle di [z]f: con più finestre nel
-// processo (DESIGN §10) barra laterale e anteprima (aperte, misure, posizione, sezioni della barra,
+// processo (DESIGN §7) barra laterale e anteprima (aperte, misure, posizione, sezioni della barra,
 // vista delle cartelle nell'anteprima) sono di ogni finestra (win: lo dice la riga stessa, così una
 // chiave nuova non si dimentica altrove) e vanno anche nel suo profilo e in schede.txt (winPrevText);
 // le altre sono di [z]f e arrivano a tutte (settingsShare). impostazioni.txt le tiene tutte, come le ha salvate

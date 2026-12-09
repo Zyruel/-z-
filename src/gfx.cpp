@@ -5,7 +5,7 @@ struct Vtx { float x, y, u, v; uint32_t c; float hw, hh, r, bw; }; // hw..bw: re
 enum { ATLAS = 1024, MAXQ = 16384 }; // atlante glifi RGBA: 4 MB, migliaia di glifi
 static const int ICON_ATLAS = 1024;  // atlante delle icone della shell (BGRA), riempito da icons.cpp
 
-// Il device del processo (DESIGN §10): uno per tutte le finestre, ognuna con la sua swapchain. Qui
+// Il device del processo (DESIGN §7): uno per tutte le finestre, ognuna con la sua swapchain. Qui
 // ciò che non dipende dalla finestra: device, contesto, shader, stati, indici, costanti e le query
 // delle misure. Il contesto immediato non è sicuro tra thread: si usa solo con `lock` preso
 // (CtxLock), per un frame intero (render, che imposta tutto lo stato da capo) e per ogni
@@ -45,7 +45,7 @@ struct CtxLock {
 };
 
 // La parte della finestra: swapchain, vertici del frame, atlanti (quello del testo dipende dai DPI
-// della finestra; icone e miniature hanno la mappa della finestra, DESIGN §10)
+// della finestra; icone e miniature hanno la mappa della finestra, DESIGN §7)
 struct Gfx {
     GDev*                     d = nullptr;        // il device, con un riferimento di questa finestra
     ID3D11Device*             dev = nullptr;      // d->dev e d->ctx, per brevità

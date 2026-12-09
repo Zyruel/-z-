@@ -1,4 +1,4 @@
-// [z]f — riquadri della finestra (DESIGN §10, "Riquadri affiancati").
+// [z]f — riquadri della finestra (DESIGN §7, "Riquadri").
 //
 // Un riquadro è una lista con la sua navigazione e le sue schede, la sua riga del percorso e la sua
 // anteprima. Quello attivo vive dove tutto viveva prima dei riquadri (la base PaneState di App, *t_cb,
@@ -193,7 +193,7 @@ static bool paneShowsFolder(const std::wstring& path) {
 }
 
 // --- l'albero delle divisioni --------------------------------------------------------------------
-// Ogni riquadro si divide a destra o in basso (DESIGN §10, "Quanti e come"): una foglia diventa una
+// Ogni riquadro si divide a destra o in basso (DESIGN §7, "Dividere"): una foglia diventa una
 // divisione con due figli, il riquadro di prima e il nuovo. Con un riquadro solo l'albero è vuoto.
 
 static int paneNodeOf(uint32_t id) {
@@ -269,7 +269,7 @@ static void paneTreePlace(int n, float x, float y, float w, float h) {
 // Da layout: il rettangolo di ogni riquadro (a destra della barra laterale), le sue righe in alto, poi
 // il suo layout. Quelle del riquadro in alto a sinistra cominciano al bordo della finestra, sopra la
 // barra laterale; ⚙, profili e ▯ stanno lì (le sue schede cominciano a paneX, o dopo il blocco con la
-// barra nascosta: titleLayout), – □ × in quello in alto a destra (DESIGN §10)
+// barra nascosta: titleLayout), – □ × in quello in alto a destra (DESIGN §7)
 static void panesLayout() {
     float x0 = A.sideW, W = (float)G.w, H = (float)G.h;
     if (A.paneTree.empty()) { A.paneX = x0; A.paneY = 0; A.paneW = W - x0; A.paneH = H; }
@@ -377,7 +377,7 @@ static bool paneOutside(int x, int y) {
     return k >= 0 && k != A.pane;
 }
 
-// Riquadro attivo: riceve tastiera, comandi, barra laterale e "Vai a" (DESIGN §10). Come una scheda
+// Riquadro attivo: riceve tastiera, comandi, barra laterale e "Vai a" (DESIGN §7). Come una scheda
 // che torna attiva: l'osservatore passa a lui e la sua cartella si rilegge (mentre non era attivo può
 // essere cambiata); così anche la cartella mostrata dalla sua anteprima. Quello che lascia continua
 // a caricare: la lettura torna a lui con la sua generazione
@@ -403,7 +403,7 @@ static void paneActivate(int i) {
     // osservatore perso (cartella non osservabile, rete) riparte, con la rilettura (come F5)
     watchRetry(0);
     if (A.cur && !A.loading) {
-        dirSizeQueueCurrent(); // le code di sfondo seguono il riquadro attivo (DESIGN §10)
+        dirSizeQueueCurrent(); // le code di sfondo seguono il riquadro attivo (DESIGN §7)
         linksQueueCurrent();
     }
     // L'anteprima di una cartella che nessuno osserva (persa, o su una condivisione, dove non si osserva)
@@ -491,7 +491,7 @@ static Pane paneNewFrom(int k) {
     return np;
 }
 
-// Dividi a destra, Dividi in basso (DESIGN §10): il riquadro attivo lascia metà del suo spazio a uno
+// Dividi a destra, Dividi in basso (DESIGN §7): il riquadro attivo lascia metà del suo spazio a uno
 // nuovo, che apre la stessa cartella con la stessa voce, eredita le scelte dell'anteprima e diventa
 // attivo. Se una delle due metà scenderebbe sotto la misura minima non si divide, e lo si dice
 static void paneSplit(bool down) {
@@ -540,7 +540,7 @@ static bool paneSplitWith(uint32_t target, int side, TabState& moved) {
 }
 
 // L'ultima scheda del riquadro attivo si chiude (tabClose): con un altro riquadro chiude questo, lo
-// spazio va al riquadro accanto nell'albero e il primo di lì diventa attivo (DESIGN §10,
+// spazio va al riquadro accanto nell'albero e il primo di lì diventa attivo (DESIGN §7,
 // "Richiudere"). false: è l'ultimo riquadro, si chiude la finestra
 static bool paneCloseLast() {
     if (A.panes.size() < 2 || g_inPane || g_paneOther) return false;
@@ -731,7 +731,7 @@ static void panesDrivesChanged() {
 }
 
 // --- i bordi tra i riquadri -----------------------------------------------------------------------
-// Si trascinano come quelli dei pannelli (DESIGN §10, "Bordi tra riquadri"): fino alla misura minima
+// Si trascinano come quelli dei pannelli (DESIGN §7, "Bordi"): fino alla misura minima
 // dei due lati; Esc torna a prima; doppio clic: i due lati uguali
 
 static bool paneEdgeVertical(int n) { return n >= 0 && n < (int)A.paneTree.size() && A.paneTree[(size_t)n].down; }

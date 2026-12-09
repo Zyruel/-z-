@@ -145,7 +145,7 @@ static float sideMaxW(); // più sotto: serve a titleLayout
 // schede cominciano comunque a GAP_S dal bordo del loro riquadro, come negli altri; solo con la barra
 // nascosta (non c'è un riquadro che cominci dopo il blocco) cominciano dopo di lui. I pulsanti di
 // sistema solo nel riquadro in alto a destra, lo spazio per trascinare in ogni riquadro in alto
-// (DESIGN §10, "Barra del titolo").
+// (DESIGN §7, "Barra del titolo").
 // Da layout, e da sola quando cambia il numero di schede (tabs.cpp) o finisce la tenuta
 // (titleHoldRelease): la lista non va rifatta
 static void titleLayout() {
@@ -229,7 +229,7 @@ static void layout() {
     // dei tempi (se scelta) e quella di stato, con il filtro: sono del corpo centrale.
     // Le schede sono sempre visibili: se comparissero alla seconda, il contenuto salterebbe in
     // basso proprio mentre si sta cliccando.
-    // Con più riquadri (DESIGN §10) a destra della barra laterale c'è l'albero delle divisioni: ogni
+    // Con più riquadri (DESIGN §7) a destra della barra laterale c'è l'albero delle divisioni: ogni
     // riquadro ha le sue schede, la sua riga del percorso, la sua lista e la sua anteprima (paneLayout)
     A.tabH = floorf(A.rowH * ui::TAB_BAR);
     A.navW = floorf(A.rowH * ui::NAV_W);

@@ -71,7 +71,7 @@ static thread_local Chrome CH; // della finestra: thread_local diretto, solo ini
 
 // Rettangoli dei pulsanti (coordinate client). Quelli della barra del titolo (⚙, profili, ▯, – □ ×)
 // sono della finestra: in alto a sinistra e in alto a destra, in qualunque riquadro. Quelli della
-// riga del percorso sono del riquadro di App (DESIGN §10)
+// riga del percorso sono del riquadro di App (DESIGN §7)
 static bool chromeRect(int id, float& x, float& y, float& w, float& h) {
     float W = (float)G.w, X1 = A.rowX1;
     switch (id) {

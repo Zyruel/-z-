@@ -273,7 +273,7 @@ static void openFromOutside(const std::wstring& path, const std::wstring& select
 // processo (restartQueue); si leggono sul thread veloce dell'avvio. Lo schede.txt della versione
 // di prima (una finestra sola, senza "aperto=") si legge uguale.
 //
-// Una finestra con più riquadri (DESIGN §10, "Profili e schede salvate") scrive, al posto delle
+// Una finestra con più riquadri (DESIGN §7, "Finestre riaperte") scrive, al posto delle
 // sole schede, l'albero delle divisioni e un blocco per riquadro, nell'ordine in cui si leggono
 // (da sinistra a destra, dall'alto in basso):
 //   riquadri=A500 R S400 R R   l'albero in pre-ordine: R un riquadro; A<n> due affiancati, S<n> uno
@@ -391,8 +391,8 @@ template <class W> static std::string winsSerialize(const std::vector<W>& w) {
 }
 
 // --- la sessione in schede.txt -------------------------------------------------------------------
-// Il processo principale tiene in schede.txt tutte le sue finestre mentre si lavora (DESIGN §10, "Un
-// crash"), con winsSerialize e in testa "aperto=<pid>,<creazione>" finché il processo vive.
+// Il processo principale tiene in schede.txt tutte le sue finestre mentre si lavora (DESIGN §7, "Finestre
+// riaperte"), con winsSerialize e in testa "aperto=<pid>,<creazione>" finché il processo vive.
 // L'ultima finestra che chiude lo riscrive senza quella riga; se all'avvio c'è ancora e quel
 // processo non c'è più (sessionStartLines), il processo è finito senza chiudersi (crash, chiusura
 // forzata) e si riaprono tutte, anche con riapri_schede spento. Il processo che le riapre scrive
@@ -932,7 +932,7 @@ static int tabHit(int x, int y, bool* closeHit, bool* plusHit) {
 
 // La fila di schede del riquadro di App, da rowX0 a rowX1 in tabY. Hover, + e × sotto il mouse e la
 // barra C_ACCENT della scheda attiva solo nel riquadro attivo: negli altri la scheda attiva resta C_BAR
-// senza barra (DESIGN §10, "Riquadro attivo"). ⚙, profili e pulsanti di sistema li disegna render
+// senza barra (DESIGN §7, "Riquadro attivo"). ⚙, profili e pulsanti di sistema li disegna render
 // (drawChromeTitle), della finestra
 static void drawTabs(double dt) {
     if (A.tabH <= 0) return;

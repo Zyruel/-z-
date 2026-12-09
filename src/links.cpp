@@ -20,7 +20,7 @@ struct LinkCached { uint64_t mtime; LinkTarget t; };
 
 static constexpr size_t kLinkCacheMax = 20000;     // destinazioni in memoria: oltre si ricomincia da capo
 
-// Più finestre nello stesso processo (DESIGN §10): cache e thread di tutte; la coda e i risultati
+// Più finestre nello stesso processo (DESIGN §7): cache e thread di tutte; la coda e i risultati
 // della finestra attiva (hwnd, live: chi l'ha riempita per ultima), come per le dimensioni delle
 // cartelle (dsMayQueue). Le altre trovano le destinazioni già lette nella cache (linksFind)
 static struct Links {
@@ -179,7 +179,7 @@ static void linksQueueCurrent() {
 
 // La finestra si attiva (WM_ACTIVATE): le code di sfondo delle dimensioni e dei collegamenti, se sono
 // di un'altra finestra o di nessuna (quella che le aveva si è chiusa a metà del conto: bgQueuesClosed),
-// passano a questa (DESIGN §10). Con una finestra sola non succede niente
+// passano a questa (DESIGN §7). Con una finestra sola non succede niente
 static void bgQueuesActivated() {
     if (!A.sideStarted) return;
     bool ds = false, lk = false;

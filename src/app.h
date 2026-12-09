@@ -296,7 +296,7 @@ struct SavedLayout {
 };
 enum { PR_REPLACE, PR_ADD, PR_APPLY }; // panesRestore: finestra appena nata senza cartella, con una cartella già in arrivo, un profilo in una finestra che c'è
 
-// Lo stato di un riquadro (DESIGN §10, "Riquadri affiancati") che vive nei campi di App quando il
+// Lo stato di un riquadro (DESIGN §7, "Riquadri") che vive nei campi di App quando il
 // riquadro è attivo: la lista e la sua navigazione (le basi), le schede e l'anteprima (aperta,
 // posizione, misure). Il resto del riquadro (CrumbBar, Preview, texture dell'anteprima) è in Pane
 struct PaneState : ListPane, ListNav {
@@ -304,7 +304,7 @@ struct PaneState : ListPane, ListNav {
     std::vector<TabState> tabs = std::vector<TabState>(1);
     int tab = 0;
     int tabOpenAfter = -1;            // ultima scheda aperta in background da quella attiva
-    // Pannello di anteprima (preview.cpp), del riquadro: aperta, posizione e misure sue (DESIGN §10).
+    // Pannello di anteprima (preview.cpp), del riquadro: aperta, posizione e misure sue (DESIGN §7).
     // Quelle del riquadro attivo si leggono e si salvano in impostazioni.txt
     bool prevOpen = false;            // scelto dall'utente (Alt+P), in impostazioni.txt
     bool prevBottom = false;          // posizione scelta: sotto la lista invece che a destra (anteprima_posizione)

@@ -452,7 +452,7 @@ static LRESULT CALLBACK wndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
 
 // I tempi delle parti di WM_DESTROY, per WM_CLOSE che li scrive nel registro se la chiusura è lenta
 struct DestroyParts { static const int N = 5; double ms[N] = {}; double total = 0; };
-static thread_local DestroyParts t_destroy; // della finestra: una per thread (DESIGN §10)
+static thread_local DestroyParts t_destroy; // della finestra: una per thread (DESIGN §7)
 
 static LRESULT CALLBACK wndProcImpl(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     if ((msg >= WM_MOUSEFIRST && msg <= WM_MOUSELAST) || (msg >= WM_KEYFIRST && msg <= WM_KEYLAST) ||

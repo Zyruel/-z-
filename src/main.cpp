@@ -40,7 +40,7 @@ static LONG WINAPI crashFilter(EXCEPTION_POINTERS* ep) {
 // Un solo processo di [z]f: aprire [z]f su una cartella quando è già in esecuzione consegna il
 // percorso a una finestra del processo che c'è (WM_COPYDATA), ed esce subito, prima di creare
 // finestre o D3D. La cartella diventa una scheda della finestra di [z]f più in alto (scelta di
-// Zyruel, DESIGN §10), o con l'opzione finestre_separate una finestra nuova dello stesso processo.
+// Zyruel, DESIGN §7), o con l'opzione finestre_separate una finestra nuova dello stesso processo.
 // Con un'opzione "--" (--new-window, --gpu=...) si apre comunque un processo nuovo, le cui finestre
 // non ricevono le cartelle aperte da fuori; tranne --principale, il processo principale che si
 // riapre dopo un aggiornamento.
@@ -174,7 +174,7 @@ static void winStateNew() {
 template <class X> static void winDelete(X*& p) { delete p; p = nullptr; } // non T: è la macro del tooltip
 
 // La finestra ha finito, dopo il suo ciclo dei messaggi, e il processo resta per le altre: quello
-// che è suo si libera (DESIGN §10). Prima ciò che tiene qualcosa fuori dalla memoria della
+// che è suo si libera (DESIGN §7). Prima ciò che tiene qualcosa fuori dalla memoria della
 // finestra: gli osservatori (tengono aperte le cartelle), le richieste nelle code del processo, il
 // device, gli oggetti GDI, OLE; poi lo stato stesso. I messaggi rimasti in coda li ha liberati
 // WM_DESTROY (winDrainPosted)
@@ -224,7 +224,7 @@ static void winStateFree() {
 // --- le finestre del processo -----------------------------------------------------------------
 // La prima finestra vive sul thread principale, le altre ("Nuova finestra", un profilo in una
 // finestra nuova, una cartella da fuori con finestre_separate, le altre dopo un aggiornamento)
-// ognuna sul suo thread, con il suo ciclo dei messaggi (DESIGN §10). Il processo
+// ognuna sul suo thread, con il suo ciclo dei messaggi (DESIGN §7). Il processo
 // finisce con l'ultima: il thread principale, chiusa la sua, aspetta le altre e poi salva i file
 // in coda una volta sola (wWinMain).
 static volatile LONG g_winCount = 0;  // finestre vive o in partenza; si conta prima di creare il thread

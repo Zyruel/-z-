@@ -107,12 +107,12 @@ struct ThumbWarm { std::wstring dir, name; int box; };
 struct ThumbPool { std::deque<ThumbReq> q; HANDLE sem = nullptr; int threads = 0; };
 
 // Più liste possono essere in Icone insieme: la lista e l'anteprima di una cartella (preview.cpp) di
-// ogni riquadro (DESIGN §10, "Riquadri affiancati"). Ognuna è un client, con la sua cartella, il suo
+// ogni riquadro (DESIGN §7, "Riquadri"). Ognuna è un client, con la sua cartella, il suo
 // lato e il suo contatore di generazione (ThClient, chiave thClientKey); gli atlanti sono due per
 // finestra (TC_LIST per le liste, TC_PREVIEW per le anteprime), condivisi dai client del loro tipo,
 // con posti grandi quanto il più grande tra loro. La mappa è in comune (la stessa miniatura in due
 // liste si fa una volta sola), e una voce sta nell'atlante della lista che l'ha disegnata per prima.
-// Più finestre (DESIGN §10): code, thread e risultati sono del processo (THS), mappa, atlanti e
+// Più finestre (DESIGN §7): code, thread e risultati sono del processo (THS), mappa, atlanti e
 // copie in RAM di ogni finestra (TH), perché gli atlanti sono del suo device.
 enum { TC_LIST, TC_PREVIEW, TC_N };
 static_assert(TC_N == sizeof(Gfx::thumbTex) / sizeof(Gfx::thumbTex[0]), "un atlante per tipo di lista");
@@ -691,7 +691,7 @@ static void thumbsWindowClosed() {
 }
 
 // Le richieste del riquadro attivo vanno davanti a quelle degli altri riquadri (la coda del riquadro
-// attivo prima, DESIGN §10): in cima alla coda, nel loro ordine; le altre in fondo
+// attivo prima, DESIGN §7): in cima alla coda, nel loro ordine; le altre in fondo
 static void thPush(std::vector<ThumbReq>* add) {
     const std::shared_ptr<WinLive>& live = WIN_LIVE;
     const uint32_t activeId = paneActiveId();

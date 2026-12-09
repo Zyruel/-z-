@@ -32,7 +32,7 @@ static constexpr size_t kDsChunk = 256;       // percorsi passati al thread in u
 static constexpr size_t kDsCacheMax = 50000;  // voci in cache oltre le quali si tolgono le scadute
 static constexpr size_t kDsTrimBuckets = 4096;  // bucket esaminati a ogni presa del lock
 
-// Più finestre nello stesso processo (DESIGN §10): la cache e il thread sono di tutte; la coda di
+// Più finestre nello stesso processo (DESIGN §7): la cache e il thread sono di tutte; la coda di
 // sfondo è della finestra attiva (hwnd, owner: chi l'ha riempita per ultima, dsMayQueue), la
 // richiesta urgente di chi l'ha fatta (askHwnd, askLive). Il messaggio va a tutte e due
 static struct DirSizer {

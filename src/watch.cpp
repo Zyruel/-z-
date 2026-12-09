@@ -9,7 +9,7 @@
 //
 // Un secondo osservatore, più semplice, segue la cartella mostrata dall'anteprima (previewWatch):
 // solo la cartella, senza la superiore (se sparisce lo dice già la lista, che la contiene).
-// Ogni riquadro visibile ha i suoi due osservatori (DESIGN §10, "Riquadri affiancati").
+// Ogni riquadro visibile ha i suoi due osservatori (DESIGN §7, "Riquadri").
 //
 // Tutto il lavoro col disco è sul thread: aprire le due cartelle (su una condivisione di rete può
 // costare secondi) e chiuderle. Il thread UI crea l'evento di stop, ne dà una copia al thread e per

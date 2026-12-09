@@ -1369,7 +1369,7 @@ static void netStart(NetOp op, const std::wstring& drive) {
         if (drive.size() < 2) return;
         // La cartella aperta è sull'unità: il watcher la tiene aperta e Windows rifiuterebbe.
         // Si va subito su "Questo PC", con l'unità selezionata. In ogni riquadro: ognuno ha il suo
-        // osservatore (DESIGN §10)
+        // osservatore (DESIGN §7)
         std::vector<uint32_t> ids;
         for (const Pane& p : A.panes) ids.push_back(p.id);
         for (uint32_t id : ids) {

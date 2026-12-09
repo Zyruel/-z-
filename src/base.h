@@ -153,8 +153,8 @@ static void hitchLog(const char* what, unsigned code, double ms) {
     else logFlush(); // senza thread (non dovrebbe succedere): meglio scrivere che perdere la riga
 }
 
-// Lo stato di una finestra è del thread della finestra (DESIGN §10, "Tutte le finestre in un solo
-// processo"): App e le strutture dei moduli con vettori, stringhe e mappe sono puntatori thread_local,
+// Lo stato di una finestra è del thread della finestra (DESIGN §7, "Più finestre"):
+// App e le strutture dei moduli con vettori, stringhe e mappe sono puntatori thread_local,
 // creati da winStateNew (main.cpp) quando nasce la finestra, e si usano con il loro nome di sempre
 // (A, F, PV…) attraverso ZF_WIN. Puntatori e non oggetti thread_local: MSVC costruirebbe gli oggetti
 // in ogni thread del processo, anche in quelli della shell e di COM che non li usano, e un thread
