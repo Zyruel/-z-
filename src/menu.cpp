@@ -17,6 +17,7 @@ static void menuClose() {
     A.menu.open = false;
     A.menu.pressed = false;
     A.dirty = true;
+    if (A.menuWin) PostMessageW(A.hwnd, WM_CLOSE, 0, 0); // il menu del launcher è la sua finestra: chiuso il menu, chiude
 }
 
 // Un menu che scorre mostra le voci che stanno nella sua altezza. I separatori sono più bassi delle
@@ -748,6 +749,7 @@ static void menuExec(int i) {
     PopupMenu& m = A.menu;
     if (i < 0 || i >= (int)m.items.size() || !m.items[i].id || !m.items[i].enabled) return;
     if (m.kind == MENU_PROFILE) { profMenuExec(i); return; } // voce, glifi e casella del nome: profiles.cpp
+    if (m.kind == MENU_LAUNCHER) { launcherExec(i); return; } // la scelta si esegue a finestra chiusa: launcher.cpp
     if (m.items[i].keep) { // voce a spunta: cambia e il menu resta, con la voce attiva
         m.hot = i;
         if (m.kind == MENU_FILTER) menuFilterToggle(i);

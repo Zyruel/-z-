@@ -688,77 +688,9 @@ static void paneDraw(double dt, double now) {
     }
 }
 
-static void render() {
-    // Si disegna di nuovo quando il device nuovo è pronto (gpuRecovered rimette A.dirty). Senza A.dirty
-    // il ciclo dei messaggi non gira a vuoto: senza l'oggetto d'attesa della swapchain (Windows 7 e 8)
-    // chiamerebbe render di continuo; anche ciò che il ciclo guarda con A.dirty (animating): A.animActive
-    // e lo scorrimento in corso, che render porta avanti solo a frame disegnato. Lo scorrimento arriva
-    // subito dov'era diretto; il resto lo riaccende chi anima, dopo il ripristino
-    if (A.gpuLost) { g_vsyncToken = false; A.dirty = false; A.animActive = false; A.scrollY = A.scrollTarget; return; }
-    if (g_inPane) { A.dirty = true; return; } // App è l'anteprima (PaneScope): si disegna all'uscita, non con lo stato scambiato
-    // Senza render target per un ridimensionamento col device perso non si arriva al Present, che
-    // è dove la perdita si vede: la si guarda qui (una chiamata al device, solo in questo caso)
-    if (!G.rtv && G.dev && G.dev->GetDeviceRemovedReason() != S_OK) { gpuLost(G.dev->GetDeviceRemovedReason()); return; }
-    if (G.w <= 0 || G.h <= 0 || !G.rtv) { A.dirty = false; return; }
-    if (G.waitable && !g_vsyncToken) {
-        double tw = nowMs();
-        WaitForSingleObjectEx(G.waitable, 100, TRUE);
-        noteVsyncWait(nowMs() - tw);
-    }
-    g_vsyncToken = false;
-    g_frame++; // le caselle di testo disegnate qui sotto si cliccano (TextField::at)
-
-    // Il contesto è di tutte le finestre (gfx.cpp, GDev): da qui al Present ci disegna solo questa.
-    // Preso prima del layout, che può già caricare un glifo nuovo nell'atlante: così l'attesa è
-    // tutta qui, misurata a parte, e non entra nel tempo del frame
-    double tLock = nowMs();
-    CtxLock ctxLock(G.d);
-    A.ctxWaitMs = nowMs() - tLock;
-    if (A.ctxWaitMs > A.ctxWaitMax) A.ctxWaitMax = A.ctxWaitMs;
-    if (A.ctxWaitMs > ui::LOG_FRAME) hitchLog("attesa contesto D3D", 0, A.ctxWaitMs);
-
-    double t0 = nowMs();
-    // Dopo una pausa il primo frame di un'animazione avanza di un vsync, non del tempo trascorso
-    double dt = (A.prevAnimating && A.lastFrame > 0) ? std::min(50.0, t0 - A.lastFrame) : 16.7;
-    A.lastFrame = t0;
-    A.animActive = false;
-
-    // scorrimento morbido (solo rotellina)
-    A.scrollY = approach(A.scrollY, A.scrollTarget, dt, ui::TAU_SCROLL, 0.5f); // senza animazioni: subito
-
-    layout();
-    clampScroll();
-    previewSync(); // la voce sotto il cursore è cambiata: si chiede l'anteprima (su un thread)
-    hoverFollowList(); // la lista si è spostata sotto il mouse fermo: l'hover la segue
-
-    float W = (float)G.w, H = (float)G.h;
-
-    G.ctx->OMSetRenderTargets(1, &G.rtv, nullptr);
-    D3D11_VIEWPORT vp = { 0, 0, W, H, 0, 1 };
-    G.ctx->RSSetViewports(1, &vp);
-    float clear[4] = { (C_BG & 0xff) / 255.f, ((C_BG >> 8) & 0xff) / 255.f, ((C_BG >> 16) & 0xff) / 255.f, 1 };
-    G.ctx->ClearRenderTargetView(G.rtv, clear);
-    float cbData[4] = { 1.0f / W, 1.0f / H, 0, 0 };
-    G.ctx->UpdateSubresource(G.d->cb, 0, nullptr, cbData, 0, 0);
-    UINT stride = sizeof(Vtx), off = 0;
-    G.ctx->IASetInputLayout(G.d->il);
-    G.ctx->IASetVertexBuffers(0, 1, &G.vb, &stride, &off);
-    G.ctx->IASetIndexBuffer(G.d->ib, DXGI_FORMAT_R16_UINT, 0);
-    G.ctx->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
-    G.ctx->VSSetShader(G.d->vs, nullptr, 0);
-    G.ctx->VSSetConstantBuffers(0, 1, &G.d->cb);
-    G.ctx->PSSetShader(G.d->ps, nullptr, 0);
-    ID3D11ShaderResourceView* srvs[5] = { G.atlasSrv, G.iconSrv, G.prevSrv, G.thumbSrv[0], G.thumbSrv[1] };
-    G.ctx->PSSetShaderResources(0, 5, srvs);
-    G.ctx->PSSetSamplers(0, 1, &G.d->samp);
-    float bf[4] = { 0, 0, 0, 0 };
-    G.ctx->OMSetBlendState(G.d->blend, bf, 0xffffffff);
-    G.ctx->RSSetState(G.d->rs);
-    bool timing = A.showStats && G.d->tsDisjoint && G.d->tsBegin && G.d->tsEnd;
-    if (timing) { G.ctx->Begin(G.d->tsDisjoint); G.ctx->End(G.d->tsBegin); }
-    mapVB();
-
-    double now = t0;
+// Il contenuto della finestra di [z]f: riquadri, barra laterale, cornice, pannello F12 e pannelli sovrapposti,
+// dal fondo già pulito e dai quad già mappati (render). Il menu del launcher non lo disegna (A.menuWin)
+static void drawWindow(double dt, double now) {
     thumbsBeginFrame(); // risultati arrivati e potature delle miniature: della finestra, una volta per frame
     panesDraw(dt, now); // i riquadri non attivi, poi quello attivo (panes.cpp, paneDraw)
     drawSidebar(dt);
@@ -1076,6 +1008,84 @@ static void render() {
     drawGoto(dt);
     if (A.menu.open) drawMenu(dt); // sopra a tutto
     else drawTooltip();
+}
+
+static void render() {
+    // Si disegna di nuovo quando il device nuovo è pronto (gpuRecovered rimette A.dirty). Senza A.dirty
+    // il ciclo dei messaggi non gira a vuoto: senza l'oggetto d'attesa della swapchain (Windows 7 e 8)
+    // chiamerebbe render di continuo; anche ciò che il ciclo guarda con A.dirty (animating): A.animActive
+    // e lo scorrimento in corso, che render porta avanti solo a frame disegnato. Lo scorrimento arriva
+    // subito dov'era diretto; il resto lo riaccende chi anima, dopo il ripristino
+    if (A.gpuLost) { g_vsyncToken = false; A.dirty = false; A.animActive = false; A.scrollY = A.scrollTarget; return; }
+    if (g_inPane) { A.dirty = true; return; } // App è l'anteprima (PaneScope): si disegna all'uscita, non con lo stato scambiato
+    // Senza render target per un ridimensionamento col device perso non si arriva al Present, che
+    // è dove la perdita si vede: la si guarda qui (una chiamata al device, solo in questo caso)
+    if (!G.rtv && G.dev && G.dev->GetDeviceRemovedReason() != S_OK) { gpuLost(G.dev->GetDeviceRemovedReason()); return; }
+    if (G.w <= 0 || G.h <= 0 || !G.rtv) { A.dirty = false; return; }
+    if (G.waitable && !g_vsyncToken) {
+        double tw = nowMs();
+        WaitForSingleObjectEx(G.waitable, 100, TRUE);
+        noteVsyncWait(nowMs() - tw);
+    }
+    g_vsyncToken = false;
+    g_frame++; // le caselle di testo disegnate qui sotto si cliccano (TextField::at)
+
+    // Il contesto è di tutte le finestre (gfx.cpp, GDev): da qui al Present ci disegna solo questa.
+    // Preso prima del layout, che può già caricare un glifo nuovo nell'atlante: così l'attesa è
+    // tutta qui, misurata a parte, e non entra nel tempo del frame
+    double tLock = nowMs();
+    CtxLock ctxLock(G.d);
+    A.ctxWaitMs = nowMs() - tLock;
+    if (A.ctxWaitMs > A.ctxWaitMax) A.ctxWaitMax = A.ctxWaitMs;
+    if (A.ctxWaitMs > ui::LOG_FRAME) hitchLog("attesa contesto D3D", 0, A.ctxWaitMs);
+
+    double t0 = nowMs();
+    // Dopo una pausa il primo frame di un'animazione avanza di un vsync, non del tempo trascorso
+    double dt = (A.prevAnimating && A.lastFrame > 0) ? std::min(50.0, t0 - A.lastFrame) : 16.7;
+    A.lastFrame = t0;
+    A.animActive = false;
+
+    // scorrimento morbido (solo rotellina)
+    A.scrollY = approach(A.scrollY, A.scrollTarget, dt, ui::TAU_SCROLL, 0.5f); // senza animazioni: subito
+
+    if (!A.menuWin) { // il menu del launcher non ha lista né anteprima
+        layout();
+        clampScroll();
+        previewSync(); // la voce sotto il cursore è cambiata: si chiede l'anteprima (su un thread)
+        hoverFollowList(); // la lista si è spostata sotto il mouse fermo: l'hover la segue
+    }
+
+    float W = (float)G.w, H = (float)G.h;
+
+    G.ctx->OMSetRenderTargets(1, &G.rtv, nullptr);
+    D3D11_VIEWPORT vp = { 0, 0, W, H, 0, 1 };
+    G.ctx->RSSetViewports(1, &vp);
+    uint32_t bg = A.menuWin ? C_MENU : C_BG; // il menu riempie tutta la sua finestra
+    float clear[4] = { (bg & 0xff) / 255.f, ((bg >> 8) & 0xff) / 255.f, ((bg >> 16) & 0xff) / 255.f, 1 };
+    G.ctx->ClearRenderTargetView(G.rtv, clear);
+    float cbData[4] = { 1.0f / W, 1.0f / H, 0, 0 };
+    G.ctx->UpdateSubresource(G.d->cb, 0, nullptr, cbData, 0, 0);
+    UINT stride = sizeof(Vtx), off = 0;
+    G.ctx->IASetInputLayout(G.d->il);
+    G.ctx->IASetVertexBuffers(0, 1, &G.vb, &stride, &off);
+    G.ctx->IASetIndexBuffer(G.d->ib, DXGI_FORMAT_R16_UINT, 0);
+    G.ctx->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+    G.ctx->VSSetShader(G.d->vs, nullptr, 0);
+    G.ctx->VSSetConstantBuffers(0, 1, &G.d->cb);
+    G.ctx->PSSetShader(G.d->ps, nullptr, 0);
+    ID3D11ShaderResourceView* srvs[5] = { G.atlasSrv, G.iconSrv, G.prevSrv, G.thumbSrv[0], G.thumbSrv[1] };
+    G.ctx->PSSetShaderResources(0, 5, srvs);
+    G.ctx->PSSetSamplers(0, 1, &G.d->samp);
+    float bf[4] = { 0, 0, 0, 0 };
+    G.ctx->OMSetBlendState(G.d->blend, bf, 0xffffffff);
+    G.ctx->RSSetState(G.d->rs);
+    bool timing = A.showStats && G.d->tsDisjoint && G.d->tsBegin && G.d->tsEnd;
+    if (timing) { G.ctx->Begin(G.d->tsDisjoint); G.ctx->End(G.d->tsBegin); }
+    mapVB();
+
+    double now = t0;
+    if (A.menuWin) { if (A.menu.open) drawMenu(dt); } // il menu del launcher: solo lui (launcher.cpp)
+    else drawWindow(dt, now);
     flushQuads(false);
     A.frameMs = nowMs() - t0; // tempo CPU per costruire e inviare il frame (senza l'attesa del contesto)
 

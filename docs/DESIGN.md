@@ -1587,20 +1587,25 @@ fasi (la coda in `docs/prompt/`); la regola è questa.
 - **Il menu** è il nostro: pannello `C_MENU` come il menu contestuale (§7, "Menu contestuale":
   voci alte una riga, voce attiva `C_SEL` in dissolvenza, separatori `C_LINE`, ombra e contorno di
   `drawPanel`), ma in una finestra senza cornice vicino all'icona, dentro l'area di lavoro dello
-  schermo. Si chiude con Esc, un clic fuori o la perdita del fuoco; frecce, Invio e mouse come nel
-  menu contestuale.
+  schermo (a destra e sotto il punto del clic, se non ci sta dall'altra parte; le voci che non ci
+  stanno scorrono). Si chiude con Esc, un clic fuori o la perdita del fuoco; frecce, Invio e mouse
+  come nel menu contestuale.
+- **Compare già disegnato**, senza l'entrata in dissolvenza del pannello (è la finestra a comparire),
+  con gli angoli arrotondati di Windows 11.
 - **Le voci:** i preferiti nell'ordine della barra laterale, con l'icona e il nome che hanno lì;
-  poi un separatore e le voci fisse **Nuova finestra**, **Opzioni…** e **Chiudi** (testi come in §9;
-  "…" perché apre altra interfaccia).
+  poi un separatore, le voci fisse **Nuova finestra** e **Opzioni…**, un altro separatore e
+  **Chiudi**, che toglie e sta in un gruppo suo come le altre azioni che tolgono (§7, "Menu
+  contestuale"); testi come in §9, "…" perché apre altra interfaccia.
   - una cartella si apre come una cartella aperta da fuori (§7, "Più finestre": la finestra di
     [z]f più in alto; con [z]f spento, una finestra nuova); un file con la sua app, come il clic
-    sulla barra laterale; se non si apre, l'avviso d'errore di sempre compare nella finestra di
-    [z]f che si apre al suo posto (mai un dialogo);
+    sulla barra laterale; se il file non c'è, l'avviso d'errore di sempre compare nella finestra di
+    [z]f che si apre al suo posto (mai un dialogo); un errore della shell lo dice Windows da sé;
   - **Nuova finestra** apre una finestra di [z]f come Ctrl+N; **Opzioni…** una finestra con il
     pannello delle opzioni aperto; **Chiudi** toglie solo l'icona, le finestre di [z]f restano.
 - **[z]f spento:** il clic avvia [z]f in sola modalità menu: nessuna finestra, solo il menu, con
-  WARP (nessun driver della GPU: il menu è piccolo). Il processo finisce quando il menu si chiude
-  senza una scelta che apra una finestra; con una scelta che la apre diventa il processo principale
-  come un avvio normale. Con [z]f acceso il menu lo disegna il processo che c'è.
+  WARP (nessun driver della GPU: il menu è piccolo). Il processo finisce quando il menu si chiude;
+  con una scelta che apre una finestra avvia prima un [z]f normale (con il suo avvio grafico, il
+  mutex e `schede.txt`) e finisce, senza diventare lui il processo principale. Con [z]f acceso il
+  menu lo disegna il processo che c'è, in una finestra in più sua.
 - **Il menu è piatto**: i gruppi di preferiti (cartelle di preferiti, sottomenu) sono una fase
   successiva, con il loro design.

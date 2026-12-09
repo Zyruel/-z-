@@ -1,5 +1,5 @@
 # 056 · Il launcher: il processo leggero con l'icona
-Stato: pronto · Dopo: 055 · In parallelo con: — · Esecuzione: Sonnet, sforzo alto
+Stato: pronto · Dopo: — · In parallelo con: — · Esecuzione: Sonnet, sforzo alto
 
 ## Obiettivo
 `z-f.exe --icona` mette l'icona di [z]f nell'area di notifica, senza finestre e senza Direct3D, e un
@@ -25,6 +25,17 @@ Seconda fase del launcher (prompt 031): l'icona la tiene un processo leggero a p
    Explorer si riavvia (`TaskbarCreated`).
 4. Misurare: memoria privata, working set, thread, DLL caricate (nessuna DLL della GPU), tempo
    dell'icona; con `prove\memoria.ps1` e `prove\tray-misura.cpp` come riferimento. Scriverli in `ARCHITETTURA.md`.
+
+## Cosa lascia il 055
+- Il menu c'è (`src/launcher.cpp`, `ARCHITETTURA.md` "Il launcher"). Si apre con `z-f.exe --menu=x,y`
+  o con il messaggio registrato `ZF_ID L".menu"` (lParam `MAKELPARAM(x, y)`, coordinate dello schermo)
+  a una finestra del processo principale (`findMainInstance`); chi lo manda fa prima
+  `AllowSetForegroundWindow` per quel processo.
+- "Chiudi" manda `ZF_ID L".icona-chiudi"` alla finestra della classe `kIconClass`
+  (`ZF_ID L"-icona"`, `launcher.cpp`): la finestra nascosta dell'icona deve avere quella classe e
+  gestire il messaggio (`g_msgIconQuit`, registrato in `wWinMain`).
+- Da provare con l'icona vera (`prove\solo-zyruel.md`, "Il menu del launcher"): il fuoco e la tastiera
+  del menu dopo il clic sull'icona, il doppio clic sull'icona, il clic a menu aperto.
 
 ## Fuori dal compito
 L'avvio con Windows e la voce di registro (057); i gruppi (058).

@@ -396,6 +396,11 @@ cartelle, voci con un sottomenu (gruppi di voci), poi "Configurazione…" e "Chi
     sulla GPU, contro 1,5 MB, e 157–207 ms al primo clic.
   - **I gruppi di preferiti prima del menu** (l'ordine del prompt 031): più lavoro prima di vedere
     un launcher. Scelto da Zyruel: menu piatto prima, gruppi poi.
+  - **Il processo del menu che diventa il principale** (prompt 055, 9/12/2026): con [z]f spento, una
+    scelta che apre una finestra la aprirebbe nello stesso processo (WARP, senza passare dall'avvio
+    ibrido), invece di avviare un [z]f normale e uscire. Un avvio in meno (circa 48 ms di un processo
+    che parte), ma un secondo percorso di avvio da tenere e la GPU da caricare dopo il menu. Scelto da
+    Zyruel: il processo normale (A).
   - **Niente gruppi** e **niente avvio con Windows** (solo la cartella Esecuzione automatica di
     Windows): non scelti.
   - **Voci fisse solo "Configurazione…" e "Chiudi"** (l'esempio di Zyruel): non scelte, c'è anche

@@ -465,6 +465,8 @@ static LRESULT CALLBACK wndProcImpl(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         shellMenuCancel();
     if (msg == g_msgRestart && msg) { restartBegin(false); return 0; } // un'altra finestra ha cliccato "Aggiorna"
     if (msg == g_msgSeparate && msg) { A.separateWindows = wp != 0; A.dirty = true; return 0; } // l'interruttore in un altro processo
+    if (msg == g_msgMenu && msg) { winOpenMenu((int)(short)LOWORD(lp), (int)(short)HIWORD(lp)); return 0; } // il menu del launcher (l'icona, --menu)
+    if (msg == g_msgLaunch && msg) { launcherCommand((int)wp); return 0; } // una voce fissa del menu del launcher: Nuova finestra, Opzioni…
     switch (msg) {
     case WM_COPYDATA: // cartella aperta da una seconda istanza di [z]f
         return onCopyData((const COPYDATASTRUCT*)lp);

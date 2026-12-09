@@ -23,6 +23,12 @@ meglio o in modo diverso) e **Correzioni** (errori sistemati). Una parte senza v
   cartella aperta, poi nel PATH e tra i programmi registrati. Una cartella resta una navigazione; ↓
   passa alle cartelle trovate. Sotto "Esegui:" non c'è più la riga che ripeteva il comando con
   l'icona di una cartella.
+- **Il menu dei preferiti del launcher** (la prima parte, l'icona nell'area di notifica arriva dopo):
+  una finestra senza cornice col menu dei preferiti, un separatore e Nuova finestra, Opzioni… e
+  Chiudi, che si apre dove si dice (`--menu=x,y`). Con [z]f acceso la apre il processo che c'è; con
+  [z]f spento parte un processo solo per il menu (WARP, primo frame in circa 42 ms, 20 MB di memoria
+  privata) e finisce con lui. Una cartella si apre in [z]f, un file con la sua app, un errore
+  compare come avviso nella finestra di [z]f; Esc, un clic fuori o un'altra finestra lo chiudono.
 
 ### Ottimizzazioni
 

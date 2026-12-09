@@ -86,6 +86,10 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
 
 ## Da correggere
 
+- [ ] **Uno script per provare il menu del launcher** (proposta della chiusura del 055): in quella
+  sessione sono serviti due script a mano (posizione della finestra, clic) e molti `SendKeys`; se
+  i prompt 056–057 li riusano, un `prove\menu-prova.py` accanto a `finestre-prova.py`.
+
 - [ ] **GPU e WARP, dalla revisione del rilascio 1.0.0-beta.13** (rimandati da Zyruel il 9/12: casi
   rari dopo una GPU persa):
   - `gpuRecovered` (`hybrid.cpp`) scarta il device nuovo mentre il WARP della finestra si costruisce

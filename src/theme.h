@@ -266,6 +266,11 @@ constexpr int CLIP_RETRY = 50, CLIP_WAIT_MAX = 1000;
 // Avvio con la finestra principale non ancora creata (due avvii quasi insieme, main.cpp): chi arriva
 // secondo la cerca ogni FWD_POLL, per al massimo FWD_WAIT, poi diventa lui la principale
 constexpr int FWD_POLL = 10, FWD_WAIT = 3000;
+// Il menu del launcher (launcher.cpp) aspetta i preferiti letti dal thread veloce al massimo così, come la
+// prima finestra (main.cpp): con il disco lento si apre senza, e le voci fisse bastano a chiuderlo
+constexpr int MENU_FAV_WAIT = 100;
+// L'attesa di una risposta a WM_COPYDATA da un'altra finestra di [z]f (cartella o avviso consegnati, main.cpp)
+constexpr int COPYDATA_WAIT = 3000;
 // GPU persa e né GPU né WARP ripartono (hybrid.cpp): nuovo tentativo dopo GPU_RETRY; se la swapchain
 // non si crea nemmeno su un WARP suo, dopo GPU_RETRY_SLOW (ogni tentativo crea e butta un WARP); una
 // finestra che è rimasta sul suo WARP riprova la GPU ogni GPU_REGAIN, per al massimo GPU_REGAIN_TRIES

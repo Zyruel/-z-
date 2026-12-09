@@ -53,7 +53,7 @@ ciascuno, quello sulle sole righe nuove 109k.
 
 Fette (ogni nome è `src/<nome>.cpp`, salvo dove c'è l'estensione):
 
-- **A**: `main`, `app`, `app.h`, `base.h`, `theme.h`, `gfx`, `render`, `text`, `chrome`,
+- **A**: `main`, `launcher`, `app`, `app.h`, `base.h`, `theme.h`, `gfx`, `render`, `text`, `chrome`,
   `hybrid`, `shader.hlsl`, `settings`, `integration`, `columns`;
 - **B**: `input`, `listmouse`, `menu`, `options`, `goto`, `tooltip`, `sidebar`, `crumbs`, `tabs`,
   `profiles`;

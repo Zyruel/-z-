@@ -94,6 +94,36 @@ passata sola, con `prove\dev.bat` e una cartella di prova (`prove/cartella.sh`).
   Integrazione con Windows): l'interruttore si accende e si spegne, e la nota, più lunga di prima,
   si legge intera e va a capo bene.
 
+## Il menu del launcher (prompt 055, z-f-dev, dicembre 2026)
+
+Provato da Claude il 9/12 a 100% con `build\z-f-dev.exe --menu=x,y`, tasti e mouse veri, catture dei
+pixel: [z]f spento (processo solo per il menu: cartella → un [z]f normale con la cartella; file → la
+sua app; file che non c'è → un [z]f con l'avviso; Esc, clic fuori e perdita del fuoco finiscono il
+processo), [z]f acceso (il menu nel suo processo; cartella → scheda, Nuova finestra, Opzioni… con
+il pannello aperto, avviso d'errore nella finestra più in alto), il bordo dello schermo (si apre
+verso sinistra e in alto), 60 preferiti (scorrono con la rotellina), registro pulito. Il menu esce
+con la sola icona del prompt 056: finché non c'è si apre solo dalla riga di comando.
+
+- [ ] (Zyruel) A 175%, a occhio: gli angoli arrotondati e l'ombra della finestra del menu (Windows
+  11: `DwmSetWindowAttribute` e `CS_DROPSHADOW`) vanno d'accordo con il contorno del pannello
+  (`drawPanel`), senza una cornice o un angolo quadrato dietro; le voci, le icone e il testo sono
+  come nel menu contestuale della barra laterale. Proposta di Claude, da confermare insieme.
+- [ ] (Zyruel) Con Windows 10 (o senza angoli arrotondati): il menu resta leggibile, con gli angoli
+  del pannello e l'ombra di Windows.
+- [ ] (Zyruel) Il menu in uso vero: dopo un clic sull'icona (prompt 056) prende subito la tastiera
+  (frecce, Invio, Esc) anche quando l'ultimo programma attivo era un altro. Con `--menu=` lanciato
+  da Bash ha funzionato; dal clic sull'icona dipende da chi ha l'ultimo input
+  (`AllowSetForegroundWindow` dall'icona), da provare col prompt 056.
+- [ ] (Zyruel) Le tre proposte aperte di `locale/scelte-design.md` §10: il posto del menu vicino
+  all'icona (sopra, se l'icona è in basso), "Chiudi" che toglie solo l'icona fino al prossimo accesso
+  (con il prompt 056: ora non fa niente), l'aspetto. Da guardare con l'icona.
+- [ ] (Zyruel) Col prompt 056, dall'icona: un doppio clic sull'icona non apre e richiude subito il menu
+  (il secondo clic arriva come doppio clic alla finestra che ha già catturato il mouse, e fuori dal
+  pannello chiude); un clic sull'icona a menu aperto lo chiude e il rilascio non lo riapre
+  (`g_menuLive` torna a 0 prima della scelta).
+- [ ] (Zyruel) Un secondo schermo con scala diversa: il menu si apre con la scala dello schermo del
+  clic e dentro la sua area di lavoro.
+
 ## "Vai a" esegue file e comandi (prompt 054, z-f-dev, dicembre 2026)
 
 Il resto della sezione l'ha provato Claude il 9/12 (tasti veri e catture dei pixel con

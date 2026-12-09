@@ -7,8 +7,7 @@
 | Prompt | Stato | Dopo | In parallelo con |
 | --- | --- | --- | --- |
 | [045 · Confronto tra cartelle e navigazione collegata: design e piano](045-confronto-cartelle-design.md) | bozza | 044 | — |
-| [055 · Il menu del launcher: la finestra e la modalità solo menu](055-launcher-menu.md) | pronto | — | — |
-| [056 · Il launcher: il processo leggero con l'icona](056-launcher-icona.md) | pronto | 055 | — |
+| [056 · Il launcher: il processo leggero con l'icona](056-launcher-icona.md) | pronto | — | — |
 | [057 · Il launcher: l'opzione "Icona di [z]f all'avvio di Windows"](057-launcher-avvio-windows.md) | pronto | 056 | — |
 | [058 · I gruppi di preferiti: design e piano](058-gruppi-preferiti-design.md) | bozza | 057 | — |
 

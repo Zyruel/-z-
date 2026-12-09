@@ -131,6 +131,7 @@ condivise sono in `app.h`.
 | `hybrid.cpp` | WARP all'avvio, poi passaggio alla GPU; quale device prende una finestra; GPU persa, ricreata una volta per tutte |
 | `input.cpp` | tastiera, mouse, messaggi della finestra |
 | `main.cpp` | avvio, istanza unica e ciclo dei messaggi |
+| `launcher.cpp` | il menu dei preferiti del launcher in una finestra sua (popup senza cornice), nel processo acceso o in un processo solo per il menu (`--menu=x,y`); la scelta e le sue azioni |
 | `z-f.rc` / `z-f.ico` / `risorse.h` | risorse dell'exe: l'icona, disegnata da `strumenti\icona.py`; gli ID, in comune con `base.h` |
 
 ## Misure e diagnostica
@@ -2590,6 +2591,69 @@ per blocco.
   file vuoti); Proprietà torna in 3 ms e la sua finestra arriva dopo 7 s dal suo thread. La
   condivisione era SMB verso lo stesso PC: una rete vera costa di più. Un clic durante l'attesa
   non annulla il comando (il menu sì).
+
+## Il launcher: il menu dei preferiti
+
+**Come funziona** (voci, posto, chiusura, [z]f spento o acceso: `DESIGN.md` §10, "Il launcher").
+L'icona nell'area di notifica è una fase successiva; qui c'è il menu, che l'icona (o `--menu=x,y`
+dalla riga di comando) apre.
+
+- **Una finestra popup sul suo thread** (`launcher.cpp`, `menuWinRun`): `WS_POPUP`,
+  `WS_EX_TOOLWINDOW | WS_EX_TOPMOST` (niente pulsante nella barra delle applicazioni), classe
+  `z-f-menu` con `CS_DROPSHADOW`, angoli e bordo di Windows 11 via DWM (`menuWinFrame`). Come le altre
+  finestre ha il suo stato (`winStateNew`), la sua swapchain su una finestra figlia e `A.menuWin`; il
+  suo ciclo è `loopStep` (lo stesso di `winRun`, estratto da `main.cpp`).
+- **Si disegna con il menu che c'è:** `launcherBuild` riempie `A.menu` (`menuAdd`, `menuSep`,
+  `MENU_LAUNCHER`, un preferito è `M_LAUNCH_FAV` e il percorso sta in `PopupMenu::paths`);
+  `menuPlace` misura con `G.w`/`G.h` portati un momento all'area di lavoro dello schermo del clic, poi
+  la finestra prende la misura del pannello e `m.x = m.y = 0`. `render()` con `A.menuWin` salta
+  layout e anteprime e disegna solo `drawMenu` (il resto di un frame di una finestra normale è in
+  `drawWindow`).
+  - `A.rowH` si calcola con `rowHeightNow` (`app.cpp`, la formula di `layout()`), dopo i preferiti,
+    perché il corpo del testo arriva con le impostazioni; `layout()` qui non gira e senza `menuPlace`
+    farebbe le voci alte zero.
+- **Chiusura:** `menuClose` posta `WM_CLOSE`; Esc, il clic fuori (il mouse è catturato),
+  `WM_ACTIVATE` inattivo e `WM_KILLFOCUS` la chiedono. Gli altri tasti del mouse e `WM_CONTEXTMENU`
+  non passano a `DefWindowProc`, che libererebbe la cattura.
+- **La scelta:** `menuExec` passa a `launcherExec`, che la ricorda in un `thread_local`
+  (`LaunchChoice`) e chiude. Si esegue **dopo la chiusura**, sullo stesso thread (`launcherAct`), che non
+  ha più niente da disegnare e può aspettare la shell o la finestra che risponde. Il processo non finisce
+  prima (`g_winCount`).
+- **I preferiti:** il menu non tocca il disco sul thread dell'interfaccia: li legge il thread veloce
+  della barra laterale (`sideStartFast`) e la finestra li aspetta al massimo `MENU_FAV_WAIT` (100 ms, come
+  la prima finestra), poi si apre con quelli che ci sono.
+- **Messaggi registrati** (`RegisterWindowMessageW(ZF_ID ...)`, in `wWinMain`):
+  - `.menu` (lParam: x, y dello schermo, con segno) a una finestra del processo principale apre il
+    menu lì (`winOpenMenu`: un thread nuovo, che conta in `g_winCount` ma non tra le finestre di
+    `schede.txt`); un menu solo per volta nel processo (`g_menuLive`);
+  - `.launcher` (wParam `LA_NEW` o `LA_OPTIONS`) apre una finestra nuova, anche con le opzioni
+    (`winOpenNew(..., options)`);
+  - `.icona-chiudi` va alla finestra della classe dell'icona (`kIconClass`).
+- **Le azioni** (`launcherAct`):
+  - una cartella si consegna alla finestra più in alto (`copyDataSend`, la stessa `WM_COPYDATA` degli
+    avvii da fuori); un file si apre con la sua app, come `favOpenThread` (`GetFileAttributes`, poi
+    `shellOpenNow`): solo il file che non c'è dà un avviso, un errore della shell va nel registro;
+  - un avviso è una `WM_COPYDATA` di tipo `ZF_COPYDATA_NOTICE` (`launcherNotice`): la finestra si porta
+    davanti da sé (`openFromOutside` senza percorso, mai la finestra nuova di `finestre_separate`) e
+    ridisegna; senza un [z]f acceso, nella finestra che parte per questo (`--avviso=<testo>`);
+  - **Chiudi** posta `.icona-chiudi` all'icona, se c'è; senza icona non fa niente.
+- **[z]f spento:** le azioni che aprono una finestra avviano un `z-f.exe` normale (`launcherSpawn`:
+  cartella, `--opzioni`, `--avviso=`, nessun argomento per Nuova finestra) e il processo del menu
+  finisce. Parte con WARP e senza il thread dell'avvio ibrido; il principale deve avere l'avvio di
+  sempre.
+- **Solo menu** (`--menu=x,y`, `wWinMain`): se un [z]f è acceso gli spedisce `.menu` e finisce
+  (circa 48 ms il processo che spedisce); se no, `g_gpuPref = GPU_WARP`, nessuna finestra normale,
+  un solo thread. Il processo finisce con la finestra del menu (`g_winCount`).
+- **Misurato** (9/12/2026, `z-f-dev.exe`, WARP, PC fermo, voce del registro "menu del launcher:
+  primo frame", 15 preferiti):
+  - processo spento, dall'avvio del processo al primo frame: 40–50 ms (mediana 41,8 su 5; con la cache
+    fredda, 58 e 77 ms); con [z]f acceso 14–17 ms dall'arrivo del messaggio, più i circa 48 ms del
+    processo che lo spedisce;
+  - memoria del processo solo menu (`prove\memoria.ps1`): working set 34,5 MB, privata 20,3 MB, GPU 0,
+    29 thread (quelli di WARP), 437 handle; una finestra normale sulla GPU, per confronto: 88 MB,
+    141,5 MB, 86 MB sulla GPU, 77 thread;
+  - il frame di una finestra normale: 0,09 ms, contenuto a 46 ms (`prove\avvio.bat`).
+- **Da guardare con Zyruel a schermo:** `prove\solo-zyruel.md`, "Il menu del launcher".
 
 ## Operazioni sui file e annulla
 

@@ -47,3 +47,4 @@
 #include "hybrid.cpp" // WARP all'avvio, poi GPU
 #include "input.cpp"  // tastiera, mouse, messaggi
 #include "main.cpp"   // avvio
+#include "launcher.cpp" // il launcher: il menu dei preferiti dell'icona, in una finestra sua (dopo main.cpp: usa le sue finestre)

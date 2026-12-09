@@ -46,6 +46,7 @@ static LONG WINAPI crashFilter(EXCEPTION_POINTERS* ep) {
 // riapre dopo un aggiornamento.
 
 #define ZF_COPYDATA 0x7A66 // "zf"
+#define ZF_COPYDATA_NOTICE 0x7A67 // un avviso da mostrare nella finestra che lo riceve (launcher.cpp, launcherNotice)
 enum Forward { FWD_NONE, FWD_DONE, FWD_NEW }; // processo principale, consegnata, finestra separata
 // Risposta "aprila tu" delle versioni fino alla 1.0.0-beta.12 con finestre_separate: un processo
 // di prima ancora aperto dopo un aggiornamento la dà ancora
@@ -88,6 +89,21 @@ static void resolveStartArg(std::wstring arg, std::wstring& path, std::wstring& 
     path = arg;
 }
 
+// La cartella (e la voce da selezionare) a una finestra del processo principale, come WM_COPYDATA: la
+// risposta di onCopyData (1 consegnata), o -1 se la finestra non risponde. Anche il menu del launcher
+// (launcher.cpp) apre così una cartella in un [z]f acceso. L'altra finestra può venire in primo piano
+static LRESULT copyDataSendKind(HWND w, DWORD kind, const std::wstring& text) {
+    DWORD pid = 0;
+    GetWindowThreadProcessId(w, &pid);
+    AllowSetForegroundWindow(pid);
+    COPYDATASTRUCT cd = { kind, (DWORD)((text.size() + 1) * sizeof(wchar_t)), (void*)text.c_str() };
+    DWORD_PTR r = 0;
+    return SendMessageTimeoutW(w, WM_COPYDATA, 0, (LPARAM)&cd, SMTO_ABORTIFHUNG, ui::COPYDATA_WAIT, &r) ? (LRESULT)r : -1;
+}
+static LRESULT copyDataSend(HWND w, const std::wstring& path, const std::wstring& select) {
+    return copyDataSendKind(w, ZF_COPYDATA, select + L'|' + path); // un nome di file non contiene mai '|'
+}
+
 // Consegna la cartella a una finestra di [z]f già aperta (Forward)
 static Forward forwardToRunning(const std::wstring& path, const std::wstring& select) {
     // Il mutex resta aperto finché il processo principale ha una finestra (lo chiude l'ultima nel
@@ -102,13 +118,8 @@ static Forward forwardToRunning(const std::wstring& path, const std::wstring& se
     ULONGLONG until = GetTickCount64() + ui::FWD_WAIT;
     while (!(w = findMainInstance()) && GetTickCount64() < until) Sleep(ui::FWD_POLL);
     if (!w) return FWD_NONE;
-    DWORD pid = 0;
-    GetWindowThreadProcessId(w, &pid);
-    AllowSetForegroundWindow(pid); // la finestra esistente può venire in primo piano
-    std::wstring msg = select + L'|' + path; // un nome di file non contiene mai '|'
-    COPYDATASTRUCT cd = { ZF_COPYDATA, (DWORD)((msg.size() + 1) * sizeof(wchar_t)), (void*)msg.c_str() };
-    DWORD_PTR r = 0;
-    if (!SendMessageTimeoutW(w, WM_COPYDATA, 0, (LPARAM)&cd, SMTO_ABORTIFHUNG, 3000, &r)) return FWD_NONE;
+    LRESULT r = copyDataSend(w, path, select);
+    if (r < 0) return FWD_NONE;
     if (r == 1) return FWD_DONE;
     if (r != kForwardNew) return FWD_NONE;
     // Una finestra separata (risposta di una versione di prima) non tiene il mutex: chiusa la
@@ -121,6 +132,18 @@ static Forward forwardToRunning(const std::wstring& path, const std::wstring& se
 
 // Ricezione in una finestra del processo principale (findMainInstance)
 static LRESULT onCopyData(const COPYDATASTRUCT* cd) {
+    if (cd && cd->dwData == ZF_COPYDATA_NOTICE && cd->cbData >= sizeof(wchar_t) && cd->lpData) { // il menu del launcher: un file che non si apre
+        std::wstring t((const wchar_t*)cd->lpData, cd->cbData / sizeof(wchar_t));
+        while (!t.empty() && t.back() == 0) t.pop_back();
+        // L'avviso si vede solo se la finestra è davanti (come per una cartella): senza il giro di
+        // finestre_separate, che aprirebbe una finestra nuova vuota
+        if (A.closePending) { A.closePending = false; winHidden(false); sessionReshown(); ShowWindow(A.hwnd, SW_SHOW); }
+        openFromOutside(std::wstring(), std::wstring());
+        notice(t, false);
+        A.dirty = true;
+        PostMessageW(A.hwnd, WM_NULL, 0, 0); // come sotto: WM_COPYDATA non fa tornare GetMessageW al ciclo
+        return 1;
+    }
     if (!cd || cd->dwData != ZF_COPYDATA || cd->cbData < sizeof(wchar_t) || !cd->lpData) return 0;
     std::wstring msg((const wchar_t*)cd->lpData, cd->cbData / sizeof(wchar_t));
     while (!msg.empty() && msg.back() == 0) msg.pop_back();
@@ -331,6 +354,12 @@ struct WinStart {
     int show = SW_SHOWNORMAL;            // come mostrarla (la prima: come chiede chi avvia [z]f)
     HWND opener = nullptr;               // la finestra che l'ha chiesta: l'avviso se non parte
     HWND behind = nullptr;               // compare sotto questa, senza attivarsi: le altre di un riavvio, un crash o un profilo
+    bool options = false;                // dal menu del launcher: dopo il primo frame il pannello delle opzioni (--opzioni)
+    std::wstring notice;                 // …o un avviso (--avviso=): un file del menu del launcher che non si è aperto
+    // Il menu del launcher (launcher.cpp, menuWinRun): una finestra senza cornice che disegna solo il menu
+    bool menu = false, menuOnly = false; // menuOnly: il processo è partito solo per lui (--menu=), con WARP, e finisce con lui
+    int menuX = 0, menuY = 0;            // dove si apre, in coordinate dello schermo
+    double menuT0 = 0;                   // nowMs() del comando, per il tempo fino al primo frame
 };
 
 // Una finestra in più che non parte: l'avviso nella finestra che l'ha chiesta (startFailed). e 0:
@@ -342,10 +371,73 @@ static void winStartFailed(const WinStart& s, DWORD e, const wchar_t* fail) {
     if (!PostMessageW(s.opener, WM_APP_STARTFAIL, e, (LPARAM)w)) delete w;
 }
 
-// Una finestra dall'inizio alla fine del suo ciclo dei messaggi, sul thread che la chiama. 0 se è
-// vissuta, 1 se non è partita
+static int menuWinRun(WinStart& s); // launcher.cpp: la finestra del menu del launcher, dalla creazione alla scelta
+
+// Il device e la swapchain di una finestra che parte (A.viewWnd c'è già). first: la prima del processo
+static bool winGfxStart(bool first) {
+    bool ok = false;
+    if (!first || g_gpuPref == GPU_HW) {
+        // Una finestra in più, o la prima con solo GPU: niente ibrido, il device del processo (quello
+        // che la prima ha scelto, dopo il driver se sta partendo), con la sua swapchain
+        A.switched = true;
+        GDev* d = devForWindow();
+        ok = d && gfxAttach(G, d) && gfxCreateSwapchain(G, A.viewWnd, A.hwnd);
+        if (!ok && d) { // il device del processo non va per questa finestra: un WARP suo, finché non arriva WM_APP_GPU
+            gfxRelease(G);
+            d = gdevCreate(true);
+            ok = d && gfxAttach(G, d) && gfxCreateSwapchain(G, A.viewWnd, A.hwnd);
+            if (ok) { // come gpuRecovered: la GPU si riprova (timer 4 → onGpuReady) per GPU_REGAIN_TRIES volte
+                A.ownWarp = true;
+                A.gpuRegainTries = 0;
+                SetTimer(A.hwnd, 4, ui::GPU_REGAIN, nullptr);
+            }
+        }
+    } else {
+        // WARP: nessun driver da caricare, primo frame in poche decine di ms. È anche il device del
+        // processo finché il driver della GPU non è pronto (ibrido) o per sempre (--gpu=warp)
+        GDev* d = gdevCreate(true);
+        if (d) { gdevRef(d); devPublish(d); }
+        ok = d && gfxAttach(G, d) && gfxCreateSwapchain(G, A.viewWnd, A.hwnd);
+        if (ok && g_gpuPref == GPU_HYBRID) g_hwTh = hwStart();
+    }
+    return ok;
+}
+
+// Un giro del ciclo dei messaggi di una finestra: aspetta un messaggio (con un frame da disegnare,
+// il vsync: qualsiasi messaggio sveglia subito), esegue quelli in coda e disegna se serve. false: WM_QUIT.
+// drew: ha disegnato un frame (render può uscire senza)
+static bool loopStep(bool* drew) {
+    MSG msg;
+    if (!A.dirty && !animating()) {
+        if (GetMessageW(&msg, nullptr, 0, 0) <= 0) return false;
+        TranslateMessage(&msg);
+        DispatchMessageW(&msg);
+    } else if (G.waitable && !g_vsyncToken) {
+        // C'è un frame da disegnare: si aspetta il vsync, ma qualsiasi messaggio sveglia subito.
+        // Senza vsync per 100 ms (finestra coperta) si disegna comunque, come prima.
+        double tw = nowMs();
+        DWORD r = MsgWaitForMultipleObjectsEx(1, &G.waitable, 100, QS_ALLINPUT, MWMO_INPUTAVAILABLE);
+        if (r == WAIT_OBJECT_0) { g_vsyncToken = true; noteVsyncWait(nowMs() - tw); }
+        else if (r == WAIT_TIMEOUT) g_vsyncToken = true;
+    }
+    while (PeekMessageW(&msg, nullptr, 0, 0, PM_REMOVE)) {
+        if (msg.message == WM_QUIT) return false;
+        TranslateMessage(&msg);
+        DispatchMessageW(&msg);
+    }
+    if ((A.dirty || animating()) && (g_vsyncToken || !G.waitable)) {
+        uint64_t before = g_frame;
+        render();
+        if (drew) *drew = g_frame != before;
+    }
+    return true;
+}
+
 static int winRun(WinStart& s) {
+    if (s.menu) return menuWinRun(s);
     winStateNew();
+    A.startOptions = s.options;
+    A.startNotice = s.notice;
     A.restartPid = s.restartPid;
     A.startLines = std::move(s.lines);
     A.startProfile = s.profile;
@@ -434,31 +526,7 @@ static int winRun(WinStart& s) {
     UpdateWindow(A.hwnd);
     A.stWindow = winAgeMs();
 
-    bool ok = false;
-    if (!s.first || g_gpuPref == GPU_HW) {
-        // Una finestra in più, o la prima con solo GPU: niente ibrido, il device del processo (quello
-        // che la prima ha scelto, dopo il driver se sta partendo), con la sua swapchain
-        A.switched = true;
-        GDev* d = devForWindow();
-        ok = d && gfxAttach(G, d) && gfxCreateSwapchain(G, A.viewWnd, A.hwnd);
-        if (!ok && d) { // il device del processo non va per questa finestra: un WARP suo, finché non arriva WM_APP_GPU
-            gfxRelease(G);
-            d = gdevCreate(true);
-            ok = d && gfxAttach(G, d) && gfxCreateSwapchain(G, A.viewWnd, A.hwnd);
-            if (ok) { // come gpuRecovered: la GPU si riprova (timer 4 → onGpuReady) per GPU_REGAIN_TRIES volte
-                A.ownWarp = true;
-                A.gpuRegainTries = 0;
-                SetTimer(A.hwnd, 4, ui::GPU_REGAIN, nullptr);
-            }
-        }
-    } else {
-        // WARP: nessun driver da caricare, primo frame in poche decine di ms. È anche il device del
-        // processo finché il driver della GPU non è pronto (ibrido) o per sempre (--gpu=warp)
-        GDev* d = gdevCreate(true);
-        if (d) { gdevRef(d); devPublish(d); }
-        ok = d && gfxAttach(G, d) && gfxCreateSwapchain(G, A.viewWnd, A.hwnd);
-        if (ok && g_gpuPref == GPU_HYBRID) g_hwTh = hwStart();
-    }
+    bool ok = winGfxStart(s.first);
     if (!ok) gfxRelease(G);
     if (s.first && g_hwTh) { CloseHandle(g_hwTh); g_hwTh = nullptr; }
     if (!ok) {
@@ -498,8 +566,7 @@ static int winRun(WinStart& s) {
     A.stWait = winAgeMs();
     A.dirty = true;
 
-    MSG msg;
-    double probeIconsFrom = 0;           // --prova-avvio: si aspettano le prime icone da qui
+    double probeIconsFrom = 0;          // --prova-avvio: si aspettano le prime icone da qui
     // --prova-avvio, dopo le icone: frame disegnati di seguito sulla stessa schermata, per il tempo
     // CPU di un frame (A.frameMs) a regime, senza schermo né F12 (prove/avvio-confronto.sh). Solo
     // sul renderer definitivo (nell'ibrido dopo il passaggio alla GPU: i frame di WARP e il passaggio
@@ -509,30 +576,9 @@ static int winRun(WinStart& s) {
     std::vector<double> probeFrames;
     double probeFramesFrom = 0;          // la serie (o l'attesa della GPU) è cominciata qui
     for (;;) {
-        if (!A.dirty && !animating()) {
-            if (GetMessageW(&msg, nullptr, 0, 0) <= 0) break;
-            TranslateMessage(&msg);
-            DispatchMessageW(&msg);
-        } else if (G.waitable && !g_vsyncToken) {
-            // C'è un frame da disegnare: si aspetta il vsync, ma qualsiasi messaggio sveglia subito.
-            // Senza vsync per 100 ms (finestra coperta) si disegna comunque, come prima.
-            double tw = nowMs();
-            DWORD r = MsgWaitForMultipleObjectsEx(1, &G.waitable, 100, QS_ALLINPUT, MWMO_INPUTAVAILABLE);
-            if (r == WAIT_OBJECT_0) { g_vsyncToken = true; noteVsyncWait(nowMs() - tw); }
-            else if (r == WAIT_TIMEOUT) g_vsyncToken = true;
-        }
-        bool quit = false;
-        while (PeekMessageW(&msg, nullptr, 0, 0, PM_REMOVE)) {
-            if (msg.message == WM_QUIT) { quit = true; break; }
-            TranslateMessage(&msg);
-            DispatchMessageW(&msg);
-        }
-        if (quit) break;
-        if ((A.dirty || animating()) && (g_vsyncToken || !G.waitable)) {
-            uint64_t drawn = g_frame;
-            render();
-            if (probeFramesFrom > 0 && (A.switched || g_gpuPref == GPU_WARP) && g_frame != drawn) probeFrames.push_back(A.frameMs);
-        }
+        bool drew = false;
+        if (!loopStep(&drew)) break;
+        if (drew && probeFramesFrom > 0 && (A.switched || g_gpuPref == GPU_WARP)) probeFrames.push_back(A.frameMs);
         if (!A.sideStarted && A.firstFrameDone) { // dopo il primo frame: nomi delle unità, spazio libero
             if (activateLater) { // primo piano, se Windows lo permette ancora (nessun clic altrove nel frattempo)
                 double ta = nowMs();
@@ -547,6 +593,8 @@ static int winRun(WinStart& s) {
             }
             if (!s.first) hitchLog("finestra nuova: contenuto", 0, A.startupMs); // dalla partenza del suo thread
             A.sideStarted = true;
+            if (A.startOptions) { A.startOptions = false; optionsOpen(); } // dal menu del launcher
+            if (!A.startNotice.empty()) { notice(A.startNotice, false); A.startNotice.clear(); }
             appIconSet();
             sideLoad();
             dropRegister(); // OLE per ricevere i file trascinati: dopo il primo frame, non all'avvio
@@ -629,8 +677,9 @@ static void winLaunch(WinStart* s) {
 // "Nuova finestra" (path vuoto: la cartella utente) o una cartella aperta da fuori con
 // finestre_separate (con la voce da selezionare). place: dove metterla (una scheda lasciata fuori dalla
 // finestra, tabdrag.cpp), davanti alle altre; nullptr: dove la mette Windows
-static void winOpenNew(const std::wstring& path, const std::wstring& select, const RECT* place, bool thisPc) {
+static void winOpenNew(const std::wstring& path, const std::wstring& select, const RECT* place, bool thisPc, bool options) {
     WinStart* s = new WinStart;
+    s->options = options;
     s->start = path;
     s->select = select;
     s->thisPc = thisPc;
@@ -720,10 +769,23 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
     // shell32.dll all'avvio (con MSVC si carica solo quando serve, sul thread delle icone)
     WinStart s;
     s.first = true;
-    bool newWindow = false, principal = false;
+    bool newWindow = false, principal = false, menuOnly = false;
+    int menuX = 0, menuY = 0;
     wchar_t** argv = __wargv;
     int argc = __argc;
     for (int i = 1; argv && i < argc; i++) {
+        // Del launcher (launcher.cpp): --menu=x,y è il menu dei preferiti a (x, y) dello schermo; --opzioni
+        // e --avviso=<testo> sono un avvio normale con le opzioni aperte, o con un avviso. Né l'uno né gli
+        // altri sono un percorso da aprire
+        if (!wcsncmp(argv[i], L"--menu=", 7)) {
+            wchar_t* e = nullptr;
+            menuX = (int)wcstol(argv[i] + 7, &e, 10);
+            menuY = e && *e == L',' ? (int)wcstol(e + 1, nullptr, 10) : 0;
+            menuOnly = true;
+            continue;
+        }
+        if (!wcscmp(argv[i], L"--opzioni")) { s.options = true; continue; }
+        if (!wcsncmp(argv[i], L"--avviso=", 9)) { s.notice = argv[i] + 9; continue; }
         // --predefinito=si|no: [z]f al posto di Explorer (o ripristino), poi esce
         if (!wcscmp(argv[i], L"--predefinito=si") || !wcscmp(argv[i], L"--predefinito=no"))
             return setDefault(argv[i][14] == L's') ? 0 : 1;
@@ -737,6 +799,31 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
         else if (!wcsncmp(argv[i], L"--aggiorna-da=", 14)) U.base = argv[i] + 14; // prova: server locale invece di GitHub
         if (argv[i][0] == L'-' && argv[i][1] == L'-') newWindow = true; // --new-window, --gpu=..., prove
         else resolveStartArg(argv[i], s.start, s.select);
+    }
+    g_msgMenu = RegisterWindowMessageW(ZF_ID L".menu");
+    g_msgLaunch = RegisterWindowMessageW(ZF_ID L".launcher");
+    g_msgIconQuit = RegisterWindowMessageW(ZF_ID L".icona-chiudi");
+    // Un [z]f acceso fa lui il menu o le opzioni (una finestra in più nel suo processo): qui si chiede e
+    // si esce, prima di creare finestre o D3D. Spento, il menu è questo processo, con WARP; le opzioni un
+    // avvio normale
+    if (menuOnly || s.options) {
+        HWND w = findMainInstance();
+        if (w) {
+            DWORD pid = 0;
+            GetWindowThreadProcessId(w, &pid);
+            AllowSetForegroundWindow(pid);
+            if (menuOnly) PostMessageW(w, g_msgMenu, 0, MAKELPARAM((WORD)menuX, (WORD)menuY));
+            else PostMessageW(w, g_msgLaunch, LA_OPTIONS, 0);
+            return 0;
+        }
+    }
+    if (menuOnly) {
+        g_gpuPref = GPU_WARP; // un menu piccolo: nessun driver da caricare
+        s.menu = s.menuOnly = true;
+        s.menuX = menuX;
+        s.menuY = menuY;
+        s.menuT0 = 0; // il processo: winAgeMs
+        newWindow = true;
     }
     Forward fwd = newWindow ? FWD_NONE : forwardToRunning(s.start, s.select);
     if (fwd == FWD_DONE) return 0;
@@ -784,6 +871,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
     wv.hbrBackground = wc.hbrBackground;
     wv.lpszClassName = L"z-f-view";
     RegisterClassExW(&wv);
+    launcherRegister(inst);
     g_inst = inst;
 
     HDC sdc = GetDC(nullptr);
