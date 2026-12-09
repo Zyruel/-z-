@@ -1,5 +1,5 @@
 # 058 · I gruppi di preferiti: design e piano
-Stato: bozza · Dopo: 057 · In parallelo con: — · Esecuzione: —
+Stato: bozza · Dopo: — (il 057 è chiuso) · In parallelo con: — · Esecuzione: —
 
 ## Obiettivo
 I gruppi di preferiti (cartelle di preferiti, sottomenu nel launcher, voci richiudibili nella barra

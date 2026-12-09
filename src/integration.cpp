@@ -12,6 +12,7 @@
 // HKCU\Software\z-f\Ripristino; disattivando si torna esattamente allo stato precedente.
 // Non sostituisce: i dialoghi Apri/Salva, e "Mostra nella cartella" dei programmi che parlano
 // direttamente con Explorer (SHOpenFolderAndSelectItems).
+// In fondo, a parte: la voce di HKCU\...\Run che avvia l'icona del launcher a ogni accesso a Windows.
 
 static const wchar_t* kVerb = L"z-f";
 static const wchar_t* kWinEKey = L"Software\\Classes\\CLSID\\{52205fd8-5dfb-447d-801a-d0b52f2e83e1}";
@@ -225,4 +226,69 @@ static void toggleDefault() {
 static void onDefaultDone(bool on, bool ok) {
     if (!ok) notice(L"Impossibile modificare il registro", false);
     else notice(on ? L"[z]f apre cartelle, unità e zip al posto di Explorer (anche Win+E)" : L"Ripristinato Explorer", true);
+}
+
+// --- L'icona all'avvio di Windows (opzione "Icona di [z]f all'avvio di Windows", DESIGN §7, "Launcher") --------
+// Una voce di HKCU\...\Run con `z-f.exe --icona`: Windows la avvia a ogni accesso. La voce è lo stato
+// dell'opzione (niente in impostazioni.txt): si legge all'apertura del pannello. La build di prova scrive
+// in una chiave di prova che Windows non legge (come kDefaultLocked, ma qui si può provare davvero)
+#ifdef ZF_DEV
+static const wchar_t* kRunKey = L"Software\\" ZF_ID L"\\ProvaRun";
+static constexpr bool kIconAutoTest = true;
+#else
+static const wchar_t* kRunKey = L"Software\\Microsoft\\Windows\\CurrentVersion\\Run";
+static constexpr bool kIconAutoTest = false;
+#endif
+
+static std::wstring iconRunCommand() { return L"\"" + exePath() + L"\" --icona"; }
+
+// 0 = spenta, 1 = accesa (questo eseguibile), 2 = accesa ma con un altro eseguibile (un [z]f spostato o
+// un'altra copia): un clic la assegna a questo
+static int iconAutoState() {
+    std::wstring v;
+    if (!regGet(kRunKey, ZF_ID, v)) return 0;
+    return _wcsicmp(v.c_str(), iconRunCommand().c_str()) == 0 ? 1 : 2;
+}
+
+static bool iconAutoSet(bool on) {
+    if (!on) { // senza la voce Windows risponde "non trovata": è già com'è voluto
+        LONG r = RegDeleteKeyValueW(HKEY_CURRENT_USER, kRunKey, ZF_ID);
+        return r == ERROR_SUCCESS || r == ERROR_FILE_NOT_FOUND || r == ERROR_PATH_NOT_FOUND;
+    }
+    if (exePath().empty()) return false; // senza il percorso la voce non avvierebbe niente
+    return regSet(kRunKey, ZF_ID, iconRunCommand());
+}
+
+static volatile LONG g_iconAutoBusy = 0;
+
+struct IconAutoJob { HWND hwnd; bool on; };
+
+static DWORD WINAPI iconAutoThread(void* p) {
+    IconAutoJob j = *(IconAutoJob*)p;
+    delete (IconAutoJob*)p;
+    double t0 = nowMs();
+    bool ok = iconAutoSet(j.on), started = true;
+    if (ok) { if (j.on) started = iconStart(); else iconStop(); } // accesa parte subito, spenta si toglie subito (e aspettano)
+    hitchLog("icona all'avvio di Windows", j.on, nowMs() - t0); // raro: il tempo si registra sempre
+    InterlockedExchange(&g_iconAutoBusy, 0);
+    winsEach([&](HWND h, const std::shared_ptr<WinLive>&) {
+        PostMessageW(h, WM_APP_ICONAUTO, j.on, (ok ? 1 : 0) | (h == j.hwnd ? 2 : 0) | (started ? 0 : 4));
+    });
+    return 0;
+}
+
+static void toggleIconAuto() {
+    if (InterlockedCompareExchange(&g_iconAutoBusy, 1, 0)) { notice(L"Modifica del registro in corso", true); return; }
+    bool on = iconAutoState() != 1; // lettura del registro: microsecondi; con un altro eseguibile il clic lo assegna a questo
+    IconAutoJob* j = new IconAutoJob{ A.hwnd, on };
+    HANDLE h = CreateThread(nullptr, 0, iconAutoThread, j, 0, nullptr);
+    if (!h) { delete j; InterlockedExchange(&g_iconAutoBusy, 0); notice(L"Impossibile modificare il registro", false); return; }
+    CloseHandle(h);
+}
+
+// Esito di toggleIconAuto (WM_APP_ICONAUTO); notStarted: la voce è scritta ma l'icona non è comparsa
+static void onIconAutoDone(bool on, bool ok, bool notStarted) {
+    if (!ok) notice(L"Impossibile modificare il registro", false);
+    else if (notStarted) notice(L"Icona di [z]f non partita (la voce di avvio è scritta: parte al prossimo accesso)", false);
+    else notice(on ? L"Icona di [z]f accesa a ogni avvio di Windows" : L"Icona di [z]f tolta dall'avvio di Windows", true);
 }

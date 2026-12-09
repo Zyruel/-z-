@@ -217,6 +217,12 @@ può (con il controllo dello schermo); altrimenti gli si chiede uno screenshot. 
   `GetWindowRect` della finestra, non dall'area interna. Serve il PC fermo (`libero.ps1`); una
   schermata intera mostra il desktop di Zyruel: per il pannello bastano le zone. Il DPI del PC è
   `GetDpiForSystem()`: a 96 le prove a 175% restano a Zyruel (prompt 054, 9/12);
+- **Un'opzione a schermo senza lo strumento dello schermo** (Zyruel in remoto: `request_access` non
+  si può approvare, `libero.ps1` dice migliaia di secondi): `cartella.sh <nome> --apri` per il PID,
+  `Prova()` con `p.pid = <pid>` (non serve `avvia`), `davanti`, `tasto(0xBC, CTRL)` per le opzioni, `rotella`
+  e `png`; il clic vero con `clic.py <pid> x y` (la x del PNG di `png()` meno 8, il bordo di DWM; la y
+  uguale). Il guard non lascia cancellare chiavi di registro, nemmeno quelle di prova di z-f-dev
+  (prompt 057: `HKCU\Software\z-f-dev` resta, a Zyruel `reg delete`);
 - `riquadri-prova.py <prova>` (`python -I -X utf8 prove/riquadri-prova.py …`, usa `finestre-prova.py`
   e le sue regole): i riquadri salvati e riaperti, con finestre vere. `crash` (3 riquadri, processo
   ucciso per PID: il testo di `schede.txt` torna uguale), `profilo` (salva con "Crea profilo…",
@@ -520,7 +526,11 @@ segnalare:
 - `menu del launcher: primo frame` a ogni apertura del menu (codice 0 il processo solo menu, 1 un
   menu nel [z]f acceso; 15–60 ms) e `icona del launcher: pronta` a ogni avvio di `--icona`, solo in
   z-f-dev (21–26 ms dalla creazione del processo): sono misure, si segnalano solo se crescono;
-  `menu del launcher: … non parte` e `icona del launcher: non …` sono errori;
+  `icona all'avvio di Windows` a ogni clic sull'interruttore dell'opzione (codice 1 acceso, 0
+  spento; 20–25 ms acceso, 4 ms spento): è una misura;
+  `menu del launcher: … non parte` e `icona del launcher: non …` sono errori, salvo `icona del
+  launcher: non si aggiunge` ripetuta all'accesso a Windows (l'area di notifica non è pronta, fino a
+  `ICON_RETRY_MAX` righe) se poi l'icona compare;
 - il passaggio WARP → GPU può arrivare anche come `messaggio lento 0x0113` (circa 50 ms, al
   posto di `0x8002`): è il timer che lo rimanda se l'interfaccia è occupata (`hybrid.cpp`).
 

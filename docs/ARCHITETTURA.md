@@ -109,7 +109,7 @@ condivise sono in `app.h`.
 | `fileops.cpp` | operazioni sui file su un thread (`IFileOperation` con l'esito di ogni elemento, rinomina, nuova cartella, nuovo file), cronologia per annullare e ripetere |
 | `tabs.cpp` | schede: scambio dello stato, barra delle schede, sessione in schede.txt (anche i riquadri: albero, anteprima di ognuno) e riapertura all'avvio o dopo un crash (`layoutParse`) |
 | `sidebar.cpp` | barra laterale: preferiti (file in `%APPDATA%\z-f`), unità e percorsi di rete, letti su thread separati |
-| `integration.cpp` | [z]f al posto di Explorer: chiavi in HKCU, salvataggio e ripristino dei valori precedenti |
+| `integration.cpp` | [z]f al posto di Explorer: chiavi in HKCU, salvataggio e ripristino dei valori precedenti; in fondo la voce `Run` che avvia l'icona del launcher (`--icona`) all'accesso a Windows |
 | `update.cpp` | aggiornamento automatico dalle Release di GitHub (WinHTTP, JSON, versioni, impronta e firma con CNG), scambio dell'exe, riavvio di tutte le finestre, icona di stato |
 | `filedlg.cpp` | dialoghi Apri e Salva degli altri programmi nella cartella di [z]f (`SetWinEventHook`, campo del nome da un thread) |
 | `settings.cpp` | impostazioni e salvataggio atomico in background dei file in `%APPDATA%\z-f` |
@@ -2587,10 +2587,32 @@ per blocco.
 
 ## Il launcher: l'icona e il menu dei preferiti
 
-**Come funziona** (voci, posto, chiusura, [z]f spento o acceso: `DESIGN.md` §10, "Il launcher").
-Qui ci sono il menu e il processo con l'icona nell'area di notifica (`--icona`), che lo apre; il menu
-si apre anche con `--menu=x,y` dalla riga di comando. L'opzione che accende l'icona a ogni accesso a
-Windows è una fase successiva: finché non c'è, l'icona si avvia a mano con `z-f.exe --icona`.
+**Come funziona** (voci, posto, chiusura, [z]f spento o acceso: `DESIGN.md` §7, "Launcher").
+Qui ci sono il menu, il processo con l'icona nell'area di notifica (`--icona`), che lo apre, e
+l'opzione che la accende a ogni accesso a Windows; il menu si apre anche con `--menu=x,y` dalla riga
+di comando.
+
+- **L'opzione "Icona di [z]f all'avvio di Windows"** (`integration.cpp`, in fondo): la voce `Run` di
+  HKCU (`Software\Microsoft\Windows\CurrentVersion\Run`, valore `z-f`, dato `"<exe>" --icona`) è lo
+  stato dell'opzione, senza niente in `impostazioni.txt`: `iconAutoState` la legge all'apertura del
+  pannello (0 spenta, 1 accesa con questo exe, 2 con un altro exe: un clic la riscrive). Il percorso
+  dell'exe si legge quando si accende: non c'è una riscrittura all'avvio (come per "al posto di
+  Explorer", che non ne ha una), e l'aggiornamento lascia l'exe dov'è.
+  - **Il thread**, come `toggleDefault`: `toggleIconAuto` prende `g_iconAutoBusy`, `iconAutoThread`
+    scrive o toglie la voce (`iconAutoSet`), poi `iconStart` o `iconStop`, e manda `WM_APP_ICONAUTO` a
+    tutte le finestre (l'avviso solo a quella che l'ha chiesto, bit 1 di `lParam`; bit 2: l'icona non è
+    partita, la voce c'è). Il flag si libera solo dopo l'attesa: `iconStart` aspetta la finestra
+    dell'icona (al massimo `ICON_WAIT_MS`; con l'icona già accesa non fa niente, il secondo avvio
+    uscirebbe dal mutex), `iconStop` manda `.icona-chiudi` e aspetta l'uscita del processo, che tiene
+    il mutex. Così due clic di fila non lasciano un'icona orfana.
+  - **La build di prova** scrive in `HKCU\Software\z-f-dev\ProvaRun`, che Windows non legge:
+    `z-f-dev.exe` si prova davvero senza toccare l'avvio di Windows (`kIconAutoTest`).
+  - **Misurato** (9/12/2026, `z-f-dev.exe`, voce del registro "icona all'avvio di Windows", scrive
+    sempre): accendere 23–25 ms (scrittura 6 ms più il processo che compare), spegnere 4 ms.
+- **Il nuovo tentativo dell'icona** (`iconAddRetry`): se `Shell_NotifyIcon(NIM_ADD)` non riesce (partita
+  dalla voce `Run`, l'area di notifica può non essere pronta; un `NIM_ADD` in timeout può aver
+  aggiunto l'icona lo stesso, e `NIM_MODIFY` lo dice) un timer riprova ogni `ICON_RETRY_MS` (3 s), al
+  massimo `ICON_RETRY_MAX` (20) volte, poi il processo esce; `TaskbarCreated` ricomincia da zero.
 
 - **Il processo dell'icona** (`launcher.cpp`, `iconRun`, chiamato da `wWinMain` subito dopo la
   registrazione dei messaggi, prima di tema, Direct3D, thread di lavoro e cache): il mutex
@@ -2664,7 +2686,8 @@ Windows è una fase successiva: finché non c'è, l'icona si avvia a mano con `z
   - un avviso è una `WM_COPYDATA` di tipo `ZF_COPYDATA_NOTICE` (`launcherNotice`): la finestra si porta
     davanti da sé (`openFromOutside` senza percorso, mai la finestra nuova di `finestre_separate`) e
     ridisegna; senza un [z]f acceso, nella finestra che parte per questo (`--avviso=<testo>`);
-  - **Chiudi** posta `.icona-chiudi` all'icona, se c'è; senza icona non fa niente.
+  - **Chiudi** (`iconStop`) posta `.icona-chiudi` all'icona, se c'è; senza icona non fa niente. Toglie
+    l'icona fino al prossimo accesso: la voce `Run` resta.
 - **[z]f spento:** le azioni che aprono una finestra avviano un `z-f.exe` normale (`launcherSpawn`:
   cartella, `--opzioni`, `--avviso=`, nessun argomento per Nuova finestra) e il processo del menu
   finisce. Parte con WARP e senza il thread dell'avvio ibrido; il principale deve avere l'avvio di

@@ -378,7 +378,7 @@ cartelle, voci con un sottomenu (gruppi di voci), poi "Configurazione…" e "Chi
   I gruppi di preferiti sono un cambio di formato di `preferiti.txt` e della barra laterale, da
   decidere con Zyruel prima. Elementi nuovi (icona, menu dell'icona, gruppi) da scrivere in
   DESIGN.md.
-- **Scelte (prompt 031, 9/12/2026):** icona e menu in `DESIGN.md` §10 ("Il launcher"), costruiti
+- **Scelte (prompt 031, 9/12/2026):** icona e menu in `DESIGN.md` §7 ("Launcher", prima in §10), costruiti
   nei prompt 055–057, i gruppi in 058 (design); misure in `ARCHITETTURA.md` (processo con la sola
   icona: 1,5 MB di privata; primo frame a freddo con WARP: 33–42 ms); data e motivo in
   `locale/scelte-design.md`. Strade non prese:
@@ -713,3 +713,41 @@ in rete. La domanda: cosa si può mettere in comune tra le app.
 - **Frena:** estrarre il motore tocca centinaia di usi di `A` (`render.cpp`, `input.cpp`,
   `menu.cpp`) e va misurato perché l'avvio e il frame non peggiorino; ogni app in più porta il
   suo `DESIGN.md`, le sue prove e i suoi rilasci.
+
+### Il launcher come [z]l, la prima app della suite (Zyruel, 10/12/2026)
+
+Zyruel, dopo il prompt 057: e se il launcher fosse un programma a parte, [z]l, con un'opzione per
+seguire i preferiti di [z]f o per averne di suoi? E, già che c'è, isolare i componenti grafici per
+usarli negli altri progetti di quella che può diventare una suite (il filo della sezione sopra).
+
+- **Deciso (Zyruel, 10/12):** per ora il launcher resta com'è, `z-f.exe --icona` (prompt 055–057).
+  Il resto si riprende più avanti, quando Zyruel torna sull'argomento.
+- **Cosa c'è già (verificato il 10/12):** il menu dell'icona è un processo che parte a ogni clic e
+  legge `preferiti.txt` da capo (`launcher.cpp`, `sideStartFast`): segue già i preferiti di [z]f,
+  anche con [z]f spento. `gfx.cpp` e `text.cpp` non usano `A` (0 righe); `launcher.cpp` (500 righe)
+  ne usa 11 campi (`hwnd` 11 volte, `dirty` 5, `menu` 4, `viewWnd` 3, `scale` 3, e `themeLight`,
+  `sideFastDone`, `rowH`, `menuWin`, `inst`, `favs` una volta). Dice quanto poco serve a un
+  processo come [z]l, ma non basta a dire che il motore sia già separabile: `render.cpp` (326
+  righe con `A.`) e `menu.cpp` (126) restano legati a [z]f.
+- **Cosa farebbe un [z]l (Proposta):**
+  - *stessi preferiti*: un secondo exe dalla stessa unity build, con un altro punto d'ingresso; circa
+    1,7 MB, perché il codice è quello. Vantaggi (Deduzione): nome suo in Task Manager e in "App di
+    avvio" di Windows; l'aggiornamento di [z]f non tocca l'exe che l'icona tiene bloccato (oggi
+    `updRestartAll` non gestisce l'icona, proposta aperta dal 056). Costi: due file alla stessa
+    versione, file e firma in più a ogni rilascio, `preferiti.txt` letto male da un [z]l rimasto
+    indietro se il formato cambia;
+  - *lista indipendente*: serve un modo di modificarla (aggiungere, togliere, riordinare), cioè una
+    parte di interfaccia nuova, e due liste di preferiti vanno contro "una cosa in un posto solo".
+    Ha senso solo per chi vuole il launcher senza il file explorer, un prodotto diverso; con
+    l'opzione "segue [z]f o lista sua" i modi da provare e documentare diventano due.
+- **Isolare i componenti grafici (Proposta, nello stesso ordine della sezione sopra):** [z]l è il
+  candidato naturale per essere la seconda app: è già un processo a parte e usa solo il menu, i
+  preferiti e un pezzo del tema. Il lavoro è dividere `A` in stato dell'interfaccia (`scale`, `theme`,
+  `dirty`, `animActive`, `hwnd`) e stato dell'app, e portare in `core/` le primitive di `render.cpp`
+  (`drawPanel`, `panelEnter`, `drawPanelItem`, `drawPanelScroll`, `drawSpinner`), la parte generica
+  di `menu.cpp` e `theme.h`. Prima però serve decidere se [z]l è un exe suo; altrimenti lo
+  spostamento non ha un punto d'arrivo.
+- **Da decidere con Zyruel, quando torna:** [z]l come exe a sé o `--icona` dentro `z-f.exe`;
+  stessi preferiti o anche una lista sua; se il comando per riaprire l'icona dopo "Chiudi" ("Mostra
+  l'icona" nel menu o nelle opzioni) si fa prima in `z-f.exe`, comunque, perché vale per tutte e due
+  le strade. Quest'ultimo punto è aperto anche per il 057 (`docs/da-sistemare.md`).

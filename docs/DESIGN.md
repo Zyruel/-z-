@@ -1307,6 +1307,49 @@ Preferiti ˅ │ lista     │ anteprima │ lista     │ anteprima
   - **annulla e ripeti:** la voce dice cosa annulla ("Annulla spostamento", "Annulla nuova
     cartella"); senza niente da annullare è "Annulla", disattivata. Nel menu dello sfondo stanno
     subito dopo Incolla: "Annulla …" sempre, "Ripeti …" solo quando c'è.
+- **Launcher: l'icona nell'area di notifica e il suo menu** (`launcher.cpp`): i preferiti a portata
+  di un clic anche senza una finestra di [z]f aperta.
+  - **L'icona** (quella di [z]f, vicino all'orologio) la tiene un processo leggero a parte
+    (`z-f.exe --icona`): solo l'icona, nessuna finestra, niente Direct3D. Ce n'è una sola (un secondo
+    avvio esce subito). Il tooltip è "[z]f". Un clic, col tasto sinistro o col destro, apre il menu;
+    un clic mentre il menu sta partendo non ne apre un secondo. Se Explorer si riavvia l'icona
+    ricompare da sola; se all'accesso a Windows l'area di notifica non è ancora pronta, riprova ogni
+    `ICON_RETRY_MS`, al massimo `ICON_RETRY_MAX` volte, poi il processo esce.
+  - **Si accende** solo con l'opzione "Icona di [z]f all'avvio di Windows" (spenta di predefinito,
+    nella sezione Avvio e aggiornamenti del pannello delle opzioni, sopra): accenderla scrive la voce
+    `Run` di Windows e avvia subito l'icona, spegnerla toglie la voce e l'icona. "Chiudi" nel menu
+    toglie solo l'icona, fino al prossimo accesso.
+  - **L'interruttore** è come quello di "[z]f al posto di Explorer": la scrittura è su un thread,
+    l'esito è un avviso ("Icona di [z]f accesa a ogni avvio di Windows", "Icona di [z]f tolta
+    dall'avvio di Windows"; se l'icona non compare, "Icona di [z]f non partita", con la voce già
+    scritta), un secondo clic mentre lavora dà "Modifica del registro in corso".
+  - **Stati a metà:** se la voce c'è ma con un altro eseguibile (un [z]f spostato, una copia)
+    l'interruttore è spento e la spiegazione, in `C_ACCENT`, dice che un clic la assegna a questo. In
+    `z-f-dev` scrive una chiave di prova che Windows non legge, e la spiegazione, sempre in `C_ACCENT`,
+    lo dice.
+  - **Il menu** è il nostro: pannello `C_MENU` come il menu contestuale (voci alte una riga, voce
+    attiva `C_SEL` in dissolvenza, separatori `C_LINE`, ombra e contorno di `drawPanel`), ma in una
+    finestra senza cornice vicino all'icona, dentro l'area di lavoro dello schermo (a destra e sotto
+    il punto del clic, se non ci sta dall'altra parte; le voci che non ci stanno scorrono). Si chiude
+    con Esc, un clic fuori o la perdita del fuoco; frecce, Invio e mouse come nel menu contestuale.
+  - **Compare già disegnato**, senza l'entrata in dissolvenza del pannello (è la finestra a comparire),
+    con gli angoli arrotondati di Windows 11.
+  - **Le voci:** i preferiti nell'ordine della barra laterale, con l'icona e il nome che hanno lì;
+    poi un separatore, le voci fisse **Nuova finestra** e **Opzioni…**, un altro separatore e
+    **Chiudi**, che toglie e sta in un gruppo suo come le altre azioni che tolgono (sopra, "Menu
+    contestuale"); testi come in §9, "…" perché apre altra interfaccia.
+    - una cartella si apre come una cartella aperta da fuori ("Più finestre": la finestra di [z]f più
+      in alto; con [z]f spento, una finestra nuova); un file con la sua app, come il clic sulla barra
+      laterale; se il file non c'è, l'avviso d'errore di sempre compare nella finestra di [z]f che si
+      apre al suo posto (mai un dialogo); un errore della shell lo dice Windows da sé;
+    - **Nuova finestra** apre una finestra di [z]f come Ctrl+N; **Opzioni…** una finestra con il
+      pannello delle opzioni aperto; **Chiudi** toglie solo l'icona, le finestre di [z]f restano.
+  - **[z]f spento:** il clic avvia [z]f in sola modalità menu: nessuna finestra, solo il menu, con
+    WARP (nessun driver della GPU: il menu è piccolo). Il processo finisce quando il menu si chiude;
+    con una scelta che apre una finestra avvia prima un [z]f normale (con il suo avvio grafico, il
+    mutex e `schede.txt`) e finisce, senza diventare lui il processo principale. Con [z]f acceso il
+    menu lo disegna il processo che c'è, in una finestra in più sua.
+  - **Il menu è piatto**: niente cartelle di preferiti né sottomenu.
 - **Tooltip:**
   - pannello `C_MENU`: titolo in `C_TEXT`, se serve su più righe; poi coppie etichetta (`C_DIM`) / valore (`C_TEXT`); le note senza etichetta in `C_DIM`;
   - larghezza massima `TIP_MAX_W` (520).
@@ -1336,12 +1379,13 @@ Preferiti ˅ │ lista     │ anteprima │ lista     │ anteprima
   - una riga di un'opzione che ha anche una scorciatoia (Dimensione del testo, Barra laterale,
     Anteprima, Posizione dell'anteprima) la dice nel tooltip: l'etichetta come titolo e la riga
     "Scorciatoia" (per la dimensione del testo anche "Predefinita", Ctrl+0), come in §8;
-  - sezioni: Aspetto (tema: Come Windows, Scuro, Chiaro; dimensione del testo, carattere, animazioni), Finestra (barra laterale,
+  - sezioni: Aspetto (tema, dimensione del testo, carattere, animazioni), Finestra (barra laterale,
     anteprima, sua posizione, carattere dell'anteprima, "Anteprima formattata", "Un profilo si apre"), Integrazione con Windows ("[z]f al posto
     di Explorer", "Una finestra per ogni cartella aperta da fuori", menu completo, dialoghi), File
     ("Annullamento anche dopo il riavvio", dimensione delle cartelle, "Estensioni dei file nei
     nomi"), Avvio e aggiornamenti
-    ("Schede riaperte all'avvio", "Aggiornamenti automatici" con l'ora dell'ultimo controllo nella
+    ("Schede riaperte all'avvio", "Icona di [z]f all'avvio di Windows",
+    "Aggiornamenti automatici" con l'ora dell'ultimo controllo nella
     spiegazione, "Versioni beta"), Scorciatoie e, dopo tutto il resto, Diagnostica ("Barra dei
     tempi"), che serve a chi misura. Scrivendo nella ricerca restano solo le Scorciatoie;
   - etichette, spiegazioni e descrizioni delle scorciatoie come in §9 (*Opzioni*, *Scorciatoie*);
@@ -1571,43 +1615,5 @@ Preferiti ˅ │ lista     │ anteprima │ lista     │ anteprima
 
 ## 10. Elementi previsti
 
-Un elemento previsto si descrive qui prima di costruirlo, poi passa nella sezione 7.
-
-### Il launcher: l'icona nell'area di notifica e il suo menu
-
-I preferiti a portata di un clic anche senza una finestra di [z]f aperta. Si costruisce in più
-fasi (la coda in `docs/prompt/`); la regola è questa.
-
-- **L'icona** (quella di [z]f, vicino all'orologio) la tiene un processo leggero a parte
-  (`z-f.exe --icona`): solo l'icona, nessuna finestra, niente Direct3D. Ce n'è una sola (un secondo
-  avvio esce subito). Il tooltip è "[z]f". Un clic, col tasto sinistro o col destro, apre il menu;
-  un clic mentre il menu sta partendo non ne apre un secondo. Se Explorer si riavvia l'icona
-  ricompare da sola.
-- **Si accende** solo con l'opzione "Icona di [z]f all'avvio di Windows" (spenta di predefinito;
-  §7, pannello delle opzioni): accenderla avvia subito l'icona e la tiene a ogni accesso a
-  Windows, spegnerla la toglie. "Chiudi" la toglie solo fino al prossimo accesso.
-- **Il menu** è il nostro: pannello `C_MENU` come il menu contestuale (§7, "Menu contestuale":
-  voci alte una riga, voce attiva `C_SEL` in dissolvenza, separatori `C_LINE`, ombra e contorno di
-  `drawPanel`), ma in una finestra senza cornice vicino all'icona, dentro l'area di lavoro dello
-  schermo (a destra e sotto il punto del clic, se non ci sta dall'altra parte; le voci che non ci
-  stanno scorrono). Si chiude con Esc, un clic fuori o la perdita del fuoco; frecce, Invio e mouse
-  come nel menu contestuale.
-- **Compare già disegnato**, senza l'entrata in dissolvenza del pannello (è la finestra a comparire),
-  con gli angoli arrotondati di Windows 11.
-- **Le voci:** i preferiti nell'ordine della barra laterale, con l'icona e il nome che hanno lì;
-  poi un separatore, le voci fisse **Nuova finestra** e **Opzioni…**, un altro separatore e
-  **Chiudi**, che toglie e sta in un gruppo suo come le altre azioni che tolgono (§7, "Menu
-  contestuale"); testi come in §9, "…" perché apre altra interfaccia.
-  - una cartella si apre come una cartella aperta da fuori (§7, "Più finestre": la finestra di
-    [z]f più in alto; con [z]f spento, una finestra nuova); un file con la sua app, come il clic
-    sulla barra laterale; se il file non c'è, l'avviso d'errore di sempre compare nella finestra di
-    [z]f che si apre al suo posto (mai un dialogo); un errore della shell lo dice Windows da sé;
-  - **Nuova finestra** apre una finestra di [z]f come Ctrl+N; **Opzioni…** una finestra con il
-    pannello delle opzioni aperto; **Chiudi** toglie solo l'icona, le finestre di [z]f restano.
-- **[z]f spento:** il clic avvia [z]f in sola modalità menu: nessuna finestra, solo il menu, con
-  WARP (nessun driver della GPU: il menu è piccolo). Il processo finisce quando il menu si chiude;
-  con una scelta che apre una finestra avvia prima un [z]f normale (con il suo avvio grafico, il
-  mutex e `schede.txt`) e finisce, senza diventare lui il processo principale. Con [z]f acceso il
-  menu lo disegna il processo che c'è, in una finestra in più sua.
-- **Il menu è piatto**: i gruppi di preferiti (cartelle di preferiti, sottomenu) sono una fase
-  successiva, con il loro design.
+Un elemento previsto si descrive qui prima di costruirlo, poi passa nella sezione 7. Ora non ce
+n'è nessuno.

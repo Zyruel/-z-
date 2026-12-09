@@ -7,8 +7,7 @@
 | Prompt | Stato | Dopo | In parallelo con |
 | --- | --- | --- | --- |
 | [045 · Confronto tra cartelle e navigazione collegata: design e piano](045-confronto-cartelle-design.md) | bozza | 044 | — |
-| [057 · Il launcher: l'opzione "Icona di [z]f all'avvio di Windows"](057-launcher-avvio-windows.md) | pronto | — | — |
-| [058 · I gruppi di preferiti: design e piano](058-gruppi-preferiti-design.md) | bozza | 057 | — |
+| [058 · I gruppi di preferiti: design e piano](058-gruppi-preferiti-design.md) | bozza | — | — |
 
 Il prossimo passo si sceglie con Zyruel da `docs/idee.md` e diventa un prompt qui.
 

@@ -270,7 +270,8 @@ static inline uint32_t fadeA(uint32_t c, float a) {
 #define WM_APP_PROFAPPLY  (WM_APP + 35) // un profilo aperto in un'altra finestra: la parte di questa (profiles.cpp): lParam ProfApply*
 #define WM_APP_WARP       (WM_APP + 36) // WARP suo di una finestra creato su un thread (hybrid.cpp): lParam GDev* (con un riferimento) o nullptr
 #define WM_APP_GORUN      (WM_APP + 37) // "Vai a": un testo verificato come file o comando, o un lancio finito (goto.cpp): lParam GoRun*
-#define WM_APP_LAST       WM_APP_GORUN // l'ultimo: winDrainPosted libera quelli fino a qui
+#define WM_APP_ICONAUTO   (WM_APP + 38) // "Icona di [z]f all'avvio di Windows" scritta, a tutte le finestre (integration.cpp): wParam acceso; lParam bit 0 riuscito, bit 1 la finestra che l'ha chiesto (solo lei dà l'avviso), bit 2 l'icona non è partita
+#define WM_APP_LAST       WM_APP_ICONAUTO // l'ultimo: winDrainPosted libera quelli fino a qui
 
 template <class T> static void safeRelease(T*& p) { if (p) { p->Release(); p = nullptr; } }
 

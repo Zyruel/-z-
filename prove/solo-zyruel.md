@@ -102,11 +102,11 @@ simulati): un solo menu per più clic di fila con [z]f spento, il menu nel proce
 acceso, "Chiudi" che fa uscire il processo, il secondo `--icona` che esce, memoria e DLL
 (`ARCHITETTURA.md`, "Il launcher"). Il clic vero sull'icona, l'aspetto e il fuoco servono a te:
 
-- [ ] (Zyruel) Il clic vero: sinistro e destro sull'icona aprono il menu, a destra e sotto il punto
+- [x] (Zyruel) Il clic vero: sinistro e destro sull'icona aprono il menu, a destra e sotto il punto
   del clic se ci sta, e con [z]f spento e acceso (`NIN_SELECT`, `WM_CONTEXTMENU`). Con l'icona
   nascosta nei "pulsanti nascosti" (la freccia ^) funziona lo stesso. L'icona è nitida a 175% e il
   tooltip dice "[z]f".
-- [ ] (Zyruel) Il menu prende subito la tastiera (frecce, Invio, Esc) dopo il clic sull'icona, anche
+- [x] (Zyruel) Il menu prende subito la tastiera (frecce, Invio, Esc) dopo il clic sull'icona, anche
   quando l'ultimo programma attivo era un altro (`AllowSetForegroundWindow` dall'icona, e per il
   processo solo menu `launcherSpawn(…, &h)`). Con `--menu=` da Bash ha funzionato; dal clic dipende
   da chi ha l'ultimo input.
@@ -116,13 +116,36 @@ acceso, "Chiudi" che fa uscire il processo, il secondo `--icona` che esce, memor
 - [ ] (Zyruel) "Chiudi" toglie l'icona e il processo esce (Gestione attività: nessun `z-f.exe
   --icona`); riavviata l'icona, la voce c'è di nuovo. Un secondo `--icona` con l'icona accesa non fa
   niente.
-- [ ] (Zyruel) Explorer riavviato (Gestione attività → Esplora risorse → Riavvia): l'icona ricompare
+- [x] (Zyruel) Explorer riavviato (Gestione attività → Esplora risorse → Riavvia): l'icona ricompare
   da sola (`TaskbarCreated`). Non provato da Claude: riavviare Explorer tocca la tua sessione.
 - [ ] (Zyruel) Le tre proposte aperte di `locale/scelte-design.md` §10: il posto del menu vicino
   all'icona (sopra, se l'icona è in basso), "Chiudi" che toglie solo l'icona fino al prossimo accesso
   (con il prompt 057: ora la toglie e basta), l'aspetto.
 - [ ] (Zyruel) Con un secondo schermo di scala diversa: l'icona nell'area di notifica di quello schermo
   è nitida e il menu si apre con la sua scala (vale anche la voce del 055 qui sotto).
+
+### L'opzione "Icona di [z]f all'avvio di Windows" (prompt 057)
+
+Provata da Claude il 9/12 con `z-f-dev` sulla chiave di prova (`HKCU\Software\z-f-dev\ProvaRun`, che
+Windows non legge), con tasti e clic veri da script e PC fermo: l'interruttore acceso scrive la voce e
+avvia l'icona (6 ms di scrittura, icona pronta in 30 ms), il secondo `--icona` esce, spento toglie voce e
+icona (0,14 ms), registro pulito. Servono a te, sul registro vero (`z-f.exe`):
+
+- [ ] (Zyruel) Accendi l'opzione in `z-f.exe`: l'icona compare subito e l'avviso dice "Icona di [z]f
+  accesa a ogni avvio di Windows". `reg query HKCU\Software\Microsoft\Windows\CurrentVersion\Run /v z-f`
+  dà `"…\z-f.exe" --icona`. Spegnila: l'icona sparisce, la voce non c'è più.
+- [ ] (Zyruel) Acceso, esci da Windows e rientra (o riavvia): l'icona c'è da sola, anche con `z-f.exe`
+  chiuso, e un clic apre il menu. Se all'accesso l'icona manca, guarda `build\z-f-log.txt`: "icona del
+  launcher: non si aggiunge" dice che l'area di notifica non era pronta; riprova ogni 3 secondi per un
+  minuto (`ICON_RETRY_MS`, `ICON_RETRY_MAX`).
+- [ ] (Zyruel) "Chiudi" nel menu con l'opzione accesa: l'icona sparisce, l'interruttore resta acceso, e
+  torna al prossimo accesso.
+- [ ] (Zyruel) Con la voce che punta a un altro eseguibile (`z-f-dev.exe` nella tua, o un exe spostato)
+  l'interruttore è spento e la spiegazione, azzurra, dice che un clic la assegna a questo.
+- [ ] (Zyruel) Il testo dell'etichetta e della spiegazione ("Vicino all'orologio, con i preferiti a un
+  clic anche senza una finestra di [z]f"): vanno bene, o li cambi?
+- La chiave `HKCU\Software\z-f-dev` (vuota) resta dalla prova di Claude: il guard non lascia cancellarla
+  da qui; `reg delete HKCU\Software\z-f-dev /f` la toglie.
 
 ## Il menu del launcher (prompt 055, z-f-dev, dicembre 2026)
 

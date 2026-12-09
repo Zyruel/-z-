@@ -225,7 +225,7 @@ enum OptId { OPT_NONE = -1, OPT_CLOSE = 1, OPT_FONT_MINUS, OPT_FONT_PLUS, OPT_FA
              OPT_PREVIEW_POS_PREV, OPT_PREVIEW_POS_NEXT, OPT_THEME_PREV, OPT_THEME_NEXT,
              OPT_UNDO_PERSIST, OPT_SHELL_MENU, OPT_DIR_SIZES, OPT_EXT, OPT_DIALOGS, OPT_TIMES,
              OPT_REOPEN, OPT_UPDATES, OPT_BETA, OPT_UPD_ACT, OPT_SEPARATE, OPT_VERSION, OPT_PREVIEW_FMT,
-             OPT_PROFILE_PREV, OPT_PROFILE_NEXT };
+             OPT_PROFILE_PREV, OPT_PROFILE_NEXT, OPT_ICON_AUTO };
 enum { OPT_TIP_ROW = 1 << 16 }; // OptionsPanel::tips: oltre, una riga troncata o con una scorciatoia (sotto, una scorciatoia troncata)
 
 struct OptionsPanel {
@@ -237,6 +237,7 @@ struct OptionsPanel {
     std::vector<std::wstring> faces;   // caratteri installati tra quelli proposti
     std::vector<std::wstring> monoFaces; // lo stesso per il testo nell'anteprima
     int defaultState = 0;              // [z]f al posto di Explorer (letto all'apertura)
+    int iconAuto = 0;                  // icona all'avvio di Windows: 0 spenta, 1 accesa, 2 con un altro eseguibile (letta all'apertura)
     struct Hit { float x, y, w, h; int id; };
     std::vector<Hit> hits;             // aree cliccabili dell'ultimo frame
     std::vector<Hit> tips;             // scorciatoie troncate dell'ultimo frame (id: gruppo * 256 + voce): il tooltip ha il testo intero;
@@ -246,7 +247,7 @@ struct OptionsPanel {
     int hover = OPT_NONE;
     HoverFade fade;
     float knobAnim = 0, knobSide = 0, knobDefault = 0, knobPreview = 0, knobFormat = 0, knobUndo = 0, knobMenu = 0, knobDirSizes = 0, knobDialogs = 0, knobTimes = 0; // posizione animata degli interruttori
-    float knobReopen = 0, knobUpdates = 0, knobBeta = 0, knobSeparate = 0, knobExt = 0;
+    float knobReopen = 0, knobUpdates = 0, knobBeta = 0, knobSeparate = 0, knobExt = 0, knobIconAuto = 0;
 };
 static thread_local OptionsPanel* t_op = nullptr; // della finestra (base.h, ZF_WIN; winStateNew)
 #define OP ZF_WIN(t_op, "OP")
@@ -293,6 +294,8 @@ static void optionsOpen() {
     OP.knobAnim = A.animations ? 1.0f : 0.0f;
     OP.knobSide = A.sideVisible ? 1.0f : 0.0f;
     OP.knobDefault = OP.defaultState == 1 ? 1.0f : 0.0f;
+    OP.iconAuto = iconAutoState();
+    OP.knobIconAuto = OP.iconAuto == 1 ? 1.0f : 0.0f;
     OP.knobPreview = A.prevOpen ? 1.0f : 0.0f;
     OP.knobFormat = A.prevFormat ? 1.0f : 0.0f;
     OP.knobUndo = A.undoPersist ? 1.0f : 0.0f;
@@ -421,6 +424,7 @@ static void optionsExec(int id) {
     case OPT_MONO_PREV:  optionsMonoFace(-1); break;
     case OPT_MONO_NEXT:  optionsMonoFace(1); break;
     case OPT_DEFAULT:    toggleDefault(); break; // lo stato si rilegge all'esito (WM_APP_DEFAULT)
+    case OPT_ICON_AUTO:  toggleIconAuto(); break; // lo stato si rilegge all'esito (WM_APP_ICONAUTO)
     case OPT_UNDO_PERSIST: undoPersistToggle(); break;
     case OPT_SHELL_MENU: A.shellMenu = !A.shellMenu; settingsSave(); break;
     case OPT_DIR_SIZES: // filtro o gruppi per Dimensione: le cartelle passano tra "Cartelle" e la fascia
@@ -786,6 +790,14 @@ static void drawOptions(double dt) {
         section(L"Avvio e aggiornamenti");
         opt(L"Schede riaperte all'avvio", L"Tutte le finestre con le loro schede, com'erano alla chiusura",
             A.reopenTabs, OP.knobReopen, OPT_REOPEN);
+        // Come "[z]f al posto di Explorer": con un altro eseguibile l'interruttore è spento e la spiegazione,
+        // in C_ACCENT, dice cosa fa il clic. La build di prova scrive una chiave sua, non quella di Windows
+        bool iconNote = kIconAutoTest || OP.iconAuto == 2;
+        opt(L"Icona di [z]f all'avvio di Windows",
+            kIconAutoTest ? L"Build di prova: la voce va in una chiave di prova, Windows non la legge"
+            : OP.iconAuto == 2 ? L"Attiva con un altro eseguibile di [z]f: un clic la assegna a questo"
+                               : L"Vicino all'orologio, con i preferiti a un clic anche senza una finestra di [z]f",
+            OP.iconAuto == 1, OP.knobIconAuto, OPT_ICON_AUTO, iconNote ? C_ACCENT : C_DIM);
         std::wstring last = updLastText();
         std::wstring hint = L"Una volta al giorno da GitHub" + (last.empty() ? std::wstring() : L" \x00B7 ultimo controllo " + last);
         opt(L"Aggiornamenti automatici", hint.c_str(), A.updAuto, OP.knobUpdates, OPT_UPDATES);

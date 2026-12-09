@@ -14,6 +14,23 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
 
 ## Da decidere
 
+- [ ] **Icona all'avvio di Windows: cosa fare dopo i tentativi, e l'exe spostato** (dal controllo del
+  057, 9/12). Due punti: (1) se all'accesso l'area di notifica non è pronta, l'icona riprova ogni 3 s
+  per un minuto e poi il processo esce: se Explorer ci mette di più, niente icona fino al prossimo
+  accesso. Strada: restare vivi aspettando solo `TaskbarCreated` (nessuna CPU, circa 1,7 MB), invece di
+  uscire. (2) Il prompt 057 prevedeva "se [z]f si sposta, si riscrive all'avvio": non c'è (come per "al
+  posto di Explorer"); la voce `Run` punta al vecchio percorso, e al prossimo accesso non parte niente
+  finché non si riapre l'interruttore dall'exe nuovo (spento, con la nota azzurra). Strada: riscrivere
+  la voce al primo avvio di `z-f.exe` se già accesa con un altro percorso (una lettura del registro in
+  più all'avvio, da misurare).
+- [ ] **Come si riavvia l'icona dopo "Chiudi"** (Zyruel, 10/12, dalla prova del 057). "Chiudi" toglie
+  l'icona fino al prossimo accesso (DESIGN §7) e in [z]f non c'è niente che la riaccenda: restano
+  `z-f.exe --icona` da Win+R, spegnere e riaccendere l'opzione (due clic e due scritture nel
+  registro) o uscire da Windows. Strade: (1) un comando "Mostra l'icona" nel menu del tasto destro e
+  in "Vai a", che fa solo `iconStart()` senza toccare il registro (consigliata); (2) un pulsante
+  sotto l'interruttore nelle opzioni, visibile solo con l'opzione accesa e l'icona assente; (3)
+  scrivere il comando di Win+R nella spiegazione dell'opzione. Vale anche se il launcher diventa
+  [z]l (`docs/idee.md`, "Il launcher come [z]l").
 - [ ] **`schede.txt` tenuto da un altro programma oltre i 100 ms all'avvio: la sessione si perde**
   (visto da Claude il 9/12 con `finestre-prova.py bloccato`, blocco di 1,5 s). La lettura
   all'avvio (`sideFastThread`) riprova `SAVE_TRIES` volte a `SAVE_RETRY` (5 × 20 ms); poi tratta il

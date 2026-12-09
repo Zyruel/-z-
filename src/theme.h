@@ -269,6 +269,13 @@ constexpr int FWD_POLL = 10, FWD_WAIT = 3000;
 // Il menu del launcher (launcher.cpp) aspetta i preferiti letti dal thread veloce al massimo così, come la
 // prima finestra (main.cpp): con il disco lento si apre senza, e le voci fisse bastano a chiuderlo
 constexpr int MENU_FAV_WAIT = 100;
+// L'icona nell'area di notifica (--icona, launcher.cpp) partita all'accesso a Windows può trovare l'area non
+// ancora pronta: se non si aggiunge, riprova ogni ICON_RETRY_MS, al massimo ICON_RETRY_MAX volte (poi esce)
+constexpr int ICON_RETRY_MS = 3000;
+constexpr int ICON_RETRY_MAX = 20;
+// L'opzione "Icona di [z]f all'avvio di Windows" (integration.cpp) aspetta così al massimo che il processo
+// dell'icona compaia o finisca, prima di liberarsi per un nuovo clic (launcher.cpp, iconStart/iconStop)
+constexpr int ICON_WAIT_MS = 3000;
 // L'attesa di una risposta a WM_COPYDATA da un'altra finestra di [z]f (cartella o avviso consegnati, main.cpp)
 constexpr int COPYDATA_WAIT = 3000;
 // GPU persa e né GPU né WARP ripartono (hybrid.cpp): nuovo tentativo dopo GPU_RETRY; se la swapchain
