@@ -59,13 +59,16 @@ riquadro di partenza chiuso). Provato da Claude anche il 9/12 sera (stesso modo,
 nell'altro riquadro e compare altrimenti; la scheda sul lato sinistro, sul bordo alto e in un angolo
 (vince il lato: l'area mostra la metà sinistra); l'unica scheda sul bordo del suo stesso riquadro:
 niente area e niente succede; con "Vai a" aperto il clic sulla scheda chiude Vai a e non la sposta
-(il guard `gotoIsOpen` non si raggiunge col mouse). Da provare:
+(il guard `gotoIsOpen` non si raggiunge col mouse). Provato da Claude il 9/12 mattina con lo schermo
+(z-f-dev MSVC, 100%, finestra 2000 × 1000): trascinando un file, la lista del riquadro non attivo
+scorre vicino al bordo in basso e a quello in alto; scheda nella sua fila con titoli diversi
+(linea d'inserimento, la scheda attiva resta attiva e il suo indicatore la segue); scheda sul lato
+superiore di un altro riquadro con due schede nel riquadro di partenza (nasce un riquadro sopra, la
+partenza tiene la scheda che resta); in Icone, la scheda su un lato di un altro riquadro: le
+miniature compaiono nel riquadro nuovo. Registro pulito. Da provare:
 
-- la lista del riquadro non attivo scorre vicino ai bordi; l'hover si spegne lasciando il riquadro;
-- scheda nella sua fila (linea d'inserimento, la scheda attiva resta attiva e il suo indicatore la
-  segue: con due schede dallo stesso titolo non si vede, usarne con titoli diversi); sul lato
-  superiore con più schede; in Icone: le miniature della cartella spostata compaiono nel riquadro
-  nuovo;
+- l'hover del riquadro non attivo si spegne lasciando il riquadro (nello zoom non si vedeva nemmeno
+  l'hover sul riquadro non attivo: è tenue, serve un confronto di pixel con `cattura.ps1`);
 - scheda "Questo PC" staccata: la finestra nuova è su Questo PC (provato da Claude il 9/12, dopo la
   correzione); con la barra delle applicazioni in alto o a sinistra, o su un secondo schermo, la
   finestra nuova nasce dove si è lasciato il mouse (corretto il 9/12 togliendo lo scarto tra
@@ -83,19 +86,19 @@ clic che attiva; F6; Ctrl+W e × sull'ultima scheda chiudono il riquadro e il vi
 spazio; bordi verticale e orizzontale trascinati e doppio clic (metà e metà); la finestra si
 trascina dalla fila di schede del riquadro in alto a destra; finestra stretta: avviso "troppo
 stretto" e la finestra non si stringe sotto i minimi; rotellina su un riquadro non attivo; frame
-con 4 riquadri (mediana 0,18 ms, ARCHITETTURA "Riquadri"). Restano:
-
-- [ ] Shift+F6 torna al riquadro precedente.
-- [ ] "Vai a" (Ctrl+P) con due riquadri: centrato sul riquadro attivo, e la cartella scelta si apre
-  lì; Incolla e Nuova cartella agiscono sul riquadro attivo.
-- [ ] Tasto destro e clic centrale su un riquadro non attivo: lo attivano e fanno il loro solito
-  (menu della voce, scheda nuova).
-- [ ] Anteprima in basso in un riquadro diviso in basso: lista, anteprima e barre dentro il riquadro.
-- [ ] Icone in un riquadro non attivo: l'icona della shell al posto delle miniature, che tornano
-  quando lo si attiva.
-- [ ] Una cartella lenta (`ZF_LETTURA_LENTA=4000`) in un riquadro non attivo: la rotella di
-  caricamento gira e la lista arriva lì, non nel riquadro attivo.
-- [ ] Ingrandire e ripristinare la finestra con 3 riquadri: le proporzioni restano.
+con 4 riquadri (mediana 0,18 ms, ARCHITETTURA "Riquadri"). Provato da Claude il 9/12 con lo
+schermo (z-f-dev MSVC, 100%, `prove/cartella.sh`, 3 e 4 riquadri): Shift+F6 torna al riquadro
+precedente e dal primo salta all'ultimo; "Vai a" (Ctrl+P) si apre sul riquadro attivo e la cartella
+scelta si apre lì; Nuova cartella e Incolla (copiato da un altro riquadro) agiscono sul riquadro
+attivo e non sugli altri; tasto destro su una voce di un riquadro non attivo lo attiva e apre il
+menu della voce; clic centrale su una cartella di un riquadro non attivo lo attiva e apre la
+scheda in sottofondo; anteprima in basso in un riquadro diviso in basso: lista, barra di stato,
+anteprima e sua barra dentro il riquadro; ingrandire e ripristinare con 4 riquadri: bordi come
+prima; cartella lenta (`ZF_LETTURA_LENTA=4000`) aperta in un riquadro non attivo: "caricamento…"
+nella sua barra e la lista arriva lì, il riquadro attivo non cambia (la rotella di punti non
+l'ho guardata da vicino). Le miniature in Icone in un riquadro non attivo non sono più l'icona
+della shell: dal prompt 042 compaiono in tutti i riquadri (visto il 9/12). Niente resta aperto
+in questa sezione.
 
 ## Profili con tutte le finestre (z-f-dev, dicembre 2026)
 
