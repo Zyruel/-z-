@@ -219,8 +219,8 @@ Se serve un componente nuovo, prima si guarda se uno esistente basta con una pic
 ### Composizione della finestra
 
 ```
-[⚙] [▤ Lavoro ˅] [scheda][scheda][+]  ·····trascina·····    [–][□][×]    barra del titolo (C_TABBAR)
-[▯][←][→][↑]  Questo PC › Disco locale (C:) › Users          [☆][˅][◨]    riga del percorso (C_BAR)
+[⚙][▤ Lavoro ˅][▯]│[scheda][scheda][+]  ·····trascina·····    [–][□][×]    barra del titolo (C_TABBAR)
+ [←][→][↑]  Questo PC › Disco locale (C:) › Users               [☆][˅][◨]    riga del percorso (C_BAR)
 Preferiti ˅  │ Nome ↑              Data       Dimensione │ foto.jpg         intestazione (C_HEADER)
   Desktop    │ …                                         │                  lista (C_BG) │ anteprima (C_BG)
 Unità ˅      │                                           │  [immagine]
@@ -250,9 +250,9 @@ Preferiti ˅  │ Nome ↑              Data       Dimensione        intestazion
 Sopra, quando servono: menu, tooltip, pannello delle opzioni, "Vai a" (sotto la riga del percorso), F12.
 
 Nessuna barra del titolo di Windows: [z]f disegna la sua (`chrome.cpp`). Ogni riga ha un compito e i
-comandi stanno dove servono: la barra del titolo è della finestra (⚙ per le opzioni, le schede, i
-pulsanti di sistema); la riga del percorso di quello che si guarda (← → ↑ ☆ per la cartella, ▯ e ◨
-per i pannelli, ognuno sopra il bordo del pannello che apre); filtro e vista in basso. Nessun menu
+comandi stanno dove servono: la barra del titolo è della finestra (⚙ per le opzioni, profili, ▯ per
+la barra laterale, le schede, i pulsanti di sistema); la riga del percorso di quello che si guarda
+(← → ↑ ☆ per la cartella, ◨ per l'anteprima del riquadro); filtro e vista in basso. Nessun menu
 dell'applicazione: ogni comando ha il suo posto, e un menu che li raccoglie sarebbe un doppione.
 
 **Riquadri** (le decisioni e le parti che mancano in §10, "Riquadri affiancati"):
@@ -262,9 +262,19 @@ dell'applicazione: ogni comando ha il suo posto, e un menu che li raccoglie sare
   voce, eredita le scelte dell'anteprima e diventa attivo. Se una metà scenderebbe sotto
   `PANE_MIN_W` × `PANE_MIN_H`, non si divide e un avviso (informazione) lo dice.
 - **Composizione:** ogni riquadro ha fila di schede, riga del percorso, lista, anteprima e barra in
-  fondo; la barra laterale è una, a sinistra, sotto le righe in alto. Le righe del riquadro in alto
-  a sinistra cominciano al bordo della finestra (⚙, profili, ▯); – □ × stanno alla fine della fila
-  del riquadro in alto a destra; lo spazio vuoto di ogni fila in alto trascina la finestra.
+  fondo; la barra laterale è una, a sinistra, sotto le righe in alto. ⚙, profili e ▯ sono un
+  blocco in alto a sinistra della finestra, sopra la barra laterale e non dipendente da lei
+  (*Deciso, Zyruel, 9/12*: "indipendenti dal pannello", che potrà essere compresso; ▯ è una
+  funzione della finestra come ⚙ e profili); le schede di ogni riquadro, anche del primo, cominciano
+  a `GAP_S` dal bordo sinistro del loro riquadro. – □ × stanno alla fine della fila del riquadro in
+  alto a destra; lo spazio vuoto di ogni fila in alto trascina la finestra.
+  - *Il blocco sta nella larghezza della barra laterale — Deciso (Zyruel, 9/12):* "blocco compatto,
+    sempre sopra la barra": il pulsante dei profili si accorcia fino alla sola icona (il nome nel
+    tooltip) quando la barra è stretta (a 100% ⚙ + ▯ + profili-icona sono circa 115 px, meno di
+    `SIDE_MIN`). Con la barra nascosta il blocco resta e le schede del primo riquadro cominciano
+    dopo di lui: è l'unico caso non allineato. Motivo (proposto da Claude, da confermare): una
+    regola sola, senza una colonna in più né una fila in più. Vale sempre, anche con un riquadro
+    solo (*Deciso, Zyruel, 9/12*; motivo proposto da Claude, da confermare: una regola sola).
 - **Bordi:** 1 px `C_LINE` tra i riquadri; si trascinano col cursore ↔ o ↕ (`C_SEL_EDGE` mentre si
   trascina), ognuno dei due lati si ferma al suo minimo; doppio clic: metà e metà; Esc durante il
   trascinamento rimette la misura di prima. La finestra non si stringe sotto la somma dei minimi.
@@ -567,8 +577,9 @@ dell'applicazione: ogni comando ha il suo posto, e un menu che li raccoglie sare
     rilascio niente hover e niente tooltip;
   - clic sullo spazio vuoto sotto le righe, senza trascinare: toglie la selezione (il cursore resta).
 - **Barra del titolo** (sempre visibile): a sinistra ⚙ (`IC_SETTINGS`), che apre direttamente le
-  opzioni, senza menu (tooltip "Opzioni · Ctrl+,"); poi il pulsante dei profili (sotto), le schede e
-  "+"; a destra i pulsanti di sistema, larghi `CAPTION_W` (46), con la chiusura in rosso Windows
+  opzioni, senza menu (tooltip "Opzioni · Ctrl+,"); poi il pulsante dei profili (sotto) e ▯ (la barra
+  laterale, spostato qui dalla riga del percorso), tutti e tre sopra la barra laterale; poi le
+  schede e "+", che cominciano a `GAP_S` dal bordo del loro riquadro; a destra i pulsanti di sistema, larghi `CAPTION_W` (46), con la chiusura in rosso Windows
   (#C42B1C) sotto il mouse.
   - tasto destro su ⚙, sul pulsante dei profili e su "+": niente menu; sulle schede il loro (nuova
     scheda, nuova finestra, Dividi a destra, Dividi in basso, chiudi); sullo spazio vuoto quello di sistema;
@@ -720,10 +731,10 @@ dell'applicazione: ogni comando ha il suo posto, e un menu che li raccoglie sare
   - clic su un segmento: ci va; su "›": menu delle sottocartelle (il "›" resta evidenziato finché il menu è aperto); clic centrale: nuova scheda; spazio vuoto: "Vai a" dalla cartella aperta (vedi "Vai a");
   - nomi come altrove: unità con la loro etichetta, preferiti con il loro nome;
   - se non c'è spazio i primi livelli finiscono in "…", che li elenca in un menu;
-  - a sinistra ▯ ← → ↑, a destra ☆ ˅ ◨. I due pannelli ai due capi della riga, ognuno sopra il
-    bordo del pannello che apre: ▯ (barra laterale, icona DockLeft) e ◨ (anteprima, DockRight;
-    DockBottom quando l'anteprima è in basso, e allora non sta sopra un bordo), gemelli, in
-    `C_TEXT` se il pannello è aperto e `C_DIM` se è chiuso. ◨ apre e chiude l'anteprima dove sta;
+  - a sinistra ← → ↑, a destra ☆ ˅ ◨. ▯ (barra laterale, icona DockLeft) è nella barra del titolo,
+    con ⚙ e profili (9/12, vedi "Composizione"); ◨ (anteprima, DockRight; DockBottom quando
+    l'anteprima è in basso, e allora non sta sopra un bordo) è in fondo alla riga di ogni riquadro:
+    in `C_TEXT` se il pannello è aperto e `C_DIM` se è chiuso. ◨ apre e chiude l'anteprima dove sta;
   - subito a sinistra di ◨, come la metà di un pulsante doppio, **˅** (ChevronDown, `C_DIM`, largo
     `NAV_MENU_W` righe): un clic apre sotto di lui, allineato al suo bordo destro, il menu della
     posizione dell'anteprima ("A destra", "In basso", con la spunta su quella attuale); ˅ ha il
@@ -1577,8 +1588,8 @@ barra laterale resta una per la finestra, a sinistra di tutti. Le fasi sono i pr
 strade non prese sono in `idee.md` ("Riquadri affiancati").
 
 ```
-[⚙][▤][Projects ×][+] ······ │[-z-w ×][+] ·········· [–][□][×]   file di schede in alto: barra del titolo
-[▯][←][→][↑] … › Projects [☆]│[←][→][↑] … › -z-w [☆][˅][◨]     riga del percorso di ogni riquadro
+[⚙][▤][▯]│[Projects ×][+] ······ │[-z-w ×][+] ·········· [–][□][×]   file di schede in alto: barra del titolo
+          │[←][→][↑] … › Projects [☆]│[←][→][↑] … › -z-w [☆][˅][◨]     riga del percorso di ogni riquadro
 Preferiti ˅ │ lista     │ anteprima │ lista     │ anteprima
   Desktop   │ [⏷ Filtra…] 🗀 12 🗋 10 │ [⏷ Filtra…] 🗀 9 🗋 7     barra in fondo di ogni riquadro
             ├──────────────────────┼─────────────────────────
@@ -1617,12 +1628,23 @@ Preferiti ˅ │ lista     │ anteprima │ lista     │ anteprima
   la sua riga del percorso. Motivo (proposto da Claude, da confermare): ogni riquadro è un corpo
   intero, con le sue cartelle.
 - **Barra del titolo — Deciso (Zyruel, 4/12):** le file di schede dei riquadri in alto sono la
-  barra del titolo: ⚙ e profili all'inizio della prima a sinistra, – □ × alla fine dell'ultima a
-  destra; lo spazio vuoto di ogni fila in alto trascina la finestra (con `DRAG_MIN` per fila). I
-  riquadri più in basso hanno la loro fila senza quei pulsanti. Con un riquadro solo è la barra di
-  oggi. Motivo (proposto da Claude, da confermare): nessuna riga in più.
+  barra del titolo: – □ × alla fine dell'ultima a destra; lo spazio vuoto di ogni fila in alto
+  trascina la finestra (con `DRAG_MIN` per fila). I riquadri più in basso hanno la loro fila senza
+  quei pulsanti. Motivo (proposto da Claude, da confermare): nessuna riga in più.
+  - *⚙, profili e ▯ — Deciso (Zyruel, 9/12), cambia "⚙ e profili all'inizio della prima a sinistra"
+    del 4/12:* un blocco in alto a sinistra della finestra, sopra la barra laterale e indipendente
+    da lei; ▯ passa qui dalla riga del percorso. Così la prima scheda del primo riquadro comincia a
+    `GAP_S` dal bordo del riquadro, come le altre, anche con un riquadro solo (prompt 047). Motivo
+    (Zyruel): la barra laterale potrà essere ancora compressa, e il suo pulsante è una funzione
+    della finestra come impostazioni e profili. Il blocco sta nella larghezza della barra (profili
+    che si accorcia alla sola icona); con la barra nascosta le schede del primo riquadro cominciano
+    dopo il blocco. Motivo del "sempre" e del blocco compatto (proposto da Claude, da confermare):
+    una regola sola. L'ordine ⚙, profili, ▯ è *Proposta*.
+  - Non scelti (in `idee.md`, "Riquadri affiancati"): ⚙ e profili a destra prima di – □ ×; una fila
+    in più per il blocco; la barra laterale che non scende sotto il blocco; la regola solo con più
+    riquadri.
 - **Riga del percorso — Proposta (Zyruel non ha preferenze, 4/12):** una per riquadro, con ← → ↑,
-  segmenti e ☆; ▯ all'inizio di quella del riquadro in alto a sinistra, ˅ e ◨ alla fine di ogni
+  segmenti e ☆; ˅ e ◨ alla fine di ogni
   riquadro (aprono la *sua* anteprima). Motivo: con più cartelle visibili si vede su quale agiscono
   Incolla e Nuova cartella.
 - **Riquadro attivo — Proposta (Zyruel non ha preferenze, 4/12):** riceve tastiera, comandi,

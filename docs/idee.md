@@ -262,6 +262,18 @@ Due cartelle una accanto all'altra (o una sotto l'altra), fino a quattro.
     da trascinare, ma una riga in più.
   - **Una sola riga del percorso, del riquadro attivo:** meno spazio, ma non si vedono le cartelle
     degli altri.
+- **Schede del primo riquadro allineate (prompt 047, 9/12/2026):** Zyruel ha scelto il blocco ⚙,
+  profili e ▯ in alto a sinistra, sopra la barra laterale e indipendente da lei, e la regola
+  sempre (DESIGN §10, "Barra del titolo"). Strade non prese:
+  - **⚙ e profili a destra, prima di – □ ×:** schede allineate, ma i pulsanti lontani dalla barra
+    laterale, in uno spazio che oggi serve a trascinare la finestra.
+  - **Il blocco in una fila a sé:** sempre allineato e indipendente da tutto, ma un'altezza in più
+    sempre occupata.
+  - **Barra laterale mai più stretta del blocco** (al posto di sparire resta una colonna larga
+    quanto lui): schede sempre allineate, anche a barra nascosta, ma ▯ non nasconderebbe più del
+    tutto la barra.
+  - **Solo con più riquadri:** la finestra con un riquadro solo resta com'è, ma le schede si
+    spostano quando si divide o si richiude e le regole sono due.
   - **Riquadro attivo segnato da un contorno** (si confonde con la destinazione di un
     trascinamento) **o dagli altri più tenui** (meno leggibili proprio quando si confrontano).
   - **Un'anteprima per la finestra** che segue il riquadro attivo: Zyruel vuole il corpo più la sua
