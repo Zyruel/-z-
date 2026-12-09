@@ -298,6 +298,47 @@ static void themeApply() {
 // Un'impostazione arrivata da un'altra finestra prima del file (settingsFromOther) conta come cambiata
 // qui: il file letto dopo può essere più vecchio.
 
+// L'anteprima di un riquadro (aperta, posizione, misure): le quattro chiavi di impostazioni.txt, che
+// con i riquadri tornano anche nel blocco di ognuno in schede.txt e nei profili (tabsSerialize). Un
+// posto solo per il testo e per la lettura, così il file delle impostazioni e le schede salvate
+// restano d'accordo
+static bool panePrevLine(const std::wstring& l) {
+    size_t eq = l.find(L'=');
+    if (eq == std::wstring::npos) return false;
+    static const wchar_t* const keys[] = { L"anteprima", L"anteprima_posizione", L"anteprima_larghezza", L"anteprima_altezza" };
+    for (const wchar_t* k : keys) if (!l.compare(0, eq, k)) return true;
+    return false;
+}
+static std::string panePrevText(const PaneState& s) {
+    return std::string("anteprima=") + (s.prevOpen ? "1" : "0") + "\r\n"
+         + "anteprima_larghezza=" + std::to_string(lroundf(s.prevWidth)) + "\r\n"
+         + "anteprima_posizione=" + (s.prevBottom ? "basso" : "destra") + "\r\n"
+         + "anteprima_altezza=" + std::to_string(lroundf(s.prevHeight)) + "\r\n";
+}
+// Una chiave letta (k, v): true se era una delle quattro, applicata a s
+static bool panePrevKey(PaneState& s, const std::wstring& k, const std::wstring& v) {
+    if (k == L"anteprima") s.prevOpen = v != L"0";
+    else if (k == L"anteprima_posizione") s.prevBottom = v == L"basso";
+    else if (k == L"anteprima_larghezza") {
+        int n = _wtoi(v.c_str()); // il massimo lo decide la finestra (layout)
+        if (n >= (int)ui::PREVIEW_MIN && n <= 8000) s.prevWidth = (float)n;
+    }
+    else if (k == L"anteprima_altezza") {
+        int n = _wtoi(v.c_str());
+        if (n >= (int)ui::PREVIEW_HMIN && n <= 8000) s.prevHeight = (float)n;
+    }
+    else return false;
+    return true;
+}
+// Le righe dell'anteprima di lines applicate a s, le altre saltate (un riquadro nuovo, senza i
+// ritocchi di previewToggle e previewPlace)
+static void panePrevApply(PaneState& s, const std::vector<std::wstring>& lines) {
+    for (const std::wstring& l : lines) {
+        size_t eq = l.find(L'=');
+        if (eq != std::wstring::npos) panePrevKey(s, l.substr(0, eq), l.substr(eq + 1));
+    }
+}
+
 // Le righe di impostazioni.txt. Con shared, a parte anche quelle di [z]f: con più finestre nel
 // processo (DESIGN §10) barra laterale e anteprima (aperte, misure, posizione, sezioni della barra,
 // vista delle cartelle nell'anteprima) sono di ogni finestra (win: lo dice la riga stessa, così una
@@ -327,10 +368,7 @@ static std::string settingsText(std::string* shared = nullptr) {
     put("colonne", cols);
     for (int c = 1; c < COL_COUNT; c++) put(std::string("colonna_") + kCols[c].key, std::to_string(lroundf(A.colW[c])));
     put("estensioni", b(A.showExt));
-    put("anteprima", b(A.prevOpen), true);
-    put("anteprima_larghezza", std::to_string(lroundf(A.prevWidth)), true);
-    put("anteprima_posizione", A.prevBottom ? "basso" : "destra", true);
-    put("anteprima_altezza", std::to_string(lroundf(A.prevHeight)), true);
+    d += panePrevText(A); // della finestra, non di [z]f: non va a `shared`
     put("anteprima_vista", viewText(A.prevZoom), true);
     put("anteprima_formattata", b(A.prevFormat));
     put("carattere_anteprima", toUtf8(FM.face));
@@ -383,6 +421,7 @@ static void settingsShare(const std::string& shared) {
 }
 
 static void settingsSave() {
+    sessionTouch(); // l'anteprima di ogni riquadro torna con le sue schede (tabsSerialize): schede.txt solo se è cambiato
     std::string shared, d = settingsText(&shared);
     if (A.sideFastDone) { settingsShare(shared); saveDataAsync(L"impostazioni.txt", std::move(d)); return; }
     for (size_t i = 0, e; (e = d.find("\r\n", i)) != std::string::npos; i = e + 2) {
@@ -433,21 +472,12 @@ static bool settingsApply(const std::vector<std::wstring>& lines) {
             if (n >= (int)ui::COL_MIN && n <= 4000) A.colW[colByKey(k.substr(8))] = (float)n;
         }
         else if (k == L"estensioni") A.showExt = v != L"0";
-        else if (k == L"anteprima") A.prevOpen = v != L"0";
+        else if (panePrevKey(A, k, v)) {}
         else if (k == L"anteprima_vista") {
             int z = viewParse(v);
             if (z >= 0) A.prevZoom = z;
         }
-        else if (k == L"anteprima_larghezza") {
-            int n = _wtoi(v.c_str()); // il massimo lo decide la finestra (layout)
-            if (n >= (int)ui::PREVIEW_MIN && n <= 8000) A.prevWidth = (float)n;
-        }
-        else if (k == L"anteprima_posizione") A.prevBottom = v == L"basso";
         else if (k == L"anteprima_formattata") A.prevFormat = v != L"0";
-        else if (k == L"anteprima_altezza") {
-            int n = _wtoi(v.c_str()); // il massimo lo decide la finestra (layout)
-            if (n >= (int)ui::PREVIEW_HMIN && n <= 8000) A.prevHeight = (float)n;
-        }
         else if (k == L"annulla_dopo_riavvio") A.undoPersist = v == L"1";
         else if (k == L"menu_completo") A.shellMenu = v == L"1";
         else if (k == L"dimensione_cartelle") A.dirSizes = v != L"0";

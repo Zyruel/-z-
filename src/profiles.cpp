@@ -4,8 +4,10 @@
 // profili.txt in %APPDATA%\z-f, modificabile a mano: un blocco per profilo che comincia con
 // "profilo=<nome>"; poi una parte per finestra, la prima quella che ha salvato e le altre dall'alto
 // in basso, ognuna con "finestra=<posto>" (placeText, tabs.cpp), l'anteprima con le chiavi di
-// impostazioni.txt (kProfPrevKeys) e le schede come in schede.txt ("attiva=<n>",
-// "scheda=<cartella>|<voce selezionata>", tabsSerialize). I profili fino alla 1.0.0-beta.12 (una
+// impostazioni.txt (panePrevText) e le schede come in schede.txt ("attiva=<n>",
+// "scheda=<cartella>|<voce selezionata>", tabsSerialize); una finestra con più riquadri ha l'albero
+// ("riquadri=") e un blocco per riquadro, ognuno con la sua anteprima e le sue schede (formato in
+// tabs.cpp, "riapertura delle schede"). I profili fino alla 1.0.0-beta.12 (una
 // finestra, senza "finestra=") si leggono uguali: una finestra senza posto. Una riga sconosciuta si
 // salta; un blocco senza nome, senza schede o con un nome già visto non è un profilo. Il file si legge all'avvio sul thread veloce della barra laterale (così la tendina si
 // apre in un frame) e di nuovo su un thread a ogni apertura della tendina: un altro processo di
@@ -44,16 +46,10 @@ static std::vector<ProfOp> g_profOps; // con g_saveLock
 static volatile LONG g_profOpGen = 0;
 static uint32_t g_profWrittenGen = 0; // le modifiche comprese nell'ultimo testo preparato: gen fino a questa (con g_writeLock)
 
-// L'anteprima che un profilo porta con sé: le stesse chiavi di impostazioni.txt (settingsText)
-static const wchar_t* const kProfPrevKeys[] = { L"anteprima", L"anteprima_posizione", L"anteprima_larghezza", L"anteprima_altezza" };
-
-static bool profPrevLine(const std::wstring& l) {
-    size_t eq = l.find(L'=');
-    if (eq == std::wstring::npos) return false;
-    for (const wchar_t* k : kProfPrevKeys) if (!l.compare(0, eq, k)) return true;
-    return false;
-}
+// Le righe di una finestra di un profilo (come in schede.txt, tabs.cpp): l'anteprima (panePrevLine,
+// le chiavi di impostazioni.txt), le schede e, con più riquadri, l'albero e i blocchi
 static bool profTabLine(const std::wstring& l) { return !l.compare(0, 7, L"attiva=") || !l.compare(0, 7, L"scheda="); }
+static bool profPaneLine(const std::wstring& l) { return !l.compare(0, 9, L"riquadri=") || !l.compare(0, 9, L"riquadro=") || !l.compare(0, 16, L"riquadro_attivo="); }
 static bool profWinLine(const std::wstring& l) { return !l.compare(0, 9, L"finestra="); }
 
 // Le finestre di un profilo: le righe di ognuna e il suo posto ("" se non c'è: un profilo di prima,
@@ -89,7 +85,7 @@ static std::vector<Profile> profilesParse(const std::vector<std::wstring>& lines
     std::vector<Profile> out;
     for (const std::wstring& l : lines) {
         if (!l.compare(0, 8, L"profilo=")) out.push_back(Profile{ profName(l.substr(8)), {} });
-        else if (!out.empty() && (profPrevLine(l) || profTabLine(l) || profWinLine(l))) out.back().lines.push_back(l);
+        else if (!out.empty() && (panePrevLine(l) || profTabLine(l) || profPaneLine(l) || profWinLine(l))) out.back().lines.push_back(l);
     }
     std::vector<Profile> ok;
     for (Profile& p : out) {
@@ -118,13 +114,14 @@ static std::vector<std::wstring> profStartLines(const std::wstring& name, const 
 
 // Le righe dell'anteprima della prima finestra (prima di un "finestra="), tolte da lines e messe in
 // prev: vanno dopo quelle di impostazioni.txt e valgono loro. Quelle delle altre finestre restano,
-// per le loro finestre. Sul thread veloce dell'avvio (sideFastThread)
+// per le loro finestre; e quelle dei blocchi di una finestra con più riquadri (dopo "riquadri="),
+// che ognuno si applica al suo riquadro (panesRestore). Sul thread veloce dell'avvio (sideFastThread)
 static void profSplitPrev(std::vector<std::wstring>& lines, std::vector<std::wstring>& prev) {
     std::vector<std::wstring> rest;
     bool first = true;
     for (std::wstring& l : lines) {
-        if (profWinLine(l)) first = false;
-        (first && profPrevLine(l) ? prev : rest).push_back(std::move(l));
+        if (profWinLine(l) || profPaneLine(l)) first = false;
+        (first && panePrevLine(l) ? prev : rest).push_back(std::move(l));
     }
     lines.swap(rest);
 }
@@ -430,18 +427,13 @@ static int profIndex(const std::wstring& name) {
     return -1;
 }
 
-// La parte di un profilo di questa finestra com'è ora: il posto ("finestra=", placeText), l'anteprima
-// da settingsText, le schede da tabsSerialize (lo stesso testo di impostazioni.txt e schede.txt)
+// La parte di un profilo di questa finestra com'è ora: il posto ("finestra=", placeText), poi
+// anteprima, schede ed eventuali riquadri da tabsSerialize (lo stesso testo di schede.txt)
 static std::vector<std::wstring> profileCapture() {
     WINDOWPLACEMENT wp = { sizeof(wp) };
     GetWindowPlacement(A.hwnd, &wp);
     std::vector<std::wstring> out{ L"finestra=" + placeText(wp, false) };
-    std::string d = settingsText();
-    for (size_t i = 0, e; (e = d.find("\r\n", i)) != std::string::npos; i = e + 2) {
-        std::wstring l = fromUtf8(d.substr(i, e - i));
-        if (profPrevLine(l)) out.push_back(std::move(l));
-    }
-    d = tabsSerialize();
+    std::string d = tabsSerialize(true); // l'anteprima è di ogni riquadro, nel suo blocco
     for (size_t i = 0, e; (e = d.find("\r\n", i)) != std::string::npos; i = e + 2) out.push_back(fromUtf8(d.substr(i, e - i)));
     return out;
 }
@@ -598,15 +590,13 @@ static void profilePreview(const std::vector<std::wstring>& prev) {
 // Una parte del profilo in questa finestra, al posto di quello che ha: posto, anteprima, schede.
 // behind: la finestra dove si è scelto il profilo, che resta davanti; nullptr se è questa
 static void profileApply(const std::wstring& name, const ProfWin& w, HWND behind) {
-    std::vector<std::wstring> tabs, prev;
-    for (const std::wstring& l : w.lines) (profPrevLine(l) ? prev : tabs).push_back(l);
-    std::vector<SavedTab> saved;
-    int active = 0;
-    if (!tabsParse(tabs, saved, active)) return; // una finestra senza schede (scritta a mano) resta com'è
+    SavedLayout lay;
+    if (!layoutParse(w.lines, lay)) return; // una finestra senza schede (scritta a mano) resta com'è
     if (!w.place.empty()) winPlaceSet(w.place, behind);
     A.profile = name;
-    profilePreview(prev); // prima delle schede: la cartella si dispone già alla misura giusta
-    tabsReplace(saved, active);
+    panesCollapse(); // i riquadri di prima se ne vanno: resta quello attivo, che prende il posto di quello del profilo
+    profilePreview(lay.panes[(size_t)lay.active].prev); // prima delle schede: la cartella si dispone già alla misura giusta
+    panesRestore(lay, PR_APPLY); // schede del riquadro che c'è, poi gli altri riquadri
 }
 
 // Una parte da applicare in un'altra finestra (WM_APP_PROFAPPLY, lParam ProfApply*); opener resta davanti

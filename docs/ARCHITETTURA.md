@@ -106,7 +106,7 @@ condivise sono in `app.h`.
 | `render.cpp` | disegno di un frame, voci di una lista (`drawListItems`, anche per l'anteprima), pannelli sovrapposti (`drawPanel`) e pannello F12 |
 | `shell.cpp` | menu completo della shell e comandi della shell (su un thread loro), appunti, rinomina nella riga |
 | `fileops.cpp` | operazioni sui file su un thread (`IFileOperation` con l'esito di ogni elemento, rinomina, nuova cartella, nuovo file), cronologia per annullare e ripetere |
-| `tabs.cpp` | schede: scambio dello stato, barra delle schede, sessione in schede.txt e riapertura all'avvio o dopo un crash |
+| `tabs.cpp` | schede: scambio dello stato, barra delle schede, sessione in schede.txt (anche i riquadri: albero, anteprima di ognuno) e riapertura all'avvio o dopo un crash (`layoutParse`) |
 | `sidebar.cpp` | barra laterale: preferiti (file in `%APPDATA%\z-f`), unità e percorsi di rete, letti su thread separati |
 | `integration.cpp` | [z]f al posto di Explorer: chiavi in HKCU, salvataggio e ripristino dei valori precedenti |
 | `update.cpp` | aggiornamento automatico dalle Release di GitHub (WinHTTP, JSON, versioni, impronta e firma con CNG), scambio dell'exe, riavvio di tutte le finestre, icona di stato |
@@ -116,7 +116,7 @@ condivise sono in `app.h`.
 | `crumbs.cpp` | percorso a segmenti cliccabili, menu delle sottocartelle |
 | `tooltip.cpp` | tooltip: contenuto, informazioni lette su un thread (anche per l'anteprima), disegno |
 | `preview.cpp` | pannello di anteprima: immagini (WIC), testo (con la selezione e la copia), testo formattato (JSON, XML, Markdown letto, anche lui con la selezione), cartelle come seconda lista (`ListPane`), informazioni; lettura e decodifica su un thread |
-| `panes.cpp` | riquadri della finestra: il riquadro attivo nei campi di `App`, gli altri nella loro `Pane`; `PaneOn` per renderne attivo un altro per un momento, la consegna dei risultati al riquadro che li ha chiesti |
+| `panes.cpp` | riquadri della finestra: il riquadro attivo nei campi di `App`, gli altri nella loro `Pane`; `PaneOn` per renderne attivo un altro per un momento, la consegna dei risultati al riquadro che li ha chiesti, la ricostruzione dei riquadri salvati (`panesRestore`) |
 | `thumbs.cpp` | vista a icone: miniature (cache di Windows, WIC, shell, icone) su thread, atlante sulla GPU, per la lista e l'anteprima (`ThClient`); zoom e vista per cartella (`viste.txt`) |
 | `options.cpp` | pannello delle opzioni, tabella delle scorciatoie (anche per i menu), versione |
 | `goto.cpp` | "Vai a": cartelle recenti (`recenti.txt`), ricerca fuzzy, sottocartelle lette su un thread, pannello |
@@ -125,7 +125,7 @@ condivise sono in `app.h`.
 | `zipout.cpp` | dallo zip verso fuori: aprire, copiare e trascinare con i file estratti su un thread in `%TEMP%\z-f` |
 | `listmouse.cpp` | lista col mouse: selezione col rettangolo, colonne ridimensionabili (trascinamento, adattamento al contenuto), bordi dei pannelli |
 | `menu.cpp` | menu contestuale nostro (lista, voci della barra laterale, schede, rilascio col tasto destro, vista) |
-| `profiles.cpp` | profili: tutte le finestre, con schede, anteprima e posto, salvate con un nome (`profili.txt`), apertura al posto delle finestre aperte o in finestre nuove, tendina nella barra del titolo |
+| `profiles.cpp` | profili: tutte le finestre, con riquadri, schede, anteprima e posto, salvate con un nome (`profili.txt`), apertura al posto delle finestre aperte o in finestre nuove, tendina nella barra del titolo |
 | `hybrid.cpp` | WARP all'avvio, poi passaggio alla GPU; quale device prende una finestra; GPU persa, ricreata una volta per tutte |
 | `input.cpp` | tastiera, mouse, messaggi della finestra |
 | `main.cpp` | avvio, istanza unica e ciclo dei messaggi |
@@ -1024,6 +1024,41 @@ condivise sono in `app.h`.
     la scheda attiva e, per ogni scheda, cartella e voce selezionata (`tabsSerialize`), anche delle
     schede mai aperte. Finché il processo vive la prima riga è `aperto=<pid>,<nascita>` (l'ora
     di creazione del processo, `procCreated`: un PID si riusa).
+  - **Più riquadri** (formato in testa alla sezione di `tabs.cpp`, "riapertura delle schede"): una
+    finestra con più riquadri scrive al posto delle sole schede `riquadri=<albero>` (pre-ordine: `R`
+    un riquadro, `A<n>` due affiancati, `S<n>` uno sopra l'altro, `n` per mille per il primo figlio:
+    `paneTreeText`), `riquadro_attivo=<n>` e un blocco `riquadro=<n>` per riquadro, nell'ordine in
+    cui si leggono, ognuno con le quattro righe della sua anteprima (`panePrevText`, in
+    `settings.cpp`, le stesse chiavi di `impostazioni.txt`), `attiva=` e `scheda=`. Un riquadro solo
+    si scrive come prima, così una versione di prima legge il file.
+    - **Lettura** (`layoutParse`, `savedTreeParse`): produce un `SavedLayout` (`app.h`). Un albero
+      che non torna con i blocchi (foglie e blocchi diversi, un blocco senza schede, token che non
+      si capiscono, più di `kSavedPanesMax` = 64 riquadri) non perde le schede, dei blocchi fino a
+      `kSavedBlocksMax` = 256: vanno in un riquadro solo, e il riquadro attivo conta ancora per la
+      scheda attiva. Le righe prima di ogni `riquadro=` sono del primo riquadro, quindi un file di
+      prima è un riquadro solo.
+    - **Riaprire** (`panesRestore`, `panes.cpp`, con `PR_REPLACE`: finestra appena nata senza
+      cartella; `PR_ADD`: con una cartella in arrivo, che resta nel riquadro attivo salvato dopo le
+      sue schede; `PR_APPLY`: un profilo in una finestra che c'è): il riquadro che c'è prende schede
+      (`tabsRestore`/`tabsReplace`) e anteprima del riquadro attivo salvato, gli altri nascono con
+      `paneNewFrom` e l'anteprima dei loro blocchi, l'albero si ricostruisce dai nodi (`PaneNode`),
+      `panesFit` allarga la finestra non ingrandita ai minimi dei riquadri, e le schede di ogni
+      altro riquadro si aprono dentro un suo `PaneOn` (`tabsRestore` con le schede in attesa e la
+      scheda attiva che naviga).
+    - **L'anteprima del riquadro che c'è** va nelle righe di `impostazioni.txt`, in fondo, sul
+      thread veloce dell'avvio (`startPrev`, `sideFastThread`): sono quelle che `onSideLoaded`
+      applica, e così coprono quelle del file. Con `PR_APPLY` la applica `profilePreview`, che apre
+      e chiude con i suoi effetti.
+    - **Il ripiego sulla cartella utente** (`onListing`, cartella iniziale che non si apre) è del
+      riquadro (`PaneState::fellBack`, che una lettura riuscita azzera): ognuno dei riquadri
+      riaperti, e ogni scheda in attesa aperta dopo, può avere la sua cartella sparita.
+    - **Quando si scrive** anche per il bordo trascinato (`paneDragEnd`, doppio clic sul bordo) e
+      per ogni `settingsSave` (apertura, posizione e misure dell'anteprima, che sta nel blocco di
+      ogni riquadro).
+    - *Misurato* (9/12/2026, z-f-dev MSVC): il testo di una finestra con 3 riquadri (`tabsSaveText`)
+      0,02–0,03 ms; ricreare 3 riquadri (`panesRestore`, "riquadri: riaperti" nel registro) 0,21 ms
+      sul thread UI, senza le letture, che partono su thread come una cartella aperta. Nel registro
+      il testo solo se supera `LOG_MSG` ("sessione: testo lento").
   - **Quando si scrive:** `sessionTouch` (cartella o scheda attiva cambiata in `updateTitle`, scheda
     aperta o chiusa, schede riaperte, profilo salvato o tolto, finestra spostata anche con la
     tastiera, ridimensionata, ingrandita) arma il timer 23 (`SESSION_SAVE_DELAY`, 1 s): una serie di
@@ -1101,6 +1136,12 @@ condivise sono in `app.h`.
     altre dall'alto in basso (`profOthers`, `FindWindowExW` le dà nell'ordine dello schermo). Le
     righe prima di ogni `finestra=` sono una finestra senza posto: così si leggono i profili fino
     alla 1.0.0-beta.12. Un blocco senza nome, senza schede o con un nome già visto si salta;
+    - le righe di una finestra sono quelle di `tabsSerialize(true)` (`profileCapture`): con più
+      riquadri `riquadri=`, `riquadro_attivo=` e un blocco per riquadro, ognuno con la sua anteprima
+      (`profilesParse` le tiene con `profPaneLine`); con un riquadro solo l'anteprima e le schede
+      come prima. `profSplitPrev` separa le righe di anteprima della prima finestra solo se stanno
+      prima di `riquadri=`: quelle dei blocchi restano ai loro riquadri (`startPrev`,
+      `panesRestore`);
     - una versione fino alla 1.0.0-beta.12 ancora aperta in un altro processo salta le righe
       `finestra=`: se salva o elimina un profilo, riscrive quelli a più finestre come una finestra
       sola con le schede di tutte. Accettato: due versioni aperte insieme durano fino al riavvio
@@ -1147,12 +1188,15 @@ condivise sono in `app.h`.
     (`winOpenPlaced`), quelle in più ricevono `WM_CLOSE` (che aspetta le operazioni sui file in
     corso, `closeDeferred`).
   - **Una parte in una finestra** (`profileApply`): prima il posto (`winPlaceSet`,
-    `SetWindowPlacement`; Windows riporta sullo schermo un posto che non c'è più), poi l'anteprima
-    (`profilePreview`: `settingsApply` sulle righe del profilo, poi `previewPlace` e
-    `previewToggle`, che sanno cosa liberare e ridisporre), poi le schede (`tabsReplace`): quelle
-    del profilo entrano in attesa in fondo, la sua scheda attiva diventa quella della finestra con
-    `tabActivate` (che rimette la vecchia nel suo guscio), poi le vecchie si chiudono con
-    `tabClose`: nessuna lettura in più, nessuno stato da rifare a mano.
+    `SetWindowPlacement`; Windows riporta sullo schermo un posto che non c'è più), poi i riquadri di
+    prima che se ne vanno (`panesCollapse`: `paneClose` per ognuno tranne l'attivo), poi
+    l'anteprima del riquadro attivo del profilo (`profilePreview`: `settingsApply` sulle righe del
+    profilo, poi `previewPlace` e `previewToggle`, che sanno cosa liberare e ridisporre), poi
+    `panesRestore` con `PR_APPLY` (sezione "Riquadri", "Salvare e riaprire");
+    - le schede del riquadro che c'è (`tabsReplace`): quelle del profilo entrano in attesa in fondo,
+      la sua scheda attiva diventa quella della finestra con `tabActivate` (che rimette la vecchia
+      nel suo guscio), poi le vecchie si chiudono con `tabClose`: nessuna lettura in più, nessuno
+      stato da rifare a mano; gli altri riquadri del profilo si creano dopo.
   - **Chi resta davanti** (`winPutBehind`, `main.cpp`): le finestre applicate o create vanno sotto
     quella che apre il profilo. `SW_SHOWNOACTIVATE` non attiva ma mette in cima, e ingrandire
     attiva (Windows non ha un "ingrandisci senza attivare"): la finestra si mette sotto con
@@ -1380,6 +1424,26 @@ Ogni riquadro ha i suoi osservatori e le sue miniature, anche se non è quello a
 - **Il disegno:** il rettangolo dell'area e il cartellino col titolo sono `drawMarqueeRect` e
   `drawCursorLabel` (`render.cpp`), gli stessi del rettangolo di selezione e dell'azione del
   trascinamento dei file.
+- **Salvare e riaprire** (il formato è in "Riapertura all'avvio" e in "Profili"): i riquadri entrano
+  nella sessione (`schede.txt`, `riavvio-<pid>.txt`, crash) e nei profili con `tabsSerialize`
+  (albero, riquadro attivo, un blocco per riquadro). `panesRestore(lay, how)` li ricrea:
+  `PR_REPLACE` per una finestra appena nata, `PR_ADD` se all'avvio c'è una cartella data (le schede
+  salvate vanno prima, la cartella resta attiva), `PR_APPLY` per un profilo in una finestra viva,
+  dove `panesCollapse` chiude prima gli altri riquadri.
+  - Il riquadro che c'è prende il suo blocco (schede e anteprima); gli altri nascono con
+    `paneNewFrom` e `panePrevApply` (anteprima dalle righe salvate), l'albero si rifà dai
+    `SavedNode` e le schede di ognuno si aprono in un suo `PaneOn` (`tabsRestore`).
+  - **Misura minima:** `panesFit` allarga una finestra non ingrandita fino ai minimi dei riquadri
+    salvati (`panesMinSize`, più la cornice di Windows), ma non oltre l'area di lavoro dello
+    schermo, e si sposta indietro se crescendo uscirebbe; anche `WM_GETMINMAXINFO` non dà un minimo
+    più grande dell'area. A finestra ingrandita, o quando l'area non basta, le divisioni si
+    stringono in proporzione (`paneSplitLen`) come per un ridimensionamento.
+  - Un file di prima è un riquadro solo; un albero che non torna con i blocchi non perde le schede
+    (vanno in un riquadro solo). Il bordo trascinato (`paneDragEnd`) e il doppio clic sul bordo
+    scrivono la sessione (`sessionTouch`).
+  - *Misurato* (9/12/2026, z-f-dev MSVC, 3 riquadri): testo della sessione (`tabsSaveText`)
+    0,02–0,03 ms; ricreare i riquadri (`panesRestore`, voce "riquadri: riaperti" nel registro) 0,21
+    ms sul thread UI, le letture partono sui thread come per una cartella aperta.
 - **Timer:** l'1 (avvisi) si riarma finché un riquadro ha un avviso (`panesNoticeTimer`, sopra);
   il 2 ("caricamento…") finché un riquadro qualsiasi carica (`panesLoadingTimer`); l'11 (coda
   delle anteprime) fa `pvPump` per tutti (`panesOthers`); il 12 ridisegna e basta.

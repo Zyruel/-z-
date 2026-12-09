@@ -267,13 +267,26 @@ static void openFromOutside(const std::wstring& path, const std::wstring& select
 // --- riapertura delle schede ----------------------------------------------------
 // schede.txt (la sessione del processo principale, sotto) e riavvio-<pid>.txt (riavvio dopo un
 // aggiornamento, uno per processo), con lo stesso formato: le schede della prima finestra, poi le
-// altre finestre dopo la loro riga "finestra=". Le schede di una finestra: "attiva=<n>" e una riga
+// altre finestre dopo la loro riga "finestra=". Le schede di un riquadro: "attiva=<n>" e una riga
 // per scheda, "scheda=<cartella>|<voce selezionata>". Cartella vuota: Questo PC. Un nome di file non
 // contiene mai '|'. schede.txt si scrive mentre si lavora (sessionTouch), riavvio-<pid>.txt a fine
 // processo (restartQueue); si leggono sul thread veloce dell'avvio. Lo schede.txt della versione
 // di prima (una finestra sola, senza "aperto=") si legge uguale.
+//
+// Una finestra con più riquadri (DESIGN §10, "Profili e schede salvate") scrive, al posto delle
+// sole schede, l'albero delle divisioni e un blocco per riquadro, nell'ordine in cui si leggono
+// (da sinistra a destra, dall'alto in basso):
+//   riquadri=A500 R S400 R R   l'albero in pre-ordine: R un riquadro; A<n> due affiancati, S<n> uno
+//                              sopra l'altro, con n per mille dello spazio al primo dei due figli
+//   riquadro_attivo=2          il riquadro attivo (numero d'ordine, da 1)
+//   riquadro=1                 comincia il blocco del riquadro 1: le quattro righe della sua anteprima
+//   anteprima=1                (stesse chiavi di impostazioni.txt, panePrevText), poi "attiva=" e
+//   …                          le sue "scheda="
+//   riquadro=2 …
+// Un riquadro solo si scrive come prima (senza "riquadri=" né blocchi), così le versioni di prima lo
+// leggono; un file di prima si legge come un riquadro solo. Un albero che non torna con i blocchi
+// (scritto a mano, o troncato) non si perde: le schede di tutti i riquadri vanno in uno solo.
 
-struct SavedTab { std::wstring path, select; };
 struct StartTabs { // WM_APP_START
     bool crashed = false;      // schede.txt con "aperto=": il processo di prima non si è chiuso (sessionStartLines)…
     bool againCrashed = false; // …o "riaperto=": è caduto riaprendo le finestre, che non si riaprono
@@ -283,21 +296,22 @@ struct StartTabs { // WM_APP_START
     bool missingUnread = false; // …o perché profili.txt non si è letto (profilesReadFile)
 };
 
-// Cartella e voce selezionata della scheda i, come le ritroverebbe chi la riapre
-static bool tabPlace(int i, std::wstring& path, std::wstring& select) {
+// Cartella e voce selezionata della scheda i del riquadro s, come le ritroverebbe chi la riapre.
+// La scheda attiva di un riquadro vive nei suoi campi (quello attivo, quelli di App)
+static bool tabPlace(const PaneState& s, int i, std::wstring& path, std::wstring& select) {
     auto selName = [](const Listing* l, const std::vector<uint32_t>& view, int sel) {
         if (!l || sel < 0 || sel >= (int)view.size() || view[sel] >= l->e.size()) return std::wstring();
         const Entry& e = l->e[view[sel]];
         return std::wstring(l->name(e), e.nameLen);
     };
-    if (i == A.tab) {
-        if (A.loading) { path = A.loadPath; select = A.pendingSelect; return true; }
-        if (!A.cur) return false;
-        path = A.cur->path;
-        select = selName(A.cur, A.view, A.sel);
+    if (i == s.tab) {
+        if (s.loading) { path = s.loadPath; select = s.pendingSelect; return true; }
+        if (!s.cur) return false;
+        path = s.cur->path;
+        select = selName(s.cur, s.view, s.sel);
         return true;
     }
-    const TabState& t = A.tabs[i];
+    const TabState& t = s.tabs[i];
     if (t.pending) { path = t.pendingPath; select = t.pendingSelect; return true; }
     if (!t.cur) return false;
     path = t.cur->path;
@@ -305,17 +319,46 @@ static bool tabPlace(int i, std::wstring& path, std::wstring& select) {
     return true;
 }
 
-static std::string tabsSerialize() {
-    std::string d, tabs;
+// Le righe di un riquadro: la sua anteprima (se prev) e le schede
+static std::string paneTabsText(const PaneState& s, bool prev) {
+    std::string tabs;
     int active = 0, n = 0;
-    for (int i = 0; i < (int)A.tabs.size(); i++) {
+    for (int i = 0; i < (int)s.tabs.size(); i++) {
         std::wstring path, select;
-        if (!tabPlace(i, path, select)) continue;
-        if (i == A.tab) active = n;
+        if (!tabPlace(s, i, path, select)) continue;
+        if (i == s.tab) active = n;
         tabs += "scheda=" + toUtf8(path) + "|" + toUtf8(select) + "\r\n";
         n++;
     }
-    d = "attiva=" + std::to_string(active) + "\r\n" + tabs;
+    return (prev ? panePrevText(s) : std::string()) + "attiva=" + std::to_string(active) + "\r\n" + tabs;
+}
+
+// L'albero dal nodo n in pre-ordine (formato in testa alla sezione); le foglie, per id, nell'ordine
+static void paneTreeText(int n, std::string& t, std::vector<uint32_t>& leaves) {
+    const PaneNode& d = A.paneTree[(size_t)n];
+    if (!t.empty()) t += ' ';
+    if (d.a < 0) { t += 'R'; leaves.push_back(d.pane); return; }
+    t += (d.down ? 'S' : 'A') + std::to_string(lroundf(d.frac * 1000.0f));
+    paneTreeText(d.a, t, leaves);
+    paneTreeText(d.b, t, leaves);
+}
+
+// Le righe di questa finestra: un riquadro solo come prima, più riquadri con l'albero e un blocco
+// ciascuno. prev: anche l'anteprima (i profili; con più riquadri c'è sempre, è di ognuno). Per una
+// finestra sola quella di impostazioni.txt basta a schede.txt e al riavvio
+static std::string tabsSerialize(bool prev = false) {
+    if (A.paneTree.empty()) return paneTabsText(A, prev);
+    std::string t, d;
+    std::vector<uint32_t> leaves;
+    paneTreeText(0, t, leaves);
+    int act = 1;
+    for (size_t k = 0; k < leaves.size(); k++) if (leaves[k] == A.panes[(size_t)A.pane].id) act = (int)k + 1;
+    d = "riquadri=" + t + "\r\nriquadro_attivo=" + std::to_string(act) + "\r\n";
+    for (size_t k = 0; k < leaves.size(); k++) {
+        int i = paneIndex(leaves[k]);
+        if (i < 0) continue; // un albero che non torna con i riquadri non si scrive: il blocco manca e chi legge lo vede
+        d += "riquadro=" + std::to_string(k + 1) + "\r\n" + paneTabsText(paneSt(i), true);
+    }
     return d;
 }
 
@@ -410,7 +453,10 @@ static bool sessionUpdateLocked() {
     WINDOWPLACEMENT p = { sizeof(p) };
     GetWindowPlacement(A.hwnd, &p);
     // Primo piano 0: dopo un crash la prima finestra resta davanti, le altre si aprono dietro
+    double t0 = nowMs();
     SessionWin w{ A.hwnd, A.mainInstance, placeText(p, false), tabsSaveText() };
+    double d = nowMs() - t0;
+    if (d > ui::LOG_MSG) hitchLog("sessione: testo lento", (unsigned)A.panes.size(), d); // schede di tutti i riquadri, sul thread UI
     for (SessionWin& s : g_session) if (s.hwnd == A.hwnd) { w.hidden = s.hidden; w.hideSeq = s.hideSeq; s = std::move(w); return false; }
     w.hidden = A.closePending; // nascosta prima della sua prima voce (o voce tolta dall'uscita di un'altra): torna com'è
     // Una finestra nuova: prende il posto di quelle uscite prima che lei partisse e, se non è la
@@ -618,20 +664,121 @@ static void sessionStartLines(std::vector<std::wstring>& lines, bool reopen, boo
     if (otherLive || againCrashed || (!crashed && !reopen)) lines.clear();
 }
 
-static bool tabsParse(const std::vector<std::wstring>& lines, std::vector<SavedTab>& tabs, int& active) {
-    active = 0;
+// Quanti riquadri può avere l'albero di un file: uno schermo grande ne dà molti (340 × 240 px ciascuno),
+// più di così è scritto male e si legge come un riquadro solo. I blocchi "riquadro=" si leggono fino a
+// kSavedBlocksMax, perché in quel caso le schede di tutti vanno comunque nel riquadro solo
+static const int kSavedPanesMax = 64;
+static const int kSavedBlocksMax = 256;
+
+// L'albero scritto da paneTreeText, in nodi nello stesso ordine; false se non è un albero (token che
+// non si capiscono, troppo grande, avanzano token)
+static bool savedTreeParse(const std::wstring& text, std::vector<SavedNode>& tree) {
+    std::vector<std::wstring> tok;
+    for (size_t i = 0; i < text.size();) {
+        while (i < text.size() && text[i] == L' ') i++;
+        size_t e = text.find(L' ', i);
+        if (e == std::wstring::npos) e = text.size();
+        if (e > i) tok.push_back(text.substr(i, e - i));
+        i = e;
+    }
+    size_t at = 0;
+    int leaves = 0;
+    std::function<bool()> node = [&]() -> bool {
+        if (at >= tok.size() || (int)tree.size() > 2 * kSavedPanesMax) return false;
+        const std::wstring t = tok[at++];
+        SavedNode n;
+        size_t me = tree.size();
+        if (t == L"R") {
+            if (++leaves > kSavedPanesMax) return false;
+            tree.push_back(n);
+            return true;
+        }
+        if ((t[0] != L'A' && t[0] != L'S') || t.size() < 2) return false;
+        wchar_t* end = nullptr;
+        long f = wcstol(t.c_str() + 1, &end, 10);
+        if (*end || f < 0 || f > 1000) return false;
+        n.down = t[0] == L'S';
+        n.frac = (float)f / 1000.0f;
+        tree.push_back(n);
+        int a = (int)tree.size();
+        if (!node()) return false;
+        int b = (int)tree.size();
+        if (!node()) return false;
+        tree[me].a = a;
+        tree[me].b = b;
+        return true;
+    };
+    return node() && at == tok.size();
+}
+
+// Le righe di una finestra (schede.txt, riavvio-<pid>.txt, un profilo) come riquadri salvati. true se
+// c'è almeno una scheda. Le righe di anteprima, di "attiva=" e "scheda=" prima di ogni "riquadro="
+// sono del primo riquadro: un file di prima è un riquadro solo
+static bool layoutParse(const std::vector<std::wstring>& lines, SavedLayout& L) {
+    L = SavedLayout();
+    L.panes.resize(1);
+    bool hasTree = false;
+    int cur = 0, activeNo = 0;
     for (const std::wstring& l : lines) {
-        if (!l.compare(0, 7, L"attiva=")) active = _wtoi(l.c_str() + 7);
+        if (!l.compare(0, 9, L"riquadri=")) {
+            std::vector<SavedNode> t;
+            if (savedTreeParse(l.substr(9), t)) { L.tree.swap(t); hasTree = true; }
+        }
+        else if (!l.compare(0, 16, L"riquadro_attivo=")) activeNo = _wtoi(l.c_str() + 16);
+        else if (!l.compare(0, 9, L"riquadro=")) {
+            int n = _wtoi(l.c_str() + 9);
+            cur = n >= 1 && n <= kSavedBlocksMax ? n - 1 : -1; // un numero senza senso: le sue righe si saltano
+            if (cur >= (int)L.panes.size()) L.panes.resize((size_t)cur + 1);
+        }
+        else if (cur < 0) continue;
+        else if (!l.compare(0, 7, L"attiva=")) L.panes[(size_t)cur].active = _wtoi(l.c_str() + 7);
         else if (!l.compare(0, 7, L"scheda=")) {
             size_t bar = l.find(L'|', 7);
             SavedTab t;
             t.path = l.substr(7, bar == std::wstring::npos ? std::wstring::npos : bar - 7);
             if (bar != std::wstring::npos) t.select = l.substr(bar + 1);
-            tabs.push_back(std::move(t));
+            L.panes[(size_t)cur].tabs.push_back(std::move(t));
         }
+        else if (panePrevLine(l)) L.panes[(size_t)cur].prev.push_back(l);
     }
-    if (active < 0 || active >= (int)tabs.size()) active = 0;
-    return !tabs.empty();
+    int leaves = 0;
+    for (const SavedNode& n : L.tree) if (n.a < 0) leaves++;
+    bool whole = hasTree && leaves == (int)L.panes.size();
+    for (const SavedPane& p : L.panes) if (p.tabs.empty()) whole = false;
+    if (whole) {
+        for (SavedPane& p : L.panes) if (p.active < 0 || p.active >= (int)p.tabs.size()) p.active = 0;
+        L.active = activeNo >= 1 && activeNo <= (int)L.panes.size() ? activeNo - 1 : 0;
+        return true;
+    }
+    // Un riquadro solo: com'era, o le schede di tutti in uno (l'albero non torna con i blocchi). Quello
+    // attivo resta il suo, con la sua scheda attiva
+    int act = activeNo >= 1 && activeNo <= (int)L.panes.size() ? activeNo - 1 : 0;
+    SavedPane one;
+    for (size_t k = 0; k < L.panes.size(); k++) {
+        SavedPane& p = L.panes[k];
+        if (!p.tabs.empty() && p.active >= 0 && p.active < (int)p.tabs.size() && (int)k == act) one.active = (int)one.tabs.size() + p.active;
+        if ((int)k == act) one.prev = p.prev;
+        for (SavedTab& t : p.tabs) one.tabs.push_back(std::move(t));
+    }
+    if (one.active >= (int)one.tabs.size()) one.active = 0;
+    L = SavedLayout();
+    L.panes.push_back(std::move(one));
+    return !L.panes[0].tabs.empty();
+}
+
+// Sul thread veloce dell'avvio: l'anteprima del riquadro attivo della prima finestra di lines (con più
+// riquadri sta nel suo blocco, non prima di "riquadri=") va dopo le righe di impostazioni.txt, che
+// arrivano dopo le schede (onSideLoaded) e altrimenti la coprirebbero; con un riquadro solo la
+// separa profSplitPrev (profiles.cpp). Gli altri riquadri nascono con la loro (panesRestore)
+static void startPrev(const std::vector<std::wstring>& lines, std::vector<std::wstring>& settings) {
+    std::vector<std::wstring> first;
+    for (const std::wstring& l : lines) {
+        if (!l.compare(0, 9, L"finestra=")) break;
+        first.push_back(l);
+    }
+    SavedLayout L;
+    if (!layoutParse(first, L) || L.panes.size() < 2) return;
+    for (const std::wstring& l : L.panes[(size_t)L.active].prev) settings.push_back(l);
 }
 
 // Le schede lette diventano schede di questa finestra, in attesa come quelle aperte in background:
@@ -727,9 +874,8 @@ static void onStartTabs(StartTabs* s) {
         }
         if (A.mainInstance) sessionAddRest(A.restartRest); // il primo salvataggio le ha già tutte
     }
-    std::vector<SavedTab> saved;
-    int active = 0;
-    bool ok = tabsParse(s->lines, saved, active);
+    SavedLayout lay;
+    bool ok = layoutParse(s->lines, lay);
     for (const std::wstring& l : s->lines) if (!l.compare(0, 8, L"profilo=")) { A.profile = l.substr(8); layout(); }
     if (!s->missing.empty()) {
         notice(s->missingUnread ? L"Impossibile aprire il profilo " + s->missing + L": profili.txt non si legge"
@@ -748,10 +894,10 @@ static void onStartTabs(StartTabs* s) {
     if (A.startDeferred) {
         A.startDeferred = false;
         InterlockedExchange(&WIN_LIVE->starting, 0); // ora ha le sue schede: entra nei profili (profOthers)
-        if (ok) tabsRestore(saved, active, true);
+        if (ok) panesRestore(lay, PR_REPLACE);
         else navigate(A.startDefault, 0, L"");
     } else if (ok) {
-        tabsRestore(saved, active, false);
+        panesRestore(lay, PR_ADD);
     }
 }
 

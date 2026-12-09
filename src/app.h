@@ -282,6 +282,20 @@ enum { ZOOM_DETAILS = 0, ZOOM_LIST = 1, ZOOM_ICONS = 2, ZOOM_MAX = 10,
 // (riavvio-<pid>.txt, onStartTabs → restartOpenRest)
 struct RestartRest { std::wstring place; std::vector<std::wstring> lines; };
 
+// I riquadri di una finestra come si salvano (schede.txt, riavvio-<pid>.txt, profili.txt; formato in
+// tabs.cpp, "riapertura delle schede"): l'albero delle divisioni, nello stesso ordine dei nodi di
+// A.paneTree (una foglia, a < 0, è il riquadro con il suo numero d'ordine tra le foglie), e per ogni
+// riquadro le schede e le righe della sua anteprima. Una finestra senza albero ha un riquadro solo
+struct SavedTab { std::wstring path, select; };
+struct SavedNode { int a = -1, b = -1; bool down = false; float frac = 0.5f; };
+struct SavedPane { std::vector<SavedTab> tabs; int active = 0; std::vector<std::wstring> prev; };
+struct SavedLayout {
+    std::vector<SavedNode> tree; // vuoto con un riquadro solo
+    std::vector<SavedPane> panes;
+    int active = 0;              // il riquadro attivo
+};
+enum { PR_REPLACE, PR_ADD, PR_APPLY }; // panesRestore: finestra appena nata senza cartella, con una cartella già in arrivo, un profilo in una finestra che c'è
+
 // Lo stato di un riquadro (DESIGN §10, "Riquadri affiancati") che vive nei campi di App quando il
 // riquadro è attivo: la lista e la sua navigazione (le basi), le schede e l'anteprima (aperta,
 // posizione, misure). Il resto del riquadro (CrumbBar, Preview, texture dell'anteprima) è in Pane
@@ -320,6 +334,9 @@ struct PaneState : ListPane, ListNav {
     double noticeUntil = 0;    // quando scade (nowMs; panesNoticeTimer)
     bool noticeKeep = false;   // l'avviso resta all'arrivo della prossima cartella (cartella sparita)
     uint64_t noticeGen = 0;    // gen del caricamento in corso quando è arrivato l'avviso (0: nessuno)
+    // Il ripiego sulla cartella utente (onListing) vale una volta per riquadro: con più riquadri
+    // riaperti, ognuno con la sua cartella sparita, ognuno deve poter ripiegare
+    bool fellBack = false;
 };
 
 // Un riquadro della finestra (panes.cpp). Quello attivo vive nei campi di App (la base PaneState),
@@ -715,6 +732,9 @@ static bool paneEdgeVertical(int n);      // panes.cpp: il bordo del nodo n si t
 static bool paneSplitOk(uint32_t target, int side); // panes.cpp: il riquadro si divide da questo lato (misura minima)
 static bool paneSplitWith(uint32_t target, int side, struct TabState& moved); // panes.cpp: lo divide, con la scheda nel riquadro nuovo, che diventa attivo
 static bool paneClose(uint32_t id);       // panes.cpp: chiude un riquadro (anche non attivo) senza liberare le sue schede già spostate
+static PaneState& paneSt(int k);          // panes.cpp: lo stato del riquadro k (quello attivo è nei campi di App)
+static void panesCollapse();              // panes.cpp: chiude tutti i riquadri tranne l'attivo (un profilo si apre al posto di quelli di prima)
+static void panesRestore(const SavedLayout& L, int how); // panes.cpp: i riquadri salvati (PR_REPLACE, PR_ADD, PR_APPLY)
 static bool tabDragArm(int x, int y, int tab); // tabdrag.cpp: la scheda tab è stata premuta: oltre la soglia si trascina
 static bool tabDragMove(int x, int y, WPARAM wp); // tabdrag.cpp: movimento col tasto premuto (true: è del trascinamento)
 static bool tabDragUp();                  // tabdrag.cpp: tasto rilasciato (true: era un trascinamento, fatto)

@@ -202,6 +202,17 @@ può (con il controllo dello schermo); altrimenti gli si chiede uno screenshot. 
   `runpy.run_path(…)["Prova"]()`, come scritto in cima. Per mettere davanti una finestra serve
   `davanti` (un Alt vero): `SetWindowPos(HWND_TOP, SWP_NOACTIVATE)` da un altro processo torna 1
   ma non cambia l'ordine sopra quella attiva (5/12, prompt 034). Tutte le prove passate il 4/12 a 100%;
+- `riquadri-prova.py <prova>` (`python -I -X utf8 prove/riquadri-prova.py …`, usa `finestre-prova.py`
+  e le sue regole): i riquadri salvati e riaperti, con finestre vere. `crash` (3 riquadri, processo
+  ucciso per PID: il testo di `schede.txt` torna uguale), `profilo` (salva con "Crea profilo…",
+  chiude un riquadro, riapre il profilo), `vecchi` (file di prima: un riquadro), `stretta` (profilo
+  con più riquadri di quanti ne stiano nel posto salvato: la finestra si allarga ai minimi),
+  `cattive` (file scritti male: un riquadro con le schede di tutti), `riavvio`, `nuova` (profilo
+  con 2 finestre "in una finestra nuova"), `aggiungi` (cartella data all'avvio, dopo le schede
+  salvate), `chiusa` (chiusura normale e `riapri_schede`), `sparite` (3 riquadri, due su cartelle che non ci
+  sono più: ognuno ripiega da sé sulla cartella utente), `sparite-schede` (3 schede, 2 su cartelle
+  sparite, aperte una dopo l'altra con Ctrl+2 e Ctrl+3: ripiegano tutte e due). Screenshot in
+  `%LOCALAPPDATA%\Temp\z-f-prova\riquadri-*.png`;
 - `istanza.bat`: istanza unica e `/select`;
 - `memoria.ps1 -Ids <pid>[,<pid>…]`: working set, memoria privata, memoria GPU, thread e handle
   di ogni PID (da Bash: `powershell -NoProfile -File prove/memoria.ps1 -Ids <pid>,<pid>`);
@@ -486,6 +497,11 @@ segnalare:
   solo se supera qualche millisecondo;
 - `profilo: finestre raccolte` a ogni salvataggio di un profilo, col numero di finestre in esadecimale
   (0,4 ms con 3): si segnala solo se supera qualche millisecondo;
+- `riquadri: riaperti` a ogni riapertura di una finestra con 2 o più riquadri (avvio, riavvio, crash,
+  profilo), col numero di riquadri in esadecimale (0,14–0,21 ms con 3, 3,8 ms in una prova con la
+  finestra da allargare): si segnala solo se supera qualche millisecondo;
+- `sessione: testo lento` solo oltre `LOG_MSG`: il testo delle schede e dei riquadri di una finestra
+  (normalmente 0,02–0,03 ms con 3 riquadri);
 - il passaggio WARP → GPU può arrivare anche come `messaggio lento 0x0113` (circa 50 ms, al
   posto di `0x8002`): è il timer che lo rimanda se l'interfaccia è occupata (`hybrid.cpp`).
 

@@ -11,6 +11,32 @@ schermo (`/prove-schermo`) o con gli script. Le voci vecchie si segnano quando u
 le incontra. Le idee per dopo sono in `docs/idee.md`, le piccole cose da sistemare in
 `docs/da-sistemare.md`; le versioni vecchie sono in `build\` (`z-f-0.N.exe`).
 
+## Riquadri nei profili e nelle finestre riaperte (z-f-dev, dicembre 2026)
+
+Prompt 044. Compilato senza avvisi con MSVC e zig. Provato da Claude il 9/12 (PC fermo, finestre
+vere di z-f-dev, `prove\riquadri-prova.py`, tutte passate): `vecchi` (file senza riquadri: un
+riquadro, profilo vecchio con l'anteprima a destra), `crash` (3 riquadri, processo ucciso per PID:
+stesso testo alla riapertura), `profilo` (salva con "Crea profilo…", chiude un riquadro, riapre: tornano
+i 3 uguali), `stretta` (4 riquadri nel posto di 600 × 400: la finestra si allarga ai minimi),
+`cattive` (file scritti male: un riquadro con le schede di tutti, niente crash), `riavvio`, `nuova`
+(profilo con 2 finestre "in una finestra nuova", anteprime dei blocchi giuste), `aggiungi` (cartella
+data all'avvio dopo le schede salvate), `chiusa` (`riapri_schede`). Misure: testo di sessione con 3
+riquadri 0,02–0,03 ms; "riquadri: riaperti" 0,21 ms. Da provare:
+
+- un profilo con 4 o 5 riquadri affiancati riaperto su uno schermo più piccolo (un monitor con
+  l'area di lavoro sotto la somma dei minimi, o la scala a 175%): la finestra si ferma all'area di
+  lavoro e non esce dallo schermo (`panesFit` la sposta indietro se serve; `WM_GETMINMAXINFO`
+  non chiede di più), le divisioni si stringono in proporzione (`paneSplitLen`), nessuna si perde
+  e riaprendo su uno schermo grande tornano le misure salvate. Deduzione dal codice, non provata
+  su uno schermo vero: qui l'area di lavoro è di 2560 px;
+- `--profilo=<nome>` da riga di comando e l'opzione `profili_apertura=schede` con un profilo a più
+  finestre e più riquadri;
+- Alt+P e l'anteprima aperta in riquadri stretti dopo la riapertura (aperta in uno, chiusa negli
+  altri: ognuno come salvato);
+- schede in attesa di un riquadro non attivo: si leggono quando lo si attiva e il titolo della
+  finestra resta quello del riquadro attivo;
+- scelte "Proposta di Claude" in DESIGN §10 ("Costruito così") da confermare da Zyruel.
+
 ## Sessione, GPU e prove delle finestre: correzioni da da-sistemare (z-f-dev, dicembre 2026)
 
 Dalle voci di `docs/da-sistemare.md` del 9/12. Compilato senza avvisi con MSVC e zig. Provati da

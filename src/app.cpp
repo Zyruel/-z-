@@ -1107,9 +1107,8 @@ static void onListing(Listing* l) {
             A.changeAt = 0;
             if (!same) { watchTimerStop(); requestRefresh(); }
         }
-        static thread_local bool fellBack = false;
-        if (first && !fellBack) { // il percorso iniziale non esiste: ripiego (una volta) sulla cartella utente
-            fellBack = true;
+        if (first && !A.fellBack) { // il percorso iniziale non esiste: ripiego (una volta per riquadro) sulla cartella utente
+            A.fellBack = true;
             wchar_t home[MAX_PATH];
             DWORD n = GetEnvironmentVariableW(L"USERPROFILE", home, MAX_PATH);
             navigate((n && n < MAX_PATH) ? home : L"C:\\", 0, L"");
@@ -1185,6 +1184,7 @@ static void onListing(Listing* l) {
         l->path = rebased;
     }
     A.cur = l;
+    A.fellBack = false; // una cartella letta: la prossima scheda senza cartella (una in attesa che non si apre) può ripiegare di nuovo
     recentVisit(l->path);
     sideNetResult(l->path, 0); // letta: la sua voce di rete, se era scollegata, è tornata
     A.order.swap(l->order);

@@ -200,6 +200,7 @@ static DWORD WINAPI sideFastThread(void* p) {
             sessionStartLines(s->lines, reopen, s->crashed, s->againCrashed, s->otherLive);
             session = true;
         }
+        startPrev(s->lines, L->settings); // l'anteprima del riquadro attivo, se la finestra ha più riquadri
         if (!PostMessageW(L->hwnd, WM_APP_START, 0, (LPARAM)s)) {
             // onStartTabs non arriverà: le scritture non restano ferme per sempre
             if (session) InterlockedExchange(&g_sessionStartWait, 0);

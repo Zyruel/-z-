@@ -38,6 +38,12 @@ meglio o in modo diverso) e **Correzioni** (errori sistemati). Una parte senza v
   attivo. Un avviso (una cartella cancellata o spostata da fuori) compare nella barra del riquadro
   che riguarda. Un riquadro in più costa circa 1 MB di
   memoria e 0,3 MB sulla scheda video.
+- **Riquadri nei profili e nelle finestre riaperte:** un profilo salva anche la divisione di ogni
+  finestra in riquadri, con le loro misure e, per ogni riquadro, schede, cartelle e anteprima;
+  aprirlo ricrea la disposizione, anche "in una finestra nuova". Lo stesso per le schede riaperte
+  all'avvio, dopo un aggiornamento e dopo un crash. Una finestra salvata più piccola dei suoi
+  riquadri si allarga quanto serve. I profili e le schede di prima (senza riquadri) si aprono come
+  prima, un riquadro solo.
 - **Trascinare tra i riquadri e le schede:** i file si trascinano da un riquadro all'altro, anche
   sulla loro anteprima, sul percorso e sulle loro schede (che si aprono, fermi mezzo secondo), con
   le regole di sempre: stessa unità sposta, altra unità copia, e Ctrl+Z annulla. Le schede si

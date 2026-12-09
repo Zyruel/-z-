@@ -745,6 +745,13 @@ static LRESULT CALLBACK wndProcImpl(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             frameH = (wr.bottom - wr.top) - cr.bottom;
         }
         if (pw > 0) { pw += (float)frameW; ph += (float)frameH; }
+        // Non più dell'area di lavoro: riquadri salvati su uno schermo più grande non devono portare la
+        // finestra fuori da questo; quello che manca lo stringe paneSplitLen
+        MONITORINFO mi{ sizeof(mi) };
+        if (pw > 0 && GetMonitorInfoW(MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST), &mi)) {
+            pw = std::min(pw, (float)(mi.rcWork.right - mi.rcWork.left));
+            ph = std::min(ph, (float)(mi.rcWork.bottom - mi.rcWork.top));
+        }
         mm->ptMinTrackSize.x = (LONG)std::max(ui::WINDOW_MIN_W * A.scale, pw);
         mm->ptMinTrackSize.y = (LONG)std::max(ui::WINDOW_MIN_H * A.scale, ph);
         return 0;

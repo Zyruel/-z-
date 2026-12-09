@@ -620,7 +620,11 @@ dell'applicazione: ogni comando ha il suo posto, e un menu che li raccoglie sare
   posizione, larghezza e altezza) e il suo posto (posizione, misure, ingrandita o no), salvate con
   un nome, per passare da un lavoro all'altro con un clic. La prima finestra del profilo è quella
   che l'ha salvato, poi le altre dall'alto in basso; un profilo salvato prima (una finestra, senza
-  posto) si apre come prima.
+  posto) si apre come prima. Con i riquadri (§10, "Riquadri affiancati") ogni finestra salva anche
+  la loro divisione, con le misure, e per ogni riquadro schede, cartelle e anteprima (aperta,
+  posizione e misure sue, non più solo quella della finestra); aprire il profilo ricrea la
+  disposizione, e il riquadro che era attivo lo resta. Un profilo di prima (senza riquadri) si apre
+  in un riquadro solo, con la sua anteprima;
   - il pulsante: icona `IC_PROFILE` in `C_TEXT`, il nome del profilo in uso (aperto o salvato da
     questa finestra, com'è salvato; troncato a `PROFILE_NAME_MAX`, intero nel tooltip) e ˅ in
     `C_DIM`; senza profilo solo icona e ˅. Fondo sotto il mouse, e anche a tendina aperta (come ˅
@@ -683,7 +687,10 @@ dell'applicazione: ogni comando ha il suo posto, e un menu che li raccoglie sare
   L'esito arriva come avviso nella barra di stato ("… o subito dalle opzioni"), mai con un dialogo.
 - **Finestre riaperte** (`tabs.cpp`): le finestre del processo principale, con le loro schede e
   il loro posto, si salvano mentre si lavora, un secondo dopo l'ultimo cambio (schede, cartella,
-  posto o misura della finestra, profilo).
+  posto o misura della finestra, profilo, divisione in riquadri, bordo trascinato, anteprima).
+  Una finestra con più riquadri si riapre con la stessa divisione e le stesse misure, ognuno con
+  le sue schede e la sua anteprima, e con lo stesso riquadro attivo (in ogni riquadro non attivo
+  si apre la scheda attiva; le altre restano in attesa, come quelle aperte in background);
   - Con "Schede riaperte all'avvio" si riaprono tutte, com'erano quando si è chiusa l'ultima
     (chiudere una finestra mentre le altre restano la toglie). Una finestra chiusa che aspetta la
     fine di un'operazione sui file non conta come ultima: vale l'ultima che si vedeva.
@@ -1639,7 +1646,19 @@ Preferiti ˅ │ lista     │ anteprima │ lista     │ anteprima
 - **Profili e schede salvate — Deciso (Zyruel, 4/12):** un profilo salva, per ogni finestra,
   l'albero dei riquadri con le misure e per ogni riquadro schede, cartelle e anteprima; aprirlo
   ricrea la disposizione. Lo stesso per le schede riaperte all'avvio e dopo un crash. Motivo: è la
-  configurazione completa dei profili (§7, "Profili").
+  configurazione completa dei profili (§7, "Profili"). Costruito così:
+  - *Misura minima in apertura — Proposta di Claude:* una finestra salvata più piccola della somma
+    dei minimi dei suoi riquadri (un altro schermo, una scala diversa) si allarga quanto serve, ma
+    non oltre l'area di lavoro dello schermo; se è ingrandita, o se l'area non basta, i riquadri si
+    stringono in proporzione, e nessuna divisione si perde. Motivo: i dati salvati non si buttano.
+  - *Il riquadro attivo di prima — Proposta di Claude:* è quello che già c'è nella finestra (un
+    profilo aperto al posto delle schede, un avvio con una cartella): prende le schede e l'anteprima
+    del riquadro attivo salvato, e gli altri nascono nuovi. Motivo: la finestra non si ricrea, e il
+    riquadro in uso non perde la sua cartella.
+  - *Un file che non torna — Proposta di Claude:* un albero che non combacia con i blocchi dei
+    riquadri, o un blocco senza schede, non fa perdere le schede: vanno tutte in un riquadro solo.
+  - *Un riquadro solo si salva come prima:* senza albero né blocchi, così anche una versione di
+    prima legge il file.
 - **Modello nel codice — Proposta di Claude (4/12):** il riquadro attivo vive nei campi della
   finestra (`struct App : PaneState`, con `PaneState : ListPane, ListNav`, schede e anteprima), in
   `CB` e in `PV`, così il codice resta scritto con `A.`; gli altri riquadri in una loro `Pane`, e

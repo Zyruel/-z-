@@ -98,8 +98,6 @@ static void watchDeliver(UINT msg, uint64_t gen, LPARAM lp) {
     else run();
 }
 
-static PaneState& paneSt(int k);
-
 // Un riquadro ha una notifica che aspetta il timer: 3 per la lista, 17 per l'anteprima
 static bool panesWatchPending(bool pv) {
     for (int k = 0; k < (int)A.panes.size(); k++) {
@@ -577,6 +575,93 @@ static bool paneClose(uint32_t id) {
     return true;
 }
 
+// --- salvare e riaprire i riquadri ----------------------------------------------------------------
+// Le righe sono di tabsSerialize e layoutParse (tabs.cpp). Il riquadro attivo di prima è quello che
+// già c'è nella finestra: prende il posto del riquadro attivo salvato (schede e anteprima sue), gli
+// altri nascono nuovi con le loro schede in attesa come quelle aperte in background
+
+// Un profilo in una finestra che c'è (PR_APPLY): i riquadri di prima se ne vanno, resta quello
+// attivo, che diventa quello attivo del profilo. Come chiuderli uno a uno (paneClose)
+static void panesCollapse() {
+    if (g_inPane || g_paneOther) return;
+    std::vector<uint32_t> ids;
+    for (int k = 0; k < (int)A.panes.size(); k++) if (k != A.pane) ids.push_back(A.panes[(size_t)k].id);
+    for (uint32_t id : ids) if (!paneClose(id)) break;
+}
+
+// La finestra non scende sotto la somma dei minimi dei suoi riquadri (WM_GETMINMAXINFO la ferma
+// mentre la si stringe a mano, ma un posto salvato più piccolo o un riquadro in più non passano di lì):
+// si allarga, con la stessa cornice di Windows. Ingrandita o ridotta a icona resta com'è, e i riquadri
+// si stringono in proporzione (paneSplitLen). Non oltre l'area di lavoro dello schermo: un profilo
+// salvato su uno schermo grande e riaperto su uno piccolo, o un file scritto male, non devono dare
+// una finestra fuori dallo schermo; quello che manca lo stringe paneSplitLen
+static void panesFit() {
+    float pw, ph;
+    panesMinSize(&pw, &ph);
+    if (pw <= 0 || IsZoomed(A.hwnd) || IsIconic(A.hwnd)) return;
+    RECT wr, cr;
+    if (!GetWindowRect(A.hwnd, &wr) || !GetClientRect(A.hwnd, &cr)) return;
+    LONG w = wr.right - wr.left, h = wr.bottom - wr.top;
+    LONG nw = std::max(w, (LONG)ceilf(pw) + (w - cr.right)), nh = std::max(h, (LONG)ceilf(ph) + (h - cr.bottom));
+    LONG x = wr.left, y = wr.top;
+    MONITORINFO mi{ sizeof(mi) };
+    if (GetMonitorInfoW(MonitorFromWindow(A.hwnd, MONITOR_DEFAULTTONEAREST), &mi)) {
+        nw = std::min(nw, std::max(w, mi.rcWork.right - mi.rcWork.left));
+        nh = std::min(nh, std::max(h, mi.rcWork.bottom - mi.rcWork.top));
+        // cresce verso destra e in basso: se uscirebbe dallo schermo, si sposta indietro
+        if (x + nw > mi.rcWork.right) x = std::max(mi.rcWork.left, mi.rcWork.right - nw);
+        if (y + nh > mi.rcWork.bottom) y = std::max(mi.rcWork.top, mi.rcWork.bottom - nh);
+    }
+    if (nw != w || nh != h) SetWindowPos(A.hwnd, nullptr, x, y, nw, nh, SWP_NOZORDER | SWP_NOACTIVATE);
+}
+
+// I riquadri di L in questa finestra, che ha un riquadro solo: how dice cosa se ne fa (app.h, PR_*).
+// L'anteprima del riquadro che c'è la mette il chiamante con PR_APPLY (profilePreview: apre e chiude
+// con i suoi effetti); negli altri casi la finestra è appena nata e basta scriverla nei campi
+static void panesRestore(const SavedLayout& L, int how) {
+    if (L.panes.empty() || g_inPane || g_paneOther) return;
+    double t0 = nowMs();
+    const SavedPane& me = L.panes[(size_t)L.active];
+    if (how != PR_APPLY && !me.prev.empty()) panePrevApply(A, me.prev);
+    if (how == PR_REPLACE) tabsRestore(me.tabs, me.active, true);
+    else if (how == PR_ADD) tabsRestore(me.tabs, me.active, false);
+    else tabsReplace(me.tabs, me.active);
+    if (L.panes.size() < 2 || L.tree.empty() || A.panes.size() != 1) return;
+    std::vector<uint32_t> ids(L.panes.size(), 0);
+    ids[(size_t)L.active] = A.panes[(size_t)A.pane].id;
+    for (size_t i = 0; i < L.panes.size(); i++) {
+        if ((int)i == L.active) continue;
+        Pane np = paneNewFrom(A.pane); // eredita le scelte dell'anteprima del riquadro che c'è: quelle salvate le coprono
+        panePrevApply(np.st, L.panes[i].prev);
+        ids[i] = np.id;
+        A.panes.push_back(std::move(np));
+    }
+    A.paneTree.clear();
+    size_t leaf = 0; // i nodi sono in pre-ordine: l'i-esima foglia è l'i-esimo riquadro
+    for (const SavedNode& n : L.tree) {
+        PaneNode pn;
+        pn.a = n.a;
+        pn.b = n.b;
+        pn.down = n.down;
+        pn.frac = n.frac;
+        if (n.a < 0) pn.pane = ids[leaf++];
+        A.paneTree.push_back(pn);
+    }
+    panesFit();
+    layout(); // il rettangolo di ogni riquadro, prima che i nuovi comincino a leggere
+    for (size_t i = 0; i < L.panes.size(); i++) {
+        if ((int)i == L.active) continue;
+        int k = paneIndex(ids[i]);
+        if (k < 0) continue;
+        PaneOn on(k);
+        tabsRestore(L.panes[i].tabs, L.panes[i].active, true);
+    }
+    layout();
+    sessionTouch();
+    A.dirty = true;
+    hitchLog("riquadri: riaperti", (unsigned)L.panes.size(), nowMs() - t0); // raro (avvio, profilo): sempre nel registro, come "profilo: finestre raccolte"
+}
+
 // "caricamento…" di un riquadro che carica (timer 2): il timer è uno per la finestra, e l'ultimo
 // riquadro che naviga lo sposta in avanti; quando scatta, lo si arma di nuovo per quelli che non
 // sono ancora a LOADING_AFTER
@@ -647,6 +732,7 @@ static bool paneEdgeDown(int x, int y, bool dbl) {
     tipHide();
     if (dbl) {
         A.paneTree[(size_t)n].frac = 0.5f;
+        sessionTouch(); // le misure tornano con le schede
     } else {
         A.paneDrag = n;
         A.paneDragAt0 = A.paneTree[(size_t)n].down ? y : x;
@@ -674,6 +760,7 @@ static bool paneDragMove(int x, int y) {
 static bool paneDragEnd(bool keep) {
     if (A.paneDrag < 0) return false;
     if (!keep) A.paneTree[(size_t)A.paneDrag].frac = A.paneDragFrac0;
+    else sessionTouch(); // le misure tornano con le schede
     A.paneDrag = -1;
     if (GetCapture() == A.hwnd) ReleaseCapture(); // da WM_CAPTURECHANGED l'ha già presa un altro
     layout();
