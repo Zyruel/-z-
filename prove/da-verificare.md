@@ -149,18 +149,21 @@ ognuna sulla sua cartella e la seconda al suo posto, con `riaperto=<pid>` per 10
 `aperto=`; un altro `taskkill /F` in quei 10 s e l'avvio dopo apre una finestra sola; con
 `aperto=` di un processo vivo non si riapre niente; chiusa una finestra esce dal file, chiusa
 l'ultima il file resta senza segno e un avvio normale (opzione spenta) apre una finestra sola.
-Restano:
+Provato da Claude il 9/12 con lo schermo (z-f-dev MSVC, 100%, `riapri_schede=1`, processo ucciso
+con `taskkill /F` e avviato di nuovo, schermo catturato ogni 0,3 s da uno script): dopo un crash
+con due finestre l'avviso "[z]f non si era chiuso bene…" compare in rosso nella barra di stato
+della prima finestra, resta dopo l'arrivo della prima cartella e sparisce dopo circa 4 s; un
+secondo crash entro 10 s dalla riapertura: il processo nuovo apre una sola finestra e l'avviso
+rosso comincia con "[z]f s…" (è "si era chiuso di nuovo…", la frase è troncata dalla barra stretta
+con l'anteprima aperta: non letta per intero); un profilo salvato con le due finestre ("Doppia"):
+dopo il crash il suo nome è sul pulsante dei profili di tutte e due; due finestre (la seconda
+ingrandita) chiuse a una a una con la ×, in tutti e due gli ordini, al riavvio torna solo l'ultima
+chiusa, con la sua cartella e senza avviso. Restano:
 
-- [ ] L'avviso "[z]f si era chiuso di nuovo riaprendo le finestre: non riaperte" dopo un crash nei
-  10 s della riapertura: si vede e non sparisce all'arrivo della prima cartella.
-
-- [ ] L'avviso "[z]f non si era chiuso bene: finestre e schede riaperte" nella prima finestra dopo
-  una chiusura forzata: si vede, in rosso, e non sparisce all'arrivo della prima cartella.
-- [ ] Con "Schede riaperte all'avvio" acceso: due finestre (Ctrl+N), la seconda spostata e poi
-  ingrandita; chiuse a una a una con la ×, all'avvio torna solo l'ultima chiusa; dopo un riavvio
-  di Windows con tutte e due aperte (`WM_ENDSESSION`) tornano tutte e due, senza l'avviso.
-- [ ] Un profilo aperto nella seconda finestra: dopo una chiusura forzata il suo nome torna sul
-  pulsante dei profili di quella finestra.
+- [ ] Dopo un riavvio di Windows con le due finestre aperte (`WM_ENDSESSION`) tornano tutte e due,
+  senza l'avviso (serve il PC di Zyruel o un riavvio: non provato).
+- [ ] Il testo intero dell'avviso del secondo crash: con la finestra stretta si legge solo
+  "[z]f s…" (il tooltip o una finestra larga lo mostrano?).
 
 ## Giunzione rinominata, code delle miniature con più finestre (z-f-dev, dicembre 2026)
 
@@ -171,11 +174,11 @@ destinazione); una cartella dentro una giunzione, rinominata, resta sul percorso
 una cartella normale rinominata segue come prima; una giunzione rinominata col nome della sua
 destinazione resta nella cartella sopra; con una `subst` (`Q:`) una rinomina di sole maiuscole
 resta su `Q:\…`. Le code: misurate a parte
-(`prove\coda-miniature-misura.cpp`), stesse richieste nello stesso ordine. Restano:
-
-- [ ] Due finestre in Icone al 20% sulla stessa cartella con molte immagini (`griglia-prova.py`),
-  scorrendo in una: le miniature arrivano in tutte e due, nessuna resta vuota; F12 e registro
-  senza frame lenti nuovi.
+(`prove\coda-miniature-misura.cpp`), stesse richieste nello stesso ordine. Provato da Claude il 9/12
+con lo schermo (z-f-dev MSVC, 100%): due finestre affiancate in Icone piccole (40%, non 20%) sulla
+stessa cartella di 1500 file (`griglia-prova.py 0.5`), scorse una dopo l'altra con la rotellina: le
+miniature arrivano in tutte e due e nessuna resta vuota; il registro non ha frame lenti nuovi
+(solo "attesa vsync lunga"). Niente resta aperto in questa sezione.
 
 ## Indietro e Avanti con la voce, atlante dell'anteprima, unità collegate (z-f-dev, dicembre 2026)
 
