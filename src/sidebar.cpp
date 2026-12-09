@@ -29,6 +29,7 @@ struct SideLoad {
     std::vector<std::wstring> views;    // righe di viste.txt (solo lettura veloce)
     bool startTabs = false;             // lettura veloce: cercare le schede da riaprire (WM_APP_START)
     DWORD restartPid = 0;               // …in riavvio-<pid>.txt (riavvio dopo un aggiornamento)
+    std::vector<std::wstring> startLines; // …o già lette (A.startLines: riavvio, crash, profilo)
     std::wstring profile;               // …o nel profilo di --profilo=<nome>, in profili.txt
     std::vector<std::wstring> profiles; // righe di profili.txt (solo lettura veloce)
     bool profilesRead = false, profilesOk = false; // letto, e letto davvero (profilesReadFile)
@@ -157,6 +158,7 @@ static DWORD WINAPI sideFastThread(void* p) {
     // Le schede da riaprire, subito: la prima cartella le aspetta (main.cpp), il resto no
     if (L->startTabs) {
         StartTabs* s = new StartTabs;
+        bool session = false; // letto schede.txt: le finestre aspettano onStartTabs (g_sessionStartWait)
         if (!L->profile.empty()) { // le righe dell'anteprima dopo quelle di impostazioni.txt: valgono loro
             // Un file che non si apre adesso (un'altra finestra lo sta sostituendo) si riprova: solo
             // qui, una finestra aperta con un profilo, l'avvio normale non aspetta
@@ -166,16 +168,44 @@ static DWORD WINAPI sideFastThread(void* p) {
                 s->missing = L->profile;
                 s->missingUnread = !L->profilesOk;
             }
+        } else if (!L->startLines.empty()) {
+            // Una finestra di un profilo porta anche la sua anteprima: dopo impostazioni.txt, valgono loro
+            s->lines = std::move(L->startLines);
+            profSplitPrev(s->lines, L->settings);
         } else if (L->restartPid) {
             std::wstring name = L"riavvio-" + std::to_wstring(L->restartPid) + L".txt";
-            s->restart = true;
             readDataLines(name.c_str(), s->lines);
             DeleteFileW(zfDataPath(name.c_str()).c_str());
         } else {
-            for (const std::wstring& l : L->settings)
-                if (l == L"riapri_schede=1") { readDataLines(L"schede.txt", s->lines); break; }
+            // La finestra principale: schede.txt si legge sempre, per sapere se il processo di prima
+            // è finito senza chiudersi (sessionStartLines, tabs.cpp); le schede si riaprono allora,
+            // o con riapri_schede
+            // Un file che c'è ma non si apre (l'antivirus lo tiene, un altro processo lo sta
+            // rinominando) darebbe zero righe: il crash di prima non si riconoscerebbe e la sessione si
+            // sovrascriverebbe. Come profili.txt, si riprova qualche volta; senza il file, niente attesa
+            double tRead = nowMs();
+            int tries = 0;
+            for (int t = 0; t < ui::SAVE_TRIES; t++) {
+                s->lines.clear();
+                SetLastError(ERROR_PATH_NOT_FOUND); // percorso dei dati vuoto: readDataLines non lo imposta, e non c'è niente da riprovare
+                if (readDataLines(L"schede.txt", s->lines)) break;
+                DWORD e = GetLastError();
+                if (e == ERROR_FILE_NOT_FOUND || e == ERROR_PATH_NOT_FOUND) break;
+                tries++;
+                if (t + 1 < ui::SAVE_TRIES) Sleep(ui::SAVE_RETRY);
+            }
+            if (tries) hitchLog("schede.txt non si apre: riletto", (unsigned)tries, nowMs() - tRead); // ritarda la prima cartella: sempre nel registro
+            bool reopen = false;
+            for (const std::wstring& l : L->settings) if (l == L"riapri_schede=1") reopen = true;
+            sessionStartLines(s->lines, reopen, s->crashed, s->againCrashed, s->otherLive);
+            session = true;
         }
-        if (!PostMessageW(L->hwnd, WM_APP_START, 0, (LPARAM)s)) delete s;
+        startPrev(s->lines, L->settings); // l'anteprima del riquadro attivo e le impostazioni della finestra, anche con un riquadro solo
+        if (!PostMessageW(L->hwnd, WM_APP_START, 0, (LPARAM)s)) {
+            // onStartTabs non arriverà: le scritture non restano ferme per sempre
+            if (session) InterlockedExchange(&g_sessionStartWait, 0);
+            delete s;
+        }
     }
     L->fileFound = readFavFile(L->favs);
     readDataLines(L"recenti.txt", L->recents);
@@ -191,17 +221,26 @@ static void sideStartFast() {
     settingsMarkStart();
     SideLoad* L = new SideLoad{ A.hwnd, 0, true, true, false, {}, {}, {}, {}, {}, {} };
     // La finestra principale cerca le schede da riaprire; dopo un aggiornamento ogni finestra le sue
-    L->startTabs = A.mainInstance || A.restartPid || !A.startProfile.empty();
+    L->startTabs = A.mainInstance || A.restartPid || !A.startLines.empty() || !A.startProfile.empty();
     L->restartPid = A.restartPid;
+    L->startLines = std::move(A.startLines);
     L->profile = A.startProfile;
+    // La principale legge schede.txt (sideFastThread): fino a onStartTabs nessuna finestra lo scrive
+    bool readsSession = A.mainInstance && !L->restartPid && L->startLines.empty() && L->profile.empty();
+    if (readsSession) InterlockedExchange(&g_sessionStartWait, 1);
     HANDLE h = CreateThread(nullptr, 0, sideFastThread, L, 0, nullptr);
     if (h) CloseHandle(h);
     else {
         delete L;
         A.sideFastDone = true;
+        if (readsSession) InterlockedExchange(&g_sessionStartWait, 0); // schede.txt non si legge: si può scrivere
+        // impostazioni.txt non letto: i valori di adesso sono il punto di partenza, e alle altre
+        // finestre vanno solo quelli cambiati dopo, non i predefiniti (settingsShare)
+        A.setShared.clear();
+        settingsText(&A.setShared);
         recentLoaded({});
         viewsLoaded({}); // profili.txt no: non letto, lo rilegge la tendina (profilesRefresh)
-        if (A.startDeferred) { A.startDeferred = false; navigate(A.startDefault, 0, L""); }
+        if (A.startDeferred) { A.startDeferred = false; InterlockedExchange(&WIN_LIVE->starting, 0); navigate(A.startDefault, 0, L""); }
     }
 }
 
@@ -273,9 +312,10 @@ struct SlowItem {
     int n = 0;
     double ms = 0;
 };
-struct SideSlow { HWND hwnd; std::vector<SlowItem> items; };
-static volatile LONG g_slowBusy = 0; // scritto anche dal thread, alla fine: un giro perso non ferma i successivi
-static bool g_slowAgain = false, g_opticalStale = true;
+// live: la finestra, con il suo "giro in corso" (WinLive::slowBusy), che il thread azzera alla fine:
+// un giro perso non ferma i successivi
+struct SideSlow { HWND hwnd; std::vector<SlowItem> items; std::shared_ptr<WinLive> live; };
+static thread_local bool g_slowAgain = false, g_opticalStale = true;
 
 static bool insidePath(const std::wstring& child, const std::wstring& dir); // fileops.cpp
 static std::wstring volumeOf(const std::wstring& p);                         // fileops.cpp
@@ -289,6 +329,7 @@ static bool sideHolds(const SideItem& d, const std::wstring& p) {
 static DWORD WINAPI sideSlowThread(void* p) {
     SideSlow* S = (SideSlow*)p;
     HWND hwnd = S->hwnd;
+    std::shared_ptr<WinLive> live = S->live; // S si libera prima della fine
     double t0 = nowMs();
     int n = (int)S->items.size();
     std::vector<SideItem> down; // unità e percorsi di rete trovati scollegati in questo giro
@@ -337,14 +378,14 @@ static DWORD WINAPI sideSlowThread(void* p) {
     e->done = true;
     e->n = n;
     e->ms = nowMs() - t0;
-    InterlockedExchange(&g_slowBusy, 0);
+    InterlockedExchange(&live->slowBusy, 0);
     if (!PostMessageW(hwnd, WM_APP_SIDESLOW, 0, (LPARAM)e)) delete e;
     return 0;
 }
 
 static void sideSlowStart() {
-    if (g_slowBusy) { g_slowAgain = true; return; }
-    SideSlow* S = new SideSlow{ A.hwnd, {} };
+    if (InterlockedCompareExchange(&WIN_LIVE->slowBusy, 0, 0)) { g_slowAgain = true; return; }
+    SideSlow* S = new SideSlow{ A.hwnd, {}, WIN_LIVE };
     auto wanted = [](UINT t) { return t == DRIVE_REMOTE || (t == DRIVE_CDROM && g_opticalStale); };
     for (const SideItem& d : A.drives)
         if (d.place || (d.drive && wanted(d.driveType))) S->items.push_back({ d });
@@ -352,10 +393,10 @@ static void sideSlowStart() {
         if (!zipPathLike(f.path) && wanted(pathDriveType(f.path, A.drives))) S->items.push_back({ f, true });
     g_opticalStale = g_slowAgain = false;
     if (S->items.empty()) { delete S; return; }
-    InterlockedExchange(&g_slowBusy, 1);
+    InterlockedExchange(&WIN_LIVE->slowBusy, 1);
     HANDLE h = CreateThread(nullptr, 0, sideSlowThread, S, 0, nullptr);
     if (h) CloseHandle(h);
-    else { InterlockedExchange(&g_slowBusy, 0); delete S; }
+    else { InterlockedExchange(&WIN_LIVE->slowBusy, 0); delete S; }
 }
 
 static void favSave();
@@ -385,7 +426,7 @@ static bool slowCopy(SideItem& to, const SideItem& from) {
 // Una voce lenta letta: nelle voci attuali con lo stesso percorso e tipo (la barra può essere
 // cambiata intanto); dei preferiti solo il nome e se è un file, come in onSideLoaded
 static void onSideSlow(SlowItem* r) {
-    static bool favChanged = false; // preferiti rinominati, o diventati da file cartelle e viceversa, in questo giro: si salvano una volta, alla fine
+    static thread_local bool favChanged = false; // preferiti rinominati, o diventati da file cartelle e viceversa, in questo giro: si salvano una volta, alla fine
     if (r->done) {
         A.sideSlowMs = r->ms;
         A.sideSlowN = r->n;
@@ -411,7 +452,7 @@ static void onSideSlow(SlowItem* r) {
 // Un thread alla volta. Ogni WM_DEVICECHANGE (più d'uno per chiavetta), il ritorno su [z]f e i
 // preferiti ne chiedevano uno nuovo: con un'unità di rete appesa (GetVolumeInformationW che non
 // torna) i thread si accumulavano. Le richieste arrivate intanto diventano una sola rilettura alla fine.
-static bool g_sideRunning = false, g_sideAgain = false;
+static thread_local bool g_sideRunning = false, g_sideAgain = false;
 
 // media: Windows ha segnalato un'unità o un disco inserito o tolto (WM_DEVICECHANGE), quindi si
 // rileggono anche le unità ottiche
@@ -490,7 +531,7 @@ static void onSideLoaded(SideLoad* L) {
         A.sideMs = L->ms;
         sideSlowStart();
         // Unità collegate o scollegate (anche di rete): "Questo PC" non ha un watcher, si rilegge
-        if (!same && A.cur && A.cur->isDrives) requestRefresh();
+        if (!same) panesDrivesChanged();
     }
     A.dirty = true;
     delete L;
@@ -564,13 +605,15 @@ struct FavPending {
     // prima della connessione, e un errore di rete all'esito non vale (onFavOpen riprova)
     bool reconnected = false;
 };
-static std::vector<FavPending> g_favPending;
-static uint64_t g_favOpenGen = 0;
+static thread_local std::vector<FavPending>* t_favPending = nullptr;
+#define g_favPending ZF_WIN(t_favPending, "g_favPending") // della finestra (base.h; winStateNew)
+static thread_local uint64_t g_favOpenGen = 0;
 // "Ricollega…" su un preferito-file in corso (sideReconnect → onNetDone): i file che intanto un clic
 // ha già aperto (esito senza errore, anche se la voce non è più in g_favPending). L'esito di
 // Ricollega non li riapre: sarebbe la seconda volta
-static bool g_favReconnectFile = false;
-static std::vector<std::wstring> g_favOpenedInReconnect;
+static thread_local bool g_favReconnectFile = false;
+static thread_local std::vector<std::wstring>* t_favOpenedInReconnect = nullptr;
+#define g_favOpenedInReconnect ZF_WIN(t_favOpenedInReconnect, "g_favOpenedInReconnect") // della finestra (base.h; winStateNew)
 
 static DWORD WINAPI favOpenThread(void* p) {
     FavOpen* o = (FavOpen*)p;
@@ -827,14 +870,22 @@ static const SideItem* sideItem(int i) {
 // --- preferiti col mouse: riordinare e togliere ----------------------------------------
 // Un preferito si trascina tra gli altri (solo nella barra: non sposta la cartella vera); per
 // questo il clic vale al rilascio, come nella navigazione di Explorer. Sotto il mouse ha a destra
-// un cestino, nella colonna delle frecce dei titoli: il primo clic chiede conferma sul posto
+// un cestino, nella colonna delle frecce dei titoli (o alla sua sinistra, se lì c'è il glifo "non
+// raggiungibile" o l'anello: favTrashX): il primo clic chiede conferma sul posto
 // ("Togli?" in C_ERR), il secondo toglie. Uscendo dalla voce o con Esc la conferma si annulla:
 // niente dialoghi.
 
-// Cestino del preferito sotto il mouse: indice, o -1
+static float favTrashX(int i);
+
+// Cestino del preferito sotto il mouse: indice, o -1. Nella colonna delle frecce fino al bordo; con
+// il glifo "non raggiungibile" o l'anello alla sua destra, solo fino a loro (favTrashX, sideOffAt).
+// Il glifo arrivato dopo, alla sinistra del cestino (sideGlyphX), resta fuori da GAP_S in giù
 static int favTrashAt(int x, int y) {
     int si = sideHit(x, y);
-    return si >= 0 && si < (int)A.favs.size() && x >= sideChevronX() - px(ui::GAP_S) ? si : -1;
+    if (si < 0 || si >= (int)A.favs.size()) return -1;
+    float tx = favTrashX(si), chx = sideChevronX();
+    if (x < tx - px(ui::GAP_S)) return -1;
+    return tx < chx && x >= chx - px(ui::GAP_XS) ? -1 : si;
 }
 
 // Posizione d'inserimento (0…n) più vicina al punto y, tra le voci dei preferiti
@@ -979,26 +1030,77 @@ static bool sideNetResult(const std::wstring& p, DWORD err) {
 }
 
 // Quanto è entrato il cestino del preferito i (1: tutto; 0: niente, o non è un preferito): segue
-// l'hover in dissolvenza, e armato resta; non mentre si riordina. Disegno, glifo e menu del glifo
-// usano questo, così il clic trova il glifo dove si vede anche mentre il cestino entra
+// l'hover in dissolvenza, e armato resta; non mentre si riordina
 static float favTrashIn(int i) {
     if (i < 0 || i >= (int)A.favs.size() || A.favDropAt >= 0) return 0;
     return A.favTrashArmed == i ? 1.0f : hoverAlpha(A.sideFade, i);
 }
 
-// Dove sta il glifo "non raggiungibile" della voce i: nella colonna delle frecce; in un preferito, a
-// sinistra del cestino quanto il cestino è entrato
-static float sideOffX(int i) {
-    return sideChevronX() - favTrashIn(i) * ((float)F.lineH + px(ui::GAP_M));
+// La conferma del cestino armato, accanto al cestino (drawSidebar, sideGlyphX)
+static const wchar_t kFavTogli[] = L"Togli?";
+static float favTogliW() { return (float)textWidth(kFavTogli, (int)wcslen(kFavTogli)); }
+
+// Il glifo o l'anello occupano la colonna delle frecce del preferito
+static bool favGlyphShown(const SideItem& f) { return sideOff(f) || favOpening(f); }
+
+// Il posto deciso per il cestino del preferito i, se il cestino si vede ancora: dopo che è uscito il
+// posto scade da solo, e un preferito spostato o tolto non lo lascia a chi prende il suo indice
+// (per percorso, non per indice). nullptr: niente posto deciso
+static App::FavTrashPin* favTrashPinOf(int i) {
+    if (i < 0 || i >= (int)A.favs.size() || favTrashIn(i) <= 0) return nullptr;
+    for (auto& p : A.favTrashPins)
+        if (!p.path.empty() && samePath(p.path, A.favs[i].path)) return &p;
+    return nullptr;
 }
 
-// Glifo "non raggiungibile" sotto il mouse: indice della voce (come sideHit), o -1
+// Il mouse entra nel preferito i (sideHoverAt, e un trascinamento da fuori, dropUpdate): il posto
+// del cestino si decide ora e resta finché il cestino si vede, anche mentre esce; rientrando a
+// cestino ancora visibile (il ritorno rapido di hoverFadeUpdate) si riprende quello di prima
+static void favTrashPinAt(int i) {
+    if (i < 0 || i >= (int)A.favs.size()) return;
+    if (App::FavTrashPin* p = favTrashPinOf(i)) {
+        if (p != &A.favTrashPins[0]) std::swap(A.favTrashPins[0], A.favTrashPins[1]);
+        return;
+    }
+    A.favTrashPins[1] = std::move(A.favTrashPins[0]); // il cestino che esce tiene il suo posto
+    A.favTrashPins[0] = { A.favs[i].path, favGlyphShown(A.favs[i]) };
+}
+
+// Il cestino del preferito i sta a sinistra della colonna delle frecce
+static bool favTrashLeft(int i) {
+    if (i < 0 || i >= (int)A.favs.size()) return false;
+    if (const App::FavTrashPin* p = favTrashPinOf(i)) return p->left;
+    return favGlyphShown(A.favs[i]);
+}
+
+// Il posto a sinistra della colonna delle frecce, a GAP_M: del cestino o del glifo che gli cede la colonna
+static float sideLeftSlotX() { return sideChevronX() - ((float)F.lineH + px(ui::GAP_M)); }
+
+// Dove sta il cestino del preferito i: nella colonna delle frecce; se lì c'è il glifo "non
+// raggiungibile" (o l'anello di un preferito-file che si apre), che resta fermo, alla sua sinistra.
+// Niente si sposta sotto il mouse: il clic arrivato sul glifo mentre il cestino entra apre il menu
+// del glifo (DESIGN §7). Il posto si decide all'ingresso del mouse (favTrashPinAt): se glifo o anello
+// compaiono dopo (rete lenta, LOADING_AFTER), si mettono loro alla sinistra del cestino
+// (sideGlyphX), che sotto il mouse non salta
+static float favTrashX(int i) { return favTrashLeft(i) ? sideLeftSlotX() : sideChevronX(); }
+
+// Dove stanno il glifo "non raggiungibile" e l'anello della voce i (come sideHit): nella colonna
+// delle frecce; in un preferito con il cestino già lì (favTrashPinAt), alla sinistra del cestino, e
+// con il cestino armato anche di "Togli?", che resta accanto al cestino che ha cliccato
+static float sideGlyphX(int i) {
+    if (i < 0 || i >= (int)A.favs.size() || favTrashIn(i) <= 0 || favTrashLeft(i)) return sideChevronX();
+    float x = sideLeftSlotX();
+    if (A.favTrashArmed == i) x -= favTogliW() + px(ui::GAP_M);
+    return x;
+}
+
+// Glifo "non raggiungibile" sotto il mouse (sideGlyphX): indice della voce (come sideHit), o -1
 static int sideOffAt(int x, int y) {
     int si = sideHit(x, y);
     if (si < 0 || si == (int)A.favs.size()) return -1; // Questo PC
     const SideItem* it = sideItem(si);
     if (!it || !sideOff(*it)) return -1;
-    float gx = sideOffX(si), g = px(ui::GAP_XS);
+    float gx = sideGlyphX(si), g = px(ui::GAP_XS);
     return x >= gx - g && x < gx + F.lineH + g ? si : -1;
 }
 
@@ -1085,35 +1187,39 @@ static void drawSidebar(double dt) {
             rrect(tx, by, bw, bh, bh * 0.5f, C_LINE); // barra: estremità arrotondate
             rrect(tx, by, std::max(bh, floorf(bw * (float)used)), bh, bh * 0.5f, used > 0.9 ? C_ERR : C_SCROLL);
         }
-        // Preferito sotto il mouse: cestino nella colonna delle frecce, in dissolvenza con l'hover
+        // Preferito sotto il mouse: cestino nella colonna delle frecce (o alla sinistra del glifo,
+        // favTrashX), in dissolvenza con l'hover
         // (non mentre si riordina); cliccato una volta resta, in C_ERR, con "Togli?" accanto
-        float ta = favTrashIn(idx), chx = sideChevronX(), g = px(ui::GAP_XS);
+        float ta = favTrashIn(idx), g = px(ui::GAP_XS);
         bool armed = ta > 0 && A.favTrashArmed == idx;
         if (ta > 0) {
             bool hot = armed || A.favTrashHover == idx;
             float ga = armed ? ta : ta * hoverAlpha(A.sideGlyphFade, idx * 2);
-            if (ga > 0) rrect(chx - g, y + g, (float)F.lineH + g * 2, A.sideItemH - g * 2, px(ui::R_S), fadeA(C_HOVER_STRONG, ga));
-            drawUiIcon(chx, y, (float)F.lineH, A.sideItemH, IC_DELETE, fadeA(armed ? C_ERR : hot ? C_TEXT : C_DIM, ta));
-            right = chx - px(ui::GAP_M);
+            float tx = favTrashX(idx);
+            if (ga > 0) rrect(tx - g, y + g, (float)F.lineH + g * 2, A.sideItemH - g * 2, px(ui::R_S), fadeA(C_HOVER_STRONG, ga));
+            drawUiIcon(tx, y, (float)F.lineH, A.sideItemH, IC_DELETE, fadeA(armed ? C_ERR : hot ? C_TEXT : C_DIM, ta));
+            right = tx - px(ui::GAP_M);
         }
-        // Non raggiungibile: nella colonna delle frecce; in un preferito il cestino che entra lo
-        // spinge a sinistra, con la stessa dissolvenza (sideOffX). Si clicca: fondo come il cestino.
+        // "Togli?" subito a sinistra del cestino che l'ha chiesto, prima del glifo che gli ha ceduto la
+        // colonna (sideGlyphX ne tiene conto)
+        if (armed) {
+            float qw = favTogliW();
+            drawText(right - qw, y + textOff, kFavTogli, (int)wcslen(kFavTogli), C_ERR);
+            right -= qw + px(ui::GAP_M);
+        }
+        // Non raggiungibile: fermo nella colonna delle frecce; in un preferito il cestino entra alla
+        // sua sinistra (favTrashX), o, se il glifo è arrivato a cestino già entrato, il glifo alla
+        // sinistra del cestino (sideGlyphX). Si clicca: fondo come il cestino.
         // Un preferito-file che si sta aprendo ha l'anello allo stesso posto, glifo o no: con la rete
         // appena caduta il glifo arriverebbe solo dopo l'attesa
         bool opening = favOpening(it);
         if (off || opening) {
-            float gx = sideOffX(idx);
+            float gx = sideGlyphX(idx);
             float ga = off ? hoverAlpha(A.sideGlyphFade, idx * 2 + 1) : 0;
             if (ga > 0) rrect(gx - g, y + g, (float)F.lineH + g * 2, A.sideItemH - g * 2, px(ui::R_S), fadeA(C_HOVER_STRONG, ga));
             if (opening || sideReconnecting(it)) drawSpinner(gx + F.lineH * 0.5f, y + A.sideItemH * 0.5f, floorf(FI.lineH * ui::SPIN_SIZE), C_DIM);
             else drawUiIcon(gx, y, (float)F.lineH, A.sideItemH, IC_OFFLINE, C_ERR);
             right = std::min(right, gx - px(ui::GAP_M));
-        }
-        if (armed) {
-            static const wchar_t q[] = L"Togli?";
-            float qw = (float)textWidth(q, 6);
-            drawText(right - qw, y + textOff, q, 6, C_ERR);
-            right -= qw + px(ui::GAP_M);
         }
         float lift = space ? px(ui::GAP_XS) : 0; // spazio per la barra d'uso
         // Unità: il nome finisce con " (C:)" (vedi sopra), che resta anche quando il nome non ci sta
@@ -1150,7 +1256,7 @@ static void drawSidebar(double dt) {
 
 enum NetOp { NET_CONNECT, NET_DISCONNECT, NET_PLACE, NET_RECONNECT };
 struct NetJob {
-    HWND hwnd; NetOp op; std::wstring drive; DWORD err; HANDLE watcher = nullptr;
+    HWND hwnd; NetOp op; std::wstring drive; DWORD err; std::vector<HANDLE> watchers; // i thread degli osservatori da aspettare (un riquadro ciascuno)
     std::wstring remote, open; // ricollega: la condivisione e la voce da aprire dopo
     bool openFile = false;     // …che è un preferito-file: si apre con la sua app (favPlain)
     bool prompt = false;       // ricollega: Windows chiede comunque nome utente e password (erano stati rifiutati)
@@ -1158,11 +1264,12 @@ struct NetJob {
     std::wstring from;         // se si è ancora lì
     std::wstring fromLoading;  // la cartella che si stava aprendo al clic (hereNow)
 };
-static bool g_netBusy = false; // connetti, disconnetti o ricollega in corso (la procedura dei percorsi di rete no)
+static thread_local bool g_netBusy = false; // connetti, disconnetti o ricollega in corso (la procedura dei percorsi di rete no)
 // La condivisione che si sta ricollegando: le sue voci hanno l'anello fino a g_netReconnectEnd
 // (almeno un giro, DESIGN §5: un rifiuto immediato sarebbe solo un lampo)
-static std::wstring g_netReconnect;
-static double g_netReconnectAt = 0, g_netReconnectEnd = 0;
+static thread_local std::wstring* t_netReconnect = nullptr;
+#define g_netReconnect ZF_WIN(t_netReconnect, "g_netReconnect") // della finestra (base.h; winStateNew)
+static thread_local double g_netReconnectAt = 0, g_netReconnectEnd = 0;
 
 // "Aggiungi percorso di rete": la procedura è di Windows e gira in un suo processo, che si aspetta
 // qui finché la si chiude. Il comando è quello di Explorer, letto da dove lo legge Explorer
@@ -1233,9 +1340,16 @@ static DWORD WINAPI netThread(void* p) {
         }
         SetForegroundWindow(j->hwnd); // come dopo il dialogo di Connetti: si torna su [z]f
     } else {
-        // Il watcher della cartella che era aperta sull'unità chiude i suoi handle da sé: si aspetta
-        // qui, sul thread, che l'abbia fatto (in pratica pochi millisecondi), poi si disconnette
-        if (j->watcher) { WaitForSingleObject(j->watcher, 5000); CloseHandle(j->watcher); j->watcher = nullptr; }
+        // I watcher delle cartelle che erano aperte sull'unità (una per riquadro) chiudono i loro handle
+        // da sé: si aspetta qui, sul thread, che l'abbiano fatto (in pratica pochi millisecondi), poi si disconnette
+        // L'attesa è una sola per tutti i riquadri, non una per riquadro in fila
+        const ULONGLONG until = GetTickCount64() + ui::NET_WATCH_WAIT;
+        for (HANDLE w : j->watchers) {
+            ULONGLONG now = GetTickCount64();
+            WaitForSingleObject(w, now < until ? (DWORD)(until - now) : 0);
+            CloseHandle(w);
+        }
+        j->watchers.clear();
         typedef DWORD(WINAPI * PFN_Cancel)(LPCWSTR, DWORD, BOOL);
         auto cancel = (PFN_Cancel)mprProc("WNetCancelConnection2W");
         // senza forzare: con file aperti sull'unità Windows rifiuta, e lo si dice
@@ -1250,20 +1364,30 @@ static DWORD WINAPI netThread(void* p) {
 // connetti e disconnetti, e se ne possono aprire più d'una.
 static void netStart(NetOp op, const std::wstring& drive) {
     if (g_netBusy && op != NET_PLACE) return;
-    HANDLE watcher = nullptr;
+    std::vector<HANDLE> watchers;
     if (op == NET_DISCONNECT) {
         if (drive.size() < 2) return;
         // La cartella aperta è sull'unità: il watcher la tiene aperta e Windows rifiuterebbe.
-        // Si va subito su "Questo PC", con l'unità selezionata.
-        if (A.cur && A.cur->path.size() >= 2 && !_wcsnicmp(A.cur->path.c_str(), drive.c_str(), 2)) {
-            stopWatch(&watcher);
-            navigate(L"", 1, drive.substr(0, 2) + L"\\");
+        // Si va subito su "Questo PC", con l'unità selezionata. In ogni riquadro: ognuno ha il suo
+        // osservatore (DESIGN §7)
+        std::vector<uint32_t> ids;
+        for (const Pane& p : A.panes) ids.push_back(p.id);
+        for (uint32_t id : ids) {
+            int k = paneIndex(id);
+            if (k < 0) continue;
+            PaneOn on(k);
+            if (A.cur && A.cur->path.size() >= 2 && !_wcsnicmp(A.cur->path.c_str(), drive.c_str(), 2)) {
+                HANDLE w = nullptr;
+                stopWatch(&w);
+                if (w) watchers.push_back(w);
+                navigate(L"", 1, drive.substr(0, 2) + L"\\");
+            }
         }
     }
-    NetJob* j = new NetJob{ A.hwnd, op, drive, 0, watcher };
+    NetJob* j = new NetJob{ A.hwnd, op, drive, 0, std::move(watchers) };
     HANDLE h = CreateThread(nullptr, 0, netThread, j, 0, nullptr);
     if (h) { CloseHandle(h); if (op != NET_PLACE) g_netBusy = true; }
-    else { if (watcher) CloseHandle(watcher); delete j; }
+    else { for (HANDLE w : j->watchers) CloseHandle(w); delete j; }
 }
 
 // Cosa ricollegare per la voce it: la condivisione (\\server\condivisione) e, per un'unità di rete,

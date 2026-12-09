@@ -76,7 +76,8 @@ enum { THEME_SYSTEM, THEME_DARK, THEME_LIGHT, THEME_COUNT };
 // (enableDarkMenus), per questo è atomico
 static volatile LONG g_themeLight = 0;
 
-// Riempie i colori con la colonna del tema. Solo dal thread UI, che è l'unico a disegnare
+// Riempie i colori con la colonna del tema. Prima delle finestre (themeStart) o dal thread di una
+// finestra con g_themeLock (themeApply): i colori sono del processo
 static void themeColors(bool light) {
 #define X(name, dark, lt) name = light ? lt : dark;
     ZF_COLORS(X)
@@ -100,7 +101,7 @@ constexpr float PATH_BAR = 1.45f;  // altezza della riga del percorso, in righe
 constexpr float TAB_BAR = 1.35f;   // altezza della barra del titolo (schede), in righe
 constexpr float TAB_TOP = 5;       // spazio sopra le schede, nella barra del titolo
 constexpr float CAPTION_W = 46;    // pulsanti riduci/ingrandisci/chiudi (come in Windows)
-constexpr float NAV_W = 1.25f;     // pulsanti della riga del percorso (▯ ← → ↑ ☆ ◨), in righe
+constexpr float NAV_W = 1.25f;     // pulsanti della riga del percorso (← → ↑ ☆ ◨), in righe
 constexpr float NAV_MENU_W = 0.75f; // ˅ accanto a ◨ (posizione dell'anteprima), in righe: metà pulsante doppio
 constexpr float DRAG_MIN = 48;     // spazio minimo per trascinare la finestra nella barra del titolo
 constexpr float PROFILE_NAME_MAX = 160; // pulsante dei profili: il nome del profilo in uso, al massimo (poi "…")
@@ -109,6 +110,10 @@ constexpr float PAD_X = 12;        // margine orizzontale dei contenuti
 constexpr float SCROLL_W = 10, THUMB_MIN = 24;
 // Barra laterale: larghezza predefinita e minima (impostazioni.txt la cambia), massima in frazione della finestra
 constexpr float SIDE_W = 210, SIDE_MIN = 150, SIDE_MAX = 0.35f;
+// Riquadri (DESIGN §7): la misura sotto cui un riquadro non scende, larghezza e altezza.
+// Ci stanno una scheda col suo +, ← → ↑ con qualche segmento del percorso e ☆ ˅ ◨, l'intestazione,
+// qualche riga e la barra in fondo; sotto, "Dividi" non divide e un avviso lo dice
+constexpr float PANE_MIN_W = 340, PANE_MIN_H = 240;
 constexpr float SIDE_PAD = 10;     // barra laterale: margine orizzontale delle voci
 constexpr float SIDE_SECTION_H = 1.25f; // barra laterale: titolo di sezione ("Preferiti"), in righe
 constexpr float SIDE_INDENT = 16;  // barra laterale: rientro dei preferiti sotto il titolo e delle unità sotto "Questo PC" (un livello dell'albero)
@@ -218,12 +223,18 @@ constexpr int DRAG_SPRING = 500;   // fermi su una scheda: si apre
 constexpr int DRAG_TICK = 16;      // passo del timer durante il trascinamento (scorrimento, disegno)
 constexpr float DRAG_SCROLL = 0.35f; // scorrimento automatico vicino ai bordi, in righe per passo
 constexpr float DRAG_GAP = 0.25f;  // tra i preferiti: fascia in alto e in basso di una voce che inserisce
+constexpr float TAB_WINDOW_GRAB = 0.125f; // scheda lasciata fuori dalla finestra: la finestra nuova nasce con il mouse a questa frazione della sua larghezza dal bordo sinistro
+constexpr float PANE_DROP_EDGE = 0.25f; // scheda trascinata: fascia del corpo di un riquadro, per lato, che lo divide (frazione della larghezza o dell'altezza)
 // Selezione col rettangolo: scorre come il trascinamento (DRAG_SCROLL), più veloce quanto più il
 // mouse va oltre il bordo, fino a questo multiplo
 constexpr float MARQUEE_SCROLL_MAX = 6;
 // Lavoro in background
+constexpr int NET_WATCH_WAIT = 5000; // ms: quanto la disconnessione di un'unità di rete aspetta che gli osservatori chiudano le cartelle (in tutto, non per riquadro)
 constexpr int WATCH_BATCH = 50;    // notifiche della cartella aperta raggruppate: al massimo una ricarica ogni tanto
 constexpr int SIDE_RELOAD = 5000;  // tornando a [z]f, unità e preferiti si rileggono se più vecchi di così
+constexpr int SESSION_SAVE_DELAY = 1000; // schede.txt dopo un cambio di schede o di posto: una scrittura per una serie di cambi (sessionTouch)
+constexpr int SESSION_END_GRACE = 5000;    // dopo un WM_ENDSESSION: un salvataggio più tardi vuol dire che il processo è rimasto vivo (sessionOnTimer)
+constexpr int SESSION_REOPEN_GRACE = 10000; // finestre riaperte dopo un crash: per questo tempo un altro crash non le riapre (sessionStartLines)
 constexpr int SAVE_RETRY = 20, SAVE_TRIES = 5; // file di [z]f: un'altra finestra lo sta leggendo, la rinomina si riprova (ms, volte); anche la lettura di profili.txt che non si apre
 constexpr int PROFILE_LOCK_WAIT = 1000; // profili.txt: attesa massima del mutex delle altre finestre (rilettura e rinomina), poi si scrive lo stesso
 constexpr int PROFILE_RETRY = 5000;     // profili.txt non scritto (non si apre, antivirus): il tentativo dopo…
@@ -254,6 +265,17 @@ constexpr int CLIP_RETRY = 50, CLIP_WAIT_MAX = 1000;
 // Avvio con la finestra principale non ancora creata (due avvii quasi insieme, main.cpp): chi arriva
 // secondo la cerca ogni FWD_POLL, per al massimo FWD_WAIT, poi diventa lui la principale
 constexpr int FWD_POLL = 10, FWD_WAIT = 3000;
+// GPU persa e né GPU né WARP ripartono (hybrid.cpp): nuovo tentativo dopo GPU_RETRY; se la swapchain
+// non si crea nemmeno su un WARP suo, dopo GPU_RETRY_SLOW (ogni tentativo crea e butta un WARP); una
+// finestra che è rimasta sul suo WARP riprova la GPU ogni GPU_REGAIN, per al massimo GPU_REGAIN_TRIES
+// tentativi falliti (un device nuovo ricomincia il conto)
+constexpr int GPU_RETRY = 1000, GPU_RETRY_SLOW = 10000, GPU_REGAIN = 5000, GPU_REGAIN_TRIES = 6;
+// Passaggio da WARP alla GPU (onGpuReady): si aspetta un momento tranquillo, cioè così tanto
+// dall'ultimo input, ritentando ogni GPU_SWITCH_TICK, al massimo per GPU_SWITCH_WAIT
+constexpr int GPU_SWITCH_IDLE = 150, GPU_SWITCH_WAIT = 2000, GPU_SWITCH_TICK = 50;
+// --prova-avvio (main.cpp): quanto si aspettano le prime icone, e la GPU o i frame della serie di
+// misura, prima di chiudere lo stesso (ms)
+constexpr int PROBE_ICON_WAIT = 2000, PROBE_FRAME_WAIT = 5000;
 // Aggiornamento (update.cpp): primo controllo così tanto dopo il primo frame, poi al massimo uno
 // ogni UPD_EVERY secondi (anche a [z]f aperto: la condizione si guarda ogni UPD_TICK ms)
 constexpr int UPD_DELAY = 30000, UPD_TICK = 3600 * 1000;
@@ -269,6 +291,7 @@ constexpr double LOG_FRAME = 16;   // frame (CPU), Present, atlante delle miniat
 constexpr double LOG_VSYNC = 34;   // attesa del vsync: due frame persi
 constexpr double LOG_MSG = 25;     // un messaggio, la shell sul thread UI, un passo del trascinamento
 constexpr double LOG_MSG_F12 = 8;  // messaggio contato come lento in F12 (non scritto nel registro)
+constexpr double LOG_CLOSE_PART = 8; // una parte di WM_DESTROY, scritta solo se la chiusura supera LOG_MSG
 constexpr double LOG_MENU = 50;    // menu completo della shell e suoi comandi, sul loro thread (costano sempre: si segna solo se esagera)
 constexpr double LOG_GOTO = 8;     // ricerca di "Vai a"
 constexpr double LOG_ZIP = 100;   // zip: lettura della directory centrale, estrazione (sul loro thread)

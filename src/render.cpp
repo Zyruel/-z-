@@ -20,6 +20,29 @@ static void drawPanel(float x, float y, float w, float h, float r, float k) {
     rrect(x, y, w, h, r, fadeA(C_LINE, k), 1);
 }
 
+// Un rettangolo di selezione: fondo C_MARQUEE e contorno di 1 px C_SEL_EDGE, angoli squadrati. Lo usano il
+// rettangolo del mouse nella lista (drawMarquee) e l'area del riquadro nuovo di una scheda trascinata
+static void drawMarqueeRect(float x, float y, float w, float h) {
+    rect(x, y, w, h, C_MARQUEE);
+    rect(x, y, w, 1, C_SEL_EDGE);
+    rect(x, y + h - 1, w, 1, C_SEL_EDGE);
+    rect(x, y, 1, h, C_SEL_EDGE);
+    rect(x + w - 1, y, 1, h, C_SEL_EDGE);
+}
+
+// Il cartellino col testo vicino al mouse in pt (stesso aspetto del tooltip, R_S): l'azione di un
+// trascinamento di file che la sorgente non descrive da sé, e il titolo di una scheda trascinata. Resta
+// dentro la finestra, sopra il mouse se sotto non c'è posto
+static void drawCursorLabel(POINT pt, const std::wstring& s, float maxW) {
+    float pad = px(ui::TIP_PAD), m = px(ui::GAP_S);
+    float w = std::min(textWidth(s.c_str(), (int)s.size()) + pad * 2, maxW), h = (float)F.lineH + pad * 2;
+    float x = pt.x + px(ui::TIP_OFFSET_X), y = pt.y + px(ui::TIP_OFFSET_Y);
+    if (x + w > G.w - m) x = std::max(m, G.w - m - w);
+    if (y + h > G.h - m) y = std::max(m, (float)pt.y - h - px(ui::GAP_M));
+    drawPanel(floorf(x), floorf(y), w, h, px(ui::R_S), 1);
+    drawText(floorf(x) + pad, floorf(y) + pad, s, C_TEXT, floorf(x) + w - pad);
+}
+
 // Voce di un elenco in un pannello sovrapposto (menu, "Vai a"): fondo della voce attiva e icona.
 // icon: 0 nessuna, 1 cartella, 2 unità (iconPath), 3 segno di spunta; dim: elemento nascosto.
 // iconW: spazio riservato alle icone (0 se l'elenco non ne ha). ha: quanto la voce è attiva, dalla
@@ -48,7 +71,7 @@ static bool panelThumb(float trackLen, float first, float visible, float n, floa
 }
 
 // Barra di scorrimento di un pannello sovrapposto, al bordo destro right. first, visible, n: in
-// voci per un elenco che scorre voce per voce (menu, "Vai a"), in pixel per le opzioni
+// voci per un elenco di voci alte uguali ("Vai a"), in pixel per le opzioni e il menu (menuScrollPx)
 static void drawPanelScroll(float right, float trackY, float trackH, int first, int visible, int n, float k) {
     float t0, tl;
     if (!panelThumb(trackH, (float)first, (float)visible, (float)n, t0, tl)) return;
@@ -148,13 +171,15 @@ static void drawMenu(double dt) {
         if (kn) drawText(keysX, y + textOff, it.keys, kn, fadeA(!it.enabled ? C_FAINT : i == m.hot ? C_DIM_SEL : C_DIM, k));
         y += m.ih;
     }
-    drawPanelScroll(m.x + m.w, my + m.vpad, m.visible * m.ih, m.first, m.visible, (int)m.items.size(), k);
+    float sFirst, sVisible, sN; // in pixel (menuScrollPx)
+    menuScrollPx(sFirst, sVisible, sN);
+    drawPanelScroll(m.x + m.w, my + m.vpad, m.h - m.vpad * 2, (int)lroundf(sFirst), (int)lroundf(sVisible), (int)lroundf(sN), k);
 }
 
 // Il permesso di disegnare un frame (lo swapchain ha posto): il ciclo principale lo ottiene
 // aspettando il vsync insieme ai messaggi, così l'input non resta mai in coda dietro a un frame.
 // Le chiamate dirette a render() (ridimensionamento) aspettano qui, al massimo 100 ms.
-static bool g_vsyncToken = false;
+static thread_local bool g_vsyncToken = false;
 
 static void noteVsyncWait(double d) {
     if (d > A.waitMax) A.waitMax = d;
@@ -282,7 +307,7 @@ static void drawGroupHeads(float s0, float ox, float oy) {
             end = A.cellX + g.at + groupLen(g) - ox - px(ui::GAP_XS) - px(ui::GAP_S); // come il nome in una colonna (listParts)
         }
         if (y + A.rowH <= A.listTop || y >= A.listTop + A.listH) continue;
-        bool hot = i == A.groupHover; // sotto il mouse: nome e freccia più chiari, senza fondo
+        bool hot = !g_paneOther && i == A.groupHover; // sotto il mouse: nome e freccia più chiari, senza fondo
         drawUiIcon(A.iconX + dx, y, iconS, A.rowH, g.closed ? IC_CHEVRON_RIGHT : IC_CHEVRON_DOWN, hot ? C_DIM : C_FAINT);
         std::wstring label = colValueLabel(A.groupCol, g.v), count = L" \x00B7 " + withThousands((uint64_t)g.total);
         float x = drawText(A.nameX + dx, y + textOff, label.c_str(), (int)label.size(), hot ? C_TEXT : C_DIM, end);
@@ -320,11 +345,11 @@ static void drawListItems(double dt, double now, bool preview, bool cursor) {
     itemsInSpan(s0, s0 + viewLen(), first, last);
     drawGroupHeads(s0, ox, oy);
     double ts = nowMs();
-    thumbsFrame(gridView() ? first : -1, gridView() ? last : -1, preview); // miniature: risultati arrivati, richieste
+    thumbsFrame(gridView() ? first : -1, gridView() ? last : -1, preview); // miniature: richieste di questa lista
     wchar_t buf[64];
     if (gridView()) {
         if (!preview) {
-            A.th.syncMs = nowMs() - ts;
+            A.th.syncMs = nowMs() - ts + A.th.beginMs; // più i risultati e le potature del frame (thumbsBeginFrame)
             A.th.syncMax = std::max(A.th.syncMax, A.th.syncMs);
         }
         ts = nowMs();
@@ -447,7 +472,7 @@ static void drawListItems(double dt, double now, bool preview, bool cursor) {
 
     // Elenco: le colonne tagliate a destra non entrano nell'anteprima, che non ridipinge il suo
     // fondo (a sinistra le copre la barra laterale, disegnata dopo)
-    if (listView() && !preview) rect(itemsR, A.listTop, (float)G.w - itemsR, A.listH, C_BG);
+    if (listView() && !preview) rect(itemsR, A.listTop, A.paneX + A.paneW - itemsR, A.listH, C_BG);
     // Barra di scorrimento: verticale a destra, in Elenco orizzontale in fondo alla lista
     float tStart, tLen;
     if (thumbRect(tStart, tLen)) {
@@ -495,69 +520,41 @@ static void drawBarFilter(float right, float y0, double dt, bool more) {
     }
 }
 
-static void render() {
-    if (A.gpuLost) { g_vsyncToken = false; return; } // si disegna di nuovo quando il device nuovo è pronto
-    if (g_inPane) { A.dirty = true; return; } // App è l'anteprima (PaneScope): si disegna all'uscita, non con lo stato scambiato
-    if (G.w <= 0 || G.h <= 0 || !G.rtv) { A.dirty = false; return; }
-    if (G.waitable && !g_vsyncToken) {
-        double tw = nowMs();
-        WaitForSingleObjectEx(G.waitable, 100, TRUE);
-        noteVsyncWait(nowMs() - tw);
-    }
-    g_vsyncToken = false;
-    g_frame++; // le caselle di testo disegnate qui sotto si cliccano (TextField::at)
+#ifdef ZF_DEV
+// Solo nella build di prova, alla chiusura della finestra: i frame disegnati (tempo CPU) e quanto
+// hanno aspettato il contesto delle altre finestre, per le misure con più finestre che disegnano
+// insieme (prove\finestre-prova.py scorri). Il codice è il numero di frame (di attese sopra 0,01 ms)
+static void devFrameStats() {
+    size_t n = A.devFrames.size();
+    if (n < 20) return;
+    std::vector<float> f = A.devFrames, w = A.devWaits;
+    std::sort(f.begin(), f.end());
+    std::sort(w.begin(), w.end());
+    unsigned waited = (unsigned)std::count_if(w.begin(), w.end(), [](float x) { return x > 0.01f; });
+    hitchLog("frame: mediana", (unsigned)n, f[n / 2]);
+    hitchLog("frame: 90%", (unsigned)n, f[n * 9 / 10]);
+    hitchLog("frame: 99%", (unsigned)n, f[n * 99 / 100]);
+    hitchLog("contesto: attese 90%", waited, w[n * 9 / 10]);
+    hitchLog("contesto: attese 99%", waited, w[n * 99 / 100]);
+    hitchLog("contesto: peggiore", waited, w[n - 1]);
+}
+#endif
 
-    double t0 = nowMs();
-    // Dopo una pausa il primo frame di un'animazione avanza di un vsync, non del tempo trascorso
-    double dt = (A.prevAnimating && A.lastFrame > 0) ? std::min(50.0, t0 - A.lastFrame) : 16.7;
-    A.lastFrame = t0;
-    A.animActive = false;
-
-    // scorrimento morbido (solo rotellina)
-    A.scrollY = approach(A.scrollY, A.scrollTarget, dt, ui::TAU_SCROLL, 0.5f); // senza animazioni: subito
-
-    layout();
-    clampScroll();
-    previewSync(); // la voce sotto il cursore è cambiata: si chiede l'anteprima (su un thread)
-    hoverFollowList(); // la lista si è spostata sotto il mouse fermo: l'hover la segue
-
-    float W = (float)G.w, H = (float)G.h;
+// Un riquadro, quello di App (il riquadro attivo, o un altro nel suo PaneOn: panesDraw): lista,
+// intestazione, anteprima, fila di schede, riga del percorso, barre in fondo
+static void paneDraw(double dt, double now) {
+    // Quello che è della finestra (un mouse, un menu, i bordi trascinati, gli avvisi) si vede solo nel
+    // riquadro attivo: negli altri niente hover, menu aperti né cursore (DESIGN §7, "Riquadro attivo")
+    bool act = !g_paneOther;
     float textOff = floorf((A.rowH - F.lineH) * 0.5f);
-
-    G.ctx->OMSetRenderTargets(1, &G.rtv, nullptr);
-    D3D11_VIEWPORT vp = { 0, 0, W, H, 0, 1 };
-    G.ctx->RSSetViewports(1, &vp);
-    float clear[4] = { (C_BG & 0xff) / 255.f, ((C_BG >> 8) & 0xff) / 255.f, ((C_BG >> 16) & 0xff) / 255.f, 1 };
-    G.ctx->ClearRenderTargetView(G.rtv, clear);
-    float cbData[4] = { 1.0f / W, 1.0f / H, 0, 0 };
-    G.ctx->UpdateSubresource(G.cb, 0, nullptr, cbData, 0, 0);
-    UINT stride = sizeof(Vtx), off = 0;
-    G.ctx->IASetInputLayout(G.il);
-    G.ctx->IASetVertexBuffers(0, 1, &G.vb, &stride, &off);
-    G.ctx->IASetIndexBuffer(G.ib, DXGI_FORMAT_R16_UINT, 0);
-    G.ctx->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
-    G.ctx->VSSetShader(G.vs, nullptr, 0);
-    G.ctx->VSSetConstantBuffers(0, 1, &G.cb);
-    G.ctx->PSSetShader(G.ps, nullptr, 0);
-    ID3D11ShaderResourceView* srvs[4] = { G.atlasSrv, G.iconSrv, G.prevSrv, G.thumbSrv };
-    G.ctx->PSSetShaderResources(0, 4, srvs);
-    G.ctx->PSSetSamplers(0, 1, &G.samp);
-    float bf[4] = { 0, 0, 0, 0 };
-    G.ctx->OMSetBlendState(G.blend, bf, 0xffffffff);
-    G.ctx->RSSetState(G.rs);
-    bool timing = A.showStats && G.tsDisjoint && G.tsBegin && G.tsEnd;
-    if (timing) { G.ctx->Begin(G.tsDisjoint); G.ctx->End(G.tsBegin); }
-    mapVB();
-
-    double now = t0;
     // --- voci (virtualizzate: solo quelle visibili) ---
-    drawListItems(dt, now, false, !previewHasKeys());
+    drawListItems(dt, now, false, act && !previewHasKeys());
     float LX = A.listX;            // la lista inizia dopo la barra laterale
     float listRight = A.listR - A.sbW; // a destra della barra di scorrimento può esserci l'anteprima
     float nameX = A.nameX;
 
     // --- intestazione colonne (disegnata dopo le righe, le copre) ---
-    float headY = A.sideTop;
+    float headY = A.bodyY;
     rect(LX, headY, A.listR - LX, A.headH, C_HEADER);
     rect(LX, headY + A.headH - 1, A.listR - LX, 1, C_LINE);
     if (A.zoom != ZOOM_DETAILS) { // solo le etichette per ordinare, a sinistra (le colonne non ci sono)
@@ -584,40 +581,40 @@ static void render() {
         drawText(nameX, y, colTitle(COL_NAME, arrow == COL_NAME), C_DIM, A.nameEnd);
         // Accanto al titolo l'imbuto del filtro sotto il mouse (sopra di lui il fondo dei pulsanti, anche
         // col menu aperto); una colonna filtrata lo ha sempre, e titolo e imbuto in C_ACCENT
-        bool fltMenu = A.menu.open && A.menu.kind == MENU_FILTER;
-        hoverFadeUpdate(A.colFltFade, A.colFltGlyph, dt);
+        bool fltMenu = act && A.menu.open && A.menu.kind == MENU_FILTER;
+        if (act) hoverFadeUpdate(A.colFltFade, A.colFltGlyph, dt);
         for (int c : kColOrder) {
             if (A.colWd[c] <= 0) continue;
             std::wstring t = colTitle(c, arrow == c);
-            bool glyph = colGlyphShown(c), f = A.colFilter.on(c);
+            bool f = A.colFilter.on(c), glyph = act ? colGlyphShown(c) : f;
             HeadParts h = colHeadParts(c, t, glyph);
             uint32_t tc = f ? C_ACCENT : C_DIM;
             if (kCols[c].right) drawTextRight(h.textX, h.textEnd, y, t.c_str(), (int)t.size(), tc);
             else drawText(h.textX, y, t, tc, h.textEnd);
             if (!glyph) continue;
             Box gb = colGlyphBox(c);
-            float ha = fltMenu && A.menu.target == c ? 1.0f : hoverAlpha(A.colFltFade, c);
+            float ha = fltMenu && A.menu.target == c ? 1.0f : act ? hoverAlpha(A.colFltFade, c) : 0;
             if (ha > 0) rrect(gb.x, gb.y, gb.w, gb.h, px(ui::R_S), fadeA(C_HOVER, ha));
             uint32_t gc = f ? C_ACCENT : ha > 0 ? C_TEXT : C_DIM;
             drawUiIcon(h.glyphX, headY, (float)F.lineH, A.headH - 1, IC_FILTER, gc);
         }
         // Bordo tra due colonne: si vede solo sotto il mouse (C_LINE) o mentre lo si trascina (C_SEL_EDGE)
-        int b = A.colDrag >= 0 ? A.colDrag : A.colHover;
+        int b = !act ? -1 : A.colDrag >= 0 ? A.colDrag : A.colHover;
         if (b > COL_NAME && b < EDGE_SIDE) rect(colBorderX(b), headY + px(ui::GAP_S), 1, A.headH - 1 - px(ui::GAP_S) * 2,
                          A.colDrag >= 0 ? C_SEL_EDGE : C_LINE);
     }
 
     drawPreview(dt);
-    drawSidebar(dt);
 
     drawTabs(dt); // prima della riga del percorso: la scheda attiva ci sconfina e la riga ne copre il fondo
 
-    // --- riga del percorso: [▯][←][→][↑] percorso a segmenti [☆][˅][◨] ---
-    rect(0, A.pathY, W, A.topH, C_BAR);
-    rect(0, A.pathY + A.topH - 1, W, 1, C_LINE);
+    // --- riga del percorso: [←][→][↑] percorso a segmenti [☆][˅][◨] ---
+    float rx0 = A.rowX0, rw = A.rowX1 - A.rowX0;
+    rect(rx0, A.pathY, rw, A.topH, C_BAR);
+    rect(rx0, A.pathY + A.topH - 1, rw, 1, C_LINE);
     {
-        float bx = px(ui::GAP_S) + A.navW * 4 + px(ui::GAP_M); // a sinistra ▯ ← → ↑
-        float bw = W - px(ui::GAP_S) - A.navW * 2 - A.navMenuW - px(ui::GAP_M) - bx; // a destra ☆ ˅ ◨
+        float bx = rx0 + px(ui::GAP_S) + A.navW * 3 + px(ui::GAP_M); // a sinistra ← → ↑
+        float bw = A.rowX1 - px(ui::GAP_S) - A.navW * 2 - A.navMenuW - px(ui::GAP_M) - bx; // a destra ☆ ˅ ◨
         float by = A.pathY + floorf((A.topH - A.rowH) * 0.5f), bh = A.rowH;
         float ty = by + textOff;
         drawCrumbs(bx, bx + bw, by, bh, ty, dt);
@@ -628,7 +625,7 @@ static void render() {
     // Barra laterale e anteprima arrivano in fondo alla finestra: queste stanno tra le due, sotto la
     // lista, perché parlano della lista (filtro, contatori, vista). Con l'anteprima in basso stanno
     // sopra di lei (footY).
-    float sy0 = A.footY - A.statusH, bx0 = A.sideW, bx1 = A.listR;
+    float sy0 = A.footY - A.statusH, bx0 = A.listX, bx1 = A.listR;
     drawBarBand(bx0, bx1, sy0, A.statusH);
     if (A.timesH > 0) { // tempi misurati, solo con l'opzione (barra_tempi)
         float ty0 = sy0 - A.timesH;
@@ -657,8 +654,11 @@ static void render() {
             // banda dell'anteprima (barViewW)
             float w = barViewW(viewName(A.zoom));
             A.viewX = rightX - w; A.viewW = w;
-            hoverFadeUpdate(A.viewFade, A.viewHover ? 0 : -1, dt);
-            float ha = A.menu.open && A.menu.kind == MENU_VIEW && !A.menu.preview ? 1.0f : hoverAlpha(A.viewFade, 0);
+            float ha = 0;
+            if (act) {
+                hoverFadeUpdate(A.viewFade, A.viewHover ? 0 : -1, dt);
+                ha = A.menu.open && A.menu.kind == MENU_VIEW && !A.menu.preview ? 1.0f : hoverAlpha(A.viewFade, 0);
+            }
             rightX = drawBarView(rightX, sy0, w, viewIcon(A.zoom), viewName(A.zoom), ha, true);
         }
         if (A.cur) {
@@ -681,9 +681,88 @@ static void render() {
             }
         }
         float leftMax = rightX - px(ui::GAP_L);
+        // L'avviso è del riquadro: si legge nella sua barra, anche se non è attivo (DESIGN §7)
         if (!A.error.empty()) drawText(leftX, y, A.error, A.errorIsInfo ? C_ACCENT : C_ERR, leftMax);
         else if (A.loading && nowMs() - A.loadStart > ui::LOADING_AFTER) drawText(leftX, y, L"caricamento\x2026", 12, C_DIM, leftMax);
     }
+}
+
+static void render() {
+    // Si disegna di nuovo quando il device nuovo è pronto (gpuRecovered rimette A.dirty). Senza A.dirty
+    // il ciclo dei messaggi non gira a vuoto: senza l'oggetto d'attesa della swapchain (Windows 7 e 8)
+    // chiamerebbe render di continuo; anche ciò che il ciclo guarda con A.dirty (animating): A.animActive
+    // e lo scorrimento in corso, che render porta avanti solo a frame disegnato. Lo scorrimento arriva
+    // subito dov'era diretto; il resto lo riaccende chi anima, dopo il ripristino
+    if (A.gpuLost) { g_vsyncToken = false; A.dirty = false; A.animActive = false; A.scrollY = A.scrollTarget; return; }
+    if (g_inPane) { A.dirty = true; return; } // App è l'anteprima (PaneScope): si disegna all'uscita, non con lo stato scambiato
+    // Senza render target per un ridimensionamento col device perso non si arriva al Present, che
+    // è dove la perdita si vede: la si guarda qui (una chiamata al device, solo in questo caso)
+    if (!G.rtv && G.dev && G.dev->GetDeviceRemovedReason() != S_OK) { gpuLost(G.dev->GetDeviceRemovedReason()); return; }
+    if (G.w <= 0 || G.h <= 0 || !G.rtv) { A.dirty = false; return; }
+    if (G.waitable && !g_vsyncToken) {
+        double tw = nowMs();
+        WaitForSingleObjectEx(G.waitable, 100, TRUE);
+        noteVsyncWait(nowMs() - tw);
+    }
+    g_vsyncToken = false;
+    g_frame++; // le caselle di testo disegnate qui sotto si cliccano (TextField::at)
+
+    // Il contesto è di tutte le finestre (gfx.cpp, GDev): da qui al Present ci disegna solo questa.
+    // Preso prima del layout, che può già caricare un glifo nuovo nell'atlante: così l'attesa è
+    // tutta qui, misurata a parte, e non entra nel tempo del frame
+    double tLock = nowMs();
+    CtxLock ctxLock(G.d);
+    A.ctxWaitMs = nowMs() - tLock;
+    if (A.ctxWaitMs > A.ctxWaitMax) A.ctxWaitMax = A.ctxWaitMs;
+    if (A.ctxWaitMs > ui::LOG_FRAME) hitchLog("attesa contesto D3D", 0, A.ctxWaitMs);
+
+    double t0 = nowMs();
+    // Dopo una pausa il primo frame di un'animazione avanza di un vsync, non del tempo trascorso
+    double dt = (A.prevAnimating && A.lastFrame > 0) ? std::min(50.0, t0 - A.lastFrame) : 16.7;
+    A.lastFrame = t0;
+    A.animActive = false;
+
+    // scorrimento morbido (solo rotellina)
+    A.scrollY = approach(A.scrollY, A.scrollTarget, dt, ui::TAU_SCROLL, 0.5f); // senza animazioni: subito
+
+    layout();
+    clampScroll();
+    previewSync(); // la voce sotto il cursore è cambiata: si chiede l'anteprima (su un thread)
+    hoverFollowList(); // la lista si è spostata sotto il mouse fermo: l'hover la segue
+
+    float W = (float)G.w, H = (float)G.h;
+
+    G.ctx->OMSetRenderTargets(1, &G.rtv, nullptr);
+    D3D11_VIEWPORT vp = { 0, 0, W, H, 0, 1 };
+    G.ctx->RSSetViewports(1, &vp);
+    float clear[4] = { (C_BG & 0xff) / 255.f, ((C_BG >> 8) & 0xff) / 255.f, ((C_BG >> 16) & 0xff) / 255.f, 1 };
+    G.ctx->ClearRenderTargetView(G.rtv, clear);
+    float cbData[4] = { 1.0f / W, 1.0f / H, 0, 0 };
+    G.ctx->UpdateSubresource(G.d->cb, 0, nullptr, cbData, 0, 0);
+    UINT stride = sizeof(Vtx), off = 0;
+    G.ctx->IASetInputLayout(G.d->il);
+    G.ctx->IASetVertexBuffers(0, 1, &G.vb, &stride, &off);
+    G.ctx->IASetIndexBuffer(G.d->ib, DXGI_FORMAT_R16_UINT, 0);
+    G.ctx->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+    G.ctx->VSSetShader(G.d->vs, nullptr, 0);
+    G.ctx->VSSetConstantBuffers(0, 1, &G.d->cb);
+    G.ctx->PSSetShader(G.d->ps, nullptr, 0);
+    ID3D11ShaderResourceView* srvs[5] = { G.atlasSrv, G.iconSrv, G.prevSrv, G.thumbSrv[0], G.thumbSrv[1] };
+    G.ctx->PSSetShaderResources(0, 5, srvs);
+    G.ctx->PSSetSamplers(0, 1, &G.d->samp);
+    float bf[4] = { 0, 0, 0, 0 };
+    G.ctx->OMSetBlendState(G.d->blend, bf, 0xffffffff);
+    G.ctx->RSSetState(G.d->rs);
+    bool timing = A.showStats && G.d->tsDisjoint && G.d->tsBegin && G.d->tsEnd;
+    if (timing) { G.ctx->Begin(G.d->tsDisjoint); G.ctx->End(G.d->tsBegin); }
+    mapVB();
+
+    double now = t0;
+    thumbsBeginFrame(); // risultati arrivati e potature delle miniature: della finestra, una volta per frame
+    panesDraw(dt, now); // i riquadri non attivi, poi quello attivo (panes.cpp, paneDraw)
+    drawSidebar(dt);
+    panesDrawEdges();
+    drawChromeTitle(dt); // ⚙, profili, ▯ e pulsanti di sistema: della finestra
 
     // --- pannello statistiche (F12) ---
     A.statsW = 0;
@@ -718,6 +797,7 @@ static void render() {
         row2(L"frame: lavoro GPU (timestamp)", A.gpuMs, A.gpuMax);
         row2(L"frame: fine disegno (con attese)", A.execMs, A.execMax);
         row2(L"Present", A.presentMs, A.presentMax);
+        row2(L"attesa del contesto (altre finestre)", A.ctxWaitMs, A.ctxWaitMax);
         {
             rows[nr].label = L"messaggio più lento"; rows[nr].head = false;
             _snwprintf(rows[nr].val, 95, L"0x%04X · %.2f ms · %d sopra 8 ms", A.slowMsg, A.slowMsgMs, A.slowMsgCount);
@@ -786,10 +866,10 @@ static void render() {
                 _snwprintf(ex, 31, L" · codice %lu", (unsigned long)A.favOpenErr); ex[31] = 0;
                 row(L"preferito-file aperto (thread)", L"%.1f ms%s", A.favOpenMs, A.favOpenErr ? ex : L"");
             }
-            if (A.profMergeUs > 0) row(L"profili: rilettura e unione (thread)", L"%.2f ms%s", (double)A.profMergeUs / 1000, L"");
+            if (g_profMergeUs > 0) row(L"profili: rilettura e unione (thread)", L"%.2f ms%s", (double)g_profMergeUs / 1000, L"");
             if (A.themeMs >= 0) row(L"tema: ultima applicazione (UI)", L"%.3f ms%s", A.themeMs, A.themeChanged ? L" (cambiato)" : L" (uguale)");
             if (A.fdHookMs > 0) row(L"dialoghi: notifica più lenta (UI)", L"%.3f ms%s", A.fdHookMs, L"");
-            if (A.fdJumpUs > 0) row(L"dialoghi: ultimo salto (thread)", L"%.1f ms%s", (double)A.fdJumpUs / 1000, L"");
+            if (g_fdJumpUs > 0) row(L"dialoghi: ultimo salto (thread)", L"%.1f ms%s", (double)g_fdJumpUs / 1000, L"");
             int nUndo = 0, nRedo = 0;
             undoCounts(nUndo, nRedo);
             if (A.undoRecMs > 0 || nUndo || nRedo) {
@@ -898,19 +978,19 @@ static void render() {
         row(L"caricamento → main", L"%.1f ms%s", A.stMain, L"");
         {
             rows[nr].label = L"GPU"; rows[nr].head = false;
-            _snwprintf(rows[nr].val, 95, L"%s (%s)", G.adapterName, kGpuPrefName[g_gpuPref]);
+            _snwprintf(rows[nr].val, 95, L"%s (%s)", G.d->adapterName, kGpuPrefName[g_gpuPref]);
             rows[nr].val[95] = 0; nr++;
         }
         if (A.themeStartMs >= 0) row(L"tema prima della finestra", L"%.3f ms%s", A.themeStartMs, L"");
         row(L"finestra visibile", L"a %.1f ms%s", A.stWindow, L"");
         bool hybrid = g_gpuPref == GPU_HYBRID;
-        if (hybrid || G.isWarp) {
-            double d = A.switched ? A.warpDevMs : G.deviceMs, w = A.switched ? A.warpSwapMs : G.swapMs;
+        if (hybrid || G.d->isWarp) {
+            double d = A.switched ? A.warpDevMs : G.d->deviceMs, w = A.switched ? A.warpSwapMs : G.swapMs;
             row(L"WARP: device + swapchain", L"%.1f ms%s", d + w, L"");
         }
-        if (!G.isWarp) {
-            row(L"GPU: device (driver)", L"%.1f ms%s", G.deviceMs, hybrid ? L" (in parallelo)" : L"");
-            row(L"GPU: altre risorse", L"%.1f ms%s", G.resMs, hybrid ? L" (in parallelo)" : L"");
+        if (!G.d->isWarp) {
+            row(L"GPU: device (driver)", L"%.1f ms%s", G.d->deviceMs, hybrid ? L" (in parallelo)" : L"");
+            row(L"GPU: altre risorse", L"%.1f ms%s", G.d->resMs, hybrid ? L" (in parallelo)" : L"");
             row(L"GPU: swapchain", L"%.1f ms%s", G.swapMs, L"");
         }
         row(L"shader", L"%.1f ms%s", g_shaderMs, g_shadersPrecompiled ? L" (precompilati)" : L" (a runtime)");
@@ -942,12 +1022,16 @@ static void render() {
         // righe (gruppi, filtro, collegamenti, un trascinamento) o in una finestra bassa usciva in alto
         // e le prime, le più guardate, non si vedevano. Le righe che non ci stanno in una colonna vanno
         // in colonne affiancate, verso sinistra; se neanche così ci stanno (finestra bassa e stretta)
-        // si perdono le ultime, mai le prime
+        // si perdono le ultime, mai le prime. Con l'anteprima in basso scende fino alle barre
+        // dell'anteprima (pvGeom): sopra quelle della lista, con la lista bassa, restano poche righe.
+        // Con più riquadri sta in quello attivo
+        float R = A.paneX + A.paneW; // nel riquadro attivo, fino al suo bordo destro (con uno solo, la finestra)
         float lh = (float)F.lineH + px(ui::GAP_S), colGap = px(ui::GAP_XL);
-        float pw = std::min(px(ui::STATS_W), W - 2 * A.padX - A.sbW); // anche nella finestra più stretta
-        float top = A.sideTop + px(ui::GAP_M), bottom = A.footY - A.footH - px(ui::GAP_M);
+        float pw = std::min(px(ui::STATS_W), R - 2 * A.padX - A.sbW); // anche nella finestra più stretta
+        float barsTop = A.prevBottom && A.prevW > 0 ? A.prevY + A.prevH - A.statusH : A.footY - A.footH;
+        float top = A.bodyY + px(ui::GAP_M), bottom = barsTop - px(ui::GAP_M);
         int fit = std::max(1, (int)((bottom - top - px(ui::GAP_XL) - lh) / lh)); // righe per colonna ("F12 chiude" a parte)
-        int maxCols = std::max(1, (int)((W - 2 * A.padX - A.sbW + colGap) / (pw + colGap)));
+        int maxCols = std::max(1, (int)((R - 2 * A.padX - A.sbW + colGap) / (pw + colGap)));
         constexpr int kMaxCols = 8; // le righe sono al più 128: 8 colonne bastano fino a 16 righe per colonna
         int colLim = std::min(maxCols, kMaxCols);
         int cols = std::min(colLim, (nr + fit - 1) / fit);
@@ -965,9 +1049,9 @@ static void render() {
         float ph = colRows * lh + px(ui::GAP_XL) + lh, pwAll = cols * pw + (cols - 1) * colGap;
         PanelEnter e = panelEnter(A.statsOpenedAt, ui::DUR_MENU);
         float k = e.k;
-        float sx = W - pwAll - A.padX - A.sbW, sy = A.footY - A.footH - ph - px(ui::GAP_M) - e.dy; // sopra le barre della lista
+        float sx = R - pwAll - A.padX - A.sbW, sy = barsTop - ph - px(ui::GAP_M) - e.dy; // sopra le barre in fondo
         drawPanel(sx, sy, pwAll, ph, px(ui::R_M), k);
-        A.statsX = sx; A.statsY = sy; A.statsW = pwAll; A.statsH = ph; // per il tooltip (tipTarget)
+        A.statsX = sx; A.statsY = sy; A.statsW = pwAll; A.statsH = ph; // per statsAt: a ciò che copre non arriva niente
         for (int c = 0; c < cols; c++) {
             float yy = sy + px(ui::GAP_M);
             float lx = sx + c * (pw + colGap) + px(ui::GAP_L), vx = sx + c * (pw + colGap) + pw - px(ui::GAP_L);
@@ -986,28 +1070,29 @@ static void render() {
     }
 
     drawDrop(); // destinazione del trascinamento, sopra liste e barre
+    drawTabDrag(); // la scheda trascinata: dove sta e il suo cartellino
     drawOptions(dt);
     drawGoto(dt);
     if (A.menu.open) drawMenu(dt); // sopra a tutto
     else drawTooltip();
     flushQuads(false);
-    A.frameMs = nowMs() - t0; // tempo CPU per costruire e inviare il frame
+    A.frameMs = nowMs() - t0; // tempo CPU per costruire e inviare il frame (senza l'attesa del contesto)
 
     // Con F12 aperto: aspetta che la GPU (o WARP sui thread della CPU) abbia finito davvero.
     // Costa latenza, per questo non è sempre attivo.
-    if (timing) { G.ctx->End(G.tsEnd); G.ctx->End(G.tsDisjoint); }
+    if (timing) { G.ctx->End(G.d->tsEnd); G.ctx->End(G.d->tsDisjoint); }
     if (A.frameMs > A.prepMax) A.prepMax = A.frameMs;
     if (A.frameMs > ui::LOG_FRAME) hitchLog("frame lento (CPU)", 0, A.frameMs);
-    if (A.showStats && G.doneQuery) {
-        G.ctx->End(G.doneQuery);
-        while (G.ctx->GetData(G.doneQuery, nullptr, 0, 0) == S_FALSE) YieldProcessor();
+    if (A.showStats && G.d->doneQuery) {
+        G.ctx->End(G.d->doneQuery);
+        while (G.ctx->GetData(G.d->doneQuery, nullptr, 0, 0) == S_FALSE) YieldProcessor();
         A.execMs = nowMs() - t0;
         if (A.execMs > A.execMax) A.execMax = A.execMs;
         if (timing) {
             D3D11_QUERY_DATA_TIMESTAMP_DISJOINT dj;
             UINT64 b = 0, e = 0;
-            while (G.ctx->GetData(G.tsDisjoint, &dj, sizeof(dj), 0) == S_FALSE) YieldProcessor();
-            if (G.ctx->GetData(G.tsBegin, &b, sizeof(b), 0) == S_OK && G.ctx->GetData(G.tsEnd, &e, sizeof(e), 0) == S_OK &&
+            while (G.ctx->GetData(G.d->tsDisjoint, &dj, sizeof(dj), 0) == S_FALSE) YieldProcessor();
+            if (G.ctx->GetData(G.d->tsBegin, &b, sizeof(b), 0) == S_OK && G.ctx->GetData(G.d->tsEnd, &e, sizeof(e), 0) == S_OK &&
                 !dj.Disjoint && dj.Frequency) {
                 A.gpuMs = (double)(e - b) * 1000.0 / (double)dj.Frequency;
                 if (A.gpuMs > A.gpuMax) A.gpuMax = A.gpuMs;
@@ -1017,20 +1102,33 @@ static void render() {
     double tp = nowMs();
     HRESULT pr = G.swap->Present(1, 0);
     A.presentMs = nowMs() - tp;
+#ifdef ZF_DEV
+    // Prove: ZF_GPU_PERSA=<ms> fa perdere il device (una volta per processo) alla finestra che
+    // disegna dopo <ms> dalla sua nascita, per provare il ripristino di tutte (hybrid.cpp, devLost)
+    // senza reimpostare il driver vero, che toccherebbe anche gli altri programmi. Dopo la misura
+    // di Present, e la variabile si legge una volta sola
+    static volatile LONG lostDone = 0;
+    static const int lostAfter = [] { wchar_t ms[16]; return GetEnvironmentVariableW(L"ZF_GPU_PERSA", ms, 16) - 1u < 15u ? _wtoi(ms) : -1; }();
+    if (!lostDone && lostAfter >= 0 && pr == S_OK && winAgeMs() > lostAfter && !InterlockedExchange(&lostDone, 1))
+        pr = DXGI_ERROR_DEVICE_RESET;
+#endif
     if (pr == DXGI_ERROR_DEVICE_REMOVED || pr == DXGI_ERROR_DEVICE_RESET) {
         gpuLost(pr == DXGI_ERROR_DEVICE_REMOVED ? G.dev->GetDeviceRemovedReason() : pr);
-        return; // A.dirty resta: il primo frame del device nuovo ridisegna tutto
+        return; // render azzera A.dirty finché la GPU è persa, e gpuRecovered lo rimette: il primo frame del device nuovo ridisegna tutto
     }
-    // Il primo Present su una swapchain nuova della GPU (passaggio da WARP, ripristino) è lento per il
+    // Il primo Present su una swapchain nuova della GPU (passaggio da WARP, ripristino, finestra nuova) è lento per il
     // driver, ogni volta: lo si registra col suo nome, così nel log non sembra un rallentamento nuovo
     if (A.presentMs > ui::LOG_FRAME) hitchLog(A.firstGpuPresent ? "primo Present GPU" : "Present lento", 0, A.presentMs);
     A.firstGpuPresent = false;
     if (A.showStats && A.presentMs > A.presentMax) A.presentMax = A.presentMs;
     A.dirty = false;
+#ifdef ZF_DEV
+    if (A.devFrames.size() < 100000) { A.devFrames.push_back((float)A.frameMs); A.devWaits.push_back((float)A.ctxWaitMs); }
+#endif
     A.prevAnimating = animating();
     if (!A.firstFrameDone) {
         A.firstFrameDone = true;
-        A.startupMs = processAgeMs();
+        A.startupMs = winAgeMs();
         A.dirty = true; // un frame in più per mostrare il tempo di avvio
     }
 }

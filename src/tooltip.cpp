@@ -42,7 +42,9 @@ struct Tooltip {
     std::vector<std::pair<std::wstring, std::wstring>> rows;
     Group group;                 // TIP_GROUP: il gruppo mostrato (valore, voci, chiuso) e la colonna dei gruppi
     int groupCol = -1;
-} T;
+};
+static thread_local Tooltip* t_tip = nullptr; // della finestra (base.h, ZF_WIN; winStateNew)
+#define T ZF_WIN(t_tip, "T")
 
 struct TipReq { HWND hwnd; uint64_t gen; std::wstring path; bool dir; bool drive; };
 
@@ -373,6 +375,7 @@ static bool tipBuild() {
         T.title = p.empty() ? L"Questo PC" : p;
         if (T.index < 8) tipRow(L"Scorciatoia", L"Ctrl+" + std::to_wstring(T.index + 1));
         tipRow(L"", L"Clic centrale: chiude");
+        tipRow(L"", L"Trascina: riordina, altro riquadro, dividi, finestra nuova");
         break;
     }
     case TIP_TABPLUS:  T.title = L"Nuova scheda"; tipRow(L"Scorciatoia", shortcutsOf(M_TAB_NEW)); break;
@@ -452,12 +455,12 @@ static bool tipBuild() {
         case CH_SIDEBAR: T.title = A.sideVisible ? L"Nascondi la barra laterale" : L"Mostra la barra laterale"; tipRow(L"Scorciatoia", shortcutsOf(M_SIDEBAR)); break;
         case CH_BACK:
             T.title = L"Indietro";
-            if (!A.back.empty()) tipRow(L"Va a", A.back.back().empty() ? L"Questo PC" : A.back.back());
+            if (!A.back.empty()) tipRow(L"Va a", A.back.back().path.empty() ? L"Questo PC" : A.back.back().path);
             tipRow(L"Scorciatoia", shortcutsOf(M_BACK));
             break;
         case CH_FWD:
             T.title = L"Avanti";
-            if (!A.fwd.empty()) tipRow(L"Va a", A.fwd.back().empty() ? L"Questo PC" : A.fwd.back());
+            if (!A.fwd.empty()) tipRow(L"Va a", A.fwd.back().path.empty() ? L"Questo PC" : A.fwd.back().path);
             tipRow(L"Scorciatoia", shortcutsOf(M_FWD));
             break;
         case CH_UP:      T.title = L"Cartella superiore"; tipRow(L"Scorciatoia", shortcutsOf(M_UP)); break;
@@ -480,7 +483,7 @@ static bool tipBuild() {
         case CH_PROFILE: // il nome intero: sul pulsante può essere troncato
             T.title = L"Profili";
             if (!A.profile.empty()) tipRow(L"In uso", A.profile);
-            tipRow(L"", L"Le schede e l'anteprima di questa finestra, salvate con un nome");
+            tipRow(L"", L"Le finestre aperte, con schede e anteprima, salvate con un nome");
             tipRow(L"Aprire un profilo", A.profileNewWindow ? L"in una finestra nuova" : L"al posto delle schede");
             tipRow(L"Sulla voce", L"salva (aggiorna) \x00B7 elimina (due clic, o Canc due volte)"); // i glifi non hanno un tooltip loro: sono in un menu
             tipRow(L"Scorciatoia", shortcutsOf(M_PROFILE_MENU));
@@ -556,9 +559,9 @@ static void tipOnTimer() {
 }
 
 // Dimensioni delle cartelle aggiornate (dirsize.cpp): tooltip e colonna
-static bool g_sizeRefilter = false; // timer 18 armato: la vista si rifiltra coi totali arrivati
+static thread_local bool g_sizeRefilter = false; // timer 18 armato: la vista si rifiltra coi totali arrivati
 static void onDirSize() {
-    InterlockedExchange(&DS.posted, 0);
+    InterlockedExchange(&WIN_LIVE->dsPosted, 0);
     dirSizeRefill(); // il thread del conto può aspettare il pezzo successivo della coda
     if (T.visible && T.kind == TIP_ROW && !tipBuild()) tipHide(); // voce sparita (ricarica): niente riquadro vuoto
     // Filtro o gruppi per Dimensione: una cartella appena contata può entrare o uscire dalla vista, o
@@ -591,12 +594,13 @@ static void tipTarget(int x, int y, int& kind, int& index, bool& preview) {
     if (gotoIsOpen()) { if (gotoTipTarget(x, y, index)) kind = TIP_GOTO; return; } // sopra il resto
     if (optionsIsOpen()) { if (optionsTipTarget(x, y, index)) kind = TIP_OPTIONS; return; } // copre la finestra
     // Pannello F12: il tooltip della voce che sta sotto si disegnerebbe sopra i valori che si leggono
-    if (A.statsW > 0 && x >= A.statsX && x < A.statsX + A.statsW && y >= A.statsY && y < A.statsY + A.statsH) return;
+    if (statsAt(x, y)) return;
     bool closeHit, plusHit;
     int t = tabHit(x, y, &closeHit, &plusHit);
     if (plusHit) { kind = TIP_TABPLUS; return; }
     int chId = chromeHit(x, y);
     if (chId != CH_NONE && chId != CH_MIN && chId != CH_MAX && chId != CH_CLOSE) { kind = TIP_CHROME; index = chId; return; }
+    if (paneOutside(x, y)) return; // un riquadro non attivo: il tooltip è del riquadro attivo (il clic lo rende attivo)
     if (fltFieldAt(x, y)) { kind = TIP_FILTER; return; }
     if (ListPane* p = pvPane(); p && inPreview(x, y)) { // quello dell'anteprima
         PaneScope ps(p);
@@ -611,7 +615,7 @@ static void tipTarget(int x, int y, int& kind, int& index, bool& preview) {
     int si = sideHit(x, y);
     if (si >= 0) { kind = TIP_SIDE; index = si; return; }
     if (si == -2 || si == -3) { kind = TIP_DRIVES; index = si; return; }
-    if (y >= A.pathY && y < A.pathY + A.topH) { kind = TIP_PATH; index = crumbHit(x, y); return; }
+    if (onPathBar(x, y)) { kind = TIP_PATH; index = crumbHit(x, y); return; }
     if (int nd = pvNodeHit(x, y); nd >= 0) { kind = TIP_NODE; index = nd; return; }
     if (ListPane* pp = pvPaneAt(x, y)) { // anteprima di una cartella: le sue voci, come quelle della lista
         PaneScope ps(pp);
@@ -620,7 +624,7 @@ static void tipTarget(int x, int y, int& kind, int& index, bool& preview) {
         return;
     }
     if (x < A.listX || x >= itemsRight()) return;
-    if (y >= A.sideTop && y < A.listTop) {
+    if (y >= A.bodyY && y < A.listTop) {
         if (colBorderAt(x, y) >= 0 || A.colDrag >= 0) return; // sul bordo il clic non ordina: niente "Ordina per…"
         if (int fc = colGlyphAt(x, y); fc >= 0) { kind = TIP_COLFILTER; index = fc; return; }
         kind = TIP_HEADER; index = colAt(x);

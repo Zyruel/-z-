@@ -5,13 +5,21 @@
 // Il menu è quello vero di Explorer (IContextMenu), con tutte le estensioni installate.
 // COM/OLE si inizializza solo al primo uso: l'avvio non ne paga il costo.
 
-static int g_shellCalls = 0;          // cicli modali sul thread UI (trascinamento, menu di Windows): il registro dei rallentamenti li ignora
-static bool g_clipboardOwner = false;  // abbiamo messo file negli appunti (copia/taglia)
+static thread_local int g_shellCalls = 0;          // cicli modali sul thread UI (trascinamento, menu di Windows): il registro dei rallentamenti li ignora
+// Questa finestra ha messo file negli appunti (copia/taglia): gli appunti OLE sono del thread che li
+// ha messi, e alla chiusura li consegna a Windows (WM_DESTROY)
+static thread_local bool g_clipboardOwner = false;
 
+static thread_local int g_oleState = 0; // OLE su questo thread UI: 0 da provare, 1 avviato, -1 non riuscito
 static bool oleReady() {
-    static int st = 0;
-    if (!st) st = SUCCEEDED(OleInitialize(nullptr)) ? 1 : -1; // STA + appunti OLE, sul thread UI
-    return st > 0;
+    if (!g_oleState) g_oleState = SUCCEEDED(OleInitialize(nullptr)) ? 1 : -1; // STA + appunti OLE, sul thread UI
+    return g_oleState > 0;
+}
+
+// La finestra ha finito (winStateFree): OLE si chiude sul thread che l'ha avviato
+static void oleDone() {
+    if (g_oleState > 0) OleUninitialize();
+    g_oleState = 0;
 }
 
 // Menu della shell come il tema di [z]f (API non documentate di uxtheme, stabili da Windows 10 1903).
@@ -207,6 +215,7 @@ static const wchar_t kSmClass[] = L"z-f-menu-shell";
 
 struct SmReq {
     HWND main = nullptr;
+    std::shared_ptr<WinLive> live;               // la finestra: chiusa (WinLive::closed), il thread finisce (smSend)
     int slot = -1;
     uint64_t gen = 0;
     std::string verb;                            // comando senza menu ("delete"…); vuoto: il menu
@@ -230,11 +239,16 @@ struct SmRes {
     std::vector<std::wstring> names;
 };
 struct SmCtx { IContextMenu2* cm2 = nullptr; IContextMenu3* cm3 = nullptr; }; // sottomenu delle estensioni
-struct SmThread { DWORD tid = 0; bool busy = false; };
+// h: l'handle del thread, tenuto finché la finestra vive. Così il suo numero (tid) non passa a un
+// altro thread anche se questo è finito (shellMenusClose), e si sa se è ancora vivo
+struct SmThread { DWORD tid = 0; HANDLE h = nullptr; bool busy = false; };
 
-static std::vector<SmThread> g_sm;               // thread UI
-static uint64_t g_smGen = 0;                     // thread UI
-static volatile LONG64 g_smLatest = 0;           // ultima richiesta valida: le altre non si mostrano
+static thread_local std::vector<SmThread>* t_sm = nullptr;               // thread UI
+#define g_sm ZF_WIN(t_sm, "g_sm") // della finestra (base.h; winStateNew)
+// L'ultima richiesta valida, di qualsiasi finestra: le altre non si mostrano. Del processo perché il
+// mouse è uno: un clic destro in un'altra finestra mentre il menu si costruisce vuol dire che
+// l'utente è passato ad altro (WinLive, base.h). Le generazioni vengono da un contatore del processo
+static volatile LONG64 g_smGen = 0, g_smLatest = 0;
 
 static bool shellMenuBusy() {
     for (const SmThread& t : g_sm) if (t.busy) return true;
@@ -436,14 +450,38 @@ static DWORD WINAPI smThread(void* p) {
         if (SUCCEEDED(ole)) OleUninitialize();
         return 0;
     }
+    // La coda dei messaggi c'è (CreateWindowExW): un WM_QUIT mandato da qui in poi arriva. Uno mandato
+    // prima, con la finestra di [z]f chiusa mentre questo thread partiva, è andato perso: lo dice closed
+    std::shared_ptr<WinLive> live = first->live;
     smRun(w, ctx, first);
     MSG msg;
-    while (GetMessageW(&msg, nullptr, 0, 0) > 0) {
+    while (!live->closed && GetMessageW(&msg, nullptr, 0, 0) > 0) {
         if (!msg.hwnd && msg.message == kSmRequest) { smRun(w, ctx, (SmReq*)msg.lParam); continue; }
         TranslateMessage(&msg);
         DispatchMessageW(&msg);
     }
+    // WM_QUIT: la finestra di [z]f che lo usava si è chiusa (shellMenusClose). Le richieste rimaste in
+    // coda dopo il WM_QUIT sono di quella finestra: si liberano
+    while (PeekMessageW(&msg, nullptr, kSmRequest, kSmRequest, PM_REMOVE)) if (!msg.hwnd) delete (SmReq*)msg.lParam;
+    DestroyWindow(w);
+    if (SUCCEEDED(ole)) OleUninitialize();
     return 0;
+}
+
+// La finestra si chiude e il processo resta (winStateFree, dopo iconsWindowClosed che mette
+// WinLive::closed): i suoi thread del menu finiscono. WM_QUIT arriva in ordine con gli altri
+// messaggi: le richieste in coda prima passano, quelle dopo si scartano (smThread); nella chiusura
+// normale non ce ne sono, perché closeDeferred aspetta shellMenuBusy. Un menu ancora aperto si chiude, e così un
+// dialogo modale di un comando in corso (il suo ciclo esce con WM_QUIT). I risultati non trovano
+// più la finestra e si liberano (PostMessageW fallisce). Un thread già finito (la sua finestra
+// nascosta non si è creata) non riceve niente: il suo handle tiene il numero fuori dall'uso
+static void shellMenusClose() {
+    for (SmThread& t : g_sm) {
+        if (t.h && WaitForSingleObject(t.h, 0) == WAIT_TIMEOUT) PostThreadMessageW(t.tid, WM_QUIT, 0, 0);
+        if (t.h) CloseHandle(t.h);
+        t.h = nullptr;
+        t.tid = 0;
+    }
 }
 
 // Consegna una richiesta a un thread libero, o a uno nuovo (il primo al primo uso: niente all'avvio).
@@ -464,17 +502,23 @@ static void smSend(SmReq* r, const wchar_t* busyText) {
         slot = (int)g_sm.size() - 1;
     }
     r->slot = slot;
+    r->live = WIN_LIVE;
     if (r->verb.empty()) InterlockedExchange64(&g_smLatest, (LONG64)r->gen); // il menu da mostrare
     SmThread& t = g_sm[(size_t)slot];
     bool sent;
     if (!t.tid) {
-        HANDLE h = CreateThread(nullptr, 0, smThread, r, 0, &t.tid);
-        sent = h != nullptr;
-        if (h) CloseHandle(h);
+        t.h = CreateThread(nullptr, 0, smThread, r, 0, &t.tid);
+        sent = t.h != nullptr;
     } else {
-        sent = PostThreadMessageW(t.tid, kSmRequest, 0, (LPARAM)r) != 0;
+        sent = PostThreadMessageW(t.tid, kSmRequest, 0, (LPARAM)r) != 0; // fallisce se il thread è finito
     }
-    if (!sent) { delete r; t.tid = 0; return; }
+    if (!sent) { // il prossimo menu crea un thread nuovo
+        delete r;
+        if (t.h) CloseHandle(t.h);
+        t.h = nullptr;
+        t.tid = 0;
+        return;
+    }
     t.busy = true;
 }
 
@@ -488,7 +532,7 @@ static void showContextMenu(POINT screenPt, bool background) {
     }
     SmReq* r = new SmReq;
     r->main = A.hwnd;
-    r->gen = ++g_smGen;
+    r->gen = (uint64_t)InterlockedIncrement64(&g_smGen);
     r->folder = A.cur->path;
     for (uint32_t ei : items) r->names.emplace_back(A.cur->name(A.cur->e[ei]), A.cur->e[ei].nameLen);
     if (A.sel >= 0 && A.sel < (int)A.view.size()) r->cursorName = A.cur->name(A.cur->e[A.view[A.sel]]);
@@ -639,17 +683,20 @@ static void smartPasteText(const std::wstring& t) {
 
 // La rinomina avviene su un thread (fsStart, fileops.cpp): il thread UI non tocca mai il disco
 
+// L'avviso è del riquadro di App: dentro un PaneOn (osservatore, lettura di un riquadro non attivo)
+// quello da cui viene, che lo mostra nella sua barra (DESIGN §7, "Avvisi dei riquadri")
 static void notice(const std::wstring& text, bool info) {
     A.error = text;
     A.errorIsInfo = info;
+    A.noticeUntil = nowMs() + (info ? ui::NOTICE_INFO : ui::NOTICE_ERROR);
     // Arrivato durante un caricamento: dice qualcosa di nuovo (l'esito di un lavoro partito prima),
     // non della cartella che si lascia, e resta quando quel caricamento finisce (onListing)
     A.noticeGen = A.loading ? A.gen : 0;
-    SetTimer(A.hwnd, 1, info ? ui::NOTICE_INFO : ui::NOTICE_ERROR, nullptr);
+    panesNoticeTimer();
     A.dirty = true;
 }
 
-static void beginRename() {
+static void beginRename(bool afterNew) {
     if (!A.cur || A.cur->isDrives || A.sel < 0 || A.sel >= (int)A.view.size() || zipReadOnly()) return;
     uint32_t ei = A.view[A.sel];
     const Entry& e = A.cur->e[ei];
@@ -661,10 +708,13 @@ static void beginRename() {
     }
     A.renameField.set(n, 0, stop);
     A.renaming = true;
+    // Non se intanto si è passati a un'altra app (la voce arriva solo con la rilettura): lì la voce
+    // può essere stata scritta, come con la casella aperta (WM_ACTIVATEAPP)
+    A.renameMerge = afterNew && GetForegroundWindow() == A.hwnd;
     previewKeysFor(g_inPane > 0); // i tasti vanno alla lista che rinomina (anche una rinomina partita da sola, dopo Nuova cartella)
     A.renameEntry = (int)ei;
     selOnly(A.sel);
-    ensureVisible();
+    ensureVisible(); // una voce più alta della lista: il fondo, con la casella sul nome
     A.dirty = true;
 }
 
@@ -682,7 +732,7 @@ static void endRename(bool commit) {
         A.renaming = true; // si resta nella casella per correggere
         return;
     }
-    fsStart(FS_RENAME, joinPath(A.cur->path, oldName.c_str()), joinPath(A.cur->path, nn.c_str()), nn);
+    fsStart(FS_RENAME, joinPath(A.cur->path, oldName.c_str()), joinPath(A.cur->path, nn.c_str()), nn, A.renameMerge);
 }
 
 // Apre con la shell, dal thread che la chiama (mai il thread UI): un file con la sua app, un indirizzo.
@@ -741,15 +791,18 @@ static void showProperties(bool folder) {
     else shellVerb("properties");
 }
 
-static void newFolder() {
+// Nuova cartella o nuovo file (vuoto, .txt) nella cartella mostrata, con un nome libero, poi la
+// rinomina. Il file ha l'estensione perché Windows sappia con cosa aprirlo; la rinomina seleziona
+// solo "Nuovo file", come per ogni file
+static void newItem(bool file) {
     if (!A.cur || A.cur->isDrives || zipReadOnly()) return;
-    std::wstring base = L"Nuova cartella", name = base;
+    std::wstring base = file ? L"Nuovo file" : L"Nuova cartella", ext = file ? L".txt" : L"", name = base + ext;
     auto exists = [&](const std::wstring& n) {
         for (const Entry& e : A.cur->e) if (!_wcsicmp(A.cur->name(e), n.c_str())) return true;
         return false;
     };
-    for (int k = 2; exists(name); k++) name = base + L" (" + std::to_wstring(k) + L")";
-    fsStart(FS_MKDIR, joinPath(A.cur->path, name.c_str()), L"", name);
+    for (int k = 2; exists(name); k++) name = base + L" (" + std::to_wstring(k) + L")" + ext;
+    fsStart(file ? FS_MKFILE : FS_MKDIR, joinPath(A.cur->path, name.c_str()), L"", name);
 }
 
 static DWORD WINAPI terminalThread(void* p) {

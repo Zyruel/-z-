@@ -12,6 +12,180 @@ Dalla 1.0.0-beta.11 ogni versione è divisa in tre parti, le stesse delle note d
 **Novità** (funzioni che prima non c'erano), **Ottimizzazioni** (ciò che c'era e ora funziona
 meglio o in modo diverso) e **Correzioni** (errori sistemati). Una parte senza voci si toglie.
 
+## 1.0.0-beta.13 (dicembre 2026)
+
+### Novità
+
+- **Nuovo file:** nel menu col tasto destro, o con Ctrl+Shift+F, crea "Nuovo file.txt", vuoto, e
+  parte subito la rinomina; Ctrl+Z lo toglie, finché non ci si scrive, senza passare dal Cestino.
+- **Finestre riaperte dopo un crash:** le finestre e le loro schede si salvano mentre si lavora;
+  se [z]f si chiude male (un crash, una chiusura forzata) al riavvio tornano tutte, anche con
+  "Schede riaperte all'avvio" spento, con un avviso. Con l'opzione accesa ora si riaprono tutte le
+  finestre, non solo la prima.
+- **Profili con tutte le finestre:** un profilo salva tutte le finestre aperte, ognuna con le sue
+  schede, la sua anteprima, la sua posizione e le sue misure. Aprirlo "al posto delle schede"
+  rimette le finestre com'erano: quelle che mancano si aprono, quelle in più si chiudono; "in una
+  finestra nuova" le apre tutte accanto a quelle che ci sono. I profili di prima (una finestra) si
+  aprono come prima.
+- **Riquadri affiancati:** "Dividi a destra" (Alt+Shift+→) e "Dividi in basso" (Alt+Shift+↓),
+  anche nel menu delle schede, dividono la finestra in riquadri, ognuno con le sue schede, la sua
+  riga del percorso, la sua lista e la sua anteprima; si divide quante volte si vuole, finché un
+  riquadro resta abbastanza grande. Un clic attiva un riquadro, F6 e Shift+F6 passano da uno
+  all'altro, il bordo tra due riquadri si trascina (doppio clic: metà e metà), e un riquadro si
+  chiude con la sua ultima scheda. Ogni riquadro vede da solo i cambiamenti della sua cartella e
+  di quella mostrata dalla sua anteprima (copiare un file lì lo fa comparire subito), anche dopo
+  che la sua unità è stata tolta e rimessa, e in Icone ha le sue miniature, anche se non è quello
+  attivo. Un avviso (una cartella cancellata o spostata da fuori) compare nella barra del riquadro
+  che riguarda. Un riquadro in più costa circa 1 MB di
+  memoria e 0,3 MB sulla scheda video.
+- **Riquadri nei profili e nelle finestre riaperte:** un profilo salva anche la divisione di ogni
+  finestra in riquadri, con le loro misure e, per ogni riquadro, schede, cartelle e anteprima;
+  aprirlo ricrea la disposizione, anche "in una finestra nuova". Lo stesso per le schede riaperte
+  all'avvio, dopo un aggiornamento e dopo un crash. Una finestra salvata più piccola dei suoi
+  riquadri si allarga quanto serve. I profili e le schede di prima (senza riquadri) si aprono come
+  prima, un riquadro solo.
+- **Trascinare tra i riquadri e le schede:** i file si trascinano da un riquadro all'altro, anche
+  sulla loro anteprima, sul percorso e sulle loro schede (che si aprono, fermi mezzo secondo), con
+  le regole di sempre: stessa unità sposta, altra unità copia, e Ctrl+Z annulla. Le schede si
+  trascinano: cambiano posto nella fila (una linea dice dove), passano alla fila di un altro
+  riquadro e, portate sul bordo di un riquadro, lo dividono da quel lato; lasciate fuori dalla
+  finestra si aprono in una finestra nuova, sulla loro cartella; Esc annulla.
+- **Schede allineate nel primo riquadro:** la prima scheda del riquadro in alto a sinistra
+  comincia dove comincia il suo riquadro, come quelle degli altri, e non più dopo ⚙ e i profili.
+  ⚙, profili e il pulsante della barra laterale (▯, spostato qui dalla riga del percorso) stanno ora
+  insieme in alto a sinistra, sopra la barra laterale: con la barra stretta il nome del profilo si
+  accorcia (resta l'icona), con la barra nascosta le schede cominciano dopo il blocco; ▯ non si
+  sposta quando si mostra o si nasconde la barra. Con la barra laterale aperta la finestra non si
+  stringe più sotto 490 px invece di 420 (la barra si restringe fino a 150 e il riquadro ha almeno
+  340), perché la fila di schede abbia sempre posto; mostrare la barra in una finestra più stretta
+  la allarga.
+
+### Ottimizzazioni
+
+- **Più riquadri, meno riletture:** attivare un riquadro su "Questo PC" o dentro uno zip non
+  rilegge più niente, e due riquadri che cambiano a giro non si fanno aspettare a vicenda. La
+  disconnessione di un'unità di rete aspetta al più 5 secondi in tutto, non per riquadro.
+
+- **Nuova cartella e Nuovo file anche nel menu di un file:** valgono per la cartella mostrata, e
+  non serve più cercare uno spazio vuoto nella lista.
+
+- **Nuova finestra nello stesso programma:** Ctrl+N (e un profilo aperto in una finestra nuova)
+  non avvia più un altro [z]f: la finestra nasce dentro quello già aperto, con il suo contenuto in
+  circa 10 ms invece di un avvio intero, e costa circa 11 MB di memoria e 15 della scheda video
+  invece di 75 e 27: tutte le finestre disegnano con la stessa scheda video già pronta. Ogni
+  finestra resta indipendente: un menu di Windows aperto in una non ferma le altre. Se una finestra
+  nuova non riesce a partire, un avviso lo dice in quella da cui la si è chiesta.
+
+- **Cartelle aperte da fuori nello stesso programma:** con più finestre, una cartella aperta con un
+  doppio clic o da un altro programma diventa una scheda della finestra usata per ultima; con
+  l'opzione "Una finestra per ogni cartella aperta da fuori" la finestra nuova nasce dentro il
+  [z]f già aperto invece di avviarne un altro. Anche chiusa la prima finestra, le cartelle
+  continuano ad arrivare a quelle rimaste.
+
+- **"Aggiorna" riapre tutte le finestre insieme:** si chiudono tutte e ripartono in un [z]f solo,
+  ognuna al suo posto e con le sue schede.
+
+- **Le impostazioni valgono subito in tutte le finestre:** tema, testo, colonne, estensioni e le
+  altre opzioni cambiate in una finestra arrivano anche alle altre aperte; barra laterale e
+  anteprima (aperte, misure, posizione) restano di ogni finestra. Un profilo salvato o eliminato in
+  una finestra si vede subito anche nelle altre.
+
+- **Le voci che tolgono qualcosa stanno da sole nei menu:** "Sposta nel Cestino", "Togli dai
+  preferiti", "Disconnetti" ed "Elimina percorso di rete" sono in un gruppo loro, separato dalle
+  altre voci e in fondo alle azioni di [z]f (prima di Proprietà e Altre opzioni…), così non si
+  prendono per sbaglio al posto di "Rinomina" o "Sposta giù".
+
+- **Indietro e Avanti ritrovano la voce:** tornando in una cartella con Alt+← o Alt+→ il cursore
+  è sulla voce su cui era lasciandola, non sulla prima, da qualunque salto si torni.
+
+- **Miniature con due finestre in Icone:** scorrendo, ogni finestra si riprende le sue richieste
+  in coda in meno di metà del tempo di prima, e i thread delle miniature aspettano meno.
+
+- **Per chi compila con zig:** `build_zig.bat` mostra gli avvisi (`-Wall -Wextra`), scrive anche
+  in un file a scelta, con o senza `ZF_DEV`, e con `verifica` controlla le due varianti senza
+  scrivere l'exe.
+
+### Correzioni
+
+- **Ogni finestra riaperta torna com'era:** un profilo e le finestre riaperte (all'avvio, dopo un
+  aggiornamento o un crash) salvano anche la barra laterale di ogni finestra (aperta, larghezza,
+  Preferiti e Unità aperti) e la vista delle cartelle nell'anteprima: prima ogni finestra riaperta
+  prendeva quelle dell'ultima che le aveva cambiate. Profili e schede di prima, senza queste
+  impostazioni, si aprono come prima.
+- **Sessione salvata meglio:** con una finestra chiusa che aspetta la fine di una copia, quella che
+  si riapre dopo è l'ultima che si vedeva, non quella nascosta. Dopo un aggiornamento o un crash le
+  altre finestre sono già nel file mentre aspettano di aprirsi; se una finestra nuova non parte, o
+  `schede.txt` non si apre all'avvio per un attimo, la sessione di prima non si perde; un
+  installer che chiede di chiudere le app senza chiuderle non nasconde un crash successivo.
+
+- **Scheda trascinata fuori dalla finestra:** la finestra nuova nasce dove si è lasciato il mouse
+  anche con la barra delle applicazioni in alto o a sinistra; Esc con la scheda solo premuta non
+  svuota più selezione o filtro; con "Vai a" aperto non c'è bersaglio per la scheda né per i file.
+  Con la scheda in mano, anche solo premuta, la tastiera, la rotellina di lato, il doppio clic
+  centrale e i tasti laterali non agiscono sotto (volume e musica funzionano); se la divisione non
+  può riuscire la scheda non lascia il suo posto; negli angoli di un riquadro vince il lato più
+  vicino; il tasto destro su un bordo (tra due riquadri, della barra laterale o dell'anteprima) non
+  apre menu né attiva un riquadro; il tooltip di una scheda dice che si trascina.
+
+- **GPU persa:** con la GPU persa il ciclo dei messaggi non gira a vuoto; una finestra che resta sul
+  suo WARP riprova la GPU ogni 5 s; i ripristini di fila hanno una pausa.
+
+- **Memoria della GPU dopo la chiusura della prima finestra:** se la prima finestra si chiudeva
+  mentre la GPU stava ancora partendo, con altre finestre aperte, il device preparato per lei
+  restava fino alla fine del programma (circa 26 MB di memoria video). Ora si libera.
+
+- **Miniature vuote nell'anteprima di una cartella:** con la lista in Icone piccole a finestra
+  ingrandita e l'anteprima stretta, le miniature dell'anteprima restavano vuote, perché la lista
+  occupava tutti i posti. Ora l'anteprima ha i suoi (16 MB di memoria video in più a 100%, 49 a
+  175%, solo mentre è in Icone), e quelli della lista seguono solo la sua misura: al 20% sono migliaia.
+
+- **Cartella rinominata su un'unità di rete collegata:** una cartella su `Z:` (o su un'unità
+  creata con `subst`) rinominata o spostata da fuori faceva passare la lista al percorso
+  `\\server\…`, e una rinomina che cambiava solo le maiuscole diceva "Cartella spostata in". Ora
+  la lista resta su `Z:\…`.
+- **Giunzione aperta come cartella e rinominata da fuori:** la lista passava alla cartella a cui
+  la giunzione porta; ora segue il nome nuovo.
+
+- **Annulla dopo una nuova cartella rinominata più tardi:** Ctrl+Z annullava insieme la creazione
+  e la rinomina, e una cartella riempita intanto finiva tutta nel Cestino. Ora creazione e
+  rinomina sono una voce sola solo se la rinomina è quella che parte da sola subito dopo.
+- **Nuova cartella due volte di fila** prima che la lista si rileggesse: la seconda dava "esiste
+  già un elemento con questo nome"; ora prende il numero dopo, "Nuova cartella (2)".
+- **Cartella aperta rinominata cambiando solo le maiuscole** ("Foto" → "foto"): titolo e percorso
+  restavano col nome di prima; ora lo seguono, senza avviso.
+- **F5 riconta anche le sottocartelle:** dopo un file messo in una sottocartella, F5 non ricontava
+  la sua dimensione nella colonna Dimensione prima di un minuto; ora la riconta subito, e intanto
+  resta quella di prima, anche nell'ordine.
+- **Avvisi più chiari:** un errore creando un file o una cartella, o rinominando, dice quale
+  elemento e dove; annullare o ripetere la creazione di una cartella o di un file dice in quale
+  cartella; un annullamento con una parte nel Cestino e il resto eliminato per sempre lo dice,
+  invece di "di nuovo in"; il secondo clic su "[z]f al posto di Explorer" mentre il registro si sta ancora
+  modificando lo dice, invece di non fare niente.
+- **"[z]f al posto di Explorer" con più finestre:** l'interruttore cambiato in una finestra si
+  aggiorna anche nelle opzioni aperte nelle altre.
+- **Profili:** aprendo la tendina mentre un'altra finestra salvava un profilo, l'elenco poteva
+  tornare quello di prima.
+- **Preferito non raggiungibile:** col mouse sopra, il cestino spingeva a sinistra il glifo rosso e
+  un clic rapido sul glifo toglieva il preferito invece di aprire il suo menu. Ora il glifo resta
+  fermo e il cestino compare alla sua sinistra; e se il glifo, o l'anello di un file che si apre in
+  rete, arriva col mouse già sopra, si mette lui a sinistra del cestino, che non salta.
+- **Pannello F12:** hover, manina, clic e rotellina non arrivano più a ciò che il pannello copre;
+  con l'anteprima in basso il pannello scende fino in fondo e mostra molte più righe.
+- **Colonne di Dettagli:** allargando una colonna lo spazio lo cede Destinazione, come detto, e il
+  nome non si stringe finché Destinazione può cedere.
+- **Menu lunghi in una finestra bassa:** il menu di un file (che ha i separatori) non scorreva e
+  le ultime voci, Proprietà e Altre opzioni…, non si raggiungevano; ora scorre, senza una linea
+  come prima riga e con la barra di scorrimento lunga sempre uguale.
+- **Rinomina di una voce più alta della lista** (Icone grandi con la lista bassa): la casella
+  finiva sotto le barre in fondo; ora la lista scorre fino al nome, e ci resta anche ridimensionando
+  la finestra.
+- **Più finestre:** chiudendone una si libera anche la sua icona; un riavvio per l'aggiornamento
+  non si segna più se la finestra non si riavvia; una finestra che parte su un WARP suo riprova la
+  GPU come le altre; dopo una GPU persa il WARP di una finestra si crea su un thread, senza fermare
+  l'interfaccia; le icone arrivate insieme occupano il contesto Direct3D una volta sola.
+- **Questo PC in più riquadri:** una chiavetta che arriva o va via compare subito in tutti i
+  riquadri su Questo PC, non solo nell'attivo.
+
 ## 1.0.0-beta.12 (dicembre 2026)
 
 ### Novità

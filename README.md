@@ -4,7 +4,7 @@ File explorer per Windows, veloce e leggero: C++ con Win32 e Direct3D 11, senza 
 dipendenze. L'obiettivo è che ogni operazione sembri istantanea. È gratuito e il codice è
 libero, con [licenza MIT](LICENSE).
 
-**Versione attuale: 1.0.0-beta.12.** Cosa cambia in ogni versione è in [`NOVITA.md`](NOVITA.md).
+**Versione attuale: 1.0.0-beta.13.** Cosa cambia in ogni versione è in [`NOVITA.md`](NOVITA.md).
 
 ## Scaricare
 
@@ -22,6 +22,8 @@ bit (provato su Windows 11).
 - **Schede** e **barra laterale** con i preferiti, cartelle e file (si riordinano trascinandoli) e Questo PC, con
   le unità e i percorsi di rete; si connettono e disconnettono unità di rete e si aggiungono
   percorsi di rete.
+- **Riquadri affiancati** (Alt+Shift+→, Alt+Shift+↓): la finestra si divide quante volte serve,
+  ogni riquadro con le sue schede, il suo percorso, la sua lista e la sua anteprima.
 - **Percorso a segmenti** cliccabili, con le sottocartelle in un menu su ogni "›".
 - **"Vai a"** (Ctrl+P): cerca mentre scrivi tra cartelle recenti, preferiti e le loro
   sottocartelle. Dal percorso (clic, Ctrl+L) parte dalla cartella aperta: si scrive il percorso
@@ -53,11 +55,13 @@ bit (provato su Windows 11).
 - **Al posto di Explorer**, con l'opzione "[z]f al posto di Explorer": le cartelle aperte da
   Windows, gli zip e Win+E aprono [z]f. Scrive solo nelle impostazioni dell'utente e si annulla con lo
   stesso interruttore.
-- **Una finestra sola:** aprire una cartella con [z]f già aperto aggiunge una scheda (o, con
+- **Una finestra sola:** aprire una cartella con [z]f già aperto aggiunge una scheda nella finestra
+  usata per ultima (o, con
   l'opzione "Una finestra per ogni cartella aperta da fuori", apre una finestra nuova). Con
-  l'opzione "Schede riaperte all'avvio" si riparte dalle schede che c'erano alla chiusura.
-- **Profili** (pulsante dopo ⚙, Ctrl+Shift+P): le schede di una finestra e la sua anteprima
-  salvate con un nome, per passare da un lavoro all'altro con un clic.
+  l'opzione "Schede riaperte all'avvio" si riparte dalle finestre e dalle schede che c'erano alla
+  chiusura; dopo un crash tornano comunque.
+- **Profili** (pulsante dopo ⚙, Ctrl+Shift+P): tutte le finestre aperte, con le loro schede, la
+  loro anteprima e il loro posto, salvate con un nome, per passare da un lavoro all'altro con un clic.
 - **Si aggiorna da solo:** una volta al giorno guarda se c'è una versione nuova, la scarica, ne
   controlla la firma e la installa per il prossimo avvio. Un pallino su ⚙ lo segnala, e in fondo
   alle opzioni "Aggiorna" riavvia subito [z]f con le stesse schede. Si spegne nelle opzioni.
@@ -109,6 +113,7 @@ Le stesse che elencano le opzioni (Ctrl+,), dove si possono anche cercare.
 | Ctrl+V | Incolla i file; un percorso ci va, un testo filtra |
 | Ctrl+Shift+C | Copia il percorso |
 | Ctrl+Shift+N | Crea una nuova cartella |
+| Ctrl+Shift+F | Crea un nuovo file |
 | F2 | Rinomina |
 | Canc · Shift+Canc | Sposta nel Cestino · elimina definitivamente |
 | Ctrl+Z | Annulla l'ultima operazione sui file |
@@ -126,13 +131,17 @@ Le stesse che elencano le opzioni (Ctrl+,), dove si possono anche cercare.
 |---|---|
 | Ctrl+T | Apre una nuova scheda |
 | Ctrl+N | Apre una nuova finestra sulla stessa cartella |
-| Ctrl+Shift+P | Apre i profili: schede e anteprima salvate con un nome |
+| Ctrl+Shift+P | Apre i profili: finestre, schede e anteprima salvate con un nome |
 | Canc due volte | Elimina il profilo evidenziato nella tendina dei profili (col mouse: due clic sul cestino) |
-| Ctrl+W · clic centrale sulla scheda | Chiude la scheda |
+| Ctrl+W · clic centrale sulla scheda | Chiude la scheda (l'ultima di un riquadro chiude il riquadro) |
+| Alt+Shift+→ · Alt+Shift+↓ | Divide il riquadro a destra · in basso, sulla stessa cartella |
+| F6 · Shift+F6 · clic nel riquadro | Passa al riquadro successivo · precedente |
+| Trascina il bordo tra due riquadri · doppio clic | Cambia le misure dei riquadri · li fa uguali |
 | Ctrl+Tab · Ctrl+Shift+Tab | Passa alla scheda successiva · precedente |
 | Ctrl+1…8 · Ctrl+9 | Passa alla scheda n · all'ultima |
 | Clic centrale · Ctrl+clic su un preferito | Apre in una nuova scheda in background (un preferito-file: la sua cartella, con il file selezionato) |
 | Trascina su una scheda | Passa a quella scheda dopo un momento |
+| Trascina una scheda | La riordina, la porta in un altro riquadro, divide un riquadro dal suo bordo o, lasciata fuori dalla finestra, la apre in una finestra nuova |
 
 ### Vista
 
@@ -169,10 +178,11 @@ Le stesse che elencano le opzioni (Ctrl+,), dove si possono anche cercare.
 ## Compilare
 
 ```bat
-build.bat          :: MSVC, consigliato  -> build\z-f.exe
-build.bat debug    :: con simboli per il debugger
-build.bat dev      :: build di prova, che non si aggiorna da sola  -> build\z-f-dev.exe
-build_zig.bat      :: senza Visual Studio (winget install zig.zig)  -> build\z-f-dev.exe
+build.bat               :: MSVC, consigliato  -> build\z-f.exe
+build.bat debug         :: con simboli per il debugger
+build.bat dev           :: build di prova, che non si aggiorna da sola  -> build\z-f-dev.exe
+build_zig.bat           :: senza Visual Studio (winget install zig.zig)  -> build\z-f-dev.exe
+build_zig.bat verifica  :: solo gli avvisi di zig, con e senza ZF_DEV, senza exe
 ```
 
 Si avvia con `build\z-f.exe [cartella]`; senza argomento si apre la cartella utente. Come è fatto

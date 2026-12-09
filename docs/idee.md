@@ -211,6 +211,10 @@ proposti da Claude. Non scelti:
   anche per le cartelle (oggi lo sostituisce il nome di Windows). Zyruel il 2/12: "al momento" non
   si gestisce; servirebbe distinguere il soprannome dalla copia del nome di Windows che il file
   tiene per le unità lente, e un modo per scriverlo dall'interfaccia.
+- **Ctrl+Shift+F (o Ctrl+Shift+N) con la rinomina di una voce nuova aperta che la conferma e crea
+  la voce dopo** (4/12/2026, dalle prove di Claude): scelto da Zyruel di no, perché con una casella
+  aperta la tastiera è sua, come in Explorer, e la seconda voce nascerebbe confermando un nome non
+  scelto (motivo proposto da Claude, confermato).
 
 ## Operazioni sui file
 
@@ -230,7 +234,7 @@ di origine coincidono" (Ignora o Annulla): Zyruel il 30/11 ha scelto il nome nuo
 
 ## Finestre
 
-### Cartelle affiancate: fino a 4 liste nella finestra (Zyruel, 30/11/2026)
+### Riquadri affiancati (era: cartelle affiancate, fino a 4 liste; Zyruel, 30/11/2026)
 
 Due cartelle una accanto all'altra (o una sotto l'altra), fino a quattro.
 
@@ -245,6 +249,80 @@ Due cartelle una accanto all'altra (o una sotto l'altra), fino a quattro.
   si dividono e si richiudono, cosa succede alle schede (una fila per lista o una per finestra) e
   all'anteprima. Memoria: una `Listing` e le sue icone per lista, nessun device in più. Prima un
   piano in più fasi e le scelte di design con Zyruel.
+- **Scelte (prompt 028, 4/12/2026):** diventata "Riquadri affiancati", costruita nei prompt
+  039–044 (`DESIGN.md` §7, "Riquadri"; data e motivo delle scelte in `locale/scelte-design.md`).
+  Strade non prese:
+  - **Disposizioni fisse** (1, 2 affiancate, 2 una sopra l'altra, 3 con una grande, 2×2, come le
+    zone del desktop), o solo 1, 2 e 4: l'idea di partenza di Zyruel, superata dalla sua risposta
+    ("affiancare finestre finché lo reputa necessario").
+  - **Al massimo 4 riquadri:** più semplice da provare, ma può non bastare su un monitor grande.
+  - **Una scheda come disposizione intera** (la fila resta una nella barra del titolo, ogni scheda
+    tiene i suoi riquadri), o una fila sola che mostra le schede del riquadro attivo: niente righe
+    in più, ma lo screenshot di esempio di Zyruel ha una fila per riquadro.
+  - **Barra del titolo a parte**, larga quanto la finestra, sopra le file dei riquadri: più facile
+    da trascinare, ma una riga in più.
+  - **Una sola riga del percorso, del riquadro attivo:** meno spazio, ma non si vedono le cartelle
+    degli altri.
+- **Schede del primo riquadro allineate (prompt 047, 9/12/2026):** Zyruel ha scelto il blocco ⚙,
+  profili e ▯ in alto a sinistra, sopra la barra laterale e indipendente da lei, e la regola
+  sempre (DESIGN §7, "Riquadri", "Composizione"). Strade non prese:
+  - **⚙ e profili a destra, prima di – □ ×:** schede allineate, ma i pulsanti lontani dalla barra
+    laterale, in uno spazio che oggi serve a trascinare la finestra.
+  - **Il blocco in una fila a sé:** sempre allineato e indipendente da tutto, ma un'altezza in più
+    sempre occupata.
+  - **Barra laterale mai più stretta del blocco** (al posto di sparire resta una colonna larga
+    quanto lui): schede sempre allineate, anche a barra nascosta, ma ▯ non nasconderebbe più del
+    tutto la barra.
+  - **Solo con più riquadri:** la finestra con un riquadro solo resta com'è, ma le schede si
+    spostano quando si divide o si richiude e le regole sono due.
+  - **Riquadro attivo segnato da un contorno** (si confonde con la destinazione di un
+    trascinamento) **o dagli altri più tenui** (meno leggibili proprio quando si confrontano).
+  - **Un'anteprima per la finestra** che segue il riquadro attivo: Zyruel vuole il corpo più la sua
+    anteprima.
+  - **Profili con le sole schede:** la disposizione andrebbe rifatta a mano.
+  - **Dividere solo con i comandi**, senza trascinare una scheda: Zyruel vuole anche il
+    trascinamento.
+  - **Un puntatore al riquadro attivo in ogni accesso** (prompt 028, 4/12/2026; Proposta di
+    Claude): il più esplicito, ma circa 1900 righe da cambiare sui 4052 accessi `A.` in 31 file.
+    Scelto: il riquadro attivo nei campi di `App`, gli altri scambiati con `PaneOn` (ARCHITETTURA,
+    "Riquadri").
+  - **Scheda trascinata** (prompt 043, 8/12/2026; Zyruel ha deciso che si trascina e il 9/12 che,
+    rilasciata fuori dalla finestra, ne apre una nuova; il resto è di Claude): la finestra nuova
+    riceve solo il percorso, non selezione, filtro e cronologia (alternativa non presa: passare lo
+    stato intero della scheda tra finestre, thread diversi, molto più lavoro). Non presi: riordino con le schede che scorrono a ogni movimento (più disegno, più stato; ora una
+    linea d'inserimento e lo spostamento al rilascio); passare a un riquadro rilasciando sul suo
+    corpo (al centro non succede niente, solo le file e i bordi); dividere solo a destra e in basso
+    (come i comandi: a sinistra e sopra il riquadro nuovo nasce dove si rilascia).
+  - **Scorciatoie per dividere** (prompt 041, 8/12/2026; scelte Alt+Shift+→ e ↓): Ctrl+\ e
+    Ctrl+Shift+\ (come "Dividi editor" di VS Code, con una mano sola, ma il tasto non dice la
+    direzione); Ctrl+Shift+D e Ctrl+Shift+E (E non ricorda "in basso", e Ctrl+D è accanto).
+  - **Osservatori e miniature dei riquadri non attivi** (prompt 042, 8/12/2026; Claude, da
+    confermare): un osservatore per la scheda attiva di ogni riquadro, e due atlanti per finestra
+    condivisi (non uno per riquadro: 64 MB sulla scheda video ciascuno e un'altra texture nello
+    shader). Non prese: aggiornare i riquadri non attivi solo all'attivazione (la cartella
+    resterebbe vecchia a occhio); una coda di totali delle cartelle e una dei collegamenti per
+    riquadro (una per finestra, che segue il riquadro attivo: i totali e le destinazioni dei
+    riquadri non attivi arrivano quando li si attiva; da rivedere se un riquadro in Dettagli con i
+    totali acceso accanto a un altro lo rende lento).
+  - **Avviso di un riquadro non attivo nella barra del riquadro attivo** (prove del prompt 042,
+    8/12/2026; scelto da Zyruel: nella barra del riquadro da cui viene): costo zero, ma un avviso
+    su un altro riquadro si legge come se riguardasse quello attivo.
+  - **Osservatore perso che riparte solo all'attivazione del riquadro** (prove del prompt 042,
+    8/12/2026; scelto da Zyruel: riparte quando l'unità torna): costo zero, ma una lista visibile
+    resta vecchia senza dirlo.
+
+### Aprire due file in un programma di confronto (Zyruel, 08/12/2026)
+
+Nel confronto tra cartelle (prompt 045), un file diverso dai due lati si apre nel programma di
+confronto che l'utente usa (WinMerge, Beyond Compare, `code --diff`…), con i due percorsi come
+argomenti. Fuori dal confronto, lo stesso comando su due file selezionati.
+
+- **Cosa servirebbe:** un'impostazione con il comando e il segnaposto dei due percorsi (vuota =
+  voce nascosta); una voce di menu sul file diverso, e forse il doppio clic quando il confronto è
+  acceso; l'avvio su un thread come `shellOpenStart`, con un `notice()` se il programma non parte.
+- **Frena:** nessuna dipendenza nostra, ma un'impostazione da scrivere a mano; da decidere in 045
+  se il doppio clic apre il file del lato cliccato (come oggi) o il confronto. I file dentro uno
+  zip andrebbero prima estratti (`zipJobStart`). Proposta di Claude, da confermare.
 
 ### I preferiti come launcher, da un'icona fissa nell'area di notifica (Zyruel, 02/12/2026)
 
@@ -281,13 +359,73 @@ dal prompt 013 (le schede di una finestra; sezione qui sotto), e con un processo
 tenere tutte le finestre.
 
 - **Cosa servirebbe:** lo stesso device per tutte le finestre, ognuna con la sua swapchain. Un
-  processo con un device per finestra risparmierebbe poco, se la memoria del driver è per device:
-  va misurato prima con un programma in `prove\` che crea due device nello stesso processo. Poi
+  processo con un device per finestra risparmierebbe poco, se la memoria del driver è per device.
+  **Misurato (Verificato, 3/12/2026, prompt 029, `prove\device-misura.cpp`; numeri in
+  `ARCHITETTURA.md`, misure della memoria):** la memoria del driver è soprattutto per processo,
+  non per device. In un processo che ha già un device, un secondo device con la sua finestra
+  costa circa 13 MB di privata, 25 MB sulla GPU e 10 thread, e si crea in 33–48 ms. Una seconda
+  swapchain sullo stesso device costa solo i suoi buffer (12,5 MB sulla GPU a 1600×1000, niente
+  di privata) e si crea in 1–2 ms. *Deduzione:* oggi una finestra in più è un processo intero
+  (circa 75 MB di privata); in un processo solo costerebbe circa 13 MB con un device per
+  finestra, poco più dei buffer della swapchain con il device comune. Il grosso del risparmio
+  viene già dal processo unico; il device comune toglie ancora i 13 MB e i 10 thread. Poi
   lo stato di ogni finestra (`A`, `G` e gli `static` dei moduli) separato, per esempio un thread
   per finestra con `thread_local`, e le cache di icone e miniature condivise.
 - **Frena:** un crash chiuderebbe tutte le finestre (si attenua riaprendole con le schede,
   `tabsSerialize`), e con `thread_local` un thread di lavoro che legge `A` troverebbe una copia
   vuota senza che nessuno se ne accorga. Ristrutturazione grande.
+- **Scelte (prompt 030, 3/12/2026):** costruito nei prompt 032–038 (`DESIGN.md` §7, "Più
+  finestre" e "Finestre riaperte"; il codice in `ARCHITETTURA.md`, "Stato della finestra"; data e
+  motivo delle scelte in `locale/scelte-design.md`). Strade non prese:
+  - **Un thread UI per tutte le finestre** (la riserva, se la prima fase dice che `thread_local`
+    costa troppo): un ciclo dei messaggi solo, `A` un puntatore cambiato all'ingresso di ogni
+    WndProc, drop target OLE, hook e disegno. Niente lock né device da proteggere; ma un punto
+    d'ingresso dimenticato agisce sulla finestra sbagliata senza avvisi, il ciclo principale va
+    riscritto per più swapchain, e un frame lento o un menu modale di una finestra pesa su tutte.
+  - **Un contesto esplicito passato a ogni funzione:** il più pulito, ma tocca quasi tutte le
+    2558 righe con `A.` in 30 file (conteggio del 3/12).
+  - **Dopo un crash, schede solo con l'opzione (come oggi):** un crash perderebbe il lavoro di
+    tutte le finestre insieme.
+  - **Un modo per aprire una finestra in un processo a parte** (Ctrl+Shift+N o un'opzione):
+    isolerebbe una finestra dai crash delle altre, ma sono due strade da mantenere.
+  - **Profili che restano le schede di una finestra:** Zyruel vuole la configurazione completa.
+  - **Le copie in RAM delle miniature in comune tra le finestre, con un lock** (3/12/2026; Proposta
+    di Claude): più codice subito, che il device comune avrebbe rifatto. Scelto da Zyruel: thread,
+    code e lock del processo, mappa e copie in RAM della finestra.
+  - **Una coda delle dimensioni delle cartelle per finestra, servita a turno** (3/12/2026): più
+    codice, più disco occupato insieme. Scelto da Zyruel: la coda segue la finestra attiva.
+  - **Con "Schede riaperte all'avvio", solo la finestra principale** (5/12/2026), come fino alla
+    1.0.0-beta.12. Scelto da Zyruel: tutte le finestre, come dopo un crash.
+  - **L'avviso dopo un crash** (5/12/2026): "Dopo un crash: …" (falso se il processo è stato chiuso
+    a forza), "Finestre e schede di prima riaperte" (non dice che qualcosa è andato storto). Scelto
+    da Zyruel: "[z]f non si era chiuso bene: finestre e schede riaperte".
+  - **La prima finestra riceve le cartelle da fuori**, con il ruolo che passa alla più vecchia
+    quando si chiude (5/12/2026). Scelta da Zyruel: la finestra più in alto, quella usata per
+    ultima.
+- **Riunire gli atlanti di icone e miniature sul device comune** (8/12/2026, prompt 036; Proposta
+  di Claude, da decidere): con il device comune sono in comune device, contesto, shader e stati;
+  atlanti, mappe e copie in RAM restano della finestra (gli atlanti del testo dipendono dai DPI), e
+  la stessa icona in due finestre si chiede due volte alla shell, che la tiene in cache.
+  - **Cosa servirebbe** (Deduzione, da verificare nel codice): atlanti di icone e miniature del
+    processo, con la mappa protetta da un lock.
+  - **Frena:** un lavoro a parte, che tocca le code di icone e miniature; da misurare quanto
+    risparmia con più finestre sulla stessa cartella.
+- **Profili con tutte le finestre (8/12/2026, prompt 037):** fatto (DESIGN §7, "Profili"). Strade
+  non prese, scelte di Zyruel l'8/12: profili senza posto e misure delle finestre (si
+  aprirebbero dove le mette Windows: più adatti a monitor diversi, ma la disposizione si perde);
+  il posto per tutte tranne la finestra da cui si apre il profilo (meno salti, ma la disposizione
+  non è quella salvata); aprendo "al posto delle schede", lasciare com'erano le finestre in più
+  (niente si perde, ma sullo schermo non c'è più il profilo).
+- **Code delle miniature con più finestre (4/12/2026, da da-sistemare):** riprendersi le richieste
+  con le code miste (`thQueuesTakeBack`) ora compatta sul posto, ma con code lunghe costa ancora
+  centinaia di µs sotto `THS.lock` (mediana 360–381 µs con 6000 richieste per finestra,
+  `ARCHITETTURA.md`, miniature), e succede a ogni riga di scorrimento. Strade non prese, Proposta
+  di Claude: una coda per finestra e lista, che i thread visitano a turno (riprendersi le richieste
+  torna uno scambio, ma cambia come i thread scelgono il lavoro); oppure richieste scartate dai
+  thread con una generazione per finestra invece di riprenderle (niente lavoro sotto il lock, ma le
+  voci in comune tra le due liste, `thOthersResync`, vanno ripensate). Con 1000 richieste per
+  finestra sono 47–49 µs (misurato); a zoom normale le code sono più corte (Deduzione): per ora non
+  servono.
 
 ### Profili: le strade non prese (30/11/2026, prompt 013)
 
@@ -298,7 +436,7 @@ del titolo dopo ⚙, con i profili, i glifi salva ed elimina al passaggio e "Cre
 fondo. Motivo (Zyruel): più lavori, si passa dall'uno all'altro con un clic. Non scelti:
 - **Le schede di tutte le finestre:** ogni finestra è un processo, servirebbe chiederle a ognuna
   con un messaggio e ricreare più finestre all'apertura. Con un processo solo (sezione sopra)
-  tornerebbe semplice.
+  tornerebbe semplice. *Fatto* con il processo unico (prompt 037, 8/12/2026).
 - **Aggiungere le schede del profilo a quelle aperte:** niente si perde, ma le schede si
   accumulano.
 - **Salvare e scegliere dal menu delle schede, o da "Vai a", o da un gruppo della barra

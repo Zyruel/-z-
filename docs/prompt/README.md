@@ -6,7 +6,9 @@
 
 | Prompt | Stato | Dopo | In parallelo con |
 | --- | --- | --- | --- |
-| [026 · Voci lunghe in DESIGN e ARCHITETTURA](026-voci-lunghe.md) | pronto | rilascio 1.0.0-beta.12 | — |
+| [045 · Confronto tra cartelle e navigazione collegata: design e piano](045-confronto-cartelle-design.md) | bozza | 044 | — |
+| [048 · Riquadri: guide visibili quando si trascina una scheda](048-riquadri-guide-trascinamento.md) | bozza | 049 (stesso `tabdrag.cpp`) | — |
+| [031 · I preferiti come launcher dall'area di notifica: design e piano](031-launcher-tray-design.md) | pronto | 030 | — |
 
 Il prossimo passo si sceglie con Zyruel da `docs/idee.md` e diventa un prompt qui.
 
@@ -16,7 +18,7 @@ Un prompt contiene solo ciò che è specifico del compito. Lingua, formato delle
 
 ```text
 # NNN · Titolo
-Stato: bozza | pronto | in corso · Dopo: NNN · In parallelo con: NNN
+Stato: bozza | pronto | in corso · Dopo: NNN · In parallelo con: NNN · Esecuzione: modello, sforzo
 
 ## Obiettivo
 Una frase: cosa è vero a fine sessione che oggi non lo è.
@@ -39,6 +41,8 @@ Le scelte che spettano a Zyruel, se si conoscono già.
 ## Fatto quando
 Criteri verificabili.
 ```
+
+Esecuzione: il modello e lo sforzo della sessione che esegue il prompt (D-028 di -z-w). Un prompt che cambia file di codice dice `Sonnet, sforzo alto` e lo esegue una sessione diversa da quella che l'ha scritto; gli altri (solo documenti, design, piano) dicono `—`, cioè il modello di chi lo lancia. Codice vuol dire solo file di codice. Una sessione si avvia con Sonnet a sforzo alto così: nell'app desktop, prima del primo messaggio, dal selettore del modello sotto la casella (Sonnet, e sotto Effort il livello alto); da terminale `claude --model sonnet --effort high`.
 
 Regole: un prompt è una sessione; se non ci sta, diventa due prompt con la loro dipendenza. Soglia indicativa: circa 40 righe. Il file si chiama `NNN-nome.md`, con un numero mai usato (anche nella storia di git). Due prompt girano insieme solo se uno elenca l'altro in "In parallelo con".
 

@@ -5,21 +5,69 @@ quel codice, o tutti insieme in un momento tranquillo. Quando una voce è fatta 
 (la storia resta in git). Le idee nuove sono in `idee.md`, le prove a mano in
 `prove\da-verificare.md`, i debiti tecnici più grandi in `CLAUDE.md`.
 
-- [ ] **Due notifiche e una rilettura da sole aprendo la cartella di `prove\cartella.sh`** (visto
-  il 2/12 notte provando l'osservatore, causa non cercata). Aperta la cartella di prova (con
-  collegamento, zip, json, file nascosti) e senza toccare niente, F12 dice "2 notifiche · 1
-  ricariche" poco dopo l'apertura, anche aspettando 3 s dopo averla creata; in una cartella con
-  solo tre `.txt` 0 e 0. Forse [z]f stesso tocca qualcosa leggendola (destinazione del
-  collegamento, icone della shell, anteprima del primo elemento) e l'osservatore lo vede: una
-  lettura in più a ogni apertura di cartelle così. Da cercare togliendo un tipo di file alla volta.
+Due parti: **Da decidere** (la voce aspetta una scelta di Zyruel: "è voluto?", quale delle due
+strade) e **Da correggere** (la strada è chiara, o l'ha già scelta Zyruel). La sessione che
+aggiunge una voce da decidere la chiede a fine sessione con `/zw:decide`, se Zyruel c'è; decisa,
+la voce passa in "Da correggere" con "deciso da Zyruel il …, motivo: …". Il 2/12/2026 10 voci su
+15 aspettavano una decisione e il file sembrava "sempre pieno".
 
-- [ ] **Rinomina fuori vista con la lista più bassa di una voce** (visto da Claude il 3/12 nelle
-  prove della 1.0.0-beta.12, minore; funzione sospetta: lo scorrimento che porta in vista la voce
-  all'apertura della rinomina, `beginRename` in `app.cpp`). Finestra alta 680 px a 100%, anteprima
-  in basso, lista alta circa 260 px, vista Icone grandi: la voce in basso, tagliata sopra, col nome
-  visibile; Rinomina dal menu la fa scorrere fino a mostrarne la cima, e il nome con la casella
-  della rinomina finisce sotto la barra in fondo, invisibile (la rinomina è aperta: con la
-  rotellina si vede). Con una voce più alta della lista conviene mostrare la casella, non la cima.
+## Da decidere
+
+- [ ] **`schede.txt` tenuto da un altro programma oltre i 100 ms all'avvio: la sessione si perde**
+  (visto da Claude il 9/12 con `finestre-prova.py bloccato`, blocco di 1,5 s). La lettura
+  all'avvio (`sideFastThread`) riprova `SAVE_TRIES` volte a `SAVE_RETRY` (5 × 20 ms); poi tratta il
+  file come mancante: il crash di prima non si riconosce, le schede non si riaprono e la sessione
+  viene sovrascritta alla prima scrittura. Con un blocco di 70 ms (un antivirus) tutto torna.
+  Strade: lasciare così (un blocco di oltre 100 ms è raro); oppure, dopo i tentativi, non
+  riscrivere `schede.txt` finché non si è riuscito a leggerlo (rilettura più tardi, con un avviso).
+- [ ] **Riquadro stretto in Dettagli: il nome sparisce** (visto da Claude l'8/12 nelle prove del
+  prompt 041, z-f-dev a 100%, due riquadri affiancati con la finestra alla misura minima, ognuno
+  largo circa 340 px, tutte le colonne visibili). Le voci mostrano l'icona e "…" al posto del
+  nome, e nell'intestazione "Nome" non si vede: le altre colonne, ognuna al minimo `COL_MIN`, non
+  lasciano a Nome i suoi `COL_NAME_MIN` (DESIGN §7, "Lista"). Con i riquadri una lista stretta
+  diventa normale. Strade: nascondere da sole le colonne che non ci stanno, partendo da
+  Destinazione e Attributi; oppure alzare `PANE_MIN_W` (oggi 340, proposta di Claude) a quanto
+  serve con tutte le colonne (circa 450). Da capire se con un riquadro solo, alla finestra minima,
+  succede lo stesso (Deduzione: sì, la lista è larga circa 210 px).
+- [ ] **Riquadri: clic che oggi attivano il riquadro, o no** (dal controllo del prompt 041, 8/12;
+  casi dubbi, da chiarire se sono voluti). DESIGN §7 dice "si attiva con un clic in qualunque
+  punto", ma:
+  - un clic su ⚙ o sul pulsante dei profili, che sono della finestra, attiva anche il riquadro in
+    alto a sinistra e ne rilegge la cartella;
+  - lo spazio vuoto della fila di schede in alto di un riquadro non attivo trascina la finestra
+    (`HTCAPTION`) senza attivarlo;
+  - i tasti laterali del mouse sopra la barra del titolo arrivano come `WM_APPCOMMAND` e navigano il
+    riquadro attivo, non quello sotto il mouse (sulla lista, `WM_XBUTTONDOWN`, quello sotto);
+  - tasto destro e clic centrale sulla presa del bordo tra due riquadri (cursore ↔) attivano il
+    riquadro da quel lato e aprono il menu della lista o una scheda nuova.
+- [ ] **Riquadri: piccoli costi e attese da valutare** (dal ricontrollo del prompt 041, 8/12; casi
+  dubbi, effetto piccolo):
+  - i timer 11 e 12 dell'anteprima sono uno per la finestra: la richiesta di un riquadro non
+    attivo rimanda il "caricamento…" di quello attivo, e viceversa;
+  - i caratteri del Markdown sono della finestra (`styleReset` in `pvSetResult`): un riquadro non
+    attivo che mostra un file non Markdown fa rifare l'impaginazione a quello attivo;
+  - `panesMinSize` usa la barra laterale com'è: stringendo la finestra si ferma prima che la barra
+    ceda fino a `SIDE_MIN`;
+  - l'avviso di F6 con un riquadro solo scrive i tasti a mano invece di prenderli da `kShortcuts`.
+- [ ] **Riquadri: l'esito di un lavoro compare nel riquadro attivo quando finisce** (dal controllo
+  delle correzioni del prompt 042, 8/12; non visto a schermo). Gli avvisi dati dentro il `PaneOn`
+  di un riquadro (osservatore, lettura) vanno nella sua barra, ma gli esiti dei lavori (`onFileJob`,
+  `onFsDone`, annulla, `onZipJob`) arrivano nel riquadro attivo nel momento in cui finiscono:
+  Incolla nel riquadro A, clic su B prima della fine, e "N elementi copiati in …" compare in B.
+  "Estrazione dall'archivio…" si rinnova (`zipOnTimer`) nel riquadro attivo di quel momento: dopo
+  F6 per circa 1 s si vede in tutti e due. DESIGN §7, "Avvisi dei riquadri", dice "nel riquadro da
+  cui viene". Strade: i lavori portano l'id del riquadro che li ha chiesti (`paneActiveId` alla
+  partenza, vicino a `hereNow`) e l'esito va lì in un `PaneOn`; oppure DESIGN dice che l'esito di
+  un lavoro arriva nel riquadro attivo alla fine, dove si sta guardando.
+- [ ] **Riquadri: zip e Questo PC riletti a ogni attivazione** (dal controllo delle correzioni del
+  prompt 042, 8/12; c'era già prima). Dentro uno zip e in Questo PC non c'è un osservatore
+  (`startWatch` esce subito), quindi `A.watching` resta falso e `watchRetry` li tratta come
+  osservatori persi: ogni clic o F6 che attiva il riquadro rilegge l'archivio o le unità, su un
+  thread. Anche all'arrivo di un'unità, per uno zip su quella lettera. Strade: `watchRetry` salta
+  gli zip (F5 rilegge l'archivio se è cambiato) e Questo PC; oppure tenerlo, perché la rilettura
+  costa poco e mostra le unità o l'archivio aggiornati. Un caso dubbio dallo stesso controllo:
+  `panesDriveArrived` non fa niente se `WM_DEVICECHANGE` arriva dentro un `PaneOn`
+  (`g_paneOther`); nessun caso concreto trovato, da rimandare all'uscita o da spiegare nel commento.
 
 - [ ] **Rettangolo e Ctrl+rotellina: la lista e l'anteprima di una cartella fanno diverso** (visto da
   Claude il 3/12 nelle prove della 1.0.0-beta.12, da chiarire se è voluto; `listmouse.cpp`, il
@@ -29,21 +77,78 @@ quel codice, o tutti insieme in un momento tranquillo. Quando una voce è fatta 
   Ctrl+rotellina con `prove\rotella.py` col tasto premuto) il rettangolo continua: l'angolo resta
   nello stesso punto dello schermo, nella vista nuova, e muovendo verso l'alto seleziona le voci
   che tocca, fino alle prime righe. La selezione non salta (la prova chiedeva questo), ma le due
-  liste non si comportano allo stesso modo.
+  liste non si comportano allo stesso modo. Deduzione di Claude il 4/12, da verificare: è la
+  stessa regola (DESIGN, "si chiude … se la vista passa tra Elenco e Dettagli o Icone";
+  `mqAxisLost` in `listmouse.cpp`), che chiude il rettangolo solo quando le linee cambiano asse;
+  nell'anteprima lo zoom restava in Icone. Se nella lista uno zoom dentro Icone lo lascia
+  continuare, la voce si toglie.
 
-- [ ] **Cartella aperta rinominata cambiando solo le maiuscole** (`watch.cpp`, `onDirMoved`;
-  `app.cpp`, ramo refresh di `onListing`; dal ricontrollo del 3/12, minore). "Foto" → "foto": senza
-  una rilettura in corso [z]f non fa niente e il percorso resta "Foto"; con una rilettura in corso
-  (una notifica appena arrivata) segue, con "Cartella spostata in …\foto", ma il titolo resta
-  "Foto" perché il ramo refresh confronta i percorsi senza badare alle maiuscole. Proposta del
-  ricontrollo: seguire sempre la rinomina di sole maiuscole, senza avviso, e confrontare con
-  `wcscmp` per `updateTitle`.
+## Da correggere
 
-- [ ] **La coppia di eventi "uno a testa" scritta tre volte** (`watch.cpp`: stop e confronto in
-  `startWatch`, stop in `previewWatchPath`; dal ricontrollo del 3/12, pulizia). Creare l'evento,
-  duplicarlo e chiudere tutto se qualcosa fallisce si ripete con piccole differenze (lì è nato un
-  handle non azzerato dopo un `DuplicateHandle` fallito, corretto). Proposta: una funzione
-  `eventPair(manuale, loro, mio)` che in caso di errore lascia nulli tutti e due.
+- [ ] **GPU e WARP, dalla revisione del rilascio 1.0.0-beta.13** (rimandati da Zyruel il 9/12: casi
+  rari dopo una GPU persa):
+  - `gpuRecovered` (`hybrid.cpp`) scarta il device nuovo mentre il WARP della finestra si costruisce
+    su un thread (`A.warpPending`): con due reimpostazioni di fila la finestra resta sul WARP e
+    torna alla GPU solo dopo `GPU_REGAIN` (~5 s). Tenere il device più nuovo e provarlo in
+    `onOwnWarp` prima di adottare il WARP;
+  - una seconda finestra a cui il device del processo rifiuta la swapchain (`main.cpp`, `winRun`)
+    crea il suo WARP con `gdevCreate(true)` sul suo thread UI: passare anch'essa da
+    `ownWarpThread`/`WM_APP_WARP`, o scrivere perché all'avvio va bene;
+  - misure mancanti in ARCHITETTURA: il WARP su un thread (`onOwnWarp` sul thread UI, con
+    `ZF_GPU_PERSA` e una swapchain rifiutata) e la scheda trascinata ("*Misurato:* non ancora": una
+    serie di trascinamenti con 4 riquadri).
+- [ ] **Bande della scheda trascinata** (`tabDragTarget`, `tabdrag.cpp`): sopra e sotto la fascia è
+  un quarto dell'altezza del corpo, mentre `paneSplitOk` e la divisione disegnata usano tutto il
+  riquadro (`paneH`). Con `paneH` e le distanze ancora dal corpo, in un riquadro basso le due fasce
+  coprirebbero tutto il corpo (niente centro neutro): da decidere insieme da dove si misurano.
+  Dalla revisione del rilascio 1.0.0-beta.13, tentata e ritirata il 9/12.
+
+- [ ] **Prove a schermo con la copia di una cartella: le voci uguali fanno comparire una finestra
+  di Windows "Sostituisci o ignora"** che blocca la finestra proprietaria (la X non risponde). Non è
+  di [z]f: `cartella.sh dest` mette `file-01…` che coincidono con quelli di una cartella grande.
+  Per provare una copia lunga: destinazione vuota (la prova passa per `dest` svuotata).
+
+- [ ] **Punti dubbi del `/controllo` del 9/12 su sessione e GPU** (non corretti, certezza "dubbio"):
+  - `final` di `sessionLeave` si calcola da tre contatori letti fuori da `g_sessionLock`
+    (`winsClosing`, `winHidden`, `winsShownLast`): due finestre che chiudono insieme potrebbero
+    risultare tutte e due l'ultima, e restare nel file; da calcolare dentro il lock;
+  - la rilettura di `schede.txt` (`sideFastThread`) ripete `profilesReadRetry`: un solo helper di
+    rilettura con tentativi, usato da tutti e due;
+  - ricontrollo del 9/12 sulle correzioni (certezza "dubbio", gravità bassa): una nascosta senza voce
+    (chiusa entro 1 s dall'avvio) entra in `sessionLeave` con `hideSeq` 0 e può risultare più
+    vecchia di un'altra nascosta; dopo `sessionReshown` il file resta quello pulito di prima fino al
+    timer 23 (1 s), e una finestra ancora in `WM_DESTROY` risulta `IsWindow`; `winsClosing` e
+    `winHidden(false)` non sono sotto lo stesso lock; con `ownWarp` e un menu lasciato aperto il
+    timer 4 si riarma ogni `GPU_REGAIN` senza contare; la prova `nascosta` dipende dal tempo
+    (il Cestino non deve finire prima della consegna) e lascia 6000 file di prova nel Cestino a
+    ogni esecuzione;
+  - con la GPU persa e `GPU_RETRY_SLOW` ogni tentativo crea e butta un WARP sul thread UI, senza
+    fine (fermarsi non si può: la finestra non disegna): tenere il WARP tra un tentativo e l'altro.
+    Ora i tentativi falliti lasciano una riga nel registro, e quelli di una finestra su un WARP suo
+    si fermano dopo `GPU_REGAIN_TRIES`.
+
+- [ ] **Profili con tutte le finestre, casi rari** (ricontrollo del prompt 037, `profiles.cpp`;
+  nessuno visto nelle prove, tutti con finestre che si aprono o si chiudono nello stesso istante;
+  da sistemare con il prompt 044, che torna sui profili):
+  - il nome sul pulsante delle altre finestre (`PROF_NAMED`, `profileShow`) si perde se intanto
+    arriva in quella finestra l'elenco di un'altra scrittura di `profili.txt` (`profilesLoaded`)
+    che non ha ancora il profilo: il pulsante resta senza nome;
+  - un salvataggio aspetta tutte le parti senza limite di tempo (`ProfGather::left`): una finestra
+    che non risponde (ferma in un ciclo modale della shell) lo tiene in sospeso, senza avviso;
+  - una parte da applicare (`ProfApply`) mandata a una finestra che proprio allora chiude la
+    libera `winDrainPosted`: quella parte del profilo non si apre, e nessuna finestra nuova la
+    sostituisce;
+  - le finestre ancora in partenza (`WinLive::starting`, `profOthers`) non sono né riusate né
+    chiuse da "al posto delle schede": restano accanto a quelle del profilo.
+
+- [ ] **Chiudere una finestra costa a volte 30–55 ms in `WM_CLOSE`** (visto da Claude nel 038,
+  registro del 3/12 e del 4/12, "messaggio lento 0x0010", anche con finestre non ultime; c'era già
+  prima delle correzioni del controllo). La finestra sparisce subito dopo e nessuno aspetta.
+  `WM_DESTROY` non è mai comparso da solo come messaggio lento (oltre 25 ms): il tempo può essere
+  fuori dal nostro gestore, in `DestroyWindow` (finestre figlie con la swapchain, DWM). *Dal 4/12
+  notte* `WM_CLOSE` misura le parti quando la chiusura è lenta (righe `chiusura: …`, elenco in
+  ARCHITETTURA, "Misure e diagnostica"); nelle prove `giri 10` e `tre 012` di quella notte non è successo. Alla
+  prossima volta che compare: leggere le righe e decidere se spostare qualcosa su un thread.
 
 - [ ] **Percorso di rete scritto in "Vai a": si apre una cartella vuota invece della cartella giusta**
   (visto da Zyruel al lavoro il 30/11 su un Windows Server, non riprodotto). Scrivendo
@@ -59,68 +164,7 @@ quel codice, o tutti insieme in un momento tranquillo. Quando una voce è fatta 
   (forse un collegamento DFS o l'enumerazione basata sull'accesso, non verificato). Da notare
   comunque: `ERROR_FILE_NOT_FOUND` vale "vuota" per ogni cartella, non solo per una radice.
 
-- [ ] **Il glifo di un preferito resta fermo, il cestino entra alla sua sinistra** (`sidebar.cpp`,
-  `sideOffAt`, `favTrashIn`; deciso da Zyruel il 2/12/2026, motivo: niente si sposta sotto il
-  mouse; le strade non prese in `idee.md`). Oggi il cestino entra e spinge il glifo a sinistra:
-  misurato il 2/12 sera con `prove\clic.py`, già 37 ms dopo l'arrivo sul glifo di
-  `\\127.0.0.1\nonesiste` il clic arma il cestino ("Togli?") invece di aprire il menu del glifo.
-  Da fare: il glifo resta nella sua colonna e il cestino entra alla sua sinistra, a `GAP_M`, con la
-  stessa dissolvenza (il nome si accorcia di una colonna in più); cambia DESIGN §7 ("voci non
-  raggiungibili", dove oggi c'è "spinge il glifo alla sua sinistra").
-
-- [ ] **Sotto il pannello F12 non passa niente** (`input.cpp`, `listmouse.cpp`; deciso da Zyruel
-  il 2/12/2026, motivo: come gli altri pannelli sovrapposti). Oggi sopra il pannello non compare il
-  tooltip di ciò che sta sotto (`tipTarget`, `A.statsX/Y/W/H`), ma hover, manina e clic arrivano
-  alla lista: sopra una riga con la destinazione di un collegamento compare la manina, e il clic
-  sul pannello apre la cartella della destinazione (o seleziona la voce sotto). Da fare: col mouse
-  dentro il pannello niente hover né clic su ciò che sta sotto; poi si toglie il "da fare" da
-  DESIGN ("Pannello F12").
-
-- [ ] **Indietro e Avanti ritrovano la voce di ogni passo** (`app.cpp`, `goBack`, cronologia;
-  deciso da Zyruel il 2/12/2026, motivo: si riprende da dove si era; le strade non prese in
-  `idee.md`). Oggi la cronologia ricorda solo i percorsi e Alt+← apre la cartella con il cursore
-  sulla prima voce: entrati in "link" da `z-f-prova` e tornati con Alt+←, il cursore era su
-  "dati-avvio-confronto" e non su "link". Da fare: ogni passo della cronologia ricorda la voce
-  sotto il cursore e Indietro/Avanti la ritrovano per nome (`remapByName`), da qualunque salto si
-  torni (Su, preferito, "Vai a"); va scritto in DESIGN.
-
 - [ ] **Un "messaggio lento 0x0020" (WM_SETCURSOR) di 27,8 ms all'avvio** (z-f-dev, 30/11, prove
   del prompt 009): il mouse era sopra la finestra mentre compariva. Il gestore fa solo test di
   posizione in memoria; al riavvio nello stesso punto non si è ripetuto. Forse il primo
   caricamento del cursore di Windows: da guardare se torna.
-
-- [ ] **Un atlante delle miniature per l'anteprima** (`thumbs.cpp`; deciso da Zyruel il 2/12/2026,
-  motivo: le miniature non devono mai restare vuote; costa 16 MB di memoria video). Oggi lista e
-  anteprima in Icone usano un atlante solo (`kThAtlas`, 64 MB), con i posti grandi quanto il
-  riquadro più grande in uso. Provato da Claude il 2/12 sera a 100% (96 DPI, 2560 × 1440) con
-  `griglia-prova.py`, la lista in Icone al 20% a finestra ingrandita e l'anteprima di una
-  cartella di 150 foto in Icone grandi: posti da 256 px, quindi 256, e F12 "256 sulla GPU
-  (64 MB)"; con l'anteprima a destra stretta al minimo la lista ne mostra circa 270, occupa tutti
-  i posti e le miniature dell'anteprima restano vuote (solo i nomi). A 175% i posti sono 81 e il
-  limite arriva prima. Da fare: un atlante piccolo solo per l'anteprima (2048 px, 16 MB, 64 posti
-  da 256 px), creato al primo uso, e i posti dell'atlante della lista che seguono solo il riquadro
-  della lista (al 20% migliaia di posti); misurare in F12 e aggiornare ARCHITETTURA ("Memoria").
-  La prova a 175% di `prove\da-verificare.md` si rifà dopo.
-
-- [ ] **Pannello F12 con l'anteprima in basso: copre anche l'anteprima** (`render.cpp`, pannello
-  statistiche; deciso da Zyruel il 2/12/2026, motivo: serve leggere tutto). Oggi il pannello sta
-  tra la riga del percorso e le barre della lista, e con l'anteprima in basso le barre sono quelle
-  sopra l'anteprima (`A.footY` = `A.prevY`): visto il 2/12 sera a 984 × 672, 8 righe per colonna,
-  16 delle circa 70; con la lista al minimo (`PREVIEW_LIST_ROWS`) 2–3. Da fare: con `A.prevBottom`
-  il pannello scende fino alle barre dell'anteprima; cambia DESIGN ("Pannello F12", "tra la riga
-  del percorso e le barre della lista").
-
-- [ ] **F5 riconta anche le sottocartelle dirette** (`dirsize.cpp`, `dirSizeForget` dalla
-  ricarica in `app.cpp`; deciso da Zyruel il 2/12/2026, motivo: F5 deve mostrare il vero). Oggi la
-  ricarica dimentica il totale della cartella aperta e di quelle sopra, non delle sottocartelle,
-  che restano "fresche" per `DS_FRESH` (60 s): un file messo in una sottocartella non cambia la
-  sua dimensione né il suo gruppo per Dimensione con F5, solo dopo un minuto. Da fare: F5 (non le
-  ricariche da notifica) dimentica anche i totali delle sottocartelle dirette; aggiornare
-  ARCHITETTURA ("I risultati restano in memoria per `DS_FRESH`").
-
-- [ ] **Allargando Tipo o Data cede Nome, non Destinazione** (`app.cpp`, `layoutItems`, e
-  `listmouse.cpp`, `colSetWidth`; visto l'1/12): DESIGN (colonne di Dettagli) dice "allargando una
-  colonna, lo spazio lo cede Destinazione, fino al suo minimo", come il commit a6150e0, ma a
-  finestra larga cede Nome (prende quello che avanza) e Destinazione resta com'è; Destinazione
-  cede solo quando Nome è al minimo. Da correggere il codice secondo DESIGN e riscrivere la prova
-  "Nome non si muove" di `prove\da-verificare.md` (tolta il 2/12 in 3dc5b24).

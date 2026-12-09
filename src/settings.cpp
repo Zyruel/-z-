@@ -29,9 +29,9 @@
 //   dialoghi=1             0: i dialoghi Apri e Salva degli altri programmi non saltano alla cartella di [z]f
 //   griglia_dimensione=1   (fino alla 1.0.0-beta.5) misura della griglia: si legge solo per le righe
 //                          "griglia" di viste.txt, che diventano Icone piccole, medie o grandi
-//   riapri_schede=0        1: la finestra principale riapre all'avvio le schede che aveva alla chiusura (schede.txt)
+//   riapri_schede=0        1: all'avvio si riaprono tutte le finestre con le schede che avevano alla chiusura (schede.txt)
 //   finestre_separate=0    1: una cartella aperta da fuori (doppio clic, altri programmi) apre una finestra nuova, non una scheda
-//   profili_apertura=schede  un profilo scelto prende il posto delle schede della finestra; finestra: si apre in una finestra nuova
+//   profili_apertura=schede  un profilo scelto prende il posto delle finestre aperte; finestra: le sue finestre si aprono nuove
 //   aggiornamenti=1        0: niente controllo automatico degli aggiornamenti (il clic sulla versione nelle opzioni controlla lo stesso)
 //   aggiornamenti_beta=1   anche le beta; senza la riga: sì se la versione in uso è una beta
 //   aggiornamenti_ultimo=0 ultimo controllo degli aggiornamenti (secondi dal 1970): uno al giorno
@@ -238,33 +238,52 @@ static void themeWindow(HWND hwnd) {
     if (set) set(hwnd, 20 /* DWMWA_USE_IMMERSIVE_DARK_MODE */, &dark, sizeof(dark));
 }
 
-// Fondo che GDI disegna prima che D3D sia pronto (e in un ridimensionamento prima del frame)
-static HBRUSH g_bgBrush;
+// Fondo che GDI disegna prima che D3D sia pronto (e in un ridimensionamento prima del frame).
+// Uno per tema, creato al primo uso e mai cancellato: un'altra finestra del processo può avere
+// appena letto dalla classe quello di prima per disegnare il suo fondo
+static HBRUSH g_bgBrush[2];
 static HBRUSH themeBrush() {
-    if (!g_bgBrush) g_bgBrush = CreateSolidBrush((COLORREF)(C_BG & 0xFFFFFF));
-    return g_bgBrush;
+    HBRUSH& b = g_bgBrush[g_themeLight ? 1 : 0];
+    if (!b) b = CreateSolidBrush((COLORREF)(C_BG & 0xFFFFFF));
+    return b;
+}
+
+// Prima della prima finestra (wWinMain, senza lo stato di una finestra): "Come Windows", il tema
+// predefinito; un tema scelto a mano arriva con impostazioni.txt. Il tempo va in F12 (winRun)
+static double g_themeStartMs = -1;
+static void themeStart() {
+    double t0 = nowMs();
+    themeColors(themeSystemLight());
+    g_themeStartMs = nowMs() - t0;
 }
 
 // Mette in uso il tema voluto, se non lo è già: colori, cornice, fondo delle due classi di finestra.
-// Il tempo va in F12, anche quando il tema resta (con "Come Windows" è la lettura del registro)
+// Il tempo va in F12, anche quando il tema resta (con "Come Windows" è la lettura del registro).
+// Colori e fondo delle classi sono del processo, la cornice di Windows è della finestra: con più
+// finestre la prima che cambia tema cambia i colori, le altre (A.themeLight) solo la loro cornice.
+// "Come Windows" avvisa tutte le finestre insieme: il lock fa cambiare i colori a una sola. Chi
+// disegna intanto in un'altra finestra può avere un frame con i colori mescolati, poi ridisegna
+// con il suo themeApply
+static SRWLOCK g_themeLock = SRWLOCK_INIT;
 static void themeApply() {
     double t0 = nowMs();
-    bool light = themeWanted(), change = light != (g_themeLight != 0);
+    bool light = themeWanted();
+    AcquireSRWLockExclusive(&g_themeLock);
+    bool change = light != (g_themeLight != 0);
     if (change) themeColors(light);
-    // all'avvio, prima della finestra, basta così: la classe nasce col fondo giusto
     if (change && A.hwnd) {
-        themeWindow(A.hwnd);
-        HBRUSH old = g_bgBrush;
-        g_bgBrush = nullptr;
         LONG_PTR b = (LONG_PTR)themeBrush();
         SetClassLongPtrW(A.hwnd, GCLP_HBRBACKGROUND, b);
         if (A.viewWnd) SetClassLongPtrW(A.viewWnd, GCLP_HBRBACKGROUND, b);
-        if (old) DeleteObject(old);
+    }
+    ReleaseSRWLockExclusive(&g_themeLock);
+    if (A.hwnd && A.themeLight != (int)light) { // A.themeLight lo mette winRun con la prima cornice
+        themeWindow(A.hwnd);
+        A.themeLight = light;
         A.dirty = true;
     }
-    double ms = nowMs() - t0;
-    if (!A.hwnd) A.themeStartMs = ms;
-    else { A.themeMs = ms; A.themeChanged = change; }
+    A.themeMs = nowMs() - t0;
+    A.themeChanged = change;
 }
 
 // --- impostazioni -------------------------------------------------------------------------
@@ -275,60 +294,168 @@ static void themeApply() {
 // i loro valori si rimettono sopra quelli letti e si salva (settingsLoaded).
 // Lo stesso vale per gli altri file letti all'avvio: preferiti (favAdopt), viste (viewsLoaded),
 // recenti (recentLoaded), annulla (undoLoaded) non si salvano prima della lettura, e dopo si uniscono.
-static std::string g_setStart;              // "\r\n" + le impostazioni all'avvio, prima di ogni cambiamento
-static std::vector<std::string> g_setEarly; // chiavi cambiate prima che il file fosse letto
+// I due elenchi sono della finestra (A.setStart, A.setEarly): ogni finestra legge il file al suo avvio.
+// Un'impostazione arrivata da un'altra finestra prima del file (settingsFromOther) conta come cambiata
+// qui: il file letto dopo può essere più vecchio.
 
-static std::string settingsText() {
+// L'anteprima di un riquadro (aperta, posizione, misure): quattro chiavi di impostazioni.txt, che
+// con i riquadri tornano anche nel blocco di ognuno in schede.txt e nei profili (tabsSerialize). Un
+// posto solo per il testo e per la lettura, così il file delle impostazioni e le schede salvate
+// restano d'accordo. Con loro viaggiano le cinque chiavi della finestra (winPrevText: barra laterale,
+// Preferiti e Unità, vista dell'anteprima), scritte nel blocco del riquadro attivo: panePrevLine le
+// riconosce tutte, così profili, schede.txt e riavvio le portano senza altri elenchi
+static bool panePrevLine(const std::wstring& l) {
+    size_t eq = l.find(L'=');
+    if (eq == std::wstring::npos) return false;
+    static const wchar_t* const keys[] = { L"anteprima", L"anteprima_posizione", L"anteprima_larghezza", L"anteprima_altezza",
+        L"barra_laterale", L"barra_laterale_larghezza", L"preferiti_aperti", L"unita_aperte", L"anteprima_vista" };
+    for (const wchar_t* k : keys) if (!l.compare(0, eq, k)) return true;
+    return false;
+}
+static std::string panePrevText(const PaneState& s) {
+    return std::string("anteprima=") + (s.prevOpen ? "1" : "0") + "\r\n"
+         + "anteprima_larghezza=" + std::to_string(lroundf(s.prevWidth)) + "\r\n"
+         + "anteprima_posizione=" + (s.prevBottom ? "basso" : "destra") + "\r\n"
+         + "anteprima_altezza=" + std::to_string(lroundf(s.prevHeight)) + "\r\n";
+}
+// Le cinque chiavi della finestra (non del riquadro) di impostazioni.txt, nel testo di un profilo o di
+// schede.txt
+static std::string winPrevText() {
+    return std::string("barra_laterale=") + (A.sideVisible ? "1" : "0") + "\r\n"
+         + "barra_laterale_larghezza=" + std::to_string(lroundf(A.sideWidth)) + "\r\n"
+         + "preferiti_aperti=" + (A.favOpen ? "1" : "0") + "\r\n"
+         + "unita_aperte=" + (A.drvOpen ? "1" : "0") + "\r\n"
+         + "anteprima_vista=" + viewText(A.prevZoom) + "\r\n";
+}
+// Una chiave letta (k, v): true se era una delle cinque della finestra, applicata a A
+static bool winPrevKey(const std::wstring& k, const std::wstring& v) {
+    if (k == L"barra_laterale") A.sideVisible = v != L"0";
+    else if (k == L"barra_laterale_larghezza") {
+        int n = _wtoi(v.c_str()); // il massimo lo decide la finestra (layout)
+        if (n >= (int)ui::SIDE_MIN && n <= 8000) A.sideWidth = (float)n;
+    }
+    else if (k == L"preferiti_aperti") A.favOpen = v != L"0";
+    else if (k == L"unita_aperte") A.drvOpen = v != L"0";
+    else if (k == L"anteprima_vista") {
+        int z = viewParse(v);
+        if (z >= 0) A.prevZoom = z;
+    }
+    else return false;
+    return true;
+}
+// Una chiave letta (k, v): true se era una delle quattro, applicata a s
+static bool panePrevKey(PaneState& s, const std::wstring& k, const std::wstring& v) {
+    if (k == L"anteprima") s.prevOpen = v != L"0";
+    else if (k == L"anteprima_posizione") s.prevBottom = v == L"basso";
+    else if (k == L"anteprima_larghezza") {
+        int n = _wtoi(v.c_str()); // il massimo lo decide la finestra (layout)
+        if (n >= (int)ui::PREVIEW_MIN && n <= 8000) s.prevWidth = (float)n;
+    }
+    else if (k == L"anteprima_altezza") {
+        int n = _wtoi(v.c_str());
+        if (n >= (int)ui::PREVIEW_HMIN && n <= 8000) s.prevHeight = (float)n;
+    }
+    else return false;
+    return true;
+}
+// Le righe dell'anteprima di lines applicate a s, le altre saltate (un riquadro nuovo, senza i
+// ritocchi di previewToggle e previewPlace)
+static void panePrevApply(PaneState& s, const std::vector<std::wstring>& lines) {
+    for (const std::wstring& l : lines) {
+        size_t eq = l.find(L'=');
+        if (eq == std::wstring::npos) continue;
+        std::wstring k = l.substr(0, eq), v = l.substr(eq + 1);
+        // quelle della finestra solo per il riquadro che è nei campi di App: gli altri non le hanno
+        if (!panePrevKey(s, k, v) && &s == static_cast<PaneState*>(&A)) winPrevKey(k, v);
+    }
+}
+
+// Le righe di impostazioni.txt. Con shared, a parte anche quelle di [z]f: con più finestre nel
+// processo (DESIGN §7) barra laterale e anteprima (aperte, misure, posizione, sezioni della barra,
+// vista delle cartelle nell'anteprima) sono di ogni finestra: le scrivono solo panePrevText e
+// winPrevText, così una chiave nuova non si dimentica altrove, e vanno anche nel suo profilo e in schede.txt;
+// le altre sono di [z]f e arrivano a tutte (settingsShare). impostazioni.txt le tiene tutte, come le ha salvate
+// l'ultima finestra
+static std::string settingsText(std::string* shared = nullptr) {
     std::string d;
-    d += "dimensione=" + std::to_string(F.px) + "\r\n";
-    d += "carattere=" + toUtf8(F.face) + "\r\n";
-    d += std::string("barra_laterale=") + (A.sideVisible ? "1" : "0") + "\r\n";
-    d += "barra_laterale_larghezza=" + std::to_string(lroundf(A.sideWidth)) + "\r\n";
-    d += std::string("barra_tempi=") + (A.timesBar ? "1" : "0") + "\r\n";
-    d += std::string("tema=") + toUtf8(kThemeKeys[A.theme]) + "\r\n";
-    d += std::string("animazioni=") + (A.animations ? "1" : "0") + "\r\n";
-    d += std::string("preferiti_aperti=") + (A.favOpen ? "1" : "0") + "\r\n";
-    d += std::string("unita_aperte=") + (A.drvOpen ? "1" : "0") + "\r\n";
+    auto put = [&](const std::string& k, const std::string& v) {
+        std::string l = k + "=" + v + "\r\n";
+        d += l;
+        if (shared) *shared += l;
+    };
+    auto b = [](bool v) { return std::string(v ? "1" : "0"); };
+    put("dimensione", std::to_string(F.px));
+    put("carattere", toUtf8(F.face));
+    put("barra_tempi", b(A.timesBar));
+    put("tema", toUtf8(kThemeKeys[A.theme]));
+    put("animazioni", b(A.animations));
     std::string cols;
     for (int c : kColOrder)
         if (A.colOn >> c & 1) cols += std::string(cols.empty() ? "" : ",") + kCols[c].key;
-    d += "colonne=" + cols + "\r\n";
-    for (int c = 1; c < COL_COUNT; c++)
-        d += std::string("colonna_") + kCols[c].key + "=" + std::to_string(lroundf(A.colW[c])) + "\r\n";
-    d += std::string("estensioni=") + (A.showExt ? "1" : "0") + "\r\n";
-    d += std::string("anteprima=") + (A.prevOpen ? "1" : "0") + "\r\n";
-    d += "anteprima_larghezza=" + std::to_string(lroundf(A.prevWidth)) + "\r\n";
-    d += std::string("anteprima_posizione=") + (A.prevBottom ? "basso" : "destra") + "\r\n";
-    d += "anteprima_altezza=" + std::to_string(lroundf(A.prevHeight)) + "\r\n";
-    d += "anteprima_vista=" + viewText(A.prevZoom) + "\r\n";
-    d += std::string("anteprima_formattata=") + (A.prevFormat ? "1" : "0") + "\r\n";
-    d += "carattere_anteprima=" + toUtf8(FM.face) + "\r\n";
-    d += std::string("annulla_dopo_riavvio=") + (A.undoPersist ? "1" : "0") + "\r\n";
-    d += std::string("menu_completo=") + (A.shellMenu ? "1" : "0") + "\r\n";
-    d += std::string("dimensione_cartelle=") + (A.dirSizes ? "1" : "0") + "\r\n";
-    d += std::string("dialoghi=") + (A.dialogJump ? "1" : "0") + "\r\n";
-    d += std::string("riapri_schede=") + (A.reopenTabs ? "1" : "0") + "\r\n";
-    d += std::string("finestre_separate=") + (A.separateWindows ? "1" : "0") + "\r\n";
-    d += std::string("profili_apertura=") + (A.profileNewWindow ? "finestra" : "schede") + "\r\n";
-    d += std::string("aggiornamenti=") + (A.updAuto ? "1" : "0") + "\r\n";
-    if (A.updBeta >= 0) d += std::string("aggiornamenti_beta=") + (A.updBeta ? "1" : "0") + "\r\n";
-    d += "aggiornamenti_ultimo=" + std::to_string(A.updLast) + "\r\n";
+    put("colonne", cols);
+    for (int c = 1; c < COL_COUNT; c++) put(std::string("colonna_") + kCols[c].key, std::to_string(lroundf(A.colW[c])));
+    put("estensioni", b(A.showExt));
+    d += panePrevText(A); // della finestra, non di [z]f: non vanno a `shared`
+    d += winPrevText();
+    put("anteprima_formattata", b(A.prevFormat));
+    put("carattere_anteprima", toUtf8(FM.face));
+    put("annulla_dopo_riavvio", b(A.undoPersist));
+    put("menu_completo", b(A.shellMenu));
+    put("dimensione_cartelle", b(A.dirSizes));
+    put("dialoghi", b(A.dialogJump));
+    put("riapri_schede", b(A.reopenTabs));
+    put("finestre_separate", b(A.separateWindows));
+    put("profili_apertura", A.profileNewWindow ? "finestra" : "schede");
+    put("aggiornamenti", b(A.updAuto));
+    if (A.updBeta >= 0) put("aggiornamenti_beta", b(A.updBeta != 0));
+    put("aggiornamenti_ultimo", std::to_string(A.updLast));
     return d;
 }
 
 // Prima di avviare il thread veloce: i valori predefiniti, per riconoscere poi quelli cambiati
 static void settingsMarkStart() {
-    g_setStart = "\r\n" + settingsText();
+    A.setStart = "\r\n" + settingsText();
+}
+
+// Mette le righe di lines in into, al posto di quelle con la stessa chiave
+static void settingsMerge(std::string& into, const std::string& lines) {
+    for (size_t i = 0, e; (e = lines.find("\r\n", i)) != std::string::npos; i = e + 2) {
+        size_t eq = lines.find('=', i);
+        if (eq == std::string::npos || eq > e) continue;
+        std::string key = "\r\n" + lines.substr(i, eq + 1 - i);
+        size_t at = ("\r\n" + into).find(key); // in into la riga comincia proprio a at
+        if (at != std::string::npos) into.erase(at, into.find("\r\n", at) + 2 - at);
+        into.append(lines, i, e + 2 - i);
+    }
+}
+
+// Un'impostazione di [z]f cambiata qui va alle altre finestre del processo (WM_APP_SETTINGS,
+// settingsFromOther, winsShare): solo le righe cambiate, così due cambi che si incrociano in due
+// finestre arrivano tutti e due a tutte. Un messaggio invece di un lock sulle impostazioni: il thread
+// di ogni finestra legge le sue impostazioni a ogni frame, e lì un lock costerebbe sempre; il
+// messaggio solo quando cambiano. Prima di impostazioni.txt (A.sideFastDone falso) no: le altre hanno
+// già il file, e questa manderebbe i valori predefiniti; le chiavi cambiate intanto partono con
+// settingsLoaded
+static void settingsShare(const std::string& shared) {
+    std::string old = "\r\n" + A.setShared, changed;
+    for (size_t i = 0, e; (e = shared.find("\r\n", i)) != std::string::npos; i = e + 2)
+        if (old.find("\r\n" + shared.substr(i, e + 2 - i)) == std::string::npos) changed.append(shared, i, e + 2 - i);
+    A.setShared = shared;
+    if (changed.empty()) return; // cambiata un'impostazione della finestra, o niente
+    uint64_t seq = winsShare(changed);
+    for (size_t i = 0, e; (e = changed.find("\r\n", i)) != std::string::npos; i = e + 2)
+        A.setSeq[changed.substr(i, changed.find('=', i) - i)] = seq;
 }
 
 static void settingsSave() {
-    std::string d = settingsText();
-    if (A.sideFastDone) { saveDataAsync(L"impostazioni.txt", std::move(d)); return; }
+    sessionTouch(); // l'anteprima di ogni riquadro torna con le sue schede (tabsSerialize): schede.txt solo se è cambiato
+    std::string shared, d = settingsText(&shared);
+    if (A.sideFastDone) { settingsShare(shared); saveDataAsync(L"impostazioni.txt", std::move(d)); return; }
     for (size_t i = 0, e; (e = d.find("\r\n", i)) != std::string::npos; i = e + 2) {
         std::string line = d.substr(i, e - i);
-        if (g_setStart.find("\r\n" + line + "\r\n") != std::string::npos) continue; // come all'avvio
+        if (A.setStart.find("\r\n" + line + "\r\n") != std::string::npos) continue; // come all'avvio
         std::string key = line.substr(0, line.find('='));
-        if (std::find(g_setEarly.begin(), g_setEarly.end(), key) == g_setEarly.end()) g_setEarly.push_back(key);
+        if (std::find(A.setEarly.begin(), A.setEarly.end(), key) == A.setEarly.end()) A.setEarly.push_back(key);
     }
 }
 
@@ -342,18 +469,12 @@ static bool settingsApply(const std::vector<std::wstring>& lines) {
         std::wstring k = l.substr(0, eq), v = l.substr(eq + 1);
         if (k == L"dimensione") { int n = _wtoi(v.c_str()); if (n >= ui::FONT_MIN && n <= ui::FONT_MAX) px = n; }
         else if (k == L"carattere" && !v.empty() && v.size() < LF_FACESIZE) face = v;
-        else if (k == L"barra_laterale") A.sideVisible = v != L"0";
-        else if (k == L"barra_laterale_larghezza") {
-            int n = _wtoi(v.c_str()); // il massimo lo decide la finestra (layout)
-            if (n >= (int)ui::SIDE_MIN && n <= 8000) A.sideWidth = (float)n;
-        }
+        else if (winPrevKey(k, v)) {}
         else if (k == L"barra_tempi") A.timesBar = v == L"1";
         else if (k == L"tema") {
             for (int t = 0; t < THEME_COUNT; t++) if (v == kThemeKeys[t]) A.theme = t;
         }
         else if (k == L"animazioni") A.animations = v != L"0";
-        else if (k == L"preferiti_aperti") A.favOpen = v != L"0";
-        else if (k == L"unita_aperte") A.drvOpen = v != L"0";
         else if (k == L"colonne") {
             A.colOn = 0;
             for (size_t i = 0; i <= v.size();) {
@@ -372,21 +493,8 @@ static bool settingsApply(const std::vector<std::wstring>& lines) {
             if (n >= (int)ui::COL_MIN && n <= 4000) A.colW[colByKey(k.substr(8))] = (float)n;
         }
         else if (k == L"estensioni") A.showExt = v != L"0";
-        else if (k == L"anteprima") A.prevOpen = v != L"0";
-        else if (k == L"anteprima_vista") {
-            int z = viewParse(v);
-            if (z >= 0) A.prevZoom = z;
-        }
-        else if (k == L"anteprima_larghezza") {
-            int n = _wtoi(v.c_str()); // il massimo lo decide la finestra (layout)
-            if (n >= (int)ui::PREVIEW_MIN && n <= 8000) A.prevWidth = (float)n;
-        }
-        else if (k == L"anteprima_posizione") A.prevBottom = v == L"basso";
+        else if (panePrevKey(A, k, v)) {}
         else if (k == L"anteprima_formattata") A.prevFormat = v != L"0";
-        else if (k == L"anteprima_altezza") {
-            int n = _wtoi(v.c_str()); // il massimo lo decide la finestra (layout)
-            if (n >= (int)ui::PREVIEW_HMIN && n <= 8000) A.prevHeight = (float)n;
-        }
         else if (k == L"annulla_dopo_riavvio") A.undoPersist = v == L"1";
         else if (k == L"menu_completo") A.shellMenu = v == L"1";
         else if (k == L"dimensione_cartelle") A.dirSizes = v != L"0";
@@ -414,21 +522,23 @@ static bool settingsApply(const std::vector<std::wstring>& lines) {
 // quelli cambiati dall'utente prima del suo arrivo. true se il carattere è cambiato (va ricreato)
 static bool settingsLoaded(const std::vector<std::wstring>& lines) {
     std::vector<std::wstring> early; // prima di settingsApply, che li sovrascrive
-    if (!g_setEarly.empty()) {
+    if (!A.setEarly.empty()) {
         std::string d = settingsText();
         for (size_t i = 0, e; (e = d.find("\r\n", i)) != std::string::npos; i = e + 2) {
             std::string line = d.substr(i, e - i);
-            if (std::find(g_setEarly.begin(), g_setEarly.end(), line.substr(0, line.find('='))) != g_setEarly.end())
+            if (std::find(A.setEarly.begin(), A.setEarly.end(), line.substr(0, line.find('='))) != A.setEarly.end())
                 early.push_back(fromUtf8(line));
         }
     }
     bool font = settingsApply(lines);
+    A.setShared.clear();
+    settingsText(&A.setShared); // come le altre finestre: dal file (le chiavi cambiate prima, sotto, partono)
     if (!early.empty()) {
         font = settingsApply(early) || font;
         settingsSave();
     }
-    g_setEarly.clear();
-    std::string().swap(g_setStart);
+    A.setEarly.clear();
+    std::string().swap(A.setStart);
     return font;
 }
 

@@ -36,7 +36,9 @@ struct Marquee {
     std::vector<uint8_t> base;  // selezione prima del clic (per indice di voce)
     int sel = 0, anchor = -1;   // cursore e ancora prima del clic
     bool lost = false;          // chiuso col tasto ancora premuto (un'altra cartella, Esc): fino al rilascio niente hover né tooltip
-} MQ;
+};
+static thread_local Marquee* t_mq = nullptr; // della finestra (base.h, ZF_WIN; winStateNew)
+#define MQ ZF_WIN(t_mq, "MQ")
 
 static bool boxHit(const Box& b, float x, float y) { return x >= b.x && x < b.x + b.w && y >= b.y && y < b.y + b.h; }
 
@@ -326,7 +328,7 @@ static bool mqCancel() {
 // Contorno 1 px C_SEL_EDGE, fondo C_MARQUEE, angoli squadrati come in Windows; dentro la lista in
 // cui è partito (preview: si sta disegnando l'anteprima)
 static void drawMarquee(bool preview) {
-    if (!MQ.active || MQ.preview != preview) return;
+    if (!MQ.active || MQ.preview != preview || g_paneOther) return; // MQ è della finestra: del riquadro attivo
     float top = A.listTop, bot = A.listTop + A.listH, l0 = A.listX, r0 = itemsRight();
     float ox, oy;
     scrollOffset(ox, oy);
@@ -335,29 +337,26 @@ static void drawMarquee(bool preview) {
     float xa = std::min(std::max(MQ.x0 - ox, l0), r0), xb = std::min(std::max((float)MQ.x, l0), r0);
     float x = floorf(std::min(xa, xb)), y = floorf(std::min(ya, yb));
     float w = std::max(1.0f, floorf(std::max(xa, xb)) - x), h = std::max(1.0f, floorf(std::max(ya, yb)) - y);
-    rect(x, y, w, h, C_MARQUEE);
-    rect(x, y, w, 1, C_SEL_EDGE);
-    rect(x, y + h - 1, w, 1, C_SEL_EDGE);
-    rect(x, y, 1, h, C_SEL_EDGE);
-    rect(x + w - 1, y, 1, h, C_SEL_EDGE);
+    drawMarqueeRect(x, y, w, h);
 }
 
 // --- colonne --------------------------------------------------------------------------------
 // Larghezza w (pixel) per la colonna comandata dal bordo b: tra il minimo e lo spazio che lascia
 // al nome il suo minimo (Destinazione anche non più larga di Nome, linkMax). Pannelli: tra il
-// minimo e la frazione massima della finestra; l'anteprima anche entro quello che la lista lascia
-// con le colonne al minimo (in basso: con PREVIEW_LIST_ROWS righe; lì w è l'altezza)
+// minimo e la frazione massima della finestra (l'anteprima: del riquadro); l'anteprima anche entro
+// quello che la lista lascia con le colonne al minimo (in basso: con PREVIEW_LIST_ROWS righe; lì w è
+// l'altezza)
 static void colSetWidth(int b, float w) {
     float mn, mx;
     if (b == EDGE_SIDE) {
         mn = px(ui::SIDE_MIN);
-        mx = floorf(G.w * ui::SIDE_MAX);
+        mx = sideMaxW();
     } else if (edgeVertical(b)) {
         mn = px(ui::PREVIEW_HMIN);
-        mx = std::min(floorf(G.h * ui::PREVIEW_MAX), previewRoomH());
+        mx = std::min(floorf(A.paneH * ui::PREVIEW_MAX), previewRoomH());
     } else if (b == EDGE_PREVIEW) {
         mn = px(ui::PREVIEW_MIN);
-        mx = std::min(floorf(G.w * ui::PREVIEW_MAX), previewRoom());
+        mx = std::min(floorf(A.paneW * ui::PREVIEW_MAX), previewRoom());
     } else {
         mn = px(ui::COL_MIN);
         float others = 0; // le altre colonne mostrate, Destinazione esclusa
@@ -369,6 +368,18 @@ static void colSetWidth(int b, float w) {
     }
     w = std::max(mn, std::min(floorf(w), std::max(mn, mx)));
     colChosen(b) = (w + 0.5f) / A.scale; // px() lo riporta esattamente a w
+    // Allargando un'altra colonna lo spazio lo cede Destinazione, fino al suo minimo, e solo dopo
+    // Nome (DESIGN, colonne di Dettagli): Nome non si muove. Si conta dalla larghezza di partenza
+    // (trascinando, quella alla pressione), così tornando indietro Destinazione si riprende lo spazio.
+    // Solo se Destinazione era mostrata alla larghezza scelta: ristretta dal layout (finestra
+    // stretta, linkMax) la stretta è temporanea e non diventa la scelta salvata
+    if (b < COL_COUNT && b != COL_LINK && A.colWd[COL_LINK] > 0) {
+        bool drag = A.colDrag == b;
+        float w0 = drag ? A.colDragW0 : A.colWd[b], l0 = drag ? A.colDragLinkW0 : A.colWd[COL_LINK];
+        float lsaved = drag ? A.colDragLinkSaved : A.colW[COL_LINK];
+        if (l0 > 0 && l0 >= px(lsaved) && w > w0) A.colW[COL_LINK] = (std::max(mn, l0 - (w - w0)) + 0.5f) / A.scale;
+        else A.colW[COL_LINK] = lsaved;
+    }
     A.dirty = true;
 }
 
@@ -379,6 +390,8 @@ static void colDragStart(int b, int x, int y) {
     A.colDragX0 = edgeVertical(b) ? y : x;
     A.colDragW0 = colShown(b);
     A.colDragSaved = colChosen(b);
+    A.colDragLinkW0 = A.colWd[COL_LINK];
+    A.colDragLinkSaved = A.colW[COL_LINK];
     SetCapture(A.hwnd);
     SetCursor(LoadCursorW(nullptr, edgeVertical(b) ? IDC_SIZENS : IDC_SIZEWE)); // con il mouse catturato WM_SETCURSOR non arriva
     A.dirty = true;
@@ -388,6 +401,7 @@ static void colDragMove(int x, int y) {
     int at = edgeVertical(A.colDrag) ? y : x;
     if (at == A.colDragX0) { // tornato al punto di partenza: il valore di prima, non quello ristretto
         colChosen(A.colDrag) = A.colDragSaved;
+        A.colW[COL_LINK] = A.colDragLinkSaved; // anche Destinazione, se aveva ceduto
         A.dirty = true;
         return;
     }
@@ -407,9 +421,10 @@ static void panelEdgeReset(int b) { // doppio clic sul bordo di un pannello
 static bool colDragEnd(bool keep) {
     if (A.colDrag < 0) return false;
     float& v = colChosen(A.colDrag);
+    bool col = A.colDrag < COL_COUNT; // una colonna: Destinazione può aver ceduto (colSetWidth)
     A.colDrag = -1;
-    if (!keep) v = A.colDragSaved;
-    else if (v != A.colDragSaved) settingsSave(); // una volta sola, al rilascio
+    if (!keep) { v = A.colDragSaved; if (col) A.colW[COL_LINK] = A.colDragLinkSaved; }
+    else if (v != A.colDragSaved || (col && A.colW[COL_LINK] != A.colDragLinkSaved)) settingsSave(); // una volta sola, al rilascio
     if (GetCapture() == A.hwnd) ReleaseCapture();
     A.dirty = true;
     return true;

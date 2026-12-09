@@ -929,7 +929,8 @@ struct ZipJob {
     uint64_t bytes = 0;
     double ms = 0;
 };
-// Per tipo, l'ultima richiesta: una copia o un trascinamento superati smettono di estrarre
+// Per tipo, l'ultima richiesta di qualsiasi finestra (zipout.cpp, g_zipGen): una copia o un
+// trascinamento superati smettono di estrarre
 static volatile LONG64 g_zipLatest[ZJ_KINDS] = {};
 
 static DWORD WINAPI zipJobThread(void* p) {

@@ -187,33 +187,42 @@ static bool setDefault(bool on) {
     return ok;
 }
 
-// Scrittura del registro e SHChangeNotify (che avvisa Explorer e può aspettarlo) su un thread
-static bool g_defaultBusy = false;
+// Scrittura del registro e SHChangeNotify (che avvisa Explorer e può aspettarlo) su un thread. Una
+// alla volta nel processo, da qualsiasi finestra: il registro è uno
+static volatile LONG g_defaultBusy = 0;
+
+struct DefaultJob { HWND hwnd; bool on; }; // la finestra che aspetta l'esito: il thread non legge A
 
 static DWORD WINAPI defaultThread(void* p) {
-    bool on = p != nullptr;
+    DefaultJob j = *(DefaultJob*)p;
+    delete (DefaultJob*)p;
     double t0 = nowMs();
     HRESULT co = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE); // SHChangeNotify
-    bool ok = setDefault(on);
+    bool ok = setDefault(j.on);
     if (SUCCEEDED(co)) CoUninitialize();
-    hitchLog("al posto di Explorer", on, nowMs() - t0); // raro: il tempo si registra sempre
-    PostMessageW(A.hwnd, WM_APP_DEFAULT, on, ok);
+    hitchLog("al posto di Explorer", j.on, nowMs() - t0); // raro: il tempo si registra sempre
+    InterlockedExchange(&g_defaultBusy, 0); // qui e non all'esito: la finestra può chiudersi prima
+    // A tutte le finestre, che rileggono l'interruttore (una può aver avuto "Modifica del registro in
+    // corso"); l'avviso dell'esito solo a chi l'ha chiesto (bit 1 di lParam)
+    winsEach([&](HWND h, const std::shared_ptr<WinLive>&) {
+        PostMessageW(h, WM_APP_DEFAULT, j.on, (ok ? 1 : 0) | (h == j.hwnd ? 2 : 0));
+    });
     return 0;
 }
 
 static void toggleDefault() {
     if (kDefaultLocked) { notice(L"Nella build di prova l'interruttore non cambia il registro: lo cambia z-f.exe", true); return; }
-    if (g_defaultBusy) return;
+    // Il secondo clic (anche da un'altra finestra) non cambia niente, e lo dice (DESIGN §7, "Avvisi")
+    if (InterlockedCompareExchange(&g_defaultBusy, 1, 0)) { notice(L"Modifica del registro in corso", true); return; }
     bool on = defaultState() != 1; // lettura del registro: microsecondi
-    HANDLE h = CreateThread(nullptr, 0, defaultThread, on ? (void*)1 : nullptr, 0, nullptr);
-    if (!h) { notice(L"Impossibile modificare il registro", false); return; }
+    DefaultJob* j = new DefaultJob{ A.hwnd, on };
+    HANDLE h = CreateThread(nullptr, 0, defaultThread, j, 0, nullptr);
+    if (!h) { delete j; InterlockedExchange(&g_defaultBusy, 0); notice(L"Impossibile modificare il registro", false); return; }
     CloseHandle(h);
-    g_defaultBusy = true;
 }
 
 // Esito di toggleDefault (WM_APP_DEFAULT)
 static void onDefaultDone(bool on, bool ok) {
-    g_defaultBusy = false;
     if (!ok) notice(L"Impossibile modificare il registro", false);
     else notice(on ? L"[z]f apre cartelle, unità e zip al posto di Explorer (anche Win+E)" : L"Ripristinato Explorer", true);
 }

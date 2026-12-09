@@ -6,11 +6,11 @@
 
 // I comandi (MenuId) stanno in app.h, perché anche i tooltip ne mostrano le scorciatoie.
 
-static int g_dropChoice = 0; // voce scelta nel menu del trascinamento col tasto destro (0: nessuna)
+static thread_local int g_dropChoice = 0; // voce scelta nel menu del trascinamento col tasto destro (0: nessuna)
 // Quando un clic ha eseguito una voce o chiuso il menu da fuori: il secondo clic di un doppio clic
 // arriva a menu chiuso e non deve aprire la voce della lista che intanto è sotto il mouse (come
 // GT.closedAt per "Vai a" e OP.closedAt per le opzioni)
-static double g_menuClickAt = -1e18;
+static thread_local double g_menuClickAt = -1e18;
 
 static void menuClose() {
     if (!A.menu.open) return;
@@ -19,19 +19,73 @@ static void menuClose() {
     A.dirty = true;
 }
 
+// Un menu che scorre mostra le voci che stanno nella sua altezza. I separatori sono più bassi delle
+// voci, così quante voci si vedono dipende da dove si è scorso: si contano a ogni passo
+static float menuItemH(int i) { const PopupMenu& m = A.menu; return m.items[i].id ? m.ih : m.sepH; }
+static int menuFitFrom(int first) { // quante voci da first stanno nel menu
+    const PopupMenu& m = A.menu;
+    float room = m.h - m.vpad * 2 + 0.5f, h = 0;
+    int i = first;
+    for (; i < (int)m.items.size() && h + menuItemH(i) <= room; i++) h += menuItemH(i);
+    return std::max(1, i - first);
+}
+static int menuFirstFor(int last) { // la prima voce da cui si vede fino a last compresa
+    const PopupMenu& m = A.menu;
+    float room = m.h - m.vpad * 2 + 0.5f, h = menuItemH(last);
+    int first = last;
+    while (first > 0 && h + menuItemH(first - 1) <= room) h += menuItemH(--first);
+    return first;
+}
+
+// Un menu scorso non comincia con un separatore (una linea come prima riga): si va alla voce dopo,
+// o, salendo (up), a quella prima, altrimenti la rotellina in su si fermerebbe sul separatore
+static int menuTopAt(int first, bool up) {
+    const PopupMenu& m = A.menu;
+    int n = (int)m.items.size();
+    if (first <= 0 || first >= n || m.items[first].id) return first;
+    return up ? first - 1 : std::min(first + 1, n - 1); // due separatori di fila non ci sono (menuSep)
+}
+static int menuMaxFirst() { return menuTopAt(menuFirstFor((int)A.menu.items.size() - 1), false); }
+
+// Altezza in pixel delle voci da a (compresa) a b (esclusa)
+static float menuSpanH(int a, int b) {
+    float h = 0;
+    for (int i = a; i < b; i++) h += menuItemH(i);
+    return h;
+}
+
+// La barra di scorrimento (drawMenu) in pixel: le voci visibili cambiano scorrendo, perché i
+// separatori sono più bassi, e contate in voci il cursore cambierebbe lunghezza. La parte visibile è
+// quella dell'ultima posizione, così il cursore è lungo sempre uguale e in fondo arriva in fondo.
+// Totale e ultima pagina li calcola menuPlace (menuScrollMeasure): non cambiano scorrendo
+static void menuScrollMeasure() {
+    PopupMenu& m = A.menu;
+    m.allH = menuSpanH(0, (int)m.items.size());
+    m.lastPageH = m.allH - menuSpanH(0, menuMaxFirst());
+}
+static void menuScrollPx(float& first, float& visible, float& n) {
+    const PopupMenu& m = A.menu;
+    n = m.allH;
+    first = m.visible < (int)m.items.size() ? menuSpanH(0, m.first) : 0; // solo un menu che scorre
+    visible = m.lastPageH;
+}
+
 // La voce sotto il cursore da tastiera resta nella parte visibile di un menu che scorre
 static void menuEnsureVisible() {
     PopupMenu& m = A.menu;
-    if (m.hot < 0) return;
-    if (m.hot < m.first) m.first = m.hot;
-    if (m.hot >= m.first + m.visible) m.first = m.hot - m.visible + 1;
+    if (m.items.empty()) return;
+    if (m.hot >= 0 && m.hot < m.first) m.first = m.hot;
+    else if (m.hot >= m.first + m.visible) m.first = menuTopAt(menuFirstFor(m.hot), false);
+    m.first = std::max(0, std::min(m.first, menuMaxFirst()));
+    m.visible = menuFitFrom(m.first);
 }
 
 // Rotellina sopra un menu che scorre
 static void menuScroll(int lines) {
     PopupMenu& m = A.menu;
-    int maxFirst = std::max(0, (int)m.items.size() - m.visible);
-    m.first = std::max(0, std::min(maxFirst, m.first + lines));
+    int maxFirst = menuMaxFirst();
+    m.first = std::min(maxFirst, menuTopAt(std::max(0, std::min(maxFirst, m.first + lines)), lines < 0));
+    m.visible = menuFitFrom(m.first);
     A.dirty = true;
 }
 
@@ -94,9 +148,10 @@ static void menuOpenSide(float cx, float cy, int i) {
             menuAdd(L"Sposta su", M_SIDE_UP, i > 0);
             menuAdd(L"Sposta giù", M_SIDE_DOWN, i + 1 < (int)A.favs.size());
         }
+        // Togli, Disconnetti, Elimina: da soli, prima di Proprietà come nel menu della lista
         SideRemove r = sideRemove(*it);
-        if (r.label) menuAdd(r.label, r.id, r.on);
-        if (!fav) menuAdd(L"Proprietà", M_SIDE_PROPS);
+        if (r.label) { menuSep(); menuAdd(r.label, r.id, r.on); }
+        if (!fav) { menuSep(); menuAdd(L"Proprietà", M_SIDE_PROPS); }
     }
     menuPlace(cx, cy, false, t0);
 }
@@ -113,9 +168,9 @@ static void menuOpenSideOff(int i) {
     std::wstring remote, local;
     if (sideNetTarget(*it, remote, local)) menuAdd(L"Ricollega\x2026", M_NET_RECONNECT, !g_netBusy); // non per una lettera che non c'è
     SideRemove r = sideRemove(*it);
-    if (r.label) menuAdd(r.label, r.id, r.on);
+    if (r.label) { menuSep(); menuAdd(r.label, r.id, r.on); }
     float rowY = sideItemY(i);
-    menuPlace(sideOffX(i), rowY + A.sideItemH, false, t0);
+    menuPlace(sideGlyphX(i), rowY + A.sideItemH, false, t0);
     // Sotto non ci sta: sopra la riga, non sopra il glifo. Il secondo clic di un doppio clic cadrebbe
     // nel menu e al rilascio eseguirebbe la voce lì sotto ("Disconnetti", che Ctrl+Z non annulla)
     if (m.y < rowY + A.sideItemH) m.y = std::max(px(ui::GAP_XS), floorf(rowY - m.h));
@@ -129,6 +184,9 @@ static void menuOpenTab(float cx, float cy, int i) {
     m.target = i;
     menuAdd(L"Nuova scheda", M_TAB_NEW);
     menuAdd(L"Nuova finestra", M_NEW_WINDOW);
+    menuSep();
+    menuAdd(L"Dividi a destra", M_SPLIT_RIGHT); // il riquadro attivo, sulla stessa cartella (DESIGN §7)
+    menuAdd(L"Dividi in basso", M_SPLIT_DOWN);
     menuSep();
     menuAdd(L"Chiudi scheda", M_TAB_CLOSE);
     menuAdd(L"Chiudi le altre schede", M_TAB_OTHERS, A.tabs.size() > 1);
@@ -259,7 +317,7 @@ static void menuOpenHeader(float cx, float cy) {
 // "Raggruppa per…": "Nessun gruppo" e le colonne per cui si raggruppa (colGroupable), con la spunta
 // sulla scelta attuale; una scelta sola, quindi il clic chiude il menu. Si apre al posto del menu
 // delle colonne (x, y: il suo angolo in alto a sinistra). Scelto da tastiera, con la prima voce attiva
-static bool g_menuByKey = false; // la voce che si sta eseguendo è stata scelta da tastiera (menuKey)
+static thread_local bool g_menuByKey = false; // la voce che si sta eseguendo è stata scelta da tastiera (menuKey)
 static void menuOpenGroup(float x, float y) {
     double t0 = nowMs();
     PopupMenu& m = A.menu;
@@ -364,8 +422,17 @@ static void menuOpen(float cx, float cy, POINT screenPt, bool background, bool f
         }
         menuAdd(L"Copia percorso", M_COPYPATH);
         menuSep();
+        if (!drives) { // valgono per la cartella mostrata, come sullo sfondo: non serve cercare uno spazio vuoto
+            menuAdd(L"Nuova cartella", M_NEWFOLDER, !zip);
+            menuAdd(L"Nuovo file", M_NEWFILE, !zip);
+            menuSep();
+        }
+        // Le azioni che tolgono qualcosa vanno da sole, in fondo alle nostre e prima di Proprietà e
+        // Altre opzioni…, così non si prendono per sbaglio al posto di quella accanto (DESIGN §7,
+        // "Menu contestuale"; scelta di Zyruel)
         if (!drives) {
             menuAdd(L"Rinomina", M_RENAME, single && !zip);
+            menuSep();
             menuAdd(L"Sposta nel Cestino", M_DELETE, !zip);
             menuSep();
         } else if (single) { // un'unità: il "togli" della sua voce nella barra ("Disconnetti" se è di rete)
@@ -380,6 +447,7 @@ static void menuOpen(float cx, float cy, POINT screenPt, bool background, bool f
         menuAdd(undoLabel(false), M_UNDO, undoCan(false)); // dopo Incolla, come in Explorer
         if (undoCan(true)) menuAdd(undoLabel(true), M_REDO); // Ripeti solo quando c'è, come in Explorer
         menuAdd(L"Nuova cartella", M_NEWFOLDER, !zip);
+        menuAdd(L"Nuovo file", M_NEWFILE, !zip);
         menuAdd(L"Aggiorna", M_REFRESH);
         menuAddView();
         menuSep();
@@ -425,16 +493,16 @@ static void menuPlace(float cx, float cy, bool fromKeyboard, double t0) {
     }
     m.iconW = icons ? (float)I.size + px(ui::GAP_M) : 0;
     m.w = floorf(std::min((float)G.w - px(ui::GAP_S), lw + kw + m.iconW + m.pad * 2 + (kw > 0 ? px(ui::MENU_KEYS_GAP) : 0)));
-    // Troppe voci per la finestra: si mostrano quelle che stanno e si scorre (voce per voce)
+    // Troppe voci per la finestra: si mostrano quelle che stanno e si scorre (voce per voce). Senza
+    // separatori il menu è alto un numero intero di voci; con i separatori quante se ne vedono cambia
+    // scorrendo (menuFitFrom) e il menu prende tutta l'altezza che ha
     m.first = 0;
     m.visible = (int)m.items.size();
-    float below = G.h - px(ui::GAP_S) - cy, above = cy - px(ui::GAP_S);
-    if (!seps && h > std::max(below, above)) {
-        float avail = std::max(below, above);
-        m.visible = std::max(1, (int)((avail - m.vpad * 2) / m.ih));
-        h = m.visible * m.ih + m.vpad * 2;
-    }
+    float below = G.h - px(ui::GAP_S) - cy, above = cy - px(ui::GAP_S), avail = std::max(below, above);
+    if (h > avail) h = seps ? floorf(avail) : std::max(1, (int)((avail - m.vpad * 2) / m.ih)) * m.ih + m.vpad * 2;
     m.h = h;
+    m.visible = menuFitFrom(0);
+    menuScrollMeasure();
     // Dentro la finestra: se non c'è spazio sotto si apre verso l'alto, a destra verso sinistra
     float edge = px(ui::GAP_XS); // mai a filo del bordo della finestra
     m.x = cx + m.w > G.w - edge ? std::max(edge, cx - m.w) : cx;
@@ -473,11 +541,12 @@ static int menuHit(int x, int y) {
     return -1;
 }
 
-// Un processo da creare (newWindowStart); fail è un testo fisso, l'avviso se non parte
-struct NewWin { HWND hwnd; std::wstring exe, cmd; const wchar_t* fail; };
+// Un processo da creare (procStart); fail è un testo fisso, l'avviso se non parte. Lo stesso per una
+// finestra di [z]f che non parte (winRun): exe e cmd vuoti
+struct ProcStart { HWND hwnd; std::wstring exe, cmd; const wchar_t* fail; };
 
-static DWORD WINAPI newWindowThread(void* p) {
-    NewWin* w = (NewWin*)p;
+static DWORD WINAPI procStartThread(void* p) {
+    ProcStart* w = (ProcStart*)p;
     STARTUPINFOW si = {};
     si.cb = sizeof(si);
     PROCESS_INFORMATION pi;
@@ -488,36 +557,36 @@ static DWORD WINAPI newWindowThread(void* p) {
         return 0;
     }
     DWORD e = GetLastError();
-    if (!PostMessageW(w->hwnd, WM_APP_NEWWIN, e ? e : ERROR_GEN_FAILURE, (LPARAM)w)) delete w; // l'avviso dal thread UI (onNewWindowFail)
+    if (!PostMessageW(w->hwnd, WM_APP_STARTFAIL, e ? e : ERROR_GEN_FAILURE, (LPARAM)w)) delete w; // l'avviso dal thread UI (onStartFail)
     return 0;
 }
 
-// L'avviso di un processo nuovo che non parte, dal thread UI: thread non creato o CreateProcessW
-// fallito. Il perché di errWhy parla di un file: si nomina l'eseguibile
-static void newWindowFailed(const wchar_t* fail, const std::wstring& exe, DWORD e) {
+// L'avviso di un processo nuovo o di una finestra di [z]f che non parte, dal thread UI: thread non
+// creato, CreateProcessW o la finestra falliti. Il perché di errWhy parla di un file: si nomina
+// l'eseguibile, se c'è. e 0: nessun codice di Windows, fail dice già il perché (Direct3D)
+static void startFailed(const wchar_t* fail, const std::wstring& exe, DWORD e) {
     std::wstring t = fail;
-    if (!exe.empty()) t += std::wstring(L", ") + leafOf(exe); // vuoto se exePath non l'ha trovato
-    notice(t + L": " + errWhy(e) + L" (codice " + std::to_wstring(e) + L")", false);
+    if (!exe.empty()) t += std::wstring(L", ") + leafOf(exe);
+    if (e) t += std::wstring(L": ") + errWhy(e) + L" (codice " + std::to_wstring(e) + L")";
+    notice(t, false);
 }
 
-static void onNewWindowFail(DWORD e, NewWin* w) {
-    newWindowFailed(w->fail, w->exe, e);
+static void onStartFail(DWORD e, ProcStart* w) {
+    startFailed(w->fail, w->exe, e);
     delete w;
 }
 
 // Un processo nuovo, su un thread: crearlo (con l'antivirus che lo esamina) può costare decine di
-// ms. args dopo il percorso dell'eseguibile; exe vuoto: un'altra finestra di [z]f ("Nuova
-// finestra", un profilo in una finestra nuova), altrimenti quel programma (Esplora file per uno zip),
-// e fail il testo dell'avviso se non parte il thread o il processo
-static void newWindowStart(const std::wstring& args, std::wstring exe = std::wstring(),
-                           const wchar_t* fail = L"Impossibile aprire una nuova finestra") {
-    if (exe.empty()) exe = exePath();
-    NewWin* w = exe.empty() ? nullptr : new NewWin{ A.hwnd, exe, L"\"" + exe + L"\" " + args, fail };
-    HANDLE h = w ? CreateThread(nullptr, 0, newWindowThread, w, 0, nullptr) : nullptr;
+// ms. exe il programma (Esplora file per uno zip), args dopo il suo percorso, e fail il testo
+// dell'avviso se non parte il thread o il processo. Le finestre di [z]f non passano da qui: sono
+// nello stesso processo (winOpenNew)
+static void procStart(const std::wstring& args, const std::wstring& exe, const wchar_t* fail) {
+    ProcStart* w = new ProcStart{ A.hwnd, exe, L"\"" + exe + L"\" " + args, fail };
+    HANDLE h = CreateThread(nullptr, 0, procStartThread, w, 0, nullptr);
     DWORD e = GetLastError();
     if (h) { CloseHandle(h); return; }
     delete w;
-    newWindowFailed(fail, exe, e);
+    startFailed(fail, exe, e);
 }
 
 // Un comando, da una voce di menu o da un tasto di kShortcuts (onKey). Il contesto dice su cosa
@@ -526,6 +595,23 @@ static void newWindowStart(const std::wstring& args, std::wstring exe = std::wst
 // shift: il comando viene da un tasto con Shift (Shift+Canc). Dal menu no, anche se Shift è ancora
 // premuto quando si fa clic: "Sposta nel Cestino" deve andare sempre nel Cestino
 struct CmdCtx { int kind = MENU_LIST, target = -1; bool bg = false, shift = false; POINT pt = { -1, -1 }; };
+
+// La colonna col non si mostra più (menu delle colonne, o un'altra finestra: settingsFromOther). Un
+// filtro che non si vede non resta: nemmeno nelle altre schede. Nemmeno l'ordine per quella colonna:
+// la freccia andrebbe su Nome (colArrow) con le voci ancora in un altro ordine. Si torna per nome
+// dalla A, in ogni scheda
+static void colHidden(int col) {
+    for (int i = 0; i < (int)A.tabs.size(); i++) {
+        if (i == A.tab) continue; // il guscio della scheda attiva è vuoto: il suo stato è in App
+        TabState& t = A.tabs[i];
+        t.colFilter.clear(col); // (si rileggono tornando attive)
+        if (t.sortCol == col) { t.sortCol = COL_NAME; t.sortDesc = false; t.resort = true; }
+    }
+    bool refilter = A.colFilter.on(col);
+    if (refilter) A.colFilter.clear(col);
+    if (A.sortCol == col) { A.sortCol = COL_NAME; A.sortDesc = false; resort(); } // rifà anche la vista
+    else if (refilter) rebuildView(true);
+}
 
 static void menuRun(int id, const CmdCtx& c) {
     int kind = c.kind, target = c.target;
@@ -537,20 +623,7 @@ static void menuRun(int id, const CmdCtx& c) {
         int col = id - M_COLUMN;
         uint32_t shown = colShownNow();
         A.colOn ^= 1u << col;
-        if (!(A.colOn >> col & 1)) { // un filtro che non si vede non resta: nemmeno nelle altre schede
-            // Nemmeno l'ordine per quella colonna: la freccia andrebbe su Nome (colArrow) con le voci
-            // ancora in un altro ordine. Si torna per nome dalla A, in ogni scheda
-            for (int i = 0; i < (int)A.tabs.size(); i++) {
-                if (i == A.tab) continue; // il guscio della scheda attiva è vuoto: il suo stato è in App
-                TabState& t = A.tabs[i];
-                t.colFilter.clear(col); // (si rileggono tornando attive)
-                if (t.sortCol == col) { t.sortCol = COL_NAME; t.sortDesc = false; t.resort = true; }
-            }
-            bool refilter = A.colFilter.on(col);
-            if (refilter) A.colFilter.clear(col);
-            if (A.sortCol == col) { A.sortCol = COL_NAME; A.sortDesc = false; resort(); } // rifà anche la vista
-            else if (refilter) rebuildView(true);
-        }
+        if (!(A.colOn >> col & 1)) colHidden(col);
         if (!((shown ^ colShownNow()) >> col & 1)) { // qui non si vede: si dice dove vale la scelta
             bool on = A.colOn >> col & 1;
             notice(std::wstring(L"Colonna ") + kCols[col].title + (on ? L" mostrata " : L" nascosta ") +
@@ -615,6 +688,10 @@ static void menuRun(int id, const CmdCtx& c) {
     case M_GOTO:        gotoOpen(); break;
     case M_PROFILE_MENU: profMenuOpen(true); break; // da tastiera: la prima voce già attiva
     case M_PREVIEW:     previewToggle(); break;
+    case M_SPLIT_RIGHT: paneSplit(false); break; // riquadri (panes.cpp)
+    case M_SPLIT_DOWN:  paneSplit(true); break;
+    case M_PANE_NEXT:   paneNext(1); break;
+    case M_PANE_PREV:   paneNext(-1); break;
     case M_PREVIEW_RIGHT:  previewPlace(false); break;
     case M_PREVIEW_BOTTOM: previewPlace(true); break;
     case M_PREVIEW_SWAP: // dal tasto: ad anteprima chiusa non si vedrebbe niente, quindi lo si dice
@@ -626,16 +703,9 @@ static void menuRun(int id, const CmdCtx& c) {
     case M_ICONS_L:       viewZoom(ZOOM_LARGE); break;
     case M_VIEW_LIST:    viewZoom(ZOOM_LIST); break;
     case M_VIEW_DETAILS: viewZoom(ZOOM_DETAILS); break;
-    case M_NEW_WINDOW: { // un'altra finestra di [z]f sulla stessa cartella
-        std::wstring args = L"--new-window";
-        if (A.cur && !A.cur->path.empty()) {
-            std::wstring p = A.cur->path;
-            if (p.back() == L'\\') p += L'\\'; // "C:\" tra virgolette diventerebbe C:" per la riga di comando
-            args += L" \"" + p + L"\"";
-        }
-        newWindowStart(args);
+    case M_NEW_WINDOW: // un'altra finestra di [z]f sulla stessa cartella, nello stesso processo (Questo PC: la cartella utente)
+        winOpenNew(A.cur ? A.cur->path : std::wstring());
         break;
-    }
     case M_TAB_OTHERS:
         tabActivate(target);
         for (int k = (int)A.tabs.size() - 1; k >= 0; k--) if (k != A.tab) tabClose(k);
@@ -659,7 +729,8 @@ static void menuRun(int id, const CmdCtx& c) {
     case M_DELETE:    deleteSelected(c.shift); break;
     case M_PROPS:     showProperties(bg); break;
     case M_MORE:      showContextMenu(pt, bg); break;
-    case M_NEWFOLDER: newFolder(); break;
+    case M_NEWFOLDER: newItem(false); break;
+    case M_NEWFILE:   newItem(true); break;
     case M_REFRESH:   refreshNow(); break;
     case M_TERMINAL:  openTerminal(); break;
     // Comandi senza voce di menu: solo da tastiera (e dai pulsanti, che chiamano le stesse funzioni)
@@ -729,7 +800,12 @@ static void menuKey(WPARAM vk) {
     } else if (vk == VK_PRIOR || vk == VK_NEXT || vk == VK_HOME || vk == VK_END) {
         int step = vk == VK_PRIOR ? -m.visible : vk == VK_NEXT ? m.visible : vk == VK_HOME ? -n : n;
         int i = std::max(0, std::min(n - 1, (m.hot < 0 ? 0 : m.hot) + step));
-        if (m.items[i].id && m.items[i].enabled) m.hot = i;
+        // Su un separatore o una voce spenta: la prima voce attiva nella direzione del passo, se no
+        // in quella opposta (all'estremo del menu). Senza, PagGiù lì non faceva niente
+        int d = step > 0 ? 1 : -1, j = i;
+        while (j >= 0 && j < n && !(m.items[j].id && m.items[j].enabled)) j += d;
+        if (j < 0 || j >= n) for (j = i; j >= 0 && j < n && !(m.items[j].id && m.items[j].enabled); j -= d) {}
+        if (j >= 0 && j < n) m.hot = j;
         menuEnsureVisible();
         A.dirty = true;
     } else if (vk == VK_RETURN || vk == VK_SPACE) {
@@ -751,15 +827,19 @@ static void onContextMenu(POINT pt) {
         POINT c = pt;
         ScreenToClient(A.hwnd, &c);
         if (A.menu.open && menuInside(c.x, c.y)) return;
+        // La fascia di un bordo (tra due riquadri, barra laterale, anteprima) si trascina: niente menu
+        // (DESIGN §7, "Bordi"). Prima delle schede: quella del bordo orizzontale copre le prime righe
+        // della fila di schede del riquadro sotto, come per il tasto sinistro
+        if (anyEdgeAt(c.x, c.y)) return;
         bool closeHit, plusHit;
         int t = tabHit(c.x, c.y, &closeHit, &plusHit);
         if (t >= 0) { menuOpenTab((float)c.x, (float)c.y, t); return; }
-        if (c.y < A.pathY) return; // ⚙, profili e "+": niente menu (lo spazio vuoto ha quello di sistema)
+        if (c.y >= A.tabY && c.y < A.pathY && c.x >= A.rowX0 && c.x < A.rowX1) return; // ⚙, profili e "+": niente menu (lo spazio vuoto ha quello di sistema)
         if (pvTextAt(c.x, c.y)) { menuOpenText((float)c.x, (float)c.y, false); return; } // anche con Shift: la shell qui non ha niente
         int si = sideHit(c.x, c.y);
         if (si == -2) si = (int)A.favs.size(); // la freccia è sulla riga di Questo PC: il suo menu
         if (si >= 0) { menuOpenSide((float)c.x, (float)c.y, si); return; }
-        if (c.y >= A.sideTop && c.y < A.listTop && c.x >= A.listX && c.x < A.listR) { // intestazione della lista
+        if (c.y >= A.bodyY && c.y < A.listTop && c.x >= A.listX && c.x < A.listR) { // intestazione della lista
             if (A.colDrag < 0) menuOpenHeader((float)c.x, (float)c.y);
             return;
         }

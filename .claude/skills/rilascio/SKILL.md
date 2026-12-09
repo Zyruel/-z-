@@ -1,6 +1,6 @@
 ---
 name: rilascio
-description: Pubblica una versione di [z]f passo per passo, con le verifiche: dev pulito e controllato, ZF_VERSION, README e NOVITA.md, build MSVC senza avvisi, copia firmata in build\, commit "Versione …", pull request dev → main con merge commit, tag annotato e Release su GitHub con l'exe e la firma. Si ferma e chiede conferma prima di ogni passo che va su GitHub. Argomento facoltativo: la versione (altrimenti la propone secondo il Semantic Versioning).
+description: Pubblica una versione di [z]f passo per passo, con le verifiche: dev pulito e controllato, ZF_VERSION, README e NOVITA.md, build MSVC senza avvisi, copia firmata in build\, commit "Versione …", pull request dev → main con merge commit, tag annotato e Release su GitHub con l'exe e la firma, chiusura delle issue corrette nella versione. Si ferma e chiede conferma prima di ogni passo che va su GitHub. Argomento facoltativo: la versione (altrimenti la propone secondo il Semantic Versioning).
 disable-model-invocation: true
 ---
 
@@ -91,9 +91,9 @@ gh auth status
     oltre i 400k. Un punto incerto fra le due classi lo decide Zyruel.
 - **Le prove a mano aperte** in `prove\da-verificare.md` per questa versione: prima di pubblicare
   si propone a Zyruel una sessione di prove a schermo fatta da Claude, quando lui è al PC (per
-  premere "Consenti", `/prova` sezione 4), con `/prove-schermo` e quelle sezioni come argomento. Restano solo le prove che Claude non può fare (un dialogo Apri/Salva,
-  una rete o un disco che non c'è); quante sono si dice a Zyruel, che decide se pubblicare lo
-  stesso. Nella 1.0.0-beta.10 le prove aperte della versione erano 32 e il file è cresciuto del
+  premere "Consenti", `/prova` sezione 4), con `/prove-schermo` e quelle sezioni come argomento. Le prove che Claude non può fare (un dialogo
+  Apri/Salva, una rete o un disco che non c'è) sono in `prove\solo-zyruel.md`; quante sono si dice
+  a Zyruel, che decide se pubblicare lo stesso. Nella 1.0.0-beta.10 le prove aperte della versione erano 32 e il file è cresciuto del
   17% nel ciclo (2.531 righe).
 
 ## 3. Versione nei documenti
@@ -279,8 +279,28 @@ sha256sum "build/z-f-$V.exe"
   `isDraft` falso; `isPrerelease` vero per beta e rc.
 - Il `digest` dell'exe (`sha256:…`) coincide con `sha256sum`: [z]f lo controlla prima di
   scaricare, e senza `digest` rifiuta l'aggiornamento.
+
+## 14. Issue corrette nella versione — **chiedere conferma**
+
+GitHub non le chiude da solo: il ramo predefinito del repository è `dev`, e le parole chiave
+(`Closes #N`) in una pull request verso un altro ramo sono ignorate; un semplice "(issue #N)" non
+chiude niente. Nella 1.0.0-beta.12 le issue #13 e #14 sono rimaste aperte dopo la Release. Si
+chiudono qui, a correzione pubblicata (scelta di Zyruel):
+
+```
+awk -v v="$V" 'index($0, "## " v " ") == 1 {f=1; next} /^## / {if (f) exit} f' NOVITA.md | grep -o '#[0-9]\+' | sort -u
+gh issue list --state open --json number,title
+```
+
+- Le issue citate nella sezione della versione e ancora aperte si elencano a Zyruel con il titolo;
+  con il suo sì: `gh issue close <N> --comment "Corretta nella $V: <cosa cambia, una frase>.
+  https://github.com/Zyruel/-z-f/releases/tag/v$V"`.
+- **Verifica:** `gh issue list --state all --json number,state` le dà `CLOSED`.
+
+## 15. Resoconto
+
 - Resoconto a Zyruel: versione, link della pull request e della Release, sha di `main`, le
-  dimensioni, e le prove a mano che restano in `prove\da-verificare.md`. Gli exe già distribuiti
+  dimensioni, le issue chiuse e le prove a mano che restano in `prove\da-verificare.md`. Gli exe già distribuiti
   sul canale giusto si aggiornano da soli entro un giorno.
 - In fondo al resoconto, una riga che ricorda la revisione del ciclo: `/zw:review $V`, in una
   sessione nuova.

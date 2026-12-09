@@ -26,7 +26,7 @@ static TextField* fieldAt(int x, int y) {
 }
 
 // Casella in cui si sta selezionando col mouse premuto (fieldMouseDown), fino al rilascio
-static TextField* g_fieldDrag = nullptr;
+static thread_local TextField* g_fieldDrag = nullptr;
 
 // Pressione nella casella (dbl: secondo clic di un doppio clic, la parola): il cursore va lì e,
 // trascinando, si seleziona. La tastiera resta a chi l'aveva: la casella è già quella che scrive
@@ -132,7 +132,10 @@ static bool colHeadHoverAt(int x, int y) {
 static bool sideHoverAt(int x, int y) {
     bool changed = false;
     int sh = sideHit(x, y);
-    if (sh != A.sideHover) { A.sideHover = sh; changed = true; }
+    // Il posto del cestino si decide entrando nella voce, prima di favTrashAt e sideOffAt; solo al
+    // cambio di voce: più movimenti prima di un frame (dissolvenza non ancora partita) perderebbero
+    // il posto del cestino che esce
+    if (sh != A.sideHover) { A.sideHover = sh; changed = true; favTrashPinAt(sh); }
     int ft = favTrashAt(x, y);
     if (ft != A.favTrashHover) { A.favTrashHover = ft; changed = true; }
     int so = sideOffAt(x, y);
@@ -140,6 +143,37 @@ static bool sideHoverAt(int x, int y) {
     if (A.favTrashArmed >= 0 && sh != A.favTrashArmed) favDisarm();
     if (changed) A.dirty = true;
     return changed;
+}
+
+// Il punto è nel pannello F12 (all'ultimo frame, render.cpp): come negli altri pannelli sovrapposti,
+// a ciò che sta sotto non arrivano né hover, né manina, né clic, né rotellina (DESIGN, "Pannello F12").
+// Menu, opzioni e "Vai a" stanno sopra di lui: con uno di loro aperto decidono loro
+static bool statsAt(int x, int y) {
+    if (A.statsW <= 0 || A.menu.open || OP.open || gotoIsOpen()) return false;
+    return x >= A.statsX && x < A.statsX + A.statsW && y >= A.statsY && y < A.statsY + A.statsH;
+}
+
+// Toglie l'hover da tutto ciò che lo segue: il mouse è uscito dalla finestra, o è entrato nel pannello F12
+static void hoverClear() {
+    tipHide();
+    chromeSetHover(CH_NONE);
+    if (A.colHover >= 0) { A.colHover = -1; A.dirty = true; }
+    if (A.colFltHead >= 0 || A.colFltGlyph >= 0) { A.colFltHead = A.colFltGlyph = -1; A.dirty = true; }
+    if (A.favTrashHover >= 0) { A.favTrashHover = -1; A.dirty = true; }
+    if (A.sideOffHover >= 0) { A.sideOffHover = -1; A.dirty = true; }
+    if (A.groupHover >= 0) { A.groupHover = -1; A.dirty = true; }
+    if (ListPane* p = pvPane(); p && p->hover >= 0) { p->hover = -1; A.dirty = true; }
+    if (PV.viewHover) { PV.viewHover = false; A.dirty = true; }
+    if (PV.nodeHover >= 0) { PV.nodeHover = -1; A.dirty = true; }
+    if (PV.mdHot >= 0 && PV.barDrag < 0 && !PV.selDrag) { PV.mdHot = -1; A.dirty = true; }
+    if (ListPane* p = pvPane(); p && p->fltClearHover) { p->fltClearHover = false; A.dirty = true; }
+    favDisarm();
+    if (A.hover != -1 || A.linkHover != -1 || A.tabHover != -1 || A.tabPlusHover || A.sideHover != -1 || CB.hover != -1 || A.fltClearHover || A.viewHover) {
+        A.hover = A.linkHover = A.tabHover = A.sideHover = CB.hover = -1;
+        A.fltClearHover = A.viewHover = false;
+        A.tabPlusHover = A.tabCloseHover = false;
+        A.dirty = true;
+    }
 }
 
 // A ogni frame, dopo scorrimento e layout: la lista può essersi spostata sotto il mouse fermo
@@ -155,6 +189,7 @@ static void hoverFollowList() {
     if (GetKeyState(VK_LBUTTON) < 0 || GetKeyState(VK_RBUTTON) < 0) return;
     POINT c;
     if (!GetCursorPos(&c) || !ScreenToClient(A.hwnd, &c)) return;
+    if (statsAt(c.x, c.y)) { hoverClear(); return; } // nel pannello F12 (anche aperto col mouse fermo lì)
     // Anche l'intestazione delle colonne: dopo Esc dal menu del filtro, o con Ctrl+B e Alt+P che la
     // spostano, l'imbuto resterebbe acceso su una colonna che non è più sotto il mouse
     bool moved = colHeadHoverAt(c.x, c.y);
@@ -168,7 +203,8 @@ static void hoverFollowList() {
 
 static void onKey(WPARAM vk, bool alt) {
     bool ctrl = GetKeyState(VK_CONTROL) < 0, shift = GetKeyState(VK_SHIFT) < 0;
-    if (vk == VK_ESCAPE && (mqCancel() || colDragEnd(false) || favMouseUp(false, false) || favDisarm())) return; // rettangolo, bordo, preferito trascinato: si torna a prima; cestino: niente conferma
+    if (vk == VK_ESCAPE && (tabDragEnd(false) || mqCancel() || colDragEnd(false) || paneDragEnd(false) || favMouseUp(false, false) || favDisarm())) return; // scheda in mano, rettangolo, colonna, bordo, preferito trascinato: si torna a prima; cestino: niente conferma
+    if (A.tdrag.busy()) return; // con una scheda in mano, anche solo premuta, agisce solo Esc: nessun pannello si apre e nessuna scheda si chiude sotto il gesto
     if (A.menu.open) { menuKey(vk); return; }
     if (gotoIsOpen() && alt) return; // Alt+frecce non navigano sotto il pannello
     if (gotoKey(vk, ctrl, shift)) return;
@@ -184,7 +220,7 @@ static void onKey(WPARAM vk, bool alt) {
     switch (cmd) {
     case M_BACK: case M_FWD: case M_UP: case M_EDIT_PATH: case M_GOTO: case M_PREVIEW: case M_PREVIEW_SWAP: case M_SIDEBAR: case M_OPTIONS:
     case M_NEW_WINDOW: case M_TAB_NEW: case M_TAB_CLOSE: case M_FAV_TOGGLE: case M_UNDO: case M_REDO: case M_PANE_KEYS:
-    case M_PROFILE_MENU:
+    case M_PROFILE_MENU: case M_SPLIT_RIGHT: case M_SPLIT_DOWN: case M_PANE_NEXT: case M_PANE_PREV:
         window = true;
         break;
     case 0:
@@ -256,7 +292,7 @@ static void onKey(WPARAM vk, bool alt) {
     case VK_F12:
         A.showStats = !A.showStats;
         A.statsOpenedAt = nowMs();
-        A.execMax = A.gpuMax = A.prepMax = A.presentMax = 0;
+        A.execMax = A.gpuMax = A.prepMax = A.presentMax = A.ctxWaitMax = 0;
         A.prevPaneMax = 0;
         A.slowMsgMs = A.waitMax = A.dropUiMax = A.mqMax = A.crumbMax = A.th.texMax = A.th.syncMax = A.th.cellsMax = 0; A.slowMsg = 0; A.slowMsgCount = 0;
         A.dirty = true;
@@ -278,7 +314,7 @@ static int altMods() {
 }
 
 static void onChar(wchar_t c) {
-    if (c < 32 || c == 127) return;
+    if (c < 32 || c == 127 || A.tdrag.busy()) return; // con la scheda in mano nessun carattere agisce (come onKey)
     if (A.menu.open) { profMenuChar(c); return; } // solo la casella del nome di un profilo prende caratteri
     if (GetKeyState(VK_CONTROL) < 0 && GetKeyState(VK_MENU) >= 0) return; // scorciatoie Ctrl
     if (gotoChar(c)) return;
@@ -299,13 +335,66 @@ static void onDpi(UINT dpi) {
     A.dirty = true;
 }
 
+// La finestra chiude (WM_DESTROY): DestroyWindow toglie dalla coda i messaggi rimasti per lei, e
+// le strutture che portano resterebbero in memoria per sempre (con più finestre in un processo, a
+// ogni finestra chiusa). Si prendono prima e si liberano senza
+// eseguirle. Un thread che consegna dopo questo momento trova la finestra già distrutta e libera
+// da sé (PostMessage fallisce), tranne nell'istante tra qui e la distruzione
+static void winDrainPosted(HWND hwnd) {
+    MSG m;
+    while (PeekMessageW(&m, hwnd, WM_APP_LISTING, WM_APP_LAST, PM_REMOVE | PM_NOYIELD)) {
+        LPARAM lp = m.lParam;
+        if (!lp) continue;
+        switch (m.message) {
+        case WM_APP_FSDONE:    delete (FsJob*)lp; break;
+        case WM_APP_LISTING:   delete (Listing*)lp; break;
+        case WM_APP_CRUMB:     delete (CrumbRes*)lp; break;
+        case WM_APP_INFO:      delete (TipInfo*)lp; break;
+        case WM_APP_SIDEBAR:   delete (SideLoad*)lp; break;
+        case WM_APP_SIDESLOW:  delete (SlowItem*)lp; break;
+        case WM_APP_START:     delete (StartTabs*)lp; break;
+        case WM_APP_PROFILES: { // il timer dei tentativi che arrivava qui passa a un'altra finestra
+            ProfRead* r = (ProfRead*)lp;
+            if (r->retry && r->timer && !r->skip) profilesTimerHandOff();
+            delete r;
+            break;
+        }
+        case WM_APP_UPDATE:    delete (UpdJob*)lp; break;
+        case WM_APP_NET:       delete (NetJob*)lp; break;
+        case WM_APP_OPENTAB:   delete (std::wstring*)lp; break;
+        case WM_APP_CLIPTEXT:  delete (ClipText*)lp; break;
+        case WM_APP_CLIPSET:   delete (ClipSet*)lp; break;
+        case WM_APP_SHELLMENU: delete (SmRes*)lp; break;
+        case WM_APP_ZIP:       delete (ZipJob*)lp; break;
+        case WM_APP_STARTFAIL: delete (ProcStart*)lp; break;
+        case WM_APP_SETTINGS:  delete (std::string*)lp; break;
+        case WM_APP_PROFGATHER: { // una parte non preparata: il salvataggio va avanti senza
+            auto* g = (std::shared_ptr<ProfGather>*)lp;
+            if (profGatherIsPart(m.wParam)) profGatherPart(*g);
+            delete g;
+            break;
+        }
+        case WM_APP_PROFAPPLY: delete (ProfApply*)lp; break;
+        case WM_APP_DROPDONE:  delete (ShellDrop*)lp; break;
+        case WM_APP_FILEOP:    delete (FileJob*)lp; break;
+        case WM_APP_FAVDROP:   delete (FavDrop*)lp; break;
+        case WM_APP_FAVOPEN:   delete (FavOpen*)lp; break;
+        case WM_APP_GOTO:      delete (GoDirRes*)lp; break;
+        case WM_APP_PREVIEW:   delete (PvRes*)lp; break;
+        case WM_APP_WARP:      gdevUnref((GDev*)lp); break;
+        case WM_APP_DIRMOVED:  free((void*)lp); break; // watch.cpp: allocato con malloc
+        default: break; // gli altri portano numeri (generazioni, WATCH_*, esiti)
+        }
+    }
+}
+
 static LRESULT CALLBACK wndProcImpl(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp);
 
 // Rotellina per gli elenchi che scorrono a righe intere (menu, "Vai a"). I touchpad di
 // precisione e le rotelle libere mandano frazioni di scatto: sommate, arrivano a una riga invece
 // di perdersi una per una nell'arrotondamento.
 static int wheelSteps(float lines) {
-    static float acc = 0;
+    static thread_local float acc = 0;
     acc += lines;
     int n = (int)acc; // verso lo zero: il resto resta per il messaggio successivo
     acc -= (float)n;
@@ -327,6 +416,14 @@ static void listThumbDrag(int x, int y) {
 static void renameCommitAll() {
     if (A.renaming) endRename(true);
     if (ListPane* p = pvPane(); p && p->renaming) { PaneScope ps(p); endRename(true); }
+}
+
+// Un clic su un altro riquadro durante una rinomina la conferma; con un nome non valido la casella
+// resta aperta (endRename, con l'avviso) e il riquadro resta quello: true, il clic non fa altro
+static bool paneRenameHolds(int x, int y) {
+    if (!paneOutside(x, y)) return false;
+    renameCommitAll();
+    return A.renaming || PV.pane.renaming;
 }
 
 // Misura quanto tempo passa in ogni messaggio gestito dalla finestra principale.
@@ -353,6 +450,10 @@ static LRESULT CALLBACK wndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     return r;
 }
 
+// I tempi delle parti di WM_DESTROY, per WM_CLOSE che li scrive nel registro se la chiusura è lenta
+struct DestroyParts { static const int N = 5; double ms[N] = {}; double total = 0; };
+static thread_local DestroyParts t_destroy; // della finestra: una per thread (DESIGN §7)
+
 static LRESULT CALLBACK wndProcImpl(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     if ((msg >= WM_MOUSEFIRST && msg <= WM_MOUSELAST) || (msg >= WM_KEYFIRST && msg <= WM_KEYLAST) ||
         msg == WM_NCLBUTTONDOWN)
@@ -362,7 +463,7 @@ static LRESULT CALLBACK wndProcImpl(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         (msg == WM_KEYDOWN && !(lp & (1 << 30)) && wp != VK_SHIFT && wp != VK_CONTROL && wp != VK_MENU))
         shellMenuCancel();
     if (msg == g_msgRestart && msg) { restartBegin(false); return 0; } // un'altra finestra ha cliccato "Aggiorna"
-    if (msg == g_msgSeparate && msg) { A.separateWindows = wp != 0; A.dirty = true; return 0; } // l'interruttore in un'altra finestra
+    if (msg == g_msgSeparate && msg) { A.separateWindows = wp != 0; A.dirty = true; return 0; } // l'interruttore in un altro processo
     switch (msg) {
     case WM_COPYDATA: // cartella aperta da una seconda istanza di [z]f
         return onCopyData((const COPYDATASTRUCT*)lp);
@@ -382,7 +483,7 @@ static LRESULT CALLBACK wndProcImpl(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             POINT c;
             GetCursorPos(&c);
             ScreenToClient(hwnd, &c);
-            if (fieldAt(c.x, c.y)) { SetCursor(LoadCursorW(nullptr, IDC_IBEAM)); return TRUE; }
+            if (!statsAt(c.x, c.y) && fieldAt(c.x, c.y)) { SetCursor(LoadCursorW(nullptr, IDC_IBEAM)); return TRUE; }
         }
         if (LOWORD(lp) == HTCLIENT && OP.open && OP.hover == OPT_VERSION) { // la versione porta alla sua Release
             SetCursor(LoadCursorW(nullptr, IDC_HAND));
@@ -396,6 +497,17 @@ static LRESULT CALLBACK wndProcImpl(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             POINT c;
             GetCursorPos(&c);
             ScreenToClient(hwnd, &c);
+            // Nel pannello F12 la freccia: niente manina né ↔ di ciò che sta sotto (non durante un
+            // gesto già cominciato, come un bordo trascinato)
+            if (A.colDrag < 0 && !MQ.active && !DD.armed && statsAt(c.x, c.y)) { SetCursor(LoadCursorW(nullptr, IDC_ARROW)); return TRUE; }
+            // Bordo tra due riquadri: ↔, o ↕ tra uno sopra e uno sotto
+            if (int pd = A.paneDrag >= 0 ? A.paneDrag : A.colDrag < 0 ? paneEdgeAt(c.x, c.y) : -1; pd >= 0) {
+                SetCursor(LoadCursorW(nullptr, paneEdgeVertical(pd) ? IDC_SIZENS : IDC_SIZEWE));
+                return TRUE;
+            }
+            // Un riquadro non attivo: la freccia (il clic lo rende attivo); non sul bordo della barra
+            // laterale, che è della finestra e sporge nel riquadro
+            if (A.colDrag < 0 && paneOutside(c.x, c.y) && panelEdgeAt(c.x, c.y) != EDGE_SIDE) break;
             int pe = A.colDrag >= 0 ? A.colDrag : panelEdgeAt(c.x, c.y);
             if (pe >= 0 || colBorderAt(c.x, c.y) >= 0) {
                 SetCursor(LoadCursorW(nullptr, edgeVertical(pe) ? IDC_SIZENS : IDC_SIZEWE)); // ↕ per l'anteprima in basso
@@ -414,17 +526,23 @@ static LRESULT CALLBACK wndProcImpl(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             }
         }
         break;
-    case WM_CAPTURECHANGED: // un'altra finestra ha preso il mouse (Alt+Tab): rettangolo, bordo e barra di scorrimento si fermano dove sono
+    case WM_CAPTURECHANGED: // un'altra finestra ha preso il mouse (Alt+Tab): rettangolo, colonna, bordo, scheda in mano e barra di scorrimento si fermano dove sono (la scheda torna dov'era)
         if ((HWND)lp != hwnd) {
             g_fieldDrag = nullptr; // la selezione nella casella resta com'è
-            mqEnd(); colDragEnd(true); favMouseUp(false, false); zipDragCancel();
+            mqEnd(); colDragEnd(true); paneDragEnd(true); favMouseUp(false, false); zipDragCancel();
+            tabDragEnd(false); // la scheda trascinata torna dov'era
             A.draggingThumb = false; // senza, lo scorrimento seguirebbe il mouse senza tasto premuto
             if (ListPane* p = pvPane()) p->draggingThumb = false;
             pvSelDragStop(); // la selezione del testo resta com'è
         }
         break;
     case WM_CONTEXTMENU:
-        if (OP.open || gotoIsOpen()) return 0;
+        if (OP.open || gotoIsOpen() || A.tdrag.busy()) return 0;
+        if (lp != -1) { // dal mouse (da tastiera lp è -1): nel pannello F12 niente menu di ciò che copre
+            POINT c = { GET_X_LPARAM(lp), GET_Y_LPARAM(lp) };
+            ScreenToClient(hwnd, &c);
+            if (statsAt(c.x, c.y)) return 0;
+        }
         onContextMenu(POINT{ GET_X_LPARAM(lp), GET_Y_LPARAM(lp) });
         return 0;
     case WM_APP_FSDONE:
@@ -434,7 +552,11 @@ static LRESULT CALLBACK wndProcImpl(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         onListing((Listing*)lp);
         return 0;
     case WM_APP_GPU:
-        onGpuReady();
+        A.gpuRegainTries = 0; // un device nuovo: i tentativi di una finestra su un WARP suo ricominciano
+        onGpuReady(); // il device del processo è cambiato (driver pronto, GPU persa e ricreata)
+        return 0;
+    case WM_APP_WARP:
+        onOwnWarp((GDev*)lp, (double)wp);
         return 0;
     case WM_APP_CRUMB:
         onCrumbResult((CrumbRes*)lp);
@@ -453,6 +575,15 @@ static LRESULT CALLBACK wndProcImpl(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         return 0;
     case WM_APP_PROFILES:
         onProfilesRead((ProfRead*)lp);
+        return 0;
+    case WM_APP_PROFGATHER:
+        onProfGather(wp, (std::shared_ptr<ProfGather>*)lp);
+        return 0;
+    case WM_APP_PROFAPPLY:
+        onProfApply((ProfApply*)lp);
+        return 0;
+    case WM_APP_SETTINGS:
+        settingsFromOther((std::string*)lp, (uint64_t)wp);
         return 0;
     case WM_APP_UPDATE:
         onUpdate((UpdJob*)lp);
@@ -495,11 +626,11 @@ static LRESULT CALLBACK wndProcImpl(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     case WM_APP_LINKS:
         onLinks();
         return 0;
-    case WM_APP_NEWWIN:
-        onNewWindowFail((DWORD)wp, (NewWin*)lp);
+    case WM_APP_STARTFAIL:
+        onStartFail((DWORD)wp, (ProcStart*)lp);
         return 0;
     case WM_APP_DEFAULT:
-        onDefaultDone(wp != 0, lp != 0);
+        if (lp & 2) onDefaultDone(wp != 0, (lp & 1) != 0); // le altre finestre rileggono solo lo stato
         if (OP.open) OP.defaultState = defaultState();
         A.dirty = true;
         return 0;
@@ -525,8 +656,11 @@ static LRESULT CALLBACK wndProcImpl(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         onThumbResults();
         return 0;
     case WM_DEVICECHANGE: // unità collegata o scollegata, disco inserito o tolto
-        if (wp == 0x8000 /*DBT_DEVICEARRIVAL*/ || wp == 0x8004 /*DBT_DEVICEREMOVECOMPLETE*/) {
+        if (wp == DBT_DEVICEARRIVAL || wp == DBT_DEVICEREMOVECOMPLETE) {
             sideLoad(true);
+            // Le lettere arrivate: ripartono solo gli osservatori persi su quelle unità
+            if (wp == DBT_DEVICEARRIVAL && lp && ((const DEV_BROADCAST_HDR*)lp)->dbch_devicetype == DBT_DEVTYP_VOLUME)
+                panesDriveArrived(((const DEV_BROADCAST_VOLUME*)lp)->dbcv_unitmask);
         }
         return TRUE;
     case WM_SETTINGCHANGE: // modalità chiaro/scuro delle app cambiata in Windows: con "Come Windows" la si segue
@@ -538,12 +672,21 @@ static LRESULT CALLBACK wndProcImpl(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     case WM_POWERBROADCAST: // ritorno dalla sospensione: la mezzanotte può essere passata mentre il PC dormiva
         if (wp == PBT_APMRESUMEAUTOMATIC) onDayChange(false);
         break;
+    case WM_ACTIVATE: // tra finestre dello stesso processo non arriva WM_ACTIVATEAPP
+        if (LOWORD(wp) != WA_INACTIVE) {
+            bgQueuesActivated();
+            fdActivated(); // i dialoghi Apri e Salva guardano questa finestra
+        }
+        break;
     case WM_ACTIVATEAPP: // tornando su [z]f lo spazio libero può essere cambiato (al massimo ogni 5 s)
         if (wp && nowMs() - A.sideLoadedAt > ui::SIDE_RELOAD) sideLoad();
-        if (wp) fdActivated(); // i dialoghi Apri e Salva guardano questa finestra
         if (!wp) { // un'altra app davanti (Alt+Tab): il mouse non tornerà a dirlo
             titleHoldRelease();
             tipHide(); // resterebbe disegnato sopra la finestra dietro fino al ritorno
+            // Rinomina di una voce appena creata, rimasta aperta: altrove la voce può essere scritta
+            // (un file salvato dal Blocco note), e unita alla creazione non si annullerebbe più
+            A.renameMerge = false;
+            if (ListPane* p = pvPane()) p->renameMerge = false;
         }
         break;
     case WM_ENTERSIZEMOVE:
@@ -552,24 +695,29 @@ static LRESULT CALLBACK wndProcImpl(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     case WM_EXITSIZEMOVE:
         A.inSizeMove = false;
         A.dirty = true; // l'anteprima di un'immagine si rifà alla misura finale
+        sessionTouch(); // la finestra si riapre dove è adesso
         break;
     case WM_APP_DIRCHANGED:
-        onDirChanged((uint64_t)wp, (int)lp);
+        watchDeliver(WM_APP_DIRCHANGED, (uint64_t)wp, lp);
         return 0;
     case WM_APP_ICON:
         onIconResults();
         return 0;
     case WM_APP_DIRMOVED:
-        onDirMoved((uint64_t)wp, (wchar_t*)lp);
+        watchDeliver(WM_APP_DIRMOVED, (uint64_t)wp, lp);
         return 0;
     case WM_APP_PVCHANGED:
-        onPreviewDirChanged((uint64_t)wp, (int)lp);
+        watchDeliver(WM_APP_PVCHANGED, (uint64_t)wp, lp);
         return 0;
+    case WM_MOVE: // anche spostata senza trascinarla (Win+Maiusc+freccia su un altro monitor)
+        if (!A.inSizeMove) sessionTouch();
+        break;
     case WM_SIZE:
         menuClose();
         if (A.viewWnd) MoveWindow(A.viewWnd, 0, 0, LOWORD(lp), HIWORD(lp), FALSE);
         gfxResize(LOWORD(lp), HIWORD(lp));
         titleHoldRelease(); // ingrandita o ridimensionata: le larghezze tenute non valgono più
+        if (!A.inSizeMove) sessionTouch(); // ingrandita o ridotta (col bordo: WM_EXITSIZEMOVE)
         if (G.swap && LOWORD(lp) > 0) { A.dirty = true; render(); } // ridimensionamento fluido
         return 0;
     case WM_PAINT: {
@@ -584,15 +732,35 @@ static LRESULT CALLBACK wndProcImpl(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         return 1;
     case WM_DPICHANGED: {
         RECT* r = (RECT*)lp;
+        g_dpiTo = HIWORD(wp) / 96.0f; // il SetWindowPos chiede i minimi (WM_GETMINMAXINFO) con la scala di arrivo
         SetWindowPos(hwnd, nullptr, r->left, r->top, r->right - r->left, r->bottom - r->top,
                      SWP_NOZORDER | SWP_NOACTIVATE);
+        g_dpiTo = 0;
         onDpi(HIWORD(wp));
         return 0;
     }
     case WM_GETMINMAXINFO: {
         MINMAXINFO* mm = (MINMAXINFO*)lp;
-        mm->ptMinTrackSize.x = (LONG)(ui::WINDOW_MIN_W * A.scale);
-        mm->ptMinTrackSize.y = (LONG)(ui::WINDOW_MIN_H * A.scale);
+        float pw, ph;
+        panesMinSize(&pw, &ph);
+        // I minimi dei riquadri sono dell'area interna: più i bordi della finestra (ridotta a icona i
+        // due rettangoli non dicono i bordi: quelli dell'ultima volta)
+        static thread_local LONG frameW = 0, frameH = 0;
+        RECT wr, cr;
+        if (!IsIconic(hwnd) && GetWindowRect(hwnd, &wr) && GetClientRect(hwnd, &cr)) {
+            frameW = (wr.right - wr.left) - cr.right;
+            frameH = (wr.bottom - wr.top) - cr.bottom;
+        }
+        if (pw > 0) { pw += (float)frameW; ph += (float)frameH; }
+        // Non più dell'area di lavoro: riquadri salvati su uno schermo più grande non devono portare la
+        // finestra fuori da questo; quello che manca lo stringe paneSplitLen
+        MONITORINFO mi{ sizeof(mi) };
+        if (pw > 0 && GetMonitorInfoW(MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST), &mi)) {
+            pw = std::min(pw, (float)(mi.rcWork.right - mi.rcWork.left));
+            ph = std::min(ph, (float)(mi.rcWork.bottom - mi.rcWork.top));
+        }
+        mm->ptMinTrackSize.x = (LONG)std::max(ui::WINDOW_MIN_W * A.scale * minScaleK(), pw);
+        mm->ptMinTrackSize.y = (LONG)std::max(ui::WINDOW_MIN_H * A.scale * minScaleK(), ph);
         return 0;
     }
     case WM_TIMER:
@@ -603,19 +771,21 @@ static LRESULT CALLBACK wndProcImpl(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         if (wp == 20) { pvSelTick(); return 0; } // selezione del testo dell'anteprima trascinata oltre i bordi
         if (wp == 11 || wp == 12) { previewOnTimer(wp); return 0; }
         if (wp == 6) { if (T.waiting) tipShow(); KillTimer(hwnd, 6); return 0; }
-        if (wp == 1) { A.error.clear(); KillTimer(hwnd, 1); }
-        if (wp == 2) KillTimer(hwnd, 2);
+        if (wp == 1) panesNoticeTimer(); // un avviso scaduto, in qualunque riquadro
+        if (wp == 2) { KillTimer(hwnd, 2); panesLoadingTimer(); } // un altro riquadro che carica: anche il suo "caricamento…"
         if (wp == 9) KillTimer(hwnd, 9); // "Vai a": cartella lenta da leggere, si mostra "caricamento…"
         if (wp == 21) { KillTimer(hwnd, 21); favSpinTimer(); } // preferito-file che non si è ancora aperto: l'anello (favOpening), e il prossimo
         if (wp == 22) { KillTimer(hwnd, 22); profilesRetry(); return 0; } // profili.txt non ancora scritto
-        if (wp == 3) { watchTimerStop(); requestRefresh(); }
+        if (wp == 23) { sessionOnTimer(); return 0; } // schede.txt dopo una serie di cambi
+        if (wp == 24) { sessionReopenOver(); return 0; } // finestre riaperte dopo un crash: di nuovo "aperto="
+        if (wp == 3) panesWatchTimer(3); // le liste che aspettano una rilettura, in ogni riquadro
         if (wp == 4) { KillTimer(hwnd, 4); onGpuReady(); }
-        if (wp == 13) { KillTimer(hwnd, 13); gpuRecoverStart(); return 0; } // GPU persa: nuovo tentativo
+        if (wp == 13) { KillTimer(hwnd, 13); if (A.gpuLost) devLost(G.d); return 0; } // GPU persa: nuovo tentativo (hybrid.cpp)
         if (wp == 18) { KillTimer(hwnd, 18); g_sizeRefilter = false; if (viewUsesDirTotals()) refilterQuiet(); return 0; } // totali di cartelle arrivati, col filtro o i gruppi per Dimensione
         if (wp == 19) { onDayChange(false); return 0; } // mezzanotte: filtri e gruppi per data
         if (wp == 14) { zipOnTimer(); return 0; } // estrazione da uno zip che dura
         if (wp == 15) { updOnTimer(); return 0; } // aggiornamento: un controllo al giorno
-        if (wp == 17) { KillTimer(hwnd, 17); g_pvChangePending = false; previewRefresh(); return 0; } // cartella dell'anteprima cambiata: al massimo una rilettura ogni WATCH_BATCH
+        if (wp == 17) { panesWatchTimer(17); return 0; } // cartella dell'anteprima cambiata: al massimo una rilettura ogni WATCH_BATCH
         A.dirty = true;
         return 0;
     case WM_KEYDOWN:
@@ -656,6 +826,7 @@ static LRESULT CALLBACK wndProcImpl(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         onChar((wchar_t)wp);
         return 0;
     case WM_MOUSEWHEEL: {
+        if (A.tdrag.busy()) return 0; // una scheda in mano: né la lista né lo zoom si muovono sotto
         tipHide();
         float lines = (float)GET_WHEEL_DELTA_WPARAM(wp) / WHEEL_DELTA;
         if (A.menu.open) {
@@ -683,6 +854,16 @@ static LRESULT CALLBACK wndProcImpl(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         if (OP.open) { if (!(GET_KEYSTATE_WPARAM(wp) & MK_CONTROL)) optionsWheel(lines); return 0; }
         POINT c = { GET_X_LPARAM(lp), GET_Y_LPARAM(lp) }; // coordinate schermo
         ScreenToClient(hwnd, &c);
+        if (statsAt(c.x, c.y)) return 0; // sopra il pannello F12 non scorre ciò che copre
+        // Sopra un riquadro non attivo la rotellina scorre lui (lista o anteprima), che resta non attivo;
+        // Ctrl+rotellina no: lo zoom cambierebbe la vista di un riquadro senza la tastiera
+        if (paneOutside(c.x, c.y)) {
+            if (GET_KEYSTATE_WPARAM(wp) & MK_CONTROL) return 0;
+            PaneOn on(paneAt(c.x, c.y));
+            if ((GET_KEYSTATE_WPARAM(wp) & MK_SHIFT) && previewHWheel(c.x, c.y, -lines)) return 0; // come sotto
+            if (!previewWheel(c.x, c.y, lines)) listWheel(lines);
+            return 0;
+        }
         // Ctrl+rotellina, o la rotellina sul controllo della vista: zoom della lista (Dettagli,
         // Elenco, Icone da 20 a 100%), un livello per scatto intero. Il resto della finestra non cambia
         // Sopra l'anteprima di una cartella (o sulla sua vista) è la vista dell'anteprima
@@ -709,9 +890,12 @@ static LRESULT CALLBACK wndProcImpl(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     }
     case WM_MOUSEHWHEEL: { // rotellina di lato (o il touchpad): per ora solo le tabelle del Markdown che scorrono
         tipHide();
+        if (A.tdrag.busy()) return 0; // la scheda in mano: niente scorre di lato sotto
         if (A.menu.open || OP.open || gotoIsOpen()) return 0;
         POINT c = { GET_X_LPARAM(lp), GET_Y_LPARAM(lp) }; // coordinate schermo
         ScreenToClient(hwnd, &c);
+        if (statsAt(c.x, c.y)) return 0;
+        PaneOn on(paneOutside(c.x, c.y) ? paneAt(c.x, c.y) : A.pane); // anche in un riquadro non attivo, come la rotellina
         previewHWheel(c.x, c.y, (float)GET_WHEEL_DELTA_WPARAM(wp) / WHEEL_DELTA); // positivo: verso destra
         return 0;
     }
@@ -735,6 +919,8 @@ static LRESULT CALLBACK wndProcImpl(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             A.trackingMouse = true;
         }
         if (A.colDrag >= 0) { colDragMove(x, y); return 0; }
+        if (tabDragMove(x, y, wp)) return 0; // scheda trascinata
+        if (paneDragMove(x, y)) return 0; // bordo tra due riquadri
         if (previewTextMove(x, y, wp)) return 0; // selezione del testo dell'anteprima
         if (favMouseMove(x, y)) return 0;
         if (gotoMouseMove(x, y)) { tipMouseMove(x, y); return 0; }
@@ -744,6 +930,14 @@ static LRESULT CALLBACK wndProcImpl(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         colHeadHoverAt(x, y);
         if (A.draggingThumb) { listThumbDrag(x, y); return 0; }
         if (ListPane* p = pvPane(); p && p->draggingThumb) { PaneScope ps(p); listThumbDrag(x, y); return 0; }
+        if (statsAt(x, y)) { hoverClear(); return 0; } // nel pannello F12: niente hover su ciò che copre
+        if (paneOutside(x, y)) { // un riquadro non attivo: hover e tooltip solo per ⚙, profili e ▯, della finestra
+            int ch = chromeHit(x, y);
+            if (ch == CH_NONE || ch != CH.hover) hoverClear(); // entrando su ⚙: via l'hover di prima
+            chromeSetHover(ch);
+            if (ch != CH_NONE) tipMouseMove(x, y); // tipTarget dà solo quelli; il tooltip già aperto resta
+            return 0;
+        }
         listHoverAt(x, y);
         previewNodeHover(x, y); // quadratino o "… N voci" di un nodo nel testo dell'anteprima
         previewTableHover(x, y); // una tabella del Markdown che scorre: la sua barra
@@ -768,31 +962,14 @@ static LRESULT CALLBACK wndProcImpl(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     case WM_MOUSELEAVE:
         A.trackingMouse = false;
         titleHoldCheck(); // fuori dalla finestra, o sullo spazio vuoto della barra (lì resta)
-        tipHide();
-        chromeSetHover(CH_NONE);
-        if (A.colHover >= 0) { A.colHover = -1; A.dirty = true; }
-        if (A.colFltHead >= 0 || A.colFltGlyph >= 0) { A.colFltHead = A.colFltGlyph = -1; A.dirty = true; }
-        if (A.favTrashHover >= 0) { A.favTrashHover = -1; A.dirty = true; }
-        if (A.sideOffHover >= 0) { A.sideOffHover = -1; A.dirty = true; }
-        if (A.groupHover >= 0) { A.groupHover = -1; A.dirty = true; }
-        if (ListPane* p = pvPane(); p && p->hover >= 0) { p->hover = -1; A.dirty = true; }
-        if (PV.viewHover) { PV.viewHover = false; A.dirty = true; }
-        if (PV.nodeHover >= 0) { PV.nodeHover = -1; A.dirty = true; }
-        if (PV.mdHot >= 0 && PV.barDrag < 0 && !PV.selDrag) { PV.mdHot = -1; A.dirty = true; }
-        if (ListPane* p = pvPane(); p && p->fltClearHover) { p->fltClearHover = false; A.dirty = true; }
-        favDisarm();
-        if (A.hover != -1 || A.linkHover != -1 || A.tabHover != -1 || A.tabPlusHover || A.sideHover != -1 || CB.hover != -1 || A.fltClearHover || A.viewHover) {
-            A.hover = A.linkHover = A.tabHover = A.sideHover = CB.hover = -1;
-            A.fltClearHover = A.viewHover = false;
-            A.tabPlusHover = A.tabCloseHover = false;
-            A.dirty = true;
-        }
+        hoverClear();
         return 0;
     case WM_LBUTTONDOWN: {
         tipHide();
         MQ.lost = false; // una pressione nuova: il rettangolo chiuso prima non tiene più fermo il mouse
         int x = GET_X_LPARAM(lp), y = GET_Y_LPARAM(lp);
         tabBarPress(y);
+        if (statsAt(x, y)) { SetFocus(hwnd); return 0; } // nel pannello F12 il clic non va a ciò che copre
         if (fieldMouseDown(x, y, (wp & MK_SHIFT) != 0, false)) { SetFocus(hwnd); return 0; } // anche nella tendina dei profili
         if (A.menu.open) { // clic fuori: chiude e basta, come i menu di Windows
             if (menuInside(x, y)) { A.menu.pressed = true; A.menu.pressedDbl = false; return 0; }
@@ -808,7 +985,12 @@ static LRESULT CALLBACK wndProcImpl(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         if (gotoMouseDown(x, y, false, (wp & MK_CONTROL) != 0)) return 0;
         if (optionsMouseDown(x, y)) return 0;
         renameCommitAll();
-        bool onPath = onPathBar(y);
+        if (paneRenameHolds(x, y)) return 0;
+        if (paneEdgeDown(x, y, false)) return 0; // bordo tra due riquadri: le loro misure
+        // Un clic in un riquadro non attivo lo rende attivo, e vale lì: anche per la serie di clic
+        // sulle schede, che riparte dalla sua fila. Il bordo della barra laterale è della finestra
+        if (panelEdgeAt(x, y) != EDGE_SIDE && paneClickActivate(x, y)) tabBarRestart(y);
+        bool onPath = onPathBar(x, y);
         int chId = chromeHit(x, y);
         if (chId != CH_NONE) { chromeExec(chId); return 0; } // ⚙, profili, ▯, ← → ↑, ☆, ◨, ˅
         if (fltClearAt(x, y)) {
@@ -829,12 +1011,12 @@ static LRESULT CALLBACK wndProcImpl(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         }
         if (viewCtlAt(x, y)) { menuOpenView(A.viewX + A.viewW, barTop()); return 0; } // vista: menu sopra il controllo
         if (pvViewAt(x, y)) { PaneScope ps(pvPane()); menuOpenView(PV.viewX + PV.viewW, barTop()); return 0; } // vista dell'anteprima
-        if (y < A.pathY) { // barra delle schede
+        if (y >= A.tabY && y < A.pathY && x >= A.rowX0 && x < A.rowX1) { // fila delle schede
             bool closeHit, plusHit;
             int t = tabHit(x, y, &closeHit, &plusHit);
             if (plusHit) tabNew(A.cur ? A.cur->path : L"", true);
             else if (t >= 0 && closeHit) tabClickClose(t);
-            else if (t >= 0) tabActivate(t);
+            else if (t >= 0) { tabActivate(t); tabDragArm(x, y, t); } // si attiva subito; oltre la soglia si trascina
             return 0;
         }
         if (onPath) { // segmento → ci va; "›" → sottocartelle; spazio vuoto → "Vai a" dalla cartella aperta
@@ -916,6 +1098,7 @@ static LRESULT CALLBACK wndProcImpl(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         return 0;
     }
     case WM_MBUTTONDOWN: { // clic centrale: cartella in nuova scheda, scheda chiusa
+        if (A.tdrag.busy()) return 0; // la scheda in mano non si chiude da sotto
         tipHide();
         int x = GET_X_LPARAM(lp), y = GET_Y_LPARAM(lp);
         tabBarPress(y);
@@ -924,8 +1107,10 @@ static LRESULT CALLBACK wndProcImpl(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         // scheda la cartella che c'è sotto (scelta di Zyruel dell'1/12/2026)
         if (A.menu.open) { menuClose(); g_menuClickAt = nowMs(); return 0; }
         if (gotoMouseDown(x, y, true, false)) return 0;
-        if (OP.open) return 0;
+        if (OP.open || statsAt(x, y)) return 0;
         if (fieldAt(x, y)) return 0; // la casella della rinomina copre la voce: niente scheda su un nome che sta cambiando
+        if (paneRenameHolds(x, y)) return 0;
+        if (paneClickActivate(x, y)) tabBarRestart(y); // in un riquadro non attivo: la scheda nuova o chiusa è sua
         bool closeHit, plusHit;
         int t = tabHit(x, y, &closeHit, &plusHit);
         if (t >= 0) { tabClickClose(t); return 0; }
@@ -939,11 +1124,12 @@ static LRESULT CALLBACK wndProcImpl(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         return 0;
     }
     case WM_MBUTTONDBLCLK: { // clic centrali in fretta sulle schede: chiude anche quella arrivata sotto il mouse
+        if (A.tdrag.busy()) return 0; // la scheda in mano non si chiude da sotto
         int x = GET_X_LPARAM(lp), y = GET_Y_LPARAM(lp);
         tabBarPress(y);
         // Se il primo clic ha chiuso "Vai a" o un menu, il secondo non chiude la scheda (come
         // gotoDblClk e g_menuClickAt col tasto sinistro); l'ultima scheda resta (tabClickClose)
-        if (y < A.tabH && A.tabHoldW > 0 && !A.menu.open && !OP.open) {
+        if (y >= A.tabY && y < A.tabY + A.tabH && A.tabHoldW > 0 && !A.menu.open && !OP.open) {
             bool closeHit, plusHit;
             int t = tabHit(x, y, &closeHit, &plusHit);
             double now = nowMs();
@@ -955,11 +1141,22 @@ static LRESULT CALLBACK wndProcImpl(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         break; // altrove il secondo clic centrale non fa niente (DefWindowProc)
     }
     case WM_RBUTTONDOWN:
+        if (A.tdrag.busy()) return 0; // niente selezione né menu con una scheda in mano (WM_CONTEXTMENU sotto)
         tipHide();
-        if (A.menu.open && !menuInside(GET_X_LPARAM(lp), GET_Y_LPARAM(lp))) menuClose(); // poi WM_CONTEXTMENU lo riapre qui
-        else if (OP.open || gotoIsOpen()) {} // sotto il pannello niente menu (WM_CONTEXTMENU) né tastiera che passa alla lista
+        if (!(A.menu.open && menuInside(GET_X_LPARAM(lp), GET_Y_LPARAM(lp))) && anyEdgeAt(GET_X_LPARAM(lp), GET_Y_LPARAM(lp))) {
+            menuClose(); // la fascia di un bordo: niente riquadro attivato, selezione né menu (onContextMenu)
+            return 0;
+        }
+        if (A.menu.open && !menuInside(GET_X_LPARAM(lp), GET_Y_LPARAM(lp))) {
+            menuClose(); // poi WM_CONTEXTMENU lo riapre qui, nel riquadro toccato
+            if (!A.renaming && !PV.pane.renaming && !statsAt(GET_X_LPARAM(lp), GET_Y_LPARAM(lp)))
+                paneClickActivate(GET_X_LPARAM(lp), GET_Y_LPARAM(lp));
+        } else if (OP.open || gotoIsOpen() || statsAt(GET_X_LPARAM(lp), GET_Y_LPARAM(lp))) {} // sotto il pannello niente menu (WM_CONTEXTMENU) né tastiera che passa alla lista
         else {
             int x = GET_X_LPARAM(lp), y = GET_Y_LPARAM(lp);
+            // Il menu che segue è del riquadro toccato; non su un menu aperto che sporge in un altro
+            // riquadro (attivarlo lo chiuderebbe, e si aprirebbe quello di ciò che sta sotto)
+            if (!A.renaming && !PV.pane.renaming && !A.menu.open) paneClickActivate(x, y);
             ListPane* pp = pvPaneAt(x, y);
             // Sopra un menu aperto la tastiera resta dov'è; durante una rinomina anche (il tasto destro lì
             // non apre menu, onContextMenu): Invio, Esc e Ctrl+A restano della casella
@@ -981,6 +1178,7 @@ static LRESULT CALLBACK wndProcImpl(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     case WM_LBUTTONUP:
         MQ.lost = false; // rilasciato: hover e tooltip tornano
         if (g_fieldDrag) { g_fieldDrag = nullptr; ReleaseCapture(); return 0; } // la pressione era nella casella
+        if (tabDragUp()) return 0; // una scheda trascinata: rilasciata (un clic sulla scheda prosegue sotto)
         if (A.menu.open) {
             if (A.menu.pressed) {
                 g_menuClickAt = nowMs();
@@ -999,7 +1197,7 @@ static LRESULT CALLBACK wndProcImpl(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         if (A.draggingThumb) { A.draggingThumb = false; ReleaseCapture(); }
         if (ListPane* p = pvPane(); p && p->draggingThumb) { p->draggingThumb = false; ReleaseCapture(); }
         if (previewTextUp(GET_X_LPARAM(lp), GET_Y_LPARAM(lp))) return 0;
-        if (colDragEnd(true) || favMouseUp(true, (wp & MK_CONTROL) != 0)) return 0;
+        if (colDragEnd(true) || paneDragEnd(true) || favMouseUp(true, (wp & MK_CONTROL) != 0)) return 0;
         {
             // Clic sulla destinazione di un collegamento: premuto e rilasciato lì, senza rettangolo
             int pressed = A.linkPress;
@@ -1021,6 +1219,7 @@ static LRESULT CALLBACK wndProcImpl(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     case WM_LBUTTONDBLCLK: {
         int y = GET_Y_LPARAM(lp), x = GET_X_LPARAM(lp);
         tabBarPress(y);
+        if (statsAt(x, y)) return 0; // nel pannello F12, come il clic
         // Doppio clic nella casella: la parola. Non se il primo clic era su una voce di menu che l'ha
         // fatta comparire lì sotto ("Rinomina" sopra il nome, in Icone): il secondo non va a lei
         if (nowMs() - g_menuClickAt >= GetDoubleClickTime() && fieldMouseDown(x, y, false, true)) return 0;
@@ -1038,13 +1237,14 @@ static LRESULT CALLBACK wndProcImpl(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         if (chId != CH_NONE && !nav) return 0;
         if (optionsMouseDown(x, y, true)) return 0; // nel pannello il secondo clic conta come un clic
         if (nav) { chromeExec(chId); return 0; } // doppio clic rapido su ← → ↑: due passi
-        if (y < A.tabH && A.tabHoldW > 0) { // × cliccate in fretta: sotto il mouse c'è già la × della scheda dopo
+        if (paneEdgeDown(x, y, true)) return 0; // bordo tra due riquadri: i due lati uguali
+        if (y >= A.tabY && y < A.tabY + A.tabH && A.tabHoldW > 0) { // × cliccate in fretta: sotto il mouse c'è già la × della scheda dopo
             bool closeHit, plusHit;
             int t = tabHit(x, y, &closeHit, &plusHit);
             if (t >= 0 && closeHit) tabClickClose(t); // l'ultima solo con un clic non in fretta
             return 0;
         }
-        if (y < A.pathY) return 0;
+        if (y >= A.tabY && y < A.pathY && x >= A.rowX0 && x < A.rowX1) return 0;
         if (x < A.sideW && sideOffAt(x, y) >= 0) return 0; // il primo clic ha aperto il menu del glifo: il secondo non lo richiude
         if (int pe = panelEdgeAt(x, y); pe >= 0) { panelEdgeReset(pe); return 0; } // bordo di un pannello: larghezza (o altezza) predefinita
         int b = colBorderAt(x, y);
@@ -1065,6 +1265,9 @@ static LRESULT CALLBACK wndProcImpl(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         return 0;
     }
     case WM_XBUTTONDOWN:
+        if (A.tdrag.busy()) return TRUE; // Indietro e Avanti non cambiano cartella sotto la scheda in mano
+        if (paneRenameHolds(GET_X_LPARAM(lp), GET_Y_LPARAM(lp))) return TRUE;
+        if (!OP.open && !gotoIsOpen() && !A.menu.open && !statsAt(GET_X_LPARAM(lp), GET_Y_LPARAM(lp))) paneClickActivate(GET_X_LPARAM(lp), GET_Y_LPARAM(lp)); // Indietro e Avanti del riquadro sotto il mouse
         historyCmd(GET_XBUTTON_WPARAM(wp) == XBUTTON1 ? M_BACK : M_FWD);
         return TRUE;
     case WM_XBUTTONUP: // già eseguito alla pressione: niente WM_APPCOMMAND da DefWindowProc, si navigherebbe due volte
@@ -1073,42 +1276,85 @@ static LRESULT CALLBACK wndProcImpl(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         int c = GET_APPCOMMAND_LPARAM(lp);
         int id = c == APPCOMMAND_BROWSER_BACKWARD ? M_BACK : c == APPCOMMAND_BROWSER_FORWARD ? M_FWD
                : c == APPCOMMAND_BROWSER_REFRESH ? M_REFRESH : 0;
-        if (!id) break; // volume, musica…: a Windows
+        if (!id) break; // volume, musica…: a Windows, anche con la scheda in mano
+        if (A.tdrag.busy()) return TRUE; // la cartella non cambia sotto la scheda in mano
         PaneScope ps(id == M_REFRESH && previewHasKeys() ? pvPane() : nullptr); // Aggiorna come F5: con la tastiera nell'anteprima rilegge quella
         historyCmd(id);
         return TRUE;
     }
-    case WM_CLOSE:
+    case WM_CLOSE: {
         if (closeDeferred()) return 0; // operazioni sui file in corso: si chiude quando finiscono
-        break;
+        // Come DefWindowProc, ma misurata: la chiusura di una finestra costava 30–55 ms senza che
+        // WM_DESTROY risultasse lento (da-sistemare, 3–4/12). Se lo è, il registro divide in parti
+        // il totale, che wndProc scrive già come "messaggio lento 0x0010"
+        double t = nowMs();
+        t_destroy = DestroyParts();
+        DestroyWindow(hwnd);
+        double all = nowMs() - t;
+        if (all > ui::LOG_MSG) {
+            const DestroyParts& p = t_destroy;
+            hitchLog("chiusura: WM_DESTROY", 0, p.total);
+            static const char* const kNames[] = { "chiusura: schede", "chiusura: appunti", "chiusura: dialoghi",
+                                                  "chiusura: trascinamento", "chiusura: salvati e coda" };
+            static_assert(sizeof(kNames) / sizeof(*kNames) == DestroyParts::N, "un nome per parte");
+            for (int i = 0; i < DestroyParts::N; i++)
+                if (p.ms[i] > ui::LOG_CLOSE_PART) hitchLog(kNames[i], 0, p.ms[i]);
+            hitchLog("chiusura: resto di DestroyWindow", 0, all - p.total); // finestre figlie (swapchain), DWM
+        }
+        return 0;
+    }
     case WM_ENDSESSION:
         // Windows si spegne o l'utente esce: dopo questo messaggio il processo può finire senza
         // WM_DESTROY. Le schede e i salvataggi in coda si scrivono adesso: nessuno sta aspettando
-        if (wp) { InterlockedExchange(&g_profClosing, 1); tabsSaveOnExit(); saveFlush(); logFlush(); }
+        if (wp) { InterlockedExchange(&WIN_LIVE->profClosing, 1); sessionEnd(); saveFlush(); logFlush(); }
         return 0;
-    case WM_DESTROY:
-        InterlockedExchange(&g_profClosing, 1); // profili.txt: niente più messaggi a questa finestra
-        tabsSaveOnExit(); // schede.txt, riavvio-<pid>.txt: li scrive saveFlush (la principale qui sotto, le altre a fine processo)
+    case WM_DESTROY: {
+        DestroyParts& dp = t_destroy;
+        double t0 = nowMs(), t = t0;
+        auto part = [&](int i) { double n = nowMs(); dp.ms[i] = n - t; t = n; };
+        // Per prima cosa: OleFlushClipboard, qui sotto, può servire i messaggi di altri processi, e
+        // una cartella da fuori arrivata intanto finirebbe in una finestra che sparisce (findMainInstance)
+        RemovePropW(hwnd, kInstanceProp);
+#ifdef ZF_DEV
+        devFrameStats(); // render.cpp: anche l'ultima finestra, che non passa da winStateFree
+#endif
+        winsRemove(hwnd); // niente più messaggi dalle altre finestre; quelli già in coda li libera winDrainPosted
+        InterlockedExchange(&WIN_LIVE->profClosing, 1); // profili.txt: niente più messaggi a questa finestra
+        restartKeep();    // le schede per il riavvio dopo un aggiornamento: il processo le scrive alla fine
+        // Dopo un aggiornamento, chiusa prima di aver aperto le altre finestre: le apre adesso, o si
+        // perderebbero (il file è già cancellato). Prima di winsClosing: contano, il processo resta
+        restartOpenRest();
+        bool last = winsClosing();
+        if (A.closePending) winHidden(false); // chiusa in attesa e ora finita: non conta più tra le nascoste (A.closePending resta, lo guarda sessionLeave)
+        sessionLeave(last, winsShownLast()); // schede.txt: lo scrive saveFlush (qui sotto l'ultima finestra, o a fine processo)
+        part(0);
         // I dati messi negli appunti vivono in questo processo: prima di uscire vanno consegnati
         // a Windows, altrimenti un "Incolla" successivo riceve solo l'elenco dei file e perde
         // l'informazione copia/taglia.
         if (g_clipboardOwner) OleFlushClipboard();
+        part(1);
         fdRelease();
+        part(2);
         dropUnregister();
-        RemovePropW(hwnd, kInstanceProp);
-        if (g_instanceMutex) {
-            // Prima i file in coda (schede.txt, impostazioni…): liberato il mutex, la principale nuova
-            // può partire subito e leggerli, e senza questa scrittura troverebbe quelli di prima. La
-            // finestra non c'è più e nessuno aspetta, come in saveFlush a fine processo. Una volta per
-            // chiusura: il tempo va sempre nel registro.
-            double t = nowMs();
+        if (KillTimer(hwnd, 22)) profilesTimerHandOff(); // tentativi di profili.txt: li continua un'altra finestra
+        part(3);
+        if (last && g_instanceMutex) { // l'ultima finestra del processo principale
+            // Prima i file in coda (schede.txt, impostazioni…): liberato il mutex, un processo
+            // principale nuovo può partire subito e leggerli, e senza questa scrittura troverebbe
+            // quelli di prima. La finestra non c'è più e nessuno aspetta, come in saveFlush a fine
+            // processo. Una volta per chiusura: il tempo va sempre nel registro.
+            double ts = nowMs();
             saveFlush();
-            hitchLog("chiusura: file salvati", 0, nowMs() - t);
+            hitchLog("chiusura: file salvati", 0, nowMs() - ts);
             CloseHandle(g_instanceMutex);
             g_instanceMutex = nullptr;
         }
+        winDrainPosted(hwnd); // dopo saveFlush, che dura decine di ms: anche quello arrivato intanto
         PostQuitMessage(0);
+        part(4);
+        dp.total = t - t0;
         return 0;
+    }
     }
     return DefWindowProcW(hwnd, msg, wp, lp);
 }

@@ -145,7 +145,9 @@ struct GotoPanel {
     int hot = 0, first = 0, visible = 0;
     HoverFade fade;               // la voce attiva entra in dissolvenza (DESIGN §5); da capo a ogni apertura
     float x = 0, y = 0, w = 0, h = 0, fieldY = 0, listY = 0, ih = 0; // geometria
-} GT;
+};
+static thread_local GotoPanel* t_gt = nullptr; // della finestra (base.h, ZF_WIN; winStateNew)
+#define GT ZF_WIN(t_gt, "GT")
 
 static bool gotoIsOpen() { return GT.open; }
 
@@ -559,6 +561,8 @@ static void gotoLayout() {
     GT.ih = A.rowH;
     GT.w = floorf(std::min(px(ui::GOTO_W), W - px(ui::GAP_XL) * 2));
     GT.x = floorf((W - GT.w) * 0.5f);
+    // Con più riquadri sotto la riga del percorso del riquadro attivo, al suo centro: è lì che va
+    if (A.panes.size() > 1) GT.x = floorf(std::max(0.0f, std::min(W - GT.w, A.paneX + (A.paneW - GT.w) * 0.5f)));
     GT.y = A.pathY + A.topH + px(ui::GAP_S);
     GT.fieldY = GT.y + gap;
     GT.listY = GT.fieldY + A.rowH + gap;
@@ -763,7 +767,7 @@ static bool gotoMouseDown(int x, int y, bool middle, bool ctrl) {
 // la voce che nella lista, sotto, si trova in quel punto. Un doppio clic sul percorso vuoto l'ha
 // appena aperto con il primo clic: il secondo non lo richiude.
 static bool gotoDblClk(int x, int y, bool ctrl) {
-    if (GT.open && onPathBar(y) && nowMs() - GT.openedAt < GetDoubleClickTime()) return true;
+    if (GT.open && onPathBar(x, y) && nowMs() - GT.openedAt < GetDoubleClickTime()) return true;
     if (GT.open) return gotoMouseDown(x, y, false, ctrl);
     return nowMs() - GT.closedAt < GetDoubleClickTime();
 }

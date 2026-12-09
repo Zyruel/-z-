@@ -27,7 +27,9 @@ struct CrumbBar {
     int pendingSeg = -1;
     std::wstring pendingPath;
     bool loadingShown = false;   // il menu "caricamento…" è già stato aperto
-} CB;
+};
+static thread_local CrumbBar* t_cb = nullptr; // della finestra (base.h, ZF_WIN; winStateNew)
+#define CB ZF_WIN(t_cb, "CB")
 
 enum { CRUMB_ELL = 1000 };
 enum { M_CRUMB_ITEM = 5000 };   // voci dei menu del percorso: M_CRUMB_ITEM + indice
@@ -128,7 +130,7 @@ static void drawCrumbs(float x0, float x1, float y, float h, float textY, double
     CB.y = y; CB.h = h;
     hoverFadeUpdate(CB.fade, CB.hover, dt);
     auto bg = [&](float x, float w, int id) {
-        float a = (id == 2 * CB.menuFor + 1 && A.menu.open && A.menu.kind == MENU_CRUMB) ? 1.0f : hoverAlpha(CB.fade, id);
+        float a = (id == 2 * CB.menuFor + 1 && !g_paneOther && A.menu.open && A.menu.kind == MENU_CRUMB) ? 1.0f : hoverAlpha(CB.fade, id);
         if (a > 0) rrect(x, y, w, h, px(ui::R_S), fadeA(C_HOVER, a));
     };
     float segPad = px(ui::GAP_S + ui::GAP_XS), chevPad = px(ui::GAP_XS);
@@ -238,7 +240,7 @@ static void crumbChevron(int seg) {
     CB.pendingSeg = seg;
     CB.pendingPath = c.path;
     CB.loadingShown = false;
-    CrumbReq* r = new CrumbReq{ A.hwnd, ++CB.gen, c.path };
+    CrumbReq* r = new CrumbReq{ A.hwnd, CB.gen = genNew(), c.path };
     HANDLE h = CreateThread(nullptr, 0, crumbThread, r, 0, nullptr);
     if (h) { CloseHandle(h); SetTimer(A.hwnd, 7, ui::LOADING_AFTER, nullptr); }
     else { delete r; CB.pendingSeg = -1; }

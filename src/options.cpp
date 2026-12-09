@@ -54,6 +54,7 @@ static Shortcut kFiles[] = {
     { { { L"Ctrl+V", M_PASTE } }, L"Incolla i file; un percorso ci va, un testo filtra" },
     { { K(M_COPYPATH, KC | KS, 'C') }, L"Copia il percorso" },
     { { K(M_NEWFOLDER, KC | KS, 'N') }, L"Crea una nuova cartella" },
+    { { K(M_NEWFILE, KC | KS, 'F') }, L"Crea un nuovo file" },
     { { K(M_RENAME, 0, VK_F2) }, L"Rinomina" },
     { { K(M_DELETE, 0, VK_DELETE), K(M_DELETE, KS, VK_DELETE) }, L"Sposta nel Cestino · elimina definitivamente" }, // Shift arriva a deleteSelected da CmdCtx::shift
     { { K(M_UNDO, KC, 'Z') }, L"Annulla l'ultima operazione sui file" },
@@ -69,13 +70,17 @@ static Shortcut kFiles[] = {
 static Shortcut kTabs[] = {
     { { K(M_TAB_NEW, KC, 'T') }, L"Apre una nuova scheda" },
     { { K(M_NEW_WINDOW, KC, 'N') }, L"Apre una nuova finestra sulla stessa cartella" },
-    { { K(M_PROFILE_MENU, KC | KS, 'P') }, L"Apre i profili: schede e anteprima salvate con un nome" },
+    { { K(M_PROFILE_MENU, KC | KS, 'P') }, L"Apre i profili: finestre, schede e anteprima salvate con un nome" },
     { { { L"Canc due volte", 0 } }, L"Elimina il profilo evidenziato nella tendina dei profili (col mouse: due clic sul cestino)" },
-    { { K(M_TAB_CLOSE, KC, 'W'), { L"clic centrale sulla scheda", 0 } }, L"Chiude la scheda" },
+    { { K(M_TAB_CLOSE, KC, 'W'), { L"clic centrale sulla scheda", 0 } }, L"Chiude la scheda (l'ultima di un riquadro chiude il riquadro)" },
+    { { K(M_SPLIT_RIGHT, KA | KS, VK_RIGHT), K(M_SPLIT_DOWN, KA | KS, VK_DOWN) }, L"Divide il riquadro a destra · in basso, sulla stessa cartella" },
+    { { K(M_PANE_NEXT, 0, VK_F6), K(M_PANE_PREV, KS, VK_F6), { L"clic nel riquadro", 0 } }, L"Passa al riquadro successivo · precedente" },
+    { { { L"Trascina il bordo tra due riquadri", 0 }, { L"doppio clic", 0 } }, L"Cambia le misure dei riquadri · li fa uguali" },
     { { { L"Ctrl+Tab", 0 }, { L"Ctrl+Shift+Tab", 0 } }, L"Passa alla scheda successiva · precedente" },
     { { { L"Ctrl+1…8", 0 }, { L"Ctrl+9", 0 } }, L"Passa alla scheda n · all'ultima" },
     { { { L"Clic centrale", M_NEWTAB }, { L"Ctrl+clic su un preferito", 0 } }, L"Apre in una nuova scheda in background (un preferito-file: la sua cartella, con il file selezionato)" },
     { { { L"Trascina su una scheda", 0 } }, L"Passa a quella scheda dopo un momento" },
+    { { { L"Trascina una scheda", 0 } }, L"La riordina, la porta in un altro riquadro, divide un riquadro dal suo bordo o, lasciata fuori dalla finestra, la apre in una finestra nuova" },
 };
 static Shortcut kView[] = {
     { { K(M_SIDEBAR, KC, 'B') }, L"Mostra o nasconde la barra laterale" },
@@ -142,21 +147,24 @@ static std::wstring keyName(UINT vk, int mods) {
 }
 
 // La prima volta: i testi dei tasti con vk, ricavati dal tasto. I testi restano in memoria per
-// tutta la vita del processo (i menu e i tooltip tengono i puntatori).
+// tutta la vita del processo (i menu e i tooltip tengono i puntatori). La tabella è del processo: la
+// prima finestra che la chiede la completa, con l'inizializzazione di uno statico locale, che C++
+// fa una volta sola anche se due thread arrivano insieme (le altre aspettano)
 static void shortcutsReady() {
-    static bool done = false;
-    static std::vector<std::wstring>* names = new std::vector<std::wstring>;
-    if (done) return;
-    done = true;
-    size_t n = 0;
-    for (const ShortcutGroup& g : kShortcuts)
-        for (int i = 0; i < g.n; i++)
-            for (const ShortcutKey& k : g.items[i].keys) n += k.vk && !k.text;
-    names->reserve(n); // niente riallocazioni: i puntatori restano validi
-    for (const ShortcutGroup& g : kShortcuts)
-        for (int i = 0; i < g.n; i++)
-            for (ShortcutKey& k : g.items[i].keys)
-                if (k.vk && !k.text) { names->push_back(keyName(k.vk, k.mods)); k.text = names->back().c_str(); }
+    static const bool done = [] {
+        std::vector<std::wstring>* names = new std::vector<std::wstring>;
+        size_t n = 0;
+        for (const ShortcutGroup& g : kShortcuts)
+            for (int i = 0; i < g.n; i++)
+                for (const ShortcutKey& k : g.items[i].keys) n += k.vk && !k.text;
+        names->reserve(n); // niente riallocazioni: i puntatori restano validi
+        for (const ShortcutGroup& g : kShortcuts)
+            for (int i = 0; i < g.n; i++)
+                for (ShortcutKey& k : g.items[i].keys)
+                    if (k.vk && !k.text) { names->push_back(keyName(k.vk, k.mods)); k.text = names->back().c_str(); }
+        return true;
+    }();
+    (void)done;
 }
 
 // Il comando del tasto vk con esattamente questi modificatori (KC, KS, KA); 0 se nessuno
@@ -239,7 +247,9 @@ struct OptionsPanel {
     HoverFade fade;
     float knobAnim = 0, knobSide = 0, knobDefault = 0, knobPreview = 0, knobFormat = 0, knobUndo = 0, knobMenu = 0, knobDirSizes = 0, knobDialogs = 0, knobTimes = 0; // posizione animata degli interruttori
     float knobReopen = 0, knobUpdates = 0, knobBeta = 0, knobSeparate = 0, knobExt = 0;
-} OP;
+};
+static thread_local OptionsPanel* t_op = nullptr; // della finestra (base.h, ZF_WIN; winStateNew)
+#define OP ZF_WIN(t_op, "OP")
 
 static const wchar_t* kFaceChoices[] = { L"Segoe UI", L"Segoe UI Variable Text", L"Calibri", L"Tahoma", L"Verdana", nullptr };
 // Testo nell'anteprima: a spaziatura fissa, più il carattere dell'interfaccia per chi lo preferisce
@@ -335,20 +345,63 @@ static void optionsMonoFace(int d) {
 }
 
 // "Cartella delle impostazioni": crearla tocca il disco, quindi qui; la scheda la apre la finestra
+struct SettingsDirJob { HWND hwnd; std::wstring dir; }; // la finestra che apre la scheda: il thread non legge A
+
 static DWORD WINAPI settingsDirThread(void* p) {
-    std::wstring* dir = (std::wstring*)p;
-    CreateDirectoryW(dir->c_str(), nullptr);
-    if (!PostMessageW(A.hwnd, WM_APP_OPENTAB, 0, (LPARAM)dir)) delete dir;
+    SettingsDirJob* j = (SettingsDirJob*)p;
+    CreateDirectoryW(j->dir.c_str(), nullptr);
+    std::wstring* dir = new std::wstring(std::move(j->dir));
+    if (!PostMessageW(j->hwnd, WM_APP_OPENTAB, 0, (LPARAM)dir)) delete dir;
+    delete j;
     return 0;
 }
 
-// "Una finestra per ogni cartella aperta da fuori": decide la finestra principale (onCopyData), che
-// può essere un altro processo; lo sanno subito tutte le finestre di [z]f, anche quelle di prova
+// "Una finestra per ogni cartella aperta da fuori": decide la finestra che riceve la cartella
+// (onCopyData), che può essere in un altro processo (questo aperto con --new-window). Le finestre di
+// questo processo lo sanno con le impostazioni (settingsSave), gli altri processi con un messaggio
 static void separateWindowsToggle() {
     A.separateWindows = !A.separateWindows;
     settingsSave();
-    for (HWND w = nullptr; (w = FindWindowExW(nullptr, w, ZF_ID, nullptr)) != nullptr;)
-        if (w != A.hwnd) PostMessageW(w, g_msgSeparate, A.separateWindows ? 1 : 0, 0);
+    othersPost(g_msgSeparate, A.separateWindows ? 1 : 0);
+}
+
+// WM_APP_SETTINGS: le impostazioni di [z]f cambiate in un'altra finestra del processo (settingsShare),
+// con quello che ognuna si porta dietro anche qui, come in optionsExec, fontSizeStep e nel menu delle
+// colonne. Non si salvano: impostazioni.txt l'ha già scritto quella finestra. seq è il numero d'ordine
+// del cambio (winsShare): una riga di una chiave cambiata qui dopo (A.setSeq) è più vecchia e si salta,
+// così la stessa impostazione cambiata insieme in due finestre finisce uguale in tutte e due
+static void settingsFromOther(std::string* s, uint64_t seq) {
+    std::vector<std::wstring> lines;
+    for (size_t i = 0, e; (e = s->find("\r\n", i)) != std::string::npos; i = e + 2) {
+        auto mine = A.setSeq.find(s->substr(i, s->find('=', i) - i));
+        if (mine == A.setSeq.end() || mine->second < seq) lines.push_back(fromUtf8(s->substr(i, e - i)));
+    }
+    if (!A.sideFastDone) // il file letto dopo può essere più vecchio: queste valgono sopra (settingsLoaded)
+        for (const std::wstring& l : lines) {
+            std::string k = toUtf8(l.substr(0, l.find(L'=')));
+            if (std::find(A.setEarly.begin(), A.setEarly.end(), k) == A.setEarly.end()) A.setEarly.push_back(k);
+        }
+    int theme = A.theme, first = firstVisibleItem();
+    uint32_t colOn = A.colOn;
+    bool dirSizes = A.dirSizes, prevFormat = A.prevFormat, widths = false;
+    float colW[COL_COUNT];
+    memcpy(colW, A.colW, sizeof(colW));
+    bool font = settingsApply(lines);
+    delete s;
+    A.setShared.clear();
+    settingsText(&A.setShared); // arrivano solo le righe cambiate: le altre restano quelle di qui
+    for (int c = 0; c < COL_COUNT; c++) widths = widths || colW[c] != A.colW[c];
+    // Un menu o un tooltip aperti qui mostrerebbero il prima (la spunta di una colonna: un clic farebbe
+    // l'opposto di quello che si vede): si chiudono, come quando l'utente fa altro
+    if (font || colOn != A.colOn || A.theme != theme) { menuClose(); tipHide(); }
+    if (font) { fontCreate(A.scale); titleHoldRelease(); }
+    if (A.theme != theme) themeApply();
+    for (int c = 1; c < COL_COUNT; c++) if ((colOn & ~A.colOn) >> c & 1) colHidden(c);
+    if (font || widths || colOn != A.colOn) layout();
+    if (font) { scrollToItem(first); clampScroll(); } // resta in vista la stessa voce
+    if (dirSizes != A.dirSizes) { if (viewUsesDirTotals()) refilterQuiet(); dirSizeQueueCurrent(); }
+    if (prevFormat != A.prevFormat) previewFormatChanged();
+    A.dirty = true;
 }
 
 static void optionsExec(int id) {
@@ -392,8 +445,10 @@ static void optionsExec(int id) {
         optionsClose(true);
         // La cartella può non esserci ancora (nessuna impostazione salvata): la crea un thread, che
         // poi chiede alla finestra di aprirla (WM_APP_OPENTAB)
-        HANDLE h = CreateThread(nullptr, 0, settingsDirThread, new std::wstring(p), 0, nullptr);
+        SettingsDirJob* j = new SettingsDirJob{ A.hwnd, p };
+        HANDLE h = CreateThread(nullptr, 0, settingsDirThread, j, 0, nullptr);
         if (h) CloseHandle(h);
+        else delete j;
         break;
     }
     }
@@ -707,7 +762,7 @@ static void drawOptions(double dt) {
                                    : L"Doppio clic sulle cartelle e sugli zip, Win+E, programmi che aprono una cartella",
             OP.defaultState == 1, OP.knobDefault, OPT_DEFAULT, kDefaultLocked || OP.defaultState >= 2 ? C_ACCENT : C_DIM);
         opt(L"Una finestra per ogni cartella aperta da fuori",
-            L"Invece di una scheda nella finestra principale. Una finestra occupa da 40 a 70 MB, una scheda meno di 1 MB",
+            L"Invece di una scheda nella finestra più in alto. Una finestra in più occupa circa 11 MB di memoria e 15 MB della scheda video, una scheda meno di 1 MB",
             A.separateWindows, OP.knobSeparate, OPT_SEPARATE);
         opt(L"Menu completo di Windows col tasto destro",
             L"Al posto del menu di [z]f; Shift+tasto destro apre quello di [z]f. Si apre in 200\x2013" L"400 ms",
@@ -729,7 +784,7 @@ static void drawOptions(double dt) {
         cy += px(ui::GAP_M);
 
         section(L"Avvio e aggiornamenti");
-        opt(L"Schede riaperte all'avvio", L"Le schede della finestra principale, com'erano alla chiusura",
+        opt(L"Schede riaperte all'avvio", L"Tutte le finestre con le loro schede, com'erano alla chiusura",
             A.reopenTabs, OP.knobReopen, OPT_REOPEN);
         std::wstring last = updLastText();
         std::wstring hint = L"Una volta al giorno da GitHub" + (last.empty() ? std::wstring() : L" \x00B7 ultimo controllo " + last);

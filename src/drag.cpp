@@ -37,6 +37,9 @@ struct DragState {
     std::wstring path, name;
     DWORD effect = DROPEFFECT_NONE;
     double tabSince = 0;        // da quando il mouse è su una scheda non attiva
+    // Il riquadro (Pane::id) della destinazione, se non è quello attivo (0: l'attivo, o la barra laterale);
+    // e quello in cui si è acceso l'ultimo hover (voce, anteprima, segmento), da spegnere lasciandolo
+    uint32_t pane = 0, hoverPane = 0;
     // Descrizione già data alla sorgente: si riscrive solo se cambia
     int descType = -2;
     std::wstring descMsg, descIns;
@@ -57,7 +60,9 @@ struct DragState {
     int deferRow = -1;          // clic su una voce già selezionata: vale al rilascio, se non si trascina
     bool deferToggle = false;   // …ed era un Ctrl+clic
     uint64_t zipWait = 0;       // trascinamento da uno zip: estrazione in corso col tasto premuto (zipout.cpp)
-} DD;
+};
+static thread_local DragState* t_dd = nullptr; // della finestra (base.h, ZF_WIN; winStateNew)
+#define DD ZF_WIN(t_dd, "DD")
 
 // --- dati trascinati (gli aiuti sui percorsi sono in fileops.cpp) ----------------------
 static bool dataHas(IDataObject* o, const wchar_t* fmt) {
@@ -122,23 +127,26 @@ static void dropDescribe() {
 // --- destinazione sotto il mouse --------------------------------------------------------
 static std::wstring tabPath(int i) {
     if (i == A.tab) return A.cur ? A.cur->path : L"";
-    const TabState& t = A.tabs[i];
-    return t.pending ? t.pendingPath : t.cur ? t.cur->path : L"";
+    return tabPathOf(A.tabs[i]);
 }
 
-static void dropTargetAt(int x, int y) {
+// La destinazione sotto il punto, nel riquadro di App: la barra laterale e le sue cose sono della
+// finestra, il resto (scheda, percorso, lista, anteprima) del riquadro. dropTargetAt la chiama nel
+// riquadro sotto il mouse, quello attivo o un altro (PaneOn)
+static void dropTargetIn(int x, int y) {
     DD.kind = DT_NONE; DD.index = DD.favAt = -1;
     DD.targetPreview = false;
     DD.path.clear(); DD.name.clear();
-    if (OP.open || !A.cur) return;
+    // Sopra le opzioni, "Vai a" o il pannello F12 niente bersaglio: si rilascerebbe in ciò che coprono, senza vederlo
+    if (OP.open || gotoIsOpen() || !A.cur || statsAt(x, y)) return;
     auto set = [&](int kind, int index, const std::wstring& path) {
         DD.kind = kind; DD.index = index; DD.path = path; DD.name = tabTitleFor(path);
     };
-    if (y < A.tabH) { // scheda: si rilascia nella sua cartella; fermi un momento, si apre
+    if (y >= A.tabY && y < A.tabY + A.tabH && x >= A.rowX0 && x < A.rowX1) { // scheda: si rilascia nella sua cartella; fermi un momento, si apre
         bool closeHit, plusHit;
         int t = tabHit(x, y, &closeHit, &plusHit);
         if (t >= 0 && !tabPath(t).empty()) set(DT_TAB, t, tabPath(t));
-    } else if (y >= A.pathY && y < A.pathY + A.topH) { // segmento del percorso
+    } else if (onPathBar(x, y)) { // segmento del percorso
         int id = crumbHit(x, y);
         if (id >= 0 && id != CRUMB_ELL && !(id & 1) && !CB.segs[id / 2].path.empty()) set(DT_CRUMB, id, CB.segs[id / 2].path);
     } else if (x < A.sideW && y >= A.sideTop) { // barra laterale
@@ -181,6 +189,39 @@ static void dropTargetAt(int x, int y) {
     }
 }
 
+// Con più riquadri la destinazione è del riquadro sotto il mouse (DESIGN §7, "Trascinamento dei file"):
+// uno non attivo si rende attivo per un momento (PaneOn), con la sua lista, le sue schede e il suo
+// percorso. DD.pane dice quale, perché disegno, hover e scheda che si apre lo ritrovino
+static void dropTargetAt(int x, int y) {
+    int k = A.panes.size() >= 2 ? paneAt(x, y) : -1;
+    if (k < 0 || k == A.pane) {
+        DD.pane = 0;
+        dropTargetIn(x, y);
+        return;
+    }
+    DD.pane = A.panes[(size_t)k].id;
+    PaneOn on(k);
+    dropTargetIn(x, y);
+}
+
+// L'indice del riquadro della destinazione (-1: l'attivo, nessuno scambio), che PaneOn capisce
+static int dropPaneIndex() { return DD.pane ? paneIndex(DD.pane) : -1; }
+
+// Hover della destinazione nel riquadro di App: la voce (lista o anteprima) e il segmento del percorso
+static void dropHoverIn(bool on) {
+    A.hover = on && DD.kind == DT_ROW && !DD.targetPreview ? DD.index : -1;
+    if (ListPane* p = pvPane()) p->hover = on && DD.kind == DT_ROW && DD.targetPreview ? DD.index : -1;
+    CB.hover = on && DD.kind == DT_CRUMB ? DD.index : -1;
+}
+
+// Il riquadro con id (0: l'attivo) senza più hover da trascinamento
+static void dropHoverOff(uint32_t id) {
+    int k = id ? paneIndex(id) : -1;
+    PaneOn on(k);
+    A.hover = CB.hover = -1;
+    if (ListPane* p = pvPane()) p->hover = -1;
+}
+
 // Effetto del rilascio, con le regole di Explorer
 static DWORD dropEffectFor() {
     if (!DD.hasData || DD.kind == DT_NONE) return DROPEFFECT_NONE;
@@ -216,17 +257,26 @@ static DWORD dropEffectFor() {
 // Ricalcola destinazione, effetto, evidenziazione e descrizione dal punto e dai tasti correnti
 static void dropUpdate() {
     int oldKind = DD.kind, oldIndex = DD.index;
+    uint32_t oldPane = DD.pane;
     dropTargetAt(DD.pt.x, DD.pt.y);
-    if (DD.kind != oldKind || DD.index != oldIndex) DD.tabSince = nowMs();
+    if (DD.kind != oldKind || DD.index != oldIndex || DD.pane != oldPane) DD.tabSince = nowMs();
     DD.effect = dropEffectFor();
     // La destinazione si evidenzia come un elemento sotto il mouse (C_HOVER, in dissolvenza);
     // il bordo lo aggiunge drawDrop. Durante il trascinamento il mouse non manda messaggi.
     bool can = DD.effect != DROPEFFECT_NONE;
-    A.hover = can && DD.kind == DT_ROW && !DD.targetPreview ? DD.index : -1;
-    if (ListPane* p = pvPane()) p->hover = can && DD.kind == DT_ROW && DD.targetPreview ? DD.index : -1;
-    A.sideHover = can && DD.kind == DT_SIDE ? DD.index : -1;
-    CB.hover = can && DD.kind == DT_CRUMB ? DD.index : -1;
-    A.tabHover = can && DD.kind == DT_TAB ? DD.index : -1;
+    // Voce e segmento sono del riquadro della destinazione; lasciando un riquadro il suo hover si spegne.
+    // La scheda sotto il mouse (tabHover) è della finestra e si disegna nel riquadro attivo: negli altri
+    // la sua evidenziazione la dà drawDrop
+    if (DD.hoverPane != DD.pane) dropHoverOff(DD.hoverPane);
+    {
+        PaneOn on(dropPaneIndex());
+        dropHoverIn(can);
+    }
+    DD.hoverPane = DD.pane;
+    int sh = can && DD.kind == DT_SIDE ? DD.index : -1;
+    if (sh != A.sideHover) favTrashPinAt(sh); // il cestino di un preferito entra anche qui: il suo posto, come col mouse (sideHoverAt)
+    A.sideHover = sh;
+    A.tabHover = can && DD.kind == DT_TAB && !DD.pane ? DD.index : -1;
     A.tabCloseHover = A.tabPlusHover = false;
     dropDescribe();
     A.dirty = true;
@@ -260,6 +310,8 @@ static void dropEnd() {
     DD.kind = DT_NONE;
     DD.effect = DROPEFFECT_NONE;
     if (DD.obj) { DD.obj->Release(); DD.obj = nullptr; }
+    if (DD.hoverPane) dropHoverOff(DD.hoverPane);
+    DD.pane = DD.hoverPane = 0;
     A.hover = A.sideHover = CB.hover = A.tabHover = -1;
     if (ListPane* p = pvPane()) p->hover = -1;
     if (!DD.own) KillTimer(A.hwnd, 8);
@@ -499,7 +551,7 @@ static DWORD WINAPI shellDropThread(void* p) {
 // DROPEFFECT_NONE, come fa Explorer: i file li sposta [z]f, la sorgente non deve cancellare
 // niente (con DROPEFFECT_MOVE alcune app cancellerebbero gli originali prima della fine).
 static DWORD dropToShell(IDataObject* obj, const std::wstring& path, const std::wstring& name, DWORD fx, POINTL pt, const std::vector<std::wstring>& src) {
-    bool notify = !A.cur || !samePath(path, A.cur->path);
+    bool notify = !paneShowsFolder(path);
     if (!src.empty() && fx != DROPEFFECT_LINK)
         return fileTransfer(fx == DROPEFFECT_MOVE, src, path, name, notify) ? (fx == DROPEFFECT_MOVE ? DROPEFFECT_NONE : fx) : DROPEFFECT_NONE;
     IStream* st = nullptr;
@@ -761,6 +813,14 @@ static bool dragPaneGone() {
     return DD.preview && (!p || !p->cur || !samePath(p->cur->path, DD.pressPath));
 }
 
+// Il riquadro attivo cambia col tasto premuto (F6): la pressione e la voce rimandata erano di
+// un'altra lista
+static void dragDisarm() {
+    if (DD.armed && GetCapture() == A.hwnd) ReleaseCapture();
+    DD.armed = false;
+    DD.deferRow = -1;
+}
+
 // Movimento col tasto premuto: oltre la soglia di Windows parte il trascinamento
 static bool dragCheck(int x, int y, WPARAM wp) {
     if (!DD.armed) return false;
@@ -803,6 +863,7 @@ static void dragTick() {
         int x = DD.pt.x, y = DD.pt.y;
         bool scrolled = false;
         {
+            PaneOn on(dropPaneIndex()); // il riquadro sotto il mouse: la sua lista scorre
             // Sopra l'anteprima di una cartella scorre quella (nel suo PaneScope), altrimenti la lista
             PaneScope ps(inPreview(x, y) && PV.paneShown ? pvPane() : nullptr);
             if (x >= A.listX && x < itemsRight() && y >= A.listTop - A.headH && y < A.listTop + A.listH && maxScroll() > 0) {
@@ -826,9 +887,12 @@ static void dragTick() {
             dropNoteUi(t0);
         }
         if (DD.retarget) A.dirty = true; // segnato dentro render() (previewSync): il frame che manca
-        if (DD.kind == DT_TAB && DD.index != A.tab && nowMs() - DD.tabSince >= ui::DRAG_SPRING) {
-            tabActivate(DD.index);
-            dropRetarget(); // la scheda aperta ha la sua lista, disposta dal prossimo frame
+        if (DD.kind == DT_TAB && nowMs() - DD.tabSince >= ui::DRAG_SPRING) {
+            PaneOn on(dropPaneIndex()); // la scheda si apre nel suo riquadro, che resta com'è (non diventa attivo)
+            if (DD.index != A.tab) {
+                tabActivate(DD.index);
+                dropRetarget(); // la scheda aperta ha la sua lista, disposta dal prossimo frame
+            }
         }
     }
     if (DD.own && (A.dirty || animating())) render(); // durante il nostro trascinamento il ciclo è di Windows
@@ -838,6 +902,9 @@ static void dragTick() {
 static void drawDrop() {
     if (!DD.over || DD.effect == DROPEFFECT_NONE) return;
     float t = std::max(1.0f, floorf(A.scale)), r = px(ui::R_S);
+    PaneOn pon(dropPaneIndex()); // la destinazione è nel riquadro sotto il mouse, anche se non è l'attivo
+    // In un riquadro non attivo l'hover non si disegna (g_paneOther): il fondo C_HOVER lo dà il trascinamento
+    auto fill = [&](float x, float y, float w, float h) { if (g_paneOther) rrect(x, y, w, h, r, C_HOVER); };
     // Una voce o lo spazio dell'anteprima: lo stesso bordo, con la sua geometria. Se l'anteprima non
     // mostra più una cartella, finché dropRetarget non ha rifatto la destinazione non c'è dove disegnarlo
     bool inPv = (DD.kind == DT_ROW || DD.kind == DT_LIST) && DD.targetPreview;
@@ -850,8 +917,10 @@ static void drawDrop() {
         float ox, oy;
         scrollOffset(ox, oy);
         float x = b.x - ox, y = A.listTop + b.y - oy;
-        if (y >= A.listTop - 1 && y + b.h <= A.listTop + A.listH + 1 && x >= A.listX - 1 && x + b.w <= itemsRight() + 1)
+        if (y >= A.listTop - 1 && y + b.h <= A.listTop + A.listH + 1 && x >= A.listX - 1 && x + b.w <= itemsRight() + 1) {
+            fill(x, y, b.w, b.h);
             rrect(x, y, b.w, b.h, r, C_SEL_EDGE, t);
+        }
         break;
     }
     case DT_LIST:
@@ -865,25 +934,18 @@ static void drawDrop() {
         break;
     case DT_CRUMB: {
         const Crumb& c = CB.segs[DD.index / 2];
+        fill(c.x, CB.y, c.w, CB.h);
         rrect(c.x, CB.y, c.w, CB.h, r, C_SEL_EDGE, t);
         break;
     }
     case DT_TAB: {
-        float tw = tabWidth(), x = A.tabStripX + DD.index * tw, top = px(ui::TAB_TOP);
-        rrect(x + px(ui::GAP_XS), top + px(ui::GAP_XS), tw - 1 - px(ui::GAP_XS) * 2, A.tabH - top - px(ui::GAP_S), r, C_SEL_EDGE, t);
+        float tw = tabWidth(), x = A.tabStripX + DD.index * tw, t0 = px(ui::TAB_TOP), top = A.tabY + t0;
+        float bx = x + px(ui::GAP_XS), by = top + px(ui::GAP_XS), bw = tw - 1 - px(ui::GAP_XS) * 2, bh = A.tabH - t0 - px(ui::GAP_S);
+        fill(bx, by, bw, bh);
+        rrect(bx, by, bw, bh, r, C_SEL_EDGE, t);
         break;
     }
     }
     // Se la sorgente non mostra l'immagine di Windows con la descrizione, l'azione la scriviamo noi
-    if (!(DD.hasImage && DD.descOk)) {
-        std::wstring s = dropActionText();
-        float pad = px(ui::TIP_PAD);
-        float w = textWidth(s.c_str(), (int)s.size()) + pad * 2, h = (float)F.lineH + pad * 2;
-        float x = DD.pt.x + px(ui::TIP_OFFSET_X), y = DD.pt.y + px(ui::TIP_OFFSET_Y);
-        float m = px(ui::GAP_S);
-        if (x + w > G.w - m) x = std::max(m, G.w - m - w);
-        if (y + h > G.h - m) y = std::max(m, (float)DD.pt.y - h - px(ui::GAP_M));
-        drawPanel(floorf(x), floorf(y), w, h, r, 1);
-        drawText(floorf(x) + pad, floorf(y) + pad, s, C_TEXT);
-    }
+    if (!(DD.hasImage && DD.descOk)) drawCursorLabel(DD.pt, dropActionText(), (float)G.w);
 }

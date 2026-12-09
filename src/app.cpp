@@ -16,24 +16,24 @@ static float linkMax(float nextX) { return floorf((nextX - A.listX) * ui::LINK_M
 static float previewRoom() {
     int n = 0;
     for (int c : kColOrder) n += colWanted(c, false);
-    return floorf((float)G.w - A.listX - px(ui::COL_NAME_MIN) - px(ui::COL_MIN) * n - A.padX - A.sbW);
+    return floorf(A.paneX + A.paneW - A.listX - px(ui::COL_NAME_MIN) - px(ui::COL_MIN) * n - A.padX - A.sbW);
 }
 
 // In basso: l'altezza che lascia alla lista l'intestazione, PREVIEW_LIST_ROWS righe e le barre in fondo
 static float previewRoomH() {
-    return floorf((float)G.h - A.listTop - A.rowH * ui::PREVIEW_LIST_ROWS - A.footH);
+    return floorf(A.paneY + A.paneH - A.listTop - A.rowH * ui::PREVIEW_LIST_ROWS - A.footH);
 }
 
-// Anteprima: la misura scelta (larghezza a destra, altezza in basso), al massimo PREVIEW_MAX della
-// finestra e quello che la lista lascia (a destra con le colonne al minimo, in basso con
+// Anteprima: la misura scelta (larghezza a destra, altezza in basso), al massimo PREVIEW_MAX del
+// riquadro e quello che la lista lascia (a destra con le colonne al minimo, in basso con
 // PREVIEW_LIST_ROWS righe); sotto il minimo sparisce (resta aperta: torna quando c'è spazio).
 static float previewSize() {
     if (!A.prevOpen) return 0;
     if (A.prevBottom) {
-        float h = std::min({px(A.prevHeight), floorf(G.h * ui::PREVIEW_MAX), previewRoomH()});
+        float h = std::min({px(A.prevHeight), floorf(A.paneH * ui::PREVIEW_MAX), previewRoomH()});
         return h >= px(ui::PREVIEW_HMIN) ? h : 0;
     }
-    float w = std::min({px(A.prevWidth), floorf(G.w * ui::PREVIEW_MAX), previewRoom()});
+    float w = std::min({px(A.prevWidth), floorf(A.paneW * ui::PREVIEW_MAX), previewRoom()});
     return w >= px(ui::PREVIEW_MIN) ? w : 0;
 }
 
@@ -42,8 +42,8 @@ static bool inPreview(int x, int y) {
     return A.prevW > 0 && x >= A.prevX && x < A.prevX + A.prevW && y >= A.prevY && y < A.prevY + A.prevH;
 }
 // Riga della barra in fondo alla lista di App: la barra di stato della lista principale (sopra
-// l'anteprima, se è in basso) o, nel PaneScope dell'anteprima, la sua banda in fondo alla finestra
-static float barTop() { return (g_inPane ? (float)G.h : A.footY) - A.statusH; }
+// l'anteprima, se è in basso) o, nel PaneScope dell'anteprima, la sua banda in fondo al riquadro
+static float barTop() { return (g_inPane ? A.prevY + A.prevH : A.footY) - A.statusH; }
 static bool inBar(int y) { return y >= barTop() && y < barTop() + A.statusH; }
 // Campo del filtro nella barra in fondo della lista di App (anche l'anteprima, nel suo PaneScope) e
 // la sua ×, che c'è solo mentre si filtra: le misure le decide il disegno (drawBarFilter)
@@ -51,7 +51,7 @@ static bool fltFieldAt(int x, int y) { return A.fltW > 0 && inBar(y) && x >= A.f
 static bool fltClearAt(int x, int y) { return A.fltClearW > 0 && fltFieldAt(x, y) && x >= A.fltX + A.fltW - A.fltClearW; }
 // Barra dei tempi e di stato della lista principale
 static bool inListFoot(int x, int y) {
-    return x >= A.sideW && x < A.listR && y >= A.footY - A.footH && y < A.footY;
+    return x >= A.listX && x < A.listR && y >= A.footY - A.footH && y < A.footY;
 }
 
 static float lineLen();
@@ -138,39 +138,56 @@ static void fltLayout() {
     A.fltWant = floorf(std::min(px(ui::FILTER_W), (A.listR - A.listX) * ui::FILTER_MAX));
 }
 
-// Barra del titolo: [⚙] [profili ˅] schede [+] · spazio per trascinare · [–][□][×]. Da layout, e
-// da sola quando cambia il numero di schede (tabs.cpp) o finisce la tenuta (titleHoldRelease): la
-// lista non va rifatta
+static float sideMaxW(); // più sotto: serve a titleLayout
+
+// La fila di schede del riquadro di App: [⚙] [profili ˅] [▯] schede [+] · spazio per trascinare ·
+// [–][□][×]. Il blocco ⚙ profili ▯ solo nel riquadro in alto a sinistra, sopra la barra laterale: le
+// schede cominciano comunque a GAP_S dal bordo del loro riquadro, come negli altri; solo con la barra
+// nascosta (non c'è un riquadro che cominci dopo il blocco) cominciano dopo di lui. I pulsanti di
+// sistema solo nel riquadro in alto a destra, lo spazio per trascinare in ogni riquadro in alto
+// (DESIGN §7, "Barra del titolo").
+// Da layout, e da sola quando cambia il numero di schede (tabs.cpp) o finisce la tenuta
+// (titleHoldRelease): la lista non va rifatta
 static void titleLayout() {
     A.tabH = floorf(A.rowH * ui::TAB_BAR);
-    A.tabY = 0;
+    A.tabY = A.paneY;
     A.btnW = A.tabH;
     A.capW = px(ui::CAPTION_W);
-    // Profili: icona, nome del profilo in uso (se c'è, fino a PROFILE_NAME_MAX), ˅ (chrome.cpp). Il
-    // nome prende solo lo spazio che resta dopo le schede aperte, ognuna larga TAB_MIN, "+",
-    // DRAG_MIN e i pulsanti di sistema: in una finestra stretta, o con molte schede, si accorcia, e
-    // se non ci sta resta solo icona e ˅ (il tooltip lo dice)
-    float profFixed = px(ui::GAP_S) * 2 + (float)F.lineH * 2 + px(ui::GAP_XS);
-    float tabsMin = px(ui::TAB_MIN) * (float)std::max<size_t>(1, A.tabs.size());
-    float nameRoom = G.w - A.capW * 3 - px(ui::DRAG_MIN) - A.btnW - profFixed - px(ui::GAP_S) * 2
-                   - A.rowH * ui::TAB_PLUS_W - tabsMin;
-    A.profNameW = A.profile.empty() ? 0
-                : floorf(std::min({ px(ui::PROFILE_NAME_MAX), nameRoom, (float)textWidth(A.profile.c_str(), (int)A.profile.size()) }));
-    if (std::min(px(ui::PROFILE_NAME_MAX), nameRoom) < (float)F.lineH) A.profNameW = 0; // lo spazio, non il nome: "Io" si vede
-    if (A.profHoldW >= 0) A.profNameW = std::min(A.profNameW, A.profHoldW); // schede chiuse col mouse qui: non cresce
-    A.profW = floorf(profFixed + (A.profNameW > 0 ? px(ui::GAP_S) + A.profNameW : 0));
-    A.tabStripX = A.btnW + A.profW + px(ui::GAP_S);
-    A.tabStripW = std::max(0.0f, G.w - A.capW * 3 - px(ui::DRAG_MIN) - A.tabStripX - A.rowH * ui::TAB_PLUS_W);
+    float right = A.rowX1 - (A.lastPane ? A.capW * 3 : 0) - (A.topRow ? px(ui::DRAG_MIN) : 0) - A.rowH * ui::TAB_PLUS_W;
+    float x0 = A.rowX0;
+    if (A.firstPane) {
+        // Profili: icona, nome del profilo in uso (se c'è, fino a PROFILE_NAME_MAX), ˅ (chrome.cpp).
+        // Il blocco ⚙ profili ▯ sta sopra la barra laterale e il nome prende lo spazio che resta della sua
+        // larghezza (a SIDE_MIN poco o niente: allora solo icona e ˅, il tooltip dice il nome). Con la barra
+        // nascosta si conta la larghezza che avrebbe da visibile, così ▯ non scivola sotto il mouse quando
+        // lo si clicca per mostrarla o nasconderla. Con la barra nascosta le schede vengono dopo il blocco: il nome prende al più lo
+        // spazio che resta dopo le schede aperte, ognuna larga TAB_MIN, "+", DRAG_MIN e i pulsanti di sistema
+        float profFixed = px(ui::GAP_S) * 2 + (float)F.lineH * 2 + px(ui::GAP_XS);
+        float nameRoom = std::min(px(A.sideWidth), sideMaxW()) - A.btnW * 2 - profFixed - px(ui::GAP_S);
+        if (A.sideW <= 0) {
+            float tabsMin = px(ui::TAB_MIN) * (float)std::max<size_t>(1, A.tabs.size());
+            nameRoom = std::min(nameRoom, right - x0 - A.btnW * 2 - profFixed - px(ui::GAP_S) * 2 - tabsMin);
+        }
+        A.profNameW = A.profile.empty() ? 0
+                    : floorf(std::min({ px(ui::PROFILE_NAME_MAX), nameRoom, (float)textWidth(A.profile.c_str(), (int)A.profile.size()) }));
+        if (std::min(px(ui::PROFILE_NAME_MAX), nameRoom) < (float)F.lineH) A.profNameW = 0; // lo spazio, non il nome: "Io" si vede
+        if (A.profHoldW >= 0) A.profNameW = std::min(A.profNameW, A.profHoldW); // schede chiuse col mouse qui: non cresce
+        A.profW = floorf(profFixed + (A.profNameW > 0 ? px(ui::GAP_S) + A.profNameW : 0));
+        x0 += A.btnW * 2 + A.profW;
+    }
+    // Il primo riquadro comincia dopo la barra laterale (paneX), gli altri sono già a paneX (rowX0)
+    A.tabStripX = std::max(A.paneX, x0) + px(ui::GAP_S);
+    A.tabStripW = std::max(0.0f, right - A.tabStripX);
 }
 
-// Il mouse è sulla barra del titolo (schede, spazio vuoto, pulsanti): le schede chiuse da qui
-// tengono ferme le larghezze (tabClose). GetCursorPos: niente attese. WindowFromPoint: una finestra
-// di un'altra app sopra la barra (sempre in primo piano, per esempio) non è la barra; a un'altra
-// finestra non manda messaggi (WM_NCHITTEST solo a quelle di questo thread)
+// Il mouse è sulla fila di schede del riquadro attivo (schede, spazio vuoto, pulsanti): le schede
+// chiuse da qui tengono ferme le larghezze (tabClose). GetCursorPos: niente attese. WindowFromPoint:
+// una finestra di un'altra app sopra la barra (sempre in primo piano, per esempio) non è la barra; a
+// un'altra finestra non manda messaggi (WM_NCHITTEST solo a quelle di questo thread)
 static bool titleMouseOver() {
     POINT p;
     if (!A.hwnd || !GetCursorPos(&p) || WindowFromPoint(p) != A.hwnd || !ScreenToClient(A.hwnd, &p)) return false;
-    return p.x >= 0 && p.x < G.w && p.y >= 0 && p.y < (LONG)A.tabH;
+    return p.x >= A.rowX0 && p.x < A.rowX1 && p.y >= A.tabY && p.y < A.tabY + A.tabH;
 }
 
 // Finita la serie di chiusure: schede e nome del profilo tornano alle loro larghezze. Anche quando
@@ -191,9 +208,16 @@ static void titleHoldCheck() {
     if (!titleMouseOver()) titleHoldRelease();
 }
 
+// La barra laterale più larga: una parte della finestra, e quello che lasciano i minimi dei riquadri
+// (si ferma lei, non loro; con un riquadro solo, PANE_MIN_W), ma mai sotto il suo minimo
+static float sideMaxW() {
+    float mn = A.paneTree.empty() ? px(ui::PANE_MIN_W) : paneMinW(0);
+    return std::max(px(ui::SIDE_MIN), std::min(floorf(G.w * ui::SIDE_MAX), (float)G.w - mn));
+}
+
 static void layout() {
     if (g_inPane) { g_paneAfter.push_back(layout); return; } // App è l'anteprima (PaneScope): all'uscita
-    LayoutKeep keep = layoutKeep();
+    if (g_paneOther) { g_paneLayout = true; return; }        // un riquadro non attivo (PaneOn): all'uscita
     A.rowH = (float)(F.lineH + (int)lroundf(ui::ROW_EXTRA * A.scale)); // non px(): vedi ROW_EXTRA in theme.h
     A.topH = (float)(int)(A.rowH * ui::PATH_BAR);
     A.headH = A.rowH;
@@ -205,34 +229,46 @@ static void layout() {
     // dei tempi (se scelta) e quella di stato, con il filtro: sono del corpo centrale.
     // Le schede sono sempre visibili: se comparissero alla seconda, il contenuto salterebbe in
     // basso proprio mentre si sta cliccando.
-    titleLayout();
+    // Con più riquadri (DESIGN §7) a destra della barra laterale c'è l'albero delle divisioni: ogni
+    // riquadro ha le sue schede, la sua riga del percorso, la sua lista e la sua anteprima (paneLayout)
+    A.tabH = floorf(A.rowH * ui::TAB_BAR);
     A.navW = floorf(A.rowH * ui::NAV_W);
     A.navMenuW = floorf(A.rowH * ui::NAV_MENU_W);
-    A.pathY = A.tabH;
-    A.sideTop = A.pathY + A.topH;
+    A.sideTop = A.tabH + A.topH;
     A.sideItemH = A.rowH;
-    A.sideW = A.sideVisible ? std::min(px(A.sideWidth), floorf(G.w * ui::SIDE_MAX)) : 0;
-    A.listX = A.sideW;
-    A.listTop = A.sideTop + A.headH;
+    A.sideW = A.sideVisible ? std::min(px(A.sideWidth), sideMaxW()) : 0;
     A.timesH = A.timesBar ? A.rowH : 0;
     A.footH = A.statusH + A.timesH;
+    panesLayout(); // i rettangoli, poi paneLayout per ogni riquadro (quelli non attivi nel loro PaneOn)
+}
+
+// Il layout del riquadro di App nel suo rettangolo (paneX…, da panesLayout): schede, riga del
+// percorso, lista, anteprima, barre in fondo
+static void paneLayout() {
+    LayoutKeep keep = layoutKeep();
+    titleLayout();
+    A.pathY = A.tabY + A.tabH;
+    A.bodyY = A.pathY + A.topH;
+    A.listX = A.paneX;
+    A.listTop = A.bodyY + A.headH;
+    float right = A.paneX + A.paneW, bottom = A.paneY + A.paneH;
     // Anteprima a destra: dall'intestazione al fondo, la lista alla sua sinistra. In basso: sotto le
     // barre della lista, larga quanto la lista, fino al fondo
     float ps = previewSize();
     if (A.prevBottom) {
         A.prevX = A.listX;
-        A.prevW = ps > 0 ? (float)G.w - A.listX : 0;
+        A.prevW = ps > 0 ? right - A.listX : 0;
         A.prevH = ps;
-        A.prevY = (float)G.h - ps;
-        A.listR = (float)G.w;
+        A.prevY = bottom - ps;
+        A.listR = right;
     } else {
         A.prevW = ps;
-        A.prevX = (float)G.w - ps;
-        A.prevY = A.sideTop;
-        A.prevH = ps > 0 ? (float)G.h - A.sideTop : 0;
+        A.prevX = right - ps;
+        A.prevY = A.bodyY;
+        A.prevH = ps > 0 ? bottom - A.bodyY : 0;
         A.listR = A.prevX;
     }
-    A.footY = A.prevBottom && A.prevW > 0 ? A.prevY : (float)G.h;
+    A.footY = A.prevBottom && A.prevW > 0 ? A.prevY : bottom;
     A.listH = std::max(0.0f, A.footY - A.listTop - A.footH);
     fltLayout();
     A.fltW = A.fltWant;
@@ -257,13 +293,12 @@ static float colShown(int b) {
 // COL_GRIP verso il pannello, solo GAP_XS verso la lista per non prendere la barra di scorrimento
 // (in basso, quella orizzontale di Elenco).
 static int panelEdgeAt(int x, int y) {
-    if (y < A.sideTop) return -1;
     float grip = px(ui::COL_GRIP), in = px(ui::GAP_XS);
-    if (A.sideW > 0 && x >= A.sideW - grip && x < A.sideW + grip) return EDGE_SIDE;
-    if (A.prevW <= 0) return -1;
+    if (y >= A.sideTop && A.sideW > 0 && x >= A.sideW - grip && x < A.sideW + grip) return EDGE_SIDE;
+    if (y < A.bodyY || A.prevW <= 0) return -1;
     if (A.prevBottom) {
-        if (x >= A.prevX && y >= A.prevY - in && y < A.prevY + grip) return EDGE_PREVIEW;
-    } else if (x >= A.prevX - in && x < A.prevX + grip) {
+        if (x >= A.prevX && x < A.prevX + A.prevW && y >= A.prevY - in && y < A.prevY + grip) return EDGE_PREVIEW;
+    } else if (x >= A.prevX - in && x < A.prevX + grip && y < A.prevY + A.prevH) {
         return EDGE_PREVIEW;
     }
     return -1;
@@ -272,7 +307,7 @@ static int panelEdgeAt(int x, int y) {
 static bool edgeVertical(int b) { return b == EDGE_PREVIEW && A.prevBottom; }
 static int colBorderAt(int x, int y) {
     if (A.zoom != ZOOM_DETAILS) return -1; // in Elenco e Icone l'intestazione ha solo le etichette per ordinare
-    if (y < A.sideTop || y >= A.listTop || x < A.listX || x >= A.listR - A.sbW) return -1;
+    if (y < A.bodyY || y >= A.listTop || x < A.listX || x >= A.listR - A.sbW) return -1;
     for (int i = COL_COUNT - 2; i >= 0; i--) {
         int c = kColOrder[i];
         if (A.colWd[c] > 0 && fabsf(x - colBorderX(c)) <= px(ui::COL_GRIP)) return c;
@@ -299,11 +334,11 @@ struct Box { float x, y, w, h; };
 static Box colGlyphBox(int c) {
     HeadParts h = colHeadParts(c, colTitle(c, colArrow() == c), true);
     float m = px(ui::GAP_XS);
-    return { h.glyphX - m, A.sideTop + m, (float)F.lineH + m * 2, A.headH - 1 - m * 2 };
+    return { h.glyphX - m, A.bodyY + m, (float)F.lineH + m * 2, A.headH - 1 - m * 2 };
 }
 // Colonna dell'imbuto sotto il punto, -1 se nessuna (solo dove si vede)
 static int colGlyphAt(int x, int y) {
-    if (A.zoom != ZOOM_DETAILS || y < A.sideTop || y >= A.listTop) return -1;
+    if (A.zoom != ZOOM_DETAILS || y < A.bodyY || y >= A.listTop) return -1;
     for (int c : kColOrder) {
         if (!colGlyphShown(c)) continue;
         Box b = colGlyphBox(c);
@@ -313,7 +348,7 @@ static int colGlyphAt(int x, int y) {
 }
 // Colonna con filtro la cui intestazione è sotto il punto (l'imbuto compare lì), -1 se nessuna
 static int colFilterHeadAt(int x, int y) {
-    if (A.zoom != ZOOM_DETAILS || A.colDrag >= 0 || y < A.sideTop || y >= A.listTop || x < A.listX || x >= A.listR - A.sbW) return -1;
+    if (A.zoom != ZOOM_DETAILS || A.colDrag >= 0 || y < A.bodyY || y >= A.listTop || x < A.listX || x >= A.listR - A.sbW) return -1;
     int c = colAt(x);
     return colFilterable(c) && A.colWd[c] > 0 ? c : -1;
 }
@@ -547,6 +582,15 @@ static void ensureVisible() {
     if (A.view.empty()) return;
     float top = itemAlong(A.sel), len = lineLen(), view = viewLen();
     float s = A.scrollTarget;
+    // Una voce in rinomina più alta della lista (Icone grandi in una lista bassa) non si vede mai
+    // tutta: si mostra il fondo, dove sta la casella sul nome, non la cima. Anche a ogni cambio di
+    // geometria (layoutItems), non solo all'apertura della rinomina
+    if (A.renaming && gridView() && len > view && A.sel >= 0 && A.sel < (int)A.view.size() &&
+        (int)A.view[A.sel] == A.renameEntry) {
+        A.scrollTarget = A.scrollY = top + len - view;
+        clampScroll();
+        return;
+    }
     // La prima voce della vista porta fino all'inizio e l'ultima fino alla fine del contenuto: con
     // Home e Fine si vedono anche le intestazioni dei gruppi chiusi in cima e in fondo, che
     // nessuna voce porterebbe in vista. Senza gruppi sono le stesse posizioni della voce
@@ -629,7 +673,7 @@ static void filterInto(std::vector<uint32_t>& out, int skip, const ColCtx* ctx =
 // onDayChange), perché colCtxInit calcola "Oggi", "Ieri"… solo quando si filtra. Senza date nella
 // vista il timer è spento: a riposo nessun lavoro. Della lista di App, non dell'anteprima di una
 // cartella (PaneScope: lo stato scambiato non è quello della lista)
-static uint64_t g_dayEnd = 0; // la mezzanotte (FILETIME UTC) a cui scatta il timer 19; 0: spento
+static thread_local uint64_t g_dayEnd = 0; // la mezzanotte (FILETIME UTC) a cui scatta il timer 19; 0: spento
 static void dayTimerUpdate() {
     if (g_inPane || !A.hwnd) return;
     if (!viewUsesDates()) {
@@ -754,7 +798,7 @@ static void navigate(const std::wstring& path, int history, const std::wstring& 
         g_paneAfter.push_back([p, history, s, refresh] { navigate(p, history, s, refresh); });
         return;
     }
-    ListRequest* r = new ListRequest{ A.hwnd, ++A.gen, path, A.sortCol, A.sortDesc, refresh };
+    ListRequest* r = new ListRequest{ A.hwnd, A.gen = genNew(), path, A.sortCol, A.sortDesc, refresh };
     if (refresh) {
         A.refreshAgain = false; // la lettura che parte ora vede già tutti i cambiamenti arrivati finora
         A.refreshInFlight = true;
@@ -958,7 +1002,7 @@ static bool selectAfterApply(std::wstring& selectAfter, bool& renameAfter, std::
             A.sel = i;
             selOnly(i);
             ensureVisible();
-            if (renameAfter) { renameAfter = false; beginRename(); }
+            if (renameAfter) { renameAfter = false; beginRename(true); }
             break;
         }
     // C'è ma il filtro (o un gruppo chiuso) la nasconde: non la si aspetta più. Altrimenti, tolto
@@ -999,6 +1043,15 @@ static void selectAfterForget() {
 }
 
 static void onListing(Listing* l) {
+    // La lettura di un riquadro non attivo (panes.cpp): gli si consegna rendendolo attivo per un
+    // momento. Dentro il PaneScope dell'anteprima non si scambia: all'uscita
+    int pane = paneOfListGen(l->gen);
+    if (pane >= 0) {
+        if (g_inPane) { g_paneAfter.push_back([l] { onListing(l); }); return; }
+        PaneOn on(pane);
+        onListing(l);
+        return;
+    }
     // Risposta superata: chi ha cambiato la generazione ha già sistemato refreshInFlight (navigazione,
     // cambio di scheda) o ha lanciato una ricarica nuova, che è quella in corso (cartella spostata)
     if (l->gen != A.gen) { delete l; return; }
@@ -1028,7 +1081,7 @@ static void onListing(Listing* l) {
         } else if (_wcsicmp(oldPath.c_str(), l->path.c_str()) != 0) {
             startWatch(l->path, l);
         }
-        if (_wcsicmp(oldPath.c_str(), l->path.c_str()) != 0) updateTitle(); // cartella seguita dopo uno spostamento
+        if (oldPath != l->path) updateTitle(); // cartella seguita dopo uno spostamento, anche di sole maiuscole
         if (A.refreshAgain) { A.refreshAgain = false; requestRefresh(); }
         return;
     }
@@ -1054,7 +1107,7 @@ static void onListing(Listing* l) {
             A.refreshAgain = false;
             A.changeAt = 0;
             A.refreshStart = nowMs();
-            if (A.error.empty()) notice(L"Cartella spostata in " + to, true);
+            if (A.error.empty() && _wcsicmp(to.c_str(), A.cur->path.c_str()) != 0) notice(L"Cartella spostata in " + to, true); // sole maiuscole: niente avviso (onDirMoved)
             watchTimerStop(); // la rilettura che parte ora copre le notifiche arrivate finora
             navigate(to, 0, L"", true);
         } else if (A.cur && A.refreshAgain) {
@@ -1064,9 +1117,8 @@ static void onListing(Listing* l) {
             A.changeAt = 0;
             if (!same) { watchTimerStop(); requestRefresh(); }
         }
-        static bool fellBack = false;
-        if (first && !fellBack) { // il percorso iniziale non esiste: ripiego (una volta) sulla cartella utente
-            fellBack = true;
+        if (first && !A.fellBack) { // il percorso iniziale non esiste: ripiego (una volta per riquadro) sulla cartella utente
+            A.fellBack = true;
             wchar_t home[MAX_PATH];
             DWORD n = GetEnvironmentVariableW(L"USERPROFILE", home, MAX_PATH);
             navigate((n && n < MAX_PATH) ? home : L"C:\\", 0, L"");
@@ -1077,8 +1129,11 @@ static void onListing(Listing* l) {
     // attesa. Riaperta la stessa cartella (clic sul suo preferito) la voce attesa resta: la
     // rilettura che l'aspettava è stata scartata dalla navigazione, e questa lettura la applica qui
     // sotto (se la contiene: altrimenti ne chiede un'altra).
-    // Non se la navigazione chiede una voce sua (pendingSelect: la destinazione di un collegamento)
-    bool keepAfter = A.cur && !A.selectAfterRefresh.empty() && A.pendingSelect.empty() &&
+    // Non se la navigazione chiede una voce sua (pendingSelect: la destinazione di un collegamento).
+    // La voce ricordata da Indietro e Avanti invece cede: la Nuova cartella appena fatta, tornando
+    // con Alt+← prima della rilettura, ha ancora la sua rinomina da far partire
+    bool fromHistory = A.pendingHistory == 2 || A.pendingHistory == 3;
+    bool keepAfter = A.cur && !A.selectAfterRefresh.empty() && (A.pendingSelect.empty() || fromHistory) &&
                      _wcsicmp(A.cur->path.c_str(), l->path.c_str()) == 0;
     if (!keepAfter) selectAfterForget();
     // I cambiamenti segnati durante l'apertura (refreshAgain) e il timer dell'osservatore armato da
@@ -1125,10 +1180,11 @@ static void onListing(Listing* l) {
     }
     if (A.cur) {
         // Spostata durante il caricamento (onDirMoved): Indietro porta dove è andata
-        std::wstring from = A.movedTo.empty() ? A.cur->path : A.movedTo;
-        if (A.pendingHistory == 1) { A.back.push_back(from); A.fwd.clear(); }
-        else if (A.pendingHistory == 2) { A.fwd.push_back(from); }
-        else if (A.pendingHistory == 3) { A.back.push_back(from); }
+        HistStep from{ A.movedTo.empty() ? A.cur->path : A.movedTo, L"" };
+        if (A.sel >= 0 && A.sel < (int)A.view.size()) from.sel = A.cur->name(A.cur->e[A.view[A.sel]]);
+        if (A.pendingHistory == 1) { A.back.push_back(std::move(from)); A.fwd.clear(); }
+        else if (A.pendingHistory == 2) { A.fwd.push_back(std::move(from)); }
+        else if (A.pendingHistory == 3) { A.back.push_back(std::move(from)); }
         delete A.cur;
     }
     A.movedTo.clear();
@@ -1138,6 +1194,7 @@ static void onListing(Listing* l) {
         l->path = rebased;
     }
     A.cur = l;
+    A.fellBack = false; // una cartella letta: la prossima scheda senza cartella (una in attesa che non si apre) può ripiegare di nuovo
     recentVisit(l->path);
     sideNetResult(l->path, 0); // letta: la sua voce di rete, se era scollegata, è tornata
     A.order.swap(l->order);
@@ -1165,7 +1222,9 @@ static void onListing(Listing* l) {
     A.menu.open = false;
     layout();
     ensureVisible();
-    if (!rebased.empty() && A.error.empty()) notice(L"Cartella spostata in " + rebased, true);
+    // Sole maiuscole cambiate (onDirMoved segue anche quelle): niente avviso
+    if (!rebased.empty() && A.error.empty() && _wcsicmp(rebased.c_str(), readPath.c_str()) != 0)
+        notice(L"Cartella spostata in " + rebased, true);
     // Riaperta la cartella che l'osservatore guarda già (il clic sul suo preferito, una scheda
     // tornata attiva a metà apertura, la cartella spostata intanto e seguita da onDirMoved): resta,
     // perché riavviarlo scarterebbe una notifica arrivata dopo la lettura e prima di qui, e
@@ -1252,14 +1311,14 @@ static void goUp() {
 
 static void goBack() {
     if (A.back.empty()) return;
-    std::wstring p = A.back.back(); A.back.pop_back();
-    navigate(p, 2, L"");
+    HistStep s = std::move(A.back.back()); A.back.pop_back();
+    navigate(s.path, 2, s.sel);
 }
 
 static void goForward() {
     if (A.fwd.empty()) return;
-    std::wstring p = A.fwd.back(); A.fwd.pop_back();
-    navigate(p, 3, L"");
+    HistStep s = std::move(A.fwd.back()); A.fwd.pop_back();
+    navigate(s.path, 3, s.sel);
 }
 
 static void openSelected() {
@@ -1292,8 +1351,8 @@ static bool zipNoShell() {
     return true;
 }
 
-// y sulla riga del percorso (segmenti, "›", spazio vuoto): il clic e il doppio clic la riconoscono allo stesso modo
-static bool onPathBar(int y) { return y >= A.pathY && y < A.pathY + A.topH; }
+// Il punto sulla riga del percorso del riquadro attivo (segmenti, "›", spazio vuoto): il clic e il doppio clic la riconoscono allo stesso modo
+static bool onPathBar(int x, int y) { return y >= A.pathY && y < A.pathY + A.topH && x >= A.rowX0 && x < A.rowX1; }
 
 // Percorso dentro lo zip aperto (o un altro, a vista: un componente che finisce in ".zip"). Per le
 // destinazioni di un trascinamento: in uno zip non si rilascia.

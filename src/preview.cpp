@@ -44,8 +44,14 @@ struct PvReq {
     int icon;            // da dove viene l'icona grande (iconSource)
     int boxW, boxH;      // spazio per un'immagine (pixel)
     int iconPx;          // lato dell'icona grande
-    bool (*superseded)(uint64_t gen) = nullptr; // chi ha chiesto non la vuole più (nullptr: l'anteprima)
     bool format = false; // anteprima formattata (A.prevFormat): JSON e XML con le classi della sintassi e i nodi, Markdown letto
+    // La generazione più recente di chi ha chiesto (Preview::latest per l'anteprima, ThClient::latest
+    // per le miniature: ogni riquadro ha le sue, e le richieste di uno non superano quelle di un
+    // altro). Senza, la richiesta non è mai superata
+    std::shared_ptr<volatile LONG64> latest;
+    // Chi è (Preview::id), che il risultato riporta: onPreviewResult lo consegna al suo riquadro.
+    // Le miniature non lo usano
+    uint32_t owner = 0;
 };
 
 // Un oggetto o un array del JSON, o un elemento dell'XML, che va a capo: si chiude e si riapre col
@@ -89,6 +95,7 @@ struct MdBlock {
 
 struct PvRes {
     uint64_t gen = 0;
+    uint32_t owner = 0;                // l'anteprima che l'ha chiesta (PvReq::owner)
     int kind = PV_NONE;
     DWORD err = 0;                     // errore di lettura (file o cartella)
     // testo: com'è nel file (a capo, tabulazioni, caratteri di controllo: la copia è uguale); la
@@ -126,11 +133,11 @@ struct PvRes {
     ~PvRes() { delete dir; }
 };
 
-// Generazione più recente: un thread superato lo vede e smette prima
-static volatile LONG64 g_pvLatest = 0;
-static bool pvSuperseded(uint64_t gen) { return (uint64_t)InterlockedCompareExchange64(&g_pvLatest, 0, 0) != gen; }
-// La richiesta r è superata: anteprima o miniature della griglia (thumbs.cpp), ognuna col suo contatore
-static bool pvCancelled(const PvReq& r) { return r.superseded ? r.superseded(r.gen) : pvSuperseded(r.gen); }
+// La richiesta r è superata: la generazione più recente di chi l'ha chiesta (anteprima o lista in
+// griglia, PvReq::latest) non è più la sua: un thread superato lo vede e smette prima
+static bool pvCancelled(const PvReq& r) {
+    return r.latest && (uint64_t)InterlockedCompareExchange64(r.latest.get(), 0, 0) != r.gen;
+}
 static bool pvCancelThunk(void* r) { return pvCancelled(*(const PvReq*)r); } // per l'estrazione da uno zip
 static const uint64_t kPvZipMax = (uint64_t)128 << 20; // immagine dentro uno zip: oltre, niente estrazione in memoria
 // Decodifiche intere oltre kPvBigPx: una alla volta, anche con più thread di miniature (memoria)
@@ -138,11 +145,11 @@ static const uint64_t kPvBigPx = 16000000;
 static SRWLOCK g_pvBigLock = SRWLOCK_INIT;
 
 // Riferimento COM che si rilascia da solo
-template <class T> struct ComRef {
-    T* p = nullptr;
+template <class C> struct ComRef {
+    C* p = nullptr;
     ~ComRef() { if (p) p->Release(); }
-    T* operator->() const { return p; }
-    T** put() { if (p) { p->Release(); p = nullptr; } return &p; }
+    C* operator->() const { return p; }
+    C** put() { if (p) { p->Release(); p = nullptr; } return &p; }
     void** putv() { return (void**)put(); }
 };
 
@@ -269,7 +276,7 @@ static void pvBigIcon(const PvReq& r, PvRes& o) {
     // Come i thread delle icone (iconThread): finché il thread IQ_EXT non ha fatto la prima
     // SHGetFileInfo, una chiamata insieme alla sua fallisce (all'avvio con l'anteprima aperta
     // restava senza icona; prove\icona-grande-prova.cpp: 40 processi su 40 senza l'attesa, 0 con).
-    WaitForSingleObject(I.shellReady, INFINITE);
+    WaitForSingleObject(IS.shellReady, INFINITE);
     const wchar_t* ext = fileExt(r.path);
     bool dir = r.icon == ICON_DIR, real = r.icon == ICON_REAL;
     std::wstring fake = dir ? std::wstring(L"cartella") : std::wstring(L"file") + (ext ? ext : L"");
@@ -1785,6 +1792,7 @@ static DWORD WINAPI pvThread(void* p) {
     PvReq* r = (PvReq*)p;
     PvRes* o = new PvRes;
     o->gen = r->gen;
+    o->owner = r->owner;
     // STA senza pompa dei messaggi, a differenza dei thread delle icone e delle miniature: questo vive
     // per una richiesta sola, e le finestre nascoste che la shell crea qui spariscono con lui
     HRESULT co = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE); // WIC e shell
@@ -1832,7 +1840,13 @@ struct MdTableWork {
     std::vector<float> cw, cmn, cmx;
 };
 
+static volatile LONG g_pvIds = 0; // del processo, come g_tabIds
 struct Preview {
+    // Chi è (un riquadro ha la sua anteprima, panes.cpp) e la generazione della sua ultima richiesta,
+    // condivisa con i thread (PvReq::latest)
+    const uint32_t id = (uint32_t)InterlockedIncrement(&g_pvIds);
+    std::shared_ptr<volatile LONG64> latest = std::shared_ptr<volatile LONG64>(new volatile LONG64(0));
+    PvWatch watch;              // l'osservatore della cartella che mostra (watch.cpp)
     // Voce sotto il cursore: a ogni frame si confrontano cartella e indice (economico); solo se
     // cambiano si guarda la voce vera (percorso, data, dimensione)
     const Listing* keyList = nullptr;
@@ -1893,14 +1907,17 @@ struct Preview {
     bool paneShown = false;     // disegnata in questo frame (non "caricamento…"): il mouse la può usare
     bool keys = false;          // la tastiera è dell'anteprima (clic nel pannello, Tab)
     std::wstring selectAfter;   // dopo un'operazione nell'anteprima: la voce su cui mettere il cursore…
-    bool renameAfter = false;   // …e da rinominare (nuova cartella)
+    bool renameAfter = false;   // …e da rinominare (nuova cartella o nuovo file)
     std::wstring selectNote;    // …e l'avviso se c'è ma non si vede (copia "nome (2)", listReload)…
     bool selectQuiet = false;   // …e solo quello, senza cursore (selezione cambiata); conta solo con la nota
     int keepFirst = -1;         // vista cambiata: la prima voce visibile da tenere in vista
     float viewX = 0, viewW = 0; // controllo della vista nella banda (solo per una cartella)
     bool viewHover = false;
     HoverFade viewFade;
-} PV;
+};
+static thread_local Preview* t_pv = nullptr; // della finestra (base.h, ZF_WIN; winStateNew)
+#define PV ZF_WIN(t_pv, "PV")
+static PvWatch& pvWatchOf() { return PV.watch; } // per watch.cpp, che viene prima della Preview
 
 // Perché l'anteprima aperta non si vede: la finestra non le lascia spazio, a destra o in basso
 static const wchar_t* previewNoRoom() {
@@ -1942,7 +1959,7 @@ static void pvSelDragStop() {
     if ((PV.selDrag || PV.barDrag >= 0) && GetCapture() == A.hwnd) ReleaseCapture();
     PV.selDrag = false;
     PV.barDrag = -1;
-    KillTimer(A.hwnd, 20);
+    if (!g_paneOther) KillTimer(A.hwnd, 20); // il timer è della finestra: del riquadro attivo (PaneOn)
 }
 // Il testo cambia (un'altra voce, il pannello chiuso): niente selezione
 static void pvSelClear() {
@@ -2025,11 +2042,11 @@ static void pvTopClamp();
 
 // Nuova richiesta per PV.item. refresh: stessa voce in un'altra misura, il contenuto resta visibile
 static void pvRequest(bool refresh) {
-    PV.gen++;
-    InterlockedExchange64(&g_pvLatest, (LONG64)PV.gen);
+    PV.gen = genNew();
+    InterlockedExchange64(PV.latest.get(), (LONG64)PV.gen);
     int bw, bh;
     pvBox(bw, bh);
-    PvReq* r = new PvReq{ A.hwnd, PV.gen, PV.item.path, PV.item.attr, PV.item.drive, PV.item.icon, bw, bh, (int)px(ui::PREVIEW_ICON), nullptr, A.prevFormat };
+    PvReq* r = new PvReq{ A.hwnd, PV.gen, PV.item.path, PV.item.attr, PV.item.drive, PV.item.icon, bw, bh, (int)px(ui::PREVIEW_ICON), A.prevFormat, PV.latest, PV.id };
     if (!refresh) PV.refreshAgain = false; // un'altra voce: la rilettura di quella di prima non serve più
     delete PV.pending;
     PV.pending = r;
@@ -2060,7 +2077,7 @@ static void pvPump() {
 
 static void previewOnTimer(UINT_PTR id) {
     KillTimer(A.hwnd, id);
-    if (id == 11) pvPump();
+    if (id == 11) { pvPump(); panesOthers(pvPump); } // il timer è della finestra: anche le anteprime dei riquadri non attivi
     A.dirty = true; // 12: è passato LOADING_AFTER, si mostra "caricamento…"
 }
 
@@ -2174,13 +2191,13 @@ static void pvClear() {
     PV.want = false;
     PV.item = PvItem();
     PV.shown = PvItem();
-    PV.gen++;
-    InterlockedExchange64(&g_pvLatest, (LONG64)PV.gen);
+    PV.gen = genNew();
+    InterlockedExchange64(PV.latest.get(), (LONG64)PV.gen);
     delete PV.pending;
     PV.pending = nullptr;
     PV.refreshAgain = false;
     PV.stale = false;
-    KillTimer(A.hwnd, 12);
+    if (!g_paneOther) KillTimer(A.hwnd, 12); // il timer è della finestra: serve all'anteprima del riquadro attivo
     pvSetResult(nullptr);
     pvPaneClear();
     PV.top = PV.topSub = 0;
@@ -2220,7 +2237,7 @@ static void previewSync() {
         }
     }
     // Immagine ridotta per un'altra misura del pannello: la si rifà, a misura finita
-    if (PV.res && PV.res->kind == PV_IMAGE && !PV.stale && A.colDrag < 0 && !A.inSizeMove && PV.gen == PV.res->gen) {
+    if (PV.res && PV.res->kind == PV_IMAGE && !PV.stale && A.colDrag < 0 && A.paneDrag < 0 && !A.inSizeMove && PV.gen == PV.res->gen) {
         int bw, bh, fw, fh;
         pvBox(bw, bh);
         pvFit(PV.res->imgW, PV.res->imgH, bw, bh, fw, fh);
@@ -2231,6 +2248,11 @@ static void previewSync() {
 static void onPreviewResult(PvRes* o) {
     // Dentro un PaneScope (un ciclo modale futuro) PV.pane è la lista principale: si applica all'uscita
     if (g_inPane) { g_paneAfter.push_back([o] { onPreviewResult(o); }); return; }
+    // Dell'anteprima di un riquadro (panes.cpp): se non è quello attivo lo diventa per un momento; un
+    // riquadro chiuso intanto non c'è più, e il suo thread nemmeno da contare
+    int pane = paneOfPreview(o->owner);
+    if (pane < 0) { delete o; return; }
+    if (pane != A.pane) { PaneOn on(pane); onPreviewResult(o); return; }
     PV.running--;
     if (o->gen != PV.gen || !PV.want) { delete o; pvPump(); return; } // superato
     bool same = PV.shown.path == PV.item.path;
@@ -2452,7 +2474,7 @@ static float pvLineH() { return (float)FM.lineH + px(ui::LINE_GAP); }
 // riga è una sola, il pezzo è tutta la riga L e dopo viene la riga oltre il nodo). fn restituisce
 // false per fermarsi. Lo stesso giro per il disegno e per il mouse, così il carattere sotto il punto è
 // quello disegnato lì. Restituisce le righe logiche finite nella vista (per la barra di scorrimento)
-template <class F> static int pvEachRow(float y0, F&& fn) {
+template <class Fn> static int pvEachRow(float y0, Fn&& fn) {
     int n = pvLineCount(), L = PV.top, s = pvLineStart(L), e = pvLineEnd(L), whole = 0;
     const PvNode* cn = pvClosedAt(L);
     if (!cn) for (int k = 0; k < PV.topSub; k++) s = pvWrap(s, e, PV.wrapW);
@@ -2749,7 +2771,7 @@ static ListPane* pvPaneAt(int x, int y) {
 }
 // Controllo della vista nella banda dell'anteprima (solo per una cartella)
 static bool pvViewAt(int x, int y) {
-    return PV.viewW > 0 && inPreview(x, y) && y >= G.h - A.statusH && x >= PV.viewX && x < PV.viewX + PV.viewW;
+    return PV.viewW > 0 && inPreview(x, y) && y >= A.prevY + A.prevH - A.statusH && x >= PV.viewX && x < PV.viewX + PV.viewW;
 }
 
 // --- selezione del testo --------------------------------------------------------------------
@@ -2812,6 +2834,7 @@ static int mdBarAt(int x, int y) {
 // Il mouse sopra una tabella che scorre: si vede la sua barra (con la dissolvenza, in drawPreviewBody).
 // Mentre se ne trascina la barra resta quella
 static void previewTableHover(int x, int y) {
+    if (g_paneOther) return; // la rotellina su un riquadro non attivo: niente hover lì (DESIGN §7, "Riquadri")
     int h = PV.barDrag >= 0 ? PV.barDrag : mdTableAt(x, y);
     if (h != PV.mdHot) { PV.mdHot = h; A.dirty = true; }
 }
@@ -3030,7 +3053,7 @@ static float pvBar(const PvGeom& g, uint32_t icon, const wchar_t* name, bool dat
     if (choose) {
         PV.viewX = right - w;
         PV.viewW = w;
-        ha = A.menu.open && A.menu.kind == MENU_VIEW && A.menu.preview ? 1.0f : hoverAlpha(PV.viewFade, 0);
+        ha = !g_paneOther && A.menu.open && A.menu.kind == MENU_VIEW && A.menu.preview ? 1.0f : hoverAlpha(PV.viewFade, 0);
     }
     return drawBarView(right, g.footY, w, icon, name, ha, data);
 }
@@ -3218,7 +3241,7 @@ static float mdAdv(int f, uint32_t cp, float x) { return f == TF_MONO ? monoAdv(
 // line(p0, pEnd, at, brk): i suoi pezzi [p0, pEnd) in PV.mdP (dopo, quelli oltre pEnd si tolgono: si
 // rifanno nella riga dopo), dove sta nel file se è vuota (at; empty per un blocco senza pezzi) e se
 // finisce con un a capo vero
-template <class F> static void mdWrap(const MdBlock& b, uint32_t r0, uint32_t r1, float l, float r, uint32_t empty, F&& line) {
+template <class Fn> static void mdWrap(const MdBlock& b, uint32_t r0, uint32_t r1, float l, float r, uint32_t empty, Fn&& line) {
     const PvRes& o = *PV.res;
     const wchar_t* t = o.text.c_str();
     std::vector<MdPiece>& P = PV.mdP;
@@ -3946,7 +3969,7 @@ static void drawPvDir(const PvGeom& g, double dt, double now) {
             PaneScope ps(&PV.pane);
             A.scrollY = approach(A.scrollY, A.scrollTarget, dt, ui::TAU_SCROLL, 0.5f); // rotellina: come la lista
             clampScroll();
-            drawListItems(dt, now, true, PV.keys);
+            drawListItems(dt, now, true, PV.keys && !g_paneOther); // il cursore solo nel riquadro attivo
         }
         clipEnd();
         PV.paneShown = true;
@@ -4014,7 +4037,7 @@ static void drawPreviewBody(double dt) {
     PvGeom g = pvGeom();
     // Bordo con la lista (C_SEL_EDGE mentre lo si trascina): a sinistra per tutta l'altezza, o sopra.
     // In basso il fondo copre le voci della lista che scorrono oltre la barra di stato
-    uint32_t edge = A.colDrag == EDGE_PREVIEW ? C_SEL_EDGE : C_LINE;
+    uint32_t edge = !g_paneOther && A.colDrag == EDGE_PREVIEW ? C_SEL_EDGE : C_LINE;
     float bx = x;
     if (A.prevBottom) {
         rect(x, A.prevY, A.prevW, A.prevH, C_BG);

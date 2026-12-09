@@ -144,7 +144,9 @@ Come si compila e si prova, passo per passo: `/prova` (skill in `.claude/skills/
   - le voci di una lista, la principale e (nel suo `PaneScope`) l'anteprima di una cartella:
     `drawListItems`, `layoutItems` (`ListPane`, `paneSwap` in `app.h`); la stessa cartella
     riletta, selezione e voci ritrovate per nome: `remapByName` (`app.cpp`);
-  - le schede da salvare o riaprire: `tabsSerialize`, `tabsRestore` (`tabs.cpp`);
+  - le schede e i riquadri da salvare o riaprire: `tabsSerialize`, `layoutParse` (legge il file in un
+    `SavedLayout`), `tabsRestore` (`tabs.cpp`), `panesRestore` (`panes.cpp`), l'anteprima di ogni
+    riquadro `panePrevText`/`panePrevApply` (`settings.cpp`);
   - l'esito di un lavoro che apre una cartella: `hereNow` alla partenza, `stillAt` all'esito
     (`tabs.cpp`; DESIGN §7, "Avvisi");
   - l'aggiornamento (`update.cpp`): `updCheck`, `updAction`, `drawUpdateIcon`, e il riavvio di
@@ -154,7 +156,7 @@ Come si compila e si prova, passo per passo: `/prova` (skill in `.claude/skills/
 - **Operazioni sui file** (`fileops.cpp`): copia, sposta, Cestino passano da `foRun`
   (`IFileOperation` con l'esito di ogni elemento) e si registrano con `undoPush`; rinomina e
   nuova cartella da `fsStart`. Un'operazione nuova sui file passa da lì, così si può annullare.
-- **File di [z]f** in `%APPDATA%\z-f` (`preferiti.txt`, `impostazioni.txt`, `recenti.txt`, `viste.txt`, `profili.txt`, `annulla.txt` e `schede.txt` solo con le loro opzioni, `riavvio-<pid>.txt` per un istante durante un aggiornamento),
+- **File di [z]f** in `%APPDATA%\z-f` (`preferiti.txt`, `impostazioni.txt`, `recenti.txt`, `viste.txt`, `profili.txt`, `annulla.txt` solo con la sua opzione, `schede.txt` (le finestre del processo principale, sempre), `riavvio-<pid>.txt` per un istante durante un aggiornamento),
   letti all'avvio dal thread veloce della barra laterale e scritti solo con `saveDataAsync`, che
   usa un file temporaneo e poi lo rinomina.
 - **Scorciatoie:** la tabella `kShortcuts` in `options.cpp` è l'elenco di riferimento. Ogni tasto
@@ -199,6 +201,10 @@ worktree) con il percorso del piano, le fasi fatte e i file toccati: il lavoro n
 nella cartella. Le prove a schermo di una funzione finita si possono passare allo stesso modo, con
 `/prove-schermo` e la sua sezione di `prove\da-verificare.md` come argomento. Nella 1.0.0-beta.7 una funzione in 4 fasi
 fatta tutta in una sessione ha portato il contesto da 80k a 711k token: metà del costo del ciclo.
+Allo stesso modo, quando una sessione ha già fatto un compito (decisioni, un'analisi, le prove) e
+Zyruel chiede di scrivere codice, prima di cominciare si offre la sessione nuova (`start_session`,
+"offer", contesto "fresh") con le decisioni prese e i file: nella 1.0.0-beta.12 analisi, decisioni,
+correzioni e plugin in una sessione sola hanno dato 46 giri oltre 400k, gli unici del ciclo.
 Una domanda di Zyruel sul modo di lavorare (sessioni, fasi, ordine) ha sempre una risposta scritta
 prima di ripresentare il piano.
 

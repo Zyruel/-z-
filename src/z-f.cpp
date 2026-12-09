@@ -32,13 +32,15 @@
 #include "chrome.cpp" // cornice: barra del titolo con le schede, pulsanti
 #include "tooltip.cpp" // informazioni su ciò che sta sotto il mouse
 #include "preview.cpp" // pannello di anteprima: testo, immagini, cartelle
+#include "panes.cpp"  // riquadri: il riquadro attivo nei campi della finestra, gli altri a parte
 #include "thumbs.cpp" // vista a griglia: miniature, vista per cartella
 #include "fileops.cpp" // operazioni sui file con l'esito di ogni elemento, annulla e ripeti
 #include "menu.cpp"   // menu contestuale nostro
-#include "profiles.cpp" // profili: schede e anteprima di una finestra salvate con un nome
+#include "profiles.cpp" // profili: tutte le finestre, con schede, anteprima e posto, salvate con un nome
 #include "options.cpp" // pannello delle opzioni, scorciatoie, versione
 #include "goto.cpp"   // "Vai a": ricerca fuzzy su cartelle recenti, preferiti, sottocartelle
 #include "drag.cpp"   // trascinamento dei file, da e verso [z]f
+#include "tabdrag.cpp" // scheda trascinata: cambia posto, passa a un altro riquadro, divide
 #include "zipout.cpp" // dallo zip verso fuori: aprire, copiare, trascinare (estraendo su un thread)
 #include "listmouse.cpp" // selezione col rettangolo, colonne ridimensionabili
 #include "hybrid.cpp" // WARP all'avvio, poi GPU

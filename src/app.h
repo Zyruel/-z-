@@ -5,6 +5,7 @@
 // mostrano tasti diversi hanno id diversi.
 enum MenuId { M_OPEN = 1, M_OPENWITH, M_CUT, M_COPY, M_PASTE, M_COPYPATH, M_RENAME, M_DELETE, M_PROPS, M_MORE,
               M_NEWFOLDER, M_REFRESH, M_TERMINAL,
+              M_NEWFILE,     // file vuoto nella cartella mostrata, subito da rinominare (shell.cpp)
               M_NEWTAB,      // cartella selezionata, o voce della barra laterale, in una nuova scheda
               M_FAV_TOGGLE,  // cartella corrente nei preferiti (Ctrl+D)
               M_FAV_SEL,     // cartella o file selezionato nei preferiti
@@ -22,11 +23,13 @@ enum MenuId { M_OPEN = 1, M_OPENWITH, M_CUT, M_COPY, M_PASTE, M_COPYPATH, M_RENA
               M_LINK_OPEN,   // collegamento: cartella della destinazione, con la destinazione selezionata (links.cpp)
               M_TEXT_COPY, M_TEXT_ALL, // testo dell'anteprima: copia la selezione, seleziona tutto (preview.cpp)
               M_PROFILE, M_PROFILE_NEW, // tendina dei profili: un profilo (la voce i è PF.v[i]), "Crea profilo…" (profiles.cpp)
+              M_SPLIT_RIGHT, M_SPLIT_DOWN, // menu delle schede: divide il riquadro attivo a destra, in basso (panes.cpp)
               // Comandi senza voce di menu: legano i loro tasti in kShortcuts ai tooltip
               M_BACK, M_FWD, M_UP, M_EDIT_PATH, M_SIDEBAR, M_FILTER_CLEAR, M_GOTO_NEWTAB, M_GOTO_ENTER,
               M_PANE_KEYS,   // Tab: la tastiera tra la lista e l'anteprima di una cartella (preview.cpp)
               M_PROFILE_MENU, // Ctrl+Shift+P: la tendina dei profili (profiles.cpp)
               M_PREVIEW_SWAP, // Alt+Shift+P: l'anteprima da destra in basso e viceversa
+              M_PANE_NEXT, M_PANE_PREV, // F6, Maiusc+F6: il riquadro successivo, il precedente (panes.cpp)
               M_FONT_STEP, M_FONT_RESET, // Ctrl+/−, Ctrl+0: dimensione del testo (scritti in onKey; l'id serve ai tooltip)
               M_COLUMN,      // menu delle colonne: M_COLUMN + COL_* mostra o nasconde quella colonna (columns.cpp)
               M_COLUMN_END = M_COLUMN + COL_COUNT,
@@ -67,6 +70,9 @@ struct ColFilter {
 // sue voci nella vista (da first, n: 0 se è chiuso), quelle che passano i filtri (total), e dove
 // comincia lungo l'asse dello scorrimento, in coordinate del contenuto (at, groupsPlace in app.cpp)
 struct Group { ColValue v; int first = 0, n = 0, total = 0; bool closed = false; float at = 0; };
+// Un passo della cronologia: la cartella e la voce che era sotto il cursore lasciandola, che
+// Indietro e Avanti ritrovano per nome ("" = la prima)
+struct HistStep { std::wstring path, sel; };
 // Voce della barra laterale (preferito, unità o percorso di rete). Unità e percorsi di rete stanno
 // insieme in A.drives, sotto Questo PC: le unità hanno drive, i percorsi di rete place.
 struct SideItem {
@@ -113,35 +119,51 @@ struct PopupMenu {
     std::deque<std::wstring> labels;
     std::vector<std::wstring> paths; // percorso di ogni voce, stesso indice di items
     std::vector<ColValue> vals;      // MENU_FILTER: il valore di ogni voce, stesso indice di items (la prima è "Tutti")
-    // Scorrimento, se le voci non stanno nella finestra (solo menu senza separatori)
+    // Scorrimento, se le voci non stanno nella finestra: prima voce e quante se ne vedono; per la
+    // barra (menuScrollPx), altezza di tutte le voci e della parte visibile all'ultima posizione,
+    // calcolate da menuPlace
     int first = 0, visible = 0;
+    float allH = 0, lastPageH = 0;
     float iconW = 0;
+};
+
+// La parte di una lista che è anche di una scheda: cartella, voci, selezione, scorrimento, filtri,
+// gruppi, ordinamento, vista. Base di ListPane (la lista) e di TabState (la scheda non attiva):
+// cambiare scheda scambia questa base (tabSwap, tabs.cpp) e la cronologia
+struct TabList {
+    Listing* cur = nullptr;
+    std::vector<uint32_t> order;      // ordinamento corrente
+    std::vector<uint32_t> view;       // dopo il filtro
+    std::vector<uint8_t> selFlags;    // selezione, per indice di voce: resiste a ordinamento, filtro e ricariche
+    int sel = 0;                      // cursore (indice nella vista)
+    int anchor = -1;                  // voce da cui partono gli intervalli con Shift (indice di voce)
+    // Scorrimento lungo l'asse della vista: verticale in Dettagli e Icone, orizzontale in Elenco
+    // (scrollOffset dice di quanto si spostano le voci in x e in y)
+    float scrollY = 0, scrollTarget = 0;
+    std::wstring filter;
+    ColFilter colFilter;              // filtri delle colonne (columns.cpp), dopo quello per nome
+    // Gruppi (columns.cpp, groupsBuild): la colonna per cui si raggruppa (-1 nessuna; della cartella,
+    // in viste.txt), la tabella dei gruppi della vista e i valori dei gruppi chiusi (della scheda).
+    // L'anteprima non ha gruppi: questi restano vuoti
+    int groupCol = -1;
+    std::vector<Group> groups;
+    std::vector<ColValue> groupClosed;
+    int sortCol = COL_NAME;
+    bool sortDesc = false;
+    int zoom = 0;        // vista della cartella (thumbs.cpp, ZOOM_*)
 };
 
 // Stato di una scheda. Quello della scheda attiva vive direttamente in App (il codice della vista
 // non sa nulla delle schede); cambiare scheda scambia i campi: O(1), nessuna copia.
-static uint32_t g_tabIds = 0; // thread UI
-struct TabState {
+static volatile LONG g_tabIds = 0; // del processo: un numero mai usato da nessuna finestra
+struct TabState : TabList {
     // Chi è la scheda, anche quando chiudendone una prima cambia il suo indice (l'esito di un lavoro
     // la ritrova così). Ogni scheda costruita ne ha uno nuovo; spostarla lo conserva.
-    uint32_t id = ++g_tabIds;
-    Listing* cur = nullptr;
-    std::vector<uint32_t> order, view;
-    std::vector<uint8_t> selFlags;
-    int sel = 0, anchor = -1;
-    float scrollY = 0, scrollTarget = 0;
-    std::wstring filter;
-    ColFilter colFilter;
-    int groupCol = -1;
-    std::vector<Group> groups;
-    std::vector<ColValue> groupClosed;
-    std::vector<std::wstring> back, fwd;
-    int sortCol = COL_NAME;
-    bool sortDesc = false;
+    uint32_t id = (uint32_t)InterlockedIncrement(&g_tabIds);
+    std::vector<HistStep> back, fwd;
     // L'ordinamento è tornato per nome mentre la scheda non era attiva (la sua colonna è stata
     // nascosta): l'ordine delle voci si rifà quando torna attiva, prima che la si veda
     bool resort = false;
-    int zoom = 0;
     // Da caricare quando diventa attiva: scheda aperta in background, o lasciata a metà caricamento
     bool pending = false;
     std::wstring pendingPath; // "" = Questo PC
@@ -160,116 +182,81 @@ struct ViewCounts { const Listing* forList = nullptr; size_t n = 0; int dirs = 0
 // disegnarla o agirci la si scambia con quella di App per la durata di un PaneScope: così ogni
 // funzione della lista (voci, selezione, menu, rettangolo, comandi) vale anche nell'anteprima, come
 // le schede con TabState. Fuori da un PaneScope, App è sempre la lista principale.
-struct ListPane {
-    Listing* cur = nullptr;
-    std::vector<uint32_t> order, view;
-    std::vector<uint8_t> selFlags;
-    int sel = 0, anchor = -1, hover = -1;
-    float scrollY = 0, scrollTarget = 0;
-    std::wstring filter;
-    ColFilter colFilter;
-    int groupCol = -1;   // l'anteprima non ha gruppi: questi restano vuoti
-    std::vector<Group> groups;
-    std::vector<ColValue> groupClosed;
+// App eredita da ListPane: lo scambio è di una riga (paneSwap) e il codice della lista resta scritto
+// con A. La navigazione della lista principale (cronologia, caricamento, osservatore) è in ListNav,
+// che il PaneScope non scambia: l'anteprima non naviga.
+// La parte che è anche della scheda (TabList) è la base: vedi tabSwap.
+struct ListPane : TabList {
+    int hover = -1;
     double filterMs = 0; // F12: ultimo filtro applicato (applyFilter)
-    ViewCounts counts;
-    int sortCol = COL_NAME;
-    bool sortDesc = false;
-    int zoom = 0;
+    ViewCounts counts;   // cartelle tra le voci della vista (viewDirs)
     HoverFade rowFade, linkFade;
-    int linkHover = -1;
-    float cursorX = 0, cursorY = 0;
-    const void* cursorFor = nullptr;
-    float listFade = 1;
+    int linkHover = -1;               // destinazione di un collegamento sotto il mouse (links.cpp)
+    float cursorX = 0, cursorY = 0;   // cursore che scivola tra le voci (coordinate del contenuto)
+    const void* cursorFor = nullptr;  // con una cartella nuova il cursore salta, non scivola
+    float listFade = 1;               // lista nuova che entra in dissolvenza
     bool draggingThumb = false;
     float dragOffset = 0;
     bool renaming = false;
+    bool renameMerge = false; // rinomina partita da sola dopo Nuova cartella o Nuovo file: con la creazione è una voce sola di Annulla
     TextField renameField;
     int renameEntry = -1;
-    // Campo del filtro nella barra in fondo (drawBarFilter): posizione, larghezza, ×
+    // Campo del filtro nella barra in fondo (drawBarFilter): posizione, larghezza che ci sta, larghezza
+    // voluta (layout), ×
     float fltX = 0, fltW = 0, fltWant = 0, fltClearW = 0;
     bool fltClearHover = false;
-    HoverFade fltFade;
-    // Geometria (layoutItems; iconX e nameX da drawListItems)
+    HoverFade fltFade;   // × del filtro (0)
+    // Geometria (layoutItems; iconX e nameX da drawListItems). listR: bordo destro della lista, barra
+    // di scorrimento compresa (dopo: l'anteprima)
     float listX = 0, listR = 0, listTop = 0, listH = 0;
+    // Colonne dopo Nome (layoutItems): inizio e larghezza mostrata per COL_*; colWd 0: non si vede
     float colX[COL_COUNT] = {}, colWd[COL_COUNT] = {};
-    float nameEnd = 0, iconX = 0, nameX = 0;
+    float nameEnd = 0;                // fine del testo del nome (prima della colonna successiva)
+    float iconX = 0, nameX = 0;       // icona e nome nelle righe (da render, che conosce le icone)
+    // Voci (itemRect, itemAt), a linee: righe in Dettagli (una voce ciascuna) e in Icone (perLine
+    // voci), colonne di perLine voci in Elenco, che scorre in orizzontale
     int perLine = 1;
     float cellX = 0, cellW = 0, cellH = 0, thumbPx = 0;
+    // Elenco e Icone: etichette di ordinamento nell'intestazione, sortN, con la loro colonna (sortC)
+    // e il loro inizio (sortX; sortX[sortN] è la fine dell'ultima)
     float sortX[COL_COUNT + 1] = {};
     int sortC[COL_COUNT] = {}, sortN = 0;
 };
 
-// Livelli di zoom della lista (Ctrl+rotellina): Dettagli 0%, Elenco 10%, poi Icone da 20% a 100%
-// (lato delle miniature in ui::THUMB_PX). Le scorciatoie delle icone portano a 40, 70 e 100%.
-enum { ZOOM_DETAILS = 0, ZOOM_LIST = 1, ZOOM_ICONS = 2, ZOOM_MAX = 10,
-       ZOOM_SMALL = 4, ZOOM_MEDIUM = 7, ZOOM_LARGE = 10 };
+// Il confronto della data che watchCheck chiede all'osservatore di una lista (watch.cpp): la data della
+// lettura. La scrive il thread UI e la legge il thread dell'osservatore, con Interlocked. Uno per
+// osservatore (ogni riquadro ha il suo, e muore con lui), e il thread ne tiene una copia del shared_ptr
+struct WatchCheck { volatile LONG64 since = 0; };
 
-struct App {
-    HWND hwnd = nullptr;      // finestra principale (riceve tutto l'input)
-    PopupMenu menu;
-    bool renameAfterRefresh = false; // nuova cartella: rinomina appena compare
-    bool errorIsInfo = false;        // il messaggio in basso è un'informazione, non un errore
-    HWND viewWnd = nullptr;   // finestra figlia su cui disegna la swapchain corrente
-    HINSTANCE inst = nullptr;
-    bool switched = false;    // ibrido: già passati alla GPU?
-    bool gpuLost = false;     // device perso (driver reimpostato): non si disegna finché non c'è il nuovo
-    bool firstGpuPresent = false; // il prossimo Present è il primo su una swapchain nuova della GPU (log)
-    int gpuRecoveries = 0;    // device ricreati dopo una perdita (F12)
-    double gpuReadyAt = 0, lastInputAt = 0;
-    bool inSizeMove = false;  // la finestra si sta spostando o ridimensionando
-    double warpDevMs = 0, warpSwapMs = 0, switchAt = 0, switchCost = 0;
-    float scale = 1.0f;
-
-    Listing* cur = nullptr;
-    std::vector<uint32_t> order; // ordinamento corrente
-    std::vector<uint32_t> view;  // dopo il filtro
-    int sel = 0, hover = -1;          // sel = cursore (indice nella vista)
-    std::vector<uint8_t> selFlags;    // selezione, per indice di voce: resiste a ordinamento, filtro e ricariche
-    int anchor = -1;                  // voce da cui partono gli intervalli con Shift (indice di voce)
-    // Scorrimento lungo l'asse della vista: verticale in Dettagli e Icone, orizzontale in Elenco
-    // (scrollOffset dice di quanto si spostano le voci in x e in y)
-    float scrollY = 0, scrollTarget = 0;
-    bool draggingThumb = false;
-    float dragOffset = 0;
-
-    std::wstring filter;
-    ColFilter colFilter;              // filtri delle colonne (columns.cpp), dopo quello per nome
-    // Gruppi (columns.cpp, groupsBuild): la colonna per cui si raggruppa (-1 nessuna; della cartella,
-    // in viste.txt), la tabella dei gruppi della vista e i valori dei gruppi chiusi (della scheda)
-    int groupCol = -1;
-    std::vector<Group> groups;
-    std::vector<ColValue> groupClosed;
-    double groupMs = 0;               // F12: ultimo raggruppamento (in applyFilter)
-    // Intestazione di un gruppo sotto il mouse (indice in groups) e premuta col tasto sinistro: il
-    // clic vale al rilascio, se non è partito il rettangolo (groupToggle). La premuta si ricorda col
-    // valore, la cartella e la colonna, non con l'indice e il Listing: una ricarica tra pressione e
-    // rilascio (una cartella che cambia di continuo) rifà i gruppi e A.cur, ma il clic resta valido
-    int groupHover = -1;
-    bool groupPressed = false;
-    ColValue groupPressV;
-    std::wstring groupPressPath;
-    int groupPressCol = -1;
-    // Ora dell'ultimo clic su un'intestazione: chiudere un gruppo può far scorrere la lista (in fondo
-    // il contenuto si accorcia), e il secondo clic di un doppio clic non deve aprire la voce finita sotto
-    double groupClickAt = -1e9;
-    bool renaming = false;
-    TextField renameField;
-    int renameEntry = -1;
-    std::wstring selectAfterRefresh; // dopo rinomina, nuova cartella, Annulla, copia "nome (2)": dove mettere il cursore alla rilettura
-    std::wstring selectAfterNote;    // copia "nome (2)": l'avviso se la voce c'è ma non si vede (listReload)…
-    bool selectAfterQuiet = false;   // …e solo quello, senza cursore (selezione cambiata); conta solo con la nota
-    double menuMs = 0, ourMenuMs = 0;
-    int menuItems = 0;
-    double verbMs = 0;   // comando della shell senza menu (Shift+Canc, Proprietà): preparazione sul thread
-    int verbItems = 0;
-
-    std::vector<std::wstring> back, fwd;
+// L'osservatore della cartella mostrata dall'anteprima, uno per Preview (watch.cpp). gen viene da
+// genNew, unica nella finestra, perché WM_APP_PVCHANGED dica di quale riquadro è
+struct PvWatch {
+    HANDLE stop = nullptr;
     uint64_t gen = 0;
+    std::wstring path;
+    bool changePending = false; // una rilettura aspetta il timer 17: le notifiche intanto si sommano
+    bool off = false;           // l'osservatore si è perso: F5 riprova, come per la lista (watching)
+};
+
+// La navigazione di una lista: cronologia, caricamento, osservatore, voce attesa alla rilettura. Della
+// lista principale (base di PaneState, quindi di App); un riquadro non attivo la tiene nel suo
+// PaneState (Pane::st).
+// Non è in ListPane perché il PaneScope dell'anteprima non deve scambiarla: chi gira nello scope
+// (notice, hereNow, selMark…) guarda il caricamento della lista principale, e l'anteprima non naviga
+struct ListNav {
+    std::vector<HistStep> back, fwd;
+    uint64_t gen = 0;
+    // L'osservatore della lista (watch.cpp): uno per riquadro, sulla cartella della sua scheda attiva.
+    // stop, thread e check sono dei thread di lavoro finché non si fermano; path è la cartella che
+    // guarda (watchingPath); chk il confronto della data, condiviso con il thread (watchCheck)
+    HANDLE watchStop = nullptr, watchThread = nullptr, watchCheckEv = nullptr;
+    std::wstring watchPath;
+    std::shared_ptr<WatchCheck> watchChk;
     bool loading = false;
     double loadStart = 0;
     std::wstring loadPath;       // cartella in caricamento (navigazione, non ricarica)
     int pendingHistory = 0;      // 0 = nessuna, 1 = push su back, 2 = da back, 3 = da forward
+    std::wstring pendingSelect;
     // Aggiornamento in tempo reale
     uint64_t watchGen = 0;
     bool watching = false, changePending = false, refreshInFlight = false, refreshAgain = false;
@@ -280,15 +267,170 @@ struct App {
     // (onDirMoved, listSelectNow durante un'apertura). onListing sa se è arrivato dopo l'inizio della lettura
     double changeLast = 0;
     int refreshCount = 0, notifyCount = 0, watchMissed = 0; // watchMissed: WATCH_MISSED (F12)
-    std::wstring pendingSelect;
+    std::wstring selectAfterRefresh; // dopo rinomina, nuova cartella, Annulla, copia "nome (2)": dove mettere il cursore alla rilettura
+    std::wstring selectAfterNote;    // copia "nome (2)": l'avviso se la voce c'è ma non si vede (listReload)…
+    bool selectAfterQuiet = false;   // …e solo quello, senza cursore (selezione cambiata); conta solo con la nota
+    bool renameAfterRefresh = false; // nuova cartella o nuovo file: rinomina appena compare
+};
 
-    int sortCol = COL_NAME;
-    bool sortDesc = false;
+// Livelli di zoom della lista (Ctrl+rotellina): Dettagli 0%, Elenco 10%, poi Icone da 20% a 100%
+// (lato delle miniature in ui::THUMB_PX). Le scorciatoie delle icone portano a 40, 70 e 100%.
+enum { ZOOM_DETAILS = 0, ZOOM_LIST = 1, ZOOM_ICONS = 2, ZOOM_MAX = 10,
+       ZOOM_SMALL = 4, ZOOM_MEDIUM = 7, ZOOM_LARGE = 10 };
 
+// Dopo un aggiornamento, un'altra finestra da riaprire: la sua riga "finestra=" e le sue schede
+// (riavvio-<pid>.txt, onStartTabs → restartOpenRest)
+struct RestartRest { std::wstring place; std::vector<std::wstring> lines; };
+
+// I riquadri di una finestra come si salvano (schede.txt, riavvio-<pid>.txt, profili.txt; formato in
+// tabs.cpp, "riapertura delle schede"): l'albero delle divisioni, nello stesso ordine dei nodi di
+// A.paneTree (una foglia, a < 0, è il riquadro con il suo numero d'ordine tra le foglie), e per ogni
+// riquadro le schede e le righe della sua anteprima. Una finestra senza albero ha un riquadro solo
+struct SavedTab { std::wstring path, select; };
+struct SavedNode { int a = -1, b = -1; bool down = false; float frac = 0.5f; };
+struct SavedPane { std::vector<SavedTab> tabs; int active = 0; std::vector<std::wstring> prev; };
+struct SavedLayout {
+    std::vector<SavedNode> tree; // vuoto con un riquadro solo
+    std::vector<SavedPane> panes;
+    int active = 0;              // il riquadro attivo
+};
+enum { PR_REPLACE, PR_ADD, PR_APPLY }; // panesRestore: finestra appena nata senza cartella, con una cartella già in arrivo, un profilo in una finestra che c'è
+
+// Lo stato di un riquadro (DESIGN §7, "Riquadri") che vive nei campi di App quando il
+// riquadro è attivo: la lista e la sua navigazione (le basi), le schede e l'anteprima (aperta,
+// posizione, misure). Il resto del riquadro (CrumbBar, Preview, texture dell'anteprima) è in Pane
+struct PaneState : ListPane, ListNav {
+    // Schede: tabs[tab] è un guscio vuoto, lo stato vivo della scheda attiva è nelle basi ListPane e ListNav
+    std::vector<TabState> tabs = std::vector<TabState>(1);
+    int tab = 0;
+    int tabOpenAfter = -1;            // ultima scheda aperta in background da quella attiva
+    // Pannello di anteprima (preview.cpp), del riquadro: aperta, posizione e misure sue (DESIGN §7).
+    // Quelle del riquadro attivo si leggono e si salvano in impostazioni.txt
+    bool prevOpen = false;            // scelto dall'utente (Alt+P), in impostazioni.txt
+    bool prevBottom = false;          // posizione scelta: sotto la lista invece che a destra (anteprima_posizione)
+    float prevWidth = ui::PREVIEW_W;  // larghezza scelta a destra (px a scala 100%, in impostazioni.txt)
+    float prevHeight = ui::PREVIEW_H; // altezza scelta in basso (px a scala 100%, anteprima_altezza)
+    // Rettangolo mostrato, dall'intestazione al fondo del riquadro (layout). prevW è 0 se il
+    // pannello è chiuso o non c'è spazio, in tutte e due le posizioni
+    float prevX = 0, prevY = 0, prevW = 0, prevH = 0;
+    // Geometria del riquadro (layout, panes.cpp). Il rettangolo dall'albero delle divisioni, a destra
+    // della barra laterale; le sue due righe in alto (schede, percorso) da rowX0 a rowX1: quella del
+    // riquadro in alto a sinistra comincia al bordo della finestra, sopra la barra laterale. Sotto le
+    // righe, da bodyY, intestazione, lista e anteprima
+    float paneX = 0, paneY = 0, paneW = 0, paneH = 0, rowX0 = 0, rowX1 = 0;
+    float tabY = 0, pathY = 0, bodyY = 0;
+    // In alto (la sua fila di schede è barra del titolo: si trascina la finestra), in alto a sinistra
+    // (⚙, profili, ▯), in alto a destra (– □ ×)
+    bool topRow = true, firstPane = true, lastPane = true;
+    float tabStripX = 0, tabStripW = 0;    // schede del riquadro (titleLayout)
+    float tabLineX = -1, tabLineW = 0;     // indicatore della scheda attiva che scorre
+    float footY = 0;                       // fondo della barra di stato: il riquadro, o l'anteprima in basso
+    float viewX = 0, viewW = 0;            // controllo della vista nella barra di stato (render lo misura)
+    // L'avviso in basso (notice): del riquadro da cui viene, che lo mostra nella sua barra anche se
+    // non è attivo (DESIGN §7, "Avvisi dei riquadri"). Non è in ListPane: scritto dentro il PaneScope
+    // dell'anteprima, resta del riquadro
     std::wstring error;
-    double sortMs = 0, filterMs = 0, frameMs = 0, startupMs = 0;
+    bool errorIsInfo = false;  // il messaggio è un'informazione, non un errore
+    double noticeUntil = 0;    // quando scade (nowMs; panesNoticeTimer)
+    bool noticeKeep = false;   // l'avviso resta all'arrivo della prossima cartella (cartella sparita)
+    uint64_t noticeGen = 0;    // gen del caricamento in corso quando è arrivato l'avviso (0: nessuno)
+    // Il ripiego sulla cartella utente (onListing) vale una volta per riquadro: con più riquadri
+    // riaperti, ognuno con la sua cartella sparita, ognuno deve poter ripiegare
+    bool fellBack = false;
+};
+
+// Un riquadro della finestra (panes.cpp). Quello attivo vive nei campi di App (la base PaneState),
+// in *t_cb (crumbs.cpp), in *t_pv (preview.cpp) e nella texture dell'anteprima in G: qui ne resta
+// un guscio vuoto, come per le schede. Gli altri vivono qui, e per consegnar loro un risultato (o
+// disegnarli) li si rende attivi per un momento con un PaneOn. Con un riquadro solo c'è solo il
+// guscio, e [z]f è com'era prima dei riquadri
+struct CrumbBar;
+struct Preview;
+static volatile LONG g_paneIds = 0; // del processo, come g_tabIds
+struct Pane {
+    uint32_t id = (uint32_t)InterlockedIncrement(&g_paneIds);
+    PaneState st;
+    CrumbBar* cb = nullptr;           // di proprietà del riquadro quando non è attivo (panesFree)
+    Preview* pv = nullptr;
+    ID3D11Texture2D* prevTex = nullptr;
+    ID3D11ShaderResourceView* prevSrv = nullptr;
+};
+// Un nodo dell'albero delle divisioni (panes.cpp). Una foglia (a < 0) è il riquadro con quell'id; una
+// divisione ha due figli, a sinistra e a destra (down: sopra e sotto), e la frazione dello spazio che
+// va al primo. x, y, w, h: il suo rettangolo all'ultimo layout (per i bordi da trascinare)
+struct PaneNode {
+    int a = -1, b = -1;
+    uint32_t pane = 0;
+    bool down = false;
+    float frac = 0.5f;
+    float x = 0, y = 0, w = 0, h = 0;
+};
+
+// Una scheda trascinata (tabdrag.cpp, DESIGN §7, "Barra del titolo"). La scheda si riconosce per il suo
+// id (TabState::id) e il riquadro per il suo (Pane::id): gli indici cambierebbero. Partenza sempre nel
+// riquadro attivo: il clic che l'ha afferrata l'ha già reso tale
+enum TabDropKind { TDK_NONE, TDK_HOME, TDK_SLOT, TDK_SPLIT, TDK_WINDOW }; // fuori, dove già sta, tra due schede, sul bordo di un riquadro
+struct TabDragState {
+    bool armed = false;      // premuta una scheda: oltre la soglia di Windows si trascina
+    bool on = false;         // si trascina
+    POINT down = {}, pt = {};
+    uint32_t tabId = 0, pane = 0;
+    std::wstring title;
+    int kind = TDK_NONE;
+    uint32_t dstPane = 0;    // il riquadro della destinazione (Pane::id)
+    int slot = 0;            // TDK_SLOT: il posto tra le schede, 0 prima della prima… n dopo l'ultima
+    int side = 0;            // TDK_SPLIT: il lato da cui nasce il riquadro nuovo: 0 sinistra, 1 destra, 2 sopra, 3 sotto
+    float ax = 0, ay = 0, aw = 0, ah = 0; // TDK_SPLIT: l'area del riquadro nuovo
+    bool busy() const { return armed || on; } // col tasto sinistro in mano ai tasti del mouse, alla rotellina e ai tasti laterali non si risponde
+};
+
+// Lo stato di una finestra. Il riquadro attivo (lista principale, navigazione, schede, anteprima)
+// sta nella base PaneState, scritta anche lei con A.
+struct App : PaneState {
+    TabDragState tdrag;       // scheda trascinata (tabdrag.cpp)
+    HWND hwnd = nullptr;      // finestra principale (riceve tutto l'input)
+    PopupMenu menu;
+    HWND viewWnd = nullptr;   // finestra figlia su cui disegna la swapchain corrente
+    HINSTANCE inst = nullptr;
+    bool switched = false;    // ibrido: già passati alla GPU?
+    bool gpuLost = false;     // device perso (driver reimpostato): non si disegna finché non c'è il nuovo
+    int gpuRegainTries = 0;   // tentativi falliti di tornare alla GPU da un WARP suo (GPU_REGAIN_TRIES)
+    bool warpPending = false; // il WARP suo si sta creando su un thread (WM_APP_WARP)
+    bool ownWarp = false;    // dopo una perdita (la swapchain non si crea sul device nuovo) o all'avvio (il device del processo non va per questa finestra): la finestra ha un WARP suo e un timer riprova la GPU
+    bool firstGpuPresent = false; // il prossimo Present è il primo su una swapchain nuova della GPU (log)
+    int gpuRecoveries = 0;    // device ricreati dopo una perdita (F12)
+    double gpuReadyAt = 0, lastInputAt = 0;
+    bool inSizeMove = false;  // la finestra si sta spostando o ridimensionando
+    double warpDevMs = 0, warpSwapMs = 0, switchAt = 0, switchCost = 0;
+    float scale = 1.0f;
+
+    double groupMs = 0;               // F12: ultimo raggruppamento (in applyFilter)
+    // Intestazione di un gruppo sotto il mouse (indice in groups) e premuta col tasto sinistro: il
+    // clic vale al rilascio, se non è partito il rettangolo (groupToggle). La premuta si ricorda col
+    // valore, la cartella e la colonna, non con l'indice e il Listing: una ricarica tra pressione e
+    // rilascio (una cartella che cambia di continuo) rifà i gruppi e A.cur, ma il clic resta valido.
+    // Della finestra (un mouse solo), non della lista: il PaneScope non li scambia, e la pressione,
+    // scritta nello scope, e il rilascio, letto fuori, vedono gli stessi campi
+    int groupHover = -1;
+    bool groupPressed = false;
+    ColValue groupPressV;
+    std::wstring groupPressPath;
+    int groupPressCol = -1;
+    // Ora dell'ultimo clic su un'intestazione: chiudere un gruppo può far scorrere la lista (in fondo
+    // il contenuto si accorcia), e il secondo clic di un doppio clic non deve aprire la voce finita sotto
+    double groupClickAt = -1e9;
+    double menuMs = 0, ourMenuMs = 0;
+    int menuItems = 0;
+    double verbMs = 0;   // comando della shell senza menu (Shift+Canc, Proprietà): preparazione sul thread
+    int verbItems = 0;
+
+    double sortMs = 0, frameMs = 0, startupMs = 0;
     double execMs = 0, presentMs = 0, execMax = 0; // misurati solo con F12 aperto
     double gpuMs = 0, gpuMax = 0, prepMax = 0, presentMax = 0;
+    double ctxWaitMs = 0, ctxWaitMax = 0; // attesa del contesto D3D, preso da un'altra finestra (render)
+#ifdef ZF_DEV
+    std::vector<float> devFrames, devWaits; // frame e attese del contesto, riassunti alla chiusura (devFrameStats)
+#endif
     double slowMsgMs = 0, waitMax = 0; UINT slowMsg = 0; int slowMsgCount = 0;
     bool showStats = false;       // F12
     bool timesBar = false;        // barra dei tempi sopra la barra di stato (opzione, barra_tempi)
@@ -312,24 +454,40 @@ struct App {
     // F12: themeApply (UI, lettura del registro compresa) prima della finestra e l'ultima volta dopo; se ha cambiato tema
     double themeStartMs = -1, themeMs = -1;
     bool themeChanged = false;
+    int themeLight = -1;              // tema della cornice e del fondo di questa finestra (themeApply); -1 prima della finestra
+    // impostazioni.txt prima del suo arrivo (settings.cpp, settingsSave): le impostazioni all'avvio e
+    // le chiavi cambiate intanto. Della finestra: ognuna legge il file al suo avvio
+    std::string setStart;
+    std::vector<std::string> setEarly;
+    std::string setShared;            // le impostazioni di [z]f come le conoscono le altre finestre (settingsShare)
+    // Per chiave, il numero d'ordine (winsShare) dell'ultimo cambio fatto qui: una riga da un'altra
+    // finestra con un numero più piccolo è più vecchia e non vale (settingsFromOther)
+    std::unordered_map<std::string, uint64_t> setSeq;
 
     // Animazioni: brevi (≈ 60–150 ms) e solo con uno scopo. Disattivabili (animazioni=0).
     bool animations = true;
     bool animActive = false;          // qualcosa si sta ancora muovendo: serve un altro frame
     bool prevAnimating = false;
-    HoverFade rowFade, sideFade, tabFade;
-    HoverFade tabBtnFade, fltFade; // + e × delle schede (0 = +, i + 1 = × della scheda i), × del filtro (0)
-    float cursorX = 0, cursorY = 0;   // cursore che scivola tra le voci (coordinate del contenuto)
-    const void* cursorFor = nullptr;  // con una cartella nuova il cursore salta, non scivola
-    float listFade = 1;               // lista nuova che entra in dissolvenza
-    float tabLineX = -1, tabLineW = 0;// indicatore della scheda attiva che scorre
+    HoverFade sideFade, tabFade;
+    HoverFade tabBtnFade;             // + e × delle schede (0 = +, i + 1 = × della scheda i)
     int wheelAcc = 0;                 // Ctrl+rotellina: rotelline ad alta risoluzione
 
-    // Schede: tabs[tab] è un guscio vuoto, lo stato vivo della scheda attiva è nei campi sopra
-    std::vector<TabState> tabs = std::vector<TabState>(1);
-    int tab = 0, tabHover = -1;
-    int tabOpenAfter = -1;            // ultima scheda aperta in background da quella attiva
+    // Schede (le schede stesse sono del riquadro, in PaneState): quella sotto il mouse e i suoi pulsanti
+    int tabHover = -1;
     bool tabCloseHover = false, tabPlusHover = false;
+
+    // Riquadri (panes.cpp): panes[pane] è il guscio di quello che vive nei campi di App. Una
+    // generazione nuova (genNew) è unica nella finestra, tra tutti i riquadri: lettura della lista,
+    // osservatore, anteprima e menu del percorso ritrovano così il riquadro che l'ha chiesta
+    std::vector<Pane> panes = std::vector<Pane>(1);
+    int pane = 0;
+    uint64_t genLast = 0;
+    // L'albero delle divisioni (panes.cpp): vuoto con un riquadro solo; la radice è il nodo 0
+    std::vector<PaneNode> paneTree;
+    // Bordo tra due riquadri trascinato (il nodo della divisione, -1 nessuno): punto
+    // di partenza e frazione di prima (Esc ci torna)
+    int paneDrag = -1, paneDragAt0 = 0;
+    float paneDragFrac0 = 0;
 
     // Barra laterale
     bool sideVisible = true;
@@ -342,6 +500,10 @@ struct App {
     // trascina); cestino sotto il mouse e cestino già cliccato una volta (il secondo clic toglie)
     int favPress = -1, favPressX = 0, favPressY = 0, favDropAt = -1;
     int favTrashHover = -1, favTrashArmed = -1;
+    // Posto del cestino deciso all'ingresso del mouse nel preferito (favTrashPinAt), per percorso: a
+    // sinistra della colonna delle frecce se lì c'erano il glifo o l'anello. Due, come HoverFade:
+    // la voce sotto il mouse e quella il cui cestino sta uscendo
+    struct FavTrashPin { std::wstring path; bool left = false; } favTrashPins[2];
     int sideOffHover = -1; // glifo "non raggiungibile" sotto il mouse (sideOffAt)
     HoverFade sideGlyphFade; // fondo del glifo sotto il mouse: cestino della voce i (2i), "non raggiungibile" (2i + 1)
     float sideScroll = 0;
@@ -355,7 +517,6 @@ struct App {
     // F12: ultimo preferito-file aperto, sul thread dal clic all'esito (attributi e shell), e il codice
     double favOpenMs = -1;
     DWORD favOpenErr = 0;
-    volatile LONG64 profMergeUs = 0;  // F12: ultima rilettura e unione di profili.txt, in µs (scritto dal thread di scrittura)
     bool favsReady = false;          // preferiti letti dal file (o creati al primo avvio)
     bool sideFastDone = false;        // prima lettura veloce (file e lettere delle unità) arrivata
     bool sideStarted = false;         // il thread della barra parte solo dopo il primo frame
@@ -366,15 +527,16 @@ struct App {
     uint32_t colOn = 1u << COL_LINK | 1u << COL_TYPE | 1u << COL_DATE | 1u << COL_SIZE;
     bool showExt = true;
     int colHover = -1, colDrag = -1;  // bordo sotto il mouse / trascinato: la colonna alla sua destra (COL_*), o EDGE_SIDE, EDGE_PREVIEW (bordi dei pannelli)
-    // Destinazione dei collegamenti (links.cpp): sotto il mouse (indice di vista), premuta col tasto
-    // sinistro (vale al rilascio, se non è partito il rettangolo), ultimo clic (il doppio clic che
-    // segue non apre la voce che intanto è arrivata sotto il mouse)
-    int linkHover = -1, linkPress = -1;
-    uint64_t linkPressFor = 0; // Listing::id della lista premuta: un Listing nuovo può riprendere l'indirizzo
+    // Destinazione dei collegamenti (links.cpp): premuta col tasto sinistro (vale al rilascio, se non è
+    // partito il rettangolo; della finestra come i gruppi premuti), con il Listing::id della lista
+    // premuta (un Listing nuovo può riprendere l'indirizzo); ultimo clic (il doppio clic che segue non
+    // apre la voce che intanto è arrivata sotto il mouse)
+    int linkPress = -1;
+    uint64_t linkPressFor = 0;
     double linkClickAt = -1e9;
-    HoverFade linkFade;
     int colDragX0 = 0;                // trascinamento di un bordo: x di partenza…
     float colDragW0 = 0, colDragSaved = 0; // …larghezza mostrata allora e valore scelto prima (per Esc)
+    float colDragLinkW0 = 0, colDragLinkSaved = 0; // …lo stesso per Destinazione, che cede lo spazio (colSetWidth)
     double colFitMs = 0;              // doppio clic sul bordo: adattamento al contenuto (F12)
     // Filtro per colonna nell'intestazione (columns.cpp): colonna sotto il mouse che mostra l'imbuto,
     // l'imbuto stesso sotto il mouse (il suo fondo, in dissolvenza); apertura del menu con i conteggi (F12)
@@ -384,15 +546,9 @@ struct App {
     double mqMs = 0, mqMax = 0;       // selezione col rettangolo: aggiornamento a ogni movimento (F12)
     double crumbMs = 0, crumbMax = 0; // barra del percorso: segmenti e posizioni, a ogni frame (F12)
 
-    // Pannello di anteprima (preview.cpp)
-    bool prevOpen = false;            // scelto dall'utente (Alt+P), in impostazioni.txt
-    bool prevBottom = false;          // posizione scelta: sotto la lista invece che a destra (anteprima_posizione)
-    float prevWidth = ui::PREVIEW_W;  // larghezza scelta a destra (px a scala 100%, in impostazioni.txt)
-    float prevHeight = ui::PREVIEW_H; // altezza scelta in basso (px a scala 100%, anteprima_altezza)
-    // Rettangolo mostrato, dall'intestazione al fondo della finestra (layout). prevW è 0 se il
-    // pannello è chiuso o non c'è spazio, in tutte e due le posizioni
-    float prevX = 0, prevY = 0, prevW = 0, prevH = 0;
-    int prevZoom = 0;                 // vista delle cartelle nell'anteprima, una per il pannello (anteprima_vista)
+    // Pannello di anteprima (preview.cpp): aperto, posizione e misure sono del riquadro (PaneState);
+    // la vista delle cartelle e l'anteprima formattata sono della finestra
+    int prevZoom = 0;                // vista delle cartelle nell'anteprima, una per il pannello (anteprima_vista)
     bool prevFormat = true;           // anteprima formattata: JSON e XML con i colori e i nodi richiudibili, Markdown letto (anteprima_formattata)
     // F12: ultima anteprima (lettura e decodifica sul thread, texture sul thread UI), primo caricamento di WIC
     const wchar_t* prevKind = nullptr;
@@ -407,7 +563,6 @@ struct App {
 
     // Vista (thumbs.cpp): un livello di zoom per cartella (viste.txt). 0 Dettagli, 1 Elenco, poi
     // Icone da 20% a 100% (ZOOM_* più sotto)
-    int zoom = 0;                     // della cartella corrente (scambiato con le schede)
     struct FolderView { uint32_t use; int zoom; int group = -1; };
     std::unordered_map<std::wstring, FolderView> viewFolders; // cartelle non in Dettagli o raggruppate (minuscole) → ultimo uso, zoom, colonna dei gruppi
     uint32_t viewUse = 0;             // contatore dell'ultimo uso (si tengono le più recenti)
@@ -415,15 +570,15 @@ struct App {
     // Righe "griglia" di viste.txt (prima della 1.0.0-beta.6): lo zoom che valgono, dalla vecchia
     // griglia_dimensione di impostazioni.txt (letta prima di viste.txt); senza, Icone medie
     int gridLegacyZoom = ZOOM_MEDIUM;
-    float viewX = 0, viewW = 0;       // controllo della vista nella barra di stato (render lo misura)
     bool viewHover = false;
     HoverFade viewFade;
     // F12: per fonte (0 cache di Windows, 1 WIC, 2 shell, 3 icone) tempo totale e numero sul thread;
     // texture sul thread UI (ultimo frame e peggiore); memoria; prima schermata completa
     struct ThumbStats {
         double ms[4] = {}; int n[4] = {}, miss = 0, failed = 0;
-        double texMs = 0, texMax = 0, firstMs = 0, atlasMs = 0; // atlasMs: creazione dell'atlante da 64 MB (UI)
-        double syncMs = 0, syncMax = 0, cellsMs = 0, cellsMax = 0; // thread UI: thumbsFrame, disegno delle voci
+        double texMs = 0, texMax = 0, firstMs = 0, atlasMs = 0; // atlasMs: creazione di un atlante delle miniature, 64 o 16 MB (UI)
+        double syncMs = 0, syncMax = 0, cellsMs = 0, cellsMax = 0; // thread UI: risultati e richieste (thumbsBeginFrame + thumbsFrame), disegno delle voci
+        double beginMs = 0; // il pezzo di syncMs di thumbsBeginFrame (risultati, potature), una volta per frame
         int inRam = 0, onGpu = 0, threads = 0;
         double ramMB = 0, vramMB = 0;
     } th;
@@ -434,7 +589,6 @@ struct App {
     bool dirSizes = true;             // colonna Dimensione: totale delle cartelle contato in background (dirsize.cpp)
     bool dialogJump = true;           // dialoghi Apri e Salva nella cartella di [z]f (filedlg.cpp)
     double fdHookMs = 0;               // F12: notifica più lenta dei dialoghi (UI)
-    volatile LONG64 fdJumpUs = 0;      // F12: ultimo salto di un dialogo, in µs (scritto dai thread dei dialoghi)
     double fileOpMs = 0;              // F12: ultima copia, spostamento o eliminazione (sul thread)
     double copyNamesMs = 0;           // F12: nomi liberi dell'ultima copia nella stessa cartella (thread)…
     int copyNamesN = 0;               // …e quanti
@@ -442,26 +596,13 @@ struct App {
     double zipMs = 0;                 // F12: ultima estrazione da uno zip (thread, zipout.cpp)
     uint64_t zipBytes = 0;
 
-    // Layout (pixel, aggiornato a ogni frame)
-    float topH, headH, rowH, statusH, listTop, listH, sbW, padX;
+    // Layout (pixel, aggiornato a ogni frame; quello di ogni riquadro è in PaneState, quello della
+    // lista in ListPane)
+    float topH, headH, rowH, statusH, sbW, padX;
     float timesH = 0;                 // barra dei tempi (0 se spenta)
     float footH = 0;                  // sotto la lista: barra dei tempi più barra di stato
-    float footY = 0;                  // fondo della barra di stato: la finestra, o l'anteprima in basso
-    // Colonne dopo Nome (layoutItems): inizio e larghezza mostrata per COL_*; colWd 0: non si vede
-    float colX[COL_COUNT] = {}, colWd[COL_COUNT] = {};
-    float nameEnd = 0;                // fine del testo del nome (prima della colonna successiva)
-    float iconX = 0, nameX = 0;       // icona e nome nelle righe (da render, che conosce le icone)
-    float tabH, tabY, pathY, listX, sideW, sideTop, sideItemH;
-    float listR = 0;                  // bordo destro della lista, barra di scorrimento compresa (dopo: l'anteprima)
-    // Voci (itemRect, itemAt), a linee: righe in Dettagli (una voce ciascuna) e in Icone (perLine
-    // voci), colonne di perLine voci in Elenco, che scorre in orizzontale
-    int perLine = 1;
-    float cellX = 0, cellW = 0, cellH = 0, thumbPx = 0;
-    // Elenco e Icone: etichette di ordinamento nell'intestazione, sortN, con la loro colonna (sortC)
-    // e il loro inizio (sortX; sortX[sortN] è la fine dell'ultima)
-    float sortX[COL_COUNT + 1] = {};
-    int sortC[COL_COUNT] = {}, sortN = 0;
-    float btnW, capW, navW, tabStripX, tabStripW; // barra del titolo e riga del percorso
+    float tabH, sideW, sideTop, sideItemH;
+    float btnW, capW, navW;                       // barra del titolo e riga del percorso
     float navMenuW = 0;                           // ˅ della posizione dell'anteprima, accanto a ◨
     float profW = 0, profNameW = 0;               // pulsante dei profili, dopo ⚙, e il nome che mostra (0: niente nome)
     // Schede chiuse col mouse sulla barra del titolo: larghezza delle schede e del nome del profilo
@@ -469,17 +610,16 @@ struct App {
     // scheda dopo arriva sotto il mouse invece di scivolare via. 0 e -1: niente da tenere
     float tabHoldW = 0, profHoldW = -1;
     double tabClickAt = -1e18, tabClickPrev = -1e18; // gli ultimi due clic sulla barra delle schede: tabBarPress
-    float fltX = 0, fltW = 0, fltClearW = 0;      // campo del filtro, a sinistra nella barra di stato
-    float fltWant = 0;                            // larghezza voluta del filtro (layout); fltW è quella che ci sta
-    bool fltClearHover = false;
-    ViewCounts counts; // cartelle tra le voci della vista (viewDirs)
     // Avvio, riapertura delle schede e riavvio dopo un aggiornamento (tabs.cpp, main.cpp)
-    bool reopenTabs = false;   // riapri_schede: la finestra principale riapre le sue schede all'avvio
-    bool mainInstance = false; // finestra principale: riceve le cartelle aperte da fuori, salva schede.txt
-    bool separateWindows = false; // finestre_separate: la principale rimanda le cartelle aperte da fuori a una finestra nuova
+    bool reopenTabs = false;   // riapri_schede: all'avvio si riaprono tutte le finestre con le loro schede (schede.txt)
+    bool mainInstance = false; // finestra principale, la prima del processo principale: legge schede.txt, controlla gli aggiornamenti
+    bool sessionOn = false;    // partita (device creato): salva in schede.txt (sessionTouch)
+    bool separateWindows = false; // finestre_separate: una cartella aperta da fuori apre una finestra nuova, non una scheda
     bool startDeferred = false; // avvio senza cartella: la prima aspetta di sapere se ci sono schede da riaprire
     std::wstring startDefault; // …e se non ce ne sono si va qui (la cartella utente)
     DWORD restartPid = 0;      // avviata da un aggiornamento: le schede sono in riavvio-<pid>.txt
+    std::vector<std::wstring> startLines; // …o già lette (le altre finestre di un riavvio o di un crash, restartOpenRest; un profilo, winOpenPlaced)
+    std::vector<RestartRest> restartRest; // le altre finestre (aggiornamento, crash, profilo), da aprire dopo il primo frame (restartOpenRest)
     // Profili (profiles.cpp)
     std::wstring profile;      // profilo in uso: aperto o salvato da questa finestra ("" nessuno)
     std::wstring startProfile; // --profilo=<nome>: la finestra si apre con quel profilo
@@ -492,75 +632,26 @@ struct App {
     int updBeta = -1;          // aggiornamenti_beta: 1 anche le beta, 0 solo le stabili, -1 come la versione in uso
     long long updLast = 0;     // ultimo controllo riuscito, secondi Unix
     bool closePending = false; // chiusa durante un'operazione sui file: nascosta finché non finisce
-    bool noticeKeep = false;   // l'avviso resta all'arrivo della prossima cartella (cartella sparita)
-    uint64_t noticeGen = 0;    // A.gen del caricamento in corso quando è arrivato l'avviso (0: nessuno)
     double shellObjMs = 0;     // ultimo oggetto per la selezione sul thread UI (Copia, Taglia, trascinamento)
-} A;
+};
 
-// Scambia la lista di App con p (O(1): vettori e stringhe si scambiano, non si copiano)
-static void paneSwap(ListPane& p) {
-    std::swap(A.cur, p.cur);
-    A.order.swap(p.order);
-    A.view.swap(p.view);
-    A.selFlags.swap(p.selFlags);
-    std::swap(A.sel, p.sel);
-    std::swap(A.anchor, p.anchor);
-    std::swap(A.hover, p.hover);
-    std::swap(A.scrollY, p.scrollY);
-    std::swap(A.scrollTarget, p.scrollTarget);
-    A.filter.swap(p.filter);
-    std::swap(A.colFilter, p.colFilter);
-    std::swap(A.groupCol, p.groupCol);
-    A.groups.swap(p.groups);
-    A.groupClosed.swap(p.groupClosed);
-    std::swap(A.filterMs, p.filterMs);
-    std::swap(A.counts, p.counts);
-    std::swap(A.sortCol, p.sortCol);
-    std::swap(A.sortDesc, p.sortDesc);
-    std::swap(A.zoom, p.zoom);
-    std::swap(A.rowFade, p.rowFade);
-    std::swap(A.linkFade, p.linkFade);
-    std::swap(A.linkHover, p.linkHover);
-    std::swap(A.cursorX, p.cursorX);
-    std::swap(A.cursorY, p.cursorY);
-    std::swap(A.cursorFor, p.cursorFor);
-    std::swap(A.listFade, p.listFade);
-    std::swap(A.draggingThumb, p.draggingThumb);
-    std::swap(A.dragOffset, p.dragOffset);
-    std::swap(A.renaming, p.renaming);
-    std::swap(A.renameField, p.renameField);
-    std::swap(A.renameEntry, p.renameEntry);
-    std::swap(A.fltX, p.fltX);
-    std::swap(A.fltW, p.fltW);
-    std::swap(A.fltWant, p.fltWant);
-    std::swap(A.fltClearW, p.fltClearW);
-    std::swap(A.fltClearHover, p.fltClearHover);
-    std::swap(A.fltFade, p.fltFade);
-    std::swap(A.listX, p.listX);
-    std::swap(A.listR, p.listR);
-    std::swap(A.listTop, p.listTop);
-    std::swap(A.listH, p.listH);
-    for (int i = 0; i < COL_COUNT; i++) { std::swap(A.colX[i], p.colX[i]); std::swap(A.colWd[i], p.colWd[i]); }
-    std::swap(A.nameEnd, p.nameEnd);
-    std::swap(A.iconX, p.iconX);
-    std::swap(A.nameX, p.nameX);
-    std::swap(A.perLine, p.perLine);
-    std::swap(A.cellX, p.cellX);
-    std::swap(A.cellW, p.cellW);
-    std::swap(A.cellH, p.cellH);
-    std::swap(A.thumbPx, p.thumbPx);
-    for (int i = 0; i <= COL_COUNT; i++) std::swap(A.sortX[i], p.sortX[i]);
-    for (int i = 0; i < COL_COUNT; i++) std::swap(A.sortC[i], p.sortC[i]);
-    std::swap(A.sortN, p.sortN);
-}
+// Lo stato della finestra di questo thread (base.h, ZF_WIN). I thread di lavoro ricevono la
+// finestra nella richiesta (r->hwnd), non la leggono da qui
+static thread_local App* t_app = nullptr;
+#define A ZF_WIN(t_app, "A")
+
+// Scambia la lista di App (la sua base ListPane) con p: O(1), vettori e stringhe si spostano, non si
+// copiano. ListNav resta: la navigazione è della lista principale
+static void paneSwap(ListPane& p) { std::swap(static_cast<ListPane&>(A), p); }
 
 // Dentro un PaneScope App è l'anteprima: layout, navigazione, schede e disegno non devono girare
 // (riguardano la lista principale). navigate, layout, tabActivate e onPreviewResult chiesti da lì
 // vanno in g_paneAfter e si fanno all'uscita, con App di nuovo la lista principale; render rimanda
 // il frame; requestRefresh e F5 rileggono invece l'anteprima (previewRefresh). nullptr: nessuno
 // scambio, per gli scope condizionali.
-static int g_inPane = 0;
-static std::vector<std::function<void()>> g_paneAfter;
+static thread_local int g_inPane = 0;
+static thread_local std::vector<std::function<void()>>* t_paneAfter = nullptr;
+#define g_paneAfter ZF_WIN(t_paneAfter, "g_paneAfter") // della finestra (base.h; winStateNew)
 struct PaneScope {
     ListPane* p;
     explicit PaneScope(ListPane* pane) : p(pane) { if (p) { paneSwap(*p); g_inPane++; } }
@@ -576,6 +667,85 @@ struct PaneScope {
     PaneScope& operator=(const PaneScope&) = delete;
 };
 
+// Una generazione nuova, unica nella finestra (App::genLast): per la lista, l'osservatore, l'anteprima
+// e il menu del percorso di qualsiasi riquadro, così un risultato dice di quale riquadro è
+static inline uint64_t genNew() { return ++A.genLast; }
+
+// Dentro un PaneOn App è un riquadro non attivo, reso attivo per un momento (panes.cpp): la sua lista,
+// le sue schede, *t_cb e *t_pv sono i suoi. Quello che è della finestra e segue il riquadro attivo
+// non gira per lui: il layout si rimanda all'uscita (quello della finestra, col riquadro attivo); il
+// titolo, del riquadro attivo, non cambia (solo schede.txt); le code delle dimensioni e dei
+// collegamenti restano al riquadro attivo (come la finestra attiva se le prende). Gli osservatori
+// (della lista e dell'anteprima) sono di ogni riquadro e girano dentro: le loro notifiche arrivano
+// col PaneOn del riquadro (watchDeliver). La navigazione gira dentro: la sua generazione la riporta
+// a questo riquadro.
+// i < 0 o il riquadro attivo: nessuno scambio, per gli scope condizionali. Dentro un PaneScope non
+// si entra (App è un'anteprima): chi consegna lo rimanda con g_paneAfter
+static thread_local int g_paneOther = 0;
+static thread_local bool g_paneLayout = false; // layout chiesto dentro un PaneOn: lo fa l'uscita
+static thread_local uint32_t g_paneReal = 0; // l'id del riquadro attivo vero, mentre un PaneOn ne rende attivo un altro
+struct PaneOn {
+    uint32_t back = 0;                // il riquadro attivo, da rimettere all'uscita (0: nessuno scambio)
+    explicit PaneOn(int i);
+    ~PaneOn();
+    PaneOn(const PaneOn&) = delete;
+    PaneOn& operator=(const PaneOn&) = delete;
+};
+// L'id del riquadro attivo, anche dentro un PaneOn (dove A.pane è quello reso attivo per un momento)
+static inline uint32_t paneActiveId() { return g_paneOther ? g_paneReal : A.panes[(size_t)A.pane].id; }
+static int paneIndex(uint32_t id);        // panes.cpp: l'indice del riquadro con questo id (-1 se chiuso)
+static int paneOfListGen(uint64_t gen);   // panes.cpp: il riquadro non attivo che aspetta questa lettura (-1 nessuno)
+static int paneOfPreview(uint32_t owner); // panes.cpp: il riquadro della cui anteprima è owner (-1 nessuno; A.pane l'attivo)
+static void watchDeliver(UINT msg, uint64_t gen, LPARAM lp); // panes.cpp: una notifica dell'osservatore (WM_APP_DIRCHANGED, DIRMOVED, PVCHANGED) al suo riquadro
+static void panesWatchTimer(UINT id);     // panes.cpp: scatta il timer 3 (liste) o 17 (anteprime): i riquadri che aspettano una rilettura
+static bool panesWatchPending(bool pv);   // panes.cpp: un riquadro aspetta una rilettura da una notifica (lista o anteprima)
+static void panesWatchStop();             // panes.cpp: alla chiusura, gli osservatori dei riquadri non attivi
+static PvWatch& pvWatchOf();              // preview.cpp: l'osservatore dell'anteprima del riquadro di App (PV.watch)
+static void panesFree();                  // panes.cpp: alla chiusura, i riquadri non attivi
+static void panesDeviceChanged();         // panes.cpp: le texture delle anteprime dei riquadri non attivi, sul device nuovo
+static void panesLayout();                // panes.cpp: rettangoli dei riquadri e il layout di ognuno (da layout)
+static void paneLayout();                 // app.cpp: il layout del riquadro di App, nel suo rettangolo
+static void panesDraw(double dt, double now); // panes.cpp: i riquadri non attivi, poi quello attivo (render)
+static void paneDraw(double dt, double now);  // render.cpp: il riquadro di App
+static void panesDrawEdges();             // panes.cpp: i bordi tra i riquadri
+static int paneAt(int x, int y);          // panes.cpp: il riquadro sotto il punto (-1 nessuno: barra laterale, bordi)
+static bool paneOutside(int x, int y);    // panes.cpp: il punto è in un riquadro non attivo
+static bool paneClickActivate(int x, int y); // panes.cpp: un clic in un riquadro non attivo lo rende attivo (true)
+static float paneMinW(int n);             // panes.cpp: la larghezza minima del nodo n dell'albero
+static void panesFit();                   // panes.cpp: la finestra si allarga ai minimi dei riquadri (e della barra laterale)
+static void hoverClear();                 // input.cpp: niente più sotto il mouse
+static void renameCommitAll();            // input.cpp: le rinomine aperte si confermano
+static void menuClose();                  // menu.cpp
+static bool colDragEnd(bool keep);        // listmouse.cpp: fine del trascinamento di un bordo (keep: la misura resta)
+static void dragDisarm();                 // drag.cpp: una pressione che poteva diventare trascinamento non vale più
+static void paneActivate(int i);          // panes.cpp
+static void paneSplit(bool down);         // panes.cpp: Dividi a destra, in basso
+static bool paneCloseLast();              // panes.cpp: l'ultima scheda del riquadro attivo si chiude: true se chiude il riquadro
+static void paneNext(int dir);            // panes.cpp: F6, Maiusc+F6
+static void panesOthers(void (*f)());     // panes.cpp: f in ogni riquadro non attivo (PaneOn)
+static void panesLoadingTimer();          // panes.cpp: "caricamento…" di un riquadro che carica ancora (timer 2)
+static void panesNoticeTimer();           // panes.cpp: gli avvisi scaduti di tutti i riquadri si tolgono, il timer 1 va al prossimo
+static void panesDrivesChanged();           // panes.cpp: l'elenco delle unità è cambiato: "Questo PC" si rilegge in tutti i riquadri che lo mostrano
+static void panesDriveArrived(DWORD units); // panes.cpp: unità arrivate (WM_DEVICECHANGE, maschera delle lettere): gli osservatori persi lì, in tutti i riquadri, ripartono
+static int paneEdgeAt(int x, int y);      // panes.cpp: il bordo tra due riquadri sotto il punto (nodo, -1 nessuno)
+static bool anyEdgeAt(int x, int y);      // panes.cpp: il punto è sulla fascia di un bordo (riquadri, barra laterale, anteprima)
+static bool paneEdgeDown(int x, int y, bool dbl); // panes.cpp: pressione su un bordo tra riquadri
+static bool paneDragMove(int x, int y);   // panes.cpp
+static bool paneDragEnd(bool keep);       // panes.cpp: rilascio (keep) o Esc
+static bool paneEdgeVertical(int n);      // panes.cpp: il bordo del nodo n si trascina in verticale
+static bool paneSplitOk(uint32_t target, int side); // panes.cpp: il riquadro si divide da questo lato (misura minima)
+static bool paneTreeCanSplit(uint32_t target); // panes.cpp: il riquadro sta nell'albero, si può dividere
+static bool paneSplitWith(uint32_t target, int side, struct TabState& moved); // panes.cpp: lo divide, con la scheda nel riquadro nuovo, che diventa attivo
+static bool paneClose(uint32_t id);       // panes.cpp: chiude un riquadro (anche non attivo) senza liberare le sue schede già spostate
+static PaneState& paneSt(int k);          // panes.cpp: lo stato del riquadro k (quello attivo è nei campi di App)
+static void panesCollapse();              // panes.cpp: chiude tutti i riquadri tranne l'attivo (un profilo si apre al posto di quelli di prima)
+static void panesRestore(const SavedLayout& L, int how); // panes.cpp: i riquadri salvati (PR_REPLACE, PR_ADD, PR_APPLY)
+static bool tabDragArm(int x, int y, int tab); // tabdrag.cpp: la scheda tab è stata premuta: oltre la soglia si trascina
+static bool tabDragMove(int x, int y, WPARAM wp); // tabdrag.cpp: movimento col tasto premuto (true: è del trascinamento)
+static bool tabDragUp();                  // tabdrag.cpp: tasto rilasciato (true: era un trascinamento, fatto)
+static bool tabDragEnd(bool commit);      // tabdrag.cpp: fine (commit: si rilascia dove si è); Esc e perdita del mouse annullano
+static void drawTabDrag();                // tabdrag.cpp: linea d'inserimento, area del riquadro nuovo, cartellino
+
 // Misura del tema (px a scala 100%) → pixel interi alla scala DPI corrente
 static inline float px(float v) { return floorf(v * A.scale); }
 
@@ -588,17 +758,23 @@ static inline float itemsRight() { return listView() ? A.listR : A.listR - A.sbW
 // Primo caricamento di WIC nel processo (la DLL e i suoi codec): lo misura preview.cpp, chiunque lo
 // chieda per primo (anteprima o miniature della griglia), su quel thread; lo mostra F12
 static volatile double g_wicFirstMs = 0;
+// F12, del processo perché le scrivono i thread di lavoro (non conoscono la finestra), in µs:
+// l'ultima rilettura e unione di profili.txt (thread di scrittura, profiles.cpp) e l'ultimo salto
+// di un dialogo Apri o Salva (thread dei dialoghi, filedlg.cpp)
+static volatile LONG64 g_profMergeUs = 0, g_fdJumpUs = 0;
 
-// Proprietà della finestra principale (istanza unica): la mette main.cpp, la toglie input.cpp alla
-// chiusura, e chi avvia [z]f la cerca per consegnarle la cartella
+// Proprietà delle finestre del processo principale (istanza unica): la mette main.cpp, la toglie
+// input.cpp alla chiusura, e chi avvia [z]f cerca la più in alto per consegnarle la cartella
 static const wchar_t* kInstanceProp = L"z-f.istanza";
-// Mutex "Local\z-f-istanza" della principale: si chiude insieme alla proprietà (input.cpp,
-// WM_DESTROY), non a fine processo. Il processo che esce può metterci più di un secondo, e intanto chi
-// avvia [z]f troverebbe il mutex senza la finestra e aspetterebbe FWD_WAIT per niente. Prima di
-// chiuderlo si scrivono i file in coda: la principale nuova li legge già aggiornati
+// Mutex "Local\z-f-istanza" del processo principale: lo chiude l'ultima finestra del processo
+// (input.cpp, WM_DESTROY, winsClosing), non la fine del processo. Il processo che esce può metterci
+// più di un secondo, e intanto chi avvia [z]f troverebbe il mutex senza la finestra e aspetterebbe
+// FWD_WAIT per niente. Prima di chiuderlo si scrivono i file in coda: il processo principale nuovo
+// li legge già aggiornati
 static HANDLE g_instanceMutex = nullptr;
-// "finestre_separate cambiata" tra le finestre di [z]f (RegisterWindowMessage, wParam il valore
-// nuovo): la usa la principale, ma l'interruttore può essere in un'altra finestra
+// "finestre_separate cambiata" tra i processi di [z]f (RegisterWindowMessage, wParam il valore
+// nuovo): la usa il processo principale, ma l'interruttore può essere in un altro (--new-window);
+// le finestre dello stesso processo la ricevono con le impostazioni (winsShare)
 static UINT g_msgSeparate = 0;
 
 // Funzioni usate prima della loro definizione (l'ordine dei moduli è in z-f.cpp)
@@ -615,10 +791,10 @@ static void requestRefresh();                     // watch.cpp
 static void watchTimerStop();                     // watch.cpp
 static bool samePath(const std::wstring& a, const std::wstring& b); // sidebar.cpp
 static void folderGone(std::wstring p);           // watch.cpp
-static void beginRename();                        // shell.cpp
+static void beginRename(bool afterNew = false);   // shell.cpp
 static void notice(const std::wstring& text, bool info); // shell.cpp: avviso nella barra di stato
-enum FsOp { FS_RENAME, FS_MKDIR };                // fileops.cpp: operazioni dirette su un thread
-static void fsStart(int op, const std::wstring& a, const std::wstring& b, const std::wstring& name); // fileops.cpp
+enum FsOp { FS_RENAME, FS_MKDIR, FS_MKFILE };     // fileops.cpp: operazioni dirette su un thread
+static void fsStart(int op, const std::wstring& a, const std::wstring& b, const std::wstring& name, bool merge = false); // fileops.cpp
 static void pasteFiles(const std::wstring& dest = L""); // fileops.cpp: incolla i file degli appunti (vuoto: cartella aperta)
 static bool shellDropInto(HWND hwnd, IDataObject* data, const std::wstring& path, DWORD fx, POINTL pt, HRESULT& hr); // drag.cpp: rilascio alla shell, su un thread
 static const wchar_t* errWhy(DWORD err);          // fileops.cpp: perché un elemento non si è potuto usare, per gli avvisi
@@ -634,6 +810,7 @@ static bool profilesReadFile(std::vector<std::wstring>& lines);   // profiles.cp
 static bool profilesReadRetry(std::vector<std::wstring>& lines);  // profiles.cpp: lo stesso, riprovato SAVE_TRIES volte
 static bool profileFind(const std::vector<std::wstring>& lines, const std::wstring& name, // profiles.cpp: un
                         std::vector<std::wstring>& tabs, std::vector<std::wstring>& prev); // profilo, su un thread
+static void profSplitPrev(std::vector<std::wstring>& lines, std::vector<std::wstring>& prev); // profiles.cpp: l'anteprima della prima finestra, tolta dalle righe da riaprire
 // profiles.cpp, la tendina dei profili: apertura, clic su una voce, mouse, tasti, caratteri, disegno
 // di una voce (restituisce dove finisce l'etichetta; < 0 se ha disegnato tutta la riga)
 static void profMenuOpen(bool fromKeyboard);
@@ -649,6 +826,7 @@ static uint64_t zipJobStart(int kind, std::vector<uint32_t> items); // zipout.cp
 static void dirSizeQueueCurrent();                // dirsize.cpp: colonna Dimensione della cartella aperta
 static void dirSizeForget(const std::wstring& path); // dirsize.cpp: totale non più valido (e quelli sopra)
 static void dirSizeForgetAll();                   // dirsize.cpp: nessun totale vale più (operazioni su migliaia di voci)
+static void dirSizeExpireSubs(const Listing* l);  // dirsize.cpp: F5, scaduti anche i totali delle sottocartelle dirette
 static void dirSizeTotals(const Listing* l, std::vector<uint64_t>& out); // dirsize.cpp: totale già contato di ogni cartella (filtro per Dimensione)
 static void linksQueueCurrent();                  // links.cpp: destinazioni dei collegamenti della cartella aperta
 static void tabNew(const std::wstring& path, bool activate, const std::wstring& select = L""); // tabs.cpp
@@ -663,6 +841,7 @@ static void drawOptions(double dt);               // options.cpp
 static void drawDrop();                           // drag.cpp
 static void dropRetarget();                       // drag.cpp: la lista sotto un trascinamento è cambiata, senza movimento del mouse
 static void hoverFollowList();                    // input.cpp: hover ricalcolato dal mouse fermo, a ogni frame
+static bool statsAt(int x, int y);                // input.cpp: punto nel pannello F12, che copre ciò che sta sotto
 static void drawMarquee(bool preview);            // listmouse.cpp: il rettangolo, se è di questa lista
 static void mqReload(const Listing* o, const Listing* l); // listmouse.cpp: ricarica della cartella del rettangolo, che continua
 static void mqFollow(bool viewChanged); // listmouse.cpp: vista o geometria rifatte, l'inizio del rettangolo segue la sua voce
@@ -703,6 +882,7 @@ static void previewToggle();                         // preview.cpp: Alt+P, puls
 static const wchar_t* previewNoRoom();               // preview.cpp: perché l'anteprima aperta non si vede (finestra troppo stretta o bassa)
 static void previewPlace(bool bottom);               // preview.cpp: a destra o in basso (menu di ˅, opzioni)
 static void menuOpenPreview(float right, float top); // menu.cpp: menu della posizione dell'anteprima, sotto ˅
+static void menuScrollPx(float& first, float& visible, float& n); // menu.cpp: la barra di un menu che scorre, in pixel
 static void viewZoom(int zoom);                      // thumbs.cpp: livello di zoom della cartella corrente
 static void zoomStep(int delta);                     // thumbs.cpp: Ctrl+rotellina
 static int viewZoomOf(const std::wstring& path, int* group = nullptr); // thumbs.cpp: vista ricordata della cartella (e colonna dei gruppi)
@@ -715,5 +895,21 @@ static void thumbsFrame(int first, int last, bool preview); // thumbs.cpp: voci 
 static void drawThumb(int vi, const Box& box, bool hidden, double now, bool preview); // thumbs.cpp: miniatura o icona nel riquadro
 static void thumbsDeviceChanged();                   // thumbs.cpp: passaggio WARP → GPU
 static void thumbsPreviewIdle();                     // thumbs.cpp: l'anteprima non mostra una cartella in questo frame
+static void thumbsBeginFrame();                      // thumbs.cpp: una volta per frame, prima dei riquadri
+static void thPaneClosed(uint32_t paneId);           // thumbs.cpp: un riquadro si chiude: i suoi client di miniature se ne vanno
 static float updIconW();                             // update.cpp: spazio dell'icona di stato dell'aggiornamento
 static void drawUpdateIcon(float x, float y, float w, float h, float k); // update.cpp: accanto alla versione
+static void winOpenNew(const std::wstring& path, const std::wstring& select = std::wstring(), const RECT* place = nullptr, bool thisPc = false); // main.cpp: un'altra finestra nello stesso processo (thisPc: path vuoto vuol dire Questo PC, non la cartella utente)
+static void restartOpenRest();                       // main.cpp: dopo un aggiornamento, un crash o con un profilo, le altre finestre (A.restartRest)
+static void winOpenPlaced(const std::wstring& place, std::vector<std::wstring> lines, HWND behind); // main.cpp: una finestra nuova al suo posto, con le schede da riaprire (un profilo), sotto behind
+static void winPlaceSet(const std::wstring& place, HWND behind); // main.cpp: questa finestra al posto scritto da placeText, sotto behind
+static void sessionTouch();                          // tabs.cpp: schede o posto cambiati, schede.txt poco dopo
+static bool winsClosing();                           // main.cpp: WM_DESTROY, true se è l'ultima finestra del processo
+static void winHidden(bool on);                      // main.cpp: questa finestra è chiusa in attesa di un'operazione sui file (o torna visibile)
+static bool winsShownLast();                         // main.cpp: dopo winsClosing: nessuna finestra visibile resta (le altre sono nascoste in attesa)
+static void othersPost(UINT msg, WPARAM wp);         // main.cpp: un messaggio alle finestre di [z]f degli altri processi
+struct WinEntry { HWND hwnd; std::shared_ptr<WinLive> live; }; // una finestra del processo (main.cpp, g_wins)
+static uint64_t winsShare(const std::string& changed); // main.cpp: impostazioni di [z]f cambiate, alle altre finestre; il numero d'ordine
+static void winsEach(const std::function<void(HWND, const std::shared_ptr<WinLive>&)>& f); // main.cpp: ogni finestra viva del processo, con il lock
+static void winsRemove(HWND hwnd);                   // main.cpp: la finestra esce dall'elenco (WM_DESTROY)
+static void settingsFromOther(std::string* s, uint64_t seq); // options.cpp: WM_APP_SETTINGS

@@ -100,7 +100,10 @@ con grep prima di segnalare.
   (`echo "refs/heads/dev $(git rev-parse HEAD) refs/heads/dev 0000000000000000000000000000000000000000" | sh .githooks/pre-push nessun-remoto`),
   con `cambiati` sui commit che `origin/dev` non ha (lo sha di `origin/dev` al posto degli zeri e
   `origin` come remoto). Per i file non ancora committati, le parole di
-  `.git/info/parole-private.txt` cercate con `git grep -i -F -f` (senza le righe `#` e vuote).
+  `.git/info/parole-private.txt` cercate con `git grep -i -w -F -f` (senza le righe `#` e vuote).
+  Con `-w`, parole intere, come il pre-push: senza, una parola privata contenuta in una parola
+  comune dà falsi allarmi (prompt 041: tre righe di DESIGN e `da-verificare.md` segnalate per
+  niente).
   Le parole private non si scrivono mai in un file del repository, nemmeno nel resoconto in
   `build\`: si dice "parola privata" con `file:riga`.
 
@@ -236,7 +239,7 @@ provare solo a mano va anche in `prove\da-verificare.md`.
   `drawBarBand`/`drawBarCounts`/`drawBarView`/`drawBarFilter` (barre in fondo, lista e anteprima),
   `drawListItems`/`layoutItems` con `ListPane` e `PaneScope` (lista e anteprima di una cartella),
   `remapByName`, le colonne e i gruppi (`columns.cpp`: `colBucket`, `ColFilter`, `groupsBuild`),
-  `MenuItem::keep`, `hereNow`/`stillAt`, `tabsSerialize`/`tabsRestore`, `updCheck`/`updAction`/`drawUpdateIcon`/`updRestartAll`/
+  `MenuItem::keep`, `hereNow`/`stillAt`, `tabsSerialize`/`layoutParse`/`tabsRestore`/`panesRestore`, `panePrevText`/`panePrevApply`, `updCheck`/`updAction`/`drawUpdateIcon`/`updRestartAll`/
   `restartLaunch`, la cornice (`chrome.cpp`). Anche due funzioni nostre quasi uguali in moduli
   diversi.
 - **Operazioni sui file** (copia, sposta, Cestino) fuori da `foRun` e senza `undoPush`; rinomina
@@ -264,7 +267,7 @@ provare solo a mano va anche in `prove\da-verificare.md`.
   `settings.cpp`.
 - **Niente storia in DESIGN e ARCHITETTURA** (`docs/README.md`, righe dei due file): la regola
   scritta non è bastata, ARCHITETTURA è raddoppiata in tre rilasci. La parte meccanica la trova
-  `python .claude/skills/controllo/documenti.py [ref]` (in sola lettura): con `cambiati` sulle
+  `python .claude/skills/controllo/documenti.py [ref]` (così legge e basta): con `cambiati` sulle
   righe cambiate rispetto a `HEAD` (o al ref dell'ambito, come `origin/main`), con `tutto` sui due
   file interi. Segnala:
   - DESIGN: date, "prompt NNN", chi ha scelto (Zyruel, Claude, "proposto da", `idee.md`): data e
@@ -272,6 +275,8 @@ provare solo a mano va anche in `prove\da-verificare.md`.
   - ARCHITETTURA: date fuori da una misura, "prompt NNN", "*Provato*";
   - voci di elenco e paragrafi oltre 100 parole (soglia scelta da Zyruel): con `cambiati` quelli
     toccati, da accorciare o dividere; con `tutto` il numero e i dieci più lunghi, in una riga.
+    Chi poi le divide con Edit lancia `documenti.py riallinea [ref]`, che scrive: riporta a 100
+    caratteri, con le continuazioni rientrate, le voci con la prima riga cambiata rispetto al ref.
 
   Chi controlla legge poi le righe che lo script dà come indizio, e giudica: in ARCHITETTURA un
   "prima…" che racconta il codice vecchio ("prima si scriveva dal thread UI"; "prima di…" che dice
@@ -281,10 +286,15 @@ provare solo a mano va anche in `prove\da-verificare.md`.
 ### Eccezioni scritte (non sono violazioni)
 
 - Il `MessageBox` se Direct3D non parte all'avvio (`main.cpp`; DESIGN §1.7).
+- Il `MessageBox` di `winStateMissing` (`base.h`, solo `ZF_DEV`), senza `MB_SYSTEMMODAL`: stato
+  di una finestra usato da un thread di lavoro (DESIGN §1.7).
 - `dwmFlush` nel passaggio WARP → GPU, una volta; l'attesa della GPU con F12 aperto
   (ARCHITETTURA, "Regole comuni del codice").
+- L'attesa del contesto Direct3D preso da un'altra finestra (`CtxLock` in `render`, un suo frame
+  con il Present) e quella del driver della GPU per una finestra che parte mentre si carica
+  (`devForWindow`): ARCHITETTURA, "Regole comuni del codice".
 - `saveFlush` a finestra già distrutta: fine processo (`main.cpp`), `WM_ENDSESSION` e `WM_DESTROY`
-  della principale prima di liberare il mutex (`input.cpp`; ARCHITETTURA, "Regole comuni del
+  dell'ultima finestra del processo principale prima di liberare il mutex (`input.cpp`; ARCHITETTURA, "Regole comuni del
   codice").
 - L'avvio prima del primo frame (`main.cpp`): la consegna della cartella a un [z]f già aperto,
   l'attesa del thread del driver con "solo GPU", la breve attesa delle prime letture.
