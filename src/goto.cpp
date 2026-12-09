@@ -741,6 +741,10 @@ static void gotoSearch(bool keepHot) {
     if (!t.empty() && GT.ex.have && GT.ex.forText == t) { // in cima, e voce attiva (hot = 0 qui sotto)
         GT.res.insert(GT.res.begin(), GoRes{ -3, 0, 0, 0 });
         GT.execRow = true;
+        // La voce "percorso scritto" ripeterebbe il comando con l'icona di una cartella: con "Esegui" non si
+        // mostra. Senza "Esegui" resta com'è
+        GT.res.erase(std::remove_if(GT.res.begin() + 1, GT.res.end(), [](const GoRes& r) { return r.dir == -2; }),
+                     GT.res.end());
     }
     int first = GT.first;
     GT.hot = 0;
@@ -758,10 +762,13 @@ static void gotoSearch(bool keepHot) {
 }
 
 static const wchar_t* gotoNote() {
+    // Con "Esegui" la lista ha una voce vera: le note sono per l'elenco senza voci, e la cartella dei parametri
+    // (`app.exe C:\x\a.txt`) non è quella che si cerca
+    if (GT.execRow) return nullptr;
     if (GT.absDir >= 0) {
         const GoDir& d = GT.dirs[GT.absDir];
         if (!d.ok && d.askedAt > 0) return nowMs() - d.askedAt > ui::LOADING_AFTER ? L"caricamento\x2026" : nullptr;
-        if (!d.ok && d.at > 0 && GT.res.size() <= (size_t)(1 + GT.execRow)) return L"Impossibile leggere la cartella";
+        if (!d.ok && d.at > 0 && GT.res.size() <= 1) return L"Impossibile leggere la cartella";
     }
     return GT.res.empty() ? L"Nessuna cartella" : nullptr;
 }

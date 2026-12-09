@@ -21,7 +21,8 @@ meglio o in modo diverso) e **Correzioni** (errori sistemati). Una parte senza v
   cima all'elenco compare la riga "Esegui:", già attiva: Invio la lancia, come Esegui di Windows,
   con la cartella aperta come cartella di lavoro. I nomi senza percorso si cercano prima nella
   cartella aperta, poi nel PATH e tra i programmi registrati. Una cartella resta una navigazione; ↓
-  passa alle cartelle trovate.
+  passa alle cartelle trovate. Sotto "Esegui:" non c'è più la riga che ripeteva il comando con
+  l'icona di una cartella.
 
 ### Ottimizzazioni
 

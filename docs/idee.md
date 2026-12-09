@@ -230,6 +230,11 @@ cima. Non scelti o rimandati:
   `ms-settings:`); un suggerimento nel campo vuoto ("Vai a una cartella o esegui…"); un nome come
   `git` o `code`, che sta anche nel PATH, mette la riga "Esegui" prima della cartella con lo stesso
   nome: se dà fastidio, per i nomi senza percorso la riga potrebbe andare dopo le cartelle trovate.
+- **La voce col testo scritto sotto "Esegui:"** (9/12/2026, dalle prove del prompt 054): deciso da
+  Zyruel di toglierla quando c'è "Esegui:" (motivo: meno rumore, icona della cartella sbagliata su un
+  file). Non scelti: *lasciarla com'è* (nessuna modifica, ma due righe quasi uguali per ogni comando);
+  *toglierla quando il testo non è una cartella*, anche senza "Esegui:" (con `notepad.ex` la lista
+  resterebbe vuota invece dell'avviso "Percorso non trovato"; tocca un comportamento che c'era già).
 
 ## Operazioni sui file
 

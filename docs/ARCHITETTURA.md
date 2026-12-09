@@ -2459,7 +2459,10 @@ per blocco.
     `onGotoRun` rifà la ricerca e la rende la voce attiva, salvo che si sia già scelta un'altra voce.
     Invio, Ctrl+Invio e clic (anche centrale) la lanciano: `gotoRunLaunch` → `ShellExecuteExW` su un thread
     (`SEE_MASK_FLAG_NO_UI`; non `shellOpenNow`, che lascia alla shell la sua finestra d'errore), e un
-    errore è un `notice` nostro con il perché (`errWhy`); annullato (UAC rifiutato) no.
+    errore è un `notice` nostro con il perché (`errWhy`); annullato (UAC rifiutato) no;
+  - con la riga `gotoSearch` toglie la voce "percorso scritto" (`dir == -2`), che ripeterebbe il comando
+    con l'icona di una cartella, e `gotoNote` non dà nessuna nota ("Impossibile leggere la cartella"
+    verrebbe dalla cartella dei parametri): la lista ha una voce.
 
 **Misurato:**
 

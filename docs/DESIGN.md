@@ -1411,6 +1411,10 @@ Preferiti ˅ │ lista     │ anteprima │ lista     │ anteprima
     intero in `C_DIM` (`C_DIM_SEL` se attiva) e l'icona del file. È la voce attiva, quindi Invio la
     lancia (Ctrl+Invio, clic e clic centrale uguale: non aprono una nuova scheda); ↓ passa alle
     cartelle, Tab sulla riga non fa niente. Una cartella resta una navigazione;
+  - con la riga `Esegui:` non c'è la voce che ripete il testo scritto come percorso (icona di una
+    cartella su un file) e nemmeno le note "Impossibile leggere la cartella" o "caricamento…": la
+    lista ha una voce. Senza, per un testo che non esiste, resta quella voce e Invio dà l'avviso
+    "Percorso non trovato";
   - la riga compare un istante dopo il tasto (la verifica va su un thread) e sparisce se il testo
     cambia e non è più un comando. Se nel frattempo si è già scelta un'altra voce, resta quella;
   - i nomi senza percorso si cercano nella cartella aperta, poi nel PATH e tra i programmi registrati;
