@@ -13,6 +13,13 @@ la voce passa in "Da correggere" con "deciso da Zyruel il …, motivo: …". Il 
 
 ## Da decidere
 
+- [ ] **`schede.txt` tenuto da un altro programma oltre i 100 ms all'avvio: la sessione si perde**
+  (visto da Claude il 9/12 con `finestre-prova.py bloccato`, blocco di 1,5 s). La lettura
+  all'avvio (`sideFastThread`) riprova `SAVE_TRIES` volte a `SAVE_RETRY` (5 × 20 ms); poi tratta il
+  file come mancante: il crash di prima non si riconosce, le schede non si riaprono e la sessione
+  viene sovrascritta alla prima scrittura. Con un blocco di 70 ms (un antivirus) tutto torna.
+  Strade: lasciare così (un blocco di oltre 100 ms è raro); oppure, dopo i tentativi, non
+  riscrivere `schede.txt` finché non si è riuscito a leggerlo (rilettura più tardi, con un avviso).
 - [ ] **Riquadro stretto in Dettagli: il nome sparisce** (visto da Claude l'8/12 nelle prove del
   prompt 041, z-f-dev a 100%, due riquadri affiancati con la finestra alla misura minima, ognuno
   largo circa 340 px, tutte le colonne visibili). Le voci mostrano l'icona e "…" al posto del
@@ -78,33 +85,29 @@ la voce passa in "Da correggere" con "deciso da Zyruel il …, motivo: …". Il 
 
 ## Da correggere
 
-- [ ] **Scheda trascinata: punti minori del controllo del prompt 043** (9/12; i punti 1, 3, 8, 9 del
-  controllo sono già corretti):
-  - il `RECT` della finestra nuova è in coordinate dello schermo (`ClientToScreen`), ma
-    `WinStart::place` va in `SetWindowPlacement`, che vuole quelle dell'area di lavoro: con la barra
-    delle applicazioni in alto o a sinistra, o su un secondo schermo, la finestra nasce spostata
-    (`tabdrag.cpp`, `main.cpp`). Da provare con la barra spostata; correzione: `GetMonitorInfo`,
-    `rcWork` meno `rcMonitor`;
-  - Esc con la scheda solo premuta (sotto la soglia) annulla il gesto ma continua nella catena e
-    svuota selezione o filtro: `tabDragEnd` torna `d.on`, non `armed` (`input.cpp`);
-  - il bersaglio non guarda "Vai a" aperto (`gotoIsOpen()`), né in `tabdrag.cpp` né in `drag.cpp`;
-  - il rilascio di una scheda non ha una misura (`hitchLog` con `ui::LOG_MSG` attorno a
-    `tabDragCommit` e una riga "Misurato" in ARCHITETTURA);
-  - DESIGN §7 "Barra del titolo" (scheda trascinata) ha date e "Zyruel/Claude" (vanno in
-    `locale/scelte-design.md`) e una voce di 122 parole; ARCHITETTURA, "Scheda trascinata", ne ha
-    una di 312 e un'altra (riquadri) di 121: da dividere.
-- [ ] **DESIGN §7, "Riquadri": storia e voce lunga** (dal controllo delle correzioni del prompt 042,
-  8/12; `documenti.py`). La voce "Riquadri non attivi" ha 104 parole (soglia 100), e lei e "Avvisi
-  dei riquadri" hanno "(Zyruel, 8/12: …)": data e provenienza vanno in `locale/scelte-design.md`,
-  in DESIGN resta il motivo. Proposta: l'osservatore perso in una voce a sé.
+- [ ] **Prove a schermo con la copia di una cartella: le voci uguali fanno comparire una finestra
+  di Windows "Sostituisci o ignora"** che blocca la finestra proprietaria (la X non risponde). Non è
+  di [z]f: `cartella.sh dest` mette `file-01…` che coincidono con quelli di una cartella grande.
+  Per provare una copia lunga: destinazione vuota (la prova passa per `dest` svuotata).
 
-- [ ] **`prove/cartella.sh --apri` con la misura della finestra** (prompt 041): nelle prove dei
-  riquadri la finestra di prova si è aperta 6 volte e ogni volta si è dovuto chiamare anche
-  `sposta.ps1` col PID per portarla a 2300 × 1250. Proposta: un'opzione `--misura L A` che lo fa.
-
-- [ ] **`prove/avvio-confronto.sh` senza l'attesa del PC fermo** (prompt 040): quando Zyruel dice
-  che lascia il PC fermo, lo script aspetta lo stesso 2 minuti di inattività. Nel 040 si è usata
-  una copia nello scratchpad senza quel controllo. Proposta: un'opzione `--subito`.
+- [ ] **Punti dubbi del `/controllo` del 9/12 su sessione e GPU** (non corretti, certezza "dubbio"):
+  - `final` di `sessionLeave` si calcola da tre contatori letti fuori da `g_sessionLock`
+    (`winsClosing`, `winHidden`, `winsShownLast`): due finestre che chiudono insieme potrebbero
+    risultare tutte e due l'ultima, e restare nel file; da calcolare dentro il lock;
+  - la rilettura di `schede.txt` (`sideFastThread`) ripete `profilesReadRetry`: un solo helper di
+    rilettura con tentativi, usato da tutti e due;
+  - ricontrollo del 9/12 sulle correzioni (certezza "dubbio", gravità bassa): una nascosta senza voce
+    (chiusa entro 1 s dall'avvio) entra in `sessionLeave` con `hideSeq` 0 e può risultare più
+    vecchia di un'altra nascosta; dopo `sessionReshown` il file resta quello pulito di prima fino al
+    timer 23 (1 s), e una finestra ancora in `WM_DESTROY` risulta `IsWindow`; `winsClosing` e
+    `winHidden(false)` non sono sotto lo stesso lock; con `ownWarp` e un menu lasciato aperto il
+    timer 4 si riarma ogni `GPU_REGAIN` senza contare; la prova `nascosta` dipende dal tempo
+    (il Cestino non deve finire prima della consegna) e lascia 6000 file di prova nel Cestino a
+    ogni esecuzione;
+  - con la GPU persa e `GPU_RETRY_SLOW` ogni tentativo crea e butta un WARP sul thread UI, senza
+    fine (fermarsi non si può: la finestra non disegna): tenere il WARP tra un tentativo e l'altro.
+    Ora i tentativi falliti lasciano una riga nel registro, e quelli di una finestra su un WARP suo
+    si fermano dopo `GPU_REGAIN_TRIES`.
 
 - [ ] **Profili con tutte le finestre, casi rari** (ricontrollo del prompt 037, `profiles.cpp`;
   nessuno visto nelle prove, tutti con finestre che si aprono o si chiudono nello stesso istante;
@@ -119,61 +122,6 @@ la voce passa in "Da correggere" con "deciso da Zyruel il …, motivo: …". Il 
     sostituisce;
   - le finestre ancora in partenza (`WinLive::starting`, `profOthers`) non sono né riusate né
     chiuse da "al posto delle schede": restano accanto a quelle del profilo.
-
-- [ ] **Tempi del passaggio WARP → GPU scritti come numeri** (`/controllo` del prompt 036, c'erano
-  già prima): in `onGpuReady` (`hybrid.cpp`) i 150 ms dall'ultimo input, i 2000 ms di attesa
-  massima e il timer di 50 ms vanno in `theme.h` (`ui::GPU_SWITCH_*`).
-- [ ] **GPU persa, casi rari rimasti** (ricontrollo del prompt 036, `hybrid.cpp`; nessuno visto
-  nelle prove):
-  - una finestra ripiegata sul suo WARP dopo una swapchain fallita sul device nuovo non torna più
-    sulla GPU finché il device del processo non cambia: un timer che le rimanda `WM_APP_GPU`;
-  - nessuna attesa tra un ripristino e l'altro se ogni device nuovo nasce già perso: in
-    `gpuRecoverThread` un `Sleep(ui::GPU_RETRY)` se l'ultimo è di meno di `GPU_RETRY` fa;
-  - una swapchain che non si crea né sul device nuovo né su WARP fa creare e buttare un WARP a
-    ogni `GPU_RETRY`: tenere il WARP fra un tentativo e l'altro, o allungare l'intervallo;
-  - (c'era già prima) con `A.gpuLost` `render` esce lasciando `A.dirty`: senza l'oggetto d'attesa
-    della swapchain (Windows 7 e 8) il ciclo dei messaggi gira a vuoto finché il ripristino non
-    arriva; azzerare `A.dirty` lì (`gpuRecovered` lo rimette).
-
-- [ ] **Crash non riconosciuti dopo un `WM_ENDSESSION` che non chiude** (`/controllo` del prompt
-  035, incerto): `sessionEnd` (`tabs.cpp`) mette `g_sessionClean` per sempre. Con
-  `ENDSESSION_CLOSEAPP` (un installer che chiede di chiudere le app) il processo può continuare, e
-  da lì `schede.txt` resta senza `aperto=`: un crash dopo non riapre le finestre. Proposta: con
-  `lParam & ENDSESSION_CLOSEAPP` non metterlo, o toglierlo al primo salvataggio dopo.
-- [ ] **Una finestra chiusa durante un'operazione sui file resta in `schede.txt`** (ricontrollo
-  del prompt 035, probabile): in `closePending` (`closeDeferred`, `fileops.cpp`) è nascosta ma
-  resta in `g_session` e conta in `winsClosing`. Copia lunga in A, si chiude A e poi B: B esce dal
-  file come non ultima, poi A come ultima, e con riapri_schede torna A. Proposta: in
-  `closeDeferred` toglierla dalla sessione come una chiusura non ultima.
-- [ ] **`schede.txt` che c'è ma non si legge all'avvio** (controllo finale del prompt 035, incerto):
-  con l'antivirus che lo tiene aperto, o un altro [z]f principale che lo sta rinominando,
-  `readDataLines` (`sideFastThread`) dà zero righe: il crash di prima non si riconosce e la
-  sessione si sovrascrive. Proposta: riprovare come `profilesReadRetry` quando il file c'è ma non
-  si apre.
-- [ ] **Ultima finestra chiusa mentre una nuova non parte** (controllo finale del prompt 035,
-  incerto): con Direct3D che non parte nella nuova, `sessionLeave` di lei (ultima, senza
-  `sessionOn`) riscrive `schede.txt` vuoto e pulito, e con riapri_schede la sessione è persa; con
-  `CreateWindowEx` che fallisce (`main.cpp`, `winsClosing` senza `sessionLeave`) il file resta con
-  `aperto=` e l'avvio dopo dà l'avviso senza finestre. Proposta: nel ramo `last` senza `sessionOn`
-  non riscrivere se `g_session` è vuoto; dopo `CreateWindowEx` fallita, se era l'ultima, la
-  scrittura pulita.
-- [ ] **`prove\finestre.ps1` mostra una finestra per processo** (prompt 035): con il processo
-  unico le altre finestre dello stesso processo non compaiono (usa `MainWindowHandle`). Nel 035
-  uno script dello scratchpad le ha elencate con `EnumWindows` sulla classe `z-f-dev`: diventa il
-  modo di `finestre.ps1`, una riga per finestra con il PID.
-- [ ] **Dopo un aggiornamento il primo salvataggio ha solo la finestra principale** (ricontrollo
-  del prompt 035, incerto): le altre si aprono dopo il passaggio alla GPU, che nell'ibrido può
-  superare 1 s; se la versione nuova cade in quel momento, l'avvio dopo riapre solo la principale.
-  Proposta: in `onStartTabs` una voce provvisoria in `g_session` per ogni `RestartRest`.
-
-- [ ] **Quattro voci di ARCHITETTURA oltre le 100 parole**, scritte nel prompt 034 (`/controllo`,
-  `documenti.py`): in "Avvio, finestra e rendering" l'istanza unica, il mutex e le finestre
-  separate; in "Aggiornamento automatico" il riavvio di tutte le finestre. Da dividere in voci più
-  corte, poi `documenti.py riallinea`.
-- [ ] **Le prove del 034 in `prove\finestre-prova.py`:** cartella da fuori con e senza
-  `finestre_separate`, nella finestra più in alto (con `davanti`), con la prima finestra chiusa, e
-  il riavvio con due finestre (anche ridotte a icona) col messaggio `z-f-dev.riavvio`. Scritte
-  nello scratchpad nel 034 e perse a fine sessione: diventano le prove `esterno` e `riavvio`.
 
 - [ ] **Chiudere una finestra costa a volte 30–55 ms in `WM_CLOSE`** (visto da Claude nel 038,
   registro del 3/12 e del 4/12, "messaggio lento 0x0010", anche con finestre non ultime; c'era già

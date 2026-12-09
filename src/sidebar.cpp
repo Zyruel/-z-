@@ -180,7 +180,21 @@ static DWORD WINAPI sideFastThread(void* p) {
             // La finestra principale: schede.txt si legge sempre, per sapere se il processo di prima
             // è finito senza chiudersi (sessionStartLines, tabs.cpp); le schede si riaprono allora,
             // o con riapri_schede
-            readDataLines(L"schede.txt", s->lines);
+            // Un file che c'è ma non si apre (l'antivirus lo tiene, un altro processo lo sta
+            // rinominando) darebbe zero righe: il crash di prima non si riconoscerebbe e la sessione si
+            // sovrascriverebbe. Come profili.txt, si riprova qualche volta; senza il file, niente attesa
+            double tRead = nowMs();
+            int tries = 0;
+            for (int t = 0; t < ui::SAVE_TRIES; t++) {
+                s->lines.clear();
+                SetLastError(ERROR_PATH_NOT_FOUND); // percorso dei dati vuoto: readDataLines non lo imposta, e non c'è niente da riprovare
+                if (readDataLines(L"schede.txt", s->lines)) break;
+                DWORD e = GetLastError();
+                if (e == ERROR_FILE_NOT_FOUND || e == ERROR_PATH_NOT_FOUND) break;
+                tries++;
+                if (t + 1 < ui::SAVE_TRIES) Sleep(ui::SAVE_RETRY);
+            }
+            if (tries) hitchLog("schede.txt non si apre: riletto", (unsigned)tries, nowMs() - tRead); // ritarda la prima cartella: sempre nel registro
             bool reopen = false;
             for (const std::wstring& l : L->settings) if (l == L"riapri_schede=1") reopen = true;
             sessionStartLines(s->lines, reopen, s->crashed, s->againCrashed, s->otherLive);

@@ -353,10 +353,17 @@ template <class W> static std::string winsSerialize(const std::vector<W>& w) {
 // "riaperto=" per SESSION_REOPEN_GRACE: se cade anche lui, l'avvio dopo non le riapre (una cartella
 // che fa cadere [z]f non lo farebbe cadere a ogni avvio).
 // Le parti del processo, con g_sessionLock: le finestre le aggiornano dai loro thread
-struct SessionWin { HWND hwnd; bool main; std::wstring place; std::string tabs; };
+// hwnd nullo: una finestra del riavvio non ancora aperta (sessionAddRest), le sue schede già nel file.
+// hidden: chiusa ma in attesa di un'operazione sui file (closeDeferred). gone: uscita mentre le altre
+// non erano ancora partite (sessionLeave), tenuta finché una nuova non entra
+// hideSeq: l'ordine in cui le finestre nascoste sono state chiuse (sessionHidden): resta nel file
+// l'ultima chiusa, non la prima che finisce la sua operazione
+struct SessionWin { HWND hwnd; bool main; std::wstring place; std::string tabs; bool hidden = false; bool gone = false; int hideSeq = 0; };
 static std::vector<SessionWin> g_session; // la principale per prima
+static int g_sessionHideSeq = 0;          // ultimo hideSeq dato
 static std::string g_sessionLast;         // l'ultimo testo mandato a saveDataAsync: uguale, non si scrive
 static bool g_sessionClean = false;       // ultima finestra chiusa o Windows che si spegne: senza "aperto="
+static ULONGLONG g_sessionEndedAt = 0;    // WM_ENDSESSION (sessionEnd): se il processo continua, il salvataggio dopo toglie g_sessionClean
 static ULONGLONG g_sessionReopenUntil = 0; // finestre riaperte dopo un crash: "riaperto=" fino a qui (GetTickCount64)
 static int g_sessionWrites = 0;           // quante scritture (nel registro alla chiusura)
 static SRWLOCK g_sessionLock = SRWLOCK_INIT;
@@ -391,29 +398,96 @@ static void sessionWriteLocked() {
     saveDataAsync(L"schede.txt", std::move(d));
 }
 
-// Con g_sessionLock: la voce di questa finestra, aggiornata (aggiunta la prima volta)
-static void sessionUpdateLocked() {
+// Con g_sessionLock: toglie le finestre già distrutte (chiuse dall'utente, finite dopo la loro attesa):
+// restano nel file solo quelle che esistono ancora. L'hwnd nullo è una finestra del riavvio non ancora aperta
+static void sessionDropDeadLocked() {
+    g_session.erase(std::remove_if(g_session.begin(), g_session.end(), [](const SessionWin& s) { return s.hwnd && !IsWindow(s.hwnd); }),
+                    g_session.end());
+}
+
+// Con g_sessionLock: la voce di questa finestra, aggiornata (aggiunta la prima volta: true)
+static bool sessionUpdateLocked() {
     WINDOWPLACEMENT p = { sizeof(p) };
     GetWindowPlacement(A.hwnd, &p);
     // Primo piano 0: dopo un crash la prima finestra resta davanti, le altre si aprono dietro
     SessionWin w{ A.hwnd, A.mainInstance, placeText(p, false), tabsSaveText() };
-    for (SessionWin& s : g_session) if (s.hwnd == A.hwnd) { s = std::move(w); return; }
+    for (SessionWin& s : g_session) if (s.hwnd == A.hwnd) { w.hidden = s.hidden; w.hideSeq = s.hideSeq; s = std::move(w); return false; }
+    w.hidden = A.closePending; // nascosta prima della sua prima voce (o voce tolta dall'uscita di un'altra): torna com'è
+    // Una finestra nuova: prende il posto di quelle uscite prima che lei partisse e, se non è la
+    // principale, della prima finestra del riavvio ancora da aprire (la voce provvisoria)
+    g_session.erase(std::remove_if(g_session.begin(), g_session.end(), [](const SessionWin& s) { return s.gone; }), g_session.end());
+    if (!w.main) {
+        auto prov = std::find_if(g_session.begin(), g_session.end(), [](const SessionWin& s) { return !s.hwnd; });
+        if (prov != g_session.end()) g_session.erase(prov);
+    }
     g_session.insert(w.main ? g_session.begin() : g_session.end(), std::move(w));
+    return true;
+}
+
+// Dopo un aggiornamento, un crash o con un profilo: le altre finestre del processo di prima non sono
+// ancora aperte (si aprono dopo il passaggio alla GPU, anche più di 1 s) e il primo salvataggio
+// avrebbe solo questa. Ognuna ha subito la sua voce, con le righe lette, finché non parte la sua
+static void sessionAddRest(const std::vector<RestartRest>& rest) {
+    if (!g_sessionProc || rest.empty()) return;
+    AcquireSRWLockExclusive(&g_sessionLock);
+    for (const RestartRest& r : rest) {
+        std::string tabs;
+        for (const std::wstring& l : r.lines) tabs += toUtf8(l) + "\r\n";
+        g_session.push_back(SessionWin{ nullptr, false, r.place, std::move(tabs) });
+    }
+    ReleaseSRWLockExclusive(&g_sessionLock);
+}
+
+// Questa finestra è chiusa ma aspetta un'operazione sui file (closeDeferred: on, e prende il suo
+// posto nell'ordine delle chiuse), o è tornata visibile (off). Una nascosta non salva più: la sua voce
+// l'ha tolta o la tiene sessionLeave, e un salvataggio la rimetterebbe nel file dopo l'ultima visibile
+static void sessionHidden(bool on) {
+    if (!g_sessionProc) return;
+    if (on) KillTimer(A.hwnd, 23);
+    AcquireSRWLockExclusive(&g_sessionLock);
+    for (SessionWin& s : g_session) if (s.hwnd == A.hwnd) { s.hidden = on; if (on) s.hideSeq = ++g_sessionHideSeq; }
+    ReleaseSRWLockExclusive(&g_sessionLock);
+}
+
+// Una finestra chiusa in attesa è tornata visibile (una cartella da fuori, onCopyData): il processo
+// continua, quindi il file torna quello di un processo vivo (con "aperto=") e senza le finestre che
+// l'utente aveva chiuso e che sono già finite. Dopo winHidden(false), che ha già tolto "hidden"
+static void sessionReshown() {
+    if (!g_sessionProc) return;
+    AcquireSRWLockExclusive(&g_sessionLock);
+    g_sessionClean = false;
+    sessionDropDeadLocked();
+    ReleaseSRWLockExclusive(&g_sessionLock);
+    sessionTouch();
 }
 
 // Le schede o il posto della finestra sono cambiati: si salva poco dopo (timer 23), una volta sola
 // per una serie di cambi; il testo uguale all'ultimo non si scrive. Solo da quando la finestra ha il
 // suo device (A.sessionOn, winRun): una prima finestra che non parte non lascia un falso crash
 static void sessionTouch() {
-    if (g_sessionProc && A.sessionOn && !g_inPane) SetTimer(A.hwnd, 23, ui::SESSION_SAVE_DELAY, nullptr);
+    if (g_sessionProc && A.sessionOn && !g_inPane && !A.closePending) SetTimer(A.hwnd, 23, ui::SESSION_SAVE_DELAY, nullptr);
 }
 
 static void sessionOnTimer() {
     if (InterlockedCompareExchange(&g_sessionStartWait, 0, 0)) return; // il timer resta: si riprova
     KillTimer(A.hwnd, 23);
-    if (!g_sessionProc) return;
+    if (!g_sessionProc || A.closePending) return; // una nascosta non salva (sessionHidden)
     AcquireSRWLockExclusive(&g_sessionLock);
-    sessionUpdateLocked();
+    // Un WM_ENDSESSION con ENDSESSION_CLOSEAPP (un installer che chiede di chiudere le app) non è detto
+    // che finisca il processo: se dopo qualche secondo si salva ancora, il processo vive e un crash
+    // dopo va riconosciuto. Il salvataggio di un'altra finestra subito dopo il messaggio no: il
+    // processo sta per finire davvero
+    if (g_sessionEndedAt && GetTickCount64() - g_sessionEndedAt > ui::SESSION_END_GRACE) {
+        g_sessionClean = false;
+        g_sessionEndedAt = 0; // il processo vive: una chiusura pulita dopo di questa torna a valere
+    }
+    // Una finestra nuova mentre il file dice "uscita pulita" (l'ultima che si vedeva è chiusa e un'altra
+    // aspetta un'operazione sui file): il processo vive di nuovo, come in sessionReshown
+    bool wasClean = g_sessionClean && !g_sessionEndedAt;
+    if (sessionUpdateLocked() && wasClean) {
+        g_sessionClean = false;
+        sessionDropDeadLocked();
+    }
     sessionWriteLocked();
     ReleaseSRWLockExclusive(&g_sessionLock);
 }
@@ -440,7 +514,15 @@ static void sessionEnd() {
     KillTimer(A.hwnd, 23);
     AcquireSRWLockExclusive(&g_sessionLock);
     g_sessionClean = true;
-    sessionUpdateLocked();
+    g_sessionEndedAt = GetTickCount64();
+    if (!A.closePending) sessionUpdateLocked(); // una nascosta non rientra nel file (sessionHidden)
+    // Come in sessionLeave: resta l'ultima che si vedeva; se sono tutte nascoste, l'ultima chiusa
+    bool shown = false;
+    int newest = 0;
+    for (const SessionWin& s : g_session) { if (!s.hidden) shown = true; newest = std::max(newest, s.hideSeq); }
+    g_session.erase(std::remove_if(g_session.begin(), g_session.end(),
+                                   [&](const SessionWin& s) { return s.hidden && (shown || s.hideSeq != newest); }),
+                    g_session.end());
     sessionWriteLocked();
     ReleaseSRWLockExclusive(&g_sessionLock);
 }
@@ -450,22 +532,59 @@ static void sessionEnd() {
 // chiude insieme all'ultima ne esce dopo, sempre senza "aperto=". Nel riavvio dopo un aggiornamento
 // (A.restartOnExit) restano tutte e resta "aperto=": il processo nuovo legge riavvio-<pid>.txt e
 // riscrive schede.txt appena salva; se non parte, l'avvio dopo le riapre come dopo un crash
-static void sessionLeave(bool last) {
+// last: l'ultima del processo. shownLast: l'ultima che l'utente vedeva (le altre sono chiuse e aspettano
+// la fine di un'operazione sui file, closeDeferred): è lei che resta nel file. Quella che finisce dopo
+// di lei, nascosta, ne esce senza cambiare niente. Una che esce mentre un'altra sta partendo (e non ha
+// ancora la sua voce) resta nel file come "gone", finché la nuova non entra: se non parte, il file
+// ha ancora le finestre di prima, con l'uscita pulita
+static void sessionLeave(bool last, bool shownLast) {
     KillTimer(A.hwnd, 23);
     KillTimer(A.hwnd, 24);
     // Chiusa prima di aver letto schede.txt: le altre finestre non aspettano più
     if (A.mainInstance) InterlockedExchange(&g_sessionStartWait, 0);
     if (!g_sessionProc) return;
     AcquireSRWLockExclusive(&g_sessionLock);
-    if (A.restartOnExit || last) {
+    // Con più finestre nascoste resta l'ultima chiusa dall'utente (hideSeq), non la prima che finisce
+    bool latest = true;
+    if (A.closePending) {
+        int mine = 0;
+        for (const SessionWin& s : g_session) if (s.hwnd == A.hwnd) mine = s.hideSeq;
+        for (const SessionWin& s : g_session) if (s.hwnd != A.hwnd && s.hidden && s.hideSeq > mine) latest = false;
+    }
+    bool final = shownLast && latest && !(A.closePending && g_sessionClean); // l'ultima che si vedeva; non una nascosta dopo di lei
+    if (A.restartOnExit || final) {
         if (!A.restartOnExit) g_sessionClean = true;
         if (A.sessionOn) sessionUpdateLocked();
+        if (!A.restartOnExit) // le finestre nascoste chiuse prima di questa non tornano
+            g_session.erase(std::remove_if(g_session.begin(), g_session.end(), [](const SessionWin& s) { return s.hidden && s.hwnd != A.hwnd; }),
+                            g_session.end());
     } else {
-        g_session.erase(std::remove_if(g_session.begin(), g_session.end(), [](const SessionWin& s) { return s.hwnd == A.hwnd; }),
-                        g_session.end());
+        bool others = false; // un'altra finestra già in schede.txt
+        for (const SessionWin& s : g_session) if (s.hwnd != A.hwnd && !s.gone) others = true;
+        if (!others && A.sessionOn) { // le altre stanno ancora partendo: si resta nel file (anche se nascosta)
+            sessionUpdateLocked();
+            for (SessionWin& s : g_session) if (s.hwnd == A.hwnd) { s.gone = true; s.hwnd = (HWND)(intptr_t)-1; } // l'hwnd sparisce con la finestra
+        } else {
+            g_session.erase(std::remove_if(g_session.begin(), g_session.end(), [](const SessionWin& s) { return s.hwnd == A.hwnd; }),
+                            g_session.end());
+        }
     }
-    sessionWriteLocked();
+    // Una finestra che non è mai partita (Direct3D, CreateWindowEx) come ultima non ha niente da dire:
+    // il file resta com'è, senza riscriverlo vuoto e pulito
+    if (!(final && !A.sessionOn && g_session.empty())) sessionWriteLocked();
     if (last) hitchLog("sessione: scritture", (unsigned)g_sessionWrites, 0);
+    ReleaseSRWLockExclusive(&g_sessionLock);
+}
+
+// CreateWindowEx non riesce (winRun): niente WM_DESTROY, e se era l'ultima il file resta con "aperto="
+// e le finestre di prima, come dopo un crash. Se ne ha già, l'uscita pulita
+static void sessionAbandon() {
+    if (!g_sessionProc) return;
+    AcquireSRWLockExclusive(&g_sessionLock);
+    if (!g_session.empty()) {
+        g_sessionClean = true;
+        sessionWriteLocked();
+    }
     ReleaseSRWLockExclusive(&g_sessionLock);
 }
 
@@ -606,6 +725,7 @@ static void onStartTabs(StartTabs* s) {
             s->lines.erase(s->lines.begin() + (ptrdiff_t)k, s->lines.begin() + (ptrdiff_t)end);
             A.restartRest.push_back(RestartRest{ std::move(place), std::move(lines) });
         }
+        if (A.mainInstance) sessionAddRest(A.restartRest); // il primo salvataggio le ha già tutte
     }
     std::vector<SavedTab> saved;
     int active = 0;

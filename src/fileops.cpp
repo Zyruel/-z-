@@ -998,6 +998,7 @@ static void invertNotice(const FileJob* j) {
 // resta visibile: un proprietario nascosto (non ridotto a icona) non nasconde le sue finestre.
 static bool closeDeferred() {
     if (!UH.running && !UH.busy && !shellMenuBusy()) return false; // anche un comando della shell dal suo menu
+    if (!A.closePending) winHidden(true); // per schede.txt la sessione finisce con l'ultima finestra che si vedeva
     A.closePending = true;
     ShowWindow(A.hwnd, SW_HIDE);
     fdRelease(); // nascosta: i dialoghi tornano alle altre finestre di [z]f

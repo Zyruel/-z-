@@ -688,7 +688,12 @@ static void paneDraw(double dt, double now) {
 }
 
 static void render() {
-    if (A.gpuLost) { g_vsyncToken = false; return; } // si disegna di nuovo quando il device nuovo è pronto
+    // Si disegna di nuovo quando il device nuovo è pronto (gpuRecovered rimette A.dirty). Senza A.dirty
+    // il ciclo dei messaggi non gira a vuoto: senza l'oggetto d'attesa della swapchain (Windows 7 e 8)
+    // chiamerebbe render di continuo; anche ciò che il ciclo guarda con A.dirty (animating): A.animActive
+    // e lo scorrimento in corso, che render porta avanti solo a frame disegnato. Lo scorrimento arriva
+    // subito dov'era diretto; il resto lo riaccende chi anima, dopo il ripristino
+    if (A.gpuLost) { g_vsyncToken = false; A.dirty = false; A.animActive = false; A.scrollY = A.scrollTarget; return; }
     if (g_inPane) { A.dirty = true; return; } // App è l'anteprima (PaneScope): si disegna all'uscita, non con lo stato scambiato
     // Senza render target per un ridimensionamento col device perso non si arriva al Present, che
     // è dove la perdita si vede: la si guarda qui (una chiamata al device, solo in questo caso)
@@ -1108,7 +1113,7 @@ static void render() {
     A.presentMs = nowMs() - tp;
     if (pr == DXGI_ERROR_DEVICE_REMOVED || pr == DXGI_ERROR_DEVICE_RESET) {
         gpuLost(pr == DXGI_ERROR_DEVICE_REMOVED ? G.dev->GetDeviceRemovedReason() : pr);
-        return; // A.dirty resta: il primo frame del device nuovo ridisegna tutto
+        return; // render azzera A.dirty finché la GPU è persa, e gpuRecovered lo rimette: il primo frame del device nuovo ridisegna tutto
     }
     // Il primo Present su una swapchain nuova della GPU (passaggio da WARP, ripristino, finestra nuova) è lento per il
     // driver, ogni volta: lo si registra col suo nome, così nel log non sembra un rallentamento nuovo

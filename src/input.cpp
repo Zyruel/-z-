@@ -550,6 +550,7 @@ static LRESULT CALLBACK wndProcImpl(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         onListing((Listing*)lp);
         return 0;
     case WM_APP_GPU:
+        A.gpuRegainTries = 0; // un device nuovo: i tentativi di una finestra su un WARP suo ricominciano
         onGpuReady(); // il device del processo è cambiato (driver pronto, GPU persa e ricreata)
         return 0;
     case WM_APP_CRUMB:
@@ -1302,7 +1303,8 @@ static LRESULT CALLBACK wndProcImpl(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         // perderebbero (il file è già cancellato). Prima di winsClosing: contano, il processo resta
         restartOpenRest();
         bool last = winsClosing();
-        sessionLeave(last); // schede.txt: lo scrive saveFlush (qui sotto l'ultima finestra, o a fine processo)
+        if (A.closePending) winHidden(false); // chiusa in attesa e ora finita: non conta più tra le nascoste (A.closePending resta, lo guarda sessionLeave)
+        sessionLeave(last, winsShownLast()); // schede.txt: lo scrive saveFlush (qui sotto l'ultima finestra, o a fine processo)
         part(0);
         // I dati messi negli appunti vivono in questo processo: prima di uscire vanno consegnati
         // a Windows, altrimenti un "Incolla" successivo riceve solo l'elenco dei file e perde

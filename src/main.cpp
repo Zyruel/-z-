@@ -130,7 +130,7 @@ static LRESULT onCopyData(const COPYDATASTRUCT* cd) {
     // ha già dato al processo il permesso di venire in primo piano)
     if (A.separateWindows) { winOpenNew(msg.substr(bar + 1), msg.substr(0, bar)); return 1; }
     // Chiusa ma ancora in attesa di un'operazione sui file: riaprire [z]f la fa tornare
-    if (A.closePending) { A.closePending = false; ShowWindow(A.hwnd, SW_SHOW); }
+    if (A.closePending) { A.closePending = false; winHidden(false); sessionReshown(); ShowWindow(A.hwnd, SW_SHOW); }
     openFromOutside(msg.substr(bar + 1), msg.substr(0, bar));
     // WM_COPYDATA arriva con SendMessage: GetMessageW lo esegue dentro di sé e non torna al ciclo, che
     // disegnerebbe solo al prossimo messaggio (la scheda già aperta con la voce scelta restava ferma
@@ -253,6 +253,16 @@ static void winsEach(const std::function<void(HWND, const std::shared_ptr<WinLiv
 // nessun'altra sta partendo
 static bool winsClosing() { return InterlockedDecrement(&g_winsOpen) == 0; }
 
+// Le finestre chiuse dall'utente che aspettano la fine di un'operazione sui file (closeDeferred): sono
+// ancora in g_winsOpen, ma per schede.txt la sessione è finita con l'ultima che si vedeva
+static volatile LONG g_winsHidden = 0;
+static void winHidden(bool on) {
+    if (on) InterlockedIncrement(&g_winsHidden); else InterlockedDecrement(&g_winsHidden);
+    sessionHidden(on);
+}
+// Dopo winsClosing (e winHidden(false) di una finestra che era nascosta): nessuna finestra visibile resta
+static bool winsShownLast() { return InterlockedCompareExchange(&g_winsOpen, 0, 0) - InterlockedCompareExchange(&g_winsHidden, 0, 0) <= 0; }
+
 // Le finestre di [z]f degli altri processi di questo exe (aperti con --new-window, o una versione di
 // prima ancora aperta): quelle di questo processo hanno l'elenco (winsEach) e le impostazioni
 // (winsShare), questi solo un messaggio registrato
@@ -360,7 +370,7 @@ static int winRun(WinStart& s) {
     if (!A.hwnd) {
         DWORD e = GetLastError();
         if (!s.first) winStartFailed(s, e ? e : ERROR_GEN_FAILURE, L"Impossibile aprire una nuova finestra");
-        winsClosing(); // senza finestra niente WM_DESTROY; il mutex, se era l'ultima, lo chiude wWinMain
+        if (winsClosing()) sessionAbandon(); // senza finestra niente WM_DESTROY; il mutex, se era l'ultima, lo chiude wWinMain
         return 1;
     }
     // Un'impostazione cambiata in un'altra finestra può non essere ancora in impostazioni.txt: quelle

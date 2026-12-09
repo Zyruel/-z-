@@ -190,23 +190,23 @@ condivise sono in `app.h`.
   al processo che c'è con `WM_COPYDATA` ed esce subito, prima di creare finestre o D3D. Riceve la
   finestra di [z]f più in alto (`findMainInstance`; una visibile, se c'è: una nascosta sta
   chiudendo e aspetta un'operazione sui file); tutte le finestre del processo principale hanno la
-  proprietà `z-f.istanza` (scelta di Zyruel in DESIGN §10). La finestra apre una scheda e va in
-  primo piano; se la cartella è già aperta in una scheda (anche ancora in caricamento) passa a
-  quella. Accetta anche un file (apre la cartella e lo seleziona) e la forma di Explorer
-  `/select,<percorso>`. Con un'opzione `--` (`--new-window`, `--gpu=...`) si apre comunque un
+  proprietà `z-f.istanza`. Con un'opzione `--` (`--new-window`, `--gpu=...`) si apre comunque un
   processo separato, le cui finestre non ricevono le cartelle aperte da fuori. Prova:
   `prove\istanza.bat`.
+- **La cartella consegnata** si apre in una scheda della finestra, che va in primo piano; se è già
+  aperta in una scheda (anche ancora in caricamento) passa a quella. Si accetta anche un file (apre
+  la cartella e lo seleziona) e la forma di Explorer `/select,<percorso>`.
 - **Il mutex** (`Local\z-f-istanza`) dice "c'è un processo principale": lo tiene il processo finché
   ha una finestra. Lo chiude l'ultima finestra nel suo `WM_DESTROY` (`winsClosing`: un contatore
   delle finestre aperte o in partenza che scende all'inizio della chiusura, così due finestre che
-  chiudono insieme non si aspettano a vicenda e una che sta partendo lo tiene aperto), e non a fine processo. La
-  proprietà ogni finestra la toglie per prima cosa in `WM_DESTROY`: `OleFlushClipboard`, dopo, può
-  servire i messaggi di altri processi, e una cartella arrivata lì finirebbe in una finestra che
-  sparisce. Il mutex non si chiude a fine processo perché uscire può durare secondi (vedi "Barra laterale", le voci
-  lente). Prima di chiuderlo scrive i file in coda (`saveFlush`, con dentro `schede.txt`), perché
-  un processo principale nuovo può partire subito e leggerebbe i file di prima; la finestra non c'è
-  più e nessuno aspetta (eccezione in "Regole comuni del codice"). Se nessuna finestra arriva al
-  `WM_DESTROY` (non è partita) lo chiude `wWinMain` alla fine;
+  chiudono insieme non si aspettano a vicenda e una che sta partendo lo tiene aperto), non a fine
+  processo: uscire può durare secondi (vedi "Barra laterale", le voci lente). Se nessuna finestra
+  arriva al `WM_DESTROY` (non è partita) lo chiude `wWinMain` alla fine;
+  - prima di chiuderlo si scrivono i file in coda (`saveFlush`, con dentro `schede.txt`): un
+    processo principale nuovo può partire subito e leggerebbe i file di prima; la finestra non c'è
+    più e nessuno aspetta (eccezione in "Regole comuni del codice"). La proprietà ogni finestra la
+    toglie per prima cosa in `WM_DESTROY`: `OleFlushClipboard`, dopo, può servire i messaggi di altri
+    processi, e una cartella arrivata lì finirebbe in una finestra che sparisce;
   - l'attesa di un processo principale senza ancora una finestra è a tempo (`FWD_WAIT`,
     `FWD_POLL`), non a giri di `Sleep(10)`: ogni `Sleep` dura un passo del timer di Windows
     (15,6 ms) e 3 s diventavano 4,7.
@@ -214,12 +214,12 @@ condivise sono in `app.h`.
   finestra nuova nello stesso processo, come Ctrl+N (`onCopyData` → `winOpenNew` con la voce da
   selezionare), e risponde 1 come per una scheda. Chi ha avviato [z]f ha già dato al processo il
   permesso di venire in primo piano (`AllowSetForegroundWindow`). L'opzione la conosce solo il
-  processo principale, che ha già letto le impostazioni: il processo che avvia non tocca il disco.
-  L'interruttore può stare in un altro processo di [z]f (`--new-window`), che lo comunica con il
-  messaggio registrato `z-f.finestre-separate` (`othersPost`); le finestre dello stesso processo
-  lo ricevono con le impostazioni (`winsShare`). Fino alla 1.0.0-beta.12 la principale rispondeva
-  2 ("aprila tu") e chi avviava [z]f diventava un processo a sé: la risposta 2 si gestisce ancora,
-  per un processo di prima rimasto aperto dopo un aggiornamento;
+  processo principale, che ha già letto le impostazioni: il processo che avvia non tocca il disco;
+  - l'interruttore può stare in un altro processo di [z]f (`--new-window`), che lo comunica con il
+    messaggio registrato `z-f.finestre-separate` (`othersPost`); le finestre dello stesso processo
+    lo ricevono con le impostazioni (`winsShare`). La risposta 2 ("aprila tu") di una versione di
+    prima si gestisce ancora: chi avvia [z]f diventa un processo a sé (un processo rimasto aperto
+    dopo un aggiornamento);
   - *Misurato:* `saveFlush` alla chiusura 0,2–0,8 ms ("chiusura: file salvati" nel registro, a
     ogni chiusura dell'ultima finestra); il processo che consegna la cartella esce dopo 11–19 ms
     (5/12/2026, z-f-dev MSVC), anche con `finestre_separate` e con la prima finestra già chiusa; un
@@ -314,7 +314,15 @@ condivise sono in `app.h`.
     riprova dopo `GPU_RETRY`), lo pubblica e manda `WM_APP_GPU` a tutte le finestre (`winsEach`).
     Ognuna, se il suo device non è il corrente, rifà la sua parte (`gpuRecovered`); il vecchio si
     libera con l'ultima. Nell'avvio ibrido, prima del passaggio, la GPU che il driver sta preparando
-    fa da ripristino;
+    fa da ripristino. Due ripristini di fila aspettano `GPU_RETRY` tra loro;
+  - **GPU persa, i casi rari:** una swapchain che non si crea nemmeno su un WARP suo si riprova ogni
+    `GPU_RETRY_SLOW` (ogni tentativo fallito è nel registro, "GPU: tentativo non riuscito"); una
+    finestra rimasta sul suo WARP (`A.ownWarp`) riprova la GPU ogni `GPU_REGAIN` (timer 4), solo in
+    un momento tranquillo e per al massimo `GPU_REGAIN_TRIES` tentativi falliti (un `WM_APP_GPU`
+    ricomincia il conto). Con la GPU persa `render` azzera
+    `A.dirty`, `A.animActive` e lo scorrimento in corso, e `gpuRecovered` rimette `A.dirty`: il ciclo
+    non gira a vuoto. L'attesa di un momento tranquillo prima del passaggio WARP → GPU sono
+    `GPU_SWITCH_*`;
   - `g_clipboardOwner` è `thread_local`: gli appunti OLE sono del thread che li ha messi, che li
     consegna a Windows quando la sua finestra chiude;
   - i profili come li conosce una finestra (`PF`) sono della finestra: le finestre si parlano
@@ -1031,10 +1039,27 @@ condivise sono in `app.h`.
     un'opzione `--` o diventati un processo a sé per la risposta 2 di una versione di prima
     (`FWD_NEW`), salvo il principale riaperto dopo un aggiornamento (`--principale`).
   - **Chiusura** (`sessionLeave`, in `WM_DESTROY` dopo `winsClosing`): una finestra che chiude esce
-    dal file; l'ultima ci resta e lo riscrive senza `aperto=` (lo scrive `saveFlush` prima di
-    liberare il mutex); una che chiude insieme a lei ne esce dopo, sempre senza la riga.
-    `WM_ENDSESSION` (`sessionEnd`): Windows si spegne, il file resta con tutte le finestre e senza
-    la riga, non è un crash.
+    dal file; l'ultima che si vedeva ci resta e lo riscrive senza `aperto=` (lo scrive `saveFlush`
+    prima di liberare il mutex); una che chiude insieme a lei ne esce dopo, sempre senza la riga.
+  - **Finestre nascoste in attesa** (`closeDeferred`, `winHidden`, `SessionWin::hidden`): non
+    contano come visibili; la sessione finisce con l'ultima che si vedeva, e con più nascoste resta
+    l'ultima chiusa (`hideSeq`), non la prima che finisce. Quella che finisce dopo non cambia il file.
+    Se una nascosta torna visibile (una cartella da fuori, `sessionReshown`) o ne parte una nuova
+    (`sessionOnTimer`, quando `sessionUpdateLocked` aggiunge la voce) il file torna con `aperto=` e
+    senza le finestre già finite (`sessionDropDeadLocked`).
+  - **Una finestra che parte mentre un'altra chiude:** quella che esce senza altre nel file resta
+    come `gone` finché una nuova non entra (`sessionUpdateLocked` la toglie): se la nuova non parte
+    (Direct3D, `CreateWindowEx`: `sessionAbandon`) il file ha ancora le finestre di prima, con
+    l'uscita pulita; una prima finestra che non è mai partita non riscrive il file.
+  - **`WM_ENDSESSION`** (`sessionEnd`): Windows si spegne, il file resta con tutte le finestre e
+    senza la riga, non è un crash. Se il processo continua (`ENDSESSION_CLOSEAPP`) un salvataggio
+    dopo `SESSION_END_GRACE` rimette la riga (`sessionOnTimer`).
+  - **Finestre del riavvio non ancora aperte:** sono nel file dall'avvio (`sessionAddRest`, voci con
+    `hwnd` nullo); la prima finestra nuova non principale ne prende il posto. Il primo salvataggio
+    dopo un aggiornamento o un crash non perde le altre finestre mentre aspettano la GPU.
+  - **Lettura che non riesce:** un `schede.txt` che c'è ma non si apre (antivirus, un altro processo
+    che lo rinomina) si riprova `SAVE_TRIES` volte (`sideFastThread`, come `profili.txt`); senza il
+    file non si aspetta.
   - **Riavvio dopo un aggiornamento** (`A.restartOnExit`): nessuna finestra esce e la riga resta. Il
     processo nuovo legge `riavvio-<pid>.txt` e riscrive `schede.txt` al primo salvataggio; se non
     parte, l'avvio dopo riapre tutte le finestre come dopo un crash.
@@ -1310,42 +1335,51 @@ Ogni riquadro ha i suoi osservatori e le sue miniature, anche se non è quello a
   riquadro (`tabHit` in un `PaneOn`) e `HTCLIENT` sui bordi tra i riquadri.
 - **Dividere e chiudere:** `paneSplit` crea il `Pane` nuovo (riga del percorso e anteprima nuove,
   scelte dell'anteprima copiate), divide la foglia, attiva il nuovo e ci naviga con la stessa
-  cartella e voce; sotto il minimo, `notice`. `paneCloseLast` (da `tabClose` con l'ultima scheda)
-  attiva il riquadro accanto, mette il fratello al posto del padre, ricompatta l'albero (vuoto con
-  un riquadro solo) e libera letture, anteprima (`pvClear` nel suo `PaneOn`, che non tocca il
-  timer 12 dell'attivo), texture, `cb` e `pv` del chiuso. Un bordo trascinato si chiude prima.
-  `paneClose(id)` è il corpo, anche per un riquadro non attivo (se è l'attivo, attiva il primo del
-  fratello); `paneSplitWith` divide da una scheda trascinata (sotto), `paneSplitOk` dice se una metà
-  starebbe sopra il minimo. La divisione dei due modi è in un posto solo: `paneTreeCanSplit` (prima
-  di costruire il riquadro nuovo, così chi chiama non ha niente da disfare), `paneNewFrom` (le scelte
-  dell'anteprima ereditate) e `paneTreeSplit` (i nodi dell'albero).
+  cartella e voce; sotto il minimo, `notice`.
+- **Chiudere un riquadro:** `paneCloseLast` (da `tabClose` con l'ultima scheda) attiva il riquadro
+  accanto, mette il fratello al posto del padre, ricompatta l'albero (vuoto con un riquadro solo) e
+  libera letture, anteprima (`pvClear` nel suo `PaneOn`, che non tocca il timer 12 dell'attivo),
+  texture, `cb` e `pv` del chiuso. Un bordo trascinato si chiude prima. `paneClose(id)` è il corpo,
+  anche per un riquadro non attivo (se è l'attivo, attiva il primo del fratello).
+- **Dividere da una scheda trascinata:** `paneSplitWith` (sotto, "Scheda trascinata"), e
+  `paneSplitOk` dice se una metà starebbe sopra il minimo. La divisione dei due modi è in un posto
+  solo: `paneTreeCanSplit` (prima di costruire il riquadro nuovo, così chi chiama non ha niente da
+  disfare), `paneNewFrom` (le scelte dell'anteprima ereditate) e `paneTreeSplit` (i nodi dell'albero).
 - **Scheda trascinata** (`tabdrag.cpp`, stato in `App::tdrag`, `TabDragState`). La pressione su una
   scheda la attiva (come sempre) e arma il gesto (`tabDragArm`, mouse catturato); oltre `SM_CXDRAG`
   parte, e a ogni movimento `tabDragTarget` decide dove cadrebbe, dai rettangoli dell'ultimo frame,
-  senza toccare stato (`TDK_SLOT`: tra due schede della fila di un riquadro, con `PaneOn` per la sua
-  `tabWidth`; `TDK_SPLIT`: nella fascia `PANE_DROP_EDGE` di un lato del corpo, se `paneSplitOk` e non
-  è l'unica scheda del suo riquadro; `TDK_HOME`: dove già sta). Al rilascio `tabDragCommit`:
-  `tabMove` (rotate dei gusci: quello vuoto della scheda attiva si sposta con lei, `A.tab` la segue)
-  o `tabTake` (la scheda esce con tutto lo stato; quella attiva lascia il posto a una vicina con
-  `tabActivate`; l'unica del riquadro mette il suo stato vivo nel guscio con `tabSwap`) e poi
-  `tabPut` nel `PaneOn` del riquadro di arrivo (lì diventa attiva, `tabActivate`) o `paneSplitWith`
-  (il riquadro nuovo nasce con la scheda davanti al suo guscio vuoto, che `tabActivate` manda in
-  fondo e poi si toglie); il riquadro d'arrivo diventa attivo, e se la scheda era l'ultima il
-  riquadro di partenza si chiude (`paneClose`). L'id della scheda (`TabState::id`) è del guscio e
-  viaggia con lei; la cartella (`Listing`) passa col guscio, mai copiata né liberata (salvo nel caso
-  della finestra nuova, sotto). Il rilascio lavora su una copia dello stato (`tabDragEnd` azzera
-  `A.tdrag` prima), perciò `tabDragIndex` prende lo stato da guardare. Esc e `WM_CAPTURECHANGED`
-  annullano (`tabDragEnd(false)`); fuori da ogni destinazione non succede niente. Col mouse
-  catturato le coordinate escono dall'area client: fuori da `GetClientRect` il bersaglio è
-  `TDK_WINDOW` (non se è l'unica scheda dell'unico riquadro), e il rilascio fa `tabTake`, libera la
-  cartella (`delete t.cur`: la finestra nuova la rilegge), chiude il riquadro se era l'ultima scheda
-  e apre `winOpenNew(percorso, "", &posto, pc)` (`main.cpp`: `WinStart::place` col rettangolo normale
-  della finestra di partenza, il mouse sulla sua fila di schede a `TAB_WINDOW_GRAB` dal bordo
-  sinistro, `placeState` 0, in primo piano; `pc`: il percorso vuoto è Questo PC, non la cartella
-  utente). Col gesto armato (`TabDragState::busy`) il tasto destro, il centrale e la rotellina non
-  rispondono (`input.cpp`). Il rettangolo dell'area e il cartellino col titolo sono
-  `drawMarqueeRect` e `drawCursorLabel` (`render.cpp`), gli stessi del rettangolo di selezione e
-  dell'azione del trascinamento dei file.
+  senza toccare stato: `TDK_SLOT` tra due schede della fila di un riquadro (con `PaneOn` per la sua
+  `tabWidth`), `TDK_SPLIT` nella fascia `PANE_DROP_EDGE` di un lato del corpo (se `paneSplitOk` e non
+  è l'unica scheda del suo riquadro), `TDK_HOME` dove già sta. Sotto un menu, le opzioni, "Vai a" o
+  il pannello F12 non c'è bersaglio.
+- **Il rilascio** (`tabDragCommit`) lavora su una copia dello stato (`tabDragEnd` azzera `A.tdrag`
+  prima), perciò `tabDragIndex` prende lo stato da guardare. `tabMove` fa il rotate dei gusci (quello
+  vuoto della scheda attiva si sposta con lei, `A.tab` la segue).
+- **Tra riquadri:** `tabTake` fa uscire la scheda con tutto lo stato (quella attiva lascia il posto a
+  una vicina con `tabActivate`; l'unica del riquadro mette il suo stato vivo nel guscio con
+  `tabSwap`) e poi `tabPut` la mette nel `PaneOn` del riquadro di arrivo, dove diventa attiva, o
+  `paneSplitWith` la mette da sola nel riquadro nuovo. Il riquadro d'arrivo diventa attivo, e se la
+  scheda era l'ultima quello di partenza si chiude (`paneClose`).
+- **Cosa viaggia con la scheda:** l'id (`TabState::id`) è del guscio e la accompagna; la cartella
+  (`Listing`) passa col guscio, mai copiata né liberata (salvo nel caso della finestra nuova).
+- **Annullare:** Esc (anche con la scheda solo premuta, sotto la soglia: `tabDragEnd(false)` dà
+  vero e Esc non continua nella catena) e `WM_CAPTURECHANGED` annullano; fuori da ogni destinazione
+  non succede niente. Col gesto armato (`TabDragState::busy`) il tasto destro, il centrale e la
+  rotellina non rispondono (`input.cpp`). Il rilascio che dura oltre `LOG_MSG` va nel registro
+  ("scheda trascinata: rilascio lento", col tipo di bersaglio).
+- **Fuori dalla finestra:** col mouse catturato le coordinate escono dall'area client; fuori da
+  `GetClientRect` il bersaglio è `TDK_WINDOW` (non se è l'unica scheda dell'unico riquadro). Il
+  rilascio fa `tabTake`, libera la cartella (`delete t.cur`: la finestra nuova la rilegge), chiude il
+  riquadro se era l'ultima scheda e apre `winOpenNew(percorso, "", &posto, pc)` (`pc`: il percorso
+  vuoto è Questo PC, non la cartella utente).
+- **Il posto della finestra nuova** (`WinStart::place`, `placeState` 0, in primo piano) è il
+  rettangolo normale della finestra di partenza, col mouse sulla sua fila di schede a
+  `TAB_WINDOW_GRAB` dal bordo sinistro. Il mouse è in coordinate dello schermo e
+  `SetWindowPlacement` vuole quelle dell'area di lavoro: si toglie lo scarto tra `rcWork` e
+  `rcMonitor` dello schermo principale (barra delle applicazioni in alto o a sinistra).
+- **Il disegno:** il rettangolo dell'area e il cartellino col titolo sono `drawMarqueeRect` e
+  `drawCursorLabel` (`render.cpp`), gli stessi del rettangolo di selezione e dell'azione del
+  trascinamento dei file.
 - **Timer:** l'1 (avvisi) si riarma finché un riquadro ha un avviso (`panesNoticeTimer`, sopra);
   il 2 ("caricamento…") finché un riquadro qualsiasi carica (`panesLoadingTimer`); l'11 (coda
   delle anteprime) fa `pvPump` per tutti (`panesOthers`); il 12 ridisegna e basta.
@@ -2841,16 +2875,18 @@ nome proposto intatto; un salto lasciato a metà non aggiunge niente (235 ms).
   degli altri processi di [z]f (`othersPost`, aperti con `--new-window`) un messaggio registrato
   (`z-f.riavvio`). Ogni finestra si chiude (con operazioni sui file in corso aspetta che
   finiscano) e nel suo `WM_DESTROY` lascia al processo posizione e schede (`restartKeep`, la
-  principale per prima). Finita l'ultima, il processo scrive `riavvio-<pid>.txt` (le schede della
-  prima, poi per ognuna delle altre una riga `finestra=<sinistra,alto,destra,basso,stato,primo
-  piano>` e le sue schede) e avvia un processo solo con `--riavvio=<pid> --finestra=…` per la
-  prima; `--principale` se il processo riceveva le cartelle da fuori (aveva il mutex), anche con
-  la principale già chiusa. Lì la prima finestra legge il file sul thread veloce (`onStartTabs`) e
-  apre le altre dopo il suo primo frame e il suo passaggio alla GPU (o la GPU che non parte;
-  `A.restartRest`, `restartOpenRest`, nel ciclo di `winRun`), così non aspettano il driver che la
-  prima sta caricando; subito se la prima è ridotta a icona (non disegna, il primo frame non
-  arriverebbe), e nel suo `WM_DESTROY` se si chiude prima (il file è già cancellato); ricevono le righe già lette (`A.startLines`)
-  senza toccare il disco. Ogni altro processo di [z]f fa lo stesso con il suo file.
+  principale per prima). Ogni altro processo di [z]f fa lo stesso con il suo file.
+- **Il processo nuovo:** finita l'ultima finestra, il processo scrive `riavvio-<pid>.txt` (le
+  schede della prima, poi per ognuna delle altre una riga `finestra=<sinistra,alto,destra,basso,
+  stato,primo piano>` e le sue schede) e avvia un processo solo con `--riavvio=<pid>
+  --finestra=…` per la prima; `--principale` se il processo riceveva le cartelle da fuori (aveva il
+  mutex), anche con la principale già chiusa. Lì la prima finestra legge il file sul thread
+  veloce (`onStartTabs`).
+- **Le altre finestre** si aprono dopo il primo frame della prima e il suo passaggio alla GPU (o la
+  GPU che non parte; `A.restartRest`, `restartOpenRest`, nel ciclo di `winRun`), così non aspettano
+  il driver che la prima sta caricando. Subito se la prima è ridotta a icona (non disegna, il primo
+  frame non arriverebbe), e nel suo `WM_DESTROY` se si chiude prima (il file è già cancellato).
+  Ricevono le righe già lette (`A.startLines`) senza toccare il disco;
   - *Una finestra che parte durante il riavvio* (Ctrl+N, una cartella da fuori con
     `finestre_separate`) non riceve il messaggio: `restartBegin` e `updRestartAll` segnano il
     processo (`g_restartAll`), e `winRun`, entrata la finestra in `g_wins` con il lock, se lo manda

@@ -1,10 +1,12 @@
 #!/usr/bin/env bash
 # [z]f — cartella di prova con file finti, sempre nello stesso posto, per le prove a schermo.
 # Uso (da Bash, nella cartella del progetto):
-#   bash prove/cartella.sh <nome> [numero di file-NN.txt, predefinito 40] [--apri]
+#   bash prove/cartella.sh <nome> [numero di file-NN.txt, predefinito 40] [--apri [--misura L A]]
 #   bash prove/cartella.sh --via <nome>
 # Stampa il percorso Windows (quello da dare a prove\dev.bat). Con --apri avvia anche la finestra
-# di prova su quella cartella e stampa il suo PID (serve per chiuderla: mai per nome).
+# di prova su quella cartella e stampa il suo PID (serve per chiuderla: mai per nome). Con --misura
+# la finestra si porta a L × A pixel veri, in (40, 40), come prove\sposta.ps1: serve per i riquadri,
+# che a misura minima sono stretti.
 # Perché: nella 1.0.0-beta.11 ogni sessione di prove rifaceva la cartella a mano (in almeno 7
 # sessioni), e il `rm -rf "$S/…"` per rifarla l'ha fermato 4 volte la guardia zw, giustamente: un
 # percorso costruito da una variabile vuota cancella l'albero sbagliato. Qui la radice è fissa,
@@ -37,13 +39,28 @@ fi
 
 numero=40
 apri=0
-for a in "${@:2}"; do
+larg=""
+alt=""
+resto=("${@:2}")
+i=0
+while [ "$i" -lt "${#resto[@]}" ]; do
+    a="${resto[$i]}"
     case "$a" in
         --apri) apri=1 ;;
+        --misura)
+            larg="${resto[$((i + 1))]:-}"
+            alt="${resto[$((i + 2))]:-}"
+            [[ "$larg" =~ ^[1-9][0-9]*$ && "$alt" =~ ^[1-9][0-9]*$ ]] || { echo "--misura vuole larghezza e altezza in pixel: --misura 2300 1250" >&2; exit 1; }
+            i=$((i + 2)) ;;
         *[!0-9]*|'') echo "argomento non valido: $a" >&2; exit 1 ;;
         *) numero="$a" ;;
     esac
+    i=$((i + 1))
 done
+if [ -n "$larg" ] && [ "$apri" = 0 ]; then
+    echo "--misura serve con --apri" >&2
+    exit 1
+fi
 
 # Rifatta da capo: una cartella lasciata da una prova di prima cambierebbe l'esito.
 rm -rf -- "$dir"
@@ -74,7 +91,19 @@ if [ "$apri" = 1 ]; then
     # La finestra nuova è il PID che prima non c'era; z-f-dev parte in meno di un secondo.
     for _ in $(seq 1 20); do
         nuovo="$(comm -13 <(echo "$prima" | sort) <(pids | sort) | head -1)"
-        [ -n "$nuovo" ] && { echo "PID $nuovo"; exit 0; }
+        if [ -n "$nuovo" ]; then
+            echo "PID $nuovo"
+            if [ -n "$larg" ]; then
+                # La finestra può non esserci ancora quando compare il PID: sposta.ps1 si riprova
+                for _ in $(seq 1 20); do
+                    powershell -NoProfile -File prove/sposta.ps1 "$nuovo" 40 40 "$larg" "$alt" > /dev/null 2>&1 && exit 0
+                    sleep 0.25
+                done
+                echo "la finestra del PID $nuovo non si è portata a ${larg} x ${alt}" >&2
+                exit 1
+            fi
+            exit 0
+        fi
         sleep 0.25
     done
     echo "nessuna finestra nuova di z-f-dev dopo 5 s" >&2

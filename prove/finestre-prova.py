@@ -20,6 +20,21 @@
 #                       di ogni finestra (solo ZF_DEV; prompt 036, un device per tutte)
 #   persa               GPU persa simulata (ZF_GPU_PERSA) con due finestre: una perdita, un
 #                       ripristino per ognuna, tutte e due ridisegnano (solo ZF_DEV)
+#   esterno [separate]  una cartella consegnata da fuori (una seconda riga di comando, come un doppio
+#                       clic) con due finestre: va nella finestra più in alto, anche cambiando quale,
+#                       e anche con la prima chiusa. Con "separate" (finestre_separate=1) apre invece
+#                       una finestra nuova ogni volta
+#   nascosta [scheda]   schede.txt: il Cestino di 6000 file nella prima di due finestre, tutte e due
+#                       chiuse, poi una cartella da fuori (finestre_separate=1): il file torna "aperto="
+#                       con la sola finestra nuova, e alla fine pulito. Con "scheda" senza
+#                       finestre_separate: la principale nascosta torna visibile (sessionReshown)
+#   crash               schede.txt dopo un crash vero (processo ucciso per PID con due finestre): il
+#                       file resta con "aperto=" e le due finestre, il processo nuovo le riapre
+#   bloccato            come crash, ma con schede.txt aperto da un altro programma all'avvio: le due
+#                       finestre tornano lo stesso quando si sblocca
+#   riavvio [icona]     il riavvio dopo un aggiornamento (messaggio z-f-dev.riavvio) con due finestre:
+#                       il processo finisce e ne parte uno, le due finestre tornano al loro posto.
+#                       Con "icona" la seconda è ridotta a icona e deve tornare ridotta
 # Alla fine di ogni prova: le righe nuove del registro (build\z-f-log.txt, accanto all'exe).
 #
 # Perché: nelle prove del prompt 038 due sessioni di fila hanno riscritto nello scratchpad gli
@@ -43,7 +58,7 @@
 # - --forza salta la pausa di 20 s e il controllo degli altri z-f-dev aperti (Zyruel lo sa e non
 #   tocca niente; i tasti di una prova contano come uso del PC per la prova dopo).
 # Con "apri" i dati si salvano all'avvio e si rimettono, a finestre chiuse, con "rimetti".
-import ctypes, os, re, shutil, subprocess, sys, time
+import ctypes, os, re, shutil, subprocess, sys, threading, time
 from ctypes import wintypes as W
 
 sys.stdout.reconfigure(encoding="utf-8")
@@ -65,6 +80,7 @@ CTRL, SHIFT, ALT = 0x11, 0x10, 0x12
 VK_RETURN, VK_ESCAPE, VK_END, VK_HOME, VK_LEFT, VK_UP, VK_F10 = 0x0D, 0x1B, 0x23, 0x24, 0x25, 0x26, 0x79
 WM_CLOSE, WM_MOUSEWHEEL = 0x0010, 0x020A
 LIBERO_S = 20
+BLOCCO_S = float(os.environ.get("ZF_BLOCCO_S", "0.07"))  # quanto tiene bloccato schede.txt la prova "bloccato"
 
 
 class KI(ctypes.Structure):
@@ -93,7 +109,7 @@ def libero_s():
 
 
 def processi(nome):
-    r = subprocess.run(["tasklist", "/FI", "IMAGENAME eq " + nome, "/FO", "CSV", "/NH"], capture_output=True, text=True)
+    r = subprocess.run(["tasklist", "/FI", "IMAGENAME eq " + nome, "/FO", "CSV", "/NH"], capture_output=True, text=True, errors="replace")  # tasklist scrive in OEM: "Nessuna attività" rompe -X utf8
     return [int(m) for m in re.findall(r'^"[^"]*","(\d+)"', r.stdout, re.M)]
 
 
@@ -108,7 +124,8 @@ def prepara_cartella():
     cartella.sh dà da sola 2 notifiche e 1 ricarica), e abbastanza da far scorrere la lista"""
     if os.path.isdir(CARTELLA):
         shutil.rmtree(CARTELLA)
-    os.makedirs(os.path.join(CARTELLA, "sotto"))
+    for sotto in ("sotto", "altra", "terza"):  # "esterno": una cartella diversa a ogni consegna
+        os.makedirs(os.path.join(CARTELLA, sotto))
     for i in range(1, 201):
         with open(os.path.join(CARTELLA, "file-%03d.txt" % i), "w", encoding="utf-8") as f:
             f.write("riga %d\n" % i)
@@ -155,9 +172,11 @@ class Prova:
         u.EnumWindows(cerca, 0)
         return n[0]
 
-    def avvia(self, cartella=None):
-        """Il processo con la prima finestra (--new-window: separato dalle finestre di Zyruel)"""
-        args = [self.exe, "--new-window"] + ([cartella] if cartella else [])
+    def avvia(self, cartella=None, principale=False):
+        """Il processo con la prima finestra (--new-window: separato dalle finestre di Zyruel). Con
+        principale è il processo che riceve le cartelle aperte da fuori (senza --new-window: la
+        prova parte solo senza altri z-f-dev aperti, quindi non consegna a nessuno)"""
+        args = [self.exe] + ([] if principale else ["--new-window"]) + ([cartella] if cartella else [])
         self.proc = subprocess.Popen(args, cwd=ROOT)
         self.pid = self.proc.pid
         for _ in range(100):
@@ -210,16 +229,34 @@ class Prova:
             time.sleep(0.05)
         return False
 
+    def vivo(self):
+        """Il processo di adesso è ancora in vita (dopo un riavvio non è più quello avviato qui)"""
+        if self.pid == self.proc.pid:
+            return self.proc.poll() is None
+        return self.pid in processi(os.path.basename(self.exe))
+
     def fine(self, attesa=5):
         """True se il processo è finito da solo dopo la chiusura delle finestre"""
+        if self.pid != self.proc.pid:
+            t0 = time.time()
+            while time.time() - t0 < attesa:
+                if not self.vivo():
+                    return True
+                time.sleep(0.2)
+            return False
         try:
             self.proc.wait(attesa)
             return True
         except subprocess.TimeoutExpired:
             return False
 
+    def consegna(self, cartella):
+        """Una cartella aperta da fuori, come un doppio clic: una seconda riga di comando che la dà
+        al processo principale e finisce subito"""
+        subprocess.run([self.exe, cartella], cwd=ROOT, timeout=15)
+
     def chiudi_tutte(self):
-        if not self.proc or self.proc.poll() is not None:
+        if not self.proc or not self.vivo():
             return
         for h in self.finestre():
             self.chiudi(h)
@@ -598,8 +635,256 @@ def prova_persa(p, args):
     return esito("processo finito", p.fine()) and ok
 
 
+def imposta_dati(riga):
+    """Una riga di impostazioni.txt di z-f-dev prima dell'avvio (quelle di prima restano; i dati si
+    rimettono a fine prova)"""
+    f = os.path.join(DATI, "impostazioni.txt")
+    chiave = riga.split("=")[0] + "="
+    righe = []
+    if os.path.exists(f):
+        with open(f, encoding="utf-8") as t:
+            righe = [r.rstrip("\r\n") for r in t if not r.startswith(chiave)]
+    os.makedirs(DATI, exist_ok=True)
+    with open(f, "w", encoding="utf-8", newline="") as t:
+        t.write("\r\n".join(righe + [riga]) + "\r\n")
+
+
+def prova_esterno(p, args):
+    """Cartelle consegnate da fuori a un processo con due finestre (DESIGN §10): senza
+    finestre_separate diventano una scheda della finestra più in alto, con "separate" una finestra
+    nuova. La scheda si riconosce dai pixel (la fila di schede cambia), la finestra nuova dal conto"""
+    separata = "separate" in args
+    imposta_dati("finestre_separate=" + ("1" if separata else "0"))
+    w1 = p.avvia(CARTELLA, principale=True)
+    p.posa(w1, 0, 2)
+    w2 = p.nuova(w1)
+    p.posa(w2, 1, 2)
+    ok = True
+    consegne = [("nella seconda, davanti", w2, "sotto"), ("nella prima, davanti", w1, "altra")]
+    for nome, davanti, sotto in consegne:
+        p.davanti(davanti)
+        time.sleep(0.4)
+        n0 = len(p.finestre())
+        prima = [p.cattura(h) for h in (w1, w2)]
+        p.consegna(os.path.join(CARTELLA, sotto))
+        time.sleep(1.5)
+        if separata:
+            ok &= esito("consegna %s: una finestra nuova" % nome, len(p.finestre()) == n0 + 1, "finestre %d → %d" % (n0, len(p.finestre())))
+        else:
+            d = [p.diversi(a, p.cattura(h)) for a, h in zip(prima, (w1, w2))]
+            alta, altra = (1, 0) if davanti == w2 else (0, 1)
+            ok &= esito("consegna %s: una scheda nella finestra più in alto" % nome,
+                        len(p.finestre()) == n0 and d[alta] > 0 and d[altra] == 0, "pixel cambiati %s" % d)
+    # Chiusa la prima (quella sul thread principale): le cartelle arrivano lo stesso a una finestra
+    n_prima = len(p.finestre())  # prima di chiudere: la chiusura può essere già avvenuta al conto dopo
+    p.chiudi(w1)
+    if not p.attendi_n(n_prima - 1):
+        raise Ferma("la prima finestra non si chiude")
+    time.sleep(1)
+    n0 = len(p.finestre())
+    prima = p.cattura(w2)
+    p.consegna(os.path.join(CARTELLA, "terza"))
+    time.sleep(1.5)
+    if separata:
+        ok &= esito("consegna con la prima chiusa: una finestra nuova", len(p.finestre()) == n0 + 1, "finestre %d → %d" % (n0, len(p.finestre())))
+    else:
+        d = p.diversi(prima, p.cattura(w2))
+        ok &= esito("consegna con la prima chiusa: una scheda nella seconda", len(p.finestre()) == n0 and d > 0, "pixel cambiati %d" % d)
+    ok &= esito("il processo è vivo", p.vivo())
+    return ok
+
+
+def prova_riavvio(p, args):
+    """Il riavvio dopo un aggiornamento (update.cpp: restartBegin): il messaggio registrato
+    z-f-dev.riavvio chiude tutte le finestre del processo, e il processo nuovo, avviato dall'ultimo, le
+    riapre dov'erano. Il PID cambia: da qui le finestre si cercano per il PID nuovo"""
+    icona = "icona" in args
+    w1 = p.avvia(CARTELLA, principale=True)
+    p.posa(w1, 0, 2)
+    w2 = p.nuova(w1)
+    p.posa(w2, 1, 2)
+    posti = []
+    for h in (w1, w2):
+        r = W.RECT(); u.GetWindowRect(h, ctypes.byref(r))
+        posti.append((r.left, r.top, r.right, r.bottom))
+    if icona:
+        u.ShowWindow(w2, 6)  # SW_MINIMIZE
+        time.sleep(0.8)
+    vecchio = p.pid
+    msg = u.RegisterWindowMessageW(CLASSE + ".riavvio")
+    for h in (w1, w2):  # come updRestartAll: il gestore chiude solo la finestra che lo riceve
+        u.PostMessageW(h, msg, 0, 0)
+    ok = esito("il processo vecchio finisce", p.fine(15))
+    nuovo = []
+    for _ in range(100):  # il processo nuovo parte dopo l'uscita del vecchio
+        nuovo = [q for q in processi(os.path.basename(p.exe)) if q != vecchio]
+        if nuovo:
+            break
+        time.sleep(0.1)
+    if not esito("un processo nuovo", len(nuovo) == 1, "PID %s" % nuovo):
+        return False
+    p.pid = nuovo[0]
+    if not esito("le due finestre tornano", p.attendi_n(2, 12), "finestre %d" % len(p.finestre())):
+        return False
+    time.sleep(2)  # la seconda si apre dopo il primo frame e il passaggio alla GPU della prima
+    nuove = p.finestre()
+    rit = []
+    for h in nuove:
+        r = W.RECT(); u.GetWindowRect(h, ctypes.byref(r))
+        rit.append((r.left, r.top, r.right, r.bottom, bool(u.IsIconic(h))))
+    normali = sorted(x[:4] for x in rit if not x[4])
+    attese = sorted(posti[:1] if icona else posti)
+    ok &= esito("posizioni com'erano", normali == attese, "prima %s, dopo %s" % (attese, normali))
+    if icona:
+        ok &= esito("la seconda è ridotta a icona", sum(1 for x in rit if x[4]) == 1)
+    return ok
+
+
+def sessione_file():
+    f = os.path.join(DATI, "schede.txt")
+    if not os.path.exists(f):
+        return []
+    with open(f, encoding="utf-8") as t:
+        return [r.rstrip("\r\n") for r in t if r.strip()]
+
+
+def prova_nascosta(p, args):
+    """schede.txt con una finestra nuova mentre un'altra, chiusa, aspetta il Cestino (closeDeferred):
+    la prima chiusa, la seconda chiusa, poi una cartella da fuori con finestre_separate=1. Il file
+    deve tornare quello di un processo vivo ("aperto=") e senza la finestra già distrutta.
+    Il Canc manda 6000 file di prova nel Cestino vero (restano lì: si svuota a mano o si ripristinano)"""
+    riappare = "scheda" in args  # senza finestre_separate la cartella va alla principale, nascosta: torna visibile
+    imposta_dati("finestre_separate=" + ("0" if riappare else "1"))
+    imposta_dati("riapri_schede=1")
+    grande = os.path.join(CARTELLA, "grande")
+    os.makedirs(grande)
+    for i in range(1, 6001):
+        with open(os.path.join(grande, "g-%05d.txt" % i), "w", encoding="utf-8") as f:
+            f.write("riga %d\n" % i)
+    w1 = p.avvia(grande, principale=True)
+    p.posa(w1, 0, 2)
+    w2 = p.nuova(w1)
+    p.posa(w2, 1, 2)
+    ok = True
+    time.sleep(1.5)  # il file con le due finestre
+    p.davanti(w1)
+    p.tasto(ord("A"), CTRL)
+    time.sleep(0.3)
+    p.tasto(0x2E)  # Canc: il Cestino di 6000 file, qualche secondo
+    time.sleep(0.5)
+    p.chiudi(w1)
+    ok &= esito("la prima si nasconde, il processo vive", p.attendi_n(1) and p.vivo())
+    p.chiudi(w2)
+    ok &= esito("la seconda chiude, il processo vive (l'attesa del Cestino)", p.attendi_n(0) and p.vivo())
+    time.sleep(0.4)
+    prima = sessione_file()
+    p.consegna(os.path.join(CARTELLA, "sotto"))
+    ok &= esito("la cartella da fuori apre una finestra" + (" (la principale torna visibile)" if riappare else " nuova"), p.attendi_n(1), "finestre %d" % len(p.finestre()))
+    time.sleep(2.5)  # SESSION_SAVE_DELAY e la scrittura
+    dopo = sessione_file()
+    vive = p.vivo()
+    righe_win = [r for r in dopo if not r.startswith(("aperto=", "riaperto="))]
+    print("schede.txt prima della consegna:", prima[:1], len(prima))
+    print("schede.txt dopo la consegna:", dopo)
+    ok &= esito("il processo vive ancora (la prima aspetta o ha finito)", vive)
+    ok &= esito("il file dice \"aperto=\"", bool(dopo) and dopo[0].startswith("aperto="), dopo[:1])
+    n_win = 1 + sum(1 for r in righe_win if r.startswith("finestra="))  # la prima non ha l'intestazione
+    ok &= esito("il file ha una finestra sola (la nuova)", bool(righe_win) and n_win == 1, "finestre nel file %d" % n_win)
+    w3 = p.finestre()
+    if w3:
+        p.chiudi(w3[0])
+    ok &= esito("chiusa l'ultima, il processo finisce", p.fine(60))
+    time.sleep(0.5)
+    fin = sessione_file()
+    print("schede.txt alla fine:", fin)
+    ok &= esito("alla fine: senza \"aperto=\" e con una finestra",
+                bool(fin) and not fin[0].startswith(("aperto=", "riaperto=")) and not any(r.startswith("finestra=") for r in fin))
+    return ok
+
+
+def uccidi(p):
+    """Una fine senza chiusura, come un crash: per PID, mai per nome"""
+    subprocess.run(["taskkill", "/F", "/PID", str(p.pid)], capture_output=True)
+    return p.fine(5)
+
+
+def crea_crash(p):
+    """Un processo con due finestre ucciso: lascia in schede.txt lo stato di un crash (aperto=, due
+    finestre). Dà le righe del file e le posizioni delle finestre"""
+    w1 = p.avvia(CARTELLA, principale=True)
+    p.posa(w1, 0, 2)
+    w2 = p.nuova(w1)
+    p.posa(w2, 1, 2)
+    time.sleep(1.5)  # SESSION_SAVE_DELAY
+    prima = sessione_file()
+    ucciso = uccidi(p)
+    return prima, ucciso
+
+
+def prova_crash(p, args):
+    """schede.txt dopo un crash vero (taskkill /F con due finestre): il file resta con "aperto=" del
+    processo morto e le due finestre; il processo nuovo le riapre e dice l'avviso"""
+    imposta_dati("riapri_schede=1")
+    imposta_dati("finestre_separate=0")
+    prima, ucciso = crea_crash(p)
+    ok = esito("il processo ucciso finisce", ucciso)
+    dopo = sessione_file()
+    print("schede.txt dopo il crash:", dopo)
+    ok &= esito("il file resta com'era", dopo == prima and bool(dopo))
+    ok &= esito("dice \"aperto=\" (processo morto)", bool(dopo) and dopo[0].startswith("aperto="), dopo[:1])
+    n_win = 1 + sum(1 for r in dopo if r.startswith("finestra="))
+    ok &= esito("le due finestre sono nel file", n_win == 2, "finestre nel file %d" % n_win)
+    p.avvia(None, principale=True)
+    ok &= esito("le due finestre tornano", p.attendi_n(2, 12), "finestre %d" % len(p.finestre()))
+    time.sleep(2)
+    nuovo = sessione_file()
+    print("schede.txt dopo il riavvio:", nuovo)
+    ok &= esito("il file ha le due finestre e un processo vivo", bool(nuovo) and nuovo[0].startswith(("aperto=", "riaperto=")) and
+                1 + sum(1 for r in nuovo if r.startswith("finestra=")) == 2)
+    return ok
+
+
+def blocca(file):
+    """Il file aperto da "un altro programma": senza condivisione, nessuno lo legge né lo scrive"""
+    h = k.CreateFileW(file, 0x80000000 | 0x40000000, 0, None, 3, 0x80, None)  # GENERIC_READ|WRITE, nessuna condivisione, OPEN_EXISTING
+    if h in (None, ctypes.c_void_p(-1).value):
+        raise Ferma("schede.txt non si blocca (%d)" % k.GetLastError())
+    return h
+
+
+def prova_bloccato(p, args):
+    """Un schede.txt aperto da un altro programma all'avvio non fa perdere la sessione: dopo un crash con
+    due finestre il file è bloccato, il processo nuovo parte, il file si sblocca poco dopo: le due
+    finestre devono tornare lo stesso e il file non deve restare vuoto"""
+    imposta_dati("riapri_schede=1")
+    imposta_dati("finestre_separate=0")
+    prima, ucciso = crea_crash(p)
+    ok = esito("il processo ucciso finisce", ucciso and bool(prima) and prima[0].startswith("aperto="))
+    f = os.path.join(DATI, "schede.txt")
+    h = blocca(f)
+    # La lettura all'avvio riprova SAVE_TRIES volte a SAVE_RETRY (100 ms in tutto, come per un antivirus
+    # che tiene il file un attimo): si sblocca a metà di quei tentativi, non dopo. Un blocco più lungo
+    # fa perdere la sessione (docs/da-sistemare.md)
+    sblocco = threading.Timer(BLOCCO_S, k.CloseHandle, (ctypes.c_void_p(h),))
+    try:
+        sblocco.start()
+        p.avvia(None, principale=True)
+    finally:
+        sblocco.join()
+    ok &= esito("le due finestre tornano", p.attendi_n(2, 12), "finestre %d" % len(p.finestre()))
+    ok &= esito("il registro dice che ha riletto", any("schede.txt non si apre" in r for r in p.righe_registro()))
+    time.sleep(2)
+    nuovo = sessione_file()
+    print("schede.txt dopo lo sblocco:", nuovo)
+    ok &= esito("il file non è vuoto e ha le due finestre", bool(nuovo) and
+                1 + sum(1 for r in nuovo if r.startswith("finestra=")) == 2)
+    return ok
+
+
 PROVE = {"apri": prova_apri, "rimetti": prova_rimetti, "impostazioni": prova_impostazioni, "tre": prova_tre, "giri": prova_giri,
-         "menu": prova_menu, "profili": prova_profili, "scorri": prova_scorri, "persa": prova_persa}
+         "menu": prova_menu, "profili": prova_profili, "scorri": prova_scorri, "persa": prova_persa,
+         "esterno": prova_esterno, "riavvio": prova_riavvio, "nascosta": prova_nascosta,
+         "crash": prova_crash, "bloccato": prova_bloccato}
 
 
 def main():
@@ -625,9 +910,11 @@ def main():
     nomi = {"z-f-dev.exe", os.path.basename(p.exe).lower()}
     for n in nomi:
         aperti += processi(n)
-    if aperti and (nome == "rimetti" or not forza):
+    # "esterno", "riavvio" e "nascosta" avviano il processo che riceve le cartelle da fuori: con un altro z-f-dev
+    # aperto la prima consegna finirebbe nella finestra di Zyruel, anche con --forza
+    if aperti and (nome in ("rimetti", "esterno", "riavvio", "nascosta", "crash", "bloccato") or not forza):
         sys.exit("z-f-dev aperti (PID %s): dati e messaggi sono in comune; chiudili per PID%s"
-                 % (" ".join(map(str, aperti)), "" if nome == "rimetti" else " o --forza"))
+                 % (" ".join(map(str, aperti)), "" if nome in ("rimetti", "esterno", "riavvio", "nascosta", "crash", "bloccato") else " o --forza"))
     if nome == "rimetti":
         sys.exit(0 if prova_rimetti(p, resto) else 1)
     if not forza:

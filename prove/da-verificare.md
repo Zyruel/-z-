@@ -9,6 +9,40 @@ tenuto, un'altra app) o `(lavoro)` (una rete o un server veri): `/prove-schermo`
 rileggerla. Le voci vecchie si segnano quando una sessione di prove le incontra. Le idee per dopo sono in `docs/idee.md`, le piccole cose da sistemare in
 `docs/da-sistemare.md`; le versioni vecchie sono in `build\` (`z-f-0.N.exe`).
 
+## Sessione, GPU e prove delle finestre: correzioni da da-sistemare (z-f-dev, dicembre 2026)
+
+Dalle voci di `docs/da-sistemare.md` del 9/12. Compilato senza avvisi con MSVC e zig. Provati da
+Claude il 9/12 senza lo strumento dello schermo (PC fermo, tutte passate): `finestre-prova.py`
+`esterno`, `esterno separate`, `riavvio`, `riavvio icona`, `persa`; `avvio-confronto.sh --subito`
+(la stessa build contro sé stessa, 2 giri: differenze entro 3,5 ms); `cartella.sh --apri --misura
+2300 1250` (finestra 2300 × 1250). Le prove nuove avevano due errori loro, corretti (conto delle
+finestre dopo la chiusura; `tasklist` in `-X utf8`). Provato da Claude con lo schermo (z-f-dev
+MSVC, 100%, `riapri_schede=1`, `finestre_separate=1`, una cartella di 3000 file): chiudere l'unica
+finestra durante un'operazione sui file (Cestino di 3000 voci): il processo vive finché finisce e
+il file resta con quella finestra; copia o Cestino in A, chiudere A e poi B: il file resta con B
+(al riavvio torna B); il file ha le due finestre subito dopo l'avvio della seconda. Una cartella
+consegnata da fuori mentre A è nascosta apriva una finestra nuova e lasciava il file "pulito" e con
+la finestra già chiusa: corretto (`sessionUpdateLocked` dice se la voce è nuova; `sessionOnTimer`
+rimette il file "aperto=" e toglie le finestre distrutte) e provato da Claude il 9/12 con
+`finestre-prova.py nascosta` (Cestino di 6000 file in A, A e B chiuse, cartella da fuori: file con
+`aperto=` e la sola finestra nuova; alla chiusura, senza `aperto=` e una finestra). Provato da
+Claude il 9/12 (PC fermo da 90 minuti, senza schermo), con prove nuove di `finestre-prova.py`:
+`crash` (processo con due finestre ucciso per PID: il file resta con `aperto=` e le due finestre;
+il processo nuovo le riapre, il file diventa `riaperto=`); `bloccato` (`schede.txt` tenuto 70 ms
+all'avvio, 3 volte su 3: il registro dice "riletto", le due finestre tornano); `nascosta scheda`
+(`sessionReshown`: senza `finestre_separate`, la principale nascosta torna visibile con la
+cartella da fuori, file con `aperto=` e una finestra). Un blocco oltre i 100 ms perde la sessione:
+`docs/da-sistemare.md`, "Da decidere". Da provare:
+
+- schede.txt: con due copie in corso in due finestre, chiuse una dopo l'altra, torna l'ultima
+  chiusa anche se finisce dopo (provato a schermo con una copia sola e il Cestino; non con due
+  copie);
+- GPU: `finestre-prova.py persa` passata il 9/12; con la GPU persa a Windows 7/8 la CPU non gira a vuoto,
+  nemmeno con uno scorrimento in corso (Deduzione); la finestra rimasta sul suo WARP (`A.ownWarp`,
+  timer 4, `GPU_REGAIN`) e i tentativi di `GPU_RETRY_SLOW` non si possono provocare con
+  `ZF_GPU_PERSA`, che simula solo la perdita: Deduzione dal codice, non provati (anche il tetto
+  `GPU_REGAIN_TRIES` e il tentativo che resta nel registro);
+
 ## Riquadri, fase 5: trascinamento tra riquadri e scheda trascinata (z-f-dev, dicembre 2026)
 
 Dal prompt 043 (NOVITA 1.0.0-beta.13). Compilato senza avvisi con MSVC il 9/12. Provato da Claude
@@ -18,23 +52,30 @@ attivo (lista, percorso, scheda), spostamento e Ctrl+Z; scheda trascinata su un'
 attiva lì); sul bordo destro e sul bordo inferiore di un riquadro (area mostrata, scheda sola nel
 riquadro nuovo, attivo); l'unica scheda di un riquadro sul bordo di un altro (il suo riquadro si
 chiude); fuori dalla finestra (finestra nuova sulla cartella della scheda, dove si è rilasciato, il
-riquadro di partenza chiuso). Da provare:
+riquadro di partenza chiuso). Provato da Claude anche il 9/12 sera (stesso modo, finestra
+2300 × 1250): l'avviso "Spostato in …" non compare quando la cartella di destinazione è mostrata
+nell'altro riquadro e compare altrimenti; la scheda sul lato sinistro, sul bordo alto e in un angolo
+(vince il lato: l'area mostra la metà sinistra); l'unica scheda sul bordo del suo stesso riquadro:
+niente area e niente succede; con "Vai a" aperto il clic sulla scheda chiude Vai a e non la sposta
+(il guard `gotoIsOpen` non si raggiunge col mouse). Da provare:
 
-- file: l'avviso "Spostato in …" non compare più quando la cartella di destinazione è mostrata
-  nell'altro riquadro (correzione in `onFileJob`, ricompilata ma non riprovata); la lista del
-  riquadro non attivo scorre vicino ai bordi; l'hover si spegne lasciando il riquadro;
+- la lista del riquadro non attivo scorre vicino ai bordi; l'hover si spegne lasciando il riquadro;
 - scheda nella sua fila (linea d'inserimento, la scheda attiva resta attiva e il suo indicatore la
-  segue: con due schede dallo stesso titolo non si vede, usarne con titoli diversi); sui lati
-  sinistro e superiore e negli angoli; in Icone: le miniature della cartella spostata compaiono nel
-  riquadro nuovo;
-- l'unica scheda del suo riquadro sul bordo del suo stesso riquadro, o un riquadro stretto: niente
-  area; Esc a metà gesto (non si prova con gli strumenti: tasto con il mouse premuto) e rilascio al
-  centro: non succede niente; scheda con un caricamento in corso, mossa o staccata;
+  segue: con due schede dallo stesso titolo non si vede, usarne con titoli diversi); sul lato
+  superiore con più schede; in Icone: le miniature della cartella spostata compaiono nel riquadro
+  nuovo;
+- un riquadro stretto: niente area; Esc a metà gesto (non si prova con gli strumenti: tasto con il
+  mouse premuto) e rilascio al centro: non succede niente; scheda con un caricamento in corso,
+  mossa o staccata;
 - scheda "Questo PC" staccata: la finestra nuova è su Questo PC (provato da Claude il 9/12, dopo la
   correzione); con la barra delle applicazioni in alto o a sinistra, o su un secondo schermo, la
-  finestra nuova nasce dove si è lasciato il mouse (il posto è in coordinate dello schermo, ma
-  `SetWindowPlacement` vuole quelle dell'area di lavoro: probabile sbaglio, non provato); tasto
+  finestra nuova nasce dove si è lasciato il mouse (corretto il 9/12 togliendo lo scarto tra
+  area di lavoro e schermo principale, `tabDragCommit`; non provato con la barra spostata); tasto
   destro, centrale e rotellina con la scheda in mano non fanno niente;
+- (Zyruel) Esc con la scheda solo premuta (sotto la soglia): annulla e non svuota selezione o
+  filtro (serve un tasto con il mouse premuto: lo strumento lo rifiuta); un file trascinato con
+  "Vai a" aperto non ha bersaglio (come per la scheda, il clic fuori chiude Vai a); quanto dura il rilascio di una scheda (nel registro compare "scheda trascinata: rilascio lento"
+  solo oltre `LOG_MSG`: se non compare, è sotto la soglia);
 - l'unica scheda dell'unico riquadro trascinata fuori dalla finestra: cursore di divieto, non
   succede niente; staccata fuori da una finestra massimizzata o su un altro schermo;
 - (Zyruel) l'aspetto dell'area e della linea a 175%, il cartellino col titolo.

@@ -88,6 +88,19 @@ meglio o in modo diverso) e **Correzioni** (errori sistemati). Una parte senza v
 
 ### Correzioni
 
+- **Sessione salvata meglio:** con una finestra chiusa che aspetta la fine di una copia, quella che
+  si riapre dopo è l'ultima che si vedeva, non quella nascosta. Dopo un aggiornamento o un crash le
+  altre finestre sono già nel file mentre aspettano di aprirsi; se una finestra nuova non parte, o
+  `schede.txt` non si apre all'avvio per un attimo, la sessione di prima non si perde; un
+  installer che chiede di chiudere le app senza chiuderle non nasconde un crash successivo.
+
+- **Scheda trascinata fuori dalla finestra:** la finestra nuova nasce dove si è lasciato il mouse
+  anche con la barra delle applicazioni in alto o a sinistra; Esc con la scheda solo premuta non
+  svuota più selezione o filtro; con "Vai a" aperto non c'è bersaglio per la scheda né per i file.
+
+- **GPU persa:** con la GPU persa il ciclo dei messaggi non gira a vuoto; una finestra che resta sul
+  suo WARP riprova la GPU ogni 5 s; i ripristini di fila hanno una pausa.
+
 - **Memoria della GPU dopo la chiusura della prima finestra:** se la prima finestra si chiudeva
   mentre la GPU stava ancora partendo, con altre finestre aperte, il device preparato per lei
   restava fino alla fine del programma (circa 26 MB di memoria video). Ora si libera.

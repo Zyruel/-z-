@@ -92,7 +92,7 @@ static void tabDragTarget(int x, int y) {
         if (A.panes.size() > 1 || A.tabs.size() > 1) d.kind = TDK_WINDOW; // l'unica scheda della finestra non ha da dove staccarsi
         return;
     }
-    if (OP.open || A.menu.open || statsAt(x, y)) return;
+    if (OP.open || gotoIsOpen() || A.menu.open || statsAt(x, y)) return;
     int home = tabDragIndex(d);
     for (int k = 0; k < (int)A.panes.size(); k++) {
         const PaneState& s = paneSt(k);
@@ -185,7 +185,13 @@ static void tabDragCommit(const TabDragState& d) {
         POINT p = d.pt;
         ClientToScreen(A.hwnd, &p);
         int w = wp.rcNormalPosition.right - wp.rcNormalPosition.left, h = wp.rcNormalPosition.bottom - wp.rcNormalPosition.top;
-        int gx = p.x - (int)(w * ui::TAB_WINDOW_GRAB), gy = p.y - (int)A.tabH / 2;
+        // SetWindowPlacement vuole le coordinate dell'area di lavoro (l'origine è l'angolo dell'area di
+        // lavoro dello schermo principale), il mouse è in coordinate dello schermo: con la barra delle
+        // applicazioni in alto o a sinistra la finestra nascerebbe spostata
+        MONITORINFO mi = { sizeof(mi) };
+        POINT origin = {};
+        if (GetMonitorInfoW(MonitorFromPoint(POINT{ 0, 0 }, MONITOR_DEFAULTTOPRIMARY), &mi)) origin = { mi.rcWork.left - mi.rcMonitor.left, mi.rcWork.top - mi.rcMonitor.top };
+        int gx = p.x - origin.x - (int)(w * ui::TAB_WINDOW_GRAB), gy = p.y - origin.y - (int)A.tabH / 2;
         RECT place = { gx, gy, gx + w, gy + h }; // il mouse resta sulla sua fila di schede
         if (alone) paneClose(d.pane);
         winOpenNew(path, std::wstring(), &place, pc);
@@ -211,8 +217,15 @@ static bool tabDragEnd(bool commit) {
     A.tdrag = TabDragState(); // prima del rilascio del mouse: WM_CAPTURECHANGED non ci rientra
     if (GetCapture() == A.hwnd) ReleaseCapture();
     A.dirty = true;
-    if (d.on && commit) tabDragCommit(d);
-    return d.on;
+    if (d.on && commit) {
+        double t0 = nowMs();
+        tabDragCommit(d);
+        double ms = nowMs() - t0;
+        if (ms > ui::LOG_MSG) hitchLog("scheda trascinata: rilascio lento", (unsigned)d.kind, ms);
+    }
+    // Il rilascio senza trascinamento è un clic sulla scheda (prosegue); Esc invece annulla anche la
+    // scheda solo premuta, e non deve continuare nella catena (selezione, filtro)
+    return commit ? d.on : true;
 }
 
 static bool tabDragUp() { return tabDragEnd(true); }

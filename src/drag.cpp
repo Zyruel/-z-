@@ -137,8 +137,8 @@ static void dropTargetIn(int x, int y) {
     DD.kind = DT_NONE; DD.index = DD.favAt = -1;
     DD.targetPreview = false;
     DD.path.clear(); DD.name.clear();
-    // Sopra le opzioni o il pannello F12 niente bersaglio: si rilascerebbe in ciò che coprono, senza vederlo
-    if (OP.open || !A.cur || statsAt(x, y)) return;
+    // Sopra le opzioni, "Vai a" o il pannello F12 niente bersaglio: si rilascerebbe in ciò che coprono, senza vederlo
+    if (OP.open || gotoIsOpen() || !A.cur || statsAt(x, y)) return;
     auto set = [&](int kind, int index, const std::wstring& path) {
         DD.kind = kind; DD.index = index; DD.path = path; DD.name = tabTitleFor(path);
     };

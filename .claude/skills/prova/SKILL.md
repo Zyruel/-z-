@@ -115,10 +115,11 @@ può (con il controllo dello schermo); altrimenti gli si chiede uno screenshot. 
 
 ## 3. Le altre prove in `prove\`
 
-- `cartella.sh <nome> [numero di file] [--apri]`: la cartella di prova con file finti (file-NN,
+- `cartella.sh <nome> [numero di file] [--apri [--misura L A]]`: la cartella di prova con file finti (file-NN,
   testo, JSON, XML, Markdown, un binario, sottocartelle, uno zip, un collegamento, file e cartella
   nascosti) in `%LOCALAPPDATA%\Temp\z-f-prova\<nome>`, rifatta da capo; stampa il percorso Windows
-  e, con `--apri`, il PID della finestra di prova. `cartella.sh --via <nome>` la toglie. Al posto
+  e, con `--apri`, il PID della finestra di prova (con `--misura L A` portata a L × A pixel veri, come
+  `sposta.ps1`). `cartella.sh --via <nome>` la toglie. Al posto
   di `mkdir` e `rm -rf "$S/…"` a mano (4 blocchi della guardia zw nella 1.0.0-beta.11).
   **Si cancellano solo elementi di prova** (le cartelle di `cartella.sh`, quelle fatte dalla
   sessione nello scratchpad, i `.tmp` di prova in `%APPDATA%\z-f-dev`), e con il percorso scritto
@@ -179,7 +180,18 @@ può (con il controllo dello schermo); altrimenti gli si chiede uno screenshot. 
   alla chiusura di ogni finestra, `devFrameStats`, solo `ZF_DEV`; con `--exe` della build di prima
   per il confronto della memoria), `persa` (GPU persa simulata con `ZF_GPU_PERSA` e due finestre:
   una perdita, un ripristino per ognuna, tutte e due ridisegnano; il confronto dei pixel vuole la
-  rotellina verso dove la lista può scorrere, e con finestre larghe cambia poco); `apri [n]` lascia n
+  rotellina verso dove la lista può scorrere, e con finestre larghe cambia poco), `esterno
+  [separate]` (cartelle consegnate da fuori: scheda della finestra più in alto, o finestra nuova con
+  `finestre_separate`; anche con la prima chiusa), `riavvio [icona]` (il riavvio dopo un
+  aggiornamento: finestre e posti di prima, la ridotta a icona resta tale; `esterno` e `riavvio`
+  vogliono nessun altro z-f-dev aperto, anche con `--forza`), `nascosta` (due finestre, il Cestino
+  di 6000 file nella prima, tutte e due chiuse e una cartella da fuori con `finestre_separate`:
+  `schede.txt` torna "aperto=" con la sola finestra nuova; vuole anche lei nessun altro z-f-dev
+  aperto; con `nascosta scheda` senza `finestre_separate`: la principale nascosta torna visibile),
+  `crash` (due finestre, processo ucciso per PID: `schede.txt` resta con "aperto=" e le due
+  finestre, il processo nuovo le riapre) e `bloccato` (come `crash`, con `schede.txt` tenuto 70 ms
+  all'avvio, `ZF_BLOCCO_S`: le finestre tornano; oltre i 100 ms la sessione si perde, da-sistemare);
+  `apri [n]` lascia n
   finestre aperte per le prove a schermo e stampa PID e HWND (poi `rimetti`, a finestre chiuse).
   Usa una sua cartella con 200 `.txt` (`%LOCALAPPDATA%\Temp\z-f-prova\finestre`), rimette i dati
   di `%APPDATA%\z-f-dev` a processo finito, stampa le righe nuove del registro; vuole una build
@@ -486,9 +498,10 @@ della finestra"), e il codice dice il thread.
 - Riferimento (CLAUDE.md, principio 2): contenuto visibile a 64–80 ms dall'avvio, frame sotto
   1 ms. I tempi li danno la barra di stato, il pannello F12 e il registro.
 - **Avvio:** `prove\avvio.bat [volte] [exe]`, solo a PC libero; per un confronto
-  `bash prove/avvio-confronto.sh [-n giri] [--senza file.txt] <exe prima> <exe nuova> [-- argomenti]`:
+  `bash prove/avvio-confronto.sh [-n giri] [--subito] [--senza file.txt] <exe prima> <exe nuova> [-- argomenti]`:
   giri alternati, mediane di "contenuto", "primo fuoco" e "icone" con la differenza; parte solo
-  se il PC è fermo da 2 minuti (`libero.ps1`). La stessa build contro sé stessa (2/12, 3 giri):
+  se il PC è fermo da 2 minuti (`libero.ps1`), salvo `--subito`, solo quando Zyruel ha detto che
+  lo lascia fermo. La stessa build contro sé stessa (2/12, 3 giri):
   differenze entro 1–2 ms, il rumore da cui partire. Dà anche "frame" e "frame 90%" (tempo CPU di
   un frame, due decimali): così il frame si confronta senza schermo (prompt 032: 0,09 ms con la
   cartella utente). La build di prima deve avere la misura (dal prompt 032), altrimenti "-".

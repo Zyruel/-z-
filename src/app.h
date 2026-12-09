@@ -377,6 +377,8 @@ struct App : PaneState {
     HINSTANCE inst = nullptr;
     bool switched = false;    // ibrido: già passati alla GPU?
     bool gpuLost = false;     // device perso (driver reimpostato): non si disegna finché non c'è il nuovo
+    int gpuRegainTries = 0;   // tentativi falliti di tornare alla GPU da un WARP suo (GPU_REGAIN_TRIES)
+    bool ownWarp = false;    // dopo una perdita: la swapchain non si crea sul device nuovo e la finestra ha un WARP suo; un timer riprova la GPU (gpuRecovered)
     bool firstGpuPresent = false; // il prossimo Present è il primo su una swapchain nuova della GPU (log)
     int gpuRecoveries = 0;    // device ricreati dopo una perdita (F12)
     double gpuReadyAt = 0, lastInputAt = 0;
@@ -878,6 +880,8 @@ static void winOpenPlaced(const std::wstring& place, std::vector<std::wstring> l
 static void winPlaceSet(const std::wstring& place, HWND behind); // main.cpp: questa finestra al posto scritto da placeText, sotto behind
 static void sessionTouch();                          // tabs.cpp: schede o posto cambiati, schede.txt poco dopo
 static bool winsClosing();                           // main.cpp: WM_DESTROY, true se è l'ultima finestra del processo
+static void winHidden(bool on);                      // main.cpp: questa finestra è chiusa in attesa di un'operazione sui file (o torna visibile)
+static bool winsShownLast();                         // main.cpp: dopo winsClosing: nessuna finestra visibile resta (le altre sono nascoste in attesa)
 static void othersPost(UINT msg, WPARAM wp);         // main.cpp: un messaggio alle finestre di [z]f degli altri processi
 struct WinEntry { HWND hwnd; std::shared_ptr<WinLive> live; }; // una finestra del processo (main.cpp, g_wins)
 static uint64_t winsShare(const std::string& changed); // main.cpp: impostazioni di [z]f cambiate, alle altre finestre; il numero d'ordine
