@@ -155,7 +155,10 @@ static DWORD WINAPI watchThread(void* p) {
     // la stessa cartella; se no niente radici, e uno spostamento si segue col percorso vero. Nel caso
     // comune gli ultimi nomi sono uguali e il controllo (una domanda in più, in rete al server) non c'è
     PathRoots roots;
-    std::wstring real; // il percorso vero della cartella sopra
+    // Il percorso vero della cartella sopra. Si calcola una volta: finché i due handle sono aperti
+    // Windows non lascia rinominare né la cartella sopra né una più in alto (accesso negato, provato
+    // su NTFS locale; altrove non è garantito), quindi di norma non cambia
+    std::wstring real;
     if (pok) {
         real = finalPathOf(c->parent);
         if (_wcsicmp(lastName(real).c_str(), lastName(par).c_str()) == 0 || sameDir(c->parent, par))
@@ -387,9 +390,10 @@ static void onPreviewDirChanged(uint64_t gen, int what) {
     if (what == WATCH_UNAVAILABLE) return;
     A.prevNotifyCount++;
     if (w.changePending) return;
+    const bool armed = panesWatchPending(true); // un altro riquadro aspetta già: il timer 17 sta contando
     w.changePending = true;
     A.prevChangeAt = nowMs(); // F12: la rilettura si misura da qui
-    SetTimer(A.hwnd, 17, ui::WATCH_BATCH, nullptr);
+    if (!armed) SetTimer(A.hwnd, 17, ui::WATCH_BATCH, nullptr); // uno per la finestra: vedi onDirChanged
 }
 
 static void requestRefresh() {
@@ -431,6 +435,8 @@ static void watchTimerStop() {
 // riletta, ridarebbe i suoi avvisi d'errore all'arrivo di ogni altra chiavetta
 static void watchRetry(DWORD units) {
     if (!A.cur || A.loading || A.watching) return;
+    // "Questo PC" e uno zip non si osservano apposta (startWatch): rileggerli a ogni attivazione è inutile
+    if (A.cur->path.empty() || A.cur->zipLen) return;
     if (units && !(units & driveBit(A.cur->path))) return;
     startWatch(A.cur->path);
     A.changeAt = nowMs();
@@ -446,9 +452,12 @@ static void onDirChanged(uint64_t gen, int what) {
     A.changeLast = nowMs();
     if (what == WATCH_LOST) A.watching = false;
     if (!A.changePending) {
+        const bool armed = panesWatchPending(false); // un altro riquadro aspetta già: il timer 3 sta contando
         A.changePending = true;
         A.changeAt = A.changeLast;
-        SetTimer(A.hwnd, 3, ui::WATCH_BATCH, nullptr); // raggruppa le notifiche: una ricarica ogni WATCH_BATCH al massimo
+        // Il timer è uno per la finestra: ripartirebbe anche per i riquadri già in attesa, e con
+        // modifiche a giro tra due riquadri nessuno scatterebbe prima di 2 × WATCH_BATCH
+        if (!armed) SetTimer(A.hwnd, 3, ui::WATCH_BATCH, nullptr); // raggruppa le notifiche: una ricarica ogni WATCH_BATCH al massimo
     }
 }
 

@@ -1342,7 +1342,13 @@ static DWORD WINAPI netThread(void* p) {
     } else {
         // I watcher delle cartelle che erano aperte sull'unità (una per riquadro) chiudono i loro handle
         // da sé: si aspetta qui, sul thread, che l'abbiano fatto (in pratica pochi millisecondi), poi si disconnette
-        for (HANDLE w : j->watchers) { WaitForSingleObject(w, 5000); CloseHandle(w); }
+        // L'attesa è una sola per tutti i riquadri, non una per riquadro in fila
+        const ULONGLONG until = GetTickCount64() + ui::NET_WATCH_WAIT;
+        for (HANDLE w : j->watchers) {
+            ULONGLONG now = GetTickCount64();
+            WaitForSingleObject(w, now < until ? (DWORD)(until - now) : 0);
+            CloseHandle(w);
+        }
         j->watchers.clear();
         typedef DWORD(WINAPI * PFN_Cancel)(LPCWSTR, DWORD, BOOL);
         auto cancel = (PFN_Cancel)mprProc("WNetCancelConnection2W");

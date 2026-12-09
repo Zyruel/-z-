@@ -229,6 +229,7 @@ constexpr float PANE_DROP_EDGE = 0.25f; // scheda trascinata: fascia del corpo d
 // mouse va oltre il bordo, fino a questo multiplo
 constexpr float MARQUEE_SCROLL_MAX = 6;
 // Lavoro in background
+constexpr int NET_WATCH_WAIT = 5000; // ms: quanto la disconnessione di un'unità di rete aspetta che gli osservatori chiudano le cartelle (in tutto, non per riquadro)
 constexpr int WATCH_BATCH = 50;    // notifiche della cartella aperta raggruppate: al massimo una ricarica ogni tanto
 constexpr int SIDE_RELOAD = 5000;  // tornando a [z]f, unità e preferiti si rileggono se più vecchi di così
 constexpr int SESSION_SAVE_DELAY = 1000; // schede.txt dopo un cambio di schede o di posto: una scrittura per una serie di cambi (sessionTouch)

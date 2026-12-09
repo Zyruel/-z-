@@ -2835,7 +2835,7 @@ static int mdBarAt(int x, int y) {
 // Mentre se ne trascina la barra resta quella
 static void previewTableHover(int x, int y) {
     if (g_paneOther) return; // la rotellina su un riquadro non attivo: niente hover lì (DESIGN §7, "Riquadri")
-    int h =PV.barDrag >= 0 ? PV.barDrag : mdTableAt(x, y);
+    int h = PV.barDrag >= 0 ? PV.barDrag : mdTableAt(x, y);
     if (h != PV.mdHot) { PV.mdHot = h; A.dirty = true; }
 }
 // Rotellina di lato, o Maiusc+rotellina (notches: verso destra), sopra una tabella che scorre: la sposta

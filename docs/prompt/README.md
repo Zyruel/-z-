@@ -6,7 +6,6 @@
 
 | Prompt | Stato | Dopo | In parallelo con |
 | --- | --- | --- | --- |
-| [050 · Rilascio 1.0.0-beta.13: osservatori con più riquadri](050-rilascio-osservatori.md) | pronto | 049 | — |
 | [051 · Rilascio 1.0.0-beta.13: finestre, GPU e icone](051-rilascio-finestre-gpu.md) | pronto | 050 | — |
 | [052 · Rilascio 1.0.0-beta.13: le impostazioni della finestra nel profilo](052-rilascio-impostazioni-profilo.md) | pronto | 051 | — |
 | [053 · Rilascio 1.0.0-beta.13: DESIGN e ARCHITETTURA ripuliti](053-rilascio-documenti.md) | pronto | 052 | — |

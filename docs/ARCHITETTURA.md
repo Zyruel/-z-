@@ -845,6 +845,10 @@ condivise sono in `app.h`.
     superiore: se la cartella corrente viene rinominata o spostata la segue
     (`GetFinalPathNameByHandleW`); se viene eliminata o finisce nel Cestino, risale di un livello.
     Aprire e chiudere le cartelle osservate lo fa il thread.
+  - **Timer dei riquadri:** il 3 (lista) e il 17 (anteprima) sono uno per la finestra: una
+    notifica li arma solo se nessun altro riquadro aspetta già (`panesWatchPending`), così nessuno
+    aspetta più di `WATCH_BATCH`. Su NTFS locale la cartella sopra non si rinomina finché gli
+    handle sono aperti: il suo percorso vero non cambia sotto l'osservatore.
   - **Sottocartelle appena scritte:** NTFS tiene nella cartella sopra una copia delle date di ogni
     sottocartella e la aggiorna solo al primo accesso dopo una scrittura dentro. Aprendo una
     cartella, la lettura delle sottocartelle (dimensioni, anteprima) fa quell'accesso e arriva

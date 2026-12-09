@@ -11,6 +11,19 @@ schermo (`/prove-schermo`) o con gli script. Le voci vecchie si segnano quando u
 le incontra. Le idee per dopo sono in `docs/idee.md`, le piccole cose da sistemare in
 `docs/da-sistemare.md`; le versioni vecchie sono in `build\` (`z-f-0.N.exe`).
 
+## Osservatori con più riquadri (prompt 050, z-f-dev, dicembre 2026)
+
+Non provate a schermo (sessione senza controllo dello schermo): compilato senza avvisi con MSVC.
+Provato con uno script: su NTFS la rinomina di una cartella sopra quella osservata è negata finché
+gli handle sono aperti (punto 3 del prompt: niente da cambiare). Con due riquadri:
+
+- [ ] **Questo PC in un riquadro, clic ripetuti tra i due riquadri:** nessuna rilettura di
+      "Questo PC" nel registro (watchRetry esce subito, anche in uno zip).
+- [ ] **Modifiche a giro in due cartelle (due riquadri):** la rilettura di ognuno arriva entro
+      ~`WATCH_BATCH` dalla sua prima notifica, non dopo il doppio (timer 3 e 17 condivisi).
+- [ ] **Disconnessione di un'unità di rete aperta in due riquadri** (Zyruel, rete vera): la
+      disconnessione aspetta al più 5 s in tutto.
+
 ## Scheda trascinata: correzioni del rilascio 1.0.0-beta.13 (prompt 049, z-f-dev, dicembre 2026)
 
 Non provate a schermo (sessione senza controllo dello schermo): compilato senza avvisi con MSVC.

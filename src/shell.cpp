@@ -470,7 +470,8 @@ static DWORD WINAPI smThread(void* p) {
 
 // La finestra si chiude e il processo resta (winStateFree, dopo iconsWindowClosed che mette
 // WinLive::closed): i suoi thread del menu finiscono. WM_QUIT arriva in ordine con gli altri
-// messaggi: le richieste già in coda prima passano. Un menu ancora aperto si chiude, e così un
+// messaggi: le richieste in coda prima passano, quelle dopo si scartano (smThread); nella chiusura
+// normale non ce ne sono, perché closeDeferred aspetta shellMenuBusy. Un menu ancora aperto si chiude, e così un
 // dialogo modale di un comando in corso (il suo ciclo esce con WM_QUIT). I risultati non trovano
 // più la finestra e si liberano (PostMessageW fallisce). Un thread già finito (la sua finestra
 // nascosta non si è creata) non riceve niente: il suo handle tiene il numero fuori dall'uso

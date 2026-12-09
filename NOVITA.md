@@ -62,6 +62,10 @@ meglio o in modo diverso) e **Correzioni** (errori sistemati). Una parte senza v
 
 ### Ottimizzazioni
 
+- **Più riquadri, meno riletture:** attivare un riquadro su "Questo PC" o dentro uno zip non
+  rilegge più niente, e due riquadri che cambiano a giro non si fanno aspettare a vicenda. La
+  disconnessione di un'unità di rete aspetta al più 5 secondi in tutto, non per riquadro.
+
 - **Nuova cartella e Nuovo file anche nel menu di un file:** valgono per la cartella mostrata, e
   non serve più cercare uno spazio vuoto nella lista.
 
