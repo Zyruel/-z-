@@ -32,6 +32,7 @@ passata sola, con `prove\dev.bat` e una cartella di prova (`prove/cartella.sh`).
 - [ ] (Zyruel) [da «Schede del primo riquadro (prompt 047)»] A 175%: il blocco ⚙ profili ▯ sopra la barra laterale a 150 e a 252 px, con un nome di profilo lungo (si accorcia, ▯ resta tutto dentro), e la prima scheda a filo con quelle degli altri riquadri.
 - [ ] (Zyruel) [da «Riquadri nei profili e nelle finestre riaperte»] A 175%: un profilo con 3 riquadri riaperto, finestra dalla misura minima dei riquadri (`panesFit`: cornice di Windows e barra del titolo a 175%), anteprime di ogni riquadro al loro posto.
 - [ ] (Zyruel) [da «Scheda trascinata: guide visibili (prompt 048)»] A 175% e col mouse vero: la croce di guide (40 px, 6 px tra i riquadretti) è della misura giusta, le icone sono nitide e la guida scelta cambia colore senza scatti; se l'aspetto va bene lo si segna Deciso in DESIGN §7 ("Proposta di Claude" per ora). Anche il tema chiaro: il testo scuro sulla guida al 60% si legge.
+- [ ] (Zyruel) [da «"Vai a" esegue file e comandi (prompt 054)»] A 175%: in "Vai a" la riga "Esegui:" (icona e testo) si legge come le altre voci del pannello, e il suo tooltip (programma, parametri, cartella di lavoro) sta nella finestra.
 - [ ] (Zyruel) [da «Riquadri, fase 5: trascinamento tra riquadri e scheda trascinata»] l'aspetto della linea d'inserimento a 175%, il cartellino col titolo.
 - [ ] (Zyruel) [da «Riquadri, fase 4: osservatori, icone e miniature di tutti i riquadri»] A 175%: 4 riquadri in Icone con immagini, le miniature nitide e nessun riquadro vuoto.
 - [ ] (Zyruel) [da «Riquadri, fase 3: dividere, disegnare e attivare»] A 175%: 1, 2 e 3 riquadri, finestra stretta; il bordo di 1 px tra i riquadri si
@@ -92,6 +93,16 @@ passata sola, con `prove\dev.bat` e una cartella di prova (`prove/cartella.sh`).
   cartella aperta da fuori»] L'opzione "Una finestra per ogni cartella aperta da fuori" (Ctrl+, →
   Integrazione con Windows): l'interruttore si accende e si spegne, e la nota, più lunga di prima,
   si legge intera e va a capo bene.
+
+## "Vai a" esegue file e comandi (prompt 054, z-f-dev, dicembre 2026)
+
+Il resto della sezione l'ha provato Claude il 9/12 (tasti veri e catture dei pixel con
+`prove\finestre-prova.py`, a 100%): riga "Esegui:", Invio, parametri, cartella di lavoro, cartelle,
+completamento `.exe`, ↓ e Tab, Ctrl+Invio, clic centrale, `.dll` con avviso e senza finestre di
+Windows, tooltip, registro pulito.
+
+- [ ] (Zyruel) Un programma che chiede l'amministratore, con UAC rifiutato: nessun avviso nella barra
+  di stato (`ERROR_CANCELLED`, `gotoRunFail`). Serve la tua mano sulla finestra di UAC.
 
 ## Riquadri, fase 5: trascinamento tra riquadri e scheda trascinata (z-f-dev, dicembre 2026)
 

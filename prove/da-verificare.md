@@ -11,26 +11,6 @@ schermo (`/prove-schermo`) o con gli script. Le voci vecchie si segnano quando u
 le incontra. Le idee per dopo sono in `docs/idee.md`, le piccole cose da sistemare in
 `docs/da-sistemare.md`; le versioni vecchie sono in `build\` (`z-f-0.N.exe`).
 
-## "Vai a" esegue file e comandi (prompt 054, z-f-dev, dicembre 2026)
-
-Provato da Claude senza schermo: `build\vai-a-esegue-prova.exe` (28 casi su `runAnalyze`, più il tempo: 12 ms nel caso peggiore; percorso,
-parametri, virgolette, spazi senza virgolette, `%WINDIR%`, `notepad`, `cmd /k dir`, nomi relativi,
-`.\`, `..`, cartelle, ".exe" non indovinato con un percorso) passati; compilato senza avvisi con MSVC.
-Il lancio e la riga a schermo non sono stati provati (nessuno al PC). In una cartella di prova con
-`prove/cartella.sh`, aprendo "Vai a" (Ctrl+P):
-
-- [ ] Scrivere `C:\Windows\notepad.exe`: in cima la riga "Esegui:" attiva con l'icona; Invio apre
-      Blocco note e il pannello si chiude. Con `C:\Windows\notepad.exe file-01.txt` dalla cartella di
-      prova (o `notepad file-01.txt`): il file si apre.
-- [ ] `cmd /k dir`: la console parte nella cartella di prova (si vede nel prompt).
-- [ ] Una cartella (`C:\Windows`, un nome di sottocartella): nessuna riga, Invio naviga come prima.
-- [ ] Scrivendo `C:\Windows\notepad.ex` la riga non c'è; completando `.exe` compare subito; ↓ passa
-      alle cartelle, Tab sulla riga non fa niente, Ctrl+Invio e clic centrale sulla riga lanciano.
-- [ ] Un file che non si può lanciare (un `.dll` o un programma che chiede l'amministratore e si
-      rifiuta): avviso nella barra di stato, nessuna finestra di Windows (con UAC rifiutato, nessun avviso).
-- [ ] Il tooltip della riga dice programma, parametri e cartella di lavoro; a 175% la riga si legge
-      come le altre voci. Il log (`build\z-f-log.txt`) non ha voci nuove.
-
 ## Correzioni della revisione del rilascio 1.0.0-beta.13 (z-f-dev, dicembre 2026)
 
 Compilate senza avvisi con MSVC e zig il 9/12; non provate a schermo (pubblicata senza, scelta di

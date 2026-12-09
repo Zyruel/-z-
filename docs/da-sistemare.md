@@ -83,6 +83,16 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
   `mqAxisLost` in `listmouse.cpp`), che chiude il rettangolo solo quando le linee cambiano asse;
   nell'anteprima lo zoom restava in Icone. Se nella lista uno zoom dentro Icone lo lascia
   continuare, la voce si toglie.
+- [ ] **"Vai a": sotto la riga "Esegui:" resta la voce col testo scritto e l'icona della cartella**
+  (visto da Claude il 9/12 nelle prove del prompt 054, z-f-dev a 100%: scrivendo
+  `C:\Windows\notepad.exe` o `notepad.exe file-01.txt` la seconda riga ripete il comando intero con
+  l'icona di una cartella; stessa cosa con `C:\Windows\notepad.ex`, dove non c'è nemmeno "Esegui:").
+  È la voce "percorso scritto" (`dir == -2`, `goto.cpp`, "si può comunque provare ad aprirlo"), che
+  c'era già prima di "Esegui:", e `docs/DESIGN.md` non dice che cosa deve mostrare per un testo che
+  non è una cartella. Con `.ex` Invio dà l'avviso "Percorso non trovato: C:\Windows\notepad.ex
+  (codice 3)" e resta nella cartella (provato). Strade: lasciarla (è l'avviso di sempre per un
+  percorso che non c'è); oppure toglierla quando c'è la riga "Esegui:" e il testo non esiste come cartella
+  (meno rumore, ma con `.ex` la lista resterebbe vuota: "Nessuna cartella").
 
 ## Da correggere
 

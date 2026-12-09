@@ -203,7 +203,16 @@ può (con il controllo dello schermo); altrimenti gli si chiede uno screenshot. 
   diversi, png, memoria, chiudi) si usano da uno script dello scratchpad con
   `runpy.run_path(…)["Prova"]()`, come scritto in cima. Per mettere davanti una finestra serve
   `davanti` (un Alt vero): `SetWindowPos(HWND_TOP, SWP_NOACTIVATE)` da un altro processo torna 1
-  ma non cambia l'ordine sopra quella attiva (5/12, prompt 034). Tutte le prove passate il 4/12 a 100%;
+  ma non cambia l'ordine sopra quella attiva (5/12, prompt 034). Tutte le prove passate il 4/12 a 100%.
+  **Come libreria serve anche per provare una funzione a schermo senza lo strumento dello schermo**
+  (e quindi senza il permesso da concedere): da uno script dello scratchpad `Prova().avvia(cartella)`,
+  `davanti`, `tasto`, `scrivi`, `png` e `cattura.ps1` per una zona; i processi lanciati si cercano con
+  `processi()` prima e dopo e si chiudono per PID. Il mouse vero (un `SendInput` assoluto, per il
+  tooltip o un clic centrale) si manda solo dopo `_nostra_davanti()`, e a passi ravvicinati: un
+  salto solo non fa partire il tooltip. Le coordinate di un punto del PNG di `png()` valgono dal
+  `GetWindowRect` della finestra, non dall'area interna. Serve il PC fermo (`libero.ps1`); una
+  schermata intera mostra il desktop di Zyruel: per il pannello bastano le zone. Il DPI del PC è
+  `GetDpiForSystem()`: a 96 le prove a 175% restano a Zyruel (prompt 054, 9/12);
 - `riquadri-prova.py <prova>` (`python -I -X utf8 prove/riquadri-prova.py …`, usa `finestre-prova.py`
   e le sue regole): i riquadri salvati e riaperti, con finestre vere. `crash` (3 riquadri, processo
   ucciso per PID: il testo di `schede.txt` torna uguale), `profilo` (salva con "Crea profilo…",

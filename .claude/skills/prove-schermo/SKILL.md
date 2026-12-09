@@ -29,8 +29,11 @@ contesto (60 prove, picco 375k); quelle che hanno anche corretto no (45 giri olt
   di prova, PID); se le prove cambiano profili, preferiti o impostazioni,
   `bash prove/dati-dev.sh salva` prima. I casi particolari (anteprima, griglia, formattata) con gli
   script `*-prova.py` di `prove\`.
-- **Il permesso:** "sta per comparire la richiesta, premi Consenti", poi `request_access` come in
-  `/prova` §4.
+- **Il permesso:** prima si prova senza: se la voce è un pannello, una tastiera, un tooltip o un
+  lancio, la fa uno script con `finestre-prova.py` come libreria (`/prova` §3), a PC fermo, senza
+  permesso e senza lo strumento dello schermo (prompt 054: tutte e 6 le voci, una sessione sola).
+  Solo se serve davvero lo strumento (un clic dove lo script non arriva, una finestra non nostra):
+  "sta per comparire la richiesta, premi Consenti", poi `request_access` come in `/prova` §4.
 
 ## 2. Le prove
 
