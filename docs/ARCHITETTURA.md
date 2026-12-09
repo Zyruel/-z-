@@ -1224,9 +1224,17 @@ condivise sono in `app.h`.
     trovato".
   - **Il nome sul pulsante** lo misura `titleLayout` (`app.cpp`, la barra del titolo: `layout()`
     la chiama a ogni frame, e da sola `tabNew`, `tabClose`, `tabsRestore` e `tabsReplace`, perché i
-    clic tra un cambio di schede e il frame dopo trovino la geometria giusta): prende lo spazio che
-    resta dopo le schede aperte, ognuna larga `TAB_MIN`. Un `textWidth` per chiamata, solo con un
-    profilo in uso.
+    clic tra un cambio di schede e il frame dopo trovino la geometria giusta). Il nome prende lo spazio
+    che resta della larghezza che la barra laterale ha (o avrebbe, nascosta: `min(sideWidth,
+    sideMaxW())`), così ▯ non si sposta nel mostrarla e nasconderla; con la barra nascosta prende
+    al più quello che resta dopo le schede aperte, ognuna larga `TAB_MIN`. Un `textWidth` per
+    chiamata, solo con un profilo in uso.
+  - **Le schede del primo riquadro** cominciano a `max(paneX, fine del blocco) + GAP_S`
+    (`tabStripX`), quindi a `paneX + GAP_S` come negli altri riquadri. ▯ è `CH_SIDEBAR` in
+    `chromeRect`, della barra del titolo come ⚙. `panesMinSize` conta la barra laterale al suo minimo
+    (`SIDE_MIN`) anche con un riquadro solo, senza dipendere dalla larghezza di adesso; `sideMaxW`
+    la ferma prima che stringa il riquadro sotto `PANE_MIN_W`; `sidebarToggle` chiama `panesFit`
+    mostrandola; `g_dpiTo` dà i minimi con la scala di arrivo durante `WM_DPICHANGED`.
   - *Misurato* (1/12/2026, `--prova-avvio`, 8 giri alternati, mediane di "contenuto" e "icone"):
     con `profili.txt` (2 profili) 41,1 e 68,0 ms, senza 49,9 e 76,7 (la variazione da un avvio
     all'altro è 36–112 ms); un profilo in una finestra nuova (`--profilo=Lavoro`: 2 schede,

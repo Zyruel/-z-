@@ -11,6 +11,37 @@ schermo (`/prove-schermo`) o con gli script. Le voci vecchie si segnano quando u
 le incontra. Le idee per dopo sono in `docs/idee.md`, le piccole cose da sistemare in
 `docs/da-sistemare.md`; le versioni vecchie sono in `build\` (`z-f-0.N.exe`).
 
+## Schede del primo riquadro (prompt 047, z-f-dev, dicembre 2026)
+
+Compilato senza avvisi con MSVC. Provato da Claude il 9/12 (PC fermo, finestre vere di z-f-dev,
+pixel catturati, tasti veri; clic con `WM_LBUTTONDOWN` alla finestra): la prima scheda di ogni
+riquadro in alto comincia a 4 px dal bordo del suo riquadro con 2 e con 3 riquadri, barra laterale
+a 252 e a 150 px (anche con un nome di profilo lungo: si accorcia a "Pro…", ▯ resta dentro la
+barra); con la barra nascosta le schede cominciano dopo il blocco; finestra stretta con 13 schede e
+nome lungo; ▯ nella barra del titolo mostra e nasconde la barra, anche con il secondo riquadro
+attivo (prima scheda a 256 → 118 → 256). Provato anche (messaggi del mouse mandati alla finestra,
+senza mouse vero): la linea d'inserimento di una scheda trascinata nel primo riquadro cade tra la
+scheda 1 e la 2 (x 475–476 con la barra visibile, 337–338 nascosta, sempre sul confine) e davanti
+alla prima (255–256); una scheda lasciata davanti alla prima diventa la prima e attiva; il fondo di
+▯ si evidenzia sotto il mouse; il tasto destro su ▯ non apre menu. Registro pulito. Da provare:
+
+- il tooltip di ▯ ("Nascondi/Mostra la barra laterale"), anche quando il riquadro attivo è un
+  altro: coi messaggi mandati alla finestra non compare, serve il mouse vero;
+- il tasto destro sullo spazio tra il blocco e la prima scheda: menu di sistema e trascinamento
+  della finestra (HTCAPTION: non si prova coi messaggi alla finestra);
+- ← → ↑ della riga del percorso, ora senza ▯, cominciano al bordo della finestra sopra la barra;
+- la larghezza minima con la barra laterale aperta (ora `SIDE_MIN` + `PANE_MIN_W`: provata con
+  `SetWindowPos` a 100%, da 300, 800 e 1200 px la finestra si ferma sempre a 490 px di area interna,
+  e a barra nascosta a 404; con la barra nascosta e poi Ctrl+B la finestra si allarga a 490). Da
+  provare: stringendo col mouse, e un giudizio di Zyruel se il nuovo minimo va bene;
+- una finestra agganciata a metà schermo su uno schermo stretto o a scala alta (1366 px a 150%, o
+  1920 px oltre il 196%): il minimo con la barra aperta (490 px logici) non ci sta, e Ctrl+B con la
+  barra nascosta la allarga e perde l'aggancio. Un limite voluto: da dire a Zyruel se pesa;
+- una finestra salvata prima di questa modifica più stretta di 490 px con la barra aperta, riaperta:
+  nessuno la allarga all'avvio (`panesFit` parte solo da ▯/Ctrl+B e dai riquadri); da provare;
+- il passaggio tra due monitor con scala diversa (150% → 100%): la finestra non si allarga più del
+  dovuto (`g_dpiTo`, `WM_DPICHANGED`); non provato, un solo monitor.
+
 ## Riquadri nei profili e nelle finestre riaperte (z-f-dev, dicembre 2026)
 
 Prompt 044. Compilato senza avvisi con MSVC e zig. Provato da Claude il 9/12 (PC fermo, finestre

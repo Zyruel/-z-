@@ -1,12 +1,12 @@
 // [z]f — cornice della finestra disegnata da [z]f: le schede stanno nella barra del titolo.
 //
-//   [⚙] [▤ profilo ˅] [scheda][scheda][+]   ·····trascina·····   [–][□][×]
-//   [▯][←][→][↑]  Questo PC › Disco locale (C:) › Users        [☆][˅][◨]
+//   [⚙][▤ profilo ˅][▯]│[scheda][scheda][+]   ·····trascina·····   [–][□][×]
+//    [←][→][↑]  Questo PC › Disco locale (C:) › Users               [☆][˅][◨]
 //
-// La barra del titolo è della finestra (schede, opzioni, pulsanti di sistema); la riga del percorso
-// di quello che si guarda (navigazione, preferito, pannelli). ▯ e ◨ sono gemelli: stessa riga,
-// ognuno sopra il bordo del pannello che apre. ◨ apre e chiude l'anteprima dove sta; ˅ accanto,
-// come la metà di un pulsante doppio, apre il menu della posizione (a destra o in basso).
+// La barra del titolo è della finestra (opzioni, profili, barra laterale, schede, pulsanti di
+// sistema); la riga del percorso di quello che si guarda (navigazione, preferito, anteprima). ◨ apre
+// e chiude l'anteprima dove sta; ˅ accanto, come la metà di un pulsante doppio, apre il menu della
+// posizione (a destra o in basso).
 //
 // L'area client arriva fino al bordo superiore (WM_NCCALCSIZE); WM_NCHITTEST dice a Windows cos'è
 // ogni punto: bordo superiore per ridimensionare, spazio vuoto per trascinare (doppio clic:
@@ -16,7 +16,8 @@
 
 // La vista (Dettagli, Elenco, Icone) non è qui: sta nella barra di stato, accanto ai contatori
 enum ChromeId { CH_NONE = -1, CH_OPTIONS = 1, CH_MIN, CH_MAX, CH_CLOSE, // barra del titolo
-               CH_SIDEBAR, CH_BACK, CH_FWD, CH_UP,                      // riga del percorso, a sinistra
+               CH_SIDEBAR,                                              // barra del titolo, dopo i profili: la barra laterale
+               CH_BACK, CH_FWD, CH_UP,                                  // riga del percorso, a sinistra
                CH_STAR, CH_PREVIEW_POS, CH_PREVIEW,                     // a destra
                CH_PROFILE };                                            // barra del titolo, dopo ⚙: i profili
 
@@ -63,9 +64,9 @@ struct Chrome {
 };
 static thread_local Chrome CH; // della finestra: thread_local diretto, solo inizializzazioni costanti (base.h, ZF_WIN)
 
-// Rettangoli dei pulsanti (coordinate client). Quelli della barra del titolo (⚙, profili, – □ ×)
+// Rettangoli dei pulsanti (coordinate client). Quelli della barra del titolo (⚙, profili, ▯, – □ ×)
 // sono della finestra: in alto a sinistra e in alto a destra, in qualunque riquadro. Quelli della
-// riga del percorso sono del riquadro di App, ▯ solo in quello in alto a sinistra (DESIGN §10)
+// riga del percorso sono del riquadro di App (DESIGN §10)
 static bool chromeRect(int id, float& x, float& y, float& w, float& h) {
     float W = (float)G.w, X1 = A.rowX1;
     switch (id) {
@@ -74,9 +75,9 @@ static bool chromeRect(int id, float& x, float& y, float& w, float& h) {
     case CH_MIN:     x = W - A.capW * 3;   y = 0; w = A.capW; h = A.tabH; return true;
     case CH_MAX:     x = W - A.capW * 2;   y = 0; w = A.capW; h = A.tabH; return true;
     case CH_CLOSE:   x = W - A.capW;       y = 0; w = A.capW; h = A.tabH; return true;
-    case CH_SIDEBAR: case CH_BACK: case CH_FWD: case CH_UP: // a sinistra: ▯ ← → ↑
-        if (id == CH_SIDEBAR && !A.firstPane) return false;
-        x = A.rowX0 + px(ui::GAP_S) + (id - CH_SIDEBAR - (A.firstPane ? 0 : 1)) * A.navW; y = A.pathY + floorf((A.topH - A.rowH) * 0.5f);
+    case CH_SIDEBAR: x = A.btnW + A.profW; y = 0; w = A.btnW; h = A.tabH; return true; // dopo i profili
+    case CH_BACK: case CH_FWD: case CH_UP: // a sinistra: ← → ↑
+        x = A.rowX0 + px(ui::GAP_S) + (id - CH_BACK) * A.navW; y = A.pathY + floorf((A.topH - A.rowH) * 0.5f);
         w = A.navW; h = A.rowH; return true;
     case CH_STAR: case CH_PREVIEW_POS: case CH_PREVIEW: // a destra: ☆ ˅ ◨ (˅ più stretto)
         y = A.pathY + floorf((A.topH - A.rowH) * 0.5f);
@@ -115,6 +116,7 @@ static void sidebarToggle() {
     A.sideVisible = !A.sideVisible;
     A.sideHover = -1;
     A.hover = -1;
+    if (A.sideVisible && !g_inPane && !g_paneOther) panesFit(); // una finestra stretta non ha posto per la barra e per la fila di schede: si allarga
     settingsSave();
     A.dirty = true;
 }
@@ -267,7 +269,7 @@ static void drawChromeButton(int id, bool toolbar) {
     uint32_t cp = 0;
     switch (id) {
     case CH_OPTIONS: cp = IC_SETTINGS; break;
-    case CH_SIDEBAR: cp = IC_SIDEBAR; if (A.sideVisible) col = C_TEXT; break; // aperta: come ◨ con l'anteprima
+    case CH_SIDEBAR: cp = IC_SIDEBAR; col = A.sideVisible ? C_TEXT : C_DIM; break; // aperta: come ◨ con l'anteprima
     case CH_MIN:     cp = IC_MIN; break;
     case CH_MAX:     cp = IsZoomed(A.hwnd) ? IC_RESTORE : IC_MAX; break;
     case CH_CLOSE:   cp = IC_WCLOSE; break;
@@ -280,7 +282,7 @@ static void drawChromeButton(int id, bool toolbar) {
         if (fav) col = C_ACCENT;
         break;
     }
-    case CH_PREVIEW: // il lato dove sta; aperta: come ▯ con la barra laterale
+    case CH_PREVIEW: // il lato dove sta; aperta: come ▯ con la barra laterale (nella barra del titolo)
         cp = A.prevBottom ? IC_PREVIEW_BOTTOM : IC_PREVIEW;
         if (A.prevOpen) col = C_TEXT;
         break;
@@ -304,7 +306,7 @@ static void drawChromeProfile() {
     float iw = (float)F.lineH, cx = x + px(ui::GAP_S);
     drawUiIcon(cx, y, iw, h, IC_PROFILE, C_TEXT);
     cx += iw;
-    if (A.profNameW > 0) { // la larghezza la decide titleLayout, con lo spazio della barra e le schede aperte
+    if (A.profNameW > 0) { // la larghezza la decide titleLayout, con lo spazio della barra laterale (e le schede aperte, se è nascosta)
         cx += px(ui::GAP_S);
         drawText(cx, y + floorf((h - F.lineH) * 0.5f), A.profile.c_str(), (int)A.profile.size(), C_TEXT, cx + A.profNameW);
         cx += A.profNameW;
@@ -316,13 +318,13 @@ static void drawChromeTitle(double dt) {
     hoverFadeUpdate(CH.fade, CH.hover, dt);
     drawChromeButton(CH_OPTIONS, false);
     drawChromeProfile();
+    drawChromeButton(CH_SIDEBAR, false);
     drawChromeButton(CH_MIN, false);
     drawChromeButton(CH_MAX, false);
     drawChromeButton(CH_CLOSE, false);
 }
 
 static void drawChromeToolbar() {
-    drawChromeButton(CH_SIDEBAR, true);
     drawChromeButton(CH_BACK, true);
     drawChromeButton(CH_FWD, true);
     drawChromeButton(CH_UP, true);

@@ -138,9 +138,14 @@ static void fltLayout() {
     A.fltWant = floorf(std::min(px(ui::FILTER_W), (A.listR - A.listX) * ui::FILTER_MAX));
 }
 
-// La fila di schede del riquadro di App: [⚙] [profili ˅] schede [+] · spazio per trascinare ·
-// [–][□][×]. ⚙ e profili solo nel riquadro in alto a sinistra, i pulsanti di sistema solo in quello in
-// alto a destra, lo spazio per trascinare in ogni riquadro in alto (DESIGN §10, "Barra del titolo").
+static float sideMaxW(); // più sotto: serve a titleLayout
+
+// La fila di schede del riquadro di App: [⚙] [profili ˅] [▯] schede [+] · spazio per trascinare ·
+// [–][□][×]. Il blocco ⚙ profili ▯ solo nel riquadro in alto a sinistra, sopra la barra laterale: le
+// schede cominciano comunque a GAP_S dal bordo del loro riquadro, come negli altri; solo con la barra
+// nascosta (non c'è un riquadro che cominci dopo il blocco) cominciano dopo di lui. I pulsanti di
+// sistema solo nel riquadro in alto a destra, lo spazio per trascinare in ogni riquadro in alto
+// (DESIGN §10, "Barra del titolo").
 // Da layout, e da sola quando cambia il numero di schede (tabs.cpp) o finisce la tenuta
 // (titleHoldRelease): la lista non va rifatta
 static void titleLayout() {
@@ -151,21 +156,27 @@ static void titleLayout() {
     float right = A.rowX1 - (A.lastPane ? A.capW * 3 : 0) - (A.topRow ? px(ui::DRAG_MIN) : 0) - A.rowH * ui::TAB_PLUS_W;
     float x0 = A.rowX0;
     if (A.firstPane) {
-        // Profili: icona, nome del profilo in uso (se c'è, fino a PROFILE_NAME_MAX), ˅ (chrome.cpp). Il
-        // nome prende solo lo spazio che resta dopo le schede aperte, ognuna larga TAB_MIN, "+",
-        // DRAG_MIN e i pulsanti di sistema: in una finestra stretta, o con molte schede, si accorcia, e
-        // se non ci sta resta solo icona e ˅ (il tooltip lo dice)
+        // Profili: icona, nome del profilo in uso (se c'è, fino a PROFILE_NAME_MAX), ˅ (chrome.cpp).
+        // Il blocco ⚙ profili ▯ sta sopra la barra laterale e il nome prende lo spazio che resta della sua
+        // larghezza (a SIDE_MIN poco o niente: allora solo icona e ˅, il tooltip dice il nome). Con la barra
+        // nascosta si conta la larghezza che avrebbe da visibile, così ▯ non scivola sotto il mouse quando
+        // lo si clicca per mostrarla o nasconderla. Con la barra nascosta le schede vengono dopo il blocco: il nome prende al più lo
+        // spazio che resta dopo le schede aperte, ognuna larga TAB_MIN, "+", DRAG_MIN e i pulsanti di sistema
         float profFixed = px(ui::GAP_S) * 2 + (float)F.lineH * 2 + px(ui::GAP_XS);
-        float tabsMin = px(ui::TAB_MIN) * (float)std::max<size_t>(1, A.tabs.size());
-        float nameRoom = right - x0 - A.btnW - profFixed - px(ui::GAP_S) * 2 - tabsMin;
+        float nameRoom = std::min(px(A.sideWidth), sideMaxW()) - A.btnW * 2 - profFixed - px(ui::GAP_S);
+        if (A.sideW <= 0) {
+            float tabsMin = px(ui::TAB_MIN) * (float)std::max<size_t>(1, A.tabs.size());
+            nameRoom = std::min(nameRoom, right - x0 - A.btnW * 2 - profFixed - px(ui::GAP_S) * 2 - tabsMin);
+        }
         A.profNameW = A.profile.empty() ? 0
                     : floorf(std::min({ px(ui::PROFILE_NAME_MAX), nameRoom, (float)textWidth(A.profile.c_str(), (int)A.profile.size()) }));
         if (std::min(px(ui::PROFILE_NAME_MAX), nameRoom) < (float)F.lineH) A.profNameW = 0; // lo spazio, non il nome: "Io" si vede
         if (A.profHoldW >= 0) A.profNameW = std::min(A.profNameW, A.profHoldW); // schede chiuse col mouse qui: non cresce
         A.profW = floorf(profFixed + (A.profNameW > 0 ? px(ui::GAP_S) + A.profNameW : 0));
-        x0 += A.btnW + A.profW;
+        x0 += A.btnW * 2 + A.profW;
     }
-    A.tabStripX = x0 + px(ui::GAP_S);
+    // Il primo riquadro comincia dopo la barra laterale (paneX), gli altri sono già a paneX (rowX0)
+    A.tabStripX = std::max(A.paneX, x0) + px(ui::GAP_S);
     A.tabStripW = std::max(0.0f, right - A.tabStripX);
 }
 
@@ -197,12 +208,11 @@ static void titleHoldCheck() {
     if (!titleMouseOver()) titleHoldRelease();
 }
 
-// La barra laterale più larga: una parte della finestra, e con più riquadri quello che lasciano i
-// loro minimi (si ferma lei, non loro), ma mai sotto il suo minimo
+// La barra laterale più larga: una parte della finestra, e quello che lasciano i minimi dei riquadri
+// (si ferma lei, non loro; con un riquadro solo, PANE_MIN_W), ma mai sotto il suo minimo
 static float sideMaxW() {
-    float mx = floorf(G.w * ui::SIDE_MAX);
-    if (!A.paneTree.empty()) mx = std::max(px(ui::SIDE_MIN), std::min(mx, (float)G.w - paneMinW(0)));
-    return mx;
+    float mn = A.paneTree.empty() ? px(ui::PANE_MIN_W) : paneMinW(0);
+    return std::max(px(ui::SIDE_MIN), std::min(floorf(G.w * ui::SIDE_MAX), (float)G.w - mn));
 }
 
 static void layout() {

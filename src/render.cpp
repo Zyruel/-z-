@@ -608,12 +608,12 @@ static void paneDraw(double dt, double now) {
 
     drawTabs(dt); // prima della riga del percorso: la scheda attiva ci sconfina e la riga ne copre il fondo
 
-    // --- riga del percorso: [▯][←][→][↑] percorso a segmenti [☆][˅][◨] (▯ solo in alto a sinistra) ---
+    // --- riga del percorso: [←][→][↑] percorso a segmenti [☆][˅][◨] ---
     float rx0 = A.rowX0, rw = A.rowX1 - A.rowX0;
     rect(rx0, A.pathY, rw, A.topH, C_BAR);
     rect(rx0, A.pathY + A.topH - 1, rw, 1, C_LINE);
     {
-        float bx = rx0 + px(ui::GAP_S) + A.navW * (A.firstPane ? 4 : 3) + px(ui::GAP_M); // a sinistra ▯ ← → ↑
+        float bx = rx0 + px(ui::GAP_S) + A.navW * 3 + px(ui::GAP_M); // a sinistra ← → ↑
         float bw = A.rowX1 - px(ui::GAP_S) - A.navW * 2 - A.navMenuW - px(ui::GAP_M) - bx; // a destra ☆ ˅ ◨
         float by = A.pathY + floorf((A.topH - A.rowH) * 0.5f), bh = A.rowH;
         float ty = by + textOff;
@@ -762,7 +762,7 @@ static void render() {
     panesDraw(dt, now); // i riquadri non attivi, poi quello attivo (panes.cpp, paneDraw)
     drawSidebar(dt);
     panesDrawEdges();
-    drawChromeTitle(dt); // ⚙, profili e pulsanti di sistema: della finestra
+    drawChromeTitle(dt); // ⚙, profili, ▯ e pulsanti di sistema: della finestra
 
     // --- pannello statistiche (F12) ---
     A.statsW = 0;

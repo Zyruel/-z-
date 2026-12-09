@@ -183,7 +183,7 @@ static void tabClose(int i) {
     A.tabHover = -1;
     A.tabCloseHover = A.tabPlusHover = false;
     A.tabOpenAfter = -1;
-    titleLayout(); // una scheda in meno: il nome del profilo torna a starci
+    titleLayout(); // una scheda in meno: con la barra laterale nascosta il nome del profilo torna a starci
     if (A.tabHoldW > 0) tabHoverAtCursor(); // il mouse è fermo sulla barra
     sessionTouch();
     A.dirty = true;

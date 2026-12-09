@@ -268,7 +268,8 @@ static void paneTreePlace(int n, float x, float y, float w, float h) {
 
 // Da layout: il rettangolo di ogni riquadro (a destra della barra laterale), le sue righe in alto, poi
 // il suo layout. Quelle del riquadro in alto a sinistra cominciano al bordo della finestra, sopra la
-// barra laterale; ⚙ e profili stanno lì, – □ × in quello in alto a destra (DESIGN §10)
+// barra laterale; ⚙, profili e ▯ stanno lì (le sue schede cominciano a paneX, o dopo il blocco con la
+// barra nascosta: titleLayout), – □ × in quello in alto a destra (DESIGN §10)
 static void panesLayout() {
     float x0 = A.sideW, W = (float)G.w, H = (float)G.h;
     if (A.paneTree.empty()) { A.paneX = x0; A.paneY = 0; A.paneW = W - x0; A.paneH = H; }
@@ -289,12 +290,24 @@ static void panesLayout() {
     }
 }
 
+// Durante WM_DPICHANGED la scala nuova non è ancora in A.scale (onDpi viene dopo il SetWindowPos che
+// porta la finestra al rettangolo suggerito): i minimi si calcolano con quella di arrivo, per un
+// fattore, perché tutte le loro misure sono px(). 0: fuori da WM_DPICHANGED
+static thread_local float g_dpiTo = 0;
+static float minScaleK() { return g_dpiTo > 0 ? g_dpiTo / A.scale : 1.0f; }
+
 // La misura minima dell'area interna con questi riquadri (WM_GETMINMAXINFO): stringendo la
-// finestra nessun riquadro scende sotto PANE_MIN_W × PANE_MIN_H; 0 con un riquadro solo
+// finestra nessun riquadro scende sotto PANE_MIN_W × PANE_MIN_H. Con un riquadro solo l'altezza resta
+// quella della finestra (WINDOW_MIN_H), ma la larghezza conta la barra laterale: le schede cominciano
+// dopo di lei, e senza questo la fila scenderebbe sotto TAB_MIN e DRAG_MIN con la barra aperta. La
+// barra conta al suo minimo (SIDE_MIN), non com'è ora: si restringe fino a lì (sideMaxW) per lasciare
+// il posto ai riquadri, e un minimo che dipendesse dalla larghezza di adesso cambierebbe stringendo
 static void panesMinSize(float* w, float* h) {
+    float side = A.sideVisible ? px(ui::SIDE_MIN) : 0;
     *w = *h = 0;
-    if (A.paneTree.empty()) return;
-    *w = A.sideW + paneMinW(0); *h = paneMinH(0);
+    if (A.paneTree.empty()) { *w = (side + px(ui::PANE_MIN_W)) * minScaleK(); return; }
+    *w = (side + paneMinW(0)) * minScaleK();
+    *h = paneMinH(0) * minScaleK();
 }
 
 // Il riquadro di App dentro il suo rettangolo (il ritaglio: le voci che scorrono non sconfinano nei

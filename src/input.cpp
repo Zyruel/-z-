@@ -727,8 +727,10 @@ static LRESULT CALLBACK wndProcImpl(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         return 1;
     case WM_DPICHANGED: {
         RECT* r = (RECT*)lp;
+        g_dpiTo = HIWORD(wp) / 96.0f; // il SetWindowPos chiede i minimi (WM_GETMINMAXINFO) con la scala di arrivo
         SetWindowPos(hwnd, nullptr, r->left, r->top, r->right - r->left, r->bottom - r->top,
                      SWP_NOZORDER | SWP_NOACTIVATE);
+        g_dpiTo = 0;
         onDpi(HIWORD(wp));
         return 0;
     }
@@ -752,8 +754,8 @@ static LRESULT CALLBACK wndProcImpl(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             pw = std::min(pw, (float)(mi.rcWork.right - mi.rcWork.left));
             ph = std::min(ph, (float)(mi.rcWork.bottom - mi.rcWork.top));
         }
-        mm->ptMinTrackSize.x = (LONG)std::max(ui::WINDOW_MIN_W * A.scale, pw);
-        mm->ptMinTrackSize.y = (LONG)std::max(ui::WINDOW_MIN_H * A.scale, ph);
+        mm->ptMinTrackSize.x = (LONG)std::max(ui::WINDOW_MIN_W * A.scale * minScaleK(), pw);
+        mm->ptMinTrackSize.y = (LONG)std::max(ui::WINDOW_MIN_H * A.scale * minScaleK(), ph);
         return 0;
     }
     case WM_TIMER:
@@ -923,7 +925,7 @@ static LRESULT CALLBACK wndProcImpl(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         if (A.draggingThumb) { listThumbDrag(x, y); return 0; }
         if (ListPane* p = pvPane(); p && p->draggingThumb) { PaneScope ps(p); listThumbDrag(x, y); return 0; }
         if (statsAt(x, y)) { hoverClear(); return 0; } // nel pannello F12: niente hover su ciò che copre
-        if (paneOutside(x, y)) { // un riquadro non attivo: hover e tooltip solo per ⚙ e profili, della finestra
+        if (paneOutside(x, y)) { // un riquadro non attivo: hover e tooltip solo per ⚙, profili e ▯, della finestra
             int ch = chromeHit(x, y);
             if (ch == CH_NONE || ch != CH.hover) hoverClear(); // entrando su ⚙: via l'hover di prima
             chromeSetHover(ch);

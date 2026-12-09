@@ -27,6 +27,7 @@ più: la loro storia è in git). Gli screenshot di Claude sono a 100% e ridotti:
 l'aspetto da vicino (nitidezza, allineamenti, troncamenti) serve il tuo schermo. Si fa in una
 passata sola, con `prove\dev.bat` e una cartella di prova (`prove/cartella.sh`).
 
+- [ ] (Zyruel) [da «Schede del primo riquadro (prompt 047)»] A 175%: il blocco ⚙ profili ▯ sopra la barra laterale a 150 e a 252 px, con un nome di profilo lungo (si accorcia, ▯ resta tutto dentro), e la prima scheda a filo con quelle degli altri riquadri.
 - [ ] (Zyruel) [da «Riquadri nei profili e nelle finestre riaperte»] A 175%: un profilo con 3 riquadri riaperto, finestra dalla misura minima dei riquadri (`panesFit`: cornice di Windows e barra del titolo a 175%), anteprime di ogni riquadro al loro posto.
 - [ ] (Zyruel) [da «Riquadri, fase 5: trascinamento tra riquadri e scheda trascinata»] l'aspetto dell'area e della linea a 175%, il cartellino col titolo.
 - [ ] (Zyruel) [da «Riquadri, fase 4: osservatori, icone e miniature di tutti i riquadri»] A 175%: 4 riquadri in Icone con immagini, le miniature nitide e nessun riquadro vuoto.

@@ -581,7 +581,7 @@ dell'applicazione: ogni comando ha il suo posto, e un menu che li raccoglie sare
   laterale, spostato qui dalla riga del percorso), tutti e tre sopra la barra laterale; poi le
   schede e "+", che cominciano a `GAP_S` dal bordo del loro riquadro; a destra i pulsanti di sistema, larghi `CAPTION_W` (46), con la chiusura in rosso Windows
   (#C42B1C) sotto il mouse.
-  - tasto destro su ⚙, sul pulsante dei profili e su "+": niente menu; sulle schede il loro (nuova
+  - tasto destro su ⚙, sul pulsante dei profili, su ▯ e su "+": niente menu; sulle schede il loro (nuova
     scheda, nuova finestra, Dividi a destra, Dividi in basso, chiudi); sullo spazio vuoto quello di sistema;
   - lo spazio vuoto trascina la finestra (doppio clic: ingrandisci; tasto destro: menu di sistema); ne resta sempre almeno `DRAG_MIN`;
   - il bordo superiore ridimensiona; su Windows 11 il pulsante ingrandisci mostra gli snap layout;
@@ -616,7 +616,8 @@ dell'applicazione: ogni comando ha il suo posto, e un menu che li raccoglie sare
       altrove (al centro di un riquadro, su un menu, sotto "Vai a", le opzioni o F12) non succede
       niente, la scheda resta dov'è;
   - chiudendo schede col mouse sulla barra (×, clic centrale, Ctrl+W), le schede restano larghe
-    com'erano e il nome del profilo non cresce finché il mouse non esce dalla barra: la × della
+    com'erano e il nome del profilo, se dipende dalle schede (barra laterale nascosta), non cresce
+    finché il mouse non esce dalla barra: la × della
     scheda dopo arriva sotto il mouse, già visibile, e si chiudono più schede di fila senza
     muoverlo, anche con clic rapidi (il doppio clic conta come due clic). Rimettono le larghezze
     anche ridimensionare la finestra, cambiare scala o testo, passare a un'altra app;
@@ -641,11 +642,20 @@ dell'applicazione: ogni comando ha il suo posto, e un menu che li raccoglie sare
     `C_DIM`; senza profilo solo icona e ˅. Fondo sotto il mouse, e anche a tendina aperta (come ˅
     accanto a ◨). Tasto destro: niente menu, come su ⚙. Il tooltip dice anche cosa fanno i glifi
     della tendina ("Sulla voce");
-  - in una finestra stretta, o con molte schede, il nome si accorcia per lasciare le schede aperte
-    (ognuna larga `TAB_MIN`), "+" e `DRAG_MIN`, fino a sparire; chiudendo schede torna, quando il
-    mouse lascia la barra. Le schede non scendono sotto `TAB_MIN`: in una finestra al minimo con
-    molte schede (9 a 420 px logici) le ultime finiscono sotto riduci, ingrandisci e chiudi, e va
-    bene così: si allarga la finestra;
+  - il nome prende lo spazio che resta della larghezza della barra laterale, dopo ⚙ e ▯ (anche con
+    la barra nascosta, così ▯ non si sposta quando la si nasconde o mostra, salvo con così tante
+    schede che nasconderla le stringe), fino a sparire (a
+    `SIDE_MIN` col testo predefinito il blocco, a 100%, sta in circa 115 px; con un testo più
+    grande il blocco può uscire dalla barra e le schede cominciano dopo di lui). Con la barra
+    nascosta si accorcia anche per lasciare le schede aperte (ognuna larga `TAB_MIN`), "+" e
+    `DRAG_MIN`; chiudendo schede torna, quando il mouse lascia la barra. Le schede non scendono sotto
+    `TAB_MIN`: in una finestra al minimo con molte schede le ultime finiscono sotto riduci,
+    ingrandisci e chiudi, e va bene così: si allarga la finestra;
+  - la finestra non scende sotto `SIDE_MIN` più `PANE_MIN_W`, anche con un riquadro solo (490 px
+    logici; nascosta la barra resta `WINDOW_MIN_W`): sotto, la fila non avrebbe posto per una
+    scheda e lo spazio per trascinare. La barra laterale si restringe fino a `SIDE_MIN` per lasciare
+    `PANE_MIN_W` al riquadro, e mostrandola (▯, Ctrl+B) in una finestra più stretta, questa si
+    allarga; passando a un monitor con un'altra scala il minimo è già quello della scala nuova;
   - un profilo in uso eliminato da un'altra finestra (o a mano) lascia il pulsante alla rilettura;
     le schede restano;
   - la tendina è un menu (largo almeno `PROFILE_MENU_W`, sotto il pulsante): i profili, con la
@@ -1589,7 +1599,7 @@ strade non prese sono in `idee.md` ("Riquadri affiancati").
 
 ```
 [⚙][▤][▯]│[Projects ×][+] ······ │[-z-w ×][+] ·········· [–][□][×]   file di schede in alto: barra del titolo
-          │[←][→][↑] … › Projects [☆]│[←][→][↑] … › -z-w [☆][˅][◨]     riga del percorso di ogni riquadro
+ [←][→][↑]│… › Projects [☆]│[←][→][↑] … › -z-w [☆][˅][◨]     riga del percorso di ogni riquadro
 Preferiti ˅ │ lista     │ anteprima │ lista     │ anteprima
   Desktop   │ [⏷ Filtra…] 🗀 12 🗋 10 │ [⏷ Filtra…] 🗀 9 🗋 7     barra in fondo di ogni riquadro
             ├──────────────────────┼─────────────────────────

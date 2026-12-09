@@ -711,6 +711,7 @@ static int paneAt(int x, int y);          // panes.cpp: il riquadro sotto il pun
 static bool paneOutside(int x, int y);    // panes.cpp: il punto è in un riquadro non attivo
 static bool paneClickActivate(int x, int y); // panes.cpp: un clic in un riquadro non attivo lo rende attivo (true)
 static float paneMinW(int n);             // panes.cpp: la larghezza minima del nodo n dell'albero
+static void panesFit();                   // panes.cpp: la finestra si allarga ai minimi dei riquadri (e della barra laterale)
 static void hoverClear();                 // input.cpp: niente più sotto il mouse
 static void renameCommitAll();            // input.cpp: le rinomine aperte si confermano
 static void menuClose();                  // menu.cpp

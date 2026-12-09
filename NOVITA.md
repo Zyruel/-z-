@@ -50,6 +50,15 @@ meglio o in modo diverso) e **Correzioni** (errori sistemati). Una parte senza v
   trascinano: cambiano posto nella fila (una linea dice dove), passano alla fila di un altro
   riquadro e, portate sul bordo di un riquadro, lo dividono da quel lato; lasciate fuori dalla
   finestra si aprono in una finestra nuova, sulla loro cartella; Esc annulla.
+- **Schede allineate nel primo riquadro:** la prima scheda del riquadro in alto a sinistra
+  comincia dove comincia il suo riquadro, come quelle degli altri, e non più dopo ⚙ e i profili.
+  ⚙, profili e il pulsante della barra laterale (▯, spostato qui dalla riga del percorso) stanno ora
+  insieme in alto a sinistra, sopra la barra laterale: con la barra stretta il nome del profilo si
+  accorcia (resta l'icona), con la barra nascosta le schede cominciano dopo il blocco; ▯ non si
+  sposta quando si mostra o si nasconde la barra. Con la barra laterale aperta la finestra non si
+  stringe più sotto 490 px invece di 420 (la barra si restringe fino a 150 e il riquadro ha almeno
+  340), perché la fila di schede abbia sempre posto; mostrare la barra in una finestra più stretta
+  la allarga.
 
 ### Ottimizzazioni
 
