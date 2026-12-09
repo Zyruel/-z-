@@ -14,6 +14,15 @@ meglio o in modo diverso) e **Correzioni** (errori sistemati). Una parte senza v
 
 ## 1.0.0-beta.14 (in corso)
 
+### Novità
+
+- **"Vai a" esegue file e comandi:** scrivendo un file (`C:\strumenti\a.exe -v`, anche tra virgolette
+  o con gli spazi, un documento) o un comando (`notepad`, `cmd /k dir`, un programma di Windows) in
+  cima all'elenco compare la riga "Esegui:", già attiva: Invio la lancia, come Esegui di Windows,
+  con la cartella aperta come cartella di lavoro. I nomi senza percorso si cercano prima nella
+  cartella aperta, poi nel PATH e tra i programmi registrati. Una cartella resta una navigazione; ↓
+  passa alle cartelle trovate.
+
 ### Ottimizzazioni
 
 - **Scheda trascinata, guide visibili:** appena si trascina una scheda compare al centro di ogni

@@ -120,7 +120,8 @@ condivise sono in `app.h`.
 | `panes.cpp` | riquadri della finestra: il riquadro attivo nei campi di `App`, gli altri nella loro `Pane`; `PaneOn` per renderne attivo un altro per un momento, la consegna dei risultati al riquadro che li ha chiesti, la ricostruzione dei riquadri salvati (`panesRestore`) |
 | `thumbs.cpp` | vista a icone: miniature (cache di Windows, WIC, shell, icone) su thread, atlante sulla GPU, per la lista e l'anteprima (`ThClient`); zoom e vista per cartella (`viste.txt`) |
 | `options.cpp` | pannello delle opzioni, tabella delle scorciatoie (anche per i menu), versione |
-| `goto.cpp` | "Vai a": cartelle recenti (`recenti.txt`), ricerca fuzzy, sottocartelle lette su un thread, pannello |
+| `runcmd.cpp` | file e comandi scritti in "Vai a": cosa si esegue e con quali parametri (`runAnalyze`, solo su un thread; provato da `prove\vai-a-esegue-prova.cpp`) |
+| `goto.cpp` | "Vai a": cartelle recenti (`recenti.txt`), ricerca fuzzy, sottocartelle lette su un thread, pannello, riga "Esegui" |
 | `drag.cpp` | trascinamento dei file: sorgente (oggetto dati della shell), destinazione (IDropTarget), rilascio alla shell su un thread |
 | `tabdrag.cpp` | scheda trascinata: riordino nella fila, passaggio a un altro riquadro, divisione di un riquadro da una guida |
 | `zipout.cpp` | dallo zip verso fuori: aprire, copiare e trascinare con i file estratti su un thread in `%TEMP%\z-f` |
@@ -2435,9 +2436,37 @@ per blocco.
   all'apertura del pannello (prima le unità locali, poi la rete) e restano in memoria. Una ricerca
   oltre `LOG_GOTO` (8 ms) va nel registro.
 - **Recenti** in `%APPDATA%\z-f\recenti.txt` (percorso, visite, ultima visita).
+- **Eseguire un file o un comando** (`runcmd.cpp`, `goto.cpp`; la riga è in `DESIGN.md`, "Vai a"):
+  - a ogni cambio del testo `gotoSearch` chiama `gotoRunAsk`, che fa partire `goRunThread`
+    (`WM_APP_GORUN`, `GoRun`) sul testo; una verifica alla volta (`GoExec::busy`: una rete lenta può
+    far aspettare il thread), il testo scritto nel frattempo parte dopo l'esito (`gotoRunKick`). L'esito
+    vale solo per il testo e la cartella aperta della richiesta (`onGotoRun`): altrimenti si scarta e il
+    testo di adesso si verifica da capo (`started`), così non serve un contatore di generazione;
+  - `runAnalyze` (`expandEnvVars`, poi il programma e i parametri): tra virgolette il primo elemento,
+    altrimenti il testo intero e poi sempre più corto a ogni gruppo di spazi (al massimo 16 prove, il
+    primo elemento sempre). Un percorso di rete (`\\server\…`): il testo intero e il taglio al primo spazio
+    "\", niente di più, perché un server spento fa aspettare a ogni prova. Il testo intero che è una
+    cartella è una navigazione: niente riga;
+  - ogni prova è `runResolve`: con un percorso il file deve esistere così com'è (niente ".exe"
+    indovinato: "C:\x\app" può essere la cartella `app\` che si sta scrivendo); un nome senza percorso né
+    spazi si cerca nella cartella aperta (com'è scritto), poi `SearchPath` con le estensioni di `PATHEXT`,
+    poi App Paths (`HKCU`, `HKLM`, sola lettura);
+  - la cartella di lavoro è la cartella aperta di quando il testo è cambiato (`gotoRunAsk`); in Questo PC
+    e dentro uno zip il lancio usa il profilo dell'utente (`USERPROFILE`), come Esegui, e i nomi senza
+    percorso si cercano solo nel PATH;
+  - la riga ("Esegui:", `GoRes::dir == -3`, icona del file con le regole della lista: `iconForFile`) si
+    inserisce in cima a `gotoSearch` se l'esito è per il testo scritto; arrivando dopo il tasto,
+    `onGotoRun` rifà la ricerca e la rende la voce attiva, salvo che si sia già scelta un'altra voce.
+    Invio, Ctrl+Invio e clic (anche centrale) la lanciano: `gotoRunLaunch` → `ShellExecuteExW` su un thread
+    (`SEE_MASK_FLAG_NO_UI`; non `shellOpenNow`, che lascia alla shell la sua finestra d'errore), e un
+    errore è un `notice` nostro con il perché (`errWhy`); annullato (UAC rifiutato) no.
 
 **Misurato:**
 
+- la verifica di un testo come file o comando (`runAnalyze`, sul thread, `prove\vai-a-esegue-prova.cpp`,
+  PATH con 50 voci): 12 ms per una parola, 12 ms nel caso peggiore (20 parole e nessun comando,
+  16 prove: solo la prima ha il PATH da cercare); il registro segna "vai a: verifica del comando lenta"
+  oltre `LOADING_AFTER`;
 - 0,3 ms a tasto su 20.000 nomi; dal percorso (F4 in System32, 1/12, z-f-dev, 100%): apertura
   0,28 ms con 3.403 candidati, ricerca 0,36 ms a tasto (peggiore 0,37), sottocartelle lette sul
   thread in 45,1 ms (25 cartelle);

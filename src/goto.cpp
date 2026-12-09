@@ -17,6 +17,9 @@
 // prefisso e il nome uguale; poi pesano la fonte (preferito, scheda, recente) e quanto la cartella
 // è usata. Un percorso scritto (C:\…, \\server\…, %VARIABILE%) mostra le sottocartelle di quel
 // livello, filtrate da quello che segue l'ultima "\": Tab completa la voce e scende di un livello.
+//
+// Un file o un comando scritto (con i parametri) si esegue, come in Esegui di Windows: se il testo lo è,
+// in cima compare la riga "Esegui" (verificata da un thread: "eseguire un file o un comando").
 
 namespace gotolim {
 constexpr int RECENT_MAX = 300;       // cartelle recenti ricordate
@@ -126,10 +129,22 @@ struct GoItem {                   // voce in memoria: recente, preferito, unità
     bool drive = false;
     int bonus = 0;
 };
-struct GoRes { int dir, idx, score; uint8_t where; }; // dir: -1 voce, -2 percorso scritto; where 1: trovata nel percorso
+struct GoRes { int dir, idx, score; uint8_t where; }; // dir: -1 voce, -2 percorso scritto, -3 "Esegui"; where 1: trovata nel percorso
 struct GoActive { int dir, bonus; };
 
+// Il testo scritto come file o comando da eseguire (vedi "eseguire un file o un comando"). Una verifica
+// alla volta: una rete lenta può far aspettare il thread, e le altre non si accumulano
+struct GoExec {
+    std::wstring asked, askedCwd; // il testo da verificare (l'ultimo scritto) e la cartella aperta di allora
+    std::wstring started;         // il testo per cui è partita l'ultima verifica
+    bool busy = false;            // una verifica è in corso
+    bool have = false;            // l'esito per forText: si esegue (altrimenti è una cartella, o niente)
+    std::wstring forText, prog, params, cwd; // l'esito: file da lanciare, parametri, cartella di lavoro
+};
+
 struct GotoPanel {
+    GoExec ex;
+    bool execRow = false;         // il primo risultato è la riga "Esegui"
     bool open = false;
     double openedAt = 0, closedAt = -1e18;
     TextField field;
@@ -281,6 +296,125 @@ static void onGotoDir(GoDirRes* r) {
     if (GT.open) { gotoSearch(true); A.dirty = true; }
 }
 
+// --- eseguire un file o un comando ---------------------------------------------------------------
+// Come Esegui di Windows: il testo scritto può essere un file (con i parametri) o un comando
+// (`notepad`, `cmd /k dir`). Capire se lo è tocca il disco e il registro, quindi lo fa un thread
+// (una verifica alla volta, la più recente); il thread UI mostra la riga "Esegui" quando l'esito
+// arriva, e Invio la lancia (su un altro thread, con ShellExecuteExW). Una cartella resta una
+// navigazione. Un nome senza percorso si cerca nella cartella aperta, poi nel PATH e in App Paths.
+struct GoRun {
+    HWND hwnd = nullptr;
+    bool launch = false;          // il lancio, non la verifica
+    std::wstring text, cwd;       // verifica: il testo scritto, la cartella aperta (vuota: nessuna, es. in uno zip)
+    std::wstring prog, params;    // l'esito della verifica, o ciò che si lancia
+    bool found = false;
+    DWORD err = 0;                // lancio fallito
+    double ms = 0;
+};
+
+static DWORD WINAPI goRunThread(void* p) {
+    GoRun* r = (GoRun*)p;
+    SetThreadErrorMode(SEM_FAILCRITICALERRORS, nullptr); // niente "inserire un disco"
+    double t0 = nowMs();
+    if (r->launch) {
+        HRESULT co = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
+        SHELLEXECUTEINFOW sei = { sizeof sei };
+        sei.fMask = SEE_MASK_NOASYNC | SEE_MASK_FLAG_NO_UI; // l'esito lo dice un avviso nostro
+        sei.lpFile = r->prog.c_str();
+        sei.lpParameters = r->params.empty() ? nullptr : r->params.c_str();
+        // Senza cartella aperta (Questo PC, uno zip) come Esegui: il profilo dell'utente, non quella con cui
+        // è partito [z]f
+        wchar_t home[MAX_PATH];
+        DWORD hn = r->cwd.empty() ? GetEnvironmentVariableW(L"USERPROFILE", home, MAX_PATH) : 0;
+        sei.lpDirectory = !r->cwd.empty() ? r->cwd.c_str() : hn && hn < MAX_PATH ? home : nullptr;
+        sei.nShow = SW_SHOWNORMAL;
+        if (!ShellExecuteExW(&sei)) { r->err = GetLastError(); if (!r->err) r->err = ERROR_GEN_FAILURE; }
+        if (SUCCEEDED(co)) CoUninitialize();
+    } else {
+        r->found = runAnalyze(r->text, r->cwd, r->prog, r->params);
+    }
+    r->ms = nowMs() - t0;
+    if (!PostMessageW(r->hwnd, WM_APP_GORUN, 0, (LPARAM)r)) delete r;
+    return 0;
+}
+
+// Parte la verifica del testo chiesto, se non ce n'è una in corso e non è già stata fatta
+static void gotoRunKick() {
+    GoExec& X = GT.ex;
+    if (X.busy || X.asked.empty() || X.started == X.asked) return;
+    GoRun* r = new GoRun;
+    r->hwnd = A.hwnd;
+    r->text = X.asked;
+    r->cwd = X.askedCwd;
+    HANDLE h = CreateThread(nullptr, 0, goRunThread, r, 0, nullptr);
+    if (!h) { delete r; return; }
+    CloseHandle(h);
+    X.busy = true;
+    X.started = X.asked;
+}
+
+// Il testo scritto (senza spazi ai bordi) cambia: va verificato. La cartella di lavoro è quella
+// aperta, se è una vera cartella (non Questo PC, non uno zip)
+static void gotoRunAsk(const std::wstring& t) {
+    GoExec& X = GT.ex;
+    if (t == X.asked) return;
+    X.asked = t;
+    X.askedCwd = A.cur && !A.cur->isDrives && !A.cur->zipLen ? A.cur->path : L"";
+    gotoRunKick();
+}
+
+// Il lancio non è riuscito: il nome del file e il perché (annullato, cioè UAC rifiutato, non è un errore)
+static void gotoRunFail(const std::wstring& prog, DWORD err) {
+    if (err == ERROR_CANCELLED) return;
+    size_t k = prog.find_last_of(L'\\');
+    notice(L"Impossibile eseguire " + (k == std::wstring::npos ? prog : prog.substr(k + 1)) + L": " + errWhy(err) +
+           L" (codice " + std::to_wstring(err) + L")", false);
+}
+
+static void gotoRunLaunch() {
+    const GoExec& X = GT.ex;
+    GoRun* r = new GoRun;
+    r->hwnd = A.hwnd;
+    r->launch = true;
+    r->prog = X.prog;
+    r->params = X.params;
+    r->cwd = X.cwd;
+    HANDLE h = CreateThread(nullptr, 0, goRunThread, r, 0, nullptr);
+    if (h) { CloseHandle(h); return; }
+    gotoRunFail(X.prog, GetLastError());
+    delete r;
+}
+
+static void onGotoRun(GoRun* r) {
+    GoExec& X = GT.ex;
+    if (r->launch) {
+        if (r->err) gotoRunFail(r->prog, r->err);
+        delete r;
+        A.dirty = true;
+        return;
+    }
+    X.busy = false;
+    if (r->ms > ui::LOADING_AFTER) hitchLog("vai a: verifica del comando lenta", r->found ? 1 : 0, r->ms);
+    // Vale solo per il testo e la cartella aperta di quando è stata chiesta: se si è scritto altro, o si è
+    // riaperto "Vai a" da un'altra cartella, l'esito si scarta (e il testo di adesso si verifica da capo)
+    if (GT.open && r->text == X.asked && r->cwd == X.askedCwd) {
+        bool was = X.have && X.forText == r->text;
+        X.have = r->found;
+        X.forText = r->text;
+        X.prog = r->prog;
+        X.params = r->params;
+        X.cwd = r->cwd;
+        X.started = X.asked; // riaperto "Vai a" con lo stesso testo mentre la verifica era in corso: basta questa
+        // La riga compare (o sparisce) e diventa la voce attiva, a meno che si sia già scelta un'altra voce
+        if (was != X.have) gotoSearch(GT.hot != 0);
+    } else {
+        X.started.clear();
+    }
+    delete r;
+    if (GT.open) gotoRunKick(); // un testo scritto mentre la verifica era in corso
+    A.dirty = true;
+}
+
 // --- voci in memoria ---------------------------------------------------------------------------
 static void gotoAddItem(std::unordered_map<std::wstring, int>& seen, const std::wstring& path,
                         const std::wstring& label, int bonus, int recent, bool drive) {
@@ -418,6 +552,7 @@ static bool fuzzyRest(const std::wstring& t, const std::wstring& q, int j) {
 }
 
 static std::wstring gotoResPath(const GoRes& r) {
+    if (r.dir == -3) return GT.ex.prog;
     if (r.dir == -2) return GT.typed;
     if (r.dir == -1) return GT.items[r.idx].path;
     return joinPath(GT.dirs[r.dir].path, GT.dirs[r.dir].names[r.idx].c_str());
@@ -594,6 +729,7 @@ static void gotoSearch(bool keepHot) {
     GT.pathQuery = false;
     GT.typed.clear();
     GT.absDir = -1;
+    GT.execRow = false;
     std::wstring t = GT.field.text;
     while (!t.empty() && t.back() == L' ') t.pop_back();
     size_t a = t.find_first_not_of(L' ');
@@ -601,6 +737,11 @@ static void gotoSearch(bool keepHot) {
     if (t.empty()) gotoSearchEmpty();
     else if (gotoIsPathText(t)) gotoSearchPath(t);
     else gotoSearchFuzzy(t);
+    gotoRunAsk(t); // un file o un comando? l'esito arriva da un thread (onGotoRun)
+    if (!t.empty() && GT.ex.have && GT.ex.forText == t) { // in cima, e voce attiva (hot = 0 qui sotto)
+        GT.res.insert(GT.res.begin(), GoRes{ -3, 0, 0, 0 });
+        GT.execRow = true;
+    }
     int first = GT.first;
     GT.hot = 0;
     GT.first = 0;
@@ -620,7 +761,7 @@ static const wchar_t* gotoNote() {
     if (GT.absDir >= 0) {
         const GoDir& d = GT.dirs[GT.absDir];
         if (!d.ok && d.askedAt > 0) return nowMs() - d.askedAt > ui::LOADING_AFTER ? L"caricamento\x2026" : nullptr;
-        if (!d.ok && d.at > 0 && GT.res.size() <= 1) return L"Impossibile leggere la cartella";
+        if (!d.ok && d.at > 0 && GT.res.size() <= (size_t)(1 + GT.execRow)) return L"Impossibile leggere la cartella";
     }
     return GT.res.empty() ? L"Nessuna cartella" : nullptr;
 }
@@ -646,6 +787,9 @@ static void gotoStart(const std::wstring& text) {
         GT.open = true;
         GT.openedAt = nowMs();
         GT.fade = HoverFade();
+        GT.ex.asked.clear(); // ogni apertura riparte: la cartella aperta può essere un'altra
+        GT.ex.started.clear();
+        GT.ex.have = false;
         gotoBuild();
     }
     GT.field.set(text, 0, (int)text.size());
@@ -672,6 +816,11 @@ static void gotoOpenHere() {
 
 static void gotoExec(int i, bool newTab) {
     if (i < 0 || i >= (int)GT.res.size()) return;
+    if (GT.res[i].dir == -3) { // "Esegui": Ctrl+Invio e clic centrale fanno lo stesso
+        gotoRunLaunch();
+        gotoClose();
+        return;
+    }
     std::wstring p = gotoResPath(GT.res[i]);
     gotoClose();
     if (newTab) tabNew(p, false);
@@ -680,7 +829,7 @@ static void gotoExec(int i, bool newTab) {
 
 // Tab: la voce diventa il testo, con "\" in fondo: si vedono le sue sottocartelle
 static void gotoComplete() {
-    if (GT.hot < 0 || GT.hot >= (int)GT.res.size()) return;
+    if (GT.hot < 0 || GT.hot >= (int)GT.res.size() || GT.res[GT.hot].dir == -3) return; // "Esegui" non è una cartella
     std::wstring p = gotoResPath(GT.res[GT.hot]);
     if (p.empty()) return; // Questo PC
     if (p.back() != L'\\') p += L'\\';
@@ -788,7 +937,7 @@ static bool gotoWheel(int x, int y, int lines) {
 struct GoRow {
     std::wstring label, sub;      // nome e percorso (in C_DIM)
     std::vector<uint8_t> markL, markS;
-    int icon = 1;                 // 1 cartella, 2 unità
+    int icon = 1;                 // 1 cartella, 2 unità, 4 file (drawPanelItem)
     const std::wstring* iconPath = nullptr;
     bool dim = false;
 };
@@ -802,6 +951,15 @@ static void gotoRow(const GoRes& r, GoRow& o) {
     size_t nameStart = 0, subLen = 0;
     bool subIsFull = false, labelIsName = true;
     const std::wstring* labelFold = nullptr;
+    if (r.dir == -3) { // "Esegui: " e il comando intero, con l'icona del file
+        o.label = L"Esegui:";
+        o.sub = GT.ex.prog + (GT.ex.params.empty() ? L"" : L" " + GT.ex.params);
+        o.icon = 4;
+        o.iconPath = &GT.ex.prog;
+        o.markL.assign(o.label.size() + 1, 0);
+        o.markS.assign(o.sub.size() + 1, 0);
+        return;
+    }
     if (r.dir == -2) {
         o.label = GT.typed;
         o.markL.assign(o.label.size() + 1, 0);
@@ -899,6 +1057,14 @@ static bool gotoTipTarget(int x, int y, int& index) {
 static bool gotoTipBuild(int index) {
     if (!GT.open || index < 0 || index >= (int)GT.res.size()) return false;
     const GoRes& r = GT.res[index];
+    if (r.dir == -3) {
+        T.title = L"Esegui";
+        tipRow(L"Programma", GT.ex.prog);
+        if (!GT.ex.params.empty()) tipRow(L"Parametri", GT.ex.params);
+        if (!GT.ex.cwd.empty()) tipRow(L"Cartella di lavoro", GT.ex.cwd);
+        tipRow(L"Esegui", shortcutFor(M_OPEN));
+        return true;
+    }
     std::wstring p = gotoResPath(r);
     GoRow row;
     gotoRow(r, row);

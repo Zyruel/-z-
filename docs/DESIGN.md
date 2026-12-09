@@ -1406,6 +1406,18 @@ Preferiti ˅ │ lista     │ anteprima │ lista     │ anteprima
   - senza voci una riga in `C_DIM`: "Nessuna cartella", "caricamento…" (dopo `LOADING_AFTER`),
     "Impossibile leggere la cartella";
   - campo vuoto: le cartelle recenti, dalla più usata e recente;
+  - **file e comandi** (come Esegui di Windows): se il testo è un file (con i parametri, anche tra
+    virgolette) o un comando (`notepad`, `cmd /k dir`), in cima compare una riga `Esegui:` col comando
+    intero in `C_DIM` (`C_DIM_SEL` se attiva) e l'icona del file. È la voce attiva, quindi Invio la
+    lancia (Ctrl+Invio, clic e clic centrale uguale: non aprono una nuova scheda); ↓ passa alle
+    cartelle, Tab sulla riga non fa niente. Una cartella resta una navigazione;
+  - la riga compare un istante dopo il tasto (la verifica va su un thread) e sparisce se il testo
+    cambia e non è più un comando. Se nel frattempo si è già scelta un'altra voce, resta quella;
+  - i nomi senza percorso si cercano nella cartella aperta, poi nel PATH e tra i programmi registrati;
+    con un percorso il file deve esistere com'è scritto. Il programma parte con la cartella aperta come
+    cartella di lavoro (in Questo PC e negli zip, con il profilo dell'utente);
+  - un errore è un avviso nella barra di stato, con il perché. Tooltip: programma, parametri, cartella
+    di lavoro;
   - **dal percorso** (clic sullo spazio vuoto della barra del percorso, Ctrl+L, F4): si apre con
     il percorso della cartella aperta e "\" in fondo, tutto selezionato, quindi la cartella stessa
     e le sue sottocartelle. Scrivendo si sostituisce (ricerca su tutto); Fine o un clic per

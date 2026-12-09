@@ -1363,16 +1363,20 @@ static bool pathInZip(const std::wstring& p) {
     return zipPathLike(p);
 }
 
+// %USERPROFILE%, ecc.; il testo com'è se non c'è niente da espandere. Anche dai thread
+static std::wstring expandEnvVars(const std::wstring& p) {
+    if (p.find(L'%') == std::wstring::npos) return p;
+    wchar_t buf[2048];
+    DWORD n = ExpandEnvironmentStringsW(p.c_str(), buf, 2048);
+    return n && n <= 2048 ? std::wstring(buf) : p;
+}
+
 static std::wstring normalizePath(std::wstring p) {
     // spazi e virgolette (tipico di "Copia come percorso")
     while (!p.empty() && (p.back() == L' ' || p.back() == L'"')) p.pop_back();
     size_t a = p.find_first_not_of(L" \"");
     p = (a == std::wstring::npos) ? L"" : p.substr(a);
-    if (p.find(L'%') != std::wstring::npos) { // %USERPROFILE%, ecc.
-        wchar_t buf[2048];
-        DWORD n = ExpandEnvironmentStringsW(p.c_str(), buf, 2048);
-        if (n && n <= 2048) p = buf;
-    }
+    p = expandEnvVars(p);
     for (auto& c : p) if (c == L'/') c = L'\\';
     while (p.size() > 3 && p.back() == L'\\') p.pop_back();
     if (p.size() == 2 && p[1] == L':') p += L'\\';

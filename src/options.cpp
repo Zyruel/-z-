@@ -30,7 +30,7 @@ static Shortcut kNav[] = {
     { { { L"Clic sulla destinazione di un collegamento", 0 }, { L"clic centrale", 0 } }, L"Apre il percorso del file (in una nuova scheda)" },
     { { K(M_EDIT_PATH, KC, 'L'), K(M_EDIT_PATH, 0, VK_F4), { L"clic sul percorso vuoto", 0 } }, L"Apre Vai a col percorso della cartella aperta, da modificare" },
     { { K(M_GOTO, KC, 'P'), K(M_GOTO, KC, 'G') }, L"Apre Vai a: cartelle recenti, preferiti, sottocartelle" },
-    { { { L"Ctrl+Invio", M_GOTO_NEWTAB }, { L"clic centrale", 0 } }, L"Apre in una nuova scheda la voce scelta in Vai a" },
+    { { { L"Ctrl+Invio", M_GOTO_NEWTAB }, { L"clic centrale", 0 } }, L"Apre in una nuova scheda la voce scelta in Vai a (sulla riga Esegui: la lancia)" },
     { { { L"Tab", M_GOTO_ENTER } }, L"Entra nella cartella scelta in Vai a e ne mostra le sottocartelle" },
     { { K(M_REFRESH, 0, VK_F5), { L"tasto Aggiorna della tastiera", 0 } }, L"Ricarica" },
 };

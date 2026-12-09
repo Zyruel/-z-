@@ -216,6 +216,21 @@ proposti da Claude. Non scelti:
   aperta la tastiera è sua, come in Explorer, e la seconda voce nascerebbe confermando un nome non
   scelto (motivo proposto da Claude, confermato).
 
+### "Vai a" esegue file e comandi: le strade non prese (Zyruel, 09/12/2026, prompt 054)
+
+Deciso (Zyruel, 09/12): percorsi *e* comandi, cartella di lavoro la cartella aperta, riga "Esegui" in
+cima. Non scelti o rimandati:
+- **Solo percorsi di file:** meno codice, ma `notepad`, `cmd` e `calc` non funzionerebbero.
+- **Come Windows (cartella di lavoro = profilo, nomi solo nel PATH):** identico a Esegui, meno utile
+  in un file explorer.
+- **Nessuna indicazione, Invio decide:** non si vede in anticipo cosa succede, e `notepad` può
+  essere un comando o una cartella `Notepad++`.
+- **Rimandato, non nel 054:** eseguire come amministratore (Ctrl+Maiusc+Invio, come Esegui); la
+  cronologia dei comandi eseguiti; indirizzi e `shell:` (`https://…`, `shell:startup`,
+  `ms-settings:`); un suggerimento nel campo vuoto ("Vai a una cartella o esegui…"); un nome come
+  `git` o `code`, che sta anche nel PATH, mette la riga "Esegui" prima della cartella con lo stesso
+  nome: se dà fastidio, per i nomi senza percorso la riga potrebbe andare dopo le cartelle trovate.
+
 ## Operazioni sui file
 
 ### Copia nella stessa cartella: le strade non prese (30/11/2026, prompt 011)

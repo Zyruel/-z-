@@ -27,7 +27,8 @@ bit (provato su Windows 11).
 - **Percorso a segmenti** cliccabili, con le sottocartelle in un menu su ogni "›".
 - **"Vai a"** (Ctrl+P): cerca mentre scrivi tra cartelle recenti, preferiti e le loro
   sottocartelle. Dal percorso (clic, Ctrl+L) parte dalla cartella aperta: si scrive il percorso
-  con le sottocartelle suggerite.
+  con le sottocartelle suggerite. Un file o un comando scritto (`notepad`, `C:\x\a.exe -v`) si
+  esegue con Invio, come in Esegui di Windows.
 - **Lista:** filtro mentre scrivi, ordinamento naturale, selezione multipla e col rettangolo,
   tooltip con le informazioni di file, cartelle e unità.
 - **Colonne** a scelta (tasto destro sull'intestazione): Tipo (l'estensione), Data modifica, Data
@@ -85,7 +86,7 @@ Le stesse che elencano le opzioni (Ctrl+,), dove si possono anche cercare.
 | Clic sulla destinazione di un collegamento · clic centrale | Apre il percorso del file (in una nuova scheda) |
 | Ctrl+L · F4 · clic sul percorso vuoto | Apre Vai a col percorso della cartella aperta, da modificare |
 | Ctrl+P · Ctrl+G | Apre Vai a: cartelle recenti, preferiti, sottocartelle |
-| Ctrl+Invio · clic centrale | Apre in una nuova scheda la voce scelta in Vai a |
+| Ctrl+Invio · clic centrale | Apre in una nuova scheda la voce scelta in Vai a (sulla riga "Esegui:" lancia) |
 | Tab | Entra nella cartella scelta in Vai a e ne mostra le sottocartelle |
 | F5 · tasto Aggiorna della tastiera | Ricarica |
 

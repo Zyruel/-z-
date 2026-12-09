@@ -123,6 +123,8 @@ static const wchar_t* errWhy(DWORD err) {
          : err == ERROR_FILE_NOT_FOUND || err == ERROR_PATH_NOT_FOUND ? L"non esiste più"
          : err == ERROR_BAD_NETPATH || err == ERROR_BAD_NET_NAME   ? L"percorso di rete non trovato"
          : err == ERROR_NOT_READY                                  ? L"dispositivo non pronto"
+         : err == ERROR_NO_ASSOCIATION                             ? L"nessun programma per aprirlo"
+         : err == ERROR_BAD_EXE_FORMAT                             ? L"non è un programma valido"
                                                                    : L"errore";
 }
 

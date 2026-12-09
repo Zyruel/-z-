@@ -269,7 +269,8 @@ static inline uint32_t fadeA(uint32_t c, float a) {
 #define WM_APP_PROFGATHER (WM_APP + 34) // salvataggio di un profilo: la parte di una finestra, o tutte a chi salva (profiles.cpp): lParam std::shared_ptr<ProfGather>*
 #define WM_APP_PROFAPPLY  (WM_APP + 35) // un profilo aperto in un'altra finestra: la parte di questa (profiles.cpp): lParam ProfApply*
 #define WM_APP_WARP       (WM_APP + 36) // WARP suo di una finestra creato su un thread (hybrid.cpp): lParam GDev* (con un riferimento) o nullptr
-#define WM_APP_LAST       WM_APP_WARP // l'ultimo: winDrainPosted libera quelli fino a qui
+#define WM_APP_GORUN      (WM_APP + 37) // "Vai a": un testo verificato come file o comando, o un lancio finito (goto.cpp): lParam GoRun*
+#define WM_APP_LAST       WM_APP_GORUN // l'ultimo: winDrainPosted libera quelli fino a qui
 
 template <class T> static void safeRelease(T*& p) { if (p) { p->Release(); p = nullptr; } }
 

@@ -61,7 +61,9 @@ può (con il controllo dello schermo); altrimenti gli si chiede uno screenshot. 
 - **Percorsi con `[z]f`:** PowerShell non gestisce le parentesi quadre nei percorsi (Copy-Item,
   Get-FileHash): per copiare e verificare gli exe si usa Bash (`cp`, `sha1sum`). Dalla shell Bash
   i backslash nei testi passati a script (heredoc, sed) possono dimezzarsi o diventare caratteri
-  di controllo: per scrivere percorsi nei file .md si usa lo strumento Edit. `git clone` non
+  di controllo: per scrivere percorsi nei file .md si usa lo strumento Edit (anche in un file `.py`
+  dello scratchpad che riscrive il codice un `\v` finisce come carattere di controllo: il backslash si
+  scrive `chr(92)`, e l'`assert` controlla che il file non ne abbia). `git clone` non
   trova `/c/…/[z]f`: si scrive `C:/…/[z]f`. Una prova che cambia file in una copia del repository
   va in uno script con `set -euo pipefail` e il controllo di `pwd`: nel prompt 025 un `git clone`
   fallito ha lasciato il `sed` dopo l'heredoc a cambiare il `DESIGN.md` vero.
@@ -275,7 +277,7 @@ può (con il controllo dello schermo); altrimenti gli si chiede uno screenshot. 
   a fine riga nei file finti si scrivono `\x20`: lo strumento Edit li toglie (nel 004 i "due
   spazi che vanno a capo" erano spariti);
 - misure e confronti a parte, senza interfaccia: `zip-prova.cpp`, `collegamenti-prova.cpp`,
-  `dialoghi-prova.cpp`, `shell-verbi.cpp`, `vai-a-misura.cpp`, `costi-frame.cpp`,
+  `dialoghi-prova.cpp`, `shell-verbi.cpp`, `vai-a-misura.cpp`, `vai-a-esegue-prova.cpp` (`src\runcmd.cpp` incluso com'è: file e comandi di "Vai a", 28 casi e il tempo; `build.bat prova prove\vai-a-esegue-prova.cpp user32.lib advapi32.lib`), `costi-frame.cpp`,
   `ime-avvio.cpp`, `coda-miniature-misura.cpp` (`thQueuesTakeBack` con code miste, com'era e
   com'è), `icona-grande-prova.cpp`, `icona-misure.cpp` (l'icona di [z]f a ogni misura
   da 100% a 225% senza cambiare il DPI: tempo e immagine), `device-misura.cpp` (memoria e tempi

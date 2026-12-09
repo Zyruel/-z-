@@ -52,8 +52,9 @@ static float drawPanelItem(float x, float w, float y, float ih, float pad, float
     if (ha > 0) rrect(x + px(ui::GAP_S), y, w - px(ui::GAP_M), ih, px(ui::R_S), fadeA(C_SEL, k * ha));
     float tx = x + pad;
     if (icon == 3) drawUiIcon(tx, y, (float)I.size, ih, IC_CHECK, fadeA(C_TEXT, k));
-    else if (icon) { // cartella o unità: stessa icona della lista
-        const IconEntry* ie = icon == 2 && iconPath ? iconForKey(*iconPath, *iconPath, 0, false, false, slowPath(*iconPath))
+    else if (icon) { // cartella, unità o file (4, un file che c'è): stessa icona della lista
+        const IconEntry* ie = icon == 4 && iconPath ? iconForFile(*iconPath, FILE_ATTRIBUTE_NORMAL, false)
+                            : icon == 2 && iconPath ? iconForKey(*iconPath, *iconPath, 0, false, false, slowPath(*iconPath))
                                                     : iconForKey(L"<dir>", L"cartella", FILE_ATTRIBUTE_DIRECTORY, true, false);
         if (ie) drawIcon(tx, y + floorf((ih - I.size) * 0.5f), *ie, fadeA(dim ? C_ICON_HIDDEN : C_ICON, k));
     }

@@ -38,6 +38,7 @@
 #include "menu.cpp"   // menu contestuale nostro
 #include "profiles.cpp" // profili: tutte le finestre, con schede, anteprima e posto, salvate con un nome
 #include "options.cpp" // pannello delle opzioni, scorciatoie, versione
+#include "runcmd.cpp" // file e comandi scritti in "Vai a": cosa si esegue e con quali parametri (sui thread)
 #include "goto.cpp"   // "Vai a": ricerca fuzzy su cartelle recenti, preferiti, sottocartelle
 #include "drag.cpp"   // trascinamento dei file, da e verso [z]f
 #include "tabdrag.cpp" // scheda trascinata: cambia posto, passa a un altro riquadro, divide

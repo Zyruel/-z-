@@ -380,6 +380,7 @@ static void winDrainPosted(HWND hwnd) {
         case WM_APP_FAVDROP:   delete (FavDrop*)lp; break;
         case WM_APP_FAVOPEN:   delete (FavOpen*)lp; break;
         case WM_APP_GOTO:      delete (GoDirRes*)lp; break;
+        case WM_APP_GORUN:     delete (GoRun*)lp; break;
         case WM_APP_PREVIEW:   delete (PvRes*)lp; break;
         case WM_APP_WARP:      gdevUnref((GDev*)lp); break;
         case WM_APP_DIRMOVED:  free((void*)lp); break; // watch.cpp: allocato con malloc
@@ -648,6 +649,9 @@ static LRESULT CALLBACK wndProcImpl(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         return 0;
     case WM_APP_GOTO:
         onGotoDir((GoDirRes*)lp);
+        return 0;
+    case WM_APP_GORUN:
+        onGotoRun((GoRun*)lp);
         return 0;
     case WM_APP_PREVIEW:
         onPreviewResult((PvRes*)lp);
