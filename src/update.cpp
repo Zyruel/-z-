@@ -502,10 +502,12 @@ static void onUpdate(UpdJob* j) {
 // ne avvia uno solo che le riapre tutte, ognuna al suo posto e con le sue schede
 // (restartKeep, restartQueue, restartLaunch; la lettura in onStartTabs)
 static void restartBegin(bool clicked) {
-    // Il processo si riavvia: anche una finestra che sta partendo adesso (Ctrl+N, una cartella da
-    // fuori con finestre_separate), che il messaggio non raggiunge, si chiude per il riavvio (winRun)
-    InterlockedExchange(&g_restartAll, 1);
     if (A.restartOnExit || A.closePending) return;
+    // Il processo si riavvia: anche una finestra che sta partendo adesso (Ctrl+N, una cartella da
+    // fuori con finestre_separate), che il messaggio non raggiunge, si chiude per il riavvio (winRun).
+    // Nel processo che ha cliccato il flag lo alza già updRestartAll, prima di avvisare le altre; qui
+    // solo se questa si riavvia davvero (negli altri processi, la prima finestra che riceve il messaggio)
+    InterlockedExchange(&g_restartAll, 1);
     A.restartOnExit = true;
     A.restartActive = clicked || GetForegroundWindow() == A.hwnd;
     A.restartPlace.length = sizeof(WINDOWPLACEMENT);

@@ -273,6 +273,9 @@ constexpr int GPU_RETRY = 1000, GPU_RETRY_SLOW = 10000, GPU_REGAIN = 5000, GPU_R
 // Passaggio da WARP alla GPU (onGpuReady): si aspetta un momento tranquillo, cioè così tanto
 // dall'ultimo input, ritentando ogni GPU_SWITCH_TICK, al massimo per GPU_SWITCH_WAIT
 constexpr int GPU_SWITCH_IDLE = 150, GPU_SWITCH_WAIT = 2000, GPU_SWITCH_TICK = 50;
+// --prova-avvio (main.cpp): quanto si aspettano le prime icone, e la GPU o i frame della serie di
+// misura, prima di chiudere lo stesso (ms)
+constexpr int PROBE_ICON_WAIT = 2000, PROBE_FRAME_WAIT = 5000;
 // Aggiornamento (update.cpp): primo controllo così tanto dopo il primo frame, poi al massimo uno
 // ogni UPD_EVERY secondi (anche a [z]f aperto: la condizione si guarda ogni UPD_TICK ms)
 constexpr int UPD_DELAY = 30000, UPD_TICK = 3600 * 1000;

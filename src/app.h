@@ -395,7 +395,8 @@ struct App : PaneState {
     bool switched = false;    // ibrido: già passati alla GPU?
     bool gpuLost = false;     // device perso (driver reimpostato): non si disegna finché non c'è il nuovo
     int gpuRegainTries = 0;   // tentativi falliti di tornare alla GPU da un WARP suo (GPU_REGAIN_TRIES)
-    bool ownWarp = false;    // dopo una perdita: la swapchain non si crea sul device nuovo e la finestra ha un WARP suo; un timer riprova la GPU (gpuRecovered)
+    bool warpPending = false; // il WARP suo si sta creando su un thread (WM_APP_WARP)
+    bool ownWarp = false;    // dopo una perdita (la swapchain non si crea sul device nuovo) o all'avvio (il device del processo non va per questa finestra): la finestra ha un WARP suo e un timer riprova la GPU
     bool firstGpuPresent = false; // il prossimo Present è il primo su una swapchain nuova della GPU (log)
     int gpuRecoveries = 0;    // device ricreati dopo una perdita (F12)
     double gpuReadyAt = 0, lastInputAt = 0;
@@ -724,6 +725,7 @@ static void paneNext(int dir);            // panes.cpp: F6, Maiusc+F6
 static void panesOthers(void (*f)());     // panes.cpp: f in ogni riquadro non attivo (PaneOn)
 static void panesLoadingTimer();          // panes.cpp: "caricamento…" di un riquadro che carica ancora (timer 2)
 static void panesNoticeTimer();           // panes.cpp: gli avvisi scaduti di tutti i riquadri si tolgono, il timer 1 va al prossimo
+static void panesDrivesChanged();           // panes.cpp: l'elenco delle unità è cambiato: "Questo PC" si rilegge in tutti i riquadri che lo mostrano
 static void panesDriveArrived(DWORD units); // panes.cpp: unità arrivate (WM_DEVICECHANGE, maschera delle lettere): gli osservatori persi lì, in tutti i riquadri, ripartono
 static int paneEdgeAt(int x, int y);      // panes.cpp: il bordo tra due riquadri sotto il punto (nodo, -1 nessuno)
 static bool paneEdgeDown(int x, int y, bool dbl); // panes.cpp: pressione su un bordo tra riquadri

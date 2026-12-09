@@ -293,7 +293,8 @@ dell'applicazione: ogni comando ha il suo posto, e un menu che li raccoglie sare
   negli altri compaiono quando lo si attiva).
 - **Osservatore perso nei riquadri:** un osservatore perso (unità tolta) riparte quando l'unità
   torna, in tutti i riquadri, con una rilettura: una lista che si vede non resta vecchia senza
-  dirlo. Dove Windows non lo segnala, riparte quando si attiva il riquadro.
+  dirlo. Dove Windows non lo segnala, riparte quando si attiva il riquadro. Un'unità che arriva o
+  va via rilegge "Questo PC" in ogni riquadro che lo mostra, non solo nell'attivo.
 - **Avvisi dei riquadri:** un avviso compare nella barra in fondo del riquadro da cui viene, anche
   se non è attivo: si legge dove serve.
 

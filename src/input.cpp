@@ -381,6 +381,7 @@ static void winDrainPosted(HWND hwnd) {
         case WM_APP_FAVOPEN:   delete (FavOpen*)lp; break;
         case WM_APP_GOTO:      delete (GoDirRes*)lp; break;
         case WM_APP_PREVIEW:   delete (PvRes*)lp; break;
+        case WM_APP_WARP:      gdevUnref((GDev*)lp); break;
         case WM_APP_DIRMOVED:  free((void*)lp); break; // watch.cpp: allocato con malloc
         default: break; // gli altri portano numeri (generazioni, WATCH_*, esiti)
         }
@@ -553,6 +554,9 @@ static LRESULT CALLBACK wndProcImpl(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     case WM_APP_GPU:
         A.gpuRegainTries = 0; // un device nuovo: i tentativi di una finestra su un WARP suo ricominciano
         onGpuReady(); // il device del processo è cambiato (driver pronto, GPU persa e ricreata)
+        return 0;
+    case WM_APP_WARP:
+        onOwnWarp((GDev*)lp, (double)wp);
         return 0;
     case WM_APP_CRUMB:
         onCrumbResult((CrumbRes*)lp);

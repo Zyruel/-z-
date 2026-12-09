@@ -1101,16 +1101,17 @@ static void render() {
     }
     double tp = nowMs();
     HRESULT pr = G.swap->Present(1, 0);
+    A.presentMs = nowMs() - tp;
 #ifdef ZF_DEV
     // Prove: ZF_GPU_PERSA=<ms> fa perdere il device (una volta per processo) alla finestra che
     // disegna dopo <ms> dalla sua nascita, per provare il ripristino di tutte (hybrid.cpp, devLost)
-    // senza reimpostare il driver vero, che toccherebbe anche gli altri programmi
+    // senza reimpostare il driver vero, che toccherebbe anche gli altri programmi. Dopo la misura
+    // di Present, e la variabile si legge una volta sola
     static volatile LONG lostDone = 0;
-    if (wchar_t ms[16]; pr == S_OK && GetEnvironmentVariableW(L"ZF_GPU_PERSA", ms, 16) - 1u < 15u
-        && winAgeMs() > _wtoi(ms) && !InterlockedExchange(&lostDone, 1))
+    static const int lostAfter = [] { wchar_t ms[16]; return GetEnvironmentVariableW(L"ZF_GPU_PERSA", ms, 16) - 1u < 15u ? _wtoi(ms) : -1; }();
+    if (!lostDone && lostAfter >= 0 && pr == S_OK && winAgeMs() > lostAfter && !InterlockedExchange(&lostDone, 1))
         pr = DXGI_ERROR_DEVICE_RESET;
 #endif
-    A.presentMs = nowMs() - tp;
     if (pr == DXGI_ERROR_DEVICE_REMOVED || pr == DXGI_ERROR_DEVICE_RESET) {
         gpuLost(pr == DXGI_ERROR_DEVICE_REMOVED ? G.dev->GetDeviceRemovedReason() : pr);
         return; // render azzera A.dirty finché la GPU è persa, e gpuRecovered lo rimette: il primo frame del device nuovo ridisegna tutto

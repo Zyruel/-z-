@@ -239,12 +239,12 @@ static void iconSetSize(int size) {
     iconsForget();
 }
 
+// Con il contesto già preso (CtxLock di onIconResults: una volta per lotto, non per icona)
 static void iconUpload(int slot, const std::vector<uint32_t>& px) {
     if (!G.iconAtlas || slot < 0) return;
     int per = ICON_ATLAS / I.size;
     int x = (slot % per) * I.size, y = (slot / per) * I.size;
     D3D11_BOX box = { (UINT)x, (UINT)y, 0, (UINT)(x + I.size), (UINT)(y + I.size), 1 };
-    CtxLock l(G.d); // il contesto è di tutte le finestre
     G.ctx->UpdateSubresource(G.iconAtlas, 0, &box, px.data(), (UINT)I.size * 4, 0);
 }
 
@@ -269,7 +269,14 @@ static void onIconResults() {
     }
     IS.results.resize(keep);
     LeaveCriticalSection(&IS.lock);
+    if (res.empty()) return;
     int per = ICON_ATLAS / I.size;
+    // Il contesto è di tutte le finestre: una volta per lotto, e l'attesa si misura (F12, registro)
+    double tLock = nowMs();
+    CtxLock ctxLock(G.d);
+    double wait = nowMs() - tLock;
+    if (wait > A.ctxWaitMax) A.ctxWaitMax = wait;
+    if (wait > ui::LOG_FRAME) hitchLog("attesa contesto D3D (icone)", (unsigned)res.size(), wait);
     for (IconRes& r : res) {
         if (r.gen != I.gen || r.size != I.size) continue;
         auto it = I.cache.find(r.key);

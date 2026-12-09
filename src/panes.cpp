@@ -718,6 +718,18 @@ static void panesDriveArrived(DWORD units) {
     }
 }
 
+// L'elenco delle unità è cambiato (sideLoad): "Questo PC" non ha un osservatore, quindi si rilegge
+// in ogni riquadro che lo mostra, non solo nell'attivo (altrimenti la chiavetta nuova comparirebbe
+// negli altri solo con F5)
+static void panesDrivesChanged() {
+    if (g_inPane) { g_paneAfter.push_back([] { panesDrivesChanged(); }); return; } // App è l'anteprima: all'uscita
+    if (g_paneOther) return;
+    for (int k = 0; k < (int)A.panes.size(); k++) {
+        PaneOn on(k); // il riquadro attivo: nessuno scambio
+        if (A.cur && A.cur->isDrives) requestRefresh();
+    }
+}
+
 // --- i bordi tra i riquadri -----------------------------------------------------------------------
 // Si trascinano come quelli dei pannelli (DESIGN §10, "Bordi tra riquadri"): fino alla misura minima
 // dei due lati; Esc torna a prima; doppio clic: i due lati uguali

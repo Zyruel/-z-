@@ -192,6 +192,7 @@ static void winStateFree() {
     panesFree();
     gfxRelease(G);
     oleDone();
+    appIconRelease();
     winDelete(t_app);
     winDelete(t_f);
     winDelete(t_fi);
@@ -444,6 +445,11 @@ static int winRun(WinStart& s) {
             gfxRelease(G);
             d = gdevCreate(true);
             ok = d && gfxAttach(G, d) && gfxCreateSwapchain(G, A.viewWnd, A.hwnd);
+            if (ok) { // come gpuRecovered: la GPU si riprova (timer 4 → onGpuReady) per GPU_REGAIN_TRIES volte
+                A.ownWarp = true;
+                A.gpuRegainTries = 0;
+                SetTimer(A.hwnd, 4, ui::GPU_REGAIN, nullptr);
+            }
         }
     } else {
         // WARP: nessun driver da caricare, primo frame in poche decine di ms. È anche il device del
@@ -494,14 +500,12 @@ static int winRun(WinStart& s) {
 
     MSG msg;
     double probeIconsFrom = 0;           // --prova-avvio: si aspettano le prime icone da qui
-    const UINT kProbeIconWait = 2000;    // ms; se non arrivano, si chiude lo stesso
     // --prova-avvio, dopo le icone: frame disegnati di seguito sulla stessa schermata, per il tempo
     // CPU di un frame (A.frameMs) a regime, senza schermo né F12 (prove/avvio-confronto.sh). Solo
     // sul renderer definitivo (nell'ibrido dopo il passaggio alla GPU: i frame di WARP e il passaggio
     // non sono il regime) e solo i frame disegnati davvero (g_frame: render() può uscire subito, con
-    // la finestra ridotta a icona); senza GPU o senza frame si chiude dopo kProbeFrameWait
+    // la finestra ridotta a icona); senza GPU o senza frame si chiude dopo ui::PROBE_FRAME_WAIT
     const size_t kProbeFrames = 120;
-    const double kProbeFrameWait = 5000; // ms
     std::vector<double> probeFrames;
     double probeFramesFrom = 0;          // la serie (o l'attesa della GPU) è cominciata qui
     for (;;) {
@@ -539,7 +543,7 @@ static int winRun(WinStart& s) {
                 hitchLog("prova avvio: contenuto", activateLater, A.startupMs);
                 hitchLog("prova avvio: primo fuoco", GetForegroundWindow() == A.hwnd, A.stActivate);
                 probeIconsFrom = nowMs(); // si chiude quando arriva la prima icona vera (qui sotto)
-                SetTimer(A.hwnd, 16, kProbeIconWait, nullptr); // sveglia il ciclo se le icone non arrivano
+                SetTimer(A.hwnd, 16, (UINT)ui::PROBE_ICON_WAIT, nullptr); // sveglia il ciclo se le icone non arrivano
             }
             if (!s.first) hitchLog("finestra nuova: contenuto", 0, A.startupMs); // dalla partenza del suo thread
             A.sideStarted = true;
@@ -560,7 +564,7 @@ static int winRun(WinStart& s) {
             || IsIconic(A.hwnd)))
             restartOpenRest();
         // --prova-avvio: quando compare la prima icona vera al posto dei segnaposto (dall'avvio del processo)
-        if (probeIconsFrom > 0 && (I.firstAt > 0 || nowMs() - probeIconsFrom >= kProbeIconWait)) {
+        if (probeIconsFrom > 0 && (I.firstAt > 0 || nowMs() - probeIconsFrom >= (UINT)ui::PROBE_ICON_WAIT)) {
             hitchLog("prova avvio: icone", I.firstAt > 0, I.firstAt);
             hitchLog("prova avvio: icona fin.", sysMetric(SM_CXICON), A.iconMs); // appIconSet, codice = misura grande
             probeIconsFrom = 0;
@@ -571,7 +575,7 @@ static int winRun(WinStart& s) {
             size_t n = probeFrames.size();
             // Ridotta a icona non c'è niente da misurare, e render() che esce prima del vsync
             // farebbe girare il ciclo a vuoto (provato: 4,3 s di CPU in 6 s): si chiude subito
-            if (n >= kProbeFrames || nowMs() - probeFramesFrom >= kProbeFrameWait || IsIconic(A.hwnd)) {
+            if (n >= kProbeFrames || nowMs() - probeFramesFrom >= ui::PROBE_FRAME_WAIT || IsIconic(A.hwnd)) {
                 if (n) { // mediana e 90%; il codice è il numero di frame
                     std::sort(probeFrames.begin(), probeFrames.end());
                     hitchLog("prova avvio: frame", (unsigned)n, probeFrames[n / 2]);

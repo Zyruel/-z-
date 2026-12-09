@@ -59,7 +59,8 @@ CLAUDE.md (Principi, Convenzioni del codice); qui i dettagli che servono a segui
     tentativo solo perderebbe l'ultima modifica, e lì nessuno aspetta la finestra.
   - il contesto Direct3D preso da un'altra finestra (`CtxLock`, sezione "Avvio, finestra e
     rendering"): al più un suo frame, con il suo Present e, con F12 aperto, la sua attesa della
-    GPU (0,17 ms al 90% con due finestre che scorrono insieme; in F12 e nel registro);
+    GPU (0,17 ms al 90% con due finestre che scorrono insieme; in F12 e nel registro); anche
+    `onIconResults`, che lo prende una volta per lotto di icone (attesa in F12 e nel registro);
   - una finestra che parte mentre il driver della GPU si carica ne aspetta la fine
     (`devForWindow`), prima del suo primo frame.
 - **Tempi e soglie in `theme.h`**, come gli altri valori: le soglie del registro (`LOG_*`) e i
@@ -315,7 +316,13 @@ condivise sono in `app.h`.
     Ognuna, se il suo device non è il corrente, rifà la sua parte (`gpuRecovered`); il vecchio si
     libera con l'ultima. Nell'avvio ibrido, prima del passaggio, la GPU che il driver sta preparando
     fa da ripristino. Due ripristini di fila aspettano `GPU_RETRY` tra loro;
-  - **GPU persa, i casi rari:** una swapchain che non si crea nemmeno su un WARP suo si riprova ogni
+  - **GPU persa, i casi rari:** se il device nuovo non va per una finestra, il suo WARP si crea su
+    un thread (`ownWarpThread`, consegna con `WM_APP_WARP`; `A.warpPending` evita un secondo
+    tentativo intanto; `winDrainPosted` libera il device di un messaggio rimasto in coda), e il
+    thread UI non aspetta (la creazione, se supera `LOG_MSG`, è nel registro, "WARP suo creato su un
+    thread"). Una finestra che parte e ripiega su un WARP suo (`winRun`) si segna `A.ownWarp` e
+    riprova la GPU come quella ripristinata;
+  - **GPU persa, la riprova:** una swapchain che non si crea nemmeno su un WARP suo si riprova ogni
     `GPU_RETRY_SLOW` (ogni tentativo fallito è nel registro, "GPU: tentativo non riuscito"); una
     finestra rimasta sul suo WARP (`A.ownWarp`) riprova la GPU ogni `GPU_REGAIN` (timer 4), solo in
     un momento tranquillo e per al massimo `GPU_REGAIN_TRIES` tentativi falliti (un `WM_APP_GPU`

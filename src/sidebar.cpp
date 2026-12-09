@@ -531,7 +531,7 @@ static void onSideLoaded(SideLoad* L) {
         A.sideMs = L->ms;
         sideSlowStart();
         // Unità collegate o scollegate (anche di rete): "Questo PC" non ha un watcher, si rilegge
-        if (!same && A.cur && A.cur->isDrives) requestRefresh();
+        if (!same) panesDrivesChanged();
     }
     A.dirty = true;
     delete L;

@@ -173,6 +173,12 @@ meglio o in modo diverso) e **Correzioni** (errori sistemati). Una parte senza v
 - **Rinomina di una voce più alta della lista** (Icone grandi con la lista bassa): la casella
   finiva sotto le barre in fondo; ora la lista scorre fino al nome, e ci resta anche ridimensionando
   la finestra.
+- **Più finestre:** chiudendone una si libera anche la sua icona; un riavvio per l'aggiornamento
+  non si segna più se la finestra non si riavvia; una finestra che parte su un WARP suo riprova la
+  GPU come le altre; dopo una GPU persa il WARP di una finestra si crea su un thread, senza fermare
+  l'interfaccia; le icone arrivate insieme occupano il contesto Direct3D una volta sola.
+- **Questo PC in più riquadri:** una chiavetta che arriva o va via compare subito in tutti i
+  riquadri su Questo PC, non solo nell'attivo.
 
 ## 1.0.0-beta.12 (dicembre 2026)
 

@@ -11,6 +11,22 @@ schermo (`/prove-schermo`) o con gli script. Le voci vecchie si segnano quando u
 le incontra. Le idee per dopo sono in `docs/idee.md`, le piccole cose da sistemare in
 `docs/da-sistemare.md`; le versioni vecchie sono in `build\` (`z-f-0.N.exe`).
 
+## Finestre, GPU e icone (prompt 051, z-f-dev, dicembre 2026)
+
+Provati con `prove\finestre-prova.py`: `giri 20` (handle del processo 659 dopo la seconda finestra
+chiusa, 661 dopo 20 giri: stabili; non sono gli oggetti USER in particolare) e `persa` (due
+finestre: ripristino di tutte e due, "GPU ripristinata" 3,6 e 36,5 ms; il "messaggio lento" 36 ms
+è `WM_APP_GPU`, il ripristino già misurato in ARCHITETTURA). Non provati:
+
+- [ ] **Gli oggetti USER del processo** (Gestione attività, colonna Oggetti USER) con 20 finestre
+      aperte e chiuse: non crescono (le icone si liberano in `appIconRelease`).
+- [ ] **WARP suo su un thread:** il caso (device nuovo che va ma non per questa finestra) non si
+      riproduce con `ZF_GPU_PERSA`; letto nel codice, non provato. Nessuna misura di quanto
+      bloccava prima.
+- [ ] **Una chiavetta inserita con due riquadri su Questo PC:** compare in tutti e due senza F5.
+- [ ] **Aggiornamento con più finestre, una nascosta** (closePending): il riavvio riapre le
+      finestre come prima.
+
 ## Osservatori con più riquadri (prompt 050, z-f-dev, dicembre 2026)
 
 Non provate a schermo (sessione senza controllo dello schermo): compilato senza avvisi con MSVC.

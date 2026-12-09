@@ -40,18 +40,23 @@ static int frameY() { return sysMetric(SM_CYFRAME) + sysMetric(SM_CXPADDEDBORDER
 // che ritardavano il contenuto; fino ad allora Windows mostra la sua icona generica. Il tempo è in
 // F12; oltre LOG_MSG va nel registro, perché la chiamata dopo il primo frame (main.cpp) non è
 // dentro un messaggio e non si conterebbe (quella di onDpi sì).
+static thread_local HICON t_iconBig, t_iconSmall; // di questa finestra (un thread per finestra)
+static void appIconRelease() { // la finestra è già distrutta (winStateFree): niente la usa più
+    if (t_iconBig) DestroyIcon(t_iconBig);
+    if (t_iconSmall) DestroyIcon(t_iconSmall);
+    t_iconBig = t_iconSmall = nullptr;
+}
 static void appIconSet() {
-    static thread_local HICON iconBig, iconSmall;
     double t0 = nowMs();
     HINSTANCE inst = GetModuleHandleW(nullptr);
     HICON b = (HICON)LoadImageW(inst, MAKEINTRESOURCEW(ZF_ICON), IMAGE_ICON, sysMetric(SM_CXICON), sysMetric(SM_CYICON), 0);
     HICON s = (HICON)LoadImageW(inst, MAKEINTRESOURCEW(ZF_ICON), IMAGE_ICON, sysMetric(SM_CXSMICON), sysMetric(SM_CYSMICON), 0);
     SendMessageW(A.hwnd, WM_SETICON, ICON_BIG, (LPARAM)b);
     SendMessageW(A.hwnd, WM_SETICON, ICON_SMALL, (LPARAM)s);
-    if (iconBig) DestroyIcon(iconBig); // quelle di prima, non più usate dalla finestra
-    if (iconSmall) DestroyIcon(iconSmall);
-    iconBig = b;
-    iconSmall = s;
+    if (t_iconBig) DestroyIcon(t_iconBig); // quelle di prima, non più usate dalla finestra
+    if (t_iconSmall) DestroyIcon(t_iconSmall);
+    t_iconBig = b;
+    t_iconSmall = s;
     A.iconMs = nowMs() - t0;
     if (A.iconMs > ui::LOG_MSG) hitchLog("icona della finestra lenta", sysMetric(SM_CXICON), A.iconMs);
 }
