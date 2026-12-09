@@ -222,7 +222,10 @@ può (con il controllo dello schermo); altrimenti gli si chiede uno screenshot. 
   `Prova()` con `p.pid = <pid>` (non serve `avvia`), `davanti`, `tasto(0xBC, CTRL)` per le opzioni, `rotella`
   e `png`; il clic vero con `clic.py <pid> x y` (la x del PNG di `png()` meno 8, il bordo di DWM; la y
   uguale). Il guard non lascia cancellare chiavi di registro, nemmeno quelle di prova di z-f-dev
-  (prompt 057: `HKCU\Software\z-f-dev` resta, a Zyruel `reg delete`);
+  (prompt 057: `HKCU\Software\z-f-dev` resta). Quella chiave non è nel registro di Zyruel: Claude è
+  un'app MSIX e le scritture in HKCU dei suoi processi vanno in un registro privato (Deduzione: il
+  suo `reg delete` ha dato "chiave non trovata", il `reg query` di Claude la vede), quindi non gli si
+  chiede di cancellarla e la voce `Run` che Claude legge può essere solo quella vera di Zyruel;
 - `riquadri-prova.py <prova>` (`python -I -X utf8 prove/riquadri-prova.py …`, usa `finestre-prova.py`
   e le sue regole): i riquadri salvati e riaperti, con finestre vere. `crash` (3 riquadri, processo
   ucciso per PID: il testo di `schede.txt` torna uguale), `profilo` (salva con "Crea profilo…",

@@ -144,8 +144,12 @@ icona (0,14 ms), registro pulito. Servono a te, sul registro vero (`z-f.exe`):
   l'interruttore è spento e la spiegazione, azzurra, dice che un clic la assegna a questo.
 - [ ] (Zyruel) Il testo dell'etichetta e della spiegazione ("Vicino all'orologio, con i preferiti a un
   clic anche senza una finestra di [z]f"): vanno bene, o li cambi?
-- La chiave `HKCU\Software\z-f-dev` (vuota) resta dalla prova di Claude: il guard non lascia cancellarla
-  da qui; `reg delete HKCU\Software\z-f-dev /f` la toglie.
+- La chiave `HKCU\Software\z-f-dev` (vuota) resta dalla prova di Claude, ma tu non la vedi: il 10/12
+  `reg delete HKCU\Software\z-f-dev /f` ha dato "Impossibile trovare la chiave" in tre terminali (anche
+  da amministratore) mentre `reg query` dai processi di Claude la trova. Deduzione: Claude è
+  un'app a pacchetto (MSIX, `Get-AppxPackage` dà `Claude_pzs8sxrjxfjjc`) e le scritture in HKCU dei suoi
+  processi vanno in un registro privato; niente da togliere per te, e il guard non lascia cancellarla
+  a Claude.
 
 ## Il menu del launcher (prompt 055, z-f-dev, dicembre 2026)
 
