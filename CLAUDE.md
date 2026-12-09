@@ -195,6 +195,10 @@ di Zyruel è a 175%.
 Prima di cominciare una funzione: rileggere `docs/DESIGN.md` e la parte di `docs/ARCHITETTURA.md` che la
 riguarda.
 
+**Ogni correzione passa da `/zw:fix`** (da `docs/da-sistemare.md`, da un'issue, da una prova
+fallita): prima i casi che la modifica tocca, poi il codice. Nella 1.0.0-beta.13 nessuna delle 8
+sessioni di correzioni l'ha usata, e 6 sessioni hanno avuto bisogno di due o più ricontrolli.
+
 **Una funzione grande in più sessioni.** Con un piano di 3 o più fasi, dopo ogni fase compilata
 senza avvisi si propone una sessione nuova (contesto "fresh", nella stessa cartella, senza
 worktree) con il percorso del piano, le fasi fatte e i file toccati: il lavoro non committato resta

@@ -16,7 +16,9 @@ monitor di Zyruel, con la sezione di origine tra parentesi quadre; le altre sezi
 nuova alla più vecchia, con lo stesso titolo di `da-verificare.md`, e valgono le stesse regole: la prova fatta si toglie (cosa è stato provato, da
 chi e come resta nella storia di git), una prova fatta solo in parte resta con tra parentesi la
 parte già provata. Le prove da fare con lo schermo, a PC libero, sono in `da-verificare.md`
-(`/prove-schermo`).
+(`/prove-schermo`). **Le voci scadono:** a ogni rilascio quelle delle sezioni di due versioni
+prima si tolgono, dopo il sì di Zyruel (`/rilascio` §2); resta solo chi porta `(Zyruel,
+importante)` o `(lavoro, importante)`.
 
 ## Passata a 175% (z-f-dev, dicembre 2026)
 

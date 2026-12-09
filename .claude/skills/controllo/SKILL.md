@@ -5,8 +5,9 @@ description: Controlla che il codice di [z]f segua le regole di CLAUDE.md e docs
 
 # /controllo — le regole di [z]f, controllate sul codice
 
-Il controllo **legge e riferisce, non corregge**: nessuna modifica al codice né ai documenti. Le
-correzioni le decide Zyruel; i punti minori, se lui vuole, vanno poi in `docs/da-sistemare.md`.
+Il controllo **legge e riferisce, non corregge**: nessuna modifica al codice né ai documenti.
+Dopo il resoconto, la sessione che ha lanciato il controllo corregge, chiede o rimanda secondo
+la classe di ogni segnalazione (§6).
 
 Prima di cominciare, rileggere per intero `CLAUDE.md` e `docs/DESIGN.md`: questa lista viene da
 lì, e se i due documenti sono cambiati valgono loro (e la lista va aggiornata).
@@ -216,6 +217,13 @@ messaggi che arrivano davvero (`input.cpp`, `chrome.cpp`, `options.cpp`):
 - **Rotellina e Ctrl+rotellina, tasti e scorciatoie con un pannello aperto** (opzioni, menu,
   "Vai a", anteprima): agiscono sul pannello o non fanno niente, mai su ciò che sta sotto e non
   si vede.
+- **Un gesto in corso** (trascinare una scheda, un bordo tra riquadri, un rettangolo di
+  selezione, un file): **tutto il resto è inibito** finché il gesto dura (deciso da Zyruel il
+  9/12/2026). Si segue nel codice ogni altro ingresso: tutti i tasti del mouse e il loro doppio
+  clic, rotellina verticale e orizzontale, tasti laterali, ogni scorciatoia (anche quelle che
+  aprono un pannello o chiudono una scheda), i tasti del menu. Ognuno non fa niente; solo Esc
+  annulla il gesto, come per la scheda trascinata (DESIGN §7). Nella 1.0.0-beta.13 il controllo
+  del 043 ne ha trovati 3, il rilascio altri 5 e la revisione un sesto.
 - **I dati della versione prima:** se cambia il formato di un file di `%APPDATA%\z-f` o il nome
   di un'opzione, la lettura di quelli vecchi (una riga vecchia di `viste.txt` deve ridare la vista
   che era).
@@ -347,5 +355,27 @@ Un gruppo senza segnalazioni si scrive con "nessuna". In chat il resoconto si d�
 breve; con `tutto` si scrive anche in `build\controllo-codice.md` (`build/` è escluso da git) e in
 chat vanno i numeri e le segnalazioni più gravi, con il percorso del file.
 
-Alla fine si chiede a Zyruel quali correzioni fare e se i punti minori vanno in
-`docs/da-sistemare.md`. Non si corregge niente prima della sua risposta.
+## 6. Dopo il resoconto: le classi L, M, D
+
+Ogni segnalazione verificata prende una classe, come al rilascio (`/rilascio` §2):
+
+- **L** (locale): un errore nel codice che la sessione ha scritto, con una correzione chiara nel
+  punto. **Si corregge senza chiedere**, poi il ricontrollo delle parti cambiate (§1). Si chiede
+  solo se la correzione è grande o tocca codice che la sessione non ha scritto. Nella
+  1.0.0-beta.13 la domanda "quali correggo?" ha avuto almeno 12 volte su 14 la risposta "tutte",
+  e due volte Zyruel ha dovuto insistere ("Devi correggere gli errori che stai facendo").
+- **D** (scelta di Zyruel: "è voluto?", due strade): si chiede **subito** con `/zw:decide` se
+  Zyruel c'è; se non c'è, va in `docs/da-sistemare.md`, "Da decidere". Nella 1.0.0-beta.13 le voci
+  da decidere sono salite da 1 a 7, 5 dai controlli dei riquadri.
+- **M** (meccanismo nuovo: un thread, un formato, un tentativo): diventa un prompt in
+  `docs/prompt/`, non si scrive qui.
+
+I punti "dubbio" che restano dopo la verifica vanno in `docs/da-sistemare.md` con lo scenario.
+Nel resoconto in chat si dice cosa si è corretto, cosa si chiede e cosa è andato dove.
+
+**Con il contesto oltre circa 300k** le correzioni non si fanno in questa sessione: il resoconto,
+con le classi, va in `build/controllo-NNN.md` (NNN il prompt) e si offre una sessione nuova
+(`start_session`, "offer", contesto "fresh") che corregge, ricontrolla e chiude il prompt. Nella
+1.0.0-beta.13 i 69 giri oltre 400k sono tutti nelle correzioni dopo il controllo dei prompt 032,
+033 e 036 (oltre 300k dal giro 80–110); il 038, corretto così da `build/controllo-038.md`, è
+rimasto a 379k.

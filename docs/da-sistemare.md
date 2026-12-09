@@ -8,7 +8,8 @@ quel codice, o tutti insieme in un momento tranquillo. Quando una voce è fatta 
 Due parti: **Da decidere** (la voce aspetta una scelta di Zyruel: "è voluto?", quale delle due
 strade) e **Da correggere** (la strada è chiara, o l'ha già scelta Zyruel). La sessione che
 aggiunge una voce da decidere la chiede a fine sessione con `/zw:decide`, se Zyruel c'è; decisa,
-la voce passa in "Da correggere" con "deciso da Zyruel il …, motivo: …". Il 2/12/2026 10 voci su
+la voce passa in "Da correggere" con "deciso da Zyruel il …, motivo: …". Una voce si corregge
+con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
 15 aspettavano una decisione e il file sembrava "sempre pieno".
 
 ## Da decidere

@@ -95,6 +95,15 @@ gh auth status
   Apri/Salva, una rete o un disco che non c'è) sono in `prove\solo-zyruel.md`; quante sono si dice
   a Zyruel, che decide se pubblicare lo stesso. Nella 1.0.0-beta.10 le prove aperte della versione erano 32 e il file è cresciuto del
   17% nel ciclo (2.531 righe).
+- **Le prove di Zyruel che scadono:** in `prove\solo-zyruel.md`, le voci delle sezioni scritte
+  prima del tag di due versioni fa (`git blame -C -C -C` sulla riga del titolo della sezione,
+  che risale alla riga copiata da `da-verificare.md`; poi `git merge-base --is-ancestor <commit>
+  <tag>`; la «Passata a 175%» guarda la sezione tra quadre), che non portano `importante` nella marca
+  (`(Zyruel, importante)`), si tolgono: restano nella storia di git. Si mostrano prima a Zyruel
+  (quante, e le sezioni) e si tolgono dopo il suo sì; una voce che vuole tenere prende
+  `importante`. Vale anche per le voci della «Passata a 175%», con la sezione di origine tra
+  parentesi quadre. Alla 1.0.0-beta.13 le voci erano 205 e le prove aperte in tutto 332 → 379 nel
+  ciclo ("file lunghissimo, cosa da provare manualmente di urgente?").
 
 ## 3. Versione nei documenti
 
