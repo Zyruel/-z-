@@ -1416,9 +1416,18 @@ Ogni riquadro ha i suoi osservatori e le sue miniature, anche se non è quello a
   (`Listing`) passa col guscio, mai copiata né liberata (salvo nel caso della finestra nuova).
 - **Annullare:** Esc (anche con la scheda solo premuta, sotto la soglia: `tabDragEnd(false)` dà
   vero e Esc non continua nella catena) e `WM_CAPTURECHANGED` annullano; fuori da ogni destinazione
-  non succede niente. Col gesto armato (`TabDragState::busy`) il tasto destro, il centrale e la
-  rotellina non rispondono (`input.cpp`). Il rilascio che dura oltre `LOG_MSG` va nel registro
-  ("scheda trascinata: rilascio lento", col tipo di bersaglio).
+  non succede niente.
+- **Input ignorato:** col gesto armato (`TabDragState::busy`) il tasto destro, il centrale e la
+  rotellina (anche di lato), i tasti laterali e `WM_APPCOMMAND` non rispondono (`input.cpp`); con la
+  scheda in mano (`tdrag.on`) `onKey` e `onChar` ignorano tutto tranne Esc. Il rilascio non fa
+  niente se un menu, "Vai a", le opzioni o F12 sono aperti sotto, e `tabDragCommit` controlla
+  `paneTreeCanSplit` prima di `tabTake`: la scheda non esce se la divisione non può riuscire.
+- **Bersaglio negli angoli:** tra i lati la cui fascia (`PANE_DROP_EDGE` della dimensione che si
+  divide) contiene il punto, e che `paneSplitOk` lascia dividere, vince il più vicino in pixel.
+- **Misura:** il rilascio oltre `LOG_MSG` va nel registro ("scheda trascinata: rilascio lento", col
+  tipo di bersaglio), e così il calcolo del bersaglio ("bersaglio lento"). *Misurato:* non ancora
+  (prove a schermo in `prove\da-verificare.md`); `tabDragTarget` è un ciclo sui riquadri, senza
+  disco né allocazioni.
 - **Fuori dalla finestra:** col mouse catturato le coordinate escono dall'area client; fuori da
   `GetClientRect` il bersaglio è `TDK_WINDOW` (non se è l'unica scheda dell'unico riquadro). Il
   rilascio fa `tabTake`, libera la cartella (`delete t.cur`: la finestra nuova la rilegge), chiude il

@@ -375,6 +375,7 @@ static bool tipBuild() {
         T.title = p.empty() ? L"Questo PC" : p;
         if (T.index < 8) tipRow(L"Scorciatoia", L"Ctrl+" + std::to_wstring(T.index + 1));
         tipRow(L"", L"Clic centrale: chiude");
+        tipRow(L"", L"Trascina: riordina, altro riquadro, dividi, finestra nuova");
         break;
     }
     case TIP_TABPLUS:  T.title = L"Nuova scheda"; tipRow(L"Scorciatoia", shortcutsOf(M_TAB_NEW)); break;

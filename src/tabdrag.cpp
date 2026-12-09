@@ -110,12 +110,14 @@ static void tabDragTarget(int x, int y) {
         }
         if (x >= s.paneX && x < s.paneX + s.paneW && y >= s.bodyY && y < s.paneY + s.paneH) { // il corpo: i bordi dividono
             float W = s.paneW, H = s.paneY + s.paneH - s.bodyY;
-            float fx = (x - s.paneX) / W, fy = (y - s.bodyY) / H;
-            float m[4] = { fx, 1 - fx, fy, 1 - fy }; // la distanza dai lati, a pari merito vince il primo
-            int side = 0;
-            for (int i = 1; i < 4; i++) if (m[i] < m[side]) side = i;
-            if (m[side] > ui::PANE_DROP_EDGE) return; // al centro non succede niente
-            if (!paneSplitOk(id, side)) return;
+            float dx = (float)x - s.paneX, dy = (float)y - s.bodyY;
+            float m[4] = { dx, W - dx, dy, H - dy }; // la distanza in pixel dai lati (negli angoli vince il più vicino), a pari merito il primo
+            int side = -1; // tra i lati la cui fascia contiene il punto (e che si dividono) vince il più vicino in pixel
+            for (int i = 0; i < 4; i++) {
+                if (m[i] > (i >= 2 ? H : W) * ui::PANE_DROP_EDGE || !paneSplitOk(id, i)) continue; // la fascia è una frazione del lato che si divide
+                if (side < 0 || m[i] < m[side]) side = i;
+            }
+            if (side < 0) return; // al centro non succede niente
             if (id == d.pane && A.tabs.size() == 1) return; // l'unica scheda del riquadro lo dividerebbe da sola
             bool down = side >= 2, before = side == 0 || side == 2;
             float len = (down ? s.paneH : s.paneW) - 1, la = floorf(len * 0.5f), L = before ? la : len - la;
@@ -163,7 +165,10 @@ static bool tabDragMove(int x, int y, WPARAM wp) {
         tipHide();
         hoverClear();
     }
+    double t0 = nowMs();
     tabDragTarget(x, y);
+    double ms = nowMs() - t0;
+    if (ms > ui::LOG_MSG) hitchLog("scheda trascinata: bersaglio lento", (unsigned)d.kind, ms);
     SetCursor(LoadCursorW(nullptr, d.kind == TDK_NONE ? IDC_NO : IDC_ARROW)); // col mouse catturato WM_SETCURSOR non arriva
     A.dirty = true;
     return true;
@@ -173,6 +178,9 @@ static bool tabDragMove(int x, int y, WPARAM wp) {
 static void tabDragCommit(const TabDragState& d) {
     if ((d.kind != TDK_SLOT && d.kind != TDK_SPLIT && d.kind != TDK_WINDOW) || g_inPane || g_paneOther) return;
     int ti = tabDragIndex(d), dk = paneIndex(d.dstPane);
+    // Un pannello aperto sotto il punto di rilascio lo tiene lui (tabDragTarget lo sa già, ma qualcosa può
+    // essersi aperto dopo l'ultimo movimento): la scheda non cade sotto di lui
+    if (d.kind != TDK_WINDOW && (OP.open || gotoIsOpen() || A.menu.open || statsAt(d.pt.x, d.pt.y))) return;
     if (d.kind == TDK_WINDOW) { // fuori dalla finestra: la sua cartella si apre in una finestra nuova, dove si è lasciata
         if (paneIndex(d.pane) != A.pane || ti < 0 || (A.panes.size() == 1 && A.tabs.size() == 1)) return;
         bool alone = A.tabs.size() == 1; // l'unica scheda del riquadro: il riquadro si chiude
@@ -201,12 +209,16 @@ static void tabDragCommit(const TabDragState& d) {
     if (d.kind == TDK_SLOT && d.dstPane == d.pane) { tabMove(ti, d.slot); return; }
     bool last = A.tabs.size() == 1; // l'unica scheda: il suo riquadro si chiude dopo
     if (d.kind == TDK_SPLIT && (!paneSplitOk(d.dstPane, d.side) || (last && d.dstPane == d.pane))) return;
+    if (d.kind == TDK_SPLIT && !paneTreeCanSplit(d.dstPane)) return; // prima di tabTake: la scheda non resta senza posto
     TabState t = tabTake(ti);
     if (d.kind == TDK_SLOT) {
         { PaneOn on(dk); tabPut(std::move(t), d.slot); }
         paneActivate(paneIndex(d.dstPane)); // lavora lì: la scheda è attiva nel riquadro nuovo
     } else {
-        paneSplitWith(d.dstPane, d.side, t); // il riquadro nuovo diventa attivo
+        if (!paneSplitWith(d.dstPane, d.side, t)) { // dopo i controlli sopra non dovrebbe: la scheda non si perde
+            tabPut(std::move(t), ti);
+            return;
+        }
     }
     if (last) paneClose(d.pane);
 }

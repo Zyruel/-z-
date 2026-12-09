@@ -381,7 +381,7 @@ struct TabDragState {
     int slot = 0;            // TDK_SLOT: il posto tra le schede, 0 prima della prima… n dopo l'ultima
     int side = 0;            // TDK_SPLIT: il lato da cui nasce il riquadro nuovo: 0 sinistra, 1 destra, 2 sopra, 3 sotto
     float ax = 0, ay = 0, aw = 0, ah = 0; // TDK_SPLIT: l'area del riquadro nuovo
-    bool busy() const { return armed || on; } // col tasto sinistro in mano agli altri tasti del mouse e alla rotellina non si risponde
+    bool busy() const { return armed || on; } // col tasto sinistro in mano ai tasti del mouse, alla rotellina e ai tasti laterali non si risponde
 };
 
 // Lo stato di una finestra. Il riquadro attivo (lista principale, navigazione, schede, anteprima)
@@ -731,6 +731,7 @@ static bool paneDragMove(int x, int y);   // panes.cpp
 static bool paneDragEnd(bool keep);       // panes.cpp: rilascio (keep) o Esc
 static bool paneEdgeVertical(int n);      // panes.cpp: il bordo del nodo n si trascina in verticale
 static bool paneSplitOk(uint32_t target, int side); // panes.cpp: il riquadro si divide da questo lato (misura minima)
+static bool paneTreeCanSplit(uint32_t target); // panes.cpp: il riquadro sta nell'albero, si può dividere
 static bool paneSplitWith(uint32_t target, int side, struct TabState& moved); // panes.cpp: lo divide, con la scheda nel riquadro nuovo, che diventa attivo
 static bool paneClose(uint32_t id);       // panes.cpp: chiude un riquadro (anche non attivo) senza liberare le sue schede già spostate
 static PaneState& paneSt(int k);          // panes.cpp: lo stato del riquadro k (quello attivo è nei campi di App)

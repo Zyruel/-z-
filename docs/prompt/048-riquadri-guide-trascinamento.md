@@ -1,5 +1,5 @@
 # 048 · Riquadri: guide visibili quando si trascina una scheda
-Stato: bozza · Dopo: 047 · In parallelo con: — · Esecuzione: Sonnet, sforzo alto
+Stato: bozza · Dopo: 049 · In parallelo con: — · Esecuzione: Sonnet, sforzo alto
 
 ## Obiettivo
 Trascinando una scheda compaiono, in primo piano sopra la finestra, dei riquadri-guida che dicono

@@ -910,7 +910,8 @@ static float tabWidth() {
     return floorf(std::max(px(ui::TAB_MIN), std::min(px(ui::TAB_MAX), A.tabStripW / n)));
 }
 
-// Indice della scheda sotto il punto, nella fila del riquadro di App; -1 se nessuna. closeHit: sopra
+// Indice della scheda sotto il punto, nella fila del riquadro di App (le file degli altri riquadri
+// non sono sue: x >= rowX1 o fuori dalla sua altezza dà -1); -1 se nessuna. closeHit: sopra
 // la ×. plusHit: sopra il +.
 static int tabHit(int x, int y, bool* closeHit, bool* plusHit) {
     *closeHit = *plusHit = false;

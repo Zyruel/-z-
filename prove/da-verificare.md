@@ -11,6 +11,24 @@ schermo (`/prove-schermo`) o con gli script. Le voci vecchie si segnano quando u
 le incontra. Le idee per dopo sono in `docs/idee.md`, le piccole cose da sistemare in
 `docs/da-sistemare.md`; le versioni vecchie sono in `build\` (`z-f-0.N.exe`).
 
+## Scheda trascinata: correzioni del rilascio 1.0.0-beta.13 (prompt 049, z-f-dev, dicembre 2026)
+
+Non provate a schermo (sessione senza controllo dello schermo): compilato senza avvisi con MSVC.
+In una cartella di prova con file finti, con due riquadri:
+
+- [ ] **Scheda in mano e rotellina di lato:** nessuna tabella del Markdown scorre sotto.
+- [ ] **Scheda in mano e doppio clic centrale / tasto laterale:** nessuna scheda si chiude e la
+      cartella non cambia.
+- [ ] **Scheda in mano e tasti (anche lettere, tasti Indietro/Avanti del browser o gesto del touchpad):** nessun pannello si apre; Esc annulla.
+- [ ] **Angolo di un riquadro largo e basso:** vince il lato più vicino in pixel (vicino al bordo
+      alto → divide in alto, anche se in frazione sarebbe il sinistro).
+- [ ] **Tooltip di una scheda** mostra "Trascina: riordina, altro riquadro, dividi, finestra nuova";
+      le opzioni (Schede) hanno la riga "Trascina una scheda".
+- [ ] **Tasto destro sul bordo tra due riquadri:** nessun menu.
+- [ ] **F6 con un riquadro solo:** l'avviso nomina Alt+Shift+→ e Alt+Shift+↓.
+- [ ] **Misura:** registro pulito dopo i gesti (nessuna riga "scheda trascinata: …lento"); rilascio
+      in uno slot, in una divisione e fuori dalla finestra sotto `LOG_MSG`.
+
 ## Schede del primo riquadro (prompt 047, z-f-dev, dicembre 2026)
 
 Compilato senza avvisi con MSVC. Provato da Claude il 9/12 (PC fermo, finestre vere di z-f-dev,

@@ -426,7 +426,7 @@ static bool paneClickActivate(int x, int y) {
 // F6, Maiusc+F6: il riquadro dopo (o prima) nell'ordine in cui si leggono, in giro
 static void paneNext(int dir) {
     if (A.paneTree.empty()) { // un tasto senza effetto lo dice (DESIGN §7, "Avvisi")
-        notice(L"Un riquadro solo: Alt+Shift+→ o Alt+Shift+↓ lo dividono", true);
+        notice(L"Un riquadro solo: " + shortcutsOf(M_SPLIT_RIGHT) + L" o " + shortcutsOf(M_SPLIT_DOWN) + L" lo dividono", true);
         return;
     }
     std::vector<uint32_t> ids;

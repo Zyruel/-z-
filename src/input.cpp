@@ -203,7 +203,8 @@ static void hoverFollowList() {
 
 static void onKey(WPARAM vk, bool alt) {
     bool ctrl = GetKeyState(VK_CONTROL) < 0, shift = GetKeyState(VK_SHIFT) < 0;
-    if (vk == VK_ESCAPE && (tabDragEnd(false) || mqCancel() || colDragEnd(false) || paneDragEnd(false) || favMouseUp(false, false) || favDisarm())) return; // rettangolo, bordo, preferito trascinato: si torna a prima; cestino: niente conferma
+    if (vk == VK_ESCAPE && (tabDragEnd(false) || mqCancel() || colDragEnd(false) || paneDragEnd(false) || favMouseUp(false, false) || favDisarm())) return; // scheda in mano, rettangolo, colonna, bordo, preferito trascinato: si torna a prima; cestino: niente conferma
+    if (A.tdrag.on) return; // con una scheda in mano solo Esc agisce: nessun pannello si apre sotto il gesto
     if (A.menu.open) { menuKey(vk); return; }
     if (gotoIsOpen() && alt) return; // Alt+frecce non navigano sotto il pannello
     if (gotoKey(vk, ctrl, shift)) return;
@@ -313,7 +314,7 @@ static int altMods() {
 }
 
 static void onChar(wchar_t c) {
-    if (c < 32 || c == 127) return;
+    if (c < 32 || c == 127 || A.tdrag.on) return; // con la scheda in mano nessun carattere agisce (come onKey)
     if (A.menu.open) { profMenuChar(c); return; } // solo la casella del nome di un profilo prende caratteri
     if (GetKeyState(VK_CONTROL) < 0 && GetKeyState(VK_MENU) >= 0) return; // scorciatoie Ctrl
     if (gotoChar(c)) return;
@@ -524,7 +525,7 @@ static LRESULT CALLBACK wndProcImpl(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             }
         }
         break;
-    case WM_CAPTURECHANGED: // un'altra finestra ha preso il mouse (Alt+Tab): rettangolo, bordo e barra di scorrimento si fermano dove sono
+    case WM_CAPTURECHANGED: // un'altra finestra ha preso il mouse (Alt+Tab): rettangolo, colonna, bordo, scheda in mano e barra di scorrimento si fermano dove sono (la scheda torna dov'era)
         if ((HWND)lp != hwnd) {
             g_fieldDrag = nullptr; // la selezione nella casella resta com'è
             mqEnd(); colDragEnd(true); paneDragEnd(true); favMouseUp(false, false); zipDragCancel();
@@ -885,6 +886,7 @@ static LRESULT CALLBACK wndProcImpl(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     }
     case WM_MOUSEHWHEEL: { // rotellina di lato (o il touchpad): per ora solo le tabelle del Markdown che scorrono
         tipHide();
+        if (A.tdrag.busy()) return 0; // la scheda in mano: niente scorre di lato sotto
         if (A.menu.open || OP.open || gotoIsOpen()) return 0;
         POINT c = { GET_X_LPARAM(lp), GET_Y_LPARAM(lp) }; // coordinate schermo
         ScreenToClient(hwnd, &c);
@@ -1118,6 +1120,7 @@ static LRESULT CALLBACK wndProcImpl(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         return 0;
     }
     case WM_MBUTTONDBLCLK: { // clic centrali in fretta sulle schede: chiude anche quella arrivata sotto il mouse
+        if (A.tdrag.busy()) return 0; // la scheda in mano non si chiude da sotto
         int x = GET_X_LPARAM(lp), y = GET_Y_LPARAM(lp);
         tabBarPress(y);
         // Se il primo clic ha chiuso "Vai a" o un menu, il secondo non chiude la scheda (come
@@ -1254,6 +1257,7 @@ static LRESULT CALLBACK wndProcImpl(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         return 0;
     }
     case WM_XBUTTONDOWN:
+        if (A.tdrag.busy()) return TRUE; // Indietro e Avanti non cambiano cartella sotto la scheda in mano
         if (paneRenameHolds(GET_X_LPARAM(lp), GET_Y_LPARAM(lp))) return TRUE;
         if (!OP.open && !gotoIsOpen() && !A.menu.open && !statsAt(GET_X_LPARAM(lp), GET_Y_LPARAM(lp))) paneClickActivate(GET_X_LPARAM(lp), GET_Y_LPARAM(lp)); // Indietro e Avanti del riquadro sotto il mouse
         historyCmd(GET_XBUTTON_WPARAM(wp) == XBUTTON1 ? M_BACK : M_FWD);
@@ -1261,6 +1265,7 @@ static LRESULT CALLBACK wndProcImpl(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     case WM_XBUTTONUP: // già eseguito alla pressione: niente WM_APPCOMMAND da DefWindowProc, si navigherebbe due volte
         return TRUE;
     case WM_APPCOMMAND: { // tasti del browser, gesti del touchpad, tasti laterali sopra la barra del titolo
+        if (A.tdrag.busy()) return TRUE; // la cartella non cambia sotto la scheda in mano
         int c = GET_APPCOMMAND_LPARAM(lp);
         int id = c == APPCOMMAND_BROWSER_BACKWARD ? M_BACK : c == APPCOMMAND_BROWSER_FORWARD ? M_FWD
                : c == APPCOMMAND_BROWSER_REFRESH ? M_REFRESH : 0;

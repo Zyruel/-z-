@@ -112,6 +112,10 @@ meglio o in modo diverso) e **Correzioni** (errori sistemati). Una parte senza v
 - **Scheda trascinata fuori dalla finestra:** la finestra nuova nasce dove si è lasciato il mouse
   anche con la barra delle applicazioni in alto o a sinistra; Esc con la scheda solo premuta non
   svuota più selezione o filtro; con "Vai a" aperto non c'è bersaglio per la scheda né per i file.
+  Con la scheda in mano la tastiera, la rotellina di lato, il doppio clic centrale e i tasti
+  laterali non agiscono sotto; se la divisione non può riuscire la scheda non lascia il suo posto;
+  negli angoli di un riquadro vince il lato più vicino; il tasto destro sul bordo tra due riquadri
+  non apre menu; il tooltip di una scheda dice che si trascina.
 
 - **GPU persa:** con la GPU persa il ciclo dei messaggi non gira a vuoto; una finestra che resta sul
   suo WARP riprova la GPU ogni 5 s; i ripristini di fila hanno una pausa.

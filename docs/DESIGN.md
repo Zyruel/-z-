@@ -611,7 +611,7 @@ dell'applicazione: ogni comando ha il suo posto, e un menu che li raccoglie sare
       bordo sinistro, della misura della finestra di partenza ("Questo PC" resta Questo PC);
     - alla finestra nuova arriva solo il percorso (selezione, filtro e cronologia no). Con un'unica
       scheda e un unico riquadro non c'è da dove staccarla: cursore di divieto;
-    - con la scheda in mano il tasto destro, il centrale e la rotellina non fanno niente;
+    - con la scheda in mano il tasto destro, il centrale, la rotellina (anche di lato), i tasti laterali e la tastiera (tranne Esc) non fanno niente; negli angoli di un riquadro vince il lato più vicino in pixel; il tooltip di una scheda e le opzioni dicono che si trascina;
     - Esc annulla (anche con la scheda solo premuta, e senza svuotare selezione o filtro); rilasciata
       altrove (al centro di un riquadro, su un menu, sotto "Vai a", le opzioni o F12) non succede
       niente, la scheda resta dov'è;

@@ -6,8 +6,12 @@
 
 | Prompt | Stato | Dopo | In parallelo con |
 | --- | --- | --- | --- |
+| [050 · Rilascio 1.0.0-beta.13: osservatori con più riquadri](050-rilascio-osservatori.md) | pronto | 049 | — |
+| [051 · Rilascio 1.0.0-beta.13: finestre, GPU e icone](051-rilascio-finestre-gpu.md) | pronto | 050 | — |
+| [052 · Rilascio 1.0.0-beta.13: le impostazioni della finestra nel profilo](052-rilascio-impostazioni-profilo.md) | pronto | 051 | — |
+| [053 · Rilascio 1.0.0-beta.13: DESIGN e ARCHITETTURA ripuliti](053-rilascio-documenti.md) | pronto | 052 | — |
 | [045 · Confronto tra cartelle e navigazione collegata: design e piano](045-confronto-cartelle-design.md) | bozza | 044 | — |
-| [048 · Riquadri: guide visibili quando si trascina una scheda](048-riquadri-guide-trascinamento.md) | bozza | 047 (fatto, non committato) | — |
+| [048 · Riquadri: guide visibili quando si trascina una scheda](048-riquadri-guide-trascinamento.md) | bozza | 049 (stesso `tabdrag.cpp`) | — |
 | [031 · I preferiti come launcher dall'area di notifica: design e piano](031-launcher-tray-design.md) | pronto | 030 | — |
 
 Il prossimo passo si sceglie con Zyruel da `docs/idee.md` e diventa un prompt qui.

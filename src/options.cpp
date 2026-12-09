@@ -80,6 +80,7 @@ static Shortcut kTabs[] = {
     { { { L"Ctrl+1…8", 0 }, { L"Ctrl+9", 0 } }, L"Passa alla scheda n · all'ultima" },
     { { { L"Clic centrale", M_NEWTAB }, { L"Ctrl+clic su un preferito", 0 } }, L"Apre in una nuova scheda in background (un preferito-file: la sua cartella, con il file selezionato)" },
     { { { L"Trascina su una scheda", 0 } }, L"Passa a quella scheda dopo un momento" },
+    { { { L"Trascina una scheda", 0 } }, L"La riordina, la porta in un altro riquadro, divide un riquadro dal suo bordo o, lasciata fuori dalla finestra, la apre in una finestra nuova" },
 };
 static Shortcut kView[] = {
     { { K(M_SIDEBAR, KC, 'B') }, L"Mostra o nasconde la barra laterale" },
