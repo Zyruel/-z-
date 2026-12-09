@@ -378,6 +378,28 @@ cartelle, voci con un sottomenu (gruppi di voci), poi "Configurazione…" e "Chi
   I gruppi di preferiti sono un cambio di formato di `preferiti.txt` e della barra laterale, da
   decidere con Zyruel prima. Elementi nuovi (icona, menu dell'icona, gruppi) da scrivere in
   DESIGN.md.
+- **Scelte (prompt 031, 9/12/2026):** icona e menu in `DESIGN.md` §10 ("Il launcher"), costruiti
+  nei prompt 055–057, i gruppi in 058 (design); misure in `ARCHITETTURA.md` (processo con la sola
+  icona: 1,5 MB di privata; primo frame a freddo con WARP: 33–42 ms); data e motivo in
+  `locale/scelte-design.md`. Strade non prese:
+  - **Il processo unico resta acceso senza finestre**, con l'icona e il menu suoi: un processo solo,
+    ma tiene device e cache (circa 52 MB di privata e 25 sulla GPU, misurati il 3/12 con un device e
+    una finestra; il peso senza finestre non è misurato) o li ricrea al clic (143–167 ms il device);
+    cambia la regola "il processo finisce con l'ultima finestra", `schede.txt` e gli aggiornamenti.
+    Scelto da Zyruel: il processo leggero a parte.
+  - **L'icona solo mentre [z]f ha finestre:** costo zero, ma non è un launcher.
+  - **Il menu di Windows** (`TrackPopupMenu`, già usato in `chrome.cpp`): istantaneo (31 ms per 18
+    voci con le icone della shell), sottomenu e tastiera pronti, ma l'aspetto è di Windows e il
+    tema segue Windows, non quello di [z]f. Scelto da Zyruel: il nostro menu, disegnato da [z]f; il
+    primo disegno a freddo (33–42 ms con WARP, 157–207 con la GPU) non è un problema con WARP.
+  - **Un device Direct3D nel processo leggero** per disegnare il menu da sé: 52 MB di privata e 25
+    sulla GPU, contro 1,5 MB, e 157–207 ms al primo clic.
+  - **I gruppi di preferiti prima del menu** (l'ordine del prompt 031): più lavoro prima di vedere
+    un launcher. Scelto da Zyruel: menu piatto prima, gruppi poi.
+  - **Niente gruppi** e **niente avvio con Windows** (solo la cartella Esecuzione automatica di
+    Windows): non scelti.
+  - **Voci fisse solo "Configurazione…" e "Chiudi"** (l'esempio di Zyruel): non scelte, c'è anche
+    "Nuova finestra" e la parola è "Opzioni…" come nel resto di [z]f.
 
 ### Tutte le finestre in un solo processo, con i profili (novembre 2026, dopo la 1.0.0-beta.5)
 

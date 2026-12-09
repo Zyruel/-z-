@@ -43,7 +43,7 @@ l'ordine rispetto al resto della coda.
 - **Cartella mancante** dall'altra parte: stato vuoto "manca" o il collegamento si sospende.
 - **Come si collega:** comando sul riquadro attivo, con i due riquadri affiancati o scegliendo
   l'altro; quanti collegamenti (solo coppie?).
-- **Ordine nella coda** rispetto a 031 e a quanto segue 044.
+- **Ordine nella coda** rispetto ai prompt del launcher (055–058) e a quanto segue 044.
 
 ## Fuori dal compito
 Codice; confronto del testo di due file nell'anteprima; aprire due file in un programma di

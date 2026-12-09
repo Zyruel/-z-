@@ -1571,5 +1571,36 @@ Preferiti ˅ │ lista     │ anteprima │ lista     │ anteprima
 
 ## 10. Elementi previsti
 
-Un elemento previsto si descrive qui prima di costruirlo, poi passa nella sezione 7. Ora non ce
-n'è nessuno.
+Un elemento previsto si descrive qui prima di costruirlo, poi passa nella sezione 7.
+
+### Il launcher: l'icona nell'area di notifica e il suo menu
+
+I preferiti a portata di un clic anche senza una finestra di [z]f aperta. Si costruisce in più
+fasi (la coda in `docs/prompt/`); la regola è questa.
+
+- **L'icona** (quella di [z]f, vicino all'orologio) la tiene un processo leggero a parte
+  (`z-f.exe --icona`): solo l'icona, nessuna finestra, niente Direct3D. Ce n'è una sola. Il tooltip
+  è "[z]f". Un clic, col tasto sinistro o col destro, apre il menu.
+- **Si accende** solo con l'opzione "Icona di [z]f all'avvio di Windows" (spenta di predefinito;
+  §7, pannello delle opzioni): accenderla avvia subito l'icona e la tiene a ogni accesso a
+  Windows, spegnerla la toglie. "Chiudi" la toglie solo fino al prossimo accesso.
+- **Il menu** è il nostro: pannello `C_MENU` come il menu contestuale (§7, "Menu contestuale":
+  voci alte una riga, voce attiva `C_SEL` in dissolvenza, separatori `C_LINE`, ombra e contorno di
+  `drawPanel`), ma in una finestra senza cornice vicino all'icona, dentro l'area di lavoro dello
+  schermo. Si chiude con Esc, un clic fuori o la perdita del fuoco; frecce, Invio e mouse come nel
+  menu contestuale.
+- **Le voci:** i preferiti nell'ordine della barra laterale, con l'icona e il nome che hanno lì;
+  poi un separatore e le voci fisse **Nuova finestra**, **Opzioni…** e **Chiudi** (testi come in §9;
+  "…" perché apre altra interfaccia).
+  - una cartella si apre come una cartella aperta da fuori (§7, "Più finestre": la finestra di
+    [z]f più in alto; con [z]f spento, una finestra nuova); un file con la sua app, come il clic
+    sulla barra laterale; se non si apre, l'avviso d'errore di sempre compare nella finestra di
+    [z]f che si apre al suo posto (mai un dialogo);
+  - **Nuova finestra** apre una finestra di [z]f come Ctrl+N; **Opzioni…** una finestra con il
+    pannello delle opzioni aperto; **Chiudi** toglie solo l'icona, le finestre di [z]f restano.
+- **[z]f spento:** il clic avvia [z]f in sola modalità menu: nessuna finestra, solo il menu, con
+  WARP (nessun driver della GPU: il menu è piccolo). Il processo finisce quando il menu si chiude
+  senza una scelta che apra una finestra; con una scelta che la apre diventa il processo principale
+  come un avvio normale. Con [z]f acceso il menu lo disegna il processo che c'è.
+- **Il menu è piatto**: i gruppi di preferiti (cartelle di preferiti, sottomenu) sono una fase
+  successiva, con il loro design.

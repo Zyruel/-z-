@@ -595,6 +595,19 @@ condivise sono in `app.h`.
   - quindi, per finestra in più: un device suo costa circa 13 MB di privata, 25 MB sulla GPU e 10
     thread (B − A); una swapchain sul device comune solo i suoi due buffer, 12,5 MB sulla GPU (1600
     × 1000 × 4 byte × 2), e niente di privata (C − A).
+- un processo con la sola icona nell'area di notifica (9/12/2026, Windows 11, MSVC `/MT`;
+  `prove\tray-misura.cpp`, `prove\memoria.ps1`): una finestra nascosta e `Shell_NotifyIcon` danno
+  1,5 MB di memoria privata, 10 MB di working set, 4 thread, 143 handle e 23 DLL (shell32, ole32 e
+  le loro dipendenze: le carica l'icona stessa); l'icona compare 46–52 ms dopo la creazione del
+  processo (`NIM_ADD` 5,5–7,4 ms). Un menu di Windows con 12 voci e un sottomenu di 6 si costruisce
+  in 0,07 ms senza icone e in 31 ms con le icone della shell (18 bitmap, `SHGetFileInfo`), e porta
+  la privata a 3,5 MB e gli handle a 175. Il menu aperto davvero non è misurato;
+- il primo frame di una finestra piccola in un processo appena partito (9/12/2026, RTX 5070 Ti,
+  `prove\menu-freddo-misura.cpp`, 8 giri alternati, finestra senza cornice 280×420 senza focus,
+  fuori dallo schermo, solo un clear e il Present): dalla creazione del processo, con WARP la
+  finestra è creata a 14–15 ms, device e swapchain pronti a 32–40 ms e il primo Present a 33–42 ms
+  (mediana 38,4); con la GPU device e swapchain a 155–184 ms e il primo Present a 157–207 ms
+  (mediana 169,8). Non include lo shader, gli atlanti né le voci;
 - stato della finestra `thread_local` contro statico, misurati insieme (3/12/2026, z-f-dev MSVC con
   il controllo `ZF_WIN`, RTX 5070 Ti, 175%; `prove\avvio-confronto.sh -n 15`, cartella utente; la
   build statica con la stessa misura dei frame):
