@@ -11,11 +11,80 @@ comincia con la sua marca:
 Le voci già marcate `(Zyruel)` o `(lavoro)` sono le originali; quelle a cui la marca è stata
 aggiunta il 9/12 sono dedotte da Claude dal testo (`(lavoro)` se nomina un server, un NAS o una
 rete, `(Zyruel)` per il resto): se una marca è sbagliata, o una voce la sa fare Claude, rimettila in
-`da-verificare.md`. Le sezioni vanno dalla più nuova alla più vecchia, con lo stesso titolo di
-`da-verificare.md`, e valgono le stesse regole: la prova fatta si toglie (cosa è stato provato, da
+`da-verificare.md`. In cima sta la «Passata a 175%», che raccoglie tutte le prove da fare sul
+monitor di Zyruel, con la sezione di origine tra parentesi quadre; le altre sezioni vanno dalla più
+nuova alla più vecchia, con lo stesso titolo di `da-verificare.md`, e valgono le stesse regole: la prova fatta si toglie (cosa è stato provato, da
 chi e come resta nella storia di git), una prova fatta solo in parte resta con tra parentesi la
 parte già provata. Le prove da fare con lo schermo, a PC libero, sono in `da-verificare.md`
 (`/prove-schermo`).
+
+## Passata a 175% (z-f-dev, dicembre 2026)
+
+Le prove da fare sul monitor di Zyruel, a 175%, raccolte qui il 9/12/2026 da sezioni diverse;
+tra parentesi quadre la sezione di origine. Gli screenshot di Claude sono a 100% e ridotti: per
+l'aspetto da vicino (nitidezza, allineamenti, troncamenti) serve il tuo schermo. Si fa in una
+passata sola, con `prove\dev.bat` e una cartella di prova (`prove/cartella.sh`).
+
+- [ ] (Zyruel) [da «Riquadri, fase 5: trascinamento tra riquadri e scheda trascinata»] l'aspetto dell'area e della linea a 175%, il cartellino col titolo.
+- [ ] (Zyruel) [da «Riquadri, fase 4: osservatori, icone e miniature di tutti i riquadri»] A 175%: 4 riquadri in Icone con immagini, le miniature nitide e nessun riquadro vuoto.
+- [ ] (Zyruel) [da «Riquadri, fase 3: dividere, disegnare e attivare»] A 175%: 1, 2 e 3 riquadri, finestra stretta; il bordo di 1 px tra i riquadri si
+  vede abbastanza, e il punto per prenderlo col mouse non è troppo stretto (a 100% sta tra la
+  barra in fondo e la fila di schede sotto, largo pochi pixel).
+- [ ] (Zyruel) [da «Processo unico, fase 5: un device per tutte le finestre»] A 175%, due finestre affiancate che scorrono insieme: niente scatti né sfarfallio.
+- [ ] (Zyruel) [da «Dissolvenze leggere: menu, "Vai a", glifi»] a 175%, a occhio: le dissolvenze si notano appena e non rallentano niente.
+- [ ] (Zyruel) [da «Sei correzioni dalle prove dell'1/12»] F12 a 175%.
+- [ ] (Zyruel) [da «Anteprima, Markdown e tastiera: prompt 008»] `md_blocchi.md`, col margine in fondo a un codice (o lo spazio sotto una tabella larga, col
+      mouse sopra) proprio al bordo alto: il fondo del codice e la barra si vedono (n. 10). Non
+      riuscita il 30/11: la rotellina scorre di una riga di testo alla volta e lì i blocchi sono
+      allineati alle righe, quindi il margine (14 px a 175%) non cade mai al bordo; forse
+      trascinando la barra di scorrimento o cambiando la dimensione del testo. Non riuscita
+      nemmeno l'1/12: con la finestra ingrandita e l'anteprima a destra lo strumento non prende la
+      barra di scorrimento al bordo dello schermo (tre tentativi, ogni volta parte una selezione
+      del testo); da riprovare con la finestra non ingrandita;
+- [ ] (Zyruel) [da «Correzioni della revisione prima della 1.0.0-beta.10»] l'atlante dei glifi a 175% con i Markdown grandi (n. 4: le misure del 29/11 e del
+      4/12 sono a 100%; serve il monitor a 175%, F12 dice "icone 28 px");
+- [ ] (Zyruel) [da «Tabelle del Markdown che scorrono di lato»] Zyruel: l'aspetto di barra e ombra a 175% (spessore, larghezza dell'ombra, dissolvenza);
+- [ ] (Zyruel) [da «Markdown letto nell'anteprima»] la selezione da vicino, a 175% (gli screenshot di Claude sono ridotti): il fondo allineato al
+      testo nei titoli, nel codice in linea e nelle righe di altezze diverse; l'a capo largo uno
+      spazio sulle righe vuote e sulle linee (tre quadratini a sinistra con `***`, `- - -`, `___`)
+      ti va bene?
+- [ ] (Zyruel) [da «XML formattato nell'anteprima»] L'aspetto dei colori dell'XML a 175%, da vicino (gli screenshot di Claude sono ridotti).
+- [ ] (Zyruel) [da «JSON formattato nell'anteprima»] L'aspetto del quadratino a 175%: dimensione, segno al centro, distanza dal testo.
+- [ ] (Zyruel) [da «Voci di rete non raggiungibili nella barra laterale»] a 175%: glifo allineato con il cestino e le frecce dei titoli, leggibile;
+- [ ] (Zyruel) [da «Piccole correzioni di da-sistemare»] l'atlante delle miniature con le due liste, a 175%. Il 2/12 sera Claude l'ha provato
+      credendo di essere a 175%, ma il monitor era a 100%: tutte piene con l'anteprima larga metà
+      finestra o in basso; con l'anteprima stretta al minimo quelle dell'anteprima restano vuote.
+      Corretto il 4/12 con un atlante per l'anteprima (sezione "Indietro e Avanti con la voce,
+      atlante dell'anteprima…"): da rifare a 175%, dove l'atlante dell'anteprima ha 64 posti da
+      448 px (F12: 64 + 49 MB sulla GPU), anche con l'anteprima larga metà finestra in Icone grandi.
+- [ ] (Zyruel) [da «Gruppi»] a 175%: intestazioni (freccia nella colonna delle icone, nome nella colonna dei nomi) in
+      tutte le viste, `GROUP_GAP` tra i gruppi, Elenco con la riga delle intestazioni;
+- [ ] (Zyruel) [da «Filtro per colonna»] a 175%: imbuto, fondo sotto il mouse e titolo con la freccia dell'ordinamento nelle colonne
+      strette (il titolo finisce in "…" se non c'è posto), menu sotto l'intestazione;
+- [ ] (Zyruel) [da «Colonne a scelta ed estensioni nascoste»] a 175%, tutte le colonne visibili: niente titoli tagliati con le larghezze predefinite;
+- [ ] (Zyruel) [da «Banda in fondo all'anteprima»] a 175% (Zyruel).
+- [ ] (Zyruel) [da «Anteprima a tutta altezza»] a 175% (Zyruel).
+- [ ] (Zyruel) [da «⚙ al posto del menu ≡, ▯ nella riga del percorso»] **a 175%** (Zyruel): ⚙ e ▯ ben centrati, e la distanza fra ▯ e ← uguale a quella fra ☆ e ◨;
+- [ ] (Zyruel) [da «Icona con le misure di 175% e 225%, in PNG»] **A 175%**, con `prove\dev.bat`: l'icona nella barra delle applicazioni, in Alt+Tab e nella
+      barra del titolo è nitida, senza bordi sfumati né alone scuro intorno a "[z]" (prima Windows
+      riduceva la 32 e la 64).
+- [ ] (lavoro) [da «Unità sotto Questo PC nella barra laterale»] aspetto a 175%: spazio tra i preferiti e Questo PC (`GAP_L`), rientro delle unità, freccia
+  allineata a quella di "Preferiti", nomi lunghi delle unità di rete tagliati prima dello spazio libero;
+- [ ] (Zyruel) [da «Unità sotto Questo PC nella barra laterale»] a 175%, la sfumatura della pillola della voce in uso su Questo PC e sulle unità;
+- [ ] (Zyruel) [da «Pannello delle opzioni dalla revisione di design», «Scorciatoie della revisione
+  prima della 1.0.0-beta.10», «Piccole correzioni di da-sistemare»] Il pannello delle opzioni, con le
+  descrizioni più lunghe (a 175% se ne troncano di più): le spiegazioni vanno a capo bene; le
+  etichette e le descrizioni troncate hanno il tooltip col testo intero (le scorciatoie nuove della
+  sezione Vista, le righe Dimensione del testo (Ctrl+/−, predefinita Ctrl+0), Barra laterale (Ctrl+B),
+  Anteprima (Alt+P), Posizione dell'anteprima (Alt+Shift+P)); quante lettere del nome di un'unità
+  restano prima di "… (C:)". (A 100% provati da Claude: l'1/12 i tooltip delle righe; il 4/12
+  notte il triplo clic "nel Markdown letto: il paragrafo", il quadratino del JSON o XML, Ctrl+C ·
+  Ctrl+A "quando ha la tastiera" e "Rotellina di lato · Shift+rotellina" troncate, col testo intero
+  e i tasti nel tooltip; "rotellina" nella ricerca trova anche la riga nuova.)
+- [ ] (Zyruel) [da «Processo unico, fase 3: cartelle da fuori e riavvio», «Una finestra per ogni
+  cartella aperta da fuori»] L'opzione "Una finestra per ogni cartella aperta da fuori" (Ctrl+, →
+  Integrazione con Windows): l'interruttore si accende e si spegne, e la nota, più lunga di prima,
+  si legge intera e va a capo bene.
 
 ## Riquadri, fase 5: trascinamento tra riquadri e scheda trascinata (z-f-dev, dicembre 2026)
 
@@ -28,7 +97,6 @@ parte già provata. Le prove da fare con lo schermo, a PC libero, sono in `da-ve
   filtro (serve un tasto con il mouse premuto: lo strumento lo rifiuta); un file trascinato con
   "Vai a" aperto non ha bersaglio (come per la scheda, il clic fuori chiude Vai a); quanto dura il rilascio di una scheda (nel registro compare "scheda trascinata: rilascio lento"
   solo oltre `LOG_MSG`: se non compare, è sotto la soglia);
-- (Zyruel) l'aspetto dell'area e della linea a 175%, il cartellino col titolo.
 
 ## Riquadri, fase 4: osservatori, icone e miniature di tutti i riquadri (z-f-dev, dicembre 2026)
 
@@ -53,7 +121,6 @@ uno creato più tardi senza toccare l'unità (l'osservatore è ripartito). Ripro
 lettera: `Z:` tolta, arriva `Y:` (un'altra `subst`), poi torna `Z:`: i file nuovi compaiono nella
 lista e nell'anteprima di cartella del riquadro di sinistra, senza attivarlo. Registro pulito. Restano:
 
-- [ ] (Zyruel) A 175%: 4 riquadri in Icone con immagini, le miniature nitide e nessun riquadro vuoto.
 - [ ] (lavoro) Una cartella di rete mostrata da un riquadro non attivo, con la rete che cade e
   torna: nessun blocco, e la lista si aggiorna quando si attiva il riquadro o con F5 (Windows non
   segnala il ritorno di una condivisione; con `subst` riparte da solo, provato da Claude l'8/12, sopra).
@@ -68,10 +135,6 @@ lista e nell'anteprima di cartella del riquadro di sinistra, senza attivarlo. Re
 
 (Il contesto e le altre prove di questa sezione sono in `da-verificare.md`, sotto lo stesso titolo.)
 
-- [ ] (Zyruel) A 175%: 1, 2 e 3 riquadri, finestra stretta; il bordo di 1 px tra i riquadri si
-  vede abbastanza, e il punto per prenderlo col mouse non è troppo stretto (a 100% sta tra la
-  barra in fondo e la fila di schede sotto, largo pochi pixel).
-- [ ] (Zyruel) Esc durante il trascinamento di un bordo rimette la misura di prima.
 - [ ] (Zyruel) Dopo le correzioni del controllo: × sull'unica scheda di un riquadro non attivo lo chiude al
   primo clic, e un doppio clic rapido sulla × con due schede ne chiude una sola; clic centrale su
   un altro riquadro durante una rinomina la conferma; Ctrl+W col bordo tra due riquadri ancora
@@ -99,14 +162,6 @@ lista e nell'anteprima di cartella del riquadro di sinistra, senza attivarlo. Re
   tastiera vera, con lo schermo che lampeggia; o un aggiornamento del driver): le due finestre
   tornano a disegnare, nel registro "GPU ripristinata" per ognuna (la "GPU persa" la scrive solo
   chi disegna dopo la perdita).
-- [ ] (Zyruel) A 175%, due finestre affiancate che scorrono insieme: niente scatti né sfarfallio.
-
-## Processo unico, fase 4: finestre riaperte dopo un crash (z-f-dev, dicembre 2026)
-
-(Il contesto e le altre prove di questa sezione sono in `da-verificare.md`, sotto lo stesso titolo.)
-
-- [ ] (Zyruel) "Aggiorna" vero con due finestre (vedi la sezione della fase 3): dopo il riavvio `schede.txt`
-  ha le due finestre e `aperto=` del processo nuovo.
 
 ## Processo unico, fase 3: cartelle da fuori e riavvio (z-f-dev, dicembre 2026)
 
@@ -119,14 +174,16 @@ davanti); chiusa la prima finestra il processo riceve ancora; il riavvio (il mes
 `z-f-dev.riavvio` a tutte e due, quello che manda "Aggiorna") riapre un processo solo con le due
 finestre, cartelle e posizioni di prima, con `--principale`, e il file di riavvio sparisce. Restano:
 
-- [ ] (Zyruel) "Aggiorna" vero dalle opzioni con due finestre (Ctrl+N), su una **copia** dell'exe con
-  `prove\aggiornamenti-prova.py` (`/prova`): tornano tutte e due con le schede, e in primo piano
-  quella da cui si è cliccato. Attenzione: la copia di `z-f.exe` ha la classe di [z]f vero, e
-  "Aggiorna" riavvia anche le finestre di Zyruel; si fa solo con le sue chiuse.
+- [ ] (Zyruel) "Aggiorna" vero dalle opzioni con due finestre (Ctrl+N; una anche aperta con "Nuova
+  finestra"), su una **copia** dell'exe con `prove\aggiornamenti-prova.py` (`/prova`): il riavvio di
+  tutte, con le loro schede e posizioni, e in primo piano quella da cui si è cliccato; dopo il
+  riavvio `schede.txt` ha le due finestre e `aperto=` del processo nuovo; poi "Aggiornato a [z]f …".
+  Attenzione: la copia di `z-f.exe` ha la classe di [z]f vero, e "Aggiorna" riavvia anche le
+  finestre di Zyruel; si fa solo con le sue chiuse. (Con una finestra sola provato il 25/11 dalla
+  Release 1.0.0-beta.3, 731a3d4. Sezioni di origine: "Processo unico, fase 4" e "Aggiornamento
+  automatico e riapertura delle schede".)
 - [ ] (Zyruel) Con `finestre_separate`, doppio clic su una cartella in Explorer (o Win+E con [z]f al posto
   di Explorer): la finestra nuova viene in primo piano, sopra Explorer.
-- [ ] (Zyruel) La nota dell'opzione "Una finestra per ogni cartella aperta da fuori", più lunga di
-  prima, a 175%: si legge intera e va a capo bene.
 
 ## Giunzione rinominata, code delle miniature con più finestre (z-f-dev, dicembre 2026)
 
@@ -167,8 +224,6 @@ che resta sul nome ridimensionando. Restano:
       collegamento, freccia anche sopra il bordo di una colonna (lo screenshot non mostra il
       cursore); file trascinati da Explorer sopra il pannello: nessuna cartella evidenziata,
       cursore di divieto, il rilascio non fa niente (lo strumento non trascina da Explorer);
-- [ ] (Zyruel) colonne: Esc durante il trascinamento di un bordo rimette Destinazione e Nome (lo
-      strumento non manda tasti col tasto del mouse premuto);
 - [ ] (lavoro) preferito-file su una condivisione lenta, mouse sopra prima che compaia l'anello
       (`LOADING_AFTER`): il cestino resta nella colonna delle frecce e l'anello compare alla sua
       sinistra; uscendo, l'anello torna nella colonna; uscendo verso il preferito accanto, e
@@ -279,12 +334,6 @@ due rinomine nella stessa apertura portano ad `A4\sub`; A → A0 → A a lista f
       coincidere mai); poi in z-f-dev, aprendo cartelle lì, F12 senza "cambiamenti prima
       dell'osservatore". Se non coincidono: `dirTime` a 0 su quei file system.
 
-## Dissolvenze leggere: menu, "Vai a", glifi (z-f-dev, dicembre 2026)
-
-(Il contesto e le altre prove di questa sezione sono in `da-verificare.md`, sotto lo stesso titolo.)
-
-- [ ] (Zyruel) a 175%, a occhio: le dissolvenze si notano appena e non rallentano niente.
-
 ## Avvisi durante un'apertura, copia nell'anteprima, cestino dei profili, cartella spostata durante un'apertura (z-f-dev, dicembre 2026)
 
 Compilato senza avvisi con MSVC il 2/12. Provato a schermo da Claude il 2/12 notte (z-f-dev con
@@ -340,10 +389,14 @@ la lista segue `foto-nuova` (la scheda in background, ferma su `foto` senza osse
 
 Compilato senza avvisi con MSVC il 2/12. Non provato (sessione senza schermo):
 
-- [ ] (lavoro) Con una condivisione vera spenta e un preferito-file lì dentro: clic sul preferito, poi
-      "Ricollega…" sull'unità (o sul percorso di rete) mentre il clic aspetta, server riacceso: il
-      file si apre una volta, senza glifo (e la scheda va nell'unità o nel percorso di rete, se
-      intanto non ci si è spostati: è l'esito di "Ricollega…" su una cartella).
+- [ ] (lavoro) Con una condivisione vera spenta (o un'unità di rete spenta) e un preferito-file lì
+  dentro: clic sul preferito, poi "Ricollega…" riuscito sull'unità (o sul percorso di rete) mentre il
+  clic aspetta, server riacceso: il file si apre una volta sola, con la sua app, senza glifo (e la
+  scheda va nell'unità o nel percorso di rete, se intanto non ci si è spostati: è l'esito di
+  "Ricollega…" su una cartella); quando il primo clic finisce non torna il glifo rosso né un avviso
+  d'errore. (Serve una condivisione vera che si spegne e si riaccende. Sezioni di origine:
+  "Percorsi di rete verso una cartella", "Preferiti-file, avvisi e anello: prompt 018",
+  "Correzioni prima della 1.0.0-beta.11", "File tra i preferiti: prompt 012".)
 - [ ] (lavoro) Come sopra con un preferito-file scritto con la lettera (`G:\doc.txt`) e "Ricollega…" su un
       percorso di rete verso la stessa condivisione di G:: il file si apre una volta.
 - [ ] (lavoro) Stessa condivisione: "Ricollega…" sul preferito-file, e un clic sul preferito mentre
@@ -368,26 +421,10 @@ Compilato senza avvisi con MSVC il 2/12. Non provato (sessione senza schermo):
 - [ ] (Zyruel) Trascinando una selezione in una casella, Alt+Tab: la selezione resta com'è e, tornati, il
       mouse non seleziona più senza tasto premuto. (Per Zyruel: tasti col tasto del mouse premuto.)
 
-## Preferiti-file, avvisi e anello: prompt 018 (z-f-dev, dicembre 2026)
-
-(Il contesto e le altre prove di questa sezione sono in `da-verificare.md`, sotto lo stesso titolo.)
-
-- [ ] (lavoro) Clic su un preferito-file su una condivisione spenta durante "Ricollega…" riuscito: il file
-      si apre (serve una condivisione vera che si spegne e si riaccende).
-
-## Correzioni prima della 1.0.0-beta.11 (z-f-dev, dicembre 2026)
-
-(Il contesto e le altre prove di questa sezione sono in `da-verificare.md`, sotto lo stesso titolo.)
-
-- [ ] (lavoro) Preferito-file su una rete spenta, clic, poi "Ricollega…" riuscito prima che il primo clic
-      finisca l'attesa: il file si apre una volta sola, e quando il primo clic finisce non torna
-      il glifo rosso né un avviso d'errore (serve una condivisione vera che si spegne e si riaccende).
-
 ## Sei correzioni dalle prove dell'1/12 (z-f-dev, dicembre 2026)
 
 (Il contesto e le altre prove di questa sezione sono in `da-verificare.md`, sotto lo stesso titolo.)
 
-- [ ] (Zyruel) F12 a 175%.
 - [ ] (Zyruel) Shift tenuto premuto (non solo premuto e lasciato) col menu aperto: a Zyruel, lo strumento
       non ripete i tasti.
 - [ ] (Zyruel) Rettangolo e ricarica con Ctrl e con Shift, Esc durante il rettangolo, Esc col tasto ancora
@@ -417,8 +454,6 @@ cartella nascosti e un .bat che scrive una riga in un file a ogni apertura (per 
       col cestino alla sua sinistra col mouse sopra, poi torna il glifo rosso; il secondo clic
       durante l'attesa non cambia niente; con `animazioni=0` l'anello c'è durante l'attesa e
       sparisce all'esito.)
-- [ ] (lavoro) Un preferito-file su un'unità di rete spenta: glifo rosso; "Ricollega…" riuscito apre il
-      file con la sua app (serve una rete, Zyruel).
 
 ## Backspace e copia nella stessa cartella: prompt 011 (z-f-dev, novembre 2026)
 
@@ -456,30 +491,12 @@ Da provare:
 
 (Il contesto e le altre prove di questa sezione sono in `da-verificare.md`, sotto lo stesso titolo.)
 
-- [ ] (Zyruel) `md_blocchi.md`, col margine in fondo a un codice (o lo spazio sotto una tabella larga, col
-      mouse sopra) proprio al bordo alto: il fondo del codice e la barra si vedono (n. 10). Non
-      riuscita il 30/11: la rotellina scorre di una riga di testo alla volta e lì i blocchi sono
-      allineati alle righe, quindi il margine (14 px a 175%) non cade mai al bordo; forse
-      trascinando la barra di scorrimento o cambiando la dimensione del testo. Non riuscita
-      nemmeno l'1/12: con la finestra ingrandita e l'anteprima a destra lo strumento non prende la
-      barra di scorrimento al bordo dello schermo (tre tentativi, ogni volta parte una selezione
-      del testo); da riprovare con la finestra non ingrandita;
 - [ ] (Zyruel) l'hover della n. 16 in dissolvenza (entrando e uscendo da un quadratino: troppo breve per uno
       screenshot), e nella barra laterale col mouse fermo sul glifo di una voce non raggiungibile
       (o sul cestino di un preferito) mentre la barra scorre: con pochi preferiti non scorre;
 - [ ] (Zyruel) Alt+trascina (crea un collegamento) dopo la correzione di Alt: non provato, lo strumento non
       tiene un tasto durante un trascinamento; il cambio tocca solo il rilascio di Alt da solo
       (deduzione).
-
-## Scorciatoie della revisione prima della 1.0.0-beta.10 (z-f-dev, novembre 2026)
-
-Non provate a schermo. In Opzioni, Scorciatoie, sezione Vista (n. 31 di `docs/da-sistemare.md`,
-ora tolto):
-- [ ] (Zyruel) le descrizioni nuove a 175% (il monitor di Zyruel): se sono troncate, il
-      tooltip ha il testo intero. (Claude, 4/12 notte, a 100%: triplo clic "nel Markdown letto: il
-      paragrafo", il quadratino del JSON o XML, Ctrl+C · Ctrl+A "quando ha la tastiera" e
-      "Rotellina di lato · Shift+rotellina" troncate, col testo intero e i tasti nel tooltip;
-      "rotellina" nella ricerca trova anche la riga nuova.)
 
 ## Correzioni della revisione prima della 1.0.0-beta.10 (z-f-dev, novembre 2026)
 
@@ -491,8 +508,6 @@ Da provare:
       con la rete tornata F5 rilegge e il glifo sparisce (n. 7);
 - [ ] (lavoro) una condivisione tolta dal server: Windows dà 67 o un altro codice? (staccato dalla voce
       sopra l'1/12: serve un server con una condivisione da togliere);
-- [ ] (Zyruel) l'atlante dei glifi a 175% con i Markdown grandi (n. 4: le misure del 29/11 e del
-      4/12 sono a 100%; serve il monitor a 175%, F12 dice "icone 28 px");
 - [ ] (lavoro) "Anteprima formattata" cambiata mentre un file lento si carica (da una condivisione o da un
       disco lento): arriva col formato nuovo (n. 6);
 - [ ] (lavoro) doppio clic sul glifo di un'unità di rete in fondo alla finestra: l'unità resta collegata
@@ -504,7 +519,6 @@ File di prova: `md_tabelle.md` e `md_tabelle_larghe_252k.md` di `formattata-prov
 Maiusc+rotellina con `prove\rotella.py <pid> 1 maiusc x y`. Misure in `ARCHITETTURA.md`.
 
 Da provare:
-- [ ] (Zyruel) Zyruel: l'aspetto di barra e ombra a 175% (spessore, larghezza dell'ombra, dissolvenza);
 - [ ] (Zyruel) un touchpad: lo scorrimento di lato con due dita (frazioni di scatto) e il ritorno della
       rotellina verticale;
 
@@ -535,23 +549,12 @@ Da provare:
 
 - [ ] (Zyruel) tema chiaro: il fondo del codice ora è `#EEEEEE` (prima `#F5F5F5`, che non si vedeva): si
       vede bene, senza pesare?
-- [ ] (Zyruel) la selezione da vicino, a 175% (gli screenshot di Claude sono ridotti): il fondo allineato al
-      testo nei titoli, nel codice in linea e nelle righe di altezze diverse; l'a capo largo uno
-      spazio sulle righe vuote e sulle linee (tre quadratini a sinistra con `***`, `- - -`, `___`)
-      ti va bene?
 - [ ] (Zyruel) incollare il testo copiato in un programma vero (Blocco note, Word): gli a capo CR LF.
-
-## XML formattato nell'anteprima (z-f-dev, novembre 2026)
-
-Prompt 003. Misure in `docs/ARCHITETTURA.md`, "Testo formattato".
-
-- [ ] (Zyruel) L'aspetto dei colori dell'XML a 175%, da vicino (gli screenshot di Claude sono ridotti).
 
 ## JSON formattato nell'anteprima (z-f-dev, novembre 2026)
 
 Prompt 002. Misure in `docs/ARCHITETTURA.md`, "Testo formattato".
 
-- [ ] (Zyruel) L'aspetto del quadratino a 175%: dimensione, segno al centro, distanza dal testo.
 - [ ] (Zyruel) La manina sul quadratino.
 
 ## Selezionare e copiare il testo nell'anteprima (z-f-dev, novembre 2026)
@@ -565,7 +568,6 @@ Prompt 001.
 
 (Il contesto e le altre prove di questa sezione sono in `da-verificare.md`, sotto lo stesso titolo.)
 
-- [ ] (Zyruel) a 175%: glifo allineato con il cestino e le frecce dei titoli, leggibile;
 - [ ] (Zyruel) una chiavetta tolta con un preferito sopra: il glifo compare appena Windows toglie la
       lettera, e sparisce rimettendola;
 - [ ] (lavoro) "Vai a" o la barra del percorso verso una cartella su un server vero spento, con la barra
@@ -631,38 +633,8 @@ si leggono con catture dei pixel veri (`prove\rotella-cattura.ps1`). Le voci:
 - [ ] (Zyruel) trascinando la barra di scorrimento della lista (e dell'anteprima), Alt+Tab: tornando, la
       lista non segue il mouse senza tasto. Claude, 1/12: non fatta, lo strumento dello schermo non
       manda tasti col tasto del mouse premuto (neanche in una chiamata a parte). Resta a Zyruel;
-- [ ] (Zyruel) a 175%, i tooltip delle righe Dimensione del testo (Scorciatoia Ctrl+/−, Predefinita
-      Ctrl+0), Barra laterale (Ctrl+B), Anteprima (Alt+P), Posizione dell'anteprima (Alt+Shift+P)
-      (a 100% provati da Claude l'1/12).
 
 Seconda parte (28/11), provata da Claude solo a 100%. Da provare:
-- [ ] (Zyruel) le stesse etichette troncate a 175%. L'1/12 il monitor era a 100%: non fatta.
-- [ ] (Zyruel) l'atlante delle miniature con le due liste, a 175%. Il 2/12 sera Claude l'ha provato
-      credendo di essere a 175%, ma il monitor era a 100%: tutte piene con l'anteprima larga metà
-      finestra o in basso; con l'anteprima stretta al minimo quelle dell'anteprima restano vuote.
-      Corretto il 4/12 con un atlante per l'anteprima (sezione "Indietro e Avanti con la voce,
-      atlante dell'anteprima…"): da rifare a 175%, dove l'atlante dell'anteprima ha 64 posti da
-      448 px (F12: 64 + 49 MB sulla GPU), anche con l'anteprima larga metà finestra in Icone grandi.
-
-## Gruppi (z-f-dev, novembre 2026)
-
-(Il contesto e le altre prove di questa sezione sono in `da-verificare.md`, sotto lo stesso titolo.)
-
-- [ ] (Zyruel) a 175%: intestazioni (freccia nella colonna delle icone, nome nella colonna dei nomi) in
-      tutte le viste, `GROUP_GAP` tra i gruppi, Elenco con la riga delle intestazioni;
-
-## Filtro per colonna (z-f-dev, novembre 2026)
-
-(Il contesto e le altre prove di questa sezione sono in `da-verificare.md`, sotto lo stesso titolo.)
-
-- [ ] (Zyruel) a 175%: imbuto, fondo sotto il mouse e titolo con la freccia dell'ordinamento nelle colonne
-      strette (il titolo finisce in "…" se non c'è posto), menu sotto l'intestazione;
-
-## Colonne a scelta ed estensioni nascoste (z-f-dev, novembre 2026)
-
-(Il contesto e le altre prove di questa sezione sono in `da-verificare.md`, sotto lo stesso titolo.)
-
-- [ ] (Zyruel) a 175%, tutte le colonne visibili: niente titoli tagliati con le larghezze predefinite;
 
 ## Punti minori del controllo della 1.0.0-beta.7 (z-f-dev, novembre 2026)
 
@@ -670,15 +642,6 @@ Seconda parte (28/11), provata da Claude solo a 100%. Da provare:
 
 - [ ] (Zyruel) tasto Aggiorna della tastiera (o il gesto del browser) con la tastiera nell'anteprima: si
   rilegge l'anteprima, non la lista;
-
-## Pannello delle opzioni dalla revisione di design (z-f-dev, novembre 2026)
-
-(Il contesto e le altre prove di questa sezione sono in `da-verificare.md`, sotto lo stesso titolo.)
-
-- [ ] (Zyruel) **a 175%** (il monitor di Zyruel): le stesse cose, in particolare le spiegazioni a capo e i
-  tooltip delle scorciatoie troncate (a 175% se ne troncano di più);
-- [ ] (Zyruel) a 175%: con le descrizioni più lunghe se ne troncano di più (tooltip col testo intero).
-- [ ] (Zyruel) a 175%: le stesse cose, e quante lettere del nome di un'unità restano prima di "… (C:)".
 
 ## Correzioni del controllo prima della 1.0.0-beta.7 (z-f-dev, novembre 2026)
 
@@ -697,24 +660,6 @@ aperte, menu di sistema sullo spazio vuoto della barra del titolo. Resta:
 - [ ] (Zyruel) doppio clic sulla versione in fondo alle opzioni: una sola scheda del browser (non provato
       per non aprire pagine nel browser di Zyruel);
 
-## Banda in fondo all'anteprima (z-f-dev, novembre 2026)
-
-(Il contesto e le altre prove di questa sezione sono in `da-verificare.md`, sotto lo stesso titolo.)
-
-- [ ] (Zyruel) a 175% (Zyruel).
-
-## Anteprima a tutta altezza (z-f-dev, novembre 2026)
-
-(Il contesto e le altre prove di questa sezione sono in `da-verificare.md`, sotto lo stesso titolo.)
-
-- [ ] (Zyruel) a 175% (Zyruel).
-
-## ⚙ al posto del menu ≡, ▯ nella riga del percorso (z-f-dev, novembre 2026)
-
-(Il contesto e le altre prove di questa sezione sono in `da-verificare.md`, sotto lo stesso titolo.)
-
-- [ ] (Zyruel) **a 175%** (Zyruel): ⚙ e ▯ ben centrati, e la distanza fra ▯ e ← uguale a quella fra ☆ e ◨;
-
 ## File solo online appena scaricati: icona e miniatura (z-f-dev, novembre 2026)
 
 Un file solo online ha ora l'icona del tipo (`iconSource`), così quando si scarica la chiave
@@ -730,9 +675,6 @@ Zyruel (serve OneDrive vero):
 Le misure si guardano con `prove\icona-misure.cpp`. Provata solo a 100%: a 175% dal vero non l'ha
 vista nessuno.
 
-- [ ] (Zyruel) **A 175%**, con `prove\dev.bat`: l'icona nella barra delle applicazioni, in Alt+Tab e nella
-      barra del titolo è nitida, senza bordi sfumati né alone scuro intorno a "[z]" (prima Windows
-      riduceva la 32 e la 64).
 - [ ] (Zyruel) **Esplora file** sulla cartella `build\`, in Icone grandi e in Dettagli: l'icona di
       `z-f-dev.exe` è nitida (Windows può tenere in cache quella di prima: se sembra vecchia,
       basta una copia dell'exe con un altro nome).
@@ -771,8 +713,6 @@ in `WM_APPCOMMAND` solo se arrivano da input vero.
 
 (Il contesto e le altre prove di questa sezione sono in `da-verificare.md`, sotto lo stesso titolo.)
 
-- [ ] (Zyruel) Ctrl+, → Integrazione con Windows: l'interruttore "Una finestra per ogni cartella aperta da
-  fuori" si accende e si spegne, la spiegazione si legge per intero a 175%.
 - [ ] (Zyruel) Con [z]f al posto di Explorer e l'opzione accesa: doppio clic su una cartella del desktop,
   Win+E, "Apri percorso file" da un altro programma. Ognuno apre una finestra nuova, in primo
   piano, con la cartella (e il file selezionato).
@@ -917,9 +857,6 @@ Restano a Zyruel (serve OneDrive vero, con un account):
 (Il contesto e le altre prove di questa sezione sono in `da-verificare.md`, sotto lo stesso titolo.)
 
 - [ ] (Zyruel) **Spegnimento:** con l'opzione accesa e [z]f aperto, riavvia Windows: le schede tornano.
-- [ ] (Zyruel) **Un aggiornamento vero con più finestre aperte** (anche una aperta con "Nuova finestra"):
-      il riavvio di tutte, con le loro schede e posizioni, poi "Aggiornato a [z]f …". (Con una
-      finestra sola provato il 25/11 dalla Release 1.0.0-beta.3, 731a3d4.)
 
 ## Percorsi di rete sotto Questo PC (z-f-dev, novembre 2026)
 
@@ -935,20 +872,12 @@ Restano a Zyruel (serve OneDrive vero, con un account):
 
 (Il contesto e le altre prove di questa sezione sono in `da-verificare.md`, sotto lo stesso titolo.)
 
-- [ ] (Zyruel) Esc mentre si trascina un bordo (della barra laterale, dell'anteprima, di una colonna): torna
-      alla larghezza di prima; sopra i bordi il cursore ↔ (negli screenshot non si vede); un clic
-      sul bordo di una colonna non ordina (lo strumento dello schermo non manda tasti col mouse
-      premuto: a Zyruel);
+- [ ] (Zyruel) Esc mentre si trascina un bordo (della barra laterale, dell'anteprima, di una colonna,
+  anche Destinazione e Nome, o tra due riquadri): torna alla larghezza o alla misura di prima; sopra
+  i bordi il cursore ↔ (negli screenshot non si vede); un clic sul bordo di una colonna non ordina
+  (lo strumento dello schermo non manda tasti col mouse premuto: a Zyruel);
 - [ ] (Zyruel) Esc durante il trascinamento di un preferito: resta dov'era (lo strumento dello schermo non
       manda tasti col mouse premuto);
-
-## Unità sotto Questo PC nella barra laterale (0.28, novembre 2026)
-
-(Il contesto e le altre prove di questa sezione sono in `da-verificare.md`, sotto lo stesso titolo.)
-
-- [ ] (lavoro) aspetto a 175%: spazio tra i preferiti e Questo PC (`GAP_L`), rientro delle unità, freccia
-  allineata a quella di "Preferiti", nomi lunghi delle unità di rete tagliati prima dello spazio libero;
-- [ ] (Zyruel) a 175%, la sfumatura della pillola della voce in uso su Questo PC e sulle unità;
 
 ## Colonna Destinazione dei collegamenti (0.27, novembre 2026)
 
