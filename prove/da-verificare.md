@@ -108,18 +108,20 @@ Claude l'8/12 con lo schermo (z-f-dev MSVC): un profilo con tre finestre salvato
 lascia una; tre finestre su tre aperte; "In una finestra nuova"; `--profilo=` con tre finestre; la
 finestra da cui si apre il profilo resta davanti. Dopo l'apertura a catena: un profilo di quattro
 finestre su una sola aperta, al posto delle schede e con `--profilo=`, tutte al loro posto e in
-ordine, la prima davanti. Restano:
+ordine, la prima davanti. Provato da Claude il 9/12 con lo schermo (z-f-dev MSVC, 100%, quattro
+finestre in griglia 2 × 2 su cartelle diverse, profilo "Quattro"): "In una finestra nuova": le
+quattro nuove si aprono davanti, nell'ordine del profilo (la finestra che l'ha salvato, poi le
+altre dall'alto in basso), con le quattro di prima sotto; riaperto al posto delle schede con otto
+finestre ne restano quattro; una finestra ingrandita e una ridotta a icona salvate nel profilo:
+riaperto, la prima torna ingrandita, restringendola va a 1270 × 700 come salvato, la ridotta resta
+ridotta; una finestra che aspetta la fine di una copia (6000 file, chiusa subito dopo Incolla):
+non entra nel profilo salvato intanto (3 finestre su 4) e aprendo il profilo non riceve una parte
+(ne nasce una nuova, quella nascosta resta com'è e si chiude a fine copia); il profilo aperto al
+posto delle schede su tre finestre con una ingrandita, due volte: nessun frame lento nel registro
+(solo "attesa vsync lunga"). Resta:
 
-- [ ] "In una finestra nuova" con un profilo di quattro finestre: la nuova davanti, le altre sotto,
-  nell'ordine del profilo (con la catena provato solo al posto delle schede e con `--profilo=`).
-
-- [ ] Una finestra ingrandita nel profilo: si riapre ingrandita, e restringendola torna alla misura
-  salvata; una ridotta a icona resta ridotta (salvo quella da cui si apre il profilo).
-- [ ] Una finestra chiusa mentre copia dei file (sparisce subito, si chiude a fine copia): non entra
-  in un profilo salvato intanto, e aprendo un profilo non riceve una parte.
-- [ ] Un profilo aperto al posto delle schede su tre finestre aperte (una ingrandita): l'8/12 il
-  registro ha dato un frame lento di 24 ms, quasi tutto attesa del contesto Direct3D. Ripetere:
-  se torna, va in `docs/da-sistemare.md`.
+- [ ] Una finestra ridotta a icona che è quella da cui si apre il profilo: non resta ridotta (non
+  provato: l'opener era sempre una finestra normale).
 
 ## Processo unico, fase 5: un device per tutte le finestre (z-f-dev, dicembre 2026)
 
