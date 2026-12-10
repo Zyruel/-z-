@@ -9,11 +9,13 @@ componenti del motore (`core/`) sono descritti in `docs/z-f/ARCHITETTURA.md`.
 - **Una finestra sola:** all'avvio un mutex `Local\z-t-istanza` (`z-t-dev-istanza` per la build
   di prova); se c'è già, il secondo [z]t cerca la finestra della classe `z-t` per al più
   `FWD_WAIT`, la porta davanti e finisce.
-- **Avvio:** prima della finestra parte il thread che prepara Direct3D; dopo la sua creazione, e
-  prima che si mostri, la lettura di `impostazioni.txt` e il thread dei processi (vogliono la
-  finestra a cui consegnare). La finestra si mostra senza attivarsi; carattere, icone e swapchain
-  si preparano sul thread dell'interfaccia, che poi aspetta al più `FIRST_WAIT` (100 ms)
-  impostazioni e prima lettura, così il primo frame ha già l'elenco.
+- **Avvio**, con le funzioni del motore (`core/avvio.cpp`): prima della finestra parte il thread
+  che prepara Direct3D (`d3dPreloadStart`); dopo la sua creazione, e prima che si mostri, la
+  lettura di `impostazioni.txt` e il thread dei processi (vogliono la finestra a cui consegnare).
+  La finestra si mostra senza attivarsi (`winShowFirst`, e `loopStep` la attiva dopo il primo
+  frame); carattere, icone e swapchain si preparano sul thread dell'interfaccia, che poi aspetta al
+  più `FIRST_WAIT` del motore (100 ms, `firstWait`) impostazioni e prima lettura, così il primo
+  frame ha già l'elenco.
 - **La lettura** (`procs.cpp`, `procsRead`) è un lavoro periodico del motore (`WorkEvery` in
   `core/work.h`): un giro subito, il secondo dopo `READ_SECOND` (250 ms, la prima stima della CPU),
   poi ogni `READ_PERIOD` (1 s). Ridotta a icona (`appResized`, `IsIconic`) la lettura si ferma, e al
@@ -41,25 +43,31 @@ componenti del motore (`core/`) sono descritti in `docs/z-f/ARCHITETTURA.md`.
 - **La tabella** è quella del motore: `App` eredita `TableState`, `TableLayout`, `TableLines`,
   `TableFilterBar` e `TableWin`; la sorgente delle righe è `ProcRows` (confronto per colonna, poi
   nome, poi PID; testo del filtro: nome o PID). Le colonne sono `kColDefs`, le larghezze e l'ordine
-  si salvano in `impostazioni.txt` (`ordine`, `ordine_decrescente`, `colonna_<chiave>`).
+  si salvano in `impostazioni.txt` (`ordine`, `ordine_decrescente`; le larghezze `colonna_<chiave>`
+  le scrive il motore, `tableColsSettingsText`). Del motore sono anche la barra di scorrimento
+  (`tableScrollBarDown`/`Move`/`End`/`Draw`) e i tooltip del titolo di una colonna e del campo del
+  filtro (`tableTipHeadAt`, `tableFilterFieldAt`, poi `tableTipSort` e `tableTipFilter` in
+  `appTipBuild`).
 - **Il disegno** (`render.cpp`) è virtualizzato: solo le righe in vista, i numeri a destra, uno
   zero come cella vuota (`procCell`), le righe finite in `C_FAINT`, il cursore solo con la finestra
   attiva.
 
-*Misurato* (10/12/2026, build di prova MSVC, `z-t-dev.exe --prova-avvio`, 3 avvii, 326 processi,
+*Misurato* (10/12/2026, build di prova MSVC, `z-t-dev.exe --prova-avvio`, 3 avvii, 315–318 processi,
 lo stesso PC delle misure qui sotto):
 
-- contenuto a schermo 47–69 ms dall'avvio; prima lettura consegnata a 39–60 ms;
-- un giro sul thread 4,7–4,9 ms, di cui `NtQuerySystemInformation` 4,6–4,8 ms: la parte di [z]t
+- contenuto a schermo 47 ms dall'avvio, prima lettura consegnata a 40 ms (il primo avvio dopo la
+  compilazione, a freddo, 89 e 81 ms);
+- un giro sul thread 4,6–4,7 ms, di cui `NtQuerySystemInformation` 4,5–4,7 ms: la parte di [z]t
   (differenze, percorsi delle righe nuove) è sotto 0,1 ms. La chiamata costa 1,2 ms ripetuta
   subito, 4,3–4,5 ms una volta al secondo o ogni 250 ms (programma di prova a parte): è il costo
   "a freddo" di Windows, non del buffer;
-- la presa sul thread dell'interfaccia 0,02 ms, il frame 0,04–0,05 ms di mediana (0,06 al 90%);
+- la presa sul thread dell'interfaccia 0,08 ms, il frame 0,04–0,05 ms di mediana (0,05 al 90%);
 - ridotta a icona: 4,6–7,2 milioni di cicli in 5 s, contro 170–240 milioni con la finestra aperta
   (`QueryProcessCycleTime`).
 
 Il registro `z-t-log.txt` scrive un giro sul thread oltre `LOG_READ` (8 ms) e una presa oltre
-`LOG_MERGE` (4 ms); F12 mostra lettura, "di cui Windows", presa e ordine fermo o libero.
+`LOG_MERGE` (4 ms); F12 mostra lettura, "di cui Windows", presa e ordine fermo o libero, e a ogni
+apertura e chiusura azzera i peggiori (`statsToggle`, e `appStatsReset` per lettura e presa).
 
 ## Moduli
 

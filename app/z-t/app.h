@@ -47,8 +47,6 @@ struct App : UiState, TableState, TableLayout, TableLines, TableFilterBar, Table
     // Layout (pixel, layout())
     float headY = 0, nameEnd = 0, footY = 0;
     float nameRoom = 0;        // lo spazio che le altre colonne possono prendere a Nome (NAME_MIN resta)
-    int sbDrag = -1;           // trascinamento del cursore della barra di scorrimento: y del mouse nel cursore, -1 nessuno
-    float sbFrom = 0;          // lo scorrimento quando il trascinamento è cominciato, per Esc
     int mx = -1, my = -1;      // il mouse, per l'hover che segue le righe (hoverFollow); -1 fuori
 
     Notice note;

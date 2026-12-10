@@ -13,9 +13,6 @@ constexpr float READ_STALE = 2;
 // Una lettura più vicina di così alla precedente (la ripresa subito dopo un giro) non dà la CPU: i
 // tempi di Windows vanno a scatti di 15,6 ms e su pochi ms darebbero picchi finti
 constexpr int READ_SOON = 125;
-// All'avvio il primo frame aspetta la prima lettura e impostazioni.txt al massimo così tanto (come la
-// prima cartella di [z]f): così compare già pieno
-constexpr int FIRST_WAIT = 100;
 // Ordine fermo (DESIGN §4): dopo un tasto che muove il cursore l'ordine resta fermo così tanto
 constexpr int FREEZE_KEYS = 3000;
 // Soglie del registro di [z]t: lettura sul thread e lavoro del thread dell'interfaccia oltre i tempi

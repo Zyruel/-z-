@@ -36,23 +36,13 @@ static bool otherInstance() {
     return true;
 }
 
-static DWORD WINAPI d3dPreload(void*) {
-    LoadLibraryExW(L"d3d11.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
-    return 0;
-}
-
 // --prova-avvio: dopo il primo frame, le letture e i frame di seguito con tutti i processi, poi le
-// mediane nel registro e la chiusura (come prove\avvio.bat per [z]f)
+// mediane nel registro (probeQuantile, core/avvio.cpp) e la chiusura (come prove\avvio.bat per [z]f)
 struct Probe {
     bool on = false;
     double from = 0;
     std::vector<double> reads, nts, merges, frames;
 };
-static double median(std::vector<double>& v) {
-    if (v.empty()) return 0;
-    std::sort(v.begin(), v.end());
-    return v[v.size() / 2];
-}
 
 int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
     LARGE_INTEGER f;
@@ -62,25 +52,11 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
     for (int i = 1; i < __argc; i++)
         if (__wargv && !wcscmp(__wargv[i], L"--prova-avvio")) probe.on = true;
     if (otherInstance()) return 0;
-    HANDLE d3dTh = CreateThread(nullptr, 0, d3dPreload, nullptr, 0, nullptr); // d3d11.dll è a caricamento ritardato (build.bat)
-    if (d3dTh) CloseHandle(d3dTh);
+    d3dPreloadStart();
     hitchLog("--- avvio", GetCurrentProcessId(), 0);
-    typedef BOOL(WINAPI * PFN_Ctx)(HANDLE);
-    if (PFN_Ctx setCtx = (PFN_Ctx)GetProcAddress(GetModuleHandleW(L"user32.dll"), "SetProcessDpiAwarenessContext"))
-        setCtx((HANDLE)(LONG_PTR)-4); // PER_MONITOR_AWARE_V2
-
+    enableDpiAwareness();
     themeStart(); // il fondo che compare subito è già quello del tema
-    WNDCLASSEXW wc = {};
-    wc.cbSize = sizeof(wc);
-    wc.style = CS_DBLCLKS;
-    wc.lpfnWndProc = uiWindowProc; // i messaggi comuni del motore, poi appWndProc (input.cpp)
-    wc.hInstance = inst;
-    wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
-    wc.hIcon = LoadIconW(nullptr, IDI_APPLICATION); // la nostra arriva dopo il primo frame (winIconSet)
-    wc.hbrBackground = themeBrush();
-    wc.lpszClassName = ZF_ID;
-    RegisterClassExW(&wc);
-    viewRegister(inst, wc.hbrBackground);
+    winClassRegister(inst);
     saveInit();
     winsInit();
 
@@ -121,14 +97,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
         notice(m, false);
     }
 
-    // Compare senza attivarsi e si attiva dopo il primo frame, come [z]f: la prima attivazione costa
-    // a Windows 15–80 ms per il Text Input Framework (prove\ime-avvio.cpp)
-    STARTUPINFOW si = {};
-    si.cb = sizeof(si);
-    GetStartupInfoW(&si);
-    int show = (si.dwFlags & STARTF_USESHOWWINDOW) ? si.wShowWindow : SW_SHOWDEFAULT;
-    bool activateLater = show == SW_SHOWNORMAL || show == SW_SHOW || show == SW_SHOWDEFAULT;
-    ShowWindow(UI.hwnd, activateLater ? SW_SHOWNOACTIVATE : show);
+    winShowFirst(UI.hwnd, startShow()); // compare senza attivarsi; loopStep la attiva dopo il primo frame
     UpdateWindow(UI.hwnd);
     UI.stWindow = winAgeMs();
     if (!winGfxStart(true)) { MessageBoxW(UI.hwnd, L"Direct3D 11 non parte.", ZF_NAME, MB_ICONERROR); return 1; }
@@ -141,20 +110,9 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
     GetClientRect(UI.hwnd, &rc);
     gfxResize(rc.right, rc.bottom);
     layout();
-
     // Breve attesa della prima lettura e delle impostazioni, così il primo frame mostra già l'elenco
     // pieno (DESIGN §8)
-    {
-        double t0 = nowMs();
-        MSG m;
-        while ((!A.loaded || !A.setLoaded) && nowMs() - t0 < ui::FIRST_WAIT) {
-            if (PeekMessageW(&m, nullptr, WM_APP_SETLOAD, WM_APP_SETLOAD, PM_REMOVE)) DispatchMessageW(&m);
-            else if (PeekMessageW(&m, nullptr, WM_APP_PROCS, WM_APP_PROCS, PM_REMOVE)) DispatchMessageW(&m);
-            else Sleep(0);
-        }
-    }
-    UI.stWait = winAgeMs();
-    UI.dirty = true;
+    firstWait([] { return A.loaded && A.setLoaded; }, { WM_APP_SETLOAD, WM_APP_PROCS });
 
     bool started = false;
     int probeReads = 0;
@@ -163,11 +121,6 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
         if (!loopStep(&drew)) break;
         if (!started && UI.firstFrameDone) {
             started = true;
-            if (activateLater) { // primo piano, se Windows lo permette ancora (nessun clic altrove nel frattempo)
-                double ta = nowMs();
-                SetForegroundWindow(UI.hwnd);
-                UI.stActivate = nowMs() - ta;
-            }
             winIconSet();
             hitchLog("avvio: contenuto", (unsigned)A.view.size(), UI.startupMs); // codice: i processi del primo frame
             if (probe.on) {
@@ -185,11 +138,11 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
             }
             if (drew && UI.switched) probe.frames.push_back(UI.frameMs);
             if ((probe.reads.size() >= ui::PROBE_READS && probe.frames.size() >= ui::PROBE_FRAMES) || nowMs() - probe.from > ui::PROBE_READ_WAIT) {
-                hitchLog("prova avvio: lettura", (unsigned)probe.reads.size(), median(probe.reads));
-                hitchLog("prova avvio: di cui NtQSI", (unsigned)probe.nts.size(), median(probe.nts));
-                hitchLog("prova avvio: presa", (unsigned)probe.merges.size(), median(probe.merges));
-                hitchLog("prova avvio: frame", (unsigned)A.view.size(), median(probe.frames));
-                if (!probe.frames.empty()) hitchLog("prova avvio: frame 90%", (unsigned)probe.frames.size(), probe.frames[probe.frames.size() * 9 / 10]);
+                hitchLog("prova avvio: lettura", (unsigned)probe.reads.size(), probeQuantile(probe.reads, 50));
+                hitchLog("prova avvio: di cui NtQSI", (unsigned)probe.nts.size(), probeQuantile(probe.nts, 50));
+                hitchLog("prova avvio: presa", (unsigned)probe.merges.size(), probeQuantile(probe.merges, 50));
+                hitchLog("prova avvio: frame", (unsigned)A.view.size(), probeQuantile(probe.frames, 50));
+                if (!probe.frames.empty()) hitchLog("prova avvio: frame 90%", (unsigned)probe.frames.size(), probeQuantile(probe.frames, 90));
                 probe.from = 0;
                 PostMessageW(UI.hwnd, WM_CLOSE, 0, 0);
             } else {

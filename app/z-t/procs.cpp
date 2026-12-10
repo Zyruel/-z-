@@ -262,10 +262,11 @@ template <class Fn> void ProcRows::fitTexts(int c, const std::vector<uint32_t>& 
 }
 
 // --- l'ordine e la vista ---------------------------------------------------------------------------
-// L'ordine è fermo (DESIGN §4): il mouse sulla tabella, un bordo trascinato, o un tasto che ha mosso
+// L'ordine è fermo (DESIGN §4): il mouse sulla tabella, un bordo o la barra di scorrimento
+// trascinati, o un tasto che ha mosso
 // il cursore da meno di FREEZE_KEYS. Le righe restano al loro posto: i numeri cambiano, un processo
 // nuovo va in fondo, uno finito resta in C_FAINT
-static bool frozen() { return A.mouseIn || A.colDrag >= 0 || A.sbDrag >= 0 || nowMs() < A.keysUntil; }
+static bool frozen() { return A.mouseIn || A.colDrag >= 0 || A.thumbDrag || nowMs() < A.keysUntil; }
 
 // Toglie le righe dei processi finiti: gli indici cambiano, e con loro la selezione (per riga), la
 // riga da cui partono gli intervalli e la mappa per chiave. curRow: la riga del cursore, rimappata

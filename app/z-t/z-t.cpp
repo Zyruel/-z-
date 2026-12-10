@@ -42,6 +42,7 @@ struct WinStartExtra {}; // [z]t ha una finestra sola: niente campi per aprirne 
 #include "../../core/update.cpp" // aggiornamento dalle Release di GitHub (in questa fase non parte: main.cpp)
 #include "../../core/hybrid.cpp" // WARP all'avvio, poi GPU; GPU persa
 #include "../../core/loop.cpp" // il frame, il ciclo e i messaggi comuni della finestra (uiWindowProc)
+#include "../../core/avvio.cpp" // l'avvio di una finestra: DPI, Direct3D in parallelo, classe, comparsa, prime letture
 struct TooltipExtra {}; // [z]t non aggiunge campi al tooltip del motore
 #include "../../core/tooltip.cpp" // il tooltip: stato, chiusura, disegno
 #include "../../core/stato.cpp" // lo stato del motore di una finestra: coreStateNew, coreStateFree

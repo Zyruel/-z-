@@ -17,3 +17,9 @@ versione è divisa in tre parti, come quelle di [z]f: **Novità**, **Ottimizzazi
   processo nuovo va in fondo, uno finito resta in grigio fino al riordino.
 - **Digitare filtra** per nome e PID, come in [z]f; Esc toglie il filtro.
 - **Una finestra sola:** aprire [z]t con [z]t già aperto porta davanti quella che c'è.
+- **Tooltip** sul titolo di una colonna (per cosa ordina, il verso di adesso e quello del clic) e
+  sul campo del filtro (come si filtra e come si toglie il filtro).
+- **Barra di scorrimento:** un clic sulla traccia porta lì il cursore e lo prende, così si
+  continua a trascinare senza rilasciare.
+- **F12** a ogni apertura e chiusura fa ripartire da zero i tempi peggiori, anche quelli della
+  lettura dei processi.

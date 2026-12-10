@@ -2,13 +2,13 @@
 // le impostazioni, il menu e il tooltip (core/app-richiami.h).
 
 enum { TIMER_NOTICE = 1, TIMER_UNFREEZE }; // l'avviso scade; l'ordine fermo dopo i tasti finisce
-enum { CMD_SELECT_ALL = 1 };               // i comandi della tabella delle scorciatoie
+enum { CMD_SELECT_ALL = 1, CMD_FILTER_CLEAR }; // i comandi della tabella delle scorciatoie
 
 static Shortcut kKeys[] = {
     { { { L"↑ · ↓ · PagSu · PagGiù", 0 }, { L"Home · Fine", 0 } }, L"Sposta il cursore (con Shift: seleziona)" },
     { { K(CMD_SELECT_ALL, KC, 'A') }, L"Seleziona tutti i processi che si vedono" },
     { { { L"Digitare", 0 } }, L"Filtra per nome o PID" },
-    { { { L"Esc", 0 } }, L"Svuota il filtro" },
+    { { { L"Esc", CMD_FILTER_CLEAR } }, L"Svuota il filtro" }, // a mano (dipende dal contesto), con l'id per shortcutsOf
     { { { L"Ctrl+/−", 0 } }, L"Cambia la dimensione del testo" },
     { { { L"Ctrl+0", 0 } }, L"Riporta il testo alla dimensione predefinita" },
     { { { L"F12", 0 } }, L"Mostra statistiche e tempi" },
@@ -17,13 +17,9 @@ static const ShortcutGroup kGroups[] = { { L"Processi", kKeys, (int)(sizeof(kKey
 #undef K // la macro serve solo alla tabella: un K( scritto altrove non si espande in silenzio
 
 // --- dove sta il mouse ------------------------------------------------------------------------------
-// Fuori dalla parte coperta da F12 (a ciò che sta sotto F12 non arriva niente, DESIGN comune §7)
-static bool underStats(int x, int y) {
-    return UI.statsW > 0 && x >= UI.statsX && x < UI.statsX + UI.statsW && y >= UI.statsY && y < UI.statsY + UI.statsH;
-}
-static bool inHead(int x, int y) { return !underStats(x, y) && y >= A.headY && y < A.listTop && x >= A.listX && x < A.listR - UI.sbW; }
-static bool inList(int x, int y) { return !underStats(x, y) && y >= A.listTop && y < A.listTop + A.listH && x >= A.listX && x < A.listR; }
-static bool inScrollBar(int x, int y) { return inList(x, y) && x >= tableItemsRight(A); }
+// Fuori dalla parte coperta da F12 (statsCovers: a ciò che sta sotto F12 non arriva niente, DESIGN comune §7)
+static bool inHead(int x, int y) { return !statsCovers(x, y) && y >= A.headY && y < A.listTop && x >= A.listX && x < A.listR - UI.sbW; }
+static bool inList(int x, int y) { return !statsCovers(x, y) && y >= A.listTop && y < A.listTop + A.listH && x >= A.listX && x < A.listR; }
 // La tabella, per l'ordine fermo: intestazione, righe e barra di scorrimento
 static bool inTable(int x, int y) { return inHead(x, y) || inList(x, y); }
 // La riga sotto il punto (indice nella vista), -1 se nessuna
@@ -34,8 +30,6 @@ static int rowAt(int x, int y) {
     int i = (int)floorf((y - A.listTop + oy) / UI.rowH);
     return i >= 0 && i < (int)A.view.size() ? i : -1;
 }
-static bool inFoot(int y) { return y >= A.footY - UI.statusH && y < A.footY; }
-static bool fltClearAt(int x, int y) { return A.fltClearW > 0 && inFoot(y) && x >= A.fltX + A.fltW - A.fltClearW && x < A.fltX + A.fltW; }
 
 // Le colonne per il trascinamento dei bordi del motore (core/table-cols.cpp): solo colonne
 struct ProcEdges {
@@ -113,31 +107,6 @@ static void rowClick(int vi, bool ctrl, bool shift) {
     cursorTo(vi, false);
 }
 
-// La barra di scorrimento: il cursore segue il mouse (grab: dove lo si è preso, dall'inizio del
-// cursore); fuori dal cursore il clic sposta di una pagina, come in Windows
-static void thumbDrag(int y) {
-    float t0, tl, len = tableContentLen(A, A);
-    if (!panelThumb(A.listH, A.scrollY, A.listH, len, t0, tl)) return;
-    float k = (float)(y - A.sbDrag) - A.listTop;
-    A.scrollY = A.scrollTarget = (len - A.listH) * k / std::max(1.0f, A.listH - tl);
-    tableClampScroll(A, A);
-    UI.dirty = true;
-}
-static void scrollBarDown(int y) {
-    float t0, tl;
-    if (!panelThumb(A.listH, A.scrollY, A.listH, tableContentLen(A, A), t0, tl)) return;
-    float top = A.listTop + t0;
-    if (y >= top && y < top + tl) {
-        A.sbDrag = (int)(y - top);
-        A.sbFrom = A.scrollY;
-        SetCapture(UI.hwnd);
-        return;
-    }
-    A.scrollTarget += y < top ? -A.listH : A.listH;
-    tableClampScroll(A, A);
-    UI.dirty = true;
-}
-
 // Fine del gesto in corso (bordo di una colonna o barra di scorrimento): keep tiene il risultato,
 // altrimenti (Esc) torna com'era. Anche quando un'altra finestra prende il mouse: senza, il gesto
 // resterebbe aperto con il tasto già lasciato e l'ordine fermo per sempre
@@ -146,12 +115,7 @@ static bool gestureEnd(bool keep) {
     ProcEdges e;
     bool was = tableDragEnd(A, e, keep);
     if (was) layout();
-    if (A.sbDrag >= 0) {
-        A.sbDrag = -1; // prima di ReleaseCapture, che manda WM_CAPTURECHANGED e torna qui
-        if (!keep) { A.scrollY = A.scrollTarget = A.sbFrom; tableClampScroll(A, A); }
-        if (GetCapture() == UI.hwnd) ReleaseCapture();
-        UI.dirty = was = true;
-    }
+    was = tableScrollBarEnd(A, A, keep) || was;
     if (was) {
         // Durante il gesto il mouse non aggiornava niente: dov'è adesso (fuori dalla finestra, dopo
         // Alt+Tab o un trascinamento uscito), così l'ordine fermo per il mouse non resta acceso
@@ -174,7 +138,7 @@ static void mouseUpdate(int x, int y) {
     }
     int h = x >= 0 ? rowAt(x, y) : -1;
     int b = x >= 0 && inHead(x, y) ? tableColBorderAt(kCols, A, x, UI.padX) : -1;
-    bool fc = x >= 0 && fltClearAt(x, y);
+    bool fc = x >= 0 && tableFilterClearAt(A, x, y);
     if (h != A.hover || b != A.colHover || fc != A.fltClearHover) {
         A.hover = h;
         A.colHover = b;
@@ -194,6 +158,16 @@ static void hoverFollow() {
     UI.dirty = true;
 }
 
+// Il tooltip dell'elemento sotto il mouse: il titolo di una colonna o il campo del filtro (quello
+// delle righe arriva con il dettaglio, 073)
+static void tipMouseMove(int x, int y) {
+    if (!tipAllowed()) return;
+    int kind = 0, index = -1;
+    if (!statsCovers(x, y) && !tableTipHeadAt(kCols, A, A, A, headBox(), x, y, UI.padX, -1, kind, index))
+        if (tableFilterFieldAt(A, x, y)) kind = TIP_TABLE_FILTER;
+    tipTrack(x, y, kind, index, nullptr);
+}
+
 // --- i messaggi -------------------------------------------------------------------------------------
 struct SetLoad;
 static void onSetLoad(SetLoad* L); // main.cpp
@@ -209,13 +183,16 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             UI.trackingMouse = TrackMouseEvent(&t) != 0;
         }
         if (A.colDrag >= 0) { ProcEdges e; tableDragMove(A, e, x, y); return 0; }
-        if (A.sbDrag >= 0) { thumbDrag(y); return 0; }
+        if (A.thumbDrag) { tableScrollBarMove(A, A, x, y); return 0; }
         mouseUpdate(x, y);
+        tipMouseMove(x, y);
         return 0;
     }
-    case WM_MOUSELEAVE:
+    case WM_MOUSELEAVE: // fuori dalla finestra (o nella barra del titolo): niente hover né tooltip
         UI.trackingMouse = false;
-        if (A.colDrag < 0 && A.sbDrag < 0) mouseUpdate(-1, -1);
+        if (appBusy()) return 0; // il gesto ha il mouse catturato: lo segue anche fuori
+        mouseUpdate(-1, -1);
+        tipHide();
         return 0;
     case WM_SETCURSOR:
         if (LOWORD(lp) == HTCLIENT && (A.colHover >= 0 || A.colDrag >= 0)) { SetCursor(LoadCursorW(nullptr, IDC_SIZEWE)); return TRUE; }
@@ -241,11 +218,11 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             if (!dbl) sortBy(tableColAt(kCols, A, x, UI.padX)); // il secondo clic non rimette l'ordine di prima
             return 0;
         }
-        if (inScrollBar(x, y)) { scrollBarDown(y); return 0; }
+        if (!statsCovers(x, y) && tableScrollBarDown(A, A, x, y)) return 0; // sulla traccia il cursore salta lì e si prende
         int vi = rowAt(x, y);
         bool ctrl = (wp & MK_CONTROL) != 0;
         if (vi >= 0) { if (!(dbl && ctrl)) rowClick(vi, ctrl, (wp & MK_SHIFT) != 0); } // Ctrl: il secondo clic non la ritoglie
-        else if (fltClearAt(x, y)) { A.filter.clear(); filterChanged(); }
+        else if (tableFilterClearAt(A, x, y)) { A.filter.clear(); filterChanged(); }
         return 0;
     }
     case WM_LBUTTONUP:
@@ -278,7 +255,7 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         if (appBusy()) { if (vk == VK_ESCAPE) gestureEnd(false); return 0; } // un gesto in corso: solo Esc, che lo annulla
         bool ctrl = GetKeyState(VK_CONTROL) < 0, shift = GetKeyState(VK_SHIFT) < 0;
         int mods = (ctrl ? KC : 0) | (shift ? KS : 0) | (GetKeyState(VK_MENU) < 0 ? KA : 0);
-        if (vk == VK_F12) { UI.showStats = !UI.showStats; UI.statsOpenedAt = nowMs(); UI.dirty = true; return 0; }
+        if (vk == VK_F12) { statsToggle(); return 0; }
         if (shortcutCmd(vk, mods) == CMD_SELECT_ALL) {
             for (uint32_t r : A.view) A.selFlags[r] = 1;
             UI.dirty = true;
@@ -386,9 +363,12 @@ static void appStatsRows(StatsRows& s, int part) {
         s.row(L"prima lettura", L"%.1f ms%s", A.firstReadAt, L"");
     }
 }
+static void appStatsReset() { A.readMax = A.mergeMax = 0; } // F12 si apre o si chiude: i peggiori da capo
 static bool appTitleHit(int, int) { return false; }
-static void appTitleNcMouse() {}
-static bool appBusy() { return A.colDrag >= 0 || A.sbDrag >= 0; }
+// Nella barra del titolo il tooltip della tabella non resta; col mouse già sceso nell'area client
+// (A.mx valido: WM_NCMOUSELEAVE arriva dopo il suo primo movimento) non si tocca quello appena partito
+static void appTitleNcMouse() { if (A.mx < 0) tipHide(); }
+static bool appBusy() { return A.colDrag >= 0 || A.thumbDrag; }
 static void appDeviceChanged(Gfx&, bool) {}
 static void appSettingsSaving() {}
 static void appSettingsOtherBefore() {}
@@ -406,7 +386,16 @@ static float appMenuItemDraw(int, float, float, float textEnd, bool) { return te
 static bool appMenuKey(WPARAM) { return false; }
 static const ShortcutGroup* appShortcuts(int& n) { n = (int)(sizeof(kGroups) / sizeof(kGroups[0])); return kGroups; }
 static bool appTipWait() { return false; }
-static bool appTipBuild() { return false; } // il tooltip delle righe arriva con il dettaglio (073)
+// I tooltip della tabella del motore; quello delle righe arriva con il dettaglio (073)
+static bool appTipBuild() {
+    switch (T.kind) {
+    case TIP_TABLE_SORT: return tableTipSort(kCols, A, T.index, TIP_MENU_NONE); // il menu delle colonne arriva col 073
+    case TIP_TABLE_FILTER:
+        tableTipFilter(A, L"Scrivi in qualsiasi punto per filtrare per nome o PID", shortcutsOf(CMD_FILTER_CLEAR));
+        return true;
+    }
+    return false;
+}
 static void appTipHide() {}
 static void notice(const std::wstring& text, bool info) {
     noticeSet(A.note, text, info);
@@ -417,17 +406,14 @@ static void notice(const std::wstring& text, bool info) {
 // --- le chiavi di [z]t in impostazioni.txt (il file e il suo salvataggio sono del motore) -----------
 //   ordine=cpu             la colonna dell'ordinamento (nome, pid, cpu, memoria, io)
 //   ordine_decrescente=1   dal più grande
-//   colonna_cpu=56         larghezza delle colonne in pixel a scala 100% (trascinando il bordo)
+// Le larghezze delle colonne (colonna_cpu=56…) le scrive e le legge il motore (core/table-cols.cpp)
 static void appSettingsText(std::string& d, std::string* shared) {
     settingsPut(d, shared, "ordine", A.sortCol == COL_NAME ? "nome" : kCols[A.sortCol].key);
     settingsPut(d, shared, "ordine_decrescente", A.sortDesc ? "1" : "0");
-    for (int c = 1; c < COL_COUNT; c++) settingsPut(d, shared, std::string("colonna_") + kCols[c].key, std::to_string(lroundf(A.colW[c])));
+    tableColsSettingsText(kCols, A, d, shared);
 }
 static void appSettingsApply(const std::wstring& k, const std::wstring& v) {
     if (k == L"ordine") { int c = tableColByKey(kCols, v); A.sortCol = c > 0 ? c : COL_NAME; }
     else if (k == L"ordine_decrescente") A.sortDesc = v == L"1";
-    else if (k.compare(0, 8, L"colonna_") == 0) {
-        int c = tableColByKey(kCols, k.substr(8)), w = _wtoi(v.c_str());
-        if (c > 0 && w >= ui::COL_MIN && w <= 2000) A.colW[c] = (float)w;
-    }
+    else tableColsSettingsApply(kCols, A, k, v);
 }

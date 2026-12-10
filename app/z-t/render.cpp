@@ -83,12 +83,7 @@ static void drawRows(double dt, double now) {
     }
     bool cursorOn = A.sel >= 0 && A.sel < (int)A.view.size();
     tableCursorDraw(A, A, A.active, cursorOn ? Box{ bpX, tableItemAlong(A, A, A.sel), bpW, rh } : Box{}, &A, ox, oy, dt);
-    // La barra di scorrimento: solo il cursore, C_SCROLL (DESIGN comune §7)
-    float t0, tl;
-    if (panelThumb(A.listH, A.scrollY, A.listH, tableContentLen(A, A), t0, tl)) {
-        float pad = px(ui::GAP_XS), th = UI.sbW - pad * 2;
-        rrect(itemsR + pad, A.listTop + t0, th, tl, th * 0.5f, C_SCROLL);
-    }
+    tableScrollBarDraw(A, A);
     if (A.loaded && A.view.empty() && !A.filter.empty())
         drawText(A.iconX, A.listTop + floorf(rh * 0.5f), L"Nessun risultato per il filtro", C_DIM); // il testo comune (DESIGN comune §7)
     else if (!A.loaded && !A.readErrText.empty()) // l'avviso scade, la lista vuota no: l'errore resta scritto lì
@@ -140,8 +135,7 @@ static void appDrawWindow(double dt, double now) {
     chromeFrame(dt);
     drawChromeSys();
     drawFoot(dt);
-    if (UI.showStats) drawStats(W, UI.tabH, H - UI.statusH);
-    else UI.statsW = 0;
+    drawStats(W, UI.tabH, H - UI.statusH); // con F12 chiuso non disegna e azzera UI.statsW
     if (UI.menu.open) drawMenu(dt);
     else drawTooltip();
 }

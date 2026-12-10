@@ -11,6 +11,23 @@ schermo (`/prove-schermo`) o con gli script. Le voci vecchie si segnano quando u
 le incontra. Le idee per dopo sono in `docs/z-f/idee.md`, le piccole cose da sistemare in
 `docs/z-f/da-sistemare.md`; le versioni vecchie sono in `build\` (`z-f-0.N.exe`).
 
+## [z]t sul motore del 086: avvio, barra, F12, larghezze, tooltip (prompt 089, z-t-dev, dicembre 2026)
+
+Provato il 10/12 dalla sessione, senza schermo: zero avvisi con MSVC e zig; `--prova-avvio` tre
+volte come prima (contenuto a 47 ms, il primo a freddo 89; lettura 4,6–4,7 ms, frame 0,04–0,05).
+Da provare con lo schermo:
+- [ ] all'avvio l'elenco pieno nel primo frame e la finestra in primo piano; F12, "attivazione
+      (dopo il primo frame)" ha un tempo;
+- [ ] barra di scorrimento: un clic sulla traccia porta lì il cursore e lo si trascina senza
+      rilasciare; Esc durante il trascinamento torna a prima; durante il trascinamento l'ordine
+      resta fermo; sotto F12 la barra non prende il clic;
+- [ ] tooltip: fermo sul titolo CPU "Ordina per CPU" con il verso, che si rovescia dopo un clic; sul
+      bordo tra le colonne niente; sul campo del filtro "Filtro" con "Esc · ×", con il filtro
+      scritto "Filtro: …"; il mouse sulla barra del titolo o fuori dalla finestra lo chiude;
+- [ ] F12 due volte: "lettura (thread)" e "presa (interfaccia)" ripartono da zero, come i peggiori
+      del motore;
+- [ ] una larghezza trascinata resta al riavvio (`colonna_…` in `impostazioni.txt`).
+
 ## Il motore per la seconda app: avvio, barra, F12, larghezze, tooltip (prompt 086, motore-minimo, dicembre 2026)
 
 Nel programma minimo (`build\motore-minimo.exe`, compilato come dice la sua intestazione), prima
