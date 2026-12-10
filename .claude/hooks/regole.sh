@@ -39,6 +39,9 @@ if [ "$1" = "--prova" ]; then
 0|Get-ItemProperty HKCU:\\Software\\x
 0|git push origin dev
 0|git push -u origin dev
+0|git push -u origin dev-core
+0|git -C .claude/worktrees/z-f push origin dev-zf
+2|git -C .claude/worktrees/core push origin dev-core:main
 0|git push origin v1.0.0-beta.4
 0|git push --force-with-lease origin dev
 0|git push --follow-tags origin dev

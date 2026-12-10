@@ -1,6 +1,6 @@
 ---
 name: rilascio
-description: Pubblica una versione di un'app della suite (per ora solo [z]f) passo per passo, insieme alle altre app il cui ultimo tag non ha il motore di dev (rilascio corale, D-021; per [z]t prima l'unione di dev-zt in dev), con le verifiche: dev pulito e controllato, versione, README e NOVITA.md, build MSVC senza avvisi, copia firmata in build\, commit "Versione …", pull request dev → main con merge commit, tag annotato con il prefisso dell'app e Release su GitHub con l'exe e la firma, chiusura delle issue corrette nella versione. Si ferma e chiede conferma prima di ogni passo che va su GitHub. Argomenti: l'app (z-f) e, facoltativa, la versione (altrimenti la propone secondo il Semantic Versioning).
+description: Pubblica una versione di un'app della suite (per ora solo [z]f) passo per passo, insieme alle altre app il cui ultimo tag non ha il motore di dev-core (rilascio corale, D-021), dopo l'unione in dev dei rami delle aree (dev-core e i rami delle app che escono, D-023), con le verifiche: dev pulito e controllato, versione, README e NOVITA.md, build MSVC senza avvisi, copia firmata in build\, commit "Versione …", pull request dev → main con merge commit, tag annotato con il prefisso dell'app e Release su GitHub con l'exe e la firma, chiusura delle issue corrette nella versione. Si ferma e chiede conferma prima di ogni passo che va su GitHub. Argomenti: l'app (z-f) e, facoltativa, la versione (altrimenti la propone secondo il Semantic Versioning).
 disable-model-invocation: true
 ---
 
@@ -22,6 +22,11 @@ Regole che valgono per tutta la procedura:
 - Si committano **solo i file del rilascio, per nome** (mai `git add -a` o `.`); niente stash,
   reset o cambi di branch (tranne il passaggio a `dev` del passo 2, con il sì di Zyruel): nella
   cartella possono lavorare altre sessioni.
+- **Su `dev` il codice entra solo con un'unione** (D-023, `.githooks/pre-commit`): l'unico commit
+  di codice fatto qui è "Versione" (passo 7, `app/<app>/id.h`). Una correzione di `core/`,
+  `app/` o `build.bat` (passo 2, un avviso al passo 4) si fa sul ramo dell'area, nella sua copia
+  in `.claude/worktrees/`, e quel ramo si unisce di nuovo in `dev` come nella sezione "I rami che
+  entrano in `dev`".
 - Repository pubblico: nei file, nei messaggi di commit, nella pull request e nelle note della
   Release niente dati personali (CLAUDE.md, "Repository pubblico").
 - I comandi da Bash si danno dalla cartella del progetto, con percorsi relativi (`build/…`).
@@ -70,48 +75,61 @@ git grep -q tagVersion "$last" -- app/z-f/update.cpp core/update.cpp && echo "po
 
 ## Le app che escono (prima del passo 1)
 
-**Il rilascio di [z]t comincia unendo `dev-zt` in `dev`** (D-022), quando lo chiede Zyruel e
-`dev-zt` ha commit che `dev` non ha (`git log --oneline dev..dev-zt`). Con un merge locale, non con
-una pull request `dev-zt` → `dev` (scelta di Zyruel, D-022). Prima i controlli del passo 2 su
-`dev` (ramo, cartella pulita, non indietro), poi:
+Ogni area ha il suo ramo e la sua copia di lavoro (D-023, `CLAUDE.md` "Rami e cartelle"):
 
-```
-git -C .claude/worktrees/z-t status --porcelain   # vuoto: il lavoro di [z]t è tutto committato
-git merge-base --is-ancestor dev dev-zt && echo ok # dev-zt ha già dentro dev
-git log --oneline dev..dev-zt                      # quello che entra, da mostrare a Zyruel
-```
+| Ramo | Area | Copia |
+| --- | --- | --- |
+| `dev-core` | il motore (`core/`, `build.bat`) | `.claude/worktrees/core` |
+| `dev-zf` | [z]f | `.claude/worktrees/z-f` |
+| `dev-zt` | [z]t | `.claude/worktrees/z-t` |
 
-- Se la copia di [z]t ha modifiche non committate, o `dev-zt` non ha dentro `dev`, ci si ferma: una
-  sessione di [z]t, nella sua cartella, committa o fa `git merge dev` (i conflitti si risolvono lì,
-  con la build di [z]t, non nel rilascio).
-- Con la conferma di Zyruel, nella cartella principale, su `dev`:
-  ```
-  git merge --no-ff dev-zt -m "[z]t su dev: la versione da pubblicare"
-  B=$(git rev-parse HEAD^1)                          # dev prima dell'unione
-  cmd //c '.\build.bat z-f'
-  ```
-- **Verifica:** `git log -1 --format=%P` ha **due** genitori; `git merge-base --is-ancestor dev-zt
-  dev && echo unito`; [z]f compila senza avvisi su `dev` (l'unione può aver toccato `build.bat` o i
-  file comuni). Al primo rilascio [z]t non ha un tag: il suo `$U` è `$B`, così le note, la revisione
-  e il controllo di [z]t guardano tutta `app/z-t/`.
-- Il merge commit è locale finché non si pusha al passo 8, con gli altri: se il rilascio si ferma
-  prima, lo si dice a Zyruel, che decide se tenerlo su `dev`.
-
-**Quali app escono (D-021).** Oltre a quella chiesta, ogni app della tabella con almeno un tag
-il cui ultimo tag non ha il motore di `dev`. Un exe si fa da `core/`, `app/<app>/` e `build.bat`
-(Deduzione), quindi per ogni app con un tag:
+**Quali app escono (D-021).** Quella chiesta e ogni app della tabella "Le app" il cui ultimo tag
+non ha il motore di `dev-core`. Un exe si fa da `core/`, `app/<app>/` e `build.bat` (Deduzione),
+quindi per ogni app con un tag:
 
 ```
 U=$(ultimo 'v*' 'z-f-v*')        # i tag dell'app, dalla tabella
-git diff --quiet "$U" dev -- core/ build.bat && echo "motore uguale a $U" || echo "motore cambiato da $U"
-git log --oneline "$U..dev" -- core/ build.bat
+git diff --quiet "$U" dev-core -- core/ build.bat && echo "motore uguale a $U" || echo "motore cambiato da $U"
+git log --oneline "$U..dev-core" -- core/ build.bat
 ```
 
 - Un'app con il motore cambiato esce anche se il suo codice è fermo. Un'app senza tag (in
-  costruzione, ancora su `dev-zt`) non esce per il motore.
+  costruzione) non esce per il motore.
 - **Verifica:** si mostra a Zyruel l'elenco (app, `$U`, quanti commit del motore) prima del passo
   1. Un'app che Zyruel non vuole far uscire resta indietro: D-021 vuole che escano insieme, quindi
   lo si scrive nel resoconto come scelta sua.
+
+**I rami che entrano in `dev`.** Prima i controlli del passo 2 su `dev` (ramo, cartella pulita, non
+indietro). Entrano `dev-core`, se ha commit che `dev` non ha, e il ramo di ogni app che esce. Con un
+merge locale, non con una pull request verso `dev` (scelta di Zyruel, D-022, rimasta in D-023). Per
+ogni ramo `R` con la sua copia `C`:
+
+```
+git -C "$C" status --porcelain                     # vuoto: il lavoro dell'area è tutto committato
+git merge-base --is-ancestor dev "$R" && echo ok   # R ha già dentro dev
+git merge-base --is-ancestor dev-core "$R" && echo ok   # solo per un'app: ha dentro il motore
+git log --oneline "dev..$R"                        # quello che entra, da mostrare a Zyruel
+```
+
+- Se la copia ha modifiche non committate, o il ramo non ha dentro `dev` (o, per un'app, `dev-core`),
+  ci si ferma: una sessione di quell'area, nella sua copia, committa o fa `git merge dev` e
+  `git merge dev-core`, e si adatta lì (i conflitti si risolvono con la build dell'app, non nel
+  rilascio).
+- Il ramo di un'app porta anche le sue funzioni a metà: escono con lei (costo accettato da D-023).
+  Si dice a Zyruel, con `git log`, prima dell'unione: può scegliere di fermare il rilascio.
+- Con la conferma di Zyruel, nella cartella principale, su `dev`, prima `dev-core` e poi le app:
+  ```
+  B=$(git rev-parse dev)                             # dev prima delle unioni
+  git merge --no-ff dev-core -m "Motore su dev: <app> <versione>"
+  git merge --no-ff dev-zf -m "[z]f su dev: la versione da pubblicare"
+  cmd //c '.\build.bat z-f'                          # e ogni app che esce
+  ```
+- **Verifica:** ogni merge commit ha **due** genitori (`git log -1 --format=%P <commit>`);
+  `git merge-base --is-ancestor <R> dev && echo unito` per ogni ramo; ogni app che esce compila
+  senza avvisi su `dev`. Al primo rilascio di un'app senza tag il suo `$U` è `$B`, così le note, la
+  revisione e il controllo guardano tutta `app/<app>/`.
+- I merge commit sono locali finché non si pushano al passo 8, con gli altri: se il rilascio si
+  ferma prima, lo si dice a Zyruel, che decide se tenerli su `dev`.
 
 ## Più app in un rilascio
 
@@ -202,7 +220,9 @@ gh auth status
   circa 6 voci per prompt; in parallelo solo su file diversi).
 - **Quali correzioni si fanno nel rilascio:** dopo la scelta di Zyruel, ogni punto scelto si
   classifica e la classe si dice accanto al punto:
-  - **locale** (poche righe in una funzione, un testo, un documento): si corregge qui;
+  - **locale** (poche righe in una funzione, un testo, un documento): si corregge in questa
+    sessione; il codice sul ramo dell'area, nella sua copia, poi di nuovo l'unione in `dev`
+    (regole in cima);
   - **meccanismo nuovo** (stato nuovo, un thread o un timer, un blocco tra finestre, un formato di
     file, un nuovo tentativo): diventa un prompt da fare **prima di pubblicare**, in una sessione
     nuova; poi `/rilascio` riparte in un'altra sessione (revisione e controllo solo sui commit
@@ -250,7 +270,7 @@ cmd //c '.\build.bat z-f'
 
 - **Verifica: zero avvisi.** Nell'uscita non c'è nessun `warning` (attenzione a C4244, int →
   float, che zig non segnala) e l'ultima riga è `Fatto: build\z-f.exe  [release]`.
-  Un avviso si corregge (commit a parte) e si ricompila.
+  Un avviso si corregge (commit a parte, sul ramo dell'area: regole in cima) e si ricompila.
 - Se il link fallisce perché `build\z-f.exe` è in uso (LNK1104), sono le finestre di [z]f di
   Zyruel: ci si ferma e gli si chiede di chiuderle. Non si chiudono al posto suo.
 - **Verifica:** l'exe contiene la versione nuova:
@@ -345,6 +365,8 @@ gh pr merge <numero> --merge
 - **Verifica:** `gh pr view <numero> --json state,mergeCommit` dice `MERGED`;
   `git rev-parse dev origin/dev origin/main` danno tre sha uguali; `git log -1 --format=%P
   origin/main` ha **due** genitori (è un merge commit).
+- I rami delle aree non si toccano qui: ognuno prende il commit "Versione" e l'unione con `main`
+  con il `git merge dev` della sua prossima sessione (`CLAUDE.md`, "Rami e cartelle").
 
 ## 11. Tag annotato `$T` — **chiedere conferma** prima del push
 

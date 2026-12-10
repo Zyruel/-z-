@@ -1,20 +1,23 @@
 # 086 · Il motore per la seconda app: avvio, barra della lista, F12, larghezze, tooltip della tabella
-Stato: bozza · Dopo: 087 (071 chiuso) · In parallelo con: — · Esecuzione: Sonnet, sforzo alto · Ramo: *Proposta* (D-023): tre parti, il motore su `dev-core`, [z]f che toglie le sue copie su `dev-zf`, [z]t su `dev-zt`; cartelle e passi li fissa il 087
+Stato: bozza · Dopo: — (087 e 071 chiusi) · In parallelo con: — · Esecuzione: Sonnet, sforzo alto · Ramo: `dev-core`, in `-z-\.claude\worktrees\core`
 
 ## Obiettivo
-Il codice che [z]t ha copiato da [z]f nella prima fase sta nel motore, e le due app lo chiamano
-da lì: `app/z-t/` non ha più copie di `core/` né di `app/z-f/`.
+Il codice che [z]t ha copiato da [z]f nella prima fase è nel motore, pronto per le due app; le app
+lo adottano sui loro rami (088 per [z]f, 089 per [z]t).
 
 ## Perché
 Il controllo del 071 (10/12/2026) ha trovato in `app/z-t/` parti uguali o quasi a [z]f, alcune
 già diverse tra loro (il ripiego dei DPI, il massimo delle larghezze, i massimi di F12 azzerati
-solo in [z]f). Il 073 vuole i tooltip dell'intestazione, che oggi sono solo di [z]f.
+solo in [z]f). Il 073 vuole i tooltip dell'intestazione, che oggi sono solo di [z]f. Diviso in tre
+prompt dal 087 (D-023): su `dev-core` si tocca solo il motore.
 
 ## Da leggere
-- `app/z-t/main.cpp`, `input.cpp`, `render.cpp` e i punti di [z]f citati sotto.
+- `app/z-t/main.cpp`, `input.cpp`, `render.cpp` (su `dev-zt`: `git show dev-zt:app/z-t/…`) e i
+  punti di [z]f citati sotto.
 - `docs/z-f/ARCHITETTURA.md`, "Avvio, finestra e rendering" e "Regole comuni del codice".
 
 ## Da fare
+Nel motore, scegliendo la versione giusta quando le due app differiscono:
 1. L'avvio: `d3dPreload`, i DPI con il ripiego (`enableDpiAwareness`, z-f `main.cpp`), la classe
    della finestra, la comparsa senza attivarsi e l'attivazione dopo il primo frame
    (`activateLater`), l'attesa breve delle prime letture con il suo tempo in `core/theme.h`
@@ -28,13 +31,16 @@ solo in [z]f). Il 073 vuole i tooltip dell'intestazione, che oggi sono solo di [
    `core/table-cols.cpp`, con il massimo in `core/theme.h` (oggi 4000 in [z]f, 2000 in [z]t).
 5. Il tooltip che segue il mouse (z-f `tipMouseMove`: ritardo, comparsa veloce tra elementi
    vicini, niente con la finestra in secondo piano) nel motore, e quelli dell'intestazione della
-   tabella ("Ordina per…", con il verso) e della × del filtro, usati da tutte e due le app.
+   tabella ("Ordina per…", con il verso) e della × del filtro.
+6. Per ogni punto, in `docs/core/` e nella lista dei componenti di `CLAUDE.md` (su `dev`, con il
+   prompt chiuso), cosa l'app deve chiamare e cosa togliere: è l'elenco del 088 e del 089.
 
 ## Fuori dal compito
-Il tooltip delle righe di [z]t (073). Niente che cambi il comportamento di [z]f: le prove sono le
-catture prima e dopo (`prove/confronto.sh`).
+`app/`: le app adottano il motore nel 088 e nel 089, e su `dev-core` possono non compilare finché
+non lo uniscono (D-023). Il tooltip delle righe di [z]t (073).
 
 ## Fatto quando
-- Zero avvisi con MSVC e zig per [z]f e [z]t; `--prova-avvio` di tutte e due come prima.
-- `app/z-t/` non ha codice uguale a quello di [z]f per i cinque punti; il controllo lo conferma.
-- `dev` unito in `dev-zt` (`git merge dev`) prima di cominciare; a fine sessione compila.
+- `git merge dev` prima di cominciare; il commit su `dev-core` tocca solo `core/`, `build.bat`,
+  `docs/core/` e `prove/`.
+- `prove/motore-minimo.cpp` compila senza avvisi con MSVC e zig e usa i cinque punti.
+- Il 088 e il 089 hanno l'elenco dei nomi da togliere e da chiamare.

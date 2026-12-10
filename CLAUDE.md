@@ -41,20 +41,27 @@ dice dove).
   di `core/` e i moduli dell'app in ordine di dipendenza; `build.bat <app> [dev|debug]` (il nome è
   obbligatorio). Le dichiarazioni anticipate stanno nell'`app.h` dell'app.
 - **Repository:** `origin` = github.com/Zyruel/-z-, **pubblico** (licenza MIT); la storia fino alla
-  1.0.0-beta.1 è nel remoto privato `archivio`, dove non si pusha più. Commit e push su `dev`.
-  `main` riceve solo i rilasci, con la pull request di `/rilascio`
+  1.0.0-beta.1 è nel remoto privato `archivio`, dove non si pusha più. Commit e push sui
+  rami delle aree e su `dev` (sotto). `main` riceve solo i rilasci, con la pull request di `/rilascio`
   (skill in `.claude/skills/rilascio`, la lancia solo Zyruel: se chiede una pull request `dev` →
   `main` senza `/rilascio`, non la si apre e gli si ricorda `/rilascio`). `main` è protetto su
   GitHub e da `.githooks/pre-push` (attivo con `git config core.hooksPath .githooks`, una volta
   per clone: i worktree lo condividono, come `.git/info/parole-private.txt`).
-- **Rami e cartelle (D-021, D-022):** su `dev` c'è solo codice che può uscire per tutte le app,
-  perché una modifica a `core/` esce in tutte (rilascio corale). Lavorano su `dev`, nella cartella
-  principale `Projects\-z-`, i prompt di `core/` e di [z]f, comprese le modifiche al motore che
-  servono a un prompt di [z]t. [z]t si costruisce su `dev-zt` finché non esce, nella seconda copia
-  di lavoro `-z-\.claude\worktrees\z-t` (un `git worktree`, con `locale\` che è una giunzione verso
-  quello della cartella principale). Una sessione di [z]t comincia con `git merge dev` se `dev` è
-  avanti, e chiude i suoi prompt su `dev-zt`; quando una versione di [z]t è pronta, `dev-zt` si
-  unisce in `dev`.
+- **Rami e cartelle (D-021, D-023):** un ramo per area, ognuno nella sua copia di lavoro (un
+  `git worktree`, con `locale\` che è una giunzione verso quello della cartella principale):
+  - `dev-core`, il motore (`core/`, `build.bat`, `docs/core/`), in `-z-\.claude\worktrees\core`;
+    tocca solo il motore e si prova con `prove/motore-minimo.cpp`: le app possono non compilare
+    finché non lo uniscono. Una modifica al motore che serve a un'app nasce qui;
+  - `dev-zf`, [z]f, in `-z-\.claude\worktrees\z-f`; `dev-zt`, [z]t, in `-z-\.claude\worktrees\z-t`.
+    Un'app unisce `dev-core` nel suo ramo e lì si adatta;
+  - la cartella principale `Projects\-z-` sta su `dev`, il punto d'incontro: lì vivono la coda dei
+    prompt, le skill, gli hook, `CLAUDE.md` e `docs/README.md`, e lì un prompt si apre, va in corso
+    e si chiude (commit "Coda: …"). Il codice e i documenti della sua area (ARCHITETTURA, NOVITA, il
+    DESIGN dell'app, le prove da verificare) vanno sul ramo dell'area, nella sua copia; una sessione
+    comincia lì con `git merge dev` se `dev` è avanti;
+  - su `dev` il codice entra solo con un'unione (`.githooks/pre-commit` lo controlla): il ramo di
+    un'app quando l'app esce, `dev-core` a ogni rilascio, e con lui le app già uscite che l'hanno
+    unito (rilascio corale). Così `dev` può sempre uscire.
 - **Revisione del ciclo:** dopo un rilascio, `/zw:review` del plugin (la lancia solo Zyruel)
   valuta come si è lavorato nel ciclo: processo, decisioni, skill, script, permessi. Prende i dati
   dalle trascrizioni delle sessioni e da git e scrive un resoconto privato in `locale/reviews/`,
