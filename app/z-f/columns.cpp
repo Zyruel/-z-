@@ -2,28 +2,25 @@
 // mostrano e quali si vedono. Layout (layoutItems, app.cpp), disegno (render.cpp), bordi
 // (listmouse.cpp), impostazioni (settings.cpp) e menu delle colonne (menu.cpp) passano da qui.
 
-struct ColDef {
-    const wchar_t* title;    // nell'intestazione
-    const wchar_t* sortBy;   // tooltip dell'intestazione
-    const wchar_t* filterBy; // tooltip dell'imbuto del filtro; nullptr: la colonna non ha filtro
-    const char* key;         // impostazioni.txt: nella riga "colonne" e in "colonna_<key>" (larghezza)
-    bool right;              // testo allineato a destra (Dimensione)
-    bool desc;               // il primo clic ordina dal più recente o dal più grande
-};
-static const ColDef kCols[COL_COUNT] = { // per COL_*
-    { L"Nome",           L"Ordina per nome",              nullptr,                         nullptr,        false, false },
-    { L"Data modifica",  L"Ordina per data di modifica",  L"Filtra per data di modifica",  "data",         false, true },
-    { L"Dimensione",     L"Ordina per dimensione",        L"Filtra per dimensione",        "dimensione",   true,  true },
-    { L"Destinazione",   L"Ordina per destinazione",      nullptr,                         "destinazione", false, false },
-    { L"Tipo",           L"Ordina per tipo",              L"Filtra per tipo",              "tipo",         false, false },
-    { L"Data creazione", L"Ordina per data di creazione", L"Filtra per data di creazione", "creazione",    false, true },
-    { L"Attributi",      L"Ordina per attributi",         L"Filtra per attributi",         "attributi",    false, false },
+// Per COL_*: titolo, tooltip dell'intestazione e dell'imbuto (nullptr: niente filtro), chiave in
+// impostazioni.txt ("colonne" e "colonna_<key>"), allineata a destra (Dimensione), primo clic dal più
+// recente o dal più grande, larghezza predefinita, mostrata la prima volta (TableColDef)
+static const TableColDef kColDefs[COL_COUNT] = {
+    { L"Nome",           L"Ordina per nome",              nullptr,                         nullptr,        false, false, 0,          false },
+    { L"Data modifica",  L"Ordina per data di modifica",  L"Filtra per data di modifica",  "data",         false, true,  ui::DATE_W, true },
+    { L"Dimensione",     L"Ordina per dimensione",        L"Filtra per dimensione",        "dimensione",   true,  true,  ui::SIZE_W, true },
+    { L"Destinazione",   L"Ordina per destinazione",      nullptr,                         "destinazione", false, false, ui::LINK_W, true },
+    { L"Tipo",           L"Ordina per tipo",              L"Filtra per tipo",              "tipo",         false, false, ui::TYPE_W, true },
+    { L"Data creazione", L"Ordina per data di creazione", L"Filtra per data di creazione", "creazione",    false, true,  ui::DATE_W, false },
+    { L"Attributi",      L"Ordina per attributi",         L"Filtra per attributi",         "attributi",    false, false, ui::ATTR_W, false },
 };
 // Da sinistra, dopo Nome (che c'è sempre)
 static const int kColOrder[COL_COUNT - 1] = { COL_LINK, COL_TYPE, COL_DATE, COL_CTIME, COL_SIZE, COL_ATTR };
 // Con la finestra stretta cedono in quest'ordine, ognuna fino al minimo, prima che Nome scenda
 // sotto COL_NAME_MIN: prima le meno usate, per ultime data e dimensione
 static const int kColYield[COL_COUNT - 1] = { COL_LINK, COL_ATTR, COL_CTIME, COL_TYPE, COL_DATE, COL_SIZE };
+// Le colonne dei file per le funzioni del motore (core/table-cols.cpp); kCols[c] è la definizione
+static const TableCols kCols = { kColDefs, COL_COUNT, kColOrder, kColYield };
 
 // La colonna c ha senso nella lista di App ed è tra quelle scelte (menu delle colonne). Questo PC
 // ha il tipo di unità e, con un'unità o un percorso di rete, Destinazione (\\server\condivisione,
@@ -41,54 +38,25 @@ static bool colWanted(int c, bool noDate) {
 // le colonne di Dettagli, tranne Destinazione
 static bool colSortLabel(int c) { return c != COL_LINK && colWanted(c, false); }
 
-// Colonna più a destra tra quelle mostrate (layoutItems), -1 se c'è solo Nome
-static int colLast() {
-    for (int i = COL_COUNT - 2; i >= 0; i--)
-        if (A.colWd[kColOrder[i]] > 0) return kColOrder[i];
-    return -1;
-}
-// La colonna mostrata prima di c è allineata a destra (Dimensione): Nome e le altre no
-static bool colAfterRight(int c) {
-    int prev = -1;
-    for (int i = 0; i < COL_COUNT - 1 && kColOrder[i] != c; i++)
-        if (A.colWd[kColOrder[i]] > 0) prev = kColOrder[i];
-    return prev >= 0 && kCols[prev].right;
-}
-// Testo della colonna c, da colStart a colEnd. Lo spazio PAD_X tra due testi sta nella colonna di
-// sinistra (alla sua fine); dopo una allineata a destra sta in quella di destra (al suo inizio),
-// così il testo allineato a destra arriva al bordo della sua colonna come quando è l'ultima, che
-// finisce al margine della lista (lì il margine c'è già)
-static float colStart(int c) { return A.colX[c] + (colAfterRight(c) ? A.padX : 0); }
-static float colEnd(int c) { return A.colX[c] + A.colWd[c] - (c == colLast() || kCols[c].right ? 0 : A.padX); }
+// La geometria delle colonne della lista di App (anche l'anteprima, nel suo PaneScope), con le
+// funzioni del motore (core/table-cols.cpp): inizio e fine del testo
+static float colStart(int c) { return tableColStart(kCols, A, c, A.padX); }
+static float colEnd(int c) { return tableColEnd(kCols, A, c, A.padX); }
 
-// La colonna che ha la freccia dell'ordinamento: quella dell'ordinamento se si vede, altrimenti Nome
+// La colonna che ha la freccia dell'ordinamento: in Dettagli quella dell'ordinamento se si vede; in
+// Elenco e Icone se ha la sua etichetta (sortC); altrimenti Nome
 static int colArrow() {
     int c = A.sortCol;
-    if (c == COL_NAME || c < 0 || c >= COL_COUNT) return COL_NAME;
-    if (A.zoom == ZOOM_DETAILS) return A.colWd[c] > 0 ? c : COL_NAME;
+    if (A.zoom == ZOOM_DETAILS || c <= COL_NAME || c >= COL_COUNT) return tableColArrow(kCols, A, c);
     for (int i = 0; i < A.sortN; i++) if (A.sortC[i] == c) return c;
     return COL_NAME;
 }
 
 // Titolo di una colonna nell'intestazione; arrow: con la freccia dell'ordinamento
-static std::wstring colTitle(int col, bool arrow) {
-    std::wstring t = kCols[col].title;
-    if (arrow) t += A.sortDesc ? L" \x2193" : L" \x2191";
-    return t;
-}
+static std::wstring colTitle(int col, bool arrow) { return tableColTitle(kCols, col, arrow, A.sortDesc); }
 
 // Colonna con questa chiave di impostazioni.txt, -1 se nessuna
-static int colByKey(const std::wstring& k) {
-    for (int c = 1; c < COL_COUNT; c++) {
-        const char* s = kCols[c].key;
-        size_t n = strlen(s);
-        if (k.size() != n) continue;
-        size_t i = 0;
-        while (i < n && k[i] == (wchar_t)s[i]) i++;
-        if (i == n) return c;
-    }
-    return -1;
-}
+static int colByKey(const std::wstring& k) { return tableColByKey(kCols, k); }
 
 // Testo della cella di Tipo, delle date o di Attributi per una voce (buf: almeno 64 caratteri);
 // 0 se la cella è vuota. Destinazione e Dimensione hanno il loro disegno (render.cpp)
@@ -369,6 +337,9 @@ struct FileRows {
             if (!l->lnkTo[k].path.empty()) tg[l->lnk[k]] = &l->lnkTo[k].path;
     }
     uint32_t count() const { return l ? (uint32_t)l->e.size() : 0; }
+    // I testi da misurare per adattare la colonna c al contenuto (tableColFit; listmouse.cpp, dopo
+    // le destinazioni dei collegamenti e le dimensioni delle cartelle)
+    template <class Fn> void fitTexts(int c, const std::vector<uint32_t>& view, Fn&& fn) const;
     // Le cartelle sempre prima; a pari valore la chiave naturale del nome, poi l'indice
     bool less(int col, uint32_t a, uint32_t b, bool desc) const {
         const Entry& x = E[a];
@@ -414,28 +385,12 @@ static void sortListing(const Listing* l, std::vector<uint32_t>& o, int col, boo
 }
 
 // --- intestazione di Dettagli: il titolo e l'imbuto del filtro ------------------------------------
-// L'imbuto sta a GAP_XS dal titolo, dalla parte dell'interno della colonna: a destra, a sinistra in
-// Dimensione (allineata a destra). Così il titolo non si sposta quando compare; se non c'è posto il
-// titolo finisce in "…". glyph: l'imbuto si vede (sotto il mouse, menu aperto, colonna filtrata)
-struct HeadParts { float textX, textEnd, glyphX; };
-static HeadParts colHeadParts(int c, const std::wstring& t, bool glyph) {
-    float x0 = colStart(c), x1 = colEnd(c), tw = (float)textWidth(t.c_str(), (int)t.size());
-    float gw = glyph ? (float)F.lineH + px(ui::GAP_XS) : 0;
-    HeadParts h;
-    if (kCols[c].right) {
-        h.textEnd = x1;
-        h.textX = std::max(x0 + gw, x1 - tw);
-        h.glyphX = h.textX - gw;
-    } else {
-        h.textX = x0;
-        h.textEnd = std::min(x0 + tw, x1 - gw);
-        h.glyphX = h.textEnd + px(ui::GAP_XS);
-    }
-    return h;
+// Dove sta l'intestazione delle colonne, per il motore: solo quella della lista principale (bodyY è
+// del riquadro, non della lista: l'anteprima di una cartella non ha intestazione). Sopra le voci, il
+// titolo di Nome dopo lo spazio dell'icona (nameX) fino al primo bordo
+static TableHead colHead() {
+    return { A.listX, A.listR - A.sbW, A.bodyY, A.headH, A.bodyY + floorf((A.rowH - F.lineH) * 0.5f), A.nameX, A.nameEnd };
 }
-// L'imbuto del filtro: si vede nell'intestazione di Dettagli per la colonna sotto il mouse,
-// per quella del menu aperto e per quelle che filtrano
-static bool colGlyphShown(int c) {
-    if (!colFilterable(c) || A.zoom != ZOOM_DETAILS || A.colWd[c] <= 0) return false;
-    return c == A.colFltHead || A.colFilter.on(c) || (A.menu.open && A.menu.kind == MENU_FILTER && A.menu.target == c);
-}
+// La colonna del menu del filtro aperto, -1 se il menu aperto non è quello: il suo imbuto si vede
+// (tableGlyphShown)
+static int colFltMenu() { return A.menu.open && A.menu.kind == MENU_FILTER ? A.menu.target : -1; }

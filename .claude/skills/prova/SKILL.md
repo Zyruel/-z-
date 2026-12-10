@@ -343,7 +343,8 @@ voci normali del registro (sezione 6).
   processo con l'argomento `A`, `B` o `C`, PID stampato, poi `memoria.ps1`), `tls-prova.cpp`
   (un oggetto `thread_local` con costruttore: in quanti thread lo costruiscono MSVC e zig, e il
   costo di un thread; prompt 032), `tabella-misura.cpp` ([z]f intero senza `wWinMain`: ordine,
-  filtri, valori e gruppi su 100.000 voci finte; con `verifica` un'impronta di ogni risultato, per
+  filtri, valori e gruppi su 100.000 voci finte, e dal prompt 079 le colonne: geometria, bordi,
+  intestazione, imbuto, larghezze, adattamento, i tre menu; con `verifica` un'impronta di ogni risultato, per
   dire se due versioni del codice si comportano allo stesso modo; si esegue da `build\misura`,
   perché il registro va accanto all'exe; prima e dopo un cambio con `confronto.sh`, sezione 7);
   come si compilano è scritto in cima a ognuno. Un
@@ -607,7 +608,11 @@ della finestra"), e il codice dice il thread.
   contro `HEAD` (10/12/2026, 5 giri, 55 s): differenze entro ±3%, intervalli che si toccano,
   verifica uguale su 106 righe; con 1 giro gli intervalli sono punti e non dicono niente. Per un
   ref senza la guardia `ZF_NO_MAIN` (prima del prompt 069) prende `app\z-f\main.cpp` della
-  cartella.
+  cartella. Il programma si compila anche sul codice del ref: chiama solo nomi che ci sono in tutti
+  e due. Una funzione che il cambio toglie da [z]f (perché ora la fa il motore) ma che la prova
+  usa, la prova la definisce sulle funzioni nuove dietro `#if __has_include("../core/<file
+  nuovo>")` (nella copia del ref il file non c'è); lasciarla in [z]f solo per la prova dà
+  `-Wunused-function` con zig (prompt 079).
 - **Memoria:** nella stessa finestra la privata scende col tempo (la memoria liberata resta al
   processo, e le misure di F12 una dopo l'altra non si confrontano): un confronto si fa su
   finestre nuove, una per caso, con il file selezionato all'avvio e `prove\memoria.ps1` (prompt

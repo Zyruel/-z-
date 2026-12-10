@@ -61,8 +61,11 @@ Come si compila e si prova, passo per passo: `/prova` (skill in `.claude/skills/
     thread);
   - nelle barre in fondo, della lista e dell'anteprima, le parti di [z]f: `drawBarCounts` (file e
     cartelle, con `drawBarCount` del motore) e `drawBarFilter` (`render.cpp`);
-  - le colonne di Dettagli (`columns.cpp`): `kCols`, `kColOrder`, `colWanted`, `colStart`/
-    `colEnd`, `colText`, `colTitle`; il nome come si mostra, con le estensioni nascoste: `shownLen`;
+  - le colonne di Dettagli (`columns.cpp`): `kCols` (le colonne dei file per le funzioni
+    `tableCol*` del motore, `core/table-cols.cpp`), `kColOrder`, `colWanted`, `colStart`/
+    `colEnd`, `colText`, `colTitle`, dove sta l'intestazione (`colHead`); i bordi di [z]f per il
+    trascinamento del motore (`FileEdges`, `listmouse.cpp`); il nome come si mostra, con le
+    estensioni nascoste: `shownLen`;
     le voci di una cartella come righe della tabella del motore (`core/table.h`): `FileRows`, con
     il confronto dell'ordinamento (`sortListing` la usa, anche sul thread di lettura), il valore di
     una voce in una colonna (`colBucket` con `ColCtx`, preparato per le colonne che si chiedono),

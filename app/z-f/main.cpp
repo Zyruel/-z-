@@ -169,6 +169,7 @@ static LRESULT onCopyData(const COPYDATASTRUCT* cd) {
 // primo layout
 static void winStateNew() {
     t_app = new App();
+    tableWinInit(kCols, *t_app); // larghezze e colonne della prima volta; impostazioni.txt le cambia dopo
     t_ui = t_app; // la base UiState di App: lo stato che il motore legge con UI (core/ui.h)
     coreStateNew();
     t_cb = new CrumbBar();

@@ -30,5 +30,4 @@ struct MenuExtra {
     SideItem side;
     bool preview = false; // della lista dell'anteprima (voci, sfondo, vista): si esegue nel suo PaneScope
     std::wstring forPath;  // …e di questa sua cartella: se intanto è cambiata, non si esegue
-    std::vector<TableValue> vals;    // MENU_FILTER: il valore di ogni voce, stesso indice di items (la prima è "Tutti")
 };

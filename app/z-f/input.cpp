@@ -121,7 +121,7 @@ static bool colHeadHoverAt(int x, int y) {
     if (cb != A.colHover) { A.colHover = cb; changed = true; }
     int fh = cb >= 0 ? -1 : colFilterHeadAt(x, y);
     if (fh != A.colFltHead) { A.colFltHead = fh; changed = true; }
-    int fg = colGlyphAt(x, y); // dopo colFltHead: colGlyphShown ne dipende
+    int fg = colGlyphAt(x, y); // dopo colFltHead: se l'imbuto si vede ne dipende (tableGlyphShown)
     if (fg != A.colFltGlyph) { A.colFltGlyph = fg; changed = true; }
     if (changed) A.dirty = true;
     return changed;

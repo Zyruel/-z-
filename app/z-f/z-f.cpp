@@ -15,7 +15,7 @@
 #include "theme.h"    // misure e tempi degli elementi solo di [z]f (barra laterale, schede, colonne dei file, anteprima…)
 #include "../../core/gfx.cpp" // D3D11: device, swapchain, shader, quad
 #include "../../core/text.cpp" // glifi, testo, casella di testo, appunti
-#include "../../core/table.h" // la tabella, i dati: ordine, filtri, valori, gruppi su righe qualsiasi (prima di menu-extra.h)
+#include "../../core/table.h" // la tabella, i dati: ordine, filtri, valori, gruppi su righe qualsiasi (prima di core/ui.h: il menu del filtro ha i suoi valori)
 #include "listing.cpp"// lettura cartelle e ordinamento
 #include "zip.cpp"    // archivi zip in sola lettura: elenco, inflate, estrazione
 #include "lnk.cpp"    // lettore dei collegamenti (.lnk), senza la shell
@@ -27,6 +27,7 @@
 #include "../../core/shortcuts.cpp" // scorciatoie: testo dal tasto, tasto del comando (la tabella è dell'app)
 #include "../../core/draw.cpp" // pannelli, voci e barre degli elenchi, anello di attesa, barre in fondo
 #include "../../core/menu.cpp" // il menu: misura, posto, scorrimento, tastiera, disegno
+#include "../../core/table-cols.cpp" // la tabella, le colonne: definizioni, disposizione, larghezze, intestazione
 #include "../../core/notice.h" // gli avvisi: testo, tipo, scadenza
 #include "../../core/stats.cpp" // il pannello F12: righe comuni, righe dell'app, colonne
 #include "../../core/chrome.cpp" // la cornice: area non client, – □ ×, menu di sistema, icona della finestra

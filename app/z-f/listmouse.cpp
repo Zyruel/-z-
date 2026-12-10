@@ -347,69 +347,53 @@ static void drawMarquee(bool preview) {
 // quello che la lista lascia con le colonne al minimo (in basso: con PREVIEW_LIST_ROWS righe; lì w è
 // l'altezza)
 static void colSetWidth(int b, float w) {
-    float mn, mx;
     if (b == EDGE_SIDE) {
-        mn = px(ui::SIDE_MIN);
-        mx = sideMaxW();
-    } else if (edgeVertical(b)) {
-        mn = px(ui::PREVIEW_HMIN);
-        mx = std::min(floorf(A.paneH * ui::PREVIEW_MAX), previewRoomH());
-    } else if (b == EDGE_PREVIEW) {
-        mn = px(ui::PREVIEW_MIN);
-        mx = std::min(floorf(A.paneW * ui::PREVIEW_MAX), previewRoom());
-    } else {
-        mn = px(ui::COL_MIN);
-        float others = 0; // le altre colonne mostrate, Destinazione esclusa
-        for (int c : kColOrder) if (c != b && c != COL_LINK) others += A.colWd[c];
-        if (b == COL_LINK) // Destinazione si ferma dove sarebbe più larga di Nome
-            mx = std::min(colRoom() - others, linkMax(A.colX[COL_LINK] + A.colWd[COL_LINK]));
-        else // le altre prendono spazio a Destinazione, che cede fino al minimo (layout)
-            mx = colRoom() - others - (A.colWd[COL_LINK] > 0 ? mn : 0);
+        tableEdgeSet(colChosen(b), w, px(ui::SIDE_MIN), sideMaxW());
+        return;
     }
-    w = std::max(mn, std::min(floorf(w), std::max(mn, mx)));
-    colChosen(b) = (w + 0.5f) / A.scale; // px() lo riporta esattamente a w
+    if (b == EDGE_PREVIEW) {
+        if (edgeVertical(b)) tableEdgeSet(colChosen(b), w, px(ui::PREVIEW_HMIN), std::min(floorf(A.paneH * ui::PREVIEW_MAX), previewRoomH()));
+        else tableEdgeSet(colChosen(b), w, px(ui::PREVIEW_MIN), std::min(floorf(A.paneW * ui::PREVIEW_MAX), previewRoom()));
+        return;
+    }
+    float mn = px(ui::COL_MIN), mx = tableColMax(kCols, A, b, colRoom(), COL_LINK); // Destinazione esclusa
+    if (b == COL_LINK) mx = std::min(mx, linkMax(A.colX[COL_LINK] + A.colWd[COL_LINK])); // si ferma dove sarebbe più larga di Nome
+    else if (A.colWd[COL_LINK] > 0) mx -= mn; // le altre prendono spazio a Destinazione, che cede fino al minimo (layout)
+    w = tableColSetWidth(A, b, w, mx);
     // Allargando un'altra colonna lo spazio lo cede Destinazione, fino al suo minimo, e solo dopo
     // Nome (DESIGN, colonne di Dettagli): Nome non si muove. Si conta dalla larghezza di partenza
     // (trascinando, quella alla pressione), così tornando indietro Destinazione si riprende lo spazio.
     // Solo se Destinazione era mostrata alla larghezza scelta: ristretta dal layout (finestra
     // stretta, linkMax) la stretta è temporanea e non diventa la scelta salvata
-    if (b < COL_COUNT && b != COL_LINK && A.colWd[COL_LINK] > 0) {
+    if (b != COL_LINK && A.colWd[COL_LINK] > 0) {
         bool drag = A.colDrag == b;
         float w0 = drag ? A.colDragW0 : A.colWd[b], l0 = drag ? A.colDragLinkW0 : A.colWd[COL_LINK];
         float lsaved = drag ? A.colDragLinkSaved : A.colW[COL_LINK];
         if (l0 > 0 && l0 >= px(lsaved) && w > w0) A.colW[COL_LINK] = (std::max(mn, l0 - (w - w0)) + 0.5f) / A.scale;
         else A.colW[COL_LINK] = lsaved;
     }
-    A.dirty = true;
 }
 
-// Il bordo dell'anteprima in basso si trascina in verticale: lì conta y (edgeVertical)
-static void colDragStart(int b, int x, int y) {
-    tipHide();
-    A.colDrag = b;
-    A.colDragX0 = edgeVertical(b) ? y : x;
-    A.colDragW0 = colShown(b);
-    A.colDragSaved = colChosen(b);
-    A.colDragLinkW0 = A.colWd[COL_LINK];
-    A.colDragLinkSaved = A.colW[COL_LINK];
-    SetCapture(A.hwnd);
-    SetCursor(LoadCursorW(nullptr, edgeVertical(b) ? IDC_SIZENS : IDC_SIZEWE)); // con il mouse catturato WM_SETCURSOR non arriva
-    A.dirty = true;
-}
+// I bordi di [z]f per il gesto del motore (tableDragStart/Move/End, tableColFit): le colonne di
+// Dettagli, con Destinazione che cede lo spazio (colSetWidth), e i pannelli: la barra laterale, che
+// sta a sinistra del suo bordo, e l'anteprima, il cui bordo in basso si trascina in verticale
+struct FileEdges {
+    float& chosen(int b) { return colChosen(b); }
+    float shown(int b) { return colShown(b); }
+    bool vertical(int b) { return edgeVertical(b); }
+    bool before(int b) { return b == EDGE_SIDE; }
+    void set(int b, float w) { colSetWidth(b, w); }
+    // Trascinando una colonna Destinazione può cedere lo spazio: la sua misura alla pressione e il
+    // valore scelto prima, che Esc e il ritorno al punto di partenza rimettono
+    void aside(int) { A.colDragLinkW0 = A.colWd[COL_LINK]; A.colDragLinkSaved = A.colW[COL_LINK]; }
+    void back(int b) { if (b < COL_COUNT) A.colW[COL_LINK] = A.colDragLinkSaved; }
+    bool moved(int b) { return b < COL_COUNT && A.colW[COL_LINK] != A.colDragLinkSaved; }
+};
 
-static void colDragMove(int x, int y) {
-    int at = edgeVertical(A.colDrag) ? y : x;
-    if (at == A.colDragX0) { // tornato al punto di partenza: il valore di prima, non quello ristretto
-        colChosen(A.colDrag) = A.colDragSaved;
-        A.colW[COL_LINK] = A.colDragLinkSaved; // anche Destinazione, se aveva ceduto
-        A.dirty = true;
-        return;
-    }
-    // Il bordo segue il mouse: quello della barra laterale le sta a destra, gli altri a sinistra (o
-    // sopra) di ciò che comandano
-    float d = (float)(A.colDragX0 - at);
-    colSetWidth(A.colDrag, A.colDragW0 + (A.colDrag == EDGE_SIDE ? -d : d));
-}
+static void colDragStart(int b, int x, int y) { FileEdges e; tableDragStart(A, e, b, x, y); }
+static void colDragMove(int x, int y) { FileEdges e; tableDragMove(A, e, x, y); }
+// keep false (Esc): rimette la larghezza di prima
+static bool colDragEnd(bool keep) { FileEdges e; return tableDragEnd(A, e, keep); }
 
 static void panelEdgeReset(int b) { // doppio clic sul bordo di un pannello
     colChosen(b) = b == EDGE_SIDE ? ui::SIDE_W : edgeVertical(b) ? ui::PREVIEW_H : ui::PREVIEW_W;
@@ -417,68 +401,38 @@ static void panelEdgeReset(int b) { // doppio clic sul bordo di un pannello
     A.dirty = true;
 }
 
-// keep false (Esc): rimette la larghezza di prima
-static bool colDragEnd(bool keep) {
-    if (A.colDrag < 0) return false;
-    float& v = colChosen(A.colDrag);
-    bool col = A.colDrag < COL_COUNT; // una colonna: Destinazione può aver ceduto (colSetWidth)
-    A.colDrag = -1;
-    if (!keep) { v = A.colDragSaved; if (col) A.colW[COL_LINK] = A.colDragLinkSaved; }
-    else if (v != A.colDragSaved || (col && A.colW[COL_LINK] != A.colDragLinkSaved)) settingsSave(); // una volta sola, al rilascio
-    if (GetCapture() == A.hwnd) ReleaseCapture();
-    A.dirty = true;
-    return true;
-}
-
-// Larghezza del testo con le cifre più larghe al posto di quelle vere: con le cifre tabulari
-// (Segoe UI) è esatta, con un carattere a cifre proporzionali è per eccesso, quindi non tronca.
-static float digitsWidth(const wchar_t* s, int n) {
-    int w0 = textWidth(L"0", 1), wmax = w0, nd = 0;
-    for (wchar_t c = L'1'; c <= L'9'; c++) wmax = std::max(wmax, textWidth(&c, 1));
-    wchar_t shape[64];
-    n = std::min(n, 63);
-    for (int i = 0; i < n; i++) {
-        bool d = s[i] >= L'0' && s[i] <= L'9';
-        shape[i] = d ? L'0' : s[i];
-        nd += d;
-    }
-    return (float)(textWidth(shape, n) + nd * (wmax - w0));
-}
-
-// Doppio clic sul bordo b: la colonna alla sua destra si adatta al testo più largo tra
-// l'intestazione (con la freccia dell'ordinamento) e tutte le voci della vista. Le date hanno
-// tutte la stessa forma; per le dimensioni basta il valore più grande di ogni unità (con e senza
-// decimale); Tipo e Attributi si misurano una volta per estensione e per combinazione di lettere:
-// niente formattazione di ogni voce, quindi pochi ms anche con 30k voci.
-// Le destinazioni dei collegamenti si misurano una per una (sono poche, e solo i .lnk).
-static void colFit(int b) {
-    double t0 = nowMs();
+// I testi da misurare per adattare la colonna c (tableColFit). Le date hanno tutte la stessa forma;
+// per le dimensioni basta il valore più grande di ogni unità (con e senza decimale); Tipo e
+// Attributi si misurano una volta per estensione e per combinazione di lettere: niente
+// formattazione di ogni voce, quindi pochi ms anche con 30k voci. Le destinazioni dei collegamenti
+// una per una (sono poche, e solo i .lnk). Le dimensioni delle cartelle dipendono da A.dirSizes: si
+// chiama solo dal thread dell'interfaccia
+template <class Fn> void FileRows::fitTexts(int b, const std::vector<uint32_t>& view, Fn&& fn) const {
+    if (!l) return;
     wchar_t buf[64];
-    std::wstring head = colTitle(b, true);
-    float w = (float)textWidth(head.c_str(), (int)head.size());
-    if (A.cur && b == COL_LINK) {
-        for (uint32_t ei : A.view)
-            if (const LinkTarget* t = linkOf(A.cur, ei)) w = std::max(w, (float)textWidth(t->path.c_str(), (int)t->path.size()));
-    } else if (A.cur && (b == COL_DATE || b == COL_CTIME)) {
-        for (uint32_t ei : A.view) // la prima data che c'è (dentro uno zip la creazione non c'è)
-            if (int n = colText(A.cur, b, A.cur->e[ei], buf)) { w = std::max(w, digitsWidth(buf, n)); break; }
-    } else if (A.cur && b == COL_ATTR) {
+    if (b == COL_LINK) {
+        for (uint32_t ei : view)
+            if (const LinkTarget* t = linkOf(l, ei)) fn(t->path.c_str(), (int)t->path.size(), false);
+    } else if (b == COL_DATE || b == COL_CTIME) {
+        for (uint32_t ei : view) // la prima data che c'è (dentro uno zip la creazione non c'è)
+            if (int n = colText(l, b, l->e[ei], buf)) { fn(buf, n, true); break; }
+    } else if (b == COL_ATTR) {
         bool seen[64] = {};
-        for (uint32_t ei : A.view) {
-            uint32_t a = A.cur->e[ei].attr;
+        for (uint32_t ei : view) {
+            uint32_t a = l->e[ei].attr;
             int key = 0;
             for (int i = 0; i < 6; i++) if (a & kAttrBits[i]) key |= 1 << i;
-            if (!seen[key]) { seen[key] = true; w = std::max(w, (float)textWidth(buf, attrText(a, buf))); }
+            if (!seen[key]) { seen[key] = true; fn(buf, attrText(a, buf), false); }
         }
-    } else if (A.cur && b == COL_TYPE) {
+    } else if (b == COL_TYPE) {
         // Una misura per testo diverso: le estensioni in minuscolo, i tipi di unità (Questo PC) per
         // numero, "Cartella" una volta sola (in WinSxS sono tutte cartelle: niente stringhe per voce)
         std::unordered_set<std::wstring> seen;
         bool dirDone = false, kindDone[DRIVE_NETPLACE + 1] = {};
-        for (uint32_t ei : A.view) {
-            const Entry& e = A.cur->e[ei];
+        for (uint32_t ei : view) {
+            const Entry& e = l->e[ei];
             bool fresh;
-            if (A.cur->isDrives) {
+            if (l->isDrives) {
                 UINT k = (UINT)std::min<uint64_t>(e.size, DRIVE_NETPLACE);
                 fresh = !kindDone[k];
                 kindDone[k] = true;
@@ -486,23 +440,23 @@ static void colFit(int b) {
                 fresh = !dirDone;
                 dirDone = true;
             } else {
-                fresh = e.extOff && seen.insert(std::wstring(A.cur->lowerName(e) + e.extOff)).second;
+                fresh = e.extOff && seen.insert(std::wstring(l->lowerName(e) + e.extOff)).second;
             }
-            if (fresh) w = std::max(w, (float)textWidth(buf, colText(A.cur, b, e, buf)));
+            if (fresh) fn(buf, colText(l, b, e, buf), false);
         }
-    } else if (A.cur && b == COL_SIZE && !A.cur->isDrives) {
+    } else if (b == COL_SIZE && !l->isDrives) {
         uint64_t rep[5][2] = {}; // per unità (B, KB, MB, GB, TB): il più grande sotto 10 e da 10 in su
         bool has[5][2] = {};
-        for (uint32_t ei : A.view) {
-            const Entry& e = A.cur->e[ei];
+        for (uint32_t ei : view) {
+            const Entry& e = l->e[ei];
             uint64_t size = e.size;
-            if ((e.attr & FILE_ATTRIBUTE_DIRECTORY) && A.cur->zipLen) {
+            if ((e.attr & FILE_ATTRIBUTE_DIRECTORY) && l->zipLen) {
                 if (!A.dirSizes) continue; // zip: il totale è già nella voce
             } else if (e.attr & FILE_ATTRIBUTE_DIRECTORY) {
                 // Con le dimensioni delle cartelle la colonna mostra anche i loro totali (render.cpp)
                 DirSize d;
                 bool computing = false;
-                if (!A.dirSizes || !dirSizeGet(joinPath(A.cur->path, A.cur->name(e)), d, computing) || (!d.files && d.denied))
+                if (!A.dirSizes || !dirSizeGet(joinPath(l->path, l->name(e)), d, computing) || (!d.files && d.denied))
                     continue;
                 size = d.bytes;
             }
@@ -517,12 +471,9 @@ static void colFit(int b) {
         }
         for (int u = 0; u < 5; u++)
             for (int c = 0; c < 2; c++)
-                if (has[u][c]) w = std::max(w, digitsWidth(buf, fmtSize(rep[u][c], buf)));
+                if (has[u][c]) fn(buf, fmtSize(rep[u][c], buf), true);
     }
-    // Lo spazio tra due testi sta nella colonna (colStart, colEnd)
-    if (b != colLast() && !kCols[b].right) w += A.padX;
-    if (colAfterRight(b)) w += A.padX;
-    colSetWidth(b, ceilf(w));
-    settingsSave();
-    A.colFitMs = nowMs() - t0;
 }
+
+// Doppio clic sul bordo b: la colonna alla sua destra si adatta al contenuto (tableColFit)
+static void colFit(int b) { FileEdges e; tableColFit(kCols, A, A, A, FileRows(A.cur), e, b, A.padX); }

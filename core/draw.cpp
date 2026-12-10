@@ -2,6 +2,9 @@
 // sovrapposti, voci e barre di scorrimento degli elenchi, anello di un lavoro in corso, barre in
 // fondo (docs/core/DESIGN.md).
 
+// Un rettangolo: x, y in alto a sinistra, larghezza e altezza (px)
+struct Box { float x, y, w, h; };
+
 // Punto delle migliaia (212.388): ogni numero di voci, righe o byte che si mostra (contatori delle
 // barre, selezionati, tooltip, gruppi, valori del filtro, piede dell'anteprima, suggerimento del filtro)
 static std::wstring withThousands(uint64_t v) {

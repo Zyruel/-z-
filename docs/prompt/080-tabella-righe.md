@@ -1,5 +1,5 @@
 # 080 · La tabella in core/, terza parte: righe, selezione, cursore, gruppi, barra del filtro
-Stato: pronto · Dopo: 079 · In parallelo con: — · Esecuzione: Sonnet, sforzo alto
+Stato: pronto · Dopo: — (079 chiuso) · In parallelo con: — · Esecuzione: Sonnet, sforzo alto
 
 ## Obiettivo
 La selezione, il cursore e lo scorrimento, i gruppi nella geometria delle linee, i passi da
@@ -25,6 +25,11 @@ tastiera della lista: un doppione.
    `drawItemBg`, `drawGroupHeads`, `drawBarFilter` con il suo campo. La rinomina, le icone e le
    miniature restano di [z]f (`ensureVisible` chiede la rinomina in corso con un richiamo).
 3. `docs/z-f/ARCHITETTURA.md` e CLAUDE.md (con il sì di Zyruel).
+4. Le regole visive della tabella, che dal 079 disegna il motore per ogni app, da
+   `docs/z-f/DESIGN.md` §7 a `docs/core/DESIGN.md` (CLAUDE.md, principio 5), con un rimando dal
+   DESIGN di [z]f: intestazione delle colonne (titoli, freccia, imbuto del filtro, bordo sotto il
+   mouse), menu delle colonne, dei gruppi e del filtro, e le righe di questo prompt. Deciso con
+   Zyruel il 10/12/2026: in una volta, qui, e non nel 079.
 
 ## Fuori dal compito
 La chiave della riga e l'ordine fermo (071); Elenco e Icone come viste del motore; cambiare la

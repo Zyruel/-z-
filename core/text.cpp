@@ -414,6 +414,23 @@ static int textWidth(const wchar_t* s, int n) {
     return w;
 }
 
+// Larghezza del testo con le cifre più larghe al posto di quelle vere: con le cifre tabulari
+// (Segoe UI) è esatta, con un carattere a cifre proporzionali è per eccesso, quindi non tronca. Per
+// adattare una colonna a numeri e date misurandone uno solo (tableColFit). Per testi brevi: oltre 63
+// caratteri si misurano solo i primi
+static float digitsWidth(const wchar_t* s, int n) {
+    int w0 = textWidth(L"0", 1), wmax = w0, nd = 0;
+    for (wchar_t c = L'1'; c <= L'9'; c++) wmax = std::max(wmax, textWidth(&c, 1));
+    wchar_t shape[64];
+    n = std::min(n, 63);
+    for (int i = 0; i < n; i++) {
+        bool d = s[i] >= L'0' && s[i] <= L'9';
+        shape[i] = d ? L'0' : s[i];
+        nd += d;
+    }
+    return (float)(textWidth(shape, n) + nd * (wmax - w0));
+}
+
 static void drawGlyph(float x, float y, const Glyph& g, uint32_t col) {
     if (!g.w) return;
     const float k = 1.0f / ATLAS;

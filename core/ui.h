@@ -31,6 +31,9 @@ struct PopupMenu : MenuExtra {
     // Menu con voci dinamiche (sottocartelle): le etichette vivono qui (deque: indirizzi stabili)
     std::deque<std::wstring> labels;
     std::vector<std::wstring> paths; // percorso di ogni voce, stesso indice di items
+    // Menu del filtro di una colonna (tableMenuFilter): il valore di ogni voce, stesso indice di items
+    // (la prima è "Tutti"). TableValue è di core/table.h, prima di questo file
+    std::vector<TableValue> vals;
     // Scorrimento, se le voci non stanno nella finestra: prima voce e quante se ne vedono; per la
     // barra (menuScrollPx), altezza di tutte le voci e della parte visibile all'ultima posizione,
     // calcolate da menuPlace

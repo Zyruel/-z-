@@ -142,9 +142,10 @@ imposta `t_ui = t_app`, `winStateFree` lo azzera. `UiState` non è nel `PaneStat
 `paneSwap`, `PaneScope` e `PaneOn` non la scambiano: è della finestra. Perché una base e non un
 nome nuovo per lo stato comune (`UI.scale` in tutto [z]f): nessuna riga di [z]f cambia.
 
-Il menu è di `core/` (`PopupMenu`, `MenuItem`, `HoverFade`); i campi del menu che sono solo di
-[z]f (`side`, `preview`, `forPath`, `vals`) sono nella base `MenuExtra` (`menu-extra.h`, prima di
-`core/ui.h`), e si scrivono `A.menu.side` come gli altri. Una base e non un campo `MenuExtra`
+Il menu è di `core/` (`PopupMenu`, `MenuItem`, `HoverFade`; anche `vals`, i valori del menu del
+filtro di una colonna, che è del motore); i campi del menu che sono solo di [z]f (`side`,
+`preview`, `forPath`) sono nella base `MenuExtra` (`menu-extra.h`, prima di `core/ui.h`), e si
+scrivono `A.menu.side` come gli altri. Una base e non un campo `MenuExtra`
 dentro `PopupMenu`, che sarebbe `A.menu.x.side` (le due alternative sono in `idee.md`).
 
 **I messaggi della finestra:** la classe della finestra ha come procedura `uiWindowProc`
@@ -182,8 +183,8 @@ avviso e F12: se un file di `core/` usa qualcosa di [z]f, non compila.
 | `core/theme.h` | colori, misure e tempi dell'interfaccia della suite con un nome per ognuno (regole d'uso in `docs/core/DESIGN.md`) |
 | `theme.h` | misure e tempi degli elementi solo di [z]f (barra laterale, schede, colonne dei file, profili, riquadri, anteprima, vista a icone, "Vai a", opzioni, lavoro sui file), stesso `namespace ui`; dopo `core/theme.h` |
 | `core/gfx.cpp` | D3D11: device del processo (`GDev`, con il lock del contesto), swapchain flip-model della finestra, shader, batch di quad (rettangoli, glifi, icone in un unico vertex buffer), ritaglio (`clipBegin`) |
-| `core/text.cpp` | glifi rasterizzati con GDI al primo uso in un atlante RGBA (ClearType), disegno del testo, casella di testo, testo negli appunti |
-| `core/table.h` | la tabella, i dati: `TableState` (ordine, vista, selezione, scorrimento, filtri, gruppi, ordinamento), `TableFilter`, `TableValue`, `Group`; le funzioni template sulla sorgente delle righe: `tableSort`, `tableFilterInto` (con `TableTest` per una riga sola), `tableValues`, `tableFilterText`, `tableGroupsBuild`; prima di `menu-extra.h` |
+| `core/text.cpp` | glifi rasterizzati con GDI al primo uso in un atlante RGBA (ClearType), disegno del testo, casella di testo, testo negli appunti; la larghezza di un testo con le cifre più larghe (`digitsWidth`, per adattare una colonna) |
+| `core/table.h` | la tabella, i dati: `TableState` (ordine, vista, selezione, scorrimento, filtri, gruppi, ordinamento), `TableFilter`, `TableValue`, `Group`; le funzioni template sulla sorgente delle righe: `tableSort`, `tableFilterInto` (con `TableTest` per una riga sola), `tableValues`, `tableFilterText`, `tableGroupsBuild`; prima di `core/ui.h` (il menu del filtro tiene i suoi `TableValue`) |
 | `listing.cpp` | lettura delle cartelle su thread di lavoro, chiavi di ordinamento naturale |
 | `zip.cpp` | archivi zip in sola lettura: directory centrale (zip64), albero delle cartelle in memoria, inflate e CRC nostri, estrazione su un thread |
 | `lnk.cpp` | lettore dei collegamenti di Windows (.lnk), senza la shell; percorsi di rete di Windows |
@@ -193,8 +194,9 @@ avviso e F12: se un file di `core/` usa qualcosa di [z]f, non compila.
 | `core/app-richiami.h` | i richiami: ciò che il motore chiede all'app, dichiarato qui e definito da [z]f (`appMenuExec`, `appItemIcon`, `appTipBuild`, `appSettingsText`, `appShortcuts`, `notice`…), ognuno con chi lo chiama |
 | `core/icons.cpp` | icone della shell su un thread dedicato (`iconForKey`, `iconReal`, `iconExt`), atlante BGRA, `drawIcon`, la misura alla scala della finestra (`iconSetScaled`); da dove prende l'icona una voce lo dice l'app (`icons.cpp` di [z]f) |
 | `core/shortcuts.cpp` | le scorciatoie: tasti (`ShortcutKey`, `K`), gruppi (`ShortcutGroup`), nome del tasto (`keyName`), il comando di un tasto (`shortcutCmd`), la scorciatoia di una voce di menu (`shortcutFor`, `shortcutsOf`); la tabella la dà l'app con `appShortcuts` |
-| `core/draw.cpp` | il disegno comune: pannelli sovrapposti (`panelEnter`, `drawPanel`), voci e barre di scorrimento degli elenchi (`drawPanelItem`, `drawPanelScroll`/`H`, `panelThumb`), `drawSpinner`, `drawTextRight`, `drawCursorLabel`, `drawMarqueeRect`, barre in fondo (`drawBarBand`, `drawBarView`/`barViewW`, `drawBarCount`), `withThousands` |
+| `core/draw.cpp` | il disegno comune: pannelli sovrapposti (`panelEnter`, `drawPanel`), voci e barre di scorrimento degli elenchi (`drawPanelItem`, `drawPanelScroll`/`H`, `panelThumb`), `drawSpinner`, `drawTextRight`, `drawCursorLabel`, `drawMarqueeRect`, barre in fondo (`drawBarBand`, `drawBarView`/`barViewW`, `drawBarCount`), `withThousands`, il rettangolo `Box` |
 | `core/menu.cpp` | il menu: misura e posto (`menuPlace`), voci (`menuAdd`, `menuSep`), scorrimento, mouse (`menuHit`), tastiera (`menuKey`), disegno (`drawMenu`); la scelta va a `appMenuExec` |
+| `core/table-cols.cpp` | la tabella, le colonne: definizioni (`TableColDef`, `TableCols`), disposizione di una lista (`TableLayout`: `tableColsPlace`, inizio e fine del testo, bordi, colonna sotto un punto), quelle della finestra (`TableWin`: larghezze scelte, colonne mostrate, bordo sotto il mouse e trascinato, imbuto); le larghezze (`tableColSetWidth`, `tableEdgeSet`, il trascinamento `tableDragStart`/`Move`/`End` e l'adattamento `tableColFit`, template); l'intestazione (`tableHeadDraw`, l'imbuto: `tableGlyphBox`, `tableGlyphAt`, `tableFilterHeadAt`); i menu delle colonne, dei gruppi e del filtro (`tableMenuCols`, `tableMenuGroups`, `tableMenuFilter`, `tableMenuFilterToggle`). Dopo `core/menu.cpp` |
 | `core/notice.h` | gli avvisi: `Notice` (testo, tipo, scadenza) e `noticeSet`; `notice()` è di [z]f (`shell.cpp`), che li tiene per riquadro |
 | `core/stats.cpp` | il pannello F12 (`drawStats`): le righe comuni (frame, messaggio più lento, vsync, risoluzione, memoria, GDI, avvio, passaggio WARP → GPU) e le colonne; le righe dell'app con `appStatsRows` (`StatsRows`), in tre punti (`STATS_TOP`, `STATS_MIDDLE`, `STATS_STARTUP`) |
 | `core/chrome.cpp` | la cornice comune: area non client (`chromeNcCalcSize`, `chromeNcHitTest`, che chiede all'app con `appTitleHit` se un punto della barra del titolo è suo), – □ × (`chromeSysRect`, `chromeSysExec`, `drawChromeSys`), menu di sistema (`chromeSysMenu`: `DefWindowProc` non lo apre, perché la barra del titolo per lui è area client), icona della finestra (`winIconSet`) |
@@ -204,8 +206,8 @@ avviso e F12: se un file di `core/` usa qualcosa di [z]f, non compila.
 | `core/update.cpp` | aggiornamento automatico dalle Release di GitHub (WinHTTP, JSON, versioni, impronta e firma con CNG), scambio dell'exe, riavvio di tutte le finestre (`--riavvio`, `--finestra`; il resto lo aggiunge l'app con `appRestartSave`/`appRestartArgs`), icona di stato; nomi e tag da `id.h` (`ZF_NAME`, `ZF_FILE`, `ZF_TAG`) |
 | `core/hybrid.cpp` | WARP all'avvio, poi passaggio alla GPU (`appBusy` dice se l'app è in un trascinamento, `appDeviceChanged` le passa il device nuovo); il device di una finestra che parte (`winGfxStart`); la finestra figlia che disegna (`viewRegister`); GPU persa, ricreata una volta per tutte |
 | `core/loop.cpp` | il frame (`render`: tempo, animazioni, Present, attesa del vsync; il contenuto lo disegna l'app con `appDrawWindow`), il ciclo dei messaggi (`loopStep`), `noteVsyncWait`, i messaggi comuni della finestra (`uiWndProc`: area non client, dimensione, DPI, GPU, i timer del motore, i risultati delle icone e dell'aggiornamento, il riavvio, le impostazioni dalle altre finestre, `WM_DESTROY` per l'aggiornamento) chiamati prima di quelli dell'app (`appWndProc`) da `uiWindowProc`, con la misura dei messaggi lenti |
-| `app.h` / `app.cpp` | stato (`App`, con la base `UiState` dell'interfaccia e la base `PaneState` del riquadro attivo: `ListPane` della lista, `ListNav` della sua navigazione, schede e anteprima); layout, selezione, filtro, navigazione, ricariche |
-| `columns.cpp` | colonne della lista: ordine, titoli, testo delle celle, quali si vedono, estensioni nascoste; le voci di una cartella come righe della tabella del motore (`FileRows`: confronto dell'ordinamento, `sortListing`, valore di una voce in una colonna con `colBucket`, testo e ordine dei valori) |
+| `app.h` / `app.cpp` | stato (`App`, con la base `UiState` dell'interfaccia, la base `TableWin` delle colonne della finestra e la base `PaneState` del riquadro attivo: `ListPane` della lista, con la base `TableLayout` delle sue colonne, `ListNav` della sua navigazione, schede e anteprima); layout, selezione, filtro, navigazione, ricariche |
+| `columns.cpp` | colonne della lista: le colonne dei file per il motore (`kColDefs`, `kCols`), quali si vedono (`colWanted`), testo delle celle, estensioni nascoste, dove sta l'intestazione (`colHead`); le voci di una cartella come righe della tabella del motore (`FileRows`: confronto dell'ordinamento, `sortListing`, valore di una voce in una colonna con `colBucket`, testo e ordine dei valori) |
 | `dirsize.cpp` | dimensione totale delle cartelle su un thread (urgenti per il tooltip, coda di sfondo per la colonna), cache |
 | `links.cpp` | colonna Destinazione dei collegamenti: destinazioni lette su un thread, cache, clic ("Apri percorso file") |
 | `watch.cpp` | aggiornamento in tempo reale (`ReadDirectoryChangesW`), compresi spostamento ed eliminazione della cartella aperta; la cartella dell'anteprima (`previewWatch`) |
@@ -233,7 +235,7 @@ avviso e F12: se un file di `core/` usa qualcosa di [z]f, non compila.
 | `drag.cpp` | trascinamento dei file: sorgente (oggetto dati della shell), destinazione (IDropTarget), rilascio alla shell su un thread |
 | `tabdrag.cpp` | scheda trascinata: riordino nella fila, passaggio a un altro riquadro, divisione di un riquadro da una guida |
 | `zipout.cpp` | dallo zip verso fuori: aprire, copiare e trascinare con i file estratti su un thread in `%TEMP%\z-f` |
-| `listmouse.cpp` | lista col mouse: selezione col rettangolo, colonne ridimensionabili (trascinamento, adattamento al contenuto), bordi dei pannelli |
+| `listmouse.cpp` | lista col mouse: selezione col rettangolo, le parti di [z]f delle colonne ridimensionabili (i bordi per il motore, `FileEdges`, con Destinazione che cede e i bordi dei pannelli; i testi da misurare, `FileRows::fitTexts`) |
 | `menu.cpp` | le voci dei menu di [z]f (lista, voci della barra laterale, schede, rilascio col tasto destro, vista) e che cosa fanno (`appMenuExec`, `menuRun`); i richiami del menu del motore |
 | `profiles.cpp` | profili: tutte le finestre, con riquadri, schede, anteprima e posto, salvate con un nome (`profili.txt`), apertura al posto delle finestre aperte o in finestre nuove, tendina nella barra del titolo |
 | `input.cpp` | tastiera, mouse, i messaggi della finestra che sono di [z]f (`appWndProc`, `appInput`, `appResized`, `appDpiChanged`) |
@@ -880,19 +882,40 @@ avviso e F12: se un file di `core/` usa qualcosa di [z]f, non compila.
     premuto nella vista nuova non va, perché `layoutItems` gira prima che `viewRelayout` e
     `pvPaneLayout` fissino lo scorrimento.
   - **Chiuso col tasto premuto:** `MQ.lost` tiene fermi hover e tooltip fino al rilascio.
-- **Colonne** (`columns.cpp`): una tabella (`kCols`, per `COL_*`) dice titolo, chiave in
-  `impostazioni.txt`, allineamento e verso del primo ordinamento; `kColOrder` l'ordine sullo
-  schermo, `kColYield` quello in cui cedono con la finestra stretta. Layout, intestazione, celle,
-  bordi, tooltip e menu delle colonne girano su queste tabelle: una colonna nuova è una riga lì più
-  il suo testo in `colText`. La geometria è un array per colonna (`colX`, `colWd`, 0 = nascosta),
-  scambiato con l'anteprima in `paneSwap`. Lo spazio tra due testi sta nella colonna di sinistra,
-  tranne dopo una allineata a destra (Dimensione), dove sta in quella di destra (`colStart`,
-  `colEnd`). Tipo, Data creazione e Attributi vengono dalla lettura: `FindFirstFileExW` dà già la
-  creazione, e l'inizio dell'estensione (`Entry::extOff`) si trova sul thread di lettura, nello
-  spazio di allineamento della voce; la data di creazione porta la voce da 40 a 48 byte.
-  Le estensioni nascoste accorciano solo il testo disegnato (`shownLen`): nomi, filtro e percorsi
-  restano interi.
-- **La tabella** (`core/table.h`; le colonne e le righe generiche sono nel piano del motore):
+- **Colonne** (`core/table-cols.cpp` per le colonne qualsiasi, `columns.cpp` per quelle dei
+  file): una tabella (`kColDefs`, una `TableColDef` per `COL_*`) dice titolo, tooltip
+  dell'ordinamento e dell'imbuto, chiave in `impostazioni.txt`, allineamento, verso del primo
+  ordinamento, larghezza predefinita; `kColOrder` l'ordine sullo schermo, `kColYield` quello in cui
+  cedono con la finestra stretta; insieme sono `kCols` (`TableCols`), che le funzioni `tableCol*`
+  del motore ricevono. Layout, intestazione, celle, bordi, tooltip e menu delle colonne girano su
+  queste tabelle: una colonna nuova è una riga lì più il suo testo in `colText`.
+  - **Dove stanno i dati:** la geometria è un array per colonna (`colX`, `colWd`, 0 = nascosta) in
+    `TableLayout`, che `ListPane` eredita: si scambia con l'anteprima in `paneSwap`. Larghezze
+    scelte, colonne mostrate, bordo sotto il mouse e trascinato, imbuto e misure di F12 sono della
+    finestra, in `TableWin`, che `App` eredita. Così [z]f continua a scrivere `A.colX`, `A.colW`.
+  - **Lo spazio tra due testi** sta nella colonna di sinistra, tranne dopo una allineata a destra
+    (Dimensione), dove sta in quella di destra (`tableColStart`, `tableColEnd`).
+  - **Restano di [z]f:** quali colonne si vedono (`colWanted`: Questo PC, l'anteprima, Destinazione
+    solo con collegamenti), Destinazione che non supera Nome e cede lo spazio quando un'altra
+    colonna si allarga (`linkMax`, `colSetWidth`), i bordi dei pannelli con lo stesso gesto
+    (`EDGE_SIDE`, `EDGE_PREVIEW`, in `FileEdges`), le etichette per ordinare di Elenco e Icone
+    (`sortX`, `sortC`), e dove sta l'intestazione (`colHead`, una `TableHead`).
+  - **L'intestazione di Dettagli** la disegna il motore (`tableHeadDraw`): titoli con la freccia,
+    imbuto del filtro (sotto il mouse, col suo menu aperto, sulle colonne filtrate), bordo sotto il
+    mouse o trascinato. I tre menu (colonne, "Raggruppa per…", filtro) li riempie il motore con il
+    tipo di menu e gli id di [z]f (`MENU_HEADER`, `M_COLUMN`…), e [z]f fa ciò che le voci
+    cambiano (`menuRun`, `rebuildView`).
+  - **Dalla lettura:** Tipo, Data creazione e Attributi: `FindFirstFileExW` dà già la creazione, e
+    l'inizio dell'estensione (`Entry::extOff`) si trova sul thread di lettura, nello spazio di
+    allineamento della voce; la data di creazione porta la voce da 40 a 48 byte. Le estensioni
+    nascoste accorciano solo il testo disegnato (`shownLen`): nomi, filtro e percorsi restano
+    interi.
+  - **Misurato** con `prove\tabella-misura.cpp` (`confronto.sh`, 5 giri; Ryzen 9 7900, dicembre
+    2026): disporre le colonne 0,063 ms ogni 1000 disposizioni, cioè 63 ns l'una; rispetto al
+    codice in [z]f, misurato insieme, 6 ns in più, solo quando la lista si ridispone. Adattare una
+    colonna e aprire il menu del filtro: uguali entro il rumore.
+- **La tabella** (`core/table.h`; le colonne in `core/table-cols.cpp`, voce "Colonne"; le righe
+  generiche sono nel piano del motore):
   ordine, filtro per testo e per colonna, valori di una colonna con i conteggi e gruppi lavorano su
   righe qualsiasi, indicate con il loro indice. Lo stato è `TableState` (ordine, vista, selezione,
   scorrimento, filtri, gruppi, ordinamento), che `TabList` eredita: il codice di [z]f scrive
@@ -915,8 +938,10 @@ avviso e F12: se un file di `core/` usa qualcosa di [z]f, non compila.
     Tipo 2,29, di Data 2,72; valori di Tipo 3,6, di Data 2,69; gruppi per Tipo 3,81, Data 2,93,
     Dimensione 1,72. Rispetto al confronto scritto dentro `sortListing`, misurato insieme: uguale
     entro il rumore, tranne Data (+3%, 0,6 ms).
-  - **`tabella-misura.exe verifica`** scrive un'impronta di 106 risultati (ordini in tutte le
-    colonne e nei due versi, filtri, valori, testi del filtro, gruppi aperti e chiusi, Questo PC):
+  - **`tabella-misura.exe verifica`** scrive un'impronta di 144 risultati (ordini in tutte le
+    colonne e nei due versi, filtri, valori, testi del filtro, gruppi aperti e chiusi, Questo PC;
+    le colonne: geometria, bordi, intestazione, imbuto, larghezze impostate, trascinate e adattate,
+    i tre menu):
     due versioni del codice danno le stesse righe se si comportano allo stesso modo.
 - **Filtro per colonna** (`columns.cpp` per le chiavi, `core/table.h` per il filtro):
   - **Chiavi:** `colBucket(col, voce, ctx)` dice in quale valore di una colonna sta una voce, con
@@ -992,12 +1017,18 @@ avviso e F12: se un file di `core/` usa qualcosa di [z]f, non compila.
     doppio clic non apre la voce che, chiudendo un gruppo in fondo, finisce sotto il mouse.
   - **Misura:** il tempo di `tableGroupsBuild` più `groupsPlace` è `A.groupMs`: riga "gruppi" di F12
     (con il numero di gruppi) e "gruppi lenti" nel registro oltre `LOG_MSG`.
-- **Colonne ridimensionabili** (`listmouse.cpp`): il doppio clic su un bordo adatta la colonna
-  senza formattare ogni voce, perché le date hanno tutte la stessa forma, per le dimensioni basta
-  il valore più grande di ogni unità, e Tipo e Attributi si misurano una volta per estensione e
-  per combinazione di lettere. Le larghezze valgono per tutte le cartelle e si salvano al
-  rilascio in `impostazioni.txt`. Dallo stesso codice passano i bordi della barra laterale e
-  dell'anteprima.
+- **Colonne ridimensionabili** (il gesto e l'adattamento in `core/table-cols.cpp`, le parti di
+  [z]f in `listmouse.cpp`):
+  - **Doppio clic su un bordo:** la colonna si adatta (`tableColFit`) ai testi che la sorgente dà
+    (`FileRows::fitTexts`), senza formattare ogni voce: le date hanno tutte la stessa forma, per
+    le dimensioni basta il valore più grande di ogni unità (misurato con le cifre più larghe,
+    `digitsWidth`), Tipo e Attributi si misurano una volta per estensione e per combinazione di
+    lettere.
+  - *Perché i testi da misurare e non il testo di ogni riga:* con 100.000 voci sarebbero 100.000
+    date da formattare; [z]t, con qualche centinaio di righe, li darà tutti.
+  - **Trascinamento:** le larghezze valgono per tutte le cartelle e si salvano al rilascio in
+    `impostazioni.txt`. Dallo stesso gesto (`tableDragStart`/`Move`/`End`, template su
+    `FileEdges`) passano i bordi della barra laterale e dell'anteprima.
 - **Aggiornamento in tempo reale** (`watch.cpp`):
   - **Osservatore:** un thread osserva la cartella con `ReadDirectoryChangesW`. Le notifiche si
     raggruppano (al massimo una ricarica ogni `WATCH_BATCH`, 50 ms) e la cartella si rilegge in

@@ -100,7 +100,8 @@ struct ViewCounts { const Listing* forList = nullptr; size_t n = 0; int dirs = 0
 // con A. La navigazione della lista principale (cronologia, caricamento, osservatore) è in ListNav,
 // che il PaneScope non scambia: l'anteprima non naviga.
 // La parte che è anche della scheda (TabList) è la base: vedi tabSwap.
-struct ListPane : TabList {
+// Le colonne di Dettagli (colX, colWd: core/table-cols.cpp, layoutItems) sono nella base TableLayout.
+struct ListPane : TabList, TableLayout {
     int hover = -1;
     double filterMs = 0; // F12: ultimo filtro applicato (applyFilter)
     ViewCounts counts;   // cartelle tra le voci della vista (viewDirs)
@@ -123,9 +124,7 @@ struct ListPane : TabList {
     // Geometria (layoutItems; iconX e nameX da drawListItems). listR: bordo destro della lista, barra
     // di scorrimento compresa (dopo: l'anteprima)
     float listX = 0, listR = 0, listTop = 0, listH = 0;
-    // Colonne dopo Nome (layoutItems): inizio e larghezza mostrata per COL_*; colWd 0: non si vede
-    float colX[COL_COUNT] = {}, colWd[COL_COUNT] = {};
-    float nameEnd = 0;                // fine del testo del nome (prima della colonna successiva)
+    float nameEnd = 0;               // fine del testo del nome (prima della colonna successiva)
     float iconX = 0, nameX = 0;       // icona e nome nelle righe (da render, che conosce le icone)
     // Voci (itemRect, itemAt), a linee: righe in Dettagli (una voce ciascuna) e in Icone (perLine
     // voci), colonne di perLine voci in Elenco, che scorre in orizzontale
@@ -301,8 +300,9 @@ struct TabDragState {
 
 // Lo stato di una finestra. Lo stato dell'interfaccia (finestra, scala, tema, frame, GPU, F12, menu…)
 // è nella base UiState (core/ui.h), che il motore legge con UI; il riquadro attivo (lista principale,
-// navigazione, schede, anteprima) nella base PaneState. Tutte e due si scrivono anche con A.
-struct App : UiState, PaneState {
+// navigazione, schede, anteprima) nella base PaneState; le colonne della finestra nella base TableWin
+// (core/table-cols.cpp). Tutte si scrivono anche con A.
+struct App : UiState, PaneState, TableWin {
     TabDragState tdrag;       // scheda trascinata (tabdrag.cpp)
 
     double groupMs = 0;               // F12: ultimo raggruppamento (in applyFilter)
@@ -383,12 +383,10 @@ struct App : UiState, PaneState {
     bool sideFastDone = false;        // prima lettura veloce (file e lettere delle unità) arrivata
     bool sideStarted = false;         // il thread della barra parte solo dopo il primo frame
 
-    // Colonne (columns.cpp): larghezze scelte per COL_* (px a scala 100%, in impostazioni.txt; Nome
-    // non ne ha), quelle da mostrare (un bit per COL_*), le estensioni nei nomi, e bordo afferrato
-    float colW[COL_COUNT] = { 0, ui::DATE_W, ui::SIZE_W, ui::LINK_W, ui::TYPE_W, ui::DATE_W, ui::ATTR_W };
-    uint32_t colOn = 1u << COL_LINK | 1u << COL_TYPE | 1u << COL_DATE | 1u << COL_SIZE;
-    bool showExt = true;
-    int colHover = -1, colDrag = -1;  // bordo sotto il mouse / trascinato: la colonna alla sua destra (COL_*), o EDGE_SIDE, EDGE_PREVIEW (bordi dei pannelli)
+    // Le colonne della finestra (larghezze scelte, quelle da mostrare, bordi, imbuto) sono nella base
+    // TableWin (core/table-cols.cpp; i valori della prima volta da kCols, winStateNew). colDrag può
+    // essere anche EDGE_SIDE o EDGE_PREVIEW, i bordi dei pannelli (listmouse.cpp)
+    bool showExt = true; // le estensioni nei nomi
     // Destinazione dei collegamenti (links.cpp): premuta col tasto sinistro (vale al rilascio, se non è
     // partito il rettangolo; della finestra come i gruppi premuti), con il Listing::id della lista
     // premuta (un Listing nuovo può riprendere l'indirizzo); ultimo clic (il doppio clic che segue non
@@ -396,15 +394,9 @@ struct App : UiState, PaneState {
     int linkPress = -1;
     uint64_t linkPressFor = 0;
     double linkClickAt = -1e9;
-    int colDragX0 = 0;                // trascinamento di un bordo: x di partenza…
-    float colDragW0 = 0, colDragSaved = 0; // …larghezza mostrata allora e valore scelto prima (per Esc)
-    float colDragLinkW0 = 0, colDragLinkSaved = 0; // …lo stesso per Destinazione, che cede lo spazio (colSetWidth)
-    double colFitMs = 0;              // doppio clic sul bordo: adattamento al contenuto (F12)
-    // Filtro per colonna nell'intestazione (columns.cpp): colonna sotto il mouse che mostra l'imbuto,
-    // l'imbuto stesso sotto il mouse (il suo fondo, in dissolvenza); apertura del menu con i conteggi (F12)
-    int colFltHead = -1, colFltGlyph = -1;
-    HoverFade colFltFade;
-    double colFltMenuMs = 0;
+    // Trascinamento di un bordo (TableWin): Destinazione cede lo spazio, la sua larghezza mostrata
+    // alla pressione e il valore scelto prima (colSetWidth)
+    float colDragLinkW0 = 0, colDragLinkSaved = 0;
     double mqMs = 0, mqMax = 0;       // selezione col rettangolo: aggiornamento a ogni movimento (F12)
     double crumbMs = 0, crumbMax = 0; // barra del percorso: segmenti e posizioni, a ogni frame (F12)
 
@@ -736,7 +728,6 @@ static void viewGroup(int col);                      // thumbs.cpp: raggruppa la
 static int viewParse(const std::wstring& v);         // thumbs.cpp: "elenco", "icone 40" → zoom (-1 se non si capisce)
 static std::string viewText(int zoom);               // thumbs.cpp: il contrario ("dettagli", "elenco", "icone 40")
 static void viewsLoaded(const std::vector<std::wstring>& lines); // thumbs.cpp: viste.txt letto all'avvio
-struct Box;
 static void thumbsFrame(int first, int last, bool preview); // thumbs.cpp: voci visibili in griglia (e sincronizzazione), della lista o dell'anteprima
 static void drawThumb(int vi, const Box& box, bool hidden, double now, bool preview); // thumbs.cpp: miniatura o icona nel riquadro
 static void thumbsDeviceChanged();                   // thumbs.cpp: passaggio WARP → GPU

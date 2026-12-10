@@ -714,6 +714,14 @@ Il piano è in `locale/piani/thread.md` (Proposta di Claude). Non scelti:
   comportamento, quindi è fuori dai prompt 061 e 062. Servirebbe un controllo di `WinLive::closed` con un lock prima di
   ogni `PostMessage`, come fanno già le code delle miniature e delle icone. Da misurare se vale.
 
+### Le verifiche di un passo del motore in un comando (Proposta di Claude, 10/12/2026)
+
+Nei prompt 069 e 079 ogni passo si chiude con quattro comandi scritti a mano: `build.bat z-f dev`,
+`build_zig.bat z-f verifica`, il programma minimo (`build.bat prova prove\motore-minimo.cpp …`) e
+`confronto.sh prove/tabella-misura.cpp HEAD 5`; nel 079 ripetuti due volte per sessione. Uno
+script (`prove/motore-verifica.sh`) li farebbe in fila e direbbe in una riga per ognuno avvisi,
+"Fatto" e "verifica: uguali". Da fare prima dell'080, che chiede le stesse verifiche.
+
 ## Altre app con lo stesso motore
 
 ### Task manager, peso delle cartelle, file aperti (Zyruel, 02/12/2026)
@@ -828,6 +836,23 @@ Il piano è in `locale/piani/motore.md` (Proposta di Claude, prompt 066–069 e 
   il programma minimo, la prova che `core/` sta in piedi da solo, prima del lavoro più grosso.
 - **Un prompt solo per la tabella**, o il 068 intero in una sessione: non ci stanno (CLAUDE.md, "Una
   funzione grande in più sessioni").
+
+### La tabella in core/, le colonne: le strade non prese (10/12/2026, prompt 079)
+
+Il piano è in `locale/piani/079-colonne.md` (Proposta di Claude). Non scelti:
+
+- **`tableColsPlace` template sul numero di colonne**, per riprendere i circa 6 ns per disposizione
+  che costa il motore: la disposizione si rifà solo quando la lista si ridispone e non si vede.
+  Tenuto il costo con il sì di Zyruel; il motivo è di Claude, non confermato.
+- **Il testo di ogni riga per adattare una colonna** (`text(col, row, buf)`, come diceva il
+  prompt): con 100.000 voci sarebbero 100.000 date da formattare. Scelti i testi da misurare dati
+  dalla sorgente (`fitTexts`), Proposta di Claude.
+- **Le regole visive dell'intestazione e dei menu nel DESIGN comune già nel 079**, o lasciate in
+  quello di [z]f finché [z]t non le usa: Zyruel ha scelto di portarle con l'080, con quelle delle
+  righe, in una volta.
+- **Le funzioni che [z]f non usa più lasciate in [z]f per la prova** (`colHeadParts`,
+  `colGlyphShown`, `colBorderX`, con `[[maybe_unused]]`): codice morto in [z]f; la prova le
+  definisce lei dietro `__has_include`.
 
 ### [z]t: le strade non prese (Zyruel, 10/12/2026, prompt 063)
 

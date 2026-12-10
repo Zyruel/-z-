@@ -1,5 +1,8 @@
 // Misura e verifica di ordine, filtri, valori e gruppi della lista di [z]f su 100.000 voci, con il
-// codice vero (prompt 069: la tabella in core/). Compila la unity build intera di [z]f, senza
+// codice vero (prompt 069: la tabella in core/), e delle colonne di Dettagli: geometria, bordi,
+// intestazione e imbuto, larghezze impostate, trascinate e adattate, i tre menu (prompt 079). Il
+// testo si misura senza GPU (textReady); APPDATA punta a una cartella che non c'è, perché
+// l'adattamento salva le impostazioni. Compila la unity build intera di [z]f, senza
 // wWinMain (ZF_NO_MAIN), crea lo stato di una finestra senza la finestra e un Listing finto con le
 // funzioni di lettura (addEntry, buildKeys, buildLower): nomi con numeri ed estensioni, date e
 // dimensioni a caso, seme fisso. Le date stanno tra l'una e le 23 di un giorno, contando i giorni
@@ -127,6 +130,14 @@ static std::wstring valuesOf(int c, size_t* n = nullptr) {
 static std::wstring filterText(int c) { return colFilterText(A.colFilter, c); }
 #endif
 
+// Le parti dell'intestazione che [z]f non chiama più da quando le disegna il motore (prompt 079): qui
+// sulle funzioni del motore, nel checkout di prima (senza core/table-cols.cpp) quelle di [z]f
+#if __has_include("../core/table-cols.cpp")
+static float colBorderX(int b) { return tableColBorderX(kCols, A, b, A.padX); }
+static TableHeadParts colHeadParts(int c, const std::wstring& t, bool glyph) { return tableHeadParts(kCols, A, c, t, glyph, A.padX); }
+static bool colGlyphShown(int c) { return A.zoom == ZOOM_DETAILS && tableGlyphShown(kCols, A, A, A, c, colFltMenu()); }
+#endif
+
 // --- verifica: un'impronta per ogni risultato -----------------------------------------------------
 static uint64_t fnv(const void* p, size_t n, uint64_t h = 1469598103934665603ull) {
     const unsigned char* b = (const unsigned char*)p;
@@ -145,8 +156,238 @@ static std::wstring groupsText() {
 }
 static void viewOut(const char* what) { out(what, A.view.size(), fnvV(A.view)); }
 
+// --- colonne (prompt 079): geometria, bordi, titoli, larghezze, adattamento, menu ----------------
+// Il testo si misura senza GPU: le larghezze dei caratteri (Glyph::adv) si mettono nella cache dei
+// glifi una volta, da GDI, così textWidth non rasterizza (glyphRaster carica l'atlante sulla GPU)
+static void textReady() {
+    F.dc = CreateCompatibleDC(nullptr);
+    F.font = CreateFontW(-(int)lroundf(F.px * UI.scale), 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE, DEFAULT_CHARSET,
+                         OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY, DEFAULT_PITCH, L"Segoe UI");
+    SelectObject(F.dc, F.font);
+    fontMetrics(F.lineH, F.ascent, F.xh);
+    for (uint32_t cp = 0x20; cp < 0x3000; cp++) {
+        if (cp >= 0xD800 && cp < 0xE000) continue;
+        wchar_t s = (wchar_t)cp;
+        SIZE sz = {};
+        GetTextExtentPoint32W(F.dc, &s, 1, &sz);
+        Glyph g = {};
+        g.adv = (int16_t)sz.cx;
+        if (cp < 128) { F.ascii[cp] = g; F.has[cp] = true; }
+        else F.map[cp] = g;
+    }
+}
+
+// La geometria di una lista larga w (dalla x 200), come la fa paneLayout
+static void colsLayout(float w, bool noDate) {
+    A.rowH = rowHeightNow();
+    A.headH = A.rowH;
+    A.sbW = px(ui::SCROLL_W);
+    A.padX = px(ui::PAD_X);
+    A.bodyY = 100;
+    A.listX = A.paneX = 200;
+    A.listR = 200 + w;
+    A.paneW = w;
+    A.listTop = A.bodyY + A.headH;
+    A.listH = 800;
+    layoutItems(noDate, LayoutKeep{ false, A.perLine, 0, 0 });
+}
+static uint64_t fnvF(const float* v, size_t n, uint64_t h) { return fnv(v, n * sizeof(float), h); }
+static uint64_t fnvI(int v, uint64_t h) { return fnv(&v, sizeof v, h); }
+static uint64_t fnvW(const std::wstring& s, uint64_t h) { return fnv(s.data(), s.size() * sizeof(wchar_t), h); }
+// Tutto quello che la geometria di adesso dice: x e larghezze, fine del nome, inizio e fine del testo
+// e bordo di ogni colonna (dicono anche l'ultima colonna e quella dopo una allineata a destra), la
+// freccia, bordo e colonna sotto ogni x dell'intestazione
+static uint64_t colsGeomHash() {
+    uint64_t h = fnvF(A.colX, COL_COUNT, 1469598103934665603ull);
+    h = fnvF(A.colWd, COL_COUNT, h);
+    h = fnvF(&A.nameEnd, 1, h);
+    for (int c = 0; c < COL_COUNT; c++) {
+        if (A.colWd[c] <= 0) continue;
+        float v[3] = { colStart(c), colEnd(c), colBorderX(c) };
+        h = fnvF(v, 3, h);
+    }
+    for (int s = 0; s < COL_COUNT; s++) { A.sortCol = s; h = fnvI(colArrow(), h); }
+    A.sortCol = COL_NAME;
+    int y = (int)A.bodyY + 2;
+    for (int x = (int)A.listX - 4; x < (int)A.listR + 4; x += 3) {
+        h = fnvI(colBorderAt(x, y), h);
+        h = fnvI(colAt(x), h);
+    }
+    return h;
+}
+static uint64_t menuHash() {
+    const PopupMenu& m = A.menu;
+    uint64_t h = fnvI(m.kind, 1469598103934665603ull);
+    h = fnvI(m.target, h);
+    for (const MenuItem& it : m.items) {
+        if (it.label) h = fnvW(it.label, h);
+        if (it.keys) h = fnvW(it.keys, h);
+        h = fnvI(it.id, h);
+        h = fnvI((int)it.enabled | it.icon << 1 | (int)it.dim << 8 | (int)it.keep << 9, h);
+    }
+    for (const TableValue& v : m.vals) { h = fnvI((int)v.key, h); h = fnvW(v.text, h); }
+    float g[4] = { m.x, m.y, m.w, m.h };
+    return fnvF(g, 4, h);
+}
+
+static void colsVerify() {
+    char buf[96];
+    const float widths[] = { 260, 420, 640, 900, 1300, 1900, 2600 };
+    const uint32_t ons[] = { A.colOn, (1u << COL_COUNT) - 2, 0, 1u << COL_DATE, 1u << COL_LINK | 1u << COL_ATTR,
+                             1u << COL_SIZE | 1u << COL_TYPE | 1u << COL_CTIME };
+    const float scales[] = { 1.0f, 1.75f };
+    uint32_t on0 = A.colOn;
+    float w0[COL_COUNT];
+    memcpy(w0, A.colW, sizeof w0);
+    for (float sc : scales)
+        for (int li = 0; li < 2; li++)
+            for (int nd = 0; nd < 2; nd++) {
+                A.scale = sc;
+                A.cur = li ? &g_drives : &g_l;
+                uint64_t h = 1469598103934665603ull;
+                int n = 0;
+                for (uint32_t on : ons)
+                    for (float w : widths)
+                        for (int lw = 0; lw < 2; lw++) { // le larghezze di sempre, poi larghe (cedono)
+                            A.colOn = on;
+                            for (int c = 1; c < COL_COUNT; c++) A.colW[c] = lw ? w0[c] * 3 : w0[c];
+                            colsLayout(w, nd != 0);
+                            h ^= colsGeomHash() + (uint64_t)n++ * 0x9E3779B97F4A7C15ull;
+                        }
+                snprintf(buf, sizeof buf, "colonne: geometria %s%s, scala %.2f", li ? "Questo PC" : "cartella", nd ? ", anteprima" : "", sc);
+                out(buf, (size_t)n, h);
+            }
+    A.scale = 1;
+    A.cur = &g_l;
+    A.colOn = (1u << COL_COUNT) - 2;
+    memcpy(A.colW, w0, sizeof w0);
+    colsLayout(1900, false);
+
+    // Titoli con la freccia, parti dell'intestazione con e senza imbuto, imbuto sotto ogni x
+    uint64_t h = 1469598103934665603ull;
+    for (int d = 0; d < 2; d++) {
+        A.sortDesc = d != 0;
+        for (int c = 0; c < COL_COUNT; c++)
+            for (int a = 0; a < 2; a++) {
+                std::wstring t = colTitle(c, a != 0);
+                h = fnvW(t, h);
+                if (c == COL_NAME) continue;
+                for (int g = 0; g < 2; g++) { auto p = colHeadParts(c, t, g != 0); h = fnvF(&p.textX, 3, h); }
+            }
+    }
+    A.sortDesc = false;
+    out("colonne: titoli e parti dell'intestazione", COL_COUNT, h);
+    h = 1469598103934665603ull;
+    for (int fh = -1; fh < COL_COUNT; fh++) {
+        A.colFltHead = fh;
+        for (int c = 0; c < COL_COUNT; c++) {
+            h = fnvI(colGlyphShown(c), h);
+            if (colGlyphShown(c)) { Box b = colGlyphBox(c); h = fnvF(&b.x, 4, h); }
+        }
+        for (int x = (int)A.listX - 4; x < (int)A.listR + 4; x += 2) {
+            h = fnvI(colGlyphAt(x, (int)A.bodyY + (int)(A.headH / 2)), h);
+            h = fnvI(colFilterHeadAt(x, (int)A.bodyY + 2), h);
+        }
+    }
+    A.colFltHead = -1;
+    out("colonne: imbuto e colonna con filtro sotto x", COL_COUNT + 1, h);
+
+    // Larghezze impostate (colSetWidth) e trascinate (colDragStart/Move, Esc), a scala 1 e 1,75
+    for (float sc : scales) {
+        A.scale = sc;
+        colsLayout(1300, false);
+        h = 1469598103934665603ull;
+        const float ws[] = { 0, 10, 50, 90, 120, 200, 300, 500, 800, 3000 };
+        for (int b = 1; b < COL_COUNT; b++)
+            for (float w : ws) {
+                memcpy(A.colW, w0, sizeof w0);
+                colsLayout(1300, false);
+                colSetWidth(b, w * sc);
+                h = fnvF(A.colW, COL_COUNT, h);
+                colsLayout(1300, false);
+                h = fnvF(A.colWd, COL_COUNT, h);
+            }
+        for (int b = 1; b < COL_COUNT; b++) {
+            memcpy(A.colW, w0, sizeof w0);
+            colsLayout(1300, false);
+            if (A.colWd[b] <= 0) continue;
+            int x0 = (int)colBorderX(b);
+            colDragStart(b, x0, 110);
+            for (int d = -400; d <= 400; d += 40) {
+                colDragMove(x0 + d, 110);
+                h = fnvF(A.colW, COL_COUNT, h);
+                colsLayout(1300, false);
+                h = fnvF(A.colWd, COL_COUNT, h);
+            }
+            colDragEnd(false);
+            h = fnvF(A.colW, COL_COUNT, h);
+        }
+        snprintf(buf, sizeof buf, "colonne: larghezze e trascinamento, scala %.2f", sc);
+        out(buf, COL_COUNT, h);
+    }
+    A.scale = 1;
+    memcpy(A.colW, w0, sizeof w0);
+    colsLayout(1900, false);
+
+    // Adattamento al contenuto (doppio clic sul bordo), per ogni colonna, nei due versi
+    h = 1469598103934665603ull;
+    for (int d = 0; d < 2; d++)
+        for (int b = 1; b < COL_COUNT; b++) {
+            A.sortCol = b;
+            A.sortDesc = d != 0;
+            memcpy(A.colW, w0, sizeof w0);
+            colsLayout(1900, false);
+            colFit(b);
+            h = fnvF(A.colW, COL_COUNT, h);
+        }
+    A.sortCol = COL_NAME;
+    A.sortDesc = false;
+    out("colonne: adattamento al contenuto", COL_COUNT, h);
+    memcpy(A.colW, w0, sizeof w0);
+    colsLayout(1900, false);
+
+    // I menu: delle colonne, dei gruppi, del filtro (con un clic su una voce e su "Tutti")
+    menuOpenHeader(400, 120);
+    out("menu delle colonne", A.menu.items.size(), menuHash());
+    A.groupCol = COL_DATE;
+    menuOpenGroup(400, 120);
+    out("menu dei gruppi", A.menu.items.size(), menuHash());
+    A.groupCol = -1;
+    A.colOn = on0;
+    menuOpenHeader(400, 120);
+    out("menu delle colonne, quelle di sempre", A.menu.items.size(), menuHash());
+    A.cur = &g_drives;
+    menuOpenHeader(400, 120);
+    out("menu delle colonne, Questo PC", A.menu.items.size(), menuHash());
+    menuOpenGroup(400, 120);
+    out("menu dei gruppi, Questo PC", A.menu.items.size(), menuHash());
+    A.cur = &g_l;
+    A.colOn = (1u << COL_COUNT) - 2;
+    rebuildView(true);
+    for (int c = 0; c < COL_COUNT; c++) {
+        if (!colFilterable(c)) continue;
+        menuOpenFilter(c, 500);
+        snprintf(buf, sizeof buf, "menu del filtro %d", c);
+        out(buf, A.menu.items.size(), menuHash());
+        if (A.menu.items.size() > 2) {
+            menuFilterToggle(2);
+            out("  clic sulla seconda voce", A.view.size(), menuHash() ^ fnvV(A.view));
+            menuFilterToggle(1);
+            out("  clic sulla prima", A.view.size(), menuHash() ^ fnvV(A.view));
+            menuFilterToggle(0);
+            out("  clic su Tutti", A.view.size(), menuHash() ^ fnvV(A.view));
+        }
+    }
+    A.menu.open = false;
+    A.colOn = on0;
+    A.colFilter.clear();
+    rebuildView(true);
+}
+
 static void verify() {
     char buf[96];
+    resort();
+    colsVerify();
     static const char* const names[] = { "Nome", "Data", "Dimensione", "Destinazione", "Tipo", "Creazione", "Attributi" };
     for (int c = 0; c < COL_COUNT; c++)
         for (int d = 0; d < 2; d++) {
@@ -252,8 +493,17 @@ int main(int argc, char** argv) {
     QueryPerformanceFrequency(&f);
     g_qpcFreq = (double)f.QuadPart;
     double t0 = nowMs();
+    // colFit salva le impostazioni (settingsSave): mai nella cartella dei dati vera. Una cartella che
+    // non c'è, accanto all'exe: il salvataggio non trova dove scrivere e non scrive niente
+    wchar_t exe[MAX_PATH];
+    DWORD en = GetModuleFileNameW(nullptr, exe, MAX_PATH);
+    while (en && exe[en - 1] != L'\\') en--;
+    SetEnvironmentVariableW(L"APPDATA", (std::wstring(exe, en) + L"non-c-e").c_str());
     fakeListing();
     winStateNew();
+    textReady();
+    G.w = 2560;
+    G.h = 1400;
     A.zoom = ZOOM_DETAILS;
     A.cur = &g_l;
     A.selFlags.assign(g_l.e.size(), 0);
@@ -299,5 +549,23 @@ int main(int argc, char** argv) {
         line(g.name, median([] { applyFilter(); }));
     }
     A.groupCol = -1;
+    applyFilter();
+
+    // Colonne (prompt 079): la geometria, l'adattamento al contenuto, il menu del filtro
+    A.colOn = (1u << COL_COUNT) - 2;
+    line("colonne: geometria (x1000)", median([] { for (int i = 0; i < 1000; i++) colsLayout(1300.0f + (float)(i % 7), false); }));
+    static const struct { const char* name; int col; } fits[] = {
+        { "adatta Data", COL_DATE }, { "adatta Dimensione", COL_SIZE }, { "adatta Tipo", COL_TYPE },
+        { "adatta Attributi", COL_ATTR }, { "adatta Destinazione", COL_LINK } };
+    float w0[COL_COUNT];
+    memcpy(w0, A.colW, sizeof w0);
+    for (auto& f : fits) {
+        colsLayout(1900, false);
+        line(f.name, median([&] { memcpy(A.colW, w0, sizeof w0); colFit(f.col); }));
+    }
+    memcpy(A.colW, w0, sizeof w0);
+    colsLayout(1900, false);
+    line("menu del filtro Tipo", median([] { menuOpenFilter(COL_TYPE, 500); }));
+    line("menu del filtro Data", median([] { menuOpenFilter(COL_DATE, 500); }));
     ExitProcess(0);
 }

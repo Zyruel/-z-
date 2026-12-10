@@ -140,6 +140,14 @@ dice dove).
     `tableGroupsBuild`, `tableFilterText`. Sono template sulla sorgente delle righe, una struttura
     dell'app che dice per colonna confronto, valore e testo (in [z]f `FileRows`): niente puntatori a
     funzione nel confronto (prove\tabella-misura.cpp);
+  - la tabella, le colonne (`core/table-cols.cpp`): le definizioni `TableCols` (in [z]f
+    `kCols`), la disposizione di una lista `TableLayout` (`tableColsPlace`, `tableColStart`/`End`,
+    i bordi) e le colonne della finestra `TableWin` (larghezze scelte, colonne mostrate); le
+    larghezze (`tableColSetWidth`, il trascinamento `tableDragStart`/`Move`/`End` su una struttura
+    dell'app con i suoi bordi, in [z]f `FileEdges`; `tableColFit`, con `digitsWidth` di
+    `core/text.cpp`); l'intestazione
+    (`tableHeadDraw`, con l'imbuto del filtro); i menu delle colonne, dei gruppi e del filtro
+    (`tableMenuCols`, `tableMenuGroups`, `tableMenuFilter`);
   - le scorciatoie (`core/shortcuts.cpp`): la tabella dell'app (in [z]f `kShortcuts`, data con
     `appShortcuts`) è l'elenco di riferimento. Ogni tasto può indicare la voce di menu che fa la
     stessa cosa: `menuAdd` la mostra da sola (`shortcutFor`), e una voce nuova con scorciatoia si

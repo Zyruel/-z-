@@ -33,6 +33,7 @@ struct WinLiveExtra {};
 #include "../core/theme.h"
 #include "../core/gfx.cpp"
 #include "../core/text.cpp"
+#include "../core/table.h"
 struct MenuExtra {};
 #include "../core/ui.h"
 #include "../core/anim.h"
@@ -41,6 +42,7 @@ struct MenuExtra {};
 #include "../core/shortcuts.cpp"
 #include "../core/draw.cpp"
 #include "../core/menu.cpp"
+#include "../core/table-cols.cpp"
 #include "../core/notice.h"
 #include "../core/stats.cpp"
 #include "../core/chrome.cpp"

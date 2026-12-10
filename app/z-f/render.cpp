@@ -361,7 +361,6 @@ static void paneDraw(double dt, double now) {
     drawListItems(dt, now, false, act && !previewHasKeys());
     float LX = A.listX;            // la lista inizia dopo la barra laterale
     float listRight = A.listR - A.sbW; // a destra della barra di scorrimento può esserci l'anteprima
-    float nameX = A.nameX;
 
     // --- intestazione colonne (disegnata dopo le righe, le copre) ---
     float headY = A.bodyY;
@@ -385,33 +384,8 @@ static void paneDraw(double dt, double now) {
             x += px(ui::GAP_XL);
         }
         A.sortX[A.sortN] = x;
-    } else {
-        int arrow = colArrow();
-        float y = headY + textOff;
-        drawText(nameX, y, colTitle(COL_NAME, arrow == COL_NAME), C_DIM, A.nameEnd);
-        // Accanto al titolo l'imbuto del filtro sotto il mouse (sopra di lui il fondo dei pulsanti, anche
-        // col menu aperto); una colonna filtrata lo ha sempre, e titolo e imbuto in C_ACCENT
-        bool fltMenu = act && A.menu.open && A.menu.kind == MENU_FILTER;
-        if (act) hoverFadeUpdate(A.colFltFade, A.colFltGlyph, dt);
-        for (int c : kColOrder) {
-            if (A.colWd[c] <= 0) continue;
-            std::wstring t = colTitle(c, arrow == c);
-            bool f = A.colFilter.on(c), glyph = act ? colGlyphShown(c) : f;
-            HeadParts h = colHeadParts(c, t, glyph);
-            uint32_t tc = f ? C_ACCENT : C_DIM;
-            if (kCols[c].right) drawTextRight(h.textX, h.textEnd, y, t.c_str(), (int)t.size(), tc);
-            else drawText(h.textX, y, t, tc, h.textEnd);
-            if (!glyph) continue;
-            Box gb = colGlyphBox(c);
-            float ha = fltMenu && A.menu.target == c ? 1.0f : act ? hoverAlpha(A.colFltFade, c) : 0;
-            if (ha > 0) rrect(gb.x, gb.y, gb.w, gb.h, px(ui::R_S), fadeA(C_HOVER, ha));
-            uint32_t gc = f ? C_ACCENT : ha > 0 ? C_TEXT : C_DIM;
-            drawUiIcon(h.glyphX, headY, (float)F.lineH, A.headH - 1, IC_FILTER, gc);
-        }
-        // Bordo tra due colonne: si vede solo sotto il mouse (C_LINE) o mentre lo si trascina (C_SEL_EDGE)
-        int b = !act ? -1 : A.colDrag >= 0 ? A.colDrag : A.colHover;
-        if (b > COL_NAME && b < EDGE_SIDE) rect(colBorderX(b), headY + px(ui::GAP_S), 1, A.headH - 1 - px(ui::GAP_S) * 2,
-                         A.colDrag >= 0 ? C_SEL_EDGE : C_LINE);
+    } else { // titoli, freccia, imbuto del filtro e bordo sotto il mouse: il motore (i bordi dei pannelli non sono qui)
+        tableHeadDraw(kCols, A, A, A, colHead(), A.padX, act, colFltMenu(), dt);
     }
 
     drawPreview(dt);

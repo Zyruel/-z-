@@ -227,104 +227,36 @@ static uint32_t colShownNow() {
     return m;
 }
 
-// Tasto destro sull'intestazione: le colonne, nell'ordine dello schermo, con la spunta su quelle
-// scelte. Nome non c'è: si vede sempre. In Questo PC Tipo (il tipo di unità) c'è sempre (colWanted):
-// lì è spuntato e spento, perché toglierlo non cambierebbe niente; le altre valgono per le cartelle
+// I tre menu delle colonne di Dettagli sono del motore (core/table-cols.cpp); qui le voci di [z]f.
+// Tasto destro sull'intestazione: le colonne con la spunta su quelle scelte. In Questo PC Tipo (il
+// tipo di unità) c'è sempre (colWanted): lì è spuntato e spento; le altre valgono per le cartelle.
+// L'anteprima di una cartella non ha gruppi: niente "Raggruppa per…"
 static void menuOpenHeader(float cx, float cy) {
     double t0 = nowMs();
-    PopupMenu& m = A.menu;
-    m.items.clear();
-    m.kind = MENU_HEADER;
-    m.target = -1;
-    bool drives = A.cur && A.cur->isDrives;
-    for (int c : kColOrder) {
-        bool fixed = drives && c == COL_TYPE;
-        menuAdd(kCols[c].title, M_COLUMN + c, !fixed);
-        if (fixed || (A.colOn >> c & 1)) m.items.back().icon = 3;
-    }
-    if (!g_inPane && A.cur) { // l'anteprima di una cartella non ha gruppi
-        menuSep();
-        menuAdd(L"Raggruppa per…", M_GROUP_MENU);
-    }
-    menuPlace(cx, cy, false, t0);
+    uint32_t fixed = A.cur && A.cur->isDrives ? 1u << COL_TYPE : 0;
+    tableMenuCols(kCols, A, MENU_HEADER, M_COLUMN, fixed, !g_inPane && A.cur ? M_GROUP_MENU : 0, cx, cy, t0);
 }
 
-// "Raggruppa per…": "Nessun gruppo" e le colonne per cui si raggruppa (colGroupable), con la spunta
-// sulla scelta attuale; una scelta sola, quindi il clic chiude il menu. Si apre al posto del menu
-// delle colonne (x, y: il suo angolo in alto a sinistra). Scelto da tastiera, con la prima voce attiva
+// "Raggruppa per…": "Nessun gruppo" (M_GROUP + COL_NAME) e le colonne per cui si raggruppa
+// (colGroupable), al posto del menu delle colonne (x, y: il suo angolo in alto a sinistra)
 static void menuOpenGroup(float x, float y) {
     double t0 = nowMs();
-    PopupMenu& m = A.menu;
-    m.items.clear();
-    m.kind = MENU_GROUP;
-    m.target = -1;
-    m.hot = -1; // quella del menu delle colonne non vale qui
-    menuAdd(L"Nessun gruppo", M_GROUP + COL_NAME);
-    if (!grouped()) m.items.back().icon = 3;
-    for (int c : kColOrder) {
-        if (!colGroupable(c, A.cur)) continue;
-        menuAdd(kCols[c].title, M_GROUP + c);
-        if (grouped() && A.groupCol == c) m.items.back().icon = 3;
-    }
-    menuPlace(x, y, g_menuByKey, t0);
+    tableMenuGroups(kCols, A, FileRows(A.cur), MENU_GROUP, M_GROUP + COL_NAME, x, y, g_menuByKey, t0);
 }
 
-// Menu del filtro di una colonna: le spunte vengono dal filtro (A.colFilter), "Tutti" quando la
-// colonna non filtra. Si rifanno dopo ogni clic: il menu resta aperto (voci keep)
-static void menuFilterChecks() {
-    PopupMenu& m = A.menu;
-    int c = m.target;
-    for (size_t i = 0; i < m.items.size(); i++)
-        m.items[i].icon = (i == 0 ? !A.colFilter.on(c) : tableFilterHas(A.colFilter, c, m.vals[i])) ? 3 : 0;
-}
-
-// Imbuto accanto al titolo della colonna c: "Tutti", poi i valori presenti col numero di voci (al posto
-// della scorciatoia), contate con gli altri filtri ma non con quello della colonna, così non cambiano
-// mentre si spunta. Sotto l'intestazione, allineato all'imbuto (x)
+// Imbuto accanto al titolo della colonna c: il menu del filtro, sotto l'intestazione, allineato
+// all'imbuto (x). Una sorgente per gli altri filtri e per i valori della colonna: con una data
+// filtrata e l'altra contata, i periodi locali si calcolano una volta sola
 static void menuOpenFilter(int c, float x) {
     double t0 = nowMs();
     if (!A.cur || !colFilterable(c)) return;
-    PopupMenu& m = A.menu;
-    m.items.clear();
-    m.labels.clear();
-    m.paths.clear();
-    m.vals.clear();
-    m.kind = MENU_FILTER;
-    m.target = c;
-    // Una sorgente per gli altri filtri e per i valori della colonna: con una data filtrata e
-    // l'altra contata, i periodi locali si calcolano una volta sola
     FileRows rows(A.cur, A.colFilter.cols(c) | 1u << c);
-    std::vector<uint32_t> vis;
-    tableFilterInto(rows, A, vis, c);
-    std::vector<TableCount> vals;
-    tableValues(rows, c, vis, A.colFilter, vals);
-    auto add = [&](std::wstring label, int n, TableValue v) {
-        m.labels.push_back(std::move(label));
-        const wchar_t* l = m.labels.back().c_str();
-        m.labels.push_back(withThousands((uint64_t)n));
-        menuAdd(l, M_COLFILTER, true, m.labels.back().c_str());
-        m.items.back().keep = true;
-        m.vals.push_back(std::move(v));
-    };
-    add(L"Tutti", (int)vis.size(), TableValue{});
-    for (TableCount& v : vals) {
-        std::wstring label = colValueLabel(c, v.v); // prima: l'ordine degli argomenti non è garantito, e v.v si sposta
-        add(std::move(label), v.n, std::move(v.v));
-    }
-    menuFilterChecks();
-    menuPlace(x, A.listTop, false, t0);
-    A.colFltMenuMs = nowMs() - t0;
-    if (A.colFltMenuMs > ui::LOG_MSG) hitchLog("menu del filtro lento", (int)A.cur->e.size(), A.colFltMenuMs);
+    tableMenuFilter(kCols, A, A, rows, MENU_FILTER, M_COLFILTER, c, x, A.listTop, t0);
 }
 
-// Clic (o Invio) su una voce del menu del filtro: "Tutti" toglie il filtro della colonna, un valore
-// si aggiunge o si toglie. La lista cambia subito, il menu resta
+// Clic (o Invio) su una voce del menu del filtro: la lista cambia subito, il menu resta
 static void menuFilterToggle(int i) {
-    PopupMenu& m = A.menu;
-    int c = m.target;
-    if (i == 0) A.colFilter.clear(c);
-    else tableFilterFlip(A.colFilter, c, m.vals[i]);
-    menuFilterChecks();
+    tableMenuFilterToggle(A, i);
     rebuildView(true);
     A.dirty = true;
 }

@@ -11,6 +11,33 @@ schermo (`/prove-schermo`) o con gli script. Le voci vecchie si segnano quando u
 le incontra. Le idee per dopo sono in `docs/z-f/idee.md`, le piccole cose da sistemare in
 `docs/z-f/da-sistemare.md`; le versioni vecchie sono in `build\` (`z-f-0.N.exe`).
 
+## La tabella in core/: colonne, larghezze, intestazione, menu (prompt 079, z-f-dev, dicembre 2026)
+
+Provati il 10/12 dalle sessioni, senza schermo: `tabella-misura.exe verifica` dà le stesse 144
+impronte con il codice di prima e con quello nuovo (geometria delle colonne in 4 casi × 2 scale,
+bordi e colonna sotto ogni x, titoli e parti dell'intestazione, imbuto, larghezze impostate e
+trascinate con Esc, adattamento di ogni colonna, i tre menu con i clic del filtro); le misure sono
+in `docs/z-f/ARCHITETTURA.md`, "Colonne". Il disegno dell'intestazione non lo copre (senza GPU).
+Restano, con lo schermo, in una cartella di `prove\colonne-prova.py`:
+
+- [ ] le misure del passo 1 del prompt, con F12, confrontate con una build del commit prima del 079
+  (6d915ae): il frame in Dettagli mentre si scorre, il trascinamento di un bordo, "menu del filtro di una
+  colonna: apertura, con i conteggi" (Tipo e Data);
+- [ ] l'intestazione di Dettagli: titoli, freccia dell'ordinamento sulla colonna giusta (Dimensione
+  allineata a destra), l'imbuto che compare sotto il mouse senza spostare il titolo, il suo fondo in
+  dissolvenza, pieno col menu aperto; una colonna filtrata con titolo e imbuto in accento; in un
+  riquadro non attivo solo l'imbuto delle colonne filtrate;
+- [ ] i bordi: la linea sotto il mouse, il colore del trascinamento, Esc che rimette la larghezza;
+  Destinazione che cede lo spazio allargando un'altra colonna; i bordi della barra laterale e
+  dell'anteprima, a destra e in basso;
+- [ ] il doppio clic su un bordo di ogni colonna: la colonna si adatta al testo più largo (anche al
+  titolo con la freccia);
+- [ ] il menu delle colonne (tasto destro sull'intestazione): spunte, Tipo spuntato e spento in
+  Questo PC, "Raggruppa per…" che non c'è nell'anteprima di una cartella; "Raggruppa per…" da
+  tastiera con la prima voce attiva e la spunta sulla scelta;
+- [ ] il menu del filtro: aperto sotto l'imbuto, "Tutti", i valori con i numeri, la spunta che
+  resta e la lista che cambia subito; Elenco e Icone con l'imbuto accanto all'etichetta filtrata.
+
 ## La tabella in core/: ordine, filtro, valori, gruppi (prompt 069, z-f-dev, dicembre 2026)
 
 Provati il 10/12 dalla sessione, senza schermo: `tabella-misura.exe verifica` dà le stesse 106

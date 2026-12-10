@@ -72,25 +72,11 @@ static LayoutKeep layoutKeep() { return { cursorInView(A.scrollY, false), A.perL
 static void layoutItems(bool noDate, const LayoutKeep& k) {
     // Colonne, solo in Dettagli: Nome prende quello che avanza, le altre stanno a destra nell'ordine
     // di kColOrder. Se la finestra è stretta cedono nell'ordine di kColYield, ognuna fino al minimo
-    // (senza salvare); Destinazione inoltre non supera Nome (linkMax).
-    float right = A.listR - A.sbW - A.padX, room = colRoom(), mn = px(ui::COL_MIN), total = 0;
-    for (int c = 0; c < COL_COUNT; c++) {
+    // (senza salvare: tableColsPlace); Destinazione inoltre non supera Nome (linkMax).
+    float mn = px(ui::COL_MIN);
+    for (int c = 0; c < COL_COUNT; c++)
         A.colWd[c] = A.zoom == ZOOM_DETAILS && c != COL_NAME && colWanted(c, noDate) ? px(A.colW[c]) : 0;
-        total += A.colWd[c];
-    }
-    for (int c : kColYield)
-        if (A.colWd[c] > 0 && total > room) {
-            float w = std::max(mn, A.colWd[c] - (total - room));
-            total -= A.colWd[c] - w;
-            A.colWd[c] = w;
-        }
-    // Da destra: ogni colonna comincia dove finisce quella prima (una nascosta, larga 0, comincia
-    // dove comincia la successiva)
-    float x = right;
-    for (int i = COL_COUNT - 2; i >= 0; i--) {
-        x -= A.colWd[kColOrder[i]];
-        A.colX[kColOrder[i]] = x;
-    }
+    tableColsPlace(kCols, A, A.listR - A.sbW - A.padX, colRoom());
     if (A.colWd[COL_LINK] > 0) { // Destinazione è la prima da sinistra: si stringe verso destra
         float next = A.colX[COL_LINK] + A.colWd[COL_LINK];
         A.colWd[COL_LINK] = std::max(mn, std::min(A.colWd[COL_LINK], linkMax(next)));
@@ -275,10 +261,9 @@ static void paneLayout() {
     layoutItems(false, keep);
 }
 
-// Bordo b tra due colonne: quello a sinistra della colonna b (COL_*), a metà dello spazio tra il
-// testo della colonna prima e il suo. Ogni bordo comanda la colonna alla sua destra: colChosen è
-// il valore scelto (impostazioni.txt), colShown la larghezza mostrata adesso.
-static float colBorderX(int b) { return A.colX[b] + (colAfterRight(b) ? 1 : -1) * floorf(A.padX * 0.5f); }
+// Bordo b tra due colonne: quello a sinistra della colonna b (COL_*, tableColBorderX del motore).
+// Ogni bordo comanda la colonna alla sua destra: colChosen è il valore scelto (impostazioni.txt),
+// colShown la larghezza mostrata adesso.
 // Oltre ai bordi delle colonne si trascinano con lo stesso gesto quelli dei pannelli (barra
 // laterale, anteprima): cursore ↔, Esc torna a prima, si salva al rilascio (listmouse.cpp).
 enum { EDGE_SIDE = COL_COUNT, EDGE_PREVIEW };
@@ -308,11 +293,7 @@ static bool edgeVertical(int b) { return b == EDGE_PREVIEW && A.prevBottom; }
 static int colBorderAt(int x, int y) {
     if (A.zoom != ZOOM_DETAILS) return -1; // in Elenco e Icone l'intestazione ha solo le etichette per ordinare
     if (y < A.bodyY || y >= A.listTop || x < A.listX || x >= A.listR - A.sbW) return -1;
-    for (int i = COL_COUNT - 2; i >= 0; i--) {
-        int c = kColOrder[i];
-        if (A.colWd[c] > 0 && fabsf(x - colBorderX(c)) <= px(ui::COL_GRIP)) return c;
-    }
-    return -1;
+    return tableColBorderAt(kCols, A, x, A.padX);
 }
 // Colonna dell'intestazione sotto x; in Elenco e Icone l'etichetta (sortX, dal disegno), -1 fuori
 static int colAt(int x) {
@@ -321,36 +302,20 @@ static int colAt(int x) {
             if (x >= A.sortX[i] - px(ui::GAP_S) && x < A.sortX[i + 1] - px(ui::GAP_XL) + px(ui::GAP_S)) return A.sortC[i];
         return -1;
     }
-    for (int i = COL_COUNT - 2; i >= 0; i--) {
-        int c = kColOrder[i];
-        if (A.colWd[c] > 0 && x >= colBorderX(c)) return c;
-    }
-    return COL_NAME;
+    return tableColAt(kCols, A, x, A.padX);
 }
 
-struct Box { float x, y, w, h; };
-// Imbuto del filtro della colonna c nell'intestazione di Dettagli (colHeadParts, columns.cpp): il
-// rettangolo cliccabile, con GAP_XS intorno, alto l'intestazione meno GAP_XS sopra e sotto
-static Box colGlyphBox(int c) {
-    HeadParts h = colHeadParts(c, colTitle(c, colArrow() == c), true);
-    float m = px(ui::GAP_XS);
-    return { h.glyphX - m, A.bodyY + m, (float)F.lineH + m * 2, A.headH - 1 - m * 2 };
-}
-// Colonna dell'imbuto sotto il punto, -1 se nessuna (solo dove si vede)
+// L'imbuto del filtro nell'intestazione di Dettagli, con le funzioni del motore (core/table-cols.cpp):
+// il rettangolo cliccabile della colonna c, la colonna dell'imbuto sotto il punto (solo dove si vede)
+// e la colonna con filtro la cui intestazione è sotto il punto (l'imbuto compare lì); -1 se nessuna
+static Box colGlyphBox(int c) { return tableGlyphBox(kCols, A, A, colHead(), c, A.padX); }
 static int colGlyphAt(int x, int y) {
-    if (A.zoom != ZOOM_DETAILS || y < A.bodyY || y >= A.listTop) return -1;
-    for (int c : kColOrder) {
-        if (!colGlyphShown(c)) continue;
-        Box b = colGlyphBox(c);
-        if (x >= b.x && x < b.x + b.w && y >= b.y && y < b.y + b.h) return c;
-    }
-    return -1;
+    if (A.zoom != ZOOM_DETAILS) return -1;
+    return tableGlyphAt(kCols, A, A, A, colHead(), x, y, A.padX, colFltMenu());
 }
-// Colonna con filtro la cui intestazione è sotto il punto (l'imbuto compare lì), -1 se nessuna
 static int colFilterHeadAt(int x, int y) {
-    if (A.zoom != ZOOM_DETAILS || A.colDrag >= 0 || y < A.bodyY || y >= A.listTop || x < A.listX || x >= A.listR - A.sbW) return -1;
-    int c = colAt(x);
-    return colFilterable(c) && A.colWd[c] > 0 ? c : -1;
+    if (A.zoom != ZOOM_DETAILS) return -1;
+    return tableFilterHeadAt(kCols, A, A, colHead(), x, y, A.padX);
 }
 
 // Scorrimento automatico trascinando oltre un bordo (rettangolo della lista, selezione nell'anteprima):
