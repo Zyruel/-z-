@@ -658,6 +658,23 @@ la parola dice da sola che Ctrl+Z non lo rimette (DESIGN §7). Non scelti:
 - **Nessun avviso:** la finestra della shell ha già chiesto l'eliminazione definitiva e la voce
   sparisce dalla barra; ma sarebbe l'unica azione della barra senza un esito scritto.
 
+## Codice
+
+### Il lavoro sui thread: le strade non prese (10/12/2026, prompt 060)
+
+Il piano è in `locale/piani/thread.md` (Proposta di Claude). Non scelti:
+
+- **Una classe base virtuale per i risultati** (il drain chiama il distruttore): un puntatore in più
+  in ognuno dei 28 tipi e una chiamata indiretta a ogni `delete`; la tabella per messaggio
+  (`ZF_WORK`) fa lo stesso solo alla chiusura di una finestra.
+- **Una tabella dei gestori al posto dei `case` di `wndProc`:** ogni gestore ha la sua firma
+  (`wParam`, errori, il riquadro); la tabella nasconderebbe dove va un messaggio senza togliere
+  righe vere.
+- **Chiudere la finestra di tempo tra `winDrainPosted` e la distruzione della finestra** (un
+  risultato consegnato lì resta in memoria, scritto in `input.cpp`): cambia il comportamento, quindi
+  è fuori dai prompt 061 e 062. Servirebbe un controllo di `WinLive::closed` con un lock prima di
+  ogni `PostMessage`, come fanno già le code delle miniature e delle icone. Da misurare se vale.
+
 ## Altre app con lo stesso motore
 
 ### Task manager, peso delle cartelle, file aperti (Zyruel, 02/12/2026)
