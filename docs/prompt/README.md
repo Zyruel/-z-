@@ -8,8 +8,7 @@
 | --- | --- | --- | --- |
 | [045 · Confronto tra cartelle e navigazione collegata: design e piano](045-confronto-cartelle-design.md) | bozza | 044 | — |
 | [058 · I gruppi di preferiti: design e piano](058-gruppi-preferiti-design.md) | bozza | — | — |
-| [073 · [z]t, seconda fase: pannello di dettaglio e azioni sui processi](073-zt-dettaglio-azioni.md) | in corso · ramo `dev-zt` | — (071 e 089 chiusi) | — |
-| [074 · [z]t, terza fase: barra laterale con i totali, gruppi, colonne e filtri](074-zt-barra-gruppi.md) | bozza | 073 | — |
+| [074 · [z]t, terza fase: barra laterale con i totali, gruppi, colonne e filtri](074-zt-barra-gruppi.md) | bozza | — (073 chiuso) | — |
 | [075 · [z]t, quarta fase: file aperti e chi tiene aperto un file](075-zt-file-aperti.md) | bozza | 074 | — |
 | [076 · [z]t, quinta fase: servizi e app di avvio](076-zt-servizi-avvio.md) | bozza | 075 | — |
 | [077 · [z]t, sesta fase: Prestazioni, i grafici](077-zt-prestazioni.md) | bozza | 076 | — |
