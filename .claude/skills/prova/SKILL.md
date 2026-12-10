@@ -296,7 +296,8 @@ può (con il controllo dello schermo); altrimenti gli si chiede uno screenshot. 
 - misure e confronti a parte, senza interfaccia: `zip-prova.cpp`, `collegamenti-prova.cpp`,
   `dialoghi-prova.cpp`, `shell-verbi.cpp`, `vai-a-misura.cpp`, `vai-a-esegue-prova.cpp` (`src\runcmd.cpp` incluso com'è: file e comandi di "Vai a", 28 casi e il tempo; `build.bat prova prove\vai-a-esegue-prova.cpp user32.lib advapi32.lib`), `costi-frame.cpp`,
   `ime-avvio.cpp`, `coda-miniature-misura.cpp` (`thQueuesTakeBack` con code miste, com'era e
-  com'è), `icona-grande-prova.cpp`, `icona-misure.cpp` (l'icona di [z]f a ogni misura
+  com'è), `processi-prova.cpp` (per [z]t: cosa si legge dei processi senza diritti e quanto costa,
+  per sezioni; il comando di compilazione in cima al file, i numeri in `docs/z-t/ARCHITETTURA.md`), `icona-grande-prova.cpp`, `icona-misure.cpp` (l'icona di [z]f a ogni misura
   da 100% a 225% senza cambiare il DPI: tempo e immagine), `device-misura.cpp` (memoria e tempi
   di uno o due device Direct3D e di una o due swapchain nello stesso processo: un caso per
   processo con l'argomento `A`, `B` o `C`, PID stampato, poi `memoria.ps1`), `tls-prova.cpp`

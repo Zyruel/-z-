@@ -1,5 +1,5 @@
 # 065 · Il motore della suite: piano dell'estrazione (design)
-Stato: bozza · Dopo: 062, 063, 064 · In parallelo con: — · Esecuzione: —
+Stato: bozza · Dopo: 064 · In parallelo con: — · Esecuzione: —
 
 ## Obiettivo
 Un piano in `locale/piani/motore.md` dice, funzione per funzione, cosa va nel motore comune, come
@@ -8,10 +8,12 @@ prompt 066–069 hanno i passi e diventano "pronto". Nessun codice.
 
 ## Perché
 `docs/idee.md`, "Altre app con lo stesso motore". Il motore si disegna su ciò che [z]t chiede
-davvero (063), non a vuoto. Bozza finché 063 e 064 non sono chiusi.
+davvero (063, chiuso), non a vuoto. Bozza finché 064 non è chiuso.
 
 ## Da leggere
-- `docs/idee.md`, le due sezioni della suite; le richieste di [z]t al motore (063); D-012–D-015 in
+- `docs/idee.md`, le due sezioni della suite; le richieste di [z]t al motore in
+  `docs/z-t/ARCHITETTURA.md`, "Cosa chiede al motore" (tabella con righe per chiave e ordine fermo,
+  barra laterale, dettaglio, conferma sul posto, lavoro periodico, grafici); D-012–D-015 in
   `locale/decisioni.md` (repository, nome, versioni, code).
 - `src/app.h`: `t_app` e `#define A` (righe 649–650), `struct App : PaneState` (riga 395), `px()` (riga 759).
 - `src/render.cpp` righe 1–260 (le primitive), `src/menu.cpp`, `src/tooltip.cpp`, `src/chrome.cpp`,

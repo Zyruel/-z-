@@ -758,6 +758,27 @@ in rete. La domanda: cosa si può mettere in comune tra le app.
     rilascio ponte, perché le copie installate riconoscono solo `v…`; una coda di prompt e una
     documentazione per app e per `core/` (`docs/core/`, `docs/z-f/`, `docs/z-t/`).
 
+### [z]t: le strade non prese (Zyruel, 10/12/2026, prompt 063)
+
+Il design di [z]t è in `docs/z-t/DESIGN.md`; qui le opzioni che Zyruel non ha scelto, e le idee
+rimaste fuori.
+
+- **Albero padre-figli** al posto dell'elenco piatto con i gruppi, o tutti e due (l'albero come
+  vista in una fase dopo): un componente nuovo nella tabella generica (rientri, rami da aprire e
+  chiudere). "Chiudi l'albero" usa comunque padre e figli.
+- **Diritti di amministratore** mai (ciò che li chiede non c'è) o sempre (la richiesta di Windows a
+  ogni avvio, contro "si apre subito").
+- **Chiudere un processo** con il doppio gesto subito forzato (primo Canc segna la riga, il secondo
+  termina), o forzato subito con l'avviso (un tasto sbagliato perde il lavoro).
+- **Contro l'elenco che salta:** riordinare al massimo ogni 3–5 secondi, o una pausa a comando.
+- **Le parti di [z]t** come schede in alto, come il task manager di Windows, o una tabella sola dei
+  processi con servizi e avvio come colonne e filtri.
+- **Apri percorso** in [z]f anche quando non è il predefinito, se lo si trova, o sempre in Esplora
+  file.
+- **Rimaste fuori, per dopo:** la velocità dell'aggiornamento regolabile (oggi un secondo); i byte
+  di rete per processo con i diritti, via ETW (senza diritti non si può, `docs/z-t/ARCHITETTURA.md`);
+  il file di dump di un processo; cercare il nome del processo in rete.
+
 ### Il launcher come [z]l, la prima app della suite (Zyruel, 10/12/2026)
 
 Zyruel, dopo il prompt 057: e se il launcher fosse un programma a parte, [z]l, con un'opzione per
