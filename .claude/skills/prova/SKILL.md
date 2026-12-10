@@ -193,14 +193,24 @@ voci normali del registro (sezione 6).
   rotellina verso dove la lista può scorrere, e con finestre larghe cambia poco), `esterno
   [separate]` (cartelle consegnate da fuori: scheda della finestra più in alto, o finestra nuova con
   `finestre_separate`; anche con la prima chiusa), `riavvio [icona]` (il riavvio dopo un
-  aggiornamento: finestre e posti di prima, la ridotta a icona resta tale; `esterno` e `riavvio`
-  vogliono nessun altro z-f-dev aperto, anche con `--forza`), `nascosta` (due finestre, il Cestino
+  aggiornamento: finestre e posti di prima, la ridotta a icona resta tale; `esterno`, `riavvio`,
+  `nascosta`, `crash`, `bloccato` e `aggiornamento` vogliono nessun altro z-f-dev aperto, anche con
+  `--forza`), `nascosta` (due finestre, il Cestino
   di 6000 file nella prima, tutte e due chiuse e una cartella da fuori con `finestre_separate`:
   `schede.txt` torna "aperto=" con la sola finestra nuova; vuole anche lei nessun altro z-f-dev
   aperto; con `nascosta scheda` senza `finestre_separate`: la principale nascosta torna visibile),
   `crash` (due finestre, processo ucciso per PID: `schede.txt` resta con "aperto=" e le due
   finestre, il processo nuovo le riapre) e `bloccato` (come `crash`, con `schede.txt` tenuto 70 ms
   all'avvio, `ZF_BLOCCO_S`: le finestre tornano; oltre i 100 ms la sessione si perde, da-sistemare);
+  senza tastiera, quando la finestra di prova non viene davanti (col PC fermo da ore le altre si
+  fermano): `riavvio uno` (la sola principale e il messaggio `z-f-dev.riavvio`: processo nuovo,
+  riga di comando con `--riavvio`/`--finestra`, posto) e `aggiornamento` (il controllo chiesto
+  dalla seconda di due finestre con `z-f-dev.controlla`, solo `ZF_DEV`, e la seconda chiusa prima
+  dell'esito: la prima controlla di nuovo; il server di prova è nello script; nel registro
+  "aggiornamento: esito senza finestra" è giusto, e così "errore di rete 12030" del primo controllo
+  o di quello tenuto 4 s: è il server di prova, come in `da-sistemare.md`). Un argomento `--` in
+  più (`--aggiorna-da`, `--gpu`) fa un processo a sé, che non riceve le cartelle da fuori: per il
+  principale serve anche `--principale` (`main.cpp`; nel prompt 084 la consegna aspettava 15 s);
   `apri [n]` lascia n
   finestre aperte per le prove a schermo e stampa PID e HWND (poi `rimetti`, a finestre chiuse).
   Usa una sua cartella con 200 `.txt` (`%LOCALAPPDATA%\Temp\z-f-prova\finestre`), rimette i dati

@@ -112,7 +112,8 @@ dice dove).
     `clipAskText` (su un thread, con l'esito alla finestra), in `core/text.cpp`;
   - il frame e il ciclo dei messaggi (`render`, `loopStep`, `core/loop.cpp`): la classe della
     finestra ha `uiWindowProc`, che misura i messaggi e dà a `uiWndProc` quelli comuni (area non
-    client, dimensione, DPI, GPU, i timer del motore dal 101, icone, aggiornamento e riavvio) e
+    client, dimensione, DPI, GPU, i timer del motore dal 101, icone, aggiornamento e riavvio,
+    impostazioni dalle altre finestre) e
     all'app gli altri (`appWndProc`); il contenuto lo disegna `appDrawWindow`;
   - il pannello F12 (`drawStats`, `core/stats.cpp`), con le righe dell'app in `appStatsRows`;
   - la cornice (`core/chrome.cpp`): area non client, – □ ×, menu di sistema, icona della finestra;
@@ -122,7 +123,12 @@ dice dove).
   - i file dei dati (`core/settings.cpp`): la cartella `zfDataPath` (da `ZF_ID`), letti con
     `readDataLines` su un thread e scritti solo con `saveDataAsync` (temporaneo poi rinominato); in
     `impostazioni.txt` le chiavi del motore e quelle dell'app (`appSettingsText`/
-    `appSettingsApply`), `settingsSave` dopo ogni cambio, `fontSizeStep`, `themeApply`;
+    `appSettingsApply`), `settingsSave` dopo ogni cambio, `fontSizeStep`, `themeApply`; quelle
+    cambiate in un'altra finestra le riceve il motore (`settingsFromOther`), all'app restano
+    `appSettingsOtherBefore`/`appSettingsOther`;
+  - lo stato del motore di una finestra (`core/stato.cpp`): `coreStateNew` e `coreStateFree`,
+    chiamati dall'app con il suo stato; l'altezza di una riga `rowHeightNow` (`core/ui.h`) e la
+    misura delle icone della shell `iconSetScaled` (al cambio di DPI la rifà il motore);
   - l'aggiornamento (`core/update.cpp`): `updCheck`, `drawUpdateIcon`, il riavvio di tutte le
     finestre (`updRestartAll`, `restartLaunch`, con `appRestartSave`/`appRestartArgs`); nomi e tag
     da `id.h` (`ZF_NAME`, `ZF_FILE`, `ZF_TAG`);

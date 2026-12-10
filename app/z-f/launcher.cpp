@@ -292,8 +292,8 @@ static int menuWinRun(WinStart& s) {
         return 1;
     }
     fontCreate(A.scale);
-    if (s.first) iconInit(); // una volta per processo, prima di iconSetSize
-    iconSetSize((int)lroundf(ui::LIST_ICON * A.scale));
+    if (s.first) iconInit(); // una volta per processo, prima di iconSetScaled
+    iconSetScaled();
     // I preferiti letti (e il tema e il corpo del testo, che arrivano con loro): senza non si sa quante
     // voci sono. Come la prima finestra (winRun), solo i messaggi che servono, al massimo MENU_FAV_WAIT
     double tw = nowMs();

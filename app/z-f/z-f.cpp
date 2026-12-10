@@ -53,6 +53,7 @@
 #include "chrome.cpp" // i pulsanti di [z]f nella cornice e nella riga del percorso, appTitleHit
 #include "tooltip-extra.h" // i campi di [z]f nel tooltip del motore (prima di core/tooltip.cpp)
 #include "../../core/tooltip.cpp" // il tooltip: stato, chiusura, disegno
+#include "../../core/stato.cpp" // lo stato del motore di una finestra: coreStateNew, coreStateFree
 #include "tooltip.cpp" // informazioni su ciò che sta sotto il mouse
 #include "preview.cpp" // pannello di anteprima: testo, immagini, cartelle
 #include "panes.cpp"  // riquadri: il riquadro attivo nei campi della finestra, gli altri a parte

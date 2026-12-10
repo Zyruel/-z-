@@ -66,10 +66,12 @@ CLAUDE.md (Principi, Convenzioni del codice); qui i dettagli che servono a segui
   percorso, tooltip, "Vai a", barra laterale e operazioni di rete, aperture dei preferiti,
   trascinamenti verso la shell e i preferiti, estrazioni da uno zip, operazioni sui file, appunti,
   profili, aggiornamento, integrazione, il WARP di una finestra); i dati tra le finestre del processo
-  (impostazioni, profili) con `workPost`, o `profPost` quando serve il lock delle finestre. Le code
-  del processo (dimensioni delle cartelle, icone, collegamenti, miniature) tengono i loro thread e
-  consegnano con `workPostOnce`. Chi decide se un risultato è superato resta il gestore del modulo;
-  COM, priorità e misure restano nella funzione del thread. Restano fuori, col loro schema, i thread
+  (impostazioni, profili) con `workPost`, o `profPost` quando serve il lock delle finestre; l'esito
+  dell'aggiornamento con `updFinish`, che consegna col lock dell'aggiornamento.
+
+  Le code del processo (dimensioni delle cartelle, icone, collegamenti, miniature) tengono i loro
+  thread e consegnano con `workPostOnce`. Chi decide se un risultato è superato resta il gestore del
+  modulo; COM, priorità e misure restano nella funzione del thread. Restano fuori, col loro schema, i thread
   che vivono quanto qualcosa (osservatori, menu della shell, dialoghi Apri e Salva, finestre,
   scrittori del processo), l'avvio della GPU e i messaggi col timer dei profili (un messaggio non
   consegnato passa il timer alla finestra seguente, non con la liberazione di `ZF_WORK`).
@@ -115,7 +117,8 @@ CLAUDE.md (Principi, Convenzioni del codice); qui i dettagli che servono a segui
 - **Ogni funzione si misura:** i tempi vanno nel pannello F12, i casi lenti nel registro (vedi
   "Misure e diagnostica").
 - **Stato di una finestra o del processo:** uno `static` nuovo che riguarda una finestra è
-  `thread_local` (con vettori o stringhe: un puntatore in `winStateNew`, usato con `ZF_WIN`); un
+  `thread_local` (con vettori o stringhe: un puntatore in `winStateNew`, o in `coreStateNew` se è di
+  `core/`, usato con `ZF_WIN`); un
   thread di lavoro non legge lo stato della finestra e riceve la finestra nella richiesta. Il
   dettaglio è in "Avvio, finestra e rendering", "Stato della finestra".
 
@@ -148,7 +151,8 @@ dentro `PopupMenu`, che sarebbe `A.menu.x.side` (le due alternative sono in `ide
 (`core/loop.cpp`), che misura il messaggio, conta i cicli modali (`g_modalCalls`) e lo dà a
 `uiWndProc`. Questa tiene quelli uguali per ogni app (area non client, `WM_SIZE`, DPI, GPU, i
 timer del motore, con i numeri da 101: GPU, tooltip, aggiornamento; i risultati delle icone e
-dell'aggiornamento, il riavvio), chiamando prima il richiamo dell'app quando serve (`appInput` per mouse e
+dell'aggiornamento, il riavvio, le impostazioni dalle altre finestre; a `WM_DESTROY` toglie la
+finestra dall'attesa dell'aggiornamento, poi lo passa all'app), chiamando prima il richiamo dell'app quando serve (`appInput` per mouse e
 tastiera, `appResized`, `appDpiChanged`); quelli che non tiene vanno a `appWndProc` di [z]f.
 
 **Il frame:** `render()` fa il tempo, le animazioni, il Present e l'attesa del vsync, e chiede
@@ -183,10 +187,10 @@ avviso e F12: se un file di `core/` usa qualcosa di [z]f, non compila.
 | `zip.cpp` | archivi zip in sola lettura: directory centrale (zip64), albero delle cartelle in memoria, inflate e CRC nostri, estrazione su un thread |
 | `lnk.cpp` | lettore dei collegamenti di Windows (.lnk), senza la shell; percorsi di rete di Windows |
 | `menu-extra.h` | i campi di [z]f nel menu del motore (`MenuExtra`), con `SideItem` e `ColValue` che le servono; prima di `core/ui.h` |
-| `core/ui.h` | lo stato dell'interfaccia di una finestra (`UiState`, `UI`), il menu (`PopupMenu`, `MenuItem`), `HoverFade`, `px()` |
+| `core/ui.h` | lo stato dell'interfaccia di una finestra (`UiState`, `UI`), il menu (`PopupMenu`, `MenuItem`), `HoverFade`, `px()`, l'altezza di una riga (`rowHeightNow`) |
 | `core/anim.h` | le animazioni: `approach`, `hoverFadeUpdate`/`hoverAlpha`/`hoverFadeMoved`, `easeOut` |
 | `core/app-richiami.h` | i richiami: ciò che il motore chiede all'app, dichiarato qui e definito da [z]f (`appMenuExec`, `appItemIcon`, `appTipBuild`, `appSettingsText`, `appShortcuts`, `notice`…), ognuno con chi lo chiama |
-| `core/icons.cpp` | icone della shell su un thread dedicato (`iconForKey`, `iconReal`, `iconExt`), atlante BGRA, `drawIcon`; da dove prende l'icona una voce lo dice l'app (`icons.cpp` di [z]f) |
+| `core/icons.cpp` | icone della shell su un thread dedicato (`iconForKey`, `iconReal`, `iconExt`), atlante BGRA, `drawIcon`, la misura alla scala della finestra (`iconSetScaled`); da dove prende l'icona una voce lo dice l'app (`icons.cpp` di [z]f) |
 | `core/shortcuts.cpp` | le scorciatoie: tasti (`ShortcutKey`, `K`), gruppi (`ShortcutGroup`), nome del tasto (`keyName`), il comando di un tasto (`shortcutCmd`), la scorciatoia di una voce di menu (`shortcutFor`, `shortcutsOf`); la tabella la dà l'app con `appShortcuts` |
 | `core/draw.cpp` | il disegno comune: pannelli sovrapposti (`panelEnter`, `drawPanel`), voci e barre di scorrimento degli elenchi (`drawPanelItem`, `drawPanelScroll`/`H`, `panelThumb`), `drawSpinner`, `drawTextRight`, `drawCursorLabel`, `drawMarqueeRect`, barre in fondo (`drawBarBand`, `drawBarView`/`barViewW`, `drawBarCount`), `withThousands` |
 | `core/menu.cpp` | il menu: misura e posto (`menuPlace`), voci (`menuAdd`, `menuSep`), scorrimento, mouse (`menuHit`), tastiera (`menuKey`), disegno (`drawMenu`); la scelta va a `appMenuExec` |
@@ -195,10 +199,10 @@ avviso e F12: se un file di `core/` usa qualcosa di [z]f, non compila.
 | `core/chrome.cpp` | la cornice comune: area non client (`chromeNcCalcSize`, `chromeNcHitTest`, che chiede all'app con `appTitleHit` se un punto della barra del titolo è suo), – □ × (`chromeSysRect`, `chromeSysExec`, `drawChromeSys`), menu di sistema (`chromeSysMenu`: `DefWindowProc` non lo apre, perché la barra del titolo per lui è area client), icona della finestra (`winIconSet`) |
 | `win-extra.h` | i campi di [z]f in una finestra da aprire (`WinStartExtra`: cartella, profilo, riavvio, menu del launcher…); prima di `core/windows.cpp` |
 | `core/windows.cpp` | le finestre del processo: elenco (`winsEach`, `winsRemove`), le impostazioni passate alle altre (`winsShare`, `WM_APP_SETTINGS`, unite da `settingsMerge`), `WinStart` e il posto (`placeParse`, `placeText`, `winPlaceSet`, `winPutBehind`); le finestre per il riavvio (`winsSerialize`) e il messaggio alle altre del processo (`othersPost`) |
-| `core/settings.cpp` | la cartella dei dati (`zfDataPath`, da `ZF_ID`), la scrittura atomica in background (`saveDataAsync`), il tema (`themeStart`, `themeApply`), `impostazioni.txt`: le chiavi del motore (dimensione, carattere, tema, animazioni, aggiornamenti), le altre con `appSettingsText`/`appSettingsApply`; la dimensione del testo (`fontSizeStep`) |
+| `core/settings.cpp` | la cartella dei dati (`zfDataPath`, da `ZF_ID`), la scrittura atomica in background (`saveDataAsync`), il tema (`themeStart`, `themeApply`), `impostazioni.txt`: le chiavi del motore (dimensione, carattere, tema, animazioni, aggiornamenti), le altre con `appSettingsText`/`appSettingsApply`; la dimensione del testo (`fontSizeStep`); le impostazioni da un'altra finestra (`settingsFromOther`, con `appSettingsOtherBefore`/`appSettingsOther`) |
 | `core/update.cpp` | aggiornamento automatico dalle Release di GitHub (WinHTTP, JSON, versioni, impronta e firma con CNG), scambio dell'exe, riavvio di tutte le finestre (`--riavvio`, `--finestra`; il resto lo aggiunge l'app con `appRestartSave`/`appRestartArgs`), icona di stato; nomi e tag da `id.h` (`ZF_NAME`, `ZF_FILE`, `ZF_TAG`) |
 | `core/hybrid.cpp` | WARP all'avvio, poi passaggio alla GPU (`appBusy` dice se l'app è in un trascinamento, `appDeviceChanged` le passa il device nuovo); il device di una finestra che parte (`winGfxStart`); la finestra figlia che disegna (`viewRegister`); GPU persa, ricreata una volta per tutte |
-| `core/loop.cpp` | il frame (`render`: tempo, animazioni, Present, attesa del vsync; il contenuto lo disegna l'app con `appDrawWindow`), il ciclo dei messaggi (`loopStep`), `noteVsyncWait`, i messaggi comuni della finestra (`uiWndProc`: area non client, dimensione, DPI, GPU, i timer del motore, i risultati delle icone e dell'aggiornamento, il riavvio) chiamati prima di quelli dell'app (`appWndProc`) da `uiWindowProc`, con la misura dei messaggi lenti |
+| `core/loop.cpp` | il frame (`render`: tempo, animazioni, Present, attesa del vsync; il contenuto lo disegna l'app con `appDrawWindow`), il ciclo dei messaggi (`loopStep`), `noteVsyncWait`, i messaggi comuni della finestra (`uiWndProc`: area non client, dimensione, DPI, GPU, i timer del motore, i risultati delle icone e dell'aggiornamento, il riavvio, le impostazioni dalle altre finestre, `WM_DESTROY` per l'aggiornamento) chiamati prima di quelli dell'app (`appWndProc`) da `uiWindowProc`, con la misura dei messaggi lenti |
 | `app.h` / `app.cpp` | stato (`App`, con la base `UiState` dell'interfaccia e la base `PaneState` del riquadro attivo: `ListPane` della lista, `ListNav` della sua navigazione, schede e anteprima); layout, selezione, filtro, navigazione, ricariche |
 | `columns.cpp` | colonne della lista: ordine, titoli, testo delle celle, quali si vedono, estensioni nascoste; valori di una colonna per il filtro e i gruppi (`groupsBuild`) |
 | `dirsize.cpp` | dimensione totale delle cartelle su un thread (urgenti per il tooltip, coda di sfondo per la colonna), cache |
@@ -217,11 +221,12 @@ avviso e F12: se un file di `core/` usa qualcosa di [z]f, non compila.
 | `crumbs.cpp` | percorso a segmenti cliccabili, menu delle sottocartelle |
 | `tooltip-extra.h` | i campi di [z]f nel tooltip del motore (`TooltipExtra`), i tipi (`TipKind`) e le informazioni del thread (`TipInfo`); prima di `core/tooltip.cpp` |
 | `core/tooltip.cpp` | il tooltip: stato (`Tooltip`, `T`), righe (`tipRow`, `InfoRows`), `tipShow`, `tipHide`, disegno; i timer `TIMER_TIP`, `TIMER_TIP_INFO` (`tipOnTimer`, da `uiWndProc`; se aspettare le informazioni dal thread lo dice l'app con `appTipWait`). Dopo i moduli di [z]f che servono a `TooltipExtra` (`app.h` dichiara `tipHide` e `drawTooltip` per quelli prima) |
+| `core/stato.cpp` | lo stato del motore di una finestra: `coreStateNew` (caratteri, tooltip, `WinLive`, icone) e `coreStateFree` (code delle icone, oggetti GDI, device, icone della finestra, poi lo stato), chiamati da `winStateNew`/`winStateFree`; `stateDelete`. Dopo `core/tooltip.cpp` |
 | `tooltip.cpp` | tooltip di [z]f: che cosa c'è sotto il mouse (`tipTarget`), contenuto (`tipBuild`), informazioni lette su un thread (anche per l'anteprima) |
 | `preview.cpp` | pannello di anteprima: immagini (WIC), testo (con la selezione e la copia), testo formattato (JSON, XML, Markdown letto, anche lui con la selezione), cartelle come seconda lista (`ListPane`), informazioni; lettura e decodifica su un thread |
 | `panes.cpp` | riquadri della finestra: il riquadro attivo nei campi di `App`, gli altri nella loro `Pane`; `PaneOn` per renderne attivo un altro per un momento, la consegna dei risultati al riquadro che li ha chiesti, la ricostruzione dei riquadri salvati (`panesRestore`) |
 | `thumbs.cpp` | vista a icone: miniature (cache di Windows, WIC, shell, icone) su thread, atlante sulla GPU, per la lista e l'anteprima (`ThClient`); zoom e vista per cartella (`viste.txt`) |
-| `options.cpp` | pannello delle opzioni, tabella delle scorciatoie (`kShortcuts`, anche per i menu; al motore con `appShortcuts`), versione, il pulsante dell'aggiornamento (`updAction`) |
+| `options.cpp` | pannello delle opzioni, tabella delle scorciatoie (`kShortcuts`, anche per i menu; al motore con `appShortcuts`), versione, il pulsante dell'aggiornamento (`updAction`), le impostazioni da un'altra finestra per [z]f (`appSettingsOtherBefore`, `appSettingsOther`) |
 | `runcmd.cpp` | file e comandi scritti in "Vai a": cosa si esegue e con quali parametri (`runAnalyze`, solo su un thread; provato da `prove\vai-a-esegue-prova.cpp`) |
 | `goto.cpp` | "Vai a": cartelle recenti (`recenti.txt`), ricerca fuzzy, sottocartelle lette su un thread, pannello, riga "Esegui" |
 | `drag.cpp` | trascinamento dei file: sorgente (oggetto dati della shell), destinazione (IDropTarget), rilascio alla shell su un thread |
@@ -351,8 +356,10 @@ avviso e F12: se un file di `core/` usa qualcosa di [z]f, non compila.
     riguardano (`F`, `FI`, `FM`, `FS`, `CB`, `CH`, `DD`, `GT`, `MQ`, `OP`, `PV`, `PM`, `PF`, `T`,
     `UH`, `I`, `TH`, `DSW`) e i loro `static` (osservatori, menu, barra laterale, appunti, zip…)
     sono `thread_local`; le strutture con vettori, stringhe e mappe sono puntatori `thread_local`,
-    creati tutti da `winStateNew` (`main.cpp`) e usati col nome di sempre attraverso `ZF_WIN`
-    (`base.h`); `UI` non è creato a parte, è la base `UiState` di `A`; i valori semplici sono `thread_local` diretti, con inizializzazione costante;
+    usati col nome di sempre attraverso `ZF_WIN` (`base.h`); i valori semplici sono `thread_local`
+    diretti, con inizializzazione costante;
+  - chi crea i puntatori: `winStateNew` (`main.cpp`) quelli di [z]f, e chiama `coreStateNew`
+    (`core/stato.cpp`) per quelli del motore; `UI` non è creato a parte, è la base `UiState` di `A`;
   - restano del processo le cache e le loro code (`IS`, `THS`, `DS`, `LK`, zip), impostazioni e
     scritture (`g_saveLock`…), le modifiche ai profili in attesa di scrittura (`g_profOps`, numerate
     da `g_profOpGen`), la sessione in `schede.txt` (`g_session`, `g_sessionLock`, `tabs.cpp`),
@@ -467,11 +474,13 @@ avviso e F12: se un file di `core/` usa qualcosa di [z]f, non compila.
   - **avvio grafico**: l'avvio ibrido (WARP, poi GPU) è solo della prima; le altre disegnano subito
     sul device del processo con una swapchain loro (sopra, "il device è del processo");
   - **liberare alla chiusura** (`winStateFree`): ferma gli osservatori, toglie richieste e risultati
-    della finestra dalle code di icone e miniature (`iconsWindowClosed`, `thumbsWindowClosed`;
-    quelli in lavorazione su un thread non entrano più, `WinLive::closed`), rilascia le code di
-    dimensioni e collegamenti se erano sue (`bgQueuesClosed`: le riprende la prossima finestra che
-    si attiva), chiude i suoi thread del menu della shell (`shellMenusClose`), toglie l'aggancio dei
-    dialoghi, libera caratteri GDI, device, OLE e gli oggetti di `winStateNew`;
+    della finestra dalla coda delle miniature (`thumbsWindowClosed`; quelli in lavorazione su un
+    thread non entrano più, `WinLive::closed`), rilascia le code di dimensioni e collegamenti se
+    erano sue (`bgQueuesClosed`: le riprende la prossima finestra che si attiva), toglie l'aggancio
+    dei dialoghi, libera le texture dei riquadri;
+  - poi quello del motore (`coreStateFree`: code delle icone, che mettono `WinLive::closed`,
+    caratteri GDI, device, icone della finestra e i suoi stati); dopo, perché contano su `closed`, i
+    thread del menu della shell (`shellMenusClose`); infine OLE e gli oggetti di `winStateNew`;
   - **i messaggi rimasti in coda**: `WM_DESTROY` libera per ultimo, dopo `saveFlush`, i `WM_APP_*`
     con un puntatore (`workDrain`; `DestroyWindow` svuota la coda senza liberarli). Il timer
     dei tentativi di profili.txt passa a un'altra finestra (`profilesTimerHandOff`). La prima
@@ -492,12 +501,15 @@ avviso e F12: se un file di `core/` usa qualcosa di [z]f, non compila.
   - **la stessa impostazione in due finestre insieme**: ogni cambio ha un numero d'ordine preso con
     il lock (`g_setSeq`); una riga ricevuta vale solo se è più nuova dell'ultimo cambio fatto qui
     sulla stessa chiave (`A.setSeq`), così finisce uguale in tutte;
-  - **chi le riceve** (`settingsFromOther`, `options.cpp`) le applica con quello che si portano
-    dietro (carattere e voce in vista, tema, colonne nascoste con `colHidden`, larghezze, dimensione
-    delle cartelle, anteprima formattata; menu e tooltip aperti si chiudono) e non salva; arrivate
-    prima del file le segna tra le chiavi cambiate (`A.setEarly`), che valgono sopra il file. Una
-    finestra nuova riceve, entrando in `g_wins`, le righe cambiate da quando il processo è partito
-    (`g_setShared`): un cambio appena fatto può non essere ancora scritto;
+  - **chi le riceve** è il motore (`settingsFromOther`, `core/settings.cpp`, da `uiWndProc`): le
+    applica con carattere e tema, chiude menu e tooltip aperti e non salva; arrivate prima del file
+    le segna tra le chiavi cambiate (`UI.setEarly`), che valgono sopra il file. Una finestra nuova
+    riceve, entrando in `g_wins`, le righe cambiate da quando il processo è partito (`g_setShared`):
+    un cambio appena fatto può non essere ancora scritto;
+  - **quello che si portano dietro le chiavi di [z]f** (`options.cpp`): `appSettingsOtherBefore` si
+    segna il prima (voce in vista, colonne, larghezze, dimensione delle cartelle, anteprima
+    formattata), `appSettingsOther` rifà voce in vista, colonne nascoste con `colHidden`, layout,
+    dimensione delle cartelle e anteprima formattata; il menu si chiude se cambiano le colonne;
     - *Perché un messaggio e non una copia con un lock:* ogni finestra legge le sue impostazioni a
       ogni frame; con una copia del processo il lock si pagherebbe sempre, il messaggio solo quando
       un'impostazione cambia (una volta per finestra, poche righe di testo). Misurato: il messaggio
@@ -2761,9 +2773,9 @@ di comando.
   la finestra prende la misura del pannello e `m.x = m.y = 0`. `render()` con `A.menuWin` salta
   layout e anteprime e disegna solo `drawMenu` (il resto di un frame di una finestra normale è in
   `appDrawWindow`).
-  - `A.rowH` si calcola con `rowHeightNow` (`app.cpp`, la formula di `layout()`), dopo i preferiti,
-    perché il corpo del testo arriva con le impostazioni; `layout()` qui non gira e senza `menuPlace`
-    farebbe le voci alte zero.
+  - `A.rowH` si calcola con `rowHeightNow` (`core/ui.h`, la formula di `layout()`), dopo i
+    preferiti, perché il corpo del testo arriva con le impostazioni; `layout()` qui non gira e senza
+    `menuPlace` farebbe le voci alte zero.
 - **Chiusura:** `menuClose` posta `WM_CLOSE`; Esc, il clic fuori (il mouse è catturato),
   `WM_ACTIVATE` inattivo e `WM_KILLFOCUS` la chiedono. Gli altri tasti del mouse e `WM_CONTEXTMENU`
   non passano a `DefWindowProc`, che libererebbe la cattura.
@@ -3258,8 +3270,14 @@ aggiornamento").
   l'avviso dice che c'è una versione nuova e un clic apre la sua pagina. Mai su un exe in rete né
   nelle build compilate con `ZF_DEV` (`build.bat z-f dev`, `build_zig.bat`): lì si controlla solo con
   un clic sull'icona (`UpdJob::checkOnly`), per vedere l'icona di stato; ci si ferma prima del
-  download e l'ora del controllo non si salva, così quello giornaliero di `z-f.exe`, che usa le
-  stesse impostazioni, non si sposta.
+  download. L'ora del controllo si salva come nella build vera, nelle impostazioni di z-f-dev, che
+  ha la sua cartella dei dati: quello giornaliero di `z-f.exe` non si sposta.
+- **Lo stato è del processo** (`U`, con `g_updLock`): lo leggono le opzioni di ogni finestra e lo
+  scrivono il controllo e il suo esito. Il controllo lo prende una finestra sola (`updCheck`, con il
+  lock); l'esito va a quella (`U.asker`). Se chiude prima, `WM_DESTROY` del motore la toglie
+  (`updWindowClosed`) e l'esito entra lo stesso nello stato (`updOrphan`, da `updFinish` o da
+  `workDrain`; nel registro "aggiornamento: esito senza finestra"): le altre finestre possono
+  controllare di nuovo. Prova: `finestre-prova.py aggiornamento`.
 - **Riavvio di tutte le finestre** (`updRestartAll`, `restartKeep`, `restartQueue`,
   `restartLaunch`): "Aggiorna" manda alle altre finestre del processo (`winsEach`) e a quelle degli
   altri processi di [z]f (`othersPost`, aperti con `--new-window`) un messaggio registrato

@@ -30,7 +30,7 @@ struct GlyphCache {
     int      fullCount = 0;    // svuotamenti dell'atlante pieno (F12)
     double   rasterMs = 0;
 };
-static thread_local GlyphCache* t_f = nullptr; // della finestra (base.h, ZF_WIN; winStateNew)
+static thread_local GlyphCache* t_f = nullptr; // della finestra (base.h, ZF_WIN; coreStateNew)
 #define F ZF_WIN(t_f, "F")
 
 // Icone dell'interfaccia: il font di icone di Windows (Segoe Fluent Icons su Windows 11, Segoe MDL2
@@ -42,7 +42,7 @@ struct IconFont {
     bool ok = false;
     std::unordered_map<uint32_t, Glyph> map;
 };
-static thread_local IconFont* t_fi = nullptr; // della finestra (base.h, ZF_WIN; winStateNew)
+static thread_local IconFont* t_fi = nullptr; // della finestra (base.h, ZF_WIN; coreStateNew)
 #define FI ZF_WIN(t_fi, "FI")
 
 // Carattere a spaziatura fissa del testo nell'anteprima (codice, log): l'unica eccezione al
@@ -56,7 +56,7 @@ struct MonoFont {
     bool has[128];
     std::unordered_map<uint32_t, Glyph> map;
 };
-static thread_local MonoFont* t_fm = nullptr; // della finestra (base.h, ZF_WIN; winStateNew)
+static thread_local MonoFont* t_fm = nullptr; // della finestra (base.h, ZF_WIN; coreStateNew)
 #define FM ZF_WIN(t_fm, "FM")
 
 // Caratteri del Markdown letto (DESIGN.md §4, seconda eccezione): nel carattere dell'interfaccia,
@@ -74,7 +74,7 @@ struct StyleFont {
     std::unordered_map<uint32_t, Glyph> map;
 };
 struct StyleFonts { StyleFont f[SF_COUNT]; };
-static thread_local StyleFonts* t_fs = nullptr; // della finestra (base.h, ZF_WIN; winStateNew)
+static thread_local StyleFonts* t_fs = nullptr; // della finestra (base.h, ZF_WIN; coreStateNew)
 #define FS (ZF_WIN(t_fs, "FS").f)
 
 // Codici delle icone (uguali nei due font)
@@ -124,7 +124,7 @@ static void glyphDib() {
     F.tmp.resize((size_t)F.bw * F.bh);
 }
 
-// La finestra chiude (winStateFree): caratteri, DC e bitmap dei glifi sono oggetti GDI, che una
+// La finestra chiude (coreStateFree): caratteri, DC e bitmap dei glifi sono oggetti GDI, che una
 // finestra chiusa lascerebbe al processo fino all'uscita. Prima il DC, che lascia libero quello che
 // aveva selezionato
 static void textRelease() {

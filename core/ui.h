@@ -130,9 +130,13 @@ struct UiState {
 };
 
 // Lo stato dell'interfaccia della finestra di questo thread (base.h, ZF_WIN). Punta alla base UiState
-// dell'App della finestra: lo imposta winStateNew, quando crea l'App
+// dello stato dell'app: lo imposta l'app quando lo crea, prima di coreStateNew (in [z]f winStateNew)
 static thread_local UiState* t_ui = nullptr;
 #define UI ZF_WIN(t_ui, "UI")
 
 // Misura del tema (px a scala 100%) → pixel interi alla scala DPI corrente
 static inline float px(float v) { return floorf(v * UI.scale); }
+
+// L'altezza di una riga (e di una voce di menu) col corpo del testo e la scala di adesso: la misura di
+// UI.rowH nel layout di ogni app. Non px(): vedi ROW_EXTRA in theme.h
+static inline float rowHeightNow() { return (float)(F.lineH + (int)lroundf(ui::ROW_EXTRA * UI.scale)); }

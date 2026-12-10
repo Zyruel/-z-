@@ -100,7 +100,7 @@ constexpr float EDGE = 2;          // barre d'accento: cursore, scheda attiva, b
 constexpr float R_S = 4, R_M = 8;
 constexpr float PILL_W = 3;        // indicatore del cursore: pillola verticale come in Windows 11
 // Altezza riga = altezza del testo + ROW_EXTRA. Eccezione voluta a px(): si arrotonda al più vicino
-// (layout, app.cpp), che dà comunque pixel interi; per difetto le righe sarebbero 1 px più basse a
+// (rowHeightNow, core/ui.h), che dà comunque pixel interi; per difetto le righe sarebbero 1 px più basse a
 // 150%, 175% e 250%, rispetto a come [z]f è sempre stato
 constexpr float ROW_EXTRA = 9;
 constexpr float PATH_BAR = 1.45f;  // altezza della riga del percorso, in righe

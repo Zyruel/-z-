@@ -142,7 +142,7 @@ static void panesWatchStop() {
 }
 
 // La finestra chiude (winStateFree, prima del device): i riquadri non attivi lasciano texture, riga
-// del percorso e anteprima, come quello attivo fa con winDelete
+// del percorso e anteprima, come quello attivo fa con stateDelete
 static void panesFree() {
     for (int k = 0; k < (int)A.panes.size(); k++) {
         if (k == A.pane) continue;

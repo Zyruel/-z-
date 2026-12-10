@@ -248,7 +248,7 @@ static void themeApply() {
 // predefiniti. Così si ricordano solo le chiavi cambiate rispetto all'avvio; arrivato il file, i loro
 // valori si rimettono sopra quelli letti e si salva (settingsLoaded).
 // I due elenchi sono della finestra (UI.setStart, UI.setEarly): ogni finestra legge il file al suo avvio.
-// Un'impostazione arrivata da un'altra finestra prima del file (in [z]f settingsFromOther) conta come
+// Un'impostazione arrivata da un'altra finestra prima del file (settingsFromOther) conta come
 // cambiata qui: il file letto dopo può essere più vecchio.
 
 // Una riga "chiave=valore" in d; con shared, anche lì: le impostazioni che arrivano alle altre
@@ -372,6 +372,39 @@ static bool settingsLoaded(const std::vector<std::wstring>& lines) {
     UI.setEarly.clear();
     std::string().swap(UI.setStart);
     return font;
+}
+
+static void tipHide(); // core/tooltip.cpp, dopo (la sua struttura vuole i campi dell'app)
+
+// WM_APP_SETTINGS (core/loop.cpp, uiWndProc): le impostazioni cambiate in un'altra finestra del
+// processo (settingsShare). Non si salvano: impostazioni.txt l'ha già scritto quella finestra. seq è il
+// numero d'ordine del cambio (winsShare): una riga di una chiave cambiata qui dopo (UI.setSeq) è più
+// vecchia e si salta, così la stessa impostazione cambiata insieme in due finestre finisce uguale in
+// tutte e due. Qui carattere e tema; quello che si portano dietro le chiavi dell'app, come quando
+// l'utente le cambia qui, lo fa l'app (appSettingsOtherBefore, appSettingsOther)
+static void settingsFromOther(std::string* s, uint64_t seq) {
+    std::vector<std::wstring> lines;
+    for (size_t i = 0, e; (e = s->find("\r\n", i)) != std::string::npos; i = e + 2) {
+        auto mine = UI.setSeq.find(s->substr(i, s->find('=', i) - i));
+        if (mine == UI.setSeq.end() || mine->second < seq) lines.push_back(fromUtf8(s->substr(i, e - i)));
+    }
+    delete s;
+    if (!UI.setRead) // il file letto dopo può essere più vecchio: queste valgono sopra (settingsLoaded)
+        for (const std::wstring& l : lines) {
+            std::string k = toUtf8(l.substr(0, l.find(L'=')));
+            if (std::find(UI.setEarly.begin(), UI.setEarly.end(), k) == UI.setEarly.end()) UI.setEarly.push_back(k);
+        }
+    int theme = UI.theme;
+    appSettingsOtherBefore();
+    bool font = settingsApply(lines);
+    UI.setShared.clear();
+    settingsText(&UI.setShared); // arrivano solo le righe cambiate: le altre restano quelle di qui
+    // Un menu o un tooltip aperti qui mostrerebbero il prima: si chiudono, come quando l'utente fa altro
+    if (font || UI.theme != theme) { menuClose(); tipHide(); }
+    if (font) fontCreate(UI.scale);
+    if (UI.theme != theme) themeApply();
+    appSettingsOther(font);
+    UI.dirty = true;
 }
 
 // Ctrl +/−: dimensione del testo; delta 0 = predefinita. La mette l'app (appFontSize), che sa cosa

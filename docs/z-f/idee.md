@@ -248,6 +248,11 @@ con il motivo (proposto da Claude, scelto da Zyruel). Non scelti:
 - **Rotellina e Ctrl+rotellina ferme anche durante il rettangolo**, come con la scheda in mano:
   scelto di tenerle come eccezione scritta, perché servono ad allungare il rettangolo oltre la
   parte visibile.
+- **Quello che ogni app rifà da sé lasciato all'app fino a [z]t** (prompt 084: `WM_APP_SETTINGS`
+  ricevuto da `settingsFromOther`, `rowHeightNow` e la misura delle icone al cambio di DPI,
+  l'elenco degli stati per finestra del motore in `winStateNew`), da spostare nel 071 quando [z]t
+  ne avesse bisogno: scelto di spostarli nel motore subito, perché [z]t deve partire da un motore
+  che non chiede di ricopiare codice di [z]f.
 
 ### "Vai a" esegue file e comandi: le strade non prese (Zyruel, 09/12/2026, prompt 054)
 

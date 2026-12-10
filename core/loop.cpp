@@ -221,6 +221,9 @@ static bool uiWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp, LRESULT* r) {
         appInput(msg, wp, lp); // prima di tutto, anche dei clic sui pulsanti di sistema
     }
     if (msg == g_msgRestart && msg) { restartBegin(false); return true; } // un'altra finestra ha cliccato "Aggiorna"
+#ifdef ZF_DEV
+    if (msg == g_msgUpdCheck && msg) { updCheck(true); return true; } // una prova chiede un controllo (windows.cpp)
+#endif
     switch (msg) {
     case WM_NCCALCSIZE:
         if (!wp) return false;
@@ -275,11 +278,16 @@ static bool uiWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp, LRESULT* r) {
         g_dpiTo = 0;
         UI.scale = HIWORD(wp) / 96.0f;
         fontCreate(UI.scale);
+        iconSetScaled();
         appDpiChanged();
         if (UI.iconMs >= 0) winIconSet(); // prima del primo frame la carica l'app
         UI.dirty = true;
         return true;
     }
+    case WM_DESTROY: // poi l'app (appWndProc), con workDrain
+        updWindowClosed();
+        return false;
+    case WM_APP_SETTINGS: settingsFromOther((std::string*)lp, (uint64_t)wp); return true;
     case WM_APP_ICON: onIconResults(); return true;
     case WM_APP_UPDATE: onUpdate((UpdJob*)lp); return true;
     case WM_APP_UPDCLEAN: onUpdClean(); return true;

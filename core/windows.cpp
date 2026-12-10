@@ -10,18 +10,26 @@ struct WinEntry { HWND hwnd; std::shared_ptr<WinLive> live; };
 // Le finestre vive, per i messaggi a tutte (impostazioni, profili scritti), anche dai thread di
 // lavoro. Una finestra entra appena creata (l'app, con g_winsLock) ed esce all'inizio di WM_DESTROY
 // (winsRemove): un messaggio mandato con il lock preso trova la finestra viva, e quello rimasto in
-// coda lo libera workDrain. Il lock si tiene solo per PostMessage, che non aspetta
+// coda lo libera workDrain. Il lock si tiene solo per PostMessage o InvalidateRect, che non aspettano
 static std::vector<WinEntry> g_wins;  // con g_winsLock
 static CRITICAL_SECTION g_winsLock;
 
 // "Riavviati con l'exe nuovo" (core/update.cpp), tra le finestre dell'app anche di altri processi:
 // registrato col nome dell'app (ZF_ID), così le build di prova non parlano con quelle vere
 static UINT g_msgRestart = 0;
+#ifdef ZF_DEV
+// Prove (prove\finestre-prova.py aggiornamento): un controllo degli aggiornamenti chiesto da fuori a
+// una finestra, come il clic sull'icona accanto alla versione, senza mouse né tastiera
+static UINT g_msgUpdCheck = 0;
+#endif
 
 // Una volta per processo, prima della prima finestra
 static void winsInit() {
     InitializeCriticalSection(&g_winsLock);
     g_msgRestart = RegisterWindowMessageW(ZF_ID L".riavvio");
+#ifdef ZF_DEV
+    g_msgUpdCheck = RegisterWindowMessageW(ZF_ID L".controlla");
+#endif
 }
 
 static void winsEach(const std::function<void(HWND, const std::shared_ptr<WinLive>&)>& f) {

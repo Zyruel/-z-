@@ -51,6 +51,13 @@ meglio o in modo diverso) e **Correzioni** (errori sistemati). Una parte senza v
   aggiornamenti da solo; una copia più vecchia non vedrà le versioni successive e andrà scaricata a
   mano.
 
+### Correzioni
+
+- **Aggiornamenti fermi dopo aver chiuso una finestra:** chiusa la finestra che aveva chiesto il
+  controllo prima della risposta, nelle opzioni delle altre l'anello girava senza fine, i clic
+  sull'icona non facevano niente e il controllo di ogni giorno non ripartiva fino al riavvio di
+  [z]f. Ora la risposta arriva lo stesso, e si può controllare di nuovo da qualunque finestra.
+
 ## 1.0.0-beta.13 (dicembre 2026)
 
 ### Novità

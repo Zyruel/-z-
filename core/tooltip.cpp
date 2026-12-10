@@ -17,7 +17,7 @@ struct Tooltip : TooltipExtra {
     std::wstring title;
     InfoRows rows;
 };
-static thread_local Tooltip* t_tip = nullptr; // della finestra (base.h, ZF_WIN; l'app lo crea con la finestra)
+static thread_local Tooltip* t_tip = nullptr; // della finestra (base.h, ZF_WIN; coreStateNew)
 #define T ZF_WIN(t_tip, "T")
 
 static void tipRow(const wchar_t* label, const std::wstring& value) { infoRow(T.rows, label, value); }

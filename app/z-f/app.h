@@ -787,4 +787,3 @@ static void sessionTouch();                          // tabs.cpp: schede o posto
 static bool winsClosing();                           // main.cpp: WM_DESTROY, true se è l'ultima finestra del processo
 static void winHidden(bool on);                      // main.cpp: questa finestra è chiusa in attesa di un'operazione sui file (o torna visibile)
 static bool winsShownLast();                         // main.cpp: dopo winsClosing: nessuna finestra visibile resta (le altre sono nascoste in attesa)
-static void settingsFromOther(std::string* s, uint64_t seq); // options.cpp: WM_APP_SETTINGS

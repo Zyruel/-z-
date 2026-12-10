@@ -55,7 +55,7 @@ static struct IconShared {
     HANDLE shellReady = nullptr;  // il thread IQ_EXT ha fatto la prima SHGetFileInfo
 } IS;
 
-// Della finestra (l'app la crea con lo stato della finestra, in [z]f winStateNew): solo il suo thread UI
+// Della finestra (coreStateNew, core/stato.cpp): solo il suo thread UI
 struct IconSys {
     std::unordered_map<std::wstring, IconEntry> cache;
     uint32_t gen = 1;
@@ -219,7 +219,8 @@ static void iconsForget() {
     LeaveCriticalSection(&IS.lock);
 }
 
-// La finestra chiude (winStateFree): le sue richieste ancora in coda e i suoi risultati non presi
+// La finestra chiude (coreStateFree; in [z]f smThread conta su closed messo qui prima di
+// shellMenusClose): le sue richieste ancora in coda e i suoi risultati non presi
 // lasciano le code del processo, che le altre finestre continuano a usare; quelli in lavorazione su
 // un thread non ci entrano più (WinLive::closed)
 static void iconsWindowClosed() {
@@ -237,6 +238,10 @@ static void iconSetSize(int size) {
     I.size = std::max(8, std::min(size, 64));
     iconsForget();
 }
+
+// Le icone della shell alla misura della scala della finestra: all'avvio (l'app, dopo iconInit) e al
+// cambio di DPI (il motore, prima di appDpiChanged)
+static void iconSetScaled() { iconSetSize((int)lroundf(ui::LIST_ICON * UI.scale)); }
 
 // Con il contesto già preso (CtxLock di onIconResults: una volta per lotto, non per icona)
 static void iconUpload(int slot, const std::vector<uint32_t>& px) {

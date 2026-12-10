@@ -52,6 +52,7 @@ struct WinStartExtra {};
 #include "../core/loop.cpp"
 struct TooltipExtra {};
 #include "../core/tooltip.cpp"
+#include "../core/stato.cpp"
 
 // --- lo stato della finestra ----------------------------------------------------------------------
 enum { CMD_MENU = 1, CMD_INFO, CMD_ERROR, CMD_CLOSE }; // i comandi: voci del menu e tasti
@@ -74,7 +75,7 @@ static const ShortcutGroup kGroups[] = { { L"Prova", kKeys, (int)(sizeof(kKeys) 
 #undef K // la macro serve solo alla tabella: un K( scritto altrove non si espande in silenzio
 
 static void layout() {
-    UI.rowH = (float)(F.lineH + (int)lroundf(ui::ROW_EXTRA * UI.scale));
+    UI.rowH = rowHeightNow();
     UI.statusH = UI.rowH;
     UI.sbW = px(ui::SCROLL_W);
     UI.padX = px(ui::PAD_X);
@@ -212,7 +213,7 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
 }
 static void appInput(UINT, WPARAM, LPARAM) {}
 static void appResized() { layout(); }
-static void appDpiChanged() { layout(); iconSetSize((int)lroundf(ui::LIST_ICON * UI.scale)); }
+static void appDpiChanged() { layout(); }
 static void appStatsRows(StatsRows& s, int part) {
     if (part == STATS_TOP) s.head(L"Motore minimo");
 }
@@ -223,6 +224,8 @@ static void appDeviceChanged(Gfx&, bool) {}
 static void appSettingsText(std::string&, std::string*) {}
 static void appSettingsApply(const std::wstring&, const std::wstring&) {}
 static void appSettingsSaving() {}
+static void appSettingsOtherBefore() {}
+static void appSettingsOther(bool font) { if (font) layout(); }
 static void appFontSize(int px) { F.px = px; fontCreate(UI.scale); layout(); }
 static bool appSlowPath(const std::wstring&) { return false; } // qui nessun aggiornamento lo chiede
 static std::string appRestartSave() { return std::string(); }
@@ -279,16 +282,10 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
     saveInit();
     winsInit();
 
-    // Lo stato della finestra (in un'app vera: winStateNew)
+    // Lo stato della finestra: quello dell'app (con dentro UiState), poi quello del motore
     t_mini = new Mini();
     t_ui = t_mini;
-    t_f = new GlyphCache();
-    t_fi = new IconFont();
-    t_fm = new MonoFont();
-    t_fs = new StyleFonts();
-    t_tip = new Tooltip();
-    t_live = new std::shared_ptr<WinLive>(std::make_shared<WinLive>());
-    t_icons = new IconSys();
+    coreStateNew();
     UI.inst = inst;
     UI.stMain = winAgeMs();
 
@@ -312,7 +309,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
     fontCreate(UI.scale);
     UI.stFont = UI.stWait = winAgeMs(); // nessuna prima lettura da aspettare
     iconInit();
-    iconSetSize((int)lroundf(ui::LIST_ICON * UI.scale));
+    iconSetScaled();
     layout();
     RECT rc;
     GetClientRect(UI.hwnd, &rc);
@@ -322,6 +319,9 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
     bool first = true;
     for (bool drew = false; loopStep(&drew);)
         if (drew && first) { first = false; UI.stFirst = winAgeMs(); winIconSet(); }
+    coreStateFree();
+    stateDelete(t_mini);
+    t_ui = nullptr;
     logFlush();
     return 0;
 }

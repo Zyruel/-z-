@@ -163,16 +163,14 @@ static LRESULT onCopyData(const COPYDATASTRUCT* cd) {
 }
 
 // Lo stato di una finestra, sul thread che la fa vivere (base.h, ZF_WIN): l'elenco intero dei
-// puntatori thread_local dei moduli, qui e solo qui. Con le parentesi: i campi senza
-// inizializzatore (le misure del layout in App) partono da zero come quando erano statici, anche
-// se arrivano messaggi (WM_NCHITTEST) prima del primo layout
+// puntatori thread_local dei moduli di [z]f, qui e solo qui (quelli del motore: coreStateNew,
+// core/stato.cpp). Con le parentesi: i campi senza inizializzatore (le misure del layout in App)
+// partono da zero come quando erano statici, anche se arrivano messaggi (WM_NCHITTEST) prima del
+// primo layout
 static void winStateNew() {
     t_app = new App();
     t_ui = t_app; // la base UiState di App: lo stato che il motore legge con UI (core/ui.h)
-    t_f = new GlyphCache();
-    t_fi = new IconFont();
-    t_fm = new MonoFont();
-    t_fs = new StyleFonts();
+    coreStateNew();
     t_cb = new CrumbBar();
     t_dd = new DragState();
     t_gt = new GotoPanel();
@@ -180,69 +178,54 @@ static void winStateNew() {
     t_op = new OptionsPanel();
     t_pv = new Preview();
     t_pm = new ProfileMenu();
-    t_tip = new Tooltip();
     t_uh = new UndoState();
     t_sm = new std::vector<SmThread>();
     t_favPending = new std::vector<FavPending>();
     t_favOpenedInReconnect = new std::vector<std::wstring>();
     t_netReconnect = new std::wstring();
     t_paneAfter = new std::vector<std::function<void()>>();
-    t_live = new std::shared_ptr<WinLive>(std::make_shared<WinLive>());
     t_pf = new Profiles();
     t_th = new Thumbs();
-    t_icons = new IconSys();
     t_dsw = new DsPending();
     t_fd = new FileDialogs();
 }
 
-template <class X> static void winDelete(X*& p) { delete p; p = nullptr; } // non T: è la macro del tooltip
-
 // La finestra ha finito, dopo il suo ciclo dei messaggi, e il processo resta per le altre: quello
 // che è suo si libera (DESIGN §7). Prima ciò che tiene qualcosa fuori dalla memoria della
-// finestra: gli osservatori (tengono aperte le cartelle), le richieste nelle code del processo, il
-// device, gli oggetti GDI, OLE; poi lo stato stesso. I messaggi rimasti in coda li ha liberati
-// WM_DESTROY (workDrain)
+// finestra: gli osservatori (tengono aperte le cartelle), le richieste nelle code del processo, le
+// texture dei riquadri, poi il motore (coreStateFree: code delle icone, oggetti GDI, device e il suo
+// stato), i thread del menu della shell, OLE; poi lo stato di [z]f. I messaggi rimasti in coda li ha liberati WM_DESTROY (workDrain)
 static void winStateFree() {
     double t0 = nowMs();
     stopWatch();
     previewWatchPath(std::wstring(), false);
     panesWatchStop(); // anche quelli dei riquadri non attivi
-    iconsWindowClosed();
     thumbsWindowClosed();
     bgQueuesClosed();
-    shellMenusClose();
     if (FD.hook) { UnhookWinEvent(FD.hook); FD.hook = nullptr; }
-    textRelease();
     panesFree();
-    gfxRelease(G);
+    coreStateFree();
+    shellMenusClose(); // dopo coreStateFree, che mette WinLive::closed: un WM_QUIT perso, smThread lo capisce da closed
     oleDone();
-    winIconRelease();
-    winDelete(t_app);
+    stateDelete(t_app);
     t_ui = nullptr; // era dentro App
-    winDelete(t_f);
-    winDelete(t_fi);
-    winDelete(t_fm);
-    winDelete(t_fs);
-    winDelete(t_cb);
-    winDelete(t_dd);
-    winDelete(t_gt);
-    winDelete(t_mq);
-    winDelete(t_op);
-    winDelete(t_pv);
-    winDelete(t_pm);
-    winDelete(t_tip);
-    winDelete(t_uh);
-    winDelete(t_sm);
-    winDelete(t_favPending);
-    winDelete(t_favOpenedInReconnect);
-    winDelete(t_netReconnect);
-    winDelete(t_paneAfter);
-    winDelete(t_live);
-    winDelete(t_pf);
-    winDelete(t_th);
-    winDelete(t_icons);
-    winDelete(t_dsw);
-    winDelete(t_fd);
+    stateDelete(t_cb);
+    stateDelete(t_dd);
+    stateDelete(t_gt);
+    stateDelete(t_mq);
+    stateDelete(t_op);
+    stateDelete(t_pv);
+    stateDelete(t_pm);
+    stateDelete(t_uh);
+    stateDelete(t_sm);
+    stateDelete(t_favPending);
+    stateDelete(t_favOpenedInReconnect);
+    stateDelete(t_netReconnect);
+    stateDelete(t_paneAfter);
+    stateDelete(t_pf);
+    stateDelete(t_th);
+    stateDelete(t_dsw);
+    stateDelete(t_fd);
     hitchLog("finestra chiusa: liberata", 0, nowMs() - t0); // device e stato compresi
 }
 
@@ -390,8 +373,8 @@ static int winRun(WinStart& s) {
     sessionTouch();
     sessionReopenArm(); // aperta mentre il file dice "riaperto=" (dopo un crash)
     fontCreate(A.scale);
-    if (s.first) iconInit(); // una volta per processo, prima di iconSetSize: inizializza il lock
-    iconSetSize((int)lroundf(ui::LIST_ICON * A.scale));
+    if (s.first) iconInit(); // una volta per processo, prima di iconSetScaled: inizializza il lock
+    iconSetScaled();
     A.stFont = winAgeMs();
     RECT rc;
     GetClientRect(A.hwnd, &rc);

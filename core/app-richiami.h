@@ -31,6 +31,8 @@ static void appDeviceChanged(Gfx& old, bool kept); // onGpuReady, gpuAdopt: la f
 static void appSettingsText(std::string& d, std::string* shared); // settingsText: le righe dell'app in impostazioni.txt (settingsPut; con shared anche quelle che arrivano alle altre finestre)
 static void appSettingsApply(const std::wstring& k, const std::wstring& v); // settingsApply: una chiave letta che non è del motore
 static void appSettingsSaving();                // settingsSave: prima del testo (in [z]f le schede salvate, con l'anteprima di ogni riquadro)
+static void appSettingsOtherBefore();           // settingsFromOther: arrivano impostazioni da un'altra finestra; prima di applicarle, l'app si segna quello che le serve per riconoscere cosa cambia
+static void appSettingsOther(bool font);        // settingsFromOther: applicate (carattere e tema già rifatti, font: il carattere è cambiato); l'app rifà quello che le sue chiavi si portano dietro
 static void appFontSize(int px);                // fontSizeStep: il testo cambia dimensione: l'app mette F.px, ricrea il carattere e rifà le sue misure
 
 // Aggiornamento (core/update.cpp)

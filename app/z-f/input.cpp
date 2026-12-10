@@ -326,10 +326,9 @@ static void onChar(wchar_t c) {
 }
 
 // --- i richiami dei messaggi del motore (core/loop.cpp, uiWndProc) ----------------------------
-// Il DPI della finestra è cambiato (scala e carattere li ha già rifatti il motore; l'icona della
-// finestra la rifà dopo)
+// Il DPI della finestra è cambiato (scala, carattere e misura delle icone della shell li ha già rifatti
+// il motore; l'icona della finestra la rifà dopo)
 static void appDpiChanged() {
-    iconSetSize((int)lroundf(ui::LIST_ICON * A.scale));
     titleHoldRelease(); // larghezze tenute in pixel della scala di prima
     layout(); // in griglia il riquadro delle miniature cambia: si rifanno alla misura nuova
 }
@@ -492,9 +491,6 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         return 0;
     case WM_APP_PROFAPPLY:
         onProfApply((ProfApply*)lp);
-        return 0;
-    case WM_APP_SETTINGS:
-        settingsFromOther((std::string*)lp, (uint64_t)wp);
         return 0;
     case WM_APP_NET:
         onNetDone((NetJob*)lp);
@@ -661,6 +657,7 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         if (wp == 19) { onDayChange(false); return 0; } // mezzanotte: filtri e gruppi per data
         if (wp == 14) { zipOnTimer(); return 0; } // estrazione da uno zip che dura
         if (wp == 17) { panesWatchTimer(17); return 0; } // cartella dell'anteprima cambiata: al massimo una rilettura ogni WATCH_BATCH
+        if (wp == 16) return 0; // --prova-avvio (main.cpp): sveglia solo il ciclo, finché la prova chiude la finestra; niente frame
         A.dirty = true;
         return 0;
     case WM_KEYDOWN:

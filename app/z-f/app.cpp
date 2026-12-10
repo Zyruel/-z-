@@ -215,10 +215,6 @@ static float sideMaxW() {
     return std::max(px(ui::SIDE_MIN), std::min(floorf(G.w * ui::SIDE_MAX), (float)G.w - mn));
 }
 
-// L'altezza di una riga (e di una voce di menu) col corpo del testo e la scala di adesso. Non px():
-// vedi ROW_EXTRA in theme.h. Anche il menu del launcher (launcher.cpp), dove layout() non gira
-static float rowHeightNow() { return (float)(F.lineH + (int)lroundf(ui::ROW_EXTRA * A.scale)); }
-
 static void layout() {
     if (g_inPane) { g_paneAfter.push_back(layout); return; } // App è l'anteprima (PaneScope): all'uscita
     if (g_paneOther) { g_paneLayout = true; return; }        // un riquadro non attivo (PaneOn): all'uscita

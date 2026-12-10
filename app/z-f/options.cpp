@@ -256,49 +256,47 @@ static void separateWindowsToggle() {
     othersPost(g_msgSeparate, A.separateWindows ? 1 : 0);
 }
 
-// WM_APP_SETTINGS: le impostazioni di [z]f cambiate in un'altra finestra del processo (settingsShare),
-// con quello che ognuna si porta dietro anche qui, come in optionsExec, fontSizeStep e nel menu delle
-// colonne. Non si salvano: impostazioni.txt l'ha già scritto quella finestra. seq è il numero d'ordine
-// del cambio (winsShare): una riga di una chiave cambiata qui dopo (A.setSeq) è più vecchia e si salta,
-// così la stessa impostazione cambiata insieme in due finestre finisce uguale in tutte e due
-static void settingsFromOther(std::string* s, uint64_t seq) {
-    std::vector<std::wstring> lines;
-    for (size_t i = 0, e; (e = s->find("\r\n", i)) != std::string::npos; i = e + 2) {
-        auto mine = A.setSeq.find(s->substr(i, s->find('=', i) - i));
-        if (mine == A.setSeq.end() || mine->second < seq) lines.push_back(fromUtf8(s->substr(i, e - i)));
-    }
-    if (!A.setRead) // il file letto dopo può essere più vecchio: queste valgono sopra (settingsLoaded)
-        for (const std::wstring& l : lines) {
-            std::string k = toUtf8(l.substr(0, l.find(L'=')));
-            if (std::find(A.setEarly.begin(), A.setEarly.end(), k) == A.setEarly.end()) A.setEarly.push_back(k);
-        }
-    int theme = A.theme, first = firstVisibleItem();
-    uint32_t colOn = A.colOn;
-    bool dirSizes = A.dirSizes, prevFormat = A.prevFormat, widths = false;
+// Le impostazioni di [z]f cambiate in un'altra finestra del processo (core/settings.cpp,
+// settingsFromOther, che fa carattere e tema): quello che si portano dietro anche qui, come in
+// optionsExec, fontSizeStep e nel menu delle colonne. Prima di applicarle ci si segna il prima
+// (t_setBefore: valori semplici, thread_local diretto, base.h)
+struct SettingsBefore {
+    int first;       // la prima voce in vista: col carattere nuovo resta in vista la stessa
+    uint32_t colOn;
+    bool dirSizes, prevFormat;
     float colW[COL_COUNT];
-    memcpy(colW, A.colW, sizeof(colW));
-    bool font = settingsApply(lines);
-    delete s;
-    A.setShared.clear();
-    settingsText(&A.setShared); // arrivano solo le righe cambiate: le altre restano quelle di qui
-    for (int c = 0; c < COL_COUNT; c++) widths = widths || colW[c] != A.colW[c];
-    // Un menu o un tooltip aperti qui mostrerebbero il prima (la spunta di una colonna: un clic farebbe
-    // l'opposto di quello che si vede): si chiudono, come quando l'utente fa altro
-    if (font || colOn != A.colOn || A.theme != theme) { menuClose(); tipHide(); }
-    if (font) { fontCreate(A.scale); titleHoldRelease(); }
-    if (A.theme != theme) themeApply();
-    for (int c = 1; c < COL_COUNT; c++) if ((colOn & ~A.colOn) >> c & 1) colHidden(c);
-    if (font || widths || colOn != A.colOn) layout();
-    if (font) { scrollToItem(first); clampScroll(); } // resta in vista la stessa voce
-    if (dirSizes != A.dirSizes) { if (viewUsesDirTotals()) refilterQuiet(); dirSizeQueueCurrent(); }
-    if (prevFormat != A.prevFormat) previewFormatChanged();
-    A.dirty = true;
+};
+static thread_local SettingsBefore t_setBefore;
+
+static void appSettingsOtherBefore() {
+    SettingsBefore& b = t_setBefore;
+    b.first = firstVisibleItem();
+    b.colOn = A.colOn;
+    b.dirSizes = A.dirSizes;
+    b.prevFormat = A.prevFormat;
+    memcpy(b.colW, A.colW, sizeof(b.colW));
+}
+
+static void appSettingsOther(bool font) {
+    const SettingsBefore& b = t_setBefore;
+    bool widths = false;
+    for (int c = 0; c < COL_COUNT; c++) widths = widths || b.colW[c] != A.colW[c];
+    // La spunta di una colonna nel menu aperto: un clic farebbe l'opposto di quello che si vede
+    if (b.colOn != A.colOn) { menuClose(); tipHide(); }
+    if (font) titleHoldRelease();
+    for (int c = 1; c < COL_COUNT; c++) if ((b.colOn & ~A.colOn) >> c & 1) colHidden(c);
+    if (font || widths || b.colOn != A.colOn) layout();
+    if (font) { scrollToItem(b.first); clampScroll(); } // resta in vista la stessa voce
+    if (b.dirSizes != A.dirSizes) { if (viewUsesDirTotals()) refilterQuiet(); dirSizeQueueCurrent(); }
+    if (b.prevFormat != A.prevFormat) previewFormatChanged();
 }
 
 // Clic sull'icona accanto alla versione: aggiorna, apre la Release, o controlla di nuovo (core/update.cpp)
 static void updAction() {
-    if (U.st == UP_READY) updRestartAll();
-    else if (U.st == UP_MANUAL && !U.page.empty()) shellOpenStart(U.page); // la Release nel browser, su un thread
+    std::wstring page;
+    int st = updRead(nullptr, nullptr, &page); // lo stato è del processo, con il suo lock
+    if (st == UP_READY) updRestartAll();
+    else if (st == UP_MANUAL && !page.empty()) shellOpenStart(page); // la Release nel browser, su un thread
     else updCheck(true);
 }
 

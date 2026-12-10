@@ -457,7 +457,7 @@ static void procStart(const std::wstring& args, const std::wstring& exe, const w
 // premuto quando si fa clic: "Sposta nel Cestino" deve andare sempre nel Cestino
 struct CmdCtx { int kind = MENU_LIST, target = -1; bool bg = false, shift = false; POINT pt = { -1, -1 }; };
 
-// La colonna col non si mostra più (menu delle colonne, o un'altra finestra: settingsFromOther). Un
+// La colonna col non si mostra più (menu delle colonne, o un'altra finestra: appSettingsOther). Un
 // filtro che non si vede non resta: nemmeno nelle altre schede. Nemmeno l'ordine per quella colonna:
 // la freccia andrebbe su Nome (colArrow) con le voci ancora in un altro ordine. Si torna per nome
 // dalla A, in ogni scheda

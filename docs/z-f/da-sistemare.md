@@ -14,40 +14,14 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
 
 ## Da decidere
 
-- [ ] **Quello che ogni app della suite deve ancora rifare da sé** (controllo del prompt 081, il
-  10/12; oggi nessun difetto, lo vedrebbe la seconda app). Proposta di Claude, una per una:
-  - `WM_APP_SETTINGS` è del motore (lo manda `winsShare`), ma lo riceve `settingsFromOther` di
-    `options.cpp`: filtro di `UI.setSeq`, `setEarly`, `settingsApply`, `delete`, tema e carattere
-    nel motore, il resto (colonne, layout, anteprima) con un richiamo. Un'app senza quel `case`
-    perde la stringa a ogni cambio;
-  - l'altezza della riga (`rowHeightNow`, `app.cpp`) e la misura delle icone (`iconSetSize` in
-    `appDpiChanged`): il motore minimo le rifà uguali;
-  - gli stati per finestra del motore (`t_f`, `t_fi`, `t_fm`, `t_fs`, `t_tip`, `t_live`,
-    `t_icons`) creati dall'app in `winStateNew`: un `coreStateNew`/`coreStateFree` in `core/`.
-  Le alternative: farle prima di [z]t (prompt 071), o quando [z]t ne ha bisogno.
+- [ ] **La misura delle icone della shell si arrotonda al più vicino, non con `px()`**
+  (`iconSetScaled`, `core/icons.cpp`; controllo del prompt 084, il 10/12; il codice c'era già in
+  [z]f). `lroundf(LIST_ICON * scala)` è un secondo arrotondamento fuori da `px()`, scritto solo nel
+  commento di `theme.h`, non in DESIGN §3 tra le eccezioni (c'è solo `ROW_EXTRA`). Alle scale a
+  passi del 25% dà gli stessi pixel; a una scala personalizzata no (110%: 18 invece di 17). Le
+  strade: `px(ui::LIST_ICON)`, o l'eccezione scritta in DESIGN §3 e nella lista di `/controllo`.
 
 ## Da correggere
-
-- [ ] **Lo stato dell'aggiornamento (`U`, `core/update.cpp`) resta "in corso" se la finestra che
-  ha chiesto il controllo si chiude prima del risultato** (controllo del prompt 081, il 10/12, dal
-  codice; c'era già prima dello spostamento): `U.running` e `UP_CHECKING` tornano indietro solo in
-  `onUpdate`, e il lavoro liberato da `workDrain` non ci passa. Con due finestre, clic sull'icona
-  di stato nella seconda e chiusura subito: nell'altra l'anello resta, i clic non fanno niente e il
-  controllo giornaliero non riparte fino al riavvio. Nello stesso codice `U` è del processo ma la
-  scrivono e la leggono i thread UI di finestre diverse senza lock (`onUpdate` assegna
-  `U.version` mentre un'altra finestra la legge nelle opzioni). Da provare con due finestre, poi
-  `/zw:fix`.
-- [ ] **ARCHITETTURA dice che con `ZF_DEV` l'ora del controllo non si salva, ma `onUpdate` la
-  salva per ogni esito tranne l'errore** (controllo del prompt 081, il 10/12, dal codice; c'era già
-  prima): innocuo, z-f-dev ha la sua cartella dei dati. O il documento, o saltare il salvataggio con
-  `checkOnly`.
-- [ ] **`finestre-prova.py`: una prova del riavvio con una finestra sola, senza tastiera**
-  (prompt 081, il 10/12): `riavvio` vuole Ctrl+N e la finestra davanti, e col PC fermo da ore si
-  ferma. Lo script scritto al momento (avvia la principale, manda `z-f-dev.riavvio`, controlla
-  processo nuovo, posto e riga di comando) è passato due volte: diventa la prova `riavvio uno`.
-- [ ] **Il timer 16 di `--prova-avvio` (`main.cpp`) non ha un `case` in `appWndProc`**
-  (controllo del prompt 081, il 10/12, dal codice; c'era già prima): cade su `A.dirty = true` e non
-  si spegne, solo nella prova d'avvio, che poi chiude la finestra.
 
 - [ ] **Dopo un clic il tooltip non torna finché il mouse non esce dalla voce** (deciso da Zyruel il
   10/12, come i tooltip di Windows; motivo non detto; scartato: lasciarlo ricomparire e scriverlo in
@@ -166,13 +140,6 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
   diversi (crash possibile). Con "Vai a" aperto, `recentForget`/`recentTrim` spostano gli indici
   di `GoItem::recent`. Strada: un lock come `g_session`, il file unito una volta sola nel
   processo, il percorso al posto dell'indice.
-- [ ] **Lo stato dell'aggiornamento è del processo e resta "in controllo"** (`update.cpp`, `U`;
-  `/controllo tutto` del 062, verificato il 10/12). Chiusa la finestra che ha chiesto il controllo
-  prima dell'esito, `U.running` e `UP_CHECKING` restano per sempre (li rimette solo `onUpdate`):
-  nelle opzioni delle altre finestre l'anello gira senza fine e non parte più nessun controllo
-  fino al riavvio. In più `U.version` si scrive sul thread UI di una finestra mentre le altre lo
-  leggono per disegnare. Strada: la finestra che ha chiesto in `U`, azzerata alla sua chiusura; un
-  lock (o l'esito mandato a tutte le finestre) per le stringhe.
 - [ ] **Un gesto in corso inibisce tutto solo con la scheda in mano** (regola decisa da Zyruel il
   9/12; `/controllo tutto` del 062, verificato in `onKey` il 10/12). Gli ingressi guardano solo
   `A.tdrag.busy()` (10 punti in `input.cpp`, più `listmouse.cpp`): durante un rettangolo di

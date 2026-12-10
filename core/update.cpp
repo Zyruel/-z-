@@ -43,15 +43,32 @@ static const uint8_t kUpdKey[72] = {
 
 enum UpdState { UP_IDLE, UP_CHECKING, UP_CURRENT, UP_READY, UP_MANUAL, UP_ERROR };
 
+// Lo stato è del processo: lo scrivono e lo leggono i thread UI di tutte le finestre (l'icona nelle
+// opzioni di ognuna) e, se la finestra che ha chiesto il controllo è già chiusa, il thread di lavoro
+// (updOrphan). Tutto con g_updLock, tenuto solo per copiare; tranne base, scritto all'avvio prima
+// delle finestre e poi solo letto
 static struct Upd {
     int st = UP_IDLE;
     bool running = false;
     uint64_t gen = 0;
+    HWND asker = nullptr;  // la finestra che aspetta l'esito (WM_APP_UPDATE); nullptr se ha chiuso prima (updWindowClosed)
     std::wstring version;  // versione nuova (UP_READY, UP_MANUAL)
     std::wstring page;     // pagina della sua Release (UP_MANUAL: si scarica a mano)
     std::wstring base;     // --aggiorna-da=<url>: un server di prova al posto di GitHub (releases.json)
     double checkAt = 0;    // inizio dell'ultimo controllo: l'anello resta almeno un giro (drawUpdateIcon)
 } U;
+static SRWLOCK g_updLock = SRWLOCK_INIT;
+
+// Lo stato per chi disegna o risponde a un clic, copiato con il lock (le stringhe solo se chieste)
+static int updRead(double* checkAt = nullptr, std::wstring* version = nullptr, std::wstring* page = nullptr) {
+    AcquireSRWLockShared(&g_updLock);
+    int st = U.st;
+    if (checkAt) *checkAt = U.checkAt;
+    if (version) *version = U.version;
+    if (page) *page = U.page;
+    ReleaseSRWLockShared(&g_updLock);
+    return st;
+}
 
 static volatile LONG g_restartAll = 0; // il processo si riavvia dopo un aggiornamento (restartBegin)
 
@@ -363,7 +380,6 @@ static std::wstring oldExeName(const std::wstring& exe, const wchar_t* suffix = 
 
 // --- il lavoro sul thread -------------------------------------------------------------------
 struct UpdJob {
-    HWND hwnd;
     uint64_t gen;
     bool beta, manual;
     std::wstring exe, api;
@@ -374,10 +390,49 @@ struct UpdJob {
     double checkMs = 0, downloadMs = 0;
     int pages = 0; // pagine di Release chieste: più di una se la prima non basta a decidere (updRun)
 };
-ZF_WORK(WM_APP_UPDATE, UpdJob)
+// L'esito nello stato del processo, se è ancora quello del controllo in corso (gen). Da qualunque
+// thread. Tutte le finestre si ridisegnano (WM_PAINT mette UI.dirty): icona di stato e pallino su ⚙
+// sono in ognuna, non solo in quella che ha chiesto, che può non esserci più
+static bool updStore(const UpdJob* j) {
+    AcquireSRWLockExclusive(&g_updLock);
+    bool now = j->gen == U.gen;
+    if (now) {
+        U.running = false;
+        U.asker = nullptr;
+        U.st = j->st;
+        U.version = j->version;
+        U.page = j->page;
+    }
+    ReleaseSRWLockExclusive(&g_updLock);
+    if (now) winsEach([](HWND h, const std::shared_ptr<WinLive>&) { InvalidateRect(h, nullptr, FALSE); });
+    return now;
+}
 
+// L'esito che nessuna finestra riceve: chi l'ha chiesto ha chiuso prima (workDrain, o updFinish dopo
+// updWindowClosed). Senza questo U resterebbe "in controllo" per sempre: nelle altre finestre l'anello
+// girerebbe senza fine e nessun controllo partirebbe più fino al riavvio. Niente avviso né ora salvata:
+// sono della finestra
+static void updOrphan(WPARAM, LPARAM p) {
+    std::unique_ptr<UpdJob> j((UpdJob*)p);
+    if (updStore(j.get())) hitchLog("aggiornamento: esito senza finestra", (unsigned)j->st, j->checkMs);
+}
+ZF_WORK_FREE(WM_APP_UPDATE, UpdJob, updOrphan)
+
+// L'esito alla finestra che l'ha chiesto. Con il lock: la finestra non passa da updWindowClosed in
+// mezzo, e un messaggio messo in coda prima lo libera workDrain, con updOrphan. PostMessageW e non
+// workPost, che liberando chiamerebbe updOrphan con il lock già preso
 static void updFinish(UpdJob* j) {
-    workPost<WM_APP_UPDATE>(j->hwnd, j);
+    AcquireSRWLockExclusive(&g_updLock);
+    bool sent = U.asker && PostMessageW(U.asker, WM_APP_UPDATE, 0, (LPARAM)j);
+    ReleaseSRWLockExclusive(&g_updLock);
+    if (!sent) updOrphan(0, (LPARAM)j);
+}
+
+// WM_DESTROY (core/loop.cpp, uiWndProc, prima di workDrain dell'app): l'esito non può più arrivare qui
+static void updWindowClosed() {
+    AcquireSRWLockExclusive(&g_updLock);
+    if (U.asker == UI.hwnd) U.asker = nullptr;
+    ReleaseSRWLockExclusive(&g_updLock);
 }
 
 // Ogni uscita consegna il lavoro con updFinish
@@ -496,7 +551,7 @@ static void updRun(std::unique_ptr<UpdJob> own) {
 
 // manual: chiesto dall'utente (clic sull'icona accanto alla versione): risponde sempre con un avviso
 static void updCheck(bool manual) {
-    if (U.running || U.st == UP_READY) return;
+    if (int st = updRead(); st == UP_CHECKING || st == UP_READY) return;
     bool checkOnly = false;
 #ifdef ZF_DEV
     // La build di prova si aggiorna ricompilando: controlla solo a richiesta, per provare l'icona
@@ -509,23 +564,36 @@ static void updCheck(bool manual) {
         if (manual) notice(ZF_NAME L" è su un'unità di rete: gli aggiornamenti si scaricano a mano", false);
         return;
     }
-    std::unique_ptr<UpdJob> j(new UpdJob{ UI.hwnd, U.gen = workGen(), updBeta(), manual, exe,
+    // Il controllo si prende con il lock, prima del thread: due finestre che cliccano insieme non ne
+    // avviano due
+    uint64_t gen = workGen();
+    AcquireSRWLockExclusive(&g_updLock);
+    bool busy = U.running || U.st == UP_READY;
+    int before = U.st;
+    if (!busy) {
+        U.running = true;
+        U.st = UP_CHECKING;
+        U.gen = gen;
+        U.asker = UI.hwnd;
+        U.checkAt = nowMs();
+    }
+    ReleaseSRWLockExclusive(&g_updLock);
+    if (busy) return;
+    std::unique_ptr<UpdJob> j(new UpdJob{ gen, updBeta(), manual, exe,
                                           U.base.empty() ? std::wstring(kUpdApi) : U.base + L"/releases.json" });
     j->checkOnly = checkOnly;
-    if (!workStart<updRun>(j)) return;
-    U.running = true;
-    U.st = UP_CHECKING;
-    U.checkAt = nowMs();
+    if (!workStart<updRun>(j)) { // il thread non parte: com'era prima
+        AcquireSRWLockExclusive(&g_updLock);
+        if (U.gen == gen) { U.running = false; U.asker = nullptr; U.st = before; U.checkAt = 0; }
+        ReleaseSRWLockExclusive(&g_updLock);
+        return;
+    }
     UI.dirty = true;
 }
 
 static void onUpdate(UpdJob* j) {
     std::unique_ptr<UpdJob> own(j);
-    U.running = false;
-    if (j->gen != U.gen) return;
-    U.st = j->st;
-    U.version = j->version;
-    U.page = j->page;
+    if (!updStore(j)) return;
     hitchLog("aggiornamento: controllo", (unsigned)j->st, j->checkMs);
     if (j->pages > 1) hitchLog("aggiornamento: pagine chieste", (unsigned)j->pages, 0); // un controllo lento per le pagine, non per la rete
     if (j->downloadMs > 0) hitchLog("aggiornamento: download", (unsigned)j->st, j->downloadMs);
@@ -667,20 +735,24 @@ static float updIconW() { return (float)FI.lineH; }
 static void drawUpdateIcon(float x, float y, float w, float h, float k) {
     // Un controllo dura 300–800 ms, meno di un giro: l'anello resta fino al giro intero, se no si
     // vedrebbe solo un lampo. Senza animazioni l'anello è fermo, e il risultato si mostra subito
-    bool spin = U.st == UP_CHECKING || (UI.animations && U.checkAt > 0 && nowMs() - U.checkAt < ui::SPIN_PERIOD);
+    double checkAt = 0;
+    int st = updRead(&checkAt);
+    bool spin = st == UP_CHECKING || (UI.animations && checkAt > 0 && nowMs() - checkAt < ui::SPIN_PERIOD);
     if (spin) { drawSpinner(x + w * 0.5f, y + h * 0.5f, floorf(FI.lineH * ui::SPIN_SIZE), fadeA(C_DIM, k)); return; }
     uint32_t cp = IC_SYNC, col = C_FAINT;
-    if (U.st == UP_CURRENT) { cp = IC_DONE; col = C_DIM; }
-    else if (U.st == UP_READY || U.st == UP_MANUAL) { cp = IC_DOWNLOAD; col = C_ACCENT; }
+    if (st == UP_CURRENT) { cp = IC_DONE; col = C_DIM; }
+    else if (st == UP_READY || st == UP_MANUAL) { cp = IC_DOWNLOAD; col = C_ACCENT; }
     drawUiIcon(x, y, w, h, cp, fadeA(col, k));
 }
 
-static bool updBadge() { return U.st == UP_READY || U.st == UP_MANUAL; }
+static bool updBadge() { int st = updRead(); return st == UP_READY || st == UP_MANUAL; }
 
 // Testo della versione nel piede delle opzioni e nel tooltip di ⚙
 static std::wstring updMenuLabel() {
-    if (U.st == UP_READY) return L"Aggiorna a " ZF_NAME L" " + U.version;
-    if (U.st == UP_MANUAL) return L"Scarica " ZF_NAME L" " + U.version;
+    std::wstring version;
+    int st = updRead(nullptr, &version);
+    if (st == UP_READY) return L"Aggiorna a " ZF_NAME L" " + version;
+    if (st == UP_MANUAL) return L"Scarica " ZF_NAME L" " + version;
     return ZF_NAME L" " ZF_VERSION;
 }
 

@@ -162,7 +162,9 @@ codice di `core/` è una segnalazione (D-012). Le macro di `id.h` (`ZF_VERSION`,
     `filedlg.cpp`, `winThread`, `saveThread`, `logThread`), l'avvio della GPU (`hwThread`,
     `gpuRecoverThread`, `d3dPreload`), le code del processo (`dsThread`, `iconThread`,
     `linksThread`, `thThread`: consegnano con `workPostOnce`, smettono con `workGone`), `profPost`
-    (`profiles.cpp`: la stessa consegna col lock delle finestre) e i messaggi col timer dei profili
+    (`profiles.cpp`: la stessa consegna col lock delle finestre), `updFinish` (`core/update.cpp`:
+    `PostMessageW` col lock dell'aggiornamento; se non consegna, `updOrphan`, che è anche il
+    rilascio di `ZF_WORK_FREE`) e i messaggi col timer dei profili
     (`profilesRequeue`, `profilesTimerHandOff`, con il motivo scritto lì). Restano `++` anche i
     contatori che non sono "l'ultima richiesta" di un lavoro (piano dei thread in `locale/piani`,
     "Le generazioni"): l'ordine delle scritture tra finestre (`g_clipSetGen`, `g_setSeq`,
