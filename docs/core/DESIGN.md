@@ -257,7 +257,9 @@ Se serve un componente nuovo, prima si guarda se uno esistente basta con una pic
   seleziona, il doppio clic seleziona la parola (tra i separatori di Ctrl+frecce). La tastiera
   resta a chi l'aveva.
 - **Barra di scorrimento:** solo il cursore, `C_SCROLL`, largo `SCROLL_W` (10) con margine; alto
-  almeno `THUMB_MIN` (24).
+  almeno `THUMB_MIN` (24). Nelle liste (la tabella) il cursore si prende e segue il mouse; un clic
+  sulla traccia lo porta lì, centrato sotto il mouse, e lo prende, così si continua a trascinare.
+  Esc durante il trascinamento torna allo scorrimento di prima.
 - **La tabella** (`core/table.h`, `core/table-cols.cpp`, `core/table-rows.cpp`): righe, colonne,
   intestazione, filtri e gruppi, uguali in ogni app. Quali colonne ci sono, i loro valori, i testi
   e dove si ricordano le scelte li dice il DESIGN dell'app (in [z]f §7, "Lista").
@@ -364,7 +366,8 @@ Se serve un componente nuovo, prima si guarda se uno esistente basta con una pic
     `C_FAINT`, con N le voci della vista, il punto delle migliaia, "+" se la lista è letta in
     parte e il singolare per una ("Filtra 1 elemento…"); con la lista vuota niente suggerimento;
     attivo ha la sottolineatura `C_ACCENT` e la × per toglierlo. Si scrive in qualsiasi punto della
-    lista (§8, "Digitare filtra subito").
+    lista (§8, "Digitare filtra subito"). Il tooltip del campo: "Filtro" ("Filtro: …" con il
+    filtro scritto), come si filtra, "Togli il filtro" con i tasti e la ×.
 - **Pannello delle opzioni** (⚙ · Ctrl+,): pannello sovrapposto
   centrato, con il resto della finestra attenuato da `C_SHADOW`.
   - barra del titolo con ×; sezioni col titolo in `C_DIM`, sul bordo sinistro del fondo delle righe (`GAP_M` prima delle etichette);
@@ -400,7 +403,8 @@ Se serve un componente nuovo, prima si guarda se uno esistente basta con una pic
   - lo spazio vuoto trascina la finestra (doppio clic: ingrandisci; tasto destro: il menu di
     sistema); il bordo superiore ridimensiona.
 - **Pannello F12** (`core/stats.cpp`): diagnostica, stile dei pannelli sovrapposti, largo
-  `STATS_W` (440); compare come il menu. In fondo "F12 chiude" in `C_DIM`.
+  `STATS_W` (440); compare come il menu. In fondo "F12 chiude" in `C_DIM`. I "peggiore" ripartono
+  da zero a ogni apertura e chiusura: dicono cosa succede da quando lo si guarda.
   - sta sempre nella finestra, tra le righe in alto e le barre in fondo (dove sono lo dice l'app):
     le righe che non ci stanno in una colonna vanno in colonne affiancate verso sinistra, larghe
     `STATS_W` (o quanto permette una finestra più stretta), a `GAP_XL` l'una dall'altra, della

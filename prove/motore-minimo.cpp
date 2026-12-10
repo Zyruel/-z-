@@ -1,18 +1,24 @@
 // Il programma minimo del motore (prompt 081): include solo i file di core/, definisce i richiami
-// (core/app-richiami.h) vuoti o minimi e apre una finestra con un pannello, un menu, un tooltip, un
-// avviso e un'icona della shell. È la prova che il motore sta in piedi da solo: se un file di core/
-// usa qualcosa di [z]f, qui non compila.
+// (core/app-richiami.h) vuoti o minimi e apre una finestra con una tabella, un pannello, un menu, un
+// tooltip, un avviso e un'icona della shell. È la prova che il motore sta in piedi da solo: se un
+// file di core/ usa qualcosa di [z]f, qui non compila.
 //
 // Compilare (da Bash, nella cartella del progetto; l'exe va in build\):
 //   cmd //c '.\build.bat prova prove\motore-minimo.cpp /Ibuild /link /SUBSYSTEM:WINDOWS'
 // (/Ibuild: gli shader precompilati da build.bat z-f; senza, si compilano all'avvio)
 // Con zig, le opzioni di build_zig.bat più -Wno-unused-function: il programma non usa tutte le
 // funzioni static del motore (workDrain, fontLineH…), e zig avvisa per ognuna; MSVC no.
-// Uso: build\motore-minimo.exe
-//   - il pannello al centro; il mouse fermo sopra: il tooltip
+// Uso: build\motore-minimo.exe [--prova-avvio]
+//   - a sinistra la tabella (core/table*): 300 righe lette "su un thread", che il primo frame
+//     aspetta (firstWait); clic sul titolo ordina, il bordo della colonna Numero si trascina (Esc
+//     torna a prima; il doppio clic qui non adatta la colonna: niente tableColFit), la barra di
+//     scorrimento si prende o salta dove si clicca (Esc torna a prima),
+//     digitare filtra, la × o Esc vuotano il filtro; il mouse fermo su titolo e filtro: i tooltip
+//   - a destra il pannello; il mouse fermo sopra: il tooltip
 //   - clic sul pannello, tasto destro o Ctrl+M (dalla tabella delle scorciatoie): il menu
 //   - le voci del menu: un avviso informativo, un avviso d'errore, chiudere la finestra
-//   - F12: il pannello delle statistiche del motore
+//   - F12: il pannello delle statistiche del motore (i peggiori ripartono da zero)
+//   - --prova-avvio: dopo il primo frame 60 frame di seguito, la mediana e il 90% nel registro, poi chiude
 // Non scrive impostazioni: niente nella cartella dei dati (%APPDATA%\z-motore-minimo).
 
 // --- chi è l'app (come l'id.h di un'app) -----------------------------------------------------------
@@ -28,6 +34,7 @@
 #define ZF_ICON 1 // nessuna risorsa: Windows lascia la sua icona generica
 
 #include "../core/base.h"
+#define WM_APP_ROWS (WM_APP + 1) // le righe della tabella "lette" su un thread: lParam RowsLoad*
 struct WinLiveExtra {};
 #include "../core/work.h"
 #include "../core/theme.h"
@@ -53,30 +60,87 @@ struct WinStartExtra {};
 #include "../core/update.cpp"
 #include "../core/hybrid.cpp"
 #include "../core/loop.cpp"
+#include "../core/avvio.cpp"
 struct TooltipExtra {};
 #include "../core/tooltip.cpp"
 #include "../core/stato.cpp"
 
+// --- la tabella: Nome e Numero ---------------------------------------------------------------------
+enum { COL_NAME, COL_NUM, COL_COUNT };
+static const TableColDef kColDefs[] = {
+    { L"Nome", L"Ordina per nome", nullptr, nullptr, false, false, 0, true },
+    { L"Numero", L"Ordina per numero", nullptr, "numero", true, true, 80, true },
+};
+static const int kColOrder[] = { COL_NUM };
+static const TableCols kCols = { kColDefs, COL_COUNT, kColOrder, kColOrder };
+constexpr uint32_t ROWS = 300;
+
+// Le righe per le funzioni table* del motore: il nome "Riga N", il numero un valore sparso
+struct MiniRows {
+    static int num(uint32_t r) { return (int)(r * 37 % 1000); }
+    static int name(uint32_t r, wchar_t* b) { return _snwprintf(b, 15, L"Riga %03u", r + 1); }
+    uint32_t count() const { return ROWS; }
+    bool less(int col, uint32_t a, uint32_t b, bool desc) const {
+        if (col == COL_NUM && num(a) != num(b)) return desc ? num(a) > num(b) : num(a) < num(b);
+        return desc && col == COL_NAME ? a > b : a < b;
+    }
+    bool textHas(uint32_t row, const wchar_t* lower) const {
+        wchar_t b[16];
+        name(row, b);
+        b[0] = L'r'; // "riga 001": il filtro è minuscolo
+        return wcsstr(b, lower) != nullptr;
+    }
+    TableBucket bucket(int, uint32_t row) const { return TableBucket{ (uint32_t)(num(row) / 100), nullptr }; }
+    std::wstring label(int, const TableValue& v) const { return L"da " + std::to_wstring(v.key * 100); }
+    bool valueBefore(int, const TableValue& a, const TableValue& b) const { return a.key < b.key; }
+    bool valueDesc(int) const { return false; }
+    bool flags(int) const { return false; }
+    bool groupable(int) const { return false; }
+};
+
+// Il bordo della colonna Numero, per il trascinamento del motore
+static void layout();
+struct MiniEdges;
+
 // --- lo stato della finestra ----------------------------------------------------------------------
-enum { CMD_MENU = 1, CMD_INFO, CMD_ERROR, CMD_CLOSE }; // i comandi: voci del menu e tasti
-enum { TIMER_NOTICE = 1 };                             // l'avviso scade: si ridisegna
+enum { CMD_MENU = 1, CMD_INFO, CMD_ERROR, CMD_CLOSE, CMD_FILTER_CLEAR }; // i comandi: voci del menu e tasti
+enum { TIMER_NOTICE = 1, TIMER_PROBE };               // l'avviso scade: si ridisegna; --prova-avvio: sveglia il ciclo
 enum { TIP_PANEL = 1 };                                // il tooltip del pannello
 
-struct Mini : UiState {
+struct Mini : UiState, TableState, TableLines, TableWin, TableLayout, TableFilterBar {
     Notice note;
     float px0 = 0, py0 = 0, pw = 0, ph = 0; // il pannello, all'ultimo frame
     double panelAt = 0;                      // per la dissolvenza d'ingresso
+    float headY = 0, nameEnd = 0, footY = 0; // la tabella: intestazione, fine del nome, barra in fondo
+    float nameRoom = 0;                      // lo spazio delle colonne dopo il nome (tableColsPlace, tableColMax)
+    bool loaded = false;                     // le righe sono arrivate (WM_APP_ROWS)
+    int mx = -1, my = -1;                    // il mouse nella finestra (-1: fuori), per l'hover che segue le righe
+    bool menuClosedByClick = false;          // il clic ha chiuso il menu: il secondo di un doppio clic non fa altro
 };
 static thread_local Mini* t_mini = nullptr;
 #define M ZF_WIN(t_mini, "M")
 
+struct MiniEdges {
+    float& chosen(int b) { return M.colW[b]; }
+    float shown(int b) { return M.colWd[b]; }
+    bool vertical(int) { return false; }
+    bool before(int) { return false; }
+    void set(int b, float w) { tableColSetWidth(M, b, w, tableColMax(kCols, M, b, M.nameRoom)); layout(); }
+    void aside(int) {}
+    void back(int) { layout(); }
+    bool moved(int) { return false; }
+};
+
 static Shortcut kKeys[] = {
     { { K(CMD_MENU, KC, 'M') }, L"Apre il menu" },
+    { { { L"Digitare", 0 } }, L"Filtra le righe" },
+    { { { L"Esc", CMD_FILTER_CLEAR } }, L"Svuota il filtro" }, // a mano (dipende dal contesto), con l'id per shortcutsOf
     { { { L"F12", 0 } }, L"Mostra statistiche e tempi" },
 };
 static const ShortcutGroup kGroups[] = { { L"Prova", kKeys, (int)(sizeof(kKeys) / sizeof(kKeys[0])) } };
 #undef K // la macro serve solo alla tabella: un K( scritto altrove non si espande in silenzio
 
+// La tabella nella metà sinistra, il pannello nella destra
 static void layout() {
     UI.rowH = rowHeightNow();
     UI.statusH = UI.rowH;
@@ -84,12 +148,69 @@ static void layout() {
     UI.padX = px(ui::PAD_X);
     UI.tabH = floorf(UI.rowH * ui::TAB_BAR);
     UI.capW = px(ui::CAPTION_W);
+    float W = (float)G.w, H = (float)G.h;
+    M.headY = UI.tabH;
+    M.listX = 0;
+    M.listR = floorf(W * 0.5f);
+    M.listTop = M.headY + UI.rowH;
+    M.footY = H;
+    M.listH = std::max(0.0f, H - UI.statusH - M.listTop);
+    M.perLine = 1;
+    M.cellX = M.listX;
+    M.cellW = M.listR - UI.sbW - M.listX;
+    M.cellH = UI.rowH;
+    M.iconX = M.listX + UI.padX;
+    M.nameX = M.iconX + (float)I.size + px(ui::GAP_M);
+    M.colWd[COL_NUM] = px(M.colW[COL_NUM]);
+    float right = M.listR - UI.sbW - UI.padX;
+    M.nameRoom = right - M.listX - px(ui::COL_MIN) * 2; // il nome tiene almeno due colonne strette
+    tableColsPlace(kCols, M, right, M.nameRoom);
+    M.nameEnd = M.colX[COL_NUM] - UI.padX;
+    tableFilterBarPlace(M, M);
+    tableClampScroll(M, M);
 }
 
-// Il pannello, fuori dalla parte coperta da F12 (a ciò che sta sotto F12 non arriva niente, DESIGN §7)
+// La vista da capo: ordine della colonna scelta, poi il filtro
+static void viewRebuild() {
+    if (!M.loaded) return;
+    tableSort(MiniRows(), M.order, M.sortCol, M.sortDesc);
+    tableFilterInto(MiniRows(), M, M.view, -1);
+    M.sel = std::min(M.sel, std::max(0, (int)M.view.size() - 1));
+    tableClampScroll(M, M);
+    UI.dirty = true;
+}
+
+// Le righe "lette" su un thread, come la prima lettura di un'app: il primo frame le aspetta (firstWait)
+struct RowsLoad { HWND hwnd; };
+ZF_WORK(WM_APP_ROWS, RowsLoad)
+static void rowsLoadRun(std::unique_ptr<RowsLoad> L) {
+    HWND h = L->hwnd;
+    workPost<WM_APP_ROWS>(h, L.release());
+}
+static void onRows(RowsLoad* raw) {
+    std::unique_ptr<RowsLoad> L(raw);
+    M.loaded = true;
+    tableSelReset(M, ROWS);
+    viewRebuild();
+}
+
+static TableHead headBox() {
+    return TableHead{ M.listX, M.listR - UI.sbW, M.headY, UI.rowH, M.headY + floorf((UI.rowH - F.lineH) * 0.5f), M.nameX, M.nameEnd };
+}
+
+// Pannello, intestazione e lista, fuori dalla parte coperta da F12 (a ciò che sta sotto F12 non
+// arriva niente, DESIGN §7)
 static bool inPanel(int x, int y) {
-    if (UI.statsW > 0 && x >= UI.statsX && x < UI.statsX + UI.statsW && y >= UI.statsY && y < UI.statsY + UI.statsH) return false;
-    return x >= M.px0 && x < M.px0 + M.pw && y >= M.py0 && y < M.py0 + M.ph;
+    return !statsCovers(x, y) && x >= M.px0 && x < M.px0 + M.pw && y >= M.py0 && y < M.py0 + M.ph;
+}
+static bool inHead(int x, int y) { return !statsCovers(x, y) && y >= M.headY && y < M.listTop && x >= M.listX && x < M.listR - UI.sbW; }
+static bool inList(int x, int y) { return !statsCovers(x, y) && y >= M.listTop && y < M.listTop + M.listH && x >= M.listX && x < M.listR; }
+static int rowAt(int x, int y) {
+    if (!inList(x, y) || x >= tableItemsRight(M)) return -1;
+    float ox, oy;
+    tableScrollOffset(M, M, ox, oy);
+    int i = (int)floorf((y - M.listTop + oy) / UI.rowH);
+    return i >= 0 && i < (int)M.view.size() ? i : -1;
 }
 
 static void menuOpenAt(float x, float y, bool key) {
@@ -108,32 +229,86 @@ static void menuOpenAt(float x, float y, bool key) {
     menuPlace(x, y, key, t0);
 }
 
+// Fine del gesto in corso (bordo della colonna o barra di scorrimento): keep tiene il risultato,
+// altrimenti (Esc) torna com'era. Durante il gesto WM_MOUSELEAVE non spegne niente: finito fuori
+// dalla finestra, hover e bordo acceso si spengono qui
+static bool gestureEnd(bool keep) {
+    MiniEdges e;
+    bool was = tableDragEnd(M, e, keep);
+    if (was) layout();
+    was = tableScrollBarEnd(M, M, keep) || was;
+    // Solo nell'area client: sulla barra del titolo, sui pulsanti e sui bordi (anche quelli invisibili
+    // fuori dalla cornice) arriva WM_NCMOUSEMOVE, nessun WM_MOUSEMOVE spegnerebbe il bordo
+    POINT c;
+    bool inside = GetCursorPos(&c) && WindowFromPoint(c) == UI.hwnd &&
+                  SendMessageW(UI.hwnd, WM_NCHITTEST, 0, MAKELPARAM(c.x, c.y)) == HTCLIENT;
+    if (was && !inside) {
+        M.mx = M.my = -1;
+        M.hover = M.colHover = -1;
+        UI.dirty = true;
+    }
+    return was;
+}
+
 // --- i richiami del motore ------------------------------------------------------------------------
+static void drawTable(double dt) {
+    float rh = UI.rowH, textOff = floorf((rh - F.lineH) * 0.5f);
+    float itemsR = tableItemsRight(M);
+    float bpX = M.listX + px(ui::GAP_S), bpW = itemsR - M.listX - px(ui::GAP_S) * 2;
+    hoverFadeUpdate(M.rowFade, M.hover, dt);
+    float ox, oy;
+    tableScrollOffset(M, M, ox, oy);
+    int first, last;
+    tableItemsInSpan(M, M, M.scrollY, M.scrollY + M.listH, first, last);
+    wchar_t buf[16];
+    for (int i = first; i < last; i++) {
+        uint32_t r = M.view[i];
+        float y = M.listTop + tableItemAlong(M, M, i) - oy;
+        tableItemBgDraw(M, M, i, bpX, y, bpW, rh);
+        int n = MiniRows::name(r, buf);
+        drawText(M.nameX, y + textOff, buf, n, C_TEXT, M.nameEnd);
+        n = _snwprintf(buf, 15, L"%d", MiniRows::num(r));
+        drawTextRight(tableColStart(kCols, M, COL_NUM, UI.padX), tableColEnd(kCols, M, COL_NUM, UI.padX), y + textOff, buf, n,
+                      tableIsSel(M, r) ? C_DIM_SEL : C_DIM);
+    }
+    tableScrollBarDraw(M, M);
+    if (M.loaded && M.view.empty()) drawText(M.iconX, M.listTop + floorf(rh * 0.5f), L"Nessun risultato per il filtro", C_DIM);
+    // L'intestazione, dopo le righe: le copre quando scorrono
+    rect(M.listX, M.headY, M.listR - M.listX, UI.rowH, C_HEADER);
+    rect(M.listX, M.headY + UI.rowH - 1, M.listR - M.listX, 1, C_LINE);
+    tableHeadDraw(kCols, M, M, M, headBox(), UI.padX, true, -1, dt);
+}
+
 static void appDrawWindow(double dt, double) {
     float W = (float)G.w, H = (float)G.h;
+    drawTable(dt);
     rect(0, 0, W, UI.tabH, C_TABBAR);
     drawText(UI.padX, floorf((UI.tabH - F.lineH) * 0.5f), ZF_NAME, C_DIM);
     chromeFrame(dt);
     drawChromeSys();
 
-    // Il pannello, con una voce e un'icona della shell (quella dei .txt, chiesta su un thread)
+    // Il pannello, nella metà destra, con una voce e un'icona della shell (quella dei .txt, chiesta su un thread)
     PanelEnter e = panelEnter(M.panelAt, ui::DUR_MENU);
-    M.pw = floorf(W * 0.5f);
+    float half = W - M.listR;
+    M.pw = half - px(ui::GAP_XL) * 2;
     M.ph = UI.rowH * 4;
-    M.px0 = floorf((W - M.pw) * 0.5f);
+    M.px0 = M.listR + floorf((half - M.pw) * 0.5f);
     M.py0 = floorf((H - M.ph) * 0.5f) + e.dy;
     drawPanel(M.px0, M.py0, M.pw, M.ph, px(ui::R_M), e.k);
-    float tx = M.px0 + UI.padX, ty = M.py0 + floorf((UI.rowH - F.lineH) * 0.5f);
+    float tx = M.px0 + UI.padX, ty = M.py0 + floorf((UI.rowH - F.lineH) * 0.5f), te = M.px0 + M.pw - UI.padX;
     if (const IconEntry* ie = iconForKey(L".txt", L"file.txt", FILE_ATTRIBUTE_NORMAL, true, false))
         drawIcon(tx, M.py0 + floorf((UI.rowH - I.size) * 0.5f), *ie, fadeA(C_ICON, e.k));
-    drawText(tx + I.size + px(ui::GAP_M), ty, L"Un pannello del motore (drawPanel)", fadeA(C_TEXT, e.k));
-    drawText(tx, ty + UI.rowH, L"Clic, tasto destro o " + std::wstring(shortcutFor(CMD_MENU)) + L": il menu", fadeA(C_DIM, e.k));
-    drawText(tx, ty + UI.rowH * 2, L"Mouse fermo qui: il tooltip", fadeA(C_DIM, e.k));
-    drawText(tx, ty + UI.rowH * 3, L"F12: le statistiche", fadeA(C_DIM, e.k));
+    drawText(tx + I.size + px(ui::GAP_M), ty, std::wstring(L"Un pannello del motore (drawPanel)"), fadeA(C_TEXT, e.k), te);
+    drawText(tx, ty + UI.rowH, L"Clic, tasto destro o " + std::wstring(shortcutFor(CMD_MENU)) + L": il menu", fadeA(C_DIM, e.k), te);
+    drawText(tx, ty + UI.rowH * 2, std::wstring(L"Mouse fermo qui: il tooltip"), fadeA(C_DIM, e.k), te);
+    drawText(tx, ty + UI.rowH * 3, std::wstring(L"F12: le statistiche"), fadeA(C_DIM, e.k), te);
 
-    // L'avviso, in basso
+    // La barra in fondo: il filtro della tabella (del motore), poi l'avviso
+    float y0 = M.footY - UI.statusH;
+    drawBarBand(0, W, y0, UI.statusH);
+    tableFilterBarDraw(M, M, M, M.listR, y0, dt, M.loaded, false);
     if (!M.note.text.empty() && nowMs() < M.note.until)
-        drawText(UI.padX, H - UI.statusH + floorf((UI.statusH - F.lineH) * 0.5f), M.note.text, M.note.info ? C_ACCENT : C_ERR);
+        drawText(M.listR + UI.padX, y0 + floorf((UI.statusH - F.lineH) * 0.5f), M.note.text, M.note.info ? C_ACCENT : C_ERR, W - UI.padX);
 
     if (UI.showStats) drawStats(W, UI.tabH, H - UI.statusH);
     else UI.statsW = 0;
@@ -143,57 +318,159 @@ static void appDrawWindow(double dt, double) {
 static bool appAnimating() { return false; }
 static void appAnimEnd() {}
 static bool appFrameHold() { return false; }
-static void appFrameBegin(double) {}
+// Lo scorrimento con la rotellina, che insegue il suo obiettivo; l'hover va alla riga che ora sta
+// sotto il mouse fermo, accesa com'era (DESIGN §5, §6)
+static void appFrameBegin(double dt) {
+    if (M.scrollY != M.scrollTarget) {
+        M.scrollY = UI.animations ? approach(M.scrollY, M.scrollTarget, dt, ui::TAU_SCROLL, 0.5f) : M.scrollTarget;
+        if (M.scrollY != M.scrollTarget) UI.animActive = true;
+    }
+    if (M.mx < 0 || appBusy() || UI.menu.open) return;
+    int h = rowAt(M.mx, M.my);
+    if (h == M.hover) return;
+    hoverFadeMoved(M.rowFade, h);
+    M.hover = h;
+    UI.dirty = true;
+}
+
+// Il tooltip dell'elemento sotto il mouse: titolo o imbuto di una colonna, filtro, pannello
+static void tipMouseMove(int x, int y) {
+    if (!tipAllowed()) return;
+    int kind = 0, index = -1;
+    if (!statsCovers(x, y) && !tableTipHeadAt(kCols, M, M, M, headBox(), x, y, UI.padX, -1, kind, index)) {
+        if (tableFilterFieldAt(M, x, y)) kind = TIP_TABLE_FILTER;
+        else if (inPanel(x, y)) kind = TIP_PANEL;
+    }
+    tipTrack(x, y, kind, index, nullptr);
+}
 
 static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     switch (msg) {
+    case WM_APP_ROWS: onRows((RowsLoad*)lp); return 0;
     case WM_MOUSEMOVE: {
         int x = GET_X_LPARAM(lp), y = GET_Y_LPARAM(lp);
+        M.mx = x;
+        M.my = y;
+        if (!UI.trackingMouse) { // WM_MOUSELEAVE quando esce
+            TRACKMOUSEEVENT t = { sizeof(t), TME_LEAVE, hwnd, 0 };
+            UI.trackingMouse = TrackMouseEvent(&t) != 0;
+        }
+        if (M.thumbDrag) { tableScrollBarMove(M, M, x, y); return 0; }
+        if (M.colDrag >= 0) { MiniEdges e; tableDragMove(M, e, x, y); return 0; }
         if (UI.menu.open) {
             int h = menuInside(x, y) ? menuHit(x, y) : -1;
             if (h != UI.menu.hot) { UI.menu.hot = h; UI.dirty = true; }
             return 0;
         }
-        if (!inPanel(x, y)) { if (T.kind) tipHide(); return 0; }
-        if (GetForegroundWindow() != hwnd) { if (T.kind) tipHide(); return 0; } // il tooltip solo a finestra attiva (DESIGN §8)
-        if (T.kind != TIP_PANEL) { // il mouse entra: il tooltip dopo TIP_DELAY fermo
-            T.kind = TIP_PANEL;
-            T.mx = x;
-            T.my = y;
-            SetTimer(hwnd, TIMER_TIP, ui::TIP_DELAY, nullptr);
-        } else if (!T.visible) {
-            T.mx = x;
-            T.my = y;
-            SetTimer(hwnd, TIMER_TIP, ui::TIP_DELAY, nullptr); // ancora in movimento: si riparte
+        int h = rowAt(x, y), b = inHead(x, y) ? tableColBorderAt(kCols, M, x, UI.padX) : -1;
+        bool fc = tableFilterClearAt(M, x, y);
+        if (h != M.hover || b != M.colHover || fc != M.fltClearHover) {
+            M.hover = h;
+            M.colHover = b;
+            M.fltClearHover = fc;
+            UI.dirty = true;
         }
+        tipMouseMove(x, y);
         return 0;
     }
-    case WM_LBUTTONDOWN: {
+    case WM_MOUSELEAVE: // fuori dalla finestra (o nella barra del titolo): niente hover né tooltip
+        UI.trackingMouse = false;
+        if (appBusy()) return 0; // il gesto ha il mouse catturato: lo segue anche fuori
+        M.mx = M.my = -1;
+        tipHide();
+        if (M.hover >= 0 || M.colHover >= 0 || M.fltClearHover) { M.hover = M.colHover = -1; M.fltClearHover = false; UI.dirty = true; }
+        return 0;
+    case WM_SETCURSOR:
+        if (LOWORD(lp) == HTCLIENT && (M.colHover >= 0 || M.colDrag >= 0)) { SetCursor(LoadCursorW(nullptr, IDC_SIZEWE)); return TRUE; }
+        break;
+    case WM_LBUTTONDOWN:
+    case WM_LBUTTONDBLCLK: {
         int x = GET_X_LPARAM(lp), y = GET_Y_LPARAM(lp);
+        bool dbl = msg == WM_LBUTTONDBLCLK;
         tipHide(); // il tooltip sparisce a ogni clic, tasto o rotellina (DESIGN §8)
+        // Il secondo clic di un doppio clic non tocca il menu appena aperto, né ciò che il primo ha
+        // scoperto chiudendolo (DESIGN §7, "Pulsanti")
+        bool closed = M.menuClosedByClick;
+        M.menuClosedByClick = false;
+        if (dbl && (UI.menu.open || closed)) return 0;
         if (UI.menu.open) {
             if (menuInside(x, y)) menuExec(menuHit(x, y));
             else menuClose();
+            M.menuClosedByClick = !UI.menu.open; // chiuso da una voce o da un clic fuori
             return 0;
+        }
+        if (inHead(x, y)) {
+            int b = tableColBorderAt(kCols, M, x, UI.padX);
+            if (b > 0) { if (!dbl) { MiniEdges e; tableDragStart(M, e, b, x, y); } return 0; } // qui il doppio clic non adatta la colonna
+            if (dbl) return 0; // il secondo clic non rimette l'ordine di prima
+            int c = tableColAt(kCols, M, x, UI.padX);
+            if (c == M.sortCol) M.sortDesc = !M.sortDesc;
+            else { M.sortCol = c; M.sortDesc = kCols[c].desc; }
+            viewRebuild();
+            return 0;
+        }
+        if (!statsCovers(x, y) && tableScrollBarDown(M, M, x, y)) return 0;
+        int vi = rowAt(x, y);
+        if (vi >= 0) { tableSelOnly(M, vi); M.sel = vi; UI.dirty = true; }
+        else if (tableFilterClearAt(M, x, y)) { M.filter.clear(); viewRebuild(); }
+        else if (inPanel(x, y)) menuOpenAt((float)x, (float)y, false);
+        return 0;
+    }
+    case WM_LBUTTONUP:
+        gestureEnd(true);
+        return 0;
+    case WM_CAPTURECHANGED: // un'altra finestra ha preso il mouse (Alt+Tab): il gesto finisce dov'è
+        if ((HWND)lp != hwnd) gestureEnd(true);
+        return 0;
+    case WM_RBUTTONDOWN:
+        tipHide();
+        return 0;
+    case WM_MOUSEWHEEL: {
+        tipHide();
+        POINT pt = { GET_X_LPARAM(lp), GET_Y_LPARAM(lp) };
+        ScreenToClient(hwnd, &pt);
+        if (appBusy()) return 0;
+        if (UI.menu.open) { // sul menu niente (le sue cinque voci non scorrono); fuori lo chiude e scorre ciò che c'è sotto
+            if (menuInside(pt.x, pt.y)) return 0;
+            menuClose();
+        }
+        if (!inList(pt.x, pt.y)) return 0; // scorre ciò che sta sotto il mouse
+        M.scrollTarget -= (float)GET_WHEEL_DELTA_WPARAM(wp) / WHEEL_DELTA * ui::WHEEL_LINES * UI.rowH;
+        tableClampScroll(M, M);
+        UI.dirty = true;
+        return 0;
+    }
+    case WM_RBUTTONUP: { // il menu del pannello, come col clic; fuori niente. Col menu aperto, fuori lo chiude e lo riapre lì
+        int x = GET_X_LPARAM(lp), y = GET_Y_LPARAM(lp);
+        if (appBusy()) return 0;
+        if (UI.menu.open) {
+            if (menuInside(x, y)) return 0;
+            menuClose();
         }
         if (inPanel(x, y)) menuOpenAt((float)x, (float)y, false);
         return 0;
     }
-    case WM_RBUTTONDOWN:
-    case WM_MOUSEWHEEL:
-        tipHide();
-        return 0;
-    case WM_RBUTTONUP: { // il menu del pannello, come col clic; fuori niente
-        int x = GET_X_LPARAM(lp), y = GET_Y_LPARAM(lp);
-        if (!UI.menu.open && inPanel(x, y)) menuOpenAt((float)x, (float)y, false);
-        return 0;
-    }
+    case WM_SYSKEYDOWN:
+    case WM_SYSCHAR: // un gesto in corso: niente menu di sistema né Alt+F4 (Esc lo annulla)
+        if (appBusy()) return 0;
+        break;
     case WM_KEYDOWN: {
         tipHide();
         if (UI.menu.open) { menuKey(wp); return 0; }
-        if (wp == VK_F12) { UI.showStats = !UI.showStats; UI.statsOpenedAt = nowMs(); UI.dirty = true; return 0; }
+        if (appBusy()) { if (wp == VK_ESCAPE) gestureEnd(false); return 0; } // un gesto in corso: solo Esc, che lo annulla
+        if (wp == VK_F12) { statsToggle(); return 0; }
+        if (wp == VK_ESCAPE) { if (!M.filter.empty()) { M.filter.clear(); viewRebuild(); } return 0; }
+        if (wp == VK_BACK && !M.filter.empty()) { M.filter.pop_back(); viewRebuild(); return 0; }
         int mods = (GetKeyState(VK_CONTROL) < 0 ? KC : 0) | (GetKeyState(VK_SHIFT) < 0 ? KS : 0) | (GetKeyState(VK_MENU) < 0 ? KA : 0);
         if (shortcutCmd((UINT)wp, mods) == CMD_MENU) menuOpenAt(M.px0 + UI.padX, M.py0 + M.ph, true);
+        return 0;
+    }
+    case WM_CHAR: { // digitare filtra
+        wchar_t c = (wchar_t)wp;
+        if (appBusy() || UI.menu.open || c < 32 || c == 127) return 0;
+        if (GetKeyState(VK_CONTROL) < 0 && GetKeyState(VK_MENU) >= 0) return 0; // Ctrl sì, AltGr (Ctrl+Alt) no
+        M.filter += (wchar_t)towlower(c);
+        viewRebuild();
         return 0;
     }
     case WM_TIMER:
@@ -202,7 +479,7 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             double left = M.note.until - nowMs();
             if (left > 0) SetTimer(hwnd, TIMER_NOTICE, (UINT)left + 1, nullptr);
             UI.dirty = true;
-        }
+        } // TIMER_PROBE: basta svegliare il ciclo, che guarda il tempo con nowMs; resta acceso finché la prova finisce
         return 0;
     case WM_KILLFOCUS: // un'altra app davanti: tooltip e menu si chiudono, come in [z]f
         tipHide();
@@ -220,12 +497,16 @@ static void appDpiChanged() { layout(); }
 static void appStatsRows(StatsRows& s, int part) {
     if (part == STATS_TOP) s.head(L"Motore minimo");
 }
+static void appStatsReset() {}
 static bool appTitleHit(int, int) { return false; }
-static void appTitleNcMouse() {}
-static bool appBusy() { return false; }
+// Nella barra del titolo il tooltip della tabella non resta; col mouse già sceso nell'area client
+// (M.mx valido: WM_NCMOUSELEAVE arriva dopo il suo primo movimento) non si tocca quello appena partito
+static void appTitleNcMouse() { if (M.mx < 0) tipHide(); }
+static bool appBusy() { return M.colDrag >= 0 || M.thumbDrag; }
 static void appDeviceChanged(Gfx&, bool) {}
-static void appSettingsText(std::string&, std::string*) {}
-static void appSettingsApply(const std::wstring&, const std::wstring&) {}
+// Le larghezze delle colonne (il motore le scrive; qui impostazioni.txt non si legge, quindi non si scrive)
+static void appSettingsText(std::string& d, std::string* shared) { tableColsSettingsText(kCols, M, d, shared); }
+static void appSettingsApply(const std::wstring& k, const std::wstring& v) { tableColsSettingsApply(kCols, M, k, v); }
 static void appSettingsSaving() {}
 static void appSettingsOtherBefore() {}
 static void appSettingsOther(bool font) { if (font) layout(); }
@@ -234,7 +515,7 @@ static bool appSlowPath(const std::wstring&) { return false; } // qui nessun agg
 static std::string appRestartSave() { return std::string(); }
 static std::wstring appRestartArgs() { return std::wstring(); }
 static void appItemIcon(int, const std::wstring*, bool, float, float, float, float) {}
-static bool appRowShowEnd(uint32_t) { return false; } // qui nessuna tabella
+static bool appRowShowEnd(uint32_t) { return false; } // le righe sono alte una riga
 static void appMenuExec(int i) {
     int id = UI.menu.items[i].id;
     menuClose();
@@ -249,12 +530,18 @@ static bool appMenuKey(WPARAM) { return false; }
 static const ShortcutGroup* appShortcuts(int& n) { n = (int)(sizeof(kGroups) / sizeof(kGroups[0])); return kGroups; }
 static bool appTipWait() { return false; }
 static bool appTipBuild() {
-    if (T.kind != TIP_PANEL) return false;
-    T.rows.clear(); // tipShow non le svuota: ogni volta si rifanno
-    T.title = L"Il tooltip del motore";
-    tipRow(L"Da", L"core/tooltip.cpp (tipRow)");
-    tipRow(L"Menu", shortcutsOf(CMD_MENU));
-    return true;
+    switch (T.kind) {
+    case TIP_TABLE_SORT: return tableTipSort(kCols, M, T.index, TIP_MENU_NONE); // qui nessun menu delle colonne
+    case TIP_TABLE_COLFILTER: return tableTipColFilter(kCols, M, MiniRows(), T.index, std::wstring()); // qui nessuna colonna filtra
+    case TIP_TABLE_FILTER: tableTipFilter(M, L"Scrivi in qualsiasi punto per filtrare le righe", shortcutsOf(CMD_FILTER_CLEAR)); return true;
+    case TIP_PANEL:
+        T.rows.clear(); // tipShow non le svuota: ogni volta si rifanno
+        T.title = L"Il tooltip del motore";
+        tipRow(L"Da", L"core/tooltip.cpp (tipRow)");
+        tipRow(L"Menu", shortcutsOf(CMD_MENU));
+        return true;
+    }
+    return false;
 }
 static void appTipHide() {}
 static void notice(const std::wstring& text, bool info) {
@@ -263,31 +550,24 @@ static void notice(const std::wstring& text, bool info) {
     UI.dirty = true;
 }
 
-// --- avvio ----------------------------------------------------------------------------------------
+// --- avvio (core/avvio.cpp) -----------------------------------------------------------------------
 int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
     LARGE_INTEGER f;
     QueryPerformanceFrequency(&f);
     g_qpcFreq = (double)f.QuadPart;
-    typedef BOOL(WINAPI * PFN_Ctx)(HANDLE);
-    if (PFN_Ctx setCtx = (PFN_Ctx)GetProcAddress(GetModuleHandleW(L"user32.dll"), "SetProcessDpiAwarenessContext"))
-        setCtx((HANDLE)(LONG_PTR)-4); // PER_MONITOR_AWARE_V2
+    bool probe = false;
+    for (int i = 1; __wargv && i < __argc; i++)
+        if (!wcscmp(__wargv[i], L"--prova-avvio")) probe = true;
+    d3dPreloadStart();
+    enableDpiAwareness();
     themeStart();
-    WNDCLASSEXW wc = {};
-    wc.cbSize = sizeof(wc);
-    wc.style = CS_DBLCLKS;
-    wc.lpfnWndProc = uiWindowProc; // i messaggi comuni del motore, poi appWndProc
-    wc.hInstance = inst;
-    wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
-    wc.hIcon = LoadIconW(nullptr, IDI_APPLICATION);
-    wc.hbrBackground = themeBrush();
-    wc.lpszClassName = ZF_ID;
-    RegisterClassExW(&wc);
-    viewRegister(inst, wc.hbrBackground);
+    winClassRegister(inst);
     saveInit();
     winsInit();
 
     // Lo stato della finestra: quello dell'app (con dentro UiState), poi quello del motore
     t_mini = new Mini();
+    tableWinInit(kCols, *t_mini);
     t_ui = t_mini;
     coreStateNew();
     UI.inst = inst;
@@ -305,24 +585,53 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
     UI.viewWnd = createView(UI.hwnd);
     InterlockedExchangePointer(&g_mainHwnd, UI.hwnd); // l'avvio ibrido: WARP, poi la GPU
     UI.scale = GetDpiForWindow(UI.hwnd) / 96.0f;
-    ShowWindow(UI.hwnd, SW_SHOWDEFAULT);
+    std::unique_ptr<RowsLoad> L(new RowsLoad{ UI.hwnd });
+    if (!workStart<rowsLoadRun>(L)) { M.loaded = true; tableSelReset(M, ROWS); } // senza thread: subito
+    winShowFirst(UI.hwnd, startShow());
     UpdateWindow(UI.hwnd);
     UI.stWindow = winAgeMs();
     if (!winGfxStart(true)) { MessageBoxW(UI.hwnd, L"Direct3D 11 non parte.", ZF_NAME, MB_ICONERROR); return 1; }
     UI.stGfx = winAgeMs();
     fontCreate(UI.scale);
-    UI.stFont = UI.stWait = winAgeMs(); // nessuna prima lettura da aspettare
+    UI.stFont = winAgeMs();
     iconInit();
     iconSetScaled();
-    layout();
     RECT rc;
     GetClientRect(UI.hwnd, &rc);
     gfxResize(rc.right, rc.bottom);
+    layout();
+    firstWait([] { return M.loaded; }, { WM_APP_ROWS });
+    viewRebuild();
     M.panelAt = nowMs();
-    UI.dirty = true;
+
     bool first = true;
-    for (bool drew = false; loopStep(&drew);)
-        if (drew && first) { first = false; UI.stFirst = winAgeMs(); winIconSet(); }
+    std::vector<double> frames;
+    double probeFrom = nowMs();
+    // Senza frame da forzare (avvio ibrido non ancora passato alla GPU) il ciclo dorme: il timer lo
+    // sveglia a ogni giro, così la prova si chiude lo stesso (un colpo solo può arrivare prima della
+    // scadenza misurata con nowMs, e allora nessuno sveglierebbe più il ciclo)
+    if (probe) SetTimer(UI.hwnd, TIMER_PROBE, (UINT)ui::PROBE_FRAME_WAIT, nullptr);
+    for (;;) {
+        bool drew = false; // loopStep lo scrive solo quando disegna
+        if (!loopStep(&drew)) break;
+        if (drew && first) { first = false; UI.stFirst = winAgeMs(); winIconSet(); continue; } // il frame dell'avvio non è nella serie
+        if (!probe) continue;
+        // Solo i frame del renderer definitivo: nell'avvio ibrido quelli di WARP e il passaggio alla
+        // GPU non sono il regime (come in [z]f)
+        if (drew && (UI.switched || g_gpuPref == GPU_WARP)) frames.push_back(UI.frameMs);
+        // Ridotta a icona non disegna, e senza GPU i frame possono non arrivare: si chiude lo stesso
+        if (frames.size() >= 60 || IsIconic(UI.hwnd) || nowMs() - probeFrom > ui::PROBE_FRAME_WAIT) {
+            if (!frames.empty()) { // senza frame del regime non c'è una misura da scrivere
+                hitchLog("prova avvio: frame", (unsigned)frames.size(), probeQuantile(frames, 50));
+                hitchLog("prova avvio: frame 90%", (unsigned)frames.size(), probeQuantile(frames, 90));
+            }
+            probe = false;
+            KillTimer(UI.hwnd, TIMER_PROBE);
+            PostMessageW(UI.hwnd, WM_CLOSE, 0, 0);
+        } else if (UI.switched || g_gpuPref == GPU_WARP) {
+            UI.dirty = true; // un frame dopo l'altro, al ritmo del vsync, solo sul renderer definitivo
+        }
+    }
     coreStateFree();
     stateDelete(t_mini);
     t_ui = nullptr;

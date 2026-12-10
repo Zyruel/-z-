@@ -99,6 +99,7 @@ struct UiState {
     double startupMs = 0;
     double stMain = 0, stWindow = 0, stGfx = 0, stFont = 0, stWait = 0, stFirst = 0;
     double stActivate = -1;      // attivazione dopo il primo frame (primo fuoco: Windows avvia il Text Input Framework)
+    bool activateLater = false;  // la finestra è comparsa senza attivarsi: si attiva dopo il primo frame (winShowFirst, loopStep), poi torna false
     double iconMs = -1;          // ultima icona della finestra caricata (winIconSet: dopo il primo frame, cambio di DPI)
 
     // impostazioni.txt prima del suo arrivo (settings.cpp, settingsSave): le impostazioni all'avvio e
