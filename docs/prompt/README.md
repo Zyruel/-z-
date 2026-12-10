@@ -8,7 +8,7 @@
 | --- | --- | --- | --- |
 | [045 · Confronto tra cartelle e navigazione collegata: design e piano](045-confronto-cartelle-design.md) | bozza | 044 | — |
 | [058 · I gruppi di preferiti: design e piano](058-gruppi-preferiti-design.md) | bozza | — | — |
-| [086 · Il motore per la seconda app: avvio, barra della lista, F12, larghezze, tooltip della tabella](086-motore-avvio-tabella.md) | bozza | — (087 e 071 chiusi) | — |
+| [086 · Il motore per la seconda app: avvio, barra della lista, F12, larghezze, tooltip della tabella](086-motore-avvio-tabella.md) | in corso · ramo `dev-core` | — (087 e 071 chiusi) | — |
 | [088 · [z]f sul motore del 086: avvio, barra della lista, F12, larghezze, tooltip](088-zf-motore-avvio-tabella.md) | bozza | 086 | — |
 | [089 · [z]t sul motore del 086: avvio, barra della lista, F12, larghezze, tooltip](089-zt-motore-avvio-tabella.md) | bozza | 086 | — |
 | [073 · [z]t, seconda fase: pannello di dettaglio e azioni sui processi](073-zt-dettaglio-azioni.md) | bozza | 089 (071 chiuso) | — |

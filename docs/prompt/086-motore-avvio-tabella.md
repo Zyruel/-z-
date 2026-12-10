@@ -1,5 +1,5 @@
 # 086 · Il motore per la seconda app: avvio, barra della lista, F12, larghezze, tooltip della tabella
-Stato: bozza · Dopo: — (087 e 071 chiusi) · In parallelo con: — · Esecuzione: Sonnet, sforzo alto · Ramo: `dev-core`, in `-z-\.claude\worktrees\core`
+Stato: in corso · Dopo: — (087 e 071 chiusi) · In parallelo con: — · Esecuzione: Sonnet, sforzo alto · Ramo: `dev-core`, in `-z-\.claude\worktrees\core`
 
 ## Obiettivo
 Il codice che [z]t ha copiato da [z]f nella prima fase è nel motore, pronto per le due app; le app
