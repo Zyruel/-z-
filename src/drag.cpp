@@ -328,8 +328,7 @@ struct FavDrop {
 };
 ZF_WORK(WM_APP_FAVDROP, FavDrop)
 
-static DWORD WINAPI favDropThread(void* p) {
-    FavDrop* f = (FavDrop*)p;
+static void favDropRun(std::unique_ptr<FavDrop> f) {
     sideNoDiskBox(); // un lettore vuoto non apre la finestra di Windows
     std::vector<std::wstring> ok;
     std::wstring tmp = zipTempRoot(); // trascinati da uno zip: copie temporanee, che si cancellano
@@ -344,8 +343,8 @@ static DWORD WINAPI favDropThread(void* p) {
         ok.push_back(std::move(s));
     }
     f->paths.swap(ok);
-    if (!PostMessageW(f->hwnd, WM_APP_FAVDROP, 0, (LPARAM)f)) delete f;
-    return 0;
+    HWND h = f->hwnd;
+    workPost<WM_APP_FAVDROP>(h, f.release());
 }
 
 static void onFavDrop(FavDrop* f) {
@@ -514,8 +513,7 @@ static bool shellDropInto(HWND hwnd, IDataObject* data, const std::wstring& path
     return ok;
 }
 
-static DWORD WINAPI shellDropThread(void* p) {
-    ShellDrop* j = (ShellDrop*)p;
+static void shellDropRun(std::unique_ptr<ShellDrop> j) {
     double t0 = nowMs();
     OleInitialize(nullptr);
     IDataObject* real = nullptr;
@@ -545,8 +543,8 @@ static DWORD WINAPI shellDropThread(void* p) {
     }
     OleUninitialize();
     j->ms = nowMs() - t0;
-    if (!PostMessageW(j->hwnd, WM_APP_DROPDONE, 0, (LPARAM)j)) delete j;
-    return 0;
+    HWND h = j->hwnd;
+    workPost<WM_APP_DROPDONE>(h, j.release());
 }
 
 // Restituisce subito l'effetto da dichiarare alla sorgente. Per uno spostamento è
@@ -558,10 +556,10 @@ static DWORD dropToShell(IDataObject* obj, const std::wstring& path, const std::
         return fileTransfer(fx == DROPEFFECT_MOVE, src, path, name, notify) ? (fx == DROPEFFECT_MOVE ? DROPEFFECT_NONE : fx) : DROPEFFECT_NONE;
     IStream* st = nullptr;
     if (FAILED(CoMarshalInterThreadInterfaceInStream(IID_IDataObject, obj, &st))) return DROPEFFECT_NONE;
-    ShellDrop* j = new ShellDrop{ A.hwnd, st, path, name, fx, pt, src, notify };
-    HANDLE h = CreateThread(nullptr, 0, shellDropThread, j, 0, nullptr);
-    if (!h) { st->Release(); delete j; return DROPEFFECT_NONE; }
-    CloseHandle(h);
+    std::unique_ptr<ShellDrop> j(new ShellDrop{ A.hwnd, st, path, name, fx, pt, src, notify });
+    // Non partito: lo stream non sarà mai letto, e senza CoReleaseMarshalData il riferimento
+    // all'oggetto della sorgente (spesso un altro processo) resterebbe per sempre
+    if (!workStart<shellDropRun>(j)) { CoReleaseMarshalData(st); st->Release(); return DROPEFFECT_NONE; }
     UH.running++;
     return fx == DROPEFFECT_MOVE ? DROPEFFECT_NONE : fx;
 }
@@ -652,9 +650,8 @@ struct DropTarget : IDropTarget {
         *pe = DROPEFFECT_NONE;
         if (!fx) return S_OK;
         if (kind == DT_FAVGAP) {
-            FavDrop* f = new FavDrop{ A.hwnd, src, favAt };
-            HANDLE h = CreateThread(nullptr, 0, favDropThread, f, 0, nullptr);
-            if (h) CloseHandle(h); else delete f;
+            std::unique_ptr<FavDrop> f(new FavDrop{ A.hwnd, std::move(src), favAt });
+            workStart<favDropRun>(f);
             *pe = fx;
             return S_OK;
         }

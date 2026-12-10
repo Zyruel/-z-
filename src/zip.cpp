@@ -439,7 +439,7 @@ static void zipFill(Listing* l, const ZipArchive& z, uint32_t dir, size_t max, b
     }
 }
 
-// Lettura di una cartella dello zip per la lista (listThread)
+// Lettura di una cartella dello zip per la lista (listRun)
 static void zipList(Listing* l, size_t alen) {
     l->zipLen = (uint32_t)alen;
     ZipRef r = zipResolve(l->path, alen);
@@ -930,12 +930,11 @@ struct ZipJob {
     double ms = 0;
 };
 ZF_WORK(WM_APP_ZIP, ZipJob)
-// Per tipo, l'ultima richiesta di qualsiasi finestra (zipout.cpp, g_zipGen): una copia o un
+// Per tipo, l'ultima richiesta di qualsiasi finestra (zipout.cpp, workGen): una copia o un
 // trascinamento superati smettono di estrarre
 static volatile LONG64 g_zipLatest[ZJ_KINDS] = {};
 
-static DWORD WINAPI zipJobThread(void* p) {
-    ZipJob* j = (ZipJob*)p;
+static void zipJobRun(std::unique_ptr<ZipJob> j) {
     double t0 = nowMs();
     std::wstring root = zipTempRoot();
     if (!root.empty()) zipTempClean(root);
@@ -951,10 +950,10 @@ static DWORD WINAPI zipJobThread(void* p) {
     if (f != INVALID_HANDLE_VALUE) {
         ZipOutState s;
         if (j->kind != ZJ_OPEN) {
-            s.ctx = j;
+            s.ctx = j.get();
             s.cancel = [](void* c) {
                 ZipJob* jj = (ZipJob*)c;
-                return (uint64_t)InterlockedCompareExchange64(&g_zipLatest[jj->kind], 0, 0) != jj->gen;
+                return workGone(&g_zipLatest[jj->kind], jj->gen);
             };
         }
         for (const std::wstring& it : j->items) {
@@ -972,6 +971,6 @@ static DWORD WINAPI zipJobThread(void* p) {
     }
     j->ms = nowMs() - t0;
     if (j->ms > ui::LOG_ZIP) hitchLog("zip: estrazione", (unsigned)(j->bytes >> 20), j->ms); // codice: MB estratti
-    if (!PostMessageW(j->hwnd, WM_APP_ZIP, 0, (LPARAM)j)) delete j;
-    return 0;
+    HWND h = j->hwnd;
+    workPost<WM_APP_ZIP>(h, j.release());
 }

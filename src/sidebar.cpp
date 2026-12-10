@@ -152,8 +152,7 @@ static std::wstring volumeRead(SideItem& it, const std::wstring& root) {
 static void sideNoDiskBox() { SetThreadErrorMode(SEM_FAILCRITICALERRORS, nullptr); }
 
 // Avvio: solo operazioni economiche e senza shell (file piccolo, lettere delle unità, percorsi di rete)
-static DWORD WINAPI sideFastThread(void* p) {
-    SideLoad* L = (SideLoad*)p;
+static void sideFastRun(std::unique_ptr<SideLoad> L) {
     migrateLegacyData();
     readDataLines(L"impostazioni.txt", L->settings);
     // Le schede da riaprire, subito: la prima cartella le aspetta (main.cpp), il resto no
@@ -202,11 +201,8 @@ static DWORD WINAPI sideFastThread(void* p) {
             session = true;
         }
         startPrev(s->lines, L->settings); // l'anteprima del riquadro attivo e le impostazioni della finestra, anche con un riquadro solo
-        if (!PostMessageW(L->hwnd, WM_APP_START, 0, (LPARAM)s)) {
-            // onStartTabs non arriverà: le scritture non restano ferme per sempre
-            if (session) InterlockedExchange(&g_sessionStartWait, 0);
-            delete s;
-        }
+        // Non consegnato: onStartTabs non arriverà, e le scritture non restano ferme per sempre
+        if (!workPost<WM_APP_START>(L->hwnd, s) && session) InterlockedExchange(&g_sessionStartWait, 0);
     }
     L->fileFound = readFavFile(L->favs);
     readDataLines(L"recenti.txt", L->recents);
@@ -215,24 +211,21 @@ static DWORD WINAPI sideFastThread(void* p) {
     if (!L->profilesRead) L->profilesOk = profilesReadFile(L->profiles);
     drivesList(L->drives);
     netPlacesAdd(L->drives);
-    if (!PostMessageW(L->hwnd, WM_APP_SIDEBAR, 0, (LPARAM)L)) delete L;
-    return 0;
+    HWND h = L->hwnd;
+    workPost<WM_APP_SIDEBAR>(h, L.release());
 }
 static void sideStartFast() {
     settingsMarkStart();
-    SideLoad* L = new SideLoad{ A.hwnd, 0, true, true, false, {}, {}, {}, {}, {}, {} };
+    std::unique_ptr<SideLoad> L(new SideLoad{ A.hwnd, 0, true, true, false, {}, {}, {}, {}, {}, {} });
     // La finestra principale cerca le schede da riaprire; dopo un aggiornamento ogni finestra le sue
     L->startTabs = A.mainInstance || A.restartPid || !A.startLines.empty() || !A.startProfile.empty();
     L->restartPid = A.restartPid;
     L->startLines = std::move(A.startLines);
     L->profile = A.startProfile;
-    // La principale legge schede.txt (sideFastThread): fino a onStartTabs nessuna finestra lo scrive
+    // La principale legge schede.txt (sideFastRun): fino a onStartTabs nessuna finestra lo scrive
     bool readsSession = A.mainInstance && !L->restartPid && L->startLines.empty() && L->profile.empty();
     if (readsSession) InterlockedExchange(&g_sessionStartWait, 1);
-    HANDLE h = CreateThread(nullptr, 0, sideFastThread, L, 0, nullptr);
-    if (h) CloseHandle(h);
-    else {
-        delete L;
+    if (!workStart<sideFastRun>(L)) {
         A.sideFastDone = true;
         if (readsSession) InterlockedExchange(&g_sessionStartWait, 0); // schede.txt non si legge: si può scrivere
         // impostazioni.txt non letto: i valori di adesso sono il punto di partenza, e alle altre
@@ -255,8 +248,7 @@ static std::wstring favShellName(const std::wstring& path) {
 
 // Le voci locali: unità fisse, rimovibili e RAM (etichetta e spazio) e i preferiti su di esse (nome
 // di Windows). Quelle di rete e ottiche le lascia come sono, per il thread delle voci lente.
-static DWORD WINAPI sideThread(void* p) {
-    SideLoad* L = (SideLoad*)p;
+static void sideRun(std::unique_ptr<SideLoad> L) {
     double t0 = nowMs();
     sideNoDiskBox(); // anche un preferito su un lettore di schede vuoto
     HRESULT co = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
@@ -291,8 +283,8 @@ static DWORD WINAPI sideThread(void* p) {
     netPlacesAdd(L->drives); // lo spazio dopo, con le voci lente: il server può non rispondere per un minuto
     if (SUCCEEDED(co)) CoUninitialize();
     L->ms = nowMs() - t0;
-    if (!PostMessageW(L->hwnd, WM_APP_SIDEBAR, 0, (LPARAM)L)) delete L;
-    return 0;
+    HWND h = L->hwnd;
+    workPost<WM_APP_SIDEBAR>(h, L.release());
 }
 
 // --- voci lente: unità di rete e ottiche, percorsi di rete, preferiti su di loro -------------------
@@ -328,8 +320,7 @@ static bool sideHolds(const SideItem& d, const std::wstring& p) {
     return d.place && (samePath(p, d.path) || insidePath(p, d.path));
 }
 
-static DWORD WINAPI sideSlowThread(void* p) {
-    SideSlow* S = (SideSlow*)p;
+static void sideSlowRun(std::unique_ptr<SideSlow> S) {
     HWND hwnd = S->hwnd;
     std::shared_ptr<WinLive> live = S->live; // S si libera prima della fine
     double t0 = nowMs();
@@ -348,7 +339,7 @@ static DWORD WINAPI sideSlowThread(void* p) {
             for (const SideItem& d : down) if (sideHolds(d, it.path)) { it.offErr = d.offErr; break; }
             if (!it.offErr) {
                 DWORD a = GetFileAttributesW(longPath(it.path).c_str());
-                if (a != INVALID_FILE_ATTRIBUTES) { it.file = !(a & FILE_ATTRIBUTE_DIRECTORY); it.attr = a; } // come sideThread
+                if (a != INVALID_FILE_ATTRIBUTES) { it.file = !(a & FILE_ATTRIBUTE_DIRECTORY); it.attr = a; } // come sideRun
                 else if (DWORD e = GetLastError(); netBlocked(e)) it.offErr = e;
                 else it.attr = a; // non c'è: letto
             }
@@ -371,34 +362,30 @@ static DWORD WINAPI sideSlowThread(void* p) {
             }
         }
         if (!s.fav && it.offErr) down.push_back(it);
-        SlowItem* r = new SlowItem(std::move(s));
-        if (!PostMessageW(hwnd, WM_APP_SIDESLOW, 0, (LPARAM)r)) delete r;
+        workPost<WM_APP_SIDESLOW>(hwnd, new SlowItem(std::move(s)));
     }
     if (SUCCEEDED(co)) CoUninitialize();
-    delete S;
+    S.reset();
     SlowItem* e = new SlowItem;
     e->done = true;
     e->n = n;
     e->ms = nowMs() - t0;
     InterlockedExchange(&live->slowBusy, 0);
-    if (!PostMessageW(hwnd, WM_APP_SIDESLOW, 0, (LPARAM)e)) delete e;
-    return 0;
+    workPost<WM_APP_SIDESLOW>(hwnd, e);
 }
 
 static void sideSlowStart() {
     if (InterlockedCompareExchange(&WIN_LIVE->slowBusy, 0, 0)) { g_slowAgain = true; return; }
-    SideSlow* S = new SideSlow{ A.hwnd, {}, WIN_LIVE };
+    std::unique_ptr<SideSlow> S(new SideSlow{ A.hwnd, {}, WIN_LIVE });
     auto wanted = [](UINT t) { return t == DRIVE_REMOTE || (t == DRIVE_CDROM && g_opticalStale); };
     for (const SideItem& d : A.drives)
         if (d.place || (d.drive && wanted(d.driveType))) S->items.push_back({ d });
     for (const SideItem& f : A.favs)
         if (!zipPathLike(f.path) && wanted(pathDriveType(f.path, A.drives))) S->items.push_back({ f, true });
     g_opticalStale = g_slowAgain = false;
-    if (S->items.empty()) { delete S; return; }
+    if (S->items.empty()) return;
     InterlockedExchange(&WIN_LIVE->slowBusy, 1);
-    HANDLE h = CreateThread(nullptr, 0, sideSlowThread, S, 0, nullptr);
-    if (h) CloseHandle(h);
-    else { InterlockedExchange(&WIN_LIVE->slowBusy, 0); delete S; }
+    if (!workStart<sideSlowRun>(S)) InterlockedExchange(&WIN_LIVE->slowBusy, 0);
 }
 
 static void favSave();
@@ -464,11 +451,9 @@ static void sideLoad(bool media = false) {
     A.sideLoadedAt = nowMs();
     if (g_sideRunning) { g_sideAgain = true; return; }
     bool readFile = !A.favsReady;
-    SideLoad* L = new SideLoad{ A.hwnd, ++A.sideGen, readFile, false, false, {}, {}, {}, {}, {}, {} };
+    std::unique_ptr<SideLoad> L(new SideLoad{ A.hwnd, A.sideGen = workGen(), readFile, false, false, {}, {}, {}, {}, {}, {} });
     if (!readFile) L->favs = A.favs;
-    HANDLE h = CreateThread(nullptr, 0, sideThread, L, 0, nullptr);
-    if (h) { CloseHandle(h); g_sideRunning = true; }
-    else delete L;
+    if (workStart<sideRun>(L)) g_sideRunning = true;
 }
 
 // Preferiti letti (dal file o, al primo avvio, quelli predefiniti). Le cartelle aggiunte prima del
@@ -508,7 +493,7 @@ static void onSideLoaded(SideLoad* L) {
     } else {
         // Nel frattempo i preferiti possono essere stati riordinati o modificati: dal risultato
         // si prendono solo nomi, file o cartella e attributi, abbinati per percorso. Non quelli su unità lente, che il thread
-        // non ha toccato: il nome arrivato intanto da sideSlowThread tornerebbe quello di prima.
+        // non ha toccato: il nome arrivato intanto da sideSlowRun tornerebbe quello di prima.
         for (SideItem& f : A.favs)
             for (const SideItem& r : L->favs)
                 if (samePath(f.path, r.path)) {
@@ -524,7 +509,7 @@ static void onSideLoaded(SideLoad* L) {
         bool same = A.drives.size() == L->drives.size();
         for (size_t i = 0; same && i < A.drives.size(); i++) same = A.drives[i].path == L->drives[i].path;
         // Le voci lente arrivano senza essere state toccate: resta quello che si sapeva (nome,
-        // condivisione, spazio) finché sideSlowThread le rilegge
+        // condivisione, spazio) finché sideSlowRun le rilegge
         for (SideItem& n : L->drives)
             if (n.place || slowDriveType(n.driveType))
                 for (const SideItem& o : A.drives) if (slowCopy(n, o)) break;
@@ -568,7 +553,7 @@ static int favIndex(const std::wstring& path) {
 
 // Preferito che si apre con la sua app: un file che non è uno zip (uno zip si apre come una cartella,
 // e come una cartella va in una nuova scheda e in "Vai a"). Solo il nome, sul thread UI. Un file
-// dentro uno zip (solo da una riga scritta a mano) resta un file: favOpenThread non lo trova sul
+// dentro uno zip (solo da una riga scritta a mano) resta un file: favOpenRun non lo trova sul
 // disco e lo dice, senza arrivare alla shell (zipfldr)
 static bool favPlain(const SideItem& it) {
     return it.file && !zipNameEnd(it.path, it.path.size());
@@ -610,7 +595,6 @@ struct FavPending {
 };
 static thread_local std::vector<FavPending>* t_favPending = nullptr;
 #define g_favPending ZF_WIN(t_favPending, "g_favPending") // della finestra (base.h; winStateNew)
-static thread_local uint64_t g_favOpenGen = 0;
 // "Ricollega…" su un preferito-file in corso (sideReconnect → onNetDone): i file che intanto un clic
 // ha già aperto (esito senza errore, anche se la voce non è più in g_favPending). L'esito di
 // Ricollega non li riapre: sarebbe la seconda volta
@@ -618,16 +602,15 @@ static thread_local bool g_favReconnectFile = false;
 static thread_local std::vector<std::wstring>* t_favOpenedInReconnect = nullptr;
 #define g_favOpenedInReconnect ZF_WIN(t_favOpenedInReconnect, "g_favOpenedInReconnect") // della finestra (base.h; winStateNew)
 
-static DWORD WINAPI favOpenThread(void* p) {
-    FavOpen* o = (FavOpen*)p;
+static void favOpenRun(std::unique_ptr<FavOpen> o) {
     sideNoDiskBox();
     DWORD a = GetFileAttributesW(longPath(o->path).c_str());
     if (a == INVALID_FILE_ATTRIBUTES) o->err = GetLastError();
     else if (a & FILE_ATTRIBUTE_DIRECTORY) o->dir = true;
     else if (!InterlockedCompareExchange(o->stale.get(), 0, 0)) o->shellErr = shellOpenNow(o->path.c_str());
     o->ms = nowMs() - o->t0;
-    if (!PostMessageW(o->hwnd, WM_APP_FAVOPEN, 0, (LPARAM)o)) delete o;
-    return 0;
+    HWND h = o->hwnd;
+    workPost<WM_APP_FAVOPEN>(h, o.release());
 }
 
 static bool favPendingLive(const FavPending& f) { return f.end < 0 && !InterlockedCompareExchange(f.stale.get(), 0, 0); }
@@ -667,16 +650,14 @@ static void favOpenSupersede(const std::wstring& path) {
 static void favOpenStart(const std::wstring& path, bool again = false, const FavOpen* prev = nullptr) {
     for (const FavPending& f : g_favPending)
         if (samePath(f.path, path) && favPendingLive(f) && !again) return; // già in corso: un'apertura sola
-    FavOpen* o = new FavOpen{ A.hwnd, path, ++g_favOpenGen };
+    std::unique_ptr<FavOpen> o(new FavOpen{ A.hwnd, path, workGen() });
     o->t0 = prev ? prev->t0 : nowMs();
     if (prev) { o->tab = prev->tab; o->from = prev->from; o->fromLoading = prev->fromLoading; }
     else hereNow(o->tab, o->from, o->fromLoading);
-    // Prima di CreateThread: il thread può finire e liberare o prima che si torni qui
+    // Prima di workStart: il thread può finire e liberare o prima che si torni qui
     uint64_t gen = o->gen;
     std::shared_ptr<LONG> stale = o->stale;
-    HANDLE h = CreateThread(nullptr, 0, favOpenThread, o, 0, nullptr);
-    if (!h) { delete o; notice(L"Impossibile aprire " + path, false); return; }
-    CloseHandle(h);
+    if (!workStart<favOpenRun>(o)) { notice(L"Impossibile aprire " + path, false); return; }
     favOpenSupersede(path); // quelle di prima (again): la nuova non è ancora in g_favPending
     favPendingPrune();
     // L'anello che si vede già (dopo Ricollega, o il giro finale dell'apertura di prima) continua:
@@ -1297,12 +1278,12 @@ static DWORD netPlaceWizard() {
     return NO_ERROR;
 }
 
-static DWORD WINAPI netThread(void* p) {
-    NetJob* j = (NetJob*)p;
+static void netRun(std::unique_ptr<NetJob> j) {
+    HWND h = j->hwnd;
     if (j->op == NET_PLACE) {
         j->err = netPlaceWizard();
-        if (!PostMessageW(j->hwnd, WM_APP_NET, 0, (LPARAM)j)) delete j;
-        return 0;
+        workPost<WM_APP_NET>(h, j.release());
+        return;
     }
     HRESULT co = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE); // il dialogo usa la shell
     if (j->op == NET_CONNECT) {
@@ -1360,8 +1341,7 @@ static DWORD WINAPI netThread(void* p) {
         j->err = cancel ? cancel(j->drive.substr(0, 2).c_str(), CONNECT_UPDATE_PROFILE, FALSE) : ERROR_PROC_NOT_FOUND;
     }
     if (SUCCEEDED(co)) CoUninitialize();
-    if (!PostMessageW(j->hwnd, WM_APP_NET, 0, (LPARAM)j)) delete j;
-    return 0;
+    workPost<WM_APP_NET>(h, j.release());
 }
 
 // La procedura dei percorsi di rete è una finestra a sé, come in Explorer: non blocca
@@ -1388,10 +1368,9 @@ static void netStart(NetOp op, const std::wstring& drive) {
             }
         }
     }
-    NetJob* j = new NetJob{ A.hwnd, op, drive, 0, std::move(watchers) };
-    HANDLE h = CreateThread(nullptr, 0, netThread, j, 0, nullptr);
-    if (h) { CloseHandle(h); if (op != NET_PLACE) g_netBusy = true; }
-    else { for (HANDLE w : j->watchers) CloseHandle(w); delete j; }
+    std::unique_ptr<NetJob> j(new NetJob{ A.hwnd, op, drive, 0, std::move(watchers) });
+    if (workStart<netRun>(j)) { if (op != NET_PLACE) g_netBusy = true; }
+    else for (HANDLE w : j->watchers) CloseHandle(w);
 }
 
 // Cosa ricollegare per la voce it: la condivisione (\\server\condivisione) e, per un'unità di rete,
@@ -1433,7 +1412,7 @@ static bool sideReconnecting(const SideItem& it) {
 static void sideReconnect(const SideItem& it) {
     std::wstring remote, local;
     if (g_netBusy || !sideNetTarget(it, remote, local)) return;
-    NetJob* j = new NetJob{ A.hwnd, NET_RECONNECT, local, 0 };
+    std::unique_ptr<NetJob> j(new NetJob{ A.hwnd, NET_RECONNECT, local, 0 });
     j->remote = remote;
     j->open = it.path;
     j->openFile = favPlain(it);
@@ -1441,9 +1420,7 @@ static void sideReconnect(const SideItem& it) {
     DWORD e = sideOff(it);
     j->prompt = e == ERROR_LOGON_FAILURE || e == ERROR_ACCESS_DENIED;
     bool openFile = j->openFile; // j è del thread da qui in poi
-    HANDLE h = CreateThread(nullptr, 0, netThread, j, 0, nullptr);
-    if (!h) { delete j; return; }
-    CloseHandle(h);
+    if (!workStart<netRun>(j)) return;
     if (openFile) favOpenSupersede(it.path); // la riapre l'esito, se riesce
     g_favReconnectFile = openFile;
     g_favOpenedInReconnect.clear();

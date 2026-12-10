@@ -187,8 +187,7 @@ static void iconResultPush(HWND hwnd, IconRes&& res) {
     if (!closed) IS.results.push_back(std::move(res));
     LeaveCriticalSection(&IS.lock);
     if (closed) return;
-    if (InterlockedExchange(&live->iconPosted, 1) == 0 && !PostMessageW(hwnd, WM_APP_ICON, 0, 0))
-        InterlockedExchange(&live->iconPosted, 0);
+    workPostOnce(&live->iconPosted, hwnd, WM_APP_ICON);
 }
 
 // Con IS.lock preso: il thread q parte alla prima richiesta che gli spetta, da qualsiasi finestra

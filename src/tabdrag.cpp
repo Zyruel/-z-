@@ -43,7 +43,7 @@ static TabState tabTake(int i) {
         out = std::move(sh);
         sh = TabState(); // …che esce, e il riquadro resta con un guscio vuoto
         A.loading = false;
-        A.gen = genNew(); // la lettura in corso della scheda uscita non è più di questo riquadro
+        A.gen = workGen(); // la lettura in corso della scheda uscita non è più di questo riquadro
     }
     A.tabOpenAfter = -1;
     A.tabHover = -1;

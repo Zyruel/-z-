@@ -309,8 +309,7 @@ static void enumFindFirst(Listing* l, const std::wstring& lp) {
 #endif
 }
 
-static DWORD WINAPI listThread(void* p) {
-    ListRequest* r = (ListRequest*)p;
+static void listRun(std::unique_ptr<ListRequest> r) {
     Listing* l = new Listing;
     l->path = r->path;
     l->gen = r->gen;
@@ -365,7 +364,5 @@ static DWORD WINAPI listThread(void* p) {
     sortListing(l, l->order, r->sortCol, r->sortDesc);
     l->sortMs = nowMs() - t1;
 
-    if (!PostMessageW(r->hwnd, WM_APP_LISTING, 0, (LPARAM)l)) delete l;
-    delete r;
-    return 0;
+    workPost<WM_APP_LISTING>(r->hwnd, l);
 }

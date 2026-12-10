@@ -11,6 +11,16 @@ schermo (`/prove-schermo`) o con gli script. Le voci vecchie si segnano quando u
 le incontra. Le idee per dopo sono in `docs/idee.md`, le piccole cose da sistemare in
 `docs/da-sistemare.md`; le versioni vecchie sono in `build\` (`z-f-0.N.exe`).
 
+## Il lavoro sui thread, gli altri moduli (prompt 062, z-f-dev, dicembre 2026)
+
+Le prove a schermo del 062 sono state fatte il 10/12; quelle che vogliono Zyruel o una rete sono in
+`solo-zyruel.md`. Dopo il controllo è cambiata la rilettura della tendina dei profili (`PF.reads`
+da `workGen`), non riprovata perché davanti c'era una richiesta di Windows:
+
+- [ ] **La tendina dei profili si rilegge** dopo un `profili.txt` cambiato da fuori, e due profili
+      creati in due finestre con il file bloccato si scrivono tutti e due:
+      `python -X utf8 prove\finestre-prova.py profili` (tasti veri: a PC libero).
+
 ## Il lavoro sui thread (prompt 061, z-f-dev, dicembre 2026)
 
 Provati da Claude il 10/12 senza lo strumento dello schermo (tasti veri e catture di

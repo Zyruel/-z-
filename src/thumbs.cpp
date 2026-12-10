@@ -17,8 +17,8 @@
 // cartelle locali). Le code le possiede il
 // thread UI e le rifà quando cambiano le voci volute: prima le visibili, poi una schermata nella
 // direzione dello scorrimento, poi una dall'altra parte. Una richiesta che nessuno vuole più non
-// parte; se la cartella cambia, quelle in corso smettono prima (contatore di generazione, come
-// nell'anteprima). WIC e shell si caricano solo alla prima miniatura, sui thread.
+// parte; se la cartella cambia, quelle in corso smettono prima (la generazione del client, guardata
+// con workGone come nell'anteprima). WIC e shell si caricano solo alla prima miniatura, sui thread.
 //
 // Memoria: due atlanti sulla GPU per finestra, uno per le liste e uno per le anteprime di una
 // cartella, condivisi da tutti i riquadri, con posti grandi quanto il più grande tra i riquadri in
@@ -121,7 +121,7 @@ static_assert(TC_N == sizeof(Gfx::thumbTex) / sizeof(Gfx::thumbTex[0]), "un atla
 // generazione più recente è condivisa, come Preview::latest; una per client, perché i riquadri sono
 // quanti si vuole)
 static bool thGone(const ThumbReq& r) {
-    return !r.latest || (uint64_t)InterlockedCompareExchange64(r.latest.get(), 0, 0) != r.gen;
+    return !r.latest || workGone(r.latest.get(), r.gen);
 }
 
 struct ThClient {
@@ -386,8 +386,7 @@ static DWORD WINAPI thThread(void* p) {
             if (!closed) THS.results.push_back(std::move(o));
             LeaveCriticalSection(&THS.lock);
             // Un messaggio per lotto e per finestra: lo riarma thApply
-            if (!closed && InterlockedExchange(&r.live->thPosted, 1) == 0 && !PostMessageW(r.hwnd, WM_APP_THUMB, 0, 0))
-                InterlockedExchange(&r.live->thPosted, 0);
+            if (!closed) workPostOnce(&r.live->thPosted, r.hwnd, WM_APP_THUMB);
         }
     }
     return 0;

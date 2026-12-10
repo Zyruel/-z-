@@ -14,9 +14,18 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
 
 ## Da decidere
 
+- [ ] **Un thread che non parte: alcune azioni spariscono senza avviso** (`/controllo tutto` del
+  prompt 062, 10/12, dubbio: succede solo con handle o memoria esauriti). Se `workStart` torna
+  falso, il clic su "›", "Cartella delle impostazioni", Connetti/Ricollega, la rinomina, un
+  rilascio, l'anteprima e il controllo degli aggiornamenti non fanno niente e non dicono niente;
+  `favOpenStart`, `procStart` e `gotoRunLaunch` invece avvisano. Le code del processo non lo
+  gestiscono: `iconThreadStart` ricrea l'evento a ogni richiesta, `pvBigIcon` aspetta
+  `IS.shellReady` per sempre. Elenco dei punti in `build\controllo-codice.md` (Correttezza).
+  Strade: lasciare così (caso estremo); oppure un avviso d'errore comune quando `workStart` non
+  parte, più `SetEvent(IS.shellReady)` se il thread delle icone non parte.
 - [ ] **`schede.txt` tenuto da un altro programma oltre i 100 ms all'avvio: la sessione si perde**
   (visto da Claude il 9/12 con `finestre-prova.py bloccato`, blocco di 1,5 s). La lettura
-  all'avvio (`sideFastThread`) riprova `SAVE_TRIES` volte a `SAVE_RETRY` (5 × 20 ms); poi tratta il
+  all'avvio (`sideFastRun`) riprova `SAVE_TRIES` volte a `SAVE_RETRY` (5 × 20 ms); poi tratta il
   file come mancante: il crash di prima non si riconosce, le schede non si riaprono e la sessione
   viene sovrascritta alla prima scrittura. Con un blocco di 70 ms (un antivirus) tutto torna.
   Strade: lasciare così (un blocco di oltre 100 ms è raro); oppure, dopo i tentativi, non
@@ -86,10 +95,39 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
 
 ## Da correggere
 
+- [ ] **Le cartelle recenti di "Vai a" sono del processo, senza lock** (`goto.cpp`, `RC`; trovato
+  da `/controllo tutto` nel prompt 062, verificato sul codice il 10/12). Ogni finestra nuova
+  rilegge `recenti.txt` (`sideFastRun` → `recentLoaded`) e somma di nuovo le visite di tutte le
+  voci già in memoria: "Aperta N volte" e la classifica raddoppiano a ogni finestra. Con due
+  finestre, `recentVisit` in una e `gotoBuild` nell'altra lavorano sullo stesso vettore da thread
+  diversi (crash possibile). Con "Vai a" aperto, `recentForget`/`recentTrim` spostano gli indici
+  di `GoItem::recent`. Strada: un lock come `g_session`, il file unito una volta sola nel
+  processo, il percorso al posto dell'indice.
+- [ ] **Lo stato dell'aggiornamento è del processo e resta "in controllo"** (`update.cpp`, `U`;
+  `/controllo tutto` del 062, verificato il 10/12). Chiusa la finestra che ha chiesto il controllo
+  prima dell'esito, `U.running` e `UP_CHECKING` restano per sempre (li rimette solo `onUpdate`):
+  nelle opzioni delle altre finestre l'anello gira senza fine e non parte più nessun controllo
+  fino al riavvio. In più `U.version` si scrive sul thread UI di una finestra mentre le altre lo
+  leggono per disegnare. Strada: la finestra che ha chiesto in `U`, azzerata alla sua chiusura; un
+  lock (o l'esito mandato a tutte le finestre) per le stringhe.
+- [ ] **Un gesto in corso inibisce tutto solo con la scheda in mano** (regola decisa da Zyruel il
+  9/12; `/controllo tutto` del 062, verificato in `onKey` il 10/12). Gli ingressi guardano solo
+  `A.tdrag.busy()` (10 punti in `input.cpp`, più `listmouse.cpp`): durante un rettangolo di
+  selezione, il trascinamento di un bordo tra riquadri o di una colonna, o di un preferito, Ctrl+W
+  chiude la scheda, Ctrl+P apre "Vai a", il clic centrale chiude una scheda, il tasto destro apre il
+  menu, i tasti laterali cambiano cartella. `listmouse.cpp` tiene apposta rotellina e
+  Ctrl+rotellina col rettangolo (`mqAxisLost`, `mqTick`), che DESIGN non nomina: prima di
+  correggere, chiedere a Zyruel se resta come eccezione scritta. Con la scheda in mano passano Alt+F4 e Alt+Spazio
+  (`WM_SYSKEYDOWN`, probabile). Strada: una funzione sola per "un gesto in corso" (scheda,
+  rettangolo, colonna, bordo, preferito) al posto di `A.tdrag.busy()`, e `WM_SYSKEYDOWN`/
+  `WM_SYSCHAR` fermati durante il gesto.
 - [ ] **`finestre-prova.py`: un comando per i numeri di F12 su una cartella, con due build** (la
   misura "lettura di una cartella grande" dei piani, come WinSxS): nel prompt 061 l'ha fatta uno
   script scritto lì (`avvia`, `posa`, attesa, F12, `png`, per ogni exe), e i numeri si leggono
   dall'immagine. Meglio se il comando li stampa: F12 li ha già, basterebbe scriverli nel registro.
+  Rifatto a mano nel 062 (WinSxS, Dimensione, miniature: 16 aperture lette dall'immagine). F12 si
+  può aprire con `PostMessage(WM_KEYDOWN, VK_F12)` alla finestra di prova, anche senza il primo
+  piano e senza tastiera vera: va bene anche quando c'è una finestra di Windows davanti.
 - [ ] **Chiusa l'ultima finestra, il processo non finisce entro 5 s** (visto da Claude il 10/12 nelle
   misure del prompt 061, `finestre-prova.py giri 10`, z-f-dev con `--new-window`: "processo finito
   NO" con la build di prima del 061 e con quella nuova; la prima va chiusa per PID, la nuova finisce
@@ -117,7 +155,7 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
     `onOwnWarp` prima di adottare il WARP;
   - una seconda finestra a cui il device del processo rifiuta la swapchain (`main.cpp`, `winRun`)
     crea il suo WARP con `gdevCreate(true)` sul suo thread UI: passare anch'essa da
-    `ownWarpThread`/`WM_APP_WARP`, o scrivere perché all'avvio va bene;
+    `ownWarpRun`/`WM_APP_WARP`, o scrivere perché all'avvio va bene;
   - misure mancanti in ARCHITETTURA: il WARP su un thread (`onOwnWarp` sul thread UI, con
     `ZF_GPU_PERSA` e una swapchain rifiutata) e la scheda trascinata (misurata il 9/12 con 2 e 3
     riquadri; manca una serie di trascinamenti con 4 riquadri).
@@ -136,7 +174,7 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
   - `final` di `sessionLeave` si calcola da tre contatori letti fuori da `g_sessionLock`
     (`winsClosing`, `winHidden`, `winsShownLast`): due finestre che chiudono insieme potrebbero
     risultare tutte e due l'ultima, e restare nel file; da calcolare dentro il lock;
-  - la rilettura di `schede.txt` (`sideFastThread`) ripete `profilesReadRetry`: un solo helper di
+  - la rilettura di `schede.txt` (`sideFastRun`) ripete `profilesReadRetry`: un solo helper di
     rilettura con tentativi, usato da tutti e due;
   - ricontrollo del 9/12 sulle correzioni (certezza "dubbio", gravità bassa): una nascosta senza voce
     (chiusa entro 1 s dall'avvio) entra in `sessionLeave` con `hideSeq` 0 e può risultare più

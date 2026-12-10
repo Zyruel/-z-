@@ -193,12 +193,12 @@ static void gpuLost(HRESULT why) {
 
 // WARP suo di una finestra a cui il device nuovo non va (gpuRecovered): creato su un thread, che lo
 // consegna con WM_APP_WARP (nullptr: non è partito). Il thread UI non aspetta la creazione
-static DWORD WINAPI ownWarpThread(void* p) {
+struct WarpReq { HWND hwnd; };
+static void ownWarpRun(std::unique_ptr<WarpReq> r) {
     double t0 = nowMs();
     GDev* w = gdevCreate(true);
     // wParam: la durata della creazione in ms, per il registro (onOwnWarp)
-    if (!PostMessageW((HWND)p, WM_APP_WARP, (WPARAM)lround(nowMs() - t0), (LPARAM)w)) gdevUnref(w); // la finestra non c'è più
-    return 0;
+    workPost<WM_APP_WARP>(r->hwnd, w, (WPARAM)lround(nowMs() - t0));
 }
 
 // La parte della finestra sul device nuovo (hw, con la sua vista v2) prende il posto della vecchia
@@ -270,8 +270,8 @@ static void gpuRecovered(GDev* d) {
         // (onOwnWarp), come una finestra che parte
         gfxRelease(hw);
         DestroyWindow(v2);
-        HANDLE h = CreateThread(nullptr, 0, ownWarpThread, A.hwnd, 0, nullptr);
-        if (h) { CloseHandle(h); A.warpPending = true; }
+        std::unique_ptr<WarpReq> r(new WarpReq{ A.hwnd });
+        if (workStart<ownWarpRun>(r)) A.warpPending = true;
         else SetTimer(A.hwnd, 13, ui::GPU_RETRY_SLOW, nullptr);
         return;
     }

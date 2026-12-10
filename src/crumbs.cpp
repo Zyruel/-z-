@@ -238,7 +238,7 @@ static void crumbChevron(int seg) {
     CB.pendingSeg = seg;
     CB.pendingPath = c.path;
     CB.loadingShown = false;
-    std::unique_ptr<CrumbReq> r(new CrumbReq{ A.hwnd, CB.gen = genNew(), c.path });
+    std::unique_ptr<CrumbReq> r(new CrumbReq{ A.hwnd, CB.gen = workGen(), c.path });
     if (workStart<crumbRun>(r)) SetTimer(A.hwnd, 7, ui::LOADING_AFTER, nullptr);
     else CB.pendingSeg = -1;
 }

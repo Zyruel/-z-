@@ -26,7 +26,7 @@ struct WatchCtx {
 };
 // Lo stato dell'osservatore di una lista è del riquadro (ListNav: watchStop, watchThread, watchCheckEv,
 // watchPath, watchChk), quello dell'anteprima della sua Preview (PvWatch): ogni riquadro visibile ha
-// i suoi, e le notifiche tornano al riquadro che le ha chieste con la generazione (genNew, unica
+// i suoi, e le notifiche tornano al riquadro che le ha chieste con la generazione (workGen, unica
 // nella finestra: watchDeliver in panes.cpp)
 
 // Un evento in due copie: theirs al thread, che la chiude finendo, mine a chi lo comanda. Ognuno
@@ -286,7 +286,7 @@ static void stopWatch(HANDLE* thread) {
     A.watching = false;
     A.watchChecked = false;
     A.watchPath.clear();
-    A.watchGen = genNew(); // le notifiche ancora in coda del vecchio watcher vengono ignorate
+    A.watchGen = workGen(); // le notifiche ancora in coda del vecchio watcher vengono ignorate
 }
 
 // Chiede all'osservatore di confrontare la data della cartella con quella della lettura l, appena
@@ -342,7 +342,7 @@ static void previewWatchPath(std::wstring path, bool retry) {
     w.path = path;
     w.off = false;
     if (w.stop) { SetEvent(w.stop); CloseHandle(w.stop); w.stop = nullptr; }
-    w.gen = genNew(); // le notifiche in coda della cartella di prima si scartano
+    w.gen = workGen(); // le notifiche in coda della cartella di prima si scartano
     w.changePending = false;
     if (!panesWatchPending(true)) KillTimer(A.hwnd, 17); // il timer è della finestra: serve anche agli altri riquadri
     A.prevChangeAt = 0;
@@ -534,6 +534,6 @@ static void onDirMoved(uint64_t gen, wchar_t* np) {
     startWatch(n);
     if (moved) notice(L"Cartella spostata in " + n, true);
     A.refreshStart = nowMs();
-    if (A.refreshInFlight) A.gen = genNew(); // scarta la ricarica in corso del vecchio percorso
+    if (A.refreshInFlight) A.gen = workGen(); // scarta la ricarica in corso del vecchio percorso
     navigate(n, 0, L"", true);
 }

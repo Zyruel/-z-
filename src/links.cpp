@@ -45,8 +45,7 @@ static std::wstring lkKey(std::wstring p) {
 
 // Uno in coda per finestra (WinLive::lkPosted, lo riarma onLinks)
 static void lkPost(const std::shared_ptr<WinLive>& live, HWND hwnd) {
-    if (live && InterlockedExchange(&live->lkPosted, 1) == 0 && !PostMessageW(hwnd, WM_APP_LINKS, 0, 0))
-        InterlockedExchange(&live->lkPosted, 0);
+    if (live) workPostOnce(&live->lkPosted, hwnd, WM_APP_LINKS);
 }
 
 static DWORD WINAPI linksThread(void*) {
@@ -132,7 +131,7 @@ static const LinkTarget* linkOf(const Listing* l, uint32_t ei) {
 }
 
 // Questo PC: la destinazione delle unità di rete è \\server\condivisione che la barra laterale ha già
-// letto (SideItem::unc, sideSlowThread: mpr.dll dopo il primo frame), non una seconda lettura sul
+// letto (SideItem::unc, sideSlowRun: mpr.dll dopo il primo frame), non una seconda lettura sul
 // thread della lista. Si rimette all'arrivo della lista e di ogni voce della barra.
 static void linksDrivesFill() {
     if (!A.cur || !A.cur->isDrives) return;

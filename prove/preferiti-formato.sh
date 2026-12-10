@@ -50,7 +50,7 @@ casi=(
     "$w\\nota.txt|$w\\nota.txt${T}${T}file"
     "$w\\archivio.zip|$w\\archivio.zip${T}${T}file"
     "$w\\foto${T}${T}file|$w\\foto"
-    # Una cartella locale prende il nome della shell anche se il file ne dà un altro (sideThread):
+    # Una cartella locale prende il nome della shell anche se il file ne dà un altro (sideRun):
     # il nome dato a mano si perde. Domanda aperta in docs/da-sistemare.md
     "$w\\documenti${T}Carte|$w\\documenti"
     "$w\\dati.json${T}Dati è${T}file|$w\\dati.json${T}Dati è${T}file"

@@ -802,12 +802,10 @@ static void navigate(const std::wstring& path, int history, const std::wstring& 
         g_paneAfter.push_back([p, history, s, refresh] { navigate(p, history, s, refresh); });
         return;
     }
-    ListRequest* r = new ListRequest{ A.hwnd, A.gen = genNew(), path, A.sortCol, A.sortDesc, refresh };
+    std::unique_ptr<ListRequest> r(new ListRequest{ A.hwnd, A.gen = workGen(), path, A.sortCol, A.sortDesc, refresh });
     if (refresh) {
         A.refreshAgain = false; // la lettura che parte ora vede già tutti i cambiamenti arrivati finora
-        A.refreshInFlight = true;
-        HANDLE h = CreateThread(nullptr, 0, listThread, r, 0, nullptr);
-        if (h) CloseHandle(h); else { delete r; A.refreshInFlight = false; }
+        A.refreshInFlight = workStart<listRun>(r);
         return;
     }
     // La generazione nuova scarta la ricarica in corso, e durante il caricamento requestRefresh non
@@ -821,8 +819,7 @@ static void navigate(const std::wstring& path, int history, const std::wstring& 
     A.loadPath = path;
     A.pendingHistory = history;
     A.pendingSelect = selectName;
-    HANDLE h = CreateThread(nullptr, 0, listThread, r, 0, nullptr);
-    if (h) CloseHandle(h); else { delete r; A.loading = false; }
+    if (!workStart<listRun>(r)) A.loading = false;
     SetTimer(A.hwnd, 2, ui::LOADING_AFTER, nullptr); // per mostrare "caricamento…" se è lento
 }
 

@@ -89,7 +89,7 @@ static void tabActivate(int i) {
     tabSwap(A.tabs[i]);     // la nuova diventa viva; il suo guscio resta vuoto
     A.listFade = ui::LIST_FADE_TAB; // cambio di scheda: dissolvenza breve
     A.rowFade = HoverFade();
-    A.gen = genNew();       // le letture ancora in corso della scheda precedente vanno scartate
+    A.gen = workGen();       // le letture ancora in corso della scheda precedente vanno scartate
     A.loading = false;
     A.refreshInFlight = false;
     A.refreshAgain = false; // riguardava la cartella della scheda precedente
@@ -638,7 +638,7 @@ static void sessionAbandon() {
     ReleaseSRWLockExclusive(&g_sessionLock);
 }
 
-// Sul thread veloce dell'avvio della finestra principale (sideFastThread), con le righe di
+// Sul thread veloce dell'avvio della finestra principale (sideFastRun), con le righe di
 // schede.txt: dice se il processo di prima è finito senza chiudersi (crashed) e lascia le righe da
 // riaprire (anche con riapri_schede: reopen), o nessuna. Il segno di un processo ancora vivo è una
 // sessione in corso (un secondo processo principale, quando la consegna della cartella non è

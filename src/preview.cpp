@@ -137,7 +137,7 @@ ZF_WORK(WM_APP_PREVIEW, PvRes)
 // La richiesta r è superata: la generazione più recente di chi l'ha chiesta (anteprima o lista in
 // griglia, PvReq::latest) non è più la sua: un thread superato lo vede e smette prima
 static bool pvCancelled(const PvReq& r) {
-    return r.latest && (uint64_t)InterlockedCompareExchange64(r.latest.get(), 0, 0) != r.gen;
+    return r.latest && workGone(r.latest.get(), r.gen);
 }
 static bool pvCancelThunk(void* r) { return pvCancelled(*(const PvReq*)r); } // per l'estrazione da uno zip
 static const uint64_t kPvZipMax = (uint64_t)128 << 20; // immagine dentro uno zip: oltre, niente estrazione in memoria
@@ -1789,8 +1789,7 @@ static void pvBuild(const PvReq& r, PvRes& o) {
     if (imgW > 0 && !o.info.imgW) { o.info.imgW = imgW; o.info.imgH = imgH; } // misura letta da WIC (troppo grande)
 }
 
-static DWORD WINAPI pvThread(void* p) {
-    PvReq* r = (PvReq*)p;
+static void pvRun(std::unique_ptr<PvReq> r) {
     PvRes* o = new PvRes;
     o->gen = r->gen;
     o->owner = r->owner;
@@ -1800,9 +1799,7 @@ static DWORD WINAPI pvThread(void* p) {
     if (!pvCancelled(*r)) pvBuild(*r, *o);
     if (SUCCEEDED(co)) CoUninitialize();
     // Anche superato, il risultato torna: la finestra conta i thread in corso
-    if (!PostMessageW(r->hwnd, WM_APP_PREVIEW, 0, (LPARAM)o)) delete o;
-    delete r;
-    return 0;
+    workPost<WM_APP_PREVIEW>(r->hwnd, o);
 }
 
 // --- stato sul thread dell'interfaccia ------------------------------------------------------
@@ -2043,7 +2040,7 @@ static void pvTopClamp();
 
 // Nuova richiesta per PV.item. refresh: stessa voce in un'altra misura, il contenuto resta visibile
 static void pvRequest(bool refresh) {
-    PV.gen = genNew();
+    PV.gen = workGen();
     InterlockedExchange64(PV.latest.get(), (LONG64)PV.gen);
     int bw, bh;
     pvBox(bw, bh);
@@ -2067,11 +2064,9 @@ static void pvPump() {
         if (PV.running < kPvThreads) SetTimer(A.hwnd, 11, (UINT)std::max(1.0, ui::PREVIEW_SLOW - (now - PV.lastStart)), nullptr);
         return; // altrimenti riparte quando arriva un risultato
     }
-    PvReq* r = PV.pending;
+    std::unique_ptr<PvReq> r(PV.pending);
     PV.pending = nullptr;
-    HANDLE h = CreateThread(nullptr, 0, pvThread, r, 0, nullptr);
-    if (!h) { delete r; return; }
-    CloseHandle(h);
+    if (!workStart<pvRun>(r)) return;
     PV.running++;
     PV.lastStart = now;
 }
@@ -2192,7 +2187,7 @@ static void pvClear() {
     PV.want = false;
     PV.item = PvItem();
     PV.shown = PvItem();
-    PV.gen = genNew();
+    PV.gen = workGen();
     InterlockedExchange64(PV.latest.get(), (LONG64)PV.gen);
     delete PV.pending;
     PV.pending = nullptr;

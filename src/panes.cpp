@@ -48,7 +48,7 @@ PaneOn::~PaneOn() {
     A.dirty = true;
 }
 
-// Una lettura che aspetta un riquadro non attivo: la generazione è unica nel processo (genNew), quindi tra i riquadri
+// Una lettura che aspetta un riquadro non attivo: la generazione è unica nel processo (workGen), quindi tra i riquadri
 static int paneOfListGen(uint64_t gen) {
     for (int k = 0; k < (int)A.panes.size(); k++)
         if (k != A.pane && A.panes[(size_t)k].st.gen == gen) return k;
@@ -66,7 +66,7 @@ static int paneOfPreview(uint32_t owner) {
 }
 
 // Un messaggio dell'osservatore di una lista (WM_APP_DIRCHANGED, WM_APP_DIRMOVED) o di un'anteprima
-// (WM_APP_PVCHANGED) va al riquadro che l'ha avviato: la generazione (genNew) è unica nel processo e
+// (WM_APP_PVCHANGED) va al riquadro che l'ha avviato: la generazione (workGen) è unica nel processo e
 // dice di chi è. Si consegna rendendo attivo il riquadro per un momento (PaneOn). Senza un riquadro che
 // la riconosca (osservatore già fermato, riquadro chiuso) si scarta, liberando il percorso di DIRMOVED.
 // Dentro il PaneScope dell'anteprima non si scambia: all'uscita

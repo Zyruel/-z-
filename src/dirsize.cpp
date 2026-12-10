@@ -119,8 +119,7 @@ static void dsPut(const std::wstring& k, DirSize s) {
 // WM_APP_DIRSIZE alla finestra della coda e a quelle delle richieste urgenti: uno in coda per
 // finestra (WinLive::dsPosted, lo riarma onDirSize)
 static void dsPostTo(const std::shared_ptr<WinLive>& l, HWND h) {
-    if (l && h && InterlockedExchange(&l->dsPosted, 1) == 0 && !PostMessageW(h, WM_APP_DIRSIZE, 0, 0))
-        InterlockedExchange(&l->dsPosted, 0);
+    if (l && h) workPostOnce(&l->dsPosted, h, WM_APP_DIRSIZE);
 }
 static void dsPost() {
     EnterCriticalSection(&DS.lock);

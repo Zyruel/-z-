@@ -318,8 +318,7 @@ static uint64_t winsShare(const std::string& changed) {
     settingsMerge(g_setShared, changed);
     for (const WinEntry& w : g_wins) {
         if (w.hwnd == me) continue;
-        std::string* m = new std::string(changed);
-        if (!PostMessageW(w.hwnd, WM_APP_SETTINGS, (WPARAM)seq, (LPARAM)m)) delete m;
+        workPost<WM_APP_SETTINGS>(w.hwnd, new std::string(changed), (WPARAM)seq);
     }
     LeaveCriticalSection(&g_winsLock);
     return seq;
@@ -368,8 +367,7 @@ struct WinStart {
 static void winStartFailed(const WinStart& s, DWORD e, const wchar_t* fail) {
     hitchLog("finestra nuova: non parte", e, 0);
     if (!s.opener) return;
-    ProcStart* w = new ProcStart{ s.opener, std::wstring(), std::wstring(), fail };
-    if (!PostMessageW(s.opener, WM_APP_STARTFAIL, e, (LPARAM)w)) delete w;
+    workPost<WM_APP_STARTFAIL>(s.opener, new ProcStart{ s.opener, std::wstring(), std::wstring(), fail }, e);
 }
 
 static int menuWinRun(WinStart& s); // launcher.cpp: la finestra del menu del launcher, dalla creazione alla scelta
@@ -475,10 +473,7 @@ static int winRun(WinStart& s) {
     // Un riavvio cominciato prima che entrasse in g_wins non le ha mandato il messaggio: se lo manda
     // da sé. Dopo l'ingresso, con il lock: un riavvio che comincia ora la trova in g_wins
     if (InterlockedCompareExchange(&g_restartAll, 0, 0)) PostMessageW(A.hwnd, g_msgRestart, 0, 0);
-    if (!g_setShared.empty()) {
-        std::string* m = new std::string(g_setShared);
-        if (!PostMessageW(A.hwnd, WM_APP_SETTINGS, (WPARAM)g_setSeq, (LPARAM)m)) delete m;
-    }
+    if (!g_setShared.empty()) workPost<WM_APP_SETTINGS>(A.hwnd, new std::string(g_setShared), (WPARAM)g_setSeq);
     LeaveCriticalSection(&g_winsLock);
     SetWindowPos(A.hwnd, nullptr, 0, 0, 0, 0, SWP_FRAMECHANGED | SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE); // cornice di [z]f
     // Ogni finestra del processo principale riceve le cartelle aperte da fuori (findMainInstance). Il

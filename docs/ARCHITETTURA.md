@@ -58,20 +58,32 @@ CLAUDE.md (Principi, Convenzioni del codice); qui i dettagli che servono a segui
     lì, con la stessa funzione di `ZF_WORK`. Un messaggio senza `ZF_WORK` non compila;
   - `workDrain` in `WM_DESTROY` libera i dati dei messaggi rimasti in coda, dalla tabella che
     `ZF_WORK` riempie all'avvio (nessun `case` da tenere allineato a mano);
-  - `workGen` dà le generazioni (unica nel processo; `genNew` la usa), `workPostOnce` il messaggio
-    per lotto delle code del processo, `workGone` dice a un thread che il suo lavoro è superato.
+  - `workGen` dà le generazioni, unica nel processo e quindi anche tra i riquadri;
+  - `workPostOnce` manda il messaggio per lotto delle code del processo, `workGone` dice a un
+    thread che il suo lavoro è superato (anteprima, miniature, estrazione da uno zip).
 
-  Chi decide se un risultato è superato resta il gestore del modulo; COM, priorità e misure restano
-  nella funzione del thread. Restano fuori, col loro schema, i thread che vivono quanto qualcosa
-  (osservatori, menu della shell, dialoghi Apri e Salva, finestre, scrittori del processo) e
-  l'avvio della GPU.
+  Chi lo usa: tutti i lavori con un risultato o un esito, 31 punti (lista, anteprima, menu del
+  percorso, tooltip, "Vai a", barra laterale e operazioni di rete, aperture dei preferiti,
+  trascinamenti verso la shell e i preferiti, estrazioni da uno zip, operazioni sui file, appunti,
+  profili, aggiornamento, integrazione, il WARP di una finestra); i dati tra le finestre del processo
+  (impostazioni, profili) con `workPost`, o `profPost` quando serve il lock delle finestre. Le code
+  del processo (dimensioni delle cartelle, icone, collegamenti, miniature) tengono i loro thread e
+  consegnano con `workPostOnce`. Chi decide se un risultato è superato resta il gestore del modulo;
+  COM, priorità e misure restano nella funzione del thread. Restano fuori, col loro schema, i thread
+  che vivono quanto qualcosa (osservatori, menu della shell, dialoghi Apri e Salva, finestre,
+  scrittori del processo), l'avvio della GPU e i messaggi col timer dei profili (un messaggio non
+  consegnato passa il timer alla finestra seguente, non con la liberazione di `ZF_WORK`).
 
   Perché così: i template per tipo sono una `new`, un `CreateThread` e un `PostMessage`, senza
   chiamate indirette sul thread (una classe base virtuale per i risultati aggiungerebbe un puntatore
   a ognuno e una chiamata a ogni `delete`); la tabella si legge solo alla chiusura di una finestra.
-  Misurato (10/12/2026, build di prova MSVC, insieme a una senza `work.h`): l'exe cresce di 3 KB;
-  avvio (contenuto 44 ms), frame, lettura di WinSxS (33 478 voci, 32 ms) e memoria dopo 10
-  finestre aperte e chiuse non cambiano oltre il rumore.
+  Misurato (10/12/2026, build di prova MSVC, insieme a una con `work.h` nei soli primi 18 punti):
+  l'exe cresce di 4 KB;
+  uguali entro il rumore l'avvio a giri alternati (contenuto 53–58 ms, frame 0,10 ms), l'avvio su
+  WinSxS (contenuto 77 ms; lettura 33 ms, chiavi 15, ordinamento 6, per 33 477 voci), la colonna
+  Dimensione di WinSxS (33 475 cartelle in 5,4 s a disco in cache), la prima schermata di miniature
+  in Icone grandi dei 2 963 file di `prove/griglia-prova.py` (111–135 ms) e la memoria dopo 10
+  finestre nuove chiuse a lettura ancora in corso (privata +1 MB, handle fermi).
 - **Attese sul thread UI, le sole eccezioni** (volute e misurate):
   - `dwmFlush` nel passaggio WARP → GPU, una volta;
   - l'attesa della GPU con F12 aperto, per misurarla;
@@ -296,7 +308,7 @@ condivise sono in `app.h`.
       anteprima, `Preview::latest`; il confronto dell'osservatore di una lista, `WatchCheck`, uno
       per osservatore: sezione "Riquadri");
   - del processo apposta, con contatori atomici: le generazioni del menu della shell (`g_smGen`,
-    `g_smLatest`), delle estrazioni da zip (`g_zipGen`, `g_zipLatest`) e degli appunti
+    `g_smLatest`), delle estrazioni da zip (`g_zipLatest`, con `workGen`) e degli appunti
     (`g_clipSetGen`): mouse, tastiera e appunti sono uno solo, e l'ultima richiesta di qualsiasi
     finestra supera le altre; `g_defaultBusy` (il registro è uno: l'esito va a tutte le finestre,
     che rileggono l'interruttore, e l'avviso solo a chi l'ha chiesto), `g_tabIds` (un numero di
@@ -346,7 +358,7 @@ condivise sono in `app.h`.
     libera con l'ultima. Nell'avvio ibrido, prima del passaggio, la GPU che il driver sta preparando
     fa da ripristino. Due ripristini di fila aspettano `GPU_RETRY` tra loro;
   - **GPU persa, i casi rari:** se il device nuovo non va per una finestra, il suo WARP si crea su
-    un thread (`ownWarpThread`, consegna con `WM_APP_WARP`; `A.warpPending` evita un secondo
+    un thread (`ownWarpRun`, consegna con `WM_APP_WARP`; `A.warpPending` evita un secondo
     tentativo intanto; `workDrain` libera il device di un messaggio rimasto in coda), e il
     thread UI non aspetta (la creazione, se supera `LOG_MSG`, è nel registro, "WARP suo creato su un
     thread"). Una finestra che parte e ripiega su un WARP suo (`winRun`) si segna `A.ownWarp` e
@@ -1093,7 +1105,7 @@ condivise sono in `app.h`.
       altro riquadro si aprono dentro un suo `PaneOn` (`tabsRestore` con le schede in attesa e la
       scheda attiva che naviga).
     - **L'anteprima del riquadro che c'è** va nelle righe di `impostazioni.txt`, in fondo, sul
-      thread veloce dell'avvio (`startPrev`, `sideFastThread`): sono quelle che `onSideLoaded`
+      thread veloce dell'avvio (`startPrev`, `sideFastRun`): sono quelle che `onSideLoaded`
       applica, e così coprono quelle del file. Con `PR_APPLY` la applica `profilePreview`, che apre
       e chiude con i suoi effetti.
     - **Il ripiego sulla cartella utente** (`onListing`, cartella iniziale che non si apre) è del
@@ -1140,7 +1152,7 @@ condivise sono in `app.h`.
     `hwnd` nullo); la prima finestra nuova non principale ne prende il posto. Il primo salvataggio
     dopo un aggiornamento o un crash non perde le altre finestre mentre aspettano la GPU.
   - **Lettura che non riesce:** un `schede.txt` che c'è ma non si apre (antivirus, un altro processo
-    che lo rinomina) si riprova `SAVE_TRIES` volte (`sideFastThread`, come `profili.txt`); senza il
+    che lo rinomina) si riprova `SAVE_TRIES` volte (`sideFastRun`, come `profili.txt`); senza il
     file non si aspetta.
   - **Riavvio dopo un aggiornamento** (`A.restartOnExit`): nessuna finestra esce e la riga resta. Il
     processo nuovo legge `riavvio-<pid>.txt` e riscrive `schede.txt` al primo salvataggio; se non
@@ -1360,8 +1372,7 @@ Ogni riquadro ha i suoi osservatori e le sue miniature, anche se non è quello a
     con `g_paneAfter`.
 - **I risultati tornano al riquadro che li ha chiesti.** Le generazioni della lista (`A.gen`),
   dell'osservatore (`A.watchGen`), dell'anteprima (`PV.gen`) e del menu del percorso (`CB.gen`)
-  vengono da `genNew` (`workGen`, un contatore del processo), quindi sono uniche tra i
-  riquadri:
+  vengono da `workGen` (un contatore del processo), quindi sono uniche tra i riquadri:
   - una lettura (`onListing`) con la generazione di un riquadro non attivo gli si consegna in un
     `PaneOn` (`paneOfListGen`); con un riquadro solo non ce n'è mai, e `onListing` fa il suo solito;
   - l'anteprima: ogni `Preview` ha un `id` e la sua generazione più recente in un `shared_ptr`
@@ -2200,11 +2211,11 @@ per blocco.
 
 **Come funziona** (`sidebar.cpp`; aspetto, menu e comportamento in `DESIGN.md`, "Barra laterale").
 
-- **All'avvio**, `sideFastThread` (solo kernel32) legge i file di [z]f (vedi "File di [z]f e
+- **All'avvio**, `sideFastRun` (solo kernel32) legge i file di [z]f (vedi "File di [z]f e
   impostazioni") e le lettere delle unità, così il primo frame mostra già la barra. Nomi
   localizzati ("Documenti"), etichette e spazio libero arrivano dopo il primo frame, in due tempi:
-  - `sideThread` legge le voci locali: unità fisse, rimovibili e RAM e i preferiti su di esse;
-  - `sideSlowThread` legge le voci lente secondo `slowPath` (unità di rete e ottiche, percorsi di
+  - `sideRun` legge le voci locali: unità fisse, rimovibili e RAM e i preferiti su di esse;
+  - `sideSlowRun` legge le voci lente secondo `slowPath` (unità di rete e ottiche, percorsi di
     rete e preferiti su di loro), una voce alla volta, consegnata appena pronta e abbinata per
     percorso e tipo alle voci attuali. Ne gira uno alla volta: le richieste arrivate intanto ne
     fanno uno alla fine. Una lettura che fallisce (disco tolto, server spento) azzera nome e
@@ -2217,7 +2228,7 @@ per blocco.
     stessa (un collegamento DFS, un accesso negato lì), e la radice del volume (`volumeOf`) solo se
     Windows risponde 144, `ERROR_DIR_NOT_ROOT` (`C:\Users\` lo dà, `\\localhost\C$\Users\` no).
     *Perché:* un percorso che si apre non deve avere il glifo;
-    - per i preferiti di rete lo scrive `sideSlowThread`, con un `GetFileAttributesW` prima del nome
+    - per i preferiti di rete lo scrive `sideSlowRun`, con un `GetFileAttributesW` prima del nome
       dalla shell, solo per gli errori di `netBlocked` (rete che non risponde, credenziali
       rifiutate): una cartella sparita o un accesso negato non dicono niente della condivisione. Un
       preferito su un'unità trovata non raggiungibile nello stesso giro non aspetta di nuovo la
@@ -2243,7 +2254,7 @@ per blocco.
     non esiste e un percorso di rete che rifiuta l'accesso il giro dura 21.040 ms, quasi tutti
     dell'attesa di Windows sul server che non c'è. Il `GetFileAttributesW` in più per preferito su
     una condivisione raggiungibile non è misurato (nessuna sul PC di prova).
-- **Ricollegare** (il glifo o il menu della voce, `sideReconnect` → `netThread`, `NET_RECONNECT`):
+- **Ricollegare** (il glifo o il menu della voce, `sideReconnect` → `netRun`, `NET_RECONNECT`):
   - `WNetAddConnection3W` con `CONNECT_INTERACTIVE`, così se le credenziali mancano o sono
     sbagliate Windows le chiede con la sua finestra (documentazione Microsoft,
     `WNetAddConnection3W`); con `CONNECT_PROMPT` le offre anche se ne ha di salvate, solo quando
@@ -2287,7 +2298,7 @@ per blocco.
     `HoverFade`: la voce sotto il mouse e quella che esce) e vale finché il cestino si vede; un
     glifo o un anello arrivati dopo vanno alla sua sinistra (`sideGlyphX`), che usano anche disegno,
     clic e menu del glifo.
-- **Niente "inserire un disco":** i due thread della barra (`sideThread`, `sideSlowThread`) hanno
+- **Niente "inserire un disco":** i due thread della barra (`sideRun`, `sideSlowRun`) hanno
   `SEM_FAILCRITICALERRORS` per tutto il thread (`sideNoDiskBox`), non solo per lo spazio: anche il
   nome dalla shell e l'occhiata ai preferiti su un'unità ottica o un lettore di schede vuoto
   potrebbero mostrare la finestra di sistema (documentazione Microsoft, `SetErrorMode`; non provato:
@@ -2302,7 +2313,7 @@ per blocco.
   `%APPDATA%\Microsoft\Windows\Network Shortcuts` con un `target.lnk`, letto dal nostro lettore
   (`netPlacesRead` in `lnk.cpp`, niente shell né rete), anche nella lettura veloce dell'avvio.
   Stanno in `A.drives` con `SideItem::place`, quindi anche in "Questo PC" nella lista, nel menu
-  "›" di Questo PC e in "Vai a". Lo spazio lo legge `sideSlowThread`. Il menu di Windows di una di
+  "›" di Questo PC e in "Vai a". Lo spazio lo legge `sideSlowRun`. Il menu di Windows di una di
   queste voci si chiede alla cartella che la contiene (`\\server`), perché Questo PC non sa
   interpretare un percorso intero.
 - **Connettere** un'unità di rete apre il dialogo di Windows su un thread, con la finestra di [z]f
@@ -2324,7 +2335,7 @@ per blocco.
   cartella, così i file delle versioni senza preferiti-file valgono ancora.
 - **File tra i preferiti** (`SideItem::file`; comportamento in DESIGN):
   - **Riconoscerli:** che è un file lo dice `preferiti.txt`, così il primo frame ha l'icona giusta
-    senza il disco; `sideThread` (voci locali) e `sideSlowThread` (rete e ottiche) lo correggono
+    senza il disco; `sideRun` (voci locali) e `sideSlowRun` (rete e ottiche) lo correggono
     con un `GetFileAttributesW` per preferito, e il file si risalva se cambia (una riga scritta a
     mano, un file diventato cartella). Gli attributi letti restano in `SideItem::attr` (non si
     salvano) per l'icona;
@@ -2335,7 +2346,7 @@ per blocco.
       una cartella (anche in una nuova scheda e in "Vai a").
   - **Aprirli:** `sideOpen` è l'apertura di ogni voce della barra (clic, menu, clic centrale,
     Ctrl+clic): la cartella del file in una nuova scheda con `linkReveal`; il file con
-    `favOpenThread`, che prima ne legge gli attributi e poi chiama la shell (`shellOpenNow`, la
+    `favOpenRun`, che prima ne legge gli attributi e poi chiama la shell (`shellOpenNow`, la
     stessa chiamata del doppio clic), e consegna l'esito (`WM_APP_FAVOPEN`);
     - un errore va a `listErrNotice` come per una cartella (il glifo se la rete non risponde,
       altrimenti l'avviso); un file dentro uno zip (solo da una riga scritta a mano) non c'è sul
@@ -2379,18 +2390,18 @@ per blocco.
     aspetterebbe la rete); un preferito nascosto, file o cartella, ha `C_ICON_HIDDEN`.
   - **Aggiungerli:** dal menu della lista solo fuori da uno zip (dentro andrebbe estratto per
     aprirsi) e non in Questo PC (`selectedFav`); trascinati sui preferiti, file e cartelle che ci
-    sono sul disco: `favDropThread` ne legge gli attributi e consegna il primo scartato col suo
+    sono sul disco: `favDropRun` ne legge gli attributi e consegna il primo scartato col suo
     errore e quanti sono, e `onFavDrop` lo dice come gli altri errori (testi in DESIGN). Le copie
     temporanee estratte da uno zip per il trascinamento (`zipTempRoot`) si rifiutano già mentre si
     trascina (`DD.srcZipTemp`, calcolato una volta).
   - **Limiti noti:** una versione di [z]f senza preferiti-file legge una riga `percorso\t\tfile`
     come una cartella col nome "→file" (tornare indietro non è previsto); una cartella vera
-    chiamata `x.zip` tra i preferiti è segnata file dal nome e corretta da `sideThread` a ogni
+    chiamata `x.zip` tra i preferiti è segnata file dal nome e corretta da `sideRun` a ogni
     avvio (si risalva), su una rete mai (`sideSlowStart` non tocca gli zip). "Ricollega…" su un
     preferito-file lo apre con la sua app (`NetJob::openFile`).
   - *Misurato:* il primo frame ha solo il terzo campo letto da `readFavFile` (30/11,
     `prove\avvio.bat`, 20 avvii per build: mediana di "prova avvio: contenuto" 37,6–39,3 ms, nel
-    rumore). Il `GetFileAttributesW` per preferito locale in `sideThread` (1/12, F12 "barra
+    rumore). Il `GetFileAttributesW` per preferito locale in `sideRun` (1/12, F12 "barra
     laterale: voci locali", primo giro di una finestra nuova): 16,7 ms con i 5 preferiti-cartella
     predefiniti, 23,6–23,8 ms con 17 preferiti, 9 dei quali file (uno cancellato), tutti nella
     stessa cartella: circa 0,6 ms a preferito, sul thread della barra laterale. Il clic su un
@@ -2402,7 +2413,7 @@ per blocco.
 
 - Una condivisione lenta (50–60 s per rispondere) non deve trattenere spazio e nomi delle unità
   locali: per questo le voci lente hanno il loro thread, dopo le locali.
-- Chiudendo la finestra mentre `sideSlowThread` aspetta la rete (`volumeRead`), il processo resta
+- Chiudendo la finestra mentre `sideSlowRun` aspetta la rete (`volumeRead`), il processo resta
   vivo finché quella chiamata non torna: Windows non può fermare un thread dentro il redirector di
   rete, e la richiesta di annullarla, che fa da sé alla fine del processo, il redirector non la
   onora subito. Non si vede: la finestra sparisce subito e il mutex dell'istanza unica è già
@@ -2412,7 +2423,7 @@ per blocco.
   leggerle andrebbe contro la leggerezza.
   - *Misurato* (novembre 2026, `prove\uscita-prova.cpp`, che legge le pile dei thread del
     processo finché esce, e segni temporanei nel percorso d'uscita): il nostro codice arriva in
-    fondo (`atexit`) in 0,2 s, poi resta solo `sideSlowThread` dentro `volumeRead`, e il processo
+    fondo (`atexit`) in 0,2 s, poi resta solo `sideSlowRun` dentro `volumeRead`, e il processo
     esce dopo 3–10 s con un percorso di rete raggiunto via VPN. A rete sveglia esce in 0,3–0,6 s,
     con o senza percorsi di rete; anche con `--gpu=warp` è lento, quindi non è la GPU.
 - Le unità di rete hanno il nome della condivisione e non l'etichetta del disco sul server, che
@@ -2707,7 +2718,7 @@ di comando.
   - `.icona-chiudi` va alla finestra della classe dell'icona (`kIconClass`).
 - **Le azioni** (`launcherAct`):
   - una cartella si consegna alla finestra più in alto (`copyDataSend`, la stessa `WM_COPYDATA` degli
-    avvii da fuori); un file si apre con la sua app, come `favOpenThread` (`GetFileAttributes`, poi
+    avvii da fuori); un file si apre con la sua app, come `favOpenRun` (`GetFileAttributes`, poi
     `shellOpenNow`): solo il file che non c'è dà un avviso, un errore della shell va nel registro;
   - un avviso è una `WM_COPYDATA` di tipo `ZF_COPYDATA_NOTICE` (`launcherNotice`): la finestra si porta
     davanti da sé (`openFromOutside` senza percorso, mai la finestra nuova di `finestre_separate`) e
@@ -3036,7 +3047,7 @@ lettore nostro, senza dipendenze e senza zipfldr della shell.
   e restano in memoria per percorso e data, quindi una ricarica le ritrova subito. `linkOf` dà la
   destinazione già letta di una voce, `linkReveal` fa "Apri percorso file". Tooltip e anteprima di
   un .lnk hanno la riga "Destinazione". F12 mostra il tempo del thread.
-- **Questo PC** usa la stessa colonna: il thread di lettura (`listThread`) dà il posto della
+- **Questo PC** usa la stessa colonna: il thread di lettura (`listRun`) dà il posto della
   destinazione alle unità di rete e ai percorsi di rete (`known`: niente da leggere per
   `linksQueueCurrent`), così la lista non cambia forma; il percorso di rete lo ha già.
   - `\\server\condivisione` di un'unità lo mette il thread UI (`linksDrivesFill`) da
@@ -3256,7 +3267,7 @@ di [z]f").
   - *Misurato:* frame con il pannello aperto 0,07–0,08 ms (barra dei tempi, z-f-dev, 2560×1440 a
     100%), anche con tutte le scorciatoie in vista.
 - **Lettura all'avvio:** impostazioni, preferiti, viste, recenti, annulla, schede e profili li legge
-  `sideFastThread`, e il primo frame lo aspetta al massimo 100 ms.
+  `sideFastRun`, e il primo frame lo aspetta al massimo 100 ms.
 - **Mai sovrascritti prima della lettura:** nessuno di questi file si scrive prima che sia stato
   letto (`A.sideFastDone`), e quando arriva si unisce a ciò che è cambiato intanto:
   - impostazioni: `settingsSave` ricorda solo le chiavi diverse da quelle dell'avvio

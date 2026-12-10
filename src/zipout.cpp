@@ -1,5 +1,5 @@
 // [z]f — dalla lista di uno zip verso fuori: aprire, copiare e trascinare estraggono su un thread
-// (zipJobThread, zip.cpp) in una cartella temporanea di [z]f, poi usano i file estratti come quelli
+// (zipJobRun, zip.cpp) in una cartella temporanea di [z]f, poi usano i file estratti come quelli
 // veri: si aprono con ShellExecute, vanno negli appunti come CF_HDROP (Incolla in [z]f e in Esplora
 // file), si trascinano come percorsi.
 //
@@ -8,28 +8,28 @@
 // prima, non parte niente (e l'estrazione si ferma). Di solito sono pochi millisecondi.
 
 static thread_local int g_zipRunning = 0;          // estrazioni in corso: dopo LOADING_AFTER l'avviso "Estrazione…"
-// Del processo come g_zipLatest (zip.cpp), con cui si confronta: una copia superata da una copia in
-// un'altra finestra non scrive più gli appunti, e il trascinamento è uno solo alla volta
-static volatile LONG64 g_zipGen = 0;
 static const wchar_t kZipBusy[] = L"Estrazione dall'archivio\x2026";
 
 // Estrae le voci indicate della cartella aperta (dentro uno zip). Ritorna la generazione (0: non partita)
 static uint64_t zipJobStart(int kind, std::vector<uint32_t> items) {
     if (!A.cur || !A.cur->zipLen || items.empty()) return 0;
-    ZipJob* j = new ZipJob;
+    std::unique_ptr<ZipJob> j(new ZipJob);
     j->hwnd = A.hwnd;
     j->kind = kind;
-    j->gen = (uint64_t)InterlockedIncrement64(&g_zipGen);
+    // Del processo come g_zipLatest (zip.cpp), con cui si confronta: una copia superata da una copia
+    // in un'altra finestra non scrive più gli appunti, e il trascinamento è uno solo alla volta
+    uint64_t gen = j->gen = workGen();
     j->archive = A.cur->path.substr(0, A.cur->zipLen);
     for (uint32_t ei : items) j->items.push_back(joinPath(A.cur->path, A.cur->name(A.cur->e[ei])));
     j->firstAttr = A.cur->e[items[0]].attr;
     hereNow(j->tab, j->from, j->fromLoading);
-    InterlockedExchange64(&g_zipLatest[kind], (LONG64)j->gen);
-    HANDLE h = CreateThread(nullptr, 0, zipJobThread, j, 0, nullptr);
-    if (!h) { delete j; return 0; }
-    CloseHandle(h);
+    // Prima della partenza, perché il thread lo guarda subito; se non parte torna quello di prima
+    // (se nessuno l'ha cambiato intanto): un'estrazione dello stesso tipo già in corso continua,
+    // salvo che non l'abbia guardato proprio in quell'istante
+    LONG64 prev = InterlockedExchange64(&g_zipLatest[kind], (LONG64)gen);
+    if (!workStart<zipJobRun>(j)) { InterlockedCompareExchange64(&g_zipLatest[kind], prev, (LONG64)gen); return 0; }
     if (g_zipRunning++ == 0) SetTimer(A.hwnd, 14, ui::LOADING_AFTER, nullptr);
-    return j->gen;
+    return gen;
 }
 
 // Timer 14: l'estrazione dura; l'avviso resta finché non finisce
@@ -86,7 +86,7 @@ static void onZipJob(ZipJob* j) {
     A.zipMs = j->ms;
     A.zipBytes = j->bytes;
     A.dirty = true;
-    bool latest = (uint64_t)InterlockedCompareExchange64(&g_zipLatest[j->kind], 0, 0) == j->gen;
+    bool latest = !workGone(&g_zipLatest[j->kind], j->gen);
     std::wstring first = j->items.empty() ? L"" : leafName(j->items[0]);
     if (j->openErr) {
         if (j->kind != ZJ_DRAG || j->gen == DD.zipWait) {

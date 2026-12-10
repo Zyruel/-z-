@@ -32,7 +32,7 @@ struct Profiles {
     std::vector<Profile> v;
     bool loaded = false; // prima del file si salverebbe un elenco parziale
     uint32_t gen = 0;    // l'ultima scrittura di questa finestra (g_profOpGen): una rilettura partita prima si scarta
-    uint32_t reads = 0;  // riletture della tendina: vale l'ultima, anche se arriva prima di una vecchia
+    uint64_t reads = 0;  // l'ultima rilettura della tendina (workGen): vale lei, anche se arriva prima di una vecchia
     uint32_t written = 0; // l'elenco scritto più nuovo arrivato (g_profWrittenGen): una rilettura che ha letto il file di prima si scarta
 };
 static thread_local Profiles* t_pf = nullptr;
@@ -115,7 +115,7 @@ static std::vector<std::wstring> profStartLines(const std::wstring& name, const 
 // Le righe dell'anteprima della prima finestra (prima di un "finestra="), tolte da lines e messe in
 // prev: vanno dopo quelle di impostazioni.txt e valgono loro. Quelle delle altre finestre restano,
 // per le loro finestre; e quelle dei blocchi di una finestra con più riquadri (dopo "riquadri="),
-// che ognuno si applica al suo riquadro (panesRestore). Sul thread veloce dell'avvio (sideFastThread)
+// che ognuno si applica al suo riquadro (panesRestore). Sul thread veloce dell'avvio (sideFastRun)
 static void profSplitPrev(std::vector<std::wstring>& lines, std::vector<std::wstring>& prev) {
     std::vector<std::wstring> rest;
     bool first = true;
@@ -163,7 +163,7 @@ static bool profilesReadFile(std::vector<std::wstring>& lines) {
 }
 
 // Lo stesso, riprovato SAVE_TRIES volte a SAVE_RETRY: dove serve il file e si può aspettare un
-// attimo (la scrittura, profilesMake; una finestra aperta con --profilo, sideFastThread)
+// attimo (la scrittura, profilesMake; una finestra aperta con --profilo, sideFastRun)
 static bool profilesReadRetry(std::vector<std::wstring>& lines) {
     for (int t = 0; t < ui::SAVE_TRIES; t++) {
         if (profilesReadFile(lines)) return true;
@@ -186,7 +186,7 @@ static bool profilesQueued() {
 // handOff, solo il timer, da una finestra che si chiude (profilesTimerHandOff). written: per una
 // rilettura, l'ultimo elenco scritto quando ha letto il file (g_profWrittenGen)
 struct ProfRead {
-    HWND hwnd; uint32_t gen; uint32_t read = 0, written = 0;
+    HWND hwnd; uint32_t gen; uint64_t read = 0; uint32_t written = 0; // read: 0 per una scrittura
     bool skip = false, retry = false, timer = false, mine = false, handOff = false;
     std::vector<std::wstring> lines;
 };
@@ -222,7 +222,7 @@ static void profilesReadRun(std::unique_ptr<ProfRead> r) {
 // si è letto (PF.loaded falso)
 static void profilesRefresh() {
     if (!A.sideFastDone) return; // la lettura dell'avvio non è ancora arrivata: sarebbe più vecchia
-    std::unique_ptr<ProfRead> r(new ProfRead{ A.hwnd, PF.gen, ++PF.reads });
+    std::unique_ptr<ProfRead> r(new ProfRead{ A.hwnd, PF.gen, PF.reads = workGen() });
     workStart<profilesReadRun>(r);
 }
 
@@ -345,7 +345,7 @@ static void profilesDone(bool ok) {
             if (profClosing(live)) return;
             ProfRead* r = new ProfRead{ h, g_profWrittenGen };
             r->lines = g_profWritten;
-            if (!PostMessageW(h, WM_APP_PROFILES, 0, (LPARAM)r)) delete r;
+            workPost<WM_APP_PROFILES>(h, r); // senza timer: non consegnata, si libera e basta
         });
     } else {
         profilesRequeue();
@@ -378,7 +378,9 @@ static void profilesRequeue() {
     if (n > ui::PROFILE_RETRY_MAX + 1) return; // già detto: niente timer, niente altri avvisi
     // I messaggi partono con il lock delle finestre preso (winsEach): una finestra che intanto si
     // chiude o è già fuori, o libera il suo messaggio con il timer passandolo a un'altra
-    // (workDrain). Il timer alla prima finestra che riceve: se un PostMessage fallisce, alla dopo
+    // (workDrain). Il timer alla prima finestra che riceve: se un PostMessage fallisce, alla dopo.
+    // PostMessage e non workPost, che con un messaggio non consegnato passerebbe il timer da sé
+    // (profilesTimerHandOff), mentre qui va alla finestra seguente del giro
     bool timerSent = false;
     winsEach([&](HWND h, const std::shared_ptr<WinLive>& live) {
         if (profClosing(live)) return;
@@ -394,7 +396,8 @@ static void profilesRequeue() {
 
 // La finestra che aveva il timer dei tentativi si chiude (WM_DESTROY, anche con il timer ancora in
 // un messaggio in coda: workDrain) e il processo resta: il timer passa a un'altra, altrimenti
-// le modifiche in attesa aspetterebbero il prossimo salvataggio o la fine del processo
+// le modifiche in attesa aspetterebbero il prossimo salvataggio o la fine del processo. PostMessage,
+// come in profilesRequeue: non consegnato, il timer va alla finestra seguente
 static void profilesTimerHandOff() {
     HWND me = A.hwnd;
     bool done = false;
@@ -464,12 +467,20 @@ static std::vector<HWND> profOthers() {
 // Un messaggio a un'altra finestra del processo, con il lock delle finestre (winsEach): una che sta
 // chiudendo o è già fuori (falso) o lo trova in coda e lo libera workDrain. Senza il lock il
 // messaggio potrebbe arrivare dopo workDrain e perdersi, e con lui una parte del profilo
-static bool profPost(HWND to, UINT msg, WPARAM wp, LPARAM lp) {
+static bool profPostRaw(HWND to, UINT msg, WPARAM wp, LPARAM lp) {
     bool ok = false;
     winsEach([&](HWND h, const std::shared_ptr<WinLive>& l) {
         if (h == to && !profClosing(l)) ok = PostMessageW(h, msg, wp, lp) != 0;
     });
     return ok;
+}
+// Un dato a un'altra finestra: come workPost, con il lock. Non consegnato si libera con la funzione
+// di ZF_WORK, fuori dal lock (quella di WM_APP_PROFGATHER può mandare un altro messaggio)
+template <UINT M>
+static bool profPost(HWND to, typename WorkMsg<M>::Type* p, WPARAM wp = 0) {
+    if (profPostRaw(to, M, wp, (LPARAM)p)) return true;
+    WorkMsg<M>::release(wp, (LPARAM)p);
+    return false;
 }
 
 // Il nome del profilo in uso è cambiato: sul pulsante e con le schede riaperte
@@ -498,18 +509,19 @@ struct ProfGather {
 static const WPARAM PROF_GATHERED = (WPARAM)-1, PROF_NAMED = (WPARAM)-2;
 static bool profGatherIsPart(WPARAM wp) { return wp != PROF_GATHERED && wp != PROF_NAMED; }
 
-// Una parte pronta (o persa): l'ultima manda a chi salva l'esito. Da qualunque finestra
-static void profGatherPart(const std::shared_ptr<ProfGather>& g) {
-    if (InterlockedDecrement(&g->left)) return;
-    auto* m = new std::shared_ptr<ProfGather>(g);
-    if (!profPost(g->saver, WM_APP_PROFGATHER, PROF_GATHERED, (LPARAM)m)) delete m;
-}
-// Una parte non preparata (la finestra chiude con il messaggio in coda): il salvataggio va avanti senza
+static void profGatherPart(const std::shared_ptr<ProfGather>& g);
+// Una parte non preparata (la finestra chiude con il messaggio in coda, o è già chiusa): il
+// salvataggio va avanti senza
 ZF_WORK_FREE(WM_APP_PROFGATHER, std::shared_ptr<ProfGather>, [](WPARAM wp, LPARAM p) {
     auto* g = (std::shared_ptr<ProfGather>*)p;
     if (profGatherIsPart(wp)) profGatherPart(*g);
     delete g;
 })
+// Una parte pronta (o persa): l'ultima manda a chi salva l'esito. Da qualunque finestra
+static void profGatherPart(const std::shared_ptr<ProfGather>& g) {
+    if (InterlockedDecrement(&g->left)) return;
+    profPost<WM_APP_PROFGATHER>(g->saver, new std::shared_ptr<ProfGather>(g), PROF_GATHERED);
+}
 
 // Tutte le parti ci sono: il profilo name, nuovo o aggiornato se il nome c'è già; il nome passa alle
 // finestre che hanno dato la loro parte
@@ -528,8 +540,7 @@ static void profileSaveDone(const std::shared_ptr<ProfGather>& g) {
     profilesWrite(ProfOp{ false, A.profile, std::move(lines), 0, nullptr });
     for (size_t k = 1; k < g->parts.size(); k++) {
         if (g->parts[k].empty()) continue;
-        auto* m = new std::shared_ptr<ProfGather>(g);
-        if (!profPost(g->wins[k], WM_APP_PROFGATHER, PROF_NAMED, (LPARAM)m)) delete m;
+        profPost<WM_APP_PROFGATHER>(g->wins[k], new std::shared_ptr<ProfGather>(g), PROF_NAMED);
     }
     notice(L"Profilo " + A.profile + (i >= 0 ? L" aggiornato" : L" salvato"), true);
 }
@@ -556,12 +567,9 @@ static void profileSave(const std::wstring& raw) {
     g->parts[0] = profileCapture();
     g->left = (LONG)others.size();
     if (others.empty()) { profileSaveDone(g); return; }
-    for (size_t k = 0; k < others.size(); k++) {
-        auto* m = new std::shared_ptr<ProfGather>(g);
-        if (profPost(others[k], WM_APP_PROFGATHER, k + 1, (LPARAM)m)) continue;
-        delete m; // chiusa intanto: senza la sua parte
-        profGatherPart(g);
-    }
+    // Chiusa intanto: senza la sua parte (la liberazione di ZF_WORK la conta come persa)
+    for (size_t k = 0; k < others.size(); k++)
+        profPost<WM_APP_PROFGATHER>(others[k], new std::shared_ptr<ProfGather>(g), k + 1);
 }
 
 // WM_APP_PROFGATHER: la parte di questa finestra in un salvataggio di un'altra; a profilo scritto il
@@ -654,13 +662,12 @@ static void profileOpen(int i) {
     HWND last = A.hwnd;
     for (size_t k = 1; k < w.size(); k++) {
         if (k - 1 < others.size()) {
-            ProfApply* a = new ProfApply{ name, w[k], last };
-            if (profPost(others[k - 1], WM_APP_PROFAPPLY, 0, (LPARAM)a)) { last = others[k - 1]; continue; }
-            delete a; // chiusa intanto: al suo posto una nuova
+            if (profPost<WM_APP_PROFAPPLY>(others[k - 1], new ProfApply{ name, w[k], last })) { last = others[k - 1]; continue; }
+            // chiusa intanto: al suo posto una nuova
         }
         missing.push_back(w[k]);
     }
-    for (size_t k = w.size() - 1; k < others.size(); k++) profPost(others[k], WM_CLOSE, 0, 0);
+    for (size_t k = w.size() - 1; k < others.size(); k++) profPostRaw(others[k], WM_CLOSE, 0, 0);
     profileApply(name, w[0], nullptr);
     if (!missing.empty()) winOpenPlaced(missing[0].place, profStartLines(name, missing), last);
 }

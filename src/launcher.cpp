@@ -139,13 +139,13 @@ static void launcherAct(LaunchChoice c) {
     if (c.kind == LCH_QUIT) { iconStop(); return; } // toglie l'icona (fino al prossimo accesso); senza il processo dell'icona non c'è niente da togliere
     if (c.kind == LCH_NEW) { if (!launcherPost(LA_NEW)) launcherSpawn(std::wstring()); return; }
     if (c.kind == LCH_OPTIONS) { if (!launcherPost(LA_OPTIONS)) launcherSpawn(L"--opzioni"); return; }
-    if (c.kind == LCH_FILE) { // come favOpenThread: un'occhiata al file, poi la shell
+    if (c.kind == LCH_FILE) { // come favOpenRun: un'occhiata al file, poi la shell
         sideNoDiskBox();
         DWORD a = GetFileAttributesW(longPath(c.path).c_str()), err = 0;
         if (a == INVALID_FILE_ATTRIBUTES) err = GetLastError();
         else if (!(a & FILE_ATTRIBUTE_DIRECTORY)) {
             // Se la shell non lo apre lo dice Windows da sé (e "annullato", un UAC rifiutato, non è un
-            // errore): come favOpenThread, solo nel registro
+            // errore): come favOpenRun, solo nel registro
             DWORD shellErr = shellOpenNow(c.path.c_str());
             if (shellErr) hitchLog("menu del launcher: la shell non apre il file", shellErr, 0);
         } else c.kind = LCH_FOLDER; // intanto è diventato una cartella: si apre come tale

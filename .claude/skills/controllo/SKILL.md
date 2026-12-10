@@ -53,13 +53,13 @@ ciascuno, quello sulle sole righe nuove 109k.
 
 Fette (ogni nome è `src/<nome>.cpp`, salvo dove c'è l'estensione):
 
-- **A**: `main`, `launcher`, `app`, `app.h`, `base.h`, `theme.h`, `gfx`, `render`, `text`, `chrome`,
-  `hybrid`, `shader.hlsl`, `settings`, `integration`, `columns`;
+- **A**: `main`, `launcher`, `app`, `app.h`, `base.h`, `work.h`, `theme.h`, `gfx`, `render`,
+  `text`, `chrome`, `hybrid`, `shader.hlsl`, `settings`, `integration`, `columns`;
 - **B**: `input`, `listmouse`, `menu`, `options`, `goto`, `tooltip`, `sidebar`, `crumbs`, `tabs`,
-  `profiles`;
+  `tabdrag`, `panes`, `profiles`;
 - **C**: `listing`, `watch`, `icons`, `thumbs`, `preview`, `dirsize`, `links`, `lnk`;
-- **D**: `fileops`, `shell`, `drag`, `zip`, `zipout`, `filedlg`, `update`, più la coerenza dei
-  documenti (sezione 3, *documenti*).
+- **D**: `fileops`, `shell`, `drag`, `zip`, `zipout`, `filedlg`, `update`, `runcmd`, più la
+  coerenza dei documenti (sezione 3, *documenti*).
 
 **Ricalcolare le fette** se in `src/z-f.cpp` (l'elenco dei moduli, in ordine di dipendenza) c'è
 un modulo che qui manca o ne manca uno che qui c'è: ogni modulo va in una fetta, tenendo vicini
@@ -127,9 +127,25 @@ con grep prima di segnalare.
   (`shellVerb`/`shellVerbPath` → `smSend` → `smRun`), non dal thread UI: `SHObjectProperties` o
   `SHOpenWithDialog` sul thread UI sono da segnalare.
 - **Lavoro su un thread senza `PostMessage` e contatore di generazione.** Il risultato arriva al
-  thread UI con `PostMessage` (se fallisce, il risultato si libera: `if (!PostMessageW(…)) delete r;`)
-  e il gestore lo scarta se la generazione non è più quella corrente (`gen`, `watchGen`, `sideGen`
-  in `app.h`, `pvCancelled`). Va segnalato anche:
+  thread UI con un messaggio e il gestore lo scarta se la generazione non è più quella corrente
+  (`gen`, `watchGen`, `sideGen` in `app.h`, `pvCancelled`), presa da `workGen`. Va segnalato anche:
+  - **un lavoro su un thread che non parte con `workStart` o non consegna con `workPost`**
+    (`work.h`, ARCHITETTURA "Il lavoro sui thread passa da `work.h`"): un `CreateThread` nuovo, un
+    `PostMessage` con un puntatore nel `lParam`, un dato senza la sua riga `ZF_WORK` accanto alla
+    struttura, un contatore `++` per "l'ultima richiesta" al posto di `workGen`. Restano fuori, ed è
+    giusto così: i thread che vivono quanto qualcosa (osservatori di `watch.cpp`, `smThread`,
+    `filedlg.cpp`, `winThread`, `saveThread`, `logThread`), l'avvio della GPU (`hwThread`,
+    `gpuRecoverThread`, `d3dPreload`), le code del processo (`dsThread`, `iconThread`,
+    `linksThread`, `thThread`: consegnano con `workPostOnce`, smettono con `workGone`), `profPost`
+    (`profiles.cpp`: la stessa consegna col lock delle finestre) e i messaggi col timer dei profili
+    (`profilesRequeue`, `profilesTimerHandOff`, con il motivo scritto lì). Restano `++` anche i
+    contatori che non sono "l'ultima richiesta" di un lavoro (piano dei thread in `locale/piani`,
+    "Le generazioni"): l'ordine delle scritture tra finestre (`g_clipSetGen`, `g_setSeq`,
+    `g_profOpGen`/`PF.gen`), le code del processo (`askGen`/`queueGen`, `LK.gen`, `I.gen`,
+    `TH.gen`/`ThClient::gen`, `TH.sizeGen`), `g_smGen` del menu della shell, `filedlg.cpp`, e le
+    generazioni che non sono lavori su un thread (`fontGen`, `mdGen`) o copiano una generazione
+    (`listGen`, `forListGen`, `pendingGen`, `fromGen`, `keyGen` copiano `Listing::gen`;
+    `noticeGen` `A.gen`, `refreshGen` `PV.gen`);
   - un thread che scrive direttamente nello stato dell'interfaccia (`A.…`), salvo un valore di
     misura atomico per F12 con il commento che lo dice;
   - due lavori dello stesso tipo che possono sovrapporsi sullo stesso oggetto senza che il

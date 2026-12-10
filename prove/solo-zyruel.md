@@ -94,6 +94,19 @@ passata sola, con `prove\dev.bat` e una cartella di prova (`prove/cartella.sh`).
   Integrazione con Windows): l'interruttore si accende e si spegne, e la nota, più lunga di prima,
   si legge intera e va a capo bene.
 
+## Il lavoro sui thread, gli altri moduli (prompt 062, z-f-dev, dicembre 2026)
+
+Provati da Claude il 10/12 a schermo: WinSxS con la colonna Dimensione, l'anteprima (JSON,
+cartella), lo zip (dentro, copia e incolla fuori, trascinamento verso i Preferiti), un file
+trascinato nei Preferiti, le miniature, la barra laterale con le unità di rete, 10 finestre nuove
+chiuse a lettura in corso. Restano:
+
+- [ ] (Zyruel) **Un file trascinato da Explorer** in una cartella della lista di [z]f: si copia
+      come prima, e l'annulla (Ctrl+Z) lo toglie.
+- [ ] (lavoro) **Connetti unità di rete, Disconnetti e Ricollega…** dalla barra laterale (anche
+      su un preferito-file in una condivisione scollegata): il dialogo di Windows, poi la voce
+      aggiornata, come prima.
+
 ## L'icona del launcher (prompt 056, z-f-dev, dicembre 2026)
 
 Si prova con `build\z-f-dev.exe --icona` (l'icona è a parte dalla tua: classe, mutex e messaggi di
