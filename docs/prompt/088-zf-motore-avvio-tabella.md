@@ -1,5 +1,5 @@
 # 088 · [z]f sul motore del 086: avvio, barra della lista, F12, larghezze, tooltip
-Stato: bozza · Dopo: — (086 chiuso) · In parallelo con: — · Esecuzione: Sonnet, sforzo alto · Ramo: `dev-zf`, in `-z-\.claude\worktrees\z-f`
+Stato: in corso · Dopo: — (086 chiuso) · In parallelo con: — · Esecuzione: Sonnet, sforzo alto (eseguito da Opus, scelta di Zyruel) · Ramo: `dev-zf`, in `-z-\.claude\worktrees\z-f`
 
 ## Obiettivo
 [z]f chiama dal motore i cinque punti del 086 e non ne ha più copie sue, con lo stesso

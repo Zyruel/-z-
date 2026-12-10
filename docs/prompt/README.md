@@ -8,7 +8,7 @@
 | --- | --- | --- | --- |
 | [045 · Confronto tra cartelle e navigazione collegata: design e piano](045-confronto-cartelle-design.md) | bozza | 044 | — |
 | [058 · I gruppi di preferiti: design e piano](058-gruppi-preferiti-design.md) | bozza | — | — |
-| [088 · [z]f sul motore del 086: avvio, barra della lista, F12, larghezze, tooltip](088-zf-motore-avvio-tabella.md) | bozza | — (086 chiuso) | — |
+| [088 · [z]f sul motore del 086: avvio, barra della lista, F12, larghezze, tooltip](088-zf-motore-avvio-tabella.md) | in corso · `dev-zf` | — (086 chiuso) | — |
 | [089 · [z]t sul motore del 086: avvio, barra della lista, F12, larghezze, tooltip](089-zt-motore-avvio-tabella.md) | bozza | — (086 chiuso) | — |
 | [073 · [z]t, seconda fase: pannello di dettaglio e azioni sui processi](073-zt-dettaglio-azioni.md) | bozza | 089 (071 chiuso) | — |
 | [074 · [z]t, terza fase: barra laterale con i totali, gruppi, colonne e filtri](074-zt-barra-gruppi.md) | bozza | 073 | — |
