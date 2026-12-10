@@ -1,0 +1,112 @@
+// work.h — il lavoro sui thread: avvio, consegna alla finestra, liberazione alla chiusura,
+// generazioni. Solo Win32 e <memory>: niente stato della finestra (A) né tipi di [z]f.
+//
+// Lo schema di una trentina di punti: una richiesta con la finestra, un thread, il risultato nel
+// lParam di un messaggio, liberato dal thread se la finestra non c'è più e alla chiusura se è
+// ancora in coda. Il tipo del dato e come si libera stanno in una riga accanto alla struttura
+// (ZF_WORK); workPost con un altro tipo non compila, e la chiusura non ha un case da tenere allineato.
+//
+//   ZF_WORK(WM_APP_CRUMB, CrumbRes)                 // il tipo del messaggio e come si libera
+//   static void crumbRun(std::unique_ptr<CrumbReq> r) {
+//       ...
+//       workPost<WM_APP_CRUMB>(r->hwnd, res);       // un tipo diverso non compila
+//   }
+//   std::unique_ptr<CrumbReq> r(new CrumbReq{ ... });
+//   if (!workStart<crumbRun>(r)) { ... }            // non partito: r è ancora di chi chiama
+//
+// Perché così: workStart e workPost sono template per tipo, quindi la stessa new, lo stesso
+// CreateThread e lo stesso PostMessage di prima, senza funzioni virtuali né puntatori a funzione
+// chiamati sul thread; la tabella delle liberazioni si legge solo alla chiusura di una finestra.
+// Una classe base virtuale per i risultati metterebbe un puntatore in più in ognuno e una chiamata
+// indiretta a ogni delete. Chi decide se un risultato è superato resta il gestore del modulo (le
+// condizioni sono diverse: menu ancora aperto, riquadro, stessa cartella).
+
+// I messaggi della tabella: da WM_APP a WM_APP + WORK_MSGS - 1
+static const UINT WORK_MSGS = 64;
+
+// Il dato che un messaggio porta nel lParam: solo ZF_WORK lo dichiara, quindi workPost di un
+// messaggio senza ZF_WORK non compila (e il dato non può restare senza chi lo libera alla chiusura)
+template <UINT M> struct WorkMsg;
+
+// Come si libera il dato di ogni messaggio (wParam, lParam), per workDrain. Riempita all'avvio dalle
+// variabili di ZF_WORK, una per messaggio; vuota: il messaggio porta numeri
+static void (*g_workFree[WORK_MSGS])(WPARAM, LPARAM) = {};
+struct WorkReg {
+    WorkReg(UINT m, void (*f)(WPARAM, LPARAM)) { g_workFree[m - WM_APP] = f; }
+};
+
+// ZF_WORK(messaggio, tipo): il dato è un "new tipo", liberato con delete.
+// ZF_WORK_FREE(messaggio, tipo, funzione(WPARAM, LPARAM)): una liberazione diversa (un riferimento
+// da rendere, malloc, un passo da fare anche quando il messaggio non arriva). La stessa funzione
+// libera il dato quando workPost non riesce a consegnarlo, quindi i due casi non si separano: con
+// workPost gira sul thread di lavoro, e non può toccare la finestra (WM_APP_PROFILES, che lo fa
+// solo per i messaggi col timer, li manda dal thread UI con PostMessage).
+// Una riga a livello del file, dopo la struttura e prima del primo workPost di quel messaggio
+#define ZF_WORK(M, T) ZF_WORK_DEF(g_workReg_##M, M, T, [](WPARAM, LPARAM p) { delete (T*)p; })
+#define ZF_WORK_FREE(M, T, ...) ZF_WORK_DEF(g_workReg_##M, M, T, __VA_ARGS__)
+#define ZF_WORK_DEF(reg, M, T, ...)                                                                  \
+    static_assert((M) >= WM_APP && (M) < WM_APP + WORK_MSGS, "messaggio fuori dalla tabella");     \
+    template <> struct WorkMsg<M> {                                                                  \
+        using Type = T;                                                                              \
+        static void release(WPARAM wp, LPARAM lp) { (__VA_ARGS__)(wp, lp); }                         \
+    };                                                                                               \
+    [[maybe_unused]] static WorkReg reg(M, &WorkMsg<M>::release);
+
+// La finestra chiude (WM_DESTROY): DestroyWindow toglie dalla coda i messaggi rimasti per lei, e i
+// dati che portano resterebbero in memoria per sempre (con più finestre in un processo, a ogni
+// finestra chiusa). Si prendono prima e si liberano senza eseguirli. Un thread che consegna dopo
+// questo momento trova la finestra già distrutta e libera da sé (workPost), tranne nell'istante tra
+// qui e la distruzione
+static void workDrain(HWND hwnd, UINT first, UINT last) {
+    MSG m;
+    while (PeekMessageW(&m, hwnd, first, last, PM_REMOVE | PM_NOYIELD)) {
+        UINT i = m.message - WM_APP; // sotto WM_APP diventa grande: fuori dalla tabella
+        if (m.lParam && i < WORK_MSGS && g_workFree[i]) g_workFree[i](m.wParam, m.lParam);
+    }
+}
+
+// Consegna p alla finestra h col messaggio M. Finestra già chiusa: p si libera qui, come in
+// workDrain. false se non consegnato
+template <UINT M>
+static bool workPost(HWND h, typename WorkMsg<M>::Type* p, WPARAM wp = 0) {
+    if (PostMessageW(h, M, wp, (LPARAM)p)) return true;
+    WorkMsg<M>::release(wp, (LPARAM)p);
+    return false;
+}
+
+template <auto Run, class R>
+static DWORD WINAPI workThread(void* p) {
+    Run(std::unique_ptr<R>((R*)p));
+    return 0;
+}
+
+// Esegue Run(r) su un thread nuovo. La richiesta è di chi chiama finché il thread non parte: se non
+// parte torna false, r resta intatta (chi chiama la usa ancora o la lascia liberare) e GetLastError
+// è quello di CreateThread. Run la riceve e la consegna con workPost, o la lascia liberare
+template <auto Run, class R>
+static bool workStart(std::unique_ptr<R>& r) {
+    HANDLE h = CreateThread(nullptr, 0, workThread<Run, R>, r.get(), 0, nullptr);
+    if (!h) return false;
+    r.release();
+    CloseHandle(h);
+    return true;
+}
+
+// Una generazione nuova, unica nel processo (quindi anche nella finestra, tra i riquadri): il valore
+// di "l'ultima richiesta" di un modulo, che il gestore confronta con quello del risultato
+static inline uint64_t workGen() {
+    static volatile LONG64 last = 0;
+    return (uint64_t)InterlockedIncrement64(&last);
+}
+
+// Un messaggio senza dati per lotto (le code del processo: i risultati stanno nella coda): parte solo
+// se *posted era 0, e il gestore lo rimette a 0 quando prende il lotto. Non consegnato: di nuovo 0
+static inline void workPostOnce(volatile LONG* posted, HWND h, UINT msg) {
+    if (InterlockedExchange(posted, 1) == 0 && !PostMessageW(h, msg, 0, 0)) InterlockedExchange(posted, 0);
+}
+
+// Il lavoro gen è superato: la generazione più recente di chi l'ha chiesto (latest, condivisa col
+// thread) non è più la sua. Il thread lo guarda per smettere prima
+static inline bool workGone(volatile LONG64* latest, uint64_t gen) {
+    return (uint64_t)InterlockedCompareExchange64(latest, 0, 0) != gen;
+}

@@ -232,7 +232,7 @@ struct ListPane : TabList {
 struct WatchCheck { volatile LONG64 since = 0; };
 
 // L'osservatore della cartella mostrata dall'anteprima, uno per Preview (watch.cpp). gen viene da
-// genNew, unica nella finestra, perché WM_APP_PVCHANGED dica di quale riquadro è
+// genNew, unica nel processo, perché WM_APP_PVCHANGED dica di quale riquadro è
 struct PvWatch {
     HANDLE stop = nullptr;
     uint64_t gen = 0;
@@ -484,11 +484,10 @@ struct App : PaneState {
     bool tabCloseHover = false, tabPlusHover = false;
 
     // Riquadri (panes.cpp): panes[pane] è il guscio di quello che vive nei campi di App. Una
-    // generazione nuova (genNew) è unica nella finestra, tra tutti i riquadri: lettura della lista,
-    // osservatore, anteprima e menu del percorso ritrovano così il riquadro che l'ha chiesta
+    // generazione nuova (genNew) è unica nel processo, quindi tra tutti i riquadri: lettura della
+    // lista, osservatore, anteprima e menu del percorso ritrovano così il riquadro che l'ha chiesta
     std::vector<Pane> panes = std::vector<Pane>(1);
     int pane = 0;
-    uint64_t genLast = 0;
     // L'albero delle divisioni (panes.cpp): vuoto con un riquadro solo; la radice è il nodo 0
     std::vector<PaneNode> paneTree;
     // Bordo tra due riquadri trascinato (il nodo della divisione, -1 nessuno): punto
@@ -676,9 +675,9 @@ struct PaneScope {
     PaneScope& operator=(const PaneScope&) = delete;
 };
 
-// Una generazione nuova, unica nella finestra (App::genLast): per la lista, l'osservatore, l'anteprima
-// e il menu del percorso di qualsiasi riquadro, così un risultato dice di quale riquadro è
-static inline uint64_t genNew() { return ++A.genLast; }
+// Una generazione nuova, unica nel processo (workGen): per la lista, l'osservatore, l'anteprima e il
+// menu del percorso di qualsiasi riquadro, così un risultato dice di quale riquadro è
+static inline uint64_t genNew() { return workGen(); }
 
 // Dentro un PaneOn App è un riquadro non attivo, reso attivo per un momento (panes.cpp): la sua lista,
 // le sue schede, *t_cb e *t_pv sono i suoi. Quello che è della finestra e segue il riquadro attivo

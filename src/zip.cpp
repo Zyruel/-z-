@@ -929,6 +929,7 @@ struct ZipJob {
     uint64_t bytes = 0;
     double ms = 0;
 };
+ZF_WORK(WM_APP_ZIP, ZipJob)
 // Per tipo, l'ultima richiesta di qualsiasi finestra (zipout.cpp, g_zipGen): una copia o un
 // trascinamento superati smettono di estrarre
 static volatile LONG64 g_zipLatest[ZJ_KINDS] = {};

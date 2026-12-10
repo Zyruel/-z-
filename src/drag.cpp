@@ -326,6 +326,7 @@ struct FavDrop {
     HWND hwnd; std::vector<std::wstring> paths; int at; std::vector<char> file;
     size_t skipped = 0; std::wstring skip; DWORD skipErr = 0;
 };
+ZF_WORK(WM_APP_FAVDROP, FavDrop)
 
 static DWORD WINAPI favDropThread(void* p) {
     FavDrop* f = (FavDrop*)p;
@@ -426,6 +427,7 @@ struct ShellDrop {
     UndoOp op;                 // collegamenti creati, per Annulla
     double ms = 0;
 };
+ZF_WORK(WM_APP_DROPDONE, ShellDrop)
 
 // Involucro dell'oggetto trascinato, passato alla shell al posto dell'originale. Inoltra tutto ma
 // non dichiara IDataObjectAsyncCapability, né il formato "AsyncFlag" con cui Explorer dice la

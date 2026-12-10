@@ -234,9 +234,9 @@ struct GoDirRes {
     double ms = 0;                // dall'inizio della lettura
     int n = 0;                    // cartelle lette finora
 };
+ZF_WORK(WM_APP_GOTO, GoDirRes)
 
-static DWORD WINAPI gotoThread(void* p) {
-    GoReq* r = (GoReq*)p;
+static void gotoReadRun(std::unique_ptr<GoReq> r) {
     SetThreadErrorMode(SEM_FAILCRITICALERRORS, nullptr); // niente "inserire un disco"
     double t0 = nowMs();
     int n = 0;
@@ -252,22 +252,19 @@ static DWORD WINAPI gotoThread(void* p) {
         for (size_t i = 0; i < res->names.size(); i++) foldText(res->names[i], res->folds[i]);
         res->ms = nowMs() - t0;
         res->n = ++n;
-        if (!PostMessageW(r->hwnd, WM_APP_GOTO, 0, (LPARAM)res)) delete res;
+        workPost<WM_APP_GOTO>(r->hwnd, res);
     }
-    delete r;
-    return 0;
 }
 
 static void gotoRead(const std::vector<int>& which) {
     if (which.empty()) return;
-    GoReq* r = new GoReq{ A.hwnd, {} };
+    std::unique_ptr<GoReq> r(new GoReq{ A.hwnd, {} });
     double now = nowMs();
     for (int di : which) { r->dirs.push_back(GT.dirs[di].path); GT.dirs[di].askedAt = now; }
     // Prima le unità locali: una cartella di rete lenta non deve far aspettare le altre
     std::stable_partition(r->dirs.begin(), r->dirs.end(), [](const std::wstring& d) { return !slowPath(d); });
-    HANDLE h = CreateThread(nullptr, 0, gotoThread, r, 0, nullptr);
-    if (h) CloseHandle(h);
-    else { for (int di : which) GT.dirs[di].askedAt = 0; delete r; }
+    if (!workStart<gotoReadRun>(r))
+        for (int di : which) GT.dirs[di].askedAt = 0;
 }
 
 static bool gotoNeedsRead(const GoDir& d) {
@@ -311,9 +308,9 @@ struct GoRun {
     DWORD err = 0;                // lancio fallito
     double ms = 0;
 };
+ZF_WORK(WM_APP_GORUN, GoRun)
 
-static DWORD WINAPI goRunThread(void* p) {
-    GoRun* r = (GoRun*)p;
+static void goRunJob(std::unique_ptr<GoRun> r) {
     SetThreadErrorMode(SEM_FAILCRITICALERRORS, nullptr); // niente "inserire un disco"
     double t0 = nowMs();
     if (r->launch) {
@@ -334,21 +331,19 @@ static DWORD WINAPI goRunThread(void* p) {
         r->found = runAnalyze(r->text, r->cwd, r->prog, r->params);
     }
     r->ms = nowMs() - t0;
-    if (!PostMessageW(r->hwnd, WM_APP_GORUN, 0, (LPARAM)r)) delete r;
-    return 0;
+    HWND h = r->hwnd;
+    workPost<WM_APP_GORUN>(h, r.release());
 }
 
 // Parte la verifica del testo chiesto, se non ce n'è una in corso e non è già stata fatta
 static void gotoRunKick() {
     GoExec& X = GT.ex;
     if (X.busy || X.asked.empty() || X.started == X.asked) return;
-    GoRun* r = new GoRun;
+    std::unique_ptr<GoRun> r(new GoRun);
     r->hwnd = A.hwnd;
     r->text = X.asked;
     r->cwd = X.askedCwd;
-    HANDLE h = CreateThread(nullptr, 0, goRunThread, r, 0, nullptr);
-    if (!h) { delete r; return; }
-    CloseHandle(h);
+    if (!workStart<goRunJob>(r)) return;
     X.busy = true;
     X.started = X.asked;
 }
@@ -373,16 +368,13 @@ static void gotoRunFail(const std::wstring& prog, DWORD err) {
 
 static void gotoRunLaunch() {
     const GoExec& X = GT.ex;
-    GoRun* r = new GoRun;
+    std::unique_ptr<GoRun> r(new GoRun);
     r->hwnd = A.hwnd;
     r->launch = true;
     r->prog = X.prog;
     r->params = X.params;
     r->cwd = X.cwd;
-    HANDLE h = CreateThread(nullptr, 0, goRunThread, r, 0, nullptr);
-    if (h) { CloseHandle(h); return; }
-    gotoRunFail(X.prog, GetLastError());
-    delete r;
+    if (!workStart<goRunJob>(r)) gotoRunFail(X.prog, GetLastError());
 }
 
 static void onGotoRun(GoRun* r) {

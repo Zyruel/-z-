@@ -35,6 +35,7 @@ struct SideLoad {
     bool profilesRead = false, profilesOk = false; // letto, e letto davvero (profilesReadFile)
     double ms = 0;                      // F12: tempo del thread (non della lettura veloce)
 };
+ZF_WORK(WM_APP_SIDEBAR, SideLoad)
 
 // Lettere delle unità col tipo e il nome generico ("Unità di rete (G:)"): solo kernel32, senza
 // leggere i volumi
@@ -312,6 +313,7 @@ struct SlowItem {
     int n = 0;
     double ms = 0;
 };
+ZF_WORK(WM_APP_SIDESLOW, SlowItem)
 // live: la finestra, con il suo "giro in corso" (WinLive::slowBusy), che il thread azzera alla fine:
 // un giro perso non ferma i successivi
 struct SideSlow { HWND hwnd; std::vector<SlowItem> items; std::shared_ptr<WinLive> live; };
@@ -592,6 +594,7 @@ struct FavOpen {
     std::wstring fromLoading;  // la cartella che si stava aprendo al clic (hereNow)
     double t0 = 0, ms = 0;    // F12: dal clic all'esito, sul thread (attesa della rete e della shell)
 };
+ZF_WORK(WM_APP_FAVOPEN, FavOpen)
 // Aperture in corso, una per file: un altro clic sullo stesso file mentre aspetta non lo riapre una
 // seconda volta. L'anello compare dopo LOADING_AFTER dal clic (spin: da quando si vede), come
 // "caricamento…" di una cartella: un file che si apre subito non lampeggia, uno che aspetta la rete
@@ -1264,6 +1267,7 @@ struct NetJob {
     std::wstring from;         // se si è ancora lì
     std::wstring fromLoading;  // la cartella che si stava aprendo al clic (hereNow)
 };
+ZF_WORK(WM_APP_NET, NetJob)
 static thread_local bool g_netBusy = false; // connetti, disconnetti o ricollega in corso (la procedura dei percorsi di rete no)
 // La condivisione che si sta ricollegando: le sue voci hanno l'anello fino a g_netReconnectEnd
 // (almeno un giro, DESIGN §5: un rifiuto immediato sarebbe solo un lampo)

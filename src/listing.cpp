@@ -45,6 +45,7 @@ struct Listing {
     const wchar_t* name(const Entry& x) const { return names.data() + x.nameOff; }
     const wchar_t* lowerName(const Entry& x) const { return lower.data() + x.nameOff; }
 };
+ZF_WORK(WM_APP_LISTING, Listing)
 
 // Colonne della lista, anche come campo di ordinamento. I numeri non sono l'ordine sullo schermo
 // (kColOrder, columns.cpp): i primi quattro sono quelli di prima delle colonne nuove.

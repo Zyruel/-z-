@@ -132,6 +132,7 @@ struct PvRes {
     PvRes& operator=(const PvRes&) = delete;
     ~PvRes() { delete dir; }
 };
+ZF_WORK(WM_APP_PREVIEW, PvRes)
 
 // La richiesta r è superata: la generazione più recente di chi l'ha chiesta (anteprima o lista in
 // griglia, PvReq::latest) non è più la sua: un thread superato lo vede e smette prima

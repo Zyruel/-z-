@@ -238,6 +238,7 @@ struct SmRes {
     std::wstring folder, cursorName, pasteDest, what;
     std::vector<std::wstring> names;
 };
+ZF_WORK(WM_APP_SHELLMENU, SmRes)
 struct SmCtx { IContextMenu2* cm2 = nullptr; IContextMenu3* cm3 = nullptr; }; // sottomenu delle estensioni
 // h: l'handle del thread, tenuto finché la finestra vive. Così il suo numero (tid) non passa a un
 // altro thread anche se questo è finito (shellMenusClose), e si sa se è ancora vivo
@@ -745,18 +746,15 @@ static DWORD shellOpenNow(const wchar_t* path) {
     return ok ? 0 : (e ? e : ERROR_GEN_FAILURE);
 }
 
-static DWORD WINAPI openThread(void* p) {
-    shellOpenNow((wchar_t*)p);
-    free(p);
-    return 0;
+static void openRun(std::unique_ptr<std::wstring> p) {
+    shellOpenNow(p->c_str());
 }
 
 // Un file con la sua app (il doppio clic), una pagina web, una pagina delle Impostazioni:
 // ShellExecuteW può aspettare la shell, quindi su un thread
 static void shellOpenStart(const std::wstring& path) {
-    wchar_t* p = _wcsdup(path.c_str());
-    HANDLE h = p ? CreateThread(nullptr, 0, openThread, p, 0, nullptr) : nullptr;
-    if (h) CloseHandle(h); else free(p);
+    std::unique_ptr<std::wstring> p(new std::wstring(path));
+    workStart<openRun>(p);
 }
 
 // Apri con: il verbo "openas" sul thread del menu, non SHOpenWithDialog sul thread UI, che è modale
@@ -805,8 +803,7 @@ static void newItem(bool file) {
     fsStart(file ? FS_MKFILE : FS_MKDIR, joinPath(A.cur->path, name.c_str()), L"", name);
 }
 
-static DWORD WINAPI terminalThread(void* p) {
-    std::wstring* dir = (std::wstring*)p;
+static void terminalRun(std::unique_ptr<std::wstring> dir) {
     CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
     std::wstring d = *dir;
     if (!d.empty() && d.back() == L'\\') d += L'.'; // "C:\" tra virgolette diventerebbe C:" per la riga di comando
@@ -814,12 +811,10 @@ static DWORD WINAPI terminalThread(void* p) {
     if ((INT_PTR)ShellExecuteW(nullptr, L"open", L"wt.exe", args.c_str(), nullptr, SW_SHOWNORMAL) <= 32)
         ShellExecuteW(nullptr, L"open", L"cmd.exe", nullptr, dir->c_str(), SW_SHOWNORMAL); // senza Windows Terminal
     CoUninitialize();
-    delete dir;
-    return 0;
 }
 
 static void openTerminal() {
     if (!A.cur || A.cur->path.empty() || zipNoShell()) return;
-    HANDLE h = CreateThread(nullptr, 0, terminalThread, new std::wstring(A.cur->path), 0, nullptr);
-    if (h) CloseHandle(h);
+    std::unique_ptr<std::wstring> dir(new std::wstring(A.cur->path));
+    workStart<terminalRun>(dir);
 }

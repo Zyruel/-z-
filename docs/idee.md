@@ -670,9 +670,9 @@ Il piano è in `locale/piani/thread.md` (Proposta di Claude). Non scelti:
 - **Una tabella dei gestori al posto dei `case` di `wndProc`:** ogni gestore ha la sua firma
   (`wParam`, errori, il riquadro); la tabella nasconderebbe dove va un messaggio senza togliere
   righe vere.
-- **Chiudere la finestra di tempo tra `winDrainPosted` e la distruzione della finestra** (un
-  risultato consegnato lì resta in memoria, scritto in `input.cpp`): cambia il comportamento, quindi
-  è fuori dai prompt 061 e 062. Servirebbe un controllo di `WinLive::closed` con un lock prima di
+- **Chiudere la finestra di tempo tra `workDrain` e la distruzione della finestra** (un
+  risultato consegnato lì resta in memoria, scritto in `work.h`, `workDrain`): cambia il
+  comportamento, quindi è fuori dai prompt 061 e 062. Servirebbe un controllo di `WinLive::closed` con un lock prima di
   ogni `PostMessage`, come fanno già le code delle miniature e delle icone. Da misurare se vale.
 
 ## Altre app con lo stesso motore

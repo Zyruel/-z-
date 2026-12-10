@@ -348,20 +348,22 @@ struct UpdJob {
     std::wstring version, page, err;
     double checkMs = 0, downloadMs = 0;
 };
+ZF_WORK(WM_APP_UPDATE, UpdJob)
 
 static void updFinish(UpdJob* j) {
-    if (!PostMessageW(j->hwnd, WM_APP_UPDATE, 0, (LPARAM)j)) delete j;
+    workPost<WM_APP_UPDATE>(j->hwnd, j);
 }
 
-static DWORD WINAPI updThread(void* p) {
-    UpdJob* j = (UpdJob*)p;
+// Ogni uscita consegna il lavoro con updFinish
+static void updRun(std::unique_ptr<UpdJob> own) {
+    UpdJob* j = own.release();
     SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_BELOW_NORMAL);
     double t0 = nowMs();
     std::string json;
-    if (!httpGet(j->api, ui::UPD_JSON_MAX, true, json, j->err)) { j->checkMs = nowMs() - t0; updFinish(j); return 0; }
+    if (!httpGet(j->api, ui::UPD_JSON_MAX, true, json, j->err)) { j->checkMs = nowMs() - t0; updFinish(j); return; }
     JVal root;
     JParser jp{ json.data(), json.data() + json.size() };
-    if (!jp.val(root) || root.t != JVal::J_ARR) { j->err = L"risposta di GitHub non valida"; j->checkMs = nowMs() - t0; updFinish(j); return 0; }
+    if (!jp.val(root) || root.t != JVal::J_ARR) { j->err = L"risposta di GitHub non valida"; j->checkMs = nowMs() - t0; updFinish(j); return; }
     // La versione più alta del canale, più nuova di questa
     SemVer cur = semverParse(toUtf8(ZF_VERSION)), best;
     const JVal* rel = nullptr;
@@ -373,12 +375,12 @@ static DWORD WINAPI updThread(void* p) {
         rel = &r;
     }
     j->checkMs = nowMs() - t0;
-    if (!rel) { j->st = UP_CURRENT; updFinish(j); return 0; }
+    if (!rel) { j->st = UP_CURRENT; updFinish(j); return; }
     std::string ver = rel->str("tag_name");
     if (!ver.empty() && (ver[0] == 'v' || ver[0] == 'V')) ver.erase(0, 1);
     j->version = fromUtf8(ver);
     j->page = fromUtf8(rel->str("html_url"));
-    if (j->checkOnly) { j->st = UP_MANUAL; j->err = L"la build di prova non si sostituisce"; updFinish(j); return 0; }
+    if (j->checkOnly) { j->st = UP_MANUAL; j->err = L"la build di prova non si sostituisce"; updFinish(j); return; }
     // L'exe e la sua firma tra i file della Release
     std::string name = "z-f-" + ver + ".exe", exeUrl, sigUrl;
     long long size = -1;
@@ -394,7 +396,7 @@ static DWORD WINAPI updThread(void* p) {
     if (exeUrl.empty() || sigUrl.empty() || !haveDigest || size <= 0 || size > ui::UPD_EXE_MAX) {
         j->err = L"la Release non ha l'exe firmato";
         updFinish(j);
-        return 0;
+        return;
     }
     // Un'altra finestra di [z]f ha già messo al suo posto la versione nuova
     std::wstring old = oldExeName(j->exe);
@@ -404,38 +406,38 @@ static DWORD WINAPI updThread(void* p) {
         sha256(disk.data(), disk.size(), h) && !memcmp(h, digest, 32)) {
         j->st = UP_READY;
         updFinish(j);
-        return 0;
+        return;
     }
     double t1 = nowMs();
     std::string sig, bin;
     bool got = httpGet(fromUtf8(sigUrl), 4096, false, sig, j->err) && httpGet(fromUtf8(exeUrl), ui::UPD_EXE_MAX, false, bin, j->err);
     j->downloadMs = nowMs() - t1;
-    if (!got) { j->st = UP_ERROR; updFinish(j); return 0; }
+    if (!got) { j->st = UP_ERROR; updFinish(j); return; }
     if ((long long)bin.size() != size || !sha256(bin.data(), bin.size(), h) || memcmp(h, digest, 32)) {
         j->st = UP_ERROR;
         j->rejected = true;
         j->err = L"il file scaricato non corrisponde a quello pubblicato";
         updFinish(j);
-        return 0;
+        return;
     }
     if (!signatureOk(h, sig)) {
         j->st = UP_ERROR;
         j->rejected = true;
         j->err = L"la firma dell'exe non è valida";
         updFinish(j);
-        return 0;
+        return;
     }
     // Accanto all'exe (stesso disco), poi lo scambio: due rinomine. Se la copia precedente è ancora
     // in uso (una finestra della versione di prima) non si può sostituire: se ne fa un'altra.
     std::wstring tmp = j->exe + L".nuovo";
-    if (!writeWhole(tmp, bin)) { j->err = L"la cartella di [z]f non è scrivibile"; updFinish(j); return 0; }
+    if (!writeWhole(tmp, bin)) { j->err = L"la cartella di [z]f non è scrivibile"; updFinish(j); return; }
     if (!MoveFileExW(j->exe.c_str(), old.c_str(), MOVEFILE_REPLACE_EXISTING)) {
         old = oldExeName(j->exe, (L"-" + std::to_wstring(GetTickCount64())).c_str());
         if (!MoveFileExW(j->exe.c_str(), old.c_str(), 0)) {
             DeleteFileW(tmp.c_str());
             j->err = L"l'exe di [z]f non si può sostituire";
             updFinish(j);
-            return 0;
+            return;
         }
     }
     if (!MoveFileExW(tmp.c_str(), j->exe.c_str(), 0)) {
@@ -443,11 +445,10 @@ static DWORD WINAPI updThread(void* p) {
         DeleteFileW(tmp.c_str());
         j->err = L"l'exe di [z]f non si può sostituire";
         updFinish(j);
-        return 0;
+        return;
     }
     j->st = UP_READY;
     updFinish(j);
-    return 0;
 }
 
 // --- thread dell'interfaccia ----------------------------------------------------------------
@@ -467,11 +468,10 @@ static void updCheck(bool manual) {
         if (manual) notice(L"[z]f è su un'unità di rete: gli aggiornamenti si scaricano a mano", false);
         return;
     }
-    UpdJob* j = new UpdJob{ A.hwnd, ++U.gen, updBeta(), manual, exe, U.base.empty() ? std::wstring(kUpdApi) : U.base + L"/releases.json" };
+    std::unique_ptr<UpdJob> j(new UpdJob{ A.hwnd, U.gen = workGen(), updBeta(), manual, exe,
+                                          U.base.empty() ? std::wstring(kUpdApi) : U.base + L"/releases.json" });
     j->checkOnly = checkOnly;
-    HANDLE h = CreateThread(nullptr, 0, updThread, j, 0, nullptr);
-    if (!h) { delete j; return; }
-    CloseHandle(h);
+    if (!workStart<updRun>(j)) return;
     U.running = true;
     U.st = UP_CHECKING;
     U.checkAt = nowMs();
@@ -585,8 +585,7 @@ static void restartLaunch() {
 // controllo più tardi, per non contendere disco e rete all'avvio
 struct UpdClean { HWND hwnd; std::wstring exe; DWORD restartPid; };
 
-static DWORD WINAPI updCleanThread(void* p) {
-    std::unique_ptr<UpdClean> c((UpdClean*)p);
+static void updCleanRun(std::unique_ptr<UpdClean> c) {
     const std::wstring* exe = &c->exe;
     // Dopo "Aggiorna" la versione di prima lancia questa mentre sta ancora uscendo: finché il suo
     // processo c'è, il suo exe (z-f.old.exe) non si può cancellare. Si aspetta, al massimo un po'
@@ -606,15 +605,13 @@ static DWORD WINAPI updCleanThread(void* p) {
     DeleteFileW((*exe + L".nuovo").c_str()); // rimasto da un aggiornamento interrotto
     // "Aggiornato a …": dopo un riavvio dall'aggiornamento, o quando si toglie la copia di prima
     if (removed || c->restartPid) PostMessageW(c->hwnd, WM_APP_UPDCLEAN, 0, 0);
-    return 0;
 }
 
 static void updStartup() {
     std::wstring exe = exePath();
     if (!exe.empty() && !slowPath(exe)) {
-        UpdClean* c = new UpdClean{ A.hwnd, exe, A.restartPid };
-        HANDLE h = CreateThread(nullptr, 0, updCleanThread, c, 0, nullptr);
-        if (h) CloseHandle(h); else delete c;
+        std::unique_ptr<UpdClean> c(new UpdClean{ A.hwnd, exe, A.restartPid });
+        workStart<updCleanRun>(c);
     }
     // Con --aggiorna-da (prove) il controllo parte quasi subito e non aspetta un giorno dall'ultimo
     if (!U.base.empty()) A.updLast = 0;

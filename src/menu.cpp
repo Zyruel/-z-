@@ -545,21 +545,20 @@ static int menuHit(int x, int y) {
 // Un processo da creare (procStart); fail è un testo fisso, l'avviso se non parte. Lo stesso per una
 // finestra di [z]f che non parte (winRun): exe e cmd vuoti
 struct ProcStart { HWND hwnd; std::wstring exe, cmd; const wchar_t* fail; };
+ZF_WORK(WM_APP_STARTFAIL, ProcStart)
 
-static DWORD WINAPI procStartThread(void* p) {
-    ProcStart* w = (ProcStart*)p;
+static void procStartRun(std::unique_ptr<ProcStart> w) {
     STARTUPINFOW si = {};
     si.cb = sizeof(si);
     PROCESS_INFORMATION pi;
     if (CreateProcessW(w->exe.c_str(), &w->cmd[0], nullptr, nullptr, FALSE, 0, nullptr, nullptr, &si, &pi)) {
         CloseHandle(pi.hThread);
         CloseHandle(pi.hProcess);
-        delete w;
-        return 0;
+        return;
     }
     DWORD e = GetLastError();
-    if (!PostMessageW(w->hwnd, WM_APP_STARTFAIL, e ? e : ERROR_GEN_FAILURE, (LPARAM)w)) delete w; // l'avviso dal thread UI (onStartFail)
-    return 0;
+    HWND h = w->hwnd;
+    workPost<WM_APP_STARTFAIL>(h, w.release(), e ? e : ERROR_GEN_FAILURE); // l'avviso dal thread UI (onStartFail)
 }
 
 // L'avviso di un processo nuovo o di una finestra di [z]f che non parte, dal thread UI: thread non
@@ -582,12 +581,8 @@ static void onStartFail(DWORD e, ProcStart* w) {
 // dell'avviso se non parte il thread o il processo. Le finestre di [z]f non passano da qui: sono
 // nello stesso processo (winOpenNew)
 static void procStart(const std::wstring& args, const std::wstring& exe, const wchar_t* fail) {
-    ProcStart* w = new ProcStart{ A.hwnd, exe, L"\"" + exe + L"\" " + args, fail };
-    HANDLE h = CreateThread(nullptr, 0, procStartThread, w, 0, nullptr);
-    DWORD e = GetLastError();
-    if (h) { CloseHandle(h); return; }
-    delete w;
-    startFailed(fail, exe, e);
+    std::unique_ptr<ProcStart> w(new ProcStart{ A.hwnd, exe, L"\"" + exe + L"\" " + args, fail });
+    if (!workStart<procStartRun>(w)) startFailed(fail, exe, GetLastError());
 }
 
 // Un comando, da una voce di menu o da un tasto di kShortcuts (onKey). Il contesto dice su cosa

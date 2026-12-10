@@ -7,6 +7,7 @@
 // Regola d'oro: il thread dell'interfaccia non tocca mai il disco.
 
 #include "base.h"     // include di sistema, tempo, registro dei rallentamenti
+#include "work.h"     // lavoro sui thread: avvio, consegna, liberazione alla chiusura (prima dei moduli: gfx.cpp lo usa già)
 #include "theme.h"    // colori, misure e tempi dell'interfaccia (regole in DESIGN.md)
 #include "gfx.cpp"    // D3D11: device, swapchain, shader, quad
 #include "text.cpp"   // glifi, testo, casella di testo, appunti

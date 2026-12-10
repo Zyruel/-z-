@@ -153,6 +153,7 @@ static void drawCrumbs(float x0, float x1, float y, float h, float textY, double
 // --- menu delle sottocartelle ---------------------------------------------------------
 struct CrumbReq { HWND hwnd; uint64_t gen; std::wstring path; };
 struct CrumbRes { uint64_t gen; std::vector<std::wstring> names; std::vector<uint8_t> hidden; bool ok; };
+ZF_WORK(WM_APP_CRUMB, CrumbRes)
 
 // Sottocartelle di path con l'ordinamento naturale della lista; hidden: nascoste. Tocca il disco:
 // solo su un thread (menu "›", "Vai a"). false se la cartella non si può leggere.
@@ -189,13 +190,10 @@ static bool readSubfolders(const std::wstring& path, std::vector<std::wstring>& 
     return true;
 }
 
-static DWORD WINAPI crumbThread(void* p) {
-    CrumbReq* r = (CrumbReq*)p;
+static void crumbRun(std::unique_ptr<CrumbReq> r) {
     CrumbRes* res = new CrumbRes{ r->gen, {}, {}, false };
     res->ok = readSubfolders(r->path, res->names, res->hidden);
-    if (!PostMessageW(r->hwnd, WM_APP_CRUMB, 0, (LPARAM)res)) delete res;
-    delete r;
-    return 0;
+    workPost<WM_APP_CRUMB>(r->hwnd, res);
 }
 
 static void menuPlace(float cx, float cy, bool fromKeyboard, double t0);
@@ -240,10 +238,9 @@ static void crumbChevron(int seg) {
     CB.pendingSeg = seg;
     CB.pendingPath = c.path;
     CB.loadingShown = false;
-    CrumbReq* r = new CrumbReq{ A.hwnd, CB.gen = genNew(), c.path };
-    HANDLE h = CreateThread(nullptr, 0, crumbThread, r, 0, nullptr);
-    if (h) { CloseHandle(h); SetTimer(A.hwnd, 7, ui::LOADING_AFTER, nullptr); }
-    else { delete r; CB.pendingSeg = -1; }
+    std::unique_ptr<CrumbReq> r(new CrumbReq{ A.hwnd, CB.gen = genNew(), c.path });
+    if (workStart<crumbRun>(r)) SetTimer(A.hwnd, 7, ui::LOADING_AFTER, nullptr);
+    else CB.pendingSeg = -1;
 }
 
 // La lettura è lenta (unità di rete, disco che si sveglia): il menu si apre subito, vuoto

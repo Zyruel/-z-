@@ -134,7 +134,7 @@ icona (0,14 ms), registro pulito. Servono a te, sul registro vero (`z-f.exe`):
 - [x] (Zyruel) Accendi l'opzione in `z-f.exe`: l'icona compare subito e l'avviso dice "Icona di [z]f
   accesa a ogni avvio di Windows". `reg query HKCU\Software\Microsoft\Windows\CurrentVersion\Run /v z-f`
   dà `"…\z-f.exe" --icona`. Spegnila: l'icona sparisce, la voce non c'è più.
-- [ ] (Zyruel) Acceso, esci da Windows e rientra (o riavvia): l'icona c'è da sola, anche con `z-f.exe`
+- [x] (Zyruel) Acceso, esci da Windows e rientra (o riavvia): l'icona c'è da sola, anche con `z-f.exe`
   chiuso, e un clic apre il menu. Se all'accesso l'icona manca, guarda `build\z-f-log.txt`: "icona del
   launcher: non si aggiunge" dice che l'area di notifica non era pronta; riprova ogni 3 secondi per un
   minuto (`ICON_RETRY_MS`, `ICON_RETRY_MAX`).

@@ -1,5 +1,5 @@
 # 062 · Il lavoro sui thread come componente: gli altri moduli
-Stato: pronto · Dopo: 061 · In parallelo con: — · Esecuzione: Sonnet, sforzo alto
+Stato: pronto · Dopo: — (il 061 è chiuso) · In parallelo con: — · Esecuzione: Sonnet, sforzo alto
 
 ## Obiettivo
 I 13 punti del 062 e le 4 code di `locale/piani/thread.md` usano il componente, `genNew` non c'è

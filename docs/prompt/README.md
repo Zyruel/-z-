@@ -8,8 +8,7 @@
 | --- | --- | --- | --- |
 | [045 · Confronto tra cartelle e navigazione collegata: design e piano](045-confronto-cartelle-design.md) | bozza | 044 | — |
 | [058 · I gruppi di preferiti: design e piano](058-gruppi-preferiti-design.md) | bozza | — | — |
-| [061 · Il lavoro sui thread come componente: il codice e i primi moduli](061-thread-componente-codice.md) | pronto | — | — |
-| [062 · Il lavoro sui thread come componente: gli altri moduli](062-thread-componente-moduli.md) | pronto | 061 | — |
+| [062 · Il lavoro sui thread come componente: gli altri moduli](062-thread-componente-moduli.md) | pronto | — (il 061 è chiuso) | — |
 | [063 · [z]t, il task manager: cosa fa, cosa si può leggere, le fasi (design)](063-zt-design.md) | pronto | — | — |
 | [064 · Principi e DESIGN.md: la parte della suite e quella di [z]f](064-principi-design-suite.md) | pronto | — | — |
 | [065 · Il motore della suite: piano dell'estrazione (design)](065-motore-piano.md) | bozza | 062, 063, 064 | — |

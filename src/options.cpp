@@ -349,14 +349,11 @@ static void optionsMonoFace(int d) {
 
 // "Cartella delle impostazioni": crearla tocca il disco, quindi qui; la scheda la apre la finestra
 struct SettingsDirJob { HWND hwnd; std::wstring dir; }; // la finestra che apre la scheda: il thread non legge A
+ZF_WORK(WM_APP_OPENTAB, std::wstring) // la cartella da aprire in una scheda
 
-static DWORD WINAPI settingsDirThread(void* p) {
-    SettingsDirJob* j = (SettingsDirJob*)p;
+static void settingsDirRun(std::unique_ptr<SettingsDirJob> j) {
     CreateDirectoryW(j->dir.c_str(), nullptr);
-    std::wstring* dir = new std::wstring(std::move(j->dir));
-    if (!PostMessageW(j->hwnd, WM_APP_OPENTAB, 0, (LPARAM)dir)) delete dir;
-    delete j;
-    return 0;
+    workPost<WM_APP_OPENTAB>(j->hwnd, new std::wstring(std::move(j->dir)));
 }
 
 // "Una finestra per ogni cartella aperta da fuori": decide la finestra che riceve la cartella
@@ -449,10 +446,8 @@ static void optionsExec(int id) {
         optionsClose(true);
         // La cartella può non esserci ancora (nessuna impostazione salvata): la crea un thread, che
         // poi chiede alla finestra di aprirla (WM_APP_OPENTAB)
-        SettingsDirJob* j = new SettingsDirJob{ A.hwnd, p };
-        HANDLE h = CreateThread(nullptr, 0, settingsDirThread, j, 0, nullptr);
-        if (h) CloseHandle(h);
-        else delete j;
+        std::unique_ptr<SettingsDirJob> j(new SettingsDirJob{ A.hwnd, p });
+        workStart<settingsDirRun>(j);
         break;
     }
     }

@@ -87,7 +87,7 @@ Il **thread UI** è la procedura della finestra e tutto ciò che chiama: `onKey`
 (`input.cpp`, `listmouse.cpp`), `render()` e le funzioni `draw*`, i gestori dei messaggi
 `WM_APP_*` (elenco in `base.h`), i timer, le notifiche di `SetWinEventHook` fuori contesto e i
 metodi di `IDropTarget`. Un **thread** è una funzione passata a `CreateThread` (si chiamano
-`…Thread`) con ciò che chiama. Se non è chiaro dove gira una funzione, si risalgono i chiamanti
+`…Thread`) o a `workStart` (`work.h`, si chiamano `…Run`) con ciò che chiama. Se non è chiaro dove gira una funzione, si risalgono i chiamanti
 con grep prima di segnalare.
 
 ### Repository pubblico (va sistemato prima di un push)
@@ -129,7 +129,7 @@ con grep prima di segnalare.
 - **Lavoro su un thread senza `PostMessage` e contatore di generazione.** Il risultato arriva al
   thread UI con `PostMessage` (se fallisce, il risultato si libera: `if (!PostMessageW(…)) delete r;`)
   e il gestore lo scarta se la generazione non è più quella corrente (`gen`, `watchGen`, `sideGen`
-  in `app.h`, `PvReq::superseded`). Va segnalato anche:
+  in `app.h`, `pvCancelled`). Va segnalato anche:
   - un thread che scrive direttamente nello stato dell'interfaccia (`A.…`), salvo un valore di
     misura atomico per F12 con il commento che lo dice;
   - due lavori dello stesso tipo che possono sovrapporsi sullo stesso oggetto senza che il

@@ -211,6 +211,8 @@ static void gdevUnref(GDev* d) {
     DeleteCriticalSection(&d->lock);
     delete d;
 }
+// WM_APP_WARP porta un device con un riferimento: si rende, non si cancella
+ZF_WORK_FREE(WM_APP_WARP, GDev, [](WPARAM, LPARAM p) { gdevUnref((GDev*)p); })
 
 // Il device corrente, con un riferimento per chi lo chiede; nullptr se non c'è ancora o se è perso
 // (il nuovo arriva a tutte le finestre con WM_APP_GPU)

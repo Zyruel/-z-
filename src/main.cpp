@@ -200,7 +200,7 @@ template <class X> static void winDelete(X*& p) { delete p; p = nullptr; } // no
 // che è suo si libera (DESIGN §7). Prima ciò che tiene qualcosa fuori dalla memoria della
 // finestra: gli osservatori (tengono aperte le cartelle), le richieste nelle code del processo, il
 // device, gli oggetti GDI, OLE; poi lo stato stesso. I messaggi rimasti in coda li ha liberati
-// WM_DESTROY (winDrainPosted)
+// WM_DESTROY (workDrain)
 static void winStateFree() {
     double t0 = nowMs();
     stopWatch();
@@ -263,7 +263,7 @@ static HANDLE g_hwTh = nullptr;       // il thread del driver: con solo GPU part
 // Le finestre vive, per i messaggi a tutte (impostazioni, profili scritti), anche dai thread di
 // lavoro. Una finestra entra appena creata (winRun) ed esce all'inizio di WM_DESTROY (winsRemove):
 // un messaggio mandato con il lock preso trova la finestra viva, e quello rimasto in coda lo
-// libera winDrainPosted. Il lock si tiene solo per PostMessage, che non aspetta
+// libera workDrain. Il lock si tiene solo per PostMessage, che non aspetta
 static std::vector<WinEntry> g_wins;  // con g_winsLock
 static CRITICAL_SECTION g_winsLock;
 
@@ -307,6 +307,7 @@ static std::string g_setShared;
 // Numero d'ordine dei cambi, con g_winsLock: la stessa impostazione cambiata insieme in due finestre
 // vale per tutte com'è l'ultima in quest'ordine, che è anche quello di g_setShared (A.setSeq)
 static uint64_t g_setSeq = 0;
+ZF_WORK(WM_APP_SETTINGS, std::string) // le righe cambiate in un'altra finestra
 
 // Le righe cambiate in questa finestra (settingsShare) a tutte le altre (wParam: il numero d'ordine).
 // Torna il numero d'ordine del cambio

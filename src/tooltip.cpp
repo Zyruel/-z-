@@ -27,6 +27,7 @@ struct TipInfo {           // risultato del thread
     bool zip = false;      // voce dentro uno zip: una cartella ha già il totale come dimensione
     std::wstring link;     // collegamento (.lnk): destinazione (links.cpp)
 };
+ZF_WORK(WM_APP_INFO, TipInfo)
 
 struct Tooltip {
     int kind = TIP_NONE, index = -1;
@@ -167,16 +168,13 @@ static void readInfo(const std::wstring& path, bool dir, bool drive, TipInfo* in
     inf->ok = true;
 }
 
-static DWORD WINAPI tipThread(void* p) {
-    TipReq* r = (TipReq*)p;
+static void tipRun(std::unique_ptr<TipReq> r) {
     TipInfo* inf = new TipInfo;
     inf->gen = r->gen;
     HRESULT co = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE); // richiesto da SHGetFileInfo
     readInfo(r->path, r->dir, r->drive, inf);
     if (SUCCEEDED(co)) CoUninitialize();
-    if (!PostMessageW(r->hwnd, WM_APP_INFO, 0, (LPARAM)inf)) delete inf;
-    delete r;
-    return 0;
+    workPost<WM_APP_INFO>(r->hwnd, inf);
 }
 
 // --- contenuto ---------------------------------------------------------------------------
@@ -543,17 +541,14 @@ static void tipOnTimer() {
         T.index >= 0 && T.index < (int)A.cur->e.size()) {
         const Entry& e = A.cur->e[T.index];
         T.info = TipInfo();
-        TipReq* r = new TipReq{ A.hwnd, ++T.gen, joinPath(A.cur->path, A.cur->name(e)),
-                                (e.attr & FILE_ATTRIBUTE_DIRECTORY) != 0, false };
+        std::unique_ptr<TipReq> r(new TipReq{ A.hwnd, T.gen = workGen(), joinPath(A.cur->path, A.cur->name(e)),
+                                              (e.attr & FILE_ATTRIBUTE_DIRECTORY) != 0, false });
         if (r->dir && !(e.attr & FILE_ATTRIBUTE_REPARSE_POINT) && !A.cur->zipLen) dirSizeAsk(DS_TIP, r->path); // il totale arriva mentre cresce
-        HANDLE h = CreateThread(nullptr, 0, tipThread, r, 0, nullptr);
-        if (h) {
-            CloseHandle(h);
+        if (workStart<tipRun>(r)) {
             T.waiting = true;
             SetTimer(A.hwnd, 6, ui::TIP_INFO_WAIT, nullptr); // se le informazioni tardano, si mostra quello che c'è
             return;
         }
-        delete r;
     }
     tipShow();
 }

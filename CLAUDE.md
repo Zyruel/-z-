@@ -104,7 +104,9 @@ Come si compila e si prova, passo per passo: `/prova` (skill in `.claude/skills/
     `driveRows`) servono anche all'anteprima;
   - l'anteprima (`preview.cpp`): decodifica WIC ridotta con EXIF (`pvImage`), testo con la
     codifica riconosciuta (`pvText`), icona grande della shell (`pvBigIcon`); le usano anche le
-    miniature (`thumbs.cpp`, con `PvReq::superseded`);
+    miniature (`thumbs.cpp`, con `pvCancelled`);
+  - il lavoro su un thread con un risultato per la finestra: `workStart`/`workPost`, con `ZF_WORK`
+    accanto alla struttura (`work.h`); le generazioni con `workGen`;
   - le voci della lista, in elenco e in griglia: `itemRect`, `itemBg`, `itemAt`, `gridParts`
     (`app.cpp`). Il codice nuovo che riguarda una voce passa da lì, mai da `rowH`;
   - `TextField` e `drawField` (anche il suggerimento a campo vuoto, "Cerca…");

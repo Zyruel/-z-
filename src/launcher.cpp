@@ -249,7 +249,7 @@ static LRESULT CALLBACK menuWinProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         DestroyWindow(hwnd);
         return 0;
     case WM_DESTROY:
-        winDrainPosted(hwnd);
+        workDrain(hwnd, WM_APP_LISTING, WM_APP_LAST);
         PostQuitMessage(0);
         return 0;
     }

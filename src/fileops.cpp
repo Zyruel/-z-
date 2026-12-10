@@ -457,6 +457,7 @@ struct FileJob {
     uint32_t pushMark = 0;          // J_INVERT: UH.pushes alla partenza
     double ms = 0;
 };
+ZF_WORK(WM_APP_FILEOP, FileJob)
 
 // I nomi liberi per le copie nella stessa cartella (copyFreeName, sotto).
 // Da ui::COPY_NAMES_DIR_READ copie in su i nomi della cartella si leggono una volta sola per lavoro
@@ -775,8 +776,8 @@ static void runInvert(FileJob* j) {
     }
 }
 
-static DWORD WINAPI fileJobThread(void* p) {
-    FileJob* j = (FileJob*)p;
+static void fileJobRun(std::unique_ptr<FileJob> own) {
+    FileJob* j = own.get();
     double t0 = nowMs();
     HRESULT ci = OleInitialize(nullptr); // STA, e gli appunti OLE per Incolla
     switch (j->kind) {
@@ -788,16 +789,15 @@ static DWORD WINAPI fileJobThread(void* p) {
     }
     if (SUCCEEDED(ci)) OleUninitialize();
     j->ms = nowMs() - t0;
-    if (!PostMessageW(j->hwnd, WM_APP_FILEOP, 0, (LPARAM)j)) delete j;
-    return 0;
+    workPost<WM_APP_FILEOP>(j->hwnd, own.release());
 }
 
-static bool fileJobStart(FileJob* j) {
+// Non partito: j resta a chi chiama, false
+static bool fileJobStart(std::unique_ptr<FileJob>& j) {
     j->hwnd = A.hwnd;
-    HANDLE h = CreateThread(nullptr, 0, fileJobThread, j, 0, nullptr);
-    if (!h) return false;
-    CloseHandle(h);
-    if (j->kind == J_INVERT) UH.busy = true;
+    int kind = j->kind;
+    if (!workStart<fileJobRun>(j)) return false;
+    if (kind == J_INVERT) UH.busy = true;
     else UH.running++;
     return true;
 }
@@ -838,28 +838,26 @@ static bool selMarkSameList(const std::wstring& a, const std::wstring& b) {
 // Rilascio di file veri: copia o sposta con l'esito di ogni elemento
 static bool fileTransfer(bool move, const std::vector<std::wstring>& src, const std::wstring& dest, const std::wstring& destName, bool notify) {
     if (!oleReady()) return false;
-    FileJob* j = new FileJob;
+    auto j = std::make_unique<FileJob>();
     j->kind = move ? J_MOVE : J_COPY;
     j->src = src;
     j->dest = dest;
     j->destName = destName;
     j->notify = notify;
     if (!move) j->selMark = selMark(dest);
-    if (fileJobStart(j)) return true;
-    delete j;
-    return false;
+    return fileJobStart(j);
 }
 
 // Ctrl+V, Incolla: i file degli appunti nella cartella aperta, o in dest ("Incolla" su una cartella
 // nel menu completo; l'avviso dice dove sono finiti, perché non si vedono)
 static void pasteFiles(const std::wstring& dest) {
     if (!A.cur || A.cur->isDrives || A.cur->path.empty() || zipReadOnly() || !oleReady()) return;
-    FileJob* j = new FileJob;
+    auto j = std::make_unique<FileJob>();
     j->kind = J_PASTE;
     j->dest = dest.empty() ? A.cur->path : dest;
     j->destName = tabTitleFor(j->dest);
     j->selMark = selMark(j->dest); // Taglia o Copia si sa solo sul thread: serve solo a una copia
-    if (!fileJobStart(j)) delete j;
+    fileJobStart(j);
 }
 
 // Canc, "Sposta nel Cestino" del menu: nel Cestino. Shift+Canc (permanent) resta alla shell: è
@@ -875,10 +873,10 @@ static void deleteSelected(bool permanent) {
 // Questi percorsi nel Cestino (anche "Elimina" del menu completo della shell, col suo thread)
 static void recyclePaths(std::vector<std::wstring> src) {
     if (src.empty() || !oleReady()) return;
-    FileJob* j = new FileJob;
+    auto j = std::make_unique<FileJob>();
     j->kind = J_RECYCLE;
     j->src = std::move(src);
-    if (!fileJobStart(j)) delete j;
+    fileJobStart(j);
 }
 
 // Ctrl+Z (redo = false), Ctrl+Y · Ctrl+Shift+Z (redo = true)
@@ -892,13 +890,13 @@ static void undoRun(bool redo) {
     std::vector<UndoOp>& st = redo ? UH.redo : UH.undo;
     if (st.empty()) { notice(redo ? L"Niente da ripetere" : L"Niente da annullare", true); return; }
     if (!oleReady()) return;
-    FileJob* j = new FileJob;
+    auto j = std::make_unique<FileJob>();
     j->kind = J_INVERT;
     j->redo = redo;
     j->pushMark = UH.pushes;
     j->op = std::move(st.back());
     st.pop_back();
-    if (!fileJobStart(j)) { st.push_back(std::move(j->op)); delete j; }
+    if (!fileJobStart(j)) st.push_back(std::move(j->op));
 }
 
 // --- avvisi --------------------------------------------------------------------------------
@@ -1183,6 +1181,7 @@ static void onFileJob(FileJob* j) {
 // --- rinomina, nuova cartella, nuovo file: chiamate dirette, l'esito è certo ----------------
 // merge: la rinomina partita da sola dopo una creazione, che con lei diventa una voce sola (undoPush)
 struct FsJob { HWND hwnd; int op; std::wstring a, b, name; bool merge = false; uint64_t size = 0, mtime = 0; };
+ZF_WORK(WM_APP_FSDONE, FsJob) // wParam: l'errore di Windows, 0 se riuscito
 
 // "Nuovo file (2).txt" → "Nuovo file", ".txt" (l'estensione solo per i file)
 static void newNameSplit(const std::wstring& name, bool dir, std::wstring& base, std::wstring& ext) {
@@ -1195,8 +1194,8 @@ static void newNameSplit(const std::wstring& name, bool dir, std::wstring& base,
         base.resize(o);
 }
 
-static DWORD WINAPI fsThread(void* p) {
-    FsJob* j = (FsJob*)p;
+static void fsRun(std::unique_ptr<FsJob> own) {
+    FsJob* j = own.get();
     DWORD err;
     if (j->op == FS_RENAME) {
         err = MoveFileExW(longPath(j->a).c_str(), longPath(j->b).c_str(), 0) ? 0 : GetLastError();
@@ -1214,14 +1213,12 @@ static DWORD WINAPI fsThread(void* p) {
             err = newEmpty(j->a, dir, j->size, j->mtime);
         }
     }
-    if (!PostMessageW(j->hwnd, WM_APP_FSDONE, err, (LPARAM)j)) delete j;
-    return 0;
+    workPost<WM_APP_FSDONE>(j->hwnd, own.release(), err);
 }
 
 static void fsStart(int op, const std::wstring& a, const std::wstring& b, const std::wstring& name, bool merge) {
-    FsJob* j = new FsJob{ A.hwnd, op, a, b, name, merge };
-    HANDLE h = CreateThread(nullptr, 0, fsThread, j, 0, nullptr);
-    if (h) { CloseHandle(h); UH.running++; } else delete j;
+    std::unique_ptr<FsJob> j(new FsJob{ A.hwnd, op, a, b, name, merge });
+    if (workStart<fsRun>(j)) UH.running++;
 }
 
 static void onFsDone(DWORD err, FsJob* j) {

@@ -296,6 +296,7 @@ struct StartTabs { // WM_APP_START
     std::wstring missing; // --profilo=<nome> di un profilo che in profili.txt non c'è…
     bool missingUnread = false; // …o perché profili.txt non si è letto (profilesReadFile)
 };
+ZF_WORK(WM_APP_START, StartTabs)
 
 // Cartella e voce selezionata della scheda i del riquadro s, come le ritroverebbe chi la riapre.
 // La scheda attiva di un riquadro vive nei suoi campi (quello attivo, quelli di App)

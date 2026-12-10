@@ -190,9 +190,18 @@ struct ProfRead {
     bool skip = false, retry = false, timer = false, mine = false, handOff = false;
     std::vector<std::wstring> lines;
 };
-
-static DWORD WINAPI profilesReadThread(void* p) {
+static void profilesTimerHandOff();
+// Non arrivato (finestra chiusa, o in coda alla chiusura): il timer dei tentativi che portava passa a
+// un'altra finestra. profilesTimerHandOff legge la finestra (A): un ProfRead con il timer parte solo
+// dal thread UI (profilesRequeue, profilesTimerHandOff, con PostMessage); da un thread si consegna solo
+// la rilettura (profilesReadRun), senza timer
+ZF_WORK_FREE(WM_APP_PROFILES, ProfRead, [](WPARAM, LPARAM p) {
     ProfRead* r = (ProfRead*)p;
+    if (r->retry && r->timer && !r->skip) profilesTimerHandOff();
+    delete r;
+})
+
+static void profilesReadRun(std::unique_ptr<ProfRead> r) {
     // Con la scrittura bloccata: un salvataggio di questo processo ancora in coda (o non riuscito,
     // con le sue modifiche in g_profOps) è più nuovo del file, e la memoria resta com'è. Così anche
     // se il file non si legge
@@ -205,18 +214,16 @@ static DWORD WINAPI profilesReadThread(void* p) {
     // profilesDone) è tutta prima o tutta dopo questa lettura
     r->written = g_profWrittenGen;
     LeaveCriticalSection(&g_writeLock);
-    if (!PostMessageW(r->hwnd, WM_APP_PROFILES, 0, (LPARAM)r)) delete r;
-    return 0;
+    HWND h = r->hwnd;
+    workPost<WM_APP_PROFILES>(h, r.release());
 }
 
 // Apertura della tendina: il file di nuovo, se un'altra finestra l'ha cambiato, o se all'avvio non
 // si è letto (PF.loaded falso)
 static void profilesRefresh() {
     if (!A.sideFastDone) return; // la lettura dell'avvio non è ancora arrivata: sarebbe più vecchia
-    ProfRead* r = new ProfRead{ A.hwnd, PF.gen, ++PF.reads };
-    HANDLE h = CreateThread(nullptr, 0, profilesReadThread, r, 0, nullptr);
-    if (h) CloseHandle(h);
-    else delete r;
+    std::unique_ptr<ProfRead> r(new ProfRead{ A.hwnd, PF.gen, ++PF.reads });
+    workStart<profilesReadRun>(r);
 }
 
 static void profMenuRebuild();
@@ -263,7 +270,7 @@ static std::string profilesText(const std::vector<Profile>& v) {
 // stanno insieme in g_profOps e si scrivono con g_writeLock. Le modifiche si tolgono
 // da g_profOps solo a file scritto: se la scrittura non riesce (o il file non si rilegge) restano
 // per la prossima, al più tardi all'uscita (saveFlush), e intanto nessuna rilettura le cancella
-// dalla memoria (profilesReadThread). L'elenco scritto va a tutte le finestre del processo, che così
+// dalla memoria (profilesReadRun). L'elenco scritto va a tutte le finestre del processo, che così
 // vedono anche i profili delle altre senza riaprire la tendina; anche a quelle senza modifiche: la
 // loro rilettura della tendina si salta mentre un'altra finestra ha una modifica in attesa
 static HANDLE g_profMutex = nullptr;    // tenuto da profilesMake a profilesDone
@@ -371,7 +378,7 @@ static void profilesRequeue() {
     if (n > ui::PROFILE_RETRY_MAX + 1) return; // già detto: niente timer, niente altri avvisi
     // I messaggi partono con il lock delle finestre preso (winsEach): una finestra che intanto si
     // chiude o è già fuori, o libera il suo messaggio con il timer passandolo a un'altra
-    // (winDrainPosted). Il timer alla prima finestra che riceve: se un PostMessage fallisce, alla dopo
+    // (workDrain). Il timer alla prima finestra che riceve: se un PostMessage fallisce, alla dopo
     bool timerSent = false;
     winsEach([&](HWND h, const std::shared_ptr<WinLive>& live) {
         if (profClosing(live)) return;
@@ -386,7 +393,7 @@ static void profilesRequeue() {
 }
 
 // La finestra che aveva il timer dei tentativi si chiude (WM_DESTROY, anche con il timer ancora in
-// un messaggio in coda: winDrainPosted) e il processo resta: il timer passa a un'altra, altrimenti
+// un messaggio in coda: workDrain) e il processo resta: il timer passa a un'altra, altrimenti
 // le modifiche in attesa aspetterebbero il prossimo salvataggio o la fine del processo
 static void profilesTimerHandOff() {
     HWND me = A.hwnd;
@@ -455,8 +462,8 @@ static std::vector<HWND> profOthers() {
 }
 
 // Un messaggio a un'altra finestra del processo, con il lock delle finestre (winsEach): una che sta
-// chiudendo o è già fuori (falso) o lo trova in coda e lo libera winDrainPosted. Senza il lock il
-// messaggio potrebbe arrivare dopo winDrainPosted e perdersi, e con lui una parte del profilo
+// chiudendo o è già fuori (falso) o lo trova in coda e lo libera workDrain. Senza il lock il
+// messaggio potrebbe arrivare dopo workDrain e perdersi, e con lui una parte del profilo
 static bool profPost(HWND to, UINT msg, WPARAM wp, LPARAM lp) {
     bool ok = false;
     winsEach([&](HWND h, const std::shared_ptr<WinLive>& l) {
@@ -478,7 +485,7 @@ static void profileShow(const std::wstring& name) {
 // quando ci sono tutte; PROF_NAMED a ogni finestra che ha dato la sua, a profilo in coda di
 // scrittura: solo allora il nome va sul pulsante, che altrimenti mostrerebbe un profilo che non c'è
 // (chi salva chiude prima della fine) o lo perderebbe alla prossima rilettura del file. Una finestra
-// che chiude prima di rispondere lascia la sua parte vuota (winDrainPosted); chi salva e chiude
+// che chiude prima di rispondere lascia la sua parte vuota (workDrain); chi salva e chiude
 // prima della fine non salva niente
 struct ProfGather {
     std::wstring name;
@@ -497,6 +504,12 @@ static void profGatherPart(const std::shared_ptr<ProfGather>& g) {
     auto* m = new std::shared_ptr<ProfGather>(g);
     if (!profPost(g->saver, WM_APP_PROFGATHER, PROF_GATHERED, (LPARAM)m)) delete m;
 }
+// Una parte non preparata (la finestra chiude con il messaggio in coda): il salvataggio va avanti senza
+ZF_WORK_FREE(WM_APP_PROFGATHER, std::shared_ptr<ProfGather>, [](WPARAM wp, LPARAM p) {
+    auto* g = (std::shared_ptr<ProfGather>*)p;
+    if (profGatherIsPart(wp)) profGatherPart(*g);
+    delete g;
+})
 
 // Tutte le parti ci sono: il profilo name, nuovo o aggiornato se il nome c'è già; il nome passa alle
 // finestre che hanno dato la loro parte
@@ -611,6 +624,7 @@ static void profileApply(const std::wstring& name, const ProfWin& w, HWND behind
 
 // Una parte da applicare in un'altra finestra (WM_APP_PROFAPPLY, lParam ProfApply*); opener resta davanti
 struct ProfApply { std::wstring name; ProfWin w; HWND opener; };
+ZF_WORK(WM_APP_PROFAPPLY, ProfApply)
 static void onProfApply(ProfApply* a) {
     profileApply(a->name, a->w, a->opener);
     delete a;

@@ -113,6 +113,9 @@ static std::wstring pathShown(const std::wstring& real, const PathRoots& r) {
     return s;
 }
 
+// WM_APP_DIRMOVED: il percorso nuovo, allocato con _wcsdup (malloc)
+ZF_WORK_FREE(WM_APP_DIRMOVED, wchar_t, [](WPARAM, LPARAM p) { free((void*)p); })
+
 static DWORD WINAPI watchThread(void* p) {
     WatchCtx* c = (WatchCtx*)p;
     c->dir = watchOpen(c->path);

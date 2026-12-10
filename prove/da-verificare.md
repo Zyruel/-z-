@@ -11,6 +11,18 @@ schermo (`/prove-schermo`) o con gli script. Le voci vecchie si segnano quando u
 le incontra. Le idee per dopo sono in `docs/idee.md`, le piccole cose da sistemare in
 `docs/da-sistemare.md`; le versioni vecchie sono in `build\` (`z-f-0.N.exe`).
 
+## Il lavoro sui thread (prompt 061, z-f-dev, dicembre 2026)
+
+Provati da Claude il 10/12 senza lo strumento dello schermo (tasti veri e catture di
+`finestre-prova.py`, in una cartella di `cartella.sh`): nuova cartella e rinomina, F2, Copia percorso
+(appunti letti), Ctrl+V nella lista e nella casella di "Vai a", "Vai a" su una cartella non aperta e
+su un comando (verifica e lancio di `cmd /c`), copia e incolla con Ctrl+Z, la tendina dei profili
+riletta dopo un `profili.txt` cambiato da fuori, il menu "›" (clic mandato alla finestra). Il
+tooltip di una voce provato da Zyruel il 10/12. Restano:
+
+- [ ] **Apri terminale qui**, **doppio clic su un file** (si apre con la sua app) e **Cartella
+      delle impostazioni** nelle opzioni (si apre in una scheda): partono come prima.
+
 ## Correzioni della revisione del rilascio 1.0.0-beta.13 (z-f-dev, dicembre 2026)
 
 Compilate senza avvisi con MSVC e zig il 9/12; non provate a schermo (pubblicata senza, scelta di

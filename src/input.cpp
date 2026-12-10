@@ -335,60 +335,6 @@ static void onDpi(UINT dpi) {
     A.dirty = true;
 }
 
-// La finestra chiude (WM_DESTROY): DestroyWindow toglie dalla coda i messaggi rimasti per lei, e
-// le strutture che portano resterebbero in memoria per sempre (con più finestre in un processo, a
-// ogni finestra chiusa). Si prendono prima e si liberano senza
-// eseguirle. Un thread che consegna dopo questo momento trova la finestra già distrutta e libera
-// da sé (PostMessage fallisce), tranne nell'istante tra qui e la distruzione
-static void winDrainPosted(HWND hwnd) {
-    MSG m;
-    while (PeekMessageW(&m, hwnd, WM_APP_LISTING, WM_APP_LAST, PM_REMOVE | PM_NOYIELD)) {
-        LPARAM lp = m.lParam;
-        if (!lp) continue;
-        switch (m.message) {
-        case WM_APP_FSDONE:    delete (FsJob*)lp; break;
-        case WM_APP_LISTING:   delete (Listing*)lp; break;
-        case WM_APP_CRUMB:     delete (CrumbRes*)lp; break;
-        case WM_APP_INFO:      delete (TipInfo*)lp; break;
-        case WM_APP_SIDEBAR:   delete (SideLoad*)lp; break;
-        case WM_APP_SIDESLOW:  delete (SlowItem*)lp; break;
-        case WM_APP_START:     delete (StartTabs*)lp; break;
-        case WM_APP_PROFILES: { // il timer dei tentativi che arrivava qui passa a un'altra finestra
-            ProfRead* r = (ProfRead*)lp;
-            if (r->retry && r->timer && !r->skip) profilesTimerHandOff();
-            delete r;
-            break;
-        }
-        case WM_APP_UPDATE:    delete (UpdJob*)lp; break;
-        case WM_APP_NET:       delete (NetJob*)lp; break;
-        case WM_APP_OPENTAB:   delete (std::wstring*)lp; break;
-        case WM_APP_CLIPTEXT:  delete (ClipText*)lp; break;
-        case WM_APP_CLIPSET:   delete (ClipSet*)lp; break;
-        case WM_APP_SHELLMENU: delete (SmRes*)lp; break;
-        case WM_APP_ZIP:       delete (ZipJob*)lp; break;
-        case WM_APP_STARTFAIL: delete (ProcStart*)lp; break;
-        case WM_APP_SETTINGS:  delete (std::string*)lp; break;
-        case WM_APP_PROFGATHER: { // una parte non preparata: il salvataggio va avanti senza
-            auto* g = (std::shared_ptr<ProfGather>*)lp;
-            if (profGatherIsPart(m.wParam)) profGatherPart(*g);
-            delete g;
-            break;
-        }
-        case WM_APP_PROFAPPLY: delete (ProfApply*)lp; break;
-        case WM_APP_DROPDONE:  delete (ShellDrop*)lp; break;
-        case WM_APP_FILEOP:    delete (FileJob*)lp; break;
-        case WM_APP_FAVDROP:   delete (FavDrop*)lp; break;
-        case WM_APP_FAVOPEN:   delete (FavOpen*)lp; break;
-        case WM_APP_GOTO:      delete (GoDirRes*)lp; break;
-        case WM_APP_GORUN:     delete (GoRun*)lp; break;
-        case WM_APP_PREVIEW:   delete (PvRes*)lp; break;
-        case WM_APP_WARP:      gdevUnref((GDev*)lp); break;
-        case WM_APP_DIRMOVED:  free((void*)lp); break; // watch.cpp: allocato con malloc
-        default: break; // gli altri portano numeri (generazioni, WATCH_*, esiti)
-        }
-    }
-}
-
 static LRESULT CALLBACK wndProcImpl(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp);
 
 // Rotellina per gli elenchi che scorrono a righe intere (menu, "Vai a"). I touchpad di
@@ -1329,7 +1275,7 @@ static LRESULT CALLBACK wndProcImpl(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
 #ifdef ZF_DEV
         devFrameStats(); // render.cpp: anche l'ultima finestra, che non passa da winStateFree
 #endif
-        winsRemove(hwnd); // niente più messaggi dalle altre finestre; quelli già in coda li libera winDrainPosted
+        winsRemove(hwnd); // niente più messaggi dalle altre finestre; quelli già in coda li libera workDrain
         InterlockedExchange(&WIN_LIVE->profClosing, 1); // profili.txt: niente più messaggi a questa finestra
         restartKeep();    // le schede per il riavvio dopo un aggiornamento: il processo le scrive alla fine
         // Dopo un aggiornamento, chiusa prima di aver aperto le altre finestre: le apre adesso, o si
@@ -1360,7 +1306,9 @@ static LRESULT CALLBACK wndProcImpl(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             CloseHandle(g_instanceMutex);
             g_instanceMutex = nullptr;
         }
-        winDrainPosted(hwnd); // dopo saveFlush, che dura decine di ms: anche quello arrivato intanto
+        // I dati dei messaggi rimasti in coda (ZF_WORK): dopo saveFlush, che dura decine di ms, anche
+        // quello arrivato intanto
+        workDrain(hwnd, WM_APP_LISTING, WM_APP_LAST);
         PostQuitMessage(0);
         part(4);
         dp.total = t - t0;

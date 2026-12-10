@@ -47,6 +47,31 @@ CLAUDE.md (Principi, Convenzioni del codice); qui i dettagli che servono a segui
   si scarta. Vale anche per le cose piccole che toccano il disco o un altro processo: creare una
   cartella, avviare un processo, aprire o chiudere un handle su una cartella (il watcher),
   scrivere il log. Un lock preso dal thread UI non si tiene mai durante una scrittura su disco.
+- **Il lavoro sui thread passa da `work.h`**, che non usa `A` né i tipi di [z]f:
+  - `ZF_WORK(WM_APP_X, Tipo)`, una riga accanto alla struttura: il dato che il messaggio porta
+    nel `lParam` e come si libera (`ZF_WORK_FREE` per una liberazione diversa: `WM_APP_WARP` rende
+    il device, `WM_APP_DIRMOVED` usa `free`, `WM_APP_PROFILES` passa il timer dei tentativi,
+    `WM_APP_PROFGATHER` conta la parte persa). I 28 messaggi con un puntatore ce l'hanno;
+  - `workStart<run>(richiesta)` avvia il thread con una `std::unique_ptr`: se non parte la richiesta
+    resta a chi chiama, intatta, e `GetLastError` è quello di `CreateThread`;
+  - `workPost<WM_APP_X>(hwnd, dato, wParam)` consegna; con la finestra già chiusa il dato si libera
+    lì, con la stessa funzione di `ZF_WORK`. Un messaggio senza `ZF_WORK` non compila;
+  - `workDrain` in `WM_DESTROY` libera i dati dei messaggi rimasti in coda, dalla tabella che
+    `ZF_WORK` riempie all'avvio (nessun `case` da tenere allineato a mano);
+  - `workGen` dà le generazioni (unica nel processo; `genNew` la usa), `workPostOnce` il messaggio
+    per lotto delle code del processo, `workGone` dice a un thread che il suo lavoro è superato.
+
+  Chi decide se un risultato è superato resta il gestore del modulo; COM, priorità e misure restano
+  nella funzione del thread. Restano fuori, col loro schema, i thread che vivono quanto qualcosa
+  (osservatori, menu della shell, dialoghi Apri e Salva, finestre, scrittori del processo) e
+  l'avvio della GPU.
+
+  Perché così: i template per tipo sono una `new`, un `CreateThread` e un `PostMessage`, senza
+  chiamate indirette sul thread (una classe base virtuale per i risultati aggiungerebbe un puntatore
+  a ognuno e una chiamata a ogni `delete`); la tabella si legge solo alla chiusura di una finestra.
+  Misurato (10/12/2026, build di prova MSVC, insieme a una senza `work.h`): l'exe cresce di 3 KB;
+  avvio (contenuto 44 ms), frame, lettura di WinSxS (33 478 voci, 32 ms) e memoria dopo 10
+  finestre aperte e chiuse non cambiano oltre il rumore.
 - **Attese sul thread UI, le sole eccezioni** (volute e misurate):
   - `dwmFlush` nel passaggio WARP → GPU, una volta;
   - l'attesa della GPU con F12 aperto, per misurarla;
@@ -92,6 +117,7 @@ condivise sono in `app.h`.
 | Modulo | Cosa contiene |
 |---|---|
 | `base.h` | include di sistema, misura del tempo, registro dei rallentamenti |
+| `work.h` | lavoro sui thread: avvio, consegna alla finestra, liberazione alla chiusura (`ZF_WORK`, `workDrain`), generazioni |
 | `theme.h` | colori, misure e tempi dell'interfaccia con un nome per ognuno (regole d'uso in `DESIGN.md`) |
 | `gfx.cpp` | D3D11: device del processo (`GDev`, con il lock del contesto), swapchain flip-model della finestra, shader, batch di quad (rettangoli, glifi, icone in un unico vertex buffer), ritaglio (`clipBegin`) |
 | `text.cpp` | glifi rasterizzati con GDI al primo uso in un atlante RGBA (ClearType), disegno del testo, casella di testo, testo negli appunti |
@@ -321,7 +347,7 @@ condivise sono in `app.h`.
     fa da ripristino. Due ripristini di fila aspettano `GPU_RETRY` tra loro;
   - **GPU persa, i casi rari:** se il device nuovo non va per una finestra, il suo WARP si crea su
     un thread (`ownWarpThread`, consegna con `WM_APP_WARP`; `A.warpPending` evita un secondo
-    tentativo intanto; `winDrainPosted` libera il device di un messaggio rimasto in coda), e il
+    tentativo intanto; `workDrain` libera il device di un messaggio rimasto in coda), e il
     thread UI non aspetta (la creazione, se supera `LOG_MSG`, è nel registro, "WARP suo creato su un
     thread"). Una finestra che parte e ripiega su un WARP suo (`winRun`) si segna `A.ownWarp` e
     riprova la GPU come quella ripristinata;
@@ -372,14 +398,14 @@ condivise sono in `app.h`.
     si attiva), chiude i suoi thread del menu della shell (`shellMenusClose`), toglie l'aggancio dei
     dialoghi, libera caratteri GDI, device, OLE e gli oggetti di `winStateNew`;
   - **i messaggi rimasti in coda**: `WM_DESTROY` libera per ultimo, dopo `saveFlush`, i `WM_APP_*`
-    con un puntatore (`winDrainPosted`; `DestroyWindow` svuota la coda senza liberarli). Il timer
+    con un puntatore (`workDrain`; `DestroyWindow` svuota la coda senza liberarli). Il timer
     dei tentativi di profili.txt passa a un'altra finestra (`profilesTimerHandOff`). La prima
     finestra si libera solo se ne restano altre (il riavvio dopo un aggiornamento non legge più `A`:
     `restartKeep`). `fdActivated` è su `WM_ACTIVATE`: tra finestre dello stesso processo
     `WM_ACTIVATEAPP` non arriva;
   - **le finestre vive** (`g_wins` con `g_winsLock`, `winsEach`): una finestra entra appena creata
     ed esce all'inizio di `WM_DESTROY` (`winsRemove`), così un messaggio mandato con il lock preso
-    trova la finestra viva e quello rimasto in coda lo libera `winDrainPosted`. Il lock si tiene
+    trova la finestra viva e quello rimasto in coda lo libera `workDrain`. Il lock si tiene
     solo per `PostMessage`, che non aspetta;
   - **impostazioni tra le finestre** (`settings.cpp`; DESIGN §7, "Più finestre"): barra laterale e
     anteprima (aperte, misure, posizione, sezioni della barra, vista delle cartelle nell'anteprima)
@@ -1176,14 +1202,14 @@ condivise sono in `app.h`.
     (chiuse in attesa della fine di una copia, `closeDeferred`) e senza quelle che aspettano ancora
     le schede da riaprire (`WinLive::starting`, da `winRun` a `onStartTabs`). I messaggi alle altre
     finestre partono con il lock delle finestre (`profPost`, con `winsEach`): una che chiude o li
-    rifiuta o li trova in coda e li libera `winDrainPosted`.
+    rifiuta o li trova in coda e li libera `workDrain`.
   - **Salvare** (`profileSave`): la finestra prende la sua parte (`profileCapture`) e la chiede alle
     altre con `WM_APP_PROFGATHER` (un `ProfGather` comune, con un posto per parte e il contatore
     `left`); ognuna la prepara sul suo thread e scala il contatore (`profGatherPart`); l'ultima
     manda l'esito a chi salva (`PROF_GATHERED`), che scrive (`profileSaveDone`) e solo allora manda
     il nome alle finestre che hanno risposto (`PROF_NAMED`, `profileShow`). Nessuna attesa: il
     thread UI non aspetta le altre finestre;
-    - una finestra che chiude prima di rispondere scala il contatore da `winDrainPosted`, senza la
+    - una finestra che chiude prima di rispondere scala il contatore da `workDrain`, senza la
       sua parte; se chiude chi salva, il salvataggio si perde e nessuna mostra il nome.
   - **Lettura:** il thread veloce dell'avvio (un file in più, piccolo o assente) e un thread a ogni
     apertura della tendina (`profilesRefresh`). La rilettura tiene `g_writeLock` e lascia la
@@ -1334,7 +1360,7 @@ Ogni riquadro ha i suoi osservatori e le sue miniature, anche se non è quello a
     con `g_paneAfter`.
 - **I risultati tornano al riquadro che li ha chiesti.** Le generazioni della lista (`A.gen`),
   dell'osservatore (`A.watchGen`), dell'anteprima (`PV.gen`) e del menu del percorso (`CB.gen`)
-  vengono da un contatore della finestra (`genNew`, `App::genLast`), quindi sono uniche tra i
+  vengono da `genNew` (`workGen`, un contatore del processo), quindi sono uniche tra i
   riquadri:
   - una lettura (`onListing`) con la generazione di un riquadro non attivo gli si consegna in un
     `PaneOn` (`paneOfListGen`); con un riquadro solo non ce n'è mai, e `onListing` fa il suo solito;
@@ -1637,7 +1663,7 @@ cambiate circa 1900), e uno scambio costa qualche spostamento di vettori.
   shell, due per le cartelle di rete. In Questo PC le icone delle unità di rete e ottiche
   (`slowPath`) vanno sui thread della rete. Le code le possiede il thread UI: prima le voci
   visibili, poi una schermata nella direzione dello scorrimento, poi una dall'altra parte; uscendo
-  dalla cartella le richieste in corso smettono (`PvReq::superseded`).
+  dalla cartella le richieste in corso smettono (`thGone`, con `ThClient::latest`).
 - **Memoria:** sulla GPU l'atlante della lista, 4096×4096 (64 MB), e quello dell'anteprima, di
   almeno 8 × 8 posti e 2048 px (`kThPreviewPer`, `kThPreviewMin`: 16 MB fino a 100%, con 1024 posti
   al 20%; 3584×3584 e 49 MB a 175%; al massimo `kThAtlasMax`), ognuno creato al primo uso della sua
@@ -2444,7 +2470,7 @@ per blocco.
   oltre `LOG_GOTO` (8 ms) va nel registro.
 - **Recenti** in `%APPDATA%\z-f\recenti.txt` (percorso, visite, ultima visita).
 - **Eseguire un file o un comando** (`runcmd.cpp`, `goto.cpp`; la riga è in `DESIGN.md`, "Vai a"):
-  - a ogni cambio del testo `gotoSearch` chiama `gotoRunAsk`, che fa partire `goRunThread`
+  - a ogni cambio del testo `gotoSearch` chiama `gotoRunAsk`, che fa partire `goRunJob`
     (`WM_APP_GORUN`, `GoRun`) sul testo; una verifica alla volta (`GoExec::busy`: una rete lenta può
     far aspettare il thread), il testo scritto nel frattempo parte dopo l'esito (`gotoRunKick`). L'esito
     vale solo per il testo e la cartella aperta della richiesta (`onGotoRun`): altrimenti si scarta e il
@@ -2598,7 +2624,7 @@ di comando.
   pannello (0 spenta, 1 accesa con questo exe, 2 con un altro exe: un clic la riscrive). Il percorso
   dell'exe si legge quando si accende: non c'è una riscrittura all'avvio (come per "al posto di
   Explorer", che non ne ha una), e l'aggiornamento lascia l'exe dov'è.
-  - **Il thread**, come `toggleDefault`: `toggleIconAuto` prende `g_iconAutoBusy`, `iconAutoThread`
+  - **Il thread**, come `toggleDefault`: `toggleIconAuto` prende `g_iconAutoBusy`, `iconAutoRun`
     scrive o toglie la voce (`iconAutoSet`), poi `iconStart` o `iconStop`, e manda `WM_APP_ICONAUTO` a
     tutte le finestre (l'avviso solo a quella che l'ha chiesto, bit 1 di `lParam`; bit 2: l'icona non è
     partita, la voce c'è). Il flag si libera solo dopo l'attesa: `iconStart` aspetta la finestra
@@ -2645,7 +2671,7 @@ di comando.
     (`shell32` e `windows.storage` arrivano con `Shell_NotifyIcon`); icona nell'area di notifica
     21–26 ms dopo la creazione del processo (6 avvii).
   - **L'aggiornamento non sa dell'icona:** il processo resta sull'exe di prima (`z-f.old.exe`, che
-    `updCleanThread` non cancella finché l'icona vive) e `exePath()` dà il nome dell'exe all'avvio,
+    `updCleanRun` non cancella finché l'icona vive) e `exePath()` dà il nome dell'exe all'avvio,
     cioè il nuovo exe: un clic lancia il [z]f nuovo con l'icona di prima.
 
 - **Una finestra popup sul suo thread** (`launcher.cpp`, `menuWinRun`): `WS_POPUP`,

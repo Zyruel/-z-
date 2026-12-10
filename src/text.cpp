@@ -553,20 +553,19 @@ static std::wstring clipGetText(HWND h) {
 // quando servono (rendering ritardato: Office, per esempio), aspetta un altro processo senza limite.
 // Il testo arriva alla finestra qualche millisecondo dopo (WM_APP_CLIPTEXT, onClipText in input.cpp).
 struct ClipText { HWND hwnd; uint64_t gen; void* target; std::wstring text; };
+ZF_WORK(WM_APP_CLIPTEXT, ClipText)
 static thread_local uint64_t g_clipGen = 0; // vale solo l'ultima richiesta
 
-static DWORD WINAPI clipTextThread(void* p) {
-    ClipText* c = (ClipText*)p;
+static void clipTextRun(std::unique_ptr<ClipText> c) {
     c->text = clipGetText(nullptr);
-    if (!PostMessageW(c->hwnd, WM_APP_CLIPTEXT, 0, (LPARAM)c)) delete c;
-    return 0;
+    HWND h = c->hwnd;
+    workPost<WM_APP_CLIPTEXT>(h, c.release());
 }
 
 // target: la casella che riceverà il testo; nullptr: Ctrl+V nella lista (smartPaste)
 static void clipAskText(HWND h, void* target) {
-    ClipText* c = new ClipText{ h, ++g_clipGen, target, L"" };
-    HANDLE t = CreateThread(nullptr, 0, clipTextThread, c, 0, nullptr);
-    if (t) CloseHandle(t); else delete c;
+    std::unique_ptr<ClipText> c(new ClipText{ h, g_clipGen = workGen(), target, L"" });
+    workStart<clipTextRun>(c);
 }
 
 // Anche scrivere il testo (Copia e Taglia nelle caselle, "Copia percorso") lo fa un thread:
@@ -588,6 +587,7 @@ struct ClipSet {
     DWORD err = 0;
     std::wstring holder; // il programma che teneva aperti gli appunti ("rdpclip.exe"), se si sa
 };
+ZF_WORK(WM_APP_CLIPSET, ClipSet)
 // L'ultima scrittura chiesta, da qualsiasi finestra: le precedenti non scrivono più. Del processo
 // perché gli appunti sono uno solo (WinLive, base.h)
 static volatile LONG g_clipSetGen = 0;
@@ -610,8 +610,7 @@ static std::wstring clipHolder() {
     return r;
 }
 
-static DWORD WINAPI clipSetThread(void* p) {
-    ClipSet* c = (ClipSet*)p;
+static void clipSetRun(std::unique_ptr<ClipSet> c) {
     double t0 = nowMs();
     // Proprietaria degli appunti è la finestra di [z]f, anche se li apre questo thread
     // (OpenClipboard non chiede che la finestra sia del thread che chiama). Con OpenClipboard(NULL)
@@ -649,17 +648,18 @@ static DWORD WINAPI clipSetThread(void* p) {
     double ms = nowMs() - t0;
     if (!c->ok && !c->skipped) hitchLog("appunti non scritti", c->err, ms);
     else if (ms > ui::LOG_MSG) hitchLog("appunti lenti (testo)", (unsigned)c->text.size(), ms);
-    if (!PostMessageW(c->hwnd, WM_APP_CLIPSET, 0, (LPARAM)c)) delete c;
-    return 0;
+    HWND h = c->hwnd;
+    workPost<WM_APP_CLIPSET>(h, c.release());
 }
 
-// Prende c (new ClipSet con hwnd, text, done, fail e, per Taglia, target/at/after)
-static void clipSetText(ClipSet* c) {
+// Prende raw (new ClipSet con hwnd, text, done, fail e, per Taglia, target/at/after)
+static void clipSetText(ClipSet* raw) {
+    std::unique_ptr<ClipSet> c(raw);
     c->gen = InterlockedIncrement(&g_clipSetGen);
-    HANDLE t = CreateThread(nullptr, 0, clipSetThread, c, 0, nullptr);
-    if (t) { CloseHandle(t); return; }
+    if (workStart<clipSetRun>(c)) return;
     c->err = GetLastError(); // senza thread l'avviso dice comunque che il testo non è negli appunti
-    if (!PostMessageW(c->hwnd, WM_APP_CLIPSET, 0, (LPARAM)c)) delete c;
+    HWND h = c->hwnd;
+    workPost<WM_APP_CLIPSET>(h, c.release());
 }
 
 // Frame disegnato per ultimo (lo conta render): una casella che non c'era nell'ultimo frame (pannello

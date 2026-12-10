@@ -194,9 +194,9 @@ static volatile LONG g_defaultBusy = 0;
 
 struct DefaultJob { HWND hwnd; bool on; }; // la finestra che aspetta l'esito: il thread non legge A
 
-static DWORD WINAPI defaultThread(void* p) {
-    DefaultJob j = *(DefaultJob*)p;
-    delete (DefaultJob*)p;
+static void defaultRun(std::unique_ptr<DefaultJob> p) {
+    DefaultJob j = *p;
+    p.reset();
     double t0 = nowMs();
     HRESULT co = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE); // SHChangeNotify
     bool ok = setDefault(j.on);
@@ -208,7 +208,6 @@ static DWORD WINAPI defaultThread(void* p) {
     winsEach([&](HWND h, const std::shared_ptr<WinLive>&) {
         PostMessageW(h, WM_APP_DEFAULT, j.on, (ok ? 1 : 0) | (h == j.hwnd ? 2 : 0));
     });
-    return 0;
 }
 
 static void toggleDefault() {
@@ -216,10 +215,10 @@ static void toggleDefault() {
     // Il secondo clic (anche da un'altra finestra) non cambia niente, e lo dice (DESIGN §7, "Avvisi")
     if (InterlockedCompareExchange(&g_defaultBusy, 1, 0)) { notice(L"Modifica del registro in corso", true); return; }
     bool on = defaultState() != 1; // lettura del registro: microsecondi
-    DefaultJob* j = new DefaultJob{ A.hwnd, on };
-    HANDLE h = CreateThread(nullptr, 0, defaultThread, j, 0, nullptr);
-    if (!h) { delete j; InterlockedExchange(&g_defaultBusy, 0); notice(L"Impossibile modificare il registro", false); return; }
-    CloseHandle(h);
+    std::unique_ptr<DefaultJob> j(new DefaultJob{ A.hwnd, on });
+    if (workStart<defaultRun>(j)) return;
+    InterlockedExchange(&g_defaultBusy, 0);
+    notice(L"Impossibile modificare il registro", false);
 }
 
 // Esito di toggleDefault (WM_APP_DEFAULT)
@@ -263,9 +262,9 @@ static volatile LONG g_iconAutoBusy = 0;
 
 struct IconAutoJob { HWND hwnd; bool on; };
 
-static DWORD WINAPI iconAutoThread(void* p) {
-    IconAutoJob j = *(IconAutoJob*)p;
-    delete (IconAutoJob*)p;
+static void iconAutoRun(std::unique_ptr<IconAutoJob> p) {
+    IconAutoJob j = *p;
+    p.reset();
     double t0 = nowMs();
     bool ok = iconAutoSet(j.on), started = true;
     if (ok) { if (j.on) started = iconStart(); else iconStop(); } // accesa parte subito, spenta si toglie subito (e aspettano)
@@ -274,16 +273,15 @@ static DWORD WINAPI iconAutoThread(void* p) {
     winsEach([&](HWND h, const std::shared_ptr<WinLive>&) {
         PostMessageW(h, WM_APP_ICONAUTO, j.on, (ok ? 1 : 0) | (h == j.hwnd ? 2 : 0) | (started ? 0 : 4));
     });
-    return 0;
 }
 
 static void toggleIconAuto() {
     if (InterlockedCompareExchange(&g_iconAutoBusy, 1, 0)) { notice(L"Modifica del registro in corso", true); return; }
     bool on = iconAutoState() != 1; // lettura del registro: microsecondi; con un altro eseguibile il clic lo assegna a questo
-    IconAutoJob* j = new IconAutoJob{ A.hwnd, on };
-    HANDLE h = CreateThread(nullptr, 0, iconAutoThread, j, 0, nullptr);
-    if (!h) { delete j; InterlockedExchange(&g_iconAutoBusy, 0); notice(L"Impossibile modificare il registro", false); return; }
-    CloseHandle(h);
+    std::unique_ptr<IconAutoJob> j(new IconAutoJob{ A.hwnd, on });
+    if (workStart<iconAutoRun>(j)) return;
+    InterlockedExchange(&g_iconAutoBusy, 0);
+    notice(L"Impossibile modificare il registro", false);
 }
 
 // Esito di toggleIconAuto (WM_APP_ICONAUTO); notStarted: la voce è scritta ma l'icona non è comparsa

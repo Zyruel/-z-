@@ -86,6 +86,15 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
 
 ## Da correggere
 
+- [ ] **`finestre-prova.py`: un comando per i numeri di F12 su una cartella, con due build** (la
+  misura "lettura di una cartella grande" dei piani, come WinSxS): nel prompt 061 l'ha fatta uno
+  script scritto lì (`avvia`, `posa`, attesa, F12, `png`, per ogni exe), e i numeri si leggono
+  dall'immagine. Meglio se il comando li stampa: F12 li ha già, basterebbe scriverli nel registro.
+- [ ] **Chiusa l'ultima finestra, il processo non finisce entro 5 s** (visto da Claude il 10/12 nelle
+  misure del prompt 061, `finestre-prova.py giri 10`, z-f-dev con `--new-window`: "processo finito
+  NO" con la build di prima del 061 e con quella nuova; la prima va chiusa per PID, la nuova finisce
+  da sola più tardi). Da capire cosa lo tiene vivo con
+  `prove\uscita-prova.cpp` (pile dei thread dopo la chiusura), poi correggere.
 - [ ] **L'icona resta viva dopo i tentativi** (deciso da Zyruel il 10/12, prompt 057; motivo: deve
   comparire comunque, anche con un Explorer lento, senza aspettare il prossimo accesso). Oggi, se
   all'accesso l'area di notifica non è pronta, l'icona riprova ogni `ICON_RETRY_MS` al massimo
@@ -151,7 +160,7 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
   - un salvataggio aspetta tutte le parti senza limite di tempo (`ProfGather::left`): una finestra
     che non risponde (ferma in un ciclo modale della shell) lo tiene in sospeso, senza avviso;
   - una parte da applicare (`ProfApply`) mandata a una finestra che proprio allora chiude la
-    libera `winDrainPosted`: quella parte del profilo non si apre, e nessuna finestra nuova la
+    libera `workDrain`: quella parte del profilo non si apre, e nessuna finestra nuova la
     sostituisce;
   - le finestre ancora in partenza (`WinLive::starting`, `profOthers`) non sono né riusate né
     chiuse da "al posto delle schede": restano accanto a quelle del profilo.
