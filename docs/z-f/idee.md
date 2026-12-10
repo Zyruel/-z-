@@ -823,6 +823,24 @@ Il piano è in `locale/piani/motore.md` (Proposta di Claude, prompt 066–069 e 
 - **Un prompt solo per la tabella**, o il 068 intero in una sessione: non ci stanno (CLAUDE.md, "Una
   funzione grande in più sessioni").
 
+### Il rilascio di un'app porta su `main` il lavoro delle altre (10/12/2026, prompt 070)
+
+Le Release sono già per app (D-014, `/rilascio <app>`), ma il ramo è uno: la pull request `dev` →
+`main` di un rilascio di [z]f porta su `main` tutto `dev`, anche il codice di [z]t a metà. Oggi non
+fa danni (il tag e l'exe sono di [z]f, e [z]t non ha ancora rilasci), ma `main` smette di voler dire
+"quello che è uscito" per ogni app. Strade possibili, nessuna scelta (proposte di Claude):
+
+- **Lasciarlo così:** `main` è "l'ultimo rilascio di qualunque app"; per ogni app conta il suo tag.
+  Costo zero; il codice non finito di un'app sta su `main` (non compilato nel suo exe, ma visibile).
+- **Le app non finite fuori da `build.bat` e dai documenti per gli utenti** finché non escono: il
+  codice c'è, ma nessuno lo scambia per pronto.
+- **Un ramo per app in lavorazione** (`dev-zt`) unito in `dev` solo quando l'app esce: `main` resta
+  pulito, ma il motore in `core/` cambia su due rami e le fusioni costano.
+- **Un rilascio da un tag di `dev`** senza pull request verso `main`: semplice, ma cambia la
+  regola "main riceve solo i rilasci" e la protezione di `main`.
+
+Da decidere prima del primo rilascio di [z]t.
+
 ### [z]t: le strade non prese (Zyruel, 10/12/2026, prompt 063)
 
 Il design di [z]t è in `docs/z-t/DESIGN.md`; qui le opzioni che Zyruel non ha scelto, e le idee
