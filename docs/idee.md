@@ -734,8 +734,12 @@ in rete. La domanda: cosa si può mettere in comune tra le app.
   - *Il percorso, nei prompt 059–071:* repository (059), thread (060–062), [z]t design (063),
     principi e DESIGN comuni (064), piano del motore (065), spostamento (066), stato
     dell'interfaccia (067), componenti in `core/` (068), tabella generica (069), rilasci per app
-    (070), prima fase di [z]t (071). Il repository resta da decidere nel 059 (Proposta di Claude:
-    uno solo, perché con il motore in un altro repository ogni modifica diventa lavoro in due progetti).
+    (070), prima fase di [z]t (071).
+  - *Deciso nel prompt 059 (Zyruel, 10/12):* un repository solo (`core/`, `app/z-f/`, `app/z-t/`);
+    la suite si chiama [z], il repository e la cartella sul PC `-z-`, rinominati subito (prompt
+    072); versioni indipendenti per app, con il prefisso nei tag (`z-f-v…`, `z-t-v…`) e per [z]f un
+    rilascio ponte, perché le copie installate riconoscono solo `v…`; una coda di prompt e una
+    documentazione per app e per `core/` (`docs/core/`, `docs/z-f/`, `docs/z-t/`).
 
 ### Il launcher come [z]l, la prima app della suite (Zyruel, 10/12/2026)
 

@@ -8,10 +8,11 @@ prompt 066–069 hanno i passi e diventano "pronto". Nessun codice.
 
 ## Perché
 `docs/idee.md`, "Altre app con lo stesso motore". Il motore si disegna su ciò che [z]t chiede
-davvero (063), non a vuoto. Bozza finché 059, 063 e 064 non sono chiusi.
+davvero (063), non a vuoto. Bozza finché 063 e 064 non sono chiusi.
 
 ## Da leggere
-- `docs/idee.md`, le due sezioni della suite; le richieste di [z]t al motore (063); la decisione del 059.
+- `docs/idee.md`, le due sezioni della suite; le richieste di [z]t al motore (063); D-012–D-015 in
+  `locale/decisioni.md` (repository, nome, versioni, code).
 - `src/app.h`: `t_app` e `#define A` (righe 649–650), `struct App : PaneState` (riga 395), `px()` (riga 759).
 - `src/render.cpp` righe 1–260 (le primitive), `src/menu.cpp`, `src/tooltip.cpp`, `src/chrome.cpp`,
   `src/columns.cpp`, `src/listmouse.cpp`, `src/settings.cpp`, `src/update.cpp`, `src/main.cpp`.

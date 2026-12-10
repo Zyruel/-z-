@@ -21,7 +21,7 @@ che il motore regge una seconda app. I passi definitivi e le fasi dopo li scrive
 3. Le colonne di [z]t sulla tabella generica; icone degli exe con il codice di `core/` (o di
    `icons.cpp`, se il 065 l'ha spostato).
 4. Le misure: avvio fino al contenuto, costo di una lettura e di un frame con tutti i processi.
-5. La documentazione di [z]t nella cartella del 059 (ARCHITETTURA, NOVITA).
+5. La documentazione di [z]t in `docs/z-t/` (ARCHITETTURA, NOVITA; D-015).
 
 ## Fuori dal compito
 Azioni sui processi, dettaglio, gruppi, rilascio: le fasi dopo, scritte dal 063.

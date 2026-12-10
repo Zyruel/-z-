@@ -1,9 +1,9 @@
 # 063 · [z]t, il task manager: cosa fa, cosa si può leggere, le fasi (design)
-Stato: pronto · Dopo: 059 · In parallelo con: — · Esecuzione: —
+Stato: pronto · Dopo: — · In parallelo con: — · Esecuzione: —
 
 ## Obiettivo
-[z]t ha le scelte di Zyruel (cosa mostra, cosa fa, cosa no) in un suo `DESIGN` nella cartella
-decisa dal 059, la fattibilità misurata con programmi di `prove\`, e l'elenco di ciò che chiede al
+[z]t ha le scelte di Zyruel (cosa mostra, cosa fa, cosa no) in `docs/z-t/DESIGN.md` (la cartella
+dei documenti di [z]t, D-015), la fattibilità misurata con programmi di `prove\`, e l'elenco di ciò che chiede al
 motore (per il 065). Le fasi del codice sono nel 071 e nei prompt dopo. Il codice di [z]t non si scrive qui.
 
 ## Perché
@@ -12,7 +12,8 @@ motore (per il 065). Le fasi del codice sono nel 071 e nei prompt dopo. Il codic
 dopo (peso delle cartelle, file aperti), e porta il dominio dei processi, il ponte verso "file aperti".
 
 ## Da leggere
-- `docs/idee.md`, le due sezioni della suite; la decisione del 059.
+- `docs/idee.md`, le due sezioni della suite; D-012–D-015 in `locale/decisioni.md` (repository,
+  nome, versioni, code e documenti per app).
 - `docs/DESIGN.md` §1–§6 (le regole generali) e le parti della lista, dei Dettagli e del filtro per colonna.
 - `src/columns.cpp` (colonne, `ColFilter`, `colValues`, gruppi): cosa [z]t vorrebbe riusare.
 

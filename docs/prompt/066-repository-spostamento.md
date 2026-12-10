@@ -1,17 +1,19 @@
 # 066 · La struttura nuova del repository: spostare i file
-Stato: bozza · Dopo: 065 · In parallelo con: — · Esecuzione: Sonnet, sforzo alto
+Stato: bozza · Dopo: 065, 072 · In parallelo con: — · Esecuzione: Sonnet, sforzo alto
 
 ## Obiettivo
-Il repository ha le cartelle decise dal 059 (Proposta: `core/` e `app/z-f/`); in `core/` ci sono
-solo i file già liberi da `A`; `build.bat` compila un'app per nome; skill, hook e documenti
-puntano ai percorsi nuovi. [z]f è lo stesso programma: nessun comportamento cambiato.
+Il repository ha le cartelle di D-012 (`core/`, `app/z-f/`) e di D-015 (`docs/core/`,
+`docs/z-f/`, ognuna con la sua coda `prompt/`); in `core/` ci sono solo i file già liberi da `A`;
+`build.bat` compila un'app per nome; skill, hook e documenti puntano ai percorsi nuovi. [z]f è lo
+stesso programma: nessun comportamento cambiato.
 
 ## Perché
-Prompt 059 e 065. È uno spostamento meccanico, tenuto da solo perché il diff resti leggibile
+D-012 e D-015 (prompt 059) e il piano del 065. È uno spostamento meccanico, tenuto da solo perché il diff resti leggibile
 (`git mv`, la storia dei file si segue con `git log --follow`).
 
 ## Da leggere
-- La decisione del 059; `locale/piani/motore.md`, la parte "spostamento".
+- D-012 e D-015 in `locale/decisioni.md`; `locale/piani/motore.md`, la parte "spostamento".
+- Se il plugin `zw` legge già più code (`/zw:next`, `/zw:close`): senza, le code non si dividono.
 - `build.bat`, `build_zig.bat`, `src/z-f.cpp`, `src/z-f.rc`, `.claude/skills/*`,
   `.claude/hooks/regole.sh`, `.githooks/pre-push`, `prove\dev.bat` e gli script di `prove\` che
   citano `src\` o `build\z-f`.
@@ -25,9 +27,12 @@ Prompt 059 e 065. È uno spostamento meccanico, tenuto da solo perché il diff r
 3. Ogni percorso in skill, hook, script di prove, CLAUDE.md (con il sì di Zyruel), `docs/README.md`,
    `docs/ARCHITETTURA.md` (tabella dei moduli). Cercare `src\` e `src/` in tutto il repository.
 4. Il pre-push e `regole.sh` provati sui percorsi nuovi (un caso che deve bloccare e uno che passa).
+5. I documenti di [z]f in `docs/z-f/`; la coda divisa: `docs/core/prompt/`, `docs/z-f/prompt/`,
+   `docs/z-t/prompt/`, ogni prompt nella coda dell'area che tocca, i numeri invariati; una
+   dipendenza tra code si scrive con la coda (`core/065`).
 
 ## Fuori dal compito
-Cambiare codice oltre gli `#include`; rinominare il repository su GitHub (070).
+Cambiare codice oltre gli `#include`; il nome del repository (072).
 
 ## Fatto quando
 - `cmd //c '.\build.bat z-f dev'` e la build MSVC normale: zero avvisi; zig lo stesso.
