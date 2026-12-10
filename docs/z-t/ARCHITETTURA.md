@@ -1,8 +1,79 @@
 # [z]t — architettura
 
-Com'è fatto [z]t. Il codice non c'è ancora (prima fase: prompt 071): per ora questo file dice
-cosa si può leggere di Windows e quanto costa, e cosa [z]t chiede al motore della suite.
-L'interfaccia è in `docs/z-t/DESIGN.md`.
+Com'è fatto [z]t: come funziona l'elenco dei processi, cosa si può leggere di Windows e quanto
+costa, cosa [z]t chiede al motore della suite. L'interfaccia è in `docs/z-t/DESIGN.md`; i
+componenti del motore (`core/`) sono descritti in `docs/z-f/ARCHITETTURA.md`.
+
+## Come funziona
+
+- **Una finestra sola:** all'avvio un mutex `Local\z-t-istanza` (`z-t-dev-istanza` per la build
+  di prova); se c'è già, il secondo [z]t cerca la finestra della classe `z-t` per al più
+  `FWD_WAIT`, la porta davanti e finisce.
+- **Avvio:** prima della finestra parte il thread che prepara Direct3D; dopo la sua creazione, e
+  prima che si mostri, la lettura di `impostazioni.txt` e il thread dei processi (vogliono la
+  finestra a cui consegnare). La finestra si mostra senza attivarsi; carattere, icone e swapchain
+  si preparano sul thread dell'interfaccia, che poi aspetta al più `FIRST_WAIT` (100 ms)
+  impostazioni e prima lettura, così il primo frame ha già l'elenco.
+- **La lettura** (`procs.cpp`, `procsRead`) è un lavoro periodico del motore (`WorkEvery` in
+  `core/work.h`): un giro subito, il secondo dopo `READ_SECOND` (250 ms, la prima stima della CPU),
+  poi ogni `READ_PERIOD` (1 s). Ridotta a icona (`appResized`, `IsIconic`) la lettura si ferma, e al
+  ripristino riparte con un giro subito e il secondo dopo 250 ms. Ogni giro:
+  - `NtQuerySystemInformation(SystemProcessInformation)` nel buffer del thread (1 MB, si allarga se
+    non basta); il processo inattivo (PID 0) non c'è;
+  - CPU e I/O come differenza dalla lettura prima, per chiave (PID più ora di avvio, `procKey`),
+    divisa per il tempo trascorso; se la lettura prima è più vecchia di `READ_STALE` periodi (dopo
+    una pausa) i valori restano vuoti per un giro;
+  - nome e percorso solo per le chiavi che il thread non ha mai visto: il percorso da
+    `SystemProcessIdInformation` senza aprire il processo, da `\Device\…` alla lettera dell'unità
+    con `QueryDosDevice` (la tabella delle unità si fa una volta);
+  - il risultato (`ProcSnap`) va alla finestra con `workPost` e una generazione di `workGen`.
+- **La presa** (`onProcs`, thread dell'interfaccia): scarta una generazione superata, aggiunge le
+  righe nuove (indice stabile, `byKey` dalla chiave all'indice), aggiorna i valori, segna `gone`
+  chi non c'è più (con gli ultimi valori). Le icone le chiede il disegno a `icons.cpp`, per
+  percorso.
+- **Ordine fermo** (`frozen`): con il mouse sulla tabella, un bordo o la barra trascinati, o per
+  `FREEZE_KEYS` (3 s) dopo un tasto di movimento, le righe nuove si aggiungono in fondo e l'ordine
+  non si rifà (`stale`). Quando l'ordine si libera (il mouse esce, `TIMER_UNFREEZE`) o con un clic
+  sull'intestazione, `tableRebuild` toglie le righe finite (`procsCompact`, che rimappa selezione,
+  ancora e `byKey`), ordina con `tableSort` e rifà la vista con `tableFilterInto`. Cursore e
+  selezione seguono la riga, non la posizione; finché l'utente non ha mosso il cursore, resta sulla
+  prima riga.
+- **La tabella** è quella del motore: `App` eredita `TableState`, `TableLayout`, `TableLines`,
+  `TableFilterBar` e `TableWin`; la sorgente delle righe è `ProcRows` (confronto per colonna, poi
+  nome, poi PID; testo del filtro: nome o PID). Le colonne sono `kColDefs`, le larghezze e l'ordine
+  si salvano in `impostazioni.txt` (`ordine`, `ordine_decrescente`, `colonna_<chiave>`).
+- **Il disegno** (`render.cpp`) è virtualizzato: solo le righe in vista, i numeri a destra, uno
+  zero come cella vuota (`procCell`), le righe finite in `C_FAINT`, il cursore solo con la finestra
+  attiva.
+
+*Misurato* (10/12/2026, build di prova MSVC, `z-t-dev.exe --prova-avvio`, 3 avvii, 326 processi,
+lo stesso PC delle misure qui sotto):
+
+- contenuto a schermo 47–69 ms dall'avvio; prima lettura consegnata a 39–60 ms;
+- un giro sul thread 4,7–4,9 ms, di cui `NtQuerySystemInformation` 4,6–4,8 ms: la parte di [z]t
+  (differenze, percorsi delle righe nuove) è sotto 0,1 ms. La chiamata costa 1,2 ms ripetuta
+  subito, 4,3–4,5 ms una volta al secondo o ogni 250 ms (programma di prova a parte): è il costo
+  "a freddo" di Windows, non del buffer;
+- la presa sul thread dell'interfaccia 0,02 ms, il frame 0,04–0,05 ms di mediana (0,06 al 90%);
+- ridotta a icona: 4,6–7,2 milioni di cicli in 5 s, contro 170–240 milioni con la finestra aperta
+  (`QueryProcessCycleTime`).
+
+Il registro `z-t-log.txt` scrive un giro sul thread oltre `LOG_READ` (8 ms) e una presa oltre
+`LOG_MERGE` (4 ms); F12 mostra lettura, "di cui Windows", presa e ordine fermo o libero.
+
+## Moduli
+
+| File | Cosa fa |
+| --- | --- |
+| `app/z-t/z-t.cpp` | unity build: i file di `core/` (con gli avvisi di funzioni inutilizzate spenti solo per loro, con zig) e i moduli di [z]t |
+| `app/z-t/id.h`, `risorse.h`, `z-t.rc` | nome, versione, prefisso dei tag, cartella dei dati; l'icona (per ora quella di [z]f) |
+| `app/z-t/messaggi.h` | i messaggi dei thread (`WM_APP_PROCS`, `WM_APP_SETLOAD`) |
+| `app/z-t/theme.h` | misure e tempi di [z]t: larghezze delle colonne, periodi della lettura, soglie del registro |
+| `app/z-t/app.h` | `Proc`, le colonne (`kColDefs`), lo stato della finestra `App`, le dichiarazioni anticipate |
+| `app/z-t/procs.cpp` | la lettura sul thread, la presa, la sorgente delle righe, l'ordine fermo |
+| `app/z-t/render.cpp` | misure della finestra (`layout`), righe, barra in fondo, frame |
+| `app/z-t/input.cpp` | mouse, tastiera, scorciatoie, timer, richiami del motore, impostazioni |
+| `app/z-t/main.cpp` | istanza unica, avvio, impostazioni, la prova d'avvio (`--prova-avvio`) |
 
 ## Cosa si legge dei processi
 
@@ -16,6 +87,8 @@ niente: apre processi, servizi e chiavi solo per sapere se l'accesso c'è.
   buffer di 1 MB dà in una chiamata nome, PID, padre, sessione, thread, handle, tempi di CPU,
   working set privato, commit, contatori di I/O. *Misurato:* 0,98 ms di mediana (0,77–1,29), anche
   copiando le righe (0,96); Toolhelp32 3,97 ms, e solo nome, PID, padre e thread. Si usa la prima.
+  Sono chiamate ripetute una dopo l'altra: una volta al secondo costa circa 4,5 ms ("Come
+  funziona").
 - **CPU** (`cpu`): differenza dei tempi (utente più kernel) tra due letture, diviso tempo trascorso
   per numero di processori; un processo si riconosce da PID più ora di avvio, perché i PID si
   riusano. *Misurato:* la differenza per 272 processi 0,015 ms; la somma dei processi (6,0%)
@@ -80,8 +153,8 @@ aggiornamento con il prefisso `z-t-v`.
 - **Menu** con sottomenu, scelta sola e voci a spunta che non chiudono (`MenuItem::keep`).
 - **Conferma sul posto** (oggi nel cestino dei preferiti e nei profili) come componente: una riga
   in `C_ERR` con la domanda, il secondo gesto conferma, uscire o Esc annulla.
-- **Lavoro periodico** nel componente dei thread (`work.h`): una lettura al secondo con la
-  generazione, sospesa con la finestra ridotta a icona.
+- **Lavoro periodico** nel componente dei thread: `WorkEvery` in `core/work.h` (la lettura dei
+  processi).
 - **Icone degli exe** da `icons.cpp` per percorso, e la descrizione dalla versione dell'exe, letta
   sullo stesso thread.
 - **Aprire un percorso** nel file explorer predefinito con il file selezionato (`shellOpenStart`

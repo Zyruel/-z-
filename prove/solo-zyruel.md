@@ -34,6 +34,7 @@ passata sola, con `prove\dev.bat` e una cartella di prova (`prove/cartella.sh`).
 - [ ] (Zyruel) [da «Scheda trascinata: guide visibili (prompt 048)»] A 175% e col mouse vero: la croce di guide (40 px, 6 px tra i riquadretti) è della misura giusta, le icone sono nitide e la guida scelta cambia colore senza scatti; se l'aspetto va bene lo si segna Deciso in DESIGN §7 ("Proposta di Claude" per ora). Anche il tema chiaro: il testo scuro sulla guida al 60% si legge.
 - [ ] (Zyruel) [da «"Vai a" esegue file e comandi (prompt 054)»] A 175%: in "Vai a" la riga "Esegui:" (icona e testo) si legge come le altre voci del pannello, e il suo tooltip (programma, parametri, cartella di lavoro) sta nella finestra.
 - [ ] (Zyruel) [da «Riquadri, fase 5: trascinamento tra riquadri e scheda trascinata»] l'aspetto della linea d'inserimento a 175%, il cartellino col titolo.
+- [ ] (Zyruel) [da «[z]t: finestra, elenco dei processi, aggiornamento al secondo (prompt 071)»] A 175%, in `build\z-t-dev.exe`: le colonne PID, CPU, Memoria e I/O larghe abbastanza per "999,9 MB" e "99,9 MB/s", le icone degli exe nitide, la barra in fondo con il conteggio e il filtro.
 - [ ] (Zyruel) [da «Riquadri, fase 4: osservatori, icone e miniature di tutti i riquadri»] A 175%: 4 riquadri in Icone con immagini, le miniature nitide e nessun riquadro vuoto.
 - [ ] (Zyruel) [da «Riquadri, fase 3: dividere, disegnare e attivare»] A 175%: 1, 2 e 3 riquadri, finestra stretta; il bordo di 1 px tra i riquadri si
   vede abbastanza, e il punto per prenderlo col mouse non è troppo stretto (a 100% sta tra la

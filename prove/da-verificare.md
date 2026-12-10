@@ -11,6 +11,26 @@ schermo (`/prove-schermo`) o con gli script. Le voci vecchie si segnano quando u
 le incontra. Le idee per dopo sono in `docs/z-f/idee.md`, le piccole cose da sistemare in
 `docs/z-f/da-sistemare.md`; le versioni vecchie sono in `build\` (`z-f-0.N.exe`).
 
+## [z]t: finestra, elenco dei processi, aggiornamento al secondo (prompt 071, z-t-dev, dicembre 2026)
+
+Provati il 10/12 dalla sessione, con lo schermo: l'elenco pieno con le icone degli exe, CPU con un
+decimale e gli zeri vuoti, l'ordine per CPU; con il mouse sulla tabella i numeri cambiano e le
+righe restano, e si riordinano quando il mouse esce; Giù ×3 sposta cursore e selezione; "svc"
+scritto filtra. Senza schermo: ridotta a icona nessuna lettura (`QueryProcessCycleTime`, e il
+registro con righe temporanee), al ripristino una lettura subito e la seconda dopo 250 ms. Restano:
+
+- [ ] il cursore solo con la finestra attiva: con un'altra finestra davanti non si vede;
+- [ ] un processo che parte e uno che finisce con il mouse sulla tabella: il nuovo in fondo con la
+  dissolvenza, il finito in grigio, e al riordino il finito sparisce e selezione e cursore restano
+  sulle righe giuste;
+- [ ] clic sull'intestazione (ordine e verso), bordo trascinato e doppio clic sul bordo, e le
+  scelte riprese al riavvio da `impostazioni.txt`;
+- [ ] Maiusc+frecce, Ctrl+clic, Ctrl+A, PagSu/PagGiù, Home/Fine, e l'ordine che resta fermo per 3 s
+  dopo l'ultimo tasto;
+- [ ] il filtro per PID, Backspace ed Esc, e "Nessun processo per il filtro";
+- [ ] un secondo `z-t-dev.exe` porta davanti la finestra che c'è, anche ridotta a icona;
+- [ ] Ctrl+più, Ctrl+meno e Ctrl+0 (carattere), F12 con le righe "Processi".
+
 ## La tabella in core/: righe, selezione, cursore, gruppi, barra del filtro (prompt 080, z-f-dev, dicembre 2026)
 
 Provati il 10/12 dalla sessione. Senza schermo, `tabella-misura.exe verifica` dà le stesse 163

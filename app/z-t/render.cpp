@@ -1,0 +1,147 @@
+// [z]t — layout e disegno di un frame: barra del titolo, intestazione delle colonne, righe dei
+// processi, barra in fondo (filtro, avvisi, contatori), F12. Le regole: docs/z-t/DESIGN.md §3 e §4, e
+// "La tabella" in docs/core/DESIGN.md.
+
+// Le misure di tutto, dalla finestra e dal carattere: dopo un cambio di misura, DPI o carattere
+static void layout() {
+    UI.rowH = rowHeightNow();
+    UI.statusH = UI.rowH;
+    UI.sbW = px(ui::SCROLL_W);
+    UI.padX = px(ui::PAD_X);
+    UI.tabH = floorf(UI.rowH * ui::TAB_BAR);
+    UI.capW = px(ui::CAPTION_W);
+    float W = (float)G.w, H = (float)G.h;
+    A.headY = UI.tabH;
+    A.listX = 0;
+    A.listR = W;
+    A.listTop = A.headY + UI.rowH;
+    A.footY = H;
+    A.listH = std::max(0.0f, H - UI.statusH - A.listTop);
+    A.perLine = 1;
+    A.cellX = A.listX;
+    A.cellW = A.listR - UI.sbW - A.listX;
+    A.cellH = UI.rowH;
+    A.iconX = A.listX + UI.padX;
+    A.nameX = A.iconX + (float)I.size + px(ui::GAP_M);
+    // Colonne: Nome prende quello che avanza, le altre a destra (core/table-cols.cpp)
+    for (int c = 1; c < COL_COUNT; c++) A.colWd[c] = (A.colOn >> c & 1) ? px(A.colW[c]) : 0;
+    float right = A.listR - UI.sbW - UI.padX;
+    A.nameRoom = right - A.listX - px(ui::NAME_MIN);
+    tableColsPlace(kCols, A, right, A.nameRoom);
+    A.nameEnd = right;
+    for (int c : kColOrder) if (A.colWd[c] > 0) { A.nameEnd = A.colX[c] - UI.padX; break; }
+    tableFilterBarPlace(A, A);
+    tableClampScroll(A, A);
+}
+
+// L'intestazione delle colonne, per le funzioni del motore
+static TableHead headBox() {
+    return TableHead{ A.listX, A.listR - UI.sbW, A.headY, UI.rowH, A.headY + floorf((UI.rowH - F.lineH) * 0.5f), A.nameX, A.nameEnd };
+}
+
+// Icona di un processo: quella dell'exe (icons.cpp del motore, per percorso, su un thread), o quella
+// generica degli exe se il percorso non si legge (System, Registry…). Finché non arriva, il segnaposto
+// del foglio; poi entra con la dissolvenza delle icone di [z]f, nello stesso spazio (DESIGN §8)
+static void drawProcIcon(const Proc& p, float x, float y, float k, double now) {
+    float iconS = (float)I.size;
+    const IconEntry* ie = p.path.empty() ? iconExt(L"file.exe") : iconReal(p.path, false);
+    float ia = ie ? (UI.animations ? easeOut((float)(now - ie->readyAt) / ui::DUR_ICON) : 1.0f) : 0.0f;
+    if (ie && ia < 1) UI.animActive = true;
+    if (ia < 1) rect(x + floorf(iconS * ui::PH_FILE_X), y, floorf(iconS * ui::PH_FILE_W), iconS, fadeA(C_FILE, (1 - ia) * k));
+    if (ie) drawIcon(x, y, *ie, fadeA(p.gone ? C_ICON_HIDDEN : C_ICON, ia * k));
+}
+
+// Le righe visibili (virtualizzate), il cursore, la barra di scorrimento
+static void drawRows(double dt, double now) {
+    float rh = UI.rowH, textOff = floorf((rh - F.lineH) * 0.5f), iconS = (float)I.size;
+    float itemsR = tableItemsRight(A);
+    float bpX = A.listX + px(ui::GAP_S), bpW = itemsR - A.listX - px(ui::GAP_S) * 2; // sfondo delle righe
+    hoverFadeUpdate(A.rowFade, A.hover, dt);
+    float ox, oy;
+    tableScrollOffset(A, A, ox, oy);
+    int first, last;
+    tableItemsInSpan(A, A, A.scrollY, A.scrollY + A.listH, first, last);
+    wchar_t buf[32];
+    for (int i = first; i < last; i++) {
+        const Proc& p = A.procs[A.view[i]];
+        float y = A.listTop + tableItemAlong(A, A, i) - oy;
+        // Una riga nuova entra con la dissolvenza leggera (DESIGN §4); una che sparisce va via di colpo
+        float k = 1;
+        if (p.bornAt > 0 && UI.animations) {
+            k = easeOut((float)(now - p.bornAt) / ui::DUR_ICON);
+            if (k < 1) UI.animActive = true;
+        }
+        tableItemBgDraw(A, A, i, bpX, y, bpW, rh);
+        drawProcIcon(p, A.iconX, y + floorf((rh - iconS) * 0.5f), k, now);
+        drawText(A.nameX, y + textOff, p.name, fadeA(p.gone ? C_FAINT : C_TEXT, k), A.nameEnd);
+        uint32_t dimC = p.gone ? C_FAINT : tableIsSel(A, A.view[i]) ? C_DIM_SEL : C_DIM; // sul blu della selezione C_DIM non si legge
+        for (int c : kColOrder) {
+            if (A.colWd[c] <= 0) continue;
+            if (int n = procCell(p, c, buf))
+                drawTextRight(tableColStart(kCols, A, c, UI.padX), tableColEnd(kCols, A, c, UI.padX), y + textOff, buf, n, fadeA(dimC, k));
+        }
+    }
+    bool cursorOn = A.sel >= 0 && A.sel < (int)A.view.size();
+    tableCursorDraw(A, A, A.active, cursorOn ? Box{ bpX, tableItemAlong(A, A, A.sel), bpW, rh } : Box{}, &A, ox, oy, dt);
+    // La barra di scorrimento: solo il cursore, C_SCROLL (DESIGN comune §7)
+    float t0, tl;
+    if (panelThumb(A.listH, A.scrollY, A.listH, tableContentLen(A, A), t0, tl)) {
+        float pad = px(ui::GAP_XS), th = UI.sbW - pad * 2;
+        rrect(itemsR + pad, A.listTop + t0, th, tl, th * 0.5f, C_SCROLL);
+    }
+    if (A.loaded && A.view.empty() && !A.filter.empty())
+        drawText(A.iconX, A.listTop + floorf(rh * 0.5f), L"Nessun risultato per il filtro", C_DIM); // il testo comune (DESIGN comune §7)
+    else if (!A.loaded && !A.readErrText.empty()) // l'avviso scade, la lista vuota no: l'errore resta scritto lì
+        drawText(A.iconX, A.listTop + floorf(rh * 0.5f), A.readErrText, C_ERR);
+}
+
+// La barra in fondo (DESIGN §3): i contatori a destra, il filtro (del motore) a sinistra, e dopo il
+// filtro l'avviso, troncato prima dei contatori (come in [z]f)
+static void drawFoot(double dt) {
+    float y0 = A.footY - UI.statusH, W = A.listR;
+    drawBarBand(0, W, y0, UI.statusH);
+    float ty = y0 + floorf((UI.statusH - F.lineH) * 0.5f);
+    float right = W - UI.padX;
+    if (A.loaded) {
+        // Le righe che si vedono, anche quelle finite in attesa del riordino: lo stesso numero del
+        // suggerimento del filtro
+        size_t n = A.view.size();
+        std::wstring s = withThousands((uint64_t)n) + (n == 1 ? L" processo" : L" processi");
+        int sel = tableSelCount(A);
+        if (sel) s += L" \x00B7 " + withThousands((uint64_t)sel) + (sel == 1 ? L" selezionato" : L" selezionati");
+        float w = (float)textWidth(s.c_str(), (int)s.size());
+        drawText(right - w, ty, s, C_DIM);
+        right -= w; // lo spazio prima del filtro lo mette tableFilterBarDraw, come con drawBarCount in [z]f
+    }
+    tableFilterBarDraw(A, A, A, right, y0, dt, A.loaded, false);
+    if (!A.note.text.empty() && nowMs() < A.note.until)
+        drawText(A.fltX + A.fltW + px(ui::GAP_L), ty, A.note.text, A.note.info ? C_ACCENT : C_ERR, right - px(ui::GAP_L));
+}
+
+// Le animazioni prima del disegno: lo scorrimento con la rotellina, e l'hover che lo segue
+static void appFrameBegin(double dt) {
+    if (A.scrollY != A.scrollTarget) {
+        A.scrollY = UI.animations ? approach(A.scrollY, A.scrollTarget, dt, ui::TAU_SCROLL, 0.5f) : A.scrollTarget;
+        if (A.scrollY != A.scrollTarget) UI.animActive = true;
+    }
+    hoverFollow();
+}
+
+static void appDrawWindow(double dt, double now) {
+    float W = (float)G.w, H = (float)G.h;
+    drawRows(dt, now);
+    // L'intestazione, dopo le righe: le copre quando scorrono
+    rect(A.listX, A.headY, A.listR - A.listX, UI.rowH, C_HEADER);
+    rect(A.listX, A.headY + UI.rowH - 1, A.listR - A.listX, 1, C_LINE);
+    tableHeadDraw(kCols, A, A, A, headBox(), UI.padX, true, -1, dt);
+    // La barra del titolo: il nome, i pulsanti di sistema (DESIGN §3)
+    rect(0, 0, W, UI.tabH, C_TABBAR);
+    drawText(UI.padX, floorf((UI.tabH - F.lineH) * 0.5f), ZF_NAME, C_DIM);
+    chromeFrame(dt);
+    drawChromeSys();
+    drawFoot(dt);
+    if (UI.showStats) drawStats(W, UI.tabH, H - UI.statusH);
+    else UI.statsW = 0;
+    if (UI.menu.open) drawMenu(dt);
+    else drawTooltip();
+}

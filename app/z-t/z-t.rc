@@ -1,0 +1,4 @@
+// Risorse di [z]t: per ora solo l'icona, quella di [z]f (strumenti\icona.py) finche' [z]t non ha la
+// sua. Il percorso vale dalla cartella del progetto, dove build.bat e build_zig.bat compilano. Solo ASCII.
+#include "risorse.h"
+ZF_ICON ICON "app/z-f/z-f.ico"

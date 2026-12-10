@@ -60,7 +60,13 @@ CLAUDE.md (Principi, Convenzioni del codice); qui i dettagli che servono a segui
     `ZF_WORK` riempie all'avvio (nessun `case` da tenere allineato a mano);
   - `workGen` dà le generazioni, unica nel processo e quindi anche tra i riquadri;
   - `workPostOnce` manda il messaggio per lotto delle code del processo, `workGone` dice a un
-    thread che il suo lavoro è superato (anteprima, miniature, estrazione da uno zip).
+    thread che il suo lavoro è superato (anteprima, miniature, estrazione da uno zip);
+  - `WorkEvery` è un lavoro periodico su un thread suo (in [z]t la lettura dei processi):
+    `workEveryStart<run>(w, contesto, secondo, periodo)` fa un giro subito, il secondo dopo
+    `secondo` ms, poi ogni `periodo`; `workEveryPause` lo ferma (il giro in corso finisce, quello
+    in attesa non parte) e lo riprende con un giro subito; `workEveryStop` in `WM_DESTROY`. Il
+    thread aspetta un evento, non un timer della finestra, così il giro non passa dal thread
+    dell'interfaccia; lo stato condiviso (`shared_ptr`) resta vivo finché il thread non esce.
 
   Chi lo usa: tutti i lavori con un risultato o un esito, 31 punti (lista, anteprima, menu del
   percorso, tooltip, "Vai a", barra laterale e operazioni di rete, aperture dei preferiti,

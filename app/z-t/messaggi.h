@@ -1,0 +1,11 @@
+// [z]t — i messaggi interni di [z]t e la parte dello stato della finestra che leggono i thread.
+// Incluso da z-t.cpp dopo core/base.h: i numeri da WM_APP + 1 a WM_APP + 47 (quelli del motore sono
+// in core/base.h).
+
+#include "risorse.h" // ID delle risorse (ZF_ICON), in comune con app\z-t\z-t.rc
+
+#define WM_APP_PROCS   (WM_APP + 1) // una lettura dei processi (procs.cpp): lParam ProcSnap*
+#define WM_APP_SETLOAD (WM_APP + 2) // impostazioni.txt letto all'avvio (main.cpp): lParam SetLoad*
+
+// I campi di [z]t nella parte della finestra che leggono i thread (WinLive, core/work.h): nessuno
+struct WinLiveExtra {};
