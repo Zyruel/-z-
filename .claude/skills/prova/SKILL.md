@@ -220,7 +220,9 @@ voci normali del registro (sezione 6).
   `davanti`, `tasto`, `scrivi`, `png` e `cattura.ps1` per una zona; i processi lanciati si cercano con
   `processi()` prima e dopo e si chiudono per PID. Il mouse vero (un `SendInput` assoluto, per il
   tooltip o un clic centrale) si manda solo dopo `_nostra_davanti()`, e a passi ravvicinati: un
-  salto solo non fa partire il tooltip. Le coordinate di un punto del PNG di `png()` valgono dal
+  salto solo non fa partire il tooltip. Per un tempo (il ritardo del tooltip, cosa c'è a 100 ms da
+  un clic) `png()` non va: `cattura.ps1` arriva circa 1 s dopo; si usa `cattura()`, una `BitBlt`
+  nel processo in pochi ms, salvata in BMP (prompt 068). Le coordinate di un punto del PNG di `png()` valgono dal
   `GetWindowRect` della finestra, non dall'area interna. Serve il PC fermo (`libero.ps1`); una
   schermata intera mostra il desktop di Zyruel: per il pannello bastano le zone. Il DPI del PC è
   `GetDpiForSystem()`: a 96 le prove a 175% restano a Zyruel (prompt 054, 9/12);

@@ -14,9 +14,17 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
 
 ## Da decidere
 
-Nessuna voce (il 10/12 Zyruel ha deciso tutte quelle che c'erano).
+Nessuna voce.
 
 ## Da correggere
+
+- [ ] **Dopo un clic il tooltip non torna finché il mouse non esce dalla voce** (deciso da Zyruel il
+  10/12, come i tooltip di Windows; motivo non detto; scartato: lasciarlo ricomparire e scriverlo in
+  DESIGN). Visto da Claude il 10/12 nelle prove del prompt 068 (z-f-dev a 100%, uguale nella build
+  di prima): il clic chiude il tooltip (`tipHide` in `WM_LBUTTONDOWN`), ma a 100 ms è già di nuovo
+  lì. Deduzione: un movimento sullo stesso punto dopo il clic lo riarma con `TIP_DELAY_NEAR`
+  (`tipMouseMove`, `tooltip.cpp`). Da fare: ricordare l'elemento cliccato e non riarmare finché il
+  mouse non passa a un altro; poi DESIGN core, "Tooltip".
 
 - [ ] **Il nome di [z]f scritto nel codice di `core/base.h`** (trovato da `/controllo` nel prompt
   066): il messaggio di `winStateMissing`, solo nella build di prova, dice "[z]f si chiude" e ha

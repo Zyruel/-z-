@@ -21,12 +21,13 @@ profili (aperta, voce attiva, casella del nome, profilo creato con i glifi sulla
 menu del launcher (processo solo per il menu); "menu contestuale: apertura" in F12 0,015 ms con tutte
 e due. Avvio e frame come prima (`avvio-confronto.sh`, 10 giri).
 
-- [ ] **Tooltip:** fermi su un file, una cartella, un'unità della barra laterale, una scheda e ⚙
-      compare come prima (dopo 500 ms, vicino al mouse; passando a un elemento vicino subito); sparisce
-      a un clic, a un tasto e alla rotellina; con un menu aperto non compare. Con i movimenti del
-      mouse mandati come messaggi non si mostra: serve il mouse vero.
-- [ ] **Menu col mouse:** clic destro sulla lista, voce sotto il mouse che si accende e clic che la
-      esegue; la rotellina su un menu che scorre (il menu della barra laterale in una finestra bassa).
+Col mouse vero (Claude, 10/12, z-f-dev a 100%, `SendInput` a piccoli passi e catture nel processo),
+passati: il tooltip su file, cartella, unità, scheda e ⚙, tra 400 e 600 ms dall'arrivo, subito
+passando alla voce vicina, chiuso da un tasto e dalla rotellina, assente con un menu aperto; il menu
+col tasto destro, la voce sotto il mouse accesa, il clic che la esegue ("Nuova cartella"), la
+rotellina sul menu della lista in una finestra alta 300 px (scorre fino in fondo, la lista dietro
+resta ferma). Dopo un clic sulla voce, col mouse fermo, il tooltip ricompare entro 100 ms, come
+nella build di prima del 068: in `docs/z-f/da-sistemare.md`, "Da decidere".
 
 ## Lo stato dell'interfaccia in UiState (prompt 067, z-f-dev, dicembre 2026)
 
