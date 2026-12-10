@@ -206,6 +206,17 @@ Nessuna voce.
   (`PostMessage` di tasti e clic, catture con `PrintWindow`, confronto dei pixel tra due build).
   Il metodo è in `/prova` ("Senza la finestra davanti"); da portare in `finestre-prova.py` come
   comandi `tasto`, `clic`, `cattura` e `confronta`.
+- [ ] **`finestre-prova.py cornice`: la cornice provata senza il mouse vero, con due build**
+  (chiusura del prompt 078): nel 078 l'ha fatta uno script scritto lì, fuori dal repository.
+  - `WM_NCHITTEST` su una griglia di punti, dal bordo superiore alla riga del percorso, ogni 12 px
+    in orizzontale e 3 in verticale, con la finestra a 1200 × 800: l'esito di ogni punto
+    (`HTCLIENT`, `HTCAPTION`, `HTMAXBUTTON`…);
+  - poi □, □, – e × mandati come `WM_NCLBUTTONDOWN`/`UP` (`HTMAXBUTTON`, `HTMINBUTTON`,
+    `HTCLOSE`), con `IsZoomed`/`IsIconic` dopo ognuno e il processo finito dopo ×;
+  - con `--exe` della build di prima, le due griglie confrontate riga per riga.
+
+  Serve quando si tocca `core/chrome.cpp`, `appTitleHit` o la barra del titolo. Non prova lo snap
+  layout, il menu di sistema e gli hover: quelli vogliono il mouse vero.
 - [ ] **`finestre-prova.py`: un comando per i numeri di F12 su una cartella, con due build** (la
   misura "lettura di una cartella grande" dei piani, come WinSxS): nel prompt 061 l'ha fatta uno
   script scritto lì (`avvia`, `posa`, attesa, F12, `png`, per ogni exe), e i numeri si leggono
