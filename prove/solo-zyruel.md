@@ -94,6 +94,12 @@ passata sola, con `prove\dev.bat` e una cartella di prova (`prove/cartella.sh`).
   Integrazione con Windows): l'interruttore si accende e si spegne, e la nota, più lunga di prima,
   si legge intera e va a capo bene.
 
+## Frame, messaggi, F12, cornice, GPU e finestre nel motore (prompt 078, z-f-dev, dicembre 2026)
+
+- (Zyruel) **Cambio di DPI:** una finestra trascinata da uno schermo al 100% a uno al 175% e
+  ritorno (`WM_DPICHANGED`, ora nel motore): misure, testo, icone e icona della finestra giusti
+  dopo ogni passaggio, la finestra non salta di posto.
+
 ## Lo stato dell'interfaccia in UiState (prompt 067, z-f-dev, dicembre 2026)
 
 - (Zyruel) **Ogni finestra con la sua scala:** con i due schermi a scale diverse (il 10/12 erano

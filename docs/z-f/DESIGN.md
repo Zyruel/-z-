@@ -101,11 +101,11 @@ Preferiti ˅  │ Nome ↑              Data       Dimensione        intestazion
 
 Sopra, quando servono: menu, tooltip, pannello delle opzioni, "Vai a" (sotto la riga del percorso), F12.
 
-Nessuna barra del titolo di Windows: [z]f disegna la sua (`chrome.cpp`). Ogni riga ha un compito e i
-comandi stanno dove servono: la barra del titolo è della finestra (⚙ per le opzioni, profili, ▯ per
-la barra laterale, le schede, i pulsanti di sistema); la riga del percorso di quello che si guarda
-(← → ↑ ☆ per la cartella, ◨ per l'anteprima del riquadro); filtro e vista in basso. Nessun menu
-dell'applicazione: ogni comando ha il suo posto, e un menu che li raccoglie sarebbe un doppione.
+Nessuna barra del titolo di Windows: [z]f disegna la sua (la cornice del motore, `core/chrome.cpp`,
+con i pulsanti di [z]f in `app/z-f/chrome.cpp`). Ogni riga ha un compito e i comandi stanno dove
+servono: la barra del titolo è della finestra (⚙ per le opzioni, profili, ▯ per la barra laterale,
+le schede, i pulsanti di sistema); la riga del percorso di quello che si guarda (← → ↑ ☆ per la
+cartella, ◨ per l'anteprima del riquadro); filtro e vista in basso. Nessun menu dell'applicazione: ogni comando ha il suo posto, e un menu che li raccoglie sarebbe un doppione.
 
 **Riquadri:** la finestra si divide in riquadri, ognuno con le sue cartelle: un riquadro è il
 corpo (schede, riga del percorso, lista, barra dei tempi e barra di stato) più la **sua**
@@ -453,13 +453,13 @@ Preferiti ˅ │ lista     │ anteprima │ lista     │ anteprima
 - **Barra del titolo** (sempre visibile): a sinistra ⚙ (`IC_SETTINGS`), che apre direttamente le
   opzioni, senza menu (tooltip "Opzioni · Ctrl+,"); poi il pulsante dei profili (sotto) e ▯ (la barra
   laterale, spostato qui dalla riga del percorso), tutti e tre sopra la barra laterale; poi le
-  schede e "+", che cominciano a `GAP_S` dal bordo del loro riquadro; a destra i pulsanti di sistema, larghi `CAPTION_W` (46), con la chiusura in rosso Windows
-  (#C42B1C) sotto il mouse.
+  schede e "+", che cominciano a `GAP_S` dal bordo del loro riquadro; a destra – □ × della
+  cornice (DESIGN comune §7, "Cornice").
   - tasto destro su ⚙, sul pulsante dei profili, su ▯ e su "+": niente menu; sulle schede il loro
     (nuova scheda, nuova finestra, Dividi a destra, Dividi in basso, chiudi); sullo spazio vuoto
     quello di sistema;
-  - lo spazio vuoto trascina la finestra (doppio clic: ingrandisci; tasto destro: menu di sistema); ne resta sempre almeno `DRAG_MIN`;
-  - il bordo superiore ridimensiona; su Windows 11 il pulsante ingrandisci mostra gli snap layout;
+  - dello spazio vuoto, che trascina la finestra come in ogni cornice, resta sempre almeno
+    `DRAG_MIN`;
   - scheda attiva in `C_BAR` con barra `C_ACCENT` in alto; schede inattive in `C_TABBAR`, separate da un trattino `C_LINE`;
   - la × compare solo sulla scheda attiva o sotto il mouse;
   - **scheda trascinata:** si afferra una scheda (non la × né il +) e si trascina oltre la soglia di
@@ -1198,16 +1198,8 @@ Preferiti ˅ │ lista     │ anteprima │ lista     │ anteprima
     attivo non cambia; stessa cartella da cui vengono i file: niente, come sempre;
   - col tasto destro, al rilascio, il menu Copia qui / Sposta qui / Crea collegamento qui / Annulla,
     con la voce che farebbe un trascinamento normale già evidenziata.
-- **Pannello F12:** diagnostica, stile dei pannelli sovrapposti, largo `STATS_W` (440); compare
-  come il menu. In fondo "F12 chiude" in `C_DIM`.
-  - sta sempre nella finestra, tra la riga del percorso e le barre in fondo (della lista; con
-    l'anteprima in basso, quelle dell'anteprima, sopra la quale si stende): le righe che non ci
-    stanno in una colonna vanno in colonne affiancate verso sinistra, larghe `STATS_W` (o quanto
-    permette una finestra più stretta), a `GAP_XL` l'una dall'altra, della stessa altezza (un titolo
-    non resta in fondo a una colonna); se neanche così ci stanno si perdono le ultime, mai le prime;
-  - come negli altri pannelli sovrapposti, a ciò che sta sotto non arriva niente: né il tooltip
-    (coprirebbe i valori), né hover, manina, clic e rotellina. Un gesto già cominciato (rettangolo,
-    bordo trascinato) continua anche passandoci sopra.
+- **Pannello F12** (DESIGN comune §7): in [z]f sta tra la riga del percorso e le barre in fondo
+  della lista; con l'anteprima in basso, quelle dell'anteprima, sopra la quale si stende.
 - **"Vai a"** (Ctrl+P · Ctrl+G · clic sul percorso vuoto, `goto.cpp`): pannello sovrapposto (`drawPanel`,
   `R_M`, compare come il menu) centrato in orizzontale, appena sotto la riga del percorso, largo
   al massimo `GOTO_W` (600). Il resto della finestra non si attenua: è un'azione rapida, come un menu.
@@ -1263,7 +1255,7 @@ Preferiti ˅ │ lista     │ anteprima │ lista     │ anteprima
     parentesi, di 1 px: ridotto da quello
     grande, "[z]" diventerebbe una macchia. Dalla 24 in su la stessa geometria con i bordi agganciati ai
     pixel, angolo `0,22 ×` la misura; dalla 32 un margine trasparente di 1/32 della misura;
-  - la finestra la prende alla misura del suo schermo (`appIconSet`, `chrome.cpp`), dopo il
+  - la finestra la prende alla misura del suo schermo (`winIconSet`, `core/chrome.cpp`), dopo il
     primo frame e a ogni cambio di DPI;
   - si rigenera con `python strumenti\icona.py` (serve Pillow; `--anteprima <cartella>` scrive
     le misure ingrandite in un PNG). I due colori lo script li legge da `theme.h`: se cambiano

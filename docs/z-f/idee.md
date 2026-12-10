@@ -810,9 +810,12 @@ Il piano è in `locale/piani/motore.md` (Proposta di Claude, prompt 066–069 e 
 - **Un prefisso della suite per gli identificatori del motore** (`Z_WIN`, `Z_WORK` invece di
   `ZF_WIN`, `ZF_WORK`): coerente col nome, ma un diff grande senza effetto. Da riprendere se crea
   confusione in [z]t.
-- **Il `wndProc` nel motore**, con l'app che riceve solo i messaggi che il motore non gestisce:
-  sposta un `switch` di 900 righe, il più rischioso; il motore offre invece `uiWndProc` per i
-  messaggi comuni, che l'app chiama per primo.
+- **Lo `switch` dei messaggi di [z]f nel motore**: sposta 900 righe, il più rischioso. Il motore
+  ha la procedura della classe (`uiWindowProc`), che dà i messaggi comuni a `uiWndProc` e gli altri
+  all'`appWndProc` dell'app, dove lo `switch` resta.
+- **Il `wndProc` dell'app che chiama `uiWndProc` per primo** (il piano del 078): la misura dei
+  messaggi lenti e dei cicli modali la rifarebbe ogni app. Scelta l'altra strada con Zyruel il
+  10/12/2026; il motivo è di Claude, non confermato.
 - **I messaggi del motore da `WM_APP + 1`**: costringerebbe a rinumerare tutti quelli di [z]f; dal
   fondo della tabella di `work.h` (`WM_APP + 48`…`+ 63`) si rinumerano solo quelli che si spostano.
 - **La tabella prima del motore** (069 subito dopo il 068): funziona lo stesso; il motore prima dà

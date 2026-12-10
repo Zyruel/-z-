@@ -369,7 +369,7 @@ static bool gfxAttach(Gfx& g, GDev* d) {
     return true;
 }
 
-// Senza buffer (device perso a metà di un ridimensionamento) resta senza rtv: render.cpp non disegna
+// Senza buffer (device perso a metà di un ridimensionamento) resta senza rtv: render() non disegna
 static void createRtv(Gfx& g) {
     ID3D11Texture2D* bb = nullptr;
     if (FAILED(g.swap->GetBuffer(0, __uuidof(ID3D11Texture2D), (void**)&bb)) || !bb) return;

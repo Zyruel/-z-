@@ -360,7 +360,6 @@ struct App : UiState, PaneState {
     double gotoOpenMs = 0, gotoSearchMs = 0, gotoSearchMax = 0, gotoReadMs = 0;
     int gotoCands = 0, gotoReadDirs = 0;
 
-    bool prevAnimating = false;
     HoverFade sideFade, tabFade;
     HoverFade tabBtnFade;             // + e × delle schede (0 = +, i + 1 = × della scheda i)
     int wheelAcc = 0;                 // Ctrl+rotellina: rotelline ad alta risoluzione
@@ -493,8 +492,8 @@ struct App : UiState, PaneState {
     float topH, headH;
     float timesH = 0;                 // barra dei tempi (0 se spenta)
     float footH = 0;                  // sotto la lista: barra dei tempi più barra di stato
-    float tabH, sideW, sideTop, sideItemH;
-    float btnW, capW, navW;                       // barra del titolo e riga del percorso
+    float sideW, sideTop, sideItemH;              // (tabH e capW, la barra del titolo: in UiState, core/ui.h)
+    float btnW, navW;                             // barra del titolo e riga del percorso
     float navMenuW = 0;                           // ˅ della posizione dell'anteprima, accanto a ◨
     float profW = 0, profNameW = 0;               // pulsante dei profili, dopo ⚙, e il nome che mostra (0: niente nome)
     // Schede chiuse col mouse sulla barra del titolo: larghezza delle schede e del nome del profilo
@@ -688,7 +687,6 @@ static void recyclePaths(std::vector<std::wstring> src); // fileops.cpp: questi 
 static bool closeDeferred();                      // fileops.cpp: WM_CLOSE con operazioni sui file in corso
 static void closeIfIdle();                        // fileops.cpp: chiusura rimandata, se non resta niente in corso
 static bool shellMenuBusy();                      // shell.cpp: un menu completo della shell, o un suo comando, in corso
-static void gpuLost(HRESULT why);                 // hybrid.cpp: Present dice che il device non c'è più
 static void undoLoaded(const std::vector<std::wstring>& lines); // fileops.cpp: annulla.txt letto all'avvio
 static void profilesLoaded(const std::vector<std::wstring>& lines); // profiles.cpp: profili.txt letto
 static bool profilesReadFile(std::vector<std::wstring>& lines);   // profiles.cpp: su un thread; false se non si legge
@@ -793,14 +791,9 @@ static void launcherCommand(int action);            // launcher.cpp: un comando 
 static void winOpenMenu(int x, int y);               // launcher.cpp: il menu del launcher in una finestra sua, in questo processo, a (x, y) dello schermo
 static void restartOpenRest();                       // main.cpp: dopo un aggiornamento, un crash o con un profilo, le altre finestre (A.restartRest)
 static void winOpenPlaced(const std::wstring& place, std::vector<std::wstring> lines, HWND behind); // main.cpp: una finestra nuova al suo posto, con le schede da riaprire (un profilo), sotto behind
-static void winPlaceSet(const std::wstring& place, HWND behind); // main.cpp: questa finestra al posto scritto da placeText, sotto behind
 static void sessionTouch();                          // tabs.cpp: schede o posto cambiati, schede.txt poco dopo
 static bool winsClosing();                           // main.cpp: WM_DESTROY, true se è l'ultima finestra del processo
 static void winHidden(bool on);                      // main.cpp: questa finestra è chiusa in attesa di un'operazione sui file (o torna visibile)
 static bool winsShownLast();                         // main.cpp: dopo winsClosing: nessuna finestra visibile resta (le altre sono nascoste in attesa)
 static void othersPost(UINT msg, WPARAM wp);         // main.cpp: un messaggio alle finestre di [z]f degli altri processi
-struct WinEntry { HWND hwnd; std::shared_ptr<WinLive> live; }; // una finestra del processo (main.cpp, g_wins)
-static uint64_t winsShare(const std::string& changed); // main.cpp: impostazioni di [z]f cambiate, alle altre finestre; il numero d'ordine
-static void winsEach(const std::function<void(HWND, const std::shared_ptr<WinLive>&)>& f); // main.cpp: ogni finestra viva del processo, con il lock
-static void winsRemove(HWND hwnd);                   // main.cpp: la finestra esce dall'elenco (WM_DESTROY)
 static void settingsFromOther(std::string* s, uint64_t seq); // options.cpp: WM_APP_SETTINGS

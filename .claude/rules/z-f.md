@@ -81,7 +81,8 @@ Come si compila e si prova, passo per passo: `/prova` (skill in `.claude/skills/
   - l'aggiornamento (`update.cpp`): `updCheck`, `updAction`, `drawUpdateIcon`, e il riavvio di
     tutte le finestre (`updRestartAll`, `restartLaunch`);
   - il pannello delle opzioni;
-  - la cornice (`chrome.cpp`).
+  - i pulsanti di [z]f nella cornice e nella riga del percorso (`chrome.cpp`, id da `CH_APP`;
+    la cornice comune è `core/chrome.cpp`).
 - **Operazioni sui file** (`fileops.cpp`): copia, sposta, Cestino passano da `foRun`
   (`IFileOperation` con l'esito di ogni elemento) e si registrano con `undoPush`; rinomina e
   nuova cartella da `fsStart`. Un'operazione nuova sui file passa da lì, così si può annullare.

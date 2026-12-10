@@ -5,7 +5,7 @@
 #include "risorse.h" // ID delle risorse (ZF_ICON), in comune con app\z-f\z-f.rc
 
 #define WM_APP_LISTING (WM_APP + 1)
-#define WM_APP_GPU     (WM_APP + 2)
+// WM_APP + 2 e 33: liberi (WM_APP_GPU e WM_APP_SETTINGS sono passati al motore, core/base.h)
 #define WM_APP_DIRCHANGED (WM_APP + 3)
 #define WM_APP_DIRMOVED   (WM_APP + 4)
 #define WM_APP_ICON       (WM_APP + 5)
@@ -35,7 +35,6 @@
 #define WM_APP_FAVOPEN    (WM_APP + 30) // preferito-file aperto, o no (sidebar.cpp): lParam FavOpen*
 #define WM_APP_PROFILES   (WM_APP + 31) // profili.txt riletto all'apertura della tendina (profiles.cpp): lParam ProfRead*
 #define WM_APP_STARTFAIL  (WM_APP + 32) // processo nuovo o finestra nuova non partiti (menu.cpp, main.cpp): wParam codice di Windows, lParam ProcStart*
-#define WM_APP_SETTINGS   (WM_APP + 33) // impostazioni cambiate in un'altra finestra del processo (settingsShare): lParam std::string*
 #define WM_APP_PROFGATHER (WM_APP + 34) // salvataggio di un profilo: la parte di una finestra, o tutte a chi salva (profiles.cpp): lParam std::shared_ptr<ProfGather>*
 #define WM_APP_PROFAPPLY  (WM_APP + 35) // un profilo aperto in un'altra finestra: la parte di questa (profiles.cpp): lParam ProfApply*
 // WM_APP + 36: libero (WM_APP_WARP è passato al motore, core/base.h)

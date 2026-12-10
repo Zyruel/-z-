@@ -286,6 +286,22 @@ Se serve un componente nuovo, prima si guarda se uno esistente basta con una pic
   attorno a tutto il selettore, come una casella, così si vede che il valore si cambia; pulsanti
   quadrati alti una riga, testo `C_DIM`, hover `C_HOVER_PANEL`; il valore al centro in `C_TEXT`.
   La larghezza non cambia col valore (`OPT_VALUE_W`, `OPT_FACE_W`).
+- **Cornice** (`core/chrome.cpp`): nessuna barra del titolo di Windows, l'app disegna la sua; ciò
+  che contiene (pulsanti, schede) è nel DESIGN dell'app.
+  - a destra – □ ×, larghi `CAPTION_W` (46), con la chiusura in rosso Windows (#C42B1C) sotto il
+    mouse; su Windows 11 □ mostra gli snap layout;
+  - lo spazio vuoto trascina la finestra (doppio clic: ingrandisci; tasto destro: il menu di
+    sistema); il bordo superiore ridimensiona.
+- **Pannello F12** (`core/stats.cpp`): diagnostica, stile dei pannelli sovrapposti, largo
+  `STATS_W` (440); compare come il menu. In fondo "F12 chiude" in `C_DIM`.
+  - sta sempre nella finestra, tra le righe in alto e le barre in fondo (dove sono lo dice l'app):
+    le righe che non ci stanno in una colonna vanno in colonne affiancate verso sinistra, larghe
+    `STATS_W` (o quanto permette una finestra più stretta), a `GAP_XL` l'una dall'altra, della
+    stessa altezza (un titolo non resta in fondo a una colonna); se neanche così ci stanno si
+    perdono le ultime, mai le prime;
+  - come negli altri pannelli sovrapposti, a ciò che sta sotto non arriva niente: né il tooltip
+    (coprirebbe i valori), né hover, manina, clic e rotellina. Un gesto già cominciato (rettangolo,
+    bordo trascinato) continua anche passandoci sopra.
 
 ---
 

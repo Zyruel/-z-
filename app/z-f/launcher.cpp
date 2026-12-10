@@ -117,7 +117,7 @@ static bool launcherPostMsg(UINT msg, WPARAM wp, LPARAM lp) {
 // Un comando senza percorso (LA_*)
 static bool launcherPost(int action) { return launcherPostMsg(g_msgLaunch, (WPARAM)action, 0); }
 
-// Un comando arrivato a una finestra del processo principale (wndProcImpl): una finestra in più nel suo
+// Un comando arrivato a una finestra del processo principale (appWndProc): una finestra in più nel suo
 // processo, come Ctrl+N; le opzioni la vogliono col pannello aperto
 static void launcherCommand(int action) {
     if (action == LA_NEW) winOpenNew(std::wstring());
@@ -179,10 +179,10 @@ static void menuWinFrame(HWND hwnd) {
 }
 
 // Mouse, tastiera e messaggi della finestra del menu: il resto (i risultati dei thread, le impostazioni
-// delle altre finestre) lo sa già wndProcImpl. Il mouse è catturato (WM_LBUTTONDOWN fuori dal menu lo
+// delle altre finestre) lo sanno già uiWndProc e appWndProc. Il mouse è catturato (WM_LBUTTONDOWN fuori dal menu lo
 // chiude, come i menu di Windows), la tastiera è del menu mentre ha il fuoco
 static LRESULT CALLBACK menuWinProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
-    if (msg >= WM_APP && msg <= WM_APP_LAST) return wndProcImpl(hwnd, msg, wp, lp);
+    if (msg >= WM_APP && msg <= WM_APP_LAST) { LRESULT r; return uiWndProc(hwnd, msg, wp, lp, &r) ? r : appWndProc(hwnd, msg, wp, lp); }
     PopupMenu& m = A.menu;
     switch (msg) {
     case WM_NCCALCSIZE:

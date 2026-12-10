@@ -526,7 +526,7 @@ segnalare:
 
 - all'avvio, due voci dello stesso evento, il passaggio WARP → GPU: `primo Present GPU`
   (15–30 ms, il driver prepara la swapchain nuova; fino a novembre 2026 si chiamava
-  `Present lento`) e `messaggio lento 0x8002`, che lo contiene (circa 30 ms);
+  `Present lento`) e `messaggio lento 0x8034`, che lo contiene (circa 30 ms; fino al prompt 078 `0x8002`);
 - `primo Present GPU` (15–30 ms) anche subito prima di `finestra nuova: contenuto`, circa una
   volta su due: la finestra nuova disegna subito sulla GPU con una swapchain sua (fino al 4/12
   si chiamava `Present lento`; `prove\finestre-prova.py giri`);
@@ -554,7 +554,7 @@ segnalare:
   launcher: non si aggiunge` ripetuta all'accesso a Windows (l'area di notifica non è pronta, fino a
   `ICON_RETRY_MAX` righe) se poi l'icona compare;
 - il passaggio WARP → GPU può arrivare anche come `messaggio lento 0x0113` (circa 50 ms, al
-  posto di `0x8002`): è il timer che lo rimanda se l'interfaccia è occupata (`hybrid.cpp`).
+  posto di `0x8034`): è il timer che lo rimanda se l'interfaccia è occupata (`core/hybrid.cpp`).
 
 Tutto il resto si legge e si spiega. "fuori finestra: <nome>" (solo z-f-dev, che poi si chiude)
 è sempre un errore: un thread di lavoro ha usato lo stato di una finestra (ARCHITETTURA, "Stato

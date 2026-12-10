@@ -144,8 +144,23 @@ Il menu è di `core/` (`PopupMenu`, `MenuItem`, `HoverFade`); i campi del menu c
 `core/ui.h`), e si scrivono `A.menu.side` come gli altri. Una base e non un campo `MenuExtra`
 dentro `PopupMenu`, che sarebbe `A.menu.x.side` (le due alternative sono in `idee.md`).
 
-Misurato (10/12/2026, `avvio-confronto.sh`, 10 giri): contenuto 38,8 ms, frame 0,08 ms; l'exe
-release 1.760.256 byte.
+**I messaggi della finestra:** la classe della finestra ha come procedura `uiWindowProc`
+(`core/loop.cpp`), che misura il messaggio, conta i cicli modali (`g_modalCalls`) e lo dà a
+`uiWndProc`. Questa tiene quelli uguali per ogni app (area non client, `WM_SIZE`, DPI, GPU, i
+timer della GPU), chiamando prima il richiamo dell'app quando serve (`appInput` per mouse e
+tastiera, `appResized`, `appDpiChanged`); quelli che non tiene vanno a `appWndProc` di [z]f.
+
+**Il frame:** `render()` fa il tempo, le animazioni, il Present e l'attesa del vsync, e chiede
+all'app il contenuto: `appFrameHold` (non disegnare adesso), `appFrameBegin` (scorrimento e
+layout), `appDrawWindow`, `appAnimating`.
+
+**La cornice:** `core/chrome.cpp` ha l'area non client e – □ ×; i pulsanti e le schede nella barra
+del titolo restano di [z]f (`chrome.cpp`), con gli id da `CH_APP` in su. Le misure del layout che
+servono alla cornice (`tabH`, `capW`) sono in `UiState`.
+
+Misurato (10/12/2026, `avvio-confronto.sh`, 10 giri): contenuto 40,1 ms, primo fuoco 8,7 ms,
+icone 63,6 ms, frame 0,07 ms (90%: 0,09 ms). Il passaggio WARP → GPU nel registro è
+`messaggio lento 0x8034` (`WM_APP_GPU`, messaggio del motore).
 
 | Modulo | Cosa contiene |
 |---|---|
@@ -167,13 +182,19 @@ release 1.760.256 byte.
 | `core/draw.cpp` | il disegno comune: pannelli sovrapposti (`panelEnter`, `drawPanel`), voci e barre di scorrimento degli elenchi (`drawPanelItem`, `drawPanelScroll`/`H`, `panelThumb`), `drawSpinner`, `drawTextRight`, `drawCursorLabel`, `drawMarqueeRect`, barre in fondo (`drawBarBand`, `drawBarView`/`barViewW`, `drawBarCount`), `withThousands` |
 | `core/menu.cpp` | il menu: misura e posto (`menuPlace`), voci (`menuAdd`, `menuSep`), scorrimento, mouse (`menuHit`), tastiera (`menuKey`), disegno (`drawMenu`); la scelta va a `appMenuExec` |
 | `core/notice.h` | gli avvisi: `Notice` (testo, tipo, scadenza) e `noticeSet`; `notice()` è di [z]f (`shell.cpp`), che li tiene per riquadro |
+| `core/stats.cpp` | il pannello F12 (`drawStats`): le righe comuni (frame, messaggio più lento, vsync, risoluzione, memoria, GDI, avvio, passaggio WARP → GPU) e le colonne; le righe dell'app con `appStatsRows` (`StatsRows`), in tre punti (`STATS_TOP`, `STATS_MIDDLE`, `STATS_STARTUP`) |
+| `core/chrome.cpp` | la cornice comune: area non client (`chromeNcCalcSize`, `chromeNcHitTest`, che chiede all'app con `appTitleHit` se un punto della barra del titolo è suo), – □ × (`chromeSysRect`, `chromeSysExec`, `drawChromeSys`), menu di sistema (`chromeSysMenu`: `DefWindowProc` non lo apre, perché la barra del titolo per lui è area client), icona della finestra (`winIconSet`) |
+| `win-extra.h` | i campi di [z]f in una finestra da aprire (`WinStartExtra`: cartella, profilo, riavvio, menu del launcher…); prima di `core/windows.cpp` |
+| `core/windows.cpp` | le finestre del processo: elenco (`winsEach`, `winsRemove`), le impostazioni passate alle altre (`winsShare`, `WM_APP_SETTINGS`, unite da `settingsMerge` di [z]f finché le impostazioni sono sue), `WinStart` e il posto (`placeParse`, `winPlaceSet`, `winPutBehind`) |
+| `core/hybrid.cpp` | WARP all'avvio, poi passaggio alla GPU (`appBusy` dice se l'app è in un trascinamento, `appDeviceChanged` le passa il device nuovo); il device di una finestra che parte (`winGfxStart`); la finestra figlia che disegna (`viewRegister`); GPU persa, ricreata una volta per tutte |
+| `core/loop.cpp` | il frame (`render`: tempo, animazioni, Present, attesa del vsync; il contenuto lo disegna l'app con `appDrawWindow`), il ciclo dei messaggi (`loopStep`), `noteVsyncWait`, i messaggi comuni della finestra (`uiWndProc`: area non client, dimensione, DPI, GPU, timer della GPU) chiamati prima di quelli dell'app (`appWndProc`) da `uiWindowProc`, con la misura dei messaggi lenti |
 | `app.h` / `app.cpp` | stato (`App`, con la base `UiState` dell'interfaccia e la base `PaneState` del riquadro attivo: `ListPane` della lista, `ListNav` della sua navigazione, schede e anteprima); layout, selezione, filtro, navigazione, ricariche |
 | `columns.cpp` | colonne della lista: ordine, titoli, testo delle celle, quali si vedono, estensioni nascoste; valori di una colonna per il filtro e i gruppi (`groupsBuild`) |
 | `dirsize.cpp` | dimensione totale delle cartelle su un thread (urgenti per il tooltip, coda di sfondo per la colonna), cache |
 | `links.cpp` | colonna Destinazione dei collegamenti: destinazioni lette su un thread, cache, clic ("Apri percorso file") |
 | `watch.cpp` | aggiornamento in tempo reale (`ReadDirectoryChangesW`), compresi spostamento ed eliminazione della cartella aperta; la cartella dell'anteprima (`previewWatch`) |
 | `icons.cpp` | icone della shell su un thread dedicato, atlante BGRA |
-| `render.cpp` | disegno di un frame, voci di una lista (`drawListItems`, anche per l'anteprima), barre in fondo della lista e pannello F12; le icone delle voci dei pannelli (`appItemIcon`) |
+| `render.cpp` | il contenuto di un frame (`appDrawWindow`, con `appFrameBegin` prima: scorrimento, layout), voci di una lista (`drawListItems`, anche per l'anteprima), barre in fondo della lista, le righe di [z]f nel pannello F12 (`appStatsRows`); le icone delle voci dei pannelli (`appItemIcon`) |
 | `shell.cpp` | menu completo della shell e comandi della shell (su un thread loro), appunti, rinomina nella riga |
 | `fileops.cpp` | operazioni sui file su un thread (`IFileOperation` con l'esito di ogni elemento, rinomina, nuova cartella, nuovo file), cronologia per annullare e ripetere |
 | `tabs.cpp` | schede: scambio dello stato, barra delle schede, sessione in schede.txt (anche i riquadri: albero, anteprima di ognuno) e riapertura all'avvio o dopo un crash (`layoutParse`) |
@@ -182,7 +203,7 @@ release 1.760.256 byte.
 | `update.cpp` | aggiornamento automatico dalle Release di GitHub (WinHTTP, JSON, versioni, impronta e firma con CNG), scambio dell'exe, riavvio di tutte le finestre, icona di stato |
 | `filedlg.cpp` | dialoghi Apri e Salva degli altri programmi nella cartella di [z]f (`SetWinEventHook`, campo del nome da un thread) |
 | `settings.cpp` | impostazioni e salvataggio atomico in background dei file in `%APPDATA%\z-f` |
-| `chrome.cpp` | cornice della finestra: barra del titolo con le schede, pulsanti (anche quelli della riga del percorso), area non client e menu di sistema (`chromeSysMenu`: `DefWindowProc` non lo apre, perché la barra del titolo per lui è area client), icona della finestra |
+| `chrome.cpp` | i pulsanti di [z]f nella cornice (opzioni, barra laterale, profili) e nella riga del percorso; quali punti della barra del titolo sono di [z]f (`appTitleHit`: pulsanti, schede, bordi dei riquadri); il disegno della barra del titolo, con – □ × del motore |
 | `crumbs.cpp` | percorso a segmenti cliccabili, menu delle sottocartelle |
 | `tooltip-extra.h` | i campi di [z]f nel tooltip del motore (`TooltipExtra`), i tipi (`TipKind`) e le informazioni del thread (`TipInfo`); prima di `core/tooltip.cpp` |
 | `core/tooltip.cpp` | il tooltip: stato (`Tooltip`, `T`), righe (`tipRow`, `InfoRows`), `tipShow`, `tipHide`, disegno; i timer `TIMER_TIP`, `TIMER_TIP_INFO`. Dopo i moduli di [z]f che servono a `TooltipExtra` (`app.h` dichiara `tipHide` e `drawTooltip` per quelli prima) |
@@ -199,9 +220,8 @@ release 1.760.256 byte.
 | `listmouse.cpp` | lista col mouse: selezione col rettangolo, colonne ridimensionabili (trascinamento, adattamento al contenuto), bordi dei pannelli |
 | `menu.cpp` | le voci dei menu di [z]f (lista, voci della barra laterale, schede, rilascio col tasto destro, vista) e che cosa fanno (`appMenuExec`, `menuRun`); i richiami del menu del motore |
 | `profiles.cpp` | profili: tutte le finestre, con riquadri, schede, anteprima e posto, salvate con un nome (`profili.txt`), apertura al posto delle finestre aperte o in finestre nuove, tendina nella barra del titolo |
-| `hybrid.cpp` | WARP all'avvio, poi passaggio alla GPU; quale device prende una finestra; GPU persa, ricreata una volta per tutte |
-| `input.cpp` | tastiera, mouse, messaggi della finestra |
-| `main.cpp` | avvio, istanza unica e ciclo dei messaggi |
+| `input.cpp` | tastiera, mouse, i messaggi della finestra che sono di [z]f (`appWndProc`, `appInput`, `appResized`, `appDpiChanged`) |
+| `main.cpp` | avvio, istanza unica, le finestre di [z]f (`winRun`); che cosa fa [z]f quando cambia il device (`appDeviceChanged`) |
 | `launcher.cpp` | il menu dei preferiti del launcher in una finestra sua (popup senza cornice), nel processo acceso o in un processo solo per il menu (`--menu=x,y`); la scelta e le sue azioni; in fondo il processo con la sola icona nell'area di notifica (`--icona`) |
 | `z-f.rc` / `z-f.ico` / `risorse.h` | risorse dell'exe: l'icona, disegnata da `strumenti\icona.py`; gli ID, in comune con `messaggi.h` |
 
@@ -211,8 +231,8 @@ release 1.760.256 byte.
 
 - **Registro dei rallentamenti:** `z-f-log.txt` accanto all'eseguibile, con l'ora di ogni evento:
   - messaggi oltre `LOG_MSG` (25 ms), tranne quelli che entrano in un ciclo modale, il cui tempo
-    è dell'utente: spostamento e ridimensionamento (l'elenco in `wndProc`), trascinamento e menu
-    di Windows (`WM_ENTERMENULOOP`), contati da `g_shellCalls`;
+    è dell'utente: spostamento e ridimensionamento (l'elenco in `uiWindowProc`, `core/loop.cpp`), trascinamento e menu
+    di Windows (`WM_ENTERMENULOOP`), contati da `g_modalCalls`;
   - frame con preparazione oltre `LOG_FRAME` (16 ms) e Present oltre 16 ms; attese del contesto
     Direct3D preso da un'altra finestra oltre `LOG_FRAME` ("attesa contesto D3D");
   - attese del vsync oltre `LOG_VSYNC` (34 ms);
@@ -379,7 +399,7 @@ release 1.760.256 byte.
       lento ferma per quel tempo anche i frame delle altre finestre (60–85 ms, una volta, al primo
       Present dopo il ridimensionamento di una finestra nuova). Da guardare se "attesa contesto D3D"
       compare nel registro;
-  - **quale device prende una finestra** (`hybrid.cpp`): la prima, nell'avvio ibrido o con
+  - **quale device prende una finestra** (`core/hybrid.cpp`): la prima, nell'avvio ibrido o con
     `--gpu=warp`, crea WARP e lo pubblica come corrente; `hwThread` (ibrido e `--gpu=hw`) pubblica
     la GPU e lo dice alla prima (`g_mainHwnd`), che ci passa con il passaggio WARP → GPU di sempre.
     Le altre (`devForWindow`) aspettano il driver se sta partendo (`g_hwReady`) e prendono il
@@ -471,7 +491,7 @@ release 1.760.256 byte.
     - *Perché un messaggio e non una copia con un lock:* ogni finestra legge le sue impostazioni a
       ogni frame; con una copia del processo il lock si pagherebbe sempre, il messaggio solo quando
       un'impostazione cambia (una volta per finestra, poche righe di testo). Misurato: il messaggio
-      passa da `wndProc` come gli altri (registro "messaggio lento", F12), e nelle prove non è mai
+      passa da `uiWindowProc` (`core/loop.cpp`) come gli altri (registro "messaggio lento", F12), e nelle prove non è mai
       comparso;
     - *Limite noto (Deduzione):* impostazioni.txt lo scrive l'ultima finestra che salva, con le sue
       misure di barra e anteprima. Due finestre che salvano nello stesso istante possono lasciarci
@@ -487,13 +507,13 @@ release 1.760.256 byte.
   - *`G` senza stringhe:* `Gfx` (`G`, `thread_local` diretto) ha solo puntatori e numeri: una
     stringa nei suoi inizializzatori darebbe a `G` un inizializzatore per thread con MSVC (`??__EG`
     nel `.map`, `LINK=/MAP`).
-- **Rendering ibrido** (predefinito, `hybrid.cpp`): il primo frame lo disegna WARP, il renderer
+- **Rendering ibrido** (predefinito, `core/hybrid.cpp`): il primo frame lo disegna WARP, il renderer
   software di Direct3D. Quando WARP è pronto, un thread inizializza la GPU; poi il programma passa
   alla GPU senza sfarfallio: disegna su una seconda finestra figlia posta sotto la prima, aspetta
   che il compositore mostri quel frame, poi rimuove la vecchia. Gli atlanti di glifi e icone si
-  copiano dal device WARP, che vive nella RAM, a quello della GPU invece di ricostruirli. Se in
-  quel momento si sta usando o trascinando la finestra, il passaggio aspetta un momento tranquillo
-  (al massimo 2 s).
+  copiano dal device WARP, che vive nella RAM, a quello della GPU invece di ricostruirli. Se in quel
+  momento si sta usando o trascinando la finestra, il passaggio aspetta un momento tranquillo (al
+  massimo 2 s).
 - **GPU persa** (driver aggiornato o reimpostato): non si disegna finché un thread non crea un
   device nuovo (GPU, altrimenti WARP); poi glifi e icone si rifanno al primo uso, anteprima e
   miniature tornano dalle copie in RAM. Nel registro: "GPU persa", "GPU ripristinata". Il device
@@ -587,7 +607,7 @@ release 1.760.256 byte.
   *Misurato* (novembre 2026, Ryzen 9 7900): 0,5 µs a frame per posizione, tasti e cattura; il
   resto è il calcolo di un `WM_MOUSEMOVE`.
 - **Icona della finestra:** la classe della finestra registra l'icona generica di Windows;
-  `appIconSet` (`chrome.cpp`) carica la nostra dopo il primo frame, come `dropRegister`, con
+  `winIconSet` (`core/chrome.cpp`) carica la nostra dopo il primo frame, come `dropRegister`, con
   `LoadImageW` alla misura grande e piccola del DPI della finestra, e la dà con `WM_SETICON`; di
   nuovo a ogni `WM_DPICHANGED`, liberando le vecchie. In F12 "icona della finestra"; oltre
   `LOG_MSG`, "icona della finestra lenta" nel registro.
@@ -1294,12 +1314,12 @@ release 1.760.256 byte.
       la sua scheda attiva diventa quella della finestra con `tabActivate` (che rimette la vecchia
       nel suo guscio), poi le vecchie si chiudono con `tabClose`: nessuna lettura in più, nessuno
       stato da rifare a mano; gli altri riquadri del profilo si creano dopo.
-  - **Chi resta davanti** (`winPutBehind`, `main.cpp`): le finestre applicate o create vanno sotto
-    quella che apre il profilo. `SW_SHOWNOACTIVATE` non attiva ma mette in cima, e ingrandire attiva
-    (Windows non ha un "ingrandisci senza attivare"): la finestra si mette sotto con `SetWindowPos`
-    e, se ha preso il primo piano, lo restituisce con `SetForegroundWindow` (riesce: il processo è
-    quello in primo piano). Lo stesso per le altre finestre di un riavvio o di un crash (`winRun`,
-    `WinStart::behind`).
+  - **Chi resta davanti** (`winPutBehind`, `core/windows.cpp`): le finestre applicate o create vanno
+    sotto quella che apre il profilo. `SW_SHOWNOACTIVATE` non attiva ma mette in cima, e ingrandire
+    attiva (Windows non ha un "ingrandisci senza attivare"): la finestra si mette sotto con
+    `SetWindowPos` e, se ha preso il primo piano, lo restituisce con `SetForegroundWindow` (riesce:
+    il processo è quello in primo piano). Lo stesso per le altre finestre di un riavvio o di un
+    crash (`winRun`, `WinStart::behind`).
   - **In una finestra nuova** (`profileOpenNew`): una finestra nello stesso processo
     (`winOpenPlaced`, `main.cpp`, con `winLaunch` come "Nuova finestra") al posto della prima parte,
     con tutte le righe del profilo in `A.startLines` (`profStartLines`): le altre parti dopo le loro
@@ -1347,7 +1367,7 @@ release 1.760.256 byte.
     un'altra app sopra la barra non conta). `titleHoldCheck` la lascia andare quando il mouse esce
     dalla barra (`WM_MOUSEMOVE`, `WM_MOUSELEAVE`, `WM_NCMOUSEMOVE`, `WM_NCMOUSELEAVE`);
     `titleHoldRelease` subito, e solo lei azzera i due valori, con una scheda nuova, un profilo
-    aperto o salvato, `WM_SIZE`, un cambio di scala (`onDpi`) o di testo (`fontSizeStep`) e
+    aperto o salvato, `WM_SIZE`, un cambio di scala (`appDpiChanged`) o di testo (`fontSizeStep`) e
     `WM_ACTIVATEAPP` verso un'altra app. *Perché:* senza, chiudendo una scheda il nome cresce, la
     barra scivola a destra e il clic dopo chiude la scheda di sinistra.
   - **Hover:** `tabHoverAt` (da `WM_MOUSEMOVE` e da `hoverFollowList` a ogni frame, con le sue
@@ -1447,7 +1467,7 @@ Ogni riquadro ha i suoi osservatori e le sue miniature, anche se non è quello a
   si riarma per il primo che resta; "Estrazione dall'archivio…" finito si toglie in tutti
   (`onZipJob`), perché si rinnova nel riquadro attivo di quel momento.
 - **Chiusura e device:** `panesFree` (in `winStateFree`, prima del device) libera texture, riga del
-  percorso e anteprima dei riquadri non attivi; `panesDeviceChanged` (in `hybrid.cpp`, dopo
+  percorso e anteprima dei riquadri non attivi; `panesDeviceChanged` (in `appDeviceChanged`, `main.cpp`, dopo
   `previewUpload`) rifà le loro texture sul device nuovo.
 - **L'albero delle divisioni** (`A.paneTree`, `PaneNode`): ogni nodo è una foglia (un riquadro, per
   `id`) o una divisione in due (`a`, `b`, `down`, `frac`); la radice è il nodo 0, l'albero è vuoto
@@ -2722,13 +2742,13 @@ di comando.
   `WS_EX_TOOLWINDOW | WS_EX_TOPMOST` (niente pulsante nella barra delle applicazioni), classe
   `z-f-menu` con `CS_DROPSHADOW`, angoli e bordo di Windows 11 via DWM (`menuWinFrame`). Come le altre
   finestre ha il suo stato (`winStateNew`), la sua swapchain su una finestra figlia e `A.menuWin`; il
-  suo ciclo è `loopStep` (lo stesso di `winRun`, estratto da `main.cpp`).
+  suo ciclo è `loopStep` (lo stesso di `winRun`, in `core/loop.cpp`).
 - **Si disegna con il menu che c'è:** `launcherBuild` riempie `A.menu` (`menuAdd`, `menuSep`,
   `MENU_LAUNCHER`, un preferito è `M_LAUNCH_FAV` e il percorso sta in `PopupMenu::paths`);
   `menuPlace` misura con `G.w`/`G.h` portati un momento all'area di lavoro dello schermo del clic, poi
   la finestra prende la misura del pannello e `m.x = m.y = 0`. `render()` con `A.menuWin` salta
   layout e anteprime e disegna solo `drawMenu` (il resto di un frame di una finestra normale è in
-  `drawWindow`).
+  `appDrawWindow`).
   - `A.rowH` si calcola con `rowHeightNow` (`app.cpp`, la formula di `layout()`), dopo i preferiti,
     perché il corpo del testo arriva con le impostazioni; `layout()` qui non gira e senza `menuPlace`
     farebbe le voci alte zero.

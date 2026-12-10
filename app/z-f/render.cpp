@@ -1,7 +1,20 @@
 // [z]f — disegno di un frame: lista virtualizzata, intestazioni, barre, pannello F12. Le parti comuni
 // (pannelli, voci, barre in fondo, menu, tooltip) sono del motore, in core/.
 
-static bool animating() { return fabsf(A.scrollTarget - A.scrollY) > 0.5f || A.animActive; }
+// --- i richiami del frame del motore (core/loop.cpp) -------------------------------------------
+// Lo scorrimento morbido della lista (solo rotellina): il motore disegna finché non è arrivato
+static bool appAnimating() { return fabsf(A.scrollTarget - A.scrollY) > 0.5f; }
+static void appAnimEnd() { A.scrollY = A.scrollTarget; } // GPU persa: lo scorrimento arriva subito dov'era diretto
+// App è l'anteprima (PaneScope): si disegna all'uscita, non con lo stato scambiato
+static bool appFrameHold() { return g_inPane; }
+static void appFrameBegin(double dt) {
+    A.scrollY = approach(A.scrollY, A.scrollTarget, dt, ui::TAU_SCROLL, 0.5f); // senza animazioni: subito
+    if (A.menuWin) return; // il menu del launcher non ha lista né anteprima
+    layout();
+    clampScroll();
+    previewSync(); // la voce sotto il cursore è cambiata: si chiede l'anteprima (su un thread)
+    hoverFollowList(); // la lista si è spostata sotto il mouse fermo: l'hover la segue
+}
 
 // --- i richiami del disegno del motore (core/draw.cpp) -----------------------------------------
 // Le icone di una voce di un pannello (menu, "Vai a"): cartella, unità o file (4, un file che c'è),
@@ -43,17 +56,6 @@ static void drawGridName(const wchar_t* s, int n, float x, float y, float w, uin
         start = end;
         while (start < n && s[start] == L' ') start++;
     }
-}
-
-// Il permesso di disegnare un frame (lo swapchain ha posto): il ciclo principale lo ottiene
-// aspettando il vsync insieme ai messaggi, così l'input non resta mai in coda dietro a un frame.
-// Le chiamate dirette a render() (ridimensionamento) aspettano qui, al massimo 100 ms.
-static thread_local bool g_vsyncToken = false;
-
-static void noteVsyncWait(double d) {
-    if (d > A.waitMax) A.waitMax = d;
-    // Una finestra coperta riceve i vsync in ritardo: è normale e non blocca niente
-    if (d > ui::LOG_VSYNC && GetForegroundWindow() == A.hwnd) hitchLog("attesa vsync lunga", 0, d);
 }
 
 // Nome e icona della vista di un livello di zoom (barra di stato, tooltip)
@@ -349,26 +351,6 @@ static void drawBarFilter(float right, float y0, double dt, bool more) {
     }
 }
 
-#ifdef ZF_DEV
-// Solo nella build di prova, alla chiusura della finestra: i frame disegnati (tempo CPU) e quanto
-// hanno aspettato il contesto delle altre finestre, per le misure con più finestre che disegnano
-// insieme (prove\finestre-prova.py scorri). Il codice è il numero di frame (di attese sopra 0,01 ms)
-static void devFrameStats() {
-    size_t n = A.devFrames.size();
-    if (n < 20) return;
-    std::vector<float> f = A.devFrames, w = A.devWaits;
-    std::sort(f.begin(), f.end());
-    std::sort(w.begin(), w.end());
-    unsigned waited = (unsigned)std::count_if(w.begin(), w.end(), [](float x) { return x > 0.01f; });
-    hitchLog("frame: mediana", (unsigned)n, f[n / 2]);
-    hitchLog("frame: 90%", (unsigned)n, f[n * 9 / 10]);
-    hitchLog("frame: 99%", (unsigned)n, f[n * 99 / 100]);
-    hitchLog("contesto: attese 90%", waited, w[n * 9 / 10]);
-    hitchLog("contesto: attese 99%", waited, w[n * 99 / 100]);
-    hitchLog("contesto: peggiore", waited, w[n - 1]);
-}
-#endif
-
 // Un riquadro, quello di App (il riquadro attivo, o un altro nel suo PaneOn: panesDraw): lista,
 // intestazione, anteprima, fila di schede, riga del percorso, barre in fondo
 static void paneDraw(double dt, double now) {
@@ -516,319 +498,174 @@ static void paneDraw(double dt, double now) {
     }
 }
 
+// Le righe di [z]f nel pannello F12 (core/stats.cpp): la cartella corrente in cima, poi
+// osservatore, menu, trascinamento, operazioni sui file, anteprima, miniature, icone; nell'avvio la
+// prima icona
+static void appStatsRows(StatsRows& s, int part) {
+    if (part == STATS_TOP) {
+        s.head(L"Cartella corrente");
+        s.row(L"elementi", L"%.0f%s", (double)A.cur->e.size(), L"");
+        s.row(L"lettura", L"%.2f ms%s", A.cur->enumMs, L"");
+        s.row(L"chiavi di ordinamento", L"%.2f ms%s", A.cur->keyMs, L"");
+        s.row(L"ordinamento", L"%.2f ms%s", A.sortMs, L"");
+        s.row(L"filtro", L"%.2f ms%s", A.filterMs, L"");
+        if (A.groups.empty()) s.rowf(L"gruppi", L"—");
+        else s.rowf(L"gruppi", L"%.2f ms · %d %s", A.groupMs, (int)A.groups.size(), A.groups.size() == 1 ? L"gruppo" : L"gruppi");
+        return;
+    }
+    if (part == STATS_STARTUP) {
+        if (I.firstAt > 0) s.row(L"prima icona", L"a %.1f ms%s", I.firstAt, L"");
+        return;
+    }
+    if (A.cur && A.cur->path.empty()) s.rowf(L"aggiornamento automatico", L"—");
+    else s.rowf(L"aggiornamento automatico", L"%s · %d notifiche · %d ricariche", A.watching ? L"attivo" : L"non attivo",
+                A.notifyCount, A.refreshCount);
+    // Cambiamenti tra la lettura e l'osservatore pronto (watch.cpp, WATCH_MISSED)
+    if (A.watchMissed) s.row(L"cambiamenti prima dell'osservatore", L"%.0f%s", (double)A.watchMissed, L"");
+    if (A.refreshCount) s.row(L"ultima ricarica (da notifica a schermo)", L"%.1f ms%s", A.refreshLatency, L"");
+    if (A.ourMenuMs > 0) s.row(L"menu contestuale: apertura", L"%.3f ms%s", A.ourMenuMs, L"");
+    if (A.colFltMenuMs > 0) s.row(L"menu del filtro di una colonna: apertura, con i conteggi", L"%.2f ms%s", A.colFltMenuMs, L"");
+    if (A.dropRegisterMs > 0) s.row(L"trascinamento: registrazione (OLE)", L"%.1f ms%s", A.dropRegisterMs, L"");
+    if (A.dropMs > 0) s.row(L"trascinamento: rilascio e operazione (thread)", L"%.1f ms%s", A.dropMs, L"");
+    if (A.dropUiMax > 0) s.row(L"trascinamento: chiamata più lenta (UI)", L"%.2f ms%s", A.dropUiMax, L"");
+    if (A.fileOpMs > 0) s.row(L"copia, spostamento, Cestino (thread)", L"%.1f ms%s", A.fileOpMs, L"");
+    if (A.copyNamesN > 0) {
+        wchar_t ex[32];
+        _snwprintf(ex, 31, A.copyNamesN == 1 ? L" (%d nome)" : L" (%d nomi)", A.copyNamesN); ex[31] = 0;
+        s.row(L"copia nella stessa cartella: nomi liberi (thread)", L"%.2f ms%s", A.copyNamesMs, ex);
+    }
+    if (g_zipLastMs > 0) {
+        wchar_t ex[48];
+        _snwprintf(ex, 47, L" (%ld voci)", (long)g_zipLastEntries); ex[47] = 0;
+        s.row(L"zip: directory centrale (thread)", L"%.1f ms%s", (double)g_zipLastMs, ex);
+    }
+    if (A.zipMs > 0) {
+        wchar_t ex[48];
+        _snwprintf(ex, 47, L" (%.1f MB)", A.zipBytes / 1048576.0); ex[47] = 0;
+        s.row(L"zip: ultima estrazione (thread)", L"%.1f ms%s", A.zipMs, ex);
+    }
+    if (DS.wake) {
+        EnterCriticalSection(&DS.lock);
+        double ms = DS.busyMs;
+        wchar_t ex[64];
+        _snwprintf(ex, 63, L" · %llu cartelle · %zu in memoria", (unsigned long long)DS.counted, DS.cache.size()); ex[63] = 0;
+        LeaveCriticalSection(&DS.lock);
+        s.row(L"dimensione cartelle (thread)", L"%.0f ms%s", ms, ex);
+    }
+    if (LK.wake) {
+        EnterCriticalSection(&LK.lock);
+        double ms = LK.busyMs;
+        wchar_t ex[64];
+        _snwprintf(ex, 63, L" · %llu letti · peggiore %.1f ms", (unsigned long long)LK.read, LK.maxMs); ex[63] = 0;
+        LeaveCriticalSection(&LK.lock);
+        s.row(L"collegamenti (thread)", L"%.1f ms%s", ms, ex);
+    }
+    if (A.sideMs > 0) s.row(L"barra laterale: voci locali (thread)", L"%.1f ms%s", A.sideMs, L"");
+    if (A.sideSlowN) {
+        wchar_t ex[48];
+        _snwprintf(ex, 47, L" · %d voci", A.sideSlowN); ex[47] = 0;
+        s.row(L"barra laterale: rete e ottiche (thread)", L"%.1f ms%s", A.sideSlowMs, ex);
+    }
+    if (A.netReconnectMs >= 0) {
+        wchar_t ex[64];
+        _snwprintf(ex, 63, L" · esito UI %.2f ms · codice %lu", A.netDoneMs, (unsigned long)A.netReconnectErr); ex[63] = 0;
+        s.row(L"Ricollega (dal clic, thread)", L"%.1f ms%s", A.netReconnectMs, ex);
+    }
+    if (A.favOpenMs >= 0) {
+        wchar_t ex[32];
+        _snwprintf(ex, 31, L" · codice %lu", (unsigned long)A.favOpenErr); ex[31] = 0;
+        s.row(L"preferito-file aperto (thread)", L"%.1f ms%s", A.favOpenMs, A.favOpenErr ? ex : L"");
+    }
+    if (g_profMergeUs > 0) s.row(L"profili: rilettura e unione (thread)", L"%.2f ms%s", (double)g_profMergeUs / 1000, L"");
+    if (A.themeMs >= 0) s.row(L"tema: ultima applicazione (UI)", L"%.3f ms%s", A.themeMs, A.themeChanged ? L" (cambiato)" : L" (uguale)");
+    if (A.fdHookMs > 0) s.row(L"dialoghi: notifica più lenta (UI)", L"%.3f ms%s", A.fdHookMs, L"");
+    if (g_fdJumpUs > 0) s.row(L"dialoghi: ultimo salto (thread)", L"%.1f ms%s", (double)g_fdJumpUs / 1000, L"");
+    int nUndo = 0, nRedo = 0;
+    undoCounts(nUndo, nRedo);
+    if (A.undoRecMs > 0 || nUndo || nRedo) {
+        s.rowf(L"annulla: cronologia", L"%d da annullare · %d da ripetere", nUndo, nRedo);
+        s.row(L"annulla: registrazione (UI)", L"%.3f ms%s", A.undoRecMs, L"");
+    }
+    if (A.undoMs > 0) s.row(L"annulla o ripeti: esecuzione (thread)", L"%.1f ms%s", A.undoMs, L"");
+    if (A.shellObjMs > 0) s.row(L"copia, taglia, trascina, menu (UI)", L"%.2f ms%s", A.shellObjMs, L"");
+    if (A.gotoCands) {
+        wchar_t ex[48];
+        _snwprintf(ex, 47, L" (%d candidati)", A.gotoCands); ex[47] = 0;
+        s.row(L"Vai a: apertura", L"%.2f ms%s", A.gotoOpenMs, ex);
+        s.row2(L"Vai a: ricerca a ogni tasto", A.gotoSearchMs, A.gotoSearchMax);
+        if (A.gotoReadMs > 0) {
+            _snwprintf(ex, 47, L" (%d cartelle)", A.gotoReadDirs); ex[47] = 0;
+            s.row(L"Vai a: sottocartelle (sul thread)", L"%.1f ms%s", A.gotoReadMs, ex);
+        }
+    }
+    if (A.mqMax > 0) s.row2(L"rettangolo: aggiornamento", A.mqMs, A.mqMax);
+    s.row2(L"percorso: segmenti (UI, per frame)", A.crumbMs, A.crumbMax);
+    if (A.colFitMs > 0) s.row(L"colonne: adatta al contenuto", L"%.2f ms%s", A.colFitMs, L"");
+    if (A.prevKind) {
+        wchar_t ex[48];
+        _snwprintf(ex, 47, L" (%s)", A.prevKind); ex[47] = 0;
+        s.row(L"anteprima: lettura (thread)", L"%.1f ms%s", A.prevReadMs, ex);
+        s.row(L"anteprima: decodifica (thread)", L"%.1f ms%s", A.prevDecodeMs, L"");
+        s.row(L"anteprima: texture (thread UI)", L"%.2f ms%s", A.prevTexMs, L"");
+        if (A.prevLayoutMs >= 0) s.row(L"anteprima: impaginazione del Markdown (UI)", L"%.2f ms%s", A.prevLayoutMs, L"");
+        if (A.textCopyMs >= 0) {
+            _snwprintf(ex, 47, L" (%d caratteri)", A.textCopyChars); ex[47] = 0;
+            s.row(L"anteprima: copia del testo (UI)", L"%.2f ms%s", A.textCopyMs, ex);
+        }
+        s.row(L"atlante dei glifi: svuotato perché pieno", L"%.0f%s", (double)F.fullCount, L" volte"); // row prende un double
+        if (A.prevPaneMax > 0) s.row2(L"anteprima: voci di una cartella (UI, per frame)", A.prevPaneMs, A.prevPaneMax);
+        if (previewWatching() || A.prevNotifyCount || A.prevRefreshCount) { // come l'aggiornamento della lista
+            s.rowf(L"anteprima: aggiornamento automatico", L"%s · %d notifiche · %d riletture", previewWatching() ? L"attivo" : L"non attivo",
+                   A.prevNotifyCount, A.prevRefreshCount);
+            if (A.prevRefreshCount) s.row(L"anteprima: ultima rilettura (da notifica a schermo)", L"%.1f ms%s", A.prevRefreshLatency, L"");
+        }
+    }
+    if (g_wicFirstMs > 0) s.row(L"primo caricamento di WIC", L"%.1f ms%s", (double)g_wicFirstMs, L" (thread: anteprima o miniature)");
+    if (A.th.threads) { // griglia: fonti delle miniature, texture, memoria, prima schermata
+        static const wchar_t* src[4] = { L"miniature: cache di Windows (thread)", L"miniature: WIC (thread)",
+                                         L"miniature: shell (thread)", L"miniature: icone grandi (thread)" };
+        for (int k = 0; k < 4; k++)
+            if (A.th.n[k]) {
+                wchar_t ex[48];
+                _snwprintf(ex, 47, L" (%d)", A.th.n[k]); ex[47] = 0;
+                s.row(src[k], L"media %.2f ms%s", A.th.ms[k] / A.th.n[k], ex);
+            }
+        s.row2(L"miniature: texture (thread UI, per frame)", A.th.texMs, A.th.texMax);
+        if (A.th.atlasMs > 0) s.row(L"miniature: creazione dell'atlante (UI)", L"%.2f ms%s", A.th.atlasMs, L"");
+        s.row2(L"griglia: risultati e richieste (UI)", A.th.syncMs, A.th.syncMax);
+        s.row2(L"griglia: disegno delle voci (UI)", A.th.cellsMs, A.th.cellsMax);
+        s.rowf(L"miniature: in memoria", L"%d in RAM (%.0f MB) · %d sulla GPU (%.0f MB)", A.th.inRam, A.th.ramMB,
+               A.th.onGpu, A.th.vramMB);
+        if (A.th.firstMs > 0) s.row(L"miniature: prima schermata completa", L"%.0f ms%s", A.th.firstMs, L"");
+    }
+    if (A.menuItems) {
+        wchar_t ex[32];
+        _snwprintf(ex, 31, L" (%d voci)", A.menuItems); ex[31] = 0;
+        s.row(L"menu della shell: costruzione (thread)", L"%.1f ms%s", A.menuMs, ex);
+    }
+    if (A.verbItems) {
+        wchar_t ex[32];
+        _snwprintf(ex, 31, L" (%d voci)", A.verbItems); ex[31] = 0;
+        s.row(L"comando della shell: preparazione (thread)", L"%.1f ms%s", A.verbMs, ex);
+    }
+    s.rowf(L"icone", L"%d px · %d caricate · %d fallite · media %.2f ms", I.size, I.loaded, I.failed,
+           (I.loaded + I.failed) ? I.totalMs / (I.loaded + I.failed) : 0.0);
+}
+
 // Il contenuto della finestra di [z]f: riquadri, barra laterale, cornice, pannello F12 e pannelli sovrapposti,
 // dal fondo già pulito e dai quad già mappati (render). Il menu del launcher non lo disegna (A.menuWin)
-static void drawWindow(double dt, double now) {
+static void appDrawWindow(double dt, double now) {
     thumbsBeginFrame(); // risultati arrivati e potature delle miniature: della finestra, una volta per frame
     panesDraw(dt, now); // i riquadri non attivi, poi quello attivo (panes.cpp, paneDraw)
     drawSidebar(dt);
     panesDrawEdges();
     drawChromeTitle(dt); // ⚙, profili, ▯ e pulsanti di sistema: della finestra
 
-    // --- pannello statistiche (F12) ---
-    A.statsW = 0;
-    if (A.showStats && A.cur) {
-        struct Row { const wchar_t* label; wchar_t val[96]; bool head; };
-        Row rows[128]; // con tutte le sezioni aperte se ne usano una settantina: margine, non c'è un controllo per riga
-        int nr = 0;
-        auto head = [&](const wchar_t* t) { rows[nr].label = t; rows[nr].val[0] = 0; rows[nr].head = true; nr++; };
-        auto row = [&](const wchar_t* t, const wchar_t* fmt, double v, const wchar_t* extra) {
-            rows[nr].label = t; rows[nr].head = false;
-            _snwprintf(rows[nr].val, 95, fmt, v, extra); rows[nr].val[95] = 0; nr++;
-        };
-        double total = A.startupMs;
-        double stFirst = total - A.stWait;
-        head(L"Cartella corrente");
-        row(L"elementi", L"%.0f%s", (double)A.cur->e.size(), L"");
-        row(L"lettura", L"%.2f ms%s", A.cur->enumMs, L"");
-        row(L"chiavi di ordinamento", L"%.2f ms%s", A.cur->keyMs, L"");
-        row(L"ordinamento", L"%.2f ms%s", A.sortMs, L"");
-        row(L"filtro", L"%.2f ms%s", A.filterMs, L"");
-        {
-            rows[nr].label = L"gruppi"; rows[nr].head = false;
-            if (A.groups.empty()) wcscpy(rows[nr].val, L"—");
-            else _snwprintf(rows[nr].val, 95, L"%.2f ms · %d %s", A.groupMs, (int)A.groups.size(), A.groups.size() == 1 ? L"gruppo" : L"gruppi");
-            rows[nr].val[95] = 0; nr++;
-        }
-        auto row2 = [&](const wchar_t* t, double v, double mx) {
-            rows[nr].label = t; rows[nr].head = false;
-            _snwprintf(rows[nr].val, 95, L"%.2f ms · peggiore %.2f", v, mx); rows[nr].val[95] = 0; nr++;
-        };
-        row2(L"frame: preparazione (CPU)", A.frameMs, A.prepMax);
-        row2(L"frame: lavoro GPU (timestamp)", A.gpuMs, A.gpuMax);
-        row2(L"frame: fine disegno (con attese)", A.execMs, A.execMax);
-        row2(L"Present", A.presentMs, A.presentMax);
-        row2(L"attesa del contesto (altre finestre)", A.ctxWaitMs, A.ctxWaitMax);
-        {
-            rows[nr].label = L"messaggio più lento"; rows[nr].head = false;
-            _snwprintf(rows[nr].val, 95, L"0x%04X · %.2f ms · %d sopra 8 ms", A.slowMsg, A.slowMsgMs, A.slowMsgCount);
-            rows[nr].val[95] = 0; nr++;
-            row(L"attesa vsync più lunga", L"%.2f ms%s", A.waitMax, L"");
-        }
-        {
-            rows[nr].label = L"aggiornamento automatico"; rows[nr].head = false;
-            if (A.cur && A.cur->path.empty()) wcscpy(rows[nr].val, L"—");
-            else _snwprintf(rows[nr].val, 95, L"%s · %d notifiche · %d ricariche", A.watching ? L"attivo" : L"non attivo",
-                            A.notifyCount, A.refreshCount);
-            rows[nr].val[95] = 0; nr++;
-            // Cambiamenti tra la lettura e l'osservatore pronto (watch.cpp, WATCH_MISSED)
-            if (A.watchMissed) row(L"cambiamenti prima dell'osservatore", L"%.0f%s", (double)A.watchMissed, L"");
-            if (A.refreshCount) row(L"ultima ricarica (da notifica a schermo)", L"%.1f ms%s", A.refreshLatency, L"");
-            if (A.ourMenuMs > 0) row(L"menu contestuale: apertura", L"%.3f ms%s", A.ourMenuMs, L"");
-            if (A.colFltMenuMs > 0) row(L"menu del filtro di una colonna: apertura, con i conteggi", L"%.2f ms%s", A.colFltMenuMs, L"");
-            if (A.dropRegisterMs > 0) row(L"trascinamento: registrazione (OLE)", L"%.1f ms%s", A.dropRegisterMs, L"");
-            if (A.dropMs > 0) row(L"trascinamento: rilascio e operazione (thread)", L"%.1f ms%s", A.dropMs, L"");
-            if (A.dropUiMax > 0) row(L"trascinamento: chiamata più lenta (UI)", L"%.2f ms%s", A.dropUiMax, L"");
-            if (A.fileOpMs > 0) row(L"copia, spostamento, Cestino (thread)", L"%.1f ms%s", A.fileOpMs, L"");
-            if (A.copyNamesN > 0) {
-                wchar_t ex[32];
-                _snwprintf(ex, 31, A.copyNamesN == 1 ? L" (%d nome)" : L" (%d nomi)", A.copyNamesN); ex[31] = 0;
-                row(L"copia nella stessa cartella: nomi liberi (thread)", L"%.2f ms%s", A.copyNamesMs, ex);
-            }
-            if (g_zipLastMs > 0) {
-                wchar_t ex[48];
-                _snwprintf(ex, 47, L" (%ld voci)", (long)g_zipLastEntries); ex[47] = 0;
-                row(L"zip: directory centrale (thread)", L"%.1f ms%s", (double)g_zipLastMs, ex);
-            }
-            if (A.zipMs > 0) {
-                wchar_t ex[48];
-                _snwprintf(ex, 47, L" (%.1f MB)", A.zipBytes / 1048576.0); ex[47] = 0;
-                row(L"zip: ultima estrazione (thread)", L"%.1f ms%s", A.zipMs, ex);
-            }
-            if (DS.wake) {
-                EnterCriticalSection(&DS.lock);
-                double ms = DS.busyMs;
-                wchar_t ex[64];
-                _snwprintf(ex, 63, L" · %llu cartelle · %zu in memoria", (unsigned long long)DS.counted, DS.cache.size()); ex[63] = 0;
-                LeaveCriticalSection(&DS.lock);
-                row(L"dimensione cartelle (thread)", L"%.0f ms%s", ms, ex);
-            }
-            if (LK.wake) {
-                EnterCriticalSection(&LK.lock);
-                double ms = LK.busyMs;
-                wchar_t ex[64];
-                _snwprintf(ex, 63, L" · %llu letti · peggiore %.1f ms", (unsigned long long)LK.read, LK.maxMs); ex[63] = 0;
-                LeaveCriticalSection(&LK.lock);
-                row(L"collegamenti (thread)", L"%.1f ms%s", ms, ex);
-            }
-            if (A.sideMs > 0) row(L"barra laterale: voci locali (thread)", L"%.1f ms%s", A.sideMs, L"");
-            if (A.sideSlowN) {
-                wchar_t ex[48];
-                _snwprintf(ex, 47, L" · %d voci", A.sideSlowN); ex[47] = 0;
-                row(L"barra laterale: rete e ottiche (thread)", L"%.1f ms%s", A.sideSlowMs, ex);
-            }
-            if (A.netReconnectMs >= 0) {
-                wchar_t ex[64];
-                _snwprintf(ex, 63, L" · esito UI %.2f ms · codice %lu", A.netDoneMs, (unsigned long)A.netReconnectErr); ex[63] = 0;
-                row(L"Ricollega (dal clic, thread)", L"%.1f ms%s", A.netReconnectMs, ex);
-            }
-            if (A.favOpenMs >= 0) {
-                wchar_t ex[32];
-                _snwprintf(ex, 31, L" · codice %lu", (unsigned long)A.favOpenErr); ex[31] = 0;
-                row(L"preferito-file aperto (thread)", L"%.1f ms%s", A.favOpenMs, A.favOpenErr ? ex : L"");
-            }
-            if (g_profMergeUs > 0) row(L"profili: rilettura e unione (thread)", L"%.2f ms%s", (double)g_profMergeUs / 1000, L"");
-            if (A.themeMs >= 0) row(L"tema: ultima applicazione (UI)", L"%.3f ms%s", A.themeMs, A.themeChanged ? L" (cambiato)" : L" (uguale)");
-            if (A.fdHookMs > 0) row(L"dialoghi: notifica più lenta (UI)", L"%.3f ms%s", A.fdHookMs, L"");
-            if (g_fdJumpUs > 0) row(L"dialoghi: ultimo salto (thread)", L"%.1f ms%s", (double)g_fdJumpUs / 1000, L"");
-            int nUndo = 0, nRedo = 0;
-            undoCounts(nUndo, nRedo);
-            if (A.undoRecMs > 0 || nUndo || nRedo) {
-                rows[nr].label = L"annulla: cronologia"; rows[nr].head = false;
-                _snwprintf(rows[nr].val, 95, L"%d da annullare · %d da ripetere", nUndo, nRedo);
-                rows[nr].val[95] = 0; nr++;
-                row(L"annulla: registrazione (UI)", L"%.3f ms%s", A.undoRecMs, L"");
-            }
-            if (A.undoMs > 0) row(L"annulla o ripeti: esecuzione (thread)", L"%.1f ms%s", A.undoMs, L"");
-            if (A.shellObjMs > 0) row(L"copia, taglia, trascina, menu (UI)", L"%.2f ms%s", A.shellObjMs, L"");
-            if (A.gotoCands) {
-                wchar_t ex[48];
-                _snwprintf(ex, 47, L" (%d candidati)", A.gotoCands); ex[47] = 0;
-                row(L"Vai a: apertura", L"%.2f ms%s", A.gotoOpenMs, ex);
-                row2(L"Vai a: ricerca a ogni tasto", A.gotoSearchMs, A.gotoSearchMax);
-                if (A.gotoReadMs > 0) {
-                    _snwprintf(ex, 47, L" (%d cartelle)", A.gotoReadDirs); ex[47] = 0;
-                    row(L"Vai a: sottocartelle (sul thread)", L"%.1f ms%s", A.gotoReadMs, ex);
-                }
-            }
-            if (A.mqMax > 0) row2(L"rettangolo: aggiornamento", A.mqMs, A.mqMax);
-            row2(L"percorso: segmenti (UI, per frame)", A.crumbMs, A.crumbMax);
-            if (A.colFitMs > 0) row(L"colonne: adatta al contenuto", L"%.2f ms%s", A.colFitMs, L"");
-            if (A.prevKind) {
-                wchar_t ex[48];
-                _snwprintf(ex, 47, L" (%s)", A.prevKind); ex[47] = 0;
-                row(L"anteprima: lettura (thread)", L"%.1f ms%s", A.prevReadMs, ex);
-                row(L"anteprima: decodifica (thread)", L"%.1f ms%s", A.prevDecodeMs, L"");
-                row(L"anteprima: texture (thread UI)", L"%.2f ms%s", A.prevTexMs, L"");
-                if (A.prevLayoutMs >= 0) row(L"anteprima: impaginazione del Markdown (UI)", L"%.2f ms%s", A.prevLayoutMs, L"");
-                if (A.textCopyMs >= 0) {
-                    _snwprintf(ex, 47, L" (%d caratteri)", A.textCopyChars); ex[47] = 0;
-                    row(L"anteprima: copia del testo (UI)", L"%.2f ms%s", A.textCopyMs, ex);
-                }
-                row(L"atlante dei glifi: svuotato perché pieno", L"%.0f%s", (double)F.fullCount, L" volte"); // row prende un double
-                if (A.prevPaneMax > 0) row2(L"anteprima: voci di una cartella (UI, per frame)", A.prevPaneMs, A.prevPaneMax);
-                if (previewWatching() || A.prevNotifyCount || A.prevRefreshCount) { // come l'aggiornamento della lista
-                    rows[nr].label = L"anteprima: aggiornamento automatico"; rows[nr].head = false;
-                    _snwprintf(rows[nr].val, 95, L"%s · %d notifiche · %d riletture", previewWatching() ? L"attivo" : L"non attivo",
-                               A.prevNotifyCount, A.prevRefreshCount);
-                    rows[nr].val[95] = 0; nr++;
-                    if (A.prevRefreshCount) row(L"anteprima: ultima rilettura (da notifica a schermo)", L"%.1f ms%s", A.prevRefreshLatency, L"");
-                }
-            }
-            if (g_wicFirstMs > 0) row(L"primo caricamento di WIC", L"%.1f ms%s", (double)g_wicFirstMs, L" (thread: anteprima o miniature)");
-            if (A.th.threads) { // griglia: fonti delle miniature, texture, memoria, prima schermata
-                static const wchar_t* src[4] = { L"miniature: cache di Windows (thread)", L"miniature: WIC (thread)",
-                                                 L"miniature: shell (thread)", L"miniature: icone grandi (thread)" };
-                for (int k = 0; k < 4; k++)
-                    if (A.th.n[k]) {
-                        wchar_t ex[48];
-                        _snwprintf(ex, 47, L" (%d)", A.th.n[k]); ex[47] = 0;
-                        row(src[k], L"media %.2f ms%s", A.th.ms[k] / A.th.n[k], ex);
-                    }
-                row2(L"miniature: texture (thread UI, per frame)", A.th.texMs, A.th.texMax);
-                if (A.th.atlasMs > 0) row(L"miniature: creazione dell'atlante (UI)", L"%.2f ms%s", A.th.atlasMs, L"");
-                row2(L"griglia: risultati e richieste (UI)", A.th.syncMs, A.th.syncMax);
-                row2(L"griglia: disegno delle voci (UI)", A.th.cellsMs, A.th.cellsMax);
-                rows[nr].label = L"miniature: in memoria"; rows[nr].head = false;
-                _snwprintf(rows[nr].val, 95, L"%d in RAM (%.0f MB) · %d sulla GPU (%.0f MB)", A.th.inRam, A.th.ramMB,
-                           A.th.onGpu, A.th.vramMB);
-                rows[nr].val[95] = 0; nr++;
-                if (A.th.firstMs > 0) row(L"miniature: prima schermata completa", L"%.0f ms%s", A.th.firstMs, L"");
-            }
-            if (A.menuItems) {
-                wchar_t ex[32];
-                _snwprintf(ex, 31, L" (%d voci)", A.menuItems); ex[31] = 0;
-                row(L"menu della shell: costruzione (thread)", L"%.1f ms%s", A.menuMs, ex);
-            }
-            if (A.verbItems) {
-                wchar_t ex[32];
-                _snwprintf(ex, 31, L" (%d voci)", A.verbItems); ex[31] = 0;
-                row(L"comando della shell: preparazione (thread)", L"%.1f ms%s", A.verbMs, ex);
-            }
-            rows[nr].label = L"icone"; rows[nr].head = false;
-            _snwprintf(rows[nr].val, 95, L"%d px · %d caricate · %d fallite · media %.2f ms", I.size, I.loaded, I.failed,
-                       (I.loaded + I.failed) ? I.totalMs / (I.loaded + I.failed) : 0.0);
-            rows[nr].val[95] = 0; nr++;
-        }
-        {
-            wchar_t ex[32];
-            _snwprintf(ex, 31, L"%d × %d", G.w, G.h); ex[31] = 0;
-            rows[nr].label = L"risoluzione"; rows[nr].head = false;
-            wcsncpy(rows[nr].val, ex, 95); nr++;
-        }
-        {
-            // Il peso del processo, il riferimento per ogni funzione nuova (memoria e oggetti GDI e
-            // USER, che Windows limita per processo). K32GetProcessMemoryInfo è in kernel32: nessuna
-            // DLL in più. Costa qualche microsecondo, solo con F12 aperto.
-            PROCESS_MEMORY_COUNTERS_EX pm = {};
-            pm.cb = sizeof(pm);
-            if (K32GetProcessMemoryInfo(GetCurrentProcess(), (PROCESS_MEMORY_COUNTERS*)&pm, sizeof(pm))) {
-                rows[nr].label = L"memoria: privata · working set"; rows[nr].head = false;
-                _snwprintf(rows[nr].val, 95, L"%.1f MB · %.1f MB (picco %.1f)", pm.PrivateUsage / 1048576.0,
-                           pm.WorkingSetSize / 1048576.0, pm.PeakWorkingSetSize / 1048576.0);
-                rows[nr].val[95] = 0; nr++;
-            }
-            HANDLE self = GetCurrentProcess();
-            rows[nr].label = L"oggetti GDI · USER"; rows[nr].head = false;
-            _snwprintf(rows[nr].val, 95, L"%lu (picco %lu) · %lu (picco %lu)", GetGuiResources(self, GR_GDIOBJECTS),
-                       GetGuiResources(self, GR_GDIOBJECTS_PEAK), GetGuiResources(self, GR_USEROBJECTS),
-                       GetGuiResources(self, GR_USEROBJECTS_PEAK));
-            rows[nr].val[95] = 0; nr++;
-        }
-        head(L"Avvio (dalla creazione del processo)");
-        row(L"caricamento → main", L"%.1f ms%s", A.stMain, L"");
-        {
-            rows[nr].label = L"GPU"; rows[nr].head = false;
-            _snwprintf(rows[nr].val, 95, L"%s (%s)", G.d->adapterName, kGpuPrefName[g_gpuPref]);
-            rows[nr].val[95] = 0; nr++;
-        }
-        if (A.themeStartMs >= 0) row(L"tema prima della finestra", L"%.3f ms%s", A.themeStartMs, L"");
-        row(L"finestra visibile", L"a %.1f ms%s", A.stWindow, L"");
-        bool hybrid = g_gpuPref == GPU_HYBRID;
-        if (hybrid || G.d->isWarp) {
-            double d = A.switched ? A.warpDevMs : G.d->deviceMs, w = A.switched ? A.warpSwapMs : G.swapMs;
-            row(L"WARP: device + swapchain", L"%.1f ms%s", d + w, L"");
-        }
-        if (!G.d->isWarp) {
-            row(L"GPU: device (driver)", L"%.1f ms%s", G.d->deviceMs, hybrid ? L" (in parallelo)" : L"");
-            row(L"GPU: altre risorse", L"%.1f ms%s", G.d->resMs, hybrid ? L" (in parallelo)" : L"");
-            row(L"GPU: swapchain", L"%.1f ms%s", G.swapMs, L"");
-        }
-        row(L"shader", L"%.1f ms%s", g_shaderMs, g_shadersPrecompiled ? L" (precompilati)" : L" (a runtime)");
-        row(L"grafica sul thread UI", L"%.1f ms%s", A.stGfx - A.stWindow, L"");
-        row(L"font", L"%.1f ms%s", A.stFont - A.stGfx, L"");
-        row(L"attesa prima lettura", L"%.1f ms%s", A.stWait - A.stFont, L"");
-        row(L"primo frame", L"%.1f ms%s", stFirst, L"");
-        {
-            wchar_t ex[48];
-            _snwprintf(ex, 47, L" (%d glifi)", F.rasterCount); ex[47] = 0;
-            row(L"  di cui rasterizzare glifi", L"%.1f ms%s", F.rasterMs, ex);
-        }
-        row(L"contenuto visibile", L"a %.1f ms%s", total, L"");
-        if (A.stActivate >= 0) row(L"attivazione (dopo il primo frame)", L"%.1f ms%s", A.stActivate, L"");
-        if (A.iconMs >= 0) row(L"icona della finestra (dopo il primo frame)", L"%.1f ms%s", A.iconMs, L"");
-        if (I.firstAt > 0) row(L"prima icona", L"a %.1f ms%s", I.firstAt, L"");
-        if (hybrid) {
-            if (A.switched) {
-                wchar_t ex[48];
-                _snwprintf(ex, 47, L" (costo %.1f ms)", A.switchCost); ex[47] = 0;
-                row(L"passaggio WARP → GPU", L"a %.1f ms%s", A.switchAt, ex);
-            } else {
-                rows[nr].label = L"passaggio WARP → GPU"; rows[nr].head = false;
-                wcscpy(rows[nr].val, L"in attesa del driver"); nr++;
-            }
-        }
-
-        // Il pannello resta nella finestra, tra la riga del percorso e le barre della lista: con molte
-        // righe (gruppi, filtro, collegamenti, un trascinamento) o in una finestra bassa usciva in alto
-        // e le prime, le più guardate, non si vedevano. Le righe che non ci stanno in una colonna vanno
-        // in colonne affiancate, verso sinistra; se neanche così ci stanno (finestra bassa e stretta)
-        // si perdono le ultime, mai le prime. Con l'anteprima in basso scende fino alle barre
-        // dell'anteprima (pvGeom): sopra quelle della lista, con la lista bassa, restano poche righe.
-        // Con più riquadri sta in quello attivo
-        float R = A.paneX + A.paneW; // nel riquadro attivo, fino al suo bordo destro (con uno solo, la finestra)
-        float lh = (float)F.lineH + px(ui::GAP_S), colGap = px(ui::GAP_XL);
-        float pw = std::min(px(ui::STATS_W), R - 2 * A.padX - A.sbW); // anche nella finestra più stretta
-        float barsTop = A.prevBottom && A.prevW > 0 ? A.prevY + A.prevH - A.statusH : A.footY - A.footH;
-        float top = A.bodyY + px(ui::GAP_M), bottom = barsTop - px(ui::GAP_M);
-        int fit = std::max(1, (int)((bottom - top - px(ui::GAP_XL) - lh) / lh)); // righe per colonna ("F12 chiude" a parte)
-        int maxCols = std::max(1, (int)((R - 2 * A.padX - A.sbW + colGap) / (pw + colGap)));
-        constexpr int kMaxCols = 8; // le righe sono al più 128: 8 colonne bastano fino a 16 righe per colonna
-        int colLim = std::min(maxCols, kMaxCols);
-        int cols = std::min(colLim, (nr + fit - 1) / fit);
-        int per = std::min(fit, (nr + cols - 1) / cols); // colonne della stessa altezza, entro fit
-        int colStart[kMaxCols] = {}, colEnd[kMaxCols] = {}, colRows = 0, nc = 0;
-        // Un titolo spostato nella colonna dopo può lasciare righe in più: una colonna ancora, se c'è posto
-        for (int s = 0; s < nr && nc < colLim; nc++) {
-            int end = std::min(nr, s + (nc >= cols - 1 ? fit : per));
-            if (end < nr && end - 1 > s && rows[end - 1].head) end--; // un titolo non resta in fondo a una colonna
-            colStart[nc] = s; colEnd[nc] = end;
-            colRows = std::max(colRows, end - s);
-            s = end;
-        }
-        cols = nc;
-        float ph = colRows * lh + px(ui::GAP_XL) + lh, pwAll = cols * pw + (cols - 1) * colGap;
-        PanelEnter e = panelEnter(A.statsOpenedAt, ui::DUR_MENU);
-        float k = e.k;
-        float sx = R - pwAll - A.padX - A.sbW, sy = barsTop - ph - px(ui::GAP_M) - e.dy; // sopra le barre in fondo
-        drawPanel(sx, sy, pwAll, ph, px(ui::R_M), k);
-        A.statsX = sx; A.statsY = sy; A.statsW = pwAll; A.statsH = ph; // per statsAt: a ciò che copre non arriva niente
-        for (int c = 0; c < cols; c++) {
-            float yy = sy + px(ui::GAP_M);
-            float lx = sx + c * (pw + colGap) + px(ui::GAP_L), vx = sx + c * (pw + colGap) + pw - px(ui::GAP_L);
-            for (int i = colStart[c]; i < colEnd[c]; i++, yy += lh) {
-                if (rows[i].head) { drawText(lx, yy, rows[i].label, (int)wcslen(rows[i].label), fadeA(C_ACCENT, k)); continue; }
-                int vn = (int)wcslen(rows[i].val);
-                if (wcscmp(rows[i].label, L"GPU") != 0) decimalComma(rows[i].val, vn); // il nome della scheda video resta com'è
-                float vw = (float)textWidth(rows[i].val, vn);
-                // Il valore vince: un'etichetta che non ci sta finisce in "…" invece di passarci sotto
-                drawText(lx + px(ui::GAP_M), yy, rows[i].label, (int)wcslen(rows[i].label), fadeA(C_DIM, k), vx - vw - px(ui::GAP_M));
-                drawText(vx - vw, yy, rows[i].val, vn, fadeA(C_TEXT, k));
-            }
-        }
-        const wchar_t* foot = L"F12 chiude";
-        drawText(sx + px(ui::GAP_L), sy + px(ui::GAP_M) + colRows * lh, foot, (int)wcslen(foot), fadeA(C_DIM, k));
-    }
+    // Il pannello F12 (core/stats.cpp) nel riquadro attivo, fino al suo bordo destro (con uno solo,
+    // la finestra). Con l'anteprima in basso scende fino alle barre dell'anteprima (pvGeom): sopra
+    // quelle della lista, con la lista bassa, restano poche righe
+    if (A.cur) drawStats(A.paneX + A.paneW, A.bodyY, A.prevBottom && A.prevW > 0 ? A.prevY + A.prevH - A.statusH : A.footY - A.footH);
+    else A.statsW = 0;
 
     drawDrop(); // destinazione del trascinamento, sopra liste e barre
     drawTabDrag(dt); // la scheda trascinata: dove sta, le guide e il suo cartellino
@@ -837,138 +674,3 @@ static void drawWindow(double dt, double now) {
     if (A.menu.open) drawMenu(dt); // sopra a tutto
     else drawTooltip();
 }
-
-static void render() {
-    // Si disegna di nuovo quando il device nuovo è pronto (gpuRecovered rimette A.dirty). Senza A.dirty
-    // il ciclo dei messaggi non gira a vuoto: senza l'oggetto d'attesa della swapchain (Windows 7 e 8)
-    // chiamerebbe render di continuo; anche ciò che il ciclo guarda con A.dirty (animating): A.animActive
-    // e lo scorrimento in corso, che render porta avanti solo a frame disegnato. Lo scorrimento arriva
-    // subito dov'era diretto; il resto lo riaccende chi anima, dopo il ripristino
-    if (A.gpuLost) { g_vsyncToken = false; A.dirty = false; A.animActive = false; A.scrollY = A.scrollTarget; return; }
-    if (g_inPane) { A.dirty = true; return; } // App è l'anteprima (PaneScope): si disegna all'uscita, non con lo stato scambiato
-    // Senza render target per un ridimensionamento col device perso non si arriva al Present, che
-    // è dove la perdita si vede: la si guarda qui (una chiamata al device, solo in questo caso)
-    if (!G.rtv && G.dev && G.dev->GetDeviceRemovedReason() != S_OK) { gpuLost(G.dev->GetDeviceRemovedReason()); return; }
-    if (G.w <= 0 || G.h <= 0 || !G.rtv) { A.dirty = false; return; }
-    if (G.waitable && !g_vsyncToken) {
-        double tw = nowMs();
-        WaitForSingleObjectEx(G.waitable, 100, TRUE);
-        noteVsyncWait(nowMs() - tw);
-    }
-    g_vsyncToken = false;
-    g_frame++; // le caselle di testo disegnate qui sotto si cliccano (TextField::at)
-
-    // Il contesto è di tutte le finestre (gfx.cpp, GDev): da qui al Present ci disegna solo questa.
-    // Preso prima del layout, che può già caricare un glifo nuovo nell'atlante: così l'attesa è
-    // tutta qui, misurata a parte, e non entra nel tempo del frame
-    double tLock = nowMs();
-    CtxLock ctxLock(G.d);
-    A.ctxWaitMs = nowMs() - tLock;
-    if (A.ctxWaitMs > A.ctxWaitMax) A.ctxWaitMax = A.ctxWaitMs;
-    if (A.ctxWaitMs > ui::LOG_FRAME) hitchLog("attesa contesto D3D", 0, A.ctxWaitMs);
-
-    double t0 = nowMs();
-    // Dopo una pausa il primo frame di un'animazione avanza di un vsync, non del tempo trascorso
-    double dt = (A.prevAnimating && A.lastFrame > 0) ? std::min(50.0, t0 - A.lastFrame) : 16.7;
-    A.lastFrame = t0;
-    A.animActive = false;
-
-    // scorrimento morbido (solo rotellina)
-    A.scrollY = approach(A.scrollY, A.scrollTarget, dt, ui::TAU_SCROLL, 0.5f); // senza animazioni: subito
-
-    if (!A.menuWin) { // il menu del launcher non ha lista né anteprima
-        layout();
-        clampScroll();
-        previewSync(); // la voce sotto il cursore è cambiata: si chiede l'anteprima (su un thread)
-        hoverFollowList(); // la lista si è spostata sotto il mouse fermo: l'hover la segue
-    }
-
-    float W = (float)G.w, H = (float)G.h;
-
-    G.ctx->OMSetRenderTargets(1, &G.rtv, nullptr);
-    D3D11_VIEWPORT vp = { 0, 0, W, H, 0, 1 };
-    G.ctx->RSSetViewports(1, &vp);
-    uint32_t bg = A.menuWin ? C_MENU : C_BG; // il menu riempie tutta la sua finestra
-    float clear[4] = { (bg & 0xff) / 255.f, ((bg >> 8) & 0xff) / 255.f, ((bg >> 16) & 0xff) / 255.f, 1 };
-    G.ctx->ClearRenderTargetView(G.rtv, clear);
-    float cbData[4] = { 1.0f / W, 1.0f / H, 0, 0 };
-    G.ctx->UpdateSubresource(G.d->cb, 0, nullptr, cbData, 0, 0);
-    UINT stride = sizeof(Vtx), off = 0;
-    G.ctx->IASetInputLayout(G.d->il);
-    G.ctx->IASetVertexBuffers(0, 1, &G.vb, &stride, &off);
-    G.ctx->IASetIndexBuffer(G.d->ib, DXGI_FORMAT_R16_UINT, 0);
-    G.ctx->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
-    G.ctx->VSSetShader(G.d->vs, nullptr, 0);
-    G.ctx->VSSetConstantBuffers(0, 1, &G.d->cb);
-    G.ctx->PSSetShader(G.d->ps, nullptr, 0);
-    ID3D11ShaderResourceView* srvs[5] = { G.atlasSrv, G.iconSrv, G.prevSrv, G.thumbSrv[0], G.thumbSrv[1] };
-    G.ctx->PSSetShaderResources(0, 5, srvs);
-    G.ctx->PSSetSamplers(0, 1, &G.d->samp);
-    float bf[4] = { 0, 0, 0, 0 };
-    G.ctx->OMSetBlendState(G.d->blend, bf, 0xffffffff);
-    G.ctx->RSSetState(G.d->rs);
-    bool timing = A.showStats && G.d->tsDisjoint && G.d->tsBegin && G.d->tsEnd;
-    if (timing) { G.ctx->Begin(G.d->tsDisjoint); G.ctx->End(G.d->tsBegin); }
-    mapVB();
-
-    double now = t0;
-    if (A.menuWin) { if (A.menu.open) drawMenu(dt); } // il menu del launcher: solo lui (launcher.cpp)
-    else drawWindow(dt, now);
-    flushQuads(false);
-    A.frameMs = nowMs() - t0; // tempo CPU per costruire e inviare il frame (senza l'attesa del contesto)
-
-    // Con F12 aperto: aspetta che la GPU (o WARP sui thread della CPU) abbia finito davvero.
-    // Costa latenza, per questo non è sempre attivo.
-    if (timing) { G.ctx->End(G.d->tsEnd); G.ctx->End(G.d->tsDisjoint); }
-    if (A.frameMs > A.prepMax) A.prepMax = A.frameMs;
-    if (A.frameMs > ui::LOG_FRAME) hitchLog("frame lento (CPU)", 0, A.frameMs);
-    if (A.showStats && G.d->doneQuery) {
-        G.ctx->End(G.d->doneQuery);
-        while (G.ctx->GetData(G.d->doneQuery, nullptr, 0, 0) == S_FALSE) YieldProcessor();
-        A.execMs = nowMs() - t0;
-        if (A.execMs > A.execMax) A.execMax = A.execMs;
-        if (timing) {
-            D3D11_QUERY_DATA_TIMESTAMP_DISJOINT dj;
-            UINT64 b = 0, e = 0;
-            while (G.ctx->GetData(G.d->tsDisjoint, &dj, sizeof(dj), 0) == S_FALSE) YieldProcessor();
-            if (G.ctx->GetData(G.d->tsBegin, &b, sizeof(b), 0) == S_OK && G.ctx->GetData(G.d->tsEnd, &e, sizeof(e), 0) == S_OK &&
-                !dj.Disjoint && dj.Frequency) {
-                A.gpuMs = (double)(e - b) * 1000.0 / (double)dj.Frequency;
-                if (A.gpuMs > A.gpuMax) A.gpuMax = A.gpuMs;
-            }
-        }
-    }
-    double tp = nowMs();
-    HRESULT pr = G.swap->Present(1, 0);
-    A.presentMs = nowMs() - tp;
-#ifdef ZF_DEV
-    // Prove: ZF_GPU_PERSA=<ms> fa perdere il device (una volta per processo) alla finestra che
-    // disegna dopo <ms> dalla sua nascita, per provare il ripristino di tutte (hybrid.cpp, devLost)
-    // senza reimpostare il driver vero, che toccherebbe anche gli altri programmi. Dopo la misura
-    // di Present, e la variabile si legge una volta sola
-    static volatile LONG lostDone = 0;
-    static const int lostAfter = [] { wchar_t ms[16]; return GetEnvironmentVariableW(L"ZF_GPU_PERSA", ms, 16) - 1u < 15u ? _wtoi(ms) : -1; }();
-    if (!lostDone && lostAfter >= 0 && pr == S_OK && winAgeMs() > lostAfter && !InterlockedExchange(&lostDone, 1))
-        pr = DXGI_ERROR_DEVICE_RESET;
-#endif
-    if (pr == DXGI_ERROR_DEVICE_REMOVED || pr == DXGI_ERROR_DEVICE_RESET) {
-        gpuLost(pr == DXGI_ERROR_DEVICE_REMOVED ? G.dev->GetDeviceRemovedReason() : pr);
-        return; // render azzera A.dirty finché la GPU è persa, e gpuRecovered lo rimette: il primo frame del device nuovo ridisegna tutto
-    }
-    // Il primo Present su una swapchain nuova della GPU (passaggio da WARP, ripristino, finestra nuova) è lento per il
-    // driver, ogni volta: lo si registra col suo nome, così nel log non sembra un rallentamento nuovo
-    if (A.presentMs > ui::LOG_FRAME) hitchLog(A.firstGpuPresent ? "primo Present GPU" : "Present lento", 0, A.presentMs);
-    A.firstGpuPresent = false;
-    if (A.showStats && A.presentMs > A.presentMax) A.presentMax = A.presentMs;
-    A.dirty = false;
-#ifdef ZF_DEV
-    if (A.devFrames.size() < 100000) { A.devFrames.push_back((float)A.frameMs); A.devWaits.push_back((float)A.ctxWaitMs); }
-#endif
-    A.prevAnimating = animating();
-    if (!A.firstFrameDone) {
-        A.firstFrameDone = true;
-        A.startupMs = winAgeMs();
-        A.dirty = true; // un frame in più per mostrare il tempo di avvio
-    }
-}
-

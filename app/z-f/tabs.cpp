@@ -373,7 +373,7 @@ static std::string tabsSaveText() {
 }
 
 // Dove è la finestra, per riaprirla lì: "sinistra,alto,destra,basso,stato,primo piano" (placeParse,
-// main.cpp; stato 1 ingrandita, 2 ridotta a icona). Anche per il riavvio (restartKeep)
+// core/windows.cpp; stato 1 ingrandita, 2 ridotta a icona). Anche per il riavvio (restartKeep)
 static std::wstring placeText(const WINDOWPLACEMENT& p, bool active) {
     const RECT& r = p.rcNormalPosition;
     int state = p.showCmd == SW_SHOWMAXIMIZED ? 1 : p.showCmd == SW_SHOWMINIMIZED ? 2 : 0;

@@ -179,9 +179,9 @@ Nessuna voce.
   con la data intera.
 - [ ] **Coerenza e pulizia dal `/controllo tutto` del 068** (10/12, verificati sul codice; elenco
   con le righe in `build\controllo-codice.md`):
-  - tempi scritti come numeri invece che in `theme.h`: 100 ms del vsync (`main.cpp`, `render.cpp`),
+  - tempi scritti come numeri invece che in `theme.h`: 100 ms del vsync (`core/loop.cpp`, due volte),
     100 ms delle prime letture (`main.cpp:557`, uguale a `MENU_FAV_WAIT`), 50 e 16,7 di `dt`
-    (`render.cpp:871`), `Sleep(16)` (`hybrid.cpp:58`), passo di 10 ms (`launcher.cpp:383`),
+    (`core/loop.cpp:81`), `Sleep(16)` (`core/hybrid.cpp:66`), passo di 10 ms (`launcher.cpp:383`),
     `STALE_MS`/`ASK_AGAIN_MS` (`goto.cpp`), `kThUploadMs` (`thumbs.cpp`); numeri visivi: `w * 0.6f`
     (`options.cpp:621`), minimo 2 px dello spinner (`core/draw.cpp`), tolleranza 2 px
     (`preview.cpp:2240`), `drawField` con `scale` invece di `px()` (`core/text.cpp`);
@@ -234,7 +234,7 @@ Nessuna voce.
 
 - [ ] **GPU e WARP, dalla revisione del rilascio 1.0.0-beta.13** (rimandati da Zyruel il 9/12: casi
   rari dopo una GPU persa):
-  - `gpuRecovered` (`hybrid.cpp`) scarta il device nuovo mentre il WARP della finestra si costruisce
+  - `gpuRecovered` (`core/hybrid.cpp`) scarta il device nuovo mentre il WARP della finestra si costruisce
     su un thread (`A.warpPending`): con due reimpostazioni di fila la finestra resta sul WARP e
     torna alla GPU solo dopo `GPU_REGAIN` (~5 s). Tenere il device più nuovo e provarlo in
     `onOwnWarp` prima di adottare il WARP;

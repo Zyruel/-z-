@@ -55,10 +55,11 @@ ciascuno, quello sulle sole righe nuove 109k.
 Fette (ogni nome è `app/z-f/<nome>.cpp`, salvo dove c'è la cartella o l'estensione):
 
 - **A**: tutto `core/` (`base.h`, `work.h`, `theme.h`, `ui.h`, `anim.h`, `app-richiami.h`,
-  `draw.cpp`, `menu.cpp`, `notice.h`, `tooltip.cpp`, `gfx.cpp`, `text.cpp`, `shader.hlsl`), con le
-  sole regole comuni (sezione 3, "Comuni e di [z]f"); di [z]f `main`, `launcher`, `app`, `app.h`,
-  `menu-extra.h`, `id.h`, `messaggi.h`, `theme.h`, `render`, `chrome`, `hybrid`, `settings`,
-  `integration`, `columns`;
+  `draw.cpp`, `menu.cpp`, `notice.h`, `tooltip.cpp`, `gfx.cpp`, `text.cpp`, `stats.cpp`,
+  `chrome.cpp`, `windows.cpp`, `hybrid.cpp`, `loop.cpp`, `shader.hlsl`), con le sole regole comuni
+  (sezione 3, "Comuni e di [z]f"); di [z]f `main`, `launcher`, `app`, `app.h`, `menu-extra.h`,
+  `win-extra.h`, `id.h`, `messaggi.h`, `theme.h`, `render`, `chrome`, `settings`, `integration`,
+  `columns`;
 - **B**: `input`, `listmouse`, `menu`, `options`, `goto`, `tooltip-extra.h`, `tooltip`, `sidebar`,
   `crumbs`, `tabs`, `tabdrag`, `panes`, `profiles`;
 - **C**: `listing`, `watch`, `icons`, `thumbs`, `preview`, `dirsize`, `links`, `lnk`;
@@ -138,7 +139,7 @@ c'è niente di [z]f: un nome di [z]f (`A.`, `ZF_VERSION`, `WinLive`, un `WM_APP_
 - **Ciò che deve stare per forza sul thread UI** (OLE: l'oggetto della shell per Copia o per
   trascinare, `shellObjectFor`; `IDropTarget`) si misura con `hitchLog` ("oggetto della shell
   lento"), perché i cicli modali della shell sono esclusi dal registro dei messaggi lenti
-  (`g_shellCalls`); il menu completo della shell e i comandi senza menu (Shift+Canc, Proprietà di
+  (`g_modalCalls`, `core/loop.cpp`); il menu completo della shell e i comandi senza menu (Shift+Canc, Proprietà di
   una o più voci, della cartella e della barra laterale, Apri con) passano dal thread del menu
   (`shellVerb`/`shellVerbPath` → `smSend` → `smRun`), non dal thread UI: `SHObjectProperties` o
   `SHOpenWithDialog` sul thread UI sono da segnalare.
@@ -193,7 +194,7 @@ c'è niente di [z]f: un nome di [z]f (`A.`, `ZF_VERSION`, `WinLive`, un `WM_APP_
 
 ### Velocità (CLAUDE.md, principio 2; DESIGN §1.2; ARCHITETTURA, "Misure e diagnostica")
 
-- Una funzione nuova ha la sua misura: una riga in F12 (`render.cpp`), un `hitchLog` con la soglia
+- Una funzione nuova ha la sua misura: una riga in F12 (`appStatsRows` in `render.cpp`; per la suite `core/stats.cpp`), un `hitchLog` con la soglia
   `LOG_*` di `theme.h` per i casi lenti, o la barra dei tempi; e in `docs/z-f/ARCHITETTURA.md` la riga
   "Misurato: …". Con `cambiati`: se c'è codice nuovo senza misura o senza la riga in
   ARCHITETTURA, si segnala.
@@ -239,7 +240,7 @@ c'è niente di [z]f: un nome di [z]f (`A.`, `ZF_VERSION`, `WinLive`, un `WM_APP_
 
 Non sono regole scritte altrove, ma i problemi che i controlli delle sessioni non trovavano e
 la revisione o il rilascio sì (7 correzioni nella 1.0.0-beta.6). Si seguono nel codice i
-messaggi che arrivano davvero (`input.cpp`, `chrome.cpp`, `options.cpp`):
+messaggi che arrivano davvero (`input.cpp`, `chrome.cpp`, `options.cpp`; quelli comuni in `core/loop.cpp`, `uiWndProc`):
 
 - **Doppio clic** (`CS_DBLCLKS`: il secondo clic arriva come `WM_LBUTTONDBLCLK`, o
   `WM_NCLBUTTONDBLCLK` nella cornice): un pulsante che apre o chiude non si richiude né si
@@ -283,7 +284,7 @@ provare solo a mano va anche in `prove\da-verificare.md`.
   `drawListItems`/`layoutItems` con `ListPane` e `PaneScope` (lista e anteprima di una cartella),
   `remapByName`, le colonne e i gruppi (`columns.cpp`: `colBucket`, `ColFilter`, `groupsBuild`),
   `MenuItem::keep`, `hereNow`/`stillAt`, `tabsSerialize`/`layoutParse`/`tabsRestore`/`panesRestore`, `panePrevText`/`panePrevApply`, `updCheck`/`updAction`/`drawUpdateIcon`/`updRestartAll`/
-  `restartLaunch`, la cornice (`chrome.cpp`). Anche due funzioni nostre quasi uguali in moduli
+  `restartLaunch`, la cornice (`core/chrome.cpp`, i pulsanti di [z]f in `chrome.cpp`). Anche due funzioni nostre quasi uguali in moduli
   diversi.
 - **Operazioni sui file** (copia, sposta, Cestino) fuori da `foRun` e senza `undoPush`; rinomina
   e nuova cartella fuori da `fsStart`.

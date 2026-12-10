@@ -1422,13 +1422,6 @@ static int fmtDate(uint64_t ft64, wchar_t* buf) {
     return _snwprintf(buf, 31, L"%02u/%02u/%04u %02u:%02u", st.wDay, st.wMonth, st.wYear, st.wHour, st.wMinute);
 }
 
-// Virgola decimale all'italiana: solo i punti tra due cifre (un nome come "GeForce 5070.Ti" non c'è,
-// ma un "x.y" fuori dai numeri resta com'è)
-static void decimalComma(wchar_t* s, int n) {
-    for (int k = 1; k + 1 < n; k++)
-        if (s[k] == L'.' && iswdigit(s[k - 1]) && iswdigit(s[k + 1])) s[k] = L',';
-}
-
 static int fmtSize(uint64_t b, wchar_t* buf) {
     if (b < 1024) return _snwprintf(buf, 31, L"%llu B", (unsigned long long)b);
     const wchar_t* u[] = { L"KB", L"MB", L"GB", L"TB" };

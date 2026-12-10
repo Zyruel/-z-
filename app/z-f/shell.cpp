@@ -5,7 +5,6 @@
 // Il menu è quello vero di Explorer (IContextMenu), con tutte le estensioni installate.
 // COM/OLE si inizializza solo al primo uso: l'avvio non ne paga il costo.
 
-static thread_local int g_shellCalls = 0;          // cicli modali sul thread UI (trascinamento, menu di Windows): il registro dei rallentamenti li ignora
 // Questa finestra ha messo file negli appunti (copia/taglia): gli appunti OLE sono del thread che li
 // ha messi, e alla chiusura li consegna a Windows (WM_DESTROY)
 static thread_local bool g_clipboardOwner = false;
@@ -82,7 +81,7 @@ static std::vector<uint32_t> selectedEntries() {
 // sfondo della cartella se items è vuoto (solo ciò che la vista sa creare). I menu e i comandi della
 // shell lo costruiscono sul loro thread (smMenuFor).
 // Tocca il disco (una ParseDisplayName per voce): si misura qui, perché i messaggi che passano dalla
-// shell sono esclusi dal registro dei messaggi lenti (g_shellCalls)
+// shell sono esclusi dal registro dei messaggi lenti (g_modalCalls, core/loop.cpp)
 static void* shellObjectFor(const std::vector<uint32_t>& items, REFIID riid) {
     if (!A.cur || !oleReady()) return nullptr;
     double t0 = nowMs();

@@ -101,7 +101,16 @@ dice dove).
     accanto alla struttura (`core/work.h`); le generazioni con `workGen`;
   - `TextField` e `drawField` (anche il suggerimento a campo vuoto, "Cerca…"), `drawTextMarked`
     per evidenziare le lettere trovate da una ricerca, il testo negli appunti con `clipSetText` e
-    `clipAskText` (su un thread, con l'esito alla finestra), in `core/text.cpp`.
+    `clipAskText` (su un thread, con l'esito alla finestra), in `core/text.cpp`;
+  - il frame e il ciclo dei messaggi (`render`, `loopStep`, `core/loop.cpp`): la classe della
+    finestra ha `uiWindowProc`, che misura i messaggi e dà a `uiWndProc` quelli comuni (area non
+    client, dimensione, DPI, GPU) e all'app gli altri (`appWndProc`); il contenuto lo disegna
+    `appDrawWindow`;
+  - il pannello F12 (`drawStats`, `core/stats.cpp`), con le righe dell'app in `appStatsRows`;
+  - la cornice (`core/chrome.cpp`): area non client, – □ ×, menu di sistema, icona della finestra;
+    i punti della barra del titolo che sono dell'app li dice `appTitleHit`;
+  - le finestre del processo (`core/windows.cpp`): `winsEach`, le impostazioni alle altre con
+    `winsShare`, `WinStart` e il posto con `winPlaceSet`.
 - **Commenti:** spiegano il perché, non il cosa, in italiano.
 - **Modifiche ai file con lo strumento Edit**, anche quando sono tante nello stesso file. Gli
   script (Python, `sed -i`) solo per un cambio meccanico uguale su molti file: nella 1.0.0-beta.6

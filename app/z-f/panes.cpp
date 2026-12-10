@@ -290,10 +290,9 @@ static void panesLayout() {
     }
 }
 
-// Durante WM_DPICHANGED la scala nuova non è ancora in A.scale (onDpi viene dopo il SetWindowPos che
+// Durante WM_DPICHANGED la scala nuova non è ancora in A.scale (uiWndProc rifà la scala dopo il SetWindowPos che
 // porta la finestra al rettangolo suggerito): i minimi si calcolano con quella di arrivo, per un
-// fattore, perché tutte le loro misure sono px(). 0: fuori da WM_DPICHANGED
-static thread_local float g_dpiTo = 0;
+// fattore, perché tutte le loro misure sono px() (g_dpiTo, del motore: core/loop.cpp)
 static float minScaleK() { return g_dpiTo > 0 ? g_dpiTo / A.scale : 1.0f; }
 
 // La misura minima dell'area interna con questi riquadri (WM_GETMINMAXINFO): stringendo la

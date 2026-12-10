@@ -746,7 +746,7 @@ static void dragRun(IDataObject* obj, DWORD allowed) {
     menuClose();
     DD.own = true;
     SetTimer(A.hwnd, 8, ui::DRAG_TICK, nullptr); // il ciclo principale resta fermo nel ciclo modale
-    g_shellCalls++;                              // ciclo modale: il tempo è dell'utente
+    g_modalCalls++;                              // ciclo modale: il tempo è dell'utente
     DWORD eff = 0;
     SHDoDragDrop(A.hwnd, obj, nullptr, allowed, &eff);
     DD.own = false;

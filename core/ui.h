@@ -61,6 +61,7 @@ struct UiState {
     // Animazioni: brevi (≈ 60–150 ms) e solo con uno scopo. Disattivabili (animazioni=0).
     bool animations = true;
     bool animActive = false;          // qualcosa si sta ancora muovendo: serve un altro frame
+    bool prevAnimating = false;       // il frame di prima animava: il prossimo avanza del tempo trascorso (render)
     double lastFrame = 0;
     bool firstFrameDone = false;
     bool trackingMouse = false;
@@ -89,13 +90,13 @@ struct UiState {
     double slowMsgMs = 0, waitMax = 0; UINT slowMsg = 0; int slowMsgCount = 0;
     bool showStats = false;       // F12
     double statsOpenedAt = 0;     // per la dissolvenza d'apertura del pannello F12
-    float statsX = 0, statsY = 0, statsW = 0, statsH = 0; // pannello F12 all'ultimo frame (render.cpp; statsW 0: chiuso)
+    float statsX = 0, statsY = 0, statsW = 0, statsH = 0; // pannello F12 all'ultimo frame (drawStats in core/stats.cpp; statsW 0: chiuso)
 
     // Avvio: istanti misurati dalla creazione del processo (ms)
     double startupMs = 0;
     double stMain = 0, stWindow = 0, stGfx = 0, stFont = 0, stWait = 0, stFirst = 0;
     double stActivate = -1;      // attivazione dopo il primo frame (primo fuoco: Windows avvia il Text Input Framework)
-    double iconMs = -1;          // ultima icona della finestra caricata (appIconSet: dopo il primo frame, cambio di DPI)
+    double iconMs = -1;          // ultima icona della finestra caricata (winIconSet: dopo il primo frame, cambio di DPI)
 
     // impostazioni.txt prima del suo arrivo (settings.cpp, settingsSave): le impostazioni all'avvio e
     // le chiavi cambiate intanto. Della finestra: ognuna legge il file al suo avvio
@@ -114,6 +115,7 @@ struct UiState {
 
     // Misure comuni del layout (pixel, aggiornate a ogni frame)
     float rowH = 0, statusH = 0, sbW = 0, padX = 0;
+    float tabH = 0, capW = 0;  // barra del titolo (in [z]f la fila delle schede): altezza, larghezza di – □ × (core/chrome.cpp)
 
     // Il menu nostro e le sue misure (F12: apertura del menu della shell e del nostro, voci)
     PopupMenu menu;

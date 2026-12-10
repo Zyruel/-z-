@@ -11,6 +11,25 @@ schermo (`/prove-schermo`) o con gli script. Le voci vecchie si segnano quando u
 le incontra. Le idee per dopo sono in `docs/z-f/idee.md`, le piccole cose da sistemare in
 `docs/z-f/da-sistemare.md`; le versioni vecchie sono in `build\` (`z-f-0.N.exe`).
 
+## Frame, messaggi, F12, cornice, GPU e finestre nel motore (prompt 078, z-f-dev, dicembre 2026)
+
+Provati il 10/12 dalla sessione, con la build di prima (`build\prima078\z-f-dev.exe`) e la nuova,
+senza tastiera: avvio e frame come prima (`avvio-confronto.sh`, 10 giri); due finestre nello stesso
+processo (cartelle consegnate con `finestre_separate`), GPU persa con `ZF_GPU_PERSA` (una perdita,
+due ripristini, tutte e due ridisegnano); F12 con le stesse righe nello stesso ordine; misura,
+ingrandita e ripristinata con pixel uguali (salvo i minuti dell'ora); `WM_NCHITTEST` su una griglia
+della finestra con gli stessi esiti; – □ × con i messaggi non client (riduce, ingrandisce,
+ripristina, chiude e il processo finisce). Restano, col mouse vero e la finestra davanti:
+
+- [ ] passando su □ compare il layout di Windows 11 per affiancare la finestra; sceglierne uno;
+- [ ] tasto destro sulla barra del titolo (fuori dalle schede): il menu di sistema, e le sue voci
+  (Sposta, Ridimensiona, Riduci a icona, Ingrandisci, Chiudi);
+- [ ] – □ × si accendono e si spengono sfumando sotto il mouse, × in rosso;
+- [ ] ridimensionare dal bordo e dall'angolo, e spostare dalla barra del titolo: la lista segue,
+  nessun "messaggio lento" nel registro;
+- [ ] Ctrl+N due volte, poi `finestre-prova.py tre` e `impostazioni`, `persa` con le finestre davanti;
+- [ ] il doppio clic sulla barra del titolo ingrandisce e ripristina; su una scheda no.
+
 ## Disegno, menu, tooltip e avvisi nel motore (prompt 068, z-f-dev, dicembre 2026)
 
 Provati il 10/12 dalla sessione, con la build di prima e la nuova, senza la finestra davanti (davanti
@@ -105,7 +124,7 @@ finestre: ripristino di tutte e due, "GPU ripristinata" 3,6 e 36,5 ms; il "messa
 è `WM_APP_GPU`, il ripristino già misurato in ARCHITETTURA). Non provati:
 
 - [ ] **Gli oggetti USER del processo** (Gestione attività, colonna Oggetti USER) con 20 finestre
-      aperte e chiuse: non crescono (le icone si liberano in `appIconRelease`).
+      aperte e chiuse: non crescono (le icone si liberano in `winIconRelease`).
 - [ ] **WARP suo su un thread:** il caso (device nuovo che va ma non per questa finestra) non si
       riproduce con `ZF_GPU_PERSA`; letto nel codice, non provato. Nessuna misura di quanto
       bloccava prima.

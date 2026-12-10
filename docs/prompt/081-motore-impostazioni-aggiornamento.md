@@ -1,5 +1,5 @@
 # 081 · Il motore in core/: impostazioni, aggiornamento, icone, scorciatoie; il programma minimo
-Stato: pronto · Dopo: 078, 070 · In parallelo con: — · Esecuzione: Sonnet, sforzo alto
+Stato: pronto · Dopo: 070 (il 078 è chiuso) · In parallelo con: — · Esecuzione: Sonnet, sforzo alto
 
 ## Obiettivo
 Il salvataggio dei file (`saveDataAsync`), le impostazioni comuni, l'aggiornamento, le icone della
@@ -23,7 +23,10 @@ già con repository e prefisso del tag come parametri (070).
    con `appSettingsText`/`appSettingsApply`; la cartella dei dati da `ZF_ID`); `update.cpp` (il
    riavvio con le schede con `appRestartSave`/`appRestartLoad`, i testi dal nome dell'app);
    `icons.cpp` (con `WinLive : WinLiveExtra`); le scorciatoie (`core/shortcuts.cpp`,
-   `appShortcuts`, `appMenuRun`).
+   `appShortcuts`, `appMenuRun`); i numeri dei timer del motore in un intervallo loro in
+   `core/base.h`, come i `WM_APP` (oggi `TIMER_GPU` 4 e `TIMER_GPU_LOST` 13 sono in mezzo a quelli
+   di [z]f, 1–24 in `input.cpp`), con i timer del tooltip gestiti da `uiWndProc` (deciso da Zyruel
+   il 10/12/2026, nel 078).
 3. `prove\motore-minimo.cpp`: include solo `core/`, definisce i richiami vuoti o minimi, apre una
    finestra con un pannello, un menu, un tooltip e un avviso; `build.bat prova` lo compila.
 4. CLAUDE.md (con il sì di Zyruel: anche "Scorciatoie") e `docs/z-f/ARCHITETTURA.md`.

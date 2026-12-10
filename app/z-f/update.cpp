@@ -535,7 +535,7 @@ static void updAction() {
 // Le finestre del processo che si riaprono dopo l'aggiornamento, la principale per prima: la
 // riapre la riga di comando (restartLaunch), le altre lei (riavvio-<pid>.txt, onStartTabs)
 struct RestartWin {
-    std::wstring place; // "sinistra,alto,destra,basso,stato,primo piano" (placeParse, main.cpp)
+    std::wstring place; // "sinistra,alto,destra,basso,stato,primo piano" (placeParse, core/windows.cpp)
     bool main;          // la finestra principale: va per prima
     std::string tabs;   // tabsSaveText
 };

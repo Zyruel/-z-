@@ -216,7 +216,7 @@ static void winStateFree() {
     panesFree();
     gfxRelease(G);
     oleDone();
-    appIconRelease();
+    winIconRelease();
     winDelete(t_app);
     t_ui = nullptr; // era dentro App
     winDelete(t_f);
@@ -260,20 +260,8 @@ static volatile LONG g_winsOpen = 0;
 static HANDLE g_winsGone = nullptr;   // evento: l'ultima finestra ha finito
 static HINSTANCE g_inst = nullptr;
 static float g_sysScale = 1;          // scala del sistema, per la misura della finestra prima di conoscerne lo schermo
-static HANDLE g_hwTh = nullptr;       // il thread del driver: con solo GPU parte prima della prima finestra, nell'ibrido dopo WARP
-
-// Le finestre vive, per i messaggi a tutte (impostazioni, profili scritti), anche dai thread di
-// lavoro. Una finestra entra appena creata (winRun) ed esce all'inizio di WM_DESTROY (winsRemove):
-// un messaggio mandato con il lock preso trova la finestra viva, e quello rimasto in coda lo
-// libera workDrain. Il lock si tiene solo per PostMessage, che non aspetta
-static std::vector<WinEntry> g_wins;  // con g_winsLock
-static CRITICAL_SECTION g_winsLock;
-
-static void winsEach(const std::function<void(HWND, const std::shared_ptr<WinLive>&)>& f) {
-    EnterCriticalSection(&g_winsLock);
-    for (const WinEntry& w : g_wins) f(w.hwnd, w.live);
-    LeaveCriticalSection(&g_winsLock);
-}
+// L'elenco delle finestre vive (g_wins, winsEach), le impostazioni mandate alle altre (winsShare) e il
+// posto di una finestra (placeParse, winPlaceSet) sono del motore: core/windows.cpp
 
 // Una finestra comincia a chiudere (WM_DESTROY, una volta): true se è l'ultima del processo, e
 // nessun'altra sta partendo
@@ -301,69 +289,6 @@ static void othersPost(UINT msg, WPARAM wp) {
     }
 }
 
-// Le impostazioni di [z]f cambiate da quando il processo è partito, l'ultimo valore di ognuna
-// (settingsMerge): una finestra che si apre le riceve sopra impostazioni.txt, che può non averle
-// ancora (winRun). Con g_winsLock: chi entra in g_wins dopo un cambio le trova qui, chi c'era già
-// riceve il messaggio
-static std::string g_setShared;
-// Numero d'ordine dei cambi, con g_winsLock: la stessa impostazione cambiata insieme in due finestre
-// vale per tutte com'è l'ultima in quest'ordine, che è anche quello di g_setShared (A.setSeq)
-static uint64_t g_setSeq = 0;
-ZF_WORK(WM_APP_SETTINGS, std::string) // le righe cambiate in un'altra finestra
-
-// Le righe cambiate in questa finestra (settingsShare) a tutte le altre (wParam: il numero d'ordine).
-// Torna il numero d'ordine del cambio
-static uint64_t winsShare(const std::string& changed) {
-    HWND me = A.hwnd;
-    EnterCriticalSection(&g_winsLock);
-    uint64_t seq = ++g_setSeq;
-    settingsMerge(g_setShared, changed);
-    for (const WinEntry& w : g_wins) {
-        if (w.hwnd == me) continue;
-        workPost<WM_APP_SETTINGS>(w.hwnd, new std::string(changed), (WPARAM)seq);
-    }
-    LeaveCriticalSection(&g_winsLock);
-    return seq;
-}
-
-static void winsRemove(HWND hwnd) {
-    EnterCriticalSection(&g_winsLock);
-    g_wins.erase(std::remove_if(g_wins.begin(), g_wins.end(), [&](const WinEntry& w) { return w.hwnd == hwnd; }), g_wins.end());
-    LeaveCriticalSection(&g_winsLock);
-}
-
-// Questa finestra subito sotto behind, e il primo piano a chi l'aveva prima (fgBefore): ingrandire una
-// finestra la attiva (Windows non ha un "ingrandisci senza attivare"), e SW_SHOWNOACTIVATE non
-// attiva ma mette in cima. SetForegroundWindow riesce: il processo è quello in primo piano
-static void winPutBehind(HWND behind, HWND fgBefore) {
-    if (!behind || !IsWindow(behind)) return;
-    if (GetForegroundWindow() == A.hwnd && fgBefore && fgBefore != A.hwnd && IsWindow(fgBefore)) SetForegroundWindow(fgBefore);
-    SetWindowPos(A.hwnd, behind, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
-}
-
-// Una finestra da aprire: dalla riga di comando la prima, le altre da winOpenNew, winOpenPlaced o
-// restartOpenRest
-struct WinStart {
-    std::wstring start, select, profile; // cartella (vuota: schede da riaprire o cartella utente), voce, --profilo
-    DWORD restartPid = 0;                // dopo un aggiornamento (--riavvio): la prima
-    std::vector<std::wstring> lines;     // le schede da riaprire, già lette: le altre finestre dopo un aggiornamento o un crash, o un profilo
-    bool first = false;                  // la prima del processo: avvio grafico ibrido, misure d'avvio
-    bool mainInstance = false;           // la prima del processo principale: schede.txt, aggiornamenti
-    bool probe = false;                  // --prova-avvio
-    bool thisPc = false;                 // start vuoto: Questo PC (una scheda lasciata fuori dalla finestra), non la cartella utente
-    RECT place = {};                     // dove riaprirla (aggiornamento, crash, profilo): posizione, stato, primo piano
-    int placeState = -1, placeActive = 0;
-    int show = SW_SHOWNORMAL;            // come mostrarla (la prima: come chiede chi avvia [z]f)
-    HWND opener = nullptr;               // la finestra che l'ha chiesta: l'avviso se non parte
-    HWND behind = nullptr;               // compare sotto questa, senza attivarsi: le altre di un riavvio, un crash o un profilo
-    bool options = false;                // dal menu del launcher: dopo il primo frame il pannello delle opzioni (--opzioni)
-    std::wstring notice;                 // …o un avviso (--avviso=): un file del menu del launcher che non si è aperto
-    // Il menu del launcher (launcher.cpp, menuWinRun): una finestra senza cornice che disegna solo il menu
-    bool menu = false, menuOnly = false; // menuOnly: il processo è partito solo per lui (--menu=), con WARP, e finisce con lui
-    int menuX = 0, menuY = 0;            // dove si apre, in coordinate dello schermo
-    double menuT0 = 0;                   // nowMs() del comando, per il tempo fino al primo frame
-};
-
 // Una finestra in più che non parte: l'avviso nella finestra che l'ha chiesta (startFailed). e 0:
 // nessun codice di Windows
 static void winStartFailed(const WinStart& s, DWORD e, const wchar_t* fail) {
@@ -373,67 +298,6 @@ static void winStartFailed(const WinStart& s, DWORD e, const wchar_t* fail) {
 }
 
 static int menuWinRun(WinStart& s); // launcher.cpp: la finestra del menu del launcher, dalla creazione alla scelta
-
-// Il device e la swapchain di una finestra che parte (A.viewWnd c'è già). first: la prima del processo
-static bool winGfxStart(bool first) {
-    bool ok = false;
-    if (!first || g_gpuPref == GPU_HW) {
-        // Una finestra in più, o la prima con solo GPU: niente ibrido, il device del processo (quello
-        // che la prima ha scelto, dopo il driver se sta partendo), con la sua swapchain
-        A.switched = true;
-        GDev* d = devForWindow();
-        ok = d && gfxAttach(G, d) && gfxCreateSwapchain(G, A.viewWnd, A.hwnd);
-        if (!ok && d) { // il device del processo non va per questa finestra: un WARP suo, finché non arriva WM_APP_GPU
-            gfxRelease(G);
-            d = gdevCreate(true);
-            ok = d && gfxAttach(G, d) && gfxCreateSwapchain(G, A.viewWnd, A.hwnd);
-            if (ok) { // come gpuRecovered: la GPU si riprova (timer 4 → onGpuReady) per GPU_REGAIN_TRIES volte
-                A.ownWarp = true;
-                A.gpuRegainTries = 0;
-                SetTimer(A.hwnd, 4, ui::GPU_REGAIN, nullptr);
-            }
-        }
-    } else {
-        // WARP: nessun driver da caricare, primo frame in poche decine di ms. È anche il device del
-        // processo finché il driver della GPU non è pronto (ibrido) o per sempre (--gpu=warp)
-        GDev* d = gdevCreate(true);
-        if (d) { gdevRef(d); devPublish(d); }
-        ok = d && gfxAttach(G, d) && gfxCreateSwapchain(G, A.viewWnd, A.hwnd);
-        if (ok && g_gpuPref == GPU_HYBRID) g_hwTh = hwStart();
-    }
-    return ok;
-}
-
-// Un giro del ciclo dei messaggi di una finestra: aspetta un messaggio (con un frame da disegnare,
-// il vsync: qualsiasi messaggio sveglia subito), esegue quelli in coda e disegna se serve. false: WM_QUIT.
-// drew: ha disegnato un frame (render può uscire senza)
-static bool loopStep(bool* drew) {
-    MSG msg;
-    if (!A.dirty && !animating()) {
-        if (GetMessageW(&msg, nullptr, 0, 0) <= 0) return false;
-        TranslateMessage(&msg);
-        DispatchMessageW(&msg);
-    } else if (G.waitable && !g_vsyncToken) {
-        // C'è un frame da disegnare: si aspetta il vsync, ma qualsiasi messaggio sveglia subito.
-        // Senza vsync per 100 ms (finestra coperta) si disegna comunque, come prima.
-        double tw = nowMs();
-        DWORD r = MsgWaitForMultipleObjectsEx(1, &G.waitable, 100, QS_ALLINPUT, MWMO_INPUTAVAILABLE);
-        if (r == WAIT_OBJECT_0) { g_vsyncToken = true; noteVsyncWait(nowMs() - tw); }
-        else if (r == WAIT_TIMEOUT) g_vsyncToken = true;
-    }
-    while (PeekMessageW(&msg, nullptr, 0, 0, PM_REMOVE)) {
-        if (msg.message == WM_QUIT) return false;
-        TranslateMessage(&msg);
-        DispatchMessageW(&msg);
-    }
-    if ((A.dirty || animating()) && (g_vsyncToken || !G.waitable)) {
-        uint64_t before = g_frame;
-        render();
-        if (drew) *drew = g_frame != before;
-    }
-    return true;
-}
-
 static int winRun(WinStart& s) {
     if (s.menu) return menuWinRun(s);
     winStateNew();
@@ -593,7 +457,7 @@ static int winRun(WinStart& s) {
             A.sideStarted = true;
             if (A.startOptions) { A.startOptions = false; optionsOpen(); } // dal menu del launcher
             if (!A.startNotice.empty()) { notice(A.startNotice, false); A.startNotice.clear(); }
-            appIconSet();
+            winIconSet();
             sideLoad();
             dropRegister(); // OLE per ricevere i file trascinati: dopo il primo frame, non all'avvio
             dirSizeQueueCurrent(); // dimensioni delle cartelle: il disco serve prima alla lista
@@ -612,7 +476,7 @@ static int winRun(WinStart& s) {
         // --prova-avvio: quando compare la prima icona vera al posto dei segnaposto (dall'avvio del processo)
         if (probeIconsFrom > 0 && (I.firstAt > 0 || nowMs() - probeIconsFrom >= (UINT)ui::PROBE_ICON_WAIT)) {
             hitchLog("prova avvio: icone", I.firstAt > 0, I.firstAt);
-            hitchLog("prova avvio: icona fin.", sysMetric(SM_CXICON), A.iconMs); // appIconSet, codice = misura grande
+            hitchLog("prova avvio: icona fin.", sysMetric(SM_CXICON), A.iconMs); // winIconSet, codice = misura grande
             probeIconsFrom = 0;
             probeFrames.reserve(kProbeFrames);
             probeFramesFrom = nowMs();
@@ -689,26 +553,6 @@ static void winOpenNew(const std::wstring& path, const std::wstring& select, con
     winLaunch(s);
 }
 
-// Posizione e stato di una finestra da riaprire: "sinistra,alto,destra,basso,stato,primo piano"
-// (stato 1 ingrandita, 2 ridotta a icona), scritto da placeText: --finestra= e riavvio-<pid>.txt
-// dopo un aggiornamento (restartLaunch, restartQueue), schede.txt dopo un crash, un profilo
-static bool placeParse(const wchar_t* p, WinStart& s) {
-    long v[6];
-    int n = 0;
-    for (; n < 6; n++) {
-        wchar_t* e = nullptr;
-        v[n] = wcstol(p, &e, 10);
-        p = e;
-        if (*p != L',') { n++; break; }
-        p++;
-    }
-    if (n != 6) return false;
-    s.place = RECT{ v[0], v[1], v[2], v[3] };
-    s.placeState = (int)v[4];
-    s.placeActive = (int)v[5];
-    return true;
-}
-
 // Dopo un aggiornamento, un crash, con riapri_schede o con un profilo: le altre finestre, ognuna al suo
 // posto e con le sue schede (A.restartRest, da onStartTabs, che le ha trovate dopo le righe
 // "finestra=" di riavvio-<pid>.txt, schede.txt o delle righe di un profilo).
@@ -742,21 +586,19 @@ static void winOpenPlaced(const std::wstring& place, std::vector<std::wstring> l
     winLaunch(s);
 }
 
-// Questa finestra al posto di un profilo (placeText): la posizione normale, poi ingrandita o no.
-// behind: la finestra sopra di lei (nullptr se è quella dove si è scelto il profilo, che allora non
-// si riduce a icona); quella in primo piano resta davanti
-static void winPlaceSet(const std::wstring& place, HWND behind) {
-    WinStart s;
-    if (!placeParse(place.c_str(), s)) return;
-    WINDOWPLACEMENT wp = { sizeof(wp) };
-    if (!GetWindowPlacement(A.hwnd, &wp)) return;
-    wp.flags = 0;
-    wp.rcNormalPosition = s.place;
-    wp.showCmd = s.placeState == 1 ? SW_SHOWMAXIMIZED : s.placeState == 2 && behind ? SW_SHOWMINNOACTIVE
-               : behind ? SW_SHOWNOACTIVATE : SW_SHOWNORMAL;
-    HWND fgBefore = GetForegroundWindow();
-    SetWindowPlacement(A.hwnd, &wp);
-    winPutBehind(behind, fgBefore);
+// --- i richiami della GPU del motore (core/hybrid.cpp) -------------------------------------------
+// Durante il nostro trascinamento, o sopra di noi quello di un altro, il passaggio alla GPU aspetta
+static bool appBusy() { return DD.own || DD.over; }
+
+// La finestra è su un device nuovo: l'atlante delle icone passa com'è dal device di prima (kept) o si
+// rifà al primo uso; la texture dell'anteprima, quelle dei riquadri non attivi e le miniature tornano
+// dalle copie in RAM
+static void appDeviceChanged(Gfx& old, bool kept) {
+    if (kept) gfxCopyRows(old, old.iconAtlas, G, G.iconAtlas, (UINT)iconRowsUsed());
+    else iconsForget();
+    previewUpload();
+    panesDeviceChanged();
+    thumbsDeviceChanged();
 }
 
 static DWORD WINAPI d3dPreload(void*) {
@@ -863,20 +705,14 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
     WNDCLASSEXW wc = {};
     wc.cbSize = sizeof(wc);
     wc.style = CS_DBLCLKS;
-    wc.lpfnWndProc = wndProc;
+    wc.lpfnWndProc = uiWindowProc; // i messaggi comuni del motore, poi appWndProc (input.cpp)
     wc.hInstance = inst;
     wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
-    wc.hIcon = LoadIconW(nullptr, IDI_APPLICATION); // la nostra arriva dopo il primo frame (appIconSet)
+    wc.hIcon = LoadIconW(nullptr, IDI_APPLICATION); // la nostra arriva dopo il primo frame (winIconSet)
     wc.hbrBackground = themeBrush(); // finché D3D non è pronto
     wc.lpszClassName = ZF_ID;
     RegisterClassExW(&wc);
-    WNDCLASSEXW wv = {};
-    wv.cbSize = sizeof(wv);
-    wv.lpfnWndProc = viewProc;
-    wv.hInstance = inst;
-    wv.hbrBackground = wc.hbrBackground;
-    wv.lpszClassName = L"z-f-view";
-    RegisterClassExW(&wv);
+    viewRegister(inst, wc.hbrBackground); // la finestra figlia della swapchain (core/hybrid.cpp)
     launcherRegister(inst);
     g_inst = inst;
 
@@ -885,7 +721,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
     ReleaseDC(nullptr, sdc);
     InitializeCriticalSection(&g_saveLock);
     InitializeCriticalSection(&g_writeLock);
-    InitializeCriticalSection(&g_winsLock);
+    winsInit();
     g_winsGone = CreateEventW(nullptr, TRUE, FALSE, nullptr);
 
     STARTUPINFOW si = {};

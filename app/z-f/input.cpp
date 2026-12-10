@@ -145,8 +145,8 @@ static bool sideHoverAt(int x, int y) {
     return changed;
 }
 
-// Il punto è nel pannello F12 (all'ultimo frame, render.cpp): come negli altri pannelli sovrapposti,
-// a ciò che sta sotto non arrivano né hover, né manina, né clic, né rotellina (DESIGN, "Pannello F12").
+// Il punto è nel pannello F12 (all'ultimo frame, drawStats in core/stats.cpp): come negli altri pannelli sovrapposti,
+// a ciò che sta sotto non arrivano né hover, né manina, né clic, né rotellina (DESIGN comune §7, "Pannello F12").
 // Menu, opzioni e "Vai a" stanno sopra di lui: con uno di loro aperto decidono loro
 static bool statsAt(int x, int y) {
     if (A.statsW <= 0 || A.menu.open || OP.open || gotoIsOpen()) return false;
@@ -325,17 +325,27 @@ static void onChar(wchar_t c) {
     A.dirty = true;
 }
 
-static void onDpi(UINT dpi) {
-    A.scale = dpi / 96.0f;
-    fontCreate(A.scale);
+// --- i richiami dei messaggi del motore (core/loop.cpp, uiWndProc) ----------------------------
+// Il DPI della finestra è cambiato (scala e carattere li ha già rifatti il motore; l'icona della
+// finestra la rifà dopo)
+static void appDpiChanged() {
     iconSetSize((int)lroundf(ui::LIST_ICON * A.scale));
     titleHoldRelease(); // larghezze tenute in pixel della scala di prima
     layout(); // in griglia il riquadro delle miniature cambia: si rifanno alla misura nuova
-    if (A.sideStarted) appIconSet(); // prima del primo frame la carica main.cpp
-    A.dirty = true;
 }
 
-static LRESULT CALLBACK wndProcImpl(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp);
+// La finestra ha una misura nuova (menu chiuso, swapchain già alla misura nuova; il frame viene dopo)
+static void appResized() {
+    titleHoldRelease(); // ingrandita o ridimensionata: le larghezze tenute non valgono più
+    if (!A.inSizeMove) sessionTouch(); // ingrandita o ridotta (col bordo: WM_EXITSIZEMOVE)
+}
+
+// Un clic o un tasto (non un modificatore tenuto premuto) mentre il menu della shell si costruisce
+static void appInput(UINT msg, WPARAM wp, LPARAM lp) {
+    if (msg == WM_LBUTTONDOWN || msg == WM_MBUTTONDOWN || msg == WM_NCLBUTTONDOWN ||
+        (msg == WM_KEYDOWN && !(lp & (1 << 30)) && wp != VK_SHIFT && wp != VK_CONTROL && wp != VK_MENU))
+        shellMenuCancel();
+}
 
 // Rotellina per gli elenchi che scorrono a righe intere (menu, "Vai a"). I touchpad di
 // precisione e le rotelle libere mandano frazioni di scatto: sommate, arrivano a una riga invece
@@ -373,42 +383,13 @@ static bool paneRenameHolds(int x, int y) {
     return A.renaming || PV.pane.renaming;
 }
 
-// Misura quanto tempo passa in ogni messaggio gestito dalla finestra principale.
-// Esclusi quelli che entrano nei cicli modali di Windows (spostamento, ridimensionamento, menu):
-// lì dentro il tempo è dell'utente, non nostro.
-// Un menu di Windows (il menu della finestra, anche da Alt+Spazio, che DefWindowProc apre dentro
-// WM_SYSCHAR) manda WM_ENTERMENULOOP: contato come i cicli della shell, esclude anche il messaggio
-// che l'ha aperto, qualunque sia.
-
-static LRESULT CALLBACK wndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
-    bool modal = msg == WM_NCLBUTTONDOWN || msg == WM_SYSCOMMAND || msg == WM_NCLBUTTONDBLCLK ||
-                 msg == WM_NCRBUTTONDOWN || msg == WM_ENTERSIZEMOVE || msg == WM_ENTERMENULOOP;
-    if (msg == WM_ENTERMENULOOP) g_shellCalls++;
-    double t0 = modal ? 0 : nowMs();
-    int shellBefore = g_shellCalls;
-    LRESULT r = wndProcImpl(hwnd, msg, wp, lp);
-    if (g_shellCalls != shellBefore) modal = true; // trascinamento o menu di Windows: tempo dell'utente
-    if (!modal) {
-        double d = nowMs() - t0;
-        if (d > A.slowMsgMs) { A.slowMsgMs = d; A.slowMsg = msg; }
-        if (d > ui::LOG_MSG_F12) A.slowMsgCount++;
-        if (d > ui::LOG_MSG) hitchLog("messaggio lento", msg, d);
-    }
-    return r;
-}
-
 // I tempi delle parti di WM_DESTROY, per WM_CLOSE che li scrive nel registro se la chiusura è lenta
 struct DestroyParts { static const int N = 5; double ms[N] = {}; double total = 0; };
 static thread_local DestroyParts t_destroy; // della finestra: una per thread (DESIGN §7)
 
-static LRESULT CALLBACK wndProcImpl(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
-    if ((msg >= WM_MOUSEFIRST && msg <= WM_MOUSELAST) || (msg >= WM_KEYFIRST && msg <= WM_KEYLAST) ||
-        msg == WM_NCLBUTTONDOWN)
-        A.lastInputAt = nowMs();
-    // Un clic o un tasto (non un modificatore tenuto premuto) mentre il menu della shell si costruisce
-    if (msg == WM_LBUTTONDOWN || msg == WM_MBUTTONDOWN || msg == WM_NCLBUTTONDOWN ||
-        (msg == WM_KEYDOWN && !(lp & (1 << 30)) && wp != VK_SHIFT && wp != VK_CONTROL && wp != VK_MENU))
-        shellMenuCancel();
+// I messaggi della finestra di [z]f, dopo quelli comuni del motore (uiWindowProc, che misura anche
+// il tempo di ognuno: core/loop.cpp)
+static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     if (msg == g_msgRestart && msg) { restartBegin(false); return 0; } // un'altra finestra ha cliccato "Aggiorna"
     if (msg == g_msgSeparate && msg) { A.separateWindows = wp != 0; A.dirty = true; return 0; } // l'interruttore in un altro processo
     if (msg == g_msgMenu && msg) { winOpenMenu((int)(short)LOWORD(lp), (int)(short)HIWORD(lp)); return 0; } // il menu del launcher (l'icona, --menu)
@@ -416,17 +397,6 @@ static LRESULT CALLBACK wndProcImpl(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     switch (msg) {
     case WM_COPYDATA: // cartella aperta da una seconda istanza di [z]f
         return onCopyData((const COPYDATASTRUCT*)lp);
-    case WM_NCCALCSIZE:
-        if (wp) return chromeNcCalcSize(hwnd, wp, lp);
-        break;
-    case WM_NCHITTEST:
-        return chromeNcHitTest(hwnd, wp, lp);
-    case WM_NCMOUSEMOVE: case WM_NCMOUSELEAVE: case WM_NCLBUTTONDOWN: case WM_NCLBUTTONUP: case WM_NCLBUTTONDBLCLK:
-        if (chromeNcMouse(hwnd, msg, wp)) return 0;
-        break;
-    case WM_NCRBUTTONUP: // spazio vuoto della barra del titolo: il menu di sistema
-        if (wp == HTCAPTION) { chromeSysMenu(hwnd, GET_X_LPARAM(lp), GET_Y_LPARAM(lp)); return 0; }
-        break;
     case WM_SETCURSOR: // manina sulla versione e sulle destinazioni, ↔ sui bordi (la finestra figlia è trasparente al mouse)
         if (LOWORD(lp) == HTCLIENT) { // sopra una casella di testo il cursore di Windows per scrivere: si clicca
             POINT c;
@@ -499,13 +469,6 @@ static LRESULT CALLBACK wndProcImpl(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         return 0;
     case WM_APP_LISTING:
         onListing((Listing*)lp);
-        return 0;
-    case WM_APP_GPU:
-        A.gpuRegainTries = 0; // un device nuovo: i tentativi di una finestra su un WARP suo ricominciano
-        onGpuReady(); // il device del processo è cambiato (driver pronto, GPU persa e ricreata)
-        return 0;
-    case WM_APP_WARP:
-        onOwnWarp((GDev*)lp, (double)wp);
         return 0;
     case WM_APP_CRUMB:
         onCrumbResult((CrumbRes*)lp);
@@ -646,12 +609,7 @@ static LRESULT CALLBACK wndProcImpl(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             if (ListPane* p = pvPane()) p->renameMerge = false;
         }
         break;
-    case WM_ENTERSIZEMOVE:
-        A.inSizeMove = true;
-        break;
-    case WM_EXITSIZEMOVE:
-        A.inSizeMove = false;
-        A.dirty = true; // l'anteprima di un'immagine si rifà alla misura finale
+    case WM_EXITSIZEMOVE: // A.inSizeMove e il frame li ha già rimessi il motore (uiWndProc)
         sessionTouch(); // la finestra si riapre dove è adesso
         break;
     case WM_APP_DIRCHANGED:
@@ -669,33 +627,7 @@ static LRESULT CALLBACK wndProcImpl(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     case WM_MOVE: // anche spostata senza trascinarla (Win+Maiusc+freccia su un altro monitor)
         if (!A.inSizeMove) sessionTouch();
         break;
-    case WM_SIZE:
-        menuClose();
-        if (A.viewWnd) MoveWindow(A.viewWnd, 0, 0, LOWORD(lp), HIWORD(lp), FALSE);
-        gfxResize(LOWORD(lp), HIWORD(lp));
-        titleHoldRelease(); // ingrandita o ridimensionata: le larghezze tenute non valgono più
-        if (!A.inSizeMove) sessionTouch(); // ingrandita o ridotta (col bordo: WM_EXITSIZEMOVE)
-        if (G.swap && LOWORD(lp) > 0) { A.dirty = true; render(); } // ridimensionamento fluido
-        return 0;
-    case WM_PAINT: {
-        PAINTSTRUCT ps;
-        BeginPaint(hwnd, &ps);
-        EndPaint(hwnd, &ps);
-        A.dirty = true;
-        return 0;
-    }
-    case WM_ERASEBKGND:
-        if (!G.swap) break; // prima di D3D: sfondo del tema disegnato da GDI
-        return 1;
-    case WM_DPICHANGED: {
-        RECT* r = (RECT*)lp;
-        g_dpiTo = HIWORD(wp) / 96.0f; // il SetWindowPos chiede i minimi (WM_GETMINMAXINFO) con la scala di arrivo
-        SetWindowPos(hwnd, nullptr, r->left, r->top, r->right - r->left, r->bottom - r->top,
-                     SWP_NOZORDER | SWP_NOACTIVATE);
-        g_dpiTo = 0;
-        onDpi(HIWORD(wp));
-        return 0;
-    }
+    // WM_SIZE, WM_PAINT, WM_ERASEBKGND, WM_DPICHANGED: del motore (uiWndProc, con appResized e appDpiChanged)
     case WM_GETMINMAXINFO: {
         MINMAXINFO* mm = (MINMAXINFO*)lp;
         float pw, ph;
@@ -736,8 +668,7 @@ static LRESULT CALLBACK wndProcImpl(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         if (wp == 23) { sessionOnTimer(); return 0; } // schede.txt dopo una serie di cambi
         if (wp == 24) { sessionReopenOver(); return 0; } // finestre riaperte dopo un crash: di nuovo "aperto="
         if (wp == 3) panesWatchTimer(3); // le liste che aspettano una rilettura, in ogni riquadro
-        if (wp == 4) { KillTimer(hwnd, 4); onGpuReady(); }
-        if (wp == 13) { KillTimer(hwnd, 13); if (A.gpuLost) devLost(G.d); return 0; } // GPU persa: nuovo tentativo (hybrid.cpp)
+        // 4 e 13 (TIMER_GPU, TIMER_GPU_LOST): del motore (uiWndProc)
         if (wp == 18) { KillTimer(hwnd, 18); g_sizeRefilter = false; if (viewUsesDirTotals()) refilterQuiet(); return 0; } // totali di cartelle arrivati, col filtro o i gruppi per Dimensione
         if (wp == 19) { onDayChange(false); return 0; } // mezzanotte: filtri e gruppi per data
         if (wp == 14) { zipOnTimer(); return 0; } // estrazione da uno zip che dura
@@ -1243,7 +1174,7 @@ static LRESULT CALLBACK wndProcImpl(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         if (closeDeferred()) return 0; // operazioni sui file in corso: si chiude quando finiscono
         // Come DefWindowProc, ma misurata: la chiusura di una finestra costava 30–55 ms senza che
         // WM_DESTROY risultasse lento (da-sistemare, 3–4/12). Se lo è, il registro divide in parti
-        // il totale, che wndProc scrive già come "messaggio lento 0x0010"
+        // il totale, che uiWindowProc scrive già come "messaggio lento 0x0010"
         double t = nowMs();
         t_destroy = DestroyParts();
         DestroyWindow(hwnd);
@@ -1273,7 +1204,7 @@ static LRESULT CALLBACK wndProcImpl(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         // una cartella da fuori arrivata intanto finirebbe in una finestra che sparisce (findMainInstance)
         RemovePropW(hwnd, kInstanceProp);
 #ifdef ZF_DEV
-        devFrameStats(); // render.cpp: anche l'ultima finestra, che non passa da winStateFree
+        devFrameStats(); // core/loop.cpp: i tempi dei frame di ogni finestra, anche l'ultima
 #endif
         winsRemove(hwnd); // niente più messaggi dalle altre finestre; quelli già in coda li libera workDrain
         InterlockedExchange(&WIN_LIVE->profClosing, 1); // profili.txt: niente più messaggi a questa finestra

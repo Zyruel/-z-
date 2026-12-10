@@ -819,3 +819,10 @@ static void drawField(TextField& f, float x, float y, float w, float h, float sc
         drawTextClipped(l + floorf(ui::GAP_S * scale), ty, hint, (int)wcslen(hint), fadeA(C_FAINT, alpha), l, r);
     rect(floorf(ox + cx), ty, line, (float)F.lineH, C_ACCENT); // cursore
 }
+
+// Virgola decimale all'italiana: solo i punti tra due cifre (un nome come "GeForce 5070.Ti" non c'è,
+// ma un "x.y" fuori dai numeri resta com'è). F12 e i numeri dell'app
+static void decimalComma(wchar_t* s, int n) {
+    for (int k = 1; k + 1 < n; k++)
+        if (s[k] == L'.' && iswdigit(s[k - 1]) && iswdigit(s[k + 1])) s[k] = L',';
+}

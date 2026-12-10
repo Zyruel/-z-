@@ -25,6 +25,12 @@
 #include "../../core/draw.cpp" // pannelli, voci e barre degli elenchi, anello di attesa, barre in fondo
 #include "../../core/menu.cpp" // il menu: misura, posto, scorrimento, tastiera, disegno
 #include "../../core/notice.h" // gli avvisi: testo, tipo, scadenza
+#include "../../core/stats.cpp" // il pannello F12: righe comuni, righe dell'app, colonne
+#include "../../core/chrome.cpp" // la cornice: area non client, – □ ×, menu di sistema, icona della finestra
+#include "win-extra.h" // i campi di [z]f in una finestra da aprire (prima di core/windows.cpp)
+#include "../../core/windows.cpp" // le finestre del processo: elenco, impostazioni alle altre, posto
+#include "../../core/hybrid.cpp" // WARP all'avvio, poi GPU; GPU persa; il device di una finestra che parte
+#include "../../core/loop.cpp" // il frame, il ciclo e i messaggi comuni della finestra (uiWindowProc)
 #include "app.h"      // stato e dichiarazioni condivise
 #include "columns.cpp" // colonne della lista: ordine, titoli, contenuto, quali si vedono
 #include "app.cpp"    // layout, selezione, navigazione, ricariche
@@ -41,7 +47,7 @@
 #include "update.cpp" // aggiornamento automatico dalle Release di GitHub, riavvio con le schede
 #include "filedlg.cpp" // dialoghi Apri e Salva nella cartella di [z]f
 #include "crumbs.cpp" // percorso a segmenti cliccabili
-#include "chrome.cpp" // cornice: barra del titolo con le schede, pulsanti
+#include "chrome.cpp" // i pulsanti di [z]f nella cornice e nella riga del percorso, appTitleHit
 #include "tooltip-extra.h" // i campi di [z]f nel tooltip del motore (prima di core/tooltip.cpp)
 #include "../../core/tooltip.cpp" // il tooltip: stato, chiusura, disegno
 #include "tooltip.cpp" // informazioni su ciò che sta sotto il mouse
@@ -58,7 +64,6 @@
 #include "tabdrag.cpp" // scheda trascinata: cambia posto, passa a un altro riquadro, divide
 #include "zipout.cpp" // dallo zip verso fuori: aprire, copiare, trascinare (estraendo su un thread)
 #include "listmouse.cpp" // selezione col rettangolo, colonne ridimensionabili
-#include "hybrid.cpp" // WARP all'avvio, poi GPU
 #include "input.cpp"  // tastiera, mouse, messaggi
 #include "main.cpp"   // avvio
 #include "launcher.cpp" // il launcher: il menu dei preferiti dell'icona, in una finestra sua (dopo main.cpp: usa le sue finestre)

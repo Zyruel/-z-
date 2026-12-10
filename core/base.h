@@ -1,6 +1,8 @@
 // [z] — base del motore: include di sistema, misura del tempo, registro dei rallentamenti, colori
 // RGBA, i messaggi interni del motore. Lo include il .cpp di ogni app subito dopo il suo id.h
 // (ZF_LOG_NAME), prima di ogni altro file; nessun altro modulo include file di sistema.
+// Altre macro che ogni app definisce per il motore: ZF_ID (il suo nome nelle classi delle finestre,
+// in id.h) e ZF_ICON (l'id della sua icona nelle risorse, prima di core/chrome.cpp).
 
 #ifndef UNICODE
 #define UNICODE
@@ -203,6 +205,8 @@ static inline uint32_t fadeA(uint32_t c, float a) {
 #define WM_APP_CLIPTEXT   (WM_APP + 48) // testo degli appunti letto da un thread: lParam ClipText*
 #define WM_APP_CLIPSET    (WM_APP + 49) // testo scritto negli appunti da un thread, o no (text.cpp): lParam ClipSet*
 #define WM_APP_WARP       (WM_APP + 50) // WARP suo di una finestra creato su un thread (hybrid.cpp): lParam GDev* (con un riferimento) o nullptr
+#define WM_APP_SETTINGS   (WM_APP + 51) // impostazioni cambiate in un'altra finestra del processo (winsShare, windows.cpp): lParam std::string*
+#define WM_APP_GPU        (WM_APP + 52) // il device del processo è cambiato: driver pronto, GPU persa e ricreata (hybrid.cpp)
 #define WM_APP_LAST       (WM_APP + 63) // l'ultimo, del motore e delle app: workDrain libera quelli fino a qui
 
 template <class T> static void safeRelease(T*& p) { if (p) { p->Release(); p = nullptr; } }

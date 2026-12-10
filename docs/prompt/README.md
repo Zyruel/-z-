@@ -8,9 +8,8 @@
 | --- | --- | --- | --- |
 | [045 · Confronto tra cartelle e navigazione collegata: design e piano](045-confronto-cartelle-design.md) | bozza | 044 | — |
 | [058 · I gruppi di preferiti: design e piano](058-gruppi-preferiti-design.md) | bozza | — | — |
-| [078 · Il motore in core/: frame, ciclo dei messaggi, F12, cornice, GPU, finestre](078-motore-frame-cornice.md) | pronto | 068 | — |
 | [070 · Rilasci e aggiornamento per app nello stesso repository](070-rilasci-per-app.md) | bozza | 066 | — |
-| [081 · Il motore in core/: impostazioni, aggiornamento, icone, scorciatoie; il programma minimo](081-motore-impostazioni-aggiornamento.md) | pronto | 078, 070 | — |
+| [081 · Il motore in core/: impostazioni, aggiornamento, icone, scorciatoie; il programma minimo](081-motore-impostazioni-aggiornamento.md) | pronto | 070 (il 078 è chiuso) | — |
 | [069 · La tabella in core/, prima parte: ordine, filtro, valori, gruppi](069-tabella-generica.md) | pronto | 081 | — |
 | [079 · La tabella in core/, seconda parte: colonne, larghezze, intestazione, menu](079-tabella-colonne.md) | pronto | 069 | — |
 | [080 · La tabella in core/, terza parte: righe, selezione, cursore, gruppi, barra del filtro](080-tabella-righe.md) | pronto | 079 | — |
