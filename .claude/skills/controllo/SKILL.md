@@ -321,11 +321,13 @@ provare solo a mano va anche in `prove\da-verificare.md`.
 - I valori citati in DESIGN.md (`PAD_X` 12, `R_M` 8…) coincidono con `theme.h`.
 - Le opzioni di `impostazioni.txt` elencate in ARCHITETTURA coincidono con quelle lette in
   `core/settings.cpp` (le chiavi del motore) e in `settings.cpp` (quelle di [z]f).
-- **Niente storia in DESIGN e ARCHITETTURA** (`docs/README.md`, righe dei due file): la regola
+- **Niente storia in DESIGN e ARCHITETTURA** (`docs/README.md`, righe di tutti i file): la regola
   scritta non è bastata, ARCHITETTURA è raddoppiata in tre rilasci. La parte meccanica la trova
-  `python .claude/skills/controllo/documenti.py [ref]` (così legge e basta): con `cambiati` sulle
-  righe cambiate rispetto a `HEAD` (o al ref dell'ambito, come l'ultimo tag), con `tutto` sui due
-  file interi. Segnala:
+  `python .claude/skills/controllo/documenti.py [ref]` (così legge e basta), lanciato dalla radice
+  della copia di lavoro che ha i documenti (per [z]t, `dev-zt`): guarda i `DESIGN.md` e
+  `ARCHITETTURA.md` di ogni cartella di `docs/` (core, z-f, z-t…), senza un elenco da tenere. Con
+  `cambiati` sulle righe cambiate rispetto a `HEAD` (o al ref dell'ambito, come l'ultimo tag), con
+  `tutto` sui file interi. Segnala:
   - DESIGN: date, "prompt NNN", chi ha scelto (Zyruel, Claude, "proposto da", `idee.md`): data e
     motivo vanno in `locale/scelte-design.md`;
   - ARCHITETTURA: date fuori da una misura, "prompt NNN", "*Provato*";

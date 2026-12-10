@@ -1,6 +1,6 @@
-"""Storia e voci lunghe in docs/z-f/DESIGN.md e docs/z-f/ARCHITETTURA.md, per /controllo.
+"""Storia e voci lunghe in tutti i DESIGN.md e ARCHITETTURA.md di docs/*/ (core, z-f, z-t…), per /controllo.
 
-I due documenti dicono com'è [z]f, non come ci si è arrivati: la storia sta in git e in
+I documenti dicono com'è l'app (o il motore), non come ci si è arrivati: la storia sta in git e in
 NOVITA.md, data e motivo delle regole di DESIGN in locale/scelte-design.md (docs/README.md).
 Scritta e basta, la regola non bastava: ARCHITETTURA è raddoppiata in tre rilasci. Questo
 script trova la parte meccanica; il resto ("prima…" che racconta il codice vecchio, il
@@ -9,23 +9,35 @@ confronto con la build di prima) lo giudica chi controlla, sulle righe segnate c
 Uso (dalla radice del repository):
   python .claude/skills/controllo/documenti.py            righe cambiate rispetto a HEAD
   python .claude/skills/controllo/documenti.py origin/main righe cambiate rispetto a un ref
-  python .claude/skills/controllo/documenti.py tutto       i due file interi
+  python .claude/skills/controllo/documenti.py tutto       i file interi
   python .claude/skills/controllo/documenti.py riallinea [ref]
 Senza "riallinea" legge e basta: non cambia nessun file.
 
-Con "riallinea" SCRIVE i due file: le voci di elenco la cui prima riga è cambiata rispetto al
+Con "riallinea" SCRIVE i file: le voci di elenco la cui prima riga è cambiata rispetto al
 ref (HEAD se manca) si riscrivono a 100 caratteri, con le continuazioni al rientro del testo
 della voce. Serve dopo aver diviso le voci lunghe con Edit, che lascia righe spezzate a caso.
 Codice, tabelle, titoli, citazioni e paragrafi non si toccano; i fine riga (CRLF o LF) restano
 quelli del file. Prima di scrivere controlla che le parole siano le stesse e che nessuna riga
 riscritta finisca con due spazi (a capo forzato): se no non scrive niente e dice dove.
 """
+import glob
 import re
 import subprocess
 import sys
 import textwrap
 
-FILES = ('docs/core/DESIGN.md', 'docs/z-f/DESIGN.md', 'docs/z-f/ARCHITETTURA.md')
+def find_files():
+    """DESIGN.md e ARCHITETTURA.md di ogni cartella di docs/ (core, z-f, z-t, e le app che verranno):
+    un elenco scritto a mano dimenticava chi arrivava dopo (docs/z-t non c'era). Le cartelle si
+    cercano nella copia di lavoro in cui si lancia lo script: in una che non ha una cartella
+    (per esempio docs/z-t su dev) quei file semplicemente non ci sono."""
+    out = []
+    for name in ('DESIGN.md', 'ARCHITETTURA.md'):
+        out += sorted(glob.glob('docs/*/' + name))
+    return tuple(p.replace('\\', '/') for p in out)
+
+
+FILES = find_files()
 
 # Oltre questa soglia una voce o un paragrafo si segnala (scelta di Zyruel; misurata sui file
 # appena asciugati, è il 95° percentile delle voci di DESIGN e l'86° di ARCHITETTURA).
