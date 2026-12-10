@@ -14,91 +14,99 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
 
 ## Da decidere
 
-- [ ] **I principi scritti due volte** (prompt 064, 10/12): i principi di `CLAUDE.md` (parte
-  della suite) e `docs/core/DESIGN.md` §1 dicono quasi le stesse cose con parole diverse
-  (leggerezza, velocità misurata, thread dell'interfaccia, pulizia, coerenza, mai interrompere).
-  Il 064 sposta e basta, non riscrive. Strade: lasciare così (CLAUDE.md per chi scrive codice,
-  DESIGN per l'interfaccia); oppure i principi in un posto solo, con un rimando dall'altro.
-- [ ] **Un thread che non parte: alcune azioni spariscono senza avviso** (`/controllo tutto` del
-  prompt 062, 10/12, dubbio: succede solo con handle o memoria esauriti). Se `workStart` torna
-  falso, il clic su "›", "Cartella delle impostazioni", Connetti/Ricollega, la rinomina, un
-  rilascio, l'anteprima e il controllo degli aggiornamenti non fanno niente e non dicono niente;
-  `favOpenStart`, `procStart` e `gotoRunLaunch` invece avvisano. Le code del processo non lo
-  gestiscono: `iconThreadStart` ricrea l'evento a ogni richiesta, `pvBigIcon` aspetta
-  `IS.shellReady` per sempre. Elenco dei punti in `build\controllo-codice.md` (Correttezza).
-  Strade: lasciare così (caso estremo); oppure un avviso d'errore comune quando `workStart` non
-  parte, più `SetEvent(IS.shellReady)` se il thread delle icone non parte.
-- [ ] **`schede.txt` tenuto da un altro programma oltre i 100 ms all'avvio: la sessione si perde**
-  (visto da Claude il 9/12 con `finestre-prova.py bloccato`, blocco di 1,5 s). La lettura
-  all'avvio (`sideFastRun`) riprova `SAVE_TRIES` volte a `SAVE_RETRY` (5 × 20 ms); poi tratta il
-  file come mancante: il crash di prima non si riconosce, le schede non si riaprono e la sessione
-  viene sovrascritta alla prima scrittura. Con un blocco di 70 ms (un antivirus) tutto torna.
-  Strade: lasciare così (un blocco di oltre 100 ms è raro); oppure, dopo i tentativi, non
-  riscrivere `schede.txt` finché non si è riuscito a leggerlo (rilettura più tardi, con un avviso).
-- [ ] **Riquadro stretto in Dettagli: il nome sparisce** (visto da Claude l'8/12 nelle prove del
-  prompt 041, z-f-dev a 100%, due riquadri affiancati con la finestra alla misura minima, ognuno
-  largo circa 340 px, tutte le colonne visibili). Le voci mostrano l'icona e "…" al posto del
-  nome, e nell'intestazione "Nome" non si vede: le altre colonne, ognuna al minimo `COL_MIN`, non
-  lasciano a Nome i suoi `COL_NAME_MIN` (DESIGN §7, "Lista"). Con i riquadri una lista stretta
-  diventa normale. Strade: nascondere da sole le colonne che non ci stanno, partendo da
-  Destinazione e Attributi; oppure alzare `PANE_MIN_W` (oggi 340, proposta di Claude) a quanto
-  serve con tutte le colonne (circa 450). Da capire se con un riquadro solo, alla finestra minima,
-  succede lo stesso (Deduzione: sì, la lista è larga circa 210 px).
-- [ ] **Riquadri: clic che oggi attivano il riquadro, o no** (dal controllo del prompt 041, 8/12;
-  casi dubbi, da chiarire se sono voluti). DESIGN §7 dice "si attiva con un clic in qualunque
-  punto", ma:
-  - un clic su ⚙ o sul pulsante dei profili, che sono della finestra, attiva anche il riquadro in
-    alto a sinistra e ne rilegge la cartella;
-  - lo spazio vuoto della fila di schede in alto di un riquadro non attivo trascina la finestra
-    (`HTCAPTION`) senza attivarlo;
-  - i tasti laterali del mouse sopra la barra del titolo arrivano come `WM_APPCOMMAND` e navigano il
-    riquadro attivo, non quello sotto il mouse (sulla lista, `WM_XBUTTONDOWN`, quello sotto);
-  - tasto destro e clic centrale sulla presa del bordo tra due riquadri (cursore ↔) attivano il
-    riquadro da quel lato e aprono il menu della lista o una scheda nuova.
-- [ ] **Riquadri: piccoli costi e attese da valutare** (dal ricontrollo del prompt 041, 8/12; casi
-  dubbi, effetto piccolo):
-  - i timer 11 e 12 dell'anteprima sono uno per la finestra: la richiesta di un riquadro non
-    attivo rimanda il "caricamento…" di quello attivo, e viceversa;
-  - i caratteri del Markdown sono della finestra (`styleReset` in `pvSetResult`): un riquadro non
-    attivo che mostra un file non Markdown fa rifare l'impaginazione a quello attivo;
-  - `panesMinSize` usa la barra laterale com'è: stringendo la finestra si ferma prima che la barra
-    ceda fino a `SIDE_MIN`;
-  - l'avviso di F6 con un riquadro solo scrive i tasti a mano invece di prenderli da `kShortcuts`.
-- [ ] **Riquadri: l'esito di un lavoro compare nel riquadro attivo quando finisce** (dal controllo
-  delle correzioni del prompt 042, 8/12; non visto a schermo). Gli avvisi dati dentro il `PaneOn`
-  di un riquadro (osservatore, lettura) vanno nella sua barra, ma gli esiti dei lavori (`onFileJob`,
-  `onFsDone`, annulla, `onZipJob`) arrivano nel riquadro attivo nel momento in cui finiscono:
-  Incolla nel riquadro A, clic su B prima della fine, e "N elementi copiati in …" compare in B.
-  "Estrazione dall'archivio…" si rinnova (`zipOnTimer`) nel riquadro attivo di quel momento: dopo
-  F6 per circa 1 s si vede in tutti e due. DESIGN §7, "Avvisi dei riquadri", dice "nel riquadro da
-  cui viene". Strade: i lavori portano l'id del riquadro che li ha chiesti (`paneActiveId` alla
-  partenza, vicino a `hereNow`) e l'esito va lì in un `PaneOn`; oppure DESIGN dice che l'esito di
-  un lavoro arriva nel riquadro attivo alla fine, dove si sta guardando.
-- [ ] **Riquadri: zip e Questo PC riletti a ogni attivazione** (dal controllo delle correzioni del
-  prompt 042, 8/12; c'era già prima). Dentro uno zip e in Questo PC non c'è un osservatore
-  (`startWatch` esce subito), quindi `A.watching` resta falso e `watchRetry` li tratta come
-  osservatori persi: ogni clic o F6 che attiva il riquadro rilegge l'archivio o le unità, su un
-  thread. Anche all'arrivo di un'unità, per uno zip su quella lettera. Strade: `watchRetry` salta
-  gli zip (F5 rilegge l'archivio se è cambiato) e Questo PC; oppure tenerlo, perché la rilettura
-  costa poco e mostra le unità o l'archivio aggiornati. Un caso dubbio dallo stesso controllo:
-  `panesDriveArrived` non fa niente se `WM_DEVICECHANGE` arriva dentro un `PaneOn`
-  (`g_paneOther`); nessun caso concreto trovato, da rimandare all'uscita o da spiegare nel commento.
-
-- [ ] **Rettangolo e Ctrl+rotellina: la lista e l'anteprima di una cartella fanno diverso** (visto da
-  Claude il 3/12 nelle prove della 1.0.0-beta.12, da chiarire se è voluto; `listmouse.cpp`, il
-  rettangolo durante lo zoom). Nella lista (2/12) un rettangolo partito dallo spazio vuoto si chiude
-  a Ctrl+rotellina, la selezione resta e muovendo non si seleziona niente fino al rilascio.
-  Nell'anteprima di una cartella (Icone piccole, partito dallo spazio vuoto dopo l'ultima voce,
-  Ctrl+rotellina con `prove\rotella.py` col tasto premuto) il rettangolo continua: l'angolo resta
-  nello stesso punto dello schermo, nella vista nuova, e muovendo verso l'alto seleziona le voci
-  che tocca, fino alle prime righe. La selezione non salta (la prova chiedeva questo), ma le due
-  liste non si comportano allo stesso modo. Deduzione di Claude il 4/12, da verificare: è la
-  stessa regola (DESIGN, "si chiude … se la vista passa tra Elenco e Dettagli o Icone";
-  `mqAxisLost` in `listmouse.cpp`), che chiude il rettangolo solo quando le linee cambiano asse;
-  nell'anteprima lo zoom restava in Icone. Se nella lista uno zoom dentro Icone lo lascia
-  continuare, la voce si toglie.
+Nessuna voce (il 10/12 Zyruel ha deciso tutte quelle che c'erano).
 
 ## Da correggere
+
+- [ ] **Riquadro stretto in Dettagli: le colonne che non ci stanno si nascondono da sole** (deciso
+  da Zyruel il 10/12, motivo: il nome è la cosa che serve di più e deve restare leggibile, e i
+  riquadri stretti devono restare possibili; motivo proposto da Claude, scelto da Zyruel; visto da
+  Claude l'8/12 nelle prove del prompt 041, z-f-dev a 100%, due riquadri affiancati con la finestra
+  alla misura minima, ognuno largo circa 340 px, tutte le colonne visibili). Le voci mostrano
+  l'icona e "…" al posto del nome, e nell'intestazione "Nome" non si vede: le altre colonne, ognuna
+  al minimo `COL_MIN`, non lasciano a Nome i suoi `COL_NAME_MIN` (DESIGN §7, "Lista"). Da fare
+  (`columns.cpp`): una colonna che non ci sta nemmeno al minimo si nasconde, nell'ordine in cui
+  oggi le colonne cedono (Destinazione, Attributi, Data creazione, Tipo, Data modifica,
+  Dimensione), e torna quando lo spazio c'è; vale anche per un riquadro solo alla finestra minima
+  (Deduzione: lì la lista è larga circa 210 px). Poi DESIGN §7, "Lista". `PANE_MIN_W` resta 340.
+- [ ] **Riquadri: quali clic attivano il riquadro** (deciso da Zyruel il 10/12; dal controllo del
+  prompt 041, 8/12). DESIGN §7 dice "si attiva con un clic in qualunque punto". Da fare:
+  - un clic su ⚙ o sul pulsante dei profili non attiva nessun riquadro e non rilegge niente (oggi
+    attiva quello in alto a sinistra e ne rilegge la cartella). Motivo: sono pulsanti della finestra,
+    non di un riquadro, e una rilettura inutile è lavoro sprecato (proposto da Claude, scelto da
+    Zyruel);
+  - un clic sullo spazio vuoto della fila di schede in alto di un riquadro non attivo lo attiva e
+    trascina la finestra (oggi trascina, `HTCAPTION`, senza attivarlo). Motivo: DESIGN dice già "in
+    qualunque punto", niente eccezioni da ricordare (proposto da Claude, scelto da Zyruel);
+  - i tasti laterali del mouse sopra la barra del titolo (`WM_APPCOMMAND`) navigano il riquadro
+    sotto il mouse, come sulla lista (`WM_XBUTTONDOWN`); oggi navigano quello attivo. Motivo: stesso
+    tasto, stesso effetto (proposto da Claude, scelto da Zyruel);
+  - tasto destro e clic centrale sulla presa del bordo tra due riquadri (cursore ↔) non fanno
+    niente: oggi attivano il riquadro da quel lato e aprono il menu della lista o una scheda nuova.
+    Non chiesto: DESIGN §7 ("Bordi") dice già che col tasto destro su un bordo non succede niente;
+    il clic centrale fa lo stesso (scelta di Claude).
+- [ ] **Riquadri: ogni riquadro con i suoi timer dell'anteprima e i suoi caratteri del Markdown**
+  (deciso da Zyruel il 10/12, motivo: un riquadro non deve mai disturbare quello attivo, anche poco;
+  motivo proposto da Claude, scelto da Zyruel; Claude consigliava di lasciarli con un commento; dal
+  ricontrollo del prompt 041, 8/12, effetto piccolo, non visto a schermo). Oggi i timer 11 e 12
+  dell'anteprima sono uno per la finestra: la richiesta di un riquadro non attivo rimanda il
+  "caricamento…" di quello attivo, e viceversa. I caratteri del Markdown sono della finestra
+  (`styleReset` in `pvSetResult`): un riquadro non attivo che mostra un file non Markdown fa rifare
+  l'impaginazione a quello attivo.
+- [ ] **Riquadri: `panesMinSize` e l'avviso di F6** (dal ricontrollo del prompt 041, 8/12; non
+  chiesto, lo dicono le regole). `panesMinSize` usa la barra laterale com'è: stringendo la finestra
+  si ferma prima che la barra ceda fino a `SIDE_MIN`, mentre DESIGN §7 vuole la somma dei minimi.
+  L'avviso di F6 con un riquadro solo scrive i tasti a mano invece di prenderli da `kShortcuts`
+  (CLAUDE.md, "Scorciatoie").
+- [ ] **Riquadri: zip e Questo PC non si rileggono a ogni attivazione** (deciso da Zyruel il 10/12,
+  motivo: si aggiornano già per altre vie, l'arrivo di un'unità e F5, e rileggerli a ogni clic è
+  lavoro sprecato; motivo proposto da Claude, scelto da Zyruel; dal controllo delle correzioni del
+  prompt 042, 8/12). Dentro uno zip e in Questo PC non c'è un osservatore (`startWatch` esce
+  subito), quindi `A.watching` resta falso e `watchRetry` li tratta come osservatori persi: ogni
+  clic o F6 che attiva il riquadro rilegge l'archivio o le unità, su un thread; anche all'arrivo di
+  un'unità, per uno zip su quella lettera. Da fare: `watchRetry` salta gli zip e Questo PC. Nello
+  stesso codice, un caso dubbio: `panesDriveArrived` non fa niente se `WM_DEVICECHANGE` arriva
+  dentro un `PaneOn` (`g_paneOther`); nessun caso concreto trovato. Da rimandare all'uscita dal
+  `PaneOn` (scelta di Claude, più sicura di un commento).
+
+- [ ] **I principi in un posto solo: `docs/core/DESIGN.md` §1** (deciso da Zyruel il 10/12, motivo:
+  una cosa in un posto, perché due testi quasi uguali prima o poi divergono e DESIGN è già il più
+  completo ed è della suite; motivo proposto da Claude, scelto da Zyruel). Oggi i principi di
+  `CLAUDE.md` (parte della suite) e DESIGN §1 dicono quasi le stesse cose con parole diverse (il
+  prompt 064 li ha spostati senza riscriverli). Da fare: DESIGN §1 tiene il testo completo, con
+  quello che c'è solo in `CLAUDE.md` (frame sotto 1 ms, `PostMessage` con il contatore di
+  generazione); `CLAUDE.md` tiene i nomi dei principi, il rimando a DESIGN §1 e le regole del codice.
+- [ ] **Un thread che non parte: un avviso comune** (deciso da Zyruel il 10/12, motivo: un'azione
+  non deve sparire senza dire niente, anche nel caso estremo, e costa poche righe in un posto solo;
+  motivo proposto da Claude, scelto da Zyruel; dal `/controllo tutto` del 062, succede solo con
+  handle o memoria esauriti). Se `workStart` torna falso, il clic su "›", "Cartella delle
+  impostazioni", Connetti/Ricollega, la rinomina, un rilascio, l'anteprima e il controllo degli
+  aggiornamenti non fanno niente e non dicono niente; `favOpenStart`, `procStart` e `gotoRunLaunch`
+  invece avvisano. Le code del processo non lo gestiscono: `iconThreadStart` ricrea l'evento a
+  ogni richiesta, `pvBigIcon` aspetta `IS.shellReady` per sempre. Elenco dei punti in
+  `build\controllo-codice.md` (Correttezza). Da fare: un avviso d'errore comune quando `workStart`
+  non parte, più `SetEvent(IS.shellReady)` se
+  il thread delle icone non parte.
+- [ ] **`schede.txt` tenuto da un altro programma oltre i 100 ms all'avvio: non sovrascriverlo**
+  (deciso da Zyruel il 10/12, motivo: la sessione salvata è un dato dell'utente e un blocco
+  momentaneo non deve cancellarla, per quanto raro; motivo proposto da Claude, scelto da Zyruel;
+  visto da Claude il 9/12 con `finestre-prova.py bloccato`, blocco di 1,5 s). La lettura
+  all'avvio (`sideFastRun`) riprova `SAVE_TRIES` volte a `SAVE_RETRY` (5 × 20 ms); poi tratta il
+  file come mancante: il crash di prima non si riconosce, le schede non si riaprono e la sessione
+  viene sovrascritta alla prima scrittura. Con un blocco di 70 ms (un antivirus) tutto torna. Da
+  fare: dopo i tentativi non si riscrive `schede.txt` finché non si è riuscito a leggerlo
+  (rilettura più tardi, con un avviso).
+- [ ] **Riquadri: l'esito di un lavoro va nel riquadro che l'ha chiesto** (deciso da Zyruel il 10/12,
+  motivo: l'avviso ha senso accanto alla cartella a cui si riferisce, e DESIGN l'aveva già deciso;
+  motivo proposto da Claude, scelto da Zyruel; dal controllo delle correzioni del prompt 042, 8/12,
+  non visto a schermo). Gli avvisi dati dentro il `PaneOn` di un riquadro (osservatore, lettura)
+  vanno nella sua barra, ma gli esiti dei lavori (`onFileJob`, `onFsDone`, annulla, `onZipJob`)
+  arrivano nel riquadro attivo nel momento in cui finiscono: Incolla nel riquadro A, clic su B
+  prima della fine, e "N elementi copiati in …" compare in B. "Estrazione dall'archivio…" si
+  rinnova (`zipOnTimer`) nel riquadro attivo di quel momento: dopo F6 per circa 1 s si vede in
+  tutti e due. DESIGN §7, "Avvisi dei riquadri", dice "nel riquadro da cui viene" e resta così. Da
+  fare: i lavori portano l'id del riquadro che li ha chiesti (`paneActiveId` alla partenza, vicino
+  a `hereNow`) e l'esito va lì in un `PaneOn`.
 
 - [ ] **Le cartelle recenti di "Vai a" sono del processo, senza lock** (`goto.cpp`, `RC`; trovato
   da `/controllo tutto` nel prompt 062, verificato sul codice il 10/12). Ogni finestra nuova
@@ -120,12 +128,14 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
   `A.tdrag.busy()` (10 punti in `input.cpp`, più `listmouse.cpp`): durante un rettangolo di
   selezione, il trascinamento di un bordo tra riquadri o di una colonna, o di un preferito, Ctrl+W
   chiude la scheda, Ctrl+P apre "Vai a", il clic centrale chiude una scheda, il tasto destro apre il
-  menu, i tasti laterali cambiano cartella. `listmouse.cpp` tiene apposta rotellina e
-  Ctrl+rotellina col rettangolo (`mqAxisLost`, `mqTick`), che DESIGN non nomina: prima di
-  correggere, chiedere a Zyruel se resta come eccezione scritta. Con la scheda in mano passano Alt+F4 e Alt+Spazio
-  (`WM_SYSKEYDOWN`, probabile). Strada: una funzione sola per "un gesto in corso" (scheda,
-  rettangolo, colonna, bordo, preferito) al posto di `A.tdrag.busy()`, e `WM_SYSKEYDOWN`/
-  `WM_SYSCHAR` fermati durante il gesto.
+  menu, i tasti laterali cambiano cartella. Rotellina e Ctrl+rotellina durante il rettangolo
+  (`mqAxisLost`, `mqTick` in `listmouse.cpp`) restano: eccezione decisa da Zyruel il 10/12 e
+  scritta in DESIGN §7 ("Rettangolo"), motivo: servono ad allungare il rettangolo oltre la parte
+  visibile, e scritte in DESIGN non sembrano un errore (proposto da Claude, scelto da Zyruel). Con
+  la scheda in mano passano Alt+F4 e Alt+Spazio (`WM_SYSKEYDOWN`, probabile). Strada: una funzione
+  sola per "un gesto in corso" (scheda, rettangolo, colonna, bordo, preferito) al posto di
+  `A.tdrag.busy()`, che lascia passare rotellina e Ctrl+rotellina solo per il rettangolo, e
+  `WM_SYSKEYDOWN`/`WM_SYSCHAR` fermati durante il gesto.
 - [ ] **`finestre-prova.py`: un comando per i numeri di F12 su una cartella, con due build** (la
   misura "lettura di una cartella grande" dei piani, come WinSxS): nel prompt 061 l'ha fatta uno
   script scritto lì (`avvia`, `posa`, attesa, F12, `png`, per ogni exe), e i numeri si leggono

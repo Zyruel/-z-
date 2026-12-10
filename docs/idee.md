@@ -216,6 +216,39 @@ proposti da Claude. Non scelti:
   aperta la tastiera è sua, come in Explorer, e la seconda voce nascerebbe confermando un nome non
   scelto (motivo proposto da Claude, confermato).
 
+### Le domande di da-sistemare: le strade non prese (10/12/2026)
+
+Zyruel il 10/12 ha deciso tutte le voci da decidere di `da-sistemare.md`, ora in "Da correggere"
+con il motivo (proposto da Claude, scelto da Zyruel). Non scelti:
+
+- **I principi lasciati in due posti** (`CLAUDE.md` per chi scrive il codice, DESIGN §1 per
+  l'interfaccia), o **in un posto solo ma in `CLAUDE.md`**, con DESIGN che rimanda lì. Scelto DESIGN
+  §1, perché una cosa sta in un posto e DESIGN è il più completo ed è della suite.
+- **Un thread che non parte lasciato senza avviso** (caso estremo, con handle o memoria esauriti):
+  scelto un avviso comune, perché un'azione non deve sparire senza dire niente.
+- **`schede.txt` bloccato oltre i 100 ms trattato come mancante** (com'è): scelto di non
+  sovrascriverlo finché non si legge, perché la sessione salvata è un dato dell'utente.
+- **L'esito di un lavoro nel riquadro attivo alla fine**, dove si sta guardando, cambiando DESIGN
+  §7: scelto il riquadro che l'ha chiesto, perché l'avviso ha senso accanto alla sua cartella.
+- **Riquadro stretto in Dettagli: `PANE_MIN_W` alzato da 340 a circa 450**, o lasciato com'è:
+  scelto di nascondere da sole le colonne che non ci stanno, perché il nome deve restare
+  leggibile e i riquadri stretti devono restare possibili (alzare il minimo allargava molto la
+  finestra minima con più riquadri e non toccava il caso con un riquadro solo).
+- **⚙ e il pulsante dei profili che attivano il riquadro sotto di loro** (com'è): scelto di no,
+  perché sono della finestra.
+- **La fila di schede di un riquadro non attivo che trascina la finestra senza attivarlo** (com'è,
+  con un'eccezione in DESIGN): scelto che lo attivi, perché DESIGN dice "in qualunque punto".
+- **I tasti laterali sopra la barra del titolo che navigano il riquadro attivo** (com'è): scelto
+  il riquadro sotto il mouse, perché lo stesso tasto fa la stessa cosa ovunque.
+- **Timer dell'anteprima e caratteri del Markdown lasciati della finestra, con un commento**
+  (consigliato da Claude per l'effetto piccolo), o corretti solo i caratteri: scelto di farli di
+  ogni riquadro, perché un riquadro non deve mai disturbare quello attivo.
+- **Zip e Questo PC riletti a ogni attivazione del riquadro** (com'è): scelto che `watchRetry` li
+  salti, perché si aggiornano già per altre vie.
+- **Rotellina e Ctrl+rotellina ferme anche durante il rettangolo**, come con la scheda in mano:
+  scelto di tenerle come eccezione scritta, perché servono ad allungare il rettangolo oltre la
+  parte visibile.
+
 ### "Vai a" esegue file e comandi: le strade non prese (Zyruel, 09/12/2026, prompt 054)
 
 Deciso (Zyruel, 09/12): percorsi *e* comandi, cartella di lavoro la cartella aperta, riga "Esegui" in

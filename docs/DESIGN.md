@@ -444,6 +444,9 @@ Preferiti ˅ │ lista     │ anteprima │ lista     │ anteprima
   - partito dallo spazio vuoto, si chiude tenendo la selezione fatta se la vista passa tra Elenco e
     Dettagli o Icone (Ctrl+rotellina col tasto premuto): le linee cambiano asse e il punto di
     partenza non ha più dove stare;
+  - durante il rettangolo gli altri ingressi non fanno niente, tranne la rotellina, che scorre la
+    lista, e Ctrl+rotellina, che cambia lo zoom: servono ad allungarlo oltre la parte visibile
+    (eccezione decisa da Zyruel il 10/12);
   - se finisce col tasto ancora premuto (Esc, un'altra cartella, il cambio di vista), fino al
     rilascio niente hover e niente tooltip;
   - clic sullo spazio vuoto sotto le righe, senza trascinare: toglie la selezione (il cursore resta).

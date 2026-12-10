@@ -11,6 +11,16 @@ schermo (`/prove-schermo`) o con gli script. Le voci vecchie si segnano quando u
 le incontra. Le idee per dopo sono in `docs/idee.md`, le piccole cose da sistemare in
 `docs/da-sistemare.md`; le versioni vecchie sono in `build\` (`z-f-0.N.exe`).
 
+## Rettangolo e Ctrl+rotellina nella lista (z-f-dev, dicembre 2026)
+
+Dalla voce di `da-sistemare.md` tolta il 10/12: lista e anteprima di una cartella passano dalla
+stessa `mqAxisLost` (`listmouse.cpp`), che chiude il rettangolo solo quando la vista cambia asse.
+Verificato sul codice, non a schermo:
+
+- [ ] **Nella lista, in Icone, un rettangolo partito dallo spazio vuoto continua dopo
+      Ctrl+rotellina** se lo zoom resta in Icone (come nell'anteprima del 3/12), e si chiude solo
+      passando a Elenco (`prove\rotella.py` col tasto premuto, in una cartella di `cartella.sh`).
+
 ## Il lavoro sui thread, gli altri moduli (prompt 062, z-f-dev, dicembre 2026)
 
 Le prove a schermo del 062 sono state fatte il 10/12; quelle che vogliono Zyruel o una rete sono in
