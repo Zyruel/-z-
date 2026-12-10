@@ -20,7 +20,6 @@
 | [069 · La tabella generica in core/, usata dai Dettagli di [z]f](069-tabella-generica.md) | bozza | 068 | — |
 | [070 · Rilasci e aggiornamento per app nello stesso repository](070-rilasci-per-app.md) | bozza | 066 | — |
 | [071 · [z]t, prima fase: finestra, elenco dei processi, aggiornamento al secondo](071-zt-scheletro.md) | bozza | 063, 069, 070 | — |
-| [072 · Il nome della suite: repository `Zyruel/-z-` e cartella `-z-`](072-rinomina-repository-cartella.md) | pronto | — | — |
 
 Il prossimo passo si sceglie con Zyruel da `docs/idee.md` e diventa un prompt qui.
 

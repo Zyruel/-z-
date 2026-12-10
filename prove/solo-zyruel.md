@@ -94,6 +94,14 @@ passata sola, con `prove\dev.bat` e una cartella di prova (`prove/cartella.sh`).
   Integrazione con Windows): l'interruttore si accende e si spegne, e la nota, più lunga di prima,
   si legge intera e va a capo bene.
 
+## La cartella rinominata in `-z-` (prompt 072, z-f, dicembre 2026)
+
+Provato da Claude il 10/12 leggendo il registro: le due opzioni sono accese e puntano alla copia
+di `z-f.exe` sul Desktop, che esiste ed è uguale a `build\z-f.exe`.
+
+- [ ] (Zyruel) **Doppio clic su una cartella del desktop e Win+E:** si apre [z]f.
+- [ ] (Zyruel) **Al prossimo accesso a Windows:** l'icona di [z]f parte da sola.
+
 ## L'icona del launcher (prompt 056, z-f-dev, dicembre 2026)
 
 Si prova con `build\z-f-dev.exe --icona` (l'icona è a parte dalla tua: classe, mutex e messaggi di

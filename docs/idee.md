@@ -107,7 +107,7 @@ chiede solo il `client_id`, senza segreto.
   lunghezza dell'indirizzo (qualche migliaio di caratteri), che obbliga a tagliare il log.
 - **B. Tutto dentro [z]f:** accesso con il device flow, token salvato cifrato, issue creata con
   WinHTTP (c'è già, in `update.cpp`). Le immagini restano senza soluzione: senza un'API per gli
-  allegati andrebbero caricate altrove, e l'utente non può scrivere in `Zyruel/-z-f`. Il permesso
+  allegati andrebbero caricate altrove, e l'utente non può scrivere in `Zyruel/-z-`. Il permesso
   `public_repo` dà lettura e scrittura del codice su tutti i repository pubblici dell'utente: è
   molto da chiedere per una segnalazione.
 - **C. Un token di Zyruel dentro l'exe:** da escludere. Il programma è pubblico, il token si

@@ -8,7 +8,7 @@ libero, con [licenza MIT](LICENSE).
 
 ## Scaricare
 
-L'ultima versione è nelle [Release](https://github.com/Zyruel/-z-f/releases): si scarica
+L'ultima versione è nelle [Release](https://github.com/Zyruel/-z-/releases): si scarica
 `z-f-<versione>.exe` e si avvia, senza installazione (conviene rinominarlo `z-f.exe` e tenerlo in
 una cartella propria: gli aggiornamenti lo sostituiscono lì). Impostazioni, preferiti e cartelle
 recenti stanno in `%APPDATA%\z-f`, in file di testo modificabili anche a mano. Serve Windows a 64

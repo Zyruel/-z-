@@ -42,7 +42,7 @@ dice dove).
 - **Versione:** `ZF_VERSION` in `src/base.h`, con il Semantic Versioning dalla 1.0
   (`1.0.0-beta.N`, `1.0.0-rc.N`, `1.0.0`, poi `1.0.1`, `1.1.0`, `2.0.0`: le regole in `/rilascio`).
   Fino alla 0.28 le versioni erano `0.N`.
-- **Repository:** `origin` = github.com/Zyruel/-z-f, **pubblico** (licenza MIT); la storia fino alla
+- **Repository:** `origin` = github.com/Zyruel/-z-, **pubblico** (licenza MIT); la storia fino alla
   1.0.0-beta.1 è nel remoto privato `archivio`, dove non si pusha più. Commit e push su `dev`.
   `main` riceve solo i rilasci, con la pull request di `/rilascio`
   (skill in `.claude/skills/rilascio`, la lancia solo Zyruel: se chiede una pull request `dev` →

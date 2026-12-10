@@ -280,7 +280,7 @@ gh release create "v$V" "build/z-f-$V.exe" "build/z-f-$V.exe.sig" \
 gh release view "v$V" --json tagName,name,isDraft,isPrerelease,assets \
   --jq '{tagName,name,isDraft,isPrerelease,assets:[.assets[]|{name,size}]}'
 stat -c '%n %s' "build/z-f-$V.exe" "build/z-f-$V.exe.sig"
-gh api "repos/Zyruel/-z-f/releases/tags/v$V" --jq '.assets[]|{name,size,digest}'
+gh api "repos/Zyruel/-z-/releases/tags/v$V" --jq '.assets[]|{name,size,digest}'
 sha256sum "build/z-f-$V.exe"
 ```
 
@@ -303,7 +303,7 @@ gh issue list --state open --json number,title
 
 - Le issue citate nella sezione della versione e ancora aperte si elencano a Zyruel con il titolo;
   con il suo sì: `gh issue close <N> --comment "Corretta nella $V: <cosa cambia, una frase>.
-  https://github.com/Zyruel/-z-f/releases/tag/v$V"`.
+  https://github.com/Zyruel/-z-/releases/tag/v$V"`.
 - **Verifica:** `gh issue list --state all --json number,state` le dà `CLOSED`.
 
 ## 15. Resoconto
