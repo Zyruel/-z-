@@ -8,13 +8,16 @@
 | --- | --- | --- | --- |
 | [045 · Confronto tra cartelle e navigazione collegata: design e piano](045-confronto-cartelle-design.md) | bozza | 044 | — |
 | [058 · I gruppi di preferiti: design e piano](058-gruppi-preferiti-design.md) | bozza | — | — |
-| [065 · Il motore della suite: piano dell'estrazione (design)](065-motore-piano.md) | bozza | 064 | — |
-| [066 · La struttura nuova del repository: spostare i file](066-repository-spostamento.md) | bozza | 065, 072 | — |
-| [067 · Lo stato dell'interfaccia separato dallo stato di [z]f](067-stato-interfaccia.md) | bozza | 066 | — |
-| [068 · Il motore in core/: disegno, menu, tooltip, avvisi, cornice, ciclo dei messaggi](068-motore-componenti.md) | bozza | 067 | — |
-| [069 · La tabella generica in core/, usata dai Dettagli di [z]f](069-tabella-generica.md) | bozza | 068 | — |
+| [066 · La struttura nuova del repository: spostare i file](066-repository-spostamento.md) | pronto | 065, 072 | — |
+| [067 · Lo stato dell'interfaccia separato dallo stato di [z]f](067-stato-interfaccia.md) | pronto | 066 | — |
+| [068 · Il motore in core/: disegno, menu, tooltip, avvisi, animazioni](068-motore-componenti.md) | pronto | 067 | — |
+| [078 · Il motore in core/: frame, ciclo dei messaggi, F12, cornice, GPU, finestre](078-motore-frame-cornice.md) | pronto | 068 | — |
 | [070 · Rilasci e aggiornamento per app nello stesso repository](070-rilasci-per-app.md) | bozza | 066 | — |
-| [071 · [z]t, prima fase: finestra, elenco dei processi, aggiornamento al secondo](071-zt-scheletro.md) | bozza | 069, 070 | — |
+| [081 · Il motore in core/: impostazioni, aggiornamento, icone, scorciatoie; il programma minimo](081-motore-impostazioni-aggiornamento.md) | pronto | 078, 070 | — |
+| [069 · La tabella in core/, prima parte: ordine, filtro, valori, gruppi](069-tabella-generica.md) | pronto | 081 | — |
+| [079 · La tabella in core/, seconda parte: colonne, larghezze, intestazione, menu](079-tabella-colonne.md) | pronto | 069 | — |
+| [080 · La tabella in core/, terza parte: righe, selezione, cursore, gruppi, barra del filtro](080-tabella-righe.md) | pronto | 079 | — |
+| [071 · [z]t, prima fase: finestra, elenco dei processi, aggiornamento al secondo](071-zt-scheletro.md) | bozza | 080 | — |
 | [073 · [z]t, seconda fase: pannello di dettaglio e azioni sui processi](073-zt-dettaglio-azioni.md) | bozza | 071 | — |
 | [074 · [z]t, terza fase: barra laterale con i totali, gruppi, colonne e filtri](074-zt-barra-gruppi.md) | bozza | 073 | — |
 | [075 · [z]t, quarta fase: file aperti e chi tiene aperto un file](075-zt-file-aperti.md) | bozza | 074 | — |

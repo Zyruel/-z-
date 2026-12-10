@@ -1,33 +1,40 @@
 # 067 · Lo stato dell'interfaccia separato dallo stato di [z]f
-Stato: bozza · Dopo: 066 · In parallelo con: — · Esecuzione: Sonnet, sforzo alto
+Stato: pronto · Dopo: 066 · In parallelo con: — · Esecuzione: Sonnet, sforzo alto
 
 ## Obiettivo
-I campi che servono a ogni app (finestra, scala, tema, `dirty`, animazioni, menu…) sono in una
-struttura del motore con il suo puntatore per thread; `px()` e il motore non leggono più `A`;
+I campi che servono a ogni app (finestra, scala, tema, `dirty`, animazioni, GPU, tempi del frame,
+menu…) sono in `UiState` (`core/ui.h`) con il suo puntatore per thread `t_ui` e la macro `UI`;
+`App` la eredita, quindi il codice di [z]f che scrive `A.scale` non cambia; `px()` legge `UI`;
 [z]f si comporta e si misura come prima.
 
 ## Perché
-`locale/piani/motore.md`, "stato dell'interfaccia" (065). Senza questo passo nessuna funzione di
-disegno può uscire da [z]f: `px()` legge `A.scale` (`src/app.h`, riga 759 prima del 066).
+`locale/piani/motore.md`, "Lo stato dell'interfaccia" (065). Senza questo passo nessuna funzione di
+disegno può uscire da [z]f: `px()` legge `A.scale` (`app.h`, riga 754 prima del 066).
 
 ## Da leggere
-- `locale/piani/motore.md`, il design dello stato e l'elenco dei campi.
-- `app/z-f/app.h` (o dove l'ha messo il 066): `t_app`, `#define A`, `struct App`, `PaneState`.
-- `docs/ARCHITETTURA.md`, le finestre del processo (`g_wins`, `WinLive`) e il cambio di finestra
-  sullo stesso thread (launcher, finestre in più).
+- `locale/piani/motore.md`, "Lo stato dell'interfaccia" (l'elenco dei campi, `MenuExtra`, quante
+  righe cambiano) e "Le regole del motore".
+- `app/z-f/app.h`: `struct App`, `PopupMenu`, `MenuItem`, `HoverFade`, `t_app`, `#define A`, `px()`.
+- `app/z-f/main.cpp`, `winStateNew` (l'unico punto in cui si imposta `t_app`; lo chiama anche il
+  menu del launcher, `launcher.cpp`).
 
 ## Da fare
-1. La struttura e il suo puntatore in `core/`, impostato dove oggi si imposta `t_app` (ogni punto,
-   anche il menu del launcher e le finestre in più).
-2. `App` la contiene come il piano dice; spostare i campi senza cambiare i nomi visti da [z]f, se il
-   piano lo permette.
-3. `px()` e le funzioni già in `core/` usano lo stato nuovo.
-4. `docs/ARCHITETTURA.md`: lo stato dell'interfaccia e perché è separato.
+1. `/prova` sul commit prima: avvio, frame, dimensione dell'exe.
+2. `core/ui.h`: `HoverFade`, `MenuItem`, `struct PopupMenu : MenuExtra` (i campi comuni),
+   `struct UiState` con i campi dell'elenco del piano, `t_ui`, `#define UI ZF_WIN(t_ui, "UI")`,
+   `px()`. `MenuExtra` di [z]f (`side`, `preview`, `forPath`, `vals`) in `app/z-f/`, prima di
+   `core/ui.h` nella unity build (con `SideItem` e `ColValue`, che le servono).
+3. `struct App : UiState, PaneState`, senza i campi spostati; `winStateNew`: `t_ui = t_app`.
+4. Nessun altro file di [z]f cambia: se una riga non compila, è un nome in conflitto o un campo
+   dimenticato, non un motivo per riscrivere il codice di [z]f.
+5. `docs/ARCHITETTURA.md` (parte comune): lo stato dell'interfaccia, perché è una base di `App`.
 
 ## Fuori dal compito
-Spostare funzioni di disegno (068); cambiare comportamenti.
+Spostare funzioni (068); cambiare comportamenti; rinominare campi.
 
 ## Fatto quando
-- Zero avvisi MSVC e zig; `/prova`: avvio e frame come prima, più finestre e il menu del
-  launcher provati (lo stato giusto per ogni finestra).
-- In `core/` nessuna riga usa `A.` (`git grep -n "\bA\." core/` vuoto).
+- Zero avvisi MSVC e zig; `/prova`: avvio e frame come prima (i numeri), più finestre e il menu
+  del launcher provati (ogni finestra con la sua scala e il suo tema: due finestre su schermi a DPI
+  diverso, se c'è un secondo schermo; altrimenti in `prove\da-verificare.md`).
+- `git grep -nE "\bA\.|t_app" core/` vuoto; `git diff --stat` tocca solo `app.h`, `main.cpp`,
+  `core/ui.h`, la unity build e i documenti.

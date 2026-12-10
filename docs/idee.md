@@ -777,8 +777,9 @@ in rete. La domanda: cosa si può mettere in comune tra le app.
   ai file aperti, e porta i processi, il ponte verso i file aperti; [z]l metterebbe alla prova solo
   il menu. Da confermare con un sì di Zyruel.
   - *Misurato il 10/12 (righe con `A.`):* 0 in `gfx.cpp`, `text.cpp`, `zip.cpp`, `lnk.cpp`,
-    `runcmd.cpp`; 326 in `render.cpp`, di cui 119 `A.cur` (primitive generiche e disegno della
-    lista nello stesso file); 126 in `menu.cpp`, 215 in `input.cpp`, 421 in `app.cpp`.
+    `runcmd.cpp`; 326 in `render.cpp` (primitive generiche e disegno della lista nello stesso
+    file); 126 in `menu.cpp`, 215 in `input.cpp`, 421 in `app.cpp`. Il "di cui 119 `A.cur`" di
+    allora non si riproduce: ricontato nel 065, sono 27 righe (`locale/piani/motore.md`).
   - *La logica dei thread non è un componente:* 42 punti che avviano un thread in 26 file, circa 70
     `PostMessage`, 15 contatori di generazione diversi. Serve già a [z]f da solo: prompt 060–062.
   - *Il percorso, nei prompt 059–071:* repository (059), thread (060–062), [z]t design (063),
@@ -790,6 +791,34 @@ in rete. La domanda: cosa si può mettere in comune tra le app.
     072); versioni indipendenti per app, con il prefisso nei tag (`z-f-v…`, `z-t-v…`) e per [z]f un
     rilascio ponte, perché le copie installate riconoscono solo `v…`; una coda di prompt e una
     documentazione per app e per `core/` (`docs/core/`, `docs/z-f/`, `docs/z-t/`).
+
+### Il motore della suite: le strade non prese (10/12/2026, prompt 065)
+
+Il piano è in `locale/piani/motore.md` (Proposta di Claude, prompt 066–069 e 078–081). Non scelti:
+
+- **Una funzione per colonna dietro un puntatore** (come diceva il prompt 065) invece della
+  sorgente delle righe come parametro di template: più semplice da leggere, ma ordinare 100.000
+  voci farebbe circa 1,7 milioni di chiamate indirette che il compilatore non espande; il template
+  dà il codice di oggi.
+- **Richiami dell'app come puntatori a funzione** o come una classe con metodi virtuali: in una
+  unity build una funzione con un nome fisso, dichiarata dal motore e definita dall'app, costa come
+  una chiamata diretta e, se manca, non compila.
+- **Il codice di [z]f riscritto con un nome nuovo per lo stato comune** (`UI.scale` ovunque) invece
+  di `App` che eredita `UiState`: centinaia di righe cambiate senza effetto.
+- **Il campo `MenuExtra` dentro `PopupMenu`** invece di una base: `A.menu.side` diventerebbe
+  `A.menu.x.side` in 14 righe.
+- **Un prefisso della suite per gli identificatori del motore** (`Z_WIN`, `Z_WORK` invece di
+  `ZF_WIN`, `ZF_WORK`): coerente col nome, ma un diff grande senza effetto. Da riprendere se crea
+  confusione in [z]t.
+- **Il `wndProc` nel motore**, con l'app che riceve solo i messaggi che il motore non gestisce:
+  sposta un `switch` di 900 righe, il più rischioso; il motore offre invece `uiWndProc` per i
+  messaggi comuni, che l'app chiama per primo.
+- **I messaggi del motore da `WM_APP + 1`**: costringerebbe a rinumerare tutti quelli di [z]f; dal
+  fondo della tabella di `work.h` (`WM_APP + 48`…`+ 63`) si rinumerano solo quelli che si spostano.
+- **La tabella prima del motore** (069 subito dopo il 068): funziona lo stesso; il motore prima dà
+  il programma minimo, la prova che `core/` sta in piedi da solo, prima del lavoro più grosso.
+- **Un prompt solo per la tabella**, o il 068 intero in una sessione: non ci stanno (CLAUDE.md, "Una
+  funzione grande in più sessioni").
 
 ### [z]t: le strade non prese (Zyruel, 10/12/2026, prompt 063)
 

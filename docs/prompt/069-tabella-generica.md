@@ -1,36 +1,44 @@
-# 069 · La tabella generica in core/, usata dai Dettagli di [z]f
-Stato: bozza · Dopo: 068 · In parallelo con: — · Esecuzione: Sonnet, sforzo alto
+# 069 · La tabella in core/, prima parte: ordine, filtro, valori, gruppi
+Stato: pronto · Dopo: 081 · In parallelo con: — · Esecuzione: Sonnet, sforzo alto
 
 ## Obiettivo
-Colonne, ordinamento, filtro per valore, gruppi e colonne ridimensionabili lavorano su righe
-qualsiasi, in `core/`; i Dettagli di [z]f la usano con le colonne dei file; ordinare, filtrare e
-disegnare non peggiorano.
+Ordinamento, filtro per testo e per colonna, valori con i conteggi e gruppi lavorano su righe
+qualsiasi, in `core/table.h`, con la sorgente delle righe come parametro di template; i Dettagli di
+[z]f la usano con le voci di un `Listing`; ordinare, filtrare e raggruppare 100.000 voci non
+peggiora.
 
 ## Perché
-`locale/piani/motore.md`, "tabella" (065). È ciò che [z]t chiede di più (063) ed è il pezzo che
-servirà anche al peso delle cartelle e ai file aperti. Oggi `src/columns.cpp` lavora su `Entry` e
-`Listing` (`colText`, `colBucket`, `colMatches`, `ColFilter`, `colValues`).
+`locale/piani/motore.md`, "La tabella", "Il modello" (065). È ciò che [z]t chiede di più (063) e
+servirà anche al peso delle cartelle e ai file aperti. Le colonne (079) e le righe (080) vengono dopo.
 
 ## Da leggere
-- `locale/piani/motore.md`, il design della tabella e le misure di partenza.
-- `docs/DESIGN.md`, Dettagli, filtro per colonna e gruppi; `docs/ARCHITETTURA.md`, colonne e gruppi.
-- `columns.cpp`, `listmouse.cpp`, `app.cpp` (`groupsPlace`, `itemAlong`, `filterInto`).
+- `locale/piani/motore.md`, "La tabella" (il modello, i tipi, `TableState`, il programma di misura).
+- `docs/DESIGN.md` di [z]f, filtro per colonna e gruppi; `docs/ARCHITETTURA.md`, colonne e gruppi.
+- `app/z-f/columns.cpp` (righe 136–517), `listing.cpp` (`sortListing`), `app.cpp` (`filterTestInit`
+  … `resort`, righe 650–790), `app.h` (`ColValue`, `ColFilter`, `Group`, `TabList`).
 
 ## Da fare
-1. Prima del codice: il programma di misura del piano (`prove\`), con i numeri di oggi su 100.000
-   voci (ordinare, filtrare, costruire i gruppi) e il costo del frame in Dettagli.
-2. La tabella in `core/` come la disegna il piano; le colonne dei file restano in `app/z-f/` e
-   leggono `Entry`.
-3. [z]f passa alla tabella nuova; le funzioni vecchie spariscono (niente doppioni).
-4. Rifare le misure del punto 1; `docs/ARCHITETTURA.md` con i numeri nuovi.
+1. Prima del codice: `prove\tabella-misura.cpp` come lo descrive il piano (unity build vera di
+   [z]f, `Listing` finto di 100.000 voci, mediana di 20 giri), con i numeri di oggi; e il frame in
+   Dettagli con `/prova` su una cartella grande. Due giri dello stesso codice danno il rumore.
+2. `core/table.h`: `TableValue`, `TableBucket`, `TableFilter` (testi scelti per ogni colonna),
+   `TableMatch`, `TableTally`, `TableCount`, `Group`, `TableState`; le funzioni template
+   `tableSort`, `tableFilterInto`, `tableValues`, `tableGroupsBuild`.
+3. In [z]f: `struct TabList : TableState`; la sorgente `FileRows` (confronto di `sortListing`,
+   `colBucket`, `colValueLabel`, `colValueBefore`) in `columns.cpp`; `resort`, `applyFilter`,
+   `filterInto`, `colValues`, `groupsBuild` passano dalla tabella; i nomi vecchi spariscono.
+4. Rifare le misure del passo 1; `docs/ARCHITETTURA.md` (parte comune: la tabella; di [z]f: le
+   colonne dei file) con i numeri prima e dopo.
 
 ## Fuori dal compito
-Colonne nuove o comportamenti nuovi; le colonne di [z]t (071).
+Intestazione, larghezze, menu delle colonne (079); selezione e disegno delle righe (080); colonne o
+comportamenti nuovi; le colonne di [z]t (071).
 
 ## Da chiedere a Zyruel
 Un peggioramento misurato oltre il rumore, prima di tenerlo (principio 2).
 
 ## Fatto quando
-- Zero avvisi MSVC e zig; misure del punto 1 prima e dopo nel resoconto, senza peggioramenti.
+- Zero avvisi MSVC e zig; le misure del passo 1 prima e dopo nel resoconto, senza peggioramenti.
 - `prove/colonne-prova.py` e le prove dei gruppi passano; le prove a mano dei Dettagli rimaste in
   `prove\da-verificare.md`.
+- `git grep -nE "\bA\.|Listing|Entry" core/` vuoto.

@@ -1,5 +1,5 @@
 # 066 · La struttura nuova del repository: spostare i file
-Stato: bozza · Dopo: 065, 072 · In parallelo con: — · Esecuzione: Sonnet, sforzo alto
+Stato: pronto · Dopo: 065, 072 · In parallelo con: — · Esecuzione: Sonnet, sforzo alto
 
 ## Obiettivo
 Il repository ha le cartelle di D-012 (`core/`, `app/z-f/`) e di D-015 (`docs/core/`,
@@ -12,15 +12,21 @@ D-012 e D-015 (prompt 059) e il piano del 065. È uno spostamento meccanico, ten
 (`git mv`, la storia dei file si segue con `git log --follow`).
 
 ## Da leggere
-- D-012 e D-015 in `locale/decisioni.md`; `locale/piani/motore.md`, la parte "spostamento".
+- D-012 e D-015 in `locale/decisioni.md`; `locale/piani/motore.md`, "La divisione di `base.h` e
+  i messaggi" e la prima riga di "I file e le funzioni".
 - Se il plugin `zw` legge già più code (`/zw:next`, `/zw:close`): senza, le code non si dividono.
 - `build.bat`, `build_zig.bat`, `src/z-f.cpp`, `src/z-f.rc`, `.claude/skills/*`,
   `.claude/hooks/regole.sh`, `.githooks/pre-push`, `prove\dev.bat` e gli script di `prove\` che
   citano `src\` o `build\z-f`.
 
 ## Da fare
-1. `git mv` dei file liberi (dal piano: `base.h`, `theme.h`, `gfx.cpp`, `text.cpp`, `hybrid.cpp`?,
-   lo shader e il componente dei thread) in `core/`, il resto in `app/z-f/`.
+0. `/prova` sul commit di partenza: avvio, frame, dimensione di `build\z-f-dev.exe` (i numeri "prima").
+1. `git mv` in `core/` di `work.h`, `theme.h`, `gfx.cpp`, `text.cpp`, `shader.hlsl`; il resto di
+   `src/` in `app/z-f/` (anche `hybrid.cpp`, che usa `A`: va nel 078). `base.h` in `core/` diviso
+   come dice il piano: `app/z-f/id.h` (prima di `core/base.h`: `ZF_VERSION`, `ZF_ID`, il nome del
+   registro `ZF_LOG_NAME`) e `app/z-f/messaggi.h` (dopo: i `WM_APP_*` di [z]f, `risorse.h`,
+   `WinLive`). `WM_APP_CLIPTEXT`, `WM_APP_CLIPSET` e `WM_APP_WARP` vanno in `core/base.h` con i
+   numeri del motore (`WM_APP + 48`…), gli altri non cambiano numero.
 2. `build.bat [app] [dev|debug|prova|firma]` e `build_zig.bat`: un'app per nome, stesse opzioni
    di oggi; senza nome resta [z]f, così `build.bat dev` di oggi funziona ancora (Proposta); gli exe
    restano `build\z-f.exe` e `build\z-f-dev.exe`.
@@ -51,3 +57,4 @@ Cambiare codice oltre gli `#include`; il nome del repository (072).
 - `cmd //c '.\build.bat z-f dev'` e la build MSVC normale: zero avvisi; zig lo stesso.
 - `/prova`: avvio come prima (numeri nel resoconto), log pulito.
 - `git grep -n "src[\\/]"` non trova percorsi vecchi (o solo quelli voluti, elencati).
+- `git grep -nE "\bA\.|ZF_VERSION|WinLive" core/` vuoto (righe di codice; i commenti si correggono).

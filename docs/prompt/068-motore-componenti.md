@@ -1,32 +1,43 @@
-# 068 · Il motore in core/: disegno, menu, tooltip, avvisi, cornice, ciclo dei messaggi
-Stato: bozza · Dopo: 067 · In parallelo con: — · Esecuzione: Sonnet, sforzo alto
+# 068 · Il motore in core/: disegno, menu, tooltip, avvisi, animazioni
+Stato: pronto · Dopo: 067 · In parallelo con: — · Esecuzione: Sonnet, sforzo alto
 
 ## Obiettivo
-Le funzioni che il piano (065) assegna al motore, tranne la tabella, sono in `core/` e [z]f le usa
-da lì; nessuna copia resta in `app/z-f/`; [z]f si comporta e si misura come prima.
+Le primitive di disegno, le barre in fondo, il menu generico, il disegno del tooltip, `Notice`,
+le funzioni delle animazioni e le misure comuni di `theme.h` sono in `core/` e [z]f le usa da lì;
+nessuna copia resta in `app/z-f/`; [z]f si comporta e si misura come prima.
 
 ## Perché
-`locale/piani/motore.md`, "funzioni del motore". Se il piano ne elenca troppe per una sessione,
-il 065 divide questo prompt in due (prima disegno e menu, poi cornice, ciclo, impostazioni e aggiornamento).
+`locale/piani/motore.md`, "I file e le funzioni", le righe del 068. Il prompt era più largo (anche
+cornice, ciclo, impostazioni, aggiornamento): il piano l'ha diviso in 068, 078 e 081, perché non
+stava in una sessione.
 
 ## Da leggere
-- `locale/piani/motore.md`, l'elenco con file d'origine e destinazione.
-- `docs/core/DESIGN.md` (064) per i componenti che si spostano; `docs/ARCHITETTURA.md` delle aree.
+- `locale/piani/motore.md`: "Le regole del motore" (i richiami dell'app, `UI.`), le righe del 068
+  nella tabella delle funzioni, "Le liste di CLAUDE.md".
+- `docs/core/DESIGN.md` per i componenti che si spostano; `docs/ARCHITETTURA.md`, tabella dei moduli.
+- `app/z-f/render.cpp` righe 1–260, `menu.cpp` righe 1–100, 477–545, 743–815, `tooltip.cpp`
+  (struttura e `drawTooltip`), `shell.cpp` (`notice`), `app.cpp` righe 360–395.
 
 ## Da fare
-1. Spostare le funzioni nell'ordine del piano, una famiglia per volta, compilando dopo ognuna:
-   primitive di `render.cpp`, menu generico, tooltip, `notice`, cornice, ciclo dei messaggi e F12,
-   `saveDataAsync`, `update.cpp` con repository e prefisso del tag come parametri.
-2. Ciò che oggi una funzione prende da `A` e non è stato dell'interfaccia diventa un parametro o un
-   richiamo che l'app fornisce: senza indirezioni sul percorso del frame (il piano dice dove).
-3. CLAUDE.md, "Componenti da riusare": i percorsi nuovi (con il sì di Zyruel);
-   `docs/ARCHITETTURA.md`, tabella dei moduli.
+1. `/prova` sul commit prima: avvio, frame in Dettagli e in Icone, menu aperto (F12).
+2. `core/app-richiami.h`: le dichiarazioni dei richiami, una riga ciascuno con chi la usa.
+3. Una famiglia per volta, compilando dopo ognuna: animazioni (`core/anim.h`); primitive e barre
+   (`core/draw.cpp`, con `drawBarCount` al posto di `drawBarCounts` e `appItemIcon` per le icone
+   delle voci); menu (`core/menu.cpp`, con `appMenuExec`, `appMenuOpened`, i richiami della
+   tendina dei profili e `shortcutFor` come richiamo); tooltip (`core/tooltip.cpp`); `Notice` e
+   `noticeSet` (`core/notice.h`, `notice()` resta in [z]f); le misure di `theme.h` usate solo in
+   `app/z-f/` in `app/z-f/theme.h` (`git grep` per ognuna).
+4. Ogni riga spostata scrive `UI.` per i campi di `UiState`; un campo di [z]f diventa un parametro o
+   un richiamo come dice la tabella del piano, mai un puntatore a funzione sul percorso del frame.
+5. CLAUDE.md, "Componenti da riusare": le voci spostate nella parte della suite con il percorso
+   nuovo (con il sì di Zyruel); `docs/ARCHITETTURA.md`, tabella dei moduli.
 
 ## Fuori dal compito
-La tabella (069); cambiare l'aspetto o il comportamento di un componente.
+Frame, ciclo, cornice, F12, GPU (078); impostazioni, aggiornamento, icone (081); la tabella (069);
+cambiare l'aspetto o il comportamento di un componente.
 
 ## Fatto quando
-- Zero avvisi MSVC e zig; `/prova`: avvio e frame come prima (i numeri), log pulito.
-- `/controllo tutto` senza errori; nessuna funzione definita due volte tra `core/` e `app/z-f/`.
-- Un programma minimo in `prove\` (finestra, pannello, menu, avviso) compila con il solo `core/`:
-  la prova che il motore sta in piedi da solo.
+- Zero avvisi MSVC e zig; `/prova`: avvio, frame, apertura del menu come prima (i numeri), log
+  pulito; menu, tendina dei profili, tooltip, avvisi e menu del launcher provati a schermo.
+- `/controllo tutto` senza errori; nessuna funzione definita due volte tra `core/` e `app/z-f/`;
+  `git grep -nE "\bA\." core/` vuoto.
