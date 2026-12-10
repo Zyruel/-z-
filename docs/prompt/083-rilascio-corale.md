@@ -1,5 +1,5 @@
 # 083 · /rilascio corale: le app con il motore cambiato escono insieme
-Stato: pronto · Dopo: 082 · In parallelo con: — · Esecuzione: —
+Stato: pronto · Dopo: — (082 chiuso) · In parallelo con: — · Esecuzione: —
 
 ## Obiettivo
 `/rilascio` fa uscire, insieme all'app chiesta, le altre il cui ultimo tag non ha il motore di

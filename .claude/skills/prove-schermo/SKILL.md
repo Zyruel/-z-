@@ -69,7 +69,7 @@ contesto (60 prove, picco 375k); quelle che hanno anche corretto no (45 giri olt
 - **Le voci "Da decidere"** aggiunte a `da-sistemare.md` in questa sessione si chiedono subito con
   `/zw:decide` (Zyruel è al PC).
 - **Il blocco dopo:** se restano prove che Claude può fare, si propone una sessione nuova
-  (contesto "fresh", nella stessa cartella, senza worktree) con questa skill e la sezione da cui
+  (contesto "fresh", nella stessa cartella e sullo stesso ramo, senza un worktree nuovo) con questa skill e la sezione da cui
   ripartire. Lo schermo è uno solo: un blocco alla volta, mai due sessioni di prove insieme.
 - **Commit:** le modifiche di una sessione di prove sono solo documenti (`da-verificare.md`,
   `da-sistemare.md`, `ARCHITETTURA.md`, `/prova`); si propone il commit con i file per nome, così

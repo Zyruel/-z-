@@ -46,7 +46,15 @@ dice dove).
   (skill in `.claude/skills/rilascio`, la lancia solo Zyruel: se chiede una pull request `dev` →
   `main` senza `/rilascio`, non la si apre e gli si ricorda `/rilascio`). `main` è protetto su
   GitHub e da `.githooks/pre-push` (attivo con `git config core.hooksPath .githooks`, una volta
-  per copia del repository).
+  per clone: i worktree lo condividono, come `.git/info/parole-private.txt`).
+- **Rami e cartelle (D-021, D-022):** su `dev` c'è solo codice che può uscire per tutte le app,
+  perché una modifica a `core/` esce in tutte (rilascio corale). Lavorano su `dev`, nella cartella
+  principale `Projects\-z-`, i prompt di `core/` e di [z]f, comprese le modifiche al motore che
+  servono a un prompt di [z]t. [z]t si costruisce su `dev-zt` finché non esce, nella seconda copia
+  di lavoro `-z-\.claude\worktrees\z-t` (un `git worktree`, con `locale\` che è una giunzione verso
+  quello della cartella principale). Una sessione di [z]t comincia con `git merge dev` se `dev` è
+  avanti, e chiude i suoi prompt su `dev-zt`; quando una versione di [z]t è pronta, `dev-zt` si
+  unisce in `dev`.
 - **Revisione del ciclo:** dopo un rilascio, `/zw:review` del plugin (la lancia solo Zyruel)
   valuta come si è lavorato nel ciclo: processo, decisioni, skill, script, permessi. Prende i dati
   dalle trascrizioni delle sessioni e da git e scrive un resoconto privato in `locale/reviews/`,
@@ -159,8 +167,8 @@ fallita): prima i casi che la modifica tocca, poi il codice. Nella 1.0.0-beta.13
 sessioni di correzioni l'ha usata, e 6 sessioni hanno avuto bisogno di due o più ricontrolli.
 
 **Una funzione grande in più sessioni.** Con un piano di 3 o più fasi, dopo ogni fase compilata
-senza avvisi si propone una sessione nuova (contesto "fresh", nella stessa cartella, senza
-worktree) con il percorso del piano, le fasi fatte e i file toccati: il lavoro non committato resta
+senza avvisi si propone una sessione nuova (contesto "fresh", nella stessa cartella e sullo stesso
+ramo, senza un worktree nuovo) con il percorso del piano, le fasi fatte e i file toccati: il lavoro non committato resta
 nella cartella. Le prove a schermo di una funzione finita si possono passare allo stesso modo, con
 `/prove-schermo` e la sua sezione di `prove\da-verificare.md` come argomento. Nella 1.0.0-beta.7 una funzione in 4 fasi
 fatta tutta in una sessione ha portato il contesto da 80k a 711k token: metà del costo del ciclo.

@@ -1,5 +1,5 @@
 # 076 · [z]t, quinta fase: servizi e app di avvio
-Stato: bozza · Dopo: 075 · In parallelo con: — · Esecuzione: Sonnet, sforzo alto
+Stato: bozza · Dopo: 075 · In parallelo con: — · Esecuzione: Sonnet, sforzo alto · Ramo: `dev-zt`, in `-z-\.claude\worktrees\z-t`
 
 ## Obiettivo
 Nella barra laterale di [z]t le voci Servizi e App di avvio, ognuna con la sua tabella: i servizi

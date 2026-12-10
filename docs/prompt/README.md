@@ -12,9 +12,8 @@
 | [069 · La tabella in core/, prima parte: ordine, filtro, valori, gruppi](069-tabella-generica.md) | pronto | — (081 chiuso) | — |
 | [079 · La tabella in core/, seconda parte: colonne, larghezze, intestazione, menu](079-tabella-colonne.md) | pronto | 069 | — |
 | [080 · La tabella in core/, terza parte: righe, selezione, cursore, gruppi, barra del filtro](080-tabella-righe.md) | pronto | 079 | — |
-| [082 · Il ramo dev-zt e la seconda copia di lavoro per [z]t](082-ramo-dev-zt.md) | pronto | — | — |
-| [083 · /rilascio corale: le app con il motore cambiato escono insieme](083-rilascio-corale.md) | pronto | 082 (prima del primo rilascio di [z]t) | — |
-| [071 · [z]t, prima fase: finestra, elenco dei processi, aggiornamento al secondo](071-zt-scheletro.md) | bozza | 080, 082 | — |
+| [083 · /rilascio corale: le app con il motore cambiato escono insieme](083-rilascio-corale.md) | pronto | — (082 chiuso; prima del primo rilascio di [z]t) | — |
+| [071 · [z]t, prima fase: finestra, elenco dei processi, aggiornamento al secondo](071-zt-scheletro.md) | bozza | 080 (082 chiuso) | — |
 | [073 · [z]t, seconda fase: pannello di dettaglio e azioni sui processi](073-zt-dettaglio-azioni.md) | bozza | 071 | — |
 | [074 · [z]t, terza fase: barra laterale con i totali, gruppi, colonne e filtri](074-zt-barra-gruppi.md) | bozza | 073 | — |
 | [075 · [z]t, quarta fase: file aperti e chi tiene aperto un file](075-zt-file-aperti.md) | bozza | 074 | — |
@@ -29,7 +28,7 @@ Un prompt contiene solo ciò che è specifico del compito. Lingua, formato delle
 
 ```text
 # NNN · Titolo
-Stato: bozza | pronto | in corso · Dopo: NNN · In parallelo con: NNN · Esecuzione: modello, sforzo
+Stato: bozza | pronto | in corso · Dopo: NNN · In parallelo con: NNN · Esecuzione: modello, sforzo [· Ramo: ramo, in cartella]
 
 ## Obiettivo
 Una frase: cosa è vero a fine sessione che oggi non lo è.
@@ -54,6 +53,8 @@ Criteri verificabili.
 ```
 
 Esecuzione: il modello e lo sforzo della sessione che esegue il prompt (D-028 di -z-w). Un prompt che cambia file di codice dice `Sonnet, sforzo alto` e lo esegue una sessione diversa da quella che l'ha scritto; gli altri (solo documenti, design, piano) dicono `—`, cioè il modello di chi lo lancia. Codice vuol dire solo file di codice. Una sessione si avvia con Sonnet a sforzo alto così: nell'app desktop, prima del primo messaggio, dal selettore del modello sotto la casella (Sonnet, e sotto Effort il livello alto); da terminale `claude --model sonnet --effort high`.
+
+Ramo: solo per i prompt che non lavorano su `dev` nella cartella principale; oggi quelli di [z]t, su `dev-zt` (CLAUDE.md, "Rami e cartelle"). La sessione si apre in quella cartella.
 
 Regole: un prompt è una sessione; se non ci sta, diventa due prompt con la loro dipendenza. Soglia indicativa: circa 40 righe. Il file si chiama `NNN-nome.md`, con un numero mai usato (anche nella storia di git). Due prompt girano insieme solo se uno elenca l'altro in "In parallelo con".
 

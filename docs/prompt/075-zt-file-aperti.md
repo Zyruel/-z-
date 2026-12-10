@@ -1,5 +1,5 @@
 # 075 · [z]t, quarta fase: file aperti e chi tiene aperto un file
-Stato: bozza · Dopo: 074 · In parallelo con: — · Esecuzione: Sonnet, sforzo alto
+Stato: bozza · Dopo: 074 · In parallelo con: — · Esecuzione: Sonnet, sforzo alto · Ramo: `dev-zt`, in `-z-\.claude\worktrees\z-t`
 
 ## Obiettivo
 Nel dettaglio di un processo la sezione "File aperti"; un percorso scritto nel filtro o un file

@@ -1,5 +1,5 @@
 # 071 · [z]t, prima fase: finestra, elenco dei processi, aggiornamento al secondo
-Stato: bozza · Dopo: 080, 082 · In parallelo con: — · Esecuzione: Sonnet, sforzo alto
+Stato: bozza · Dopo: 080 (082 chiuso) · In parallelo con: — · Esecuzione: Sonnet, sforzo alto · Ramo: `dev-zt`, in `-z-\.claude\worktrees\z-t`
 
 ## Obiettivo
 `build\z-t-dev.exe` si apre con la cornice e il tema della suite e mostra i processi in una tabella

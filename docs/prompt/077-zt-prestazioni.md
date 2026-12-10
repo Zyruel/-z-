@@ -1,5 +1,5 @@
 # 077 · [z]t, sesta fase: Prestazioni, i grafici
-Stato: bozza · Dopo: 076 · In parallelo con: — · Esecuzione: Sonnet, sforzo alto
+Stato: bozza · Dopo: 076 · In parallelo con: — · Esecuzione: Sonnet, sforzo alto · Ramo: `dev-zt`, in `-z-\.claude\worktrees\z-t`
 
 ## Obiettivo
 La voce Prestazioni di [z]t mostra i grafici degli ultimi 60 secondi di CPU (anche per processore),
