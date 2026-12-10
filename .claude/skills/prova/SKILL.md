@@ -35,6 +35,11 @@ voci normali del registro (sezione 6).
     Visual Studio. `zip-prova`, `collegamenti-prova` e `vai-a-esegue-prova` includono i sorgenti:
     si ricompilano quando cambiano gli `#include` di quei file (nel prompt 066 i primi due non
     compilavano più da prima, senza che nessuno lo vedesse).
+  - **Il motore su `dev-core`** (dove le app possono non compilare): `cmd //c '.\build.bat motore'`
+    compila `prove\motore-minimo.cpp` con MSVC e con zig (`build_zig.bat motore`) ed esce con 1 se
+    c'è un avviso; `cmd //c '.\build.bat motore avvio'` lancia anche `--prova-avvio` (una finestra
+    per qualche secondo: non con Zyruel al PC a schermo intero) e mostra le due righe "prova avvio"
+    del registro `build\z-motore-minimo-log.txt`. Gli shader li genera nella copia di lavoro.
 - **Deve uscire senza avvisi.** Attenzione a C4244 (int → float), che zig non segnala. L'uscita
   normale è solo `z-f.cpp`, una riga vuota e `Fatto: …`.
 - **Gli eseguibili:**

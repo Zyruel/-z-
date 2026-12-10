@@ -50,7 +50,8 @@ dice dove).
 - **Rami e cartelle (D-021, D-023):** un ramo per area, ognuno nella sua copia di lavoro (un
   `git worktree`, con `locale\` che è una giunzione verso quello della cartella principale):
   - `dev-core`, il motore (`core/`, `build.bat`, `docs/core/`), in `-z-\.claude\worktrees\core`;
-    tocca solo il motore e si prova con `prove/motore-minimo.cpp`: le app possono non compilare
+    tocca solo il motore e si prova con `prove/motore-minimo.cpp` (`build.bat motore [avvio]`: MSVC
+    e zig senza avvisi, con `avvio` anche la prova d'avvio): le app possono non compilare
     finché non lo uniscono. Una modifica al motore che serve a un'app nasce qui;
   - `dev-zf`, [z]f, in `-z-\.claude\worktrees\z-f`; `dev-zt`, [z]t, in `-z-\.claude\worktrees\z-t`.
     Un'app unisce `dev-core` nel suo ramo e lì si adatta;
