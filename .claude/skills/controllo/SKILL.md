@@ -1,6 +1,6 @@
 ---
 name: controllo
-description: Controlla che il codice di [z]f segua le regole di CLAUDE.md e docs/z-f/DESIGN.md (thread UI, PostMessage e generazione, leggerezza, misure, notice, theme.h e px(), componenti da riusare, foRun, saveDataAsync, kShortcuts, commenti, repository pubblico; e per le cose nuove da cliccare: doppio clic, tasto destro, rotellina con un pannello aperto, dati della versione prima, nomi vecchi rimasti; e la storia o le voci troppo lunghe in DESIGN e ARCHITETTURA) e scrive un resoconto per gravità, senza toccare il codice. Da usare dopo una funzione nuova, prima di un rilascio, o quando Zyruel chiede un controllo delle regole. Argomento: moduli (thumbs, app/z-f/zip.cpp…), "cambiati" (predefinito) o "tutto".
+description: Controlla che il codice di [z]f segua le regole di CLAUDE.md e docs/z-f/DESIGN.md (thread UI, PostMessage e generazione, leggerezza, misure, notice, theme.h e px(), componenti da riusare, foRun, saveDataAsync, kShortcuts, commenti, repository pubblico; e per le cose nuove da cliccare: doppio clic, tasto destro, rotellina con un pannello aperto, dati della versione prima, nomi vecchi rimasti; e la storia o le voci troppo lunghe in DESIGN e ARCHITETTURA) e scrive un resoconto per gravità, senza toccare il codice. Da usare dopo una funzione nuova, prima di un rilascio, o quando Zyruel chiede un controllo delle regole. Argomento: moduli (thumbs, app/z-f/zip.cpp…), "cambiati" (predefinito; con un ref facoltativo, altrimenti dall'ultimo tag di [z]f, e percorsi facoltativi) o "tutto".
 ---
 
 # /controllo — le regole di [z]f, controllate sul codice
@@ -18,15 +18,20 @@ quei documenti sono cambiati valgono loro (e la lista va aggiornata).
 - **moduli**: uno o più nomi (`thumbs`, `app/z-f/zip.cpp`, `app.h`, `core/gfx.cpp`); senza
   cartella vale `app/z-f/<nome>` o, se non c'è, `core/<nome>`; senza estensione `.cpp` o `.h`. Si leggono **per intero**, insieme a quello che serve per giudicarli
   (le funzioni chiamate da altri moduli, i gestori dei loro `WM_APP_*`).
-- **`cambiati`** (anche senza argomento): i file diversi da `origin/main`, compresi quelli non
-  ancora committati:
+- **`cambiati [ref] [percorsi…]`** (anche senza argomento): i file diversi da `ref`, compresi
+  quelli non ancora committati. Senza `ref` è l'ultimo tag di [z]f, non `origin/main`: dopo il
+  rilascio di un'altra app `main` ha già le modifiche al motore che [z]f non ha ancora pubblicato
+  (D-021 in `locale/decisioni.md`). I percorsi, facoltativi, restringono l'ambito; `/rilascio` li
+  usa quando escono più app (`core/ build.bat`, `app/z-t/`, `. ':!app/z-t/'`):
   ```
-  git diff --name-only origin/main
-  git ls-files --others --exclude-standard
+  ref=${ref:-$(git tag -l 'v*' 'z-f-v*' --sort=-creatordate | head -1)}
+  git diff --name-only "$ref" -- <percorsi>
+  git ls-files --others --exclude-standard -- <percorsi>
   ```
-  Si guardano le righe cambiate (`git diff origin/main -- <file>`), ma si giudicano leggendo la
+  (`<percorsi>` scritti per esteso, con le virgolette; senza percorsi, niente dopo `--`).
+  Si guardano le righe cambiate (`git diff "$ref" -- <file>`), ma si giudicano leggendo la
   funzione intera in cui stanno. Se sono cambiati i documenti, si controlla anche la loro coerenza
-  col codice (sezione 3, *documenti*).
+  col codice (sezione 3, *documenti*). Il brief del subagente porta il `ref`.
 - **`tutto`**: tutto `core/`, tutto `app/z-f/` e i documenti, con quattro subagenti (sezione 2).
 
 **Il controllo lo fa sempre un subagente in sola lettura, mai la sessione che ha scritto il
@@ -39,7 +44,7 @@ contesto nuovo sullo stesso codice, 56, e sono servite 4 sessioni di correzione.
 `DESIGN.md` intero e il diff non entrano nel contesto della sessione.
 
 In una sessione di lavoro l'ambito di `cambiati` è il codice che va nel commit (`git diff HEAD`
-più i file nuovi), non tutto il diff da `origin/main`: il resto ha avuto il suo controllo.
+più i file nuovi), non tutto il diff dall'ultimo tag: il resto ha avuto il suo controllo.
 
 **Quando:** sul codice che va nel commit, cioè dopo l'ultima modifica. Se dopo il controllo si
 cambia ancora codice (una richiesta in più di Zyruel, una correzione), prima del commit si
@@ -315,7 +320,7 @@ provare solo a mano va anche in `prove\da-verificare.md`.
 - **Niente storia in DESIGN e ARCHITETTURA** (`docs/README.md`, righe dei due file): la regola
   scritta non è bastata, ARCHITETTURA è raddoppiata in tre rilasci. La parte meccanica la trova
   `python .claude/skills/controllo/documenti.py [ref]` (così legge e basta): con `cambiati` sulle
-  righe cambiate rispetto a `HEAD` (o al ref dell'ambito, come `origin/main`), con `tutto` sui due
+  righe cambiate rispetto a `HEAD` (o al ref dell'ambito, come l'ultimo tag), con `tutto` sui due
   file interi. Segnala:
   - DESIGN: date, "prompt NNN", chi ha scelto (Zyruel, Claude, "proposto da", `idee.md`): data e
     motivo vanno in `locale/scelte-design.md`;

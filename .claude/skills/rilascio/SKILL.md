@@ -1,13 +1,15 @@
 ---
 name: rilascio
-description: Pubblica una versione di un'app della suite (per ora solo [z]f) passo per passo, con le verifiche: dev pulito e controllato, versione, README e NOVITA.md, build MSVC senza avvisi, copia firmata in build\, commit "Versione …", pull request dev → main con merge commit, tag annotato con il prefisso dell'app e Release su GitHub con l'exe e la firma, chiusura delle issue corrette nella versione. Si ferma e chiede conferma prima di ogni passo che va su GitHub. Argomenti: l'app (z-f) e, facoltativa, la versione (altrimenti la propone secondo il Semantic Versioning).
+description: Pubblica una versione di un'app della suite (per ora solo [z]f) passo per passo, insieme alle altre app il cui ultimo tag non ha il motore di dev (rilascio corale, D-021; per [z]t prima l'unione di dev-zt in dev), con le verifiche: dev pulito e controllato, versione, README e NOVITA.md, build MSVC senza avvisi, copia firmata in build\, commit "Versione …", pull request dev → main con merge commit, tag annotato con il prefisso dell'app e Release su GitHub con l'exe e la firma, chiusura delle issue corrette nella versione. Si ferma e chiede conferma prima di ogni passo che va su GitHub. Argomenti: l'app (z-f) e, facoltativa, la versione (altrimenti la propone secondo il Semantic Versioning).
 disable-model-invocation: true
 ---
 
 # /rilascio — pubblicare una versione di un'app della suite
 
 Parte solo quando Zyruel scrive `/rilascio` con l'app e, facoltativa, la versione:
-`/rilascio z-f 1.0.0-beta.4`. Senza l'app, si chiede quale (sono quelle della tabella qui sotto).
+`/rilascio z-f 1.0.0-beta.4`. Senza l'app, si chiede quale (sono quelle della tabella qui sotto,
+più [z]t al suo primo rilascio). Con l'app possono uscire anche le altre (sezione "Le app che
+escono"); la versione dell'argomento vale per l'app chiesta, quelle delle altre si propongono.
 Ogni passo ha la sua **verifica**: se non torna, ci si ferma e lo si dice a Zyruel, senza
 aggirare il problema.
 
@@ -31,10 +33,21 @@ del tag (D-013, D-014 in `locale/decisioni.md`): `core/update.cpp`, comune, guar
 
 | App | Versione | Prefisso del tag | File della Release | Note |
 | --- | --- | --- | --- | --- |
-| [z]f | `ZF_VERSION` in `app/z-f/id.h` | `ZF_TAG_RELEASE` in `app/z-f/id.h` (`v`, poi `z-f-v`) | `z-f-$V.exe`, `z-f-$V.exe.sig` | `NOVITA.md` |
+| [z]f | `ZF_VERSION` in `app/z-f/id.h` | `ZF_TAG_RELEASE` in `app/z-f/id.h` (`v`, poi `z-f-v`; i tag: `'v*' 'z-f-v*'`) | `z-f-$V.exe`, `z-f-$V.exe.sig` | `NOVITA.md` |
 
-Un'app nuova si aggiunge qui al suo primo rilascio, con la sua riga; i passi sotto sono scritti
-per [z]f.
+Un'app nuova si aggiunge qui al suo primo rilascio, con la sua riga (i tag: `'<prefisso>*'`); i
+passi sotto sono scritti per [z]f e valgono per una sola app: con più app, la sezione "Più app in
+un rilascio" dice cosa si fa una volta e cosa per ogni app.
+
+L'ultimo tag di un'app (`$U` nei comandi) è il riferimento di tutto ciò che la riguarda: le app che
+escono, le note, la revisione e il controllo. Non `origin/main`, che è l'ultimo rilascio di
+qualunque app: dopo un rilascio di [z]t, `origin/main..dev` non vedrebbe più le modifiche al motore
+già su `main`, che [z]f però non ha ancora pubblicato.
+
+```
+ultimo() { git tag -l "$@" --sort=-creatordate | head -1; }
+U=$(ultimo 'v*' 'z-f-v*')        # [z]f
+```
 
 Nei comandi qui sotto `$V` è la versione (`1.0.0-beta.4`), senza prefisso, e `$T` il tag intero:
 il prefisso dell'app più la versione (`v1.0.0-beta.14`, poi `z-f-v1.0.0-beta.15`).
@@ -54,6 +67,72 @@ git grep -q tagVersion "$last" -- app/z-f/update.cpp core/update.cpp && echo "po
   Release (passo 12) lo dicono.
 - **Ponte già uscito:** `$T` = `z-f-v$V`; al passo 3 `ZF_TAG_RELEASE` diventa `ZF_TAG`. Una volta
   uscito il primo `z-f-v…`, questo paragrafo e il caso del ponte nei passi 3 e 12 si tolgono.
+
+## Le app che escono (prima del passo 1)
+
+**Il rilascio di [z]t comincia unendo `dev-zt` in `dev`** (D-022), quando lo chiede Zyruel e
+`dev-zt` ha commit che `dev` non ha (`git log --oneline dev..dev-zt`). Con un merge locale, non con
+una pull request `dev-zt` → `dev` (scelta di Zyruel, D-022). Prima i controlli del passo 2 su
+`dev` (ramo, cartella pulita, non indietro), poi:
+
+```
+git -C .claude/worktrees/z-t status --porcelain   # vuoto: il lavoro di [z]t è tutto committato
+git merge-base --is-ancestor dev dev-zt && echo ok # dev-zt ha già dentro dev
+git log --oneline dev..dev-zt                      # quello che entra, da mostrare a Zyruel
+```
+
+- Se la copia di [z]t ha modifiche non committate, o `dev-zt` non ha dentro `dev`, ci si ferma: una
+  sessione di [z]t, nella sua cartella, committa o fa `git merge dev` (i conflitti si risolvono lì,
+  con la build di [z]t, non nel rilascio).
+- Con la conferma di Zyruel, nella cartella principale, su `dev`:
+  ```
+  git merge --no-ff dev-zt -m "[z]t su dev: la versione da pubblicare"
+  B=$(git rev-parse HEAD^1)                          # dev prima dell'unione
+  cmd //c '.\build.bat z-f'
+  ```
+- **Verifica:** `git log -1 --format=%P` ha **due** genitori; `git merge-base --is-ancestor dev-zt
+  dev && echo unito`; [z]f compila senza avvisi su `dev` (l'unione può aver toccato `build.bat` o i
+  file comuni). Al primo rilascio [z]t non ha un tag: il suo `$U` è `$B`, così le note, la revisione
+  e il controllo di [z]t guardano tutta `app/z-t/`.
+- Il merge commit è locale finché non si pusha al passo 8, con gli altri: se il rilascio si ferma
+  prima, lo si dice a Zyruel, che decide se tenerlo su `dev`.
+
+**Quali app escono (D-021).** Oltre a quella chiesta, ogni app della tabella con almeno un tag
+il cui ultimo tag non ha il motore di `dev`. Un exe si fa da `core/`, `app/<app>/` e `build.bat`
+(Deduzione), quindi per ogni app con un tag:
+
+```
+U=$(ultimo 'v*' 'z-f-v*')        # i tag dell'app, dalla tabella
+git diff --quiet "$U" dev -- core/ build.bat && echo "motore uguale a $U" || echo "motore cambiato da $U"
+git log --oneline "$U..dev" -- core/ build.bat
+```
+
+- Un'app con il motore cambiato esce anche se il suo codice è fermo. Un'app senza tag (in
+  costruzione, ancora su `dev-zt`) non esce per il motore.
+- **Verifica:** si mostra a Zyruel l'elenco (app, `$U`, quanti commit del motore) prima del passo
+  1. Un'app che Zyruel non vuole far uscire resta indietro: D-021 vuole che escano insieme, quindi
+  lo si scrive nel resoconto come scelta sua.
+
+## Più app in un rilascio
+
+I passi sotto, scritti per [z]f, si fanno così quando escono due o più app (`$W` è la versione della
+seconda, qui [z]t):
+
+- **una volta:** i controlli del passo 2 su `dev` (cartella, sincronia, prove a mano), il commit
+  del passo 7 (titolo `Versioni: [z]f $V, [z]t $W`, con i file di tutte), il push del passo 8, una
+  pull request sola `dev` → `main` (passo 9, titolo `Rilascio [z]f $V, [z]t $W`, le note di ogni
+  app sotto il suo nome) e l'unione del passo 10;
+- **per ogni app**, con i nomi della sua riga nella tabella: la versione (passo 1), le note e la
+  versione nei documenti (passi 2 e 3), build, copia e firma (4–6), il tag sullo stesso
+  `origin/main` (11), la Release (12), la verifica (13) e le issue (14);
+- **la revisione e il controllo** (passo 2) dall'ultimo tag di ciascuna, senza guardare due volte lo
+  stesso codice: l'app con il `$U` più vecchio porta il motore e i file comuni, le altre solo la
+  loro cartella. Con [z]f (`$U` più vecchio) e [z]t:
+  ```
+  /controllo cambiati <U di [z]f> . ':!app/z-t/'
+  /controllo cambiati <U di [z]t> app/z-t/
+  ```
+  e la revisione sugli stessi due intervalli. I risultati si presentano insieme, numerati.
 
 ## 1. La versione
 
@@ -94,16 +173,28 @@ gh auth status
 - `dev` può essere **avanti** a `origin/dev` (commit non ancora pushati): vanno nel rilascio,
   quindi si elencano a Zyruel (`git log --oneline origin/dev..dev`).
 - `NOVITA.md` ha la sezione della versione (`## $V (in corso)`, aperta dalla prima funzione del
-  ciclo) e non è vuota; dice tutto ciò che è cambiato da `v<precedente>` (`git log --oneline
-  v<precedente>..dev`), diviso in `### Novità`, `### Ottimizzazioni` e `### Correzioni`:
-  una voce nella parte sbagliata si sposta qui, prima delle note.
+  ciclo) e non è vuota; dice tutto ciò che è cambiato dall'ultimo tag (`git log --oneline
+  "$U..dev"`; con più app solo i commit dell'app e del motore, `-- core/ app/z-f/ build.bat`),
+  diviso in `### Novità`, `### Ottimizzazioni` e
+  `### Correzioni`: una voce nella parte sbagliata si sposta qui, prima delle note.
+- **Un'app che esce solo per il motore** può non avere la sezione della versione: la si apre qui,
+  nelle note dell'app (colonna "Note" della tabella), con una voce scritta da `git log --oneline
+  "$U..dev" -- core/` per chi la usa (cosa cambia nell'app, non i nomi dei file), in
+  `### Ottimizzazioni` se la rende più veloce o leggera, in `### Correzioni` se corregge un errore;
+  una funzione nuova del motore che l'app mostra va in `### Novità`. Si mostra a Zyruel con le altre
+  note.
 - **Revisione della correttezza:** se dall'ultima revisione del ramo ci sono commit di codice
-  (`git log --oneline origin/main..dev -- core/ app/z-f/`), `/code-review` (skill `code-review`, livello
-  predefinito, senza `--fix`) sul ramo rispetto a `origin/main`. `/controllo` guarda le regole,
+  (`git log --oneline "$U..dev" -- core/ app/z-f/ build.bat`), `/code-review` (skill `code-review`,
+  livello predefinito, senza `--fix`) sui cambiamenti da `$U` (`git diff "$U" dev -- core/ app/z-f/
+  build.bat`, detto nell'argomento; come la skill prende un intervallo è Da verificare al primo
+  rilascio: se non lo prende, si dice a Zyruel prima di farla sul ramo intero). **Solo nel ciclo
+  della 1.0.0-beta.14** si aggiunge `src/` ai percorsi: prima del prompt 066 il codice era lì, e
+  senza `src/` restano fuori 8 commit di codice del ciclo (dal 048 al 062); al rilascio dopo questa
+  frase si toglie. `/controllo` guarda le regole,
   la revisione gli errori (nella 1.0.0-beta.7 ne ha trovati 7 che il controllo non cerca); due cicli
   di fila Zyruel l'ha chiesta a mano. Se Zyruel l'ha già fatta dopo l'ultimo commit di codice, la si
   salta e lo si dice.
-- **`/controllo cambiati`** (skill `controllo`) sui file diversi da `origin/main`: passato, oppure
+- **`/controllo cambiati $U`** (skill `controllo`) sui file diversi dall'ultimo tag: passato, oppure
   i punti segnalati sono stati accettati da Zyruel (o corretti, con un commit a parte). Prima di un
   rilascio Zyruel può chiedere `/controllo tutto`. I risultati della revisione e del controllo si
   presentano insieme, numerati, così Zyruel sceglie in una volta cosa correggere. Le correzioni
