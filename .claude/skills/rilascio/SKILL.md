@@ -21,8 +21,7 @@ Regole che valgono per tutta la procedura:
   cartella possono lavorare altre sessioni.
 - Repository pubblico: nei file, nei messaggi di commit, nella pull request e nelle note della
   Release niente dati personali (CLAUDE.md, "Repository pubblico").
-- I comandi da Bash si danno dalla cartella del progetto, con percorsi relativi (`build/…`):
-  PowerShell non gestisce le parentesi quadre di `[z]f` nei percorsi.
+- I comandi da Bash si danno dalla cartella del progetto, con percorsi relativi (`build/…`).
 
 Nei comandi qui sotto `$V` è la versione (`1.0.0-beta.4`), senza la `v`.
 
@@ -119,7 +118,7 @@ gh auth status
 
 ## 4. Build di rilascio (MSVC)
 
-Da Bash, nella cartella del progetto (da PowerShell no: non entra in `[z]f`):
+Da Bash, nella cartella del progetto:
 
 ```
 cmd //c '.\build.bat'
@@ -138,7 +137,7 @@ cmd //c '.\build.bat'
 
 ## 5. Copia in `build\z-f-$V.exe`
 
-Con Bash (non PowerShell: le parentesi quadre del percorso):
+Con Bash:
 
 ```
 cp build/z-f.exe "build/z-f-$V.exe"

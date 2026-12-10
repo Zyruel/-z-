@@ -68,13 +68,11 @@ dice dove).
 Come si compila e si prova, passo per passo: `/prova` (skill in `.claude/skills/prova`). Le regole:
 
 - **Si compila da Bash:** `cmd //c '.\build.bat dev'` per la build di prova (`build\z-f-dev.exe`),
-  `cmd //c '.\build.bat'` per `build\z-f.exe` (la build MSVC che Zyruel usa, registrata come file
-  manager predefinito), `build.bat prova` per i programmi di `prove\`. **Zero avvisi** con MSVC
+  `cmd //c '.\build.bat'` per `build\z-f.exe` (la build MSVC di Zyruel; come file manager
+  predefinito registra una sua copia sul Desktop, slegata da `build\`), `build.bat prova` per i programmi di `prove\`. **Zero avvisi** con MSVC
   (attenzione a C4244, int → float, che zig non segnala) e con zig.
-- **PowerShell e `[z]f`:** lo strumento PowerShell non entra in una cartella con le parentesi
-  quadre (resta in System32) e non le gestisce nei percorsi: compilare, copiare e verificare gli
-  exe si fa da Bash (`cp`, `sha1sum`); i percorsi nei file .md si scrivono con lo strumento Edit
-  (da Bash i backslash possono rovinarsi).
+- **Percorsi nei file .md:** si scrivono con lo strumento Edit (da Bash i backslash possono
+  rovinarsi).
 - **Su un PC vero, non a memoria.** Zyruel preferisce che le prove le faccia Claude quando può (con
   il controllo dello schermo); altrimenti gli si chiede uno screenshot.
 - **Rispetto per Zyruel:** se sta usando il PC (con un'app a schermo intero, per esempio), non si

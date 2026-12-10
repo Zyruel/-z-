@@ -86,13 +86,6 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
 
 ## Da correggere
 
-- [ ] **`CLAUDE.md` dopo la cartella `-z-`** (trovato nel prompt 072, 10/12). Due righe di
-  "Compilare e provare" non sono più vere: "PowerShell e `[z]f`" (lo strumento PowerShell ora
-  entra nella cartella del progetto: provato il 10/12, `Get-Location` dà `…\Projects\-z-`;
-  le parentesi restano un problema solo per i percorsi che le hanno) e `build\z-f.exe`
-  "registrata come file manager predefinito" (Zyruel registra una copia sul Desktop, per tenerla
-  slegata da `build\`: le due opzioni puntano lì). Da riscrivere con il sì di Zyruel; anche la
-  skill `/prova`, se ripete le stesse regole.
 - [ ] **L'icona resta viva dopo i tentativi** (deciso da Zyruel il 10/12, prompt 057; motivo: deve
   comparire comunque, anche con un Explorer lento, senza aspettare il prossimo accesso). Oggi, se
   all'accesso l'area di notifica non è pronta, l'icona riprova ogni `ICON_RETRY_MS` al massimo

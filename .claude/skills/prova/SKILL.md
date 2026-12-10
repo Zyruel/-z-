@@ -17,9 +17,6 @@ può (con il controllo dello schermo); altrimenti gli si chiede uno screenshot. 
   cmd //c '.\build.bat dev'      # la build di prova: build\z-f-dev.exe, con ZF_DEV
   cmd //c '.\build.bat'          # la build di Zyruel: build\z-f.exe
   ```
-  - **Mai da PowerShell:** lo strumento PowerShell non riesce a entrare in una cartella con le
-    parentesi quadre e resta in `C:\Windows\System32`, dove `build.bat` non c'è (29 errori nelle
-    sessioni della 1.0.0-beta.4).
   - **Con `.\`:** la cartella corrente non è nella ricerca dei comandi, quindi `build.bat` da solo
     "non è riconosciuto".
   - `build.bat` trova Visual Studio con vswhere, precompila gli shader con fxc, compila l'icona
@@ -32,8 +29,8 @@ può (con il controllo dello schermo); altrimenti gli si chiede uno screenshot. 
 - **Deve uscire senza avvisi.** Attenzione a C4244 (int → float), che zig non segnala. L'uscita
   normale è solo `z-f.cpp`, una riga vuota e `Fatto: …`.
 - **Gli eseguibili:**
-  - `build\z-f.exe`: la build MSVC, quella che Zyruel usa ed è registrata come file manager
-    predefinito. Se è aperta, il link non può riscriverla: **non si chiudono le sue finestre**.
+  - `build\z-f.exe`: la build MSVC di Zyruel (come file manager predefinito registra una sua
+    copia sul Desktop, slegata da `build\`). Se è aperta, il link non può riscriverla: **non si chiudono le sue finestre**.
     Per le prove basta `build.bat dev`; per riscriverla si chiede a lui, anche solo per
     "controllare gli avvisi" (033: riscritta con codice non provato, a [z]f chiuso).
   - `build\z-f-dev.exe`: la build di prova, da `build.bat dev`, con le finestre di prova chiuse
@@ -58,9 +55,7 @@ può (con il controllo dello schermo); altrimenti gli si chiede uno screenshot. 
   non li dà). Provato il 29/11 sul PC con zig 0.17.1 e questi flag: zero avvisi; da Linux non
   ancora. `ZF_DEV` (anche in `build_zig.bat`): la build di prova non si aggiorna
   da sola. `src/z-f.rc` (l'icona) lo compila zig stesso, dalla 0.12; MSVC con `rc` in `build.bat`.
-- **Percorsi con `[z]f`:** PowerShell non gestisce le parentesi quadre nei percorsi (Copy-Item,
-  Get-FileHash): per copiare e verificare gli exe si usa Bash (`cp`, `sha1sum`). Dalla shell Bash
-  i backslash nei testi passati a script (heredoc, sed) possono dimezzarsi o diventare caratteri
+- **Percorsi nei testi:** dalla shell Bash i backslash nei testi passati a script (heredoc, sed) possono dimezzarsi o diventare caratteri
   di controllo: per scrivere percorsi nei file .md si usa lo strumento Edit (anche in un file `.py`
   dello scratchpad che riscrive il codice un `\v` finisce come carattere di controllo: il backslash si
   scrive `chr(92)`, e l'`assert` controlla che il file non ne abbia). `git clone` non
