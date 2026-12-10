@@ -16,7 +16,7 @@ prima del primo rilascio di [z]f dopo lo spostamento, e prima di [z]t.
   [z]f riconoscono solo `v…`: `semverParse` non legge un prefisso).
 - `update.cpp` (tutto), `.claude/skills/rilascio`, `strumenti/firma.cpp`, `prove/aggiornamenti-prova.py`
   (il server di prova con `--aggiorna-da`).
-- `docs/ARCHITETTURA.md`, "Aggiornamento".
+- `docs/z-f/ARCHITETTURA.md`, "Aggiornamento".
 
 ## Da fare
 1. `update.cpp`: repository (`Zyruel/-z-`) e prefisso del tag come parametri dell'app; [z]f

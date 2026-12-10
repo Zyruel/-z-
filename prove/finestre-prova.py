@@ -864,7 +864,7 @@ def prova_bloccato(p, args):
     h = blocca(f)
     # La lettura all'avvio riprova SAVE_TRIES volte a SAVE_RETRY (100 ms in tutto, come per un antivirus
     # che tiene il file un attimo): si sblocca a metà di quei tentativi, non dopo. Un blocco più lungo
-    # fa perdere la sessione (docs/da-sistemare.md)
+    # fa perdere la sessione (docs/z-f/da-sistemare.md)
     sblocco = threading.Timer(BLOCCO_S, k.CloseHandle, (ctypes.c_void_p(h),))
     try:
         sblocco.start()
@@ -903,7 +903,7 @@ def main():
     aperti = []
     if nome != "rimetti":
         if not os.path.exists(p.exe):
-            sys.exit("non c'è %s: prima cmd //c '.\\build.bat dev'" % p.exe)
+            sys.exit("non c'è %s: prima cmd //c '.\\build.bat z-f dev'" % p.exe)
         with open(p.exe, "rb") as f:
             if CLASSE.encode("utf-16-le") not in f.read():
                 sys.exit("%s non è una build con ZF_DEV: userebbe i dati veri in %%APPDATA%%\\z-f" % p.exe)

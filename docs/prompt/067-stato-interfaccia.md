@@ -27,7 +27,7 @@ disegno può uscire da [z]f: `px()` legge `A.scale` (`app.h`, riga 754 prima del
 3. `struct App : UiState, PaneState`, senza i campi spostati; `winStateNew`: `t_ui = t_app`.
 4. Nessun altro file di [z]f cambia: se una riga non compila, è un nome in conflitto o un campo
    dimenticato, non un motivo per riscrivere il codice di [z]f.
-5. `docs/ARCHITETTURA.md` (parte comune): lo stato dell'interfaccia, perché è una base di `App`.
+5. `docs/z-f/ARCHITETTURA.md` (parte comune): lo stato dell'interfaccia, perché è una base di `App`.
 
 ## Fuori dal compito
 Spostare funzioni (068); cambiare comportamenti; rinominare campi.

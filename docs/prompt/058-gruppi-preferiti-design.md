@@ -3,17 +3,17 @@ Stato: bozza · Dopo: — (il 057 è chiuso) · In parallelo con: — · Esecuzi
 
 ## Obiettivo
 I gruppi di preferiti (cartelle di preferiti, sottomenu nel launcher, voci richiudibili nella barra
-laterale) hanno le scelte di Zyruel in `docs/DESIGN.md` §10 e un piano in prompt di codice, oppure
-sono scartati con il motivo in `docs/idee.md`. Nessun codice.
+laterale) hanno le scelte di Zyruel in `docs/z-f/DESIGN.md` §10 e un piano in prompt di codice, oppure
+sono scartati con il motivo in `docs/z-f/idee.md`. Nessun codice.
 
 ## Perché
 Il launcher (055–057) è piatto: i gruppi dell'esempio di Zyruel (voci con un sottomenu) sono stati
 rimandati a una fase a sé (prompt 031). Bozza finché non si è visto il launcher in uso.
 
 ## Da leggere
-- `docs/idee.md`, "I preferiti come launcher" (strade non prese) e le scelte del 031.
-- `docs/DESIGN.md` §7 "Barra laterale" (i preferiti: trascinamento, cestino, file) e §10.
-- `docs/ARCHITETTURA.md`: il formato di `preferiti.txt`, `SideItem`.
+- `docs/z-f/idee.md`, "I preferiti come launcher" (strade non prese) e le scelte del 031.
+- `docs/z-f/DESIGN.md` §7 "Barra laterale" (i preferiti: trascinamento, cestino, file) e §10.
+- `docs/z-f/ARCHITETTURA.md`: il formato di `preferiti.txt`, `SideItem`.
 
 ## Da fare
 1. Le scelte di Zyruel (sotto), con un disegno a caratteri della barra laterale e del menu.

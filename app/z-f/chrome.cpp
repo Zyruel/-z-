@@ -41,7 +41,7 @@ static void appIconRelease() {
     if (t_iconSmall) DestroyIcon(t_iconSmall);
     t_iconBig = t_iconSmall = nullptr;
 }
-// Icona della finestra (src\z-f.rc, disegnata da strumenti\icona.py) alla misura dello schermo su
+// Icona della finestra (app\z-f\z-f.rc, disegnata da strumenti\icona.py) alla misura dello schermo su
 // cui sta, grande e piccola (quale mostrare dove lo decide Windows). Si carica dopo il primo frame
 // e a ogni cambio di DPI: prima della finestra le due LoadImageW costavano 1,3–2,7 ms (misurato)
 // che ritardavano il contenuto; fino ad allora Windows mostra la sua icona generica. Il tempo è in

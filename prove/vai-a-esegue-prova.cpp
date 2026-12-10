@@ -1,4 +1,4 @@
-// Prova di src\runcmd.cpp (l'analisi di ciò che "Vai a" esegue), senza schermo: include il file vero,
+// Prova di app\z-f\runcmd.cpp (l'analisi di ciò che "Vai a" esegue), senza schermo: include il file vero,
 // con le sole tre funzioni di app.cpp e listing.cpp che usa (copiate qui sotto: expandEnvVars,
 // joinPath, longPath). Crea una cartella di prova nel Temp, la prova è una tabella testo → cosa si
 // esegue e con quali parametri; esce con 1 se un caso non torna.
@@ -31,7 +31,7 @@ static std::wstring longPath(const std::wstring& p) {
     return L"\\\\?\\" + p;
 }
 
-#include "../src/runcmd.cpp"
+#include "../app/z-f/runcmd.cpp"
 
 static int fails = 0;
 

@@ -8,8 +8,8 @@ prova che Claude non può fare (un giudizio a occhio, 175%, un tasto tenuto, un'
 o un server veri) non sta qui: va in `prove/solo-zyruel.md`, con la marca `(Zyruel)` o `(lavoro)`
 all'inizio, nella sezione con lo stesso titolo. Qui restano le prove che Claude può fare con lo
 schermo (`/prove-schermo`) o con gli script. Le voci vecchie si segnano quando una sessione di prove
-le incontra. Le idee per dopo sono in `docs/idee.md`, le piccole cose da sistemare in
-`docs/da-sistemare.md`; le versioni vecchie sono in `build\` (`z-f-0.N.exe`).
+le incontra. Le idee per dopo sono in `docs/z-f/idee.md`, le piccole cose da sistemare in
+`docs/z-f/da-sistemare.md`; le versioni vecchie sono in `build\` (`z-f-0.N.exe`).
 
 ## Rettangolo e Ctrl+rotellina nella lista (z-f-dev, dicembre 2026)
 
@@ -191,7 +191,7 @@ riquadri 0,02–0,03 ms; "riquadri: riaperti" 0,21 ms. Da provare:
 
 ## Sessione, GPU e prove delle finestre: correzioni da da-sistemare (z-f-dev, dicembre 2026)
 
-Dalle voci di `docs/da-sistemare.md` del 9/12. Compilato senza avvisi con MSVC e zig. Provati da
+Dalle voci di `docs/z-f/da-sistemare.md` del 9/12. Compilato senza avvisi con MSVC e zig. Provati da
 Claude il 9/12 senza lo strumento dello schermo (PC fermo, tutte passate): `finestre-prova.py`
 `esterno`, `esterno separate`, `riavvio`, `riavvio icona`, `persa`; `avvio-confronto.sh --subito`
 (la stessa build contro sé stessa, 2 giri: differenze entro 3,5 ms); `cartella.sh --apri --misura
@@ -212,7 +212,7 @@ il processo nuovo le riapre, il file diventa `riaperto=`); `bloccato` (`schede.t
 all'avvio, 3 volte su 3: il registro dice "riletto", le due finestre tornano); `nascosta scheda`
 (`sessionReshown`: senza `finestre_separate`, la principale nascosta torna visibile con la
 cartella da fuori, file con `aperto=` e una finestra). Un blocco oltre i 100 ms perde la sessione:
-`docs/da-sistemare.md`, "Da decidere". Da provare:
+`docs/z-f/da-sistemare.md`, "Da decidere". Da provare:
 
 - schede.txt: con due copie in corso in due finestre, chiuse una dopo l'altra, torna l'ultima
   chiusa anche se finisce dopo (provato a schermo con una copia sola e il Cestino; non con due
@@ -345,7 +345,7 @@ chiusa, con la sua cartella e senza avviso. Restano:
 
 ## Giunzione rinominata, code delle miniature con più finestre (z-f-dev, dicembre 2026)
 
-Da `docs/da-sistemare.md` (NOVITA 1.0.0-beta.13). Compilate senza avvisi con MSVC e zig il 4/12.
+Da `docs/z-f/da-sistemare.md` (NOVITA 1.0.0-beta.13). Compilate senza avvisi con MSVC e zig il 4/12.
 Provato da Claude il 4/12 senza schermo (z-f-dev ridotta a icona, il titolo letto dal processo):
 una giunzione aperta e rinominata da fuori segue il nome nuovo (la build di prima andava alla
 destinazione); una cartella dentro una giunzione, rinominata, resta sul percorso con la giunzione;
@@ -360,7 +360,7 @@ miniature arrivano in tutte e due e nessuna resta vuota; il registro non ha fram
 
 ## Indietro e Avanti con la voce, atlante dell'anteprima, unità collegate (z-f-dev, dicembre 2026)
 
-Da `docs/da-sistemare.md` (NOVITA 1.0.0-beta.13). Compilate senza avvisi con MSVC e zig il 4/12.
+Da `docs/z-f/da-sistemare.md` (NOVITA 1.0.0-beta.13). Compilate senza avvisi con MSVC e zig il 4/12.
 Provato da Claude il 4/12 senza schermo: con una `subst` (`Q:` su una cartella di prova) la
 cartella aperta, rinominata da fuori, poi rinominata cambiando solo le maiuscole, poi spostata in
 un'altra cartella: il titolo resta sempre su `Q:\…` (prima diventava il percorso su C:). Provate
@@ -379,7 +379,7 @@ mouse, miniature giuste subito; anteprima larga metà finestra al 20% (circa 120
 
 ## Sei piccole correzioni: avvisi, maiuscole, F5, profili (z-f-dev, dicembre 2026)
 
-Da `docs/da-sistemare.md` (NOVITA 1.0.0-beta.13, Correzioni). Provata da Claude il 4/12 senza
+Da `docs/z-f/da-sistemare.md` (NOVITA 1.0.0-beta.13, Correzioni). Provata da Claude il 4/12 senza
 schermo, col titolo della finestra (`prove\finestre.ps1`): la cartella aperta rinominata da fuori
 "Viaggi" → "viaggi" → "Vacanze" → "VACANZE", il titolo segue ogni volta; registro pulito.
 Provate da Claude a schermo il 4/12 sera: gli avvisi delle rinomine (nessuno per le maiuscole,
@@ -541,14 +541,14 @@ Compilato senza avvisi con MSVC (`build.bat dev`) l'1/12. Provato a schermo da C
 
 ## Sei correzioni dalle prove dell'1/12 (z-f-dev, dicembre 2026)
 
-Le sei voci sono state tolte da `docs/da-sistemare.md`; resta lì un punto venuto dal controllo
+Le sei voci sono state tolte da `docs/z-f/da-sistemare.md`; resta lì un punto venuto dal controllo
 (F12 con l'anteprima in basso). Punto di partenza del rettangolo dopo una ricarica e rimappatura
 per nome in un posto solo: prompt 016, provati da Claude in Dettagli, in Elenco, in Icone (da una
 voce) e nell'anteprima di una cartella (Dettagli, in basso), con un file nuovo in cima durante il
 trascinamento, e in Dettagli per Dimensione con un totale di cartella arrivato a metà. Prove con
 due finestre di `prove\dev.bat` e file finti. Con la build finale (0cb09d3) Claude ha ripetuto il
 rettangolo da file-30 in Dettagli con un file nuovo in cima (2/12): l'inizio resta su file-30; la
-misura della ricarica in WinSxS è in `docs/ARCHITETTURA.md` ("Selezione col rettangolo").
+misura della ricarica in WinSxS è in `docs/z-f/ARCHITETTURA.md` ("Selezione col rettangolo").
 Provate da Claude il 2/12 sulla build finale anche: il tooltip dopo Alt+Tab verso una seconda
 z-f-dev sopra il mouse (spostata poi senza attivarla: la prima, inattiva col mouse sopra, non lo
 rimette); F12 con gruppi per Tipo, filtro "file" e tre .lnk a 984 × 672 (due colonne), 1984 × 1382
@@ -586,7 +586,7 @@ scritto a mano in `%APPDATA%\z-f-dev` basta per le prove senza schermo.
 
 File di prova: `python -I prove\formattata-prova.py <cartella>`; il tokenizer di
 `prove\formattata-tokenizer.py` (`--righe`) confronta la build di prima e quella di dopo. I numeri
-«n. N» sono quelli delle voci di `docs/da-sistemare.md` di allora, corrette nel commit f0d6dfb.
+«n. N» sono quelli delle voci di `docs/z-f/da-sistemare.md` di allora, corrette nel commit f0d6dfb.
 
 Da provare:
 - [ ] `md_tabelle_larghe_252k.md`: trascinando la selezione oltre il bordo basso col mouse fermo,
@@ -601,7 +601,7 @@ Da provare:
 ## Markdown letto nell'anteprima (z-f-dev, novembre 2026)
 
 File di prova: `md_tutto.md`, `md_selezione.md` e `md_252k.md` di `prove\formattata-prova.py`.
-Misure in `docs/ARCHITETTURA.md`, "Markdown letto".
+Misure in `docs/z-f/ARCHITETTURA.md`, "Markdown letto".
 
 - [ ] allargare e stringere il pannello con un `.md` aperto: il testo va a capo di nuovo, niente
       scatti (l'impaginazione è 1,06 ms sul file da 252 KB coi glifi già pronti, 2,4–2,7 la prima
@@ -694,7 +694,7 @@ di prova con file finti:
 
 ## Punti minori del controllo della 1.0.0-beta.7 (z-f-dev, novembre 2026)
 
-Correttezza, velocità, testi e pulizia attorno all'anteprima di una cartella (`docs/da-sistemare.md`,
+Correttezza, velocità, testi e pulizia attorno all'anteprima di una cartella (`docs/z-f/da-sistemare.md`,
 27/11). Da provare in una cartella di prova con file finti:
 - [ ] Tab con l'anteprima aperta ma senza spazio (finestra stretta, o bassa con l'anteprima in
   basso): "La finestra è troppo stretta/bassa per l'anteprima", non "chiusa"; Alt+P nella
@@ -1044,7 +1044,7 @@ Da provare a mano:
 
 Shift+Canc e Proprietà di più voci sul thread del menu della shell, attivazione della finestra dopo
 il primo frame, tasti ricavati dalla tabella delle scorciatoie. Come funzionano e le misure:
-`docs/ARCHITETTURA.md` ("Menu e comandi della shell", "Avvio, finestra e rendering").
+`docs/z-f/ARCHITETTURA.md` ("Menu e comandi della shell", "Avvio, finestra e rendering").
 
 Attivazione dopo il primo frame, da provare a mano:
 

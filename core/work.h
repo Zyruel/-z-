@@ -23,6 +23,9 @@
 
 // I messaggi della tabella: da WM_APP a WM_APP + WORK_MSGS - 1
 static const UINT WORK_MSGS = 64;
+// workDrain e la finestra del menu del launcher arrivano fino a WM_APP_LAST (base.h): la tabella
+// e quel limite vanno cambiati insieme
+static_assert(WM_APP_LAST == WM_APP + WORK_MSGS - 1, "WM_APP_LAST e WORK_MSGS non coincidono");
 
 // Il dato che un messaggio porta nel lParam: solo ZF_WORK lo dichiara, quindi workPost di un
 // messaggio senza ZF_WORK non compila (e il dato non può restare senza chi lo libera alla chiusura)

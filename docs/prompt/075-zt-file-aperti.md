@@ -7,7 +7,7 @@ trascinato su [z]t mostra i processi che lo tengono aperto, e li si chiude con l
 
 ## Perché
 "Non dice chi blocca un file" è uno dei quattro fastidi di Zyruel (prompt 063), ed è il ponte verso
-l'app dei file aperti (`docs/idee.md`, "Altre app con lo stesso motore").
+l'app dei file aperti (`docs/z-f/idee.md`, "Altre app con lo stesso motore").
 
 ## Da leggere
 - `docs/z-t/DESIGN.md` §6; `docs/z-t/ARCHITETTURA.md`, "File aperti".
@@ -23,7 +23,7 @@ l'app dei file aperti (`docs/idee.md`, "Altre app con lo stesso motore").
 4. Come si chiede (filtro con un percorso, trascinamento): proporlo a Zyruel prima di farlo.
 
 ## Fuori dal compito
-"Chi tiene aperto un file" dentro [z]f (resta in `docs/idee.md`).
+"Chi tiene aperto un file" dentro [z]f (resta in `docs/z-f/idee.md`).
 
 ## Fatto quando
 - Provato su file tenuti aperti da processi di prova; i tempi scritti in ARCHITETTURA; documenti

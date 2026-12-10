@@ -6,7 +6,7 @@ stabile; poi `1.0.1` per le correzioni, `1.1.0` per le funzioni nuove. Fino alla
 erano `0.N`. Ogni rilascio, dalla 1.0.0-beta.2, ha un tag `v<versione>` e una
 [Release su GitHub](https://github.com/Zyruel/-z-f/releases) con l'exe. Le prove a mano che
 restano sono in `prove\da-verificare.md`; i dettagli tecnici in
-[`ARCHITETTURA.md`](docs/ARCHITETTURA.md).
+[`ARCHITETTURA.md`](docs/z-f/ARCHITETTURA.md).
 
 Dalla 1.0.0-beta.11 ogni versione è divisa in tre parti, le stesse delle note della Release:
 **Novità** (funzioni che prima non c'erano), **Ottimizzazioni** (ciò che c'era e ora funziona
@@ -812,14 +812,14 @@ Porta la destinazione dei collegamenti: nelle cartelle con dei .lnk una colonna
 "Destinazione" mostra in grigio dove porta ognuno, e un clic ci va con la voce selezionata ("Apri
 percorso file"), il clic centrale in una nuova scheda. Il formato lo legge un lettore nostro,
 senza la shell: sui 177 collegamenti del PC uguale a Windows e 9 volte più veloce di IShellLink
-(`docs/ARCHITETTURA.md`, "Collegamenti").
+(`docs/z-f/ARCHITETTURA.md`, "Collegamenti").
 
 ## 0.26
 
 Gli zip si aprono come cartelle dentro [z]f, con un
 lettore e un inflate nostri, senza la shell (70.000 voci in 17 ms; aprire, copiare, trascinare e
 anteprima estraggono su un thread), e Incolla funziona anche con file copiati da dentro uno zip in
-Esplora file, da un telefono o da un allegato (`docs/ARCHITETTURA.md`, "Zip" e "Appunti e
+Esplora file, da un telefono o da un allegato (`docs/z-f/ARCHITETTURA.md`, "Zip" e "Appunti e
 rinomina").
 
 ## 0.25
@@ -828,7 +828,7 @@ Chiude il controllo del codice: Shift+Canc e Proprietà di molte voci passano da
 della shell (20.000 file: 1,6 s in meno di attesa dell'interfaccia, 8 s su una condivisione), i
 tasti che eseguono un comando vengono dalla tabella delle scorciatoie (con esattamente i
 modificatori scritti: Ctrl+Shift+W non chiude più la scheda), gli ultimi numeri sparsi sono in
-`theme.h` (`docs/ARCHITETTURA.md`, "Menu e comandi della shell").
+`theme.h` (`docs/z-f/ARCHITETTURA.md`, "Menu e comandi della shell").
 
 ## 0.24
 
@@ -872,5 +872,5 @@ La vista a griglia con miniature (Ctrl+Shift+2/3/4) e annulla e ripeti (Ctrl+Z, 
 
 ## Fino alla 0.17
 
-Le fondamenta, descritte in [`ARCHITETTURA.md`](docs/ARCHITETTURA.md). Fino alla 0.15 il programma si
+Le fondamenta, descritte in [`ARCHITETTURA.md`](docs/z-f/ARCHITETTURA.md). Fino alla 0.15 il programma si
 chiamava zx.

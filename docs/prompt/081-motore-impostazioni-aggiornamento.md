@@ -14,7 +14,7 @@ già con repository e prefisso del tag come parametri (070).
 ## Da leggere
 - `locale/piani/motore.md`: "Le regole del motore", le righe del 081, "La divisione di `base.h`"
   (`WinLive : WinLiveExtra` per le icone; `WM_APP_ICON`, `WM_APP_UPDATE`, `WM_APP_UPDCLEAN`).
-- `docs/ARCHITETTURA.md`: impostazioni e file di [z]f, aggiornamento, icone.
+- `docs/z-f/ARCHITETTURA.md`: impostazioni e file di [z]f, aggiornamento, icone.
 - `app/z-f/settings.cpp`, `update.cpp`, `icons.cpp`, `options.cpp` (`kShortcuts` e dintorni).
 
 ## Da fare
@@ -26,7 +26,7 @@ già con repository e prefisso del tag come parametri (070).
    `appShortcuts`, `appMenuRun`).
 3. `prove\motore-minimo.cpp`: include solo `core/`, definisce i richiami vuoti o minimi, apre una
    finestra con un pannello, un menu, un tooltip e un avviso; `build.bat prova` lo compila.
-4. CLAUDE.md (con il sì di Zyruel: anche "Scorciatoie") e `docs/ARCHITETTURA.md`.
+4. CLAUDE.md (con il sì di Zyruel: anche "Scorciatoie") e `docs/z-f/ARCHITETTURA.md`.
 
 ## Fuori dal compito
 La tabella (069); i tag e le Release (070, già fatto); cambiare formato o nome dei file di [z]f.

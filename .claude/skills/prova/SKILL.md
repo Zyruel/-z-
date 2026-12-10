@@ -1,6 +1,6 @@
 ---
 name: prova
-description: Come si prova [z]f sul PC: compilazione MSVC senza avvisi da Bash (build.bat dev per la build di prova, build.bat prova per i programmi di prove\; o zig, o incrociata da Linux), finestra di prova separata con prove\dev.bat, gli altri script di prove\, le regole del controllo dello schermo (Zyruel al PC, le sue finestre, cartella di prova, zoom prima di premere, chiusura per PID), la copia sul PC da una sessione cloud, il registro build\z-f-log.txt con le voci normali, le misure di avvio e dove scrivere le prove a mano che restano. Da usare prima di provare una modifica o misurare.
+description: Come si prova [z]f sul PC: compilazione MSVC senza avvisi da Bash (build.bat z-f dev per la build di prova, build.bat prova per i programmi di prove\; o zig, o incrociata da Linux), finestra di prova separata con prove\dev.bat, gli altri script di prove\, le regole del controllo dello schermo (Zyruel al PC, le sue finestre, cartella di prova, zoom prima di premere, chiusura per PID), la copia sul PC da una sessione cloud, il registro build\z-f-log.txt con le voci normali, le misure di avvio e dove scrivere le prove a mano che restano. Da usare prima di provare una modifica o misurare.
 ---
 
 # /prova — provare [z]f sul PC
@@ -9,36 +9,45 @@ Le prove si fanno **su un PC vero, non a memoria.** Zyruel preferisce che le fac
 può (con il controllo dello schermo); altrimenti gli si chiede uno screenshot. Il monitor di Zyruel
 è a 175%: l'aspetto si giudica anche lì.
 
+**Comune e di [z]f.** Valgono per tutta la suite (anche per una modifica a `core/`, che si prova
+in tutte le app nello stesso commit, D-012): le sezioni 4 (controllo dello schermo), 5 (sessione
+cloud) e 8 (cosa resta), e il metodo delle sezioni 1 (zero avvisi con MSVC e zig), 6 (il registro
+dopo ogni prova) e 7 (misurare). Sono di [z]f: i comandi e gli exe (`build.bat z-f …`,
+`build\z-f-dev.exe`), la finestra di prova (sezione 2), gli script di `prove\` (sezione 3) e le
+voci normali del registro (sezione 6).
+
 ## 1. Compilare
 
 - **Riferimento, MSVC:** `build.bat`, **da Bash**, nella cartella del progetto (la cartella
   corrente di Bash):
   ```
-  cmd //c '.\build.bat dev'      # la build di prova: build\z-f-dev.exe, con ZF_DEV
-  cmd //c '.\build.bat'          # la build di Zyruel: build\z-f.exe
+  cmd //c '.\build.bat z-f dev'      # la build di prova: build\z-f-dev.exe, con ZF_DEV
+  cmd //c '.\build.bat z-f'          # la build di Zyruel: build\z-f.exe
   ```
   - **Con `.\`:** la cartella corrente non è nella ricerca dei comandi, quindi `build.bat` da solo
     "non è riconosciuto".
   - `build.bat` trova Visual Studio con vswhere, precompila gli shader con fxc, compila l'icona
-    (`src\z-f.rc`) con `rc`. `build.bat debug` fa la build con i simboli (in `build\z-f.exe`),
+    (`app\z-f\z-f.rc`) con `rc`. `build.bat z-f debug` fa la build con i simboli (in `build\z-f.exe`),
     `build.bat firma` il programma di firma dei rilasci.
   - **I programmi di `prove\` e `strumenti\`:**
     `cmd //c '.\build.bat prova prove\x.cpp <librerie>'`, con le opzioni di tutti e l'exe in
     `build\`. Il comando esatto è in cima a ogni file. Non si scrivono script con il percorso di
-    Visual Studio.
+    Visual Studio. `zip-prova`, `collegamenti-prova` e `vai-a-esegue-prova` includono i sorgenti:
+    si ricompilano quando cambiano gli `#include` di quei file (nel prompt 066 i primi due non
+    compilavano più da prima, senza che nessuno lo vedesse).
 - **Deve uscire senza avvisi.** Attenzione a C4244 (int → float), che zig non segnala. L'uscita
   normale è solo `z-f.cpp`, una riga vuota e `Fatto: …`.
 - **Gli eseguibili:**
   - `build\z-f.exe`: la build MSVC di Zyruel (come file manager predefinito registra una sua
     copia sul Desktop, slegata da `build\`). Se è aperta, il link non può riscriverla: **non si chiudono le sue finestre**.
-    Per le prove basta `build.bat dev`; per riscriverla si chiede a lui, anche solo per
+    Per le prove basta `build.bat z-f dev`; per riscriverla si chiede a lui, anche solo per
     "controllare gli avvisi" (033: riscritta con codice non provato, a [z]f chiuso).
-  - `build\z-f-dev.exe`: la build di prova, da `build.bat dev`, con le finestre di prova chiuse
+  - `build\z-f-dev.exe`: la build di prova, da `build.bat z-f dev`, con le finestre di prova chiuse
     (per PID). Non si aggiorna da sola (`ZF_DEV`).
 - **Alternativa senza Visual Studio:** `build_zig.bat` (`winget install zig.zig`), che scrive
   `build\z-f-dev.exe` con `ZF_DEV` e non tocca `build\z-f.exe`, con gli stessi avvisi del comando
-  qui sotto. `cmd //c '.\build_zig.bat <scratchpad>\z-f-zig.exe [senza-dev]'` scrive altrove (per
-  non sostituire l'exe MSVC da misurare); `cmd //c '.\build_zig.bat verifica'` compila con e senza
+  qui sotto. `cmd //c '.\build_zig.bat z-f <scratchpad>\z-f-zig.exe [senza-dev]'` scrive altrove (per
+  non sostituire l'exe MSVC da misurare); `cmd //c '.\build_zig.bat z-f verifica'` compila con e senza
   `ZF_DEV` senza exe e dice solo gli avvisi (circa 20 s, uscita 1 se ce ne sono): al posto del
   comando scritto a mano (4 volte nel prompt 032). Un errore "sub-compilation of
   libcxx failed … checking cache failed: file_open Unexpected" è della cache di zig, non del
@@ -47,14 +56,14 @@ può (con il controllo dello schermo); altrimenti gli si chiede uno screenshot. 
   ```
   python3 -m ziglang c++ -target x86_64-windows-gnu -O2 -std=c++17 -municode -Wall -Wextra \
     -Wno-unused-parameter -Wno-missing-field-initializers -Wno-date-time -DUNICODE -D_UNICODE -DZF_DEV \
-    src/z-f.cpp src/z-f.rc -o build/z-f-dev.exe \
+    app/z-f/z-f.cpp app/z-f/z-f.rc -o build/z-f-dev.exe \
     -Wl,--subsystem,windows -luser32 -lgdi32 -ld3d11 -lshell32 -lole32 -luuid -ladvapi32 -lwinhttp -lbcrypt
   ```
   Anche qui: zero avvisi. `-Wno-missing-field-initializers` perché il codice inizializza le
   strutture solo in parte apposta (`{ L"Shift+F10", M_MORE }` in `kShortcuts`, 83 avvisi senza; MSVC
   non li dà). Provato il 29/11 sul PC con zig 0.17.1 e questi flag: zero avvisi; da Linux non
   ancora. `ZF_DEV` (anche in `build_zig.bat`): la build di prova non si aggiorna
-  da sola. `src/z-f.rc` (l'icona) lo compila zig stesso, dalla 0.12; MSVC con `rc` in `build.bat`.
+  da sola. `app/z-f/z-f.rc` (l'icona) lo compila zig stesso, dalla 0.12; MSVC con `rc` in `build.bat`.
 - **Percorsi nei testi:** dalla shell Bash i backslash nei testi passati a script (heredoc, sed) possono dimezzarsi o diventare caratteri
   di controllo: per scrivere percorsi nei file .md si usa lo strumento Edit (anche in un file `.py`
   dello scratchpad che riscrive il codice un `\v` finisce come carattere di controllo: il backslash si
@@ -68,7 +77,7 @@ può (con il controllo dello schermo); altrimenti gli si chiede uno screenshot. 
   1.0.0-beta.7). Gli script di `prove\` lo fanno da soli (`sys.stdout.reconfigure`).
 - **Fine riga: non si controllano né si rimettono.** Nel repository i file sono LF e
   `core.autocrlf=true` li converte in un senso e nell'altro; nella copia di lavoro CRLF e LF
-  convivono (22 e 18 file in `src\` alla 1.0.0-beta.6) e git non vede differenze, MSVC nemmeno.
+  convivono (22 e 18 file nei sorgenti alla 1.0.0-beta.6) e git non vede differenze, MSVC nemmeno.
   Un `sed -i` che porta un file a LF va bene così (nella 1.0.0-beta.6 tre sessioni hanno
   "ripristinato i CRLF" e cinque li hanno controllati, senza nessun effetto). Eccezioni:
   `.githooks/*` e `.claude/hooks/*` sono sempre LF (`.gitattributes`); i `.bat` si cambiano con
@@ -87,7 +96,7 @@ può (con il controllo dello schermo); altrimenti gli si chiede uno screenshot. 
     `W=$(cygpath -w "<cartella>/<file>")`: `"$W\\$f"` arriva come `…\prova$f`, e si apre la
     cartella sopra con la cartella di prova selezionata (29/11, due tentativi a vuoto). Le righe di
     comando si controllano con `Get-CimInstance Win32_Process` (`CommandLine`).
-- **I dati della build di prova** stanno in `%APPDATA%\z-f-dev` (`ZF_ID` in `base.h`), non in
+- **I dati della build di prova** stanno in `%APPDATA%\z-f-dev` (`ZF_ID` in `app/z-f/id.h`), non in
   quelli veri di Zyruel in `%APPDATA%\z-f`. L'`%APPDATA%` delle finestre avviate da Claude **non**
   è virtualizzata: fino al 28/11 le prove scrivevano nelle impostazioni, nei preferiti, nei
   recenti e nelle viste di Zyruel. La prima volta `z-f-dev` parte con le impostazioni predefinite;
@@ -294,7 +303,7 @@ può (con il controllo dello schermo); altrimenti gli si chiede uno screenshot. 
   a fine riga nei file finti si scrivono `\x20`: lo strumento Edit li toglie (nel 004 i "due
   spazi che vanno a capo" erano spariti);
 - misure e confronti a parte, senza interfaccia: `zip-prova.cpp`, `collegamenti-prova.cpp`,
-  `dialoghi-prova.cpp`, `shell-verbi.cpp`, `vai-a-misura.cpp`, `vai-a-esegue-prova.cpp` (`src\runcmd.cpp` incluso com'è: file e comandi di "Vai a", 28 casi e il tempo; `build.bat prova prove\vai-a-esegue-prova.cpp user32.lib advapi32.lib`), `costi-frame.cpp`,
+  `dialoghi-prova.cpp`, `shell-verbi.cpp`, `vai-a-misura.cpp`, `vai-a-esegue-prova.cpp` (`app\z-f\runcmd.cpp` incluso com'è: file e comandi di "Vai a", 28 casi e il tempo; `build.bat prova prove\vai-a-esegue-prova.cpp user32.lib advapi32.lib`), `costi-frame.cpp`,
   `ime-avvio.cpp`, `coda-miniature-misura.cpp` (`thQueuesTakeBack` con code miste, com'era e
   com'è), `processi-prova.cpp` (per [z]t: cosa si legge dei processi senza diritti e quanto costa,
   per sezioni; il comando di compilazione in cima al file, i numeri in `docs/z-t/ARCHITETTURA.md`), `icona-grande-prova.cpp`, `icona-misure.cpp` (l'icona di [z]f a ogni misura
@@ -310,7 +319,7 @@ può (con il controllo dello schermo); altrimenti gli si chiede uno screenshot. 
 - `uscita-prova.cpp <pid> [secondi]`: cosa tiene vivo un processo dopo la chiusura. Si avvia
   subito dopo `taskkill //PID <pid>` (senza `/F`) e scrive le pile dei thread quando cambiano,
   fino all'uscita (solo nomi di modulo e offset: per le funzioni di [z]f si ricompila con
-  `LINK='/MAP:build\z-f-dev.map' cmd //c '.\build.bat dev'` e si cercano gli offset nel .map,
+  `LINK='/MAP:build\z-f-dev.map' cmd //c '.\build.bat z-f dev'` e si cercano gli offset nel .map,
   base `0x140000000`).
 - `tema-avvio.cpp [volte] [exe] [opzione]`: il tema all'avvio, a schermo. Avvia z-f-dev in una
   finestra separata e scrive i cambi di colore di quattro punti della finestra (letti dallo schermo
@@ -510,7 +519,7 @@ segnalare:
 - può comparire `messaggio lento 0x0006`, con dentro `0x0281`: è il primo fuoco della finestra,
   in cui Windows avvia il Text Input Framework (di solito 12 ms, a volte 25–80;
   `prove\ime-avvio.cpp`). Dopo la 0.25 succede dopo il primo frame (F12, "attivazione"), quindi
-  non ritarda più il contenuto (`docs/ARCHITETTURA.md`, "Avvio, finestra e rendering");
+  non ritarda più il contenuto (`docs/z-f/ARCHITETTURA.md`, "Avvio, finestra e rendering");
 - `attesa vsync lunga` (40–110 ms) è un debito tecnico noto (CLAUDE.md): si segnala solo se
   cambia;
 - `chiusura: file salvati` a ogni chiusura della finestra principale (0,2–0,8 ms): si segnala
@@ -557,11 +566,14 @@ della finestra"), e il codice dice il thread.
   confrontare due build si legge la seconda, dopo un cambio di larghezza (prompt 006: 2,4–2,7 ms
   la prima, 1,06 la seconda).
 - **Build di prima per un confronto:** `git worktree add --detach <scratchpad>/prima <commit>`,
-  `build.bat dev` lì, il permesso dello schermo per quell'exe (percorso completo), poi
-  `git worktree remove`.
-- **Tokenizer di prima** (Markdown, JSON, XML): `formattata-tokenizer.py` legge `src\preview.cpp`
-  accanto a sé, quindi si copia in `<scratchpad>/prima/prove/` con `git show <commit>:src/preview.cpp`
-  in `<scratchpad>/prima/src/`; il `.cpp` che scrive si porta in `build\` con un altro nome e si
+  `build.bat z-f dev` lì (`build.bat dev` per un commit di prima del prompt 066, quando i sorgenti
+  erano in `src\`), il permesso dello schermo per quell'exe (percorso completo), poi
+  `git worktree remove`. L'exe di prima va copiato con un altro nome prima di ricompilare nella
+  cartella del progetto: nel prompt 066 la build "prima" fatta lì è stata sovrascritta ed è
+  servito il worktree.
+- **Tokenizer di prima** (Markdown, JSON, XML): `formattata-tokenizer.py` legge `app\z-f\preview.cpp`
+  dalla cartella sopra la sua, quindi si copia in `<scratchpad>/prima/prove/` con `git show <commit>:app/z-f/preview.cpp`
+  in `<scratchpad>/prima/app/z-f/` (`src/preview.cpp` prima del prompt 066); il `.cpp` che scrive si porta in `build\` con un altro nome e si
   compila con `build.bat prova`. Le due build si alternano (6–8 giri: un processo dopo l'altro
   varia di 0,1 ms) e si confronta anche `--righe` (prompt 008, fatto a mano due volte).
 - **F12 si aggiorna solo con un frame:** una misura che non cambia niente a schermo (il tema
@@ -573,4 +585,4 @@ della finestra"), e il codice dice il thread.
 
 Le prove a mano che restano (perché servono Zyruel, un dialogo Apri/Salva, una rete o un disco
 che non c'è) si scrivono subito in `prove\da-verificare.md`, nella sezione della funzione, con
-cosa è già stato provato e da chi. Le misure vanno in `docs/ARCHITETTURA.md` ("Misurato: …").
+cosa è già stato provato e da chi. Le misure vanno in `docs/z-f/ARCHITETTURA.md` ("Misurato: …").

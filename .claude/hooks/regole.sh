@@ -46,10 +46,13 @@ if [ "$1" = "--prova" ]; then
 0|git merge --ff-only origin/main
 0|git commit -q -F - <<'EOF'\nMai --no-verify ne' push su main\nEOF
 0|grep -n \"taskkill /IM\" CLAUDE.md
-0|cmd //c '.\\build.bat dev'
-2|cd src && python - <<'EOF'\np='tooltip.cpp'\ns=open(p,encoding='utf-8').read()\nopen(p,'w',encoding='utf-8',newline='').write(s)\nEOF
+0|cmd //c '.\\build.bat z-f dev'
+2|cd app/z-f && python - <<'EOF'\np='tooltip.cpp'\ns=open(p,encoding='utf-8').read()\nopen(p,'w',encoding='utf-8',newline='').write(s)\nEOF
+2|python3 -c \"open('core/nuovo','w').write('x')\"
+2|python3 -c \"open('app\\\\z-f\\\\nuovo', mode='a').write('x')\"
+0|python3 -c \"print(open('core/theme.h').read()[:50])\"
 2|python -I -X utf8 -c \"import pathlib; pathlib.Path('NOVITA.md').write_text('x')\"
-2|python3 -c \"s=open('src/app.cpp').read(); open('src/app.cpp', mode=\\\"w\\\").write(s)\"
+2|python3 -c \"s=open('app/z-f/app.cpp').read(); open('app/z-f/app.cpp', mode=\\\"w\\\").write(s)\"
 0|python -I -X utf8 -c \"print(open('NOVITA.md',encoding='utf-8').read()[:100])\"
 0|python - <<'EOF'\nimport json\nopen('dati.json','w').write('{}')\nEOF
 0|python -I prove/rotella.py 1234 2
@@ -141,10 +144,10 @@ chk "${G}push${N}[[:space:]](--force([[:space:]${Q}\\;&|=]|$)|-[a-z]*f[a-z]*([[:
 # Sorgenti e documenti modificati con Python in linea (python -c, python - <<): la regola di Edit
 # scritta in CLAUDE.md non è bastata (34 script così in una sessione della 1.0.0-beta.7, con i
 # backslash dei .md rovinati). Servono tre cose insieme: codice in linea, un file aperto in
-# scrittura, un file di src/ o un .md.
+# scrittura, un file del codice (core/, app/) o un .md.
 PY="${A}(python3?|py)([.]exe)?([[:space:]]${N})?[[:space:]](-c|-)([[:space:]]|$)"
 W="(open[(][^)]*,[[:space:]]*(mode[[:space:]]*=[[:space:]]*)?[\\]*[${Q}][wa]|write_(text|bytes)[(])"
-F="([.](cpp|h|hlsl|md)([^[:alnum:]]|$)|src[/\\])"
+F="([.](cpp|h|hlsl|md)([^[:alnum:]]|$)|(core|app)[/\\])"
 [[ $cmd =~ $PY && $cmd =~ $W && $cmd =~ $F ]] && blocca "modifica sorgenti o documenti con uno script Python in linea. Le modifiche ai file si fanno con lo strumento Edit (CLAUDE.md, \"Convenzioni del codice\"). Per un cambio meccanico uguale su molti file: uno script in un file dello scratchpad, con un assert per ogni sostituzione."
 
 exit 0

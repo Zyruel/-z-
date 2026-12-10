@@ -1,9 +1,9 @@
 # [z]f — come è fatto
 
 Questo file è per chi legge o modifica il codice: come funziona ogni parte, perché è fatta così e
-quanto costa. Cosa sa fare [z]f e le scorciatoie sono nel [README](../README.md); aspetto e
+quanto costa. Cosa sa fare [z]f e le scorciatoie sono nel [README](../../README.md); aspetto e
 comportamento visibile in [`DESIGN.md`](DESIGN.md); la storia, versione per versione, in
-[`NOVITA.md`](../NOVITA.md) e nei commit.
+[`NOVITA.md`](../../NOVITA.md) e nei commit.
 
 Ogni area ha tre parti: **come funziona** (funzioni, thread, file), **perché così** (le
 alternative scartate, in una frase) e **Misurato:** (l'ultimo numero, con data e cartella di
@@ -17,7 +17,7 @@ vecchia, non le si aggiunge accanto. Niente storia (date, prompt, "prima…"): �
 cartelle, registro, nomi interni di Windows) il nome tecnico è **z-f**: `z-f.exe`,
 `%APPDATA%\z-f`, `z-f-log.txt`; nel codice C++ gli identificatori sono `ZF_...`.
 
-La build di prova (`build.bat dev`, `ZF_DEV`) usa il nome **z-f-dev** (`ZF_ID` in `base.h`) per
+La build di prova (`build.bat z-f dev`, `ZF_DEV`) usa il nome **z-f-dev** (`ZF_ID` in `id.h`) per
 tutto ciò con cui le finestre si riconoscono: classe della finestra, mutex dell'istanza, messaggi
 tra finestre, `%APPDATA%\z-f-dev` e `%TEMP%\z-f-dev`. Le finestre di prova sono così un [z]f a
 parte: non ricevono le cartelle aperte da fuori, non cambiano le opzioni delle finestre vere né
@@ -121,18 +121,21 @@ CLAUDE.md (Principi, Convenzioni del codice); qui i dettagli che servono a segui
 
 ## Struttura del codice
 
-Si compila un solo file, `src/z-f.cpp`, che include i moduli nell'ordine in cui dipendono l'uno
+Si compila un solo file, `app/z-f/z-f.cpp`, che include i moduli nell'ordine in cui dipendono l'uno
 dall'altro (*unity build*): compilazione veloce, ottimizzazione su tutto il programma, nessun
 costo di collegamento. Ogni modulo comincia con una riga che dice cosa fa; le dichiarazioni
-condivise sono in `app.h`.
+condivise sono in `app.h`. I file del motore della suite stanno in `core/` (in tabella con il
+percorso), quelli di [z]f in `app/z-f/`; `build.bat z-f` compila `app\z-f\z-f.cpp`.
 
 | Modulo | Cosa contiene |
 |---|---|
-| `base.h` | include di sistema, misura del tempo, registro dei rallentamenti |
-| `work.h` | lavoro sui thread: avvio, consegna alla finestra, liberazione alla chiusura (`ZF_WORK`, `workDrain`), generazioni |
-| `theme.h` | colori, misure e tempi dell'interfaccia con un nome per ognuno (regole d'uso in `DESIGN.md`) |
-| `gfx.cpp` | D3D11: device del processo (`GDev`, con il lock del contesto), swapchain flip-model della finestra, shader, batch di quad (rettangoli, glifi, icone in un unico vertex buffer), ritaglio (`clipBegin`) |
-| `text.cpp` | glifi rasterizzati con GDI al primo uso in un atlante RGBA (ClearType), disegno del testo, casella di testo, testo negli appunti |
+| `id.h` | chi è l'app: `ZF_VERSION`, `ZF_ID`, il nome del registro `ZF_LOG_NAME`; prima di `core/base.h`, senza tipi di Windows |
+| `core/base.h` | include di sistema, misura del tempo, registro dei rallentamenti, i messaggi interni del motore (da `WM_APP + 48`) |
+| `messaggi.h` | i messaggi interni di [z]f (da `WM_APP + 1` a `+ 47`), `risorse.h`, `WinLive` |
+| `core/work.h` | lavoro sui thread: avvio, consegna alla finestra, liberazione alla chiusura (`ZF_WORK`, `workDrain`), generazioni |
+| `core/theme.h` | colori, misure e tempi dell'interfaccia con un nome per ognuno (regole d'uso in `docs/core/DESIGN.md`) |
+| `core/gfx.cpp` | D3D11: device del processo (`GDev`, con il lock del contesto), swapchain flip-model della finestra, shader, batch di quad (rettangoli, glifi, icone in un unico vertex buffer), ritaglio (`clipBegin`) |
+| `core/text.cpp` | glifi rasterizzati con GDI al primo uso in un atlante RGBA (ClearType), disegno del testo, casella di testo, testo negli appunti |
 | `listing.cpp` | lettura delle cartelle su thread di lavoro, chiavi di ordinamento naturale |
 | `zip.cpp` | archivi zip in sola lettura: directory centrale (zip64), albero delle cartelle in memoria, inflate e CRC nostri, estrazione su un thread |
 | `lnk.cpp` | lettore dei collegamenti di Windows (.lnk), senza la shell; percorsi di rete di Windows |
@@ -170,7 +173,7 @@ condivise sono in `app.h`.
 | `input.cpp` | tastiera, mouse, messaggi della finestra |
 | `main.cpp` | avvio, istanza unica e ciclo dei messaggi |
 | `launcher.cpp` | il menu dei preferiti del launcher in una finestra sua (popup senza cornice), nel processo acceso o in un processo solo per il menu (`--menu=x,y`); la scelta e le sue azioni; in fondo il processo con la sola icona nell'area di notifica (`--icona`) |
-| `z-f.rc` / `z-f.ico` / `risorse.h` | risorse dell'exe: l'icona, disegnata da `strumenti\icona.py`; gli ID, in comune con `base.h` |
+| `z-f.rc` / `z-f.ico` / `risorse.h` | risorse dell'exe: l'icona, disegnata da `strumenti\icona.py`; gli ID, in comune con `messaggi.h` |
 
 ## Misure e diagnostica
 
@@ -297,7 +300,7 @@ condivise sono in `app.h`.
     dialoghi, `FD`, è della finestra), shader, registro, `g_dropTarget` (senza stato: OLE lo chiama
     sul thread che l'ha registrato) e le misure di F12 scritte dai thread (`g_profMergeUs`,
     `g_fdJumpUs`);
-  - **`WinLive`** (`base.h`): la parte della finestra che leggono i thread di lavoro, dietro un
+  - **`WinLive`** (`messaggi.h`): la parte della finestra che leggono i thread di lavoro, dietro un
     `shared_ptr` che ogni richiesta copia (`WIN_LIVE`), così un thread che finisce dopo la chiusura
     della finestra legge memoria ancora viva.
     - *Cosa tiene:* il giro lento della barra laterale (`slowBusy`), la chiusura per i profili
@@ -558,8 +561,8 @@ condivise sono in `app.h`.
   `LoadImageW` alla misura grande e piccola del DPI della finestra, e la dà con `WM_SETICON`; di
   nuovo a ogni `WM_DPICHANGED`, liberando le vecchie. In F12 "icona della finestra"; oltre
   `LOG_MSG`, "icona della finestra lenta" nel registro.
-- **Il file dell'icona** (`src\z-f.ico`, aspetto in `DESIGN.md`): risorsa dell'exe (`src\z-f.rc`,
-  con l'ID `ZF_ICON` in `src\risorse.h`, incluso sia dal .rc sia da `base.h`), compilata da `rc`
+- **Il file dell'icona** (`app\z-f\z-f.ico`, aspetto in `DESIGN.md`): risorsa dell'exe (`app\z-f\z-f.rc`,
+  con l'ID `ZF_ICON` in `app\z-f\risorse.h`, incluso sia dal .rc sia da `messaggi.h`), compilata da `rc`
   in `build.bat` e da zig stesso in `build_zig.bat`. Ci sono le misure di ogni DPI comune fino a
   225% (28 e 56 per 175%, 36 e 72 per 225%), tutte in PNG.
   - la scrive `strumenti\icona.py`, uno script Pillow usato una volta come `strumenti\firma.cpp`,
@@ -773,7 +776,7 @@ condivise sono in `app.h`.
     - *perché:* copiare un nome in una `std::wstring` per ogni voce selezionata e letta costava
       22–28 ms sul thread UI a ogni F5 in WinSxS (il "messaggio lento 0x8001"), e la sola tabella
       per le voci fuori posto 9–12 ms;
-    - *misurato* (2/12, `build.bat dev`, misura temporanea intorno a `remapByName`): WinSxS tutta
+    - *misurato* (2/12, `build.bat z-f dev`, misura temporanea intorno a `remapByName`): WinSxS tutta
       selezionata, F5, 1,2–1,3 ms (il messaggio intero 1,9–2,0; lettura 29–31 ms, chiavi 9–9,6,
       ordinamento 4); cartella di prova da 30.000 file tutta selezionata, F5 e file aggiunti in
       testa e in mezzo, uno tolto in mezzo, tre tolti in testa, 20 aggiunti e tolti in fondo
@@ -3174,7 +3177,7 @@ nome proposto intatto; un salto lasciato a metà non aggiunge niente (235 ms).
   che esca, al massimo `UPD_OLD_WAIT` (10 s).
 - **Quando non scambia:** se la cartella non è scrivibile o la Release non ha l'exe firmato,
   l'avviso dice che c'è una versione nuova e un clic apre la sua pagina. Mai su un exe in rete né
-  nelle build compilate con `ZF_DEV` (`build.bat dev`, `build_zig.bat`): lì si controlla solo con
+  nelle build compilate con `ZF_DEV` (`build.bat z-f dev`, `build_zig.bat`): lì si controlla solo con
   un clic sull'icona (`UpdJob::checkOnly`), per vedere l'icona di stato; ci si ferma prima del
   download e l'ora del controllo non si salva, così quello giornaliero di `z-f.exe`, che usa le
   stesse impostazioni, non si sposta.
@@ -3297,8 +3300,8 @@ usa Zyruel) in `CLAUDE.md`. Qui come è fatta la build e perché.
 
 - **`build.bat`** trova `cl.exe` con `vswhere` e ne mette la cartella nel PATH, perché
   `vcvars64.bat` lo chiama per nome: senza, scrive "vswhere.exe non è riconosciuto" (innocuo, ma
-  in mezzo all'uscita dove si cercano gli avvisi). L'icona (`src\z-f.rc`) la compila `rc.exe` del
-  Windows SDK in `build\z-f.res`, che va al link con il resto. `build.bat dev` aggiunge `ZF_DEV`
+  in mezzo all'uscita dove si cercano gli avvisi). L'icona (`app\z-f\z-f.rc`) la compila `rc.exe` del
+  Windows SDK in `build\z-f.res`, che va al link con il resto. `build.bat z-f dev` aggiunge `ZF_DEV`
   (sezione "Nome tecnico") e scrive `build\z-f-dev.exe`, che si compila anche mentre `z-f.exe` è
   aperto.
 - **Shader:** con `fxc.exe` nel PATH (Windows SDK) si precompilano e l'avvio è più rapido;
@@ -3313,7 +3316,7 @@ usa Zyruel) in `CLAUDE.md`. Qui come è fatta la build e perché.
   JPEG da 3840×2400 si decodifica in 23,1 ms, contro 21,4 della build MSVC, quindi anche con zig
   passa dalla decodifica ridotta.
 - **Avvisi con zig:** `build_zig.bat` ha quelli della skill `/prova` (`-Wall -Wextra`), un'uscita a
-  scelta con o senza `ZF_DEV`, e `build_zig.bat verifica`, che compila le due varianti senza link
+  scelta con o senza `ZF_DEV`, e `build_zig.bat z-f verifica`, che compila le due varianti senza link
   (`-c`, `-O0`) e dice solo gli avvisi, con l'uscita 1 se ce ne sono. `-fsyntax-only` con `zig c++`
   non funziona (zig 0.17.1: "failed to rename … z-f.obj").
   - *Misurato* (4/12, zig 0.17.1): una compilazione `-c` costa 23 s con `-O2` e 10 con `-O0`; la

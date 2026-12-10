@@ -1,5 +1,6 @@
-// [z]f — base: include di sistema, misura del tempo, registro dei rallentamenti, colori RGBA.
-// Incluso per primo da z-f.cpp; nessun altro modulo include file di sistema.
+// [z] — base del motore: include di sistema, misura del tempo, registro dei rallentamenti, colori
+// RGBA, i messaggi interni del motore. Lo include il .cpp di ogni app subito dopo il suo id.h
+// (ZF_LOG_NAME), prima di ogni altro file; nessun altro modulo include file di sistema.
 
 #ifndef UNICODE
 #define UNICODE
@@ -43,7 +44,7 @@
 #include <string_view>   // estensioni contate senza copiarle (filtro per colonna, columns.cpp)
 #include <unordered_map>
 #include <unordered_set>
-#include <memory>        // shared_ptr: archivi zip letti (zip.cpp) e WinLive, condivisi tra i thread
+#include <memory>        // shared_ptr: dati condivisi tra i thread (archivi zip letti, lo stato che i thread leggono)
 #include <functional>    // lavori della lista principale rimandati alla fine di un PaneScope (app.h)
 #include <algorithm>
 #include <iterator>
@@ -102,7 +103,7 @@ static double nowMs() {
     return (double)c.QuadPart * 1000.0 / g_qpcFreq;
 }
 
-// Registro dei rallentamenti: z-f-log.txt accanto all'exe. Scrive solo quando qualcosa supera una soglia.
+// Registro dei rallentamenti: il file ZF_LOG_NAME dell'app (id.h) accanto all'exe. Scrive solo quando qualcosa supera una soglia.
 // Chi registra (quasi sempre il thread UI, proprio quando è già in ritardo) formatta la riga e la
 // mette in coda; il file lo apre e lo scrive un thread breve, come per saveDataAsync. All'uscita la
 // coda si scrive direttamente (logFlush). In un crash no: il lock potrebbe essere preso, e le righe
@@ -124,7 +125,7 @@ static void logFlush() {
         wchar_t path[MAX_PATH];
         DWORD n = GetModuleFileNameW(nullptr, path, MAX_PATH);
         while (n && path[n - 1] != L'\\') n--;
-        wcscpy(path + n, L"z-f-log.txt");
+        wcscpy(path + n, ZF_LOG_NAME);
         HANDLE f = CreateFileW(path, FILE_APPEND_DATA, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_ALWAYS, 0, nullptr);
         if (f == INVALID_HANDLE_VALUE) continue;
         DWORD w;
@@ -186,27 +187,6 @@ template <class T> static inline T& winState(T* p, const char* what) {
 #define ZF_WIN(p, name) (*(p))
 #endif
 
-// La parte dello stato di una finestra che leggono i thread di lavoro: i "lavoro in corso" che il
-// thread azzera alla fine (le generazioni con cui una richiesta capisce di essere superata sono di chi
-// l'ha chiesta: Preview::latest, ThClient::latest, WatchCheck). Una richiesta ne tiene una copia del shared_ptr (WIN_LIVE): una finestra chiusa
-// lascia vivere la struttura finché l'ultimo thread che la legge non ha finito, invece di fargli
-// leggere memoria liberata. Il resto dello stato della finestra i thread non lo vedono mai.
-// Le generazioni confrontate con un "ultimo" del processo (menu della shell, estrazioni da uno zip,
-// appunti) non stanno qui: una tastiera e un mouse soli, l'ultima richiesta di qualsiasi finestra
-// supera le altre (shell.cpp, zipout.cpp, text.cpp)
-struct WinLive {
-    volatile LONG slowBusy = 0;          // giro lento della barra laterale (sidebar.cpp)
-    volatile LONG profClosing = 0;       // finestra che chiude: niente più messaggi dei profili (profiles.cpp)
-    volatile LONG starting = 0;          // aspetta ancora le schede da riaprire (A.startDeferred): non entra in un profilo (profOthers)
-    // Finestra chiusa: i risultati di icone e miniature finiti dopo non entrano più nelle code del
-    // processo. Si scrive e si legge con il lock della coda (iconsWindowClosed, thumbsWindowClosed)
-    volatile LONG closed = 0;
-    // WM_APP_ICON, WM_APP_THUMB, WM_APP_DIRSIZE, WM_APP_LINKS già in coda: un messaggio per lotto
-    volatile LONG iconPosted = 0, thPosted = 0, dsPosted = 0, lkPosted = 0;
-};
-static thread_local std::shared_ptr<WinLive>* t_live = nullptr;
-#define WIN_LIVE ZF_WIN(t_live, "WIN_LIVE") // il shared_ptr della finestra, da copiare nella richiesta
-
 static inline uint32_t rgba(int r, int g, int b, int a = 255) {
     return (uint32_t)r | ((uint32_t)g << 8) | ((uint32_t)b << 16) | ((uint32_t)a << 24);
 }
@@ -217,61 +197,13 @@ static inline uint32_t fadeA(uint32_t c, float a) {
     return (c & 0x00FFFFFF) | ((uint32_t)((c >> 24) * k + 0.5f) << 24);
 }
 
-
-// Messaggi interni (thread di lavoro → finestra)
-#define ZF_VERSION L"1.0.0-beta.13" // versione (SemVer) mostrata in fondo alle opzioni
-// Il nome con cui le finestre di [z]f si riconoscono tra loro: classe della finestra, mutex,
-// messaggi tra finestre, cartella in %APPDATA% e in %TEMP%. La build di prova (ZF_DEV) ha il suo,
-// così le finestre di prova non parlano con quelle di chi usa [z]f né ne toccano i file.
-// Restano in comune: build\z-f-log.txt, la memoria condivisa dei dialoghi Apri e Salva (una sola
-// finestra li fa saltare, filedlg.cpp) e il registro di "[z]f al posto di Explorer", che la build
-// di prova legge ma non scrive (kDefaultLocked, integration.cpp)
-#ifdef ZF_DEV
-#define ZF_ID L"z-f-dev"
-#else
-#define ZF_ID L"z-f"
-#endif
-#include "risorse.h" // ID delle risorse (ZF_ICON), in comune con src\z-f.rc
-
-#define WM_APP_LISTING (WM_APP + 1)
-#define WM_APP_GPU     (WM_APP + 2)
-#define WM_APP_DIRCHANGED (WM_APP + 3)
-#define WM_APP_DIRMOVED   (WM_APP + 4)
-#define WM_APP_ICON       (WM_APP + 5)
-#define WM_APP_FSDONE     (WM_APP + 6)
-#define WM_APP_SIDEBAR    (WM_APP + 7)
-#define WM_APP_INFO       (WM_APP + 8)
-#define WM_APP_CRUMB      (WM_APP + 9)
-#define WM_APP_FAVDROP    (WM_APP + 10)
-#define WM_APP_DROPDONE   (WM_APP + 11)
-#define WM_APP_GOTO       (WM_APP + 12)
-#define WM_APP_PREVIEW    (WM_APP + 13)
-#define WM_APP_FILEOP     (WM_APP + 14)
-#define WM_APP_THUMB      (WM_APP + 15)
-#define WM_APP_NET        (WM_APP + 16)
-#define WM_APP_DIRSIZE    (WM_APP + 17)
-#define WM_APP_OPENTAB    (WM_APP + 18) // lParam: new std::wstring, cartella da aprire in una scheda
-#define WM_APP_DEFAULT    (WM_APP + 19) // "[z]f al posto di Explorer" scritto, a tutte le finestre: wParam acceso; lParam bit 0 riuscito, bit 1 la finestra che l'ha chiesto (solo lei dà l'avviso)
-#define WM_APP_CLIPTEXT   (WM_APP + 20) // testo degli appunti letto da un thread: lParam ClipText*
-#define WM_APP_SHELLMENU  (WM_APP + 21) // menu completo della shell chiuso (shell.cpp): lParam SmRes*
-#define WM_APP_ZIP        (WM_APP + 22) // estrazione da uno zip finita (zip.cpp): lParam ZipJob*
-#define WM_APP_LINKS      (WM_APP + 23) // destinazioni dei collegamenti lette (links.cpp)
-#define WM_APP_SIDESLOW   (WM_APP + 24) // voce lenta della barra laterale letta, o fine del giro (sidebar.cpp): lParam SlowItem*
-#define WM_APP_START      (WM_APP + 25) // schede da riaprire all'avvio lette (tabs.cpp): lParam StartTabs*
-#define WM_APP_UPDATE     (WM_APP + 26) // controllo o download dell'aggiornamento finito (update.cpp): lParam UpdJob*
-#define WM_APP_UPDCLEAN   (WM_APP + 27) // exe della versione precedente tolto dopo un aggiornamento (update.cpp)
-#define WM_APP_CLIPSET    (WM_APP + 28) // testo scritto negli appunti da un thread, o no (text.cpp): lParam ClipSet*
-#define WM_APP_PVCHANGED  (WM_APP + 29) // cartella dell'anteprima cambiata (watch.cpp): wParam generazione, lParam WATCH_*
-#define WM_APP_FAVOPEN    (WM_APP + 30) // preferito-file aperto, o no (sidebar.cpp): lParam FavOpen*
-#define WM_APP_PROFILES   (WM_APP + 31) // profili.txt riletto all'apertura della tendina (profiles.cpp): lParam ProfRead*
-#define WM_APP_STARTFAIL  (WM_APP + 32) // processo nuovo o finestra nuova non partiti (menu.cpp, main.cpp): wParam codice di Windows, lParam ProcStart*
-#define WM_APP_SETTINGS   (WM_APP + 33) // impostazioni cambiate in un'altra finestra del processo (settingsShare): lParam std::string*
-#define WM_APP_PROFGATHER (WM_APP + 34) // salvataggio di un profilo: la parte di una finestra, o tutte a chi salva (profiles.cpp): lParam std::shared_ptr<ProfGather>*
-#define WM_APP_PROFAPPLY  (WM_APP + 35) // un profilo aperto in un'altra finestra: la parte di questa (profiles.cpp): lParam ProfApply*
-#define WM_APP_WARP       (WM_APP + 36) // WARP suo di una finestra creato su un thread (hybrid.cpp): lParam GDev* (con un riferimento) o nullptr
-#define WM_APP_GORUN      (WM_APP + 37) // "Vai a": un testo verificato come file o comando, o un lancio finito (goto.cpp): lParam GoRun*
-#define WM_APP_ICONAUTO   (WM_APP + 38) // "Icona di [z]f all'avvio di Windows" scritta, a tutte le finestre (integration.cpp): wParam acceso; lParam bit 0 riuscito, bit 1 la finestra che l'ha chiesto (solo lei dà l'avviso), bit 2 l'icona non è partita
-#define WM_APP_LAST       WM_APP_ICONAUTO // l'ultimo: workDrain libera quelli fino a qui
+// Messaggi interni (thread di lavoro → finestra). La tabella di work.h ne tiene 64 (WORK_MSGS):
+// le app da WM_APP + 1 a WM_APP + 47 (messaggi.h di ogni app), il motore da WM_APP + 48 a
+// WM_APP + 63. Non passano tra processi: tra processi vanno solo i messaggi registrati
+#define WM_APP_CLIPTEXT   (WM_APP + 48) // testo degli appunti letto da un thread: lParam ClipText*
+#define WM_APP_CLIPSET    (WM_APP + 49) // testo scritto negli appunti da un thread, o no (text.cpp): lParam ClipSet*
+#define WM_APP_WARP       (WM_APP + 50) // WARP suo di una finestra creato su un thread (hybrid.cpp): lParam GDev* (con un riferimento) o nullptr
+#define WM_APP_LAST       (WM_APP + 63) // l'ultimo, del motore e delle app: workDrain libera quelli fino a qui
 
 template <class T> static void safeRelease(T*& p) { if (p) { p->Release(); p = nullptr; } }
 

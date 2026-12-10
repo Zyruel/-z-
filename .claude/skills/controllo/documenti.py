@@ -1,4 +1,4 @@
-"""Storia e voci lunghe in docs/DESIGN.md e docs/ARCHITETTURA.md, per /controllo.
+"""Storia e voci lunghe in docs/z-f/DESIGN.md e docs/z-f/ARCHITETTURA.md, per /controllo.
 
 I due documenti dicono com'è [z]f, non come ci si è arrivati: la storia sta in git e in
 NOVITA.md, data e motivo delle regole di DESIGN in locale/scelte-design.md (docs/README.md).
@@ -25,7 +25,7 @@ import subprocess
 import sys
 import textwrap
 
-FILES = ('docs/core/DESIGN.md', 'docs/DESIGN.md', 'docs/ARCHITETTURA.md')
+FILES = ('docs/core/DESIGN.md', 'docs/z-f/DESIGN.md', 'docs/z-f/ARCHITETTURA.md')
 
 # Oltre questa soglia una voce o un paragrafo si segnala (scelta di Zyruel; misurata sui file
 # appena asciugati, è il 95° percentile delle voci di DESIGN e l'86° di ARCHITETTURA).

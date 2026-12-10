@@ -398,7 +398,7 @@ static void iconStop() {
 }
 
 // L'icona nell'area di notifica (e ancora, dopo un riavvio di Explorer). L'icona piccola dell'exe
-// (src\z-f.rc) alla misura dello schermo; la versione 4 dà la posizione del clic sullo schermo. false se
+// (app\z-f\z-f.rc) alla misura dello schermo; la versione 4 dà la posizione del clic sullo schermo. false se
 // Windows non la prende (all'accesso l'area di notifica può non essere ancora pronta)
 static bool iconAdd(HWND hwnd) {
     NOTIFYICONDATAW& n = g_iconNid;

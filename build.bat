@@ -1,18 +1,39 @@
 @echo off
-rem Compila [z]f con MSVC.  Uso:  build.bat          (release)
-rem                             build.bat debug    (debug con simboli)
-rem                             build.bat dev      (build di prova: build\z-f-dev.exe, con ZF_DEV)
-rem                             build.bat firma    (strumenti\firma.cpp: firma dei rilasci)
-rem                             build.bat prova prove\x.cpp [librerie e opzioni di cl]
-rem                                                (un programma di prova: build\x.exe)
-rem Da Bash, nella cartella del progetto:  cmd //c '.\build.bat dev'
+rem Compila un'app della suite [z] con MSVC.  Uso:
+rem   build.bat <app>          (release: build\<app>.exe)
+rem   build.bat <app> debug    (debug con simboli, in build\<app>.exe)
+rem   build.bat <app> dev      (build di prova: build\<app>-dev.exe, con ZF_DEV)
+rem   build.bat firma          (strumenti\firma.cpp: firma dei rilasci)
+rem   build.bat prova prove\x.cpp [librerie e opzioni di cl]
+rem                            (un programma di prova: build\x.exe)
+rem <app> e' il nome della cartella in app\ (z-f): si compila app\<app>\<app>.cpp, che include i
+rem file di core\. Il nome e' obbligatorio: senza, l'uso ed esce.
+rem Da Bash, nella cartella del progetto:  cmd //c '.\build.bat z-f dev'
 rem (con ".\": dove la cartella corrente non e' nella ricerca dei comandi, "build.bat" da solo non
-rem si trova; da PowerShell no: non entra in una cartella con le parentesi quadre)
+rem si trova)
 setlocal
 cd /d "%~dp0"
 
-set "MODE=%~1"
+set "APP=%~1"
+set "MODE=%~2"
+rem prova e firma solo come prima parola: "build.bat <app> firma" e' un errore, non la firma
+if /i "%APP%"=="prova" (
+    set "MODE=prova"
+    goto :findcl
+)
+if /i "%APP%"=="firma" (
+    set "MODE=firma"
+    goto :findcl
+)
+if "%APP%"=="" goto :uso
+if not exist "app\%APP%\%APP%.cpp" goto :uso
 if "%MODE%"=="" set "MODE=release"
+if /i "%MODE%"=="release" goto :findcl
+if /i "%MODE%"=="dev" goto :findcl
+if /i "%MODE%"=="debug" goto :findcl
+goto :uso
+
+:findcl
 
 where cl >nul 2>nul
 if %errorlevel%==0 goto :havecl
@@ -43,8 +64,8 @@ if /i "%MODE%"=="firma" (
 rem Shader precompilati: avvio piu' rapido. Senza fxc si compilano a runtime.
 where fxc >nul 2>nul
 if not %errorlevel%==0 goto :nofxc
-fxc /nologo /T vs_4_0 /E vs /O3 /Fh build\shader_vs.h /Vn g_vs src\shader.hlsl >nul || goto :fail
-fxc /nologo /T ps_4_0 /E ps /O3 /Fh build\shader_ps.h /Vn g_ps src\shader.hlsl >nul || goto :fail
+fxc /nologo /T vs_4_0 /E vs /O3 /Fh build\shader_vs.h /Vn g_vs core\shader.hlsl >nul || goto :fail
+fxc /nologo /T ps_4_0 /E ps /O3 /Fh build\shader_ps.h /Vn g_ps core\shader.hlsl >nul || goto :fail
 goto :compile
 :nofxc
 echo [avviso] fxc non trovato: gli shader saranno compilati all'avvio.
@@ -53,29 +74,29 @@ del /q build\shader_vs.h build\shader_ps.h 2>nul
 :compile
 rem Risorse dell'exe (l'icona): rc e' nel Windows SDK, come fxc, ma non e' facoltativo: senza, la
 rem compilazione si ferma (l'exe resterebbe senza icona)
-rc /nologo /fo build\z-f.res src\z-f.rc || goto :fail
+rc /nologo /fo build\%APP%.res app\%APP%\%APP%.rc || goto :fail
 rem shell32 e ole32 si caricano solo al primo uso (icone, menu, appunti), winhttp e bcrypt al primo
 rem controllo degli aggiornamenti: avvio piu' leggero. d3d11.dll (e con lei dxgi.dll) si carica alla
 rem prima finestra: il processo con la sola icona (--icona) non le carica mai
 set "DELAY=delayimp.lib /DELAYLOAD:shell32.dll /DELAYLOAD:ole32.dll /DELAYLOAD:winhttp.dll /DELAYLOAD:bcrypt.dll /DELAYLOAD:d3d11.dll"
 rem La build di prova (dev) e' quella di rilascio con ZF_DEV, che non si aggiorna da sola, scritta
-rem in z-f-dev.exe: si compila anche mentre Zyruel usa z-f.exe
-set "OUT=build\z-f.exe"
+rem in <app>-dev.exe: si compila anche mentre Zyruel usa <app>.exe
+set "OUT=build\%APP%.exe"
 set "DEV="
-if /i "%MODE%"=="dev" set "OUT=build\z-f-dev.exe"
+if /i "%MODE%"=="dev" set "OUT=build\%APP%-dev.exe"
 if /i "%MODE%"=="dev" set "DEV=/DZF_DEV"
 set "COMMON=/nologo /std:c++17 /utf-8 /EHsc /W3 /DUNICODE /D_UNICODE /Ibuild /Fo:build\ /Fe:%OUT%"
 if /i "%MODE%"=="debug" (
-    cl %COMMON% /Od /Zi /MTd /Fd:build\ src\z-f.cpp build\z-f.res /link /SUBSYSTEM:WINDOWS /DEBUG %DELAY% || goto :fail
+    cl %COMMON% /Od /Zi /MTd /Fd:build\ app\%APP%\%APP%.cpp build\%APP%.res /link /SUBSYSTEM:WINDOWS /DEBUG %DELAY% || goto :fail
 ) else (
-    cl %COMMON% %DEV% /O2 /Oi /GS- /Gy /MT /DNDEBUG src\z-f.cpp build\z-f.res /link /SUBSYSTEM:WINDOWS /OPT:REF /OPT:ICF %DELAY% || goto :fail
+    cl %COMMON% %DEV% /O2 /Oi /GS- /Gy /MT /DNDEBUG app\%APP%\%APP%.cpp build\%APP%.res /link /SUBSYSTEM:WINDOWS /OPT:REF /OPT:ICF %DELAY% || goto :fail
 )
 echo.
 echo Fatto: %OUT%  [%MODE%]
 exit /b 0
 
 :prova
-rem Gli argomenti dopo "prova": il sorgente e cio' che gli serve (librerie, /Isrc...). Oggetti ed
+rem Gli argomenti dopo "prova": il sorgente e cio' che gli serve (librerie, /Icore...). Oggetti ed
 rem exe vanno in build\ (escluso da git), con le stesse opzioni per tutti i programmi di prova
 set "ARGS=%*"
 call set "ARGS=%%ARGS:*prova=%%"
@@ -87,6 +108,12 @@ cl /nologo /std:c++17 /utf-8 /EHsc /W3 /O2 /MT /DUNICODE /D_UNICODE /Fo:build\ /
 echo.
 echo Fatto: programma di prova in build\
 exit /b 0
+
+:uso
+echo Uso: build.bat ^<app^> [dev^|debug]  ^|  build.bat firma  ^|  build.bat prova prove\x.cpp [...]
+echo      ^<app^> e' una cartella di app\ con ^<app^>.cpp:
+for /d %%d in (app\*) do if exist "%%d\%%~nxd.cpp" echo        %%~nxd
+exit /b 1
 
 :novs
 echo Visual Studio non trovato.

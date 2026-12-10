@@ -1,12 +1,12 @@
 # [z] — regole comuni di interfaccia e di design
 
 Come sono fatte le app della suite [z] ([z]f, [z]t) e come devono continuare a essere fatte. Qui le regole
-comuni; ciò che è di un'app è nel suo DESIGN (`docs/DESIGN.md` per [z]f, `docs/z-t/DESIGN.md` per
+comuni; ciò che è di un'app è nel suo DESIGN (`docs/z-f/DESIGN.md` per [z]f, `docs/z-t/DESIGN.md` per
 [z]t), con gli stessi numeri di paragrafo. Ogni elemento nuovo si costruisce con i
 componenti, i colori, le misure e i comportamenti che ci sono già; si inventa solo per un elemento
 davvero nuovo, e lo si aggiunge qui.
 
-I valori stanno in `src/theme.h`, con un nome per ognuno; questo file dice quando usarli. Se i due
+I valori stanno in `core/theme.h`, con un nome per ognuno; questo file dice quando usarli. Se i due
 non coincidono, si corregge uno dei due nello stesso momento.
 
 ---
@@ -78,7 +78,7 @@ e cambia tutto subito, anche la cornice e il menu completo di Windows.
 | `C_KNOB_ON` | pallino di un interruttore acceso, sul fondo `C_ACCENT` |
 | `C_SEL_EDGE_PARENT` | pillola dell'unità che contiene la cartella aperta (`C_SEL_EDGE` al 60%) |
 | `C_ACCENT_60` | guida scelta di una scheda trascinata (`C_ACCENT` al 60%) |
-| `C_SYN_KEY`, `C_SYN_STRING`, `C_SYN_NUMBER`, `C_SYN_LITERAL` | sintassi nell'anteprima formattata: nel JSON chiave, stringa, numero, true/false/null; l'XML usa gli stessi (`docs/DESIGN.md` §7, "Pannello di anteprima"). Tutti sopra 4,5:1 nei due temi (il più vicino al minimo: il numero nel chiaro, 4,6:1) |
+| `C_SYN_KEY`, `C_SYN_STRING`, `C_SYN_NUMBER`, `C_SYN_LITERAL` | sintassi nell'anteprima formattata: nel JSON chiave, stringa, numero, true/false/null; l'XML usa gli stessi (`docs/z-f/DESIGN.md` §7, "Pannello di anteprima"). Tutti sopra 4,5:1 nei due temi (il più vicino al minimo: il numero nel chiaro, 4,6:1) |
 | `C_CODE` | fondo del codice nel Markdown letto (in linea e a blocchi) e delle righe alterne delle tabelle |
 
 **Gerarchia del testo: si fa con il colore** (`C_TEXT` → `C_DIM` → `C_FAINT`), mai con la
@@ -277,7 +277,7 @@ Se serve un componente nuovo, prima si guarda se uno esistente basta con una pic
     "Scorciatoia" (per la dimensione del testo anche "Predefinita", Ctrl+0), come in §8;
   - etichette, spiegazioni e descrizioni delle scorciatoie come in §9 (*Opzioni*, *Scorciatoie*);
   - in fondo la versione in `C_DIM` (collegamento alla sua Release), seguita dall'icona di stato
-    dell'aggiornamento (cliccabile, vedi `docs/DESIGN.md` §7, "Versione e aggiornamento");
+    dell'aggiornamento (cliccabile, vedi `docs/z-f/DESIGN.md` §7, "Versione e aggiornamento");
   - si chiude con Esc (prima svuota la ricerca), con la × o cliccando fuori.
 - **Interruttore:** pillola 32×16 come in Windows 11: spento è un contorno `C_DIM` con il pallino
   `C_DIM`; acceso è pieno `C_ACCENT` con il pallino `C_KNOB_ON` (scuro nel tema scuro, bianco nel chiaro). Il pallino scorre (τ come l'indicatore

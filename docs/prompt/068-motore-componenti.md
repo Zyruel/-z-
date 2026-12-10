@@ -14,7 +14,7 @@ stava in una sessione.
 ## Da leggere
 - `locale/piani/motore.md`: "Le regole del motore" (i richiami dell'app, `UI.`), le righe del 068
   nella tabella delle funzioni, "Le liste di CLAUDE.md".
-- `docs/core/DESIGN.md` per i componenti che si spostano; `docs/ARCHITETTURA.md`, tabella dei moduli.
+- `docs/core/DESIGN.md` per i componenti che si spostano; `docs/z-f/ARCHITETTURA.md`, tabella dei moduli.
 - `app/z-f/render.cpp` righe 1–260, `menu.cpp` righe 1–100, 477–545, 743–815, `tooltip.cpp`
   (struttura e `drawTooltip`), `shell.cpp` (`notice`), `app.cpp` righe 360–395.
 
@@ -30,7 +30,7 @@ stava in una sessione.
 4. Ogni riga spostata scrive `UI.` per i campi di `UiState`; un campo di [z]f diventa un parametro o
    un richiamo come dice la tabella del piano, mai un puntatore a funzione sul percorso del frame.
 5. CLAUDE.md, "Componenti da riusare": le voci spostate nella parte della suite con il percorso
-   nuovo (con il sì di Zyruel); `docs/ARCHITETTURA.md`, tabella dei moduli.
+   nuovo (con il sì di Zyruel); `docs/z-f/ARCHITETTURA.md`, tabella dei moduli.
 
 ## Fuori dal compito
 Frame, ciclo, cornice, F12, GPU (078); impostazioni, aggiornamento, icone (081); la tabella (069);

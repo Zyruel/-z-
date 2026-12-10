@@ -1,6 +1,6 @@
 ---
 name: controllo
-description: Controlla che il codice di [z]f segua le regole di CLAUDE.md e docs/DESIGN.md (thread UI, PostMessage e generazione, leggerezza, misure, notice, theme.h e px(), componenti da riusare, foRun, saveDataAsync, kShortcuts, commenti, repository pubblico; e per le cose nuove da cliccare: doppio clic, tasto destro, rotellina con un pannello aperto, dati della versione prima, nomi vecchi rimasti; e la storia o le voci troppo lunghe in DESIGN e ARCHITETTURA) e scrive un resoconto per gravità, senza toccare il codice. Da usare dopo una funzione nuova, prima di un rilascio, o quando Zyruel chiede un controllo delle regole. Argomento: moduli (thumbs, src/zip.cpp…), "cambiati" (predefinito) o "tutto".
+description: Controlla che il codice di [z]f segua le regole di CLAUDE.md e docs/z-f/DESIGN.md (thread UI, PostMessage e generazione, leggerezza, misure, notice, theme.h e px(), componenti da riusare, foRun, saveDataAsync, kShortcuts, commenti, repository pubblico; e per le cose nuove da cliccare: doppio clic, tasto destro, rotellina con un pannello aperto, dati della versione prima, nomi vecchi rimasti; e la storia o le voci troppo lunghe in DESIGN e ARCHITETTURA) e scrive un resoconto per gravità, senza toccare il codice. Da usare dopo una funzione nuova, prima di un rilascio, o quando Zyruel chiede un controllo delle regole. Argomento: moduli (thumbs, app/z-f/zip.cpp…), "cambiati" (predefinito) o "tutto".
 ---
 
 # /controllo — le regole di [z]f, controllate sul codice
@@ -9,13 +9,14 @@ Il controllo **legge e riferisce, non corregge**: nessuna modifica al codice né
 Dopo il resoconto, la sessione che ha lanciato il controllo corregge, chiede o rimanda secondo
 la classe di ogni segnalazione (§6).
 
-Prima di cominciare, rileggere per intero `CLAUDE.md` e `docs/DESIGN.md`: questa lista viene da
-lì, e se i due documenti sono cambiati valgono loro (e la lista va aggiornata).
+Prima di cominciare, rileggere per intero `CLAUDE.md` (la suite), `.claude/rules/z-f.md` (le
+regole di [z]f), `docs/core/DESIGN.md` e `docs/z-f/DESIGN.md`: questa lista viene da lì, e se
+quei documenti sono cambiati valgono loro (e la lista va aggiornata).
 
 ## 1. Ambito (l'argomento)
 
-- **moduli**: uno o più nomi (`thumbs`, `src/zip.cpp`, `app.h`); senza estensione vale
-  `src/<nome>.cpp` o `.h`. Si leggono **per intero**, insieme a quello che serve per giudicarli
+- **moduli**: uno o più nomi (`thumbs`, `app/z-f/zip.cpp`, `app.h`, `core/gfx.cpp`); senza
+  cartella vale `app/z-f/<nome>` o, se non c'è, `core/<nome>`; senza estensione `.cpp` o `.h`. Si leggono **per intero**, insieme a quello che serve per giudicarli
   (le funzioni chiamate da altri moduli, i gestori dei loro `WM_APP_*`).
 - **`cambiati`** (anche senza argomento): i file diversi da `origin/main`, compresi quelli non
   ancora committati:
@@ -26,7 +27,7 @@ lì, e se i due documenti sono cambiati valgono loro (e la lista va aggiornata).
   Si guardano le righe cambiate (`git diff origin/main -- <file>`), ma si giudicano leggendo la
   funzione intera in cui stanno. Se sono cambiati i documenti, si controlla anche la loro coerenza
   col codice (sezione 3, *documenti*).
-- **`tutto`**: tutto `src/`, `shader.hlsl` e i documenti, con quattro subagenti (sezione 2).
+- **`tutto`**: tutto `core/`, tutto `app/z-f/` e i documenti, con quattro subagenti (sezione 2).
 
 **Il controllo lo fa sempre un subagente in sola lettura, mai la sessione che ha scritto il
 codice**, anche con un file solo: con pochi file (fino a 3–4 moduli) un subagente, con di più le
@@ -51,27 +52,31 @@ ciascuno, quello sulle sole righe nuove 109k.
 
 ## 2. Con `tutto`: quattro subagenti in parallelo
 
-Fette (ogni nome è `src/<nome>.cpp`, salvo dove c'è l'estensione):
+Fette (ogni nome è `app/z-f/<nome>.cpp`, salvo dove c'è la cartella o l'estensione):
 
-- **A**: `main`, `launcher`, `app`, `app.h`, `base.h`, `work.h`, `theme.h`, `gfx`, `render`,
-  `text`, `chrome`, `hybrid`, `shader.hlsl`, `settings`, `integration`, `columns`;
+- **A**: tutto `core/` (`base.h`, `work.h`, `theme.h`, `gfx.cpp`, `text.cpp`, `shader.hlsl`), con
+  le sole regole comuni (sezione 3, "Comuni e di [z]f"); di [z]f `main`, `launcher`, `app`,
+  `app.h`, `id.h`, `messaggi.h`, `render`, `chrome`, `hybrid`, `settings`, `integration`,
+  `columns`;
 - **B**: `input`, `listmouse`, `menu`, `options`, `goto`, `tooltip`, `sidebar`, `crumbs`, `tabs`,
   `tabdrag`, `panes`, `profiles`;
 - **C**: `listing`, `watch`, `icons`, `thumbs`, `preview`, `dirsize`, `links`, `lnk`;
 - **D**: `fileops`, `shell`, `drag`, `zip`, `zipout`, `filedlg`, `update`, `runcmd`, più la
   coerenza dei documenti (sezione 3, *documenti*).
 
-**Ricalcolare le fette** se in `src/z-f.cpp` (l'elenco dei moduli, in ordine di dipendenza) c'è
+**Ricalcolare le fette** se in `app/z-f/z-f.cpp` (l'elenco dei moduli, in ordine di dipendenza) c'è
 un modulo che qui manca o ne manca uno che qui c'è: ogni modulo va in una fetta, tenendo vicini
-quelli che lavorano insieme e le fette di dimensioni simili (`wc -l src/*`). Se le fette sono
-state cambiate, dirlo nel resoconto.
+quelli che lavorano insieme e le fette di dimensioni simili (`wc -l core/* app/z-f/*`). Se le
+fette sono state cambiate, dirlo nel resoconto. `core/` sta in una fetta sola anche quando ci
+saranno più app: quando arriva [z]t, le sue fette si aggiungono a queste.
 
 I subagenti sono **in sola lettura**: un tipo di agente senza strumenti di scrittura se c'è (per
 esempio `Plan`), altrimenti `general-purpose` con l'ordine esplicito di non modificare niente.
 Partono tutti nello stesso messaggio. Il brief di ognuno, in italiano:
 
 > Controlli, in sola lettura, che questi file di [z]f seguano le regole del progetto: <fetta>.
-> Non modificare nessun file. Leggi prima per intero `CLAUDE.md`, `docs/DESIGN.md` e la sezione
+> Non modificare nessun file. Leggi prima per intero `CLAUDE.md`, `.claude/rules/z-f.md`,
+> `docs/core/DESIGN.md`, `docs/z-f/DESIGN.md` e la sezione
 > 3 ("Lista di controllo") di `.claude/skills/controllo/SKILL.md`; poi leggi per intero ognuno
 > dei tuoi file e applica la lista punto per punto (usa grep per seguire una funzione negli altri
 > moduli quando serve a capire su quale thread gira). Le eccezioni scritte nella lista non sono
@@ -85,10 +90,20 @@ Partono tutti nello stesso messaggio. Il brief di ognuno, in italiano:
 
 Il **thread UI** è la procedura della finestra e tutto ciò che chiama: `onKey` e il mouse
 (`input.cpp`, `listmouse.cpp`), `render()` e le funzioni `draw*`, i gestori dei messaggi
-`WM_APP_*` (elenco in `base.h`), i timer, le notifiche di `SetWinEventHook` fuori contesto e i
+`WM_APP_*` (elenco in `app/z-f/messaggi.h`, quelli del motore in `core/base.h`), i timer, le notifiche di `SetWinEventHook` fuori contesto e i
 metodi di `IDropTarget`. Un **thread** è una funzione passata a `CreateThread` (si chiamano
 `…Thread`) o a `workStart` (`work.h`, si chiamano `…Run`) con ciò che chiama. Se non è chiaro dove gira una funzione, si risalgono i chiamanti
 con grep prima di segnalare.
+
+**Comuni e di [z]f.** Valgono per tutta la suite, quindi anche per `core/`: Repository pubblico;
+Correttezza (thread UI, `PostMessage` e generazione, Zero CPU a riposo); Leggerezza; Velocità; Mai
+interrompere; Coerenza (`theme.h`/`px()`, animazioni, pannelli, `drawSpinner`, stati e testi);
+Interazione, tranne "I dati della versione prima", che parla dei file di `%APPDATA%\z-f`; Pulizia
+(duplicati, commenti, `shader.hlsl`, codice morto); Documenti. Sono solo di [z]f: Percorsi lenti,
+Zip e Collegamenti (Correttezza), Voci della lista con `rowH` (Coerenza), Operazioni sui file,
+File di [z]f e Scorciatoie (Pulizia), I dati della versione prima (Interazione). In `core/` non
+c'è niente di [z]f: un nome di [z]f (`A.`, `ZF_VERSION`, `WinLive`, un `WM_APP_*` di
+`messaggi.h`) in una riga di codice di `core/` è una segnalazione (D-012).
 
 ### Repository pubblico (va sistemato prima di un push)
 
@@ -178,7 +193,7 @@ con grep prima di segnalare.
 ### Velocità (CLAUDE.md, principio 2; DESIGN §1.2; ARCHITETTURA, "Misure e diagnostica")
 
 - Una funzione nuova ha la sua misura: una riga in F12 (`render.cpp`), un `hitchLog` con la soglia
-  `LOG_*` di `theme.h` per i casi lenti, o la barra dei tempi; e in `docs/ARCHITETTURA.md` la riga
+  `LOG_*` di `theme.h` per i casi lenti, o la barra dei tempi; e in `docs/z-f/ARCHITETTURA.md` la riga
   "Misurato: …". Con `cambiati`: se c'è codice nuovo senza misura o senza la riga in
   ARCHITETTURA, si segnala.
 - Lavoro ripetuto per ogni frame o per ogni voce che potrebbe stare in una cache (testo misurato,
@@ -246,7 +261,7 @@ messaggi che arrivano davvero (`input.cpp`, `chrome.cpp`, `options.cpp`):
   di un'opzione, la lettura di quelli vecchi (una riga vecchia di `viste.txt` deve ridare la vista
   che era).
 - **Ciò che è stato tolto o rinominato** (una voce di menu, un pulsante, una scorciatoia): grep
-  del nome vecchio e del suo simbolo in `src/`, nei documenti e nel README; nessun commento,
+  del nome vecchio e del suo simbolo in `core/` e `app/`, nei documenti e nel README; nessun commento,
   tooltip o avviso lo nomina ancora.
 
 Le segnalazioni vanno nel resoconto con lo scenario ("doppio clic su ⚙: …"); ciò che si può
@@ -254,8 +269,8 @@ provare solo a mano va anche in `prove\da-verificare.md`.
 
 ### Pulizia (CLAUDE.md, principio 4 e "Convenzioni del codice")
 
-- **Codice duplicato o componenti rifatti** invece di riusati. L'elenco è in CLAUDE.md
-  ("Componenti da riusare"): primitive (`rect`, `rrect`, `drawText`, `drawUiIcon`, `drawIcon`),
+- **Codice duplicato o componenti rifatti** invece di riusati. L'elenco è in
+  `.claude/rules/z-f.md` ("Componenti da riusare"), le primitive in CLAUDE.md: primitive (`rect`, `rrect`, `drawText`, `drawUiIcon`, `drawIcon`),
   `panelEnter`/`drawPanel`, `menuAdd`/`menuPlace`, `drawPanelItem`/`drawPanelScroll`,
   `drawTextMarked`, `readSubfolders`, `tipRow`, `readInfo`/`fileRows`/`driveRows`,
   `pvImage`/`pvText`/`pvBigIcon`, `itemRect`/`itemBg`/`itemAt`/`gridParts`,
@@ -278,16 +293,16 @@ provare solo a mano va anche in `prove\da-verificare.md`.
   del tasto scritto a mano.
 - **Commenti** non in italiano, o che dicono il cosa invece del perché; commenti rimasti veri solo
   per il codice di prima.
-- **`shader.hlsl`** solo ASCII: `grep -nP '[^\x00-\x7F]' src/shader.hlsl`.
+- **`shader.hlsl`** solo ASCII: `grep -nP '[^\x00-\x7F]' core/shader.hlsl`.
 - Codice morto: funzioni, campi o costanti di `theme.h` che nessuno usa più.
 
 ### Documenti (con `tutto`, fetta D; con `cambiati`, se i documenti sono cambiati)
 
-- Ogni componente e ogni funzione nominati in CLAUDE.md, in "Regole comuni del codice" di
+- Ogni componente e ogni funzione nominati in CLAUDE.md, in `.claude/rules/z-f.md`, in "Regole comuni del codice" di
   ARCHITETTURA.md e in questa lista esiste davvero (grep nel codice).
 - `kShortcuts` contro la tabella "Scorciatoie" del README: tasti mancanti, in più o descritti in
   modo diverso.
-- Ogni modulo di `src/z-f.cpp` è nella tabella dei moduli di `docs/ARCHITETTURA.md`, e viceversa.
+- Ogni modulo di `app/z-f/z-f.cpp` è nella tabella dei moduli di `docs/z-f/ARCHITETTURA.md`, e viceversa.
 - I valori citati in DESIGN.md (`PAD_X` 12, `R_M` 8…) coincidono con `theme.h`.
 - Le opzioni di `impostazioni.txt` elencate in ARCHITETTURA coincidono con quelle lette in
   `settings.cpp`.
@@ -361,12 +376,12 @@ Forma:
 <N> file, <M> righe. Segnalazioni: <X> (falsi allarmi scartati: <Y>).
 
 ## Correttezza
-- `src/modulo.cpp:123` — cosa non va, in una o due frasi (scenario concreto).
+- `app/z-f/modulo.cpp:123` — cosa non va, in una o due frasi (scenario concreto).
   Regola: CLAUDE.md principio 3 / DESIGN §1.3. Proposta: correzione in una riga.
 ...
 
 ## Eccezioni scritte incontrate
-- `src/main.cpp:265` — MessageBox di Direct3D (DESIGN §1.7).
+- `app/z-f/main.cpp:265` — MessageBox di Direct3D (DESIGN §1.7).
 ```
 
 Un gruppo senza segnalazioni si scrive con "nessuna". In chat il resoconto si dà intero se è
@@ -383,12 +398,12 @@ Ogni segnalazione verificata prende una classe, come al rilascio (`/rilascio` §
   1.0.0-beta.13 la domanda "quali correggo?" ha avuto almeno 12 volte su 14 la risposta "tutte",
   e due volte Zyruel ha dovuto insistere ("Devi correggere gli errori che stai facendo").
 - **D** (scelta di Zyruel: "è voluto?", due strade): si chiede **subito** con `/zw:decide` se
-  Zyruel c'è; se non c'è, va in `docs/da-sistemare.md`, "Da decidere". Nella 1.0.0-beta.13 le voci
+  Zyruel c'è; se non c'è, va in `docs/z-f/da-sistemare.md`, "Da decidere". Nella 1.0.0-beta.13 le voci
   da decidere sono salite da 1 a 7, 5 dai controlli dei riquadri.
 - **M** (meccanismo nuovo: un thread, un formato, un tentativo): diventa un prompt in
   `docs/prompt/`, non si scrive qui.
 
-I punti "dubbio" che restano dopo la verifica vanno in `docs/da-sistemare.md` con lo scenario.
+I punti "dubbio" che restano dopo la verifica vanno in `docs/z-f/da-sistemare.md` con lo scenario.
 Nel resoconto in chat si dice cosa si è corretto, cosa si chiede e cosa è andato dove.
 
 **Con il contesto oltre circa 300k** le correzioni non si fanno in questa sessione: il resoconto,

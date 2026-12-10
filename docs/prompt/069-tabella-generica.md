@@ -13,7 +13,7 @@ servirà anche al peso delle cartelle e ai file aperti. Le colonne (079) e le ri
 
 ## Da leggere
 - `locale/piani/motore.md`, "La tabella" (il modello, i tipi, `TableState`, il programma di misura).
-- `docs/DESIGN.md` di [z]f, filtro per colonna e gruppi; `docs/ARCHITETTURA.md`, colonne e gruppi.
+- `docs/z-f/DESIGN.md` di [z]f, filtro per colonna e gruppi; `docs/z-f/ARCHITETTURA.md`, colonne e gruppi.
 - `app/z-f/columns.cpp` (righe 136–517), `listing.cpp` (`sortListing`), `app.cpp` (`filterTestInit`
   … `resort`, righe 650–790), `app.h` (`ColValue`, `ColFilter`, `Group`, `TabList`).
 
@@ -27,7 +27,7 @@ servirà anche al peso delle cartelle e ai file aperti. Le colonne (079) e le ri
 3. In [z]f: `struct TabList : TableState`; la sorgente `FileRows` (confronto di `sortListing`,
    `colBucket`, `colValueLabel`, `colValueBefore`) in `columns.cpp`; `resort`, `applyFilter`,
    `filterInto`, `colValues`, `groupsBuild` passano dalla tabella; i nomi vecchi spariscono.
-4. Rifare le misure del passo 1; `docs/ARCHITETTURA.md` (parte comune: la tabella; di [z]f: le
+4. Rifare le misure del passo 1; `docs/z-f/ARCHITETTURA.md` (parte comune: la tabella; di [z]f: le
    colonne dei file) con i numeri prima e dopo.
 
 ## Fuori dal compito

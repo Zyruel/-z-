@@ -1,6 +1,6 @@
 ---
 name: prove-schermo
-description: Una sessione di prove a schermo di [z]f fatte da Claude, su un blocco di prove aperte di prove\da-verificare.md (circa 30, dalla sezione più nuova): compila, prepara cartella e dati di prova con gli script di prove\, prova e basta, scrive gli esiti, mette i difetti in docs/da-sistemare.md senza correggerli, si ferma a fine blocco o verso i 300k di contesto e propone il blocco dopo in una sessione nuova. Da usare quando Zyruel è al PC e chiede di fare le prove ("sono al pc, ci sono delle verifiche"), o prima di un rilascio. Argomento facoltativo: la sezione o il prompt da cui partire.
+description: Una sessione di prove a schermo di [z]f fatte da Claude, su un blocco di prove aperte di prove\da-verificare.md (circa 30, dalla sezione più nuova): compila, prepara cartella e dati di prova con gli script di prove\, prova e basta, scrive gli esiti, mette i difetti in docs/z-f/da-sistemare.md senza correggerli, si ferma a fine blocco o verso i 300k di contesto e propone il blocco dopo in una sessione nuova. Da usare quando Zyruel è al PC e chiede di fare le prove ("sono al pc, ci sono delle verifiche"), o prima di un rilascio. Argomento facoltativo: la sezione o il prompt da cui partire.
 ---
 
 # /prove-schermo — un blocco di prove a schermo
@@ -24,7 +24,7 @@ contesto (60 prove, picco 375k); quelle che hanno anche corretto no (45 giri olt
   di cominciare.
 - **Lavoro non committato nella cartella:** `git status --short`. Se c'è lavoro di un'altra
   sessione, si dice e si chiede se provare sopra quello (la build lo contiene) o aspettare.
-- **Build:** `cmd //c '.\build.bat dev'`, zero avvisi.
+- **Build:** `cmd //c '.\build.bat z-f dev'`, zero avvisi.
 - **Cartella e dati:** `bash prove/cartella.sh <nome> --apri` (cartella con file finti, finestra
   di prova, PID); se le prove cambiano profili, preferiti o impostazioni,
   `bash prove/dati-dev.sh salva` prima. I casi particolari (anteprima, griglia, formattata) con gli
@@ -37,12 +37,12 @@ contesto (60 prove, picco 375k); quelle che hanno anche corretto no (45 giri olt
 
 ## 2. Le prove
 
-- **Prima di scrivere un difetto**, si legge la regola di `docs/DESIGN.md` di quel punto: nella
+- **Prima di scrivere un difetto**, si legge la regola di `docs/z-f/DESIGN.md` di quel punto: nella
   1.0.0-beta.12 due "difetti" erano il comportamento voluto (il clic che conferma la rinomina,
   DESIGN §7; la copia "nome (2)" che non prende il cursore). Se DESIGN non dice niente, la voce va
   in "Da decidere" di `da-sistemare.md`, non in "Da correggere".
 - **Si prova e basta.** Un difetto trovato non si corregge in questa sessione: va in
-  `docs/da-sistemare.md` con cosa si è fatto, cosa si è visto, il file e la funzione sospetta. Le
+  `docs/z-f/da-sistemare.md` con cosa si è fatto, cosa si è visto, il file e la funzione sospetta. Le
   correzioni le fa un'altra sessione, con un prompt o da `da-sistemare.md`. Così il contesto resta
   quello delle prove, e la correzione si fa con un controllo a contesto nuovo.
 - **Screenshot piccoli:** per guardare basta `scale` 0,5–0,7 nel batch; per leggere un testo
@@ -57,7 +57,7 @@ contesto (60 prove, picco 375k); quelle che hanno anche corretto no (45 giri olt
   chi ("Claude, 2/12"), quella che Claude non può fare passa in `prove\solo-zyruel.md`, nella
   sezione con lo stesso titolo, con `(Zyruel)` o `(lavoro)` all'inizio e il perché, così il blocco
   dopo non la rilegge. Una misura va in
-  `docs/ARCHITETTURA.md` ("Misurato: …").
+  `docs/z-f/ARCHITETTURA.md` ("Misurato: …").
 
 ## 3. Fermarsi
 

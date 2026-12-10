@@ -216,7 +216,7 @@ riquadri; chiudere riquadri con le miniature in corso; memoria e frame con 1, 2 
 due riquadri sulla stessa cartella (file nuovo da fuori e rinomina in uno compaiono in tutti e
 due); la cartella di un riquadro non attivo rinominata da fuori (la segue) e poi cancellata (risale
 alla cartella sopra, gli altri riquadri continuano; l'avviso però compare nella barra del riquadro
-attivo: `docs/da-sistemare.md`, "Da correggere"); un'unità fatta con `subst` e tolta mentre un
+attivo: `docs/z-f/da-sistemare.md`, "Da correggere"); un'unità fatta con `subst` e tolta mentre un
 riquadro non attivo la mostra (nessun blocco; l'osservatore riparte solo quando si attiva il
 riquadro: `da-sistemare.md`); una scheda in background di un riquadro non attivo, con un file
 creato intanto nella sua cartella, lo mostra appena la si apre (che non osservi non si vede a
@@ -316,7 +316,7 @@ finestre, cartelle e posizioni di prima, con `--principale`, e il file di riavvi
 
 ## Glifo del preferito, pannello F12, colonne, menu, rinomina (z-f-dev, dicembre 2026)
 
-Da `docs/da-sistemare.md` (NOVITA 1.0.0-beta.13, Correzioni). Compilate senza avvisi con MSVC il
+Da `docs/z-f/da-sistemare.md` (NOVITA 1.0.0-beta.13, Correzioni). Compilate senza avvisi con MSVC il
 4/12. Provate da Claude a schermo il 4/12 sera: glifo fermo, clic a 41 ms che apre il menu del
 glifo, cestino che arma e toglie; F12 senza hover, clic, tasto destro, rotellina, e rettangolo che
 passa sotto; F12 con l'anteprima in basso (24 righe per colonna a 984 × 672, anche con la lista al
@@ -396,8 +396,6 @@ di una cartella, colonna Destinazione; menu nostro e della shell, rinomina, Copi
 Ctrl+Z; trascinamento sul preferito di una cartella ("Spostato in tb") e da un'altra finestra; "Vai
 a", Cartella delle impostazioni (si apre in una scheda), profilo creato; zip, un file copiato fuori;
 osservatore nella lista e nell'anteprima di una cartella. Restano:
-- [ ] (Zyruel) la build MSVC normale (`build.bat`, scrive `build\z-f.exe`: la si fa quando Zyruel
-      lo dice) compila senza avvisi;
 - [ ] (Zyruel) "[z]f al posto di Explorer" nelle opzioni (nella build di prova solo l'avviso: il
       classificatore di Claude Code ha fermato il clic);
 - [ ] (Zyruel) uno zip: aprire un file dentro (porta davanti l'app del file, che lo strumento non
@@ -580,14 +578,14 @@ Da provare (lo strumento dello schermo non tiene Ctrl durante un trascinamento):
 ## Misure del tema, di "Ricollega…" e della copia: prompt 010 (z-f-dev, novembre 2026)
 
 Le righe nuove di F12 ("tema prima della finestra", "tema: ultima applicazione", "Ricollega (dal
-clic, thread)", "anteprima: copia del testo") e le misure sono in `docs/ARCHITETTURA.md`. Il tema
+clic, thread)", "anteprima: copia del testo") e le misure sono in `docs/z-f/ARCHITETTURA.md`. Il tema
 all'avvio si prova con `prove\tema-avvio.cpp`.
 
 Da provare:
 - [ ] (Zyruel) Il tema all'avvio con gli effetti di animazione di Windows spenti (Impostazioni ›
       Accessibilità › Effetti visivi): `tema=chiaro` in `%APPDATA%\z-f-dev\impostazioni.txt` e
       Windows in scuro (o il contrario), `build\tema-avvio.exe`. La finestra compare scura per 1–2
-      frame prima del chiaro? Se sì, la correzione è in `docs/idee.md`.
+      frame prima del chiaro? Se sì, la correzione è in `docs/z-f/idee.md`.
 - [ ] (Zyruel) Un cambio vero del tema di Windows (Personalizzazione › Colori) con "Come Windows" e F12
       aperto: [z]f segue senza riavvio, "tema: ultima applicazione" (cambiato) intorno a 0,1 ms,
       come dalle opzioni, e nel registro nessun "messaggio lento"; con Scuro o Chiaro scelti a
@@ -661,7 +659,7 @@ Da provare:
 
 ## JSON formattato nell'anteprima (z-f-dev, novembre 2026)
 
-Prompt 002. Misure in `docs/ARCHITETTURA.md`, "Testo formattato".
+Prompt 002. Misure in `docs/z-f/ARCHITETTURA.md`, "Testo formattato".
 
 - [ ] (Zyruel) La manina sul quadratino.
 
@@ -1126,7 +1124,7 @@ Un posto solo per "unità lenta?" (`slowPath`), "solo online?" (`onlineOnly`) e 
 - [ ] (Zyruel) **Da decidere:** un annullamento che non riesce per un motivo definitivo (posto occupato,
       file sparito, modificato dopo) esce dalla cronologia, come in Explorer: il Ctrl+Z dopo annulla
       l'operazione precedente. Per un motivo che può passare (file in uso, Annulla, permessi)
-      resta e si riprova. Ti va bene questa divisione? (È già scritta in `docs/DESIGN.md`, "annulla
+      resta e si riprova. Ti va bene questa divisione? (È già scritta in `docs/z-f/DESIGN.md`, "annulla
       e ripeti": manca il sì di Zyruel.)
 
 ## Pannello di anteprima (z-f-dev)

@@ -13,7 +13,7 @@ Senza, [z]t dovrebbe riscrivere frame, ciclo e cornice.
 ## Da leggere
 - `locale/piani/motore.md`: "Le regole del motore", le righe del 078, "La divisione di `base.h` e i
   messaggi" (`WM_APP_GPU`, `WM_APP_SETTINGS` ai numeri del motore).
-- `docs/ARCHITETTURA.md`: frame, vsync, ibrido WARP/GPU, finestre del processo (`g_wins`, `WinLive`).
+- `docs/z-f/ARCHITETTURA.md`: frame, vsync, ibrido WARP/GPU, finestre del processo (`g_wins`, `WinLive`).
 - `app/z-f/render.cpp` righe 1013–1146 (`render`) e 693–1011 (F12); `main.cpp` righe 290–440 e
   `winRun`; `chrome.cpp`; `hybrid.cpp`; `input.cpp`, `wndProc` (righe 383–420) e i casi NC, DPI, tema.
 
@@ -25,7 +25,7 @@ Senza, [z]t dovrebbe riscrivere frame, ciclo e cornice.
    la cornice comune (`core/chrome.cpp`, `appTitleHit` per lo spazio vuoto della barra del titolo);
    le finestre del processo (`core/windows.cpp`); `uiWndProc` per i messaggi comuni, chiamato per
    primo dal `wndProc` di [z]f.
-3. CLAUDE.md (con il sì di Zyruel) e `docs/ARCHITETTURA.md`, come nel 068.
+3. CLAUDE.md (con il sì di Zyruel) e `docs/z-f/ARCHITETTURA.md`, come nel 068.
 
 ## Fuori dal compito
 Impostazioni, aggiornamento, icone, scorciatoie (081); dividere il `switch` di `wndProc` in una

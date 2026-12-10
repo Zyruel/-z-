@@ -70,7 +70,7 @@
 ZF_COLORS(X)
 #undef X
 
-// Tema scelto nelle opzioni (A.theme): come Windows (predefinito), scuro, chiaro
+// Tema scelto nelle opzioni (il campo theme dello stato dell'app): come Windows (predefinito), scuro, chiaro
 enum { THEME_SYSTEM, THEME_DARK, THEME_LIGHT, THEME_COUNT };
 
 // Tema in uso: false scuro, true chiaro. Lo legge anche il thread del menu completo della shell

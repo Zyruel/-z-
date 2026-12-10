@@ -8,7 +8,6 @@
 | --- | --- | --- | --- |
 | [045 · Confronto tra cartelle e navigazione collegata: design e piano](045-confronto-cartelle-design.md) | bozza | 044 | — |
 | [058 · I gruppi di preferiti: design e piano](058-gruppi-preferiti-design.md) | bozza | — | — |
-| [066 · La struttura nuova del repository: spostare i file](066-repository-spostamento.md) | pronto | 065, 072 | — |
 | [067 · Lo stato dell'interfaccia separato dallo stato di [z]f](067-stato-interfaccia.md) | pronto | 066 | — |
 | [068 · Il motore in core/: disegno, menu, tooltip, avvisi, animazioni](068-motore-componenti.md) | pronto | 067 | — |
 | [078 · Il motore in core/: frame, ciclo dei messaggi, F12, cornice, GPU, finestre](078-motore-frame-cornice.md) | pronto | 068 | — |
@@ -24,7 +23,7 @@
 | [076 · [z]t, quinta fase: servizi e app di avvio](076-zt-servizi-avvio.md) | bozza | 075 | — |
 | [077 · [z]t, sesta fase: Prestazioni, i grafici](077-zt-prestazioni.md) | bozza | 076 | — |
 
-Il prossimo passo si sceglie con Zyruel da `docs/idee.md` e diventa un prompt qui.
+Il prossimo passo si sceglie con Zyruel da `docs/z-f/idee.md` e diventa un prompt qui.
 
 ## Il modello
 

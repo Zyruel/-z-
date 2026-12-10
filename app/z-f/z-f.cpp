@@ -2,15 +2,18 @@
 //
 // Unity build: questo è l'unico file che si compila; include i moduli nell'ordine in cui
 // dipendono l'uno dall'altro. Compilazione veloce, ottimizzazione su tutto il programma,
-// nessun costo di collegamento. Le dichiarazioni condivise stanno in app.h.
+// nessun costo di collegamento. Le dichiarazioni condivise stanno in app.h. I file del motore
+// sono in core/, in comune con le altre app della suite.
 //
 // Regola d'oro: il thread dell'interfaccia non tocca mai il disco.
 
-#include "base.h"     // include di sistema, tempo, registro dei rallentamenti
-#include "work.h"     // lavoro sui thread: avvio, consegna, liberazione alla chiusura (prima dei moduli: gfx.cpp lo usa già)
-#include "theme.h"    // colori, misure e tempi dell'interfaccia (regole in DESIGN.md)
-#include "gfx.cpp"    // D3D11: device, swapchain, shader, quad
-#include "text.cpp"   // glifi, testo, casella di testo, appunti
+#include "id.h"       // versione, nome delle finestre, nome del registro (prima di core/base.h)
+#include "../../core/base.h"  // include di sistema, tempo, registro dei rallentamenti, messaggi del motore
+#include "messaggi.h" // messaggi interni di [z]f, WinLive
+#include "../../core/work.h"  // lavoro sui thread: avvio, consegna, liberazione alla chiusura (prima dei moduli: gfx.cpp lo usa già)
+#include "../../core/theme.h" // colori, misure e tempi dell'interfaccia (regole in docs/core/DESIGN.md)
+#include "../../core/gfx.cpp" // D3D11: device, swapchain, shader, quad
+#include "../../core/text.cpp" // glifi, testo, casella di testo, appunti
 #include "listing.cpp"// lettura cartelle e ordinamento
 #include "zip.cpp"    // archivi zip in sola lettura: elenco, inflate, estrazione
 #include "lnk.cpp"    // lettore dei collegamenti (.lnk), senza la shell

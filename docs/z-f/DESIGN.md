@@ -1252,7 +1252,7 @@ Preferiti ˅ │ lista     │ anteprima │ lista     │ anteprima
     le sottocartelle, Esc prima svuota il testo e poi chiude;
   - mouse: la voce sotto il mouse diventa attiva; clic apre, clic centrale o Ctrl+clic in una
     nuova scheda; clic fuori chiude e basta, come i menu; tooltip con il percorso completo.
-- **Icona dell'applicazione** (`src\z-f.ico`, risorsa di `src\z-f.rc`): "[z]" in `C_ACCENT` su un
+- **Icona dell'applicazione** (`app\z-f\z-f.ico`, risorsa di `app\z-f\z-f.rc`): "[z]" in `C_ACCENT` su un
   quadrato arrotondato `C_BG`, con i valori del tema scuro (l'icona è una sola per tutti e due i
   temi; `strumenti\icona.py` li legge da `theme.h`). Forma geometrica, senza font:
   parentesi quadre con asta e grazie dello stesso spessore, "z" minuscola centrata fra le due.

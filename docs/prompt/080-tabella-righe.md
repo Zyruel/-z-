@@ -13,7 +13,7 @@ tastiera della lista: un doppione.
 
 ## Da leggere
 - `locale/piani/motore.md`, "Le righe".
-- `docs/DESIGN.md` di [z]f: lista, selezione, gruppi, tastiera; `docs/ARCHITETTURA.md`, gruppi.
+- `docs/z-f/DESIGN.md` di [z]f: lista, selezione, gruppi, tastiera; `docs/z-f/ARCHITETTURA.md`, gruppi.
 - `app/z-f/app.cpp` righe 400–650 e 1405–1450, `render.cpp` righe 264–320 e 490–525, `input.cpp`
   (dove chiama `lineStep`, `pageStep`, `sel*`).
 
@@ -24,7 +24,7 @@ tastiera della lista: un doppione.
    `groupsPlace`, `groupOf`, `itemAlong`, `itemsInSpan`, `groupHeadAt`, `lineStep`, `pageStep`,
    `drawItemBg`, `drawGroupHeads`, `drawBarFilter` con il suo campo. La rinomina, le icone e le
    miniature restano di [z]f (`ensureVisible` chiede la rinomina in corso con un richiamo).
-3. `docs/ARCHITETTURA.md` e CLAUDE.md (con il sì di Zyruel).
+3. `docs/z-f/ARCHITETTURA.md` e CLAUDE.md (con il sì di Zyruel).
 
 ## Fuori dal compito
 La chiave della riga e l'ordine fermo (071); Elenco e Icone come viste del motore; cambiare la

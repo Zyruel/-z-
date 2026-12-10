@@ -589,7 +589,7 @@ struct ClipSet {
 };
 ZF_WORK(WM_APP_CLIPSET, ClipSet)
 // L'ultima scrittura chiesta, da qualsiasi finestra: le precedenti non scrivono più. Del processo
-// perché gli appunti sono uno solo (WinLive, base.h)
+// perché gli appunti sono uno solo (non nella parte della finestra che leggono i thread)
 static volatile LONG g_clipSetGen = 0;
 
 // Il programma che tiene aperti gli appunti, per l'avviso; vuoto se non si sa (aperti senza finestra)

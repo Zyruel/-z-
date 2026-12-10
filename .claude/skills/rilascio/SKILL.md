@@ -27,7 +27,7 @@ Nei comandi qui sotto `$V` è la versione (`1.0.0-beta.4`), senza la `v`.
 
 ## 1. La versione
 
-- Versione attuale: `grep -n ZF_VERSION src/base.h`; ultime Release: `git tag --sort=-v:refname | head -3`
+- Versione attuale: `grep -n ZF_VERSION app/z-f/id.h`; ultime Release: `git tag --sort=-v:refname | head -3`
   e `gh release list --limit 3`.
 - Con l'argomento, lo si controlla; senza, se ne propone una. Semantic Versioning (CLAUDE.md,
   "Versione"): `1.0.0-beta.N` le beta, `1.0.0-rc.N` le candidate, `1.0.0` la stabile; poi
@@ -67,7 +67,7 @@ gh auth status
   v<precedente>..dev`), diviso in `### Novità`, `### Ottimizzazioni` e `### Correzioni`:
   una voce nella parte sbagliata si sposta qui, prima delle note.
 - **Revisione della correttezza:** se dall'ultima revisione del ramo ci sono commit di codice
-  (`git log --oneline origin/main..dev -- src/`), `/code-review` (skill `code-review`, livello
+  (`git log --oneline origin/main..dev -- core/ app/z-f/`), `/code-review` (skill `code-review`, livello
   predefinito, senza `--fix`) sul ramo rispetto a `origin/main`. `/controllo` guarda le regole,
   la revisione gli errori (nella 1.0.0-beta.7 ne ha trovati 7 che il controllo non cerca); due cicli
   di fila Zyruel l'ha chiesta a mano. Se Zyruel l'ha già fatta dopo l'ultimo commit di codice, la si
@@ -106,7 +106,7 @@ gh auth status
 
 ## 3. Versione nei documenti
 
-- `src/base.h`: `#define ZF_VERSION L"$V"`.
+- `app/z-f/id.h`: `#define ZF_VERSION L"$V"`.
 - `README.md`: la riga `**Versione attuale: $V.**`.
 - `NOVITA.md`: `## $V (in corso)` (o, nei cicli di prima, `## Prossima versione (in preparazione)`)
   diventa `## $V (<mese> <anno>)`, con il mese in italiano e minuscolo
@@ -121,7 +121,7 @@ gh auth status
 Da Bash, nella cartella del progetto:
 
 ```
-cmd //c '.\build.bat'
+cmd //c '.\build.bat z-f'
 ```
 
 - **Verifica: zero avvisi.** Nell'uscita non c'è nessun `warning` (attenzione a C4244, int →
@@ -164,12 +164,12 @@ Se `build/firma.exe` non c'è, si compila prima: `cmd //c '.\build.bat firma'`.
   `%LOCALAPPDATA%` virtualizzata (nella cartella del pacchetto dell'app): la chiave usata per i
   rilasci è lì. Se `firma` dice "Nessuna chiave" (sessione cloud, altro PC, cartella diversa) **ci si
   ferma** e lo si dice a Zyruel. **Mai `firma nuova`:** con una chiave diversa da quella in
-  `src\update.cpp` (`kUpdKey`) gli exe già distribuiti rifiutano l'aggiornamento.
+  `app\z-f\update.cpp` (`kUpdKey`) gli exe già distribuiti rifiutano l'aggiornamento.
 
 ## 7. Commit "Versione $V" su `dev`
 
 ```
-git add src/base.h README.md NOVITA.md        # più prove/da-verificare.md se cambiato al passo 3
+git add app/z-f/id.h README.md NOVITA.md        # più prove/da-verificare.md se cambiato al passo 3
 git commit                                    # titolo "Versione $V"
 git show --stat HEAD
 ```

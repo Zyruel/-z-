@@ -12,7 +12,7 @@ La fase che Zyruel ha voluto subito dopo l'elenco (10/12/2026, prompt 063).
 ## Da leggere
 - `docs/z-t/DESIGN.md` §2, §5, §6 (solo il dettaglio); `docs/z-t/ARCHITETTURA.md`, "Accesso senza
   diritti".
-- La conferma sul posto in [z]f (`docs/DESIGN.md`, cestino dei preferiti) e la sua forma in `core/`.
+- La conferma sul posto in [z]f (`docs/z-f/DESIGN.md`, cestino dei preferiti) e la sua forma in `core/`.
 
 ## Da fare
 1. Menu del tasto destro e scorciatoie (`kShortcuts` di [z]t) per le azioni di §5, sulle righe

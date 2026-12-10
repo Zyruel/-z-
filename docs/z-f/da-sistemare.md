@@ -18,6 +18,11 @@ Nessuna voce (il 10/12 Zyruel ha deciso tutte quelle che c'erano).
 
 ## Da correggere
 
+- [ ] **Il nome di [z]f scritto nel codice di `core/base.h`** (trovato da `/controllo` nel prompt
+  066): il messaggio di `winStateMissing`, solo nella build di prova, dice "[z]f si chiude" e ha
+  il titolo "[z]f, build di prova". Una build di prova di [z]t direbbe [z]f. Da fare: il nome
+  dell'app da `id.h`, come `ZF_LOG_NAME` (un `ZF_NAME`, che il piano del motore prevede per
+  `update.cpp` nel prompt 081). Il 066 non cambiava codice oltre gli `#include`.
 - [ ] **Riquadro stretto in Dettagli: le colonne che non ci stanno si nascondono da sole** (deciso
   da Zyruel il 10/12, motivo: il nome è la cosa che serve di più e deve restare leggibile, e i
   riquadri stretti devono restare possibili; motivo proposto da Claude, scelto da Zyruel; visto da
