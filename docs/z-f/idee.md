@@ -157,7 +157,7 @@ pesa su dimensione e velocità.
   `options.cpp` (199: opzioni e scorciatoie), `render.cpp` (184), `tooltip.cpp` (140),
   `fileops.cpp` (77), `menu.cpp` (61), `columns.cpp` (45). Le voci della shell arrivano già
   tradotte da Windows. Date, numeri e dimensioni sono all'italiana scritti a mano: `fmtDate`
-  (`gg/mm/aaaa`), `decimalComma`, `withThousands` (punto delle migliaia) in `app.cpp`. Molte frasi
+  (`gg/mm/aaaa`) e `decimalComma` in `app.cpp`, `withThousands` (punto delle migliaia) in `core/draw.cpp`. Molte frasi
   sono composte a pezzi e concordano col genere ("file aggiunti", "cartelle aggiunte",
   `drag.cpp`); i nomi dei tasti sono italiani ("Invio", "Spazio", `options.cpp`); `driveKind` usa
   "le parole di Windows" in italiano.

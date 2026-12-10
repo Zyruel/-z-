@@ -11,6 +11,23 @@ schermo (`/prove-schermo`) o con gli script. Le voci vecchie si segnano quando u
 le incontra. Le idee per dopo sono in `docs/z-f/idee.md`, le piccole cose da sistemare in
 `docs/z-f/da-sistemare.md`; le versioni vecchie sono in `build\` (`z-f-0.N.exe`).
 
+## Disegno, menu, tooltip e avvisi nel motore (prompt 068, z-f-dev, dicembre 2026)
+
+Provati il 10/12 dalla sessione, con la build di prima e la nuova, senza la finestra davanti (davanti
+c'era una finestra di sistema di Windows: tasti e clic mandati come messaggi alla finestra di prova,
+catture con `PrintWindow`): pixel uguali nella lista, nel menu della lista aperto col tasto Menu e con
+la voce attiva spostata da tastiera, nell'avviso "Un nome non può contenere…", nella tendina dei
+profili (aperta, voce attiva, casella del nome, profilo creato con i glifi sulla voce attiva) e nel
+menu del launcher (processo solo per il menu); "menu contestuale: apertura" in F12 0,015 ms con tutte
+e due. Avvio e frame come prima (`avvio-confronto.sh`, 10 giri).
+
+- [ ] **Tooltip:** fermi su un file, una cartella, un'unità della barra laterale, una scheda e ⚙
+      compare come prima (dopo 500 ms, vicino al mouse; passando a un elemento vicino subito); sparisce
+      a un clic, a un tasto e alla rotellina; con un menu aperto non compare. Con i movimenti del
+      mouse mandati come messaggi non si mostra: serve il mouse vero.
+- [ ] **Menu col mouse:** clic destro sulla lista, voce sotto il mouse che si accende e clic che la
+      esegue; la rotellina su un menu che scorre (il menu della barra laterale in una finestra bassa).
+
 ## Lo stato dell'interfaccia in UiState (prompt 067, z-f-dev, dicembre 2026)
 
 Provati il 10/12 senza tastiera: avvio e frame come prima (`avvio-confronto.sh`, 10 giri), il menu

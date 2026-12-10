@@ -272,9 +272,7 @@ struct PaneState : ListPane, ListNav {
     // L'avviso in basso (notice): del riquadro da cui viene, che lo mostra nella sua barra anche se
     // non è attivo (DESIGN §7, "Avvisi dei riquadri"). Non è in ListPane: scritto dentro il PaneScope
     // dell'anteprima, resta del riquadro
-    std::wstring error;
-    bool errorIsInfo = false;  // il messaggio è un'informazione, non un errore
-    double noticeUntil = 0;    // quando scade (nowMs; panesNoticeTimer)
+    Notice note;               // scade a note.until (panesNoticeTimer)
     bool noticeKeep = false;   // l'avviso resta all'arrivo della prossima cartella (cartella sparita)
     uint64_t noticeGen = 0;    // gen del caricamento in corso quando è arrivato l'avviso (0: nessuno)
     // Il ripiego sulla cartella utente (onListing) vale una volta per riquadro: con più riquadri
@@ -602,7 +600,6 @@ static float paneMinW(int n);             // panes.cpp: la larghezza minima del 
 static void panesFit();                   // panes.cpp: la finestra si allarga ai minimi dei riquadri (e della barra laterale)
 static void hoverClear();                 // input.cpp: niente più sotto il mouse
 static void renameCommitAll();            // input.cpp: le rinomine aperte si confermano
-static void menuClose();                  // menu.cpp
 static bool colDragEnd(bool keep);        // listmouse.cpp: fine del trascinamento di un bordo (keep: la misura resta)
 static void dragDisarm();                 // drag.cpp: una pressione che poteva diventare trascinamento non vale più
 static void paneActivate(int i);          // panes.cpp
@@ -681,7 +678,6 @@ static void watchTimerStop();                     // watch.cpp
 static bool samePath(const std::wstring& a, const std::wstring& b); // sidebar.cpp
 static void folderGone(std::wstring p);           // watch.cpp
 static void beginRename(bool afterNew = false);   // shell.cpp
-static void notice(const std::wstring& text, bool info); // shell.cpp: avviso nella barra di stato
 enum FsOp { FS_RENAME, FS_MKDIR, FS_MKFILE };     // fileops.cpp: operazioni dirette su un thread
 static void fsStart(int op, const std::wstring& a, const std::wstring& b, const std::wstring& name, bool merge = false); // fileops.cpp
 static void pasteFiles(const std::wstring& dest = L""); // fileops.cpp: incolla i file degli appunti (vuoto: cartella aperta)
@@ -724,8 +720,8 @@ static LRESULT onCopyData(const COPYDATASTRUCT* cd); // main.cpp
 static void drawTabs(double dt);                   // tabs.cpp
 static void drawSidebar(double dt);                // sidebar.cpp
 static bool sideNetResult(const std::wstring& p, DWORD err); // sidebar.cpp: esito della lettura di p per le voci di rete
-static void drawTooltip();                        // tooltip.cpp
-static void tipHide();                            // tooltip.cpp
+static void drawTooltip();                        // core/tooltip.cpp (dopo i moduli che lo usano: Tooltip ha i campi di [z]f)
+static void tipHide();                            // core/tooltip.cpp
 static void drawOptions(double dt);               // options.cpp
 static void drawDrop();                           // drag.cpp
 static void dropRetarget();                       // drag.cpp: la lista sotto un trascinamento è cambiata, senza movimento del mouse
@@ -738,7 +734,6 @@ static void drawChromeTitle(double dt);           // chrome.cpp
 static void drawChromeBg(float x, float y, float w, float h, uint32_t col, float a); // chrome.cpp: fondo dei pulsanti della barra
 static void drawChromeToolbar();                  // chrome.cpp
 static void optionsOpen();                        // options.cpp
-static const wchar_t* shortcutFor(int menuId);    // options.cpp: scorciatoia di una voce di menu
 static std::wstring shortcutsOf(int cmd);          // options.cpp: tutte le alternative di un comando (tooltip)
 static bool optionsIsOpen();                         // options.cpp
 static bool optionsTipTarget(int x, int y, int& index); // options.cpp: scorciatoia troncata o riga con scorciatoia sotto il mouse
@@ -771,7 +766,6 @@ static void previewToggle();                         // preview.cpp: Alt+P, puls
 static const wchar_t* previewNoRoom();               // preview.cpp: perché l'anteprima aperta non si vede (finestra troppo stretta o bassa)
 static void previewPlace(bool bottom);               // preview.cpp: a destra o in basso (menu di ˅, opzioni)
 static void menuOpenPreview(float right, float top); // menu.cpp: menu della posizione dell'anteprima, sotto ˅
-static void menuScrollPx(float& first, float& visible, float& n); // menu.cpp: la barra di un menu che scorre, in pixel
 static void viewZoom(int zoom);                      // thumbs.cpp: livello di zoom della cartella corrente
 static void zoomStep(int delta);                     // thumbs.cpp: Ctrl+rotellina
 static int viewZoomOf(const std::wstring& path, int* group = nullptr); // thumbs.cpp: vista ricordata della cartella (e colonna dei gruppi)

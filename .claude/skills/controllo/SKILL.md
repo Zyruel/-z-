@@ -54,12 +54,13 @@ ciascuno, quello sulle sole righe nuove 109k.
 
 Fette (ogni nome è `app/z-f/<nome>.cpp`, salvo dove c'è la cartella o l'estensione):
 
-- **A**: tutto `core/` (`base.h`, `work.h`, `theme.h`, `ui.h`, `gfx.cpp`, `text.cpp`,
-  `shader.hlsl`), con le sole regole comuni (sezione 3, "Comuni e di [z]f"); di [z]f `main`,
-  `launcher`, `app`, `app.h`, `menu-extra.h`, `id.h`, `messaggi.h`, `render`, `chrome`, `hybrid`, `settings`, `integration`,
-  `columns`;
-- **B**: `input`, `listmouse`, `menu`, `options`, `goto`, `tooltip`, `sidebar`, `crumbs`, `tabs`,
-  `tabdrag`, `panes`, `profiles`;
+- **A**: tutto `core/` (`base.h`, `work.h`, `theme.h`, `ui.h`, `anim.h`, `app-richiami.h`,
+  `draw.cpp`, `menu.cpp`, `notice.h`, `tooltip.cpp`, `gfx.cpp`, `text.cpp`, `shader.hlsl`), con le
+  sole regole comuni (sezione 3, "Comuni e di [z]f"); di [z]f `main`, `launcher`, `app`, `app.h`,
+  `menu-extra.h`, `id.h`, `messaggi.h`, `theme.h`, `render`, `chrome`, `hybrid`, `settings`,
+  `integration`, `columns`;
+- **B**: `input`, `listmouse`, `menu`, `options`, `goto`, `tooltip-extra.h`, `tooltip`, `sidebar`,
+  `crumbs`, `tabs`, `tabdrag`, `panes`, `profiles`;
 - **C**: `listing`, `watch`, `icons`, `thumbs`, `preview`, `dirsize`, `links`, `lnk`;
 - **D**: `fileops`, `shell`, `drag`, `zip`, `zipout`, `filedlg`, `update`, `runcmd`, più la
   coerenza dei documenti (sezione 3, *documenti*).
@@ -270,14 +271,15 @@ provare solo a mano va anche in `prove\da-verificare.md`.
 ### Pulizia (CLAUDE.md, principio 4 e "Convenzioni del codice")
 
 - **Codice duplicato o componenti rifatti** invece di riusati. L'elenco è in
-  `.claude/rules/z-f.md` ("Componenti da riusare"), le primitive in CLAUDE.md: primitive (`rect`, `rrect`, `drawText`, `drawUiIcon`, `drawIcon`),
+  `.claude/rules/z-f.md` ("Componenti da riusare"), le primitive e i componenti del motore in
+  CLAUDE.md ("Componenti da riusare del motore"): primitive (`rect`, `rrect`, `drawText`, `drawUiIcon`, `drawIcon`),
   `panelEnter`/`drawPanel`, `menuAdd`/`menuPlace`, `drawPanelItem`/`drawPanelScroll`,
   `drawTextMarked`, `readSubfolders`, `tipRow`, `readInfo`/`fileRows`/`driveRows`,
   `pvImage`/`pvText`/`pvBigIcon`, `itemRect`/`itemBg`/`itemAt`/`gridParts`,
   `TextField`/`drawField`, `slowPath`/`onlineOnly`/`driveKind`/`uncShareRoot`,
   `clipSetFiles`/`hdropPaths`, `clipSetText`/`clipAskText`, `zipSplit`/`zipInside`/`zipReadMem`/`zipJobStart`,
   `linkRead`/`linkOf`/`linkReveal`, `netPlacesRead`, `parentOf`, `notice`, `shellOpenStart`, `drawSpinner`,
-  `drawBarBand`/`drawBarCounts`/`drawBarView`/`drawBarFilter` (barre in fondo, lista e anteprima),
+  `drawBarBand`/`drawBarCount`/`drawBarView`/`drawBarFilter` (barre in fondo, lista e anteprima),
   `drawListItems`/`layoutItems` con `ListPane` e `PaneScope` (lista e anteprima di una cartella),
   `remapByName`, le colonne e i gruppi (`columns.cpp`: `colBucket`, `ColFilter`, `groupsBuild`),
   `MenuItem::keep`, `hereNow`/`stillAt`, `tabsSerialize`/`layoutParse`/`tabsRestore`/`panesRestore`, `panePrevText`/`panePrevApply`, `updCheck`/`updAction`/`drawUpdateIcon`/`updRestartAll`/

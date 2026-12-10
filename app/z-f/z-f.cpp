@@ -12,6 +12,7 @@
 #include "messaggi.h" // messaggi interni di [z]f, WinLive
 #include "../../core/work.h"  // lavoro sui thread: avvio, consegna, liberazione alla chiusura (prima dei moduli: gfx.cpp lo usa già)
 #include "../../core/theme.h" // colori, misure e tempi dell'interfaccia (regole in docs/core/DESIGN.md)
+#include "theme.h"    // misure e tempi degli elementi solo di [z]f (barra laterale, schede, colonne dei file, anteprima…)
 #include "../../core/gfx.cpp" // D3D11: device, swapchain, shader, quad
 #include "../../core/text.cpp" // glifi, testo, casella di testo, appunti
 #include "listing.cpp"// lettura cartelle e ordinamento
@@ -19,6 +20,11 @@
 #include "lnk.cpp"    // lettore dei collegamenti (.lnk), senza la shell
 #include "menu-extra.h" // i campi di [z]f nel menu del motore (prima di core/ui.h)
 #include "../../core/ui.h" // stato dell'interfaccia di una finestra (UiState, UI), menu, px()
+#include "../../core/anim.h" // animazioni: approach, evidenziazione che sfuma, easeOut
+#include "../../core/app-richiami.h" // ciò che il motore chiede all'app: le dichiarazioni dei richiami
+#include "../../core/draw.cpp" // pannelli, voci e barre degli elenchi, anello di attesa, barre in fondo
+#include "../../core/menu.cpp" // il menu: misura, posto, scorrimento, tastiera, disegno
+#include "../../core/notice.h" // gli avvisi: testo, tipo, scadenza
 #include "app.h"      // stato e dichiarazioni condivise
 #include "columns.cpp" // colonne della lista: ordine, titoli, contenuto, quali si vedono
 #include "app.cpp"    // layout, selezione, navigazione, ricariche
@@ -36,6 +42,8 @@
 #include "filedlg.cpp" // dialoghi Apri e Salva nella cartella di [z]f
 #include "crumbs.cpp" // percorso a segmenti cliccabili
 #include "chrome.cpp" // cornice: barra del titolo con le schede, pulsanti
+#include "tooltip-extra.h" // i campi di [z]f nel tooltip del motore (prima di core/tooltip.cpp)
+#include "../../core/tooltip.cpp" // il tooltip: stato, chiusura, disegno
 #include "tooltip.cpp" // informazioni su ciò che sta sotto il mouse
 #include "preview.cpp" // pannello di anteprima: testo, immagini, cartelle
 #include "panes.cpp"  // riquadri: il riquadro attivo nei campi della finestra, gli altri a parte

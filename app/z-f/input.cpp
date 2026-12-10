@@ -721,13 +721,13 @@ static LRESULT CALLBACK wndProcImpl(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         return 0;
     }
     case WM_TIMER:
-        if (wp == 5) { tipOnTimer(); return 0; }
+        if (wp == TIMER_TIP) { tipOnTimer(); return 0; }
         if (wp == 7) { crumbOnTimer(); return 0; }
         if (wp == 8) { dragTick(); return 0; }
         if (wp == 10) { mqTick(); return 0; }
         if (wp == 20) { pvSelTick(); return 0; } // selezione del testo dell'anteprima trascinata oltre i bordi
         if (wp == 11 || wp == 12) { previewOnTimer(wp); return 0; }
-        if (wp == 6) { if (T.waiting) tipShow(); KillTimer(hwnd, 6); return 0; }
+        if (wp == TIMER_TIP_INFO) { if (T.waiting) tipShow(); KillTimer(hwnd, TIMER_TIP_INFO); return 0; }
         if (wp == 1) panesNoticeTimer(); // un avviso scaduto, in qualunque riquadro
         if (wp == 2) { KillTimer(hwnd, 2); panesLoadingTimer(); } // un altro riquadro che carica: anche il suo "caricamento…"
         if (wp == 9) KillTimer(hwnd, 9); // "Vai a": cartella lenta da leggere, si mostra "caricamento…"

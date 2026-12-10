@@ -1,113 +1,18 @@
-// [z]f — disegno di un frame: lista virtualizzata, intestazioni, barre, menu, pannello F12.
+// [z]f — disegno di un frame: lista virtualizzata, intestazioni, barre, pannello F12. Le parti comuni
+// (pannelli, voci, barre in fondo, menu, tooltip) sono del motore, in core/.
 
 static bool animating() { return fabsf(A.scrollTarget - A.scrollY) > 0.5f || A.animActive; }
 
-// --- pannelli sovrapposti (menu, tooltip, opzioni, F12) ------------------------------------
-// Un solo disegno per tutti. Compaiono con una dissolvenza e uno spostamento di ENTER_DY in
-// durMs (ease-out); spariscono di colpo. k è l'opacità con cui disegnare anche il contenuto,
-// dy quanto il pannello sta ancora sopra la sua posizione finale.
-struct PanelEnter { float k, dy; };
-static PanelEnter panelEnter(double openedAt, float durMs) {
-    float k = A.animations ? easeOut((float)(nowMs() - openedAt) / durMs) : 1.0f;
-    if (k < 1) A.animActive = true;
-    return { k, floorf((1 - k) * px(ui::ENTER_DY)) };
+// --- i richiami del disegno del motore (core/draw.cpp) -----------------------------------------
+// Le icone di una voce di un pannello (menu, "Vai a"): cartella, unità o file (4, un file che c'è),
+// la stessa icona della lista
+static void appItemIcon(int icon, const std::wstring* iconPath, bool dim, float x, float y, float ih, float k) {
+    const IconEntry* ie = icon == 4 && iconPath ? iconForFile(*iconPath, FILE_ATTRIBUTE_NORMAL, false)
+                        : icon == 2 && iconPath ? iconForKey(*iconPath, *iconPath, 0, false, false, slowPath(*iconPath))
+                                                : iconForKey(L"<dir>", L"cartella", FILE_ATTRIBUTE_DIRECTORY, true, false);
+    if (ie) drawIcon(x, y + floorf((ih - I.size) * 0.5f), *ie, fadeA(dim ? C_ICON_HIDDEN : C_ICON, k));
 }
-// Ombra spostata di SHADOW_X/SHADOW_Y, fondo C_MENU, contorno 1 px C_LINE. r: R_M per i
-// contenitori, R_S per i tooltip (DESIGN.md, "Forme").
-static void drawPanel(float x, float y, float w, float h, float r, float k) {
-    rrect(x + px(ui::SHADOW_X), y + px(ui::SHADOW_Y), w, h, r, fadeA(C_SHADOW, k));
-    rrect(x, y, w, h, r, fadeA(C_MENU, k));
-    rrect(x, y, w, h, r, fadeA(C_LINE, k), 1);
-}
-
-// Un rettangolo di selezione: fondo C_MARQUEE e contorno di 1 px C_SEL_EDGE, angoli squadrati. Lo usano il
-// rettangolo del mouse nella lista (drawMarquee)
-static void drawMarqueeRect(float x, float y, float w, float h) {
-    rect(x, y, w, h, C_MARQUEE);
-    rect(x, y, w, 1, C_SEL_EDGE);
-    rect(x, y + h - 1, w, 1, C_SEL_EDGE);
-    rect(x, y, 1, h, C_SEL_EDGE);
-    rect(x + w - 1, y, 1, h, C_SEL_EDGE);
-}
-
-// Il cartellino col testo vicino al mouse in pt (stesso aspetto del tooltip, R_S): l'azione di un
-// trascinamento di file che la sorgente non descrive da sé, e il titolo di una scheda trascinata. Resta
-// dentro la finestra, sopra il mouse se sotto non c'è posto
-static void drawCursorLabel(POINT pt, const std::wstring& s, float maxW) {
-    float pad = px(ui::TIP_PAD), m = px(ui::GAP_S);
-    float w = std::min(textWidth(s.c_str(), (int)s.size()) + pad * 2, maxW), h = (float)F.lineH + pad * 2;
-    float x = pt.x + px(ui::TIP_OFFSET_X), y = pt.y + px(ui::TIP_OFFSET_Y);
-    if (x + w > G.w - m) x = std::max(m, G.w - m - w);
-    if (y + h > G.h - m) y = std::max(m, (float)pt.y - h - px(ui::GAP_M));
-    drawPanel(floorf(x), floorf(y), w, h, px(ui::R_S), 1);
-    drawText(floorf(x) + pad, floorf(y) + pad, s, C_TEXT, floorf(x) + w - pad);
-}
-
-// Voce di un elenco in un pannello sovrapposto (menu, "Vai a"): fondo della voce attiva e icona.
-// icon: 0 nessuna, 1 cartella, 2 unità (iconPath), 3 segno di spunta; dim: elemento nascosto.
-// iconW: spazio riservato alle icone (0 se l'elenco non ne ha). ha: quanto la voce è attiva, dalla
-// HoverFade del pannello (il fondo entra in dissolvenza, DESIGN §5). Ritorna la x da cui comincia il testo.
-static float drawPanelItem(float x, float w, float y, float ih, float pad, float ha, int icon,
-                           const std::wstring* iconPath, bool dim, float iconW, float k) {
-    if (ha > 0) rrect(x + px(ui::GAP_S), y, w - px(ui::GAP_M), ih, px(ui::R_S), fadeA(C_SEL, k * ha));
-    float tx = x + pad;
-    if (icon == 3) drawUiIcon(tx, y, (float)I.size, ih, IC_CHECK, fadeA(C_TEXT, k));
-    else if (icon) { // cartella, unità o file (4, un file che c'è): stessa icona della lista
-        const IconEntry* ie = icon == 4 && iconPath ? iconForFile(*iconPath, FILE_ATTRIBUTE_NORMAL, false)
-                            : icon == 2 && iconPath ? iconForKey(*iconPath, *iconPath, 0, false, false, slowPath(*iconPath))
-                                                    : iconForKey(L"<dir>", L"cartella", FILE_ATTRIBUTE_DIRECTORY, true, false);
-        if (ie) drawIcon(tx, y + floorf((ih - I.size) * 0.5f), *ie, fadeA(dim ? C_ICON_HIDDEN : C_ICON, k));
-    }
-    return tx + iconW;
-}
-
-// Il cursore di una barra di scorrimento su un binario lungo trackLen: dove comincia (dall'inizio del
-// binario) e quanto è lungo; first, visible, n come drawPanelScroll. false se non c'è niente da scorrere.
-// Lo usa anche il mouse sulla barra di una tabella del Markdown, così si prende quello che si vede
-static bool panelThumb(float trackLen, float first, float visible, float n, float& t0, float& tl) {
-    if (visible >= n) return false;
-    tl = std::max(px(ui::THUMB_MIN), trackLen * visible / n);
-    t0 = (trackLen - tl) * first / std::max(1.0f, n - visible);
-    return true;
-}
-
-// Barra di scorrimento di un pannello sovrapposto, al bordo destro right. first, visible, n: in
-// voci per un elenco di voci alte uguali ("Vai a"), in pixel per le opzioni e il menu (menuScrollPx)
-static void drawPanelScroll(float right, float trackY, float trackH, int first, int visible, int n, float k) {
-    float t0, tl;
-    if (!panelThumb(trackH, (float)first, (float)visible, (float)n, t0, tl)) return;
-    rrect(right - px(ui::GAP_S) - px(ui::EDGE), floorf(trackY + t0), px(ui::EDGE), floorf(tl), px(ui::EDGE), fadeA(C_SCROLL, k));
-}
-// La stessa barra in orizzontale, GAP_S sotto la linea above, col binario da trackX largo trackW (una
-// tabella del Markdown che scorre di lato); first, visible, n in pixel
-static void drawPanelScrollH(float trackX, float trackW, float above, float first, float visible, float n, float k) {
-    float t0, tl;
-    if (!panelThumb(trackW, first, visible, n, t0, tl)) return;
-    rrect(floorf(trackX + t0), above + px(ui::GAP_S), floorf(tl), px(ui::EDGE), px(ui::EDGE), fadeA(C_SCROLL, k));
-}
-
-// Anello di punti di un lavoro in corso, centrato in (cx, cy), diametro d: SPIN_DOTS punti fermi
-// su un cerchio, ne gira solo la luminosità (l'unica animazione continua, DESIGN.md §5). Punti e
-// non un glifo che ruota: i glifi sono rasterizzati diritti nell'atlante. Senza animazioni è fermo.
-static void drawSpinner(float cx, float cy, float d, uint32_t col) {
-    float dot = std::max(2.0f, px(ui::SPIN_DOT)), r = (d - dot) * 0.5f;
-    float head = A.animations ? (float)fmod(nowMs() / ui::SPIN_PERIOD, 1.0) : 0.0f;
-    for (int i = 0; i < ui::SPIN_DOTS; i++) {
-        float f = (float)i / ui::SPIN_DOTS, ang = (f - 0.25f) * 6.2831853f; // il primo punto in alto
-        float behind = head - f;
-        if (behind < 0) behind += 1; // 0 la testa, poi la scia che si spegne
-        float a = ui::SPIN_MIN_ALPHA + (1 - ui::SPIN_MIN_ALPHA) * (1 - behind);
-        rrect(floorf(cx + r * cosf(ang) - dot * 0.5f + 0.5f), floorf(cy + r * sinf(ang) - dot * 0.5f + 0.5f),
-              dot, dot, dot * 0.5f, fadeA(col, a));
-    }
-    if (A.animations) A.animActive = true;
-}
-
-// Testo allineato a destra in [left, right]; se non ci sta, da left con "…"
-static void drawTextRight(float left, float right, float y, const wchar_t* s, int n, uint32_t c) {
-    float w = (float)textWidth(s, n);
-    drawText(w <= right - left ? right - w : left, y, s, n, c, right);
-}
+static int appIconSize() { return I.size; }
 
 // Griglia: nome su GRID_NAME_LINES righe centrate in [x, x + w]. Va a capo dopo l'ultimo spazio,
 // trattino o trattino basso che ci sta, o prima dell'ultimo punto (l'estensione va sotto);
@@ -140,43 +45,6 @@ static void drawGridName(const wchar_t* s, int n, float x, float y, float w, uin
     }
 }
 
-static void drawMenu(double dt) {
-    PopupMenu& m = A.menu;
-    hoverFadeUpdate(m.fade, m.hot, dt);
-    if (m.kind == MENU_PROFILE) profMenuFade(dt);
-    PanelEnter e = panelEnter(m.openedAt, ui::DUR_MENU);
-    float k = e.k;
-    float textOff = floorf((m.ih - F.lineH) * 0.5f);
-    float my = m.y - e.dy;
-    drawPanel(m.x, my, m.w, m.h, px(ui::R_M), k);
-    float y = my + m.vpad;
-    int end = std::min((int)m.items.size(), m.first + m.visible);
-    for (int i = m.first; i < end; i++) {
-        const MenuItem& it = m.items[i];
-        if (!it.id) {
-            rect(m.x + m.pad * 0.5f, y + floorf(m.sepH * 0.5f), m.w - m.pad, 1, fadeA(C_LINE, k));
-            y += m.sepH;
-            continue;
-        }
-        int kn = (int)wcslen(it.keys);
-        float keysX = m.x + m.w - m.pad - (kn ? textWidth(it.keys, kn) : 0);
-        float textEnd = kn ? keysX - px(ui::GAP_M) : m.x + m.w - m.pad;
-        if (m.kind == MENU_PROFILE) { // la casella del nome al posto della voce, o i glifi sulla voce attiva
-            if (it.id == M_PROFILE_NEW && profMenuItem(i, y, k, textEnd) < 0) { y += m.ih; continue; }
-        }
-        float tx = drawPanelItem(m.x, m.w, y, m.ih, m.pad, hoverAlpha(m.fade, i), it.icon,
-                                 i < (int)m.paths.size() ? &m.paths[i] : nullptr, it.dim, m.iconW, k);
-        if (m.kind == MENU_PROFILE && it.id == M_PROFILE) textEnd = profMenuItem(i, y, k, textEnd);
-        uint32_t tc = !it.enabled ? C_FAINT : it.dim ? C_FAINT : C_TEXT;
-        drawText(tx, y + textOff, it.label, (int)wcslen(it.label), fadeA(tc, k), textEnd);
-        if (kn) drawText(keysX, y + textOff, it.keys, kn, fadeA(!it.enabled ? C_FAINT : i == m.hot ? C_DIM_SEL : C_DIM, k));
-        y += m.ih;
-    }
-    float sFirst, sVisible, sN; // in pixel (menuScrollPx)
-    menuScrollPx(sFirst, sVisible, sN);
-    drawPanelScroll(m.x + m.w, my + m.vpad, m.h - m.vpad * 2, (int)lroundf(sFirst), (int)lroundf(sVisible), (int)lroundf(sN), k);
-}
-
 // Il permesso di disegnare un frame (lo swapchain ha posto): il ciclo principale lo ottiene
 // aspettando il vsync insieme ai messaggi, così l'input non resta mai in coda dietro a un frame.
 // Le chiamate dirette a render() (ridimensionamento) aspettano qui, al massimo 100 ms.
@@ -196,56 +64,16 @@ static uint32_t viewIcon(int zoom) { return zoom == ZOOM_DETAILS ? IC_DETAILS : 
 // Controllo della vista nella barra di stato (il disegno lo misura)
 static bool viewCtlAt(int x, int y) { return A.viewW > 0 && y >= A.footY - A.statusH && y < A.footY && x >= A.viewX && x < A.viewX + A.viewW; }
 
-// --- barre in fondo: della lista (barra di stato, barra dei tempi) e dell'anteprima -----------
-// Le stesse parti nei due pannelli, così l'anteprima si legge come la lista. Si disegnano da
-// destra: ogni funzione riceve il bordo destro libero e restituisce quello per la parte prima.
+// I nomi delle viste, per la larghezza del blocco della vista nelle barre in fondo (barViewW): la
+// lista e l'anteprima di una cartella hanno i blocchi larghi uguali, e il nome finisce dove finiscono
+// le colonne
+static const wchar_t* const kViewNames[] = { viewName(ZOOM_DETAILS), viewName(ZOOM_LIST), viewName(ZOOM_ICONS) };
+static const int kViewCount = (int)(sizeof kViewNames / sizeof kViewNames[0]);
 
-// Fondo C_BAR con la linea C_LINE in alto
-static void drawBarBand(float x0, float x1, float y, float h) {
-    rect(x0, y, x1 - x0, h, C_BAR);
-    rect(x0, y, x1 - x0, 1, C_LINE);
-}
-
-// Larghezza del blocco della vista: quanto il nome di vista più largo, nella lista e nell'anteprima
-// di una cartella. Così cambiando vista i contatori prima non si spostano, e con l'anteprima in
-// basso le parti delle due barre stanno una sopra l'altra; il nome finisce dove finiscono le
-// colonne. Un tipo di contenuto più largo (name: "Informazioni") allarga solo il suo blocco: lì non
-// ci sono contatori da allineare
-static float barViewW(const wchar_t* name) {
-    static const wchar_t* const kNames[] = { viewName(ZOOM_DETAILS), viewName(ZOOM_LIST), viewName(ZOOM_ICONS) };
-    float tw = (float)textWidth(name, (int)wcslen(name));
-    for (const wchar_t* s : kNames) tw = std::max(tw, (float)textWidth(s, (int)wcslen(s)));
-    float pad = px(ui::GAP_S);
-    return pad + (float)F.lineH + px(ui::GAP_S) + tw + pad;
-}
-
-// La vista: icona in C_FAINT e nome in C_DIM, largo w; hover > 0 ne disegna il fondo (solo dove si
-// clicca). Prima, a GAP_M, la barretta verticale che la separa dai dati (sep: solo se ci sono)
-static float drawBarView(float right, float y0, float w, uint32_t icon, const wchar_t* name, float hover, bool sep) {
-    float fy = y0 + px(ui::GAP_XS), fh = A.statusH - px(ui::GAP_XS) * 2;
-    float iw = (float)F.lineH, pad = px(ui::GAP_S), x = right - w;
-    if (hover > 0) rrect(x, fy, w, fh, px(ui::R_S), fadeA(C_HOVER, hover));
-    drawUiIcon(x + pad, y0, iw, A.statusH, icon, C_FAINT);
-    drawText(x + pad + iw + px(ui::GAP_S), y0 + floorf((A.statusH - F.lineH) * 0.5f), name, (int)wcslen(name), C_DIM);
-    float bar = x - px(ui::GAP_M);
-    if (sep) rect(bar, fy + px(ui::GAP_XS), 1, fh - px(ui::GAP_XS) * 2, C_LINE);
-    return bar - px(ui::GAP_L);
-}
-
-// Contatori di cartelle e file con le loro icone; more: la lettura si è fermata prima del fondo
-// (anteprima di una cartella enorme), i numeri sono un minimo e hanno un "+"
+// Contatori di cartelle e file nelle barre in fondo, della lista e dell'anteprima; more: la lettura
+// si è fermata prima del fondo (anteprima di una cartella enorme), i numeri sono un minimo
 static float drawBarCounts(float right, float y0, int dirs, int files, bool more) {
-    wchar_t nd[24], nf[24];
-    int dn = _snwprintf(nd, 23, L"%s%s", withThousands((uint64_t)dirs).c_str(), more ? L"+" : L"");
-    int fn = _snwprintf(nf, 23, L"%s%s", withThousands((uint64_t)files).c_str(), more ? L"+" : L"");
-    float iw = (float)F.lineH, ig = px(ui::GAP_S), y = y0 + floorf((A.statusH - F.lineH) * 0.5f);
-    float x = right - (iw + ig + textWidth(nd, dn) + px(ui::GAP_L) + iw + ig + textWidth(nf, fn));
-    float left = x;
-    drawUiIcon(x, y0, iw, A.statusH, IC_FOLDER, C_FAINT);
-    x = drawText(x + iw + ig, y, nd, dn, C_DIM) + px(ui::GAP_L);
-    drawUiIcon(x, y0, iw, A.statusH, IC_PAGE, C_FAINT);
-    drawText(x + iw + ig, y, nf, fn, C_DIM);
-    return left;
+    return drawBarCount(drawBarCount(right, y0, IC_PAGE, files, more) - px(ui::GAP_L), y0, IC_FOLDER, dirs, more);
 }
 
 // Cartelle tra le voci della vista della lista di App (anche l'anteprima, nel suo PaneScope), per i
@@ -653,7 +481,7 @@ static void paneDraw(double dt, double now) {
             // Vista: si clicca (menu delle viste) e ci si gira la rotellina (zoom). Sotto il mouse, e col
             // suo menu aperto, ha il fondo dei pulsanti della barra del percorso. Largo come nella
             // banda dell'anteprima (barViewW)
-            float w = barViewW(viewName(A.zoom));
+            float w = barViewW(viewName(A.zoom), kViewNames, kViewCount);
             A.viewX = rightX - w; A.viewW = w;
             float ha = 0;
             if (act) {
@@ -683,7 +511,7 @@ static void paneDraw(double dt, double now) {
         }
         float leftMax = rightX - px(ui::GAP_L);
         // L'avviso è del riquadro: si legge nella sua barra, anche se non è attivo (DESIGN §7)
-        if (!A.error.empty()) drawText(leftX, y, A.error, A.errorIsInfo ? C_ACCENT : C_ERR, leftMax);
+        if (!A.note.text.empty()) drawText(leftX, y, A.note.text, A.note.info ? C_ACCENT : C_ERR, leftMax);
         else if (A.loading && nowMs() - A.loadStart > ui::LOADING_AFTER) drawText(leftX, y, L"caricamento\x2026", 12, C_DIM, leftMax);
     }
 }

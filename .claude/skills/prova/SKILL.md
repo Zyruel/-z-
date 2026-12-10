@@ -233,6 +233,15 @@ voci normali del registro (sezione 6).
   un'app MSIX e le scritture in HKCU dei suoi processi vanno in un registro privato (Deduzione: il
   suo `reg delete` ha dato "chiave non trovata", il `reg query` di Claude la vede), quindi non gli si
   chiede di cancellarla e la voce `Run` che Claude legge può essere solo quella vera di Zyruel;
+- **Senza la finestra davanti** (PC fermo da ore, o davanti una finestra di sistema da non toccare:
+  prompt 068): dopo `Prova().avvia(cartella)` i tasti vanno come messaggi alla finestra
+  (`PostMessageW(h, WM_KEYDOWN/WM_KEYUP, vk, …)`, il testo con `WM_CHAR`), un clic come
+  `WM_MOUSEMOVE` + `WM_LBUTTONDOWN` + `WM_LBUTTONUP` nel punto dell'area interna, e la cattura con
+  `PrintWindow(h, hdc, PW_CLIENTONLY | PW_RENDERFULLCONTENT)`, che legge la finestra anche coperta.
+  Così si confrontano i pixel di due build (menu col tasto Menu, voce attiva, avvisi, la tendina dei
+  profili dal suo pulsante, il menu del launcher con `icona-prova.py clic`: classe `z-f-dev-menu`).
+  Non vanno così le scorciatoie con Ctrl o Maiusc (`onKey` legge `GetKeyState`) né il tooltip, che
+  vuole la finestra attiva e il mouse vero;
 - `riquadri-prova.py <prova>` (`python -I -X utf8 prove/riquadri-prova.py …`, usa `finestre-prova.py`
   e le sue regole): i riquadri salvati e riaperti, con finestre vere. `crash` (3 riquadri, processo
   ucciso per PID: il testo di `schede.txt` torna uguale), `profilo` (salva con "Crea profilo…",

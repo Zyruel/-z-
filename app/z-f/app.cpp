@@ -357,39 +357,6 @@ static int colFilterHeadAt(int x, int y) {
     return colFilterable(c) && A.colWd[c] > 0 ? c : -1;
 }
 
-// --- animazioni ---------------------------------------------------------------------------
-// Avvicinamento esponenziale: costante di tempo tau in ms (circa 3·tau per arrivare al 95%).
-static float approach(float v, float target, double dt, float tau, float eps) {
-    if (!A.animations || tau <= 0) return target;
-    float d = target - v;
-    if (fabsf(d) <= eps) return target;
-    A.animActive = true;
-    return v + d * (1.0f - expf(-(float)dt / tau));
-}
-
-// target < 0: nessuna voce sotto il mouse
-static void hoverFadeUpdate(HoverFade& h, int target, double dt) {
-    if (target < 0) target = -1;
-    if (target != h.cur) {
-        if (target >= 0 && target == h.prev) { std::swap(h.cur, h.prev); std::swap(h.a, h.pa); } // ritorno rapido
-        else { if (h.cur >= 0) { h.prev = h.cur; h.pa = h.a; } h.cur = target; h.a = 0; }
-    }
-    h.a = h.cur >= 0 ? approach(h.a, 1, dt, ui::TAU_HOVER_IN, 0.02f) : 0;
-    h.pa = approach(h.pa, 0, dt, ui::TAU_HOVER_OUT, 0.02f);
-    if (h.pa <= 0) h.prev = -1;
-}
-static float hoverAlpha(const HoverFade& h, int i) { return i < 0 ? 0 : i == h.cur ? h.a : i == h.prev ? h.pa : 0; }
-// Le voci sono state rifatte e la voce attiva ora sta all'indice to: resta accesa com'era, senza
-// rientrare, e sulle voci che hanno preso i vecchi indici non resta un fondo che sfuma
-static void hoverFadeMoved(HoverFade& h, int to) {
-    if (h.cur >= 0 && to >= 0) h.cur = to;
-    else { h.cur = -1; h.a = 0; }
-    h.prev = -1;
-    h.pa = 0;
-}
-
-static float easeOut(float t) { t = t < 0 ? 0 : (t > 1 ? 1 : t); float u = 1 - t; return 1 - u * u * u; }
-
 // Scorrimento automatico trascinando oltre un bordo (rettangolo della lista, selezione nell'anteprima):
 // righe per passo del timer, col segno di d (dove sta il mouse rispetto al bordo), più veloce quanto più il
 // mouse è lontano, fino a MARQUEE_SCROLL_MAX volte. unit: l'altezza di una riga
@@ -1108,7 +1075,7 @@ static void onListing(Listing* l) {
             A.refreshAgain = false;
             A.changeAt = 0;
             A.refreshStart = nowMs();
-            if (A.error.empty() && _wcsicmp(to.c_str(), A.cur->path.c_str()) != 0) notice(L"Cartella spostata in " + to, true); // sole maiuscole: niente avviso (onDirMoved)
+            if (A.note.text.empty() && _wcsicmp(to.c_str(), A.cur->path.c_str()) != 0) notice(L"Cartella spostata in " + to, true); // sole maiuscole: niente avviso (onDirMoved)
             watchTimerStop(); // la rilettura che parte ora copre le notifiche arrivate finora
             navigate(to, 0, L"", true);
         } else if (A.cur && A.refreshAgain) {
@@ -1205,7 +1172,7 @@ static void onListing(Listing* l) {
     A.rowFade = A.linkFade = HoverFade();
     A.linkHover = -1;
     if (A.noticeKeep) A.noticeKeep = false; // l'avviso spiega proprio questo cambio di cartella
-    else if (A.noticeGen != l->gen) A.error.clear(); // non se è arrivato durante questo caricamento
+    else if (A.noticeGen != l->gen) A.note.text.clear(); // non se è arrivato durante questo caricamento
     A.filter.clear();
     A.colFilter.clear(); // i filtri sono della cartella: cambiandola si tolgono tutti
     A.zoom = viewZoomOf(readPath, &A.groupCol); // vista e gruppi sono della cartella (viste.txt)
@@ -1224,7 +1191,7 @@ static void onListing(Listing* l) {
     layout();
     ensureVisible();
     // Sole maiuscole cambiate (onDirMoved segue anche quelle): niente avviso
-    if (!rebased.empty() && A.error.empty() && _wcsicmp(rebased.c_str(), readPath.c_str()) != 0)
+    if (!rebased.empty() && A.note.text.empty() && _wcsicmp(rebased.c_str(), readPath.c_str()) != 0)
         notice(L"Cartella spostata in " + rebased, true);
     // Riaperta la cartella che l'osservatore guarda già (il clic sul suo preferito, una scheda
     // tornata attiva a metà apertura, la cartella spostata intanto e seguita da onDirMoved): resta,
@@ -1460,14 +1427,6 @@ static int fmtDate(uint64_t ft64, wchar_t* buf) {
 static void decimalComma(wchar_t* s, int n) {
     for (int k = 1; k + 1 < n; k++)
         if (s[k] == L'.' && iswdigit(s[k - 1]) && iswdigit(s[k + 1])) s[k] = L',';
-}
-
-// Punto delle migliaia (212.388): ogni numero di voci, righe o byte che si mostra (contatori delle
-// barre, selezionati, tooltip, gruppi, valori del filtro, piede dell'anteprima, suggerimento del filtro)
-static std::wstring withThousands(uint64_t v) {
-    std::wstring s = std::to_wstring(v);
-    for (int i = (int)s.size() - 3; i > 0; i -= 3) s.insert((size_t)i, 1, L'.');
-    return s;
 }
 
 static int fmtSize(uint64_t b, wchar_t* buf) {

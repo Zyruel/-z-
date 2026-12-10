@@ -153,7 +153,8 @@ release 1.760.256 byte.
 | `core/base.h` | include di sistema, misura del tempo, registro dei rallentamenti, i messaggi interni del motore (da `WM_APP + 48`) |
 | `messaggi.h` | i messaggi interni di [z]f (da `WM_APP + 1` a `+ 47`), `risorse.h`, `WinLive` |
 | `core/work.h` | lavoro sui thread: avvio, consegna alla finestra, liberazione alla chiusura (`ZF_WORK`, `workDrain`), generazioni |
-| `core/theme.h` | colori, misure e tempi dell'interfaccia con un nome per ognuno (regole d'uso in `docs/core/DESIGN.md`) |
+| `core/theme.h` | colori, misure e tempi dell'interfaccia della suite con un nome per ognuno (regole d'uso in `docs/core/DESIGN.md`) |
+| `theme.h` | misure e tempi degli elementi solo di [z]f (barra laterale, schede, colonne dei file, profili, riquadri, anteprima, vista a icone, "Vai a", opzioni, lavoro sui file), stesso `namespace ui`; dopo `core/theme.h` |
 | `core/gfx.cpp` | D3D11: device del processo (`GDev`, con il lock del contesto), swapchain flip-model della finestra, shader, batch di quad (rettangoli, glifi, icone in un unico vertex buffer), ritaglio (`clipBegin`) |
 | `core/text.cpp` | glifi rasterizzati con GDI al primo uso in un atlante RGBA (ClearType), disegno del testo, casella di testo, testo negli appunti |
 | `listing.cpp` | lettura delle cartelle su thread di lavoro, chiavi di ordinamento naturale |
@@ -161,13 +162,18 @@ release 1.760.256 byte.
 | `lnk.cpp` | lettore dei collegamenti di Windows (.lnk), senza la shell; percorsi di rete di Windows |
 | `menu-extra.h` | i campi di [z]f nel menu del motore (`MenuExtra`), con `SideItem` e `ColValue` che le servono; prima di `core/ui.h` |
 | `core/ui.h` | lo stato dell'interfaccia di una finestra (`UiState`, `UI`), il menu (`PopupMenu`, `MenuItem`), `HoverFade`, `px()` |
+| `core/anim.h` | le animazioni: `approach`, `hoverFadeUpdate`/`hoverAlpha`/`hoverFadeMoved`, `easeOut` |
+| `core/app-richiami.h` | i richiami: ciò che il motore chiede all'app, dichiarato qui e definito da [z]f (`appMenuExec`, `appItemIcon`, `appTipBuild`, `notice`…), ognuno con chi lo chiama |
+| `core/draw.cpp` | il disegno comune: pannelli sovrapposti (`panelEnter`, `drawPanel`), voci e barre di scorrimento degli elenchi (`drawPanelItem`, `drawPanelScroll`/`H`, `panelThumb`), `drawSpinner`, `drawTextRight`, `drawCursorLabel`, `drawMarqueeRect`, barre in fondo (`drawBarBand`, `drawBarView`/`barViewW`, `drawBarCount`), `withThousands` |
+| `core/menu.cpp` | il menu: misura e posto (`menuPlace`), voci (`menuAdd`, `menuSep`), scorrimento, mouse (`menuHit`), tastiera (`menuKey`), disegno (`drawMenu`); la scelta va a `appMenuExec` |
+| `core/notice.h` | gli avvisi: `Notice` (testo, tipo, scadenza) e `noticeSet`; `notice()` è di [z]f (`shell.cpp`), che li tiene per riquadro |
 | `app.h` / `app.cpp` | stato (`App`, con la base `UiState` dell'interfaccia e la base `PaneState` del riquadro attivo: `ListPane` della lista, `ListNav` della sua navigazione, schede e anteprima); layout, selezione, filtro, navigazione, ricariche |
 | `columns.cpp` | colonne della lista: ordine, titoli, testo delle celle, quali si vedono, estensioni nascoste; valori di una colonna per il filtro e i gruppi (`groupsBuild`) |
 | `dirsize.cpp` | dimensione totale delle cartelle su un thread (urgenti per il tooltip, coda di sfondo per la colonna), cache |
 | `links.cpp` | colonna Destinazione dei collegamenti: destinazioni lette su un thread, cache, clic ("Apri percorso file") |
 | `watch.cpp` | aggiornamento in tempo reale (`ReadDirectoryChangesW`), compresi spostamento ed eliminazione della cartella aperta; la cartella dell'anteprima (`previewWatch`) |
 | `icons.cpp` | icone della shell su un thread dedicato, atlante BGRA |
-| `render.cpp` | disegno di un frame, voci di una lista (`drawListItems`, anche per l'anteprima), pannelli sovrapposti (`drawPanel`) e pannello F12 |
+| `render.cpp` | disegno di un frame, voci di una lista (`drawListItems`, anche per l'anteprima), barre in fondo della lista e pannello F12; le icone delle voci dei pannelli (`appItemIcon`) |
 | `shell.cpp` | menu completo della shell e comandi della shell (su un thread loro), appunti, rinomina nella riga |
 | `fileops.cpp` | operazioni sui file su un thread (`IFileOperation` con l'esito di ogni elemento, rinomina, nuova cartella, nuovo file), cronologia per annullare e ripetere |
 | `tabs.cpp` | schede: scambio dello stato, barra delle schede, sessione in schede.txt (anche i riquadri: albero, anteprima di ognuno) e riapertura all'avvio o dopo un crash (`layoutParse`) |
@@ -178,7 +184,9 @@ release 1.760.256 byte.
 | `settings.cpp` | impostazioni e salvataggio atomico in background dei file in `%APPDATA%\z-f` |
 | `chrome.cpp` | cornice della finestra: barra del titolo con le schede, pulsanti (anche quelli della riga del percorso), area non client e menu di sistema (`chromeSysMenu`: `DefWindowProc` non lo apre, perché la barra del titolo per lui è area client), icona della finestra |
 | `crumbs.cpp` | percorso a segmenti cliccabili, menu delle sottocartelle |
-| `tooltip.cpp` | tooltip: contenuto, informazioni lette su un thread (anche per l'anteprima), disegno |
+| `tooltip-extra.h` | i campi di [z]f nel tooltip del motore (`TooltipExtra`), i tipi (`TipKind`) e le informazioni del thread (`TipInfo`); prima di `core/tooltip.cpp` |
+| `core/tooltip.cpp` | il tooltip: stato (`Tooltip`, `T`), righe (`tipRow`, `InfoRows`), `tipShow`, `tipHide`, disegno; i timer `TIMER_TIP`, `TIMER_TIP_INFO`. Dopo i moduli di [z]f che servono a `TooltipExtra` (`app.h` dichiara `tipHide` e `drawTooltip` per quelli prima) |
+| `tooltip.cpp` | tooltip di [z]f: che cosa c'è sotto il mouse (`tipTarget`), contenuto (`tipBuild`), informazioni lette su un thread (anche per l'anteprima) |
 | `preview.cpp` | pannello di anteprima: immagini (WIC), testo (con la selezione e la copia), testo formattato (JSON, XML, Markdown letto, anche lui con la selezione), cartelle come seconda lista (`ListPane`), informazioni; lettura e decodifica su un thread |
 | `panes.cpp` | riquadri della finestra: il riquadro attivo nei campi di `App`, gli altri nella loro `Pane`; `PaneOn` per renderne attivo un altro per un momento, la consegna dei risultati al riquadro che li ha chiesti, la ricostruzione dei riquadri salvati (`panesRestore`) |
 | `thumbs.cpp` | vista a icone: miniature (cache di Windows, WIC, shell, icone) su thread, atlante sulla GPU, per la lista e l'anteprima (`ThClient`); zoom e vista per cartella (`viste.txt`) |
@@ -189,7 +197,7 @@ release 1.760.256 byte.
 | `tabdrag.cpp` | scheda trascinata: riordino nella fila, passaggio a un altro riquadro, divisione di un riquadro da una guida |
 | `zipout.cpp` | dallo zip verso fuori: aprire, copiare e trascinare con i file estratti su un thread in `%TEMP%\z-f` |
 | `listmouse.cpp` | lista col mouse: selezione col rettangolo, colonne ridimensionabili (trascinamento, adattamento al contenuto), bordi dei pannelli |
-| `menu.cpp` | menu contestuale nostro (lista, voci della barra laterale, schede, rilascio col tasto destro, vista) |
+| `menu.cpp` | le voci dei menu di [z]f (lista, voci della barra laterale, schede, rilascio col tasto destro, vista) e che cosa fanno (`appMenuExec`, `menuRun`); i richiami del menu del motore |
 | `profiles.cpp` | profili: tutte le finestre, con riquadri, schede, anteprima e posto, salvate con un nome (`profili.txt`), apertura al posto delle finestre aperte o in finestre nuove, tendina nella barra del titolo |
 | `hybrid.cpp` | WARP all'avvio, poi passaggio alla GPU; quale device prende una finestra; GPU persa, ricreata una volta per tutte |
 | `input.cpp` | tastiera, mouse, messaggi della finestra |
@@ -880,7 +888,7 @@ release 1.760.256 byte.
     il ritorno dalla sospensione (`WM_POWERBROADCAST`) passano da `onDayChange`. Senza date nella
     vista il timer è spento: a riposo nessun lavoro. Vale per la lista di App (non per l'anteprima
     di una cartella); le altre schede si ricaricano, e quindi si rifiltrano, quando tornano attive.
-  - **Il menu resta aperto:** `MenuItem::keep` (voce a spunta): `menuExec` cambia la spunta e non
+  - **Il menu resta aperto:** `MenuItem::keep` (voce a spunta): `appMenuExec` cambia la spunta e non
     chiude; il doppio clic su un menu aperto conta come un clic in più (`WM_LBUTTONDBLCLK`).
 - **Gruppi** (`columns.cpp` per la tabella, `app.cpp` per la geometria; comportamento in DESIGN
   §7, "Gruppi"):
@@ -1435,7 +1443,7 @@ Ogni riquadro ha i suoi osservatori e le sue miniature, anche se non è quello a
   riquadro: un `notice` dentro il `PaneOn` di un riquadro non attivo (cartella sparita, spostata)
   resta suo e si disegna nella sua barra in fondo (DESIGN §7, "Avvisi dei riquadri"). Non sono in
   `ListPane`, così uno scritto nel `PaneScope` dell'anteprima resta del riquadro. Il timer 1 è uno
-  per finestra: `panesNoticeTimer` toglie gli avvisi scaduti di tutti i riquadri (`noticeUntil`) e
+  per finestra: `panesNoticeTimer` toglie gli avvisi scaduti di tutti i riquadri (`PaneState::note`, un `Notice` del motore) e
   si riarma per il primo che resta; "Estrazione dall'archivio…" finito si toglie in tutti
   (`onZipJob`), perché si rinnova nel riquadro attivo di quel momento.
 - **Chiusura e device:** `panesFree` (in `winStateFree`, prima del device) libera texture, riga del
@@ -1537,7 +1545,7 @@ Ogni riquadro ha i suoi osservatori e le sue miniature, anche se non è quello a
   `SetWindowPlacement` vuole quelle dell'area di lavoro: si toglie lo scarto tra `rcWork` e
   `rcMonitor` dello schermo principale (barra delle applicazioni in alto o a sinistra).
 - **Il disegno:** le guide sono `drawPanel` e `drawUiIcon`, il cartellino col titolo
-  `drawCursorLabel` (`render.cpp`), lo stesso dell'azione del trascinamento dei file.
+  `drawCursorLabel` (`core/draw.cpp`), lo stesso dell'azione del trascinamento dei file.
 - **Salvare e riaprire** (il formato è in "Riapertura all'avvio" e in "Profili"): i riquadri entrano
   nella sessione (`schede.txt`, `riavvio-<pid>.txt`, crash) e nei profili con `tabsSerialize`
   (albero, riquadro attivo, un blocco per riquadro). `panesRestore(lay, how)` li ricrea:
@@ -2005,7 +2013,7 @@ Mostra la voce sotto il cursore e la segue mentre ci si muove con le frecce.
       `drawPvMd`) dentro un `clipBegin` suo (due draw call in più per tabella tagliata a schermo),
       salta i pezzi fuori dalla parte che si vede, poi rimette il ritaglio del corpo e disegna ombra
       e barra (`drawMdTableEdges`: l'ombra a strisce di 1 px con alfa crescente, perché non c'è una
-      primitiva per le sfumature; la barra con `drawPanelScrollH`, `render.cpp`).
+      primitiva per le sfumature; la barra con `drawPanelScrollH`, `core/draw.cpp`).
   - **Tabelle che scorrono, mouse:** `mdHit` porta la x dentro la parte che si vede e aggiunge lo
     scorrimento prima di `mdCellHit`; `mdTableAt` trova la tabella sotto il punto (ricerca binaria
     sui `MdBox`), `mdBarAt` la sua barra; la geometria del cursore è `panelThumb` (`render.cpp`),
@@ -2727,7 +2735,7 @@ di comando.
 - **Chiusura:** `menuClose` posta `WM_CLOSE`; Esc, il clic fuori (il mouse è catturato),
   `WM_ACTIVATE` inattivo e `WM_KILLFOCUS` la chiedono. Gli altri tasti del mouse e `WM_CONTEXTMENU`
   non passano a `DefWindowProc`, che libererebbe la cattura.
-- **La scelta:** `menuExec` passa a `launcherExec`, che la ricorda in un `thread_local`
+- **La scelta:** `appMenuExec` passa a `launcherExec`, che la ricorda in un `thread_local`
   (`LaunchChoice`) e chiude. Si esegue **dopo la chiusura**, sullo stesso thread (`launcherAct`), che non
   ha più niente da disegnare e può aspettare la shell o la finestra che risponde. Il processo non finisce
   prima (`g_winCount`).

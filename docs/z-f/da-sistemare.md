@@ -22,7 +22,9 @@ Nessuna voce (il 10/12 Zyruel ha deciso tutte quelle che c'erano).
   066): il messaggio di `winStateMissing`, solo nella build di prova, dice "[z]f si chiude" e ha
   il titolo "[z]f, build di prova". Una build di prova di [z]t direbbe [z]f. Da fare: il nome
   dell'app da `id.h`, come `ZF_LOG_NAME` (un `ZF_NAME`, che il piano del motore prevede per
-  `update.cpp` nel prompt 081). Il 066 non cambiava codice oltre gli `#include`.
+  `update.cpp` nel prompt 081). Il 066 non cambiava codice oltre gli `#include`. Lo stesso, dal
+  `/controllo tutto` del 068: `core/gfx.cpp` passa "z-f" come nome della sorgente a `D3DCompile`, e
+  `core/gfx.cpp` e `core/text.cpp` hanno ancora l'intestazione "[z]f — …" (con il prompt 078).
 - [ ] **`prove\finestre.ps1` non vede il menu del launcher né il DPI** (prompt 067): la finestra
   `z-f-dev-menu` risulta "(senza finestra)", e per sapere la scala di ogni finestra è servito uno
   script scritto sul momento (`EnumWindows` con thread, classe, `GetDpiForWindow` e rettangolo, il
@@ -93,7 +95,7 @@ Nessuna voce (il 10/12 Zyruel ha deciso tutte quelle che c'erano).
   aggiornamenti non fanno niente e non dicono niente; `favOpenStart`, `procStart` e `gotoRunLaunch`
   invece avvisano. Le code del processo non lo gestiscono: `iconThreadStart` ricrea l'evento a
   ogni richiesta, `pvBigIcon` aspetta `IS.shellReady` per sempre. Elenco dei punti in
-  `build\controllo-codice.md` (Correttezza). Da fare: un avviso d'errore comune quando `workStart`
+  `build\controllo-codice-062.md` (Correttezza). Da fare: un avviso d'errore comune quando `workStart`
   non parte, più `SetEvent(IS.shellReady)` se
   il thread delle icone non parte.
 - [ ] **`schede.txt` tenuto da un altro programma oltre i 100 ms all'avvio: non sovrascriverlo**
@@ -144,7 +146,58 @@ Nessuna voce (il 10/12 Zyruel ha deciso tutte quelle che c'erano).
   la scheda in mano passano Alt+F4 e Alt+Spazio (`WM_SYSKEYDOWN`, probabile). Strada: una funzione
   sola per "un gesto in corso" (scheda, rettangolo, colonna, bordo, preferito) al posto di
   `A.tdrag.busy()`, che lascia passare rotellina e Ctrl+rotellina solo per il rettangolo, e
-  `WM_SYSKEYDOWN`/`WM_SYSCHAR` fermati durante il gesto.
+  `WM_SYSKEYDOWN`/`WM_SYSCHAR` fermati durante il gesto. Anche l'estrazione da uno zip col tasto
+  premuto (`DD.zipWait`, `zipout.cpp`) è un gesto (`/controllo tutto` del 068): oggi Esc toglie
+  filtro o selezione e il trascinamento parte lo stesso; Esc deve chiamare `zipDragCancel()`.
+- [ ] **Una scheda che si attiva da fuori scarta la rinomina in corso** (`tabs.cpp:75`,
+  `tabActivate` fa `A.renaming = false`; `/controllo tutto` del 068, probabile, non visto a
+  schermo): una cartella mandata a [z]f (`onCopyData` → scheda nuova) o un profilo applicato da
+  un'altra finestra durante una rinomina perdono il nome scritto. Strada: `renameCommitAll()`,
+  come `paneActivate`.
+- [ ] **Il menu di "›" può sostituire un altro menu** (`crumbs.cpp`, `onCrumbResult`; `/controllo
+  tutto` del 068, probabile): se le sottocartelle arrivano prima del "caricamento…" e intanto si è
+  aperto il menu contestuale (tasto destro su un file), il menu di "›" lo sostituisce. Strada:
+  annullare `CB.pendingSeg` quando si apre un altro menu o pannello.
+- [ ] **Tre contorni di 2 px dal 200%: tornano a 1 px** (deciso da Zyruel il 10/12, `/controllo
+  tutto` del 068; motivo non detto, l'opzione diceva "1 px come le altre", DESIGN §3 "Linee e
+  bordi: 1 px, anche ad alta risoluzione"). Oggi sono `max(1, floor(scala))`: il contorno
+  dell'interruttore spento (`options.cpp:701`), il bordo del trascinamento dei file
+  (`drag.cpp:903`) e il contorno del cursore della lista (`render.cpp:289`). Scartato: scrivere
+  l'eccezione in DESIGN.
+- [ ] **La data dell'ultimo controllo degli aggiornamenti sempre in `gg/mm/aaaa hh:mm`** (deciso da
+  Zyruel il 10/12, `/controllo tutto` del 068; motivo non detto, l'opzione diceva "una regola sola").
+  Oggi `updLastText` (`update.cpp:668-670`) scrive "oggi alle 9:30", "ieri alle 9:30", "il 5/3 alle
+  9:30". Scartato (consigliato da Claude): "oggi alle"/"ieri alle" ammessi in DESIGN §9, il resto
+  con la data intera.
+- [ ] **Coerenza e pulizia dal `/controllo tutto` del 068** (10/12, verificati sul codice; elenco
+  con le righe in `build\controllo-codice.md`):
+  - tempi scritti come numeri invece che in `theme.h`: 100 ms del vsync (`main.cpp`, `render.cpp`),
+    100 ms delle prime letture (`main.cpp:557`, uguale a `MENU_FAV_WAIT`), 50 e 16,7 di `dt`
+    (`render.cpp:871`), `Sleep(16)` (`hybrid.cpp:58`), passo di 10 ms (`launcher.cpp:383`),
+    `STALE_MS`/`ASK_AGAIN_MS` (`goto.cpp`), `kThUploadMs` (`thumbs.cpp`); numeri visivi: `w * 0.6f`
+    (`options.cpp:621`), minimo 2 px dello spinner (`core/draw.cpp`), tolleranza 2 px
+    (`preview.cpp:2240`), `drawField` con `scale` invece di `px()` (`core/text.cpp`);
+  - testi: "Si apre in 200–400 ms" (`options.cpp:767`, DESIGN dice 200–450); "Impossibile leggere
+    l'archivio … (codice N)" senza il perché (`zipout.cpp:93`); "errore di rete 12029" senza il
+    codice tra parentesi (`update.cpp:226`);
+  - misura mancante: rinomina, nuova cartella e nuovo file (`fsRun`, né F12 né `hitchLog`);
+  - doppioni: `leafName` (`zipout.cpp`) = `leafOf`; `errWhy`/`errText`; `parentPath`/`parentOf`;
+    cinque chiavi di percorso (`lkKey`, `viewKey`, `dsKey`, `pathKey`, `dirKey`); dwmapi caricata in
+    tre posti; `A.menu.open = false` invece di `menuClose()` (`tabs.cpp:76`, `crumbs.cpp:288`);
+  - scorciatoie: F12, Ctrl+Tab, Ctrl+Maiusc+Tab, Ctrl +/−/0 a mano in `onKey` invece che con `K(…)`;
+  - commenti: `drag.cpp:6-10` (al rilascio non passa più dalla shell), `preview.cpp:2516` (storia),
+    `watch.cpp:4` ("50 ms" invece di `WATCH_BATCH`); `docs/z-f/DESIGN.md:449` (data e autore della
+    scelta, da portare in `locale/scelte-design.md`);
+  - dubbi: `render()` chiamato direttamente aspetta il vsync fino a 100 ms sul thread UI
+    (ridimensionamento); `CreateProcess` sul thread dell'icona; lavoro rifatto a ogni frame in
+    `drawTooltip`, `drawOptions`, `drawCrumbs`; `shortcutFor` al posto di `shortcutsOf` in sei
+    tooltip; `MenuItem::icon` 3 e 4 senza nome; lock tenuto in `dsEachDir`.
+- [ ] **`finestre-prova.py`: tasti e catture senza la finestra davanti** (chiusura del prompt 068):
+  nel 068 una finestra di Windows davanti a tutto impediva le prove con la tastiera, e le prove del
+  menu, dei profili, degli avvisi e del launcher sono state fatte con uno script scritto lì
+  (`PostMessage` di tasti e clic, catture con `PrintWindow`, confronto dei pixel tra due build).
+  Il metodo è in `/prova` ("Senza la finestra davanti"); da portare in `finestre-prova.py` come
+  comandi `tasto`, `clic`, `cattura` e `confronta`.
 - [ ] **`finestre-prova.py`: un comando per i numeri di F12 su una cartella, con due build** (la
   misura "lettura di una cartella grande" dei piani, come WinSxS): nel prompt 061 l'ha fatta uno
   script scritto lì (`avvia`, `posa`, attesa, F12, `png`, per ogni exe), e i numeri si leggono

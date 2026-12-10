@@ -6,59 +6,20 @@
 // disco (data di creazione, tipo di file, contenuto di una cartella, dimensioni di un'immagine) le
 // legge un thread al momento di mostrare il tooltip; il tooltip le aspetta al massimo 150 ms, così
 // compare già completo invece di allargarsi sotto gli occhi.
-
-enum TipKind { TIP_NONE, TIP_ROW, TIP_SIDE, TIP_TAB, TIP_TABPLUS, TIP_TABCLOSE, TIP_HEADER, TIP_STATS, TIP_PATH, TIP_DRIVES,
-               TIP_CHROME, TIP_FILTER, TIP_GOTO, TIP_FAVDEL, // cestino di un preferito (sidebar.cpp)
-               TIP_SIDEOFF, // glifo di una voce non raggiungibile della barra laterale (sideOffAt)
-               TIP_LINK,  // destinazione di un collegamento nella colonna Destinazione (links.cpp)
-               TIP_VIEW,   // vista e zoom nella barra di stato
-               TIP_OPTIONS, // pannello delle opzioni: scorciatoia troncata, o riga con una scorciatoia (options.cpp)
-               TIP_COLFILTER, // imbuto del filtro di una colonna nell'intestazione (columns.cpp)
-               TIP_GROUP,     // intestazione di un gruppo nella lista (indice in A.groups)
-               TIP_NODE };    // quadratino di un nodo del JSON o dell'XML nell'anteprima (indice in PvRes::nodes, preview.cpp)
-
-struct TipInfo {           // risultato del thread
-    uint64_t gen = 0;
-    bool ok = false;
-    uint64_t created = 0;
-    std::wstring type;
-    int dirs = -1, files = -1; bool more = false; // contenuto di una cartella
-    int imgW = 0, imgH = 0;
-    bool zip = false;      // voce dentro uno zip: una cartella ha già il totale come dimensione
-    std::wstring link;     // collegamento (.lnk): destinazione (links.cpp)
-};
-ZF_WORK(WM_APP_INFO, TipInfo)
-
-struct Tooltip {
-    int kind = TIP_NONE, index = -1;
-    const void* owner = nullptr; // la cartella a cui si riferisce l'indice di riga
-    std::wstring rowName, rowDir; // TIP_ROW: il nome della voce, minuscolo, e la sua cartella (tipRowStale)
-    bool preview = false;        // la riga è dell'anteprima di una cartella: si legge nel suo PaneScope
-    bool visible = false, waiting = false;
-    double shownAt = 0, hiddenAt = -1e9;
-    int mx = 0, my = 0;
-    uint64_t gen = 0;
-    TipInfo info;
-    std::wstring title;
-    std::vector<std::pair<std::wstring, std::wstring>> rows;
-    Group group;                 // TIP_GROUP: il gruppo mostrato (valore, voci, chiuso) e la colonna dei gruppi
-    int groupCol = -1;
-};
-static thread_local Tooltip* t_tip = nullptr; // della finestra (base.h, ZF_WIN; winStateNew)
-#define T ZF_WIN(t_tip, "T")
+//
+// Lo stato, la chiusura e il disegno sono del motore (core/tooltip.cpp); i campi di [z]f e i tipi in
+// tooltip-extra.h.
 
 struct TipReq { HWND hwnd; uint64_t gen; std::wstring path; bool dir; bool drive; };
 
-static void tipHide() {
+// --- i richiami del tooltip del motore (core/tooltip.cpp) ---------------------------------------
+static void appTipHide() {
     if (T.kind == TIP_ROW) dirSizeAsk(DS_TIP, L""); // il conto della cartella non serve più
-    KillTimer(A.hwnd, 5);
-    KillTimer(A.hwnd, 6);
-    if (T.visible) { T.hiddenAt = nowMs(); A.dirty = true; }
-    T.visible = T.waiting = false;
-    T.kind = TIP_NONE;
-    T.index = -1;
     T.preview = false;
 }
+static bool tipBuild();
+// Niente tooltip sopra una rinomina o una barra trascinata
+static bool appTipBuild() { return !listsBusy() && tipBuild(); }
 
 // --- lettura delle informazioni (thread) --------------------------------------------------
 static uint32_t be32(const uint8_t* p) { return (uint32_t)p[0] << 24 | p[1] << 16 | p[2] << 8 | p[3]; }
@@ -234,13 +195,6 @@ static std::wstring attrLine(DWORD a) {
     if (onlineOnly(a)) add(L"solo online");
     return r;
 }
-
-// Coppie etichetta / valore (etichetta vuota: nota). Le stesse righe nel tooltip e nell'anteprima.
-typedef std::vector<std::pair<std::wstring, std::wstring>> InfoRows;
-static void infoRow(InfoRows& rows, const wchar_t* label, const std::wstring& value) {
-    if (!value.empty()) rows.push_back({ label, value });
-}
-static void tipRow(const wchar_t* label, const std::wstring& value) { infoRow(T.rows, label, value); }
 
 // Unità ("C:\") o percorso di rete (dove porta) di una voce di Questo PC
 static const SideItem* driveInfo(const std::wstring& path) {
@@ -523,18 +477,9 @@ static bool tipBuild() {
     return true;
 }
 
-static void tipShow() {
-    KillTimer(A.hwnd, 6);
-    T.waiting = false;
-    if (A.menu.open || listsBusy() || !tipBuild()) { tipHide(); return; } // niente tooltip sopra una rinomina o una barra trascinata
-    if (!T.visible) T.shownAt = nowMs();
-    T.visible = true;
-    A.dirty = true;
-}
-
-// Timer 5: il mouse è fermo da abbastanza. Per file e cartelle si chiedono prima le informazioni.
+// TIMER_TIP: il mouse è fermo da abbastanza. Per file e cartelle si chiedono prima le informazioni.
 static void tipOnTimer() {
-    KillTimer(A.hwnd, 5);
+    KillTimer(A.hwnd, TIMER_TIP);
     if (T.kind == TIP_NONE) return;
     PaneScope ps(T.preview ? pvPane() : nullptr);
     if (T.kind == TIP_ROW && A.cur && !A.cur->isDrives && T.owner == (const void*)A.cur &&
@@ -546,7 +491,7 @@ static void tipOnTimer() {
         if (r->dir && !(e.attr & FILE_ATTRIBUTE_REPARSE_POINT) && !A.cur->zipLen) dirSizeAsk(DS_TIP, r->path); // il totale arriva mentre cresce
         if (workStart<tipRun>(r)) {
             T.waiting = true;
-            SetTimer(A.hwnd, 6, ui::TIP_INFO_WAIT, nullptr); // se le informazioni tardano, si mostra quello che c'è
+            SetTimer(A.hwnd, TIMER_TIP_INFO, ui::TIP_INFO_WAIT, nullptr); // se le informazioni tardano, si mostra quello che c'è
             return;
         }
     }
@@ -706,51 +651,5 @@ static void tipMouseMove(int x, int y) {
     T.mx = x; T.my = y;
     // Appena chiuso un tooltip, il successivo compare quasi subito (scorrendo tra elementi vicini)
     bool quick = wasVisible || nowMs() - T.hiddenAt < ui::TIP_NEAR_WINDOW;
-    SetTimer(A.hwnd, 5, quick ? ui::TIP_DELAY_NEAR : ui::TIP_DELAY, nullptr);
-}
-
-// --- disegno ---------------------------------------------------------------------------
-static void drawTooltip() {
-    if (!T.visible) return;
-    float pad = px(ui::TIP_PAD), lh = (float)F.lineH + px(ui::LINE_GAP), gap = px(ui::TIP_COL_GAP);
-    float maxW = px(ui::TIP_MAX_W);
-    PanelEnter e = panelEnter(T.shownAt, ui::DUR_TIP);
-    float k = e.k;
-    // Titolo su più righe se lungo (nomi di file lunghi: il punto del tooltip è leggerli interi), a
-    // capo dopo l'ultimo spazio che ci sta, come le spiegazioni delle opzioni (DESIGN §4)
-    std::vector<std::pair<int, int>> tl;
-    {
-        const wchar_t* s = T.title.c_str();
-        int n = (int)T.title.size();
-        for (int start = 0; start < n;) {
-            int end = textLineEnd(s, n, start, maxW - pad * 2), e = end;
-            while (e > start && s[e - 1] == L' ') e--; // lo spazio a fine riga non conta nella larghezza
-            tl.push_back({ start, e - start });
-            for (start = end; start < n && s[start] == L' '; start++) {}
-        }
-    }
-    float labW = 0, valW = 0, titleW = 0;
-    for (auto& l : tl) titleW = std::max(titleW, (float)textWidth(T.title.c_str() + l.first, l.second));
-    for (auto& r : T.rows) {
-        labW = std::max(labW, (float)textWidth(r.first.c_str(), (int)r.first.size()));
-        valW = std::max(valW, (float)textWidth(r.second.c_str(), (int)r.second.size()));
-    }
-    float rowsW = labW > 0 ? labW + gap + valW : valW;
-    float w = std::min(maxW, std::max(titleW, rowsW) + pad * 2);
-    float h = pad * 2 + tl.size() * lh + (T.rows.empty() ? 0 : px(ui::TIP_ROWS_GAP) + T.rows.size() * lh) - px(ui::LINE_GAP);
-    float x = T.mx + px(ui::TIP_OFFSET_X), y = T.my + px(ui::TIP_OFFSET_Y);
-    float edge = px(ui::GAP_S); // mai a filo del bordo della finestra
-    if (x + w > G.w - edge) x = std::max(edge, G.w - edge - w);
-    if (y + h > G.h - edge) y = std::max(edge, T.my - h - px(ui::TIP_OFFSET_ABOVE));
-    x = floorf(x); y = floorf(y) - e.dy;
-    drawPanel(x, y, w, h, px(ui::R_S), k); // tooltip: 4 px, come in Windows 11 (sono piccoli)
-    float ty = y + pad;
-    for (auto& l : tl) { drawText(x + pad, ty, T.title.c_str() + l.first, l.second, fadeA(C_TEXT, k), x + w - pad); ty += lh; }
-    if (!T.rows.empty()) ty += px(ui::TIP_ROWS_GAP);
-    for (auto& r : T.rows) {
-        float vx = x + pad + (labW > 0 && !r.first.empty() ? labW + gap : 0);
-        if (!r.first.empty()) drawText(x + pad, ty, r.first, fadeA(C_DIM, k));
-        drawText(r.first.empty() ? x + pad : vx, ty, r.second, fadeA(r.first.empty() ? C_DIM : C_TEXT, k), x + w - pad);
-        ty += lh;
-    }
+    SetTimer(A.hwnd, TIMER_TIP, quick ? ui::TIP_DELAY_NEAR : ui::TIP_DELAY, nullptr);
 }

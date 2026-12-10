@@ -1,4 +1,5 @@
-// [z]f — menu contestuale nostro: voci essenziali, si apre in un frame.
+// [z]f — menu contestuale nostro: voci essenziali, si apre in un frame. Qui le voci dei menu di [z]f
+// e che cosa fanno; il menu stesso (misura, posto, tastiera, disegno) è del motore, core/menu.cpp.
 //
 // "Altre opzioni…" (o Shift+clic destro, Shift+F10) apre il menu completo della shell,
 // che costa 200–400 ms per via delle estensioni installate: per questo non è il predefinito
@@ -12,92 +13,27 @@ static thread_local int g_dropChoice = 0; // voce scelta nel menu del trasciname
 // GT.closedAt per "Vai a" e OP.closedAt per le opzioni)
 static thread_local double g_menuClickAt = -1e18;
 
-static void menuClose() {
-    if (!A.menu.open) return;
-    A.menu.open = false;
-    A.menu.pressed = false;
-    A.dirty = true;
-    if (A.menuWin) PostMessageW(A.hwnd, WM_CLOSE, 0, 0); // il menu del launcher è la sua finestra: chiuso il menu, chiude
-}
-
-// Un menu che scorre mostra le voci che stanno nella sua altezza. I separatori sono più bassi delle
-// voci, così quante voci si vedono dipende da dove si è scorso: si contano a ogni passo
-static float menuItemH(int i) { const PopupMenu& m = A.menu; return m.items[i].id ? m.ih : m.sepH; }
-static int menuFitFrom(int first) { // quante voci da first stanno nel menu
-    const PopupMenu& m = A.menu;
-    float room = m.h - m.vpad * 2 + 0.5f, h = 0;
-    int i = first;
-    for (; i < (int)m.items.size() && h + menuItemH(i) <= room; i++) h += menuItemH(i);
-    return std::max(1, i - first);
-}
-static int menuFirstFor(int last) { // la prima voce da cui si vede fino a last compresa
-    const PopupMenu& m = A.menu;
-    float room = m.h - m.vpad * 2 + 0.5f, h = menuItemH(last);
-    int first = last;
-    while (first > 0 && h + menuItemH(first - 1) <= room) h += menuItemH(--first);
-    return first;
-}
-
-// Un menu scorso non comincia con un separatore (una linea come prima riga): si va alla voce dopo,
-// o, salendo (up), a quella prima, altrimenti la rotellina in su si fermerebbe sul separatore
-static int menuTopAt(int first, bool up) {
-    const PopupMenu& m = A.menu;
-    int n = (int)m.items.size();
-    if (first <= 0 || first >= n || m.items[first].id) return first;
-    return up ? first - 1 : std::min(first + 1, n - 1); // due separatori di fila non ci sono (menuSep)
-}
-static int menuMaxFirst() { return menuTopAt(menuFirstFor((int)A.menu.items.size() - 1), false); }
-
-// Altezza in pixel delle voci da a (compresa) a b (esclusa)
-static float menuSpanH(int a, int b) {
-    float h = 0;
-    for (int i = a; i < b; i++) h += menuItemH(i);
-    return h;
-}
-
-// La barra di scorrimento (drawMenu) in pixel: le voci visibili cambiano scorrendo, perché i
-// separatori sono più bassi, e contate in voci il cursore cambierebbe lunghezza. La parte visibile è
-// quella dell'ultima posizione, così il cursore è lungo sempre uguale e in fondo arriva in fondo.
-// Totale e ultima pagina li calcola menuPlace (menuScrollMeasure): non cambiano scorrendo
-static void menuScrollMeasure() {
+// --- i richiami del menu del motore (core/menu.cpp) -------------------------------------------
+// Il menu si apre (menuPlace): aperto nel PaneScope dell'anteprima (sue voci, suo sfondo, sua vista),
+// lì si eseguirà; sotto il menu niente resta acceso
+static void appMenuOpened() {
     PopupMenu& m = A.menu;
-    m.allH = menuSpanH(0, (int)m.items.size());
-    m.lastPageH = m.allH - menuSpanH(0, menuMaxFirst());
+    m.preview = g_inPane > 0;
+    m.forPath = m.preview && A.cur ? A.cur->path : L""; // il percorso: una rilettura della cartella cambia il Listing
+    A.hover = A.groupHover = -1;
 }
-static void menuScrollPx(float& first, float& visible, float& n) {
+// La tendina dei profili ha una parte sua: i glifi della voce attiva, la casella del nome, i tasti
+// (profiles.cpp). Il menu del launcher non ne ha
+static void appMenuFrame(double dt) { if (A.menu.kind == MENU_PROFILE) profMenuFade(dt); }
+static float appMenuItemDraw(int i, float y, float k, float textEnd, bool over) {
     const PopupMenu& m = A.menu;
-    n = m.allH;
-    first = m.visible < (int)m.items.size() ? menuSpanH(0, m.first) : 0; // solo un menu che scorre
-    visible = m.lastPageH;
+    if (m.kind != MENU_PROFILE) return textEnd;
+    int id = m.items[i].id;
+    // Prima del fondo la casella del nome al posto di "Crea profilo…", dopo i glifi sulla voce attiva
+    if (over ? id == M_PROFILE : id == M_PROFILE_NEW) return profMenuItem(i, y, k, textEnd);
+    return textEnd;
 }
-
-// La voce sotto il cursore da tastiera resta nella parte visibile di un menu che scorre
-static void menuEnsureVisible() {
-    PopupMenu& m = A.menu;
-    if (m.items.empty()) return;
-    if (m.hot >= 0 && m.hot < m.first) m.first = m.hot;
-    else if (m.hot >= m.first + m.visible) m.first = menuTopAt(menuFirstFor(m.hot), false);
-    m.first = std::max(0, std::min(m.first, menuMaxFirst()));
-    m.visible = menuFitFrom(m.first);
-}
-
-// Rotellina sopra un menu che scorre
-static void menuScroll(int lines) {
-    PopupMenu& m = A.menu;
-    int maxFirst = menuMaxFirst();
-    m.first = std::min(maxFirst, menuTopAt(std::max(0, std::min(maxFirst, m.first + lines)), lines < 0));
-    m.visible = menuFitFrom(m.first);
-    A.dirty = true;
-}
-
-// La scorciatoia accanto alla voce viene da kShortcuts. note: testo al posto della scorciatoia,
-// per uno stato ("attivo")
-static void menuAdd(const wchar_t* label, int id, bool enabled = true, const wchar_t* note = nullptr) {
-    A.menu.items.push_back(MenuItem{ label, note ? note : shortcutFor(id), id, enabled });
-}
-static void menuSep() {
-    if (!A.menu.items.empty() && A.menu.items.back().id != 0) A.menu.items.push_back(MenuItem{ L"", L"", 0, false });
-}
+static bool appMenuKey(WPARAM vk) { return A.menu.kind == MENU_PROFILE && profMenuKey(vk); } // la casella del nome, Canc su un profilo
 
 // Cartella selezionata (singola) come percorso completo, "" altrimenti
 static std::wstring selectedFolder() {
@@ -118,8 +54,6 @@ static std::wstring selectedFav(bool& file) {
     file = true;
     return joinPath(A.cur->path, A.cur->name(A.cur->e[sel[0]]));
 }
-
-static void menuPlace(float cx, float cy, bool fromKeyboard, double t0);
 
 // Menu di una voce della barra laterale (i = indice di sideHit) o di una scheda
 static void menuOpenSide(float cx, float cy, int i) {
@@ -318,7 +252,6 @@ static void menuOpenHeader(float cx, float cy) {
 // "Raggruppa per…": "Nessun gruppo" e le colonne per cui si raggruppa (colGroupable), con la spunta
 // sulla scelta attuale; una scelta sola, quindi il clic chiude il menu. Si apre al posto del menu
 // delle colonne (x, y: il suo angolo in alto a sinistra). Scelto da tastiera, con la prima voce attiva
-static thread_local bool g_menuByKey = false; // la voce che si sta eseguendo è stata scelta da tastiera (menuKey)
 static void menuOpenGroup(float x, float y) {
     double t0 = nowMs();
     PopupMenu& m = A.menu;
@@ -472,74 +405,6 @@ static void menuOpen(float cx, float cy, POINT screenPt, bool background, bool f
     if (!background || !drives) menuAdd(L"Proprietà", M_PROPS);
     menuAdd(L"Altre opzioni…", M_MORE, true, A.shellMenu ? L"" : nullptr); // con l'opzione Shift+F10 apre questo menu
     menuPlace(cx, cy, fromKeyboard, t0);
-}
-
-static void menuPlace(float cx, float cy, bool fromKeyboard, double t0) {
-    PopupMenu& m = A.menu;
-    // Aperto nel PaneScope dell'anteprima (sue voci, suo sfondo, sua vista): lì si eseguirà
-    m.preview = g_inPane > 0;
-    m.forPath = m.preview && A.cur ? A.cur->path : L""; // il percorso: una rilettura della cartella cambia il Listing
-    m.ih = A.rowH;
-    m.sepH = px(ui::MENU_SEP);
-    m.pad = px(ui::MENU_PAD_X);
-    m.vpad = px(ui::MENU_PAD_Y);
-    float lw = 0, kw = 0, h = m.vpad * 2;
-    bool icons = false, seps = false;
-    for (const MenuItem& it : m.items) {
-        if (!it.id) { h += m.sepH; seps = true; continue; }
-        lw = std::max(lw, (float)textWidth(it.label, (int)wcslen(it.label)));
-        kw = std::max(kw, (float)textWidth(it.keys, (int)wcslen(it.keys)));
-        if (it.icon) icons = true;
-        h += m.ih;
-    }
-    m.iconW = icons ? (float)I.size + px(ui::GAP_M) : 0;
-    m.w = floorf(std::min((float)G.w - px(ui::GAP_S), lw + kw + m.iconW + m.pad * 2 + (kw > 0 ? px(ui::MENU_KEYS_GAP) : 0)));
-    // Troppe voci per la finestra: si mostrano quelle che stanno e si scorre (voce per voce). Senza
-    // separatori il menu è alto un numero intero di voci; con i separatori quante se ne vedono cambia
-    // scorrendo (menuFitFrom) e il menu prende tutta l'altezza che ha
-    m.first = 0;
-    m.visible = (int)m.items.size();
-    float below = G.h - px(ui::GAP_S) - cy, above = cy - px(ui::GAP_S), avail = std::max(below, above);
-    if (h > avail) h = seps ? floorf(avail) : std::max(1, (int)((avail - m.vpad * 2) / m.ih)) * m.ih + m.vpad * 2;
-    m.h = h;
-    m.visible = menuFitFrom(0);
-    menuScrollMeasure();
-    // Dentro la finestra: se non c'è spazio sotto si apre verso l'alto, a destra verso sinistra
-    float edge = px(ui::GAP_XS); // mai a filo del bordo della finestra
-    m.x = cx + m.w > G.w - edge ? std::max(edge, cx - m.w) : cx;
-    m.y = cy + m.h > G.h - edge ? std::max(edge, cy - m.h) : cy;
-    m.x = floorf(m.x);
-    m.y = floorf(m.y);
-    // Da tastiera resta la voce scelta da chi apre il menu (Rilascio, briciole); m.hot = -1 per la prima attiva
-    if (!fromKeyboard) m.hot = -1;
-    if (fromKeyboard && m.hot < 0)
-        for (int i = 0; i < (int)m.items.size(); i++) if (m.items[i].id && m.items[i].enabled) { m.hot = i; break; }
-    menuEnsureVisible();
-    m.open = true;
-    m.openedAt = nowMs();
-    m.fade = HoverFade(); // le voci del menu di prima non sono queste
-    m.pressed = false;
-    A.hover = A.groupHover = -1;
-    A.dirty = true;
-    A.ourMenuMs = nowMs() - t0;
-}
-
-static bool menuInside(int x, int y) {
-    const PopupMenu& m = A.menu;
-    return x >= m.x && x < m.x + m.w && y >= m.y && y < m.y + m.h;
-}
-
-// Indice della voce sotto il punto (solo voci attive), -1 altrimenti
-static int menuHit(int x, int y) {
-    const PopupMenu& m = A.menu;
-    if (!menuInside(x, y)) return -1;
-    float yy = m.y + m.vpad;
-    for (int i = m.first; i < m.first + m.visible && i < (int)m.items.size(); i++) {
-        float hh = m.items[i].id ? m.ih : m.sepH;
-        if (y >= yy && y < yy + hh) return (m.items[i].id && m.items[i].enabled) ? i : -1;
-        yy += hh;
-    }
-    return -1;
 }
 
 // Un processo da creare (procStart); fail è un testo fisso, l'avviso se non parte. Lo stesso per una
@@ -740,9 +605,9 @@ static void menuRun(int id, const CmdCtx& c) {
     A.dirty = true;
 }
 
-static void menuExec(int i) {
+// La voce i, attiva, è stata scelta (menuExec del motore)
+static void appMenuExec(int i) {
     PopupMenu& m = A.menu;
-    if (i < 0 || i >= (int)m.items.size() || !m.items[i].id || !m.items[i].enabled) return;
     if (m.kind == MENU_PROFILE) { profMenuExec(i); return; } // voce, glifi e casella del nome: profiles.cpp
     if (m.kind == MENU_LAUNCHER) { launcherExec(i); return; } // la scelta si esegue a finestra chiusa: launcher.cpp
     if (m.items[i].keep) { // voce a spunta: cambia e il menu resta, con la voce attiva
@@ -776,42 +641,6 @@ static void menuExec(int i) {
         return;
     }
     menuRun(id, c);
-}
-
-static void menuKey(WPARAM vk) {
-    // Un modificatore da solo non è una scelta: Shift premuto per "Sposta nel Cestino" al clic
-    // chiudeva il menu, e il clic finiva nella lista come Shift+clic. Alt da solo arriva qui solo
-    // con Ctrl (WM_KEYDOWN); senza, è WM_SYSKEYDOWN e non passa da onKey
-    if (vk == VK_SHIFT || vk == VK_CONTROL || vk == VK_MENU) return;
-    PopupMenu& m = A.menu;
-    if (m.kind == MENU_PROFILE && profMenuKey(vk)) return; // la casella del nome, Canc su un profilo
-    int n = (int)m.items.size();
-    if (vk == VK_UP || vk == VK_DOWN) {
-        int d = vk == VK_DOWN ? 1 : -1, i = m.hot;
-        for (int k = 0; k < n; k++) {
-            i = (i + d + n) % n;
-            if (m.items[i].id && m.items[i].enabled) { m.hot = i; break; }
-        }
-        menuEnsureVisible();
-        A.dirty = true;
-    } else if (vk == VK_PRIOR || vk == VK_NEXT || vk == VK_HOME || vk == VK_END) {
-        int step = vk == VK_PRIOR ? -m.visible : vk == VK_NEXT ? m.visible : vk == VK_HOME ? -n : n;
-        int i = std::max(0, std::min(n - 1, (m.hot < 0 ? 0 : m.hot) + step));
-        // Su un separatore o una voce spenta: la prima voce attiva nella direzione del passo, se no
-        // in quella opposta (all'estremo del menu). Senza, PagGiù lì non faceva niente
-        int d = step > 0 ? 1 : -1, j = i;
-        while (j >= 0 && j < n && !(m.items[j].id && m.items[j].enabled)) j += d;
-        if (j < 0 || j >= n) for (j = i; j >= 0 && j < n && !(m.items[j].id && m.items[j].enabled); j -= d) {}
-        if (j >= 0 && j < n) m.hot = j;
-        menuEnsureVisible();
-        A.dirty = true;
-    } else if (vk == VK_RETURN || vk == VK_SPACE) {
-        g_menuByKey = true;
-        menuExec(m.hot);
-        g_menuByKey = false;
-    } else {
-        menuClose(); // Esc o qualsiasi altro tasto che non sia un modificatore
-    }
 }
 
 // Tasto destro, tasto Menu o Shift+F10. pt in coordinate schermo; (-1,-1) = da tastiera.

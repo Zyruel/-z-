@@ -17,6 +17,7 @@
 #include "../app/z-f/messaggi.h"
 #include "../core/work.h"
 #include "../core/theme.h"
+#include "../app/z-f/theme.h" // LOG_ZIP, ZIP_TEMP_KEEP (zip.cpp)
 #include "../app/z-f/listing.cpp"
 static void dirSizeFill(Listing*) {}
 static void linksFind(Listing*) {}

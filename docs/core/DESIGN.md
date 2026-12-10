@@ -158,7 +158,7 @@ cambiata. Mai per decorazione, mai così lente da farsi aspettare.
 - **Dopo una pausa** il primo frame avanza di un vsync, non del tempo trascorso, altrimenti le
   animazioni partirebbero già finite.
 - **Tutto è disattivabile** con `animazioni=0`: i valori arrivano subito all'obiettivo.
-- **Un'eccezione, l'anello di punti** (`drawSpinner`, `render.cpp`): l'unica animazione continua.
+- **Un'eccezione, l'anello di punti** (`drawSpinner`, `core/draw.cpp`): l'unica animazione continua.
   - solo mentre un lavoro è davvero in corso, e almeno per un giro (`SPIN_PERIOD`), così un lavoro
     breve non è un lampo;
   - solo dove l'utente guarda (il controllo degli aggiornamenti accanto alla versione);

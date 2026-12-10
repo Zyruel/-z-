@@ -32,31 +32,22 @@ Come si compila e si prova, passo per passo: `/prova` (skill in `.claude/skills/
 
 ## Convenzioni del codice di [z]f
 
-- **Componenti da riusare:**
-  - i pannelli sovrapposti (`panelEnter` per la dissolvenza d'ingresso, `drawPanel` per ombra,
-    fondo e contorno, in `render.cpp`): ogni pannello nuovo passa da lì;
-  - il menu (`menuAdd`, `menuPlace`), anche per gli elenchi che scorrono;
-  - le voci e la barra di scorrimento degli elenchi nei pannelli (`drawPanelItem`,
-    `drawPanelScroll`), usate dal menu e da "Vai a"; la stessa barra in orizzontale
-    (`drawPanelScrollH`, le tabelle del Markdown) e il suo cursore per il mouse (`panelThumb`);
-  - `drawTextMarked` per evidenziare le lettere trovate da una ricerca;
+- **Componenti da riusare** (quelli del motore, come pannelli, menu, tooltip, barre in fondo,
+  `drawSpinner`, `TextField` e `workStart`, sono in `CLAUDE.md`, "Componenti da riusare del
+  motore"):
   - la lettura delle sottocartelle su un thread (`readSubfolders`, in `crumbs.cpp`);
-  - il tooltip (`tipRow`); le informazioni di un file (`readInfo` sul thread, `fileRows`,
-    `driveRows`) servono anche all'anteprima;
+  - le informazioni di un file (`readInfo` sul thread, `fileRows`, `driveRows`) servono al
+    tooltip e all'anteprima;
   - l'anteprima (`preview.cpp`): decodifica WIC ridotta con EXIF (`pvImage`), testo con la
     codifica riconosciuta (`pvText`), icona grande della shell (`pvBigIcon`); le usano anche le
     miniature (`thumbs.cpp`, con `pvCancelled`);
-  - il lavoro su un thread con un risultato per la finestra: `workStart`/`workPost`, con `ZF_WORK`
-    accanto alla struttura (`work.h`); le generazioni con `workGen`;
   - le voci della lista, in elenco e in griglia: `itemRect`, `itemBg`, `itemAt`, `gridParts`
     (`app.cpp`). Il codice nuovo che riguarda una voce passa da lì, mai da `rowH`;
-  - `TextField` e `drawField` (anche il suggerimento a campo vuoto, "Cerca…");
   - domande su percorsi e unità, solo dal thread UI (`app.cpp`): `slowPath` (rete o ottica: niente
     letture in background, dopo le locali), `onlineOnly` (file solo online: non si leggono),
     `driveKind` (il tipo di unità con le parole di Windows), `uncShareRoot`;
   - file negli appunti e trascinati: `clipSetFiles` (Copia/Taglia, `shell.cpp`), `hdropPaths`
-    (lettura di `CF_HDROP` in un passaggio, `fileops.cpp`); testo negli appunti: `clipSetText` e
-    `clipAskText` (`text.cpp`, su un thread, con l'esito alla finestra);
+    (lettura di `CF_HDROP` in un passaggio, `fileops.cpp`);
   - percorsi dentro uno zip (`zip.cpp`): `zipSplit`/`zipInside` sul thread, `Listing::zipLen` sul
     thread UI, `zipReadMem` per leggere un file in memoria; aprire, copiare e trascinare da uno zip
     con `zipJobStart` (`zipout.cpp`). Niente shell su questi percorsi (zipfldr è lenta);
@@ -65,13 +56,11 @@ Come si compila e si prova, passo per passo: `/prova` (skill in `.claude/skills/
     i percorsi di rete di Windows: `netPlacesRead` (`lnk.cpp`, solo su un thread), in `A.drives`
     con `SideItem::place`;
     la cartella che contiene un percorso: `parentOf` (`app.cpp`);
-  - `notice`;
+  - `notice` (`shell.cpp`: l'avviso nella barra del riquadro, con `noticeSet` del motore);
   - aprire un file con la sua app o un indirizzo con la shell: `shellOpenStart` (`shell.cpp`, su un
     thread);
-  - `drawSpinner` (`render.cpp`), l'anello di punti di un lavoro in corso (almeno un giro):
-    l'unica animazione continua, solo dove l'utente guarda (DESIGN.md §5);
-  - le barre in fondo, della lista e dell'anteprima: `drawBarBand`, `drawBarCounts`,
-    `drawBarView`/`barViewW`, `drawBarFilter` (`render.cpp`), disegnate da destra;
+  - nelle barre in fondo, della lista e dell'anteprima, le parti di [z]f: `drawBarCounts` (file e
+    cartelle, con `drawBarCount` del motore) e `drawBarFilter` (`render.cpp`);
   - le colonne di Dettagli (`columns.cpp`): `kCols`, `kColOrder`, `colWanted`, `colStart`/
     `colEnd`, `colText`, `colTitle`; il nome come si mostra, con le estensioni nascoste: `shownLen`;
     il valore di una voce in una colonna (filtro, gruppi): `colBucket` con `ColCtx`, `colValueLabel`,
@@ -81,7 +70,6 @@ Come si compila e si prova, passo per passo: `/prova` (skill in `.claude/skills/
     geometria in `app.cpp`: `groupsPlace`, `itemAlong`, `itemsInSpan` (le voci tra due posizioni
     lungo l'asse, per disegno e rettangolo), `groupHeadAt`, `lineStep`/`pageStep` (tastiera per
     linee attraverso i gruppi); `viewUsesDirTotals` se la vista dipende dai totali delle cartelle;
-  - il menu con le voci a spunta che non lo chiudono: `MenuItem::keep`;
   - le voci di una lista, la principale e (nel suo `PaneScope`) l'anteprima di una cartella:
     `drawListItems`, `layoutItems` (`ListPane`, `paneSwap` in `app.h`); la stessa cartella
     riletta, selezione e voci ritrovate per nome: `remapByName` (`app.cpp`);

@@ -79,8 +79,29 @@ dice dove).
 - **Disegno:**
   - primitive: `rect`, `rrect` (angoli arrotondati via shader), `drawText`, `drawUiIcon` (font di icone di Windows), `drawIcon` (icone della shell);
   - un frame si disegna solo se `A.dirty`, o se un'animazione ha impostato `A.animActive`.
-- **Animazioni:** solo con `approach` e `hoverFadeUpdate`/`hoverAlpha`, `easeOut` e `fadeA`, con le
-  costanti `ui::TAU_*` e `ui::DUR_*`.
+- **Animazioni:** solo con `approach` e `hoverFadeUpdate`/`hoverAlpha`, `easeOut` (`core/anim.h`) e
+  `fadeA`, con le costanti `ui::TAU_*` e `ui::DUR_*`.
+- **Componenti da riusare del motore** (`core/`; quelli di un'app sono nelle sue regole, per [z]f
+  `.claude/rules/z-f.md`). Il motore chiede all'app quello che è suo con i richiami di
+  `core/app-richiami.h`, chiamate dirette, mai puntatori a funzione:
+  - i pannelli sovrapposti: `panelEnter` (dissolvenza d'ingresso) e `drawPanel` (ombra, fondo,
+    contorno), in `core/draw.cpp`: ogni pannello nuovo passa da lì;
+  - il menu (`menuAdd`, `menuPlace`, `core/menu.cpp`), anche per gli elenchi che scorrono, con le
+    voci a spunta che non lo chiudono (`MenuItem::keep`);
+  - le voci e la barra di scorrimento degli elenchi nei pannelli (`drawPanelItem`,
+    `drawPanelScroll`), la stessa barra in orizzontale (`drawPanelScrollH`) e il suo cursore per il
+    mouse (`panelThumb`), in `core/draw.cpp`;
+  - `drawSpinner` (`core/draw.cpp`), l'anello di punti di un lavoro in corso (almeno un giro):
+    l'unica animazione continua, solo dove l'utente guarda (DESIGN §5);
+  - le barre in fondo: `drawBarBand`, `drawBarCount`, `drawBarView`/`barViewW` (`core/draw.cpp`),
+    disegnate da destra;
+  - il tooltip (`tipRow`, `core/tooltip.cpp`);
+  - gli avvisi: `Notice` e `noticeSet` (`core/notice.h`); l'app li dà con il suo `notice()`;
+  - il lavoro su un thread con un risultato per la finestra: `workStart`/`workPost`, con `ZF_WORK`
+    accanto alla struttura (`core/work.h`); le generazioni con `workGen`;
+  - `TextField` e `drawField` (anche il suggerimento a campo vuoto, "Cerca…"), `drawTextMarked`
+    per evidenziare le lettere trovate da una ricerca, il testo negli appunti con `clipSetText` e
+    `clipAskText` (su un thread, con l'esito alla finestra), in `core/text.cpp`.
 - **Commenti:** spiegano il perché, non il cosa, in italiano.
 - **Modifiche ai file con lo strumento Edit**, anche quando sono tante nello stesso file. Gli
   script (Python, `sed -i`) solo per un cambio meccanico uguale su molti file: nella 1.0.0-beta.6

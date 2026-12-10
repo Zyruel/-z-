@@ -694,9 +694,9 @@ static void panesNoticeTimer() {
     double now = nowMs(), wait = -1;
     for (int k = 0; k < (int)A.panes.size(); k++) {
         PaneState& s = paneSt(k);
-        if (s.error.empty()) continue;
-        double left = s.noticeUntil - now;
-        if (left <= 0) { s.error.clear(); A.dirty = true; }
+        if (s.note.text.empty()) continue;
+        double left = s.note.until - now;
+        if (left <= 0) { s.note.text.clear(); A.dirty = true; }
         else if (wait < 0 || left < wait) wait = left;
     }
     if (wait >= 0) SetTimer(A.hwnd, 1, (UINT)wait + 1, nullptr);

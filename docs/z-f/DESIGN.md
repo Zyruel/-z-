@@ -657,7 +657,7 @@ Preferiti ˅ │ lista     │ anteprima │ lista     │ anteprima
     un'etichetta);
   - contenuto a `PAD_X` dai lati e `GAP_M` sotto l'intestazione;
   - **banda in fondo**, sempre, come la barra di stato e con le sue stesse parti (`drawBarBand`,
-    `drawBarCounts`, `drawBarView` in `render.cpp`): fondo `C_BAR` alto `statusH`, linea `C_LINE`
+    `drawBarCount`, `drawBarView` in `core/draw.cpp`): fondo `C_BAR` alto `statusH`, linea `C_LINE`
     in alto, alla stessa altezza della barra di stato. All'estremo destro il **tipo di contenuto**,
     disegnato come il controllo della vista: per una cartella è la **sua vista** ("Dettagli",
     "Elenco", "Icone", con le loro icone) e si sceglie come quella della lista (fondo `C_HOVER`
