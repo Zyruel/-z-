@@ -197,7 +197,8 @@ codice di `core/` è una segnalazione (D-012). Le macro di `id.h` (`ZF_VERSION`,
   si carica al primo uso (`mprProc`, `sidebar.cpp`). Una chiamata a una loro funzione **prima del
   primo frame** (in `main.cpp` o in ciò che l'avvio chiama) le carica all'avvio: è da segnalare.
   Eccezione: `d3d11.dll` è a caricamento ritardato per il processo dell'icona (`--icona`), ma ogni
-  avvio che apre una finestra la carica subito su un thread (`d3dPreload`, `main.cpp`): lì è voluto.
+  avvio che apre una finestra la carica subito su un thread (`d3dPreload`, `core/avvio.cpp`, dal
+  `main.cpp` dell'app): lì è voluto.
 - Niente processi in più all'avvio; ciò che non serve al primo frame parte dopo, nel blocco
   "dopo il primo frame" di `main.cpp` (barra laterale, `dropRegister`, dimensioni delle cartelle,
   collegamenti, `fdStart`, `updStartup`). Una cosa nuova messa prima di lì va giustificata con
@@ -352,7 +353,8 @@ provare solo a mano va anche in `prove\da-verificare.md`.
   dell'ultima finestra del processo principale prima di liberare il mutex (`input.cpp`; ARCHITETTURA, "Regole comuni del
   codice").
 - L'avvio prima del primo frame (`main.cpp`): la consegna della cartella a un [z]f già aperto,
-  l'attesa del thread del driver con "solo GPU", la breve attesa delle prime letture.
+  l'attesa del thread del driver con "solo GPU", la breve attesa delle prime letture (`firstWait`,
+  `core/avvio.cpp`).
 - I debiti tecnici noti di CLAUDE.md (l'attesa vsync lunga, i ritocchi da 1 px): non si
   segnalano come nuovi, solo se il codice li peggiora.
 
