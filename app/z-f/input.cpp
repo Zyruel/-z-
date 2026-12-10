@@ -1078,7 +1078,7 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
                              linkHit(GET_X_LPARAM(lp), GET_Y_LPARAM(lp)) == pressed;
             // Clic sull'intestazione di un gruppo: premuto e rilasciato lì, senza rettangolo
             int head = A.groupPressed && MQ.armed && !MQ.preview ? groupHeadAt(GET_X_LPARAM(lp), GET_Y_LPARAM(lp)) : -1;
-            bool headClick = head >= 0 && A.cur && A.groupCol == A.groupPressCol && colValueSame(A.groups[head].v, A.groupPressV) &&
+            bool headClick = head >= 0 && A.cur && A.groupCol == A.groupPressCol && tableValueSame(A.groups[head].v, A.groupPressV) &&
                              !_wcsicmp(A.cur->path.c_str(), A.groupPressPath.c_str());
             A.groupPressed = false;
             mqEnd(); // il clic è già stato applicato alla pressione

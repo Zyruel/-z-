@@ -43,7 +43,7 @@
 #include <vector>
 #include <deque>
 #include <string>
-#include <string_view>   // estensioni contate senza copiarle (filtro per colonna, columns.cpp)
+#include <string_view>   // testi contati senza copiarli (valori di una colonna, core/table.h)
 #include <unordered_map>
 #include <unordered_set>
 #include <memory>        // shared_ptr: dati condivisi tra i thread (archivi zip letti, lo stato che i thread leggono)

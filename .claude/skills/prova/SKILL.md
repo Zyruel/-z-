@@ -342,7 +342,13 @@ voci normali del registro (sezione 6).
   di uno o due device Direct3D e di una o due swapchain nello stesso processo: un caso per
   processo con l'argomento `A`, `B` o `C`, PID stampato, poi `memoria.ps1`), `tls-prova.cpp`
   (un oggetto `thread_local` con costruttore: in quanti thread lo costruiscono MSVC e zig, e il
-  costo di un thread; prompt 032); come si compilano è scritto in cima a ognuno;
+  costo di un thread; prompt 032), `tabella-misura.cpp` ([z]f intero senza `wWinMain`: ordine,
+  filtri, valori e gruppi su 100.000 voci finte; con `verifica` un'impronta di ogni risultato, per
+  dire se due versioni del codice si comportano allo stesso modo; si esegue da `build\misura`,
+  perché il registro va accanto all'exe); come si compilano è scritto in cima a ognuno. Un
+  programma che include [z]f e cambia `A.cur` azzera prima vista, ordine e cursore, come
+  `onListing`; con l'uscita rediretta in un file, `setvbuf(stdout, nullptr, _IONBF, 0)`, o un crash
+  sembra avvenire dove finisce il buffer;
 - `online-prova.cpp`: file solo online senza OneDrive (una radice di sincronizzazione finta con
   l'API Cloud Files di Windows). `passi` misura le chiamate di [z]f su segnaposto nuovi;
   `attendi <secondi>` resta in ascolto mentre si prova z-f-dev sulla cartella con

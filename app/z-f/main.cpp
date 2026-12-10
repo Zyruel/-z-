@@ -574,6 +574,7 @@ static DWORD WINAPI d3dPreload(void*) {
     return 0;
 }
 
+#ifndef ZF_NO_MAIN // prove\tabella-misura.cpp compila [z]f intero, con il suo main
 int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
     SetUnhandledExceptionFilter(crashFilter);
     t_winBorn = 0; // la prima finestra misura dalla creazione del processo
@@ -717,3 +718,4 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
     if (restart) restartLaunch(); // dopo saveFlush: le schede sono già in riavvio-<pid>.txt
     return ret;
 }
+#endif

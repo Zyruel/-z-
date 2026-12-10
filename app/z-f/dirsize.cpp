@@ -448,7 +448,7 @@ static void dirSizeQueueCurrent() {
             std::vector<uint8_t> queued(l->e.size(), 0);
             for (uint32_t ei : A.view) queued[ei] = 1;
             std::vector<uint32_t> rest;
-            filterInto(rest, COL_SIZE);
+            tableFilterInto(FileRows(l, A.colFilter.cols(COL_SIZE)), A, rest, COL_SIZE);
             for (uint32_t ei : rest) if (!queued[ei]) add(ei);
         }
     }

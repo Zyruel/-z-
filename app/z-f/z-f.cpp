@@ -15,6 +15,7 @@
 #include "theme.h"    // misure e tempi degli elementi solo di [z]f (barra laterale, schede, colonne dei file, anteprima…)
 #include "../../core/gfx.cpp" // D3D11: device, swapchain, shader, quad
 #include "../../core/text.cpp" // glifi, testo, casella di testo, appunti
+#include "../../core/table.h" // la tabella, i dati: ordine, filtri, valori, gruppi su righe qualsiasi (prima di menu-extra.h)
 #include "listing.cpp"// lettura cartelle e ordinamento
 #include "zip.cpp"    // archivi zip in sola lettura: elenco, inflate, estrazione
 #include "lnk.cpp"    // lettore dei collegamenti (.lnk), senza la shell

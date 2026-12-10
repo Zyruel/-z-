@@ -134,6 +134,12 @@ dice dove).
     da `id.h` (`ZF_NAME`, `ZF_FILE`, `ZF_TAG`);
   - le icone della shell (`core/icons.cpp`): `iconForKey` sulle code del thread, `drawIcon`; da dove
     viene l'icona di una voce lo dice l'app;
+  - la tabella, i dati (`core/table.h`): lo stato `TableState` (ordine, vista, selezione, filtri,
+    gruppi, ordinamento), che la lista dell'app eredita; `tableSort`, `tableFilterInto` (filtro per
+    testo e per colonna, `TableFilter`), `tableValues` (i valori di una colonna con i conteggi),
+    `tableGroupsBuild`, `tableFilterText`. Sono template sulla sorgente delle righe, una struttura
+    dell'app che dice per colonna confronto, valore e testo (in [z]f `FileRows`): niente puntatori a
+    funzione nel confronto (prove\tabella-misura.cpp);
   - le scorciatoie (`core/shortcuts.cpp`): la tabella dell'app (in [z]f `kShortcuts`, data con
     `appShortcuts`) è l'elenco di riferimento. Ogni tasto può indicare la voce di menu che fa la
     stessa cosa: `menuAdd` la mostra da sola (`shortcutFor`), e una voce nuova con scorciatoia si

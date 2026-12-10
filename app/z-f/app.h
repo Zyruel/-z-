@@ -51,48 +51,19 @@ static const wchar_t kThisPc[] = L"::{20D04FE0-3AEA-1069-A2D8-08002B30309D}";
 enum { MENU_LIST, MENU_SIDE, MENU_TAB, MENU_CRUMB, MENU_DROP, MENU_VIEW, MENU_PREVIEW_POS, MENU_HEADER, MENU_FILTER, MENU_GROUP, MENU_TEXT,
        MENU_PROFILE, MENU_LAUNCHER };
 
-// Filtro per colonna (columns.cpp): per ogni colonna le chiavi dei valori scelti, per Tipo anche le
-// estensioni scelte (minuscole, in ordine per la ricerca binaria). Vuoto: la colonna non filtra. È
-// della lista, come il filtro per nome: si scambia con le schede e con l'anteprima
-struct ColFilter {
-    std::vector<uint32_t> keys[COL_COUNT];
-    std::vector<std::wstring> exts;
-    bool on(int c) const { return !keys[c].empty() || (c == COL_TYPE && !exts.empty()); }
-    bool any() const { for (int c = 0; c < COL_COUNT; c++) if (on(c)) return true; return false; }
-    void clear(int c) { keys[c].clear(); if (c == COL_TYPE) exts.clear(); }
-    void clear() { for (int c = 0; c < COL_COUNT; c++) clear(c); }
-};
-// Un gruppo della lista (columns.cpp, groupsBuild): il valore della colonna di raggruppamento, le
-// sue voci nella vista (da first, n: 0 se è chiuso), quelle che passano i filtri (total), e dove
-// comincia lungo l'asse dello scorrimento, in coordinate del contenuto (at, groupsPlace in app.cpp)
-struct Group { ColValue v; int first = 0, n = 0, total = 0; bool closed = false; float at = 0; };
 // Un passo della cronologia: la cartella e la voce che era sotto il cursore lasciandola, che
 // Indietro e Avanti ritrovano per nome ("" = la prima)
 struct HistStep { std::wstring path, sel; };
 
-// La parte di una lista che è anche di una scheda: cartella, voci, selezione, scorrimento, filtri,
-// gruppi, ordinamento, vista. Base di ListPane (la lista) e di TabState (la scheda non attiva):
-// cambiare scheda scambia questa base (tabSwap, tabs.cpp) e la cronologia
-struct TabList {
+// La parte di una lista che è anche di una scheda: cartella, voci, e la tabella del motore
+// (core/table.h: ordine, vista, selezione, scorrimento, filtri, gruppi, ordinamento). Base di
+// ListPane (la lista) e di TabState (la scheda non attiva): cambiare scheda scambia questa base
+// (tabSwap, tabs.cpp) e la cronologia. Le righe della tabella sono le voci di cur (FileRows,
+// columns.cpp); lo scorrimento è verticale in Dettagli e Icone, orizzontale in Elenco (scrollOffset
+// dice di quanto si spostano le voci in x e in y). Il filtro per testo è quello per nome; groupCol
+// è della cartella (viste.txt), groupClosed della scheda; l'anteprima non ha gruppi
+struct TabList : TableState {
     Listing* cur = nullptr;
-    std::vector<uint32_t> order;      // ordinamento corrente
-    std::vector<uint32_t> view;       // dopo il filtro
-    std::vector<uint8_t> selFlags;    // selezione, per indice di voce: resiste a ordinamento, filtro e ricariche
-    int sel = 0;                      // cursore (indice nella vista)
-    int anchor = -1;                  // voce da cui partono gli intervalli con Shift (indice di voce)
-    // Scorrimento lungo l'asse della vista: verticale in Dettagli e Icone, orizzontale in Elenco
-    // (scrollOffset dice di quanto si spostano le voci in x e in y)
-    float scrollY = 0, scrollTarget = 0;
-    std::wstring filter;
-    ColFilter colFilter;              // filtri delle colonne (columns.cpp), dopo quello per nome
-    // Gruppi (columns.cpp, groupsBuild): la colonna per cui si raggruppa (-1 nessuna; della cartella,
-    // in viste.txt), la tabella dei gruppi della vista e i valori dei gruppi chiusi (della scheda).
-    // L'anteprima non ha gruppi: questi restano vuoti
-    int groupCol = -1;
-    std::vector<Group> groups;
-    std::vector<ColValue> groupClosed;
-    int sortCol = COL_NAME;
-    bool sortDesc = false;
     int zoom = 0;        // vista della cartella (thumbs.cpp, ZOOM_*)
 };
 
@@ -343,7 +314,7 @@ struct App : UiState, PaneState {
     // scritta nello scope, e il rilascio, letto fuori, vedono gli stessi campi
     int groupHover = -1;
     bool groupPressed = false;
-    ColValue groupPressV;
+    TableValue groupPressV;
     std::wstring groupPressPath;
     int groupPressCol = -1;
     // Ora dell'ultimo clic su un'intestazione: chiudere un gruppo può far scorrere la lista (in fondo

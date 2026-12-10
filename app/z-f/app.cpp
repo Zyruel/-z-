@@ -365,7 +365,7 @@ static float dragScrollRows(float d, float unit) {
 static float lineLen() { return listView() ? A.cellW : A.cellH; }
 static float viewLen() { return listView() ? itemsRight() - A.listX - (A.cellX - A.listX) * 2 : A.listH; }
 
-// --- gruppi (columns.cpp, groupsBuild): ogni gruppo è un'intestazione e le sue linee di voci ---
+// --- gruppi (core/table.h, tableGroupsBuild da applyFilter): ogni gruppo è un'intestazione e le sue linee di voci ---
 // In Dettagli e Icone l'intestazione è una riga lungo l'asse, sopra le voci; in Elenco sta nella
 // prima riga in alto (perLine ne tiene conto) e lungo l'asse non prende spazio. Tra i gruppi GROUP_GAP.
 static float groupHeadLen() { return listView() ? 0 : A.rowH; }
@@ -609,33 +609,6 @@ static void selKeepVisible() {
     A.selFlags.swap(vis);
 }
 
-// Il filtro per nome e quelli delle colonne, preparati una volta: per tutta la vista (filterInto)
-// o per una voce sola (l'avviso di una copia nascosta, listReload). Falso se non c'è niente da filtrare
-struct FilterTest { std::wstring needle; ColMatch m; bool cols = false; };
-static bool filterTestInit(FilterTest& t, int skip, const ColCtx* ctx) {
-    t.cols = A.cur && colMatchInit(t.m, A.colFilter, A.cur, skip, ctx);
-    t.needle = A.filter;
-    if (!t.needle.empty()) CharLowerBuffW(&t.needle[0], (DWORD)t.needle.size());
-    return !t.needle.empty() || t.cols;
-}
-static bool filterTestPass(const FilterTest& t, const Entry& e) {
-    if (!t.needle.empty() && !wcsstr(A.cur->lowerName(e), t.needle.c_str())) return false;
-    return !t.cols || colMatches(t.m, e);
-}
-
-// Le voci dell'ordine corrente che passano il filtro per nome (sottostringa, maiuscole/minuscole
-// indifferenti) e quelli delle colonne (columns.cpp), tranne quello della colonna skip (-1: tutti):
-// la vista, e le voci da contare nel menu del filtro di una colonna. ctx: già preparato per tutte le
-// colonne filtrate (applyFilter), o nullptr
-static void filterInto(std::vector<uint32_t>& out, int skip, const ColCtx* ctx = nullptr) {
-    out.clear();
-    FilterTest t;
-    if (!filterTestInit(t, skip, ctx)) { out = A.order; return; }
-    out.reserve(A.order.size());
-    for (uint32_t i : A.order)
-        if (filterTestPass(t, A.cur->e[i])) out.push_back(i);
-}
-
 // Filtro o gruppi per una data: alla prossima mezzanotte locale la vista si rifà (timer 19,
 // onDayChange), perché colCtxInit calcola "Oggi", "Ieri"… solo quando si filtra. Senza date nella
 // vista il timer è spento: a riposo nessun lavoro. Della lista di App, non dell'anteprima di una
@@ -655,15 +628,14 @@ static void dayTimerUpdate() {
     SetTimer(A.hwnd, 19, g_dayEnd > now ? (UINT)((g_dayEnd - now) / 10000 + 1) : 0, nullptr); // al più 25 ore
 }
 
-// Applica i filtri all'ordine corrente
+// Applica i filtri all'ordine corrente (la tabella del motore, sulle voci di A.cur)
 static void applyFilter() {
     double t0 = nowMs();
-    ColCtx ctx; // uno per filtro e gruppi: i totali delle cartelle si leggono una volta sola
-    if (A.cur) colCtxInit(ctx, A.cur, viewCtxCols());
-    filterInto(A.view, -1, &ctx);
+    FileRows rows(A.cur, viewCtxCols()); // una per filtro e gruppi: i totali delle cartelle si leggono una volta sola
+    tableFilterInto(rows, A, A.view, -1);
     double t1 = nowMs();
     A.filterMs = t1 - t0;
-    groupsBuild(ctx); // i gruppi dopo i filtri: un gruppo c'è solo se ha voci che passano
+    tableGroupsBuild(rows, A); // i gruppi dopo i filtri: un gruppo c'è solo se ha voci che passano
     groupsPlace();
     if (!A.groups.empty()) {
         A.groupMs = nowMs() - t1;
@@ -733,8 +705,8 @@ static void onDayChange(bool timeChanged) {
 // le voci selezionate di un gruppo chiuso escono dalla selezione, come col filtro
 static void groupToggle(int g) {
     if (!A.cur || g < 0 || g >= (int)A.groups.size()) return;
-    const ColValue v = A.groups[g].v;
-    auto it = std::find_if(A.groupClosed.begin(), A.groupClosed.end(), [&](const ColValue& c) { return colValueSame(c, v); });
+    const TableValue v = A.groups[g].v;
+    auto it = std::find_if(A.groupClosed.begin(), A.groupClosed.end(), [&](const TableValue& c) { return tableValueSame(c, v); });
     if (it != A.groupClosed.end()) A.groupClosed.erase(it);
     else A.groupClosed.push_back(v);
     refilterQuiet(g);
@@ -978,9 +950,10 @@ static bool selectAfterApply(std::wstring& selectAfter, bool& renameAfter, std::
             if (want == l->lowerName(l->e[i])) { found = true; hit = i; }
         if (found && !noteIfHidden.empty()) {
             // Il motivo vero: la voce non passa i filtri, o li passa ma il suo gruppo è chiuso
-            // (senza ctx, colMatchInit prepara solo le colonne filtrate)
-            FilterTest t;
-            bool byFilter = filterTestInit(t, -1, nullptr) && !filterTestPass(t, l->e[hit]);
+            // (la sorgente pronta solo per le colonne filtrate)
+            FileRows rows(l, A.colFilter.cols());
+            TableTest t;
+            bool byFilter = tableTestInit(t, rows, A, -1) && !tableTestPass(t, rows, hit);
             notice(noteIfHidden + (byFilter ? L", nascosta dal filtro" : L", in un gruppo chiuso"), true);
         }
     }

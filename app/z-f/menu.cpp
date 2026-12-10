@@ -275,7 +275,7 @@ static void menuFilterChecks() {
     PopupMenu& m = A.menu;
     int c = m.target;
     for (size_t i = 0; i < m.items.size(); i++)
-        m.items[i].icon = (i == 0 ? !A.colFilter.on(c) : colFilterHas(A.colFilter, c, m.vals[i])) ? 3 : 0;
+        m.items[i].icon = (i == 0 ? !A.colFilter.on(c) : tableFilterHas(A.colFilter, c, m.vals[i])) ? 3 : 0;
 }
 
 // Imbuto accanto al titolo della colonna c: "Tutti", poi i valori presenti col numero di voci (al posto
@@ -291,11 +291,14 @@ static void menuOpenFilter(int c, float x) {
     m.vals.clear();
     m.kind = MENU_FILTER;
     m.target = c;
+    // Una sorgente per gli altri filtri e per i valori della colonna: con una data filtrata e
+    // l'altra contata, i periodi locali si calcolano una volta sola
+    FileRows rows(A.cur, A.colFilter.cols(c) | 1u << c);
     std::vector<uint32_t> vis;
-    filterInto(vis, c);
-    std::vector<ColCount> vals;
-    colValues(c, A.cur, vis, A.colFilter, vals);
-    auto add = [&](std::wstring label, int n, ColValue v) {
+    tableFilterInto(rows, A, vis, c);
+    std::vector<TableCount> vals;
+    tableValues(rows, c, vis, A.colFilter, vals);
+    auto add = [&](std::wstring label, int n, TableValue v) {
         m.labels.push_back(std::move(label));
         const wchar_t* l = m.labels.back().c_str();
         m.labels.push_back(withThousands((uint64_t)n));
@@ -303,8 +306,8 @@ static void menuOpenFilter(int c, float x) {
         m.items.back().keep = true;
         m.vals.push_back(std::move(v));
     };
-    add(L"Tutti", (int)vis.size(), ColValue{});
-    for (ColCount& v : vals) {
+    add(L"Tutti", (int)vis.size(), TableValue{});
+    for (TableCount& v : vals) {
         std::wstring label = colValueLabel(c, v.v); // prima: l'ordine degli argomenti non è garantito, e v.v si sposta
         add(std::move(label), v.n, std::move(v.v));
     }
@@ -320,7 +323,7 @@ static void menuFilterToggle(int i) {
     PopupMenu& m = A.menu;
     int c = m.target;
     if (i == 0) A.colFilter.clear(c);
-    else colFilterFlip(A.colFilter, c, m.vals[i]);
+    else tableFilterFlip(A.colFilter, c, m.vals[i]);
     menuFilterChecks();
     rebuildView(true);
     A.dirty = true;

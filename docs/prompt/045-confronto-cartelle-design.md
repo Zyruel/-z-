@@ -15,7 +15,7 @@ l'ordine rispetto al resto della coda.
 - `docs/z-f/DESIGN.md` §10 "Riquadri affiancati" (riquadro attivo, trascinamento, profili).
 - `docs/z-f/ARCHITETTURA.md`: la lista (`Listing`, ordinamento), colonne di Dettagli e filtro, gruppi,
   totali delle cartelle, osservatore.
-- `app/z-f/columns.cpp` (`colBucket`, `ColFilter`, `groupsBuild`), `app/z-f/app.cpp` (`itemRect`,
+- `app/z-f/columns.cpp` (`FileRows`, `colBucket`), `core/table.h` (`TableFilter`, `tableGroupsBuild`), `app/z-f/app.cpp` (`itemRect`,
   `itemAt`, `remapByName`), `app/z-f/app.h` (`ListPane`, `PaneScope`).
 
 ## Da fare

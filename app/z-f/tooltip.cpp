@@ -367,7 +367,7 @@ static bool tipBuild() {
         if (!colFilterable(T.index)) return false;
         T.title = kCols[T.index].filterBy;
         if (A.colFilter.on(T.index)) {
-            tipRow(L"Mostra", colFilterText(A.colFilter, T.index));
+            tipRow(L"Mostra", tableFilterText(FileRows(A.cur), A.colFilter, T.index));
             tipRow(L"Togli il filtro", L"\x201CTutti\x201D nel menu \x00B7 " + shortcutsOf(M_FILTER_CLEAR) + L" (tutte le colonne)");
         }
         break;
@@ -579,7 +579,7 @@ static void tipTarget(int x, int y, int& kind, int& index, bool& preview) {
 // frame, da hoverFollowList. Solo se si vede: uno in arrivo si costruisce coi gruppi di quel momento
 static void tipGroupFollow() {
     if (T.kind != TIP_GROUP || !T.visible) return;
-    if (T.index < 0 || T.index >= (int)A.groups.size() || A.groupCol != T.groupCol || !colValueSame(A.groups[T.index].v, T.group.v)) {
+    if (T.index < 0 || T.index >= (int)A.groups.size() || A.groupCol != T.groupCol || !tableValueSame(A.groups[T.index].v, T.group.v)) {
         tipHide();
         return;
     }

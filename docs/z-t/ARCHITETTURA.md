@@ -72,8 +72,8 @@ aggiornamento con il prefisso `z-t-v`.
     cursore e hover seguono la riga a ogni aggiornamento (come `remapByName` per i nomi);
   - valori che cambiano ogni secondo senza rifare la tabella, e **ordine fermo**: la permutazione
     resta finché la tabella non la libera, le righe nuove in fondo, quelle finite in `C_FAINT`;
-  - filtro per testo e per colonna con le fasce di valori (`ColFilter`, `colValues`); gruppi con i
-    totali delle colonne dei numeri nell'intestazione.
+  - filtro per testo e per colonna con le fasce di valori (`TableFilter`, `tableValues`, in
+    `core/table.h`); gruppi con i totali delle colonne dei numeri nell'intestazione.
 - **Barra laterale** generica: voci con conteggio, e la barra d'uso delle unità per i totali.
 - **Pannello di dettaglio** a destra come l'anteprima: righe etichetta e valore (`tipRow`,
   `fileRows`), collegamenti, sezioni che si aprono e leggono a richiesta.

@@ -203,45 +203,8 @@ static inline int attrText(uint32_t a, wchar_t* buf) { // buf: almeno 7 caratter
     return n;
 }
 
-static void sortListing(const Listing* l, std::vector<uint32_t>& o, int col, bool desc) {
-    o.resize(l->e.size());
-    for (uint32_t i = 0; i < (uint32_t)o.size(); i++) o[i] = i;
-    const Entry* E = l->e.data();
-    // Per destinazione: la stringa di ogni voce (nullptr se non è un collegamento con destinazione)
-    std::vector<const std::wstring*> tg;
-    if (col == COL_LINK) {
-        tg.assign(l->e.size(), nullptr);
-        for (size_t k = 0; k < l->lnk.size(); k++)
-            if (!l->lnkTo[k].path.empty()) tg[l->lnk[k]] = &l->lnkTo[k].path;
-    }
-    std::sort(o.begin(), o.end(), [&](uint32_t a, uint32_t b) {
-        const Entry& x = E[a];
-        const Entry& y = E[b];
-        bool dx = (x.attr & FILE_ATTRIBUTE_DIRECTORY) != 0;
-        bool dy = (y.attr & FILE_ATTRIBUTE_DIRECTORY) != 0;
-        if (dx != dy) return dx; // cartelle sempre prima
-        int c = 0;
-        if (col == COL_DATE) c = x.mtime < y.mtime ? -1 : (x.mtime > y.mtime ? 1 : 0);
-        else if (col == COL_CTIME) c = x.ctime < y.ctime ? -1 : (x.ctime > y.ctime ? 1 : 0);
-        else if (col == COL_SIZE) { if (!l->isDrives) c = x.size < y.size ? -1 : (x.size > y.size ? 1 : 0); } // cartelle: totale noto o 0
-        else if (col == COL_TYPE) {
-            if (l->isDrives) c = x.size < y.size ? -1 : (x.size > y.size ? 1 : 0); // il tipo di unità
-            else if (!dx) c = extCmp(l, x, y);
-        } else if (col == COL_ATTR) {
-            wchar_t p[8], q[8]; // come si leggono le lettere: "A" prima di "HA", e senza attributi prima
-            attrText(x.attr, p);
-            attrText(y.attr, q);
-            c = wcscmp(p, q);
-        } else if (col == COL_LINK) {
-            const std::wstring *p = tg[a], *q = tg[b];
-            if (!p != !q) return p != nullptr; // senza destinazione in fondo, in tutti e due i versi
-            if (p) c = _wcsicmp(p->c_str(), q->c_str());
-        }
-        if (c == 0) c = keyCmp(l, x, y);
-        if (c == 0) c = a < b ? -1 : (a > b ? 1 : 0);
-        return desc ? c > 0 : c < 0;
-    });
-}
+// L'ordine delle voci per una colonna: columns.cpp, con il confronto di FileRows e tableSort del motore
+static void sortListing(const Listing* l, std::vector<uint32_t>& o, int col, bool desc);
 
 // Prefisso \\?\ per superare MAX_PATH
 static std::wstring longPath(const std::wstring& p) {

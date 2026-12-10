@@ -11,6 +11,26 @@ schermo (`/prove-schermo`) o con gli script. Le voci vecchie si segnano quando u
 le incontra. Le idee per dopo sono in `docs/z-f/idee.md`, le piccole cose da sistemare in
 `docs/z-f/da-sistemare.md`; le versioni vecchie sono in `build\` (`z-f-0.N.exe`).
 
+## La tabella in core/: ordine, filtro, valori, gruppi (prompt 069, z-f-dev, dicembre 2026)
+
+Provati il 10/12 dalla sessione, senza schermo: `tabella-misura.exe verifica` dà le stesse 106
+impronte con il codice di prima e con quello nuovo (ordine in tutte le colonne e nei due versi,
+filtro per nome, filtri di ogni colonna da soli e insieme, valori con i conteggi, testo del filtro,
+gruppi aperti e chiusi, Questo PC); le misure sono in `docs/z-f/ARCHITETTURA.md`, "La tabella".
+Non coperti dal programma i totali delle cartelle (il thread della dimensione non parte). Restano,
+con lo schermo, in una cartella di `prove\colonne-prova.py`:
+
+- [ ] il frame in Dettagli su WinSxS (F12, "frame: preparazione"), mentre si scorre, con e senza
+  gruppi per Data creazione: come prima (Dettagli 0,23 ms con i gruppi);
+- [ ] il menu del filtro di Tipo, Data, Dimensione e Attributi: valori e numeri come prima, la
+  spunta che resta, "Tutti"; il tooltip dell'imbuto con i valori scelti in ordine ("JPG · PNG");
+- [ ] Dimensione con la dimensione delle cartelle accesa: filtro e gruppi per Dimensione mentre si
+  contano le cartelle, che passano da "Cartelle" alla loro fascia;
+- [ ] gruppi per Tipo, Data e Dimensione, chiusi e riaperti col clic sull'intestazione; ordinando
+  per Data dal più vecchio, il primo gruppo è il più vecchio;
+- [ ] ordinare per Destinazione in una cartella con collegamenti, e Tipo in Questo PC;
+- [ ] la copia di un file nascosta dal filtro: l'avviso "…, nascosta dal filtro" (`tableTestPass`).
+
 ## Stato della finestra, impostazioni da un'altra finestra e aggiornamento nel motore (prompt 084, z-f-dev, dicembre 2026)
 
 Provati il 10/12 dalla sessione, senza tastiera: `finestre-prova.py aggiornamento` (fallita prima

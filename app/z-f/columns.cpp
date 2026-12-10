@@ -139,7 +139,7 @@ static const wchar_t* shownName(const Listing* l, const Entry& e, int& n, int* k
 
 static bool colFilterable(int c) { return c >= 0 && c < COL_COUNT && kCols[c].filterBy; }
 
-// Tipo: cartelle, senza estensione, un'estensione (ColBucket::ext); in Questo PC TK_DRIVE + il tipo
+// Tipo: cartelle, senza estensione, un'estensione (con il suo testo); in Questo PC TK_DRIVE + il tipo
 // di unità (Entry::size)
 enum : uint32_t { TK_DIR = 0, TK_NOEXT = 1, TK_EXT = 2, TK_DRIVE = 16 };
 // Date: i periodi dal più vicino, nell'ordine in cui si provano; prima di quest'anno la chiave è
@@ -244,11 +244,11 @@ static uint32_t colDateKey(uint64_t t, const ColCtx& c) {
     return std::max<uint32_t>(loc.wYear, DK_NONE + 1);
 }
 
-// Valore della voce e (una voce di c.l) nella colonna col. ext: per un'estensione di Tipo, il suo
-// testo in minuscolo (dentro Listing::lower, finisce col nome)
-struct ColBucket { uint32_t key; const wchar_t* ext; };
-static ColBucket colBucket(int col, const Entry& e, const ColCtx& c) {
+// Valore della voce i di c.l nella colonna col (FileRows::bucket). Il testo, per un'estensione di
+// Tipo, è l'estensione in minuscolo (dentro Listing::lower, finisce col nome)
+static TableBucket colBucket(int col, uint32_t i, const ColCtx& c) {
     const Listing* l = c.l;
+    const Entry& e = l->e[i];
     bool dir = (e.attr & FILE_ATTRIBUTE_DIRECTORY) != 0;
     switch (col) {
     case COL_TYPE:
@@ -261,7 +261,6 @@ static ColBucket colBucket(int col, const Entry& e, const ColCtx& c) {
     case COL_SIZE: {
         uint64_t s = e.size;
         if (dir && !l->zipLen) { // il totale contato (dirsize.cpp), se c'è: come nella colonna
-            size_t i = (size_t)(&e - l->e.data());
             if (i >= c.dirTotal.size() || c.dirTotal[i] == UINT64_MAX) return { SK_DIR, nullptr };
             s = c.dirTotal[i];
         } else if (dir && !A.dirSizes) { // zip: le cartelle hanno il totale, che si mostra con l'opzione
@@ -281,13 +280,13 @@ static ColBucket colBucket(int col, const Entry& e, const ColCtx& c) {
 }
 
 // Testo di un valore (menu del filtro, tooltip). Attributi: v.key è un bit solo
-static std::wstring colValueLabel(int col, const ColValue& v) {
+static std::wstring colValueLabel(int col, const TableValue& v) {
     switch (col) {
     case COL_TYPE: {
         if (v.key >= TK_DRIVE) return driveKind(v.key - TK_DRIVE);
         if (v.key == TK_DIR) return L"Cartelle";
         if (v.key == TK_NOEXT) return L"Senza estensione";
-        std::wstring s = v.ext; // come nella colonna: in maiuscolo
+        std::wstring s = v.text; // come nella colonna: in maiuscolo
         if (!s.empty()) CharUpperBuffW(&s[0], (DWORD)s.size());
         return s;
     }
@@ -302,148 +301,21 @@ static std::wstring colValueLabel(int col, const ColValue& v) {
     return L"";
 }
 
-// Estensioni scelte: in ordine, per la ricerca binaria
-static std::vector<std::wstring>::const_iterator colExtFind(const std::vector<std::wstring>& exts, const wchar_t* x) {
-    return std::lower_bound(exts.begin(), exts.end(), x, [](const std::wstring& a, const wchar_t* b) { return wcscmp(a.c_str(), b) < 0; });
-}
-static bool colFilterHas(const ColFilter& f, int c, const ColValue& v) {
-    if (c == COL_TYPE && v.key == TK_EXT) {
-        auto it = colExtFind(f.exts, v.ext.c_str());
-        return it != f.exts.end() && *it == v.ext;
-    }
-    return std::find(f.keys[c].begin(), f.keys[c].end(), v.key) != f.keys[c].end();
-}
-// Aggiunge il valore al filtro della colonna, o lo toglie se c'era
-static void colFilterFlip(ColFilter& f, int c, const ColValue& v) {
-    if (c == COL_TYPE && v.key == TK_EXT) {
-        auto it = colExtFind(f.exts, v.ext.c_str());
-        if (it != f.exts.end() && *it == v.ext) f.exts.erase(it);
-        else f.exts.insert(it, v.ext);
-        return;
-    }
-    auto& k = f.keys[c];
-    auto it = std::find(k.begin(), k.end(), v.key);
-    if (it != k.end()) k.erase(it); else k.push_back(v.key);
-}
-// Il filtro delle colonne pronto per le voci (colMatchInit, una volta per applicazione): le chiavi
-// sotto 64 come bit (gli attributi come la loro maschera), le altre (anni, percorsi di rete) cercate
-// nell'elenco, le estensioni con la ricerca binaria
-struct ColMatch {
-    const ColFilter* f = nullptr;
-    const ColCtx* ctx = nullptr; // own, o quello di chi chiama (applyFilter: lo stesso dei gruppi)
-    ColCtx own;
-    int cols[COL_COUNT] = {}, n = 0;
-    uint64_t bits[COL_COUNT] = {};
-};
-// skip: la colonna da non applicare (i conteggi del suo menu), -1 nessuna. ctx: già preparato per
-// tutte le colonne filtrate, o nullptr (se ne prepara uno). false: nessun filtro
-static bool colMatchInit(ColMatch& m, const ColFilter& f, const Listing* l, int skip, const ColCtx* ctx = nullptr) {
-    uint32_t used = 0;
-    for (int c = 0; c < COL_COUNT; c++) {
-        if (c == skip || !f.on(c)) continue;
-        m.cols[m.n++] = c;
-        used |= 1u << c;
-        for (uint32_t k : f.keys[c])
-            if (c == COL_ATTR) m.bits[c] |= k;
-            else if (k < 64) m.bits[c] |= 1ull << k;
-    }
-    if (!m.n) return false;
-    m.f = &f;
-    if (ctx) m.ctx = ctx;
-    else { colCtxInit(m.own, l, used); m.ctx = &m.own; }
-    return true;
-}
-static bool colMatches(const ColMatch& m, const Entry& e) {
-    for (int i = 0; i < m.n; i++) {
-        int c = m.cols[i];
-        ColBucket b = colBucket(c, e, *m.ctx);
-        bool ok;
-        if (c == COL_ATTR) ok = (b.key & m.bits[c]) != 0;
-        else if (b.ext) { auto it = colExtFind(m.f->exts, b.ext); ok = it != m.f->exts.end() && *it == b.ext; }
-        else if (b.key < 64) ok = (m.bits[c] >> b.key) & 1;
-        else ok = std::find(m.f->keys[c].begin(), m.f->keys[c].end(), b.key) != m.f->keys[c].end();
-        if (!ok) return false;
-    }
-    return true;
-}
-
 // Ordine dei valori di una colonna, nel menu del filtro e nei gruppi. Tipo: i tipi di unità (Questo
 // PC), "Cartelle", "Senza estensione", poi le estensioni dalla A; date: i periodi dal più vicino, gli
 // anni dal più recente, "Senza data"; Dimensione e Attributi: per chiave (le fasce crescono, gli
 // attributi nell'ordine delle lettere)
-static int colValueClass(int c, const ColValue& v) {
+static int colValueClass(int c, const TableValue& v) {
     if (c == COL_TYPE) return v.key >= TK_DRIVE ? 0 : v.key == TK_DIR ? 1 : v.key == TK_NOEXT ? 2 : 3;
     if (c == COL_DATE || c == COL_CTIME) return v.key < DK_NONE ? 0 : v.key > DK_NONE ? 1 : 2;
     return 0;
 }
-static bool colValueBefore(int c, const ColValue& a, const ColValue& b) {
+static bool colValueBefore(int c, const TableValue& a, const TableValue& b) {
     int ka = colValueClass(c, a), kb = colValueClass(c, b);
     if (ka != kb) return ka < kb;
-    if (c == COL_TYPE && a.key == TK_EXT) return a.ext < b.ext;
+    if (c == COL_TYPE && a.key == TK_EXT) return a.text < b.text;
     if ((c == COL_DATE || c == COL_CTIME) && ka == 1) return a.key > b.key; // gli anni, dal più recente
     return a.key < b.key;
-}
-static bool colValueSame(const ColValue& a, const ColValue& b) { return a.key == b.key && a.ext == b.ext; }
-
-// I valori scelti di una colonna, " · " tra l'uno e l'altro (tooltip dell'imbuto), nell'ordine del
-// menu del filtro: f li tiene nell'ordine dei clic, e le estensioni a parte
-static std::wstring colFilterText(const ColFilter& f, int c) {
-    std::vector<ColValue> vs;
-    for (uint32_t k : f.keys[c]) vs.push_back(ColValue{ k, L"" });
-    if (c == COL_TYPE) for (const std::wstring& x : f.exts) vs.push_back(ColValue{ TK_EXT, x });
-    std::sort(vs.begin(), vs.end(), [c](const ColValue& a, const ColValue& b) { return colValueBefore(c, a, b); });
-    std::wstring s;
-    for (const ColValue& v : vs) { if (!s.empty()) s += L" \x00B7 "; s += colValueLabel(c, v); }
-    return s;
-}
-
-// I valori distinti di una colonna, ognuno col suo numero di voci (menu del filtro, gruppi): at dà
-// l'indice del valore in vals, aggiungendolo la prima volta. Le chiavi sotto 64 da una tabella, le
-// altre (anni, percorsi di rete: poche) da un elenco, le estensioni da una mappa sul loro testo, che
-// deve restare dov'è finché si conta (Listing::lower, ColFilter::exts)
-struct ColCount { ColValue v; int n = 0; };
-struct ColTally {
-    std::vector<ColCount> vals;
-    int slot[64];                                       // "small" è una macro degli header RPC
-    std::vector<std::pair<uint32_t, int>> big;
-    std::unordered_map<std::wstring_view, int> exts;
-    ColTally() { std::fill(slot, slot + 64, -1); }
-    int at(uint32_t key, const wchar_t* ext) {
-        int i = (int)vals.size();
-        if (ext) {
-            auto it = exts.find(std::wstring_view(ext));
-            if (it != exts.end()) return it->second;
-            exts.emplace(std::wstring_view(ext), i);
-        } else if (key < 64) {
-            if (slot[key] >= 0) return slot[key];
-            slot[key] = i;
-        } else {
-            for (auto& b : big) if (b.first == key) return b.second;
-            big.emplace_back(key, i);
-        }
-        vals.push_back(ColCount{ ColValue{ key, ext ? ext : L"" }, 0 });
-        return i;
-    }
-};
-
-// I valori della colonna c tra le voci vis (quelle che passano gli altri filtri), ognuno col numero
-// di voci, nell'ordine del menu; con i valori scelti in f che non ci sono più (0), per poterli togliere
-static void colValues(int c, const Listing* l, const std::vector<uint32_t>& vis, const ColFilter& f, std::vector<ColCount>& out) {
-    ColCtx ctx;
-    colCtxInit(ctx, l, 1u << c);
-    ColTally t;
-    for (uint32_t k : f.keys[c]) {                      // i valori scelti ci sono anche senza voci
-        if (c == COL_ATTR) { for (int i = 0; i < kAttrKeys; i++) if (k & 1u << i) t.at(1u << i, nullptr); }
-        else t.at(k, nullptr);
-    }
-    if (c == COL_TYPE) for (const std::wstring& x : f.exts) t.at(TK_EXT, x.c_str());
-    for (uint32_t ei : vis) {
-        ColBucket b = colBucket(c, l->e[ei], ctx);
-        if (c == COL_ATTR) { for (int i = 0; i < kAttrKeys; i++) if (b.key & 1u << i) t.vals[t.at(1u << i, nullptr)].n++; } // una voce in ogni suo attributo
-        else t.vals[t.at(b.key, b.ext)].n++;
-    }
-    out.swap(t.vals);
-    std::sort(out.begin(), out.end(), [c](const ColCount& a, const ColCount& b) { return colValueBefore(c, a.v, b.v); });
 }
 
 // --- gruppi: le voci della vista divise per il valore di una colonna ----------------------------
@@ -468,52 +340,77 @@ static bool viewUsesDates() {
 // Le colonne per cui applyFilter prepara il ColCtx: quelle filtrate e quella dei gruppi. Uno solo per
 // filtro e gruppi: per Dimensione dirSizeTotals prende DS.lock e su WinSxS costa circa 6,6 ms
 static uint32_t viewCtxCols() {
-    uint32_t cols = 0;
-    for (int c = 0; c < COL_COUNT; c++) if (A.colFilter.on(c)) cols |= 1u << c;
+    uint32_t cols = A.colFilter.cols();
     if (grouped()) cols |= 1u << A.groupCol;
     return cols;
 }
 
-// A.view divisa in gruppi (A.groups) nell'ordine di colValueBefore, rovesciato se la lista è
-// ordinata per la stessa colonna nel verso opposto (il menu delle date va dal più recente, gli altri
-// crescono): ordinando per Dimensione dal più grande il primo gruppo è "Oltre 4 GB". Dentro un gruppo
-// resta l'ordine della vista (ordinamento stabile per rango, in O(n)). Le voci dei gruppi chiusi
-// escono dalla vista, come col filtro; il gruppo resta, col suo numero. ctx: quello del filtro
-// (applyFilter), preparato anche per la colonna dei gruppi (viewCtxCols)
-static void groupsBuild(const ColCtx& ctx) {
-    A.groups.clear();
-    if (!grouped() || A.view.empty()) return;
-    int c = A.groupCol;
-    ColTally t;
-    std::vector<int> gid(A.view.size());
-    for (size_t i = 0; i < A.view.size(); i++) {
-        ColBucket b = colBucket(c, A.cur->e[A.view[i]], ctx);
-        gid[i] = t.at(b.key, b.ext);
-        t.vals[gid[i]].n++;
+// --- le voci di una cartella come righe della tabella (core/table.h) -------------------------------
+static_assert(COL_COUNT <= TABLE_COLS, "le colonne dei file stanno negli array della tabella");
+
+// La sorgente delle righe per la tabella del motore: le voci di un Listing, con il ColCtx preparato
+// per le colonne cols (quelle filtrate, quella dei gruppi o quella contata nel menu del filtro).
+// Senza cols (l'ordinamento) non legge niente di App: sortListing la usa anche sul thread di lettura
+struct FileRows {
+    const Listing* l;
+    // Le voci, lette una volta: il confronto le legge 1,7 milioni di volte ordinando 100.000 voci, e
+    // passando ogni volta da l l'ordinamento costava 2 ms in più (prove\tabella-misura.cpp)
+    const Entry* E;
+    ColCtx ctx;
+    std::vector<const std::wstring*> tg; // Destinazione: la stringa di ogni voce (sortReady), nullptr senza
+    explicit FileRows(const Listing* list, uint32_t cols = 0) : l(list), E(list ? list->e.data() : nullptr) {
+        if (l && cols) colCtxInit(ctx, l, cols);
     }
-    std::vector<int> rank(t.vals.size());
-    for (size_t i = 0; i < rank.size(); i++) rank[i] = (int)i;
-    bool rev = A.sortCol == c && A.sortDesc != (c == COL_DATE || c == COL_CTIME);
-    std::sort(rank.begin(), rank.end(), [&](int a, int b) {
-        return rev ? colValueBefore(c, t.vals[b].v, t.vals[a].v) : colValueBefore(c, t.vals[a].v, t.vals[b].v);
-    });
-    std::vector<int> start(t.vals.size(), -1); // dove va la prossima voce di ogni valore; -1: gruppo chiuso
-    int pos = 0;
-    for (int g : rank) {
-        Group gr;
-        gr.v = std::move(t.vals[g].v);
-        gr.total = t.vals[g].n;
-        for (const ColValue& v : A.groupClosed) if (colValueSame(v, gr.v)) { gr.closed = true; break; }
-        gr.first = pos;
-        gr.n = gr.closed ? 0 : gr.total;
-        if (!gr.closed) start[g] = pos;
-        pos += gr.n;
-        A.groups.push_back(std::move(gr));
+    // Prima di ordinare per col: per Destinazione le stringhe delle destinazioni, una volta sola
+    void sortReady(int col) {
+        if (col != COL_LINK) return;
+        tg.assign(l->e.size(), nullptr);
+        for (size_t k = 0; k < l->lnk.size(); k++)
+            if (!l->lnkTo[k].path.empty()) tg[l->lnk[k]] = &l->lnkTo[k].path;
     }
-    std::vector<uint32_t> out((size_t)pos);
-    for (size_t i = 0; i < A.view.size(); i++)
-        if (start[gid[i]] >= 0) out[(size_t)start[gid[i]]++] = A.view[i];
-    A.view.swap(out);
+    uint32_t count() const { return l ? (uint32_t)l->e.size() : 0; }
+    // Le cartelle sempre prima; a pari valore la chiave naturale del nome, poi l'indice
+    bool less(int col, uint32_t a, uint32_t b, bool desc) const {
+        const Entry& x = E[a];
+        const Entry& y = E[b];
+        bool dx = (x.attr & FILE_ATTRIBUTE_DIRECTORY) != 0;
+        bool dy = (y.attr & FILE_ATTRIBUTE_DIRECTORY) != 0;
+        if (dx != dy) return dx;
+        int c = 0;
+        if (col == COL_DATE) c = x.mtime < y.mtime ? -1 : (x.mtime > y.mtime ? 1 : 0);
+        else if (col == COL_CTIME) c = x.ctime < y.ctime ? -1 : (x.ctime > y.ctime ? 1 : 0);
+        else if (col == COL_SIZE) { if (!l->isDrives) c = x.size < y.size ? -1 : (x.size > y.size ? 1 : 0); } // cartelle: totale noto o 0
+        else if (col == COL_TYPE) {
+            if (l->isDrives) c = x.size < y.size ? -1 : (x.size > y.size ? 1 : 0); // il tipo di unità
+            else if (!dx) c = extCmp(l, x, y);
+        } else if (col == COL_ATTR) {
+            wchar_t p[8], q[8]; // come si leggono le lettere: "A" prima di "HA", e senza attributi prima
+            attrText(x.attr, p);
+            attrText(y.attr, q);
+            c = wcscmp(p, q);
+        } else if (col == COL_LINK) {
+            const std::wstring *p = tg[a], *q = tg[b];
+            if (!p != !q) return p != nullptr; // senza destinazione in fondo, in tutti e due i versi
+            if (p) c = _wcsicmp(p->c_str(), q->c_str());
+        }
+        if (c == 0) c = keyCmp(l, x, y);
+        if (c == 0) c = a < b ? -1 : (a > b ? 1 : 0);
+        return desc ? c > 0 : c < 0;
+    }
+    bool textHas(uint32_t row, const wchar_t* lower) const { return wcsstr(l->lowerName(l->e[row]), lower) != nullptr; }
+    TableBucket bucket(int col, uint32_t row) const { return colBucket(col, row, ctx); }
+    std::wstring label(int col, const TableValue& v) const { return colValueLabel(col, v); }
+    bool valueBefore(int col, const TableValue& a, const TableValue& b) const { return colValueBefore(col, a, b); }
+    bool valueDesc(int col) const { return col == COL_DATE || col == COL_CTIME; } // il menu delle date va dal più recente
+    bool flags(int col) const { return col == COL_ATTR; }                        // una voce in ogni suo attributo
+    bool groupable(int col) const { return colGroupable(col, l); }
+};
+
+// L'ordine delle voci di l per la colonna col (dichiarata in listing.cpp: la usa il thread di lettura)
+static void sortListing(const Listing* l, std::vector<uint32_t>& o, int col, bool desc) {
+    FileRows rows(l);
+    rows.sortReady(col);
+    tableSort(rows, o, col, desc);
 }
 
 // --- intestazione di Dettagli: il titolo e l'imbuto del filtro ------------------------------------

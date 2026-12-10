@@ -63,10 +63,12 @@ Come si compila e si prova, passo per passo: `/prova` (skill in `.claude/skills/
     cartelle, con `drawBarCount` del motore) e `drawBarFilter` (`render.cpp`);
   - le colonne di Dettagli (`columns.cpp`): `kCols`, `kColOrder`, `colWanted`, `colStart`/
     `colEnd`, `colText`, `colTitle`; il nome come si mostra, con le estensioni nascoste: `shownLen`;
-    il valore di una voce in una colonna (filtro, gruppi): `colBucket` con `ColCtx`, `colValueLabel`,
-    `colValues` (i valori con i conteggi), e il filtro `ColFilter` (`colMatchInit`/`colMatches`,
-    applicato da `filterInto` in `app.cpp`);
-  - i gruppi: `groupsBuild` (`columns.cpp`, la tabella `A.groups` e la vista riordinata) e la
+    le voci di una cartella come righe della tabella del motore (`core/table.h`): `FileRows`, con
+    il confronto dell'ordinamento (`sortListing` la usa, anche sul thread di lettura), il valore di
+    una voce in una colonna (`colBucket` con `ColCtx`, preparato per le colonne che si chiedono),
+    `colValueLabel` e `colValueBefore`. Ordine, filtro (`applyFilter` in `app.cpp`), valori e gruppi
+    passano dalle funzioni `table*` del motore con una `FileRows`;
+  - i gruppi: `tableGroupsBuild` (da `applyFilter`: la tabella `A.groups` e la vista riordinata) e la
     geometria in `app.cpp`: `groupsPlace`, `itemAlong`, `itemsInSpan` (le voci tra due posizioni
     lungo l'asse, per disegno e rettangolo), `groupHeadAt`, `lineStep`/`pageStep` (tastiera per
     linee attraverso i gruppi); `viewUsesDirTotals` se la vista dipende dai totali delle cartelle;

@@ -8,8 +8,8 @@
 | --- | --- | --- | --- |
 | [045 · Confronto tra cartelle e navigazione collegata: design e piano](045-confronto-cartelle-design.md) | bozza | 044 | — |
 | [058 · I gruppi di preferiti: design e piano](058-gruppi-preferiti-design.md) | bozza | — | — |
-| [069 · La tabella in core/, prima parte: ordine, filtro, valori, gruppi](069-tabella-generica.md) | pronto | — (081 chiuso) | — |
-| [079 · La tabella in core/, seconda parte: colonne, larghezze, intestazione, menu](079-tabella-colonne.md) | pronto | 069 | — |
+| [085 · Lo strumento del confronto prima e dopo: prove/confronto.sh](085-confronto-misure.md) | pronto | — | — |
+| [079 · La tabella in core/, seconda parte: colonne, larghezze, intestazione, menu](079-tabella-colonne.md) | pronto | 085 (069 chiuso) | — |
 | [080 · La tabella in core/, terza parte: righe, selezione, cursore, gruppi, barra del filtro](080-tabella-righe.md) | pronto | 079 | — |
 | [071 · [z]t, prima fase: finestra, elenco dei processi, aggiornamento al secondo](071-zt-scheletro.md) | bozza | 080 (082 chiuso) | — |
 | [073 · [z]t, seconda fase: pannello di dettaglio e azioni sui processi](073-zt-dettaglio-azioni.md) | bozza | 071 | — |

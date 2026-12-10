@@ -1,9 +1,6 @@
-// [z]f — i campi di [z]f nel menu del motore (MenuExtra, base di PopupMenu in core/ui.h) e i due tipi
-// che le servono. Prima di core/ui.h nella unity build; il resto delle dichiarazioni è in app.h.
+// [z]f — i campi di [z]f nel menu del motore (MenuExtra, base di PopupMenu in core/ui.h) e il tipo
+// che gli serve. Prima di core/ui.h nella unity build; il resto delle dichiarazioni è in app.h.
 
-// Valore di una colonna nel filtro (columns.cpp, colBucket): la chiave e, per un'estensione di
-// Tipo, l'estensione in minuscolo
-struct ColValue { uint32_t key = 0; std::wstring ext; };
 // Voce della barra laterale (preferito, unità o percorso di rete). Unità e percorsi di rete stanno
 // insieme in A.drives, sotto Questo PC: le unità hanno drive, i percorsi di rete place.
 struct SideItem {
@@ -33,5 +30,5 @@ struct MenuExtra {
     SideItem side;
     bool preview = false; // della lista dell'anteprima (voci, sfondo, vista): si esegue nel suo PaneScope
     std::wstring forPath;  // …e di questa sua cartella: se intanto è cambiata, non si esegue
-    std::vector<ColValue> vals;      // MENU_FILTER: il valore di ogni voce, stesso indice di items (la prima è "Tutti")
+    std::vector<TableValue> vals;    // MENU_FILTER: il valore di ogni voce, stesso indice di items (la prima è "Tutti")
 };

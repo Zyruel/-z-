@@ -183,10 +183,11 @@ avviso e F12: se un file di `core/` usa qualcosa di [z]f, non compila.
 | `theme.h` | misure e tempi degli elementi solo di [z]f (barra laterale, schede, colonne dei file, profili, riquadri, anteprima, vista a icone, "Vai a", opzioni, lavoro sui file), stesso `namespace ui`; dopo `core/theme.h` |
 | `core/gfx.cpp` | D3D11: device del processo (`GDev`, con il lock del contesto), swapchain flip-model della finestra, shader, batch di quad (rettangoli, glifi, icone in un unico vertex buffer), ritaglio (`clipBegin`) |
 | `core/text.cpp` | glifi rasterizzati con GDI al primo uso in un atlante RGBA (ClearType), disegno del testo, casella di testo, testo negli appunti |
+| `core/table.h` | la tabella, i dati: `TableState` (ordine, vista, selezione, scorrimento, filtri, gruppi, ordinamento), `TableFilter`, `TableValue`, `Group`; le funzioni template sulla sorgente delle righe: `tableSort`, `tableFilterInto` (con `TableTest` per una riga sola), `tableValues`, `tableFilterText`, `tableGroupsBuild`; prima di `menu-extra.h` |
 | `listing.cpp` | lettura delle cartelle su thread di lavoro, chiavi di ordinamento naturale |
 | `zip.cpp` | archivi zip in sola lettura: directory centrale (zip64), albero delle cartelle in memoria, inflate e CRC nostri, estrazione su un thread |
 | `lnk.cpp` | lettore dei collegamenti di Windows (.lnk), senza la shell; percorsi di rete di Windows |
-| `menu-extra.h` | i campi di [z]f nel menu del motore (`MenuExtra`), con `SideItem` e `ColValue` che le servono; prima di `core/ui.h` |
+| `menu-extra.h` | i campi di [z]f nel menu del motore (`MenuExtra`), con `SideItem` che gli serve; prima di `core/ui.h` |
 | `core/ui.h` | lo stato dell'interfaccia di una finestra (`UiState`, `UI`), il menu (`PopupMenu`, `MenuItem`), `HoverFade`, `px()`, l'altezza di una riga (`rowHeightNow`) |
 | `core/anim.h` | le animazioni: `approach`, `hoverFadeUpdate`/`hoverAlpha`/`hoverFadeMoved`, `easeOut` |
 | `core/app-richiami.h` | i richiami: ciò che il motore chiede all'app, dichiarato qui e definito da [z]f (`appMenuExec`, `appItemIcon`, `appTipBuild`, `appSettingsText`, `appShortcuts`, `notice`…), ognuno con chi lo chiama |
@@ -204,7 +205,7 @@ avviso e F12: se un file di `core/` usa qualcosa di [z]f, non compila.
 | `core/hybrid.cpp` | WARP all'avvio, poi passaggio alla GPU (`appBusy` dice se l'app è in un trascinamento, `appDeviceChanged` le passa il device nuovo); il device di una finestra che parte (`winGfxStart`); la finestra figlia che disegna (`viewRegister`); GPU persa, ricreata una volta per tutte |
 | `core/loop.cpp` | il frame (`render`: tempo, animazioni, Present, attesa del vsync; il contenuto lo disegna l'app con `appDrawWindow`), il ciclo dei messaggi (`loopStep`), `noteVsyncWait`, i messaggi comuni della finestra (`uiWndProc`: area non client, dimensione, DPI, GPU, i timer del motore, i risultati delle icone e dell'aggiornamento, il riavvio, le impostazioni dalle altre finestre, `WM_DESTROY` per l'aggiornamento) chiamati prima di quelli dell'app (`appWndProc`) da `uiWindowProc`, con la misura dei messaggi lenti |
 | `app.h` / `app.cpp` | stato (`App`, con la base `UiState` dell'interfaccia e la base `PaneState` del riquadro attivo: `ListPane` della lista, `ListNav` della sua navigazione, schede e anteprima); layout, selezione, filtro, navigazione, ricariche |
-| `columns.cpp` | colonne della lista: ordine, titoli, testo delle celle, quali si vedono, estensioni nascoste; valori di una colonna per il filtro e i gruppi (`groupsBuild`) |
+| `columns.cpp` | colonne della lista: ordine, titoli, testo delle celle, quali si vedono, estensioni nascoste; le voci di una cartella come righe della tabella del motore (`FileRows`: confronto dell'ordinamento, `sortListing`, valore di una voce in una colonna con `colBucket`, testo e ordine dei valori) |
 | `dirsize.cpp` | dimensione totale delle cartelle su un thread (urgenti per il tooltip, coda di sfondo per la colonna), cache |
 | `links.cpp` | colonna Destinazione dei collegamenti: destinazioni lette su un thread, cache, clic ("Apri percorso file") |
 | `watch.cpp` | aggiornamento in tempo reale (`ReadDirectoryChangesW`), compresi spostamento ed eliminazione della cartella aperta; la cartella dell'anteprima (`previewWatch`) |
@@ -891,35 +892,62 @@ avviso e F12: se un file di `core/` usa qualcosa di [z]f, non compila.
   spazio di allineamento della voce; la data di creazione porta la voce da 40 a 48 byte.
   Le estensioni nascoste accorciano solo il testo disegnato (`shownLen`): nomi, filtro e percorsi
   restano interi.
-- **Filtro per colonna** (`columns.cpp`):
+- **La tabella** (`core/table.h`; le colonne e le righe generiche sono nel piano del motore):
+  ordine, filtro per testo e per colonna, valori di una colonna con i conteggi e gruppi lavorano su
+  righe qualsiasi, indicate con il loro indice. Lo stato è `TableState` (ordine, vista, selezione,
+  scorrimento, filtri, gruppi, ordinamento), che `TabList` eredita: il codice di [z]f scrive
+  `A.view`, `A.colFilter`, e una scheda la scambia intera (`tabSwap`).
+  - **La sorgente delle righe è un parametro di template:** `tableSort`, `tableFilterInto`,
+    `tableValues`, `tableGroupsBuild` e `tableFilterText` chiedono a una struttura dell'app il
+    confronto (`less`), il valore di una riga in una colonna (`bucket`, una `TableBucket`: chiave e
+    testo), il testo e l'ordine dei valori, se una colonna è di bit (Attributi: la riga sta in ogni
+    suo bit) e quali si raggruppano. In [z]f è `FileRows` (`columns.cpp`), con le voci di un
+    `Listing` e il `ColCtx` preparato per le colonne che le si chiedono.
+  - *Perché un template e non una funzione per colonna dietro un puntatore:* ordinare 100.000 voci
+    chiama il confronto circa 1,7 milioni di volte, e il compilatore lo espande dentro `std::sort`
+    come un confronto scritto sul posto; l'alternativa è in `idee.md`.
+  - **`FileRows` tiene il puntatore alle voci** (`E`): passando ogni volta da `Listing::e`,
+    ordinare 100.000 voci costava circa 2 ms in più. Senza colonne da preparare non legge niente di
+    `App`: `sortListing` la usa anche sul thread di lettura.
+  - **Misurato** (`prove\tabella-misura.cpp`: la unity build vera, un `Listing` finto di 100.000
+    voci, mediana di 20 giri, poi di 5 esecuzioni; Ryzen 9 7900, dicembre 2026): ordinare (`resort`,
+    con la vista) per Nome 43,3 ms, Data 20,9, Dimensione 26,6, Tipo 50,4; filtro per nome 1,21, di
+    Tipo 2,29, di Data 2,72; valori di Tipo 3,6, di Data 2,69; gruppi per Tipo 3,81, Data 2,93,
+    Dimensione 1,72. Rispetto al confronto scritto dentro `sortListing`, misurato insieme: uguale
+    entro il rumore, tranne Data (+3%, 0,6 ms).
+  - **`tabella-misura.exe verifica`** scrive un'impronta di 106 risultati (ordini in tutte le
+    colonne e nei due versi, filtri, valori, testi del filtro, gruppi aperti e chiusi, Questo PC):
+    due versioni del codice danno le stesse righe se si comportano allo stesso modo.
+- **Filtro per colonna** (`columns.cpp` per le chiavi, `core/table.h` per il filtro):
   - **Chiavi:** `colBucket(col, voce, ctx)` dice in quale valore di una colonna sta una voce, con
     una chiave che non dipende dalla lettura (un periodo, un anno, una fascia, un bit d'attributo;
     per Tipo l'estensione come testo, puntata dentro `Listing::lower`). *Perché le chiavi e non le
     etichette:* il confronto per voce resta un bit o un `wcscmp`, e il filtro sopravvive a una
     rilettura della stessa cartella.
-  - **Il filtro** (`ColFilter`: le chiavi scelte per colonna, le estensioni in ordine) è della
-    lista come quello per nome: sta in `App`, si scambia con `TabState` (`tabSwap`) e con
-    `ListPane` (`paneSwap`), si azzera in `onListing` e resta con le ricariche, che passano da
-    `applyFilter`.
-  - **`filterInto`** applica il filtro per nome e poi quelli delle colonne (`colMatchInit` una
-    volta, `colMatches` per voce: le chiavi sotto 64 come bit, le estensioni con la ricerca
-    binaria); saltando una colonna dà le voci da contare nel suo menu (`colValues`), così i numeri
-    non cambiano mentre si spunta.
+  - **Il filtro** (`TableFilter`: le chiavi scelte per colonna e, per ogni colonna, i testi scelti
+    in ordine con la loro chiave; in [z]f solo Tipo ha testi, le estensioni) è della lista come
+    quello per nome: sta in `App`, si scambia con `TabState` (`tabSwap`) e con `ListPane`
+    (`paneSwap`), si azzera in `onListing` e resta con le ricariche, che passano da `applyFilter`.
+  - **`tableFilterInto`** applica il filtro per nome e poi quelli delle colonne (`tableMatchInit`
+    una volta, `tableMatches` per voce: le chiavi sotto 64 come bit, i testi con la ricerca
+    binaria); saltando una colonna dà le voci da contare nel suo menu (`tableValues`), così i
+    numeri non cambiano mentre si spunta. Il menu prepara una `FileRows` sola per gli altri filtri
+    e per i valori della colonna.
   - **`ColCtx`** prepara una volta per applicazione ciò che serve oltre alla voce: gli inizi dei
     periodi in ora locale come FILETIME UTC (`TzSpecificLocalTimeToSystemTime`, e una tabella
     degli inizi d'anno dal 1980; prima del 1980 si calcola voce per voce) e i totali delle cartelle
     già contati (`dirSizeTotals`);
     - `applyFilter` ne prepara uno solo per filtro e gruppi (`viewCtxCols`: le colonne filtrate e
-      quella dei gruppi), passato a `filterInto` e a `groupsBuild`: con filtro e gruppi per
-      Dimensione i totali si leggono una volta, cioè una presa di `DS.lock` e 30.732 ricerche in
-      WinSxS invece di due.
+      quella dei gruppi), nella `FileRows` passata a `tableFilterInto` e a `tableGroupsBuild`: con
+      filtro e gruppi per Dimensione i totali si leggono una volta, cioè una presa di `DS.lock` e
+      30.732 ricerche in WinSxS invece di due.
   - **Totali che arrivano:** con il filtro per Dimensione un totale può cambiare la vista:
     `onDirSize` arma un timer (al più una volta ogni `DS_REFILTER`, 250 ms) e `refilterQuiet`
     rifiltra senza far scorrere la lista (`viewUsesDirTotals`: anche con i gruppi per Dimensione);
     - le cartelle non ancora contate stanno in "Cartelle", spesso fuori dalla vista:
       `dirSizeQueueCurrent` mette in coda, dopo quelle visibili, anche le cartelle che passano gli
-      altri filtri (`filterInto` senza Dimensione), altrimenti non entrerebbero mai; accendere o
-      spegnere la dimensione delle cartelle rifiltra prima di rifare la coda;
+      altri filtri (`tableFilterInto` senza Dimensione), altrimenti non entrerebbero mai;
+      accendere o spegnere la dimensione delle cartelle rifiltra prima di rifare la coda;
     - *perché 250 ms e non `WATCH_BATCH`:* in WinSxS un rifiltro con filtro e gruppi per Dimensione
       costa circa 6,4 ms (le ricerche di 30.732 cartelle nella cache dei totali); ogni 50 ms, per
       tutto il conto, sarebbe più del 10% del thread UI, ogni 250 ms circa il 3%. Se non bastasse: i
@@ -932,15 +960,16 @@ avviso e F12: se un file di `core/` usa qualcosa di [z]f, non compila.
     di una cartella); le altre schede si ricaricano, e quindi si rifiltrano, quando tornano attive.
   - **Il menu resta aperto:** `MenuItem::keep` (voce a spunta): `appMenuExec` cambia la spunta e non
     chiude; il doppio clic su un menu aperto conta come un clic in più (`WM_LBUTTONDBLCLK`).
-- **Gruppi** (`columns.cpp` per la tabella, `app.cpp` per la geometria; comportamento in DESIGN
-  §7, "Gruppi"):
+- **Gruppi** (`core/table.h` per la tabella dei gruppi, `app.cpp` per la geometria; comportamento
+  in DESIGN §7, "Gruppi"):
   - **Stato:** `A.groupCol` è della cartella (`viste.txt`, terza colonna con la chiave di `kCols`;
-    `FolderView::group`), `A.groupClosed` (i valori chiusi, come `ColValue`) della scheda; tutti e
+    `FolderView::group`), `A.groupClosed` (i valori chiusi, come `TableValue`) della scheda; tutti e
     due si scambiano con `TabState` e `ListPane`, e l'anteprima di una cartella non ha gruppi.
-  - **`groupsBuild`**, chiamata da `applyFilter` dopo `filterInto`: `colBucket` per ogni voce della
-    vista, i valori contati con `ColTally` (lo stesso contatore del menu del filtro, `colValues`),
-    ordinati con `colValueBefore` (rovesciato se la lista è ordinata per la stessa colonna al
-    contrario), poi la vista riordinata per gruppo con un ordinamento stabile per rango in O(n):
+  - **`tableGroupsBuild`**, chiamata da `applyFilter` dopo `tableFilterInto`: `colBucket` per ogni
+    voce della vista, i valori contati con `TableTally` (lo stesso contatore del menu del filtro,
+    `tableValues`), ordinati con `colValueBefore` (rovesciato se la lista è ordinata per la stessa
+    colonna nel verso opposto a quello dei valori, `FileRows::valueDesc`: le date vanno dal più
+    recente), poi la vista riordinata per gruppo con un ordinamento stabile per rango in O(n):
     dentro un gruppo resta l'ordinamento della lista;
     - ogni `Group` dice valore, `first` e `n` nella vista (0 se chiuso: le sue voci escono dalla
       vista come col filtro, quindi selezione, Ctrl+A e contatori non le vedono senza codice in
@@ -961,7 +990,7 @@ avviso e F12: se un file di `core/` usa qualcosa di [z]f, non compila.
   - **Clic sull'intestazione** (`groupToggle`): vale al rilascio, come la destinazione di un
     collegamento, e rifiltra con `refilterQuiet`, così la lista non scorre. `A.groupClickAt`: un
     doppio clic non apre la voce che, chiudendo un gruppo in fondo, finisce sotto il mouse.
-  - **Misura:** il tempo di `groupsBuild` più `groupsPlace` è `A.groupMs`: riga "gruppi" di F12
+  - **Misura:** il tempo di `tableGroupsBuild` più `groupsPlace` è `A.groupMs`: riga "gruppi" di F12
     (con il numero di gruppi) e "gruppi lenti" nel registro oltre `LOG_MSG`.
 - **Colonne ridimensionabili** (`listmouse.cpp`): il doppio clic su un bordo adatta la colonna
   senza formattare ogni voce, perché le date hanno tutte la stessa forma, per le dimensioni basta
@@ -2960,9 +2989,9 @@ elementi 3,6 ms sul thread (mandarli nel Cestino 98 ms).
     - una Nuova cartella che aspetta ancora la rilettura per la rinomina resta sua: la copia non le
       prende cursore e rinomina (e Annulla non le prende la rinomina).
   - **Se la copia non si vede**, `listReload` lo dice con un avviso, col motivo vero ("Copia
-    creata: note (6).txt, nascosta dal filtro" o "…, in un gruppo chiuso": `filterTestPass` sulla
-    sola voce, lo stesso controllo di `filterInto`), dal testo lasciato in `A.selectAfterNote` o
-    `PV.selectNote`; con più copie "Copie create, la prima è …" (`copiesHere`, solo le "nome (N)");
+    creata: note (6).txt, nascosta dal filtro" o "…, in un gruppo chiuso": `tableTestPass` sulla
+    sola voce, lo stesso controllo di `tableFilterInto`), dal testo lasciato in `A.selectAfterNote`
+    o `PV.selectNote`; con più copie "Copie create, la prima è …" (`copiesHere`, solo le "nome (N)");
     - anche quando il cursore non ci va perché intanto, nella stessa lista e scheda
       (`selMarkSameList`), si è cambiata selezione (un filtro scritto durante la copia, un gruppo
       chiuso): allora la rilettura dà solo l'avviso, se la copia è nascosta, e il cursore resta

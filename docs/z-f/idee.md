@@ -131,14 +131,15 @@ di tenerlo così il 2/12 (DESIGN §7, "Rettangolo di selezione").
 ### Cartelle e file mescolati nell'ordinamento (Zyruel, 02/12/2026)
 
 Oggi le cartelle stanno sempre in cima, con ogni colonna e in tutti e due i versi
-(`sortListing`, `listing.cpp`): il verso inverte l'ordine solo dentro le cartelle e dentro i file.
+(`FileRows::less`, `columns.cpp`): il verso inverte l'ordine solo dentro le cartelle e dentro i
+file.
 Un'opzione per mescolarle servirebbe soprattutto con Data modifica: un elenco solo di ciò che è
 cambiato da poco, cartelle comprese.
 
 - **Cosa servirebbe:** un interruttore nel pannello delle opzioni, salvato in `impostazioni.txt`;
-  `sortListing` salta il confronto "cartelle sempre prima" quando è acceso. Lo stesso ordine nel
-  contenuto di una cartella mostrato in anteprima (`preview.cpp`, "ordinato come la lista") e da
-  ricontrollare con i gruppi (`groupsBuild`).
+  il confronto di `FileRows::less` (`columns.cpp`, quello di `sortListing`) salta "cartelle sempre
+  prima" quando è acceso. Lo stesso ordine nel contenuto di una cartella mostrato in anteprima
+  (`preview.cpp`, "ordinato come la lista") e da ricontrollare con i gruppi (`tableGroupsBuild`).
 - **Frena:** con Nome e Tipo mescolare serve a poco (le cartelle non hanno estensione); con
   Dimensione le cartelle di cui non si conosce ancora il totale valgono 0 e finirebbero tra i file
   vuoti. La data di una cartella cambia quando si aggiunge, toglie o rinomina qualcosa
