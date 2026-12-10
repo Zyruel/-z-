@@ -1,5 +1,5 @@
 # 089 · [z]t sul motore del 086: avvio, barra della lista, F12, larghezze, tooltip
-Stato: bozza · Dopo: — (086 chiuso) · In parallelo con: — · Esecuzione: Sonnet, sforzo alto · Ramo: `dev-zt`, in `-z-\.claude\worktrees\z-t`
+Stato: in corso · ramo `dev-zt` · Dopo: — (086 chiuso) · In parallelo con: — · Esecuzione: Sonnet, sforzo alto · Ramo: `dev-zt`, in `-z-\.claude\worktrees\z-t`
 
 ## Obiettivo
 `app/z-t/` non ha più copie di `core/` né di `app/z-f/` per i cinque punti del 086: [z]t li
