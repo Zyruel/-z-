@@ -127,6 +127,26 @@ costo di collegamento. Ogni modulo comincia con una riga che dice cosa fa; le di
 condivise sono in `app.h`. I file del motore della suite stanno in `core/` (in tabella con il
 percorso), quelli di [z]f in `app/z-f/`; `build.bat z-f` compila `app\z-f\z-f.cpp`.
 
+**Lo stato dell'interfaccia** (`core/ui.h`): `UiState` ha i campi che servono a ogni app (finestra,
+scala, tema, frame e animazioni, GPU, tempi del frame e F12, avvio, impostazioni condivise tra le
+finestre, aggiornamento, misure comuni del layout, il menu); il motore lo legge con `UI`
+(`t_ui`, `ZF_WIN` come `A`) e `px()` usa `UI.scale`. Così le funzioni del motore possono stare in
+`core/` senza conoscere `App`.
+
+`App` eredita `UiState` e `PaneState` (`struct App : UiState, PaneState`): il codice di [z]f
+continua a scrivere `A.scale`, `A.dirty`, `A.menu`, perché è lo stesso oggetto; `winStateNew`
+imposta `t_ui = t_app`, `winStateFree` lo azzera. `UiState` non è nel `PaneState`, quindi
+`paneSwap`, `PaneScope` e `PaneOn` non la scambiano: è della finestra. Perché una base e non un
+nome nuovo per lo stato comune (`UI.scale` in tutto [z]f): nessuna riga di [z]f cambia.
+
+Il menu è di `core/` (`PopupMenu`, `MenuItem`, `HoverFade`); i campi del menu che sono solo di
+[z]f (`side`, `preview`, `forPath`, `vals`) sono nella base `MenuExtra` (`menu-extra.h`, prima di
+`core/ui.h`), e si scrivono `A.menu.side` come gli altri. Una base e non un campo `MenuExtra`
+dentro `PopupMenu`, che sarebbe `A.menu.x.side` (le due alternative sono in `idee.md`).
+
+Misurato (10/12/2026, `avvio-confronto.sh`, 10 giri): contenuto 38,8 ms, frame 0,08 ms; l'exe
+release 1.760.256 byte.
+
 | Modulo | Cosa contiene |
 |---|---|
 | `id.h` | chi è l'app: `ZF_VERSION`, `ZF_ID`, il nome del registro `ZF_LOG_NAME`; prima di `core/base.h`, senza tipi di Windows |
@@ -139,7 +159,9 @@ percorso), quelli di [z]f in `app/z-f/`; `build.bat z-f` compila `app\z-f\z-f.cp
 | `listing.cpp` | lettura delle cartelle su thread di lavoro, chiavi di ordinamento naturale |
 | `zip.cpp` | archivi zip in sola lettura: directory centrale (zip64), albero delle cartelle in memoria, inflate e CRC nostri, estrazione su un thread |
 | `lnk.cpp` | lettore dei collegamenti di Windows (.lnk), senza la shell; percorsi di rete di Windows |
-| `app.h` / `app.cpp` | stato (`App`, con la base `PaneState` del riquadro attivo: `ListPane` della lista, `ListNav` della sua navigazione, schede e anteprima); layout, selezione, filtro, navigazione, ricariche |
+| `menu-extra.h` | i campi di [z]f nel menu del motore (`MenuExtra`), con `SideItem` e `ColValue` che le servono; prima di `core/ui.h` |
+| `core/ui.h` | lo stato dell'interfaccia di una finestra (`UiState`, `UI`), il menu (`PopupMenu`, `MenuItem`), `HoverFade`, `px()` |
+| `app.h` / `app.cpp` | stato (`App`, con la base `UiState` dell'interfaccia e la base `PaneState` del riquadro attivo: `ListPane` della lista, `ListNav` della sua navigazione, schede e anteprima); layout, selezione, filtro, navigazione, ricariche |
 | `columns.cpp` | colonne della lista: ordine, titoli, testo delle celle, quali si vedono, estensioni nascoste; valori di una colonna per il filtro e i gruppi (`groupsBuild`) |
 | `dirsize.cpp` | dimensione totale delle cartelle su un thread (urgenti per il tooltip, coda di sfondo per la colonna), cache |
 | `links.cpp` | colonna Destinazione dei collegamenti: destinazioni lette su un thread, cache, clic ("Apri percorso file") |
@@ -292,7 +314,7 @@ percorso), quelli di [z]f in `app/z-f/`; `build.bat z-f` compila `app\z-f\z-f.cp
     `UH`, `I`, `TH`, `DSW`) e i loro `static` (osservatori, menu, barra laterale, appunti, zip…)
     sono `thread_local`; le strutture con vettori, stringhe e mappe sono puntatori `thread_local`,
     creati tutti da `winStateNew` (`main.cpp`) e usati col nome di sempre attraverso `ZF_WIN`
-    (`base.h`); i valori semplici sono `thread_local` diretti, con inizializzazione costante;
+    (`base.h`); `UI` non è creato a parte, è la base `UiState` di `A`; i valori semplici sono `thread_local` diretti, con inizializzazione costante;
   - restano del processo le cache e le loro code (`IS`, `THS`, `DS`, `LK`, zip), impostazioni e
     scritture (`g_saveLock`…), le modifiche ai profili in attesa di scrittura (`g_profOps`, numerate
     da `g_profOpGen`), la sessione in `schede.txt` (`g_session`, `g_sessionLock`, `tabs.cpp`),

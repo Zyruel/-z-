@@ -168,6 +168,7 @@ static LRESULT onCopyData(const COPYDATASTRUCT* cd) {
 // se arrivano messaggi (WM_NCHITTEST) prima del primo layout
 static void winStateNew() {
     t_app = new App();
+    t_ui = t_app; // la base UiState di App: lo stato che il motore legge con UI (core/ui.h)
     t_f = new GlyphCache();
     t_fi = new IconFont();
     t_fm = new MonoFont();
@@ -217,6 +218,7 @@ static void winStateFree() {
     oleDone();
     appIconRelease();
     winDelete(t_app);
+    t_ui = nullptr; // era dentro App
     winDelete(t_f);
     winDelete(t_fi);
     winDelete(t_fm);

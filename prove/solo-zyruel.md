@@ -94,6 +94,13 @@ passata sola, con `prove\dev.bat` e una cartella di prova (`prove/cartella.sh`).
   Integrazione con Windows): l'interruttore si accende e si spegne, e la nota, più lunga di prima,
   si legge intera e va a capo bene.
 
+## Lo stato dell'interfaccia in UiState (prompt 067, z-f-dev, dicembre 2026)
+
+- (Zyruel) **Ogni finestra con la sua scala:** con i due schermi a scale diverse (il 10/12 erano
+  tutti e due a 96 DPI), due finestre dello stesso processo (Ctrl+N), una per schermo: testo e
+  misure giusti in tutte e due, anche dopo aver spostato una finestra sull'altro schermo; il menu
+  del launcher aperto sull'altro schermo con la scala di quello.
+
 ## Il lavoro sui thread, gli altri moduli (prompt 062, z-f-dev, dicembre 2026)
 
 Provati da Claude il 10/12 a schermo: WinSxS con la colonna Dimensione, l'anteprima (JSON,

@@ -54,9 +54,9 @@ ciascuno, quello sulle sole righe nuove 109k.
 
 Fette (ogni nome è `app/z-f/<nome>.cpp`, salvo dove c'è la cartella o l'estensione):
 
-- **A**: tutto `core/` (`base.h`, `work.h`, `theme.h`, `gfx.cpp`, `text.cpp`, `shader.hlsl`), con
-  le sole regole comuni (sezione 3, "Comuni e di [z]f"); di [z]f `main`, `launcher`, `app`,
-  `app.h`, `id.h`, `messaggi.h`, `render`, `chrome`, `hybrid`, `settings`, `integration`,
+- **A**: tutto `core/` (`base.h`, `work.h`, `theme.h`, `ui.h`, `gfx.cpp`, `text.cpp`,
+  `shader.hlsl`), con le sole regole comuni (sezione 3, "Comuni e di [z]f"); di [z]f `main`,
+  `launcher`, `app`, `app.h`, `menu-extra.h`, `id.h`, `messaggi.h`, `render`, `chrome`, `hybrid`, `settings`, `integration`,
   `columns`;
 - **B**: `input`, `listmouse`, `menu`, `options`, `goto`, `tooltip`, `sidebar`, `crumbs`, `tabs`,
   `tabdrag`, `panes`, `profiles`;
@@ -215,7 +215,7 @@ c'è niente di [z]f: un nome di [z]f (`A.`, `ZF_VERSION`, `WinLive`, un `WM_APP_
   background (ARCHITETTURA, "Regole comuni del codice": come `WATCH_BATCH`, `SIDE_RELOAD`, `ZIP_TEMP_KEEP`) stanno in
   `theme.h`, non in costanti locali del modulo. Eccezioni scritte: i `+ 1`/`- 1`/`- 2` di 1 px per
   le linee, `ROW_EXTRA` arrotondato con `lroundf`, le metà per centrare (`* 0.5f`, `/ 2`), la
-  scala stessa (`A.scale`). Costanti che non sono visive né tempi (id dei controlli di Windows,
+  scala stessa (`A.scale`, in `core/` `UI.scale`). Costanti che non sono visive né tempi (id dei controlli di Windows,
   dimensioni di buffer) restano dove servono.
 - **Animazioni** solo con `approach`, `hoverFadeUpdate`/`hoverAlpha`, `easeOut`, `fadeA`, con le
   costanti `ui::TAU_*` e `ui::DUR_*`, sotto i 150 ms; ogni animazione imposta `A.animActive`

@@ -207,7 +207,10 @@ voci normali del registro (sezione 6).
   di `%APPDATA%\z-f-dev` a processo finito, stampa le righe nuove del registro; vuole una build
   con `ZF_DEV` (`--exe` per un'altra), parte solo a PC fermo da 20 s e senza altri z-f-dev aperti
   (`--forza` salta questi due: i tasti della prova stessa contano come uso del PC, quindi una prova
-  subito dopo un'altra lo vuole) e si ferma se davanti non c'è una sua finestra. Gli aiuti (avvia, nuova, posa, davanti, tasto, scrivi, rotella, cattura,
+  subito dopo un'altra lo vuole) e si ferma se davanti non c'è una sua finestra. Con il PC fermo da
+  ore (Zyruel lontano) una finestra nuova non va davanti e la prova si ferma con ogni build (prompt
+  067, anche quella di prima): due finestre dello stesso processo senza tastiera si hanno col menu
+  del launcher dentro un [z]f acceso (`icona-prova.py clic`, anche su un altro schermo). Gli aiuti (avvia, nuova, posa, davanti, tasto, scrivi, rotella, cattura,
   diversi, png, memoria, chiudi) si usano da uno script dello scratchpad con
   `runpy.run_path(…)["Prova"]()`, come scritto in cima. Per mettere davanti una finestra serve
   `davanti` (un Alt vero): `SetWindowPos(HWND_TOP, SWP_NOACTIVATE)` da un altro processo torna 1

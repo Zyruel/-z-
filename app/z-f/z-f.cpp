@@ -17,6 +17,8 @@
 #include "listing.cpp"// lettura cartelle e ordinamento
 #include "zip.cpp"    // archivi zip in sola lettura: elenco, inflate, estrazione
 #include "lnk.cpp"    // lettore dei collegamenti (.lnk), senza la shell
+#include "menu-extra.h" // i campi di [z]f nel menu del motore (prima di core/ui.h)
+#include "../../core/ui.h" // stato dell'interfaccia di una finestra (UiState, UI), menu, px()
 #include "app.h"      // stato e dichiarazioni condivise
 #include "columns.cpp" // colonne della lista: ordine, titoli, contenuto, quali si vedono
 #include "app.cpp"    // layout, selezione, navigazione, ricariche

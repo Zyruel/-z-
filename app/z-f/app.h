@@ -43,11 +43,7 @@ enum MenuId { M_OPEN = 1, M_OPENWITH, M_CUT, M_COPY, M_PASTE, M_COPYPATH, M_RENA
 // "Questo PC" per la shell: è una cartella virtuale, la si raggiunge col suo CLSID
 static const wchar_t kThisPc[] = L"::{20D04FE0-3AEA-1069-A2D8-08002B30309D}";
 
-// Menu contestuale nostro: disegnato come il resto dell'interfaccia, si apre in un frame
-// id 0 = separatore. icon: 0 nessuna, 1 cartella, 2 unità (path in PopupMenu::paths), 3 segno di
-// spunta (la scelta attuale). dim: elemento nascosto. keep: voce a spunta, il clic la cambia e il
-// menu resta aperto (si sceglie più di un valore: il filtro di una colonna)
-struct MenuItem { const wchar_t* label; const wchar_t* keys; int id; bool enabled; int icon = 0; bool dim = false; bool keep = false; };
+// I tipi del menu nostro (PopupMenu::kind; il menu è in core/ui.h, i campi di [z]f in menu-extra.h).
 // TEXT: il testo dell'anteprima; HEADER: le colonne, dall'intestazione; FILTER: il filtro di una
 // colonna (target); GROUP: "Raggruppa per…"; POS: la posizione dell'anteprima, da non confondere con
 // PopupMenu::preview (un menu aperto nell'anteprima); PROFILE: la tendina dei profili (profiles.cpp);
@@ -55,9 +51,6 @@ struct MenuItem { const wchar_t* label; const wchar_t* keys; int id; bool enable
 enum { MENU_LIST, MENU_SIDE, MENU_TAB, MENU_CRUMB, MENU_DROP, MENU_VIEW, MENU_PREVIEW_POS, MENU_HEADER, MENU_FILTER, MENU_GROUP, MENU_TEXT,
        MENU_PROFILE, MENU_LAUNCHER };
 
-// Valore di una colonna nel filtro (columns.cpp, colBucket): la chiave e, per un'estensione di
-// Tipo, l'estensione in minuscolo
-struct ColValue { uint32_t key = 0; std::wstring ext; };
 // Filtro per colonna (columns.cpp): per ogni colonna le chiavi dei valori scelti, per Tipo anche le
 // estensioni scelte (minuscole, in ordine per la ricerca binaria). Vuoto: la colonna non filtra. È
 // della lista, come il filtro per nome: si scambia con le schede e con l'anteprima
@@ -76,59 +69,6 @@ struct Group { ColValue v; int first = 0, n = 0, total = 0; bool closed = false;
 // Un passo della cronologia: la cartella e la voce che era sotto il cursore lasciandola, che
 // Indietro e Avanti ritrovano per nome ("" = la prima)
 struct HistStep { std::wstring path, sel; };
-// Voce della barra laterale (preferito, unità o percorso di rete). Unità e percorsi di rete stanno
-// insieme in A.drives, sotto Questo PC: le unità hanno drive, i percorsi di rete place.
-struct SideItem {
-    std::wstring label, path;
-    std::wstring fs;              // file system dell'unità (NTFS, exFAT, ...)
-    std::wstring unc;             // unità o percorso di rete: \\server\condivisione
-    bool drive = false;
-    bool place = false;           // percorso di rete di Windows (netPlacesRead): path è dove porta
-    // Preferito che è un file (uno zip compreso): scritto in preferiti.txt quando si aggiunge, così il
-    // primo frame lo sa senza il disco; i thread della barra lo correggono con gli attributi che leggono
-    bool file = false;
-    // Preferito: attributi letti dai thread della barra, per l'icona (0: non ancora;
-    // INVALID_FILE_ATTRIBUTES: letti, e il file non c'è)
-    DWORD attr = 0;
-    DWORD offErr = 0;             // di rete e non raggiungibile: l'errore dell'ultima lettura (sideOff)
-    // Quando si è saputo offErr (nowMs): una lettura delle voci lente partita prima di una navigazione
-    // non lo cambia più (sideOffSet, offCopy)
-    double offAt = 0;
-    UINT driveType = 0;
-    uint64_t total = 0, free = 0;
-};
-// Evidenziazione al passaggio del mouse che sfuma: entra la voce nuova, esce la precedente
-struct HoverFade { int cur = -1, prev = -1; float a = 0, pa = 0; };
-
-struct PopupMenu {
-    bool open = false, background = false, pressed = false;
-    // La pressione è il secondo clic di un doppio clic (WM_LBUTTONDBLCLK): la conferma sul posto
-    // dei profili non la prende per il secondo clic, come il cestino dei preferiti
-    bool pressedDbl = false;
-    float x = 0, y = 0, w = 0, h = 0, ih = 0, sepH = 0, pad = 0, vpad = 0;
-    int hot = -1;
-    HoverFade fade;      // la voce attiva entra in dissolvenza (DESIGN §5); da capo a ogni apertura
-    POINT screenPt = {}; // per "Altre opzioni…"
-    int kind = 0;        // MENU_LIST, MENU_SIDE, MENU_TAB
-    double openedAt = 0; // per la dissolvenza d'apertura
-    int target = -1;     // voce della barra laterale o scheda a cui si riferisce
-    // MENU_SIDE: la voce stessa, ritrovata per percorso e tipo quando si esegue (sideFind): una
-    // rilettura della barra a menu aperto (un'unità collegata, un'altra disconnessa) sposta gli indici
-    SideItem side;
-    bool preview = false; // della lista dell'anteprima (voci, sfondo, vista): si esegue nel suo PaneScope
-    std::wstring forPath;  // …e di questa sua cartella: se intanto è cambiata, non si esegue
-    std::vector<MenuItem> items;
-    // Menu con voci dinamiche (sottocartelle): le etichette vivono qui (deque: indirizzi stabili)
-    std::deque<std::wstring> labels;
-    std::vector<std::wstring> paths; // percorso di ogni voce, stesso indice di items
-    std::vector<ColValue> vals;      // MENU_FILTER: il valore di ogni voce, stesso indice di items (la prima è "Tutti")
-    // Scorrimento, se le voci non stanno nella finestra: prima voce e quante se ne vedono; per la
-    // barra (menuScrollPx), altezza di tutte le voci e della parte visibile all'ultima posizione,
-    // calcolate da menuPlace
-    int first = 0, visible = 0;
-    float allH = 0, lastPageH = 0;
-    float iconW = 0;
-};
 
 // La parte di una lista che è anche di una scheda: cartella, voci, selezione, scorrimento, filtri,
 // gruppi, ordinamento, vista. Base di ListPane (la lista) e di TabState (la scheda non attiva):
@@ -390,26 +330,11 @@ struct TabDragState {
     bool busy() const { return armed || on; } // col tasto sinistro in mano ai tasti del mouse, alla rotellina e ai tasti laterali non si risponde
 };
 
-// Lo stato di una finestra. Il riquadro attivo (lista principale, navigazione, schede, anteprima)
-// sta nella base PaneState, scritta anche lei con A.
-struct App : PaneState {
+// Lo stato di una finestra. Lo stato dell'interfaccia (finestra, scala, tema, frame, GPU, F12, menu…)
+// è nella base UiState (core/ui.h), che il motore legge con UI; il riquadro attivo (lista principale,
+// navigazione, schede, anteprima) nella base PaneState. Tutte e due si scrivono anche con A.
+struct App : UiState, PaneState {
     TabDragState tdrag;       // scheda trascinata (tabdrag.cpp)
-    HWND hwnd = nullptr;      // finestra principale (riceve tutto l'input)
-    PopupMenu menu;
-    bool menuWin = false;     // la finestra è il menu del launcher (launcher.cpp): disegna solo il menu, niente lista né barre
-    HWND viewWnd = nullptr;   // finestra figlia su cui disegna la swapchain corrente
-    HINSTANCE inst = nullptr;
-    bool switched = false;    // ibrido: già passati alla GPU?
-    bool gpuLost = false;     // device perso (driver reimpostato): non si disegna finché non c'è il nuovo
-    int gpuRegainTries = 0;   // tentativi falliti di tornare alla GPU da un WARP suo (GPU_REGAIN_TRIES)
-    bool warpPending = false; // il WARP suo si sta creando su un thread (WM_APP_WARP)
-    bool ownWarp = false;    // dopo una perdita (la swapchain non si crea sul device nuovo) o all'avvio (il device del processo non va per questa finestra): la finestra ha un WARP suo e un timer riprova la GPU
-    bool firstGpuPresent = false; // il prossimo Present è il primo su una swapchain nuova della GPU (log)
-    int gpuRecoveries = 0;    // device ricreati dopo una perdita (F12)
-    double gpuReadyAt = 0, lastInputAt = 0;
-    bool inSizeMove = false;  // la finestra si sta spostando o ridimensionando
-    double warpDevMs = 0, warpSwapMs = 0, switchAt = 0, switchCost = 0;
-    float scale = 1.0f;
 
     double groupMs = 0;               // F12: ultimo raggruppamento (in applyFilter)
     // Intestazione di un gruppo sotto il mouse (indice in groups) e premuta col tasto sinistro: il
@@ -426,54 +351,17 @@ struct App : PaneState {
     // Ora dell'ultimo clic su un'intestazione: chiudere un gruppo può far scorrere la lista (in fondo
     // il contenuto si accorcia), e il secondo clic di un doppio clic non deve aprire la voce finita sotto
     double groupClickAt = -1e9;
-    double menuMs = 0, ourMenuMs = 0;
-    int menuItems = 0;
     double verbMs = 0;   // comando della shell senza menu (Shift+Canc, Proprietà): preparazione sul thread
     int verbItems = 0;
 
-    double sortMs = 0, frameMs = 0, startupMs = 0;
-    double execMs = 0, presentMs = 0, execMax = 0; // misurati solo con F12 aperto
-    double gpuMs = 0, gpuMax = 0, prepMax = 0, presentMax = 0;
-    double ctxWaitMs = 0, ctxWaitMax = 0; // attesa del contesto D3D, preso da un'altra finestra (render)
-#ifdef ZF_DEV
-    std::vector<float> devFrames, devWaits; // frame e attese del contesto, riassunti alla chiusura (devFrameStats)
-#endif
-    double slowMsgMs = 0, waitMax = 0; UINT slowMsg = 0; int slowMsgCount = 0;
-    bool showStats = false;       // F12
+    double sortMs = 0;
     bool timesBar = false;        // barra dei tempi sopra la barra di stato (opzione, barra_tempi)
-    double statsOpenedAt = 0;     // per la dissolvenza d'apertura del pannello F12
-    float statsX = 0, statsY = 0, statsW = 0, statsH = 0; // pannello F12 all'ultimo frame (render.cpp; statsW 0: chiuso)
     double dropMs = 0, dropRegisterMs = 0; // trascinamento: ultimo rilascio (sul thread), registrazione OLE
     double dropUiMax = 0;         // trascinamento: chiamata più lenta sul thread dell'interfaccia
     // "Vai a" (F12): apertura, ricerca a ogni tasto, lettura delle sottocartelle sul thread
     double gotoOpenMs = 0, gotoSearchMs = 0, gotoSearchMax = 0, gotoReadMs = 0;
     int gotoCands = 0, gotoReadDirs = 0;
-    // Avvio: istanti misurati dalla creazione del processo (ms)
-    double stMain = 0, stWindow = 0, stGfx = 0, stFont = 0, stWait = 0, stFirst = 0;
-    double stActivate = -1;      // attivazione dopo il primo frame (primo fuoco: Windows avvia il Text Input Framework)
-    double iconMs = -1;          // ultima icona della finestra caricata (appIconSet: dopo il primo frame, cambio di DPI)
-    bool firstFrameDone = false;
-    bool dirty = true;
-    double lastFrame = 0;
-    bool trackingMouse = false;
 
-    int theme = THEME_SYSTEM;         // tema scelto (tema=sistema|scuro|chiaro); quello in uso è g_themeLight (theme.h)
-    // F12: themeApply (UI, lettura del registro compresa) prima della finestra e l'ultima volta dopo; se ha cambiato tema
-    double themeStartMs = -1, themeMs = -1;
-    bool themeChanged = false;
-    int themeLight = -1;              // tema della cornice e del fondo di questa finestra (themeApply); -1 prima della finestra
-    // impostazioni.txt prima del suo arrivo (settings.cpp, settingsSave): le impostazioni all'avvio e
-    // le chiavi cambiate intanto. Della finestra: ognuna legge il file al suo avvio
-    std::string setStart;
-    std::vector<std::string> setEarly;
-    std::string setShared;            // le impostazioni di [z]f come le conoscono le altre finestre (settingsShare)
-    // Per chiave, il numero d'ordine (winsShare) dell'ultimo cambio fatto qui: una riga da un'altra
-    // finestra con un numero più piccolo è più vecchia e non vale (settingsFromOther)
-    std::unordered_map<std::string, uint64_t> setSeq;
-
-    // Animazioni: brevi (≈ 60–150 ms) e solo con uno scopo. Disattivabili (animazioni=0).
-    bool animations = true;
-    bool animActive = false;          // qualcosa si sta ancora muovendo: serve un altro frame
     bool prevAnimating = false;
     HoverFade sideFade, tabFade;
     HoverFade tabBtnFade;             // + e × delle schede (0 = +, i + 1 = × della scheda i)
@@ -603,8 +491,8 @@ struct App : PaneState {
     uint64_t zipBytes = 0;
 
     // Layout (pixel, aggiornato a ogni frame; quello di ogni riquadro è in PaneState, quello della
-    // lista in ListPane)
-    float topH, headH, rowH, statusH, sbW, padX;
+    // lista in ListPane; rowH, statusH, sbW e padX sono in UiState)
+    float topH, headH;
     float timesH = 0;                 // barra dei tempi (0 se spenta)
     float footH = 0;                  // sotto la lista: barra dei tempi più barra di stato
     float tabH, sideW, sideTop, sideItemH;
@@ -618,7 +506,6 @@ struct App : PaneState {
     double tabClickAt = -1e18, tabClickPrev = -1e18; // gli ultimi due clic sulla barra delle schede: tabBarPress
     // Avvio, riapertura delle schede e riavvio dopo un aggiornamento (tabs.cpp, main.cpp)
     bool reopenTabs = false;   // riapri_schede: all'avvio si riaprono tutte le finestre con le loro schede (schede.txt)
-    bool mainInstance = false; // finestra principale, la prima del processo principale: legge schede.txt, controlla gli aggiornamenti
     bool sessionOn = false;    // partita (device creato): salva in schede.txt (sessionTouch)
     bool separateWindows = false; // finestre_separate: una cartella aperta da fuori apre una finestra nuova, non una scheda
     bool startDeferred = false; // avvio senza cartella: la prima aspetta di sapere se ci sono schede da riaprire
@@ -635,10 +522,6 @@ struct App : PaneState {
     bool restartOnExit = false; // aggiornamento: uscendo, [z]f si riapre con l'exe nuovo
     bool restartActive = false; // …ed era la finestra in primo piano: quella nuova lo sarà
     WINDOWPLACEMENT restartPlace = {};
-    // Aggiornamento (update.cpp), in impostazioni.txt
-    bool updAuto = true;       // aggiornamenti: controllo automatico una volta al giorno
-    int updBeta = -1;          // aggiornamenti_beta: 1 anche le beta, 0 solo le stabili, -1 come la versione in uso
-    long long updLast = 0;     // ultimo controllo riuscito, secondi Unix
     bool closePending = false; // chiusa durante un'operazione sui file: nascosta finché non finisce
     double shellObjMs = 0;     // ultimo oggetto per la selezione sul thread UI (Copia, Taglia, trascinamento)
 };
@@ -749,9 +632,6 @@ static bool tabDragMove(int x, int y, WPARAM wp); // tabdrag.cpp: movimento col 
 static bool tabDragUp();                  // tabdrag.cpp: tasto rilasciato (true: era un trascinamento, fatto)
 static bool tabDragEnd(bool commit);      // tabdrag.cpp: fine (commit: si rilascia dove si è); Esc e perdita del mouse annullano
 static void drawTabDrag(double dt);       // tabdrag.cpp: linea d'inserimento, guide, cartellino
-
-// Misura del tema (px a scala 100%) → pixel interi alla scala DPI corrente
-static inline float px(float v) { return floorf(v * A.scale); }
 
 static inline bool gridView() { return A.zoom >= ZOOM_ICONS; }
 static inline bool listView() { return A.zoom == ZOOM_LIST; }

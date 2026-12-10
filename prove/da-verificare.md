@@ -11,6 +11,20 @@ schermo (`/prove-schermo`) o con gli script. Le voci vecchie si segnano quando u
 le incontra. Le idee per dopo sono in `docs/z-f/idee.md`, le piccole cose da sistemare in
 `docs/z-f/da-sistemare.md`; le versioni vecchie sono in `build\` (`z-f-0.N.exe`).
 
+## Lo stato dell'interfaccia in UiState (prompt 067, z-f-dev, dicembre 2026)
+
+Provati il 10/12 senza tastiera: avvio e frame come prima (`avvio-confronto.sh`, 10 giri), il menu
+del launcher nel processo solo per il menu e dentro un [z]f acceso (secondo thread dello stesso
+processo, anche sul secondo schermo), disegnato. `finestre-prova.py tre` e `impostazioni` si sono
+fermate con tutte e due le build, la nuova e quella di prima ("davanti non c'è una finestra della
+prova"): il PC era fermo da ore e una finestra nuova non andava in primo piano. Due schermi a scale
+diverse: `solo-zyruel.md`, stessa sezione.
+
+- [ ] **Più finestre nello stesso processo:** `python -I -X utf8 prove\finestre-prova.py tre` e
+      `impostazioni` (tasti veri: a PC libero).
+- [ ] **Il tema in più finestre:** cambiato in una (opzioni), arriva all'altra e tutte e due
+      ridisegnano cornice e fondo col tema nuovo, come prima.
+
 ## Rettangolo e Ctrl+rotellina nella lista (z-f-dev, dicembre 2026)
 
 Dalla voce di `da-sistemare.md` tolta il 10/12: lista e anteprima di una cartella passano dalla
