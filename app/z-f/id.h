@@ -2,6 +2,15 @@
 // Incluso per primo da z-f.cpp, prima di core/base.h (che usa ZF_LOG_NAME): niente tipi di Windows.
 
 #define ZF_VERSION L"1.0.0-beta.13" // versione (SemVer) mostrata in fondo alle opzioni
+// Dove escono le versioni (update.cpp, D-013 e D-014): il repository è di tutta la suite, e ogni
+// app riconosce le sue Release dal prefisso del tag. [z]f legge anche i tag "v…" di prima di D-014:
+// le copie già installate conoscono solo quelli, e il rilascio ponte esce ancora con "v…"
+#define ZF_REPO L"Zyruel/-z-"
+#define ZF_TAG L"z-f-v"
+#define ZF_TAG_OLD L"v"
+// Il prefisso del tag di questa versione (la sua Release nelle opzioni): ZF_TAG_OLD fino al rilascio
+// ponte compreso, poi ZF_TAG. Lo cambia /rilascio
+#define ZF_TAG_RELEASE ZF_TAG_OLD
 // Il nome con cui le finestre di [z]f si riconoscono tra loro: classe della finestra, mutex,
 // messaggi tra finestre, cartella in %APPDATA% e in %TEMP%. La build di prova (ZF_DEV) ha il suo,
 // così le finestre di prova non parlano con quelle di chi usa [z]f né ne toccano i file.

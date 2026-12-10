@@ -200,6 +200,16 @@ Nessuna voce.
     (ridimensionamento); `CreateProcess` sul thread dell'icona; lavoro rifatto a ogni frame in
     `drawTooltip`, `drawOptions`, `drawCrumbs`; `shortcutFor` al posto di `shortcutsOf` in sei
     tooltip; `MenuItem::icon` 3 e 4 senza nome; lock tenuto in `dsEachDir`.
+- [ ] **Il controllo degli aggiornamenti col server di prova a volte finisce con "errore di rete
+  12030"** (visto da Claude il 10/12 nelle prove del prompt 070, z-f-dev MSVC, con
+  `prove\aggiornamenti-casi.py … --giri=20`): 4 su 20 con una pagina sola, 2 su 20 con il codice di
+  prima del 070, circa 5 su 45 a due pagine. C'era già prima, le pagine non c'entrano. Il server
+  accetta la connessione, risponde, e dopo non riceve niente; nel registro manca "pagine chieste",
+  quindi fallisce la lettura della prima pagina. Esclusa la finestra della prova prima ancora in
+  chiusura (lo script la aspetta). Con GitHub non visto (2 controlli): forse è il server di prova
+  (la chiusura con `shutdown`, già sospettata per il 12030 nel suo commento). L'esito è un errore
+  senza avviso, e il controllo si rifà all'ora dopo. Da capire con un client WinHTTP a parte contro
+  il server di prova, poi correggere il server o `httpGet`.
 - [ ] **`finestre-prova.py`: tasti e catture senza la finestra davanti** (chiusura del prompt 068):
   nel 068 una finestra di Windows davanti a tutto impediva le prove con la tastiera, e le prove del
   menu, dei profili, degli avvisi e del launcher sono state fatte con uno script scritto lì

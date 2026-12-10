@@ -3,8 +3,9 @@
 Cosa cambia in ogni versione, dalla più recente. Dalla 1.0 le versioni seguono il Semantic
 Versioning: `1.0.0-beta.N` sono le beta, `1.0.0-rc.N` le candidate al rilascio, `1.0.0` la prima
 stabile; poi `1.0.1` per le correzioni, `1.1.0` per le funzioni nuove. Fino alla 0.28 le versioni
-erano `0.N`. Ogni rilascio, dalla 1.0.0-beta.2, ha un tag `v<versione>` e una
-[Release su GitHub](https://github.com/Zyruel/-z-f/releases) con l'exe. Le prove a mano che
+erano `0.N`. Ogni rilascio, dalla 1.0.0-beta.2, ha un tag `v<versione>` (dalla versione dopo il
+rilascio ponte, il primo dopo la 1.0.0-beta.13, `z-f-v<versione>`) e una
+[Release su GitHub](https://github.com/Zyruel/-z-/releases) con l'exe. Le prove a mano che
 restano sono in `prove\da-verificare.md`; i dettagli tecnici in
 [`ARCHITETTURA.md`](docs/z-f/ARCHITETTURA.md).
 
@@ -44,6 +45,11 @@ meglio o in modo diverso) e **Correzioni** (errori sistemati). Una parte senza v
   guide che non si possono usare (un riquadro già al minimo, l'unica scheda del riquadro). Prima la
   divisione si vedeva solo avvicinandosi ai bordi, senza sapere dove rilasciare; ora fuori dalle
   guide non succede niente.
+- **Aggiornamenti dal repository della suite:** [z]f ora vive in `Zyruel/-z-`, con le altre app
+  di [z], e cerca gli aggiornamenti lì, riconoscendo le sue Release (tag `z-f-v…`, e ancora `v…`)
+  e ignorando quelle delle altre app. Chi aggiorna a questa versione continua a ricevere gli
+  aggiornamenti da solo; una copia più vecchia non vedrà le versioni successive e andrà scaricata a
+  mano.
 
 ## 1.0.0-beta.13 (dicembre 2026)
 

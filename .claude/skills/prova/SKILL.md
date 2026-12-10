@@ -297,7 +297,14 @@ voci normali del registro (sezione 6).
   z-f-dev lì;
 - `aggiornamenti-prova.py <cartella>`: un server locale che fa da GitHub, per provare
   l'aggiornamento con `--aggiorna-da=http://127.0.0.1:8766` su una **copia** dell'exe in una
-  cartella di prova (l'exe viene sostituito);
+  cartella di prova (l'exe viene sostituito); con `--altre=N`, `--tag=` e `/vecchio` le Release di
+  più app, il prefisso dei tag e il 301 (intestazione dello script). Per provare con il vero GitHub:
+  `--aggiorna-da="https://api.github.com/repos/Zyruel/-z-/releases?x="` (quello che [z]f aggiunge
+  finisce nel parametro `x`), su una copia con la versione abbassata in `id.h`;
+- `aggiornamenti-casi.py <exe> <cartella> [caso…] [--prima] [--giri=N]`: i casi della prova degli
+  aggiornamenti (una pagina, due app, ponte, 301) uno dopo l'altro, con il server di prova, una
+  copia di z-f-dev per caso, l'esito letto dal registro e la finestra chiusa per PID; esce con 1 se
+  un caso non torna. Rifiuta `z-f.exe` (scriverebbe nei dati veri);
 - `clic.py <pid> <x> <y> [attesa_ms] [--da <x0> <y0>] [--destro]`: mouse e clic veri
   (`SendInput`) nella finestra di quel PID, il clic `attesa_ms` dopo l'arrivo sul punto
   (predefinito 30), arrivando da x0 y0; coordinate dentro la finestra come `rotella.py`

@@ -3207,12 +3207,27 @@ nome proposto intatto; un salto lasciato a metà non aggiunge niente (235 ms).
   controllo (`aggiornamenti_ultimo`) ha più di `UPD_EVERY` (un giorno), la finestra principale fa
   partire un thread a priorità bassa (`updCheck`). Il thread dell'interfaccia riceve solo il
   risultato (`WM_APP_UPDATE`, con un contatore di generazione).
-- **Controllo:** chiede all'API pubblica di GitHub le ultime 10 Release, senza login, con WinHTTP
-  (a caricamento ritardato), il proxy del sistema e tempi massimi `UPD_TIMEOUT` (10 s) e
-  `UPD_TIMEOUT_READ` (30 s per leggere). Un lettore JSON nostro tiene solo `tag_name`,
-  `prerelease`, `draft`, `html_url` e i file. Sceglie la versione più alta del canale (Semantic
-  Versioning: `1.0.0-beta.2` < `1.0.0-beta.10` < `1.0.0-rc.1` < `1.0.0`) più nuova di quella in
-  uso.
+- **Controllo:** chiede all'API pubblica di GitHub le Release del repository della suite (`ZF_REPO`,
+  `app/z-f/id.h`), senza login, con WinHTTP (a caricamento ritardato), il proxy del sistema e tempi
+  massimi `UPD_TIMEOUT` (10 s) e `UPD_TIMEOUT_READ` (30 s per leggere). Un lettore JSON nostro tiene
+  solo `tag_name`, `prerelease`, `draft`, `html_url` e i file. Sceglie la versione più alta del
+  canale (Semantic Versioning: `1.0.0-beta.2` < `1.0.0-beta.10` < `1.0.0-rc.1` < `1.0.0`) più nuova
+  di quella in uso.
+- **Le Release delle altre app** (D-014): il repository è di tutta la suite, e [z]f riconosce le sue
+  dal prefisso del tag (`tagVersion`): `z-f-v…` (`ZF_TAG`) e `v…` (`ZF_TAG_OLD`, i tag di prima, e
+  quello del rilascio ponte). Le altre (`z-t-v…`) si ignorano.
+- **Le pagine:** le Release arrivano a pagine di `UPD_PAGE` (10, circa 110 KB con le note), dalla
+  più nuova; si chiede la successiva finché una pagina non ha una Release di [z]f del canale, o una
+  di [z]f non più nuova di questa, al massimo `UPD_PAGES` (10). Basta la prima pagina, salvo molte
+  Release delle altre app (o beta, per chi non le vuole); più di una lascia nel registro
+  "aggiornamento: pagine chieste".
+- **Perché ci si ferma anche a una Release non più nuova:** GitHub le ordina per data di
+  creazione, quindi quelle dopo sono più vecchie (presuppone che una versione più alta non esca
+  prima di una più bassa); senza, chi non vuole le beta scorrerebbe tutte le pagine finché escono
+  solo beta.
+- **Il nome vecchio:** le copie di prima chiedono `Zyruel/-z-f`; GitHub risponde 301 verso il
+  repository nuovo e WinHTTP lo segue (D-013). La Release di questa versione, che si apre dalle
+  opzioni, ha il prefisso `ZF_TAG_RELEASE`, che `/rilascio` cambia dopo il ponte.
 - **Download e firma:** scarica in memoria `z-f-<versione>.exe` e `z-f-<versione>.exe.sig` e
   controlla dimensione, impronta SHA-256 (il `digest` che GitHub dà per ogni file) e firma ECDSA
   P-256 con la chiave pubblica che [z]f contiene (CNG, `bcrypt.dll`, a caricamento ritardato). La
@@ -3258,11 +3273,17 @@ nome proposto intatto; un salto lasciato a metà non aggiunge niente (235 ms).
     32 ms dalla partenza del suo thread, come un Ctrl+N (30); aperta subito dalla lettura del file,
     o dopo il solo primo frame della prima, erano 171–174 ms, l'attesa del driver.
 - **Prove:** `--aggiorna-da=<url>` usa un server locale (`<url>/releases.json`) al posto di GitHub,
-  e il controllo parte dopo `UPD_DELAY_TEST` (2 s) anche in una finestra secondaria.
+  e il controllo parte dopo `UPD_DELAY_TEST` (2 s) anche in una finestra secondaria. Il server
+  (`prove\aggiornamenti-prova.py`) fa le pagine come l'API, mette davanti Release di un'altra app
+  (`--altre=N`), sceglie il prefisso dei tag (`--tag=`) e risponde 301 sotto `/vecchio/`;
+  `prove\aggiornamenti-casi.py` fa i casi uno dopo l'altro e dice l'esito di ognuno.
 
 **Perché così.**
 
-- Senza login GitHub dà 60 richieste l'ora per indirizzo: ne serve una al giorno.
+- Senza login GitHub dà 60 richieste l'ora per indirizzo: ne serve una al giorno (al massimo
+  `UPD_PAGES`, se la prima pagina non basta a decidere).
+- Le pagine piccole invece di una grande: di solito basta la prima, e una pagina da 100 Release
+  sarebbe circa 1,1 MB a ogni controllo.
 - La firma, oltre all'impronta, fa sì che chi entrasse nell'account GitHub non possa distribuire un
   exe che [z]f accetta.
 - Lo scambio non cambia il percorso, quindi "[z]f al posto di Explorer" e i collegamenti
@@ -3270,7 +3291,9 @@ nome proposto intatto; un salto lasciato a metà non aggiunge niente (235 ms).
 - Su un exe in rete lo scambio lo farebbe la rete, a metà.
 
 **Misurato** con un server locale: controllo 18 ms, download dell'exe e della firma 25 ms, tutto
-sul thread; con il server spento l'errore arriva dopo 2 s, sempre sul thread.
+sul thread; con il server spento l'errore arriva dopo 2 s, sempre sul thread. Con le Release di
+due app (10/12/2026, z-f-dev MSVC, `aggiornamenti-prova.py`): una pagina 15–22 ms, due pagine
+21–30 ms. Con GitHub, dall'indirizzo vecchio con il 301: controllo 690–780 ms, download 0,9–1,2 s.
 
 ## File di [z]f e impostazioni
 

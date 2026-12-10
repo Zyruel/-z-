@@ -1,5 +1,5 @@
 # 081 · Il motore in core/: impostazioni, aggiornamento, icone, scorciatoie; il programma minimo
-Stato: pronto · Dopo: 070 (il 078 è chiuso) · In parallelo con: — · Esecuzione: Sonnet, sforzo alto
+Stato: pronto · Dopo: — (070 e 078 chiusi) · In parallelo con: — · Esecuzione: Sonnet, sforzo alto
 
 ## Obiettivo
 Il salvataggio dei file (`saveDataAsync`), le impostazioni comuni, l'aggiornamento, le icone della

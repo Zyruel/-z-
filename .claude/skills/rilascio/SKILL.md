@@ -1,12 +1,13 @@
 ---
 name: rilascio
-description: Pubblica una versione di [z]f passo per passo, con le verifiche: dev pulito e controllato, ZF_VERSION, README e NOVITA.md, build MSVC senza avvisi, copia firmata in build\, commit "Versione …", pull request dev → main con merge commit, tag annotato e Release su GitHub con l'exe e la firma, chiusura delle issue corrette nella versione. Si ferma e chiede conferma prima di ogni passo che va su GitHub. Argomento facoltativo: la versione (altrimenti la propone secondo il Semantic Versioning).
+description: Pubblica una versione di un'app della suite (per ora solo [z]f) passo per passo, con le verifiche: dev pulito e controllato, versione, README e NOVITA.md, build MSVC senza avvisi, copia firmata in build\, commit "Versione …", pull request dev → main con merge commit, tag annotato con il prefisso dell'app e Release su GitHub con l'exe e la firma, chiusura delle issue corrette nella versione. Si ferma e chiede conferma prima di ogni passo che va su GitHub. Argomenti: l'app (z-f) e, facoltativa, la versione (altrimenti la propone secondo il Semantic Versioning).
 disable-model-invocation: true
 ---
 
-# /rilascio — pubblicare una versione di [z]f
+# /rilascio — pubblicare una versione di un'app della suite
 
-Parte solo quando Zyruel scrive `/rilascio` (con la versione, facoltativa: `/rilascio 1.0.0-beta.4`).
+Parte solo quando Zyruel scrive `/rilascio` con l'app e, facoltativa, la versione:
+`/rilascio z-f 1.0.0-beta.4`. Senza l'app, si chiede quale (sono quelle della tabella qui sotto).
 Ogni passo ha la sua **verifica**: se non torna, ci si ferma e lo si dice a Zyruel, senza
 aggirare il problema.
 
@@ -23,19 +24,48 @@ Regole che valgono per tutta la procedura:
   Release niente dati personali (CLAUDE.md, "Repository pubblico").
 - I comandi da Bash si danno dalla cartella del progetto, con percorsi relativi (`build/…`).
 
-Nei comandi qui sotto `$V` è la versione (`1.0.0-beta.4`), senza la `v`.
+## Le app
+
+Ogni app ha la sua versione e le sue Release nello stesso repository, riconosciute dal prefisso
+del tag (D-013, D-014 in `locale/decisioni.md`): il suo `update.cpp` guarda solo quelle.
+
+| App | Versione | Prefisso del tag | File della Release | Note |
+| --- | --- | --- | --- | --- |
+| [z]f | `ZF_VERSION` in `app/z-f/id.h` | `ZF_TAG_RELEASE` in `app/z-f/id.h` (`v`, poi `z-f-v`) | `z-f-$V.exe`, `z-f-$V.exe.sig` | `NOVITA.md` |
+
+Un'app nuova si aggiunge qui al suo primo rilascio, con la sua riga; i passi sotto sono scritti
+per [z]f.
+
+Nei comandi qui sotto `$V` è la versione (`1.0.0-beta.4`), senza prefisso, e `$T` il tag intero:
+il prefisso dell'app più la versione (`v1.0.0-beta.14`, poi `z-f-v1.0.0-beta.15`).
+
+**Il rilascio ponte di [z]f (D-014).** Le copie di [z]f fino alla 1.0.0-beta.13 riconoscono solo
+i tag `v…`; dal prompt 070 [z]f legge anche `z-f-v…` (`tagVersion` in `app/z-f/update.cpp`). Il
+primo rilascio con quel codice è il ponte ed esce ancora con `v$V`; i successivi con `z-f-v$V`.
+Quale dei due è questo rilascio lo dice il codice dell'ultimo tag di [z]f:
+
+```
+last=$(git tag -l 'v*' 'z-f-v*' --sort=-creatordate | head -1)
+git grep -q tagVersion "$last" -- app/z-f/update.cpp && echo "ponte già uscito" || echo "questo è il ponte"
+```
+
+- **Questo è il ponte:** `$T` = `v$V`, `ZF_TAG_RELEASE` resta `ZF_TAG_OLD`, e le note della
+  Release (passo 12) lo dicono.
+- **Ponte già uscito:** `$T` = `z-f-v$V`; al passo 3 `ZF_TAG_RELEASE` diventa `ZF_TAG`. Una volta
+  uscito il primo `z-f-v…`, questo paragrafo e il caso del ponte nei passi 3 e 12 si tolgono.
 
 ## 1. La versione
 
-- Versione attuale: `grep -n ZF_VERSION app/z-f/id.h`; ultime Release: `git tag --sort=-v:refname | head -3`
-  e `gh release list --limit 3`.
+- Versione attuale: `grep -n ZF_VERSION app/z-f/id.h`; ultime Release di [z]f:
+  `git tag -l 'v*' 'z-f-v*' --sort=-creatordate | head -3` e `gh release list --limit 10` (ci sono
+  anche le altre app).
 - Con l'argomento, lo si controlla; senza, se ne propone una. Semantic Versioning (CLAUDE.md,
   "Versione"): `1.0.0-beta.N` le beta, `1.0.0-rc.N` le candidate, `1.0.0` la stabile; poi
   `1.0.1` per le correzioni, `1.1.0` per le funzioni nuove, `2.0.0` per i cambiamenti grossi.
   Durante le beta la proposta è la beta successiva; il passaggio a rc o alla stabile lo decide
   Zyruel.
-- **Verifica:** la versione è più alta dell'ultima pubblicata e il tag `v$V` non esiste
-  (`git ls-remote --tags origin "v$V"` vuoto). Si chiede a Zyruel di confermare la versione
+- **Verifica:** la versione è più alta dell'ultima pubblicata, `$T` è deciso (ponte o no, sopra) e
+  il tag non esiste (`git ls-remote --tags origin "$T"` vuoto). Si chiede a Zyruel di confermare la versione
   prima di cambiare qualsiasi file.
 
 ## 2. Verifiche prima di cominciare
@@ -106,7 +136,9 @@ gh auth status
 
 ## 3. Versione nei documenti
 
-- `app/z-f/id.h`: `#define ZF_VERSION L"$V"`.
+- `app/z-f/id.h`: `#define ZF_VERSION L"$V"`; se il ponte è già uscito e c'è ancora
+  `#define ZF_TAG_RELEASE ZF_TAG_OLD`, diventa `#define ZF_TAG_RELEASE ZF_TAG` (la Release di
+  questa versione, che si apre dalle opzioni, avrà il tag `z-f-v$V`).
 - `README.md`: la riga `**Versione attuale: $V.**`.
 - `NOVITA.md`: `## $V (in corso)` (o, nei cicli di prima, `## Prossima versione (in preparazione)`)
   diventa `## $V (<mese> <anno>)`, con il mese in italiano e minuscolo
@@ -222,16 +254,16 @@ gh pr merge <numero> --merge
   `git rev-parse dev origin/dev origin/main` danno tre sha uguali; `git log -1 --format=%P
   origin/main` ha **due** genitori (è un merge commit).
 
-## 11. Tag annotato `v$V` — **chiedere conferma** prima del push
+## 11. Tag annotato `$T` — **chiedere conferma** prima del push
 
 ```
-git tag -a "v$V" origin/main -m "[z]f $V"
-git rev-parse "v$V^{commit}" origin/main        # stesso sha
-git push origin "v$V"
+git tag -a "$T" origin/main -m "[z]f $V"
+git rev-parse "$T^{commit}" origin/main        # stesso sha
+git push origin "$T"
 ```
 
-- **Verifica:** `git cat-file -t "v$V"` dice `tag` (annotato, non leggero) e
-  `git ls-remote --tags origin "v$V"` lo trova.
+- **Verifica:** `git cat-file -t "$T"` dice `tag` (annotato, non leggero) e
+  `git ls-remote --tags origin "$T"` lo trova.
 
 ## 12. Release su GitHub — **chiedere conferma**, mostrando le note
 
@@ -240,6 +272,11 @@ scarica, divisa come lì in **Novità**, **Ottimizzazioni** e **Correzioni** (pr
 erano un elenco solo, "tutto ammassato"); se cambia qualcosa per l'installazione lo si dice (la
 1.0.0-beta.3 spiegava di rinominare l'exe in `z-f.exe` e che il `.sig` non serve scaricarlo). Si
 mostrano a Zyruel prima di pubblicare.
+
+**Nel rilascio ponte** le note dicono, in cima, con Edit: "Da questa versione [z]f riconosce gli
+aggiornamenti con il nome nuovo delle Release. Chi aggiorna a questa versione continua a ricevere
+gli aggiornamenti da solo; una copia più vecchia non vedrà le versioni successive e andrà
+scaricata a mano da questa pagina." (proposta, la frase la conferma Zyruel quando vede le note).
 
 La sezione si estrae con le righe a capo unite (GitHub mostra ogni a capo; le righe che
 continuano un punto in `NOVITA.md` cominciano con degli spazi), in `build/note-$V.md`. Un
@@ -263,23 +300,24 @@ rimasta indietro rispetto alle correzioni dopo la revisione (nella 1.0.0-beta.9 
 Alt+Shift+P era quello di prima).
 
 ```
-gh release create "v$V" "build/z-f-$V.exe" "build/z-f-$V.exe.sig" \
+gh release create "$T" "build/z-f-$V.exe" "build/z-f-$V.exe.sig" \
   --verify-tag --title "[z]f $V" --notes-file <file> --prerelease
 ```
 
 - `--prerelease` per beta e rc (`-beta.`, `-rc.` nella versione); per una stabile no.
 - **I nomi dei file allegati sono quelli esatti**: `z-f-$V.exe` e `z-f-$V.exe.sig`. `update.cpp`
   cerca proprio `z-f-<versione>.exe` e `z-f-<versione>.exe.sig` tra i file della Release più
-  nuova del canale (ignorando le bozze): con nomi diversi gli exe distribuiti non si aggiornano.
+  nuova del canale con un tag di [z]f (ignorando le bozze e le altre app): con nomi diversi gli
+  exe distribuiti non si aggiornano.
 - Mai `--draft`: una bozza non la vede nessun aggiornamento.
 
 ## 13. Verifica finale
 
 ```
-gh release view "v$V" --json tagName,name,isDraft,isPrerelease,assets \
+gh release view "$T" --json tagName,name,isDraft,isPrerelease,assets \
   --jq '{tagName,name,isDraft,isPrerelease,assets:[.assets[]|{name,size}]}'
 stat -c '%n %s' "build/z-f-$V.exe" "build/z-f-$V.exe.sig"
-gh api "repos/Zyruel/-z-/releases/tags/v$V" --jq '.assets[]|{name,size,digest}'
+gh api "repos/Zyruel/-z-/releases/tags/$T" --jq '.assets[]|{name,size,digest}'
 sha256sum "build/z-f-$V.exe"
 ```
 
@@ -302,7 +340,7 @@ gh issue list --state open --json number,title
 
 - Le issue citate nella sezione della versione e ancora aperte si elencano a Zyruel con il titolo;
   con il suo sì: `gh issue close <N> --comment "Corretta nella $V: <cosa cambia, una frase>.
-  https://github.com/Zyruel/-z-/releases/tag/v$V"`.
+  https://github.com/Zyruel/-z-/releases/tag/$T"`.
 - **Verifica:** `gh issue list --state all --json number,state` le dà `CLOSED`.
 
 ## 15. Resoconto

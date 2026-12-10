@@ -201,6 +201,10 @@ constexpr int UPD_OLD_WAIT = 10000;  // dopo "Aggiorna": attesa massima che la v
 constexpr long long UPD_EVERY = 24 * 3600;
 constexpr int UPD_TIMEOUT = 10000, UPD_TIMEOUT_READ = 30000; // rete: risoluzione, connessione, invio · lettura
 constexpr int UPD_JSON_MAX = 2 << 20, UPD_EXE_MAX = 64 << 20; // risposte più grandi si scartano
+// Release chieste a GitHub per pagina (una pagina da 10 sono circa 110 KB, con le note) e pagine al
+// massimo, se la prima non basta a decidere (piena di Release delle altre app, o di beta per chi
+// non le vuole: updRun)
+constexpr int UPD_PAGE = 10, UPD_PAGES = 10;
 
 // --- registro dei rallentamenti (z-f-log.txt, ms) -----------------------------------------
 // Oltre queste soglie un tempo si scrive con l'ora. Il riferimento è un frame a 60 Hz.

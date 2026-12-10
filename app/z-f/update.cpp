@@ -10,9 +10,11 @@
 // Il thread dell'interfaccia non tocca mai la rete né il disco: riceve solo il risultato.
 // winhttp.dll e bcrypt.dll si caricano sul thread, al primo controllo (MSVC: /DELAYLOAD).
 
-static const wchar_t kUpdApi[] = L"https://api.github.com/repos/Zyruel/-z-f/releases?per_page=10";
+// Le Release di tutta la suite, a pagine (updRun). Le copie di prima chiedono ancora Zyruel/-z-f:
+// GitHub risponde con un 301 verso il repository nuovo, e WinHTTP lo segue (D-013)
+static const wchar_t kUpdApi[] = L"https://api.github.com/repos/" ZF_REPO L"/releases";
 // La Release di questa versione (novità e download): la apre un clic sulla versione nelle opzioni
-static const wchar_t kUpdThisRelease[] = L"https://github.com/Zyruel/-z-f/releases/tag/v" ZF_VERSION;
+static const wchar_t kUpdThisRelease[] = L"https://github.com/" ZF_REPO L"/releases/tag/" ZF_TAG_RELEASE ZF_VERSION;
 
 // Chiave pubblica della firma dei rilasci (BCRYPT_ECCPUBLIC_BLOB: "ECS1", 32, X, Y)
 static const uint8_t kUpdKey[72] = {
@@ -171,7 +173,6 @@ static bool allDigits(const std::string& s) { return !s.empty() && s.find_first_
 
 static SemVer semverParse(std::string s) {
     SemVer v;
-    if (!s.empty() && (s[0] == 'v' || s[0] == 'V')) s.erase(0, 1);
     size_t plus = s.find('+'); // i metadati di build non contano
     if (plus != std::string::npos) s.resize(plus);
     std::string core = s, pre;
@@ -197,6 +198,16 @@ static SemVer semverParse(std::string s) {
     }
     v.ok = true;
     return v;
+}
+
+// La versione dal tag di una Release di [z]f ("z-f-v1.2.0", o "v1.2.0" di prima di D-014); vuota
+// per le Release delle altre app della suite ("z-t-v0.1.0"), che si ignorano
+static std::string tagVersion(const std::string& tag) {
+    for (const wchar_t* w : { ZF_TAG, ZF_TAG_OLD }) {
+        std::string p = toUtf8(w);
+        if (tag.size() > p.size() && !tag.compare(0, p.size(), p)) return tag.substr(p.size());
+    }
+    return std::string();
 }
 
 static int semverCmp(const SemVer& a, const SemVer& b) {
@@ -347,6 +358,7 @@ struct UpdJob {
     bool rejected = false; // scaricato ma rifiutato (impronta o firma): si dice sempre, anche nel controllo automatico
     std::wstring version, page, err;
     double checkMs = 0, downloadMs = 0;
+    int pages = 0; // pagine di Release chieste: più di una se la prima non basta a decidere (updRun)
 };
 ZF_WORK(WM_APP_UPDATE, UpdJob)
 
@@ -359,25 +371,40 @@ static void updRun(std::unique_ptr<UpdJob> own) {
     UpdJob* j = own.release();
     SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_BELOW_NORMAL);
     double t0 = nowMs();
-    std::string json;
-    if (!httpGet(j->api, ui::UPD_JSON_MAX, true, json, j->err)) { j->checkMs = nowMs() - t0; updFinish(j); return; }
-    JVal root;
-    JParser jp{ json.data(), json.data() + json.size() };
-    if (!jp.val(root) || root.t != JVal::J_ARR) { j->err = L"risposta di GitHub non valida"; j->checkMs = nowMs() - t0; updFinish(j); return; }
-    // La versione più alta del canale, più nuova di questa
+    // La versione più alta del canale, più nuova di questa. Le Release arrivano dalla più nuova, e
+    // quelle delle altre app (o, per chi non vuole le beta, le beta) possono riempire una pagina
+    // intera: ci si ferma alla prima pagina con una Release di [z]f del canale, o con una non più
+    // nuova di questa (le pagine dopo sono più vecchie), al massimo UPD_PAGES
     SemVer cur = semverParse(toUtf8(ZF_VERSION)), best;
+    JVal root;
     const JVal* rel = nullptr;
-    for (const JVal& r : root.a) {
-        if (r.t != JVal::J_OBJ || r.flag("draft") || (r.flag("prerelease") && !j->beta)) continue;
-        SemVer v = semverParse(r.str("tag_name"));
-        if (!v.ok || semverCmp(v, cur) <= 0 || (rel && semverCmp(v, best) <= 0)) continue;
-        best = v;
-        rel = &r;
+    bool seen = false;
+    for (int page = 1; page <= ui::UPD_PAGES && !seen; page++) {
+        j->pages = page;
+        std::string json;
+        std::wstring url = j->api + L"?per_page=" + std::to_wstring(ui::UPD_PAGE) + L"&page=" + std::to_wstring(page);
+        if (!httpGet(url, ui::UPD_JSON_MAX, true, json, j->err)) { j->checkMs = nowMs() - t0; updFinish(j); return; }
+        root = JVal();
+        JParser jp{ json.data(), json.data() + json.size() };
+        if (!jp.val(root) || root.t != JVal::J_ARR) { j->err = L"risposta di GitHub non valida"; j->checkMs = nowMs() - t0; updFinish(j); return; }
+        for (const JVal& r : root.a) {
+            if (r.t != JVal::J_OBJ || r.flag("draft")) continue;
+            SemVer v = semverParse(tagVersion(r.str("tag_name")));
+            if (!v.ok) continue; // un'altra app, o un tag che non è una versione
+            bool channel = !r.flag("prerelease") || j->beta, newer = semverCmp(v, cur) > 0;
+            // Ci si ferma anche a una Release di [z]f fuori dal canale ma non più nuova di questa:
+            // quelle dopo sono più vecchie. Se no chi non vuole le beta, finché escono solo beta,
+            // scorrerebbe tutte le pagine a ogni controllo
+            if (channel || !newer) seen = true;
+            if (!channel || !newer || (rel && semverCmp(v, best) <= 0)) continue;
+            best = v;
+            rel = &r;
+        }
+        if (root.a.size() < (size_t)ui::UPD_PAGE) break; // l'ultima pagina
     }
     j->checkMs = nowMs() - t0;
     if (!rel) { j->st = UP_CURRENT; updFinish(j); return; }
-    std::string ver = rel->str("tag_name");
-    if (!ver.empty() && (ver[0] == 'v' || ver[0] == 'V')) ver.erase(0, 1);
+    std::string ver = tagVersion(rel->str("tag_name"));
     j->version = fromUtf8(ver);
     j->page = fromUtf8(rel->str("html_url"));
     if (j->checkOnly) { j->st = UP_MANUAL; j->err = L"la build di prova non si sostituisce"; updFinish(j); return; }
@@ -486,6 +513,7 @@ static void onUpdate(UpdJob* j) {
     U.version = j->version;
     U.page = j->page;
     hitchLog("aggiornamento: controllo", (unsigned)j->st, j->checkMs);
+    if (j->pages > 1) hitchLog("aggiornamento: pagine chieste", (unsigned)j->pages, 0); // un controllo lento per le pagine, non per la rete
     if (j->downloadMs > 0) hitchLog("aggiornamento: download", (unsigned)j->st, j->downloadMs);
     if (!j->err.empty()) hitchLog(("aggiornamento: " + toUtf8(j->err)).c_str(), (unsigned)j->st, 0); // il perché, per chi legge il registro
     if (j->st != UP_ERROR) { A.updLast = unixNow(); settingsSave(); }
