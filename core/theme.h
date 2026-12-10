@@ -111,6 +111,7 @@ constexpr float DRAG_MIN = 48;     // spazio minimo per trascinare la finestra n
 constexpr float PAD_X = 12;        // margine orizzontale dei contenuti
 constexpr float SCROLL_W = 10, THUMB_MIN = 24;
 constexpr float COL_MIN = 48;      // colonne dopo la prima: larghezza minima
+constexpr float COL_MAX = 4000;    // colonne: larghezza massima letta da impostazioni.txt (oltre, un numero scritto a mano sbagliato)
 constexpr float COL_GRIP = 4;      // bordo tra due colonne: fascia per afferrarlo, per lato
 constexpr float GROUP_GAP = 8;     // gruppi della lista: spazio prima di ogni gruppo tranne il primo, lungo l'asse dello scorrimento
 constexpr float MENU_PAD_X = 14, MENU_PAD_Y = 5, MENU_SEP = 9, MENU_KEYS_GAP = 40;
@@ -193,6 +194,9 @@ constexpr int GPU_SWITCH_IDLE = 150, GPU_SWITCH_WAIT = 2000, GPU_SWITCH_TICK = 5
 // --prova-avvio (main.cpp): quanto si aspettano le prime icone, e la GPU o i frame della serie di
 // misura, prima di chiudere lo stesso (ms)
 constexpr int PROBE_ICON_WAIT = 2000, PROBE_FRAME_WAIT = 5000;
+// All'avvio il primo frame aspetta le prime letture (in [z]f cartella e barra laterale, in [z]t
+// processi e impostazioni.txt) al massimo così tanto: così compare già pieno (core/avvio.cpp, firstWait)
+constexpr int FIRST_WAIT = 100;
 // Aggiornamento (update.cpp): primo controllo così tanto dopo il primo frame, poi al massimo uno
 // ogni UPD_EVERY secondi (anche a [z]f aperto: la condizione si guarda ogni UPD_TICK ms)
 constexpr int UPD_DELAY = 30000, UPD_TICK = 3600 * 1000;

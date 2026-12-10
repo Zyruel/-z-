@@ -11,6 +11,23 @@ schermo (`/prove-schermo`) o con gli script. Le voci vecchie si segnano quando u
 le incontra. Le idee per dopo sono in `docs/z-f/idee.md`, le piccole cose da sistemare in
 `docs/z-f/da-sistemare.md`; le versioni vecchie sono in `build\` (`z-f-0.N.exe`).
 
+## Il motore per la seconda app: avvio, barra, F12, larghezze, tooltip (prompt 086, motore-minimo, dicembre 2026)
+
+Nel programma minimo (`build\motore-minimo.exe`, compilato come dice la sua intestazione), prima
+che [z]f e [z]t lo adottino (088, 089). Provato il 10/12: `--prova-avvio` parte, misura 60 frame e
+chiude da solo. Da provare con lo schermo:
+- [ ] all'avvio la tabella ha già le 300 righe nel primo frame, e la finestra è in primo piano;
+      F12, "attivazione (dopo il primo frame)" ha un tempo;
+- [ ] barra di scorrimento: preso il cursore segue il mouse; un clic sulla traccia lo porta sotto
+      il mouse e lo si trascina senza rilasciare; Esc durante il trascinamento torna a prima;
+      rilasciato fuori dalla finestra, il cursore non segue più il mouse;
+- [ ] il bordo della colonna Numero si trascina (cursore ↔), Esc torna a prima;
+- [ ] tooltip: fermo sul titolo Nome "Ordina per nome"; su quello ordinato anche il verso, che si
+      rovescia dopo un clic; sul bordo tra le colonne niente; sul campo del filtro "Filtro", con il
+      filtro scritto "Filtro: …"; passando subito dal titolo al pannello il secondo compare quasi
+      subito; con un'altra finestra davanti (il mouse resta sopra) nessun tooltip;
+- [ ] F12 due volte: i "peggiore" ripartono da zero.
+
 ## [z]t: finestra, elenco dei processi, aggiornamento al secondo (prompt 071, z-t-dev, dicembre 2026)
 
 Provati il 10/12 dalla sessione, con lo schermo: l'elenco pieno con le icone degli exe, CPU con un
