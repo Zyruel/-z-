@@ -12,7 +12,9 @@
 | [069 · La tabella in core/, prima parte: ordine, filtro, valori, gruppi](069-tabella-generica.md) | pronto | 081 | — |
 | [079 · La tabella in core/, seconda parte: colonne, larghezze, intestazione, menu](079-tabella-colonne.md) | pronto | 069 | — |
 | [080 · La tabella in core/, terza parte: righe, selezione, cursore, gruppi, barra del filtro](080-tabella-righe.md) | pronto | 079 | — |
-| [071 · [z]t, prima fase: finestra, elenco dei processi, aggiornamento al secondo](071-zt-scheletro.md) | bozza | 080 | — |
+| [082 · Il ramo dev-zt e la seconda copia di lavoro per [z]t](082-ramo-dev-zt.md) | pronto | — | — |
+| [083 · /rilascio corale: le app con il motore cambiato escono insieme](083-rilascio-corale.md) | pronto | 082 (prima del primo rilascio di [z]t) | — |
+| [071 · [z]t, prima fase: finestra, elenco dei processi, aggiornamento al secondo](071-zt-scheletro.md) | bozza | 080, 082 | — |
 | [073 · [z]t, seconda fase: pannello di dettaglio e azioni sui processi](073-zt-dettaglio-azioni.md) | bozza | 071 | — |
 | [074 · [z]t, terza fase: barra laterale con i totali, gruppi, colonne e filtri](074-zt-barra-gruppi.md) | bozza | 073 | — |
 | [075 · [z]t, quarta fase: file aperti e chi tiene aperto un file](075-zt-file-aperti.md) | bozza | 074 | — |
