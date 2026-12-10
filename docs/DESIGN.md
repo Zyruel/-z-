@@ -1,207 +1,56 @@
 # [z]f — regole di interfaccia e di design
 
-Come è fatto [z]f e come deve continuare a essere fatto. Ogni elemento nuovo si costruisce con i
-componenti, i colori, le misure e i comportamenti che ci sono già; si inventa solo per un elemento
-davvero nuovo, e lo si aggiunge qui.
-
-I valori stanno in `src/theme.h`, con un nome per ognuno; questo file dice quando usarli. Se i due
-non coincidono, si corregge uno dei due nello stesso momento.
+Ciò che è di [z]f. Le regole comuni della suite [z] (principi, colori, misure, testo, movimento,
+stati, i componenti comuni, mouse e tastiera di base, testi) sono in `docs/core/DESIGN.md`, con gli
+stessi numeri di paragrafo: sotto ogni titolo, cosa c'è là e cosa resta qui. Sono vincolanti
+tutti e due.
 
 ---
 
 ## 1. Principi
 
-1. **Leggerezza.** Niente framework, dipendenze o processi in più. Ogni byte e ogni millisecondo
-   all'avvio va giustificato.
-2. **Prestazioni misurate, non presunte.** Ogni operazione importante ha un tempo misurato (barra
-   di stato, F12, `z-f-log.txt`). Un cambiamento che peggiora un tempo si discute prima di tenerlo.
-3. **Il thread dell'interfaccia non tocca mai il disco** e non aspetta niente di lento (shell, rete,
-   unità): tutto ciò che può bloccare va su un thread, l'interfaccia mostra quello che ha.
-4. **Zero CPU a riposo.** Si ridisegna solo dopo un input o finché qualcosa si muove.
-5. **Pulizia.** Poco testo, poche linee, nessuna decorazione senza funzione: un elemento che non
-   aiuta a capire o a fare qualcosa non c'è.
-6. **Coerenza.** Lo stesso concetto ha sempre lo stesso aspetto, nome e scorciatoia.
-7. **Mai interrompere.** Niente finestre di dialogo nostre né conferme: si agisce e si avvisa nella
-   barra di stato. Anche chiudere non chiede niente: con un'operazione sui file in corso la
-   finestra sparisce subito e il processo esce a operazione finita. Eccezioni:
-   - le conferme della shell di Windows (per esempio l'eliminazione definitiva);
-   - se Direct3D non parte all'avvio, un `MessageBox` (non c'è altro modo);
-   - solo nella build di prova, lo stato di una finestra usato da un thread di lavoro: un
-     `MessageBox` non in primo piano sulle altre app, poi [z]f si chiude (`winStateMissing`,
-     `base.h`). È un errore di programmazione, da un thread che non può dare un avviso.
+In `docs/core/DESIGN.md` §1.
 
 ---
 
 ## 2. Colori
 
-Due temi, **scuro** e **chiaro**, più **Come Windows** (il predefinito), che segue la modalità delle
-app di Windows e cambia con lei, senza riavviare. Il tema si sceglie nelle opzioni (Aspetto, "Tema")
-e cambia tutto subito, anche la cornice e il menu completo di Windows.
-
-- Solo i colori di `theme.h`: un colore nuovo entra nella tabella `ZF_COLORS`, con un nome che dice
-  a cosa serve e **i due valori**, scuro e chiaro.
-- Il chiaro tiene i rapporti di contrasto dello scuro: lo sfondo della lista è il più chiaro, le
-  barre un po' più scure; gli stati del mouse (`C_HOVER`, `C_HOVER_STRONG`, `C_HOVER_PANEL`) sono
-  nero trasparente, così si vedono uguali su sfondo, barre e barra laterale.
-- I contrasti scritti qui sotto sono del tema scuro.
-
-| Nome | Uso |
-|---|---|
-| `C_INPUT` | fondo delle caselle di testo |
-| `C_TABBAR` | barra delle schede, barra laterale (contorno, più scuro dello sfondo) |
-| `C_BG` | sfondo della lista |
-| `C_HEADER` | intestazione delle colonne |
-| `C_BAR` | barra del percorso, barra di stato, scheda attiva |
-| `C_MENU` | menu, tooltip, pannelli sovrapposti |
-| `C_LINE` | separatori e bordi, sempre 1 px |
-| `C_SHADOW` | ombra dei pannelli sovrapposti |
-| `C_HOVER` | elemento sotto il mouse |
-| `C_HOVER_STRONG` | sotto il mouse, su un controllo piccolo dentro un elemento già evidenziato (la × della scheda, la destinazione di un collegamento) |
-| `C_HOVER_PANEL` | sotto il mouse nei pannelli sovrapposti: su `C_MENU` si vede quanto `C_HOVER` sullo sfondo (1,2:1); `C_HOVER` lì sarebbe invisibile (1,04:1) |
-| `C_SEL` | selezionato; elemento corrente (cartella corrente nella barra laterale, voce attiva di un menu) |
-| `C_SEL_HOVER` | selezionato e sotto il mouse |
-| `C_SEL_EDGE` | cursore da tastiera |
-| `C_SEL_TEXT` | testo selezionato in una casella di testo, e nel testo dell'anteprima che ha la tastiera (senza: `C_SEL`) |
-| `C_MARQUEE` | fondo del rettangolo di selezione (`C_SEL_EDGE` trasparente) |
-| `C_SCROLL` | barra di scorrimento, barra d'uso delle unità |
-| `C_TEXT` | testo primario |
-| `C_DIM` | testo secondario: date, dimensioni, etichette, scorciatoie; ogni testo da leggere che non è primario (spiegazioni, titoli di sezione, note dei tooltip, messaggi) |
-| `C_DIM_SEL` | `C_DIM` sopra `C_SEL` (voce selezionata, voce attiva di un menu o di "Vai a"): lì `C_DIM` scende a 3,5:1 (2,9 su `C_SEL_HOVER`), questo è 5,4 e 4,4 |
-| `C_FAINT` | voci disattivate, file nascosti, suggerimento a casella vuota ("Cerca…"): ciò che si può non leggere. Contrasto 2,5–3:1, sotto il minimo per il testo: mai per un testo che porta un'informazione |
-| `C_ACCENT` | stato attivo, informazione, filtro, scheda attiva |
-| `C_ERR` | errori, spazio su disco oltre il 90%, voci non raggiungibili della barra laterale |
-| `C_FOLDER`, `C_FILE` | segnaposto delle icone |
-| `C_ICON`, `C_ICON_HIDDEN` | icone e immagini come sono (bianco, che moltiplica la texture); file nascosti al 43% |
-| `C_CLOSE`, `C_ON_CLOSE` | pulsante chiudi della finestra sotto il mouse: il rosso di Windows (#C42B1C), simbolo bianco |
-| `C_KNOB_ON` | pallino di un interruttore acceso, sul fondo `C_ACCENT` |
-| `C_SEL_EDGE_PARENT` | pillola dell'unità che contiene la cartella aperta (`C_SEL_EDGE` al 60%) |
-| `C_ACCENT_60` | guida scelta di una scheda trascinata (`C_ACCENT` al 60%) |
-| `C_SYN_KEY`, `C_SYN_STRING`, `C_SYN_NUMBER`, `C_SYN_LITERAL` | sintassi nell'anteprima formattata: nel JSON chiave, stringa, numero, true/false/null; l'XML usa gli stessi (§7, "Pannello di anteprima"). Tutti sopra 4,5:1 nei due temi (il più vicino al minimo: il numero nel chiaro, 4,6:1) |
-| `C_CODE` | fondo del codice nel Markdown letto (in linea e a blocchi) e delle righe alterne delle tabelle |
-
-**Gerarchia del testo: si fa con il colore** (`C_TEXT` → `C_DIM` → `C_FAINT`), mai con la
-dimensione o con il grassetto.
+In `docs/core/DESIGN.md` §2, con la tabella di tutti i colori di `theme.h`.
 
 ---
 
 ## 3. Misure
 
-In pixel a scala 100%, nel codice con `px()`: moltiplica per la scala DPI e arrotonda per difetto,
-così i bordi cadono su pixel interi.
-
-- **Spaziature:** `GAP_XS` 2 · `GAP_S` 4 · `GAP_M` 8 · `GAP_L` 12 · `GAP_XL` 16. Un valore fuori
-  scala va motivato.
-- **Riga:** altezza del testo + `ROW_EXTRA` (9), arrotondata al pixel più vicino invece che per
-  difetto (unica eccezione a `px()`): così le righe restano alte come sempre a 150%, 175% e 250%. È
-  l'unità verticale di tutto:
-  - righe della lista, voci di menu, voci della barra laterale, intestazione e barra di stato sono alte una riga;
-  - la barra del percorso è alta `PATH_BAR` (1,45) righe, la barra delle schede `TAB_BAR` (1,35).
-- **Margine orizzontale dei contenuti:** `PAD_X` (12).
-- **Barre d'accento** (cursore, scheda attiva, barra d'uso): `EDGE` (2).
-- **Linee e bordi:** 1 px, anche ad alta risoluzione.
-- **Forme: angoli arrotondati come Windows 11** (linee guida Fluent, "Geometry in Windows 11"):
-  - `R_M` (8): contenitori sovrapposti e di primo livello: menu, pannello delle opzioni, pannello F12, scheda attiva (solo gli angoli in alto);
-  - `R_S` (4): elementi nella pagina: sfondo delle righe e delle voci, pulsanti, caselle di testo, campo del filtro; anche i tooltip, perché piccoli;
-  - pillole (raggio = metà dell'altezza): interruttori, barre di scorrimento, barre d'uso, indicatore del cursore e della scheda attiva;
-  - squadrati: i pulsanti di sistema (riduci, ingrandisci, chiudi), a filo come in Windows;
-  - squadrato: il rettangolo di selezione, che segue il mouse e non è un elemento della pagina;
-  - i rettangoli arrotondati li disegna lo shader (`rrect`: distanza dal bordo, 1 px di antialiasing), anche solo come contorno.
-- **Pannelli sovrapposti** (menu, tooltip, pannello delle opzioni, pannello F12, "Vai a"): fondo
-  `C_MENU`, bordo 1 px `C_LINE`, ombra spostata di `SHADOW_X`/`SHADOW_Y` (2, 3) in `C_SHADOW`. Li
-  disegna tutti `drawPanel`; compaiono con `panelEnter` (§5).
+In `docs/core/DESIGN.md` §3.
 
 ---
 
 ## 4. Testo
 
-- **Un solo carattere e una sola dimensione** in tutta l'interfaccia: Segoe UI, 13 px a scala
-  100%. L'utente li cambia con Ctrl +/−, Ctrl+0, `impostazioni.txt` (Ctrl+rotellina è lo zoom della
-  lista, non il testo). Eccezioni:
+In `docs/core/DESIGN.md` §4; qui le eccezioni di [z]f.
+
+- **Eccezioni al carattere e alla dimensione unici:**
   - **il testo dentro l'anteprima** (codice, log): spaziatura fissa, Cascadia
     Mono (altrimenti Consolas), stessa dimensione, perché in Segoe UI il codice perde
     l'allineamento. È contenuto del file; si sceglie nelle opzioni (`carattere_anteprima`).
     Intestazione, banda in fondo e note dell'anteprima restano in Segoe UI;
   - **il Markdown letto nell'anteprima**: titoli più grandi, grassetto e
     corsivo, perché sono il contenuto del file (§7, "Markdown letto").
-- **Testo su più righe** (tooltip, testo nell'anteprima, spiegazioni delle opzioni): interlinea
-  `LINE_GAP` (3); a capo dopo l'ultimo spazio che ci sta (`textLineEnd`).
-- **ClearType** se Windows lo usa, altrimenti scala di grigi.
-- **Testo troncato** con "…" alla fine; il testo completo nel tooltip (anche per le etichette delle
-  opzioni, che finiscono a `GAP_M` dal loro controllo). Eccezione: nella barra laterale il nome di
+- **Eccezione al testo troncato:** nella barra laterale il nome di
   un'unità perde le lettere prima di " (C:)", che resta ("Disco l… (C:)", `drawTextKeepTail`),
   perché la lettera distingue le unità.
-- **Allineamento:** numeri a destra (dimensioni), tutto il resto a sinistra.
 
 ---
 
 ## 5. Movimento
 
-Le animazioni ci sono **solo con uno scopo**: dire da dove arriva una cosa, dove è andata, o che è
-cambiata. Mai per decorazione, mai così lente da farsi aspettare.
-
-- **Durata:** sotto i 150 ms. L'input funziona sempre, anche a metà animazione.
-- **Due meccanismi soltanto:**
-  - *avvicinamento esponenziale* (`approach`, costante di tempo `TAU_*`) per i valori che
-    inseguono un obiettivo: hover, cursore, scorrimento, indicatore della scheda;
-  - *durata fissa con ease-out* (`easeOut`, `DUR_*`) per ciò che compare: pannelli (`panelEnter`), icone.
-- **Cosa compare:** dissolvenza più uno spostamento di `ENTER_DY` (4 px).
-- **Cosa sparisce:** di colpo. Non si aspetta mai che una cosa se ne vada.
-- **Dissolvenze leggere**: ciò che compare a video di colpo (un fondo sotto il mouse, un glifo, una
-  voce che si accende) entra con una dissolvenza leggera, che attutisce l'apparizione:
-  - solo con i meccanismi di sopra: ciò che segue mouse o cursore con `hoverFadeUpdate`/
-    `hoverAlpha` (`TAU_HOVER_*`), ciò che compare con `easeOut` e un `DUR_*`; mai tempi o curve
-    scritti sul posto, e una costante nuova entra in `theme.h` e nella tabella qui sotto;
-  - costa solo i frame della dissolvenza (`A.animActive`), nessuno a riposo; ogni dissolvenza nuova
-    si misura nel pannello F12;
-  - l'input non la aspetta: il clic va a ciò che si vede in quell'istante;
-  - solo per ciò che compare: un pannello o un glifo che sparisce va via di colpo; il fondo lasciato
-    dal mouse esce come ogni hover (`TAU_HOVER_OUT`);
-  - quando le voci di un elenco si rifanno (ricerca, rilettura) la voce attiva resta accesa
-    (`hoverFadeMoved`) e non resta un fondo su un'altra voce;
-  - con `animazioni=0` non c'è.
-- **Salti lunghi:** niente animazione. Se il cursore deve fare più di una schermata e mezza, si
-  sposta e basta.
-- **Dopo una pausa** il primo frame avanza di un vsync, non del tempo trascorso, altrimenti le
-  animazioni partirebbero già finite.
-- **Tutto è disattivabile** con `animazioni=0`: i valori arrivano subito all'obiettivo.
-- **Un'eccezione, l'anello di punti** (`drawSpinner`, `render.cpp`): l'unica animazione continua.
-  - solo mentre un lavoro è davvero in corso, e almeno per un giro (`SPIN_PERIOD`), così un lavoro
-    breve non è un lampo;
-  - solo dove l'utente guarda (il controllo degli aggiornamenti accanto alla versione);
-  - `SPIN_DOTS` (8) punti tondi fermi su un cerchio: gira solo la luminosità (dal 100% della testa
-    a `SPIN_MIN_ALPHA` della scia); niente glifi ruotati, che con l'atlante rasterizzato diritto si
-    vedrebbero male;
-  - con `animazioni=0` è fermo.
-
-| Cosa | Valore |
-|---|---|
-| hover: entrata / uscita | τ 20 / 50 ms |
-| cursore tra le righe | τ 24 ms |
-| cartella nuova che entra | τ 35 ms, parte da 25% di opacità e 6 px più in basso |
-| cambio di scheda | come la cartella nuova, da 55% di opacità |
-| indicatore della scheda attiva | τ 30 ms |
-| scorrimento con la rotellina | τ 45 ms |
-| menu / tooltip / icona | 90 / 80 / 110 ms |
-| anello di punti: un giro | 900 ms, finché il lavoro è in corso e almeno un giro |
+In `docs/core/DESIGN.md` §5.
 
 ---
 
 ## 6. Stati di un elemento
 
-Valgono per righe, voci della barra laterale, schede e voci di menu.
-
-| Stato | Aspetto |
-|---|---|
-| normale | nessun fondo |
-| sotto il mouse | `C_HOVER`, in dissolvenza; nei pannelli sovrapposti (fondo `C_MENU`) `C_HOVER_PANEL` |
-| selezionato | `C_SEL`; sotto il mouse `C_SEL_HOVER`; il testo secondario (date, dimensioni) in `C_DIM_SEL` |
-| corrente (cartella aperta, scheda attiva) | `C_SEL` nella barra laterale; per le schede fondo `C_BAR` e barra `C_ACCENT` in alto |
-| cursore da tastiera | pillola verticale `PILL_W` a sinistra in `C_SEL_EDGE` (metà dell'altezza della riga), più un contorno 1 px arrotondato se l'elemento non è selezionato |
-| disattivato | testo `C_FAINT`, nessun hover |
-| nascosto (file) | testo `C_FAINT`, icona al 43% di opacità |
-| in caricamento | "caricamento…" nella barra di stato, solo dopo `LOADING_AFTER` (150 ms) |
-
-L'hover segue anche il contenuto che si sposta sotto il mouse fermo:
+In `docs/core/DESIGN.md` §6. Dove l'hover di [z]f segue il contenuto che si sposta sotto il mouse fermo:
 
 - nella lista, nella barra laterale (anche il cestino e il glifo di una voce) e nell'anteprima
   (anche il quadratino di un nodo e la barra di una tabella): dopo rotellina, filtro, ricarica;
@@ -215,7 +64,9 @@ L'hover segue anche il contenuto che si sposta sotto il mouse fermo:
 
 ## 7. Componenti
 
-Se serve un componente nuovo, prima si guarda se uno esistente basta con una piccola estensione.
+Le regole comuni (un componente nuovo, pulsanti a icona, icone, menu di elenco, tooltip, casella
+di testo, barra di scorrimento, pannello delle opzioni, interruttore, selettore, e la parte comune
+di avvisi e menu contestuale) sono in `docs/core/DESIGN.md` §7; qui i componenti di [z]f.
 
 ### Composizione della finestra
 
@@ -420,8 +271,8 @@ Preferiti ˅ │ lista     │ anteprima │ lista     │ anteprima
     quando la colonna non filtra.
     - il numero conta le voci che passano gli altri filtri (per nome e delle altre colonne), non
       quello della colonna stessa: così non cambia mentre si spunta;
-    - il clic su un valore lo aggiunge o lo toglie e **il menu resta aperto** (voci a spunta, sotto
-      "Menu contestuale"); la lista cambia subito. Si vedono le voci con almeno uno dei valori
+    - il clic su un valore lo aggiunge o lo toglie e **il menu resta aperto** (voci a spunta, `docs/core/DESIGN.md`
+      §7, "Menu contestuale"); la lista cambia subito. Si vedono le voci con almeno uno dei valori
       scelti; togliere l'ultimo, o "Tutti", toglie il filtro della colonna;
     - un valore scelto che non c'è più (dopo una ricarica) resta nel menu con 0, per poterlo
       togliere;
@@ -771,19 +622,6 @@ Preferiti ˅ │ lista     │ anteprima │ lista     │ anteprima
     dello schermo; se è ingrandita, o se l'area non basta, i riquadri si stringono in proporzione, e
     nessuna divisione si perde. Un file che non torna (un albero che non combacia con i riquadri, un
     riquadro senza schede) non fa perdere le schede: vanno tutte in un riquadro solo.
-- **Pulsanti a icona** (⚙, ▯, ← → ↑, ☆, ◨, pulsanti di sistema): quadrati o larghi `NAV_W` righe,
-  icona centrata, hover come le voci. Disattivati in `C_FAINT` (← senza cronologia). Uno stato
-  attivo si mostra col colore dell'icona (☆ piena in `C_ACCENT` se la cartella è tra i preferiti).
-  - il doppio clic ripete il comando solo su ← → ↑ (due passi); su ⚙ ▯ ☆ ˅ ◨ e sul pulsante dei
-    profili conta come un clic;
-  - nel pannello delle opzioni il secondo clic conta come un clic, tranne sulla versione e
-    sull'icona dell'aggiornamento (aprirebbero la pagina due volte) e su ‹ › dei selettori a due
-    valori, posizione dell'anteprima e "Un profilo si apre" (riporterebbero il valore di prima);
-  - se il primo clic chiude le opzioni (fuori, ×, Apri cartella), il secondo non va a ciò che c'è
-    sotto; chiuse da tastiera (Esc, Ctrl+,) un doppio clic subito dopo vale com'è.
-- **Icone:** dal font di icone di Windows (Segoe Fluent Icons, Segoe MDL2 Assets su Windows 10),
-  scala di grigi, dimensione 1,15 × testo; codici in `text.cpp` (`IC_*`). Niente immagini nel
-  programma. Le icone di file e cartelle restano quelle della shell.
 - **Barra del percorso:** percorso a segmenti ("Questo PC › Disco locale (C:) › Users › utente").
   - segmenti con hover come le voci; antenati in `C_DIM`, cartella corrente in `C_TEXT`, separatore "›" in `C_FAINT`;
   - clic su un segmento: ci va; su "›": menu delle sottocartelle (il "›" resta evidenziato finché il menu è aperto); clic centrale: nuova scheda; spazio vuoto: "Vai a" dalla cartella aperta (vedi "Vai a");
@@ -1210,9 +1048,7 @@ Preferiti ˅ │ lista     │ anteprima │ lista     │ anteprima
 - **Barra dei tempi** (opzione "Barra dei tempi", `barra_tempi`, spenta di solito): sopra la barra
   di stato, alta una riga, stessa larghezza; i tempi misurati in `C_DIM` da `PAD_X`, con il
   tooltip che li spiega. Accesa, la lista si accorcia di una riga; l'anteprima no.
-- **Avvisi** (`notice`): una riga a sinistra nella barra di stato.
-  - informazione in `C_ACCENT` per 2,5 s, errore in `C_ERR` per 4 s;
-  - ogni azione che non ha un effetto visibile immediato dà un avviso ("Percorso copiato", "Aggiunta ai preferiti");
+- **Avvisi** di [z]f (le regole comuni in `docs/core/DESIGN.md` §7, "Avvisi"):
   - **l'esito di un lavoro non porta via da dove si è andati nel frattempo:** un lavoro il cui esito
     apre una cartella (uno zip dentro uno zip estratto, una voce di rete ricollegata) la apre solo se
     si è ancora nella scheda e nella cartella da cui lo si è chiesto (`hereNow`, `stillAt`);
@@ -1243,38 +1079,18 @@ Preferiti ˅ │ lista     │ anteprima │ lista     │ anteprima
   - un incolla o un rilascio nell'anteprima di una cartella ha l'esito sotto gli occhi: niente "N
     elementi copiati in …", come nella lista principale; resta l'avviso della copia nascosta dal
     filtro.
-- **Menu di elenco** (sottocartelle, livelli nascosti): stesso pannello del menu contestuale, con
-  icona per voce; gli elementi nascosti in `C_FAINT`; l'elemento corrente già evidenziato. Se le
-  voci non stanno nella finestra il menu scorre voce per voce (rotellina, frecce, PagSu/PagGiù),
-  con una barra di scorrimento `EDGE` a destra. Lo stesso ogni menu, anche con i separatori (il
-  menu di un file in una finestra bassa): lì il menu prende tutta l'altezza che ha, scorso non
-  comincia mai con un separatore, e la barra si misura in pixel (il cursore è lungo sempre uguale).
-- **Menu contestuale:**
-  - pannello `C_MENU`; voci alte una riga, con l'etichetta a sinistra e la scorciatoia a destra in `C_DIM` (`C_DIM_SEL` sulla voce attiva);
-  - separatori `C_LINE`; voce attiva `C_SEL`, in dissolvenza come l'hover (§5, `TAU_HOVER_*`), col
-    mouse e con le frecce; anche in "Vai a" (`drawPanelItem`);
-  - le voci che non si applicano a quel tipo di elemento non compaiono (Taglia su un'unità); quelle
-    che si applicano ma ora non sono possibili restano, disattivate (Incolla senza file negli appunti);
+- **Menu contestuale** di [z]f (le regole comuni in `docs/core/DESIGN.md` §7, "Menu contestuale"):
   - si apre in un frame. Contiene solo le azioni essenziali; il menu completo della shell sta
     dietro "Altre opzioni…", sempre ultima voce dove esiste. Con l'opzione "Menu completo di
     Windows col tasto destro" (`menu_completo`) i ruoli si scambiano nella lista: il tasto destro
     apre il menu della shell, Shift+tasto destro il nostro; schede, barra laterale e percorso
     tengono sempre il nostro;
-  - le azioni che tolgono qualcosa ("Sposta nel Cestino", "Togli dai preferiti", "Disconnetti",
-    "Elimina percorso di rete") stanno in un gruppo loro, tra separatori, dopo tutte le altre nostre
-    e prima di "Proprietà" e "Altre opzioni…": non si prendono per sbaglio al posto della voce
-    accanto. L'interruttore "Aggiungi/Togli dai preferiti" del menu della lista resta al suo posto,
-    per non far saltare la voce secondo lo stato;
   - "Nuova cartella" e "Nuovo file" ci sono sia sullo sfondo sia sulle voci (in un gruppo loro,
     prima di Rinomina): valgono sempre per la cartella mostrata, e in una cartella piena non serve
     cercare uno spazio vuoto. "Nuovo file" (Ctrl+Shift+F) crea "Nuovo file.txt", vuoto, e parte in
     rinomina con selezionato "Nuovo file", come Nuova cartella. Con quella rinomina aperta
     Ctrl+Shift+F e Ctrl+Shift+N vanno alla casella e non creano niente: la tastiera è della casella,
     e la seconda voce nascerebbe confermando un nome non scelto;
-  - aperto dalla tastiera (tasto Menu) ha evidenziata la prima voce attiva, mai quella che il mouse
-    aveva in un menu usato prima;
-  - lo chiude Esc o un altro tasto, ma non Shift, Ctrl e Alt da soli: Shift tenuto al clic su una
-    voce ("Sposta nel Cestino") non deve chiuderlo prima del clic;
   - **sul testo dell'anteprima** (tasto destro, anche con Shift, o tasto Menu con la tastiera nel
     testo, aperto sotto la prima riga): "Copia" (disattivata senza selezione) e "Seleziona tutto",
     come in ogni testo di Windows, con le scorciatoie Ctrl+C e Ctrl+A. Il tasto destro dà la
@@ -1299,11 +1115,6 @@ Preferiti ˅ │ lista     │ anteprima │ lista     │ anteprima
     procedura per aggiungere un percorso di rete è quella di Windows, in una finestra a sé;
     quando la si chiude la barra laterale si rilegge e il percorso nuovo compare sotto Questo PC.
     I nomi delle due voci sono quelli di Windows;
-  - **voci a spunta che non chiudono** (`MenuItem::keep`, il menu del filtro di una colonna): il
-    clic, Invio o Spazio cambiano la spunta della voce e il menu resta aperto, con la voce ancora
-    attiva, per sceglierne altre; lo chiudono Esc, un altro tasto (non un modificatore da solo) o il clic fuori. Il doppio clic
-    sulla voce conta come due clic. Si usano solo dove si sceglie più di un valore insieme; le scelte
-    singole (vista, posizione dell'anteprima, colonne da mostrare) chiudono il menu come sempre;
   - **annulla e ripeti:** la voce dice cosa annulla ("Annulla spostamento", "Annulla nuova
     cartella"); senza niente da annullare è "Annulla", disattivata. Nel menu dello sfondo stanno
     subito dopo Incolla: "Annulla …" sempre, "Ripeti …" solo quando c'è.
@@ -1336,8 +1147,8 @@ Preferiti ˅ │ lista     │ anteprima │ lista     │ anteprima
     con gli angoli arrotondati di Windows 11.
   - **Le voci:** i preferiti nell'ordine della barra laterale, con l'icona e il nome che hanno lì;
     poi un separatore, le voci fisse **Nuova finestra** e **Opzioni…**, un altro separatore e
-    **Chiudi**, che toglie e sta in un gruppo suo come le altre azioni che tolgono (sopra, "Menu
-    contestuale"); testi come in §9, "…" perché apre altra interfaccia.
+    **Chiudi**, che toglie e sta in un gruppo suo come le altre azioni che tolgono (`docs/core/DESIGN.md`
+    §7, "Menu contestuale"); testi come in §9, "…" perché apre altra interfaccia.
     - una cartella si apre come una cartella aperta da fuori ("Più finestre": la finestra di [z]f più
       in alto; con [z]f spento, una finestra nuova); un file con la sua app, come il clic sulla barra
       laterale; se il file non c'è, l'avviso d'errore di sempre compare nella finestra di [z]f che si
@@ -1350,35 +1161,7 @@ Preferiti ˅ │ lista     │ anteprima │ lista     │ anteprima
     mutex e `schede.txt`) e finisce, senza diventare lui il processo principale. Con [z]f acceso il
     menu lo disegna il processo che c'è, in una finestra in più sua.
   - **Il menu è piatto**: niente cartelle di preferiti né sottomenu.
-- **Tooltip:**
-  - pannello `C_MENU`: titolo in `C_TEXT`, se serve su più righe; poi coppie etichetta (`C_DIM`) / valore (`C_TEXT`); le note senza etichetta in `C_DIM`;
-  - larghezza massima `TIP_MAX_W` (520).
-- **Casella di testo:** fondo `C_INPUT`, selezione `C_SEL_TEXT`, margine interno `FIELD_PAD` (6).
-  Una sola implementazione (`TextField`) per rinomina, ricerca delle opzioni, "Vai a" e
-  ogni campo futuro. Il suggerimento a casella vuota è in `C_FAINT`, `GAP_S` dopo il cursore.
-  Col mouse come le caselle di Windows: sopra il cursore per scrivere (`IDC_IBEAM`); il clic mette
-  il cursore tra le due lettere più vicine (con Maiusc allunga la selezione), trascinando si
-  seleziona, il doppio clic seleziona la parola (tra i separatori di Ctrl+frecce). La tastiera
-  resta a chi l'aveva.
-- **Barra di scorrimento:** solo il cursore, `C_SCROLL`, largo `SCROLL_W` (10) con margine; alto
-  almeno `THUMB_MIN` (24).
-- **Pannello delle opzioni** (⚙ · Ctrl+,): pannello sovrapposto
-  centrato, con il resto della finestra attenuato da `C_SHADOW`.
-  - barra del titolo con ×; sezioni col titolo in `C_DIM`, sul bordo sinistro del fondo delle righe (`GAP_M` prima delle etichette);
-    righe con etichetta a sinistra e controllo a destra, a `GAP_M` dai bordi del fondo della riga;
-    eventuale spiegazione sotto in `C_DIM`, a capo dove non entra (mai troncata). Una spiegazione
-    che avvisa di uno stato a metà ("[z]f al posto di Explorer" attivo con un altro
-    eseguibile o senza gli zip, con l'interruttore spento) è in `C_ACCENT`, come quella della
-    build di prova, dove l'interruttore non cambia il registro (un clic lo dice con un avviso);
-  - le righe con un interruttore si cliccano tutte (etichetta e spiegazione) e hanno il fondo
-    `C_HOVER_PANEL` sotto il mouse; il contenuto che non entra scorre (rotellina, ↑↓, PagSu
-    PagGiù) con la barra `EDGE` dei pannelli (`drawPanelScroll`);
-  - scrivendo, la ricerca mostra solo le scorciatoie (casella e risultati in cima), con le lettere
-    trovate in `C_ACCENT` (`drawTextMarked`, come in "Vai a"); una scorciatoia troncata ha il
-    testo intero nel tooltip, un'alternativa per riga;
-  - una riga di un'opzione che ha anche una scorciatoia (Dimensione del testo, Barra laterale,
-    Anteprima, Posizione dell'anteprima) la dice nel tooltip: l'etichetta come titolo e la riga
-    "Scorciatoia" (per la dimensione del testo anche "Predefinita", Ctrl+0), come in §8;
+- **Pannello delle opzioni** di [z]f (il pannello in `docs/core/DESIGN.md` §7):
   - sezioni: Aspetto (tema, dimensione del testo, carattere, animazioni), Finestra (barra laterale,
     anteprima, sua posizione, carattere dell'anteprima, "Anteprima formattata", "Un profilo si apre"), Integrazione con Windows ("[z]f al posto
     di Explorer", "Una finestra per ogni cartella aperta da fuori", menu completo, dialoghi), File
@@ -1388,17 +1171,6 @@ Preferiti ˅ │ lista     │ anteprima │ lista     │ anteprima
     "Aggiornamenti automatici" con l'ora dell'ultimo controllo nella
     spiegazione, "Versioni beta"), Scorciatoie e, dopo tutto il resto, Diagnostica ("Barra dei
     tempi"), che serve a chi misura. Scrivendo nella ricerca restano solo le Scorciatoie;
-  - etichette, spiegazioni e descrizioni delle scorciatoie come in §9 (*Opzioni*, *Scorciatoie*);
-  - in fondo la versione in `C_DIM` (collegamento alla sua Release), seguita dall'icona di stato
-    dell'aggiornamento (cliccabile, vedi "Versione e aggiornamento");
-  - si chiude con Esc (prima svuota la ricerca), con la × o cliccando fuori.
-- **Interruttore:** pillola 32×16 come in Windows 11: spento è un contorno `C_DIM` con il pallino
-  `C_DIM`; acceso è pieno `C_ACCENT` con il pallino `C_KNOB_ON` (scuro nel tema scuro, bianco nel chiaro). Il pallino scorre (τ come l'indicatore
-  della scheda). Tutta la riga è cliccabile.
-- **Selettore:** "−  13 px  +" o "‹  Segoe UI  ›": su un fondo `C_INPUT` arrotondato `R_S`
-  attorno a tutto il selettore, come una casella, così si vede che il valore si cambia; pulsanti
-  quadrati alti una riga, testo `C_DIM`, hover `C_HOVER_PANEL`; il valore al centro in `C_TEXT`.
-  La larghezza non cambia col valore (`OPT_VALUE_W`, `OPT_FACE_W`).
 - **Trascinamento dei file** (`drag.cpp`):
   - la destinazione sotto il mouse prende l'hover del suo elemento (`C_HOVER`, in dissolvenza) e un
     bordo 1 px `C_SEL_EDGE` arrotondato `R_S`; lo spazio vuoto della lista (la cartella aperta) ha
@@ -1498,15 +1270,15 @@ Preferiti ˅ │ lista     │ anteprima │ lista     │ anteprima
 
 ## 8. Interazione
 
+Mouse e tastiera di base e i tooltip in `docs/core/DESIGN.md` §8; qui i gesti e i tasti di [z]f.
+
 ### Mouse
 | Gesto | Significato, ovunque |
 |---|---|
-| clic | seleziona o attiva |
 | doppio clic | apre; una cartella nell'anteprima in una nuova scheda in background |
 | clic sulla destinazione di un collegamento | la cartella che la contiene, con la destinazione selezionata |
 | clic centrale | apre in una nuova scheda in background; su una scheda la chiude; con un menu o "Vai a" aperti li chiude e basta |
 | Ctrl+clic | nella lista alterna la selezione; su un preferito apre in nuova scheda (un file: la sua cartella, col file selezionato) |
-| tasto destro | il nostro menu contestuale |
 | Shift+tasto destro | il menu completo della shell (con "Menu completo di Windows": il nostro) |
 | trascina da icona o nome di una voce selezionata | sposta sulla stessa unità, altrimenti copia; Ctrl copia, Shift sposta, Alt collega |
 | trascina da un altro punto della lista (anche dal nome di una voce non selezionata) | rettangolo di selezione; Ctrl alterna, Shift aggiunge |
@@ -1525,25 +1297,13 @@ Preferiti ˅ │ lista     │ anteprima │ lista     │ anteprima
 | trascina un preferito | lo sposta tra gli altri preferiti (solo l'ordine); Esc annulla |
 | cestino a destra di un preferito | primo clic: "Togli?"; secondo clic: lo toglie dai preferiti |
 | trascina col tasto destro | al rilascio, un menu chiede cosa fare |
-| rotellina | scorre l'elemento sotto il mouse, non quello attivo; le frazioni di scatto dei touchpad si sommano (negli elenchi a righe intere) |
 | Ctrl+rotellina | zoom della lista: Dettagli, Elenco, Icone da 20 a 100% (solo la lista; il testo con Ctrl +/−); sopra l'anteprima di una cartella, la vista dell'anteprima |
 | rotellina orizzontale, Maiusc+rotellina | sopra una tabella del Markdown letto più larga del pannello, la fa scorrere di lato (Maiusc+rotellina in giù: verso destra); altrove la rotellina orizzontale non fa niente e Maiusc+rotellina è la rotellina |
 | tasti laterali; tasti Indietro/Avanti della tastiera; gesti del touchpad "Spostamento indietro/avanti" di Windows | indietro / avanti (sopra le opzioni e "Vai a": niente) |
 
 ### Tastiera
-- **Ogni comando ha una scorciatoia**, mostrata nel menu e nel tooltip ed elencata in `kShortcuts`
-  (`options.cpp`): la tabella che il pannello delle opzioni mostra e cerca. Una scorciatoia nuova
-  si aggiunge lì; se esegue una voce di menu, la si collega alla voce e il menu la mostra da solo.
-  - un tasto che esegue solo un comando si scrive nella tabella col suo codice e i modificatori
-    (`K(M_..., KC | KS, 'N')`): la tabella lo esegue (con lo stesso codice della voce di menu) e ne
-    scrive il nome ("Ctrl+Shift+N"). Vale solo con esattamente quei modificatori (Ctrl+Shift+W non
-    chiude la scheda). In `onKey` restano scritti a mano solo i tasti che dipendono dal contesto;
-  - eccezione: il menu del filtro di una colonna si apre solo col mouse (l'imbuto
-    nell'intestazione); da tastiera Esc toglie i filtri.
-- **Si seguono le convenzioni di Windows e dei browser:** Ctrl+C/X/V, F2, Canc, Alt+frecce,
-  Ctrl+T/W/Tab, Ctrl+L, F5, Alt+P (il riquadro di anteprima di Explorer), Ctrl+Z e Ctrl+Y
-  (anche Ctrl+Shift+Z) per annullare e ripetere le operazioni sui file. Dentro una casella di
-  testo Ctrl+Z non tocca i file.
+- **Eccezione alla scorciatoia per ogni comando:** il menu del filtro di una colonna si apre solo col mouse (l'imbuto
+  nell'intestazione); da tastiera Esc toglie i filtri.
 - **Esc toglie un livello alla volta:** scheda (anche solo premuta), rettangolo, colonna, bordo o
   preferito trascinato (si torna a prima), conferma del cestino → menu →
   modifica in corso → filtro per nome → filtri delle colonne → selezione → (nell'anteprima) la
@@ -1554,7 +1314,7 @@ Preferiti ˅ │ lista     │ anteprima │ lista     │ anteprima
   cursore lasciando la cartella, e tornandoci il cursore è lì (e la lista scorre fino a lei), da
   qualunque salto si torni (Su, preferito, "Vai a", una cartella aperta). Se la voce non c'è più, il
   cursore è sulla prima.
-- **Digitare filtra subito:** nessun campo da attivare prima. Filtra la lista che ha la tastiera:
+- **Digitare filtra** la lista che ha la tastiera:
   la lista principale o l'anteprima di una cartella, ognuna col suo campo.
 - **Tab** passa la tastiera tra la lista e l'anteprima di una cartella; la lista che ce l'ha
   mostra il cursore (Ctrl+Tab resta il cambio di scheda).
@@ -1566,50 +1326,11 @@ Preferiti ˅ │ lista     │ anteprima │ lista     │ anteprima
   non la passa al testo o all'anteprima; Invio, Esc e Ctrl+A restano della rinomina. Il clic
   altrove la conferma.
 
-### Tooltip
-- Compaiono dopo `TIP_DELAY` (500 ms) fermi su un elemento; passando a un elemento vicino entro
-  `TIP_NEAR_WINDOW`, dopo `TIP_DELAY_NEAR` (60 ms).
-- Spariscono a qualsiasi clic, tasto o rotellina, quando un'altra app passa davanti (Alt+Tab) e
-  quando sotto il mouse fermo arriva un'altra voce (una ricarica che sposta le righe). Se dopo una
-  ricarica sotto il mouse c'è la stessa voce, il tooltip resta, con i dati riletti (Download
-  durante uno scaricamento: la dimensione che cresce).
-- Solo a finestra attiva, come i tooltip di Windows: con un'altra app davanti che non copre il
-  mouse (su un altro monitor) l'hover resta, il tooltip no.
-- Le informazioni lente (dal disco) si leggono su un thread; il tooltip le aspetta al massimo
-  `TIP_INFO_WAIT` (150 ms), così compare già completo invece di allargarsi sotto gli occhi.
-- Ogni elemento interattivo ha un tooltip che dice cosa fa e la sua scorciatoia. La scorciatoia
-  viene da `kShortcuts`, come nei menu: `shortcutsOf` dà tutte le alternative di un comando
-  ("Alt+← · tasto Indietro del mouse o della tastiera"). Un comando senza voce di menu ha comunque un id (`M_BACK`,
-  `M_SIDEBAR`…) per legarlo ai suoi tasti; nel tooltip va in una riga con l'etichetta
-  ("Scorciatoia", "Modifica", "Togli il filtro").
-
 ---
 
 ## 9. Testi
 
-- **Italiano**, frasi brevi, solo la prima lettera maiuscola ("Copia percorso", non "Copia Percorso").
-- **Voci di menu:** il verbo all'imperativo o all'infinito, senza articoli: "Apri", "Nuova
-  cartella", "Apri in nuova scheda". I puntini "…" solo se la voce apre altra interfaccia
-  ("Apri con…", "Altre opzioni…").
-- **Avvisi:** participio, cosa è successo: "Percorso copiato", "Tolta dai preferiti".
-- **Errori:** cosa non va e su cosa, senza scuse né codici in evidenza. Il codice va tra
-  parentesi alla fine, se c'è.
-- **Scorciatoie:** `Ctrl+Shift+C` (tasti col "+", nessuno spazio; i modificatori nell'ordine di
-  Windows, Ctrl, Alt, Shift: `Alt+Shift+P`); più alternative separate da " · ". La descrizione comincia con un verbo al presente ("Va indietro", "Apre le proprietà"),
-  e dice abbastanza anche letta da sola ("Va alla cartella di quel segmento", non "Va a quella
-  cartella").
-- **Opzioni:** l'etichetta è il nome di ciò che l'interruttore accende ("Versioni beta",
-  "Annullamento anche dopo il riavvio", non "Ricevi anche le beta"); la spiegazione è
-  impersonale ("quando si torna", non "quando ci torni") e senza nomi di file interni.
-- **Separatore tra valori** su una riga (tooltip, piede dell'anteprima, versione): lo stesso " · ",
-  con uno spazio per parte ("25/11/2026 14:18 · 3 min fa", "UTF-8 · 120 righe · 4 KB"). La barra
-  di stato ha la sua spaziatura, perché lì separa zone e non valori.
-- **Numeri:**
-  - virgola decimale e punto per le migliaia (`1,5 MB`, `212.388 byte`);
-  - unità con spazio (`207 KB`, `16 px`); percentuali senza spazio (`70%`).
-- **Date:** `gg/mm/aaaa hh:mm`; nei tooltip anche il tempo trascorso ("16 giorni fa").
-- **Nomi di Windows** come li mostra Windows nella lingua dell'utente: "Documenti", "Disco
-  locale", "Questo PC".
+In `docs/core/DESIGN.md` §9.
 
 ---
 

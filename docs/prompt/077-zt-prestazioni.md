@@ -15,7 +15,7 @@ componente nuovo: va in `core/`, perché servirà anche al dettaglio di un proce
 
 ## Da fare
 1. Prima del codice, il design del grafico con Zyruel (linee, scala, assi, colori nuovi con i due
-   valori in `theme.h`, cosa fa il mouse): in `docs/DESIGN.md` se è un componente della suite.
+   valori in `theme.h`, cosa fa il mouse): in `docs/core/DESIGN.md` se è un componente della suite.
 2. GPU: misurare con un programma in `prove\` D3DKMT e i contatori "GPU Engine" (totale e per
    processo, senza diritti), poi scegliere.
 3. I grafici, con un frame sotto 1 ms; nessun disegno con la finestra ridotta a icona.

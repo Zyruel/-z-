@@ -11,7 +11,7 @@ il 065 divide questo prompt in due (prima disegno e menu, poi cornice, ciclo, im
 
 ## Da leggere
 - `locale/piani/motore.md`, l'elenco con file d'origine e destinazione.
-- `docs/DESIGN.md` comune (064) per i componenti che si spostano; `docs/ARCHITETTURA.md` delle aree.
+- `docs/core/DESIGN.md` (064) per i componenti che si spostano; `docs/ARCHITETTURA.md` delle aree.
 
 ## Da fare
 1. Spostare le funzioni nell'ordine del piano, una famiglia per volta, compilando dopo ognuna:

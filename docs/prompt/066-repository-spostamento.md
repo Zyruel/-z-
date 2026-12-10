@@ -30,6 +30,19 @@ D-012 e D-015 (prompt 059) e il piano del 065. È uno spostamento meccanico, ten
 5. I documenti di [z]f in `docs/z-f/`; la coda divisa: `docs/core/prompt/`, `docs/z-f/prompt/`,
    `docs/z-t/prompt/`, ogni prompt nella coda dell'area che tocca, i numeri invariati; una
    dipendenza tra code si scrive con la coda (`core/065`).
+6. La parte "[z]f" di CLAUDE.md in `.claude/rules/z-f.md` con `paths:` `app/z-f/**` e
+   `docs/z-f/**` (D-017); nel CLAUDE.md della radice resta la parte della suite. Provare che la
+   regola entra leggendo un prompt in `docs/z-f/prompt/`.
+7. Le skill, con le regole comuni segnate dal 064 (Deduzione, da rileggere sul testo):
+   - `/controllo` §3: comuni Repository pubblico, Correttezza (thread UI, `PostMessage` e
+     generazione, Zero CPU), Leggerezza, Velocità, Mai interrompere, Coerenza (`theme.h`/`px()`,
+     animazioni, pannelli, `drawSpinner`), Interazione (tranne "dati della versione prima", che
+     cita `%APPDATA%\z-f`), Pulizia (duplicati, commenti, `shader.hlsl`), Documenti; di [z]f
+     percorsi lenti, zip, collegamenti, voci della lista (`rowH`), operazioni sui file, file di
+     [z]f, scorciatoie. Le fette A–D di §2 vanno rifatte per `core/` e per app;
+   - `/prova`: comuni §4 (controllo dello schermo), §5 (sessione cloud), §8 (cosa resta), e il
+     metodo di §1 (zero avvisi), §6 (il registro dopo ogni prova) e §7 (misurare); di [z]f
+     comandi, exe, finestra di prova (§2), script di `prove\` (§3), voci normali del registro.
 
 ## Fuori dal compito
 Cambiare codice oltre gli `#include`; il nome del repository (072).

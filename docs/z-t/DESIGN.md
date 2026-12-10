@@ -2,8 +2,8 @@
 
 [z]t è il task manager della suite [z]: processi, servizi, app di avvio e prestazioni, con la
 stessa interfaccia e lo stesso modo di lavorare di [z]f. Le regole generali (principi, colori,
-misure, testo, movimento, stati di un elemento) sono quelle di `docs/DESIGN.md` §1–§6, che
-diventano la parte comune della suite; qui c'è solo ciò che è di [z]t. Componenti già fatti
+misure, testo, movimento, stati di un elemento) sono in `docs/core/DESIGN.md`, la parte
+comune della suite; qui c'è solo ciò che è di [z]t. Componenti già fatti
 (tabella, barra laterale, anteprima, menu, avvisi, conferma sul posto) si usano come in [z]f.
 
 Le scelte di Zyruel, con il motivo, sono in `locale/scelte-design.md`, sezione "[z]t"; ciò che è
@@ -26,7 +26,7 @@ servizi) e toglie i suoi quattro fastidi:
 
 ## 2. Eccezioni ai principi
 
-- **Zero CPU a riposo** (`docs/DESIGN.md` §1.4): [z]t legge i processi una volta al secondo e
+- **Zero CPU a riposo** (`docs/core/DESIGN.md` §1.4): [z]t legge i processi una volta al secondo e
   ridisegna ciò che è cambiato, perché i numeri vivi sono la sua funzione. Solo con la finestra
   visibile: ridotta a icona non legge niente, e al ripristino legge subito. *Proposta.*
 - **Mai interrompere** (§1.7): resta. Chiudere un processo non chiede niente in una finestra: la
@@ -87,7 +87,7 @@ Una tabella piatta, con i gruppi (scelta di Zyruel; l'albero padre-figli no). È
   - CPU in % di tutti i processori, con un decimale ("4,2"); Memoria il working set privato
     (la colonna "Memoria" di Windows), in MB con un decimale; I/O letture più scritture al secondo
     (file, anche dalla cache e dalla rete), in KB/s o MB/s;
-  - numeri a destra (`docs/DESIGN.md` §4); uno zero si scrive vuoto, così l'occhio va su chi
+  - numeri a destra (`docs/core/DESIGN.md` §4); uno zero si scrive vuoto, così l'occhio va su chi
     consuma. *Proposta.*
 - **Un processo che non si può aprire** (servizi, csrss, dwm…; `ARCHITETTURA.md`) ha comunque
   nome, PID, CPU, Memoria, I/O e percorso; le celle che non si leggono restano vuote e il tooltip
@@ -100,7 +100,7 @@ Una tabella piatta, con i gruppi (scelta di Zyruel; l'albero padre-figli no). È
   - selezione e cursore seguono il processo, non la posizione; con la tastiera l'ordine si ferma
     anche per qualche secondo dopo una freccia. *Proposta*;
   - una riga nuova entra con la dissolvenza leggera; una che sparisce va via di colpo (§5 di
-    `docs/DESIGN.md`).
+    `docs/core/DESIGN.md`).
 - **Ordine predefinito:** CPU, dal più alto, senza gruppi. *Proposta.*
 - **Gruppi** (Raggruppa per…, come in [z]f): App (stesso exe: "vivaldi.exe · 14"), Utente, Tipo
   (App con finestre, In background, Servizi). L'intestazione del gruppo ha i totali nelle colonne

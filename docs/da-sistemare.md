@@ -14,6 +14,11 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
 
 ## Da decidere
 
+- [ ] **I principi scritti due volte** (prompt 064, 10/12): i principi di `CLAUDE.md` (parte
+  della suite) e `docs/core/DESIGN.md` §1 dicono quasi le stesse cose con parole diverse
+  (leggerezza, velocità misurata, thread dell'interfaccia, pulizia, coerenza, mai interrompere).
+  Il 064 sposta e basta, non riscrive. Strade: lasciare così (CLAUDE.md per chi scrive codice,
+  DESIGN per l'interfaccia); oppure i principi in un posto solo, con un rimando dall'altro.
 - [ ] **Un thread che non parte: alcune azioni spariscono senza avviso** (`/controllo tutto` del
   prompt 062, 10/12, dubbio: succede solo con handle o memoria esauriti). Se `workStart` torna
   falso, il clic su "›", "Cartella delle impostazioni", Connetti/Ricollega, la rinomina, un

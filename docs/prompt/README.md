@@ -8,7 +8,6 @@
 | --- | --- | --- | --- |
 | [045 · Confronto tra cartelle e navigazione collegata: design e piano](045-confronto-cartelle-design.md) | bozza | 044 | — |
 | [058 · I gruppi di preferiti: design e piano](058-gruppi-preferiti-design.md) | bozza | — | — |
-| [064 · Principi e DESIGN.md: la parte della suite e quella di [z]f](064-principi-design-suite.md) | pronto | — | — |
 | [065 · Il motore della suite: piano dell'estrazione (design)](065-motore-piano.md) | bozza | 064 | — |
 | [066 · La struttura nuova del repository: spostare i file](066-repository-spostamento.md) | bozza | 065, 072 | — |
 | [067 · Lo stato dell'interfaccia separato dallo stato di [z]f](067-stato-interfaccia.md) | bozza | 066 | — |

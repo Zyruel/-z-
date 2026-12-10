@@ -1,12 +1,9 @@
-# [z]f — istruzioni per Claude
+# [z] — istruzioni per Claude
 
-[z]f è il file explorer per Windows di Zyruel: C++17, Win32, Direct3D 11, nessun framework.
-È gratuito e open source (licenza MIT). L'obiettivo è essere il miglior file explorer per Windows.
-
-**Nome:** **[z]f** nell'interfaccia e nei testi; **z-f** dove le parentesi quadre darebbero
-problemi (file, cartelle, registro, classe della finestra, mutex); `ZF_` negli identificatori C++.
-Fino alla 0.15 si chiamava zx (le copie `build\zx-0.N.exe` sono di allora; il codice di
-transizione è in `cleanupLegacyZx` e `migrateLegacyData`).
+[z] è la suite di app per Windows di Zyruel ([z]f, il file explorer; [z]t, il task manager):
+C++17, Win32, Direct3D 11, nessun framework. È gratuita e open source (licenza MIT).
+La prima parte di questo file vale per tutta la suite; la seconda, "[z]f", solo per [z]f (con lo
+spostamento dei file andrà in `.claude/rules/z-f.md`, D-017).
 
 **Lingua:** commenti nel codice, testi dell'interfaccia e documentazione sono in italiano;
 `shader.hlsl` è solo ASCII.
@@ -23,14 +20,15 @@ dice dove).
    sono a caricamento ritardato).
 2. **Velocità misurata, non presunta:** barra di stato, pannello F12 e `build\z-f-log.txt`
    (rallentamenti con l'ora) dicono i tempi. Ogni funzione nuova si misura; un peggioramento si
-   discute prima di tenerlo. Riferimento: contenuto visibile a 64–80 ms dall'avvio, frame sotto 1 ms.
+   discute prima di tenerlo. Riferimento: frame sotto 1 ms; l'avvio di ogni app nella sua parte.
 3. **Correttezza:**
    - il thread dell'interfaccia non tocca mai il disco e non aspetta mai niente: né disco, né shell, né vsync;
    - il lavoro lento va su un thread, che consegna il risultato con `PostMessage` e un contatore di generazione per scartare i risultati superati.
 4. **Pulizia e niente duplicazioni:** prima di scrivere qualcosa, cerca se esiste già. Componenti,
    colori, misure e tempi sono in un posto solo.
-5. **Coerenza dell'interfaccia:** **`docs/DESIGN.md` è vincolante.** Si inventa solo per elementi davvero
-   nuovi, e in quel caso li si aggiunge a `docs/DESIGN.md`. Tutti i valori visivi stanno in `src/theme.h`
+5. **Coerenza dell'interfaccia:** **`docs/core/DESIGN.md` e il DESIGN dell'app sono vincolanti.** Si inventa
+   solo per elementi davvero nuovi, e in quel caso li si aggiunge al DESIGN (a quello comune se valgono per
+   la suite). Tutti i valori visivi stanno in `src/theme.h`
    e si usano con `px()`; un numero visivo scritto direttamente nel codice nuovo è un errore.
 6. **Mai interrompere l'utente:** niente finestre di dialogo nostre. Si agisce e si avvisa con
    `notice()`.
@@ -39,9 +37,6 @@ dice dove).
 
 - **Unity build:** si compila solo `src/z-f.cpp`, che include i moduli in ordine di dipendenza.
   Le dichiarazioni anticipate stanno in `app.h`.
-- **Versione:** `ZF_VERSION` in `src/base.h`, con il Semantic Versioning dalla 1.0
-  (`1.0.0-beta.N`, `1.0.0-rc.N`, `1.0.0`, poi `1.0.1`, `1.1.0`, `2.0.0`: le regole in `/rilascio`).
-  Fino alla 0.28 le versioni erano `0.N`.
 - **Repository:** `origin` = github.com/Zyruel/-z-, **pubblico** (licenza MIT); la storia fino alla
   1.0.0-beta.1 è nel remoto privato `archivio`, dove non si pusha più. Commit e push su `dev`.
   `main` riceve solo i rilasci, con la pull request di `/rilascio`
@@ -63,14 +58,9 @@ dice dove).
   utente, `.exe`/`.sig`/chiavi, parole private, in `.git/info/parole-private.txt`) e blocca il push
   dicendo commit, file e riga: si corregge il commit.
 
-## Compilare e provare
+## Provare
 
-Come si compila e si prova, passo per passo: `/prova` (skill in `.claude/skills/prova`). Le regole:
-
-- **Si compila da Bash:** `cmd //c '.\build.bat dev'` per la build di prova (`build\z-f-dev.exe`),
-  `cmd //c '.\build.bat'` per `build\z-f.exe` (la build MSVC di Zyruel; come file manager
-  predefinito registra una sua copia sul Desktop, slegata da `build\`), `build.bat prova` per i programmi di `prove\`. **Zero avvisi** con MSVC
-  (attenzione a C4244, int → float, che zig non segnala) e con zig.
+- **Zero avvisi** con MSVC (attenzione a C4244, int → float, che zig non segnala) e con zig.
 - **Percorsi nei file .md:** si scrivono con lo strumento Edit (da Bash i backslash possono
   rovinarsi).
 - **Su un PC vero, non a memoria.** Zyruel preferisce che le prove le faccia Claude quando può (con
@@ -80,9 +70,6 @@ Come si compila e si prova, passo per passo: `/prova` (skill in `.claude/skills/
   in una finestra separata con `prove\dev.bat`; le finestre di prova si chiudono per PID, mai per
   nome); le prove col mouse nella lista in una cartella di prova con file finti
   (`prove/cartella.sh`).
-- **Non scrivere nel registro** al posto di Zyruel: l'interruttore "[z]f al posto di Explorer"
-  lo usa lui. Questa regola e la chiusura per nome le ferma `.claude/hooks/regole.sh`.
-- **Dopo ogni prova:** controllare `build\z-f-log.txt` (le voci normali dell'avvio sono in `/prova`).
 
 ## Convenzioni del codice
 
@@ -91,6 +78,93 @@ Come si compila e si prova, passo per passo: `/prova` (skill in `.claude/skills/
   - un frame si disegna solo se `A.dirty`, o se un'animazione ha impostato `A.animActive`.
 - **Animazioni:** solo con `approach` e `hoverFadeUpdate`/`hoverAlpha`, `easeOut` e `fadeA`, con le
   costanti `ui::TAU_*` e `ui::DUR_*`.
+- **Commenti:** spiegano il perché, non il cosa, in italiano.
+- **Modifiche ai file con lo strumento Edit**, anche quando sono tante nello stesso file. Gli
+  script (Python, `sed -i`) solo per un cambio meccanico uguale su molti file: nella 1.0.0-beta.6
+  gli script di sostituzione hanno dato 6 errori (heredoc non chiuso, testo non trovato, codifica
+  della console), Edit 2. Nella 1.0.0-beta.7 la regola è stata ignorata 34 volte in una sessione
+  (con i backslash dei `.md` rovinati): ora `.claude/hooks/regole.sh` ferma il Python in linea
+  (`python -c`, `python - <<`) che scrive file di `src/` o `.md`; un cambio meccanico su molti
+  file si fa con uno script in un file dello scratchpad, con un `assert` per ogni sostituzione.
+
+## Debiti tecnici noti (da sistemare quando si tocca quel codice)
+
+- **Numeri sparsi:** migrati a `theme.h` (colori, misure, segnaposto delle icone `PH_*`). Restano
+  qualche `+ 1`/`- 2` di 1 px per le linee, che `docs/core/DESIGN.md` ammette, e `ROW_EXTRA` arrotondato con
+  `lroundf` invece di `px()`, eccezione voluta e scritta in `theme.h` e `docs/core/DESIGN.md` §3.
+- **Vsync:** sul PC di Zyruel a volte il log mostra "attesa vsync lunga" (40–110 ms). Ora non blocca
+  più l'input, ma la causa non è dimostrata: forse la cattura dello schermo da remoto, forse le
+  transizioni di Windows.
+
+## Il lavoro
+
+Il lavoro pronto è in `docs/prompt/`, un prompt per sessione (`/zw:next`); il
+prossimo passo si sceglie con Zyruel da `docs/idee.md`. Prove a mano, piccole correzioni e idee
+si scrivono nei loro elenchi appena vengono fuori, non a memoria (`docs/README.md`). Il monitor
+di Zyruel è a 175%.
+
+Prima di cominciare una funzione: rileggere `docs/core/DESIGN.md`, il DESIGN dell'app e la parte di
+`docs/ARCHITETTURA.md` che la riguarda.
+
+**Ogni correzione passa da `/zw:fix`** (da `docs/da-sistemare.md`, da un'issue, da una prova
+fallita): prima i casi che la modifica tocca, poi il codice. Nella 1.0.0-beta.13 nessuna delle 8
+sessioni di correzioni l'ha usata, e 6 sessioni hanno avuto bisogno di due o più ricontrolli.
+
+**Una funzione grande in più sessioni.** Con un piano di 3 o più fasi, dopo ogni fase compilata
+senza avvisi si propone una sessione nuova (contesto "fresh", nella stessa cartella, senza
+worktree) con il percorso del piano, le fasi fatte e i file toccati: il lavoro non committato resta
+nella cartella. Le prove a schermo di una funzione finita si possono passare allo stesso modo, con
+`/prove-schermo` e la sua sezione di `prove\da-verificare.md` come argomento. Nella 1.0.0-beta.7 una funzione in 4 fasi
+fatta tutta in una sessione ha portato il contesto da 80k a 711k token: metà del costo del ciclo.
+Allo stesso modo, quando una sessione ha già fatto un compito (decisioni, un'analisi, le prove) e
+Zyruel chiede di scrivere codice, prima di cominciare si offre la sessione nuova (`start_session`,
+"offer", contesto "fresh") con le decisioni prese e i file: nella 1.0.0-beta.12 analisi, decisioni,
+correzioni e plugin in una sessione sola hanno dato 46 giri oltre 400k, gli unici del ciclo.
+Una domanda di Zyruel sul modo di lavorare (sessioni, fasi, ordine) ha sempre una risposta scritta
+prima di ripresentare il piano.
+
+Dopo:
+- misurare e controllare il log (`/prova`);
+- aggiornare `docs/ARCHITETTURA.md` (funzione, misure, tabella dei moduli), `NOVITA.md` (sezione della
+  versione in corso, nella sua parte: Novità, Ottimizzazioni o Correzioni) e il DESIGN (comune o dell'app); il README solo se cambia qualcosa per chi usa [z]f (elenco
+  "Cosa sa fare", scorciatoie), restando breve;
+- zero avvisi con MSVC;
+- `/controllo` (skill in `.claude/skills/controllo`) sui file cambiati: le regole di questo file e
+  dei DESIGN, controllate sul codice, con un resoconto e senza correzioni automatiche
+  (prima di un rilascio, o quando serve, `/controllo tutto`). Si fa sul codice che va nel commit:
+  se dopo il controllo si cambia ancora codice (una richiesta in più di Zyruel), si ricontrollano
+  i file toccati dopo, prima del commit.
+
+---
+
+# [z]f
+
+[z]f è il file explorer per Windows di Zyruel. L'obiettivo è essere il miglior file explorer per Windows.
+
+**Nome:** **[z]f** nell'interfaccia e nei testi; **z-f** dove le parentesi quadre darebbero
+problemi (file, cartelle, registro, classe della finestra, mutex); `ZF_` negli identificatori C++.
+Fino alla 0.15 si chiamava zx (le copie `build\zx-0.N.exe` sono di allora; il codice di
+transizione è in `cleanupLegacyZx` e `migrateLegacyData`).
+
+**Velocità:** riferimento di [z]f, contenuto visibile a 64–80 ms dall'avvio (principio 2).
+
+- **Versione:** `ZF_VERSION` in `src/base.h`, con il Semantic Versioning dalla 1.0
+  (`1.0.0-beta.N`, `1.0.0-rc.N`, `1.0.0`, poi `1.0.1`, `1.1.0`, `2.0.0`: le regole in `/rilascio`).
+  Fino alla 0.28 le versioni erano `0.N`.
+
+## Compilare e provare [z]f
+
+Come si compila e si prova, passo per passo: `/prova` (skill in `.claude/skills/prova`). Le regole:
+
+- **Si compila da Bash:** `cmd //c '.\build.bat dev'` per la build di prova (`build\z-f-dev.exe`),
+  `cmd //c '.\build.bat'` per `build\z-f.exe` (la build MSVC di Zyruel; come file manager
+  predefinito registra una sua copia sul Desktop, slegata da `build\`), `build.bat prova` per i programmi di `prove\`.
+- **Non scrivere nel registro** al posto di Zyruel: l'interruttore "[z]f al posto di Explorer"
+  lo usa lui. Questa regola e la chiusura per nome le ferma `.claude/hooks/regole.sh`.
+- **Dopo ogni prova:** controllare `build\z-f-log.txt` (le voci normali dell'avvio sono in `/prova`).
+
+## Convenzioni del codice di [z]f
+
 - **Componenti da riusare:**
   - i pannelli sovrapposti (`panelEnter` per la dissolvenza d'ingresso, `drawPanel` per ombra,
     fondo e contorno, in `render.cpp`): ogni pannello nuovo passa da lì;
@@ -167,59 +241,3 @@ Come si compila e si prova, passo per passo: `/prova` (skill in `.claude/skills/
   `M_BACK`, hanno il loro `case` in `menuRun`) e il nome si ricava dal tasto (`keyName`). In
   `onKey` si scrivono a mano solo i tasti che dipendono dal contesto (frecce, Esc, Backspace,
   Ctrl+V, Ctrl+1…9…).
-- **Commenti:** spiegano il perché, non il cosa, in italiano.
-- **Modifiche ai file con lo strumento Edit**, anche quando sono tante nello stesso file. Gli
-  script (Python, `sed -i`) solo per un cambio meccanico uguale su molti file: nella 1.0.0-beta.6
-  gli script di sostituzione hanno dato 6 errori (heredoc non chiuso, testo non trovato, codifica
-  della console), Edit 2. Nella 1.0.0-beta.7 la regola è stata ignorata 34 volte in una sessione
-  (con i backslash dei `.md` rovinati): ora `.claude/hooks/regole.sh` ferma il Python in linea
-  (`python -c`, `python - <<`) che scrive file di `src/` o `.md`; un cambio meccanico su molti
-  file si fa con uno script in un file dello scratchpad, con un `assert` per ogni sostituzione.
-
-## Debiti tecnici noti (da sistemare quando si tocca quel codice)
-
-- **Numeri sparsi:** migrati a `theme.h` (colori, misure, segnaposto delle icone `PH_*`). Restano
-  qualche `+ 1`/`- 2` di 1 px per le linee, che DESIGN.md ammette, e `ROW_EXTRA` arrotondato con
-  `lroundf` invece di `px()`, eccezione voluta e scritta in `theme.h` e DESIGN.md.
-- **Vsync:** sul PC di Zyruel a volte il log mostra "attesa vsync lunga" (40–110 ms). Ora non blocca
-  più l'input, ma la causa non è dimostrata: forse la cattura dello schermo da remoto, forse le
-  transizioni di Windows.
-
-## Il lavoro
-
-Il lavoro pronto è in `docs/prompt/`, un prompt per sessione (`/zw:next`); il
-prossimo passo si sceglie con Zyruel da `docs/idee.md`. Prove a mano, piccole correzioni e idee
-si scrivono nei loro elenchi appena vengono fuori, non a memoria (`docs/README.md`). Il monitor
-di Zyruel è a 175%.
-
-Prima di cominciare una funzione: rileggere `docs/DESIGN.md` e la parte di `docs/ARCHITETTURA.md` che la
-riguarda.
-
-**Ogni correzione passa da `/zw:fix`** (da `docs/da-sistemare.md`, da un'issue, da una prova
-fallita): prima i casi che la modifica tocca, poi il codice. Nella 1.0.0-beta.13 nessuna delle 8
-sessioni di correzioni l'ha usata, e 6 sessioni hanno avuto bisogno di due o più ricontrolli.
-
-**Una funzione grande in più sessioni.** Con un piano di 3 o più fasi, dopo ogni fase compilata
-senza avvisi si propone una sessione nuova (contesto "fresh", nella stessa cartella, senza
-worktree) con il percorso del piano, le fasi fatte e i file toccati: il lavoro non committato resta
-nella cartella. Le prove a schermo di una funzione finita si possono passare allo stesso modo, con
-`/prove-schermo` e la sua sezione di `prove\da-verificare.md` come argomento. Nella 1.0.0-beta.7 una funzione in 4 fasi
-fatta tutta in una sessione ha portato il contesto da 80k a 711k token: metà del costo del ciclo.
-Allo stesso modo, quando una sessione ha già fatto un compito (decisioni, un'analisi, le prove) e
-Zyruel chiede di scrivere codice, prima di cominciare si offre la sessione nuova (`start_session`,
-"offer", contesto "fresh") con le decisioni prese e i file: nella 1.0.0-beta.12 analisi, decisioni,
-correzioni e plugin in una sessione sola hanno dato 46 giri oltre 400k, gli unici del ciclo.
-Una domanda di Zyruel sul modo di lavorare (sessioni, fasi, ordine) ha sempre una risposta scritta
-prima di ripresentare il piano.
-
-Dopo:
-- misurare e controllare il log (`/prova`);
-- aggiornare `docs/ARCHITETTURA.md` (funzione, misure, tabella dei moduli), `NOVITA.md` (sezione della
-  versione in corso, nella sua parte: Novità, Ottimizzazioni o Correzioni) e `docs/DESIGN.md`; il README solo se cambia qualcosa per chi usa [z]f (elenco
-  "Cosa sa fare", scorciatoie), restando breve;
-- zero avvisi con MSVC;
-- `/controllo` (skill in `.claude/skills/controllo`) sui file cambiati: le regole di questo file e
-  di `docs/DESIGN.md`, controllate sul codice, con un resoconto e senza correzioni automatiche
-  (prima di un rilascio, o quando serve, `/controllo tutto`). Si fa sul codice che va nel commit:
-  se dopo il controllo si cambia ancora codice (una richiesta in più di Zyruel), si ricontrollano
-  i file toccati dopo, prima del commit.

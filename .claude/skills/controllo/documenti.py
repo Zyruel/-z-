@@ -25,7 +25,7 @@ import subprocess
 import sys
 import textwrap
 
-FILES = ('docs/DESIGN.md', 'docs/ARCHITETTURA.md')
+FILES = ('docs/core/DESIGN.md', 'docs/DESIGN.md', 'docs/ARCHITETTURA.md')
 
 # Oltre questa soglia una voce o un paragrafo si segnala (scelta di Zyruel; misurata sui file
 # appena asciugati, è il 95° percentile delle voci di DESIGN e l'86° di ARCHITETTURA).
