@@ -148,6 +148,12 @@ dice dove).
     `core/text.cpp`); l'intestazione
     (`tableHeadDraw`, con l'imbuto del filtro); i menu delle colonne, dei gruppi e del filtro
     (`tableMenuCols`, `tableMenuGroups`, `tableMenuFilter`);
+  - la tabella, le righe (`core/table-rows.cpp`): la geometria a linee di una lista `TableLines`
+    (in [z]f data con `lines()`, che rilegge la vista corrente) e il campo del filtro
+    `TableFilterBar`, che la lista dell'app eredita; la selezione (`tableSel*`, `tableSelEach`), i
+    gruppi nella geometria, lo scorrimento e il cursore in vista (`tableEnsureVisible`, con il
+    richiamo `appRowShowEnd`), la tastiera per linee (`tableLineStep`/`tablePageStep`), il disegno
+    (`tableItemBgDraw`, `tableCursorDraw`, `tableGroupHeadsDraw`, `tableFilterBarDraw`);
   - le scorciatoie (`core/shortcuts.cpp`): la tabella dell'app (in [z]f `kShortcuts`, data con
     `appShortcuts`) è l'elenco di riferimento. Ogni tasto può indicare la voce di menu che fa la
     stessa cosa: `menuAdd` la mostra da sola (`shortcutFor`), e una voce nuova con scorciatoia si

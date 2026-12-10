@@ -258,6 +258,113 @@ Se serve un componente nuovo, prima si guarda se uno esistente basta con una pic
   resta a chi l'aveva.
 - **Barra di scorrimento:** solo il cursore, `C_SCROLL`, largo `SCROLL_W` (10) con margine; alto
   almeno `THUMB_MIN` (24).
+- **La tabella** (`core/table.h`, `core/table-cols.cpp`, `core/table-rows.cpp`): righe, colonne,
+  intestazione, filtri e gruppi, uguali in ogni app. Quali colonne ci sono, i loro valori, i testi
+  e dove si ricordano le scelte li dice il DESIGN dell'app (in [z]f §7, "Lista").
+  - **righe** alte una riga: icona a `PAD_X`, poi la prima colonna (il nome), poi le altre; lo sfondo
+    di hover e selezione è arrotondato `R_S`, con un margine di `GAP_S` ai lati (stati in §6); i
+    testi delle altre colonne in `C_DIM` (`C_DIM_SEL` sulla selezione). Virtualizzata: si
+    disegnano solo le righe visibili;
+  - **cursore** (§6) che scivola tra le voci (`TAU_CURSOR`); con una lista nuova o un salto più
+    lungo di una volta e mezza la lista si sposta e basta. Senza la tastiera non si vede, e quando
+    torna compare dov'è, senza scivolare;
+  - **colonne:** la prima prende lo spazio che avanza, le altre stanno a destra nell'ordine
+    dell'app, larghe quanto scelto (minimo `COL_MIN`); con la finestra stretta cedono una dopo
+    l'altra fino al minimo, nell'ordine dell'app. Lo spazio tra due testi sta nella colonna di
+    sinistra, tranne dopo una allineata a destra, dove sta in quella di destra;
+  - **intestazione:** testo `C_DIM`, freccia ↑/↓ sulla colonna di ordinamento (sulla prima se
+    quella non si vede). Clic per ordinare, di nuovo per invertire; il primo clic parte dal più
+    grande o recente nelle colonne che l'app dice (date, dimensioni), dalla A nelle altre. Tooltip:
+    "Ordina per …", l'ordine attuale se è quella colonna, "Tasto destro: colonne da mostrare e
+    raggruppamento";
+  - **menu delle colonne** (tasto destro sull'intestazione): le colonne dopo la prima, con la
+    spunta su quelle che si vedono; il clic ne mostra o nasconde una. La prima non c'è: si vede
+    sempre. Nascondere la colonna per cui la lista è ordinata la riordina per la prima dalla A (la
+    freccia non resta sulla prima con le voci in un altro ordine); nascondere una colonna ne toglie
+    il filtro (un filtro che non si vede non resta);
+  - **bordi tra le colonne** (a sinistra di ogni colonna dopo la prima), a metà dello spazio tra i
+    testi; si afferrano solo qui, in una fascia di `COL_GRIP` (4) per lato. Sopra la fascia:
+    cursore ↔ di Windows e una linea verticale 1 px `C_LINE`, `C_SEL_EDGE` mentre la si trascina.
+    Un clic sulla fascia non ordina.
+    - ogni bordo comanda la colonna alla sua destra e segue il mouse (le colonne a sinistra si
+      spostano intere); Esc durante il trascinamento rimette la larghezza di prima;
+    - doppio clic sul bordo: la colonna si adatta al testo più largo tra intestazione (con la
+      freccia) e voci della vista;
+    - le larghezze valgono per tutte le liste della finestra e si salvano al rilascio;
+  - **filtro per colonna** (le colonne che l'app dice): col mouse sopra l'intestazione compare
+    accanto al titolo l'**imbuto** (Filter, `C_DIM`, lo stesso del campo del filtro), a `GAP_XS`
+    dal testo: a destra del titolo, a sinistra in una colonna allineata a destra, così il titolo
+    non si sposta mai.
+    - sopra l'imbuto il fondo `C_HOVER`, arrotondato `R_S`, e l'imbuto in `C_TEXT`, come i
+      pulsanti a icona; il fondo resta finché il suo menu è aperto;
+    - il clic sull'imbuto apre sotto l'intestazione, allineato a lui, il **menu del filtro**; il
+      clic sul resto del titolo ordina;
+    - tooltip "Filtra per …", con i valori scelti se la colonna filtra, nell'ordine del menu (non
+      in quello dei clic);
+  - **menu del filtro:** prima "Tutti", poi i valori presenti tra le voci, ognuno col numero di
+    voci a destra (al posto della scorciatoia, `C_DIM`) e la spunta se è scelto; "Tutti" ha la
+    spunta quando la colonna non filtra.
+    - il numero conta le voci che passano gli altri filtri (per testo e delle altre colonne), non
+      quello della colonna stessa: così non cambia mentre si spunta;
+    - il clic su un valore lo aggiunge o lo toglie e **il menu resta aperto** (voci a spunta, qui
+      sopra, "Menu contestuale"); la lista cambia subito. Si vedono le voci con almeno uno dei
+      valori scelti; togliere l'ultimo, o "Tutti", toglie il filtro della colonna;
+    - un valore scelto che non c'è più (dopo una ricarica) resta nel menu con 0, per poterlo
+      togliere;
+    - niente separatori, così un elenco lungo scorre;
+  - **colonna filtrata:** imbuto e titolo in `C_ACCENT` (il colore del filtro, come la
+    sottolineatura del campo) e l'imbuto sempre visibile, anche senza il mouse. Più colonne
+    filtrate valgono tutte insieme, e insieme al filtro per testo; Esc toglie prima il filtro per
+    testo, poi quelli delle colonne. Con un filtro e nessun risultato la lista dice "Nessun
+    risultato per il filtro";
+  - **Raggruppa per…** (ultima voce del menu delle colonne, dopo un separatore): apre al suo posto
+    il menu dei gruppi, con "Nessun gruppo", le colonne che raggruppano (non una in cui una voce
+    sta in più valori) e la spunta sulla scelta attuale (una scelta sola: il clic chiude il menu).
+    Si può raggruppare per una colonna che non si vede: il valore lo dice l'intestazione del
+    gruppo;
+  - **gruppi:** le voci si dividono per il valore della colonna scelta, con i valori e le parole
+    del menu del filtro. Un gruppo c'è solo se ha voci (dopo i filtri).
+    - **ordine:** quello del menu del filtro; se la lista è ordinata per la stessa colonna nel
+      verso opposto, anche i gruppi si rovesciano. Dentro un gruppo le voci seguono l'ordinamento
+      della lista;
+    - **intestazione del gruppo:** alta una riga, larga quanto lo sfondo delle righe, come il
+      titolo di una sezione della barra laterale: freccia ˅ (aperto) o › (chiuso) in `C_FAINT`
+      nella colonna delle icone, il valore in `C_DIM` nella colonna dei nomi, poi " · " e il numero
+      di voci in `C_DIM`; sotto il mouse nome in `C_TEXT` e freccia in `C_DIM`, senza fondo;
+    - **posto dei gruppi:** prima di ogni gruppo tranne il primo, `GROUP_GAP` (8) di spazio vuoto
+      lungo l'asse dello scorrimento. L'intestazione è una riga a sé sopra le voci del gruppo, che
+      cominciano su una riga nuova; in una lista che scorre in orizzontale (in [z]f Elenco) la
+      prima riga in alto è delle intestazioni: ogni gruppo comincia una colonna nuova, con
+      l'intestazione larga quanto le sue colonne;
+    - **chiudere e aprire:** clic sull'intestazione (il doppio clic conta come un clic, come ˅ dei
+      titoli della barra laterale). Un gruppo chiuso mostra solo l'intestazione e le sue voci
+      escono dalla vista come col filtro: non sono selezionate, Ctrl+A e il rettangolo non le
+      prendono, i contatori non le contano (se erano le sole selezionate, si seleziona la voce al
+      cursore); il numero sull'intestazione resta. Tooltip: il valore, le voci, "Clic: chiudi il
+      gruppo" (o "apri");
+    - **lista e cursore alla chiusura:** la lista non scorre (l'intestazione resta sotto il
+      mouse); il cursore di un gruppo che si chiude passa alla prima voce dei gruppi dopo
+      (all'ultima dei gruppi prima, se dopo sono tutti chiusi). Il clic vale al rilascio, se non è
+      partito il rettangolo, anche se intanto la lista si è ricaricata (vale il gruppo, non la sua
+      posizione);
+    - sull'intestazione il tasto destro apre il menu dello sfondo e il rettangolo parte come dallo
+      spazio vuoto: non è una voce;
+    - **tastiera:** il cursore sta solo sulle voci; le frecce passano da un gruppo all'altro
+      saltando le intestazioni (la linea accanto, nella stessa posizione o nell'ultima voce se è
+      più corta); PagSu e PagGiù contano anche intestazioni e spazi. Salendo si mostra anche
+      l'intestazione del gruppo della voce; Home porta la lista fino in cima e Fine fino in fondo,
+      così si vedono anche le intestazioni dei gruppi chiusi prima del primo aperto e dopo l'ultimo.
+      Da tastiera i gruppi non si chiudono: i tasti senza modificatori scrivono nel filtro;
+  - **campo del filtro** a sinistra nella barra in fondo, a `GAP_S` dall'inizio della lista: largo
+    `FILTER_W` (al massimo `FILTER_MAX` della barra), ma mai sopra i contatori, a `GAP_L` da loro;
+    con la lista tanto stretta da lasciargli meno di `FILTER_MIN` (2) altezze del campo non si
+    disegna (il filtro si scrive lo stesso);
+  - **aspetto del campo del filtro:** fondo `C_INPUT`; l'imbuto sta nella colonna delle
+    icone della lista e il testo in quella dei nomi; vuoto mostra "Filtra N elementi…" in
+    `C_FAINT`, con N le voci della vista, il punto delle migliaia, "+" se la lista è letta in
+    parte e il singolare per una ("Filtra 1 elemento…"); con la lista vuota niente suggerimento;
+    attivo ha la sottolineatura `C_ACCENT` e la × per toglierlo. Si scrive in qualsiasi punto della
+    lista (§8, "Digitare filtra subito").
 - **Pannello delle opzioni** (⚙ · Ctrl+,): pannello sovrapposto
   centrato, con il resto della finestra attenuato da `C_SHADOW`.
   - barra del titolo con ×; sezioni col titolo in `C_DIM`, sul bordo sinistro del fondo delle righe (`GAP_M` prima delle etichette);

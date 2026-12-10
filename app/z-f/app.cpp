@@ -117,12 +117,8 @@ static void layoutItems(bool noDate, const LayoutKeep& k) {
 }
 
 // Filtro all'inizio della barra in fondo, allineato alla lista di App (anche l'anteprima, nel suo
-// PaneScope). Questa è la larghezza voluta: quella mostrata (fltW) la decide il disegno
-// (drawBarFilter), che con la lista stretta la cede a contatori e vista
-static void fltLayout() {
-    A.fltX = A.listX + px(ui::GAP_S);
-    A.fltWant = floorf(std::min(px(ui::FILTER_W), (A.listR - A.listX) * ui::FILTER_MAX));
-}
+// PaneScope): la larghezza voluta, quella mostrata la decide il disegno (drawBarFilter)
+static void fltLayout() { tableFilterBarPlace(A, lines()); }
 
 static float sideMaxW(); // più sotto: serve a titleLayout
 
@@ -325,65 +321,21 @@ static float dragScrollRows(float d, float unit) {
     return (d < 0 ? -1 : 1) * ui::DRAG_SCROLL * std::min(ui::MARQUEE_SCROLL_MAX, 1 + fabsf(d) / unit);
 }
 
-// --- scorrimento: le voci stanno su linee (righe; colonne in Elenco), che scorrono lungo un asse
-// Lunghezza di una linea e spazio visibile lungo l'asse
-static float lineLen() { return listView() ? A.cellW : A.cellH; }
-static float viewLen() { return listView() ? itemsRight() - A.listX - (A.cellX - A.listX) * 2 : A.listH; }
-
-// --- gruppi (core/table.h, tableGroupsBuild da applyFilter): ogni gruppo è un'intestazione e le sue linee di voci ---
-// In Dettagli e Icone l'intestazione è una riga lungo l'asse, sopra le voci; in Elenco sta nella
-// prima riga in alto (perLine ne tiene conto) e lungo l'asse non prende spazio. Tra i gruppi GROUP_GAP.
-static float groupHeadLen() { return listView() ? 0 : A.rowH; }
-static int groupLines(const Group& g) { return (g.n + A.perLine - 1) / A.perLine; }
-// Lunghezza di un gruppo lungo l'asse: in Elenco almeno una colonna, che porta l'intestazione
-static float groupLen(const Group& g) {
-    int lines = groupLines(g);
-    if (listView()) lines = std::max(lines, 1);
-    return groupHeadLen() + lines * lineLen();
-}
-// Dove comincia ogni gruppo (Group::at): dopo ogni cambio di geometria (layoutItems) o di gruppi
-// (applyFilter)
-static void groupsPlace() {
-    float at = 0;
-    for (size_t i = 0; i < A.groups.size(); i++) {
-        if (i) at += px(ui::GROUP_GAP);
-        A.groups[i].at = at;
-        at += groupLen(A.groups[i]);
-    }
-}
-// Il gruppo della voce vi (che è nella vista, quindi in un gruppo aperto): l'ultimo che comincia
-// prima; i gruppi chiusi hanno lo stesso first del gruppo dopo e stanno prima di lui
-static int groupOf(int vi) {
-    auto it = std::upper_bound(A.groups.begin(), A.groups.end(), vi, [](int v, const Group& g) { return v < g.first; });
-    return std::max(0, (int)(it - A.groups.begin()) - 1);
-}
-// L'ultimo gruppo che comincia prima della posizione a lungo l'asse (contenuto), o a a: nello spazio
-// tra due gruppi quello prima; 0 se a è prima del primo. Solo con A.groups non vuota
-static int groupAtLen(float a) {
-    auto it = std::upper_bound(A.groups.begin(), A.groups.end(), a, [](float v, const Group& g) { return v < g.at; });
-    return std::max(0, (int)(it - A.groups.begin()) - 1);
-}
-static float contentLen() {
-    if (!A.groups.empty()) return A.groups.back().at + groupLen(A.groups.back());
-    return (float)((A.view.size() + A.perLine - 1) / A.perLine) * lineLen();
-}
-// Inizio lungo l'asse della linea della voce vi (contenuto)
-static float itemAlong(int vi) {
-    if (A.groups.empty()) return (float)(vi / A.perLine) * lineLen();
-    const Group& g = A.groups[groupOf(vi)];
-    return g.at + groupHeadLen() + (float)((vi - g.first) / A.perLine) * lineLen();
-}
-// La voce vi è nella prima linea del suo gruppo: scorrendo fin lì si mostra anche l'intestazione
-static float itemAlongWithHead(int vi) {
-    if (A.groups.empty()) return itemAlong(vi);
-    const Group& g = A.groups[groupOf(vi)];
-    return vi - g.first < A.perLine ? g.at : itemAlong(vi);
-}
-static float maxScroll() { return std::max(0.0f, contentLen() - viewLen()); }
-static void clampScroll() {
-    A.scrollTarget = std::min(std::max(A.scrollTarget, 0.0f), maxScroll());
-    A.scrollY = std::min(std::max(A.scrollY, 0.0f), maxScroll());
-}
+// --- scorrimento e gruppi: le voci stanno su linee (righe; colonne in Elenco), che scorrono lungo un
+// asse; ogni gruppo (tableGroupsBuild da applyFilter) è un'intestazione e le sue linee. La geometria è
+// del motore (core/table-rows.cpp) sulla lista di App, con l'asse della vista di adesso (lines(),
+// app.h): qui i nomi con cui la usa [z]f
+static float lineLen() { return tableLineLen(lines()); }
+static float viewLen() { return tableViewLen(lines()); }
+static float groupHeadLen() { return tableGroupHeadLen(lines()); }
+static int groupLines(const Group& g) { return tableGroupLines(lines(), g); }
+static void groupsPlace() { tableGroupsPlace(A, lines()); }
+static int groupOf(int vi) { return tableGroupOf(A, vi); }
+static int groupAtLen(float a) { return tableGroupAtLen(A, a); }
+static float contentLen() { return tableContentLen(A, lines()); }
+static float itemAlong(int vi) { return tableItemAlong(A, lines(), vi); }
+static float maxScroll() { return tableMaxScroll(A, lines()); }
+static void clampScroll() { tableClampScroll(A, lines()); }
 // Rotellina sulla lista di App (anche l'anteprima nel suo PaneScope), con lo scorrimento morbido.
 // Icone: una riga di voci a scatto; Elenco: una colonna (scorre in orizzontale)
 static void listWheel(float lines) {
@@ -393,11 +345,7 @@ static void listWheel(float lines) {
 }
 
 // Di quanto lo scorrimento sposta le voci (pixel interi): in y, in Elenco in x
-static void scrollOffset(float& ox, float& oy) {
-    float s = floorf(A.scrollY);
-    ox = listView() ? s : 0;
-    oy = listView() ? 0 : s;
-}
+static void scrollOffset(float& ox, float& oy) { tableScrollOffset(A, lines(), ox, oy); }
 
 // --- voci: un solo posto per "rettangolo di una voce" e "voce sotto il punto" ----------------
 // Dettagli, Elenco e Icone passano da qui (in Dettagli: una colonna alta una riga).
@@ -460,119 +408,42 @@ static int itemAt(int x, int y) {
     return i < n ? first + i : -1;
 }
 // Intestazione di gruppo sotto il punto (coordinate della finestra): l'indice in A.groups, -1 se nessuna
-static int groupHeadAt(int x, int y) {
-    if (A.groups.empty() || y < A.listTop || y >= A.listTop + A.listH || x < A.listX || x >= itemsRight()) return -1;
-    float ox, oy;
-    scrollOffset(ox, oy);
-    float cx = x + ox - A.cellX, cy = y - A.listTop + oy;
-    if (listView()) { // la riga in alto, larga quanto le colonne del gruppo
-        // cy, come itemAt per le voci sotto: intestazioni e voci si prendono con le stesse coordinate
-        // (lo spostamento dell'entrata, LIST_ENTER_DY per un istante, non lo conta nessuna delle due)
-        if (cy < 0 || cy >= A.rowH) return -1;
-        int g = groupAtLen(cx);
-        return cx >= A.groups[g].at && cx < A.groups[g].at + groupLen(A.groups[g]) ? g : -1;
-    }
-    int g = groupAtLen(cy);
-    return cy >= A.groups[g].at && cy < A.groups[g].at + groupHeadLen() ? g : -1;
-}
+static int groupHeadAt(int x, int y) { return tableGroupHeadAt(A, lines(), x, y); }
 // Le voci che stanno, anche in parte, tra a0 e a1 lungo l'asse (contenuto): da first a last escluso
-static void itemsInSpan(float a0, float a1, int& first, int& last) {
-    float len = lineLen();
-    int n = (int)A.view.size();
-    if (A.groups.empty() || len <= 0) {
-        first = len > 0 ? std::min(n, std::max(0, (int)(a0 / len)) * A.perLine) : 0;
-        last = len > 0 ? std::min(n, ((int)(a1 / len) + 1) * A.perLine) : 0;
-        return;
-    }
-    // Le linee del gruppo g tra a0 e a1, contate dall'inizio delle sue voci
-    auto line = [&](const Group& g, float a) { return (int)floorf((a - g.at - groupHeadLen()) / len); };
-    const Group& g0 = A.groups[groupAtLen(a0)];
-    const Group& g1 = A.groups[groupAtLen(a1)];
-    first = g0.first + std::min(g0.n, std::max(0, line(g0, a0)) * A.perLine);
-    last = g1.first + std::min(g1.n, std::max(0, line(g1, a1) + 1) * A.perLine);
-    last = std::max(first, last);
-}
+static void itemsInSpan(float a0, float a1, int& first, int& last) { tableItemsInSpan(A, lines(), a0, a1, first, last); }
 // Prima voce visibile (per tenerla in vista quando cambia la geometria)
-static int firstVisibleItem() {
-    int first, last;
-    itemsInSpan(A.scrollY, A.scrollY, first, last);
-    return std::min(first, std::max(0, (int)A.view.size() - 1));
-}
-static void scrollToItem(int vi) {
-    A.scrollY = A.scrollTarget = vi >= 0 && vi < (int)A.view.size() ? itemAlongWithHead(vi) : 0;
-}
-
+static int firstVisibleItem() { return tableFirstVisible(A, lines()); }
+static void scrollToItem(int vi) { tableScrollToItem(A, lines(), vi); }
 // Il cursore, con lo scorrimento s, si vede tutto (whole) o almeno in parte
-static bool cursorInView(float s, bool whole) {
-    if (A.sel < 0 || A.sel >= (int)A.view.size() || A.perLine < 1) return false;
-    float len = lineLen(), view = viewLen(), top = itemAlong(A.sel);
-    if (len <= 0 || view <= 0) return false;
-    return whole ? top >= s && top + len <= s + view : top < s + view && top + len > s;
-}
-
-static void ensureVisible() {
-    if (A.view.empty()) return;
-    float top = itemAlong(A.sel), len = lineLen(), view = viewLen();
-    float s = A.scrollTarget;
-    // Una voce in rinomina più alta della lista (Icone grandi in una lista bassa) non si vede mai
-    // tutta: si mostra il fondo, dove sta la casella sul nome, non la cima. Anche a ogni cambio di
-    // geometria (layoutItems), non solo all'apertura della rinomina
-    if (A.renaming && gridView() && len > view && A.sel >= 0 && A.sel < (int)A.view.size() &&
-        (int)A.view[A.sel] == A.renameEntry) {
-        A.scrollTarget = A.scrollY = top + len - view;
-        clampScroll();
-        return;
-    }
-    // La prima voce della vista porta fino all'inizio e l'ultima fino alla fine del contenuto: con
-    // Home e Fine si vedono anche le intestazioni dei gruppi chiusi in cima e in fondo, che
-    // nessuna voce porterebbe in vista. Senza gruppi sono le stesse posizioni della voce
-    bool first = A.sel == 0, last = A.sel == (int)A.view.size() - 1;
-    float head = first ? 0 : itemAlongWithHead(A.sel), end = last ? contentLen() : top + len;
-    if (top < s || (first && s > 0)) s = std::min(top, std::max(head, top + len - view)); // salendo, anche l'intestazione del gruppo se ci sta
-    else if (end > s + view) s = std::max(top + len - view, std::min(top, end - view)); // la voce resta in vista
-    A.scrollTarget = A.scrollY = s; // da tastiera: niente animazione, deve sembrare immediato
-    clampScroll();
-}
+static bool cursorInView(float s, bool whole) { return tableCursorInView(A, lines(), s, whole); }
+// Il cursore in vista, da tastiera e a ogni cambio di geometria (layoutItems)
+static void ensureVisible() { tableEnsureVisible(A, lines()); }
+// Il richiamo di tableEnsureVisible: una voce in rinomina più alta della lista (Icone grandi in una
+// lista bassa) si mostra dal fondo, dove sta la casella sul nome
+static bool appRowShowEnd(uint32_t row) { return A.renaming && gridView() && (int)row == A.renameEntry; }
 
 // ---------------------------------------------------------------------------
 // Selezione multipla
 // ---------------------------------------------------------------------------
 
-static inline bool isSel(uint32_t ei) { return ei < A.selFlags.size() && A.selFlags[ei]; }
-static void selReset() { A.selFlags.assign(A.cur ? A.cur->e.size() : 0, 0); A.anchor = -1; }
-static void selClear() { std::fill(A.selFlags.begin(), A.selFlags.end(), (uint8_t)0); }
-static int viewIndexOf(int ei) {
-    if (ei < 0) return -1;
-    for (int i = 0; i < (int)A.view.size(); i++) if ((int)A.view[i] == ei) return i;
-    return -1;
-}
-static void selOnly(int vi) {
-    selClear();
-    if (vi >= 0 && vi < (int)A.view.size()) { A.selFlags[A.view[vi]] = 1; A.anchor = (int)A.view[vi]; }
-}
-static void selRange(int a, int b) { // indici di vista, inclusi
-    if (a > b) std::swap(a, b);
-    a = std::max(a, 0);
-    b = std::min(b, (int)A.view.size() - 1);
-    for (int i = a; i <= b; i++) A.selFlags[A.view[i]] = 1;
-}
+// La selezione è del motore (core/table-rows.cpp) sulla tabella di App: le righe sono le voci di
+// A.cur, gli intervalli indici della vista
+static inline bool isSel(uint32_t ei) { return tableIsSel(A, ei); }
+static void selReset() { tableSelReset(A, A.cur ? A.cur->e.size() : 0); }
+static void selClear() { tableSelClear(A); }
+static int viewIndexOf(int ei) { return tableViewIndexOf(A, ei); }
+static void selOnly(int vi) { tableSelOnly(A, vi); }
+static void selRange(int a, int b) { tableSelRange(A, a, b); } // indici di vista, inclusi
+// Le voci selezionate che si vedono e, con bytes, la loro dimensione (le cartelle non contano)
 static int selCount(uint64_t* bytes) {
-    int n = 0;
+    if (!bytes) return tableSelCount(A);
     uint64_t b = 0;
-    for (uint32_t ei : A.view)
-        if (A.selFlags[ei]) {
-            n++;
-            if (!(A.cur->e[ei].attr & FILE_ATTRIBUTE_DIRECTORY)) b += A.cur->e[ei].size;
-        }
-    if (bytes) *bytes = b;
+    int n = tableSelEach(A, [&b](uint32_t ei) { if (!(A.cur->e[ei].attr & FILE_ATTRIBUTE_DIRECTORY)) b += A.cur->e[ei].size; });
+    *bytes = b;
     return n;
 }
 // Toglie dalla selezione ciò che il filtro nasconde: le operazioni future agiranno solo su ciò che si vede
-static void selKeepVisible() {
-    std::vector<uint8_t> vis(A.selFlags.size(), 0);
-    for (uint32_t ei : A.view) vis[ei] = A.selFlags[ei];
-    A.selFlags.swap(vis);
-}
+static void selKeepVisible() { tableSelKeepVisible(A); }
 
 // Filtro o gruppi per una data: alla prossima mezzanotte locale la vista si rifà (timer 19,
 // onDayChange), perché colCtxInit calcola "Oggi", "Ieri"… solo quando si filtra. Senza date nella
@@ -1307,43 +1178,9 @@ static void moveSel(int delta) {
     moveCursorTo(A.sel + delta, GetKeyState(VK_SHIFT) < 0, GetKeyState(VK_CONTROL) < 0);
 }
 
-// La voce nella linea accanto a quella di vi (dir -1 prima, 1 dopo), nella stessa posizione o
-// nell'ultima della linea se è più corta. Con i gruppi si passa al gruppo aperto accanto, saltando
-// le intestazioni (DESIGN §7). -1 se vi è nella prima o nell'ultima linea
-static int lineStep(int vi, int dir) {
-    int n = (int)A.view.size(), pl = A.perLine;
-    if (vi < 0 || vi >= n) return -1;
-    int gi = -1, first = 0, cnt = n;
-    if (!A.groups.empty()) {
-        gi = groupOf(vi);
-        first = A.groups[gi].first;
-        cnt = A.groups[gi].n;
-    }
-    int k = (vi - first) % pl, line = (vi - first) / pl + dir;
-    if (line < 0 || line > (cnt - 1) / pl) { // fuori dal gruppo: il primo aperto in quella direzione
-        if (gi < 0) return -1;
-        do gi += dir; while (gi >= 0 && gi < (int)A.groups.size() && A.groups[gi].n == 0);
-        if (gi < 0 || gi >= (int)A.groups.size()) return -1;
-        first = A.groups[gi].first;
-        cnt = A.groups[gi].n;
-        line = dir > 0 ? 0 : (cnt - 1) / pl;
-    }
-    return first + std::min(line * pl + k, cnt - 1);
-}
-
-// PagSu, PagGiù (dir -1, 1): le linee che stanno in dist lungo l'asse, contando intestazioni e spazi
-// tra i gruppi (almeno una); dalla prima o dall'ultima linea, la prima o l'ultima voce
-static int pageStep(int vi, int dir, float dist) {
-    if (A.view.empty()) return 0;
-    float a0 = itemAlong(vi);
-    int t = vi;
-    for (;;) {
-        int u = lineStep(t, dir);
-        if (u < 0) return dir > 0 ? (int)A.view.size() - 1 : 0;
-        if (t != vi && fabsf(itemAlong(u) - a0) > dist + 0.5f) return t; // mezzo pixel: gli arrotondamenti dei prodotti
-        t = u;
-    }
-}
+// Frecce e pagine per linee, attraverso i gruppi (DESIGN, "La tabella"): del motore (core/table-rows.cpp)
+static int lineStep(int vi, int dir) { return tableLineStep(A, lines(), vi, dir); }
+static int pageStep(int vi, int dir, float dist) { return tablePageStep(A, lines(), vi, dir, dist); }
 
 // ---------------------------------------------------------------------------
 // Formattazione

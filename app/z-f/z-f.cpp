@@ -28,6 +28,7 @@
 #include "../../core/draw.cpp" // pannelli, voci e barre degli elenchi, anello di attesa, barre in fondo
 #include "../../core/menu.cpp" // il menu: misura, posto, scorrimento, tastiera, disegno
 #include "../../core/table-cols.cpp" // la tabella, le colonne: definizioni, disposizione, larghezze, intestazione
+#include "../../core/table-rows.cpp" // la tabella, le righe: selezione, geometria a linee e gruppi, scorrimento, tastiera, fondo e cursore, barra del filtro
 #include "../../core/notice.h" // gli avvisi: testo, tipo, scadenza
 #include "../../core/stats.cpp" // il pannello F12: righe comuni, righe dell'app, colonne
 #include "../../core/chrome.cpp" // la cornice: area non client, – □ ×, menu di sistema, icona della finestra

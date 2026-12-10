@@ -8,8 +8,7 @@
 | --- | --- | --- | --- |
 | [045 · Confronto tra cartelle e navigazione collegata: design e piano](045-confronto-cartelle-design.md) | bozza | 044 | — |
 | [058 · I gruppi di preferiti: design e piano](058-gruppi-preferiti-design.md) | bozza | — | — |
-| [080 · La tabella in core/, terza parte: righe, selezione, cursore, gruppi, barra del filtro](080-tabella-righe.md) | pronto | — (079 chiuso) | — |
-| [071 · [z]t, prima fase: finestra, elenco dei processi, aggiornamento al secondo](071-zt-scheletro.md) | bozza | 080 (082 chiuso) | — |
+| [071 · [z]t, prima fase: finestra, elenco dei processi, aggiornamento al secondo](071-zt-scheletro.md) | bozza | — (080 e 082 chiusi) | — |
 | [073 · [z]t, seconda fase: pannello di dettaglio e azioni sui processi](073-zt-dettaglio-azioni.md) | bozza | 071 | — |
 | [074 · [z]t, terza fase: barra laterale con i totali, gruppi, colonne e filtri](074-zt-barra-gruppi.md) | bozza | 073 | — |
 | [075 · [z]t, quarta fase: file aperti e chi tiene aperto un file](075-zt-file-aperti.md) | bozza | 074 | — |

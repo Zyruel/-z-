@@ -23,6 +23,13 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
 
 ## Da correggere
 
+- [ ] **La fine dell'intestazione di un gruppo in Elenco ricopia i margini del nome** (trovato da
+  `/controllo` nel prompt 080, dubbio): `tableGroupHeadsDraw` (`core/table-rows.cpp`) toglie
+  `GAP_XS + GAP_S` come fa `listParts` (`app.cpp`) per il nome in una colonna. C'era già, tutto in
+  [z]f; ora il conto è in due posti tra motore e app, e se `listParts` cambia l'intestazione non lo
+  segue. Da fare: la rientranza della fine del nome in un campo di `TableLines`, messa da
+  `layoutItems`.
+
 - [ ] **Dopo un clic il tooltip non torna finché il mouse non esce dalla voce** (deciso da Zyruel il
   10/12, come i tooltip di Windows; motivo non detto; scartato: lasciarlo ricomparire e scriverlo in
   DESIGN). Visto da Claude il 10/12 nelle prove del prompt 068 (z-f-dev a 100%, uguale nella build

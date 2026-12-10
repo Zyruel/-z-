@@ -1,7 +1,8 @@
 // Misura e verifica di ordine, filtri, valori e gruppi della lista di [z]f su 100.000 voci, con il
 // codice vero (prompt 069: la tabella in core/), e delle colonne di Dettagli: geometria, bordi,
-// intestazione e imbuto, larghezze impostate, trascinate e adattate, i tre menu (prompt 079). Il
-// testo si misura senza GPU (textReady); APPDATA punta a una cartella che non c'è, perché
+// intestazione e imbuto, larghezze impostate, trascinate e adattate, i tre menu (prompt 079), e delle
+// righe nelle tre viste, con e senza gruppi: geometria a linee, scorrimento, tastiera, selezione
+// (prompt 080). Il testo si misura senza GPU (textReady); APPDATA punta a una cartella che non c'è, perché
 // l'adattamento salva le impostazioni. Compila la unity build intera di [z]f, senza
 // wWinMain (ZF_NO_MAIN), crea lo stato di una finestra senza la finestra e un Listing finto con le
 // funzioni di lettura (addEntry, buildKeys, buildLower): nomi con numeri ed estensioni, date e
@@ -90,6 +91,7 @@ static void fakeListing() {
     buildLower(&g_drives);
 }
 
+static volatile float g_sink; // il risultato dei giri che non scrivono niente: il compilatore non li toglie
 template <class Fn> static double median(Fn fn) {
     double t[kRuns];
     for (int i = 0; i < kRuns; i++) { double t0 = nowMs(); fn(); t[i] = nowMs() - t0; }
@@ -384,10 +386,147 @@ static void colsVerify() {
     rebuildView(true);
 }
 
+// --- righe (prompt 080): geometria a linee, gruppi, scorrimento, tastiera, selezione ---------------
+// Tutto quello che la geometria di adesso dice: celle, dove comincia ogni gruppo, la linea di ogni
+// voce campionata con il suo gruppo e i passi da tastiera (frecce e pagine) da lì, le voci tra due
+// posizioni lungo l'asse, voce e intestazione sotto i punti di una griglia con cinque scorrimenti, lo
+// scorrimento che porta in vista il cursore da tre scorrimenti
+static uint64_t rowsGeomHash() {
+    float g[5] = { A.cellX, A.cellW, A.cellH, contentLen(), viewLen() };
+    uint64_t h = fnvF(g, 5, 1469598103934665603ull);
+    h = fnvI(A.perLine, h);
+    for (const Group& gr : A.groups) h = fnvF(&gr.at, 1, h);
+    int n = (int)A.view.size(), step = std::max(1, n / 997);
+    for (int vi = 0; vi < n; vi += step) {
+        float a = itemAlong(vi);
+        h = fnvF(&a, 1, h);
+        h = fnvI(A.groups.empty() ? -1 : groupOf(vi), h);
+        for (int d = -1; d <= 1; d += 2) {
+            h = fnvI(lineStep(vi, d), h);
+            h = fnvI(pageStep(vi, d, viewLen()), h);
+        }
+    }
+    float len = contentLen();
+    for (float a = -50; a < len + 50; a += len / 211 + 1) {
+        int f, l;
+        itemsInSpan(a, a + viewLen(), f, l);
+        h = fnvI(f, h);
+        h = fnvI(l, h);
+    }
+    float ms = maxScroll();
+    for (int k = 0; k < 5; k++) {
+        A.scrollY = A.scrollTarget = floorf(ms * (float)k / 4);
+        for (int y = (int)A.listTop - 3; y < (int)(A.listTop + A.listH) + 3; y += 7)
+            for (int x = (int)A.listX - 3; x < (int)A.listR + 3; x += 23) {
+                h = fnvI(itemAt(x, y), h);
+                h = fnvI(groupHeadAt(x, y), h);
+            }
+        h = fnvI(firstVisibleItem(), h);
+    }
+    for (int vi = 0; vi < n + step * 7; vi += step * 7) {
+        int v = std::min(vi, n - 1);
+        for (int k = 0; k < 3; k++) {
+            A.scrollY = A.scrollTarget = floorf(ms * (float)k / 2);
+            A.sel = v;
+            h = fnvI((cursorInView(A.scrollY, true) ? 1 : 0) | (cursorInView(A.scrollY, false) ? 2 : 0), h);
+            ensureVisible();
+            h = fnvF(&A.scrollY, 1, h);
+        }
+        scrollToItem(v);
+        h = fnvF(&A.scrollY, 1, h);
+        A.scrollTarget = A.scrollY = A.scrollY + 1e6f;
+        clampScroll();
+        h = fnvF(&A.scrollY, 1, h);
+    }
+    A.sel = 0;
+    A.scrollY = A.scrollTarget = 0;
+    return h;
+}
+// La selezione con il cursore: un clic, Maiusc, Ctrl+Maiusc, Ctrl, poi il filtro che ne nasconde una
+// parte. L'impronta di selFlags, del conteggio con i byte, del cursore e dell'ancora
+static uint64_t selHash() {
+    selReset();
+    A.sel = 5;
+    selOnly(5);
+    uint64_t h = 1469598103934665603ull, bytes = 0;
+    const struct { int vi; bool shift, ctrl; } steps[] = { { 40, true, false }, { 10, true, false }, { 300, false, true },
+                                                         { 320, true, true }, { 2000, false, false }, { 1500, true, false },
+                                                         { 99999, true, true }, { 7, false, false } };
+    for (auto& s : steps) {
+        moveCursorTo(s.vi, s.shift, s.ctrl);
+        h = fnv(A.selFlags.data(), A.selFlags.size(), h);
+        h = fnvI(selCount(&bytes), h);
+        h = fnv(&bytes, sizeof bytes, h);
+        h = fnvI(A.sel, h);
+        h = fnvI(A.anchor, h);
+        if (s.vi == 2000) { selRange(1990, 2100); selClear(); selRange(2100, 1990); h = fnv(A.selFlags.data(), A.selFlags.size(), h); }
+    }
+    moveCursorTo(60, true, false);
+    A.filter = L"1";
+    rebuildView(true);
+    h = fnv(A.selFlags.data(), A.selFlags.size(), h);
+    h = fnvI(selCount(nullptr), h);
+    h = fnvI(A.sel, h);
+    h = fnvI(viewIndexOf(A.anchor), h);
+    h = fnvI(isSel(A.view[A.sel]), h);
+    A.filter.clear();
+    rebuildView(true);
+    h = fnvI(selCount(nullptr), h);
+    return h;
+}
+static void rowsVerify() {
+    char buf[96];
+    A.colOn = (1u << COL_COUNT) - 2;
+    static const struct { const char* name; int zoom; } zooms[] = {
+        { "Dettagli", ZOOM_DETAILS }, { "Elenco", ZOOM_LIST }, { "Icone piccole", ZOOM_ICONS }, { "Icone grandi", ZOOM_LARGE } };
+    static const struct { const char* name; int col, sort; bool desc, close; } groups[] = {
+        { "senza gruppi", -1, COL_NAME, false, false }, { "gruppi Tipo, due chiusi", COL_TYPE, COL_NAME, false, true },
+        { "gruppi Data desc", COL_DATE, COL_DATE, true, false }, { "gruppi Dimensione, filtro \"12\"", COL_SIZE, COL_SIZE, false, false } };
+    for (auto& gr : groups) {
+        A.groupCol = gr.col;
+        A.sortCol = gr.sort;
+        A.sortDesc = gr.desc;
+        A.groupClosed.clear();
+        A.filter = gr.col == COL_SIZE ? L"12" : L"";
+        resort();
+        if (gr.close && A.groups.size() > 3) {
+            A.groupClosed.push_back(A.groups[1].v);
+            A.groupClosed.push_back(A.groups[3].v);
+            applyFilter();
+        }
+        for (auto& z : zooms) {
+            A.zoom = z.zoom;
+            uint64_t h = 1469598103934665603ull;
+            for (float w : { 700.0f, 1900.0f }) {
+                colsLayout(w, false);
+                h ^= rowsGeomHash() + (uint64_t)w;
+            }
+            snprintf(buf, sizeof buf, "righe: %s, %s", z.name, gr.name);
+            out(buf, A.view.size(), h);
+        }
+        A.zoom = ZOOM_DETAILS;
+        colsLayout(1900, false);
+        if (!gr.close) {
+            snprintf(buf, sizeof buf, "selezione: %s", gr.name);
+            out(buf, A.view.size(), selHash());
+        }
+    }
+    A.groupCol = -1;
+    A.groupClosed.clear();
+    A.filter.clear();
+    A.sortCol = COL_NAME;
+    A.sortDesc = false;
+    A.zoom = ZOOM_DETAILS;
+    resort();
+    selReset();
+    A.sel = 0;
+}
+
 static void verify() {
     char buf[96];
     resort();
     colsVerify();
+    rowsVerify();
     static const char* const names[] = { "Nome", "Data", "Dimensione", "Destinazione", "Tipo", "Creazione", "Attributi" };
     for (int c = 0; c < COL_COUNT; c++)
         for (int d = 0; d < 2; d++) {
@@ -567,5 +706,35 @@ int main(int argc, char** argv) {
     colsLayout(1900, false);
     line("menu del filtro Tipo", median([] { menuOpenFilter(COL_TYPE, 500); }));
     line("menu del filtro Data", median([] { menuOpenFilter(COL_DATE, 500); }));
+
+    // Righe (prompt 080): Giù e PagGiù da cima a fondo, il cursore portato in vista, le voci di un frame
+    static const struct { const char* name; int col, zoom; } walks[] = {
+        { "Dettagli", -1, ZOOM_DETAILS }, { "Dettagli, gruppi Tipo", COL_TYPE, ZOOM_DETAILS }, { "Elenco, gruppi Tipo", COL_TYPE, ZOOM_LIST } };
+    char buf[96];
+    for (auto& w : walks) {
+        A.groupCol = w.col;
+        A.zoom = w.zoom;
+        applyFilter();
+        colsLayout(1900, false);
+        snprintf(buf, sizeof buf, "righe: Giù fino in fondo, %s", w.name);
+        line(buf, median([] { int n = 0; for (int v = 0; v >= 0; v = lineStep(v, 1)) n++; g_sink += (float)n; }));
+        snprintf(buf, sizeof buf, "righe: PagGiù fino in fondo, %s", w.name);
+        line(buf, median([] { int n = 0, last = (int)A.view.size() - 1; for (int v = 0; v < last; v = pageStep(v, 1, viewLen())) n++; g_sink += (float)n; }));
+        snprintf(buf, sizeof buf, "righe: ensureVisible x1000, %s", w.name);
+        line(buf, median([] { for (int i = 0; i < 1000; i++) { A.sel = (i * 97) % (int)A.view.size(); A.scrollTarget = A.scrollY = 0; ensureVisible(); } }));
+        snprintf(buf, sizeof buf, "righe: voci di un frame x1000, %s", w.name);
+        line(buf, median([] {
+            float s = 0, m = maxScroll();
+            for (int i = 0; i < 1000; i++) {
+                int f, l;
+                s = m * (float)((i * 37) % 1000) / 1000;
+                itemsInSpan(s, s + viewLen(), f, l);
+                for (int v = f; v < l; v++) g_sink += itemAlong(v);
+            }
+        }));
+    }
+    A.groupCol = -1;
+    A.zoom = ZOOM_DETAILS;
+    applyFilter();
     ExitProcess(0);
 }

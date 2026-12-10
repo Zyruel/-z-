@@ -60,7 +60,8 @@ Come si compila e si prova, passo per passo: `/prova` (skill in `.claude/skills/
   - aprire un file con la sua app o un indirizzo con la shell: `shellOpenStart` (`shell.cpp`, su un
     thread);
   - nelle barre in fondo, della lista e dell'anteprima, le parti di [z]f: `drawBarCounts` (file e
-    cartelle, con `drawBarCount` del motore) e `drawBarFilter` (`render.cpp`);
+    cartelle, con `drawBarCount` del motore) e `drawBarFilter` (`render.cpp`, con
+    `tableFilterBarDraw` del motore);
   - le colonne di Dettagli (`columns.cpp`): `kCols` (le colonne dei file per le funzioni
     `tableCol*` del motore, `core/table-cols.cpp`), `kColOrder`, `colWanted`, `colStart`/
     `colEnd`, `colText`, `colTitle`, dove sta l'intestazione (`colHead`); i bordi di [z]f per il
@@ -72,9 +73,10 @@ Come si compila e si prova, passo per passo: `/prova` (skill in `.claude/skills/
     `colValueLabel` e `colValueBefore`. Ordine, filtro (`applyFilter` in `app.cpp`), valori e gruppi
     passano dalle funzioni `table*` del motore con una `FileRows`;
   - i gruppi: `tableGroupsBuild` (da `applyFilter`: la tabella `A.groups` e la vista riordinata) e la
-    geometria in `app.cpp`: `groupsPlace`, `itemAlong`, `itemsInSpan` (le voci tra due posizioni
-    lungo l'asse, per disegno e rettangolo), `groupHeadAt`, `lineStep`/`pageStep` (tastiera per
-    linee attraverso i gruppi); `viewUsesDirTotals` se la vista dipende dai totali delle cartelle;
+    geometria del motore (`core/table-rows.cpp`), con i nomi di [z]f in `app.cpp` e le linee date da
+    `lines()` (`app.h`): `groupsPlace`, `itemAlong`, `itemsInSpan` (le voci tra due posizioni lungo
+    l'asse, per disegno e rettangolo), `groupHeadAt`, `lineStep`/`pageStep` (tastiera per linee
+    attraverso i gruppi); `viewUsesDirTotals` se la vista dipende dai totali delle cartelle;
   - le voci di una lista, la principale e (nel suo `PaneScope`) l'anteprima di una cartella:
     `drawListItems`, `layoutItems` (`ListPane`, `paneSwap` in `app.h`); la stessa cartella
     riletta, selezione e voci ritrovate per nome: `remapByName` (`app.cpp`);

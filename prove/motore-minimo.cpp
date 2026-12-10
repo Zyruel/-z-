@@ -43,6 +43,7 @@ struct MenuExtra {};
 #include "../core/draw.cpp"
 #include "../core/menu.cpp"
 #include "../core/table-cols.cpp"
+#include "../core/table-rows.cpp"
 #include "../core/notice.h"
 #include "../core/stats.cpp"
 #include "../core/chrome.cpp"
@@ -233,6 +234,7 @@ static bool appSlowPath(const std::wstring&) { return false; } // qui nessun agg
 static std::string appRestartSave() { return std::string(); }
 static std::wstring appRestartArgs() { return std::wstring(); }
 static void appItemIcon(int, const std::wstring*, bool, float, float, float, float) {}
+static bool appRowShowEnd(uint32_t) { return false; } // qui nessuna tabella
 static void appMenuExec(int i) {
     int id = UI.menu.items[i].id;
     menuClose();

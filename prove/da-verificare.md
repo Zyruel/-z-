@@ -11,6 +11,31 @@ schermo (`/prove-schermo`) o con gli script. Le voci vecchie si segnano quando u
 le incontra. Le idee per dopo sono in `docs/z-f/idee.md`, le piccole cose da sistemare in
 `docs/z-f/da-sistemare.md`; le versioni vecchie sono in `build\` (`z-f-0.N.exe`).
 
+## La tabella in core/: righe, selezione, cursore, gruppi, barra del filtro (prompt 080, z-f-dev, dicembre 2026)
+
+Provati il 10/12 dalla sessione. Senza schermo, `tabella-misura.exe verifica` dà le stesse 163
+impronte con il codice di prima e con quello nuovo (`prove/confronto.sh`): la geometria delle
+linee e dei gruppi, le voci di ogni posizione, `lineStep` e `pageStep`, `ensureVisible`, la
+selezione con Maiusc e Ctrl, in 4 zoom × 4 casi di gruppi. Con lo schermo, ma con i messaggi alla
+finestra invece di tastiera e mouse veri, le catture di una build del 079 (4079088) e di quella
+nuova sono uguali pixel per pixel. Le prove fatte, nella cartella di `prove\colonne-prova.py`:
+- Dettagli, Elenco e Icone, senza gruppi e raggruppate per Tipo e per Data;
+- frecce, PagSu/PagGiù, Home/Fine, il filtro scritto e tolto con Esc, il rettangolo;
+- in Dettagli e in Elenco, il clic che chiude e riapre un gruppo;
+- la barra trascinata in fondo con un gruppo chiuso.
+
+Il frame con `--prova-avvio` resta uguale. Restano, con lo schermo:
+
+- [ ] Maiusc+frecce e Ctrl+frecce (con Spazio) con la tastiera vera, in Dettagli ed Elenco con i
+  gruppi: con i messaggi non si possono provare, perché `onKey` legge `GetKeyState`;
+- [ ] i frame con `prove/avvio-confronto.sh` (Dettagli, Elenco e Icone 50, con e senza gruppi per
+  Tipo), con la build del commit prima del 080 (4079088): misurati uguali prima della correzione
+  `lines()` del controllo, non dopo (dopo, le catture sono uguali pixel per pixel);
+- [ ] Ctrl+Tab tra una scheda in Dettagli e una in Elenco scorsa lontano dal cursore, nei due versi:
+  la lista resta dov'è (il caso corretto dal controllo, con `lines()`);
+- [ ] il cursore che scivola da una voce all'altra (l'animazione, non solo dove si ferma), e la
+  rinomina in Icone di un nome lungo che si vede dal fondo (`appRowShowEnd`).
+
 ## La tabella in core/: colonne, larghezze, intestazione, menu (prompt 079, z-f-dev, dicembre 2026)
 
 Provati il 10/12 dalle sessioni, senza schermo: `tabella-misura.exe verifica` dà le stesse 144

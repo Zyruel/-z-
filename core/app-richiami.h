@@ -43,6 +43,9 @@ static std::wstring appRestartArgs();           // restartKeep: argomenti in pi�
 // Disegno (core/draw.cpp)
 static void appItemIcon(int icon, const std::wstring* path, bool dim, float x, float y, float ih, float k); // drawPanelItem: le icone 1, 2, 4 (cartella, unità, file) di una voce, alte ih da y
 
+// Tabella (core/table-rows.cpp)
+static bool appRowShowEnd(uint32_t row);        // tableEnsureVisible: la riga row, più alta della lista, si mostra dal fondo e non dalla cima (in [z]f la voce in rinomina in Icone: la casella sta sotto la miniatura)
+
 // Menu (core/menu.cpp)
 static void appMenuExec(int i);                 // menuExec: la voce i, attiva, è stata scelta
 static void appMenuOpened();                    // menuPlace: il menu si apre (l'app toglie i suoi hover, si segna da dove)

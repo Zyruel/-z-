@@ -722,6 +722,20 @@ Nei prompt 069 e 079 ogni passo si chiude con quattro comandi scritti a mano: `b
 script (`prove/motore-verifica.sh`) li farebbe in fila e direbbe in una riga per ognuno avvisi,
 "Fatto" e "verifica: uguali". Da fare prima dell'080, che chiede le stesse verifiche.
 
+### Le catture della lista prima e dopo, con i messaggi alla finestra (Proposta di Claude, 10/12/2026)
+
+Nel prompt 080 il confronto a schermo l'hanno fatto due script scritti al volo nello scratchpad,
+usati 5 volte. Il primo prova i tasti (frecce, Pag, Home/Fine), il filtro e il rettangolo; il
+secondo il clic sulle intestazioni dei gruppi e la barra trascinata. Tutti e due mandano
+`WM_KEYDOWN`, `WM_CHAR` e i messaggi del mouse a una finestra di z-f-dev, la catturano con
+`PrintWindow` in ogni vista e gruppo (da `viste.txt`) e contano i pixel diversi tra la build di un
+commit e quella della cartella. Uno script in `prove\` (`confronto-schermo.py`, con la build di
+prima come `confronto.sh`) eviterebbe di riscriverli per ogni cambio al disegno della lista. Le
+lezioni da metterci:
+- un primo giro per scaldare le cache delle icone e delle miniature, che contano solo il secondo;
+- la data relativa dell'anteprima ("8 min fa") cambia tra due catture;
+- Maiusc e Ctrl non si possono mandare così, perché `onKey` legge `GetKeyState`.
+
 ## Altre app con lo stesso motore
 
 ### Task manager, peso delle cartelle, file aperti (Zyruel, 02/12/2026)

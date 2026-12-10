@@ -191,12 +191,13 @@ avviso e F12: se un file di `core/` usa qualcosa di [z]f, non compila.
 | `menu-extra.h` | i campi di [z]f nel menu del motore (`MenuExtra`), con `SideItem` che gli serve; prima di `core/ui.h` |
 | `core/ui.h` | lo stato dell'interfaccia di una finestra (`UiState`, `UI`), il menu (`PopupMenu`, `MenuItem`), `HoverFade`, `px()`, l'altezza di una riga (`rowHeightNow`) |
 | `core/anim.h` | le animazioni: `approach`, `hoverFadeUpdate`/`hoverAlpha`/`hoverFadeMoved`, `easeOut` |
-| `core/app-richiami.h` | i richiami: ciò che il motore chiede all'app, dichiarato qui e definito da [z]f (`appMenuExec`, `appItemIcon`, `appTipBuild`, `appSettingsText`, `appShortcuts`, `notice`…), ognuno con chi lo chiama |
+| `core/app-richiami.h` | i richiami: ciò che il motore chiede all'app, dichiarato qui e definito da [z]f (`appMenuExec`, `appItemIcon`, `appTipBuild`, `appSettingsText`, `appShortcuts`, `appRowShowEnd`, `notice`…), ognuno con chi lo chiama |
 | `core/icons.cpp` | icone della shell su un thread dedicato (`iconForKey`, `iconReal`, `iconExt`), atlante BGRA, `drawIcon`, la misura alla scala della finestra (`iconSetScaled`); da dove prende l'icona una voce lo dice l'app (`icons.cpp` di [z]f) |
 | `core/shortcuts.cpp` | le scorciatoie: tasti (`ShortcutKey`, `K`), gruppi (`ShortcutGroup`), nome del tasto (`keyName`), il comando di un tasto (`shortcutCmd`), la scorciatoia di una voce di menu (`shortcutFor`, `shortcutsOf`); la tabella la dà l'app con `appShortcuts` |
 | `core/draw.cpp` | il disegno comune: pannelli sovrapposti (`panelEnter`, `drawPanel`), voci e barre di scorrimento degli elenchi (`drawPanelItem`, `drawPanelScroll`/`H`, `panelThumb`), `drawSpinner`, `drawTextRight`, `drawCursorLabel`, `drawMarqueeRect`, barre in fondo (`drawBarBand`, `drawBarView`/`barViewW`, `drawBarCount`), `withThousands`, il rettangolo `Box` |
 | `core/menu.cpp` | il menu: misura e posto (`menuPlace`), voci (`menuAdd`, `menuSep`), scorrimento, mouse (`menuHit`), tastiera (`menuKey`), disegno (`drawMenu`); la scelta va a `appMenuExec` |
 | `core/table-cols.cpp` | la tabella, le colonne: definizioni (`TableColDef`, `TableCols`), disposizione di una lista (`TableLayout`: `tableColsPlace`, inizio e fine del testo, bordi, colonna sotto un punto), quelle della finestra (`TableWin`: larghezze scelte, colonne mostrate, bordo sotto il mouse e trascinato, imbuto); le larghezze (`tableColSetWidth`, `tableEdgeSet`, il trascinamento `tableDragStart`/`Move`/`End` e l'adattamento `tableColFit`, template); l'intestazione (`tableHeadDraw`, l'imbuto: `tableGlyphBox`, `tableGlyphAt`, `tableFilterHeadAt`); i menu delle colonne, dei gruppi e del filtro (`tableMenuCols`, `tableMenuGroups`, `tableMenuFilter`, `tableMenuFilterToggle`). Dopo `core/menu.cpp` |
+| `core/table-rows.cpp` | la tabella, le righe: la geometria a linee di una lista (`TableLines`: misure delle celle, voci per linea, `across` per le linee che sono colonne, hover, cursore che scivola) e il campo del filtro (`TableFilterBar`), ereditate da `ListPane`; la selezione (`tableSel*`, `tableSelEach`), i gruppi nella geometria (`tableGroupsPlace`, `tableGroupOf`, `tableItemAlong`, `tableItemsInSpan`, `tableGroupHeadAt`), scorrimento e cursore (`tableClampScroll`, `tableScrollToItem`, `tableCursorInView`, `tableEnsureVisible`, con il richiamo `appRowShowEnd`), la tastiera per linee (`tableLineStep`, `tablePageStep`), il disegno (`tableItemBgDraw`, `tableCursorDraw`, `tableGroupHeadsDraw`, `tableFilterBarDraw`). Dopo `core/table-cols.cpp` |
 | `core/notice.h` | gli avvisi: `Notice` (testo, tipo, scadenza) e `noticeSet`; `notice()` è di [z]f (`shell.cpp`), che li tiene per riquadro |
 | `core/stats.cpp` | il pannello F12 (`drawStats`): le righe comuni (frame, messaggio più lento, vsync, risoluzione, memoria, GDI, avvio, passaggio WARP → GPU) e le colonne; le righe dell'app con `appStatsRows` (`StatsRows`), in tre punti (`STATS_TOP`, `STATS_MIDDLE`, `STATS_STARTUP`) |
 | `core/chrome.cpp` | la cornice comune: area non client (`chromeNcCalcSize`, `chromeNcHitTest`, che chiede all'app con `appTitleHit` se un punto della barra del titolo è suo), – □ × (`chromeSysRect`, `chromeSysExec`, `drawChromeSys`), menu di sistema (`chromeSysMenu`: `DefWindowProc` non lo apre, perché la barra del titolo per lui è area client), icona della finestra (`winIconSet`) |
@@ -206,7 +207,7 @@ avviso e F12: se un file di `core/` usa qualcosa di [z]f, non compila.
 | `core/update.cpp` | aggiornamento automatico dalle Release di GitHub (WinHTTP, JSON, versioni, impronta e firma con CNG), scambio dell'exe, riavvio di tutte le finestre (`--riavvio`, `--finestra`; il resto lo aggiunge l'app con `appRestartSave`/`appRestartArgs`), icona di stato; nomi e tag da `id.h` (`ZF_NAME`, `ZF_FILE`, `ZF_TAG`) |
 | `core/hybrid.cpp` | WARP all'avvio, poi passaggio alla GPU (`appBusy` dice se l'app è in un trascinamento, `appDeviceChanged` le passa il device nuovo); il device di una finestra che parte (`winGfxStart`); la finestra figlia che disegna (`viewRegister`); GPU persa, ricreata una volta per tutte |
 | `core/loop.cpp` | il frame (`render`: tempo, animazioni, Present, attesa del vsync; il contenuto lo disegna l'app con `appDrawWindow`), il ciclo dei messaggi (`loopStep`), `noteVsyncWait`, i messaggi comuni della finestra (`uiWndProc`: area non client, dimensione, DPI, GPU, i timer del motore, i risultati delle icone e dell'aggiornamento, il riavvio, le impostazioni dalle altre finestre, `WM_DESTROY` per l'aggiornamento) chiamati prima di quelli dell'app (`appWndProc`) da `uiWindowProc`, con la misura dei messaggi lenti |
-| `app.h` / `app.cpp` | stato (`App`, con la base `UiState` dell'interfaccia, la base `TableWin` delle colonne della finestra e la base `PaneState` del riquadro attivo: `ListPane` della lista, con la base `TableLayout` delle sue colonne, `ListNav` della sua navigazione, schede e anteprima); layout, selezione, filtro, navigazione, ricariche |
+| `app.h` / `app.cpp` | stato (`App`, con la base `UiState` dell'interfaccia, la base `TableWin` delle colonne della finestra e la base `PaneState` del riquadro attivo: `ListPane` della lista, con le basi `TableLayout` delle sue colonne, `TableLines` della geometria delle voci e `TableFilterBar` del campo del filtro, `ListNav` della sua navigazione, schede e anteprima); layout, selezione (con le funzioni del motore), filtro, navigazione, ricariche |
 | `columns.cpp` | colonne della lista: le colonne dei file per il motore (`kColDefs`, `kCols`), quali si vedono (`colWanted`), testo delle celle, estensioni nascoste, dove sta l'intestazione (`colHead`); le voci di una cartella come righe della tabella del motore (`FileRows`: confronto dell'ordinamento, `sortListing`, valore di una voce in una colonna con `colBucket`, testo e ordine dei valori) |
 | `dirsize.cpp` | dimensione totale delle cartelle su un thread (urgenti per il tooltip, coda di sfondo per la colonna), cache |
 | `links.cpp` | colonna Destinazione dei collegamenti: destinazioni lette su un thread, cache, clic ("Apri percorso file") |
@@ -817,12 +818,13 @@ avviso e F12: se un file di `core/` usa qualcosa di [z]f, non compila.
     `itemAt`, `gridParts`, `listParts` in `app.cpp`): le voci stanno su *linee* di `perLine` voci
     (una riga in Dettagli, una riga di celle in Icone, una colonna in Elenco) e lo scorrimento va
     lungo l'asse delle linee: `lineLen`, `viewLen`, `contentLen` e `scrollOffset` dicono quanto è
-    lunga una linea, quanto se ne vede e di quanto si spostano le voci in x o in y;
+    lunga una linea, quanto se ne vede e di quanto si spostano le voci in x o in y. Sono del motore
+    (`core/table-rows.cpp`, voce "La tabella"), con gli stessi nomi in `app.cpp`;
     - così tastiera, rotellina, barra di scorrimento (orizzontale in Elenco), rettangolo,
       trascinamento e cursore sono un codice solo per le tre viste; il rettangolo tiene il punto di
       partenza in coordinate del contenuto su tutti e due gli assi.
-  - **Bordo destro** delle voci: `itemsRight` (`app.h`), prima della barra verticale, e in Elenco,
-    che non ce l'ha, fino al bordo della lista.
+  - **Bordo destro** delle voci: `itemsRight` (`app.h`, `tableItemsRight` del motore), prima della
+    barra verticale, e in Elenco, che non ce l'ha, fino al bordo della lista.
   - **Cursore in vista:** quando `layout` cambia la geometria (voci per linea, lunghezza della linea
     o spazio visibile), il cursore che si vedeva resta in vista (`cursorInView`, poi
     `ensureVisible`); se l'utente ha scorso lontano dal cursore, la lista resta dov'è. *Perché in
@@ -915,7 +917,7 @@ avviso e F12: se un file di `core/` usa qualcosa di [z]f, non compila.
     codice in [z]f, misurato insieme, 6 ns in più, solo quando la lista si ridispone. Adattare una
     colonna e aprire il menu del filtro: uguali entro il rumore.
 - **La tabella** (`core/table.h`; le colonne in `core/table-cols.cpp`, voce "Colonne"; le righe
-  generiche sono nel piano del motore):
+  in `core/table-rows.cpp`, qui sotto):
   ordine, filtro per testo e per colonna, valori di una colonna con i conteggi e gruppi lavorano su
   righe qualsiasi, indicate con il loro indice. Lo stato è `TableState` (ordine, vista, selezione,
   scorrimento, filtri, gruppi, ordinamento), che `TabList` eredita: il codice di [z]f scrive
@@ -938,10 +940,32 @@ avviso e F12: se un file di `core/` usa qualcosa di [z]f, non compila.
     Tipo 2,29, di Data 2,72; valori di Tipo 3,6, di Data 2,69; gruppi per Tipo 3,81, Data 2,93,
     Dimensione 1,72. Rispetto al confronto scritto dentro `sortListing`, misurato insieme: uguale
     entro il rumore, tranne Data (+3%, 0,6 ms).
-  - **`tabella-misura.exe verifica`** scrive un'impronta di 144 risultati (ordini in tutte le
+  - **Le righe** (`core/table-rows.cpp`): selezione, gruppi nella geometria, scorrimento, cursore,
+    tastiera per linee, fondo delle voci, cursore che scivola, intestazioni dei gruppi e campo del
+    filtro lavorano su `TableState` e su `TableLines`, la geometria a linee di una lista (celle,
+    voci per linea, `across`, hover, cursore), che `ListPane` eredita insieme a `TableFilterBar`.
+    [z]f le chiama con i nomi di sempre (`lineStep`, `selOnly`, `ensureVisible`… in `app.cpp`,
+    una riga ciascuno con `A` e `lines()`), e le usa in tutte e tre le viste: una geometria sola,
+    con `perLine` voci per linea ([z]t ne ha sempre una).
+    - **`across`** (le linee sono colonne: Elenco) lo rimette `lines()` (`app.h`) dalla vista a
+      ogni chiamata, come le parti di [z]f che leggono `listView()`: la vista è della scheda e
+      cambia in molti posti (cambio di scheda, `viste.txt`, Ctrl+rotellina, `PaneScope`), mentre
+      `TableLines` non passa da `tabSwap`. Le misure delle celle restano quelle di `layoutItems`.
+    - **Restano di [z]f:** le parti di una voce (`itemRect`, `itemBg`, `itemAt`, `gridParts`,
+      `listParts`), la rinomina, icone e miniature, la rotellina (`listWheel`) e la barra di
+      scorrimento. La voce in rinomina più alta della lista (Icone grandi) il motore la porta in
+      vista dal fondo chiedendolo con `appRowShowEnd`.
+    - **Misurato** con `prove\tabella-misura.cpp` (`confronto.sh`, 7 giri, dicembre 2026), 100.000
+      voci e la lista larga 1900 px: Giù da cima a fondo 0,43 ms in Dettagli, 1,19 con i gruppi
+      per Tipo; PagGiù 0,68 e 2,5 ms; il cursore portato in vista 17–45 ns; le voci di un frame
+      0,09–2,5 µs. Uguali al codice di prima entro il rumore (±7%, come le righe che non
+      cambiano). I frame con `--prova-avvio` nelle tre viste, con e senza gruppi per Tipo, 0,05–0,07
+      ms.
+  - **`tabella-misura.exe verifica`** scrive un'impronta di 163 risultati (ordini in tutte le
     colonne e nei due versi, filtri, valori, testi del filtro, gruppi aperti e chiusi, Questo PC;
     le colonne: geometria, bordi, intestazione, imbuto, larghezze impostate, trascinate e adattate,
-    i tre menu):
+    i tre menu; le righe in Dettagli, Elenco e Icone, senza e con gruppi: geometria, voci e
+    intestazioni sotto il mouse, frecce e pagine, cursore in vista, selezione con Maiusc e Ctrl):
     due versioni del codice danno le stesse righe se si comportano allo stesso modo.
 - **Filtro per colonna** (`columns.cpp` per le chiavi, `core/table.h` per il filtro):
   - **Chiavi:** `colBucket(col, voce, ctx)` dice in quale valore di una colonna sta una voce, con
@@ -985,8 +1009,8 @@ avviso e F12: se un file di `core/` usa qualcosa di [z]f, non compila.
     di una cartella); le altre schede si ricaricano, e quindi si rifiltrano, quando tornano attive.
   - **Il menu resta aperto:** `MenuItem::keep` (voce a spunta): `appMenuExec` cambia la spunta e non
     chiude; il doppio clic su un menu aperto conta come un clic in più (`WM_LBUTTONDBLCLK`).
-- **Gruppi** (`core/table.h` per la tabella dei gruppi, `app.cpp` per la geometria; comportamento
-  in DESIGN §7, "Gruppi"):
+- **Gruppi** (`core/table.h` per la tabella dei gruppi, `core/table-rows.cpp` per la geometria;
+  comportamento in `docs/core/DESIGN.md`, "La tabella"):
   - **Stato:** `A.groupCol` è della cartella (`viste.txt`, terza colonna con la chiave di `kCols`;
     `FolderView::group`), `A.groupClosed` (i valori chiusi, come `TableValue`) della scheda; tutti e
     due si scambiano con `TabState` e `ListPane`, e l'anteprima di una cartella non ha gruppi.
@@ -2232,8 +2256,8 @@ Mostra la voce sotto il cursore e la segue mentre ci si muove con le frecce.
     della finestra (schede, cronologia, pannelli, Vai a, annulla, F12); `onChar` scrive nel filtro
     di chi ha la tastiera. Il campo del filtro (`fltX`, `fltW`, la ×, `fltLayout`, `fltFieldAt`),
     la sua misura per F12 (`filterMs`) e i contatori della barra (`ViewCounts`, `viewDirs`) sono
-    nello stato scambiato, e `drawBarFilter` (`render.cpp`) lo disegna per la lista e, nello scope,
-    per l'anteprima.
+    nello stato scambiato, e `drawBarFilter` (`render.cpp`, con `tableFilterBarDraw` del motore)
+    lo disegna per la lista e, nello scope, per l'anteprima.
   - **Osservatore:** un secondo osservatore (`previewWatch` in `watch.cpp`, messaggio
     `WM_APP_PVCHANGED`, timer 17 per raggruppare le notifiche) segue la cartella mostrata, solo
     sulle unità locali e non dentro uno zip (lo dice `zipLen` del `Listing`, non il nome: una vera

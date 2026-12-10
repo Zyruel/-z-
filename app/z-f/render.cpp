@@ -89,16 +89,8 @@ static int viewDirs() {
     return c.dirs;
 }
 
-// Fondo di una voce (finestra): selezione e hover arrotondati R_S, come le liste di Windows 11
-static void drawItemBg(int vi, float x, float y, float w, float h) {
-    float ha = hoverAlpha(A.rowFade, vi), r = px(ui::R_S);
-    if (isSel(A.view[vi])) {
-        rrect(x, y, w, h, r, C_SEL);
-        if (ha > 0) rrect(x, y, w, h, r, fadeA(C_SEL_HOVER, ha));
-    } else if (ha > 0) {
-        rrect(x, y, w, h, r, fadeA(C_HOVER, ha));
-    }
-}
+// Fondo di una voce (finestra): selezione e hover, del motore (core/table-rows.cpp)
+static void drawItemBg(int vi, float x, float y, float w, float h) { tableItemBgDraw(A, lines(), vi, x, y, w, h); }
 
 // Icona di una voce in Dettagli ed Elenco, in (x, y): finché non arriva il segnaposto (cartella o
 // foglio), poi l'icona vera che lo sostituisce con una dissolvenza incrociata
@@ -121,28 +113,11 @@ static void drawRowIcon(const Entry& e, float x, float y, double now) {
 }
 
 // Intestazioni dei gruppi visibili (s0: inizio dello scorrimento lungo l'asse; ox, oy: di quanto si
-// spostano le voci). Come il titolo di una sezione della barra laterale: freccia ˅ o › nella colonna
-// delle icone, nome nella colonna dei nomi, poi " · " e le voci del gruppo; sotto il mouse
-// (A.groupHover) nome in C_TEXT e freccia in C_DIM. In Dettagli e Icone una
-// riga sopra le voci; in Elenco la prima riga in alto, larga quanto le colonne del gruppo
+// spostano le voci), del motore (core/table-rows.cpp) con il nome del valore di [z]f; sotto il mouse
+// (A.groupHover) solo nel riquadro attivo. In Elenco la riga in alto finisce come il nome in una
+// colonna (listParts)
 static void drawGroupHeads(float s0, float ox, float oy) {
-    if (A.groups.empty()) return;
-    float textOff = floorf((A.rowH - F.lineH) * 0.5f), iconS = (float)I.size, s1 = s0 + viewLen();
-    for (int i = groupAtLen(s0); i < (int)A.groups.size() && A.groups[i].at < s1; i++) {
-        const Group& g = A.groups[i];
-        float dx = 0, y = A.listTop + g.at - oy, end = itemsRight() - A.padX;
-        if (listView()) {
-            dx = g.at - ox;
-            y = A.listTop - oy; // lungo y in Elenco oy è solo l'entrata della lista: scende con le voci
-            end = A.cellX + g.at + groupLen(g) - ox - px(ui::GAP_XS) - px(ui::GAP_S); // come il nome in una colonna (listParts)
-        }
-        if (y + A.rowH <= A.listTop || y >= A.listTop + A.listH) continue;
-        bool hot = !g_paneOther && i == A.groupHover; // sotto il mouse: nome e freccia più chiari, senza fondo
-        drawUiIcon(A.iconX + dx, y, iconS, A.rowH, g.closed ? IC_CHEVRON_RIGHT : IC_CHEVRON_DOWN, hot ? C_DIM : C_FAINT);
-        std::wstring label = colValueLabel(A.groupCol, g.v), count = L" \x00B7 " + withThousands((uint64_t)g.total);
-        float x = drawText(A.nameX + dx, y + textOff, label.c_str(), (int)label.size(), hot ? C_TEXT : C_DIM, end);
-        drawText(x, y + textOff, count.c_str(), (int)count.size(), C_DIM, end);
-    }
+    tableGroupHeadsDraw(A, lines(), s0, ox, oy, g_paneOther ? -1 : A.groupHover, [](const Group& g) { return colValueLabel(A.groupCol, g.v); });
 }
 
 // Voci della lista di App (virtualizzate: solo quelle visibili), cursore, rettangolo e barra di
@@ -274,28 +249,10 @@ static void drawListItems(double dt, double now, bool preview, bool cursor) {
         }
     }
 
-    // Cursore: barra a sinistra (e contorno se la voce non è selezionata). Scivola tra le righe;
-    // con una cartella nuova o un salto lungo si sposta e basta.
-    if (cursor && A.sel >= 0 && A.sel < (int)A.view.size()) {
-        Box c = itemBg(A.sel);
-        if (A.cursorFor != (const void*)A.cur || fabsf(c.y - A.cursorY) > A.listH * 1.5f ||
-            fabsf(c.x - A.cursorX) > (A.listR - A.listX) * 1.5f) {
-            A.cursorX = c.x;
-            A.cursorY = c.y;
-            A.cursorFor = A.cur;
-        } else {
-            A.cursorX = approach(A.cursorX, c.x, dt, ui::TAU_CURSOR, 0.5f);
-            A.cursorY = approach(A.cursorY, c.y, dt, ui::TAU_CURSOR, 0.5f);
-        }
-        float x = floorf(A.cursorX - ox), y = floorf(A.listTop + A.cursorY - oy);
-        float t = std::max(1.0f, floorf(s));
-        // pillola verticale a sinistra (come l'indicatore di selezione di Windows 11)
-        float pw = px(ui::PILL_W), ph = floorf(c.h * 0.5f);
-        rrect(x, y + floorf((c.h - ph) * 0.5f), pw, ph, pw * 0.5f, C_SEL_EDGE);
-        if (!isSel(A.view[A.sel])) rrect(x, y, c.w, c.h, bpR, C_SEL_EDGE, t); // contorno se non selezionata
-    } else if (!cursor) {
-        A.cursorFor = nullptr; // tornando ad avere la tastiera il cursore compare dov'è, senza scivolare
-    }
+    // Cursore (core/table-rows.cpp): pillola a sinistra, contorno se la voce non è selezionata.
+    // Scivola tra le voci; con una cartella nuova o un salto lungo si sposta e basta
+    bool cursorOn = cursor && A.sel >= 0 && A.sel < (int)A.view.size();
+    tableCursorDraw(A, lines(), cursor, cursorOn ? itemBg(A.sel) : Box{}, A.cur, ox, oy, dt);
     drawMarquee(preview);
     float itemsR = itemsRight(); // in Elenco fino al bordo della lista: niente barra verticale
     if (A.listFade < 1) rect(LX, A.listTop, itemsR - LX, A.listH, fadeA(C_BG, (1 - A.listFade) * ui::LIST_ENTER_COVER));
@@ -319,36 +276,9 @@ static void drawListItems(double dt, double now, bool preview, bool cursor) {
 // Campo del filtro della lista di App (anche l'anteprima, nel suo PaneScope) nella barra in fondo
 // a partire da fltX, alto la barra in y0: sempre visibile (si scrive ovunque nella lista, qui si
 // vede), largo quanto vuole il layout ma mai oltre right (i contatori, a GAP_L); troppo stretto per
-// servire, non si disegna. more: cartella letta in parte (anteprima), il numero è un minimo
-static void drawBarFilter(float right, float y0, double dt, bool more) {
-    wchar_t buf[64];
-    float y = y0 + floorf((A.rowH - F.lineH) * 0.5f);
-    float fy = y0 + px(ui::GAP_XS), fh = A.statusH - px(ui::GAP_XS) * 2, fx = A.fltX;
-    A.fltW = std::min(A.fltWant, floorf(right - px(ui::GAP_L) - fx));
-    if (A.fltW < fh * ui::FILTER_MIN) A.fltW = 0;
-    bool filtering = !A.filter.empty();
-    A.fltClearW = filtering && A.fltW > 0 ? fh : 0;
-    hoverFadeUpdate(A.fltFade, A.fltClearW > 0 && A.fltClearHover ? 0 : -1, dt); // × in dissolvenza come ogni hover
-    if (A.fltW <= 0) return;
-    rrect(fx, fy, A.fltW, fh, px(ui::R_S), C_INPUT);
-    if (filtering) rect(fx + px(ui::R_S) * 0.5f, fy + fh - px(ui::EDGE), A.fltW - px(ui::R_S), px(ui::EDGE), C_ACCENT);
-    // Imbuto nella colonna delle icone della lista e testo in quella dei nomi: il campo, che
-    // comincia come lo sfondo delle righe, si legge allineato alla lista
-    drawUiIcon(A.iconX, fy, (float)I.size, fh, IC_FILTER, filtering ? C_ACCENT : C_FAINT);
-    float tx = A.nameX;
-    if (filtering) {
-        float ex = drawText(tx, y, A.filter, C_TEXT, fx + A.fltW - fh);
-        rect(ex + 1, y, std::max(1.0f, floorf(A.scale)), (float)F.lineH, C_ACCENT);
-        float ha = hoverAlpha(A.fltFade, 0);
-        if (ha > 0) rrect(fx + A.fltW - fh, fy, fh, fh, px(ui::R_S), fadeA(C_HOVER_STRONG, ha));
-        drawUiIcon(fx + A.fltW - fh, fy, fh, fh, IC_CLOSE, A.fltClearHover ? C_TEXT : C_DIM);
-    } else if (A.cur && !A.view.empty()) { // senza filtro la vista è ciò che si vede; vuota, niente da filtrare
-        size_t v = A.view.size();
-        int n = _snwprintf(buf, 63, L"Filtra %s%s %s\x2026", withThousands(v).c_str(), more ? L"+" : L"",
-                           v == 1 && !more ? L"elemento" : L"elementi");
-        drawText(tx, y, buf, n, C_FAINT, fx + A.fltW - px(ui::GAP_S));
-    }
-}
+// servire, non si disegna. more: cartella letta in parte (anteprima), il numero è un minimo. Il campo
+// è del motore (core/table-rows.cpp)
+static void drawBarFilter(float right, float y0, double dt, bool more) { tableFilterBarDraw(A, A, lines(), right, y0, dt, A.cur != nullptr, more); }
 
 // Un riquadro, quello di App (il riquadro attivo, o un altro nel suo PaneOn: panesDraw): lista,
 // intestazione, anteprima, fila di schede, riga del percorso, barre in fondo

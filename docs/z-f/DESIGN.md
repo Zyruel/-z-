@@ -167,15 +167,14 @@ Preferiti ˅ │ lista     │ anteprima │ lista     │ anteprima
 - **Avvisi dei riquadri:** un avviso compare nella barra in fondo del riquadro da cui viene, anche
   se non è attivo: si legge dove serve.
 
-- **Lista:**
-  - righe alte una riga: icona a `PAD_X`, poi nome, data, dimensione;
-  - lo sfondo di hover e selezione è arrotondato `R_S`, con un margine di `GAP_S` ai lati;
-  - virtualizzata: si disegnano solo le righe visibili;
+- **Lista** (la tabella del motore: righe, cursore, colonne, intestazione, menu delle colonne, dei
+  gruppi e del filtro, gruppi, campo del filtro in `docs/core/DESIGN.md` §7, "La tabella"; qui le
+  colonne dei file e ciò che è solo di [z]f):
   - colonne, da sinistra, in ordine fisso: Nome, Destinazione, Tipo, Data modifica, Data creazione,
     Dimensione, Attributi (quali si vedono lo dice il menu delle colonne). Nome prende lo spazio che
     avanza, le altre stanno a destra, larghe quanto scelto (predefinite `TYPE_W` 110, `DATE_W` 150
     per le due date, `SIZE_W` 100, `ATTR_W` 80, minimo `COL_MIN` 48). Dimensione allineata a
-    destra, le altre a sinistra; testi in `C_DIM` (`C_DIM_SEL` sulla selezione). Il nome tiene
+    destra, le altre a sinistra. Il nome tiene
     sempre almeno `COL_NAME_MIN` (160) dall'inizio della lista: se la finestra si stringe cedono,
     una dopo l'altra fino al minimo, Destinazione, Attributi, Data creazione, Tipo, Data modifica e
     Dimensione;
@@ -219,13 +218,10 @@ Preferiti ˅ │ lista     │ anteprima │ lista     │ anteprima
     della vista; ordinando per Dimensione le cartelle usano il totale già noto. Nel tooltip la riga
     "Dimensione" ("2,9 GB  (3.128.245.592 byte) · 17.812 file"; mentre conta "almeno 1,2 GB…";
     "accesso negato").
-- **Intestazione colonne:** testo `C_DIM`, freccia ↑/↓ sulla colonna di ordinamento (su Nome se
-  quella non si vede). Clic per ordinare, di nuovo per invertire. Tooltip: "Ordina per tipo" (e le
-  altre), l'ordine attuale se è quella colonna, "Tasto destro: colonne da mostrare e
-  raggruppamento".
+- **Intestazione colonne** (le regole comuni in `docs/core/DESIGN.md` §7, "La tabella"): tooltip
+  "Ordina per tipo" (e le altre colonne).
   - **menu delle colonne** (tasto destro sull'intestazione, in ogni vista): Destinazione, Tipo,
-    Data modifica, Data creazione, Dimensione, Attributi, con la spunta su quelle che si vedono; il
-    clic ne mostra o nasconde una. Nome non c'è: si vede sempre.
+    Data modifica, Data creazione, Dimensione, Attributi.
     - le colonne scelte valgono per tutte le cartelle e le schede (`colonne` in
       `impostazioni.txt`; predefinite Destinazione, Tipo, Data modifica, Dimensione); Destinazione
       compare comunque solo nelle cartelle con collegamenti e in Questo PC con un'unità o un
@@ -234,51 +230,23 @@ Preferiti ˅ │ lista     │ anteprima │ lista     │ anteprima
       scegliere quelle delle cartelle;
     - l'anteprima di una cartella in basso ha le stesse colonne (senza Destinazione), a destra solo
       Dimensione;
-    - nascondere la colonna per cui la lista è ordinata la riordina per Nome dalla A, in ogni
-      scheda (la freccia non resta su Nome con le voci in un altro ordine);
+    - nascondere la colonna per cui la lista è ordinata la riordina per Nome dalla A in ogni
+      scheda, anche in quelle non attive;
     - un clic che nella vista attuale non cambia niente (Destinazione in una cartella senza
       collegamenti o in Elenco e Icone; in Questo PC ogni colonna tranne Destinazione con un'unità
       o un percorso di rete) dà un avviso che dice dove vale: "Colonna Data modifica mostrata nelle
       cartelle", "Colonna Destinazione nascosta in Dettagli, nelle cartelle con collegamenti"
       ("Colonna" davanti, così il participio va bene per tutte, anche Tipo e Attributi);
-  - **bordi tra le colonne** (a sinistra di ogni colonna dopo Nome), a metà dello spazio tra i
-    testi; si afferrano solo qui, in una fascia di `COL_GRIP` (4) per lato. Sopra la fascia: cursore
-    ↔ di Windows e una linea verticale 1 px `C_LINE`, `C_SEL_EDGE` mentre la si trascina. Un clic
-    sulla fascia non ordina;
-  - ogni bordo comanda la colonna alla sua destra e segue il mouse (le colonne a sinistra si
-    spostano intere); allargando una colonna, lo spazio lo cede Destinazione, fino al suo minimo. Esc
-    durante il trascinamento rimette la larghezza di prima;
-  - doppio clic sul bordo: la colonna si adatta al testo più largo tra intestazione (con la
-    freccia) e voci della vista;
-  - le larghezze valgono per tutte le cartelle e le schede e si salvano al rilascio
-    (`colonna_tipo`, `colonna_data`, `colonna_creazione`, `colonna_dimensione`,
-    `colonna_attributi`, `colonna_destinazione` in `impostazioni.txt`, px a scala 100%);
+  - **bordi tra le colonne:** allargando una colonna, lo spazio lo cede Destinazione, fino al suo
+    minimo. Le larghezze valgono per tutte le cartelle e le schede (`colonna_tipo`,
+    `colonna_data`, `colonna_creazione`, `colonna_dimensione`, `colonna_attributi`,
+    `colonna_destinazione` in `impostazioni.txt`, px a scala 100%);
   - clic su un'intestazione: date e Dimensione partono dal più recente e dal più grande, le altre
     dalla A (Tipo: le estensioni in ordine alfabetico, poi il nome);
-  - **filtro per colonna** (Tipo, Data modifica, Data creazione, Dimensione, Attributi; non Nome,
-    che ha il filtro della barra di stato, né Destinazione): col mouse sopra l'intestazione compare
-    accanto al titolo l'**imbuto** (Filter, `C_DIM`, lo stesso del campo del filtro), a `GAP_XS` dal
-    testo: a destra del titolo, a sinistra in Dimensione, allineata a destra, così il titolo non si
-    sposta mai.
-    - sopra l'imbuto il fondo `C_HOVER`, arrotondato `R_S`, e l'imbuto in `C_TEXT`, come i pulsanti
-      a icona; il fondo resta finché il suo menu è aperto;
-    - il clic sull'imbuto apre sotto l'intestazione, allineato a lui, il **menu del filtro**; il clic
-      sul resto del titolo ordina;
-    - tooltip "Filtra per tipo" (data di modifica, data di creazione, dimensione, attributi), con i
-      valori scelti se la colonna filtra, nell'ordine del menu (non in quello dei clic);
-  - **menu del filtro**: prima "Tutti", poi i valori presenti tra le voci, ognuno col numero di voci
-    a destra (al posto della scorciatoia, `C_DIM`) e la spunta se è scelto; "Tutti" ha la spunta
-    quando la colonna non filtra.
-    - il numero conta le voci che passano gli altri filtri (per nome e delle altre colonne), non
-      quello della colonna stessa: così non cambia mentre si spunta;
-    - il clic su un valore lo aggiunge o lo toglie e **il menu resta aperto** (voci a spunta, `docs/core/DESIGN.md`
-      §7, "Menu contestuale"); la lista cambia subito. Si vedono le voci con almeno uno dei valori
-      scelti; togliere l'ultimo, o "Tutti", toglie il filtro della colonna;
-    - un valore scelto che non c'è più (dopo una ricarica) resta nel menu con 0, per poterlo
-      togliere;
-    - niente separatori, così un elenco lungo scorre.
-
-    I valori, nell'ordine del menu:
+  - **filtro per colonna** su Tipo, Data modifica, Data creazione, Dimensione, Attributi; non Nome,
+    che ha il filtro della barra di stato, né Destinazione. Tooltip "Filtra per tipo" (data di
+    modifica, data di creazione, dimensione, attributi);
+  - **menu del filtro**, i valori nell'ordine del menu:
     - **Tipo**: "Cartelle", "Senza estensione", poi le estensioni in maiuscolo come nella colonna,
       dalla A; in Questo PC i tipi di unità;
     - **date**: "Data futura", "Oggi", "Ieri", "Questa settimana" (da lunedì), "Settimana scorsa",
@@ -295,69 +263,33 @@ Preferiti ˅ │ lista     │ anteprima │ lista     │ anteprima
     - **Attributi**: un valore per attributo, nell'ordine delle lettere ("Sola lettura (R)",
       "Nascosto (H)", "Sistema (S)", "Archivio (A)", "Compresso (C)", "Crittografato (E)"), poi
       "Nessun attributo"; una voce con più attributi sta in ognuno;
-  - **colonna filtrata**: imbuto e titolo in `C_ACCENT` (il colore del filtro, come la
-    sottolineatura del campo) e l'imbuto sempre visibile, anche senza il mouse.
-    - più colonne filtrate valgono tutte insieme, e insieme al filtro per nome;
+  - **colonna filtrata:**
     - in Elenco e Icone l'etichetta di una colonna filtrata è in `C_ACCENT` con l'imbuto dopo il
       titolo; il menu si apre solo in Dettagli;
-    - nascondere una colonna ne toglie il filtro: un filtro che non si vede non resta;
     - i filtri delle colonne sono della scheda: restano con le ricariche, l'ordinamento e il cambio
-      di vista, e si tolgono cambiando cartella, come il filtro per nome. Esc toglie prima il
-      filtro per nome, poi quelli delle colonne (§8);
-    - con un filtro di colonna e nessun risultato la lista dice "Nessun risultato per il filtro".
-  - **Raggruppa per…** (ultima voce del menu delle colonne, dopo un separatore, in ogni vista): apre
-    al suo posto il menu dei gruppi, con "Nessun gruppo", Tipo, Data modifica, Data creazione,
-    Dimensione e la spunta sulla scelta attuale (una scelta sola: il clic chiude il menu).
+      di vista, e si tolgono cambiando cartella, come il filtro per nome (§8, Esc).
+  - **Raggruppa per…** (in ogni vista): Tipo, Data modifica, Data creazione, Dimensione.
     - in Questo PC solo Tipo (i tipi di unità);
     - Attributi non c'è: una voce ha più attributi, e in un gruppo deve starci una volta sola;
-    - si può raggruppare per una colonna che non si vede: il valore lo dice l'intestazione del
-      gruppo;
     - il raggruppamento è della cartella, come la vista: si ricorda per cartella (`viste.txt`), le
       cartelle mai raggruppate non hanno gruppi.
-- **Gruppi** (Dettagli, Elenco, Icone; non nell'anteprima di una cartella): le voci si dividono per
-  il valore della colonna scelta, con i valori e le parole del menu del filtro ("Oggi", "Fino a 1
-  MB", "JPG", "Cartelle"). Un gruppo c'è solo se ha voci (dopo i filtri).
-  - **ordine**: quello del menu del filtro (date dal più recente, Tipo dalla A dopo "Cartelle" e
-    "Senza estensione", Dimensione dalla più piccola); se la lista è ordinata per la stessa colonna
-    nel verso opposto, anche i gruppi si rovesciano (ordinando per Dimensione dal più grande il
-    primo gruppo è "Oltre 4 GB"). Dentro un gruppo le voci seguono l'ordinamento della lista;
-  - **intestazione del gruppo**: alta una riga, larga quanto lo sfondo delle righe, come il titolo
-    di una sezione della barra laterale: freccia ˅ (aperto) o › (chiuso) in `C_FAINT` nella colonna
-    delle icone (`A.iconX`), il nome in `C_DIM` nella colonna dei nomi (`A.nameX`), poi " · " e il
-    numero di voci in `C_DIM`; sotto il mouse nome in `C_TEXT` e freccia in `C_DIM`, senza fondo.
-    Prima di ogni gruppo tranne il primo, `GROUP_GAP` (8) di spazio vuoto;
-  - in **Dettagli** e **Icone** l'intestazione è una riga a sé sopra le voci del gruppo, che
-    cominciano su una riga nuova (in Icone l'ultima riga di un gruppo può restare a metà). In
-    **Elenco** la prima riga in alto è delle intestazioni: ogni gruppo comincia una colonna nuova,
-    con la sua intestazione sopra la prima colonna e larga quanto le sue colonne; le voci stanno
-    nelle righe sotto. Tra i gruppi `GROUP_GAP` lungo l'asse dello scorrimento;
-  - **chiudere e aprire**: clic sull'intestazione (il doppio clic conta come un clic, come ˅ dei
-    titoli della barra laterale).
-    - un gruppo chiuso mostra solo l'intestazione e le sue voci escono dalla vista come col filtro:
-      non sono selezionate, Ctrl+A e il rettangolo non le prendono, contatori e "Filtra N elementi"
-      non le contano (se erano le sole selezionate, si seleziona la voce al cursore); il numero
-      sull'intestazione resta;
-    - la lista non scorre (l'intestazione resta sotto il mouse); il cursore di un gruppo che si
-      chiude passa alla prima voce dei gruppi dopo (all'ultima dei gruppi prima, se dopo sono tutti
-      chiusi);
-    - il clic vale al rilascio, se non è partito il rettangolo, anche se intanto la cartella si è
-      ricaricata (vale il gruppo, non la sua posizione);
-    - i gruppi chiusi sono della scheda: restano con le ricariche, l'ordinamento e il cambio di
-      vista; si riaprono tutti cambiando cartella o raggruppamento (non si ritrova una cartella con
-      voci nascoste da giorni), o quando un altro programma chiede di mostrare una voce della
-      cartella (`/select`), insieme ai filtri che si tolgono;
-    - tooltip: il nome del gruppo, le voci, "Clic: chiudi il gruppo" (o "apri");
-  - sull'intestazione il tasto destro apre il menu dello sfondo, il rettangolo parte come dallo
-    spazio vuoto e un rilascio di file vale per la cartella aperta: non è una voce;
-  - **tastiera**:
-    - il cursore sta solo sulle voci; le frecce passano da un gruppo all'altro saltando le
-      intestazioni (↑ ↓ in Icone, ← → in Elenco: la riga o la colonna accanto, nella stessa
-      posizione o nell'ultima voce se è più corta);
-    - salendo si mostra anche l'intestazione del gruppo della voce; Home porta la lista fino in cima
-      e Fine fino in fondo, così si vedono anche le intestazioni dei gruppi chiusi prima del primo
-      aperto e dopo l'ultimo;
-    - da tastiera i gruppi non si chiudono, come i titoli di sezione della barra laterale: ← → sono
-      già delle viste, e i tasti senza modificatori scrivono nel filtro.
+- **Gruppi** (Dettagli, Elenco, Icone; non nell'anteprima di una cartella; le regole comuni in
+  `docs/core/DESIGN.md` §7, "La tabella"): i valori sono quelli del menu del filtro ("Oggi", "Fino
+  a 1 MB", "JPG", "Cartelle").
+  - **ordine:** date dal più recente, Tipo dalla A dopo "Cartelle" e "Senza estensione",
+    Dimensione dalla più piccola; ordinando per Dimensione dal più grande il primo gruppo è "Oltre
+    4 GB";
+  - in **Dettagli** e **Icone** l'intestazione è una riga a sé (in Icone l'ultima riga di un gruppo
+    può restare a metà); in **Elenco** sta nella prima riga in alto, sopra la prima colonna del
+    gruppo;
+  - un gruppo chiuso non conta neanche in "Filtra N elementi";
+  - i gruppi chiusi sono della scheda: restano con le ricariche, l'ordinamento e il cambio di
+    vista; si riaprono tutti cambiando cartella o raggruppamento (non si ritrova una cartella con
+    voci nascoste da giorni), o quando un altro programma chiede di mostrare una voce della
+    cartella (`/select`), insieme ai filtri che si tolgono;
+  - sull'intestazione un rilascio di file vale per la cartella aperta;
+  - **tastiera:** ↑ ↓ in Icone, ← → in Elenco passano alla riga o alla colonna accanto; da tastiera
+    i gruppi non si chiudono anche perché ← → sono già delle viste.
 - **Viste e zoom** (Ctrl+rotellina · controllo della vista nella barra di stato · Ctrl+Shift+2 per
   Dettagli, 3 per Elenco, 4/5/6 per le icone piccole, medie, grandi · menu dello sfondo → "Mostra
   come icone"/"Mostra come dettagli", `thumbs.cpp`): un solo livello di zoom per cartella sceglie la
@@ -1024,15 +956,8 @@ Preferiti ˅ │ lista     │ anteprima │ lista     │ anteprima
     trascina, Esc torna a prima, doppio clic torna a `SIDE_W`; si salva al rilascio
     (`barra_laterale_larghezza`). Una barra più larga toglie spazio prima all'anteprima.
 - **Barra di stato** (sotto la lista, tra barra laterale e anteprima, o sopra l'anteprima in basso):
-  - a sinistra, a `GAP_S` dall'inizio della lista, il **campo del filtro**: largo `FILTER_W` (al
-    massimo `FILTER_MAX` della barra), ma mai sopra i contatori, a `GAP_L` da loro; con la lista
-    tanto stretta da lasciargli meno di `FILTER_MIN` (2) altezze del campo non si disegna (il filtro si scrive
-    lo stesso). Fondo `C_INPUT`; l'imbuto sta nella colonna
-    delle icone della lista e il testo in quella dei nomi (`A.iconX`, `A.nameX`); vuoto mostra
-    "Filtra N elementi…" in `C_FAINT`, con N le voci della vista, il punto delle migliaia, "+" se
-    la cartella è letta in parte (anteprima) e il singolare per una ("Filtra 1 elemento…"); in una
-    cartella vuota niente suggerimento; attivo ha la sottolineatura `C_ACCENT` e la × per
-    toglierlo. Si scrive in qualsiasi punto della lista;
+  - a sinistra il **campo del filtro** (`docs/core/DESIGN.md` §7, "La tabella"): "+" nel numero
+    quando la cartella dell'anteprima è letta in parte; in una cartella vuota niente suggerimento;
   - all'estremo destro, prima del bordo dell'anteprima, il **controllo della vista**: icona della vista (BulletedList, List,
     ViewAll) in `C_FAINT` e nome ("Dettagli", "Elenco", "Icone") in `C_DIM`, largo sempre
     quanto il nome di vista più largo (`barViewW`, come nella banda dell'anteprima): cambiando

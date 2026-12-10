@@ -100,15 +100,14 @@ struct ViewCounts { const Listing* forList = nullptr; size_t n = 0; int dirs = 0
 // con A. La navigazione della lista principale (cronologia, caricamento, osservatore) è in ListNav,
 // che il PaneScope non scambia: l'anteprima non naviga.
 // La parte che è anche della scheda (TabList) è la base: vedi tabSwap.
-// Le colonne di Dettagli (colX, colWd: core/table-cols.cpp, layoutItems) sono nella base TableLayout.
-struct ListPane : TabList, TableLayout {
-    int hover = -1;
+// Le colonne di Dettagli (colX, colWd: core/table-cols.cpp, layoutItems) sono nella base TableLayout;
+// la geometria delle voci, l'hover, il cursore che scivola (core/table-rows.cpp, layoutItems) nella
+// base TableLines; il campo del filtro nella barra in fondo (drawBarFilter) nella base TableFilterBar.
+struct ListPane : TabList, TableLayout, TableLines, TableFilterBar {
     double filterMs = 0; // F12: ultimo filtro applicato (applyFilter)
     ViewCounts counts;   // cartelle tra le voci della vista (viewDirs)
-    HoverFade rowFade, linkFade;
+    HoverFade linkFade;
     int linkHover = -1;               // destinazione di un collegamento sotto il mouse (links.cpp)
-    float cursorX = 0, cursorY = 0;   // cursore che scivola tra le voci (coordinate del contenuto)
-    const void* cursorFor = nullptr;  // con una cartella nuova il cursore salta, non scivola
     float listFade = 1;               // lista nuova che entra in dissolvenza
     bool draggingThumb = false;
     float dragOffset = 0;
@@ -116,20 +115,12 @@ struct ListPane : TabList, TableLayout {
     bool renameMerge = false; // rinomina partita da sola dopo Nuova cartella o Nuovo file: con la creazione è una voce sola di Annulla
     TextField renameField;
     int renameEntry = -1;
-    // Campo del filtro nella barra in fondo (drawBarFilter): posizione, larghezza che ci sta, larghezza
-    // voluta (layout), ×
-    float fltX = 0, fltW = 0, fltWant = 0, fltClearW = 0;
-    bool fltClearHover = false;
-    HoverFade fltFade;   // × del filtro (0)
-    // Geometria (layoutItems; iconX e nameX da drawListItems). listR: bordo destro della lista, barra
-    // di scorrimento compresa (dopo: l'anteprima)
-    float listX = 0, listR = 0, listTop = 0, listH = 0;
+    // Geometria (layoutItems), oltre a quella di TableLines: le voci stanno su linee, righe in
+    // Dettagli (una voce ciascuna) e in Icone (perLine voci), colonne di perLine voci in Elenco, che
+    // scorre in orizzontale (across). listR, in TableLines, è il bordo destro della lista con la barra
+    // di scorrimento (dopo: l'anteprima)
     float nameEnd = 0;               // fine del testo del nome (prima della colonna successiva)
-    float iconX = 0, nameX = 0;       // icona e nome nelle righe (da render, che conosce le icone)
-    // Voci (itemRect, itemAt), a linee: righe in Dettagli (una voce ciascuna) e in Icone (perLine
-    // voci), colonne di perLine voci in Elenco, che scorre in orizzontale
-    int perLine = 1;
-    float cellX = 0, cellW = 0, cellH = 0, thumbPx = 0;
+    float thumbPx = 0;               // il riquadro della miniatura in Icone
     // Elenco e Icone: etichette di ordinamento nell'intestazione, sortN, con la loro colonna (sortC)
     // e il loro inizio (sortX; sortX[sortN] è la fine dell'ultima)
     float sortX[COL_COUNT + 1] = {};
@@ -589,9 +580,14 @@ static void drawTabDrag(double dt);       // tabdrag.cpp: linea d'inserimento, g
 
 static inline bool gridView() { return A.zoom >= ZOOM_ICONS; }
 static inline bool listView() { return A.zoom == ZOOM_LIST; }
+// Le linee della lista per il motore (core/table-rows.cpp), con l'asse della vista di adesso (Elenco
+// scorre in orizzontale). La vista è della scheda (TabList::zoom) e cambia in molti posti: cambio di
+// scheda, viste.txt, Ctrl+rotellina, l'anteprima di una cartella nel suo PaneScope; TableLines non
+// passa da tabSwap. L'asse si legge dalla vista a ogni chiamata, le misure restano quelle di layoutItems
+static inline TableLines& lines() { A.across = listView(); return A; }
 // Bordo destro dello spazio delle voci: prima della barra di scorrimento verticale; in Elenco, che
 // scorre in orizzontale con la barra in fondo, fino al bordo della lista
-static inline float itemsRight() { return listView() ? A.listR : A.listR - A.sbW; }
+static inline float itemsRight() { return tableItemsRight(lines()); }
 
 // Primo caricamento di WIC nel processo (la DLL e i suoi codec): lo misura preview.cpp, chiunque lo
 // chieda per primo (anteprima o miniature della griglia), su quel thread; lo mostra F12
