@@ -1224,8 +1224,8 @@ Mouse e tastiera di base e i tooltip in `docs/core/DESIGN.md` §8; qui i gesti e
 ### Tastiera
 - **Eccezione alla scorciatoia per ogni comando:** il menu del filtro di una colonna si apre solo col mouse (l'imbuto
   nell'intestazione); da tastiera Esc toglie i filtri.
-- **Esc toglie un livello alla volta:** scheda (anche solo premuta), rettangolo, colonna, bordo o
-  preferito trascinato (si torna a prima), conferma del cestino → menu →
+- **Esc toglie un livello alla volta:** scheda (anche solo premuta), rettangolo, colonna, bordo,
+  preferito o cursore della barra di scorrimento trascinato (si torna a prima), conferma del cestino → menu →
   modifica in corso → filtro per nome → filtri delle colonne → selezione → (nell'anteprima) la
   tastiera torna alla lista. Nel testo dell'anteprima: selezione del testo → la tastiera torna
   alla lista. Nei pannelli

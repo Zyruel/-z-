@@ -109,8 +109,6 @@ struct ListPane : TabList, TableLayout, TableLines, TableFilterBar {
     HoverFade linkFade;
     int linkHover = -1;               // destinazione di un collegamento sotto il mouse (links.cpp)
     float listFade = 1;               // lista nuova che entra in dissolvenza
-    bool draggingThumb = false;
-    float dragOffset = 0;
     bool renaming = false;
     bool renameMerge = false; // rinomina partita da sola dopo Nuova cartella o Nuovo file: con la creazione è una voce sola di Annulla
     TextField renameField;
@@ -679,6 +677,7 @@ static void drawDrop();                           // drag.cpp
 static void dropRetarget();                       // drag.cpp: la lista sotto un trascinamento è cambiata, senza movimento del mouse
 static void hoverFollowList();                    // input.cpp: hover ricalcolato dal mouse fermo, a ogni frame
 static bool statsAt(int x, int y);                // input.cpp: punto nel pannello F12, che copre ciò che sta sotto
+static bool listThumbEnd(bool keep);               // input.cpp: fine del trascinamento della barra di scorrimento (Esc: keep false)
 static void drawMarquee(bool preview);            // listmouse.cpp: il rettangolo, se è di questa lista
 static void mqReload(const Listing* o, const Listing* l); // listmouse.cpp: ricarica della cartella del rettangolo, che continua
 static void mqFollow(bool viewChanged); // listmouse.cpp: vista o geometria rifatte, l'inizio del rettangolo segue la sua voce

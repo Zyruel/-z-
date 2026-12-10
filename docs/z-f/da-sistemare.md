@@ -23,6 +23,16 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
 
 ## Da correggere
 
+- [ ] **Il cursore della barra di scorrimento trascinato non è un gesto in corso** (`input.cpp`,
+  controllo del prompt 088). Col cursore preso, tasti, scorciatoie e rotellina agiscono ancora
+  (con un gesto in corso agisce solo Esc: la voce "Un gesto in corso inibisce tutto…" qui sotto, e
+  `/controllo`, Interazione); il tasto destro su una voce, mosso, trascina i file. Dal 088 Esc torna allo scorrimento di prima
+  della pressione: se intanto Backspace, Alt+← o il tasto laterale hanno cambiato cartella,
+  Ctrl+Tab la scheda o Ctrl+rotellina la vista (anche dell'anteprima, `previewZoom`), la lista
+  nuova salta a quello scorrimento; il tasto destro apre il menu sotto il trascinamento. La strada:
+  trattarlo come la scheda in mano (`A.tdrag.busy()` in `onKey`, `onChar`, rotellina, tasti del
+  mouse, `WM_CONTEXTMENU`), con `listsBusy`.
+
 - [ ] **La fine dell'intestazione di un gruppo in Elenco ricopia i margini del nome** (trovato da
   `/controllo` nel prompt 080, dubbio): `tableGroupHeadsDraw` (`core/table-rows.cpp`) toglie
   `GAP_XS + GAP_S` come fa `listParts` (`app.cpp`) per il nome in una colonna. C'era già, tutto in

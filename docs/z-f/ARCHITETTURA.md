@@ -197,16 +197,17 @@ avviso e F12: se un file di `core/` usa qualcosa di [z]f, non compila.
 | `core/draw.cpp` | il disegno comune: pannelli sovrapposti (`panelEnter`, `drawPanel`), voci e barre di scorrimento degli elenchi (`drawPanelItem`, `drawPanelScroll`/`H`, `panelThumb`), `drawSpinner`, `drawTextRight`, `drawCursorLabel`, `drawMarqueeRect`, barre in fondo (`drawBarBand`, `drawBarView`/`barViewW`, `drawBarCount`), `withThousands`, il rettangolo `Box` |
 | `core/menu.cpp` | il menu: misura e posto (`menuPlace`), voci (`menuAdd`, `menuSep`), scorrimento, mouse (`menuHit`), tastiera (`menuKey`), disegno (`drawMenu`); la scelta va a `appMenuExec` |
 | `core/table-cols.cpp` | la tabella, le colonne: definizioni (`TableColDef`, `TableCols`), disposizione di una lista (`TableLayout`: `tableColsPlace`, inizio e fine del testo, bordi, colonna sotto un punto), quelle della finestra (`TableWin`: larghezze scelte, colonne mostrate, bordo sotto il mouse e trascinato, imbuto); le larghezze (`tableColSetWidth`, `tableEdgeSet`, il trascinamento `tableDragStart`/`Move`/`End` e l'adattamento `tableColFit`, template); l'intestazione (`tableHeadDraw`, l'imbuto: `tableGlyphBox`, `tableGlyphAt`, `tableFilterHeadAt`); i menu delle colonne, dei gruppi e del filtro (`tableMenuCols`, `tableMenuGroups`, `tableMenuFilter`, `tableMenuFilterToggle`). Dopo `core/menu.cpp` |
-| `core/table-rows.cpp` | la tabella, le righe: la geometria a linee di una lista (`TableLines`: misure delle celle, voci per linea, `across` per le linee che sono colonne, hover, cursore che scivola) e il campo del filtro (`TableFilterBar`), ereditate da `ListPane`; la selezione (`tableSel*`, `tableSelEach`), i gruppi nella geometria (`tableGroupsPlace`, `tableGroupOf`, `tableItemAlong`, `tableItemsInSpan`, `tableGroupHeadAt`), scorrimento e cursore (`tableClampScroll`, `tableScrollToItem`, `tableCursorInView`, `tableEnsureVisible`, con il richiamo `appRowShowEnd`), la tastiera per linee (`tableLineStep`, `tablePageStep`), il disegno (`tableItemBgDraw`, `tableCursorDraw`, `tableGroupHeadsDraw`, `tableFilterBarDraw`). Dopo `core/table-cols.cpp` |
+| `core/table-rows.cpp` | la tabella, le righe: la geometria a linee di una lista (`TableLines`: misure delle celle, voci per linea, `across` per le linee che sono colonne, hover, cursore che scivola) e il campo del filtro (`TableFilterBar`), ereditate da `ListPane`; la selezione (`tableSel*`, `tableSelEach`), i gruppi nella geometria (`tableGroupsPlace`, `tableGroupOf`, `tableItemAlong`, `tableItemsInSpan`, `tableGroupHeadAt`), scorrimento e cursore (`tableClampScroll`, `tableScrollToItem`, `tableCursorInView`, `tableEnsureVisible`, con il richiamo `appRowShowEnd`), la tastiera per linee (`tableLineStep`, `tablePageStep`), il disegno (`tableItemBgDraw`, `tableCursorDraw`, `tableGroupHeadsDraw`, `tableFilterBarDraw`, con `tableFilterFieldAt`/`tableFilterClearAt` per il mouse); la barra di scorrimento della lista (`tableThumb`, `tableScrollBarDraw`, `tableScrollBarDown`/`Move`/`End`, Esc che annulla: in [z]f `listThumbEnd`, `input.cpp`, anche per l'anteprima). Dopo `core/table-cols.cpp` |
 | `core/notice.h` | gli avvisi: `Notice` (testo, tipo, scadenza) e `noticeSet`; `notice()` è di [z]f (`shell.cpp`), che li tiene per riquadro |
-| `core/stats.cpp` | il pannello F12 (`drawStats`): le righe comuni (frame, messaggio più lento, vsync, risoluzione, memoria, GDI, avvio, passaggio WARP → GPU) e le colonne; le righe dell'app con `appStatsRows` (`StatsRows`), in tre punti (`STATS_TOP`, `STATS_MIDDLE`, `STATS_STARTUP`) |
+| `core/stats.cpp` | il pannello F12 (`drawStats`): le righe comuni (frame, messaggio più lento, vsync, risoluzione, memoria, GDI, avvio, passaggio WARP → GPU) e le colonne; le righe dell'app con `appStatsRows` (`StatsRows`), in tre punti (`STATS_TOP`, `STATS_MIDDLE`, `STATS_STARTUP`); F12 con `statsToggle`, che azzera i peggiori (quelli di [z]f in `appStatsReset`, `render.cpp`); `statsCovers`, il punto sotto il pannello (in [z]f `statsAt`, `input.cpp`, che con menu, opzioni o "Vai a" aperti dà false) |
 | `core/chrome.cpp` | la cornice comune: area non client (`chromeNcCalcSize`, `chromeNcHitTest`, che chiede all'app con `appTitleHit` se un punto della barra del titolo è suo), – □ × (`chromeSysRect`, `chromeSysExec`, `drawChromeSys`), menu di sistema (`chromeSysMenu`: `DefWindowProc` non lo apre, perché la barra del titolo per lui è area client), icona della finestra (`winIconSet`) |
 | `win-extra.h` | i campi di [z]f in una finestra da aprire (`WinStartExtra`: cartella, profilo, riavvio, menu del launcher…); prima di `core/windows.cpp` |
 | `core/windows.cpp` | le finestre del processo: elenco (`winsEach`, `winsRemove`), le impostazioni passate alle altre (`winsShare`, `WM_APP_SETTINGS`, unite da `settingsMerge`), `WinStart` e il posto (`placeParse`, `placeText`, `winPlaceSet`, `winPutBehind`); le finestre per il riavvio (`winsSerialize`) e il messaggio alle altre del processo (`othersPost`) |
 | `core/settings.cpp` | la cartella dei dati (`zfDataPath`, da `ZF_ID`), la scrittura atomica in background (`saveDataAsync`), il tema (`themeStart`, `themeApply`), `impostazioni.txt`: le chiavi del motore (dimensione, carattere, tema, animazioni, aggiornamenti), le altre con `appSettingsText`/`appSettingsApply`; la dimensione del testo (`fontSizeStep`); le impostazioni da un'altra finestra (`settingsFromOther`, con `appSettingsOtherBefore`/`appSettingsOther`) |
 | `core/update.cpp` | aggiornamento automatico dalle Release di GitHub (WinHTTP, JSON, versioni, impronta e firma con CNG), scambio dell'exe, riavvio di tutte le finestre (`--riavvio`, `--finestra`; il resto lo aggiunge l'app con `appRestartSave`/`appRestartArgs`), icona di stato; nomi e tag da `id.h` (`ZF_NAME`, `ZF_FILE`, `ZF_TAG`) |
 | `core/hybrid.cpp` | WARP all'avvio, poi passaggio alla GPU (`appBusy` dice se l'app è in un trascinamento, `appDeviceChanged` le passa il device nuovo); il device di una finestra che parte (`winGfxStart`); la finestra figlia che disegna (`viewRegister`); GPU persa, ricreata una volta per tutte |
-| `core/loop.cpp` | il frame (`render`: tempo, animazioni, Present, attesa del vsync; il contenuto lo disegna l'app con `appDrawWindow`), il ciclo dei messaggi (`loopStep`), `noteVsyncWait`, i messaggi comuni della finestra (`uiWndProc`: area non client, dimensione, DPI, GPU, i timer del motore, i risultati delle icone e dell'aggiornamento, il riavvio, le impostazioni dalle altre finestre, `WM_DESTROY` per l'aggiornamento) chiamati prima di quelli dell'app (`appWndProc`) da `uiWindowProc`, con la misura dei messaggi lenti |
+| `core/loop.cpp` | il frame (`render`: tempo, animazioni, Present, attesa del vsync; il contenuto lo disegna l'app con `appDrawWindow`), il ciclo dei messaggi (`loopStep`), `noteVsyncWait`, i messaggi comuni della finestra (`uiWndProc`: area non client, dimensione, DPI, GPU, i timer del motore, i risultati delle icone e dell'aggiornamento, il riavvio, le impostazioni dalle altre finestre, `WM_DESTROY` per l'aggiornamento) chiamati prima di quelli dell'app (`appWndProc`) da `uiWindowProc`, con la misura dei messaggi lenti; dopo il primo frame attiva la finestra comparsa senza attivarsi (`UI.activateLater`) |
+| `core/avvio.cpp` | l'avvio di una finestra, con l'ordine delle chiamate che resta a `main.cpp`: DPI (`enableDpiAwareness`, che usa anche `launcher.cpp`), `d3d11.dll` su un thread (`d3dPreloadStart`), la classe della finestra con quella della swapchain (`winClassRegister`), come la chiede chi avvia (`startShow`), la comparsa senza attivarsi (`winShowFirst`), la breve attesa delle prime letture (`firstWait`, `FIRST_WAIT`), i quantili di `--prova-avvio` (`probeQuantile`). Dopo `core/loop.cpp` |
 | `app.h` / `app.cpp` | stato (`App`, con la base `UiState` dell'interfaccia, la base `TableWin` delle colonne della finestra e la base `PaneState` del riquadro attivo: `ListPane` della lista, con le basi `TableLayout` delle sue colonne, `TableLines` della geometria delle voci e `TableFilterBar` del campo del filtro, `ListNav` della sua navigazione, schede e anteprima); layout, selezione (con le funzioni del motore), filtro, navigazione, ricariche |
 | `columns.cpp` | colonne della lista: le colonne dei file per il motore (`kColDefs`, `kCols`), quali si vedono (`colWanted`), testo delle celle, estensioni nascoste, dove sta l'intestazione (`colHead`); le voci di una cartella come righe della tabella del motore (`FileRows`: confronto dell'ordinamento, `sortListing`, valore di una voce in una colonna con `colBucket`, testo e ordine dei valori) |
 | `dirsize.cpp` | dimensione totale delle cartelle su un thread (urgenti per il tooltip, coda di sfondo per la colonna), cache |
@@ -224,7 +225,7 @@ avviso e F12: se un file di `core/` usa qualcosa di [z]f, non compila.
 | `chrome.cpp` | i pulsanti di [z]f nella cornice (opzioni, barra laterale, profili) e nella riga del percorso; quali punti della barra del titolo sono di [z]f (`appTitleHit`: pulsanti, schede, bordi dei riquadri); il disegno della barra del titolo, con – □ × del motore |
 | `crumbs.cpp` | percorso a segmenti cliccabili, menu delle sottocartelle |
 | `tooltip-extra.h` | i campi di [z]f nel tooltip del motore (`TooltipExtra`), i tipi (`TipKind`) e le informazioni del thread (`TipInfo`); prima di `core/tooltip.cpp` |
-| `core/tooltip.cpp` | il tooltip: stato (`Tooltip`, `T`), righe (`tipRow`, `InfoRows`), `tipShow`, `tipHide`, disegno; i timer `TIMER_TIP`, `TIMER_TIP_INFO` (`tipOnTimer`, da `uiWndProc`; se aspettare le informazioni dal thread lo dice l'app con `appTipWait`). Dopo i moduli di [z]f che servono a `TooltipExtra` (`app.h` dichiara `tipHide` e `drawTooltip` per quelli prima) |
+| `core/tooltip.cpp` | il tooltip: stato (`Tooltip`, `T`, con `owner`), righe (`tipRow`, `InfoRows`), `tipShow`, `tipHide`, disegno; il tooltip che segue il mouse (`tipAllowed`, `tipTrack`: in [z]f `tipMouseMove`, `tooltip.cpp`); i tooltip della tabella (`TIP_TABLE_*`, sopra i `TipKind` di [z]f: `tableTipHeadAt`, solo in Dettagli, `tableTipSort`, `tableTipColFilter`, `tableTipFilter`); i timer `TIMER_TIP`, `TIMER_TIP_INFO` (`tipOnTimer`, da `uiWndProc`; se aspettare le informazioni dal thread lo dice l'app con `appTipWait`). Dopo i moduli di [z]f che servono a `TooltipExtra` (`app.h` dichiara `tipHide` e `drawTooltip` per quelli prima) |
 | `core/stato.cpp` | lo stato del motore di una finestra: `coreStateNew` (caratteri, tooltip, `WinLive`, icone) e `coreStateFree` (code delle icone, oggetti GDI, device, icone della finestra, poi lo stato), chiamati da `winStateNew`/`winStateFree`; `stateDelete`. Dopo `core/tooltip.cpp` |
 | `tooltip.cpp` | tooltip di [z]f: che cosa c'è sotto il mouse (`tipTarget`), contenuto (`tipBuild`), informazioni lette su un thread (anche per l'anteprima) |
 | `preview.cpp` | pannello di anteprima: immagini (WIC), testo (con la selezione e la copia), testo formattato (JSON, XML, Markdown letto, anche lui con la selezione), cartelle come seconda lista (`ListPane`), informazioni; lettura e decodifica su un thread |
@@ -340,11 +341,11 @@ avviso e F12: se un file di `core/` usa qualcosa di [z]f, non compila.
 - **Finestra Win32** con swapchain D3D11 in modalità flip e latenza di un frame
   (`SetMaximumFrameLatency(1)` e l'oggetto d'attesa della swapchain). La finestra compare subito
   con lo sfondo del tema.
-- **Attivazione dopo il primo frame** (`main.cpp`): la finestra si mostra con
-  `SW_SHOWNOACTIVATE`, poi si crea D3D e si disegna il primo frame, e solo dopo
-  `SetForegroundWindow` (perché: "Perché così"). Se chi avvia [z]f chiede la finestra ridotta a
-  icona o ingrandita (`STARTUPINFO`), `ShowWindow` la mostra subito così, attivandola. In F12
-  "attivazione (dopo il primo frame)".
+- **Attivazione dopo il primo frame** (`winShowFirst`, `core/avvio.cpp`, da `main.cpp`): la
+  finestra si mostra con `SW_SHOWNOACTIVATE`, poi si crea D3D e si disegna il primo frame, e solo
+  dopo `loopStep` chiama `SetForegroundWindow` (perché: "Perché così"). Se chi avvia [z]f chiede la
+  finestra ridotta a icona o ingrandita (`STARTUPINFO`, `startShow`), `ShowWindow` la mostra subito
+  così, attivandola. In F12 "attivazione (dopo il primo frame)".
 - **Prova d'avvio** (`--prova-avvio`, `main.cpp`):
   - scrive nel registro "prova avvio: contenuto", "primo fuoco" (con 1 se la finestra è in primo
     piano) e "icone";
@@ -817,9 +818,10 @@ avviso e F12: se un file di `core/` usa qualcosa di [z]f, non compila.
   - **Linee:** Dettagli, Elenco e Icone passano dalle stesse funzioni (`itemRect`, `itemBg`,
     `itemAt`, `gridParts`, `listParts` in `app.cpp`): le voci stanno su *linee* di `perLine` voci
     (una riga in Dettagli, una riga di celle in Icone, una colonna in Elenco) e lo scorrimento va
-    lungo l'asse delle linee: `lineLen`, `viewLen`, `contentLen` e `scrollOffset` dicono quanto è
+    lungo l'asse delle linee: `lineLen`, `viewLen`, `tableContentLen` e `scrollOffset` dicono quanto è
     lunga una linea, quanto se ne vede e di quanto si spostano le voci in x o in y. Sono del motore
-    (`core/table-rows.cpp`, voce "La tabella"), con gli stessi nomi in `app.cpp`;
+    (`core/table-rows.cpp`, voce "La tabella"), con gli stessi nomi in `app.cpp` (tranne
+    `tableContentLen`);
     - così tastiera, rotellina, barra di scorrimento (orizzontale in Elenco), rettangolo,
       trascinamento e cursore sono un codice solo per le tre viste; il rettangolo tiene il punto di
       partenza in coordinate del contenuto su tutti e due gli assi.
@@ -1032,7 +1034,7 @@ avviso e F12: se un file di `core/` usa qualcosa di [z]f, non compila.
     `GROUP_GAP` tra i gruppi. Senza gruppi `A.groups` è vuota e i conti sono quelli della lista
     semplice;
     - le funzioni della lista virtualizzata passano da lì: `itemAlong` (inizio della linea di una
-      voce), `itemRect`, `itemAt`, `contentLen`, `itemsInSpan` (le voci tra due posizioni lungo
+      voce), `itemRect`, `itemAt`, `itemsInSpan` (le voci tra due posizioni lungo
       l'asse, per il disegno e il rettangolo), `groupHeadAt` (intestazione sotto il mouse),
       `cursorInView`, `ensureVisible`, `scrollToItem`; la tastiera per linee con `lineStep` (linea
       accanto, attraverso i gruppi aperti) e `pageStep` (PagSu/PagGiù in pixel).
@@ -1887,7 +1889,7 @@ dove viene l'icona di una voce, `iconSource`, `iconFor`, `iconDrive`).
 **Come funziona: tooltip** (`tooltip.cpp`; comportamento in DESIGN §7, "Tooltip").
 
 - Compare dopo `TIP_DELAY` (500 ms) fermi, `TIP_DELAY_NEAR` (60 ms) passando tra elementi vicini.
-  Solo a finestra attiva (`tipMouseMove` guarda `GetForegroundWindow`): il movimento che Windows
+  Solo a finestra attiva (`tipAllowed` del motore guarda `GetForegroundWindow`): il movimento che Windows
   manda al cambio di finestra attiva, col mouse ancora sopra [z]f, lo riaccenderebbe subito dopo
   il `tipHide` di `WM_ACTIVATEAPP`.
 - Le informazioni dal disco le legge `readInfo` su un thread, e il tooltip le aspetta al massimo
@@ -2254,7 +2256,7 @@ Mostra la voce sotto il cursore e la segue mentre ci si muove con le frecce.
     che scorrono, in Elenco anche in orizzontale, non sconfinino.
   - **Tastiera:** `PV.keys` (clic nel pannello, Tab). `onKey` apre lo scope tranne che per i tasti
     della finestra (schede, cronologia, pannelli, Vai a, annulla, F12); `onChar` scrive nel filtro
-    di chi ha la tastiera. Il campo del filtro (`fltX`, `fltW`, la ×, `fltLayout`, `fltFieldAt`),
+    di chi ha la tastiera. Il campo del filtro (`fltX`, `fltW`, la ×, `fltLayout`; sotto il mouse `tableFilterFieldAt`),
     la sua misura per F12 (`filterMs`) e i contatori della barra (`ViewCounts`, `viewDirs`) sono
     nello stato scambiato, e `drawBarFilter` (`render.cpp`, con `tableFilterBarDraw` del motore)
     lo disegna per la lista e, nello scope, per l'anteprima.
@@ -2301,7 +2303,7 @@ Mostra la voce sotto il cursore e la segue mentre ci si muove con le frecce.
   - **Rettangolo:** `layout` calcola una volta il rettangolo del pannello (`prevX`, `prevY`,
     `prevW`, `prevH`; `prevW` 0 se non si vede, in tutte e due le posizioni) e `footY`, il fondo
     della barra di stato della lista (la finestra, o l'inizio dell'anteprima in basso);
-    - il resto chiede a loro: `inPreview` per i punti nel pannello, `barTop`/`inBar` per la barra in
+    - il resto chiede a loro: `inPreview` per i punti nel pannello, `barTop` per la barra in
       fondo della lista di `App` (quella principale a `footY`, nel `PaneScope` la banda
       dell'anteprima in fondo alla finestra), `inListFoot` per barra dei tempi e di stato; `pvGeom`
       e `pvPaneLayout` partono dal rettangolo;
@@ -2831,12 +2833,13 @@ di comando.
     (`NIM_DELETE`) e il processo esce. `TaskbarCreated` (Explorer riavviato) rimette l'icona.
   - **`d3d11.dll` a caricamento ritardato:** con l'importazione normale il processo dell'icona
     caricava `d3d11.dll` e `dxgi.dll` (non il driver) senza usarle. `build.bat` ha `/DELAYLOAD:d3d11.dll`
-    e `wWinMain` la carica su un thread (`d3dPreload`) in ogni avvio che apre una finestra: né
-    `--icona` né un processo che consegna la cartella a un [z]f acceso e esce la caricano. Senza quel
-    thread l'avvio normale peggiora (`prove\avvio-confronto.sh`, mediane del contenuto: +6 ms con il
-    solo caricamento ritardato, perché Windows carica le importazioni normali in parallelo; con il
-    thread la differenza sta nel rumore, −0,3 ms su 30 avvii).
-    `build_zig.bat` non ha il caricamento ritardato: con zig il processo dell'icona le carica.
+    e `wWinMain` la carica su un thread (`d3dPreloadStart`, `core/avvio.cpp`) in ogni avvio che apre
+    una finestra: né `--icona` né un processo che consegna la cartella a un [z]f acceso e esce la
+    caricano. `build_zig.bat` non ha il caricamento ritardato: con zig il processo dell'icona le
+    carica.
+    - *Misurato:* senza quel thread l'avvio normale peggiora (`prove\avvio-confronto.sh`, mediane
+      del contenuto: +6 ms con il solo caricamento ritardato, perché Windows carica le importazioni
+      normali in parallelo); con il thread la differenza sta nel rumore, −0,3 ms su 30 avvii.
   - **Misurato** (9/12/2026, `z-f-dev.exe --icona`, PC fermo, `prove\memoria.ps1` e l'elenco dei
     moduli): memoria privata 1,7 MB (1,8 con `d3d11.dll`), working set 11,4 MB (quasi tutto immagini
     di sistema condivise), 4 thread, 148 handle, 25 moduli, nessuna DLL di Direct3D né del driver

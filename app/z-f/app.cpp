@@ -44,11 +44,6 @@ static bool inPreview(int x, int y) {
 // Riga della barra in fondo alla lista di App: la barra di stato della lista principale (sopra
 // l'anteprima, se è in basso) o, nel PaneScope dell'anteprima, la sua banda in fondo al riquadro
 static float barTop() { return (g_inPane ? A.prevY + A.prevH : A.footY) - A.statusH; }
-static bool inBar(int y) { return y >= barTop() && y < barTop() + A.statusH; }
-// Campo del filtro nella barra in fondo della lista di App (anche l'anteprima, nel suo PaneScope) e
-// la sua ×, che c'è solo mentre si filtra: le misure le decide il disegno (drawBarFilter)
-static bool fltFieldAt(int x, int y) { return A.fltW > 0 && inBar(y) && x >= A.fltX && x < A.fltX + A.fltW; }
-static bool fltClearAt(int x, int y) { return A.fltClearW > 0 && fltFieldAt(x, y) && x >= A.fltX + A.fltW - A.fltClearW; }
 // Barra dei tempi e di stato della lista principale
 static bool inListFoot(int x, int y) {
     return x >= A.listX && x < A.listR && y >= A.footY - A.footH && y < A.footY;
@@ -332,7 +327,6 @@ static int groupLines(const Group& g) { return tableGroupLines(lines(), g); }
 static void groupsPlace() { tableGroupsPlace(A, lines()); }
 static int groupOf(int vi) { return tableGroupOf(A, vi); }
 static int groupAtLen(float a) { return tableGroupAtLen(A, a); }
-static float contentLen() { return tableContentLen(A, lines()); }
 static float itemAlong(int vi) { return tableItemAlong(A, lines(), vi); }
 static float maxScroll() { return tableMaxScroll(A, lines()); }
 static void clampScroll() { tableClampScroll(A, lines()); }
@@ -1217,22 +1211,4 @@ static const wchar_t* driveKind(UINT t) {
     case DRIVE_NETPLACE:  return L"Percorso di rete";
     default:              return L"Unità";
     }
-}
-
-// Barra di scorrimento: a destra della lista, in Elenco orizzontale in fondo alla lista. Il binario
-// va da trackStart per trackLen lungo l'asse (x in Elenco, y altrimenti)
-static float trackStart() { return listView() ? A.listX : A.listTop; }
-static float trackLen() { return listView() ? itemsRight() - A.listX : A.listH; }
-// Il punto (x, y) è sulla barra di scorrimento, con o senza maniglia
-static bool scrollbarAt(int x, int y) {
-    if (listView()) return y >= A.listTop + A.listH - A.sbW && y < A.listTop + A.listH && x >= A.listX && x < itemsRight();
-    return x >= A.listR - A.sbW && x < A.listR && y >= A.listTop && y < A.listTop + A.listH;
-}
-// Maniglia: inizio (nella finestra) e lunghezza lungo l'asse; false se non c'è niente da scorrere
-static bool thumbRect(float& t0, float& tl) {
-    float cl = contentLen(), vl = viewLen(), track = trackLen();
-    if (cl <= vl || vl <= 0 || track <= 0) return false;
-    tl = std::max(px(ui::THUMB_MIN), track * vl / cl);
-    t0 = trackStart() + (A.scrollY / maxScroll()) * (track - tl);
-    return true;
 }

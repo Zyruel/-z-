@@ -11,6 +11,32 @@ schermo (`/prove-schermo`) o con gli script. Le voci vecchie si segnano quando u
 le incontra. Le idee per dopo sono in `docs/z-f/idee.md`, le piccole cose da sistemare in
 `docs/z-f/da-sistemare.md`; le versioni vecchie sono in `build\` (`z-f-0.N.exe`).
 
+## [z]f sul motore del 086: avvio, barra, F12, larghezze, tooltip (prompt 088, z-f-dev, dicembre 2026)
+
+Provato il 10/12: `--prova-avvio` come prima (`prove/avvio-confronto.sh`, 5 giri: contenuto 45,1 →
+44,1 ms, primo fuoco 7,9 → 7,8, icone 64,8 → 65,6; "primo fuoco" 1 nel registro) e
+`prove/confronto.sh prove/tabella-misura.cpp` dal commit prima dell'unione: verifica uguale su 163
+righe. Da provare con lo schermo, in z-f-dev:
+- [ ] barra di scorrimento della lista, in Dettagli (verticale) e in Elenco (orizzontale): il
+      cursore preso segue il mouse; un clic sulla traccia lo porta lì e lo si trascina senza
+      rilasciare; Esc durante il trascinamento torna a prima; un clic a destra delle voci, fuori
+      dalla barra, non seleziona niente; rilasciato fuori dalla finestra non segue più il mouse;
+- [ ] la stessa barra nell'anteprima di una cartella, con Esc;
+- [ ] tooltip in Dettagli: titolo di una colonna "Ordina per…" con "Tasto destro: colonne da
+      mostrare e raggruppamento"; sull'imbuto il filtro della colonna, con "Togli il filtro" e
+      la scorciatoia che li toglie tutti, se filtra; sul bordo niente; in Elenco e Icone sulle etichette "Ordina per…";
+- [ ] tooltip del campo del filtro, nella lista ("Scrivi in qualsiasi punto…") e nell'anteprima di
+      una cartella (con "Tastiera qui"); con l'anteprima chiusa, o con "caricamento…" (una
+      sottocartella lenta), sul punto dove stava il suo campo nessun tooltip e il clic non lo prende;
+- [ ] col cursore della barra preso, tasto destro sulla barra (non su una voce) o tasto Menu: il
+      menu si apre; rilasciato il
+      sinistro, la lista non segue più il mouse e il primo Esc chiude il menu;
+- [ ] F12 due volte: i "peggiore", anche quelli di [z]f (percorso, rettangolo, miniature),
+      ripartono da zero; sopra il pannello niente hover e niente clic sotto;
+- [ ] una larghezza di colonna trascinata resta dopo la riapertura e arriva a un'altra finestra;
+- [ ] un collegamento a z-f-dev con "Esegui: ridotta a icona" lo apre ridotto a icona (deduzione
+      del prompt: oggi lo stesso valore di prima).
+
 ## Il motore per la seconda app: avvio, barra, F12, larghezze, tooltip (prompt 086, motore-minimo, dicembre 2026)
 
 Nel programma minimo (`build\motore-minimo.exe`, compilato come dice la sua intestazione), prima

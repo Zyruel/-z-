@@ -38,6 +38,7 @@
 #include "../../core/update.cpp" // aggiornamento dalle Release di GitHub, riavvio di tutte le finestre, icona di stato
 #include "../../core/hybrid.cpp" // WARP all'avvio, poi GPU; GPU persa; il device di una finestra che parte
 #include "../../core/loop.cpp" // il frame, il ciclo e i messaggi comuni della finestra (uiWindowProc)
+#include "../../core/avvio.cpp" // l'avvio di una finestra: DPI, d3d11 in parallelo, classe, comparsa senza attivarsi, prime letture
 #include "app.h"      // stato e dichiarazioni condivise
 #include "columns.cpp" // colonne della lista: ordine, titoli, contenuto, quali si vedono
 #include "app.cpp"    // layout, selezione, navigazione, ricariche

@@ -134,7 +134,7 @@ static void appSettingsText(std::string& d, std::string* shared) {
     for (int c : kColOrder)
         if (A.colOn >> c & 1) cols += std::string(cols.empty() ? "" : ",") + kCols[c].key;
     put("colonne", cols);
-    for (int c = 1; c < COL_COUNT; c++) put(std::string("colonna_") + kCols[c].key, std::to_string(lroundf(A.colW[c])));
+    tableColsSettingsText(kCols, A, d, shared);
     put("estensioni", b(A.showExt));
     d += panePrevText(A); // della finestra, non di [z]f: non vanno a `shared`
     d += winPrevText();
@@ -166,10 +166,7 @@ static void appSettingsApply(const std::wstring& k, const std::wstring& v) {
             i = e + 1;
         }
     }
-    else if (k.compare(0, 8, L"colonna_") == 0 && colByKey(k.substr(8)) > 0) {
-        int n = _wtoi(v.c_str()); // il massimo lo decide la finestra (layout), qui solo i valori assurdi
-        if (n >= (int)ui::COL_MIN && n <= 4000) A.colW[colByKey(k.substr(8))] = (float)n;
-    }
+    else if (tableColsSettingsApply(kCols, A, k, v)) {} // il massimo lo decide la finestra (layout), qui solo i valori assurdi
     else if (k == L"estensioni") A.showExt = v != L"0";
     else if (panePrevKey(A, k, v)) {}
     else if (k == L"anteprima_formattata") A.prevFormat = v != L"0";

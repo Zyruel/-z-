@@ -50,6 +50,9 @@ meglio o in modo diverso) e **Correzioni** (errori sistemati). Una parte senza v
   e ignorando quelle delle altre app. Chi aggiorna a questa versione continua a ricevere gli
   aggiornamenti da solo; una copia più vecchia non vedrà le versioni successive e andrà scaricata a
   mano.
+- **Esc sulla barra di scorrimento:** trascinando il cursore della barra di scorrimento della lista
+  (o dell'anteprima di una cartella), Esc lo lascia e la lista torna dov'era prima della pressione,
+  come per il bordo di una colonna o il rettangolo di selezione.
 
 ### Correzioni
 

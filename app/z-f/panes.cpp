@@ -393,7 +393,7 @@ static void paneActivate(int i) {
     colDragEnd(true);
     paneDragEnd(true);
     dragDisarm();
-    A.draggingThumb = PV.pane.draggingThumb = false;
+    A.thumbDrag = PV.pane.thumbDrag = false;
     if (GetCapture() == A.hwnd) ReleaseCapture();
     paneEnter(i);
     A.rowFade = HoverFade();

@@ -149,8 +149,7 @@ static bool sideHoverAt(int x, int y) {
 // a ciò che sta sotto non arrivano né hover, né manina, né clic, né rotellina (DESIGN comune §7, "Pannello F12").
 // Menu, opzioni e "Vai a" stanno sopra di lui: con uno di loro aperto decidono loro
 static bool statsAt(int x, int y) {
-    if (A.statsW <= 0 || A.menu.open || OP.open || gotoIsOpen()) return false;
-    return x >= A.statsX && x < A.statsX + A.statsW && y >= A.statsY && y < A.statsY + A.statsH;
+    return !A.menu.open && !OP.open && !gotoIsOpen() && statsCovers(x, y);
 }
 
 // Toglie l'hover da tutto ciò che lo segue: il mouse è uscito dalla finestra, o è entrato nel pannello F12
@@ -203,7 +202,7 @@ static void hoverFollowList() {
 
 static void onKey(WPARAM vk, bool alt) {
     bool ctrl = GetKeyState(VK_CONTROL) < 0, shift = GetKeyState(VK_SHIFT) < 0;
-    if (vk == VK_ESCAPE && (tabDragEnd(false) || mqCancel() || colDragEnd(false) || paneDragEnd(false) || favMouseUp(false, false) || favDisarm())) return; // scheda in mano, rettangolo, colonna, bordo, preferito trascinato: si torna a prima; cestino: niente conferma
+    if (vk == VK_ESCAPE && (tabDragEnd(false) || mqCancel() || colDragEnd(false) || paneDragEnd(false) || favMouseUp(false, false) || listThumbEnd(false) || favDisarm())) return; // scheda in mano, rettangolo, colonna, bordo, preferito trascinato, barra di scorrimento: si torna a prima; cestino: niente conferma
     if (A.tdrag.busy()) return; // con una scheda in mano, anche solo premuta, agisce solo Esc: nessun pannello si apre e nessuna scheda si chiude sotto il gesto
     if (A.menu.open) { menuKey(vk); return; }
     if (gotoIsOpen() && alt) return; // Alt+frecce non navigano sotto il pannello
@@ -290,12 +289,7 @@ static void onKey(WPARAM vk, bool alt) {
         }
         break;
     case VK_F12:
-        A.showStats = !A.showStats;
-        A.statsOpenedAt = nowMs();
-        A.execMax = A.gpuMax = A.prepMax = A.presentMax = A.ctxWaitMax = 0;
-        A.prevPaneMax = 0;
-        A.slowMsgMs = A.waitMax = A.dropUiMax = A.mqMax = A.crumbMax = A.th.texMax = A.th.syncMax = A.th.cellsMax = 0; A.slowMsg = 0; A.slowMsgCount = 0;
-        A.dirty = true;
+        statsToggle(); // azzera i peggiori, anche quelli di [z]f (appStatsReset, render.cpp)
         break;
     default:
         if (ctrl && vk >= '1' && vk <= '9') tabActivate(vk == '9' ? (int)A.tabs.size() - 1 : (int)(vk - '1'));
@@ -357,15 +351,15 @@ static int wheelSteps(float lines) {
     return n;
 }
 
-// Trascinamento della barra di scorrimento della lista di App (anche l'anteprima, nel suo PaneScope)
-static void listThumbDrag(int x, int y) {
-    float t0, tl;
-    if (thumbRect(t0, tl)) {
-        float t = ((listView() ? x : y) - trackStart() - A.dragOffset) / (trackLen() - tl);
-        A.scrollY = A.scrollTarget = t * maxScroll();
-        clampScroll();
-        A.dirty = true;
-    }
+// Fine del trascinamento della barra di scorrimento (core/table-rows.cpp), della lista o
+// dell'anteprima di una cartella: keep tiene lo scorrimento, false (Esc) torna a quello di prima.
+// true se ce n'era uno
+static bool listThumbEnd(bool keep) {
+    if (tableScrollBarEnd(A, lines(), keep)) return true;
+    ListPane* p = pvPane();
+    if (!p || !p->thumbDrag) return false;
+    PaneScope ps(p);
+    return tableScrollBarEnd(A, lines(), keep);
 }
 
 // Un clic altrove conferma la rinomina in corso, nella lista o nell'anteprima
@@ -448,8 +442,7 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             g_fieldDrag = nullptr; // la selezione nella casella resta com'è
             mqEnd(); colDragEnd(true); paneDragEnd(true); favMouseUp(false, false); zipDragCancel();
             tabDragEnd(false); // la scheda trascinata torna dov'era
-            A.draggingThumb = false; // senza, lo scorrimento seguirebbe il mouse senza tasto premuto
-            if (ListPane* p = pvPane()) p->draggingThumb = false;
+            listThumbEnd(true); // senza, lo scorrimento seguirebbe il mouse senza tasto premuto
             pvSelDragStop(); // la selezione del testo resta com'è
         }
         break;
@@ -800,8 +793,8 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         if (dragCheck(x, y, wp)) return 0;
         if (mqMouseMove(x, y, wp)) return 0;
         colHeadHoverAt(x, y);
-        if (A.draggingThumb) { listThumbDrag(x, y); return 0; }
-        if (ListPane* p = pvPane(); p && p->draggingThumb) { PaneScope ps(p); listThumbDrag(x, y); return 0; }
+        if (A.thumbDrag) { tableScrollBarMove(A, lines(), x, y); return 0; }
+        if (ListPane* p = pvPane(); p && p->thumbDrag) { PaneScope ps(p); tableScrollBarMove(A, lines(), x, y); return 0; }
         if (statsAt(x, y)) { hoverClear(); return 0; } // nel pannello F12: niente hover su ciò che copre
         if (paneOutside(x, y)) { // un riquadro non attivo: hover e tooltip solo per ⚙, profili e ▯, della finestra
             int ch = chromeHit(x, y);
@@ -819,11 +812,10 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         int ch = crumbHit(x, y);
         if (ch != CB.hover) { CB.hover = ch; A.dirty = true; }
         chromeSetHover(chromeHit(x, y));
-        bool fc = fltClearAt(x, y);
+        bool fc = tableFilterClearAt(A, x, y);
         if (fc != A.fltClearHover) { A.fltClearHover = fc; A.dirty = true; }
-        if (ListPane* p = pvPane()) { // la × del filtro dell'anteprima
-            bool pfc;
-            { PaneScope ps(p); pfc = fltClearAt(x, y); }
+        if (ListPane* p = pvPane()) { // la × del filtro dell'anteprima (non disegnata: fltW 0, drawPreview)
+            bool pfc = tableFilterClearAt(*p, x, y);
             if (pfc != p->fltClearHover) { p->fltClearHover = pfc; A.dirty = true; }
         }
         bool vc = viewCtlAt(x, y);
@@ -865,7 +857,7 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         bool onPath = onPathBar(x, y);
         int chId = chromeHit(x, y);
         if (chId != CH_NONE) { chromeExec(chId); return 0; } // ⚙, profili, ▯, ← → ↑, ☆, ◨, ˅
-        if (fltClearAt(x, y)) {
+        if (tableFilterClearAt(A, x, y)) {
             A.filter.clear(); // × del filtro
             rebuildView(true);
             PV.keys = false;
@@ -874,8 +866,8 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         }
         if (ListPane* p = pvPane(); p && inPreview(x, y)) { // filtro dell'anteprima: × o clic nel campo
             PaneScope ps(p);
-            if (fltClearAt(x, y)) { A.filter.clear(); rebuildView(true); }
-            if (fltFieldAt(x, y)) {
+            if (tableFilterClearAt(A, x, y)) { A.filter.clear(); rebuildView(true); }
+            if (tableFilterFieldAt(A, x, y)) {
                 PV.keys = true; // si scrive lì
                 A.dirty = true;
                 return 0;
@@ -926,23 +918,9 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             return 0;
         }
         PaneScope ps(pp);
-        if (scrollbarAt(x, y) || x >= itemsRight()) { // barra di scorrimento: verticale a destra, in Elenco in fondo
-            float t0, tl;
-            if (scrollbarAt(x, y) && thumbRect(t0, tl)) {
-                float m = (float)(listView() ? x : y); // lungo l'asse
-                if (m < t0 || m > t0 + tl) { // clic sulla traccia: salta lì
-                    float t = (m - trackStart() - tl * 0.5f) / (trackLen() - tl);
-                    A.scrollY = A.scrollTarget = t * maxScroll();
-                    clampScroll();
-                    thumbRect(t0, tl);
-                }
-                A.draggingThumb = true;
-                A.dragOffset = m - t0;
-                SetCapture(hwnd);
-                A.dirty = true;
-            }
-            return 0;
-        }
+        // Barra di scorrimento (verticale a destra, in Elenco in fondo): il cursore si prende, la traccia
+        // lo fa saltare lì. A destra delle voci il clic non va oltre, anche fuori dalla barra
+        if (tableScrollBarDown(A, lines(), x, y) || x >= itemsRight()) return 0;
         if (!A.cur || y >= A.listTop + A.listH) return 0;
         int r = itemAt(x, y);
         bool shift = (wp & MK_SHIFT) != 0, ctrl = (wp & MK_CONTROL) != 0;
@@ -1051,6 +1029,9 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         MQ.lost = false; // rilasciato: hover e tooltip tornano
         if (g_fieldDrag) { g_fieldDrag = nullptr; ReleaseCapture(); return 0; } // la pressione era nella casella
         if (tabDragUp()) return 0; // una scheda trascinata: rilasciata (un clic sulla scheda prosegue sotto)
+        // Il cursore della barra rilasciato, anche se intanto si è aperto un menu (tasto destro):
+        // senza, dopo il menu la lista seguirebbe il mouse senza tasto, ed Esc tornerebbe indietro
+        listThumbEnd(true);
         if (A.menu.open) {
             if (A.menu.pressed) {
                 g_menuClickAt = nowMs();
@@ -1066,8 +1047,6 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         // dopo il rilascio un frame può non arrivare più. Non con un pannello aperto: lì neanche
         // WM_MOUSEMOVE e hoverFollowList toccano l'hover, e resterebbe acceso
         if (!OP.open && !gotoIsOpen()) tabHoverAt(GET_X_LPARAM(lp), GET_Y_LPARAM(lp));
-        if (A.draggingThumb) { A.draggingThumb = false; ReleaseCapture(); }
-        if (ListPane* p = pvPane(); p && p->draggingThumb) { p->draggingThumb = false; ReleaseCapture(); }
         if (previewTextUp(GET_X_LPARAM(lp), GET_Y_LPARAM(lp))) return 0;
         if (colDragEnd(true) || paneDragEnd(true) || favMouseUp(true, (wp & MK_CONTROL) != 0)) return 0;
         {
