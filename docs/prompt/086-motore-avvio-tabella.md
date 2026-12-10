@@ -1,5 +1,5 @@
 # 086 · Il motore per la seconda app: avvio, barra della lista, F12, larghezze, tooltip della tabella
-Stato: bozza · Dopo: — (071 chiuso) · In parallelo con: — · Esecuzione: Sonnet, sforzo alto · Ramo: `dev-zt`, in `-z-\.claude\worktrees\z-t` (*Proposta*: tocca anche `app/z-t/`, che su `dev` non c'è ancora; da confermare con Zyruel rispetto a D-022)
+Stato: bozza · Dopo: 087 (071 chiuso) · In parallelo con: — · Esecuzione: Sonnet, sforzo alto · Ramo: *Proposta* (D-023): tre parti, il motore su `dev-core`, [z]f che toglie le sue copie su `dev-zf`, [z]t su `dev-zt`; cartelle e passi li fissa il 087
 
 ## Obiettivo
 Il codice che [z]t ha copiato da [z]f nella prima fase sta nel motore, e le due app lo chiamano
