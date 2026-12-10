@@ -8,6 +8,19 @@
 | --- | --- | --- | --- |
 | [045 · Confronto tra cartelle e navigazione collegata: design e piano](045-confronto-cartelle-design.md) | bozza | 044 | — |
 | [058 · I gruppi di preferiti: design e piano](058-gruppi-preferiti-design.md) | bozza | — | — |
+| [059 · La suite: repository, nome, versioni e rilasci (design)](059-suite-repository-design.md) | pronto | — | — |
+| [060 · Il lavoro sui thread come componente: inventario e design](060-thread-componente-design.md) | pronto | — | — |
+| [061 · Il lavoro sui thread come componente: il codice e i primi moduli](061-thread-componente-codice.md) | bozza | 060 | — |
+| [062 · Il lavoro sui thread come componente: gli altri moduli](062-thread-componente-moduli.md) | bozza | 061 | — |
+| [063 · [z]t, il task manager: cosa fa, cosa si può leggere, le fasi (design)](063-zt-design.md) | pronto | 059 | — |
+| [064 · Principi e DESIGN.md: la parte della suite e quella di [z]f](064-principi-design-suite.md) | bozza | 059 | — |
+| [065 · Il motore della suite: piano dell'estrazione (design)](065-motore-piano.md) | bozza | 062, 063, 064 | — |
+| [066 · La struttura nuova del repository: spostare i file](066-repository-spostamento.md) | bozza | 065 | — |
+| [067 · Lo stato dell'interfaccia separato dallo stato di [z]f](067-stato-interfaccia.md) | bozza | 066 | — |
+| [068 · Il motore in core/: disegno, menu, tooltip, avvisi, cornice, ciclo dei messaggi](068-motore-componenti.md) | bozza | 067 | — |
+| [069 · La tabella generica in core/, usata dai Dettagli di [z]f](069-tabella-generica.md) | bozza | 068 | — |
+| [070 · Rilasci e aggiornamento per app nello stesso repository](070-rilasci-per-app.md) | bozza | 066 | — |
+| [071 · [z]t, prima fase: finestra, elenco dei processi, aggiornamento al secondo](071-zt-scheletro.md) | bozza | 063, 069, 070 | — |
 
 Il prossimo passo si sceglie con Zyruel da `docs/idee.md` e diventa un prompt qui.
 

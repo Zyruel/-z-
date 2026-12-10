@@ -720,6 +720,22 @@ in rete. La domanda: cosa si può mettere in comune tra le app.
 - **Frena:** estrarre il motore tocca centinaia di usi di `A` (`render.cpp`, `input.cpp`,
   `menu.cpp`) e va misurato perché l'avvio e il frame non peggiorino; ogni app in più porta il
   suo `DESIGN.md`, le sue prove e i suoi rilasci.
+- **Ripreso il 10/12/2026:** Zyruel vuole la suite (codice di interfaccia, uso e logica in comune,
+  senza duplicarlo, con la stessa anima: solidità, prestazioni, efficacia, efficienza) e ha chiesto
+  i prompt del lavoro. Seconda app: **[z]t, il task manager**, se ha più valore; Claude: sì
+  (Deduzione), perché obbliga a fare la tabella generica, che servirà anche al peso delle cartelle e
+  ai file aperti, e porta i processi, il ponte verso i file aperti; [z]l metterebbe alla prova solo
+  il menu. Da confermare con un sì di Zyruel.
+  - *Misurato il 10/12 (righe con `A.`):* 0 in `gfx.cpp`, `text.cpp`, `zip.cpp`, `lnk.cpp`,
+    `runcmd.cpp`; 326 in `render.cpp`, di cui 119 `A.cur` (primitive generiche e disegno della
+    lista nello stesso file); 126 in `menu.cpp`, 215 in `input.cpp`, 421 in `app.cpp`.
+  - *La logica dei thread non è un componente:* 42 punti che avviano un thread in 26 file, circa 70
+    `PostMessage`, 15 contatori di generazione diversi. Serve già a [z]f da solo: prompt 060–062.
+  - *Il percorso, nei prompt 059–071:* repository (059), thread (060–062), [z]t design (063),
+    principi e DESIGN comuni (064), piano del motore (065), spostamento (066), stato
+    dell'interfaccia (067), componenti in `core/` (068), tabella generica (069), rilasci per app
+    (070), prima fase di [z]t (071). Il repository resta da decidere nel 059 (Proposta di Claude:
+    uno solo, perché con il motore in un altro repository ogni modifica diventa lavoro in due progetti).
 
 ### Il launcher come [z]l, la prima app della suite (Zyruel, 10/12/2026)
 
