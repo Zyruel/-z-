@@ -345,7 +345,8 @@ voci normali del registro (sezione 6).
   costo di un thread; prompt 032), `tabella-misura.cpp` ([z]f intero senza `wWinMain`: ordine,
   filtri, valori e gruppi su 100.000 voci finte; con `verifica` un'impronta di ogni risultato, per
   dire se due versioni del codice si comportano allo stesso modo; si esegue da `build\misura`,
-  perché il registro va accanto all'exe); come si compilano è scritto in cima a ognuno. Un
+  perché il registro va accanto all'exe; prima e dopo un cambio con `confronto.sh`, sezione 7);
+  come si compilano è scritto in cima a ognuno. Un
   programma che include [z]f e cambia `A.cur` azzera prima vista, ordine e cursore, come
   `onListing`; con l'uscita rediretta in un file, `setvbuf(stdout, nullptr, _IONBF, 0)`, o un crash
   sembra avvenire dove finisce il buffer;
@@ -595,6 +596,18 @@ della finestra"), e il codice dice il thread.
   differenze entro 1–2 ms, il rumore da cui partire. Dà anche "frame" e "frame 90%" (tempo CPU di
   un frame, due decimali): così il frame si confronta senza schermo (prompt 032: 0,09 ms con la
   cartella utente). La build di prima deve avere la misura (dal prompt 032), altrimenti "-".
+- **Un programma di `prove\` prima e dopo un cambio:**
+  `bash prove/confronto.sh <prove/programma.cpp> [ref, predefinito HEAD] [giri, predefinito 5]`.
+  Compila il programma della cartella sul codice del ref (copia temporanea `build\confronto-prima`,
+  tolta alla fine anche se fallisce) e sul codice della cartella, con le opzioni di cl scritte in
+  cima al programma; esegue i due exe da `build\misura` a giri alternati e dà per ogni riga
+  "… N ms" mediana, minimo, massimo e differenza, con `*` dove gli intervalli non si toccano; se
+  il programma ha `verifica`, confronta numero e impronta riga per riga ("verifica: uguali", o le
+  righe diverse e l'uscita 1). Nessuna finestra: non serve il PC fermo. `tabella-misura.cpp`
+  contro `HEAD` (10/12/2026, 5 giri, 55 s): differenze entro ±3%, intervalli che si toccano,
+  verifica uguale su 106 righe; con 1 giro gli intervalli sono punti e non dicono niente. Per un
+  ref senza la guardia `ZF_NO_MAIN` (prima del prompt 069) prende `app\z-f\main.cpp` della
+  cartella.
 - **Memoria:** nella stessa finestra la privata scende col tempo (la memoria liberata resta al
   processo, e le misure di F12 una dopo l'altra non si confrontano): un confronto si fa su
   finestre nuove, una per caso, con il file selezionato all'avvio e `prove\memoria.ps1` (prompt
@@ -607,7 +620,9 @@ della finestra"), e il codice dice il thread.
   erano in `src\`), il permesso dello schermo per quell'exe (percorso completo), poi
   `git worktree remove`. L'exe di prima va copiato con un altro nome prima di ricompilare nella
   cartella del progetto: nel prompt 066 la build "prima" fatta lì è stata sovrascritta ed è
-  servito il worktree.
+  servito il worktree. Subito dopo `cl` la copia può non togliersi ("Device or resource busy"):
+  `vctip.exe`, la telemetria di MSVC, ci tiene la cartella corrente per qualche secondo; si
+  riprova dopo un momento (prompt 085). Per un programma di `prove\` c'è `confronto.sh` (sopra).
 - **Tokenizer di prima** (Markdown, JSON, XML): `formattata-tokenizer.py` legge `app\z-f\preview.cpp`
   dalla cartella sopra la sua, quindi si copia in `<scratchpad>/prima/prove/` con `git show <commit>:app/z-f/preview.cpp`
   in `<scratchpad>/prima/app/z-f/` (`src/preview.cpp` prima del prompt 066); il `.cpp` che scrive si porta in `build\` con un altro nome e si

@@ -1,5 +1,5 @@
 # 079 · La tabella in core/, seconda parte: colonne, larghezze, intestazione, menu
-Stato: pronto · Dopo: 085 (069 chiuso) · In parallelo con: — · Esecuzione: Sonnet, sforzo alto
+Stato: pronto · Dopo: — (069 e 085 chiusi) · In parallelo con: — · Esecuzione: Sonnet, sforzo alto
 
 ## Obiettivo
 La disposizione delle colonne, le larghezze trascinate e adattate, l'intestazione con la freccia e

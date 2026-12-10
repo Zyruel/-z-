@@ -16,6 +16,7 @@
 // Eseguire da una cartella sua, perché il registro dei rallentamenti va accanto all'exe e non deve
 // finire in build\z-f-log.txt:
 //   mkdir -p build/misura && cp build/tabella-misura.exe build/misura/ && build/misura/tabella-misura.exe [verifica]
+// Prima e dopo un cambio, misure e verifica insieme: bash prove/confronto.sh prove/tabella-misura.cpp [ref]
 //
 // Le misure sono in docs/z-f/ARCHITETTURA.md, "La tabella".
 
