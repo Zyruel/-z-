@@ -1,5 +1,5 @@
 # 073 · [z]t, seconda fase: pannello di dettaglio e azioni sui processi
-Stato: bozza · Dopo: 086 (071 chiuso) · In parallelo con: — · Esecuzione: Sonnet, sforzo alto · Ramo: `dev-zt`, in `-z-\.claude\worktrees\z-t`
+Stato: bozza · Dopo: 089 (071 chiuso) · In parallelo con: — · Esecuzione: Sonnet, sforzo alto · Ramo: `dev-zt`, in `-z-\.claude\worktrees\z-t`
 
 ## Obiettivo
 [z]t sostituisce la scheda Processi del task manager di Windows: pannello di dettaglio della riga,
