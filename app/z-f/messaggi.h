@@ -5,10 +5,10 @@
 #include "risorse.h" // ID delle risorse (ZF_ICON), in comune con app\z-f\z-f.rc
 
 #define WM_APP_LISTING (WM_APP + 1)
-// WM_APP + 2 e 33: liberi (WM_APP_GPU e WM_APP_SETTINGS sono passati al motore, core/base.h)
+// WM_APP + 2, 5, 26, 27 e 33: liberi (WM_APP_GPU, WM_APP_ICON, WM_APP_UPDATE, WM_APP_UPDCLEAN e
+// WM_APP_SETTINGS sono passati al motore, core/base.h)
 #define WM_APP_DIRCHANGED (WM_APP + 3)
 #define WM_APP_DIRMOVED   (WM_APP + 4)
-#define WM_APP_ICON       (WM_APP + 5)
 #define WM_APP_FSDONE     (WM_APP + 6)
 #define WM_APP_SIDEBAR    (WM_APP + 7)
 #define WM_APP_INFO       (WM_APP + 8)
@@ -29,8 +29,6 @@
 #define WM_APP_LINKS      (WM_APP + 23) // destinazioni dei collegamenti lette (links.cpp)
 #define WM_APP_SIDESLOW   (WM_APP + 24) // voce lenta della barra laterale letta, o fine del giro (sidebar.cpp): lParam SlowItem*
 #define WM_APP_START      (WM_APP + 25) // schede da riaprire all'avvio lette (tabs.cpp): lParam StartTabs*
-#define WM_APP_UPDATE     (WM_APP + 26) // controllo o download dell'aggiornamento finito (update.cpp): lParam UpdJob*
-#define WM_APP_UPDCLEAN   (WM_APP + 27) // exe della versione precedente tolto dopo un aggiornamento (update.cpp)
 #define WM_APP_PVCHANGED  (WM_APP + 29) // cartella dell'anteprima cambiata (watch.cpp): wParam generazione, lParam WATCH_*
 #define WM_APP_FAVOPEN    (WM_APP + 30) // preferito-file aperto, o no (sidebar.cpp): lParam FavOpen*
 #define WM_APP_PROFILES   (WM_APP + 31) // profili.txt riletto all'apertura della tendina (profiles.cpp): lParam ProfRead*
@@ -41,23 +39,12 @@
 #define WM_APP_GORUN      (WM_APP + 37) // "Vai a": un testo verificato come file o comando, o un lancio finito (goto.cpp): lParam GoRun*
 #define WM_APP_ICONAUTO   (WM_APP + 38) // "Icona di [z]f all'avvio di Windows" scritta, a tutte le finestre (integration.cpp): wParam acceso; lParam bit 0 riuscito, bit 1 la finestra che l'ha chiesto (solo lei dà l'avviso), bit 2 l'icona non è partita
 
-// La parte dello stato di una finestra che leggono i thread di lavoro: i "lavoro in corso" che il
-// thread azzera alla fine (le generazioni con cui una richiesta capisce di essere superata sono di chi
-// l'ha chiesta: Preview::latest, ThClient::latest, WatchCheck). Una richiesta ne tiene una copia del shared_ptr (WIN_LIVE): una finestra chiusa
-// lascia vivere la struttura finché l'ultimo thread che la legge non ha finito, invece di fargli
-// leggere memoria liberata. Il resto dello stato della finestra i thread non lo vedono mai.
-// Le generazioni confrontate con un "ultimo" del processo (menu della shell, estrazioni da uno zip,
-// appunti) non stanno qui: una tastiera e un mouse soli, l'ultima richiesta di qualsiasi finestra
-// supera le altre (shell.cpp, zipout.cpp, text.cpp)
-struct WinLive {
+// I campi di [z]f nella parte della finestra che leggono i thread (WinLive, core/work.h): una base,
+// così si scrivono live->slowBusy come quelli del motore
+struct WinLiveExtra {
     volatile LONG slowBusy = 0;          // giro lento della barra laterale (sidebar.cpp)
     volatile LONG profClosing = 0;       // finestra che chiude: niente più messaggi dei profili (profiles.cpp)
     volatile LONG starting = 0;          // aspetta ancora le schede da riaprire (A.startDeferred): non entra in un profilo (profOthers)
-    // Finestra chiusa: i risultati di icone e miniature finiti dopo non entrano più nelle code del
-    // processo. Si scrive e si legge con il lock della coda (iconsWindowClosed, thumbsWindowClosed)
-    volatile LONG closed = 0;
-    // WM_APP_ICON, WM_APP_THUMB, WM_APP_DIRSIZE, WM_APP_LINKS già in coda: un messaggio per lotto
-    volatile LONG iconPosted = 0, thPosted = 0, dsPosted = 0, lkPosted = 0;
+    // WM_APP_THUMB, WM_APP_DIRSIZE, WM_APP_LINKS già in coda: un messaggio per lotto
+    volatile LONG thPosted = 0, dsPosted = 0, lkPosted = 0;
 };
-static thread_local std::shared_ptr<WinLive>* t_live = nullptr;
-#define WIN_LIVE ZF_WIN(t_live, "WIN_LIVE") // il shared_ptr della finestra, da copiare nella richiesta

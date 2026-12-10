@@ -9,7 +9,7 @@
 
 #include "id.h"       // versione, nome delle finestre, nome del registro (prima di core/base.h)
 #include "../../core/base.h"  // include di sistema, tempo, registro dei rallentamenti, messaggi del motore
-#include "messaggi.h" // messaggi interni di [z]f, WinLive
+#include "messaggi.h" // messaggi interni di [z]f, i suoi campi in WinLive (WinLiveExtra)
 #include "../../core/work.h"  // lavoro sui thread: avvio, consegna, liberazione alla chiusura (prima dei moduli: gfx.cpp lo usa già)
 #include "../../core/theme.h" // colori, misure e tempi dell'interfaccia (regole in docs/core/DESIGN.md)
 #include "theme.h"    // misure e tempi degli elementi solo di [z]f (barra laterale, schede, colonne dei file, anteprima…)
@@ -22,6 +22,8 @@
 #include "../../core/ui.h" // stato dell'interfaccia di una finestra (UiState, UI), menu, px()
 #include "../../core/anim.h" // animazioni: approach, evidenziazione che sfuma, easeOut
 #include "../../core/app-richiami.h" // ciò che il motore chiede all'app: le dichiarazioni dei richiami
+#include "../../core/icons.cpp" // icone della shell: thread, code, atlante
+#include "../../core/shortcuts.cpp" // scorciatoie: testo dal tasto, tasto del comando (la tabella è dell'app)
 #include "../../core/draw.cpp" // pannelli, voci e barre degli elenchi, anello di attesa, barre in fondo
 #include "../../core/menu.cpp" // il menu: misura, posto, scorrimento, tastiera, disegno
 #include "../../core/notice.h" // gli avvisi: testo, tipo, scadenza
@@ -29,6 +31,8 @@
 #include "../../core/chrome.cpp" // la cornice: area non client, – □ ×, menu di sistema, icona della finestra
 #include "win-extra.h" // i campi di [z]f in una finestra da aprire (prima di core/windows.cpp)
 #include "../../core/windows.cpp" // le finestre del processo: elenco, impostazioni alle altre, posto
+#include "../../core/settings.cpp" // cartella dei dati, salvataggio su un thread, tema, impostazioni.txt con le chiavi del motore
+#include "../../core/update.cpp" // aggiornamento dalle Release di GitHub, riavvio di tutte le finestre, icona di stato
 #include "../../core/hybrid.cpp" // WARP all'avvio, poi GPU; GPU persa; il device di una finestra che parte
 #include "../../core/loop.cpp" // il frame, il ciclo e i messaggi comuni della finestra (uiWindowProc)
 #include "app.h"      // stato e dichiarazioni condivise
@@ -37,14 +41,13 @@
 #include "dirsize.cpp" // dimensione totale delle cartelle (tooltip, colonna)
 #include "links.cpp"  // collegamenti (.lnk): destinazione letta su un thread, colonna Destinazione
 #include "watch.cpp"  // aggiornamento in tempo reale
-#include "icons.cpp"  // icone della shell
+#include "icons.cpp"  // l'icona di una voce: da dove viene, su quale coda
 #include "render.cpp" // disegno di un frame
 #include "shell.cpp"  // comandi e menu della shell, operazioni su disco
-#include "settings.cpp" // impostazioni e salvataggio dei file di [z]f
+#include "settings.cpp" // le chiavi di [z]f in impostazioni.txt, l'anteprima del riquadro e della finestra (il salvataggio è del motore)
 #include "tabs.cpp"   // schede
 #include "sidebar.cpp"// barra laterale: preferiti e unità
 #include "integration.cpp" // [z]f al posto di Explorer (registro HKCU)
-#include "update.cpp" // aggiornamento automatico dalle Release di GitHub, riavvio con le schede
 #include "filedlg.cpp" // dialoghi Apri e Salva nella cartella di [z]f
 #include "crumbs.cpp" // percorso a segmenti cliccabili
 #include "chrome.cpp" // i pulsanti di [z]f nella cornice e nella riga del percorso, appTitleHit

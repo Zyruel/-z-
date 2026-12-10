@@ -1,5 +1,6 @@
 // work.h — il lavoro sui thread: avvio, consegna alla finestra, liberazione alla chiusura,
-// generazioni. Solo Win32 e <memory>: niente stato della finestra (A) né tipi di [z]f.
+// generazioni. Solo Win32 e <memory>: niente stato dell'interfaccia (UI) né tipi dell'app; di una
+// finestra solo WinLive, la parte che leggono i thread.
 //
 // Lo schema di una trentina di punti: una richiesta con la finestra, un thread, il risultato nel
 // lParam di un messaggio, liberato dal thread se la finestra non c'è più e alla chiusura se è
@@ -113,3 +114,21 @@ static inline void workPostOnce(volatile LONG* posted, HWND h, UINT msg) {
 static inline bool workGone(volatile LONG64* latest, uint64_t gen) {
     return (uint64_t)InterlockedCompareExchange64(latest, 0, 0) != gen;
 }
+
+// La parte dello stato di una finestra che leggono i thread di lavoro: i "lavoro in corso" che il
+// thread azzera alla fine (le generazioni con cui una richiesta capisce di essere superata sono di chi
+// l'ha chiesta; in [z]f Preview::latest, ThClient::latest, WatchCheck). Una richiesta ne tiene una
+// copia del shared_ptr (WIN_LIVE): una finestra chiusa lascia vivere la struttura finché l'ultimo
+// thread che la legge non ha finito, invece di fargli leggere memoria liberata. Il resto dello stato
+// della finestra i thread non lo vedono mai. Le generazioni confrontate con un "ultimo" del processo
+// (appunti; in [z]f menu della shell, estrazioni da uno zip) non stanno qui: una tastiera e un mouse
+// soli, l'ultima richiesta di qualsiasi finestra supera le altre.
+// Prima di questo file l'app definisce WinLiveExtra: i campi suoi (vuota se non ne ha)
+struct WinLive : WinLiveExtra {
+    // Finestra chiusa: i risultati di icone (e in [z]f miniature) finiti dopo non entrano più nelle
+    // code del processo. Si scrive e si legge con il lock della coda (iconsWindowClosed)
+    volatile LONG closed = 0;
+    volatile LONG iconPosted = 0; // WM_APP_ICON già in coda: un messaggio per lotto (icons.cpp)
+};
+static thread_local std::shared_ptr<WinLive>* t_live = nullptr;
+#define WIN_LIVE ZF_WIN(t_live, "WIN_LIVE") // il shared_ptr della finestra, da copiare nella richiesta

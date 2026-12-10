@@ -78,8 +78,8 @@ Come si compila e si prova, passo per passo: `/prova` (skill in `.claude/skills/
     riquadro `panePrevText`/`panePrevApply` (`settings.cpp`);
   - l'esito di un lavoro che apre una cartella: `hereNow` alla partenza, `stillAt` all'esito
     (`tabs.cpp`; DESIGN §7, "Avvisi");
-  - l'aggiornamento (`update.cpp`): `updCheck`, `updAction`, `drawUpdateIcon`, e il riavvio di
-    tutte le finestre (`updRestartAll`, `restartLaunch`);
+  - il pulsante dell'aggiornamento nelle opzioni (`updAction`, `options.cpp`; il resto
+    dell'aggiornamento è del motore);
   - il pannello delle opzioni;
   - i pulsanti di [z]f nella cornice e nella riga del percorso (`chrome.cpp`, id da `CH_APP`;
     la cornice comune è `core/chrome.cpp`).
@@ -89,11 +89,8 @@ Come si compila e si prova, passo per passo: `/prova` (skill in `.claude/skills/
 - **File di [z]f** in `%APPDATA%\z-f` (`preferiti.txt`, `impostazioni.txt`, `recenti.txt`, `viste.txt`, `profili.txt`, `annulla.txt` solo con la sua opzione, `schede.txt` (le finestre del processo principale, sempre), `riavvio-<pid>.txt` per un istante durante un aggiornamento),
   letti all'avvio dal thread veloce della barra laterale e scritti solo con `saveDataAsync`, che
   usa un file temporaneo e poi lo rinomina.
-- **Scorciatoie:** la tabella `kShortcuts` in `options.cpp` è l'elenco di riferimento. Ogni tasto
-  può indicare la voce di menu (`MenuId`) che fa la stessa cosa: `menuAdd` la mostra da sola
-  (`shortcutFor`). Una voce di menu nuova con scorciatoia si collega lì, non si scrive a mano.
-  Un tasto che esegue solo un comando si scrive con `K(comando, modificatori, tasto)`: `onKey` lo
-  esegue da lì (`shortcutCmd` → `menuRun`, lo stesso codice del menu; i comandi senza voce, come
-  `M_BACK`, hanno il loro `case` in `menuRun`) e il nome si ricava dal tasto (`keyName`). In
-  `onKey` si scrivono a mano solo i tasti che dipendono dal contesto (frecce, Esc, Backspace,
-  Ctrl+V, Ctrl+1…9…).
+- **Scorciatoie** (la regola è in `CLAUDE.md`, "le scorciatoie"): la tabella di [z]f è
+  `kShortcuts` in `options.cpp`, con le voci di menu (`MenuId`). `onKey` esegue un tasto della
+  tabella con `shortcutCmd` → `menuRun`, lo stesso codice del menu (i comandi senza voce, come
+  `M_BACK`, hanno il loro `case` in `menuRun`); a mano solo i tasti che dipendono dal contesto
+  (frecce, Esc, Backspace, Ctrl+V, Ctrl+1…9…).

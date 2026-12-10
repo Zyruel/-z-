@@ -1,5 +1,5 @@
 # 069 · La tabella in core/, prima parte: ordine, filtro, valori, gruppi
-Stato: pronto · Dopo: 081 · In parallelo con: — · Esecuzione: Sonnet, sforzo alto
+Stato: pronto · Dopo: — (081 chiuso) · In parallelo con: — · Esecuzione: Sonnet, sforzo alto
 
 ## Obiettivo
 Ordinamento, filtro per testo e per colonna, valori con i conteggi e gruppi lavorano su righe

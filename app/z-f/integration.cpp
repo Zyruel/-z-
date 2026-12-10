@@ -23,18 +23,6 @@ static const wchar_t* kShellKeys[3] = { L"Software\\Classes\\Directory\\shell", 
 static const wchar_t* kBackupNames[3] = { L"Directory", L"Drive", L"CompressedFolder" };
 static const int kShellZip = 2; // gli zip: aggiunti nella 1.0.0-beta.6, prima l'integrazione non li aveva
 
-// Percorso di questo eseguibile, anche oltre MAX_PATH; "" se non si riesce a leggerlo
-static std::wstring exePath() {
-    std::wstring b(MAX_PATH, L'\0');
-    for (int i = 0; i < 6; i++) { // fino a 32.768 caratteri, il massimo di un percorso
-        DWORD n = GetModuleFileNameW(nullptr, &b[0], (DWORD)b.size());
-        if (!n) return L"";
-        if (n < b.size()) { b.resize(n); return b; }
-        b.resize(b.size() * 2);
-    }
-    return L"";
-}
-
 static bool regGet(const wchar_t* sub, const wchar_t* name, std::wstring& out) {
     DWORD size = 0;
     if (RegGetValueW(HKEY_CURRENT_USER, sub, name, RRF_RT_REG_SZ, nullptr, nullptr, &size) != ERROR_SUCCESS) return false;

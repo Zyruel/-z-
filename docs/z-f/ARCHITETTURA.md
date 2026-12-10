@@ -147,7 +147,8 @@ dentro `PopupMenu`, che sarebbe `A.menu.x.side` (le due alternative sono in `ide
 **I messaggi della finestra:** la classe della finestra ha come procedura `uiWindowProc`
 (`core/loop.cpp`), che misura il messaggio, conta i cicli modali (`g_modalCalls`) e lo dà a
 `uiWndProc`. Questa tiene quelli uguali per ogni app (area non client, `WM_SIZE`, DPI, GPU, i
-timer della GPU), chiamando prima il richiamo dell'app quando serve (`appInput` per mouse e
+timer del motore, con i numeri da 101: GPU, tooltip, aggiornamento; i risultati delle icone e
+dell'aggiornamento, il riavvio), chiamando prima il richiamo dell'app quando serve (`appInput` per mouse e
 tastiera, `appResized`, `appDpiChanged`); quelli che non tiene vanno a `appWndProc` di [z]f.
 
 **Il frame:** `render()` fa il tempo, le animazioni, il Present e l'attesa del vsync, e chiede
@@ -158,16 +159,22 @@ layout), `appDrawWindow`, `appAnimating`.
 del titolo restano di [z]f (`chrome.cpp`), con gli id da `CH_APP` in su. Le misure del layout che
 servono alla cornice (`tabH`, `capW`) sono in `UiState`.
 
-Misurato (10/12/2026, `avvio-confronto.sh`, 10 giri): contenuto 40,1 ms, primo fuoco 8,7 ms,
-icone 63,6 ms, frame 0,07 ms (90%: 0,09 ms). Il passaggio WARP → GPU nel registro è
+Misurato (10/12/2026, `avvio-confronto.sh`, 10 giri): contenuto 39,1 ms, primo fuoco 9,3 ms,
+icone 64,5 ms, frame 0,06 ms (90%: 0,10 ms). Il passaggio WARP → GPU nel registro è
 `messaggio lento 0x8034` (`WM_APP_GPU`, messaggio del motore).
+
+**Il motore senza [z]f:** impostazioni, aggiornamento, icone e scorciatoie sono in `core/`, e ciò
+che è dell'app lo chiedono i richiami (`appSettingsText`/`appSettingsApply`, `appSettingsSaving`,
+`appFontSize`, `appRestartSave`/`appRestartArgs`, `appSlowPath`, `appShortcuts`, `appTipWait`).
+`prove\motore-minimo.cpp` include solo `core/` e apre una finestra con pannello, menu, tooltip,
+avviso e F12: se un file di `core/` usa qualcosa di [z]f, non compila.
 
 | Modulo | Cosa contiene |
 |---|---|
-| `id.h` | chi è l'app: `ZF_VERSION`, `ZF_ID`, il nome del registro `ZF_LOG_NAME`; prima di `core/base.h`, senza tipi di Windows |
-| `core/base.h` | include di sistema, misura del tempo, registro dei rallentamenti, i messaggi interni del motore (da `WM_APP + 48`) |
-| `messaggi.h` | i messaggi interni di [z]f (da `WM_APP + 1` a `+ 47`), `risorse.h`, `WinLive` |
-| `core/work.h` | lavoro sui thread: avvio, consegna alla finestra, liberazione alla chiusura (`ZF_WORK`, `workDrain`), generazioni |
+| `id.h` | chi è l'app: `ZF_VERSION`, `ZF_ID`, il nome nei testi (`ZF_NAME`) e nei file (`ZF_FILE`), il nome del registro `ZF_LOG_NAME`; prima di `core/base.h`, senza tipi di Windows |
+| `core/base.h` | include di sistema, misura del tempo, registro dei rallentamenti, UTF-16 ↔ UTF-8 (`toUtf8`, `fromUtf8`), i messaggi interni del motore (da `WM_APP + 48`) e i suoi timer (da 101; quelli delle app da 1 a 99) |
+| `messaggi.h` | i messaggi interni di [z]f (da `WM_APP + 1` a `+ 47`), `risorse.h`, i campi di [z]f in `WinLive` (`WinLiveExtra`) |
+| `core/work.h` | lavoro sui thread: avvio, consegna alla finestra, liberazione alla chiusura (`ZF_WORK`, `workDrain`), generazioni; `WinLive` (`WIN_LIVE`), lo stato di una finestra che i thread possono leggere dopo la sua chiusura |
 | `core/theme.h` | colori, misure e tempi dell'interfaccia della suite con un nome per ognuno (regole d'uso in `docs/core/DESIGN.md`) |
 | `theme.h` | misure e tempi degli elementi solo di [z]f (barra laterale, schede, colonne dei file, profili, riquadri, anteprima, vista a icone, "Vai a", opzioni, lavoro sui file), stesso `namespace ui`; dopo `core/theme.h` |
 | `core/gfx.cpp` | D3D11: device del processo (`GDev`, con il lock del contesto), swapchain flip-model della finestra, shader, batch di quad (rettangoli, glifi, icone in un unico vertex buffer), ritaglio (`clipBegin`) |
@@ -178,40 +185,43 @@ icone 63,6 ms, frame 0,07 ms (90%: 0,09 ms). Il passaggio WARP → GPU nel regis
 | `menu-extra.h` | i campi di [z]f nel menu del motore (`MenuExtra`), con `SideItem` e `ColValue` che le servono; prima di `core/ui.h` |
 | `core/ui.h` | lo stato dell'interfaccia di una finestra (`UiState`, `UI`), il menu (`PopupMenu`, `MenuItem`), `HoverFade`, `px()` |
 | `core/anim.h` | le animazioni: `approach`, `hoverFadeUpdate`/`hoverAlpha`/`hoverFadeMoved`, `easeOut` |
-| `core/app-richiami.h` | i richiami: ciò che il motore chiede all'app, dichiarato qui e definito da [z]f (`appMenuExec`, `appItemIcon`, `appTipBuild`, `notice`…), ognuno con chi lo chiama |
+| `core/app-richiami.h` | i richiami: ciò che il motore chiede all'app, dichiarato qui e definito da [z]f (`appMenuExec`, `appItemIcon`, `appTipBuild`, `appSettingsText`, `appShortcuts`, `notice`…), ognuno con chi lo chiama |
+| `core/icons.cpp` | icone della shell su un thread dedicato (`iconForKey`, `iconReal`, `iconExt`), atlante BGRA, `drawIcon`; da dove prende l'icona una voce lo dice l'app (`icons.cpp` di [z]f) |
+| `core/shortcuts.cpp` | le scorciatoie: tasti (`ShortcutKey`, `K`), gruppi (`ShortcutGroup`), nome del tasto (`keyName`), il comando di un tasto (`shortcutCmd`), la scorciatoia di una voce di menu (`shortcutFor`, `shortcutsOf`); la tabella la dà l'app con `appShortcuts` |
 | `core/draw.cpp` | il disegno comune: pannelli sovrapposti (`panelEnter`, `drawPanel`), voci e barre di scorrimento degli elenchi (`drawPanelItem`, `drawPanelScroll`/`H`, `panelThumb`), `drawSpinner`, `drawTextRight`, `drawCursorLabel`, `drawMarqueeRect`, barre in fondo (`drawBarBand`, `drawBarView`/`barViewW`, `drawBarCount`), `withThousands` |
 | `core/menu.cpp` | il menu: misura e posto (`menuPlace`), voci (`menuAdd`, `menuSep`), scorrimento, mouse (`menuHit`), tastiera (`menuKey`), disegno (`drawMenu`); la scelta va a `appMenuExec` |
 | `core/notice.h` | gli avvisi: `Notice` (testo, tipo, scadenza) e `noticeSet`; `notice()` è di [z]f (`shell.cpp`), che li tiene per riquadro |
 | `core/stats.cpp` | il pannello F12 (`drawStats`): le righe comuni (frame, messaggio più lento, vsync, risoluzione, memoria, GDI, avvio, passaggio WARP → GPU) e le colonne; le righe dell'app con `appStatsRows` (`StatsRows`), in tre punti (`STATS_TOP`, `STATS_MIDDLE`, `STATS_STARTUP`) |
 | `core/chrome.cpp` | la cornice comune: area non client (`chromeNcCalcSize`, `chromeNcHitTest`, che chiede all'app con `appTitleHit` se un punto della barra del titolo è suo), – □ × (`chromeSysRect`, `chromeSysExec`, `drawChromeSys`), menu di sistema (`chromeSysMenu`: `DefWindowProc` non lo apre, perché la barra del titolo per lui è area client), icona della finestra (`winIconSet`) |
 | `win-extra.h` | i campi di [z]f in una finestra da aprire (`WinStartExtra`: cartella, profilo, riavvio, menu del launcher…); prima di `core/windows.cpp` |
-| `core/windows.cpp` | le finestre del processo: elenco (`winsEach`, `winsRemove`), le impostazioni passate alle altre (`winsShare`, `WM_APP_SETTINGS`, unite da `settingsMerge` di [z]f finché le impostazioni sono sue), `WinStart` e il posto (`placeParse`, `winPlaceSet`, `winPutBehind`) |
+| `core/windows.cpp` | le finestre del processo: elenco (`winsEach`, `winsRemove`), le impostazioni passate alle altre (`winsShare`, `WM_APP_SETTINGS`, unite da `settingsMerge`), `WinStart` e il posto (`placeParse`, `placeText`, `winPlaceSet`, `winPutBehind`); le finestre per il riavvio (`winsSerialize`) e il messaggio alle altre del processo (`othersPost`) |
+| `core/settings.cpp` | la cartella dei dati (`zfDataPath`, da `ZF_ID`), la scrittura atomica in background (`saveDataAsync`), il tema (`themeStart`, `themeApply`), `impostazioni.txt`: le chiavi del motore (dimensione, carattere, tema, animazioni, aggiornamenti), le altre con `appSettingsText`/`appSettingsApply`; la dimensione del testo (`fontSizeStep`) |
+| `core/update.cpp` | aggiornamento automatico dalle Release di GitHub (WinHTTP, JSON, versioni, impronta e firma con CNG), scambio dell'exe, riavvio di tutte le finestre (`--riavvio`, `--finestra`; il resto lo aggiunge l'app con `appRestartSave`/`appRestartArgs`), icona di stato; nomi e tag da `id.h` (`ZF_NAME`, `ZF_FILE`, `ZF_TAG`) |
 | `core/hybrid.cpp` | WARP all'avvio, poi passaggio alla GPU (`appBusy` dice se l'app è in un trascinamento, `appDeviceChanged` le passa il device nuovo); il device di una finestra che parte (`winGfxStart`); la finestra figlia che disegna (`viewRegister`); GPU persa, ricreata una volta per tutte |
-| `core/loop.cpp` | il frame (`render`: tempo, animazioni, Present, attesa del vsync; il contenuto lo disegna l'app con `appDrawWindow`), il ciclo dei messaggi (`loopStep`), `noteVsyncWait`, i messaggi comuni della finestra (`uiWndProc`: area non client, dimensione, DPI, GPU, timer della GPU) chiamati prima di quelli dell'app (`appWndProc`) da `uiWindowProc`, con la misura dei messaggi lenti |
+| `core/loop.cpp` | il frame (`render`: tempo, animazioni, Present, attesa del vsync; il contenuto lo disegna l'app con `appDrawWindow`), il ciclo dei messaggi (`loopStep`), `noteVsyncWait`, i messaggi comuni della finestra (`uiWndProc`: area non client, dimensione, DPI, GPU, i timer del motore, i risultati delle icone e dell'aggiornamento, il riavvio) chiamati prima di quelli dell'app (`appWndProc`) da `uiWindowProc`, con la misura dei messaggi lenti |
 | `app.h` / `app.cpp` | stato (`App`, con la base `UiState` dell'interfaccia e la base `PaneState` del riquadro attivo: `ListPane` della lista, `ListNav` della sua navigazione, schede e anteprima); layout, selezione, filtro, navigazione, ricariche |
 | `columns.cpp` | colonne della lista: ordine, titoli, testo delle celle, quali si vedono, estensioni nascoste; valori di una colonna per il filtro e i gruppi (`groupsBuild`) |
 | `dirsize.cpp` | dimensione totale delle cartelle su un thread (urgenti per il tooltip, coda di sfondo per la colonna), cache |
 | `links.cpp` | colonna Destinazione dei collegamenti: destinazioni lette su un thread, cache, clic ("Apri percorso file") |
 | `watch.cpp` | aggiornamento in tempo reale (`ReadDirectoryChangesW`), compresi spostamento ed eliminazione della cartella aperta; la cartella dell'anteprima (`previewWatch`) |
-| `icons.cpp` | icone della shell su un thread dedicato, atlante BGRA |
+| `icons.cpp` | da dove prende l'icona una voce di [z]f (`iconFor`, `iconForFile`, `iconDrive`): il thread e l'atlante sono di `core/icons.cpp` |
 | `render.cpp` | il contenuto di un frame (`appDrawWindow`, con `appFrameBegin` prima: scorrimento, layout), voci di una lista (`drawListItems`, anche per l'anteprima), barre in fondo della lista, le righe di [z]f nel pannello F12 (`appStatsRows`); le icone delle voci dei pannelli (`appItemIcon`) |
 | `shell.cpp` | menu completo della shell e comandi della shell (su un thread loro), appunti, rinomina nella riga |
 | `fileops.cpp` | operazioni sui file su un thread (`IFileOperation` con l'esito di ogni elemento, rinomina, nuova cartella, nuovo file), cronologia per annullare e ripetere |
 | `tabs.cpp` | schede: scambio dello stato, barra delle schede, sessione in schede.txt (anche i riquadri: albero, anteprima di ognuno) e riapertura all'avvio o dopo un crash (`layoutParse`) |
 | `sidebar.cpp` | barra laterale: preferiti (file in `%APPDATA%\z-f`), unità e percorsi di rete, letti su thread separati |
 | `integration.cpp` | [z]f al posto di Explorer: chiavi in HKCU, salvataggio e ripristino dei valori precedenti; in fondo la voce `Run` che avvia l'icona del launcher (`--icona`) all'accesso a Windows |
-| `update.cpp` | aggiornamento automatico dalle Release di GitHub (WinHTTP, JSON, versioni, impronta e firma con CNG), scambio dell'exe, riavvio di tutte le finestre, icona di stato |
 | `filedlg.cpp` | dialoghi Apri e Salva degli altri programmi nella cartella di [z]f (`SetWinEventHook`, campo del nome da un thread) |
-| `settings.cpp` | impostazioni e salvataggio atomico in background dei file in `%APPDATA%\z-f` |
+| `settings.cpp` | le impostazioni di [z]f (`appSettingsText`, `appSettingsApply`), l'anteprima di ogni riquadro, il passaggio dai file di zx; le chiavi del motore e il salvataggio sono di `core/settings.cpp` |
 | `chrome.cpp` | i pulsanti di [z]f nella cornice (opzioni, barra laterale, profili) e nella riga del percorso; quali punti della barra del titolo sono di [z]f (`appTitleHit`: pulsanti, schede, bordi dei riquadri); il disegno della barra del titolo, con – □ × del motore |
 | `crumbs.cpp` | percorso a segmenti cliccabili, menu delle sottocartelle |
 | `tooltip-extra.h` | i campi di [z]f nel tooltip del motore (`TooltipExtra`), i tipi (`TipKind`) e le informazioni del thread (`TipInfo`); prima di `core/tooltip.cpp` |
-| `core/tooltip.cpp` | il tooltip: stato (`Tooltip`, `T`), righe (`tipRow`, `InfoRows`), `tipShow`, `tipHide`, disegno; i timer `TIMER_TIP`, `TIMER_TIP_INFO`. Dopo i moduli di [z]f che servono a `TooltipExtra` (`app.h` dichiara `tipHide` e `drawTooltip` per quelli prima) |
+| `core/tooltip.cpp` | il tooltip: stato (`Tooltip`, `T`), righe (`tipRow`, `InfoRows`), `tipShow`, `tipHide`, disegno; i timer `TIMER_TIP`, `TIMER_TIP_INFO` (`tipOnTimer`, da `uiWndProc`; se aspettare le informazioni dal thread lo dice l'app con `appTipWait`). Dopo i moduli di [z]f che servono a `TooltipExtra` (`app.h` dichiara `tipHide` e `drawTooltip` per quelli prima) |
 | `tooltip.cpp` | tooltip di [z]f: che cosa c'è sotto il mouse (`tipTarget`), contenuto (`tipBuild`), informazioni lette su un thread (anche per l'anteprima) |
 | `preview.cpp` | pannello di anteprima: immagini (WIC), testo (con la selezione e la copia), testo formattato (JSON, XML, Markdown letto, anche lui con la selezione), cartelle come seconda lista (`ListPane`), informazioni; lettura e decodifica su un thread |
 | `panes.cpp` | riquadri della finestra: il riquadro attivo nei campi di `App`, gli altri nella loro `Pane`; `PaneOn` per renderne attivo un altro per un momento, la consegna dei risultati al riquadro che li ha chiesti, la ricostruzione dei riquadri salvati (`panesRestore`) |
 | `thumbs.cpp` | vista a icone: miniature (cache di Windows, WIC, shell, icone) su thread, atlante sulla GPU, per la lista e l'anteprima (`ThClient`); zoom e vista per cartella (`viste.txt`) |
-| `options.cpp` | pannello delle opzioni, tabella delle scorciatoie (anche per i menu), versione |
+| `options.cpp` | pannello delle opzioni, tabella delle scorciatoie (`kShortcuts`, anche per i menu; al motore con `appShortcuts`), versione, il pulsante dell'aggiornamento (`updAction`) |
 | `runcmd.cpp` | file e comandi scritti in "Vai a": cosa si esegue e con quali parametri (`runAnalyze`, solo su un thread; provato da `prove\vai-a-esegue-prova.cpp`) |
 | `goto.cpp` | "Vai a": cartelle recenti (`recenti.txt`), ricerca fuzzy, sottocartelle lette su un thread, pannello, riga "Esegui" |
 | `drag.cpp` | trascinamento dei file: sorgente (oggetto dati della shell), destinazione (IDropTarget), rilascio alla shell su un thread |
@@ -365,7 +375,7 @@ icone 63,6 ms, frame 0,07 ms (90%: 0,09 ms). Il passaggio WARP → GPU nel regis
     (`g_clipSetGen`): mouse, tastiera e appunti sono uno solo, e l'ultima richiesta di qualsiasi
     finestra supera le altre; `g_defaultBusy` (il registro è uno: l'esito va a tutte le finestre,
     che rileggono l'interruttore, e l'avviso solo a chi l'ha chiesto), `g_tabIds` (un numero di
-    scheda mai usato da nessuna finestra); `shortcutsReady` completa la tabella una volta, con uno
+    scheda mai usato da nessuna finestra); `shortcutsReady` (`core/shortcuts.cpp`) completa la tabella una volta, con uno
     statico locale (C++ lo inizializza una volta anche con due thread insieme), come `thStart`,
     `dsStart`, `linksStart`;
   - icone e miniature: thread, code e risultati del processo (`IS`, `THS`); gli atlanti sono della
@@ -472,9 +482,9 @@ icone 63,6 ms, frame 0,07 ms (90%: 0,09 ms). Il passaggio WARP → GPU nel regis
     ed esce all'inizio di `WM_DESTROY` (`winsRemove`), così un messaggio mandato con il lock preso
     trova la finestra viva e quello rimasto in coda lo libera `workDrain`. Il lock si tiene
     solo per `PostMessage`, che non aspetta;
-  - **impostazioni tra le finestre** (`settings.cpp`; DESIGN §7, "Più finestre"): barra laterale e
+  - **impostazioni tra le finestre** (`core/settings.cpp` e `settings.cpp`; DESIGN §7, "Più finestre"): barra laterale e
     anteprima (aperte, misure, posizione, sezioni della barra, vista delle cartelle nell'anteprima)
-    sono di ogni finestra, segnate in `settingsText` accanto alla loro riga; le altre sono di [z]f.
+    sono di ogni finestra, segnate in `appSettingsText` accanto alla loro riga; le altre sono di [z]f.
     `settingsSave` manda alle altre finestre solo le righe di [z]f cambiate (`settingsShare`,
     `winsShare`, `WM_APP_SETTINGS`), e solo dopo che impostazioni.txt è letto (prima manderebbe i
     valori predefiniti). Due cambi che si incrociano in due finestre arrivano così tutti e due a
@@ -542,7 +552,7 @@ icone 63,6 ms, frame 0,07 ms (90%: 0,09 ms). Il passaggio WARP → GPU nel regis
     condivisa 8,0 MB con un Markdown letto, 7,9 con l'anteprima di una cartella o col testo
     semplice; memoria privata 76,6 e 75,5 MB. Markdown da 252 KB fatto scorrere a finestra
     ingrandita con F12 aperto: preparazione 0,33 ms (peggiore 0,43), lavoro della GPU 0,04 ms.
-- **Tema** (`theme.h`, `settings.cpp`):
+- **Tema** (`theme.h`, `core/settings.cpp`):
   - i colori sono una tabella sola, `ZF_COLORS`, con il valore scuro e quello chiaro di ogni
     colore sulla stessa riga; i nomi `C_*` sono variabili che `themeColors` riempie con la colonna
     del tema in uso;
@@ -1611,7 +1621,8 @@ cambiate circa 1900), e uno scambio costa qualche spostamento di vettori.
 
 ## Icone
 
-**Come funziona** (`icons.cpp`).
+**Come funziona** (`core/icons.cpp`: thread, code, atlante, `drawIcon`; `icons.cpp` di [z]f: da
+dove viene l'icona di una voce, `iconSource`, `iconFor`, `iconDrive`).
 
 - Tre thread chiedono le icone alla shell (`SHGetFileInfo`):
   - `IQ_EXT`, partito da `iconInit` all'avvio: quasi tutte le icone si risolvono per estensione,
@@ -1619,7 +1630,7 @@ cambiate circa 1900), e uno scambio costa qualche spostamento di vettori.
   - `IQ_FILE`, partito alla prima richiesta: i tipi con un'icona propria per ogni file (exe, lnk,
     ico, url…) e le unità usano il percorso reale;
   - `IQ_SLOW`, partito alla prima richiesta: gli stessi, su un'unità di rete o ottica (`slowPath`;
-    per le unità di Questo PC il tipo letto con la lista), come i thread della rete delle miniature.
+    per le unità di Questo PC il tipo letto con la lista; l'app lo dice a `iconForKey` con `slow`), come i thread della rete delle miniature.
     Elenco, barra laterale e menu di elenco passano tutti da `iconForKey`, che sceglie la coda.
 - Da dove viene l'icona (percorso vero, cartella o estensione) lo decide una funzione sola,
   `iconSource`, usata anche dalle miniature e dall'anteprima. I percorsi di rete di Questo PC hanno
@@ -2597,8 +2608,9 @@ per blocco.
 
   Non c'è un menu dell'applicazione: ⚙ apre direttamente le opzioni (`chromeExec`), dove stanno
   anche l'integrazione con Windows e la versione con l'aggiornamento. Le scorciatoie delle voci
-  vengono da `kShortcuts` (`options.cpp`, `shortcutFor`).
-- **Tasti dalla tabella** (la regola è in `CLAUDE.md`, "Scorciatoie"): `onKey` cerca il tasto in
+  vengono da `kShortcuts` (`options.cpp`, data al motore con `appShortcuts`; `shortcutFor` in
+  `core/shortcuts.cpp`).
+- **Tasti dalla tabella** (la regola è in `CLAUDE.md`, "le scorciatoie"): `onKey` cerca il tasto in
   `kShortcuts` (`shortcutCmd`, righe `K(comando, modificatori, tasto)`) e lo esegue con lo stesso
   codice del menu (`menuRun(id, CmdCtx)`, con i `case` dei comandi senza voce: `M_BACK`, `M_FWD`,
   `M_UP`, `M_EDIT_PATH`, `M_SIDEBAR`); `WM_SYSKEYDOWN` e `WM_SYSCHAR` passano a `onKey` i tasti Alt
@@ -3200,8 +3212,10 @@ nome proposto intatto; un salto lasciato a metà non aggiunge niente (235 ms).
 
 ## Aggiornamento automatico
 
-**Come funziona** (`update.cpp`; opzioni `aggiornamenti` e `aggiornamenti_beta`; icona di stato in
-`DESIGN.md`, "Versione e aggiornamento").
+**Come funziona** (`core/update.cpp`, del motore: nomi, file e tag da `id.h`,
+`ZF_NAME`, `ZF_FILE`, `ZF_TAG`; il pulsante delle opzioni `updAction` è di [z]f, `options.cpp`;
+opzioni `aggiornamenti` e `aggiornamenti_beta`; icona di stato in `DESIGN.md`, "Versione e
+aggiornamento").
 
 - **Quando:** `UPD_DELAY` (30 s) dopo il primo frame, e poi ogni `UPD_TICK` (un'ora) se l'ultimo
   controllo (`aggiornamenti_ultimo`) ha più di `UPD_EVERY` (un giorno), la finestra principale fa
@@ -3258,6 +3272,8 @@ nome proposto intatto; un salto lasciato a metà non aggiunge niente (235 ms).
   per la prima; `--principale` se il processo riceveva le cartelle da fuori (aveva il mutex), anche
   con la principale già chiusa. Lì la prima finestra legge il file sul thread veloce
   (`onStartTabs`).
+  - Chi scrive cosa: `--riavvio` e `--finestra` il motore; le schede (`appRestartSave`) e
+    `--principale` (`appRestartArgs`) [z]f.
 - **Le altre finestre** si aprono dopo il primo frame della prima e il suo passaggio alla GPU (o la
   GPU che non parte; `A.restartRest`, `restartOpenRest`, nel ciclo di `winRun`), così non aspettano
   il driver che la prima sta caricando. Subito se la prima è ridotta a icona (non disegna, il primo
@@ -3297,8 +3313,9 @@ due app (10/12/2026, z-f-dev MSVC, `aggiornamenti-prova.py`): una pagina 15–22
 
 ## File di [z]f e impostazioni
 
-**Come funziona** (`settings.cpp`; l'elenco dei file e la regola di scrittura in `CLAUDE.md`, "File
-di [z]f").
+**Come funziona** (`core/settings.cpp`: cartella dei dati, scrittura, le chiavi del motore;
+`settings.cpp` di [z]f: le sue chiavi con `appSettingsText`/`appSettingsApply`; l'elenco dei file
+e la regola di scrittura in `.claude/rules/z-f.md`, "File di [z]f").
 
 - **Scrittura** (`saveDataAsync`): su un thread, con un file temporaneo poi rinominato, così un
   file non resta mai a metà.
@@ -3369,7 +3386,7 @@ predefiniti, tre preferiti diventati uno, due viste diventate una.
 
 Come si compila (comandi da Bash, build di prova, `debug`, programmi di `prove\`, zig, compilazione
 incrociata) è in `/prova` (`.claude/skills/prova`, "Compilare"); le regole (zero avvisi, quale exe
-usa Zyruel) in `CLAUDE.md`. Qui come è fatta la build e perché.
+usa Zyruel) in `CLAUDE.md` e in `.claude/rules/z-f.md`, "Compilare e provare [z]f". Qui come è fatta la build e perché.
 
 - **`build.bat`** trova `cl.exe` con `vswhere` e ne mette la cartella nel PATH, perché
   `vcvars64.bat` lo chiama per nome: senza, scrive "vswhere.exe non è riconosciuto" (innocuo, ma

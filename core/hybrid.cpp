@@ -1,13 +1,9 @@
 // Avvio grafico ibrido: si disegna subito con WARP, poi si passa alla GPU quando il driver è pronto.
 // Il device è del processo (gfx.cpp, GDev): qui come diventa il corrente per una finestra, come la
 // finestra ci arriva (winGfxStart) e come si sostituisce quando si perde. Le risorse dell'app sul
-// device (in [z]f icone, anteprima, miniature) le rifà l'app, con appDeviceChanged.
+// device (in [z]f anteprima, miniature) le rifà l'app, con appDeviceChanged; glifi e icone sono del motore.
 
 static void render(); // core/loop.cpp
-
-// I timer della GPU di ogni finestra: GPU pronta da riprovare (passaggio o WARP suo), GPU persa da
-// ricontrollare. Gli altri numeri sono dell'app (e del tooltip del motore: TIMER_TIP)
-enum { TIMER_GPU = 4, TIMER_GPU_LOST = 13 };
 
 // Del processo, per l'avvio grafico: il thread del driver (ibrido o solo GPU) pubblica il device
 // della GPU e lo dice alla prima finestra (g_mainHwnd), che passa da WARP a lui. Le finestre che
@@ -166,11 +162,12 @@ static void onGpuReady() {
 
     UI.warpDevMs = G.d->deviceMs;
     UI.warpSwapMs = G.swapMs;
-    // L'atlante dei glifi passa così com'è dal device WARP a quello nuovo; quelli dell'app li copia lei
+    // Gli atlanti dei glifi e delle icone passano così come sono dal device WARP a quello nuovo
     gfxCopyRows(G, G.atlas, hw, hw.atlas, (UINT)(F.penY + F.shelfH));
+    gfxCopyRows(G, G.iconAtlas, hw, hw.iconAtlas, (UINT)iconRowsUsed());
     Gfx old = G;
     G = hw;
-    appDeviceChanged(old, true); // le risorse dell'app (in [z]f atlante delle icone, anteprima, miniature)
+    appDeviceChanged(old, true); // le risorse dell'app (in [z]f anteprima, miniature)
     UI.dirty = true;
     UI.firstGpuPresent = true; // il driver prepara la swapchain nuova: 15–30 ms, atteso (render lo registra col suo nome)
     render();
@@ -262,6 +259,7 @@ static void gpuAdopt(Gfx& hw, HWND v2, bool own, double t0) {
     G = hw;
     UI.switched = true; // in modalità ibrida il passaggio non serve più
     glyphReset();
+    iconsForget(); // l'atlante delle icone si rifà al primo uso
     appDeviceChanged(old, false); // dal device vecchio non si copia niente: l'app rifà le sue risorse
     HWND oldView = UI.viewWnd;
     UI.viewWnd = v2;

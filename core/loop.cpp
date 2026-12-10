@@ -2,7 +2,8 @@
 // messaggi, disegnare solo se serve (UI.dirty o un'animazione), misurare frame, GPU e Present (F12),
 // accorgersi della GPU persa. Il contenuto lo disegna l'app (appDrawWindow); il motore prepara il
 // frame, lo presenta e lo misura. Qui anche la finestra principale dei messaggi (uiWindowProc): i
-// messaggi comuni a ogni app (cornice, DPI, ridimensionamento, GPU) e la misura dei messaggi lenti,
+// messaggi comuni a ogni app (cornice, DPI, ridimensionamento, GPU, i timer del motore, icone,
+// aggiornamento e riavvio) e la misura dei messaggi lenti,
 // poi il resto all'app (appWndProc).
 
 // Cicli modali sul thread UI (trascinamento, menu di Windows): il registro dei rallentamenti li
@@ -204,9 +205,14 @@ static bool loopStep(bool* drew) {
 }
 
 // --- i messaggi della finestra -------------------------------------------------------------------
+static void tipOnTimer();     // core/tooltip.cpp, dopo (la sua struttura vuole i campi dell'app)
+static void tipOnInfoTimer();
+
 // I messaggi comuni a ogni finestra della suite: cornice (core/chrome.cpp), GPU (core/hybrid.cpp),
-// ridimensionamento, cambio di DPI, disegno di Windows. true: gestito, con il risultato in *r; false:
-// tocca all'app (appWndProc), anche dopo una parte fatta qui (inizio e fine di uno spostamento)
+// ridimensionamento, cambio di DPI, disegno di Windows, i timer del motore (GPU, tooltip,
+// aggiornamento), i risultati delle icone e dell'aggiornamento, il riavvio. true: gestito, con il
+// risultato in *r; false: tocca all'app (appWndProc), anche dopo una parte fatta qui (inizio e fine
+// di uno spostamento)
 static bool uiWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp, LRESULT* r) {
     *r = 0;
     if ((msg >= WM_MOUSEFIRST && msg <= WM_MOUSELAST) || (msg >= WM_KEYFIRST && msg <= WM_KEYLAST) ||
@@ -214,6 +220,7 @@ static bool uiWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp, LRESULT* r) {
         UI.lastInputAt = nowMs();
         appInput(msg, wp, lp); // prima di tutto, anche dei clic sui pulsanti di sistema
     }
+    if (msg == g_msgRestart && msg) { restartBegin(false); return true; } // un'altra finestra ha cliccato "Aggiorna"
     switch (msg) {
     case WM_NCCALCSIZE:
         if (!wp) return false;
@@ -273,9 +280,15 @@ static bool uiWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp, LRESULT* r) {
         UI.dirty = true;
         return true;
     }
+    case WM_APP_ICON: onIconResults(); return true;
+    case WM_APP_UPDATE: onUpdate((UpdJob*)lp); return true;
+    case WM_APP_UPDCLEAN: onUpdClean(); return true;
     case WM_TIMER:
         if (wp == TIMER_GPU) { KillTimer(hwnd, TIMER_GPU); onGpuReady(); UI.dirty = true; return true; }
         if (wp == TIMER_GPU_LOST) { KillTimer(hwnd, TIMER_GPU_LOST); if (UI.gpuLost) devLost(G.d); return true; } // GPU persa: nuovo tentativo
+        if (wp == TIMER_TIP) { tipOnTimer(); return true; }
+        if (wp == TIMER_TIP_INFO) { tipOnInfoTimer(); return true; }
+        if (wp == TIMER_UPD) { updOnTimer(); return true; } // aggiornamento: un controllo al giorno
         return false;
     }
     return false;

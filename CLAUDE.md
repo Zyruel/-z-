@@ -104,13 +104,28 @@ dice dove).
     `clipAskText` (su un thread, con l'esito alla finestra), in `core/text.cpp`;
   - il frame e il ciclo dei messaggi (`render`, `loopStep`, `core/loop.cpp`): la classe della
     finestra ha `uiWindowProc`, che misura i messaggi e dà a `uiWndProc` quelli comuni (area non
-    client, dimensione, DPI, GPU) e all'app gli altri (`appWndProc`); il contenuto lo disegna
-    `appDrawWindow`;
+    client, dimensione, DPI, GPU, i timer del motore dal 101, icone, aggiornamento e riavvio) e
+    all'app gli altri (`appWndProc`); il contenuto lo disegna `appDrawWindow`;
   - il pannello F12 (`drawStats`, `core/stats.cpp`), con le righe dell'app in `appStatsRows`;
   - la cornice (`core/chrome.cpp`): area non client, – □ ×, menu di sistema, icona della finestra;
     i punti della barra del titolo che sono dell'app li dice `appTitleHit`;
   - le finestre del processo (`core/windows.cpp`): `winsEach`, le impostazioni alle altre con
-    `winsShare`, `WinStart` e il posto con `winPlaceSet`.
+    `winsShare`, `WinStart` e il posto con `winPlaceSet`;
+  - i file dei dati (`core/settings.cpp`): la cartella `zfDataPath` (da `ZF_ID`), letti con
+    `readDataLines` su un thread e scritti solo con `saveDataAsync` (temporaneo poi rinominato); in
+    `impostazioni.txt` le chiavi del motore e quelle dell'app (`appSettingsText`/
+    `appSettingsApply`), `settingsSave` dopo ogni cambio, `fontSizeStep`, `themeApply`;
+  - l'aggiornamento (`core/update.cpp`): `updCheck`, `drawUpdateIcon`, il riavvio di tutte le
+    finestre (`updRestartAll`, `restartLaunch`, con `appRestartSave`/`appRestartArgs`); nomi e tag
+    da `id.h` (`ZF_NAME`, `ZF_FILE`, `ZF_TAG`);
+  - le icone della shell (`core/icons.cpp`): `iconForKey` sulle code del thread, `drawIcon`; da dove
+    viene l'icona di una voce lo dice l'app;
+  - le scorciatoie (`core/shortcuts.cpp`): la tabella dell'app (in [z]f `kShortcuts`, data con
+    `appShortcuts`) è l'elenco di riferimento. Ogni tasto può indicare la voce di menu che fa la
+    stessa cosa: `menuAdd` la mostra da sola (`shortcutFor`), e una voce nuova con scorciatoia si
+    collega lì, non si scrive a mano. Un tasto che esegue solo un comando si scrive con
+    `K(comando, modificatori, tasto)` e l'app lo esegue con `shortcutCmd`; il nome si ricava dal
+    tasto (`keyName`). A mano solo i tasti che dipendono dal contesto (frecce, Esc, Backspace…).
 - **Commenti:** spiegano il perché, non il cosa, in italiano.
 - **Modifiche ai file con lo strumento Edit**, anche quando sono tante nello stesso file. Gli
   script (Python, `sed -i`) solo per un cambio meccanico uguale su molti file: nella 1.0.0-beta.6

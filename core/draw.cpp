@@ -60,7 +60,7 @@ static float drawPanelItem(float x, float w, float y, float ih, float pad, float
                            const std::wstring* iconPath, bool dim, float iconW, float k) {
     if (ha > 0) rrect(x + px(ui::GAP_S), y, w - px(ui::GAP_M), ih, px(ui::R_S), fadeA(C_SEL, k * ha));
     float tx = x + pad;
-    if (icon == 3) drawUiIcon(tx, y, (float)appIconSize(), ih, IC_CHECK, fadeA(C_TEXT, k));
+    if (icon == 3) drawUiIcon(tx, y, (float)I.size, ih, IC_CHECK, fadeA(C_TEXT, k));
     else if (icon) appItemIcon(icon, iconPath, dim, tx, y, ih, k);
     return tx + iconW;
 }

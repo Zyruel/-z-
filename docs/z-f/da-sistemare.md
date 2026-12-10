@@ -14,9 +14,40 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
 
 ## Da decidere
 
-Nessuna voce.
+- [ ] **Quello che ogni app della suite deve ancora rifare da sé** (controllo del prompt 081, il
+  10/12; oggi nessun difetto, lo vedrebbe la seconda app). Proposta di Claude, una per una:
+  - `WM_APP_SETTINGS` è del motore (lo manda `winsShare`), ma lo riceve `settingsFromOther` di
+    `options.cpp`: filtro di `UI.setSeq`, `setEarly`, `settingsApply`, `delete`, tema e carattere
+    nel motore, il resto (colonne, layout, anteprima) con un richiamo. Un'app senza quel `case`
+    perde la stringa a ogni cambio;
+  - l'altezza della riga (`rowHeightNow`, `app.cpp`) e la misura delle icone (`iconSetSize` in
+    `appDpiChanged`): il motore minimo le rifà uguali;
+  - gli stati per finestra del motore (`t_f`, `t_fi`, `t_fm`, `t_fs`, `t_tip`, `t_live`,
+    `t_icons`) creati dall'app in `winStateNew`: un `coreStateNew`/`coreStateFree` in `core/`.
+  Le alternative: farle prima di [z]t (prompt 071), o quando [z]t ne ha bisogno.
 
 ## Da correggere
+
+- [ ] **Lo stato dell'aggiornamento (`U`, `core/update.cpp`) resta "in corso" se la finestra che
+  ha chiesto il controllo si chiude prima del risultato** (controllo del prompt 081, il 10/12, dal
+  codice; c'era già prima dello spostamento): `U.running` e `UP_CHECKING` tornano indietro solo in
+  `onUpdate`, e il lavoro liberato da `workDrain` non ci passa. Con due finestre, clic sull'icona
+  di stato nella seconda e chiusura subito: nell'altra l'anello resta, i clic non fanno niente e il
+  controllo giornaliero non riparte fino al riavvio. Nello stesso codice `U` è del processo ma la
+  scrivono e la leggono i thread UI di finestre diverse senza lock (`onUpdate` assegna
+  `U.version` mentre un'altra finestra la legge nelle opzioni). Da provare con due finestre, poi
+  `/zw:fix`.
+- [ ] **ARCHITETTURA dice che con `ZF_DEV` l'ora del controllo non si salva, ma `onUpdate` la
+  salva per ogni esito tranne l'errore** (controllo del prompt 081, il 10/12, dal codice; c'era già
+  prima): innocuo, z-f-dev ha la sua cartella dei dati. O il documento, o saltare il salvataggio con
+  `checkOnly`.
+- [ ] **`finestre-prova.py`: una prova del riavvio con una finestra sola, senza tastiera**
+  (prompt 081, il 10/12): `riavvio` vuole Ctrl+N e la finestra davanti, e col PC fermo da ore si
+  ferma. Lo script scritto al momento (avvia la principale, manda `z-f-dev.riavvio`, controlla
+  processo nuovo, posto e riga di comando) è passato due volte: diventa la prova `riavvio uno`.
+- [ ] **Il timer 16 di `--prova-avvio` (`main.cpp`) non ha un `case` in `appWndProc`**
+  (controllo del prompt 081, il 10/12, dal codice; c'era già prima): cade su `A.dirty = true` e non
+  si spegne, solo nella prova d'avvio, che poi chiude la finestra.
 
 - [ ] **Dopo un clic il tooltip non torna finché il mouse non esce dalla voce** (deciso da Zyruel il
   10/12, come i tooltip di Windows; motivo non detto; scartato: lasciarlo ricomparire e scriverlo in

@@ -577,7 +577,7 @@ Preferiti ˅ │ lista     │ anteprima │ lista     │ anteprima
     Nessun avviso: il cambio si vede;
   - i profili stanno in `profili.txt`, modificabile a mano; si rileggono a ogni apertura della
     tendina, così c'è anche un profilo salvato in un'altra finestra.
-- **Versione e aggiornamento** (`update.cpp`): nel piede delle opzioni, a sinistra, la versione
+- **Versione e aggiornamento** (`core/update.cpp`, il pulsante `updAction` in `options.cpp`): nel piede delle opzioni, a sinistra, la versione
   ("[z]f 1.0.0-beta.5") in `C_DIM`, seguita da un'icona di stato larga quanto il font di icone.
   La versione è un collegamento alla sua Release su GitHub (novità e download): sotto il mouse il
   fondo `C_HOVER_PANEL` arrotondato `R_S`, largo il testo più `GAP_S` per lato, e la manina di

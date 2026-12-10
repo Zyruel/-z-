@@ -509,17 +509,12 @@ struct App : UiState, PaneState {
     std::wstring startDefault; // …e se non ce ne sono si va qui (la cartella utente)
     bool startOptions = false; // aperta dal menu del launcher ("Opzioni…", --opzioni): dopo il primo frame il pannello delle opzioni
     std::wstring startNotice;  // …o con un avviso da dare dopo il primo frame (un file del menu del launcher che non si apre, --avviso=)
-    DWORD restartPid = 0;      // avviata da un aggiornamento: le schede sono in riavvio-<pid>.txt
     std::vector<std::wstring> startLines; // …o già lette (le altre finestre di un riavvio o di un crash, restartOpenRest; un profilo, winOpenPlaced)
     std::vector<RestartRest> restartRest; // le altre finestre (aggiornamento, crash, profilo), da aprire dopo il primo frame (restartOpenRest)
     // Profili (profiles.cpp)
     std::wstring profile;      // profilo in uso: aperto o salvato da questa finestra ("" nessuno)
     std::wstring startProfile; // --profilo=<nome>: la finestra si apre con quel profilo
     bool profileNewWindow = false; // profili_apertura=finestra: un profilo si apre in una finestra nuova
-    bool restartOnExit = false; // aggiornamento: uscendo, [z]f si riapre con l'exe nuovo
-    bool restartActive = false; // …ed era la finestra in primo piano: quella nuova lo sarà
-    WINDOWPLACEMENT restartPlace = {};
-    bool closePending = false; // chiusa durante un'operazione sui file: nascosta finché non finisce
     double shellObjMs = 0;     // ultimo oggetto per la selezione sul thread UI (Copia, Taglia, trascinamento)
 };
 
@@ -732,7 +727,6 @@ static void drawChromeTitle(double dt);           // chrome.cpp
 static void drawChromeBg(float x, float y, float w, float h, uint32_t col, float a); // chrome.cpp: fondo dei pulsanti della barra
 static void drawChromeToolbar();                  // chrome.cpp
 static void optionsOpen();                        // options.cpp
-static std::wstring shortcutsOf(int cmd);          // options.cpp: tutte le alternative di un comando (tooltip)
 static bool optionsIsOpen();                         // options.cpp
 static bool optionsTipTarget(int x, int y, int& index); // options.cpp: scorciatoia troncata o riga con scorciatoia sotto il mouse
 static bool optionsTipBuild(int index);              // options.cpp: il suo tooltip (testo intero, o etichetta e tasti)
@@ -778,8 +772,6 @@ static void thumbsDeviceChanged();                   // thumbs.cpp: passaggio WA
 static void thumbsPreviewIdle();                     // thumbs.cpp: l'anteprima non mostra una cartella in questo frame
 static void thumbsBeginFrame();                      // thumbs.cpp: una volta per frame, prima dei riquadri
 static void thPaneClosed(uint32_t paneId);           // thumbs.cpp: un riquadro si chiude: i suoi client di miniature se ne vanno
-static float updIconW();                             // update.cpp: spazio dell'icona di stato dell'aggiornamento
-static void drawUpdateIcon(float x, float y, float w, float h, float k); // update.cpp: accanto alla versione
 static void winOpenNew(const std::wstring& path, const std::wstring& select = std::wstring(), const RECT* place = nullptr, bool thisPc = false, bool options = false); // main.cpp: un'altra finestra nello stesso processo (thisPc: path vuoto vuol dire Questo PC, non la cartella utente; options: col pannello delle opzioni aperto)
 static void launcherRegister(HINSTANCE inst);        // launcher.cpp: la classe della finestra del menu, una volta per processo (wWinMain)
 static void launcherExec(int i);                    // launcher.cpp: la voce i del menu del launcher scelta: la ricorda e chiude il menu
@@ -795,5 +787,4 @@ static void sessionTouch();                          // tabs.cpp: schede o posto
 static bool winsClosing();                           // main.cpp: WM_DESTROY, true se è l'ultima finestra del processo
 static void winHidden(bool on);                      // main.cpp: questa finestra è chiusa in attesa di un'operazione sui file (o torna visibile)
 static bool winsShownLast();                         // main.cpp: dopo winsClosing: nessuna finestra visibile resta (le altre sono nascoste in attesa)
-static void othersPost(UINT msg, WPARAM wp);         // main.cpp: un messaggio alle finestre di [z]f degli altri processi
 static void settingsFromOther(std::string* s, uint64_t seq); // options.cpp: WM_APP_SETTINGS

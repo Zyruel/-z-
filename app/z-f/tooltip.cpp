@@ -267,7 +267,7 @@ static void fileRows(InfoRows& rows, const std::wstring& path, uint32_t attr, ui
 static bool tipBuild() {
     T.title.clear();
     T.rows.clear();
-    // Nello scope dell'anteprima (tipOnTimer ci è già dentro: pvPane() lì è nullptr)
+    // Nello scope dell'anteprima (dentro uno già aperto pvPane() è nullptr e g_inPane è vero)
     PaneScope ps(T.preview ? pvPane() : nullptr);
     if (T.preview && !ps.p && !g_inPane) return false; // l'anteprima non mostra più quella cartella
     switch (T.kind) {
@@ -477,10 +477,10 @@ static bool tipBuild() {
     return true;
 }
 
-// TIMER_TIP: il mouse è fermo da abbastanza. Per file e cartelle si chiedono prima le informazioni.
-static void tipOnTimer() {
-    KillTimer(A.hwnd, TIMER_TIP);
-    if (T.kind == TIP_NONE) return;
+// Il mouse è fermo da abbastanza (tipOnTimer del motore): per file e cartelle si chiedono prima le
+// informazioni su un thread (true: il tooltip le aspetta, al massimo TIP_INFO_WAIT). Il contenuto lo
+// fa appTipBuild, che entra da sé nello scope dell'anteprima
+static bool appTipWait() {
     PaneScope ps(T.preview ? pvPane() : nullptr);
     if (T.kind == TIP_ROW && A.cur && !A.cur->isDrives && T.owner == (const void*)A.cur &&
         T.index >= 0 && T.index < (int)A.cur->e.size()) {
@@ -489,13 +489,9 @@ static void tipOnTimer() {
         std::unique_ptr<TipReq> r(new TipReq{ A.hwnd, T.gen = workGen(), joinPath(A.cur->path, A.cur->name(e)),
                                               (e.attr & FILE_ATTRIBUTE_DIRECTORY) != 0, false });
         if (r->dir && !(e.attr & FILE_ATTRIBUTE_REPARSE_POINT) && !A.cur->zipLen) dirSizeAsk(DS_TIP, r->path); // il totale arriva mentre cresce
-        if (workStart<tipRun>(r)) {
-            T.waiting = true;
-            SetTimer(A.hwnd, TIMER_TIP_INFO, ui::TIP_INFO_WAIT, nullptr); // se le informazioni tardano, si mostra quello che c'è
-            return;
-        }
+        return workStart<tipRun>(r);
     }
-    tipShow();
+    return false;
 }
 
 // Dimensioni delle cartelle aggiornate (dirsize.cpp): tooltip e colonna

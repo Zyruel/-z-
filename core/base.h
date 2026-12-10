@@ -174,9 +174,9 @@ static void hitchLog(const char* what, unsigned code, double ms) {
     hitchLog(line, GetCurrentThreadId(), 0);
     logFlush();
     wchar_t msg[200];
-    _snwprintf(msg, 199, L"%hs usato fuori dal thread di una finestra (thread %lu). [z]f si chiude.", what, GetCurrentThreadId());
+    _snwprintf(msg, 199, L"%hs usato fuori dal thread di una finestra (thread %lu). " ZF_NAME L" si chiude.", what, GetCurrentThreadId());
     msg[199] = 0;
-    MessageBoxW(nullptr, msg, L"[z]f, build di prova", MB_ICONERROR); // non in primo piano sulle altre app (DESIGN §1.7)
+    MessageBoxW(nullptr, msg, ZF_NAME L", build di prova", MB_ICONERROR); // non in primo piano sulle altre app (DESIGN §1.7)
     TerminateProcess(GetCurrentProcess(), 3);
     for (;;) Sleep(INFINITE); // TerminateProcess non torna
 }
@@ -207,7 +207,20 @@ static inline uint32_t fadeA(uint32_t c, float a) {
 #define WM_APP_WARP       (WM_APP + 50) // WARP suo di una finestra creato su un thread (hybrid.cpp): lParam GDev* (con un riferimento) o nullptr
 #define WM_APP_SETTINGS   (WM_APP + 51) // impostazioni cambiate in un'altra finestra del processo (winsShare, windows.cpp): lParam std::string*
 #define WM_APP_GPU        (WM_APP + 52) // il device del processo è cambiato: driver pronto, GPU persa e ricreata (hybrid.cpp)
+#define WM_APP_UPDATE     (WM_APP + 53) // controllo o download dell'aggiornamento finito (update.cpp): lParam UpdJob*
+#define WM_APP_UPDCLEAN   (WM_APP + 54) // exe della versione precedente tolto dopo un aggiornamento (update.cpp)
+#define WM_APP_ICON       (WM_APP + 55) // icone della shell pronte per la finestra (icons.cpp): un messaggio per lotto
 #define WM_APP_LAST       (WM_APP + 63) // l'ultimo, del motore e delle app: workDrain libera quelli fino a qui
+
+// I timer di una finestra: l'app usa i numeri da 1 a 99, il motore da 101. Li gestisce uiWndProc
+// (core/loop.cpp), prima dell'app
+enum {
+    TIMER_GPU = 101,  // GPU pronta da riprovare: passaggio da WARP, o WARP suo (hybrid.cpp)
+    TIMER_GPU_LOST,   // GPU persa da ricontrollare (hybrid.cpp)
+    TIMER_TIP,        // tooltip: il mouse fermo abbastanza (tooltip.cpp)
+    TIMER_TIP_INFO,   // tooltip: le informazioni lette su un thread che tardano (tooltip.cpp)
+    TIMER_UPD,        // aggiornamento: il primo controllo dopo l'avvio, poi uno all'ora per vedere se è passato un giorno (update.cpp)
+};
 
 template <class T> static void safeRelease(T*& p) { if (p) { p->Release(); p = nullptr; } }
 
@@ -226,3 +239,18 @@ static double processAgeMs() {
 // sempre; per le altre (Nuova finestra, nello stesso processo) dalla partenza del loro thread
 static thread_local double t_winBorn = 0;
 static double winAgeMs() { return processAgeMs() - t_winBorn; }
+
+// UTF-16 <-> UTF-8: i file dei dati, la rete, i messaggi tra le finestre
+static std::string toUtf8(const std::wstring& w) {
+    int n = WideCharToMultiByte(CP_UTF8, 0, w.c_str(), (int)w.size(), nullptr, 0, nullptr, nullptr);
+    std::string s(n, 0);
+    if (n) WideCharToMultiByte(CP_UTF8, 0, w.c_str(), (int)w.size(), &s[0], n, nullptr, nullptr);
+    return s;
+}
+
+static std::wstring fromUtf8(const std::string& s) {
+    int n = MultiByteToWideChar(CP_UTF8, 0, s.data(), (int)s.size(), nullptr, 0);
+    std::wstring w(n, 0);
+    if (n) MultiByteToWideChar(CP_UTF8, 0, s.data(), (int)s.size(), &w[0], n);
+    return w;
+}

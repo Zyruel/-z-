@@ -227,6 +227,7 @@ static void sideStartFast() {
     if (readsSession) InterlockedExchange(&g_sessionStartWait, 1);
     if (!workStart<sideFastRun>(L)) {
         A.sideFastDone = true;
+        A.setRead = true;
         if (readsSession) InterlockedExchange(&g_sessionStartWait, 0); // schede.txt non si legge: si può scrivere
         // impostazioni.txt non letto: i valori di adesso sono il punto di partenza, e alle altre
         // finestre vanno solo quelli cambiati dopo, non i predefiniti (settingsShare)

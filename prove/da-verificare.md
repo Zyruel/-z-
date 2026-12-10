@@ -11,6 +11,29 @@ schermo (`/prove-schermo`) o con gli script. Le voci vecchie si segnano quando u
 le incontra. Le idee per dopo sono in `docs/z-f/idee.md`, le piccole cose da sistemare in
 `docs/z-f/da-sistemare.md`; le versioni vecchie sono in `build\` (`z-f-0.N.exe`).
 
+## Impostazioni, aggiornamento, icone e scorciatoie nel motore (prompt 081, z-f-dev, dicembre 2026)
+
+Provati il 10/12 dalla sessione, senza tastiera: avvio e frame come la build di prima
+(`avvio-confronto.sh`, 8 e 10 giri); `impostazioni.txt` riscritto dalle due build dagli stessi dati
+con gli stessi valori (solo `barra_tempi` in un'altra riga); `aggiornamenti-casi.py` (12030 come da
+`da-sistemare.md`); il riavvio con una finestra (riga di comando con `--riavvio`, `--finestra`,
+`--principale`, stesso posto); icone della lista dopo il passaggio alla GPU e dopo `ZF_GPU_PERSA`;
+`build\motore-minimo.exe` con pannello, menu, avviso e F12. Restano, col mouse vero e la finestra
+davanti:
+
+- [ ] `finestre-prova.py riavvio` e `riavvio icona` (due finestre, una ridotta a icona): si è
+  fermata perché col PC fermo da ore la finestra non va davanti;
+- [ ] i profili letti da un `profili.txt` di prima (nei dati di z-f-dev non c'era: una copia di
+  quello vero in `%APPDATA%\z-f-dev`, con `dati-dev.sh salva` prima), aperti dalla tendina;
+- [ ] `finestre-prova.py impostazioni`: un'opzione cambiata in una finestra arriva all'altra
+  (`settingsFromOther`, ora con le chiavi del motore in `core/settings.cpp`);
+- [ ] Ctrl+= e Ctrl+− in [z]f: il testo cambia, l'avviso "Testo N px" e la voce in vista
+  (`fontSizeStep` del motore, `appFontSize` di [z]f);
+- [ ] il tooltip di [z]f su un file, che aspetta le informazioni dal thread (`appTipWait`), e quello
+  di un preferito, che non le aspetta;
+- [ ] `build\motore-minimo.exe`: il tooltip sul pannello col mouse fermo; Ctrl+M apre il menu con la
+  prima voce accesa; Alt+Tab chiude tooltip e menu.
+
 ## Frame, messaggi, F12, cornice, GPU e finestre nel motore (prompt 078, z-f-dev, dicembre 2026)
 
 Provati il 10/12 dalla sessione, con la build di prima (`build\prima078\z-f-dev.exe`) e la nuova,

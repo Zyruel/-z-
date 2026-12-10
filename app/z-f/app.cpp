@@ -1240,6 +1240,7 @@ static bool slowDriveType(UINT t) { return t == DRIVE_REMOTE || t == DRIVE_CDROM
 // quelle locali ("Vai a", miniature, barra laterale). Decide dal tipo delle unità già noto
 // (A.drives, riempito dal caricamento veloce della barra laterale): niente disco, ma solo sul thread UI.
 static bool slowPath(const std::wstring& p) { return slowDriveType(pathDriveType(p, A.drives)); }
+static bool appSlowPath(const std::wstring& p) { return slowPath(p); } // per l'aggiornamento (core/update.cpp)
 
 // File solo online (OneDrive e simili): leggerne il contenuto lo scaricherebbe. Tooltip, anteprima e
 // miniature devono dare la stessa risposta. 0x00400000 = RECALL_ON_DATA_ACCESS, 0x00040000 =

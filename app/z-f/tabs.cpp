@@ -372,24 +372,11 @@ static std::string tabsSaveText() {
     return pre + tabsSerialize();
 }
 
-// Dove è la finestra, per riaprirla lì: "sinistra,alto,destra,basso,stato,primo piano" (placeParse,
-// core/windows.cpp; stato 1 ingrandita, 2 ridotta a icona). Anche per il riavvio (restartKeep)
-static std::wstring placeText(const WINDOWPLACEMENT& p, bool active) {
-    const RECT& r = p.rcNormalPosition;
-    int state = p.showCmd == SW_SHOWMAXIMIZED ? 1 : p.showCmd == SW_SHOWMINIMIZED ? 2 : 0;
-    wchar_t b[96];
-    _snwprintf(b, 95, L"%ld,%ld,%ld,%ld,%d,%d", r.left, r.top, r.right, r.bottom, state, active ? 1 : 0);
-    b[95] = 0;
-    return b;
-}
-
-// Il testo di più finestre, per schede.txt e riavvio-<pid>.txt: le schede della prima, poi ogni altra
-// dopo la sua riga "finestra=<posto>" (letto da onStartTabs). W ha place e tabs (SessionWin, RestartWin)
-template <class W> static std::string winsSerialize(const std::vector<W>& w) {
-    std::string d = w.empty() ? std::string() : w[0].tabs;
-    for (size_t i = 1; i < w.size(); i++) d += "finestra=" + toUtf8(w[i].place) + "\r\n" + w[i].tabs;
-    return d;
-}
+// Il riavvio dopo un aggiornamento (core/update.cpp, restartKeep): le schede della finestra; il
+// processo che riceveva le cartelle da fuori (aveva il mutex) lo resta (--principale), anche se la
+// finestra principale era già chiusa
+static std::string appRestartSave() { return tabsSaveText(); }
+static std::wstring appRestartArgs() { return g_instanceMutex ? L" --principale" : L""; }
 
 // --- la sessione in schede.txt -------------------------------------------------------------------
 // Il processo principale tiene in schede.txt tutte le sue finestre mentre si lavora (DESIGN §7, "Finestre

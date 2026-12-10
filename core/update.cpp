@@ -1,14 +1,29 @@
-// [z]f — aggiornamento automatico dalle Release di GitHub.
+// [z] — aggiornamento automatico dalle Release di GitHub, per ogni app della suite.
 //
 // Un thread a priorità bassa chiede a GitHub le Release (API pubblica, senza login), sceglie la
-// versione più alta del canale (stabili, o anche beta), scarica l'exe e la sua firma, controlla
-// dimensione, impronta SHA-256 (quella che dà GitHub) e firma ECDSA P-256 (chiave privata solo sul
-// PC di chi pubblica: strumenti\firma.cpp), poi lo mette al posto di quello in uso con due
-// rinomine (Windows permette di rinominare un exe in esecuzione): z-f.exe → z-f.old.exe, il nuovo
-// → z-f.exe. La versione nuova parte al prossimo avvio, o subito dalle opzioni ("Aggiorna"), che chiude e
-// riapre tutte le finestre di [z]f con le loro schede (riavvio-<pid>.txt, tabs.cpp).
+// versione più alta del canale (stabili, o anche beta) tra quelle dell'app (il prefisso del tag,
+// ZF_TAG), scarica l'exe e la sua firma, controlla dimensione, impronta SHA-256 (quella che dà
+// GitHub) e firma ECDSA P-256 (chiave privata solo sul PC di chi pubblica: strumenti\firma.cpp), poi
+// lo mette al posto di quello in uso con due rinomine (Windows permette di rinominare un exe in
+// esecuzione): z-f.exe → z-f.old.exe, il nuovo → z-f.exe. La versione nuova parte al prossimo avvio,
+// o subito dalle opzioni ("Aggiorna"), che chiude e riapre tutte le finestre dell'app, ognuna con il
+// suo stato (appRestartSave, riavvio-<pid>.txt).
 // Il thread dell'interfaccia non tocca mai la rete né il disco: riceve solo il risultato.
 // winhttp.dll e bcrypt.dll si caricano sul thread, al primo controllo (MSVC: /DELAYLOAD).
+// Dall'id.h dell'app: ZF_VERSION, ZF_NAME (nei testi), ZF_FILE (nei nomi dei file: z-f-1.2.0.exe),
+// ZF_REPO, ZF_TAG, ZF_TAG_OLD, ZF_TAG_RELEASE.
+
+// Percorso di questo eseguibile, anche oltre MAX_PATH; "" se non si riesce a leggerlo
+static std::wstring exePath() {
+    std::wstring b(MAX_PATH, L'\0');
+    for (int i = 0; i < 6; i++) { // fino a 32.768 caratteri, il massimo di un percorso
+        DWORD n = GetModuleFileNameW(nullptr, &b[0], (DWORD)b.size());
+        if (!n) return L"";
+        if (n < b.size()) { b.resize(n); return b; }
+        b.resize(b.size() * 2);
+    }
+    return L"";
+}
 
 // Le Release di tutta la suite, a pagine (updRun). Le copie di prima chiedono ancora Zyruel/-z-f:
 // GitHub risponde con un 301 verso il repository nuovo, e WinHTTP lo segue (D-013)
@@ -38,10 +53,9 @@ static struct Upd {
     double checkAt = 0;    // inizio dell'ultimo controllo: l'anello resta almeno un giro (drawUpdateIcon)
 } U;
 
-static UINT g_msgRestart = 0; // "riavviati con l'exe nuovo", tra le finestre di [z]f (RegisterWindowMessage)
 static volatile LONG g_restartAll = 0; // il processo si riavvia dopo un aggiornamento (restartBegin)
 
-static bool updBeta() { return A.updBeta >= 0 ? A.updBeta == 1 : wcschr(ZF_VERSION, L'-') != nullptr; }
+static bool updBeta() { return UI.updBeta >= 0 ? UI.updBeta == 1 : wcschr(ZF_VERSION, L'-') != nullptr; }
 
 static long long unixNow() {
     FILETIME ft;
@@ -200,7 +214,7 @@ static SemVer semverParse(std::string s) {
     return v;
 }
 
-// La versione dal tag di una Release di [z]f ("z-f-v1.2.0", o "v1.2.0" di prima di D-014); vuota
+// La versione dal tag di una Release dell'app ("z-f-v1.2.0", o "v1.2.0" di prima di D-014); vuota
 // per le Release delle altre app della suite ("z-t-v0.1.0"), che si ignorano
 static std::string tagVersion(const std::string& tag) {
     for (const wchar_t* w : { ZF_TAG, ZF_TAG_OLD }) {
@@ -246,8 +260,8 @@ static bool httpGet(const std::wstring& url, size_t maxBytes, bool api, std::str
     std::wstring host(uc.lpszHostName, uc.dwHostNameLength);
     std::wstring path = std::wstring(uc.lpszUrlPath, uc.dwUrlPathLength) + std::wstring(uc.lpszExtraInfo, uc.dwExtraInfoLength);
     // Proxy come il sistema; prima di Windows 8.1 c'era solo quello predefinito
-    HINTERNET s = WinHttpOpen(L"z-f/" ZF_VERSION, WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0);
-    if (!s) s = WinHttpOpen(L"z-f/" ZF_VERSION, WINHTTP_ACCESS_TYPE_DEFAULT_PROXY, WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0);
+    HINTERNET s = WinHttpOpen(ZF_FILE L"/" ZF_VERSION, WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0);
+    if (!s) s = WinHttpOpen(ZF_FILE L"/" ZF_VERSION, WINHTTP_ACCESS_TYPE_DEFAULT_PROXY, WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0);
     if (!s) { err = netError(GetLastError()); return false; }
     WinHttpSetTimeouts(s, ui::UPD_TIMEOUT, ui::UPD_TIMEOUT, ui::UPD_TIMEOUT, ui::UPD_TIMEOUT_READ);
     HINTERNET c = WinHttpConnect(s, host.c_str(), uc.nPort, 0);
@@ -373,7 +387,7 @@ static void updRun(std::unique_ptr<UpdJob> own) {
     double t0 = nowMs();
     // La versione più alta del canale, più nuova di questa. Le Release arrivano dalla più nuova, e
     // quelle delle altre app (o, per chi non vuole le beta, le beta) possono riempire una pagina
-    // intera: ci si ferma alla prima pagina con una Release di [z]f del canale, o con una non più
+    // intera: ci si ferma alla prima pagina con una Release dell'app del canale, o con una non più
     // nuova di questa (le pagine dopo sono più vecchie), al massimo UPD_PAGES
     SemVer cur = semverParse(toUtf8(ZF_VERSION)), best;
     JVal root;
@@ -392,7 +406,7 @@ static void updRun(std::unique_ptr<UpdJob> own) {
             SemVer v = semverParse(tagVersion(r.str("tag_name")));
             if (!v.ok) continue; // un'altra app, o un tag che non è una versione
             bool channel = !r.flag("prerelease") || j->beta, newer = semverCmp(v, cur) > 0;
-            // Ci si ferma anche a una Release di [z]f fuori dal canale ma non più nuova di questa:
+            // Ci si ferma anche a una Release dell'app fuori dal canale ma non più nuova di questa:
             // quelle dopo sono più vecchie. Se no chi non vuole le beta, finché escono solo beta,
             // scorrerebbe tutte le pagine a ogni controllo
             if (channel || !newer) seen = true;
@@ -409,7 +423,7 @@ static void updRun(std::unique_ptr<UpdJob> own) {
     j->page = fromUtf8(rel->str("html_url"));
     if (j->checkOnly) { j->st = UP_MANUAL; j->err = L"la build di prova non si sostituisce"; updFinish(j); return; }
     // L'exe e la sua firma tra i file della Release
-    std::string name = "z-f-" + ver + ".exe", exeUrl, sigUrl;
+    std::string name = toUtf8(ZF_FILE) + "-" + ver + ".exe", exeUrl, sigUrl;
     long long size = -1;
     uint8_t digest[32];
     bool haveDigest = false;
@@ -425,7 +439,7 @@ static void updRun(std::unique_ptr<UpdJob> own) {
         updFinish(j);
         return;
     }
-    // Un'altra finestra di [z]f ha già messo al suo posto la versione nuova
+    // Un'altra finestra dell'app ha già messo al suo posto la versione nuova
     std::wstring old = oldExeName(j->exe);
     std::string disk;
     uint8_t h[32];
@@ -457,12 +471,12 @@ static void updRun(std::unique_ptr<UpdJob> own) {
     // Accanto all'exe (stesso disco), poi lo scambio: due rinomine. Se la copia precedente è ancora
     // in uso (una finestra della versione di prima) non si può sostituire: se ne fa un'altra.
     std::wstring tmp = j->exe + L".nuovo";
-    if (!writeWhole(tmp, bin)) { j->err = L"la cartella di [z]f non è scrivibile"; updFinish(j); return; }
+    if (!writeWhole(tmp, bin)) { j->err = L"la cartella di " ZF_NAME L" non è scrivibile"; updFinish(j); return; }
     if (!MoveFileExW(j->exe.c_str(), old.c_str(), MOVEFILE_REPLACE_EXISTING)) {
         old = oldExeName(j->exe, (L"-" + std::to_wstring(GetTickCount64())).c_str());
         if (!MoveFileExW(j->exe.c_str(), old.c_str(), 0)) {
             DeleteFileW(tmp.c_str());
-            j->err = L"l'exe di [z]f non si può sostituire";
+            j->err = L"l'exe di " ZF_NAME L" non si può sostituire";
             updFinish(j);
             return;
         }
@@ -470,7 +484,7 @@ static void updRun(std::unique_ptr<UpdJob> own) {
     if (!MoveFileExW(tmp.c_str(), j->exe.c_str(), 0)) {
         MoveFileExW(old.c_str(), j->exe.c_str(), 0); // si rimette com'era
         DeleteFileW(tmp.c_str());
-        j->err = L"l'exe di [z]f non si può sostituire";
+        j->err = L"l'exe di " ZF_NAME L" non si può sostituire";
         updFinish(j);
         return;
     }
@@ -489,20 +503,20 @@ static void updCheck(bool manual) {
     if (U.base.empty()) { if (!manual) return; checkOnly = true; }
 #endif
     // Il controllo automatico lo fa solo la finestra principale (con il server di prova, ogni finestra)
-    if (!manual && (!A.updAuto || (!A.mainInstance && U.base.empty()))) return;
+    if (!manual && (!UI.updAuto || (!UI.mainInstance && U.base.empty()))) return;
     std::wstring exe = exePath();
-    if (exe.empty() || slowPath(exe)) { // su una condivisione: lo scambio lo farebbe la rete, a metà
-        if (manual) notice(L"[z]f è su un'unità di rete: gli aggiornamenti si scaricano a mano", false);
+    if (exe.empty() || appSlowPath(exe)) { // su una condivisione: lo scambio lo farebbe la rete, a metà
+        if (manual) notice(ZF_NAME L" è su un'unità di rete: gli aggiornamenti si scaricano a mano", false);
         return;
     }
-    std::unique_ptr<UpdJob> j(new UpdJob{ A.hwnd, U.gen = workGen(), updBeta(), manual, exe,
+    std::unique_ptr<UpdJob> j(new UpdJob{ UI.hwnd, U.gen = workGen(), updBeta(), manual, exe,
                                           U.base.empty() ? std::wstring(kUpdApi) : U.base + L"/releases.json" });
     j->checkOnly = checkOnly;
     if (!workStart<updRun>(j)) return;
     U.running = true;
     U.st = UP_CHECKING;
     U.checkAt = nowMs();
-    A.dirty = true;
+    UI.dirty = true;
 }
 
 static void onUpdate(UpdJob* j) {
@@ -516,75 +530,68 @@ static void onUpdate(UpdJob* j) {
     if (j->pages > 1) hitchLog("aggiornamento: pagine chieste", (unsigned)j->pages, 0); // un controllo lento per le pagine, non per la rete
     if (j->downloadMs > 0) hitchLog("aggiornamento: download", (unsigned)j->st, j->downloadMs);
     if (!j->err.empty()) hitchLog(("aggiornamento: " + toUtf8(j->err)).c_str(), (unsigned)j->st, 0); // il perché, per chi legge il registro
-    if (j->st != UP_ERROR) { A.updLast = unixNow(); settingsSave(); }
-    std::wstring v = L"[z]f " + j->version;
+    if (j->st != UP_ERROR) { UI.updLast = unixNow(); settingsSave(); }
+    std::wstring v = std::wstring(ZF_NAME L" ") + j->version;
     if (j->st == UP_READY) notice(v + L" è pronto: parte al prossimo avvio, o subito dalle opzioni", true);
     else if (j->st == UP_MANUAL) notice(L"C'è " + v + L", ma " + j->err + L": si scarica dalle opzioni", false);
-    else if (j->manual && j->st == UP_CURRENT) notice(L"[z]f " ZF_VERSION L" è l'ultima versione", true);
+    else if (j->manual && j->st == UP_CURRENT) notice(ZF_NAME L" " ZF_VERSION L" è l'ultima versione", true);
     else if (j->rejected) notice(v + L" scaricato e scartato: " + j->err, false);
     else if (j->manual) notice(L"Aggiornamenti non controllati: " + j->err, false);
-    A.dirty = true;
+    UI.dirty = true;
 }
 
-// Riavvio con l'exe nuovo: tutte le finestre di [z]f si chiudono, e il processo, finita l'ultima,
-// ne avvia uno solo che le riapre tutte, ognuna al suo posto e con le sue schede
-// (restartKeep, restartQueue, restartLaunch; la lettura in onStartTabs)
+// Riavvio con l'exe nuovo: tutte le finestre dell'app si chiudono, e il processo, finita l'ultima,
+// ne avvia uno solo che le riapre tutte, ognuna al suo posto e con il suo stato (restartKeep,
+// restartQueue, restartLaunch). Il processo nuovo riceve --riavvio=<pid> e --finestra=<posto> della
+// prima, più gli argomenti dell'app (appRestartArgs), e legge lui riavvio-<pid>.txt (in [z]f
+// sidebar.cpp e onStartTabs)
 static void restartBegin(bool clicked) {
-    if (A.restartOnExit || A.closePending) return;
+    if (UI.restartOnExit || UI.closePending) return;
     // Il processo si riavvia: anche una finestra che sta partendo adesso (Ctrl+N, una cartella da
     // fuori con finestre_separate), che il messaggio non raggiunge, si chiude per il riavvio (winRun).
     // Nel processo che ha cliccato il flag lo alza già updRestartAll, prima di avvisare le altre; qui
     // solo se questa si riavvia davvero (negli altri processi, la prima finestra che riceve il messaggio)
     InterlockedExchange(&g_restartAll, 1);
-    A.restartOnExit = true;
-    A.restartActive = clicked || GetForegroundWindow() == A.hwnd;
-    A.restartPlace.length = sizeof(WINDOWPLACEMENT);
-    GetWindowPlacement(A.hwnd, &A.restartPlace);
-    PostMessageW(A.hwnd, WM_CLOSE, 0, 0); // con operazioni sui file in corso aspetta che finiscano
+    UI.restartOnExit = true;
+    UI.restartActive = clicked || GetForegroundWindow() == UI.hwnd;
+    UI.restartPlace.length = sizeof(WINDOWPLACEMENT);
+    GetWindowPlacement(UI.hwnd, &UI.restartPlace);
+    PostMessageW(UI.hwnd, WM_CLOSE, 0, 0); // in [z]f, con operazioni sui file in corso aspetta che finiscano
 }
 
-// Le finestre di questo processo dal suo elenco; gli altri processi di [z]f (--new-window) si
+// Le finestre di questo processo dal suo elenco; gli altri processi dell'app (in [z]f --new-window) si
 // riavviano ognuno per sé, con il suo file
 static void updRestartAll() {
     InterlockedExchange(&g_restartAll, 1); // prima di winsEach: chi entra in g_wins dopo lo vede (winRun)
     othersPost(g_msgRestart, 0);
-    HWND me = A.hwnd;
+    HWND me = UI.hwnd;
     winsEach([me](HWND h, const std::shared_ptr<WinLive>&) { if (h != me) PostMessageW(h, g_msgRestart, 0, 0); });
     restartBegin(true);
 }
 
-// Clic sull'icona accanto alla versione nelle opzioni: aggiorna, apre la Release, o controlla di nuovo
-static void updAction() {
-    if (U.st == UP_READY) updRestartAll();
-    else if (U.st == UP_MANUAL && !U.page.empty()) shellOpenStart(U.page); // la Release nel browser, su un thread
-    else updCheck(true);
-}
-
 // Le finestre del processo che si riaprono dopo l'aggiornamento, la principale per prima: la
-// riapre la riga di comando (restartLaunch), le altre lei (riavvio-<pid>.txt, onStartTabs)
+// riapre la riga di comando (restartLaunch), le altre lei (riavvio-<pid>.txt)
 struct RestartWin {
-    std::wstring place; // "sinistra,alto,destra,basso,stato,primo piano" (placeParse, core/windows.cpp)
+    std::wstring place; // "sinistra,alto,destra,basso,stato,primo piano" (placeText, placeParse)
     bool main;          // la finestra principale: va per prima
-    std::string tabs;   // tabsSaveText
+    std::string tabs;   // lo stato della finestra, dall'app (appRestartSave; in [z]f le schede)
 };
 static std::vector<RestartWin> g_restartWins; // con g_restartLock: le scrivono i thread delle finestre
 static SRWLOCK g_restartLock = SRWLOCK_INIT;
-// Il processo riceveva le cartelle da fuori (aveva il mutex): quello nuovo anche (--principale),
-// pure se la finestra principale era già chiusa. Con g_restartLock
-static bool g_restartMainProc = false;
+static std::wstring g_restartArgs;            // con g_restartLock: gli argomenti dell'app (appRestartArgs)
 
-// WM_DESTROY di una finestra che si chiude per il riavvio: dove era, e le sue schede
+// WM_DESTROY di una finestra che si chiude per il riavvio: dove era, e il suo stato
 static void restartKeep() {
-    if (!A.restartOnExit) return;
-    RestartWin w{ placeText(A.restartPlace, A.restartActive), A.mainInstance, tabsSaveText() };
+    if (!UI.restartOnExit) return;
+    RestartWin w{ placeText(UI.restartPlace, UI.restartActive), UI.mainInstance, appRestartSave() };
     AcquireSRWLockExclusive(&g_restartLock);
     g_restartWins.insert(w.main ? g_restartWins.begin() : g_restartWins.end(), std::move(w));
-    // Prima di winsClosing: il mutex lo chiude l'ultima finestra, dopo il suo restartKeep
-    if (g_instanceMutex) g_restartMainProc = true;
+    std::wstring args = appRestartArgs(); // finché la finestra c'è: in [z]f il mutex lo chiude l'ultima, dopo questo
+    if (!args.empty()) g_restartArgs = std::move(args);
     ReleaseSRWLockExclusive(&g_restartLock);
 }
 
-// Fine processo, prima di saveFlush: le schede di tutte le finestre in riavvio-<pid>.txt, quelle
+// Fine processo, prima di saveFlush: lo stato di tutte le finestre in riavvio-<pid>.txt, quello
 // delle altre dopo la loro riga "finestra=". true se il processo si riapre
 static bool restartQueue() {
     if (g_restartWins.empty()) return false; // le finestre sono finite: nessun altro thread scrive
@@ -592,14 +599,11 @@ static bool restartQueue() {
     return true;
 }
 
-// Fine processo, dopo saveFlush: [z]f si riapre con l'exe nuovo, la prima finestra dov'era
+// Fine processo, dopo saveFlush: l'app si riapre con l'exe nuovo, la prima finestra dov'era
 static void restartLaunch() {
     std::wstring exe = exePath();
-    const RestartWin& w = g_restartWins[0];
-    wchar_t b[160];
-    _snwprintf(b, 159, L" --riavvio=%lu --finestra=%s%s", GetCurrentProcessId(), w.place.c_str(), g_restartMainProc ? L" --principale" : L"");
-    b[159] = 0;
-    std::wstring cmd = L"\"" + exe + L"\"" + b;
+    std::wstring cmd = L"\"" + exe + L"\" --riavvio=" + std::to_wstring(GetCurrentProcessId()) + L" --finestra=" +
+                       g_restartWins[0].place + g_restartArgs;
     STARTUPINFOW si = {};
     si.cb = sizeof(si);
     PROCESS_INFORMATION pi;
@@ -637,22 +641,22 @@ static void updCleanRun(std::unique_ptr<UpdClean> c) {
 
 static void updStartup() {
     std::wstring exe = exePath();
-    if (!exe.empty() && !slowPath(exe)) {
-        std::unique_ptr<UpdClean> c(new UpdClean{ A.hwnd, exe, A.restartPid });
+    if (!exe.empty() && !appSlowPath(exe)) {
+        std::unique_ptr<UpdClean> c(new UpdClean{ UI.hwnd, exe, UI.restartPid });
         workStart<updCleanRun>(c);
     }
     // Con --aggiorna-da (prove) il controllo parte quasi subito e non aspetta un giorno dall'ultimo
-    if (!U.base.empty()) A.updLast = 0;
-    SetTimer(A.hwnd, 15, U.base.empty() ? ui::UPD_DELAY : ui::UPD_DELAY_TEST, nullptr);
+    if (!U.base.empty()) UI.updLast = 0;
+    SetTimer(UI.hwnd, TIMER_UPD, U.base.empty() ? ui::UPD_DELAY : ui::UPD_DELAY_TEST, nullptr);
 }
 
 static void updOnTimer() { // ogni tanto: un giorno dopo l'ultimo controllo se ne fa un altro
-    SetTimer(A.hwnd, 15, ui::UPD_TICK, nullptr);
-    if (unixNow() - A.updLast >= ui::UPD_EVERY) updCheck(false);
+    SetTimer(UI.hwnd, TIMER_UPD, ui::UPD_TICK, nullptr);
+    if (unixNow() - UI.updLast >= ui::UPD_EVERY) updCheck(false);
 }
 
 static void onUpdClean() {
-    notice(L"Aggiornato a [z]f " ZF_VERSION, true);
+    notice(L"Aggiornato a " ZF_NAME L" " ZF_VERSION, true);
 }
 
 // --- disegno --------------------------------------------------------------------------------
@@ -663,7 +667,7 @@ static float updIconW() { return (float)FI.lineH; }
 static void drawUpdateIcon(float x, float y, float w, float h, float k) {
     // Un controllo dura 300–800 ms, meno di un giro: l'anello resta fino al giro intero, se no si
     // vedrebbe solo un lampo. Senza animazioni l'anello è fermo, e il risultato si mostra subito
-    bool spin = U.st == UP_CHECKING || (A.animations && U.checkAt > 0 && nowMs() - U.checkAt < ui::SPIN_PERIOD);
+    bool spin = U.st == UP_CHECKING || (UI.animations && U.checkAt > 0 && nowMs() - U.checkAt < ui::SPIN_PERIOD);
     if (spin) { drawSpinner(x + w * 0.5f, y + h * 0.5f, floorf(FI.lineH * ui::SPIN_SIZE), fadeA(C_DIM, k)); return; }
     uint32_t cp = IC_SYNC, col = C_FAINT;
     if (U.st == UP_CURRENT) { cp = IC_DONE; col = C_DIM; }
@@ -675,15 +679,15 @@ static bool updBadge() { return U.st == UP_READY || U.st == UP_MANUAL; }
 
 // Testo della versione nel piede delle opzioni e nel tooltip di ⚙
 static std::wstring updMenuLabel() {
-    if (U.st == UP_READY) return L"Aggiorna a [z]f " + U.version;
-    if (U.st == UP_MANUAL) return L"Scarica [z]f " + U.version;
-    return L"[z]f " ZF_VERSION;
+    if (U.st == UP_READY) return L"Aggiorna a " ZF_NAME L" " + U.version;
+    if (U.st == UP_MANUAL) return L"Scarica " ZF_NAME L" " + U.version;
+    return ZF_NAME L" " ZF_VERSION;
 }
 
 // "oggi alle 10:42", "ieri alle 18:05", "il 25/11 alle 9:30"
 static std::wstring updLastText() {
-    if (A.updLast <= 0) return L"";
-    uint64_t t = (uint64_t)(A.updLast + 11644473600LL) * 10000000ULL;
+    if (UI.updLast <= 0) return L"";
+    uint64_t t = (uint64_t)(UI.updLast + 11644473600LL) * 10000000ULL;
     FILETIME ft = { (DWORD)t, (DWORD)(t >> 32) }, lt, nowFt, nowLt;
     SYSTEMTIME s, n;
     if (!FileTimeToLocalFileTime(&ft, &lt) || !FileTimeToSystemTime(&lt, &s)) return L"";

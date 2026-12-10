@@ -3,10 +3,6 @@
 // mostrarlo e il suo contenuto li decide l'app (appTipBuild, con tipRow). Prima di questo file l'app
 // definisce TooltipExtra: i campi suoi (vuota se non ne ha).
 
-// I timer del tooltip, nella finestra: il mouse fermo abbastanza, le informazioni che tardano. L'app
-// non usa questi numeri per i suoi timer
-enum { TIMER_TIP = 5, TIMER_TIP_INFO = 6 };
-
 // Coppie etichetta / valore (etichetta vuota: nota). In [z]f le stesse righe nel tooltip e nell'anteprima.
 typedef std::vector<std::pair<std::wstring, std::wstring>> InfoRows;
 static void infoRow(InfoRows& rows, const wchar_t* label, const std::wstring& value) {
@@ -44,6 +40,25 @@ static void tipShow() {
     if (!T.visible) T.shownAt = nowMs();
     T.visible = true;
     UI.dirty = true;
+}
+
+// TIMER_TIP (uiWndProc): il mouse è fermo da abbastanza. L'app può prima chiedere informazioni su un
+// thread (appTipWait): se tardano, dopo TIP_INFO_WAIT si mostra quello che c'è (TIMER_TIP_INFO)
+static void tipOnTimer() {
+    KillTimer(UI.hwnd, TIMER_TIP);
+    if (!T.kind) return;
+    if (appTipWait()) {
+        T.waiting = true;
+        SetTimer(UI.hwnd, TIMER_TIP_INFO, ui::TIP_INFO_WAIT, nullptr);
+        return;
+    }
+    tipShow();
+}
+
+// TIMER_TIP_INFO (uiWndProc): le informazioni tardano
+static void tipOnInfoTimer() {
+    if (T.waiting) tipShow();
+    KillTimer(UI.hwnd, TIMER_TIP_INFO);
 }
 
 static void drawTooltip() {

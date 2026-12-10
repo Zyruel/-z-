@@ -390,7 +390,6 @@ static thread_local DestroyParts t_destroy; // della finestra: una per thread (D
 // I messaggi della finestra di [z]f, dopo quelli comuni del motore (uiWindowProc, che misura anche
 // il tempo di ognuno: core/loop.cpp)
 static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
-    if (msg == g_msgRestart && msg) { restartBegin(false); return 0; } // un'altra finestra ha cliccato "Aggiorna"
     if (msg == g_msgSeparate && msg) { A.separateWindows = wp != 0; A.dirty = true; return 0; } // l'interruttore in un altro processo
     if (msg == g_msgMenu && msg) { winOpenMenu((int)(short)LOWORD(lp), (int)(short)HIWORD(lp)); return 0; } // il menu del launcher (l'icona, --menu)
     if (msg == g_msgLaunch && msg) { launcherCommand((int)wp); return 0; } // una voce fissa del menu del launcher: Nuova finestra, Opzioni…
@@ -496,12 +495,6 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         return 0;
     case WM_APP_SETTINGS:
         settingsFromOther((std::string*)lp, (uint64_t)wp);
-        return 0;
-    case WM_APP_UPDATE:
-        onUpdate((UpdJob*)lp);
-        return 0;
-    case WM_APP_UPDCLEAN:
-        onUpdClean();
         return 0;
     case WM_APP_NET:
         onNetDone((NetJob*)lp);
@@ -615,9 +608,6 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     case WM_APP_DIRCHANGED:
         watchDeliver(WM_APP_DIRCHANGED, (uint64_t)wp, lp);
         return 0;
-    case WM_APP_ICON:
-        onIconResults();
-        return 0;
     case WM_APP_DIRMOVED:
         watchDeliver(WM_APP_DIRMOVED, (uint64_t)wp, lp);
         return 0;
@@ -653,13 +643,11 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         return 0;
     }
     case WM_TIMER:
-        if (wp == TIMER_TIP) { tipOnTimer(); return 0; }
         if (wp == 7) { crumbOnTimer(); return 0; }
         if (wp == 8) { dragTick(); return 0; }
         if (wp == 10) { mqTick(); return 0; }
         if (wp == 20) { pvSelTick(); return 0; } // selezione del testo dell'anteprima trascinata oltre i bordi
         if (wp == 11 || wp == 12) { previewOnTimer(wp); return 0; }
-        if (wp == TIMER_TIP_INFO) { if (T.waiting) tipShow(); KillTimer(hwnd, TIMER_TIP_INFO); return 0; }
         if (wp == 1) panesNoticeTimer(); // un avviso scaduto, in qualunque riquadro
         if (wp == 2) { KillTimer(hwnd, 2); panesLoadingTimer(); } // un altro riquadro che carica: anche il suo "caricamento…"
         if (wp == 9) KillTimer(hwnd, 9); // "Vai a": cartella lenta da leggere, si mostra "caricamento…"
@@ -668,11 +656,10 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         if (wp == 23) { sessionOnTimer(); return 0; } // schede.txt dopo una serie di cambi
         if (wp == 24) { sessionReopenOver(); return 0; } // finestre riaperte dopo un crash: di nuovo "aperto="
         if (wp == 3) panesWatchTimer(3); // le liste che aspettano una rilettura, in ogni riquadro
-        // 4 e 13 (TIMER_GPU, TIMER_GPU_LOST): del motore (uiWndProc)
+        // dal 101 (TIMER_GPU, TIMER_TIP, TIMER_UPD…): del motore, li gestisce uiWndProc (core/base.h)
         if (wp == 18) { KillTimer(hwnd, 18); g_sizeRefilter = false; if (viewUsesDirTotals()) refilterQuiet(); return 0; } // totali di cartelle arrivati, col filtro o i gruppi per Dimensione
         if (wp == 19) { onDayChange(false); return 0; } // mezzanotte: filtri e gruppi per data
         if (wp == 14) { zipOnTimer(); return 0; } // estrazione da uno zip che dura
-        if (wp == 15) { updOnTimer(); return 0; } // aggiornamento: un controllo al giorno
         if (wp == 17) { panesWatchTimer(17); return 0; } // cartella dell'anteprima cambiata: al massimo una rilettura ogni WATCH_BATCH
         A.dirty = true;
         return 0;

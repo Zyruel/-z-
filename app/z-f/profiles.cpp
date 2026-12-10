@@ -3,7 +3,7 @@
 //
 // profili.txt in %APPDATA%\z-f, modificabile a mano: un blocco per profilo che comincia con
 // "profilo=<nome>"; poi una parte per finestra, la prima quella che ha salvato e le altre dall'alto
-// in basso, ognuna con "finestra=<posto>" (placeText, tabs.cpp), l'anteprima con le chiavi di
+// in basso, ognuna con "finestra=<posto>" (placeText, core/windows.cpp), l'anteprima con le chiavi di
 // impostazioni.txt (panePrevText) e le schede come in schede.txt ("attiva=<n>",
 // "scheda=<cartella>|<voce selezionata>", tabsSerialize); una finestra con più riquadri ha l'albero
 // ("riquadri=") e un blocco per riquadro, ognuno con la sua anteprima e le sue schede (formato in

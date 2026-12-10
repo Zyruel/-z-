@@ -27,7 +27,7 @@ Regole che valgono per tutta la procedura:
 ## Le app
 
 Ogni app ha la sua versione e le sue Release nello stesso repository, riconosciute dal prefisso
-del tag (D-013, D-014 in `locale/decisioni.md`): il suo `update.cpp` guarda solo quelle.
+del tag (D-013, D-014 in `locale/decisioni.md`): `core/update.cpp`, comune, guarda solo quelle con lo `ZF_TAG` dell'app.
 
 | App | Versione | Prefisso del tag | File della Release | Note |
 | --- | --- | --- | --- | --- |
@@ -40,13 +40,14 @@ Nei comandi qui sotto `$V` è la versione (`1.0.0-beta.4`), senza prefisso, e `$
 il prefisso dell'app più la versione (`v1.0.0-beta.14`, poi `z-f-v1.0.0-beta.15`).
 
 **Il rilascio ponte di [z]f (D-014).** Le copie di [z]f fino alla 1.0.0-beta.13 riconoscono solo
-i tag `v…`; dal prompt 070 [z]f legge anche `z-f-v…` (`tagVersion` in `app/z-f/update.cpp`). Il
+i tag `v…`; dal prompt 070 [z]f legge anche `z-f-v…` (`tagVersion`, in `core/update.cpp` dal
+prompt 081, prima in `app/z-f/update.cpp`: il controllo li guarda tutti e due). Il
 primo rilascio con quel codice è il ponte ed esce ancora con `v$V`; i successivi con `z-f-v$V`.
 Quale dei due è questo rilascio lo dice il codice dell'ultimo tag di [z]f:
 
 ```
 last=$(git tag -l 'v*' 'z-f-v*' --sort=-creatordate | head -1)
-git grep -q tagVersion "$last" -- app/z-f/update.cpp && echo "ponte già uscito" || echo "questo è il ponte"
+git grep -q tagVersion "$last" -- app/z-f/update.cpp core/update.cpp && echo "ponte già uscito" || echo "questo è il ponte"
 ```
 
 - **Questo è il ponte:** `$T` = `v$V`, `ZF_TAG_RELEASE` resta `ZF_TAG_OLD`, e le note della
@@ -196,7 +197,7 @@ Se `build/firma.exe` non c'è, si compila prima: `cmd //c '.\build.bat firma'`.
   `%LOCALAPPDATA%` virtualizzata (nella cartella del pacchetto dell'app): la chiave usata per i
   rilasci è lì. Se `firma` dice "Nessuna chiave" (sessione cloud, altro PC, cartella diversa) **ci si
   ferma** e lo si dice a Zyruel. **Mai `firma nuova`:** con una chiave diversa da quella in
-  `app\z-f\update.cpp` (`kUpdKey`) gli exe già distribuiti rifiutano l'aggiornamento.
+  `core\update.cpp` (`kUpdKey`) gli exe già distribuiti rifiutano l'aggiornamento.
 
 ## 7. Commit "Versione $V" su `dev`
 

@@ -3,8 +3,8 @@
 // che si apre o si riapre al suo posto. Ogni finestra vive sul suo thread con il suo ciclo dei
 // messaggi (core/loop.cpp); come si apre e cosa contiene lo decide l'app (in [z]f winRun, main.cpp).
 
-// Una finestra del processo (g_wins). WinLive è la parte dello stato della finestra che leggono i
-// thread: per ora dell'app (in [z]f messaggi.h), finché le icone non passano al motore
+// Una finestra del processo (g_wins). WinLive (core/work.h) è la parte dello stato della finestra
+// che leggono i thread; i campi dell'app sono in WinLiveExtra
 struct WinEntry { HWND hwnd; std::shared_ptr<WinLive> live; };
 
 // Le finestre vive, per i messaggi a tutte (impostazioni, profili scritti), anche dai thread di
@@ -14,8 +14,15 @@ struct WinEntry { HWND hwnd; std::shared_ptr<WinLive> live; };
 static std::vector<WinEntry> g_wins;  // con g_winsLock
 static CRITICAL_SECTION g_winsLock;
 
+// "Riavviati con l'exe nuovo" (core/update.cpp), tra le finestre dell'app anche di altri processi:
+// registrato col nome dell'app (ZF_ID), così le build di prova non parlano con quelle vere
+static UINT g_msgRestart = 0;
+
 // Una volta per processo, prima della prima finestra
-static void winsInit() { InitializeCriticalSection(&g_winsLock); }
+static void winsInit() {
+    InitializeCriticalSection(&g_winsLock);
+    g_msgRestart = RegisterWindowMessageW(ZF_ID L".riavvio");
+}
 
 static void winsEach(const std::function<void(HWND, const std::shared_ptr<WinLive>&)>& f) {
     EnterCriticalSection(&g_winsLock);
@@ -38,6 +45,7 @@ static std::string g_setShared;
 // vale per tutte com'è l'ultima in quest'ordine, che è anche quello di g_setShared (UI.setSeq)
 static uint64_t g_setSeq = 0;
 ZF_WORK(WM_APP_SETTINGS, std::string) // le righe cambiate in un'altra finestra
+static void settingsMerge(std::string& into, const std::string& lines); // core/settings.cpp, dopo (usa winsShare)
 
 // Le righe cambiate in questa finestra (settingsShare) a tutte le altre (wParam: il numero d'ordine).
 // Torna il numero d'ordine del cambio
@@ -75,8 +83,8 @@ struct WinStart : WinStartExtra {
 };
 
 // Posizione e stato di una finestra da riaprire: "sinistra,alto,destra,basso,stato,primo piano"
-// (stato 1 ingrandita, 2 ridotta a icona), scritto dall'app (in [z]f placeText: --finestra=, il
-// riavvio dopo un aggiornamento, schede.txt dopo un crash, un profilo)
+// (stato 1 ingrandita, 2 ridotta a icona), scritto da placeText (--finestra= del riavvio dopo un
+// aggiornamento; in [z]f anche schede.txt dopo un crash, un profilo)
 static bool placeParse(const wchar_t* p, WinStart& s) {
     long v[6];
     int n = 0;
@@ -109,4 +117,36 @@ static void winPlaceSet(const std::wstring& place, HWND behind) {
     HWND fgBefore = GetForegroundWindow();
     SetWindowPlacement(UI.hwnd, &wp);
     winPutBehind(behind, fgBefore);
+}
+
+// Dove è la finestra, per riaprirla lì, nel formato di placeParse. Per il riavvio (restartKeep) e, in
+// [z]f, per schede.txt e i profili
+static std::wstring placeText(const WINDOWPLACEMENT& p, bool active) {
+    const RECT& r = p.rcNormalPosition;
+    int state = p.showCmd == SW_SHOWMAXIMIZED ? 1 : p.showCmd == SW_SHOWMINIMIZED ? 2 : 0;
+    wchar_t b[96];
+    _snwprintf(b, 95, L"%ld,%ld,%ld,%ld,%d,%d", r.left, r.top, r.right, r.bottom, state, active ? 1 : 0);
+    b[95] = 0;
+    return b;
+}
+
+// Il testo di più finestre, per schede.txt e riavvio-<pid>.txt: le schede della prima, poi ogni altra
+// dopo la sua riga "finestra=<posto>" (in [z]f letto da onStartTabs). W ha place e tabs (RestartWin;
+// in [z]f anche SessionWin)
+template <class W> static std::string winsSerialize(const std::vector<W>& w) {
+    std::string d = w.empty() ? std::string() : w[0].tabs;
+    for (size_t i = 1; i < w.size(); i++) d += "finestra=" + toUtf8(w[i].place) + "\r\n" + w[i].tabs;
+    return d;
+}
+
+// Le finestre dell'app (classe ZF_ID) degli altri processi di questo exe (in [z]f aperti con
+// --new-window, o una versione di prima ancora aperta): quelle di questo processo hanno l'elenco (winsEach) e le impostazioni
+// (winsShare), questi solo un messaggio registrato
+static void othersPost(UINT msg, WPARAM wp) {
+    DWORD me = GetCurrentProcessId();
+    for (HWND w = nullptr; (w = FindWindowExW(nullptr, w, ZF_ID, nullptr)) != nullptr;) {
+        DWORD pid = 0;
+        GetWindowThreadProcessId(w, &pid);
+        if (pid != me) PostMessageW(w, msg, wp, 0);
+    }
 }

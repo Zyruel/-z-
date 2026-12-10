@@ -277,18 +277,6 @@ static void winHidden(bool on) {
 // Dopo winsClosing (e winHidden(false) di una finestra che era nascosta): nessuna finestra visibile resta
 static bool winsShownLast() { return InterlockedCompareExchange(&g_winsOpen, 0, 0) - InterlockedCompareExchange(&g_winsHidden, 0, 0) <= 0; }
 
-// Le finestre di [z]f degli altri processi di questo exe (aperti con --new-window, o una versione di
-// prima ancora aperta): quelle di questo processo hanno l'elenco (winsEach) e le impostazioni
-// (winsShare), questi solo un messaggio registrato
-static void othersPost(UINT msg, WPARAM wp) {
-    DWORD me = GetCurrentProcessId();
-    for (HWND w = nullptr; (w = FindWindowExW(nullptr, w, ZF_ID, nullptr)) != nullptr;) {
-        DWORD pid = 0;
-        GetWindowThreadProcessId(w, &pid);
-        if (pid != me) PostMessageW(w, msg, wp, 0);
-    }
-}
-
 // Una finestra in più che non parte: l'avviso nella finestra che l'ha chiesta (startFailed). e 0:
 // nessun codice di Windows
 static void winStartFailed(const WinStart& s, DWORD e, const wchar_t* fail) {
@@ -590,12 +578,9 @@ static void winOpenPlaced(const std::wstring& place, std::vector<std::wstring> l
 // Durante il nostro trascinamento, o sopra di noi quello di un altro, il passaggio alla GPU aspetta
 static bool appBusy() { return DD.own || DD.over; }
 
-// La finestra è su un device nuovo: l'atlante delle icone passa com'è dal device di prima (kept) o si
-// rifà al primo uso; la texture dell'anteprima, quelle dei riquadri non attivi e le miniature tornano
-// dalle copie in RAM
-static void appDeviceChanged(Gfx& old, bool kept) {
-    if (kept) gfxCopyRows(old, old.iconAtlas, G, G.iconAtlas, (UINT)iconRowsUsed());
-    else iconsForget();
+// La finestra è su un device nuovo (glifi e icone li ha già sistemati il motore): la texture
+// dell'anteprima, quelle dei riquadri non attivi e le miniature tornano dalle copie in RAM
+static void appDeviceChanged(Gfx&, bool) {
     previewUpload();
     panesDeviceChanged();
     thumbsDeviceChanged();
@@ -682,7 +667,6 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
     s.mainInstance = !newWindow || principal;
     g_sessionProc = s.mainInstance ? 1 : 0; // le sue finestre in schede.txt mentre si lavora (tabs.cpp)
     if (principal) g_instanceMutex = CreateMutexW(nullptr, FALSE, L"Local\\" ZF_ID L"-istanza");
-    g_msgRestart = RegisterWindowMessageW(ZF_ID L".riavvio");
     g_msgSeparate = RegisterWindowMessageW(ZF_ID L".finestre-separate");
 
     hitchLog("--- avvio", GetCurrentProcessId(), 0);
@@ -719,8 +703,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
     HDC sdc = GetDC(nullptr);
     g_sysScale = GetDeviceCaps(sdc, LOGPIXELSX) / 96.0f;
     ReleaseDC(nullptr, sdc);
-    InitializeCriticalSection(&g_saveLock);
-    InitializeCriticalSection(&g_writeLock);
+    saveInit();
     winsInit();
     g_winsGone = CreateEventW(nullptr, TRUE, FALSE, nullptr);
 

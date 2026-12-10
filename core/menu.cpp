@@ -109,7 +109,7 @@ static void menuPlace(float cx, float cy, bool fromKeyboard, double t0) {
         if (it.icon) icons = true;
         h += m.ih;
     }
-    m.iconW = icons ? (float)appIconSize() + px(ui::GAP_M) : 0;
+    m.iconW = icons ? (float)I.size + px(ui::GAP_M) : 0;
     m.w = floorf(std::min((float)G.w - px(ui::GAP_S), lw + kw + m.iconW + m.pad * 2 + (kw > 0 ? px(ui::MENU_KEYS_GAP) : 0)));
     // Troppe voci per la finestra: si mostrano quelle che stanno e si scorre (voce per voce). Senza
     // separatori il menu è alto un numero intero di voci; con i separatori quante se ne vedono cambia

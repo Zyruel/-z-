@@ -56,14 +56,15 @@ Fette (ogni nome è `app/z-f/<nome>.cpp`, salvo dove c'è la cartella o l'estens
 
 - **A**: tutto `core/` (`base.h`, `work.h`, `theme.h`, `ui.h`, `anim.h`, `app-richiami.h`,
   `draw.cpp`, `menu.cpp`, `notice.h`, `tooltip.cpp`, `gfx.cpp`, `text.cpp`, `stats.cpp`,
-  `chrome.cpp`, `windows.cpp`, `hybrid.cpp`, `loop.cpp`, `shader.hlsl`), con le sole regole comuni
+  `chrome.cpp`, `windows.cpp`, `hybrid.cpp`, `loop.cpp`, `icons.cpp`, `shortcuts.cpp`,
+  `settings.cpp`, `update.cpp`, `shader.hlsl`), con le sole regole comuni
   (sezione 3, "Comuni e di [z]f"); di [z]f `main`, `launcher`, `app`, `app.h`, `menu-extra.h`,
   `win-extra.h`, `id.h`, `messaggi.h`, `theme.h`, `render`, `chrome`, `settings`, `integration`,
   `columns`;
 - **B**: `input`, `listmouse`, `menu`, `options`, `goto`, `tooltip-extra.h`, `tooltip`, `sidebar`,
   `crumbs`, `tabs`, `tabdrag`, `panes`, `profiles`;
 - **C**: `listing`, `watch`, `icons`, `thumbs`, `preview`, `dirsize`, `links`, `lnk`;
-- **D**: `fileops`, `shell`, `drag`, `zip`, `zipout`, `filedlg`, `update`, `runcmd`, più la
+- **D**: `fileops`, `shell`, `drag`, `zip`, `zipout`, `filedlg`, `runcmd`, più la
   coerenza dei documenti (sezione 3, *documenti*).
 
 **Ricalcolare le fette** se in `app/z-f/z-f.cpp` (l'elenco dei moduli, in ordine di dipendenza) c'è
@@ -104,8 +105,10 @@ Interazione, tranne "I dati della versione prima", che parla dei file di `%APPDA
 (duplicati, commenti, `shader.hlsl`, codice morto); Documenti. Sono solo di [z]f: Percorsi lenti,
 Zip e Collegamenti (Correttezza), Voci della lista con `rowH` (Coerenza), Operazioni sui file,
 File di [z]f e Scorciatoie (Pulizia), I dati della versione prima (Interazione). In `core/` non
-c'è niente di [z]f: un nome di [z]f (`A.`, `ZF_VERSION`, `WinLive`, un `WM_APP_*` di
-`messaggi.h`) in una riga di codice di `core/` è una segnalazione (D-012).
+c'è niente di [z]f: un nome di [z]f (`A.`, un campo di `WinLiveExtra`, un `WM_APP_*` di
+`messaggi.h`, "[z]f" o "z-f" scritti in un testo invece di `ZF_NAME` o `ZF_FILE`) in una riga di
+codice di `core/` è una segnalazione (D-012). Le macro di `id.h` (`ZF_VERSION`, `ZF_ID`,
+`ZF_NAME`…) le definisce ogni app per il motore: non lo sono.
 
 ### Repository pubblico (va sistemato prima di un push)
 
@@ -308,7 +311,7 @@ provare solo a mano va anche in `prove\da-verificare.md`.
 - Ogni modulo di `app/z-f/z-f.cpp` è nella tabella dei moduli di `docs/z-f/ARCHITETTURA.md`, e viceversa.
 - I valori citati in DESIGN.md (`PAD_X` 12, `R_M` 8…) coincidono con `theme.h`.
 - Le opzioni di `impostazioni.txt` elencate in ARCHITETTURA coincidono con quelle lette in
-  `settings.cpp`.
+  `core/settings.cpp` (le chiavi del motore) e in `settings.cpp` (quelle di [z]f).
 - **Niente storia in DESIGN e ARCHITETTURA** (`docs/README.md`, righe dei due file): la regola
   scritta non è bastata, ARCHITETTURA è raddoppiata in tre rilasci. La parte meccanica la trova
   `python .claude/skills/controllo/documenti.py [ref]` (così legge e basta): con `cambiati` sulle

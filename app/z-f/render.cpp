@@ -25,7 +25,6 @@ static void appItemIcon(int icon, const std::wstring* iconPath, bool dim, float 
                                                 : iconForKey(L"<dir>", L"cartella", FILE_ATTRIBUTE_DIRECTORY, true, false);
     if (ie) drawIcon(x, y + floorf((ih - I.size) * 0.5f), *ie, fadeA(dim ? C_ICON_HIDDEN : C_ICON, k));
 }
-static int appIconSize() { return I.size; }
 
 // Griglia: nome su GRID_NAME_LINES righe centrate in [x, x + w]. Va a capo dopo l'ultimo spazio,
 // trattino o trattino basso che ci sta, o prima dell'ultimo punto (l'estensione va sotto);
