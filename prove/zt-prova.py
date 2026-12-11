@@ -8,8 +8,10 @@
 #   python -I -X utf8 prove\zt-prova.py filtro <testo>     scrive il filtro (WM_CHAR)
 #   python -I -X utf8 prove\zt-prova.py tasto <vk> [alt|ripeti]   un tasto (WM_KEYDOWN; ripeti: tenuto premuto, con le ripetizioni; i modificatori solo per GetKeyState: vedi sotto)
 #   python -I -X utf8 prove\zt-prova.py destro <x> <y>     il tasto destro (WM_CONTEXTMENU) nel punto x y dell'area interna
-#   python -I -X utf8 prove\zt-prova.py clic <x> <y>       un clic sinistro nel punto
+#   python -I -X utf8 prove\zt-prova.py clic <x> <y> [ctrl]   un clic sinistro nel punto
+#   python -I -X utf8 prove\zt-prova.py trascina <x0> <y0> <x1> <y1>   preme in (x0, y0), si sposta in (x1, y1), rilascia
 #   python -I -X utf8 prove\zt-prova.py muovi <x> <y>     il mouse nel punto, fermo (il tooltip compare dopo mezzo secondo)
+#   python -I -X utf8 prove\zt-prova.py msg <msg> <wp> <lp>   un messaggio qualsiasi (tasto destro 0x204 e 0x205, WM_CONTEXTMENU 0x7B con lp 0xFFFFFFFF: Maiusc+F10)
 #   python -I -X utf8 prove\zt-prova.py doppio <x> <y>     un doppio clic sinistro nel punto
 #   python -I -X utf8 prove\zt-prova.py foto <file.png>    cattura la finestra di prova
 #   python -I -X utf8 prove\zt-prova.py vivi               i processi di prova ancora vivi, con PID e nome della finestra
@@ -25,17 +27,26 @@ K = ctypes.windll.kernel32
 U.FindWindowW.restype = W.HWND
 U.GetWindowThreadProcessId.argtypes = [W.HWND, ctypes.POINTER(W.DWORD)]
 U.PostMessageW.argtypes = [W.HWND, W.UINT, W.WPARAM, W.LPARAM]
+K.OpenProcess.restype = W.HANDLE  # senza, l'handle si tronca a 32 bit
+K.OpenProcess.argtypes = [W.DWORD, W.BOOL, W.DWORD]
+K.CloseHandle.argtypes = [W.HANDLE]
+K.TerminateProcess.argtypes = [W.HANDLE, W.UINT]
+K.GetExitCodeProcess.argtypes = [W.HANDLE, ctypes.POINTER(W.DWORD)]
+K.QueryFullProcessImageNameW.argtypes = [W.HANDLE, W.DWORD, W.LPWSTR, ctypes.POINTER(W.DWORD)]
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ZT = os.path.join(ROOT, "build", "z-t-dev.exe")
 PP = os.path.join(ROOT, "build", "processo-prova.exe")
 STATE = os.path.join(ROOT, "build", "zt-prova-stato.txt")  # i PID che questa prova ha avviato
 STOP = os.path.join(ROOT, "build", "processo-prova.fine")   # il file che dice ai processi di prova di finire
+ZT_STATE = os.path.join(ROOT, "build", "zt-prova-zt.txt")    # il PID del z-t-dev che questa prova ha avviato
+COMANDI = ("avvia", "vivi", "fine", "filtro", "tasto", "trascina", "destro", "clic", "muovi", "doppio", "msg", "foto")
 
 WM_CHAR, WM_KEYDOWN, WM_KEYUP, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_CONTEXTMENU = 0x102, 0x100, 0x101, 0x201, 0x202, 0x7B
 
 
-def zt_window():
+def zt_window_any():
+    """Una finestra z-t-dev qualsiasi: anche quella di chi usa il PC. Solo per rifiutare l'avvio."""
     return U.FindWindowW("z-t-dev", None)
 
 
@@ -43,6 +54,14 @@ def pid_of(h):
     p = W.DWORD()
     U.GetWindowThreadProcessId(h, ctypes.byref(p))
     return p.value
+
+
+def zt_window():
+    """La finestra del z-t-dev avviato da questa prova (per PID), mai un'altra."""
+    h = zt_window_any()
+    if not h or not os.path.exists(ZT_STATE):
+        return None
+    return h if pid_of(h) == int(open(ZT_STATE, encoding="utf-8").read().strip() or 0) else None
 
 
 def origin(h):
@@ -154,8 +173,10 @@ def main():
     if not a:
         sys.exit(uso())
     cmd = a[0]
+    if cmd not in COMANDI:
+        sys.exit(uso())
     if cmd == "avvia":
-        if zt_window():
+        if zt_window_any():
             sys.exit("z-t-dev è già aperto (forse di chi usa il PC): non si tocca")
         pids = []
         for mode in ("dorme", "ignora", "chiude", "albero", "protetto"):
@@ -163,7 +184,8 @@ def main():
             pids.append(p.pid)
         time.sleep(0.5)
         # anche il figlio e il nipote dell'albero: si trovano dal nome più tardi (vivi)
-        subprocess.Popen([ZT])
+        zt = subprocess.Popen([ZT])
+        open(ZT_STATE, "w", encoding="utf-8").write(str(zt.pid))  # da qui in poi i comandi guardano solo questa finestra
         for _ in range(60):
             if zt_window():
                 break
@@ -192,8 +214,10 @@ def main():
         time.sleep(0.3)
         os.remove(STOP)
         left = vivi()
-        if not left and os.path.exists(STATE):
-            os.remove(STATE)  # i PID finiti si riusano: non devono restare scritti
+        if not left:
+            for f in (STATE, ZT_STATE):
+                if os.path.exists(f):
+                    os.remove(f)  # i PID finiti si riusano: non devono restare scritti
         print("fine; ancora vivi:", left)
         return
     if not h:
@@ -231,6 +255,8 @@ def main():
         U.PostMessageW(h, 0x200, 0, lparam(x, y))
         U.PostMessageW(h, WM_LBUTTONDOWN, mk, lparam(x, y))
         U.PostMessageW(h, WM_LBUTTONUP, 0, lparam(x, y))
+    elif cmd == "msg":  # un messaggio qualsiasi: <messaggio> <wparam> <lparam>, in esadecimale o decimale (es. 0x204 2 0x1f402bc)
+        U.PostMessageW(h, int(a[1], 0), int(a[2], 0), int(a[3], 0))
     elif cmd == "muovi":  # il mouse nel punto, fermo (per i tooltip)
         U.PostMessageW(h, 0x200, 0, lparam(int(a[1]), int(a[2])))
     elif cmd == "doppio":  # un doppio clic sinistro: WM_LBUTTONDOWN, WM_LBUTTONUP, WM_LBUTTONDBLCLK, WM_LBUTTONUP

@@ -380,7 +380,10 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             if (repeat && (wp == VK_RETURN || wp == VK_SPACE)) return 0;
             g_menuKeyClosed = wp == VK_APPS;       // il tasto Menu che chiude il menu: al rilascio non lo riapre
             menuKey(wp);
-            if (!UI.menu.open) g_menuKeyHeld = (UINT)wp; // lo Spazio che sceglie una voce non è un carattere del filtro
+            if (!UI.menu.open) {
+                g_menuKeyHeld = (UINT)wp; // lo Spazio che sceglie una voce non è un carattere del filtro
+                if (GetKeyState(VK_APPS) < 0) g_menuKeyClosed = true; // chiuso con Esc mentre Menu è tenuto: il suo rilascio non lo riapre
+            }
             menuAfter();
             return 0;
         }
@@ -492,6 +495,7 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         break;
     case WM_KILLFOCUS: // un'altra app davanti: tooltip e menu si chiudono, come in [z]f
         tipHide();
+        g_menuKeyHeld = 0; // il rilascio del tasto andrà all'altra finestra
         menuClose();
         menuAfter();
         break;
@@ -583,7 +587,7 @@ static bool appTipBuild() {
             tipRow(L"", L"I processi protetti da Windows restano negati");
         } else {
             tipRow(L"", L"Riapre [z]t con i diritti, dopo la conferma di Windows");
-            tipRow(L"", L"Il filtro resta; il [z]t di prima si chiude");
+            tipRow(L"", L"Il filtro resta; [z]t di prima si chiude");
         }
         return true;
     case TIP_PROC: { // percorso, descrizione, riga di comando, utente, avvio, padre (DESIGN §4); ciò che il dettaglio non ha ancora letto manca

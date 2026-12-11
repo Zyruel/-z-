@@ -30,6 +30,8 @@ versione è divisa in tre parti, come quelle di [z]f: **Novità**, **Ottimizzazi
 - **Sospendi e Riprendi**, **Priorità**, **Affinità** (un processore per voce) e **Modalità
   efficienza** dal menu del tasto destro; un processo sospeso dice "Sospeso" nella colonna CPU.
 - **Tooltip di una riga** (a pannello chiuso): descrizione, percorso, comando, utente, avvio e padre.
+  Anche lo scudo, il percorso e i collegamenti del pannello e il suo bordo hanno il loro tooltip.
+- **Il menu delle righe** si apre anche con il tasto Menu e con Maiusc+F10.
 - **Apri percorso** (Ctrl+Invio) e **Copia** (Ctrl+C: le righe come testo).
 - **Diritti di amministratore** su richiesta, con lo scudo in fondo a destra: [z]t si riapre con i
   diritti, nella stessa parte e con lo stesso filtro. Un'azione negata lo dice con un avviso
