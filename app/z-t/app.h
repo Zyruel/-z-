@@ -36,7 +36,19 @@ struct Proc {
 // quello che ha preso il suo PID
 static uint64_t procCreated(const Proc& p) { return p.key ^ ((uint64_t)p.pid << 32); }
 
+// La dissolvenza d'ingresso di un'icona della shell, da quando è pronta (riga e pannello di dettaglio):
+// finché si muove il frame va avanti
+static float iconFade(const IconEntry& ie, double now) {
+    if (!UI.animations) return 1.0f;
+    float a = easeOut((float)(now - ie.readyAt) / ui::DUR_ICON);
+    if (a < 1) UI.animActive = true;
+    return a;
+}
+
 enum { ACT_NONE, ACT_CLOSING, ACT_CONFIRM };
+// La conferma sul posto del motore (UI.confirm) ha un solo id: [z]t ne ha una sola, "le righe che aspettano
+// il secondo gesto" (ACT_CONFIRM), come il resto dello stato che sta in Proc::act
+enum { CONFIRM_PROC = 0 };
 
 // I comandi di [z]t: l'id delle voci di menu e dei tasti della tabella delle scorciatoie. Le scelte di
 // Priorità e Affinità sono in fila dopo il loro primo id (M_PRIO + livello, M_AFF + processore)
@@ -151,6 +163,8 @@ static void detailToggle();                         // dettaglio.cpp
 static void detailTick();
 static void viewRebuild(int curRow);                // procs.cpp
 static void actCancel();                            // azioni.cpp
+static void actConfirmCheck();
+static void actHover(int vi);
 
 // I timer della finestra (WM_TIMER); i comandi stanno sopra, con i loro id
 enum { TIMER_NOTICE = 1, TIMER_UNFREEZE, TIMER_CLOSE, TIMER_DETAIL };

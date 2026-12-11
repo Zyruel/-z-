@@ -23,9 +23,11 @@ versione è divisa in tre parti, come quelle di [z]f: **Novità**, **Ottimizzazi
   continua a trascinare senza rilasciare.
 - **Pannello di dettaglio** a destra (Alt+P lo apre e lo chiude, il bordo si trascina): descrizione
   ed editore, percorso, riga di comando, utente, avvio, padre e figli (si va lì con un clic),
-  priorità, servizi ospitati, connessioni TCP, e CPU e Memoria degli ultimi 60 secondi.
+  priorità, servizi ospitati, connessioni TCP, e CPU e Memoria degli ultimi 60 secondi. In cima
+  l'icona grande dell'exe, e il percorso va a capo anche dopo un `\`.
 - **Chiudi** (Canc): prima chiede alle finestre di chiudersi ("Chiusura…"); se il processo resta,
-  la riga chiede "Terminare?" e un secondo Canc (o un clic) lo termina. **Chiudi l'albero**
+  la riga chiede "Terminare?" e un secondo Canc (o un clic) lo termina; la domanda si toglie come in
+  [z]f, anche muovendo il mouse fuori dalla riga. **Chiudi l'albero**
   (Maiusc+Canc) fa lo stesso con i processi nati da lui.
 - **Sospendi e Riprendi**, **Priorità**, **Affinità** (un processore per voce) e **Modalità
   efficienza** dal menu del tasto destro; un processo sospeso dice "Sospeso" nella colonna CPU.

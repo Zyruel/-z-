@@ -413,6 +413,7 @@ static void onProcs(ProcSnap* raw) {
     }
     for (Proc& p : A.procs)
         if (!p.seen) { p.gone = true; p.act = ACT_NONE; } // con gli ultimi valori, in C_FAINT (render.cpp); niente più da confermare
+    actConfirmCheck(); // era l'ultima riga che aspettava: la conferma del motore si spegne con lei
     A.selFlags.resize(A.procs.size(), 0);
     // La prima lettura con la CPU riordina anche con l'ordine fermo, se l'utente non ha ancora mosso
     // il cursore: prima l'ordine era solo per nome (CPU vuota), e la finestra può comparire sotto il mouse

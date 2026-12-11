@@ -32,6 +32,24 @@ e tastiera (la riga prima va selezionata con un clic):
       vista nitida) e la fascia in cima all'atlante non rovina le icone della riga (aprire un menu
       con icone).
 
+## [z]t sui pezzi del motore: conferma sul posto, a capo, avviso degli appunti, icona grande (prompt 092, z-t-dev, dicembre 2026)
+
+Provato l'11/12 dalla sessione, senza toccare il PC (`prove\zt-prova.py`, solo processi di prova): zero
+avvisi con MSVC e zig; Canc arma "Terminare?" e il secondo Canc termina; il clic sulla domanda termina
+(anche col doppio clic); Esc, un altro tasto, un clic su un'altra riga o sul nome, il tasto destro, F12 e
+`WM_MOUSELEAVE` la tolgono; Canc tenuto premuto arma e basta; "Chiusura…" poi "Terminare?" dopo 2 s;
+chiusura gentile di una finestra che si chiude; percorso e comando a capo dopo un `\`; icona grande
+nell'intestazione; frame e "dettaglio (disegno)" 0,02 ms. Dopo un `WM_MOUSEMOVE` finto Windows manda
+subito `WM_MOUSELEAVE` (il mouse vero è altrove): il movimento del mouse va provato a mano. Da provare:
+- [ ] Canc su una riga senza finestre con il mouse sulla stessa riga: "Terminare?" resta; muovendo il
+      mouse su un'altra riga, o fuori dalla finestra, sparisce;
+- [ ] il mouse è su un'altra riga e si preme Canc: la domanda compare e sparisce al primo movimento
+      del mouse (come nel motore); con il menu "Chiudi" è lo stesso;
+- [ ] clic sulla domanda con il mouse vero: termina; doppio clic sulla domanda: termina una volta;
+- [ ] la rotellina che porta un'altra riga sotto il mouse fermo toglie la domanda;
+- [ ] Maiusc+Canc due volte (albero): il primo arma, il secondo (Maiusc premuto prima di Canc) termina;
+- [ ] a 125% e a 175% (Zyruel): l'icona grande dell'intestazione è nitida e a posto con il nome.
+
 ## [z]t: pannello di dettaglio e azioni sui processi (prompt 073, z-t-dev, dicembre 2026)
 
 Provato il 10/12 dalla sessione con lo schermo (`prove\zt-prova.py`, che avvia cinque processi di
@@ -69,7 +87,6 @@ cambia); pannello (Alt+P, bordo, collegamenti Padre/Figli, svchost con servizi e
 - [ ] i tooltip del pannello (fermi sul percorso, su Padre o Figli, sul bordo): richiedono la
       finestra in primo piano;
 - [ ] "Apri percorso" con i diritti apre sempre Esplora file, anche con [z]f predefinito;
-- [ ] manca ancora l'icona grande del pannello (serve un'icona più grande nel motore, `dev-core`).
 
 ## [z]t sul motore del 086: avvio, barra, F12, larghezze, tooltip (prompt 089, z-t-dev, dicembre 2026)
 

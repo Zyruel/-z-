@@ -70,10 +70,17 @@ componenti del motore (`core/`) sono descritti in `docs/z-f/ARCHITETTURA.md`.
     (`GetExitCodeProcess`) dice se il processo c'è ancora; senza finestre si passa subito alla
     conferma. L'albero è "stesso padre, avviato dopo" (`procIsChild`: i PID si riusano, la sola
     `ppid` non basta). `actCloseTimer` misura `actAlive` come le altre azioni.
-  - **La conferma:** un secondo Canc o un clic su "Terminare?" chiama `actTerminate` (tutte le righe
-    in conferma; [z]t stesso chiude la sua finestra); qualunque altra cosa (tasto, clic anche
-    destro, cursore, filtro, ordine) `actCancel`. La ripetizione automatica (bit 30 di `lParam`)
-    non conta per i comandi che cambiano stato.
+  - **La conferma:** lo stato per riga resta in `Proc::act`, l'armarsi e le regole sono del motore
+    (`confirm*`, un solo id `CONFIRM_PROC`: `confirmSet` dove una riga passa a `ACT_CONFIRM`,
+    `confirmDraw` per la domanda in `render.cpp`). Un secondo Canc o il clic su "Terminare?"
+    (`confirmPress` con `procAskAt`, che usa `confirmAt` del motore) chiama `actTerminate` (tutte le
+    righe in conferma; [z]t stesso chiude la sua finestra).
+  - **Annullare:** il mouse che esce dalla riga o dalla finestra (`actHover` → `confirmHover`, da
+    `WM_MOUSEMOVE`, `WM_MOUSELEAVE` e `hoverFollow`; le righe seguono il motore); un tasto non
+    modificatore (`confirmKey`), un clic altrove, il tasto destro, il cursore, il filtro, l'ordine e
+    F12 (`actCancel`, che spegne anche il motore). `actConfirmCheck` (da `onProcs`) lo spegne se
+    l'ultima riga è finita. La ripetizione automatica (bit 30 di `lParam`) non conta; un
+    modificatore da solo non annulla (Maiusc+Canc).
   - **Sospeso:** si legge dalla stessa lettura: tutti i thread in attesa con motivo "Suspended"
     (`NtThread`, 80 byte dopo `SYSTEM_PROCESS_INFORMATION`); la priorità di base (`kPrioBase`: 4, 6,
     8, 10, 13) dice il livello mostrato.
@@ -106,9 +113,12 @@ componenti del motore (`core/`) sono descritti in `docs/z-f/ARCHITETTURA.md`.
     cache per chiave (64 voci) rinnovata dopo `DETAIL_REFRESH` (5 s).
   - I grafici di CPU e Memoria sono i 60 campioni (`HIST_N`) che `onProcs` scrive in `cpuH`/`memH` a
     ogni giro con differenze.
-  - Percorso e riga di comando si spezzano in righe misurando un carattere alla volta (fino a
-    `DETAIL_WRAP_MAX`): il risultato si ricorda (`detWrap`, `DETAIL_WRAP_MEMO` voci) con testo,
-    larghezza, carattere e scala nella chiave.
+  - Percorso e riga di comando si spezzano in righe con `textLineEnd` del motore (dopo uno spazio o
+    un `\`, fino a `DETAIL_WRAP_MAX` caratteri): `detWrap` a ogni frame, senza memo. Misurato:
+    "dettaglio (disegno)" in F12 0,02 ms (peggiore 0,03) con percorso e comando su due righe.
+  - L'intestazione ha l'icona grande dell'exe (`iconBigForKey` con la chiave di `drawProcIcon`, il
+    percorso; `.exe` se manca; `drawIconBig`), che arriva dal thread delle icone del motore: nessun
+    lavoro nostro per frame oltre la ricerca in cache; misurata nello stesso "dettaglio (disegno)".
   - Il tooltip di una riga (`TIP_PROC`, a pannello chiuso) prende descrizione, comando e utente dalla
     stessa cache: se mancano `appTipWait` li chiede e il tooltip aspetta al più `TIP_INFO_WAIT`;
     `onDetail` lo mostra appena arrivano. Il percorso e i collegamenti del pannello, e il suo bordo,
@@ -230,12 +240,11 @@ aggiornamento con il prefisso `z-t-v`.
 - **Pannello di dettaglio** a destra come l'anteprima: righe etichetta e valore (`tipRow`,
   `fileRows`), collegamenti, sezioni che si aprono e leggono a richiesta.
 - **Menu** con sottomenu, scelta sola e voci a spunta che non chiudono (`MenuItem::keep`).
-- **Conferma sul posto:** una riga in `C_ERR` con la domanda, il secondo gesto conferma, uscire o
-  Esc annulla. Il motore non ha il componente: [z]t ha il suo in `azioni.cpp` (`Proc::act`,
-  `kConfirmText`, `actCancel`), con `IC_SHIELD` (lo scudo, `0xEA18` del font di icone) in `theme.h`.
-- **Copie locali di [z]t di pezzi che [z]f ha già:** l'a capo del pannello (`detWrapRaw`, un
-  carattere alla volta, con la sua memo) e l'avviso d'errore delle copie negli appunti (il ramo di
-  `WM_APP_CLIPSET`, come `onClipSet` di [z]f).
+- **Conferma sul posto** del motore (`confirm*`, `core/draw.cpp`): lo stato per riga e "Chiusura…" sono
+  di [z]t (`Proc::act`, `kConfirmText`, `actCancel`); `IC_SHIELD` (lo scudo, `0xEA18` del font di
+  icone) è in `theme.h`.
+- **A capo, avviso degli appunti e icona grande** del motore: `textLineEnd`, `clipSetNotice` (il
+  ramo di `WM_APP_CLIPSET` è una riga), `iconBigForKey`/`drawIconBig`.
 - **Lavoro periodico** nel componente dei thread: `WorkEvery` in `core/work.h` (la lettura dei
   processi).
 - **Icone degli exe** da `icons.cpp` per percorso, e la descrizione dalla versione dell'exe, letta

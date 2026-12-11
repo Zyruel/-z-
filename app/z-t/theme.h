@@ -42,9 +42,7 @@ constexpr int DETAIL_DELAY = 80, DETAIL_REFRESH = 5000;
 constexpr int DETAIL_LIST = 6;     // al più tante voci per elenco (figli, servizi): poi "+ altri"
 constexpr int DETAIL_PATH_LINES = 3, DETAIL_CMD_LINES = 4; // righe del percorso e della riga di comando: poi i puntini
 constexpr size_t DETAIL_WRAP_MAX = 600;  // caratteri di un testo che si spezzano in righe (il resto sono i puntini)
-constexpr size_t DETAIL_WRAP_SHORT = 24; // sotto questi caratteri non si ricorda: costa meno della chiave
 constexpr size_t DETAIL_CACHE = 64;      // processi di cui si tiene il dettaglio letto
-constexpr size_t DETAIL_WRAP_MEMO = 32; // testi spezzati ricordati (percorso, comando), poi si ricomincia
 constexpr size_t TIP_CMD_MAX = 200; // la riga di comando nel tooltip di una riga: oltre, i puntini
 constexpr float DETAIL_BAR_GAP_MIN = 3; // barre del grafico più larghe di così (px) lasciano 1 px di spazio tra l'una e l'altra
 constexpr float DETAIL_BAR_ALPHA = 0.85f; // le barre dei grafici, appena sotto il pieno

@@ -138,10 +138,29 @@ static bool actAny(uint8_t act) {
 
 // L'azione in corso, annullata: nessuna riga aspetta più niente
 static void actCancel() {
+    confirmCancel();
     if (!A.closeAt && !actAny(ACT_CONFIRM) && !actAny(ACT_CLOSING)) return;
     for (Proc& p : A.procs) p.act = ACT_NONE;
     A.closeAt = 0;
     KillTimer(UI.hwnd, TIMER_CLOSE);
+    UI.dirty = true;
+}
+
+// Una riga che aspettava il secondo gesto è finita (procs.cpp): se non ne resta nessuna, la conferma
+// del motore non ha più niente da chiedere. Senza, Esc la troverebbe accesa e annullerebbe lei
+static void actConfirmCheck() {
+    if (confirmIs(CONFIRM_PROC) && !actAny(ACT_CONFIRM)) confirmCancel();
+}
+
+// Il mouse è sulla riga vi della vista (-1: su nessuna, o fuori dalla finestra). Uscire dalla riga che
+// chiede "Terminare?" annulla la conferma, come in ogni app (confirmHover, DESIGN comune §7), anche se
+// l'ha armata un tasto o il menu e il mouse stava altrove: la regola è una sola. Le righe seguono il
+// motore; "Chiusura…" non è una conferma, e il mouse non la tocca
+static void actHover(int vi) {
+    if (!confirmIs(CONFIRM_PROC)) return;
+    confirmHover(vi >= 0 && A.procs[A.view[(size_t)vi]].act == ACT_CONFIRM ? CONFIRM_PROC : -1);
+    if (confirmIs(CONFIRM_PROC)) return;
+    for (Proc& p : A.procs) if (p.act == ACT_CONFIRM) p.act = ACT_NONE;
     UI.dirty = true;
 }
 
@@ -157,6 +176,7 @@ static void actTerminate() {
     }
     ActRes res = actEach(rows, PROCESS_TERMINATE, [](HANDLE h) { return TerminateProcess(h, 1); });
     for (Proc& p : A.procs) if (p.act == ACT_CONFIRM) p.act = ACT_NONE; // un processo che non è riuscito non resta in attesa
+    confirmCancel();
     if (!actAny(ACT_CLOSING)) { // chi aspetta ancora la chiusura gentile (righe miste) ha bisogno del suo timer
         A.closeAt = 0;
         KillTimer(UI.hwnd, TIMER_CLOSE);
@@ -170,6 +190,7 @@ static void actCloseCmd(bool tree) {
     if (actAny(ACT_CONFIRM)) { actTerminate(); return; }
     if (actAny(ACT_CLOSING)) { // non aspettare oltre: la conferma subito
         for (Proc& p : A.procs) if (p.act == ACT_CLOSING) p.act = ACT_CONFIRM;
+        confirmSet(CONFIRM_PROC);
         A.closeAt = 0;
         KillTimer(UI.hwnd, TIMER_CLOSE);
         UI.dirty = true;
@@ -191,6 +212,7 @@ static void actCloseCmd(bool tree) {
         p.act = windows[p.pid] ? ACT_CLOSING : ACT_CONFIRM; // senza finestre non c'è niente da chiedere con le buone
         if (p.act == ACT_CLOSING) asked++;
     }
+    if (asked < (int)rows.size()) confirmSet(CONFIRM_PROC); // chi non ha finestre chiede subito il secondo gesto
     if (asked) {
         A.closeAt = nowMs() + ui::CLOSE_WAIT;
         SetTimer(UI.hwnd, TIMER_CLOSE, ui::CLOSE_WAIT + 1, nullptr);
@@ -213,8 +235,10 @@ static void actCloseTimer() {
     A.closeAt = 0;
     double t0 = nowMs();
     int n = 0;
+    bool ask = false;
     for (Proc& p : A.procs)
-        if (p.act == ACT_CLOSING) { p.act = actAlive(p) ? ACT_CONFIRM : ACT_NONE; n++; }
+        if (p.act == ACT_CLOSING) { p.act = actAlive(p) ? ACT_CONFIRM : ACT_NONE; ask = ask || p.act == ACT_CONFIRM; n++; }
+    if (ask) confirmSet(CONFIRM_PROC);
     double ms = nowMs() - t0;
     A.actMs = ms;
     A.actMax = std::max(A.actMax, ms);

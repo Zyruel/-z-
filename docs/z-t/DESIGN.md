@@ -122,12 +122,16 @@ selezionate.
     l'app può chiedere di salvare. Avviso "Chiesto a vivaldi.exe di chiudersi"; la riga dice
     "Chiusura…" (in `C_DIM`, `C_DIM_SEL` sulla riga selezionata, a destra del nome) finché aspetta;
   - se dopo `CLOSE_WAIT` (2 s) il processo è vivo, o non ha finestre, la riga passa alla **conferma sul
-    posto** del cestino dei preferiti: "Terminare?" in `C_ERR`; il secondo Canc, o un clic su
+    posto** del motore (DESIGN comune §7): "Terminare?" in `C_ERR`; il secondo Canc, o un clic su
     "Terminare?", lo termina ("vivaldi.exe terminato"). *Proposta: il tempo e le parole;*
-  - la conferma si annulla uscendo dalla riga, con un altro tasto, con un clic (anche destro)
-    altrove, con un filtro o un ordine nuovo, o con Esc. Un tasto tenuto premuto non la annulla né
-    la conferma da solo (la ripetizione automatica non conta). Un clic o un Canc termina tutte le
-    righe che la aspettano; [z]t non termina se stesso da fuori: chiude la sua finestra;
+  - le regole della conferma sono quelle del motore, anche quando l'ha armata un tasto: si annulla
+    col mouse che esce dalla riga o dalla finestra (compreso il primo movimento, se il mouse stava
+    altrove), con Esc, con un altro tasto, con un clic (anche destro) altrove, con un filtro o un
+    ordine nuovi; un tasto tenuto premuto e il secondo clic di un doppio clic non contano. Un
+    modificatore da solo non la annulla (la conferma di Maiusc+Canc comincia da Maiusc): è l'unica
+    differenza sui tasti;
+  - un clic o un Canc termina tutte le righe che la aspettano; [z]t non termina se stesso da fuori:
+    chiude la sua finestra;
   - **Chiudi l'albero** (Maiusc+Canc): il processo con tutti quelli nati da lui (stesso padre,
     avviati dopo), con la stessa conferma su ogni riga.
 - **Sospendi e Riprendi:** un processo sospeso (tutti i suoi thread fermi) ha CPU vuota e
@@ -182,9 +186,9 @@ selezionate.
 
   Ciò che non si legge (un processo protetto) è "—"; la riga di comando che non si può leggere dice
   "Accesso negato" in `C_FAINT`. Le letture lente stanno su un thread, con una
-  cache per processo: il pannello mostra subito ciò che c'è e il resto arriva dopo. *Proposta.* Non
-  ancora fatti: l'icona grande (il motore non ne ha di più grandi di quella della riga) e i file
-  aperti.
+  cache per processo: il pannello mostra subito ciò che c'è e il resto arriva dopo; l'intestazione ha
+  l'icona grande dell'exe (senza il percorso, la generica degli exe), che entra con la dissolvenza
+  delle icone e fino ad allora lascia il posto vuoto. *Proposta.* Non ancora fatti: i file aperti.
 - **File aperti da un processo:** i file su disco che tiene aperti, letti a richiesta (si apre la
   sezione), solo per i processi dell'utente senza i diritti.
 - **Chi tiene aperto un file:** un percorso scritto nel filtro, o un file trascinato su [z]t (anche

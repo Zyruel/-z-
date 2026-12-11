@@ -265,44 +265,23 @@ static int procParentRow(uint32_t row) {
 }
 
 // --- il disegno --------------------------------------------------------------------------------------------
-// Le righe di s, spezzate in al più maxLines della larghezza w (dopo uno spazio o un "\", o dove capita)
-static std::vector<std::wstring> detWrapRaw(const std::wstring& s, float w, int maxLines) {
+// Le righe di s, spezzate in al più maxLines della larghezza w: a capo del motore (textLineEnd), dopo uno
+// spazio o un "\", o dove capita
+static std::vector<std::wstring> detWrap(const std::wstring& s, float w, int maxLines) {
     std::vector<std::wstring> out;
-    size_t n = std::min<size_t>(s.size(), ui::DETAIL_WRAP_MAX), i = 0;
+    int n = (int)std::min<size_t>(s.size(), ui::DETAIL_WRAP_MAX), i = 0;
     while (i < n && (int)out.size() < maxLines) {
-        size_t j = i, brk = std::wstring::npos;
-        float cur = 0;
-        while (j < n) {
-            float cw = (float)textWidth(&s[j], 1);
-            if (cur + cw > w && j > i) break;
-            cur += cw;
-            if (s[j] == L' ' || s[j] == L'\\') brk = j + 1;
-            j++;
-        }
-        if (j < n && brk != std::wstring::npos && brk > i) j = brk;
-        out.push_back(s.substr(i, j - i));
+        int j = textLineEnd(s.c_str(), n, i, w, L" \\");
+        out.push_back(s.substr((size_t)i, (size_t)(j - i)));
         i = j;
+        while (i < n && s[(size_t)i] == L' ') i++; // gli spazi all'inizio della riga dopo li salta chi chiama
     }
-    if (i < s.size() && !out.empty()) { // non è finito: i puntini, senza uscire dalla larghezza
+    if (i < (int)s.size() && !out.empty()) { // non è finito: i puntini, senza uscire dalla larghezza
         std::wstring& l = out.back();
         while (!l.empty() && textWidth((l + L"…").c_str(), (int)l.size() + 1) > w) l.pop_back();
         l += L"…";
     }
     return out;
-}
-
-// Lo stesso, ricordato: misurare fino a 600 caratteri uno a uno a ogni frame costa; il risultato dipende
-// solo dal testo, dalla larghezza, dalle righe e dal carattere (F.px e la scala stanno nella chiave)
-static std::vector<std::wstring> detWrap(const std::wstring& s, float w, int maxLines) {
-    static std::unordered_map<std::wstring, std::vector<std::wstring>> memo;
-    if (s.size() < ui::DETAIL_WRAP_SHORT) return detWrapRaw(s, w, maxLines);
-    // detWrapRaw guarda solo i primi DETAIL_WRAP_MAX caratteri (e se ce ne sono altri): la chiave non ne ricopia di più
-    std::wstring k = std::to_wstring(lroundf(w * 100)) + L'|' + std::to_wstring(maxLines) + L'|' + F.face + std::to_wstring(F.px) + L'|' +
-                     std::to_wstring(lroundf(UI.scale * 100)) + L'|' + std::to_wstring(s.size() > ui::DETAIL_WRAP_MAX) + L'|' + s.substr(0, ui::DETAIL_WRAP_MAX);
-    auto it = memo.find(k);
-    if (it != memo.end()) return it->second;
-    if (memo.size() >= ui::DETAIL_WRAP_MEMO) memo.clear();
-    return memo.emplace(std::move(k), detWrapRaw(s, w, maxLines)).first->second;
 }
 
 static std::wstring detStarted(const Proc& p) {
@@ -339,7 +318,7 @@ static void detGraph(float x, float y, float w, float h, const Proc& p, bool mem
     }
 }
 
-static void drawDetail(double dt) {
+static void drawDetail(double dt, double now) {
     A.detLinks.clear();
     if (A.detW <= 0) return;
     float top = UI.tabH, bot = A.footY - UI.statusH;
@@ -354,14 +333,16 @@ static void drawDetail(double dt) {
     }
     uint32_t row = A.view[(size_t)A.sel];
     const Detail* d = detailOf(p->key);
-    // Intestazione: l'icona, il nome, sotto la descrizione e l'editore
-    float is = (float)I.size;
-    const IconEntry* ie = p->path.empty() ? iconExt(L"file.exe") : iconReal(p->path, false);
-    if (ie) drawIcon(L, y, *ie, fadeA(p->gone ? C_ICON_HIDDEN : C_ICON, 1.0f));
-    else rect(L + floorf(is * ui::PH_FILE_X), y, floorf(is * ui::PH_FILE_W), is, C_FILE);
-    float tx = L + is + px(ui::GAP_M);
-    drawText(tx, y, p->name, p->gone ? C_FAINT : C_TEXT, R);
-    y += std::max(is, lh) + px(ui::GAP_XS);
+    // Intestazione: l'icona grande, il nome, sotto la descrizione e l'editore. L'icona è quella del
+    // file eseguibile, per estensione se non c'è il percorso (le stesse chiavi di drawProcIcon); entra con
+    // la dissolvenza delle icone, e finché non arriva il suo posto resta vuoto (DESIGN comune §7)
+    float bs = (float)I.bigSize;
+    const IconEntry* ie = p->path.empty() ? iconBigForKey(L".exe", L"file.exe", FILE_ATTRIBUTE_NORMAL, true)
+                                          : iconBigForKey(p->path, p->path, 0, false);
+    if (ie) drawIconBig(L, y, *ie, fadeA(p->gone ? C_ICON_HIDDEN : C_ICON, iconFade(*ie, now)));
+    float tx = L + bs + px(ui::GAP_M);
+    drawText(tx, y + floorf((bs - (float)F.lineH) * 0.5f), p->name, p->gone ? C_FAINT : C_TEXT, R);
+    y += std::max(bs, lh) + px(ui::GAP_XS);
     if (d && !d->desc.empty()) { drawText(L, y, d->desc, C_DIM, R); y += lh; }
     if (d && !d->company.empty()) { drawText(L, y, d->company, C_FAINT, R); y += lh; }
     y += px(ui::GAP_S);

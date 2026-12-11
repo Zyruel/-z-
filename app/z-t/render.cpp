@@ -45,8 +45,7 @@ static TableHead headBox() {
 static void drawProcIcon(const Proc& p, float x, float y, float k, double now) {
     float iconS = (float)I.size;
     const IconEntry* ie = p.path.empty() ? iconExt(L"file.exe") : iconReal(p.path, false);
-    float ia = ie ? (UI.animations ? easeOut((float)(now - ie->readyAt) / ui::DUR_ICON) : 1.0f) : 0.0f;
-    if (ie && ia < 1) UI.animActive = true;
+    float ia = ie ? iconFade(*ie, now) : 0.0f;
     if (ia < 1) rect(x + floorf(iconS * ui::PH_FILE_X), y, floorf(iconS * ui::PH_FILE_W), iconS, fadeA(C_FILE, (1 - ia) * k));
     if (ie) drawIcon(x, y, *ie, fadeA(p.gone ? C_ICON_HIDDEN : C_ICON, ia * k));
 }
@@ -75,11 +74,12 @@ static void drawRows(double dt, double now) {
         drawProcIcon(p, A.iconX, y + floorf((rh - iconS) * 0.5f), k, now);
         // "Chiudi" in corso (DESIGN §5): la domanda a destra del nome, che si accorcia per lasciarle posto
         float nEnd = A.nameEnd;
-        if (p.act) {
-            const wchar_t* lab = p.act == ACT_CONFIRM ? kConfirmText : kClosingText;
-            float w = (float)textWidth(lab, (int)wcslen(lab));
+        if (p.act == ACT_CONFIRM) {
+            nEnd = confirmDraw(nEnd, y + textOff, kConfirmText, k); // la domanda in C_ERR è del motore (DESIGN comune §7)
+        } else if (p.act) {
+            float w = (float)textWidth(kClosingText, (int)wcslen(kClosingText));
             uint32_t dimSel = tableIsSel(A, A.view[i]) ? C_DIM_SEL : C_DIM; // la riga in chiusura è quasi sempre selezionata
-            drawText(nEnd - w, y + textOff, lab, (int)wcslen(lab), fadeA(p.act == ACT_CONFIRM ? C_ERR : dimSel, k));
+            drawText(nEnd - w, y + textOff, kClosingText, (int)wcslen(kClosingText), fadeA(dimSel, k));
             nEnd -= w + px(ui::GAP_M);
         }
         drawText(A.nameX, y + textOff, p.name, fadeA(p.gone ? C_FAINT : C_TEXT, k), nEnd);
@@ -144,7 +144,7 @@ static void appDrawWindow(double dt, double now) {
     float W = (float)G.w, H = (float)G.h;
     drawRows(dt, now);
     double dt0 = nowMs();
-    drawDetail(dt);
+    drawDetail(dt, now);
     if (A.detW > 0) {
         A.detDrawMs = nowMs() - dt0;
         A.detDrawMax = std::max(A.detDrawMax, A.detDrawMs);

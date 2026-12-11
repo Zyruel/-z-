@@ -27,11 +27,9 @@ static bool inList(int x, int y) { return !statsCovers(x, y) && y >= A.listTop &
 // La tabella, per l'ordine fermo: intestazione, righe e barra di scorrimento
 static bool inTable(int x, int y) { return inHead(x, y) || inList(x, y); }
 // Il punto è sulla domanda "Terminare?" di una riga (DESIGN §5: anche un clic la conferma)
-static bool confirmAt(int x, int y) {
+static bool procAskAt(int x, int y) {
     int vi = rowAt(x, y);
-    if (vi < 0 || A.procs[A.view[(size_t)vi]].act != ACT_CONFIRM) return false;
-    float w = (float)textWidth(kConfirmText, (int)wcslen(kConfirmText));
-    return x >= A.nameEnd - w && x < A.nameEnd;
+    return vi >= 0 && A.procs[A.view[(size_t)vi]].act == ACT_CONFIRM && confirmAt((float)x, A.nameEnd, kConfirmText);
 }
 // Lo scudo dei diritti nella barra in fondo, com'era nell'ultimo frame
 static bool shieldAt(int x, int y) {
@@ -181,6 +179,7 @@ static void hoverFollow() {
     if (h == A.hover) return;
     hoverFadeMoved(A.rowFade, h);
     A.hover = h;
+    actHover(h); // la rotellina porta un'altra riga sotto il mouse fermo: anche questo è uscire dalla riga
     UI.dirty = true;
 }
 
@@ -228,18 +227,9 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     case WM_APP_SETLOAD: onSetLoad((SetLoad*)lp); return 0;
     case WM_APP_DETAIL: onDetail((DetailRes*)lp); return 0;
     case WM_APP_ACTDONE: onActDone((ActDone*)lp); return 0;
-    case WM_APP_CLIPSET: { // il testo è negli appunti, o no: l'avviso solo se è ancora l'ultima copia chiesta
+    case WM_APP_CLIPSET: { // il testo è negli appunti, o no: l'avviso del motore, solo per l'ultima copia chiesta
         ClipSet* c = (ClipSet*)lp;
-        if (!c->skipped) {
-            if (c->ok) { if (c->done) notice(c->done, true); }
-            else if (c->gen == g_clipSetGen) {
-                std::wstring m = c->fail;
-                if (!c->holder.empty()) m += L": gli appunti sono aperti da " + c->holder;
-                else if (c->err == ERROR_ACCESS_DENIED) m += L": gli appunti sono aperti da un altro programma";
-                if (c->err) m += L" (codice " + std::to_wstring(c->err) + L")";
-                notice(m, false);
-            }
-        }
+        clipSetNotice(*c);
         delete c;
         return 0;
     }
@@ -258,6 +248,7 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         if (A.thumbDrag) { tableScrollBarMove(A, A, x, y); return 0; }
         if (A.detDrag) { detailDragMove(x); return 0; }
         mouseUpdate(x, y);
+        actHover(rowAt(x, y)); // uscendo dalla riga che chiede "Terminare?" la conferma si annulla (DESIGN §5)
         tipMouseMove(x, y);
         return 0;
     }
@@ -265,6 +256,7 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         UI.trackingMouse = false;
         if (appBusy()) return 0; // il gesto ha il mouse catturato: lo segue anche fuori
         mouseUpdate(-1, -1);
+        actHover(-1); // fuori dalla finestra la conferma sul posto si annulla
         tipHide();
         return 0;
     case WM_SETCURSOR:
@@ -296,12 +288,15 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             menuAfter();
             return 0;
         }
-        if (!confirmAt(x, y)) actCancel(); // un clic altrove annulla la conferma sul posto (DESIGN §5)
+        // Il clic sulla domanda "Terminare?" è il secondo gesto; ogni altro clic annulla la conferma sul
+        // posto (DESIGN §5), anche l'attesa di "Chiusura…". Il secondo clic di un doppio clic non
+        // conferma e non annulla: il primo ha già deciso (confirmPress, DESIGN comune §7)
+        if (confirmPress(CONFIRM_PROC, !statsCovers(x, y) && procAskAt(x, y), dbl)) { actTerminate(); return 0; }
+        if (!dbl) actCancel();
         if (!statsCovers(x, y)) {
             if (shieldAt(x, y)) { if (!dbl) actElevate(); return 0; }
             if (detailDragStart(x, y)) return 0;
             if (detLinkClick(x, y, dbl)) return 0;
-            if (confirmAt(x, y)) { actTerminate(); return 0; } // il secondo gesto della conferma sul posto
         }
         if (inHead(x, y)) {
             int b = tableColBorderAt(kCols, A, x, UI.padX);
@@ -329,6 +324,10 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     case WM_CAPTURECHANGED: // un'altra finestra ha preso il mouse (Alt+Tab, una finestra di Windows)
         if ((HWND)lp != hwnd) gestureEnd(true);
         return 0;
+    case WM_MBUTTONDOWN: // ogni altra pressione annulla la conferma sul posto (DESIGN comune §7)
+    case WM_XBUTTONDOWN:
+        if (!UI.menu.open) actCancel();
+        break;
     case WM_RBUTTONDOWN:
         tipHide();
         if (!UI.menu.open) actCancel(); // anche un clic destro annulla la conferma (DESIGN §5); il menu delle righe lo farebbe comunque
@@ -365,6 +364,7 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         float lines = (float)GET_WHEEL_DELTA_WPARAM(wp) / WHEEL_DELTA;
         A.scrollTarget -= lines * ui::WHEEL_LINES * UI.rowH;
         tableClampScroll(A, A);
+        actHover(rowAt(pt.x, pt.y)); // con il mouse su una riga ci pensa hoverFollow; fuori dalle righe (barra di scorrimento) la riga armata scorrerebbe via in silenzio
         UI.dirty = true;
         return 0;
     }
@@ -401,7 +401,12 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         if (repeat && cmd != 0 && cmd != CMD_SELECT_ALL) return 0;
         bool modifierOnly = vk == VK_SHIFT || vk == VK_CONTROL || vk == VK_MENU;
         if (vk == VK_ESCAPE && (actAny(ACT_CONFIRM) || actAny(ACT_CLOSING))) { actCancel(); return 0; }
-        if (!modifierOnly && cmd != CMD_CLOSE && cmd != CMD_TREE) actCancel();
+        // Un modificatore da solo non annulla (la conferma di Maiusc+Canc comincia da Maiusc): è l'unica
+        // differenza dal motore (confirmKey). Gli altri tasti annullano e proseguono
+        if (!modifierOnly && cmd != CMD_CLOSE && cmd != CMD_TREE) {
+            if (confirmKey(vk, lp)) return 0; // Esc l'ha già tolta sopra; qui il tasto tenuto premuto, che non toglie né conferma
+            actCancel();
+        }
         if (cmd == CMD_SELECT_ALL) {
             for (uint32_t r : A.view) A.selFlags[r] = 1;
             UI.dirty = true;
