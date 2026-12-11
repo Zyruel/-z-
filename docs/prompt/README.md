@@ -13,6 +13,7 @@
 | [076 · [z]t, quinta fase: servizi e app di avvio](076-zt-servizi-avvio.md) | bozza | 075 | — |
 | [077 · [z]t, sesta fase: Prestazioni, i grafici](077-zt-prestazioni.md) | bozza | 076 | — |
 | [092 · [z]t adotta i pezzi del motore: conferma sul posto, a capo, avviso degli appunti, icona grande](092-zt-adotta-pezzi-motore.md) | in corso · ramo `dev-zt` | — (090 chiuso; non insieme al 074: stesso ramo) | — (091 chiuso) |
+| in sospeso: il 092, fatto e compilato senza avvisi (MSVC e zig) ma non committato, in `-z-\.claude\worktrees\z-t` (`app/z-t/app.h`, `azioni.cpp`, `dettaglio.cpp`, `input.cpp`, `procs.cpp`, `render.cpp`, `theme.h`, `docs/z-t/DESIGN.md`, `ARCHITETTURA.md`, `NOVITA.md`, `prove/da-verificare.md`; l'unione di `dev` e `dev-core` è già committata su `dev-zt`); manca il commit su `dev-zt`, la prova con il mouse vero (`da-verificare.md`) e il ricontrollo di `/controllo` sulle correzioni fatte dopo il suo resoconto | — | — |
 
 Il prossimo passo si sceglie con Zyruel da `docs/z-f/idee.md` e diventa un prompt qui.
 
