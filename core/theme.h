@@ -133,6 +133,8 @@ constexpr float WINDOW_MIN_W = 420, WINDOW_MIN_H = 240;
 constexpr float ICON_FONT = 1.15f; // font delle icone (⚙, ←, ×…): un po' più grande del testo, come nelle app di Windows
 constexpr float LINE_GAP = 3;      // interlinea del testo su più righe (tooltip, testo nell'anteprima)
 constexpr float LIST_ICON = 16;    // icone della shell in lista, barra laterale e menu (arrotondate alla scala DPI)
+constexpr float BIG_ICON = 32;     // l'icona grande della shell (iconBigForKey): l'intestazione di un pannello (arrotondata alla scala DPI)
+constexpr float BIG_ICON_MAX = 64; // lato massimo dell'icona grande: la shell la dà a 48 px, oltre si ingrandirebbe troppo
 // Segnaposto delle icone in lista (prima che arrivi l'icona vera), in frazioni del lato dell'icona:
 // cartella = linguetta (da PH_TAB_Y, larga PH_TAB_W, alta PH_TAB_H) più corpo (da PH_BODY_Y, largo
 // tutto il lato, alto il lato meno PH_BODY_CUT); file = foglio (da PH_FILE_X, largo PH_FILE_W, alto tutto)

@@ -16,7 +16,14 @@
 //     digitare filtra, la × o Esc vuotano il filtro; il mouse fermo su titolo e filtro: i tooltip
 //   - a destra il pannello; il mouse fermo sopra: il tooltip
 //   - clic sul pannello, tasto destro o Ctrl+M (dalla tabella delle scorciatoie): il menu
-//   - le voci del menu: un avviso informativo, un avviso d'errore, chiudere la finestra
+//   - le voci del menu: un avviso informativo, un avviso d'errore, copiare il nome della riga, eliminare la
+//     riga (la conferma sul posto: "Elimina?" in C_ERR; Canc o clic sulla domanda la conferma; Esc,
+//     un altro tasto, il mouse che esce dalla riga o dalla finestra, un clic su altro la annullano; la
+//     riga poi non sparisce),
+//     chiudere la finestra
+//   - il pannello ha l'icona grande della shell (iconBigForKey) e un percorso a capo anche dopo un "\"
+//     (textLineEnd con i caratteri di rottura); Ctrl+C copia il nome della riga e l'avviso dell'esito
+//     è quello del motore (clipSetNotice)
 //   - F12: il pannello delle statistiche del motore (i peggiori ripartono da zero)
 //   - --prova-avvio: dopo il primo frame 60 frame di seguito, la mediana e il 90% nel registro, poi chiude
 // Non scrive impostazioni: niente nella cartella dei dati (%APPDATA%\z-motore-minimo).
@@ -103,7 +110,9 @@ static void layout();
 struct MiniEdges;
 
 // --- lo stato della finestra ----------------------------------------------------------------------
-enum { CMD_MENU = 1, CMD_INFO, CMD_ERROR, CMD_CLOSE, CMD_FILTER_CLEAR }; // i comandi: voci del menu e tasti
+enum { CMD_MENU = 1, CMD_INFO, CMD_ERROR, CMD_CLOSE, CMD_FILTER_CLEAR, CMD_COPY, CMD_DELETE }; // i comandi: voci del menu e tasti
+static const wchar_t kAskText[] = L"Elimina?"; // la domanda della conferma sul posto
+static const wchar_t kLongPath[] = L"C:\\Users\\utente\\Documenti\\Progetti\\una cartella con spazi\\e una sottocartella\\prova.txt";
 enum { TIMER_NOTICE = 1, TIMER_PROBE };               // l'avviso scade: si ridisegna; --prova-avvio: sveglia il ciclo
 enum { TIP_PANEL = 1 };                                // il tooltip del pannello
 
@@ -133,6 +142,8 @@ struct MiniEdges {
 
 static Shortcut kKeys[] = {
     { { K(CMD_MENU, KC, 'M') }, L"Apre il menu" },
+    { { K(CMD_COPY, KC, 'C') }, L"Copia il nome della riga" },
+    { { K(CMD_DELETE, 0, VK_DELETE) }, L"Elimina la riga, con la conferma sul posto" },
     { { { L"Digitare", 0 } }, L"Filtra le righe" },
     { { { L"Esc", CMD_FILTER_CLEAR } }, L"Svuota il filtro" }, // a mano (dipende dal contesto), con l'id per shortcutsOf
     { { { L"F12", 0 } }, L"Mostra statistiche e tempi" },
@@ -172,12 +183,41 @@ static void layout() {
 
 // La vista da capo: ordine della colonna scelta, poi il filtro
 static void viewRebuild() {
+    confirmCancel(); // un filtro o un ordine nuovi: la riga della domanda può non esserci più
     if (!M.loaded) return;
     tableSort(MiniRows(), M.order, M.sortCol, M.sortDesc);
     tableFilterInto(MiniRows(), M, M.view, -1);
     M.sel = std::min(M.sel, std::max(0, (int)M.view.size() - 1));
     tableClampScroll(M, M);
     UI.dirty = true;
+}
+
+// La riga del cursore (il suo numero nella sorgente), -1 se non c'è
+static int curRow() { return M.sel >= 0 && M.sel < (int)M.view.size() ? (int)M.view[M.sel] : -1; }
+
+// Ctrl+C: il nome della riga negli appunti, su un thread; l'esito torna come WM_APP_CLIPSET
+static void rowCopy() {
+    int r = curRow();
+    if (r < 0) return;
+    wchar_t b[16];
+    int n = MiniRows::name((uint32_t)r, b);
+    clipSetText(new ClipSet{ UI.hwnd, std::wstring(b, (size_t)n), L"Nome copiato", L"Impossibile copiare il nome" });
+}
+
+// Il secondo gesto della conferma: la riga r "eliminata" (la prova non la toglie)
+static void rowDeleted(int r) {
+    wchar_t b[16];
+    int n = MiniRows::name((uint32_t)r, b);
+    notice(std::wstring(b, (size_t)n) + L" eliminata (la prova la lascia)", true);
+}
+
+// Canc, o la voce del menu: la prima volta la domanda, la seconda (o un clic sulla domanda) elimina. La
+// riga poi non sparisce: la prova è la domanda
+static void rowDelete() {
+    int r = curRow();
+    if (r < 0) return;
+    if (confirmIs(r)) { confirmCancel(); rowDeleted(r); }
+    else confirmSet(r);
 }
 
 // Le righe "lette" su un thread, come la prima lettura di un'app: il primo frame le aspetta (firstWait)
@@ -223,6 +263,9 @@ static void menuOpenAt(float x, float y, bool key) {
     menuAdd(L"Mostra avviso informativo", CMD_INFO);
     menuAdd(L"Mostra avviso d'errore", CMD_ERROR);
     menuSep();
+    menuAdd(L"Copia il nome della riga", CMD_COPY, curRow() >= 0); // la scorciatoia accanto viene dalla tabella (shortcutFor)
+    menuAdd(L"Elimina la riga", CMD_DELETE, curRow() >= 0);
+    menuSep();
     menuAdd(L"Apri menu", CMD_MENU, false); // la scorciatoia accanto viene dalla tabella (shortcutFor)
     menuSep();
     menuAdd(L"Chiudi finestra", CMD_CLOSE);
@@ -266,7 +309,9 @@ static void drawTable(double dt) {
         float y = M.listTop + tableItemAlong(M, M, i) - oy;
         tableItemBgDraw(M, M, i, bpX, y, bpW, rh);
         int n = MiniRows::name(r, buf);
-        drawText(M.nameX, y + textOff, buf, n, C_TEXT, M.nameEnd);
+        float nEnd = M.nameEnd; // la conferma sul posto sta a destra del nome, che si accorcia per lasciarle posto
+        if (confirmIs((int)r)) nEnd = confirmDraw(M.nameEnd, y + textOff, kAskText);
+        drawText(M.nameX, y + textOff, buf, n, C_TEXT, nEnd);
         n = _snwprintf(buf, 15, L"%d", MiniRows::num(r));
         drawTextRight(tableColStart(kCols, M, COL_NUM, UI.padX), tableColEnd(kCols, M, COL_NUM, UI.padX), y + textOff, buf, n,
                       tableIsSel(M, r) ? C_DIM_SEL : C_DIM);
@@ -291,17 +336,28 @@ static void appDrawWindow(double dt, double) {
     PanelEnter e = panelEnter(M.panelAt, ui::DUR_MENU);
     float half = W - M.listR;
     M.pw = half - px(ui::GAP_XL) * 2;
-    M.ph = UI.rowH * 4;
+    float head = (float)I.bigSize + px(ui::GAP_M) * 2; // l'intestazione: l'icona grande e il titolo
+    M.ph = head + UI.rowH * 6;
     M.px0 = M.listR + floorf((half - M.pw) * 0.5f);
     M.py0 = floorf((H - M.ph) * 0.5f) + e.dy;
     drawPanel(M.px0, M.py0, M.pw, M.ph, px(ui::R_M), e.k);
-    float tx = M.px0 + UI.padX, ty = M.py0 + floorf((UI.rowH - F.lineH) * 0.5f), te = M.px0 + M.pw - UI.padX;
-    if (const IconEntry* ie = iconForKey(L".txt", L"file.txt", FILE_ATTRIBUTE_NORMAL, true, false))
-        drawIcon(tx, M.py0 + floorf((UI.rowH - I.size) * 0.5f), *ie, fadeA(C_ICON, e.k));
-    drawText(tx + I.size + px(ui::GAP_M), ty, std::wstring(L"Un pannello del motore (drawPanel)"), fadeA(C_TEXT, e.k), te);
-    drawText(tx, ty + UI.rowH, L"Clic, tasto destro o " + std::wstring(shortcutFor(CMD_MENU)) + L": il menu", fadeA(C_DIM, e.k), te);
-    drawText(tx, ty + UI.rowH * 2, std::wstring(L"Mouse fermo qui: il tooltip"), fadeA(C_DIM, e.k), te);
-    drawText(tx, ty + UI.rowH * 3, std::wstring(L"F12: le statistiche"), fadeA(C_DIM, e.k), te);
+    float tx = M.px0 + UI.padX, te = M.px0 + M.pw - UI.padX, hy = M.py0 + px(ui::GAP_M);
+    float ty = M.py0 + head + floorf((UI.rowH - F.lineH) * 0.5f); // la prima riga sotto l'intestazione
+    // L'icona grande della shell (quella dei .txt, chiesta su un thread); finché non c'è, niente
+    if (const IconEntry* ie = iconBigForKey(L".txt", L"file.txt", FILE_ATTRIBUTE_NORMAL, true))
+        drawIconBig(tx, hy, *ie, fadeA(C_ICON, e.k));
+    drawText(tx + I.bigSize + px(ui::GAP_M), hy + floorf(((float)I.bigSize - F.lineH) * 0.5f), std::wstring(L"Un pannello del motore (drawPanel)"), fadeA(C_TEXT, e.k), te);
+    drawText(tx, ty, L"Clic, tasto destro o " + std::wstring(shortcutFor(CMD_MENU)) + L": il menu", fadeA(C_DIM, e.k), te);
+    drawText(tx, ty + UI.rowH, std::wstring(L"Mouse fermo qui: il tooltip"), fadeA(C_DIM, e.k), te);
+    drawText(tx, ty + UI.rowH * 2, std::wstring(L"F12: le statistiche"), fadeA(C_DIM, e.k), te);
+    // Un percorso lungo, a capo dopo uno spazio o un "\" (textLineEnd con i caratteri di rottura)
+    int pn = (int)wcslen(kLongPath);
+    for (int start = 0, line = 0; start < pn && line < 3; line++) {
+        int end = textLineEnd(kLongPath, pn, start, te - tx, L" \\");
+        drawText(tx, ty + UI.rowH * (3 + line), kLongPath + start, end - start, fadeA(C_DIM, e.k));
+        start = end;
+        while (start < pn && kLongPath[start] == L' ') start++; // gli spazi all'inizio della riga dopo
+    }
 
     // La barra in fondo: il filtro della tabella (del motore), poi l'avviso
     float y0 = M.footY - UI.statusH;
@@ -328,6 +384,7 @@ static void appFrameBegin(double dt) {
     if (M.mx < 0 || appBusy() || UI.menu.open) return;
     int h = rowAt(M.mx, M.my);
     if (h == M.hover) return;
+    confirmHover(h >= 0 ? (int)M.view[h] : -1); // la rotellina porta un'altra riga sotto il mouse fermo: anche questo è uscire dalla riga
     hoverFadeMoved(M.rowFade, h);
     M.hover = h;
     UI.dirty = true;
@@ -347,6 +404,11 @@ static void tipMouseMove(int x, int y) {
 static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     switch (msg) {
     case WM_APP_ROWS: onRows((RowsLoad*)lp); return 0;
+    case WM_APP_CLIPSET: { // il nome è negli appunti, o no: l'avviso è quello del motore
+        std::unique_ptr<ClipSet> c((ClipSet*)lp);
+        clipSetNotice(*c);
+        return 0;
+    }
     case WM_MOUSEMOVE: {
         int x = GET_X_LPARAM(lp), y = GET_Y_LPARAM(lp);
         M.mx = x;
@@ -363,6 +425,7 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             return 0;
         }
         int h = rowAt(x, y), b = inHead(x, y) ? tableColBorderAt(kCols, M, x, UI.padX) : -1;
+        confirmHover(h >= 0 ? (int)M.view[h] : -1); // uscendo dalla riga la conferma si annulla
         bool fc = tableFilterClearAt(M, x, y);
         if (h != M.hover || b != M.colHover || fc != M.fltClearHover) {
             M.hover = h;
@@ -378,6 +441,7 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         if (appBusy()) return 0; // il gesto ha il mouse catturato: lo segue anche fuori
         M.mx = M.my = -1;
         tipHide();
+        confirmHover(-1); // fuori dalla finestra la conferma si annulla
         if (M.hover >= 0 || M.colHover >= 0 || M.fltClearHover) { M.hover = M.colHover = -1; M.fltClearHover = false; UI.dirty = true; }
         return 0;
     case WM_SETCURSOR:
@@ -399,6 +463,10 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             M.menuClosedByClick = !UI.menu.open; // chiuso da una voce o da un clic fuori
             return 0;
         }
+        // La conferma sul posto: un clic sulla domanda è il secondo gesto, un clic (sinistro) su altro la
+        // annulla; il secondo clic di un doppio clic non fa né l'uno né l'altro
+        int vc = rowAt(x, y), asked = UI.confirm.id;
+        if (confirmPress(vc >= 0 ? (int)M.view[vc] : -1, vc >= 0 && confirmAt((float)x, M.nameEnd, kAskText), dbl)) { rowDeleted(asked); return 0; }
         if (inHead(x, y)) {
             int b = tableColBorderAt(kCols, M, x, UI.padX);
             if (b > 0) { if (!dbl) { MiniEdges e; tableDragStart(M, e, b, x, y); } return 0; } // qui il doppio clic non adatta la colonna
@@ -458,11 +526,16 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         tipHide();
         if (UI.menu.open) { menuKey(wp); return 0; }
         if (appBusy()) { if (wp == VK_ESCAPE) gestureEnd(false); return 0; } // un gesto in corso: solo Esc, che lo annulla
+        int mods = (GetKeyState(VK_CONTROL) < 0 ? KC : 0) | (GetKeyState(VK_SHIFT) < 0 ? KS : 0) | (GetKeyState(VK_MENU) < 0 ? KA : 0);
+        int cmd = shortcutCmd((UINT)wp, mods);
+        // Canc è il primo gesto e il secondo; tenuto premuto non fa niente (il tasto che ha chiesto non conferma)
+        if (cmd == CMD_DELETE) { if (!(lp & (1 << 30))) rowDelete(); return 0; }
+        if (confirmKey((UINT)wp, lp)) return 0; // Esc annulla la conferma; ogni altro tasto la annulla e prosegue
         if (wp == VK_F12) { statsToggle(); return 0; }
         if (wp == VK_ESCAPE) { if (!M.filter.empty()) { M.filter.clear(); viewRebuild(); } return 0; }
         if (wp == VK_BACK && !M.filter.empty()) { M.filter.pop_back(); viewRebuild(); return 0; }
-        int mods = (GetKeyState(VK_CONTROL) < 0 ? KC : 0) | (GetKeyState(VK_SHIFT) < 0 ? KS : 0) | (GetKeyState(VK_MENU) < 0 ? KA : 0);
-        if (shortcutCmd((UINT)wp, mods) == CMD_MENU) menuOpenAt(M.px0 + UI.padX, M.py0 + M.ph, true);
+        if (cmd == CMD_MENU) menuOpenAt(M.px0 + UI.padX, M.py0 + M.ph, true);
+        else if (cmd == CMD_COPY) rowCopy();
         return 0;
     }
     case WM_CHAR: { // digitare filtra
@@ -521,6 +594,8 @@ static void appMenuExec(int i) {
     menuClose();
     if (id == CMD_INFO) notice(L"Avviso informativo mostrato (noticeSet)", true);
     else if (id == CMD_ERROR) notice(L"Avviso d'errore mostrato (noticeSet)", false);
+    else if (id == CMD_COPY) rowCopy();
+    else if (id == CMD_DELETE) rowDelete();
     else if (id == CMD_CLOSE) PostMessageW(UI.hwnd, WM_CLOSE, 0, 0);
 }
 static void appMenuOpened() {}
@@ -625,6 +700,11 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
                 hitchLog("prova avvio: frame", (unsigned)frames.size(), probeQuantile(frames, 50));
                 hitchLog("prova avvio: frame 90%", (unsigned)frames.size(), probeQuantile(frames, 90));
             }
+            // L'icona grande del pannello è arrivata dal thread e sta nell'atlante (stato 2): il suo lato e
+            // quanto ha impiegato il thread (la shell e il raster)
+            auto big = I.big.find(L".txt");
+            hitchLog("prova avvio: icona grande, stato (2 = pronta)", big != I.big.end() ? (unsigned)big->second.state : 9u, big != I.big.end() ? big->second.loadMs : -1.0);
+            hitchLog("prova avvio: icona grande, lato", (unsigned)I.bigSize, 0.0);
             probe = false;
             KillTimer(UI.hwnd, TIMER_PROBE);
             PostMessageW(UI.hwnd, WM_CLOSE, 0, 0);

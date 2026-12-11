@@ -879,6 +879,21 @@ Il piano è in `locale/piani/079-colonne.md` (Proposta di Claude). Non scelti:
   motore): scritti nei due prompt, che li usano; il motore ha ancora il suo posto in
   `docs/z-f/ARCHITETTURA.md`.
 
+### La conferma sul posto del motore: le strade non prese (11/12/2026, prompt 090)
+
+- **L'unione con le regole di [z]t** (l'attesa "Chiusura…" in `C_DIM`, annullare con un clic destro
+  altrove, con un filtro, un ordine o F12, Maiusc da solo che non annulla): messa nel motore da
+  Claude e tolta; Zyruel ha scelto le regole attuali di [z]f. Restano di [z]t, che le tiene da sé o
+  le propone al motore quando lo adotta (prompt per ramo, "Dopo: 090").
+- **Da decidere quando [z]t adotta `confirm*`:** [z]t arma da tastiera (Canc), e il motore annulla
+  quando il mouse esce dall'elemento: un pixel di mouse mosso fuori dalla riga armata la annulla.
+  Con le regole di [z]f o [z]t annulla solo uscendo dalla riga, o il motore ha un modo "armata da
+  tastiera"?
+- **Le funzioni nuove del motore (`confirm*`, `iconBigForKey`/`drawIconBig`, `clipSetNotice`) non
+  sono ancora in `CLAUDE.md` ("Componenti da riusare del motore")**: si aggiungono con l'adozione
+  nelle app, quando esistono anche su `dev` (091 e 092). Sono `[[maybe_unused]]`: un'app che non le
+  usa non ha avvisi dello zig.
+
 ### [z]t: le strade non prese (Zyruel, 10/12/2026, prompt 063)
 
 Il design di [z]t è in `docs/z-t/DESIGN.md`; qui le opzioni che Zyruel non ha scelto, e le idee
