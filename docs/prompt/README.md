@@ -8,10 +8,13 @@
 | --- | --- | --- | --- |
 | [045 · Confronto tra cartelle e navigazione collegata: design e piano](045-confronto-cartelle-design.md) | bozza | 044 | — |
 | [058 · I gruppi di preferiti: design e piano](058-gruppi-preferiti-design.md) | bozza | — | — |
-| [074 · [z]t, terza fase: barra laterale con i totali, gruppi, colonne e filtri](074-zt-barra-gruppi.md) | in corso · ramo `dev-zt` | — (073 chiuso) | — |
+| [074 · [z]t, terza fase: colonne, gruppi e filtro per colonna](074-zt-colonne-gruppi-filtro.md) | in corso · ramo `dev-zt` | — (073 chiuso) | 093 e 094 |
 | [075 · [z]t, quarta fase: file aperti e chi tiene aperto un file](075-zt-file-aperti.md) | bozza | 074 | — |
-| [076 · [z]t, quinta fase: servizi e app di avvio](076-zt-servizi-avvio.md) | bozza | 075 | — |
+| [076 · [z]t, quinta fase: servizi e app di avvio](076-zt-servizi-avvio.md) | bozza | 075 e 095 | — |
 | [077 · [z]t, sesta fase: Prestazioni, i grafici](077-zt-prestazioni.md) | bozza | 076 | — |
+| [093 · Il motore: la barra laterale generica](093-core-barra-laterale.md) | bozza | — | 074 |
+| [094 · [z]f adotta la barra laterale del motore](094-zf-adotta-barra-laterale.md) | bozza | 093 | 074 e 095 |
+| [095 · [z]t: la barra laterale con Processi e i totali](095-zt-barra-laterale.md) | bozza | 093 e 074 (stesso ramo: non insieme al 074) | 094 |
 
 Il prossimo passo si sceglie con Zyruel da `docs/z-f/idee.md` e diventa un prompt qui.
 
