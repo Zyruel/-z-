@@ -50,11 +50,11 @@ componenti del motore (`core/`) sono descritti in `docs/z-f/ARCHITETTURA.md`.
   ancora e `byKey`), ordina con `tableSort` e rifà la vista con `tableFilterInto` e `groupsBuild`.
   Cursore e selezione seguono la riga, non la posizione; finché l'utente non ha mosso il cursore,
   resta sulla prima riga.
-  - con i gruppi o un filtro per CPU, Memoria o Priorità (`viewDynamic`) la vista non si rifà finché
-    l'ordine è fermo, nemmeno per le righe nuove: una riga nuova o un valore che passa una fascia
-    sposterebbe quelle sotto. Cambiano i numeri (`groupSumsUpdate` rifà i totali);
-  - un cambio di gruppo, di filtro o di colonne, e l'arrivo dei dati che il gruppo aspettava, rifanno
-    la vista subito (`tableRebuild(true)`);
+  - con i gruppi o un filtro per CPU, Memoria, Priorità o Tipo (`viewDynamic`) la vista non si rifà
+    finché l'ordine è fermo, nemmeno per le righe nuove: una riga nuova o un valore che passa una
+    fascia sposterebbe quelle sotto. Cambiano i numeri (`groupSumsUpdate` rifà i totali);
+  - un cambio di gruppo, di filtro o di colonne, e l'arrivo dei dati che il gruppo, l'ordine o il
+    filtro per Tipo aspettavano, rifanno la vista subito (`tableRebuild(true)`);
   - il clic su un gruppo (`groupToggle`) rifà i gruppi sulla vista di adesso (`viewRebuild(…, false)`:
     il filtro non si rivaluta, così una fascia di CPU non fa entrare o uscire righe) e, come in
     [z]f, il cursore di un gruppo chiuso passa alla prima voce dei gruppi dopo.
@@ -66,21 +66,28 @@ componenti del motore (`core/`) sono descritti in `docs/z-f/ARCHITETTURA.md`.
   dei gruppi (`tableGroupsPlace`, `tableGroupHeadAt`, `tableGroupHeadsDraw`) e i tooltip del
   titolo, dell'imbuto e del campo del filtro (`tableTipHeadAt`, `tableTipSort`,
   `tableTipColFilter`, `tableTipFilter` in `appTipBuild`).
-  - le colonne sono `kColDefs` (16, nell'ordine di `kColOrder`); i valori di cella sono in
+  - le colonne sono `kColDefs` (17 con Nome, nell'ordine di `kColOrder`); i valori di cella sono in
     `procText`, i testi interi in `procString`;
+  - **Tipo** è una colonna (`COL_TYPE`, chiave `tipo`, larghezza `TYPE_W`) e anche un gruppo: il
+    valore è `procTypeKey` (`procType`, o `TY_UNREAD` finché finestre e servizi non sono letti), la
+    cella dice le parole di `kTypeNames` (vuota se non letto), il filtro passa da `bucket` e
+    l'ordine da `less`. Il thread legge finestre e servizi solo se il tipo si vede (`typeWanted`:
+    colonna mostrata o gruppo Tipo; `procsWantUpdate`); `typeSeen` dice che sono arrivati,
+    `colsChanged` lo azzera quando non si vede più. Finché non è letto l'imbuto di Tipo non si apre
+    (`menuOpenFilter`);
   - `impostazioni.txt`: `ordine`, `ordine_decrescente`, `dettaglio`, `dettaglio_larghezza`,
     `colonne=` (le chiavi delle colonne mostrate dopo Nome), `gruppo=` (nessuno, app, utente,
     tipo); le larghezze `colonna_<chiave>` le scrive il motore (`tableColsSettingsText`).
 - **I gruppi** (`colonne.cpp`): App, Utente e Tipo. App è la colonna Nome con la chiave `appKey`
   (il percorso, o il nome se non c'è) e il nome del file come testo; Utente è la colonna Utente
-  ("Non letto" per chi non si legge); Tipo non è una colonna (`COL_TYPE`, un indice in più di
-  `kGroupCols`): il valore è `procType` (finestre, servizi, il resto). I gruppi chiusi
+  ("Non letto" per chi non si legge); Tipo è la colonna Tipo (`kGroupCols`): il valore è
+  `procTypeKey` (finestre, servizi, il resto). I gruppi chiusi
   (`groupClosed`) si ricordano per valore, non per indice.
   - `groupsBuild` raggruppa la vista già filtrata (`tableGroupsBuild`) tenendone una copia prima dei
     gruppi chiusi (`groupRows`), da cui `groupSumsUpdate` somma CPU, Memoria, I/O, Commit, Thread,
     Handle e Connessioni di ogni gruppo: i totali includono anche le righe di un gruppo chiuso;
   - il menu "Raggruppa per…" è nostro (`menuGroups`): `tableMenuGroups` elenca le colonne per
-    titolo, e qui i nomi sono App e Tipo.
+    titolo, e App è la colonna Nome, che non sta nel suo elenco.
 - **Il disegno** (`render.cpp`) è virtualizzato: solo le righe in vista, i numeri a destra, uno
   zero come cella vuota (`procText`), i testi a sinistra con "…", le righe finite in `C_FAINT`, il
   cursore solo con la finestra attiva. Le intestazioni dei gruppi sono del motore
@@ -200,9 +207,11 @@ della misura):
   0,88 ms** (peggiore 0,95); presa sull'interfaccia 0,11 ms (0,15); colonne lente 0,16 ms sul
   thread e 0,04 sull'interfaccia; frame: preparazione 0,24 ms (peggiore 0,37), fine disegno 0,49
   (0,59); il menu del filtro si compone in 0,02 ms;
-- tutte e 15 le colonne con il gruppo Tipo (servizi, connessioni e finestre a ogni giro, nel
-  registro): **1,0–1,25 ms** a giro per le tabelle in più, 4,2 ms la prima volta (la lettura intera
-  è andata oltre `LOG_READ` una volta, 8,2 ms, a freddo);
+- tutte e 16 le colonne dopo Nome, con Tipo, e il gruppo Tipo (la colonna usa le tabelle in più del
+  gruppo, non ne legge altre), 272–275 processi, F12 alla decima e alla trentanovesima lettura:
+  lettura sul thread 5,14 ms (peggiore 5,30) e 4,66 ms (5,57), di cui Windows 3,61 e 3,45; **tabelle
+  in più 1,43 ms** (1,49) **e 1,10 ms** (1,49); presa 0,12 e 0,10 ms; colonne lente 0,30 e 0,16 ms;
+  frame: preparazione 0,12 e 0,36 ms, fine disegno 0,20 e 0,81 ms;
 - la prima lettura lenta: **46–48 ms** sul suo thread per 284 processi (descrizione di ogni exe,
   utente e riga di comando di ognuno, 13 o 15 colonne: la riga di comando non si nota); un giro
   dopo, con i processi nuovi, 0,3–0,4 ms. Non aspetta nessuno: l'interfaccia vede i primi lotti
@@ -304,14 +313,11 @@ aggiornamento con il prefisso `z-t-v`.
     resta finché la tabella non la libera, le righe nuove in fondo, quelle finite in `C_FAINT`;
   - filtro per testo e per colonna con le fasce di valori (`TableFilter`, `tableValues`, in
     `core/table.h`); gruppi con i totali delle colonne dei numeri nell'intestazione.
-  - [z]t usa tutto questo dal motore com'è. Tre cose che il motore non dà e a cui [z]t ha rimediato
-    da sé:
-    - **16 colonne al massimo** (`TABLE_COLS`, `core/table.h`): le colonne di [z]t sono 16, e una
-      17ª (Tipo, per filtrare e ordinare per tipo) non ci sta; il Tipo si raggruppa (indice
-      `COL_TYPE` fuori dalla tabella) ma non si filtra. Con `TABLE_COLS` a 24, per esempio, la
-      colonna Tipo e il suo filtro si aggiungono in `colonne.cpp` e `app.h`;
+  - [z]t usa tutto questo dal motore com'è. `TABLE_COLS` è 24 (il tetto vero è 32: le maschere di
+    colonna sono `uint32_t`), e le 17 colonne di [z]t ci stanno. Due cose che il motore non dà e a
+    cui [z]t ha rimediato da sé:
     - **"Raggruppa per…"** (`tableMenuGroups`) elenca le colonne raggruppabili con il loro titolo:
-      [z]t vuole App (la colonna Nome) e Tipo (nessuna colonna): il suo menu (`menuGroups`) è di 14
+      [z]t vuole App (la colonna Nome, che non sta nell'elenco): il suo menu (`menuGroups`) è di 14
       righe;
     - **`colonne=`**: l'elenco delle colonne mostrate si scrive e si legge in `colonne.cpp`
       (`colsSettingsText`/`colsSettingsApply`); [z]f ha lo stesso codice nelle sue impostazioni: i

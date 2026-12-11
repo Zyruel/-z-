@@ -48,6 +48,16 @@ static const wchar_t* prioText(LONG base, wchar_t* buf, int& n) {
     return s;
 }
 
+// Il tipo del processo (colonna e gruppo Tipo): ha una finestra di primo livello visibile, o ospita servizi, o
+// niente. Le finestre e i servizi li legge il thread solo se il tipo si vede (typeWanted): finché non sono
+// arrivati (A.typeSeen) il valore è TY_UNREAD, uguale per tutte le righe
+static const wchar_t* const kTypeNames[TY_UNREAD] = { L"App con finestre", L"In background", L"Servizi" };
+static int procType(const Proc& q) { return q.hasWin ? TY_APP : q.hostsSvc ? TY_SERVICE : TY_BACKGROUND; }
+static uint32_t procTypeKey(const Proc& q) { return A.typeSeen ? (uint32_t)procType(q) : (uint32_t)TY_UNREAD; }
+// Il tipo si vede: la colonna è mostrata, o si raggruppa per Tipo. Il suo filtro e il suo ordine ci sono solo
+// con la colonna mostrata (colToggle li toglie quando si nasconde, main.cpp riporta l'ordine a Nome)
+static bool typeWanted() { return (A.colOn >> COL_TYPE & 1) || A.groupCol == COL_TYPE; }
+
 // Le colonne che sono un testo del processo (il resto sono numeri o date): descrizione, utente, riga di
 // comando, percorso, servizi. nullptr per le altre
 static const std::wstring* procString(const Proc& q, int c) {
@@ -83,6 +93,12 @@ static const wchar_t* procText(const Proc& q, int c, wchar_t* buf, int& n) {
     case COL_CONN: n = fmtCount((uint64_t)q.tcp, buf); break;
     case COL_START: n = procStartText(q, buf); break;
     case COL_PRIO: return prioText(q.basePrio, buf, n);
+    case COL_TYPE: { // finché non si sa, la cella è vuota
+        uint32_t k = procTypeKey(q);
+        if (k >= TY_UNREAD) break;
+        n = (int)wcslen(kTypeNames[k]);
+        return kTypeNames[k];
+    }
     }
     if (n < 0) n = 0;
     buf[n] = 0;
@@ -102,7 +118,6 @@ static const float kCpuLimit[4] = { (float)ui::DEC_MIN, 1, 5, 25 }; // "Inattivo
 static const wchar_t* const kCpuBands[5] = { L"Inattivo", L"Meno di 1%", L"Da 1 a 5%", L"Da 5 a 25%", L"Oltre 25%" }; // % senza spazio: docs/core/DESIGN.md §9
 static const uint64_t kMemLimitMb[4] = { 10, 100, 500, 1024 };
 static const wchar_t* const kMemBands[5] = { L"Meno di 10 MB", L"Da 10 a 100 MB", L"Da 100 a 500 MB", L"Da 500 MB a 1 GB", L"Oltre 1 GB" };
-static const wchar_t* const kTypeNames[3] = { L"App con finestre", L"In background", L"Servizi" }; // nell'ordine di TY_*
 static uint32_t procCpuBand(const Proc& q) {
     uint32_t b = 0;
     while (b < 4 && q.cpu >= kCpuLimit[b]) b++;
@@ -120,9 +135,6 @@ static uint32_t procPrioKey(const Proc& q) {
     return lvl >= 0 ? (uint32_t)lvl : q.basePrio >= PRIO_REALTIME ? 5u : 6u;
 }
 static uint32_t prioRank(uint32_t key) { return key >= 6 ? 6u : 5u - key; } // dalla più alta; "Altra" in fondo
-// Il tipo del processo (gruppo Tipo): ha una finestra di primo livello visibile, o ospita servizi, o niente
-static int procType(const Proc& q) { return q.hasWin ? TY_APP : q.hostsSvc ? TY_SERVICE : TY_BACKGROUND; }
-
 // (non "T": è lo stato del tooltip del motore)
 template <class V> static int procCmp(V a, V b) { return a < b ? -1 : a > b ? 1 : 0; }
 
@@ -147,6 +159,7 @@ struct ProcRows {
         case COL_CONN: c = procCmp(x.tcp, y.tcp); break;
         case COL_START: c = procCmp(procCreated(x), procCreated(y)); break;
         case COL_PRIO: c = procCmp(x.basePrio, y.basePrio); break;
+        case COL_TYPE: c = procCmp(procTypeKey(x), procTypeKey(y)); break;
         default: {
             const std::wstring *sx = procString(x, col), *sy = procString(y, col);
             if (sx && sy) {
@@ -172,7 +185,7 @@ struct ProcRows {
         case COL_CPU: return TableBucket{ procCpuBand(q), nullptr };
         case COL_MEM: return TableBucket{ procMemBand(q), nullptr };
         case COL_PRIO: return TableBucket{ procPrioKey(q), nullptr };
-        case COL_TYPE: return TableBucket{ (uint32_t)procType(q), nullptr };
+        case COL_TYPE: return TableBucket{ procTypeKey(q), nullptr };
         }
         return TableBucket{ 0, nullptr };
     }
@@ -184,7 +197,7 @@ struct ProcRows {
         case COL_CPU: return kCpuBands[std::min<uint32_t>(v.key, 4)];
         case COL_MEM: return kMemBands[std::min<uint32_t>(v.key, 4)];
         case COL_PRIO: return v.key < 5 ? kPrioName[v.key] : v.key == 5 ? kPrioRealtimeName : L"Altra";
-        case COL_TYPE: return kTypeNames[std::min<uint32_t>(v.key, 2)];
+        case COL_TYPE: return kTypeNames[std::min<uint32_t>(v.key, TY_SERVICE)]; // TY_UNREAD non arriva qui: il menu e i gruppi aspettano typeSeen
         }
         return std::wstring();
     }
@@ -278,11 +291,11 @@ static void groupsBuild() {
     tableGroupsPlace(A, A);
 }
 
-// Con i gruppi, o con un filtro che segue un numero (CPU, Memoria, Priorità), la vista cambia a ogni
+// Con i gruppi, o con un filtro che segue un valore che cambia (CPU, Memoria, Priorità, Tipo), la vista cambia a ogni
 // lettura: a ordine fermo (il mouse sulla tabella) non si rifà, così nessuna riga si sposta o sparisce
 // sotto il mouse; i numeri e i totali sì (procs.cpp, tableRebuild)
 static bool viewDynamic() {
-    return A.groupCol >= 0 || A.colFilter.on(COL_CPU) || A.colFilter.on(COL_MEM) || A.colFilter.on(COL_PRIO);
+    return A.groupCol >= 0 || A.colFilter.on(COL_CPU) || A.colFilter.on(COL_MEM) || A.colFilter.on(COL_PRIO) || A.colFilter.on(COL_TYPE);
 }
 
 // Le colonne che hanno un totale nell'intestazione di un gruppo: le quantità che si sommano
@@ -337,6 +350,7 @@ static void groupToggle(int g) {
 // --- le colonne mostrate, i gruppi, i filtri: dopo ogni cambio ---------------------------------------
 // Le letture che il thread fa in più (procs.cpp) e quelle lente (dettaglio.cpp) seguono ciò che si vede
 static void colsChanged() {
+    if (!typeWanted()) A.typeSeen = false; // le finestre e i servizi di una volta fa non valgono più quando si tornerà a volerli
     procsWantUpdate();
     extraTick();
 }
@@ -367,7 +381,6 @@ static void groupSet(int i) {
     actCancel();
     A.groupCol = c;
     A.groupClosed.clear();
-    A.typeSeen = false; // finestre e servizi di una lettura nuova: quelli di una volta fa non valgono
     A.scrollY = A.scrollTarget = 0;
     colsChanged();
     tableRebuild(true);
@@ -387,7 +400,7 @@ static void menuOpenHeader(float x, float y) {
 }
 
 // "Raggruppa per…": al posto del menu delle colonne (x, y: il suo angolo in alto a sinistra). Non
-// è tableMenuGroups del motore: App e Tipo non sono colonne, e Nome e Tipo non stanno nel suo elenco
+// è tableMenuGroups del motore: App è la colonna Nome, che non sta nel suo elenco
 static void menuGroups(float x, float y, bool fromKeyboard, double t0) {
     PopupMenu& m = UI.menu;
     m.items.clear();
@@ -407,6 +420,9 @@ static void menuGroups(float x, float y, bool fromKeyboard, double t0) {
 static void menuOpenFilter(int c, float x) {
     double t0 = nowMs();
     if (c <= 0 || c >= COL_COUNT || !kCols[c].filterBy) return;
+    // Con il tipo non letto il menu avrebbe solo "tutte le righe uguali": scegliere quel valore lascerebbe la
+    // lista vuota quando i dati arrivano. Passa al massimo un quarto di secondo dopo aver mostrato la colonna
+    if (c == COL_TYPE && !A.typeSeen) return;
     tipHide();
     actCancel();
     tableMenuFilter(kCols, A, A, ProcRows{ A.procs }, MENU_FILTER, M_COLFILTER, c, x, A.listTop, t0);

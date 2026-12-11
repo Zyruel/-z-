@@ -81,9 +81,9 @@ Una tabella piatta, con i gruppi (l'albero padre-figli no). È anche la scheda
 
 - **Colonne** (menu delle colonne come in [z]f, con il tasto destro sull'intestazione): Nome (icona
   dell'exe e nome del file), PID, CPU, Memoria, I/O si vedono di predefinito; Descrizione (dalla
-  versione dell'exe), Utente, Riga di comando, Percorso, Avviato, Thread, Handle, Priorità, Commit,
-  Connessioni, Servizi (quelli che il processo ospita) si scelgono. *Proposta.*
-  - L'ordine delle colonne è fisso (Nome, Descrizione, Utente, PID, CPU, Memoria, Commit, I/O,
+  versione dell'exe), Utente, Tipo, Riga di comando, Percorso, Avviato, Thread, Handle, Priorità,
+  Commit, Connessioni, Servizi (quelli che il processo ospita) si scelgono. *Proposta.*
+  - L'ordine delle colonne è fisso (Nome, Descrizione, Utente, Tipo, PID, CPU, Memoria, Commit, I/O,
     Thread, Handle, Connessioni, Priorità, Avviato, Servizi, Percorso, Riga di comando); quelle che
     non ci stanno cedono larghezza a partire dalla Riga di comando.
   - Nascondere la colonna per cui si ordina rimette l'ordine per Nome; nasconderne una con un
@@ -96,7 +96,8 @@ Una tabella piatta, con i gruppi (l'albero padre-figli no). È anche la scheda
     consuma. *Proposta.*
   - le colonne nuove: Commit in MB come la Memoria; Thread, Handle e Connessioni (TCP) numeri interi
     con le migliaia; Priorità con i nomi del menu ("Normale", "Sopra la norma"…, "Tempo reale");
-    Avviato "21:39" se è di oggi, altrimenti "11/12/2026 21:39"; Descrizione, Utente, Riga di
+    Avviato "21:39" se è di oggi, altrimenti "11/12/2026 21:39"; Tipo con le parole del gruppo
+    ("App con finestre", "In background", "Servizi"); Descrizione, Utente, Riga di
     comando, Percorso e Servizi sono testi a sinistra, che se non ci stanno finiscono in "…" (Copia
     li dà interi). Un valore che non si legge (un processo protetto) è una cella vuota. *Proposta.*
 - **Un processo che non si può aprire** (servizi, csrss, dwm…; `ARCHITETTURA.md`) ha comunque
@@ -111,9 +112,10 @@ Una tabella piatta, con i gruppi (l'albero padre-figli no). È anche la scheda
     anche per qualche secondo dopo una freccia. *Proposta*;
   - una riga nuova entra con la dissolvenza leggera; una che sparisce va via di colpo (§5 di
     `docs/core/DESIGN.md`);
-  - con i gruppi, o con un filtro per colonna su CPU, Memoria o Priorità (i valori che cambiano ogni
-    secondo), la vista non si rifà finché l'ordine è fermo, nemmeno per le righe nuove: cambiano
-    i numeri e i totali dei gruppi, e il resto aspetta il mouse fuori dalla tabella. *Proposta.*
+  - con i gruppi, o con un filtro per colonna su CPU, Memoria, Priorità o Tipo (i valori che
+    cambiano ogni secondo, o quando si apre una finestra), la vista non si rifà finché l'ordine è
+    fermo, nemmeno per le righe nuove: cambiano i numeri e i totali dei gruppi, e il resto aspetta
+    il mouse fuori dalla tabella. *Proposta.*
 - **Ordine predefinito:** CPU, dal più alto, senza gruppi. *Proposta.*
 - **Gruppi** (Raggruppa per…, dal menu del tasto destro sull'intestazione): App (stesso exe, cioè
   stesso percorso: "vivaldi.exe · 14"), Utente ("Non letto" per i processi di cui non si apre il
@@ -132,20 +134,21 @@ Una tabella piatta, con i gruppi (l'albero padre-figli no). È anche la scheda
     processo finito, che resta in grigio finché l'ordine è fermo, non conta). PID, testi, priorità e
     avvio non hanno totale. *Proposta.*
   - Il gruppo Utente vuole gli utenti letti (una lettura sola per processo, sul suo thread): finché
-    mancano non compare. Lo stesso il Tipo con finestre e servizi.
+    mancano non compare. Lo stesso il Tipo con finestre e servizi: il gruppo non compare, la colonna
+    Tipo ha le celle vuote e il suo imbuto non si apre, finché non sono arrivati.
   - Il **tooltip** dell'intestazione dice il nome intero (per App il percorso), quanti processi e
     "Clic: chiudi il gruppo" (o "apri"). Il nome nell'intestazione si accorcia con "…" per non
     toccare i totali.
 - **Filtro:** digitare filtra subito per nome e PID (la descrizione non ancora); filtro per colonna
   con l'imbuto nel titolo (il menu del filtro di [z]f, che dice quanti processi ha ogni voce) su
-  CPU, Memoria, Utente e Priorità. *Proposta.* Esc toglie prima il filtro scritto, poi quelli
+  CPU, Memoria, Utente, Tipo e Priorità. *Proposta.* Esc toglie prima il filtro scritto, poi quelli
   delle colonne.
   - **Fasce di CPU:** Inattivo (sotto lo 0,05%), Meno di 1%, Da 1 a 5%, Da 5 a 25%, Oltre 25%;
     **di Memoria:** Meno di 10 MB, Da 10 a 100 MB, Da 100 a 500 MB, Da 500 MB a 1 GB, Oltre 1 GB.
     Il menu mostra solo le fasce che hanno processi. *Proposta: le fasce.*
-  - **Tipo** si raggruppa ma non si filtra: la tabella del motore ha 16 colonne (`TABLE_COLS`) e le
-    colonne di [z]t sono già 16; il filtro per Tipo e la ricerca per descrizione aspettano
-    (`ARCHITETTURA.md`, "Cosa chiede al motore").
+  - **Tipo** è una colonna come le altre (si mostra, si ordina, si filtra e si raggruppa): il menu
+    del filtro ha "App con finestre", "In background" e "Servizi" con i loro conteggi, nell'ordine
+    del gruppo.
 - **Tooltip** di una riga: descrizione, percorso, riga di comando, utente, avvio, padre. Solo con il
   pannello di dettaglio chiuso: aperto, dice già le stesse cose. *Proposta.*
 

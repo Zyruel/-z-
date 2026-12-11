@@ -11,8 +11,9 @@ enum { EX_USER = 1, EX_CMD = 2, EX_DESC = 4 };
 // Le tabelle che il thread della lettura legge in più solo se servono (procs.cpp, g_procWant): i servizi
 // (colonna Servizi, tipo), le connessioni TCP (colonna Connessioni), le finestre di primo livello (tipo)
 enum { W_SVC = 1, W_TCP = 2, W_WIN = 4 };
-// Il tipo di un processo (gruppo Tipo, DESIGN §4): i valori che bucket dà, nell'ordine in cui si mostrano
-enum { TY_APP, TY_BACKGROUND, TY_SERVICE };
+// Il tipo di un processo (colonna e gruppo Tipo, DESIGN §4), nell'ordine in cui si mostrano; TY_UNREAD
+// finché finestre e servizi non sono stati letti (A.typeSeen): non ha un nome, la cella è vuota
+enum { TY_APP, TY_BACKGROUND, TY_SERVICE, TY_UNREAD };
 
 // Un processo nella tabella. L'indice in A.procs è la riga della tabella del motore: resta lo stesso
 // finché il processo c'è, così selezione e cursore seguono il processo e non la posizione (DESIGN §4).
@@ -85,14 +86,13 @@ enum {
 };
 enum { MENU_ROWS = 1, MENU_PRIO, MENU_AFF, MENU_HEADER, MENU_FILTER, MENU_GROUP };
 
-// Le colonne, nell'ordine dei bit di TableWin::colOn. Sono 16, tutte quelle che gli array della tabella del
-// motore tengono (TABLE_COLS): COL_TYPE, il tipo del processo, ci sta come gruppo ma non ancora come
-// colonna (il suo imbuto del filtro non ha posto), e sceglie il gruppo Tipo con questo numero
+// Le colonne, nell'ordine dei bit di TableWin::colOn. Tutte devono stare negli array della tabella del motore
+// (TABLE_COLS); Tipo, il tipo del processo (TY_*), è una colonna come le altre e anche un gruppo
 enum { COL_NAME, COL_PID, COL_CPU, COL_MEM, COL_IO, COL_DESC, COL_USER, COL_CMD, COL_PATH, COL_START,
-       COL_THREADS, COL_HANDLES, COL_PRIO, COL_COMMIT, COL_CONN, COL_SVC, COL_COUNT, COL_TYPE = COL_COUNT };
+       COL_THREADS, COL_HANDLES, COL_PRIO, COL_COMMIT, COL_CONN, COL_SVC, COL_TYPE, COL_COUNT };
 static_assert(COL_COUNT <= TABLE_COLS, "le colonne di [z]t stanno negli array della tabella del motore");
-// I gruppi che si scelgono ("Raggruppa per…"): App è la colonna Nome (stesso exe), Utente la sua colonna, Tipo
-// non ha colonna. Il numero del gruppo è quello della colonna, -1 nessuno (TableState::groupCol)
+// I gruppi che si scelgono ("Raggruppa per…"): App è la colonna Nome (stesso exe), Utente e Tipo le loro colonne.
+// Il numero del gruppo è quello della colonna, -1 nessuno (TableState::groupCol)
 static const int kGroupCols[3] = { COL_NAME, COL_USER, COL_TYPE };
 static const wchar_t* const kGroupTitles[3] = { L"App", L"Utente", L"Tipo" };
 
@@ -160,8 +160,8 @@ struct App : UiState, TableState, TableLayout, TableLines, TableFilterBar, Table
     TableValue tipGroup;
     int tipGroupTotal = 0;
     bool tipGroupClosed = false;
-    // Il tipo (finestre e servizi) è stato letto: prima ogni processo sarebbe "In background", e
-    // raggruppando per Tipo i gruppi non si fanno finché non c'è
+    // Il tipo (finestre e servizi) è stato letto: prima ogni processo sarebbe "In background"; finché non c'è
+    // i gruppi per Tipo non si fanno, la colonna Tipo ha le celle vuote e il suo imbuto non si apre
     bool typeSeen = false;
 
     // Le letture lente (dettaglio.cpp, extraRun): quali sono arrivate almeno una volta per tutti i
@@ -220,7 +220,7 @@ static thread_local App* t_app = nullptr;
 // --- le colonne ------------------------------------------------------------------------------------
 // Per colonna: titolo, tooltip dell'ordine e dell'imbuto (nullptr: niente filtro), chiave in
 // impostazioni.txt ("colonne" e "colonna_<chiave>"), numeri a destra, primo clic dal più grande o più
-// recente, larghezza predefinita, mostrata la prima volta (DESIGN §4). Il filtro è su Utente, Priorità, CPU e Memoria
+// recente, larghezza predefinita, mostrata la prima volta (DESIGN §4). Il filtro è su Utente, Priorità, Tipo, CPU e Memoria
 static const TableColDef kColDefs[COL_COUNT] = {
     { L"Nome",            L"Ordina per nome",              nullptr,                nullptr,       false, false, 0,             false },
     { L"PID",             L"Ordina per PID",               nullptr,                "pid",         true,  false, ui::PID_W,     true },
@@ -238,12 +238,13 @@ static const TableColDef kColDefs[COL_COUNT] = {
     { L"Commit",          L"Ordina per commit",            nullptr,                "commit",      true,  true,  ui::COMMIT_W,  false },
     { L"Connessioni",     L"Ordina per connessioni TCP",   nullptr,                "connessioni", true,  true,  ui::CONN_W,    false },
     { L"Servizi",         L"Ordina per servizi ospitati",  nullptr,                "servizi",     false, false, ui::SVC_W,     false },
+    { L"Tipo",            L"Ordina per tipo",              L"Filtra per tipo",     "tipo",        false, false, ui::TYPE_W,    false },
 };
 // Da sinistra, dopo Nome: le colonne di testo corte prima dei numeri, le lunghe in fondo; con la
 // finestra stretta cedono in quest'ordine (le lunghe per prime), CPU per ultima
-static const int kColOrder[COL_COUNT - 1] = { COL_DESC, COL_USER, COL_PID, COL_CPU, COL_MEM, COL_COMMIT, COL_IO, COL_THREADS,
-                                              COL_HANDLES, COL_CONN, COL_PRIO, COL_START, COL_SVC, COL_PATH, COL_CMD };
-static const int kColYield[COL_COUNT - 1] = { COL_CMD, COL_PATH, COL_SVC, COL_DESC, COL_START, COL_USER, COL_PRIO, COL_CONN,
+static const int kColOrder[COL_COUNT - 1] = { COL_DESC, COL_USER, COL_TYPE, COL_PID, COL_CPU, COL_MEM, COL_COMMIT, COL_IO,
+                                              COL_THREADS, COL_HANDLES, COL_CONN, COL_PRIO, COL_START, COL_SVC, COL_PATH, COL_CMD };
+static const int kColYield[COL_COUNT - 1] = { COL_CMD, COL_PATH, COL_SVC, COL_DESC, COL_START, COL_USER, COL_TYPE, COL_PRIO, COL_CONN,
                                               COL_HANDLES, COL_THREADS, COL_COMMIT, COL_PID, COL_IO, COL_MEM, COL_CPU };
 static const TableCols kCols = { kColDefs, COL_COUNT, kColOrder, kColYield };
 

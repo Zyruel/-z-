@@ -348,9 +348,9 @@ static void procsPause(bool pause) {
 // legge già le tabelle che servono
 static void procsWantUpdate() {
     LONG w = 0;
-    if ((A.colOn >> COL_SVC & 1) || A.groupCol == COL_TYPE) w |= W_SVC;
+    if ((A.colOn >> COL_SVC & 1) || typeWanted()) w |= W_SVC;
     if (A.colOn >> COL_CONN & 1) w |= W_TCP;
-    if (A.groupCol == COL_TYPE) w |= W_WIN;
+    if (typeWanted()) w |= W_WIN;
     LONG old = InterlockedExchange(&g_procWant, w);
     if ((w & ~old) && A.reader && A.cpuSeen) SetEvent(A.reader->wake);
 }
@@ -402,7 +402,7 @@ static void viewRebuild(int curRow, bool refilter) {
 
 // Riordina e rifà la vista, se l'ordine non è fermo (force: un clic sull'intestazione lo fa lo stesso).
 // Con l'ordine fermo le righe nuove vanno in fondo all'ordine di adesso, e il riordino aspetta
-// (A.stale, unfreezeCheck). Con i gruppi, o con un filtro che segue un numero (viewDynamic), una riga
+// (A.stale, unfreezeCheck). Con i gruppi, o con un filtro che segue un valore che cambia (viewDynamic), una riga
 // nuova o un valore che cambia sposterebbe le righe sotto di sé: la vista resta com'è, cambiano i
 // numeri e i totali dei gruppi
 static void tableRebuild(bool force) {
@@ -509,13 +509,14 @@ static void onProcs(ProcSnap* raw) {
     // il cursore: prima l'ordine era solo per nome (CPU vuota), e la finestra può comparire sotto il mouse
     bool firstCpu = s->diff && !A.cpuSeen;
     if (s->diff) A.cpuSeen = true;
-    // Il tipo (finestre e servizi) è arrivato: se si raggruppa per Tipo i gruppi compaiono ora, anche con l'ordine
-    // fermo (la scelta è di un secondo fa)
-    bool typeNow = !A.typeSeen && s->haveSvc && s->haveWin;
+    // Il tipo (finestre e servizi) è arrivato: se si raggruppa, si ordina o si filtra per Tipo la vista cambia ora,
+    // anche con l'ordine fermo (la scelta è di un secondo fa)
+    bool typeNow = typeWanted() && !A.typeSeen && s->haveSvc && s->haveWin;
     if (typeNow) A.typeSeen = true;
     A.optMs = s->optMs;
     A.optMax = std::max(A.optMax, A.optMs);
-    tableRebuild((firstCpu && !A.cursorMoved) || (typeNow && A.groupCol == COL_TYPE));
+    bool typeUsed = A.groupCol == COL_TYPE || A.sortCol == COL_TYPE || A.colFilter.on(COL_TYPE);
+    tableRebuild((firstCpu && !A.cursorMoved) || (typeNow && typeUsed));
     if (first) {
         A.loaded = true;
         A.firstReadAt = winAgeMs();

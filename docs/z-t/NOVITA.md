@@ -17,15 +17,15 @@ versione è divisa in tre parti, come quelle di [z]f: **Novità**, **Ottimizzazi
   processo nuovo va in fondo, uno finito resta in grigio fino al riordino.
 - **Digitare filtra** per nome e PID, come in [z]f; Esc toglie il filtro, e di nuovo quelli delle
   colonne.
-- **Le colonne si scelgono** (tasto destro sull'intestazione): Descrizione, Utente, Commit, Thread,
-  Handle, Connessioni, Priorità, Avviato, Servizi, Percorso e Riga di comando, oltre a Nome, PID,
-  CPU, Memoria e I/O. Le scelte si ricordano. Descrizione, utente e riga di comando si leggono una
+- **Le colonne si scelgono** (tasto destro sull'intestazione): Descrizione, Utente, Tipo, Commit,
+  Thread, Handle, Connessioni, Priorità, Avviato, Servizi, Percorso e Riga di comando, oltre a Nome,
+  PID, CPU, Memoria e I/O. Le scelte si ricordano. Descrizione, utente e riga di comando si leggono una
   volta per processo, senza fermare niente.
 - **I gruppi** (tasto destro sull'intestazione, "Raggruppa per…"): App (lo stesso exe), Utente e
   Tipo (App con finestre, In background, Servizi). L'intestazione di ogni gruppo ha i totali di CPU,
   Memoria, I/O, Commit, Thread, Handle e Connessioni, e un clic la chiude o la apre.
-- **Il filtro per colonna** con l'imbuto nel titolo: le fasce di CPU e di Memoria, gli utenti e la
-  priorità, ognuna con quanti processi ha.
+- **Il filtro per colonna** con l'imbuto nel titolo: le fasce di CPU e di Memoria, gli utenti, la
+  priorità e il Tipo (App con finestre, In background, Servizi), ognuno con quanti processi ha.
 - **Una finestra sola:** aprire [z]t con [z]t già aperto porta davanti quella che c'è.
 - **Tooltip** sul titolo di una colonna (per cosa ordina, il verso di adesso e quello del clic) e
   sul campo del filtro (come si filtra e come si toglie il filtro).

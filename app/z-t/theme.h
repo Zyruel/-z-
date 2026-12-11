@@ -7,7 +7,7 @@ namespace ui {
 constexpr float PID_W = 64, CPU_W = 68, MEM_W = 88, IO_W = 80;
 // Quelle che si scelgono (DESIGN §4): il testo lungo ha più spazio, i numeri quanto "1.234.567"
 constexpr float DESC_W = 200, USER_W = 120, CMD_W = 320, PATH_W = 300, START_W = 132, SVC_W = 200;
-constexpr float THREADS_W = 68, HANDLES_W = 76, PRIO_W = 120, COMMIT_W = 92, CONN_W = 100;
+constexpr float THREADS_W = 68, HANDLES_W = 76, PRIO_W = 120, COMMIT_W = 92, CONN_W = 100, TYPE_W = 128; // TYPE_W: "App con finestre"
 constexpr float NAME_MIN = 160;    // spazio minimo della colonna Nome, dall'inizio della lista
 // Lettura dei processi (DESIGN §8): la seconda presto, perché la CPU è la differenza tra due letture,
 // poi una al secondo. Una lettura con la precedente più vecchia di READ_STALE periodi (dopo la

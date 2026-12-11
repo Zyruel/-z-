@@ -11,6 +11,25 @@ schermo (`/prove-schermo`) o con gli script. Le voci vecchie si segnano quando u
 le incontra. Le idee per dopo sono in `docs/z-f/idee.md`, le piccole cose da sistemare in
 `docs/z-f/da-sistemare.md`; le versioni vecchie sono in `build\` (`z-f-0.N.exe`).
 
+## [z]t: Tipo come colonna, con `TABLE_COLS` a 24 (z-t-dev, dicembre 2026)
+
+Provato l'11/12 dalla sessione, senza toccare il PC (`prove\zt-prova.py`, solo messaggi, 272–279
+processi): zero avvisi con MSVC e zig e con `build.bat motore avvio`; la colonna Tipo dal menu del
+tasto destro sull'intestazione (`colonne=tipo,…` scritto e riletto); l'imbuto di Tipo con "App con
+finestre 7", "In background 169", "Servizi 120" (somma 296 = i "Tutti" del menu); la scelta di una voce
+e di due insieme (7 e 127 righe), "Tutti" toglie il filtro; ordinare per Tipo (↑, poi per nome);
+nasconderla con l'ordine per Tipo rimette `ordine=nome`; il gruppo Tipo con la colonna mostrata e
+nascosta; misure in `docs/z-t/ARCHITETTURA.md`. Da provare a mano:
+- [ ] il filtro per Tipo "App con finestre" con il mouse fuori dalla tabella: aprire una finestra (Blocco
+      note) la fa entrare, chiuderla la fa uscire; con il mouse sulla tabella la vista aspetta (come
+      CPU e Memoria);
+- [ ] la colonna Tipo appena mostrata, con le finestre e i servizi ancora da leggere: la cella è vuota
+      per un attimo (non "In background" per tutte), e l'imbuto di Tipo cliccato in quell'attimo non apre
+      niente (poi si apre);
+- [ ] la finestra stretta con Tipo e le altre colonne: Tipo cede dopo Utente e il testo finisce in "…"
+      ("In b…" con il pannello di dettaglio aperto e cinque colonne); a 125% e a 175% (Zyruel);
+- [ ] l'ordine per Tipo con il mouse sulla tabella: le righe restano ferme, e si riordinano all'uscita.
+
 ## [z]t: colonne, gruppi e filtro per colonna (prompt 074, z-t-dev, dicembre 2026)
 
 Provato l'11/12 dalla sessione, senza toccare il PC (`prove\zt-prova.py`, 284–289 processi): zero avvisi
@@ -23,7 +42,7 @@ gruppo aperto: "Non letto · 1" per Memory Compression); Esc toglie il filtro di
 - [ ] il mouse su un'intestazione di gruppo: nome e chevron si accendono; dopo mezzo secondo il tooltip
       (nome intero, per App il percorso, "Processi", "Clic: chiudi il gruppo" o "apri"); sparisce al
       clic; se il gruppo cambia numero di processi, il testo si rifà senza chiudersi;
-- [ ] l'imbuto compare accanto al titolo di CPU, Memoria, Utente e Priorità (non di PID, Commit…) con
+- [ ] l'imbuto compare accanto al titolo di CPU, Memoria, Utente, Tipo e Priorità (non di PID, Commit…) con
       il mouse sull'intestazione, resta acceso con il menu aperto; il tooltip dell'imbuto dice cosa
       filtra e come si toglie; con il menu del filtro aperto il resto sta fermo;
 - [ ] doppio clic su un'intestazione di gruppo: il secondo clic non lo rimette com'era (con l'imbuto,
