@@ -915,6 +915,30 @@ rimaste fuori.
   di rete per processo con i diritti, via ETW (senza diritti non si può, `docs/z-t/ARCHITETTURA.md`);
   il file di dump di un processo; cercare il nome del processo in rete.
 
+### La barra laterale di [z]t: le strade non prese (11/12/2026, prompt 074)
+
+Il 074 voleva la barra laterale generica di `core/`, che non c'era (`locale/piani/motore.md`).
+Zyruel ha scelto di dividerlo in 093 (motore), 094 ([z]f) e 095 ([z]t). Le altre strade:
+
+- **Una barra propria in `app/z-t/`**, senza toccare il motore: una sessione sola, ma il disegno
+  della riga e della barra d'uso starebbe in due posti (principio 4 di `CLAUDE.md`) e l'estrazione
+  resterebbe da fare, con in più il porting di [z]t.
+- **Estrarla su `dev-zt`**, con le modifiche a `core/` e a [z]f fatte da lì: contro D-023 (il motore
+  nasce su `dev-core`), come le "modifiche a `core/` per [z]t fatte direttamente su `dev-zt`" già
+  non scelte nel prompt 082 (`locale/idee.md`).
+
+### Il limite di 16 colonne della tabella: le strade non prese (11/12/2026, prompt 074)
+
+[z]t arrivava a 16 colonne con le 11 nuove, e Tipo, la 17ª, restava solo un gruppo (`TABLE_COLS = 16`,
+`core/table.h`). Zyruel ha scelto di alzare la costante: `dev-core` la porta a 24 (`e4569ba`, il tetto
+vero è 32 perché le maschere sono `uint32_t`) e in `dev-zt` Tipo è una colonna con il suo filtro
+(`aa8fa88`). Il 24 è una proposta della sessione, non confermata da Zyruel. Le altre strade:
+
+- **Rinunciare alla colonna e al filtro per Tipo**, tenendo il gruppo: nessuna modifica al motore, ma
+  il DESIGN §4 (filtro su Utente, Tipo, Priorità) andava corretto.
+- **Alzare la costante dentro il 093** (il motore della barra laterale): una sola sessione sul
+  motore, ma la colonna Tipo sarebbe arrivata dopo il 093.
+
 ### Il launcher come [z]l, la prima app della suite (Zyruel, 10/12/2026)
 
 Zyruel, dopo il prompt 057: e se il launcher fosse un programma a parte, [z]l, con un'opzione per

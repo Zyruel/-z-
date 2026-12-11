@@ -1,20 +1,21 @@
 ---
 name: prova
-description: Come si prova [z]f sul PC: compilazione MSVC senza avvisi da Bash (build.bat z-f dev per la build di prova, build.bat prova per i programmi di prove\; o zig, o incrociata da Linux), finestra di prova separata con prove\dev.bat, gli altri script di prove\, le regole del controllo dello schermo (Zyruel al PC, le sue finestre, cartella di prova, zoom prima di premere, chiusura per PID), la copia sul PC da una sessione cloud, il registro build\z-f-log.txt con le voci normali, le misure di avvio e dove scrivere le prove a mano che restano. Da usare prima di provare una modifica o misurare.
+description: Come si prova [z]f sul PC: compilazione MSVC senza avvisi da Bash (build.bat z-f dev per la build di prova, build.bat prova per i programmi di prove\; o zig, o incrociata da Linux), finestra di prova separata con prove\dev.bat, gli altri script di prove\, le prove a schermo con messaggi alla finestra (prove\finestra-prova.py, lo stesso per [z]f e [z]t, senza permesso dello schermo: foto, clic, destro, tasto, testo, i limiti dei messaggi), le regole dello strumento dello schermo per ciò che i messaggi non possono fare (Zyruel al PC, le sue finestre, cartella di prova, zoom prima di premere, chiusura per PID), la copia sul PC da una sessione cloud, il registro build\z-f-log.txt con le voci normali, le misure di avvio e dove scrivere le prove a mano che restano. Da usare prima di provare una modifica o misurare.
 ---
 
 # /prova — provare [z]f sul PC
 
 Le prove si fanno **su un PC vero, non a memoria.** Zyruel preferisce che le faccia Claude quando
-può (con il controllo dello schermo); altrimenti gli si chiede uno screenshot. Il monitor di Zyruel
-è a 175%: l'aspetto si giudica anche lì.
+può (con i messaggi alla finestra, sezione 4, e solo dove non bastano con il controllo dello
+schermo); altrimenti gli si chiede uno screenshot. Il monitor di Zyruel è a 175%: l'aspetto si
+giudica anche lì.
 
 **Comune e di [z]f.** Valgono per tutta la suite (anche per una modifica a `core/`, che si prova
-in tutte le app nello stesso commit, D-012): le sezioni 4 (controllo dello schermo), 5 (sessione
-cloud) e 8 (cosa resta), e il metodo delle sezioni 1 (zero avvisi con MSVC e zig), 6 (il registro
-dopo ogni prova) e 7 (misurare). Sono di [z]f: i comandi e gli exe (`build.bat z-f …`,
-`build\z-f-dev.exe`), la finestra di prova (sezione 2), gli script di `prove\` (sezione 3) e le
-voci normali del registro (sezione 6).
+in tutte le app nello stesso commit, D-012): le sezioni 4 (provare a schermo: `finestra-prova.py`
+è lo stesso per [z]f e [z]t), 5 (sessione cloud) e 8 (cosa resta), e il metodo delle sezioni 1
+(zero avvisi con MSVC e zig), 6 (il registro dopo ogni prova) e 7 (misurare). Sono di [z]f: i
+comandi e gli exe (`build.bat z-f …`, `build\z-f-dev.exe`), la finestra di prova (sezione 2), gli
+altri script di `prove\` (sezione 3) e le voci normali del registro (sezione 6).
 
 ## 1. Compilare
 
@@ -110,8 +111,11 @@ voci normali del registro (sezione 6).
   `prove/dati-dev.sh` (sezione 3). Anche classe della finestra, mutex e messaggi sono di z-f-dev: le finestre di
   prova non parlano con quelle di Zyruel (un'opzione cambiata in prova non arriva alle sue).
 - **Una finestra nuova prende la tastiera:** se Zyruel sta scrivendo (anche in chat a Claude),
-  i suoi tasti finiscono nel filtro della finestra di prova (29/11: "o chi" di "ho chiuso"). Prima
-  di avviarla, uno screenshot; se c'è testo che non è nostro, la si chiude per PID e si aspetta.
+  i suoi tasti finiscono nel filtro della finestra di prova (29/11: "o chi" di "ho chiuso"). Per le
+  prove a messaggi (sezione 4) non succede: la finestra si avvia ridotta, `cmd //c 'start /min ""
+  <exe> …'`, e `finestra-prova.py <pid> dietro` la rimette com'era sotto tutte le altre, senza
+  attivarla. Con lo strumento dello schermo, prima di avviarla uno screenshot; se c'è testo che non
+  è nostro, la si chiude per PID e si aspetta.
 - **`build\z-f-dev.exe` in uso da una finestra non nostra** (il link fallisce con LNK1104): non la
   si chiude. Si rinomina l'exe (`mv build/z-f-dev.exe build/z-f-dev-in-uso-<pid>.exe`: Windows lo
   permette e la finestra continua) e si ricompila; la copia si toglie quando quella finestra è chiusa.
@@ -241,8 +245,9 @@ voci normali del registro (sezione 6).
   `GetWindowRect` della finestra, non dall'area interna. Serve il PC fermo (`libero.ps1`); una
   schermata intera mostra il desktop di Zyruel: per il pannello bastano le zone. Il DPI del PC è
   `GetDpiForSystem()`: a 96 le prove a 175% restano a Zyruel (prompt 054, 9/12);
-- **Un'opzione a schermo senza lo strumento dello schermo** (Zyruel in remoto: `request_access` non
-  si può approvare, `libero.ps1` dice migliaia di secondi): `cartella.sh <nome> --apri` per il PID,
+- **Un'opzione a schermo con i tasti veri, senza lo strumento dello schermo** (i messaggi di
+  `finestra-prova.py` non tengono Ctrl, sezione 4; Zyruel in remoto: `request_access` non si può
+  approvare, `libero.ps1` dice migliaia di secondi): `cartella.sh <nome> --apri` per il PID,
   `Prova()` con `p.pid = <pid>` (non serve `avvia`), `davanti`, `tasto(0xBC, CTRL)` per le opzioni, `rotella`
   e `png`; il clic vero con `clic.py <pid> x y` (la x del PNG di `png()` meno 8, il bordo di DWM; la y
   uguale). Il guard non lascia cancellare chiavi di registro, nemmeno quelle di prova di z-f-dev
@@ -251,14 +256,11 @@ voci normali del registro (sezione 6).
   suo `reg delete` ha dato "chiave non trovata", il `reg query` di Claude la vede), quindi non gli si
   chiede di cancellarla e la voce `Run` che Claude legge può essere solo quella vera di Zyruel;
 - **Senza la finestra davanti** (PC fermo da ore, o davanti una finestra di sistema da non toccare:
-  prompt 068): dopo `Prova().avvia(cartella)` i tasti vanno come messaggi alla finestra
-  (`PostMessageW(h, WM_KEYDOWN/WM_KEYUP, vk, …)`, il testo con `WM_CHAR`), un clic come
-  `WM_MOUSEMOVE` + `WM_LBUTTONDOWN` + `WM_LBUTTONUP` nel punto dell'area interna, e la cattura con
-  `PrintWindow(h, hdc, PW_CLIENTONLY | PW_RENDERFULLCONTENT)`, che legge la finestra anche coperta.
-  Così si confrontano i pixel di due build (menu col tasto Menu, voce attiva, avvisi, la tendina dei
-  profili dal suo pulsante, il menu del launcher con `icona-prova.py clic`: classe `z-f-dev-menu`).
-  Non vanno così le scorciatoie con Ctrl o Maiusc (`onKey` legge `GetKeyState`) né il tooltip, che
-  vuole la finestra attiva e il mouse vero;
+  prompt 068): è il modo normale di provare a schermo, `finestra-prova.py` (sezione 4). Dopo
+  `Prova().avvia(cartella)` `foto`, `clic`, `tasto` e `testo` valgono con il suo PID, e così si
+  confrontano i pixel di due build (menu col tasto Menu, voce attiva, avvisi, la tendina dei profili
+  dal suo pulsante, il menu del launcher con `icona-prova.py clic`: classe `z-f-dev-menu`, che
+  `finestra-prova.py` non prende);
 - `riquadri-prova.py <prova>` (`python -I -X utf8 prove/riquadri-prova.py …`, usa `finestre-prova.py`
   e le sue regole): i riquadri salvati e riaperti, con finestre vere. `crash` (3 riquadri, processo
   ucciso per PID: il testo di `schede.txt` torna uguale), `profilo` (salva con "Crea profilo…",
@@ -375,28 +377,114 @@ voci normali del registro (sezione 6).
   (chi li svuota lo aspetta), `chi` dice proprietario e testo; si prova intanto Copia percorso o
   Taglia in una casella di z-f-dev.
 
-## 4. Controllo dello schermo: le regole
+## 4. Provare a schermo
+
+**Un solo modo, lo stesso per [z]f e per [z]t** (e per ogni app della suite): messaggi alla
+finestra di prova con `prove\finestra-prova.py` (`PostMessage`), catturata con `PrintWindow`. Non
+muove il mouse né la tastiera di Zyruel, non chiede il permesso dello schermo e funziona con la
+finestra dietro ad altre e con Zyruel lontano. **Lo strumento dello schermo** (`request_access`)
+si usa solo per ciò che i messaggi non possono fare (4.2), e lì il permesso si chiede con Zyruel al
+PC (4.3). Fino all'11/12/2026 [z]f partiva dal permesso e [z]t dai messaggi (`zt-prova.py`): non
+c'era un motivo tecnico, era solo come era scritta questa sezione. Le due app rispondono allo
+stesso modo (classe della finestra `ZF_ID` = `z-f-dev` o `z-t-dev`, la stessa area interna e
+origine, gli stessi messaggi: prove del 12/12 con finestre vere, `prove\finestra-prova.py`).
+
+Valgono per ogni prova a schermo, con i messaggi o con lo strumento:
 
 - **Rispetto per Zyruel:**
   - se Zyruel sta usando il PC (con un'app a schermo intero, per esempio), **non si tocca
-    schermo né tastiera**;
-  - non si interferisce con le sue finestre di [z]f: per le prove si usa z-f-dev in una finestra
-    separata.
+    schermo né tastiera**: i messaggi non li toccano, lo strumento dello schermo sì;
+  - non si interferisce con le sue finestre di [z]f e di [z]t: per le prove si usano z-f-dev e
+    z-t-dev, in finestre separate. `finestra-prova.py` rifiuta le finestre vere (classi `z-f` e
+    `z-t`). Su [z]t si agisce solo sui processi di `prove\processo-prova.cpp`, mai su quelli di
+    chi usa il PC (`zt-prova.py avvia`, su `dev-zt`).
 - **Non scrivere nel registro** al posto di Zyruel: l'interruttore "[z]f al posto di
   Explorer" lo usa lui (anche questo lo ferma `.claude/hooks/regole.sh`).
+
+### 4.1 `finestra-prova.py`: i messaggi
+
+- **Il PID:** `bash prove/cartella.sh <nome> --apri` o `prove\dev.bat <cartella>` per [z]f,
+  `build\z-t-dev.exe` per [z]t. `python -I -X utf8 prove/finestra-prova.py elenco` dice le finestre
+  di prova aperte (PID, HWND, classe, area interna, DPI). Si dà il **PID**, mai il nome di un exe
+  (prenderebbe anche le finestre di altri). Con più finestre dello stesso processo (Ctrl+N) il PID
+  prende la prima dall'alto, `--hwnd <esadecimale>` sceglie. La finestra si avvia ridotta e si
+  rimette dietro (sezione 2): non prende la tastiera di chi scrive.
+- **I comandi** (`python -I -X utf8 prove/finestra-prova.py <pid> <comando>`, da Bash nella
+  cartella del progetto, uno alla volta; l'intestazione del file li elenca tutti):
+  - `foto <file.png> [--finestra] [--attesa <ms>]`: l'area interna (la x y di un punto della foto
+    è la x y del clic), dopo 400 ms; il PNG si guarda con Read. Con `--finestra` anche cornice e
+    bordi di DWM: la x è quella dell'area interna più l'origine che dice `misura` (8, 0; il
+    12/12 la foto della finestra era quella dell'area interna spostata di 8 pixel, 0 pixel
+    diversi). Ridotta a icona la finestra non ha area interna (0 × 0) e `foto` dice "cattura
+    vuota";
+  - `clic x y [ctrl|maiusc]`, `doppio x y`, `destro x y` (WM_RBUTTONDOWN e UP, come il mouse: il
+    menu si apre, e uno aperto altrove si chiude), `muovi x y`, `trascina x0 y0 x1 y1`;
+  - `tasto <vk> [ripeti|alt]`, `testo <testo>` (un WM_CHAR per carattere, il filtro) e
+    `msg <msg> <wp> <lp>` per un messaggio qualsiasi (Maiusc+F10: `msg 0x7B 0 0xFFFFFFFF`;
+    l'uscita dalla finestra: `msg 0x2A3 0 0`);
+  - `misura`: area interna, origine, DPI; `dietro`: sezione 2.
+- **Le coordinate** sono dell'area interna in pixel veri (lo script è per monitor, come le app):
+  984 × 672 a misura minima, la finestra intera 1000 × 680, in [z]f e in [z]t (12/12; il
+  1000 × 680 che [z]t aveva nelle note era la finestra intera di `zt-prova.py foto`). Quelle di
+  `png()` di `finestre-prova.py` (sezione 3) valgono invece dalla finestra intera. `misura` dice
+  il DPI: a 96 le prove a 175% restano a Zyruel (12/12: 96).
+- **Più messaggi insieme, nessuna pausa:** `clic` manda movimento, pressione e rilascio di
+  seguito; un elemento che compare solo sotto il mouse si prova così (4.2). Un avviso informativo
+  dura 2,5 s (`NOTICE_INFO`): `clic …; foto … --attesa 0` nella stessa riga.
+- **Esiti:** dopo la prova `build\z-f-log.txt` o `build\z-t-log.txt` (sezione 6); i dati di
+  prova rimessi (`prove/dati-dev.sh`, per [z]t `%APPDATA%\z-t-dev\impostazioni.txt` copiato prima
+  e rimesso dopo); la finestra chiusa per PID.
+
+### 4.2 I limiti dei messaggi
+
+Verificati il 12/12/2026 con finestre vere di z-f-dev e z-t-dev, salvo dove detto.
+
+- **L'hover non resta.** [z]f rilegge il mouse vero a ogni frame (`hoverFollowList` in
+  `app/z-f/input.cpp`: `GetCursorPos`, solo con `A.trackingMouse`), e in tutte e due `WM_MOUSEMOVE`
+  fa partire `TrackMouseEvent`, che con il mouse vero altrove dà subito `WM_MOUSELEAVE`: dopo un
+  `muovi` nessuna cattura (0, 30, 100, 300 e 900 ms) mostra l'hover, né in [z]f né in [z]t. Un
+  elemento che compare solo sotto il mouse (l'imbuto di una colonna) si prova con `clic`, che manda
+  movimento e pressione di seguito, senza pause: il menu del filtro di Tipo si apre in [z]f e in
+  [z]t. In [z]t `hoverFollow` usa l'ultimo punto dei messaggi e dopo un `trascina` la riga sotto il
+  punto d'arrivo è rimasta accesa (Deduzione dalla cattura). Il mouse **vero** sopra la finestra
+  manda i suoi `WM_MOUSEMOVE` e annulla ciò che dipende dall'hover (la conferma sul posto, prompt
+  091): prima la finestra va spostata lontano dal cursore (`sposta.ps1`).
+- **Ctrl e Maiusc non si mandano:** `onKey` ([z]f) e `WM_KEYDOWN` ([z]t) li leggono con
+  `GetKeyState`, che PostMessage non cambia. Ctrl e Maiusc di un clic si danno nel parametro del
+  messaggio (`clic x y ctrl`). Una scorciatoia con Ctrl si prova dalla sua voce di menu (la
+  scorciatoia esegue `menuRun`, lo stesso codice della voce), con `Prova()` (sezione 3) o con lo
+  strumento.
+- **Alt+tasto sì:** `tasto <vk> alt` manda WM_SYSKEYDOWN e WM_SYSKEYUP con `SendMessageTimeout`,
+  senza metterli in coda: Alt+P cambia l'anteprima in [z]f e il pannello in [z]t. Messi in coda
+  (`PostMessage`) Windows li traduce anche in un `WM_CHAR` e la lettera finisce nel filtro (la "p"
+  di Alt+P, 12/12 in [z]f; il motivo è una Deduzione: `GetKeyState(VK_MENU)` è falso).
+- **Il tooltip** vuole la finestra attiva e il mouse vero: 1,2 s dopo un `muovi` nessun tooltip in
+  [z]f (12/12). Si prova con `Prova()` (sezione 3) o con lo strumento, a PC libero.
+- **Un tasto tenuto:** `tasto <vk> ripeti` manda tre ripetizioni (bit 30 di `lParam`), come Windows
+  (da `zt-prova.py`, non riprovato il 12/12); l'`hold_key` dello strumento non ripete (4.3).
+- **Restano all'altro metodo** il trascinamento di file (OLE, vuole il mouse vero), i dialoghi
+  Apri/Salva (4.3), una cattura a metà animazione (`PrintWindow` più il PNG costano circa 100 ms:
+  `rotella-cattura.ps1`, sezione 3), l'aspetto a 175% e il giudizio di Zyruel.
+
+### 4.3 Lo strumento dello schermo: le regole
+
+Solo per ciò che 4.2 lascia fuori. Tutto qui sotto vale per `z-f-dev.exe` e, con il suo nome, per
+`z-t-dev.exe`.
+
 - **Il permesso (`request_access`) si dà solo sul PC, una volta per sessione**
   (https://code.claude.com/docs/en/desktop.md, "Computer use"): se Zyruel non è lì la richiesta
   viene rifiutata da sola, anche se in chat ha detto di sì o "pc libero". Nella 1.0.0-beta.10, 6
   richieste negate in 4 sessioni e quattro suoi messaggi per capire perché non succedeva niente.
   - **Zyruel lontano** (scrive dal thread del progetto o dal telefono, o dice che non è al PC):
-    niente `request_access`. Si fa tutto quello che non chiede lo schermo (compilazione, registro,
-    programmi e script di `prove\`, per esempio `formattata-tokenizer.py`), si scrivono le prove a
-    schermo in `prove\da-verificare.md` (sezione 8) e lo si dice in una riga: "le prove a schermo
-    aspettano che tu sia al PC per premere Consenti".
+    niente `request_access`. Si fa tutto quello che non chiede lo strumento dello schermo
+    (compilazione, registro, programmi e script di `prove\`, per esempio `formattata-tokenizer.py`,
+    e le prove a messaggi di 4.1, che non vogliono il permesso), si scrivono in
+    `prove\da-verificare.md` (sezione 8) solo le prove che chiedono lo strumento (4.2) e lo si dice
+    in una riga: "le prove con il mouse vero aspettano che tu sia al PC per premere Consenti".
   - **Zyruel al PC:** prima della richiesta gli si dice che sta per comparire e che va premuto
     "Consenti"; se non si sa dov'è, glielo si chiede.
   Prima si avvia la finestra di prova (`prove\dev.bat`), poi
-  si chiede, in una sola richiesta, `["z-f-dev.exe", "File Explorer"]`:
+  si chiede, in una sola richiesta, `["z-f-dev.exe", "File Explorer"]` (`z-t-dev.exe` per [z]t):
   - `"z-f-dev.exe"` o il percorso completo dell'exe. `"z-f-dev"` e `"[z]f"` non sono
     riconosciuti, e nemmeno l'exe se non è in esecuzione (39 richieste fallite nelle sessioni
     della 1.0.0-beta.4; lo ferma `.claude/hooks/regole.sh`). Lo stesso per i programmi di prova
