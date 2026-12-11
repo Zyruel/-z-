@@ -1,6 +1,7 @@
 // [z]t — i processi: la lettura su un thread (una al secondo, il lavoro periodico di core/work.h), la
-// lettura presa dal thread dell'interfaccia (onProcs), i processi come righe della tabella del motore
-// (ProcRows) e l'ordine fermo (DESIGN §4). Cosa si legge e quanto costa: docs/z-t/ARCHITETTURA.md.
+// lettura presa dal thread dell'interfaccia (onProcs), la vista e l'ordine fermo (DESIGN §4). Le righe
+// della tabella del motore (ProcRows) e i gruppi sono in colonne.cpp. Cosa si legge e quanto costa:
+// docs/z-t/ARCHITETTURA.md.
 
 // --- la lettura, sul thread ------------------------------------------------------------------------
 // NtQuerySystemInformation e le sue strutture come le descrive phnt (winternl.h non le ha tutte, e
@@ -55,17 +56,29 @@ struct ProcInfo {
     DWORD ppid = 0;
     LONG basePrio = 8;
     bool suspended = false;
+    uint64_t commit = 0;
+    uint32_t threads = 0, handles = 0;
+    // Le tabelle in più (ProcSnap::haveSvc, haveTcp, haveWin): solo se una colonna o un gruppo le vuole
+    std::wstring svc;      // i servizi che ospita, separati da ", "
+    int tcp = 0;
+    bool hasWin = false;
 };
 struct ProcSnap {
     uint64_t gen = 0;
     double readMs = 0;     // la lettura sul thread, differenze comprese
     double ntMs = 0;       // di cui NtQuerySystemInformation
+    double optMs = 0;      // di cui le tabelle in più (servizi, connessioni, finestre)
     bool ok = false;       // NtQuerySystemInformation ha risposto
     LONG status = 0;       // altrimenti il suo errore, per l'avviso
     bool diff = false;     // CPU e I/O calcolati: senza, la finestra tiene i valori di prima
+    bool haveSvc = false, haveTcp = false, haveWin = false; // quali tabelle in più sono state lette in questo giro
     std::vector<ProcInfo> rows;
 };
 ZF_WORK(WM_APP_PROCS, ProcSnap)
+
+// Cosa il thread deve leggere in più di ogni giro (W_*): lo decide la finestra (procsWantUpdate), il thread
+// lo legge a ogni giro. Una variabile del processo e non del contesto: la finestra è una sola
+static volatile LONG g_procWant = 0;
 
 // Lo stato del thread tra un giro e l'altro (il contesto del lavoro periodico): la finestra non lo
 // legge mai. prev: i tempi di CPU e i byte di I/O della lettura di prima, per chiave; è anche
@@ -80,6 +93,11 @@ struct ProcReader {
     int cpus = 1;
     std::vector<std::pair<std::wstring, std::wstring>> devs; // \Device\HarddiskVolumeN → C:
     bool devsFresh = false; // devs già riletta in questo giro
+    // Le tabelle in più di un giro, per PID (solo se servono, g_procWant); i vettori restano tra un giro
+    // e l'altro per non riallocare
+    std::unordered_map<DWORD, std::wstring> svc;
+    std::unordered_map<DWORD, int> tcp;
+    std::vector<DWORD> wins; // i PID con almeno una finestra di primo livello visibile, ordinati
 };
 
 // \Device\HarddiskVolume3\… → C:\… (le unità lette alla prima chiamata, sul thread). Un percorso che
@@ -124,6 +142,77 @@ static std::wstring procPath(ProcReader& r, DWORD pid) {
     return procDosPath(r, b, info.ImageName.len / 2);
 }
 
+// --- le tabelle in più: servizi, connessioni, finestre --------------------------------------------------
+// Si leggono con una chiamata per tutti i processi (non una per processo), solo se una colonna o un
+// gruppo le vuole. Le usano anche il pannello di dettaglio (un processo solo) e la colonna Servizi.
+
+// fn(PID, nome) per ogni servizio avviato (EnumServicesStatusEx, 1,3 ms per 131 servizi: ARCHITETTURA)
+template <class Fn> static void svcEach(Fn fn) {
+    SC_HANDLE scm = OpenSCManagerW(nullptr, nullptr, SC_MANAGER_ENUMERATE_SERVICE);
+    if (!scm) return;
+    DWORD need = 0, count = 0, resume = 0;
+    std::vector<BYTE> b(64 << 10);
+    for (int tries = 0; tries < 4; tries++) {
+        BOOL ok = EnumServicesStatusExW(scm, SC_ENUM_PROCESS_INFO, SERVICE_WIN32, SERVICE_ACTIVE, b.data(), (DWORD)b.size(), &need, &count, &resume, nullptr);
+        if (ok) {
+            const ENUM_SERVICE_STATUS_PROCESSW* e = (const ENUM_SERVICE_STATUS_PROCESSW*)b.data();
+            for (DWORD i = 0; i < count; i++) fn(e[i].ServiceStatusProcess.dwProcessId, e[i].lpDisplayName);
+            break;
+        }
+        if (GetLastError() != ERROR_MORE_DATA) break;
+        resume = 0; // troppi per il buffer: si riparte più largo (la lista di una sola volta)
+        b.resize(std::max<size_t>(b.size() * 2, (size_t)need + (8 << 10)));
+    }
+    CloseServiceHandle(scm);
+}
+
+// fn(PID) per ogni connessione TCP, IPv4 e IPv6 (GetExtendedTcpTable, 0,5 ms per 100: ARCHITETTURA).
+// iphlpapi.dll si carica qui, al primo uso, solo da System32: mai prima del primo frame
+typedef DWORD(WINAPI * PFN_Tcp)(PVOID, PDWORD, BOOL, ULONG, int, ULONG);
+static PFN_Tcp tcpTableFn() { // una funzione sola (non il template): la DLL si carica una volta
+    static PFN_Tcp get = [] {
+        HMODULE v = LoadLibraryExW(L"iphlpapi.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
+        return v ? (PFN_Tcp)GetProcAddress(v, "GetExtendedTcpTable") : nullptr;
+    }();
+    return get;
+}
+template <class Fn> static void tcpEach(Fn fn) {
+    PFN_Tcp get = tcpTableFn();
+    if (!get) return;
+    const ULONG kInet = 2, kInet6 = 23; // AF_INET e AF_INET6: senza includere winsock per due numeri
+    for (ULONG af : { kInet, kInet6 }) {
+        std::vector<BYTE> b(32 << 10);
+        DWORD n = (DWORD)b.size();
+        DWORD r = get(b.data(), &n, FALSE, af, 5 /*TCP_TABLE_OWNER_PID_ALL*/, 0);
+        for (int tries = 0; r == ERROR_INSUFFICIENT_BUFFER && tries < 3; tries++) {
+            b.resize(n + (8 << 10));
+            n = (DWORD)b.size();
+            r = get(b.data(), &n, FALSE, af, 5, 0);
+        }
+        if (r != NO_ERROR) continue;
+        DWORD rows = *(DWORD*)b.data();
+        if (af == kInet) { // MIB_TCPROW_OWNER_PID: stato, locale, porta, remoto, porta, pid
+            const DWORD* t = (const DWORD*)(b.data() + 4);
+            for (DWORD i = 0; i < rows; i++) fn(t[i * 6 + 5]);
+        } else { // MIB_TCP6ROW_OWNER_PID: locale (16), scope, porta, remoto (16), scope, porta, stato, pid = 56 byte
+            const BYTE* t = b.data() + 4;
+            for (DWORD i = 0; i < rows; i++) fn(*(const DWORD*)(t + i * 56 + 52));
+        }
+    }
+}
+
+// I PID che hanno una finestra di primo livello visibile, senza proprietario e non di strumenti (il
+// tipo "App con finestre", DESIGN §4): come quelle della barra delle applicazioni. Una chiamata a
+// EnumWindows, senza messaggi alle finestre
+static BOOL CALLBACK winsEnum(HWND w, LPARAM lp) {
+    if (!IsWindowVisible(w) || GetWindow(w, GW_OWNER)) return TRUE;
+    LONG ex = GetWindowLongW(w, GWL_EXSTYLE);
+    if ((ex & WS_EX_TOOLWINDOW) && !(ex & WS_EX_APPWINDOW)) return TRUE;
+    DWORD pid = 0;
+    if (GetWindowThreadProcessId(w, &pid) && pid) ((std::vector<DWORD>*)lp)->push_back(pid);
+    return TRUE;
+}
+
 // Un giro: tutti i processi in una chiamata, nel buffer che cresce; CPU e I/O come differenza con la
 // lettura di prima (per chiave, in prev), diviso il tempo trascorso; percorso solo per i nuovi
 static void procsRead(ProcReader& r) {
@@ -143,6 +232,33 @@ static void procsRead(ProcReader& r) {
     s->status = st;
     if (st >= 0) {
         s->ok = true;
+        // Le tabelle in più, solo se una colonna o un gruppo le vuole (DESIGN §8: il costo del giro con
+        // tutte le colonne è nei numeri di ARCHITETTURA); dopo NtQuerySystemInformation, che fissa l'istante
+        // della CPU
+        LONG want = InterlockedCompareExchange(&g_procWant, 0, 0);
+        double o0 = nowMs();
+        if (want & W_SVC) {
+            r.svc.clear();
+            svcEach([&](DWORD pid, const wchar_t* name) {
+                std::wstring& v = r.svc[pid];
+                if (!v.empty()) v += L", ";
+                v += name;
+            });
+            s->haveSvc = true;
+        }
+        if (want & W_TCP) {
+            r.tcp.clear();
+            tcpEach([&](DWORD pid) { r.tcp[pid]++; });
+            s->haveTcp = true;
+        }
+        if (want & W_WIN) {
+            r.wins.clear();
+            EnumWindows(winsEnum, (LPARAM)&r.wins);
+            std::sort(r.wins.begin(), r.wins.end());
+            r.wins.erase(std::unique(r.wins.begin(), r.wins.end()), r.wins.end());
+            s->haveWin = true;
+        }
+        s->optMs = nowMs() - o0;
         // La CPU della prima lettura, o con la precedente troppo vecchia (dopo la finestra ridotta a
         // icona), non c'è: sarebbe da quando il processo è nato, o la media della pausa. Con la
         // precedente troppo vicina (ripresa subito dopo un giro) neanche: i tempi di Windows vanno a
@@ -167,6 +283,12 @@ static void procsRead(ProcReader& r) {
                 ProcInfo i{ key, pid, (uint64_t)e.WorkingSetPrivateSize.QuadPart, -1, -1, it == r.prev.end(), {}, {} };
                 i.ppid = (DWORD)(ULONG_PTR)e.InheritedFromUniqueProcessId;
                 i.basePrio = e.BasePriority;
+                i.commit = (uint64_t)e.PagefileUsage;
+                i.threads = e.NumberOfThreads;
+                i.handles = e.HandleCount;
+                if (s->haveSvc) { auto sv = r.svc.find(pid); if (sv != r.svc.end()) i.svc = sv->second; }
+                if (s->haveTcp) { auto tc = r.tcp.find(pid); if (tc != r.tcp.end()) i.tcp = tc->second; }
+                if (s->haveWin) i.hasWin = std::binary_search(r.wins.begin(), r.wins.end(), pid);
                 if (e.NumberOfThreads) { // sospeso: ogni thread aspetta perché sospeso (i thread seguono la struttura)
                     const NtThread* th = (const NtThread*)(p + sizeof(NtProc));
                     bool all = true;
@@ -218,73 +340,19 @@ static void procsPause(bool pause) {
     if (A.reader) workEveryPause(*A.reader, pause);
 }
 
-// --- i processi come righe della tabella del motore (core/table.h) ---------------------------------
-// Per ora niente filtri per colonna né gruppi: bucket e valori ci sono solo perché la tabella li chiede
-struct ProcRows {
-    const std::vector<Proc>& p;
-    uint32_t count() const { return (uint32_t)p.size(); }
-    // Il valore della colonna con cui si ordina; a parità il nome, poi il PID: un ordine stabile tra
-    // una lettura e l'altra
-    bool less(int col, uint32_t a, uint32_t b, bool desc) const {
-        const Proc &x = p[a], &y = p[b];
-        double vx = 0, vy = 0;
-        switch (col) {
-        case COL_PID: vx = x.pid; vy = y.pid; break;
-        case COL_CPU: vx = x.cpu; vy = y.cpu; break;
-        case COL_MEM: vx = (double)x.ws; vy = (double)y.ws; break;
-        case COL_IO: vx = x.io; vy = y.io; break;
-        default: {
-            int c = wcscmp(x.lower.c_str(), y.lower.c_str());
-            if (c) return desc ? c > 0 : c < 0;
-        }
-        }
-        if (vx != vy) return desc ? vx > vy : vx < vy;
-        int c = wcscmp(x.lower.c_str(), y.lower.c_str());
-        if (c) return c < 0;
-        return x.pid < y.pid;
-    }
-    // Il filtro digitando: nel nome o nel PID (DESIGN §4); la descrizione e il percorso non si cercano
-    bool textHas(uint32_t row, const wchar_t* lower) const { return wcsstr(p[row].lower.c_str(), lower) || wcsstr(p[row].pidText, lower); }
-    TableBucket bucket(int, uint32_t) const { return TableBucket{ 0, nullptr }; }
-    std::wstring label(int, const TableValue&) const { return std::wstring(); }
-    bool valueBefore(int, const TableValue&, const TableValue&) const { return false; }
-    bool valueDesc(int) const { return false; }
-    bool flags(int) const { return false; }
-    bool groupable(int) const { return false; }
-    template <class Fn> void fitTexts(int c, const std::vector<uint32_t>& view, Fn&& fn) const;
-};
-
-// Le celle dei numeri (DESIGN §4): uno zero si scrive vuoto, così l'occhio va su chi consuma. Il
-// numero di caratteri scritti in buf, 0 per una cella vuota
-// Un numero con un decimale, il punto delle migliaia e la virgola (DESIGN comune §9): "1.234,5 MB"
-static int procTenths(double v, const wchar_t* unit, wchar_t* buf) {
-    uint64_t t = (uint64_t)llround(v * 10.0);
-    return _snwprintf(buf, 31, L"%s,%u%s", withThousands(t / 10).c_str(), (unsigned)(t % 10), unit);
-}
-static int procCell(const Proc& q, int c, wchar_t* buf) {
-    int n = 0;
-    switch (c) {
-    case COL_PID: n = _snwprintf(buf, 31, L"%lu", (unsigned long)q.pid); break;
-    case COL_CPU: // un processo sospeso ha la CPU vuota e "Sospeso" al suo posto (DESIGN §5)
-        if (q.suspended) n = _snwprintf(buf, 31, L"Sospeso");
-        else if (q.cpu >= 0.05f) n = procTenths(q.cpu, L"", buf);
-        break;
-    case COL_MEM: if (q.ws >= 52429) n = procTenths((double)q.ws / 1048576.0, L" MB", buf); break; // 0,05 MB: sotto si scriverebbe 0,0
-    case COL_IO:
-        if (q.io >= 1048576.0f * 0.95f) n = procTenths(q.io / 1048576.0, L" MB/s", buf);
-        else if (q.io >= 512.0f) n = _snwprintf(buf, 31, L"%.0f KB/s", q.io / 1024.0);
-        break;
-    }
-    if (n < 0) n = 0;
-    buf[n] = 0;
-    return n;
-}
-
-// Doppio clic sul bordo (tableColFit): i testi delle righe della vista, con le cifre più larghe
-template <class Fn> void ProcRows::fitTexts(int c, const std::vector<uint32_t>& view, Fn&& fn) const {
-    wchar_t buf[32];
-    for (uint32_t row : view)
-        if (int n = procCell(p[row], c, buf)) fn(buf, n, true);
+// Le tabelle in più che il thread legge a ogni giro seguono ciò che si vede: i servizi per la colonna
+// Servizi e per il tipo, le connessioni per la colonna Connessioni, le finestre per il tipo. Quando se
+// ne aggiunge una il thread fa un giro subito: la colonna non resta vuota fino al secondo dopo. Non
+// prima della prima stima della CPU: quel giro anticipato prenderebbe il posto di quello a READ_SECOND
+// (il thread aspetta 250 ms una volta sola), e le impostazioni arrivano proprio lì; il giro a 250 ms
+// legge già le tabelle che servono
+static void procsWantUpdate() {
+    LONG w = 0;
+    if ((A.colOn >> COL_SVC & 1) || A.groupCol == COL_TYPE) w |= W_SVC;
+    if (A.colOn >> COL_CONN & 1) w |= W_TCP;
+    if (A.groupCol == COL_TYPE) w |= W_WIN;
+    LONG old = InterlockedExchange(&g_procWant, w);
+    if ((w & ~old) && A.reader && A.cpuSeen) SetEvent(A.reader->wake);
 }
 
 // --- l'ordine e la vista ---------------------------------------------------------------------------
@@ -319,10 +387,14 @@ static void procsCompact(int& curRow) {
 
 // La vista dall'ordine, con il filtro; il cursore resta sul suo processo (o, se non c'è più, nella
 // stessa posizione). Finché l'utente non l'ha mosso resta sulla prima riga: alla prima lettura la CPU
-// non c'è ancora, e il primo processo per nome non è quello che l'utente cerca
-static void viewRebuild(int curRow) {
+// non c'è ancora, e il primo processo per nome non è quello che l'utente cerca. refilter false: i gruppi
+// si rifanno sulla vista di prima (A.groupRows) senza rivalutare il filtro, che con valori che cambiano
+// (una fascia di CPU) farebbe entrare o uscire righe: un clic su un gruppo chiude o apre quello e basta
+static void viewRebuild(int curRow, bool refilter) {
     int oldSel = A.sel;
-    tableFilterInto(ProcRows{ A.procs }, A, A.view, -1);
+    if (refilter || A.groupRows.empty()) tableFilterInto(ProcRows{ A.procs }, A, A.view, -1);
+    else A.view = A.groupRows;
+    groupsBuild(); // con i gruppi la vista si riordina per gruppo, e quelli chiusi non hanno righe
     int vi = A.cursorMoved ? tableViewIndexOf(A, curRow) : 0;
     A.sel = vi >= 0 ? vi : std::max(0, std::min(oldSel, (int)A.view.size() - 1));
     tableClampScroll(A, A);
@@ -330,9 +402,16 @@ static void viewRebuild(int curRow) {
 
 // Riordina e rifà la vista, se l'ordine non è fermo (force: un clic sull'intestazione lo fa lo stesso).
 // Con l'ordine fermo le righe nuove vanno in fondo all'ordine di adesso, e il riordino aspetta
-// (A.stale, unfreezeCheck)
+// (A.stale, unfreezeCheck). Con i gruppi, o con un filtro che segue un numero (viewDynamic), una riga
+// nuova o un valore che cambia sposterebbe le righe sotto di sé: la vista resta com'è, cambiano i
+// numeri e i totali dei gruppi
 static void tableRebuild(bool force) {
     int curRow = A.sel >= 0 && A.sel < (int)A.view.size() ? (int)A.view[A.sel] : -1;
+    if (!force && frozen() && viewDynamic()) {
+        groupSumsUpdate();
+        A.stale = true;
+        return;
+    }
     if (!force && frozen()) {
         std::vector<uint8_t> in(A.procs.size(), 0);
         for (uint32_t r : A.order) in[r] = 1;
@@ -390,6 +469,11 @@ static void onProcs(ProcSnap* raw) {
             p.lower = p.name;
             if (!p.lower.empty()) CharLowerBuffW(&p.lower[0], (DWORD)p.lower.size());
             p.path = std::move(i.path);
+            p.appKey = p.path.empty() ? p.name : p.path; // il gruppo App: lo stesso exe, la stessa chiave
+            if (!p.path.empty()) { // la descrizione di quell'exe è già stata letta: niente lavoro per il thread
+                auto d = A.descByPath.find(p.path);
+                if (d != A.descByPath.end()) { p.desc = d->second; p.have |= EX_DESC; }
+            }
             _snwprintf(p.pidText, 11, L"%lu", (unsigned long)i.pid);
             p.bornAt = first ? 0 : t0;
             A.byKey.emplace(i.key, row);
@@ -398,8 +482,14 @@ static void onProcs(ProcSnap* raw) {
         }
         Proc& p = A.procs[row];
         p.ws = i.ws;
+        p.commit = i.commit;
+        p.threads = i.threads;
+        p.handles = i.handles;
         p.ppid = i.ppid;
         p.basePrio = i.basePrio;
+        if (s->haveSvc) { p.hostsSvc = !i.svc.empty(); p.svc = std::move(i.svc); } // le tabelle in più, solo se questo giro le ha lette
+        if (s->haveTcp) p.tcp = i.tcp;
+        if (s->haveWin) p.hasWin = i.hasWin;
         if (nowMs() >= p.susHold) p.suspended = i.suspended;
         if (s->diff) { // senza differenze restano i valori di prima: l'ordine per CPU non salta
             p.cpu = i.cpu;
@@ -419,7 +509,13 @@ static void onProcs(ProcSnap* raw) {
     // il cursore: prima l'ordine era solo per nome (CPU vuota), e la finestra può comparire sotto il mouse
     bool firstCpu = s->diff && !A.cpuSeen;
     if (s->diff) A.cpuSeen = true;
-    tableRebuild(firstCpu && !A.cursorMoved);
+    // Il tipo (finestre e servizi) è arrivato: se si raggruppa per Tipo i gruppi compaiono ora, anche con l'ordine
+    // fermo (la scelta è di un secondo fa)
+    bool typeNow = !A.typeSeen && s->haveSvc && s->haveWin;
+    if (typeNow) A.typeSeen = true;
+    A.optMs = s->optMs;
+    A.optMax = std::max(A.optMax, A.optMs);
+    tableRebuild((firstCpu && !A.cursorMoved) || (typeNow && A.groupCol == COL_TYPE));
     if (first) {
         A.loaded = true;
         A.firstReadAt = winAgeMs();
@@ -431,6 +527,8 @@ static void onProcs(ProcSnap* raw) {
     A.mergeMs = nowMs() - t0;
     A.mergeMax = std::max(A.mergeMax, A.mergeMs);
     detailTick(); // il dettaglio che si guarda, se è vecchio (servizi e connessioni cambiano)
+    extraTick();  // le letture lente dei processi nuovi (descrizione, utente, riga di comando)
+    if (s->optMs > ui::LOG_OPT) hitchLog("tabelle in più lente", (unsigned)s->rows.size(), s->optMs);
     if (A.readMs > ui::LOG_READ) hitchLog("lettura processi lenta", (unsigned)s->rows.size(), A.readMs);
     if (A.mergeMs > ui::LOG_MERGE) hitchLog("processi presi lenti", (unsigned)s->rows.size(), A.mergeMs);
     A.dirty = true;

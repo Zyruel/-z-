@@ -339,19 +339,8 @@ static void onSuspendDone(const ActDone& d) {
     UI.dirty = true;
 }
 
-static const wchar_t* kPrioName[5] = { L"Bassa", L"Sotto la norma", L"Normale", L"Sopra la norma", L"Alta" };
-static const DWORD kPrioClass[5] = { IDLE_PRIORITY_CLASS, BELOW_NORMAL_PRIORITY_CLASS, NORMAL_PRIORITY_CLASS,
-                                     ABOVE_NORMAL_PRIORITY_CLASS, HIGH_PRIORITY_CLASS };
-// La priorità di base che Windows dà a ogni livello (la tabella è qui, in un posto solo), e da cui comincia Tempo reale
-static const LONG kPrioBase[5] = { 4, 6, 8, 10, 13 };
-static const LONG PRIO_REALTIME = 24;
-static const LONG PRIO_NORMAL = kPrioBase[2], PRIO_EFFICIENT = kPrioBase[0]; // Normale; Bassa (la modalità efficienza)
-// La priorità di base di Windows nel livello della scelta (0..4), -1 per le altre (Tempo reale)
-static int prioLevel(LONG base) {
-    for (int i = 0; i < 5; i++) if (kPrioBase[i] == base) return i;
-    return -1;
-}
-
+// (I nomi, le classi e le priorità di base dei cinque livelli sono in app.h: li usano anche la colonna
+// Priorità e il suo filtro)
 static void actPriority(int level) {
     if (level < 0 || level > 4) return;
     std::vector<uint32_t> rows = actRows(true);
@@ -540,7 +529,10 @@ static void actCopy() {
         for (int c : kColOrder) {
             if (A.colWd[c] <= 0) continue;
             s += L'\t';
-            if (procCell(p, c, buf)) s += buf;
+            if (const std::wstring* t = procString(p, c)) { s += *t; continue; } // un testo si copia intero, non come si disegna
+            int len;
+            const wchar_t* v = procText(p, c, buf, len);
+            if (len) s.append(v, (size_t)len);
         }
         s += L"\r\n";
         n++;
@@ -673,6 +665,13 @@ static void runCmd(int id) {
 static void appMenuExec(int i) {
     PopupMenu& m = UI.menu;
     int id = m.items[i].id;
+    if (m.kind == MENU_FILTER) { // il filtro di una colonna: la vista cambia subito, il menu resta con le spunte nuove
+        m.hot = i;
+        tableMenuFilterToggle(A, i);
+        filterChanged();
+        return;
+    }
+    if (m.kind == MENU_GROUP) { menuClose(); groupSet(id - M_GROUP); return; }
     if (m.kind == MENU_PRIO) { menuClose(); actPriority(id - M_PRIO); return; }
     if (m.kind == MENU_AFF) {
         if (id == M_AFF + 64) { menuClose(); actAffinity(0, true); return; }
@@ -685,6 +684,8 @@ static void appMenuExec(int i) {
     bool key = g_menuByKey;
     if (id == CMD_PRIO_MENU) { menuPrio(x, y, key, nowMs()); return; }
     if (id == CMD_AFF_MENU) { menuAff(x, y, key, nowMs()); return; }
+    if (id == CMD_GROUP_MENU) { menuGroups(x, y, key, nowMs()); return; }
+    if (m.kind == MENU_HEADER && id >= M_COLUMN && id < M_COLUMN + COL_COUNT) { menuClose(); colToggle(id - M_COLUMN); return; }
     menuClose();
     runCmd(id);
 }

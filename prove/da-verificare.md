@@ -11,6 +11,38 @@ schermo (`/prove-schermo`) o con gli script. Le voci vecchie si segnano quando u
 le incontra. Le idee per dopo sono in `docs/z-f/idee.md`, le piccole cose da sistemare in
 `docs/z-f/da-sistemare.md`; le versioni vecchie sono in `build\` (`z-f-0.N.exe`).
 
+## [z]t: colonne, gruppi e filtro per colonna (prompt 074, z-t-dev, dicembre 2026)
+
+Provato l'11/12 dalla sessione, senza toccare il PC (`prove\zt-prova.py`, 284–289 processi): zero avvisi
+con MSVC e zig; tutte e 15 le colonne dal menu del tasto destro sull'intestazione (valori, "…" nei testi
+che non ci stanno); i tre gruppi con totali e conteggio nell'intestazione; clic su un'intestazione di
+gruppo (chiude, i totali restano); l'imbuto di CPU e di Memoria con i conteggi per fascia (anche con un
+gruppo aperto: "Non letto · 1" per Memory Compression); Esc toglie il filtro di colonna; `colonne=` e
+`gruppo=` scritti e riletti; misure in `docs/z-t/ARCHITETTURA.md`. Con un mouse finto l'hover non regge
+(vedi sopra): da provare con il mouse vero:
+- [ ] il mouse su un'intestazione di gruppo: nome e chevron si accendono; dopo mezzo secondo il tooltip
+      (nome intero, per App il percorso, "Processi", "Clic: chiudi il gruppo" o "apri"); sparisce al
+      clic; se il gruppo cambia numero di processi, il testo si rifà senza chiudersi;
+- [ ] l'imbuto compare accanto al titolo di CPU, Memoria, Utente e Priorità (non di PID, Commit…) con
+      il mouse sull'intestazione, resta acceso con il menu aperto; il tooltip dell'imbuto dice cosa
+      filtra e come si toglie; con il menu del filtro aperto il resto sta fermo;
+- [ ] doppio clic su un'intestazione di gruppo: il secondo clic non lo rimette com'era (con l'imbuto,
+      provato con i messaggi: il menu resta aperto; chiudere un gruppo con dentro la riga selezionata
+      seleziona la prima voce del gruppo dopo: provato);
+- [ ] il menu del filtro Utente aperto nei primi decimi di secondo, con gli utenti ancora in lettura:
+      mostra solo "Non letto" e non si rifà da solo (si richiude e si riapre: limite noto, da dire se
+      dà fastidio);
+- [ ] con un gruppo o un filtro di CPU il mouse sulla tabella ferma le righe (nessuna riga nuova, nessun
+      salto); uscendo il riordino arriva; tasto destro su un'intestazione di gruppo: il menu delle
+      righe non si apre (apre quello della riga sotto, o niente);
+- [ ] frecce, PagSu, PagGiù, Home, End con i gruppi: il cursore salta le intestazioni; un gruppo chiuso
+      non perde la selezione senza dirlo; la rotellina con il menu del filtro aperto non scorre;
+- [ ] trascinare il bordo di una colonna con i gruppi: i totali seguono la colonna;
+- [ ] la finestra stretta con tutte le colonne: si legge il nome del gruppo accorciato con "…" e i totali
+      non si sovrappongono; a 125% e a 175% (Zyruel);
+- [ ] il gruppo Utente e le colonne Descrizione, Utente, Riga di comando riempiono dall'alto in qualche
+      decimo di secondo sul PC di Zyruel (centinaia di processi, antivirus acceso).
+
 ## Il motore: conferma sul posto, a capo del testo, avviso degli appunti, icona grande (prompt 090, motore-minimo, dicembre 2026)
 
 Nel programma minimo (`build.bat motore`), prima che [z]f e [z]t li adottino. Provato l'11/12:

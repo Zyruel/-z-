@@ -5,6 +5,15 @@
 // i campi di [z]t. Si legge con A, come in [z]f.
 
 // --- i processi ----------------------------------------------------------------------------------
+// Le letture lente per le colonne Descrizione, Utente e Riga di comando (dettaglio.cpp, extraRun): un
+// bit per lettura in Proc::have e in App::exReady
+enum { EX_USER = 1, EX_CMD = 2, EX_DESC = 4 };
+// Le tabelle che il thread della lettura legge in più solo se servono (procs.cpp, g_procWant): i servizi
+// (colonna Servizi, tipo), le connessioni TCP (colonna Connessioni), le finestre di primo livello (tipo)
+enum { W_SVC = 1, W_TCP = 2, W_WIN = 4 };
+// Il tipo di un processo (gruppo Tipo, DESIGN §4): i valori che bucket dà, nell'ordine in cui si mostrano
+enum { TY_APP, TY_BACKGROUND, TY_SERVICE };
+
 // Un processo nella tabella. L'indice in A.procs è la riga della tabella del motore: resta lo stesso
 // finché il processo c'è, così selezione e cursore seguono il processo e non la posizione (DESIGN §4).
 // Un processo finito resta con gone finché l'ordine è fermo; al riordino le righe si compattano
@@ -16,6 +25,8 @@ struct Proc {
     std::wstring path;         // percorso dell'exe, vuoto se non si legge (System, Registry…)
     wchar_t pidText[12] = {};  // il PID scritto, per il filtro
     uint64_t ws = 0;           // working set privato (la colonna Memoria di Windows), byte
+    uint64_t commit = 0;       // il commit (PagefileUsage), byte
+    uint32_t threads = 0, handles = 0;
     float cpu = -1, io = -1;   // % di tutti i processori, byte/s; -1: non ancora (serve una seconda lettura)
     double bornAt = 0;         // comparso dopo la prima lettura: entra in dissolvenza da qui (0: c'era già)
     bool gone = false;         // finito mentre l'ordine era fermo: in C_FAINT fino al riordino
@@ -30,6 +41,17 @@ struct Proc {
     uint16_t cpuH[ui::HIST_N] = {};
     uint32_t memH[ui::HIST_N] = {};
     uint8_t hn = 0, hp = 0;
+    // Per i gruppi App: il percorso dell'exe, o il nome se non si legge (System, Registry…): stesso exe,
+    // stesso gruppo
+    std::wstring appKey;
+    // Le colonne che si leggono su un thread. Le tre lente (desc, user, cmd) una volta per processo, con
+    // `have` che dice quali sono arrivate (vuoto dopo averle lette: non si legge); le altre a ogni giro,
+    // se una colonna o un gruppo le vuole (W_*)
+    std::wstring desc, user, cmd, svc;
+    int tcp = 0;               // connessioni TCP
+    uint8_t have = 0;          // EX_*: le letture lente fatte
+    bool hasWin = false;       // ha una finestra di primo livello visibile (tipo "App con finestre")
+    bool hostsSvc = false;     // ospita servizi (tipo "Servizi")
 };
 
 // L'ora di avvio, da cui la chiave è fatta (procKey): serve a riaprire lo stesso processo e non
@@ -54,13 +76,47 @@ enum { CONFIRM_PROC = 0 };
 // Priorità e Affinità sono in fila dopo il loro primo id (M_PRIO + livello, M_AFF + processore)
 enum {
     CMD_SELECT_ALL = 1, CMD_FILTER_CLEAR, CMD_CLOSE, CMD_TREE, CMD_SUSPEND, CMD_RESUME, CMD_EFFICIENCY,
-    CMD_OPEN_PATH, CMD_COPY, CMD_ELEVATE, CMD_DETAIL, CMD_PRIO_MENU, CMD_AFF_MENU,
+    CMD_OPEN_PATH, CMD_COPY, CMD_ELEVATE, CMD_DETAIL, CMD_PRIO_MENU, CMD_AFF_MENU, CMD_GROUP_MENU,
     M_PRIO = 100,   // + 0..4: Bassa, Sotto la norma, Normale, Sopra la norma, Alta
     M_AFF = 200,    // + processore (0..63)
+    M_COLUMN = 300, // + COL_*: mostra o nasconde la colonna (menu delle colonne del motore)
+    M_COLFILTER = M_COLUMN + TABLE_COLS, // una voce del menu del filtro di una colonna (PopupMenu::vals dice quale valore)
+    M_GROUP = M_COLFILTER + 1,           // + 0: nessun gruppo, + 1..3: App, Utente, Tipo (kGroupCols)
 };
-enum { MENU_ROWS = 1, MENU_PRIO, MENU_AFF };
+enum { MENU_ROWS = 1, MENU_PRIO, MENU_AFF, MENU_HEADER, MENU_FILTER, MENU_GROUP };
 
-enum { COL_NAME, COL_PID, COL_CPU, COL_MEM, COL_IO, COL_COUNT };
+// Le colonne, nell'ordine dei bit di TableWin::colOn. Sono 16, tutte quelle che gli array della tabella del
+// motore tengono (TABLE_COLS): COL_TYPE, il tipo del processo, ci sta come gruppo ma non ancora come
+// colonna (il suo imbuto del filtro non ha posto), e sceglie il gruppo Tipo con questo numero
+enum { COL_NAME, COL_PID, COL_CPU, COL_MEM, COL_IO, COL_DESC, COL_USER, COL_CMD, COL_PATH, COL_START,
+       COL_THREADS, COL_HANDLES, COL_PRIO, COL_COMMIT, COL_CONN, COL_SVC, COL_COUNT, COL_TYPE = COL_COUNT };
+static_assert(COL_COUNT <= TABLE_COLS, "le colonne di [z]t stanno negli array della tabella del motore");
+// I gruppi che si scelgono ("Raggruppa per…"): App è la colonna Nome (stesso exe), Utente la sua colonna, Tipo
+// non ha colonna. Il numero del gruppo è quello della colonna, -1 nessuno (TableState::groupCol)
+static const int kGroupCols[3] = { COL_NAME, COL_USER, COL_TYPE };
+static const wchar_t* const kGroupTitles[3] = { L"App", L"Utente", L"Tipo" };
+
+// La priorità di base di Windows (LONG) e i cinque livelli che si scelgono; i nomi, le classi e le
+// priorità di base stanno qui, in un posto solo, per il menu delle azioni, la colonna e il filtro
+static const wchar_t* const kPrioName[5] = { L"Bassa", L"Sotto la norma", L"Normale", L"Sopra la norma", L"Alta" };
+static const DWORD kPrioClass[5] = { IDLE_PRIORITY_CLASS, BELOW_NORMAL_PRIORITY_CLASS, NORMAL_PRIORITY_CLASS,
+                                     ABOVE_NORMAL_PRIORITY_CLASS, HIGH_PRIORITY_CLASS };
+// La priorità di base che Windows dà a ogni livello (la tabella è qui, in un posto solo), e da cui comincia Tempo reale
+static const LONG kPrioBase[5] = { 4, 6, 8, 10, 13 };
+static const LONG PRIO_REALTIME = 24;
+static const LONG PRIO_NORMAL = kPrioBase[2], PRIO_EFFICIENT = kPrioBase[0]; // Normale; Bassa (la modalità efficienza)
+// La priorità di base di Windows nel livello della scelta (0..4), -1 per le altre (Tempo reale)
+static int prioLevel(LONG base) {
+    for (int i = 0; i < 5; i++) if (kPrioBase[i] == base) return i;
+    return -1;
+}
+
+// I totali di un gruppo nelle colonne dei numeri (DESIGN §4): la somma di tutte le sue righe, anche
+// quelle di un gruppo chiuso. Uno per gruppo di A.groups, nello stesso ordine
+struct GroupSum {
+    double cpu = 0, io = 0;
+    uint64_t ws = 0, commit = 0, threads = 0, handles = 0, tcp = 0;
+};
 
 // Ciò che si sa di un processo oltre la lettura al secondo, letto su un thread quando la riga prende
 // il cursore (dettaglio.cpp): i file aperti non ci sono ancora
@@ -92,6 +148,30 @@ struct App : UiState, TableState, TableLayout, TableLines, TableFilterBar, Table
     bool active = false;       // la finestra è in primo piano: il cursore si vede (DESIGN comune, "La tabella")
     bool minimized = false;
     bool cursorMoved = false;  // l'utente ha mosso il cursore: da qui segue il suo processo; prima resta in cima
+
+    // Gruppi (colonne.cpp): i totali di ogni gruppo di groups, le righe che c'erano prima dei gruppi (la
+    // vista dopo il filtro, anche quelle di un gruppo chiuso) col gruppo di ognuna (-1 nessuno), l'intestazione
+    // sotto il mouse, e il gruppo che il tooltip mostra con quanto ne dice (se i gruppi si rifanno e lì ce n'è
+    // un altro, il tooltip si chiude; se è lo stesso con altre righe, si rifà)
+    std::vector<GroupSum> groupSums;
+    std::vector<uint32_t> groupRows;
+    std::vector<int> groupOf;
+    int groupHover = -1;
+    TableValue tipGroup;
+    int tipGroupTotal = 0;
+    bool tipGroupClosed = false;
+    // Il tipo (finestre e servizi) è stato letto: prima ogni processo sarebbe "In background", e
+    // raggruppando per Tipo i gruppi non si fanno finché non c'è
+    bool typeSeen = false;
+
+    // Le letture lente (dettaglio.cpp, extraRun): quali sono arrivate almeno una volta per tutti i
+    // processi che c'erano, la descrizione già letta per percorso (un exe una volta), il lavoro in corso
+    uint8_t exReady = 0;
+    std::unordered_map<std::wstring, std::wstring> descByPath;
+    bool exBusy = false;
+    double exMs = 0, exMax = 0;       // l'ultimo lavoro intero sul suo thread (onExtra)
+    double exUiMs = 0, exUiMax = 0;   // l'ultimo lotto preso dal thread dell'interfaccia (onExtra)
+    double optMs = 0, optMax = 0;     // le tabelle in più di un giro (servizi, connessioni, finestre), sul thread della lettura
 
     // Ordine fermo (DESIGN §4): il mouse sulla tabella, o un tasto che muove il cursore da poco
     bool mouseIn = false;
@@ -138,16 +218,33 @@ static thread_local App* t_app = nullptr;
 #define A ZF_WIN(t_app, "A")
 
 // --- le colonne ------------------------------------------------------------------------------------
+// Per colonna: titolo, tooltip dell'ordine e dell'imbuto (nullptr: niente filtro), chiave in
+// impostazioni.txt ("colonne" e "colonna_<chiave>"), numeri a destra, primo clic dal più grande o più
+// recente, larghezza predefinita, mostrata la prima volta (DESIGN §4). Il filtro è su Utente, Priorità, CPU e Memoria
 static const TableColDef kColDefs[COL_COUNT] = {
-    { L"Nome",    L"Ordina per nome",    nullptr, nullptr,   false, false, 0,         false },
-    { L"PID",     L"Ordina per PID",     nullptr, "pid",     true,  false, ui::PID_W, true },
-    { L"CPU",     L"Ordina per CPU",     nullptr, "cpu",     true,  true,  ui::CPU_W, true },
-    { L"Memoria", L"Ordina per memoria", nullptr, "memoria", true,  true,  ui::MEM_W, true },
-    { L"I/O",     L"Ordina per I/O",     nullptr, "io",      true,  true,  ui::IO_W,  true },
+    { L"Nome",            L"Ordina per nome",              nullptr,                nullptr,       false, false, 0,             false },
+    { L"PID",             L"Ordina per PID",               nullptr,                "pid",         true,  false, ui::PID_W,     true },
+    { L"CPU",             L"Ordina per CPU",               L"Filtra per CPU",      "cpu",         true,  true,  ui::CPU_W,     true },
+    { L"Memoria",         L"Ordina per memoria",           L"Filtra per memoria",  "memoria",     true,  true,  ui::MEM_W,     true },
+    { L"I/O",             L"Ordina per I/O",               nullptr,                "io",          true,  true,  ui::IO_W,      true },
+    { L"Descrizione",     L"Ordina per descrizione",       nullptr,                "descrizione", false, false, ui::DESC_W,    false },
+    { L"Utente",          L"Ordina per utente",            L"Filtra per utente",   "utente",      false, false, ui::USER_W,    false },
+    { L"Riga di comando", L"Ordina per riga di comando",   nullptr,                "comando",     false, false, ui::CMD_W,     false },
+    { L"Percorso",        L"Ordina per percorso",          nullptr,                "percorso",    false, false, ui::PATH_W,    false },
+    { L"Avviato",         L"Ordina per ora di avvio",      nullptr,                "avviato",     false, true,  ui::START_W,   false },
+    { L"Thread",          L"Ordina per numero di thread",  nullptr,                "thread",      true,  true,  ui::THREADS_W, false },
+    { L"Handle",          L"Ordina per numero di handle",  nullptr,                "handle",      true,  true,  ui::HANDLES_W, false },
+    { L"Priorità",        L"Ordina per priorità",          L"Filtra per priorità", "priorita",    false, true,  ui::PRIO_W,    false },
+    { L"Commit",          L"Ordina per commit",            nullptr,                "commit",      true,  true,  ui::COMMIT_W,  false },
+    { L"Connessioni",     L"Ordina per connessioni TCP",   nullptr,                "connessioni", true,  true,  ui::CONN_W,    false },
+    { L"Servizi",         L"Ordina per servizi ospitati",  nullptr,                "servizi",     false, false, ui::SVC_W,     false },
 };
-// Da sinistra, dopo Nome; con la finestra stretta cedono in quest'ordine, CPU per ultima
-static const int kColOrder[COL_COUNT - 1] = { COL_PID, COL_CPU, COL_MEM, COL_IO };
-static const int kColYield[COL_COUNT - 1] = { COL_PID, COL_IO, COL_MEM, COL_CPU };
+// Da sinistra, dopo Nome: le colonne di testo corte prima dei numeri, le lunghe in fondo; con la
+// finestra stretta cedono in quest'ordine (le lunghe per prime), CPU per ultima
+static const int kColOrder[COL_COUNT - 1] = { COL_DESC, COL_USER, COL_PID, COL_CPU, COL_MEM, COL_COMMIT, COL_IO, COL_THREADS,
+                                              COL_HANDLES, COL_CONN, COL_PRIO, COL_START, COL_SVC, COL_PATH, COL_CMD };
+static const int kColYield[COL_COUNT - 1] = { COL_CMD, COL_PATH, COL_SVC, COL_DESC, COL_START, COL_USER, COL_PRIO, COL_CONN,
+                                              COL_HANDLES, COL_THREADS, COL_COMMIT, COL_PID, COL_IO, COL_MEM, COL_CPU };
 static const TableCols kCols = { kColDefs, COL_COUNT, kColOrder, kColYield };
 
 // --- dichiarazioni anticipate ----------------------------------------------------------------------
@@ -161,14 +258,17 @@ static void rowClick(int vi, bool ctrl, bool shift);
 static void cursorTo(int vi, bool shift);
 static void detailToggle();                         // dettaglio.cpp
 static void detailTick();
-static void viewRebuild(int curRow);                // procs.cpp
+static void viewRebuild(int curRow, bool refilter = true); // procs.cpp (refilter false: i gruppi sulla vista di prima)
 static void actCancel();                            // azioni.cpp
 static void actConfirmCheck();
 static void actHover(int vi);
+static void filterChanged();                        // input.cpp: un filtro è cambiato, la vista da capo
+static void procsWantUpdate();                      // procs.cpp: le tabelle in più che il thread deve leggere
+static void extraTick();                            // dettaglio.cpp: le letture lente che mancano
 
 // I timer della finestra (WM_TIMER); i comandi stanno sopra, con i loro id
 enum { TIMER_NOTICE = 1, TIMER_UNFREEZE, TIMER_CLOSE, TIMER_DETAIL };
 // I tooltip di [z]t (quelli della tabella sono del motore, da TIP_TABLE)
 // lo scudo dei diritti; una riga (index: la riga di A.procs); nel pannello di dettaglio il percorso, un collegamento a un
-// altro processo e il bordo da trascinare
-enum { TIP_SHIELD = 1, TIP_PROC, TIP_DET_PATH, TIP_DET_LINK, TIP_DET_EDGE };
+// altro processo e il bordo da trascinare; un'intestazione di gruppo (index: il gruppo di A.groups)
+enum { TIP_SHIELD = 1, TIP_PROC, TIP_DET_PATH, TIP_DET_LINK, TIP_DET_EDGE, TIP_GROUP };

@@ -5,6 +5,9 @@ namespace ui {
 // Colonne dei processi: larghezze predefinite (Nome prende lo spazio che avanza)
 // (CPU_W lascia posto a "Sospeso", DESIGN §5)
 constexpr float PID_W = 64, CPU_W = 68, MEM_W = 88, IO_W = 80;
+// Quelle che si scelgono (DESIGN §4): il testo lungo ha più spazio, i numeri quanto "1.234.567"
+constexpr float DESC_W = 200, USER_W = 120, CMD_W = 320, PATH_W = 300, START_W = 132, SVC_W = 200;
+constexpr float THREADS_W = 68, HANDLES_W = 76, PRIO_W = 120, COMMIT_W = 92, CONN_W = 100;
 constexpr float NAME_MIN = 160;    // spazio minimo della colonna Nome, dall'inizio della lista
 // Lettura dei processi (DESIGN §8): la seconda presto, perché la CPU è la differenza tra due letture,
 // poi una al secondo. Una lettura con la precedente più vecchia di READ_STALE periodi (dopo la
@@ -19,6 +22,20 @@ constexpr int FREEZE_KEYS = 3000;
 // Soglie del registro di [z]t: lettura sul thread e lavoro del thread dell'interfaccia oltre i tempi
 // del DESIGN §8 (2 ms e 0,5 ms) con un margine: si scrive solo ciò che è davvero fuori
 constexpr double LOG_READ = 8, LOG_MERGE = 4;
+// Le letture lente per le colonne (Descrizione, Utente, Riga di comando: dettaglio.cpp, extraRun): a lotti
+// di EXTRA_CHUNK processi, così le righe che si vedono (le prime) si riempiono subito; il lavoro intero sul
+// suo thread oltre LOG_EXTRA ms va nel registro (un exe diverso costa 1–5 ms di disco: 150 exe sono mezzo
+// secondo, e va bene perché non aspetta nessuno). CELL_MAX: caratteri di una cella che si disegnano e si
+// misurano (una riga di comando arriva a 32.000: una colonna non ne mostra più di qualche centinaio)
+constexpr int EXTRA_CHUNK = 40;
+constexpr double LOG_EXTRA = 3000;
+constexpr int CELL_MAX = 400;
+// Sotto questo valore (% di CPU, MB) un decimale scriverebbe 0,0: la cella resta vuota (DESIGN §4) e per la
+// CPU è anche il limite della fascia "Inattivo" del filtro
+constexpr double DEC_MIN = 0.05;
+// Le tabelle in più della lettura (servizi, connessioni, finestre) costano nel giro del thread: oltre
+// LOG_OPT ms nel registro
+constexpr double LOG_OPT = 6;
 // --prova-avvio: quante letture e quanti frame misurare, e il tempo dopo cui chiude comunque (8
 // letture ne chiedono 7 s; senza GPU i frame non arrivano)
 constexpr int PROBE_READS = 8, PROBE_FRAMES = 120, PROBE_READ_WAIT = 20000;
@@ -43,6 +60,7 @@ constexpr int DETAIL_LIST = 6;     // al più tante voci per elenco (figli, serv
 constexpr int DETAIL_PATH_LINES = 3, DETAIL_CMD_LINES = 4; // righe del percorso e della riga di comando: poi i puntini
 constexpr size_t DETAIL_WRAP_MAX = 600;  // caratteri di un testo che si spezzano in righe (il resto sono i puntini)
 constexpr size_t DETAIL_CACHE = 64;      // processi di cui si tiene il dettaglio letto
+constexpr size_t DESC_CACHE = 2048;      // descrizioni per percorso dell'exe (colonna Descrizione): oltre, si ricomincia
 constexpr size_t TIP_CMD_MAX = 200; // la riga di comando nel tooltip di una riga: oltre, i puntini
 constexpr float DETAIL_BAR_GAP_MIN = 3; // barre del grafico più larghe di così (px) lasciano 1 px di spazio tra l'una e l'altra
 constexpr float DETAIL_BAR_ALPHA = 0.85f; // le barre dei grafici, appena sotto il pieno

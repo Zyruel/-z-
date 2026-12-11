@@ -31,6 +31,7 @@ static void layout() {
     A.nameEnd = right;
     for (int c : kColOrder) if (A.colWd[c] > 0) { A.nameEnd = A.colX[c] - UI.padX; break; }
     tableFilterBarPlace(A, A);
+    tableGroupsPlace(A, A); // l'altezza della riga è cambiata: dove comincia ogni gruppo
     tableClampScroll(A, A);
 }
 
@@ -48,6 +49,34 @@ static void drawProcIcon(const Proc& p, float x, float y, float k, double now) {
     float ia = ie ? iconFade(*ie, now) : 0.0f;
     if (ia < 1) rect(x + floorf(iconS * ui::PH_FILE_X), y, floorf(iconS * ui::PH_FILE_W), iconS, fadeA(C_FILE, (1 - ia) * k));
     if (ie) drawIcon(x, y, *ie, fadeA(p.gone ? C_ICON_HIDDEN : C_ICON, ia * k));
+}
+
+// I totali di ogni gruppo visibile, nelle colonne dei numeri sulla riga della sua intestazione: la somma di
+// tutte le sue righe, anche se il gruppo è chiuso (DESIGN §4). Non c'è un totale per PID, per i testi, per la
+// priorità e per l'ora di avvio
+static void drawGroupTotals(float oy) {
+    if (A.groupSums.size() != A.groups.size()) return;
+    float rh = UI.rowH, textOff = floorf((rh - F.lineH) * 0.5f), s1 = A.scrollY + tableViewLen(A);
+    wchar_t buf[32];
+    for (int i = tableGroupAtLen(A, A.scrollY); i < (int)A.groups.size() && A.groups[(size_t)i].at < s1; i++) {
+        float y = A.listTop + A.groups[(size_t)i].at - oy;
+        if (y + rh <= A.listTop || y >= A.listTop + A.listH) continue;
+        const GroupSum& t = A.groupSums[(size_t)i];
+        for (int c : kColOrder) {
+            if (A.colWd[c] <= 0) continue;
+            int n = 0;
+            switch (c) {
+            case COL_CPU: n = fmtCpu(t.cpu, buf); break;
+            case COL_MEM: n = fmtMb((double)t.ws, buf); break;
+            case COL_IO: n = fmtIo(t.io, buf); break;
+            case COL_COMMIT: n = fmtMb((double)t.commit, buf); break;
+            case COL_THREADS: n = fmtCount(t.threads, buf); break;
+            case COL_HANDLES: n = fmtCount(t.handles, buf); break;
+            case COL_CONN: n = fmtCount(t.tcp, buf); break;
+            }
+            if (n) drawTextRight(tableColStart(kCols, A, c, UI.padX), tableColEnd(kCols, A, c, UI.padX), y + textOff, buf, n, C_DIM);
+        }
+    }
 }
 
 // Le righe visibili (virtualizzate), il cursore, la barra di scorrimento
@@ -86,14 +115,24 @@ static void drawRows(double dt, double now) {
         uint32_t dimC = p.gone ? C_FAINT : tableIsSel(A, A.view[i]) ? C_DIM_SEL : C_DIM; // sul blu della selezione C_DIM non si legge
         for (int c : kColOrder) {
             if (A.colWd[c] <= 0) continue;
-            if (int n = procCell(p, c, buf))
-                drawTextRight(tableColStart(kCols, A, c, UI.padX), tableColEnd(kCols, A, c, UI.padX), y + textOff, buf, n, fadeA(dimC, k));
+            int n;
+            const wchar_t* s = procText(p, c, buf, n);
+            if (!n) continue;
+            float x0 = tableColStart(kCols, A, c, UI.padX), x1 = tableColEnd(kCols, A, c, UI.padX);
+            if (kCols[c].right) drawTextRight(x0, x1, y + textOff, s, n, fadeA(dimC, k));
+            else drawText(x0, y + textOff, s, n, fadeA(dimC, k), x1); // il testo che non ci sta finisce in "…"
         }
+    }
+    if (!A.groups.empty()) {
+        // Le intestazioni dei gruppi: il nome del motore (accorciato per lasciare posto ai totali) e i
+        // totali nelle colonne dei numeri (DESIGN §4)
+        tableGroupHeadsDraw(A, A, A.scrollY, ox, oy, A.groupHover, [](const Group& g) { return groupLabel(g); });
+        drawGroupTotals(oy);
     }
     bool cursorOn = A.sel >= 0 && A.sel < (int)A.view.size();
     tableCursorDraw(A, A, A.active, cursorOn ? Box{ bpX, tableItemAlong(A, A, A.sel), bpW, rh } : Box{}, &A, ox, oy, dt);
     tableScrollBarDraw(A, A);
-    if (A.loaded && A.view.empty() && !A.filter.empty())
+    if (A.loaded && A.view.empty() && A.groups.empty() && (!A.filter.empty() || A.colFilter.any()))
         drawText(A.iconX, A.listTop + floorf(rh * 0.5f), L"Nessun risultato per il filtro", C_DIM); // il testo comune (DESIGN comune §7)
     else if (!A.loaded && !A.readErrText.empty()) // l'avviso scade, la lista vuota no: l'errore resta scritto lì
         drawText(A.iconX, A.listTop + floorf(rh * 0.5f), A.readErrText, C_ERR);
@@ -167,7 +206,7 @@ static void appDrawWindow(double dt, double now) {
     // L'intestazione, dopo le righe: le copre quando scorrono
     rect(A.listX, A.headY, A.listR - A.listX, UI.rowH, C_HEADER);
     rect(A.listX, A.headY + UI.rowH - 1, A.listR - A.listX, 1, C_LINE);
-    tableHeadDraw(kCols, A, A, A, headBox(), UI.padX, true, -1, dt);
+    tableHeadDraw(kCols, A, A, A, headBox(), UI.padX, true, colFltMenu(), dt);
     // La barra del titolo: il nome, i pulsanti di sistema (DESIGN §3)
     rect(0, 0, W, UI.tabH, C_TABBAR);
     drawText(UI.padX, floorf((UI.tabH - F.lineH) * 0.5f), ZF_NAME, C_DIM);

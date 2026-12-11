@@ -50,7 +50,8 @@ struct TooltipExtra {}; // [z]t non aggiunge campi al tooltip del motore
 #pragma clang diagnostic pop
 #endif
 #include "app.h"      // stato della finestra, processi, colonne
-#include "procs.cpp"  // la lettura dei processi su un thread, l'ordine fermo, le righe della tabella
+#include "colonne.cpp" // le celle, i processi come righe della tabella del motore, i gruppi, i menu delle colonne
+#include "procs.cpp"  // la lettura dei processi su un thread, la vista e l'ordine fermo
 #include "azioni.cpp" // le azioni sui processi, il menu, la conferma sul posto, i diritti
 #include "dettaglio.cpp" // il pannello di dettaglio
 #include "render.cpp" // layout e disegno di un frame

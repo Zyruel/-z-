@@ -14,7 +14,10 @@ static void onSetLoad(SetLoad* raw) {
     A.setLoaded = true;
     if (settingsLoaded(L->lines)) fontCreate(UI.scale);
     themeApply(); // tema scelto a mano in impostazioni.txt
+    // Un ordine per una colonna che non si vede (le colonne si leggono dopo, o il file è scritto a mano): Nome
+    if (A.sortCol > 0 && !(A.colOn >> A.sortCol & 1)) { A.sortCol = COL_NAME; A.sortDesc = false; }
     layout();
+    colsChanged(); // le letture in più che le colonne e il gruppo scelti vogliono
     if (A.loaded) tableRebuild(true); // l'ordine scelto, se la prima lettura è arrivata prima
     UI.dirty = true;
 }

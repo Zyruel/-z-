@@ -79,16 +79,26 @@ servizi) e toglie i suoi quattro fastidi:
 Una tabella piatta, con i gruppi (l'albero padre-figli no). È anche la scheda
 "Dettagli" del task manager di Windows: le sue informazioni sono colonne.
 
-- **Colonne** (menu delle colonne come in [z]f): Nome (icona dell'exe e nome del file), PID, CPU,
-  Memoria, I/O si vedono di predefinito; Descrizione (dalla versione dell'exe), Utente, Riga di
-  comando, Percorso, Avviato, Thread, Handle, Priorità, Commit, Connessioni, Servizi (quelli che il
-  processo ospita) si scelgono. *Proposta.*
+- **Colonne** (menu delle colonne come in [z]f, con il tasto destro sull'intestazione): Nome (icona
+  dell'exe e nome del file), PID, CPU, Memoria, I/O si vedono di predefinito; Descrizione (dalla
+  versione dell'exe), Utente, Riga di comando, Percorso, Avviato, Thread, Handle, Priorità, Commit,
+  Connessioni, Servizi (quelli che il processo ospita) si scelgono. *Proposta.*
+  - L'ordine delle colonne è fisso (Nome, Descrizione, Utente, PID, CPU, Memoria, Commit, I/O,
+    Thread, Handle, Connessioni, Priorità, Avviato, Servizi, Percorso, Riga di comando); quelle che
+    non ci stanno cedono larghezza a partire dalla Riga di comando.
+  - Nascondere la colonna per cui si ordina rimette l'ordine per Nome; nasconderne una con un
+    filtro lo toglie. *Proposta.*
 - **Valori:**
   - CPU in % di tutti i processori, con un decimale ("4,2"); Memoria il working set privato
     (la colonna "Memoria" di Windows), in MB con un decimale; I/O letture più scritture al secondo
     (file, anche dalla cache e dalla rete), in KB/s o MB/s;
   - numeri a destra (`docs/core/DESIGN.md` §4); uno zero si scrive vuoto, così l'occhio va su chi
     consuma. *Proposta.*
+  - le colonne nuove: Commit in MB come la Memoria; Thread, Handle e Connessioni (TCP) numeri interi
+    con le migliaia; Priorità con i nomi del menu ("Normale", "Sopra la norma"…, "Tempo reale");
+    Avviato "21:39" se è di oggi, altrimenti "11/12/2026 21:39"; Descrizione, Utente, Riga di
+    comando, Percorso e Servizi sono testi a sinistra, che se non ci stanno finiscono in "…" (Copia
+    li dà interi). Un valore che non si legge (un processo protetto) è una cella vuota. *Proposta.*
 - **Un processo che non si può aprire** (servizi, csrss, dwm…; `ARCHITETTURA.md`) ha comunque
   nome, PID, CPU, Memoria, I/O e percorso; le celle che non si leggono restano vuote e il tooltip
   dice "Accesso negato · 🛡 per i diritti di amministratore". *Proposta.*
@@ -100,13 +110,42 @@ Una tabella piatta, con i gruppi (l'albero padre-figli no). È anche la scheda
   - selezione e cursore seguono il processo, non la posizione; con la tastiera l'ordine si ferma
     anche per qualche secondo dopo una freccia. *Proposta*;
   - una riga nuova entra con la dissolvenza leggera; una che sparisce va via di colpo (§5 di
-    `docs/core/DESIGN.md`).
+    `docs/core/DESIGN.md`);
+  - con i gruppi, o con un filtro per colonna su CPU, Memoria o Priorità (i valori che cambiano ogni
+    secondo), la vista non si rifà finché l'ordine è fermo, nemmeno per le righe nuove: cambiano
+    i numeri e i totali dei gruppi, e il resto aspetta il mouse fuori dalla tabella. *Proposta.*
 - **Ordine predefinito:** CPU, dal più alto, senza gruppi. *Proposta.*
-- **Gruppi** (Raggruppa per…, come in [z]f): App (stesso exe: "vivaldi.exe · 14"), Utente, Tipo
-  (App con finestre, In background, Servizi). L'intestazione del gruppo ha i totali nelle colonne
-  dei numeri. *Proposta: i valori e i totali.*
-- **Filtro:** digitare filtra subito per nome, descrizione e PID; filtro per colonna su Utente,
-  Tipo, Priorità e sulle fasce di CPU e Memoria, con il menu del filtro di [z]f. *Proposta.*
+- **Gruppi** (Raggruppa per…, dal menu del tasto destro sull'intestazione): App (stesso exe, cioè
+  stesso percorso: "vivaldi.exe · 14"), Utente ("Non letto" per i processi di cui non si apre il
+  token), Tipo. Si apre e si chiude con un clic sull'intestazione, che resta dov'è; chiuso, un
+  gruppo tiene i suoi totali; il cursore che era dentro passa alla prima voce dei gruppi dopo (come
+  in [z]f). *Proposta: i valori e i totali.*
+  - **Tipo:** "App con finestre" ha almeno una finestra di primo livello visibile, senza
+    proprietario e non "di strumenti" (come quelle della barra delle applicazioni; le finestre di
+    un'app di Windows sospesa, che Windows nasconde con il "cloak", contano lo stesso); "Servizi"
+    ospita servizi di Windows; "In background" il resto. Un processo con finestra e servizi è
+    un'app. L'ordine dei gruppi è questo, non l'alfabetico. *Proposta.*
+  - **Ordine:** App e Utente alfabetici; dentro ogni gruppo l'ordine della colonna scelta. Per la
+    colonna del gruppo l'ordine decide quello dei gruppi. *Proposta.*
+  - **Totali nell'intestazione:** CPU, Memoria, I/O, Commit, Thread, Handle e Connessioni, in
+    grigio, nelle colonne che si vedono: la somma di tutte le righe del gruppo (con il filtro; un
+    processo finito, che resta in grigio finché l'ordine è fermo, non conta). PID, testi, priorità e
+    avvio non hanno totale. *Proposta.*
+  - Il gruppo Utente vuole gli utenti letti (una lettura sola per processo, sul suo thread): finché
+    mancano non compare. Lo stesso il Tipo con finestre e servizi.
+  - Il **tooltip** dell'intestazione dice il nome intero (per App il percorso), quanti processi e
+    "Clic: chiudi il gruppo" (o "apri"). Il nome nell'intestazione si accorcia con "…" per non
+    toccare i totali.
+- **Filtro:** digitare filtra subito per nome e PID (la descrizione non ancora); filtro per colonna
+  con l'imbuto nel titolo (il menu del filtro di [z]f, che dice quanti processi ha ogni voce) su
+  CPU, Memoria, Utente e Priorità. *Proposta.* Esc toglie prima il filtro scritto, poi quelli
+  delle colonne.
+  - **Fasce di CPU:** Inattivo (sotto lo 0,05%), Meno di 1%, Da 1 a 5%, Da 5 a 25%, Oltre 25%;
+    **di Memoria:** Meno di 10 MB, Da 10 a 100 MB, Da 100 a 500 MB, Da 500 MB a 1 GB, Oltre 1 GB.
+    Il menu mostra solo le fasce che hanno processi. *Proposta: le fasce.*
+  - **Tipo** si raggruppa ma non si filtra: la tabella del motore ha 16 colonne (`TABLE_COLS`) e le
+    colonne di [z]t sono già 16; il filtro per Tipo e la ricerca per descrizione aspettano
+    (`ARCHITETTURA.md`, "Cosa chiede al motore").
 - **Tooltip** di una riga: descrizione, percorso, riga di comando, utente, avvio, padre. Solo con il
   pannello di dettaglio chiuso: aperto, dice già le stesse cose. *Proposta.*
 
@@ -222,3 +261,8 @@ Fasi dopo i processi; ognuna rilegge questo paragrafo e lo completa.
 - **Aggiornamento al secondo:** lettura e differenze sul thread entro 2 ms, lavoro del thread
   dell'interfaccia entro 0,5 ms, frame sotto 1 ms con 300 righe (riferimento: il frame di [z]f, 0,10
   ms). *Proposta.*
+  - **Con tutte le colonne e i gruppi** (misurato, `ARCHITETTURA.md`): le tabelle in più (servizi,
+    connessioni, finestre) si leggono solo se una colonna o il gruppo le vuole, e sono ~1 ms sul
+    thread a ogni giro; descrizione, utente e riga di comando si leggono una volta per processo su
+    un altro thread (48 ms per 284 processi, poi solo i nuovi); la presa e il frame restano sotto i
+    limiti. I numeri sono in `ARCHITETTURA.md`.

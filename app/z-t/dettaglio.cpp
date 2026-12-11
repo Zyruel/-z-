@@ -79,54 +79,15 @@ static bool detCommandLine(HANDLE h, std::wstring& out, bool& denied) {
     return true;
 }
 
-// I servizi che il processo ospita (nomi da mostrare)
+// I servizi che il processo ospita (nomi da mostrare); la lettura è quella di procs.cpp (svcEach)
 static void detServices(DWORD pid, std::vector<std::wstring>& out) {
-    SC_HANDLE scm = OpenSCManagerW(nullptr, nullptr, SC_MANAGER_ENUMERATE_SERVICE);
-    if (!scm) return;
-    DWORD need = 0, count = 0, resume = 0;
-    std::vector<BYTE> b(64 << 10);
-    for (int tries = 0; tries < 4; tries++) {
-        BOOL ok = EnumServicesStatusExW(scm, SC_ENUM_PROCESS_INFO, SERVICE_WIN32, SERVICE_ACTIVE, b.data(), (DWORD)b.size(), &need, &count, &resume, nullptr);
-        if (ok || GetLastError() == ERROR_MORE_DATA) {
-            const ENUM_SERVICE_STATUS_PROCESSW* e = (const ENUM_SERVICE_STATUS_PROCESSW*)b.data();
-            for (DWORD i = 0; i < count; i++)
-                if (e[i].ServiceStatusProcess.dwProcessId == pid) out.push_back(e[i].lpDisplayName);
-            if (ok) break;
-            resume = 0; // troppi per il buffer: si riparte più largo (la lista di una sola volta)
-            b.resize(b.size() * 2);
-            out.clear();
-        } else break;
-    }
-    CloseServiceHandle(scm);
+    svcEach([&](DWORD p, const wchar_t* name) { if (p == pid) out.push_back(name); });
 }
 
-// Le connessioni TCP del processo (iphlpapi.dll si carica qui, al primo uso)
+// Le connessioni TCP del processo; la lettura è quella di procs.cpp (tcpEach)
 static int detTcp(DWORD pid) {
-    typedef DWORD(WINAPI * PFN_Tcp)(PVOID, PDWORD, BOOL, ULONG, int, ULONG);
-    static HMODULE v = LoadLibraryExW(L"iphlpapi.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32); // solo da System32, una volta
-    PFN_Tcp fn = v ? (PFN_Tcp)GetProcAddress(v, "GetExtendedTcpTable") : nullptr;
-    if (!fn) return 0;
     int total = 0;
-    const ULONG kInet = 2, kInet6 = 23; // AF_INET e AF_INET6: senza includere winsock per due numeri
-    for (ULONG af : { kInet, kInet6 }) {
-        std::vector<BYTE> b(32 << 10);
-        DWORD n = (DWORD)b.size();
-        DWORD r = fn(b.data(), &n, FALSE, af, 5 /*TCP_TABLE_OWNER_PID_ALL*/, 0);
-        for (int tries = 0; r == ERROR_INSUFFICIENT_BUFFER && tries < 3; tries++) {
-            b.resize(n + (8 << 10));
-            n = (DWORD)b.size();
-            r = fn(b.data(), &n, FALSE, af, 5, 0);
-        }
-        if (r != NO_ERROR) continue;
-        DWORD rows = *(DWORD*)b.data();
-        if (af == kInet) { // MIB_TCPROW_OWNER_PID: stato, locale, porta, remoto, porta, pid
-            const DWORD* t = (const DWORD*)(b.data() + 4);
-            for (DWORD i = 0; i < rows; i++) if (t[i * 6 + 5] == pid) total++;
-        } else { // MIB_TCP6ROW_OWNER_PID: locale (16), scope, porta, remoto (16), scope, porta, stato, pid = 56 byte
-            const BYTE* t = b.data() + 4;
-            for (DWORD i = 0; i < rows; i++) if (*(const DWORD*)(t + i * 56 + 52) == pid) total++;
-        }
-    }
+    tcpEach([&](DWORD p) { if (p == pid) total++; });
     return total;
 }
 
@@ -209,6 +170,135 @@ static const Detail* detailOf(uint64_t key) {
     return c != A.detCache.end() && c->second.ready ? &c->second : nullptr;
 }
 
+// --- le letture lente per le colonne -----------------------------------------------------------------
+// Descrizione (dalla versione dell'exe, dal disco), Utente (il token) e Riga di comando (la memoria del
+// processo) non vengono dalla lettura al secondo e si leggono una volta per processo, su un thread, solo
+// se una colonna, il gruppo o un filtro le vuole. Un lavoro alla volta: i processi che mancano, prima
+// quelli che si vedono, a lotti di EXTRA_CHUNK perché le righe della finestra si riempiano subito. Un
+// processo che non si apre (protetto) resta con la cella vuota: la lettura è fatta (Proc::have) e non si
+// riprova. Il pannello di dettaglio e il tooltip hanno la loro lettura (detailRun), per un processo solo
+struct ExtraItem { uint64_t key; DWORD pid; uint64_t created; uint8_t want; std::wstring path; };
+struct ExtraReq { HWND hwnd; uint8_t want; std::vector<ExtraItem> items; };
+struct ExtraRow { uint64_t key; uint8_t have; std::wstring desc, user, cmd; };
+struct ExtraRes {
+    std::vector<ExtraRow> rows;
+    std::vector<std::pair<std::wstring, std::wstring>> descs; // exe → descrizione, per quelli che arrivano dopo
+    bool done = false;     // l'ultimo lotto del lavoro
+    uint8_t want = 0;      // quali letture il lavoro dava (all'ultimo lotto)
+    double ms = 0;         // il lavoro intero (all'ultimo lotto)
+};
+ZF_WORK(WM_APP_EXTRA, ExtraRes)
+
+static void extraRun(std::unique_ptr<ExtraReq> r) {
+    double t0 = nowMs();
+    std::unordered_map<std::wstring, std::wstring> descs; // un exe una volta
+    std::unique_ptr<ExtraRes> res(new ExtraRes);
+    size_t n = r->items.size();
+    for (size_t i = 0; i < n; i++) {
+        const ExtraItem& it = r->items[i];
+        ExtraRow row{ it.key, 0, {}, {}, {} };
+        if (it.want & EX_DESC) {
+            row.have |= EX_DESC;
+            if (!it.path.empty()) {
+                auto d = descs.find(it.path);
+                if (d == descs.end()) {
+                    std::wstring desc, company;
+                    detVersion(it.path, desc, company);
+                    d = descs.emplace(it.path, std::move(desc)).first;
+                    res->descs.push_back({ it.path, d->second });
+                }
+                row.desc = d->second;
+            }
+        }
+        if (it.want & (EX_USER | EX_CMD)) {
+            row.have = (uint8_t)(row.have | (it.want & (EX_USER | EX_CMD)));
+            HANDLE h = actOpenId(it.pid, it.created, 0); // il processo della riga, non uno che ne ha preso il PID
+            if (h) {
+                if (it.want & EX_USER) row.user = detUser(h);
+                if (it.want & EX_CMD) { bool denied = false; detCommandLine(h, row.cmd, denied); }
+                CloseHandle(h);
+            }
+        }
+        res->rows.push_back(std::move(row));
+        bool last = i + 1 == n;
+        if ((int)res->rows.size() >= ui::EXTRA_CHUNK || last) {
+            if (last) { res->done = true; res->want = r->want; res->ms = nowMs() - t0; }
+            if (!workPost<WM_APP_EXTRA>(r->hwnd, res.release())) return; // la finestra non c'è più
+            res.reset(new ExtraRes);
+        }
+    }
+}
+
+// Le letture che le colonne, il gruppo e i filtri di adesso vogliono (EX_*)
+static uint8_t extraWant() {
+    uint8_t w = 0;
+    if (A.colOn >> COL_DESC & 1) w |= EX_DESC;
+    if ((A.colOn >> COL_USER & 1) || A.groupCol == COL_USER || A.colFilter.on(COL_USER)) w |= EX_USER;
+    if (A.colOn >> COL_CMD & 1) w |= EX_CMD;
+    return w;
+}
+
+// Chiede le letture che mancano, se nessun lavoro è in corso: a ogni lettura dei processi (ne arrivano di
+// nuovi) e quando cambiano le colonne
+static void extraTick() {
+    if (A.exBusy || !A.loaded) return;
+    uint8_t want = extraWant();
+    if (!want) return;
+    std::vector<ExtraItem> items;
+    std::vector<uint8_t> asked(A.procs.size(), 0);
+    auto add = [&](uint32_t row) {
+        const Proc& p = A.procs[row];
+        if (asked[row] || p.gone || !(want & ~p.have)) return;
+        asked[row] = 1;
+        items.push_back(ExtraItem{ p.key, p.pid, procCreated(p), (uint8_t)(want & ~p.have), p.path });
+    };
+    int first = 0, last = 0;
+    tableItemsInSpan(A, A, A.scrollY, A.scrollY + A.listH, first, last); // prima le righe che si vedono
+    for (int vi = first; vi < last && vi < (int)A.view.size(); vi++) add(A.view[(size_t)vi]);
+    for (uint32_t row = 0; row < (uint32_t)A.procs.size(); row++) add(row);
+    if (items.empty()) { // niente da leggere: i valori ci sono per tutti
+        uint8_t was = A.exReady;
+        A.exReady |= want;
+        if ((A.exReady & EX_USER) && !(was & EX_USER) && A.groupCol == COL_USER) tableRebuild(true); // i gruppi per Utente compaiono
+        return;
+    }
+    std::unique_ptr<ExtraReq> r(new ExtraReq{ A.hwnd, want, std::move(items) });
+    if (workStart<extraRun>(r)) A.exBusy = true;
+}
+
+// Un lotto è arrivato: le celle delle righe che si vedono si riempiono. Alla fine del lavoro, se l'ordine, il
+// gruppo o il filtro dipendono da queste colonne, la vista si rifà
+static void onExtra(ExtraRes* raw) {
+    std::unique_ptr<ExtraRes> r(raw);
+    double t0 = nowMs();
+    if (A.descByPath.size() > ui::DESC_CACHE) A.descByPath.clear(); // gli exe distinti di una sessione sono pochi: il limite è per le sessioni lunghe
+    for (auto& d : r->descs) A.descByPath[d.first] = d.second;
+    for (ExtraRow& row : r->rows) {
+        auto it = A.byKey.find(row.key);
+        if (it == A.byKey.end()) continue; // il processo è finito e compattato: niente
+        Proc& p = A.procs[it->second];
+        if (row.have & EX_DESC) p.desc = std::move(row.desc);
+        if (row.have & EX_USER) p.user = std::move(row.user);
+        if (row.have & EX_CMD) p.cmd = std::move(row.cmd);
+        p.have |= row.have;
+    }
+    UI.dirty = true;
+    if (r->done) {
+        A.exBusy = false;
+        A.exMs = r->ms;
+        A.exMax = std::max(A.exMax, A.exMs);
+        if (r->ms > ui::LOG_EXTRA) hitchLog("letture per le colonne lente", (unsigned)A.procs.size(), r->ms);
+        uint8_t was = A.exReady;
+        A.exReady |= r->want;
+        bool userGroup = A.groupCol == COL_USER && (A.exReady & EX_USER) && !(was & EX_USER);
+        bool depends = A.sortCol == COL_DESC || A.sortCol == COL_USER || A.sortCol == COL_CMD || A.colFilter.on(COL_USER) || A.groupCol == COL_USER;
+        if (depends) tableRebuild(userGroup);
+        extraTick(); // i processi nati mentre il lavoro andava
+    }
+    A.exUiMs = nowMs() - t0;
+    A.exUiMax = std::max(A.exUiMax, A.exUiMs);
+}
+
 // --- il posto e il bordo -------------------------------------------------------------------------------
 // La larghezza del pannello nella finestra di W pixel: scelta, tra il minimo e la metà; con la finestra
 // stretta non c'è. Dà il bordo destro della tabella
@@ -284,17 +374,11 @@ static std::vector<std::wstring> detWrap(const std::wstring& s, float w, int max
     return out;
 }
 
+// L'ora di avvio come la colonna Avviato (colonne.cpp)
 static std::wstring detStarted(const Proc& p) {
-    uint64_t c = procCreated(p);
-    FILETIME ft = { (DWORD)c, (DWORD)(c >> 32) }, lt;
-    SYSTEMTIME st, now;
-    if (!FileTimeToLocalFileTime(&ft, &lt) || !FileTimeToSystemTime(&lt, &st)) return std::wstring();
-    GetLocalTime(&now);
     wchar_t b[32];
-    if (st.wYear == now.wYear && st.wMonth == now.wMonth && st.wDay == now.wDay) _snwprintf(b, 31, L"%02d:%02d", st.wHour, st.wMinute);
-    else _snwprintf(b, 31, L"%02d/%02d/%04d %02d:%02d", st.wDay, st.wMonth, st.wYear, st.wHour, st.wMinute);
-    b[31] = 0;
-    return b;
+    int n = procStartText(p, b);
+    return std::wstring(b, (size_t)n);
 }
 
 // Gli ultimi secondi come barre, la più recente a destra, in scala sul massimo; max: il massimo dei valori
@@ -407,8 +491,12 @@ static void drawDetail(double dt, double now) {
         }
         if (more && y + lh <= bot) { drawText(vx, y, L"+ " + std::to_wstring(more) + L" altri", C_DIM); y += lh; }
     }
-    int lvl = prioLevel(p->basePrio);
-    line(L"Priorità", lvl >= 0 ? std::wstring(kPrioName[lvl]) : p->basePrio >= PRIO_REALTIME ? L"Tempo reale" : std::to_wstring(p->basePrio), C_TEXT, 1);
+    {
+        wchar_t pb[32];
+        int pn;
+        const wchar_t* pt = prioText(p->basePrio, pb, pn);
+        line(L"Priorità", std::wstring(pt, (size_t)pn), C_TEXT, 1);
+    }
     if (d) {
         for (size_t i = 0; i < d->services.size() && (int)i < ui::DETAIL_LIST; i++) line(i ? L"" : L"Servizi", d->services[i], C_TEXT, 1);
         if ((int)d->services.size() > ui::DETAIL_LIST && y + lh <= bot) {

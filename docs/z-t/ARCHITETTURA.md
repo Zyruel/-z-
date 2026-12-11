@@ -28,29 +28,75 @@ componenti del motore (`core/`) sono descritti in `docs/z-f/ARCHITETTURA.md`.
   - nome e percorso solo per le chiavi che il thread non ha mai visto: il percorso da
     `SystemProcessIdInformation` senza aprire il processo, da `\Device\…` alla lettera dell'unità
     con `QueryDosDevice` (la tabella delle unità si fa una volta);
+  - Thread, Handle e Commit (`NumberOfThreads`, `HandleCount`, `PagefileUsage`), la priorità di base e
+    l'ora di avvio vengono dalla stessa chiamata: le colonne non costano nulla in più;
+  - **le tabelle in più**, solo se servono (`g_procWant`, aggiornato da `procsWantUpdate` a ogni
+    cambio di colonne o di gruppo; se ne aggiunge una dopo la prima stima della CPU, il thread fa un
+    giro subito: prima, il giro a `READ_SECOND` le legge già): i servizi
+    (`svcEach`) per la colonna Servizi e per il tipo, le connessioni TCP (`tcpEach`; `iphlpapi.dll`
+    si carica qui, solo da System32) per Connessioni, le finestre di primo livello (`winsEnum`) per
+    il tipo; `svcEach` e `tcpEach` le usa anche il pannello di dettaglio. `ProcSnap::optMs` è il
+    loro tempo (F12, oltre `LOG_OPT` nel registro);
   - il risultato (`ProcSnap`) va alla finestra con `workPost` e una generazione di `workGen`.
 - **La presa** (`onProcs`, thread dell'interfaccia): scarta una generazione superata, aggiunge le
-  righe nuove (indice stabile, `byKey` dalla chiave all'indice), aggiorna i valori, segna `gone`
-  chi non c'è più (con gli ultimi valori). Le icone le chiede il disegno a `icons.cpp`, per
-  percorso.
+  righe nuove (indice stabile, `byKey` dalla chiave all'indice; `Proc::appKey`, il percorso, è la
+  chiave del gruppo App; la descrizione di un exe già letto viene da `descByPath`), aggiorna i valori
+  e quelli delle tabelle in più (solo se il giro le ha lette), segna `gone` chi non c'è più (con gli
+  ultimi valori). Le icone le chiede il disegno, per percorso.
 - **Ordine fermo** (`frozen`): con il mouse sulla tabella, un bordo o la barra trascinati, o per
   `FREEZE_KEYS` (3 s) dopo un tasto di movimento, le righe nuove si aggiungono in fondo e l'ordine
-  non si rifà (`stale`). Quando l'ordine si libera (il mouse esce, `TIMER_UNFREEZE`) o con un clic
+  non si rifà (`stale`). Quando si libera (il mouse esce, `TIMER_UNFREEZE`) o con un clic
   sull'intestazione, `tableRebuild` toglie le righe finite (`procsCompact`, che rimappa selezione,
-  ancora e `byKey`), ordina con `tableSort` e rifà la vista con `tableFilterInto`. Cursore e
-  selezione seguono la riga, non la posizione; finché l'utente non ha mosso il cursore, resta sulla
-  prima riga.
+  ancora e `byKey`), ordina con `tableSort` e rifà la vista con `tableFilterInto` e `groupsBuild`.
+  Cursore e selezione seguono la riga, non la posizione; finché l'utente non ha mosso il cursore,
+  resta sulla prima riga.
+  - con i gruppi o un filtro per CPU, Memoria o Priorità (`viewDynamic`) la vista non si rifà finché
+    l'ordine è fermo, nemmeno per le righe nuove: una riga nuova o un valore che passa una fascia
+    sposterebbe quelle sotto. Cambiano i numeri (`groupSumsUpdate` rifà i totali);
+  - un cambio di gruppo, di filtro o di colonne, e l'arrivo dei dati che il gruppo aspettava, rifanno
+    la vista subito (`tableRebuild(true)`);
+  - il clic su un gruppo (`groupToggle`) rifà i gruppi sulla vista di adesso (`viewRebuild(…, false)`:
+    il filtro non si rivaluta, così una fascia di CPU non fa entrare o uscire righe) e, come in
+    [z]f, il cursore di un gruppo chiuso passa alla prima voce dei gruppi dopo.
 - **La tabella** è quella del motore: `App` eredita `TableState`, `TableLayout`, `TableLines`,
-  `TableFilterBar` e `TableWin`; la sorgente delle righe è `ProcRows` (confronto per colonna, poi
-  nome, poi PID; testo del filtro: nome o PID). Le colonne sono `kColDefs`, le larghezze e l'ordine
-  si salvano in `impostazioni.txt` (`ordine`, `ordine_decrescente`, `dettaglio`, `dettaglio_larghezza`; le larghezze `colonna_<chiave>`
-  le scrive il motore, `tableColsSettingsText`). Del motore sono anche la barra di scorrimento
-  (`tableScrollBarDown`/`Move`/`End`/`Draw`) e i tooltip del titolo di una colonna e del campo del
-  filtro (`tableTipHeadAt`, `tableFilterFieldAt`, poi `tableTipSort` e `tableTipFilter` in
-  `appTipBuild`).
+  `TableFilterBar` e `TableWin`; la sorgente delle righe è `ProcRows` (`colonne.cpp`: confronto per
+  colonna, poi nome, poi PID, con i testi vuoti in fondo in tutti e due i versi; testo del filtro:
+  nome o PID; fascia, valore e nome di un gruppo o di un filtro). Del motore sono anche la barra di
+  scorrimento, i menu delle colonne e del filtro (`tableMenuCols`, `tableMenuFilter`), la geometria
+  dei gruppi (`tableGroupsPlace`, `tableGroupHeadAt`, `tableGroupHeadsDraw`) e i tooltip del
+  titolo, dell'imbuto e del campo del filtro (`tableTipHeadAt`, `tableTipSort`,
+  `tableTipColFilter`, `tableTipFilter` in `appTipBuild`).
+  - le colonne sono `kColDefs` (16, nell'ordine di `kColOrder`); i valori di cella sono in
+    `procText`, i testi interi in `procString`;
+  - `impostazioni.txt`: `ordine`, `ordine_decrescente`, `dettaglio`, `dettaglio_larghezza`,
+    `colonne=` (le chiavi delle colonne mostrate dopo Nome), `gruppo=` (nessuno, app, utente,
+    tipo); le larghezze `colonna_<chiave>` le scrive il motore (`tableColsSettingsText`).
+- **I gruppi** (`colonne.cpp`): App, Utente e Tipo. App è la colonna Nome con la chiave `appKey`
+  (il percorso, o il nome se non c'è) e il nome del file come testo; Utente è la colonna Utente
+  ("Non letto" per chi non si legge); Tipo non è una colonna (`COL_TYPE`, un indice in più di
+  `kGroupCols`): il valore è `procType` (finestre, servizi, il resto). I gruppi chiusi
+  (`groupClosed`) si ricordano per valore, non per indice.
+  - `groupsBuild` raggruppa la vista già filtrata (`tableGroupsBuild`) tenendone una copia prima dei
+    gruppi chiusi (`groupRows`), da cui `groupSumsUpdate` somma CPU, Memoria, I/O, Commit, Thread,
+    Handle e Connessioni di ogni gruppo: i totali includono anche le righe di un gruppo chiuso;
+  - il menu "Raggruppa per…" è nostro (`menuGroups`): `tableMenuGroups` elenca le colonne per
+    titolo, e qui i nomi sono App e Tipo.
 - **Il disegno** (`render.cpp`) è virtualizzato: solo le righe in vista, i numeri a destra, uno
-  zero come cella vuota (`procCell`), le righe finite in `C_FAINT`, il cursore solo con la finestra
-  attiva.
+  zero come cella vuota (`procText`), i testi a sinistra con "…", le righe finite in `C_FAINT`, il
+  cursore solo con la finestra attiva. Le intestazioni dei gruppi sono del motore
+  (`tableGroupHeadsDraw`, con il nome accorciato da `groupLabel`); i totali li disegna
+  `drawGroupTotals`, nelle colonne dei numeri.
+- **Le letture lente** (`dettaglio.cpp`, `extraRun`): Descrizione (versione dell'exe, `detVersion`),
+  Utente (il token) e Riga di comando (la memoria del processo) non vengono dalla lettura al secondo
+  e si fanno una volta per processo su un thread di lavoro, solo se una colonna, il gruppo Utente o un
+  filtro per Utente le vogliono (`extraWant`, `Proc::have`, `exReady` per sapere che ci sono tutte).
+  È un thread nostro e non quello delle icone, che è una coda del motore per le icone della shell.
+  - un lavoro per volta (`exBusy`), con i processi che si vedono prima, a lotti di `EXTRA_CHUNK` che
+    arrivano con `WM_APP_EXTRA`: le celle si riempiono dall'alto; la descrizione si ricorda per exe
+    (`descByPath`, svuotata oltre `DESC_CACHE`);
+  - `onExtra` mette i valori per chiave e, a lavoro finito, rifà la vista se l'ordine, il gruppo o il
+    filtro li usano; `extraTick` (a ogni presa e a ogni cambio di colonne) chiede quello che manca;
+  - un processo che non si apre (protetto) resta con la cella vuota e non si riprova.
 - **Le azioni** (`azioni.cpp`) girano sul thread dell'interfaccia: sono chiamate che tornano
   subito (`OpenProcess` con il solo accesso che serve, `TerminateProcess`, `SetPriorityClass`,
   `SetProcessAffinityMask`, `SetProcessInformation` per la modalità efficienza, `PostMessage`
@@ -144,9 +190,30 @@ prove a schermo con i processi di `prove\processo-prova.cpp`, 315–318 processi
   registro nessuna riga di "azione sui processi lenta" (4 ms) né di "dettaglio lento" (300 ms).
   Il solo messaggio lento (25–32 ms) è la prima presa con le icone.
 
-Il registro `z-t-log.txt` scrive un giro sul thread oltre `LOG_READ` (8 ms) e una presa oltre
-`LOG_MERGE` (4 ms); F12 mostra lettura, "di cui Windows", presa e ordine fermo o libero, e a ogni
-apertura e chiusura azzera i peggiori (`statsToggle`, e `appStatsReset` per lettura e presa).
+*Misurato con le colonne e i gruppi* (11/12/2026, build di prova MSVC, pannello di dettaglio chiuso,
+284–289 processi, prove a schermo con `prove\zt-prova.py`; soglie del registro a zero per la durata
+della misura):
+
+- colonne scelte: 13 (Descrizione, Utente, PID, CPU, Memoria, Commit, I/O, Thread, Handle,
+  Connessioni, Priorità, Avviato, Servizi) e gruppo Utente, F12 dopo qualche secondo: lettura
+  sul thread 4,69 ms (peggiore 4,89), di cui Windows 3,73; **tabelle in più (servizi e connessioni)
+  0,88 ms** (peggiore 0,95); presa sull'interfaccia 0,11 ms (0,15); colonne lente 0,16 ms sul
+  thread e 0,04 sull'interfaccia; frame: preparazione 0,24 ms (peggiore 0,37), fine disegno 0,49
+  (0,59); il menu del filtro si compone in 0,02 ms;
+- tutte e 15 le colonne con il gruppo Tipo (servizi, connessioni e finestre a ogni giro, nel
+  registro): **1,0–1,25 ms** a giro per le tabelle in più, 4,2 ms la prima volta (la lettura intera
+  è andata oltre `LOG_READ` una volta, 8,2 ms, a freddo);
+- la prima lettura lenta: **46–48 ms** sul suo thread per 284 processi (descrizione di ogni exe,
+  utente e riga di comando di ognuno, 13 o 15 colonne: la riga di comando non si nota); un giro
+  dopo, con i processi nuovi, 0,3–0,4 ms. Non aspetta nessuno: l'interfaccia vede i primi lotti
+  (40 processi) subito;
+- il contenuto a schermo resta a 43–54 ms dall'avvio con tutte le colonne in `impostazioni.txt`.
+
+Il registro `z-t-log.txt` scrive un giro sul thread oltre `LOG_READ` (8 ms), una presa oltre
+`LOG_MERGE` (4 ms), le tabelle in più oltre `LOG_OPT` (6 ms) e un lavoro di letture lente oltre
+`LOG_EXTRA` (3 s); F12 mostra lettura, "di cui Windows", tabelle in più, presa, ordine fermo o libero,
+le colonne lente (thread e interfaccia) e il menu del filtro, e a ogni apertura e chiusura azzera i
+peggiori (`statsToggle`, e `appStatsReset`).
 
 ## Moduli
 
@@ -154,13 +221,14 @@ apertura e chiusura azzera i peggiori (`statsToggle`, e `appStatsReset` per lett
 | --- | --- |
 | `app/z-t/z-t.cpp` | unity build: i file di `core/` (con gli avvisi di funzioni inutilizzate spenti solo per loro, con zig) e i moduli di [z]t |
 | `app/z-t/id.h`, `risorse.h`, `z-t.rc` | nome, versione, prefisso dei tag, cartella dei dati; l'icona (per ora quella di [z]f) |
-| `app/z-t/messaggi.h` | i messaggi dei thread (`WM_APP_PROCS`, `WM_APP_SETLOAD`, `WM_APP_DETAIL`, `WM_APP_ACTDONE`) |
+| `app/z-t/messaggi.h` | i messaggi dei thread (`WM_APP_PROCS`, `WM_APP_SETLOAD`, `WM_APP_DETAIL`, `WM_APP_ACTDONE`, `WM_APP_EXTRA`) |
 | `app/z-t/theme.h` | misure e tempi di [z]t: larghezze delle colonne, periodi della lettura, soglie del registro |
-| `app/z-t/app.h` | `Proc`, le colonne (`kColDefs`), lo stato della finestra `App`, le dichiarazioni anticipate |
-| `app/z-t/procs.cpp` | la lettura sul thread, la presa, la sorgente delle righe, l'ordine fermo |
+| `app/z-t/app.h` | `Proc`, le colonne (`kColDefs`, `kColOrder`, `kColYield`), lo stato della finestra `App`, le dichiarazioni anticipate |
+| `app/z-t/colonne.cpp` | i valori e i testi delle celle, i processi come righe della tabella del motore (`ProcRows`: ordine, fasce, gruppi), i gruppi e i loro totali, i menu delle colonne, dei gruppi e del filtro, `colonne=` e `gruppo=` |
+| `app/z-t/procs.cpp` | la lettura sul thread (anche le tabelle in più), la presa, la vista e l'ordine fermo |
 | `app/z-t/azioni.cpp` | chiudi (gentile, conferma sul posto, albero), sospendi, priorità, affinità, efficienza, apri percorso, copia, diritti, menu del tasto destro |
-| `app/z-t/dettaglio.cpp` | il pannello di dettaglio: letture sul thread, cache, disegno, collegamenti, bordo trascinabile |
-| `app/z-t/render.cpp` | misure della finestra (`layout`), righe, barra in fondo con lo scudo, frame |
+| `app/z-t/dettaglio.cpp` | il pannello di dettaglio: letture sul thread, cache, disegno, collegamenti, bordo trascinabile; le letture lente per le colonne (`extraRun`) |
+| `app/z-t/render.cpp` | misure della finestra (`layout`), righe, totali dei gruppi, barra in fondo con lo scudo, frame |
 | `app/z-t/input.cpp` | mouse, tastiera, scorciatoie, timer, richiami del motore, impostazioni |
 | `app/z-t/main.cpp` | istanza unica, avvio, impostazioni, la prova d'avvio (`--prova-avvio`) |
 
@@ -236,6 +304,18 @@ aggiornamento con il prefisso `z-t-v`.
     resta finché la tabella non la libera, le righe nuove in fondo, quelle finite in `C_FAINT`;
   - filtro per testo e per colonna con le fasce di valori (`TableFilter`, `tableValues`, in
     `core/table.h`); gruppi con i totali delle colonne dei numeri nell'intestazione.
+  - [z]t usa tutto questo dal motore com'è. Tre cose che il motore non dà e a cui [z]t ha rimediato
+    da sé:
+    - **16 colonne al massimo** (`TABLE_COLS`, `core/table.h`): le colonne di [z]t sono 16, e una
+      17ª (Tipo, per filtrare e ordinare per tipo) non ci sta; il Tipo si raggruppa (indice
+      `COL_TYPE` fuori dalla tabella) ma non si filtra. Con `TABLE_COLS` a 24, per esempio, la
+      colonna Tipo e il suo filtro si aggiungono in `colonne.cpp` e `app.h`;
+    - **"Raggruppa per…"** (`tableMenuGroups`) elenca le colonne raggruppabili con il loro titolo:
+      [z]t vuole App (la colonna Nome) e Tipo (nessuna colonna): il suo menu (`menuGroups`) è di 14
+      righe;
+    - **`colonne=`**: l'elenco delle colonne mostrate si scrive e si legge in `colonne.cpp`
+      (`colsSettingsText`/`colsSettingsApply`); [z]f ha lo stesso codice nelle sue impostazioni: i
+      due si possono unire in `tableColsSettingsText`/`Apply`.
 - **Barra laterale** generica: voci con conteggio, e la barra d'uso delle unità per i totali.
 - **Pannello di dettaglio** a destra come l'anteprima: righe etichetta e valore (`tipRow`,
   `fileRows`), collegamenti, sezioni che si aprono e leggono a richiesta.
@@ -247,8 +327,9 @@ aggiornamento con il prefisso `z-t-v`.
   ramo di `WM_APP_CLIPSET` è una riga), `iconBigForKey`/`drawIconBig`.
 - **Lavoro periodico** nel componente dei thread: `WorkEvery` in `core/work.h` (la lettura dei
   processi).
-- **Icone degli exe** da `icons.cpp` per percorso, e la descrizione dalla versione dell'exe, letta
-  sullo stesso thread.
+- **Icone degli exe** da `icons.cpp` per percorso. La descrizione dalla versione dell'exe si legge
+  sul thread delle letture lente di [z]t (`extraRun`, `workStart`), insieme a utente e riga di
+  comando, una volta per processo: la coda delle icone del motore è per le icone della shell.
 - **Aprire un percorso** nel file explorer predefinito con il file selezionato (`shellOpenStart`
   e la forma `/select,`).
 - **Grafici** (fase delle prestazioni): un componente nuovo, linee degli ultimi 60 secondi.

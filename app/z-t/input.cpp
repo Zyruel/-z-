@@ -12,7 +12,7 @@ static Shortcut kKeys[] = {
     { { K(CMD_OPEN_PATH, KC, VK_RETURN) }, L"Apri la cartella del processo" },
     { { K(CMD_DETAIL, KA, 'P') }, L"Mostra o nasconde il pannello di dettaglio" },
     { { { L"Digitare", 0 } }, L"Filtra per nome o PID" },
-    { { { L"Esc", CMD_FILTER_CLEAR } }, L"Svuota il filtro" }, // a mano (dipende dal contesto), con l'id per shortcutsOf
+    { { { L"Esc", CMD_FILTER_CLEAR } }, L"Svuota il filtro; di nuovo, quelli delle colonne" }, // a mano (dipende dal contesto), con l'id per shortcutsOf
     { { { L"Ctrl+/−", 0 } }, L"Cambia la dimensione del testo" },
     { { { L"Ctrl+0", 0 } }, L"Riporta il testo alla dimensione predefinita" },
     { { { L"F12", 0 } }, L"Mostra statistiche e tempi" },
@@ -35,14 +35,25 @@ static bool procAskAt(int x, int y) {
 static bool shieldAt(int x, int y) {
     return !statsCovers(x, y) && A.shW > 0 && x >= A.shX && x < A.shX + A.shW && y >= A.footY - UI.statusH && y < A.footY;
 }
-// La riga sotto il punto (indice nella vista), -1 se nessuna
+// La riga sotto il punto (indice nella vista), -1 se nessuna. Con i gruppi la riga è nel suo gruppo, dopo
+// la sua intestazione (la geometria è del motore: tableGroupAtLen, tableGroupHeadLen)
 static int rowAt(int x, int y) {
     if (!inList(x, y) || x >= tableItemsRight(A)) return -1;
     float ox, oy;
     tableScrollOffset(A, A, ox, oy);
-    int i = (int)floorf((y - A.listTop + oy) / UI.rowH);
-    return i >= 0 && i < (int)A.view.size() ? i : -1;
+    float a = y - A.listTop + oy;
+    if (A.groups.empty()) {
+        int i = (int)floorf(a / UI.rowH);
+        return i >= 0 && i < (int)A.view.size() ? i : -1;
+    }
+    const Group& g = A.groups[(size_t)tableGroupAtLen(A, a)];
+    float off = a - g.at - tableGroupHeadLen(A);
+    if (off < 0) return -1; // l'intestazione del gruppo
+    int i = (int)floorf(off / UI.rowH);
+    return i < g.n ? g.first + i : -1; // oltre le sue righe: lo spazio tra due gruppi
 }
+// L'intestazione di gruppo sotto il punto (indice in A.groups), -1 se nessuna
+static int groupAt(int x, int y) { return inList(x, y) ? tableGroupHeadAt(A, A, x, y) : -1; }
 
 // Le colonne per il trascinamento dei bordi del motore (core/table-cols.cpp): solo colonne
 struct ProcEdges {
@@ -67,6 +78,7 @@ static void filterChanged() {
     else tableRebuild(false);
     A.sel = 0;
     tableSelKeepVisible(A);
+    colsChanged(); // un filtro per Utente vuole gli utenti letti
     UI.dirty = true;
 }
 
@@ -155,14 +167,24 @@ static void mouseUpdate(int x, int y) {
         if (!in) unfreezeCheck(); // il mouse esce dalla tabella: si riordina (DESIGN §4)
     }
     int h = x >= 0 ? rowAt(x, y) : -1;
+    int gh = x >= 0 ? groupAt(x, y) : -1;
     int b = x >= 0 && inHead(x, y) ? tableColBorderAt(kCols, A, x, UI.padX) : -1;
+    // L'imbuto del filtro compare sulla colonna sotto il mouse (colFltHead), e l'imbuto stesso sotto il
+    // mouse dipende da quello: prima l'uno, poi l'altro (core/table-cols.cpp, tableGlyphShown)
+    int fh = x >= 0 && b < 0 && inHead(x, y) ? tableFilterHeadAt(kCols, A, A, headBox(), x, y, UI.padX) : -1;
+    bool fhChanged = fh != A.colFltHead;
+    A.colFltHead = fh;
+    int fg = x >= 0 && inHead(x, y) ? tableGlyphAt(kCols, A, A, A, headBox(), x, y, UI.padX, colFltMenu()) : -1;
     bool fc = x >= 0 && tableFilterClearAt(A, x, y);
     bool sh = x >= 0 && shieldAt(x, y);
     bool eh = x >= 0 && detEdgeAt(x, y);
     int lk = x >= 0 ? detLinkAt(x, y) : -1;
-    if (h != A.hover || b != A.colHover || fc != A.fltClearHover || sh != A.shHover || eh != A.detEdgeHover || lk != A.detLinkHover) {
+    if (fhChanged || h != A.hover || gh != A.groupHover || b != A.colHover || fg != A.colFltGlyph || fc != A.fltClearHover || sh != A.shHover ||
+        eh != A.detEdgeHover || lk != A.detLinkHover) {
         A.hover = h;
+        A.groupHover = gh;
         A.colHover = b;
+        A.colFltGlyph = fg;
         A.fltClearHover = fc;
         A.shHover = sh;
         A.detEdgeHover = eh;
@@ -171,10 +193,23 @@ static void mouseUpdate(int x, int y) {
     }
 }
 
+// Un tooltip di gruppo è legato all'indice del gruppo, e i gruppi si rifanno anche col mouse fermo (un altro
+// raggruppamento, i gruppi che nascono quando l'ordine si libera): se lì c'è un altro gruppo si chiude; se è
+// lo stesso con altre righe o chiuso, il testo si rifà. Solo se si vede
+static void tipGroupFollow() {
+    if (T.kind != TIP_GROUP || !T.visible) return;
+    if (T.index < 0 || T.index >= (int)A.groups.size() || !tableValueSame(A.groups[(size_t)T.index].v, A.tipGroup)) { tipHide(); return; }
+    const Group& g = A.groups[(size_t)T.index];
+    if (g.total != A.tipGroupTotal || g.closed != A.tipGroupClosed) { tipShow(); UI.dirty = true; }
+}
+
 // A ogni frame: le righe si sono spostate sotto il mouse fermo (rotellina, barra, filtro). L'hover va
 // alla riga che ora sta lì, accesa com'era, e non resta su quella che se ne va (DESIGN comune §5, §6)
 static void hoverFollow() {
     if (A.mx < 0 || appBusy() || UI.menu.open) return;
+    int gh = groupAt((int)A.mx, (int)A.my);
+    if (gh != A.groupHover) { A.groupHover = gh; UI.dirty = true; } // le intestazioni dei gruppi si sono mosse sotto il mouse fermo
+    tipGroupFollow();
     int h = rowAt(A.mx, A.my);
     if (h == A.hover) return;
     hoverFadeMoved(A.rowFade, h);
@@ -188,11 +223,12 @@ static void hoverFollow() {
 static void tipMouseMove(int x, int y) {
     if (!tipAllowed()) return;
     int kind = 0, index = -1;
-    if (!statsCovers(x, y) && !tableTipHeadAt(kCols, A, A, A, headBox(), x, y, UI.padX, -1, kind, index)) {
+    if (!statsCovers(x, y) && !tableTipHeadAt(kCols, A, A, A, headBox(), x, y, UI.padX, colFltMenu(), kind, index)) {
         if (tableFilterFieldAt(A, x, y)) kind = TIP_TABLE_FILTER;
         else if (shieldAt(x, y)) kind = TIP_SHIELD;
         else if (detEdgeAt(x, y)) kind = TIP_DET_EDGE;
         else if (int li = detLinkAt(x, y); li >= 0) { kind = A.detLinks[(size_t)li].kind == 0 ? TIP_DET_PATH : TIP_DET_LINK; index = kind == TIP_DET_LINK ? li : 0; }
+        else if (int gh = groupAt(x, y); gh >= 0) { kind = TIP_GROUP; index = gh; } // chiude o apre il gruppo
         else if (A.detW <= 0) { // con il pannello che si vede dice già tutto
             int vi = rowAt(x, y);
             if (vi >= 0) { kind = TIP_PROC; index = (int)A.view[(size_t)vi]; } // la riga di A.procs: l'indice della vista cambia con l'ordine
@@ -226,6 +262,7 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     case WM_APP_PROCS: onProcs((ProcSnap*)lp); return 0;
     case WM_APP_SETLOAD: onSetLoad((SetLoad*)lp); return 0;
     case WM_APP_DETAIL: onDetail((DetailRes*)lp); return 0;
+    case WM_APP_EXTRA: onExtra((ExtraRes*)lp); return 0;
     case WM_APP_ACTDONE: onActDone((ActDone*)lp); return 0;
     case WM_APP_CLIPSET: { // il testo è negli appunti, o no: l'avviso del motore, solo per l'ultima copia chiesta
         ClipSet* c = (ClipSet*)lp;
@@ -306,13 +343,21 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
                 else tableDragStart(A, e, b, x, y);
                 return 0;
             }
-            if (!dbl) sortBy(tableColAt(kCols, A, x, UI.padX)); // il secondo clic non rimette l'ordine di prima
+            if (dbl) return 0; // il secondo clic non rimette l'ordine di prima né riapre il menu
+            if (int fg = tableGlyphAt(kCols, A, A, A, headBox(), x, y, UI.padX, colFltMenu()); fg >= 0) { // l'imbuto: il filtro della colonna
+                menuOpenFilter(fg, tableGlyphBox(kCols, A, A, headBox(), fg, UI.padX).x);
+                g_menuClickAt = nowMs(); // il secondo clic di un doppio clic non chiude il menu appena aperto
+                g_menuKeepOpen = false;
+                return 0;
+            }
+            sortBy(tableColAt(kCols, A, x, UI.padX));
             return 0;
         }
         if (!statsCovers(x, y) && tableScrollBarDown(A, A, x, y)) return 0; // sulla traccia il cursore salta lì e si prende
         int vi = rowAt(x, y);
         bool ctrl = (wp & MK_CONTROL) != 0;
         if (vi >= 0) { if (!(dbl && ctrl)) rowClick(vi, ctrl, (wp & MK_SHIFT) != 0); } // Ctrl: il secondo clic non la ritoglie
+        else if (int gh = groupAt(x, y); gh >= 0) { if (!dbl) groupToggle(gh); } // il secondo clic non lo rimette com'era
         else if (tableFilterClearAt(A, x, y)) { A.filter.clear(); filterChanged(); }
         return 0;
     }
@@ -343,6 +388,7 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         POINT c = { GET_X_LPARAM(lp), GET_Y_LPARAM(lp) };
         ScreenToClient(hwnd, &c);
         if (UI.menu.open) return 0;
+        if (inHead(c.x, c.y)) { menuOpenHeader((float)c.x, (float)c.y); return 0; } // le colonne e il raggruppamento
         if (inList(c.x, c.y) && !statsCovers(c.x, c.y)) menuOpenRows(c.x, c.y, false);
         return 0;
     }
@@ -433,8 +479,9 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         case VK_END: to = (int)A.view.size() - 1; break;
         }
         if (to > -2) { keysFreeze(); cursorTo(to, shift); return 0; }
-        if (vk == VK_ESCAPE) {
+        if (vk == VK_ESCAPE) { // prima il filtro scritto, poi quelli delle colonne
             if (!A.filter.empty()) { A.filter.clear(); filterChanged(); }
+            else if (A.colFilter.any()) { A.colFilter.clear(); filterChanged(); }
             return 0;
         }
         if (vk == VK_BACK && !A.filter.empty()) { A.filter.pop_back(); filterChanged(); return 0; }
@@ -541,17 +588,21 @@ static void appStatsRows(StatsRows& s, int part) {
         s.rowf(L"processi", L"%d · letture %d", (int)A.procs.size(), A.reads);
         s.row2(L"lettura (thread)", A.readMs, A.readMax);
         s.row(L"di cui Windows", L"%.2f ms%s", A.ntMs, L" (NtQuerySystemInformation)");
+        s.row2(L"tabelle in più (thread)", A.optMs, A.optMax); // servizi, connessioni, finestre: solo se una colonna o il tipo le vuole
         s.row2(L"presa (interfaccia)", A.mergeMs, A.mergeMax);
         s.rowf(L"ordine", frozen() ? L"fermo" : L"libero");
         s.row2(L"azione (interfaccia)", A.actMs, A.actMax);
         s.row2(L"sospendi (thread)", A.susMs, A.susMax);
         s.row2(L"dettaglio (thread)", A.detMs, A.detMax);
         s.row2(L"dettaglio (disegno)", A.detDrawMs, A.detDrawMax);
+        s.row2(L"colonne lente (thread)", A.exMs, A.exMax);          // descrizione, utente, riga di comando: una volta per processo
+        s.row2(L"colonne lente (interfaccia)", A.exUiMs, A.exUiMax); // un lotto preso dal thread dell'interfaccia
+        s.row(L"filtro (menu)", L"%.2f ms%s", A.colFltMenuMs, L"");
     } else if (part == STATS_STARTUP) {
         s.row(L"prima lettura", L"%.1f ms%s", A.firstReadAt, L"");
     }
 }
-static void appStatsReset() { A.readMax = A.mergeMax = A.actMax = A.susMax = A.detMax = A.detDrawMax = 0; } // F12 si apre o si chiude: i peggiori da capo
+static void appStatsReset() { A.readMax = A.mergeMax = A.actMax = A.susMax = A.detMax = A.detDrawMax = A.optMax = A.exMax = A.exUiMax = 0; } // F12 si apre o si chiude: i peggiori da capo
 static bool appTitleHit(int, int) { return false; }
 // Nella barra del titolo il tooltip della tabella non resta; col mouse già sceso nell'area client
 // (A.mx valido: WM_NCMOUSELEAVE arriva dopo il suo primo movimento) non si tocca quello appena partito
@@ -627,7 +678,24 @@ static bool appTipBuild() {
         T.title = L"Larghezza del pannello";
         tipRow(L"", L"Trascina per cambiarla");
         return true;
-    case TIP_TABLE_SORT: return tableTipSort(kCols, A, T.index, TIP_MENU_NONE);
+    case TIP_GROUP: { // l'intestazione di un gruppo: chi è, quanti processi, e che il clic lo chiude o lo apre
+        // Il gruppo sotto il mouse adesso: dopo il ritardo del tooltip i gruppi possono essersi rifatti (un
+        // filtro scritto con l'ordine fermo) e l'indice di quando il mouse si è fermato essere di un altro
+        if (T.index < 0 || T.index >= (int)A.groups.size() || groupAt(T.mx, T.my) != T.index) return false;
+        const Group& g = A.groups[(size_t)T.index];
+        ProcRows rows{ A.procs };
+        T.rows.clear();
+        T.title = rows.label(A.groupCol, g.v);
+        if (A.groupCol == COL_NAME && g.v.text.find(L'\\') != std::wstring::npos) tipRow(L"Percorso", g.v.text); // il gruppo App è un exe: dove sta
+        tipRow(L"Processi", withThousands((uint64_t)g.total));
+        tipRow(L"", g.closed ? L"Clic: apri il gruppo" : L"Clic: chiudi il gruppo");
+        A.tipGroup = g.v; // ciò che mostra, per tipGroupFollow
+        A.tipGroupTotal = g.total;
+        A.tipGroupClosed = g.closed;
+        return true;
+    }
+    case TIP_TABLE_SORT: return tableTipSort(kCols, A, T.index, TIP_MENU_GROUPS);
+    case TIP_TABLE_COLFILTER: return tableTipColFilter(kCols, A, ProcRows{ A.procs }, T.index, shortcutsOf(CMD_FILTER_CLEAR));
     case TIP_TABLE_FILTER:
         tableTipFilter(A, L"Scrivi in qualsiasi punto per filtrare per nome o PID", shortcutsOf(CMD_FILTER_CLEAR));
         return true;
@@ -646,13 +714,14 @@ static void notice(const std::wstring& text, bool info) {
 //   ordine_decrescente=1   dal più grande
 //   dettaglio=1            il pannello di dettaglio si vede
 //   dettaglio_larghezza=320   la sua larghezza, a scala 100%
+//   colonne=pid,cpu,memoria,io   le colonne mostrate dopo Nome; gruppo=app   nessuno, app, utente, tipo (colonne.cpp)
 // Le larghezze delle colonne (colonna_cpu=56…) le scrive e le legge il motore (core/table-cols.cpp)
 static void appSettingsText(std::string& d, std::string* shared) {
     settingsPut(d, shared, "ordine", A.sortCol == COL_NAME ? "nome" : kCols[A.sortCol].key);
     settingsPut(d, shared, "ordine_decrescente", A.sortDesc ? "1" : "0");
     settingsPut(d, shared, "dettaglio", A.detOn ? "1" : "0");
     settingsPut(d, shared, "dettaglio_larghezza", std::to_string(lroundf(A.detWidth)));
-    tableColsSettingsText(kCols, A, d, shared);
+    colsSettingsText(d, shared);
 }
 static void appSettingsApply(const std::wstring& k, const std::wstring& v) {
     if (k == L"ordine") { int c = tableColByKey(kCols, v); A.sortCol = c > 0 ? c : COL_NAME; }
@@ -662,5 +731,5 @@ static void appSettingsApply(const std::wstring& k, const std::wstring& v) {
         int n = _wtoi(v.c_str());
         if (n >= (int)ui::DETAIL_MIN && n <= ui::DETAIL_W_FILE_MAX) A.detWidth = (float)n;
     }
-    else tableColsSettingsApply(kCols, A, k, v);
+    else colsSettingsApply(k, v);
 }
