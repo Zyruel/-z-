@@ -123,18 +123,18 @@ static void drawTextRight(float left, float right, float y, const wchar_t* s, in
 // (confirmKey), premendo altro (confirmPress). Un tasto tenuto premuto non conta; il secondo clic di
 // un doppio clic non conferma. confirmCancel per ciò che l'app sa annullare da sé.
 
-static bool confirmOn() { return UI.confirm.id >= 0; }
-static bool confirmIs(int id) { return id >= 0 && UI.confirm.id == id; }
+[[maybe_unused]] static bool confirmOn() { return UI.confirm.id >= 0; }
+[[maybe_unused]] static bool confirmIs(int id) { return id >= 0 && UI.confirm.id == id; }
 
 // Il primo gesto: id aspetta il secondo (armarne un'altra toglie la prima)
-static void confirmSet(int id) {
+[[maybe_unused]] static void confirmSet(int id) {
     if (UI.confirm.id == id) return;
     UI.confirm.id = id;
     UI.dirty = true;
 }
 
 // true se c'era una conferma da annullare
-static bool confirmCancel() {
+[[maybe_unused]] static bool confirmCancel() {
     if (!confirmOn()) return false;
     UI.confirm = Confirm();
     UI.dirty = true;
@@ -142,7 +142,7 @@ static bool confirmCancel() {
 }
 
 // Il mouse è sull'elemento id (-1: su nessuno, o fuori dalla finestra): un altro elemento annulla
-static void confirmHover(int id) {
+[[maybe_unused]] static void confirmHover(int id) {
     if (confirmOn() && UI.confirm.id != id) confirmCancel();
 }
 
@@ -151,7 +151,7 @@ static void confirmHover(int id) {
 // ripetizione di un tasto tenuto premuto (la conferma vuole una pressione nuova: non annulla e non
 // conferma). Ogni altro tasto annulla e prosegue (false): un tasto che deve annullare senza far
 // altro (come Invio nei profili, che aprirebbe il profilo) lo consuma l'app prima di chiamare
-static bool confirmKey(UINT vk, LPARAM lp) {
+[[maybe_unused]] static bool confirmKey(UINT vk, LPARAM lp) {
     if (!confirmOn()) return false;
     if (vk == VK_ESCAPE) { confirmCancel(); return true; }
     if (lp & (1 << 30)) return true;
@@ -163,7 +163,7 @@ static bool confirmKey(UINT vk, LPARAM lp) {
 // (confirmAt). true: è il secondo gesto, la conferma è finita e l'app esegue. Altrimenti annulla.
 // dbl: è il secondo clic di un doppio clic (WM_LBUTTONDBLCLK): il primo ha armato, questo non conferma
 // e non annulla, anche se scivola fuori dalla domanda
-static bool confirmPress(int hit, bool onAsk, bool dbl) {
+[[maybe_unused]] static bool confirmPress(int hit, bool onAsk, bool dbl) {
     if (!confirmOn() || dbl) return false;
     bool yes = hit == UI.confirm.id && onAsk;
     confirmCancel();
@@ -173,7 +173,7 @@ static bool confirmPress(int hit, bool onAsk, bool dbl) {
 // La domanda in C_ERR a destra, fino a xRight (il bordo destro libero: l'app accorcia il nome fino a
 // lì); alpha per la dissolvenza d'ingresso di una riga. Restituisce l'x da cui comincia, meno GAP_M: il
 // nuovo bordo destro
-static float confirmDraw(float xRight, float y, const wchar_t* text, float alpha = 1.0f) {
+[[maybe_unused]] static float confirmDraw(float xRight, float y, const wchar_t* text, float alpha = 1.0f) {
     int n = (int)wcslen(text);
     float w = (float)textWidth(text, n);
     drawText(xRight - w, y, text, n, fadeA(C_ERR, alpha));
@@ -181,7 +181,7 @@ static float confirmDraw(float xRight, float y, const wchar_t* text, float alpha
 }
 
 // Il punto x è sulla domanda disegnata da confirmDraw con lo stesso text e xRight
-static bool confirmAt(float x, float xRight, const wchar_t* text) {
+[[maybe_unused]] static bool confirmAt(float x, float xRight, const wchar_t* text) {
     return x >= xRight - (float)textWidth(text, (int)wcslen(text)) && x < xRight;
 }
 

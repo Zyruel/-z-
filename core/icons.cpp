@@ -438,7 +438,7 @@ static const IconEntry* iconForKey(const std::wstring& key, const std::wstring& 
 // coda e lo stesso thread delle altre; le tessere sono poche e girano (al più ICON_ATLAS / I.bigSize
 // icone grandi insieme), quindi serve per un'icona alla volta, come l'intestazione di un pannello.
 // Disegnata con drawIconBig
-static const IconEntry* iconBigForKey(const std::wstring& key, const std::wstring& path, DWORD attr, bool byAttr, bool slow = false) {
+[[maybe_unused]] static const IconEntry* iconBigForKey(const std::wstring& key, const std::wstring& path, DWORD attr, bool byAttr, bool slow = false) {
     return iconGet(true, key, path, attr, byAttr, false, slow);
 }
 
@@ -451,7 +451,7 @@ static void drawIcon(float x, float y, const IconEntry& ie, uint32_t tint) {
 }
 
 // L'icona di iconBigForKey, I.bigSize px (la misura la sceglie il motore: ui::BIG_ICON per la scala)
-static void drawIconBig(float x, float y, const IconEntry& ie, uint32_t tint) {
+[[maybe_unused]] static void drawIconBig(float x, float y, const IconEntry& ie, uint32_t tint) {
     float k = 1.0f / ICON_ATLAS, S = (float)I.bigSize;
     float u = (float)((ie.slot % iconBigPer()) * I.bigSize);
     quad(x, y, x + S, y + S, 1.0f + u * k, 0, 1.0f + (u + S) * k, S * k, tint);

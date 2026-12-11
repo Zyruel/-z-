@@ -20,7 +20,7 @@ static void noticeSet(Notice& n, const std::wstring& text, bool info) {
 // tentativo vecchio che scade dopo una copia più recente non deve dire che gli appunti non hanno il
 // testo. Una copia superata da una più recente (skipped) non dice niente. Un Taglia che non è riuscito
 // rimette il testo nella casella prima di chiamarlo: è dell'app, che sa dov'è la casella.
-static void clipSetNotice(const ClipSet& c) {
+[[maybe_unused]] static void clipSetNotice(const ClipSet& c) {
     if (c.skipped) return;
     if (c.ok) {
         if (c.done) notice(c.done, true);
