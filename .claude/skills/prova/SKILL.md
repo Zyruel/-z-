@@ -260,7 +260,10 @@ voci normali del registro (sezione 6).
   Così si confrontano i pixel di due build (menu col tasto Menu, voce attiva, avvisi, la tendina dei
   profili dal suo pulsante, il menu del launcher con `icona-prova.py clic`: classe `z-f-dev-menu`).
   Non vanno così le scorciatoie con Ctrl o Maiusc (`onKey` legge `GetKeyState`) né il tooltip, che
-  vuole la finestra attiva e il mouse vero;
+  vuole la finestra attiva e il mouse vero. Il mouse vero sopra la finestra manda i suoi
+  `WM_MOUSEMOVE` e annulla ciò che dipende dall'hover (la conferma sul posto, prompt 091): prima la
+  finestra va spostata lontano dal cursore (`sposta.ps1`); un tasto tenuto si prova con il bit 30 di
+  `lParam`, l'uscita dalla finestra con `WM_MOUSELEAVE`;
 - `riquadri-prova.py <prova>` (`python -I -X utf8 prove/riquadri-prova.py …`, usa `finestre-prova.py`
   e le sue regole): i riquadri salvati e riaperti, con finestre vere. `crash` (3 riquadri, processo
   ucciso per PID: il testo di `schede.txt` torna uguale), `profilo` (salva con "Crea profilo…",
