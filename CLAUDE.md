@@ -83,7 +83,9 @@ dice dove).
 - **Percorsi nei file .md:** si scrivono con lo strumento Edit (da Bash i backslash possono
   rovinarsi).
 - **Su un PC vero, non a memoria.** Zyruel preferisce che le prove le faccia Claude quando può (con
-  il controllo dello schermo); altrimenti gli si chiede uno screenshot.
+  i messaggi alla finestra, `prove/finestra-prova.py`, uguale in [z]f e [z]t e senza permesso dello
+  schermo; il controllo dello schermo solo dove i messaggi non arrivano: `/prova`, sezione 4);
+  altrimenti gli si chiede uno screenshot.
 - **Rispetto per Zyruel:** se sta usando il PC (con un'app a schermo intero, per esempio), non si
   tocca schermo né tastiera; non si interferisce con le sue finestre di [z]f (le prove in z-f-dev,
   in una finestra separata con `prove\dev.bat`; le finestre di prova si chiudono per PID, mai per
@@ -111,16 +113,23 @@ dice dove).
     l'unica animazione continua, solo dove l'utente guarda (DESIGN §5);
   - le barre in fondo: `drawBarBand`, `drawBarCount`, `drawBarView`/`barViewW` (`core/draw.cpp`),
     disegnate da destra;
+  - la conferma sul posto ("Elimina?", "Togli?"), una per finestra in `UI.confirm` con le regole
+    del DESIGN comune §7: `confirmSet`, `confirmHover`, `confirmKey`, `confirmPress`,
+    `confirmCancel`, `confirmDraw`/`confirmAt` (`core/draw.cpp`); l'app dice dove sta la domanda e
+    che cosa fa il secondo gesto (in [z]f gli id a gruppi `CONFIRM_FAV`, `CONFIRM_PROFILE`);
   - il tooltip (`core/tooltip.cpp`): a ogni movimento del mouse `tipAllowed`, poi l'elemento sotto
     il mouse a `tipTrack` (ritardo, comparsa veloce tra elementi vicini); il contenuto con `tipRow`;
     quelli della tabella con `tableTipHeadAt` (titolo e imbuto di una colonna), `tableTipSort`,
     `tableTipColFilter` e `tableTipFilter` (il campo del filtro con la sua ×);
   - gli avvisi: `Notice` e `noticeSet` (`core/notice.h`); l'app li dà con il suo `notice()`;
+    l'avviso dell'esito di una copia negli appunti, `clipSetNotice`, lo stesso in ogni app;
   - il lavoro su un thread con un risultato per la finestra: `workStart`/`workPost`, con `ZF_WORK`
     accanto alla struttura (`core/work.h`); le generazioni con `workGen`;
   - `TextField` e `drawField` (anche il suggerimento a campo vuoto, "Cerca…"), `drawTextMarked`
     per evidenziare le lettere trovate da una ricerca, il testo negli appunti con `clipSetText` e
-    `clipAskText` (su un thread, con l'esito alla finestra), in `core/text.cpp`;
+    `clipAskText` (su un thread, con l'esito alla finestra), il testo su più righe con
+    `textLineEnd` (a capo dopo i caratteri di rottura: lo spazio, o `L" \\"` per i percorsi), in
+    `core/text.cpp`;
   - il frame e il ciclo dei messaggi (`render`, `loopStep`, `core/loop.cpp`): la classe della
     finestra ha `uiWindowProc`, che misura i messaggi e dà a `uiWndProc` quelli comuni (area non
     client, dimensione, DPI, GPU, i timer del motore dal 101, icone, aggiornamento e riavvio,
@@ -149,8 +158,9 @@ dice dove).
   - l'aggiornamento (`core/update.cpp`): `updCheck`, `drawUpdateIcon`, il riavvio di tutte le
     finestre (`updRestartAll`, `restartLaunch`, con `appRestartSave`/`appRestartArgs`); nomi e tag
     da `id.h` (`ZF_NAME`, `ZF_FILE`, `ZF_TAG`);
-  - le icone della shell (`core/icons.cpp`): `iconForKey` sulle code del thread, `drawIcon`; da dove
-    viene l'icona di una voce lo dice l'app;
+  - le icone della shell (`core/icons.cpp`): `iconForKey` sulle code del thread, `drawIcon`; l'icona
+    grande per l'intestazione di un pannello con `iconBigForKey` e `drawIconBig`; da dove viene
+    l'icona di una voce lo dice l'app;
   - la tabella, i dati (`core/table.h`): lo stato `TableState` (ordine, vista, selezione, filtri,
     gruppi, ordinamento), che la lista dell'app eredita; `tableSort`, `tableFilterInto` (filtro per
     testo e per colonna, `TableFilter`), `tableValues` (i valori di una colonna con i conteggi),

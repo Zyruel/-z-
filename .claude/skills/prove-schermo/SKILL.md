@@ -14,8 +14,10 @@ contesto (60 prove, picco 375k); quelle che hanno anche corretto no (45 giri olt
 
 ## 1. Prima dello schermo
 
-- **Zyruel è al PC?** Se scrive da lontano, niente schermo (`/prova` §4): si dice in una riga e ci
-  si ferma qui.
+- **Zyruel è al PC?** Le prove a messaggi (`finestra-prova.py`, `/prova` §4.1) non chiedono il
+  permesso e non toccano mouse e tastiera: si fanno anche se scrive da lontano. Quelle che vogliono
+  lo strumento dello schermo (`/prova` §4.2: Ctrl, tooltip, mouse vero) no: se scrive da lontano si
+  saltano e si dicono in una riga.
 - **Il blocco:** dalla sezione più nuova di `prove\da-verificare.md` (o da quella dell'argomento),
   le voci `- [ ]` che Claude può fare, fino a circa 30. Quelle che Claude non può fare sono in
   `prove\solo-zyruel.md` e non entrano. Se una voce di `da-verificare.md` chiede una rete vera,
@@ -29,11 +31,13 @@ contesto (60 prove, picco 375k); quelle che hanno anche corretto no (45 giri olt
   di prova, PID); se le prove cambiano profili, preferiti o impostazioni,
   `bash prove/dati-dev.sh salva` prima. I casi particolari (anteprima, griglia, formattata) con gli
   script `*-prova.py` di `prove\`.
-- **Il permesso:** prima si prova senza: se la voce è un pannello, una tastiera, un tooltip o un
-  lancio, la fa uno script con `finestre-prova.py` come libreria (`/prova` §3), a PC fermo, senza
-  permesso e senza lo strumento dello schermo (prompt 054: tutte e 6 le voci, una sessione sola).
-  Solo se serve davvero lo strumento (un clic dove lo script non arriva, una finestra non nostra):
-  "sta per comparire la richiesta, premi Consenti", poi `request_access` come in `/prova` §4.
+- **Il permesso:** prima si prova senza: se la voce è un menu, un pannello, un filtro, un clic o un
+  tasto senza Ctrl, la fa `finestra-prova.py` (`/prova` §4.1), anche con Zyruel al lavoro; se è un
+  tooltip, un Ctrl o un lancio, la fa uno script con `finestre-prova.py` come libreria (`/prova`
+  §3), a PC fermo, senza permesso e senza lo strumento dello schermo (prompt 054: tutte e 6 le
+  voci, una sessione sola). Solo se serve davvero lo strumento (un clic dove gli script non
+  arrivano, una finestra non nostra): "sta per comparire la richiesta, premi Consenti", poi
+  `request_access` come in `/prova` §4.3.
 
 ## 2. Le prove
 
