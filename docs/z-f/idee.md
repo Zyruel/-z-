@@ -891,9 +891,8 @@ Il piano è in `locale/piani/079-colonne.md` (Proposta di Claude). Non scelti:
   tastiera"?
 - **Le funzioni nuove del motore (`confirm*`, `iconBigForKey`/`drawIconBig`, `clipSetNotice`) non
   sono ancora in `CLAUDE.md` ("Componenti da riusare del motore")**: si aggiungono con l'adozione
-  nelle app, quando esistono anche su `dev`. Finché [z]f non le usa, lo zig dà avvisi di funzione
-  `static` non usata (il programma minimo ha `-Wno-unused-function`): il prompt di [z]f le adotta
-  subito.
+  nelle app, quando esistono anche su `dev` (091 e 092). Sono `[[maybe_unused]]`: un'app che non le
+  usa non ha avvisi dello zig.
 
 ### [z]t: le strade non prese (Zyruel, 10/12/2026, prompt 063)
 
