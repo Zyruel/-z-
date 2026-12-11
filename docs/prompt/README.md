@@ -12,6 +12,7 @@
 | [075 · [z]t, quarta fase: file aperti e chi tiene aperto un file](075-zt-file-aperti.md) | bozza | 074 | — |
 | [076 · [z]t, quinta fase: servizi e app di avvio](076-zt-servizi-avvio.md) | bozza | 075 | — |
 | [077 · [z]t, sesta fase: Prestazioni, i grafici](077-zt-prestazioni.md) | bozza | 076 | — |
+| [090 · Il motore: conferma sul posto, a capo del testo e avviso degli appunti](090-core-pezzi-da-zt.md) | bozza | — | — |
 
 Il prossimo passo si sceglie con Zyruel da `docs/z-f/idee.md` e diventa un prompt qui.
 
