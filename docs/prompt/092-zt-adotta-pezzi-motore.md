@@ -1,5 +1,5 @@
 # 092 · [z]t adotta i pezzi del motore: conferma sul posto, a capo, avviso degli appunti, icona grande
-Stato: pronto · Dopo: — (090 chiuso) · In parallelo con: — (091 chiuso, su `dev-zf`) · Esecuzione: Sonnet, sforzo alto · Ramo: `dev-zt`, in `-z-\.claude\worktrees\z-t`
+Stato: in corso · Dopo: — (090 chiuso) · In parallelo con: — (091 chiuso, su `dev-zf`) · Esecuzione: Sonnet, sforzo alto · Ramo: `dev-zt`, in `-z-\.claude\worktrees\z-t`
 
 ## Obiettivo
 [z]t usa `confirm*`, `textLineEnd` con i caratteri di rottura, `clipSetNotice` e l'icona grande del

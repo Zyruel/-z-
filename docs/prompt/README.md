@@ -12,7 +12,7 @@
 | [075 · [z]t, quarta fase: file aperti e chi tiene aperto un file](075-zt-file-aperti.md) | bozza | 074 | — |
 | [076 · [z]t, quinta fase: servizi e app di avvio](076-zt-servizi-avvio.md) | bozza | 075 | — |
 | [077 · [z]t, sesta fase: Prestazioni, i grafici](077-zt-prestazioni.md) | bozza | 076 | — |
-| [092 · [z]t adotta i pezzi del motore: conferma sul posto, a capo, avviso degli appunti, icona grande](092-zt-adotta-pezzi-motore.md) | pronto | — (090 chiuso; non insieme al 074: stesso ramo) | — (091 chiuso) |
+| [092 · [z]t adotta i pezzi del motore: conferma sul posto, a capo, avviso degli appunti, icona grande](092-zt-adotta-pezzi-motore.md) | in corso · ramo `dev-zt` | — (090 chiuso; non insieme al 074: stesso ramo) | — (091 chiuso) |
 
 Il prossimo passo si sceglie con Zyruel da `docs/z-f/idee.md` e diventa un prompt qui.
 
