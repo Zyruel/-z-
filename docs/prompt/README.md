@@ -12,8 +12,6 @@
 | [075 · [z]t, quarta fase: file aperti e chi tiene aperto un file](075-zt-file-aperti.md) | bozza | 074 | — |
 | [076 · [z]t, quinta fase: servizi e app di avvio](076-zt-servizi-avvio.md) | bozza | 075 | — |
 | [077 · [z]t, sesta fase: Prestazioni, i grafici](077-zt-prestazioni.md) | bozza | 076 | — |
-| [090 · Il motore: conferma sul posto, a capo del testo, avviso degli appunti e icona grande](090-core-pezzi-da-zt.md) | in corso · ramo `dev-core` | — | — |
-| in sospeso: il 090, fatto e compilato senza avvisi (MSVC e zig) ma non committato, in `-z-\.claude\worktrees\core` (`core/draw.cpp`, `icons.cpp`, `notice.h`, `text.cpp`, `ui.h`, `theme.h`, `prove/motore-minimo.cpp`, `app/z-f/preview.cpp` per un GUID spostato, `docs/core/DESIGN.md`, `docs/z-f/ARCHITETTURA.md`, `prove/da-verificare.md`); manca il commit su `dev-core`, la prova con mouse e tastiera (`da-verificare.md`) e `/controllo` | — | — |
 
 Il prossimo passo si sceglie con Zyruel da `docs/z-f/idee.md` e diventa un prompt qui.
 
