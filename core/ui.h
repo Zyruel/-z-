@@ -42,6 +42,12 @@ struct PopupMenu : MenuExtra {
     float iconW = 0;
 };
 
+// La conferma sul posto (docs/core/DESIGN.md §7, "Conferma sul posto"): al posto di una finestra di
+// dialogo, il primo gesto cambia l'elemento (id) in una domanda in C_ERR, il secondo la conferma. Una
+// sola per finestra: armarne un'altra toglie la prima. id lo sceglie l'app (l'indice di una voce o di una
+// riga), -1 nessuna; le funzioni sono in core/draw.cpp (confirm*)
+struct Confirm { int id = -1; };
+
 // Base dell'App di ogni app. Ogni campo ha il suo valore iniziale: il motore non dipende da come
 // l'app crea il suo stato (le misure del layout servono già a un WM_NCHITTEST prima del primo layout)
 struct UiState {
@@ -131,6 +137,8 @@ struct UiState {
     PopupMenu menu;
     double menuMs = 0, ourMenuMs = 0;
     int menuItems = 0;
+
+    Confirm confirm; // la conferma sul posto in corso (confirm* in core/draw.cpp)
 };
 
 // Lo stato dell'interfaccia della finestra di questo thread (base.h, ZF_WIN). Punta alla base UiState
