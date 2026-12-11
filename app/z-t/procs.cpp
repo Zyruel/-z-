@@ -24,6 +24,18 @@ struct NtProc {  // SYSTEM_PROCESS_INFORMATION
     LARGE_INTEGER ReadOperationCount, WriteOperationCount, OtherOperationCount, ReadTransferCount,
         WriteTransferCount, OtherTransferCount;
 };
+// SYSTEM_THREAD_INFORMATION: dopo ogni processo ne seguono NumberOfThreads, di 80 byte. Serve solo a
+// riconoscere un processo sospeso: tutti i thread in attesa (ThreadState 5) per "Suspended" (WaitReason 5)
+struct NtThread {
+    LARGE_INTEGER KernelTime, UserTime, CreateTime;
+    ULONG WaitTime;
+    PVOID StartAddress;
+    HANDLE ProcessId, ThreadId;
+    LONG Priority, BasePriority;
+    ULONG ContextSwitches, ThreadState, WaitReason;
+};
+static_assert(sizeof(NtProc) == 0x100 && sizeof(NtThread) == 0x50, "NtProc o NtThread non sono come li dà Windows (x64)");
+static const ULONG NT_WAITING = 5, NT_WAIT_SUSPENDED = 5;
 struct NtProcId { HANDLE ProcessId; NtStr ImageName; }; // SYSTEM_PROCESS_ID_INFORMATION
 static const ULONG NT_PROCESSES = 5, NT_PROCESS_ID = 88;
 static const LONG NT_LENGTH_MISMATCH = (LONG)0xC0000004L;
@@ -40,6 +52,9 @@ struct ProcInfo {
     float cpu, io;
     bool fresh;
     std::wstring name, path;
+    DWORD ppid = 0;
+    LONG basePrio = 8;
+    bool suspended = false;
 };
 struct ProcSnap {
     uint64_t gen = 0;
@@ -150,6 +165,15 @@ static void procsRead(ProcReader& r) {
                 uint64_t io = (uint64_t)(e.ReadTransferCount.QuadPart + e.WriteTransferCount.QuadPart);
                 auto it = r.prev.find(key);
                 ProcInfo i{ key, pid, (uint64_t)e.WorkingSetPrivateSize.QuadPart, -1, -1, it == r.prev.end(), {}, {} };
+                i.ppid = (DWORD)(ULONG_PTR)e.InheritedFromUniqueProcessId;
+                i.basePrio = e.BasePriority;
+                if (e.NumberOfThreads) { // sospeso: ogni thread aspetta perché sospeso (i thread seguono la struttura)
+                    const NtThread* th = (const NtThread*)(p + sizeof(NtProc));
+                    bool all = true;
+                    for (ULONG t = 0; t < e.NumberOfThreads && all; t++)
+                        all = th[t].ThreadState == NT_WAITING && th[t].WaitReason == NT_WAIT_SUSPENDED;
+                    i.suspended = all;
+                }
                 if (diff && it != r.prev.end()) {
                     // tempi in unità di 100 ns; il 100% è tutti i processori per il tempo trascorso
                     i.cpu = (float)((double)(cpu - it->second.cpu) / 10000.0 / el / r.cpus * 100.0);
@@ -195,8 +219,7 @@ static void procsPause(bool pause) {
 }
 
 // --- i processi come righe della tabella del motore (core/table.h) ---------------------------------
-// In questa fase niente filtri per colonna né gruppi (074): bucket e valori ci sono solo perché la
-// tabella li chiede
+// Per ora niente filtri per colonna né gruppi: bucket e valori ci sono solo perché la tabella li chiede
 struct ProcRows {
     const std::vector<Proc>& p;
     uint32_t count() const { return (uint32_t)p.size(); }
@@ -220,7 +243,7 @@ struct ProcRows {
         if (c) return c < 0;
         return x.pid < y.pid;
     }
-    // Il filtro digitando: nel nome o nel PID (DESIGN §4; la descrizione arriva con il dettaglio, 073)
+    // Il filtro digitando: nel nome o nel PID (DESIGN §4); la descrizione e il percorso non si cercano
     bool textHas(uint32_t row, const wchar_t* lower) const { return wcsstr(p[row].lower.c_str(), lower) || wcsstr(p[row].pidText, lower); }
     TableBucket bucket(int, uint32_t) const { return TableBucket{ 0, nullptr }; }
     std::wstring label(int, const TableValue&) const { return std::wstring(); }
@@ -242,7 +265,10 @@ static int procCell(const Proc& q, int c, wchar_t* buf) {
     int n = 0;
     switch (c) {
     case COL_PID: n = _snwprintf(buf, 31, L"%lu", (unsigned long)q.pid); break;
-    case COL_CPU: if (q.cpu >= 0.05f) n = procTenths(q.cpu, L"", buf); break;
+    case COL_CPU: // un processo sospeso ha la CPU vuota e "Sospeso" al suo posto (DESIGN §5)
+        if (q.suspended) n = _snwprintf(buf, 31, L"Sospeso");
+        else if (q.cpu >= 0.05f) n = procTenths(q.cpu, L"", buf);
+        break;
     case COL_MEM: if (q.ws >= 52429) n = procTenths((double)q.ws / 1048576.0, L" MB", buf); break; // 0,05 MB: sotto si scriverebbe 0,0
     case COL_IO:
         if (q.io >= 1048576.0f * 0.95f) n = procTenths(q.io / 1048576.0, L" MB/s", buf);
@@ -262,11 +288,11 @@ template <class Fn> void ProcRows::fitTexts(int c, const std::vector<uint32_t>& 
 }
 
 // --- l'ordine e la vista ---------------------------------------------------------------------------
-// L'ordine è fermo (DESIGN §4): il mouse sulla tabella, un bordo o la barra di scorrimento
-// trascinati, o un tasto che ha mosso
-// il cursore da meno di FREEZE_KEYS. Le righe restano al loro posto: i numeri cambiano, un processo
-// nuovo va in fondo, uno finito resta in C_FAINT
-static bool frozen() { return A.mouseIn || A.colDrag >= 0 || A.thumbDrag || nowMs() < A.keysUntil; }
+// L'ordine è fermo (DESIGN §4): il mouse sulla tabella, un menu aperto, un bordo (di una colonna o del
+// pannello) o la barra di scorrimento trascinati, o un tasto che ha mosso il cursore da meno di
+// FREEZE_KEYS. Le righe restano al loro posto: i numeri cambiano, un processo nuovo va in fondo, uno
+// finito resta in C_FAINT
+static bool frozen() { return A.mouseIn || UI.menu.open || A.colDrag >= 0 || A.thumbDrag || A.detDrag || nowMs() < A.keysUntil; }
 
 // Toglie le righe dei processi finiti: gli indici cambiano, e con loro la selezione (per riga), la
 // riga da cui partono gli intervalli e la mappa per chiave. curRow: la riga del cursore, rimappata
@@ -372,11 +398,21 @@ static void onProcs(ProcSnap* raw) {
         }
         Proc& p = A.procs[row];
         p.ws = i.ws;
-        if (s->diff) { p.cpu = i.cpu; p.io = i.io; } // senza differenze restano i valori di prima: l'ordine per CPU non salta
+        p.ppid = i.ppid;
+        p.basePrio = i.basePrio;
+        if (nowMs() >= p.susHold) p.suspended = i.suspended;
+        if (s->diff) { // senza differenze restano i valori di prima: l'ordine per CPU non salta
+            p.cpu = i.cpu;
+            p.io = i.io;
+            p.cpuH[p.hp] = (uint16_t)std::min(1000.0f, std::max(0.0f, i.cpu * 10.0f + 0.5f)); // la storia del pannello (DESIGN §6)
+            p.memH[p.hp] = (uint32_t)std::min<uint64_t>(i.ws >> 10, 0xFFFFFFFFu);
+            p.hp = (uint8_t)((p.hp + 1) % ui::HIST_N);
+            if (p.hn < ui::HIST_N) p.hn++;
+        }
         p.seen = true;
     }
     for (Proc& p : A.procs)
-        if (!p.seen) p.gone = true; // con gli ultimi valori, in C_FAINT (render.cpp)
+        if (!p.seen) { p.gone = true; p.act = ACT_NONE; } // con gli ultimi valori, in C_FAINT (render.cpp); niente più da confermare
     A.selFlags.resize(A.procs.size(), 0);
     // La prima lettura con la CPU riordina anche con l'ordine fermo, se l'utente non ha ancora mosso
     // il cursore: prima l'ordine era solo per nome (CPU vuota), e la finestra può comparire sotto il mouse
@@ -393,6 +429,7 @@ static void onProcs(ProcSnap* raw) {
     A.ntMs = s->ntMs;
     A.mergeMs = nowMs() - t0;
     A.mergeMax = std::max(A.mergeMax, A.mergeMs);
+    detailTick(); // il dettaglio che si guarda, se è vecchio (servizi e connessioni cambiano)
     if (A.readMs > ui::LOG_READ) hitchLog("lettura processi lenta", (unsigned)s->rows.size(), A.readMs);
     if (A.mergeMs > ui::LOG_MERGE) hitchLog("processi presi lenti", (unsigned)s->rows.size(), A.mergeMs);
     A.dirty = true;

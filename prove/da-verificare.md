@@ -11,6 +11,45 @@ schermo (`/prove-schermo`) o con gli script. Le voci vecchie si segnano quando u
 le incontra. Le idee per dopo sono in `docs/z-f/idee.md`, le piccole cose da sistemare in
 `docs/z-f/da-sistemare.md`; le versioni vecchie sono in `build\` (`z-f-0.N.exe`).
 
+## [z]t: pannello di dettaglio e azioni sui processi (prompt 073, z-t-dev, dicembre 2026)
+
+Provato il 10/12 dalla sessione con lo schermo (`prove\zt-prova.py`, che avvia cinque processi di
+`prove\processo-prova.cpp`: dorme, ignora la chiusura, chiude, albero, protetto — mai processi di
+Zyruel): chiudi gentile, "Chiusura…" → "Terminare?" dopo 2 s, annullamento con una freccia, secondo
+Canc, albero di tre processi con un clic su "Terminare?"; sospendi e riprendi ("Sospeso" nella
+colonna, "Riprendi" nel menu); priorità su una e su due righe; affinità (voci che non chiudono il
+menu, avviso, "Tutti i processori"); modalità efficienza a spunta; il processo protetto da una DACL
+(Canc due volte, Sospendi, Priorità, Affinità: tutti "Accesso negato a processo-prova.exe", niente
+cambia); pannello (Alt+P, bordo, collegamenti Padre/Figli, svchost con servizi e figli);
+`--filtro=` e `--dopo=` all'avvio; `dettaglio` e `dettaglio_larghezza` in `impostazioni.txt`; frame
+0,06 ms; zero avvisi con MSVC e zig. Da provare:
+- [ ] un processo con una finestra vera (il Blocco note di prova): il primo Canc lo chiude, con la
+      richiesta di salvare se c'è del testo; la riga resta "Chiusura…" finché la richiesta aspetta;
+- [ ] "Chiudi l'albero" su un processo con finestre e figli (una finestra di [z]f di prova, mai le
+      tue);
+- [ ] il tooltip dello scudo ("Diritti di amministratore"), il suo posto a destra in fondo con la
+      finestra stretta, e che non copra "N processi · M selezionati";
+- [ ] "Sospeso" nella colonna CPU a 175% (c'entra nello spazio di `CPU_W`);
+- [ ] il pannello con 3–4 righe selezionate: mostra la riga col cursore;
+- [ ] il tooltip di una riga, a pannello chiuso (Alt+P): fermo su una riga compare dopo mezzo
+      secondo con descrizione, percorso, comando, utente, avvio e padre (alla prima volta aspetta
+      al più 150 ms le informazioni); scorrendo tra righe vicine ricompare in fretta; non compare
+      a pannello aperto né con un menu aperto. Il motore lo mostra solo con la finestra in primo
+      piano, quindi la prova a distanza non l'ha potuto vedere;
+- [ ] il doppio clic su "Priorità…" apre il sottomenu senza scegliere niente (provato: la spunta
+      resta su Normale); su "Chiudi" non annulla la conferma; con Canc tenuto premuto un processo
+      non viene terminato (non provabile con i messaggi: si tiene il tasto);
+- [ ] Maiusc+F10 apre il menu delle righe (arriva come tasto di sistema: con i messaggi non si
+      prova), e dopo Alt o F10 da soli i tasti funzionano ancora (niente modalità menu invisibile);
+      il tasto Menu tenuto premuto apre il menu una volta sola;
+- [ ] Invio o Spazio tenuti premuti su "Chiudi" del menu non annullano "Chiusura…" né scrivono uno
+      spazio nel filtro (con i messaggi: Invio provato, "Terminare?" resta);
+- [ ] doppio clic su "Processore 3" nel menu Affinità: due cambi di spunta (come in [z]f);
+- [ ] i tooltip del pannello (fermi sul percorso, su Padre o Figli, sul bordo): richiedono la
+      finestra in primo piano;
+- [ ] "Apri percorso" con i diritti apre sempre Esplora file, anche con [z]f predefinito;
+- [ ] manca ancora l'icona grande del pannello (serve un'icona più grande nel motore, `dev-core`).
+
 ## [z]t sul motore del 086: avvio, barra, F12, larghezze, tooltip (prompt 089, z-t-dev, dicembre 2026)
 
 Provato il 10/12 dalla sessione, senza schermo: zero avvisi con MSVC e zig; `--prova-avvio` tre

@@ -51,6 +51,8 @@ struct TooltipExtra {}; // [z]t non aggiunge campi al tooltip del motore
 #endif
 #include "app.h"      // stato della finestra, processi, colonne
 #include "procs.cpp"  // la lettura dei processi su un thread, l'ordine fermo, le righe della tabella
+#include "azioni.cpp" // le azioni sui processi, il menu, la conferma sul posto, i diritti
+#include "dettaglio.cpp" // il pannello di dettaglio
 #include "render.cpp" // layout e disegno di un frame
 #include "input.cpp"  // tastiera, mouse, messaggi, richiami del motore, impostazioni
 #include "main.cpp"   // avvio

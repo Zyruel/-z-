@@ -21,5 +21,18 @@ versione è divisa in tre parti, come quelle di [z]f: **Novità**, **Ottimizzazi
   sul campo del filtro (come si filtra e come si toglie il filtro).
 - **Barra di scorrimento:** un clic sulla traccia porta lì il cursore e lo prende, così si
   continua a trascinare senza rilasciare.
+- **Pannello di dettaglio** a destra (Alt+P lo apre e lo chiude, il bordo si trascina): descrizione
+  ed editore, percorso, riga di comando, utente, avvio, padre e figli (si va lì con un clic),
+  priorità, servizi ospitati, connessioni TCP, e CPU e Memoria degli ultimi 60 secondi.
+- **Chiudi** (Canc): prima chiede alle finestre di chiudersi ("Chiusura…"); se il processo resta,
+  la riga chiede "Terminare?" e un secondo Canc (o un clic) lo termina. **Chiudi l'albero**
+  (Maiusc+Canc) fa lo stesso con i processi nati da lui.
+- **Sospendi e Riprendi**, **Priorità**, **Affinità** (un processore per voce) e **Modalità
+  efficienza** dal menu del tasto destro; un processo sospeso dice "Sospeso" nella colonna CPU.
+- **Tooltip di una riga** (a pannello chiuso): descrizione, percorso, comando, utente, avvio e padre.
+- **Apri percorso** (Ctrl+Invio) e **Copia** (Ctrl+C: le righe come testo).
+- **Diritti di amministratore** su richiesta, con lo scudo in fondo a destra: [z]t si riapre con i
+  diritti, nella stessa parte e con lo stesso filtro. Un'azione negata lo dice con un avviso
+  ("Accesso negato a csrss.exe"), senza finestre.
 - **F12** a ogni apertura e chiusura fa ripartire da zero i tempi peggiori, anche quelli della
   lettura dei processi.

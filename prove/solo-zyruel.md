@@ -20,6 +20,26 @@ parte già provata. Le prove da fare con lo schermo, a PC libero, sono in `da-ve
 prima si tolgono, dopo il sì di Zyruel (`/rilascio` §2); resta solo chi porta `(Zyruel,
 importante)` o `(lavoro, importante)`.
 
+## [z]t: pannello di dettaglio e azioni sui processi (prompt 073, z-t-dev, dicembre 2026)
+
+Non si possono fare senza toccare il tuo PC (il file explorer predefinito è [z]f, gli appunti
+contengono altro, la richiesta di Windows vuole la tua mano):
+- [ ] (Zyruel) **Apri percorso** (Ctrl+Invio, o il percorso nel pannello): si apre la cartella
+      dell'exe con l'exe selezionato, in [z]f se è il file explorer predefinito, altrimenti in
+      Esplora file; con più righe selezionate si apre quella del cursore, e senza percorso (un processo di
+      sistema) c'è un avviso e basta;
+- [ ] (Zyruel) **Copia** (Ctrl+C): incollata altrove, la riga è testo con le colonne che si
+      vedono separate da tabulazioni; avviso "Riga copiata"/"Righe copiate";
+- [ ] (Zyruel) **Diritti**: lo scudo in fondo a destra (o "Riavvia come amministratore" nel menu)
+      apre la richiesta di Windows; accettando [z]t si riapre con i diritti, nella stessa parte e
+      con lo stesso filtro, lo scudo è azzurro e dopo l'avvio non resta una finestra vecchia;
+      rifiutando un avviso lo dice e [z]t resta com'è; con i diritti Canc su un servizio (csrss,
+      un processo di sistema) non dà più "Accesso negato"; le impostazioni dell'istanza con i
+      diritti sono quelle di `%APPDATA%` dell'utente che ha accettato;
+- [ ] (Zyruel) il giudizio a occhio sulle parole ("Chiusura…", "Terminare?", "Sospeso", "Affinità
+      di … cambiata", "Riavvia come amministratore"), sull'attesa di 2 s (`CLOSE_WAIT`) e sul posto
+      dello scudo (`docs/z-t/DESIGN.md` §5, segnati Proposta).
+
 ## Passata a 175% (z-f-dev, dicembre 2026)
 
 Le prove da fare sul monitor di Zyruel, a 175%, raccolte qui il 9/12/2026 da sezioni diverse;

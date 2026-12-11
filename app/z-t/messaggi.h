@@ -6,6 +6,8 @@
 
 #define WM_APP_PROCS   (WM_APP + 1) // una lettura dei processi (procs.cpp): lParam ProcSnap*
 #define WM_APP_SETLOAD (WM_APP + 2) // impostazioni.txt letto all'avvio (main.cpp): lParam SetLoad*
+#define WM_APP_DETAIL  (WM_APP + 3) // il dettaglio di un processo, letto su un thread (dettaglio.cpp): lParam DetailRes*
+#define WM_APP_ACTDONE (WM_APP + 4) // l'esito di "Apri percorso" o della richiesta dei diritti, su un thread (azioni.cpp): lParam ActDone*
 
 // I campi di [z]t nella parte della finestra che leggono i thread (WinLive, core/work.h): nessuno
 struct WinLiveExtra {};

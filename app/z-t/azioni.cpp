@@ -1,0 +1,666 @@
+// [z]t — le azioni sui processi (DESIGN §5): chiudi (gentile, poi forzata con la conferma sul posto),
+// chiudi l'albero, sospendi e riprendi, priorità, affinità, modalità efficienza, apri percorso, copia, e
+// la richiesta dei diritti di amministratore. Il menu del tasto destro e i suoi sottomenu.
+//
+// Dove girano: le azioni sono poche chiamate al kernel che non aspettano niente (OpenProcess,
+// TerminateProcess, SetPriorityClass, PostMessage): sul thread dell'interfaccia, misurate (LOG_ACT).
+// Sul thread vanno quelle che possono aspettare: "Apri percorso" (registro, shell), la richiesta dei
+// diritti (ShellExecuteEx aspetta la risposta di Windows) e Sospendi/Riprendi (aspettano i thread di
+// ogni processo).
+
+// Le parole sulla riga (DESIGN §5): la conferma in C_ERR, l'attesa della chiusura gentile in C_DIM
+static const wchar_t kConfirmText[] = L"Terminare?";
+static const wchar_t kClosingText[] = L"Chiusura…";
+
+// --- i bersagli ------------------------------------------------------------------------------------
+// Le righe selezionate che si vedono; senza selezione quella del cursore. alive: senza i processi già finiti
+static std::vector<uint32_t> actRows(bool alive) {
+    std::vector<uint32_t> t;
+    tableSelEach(A, [&](uint32_t r) { if (!alive || !A.procs[r].gone) t.push_back(r); });
+    if (t.empty() && A.sel >= 0 && A.sel < (int)A.view.size()) {
+        uint32_t r = A.view[(size_t)A.sel];
+        if (!alive || !A.procs[r].gone) t.push_back(r);
+    }
+    return t;
+}
+
+// Un processo nato da un altro: stesso padre e avviato dopo di lui. Un PID riusato non è un figlio: il
+// processo che ha preso il PID di un padre morto è nato dopo, ma suo padre è quello di prima, e un
+// processo che ha il PID di un padre nuovo ma è più vecchio di lui non può esserne figlio
+static bool procIsChild(const Proc& child, const Proc& parent) {
+    return child.ppid == parent.pid && child.pid != parent.pid && !child.gone && procCreated(child) >= procCreated(parent);
+}
+
+// root e tutti i suoi discendenti (per padre e ora di avvio), senza ripetizioni, in out
+static void actTree(uint32_t root, std::vector<uint32_t>& out) {
+    std::vector<uint8_t> in(A.procs.size(), 0);
+    for (uint32_t r : out) in[r] = 1;
+    if (in[root]) return;
+    in[root] = 1;
+    out.push_back(root);
+    for (size_t i = out.size() - 1; i < out.size(); i++) // la lista cresce mentre la si scorre: a livelli
+        for (uint32_t q = 0; q < (uint32_t)A.procs.size(); q++)
+            if (!in[q] && procIsChild(A.procs[q], A.procs[out[i]])) { in[q] = 1; out.push_back(q); }
+}
+
+// --- aprire un processo ------------------------------------------------------------------------------
+// Il processo di p, non quello che ne ha preso il PID: l'ora di avvio deve essere la stessa. nullptr se
+// non si apre (GetLastError: ERROR_ACCESS_DENIED, o ERROR_NOT_FOUND se non c'è più)
+static HANDLE actOpenId(DWORD pid, uint64_t created, DWORD access) { // anche da un thread: niente stato dell'app
+    HANDLE h = OpenProcess(access | PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
+    if (!h) { if (GetLastError() == ERROR_INVALID_PARAMETER) SetLastError(ERROR_NOT_FOUND); return nullptr; }
+    FILETIME c, e, k, u;
+    if (GetProcessTimes(h, &c, &e, &k, &u) && (((uint64_t)c.dwHighDateTime << 32) | c.dwLowDateTime) != created) {
+        CloseHandle(h);
+        SetLastError(ERROR_NOT_FOUND);
+        return nullptr;
+    }
+    return h;
+}
+static HANDLE actOpen(const Proc& p, DWORD access) { return actOpenId(p.pid, procCreated(p), access); }
+
+// Il processo c'è ancora? Un processo che non si apre (protetto) si dà per vivo: la conferma lo dirà
+static bool actAlive(const Proc& p) {
+    HANDLE h = actOpen(p, 0);
+    if (!h) return GetLastError() != ERROR_NOT_FOUND;
+    DWORD code = 0;
+    bool alive = GetExitCodeProcess(h, &code) && code == STILL_ACTIVE;
+    CloseHandle(h);
+    return alive;
+}
+
+// --- l'esito, in un avviso ----------------------------------------------------------------------------
+struct ActRes {
+    int ok = 0, fail = 0;
+    DWORD err = 0;                 // l'errore del primo che non è riuscito
+    std::wstring okName, failName; // il nome di uno che è riuscito e del primo che non lo è
+};
+struct ActVerb { const wchar_t *done1, *doneN, *fail1, *failN; };
+static const ActVerb kVerbKill = { L" terminato", L" processi terminati", L" non terminato", L" processi non terminati" };
+static const ActVerb kVerbSuspend = { L" sospeso", L" processi sospesi", L" non sospeso", L" processi non sospesi" };
+static const ActVerb kVerbResume = { L" ripreso", L" processi ripresi", L" non ripreso", L" processi non ripresi" };
+static const ActVerb kVerbPrio = { L"", L"", L" non cambiato", L" processi non cambiati" };
+
+static void actCount(ActRes& r, const Proc& p, bool ok, DWORD err) {
+    if (ok) { if (!r.ok++) r.okName = p.name; }
+    else if (!r.fail++) { r.failName = p.name; r.err = err; }
+}
+// "Accesso negato a csrss.exe" (lo scudo dà i diritti), o il nome e l'errore; custom: il testo di un esito riuscito
+static void actReport(const ActRes& r, const ActVerb& v, const std::wstring& custom = std::wstring()) {
+    if (r.fail) {
+        std::wstring who = r.fail == 1 ? r.failName : std::to_wstring(r.fail) + L" processi";
+        if (r.err == ERROR_ACCESS_DENIED) notice(L"Accesso negato a " + who, false);
+        else if (r.err == ERROR_NOT_FOUND) notice(who + (r.fail == 1 ? L" non c'è più" : L": non ci sono più"), false);
+        else notice((r.fail == 1 ? r.failName + v.fail1 : std::to_wstring(r.fail) + v.failN) + L" (errore " + std::to_wstring(r.err) + L")", false);
+    } else if (r.ok) {
+        notice(!custom.empty() ? custom : r.ok == 1 ? r.okName + v.done1 : std::to_wstring(r.ok) + v.doneN, true);
+    }
+}
+
+// fn(HANDLE) → BOOL su ogni riga, aperta con access; l'esito si conta (actCount) e il tempo si misura
+template <class Fn> static ActRes actEach(const std::vector<uint32_t>& rows, DWORD access, Fn fn) {
+    double t0 = nowMs();
+    ActRes r;
+    for (uint32_t row : rows) {
+        const Proc& p = A.procs[row];
+        HANDLE h = actOpen(p, access);
+        if (!h) { actCount(r, p, false, GetLastError()); continue; }
+        BOOL ok = fn(h);
+        DWORD e = ok ? 0 : GetLastError();
+        CloseHandle(h);
+        actCount(r, p, ok != FALSE, e ? e : ERROR_GEN_FAILURE);
+    }
+    double ms = nowMs() - t0;
+    A.actMs = ms;
+    A.actMax = std::max(A.actMax, ms);
+    if (ms > ui::LOG_ACT) hitchLog("azione sui processi lenta", (unsigned)rows.size(), ms);
+    return r;
+}
+
+// --- chiudi ---------------------------------------------------------------------------------------------
+// Il primo Canc chiede alle finestre di primo livello del processo di chiudersi, come un clic sulla
+// loro ×: l'app può chiedere di salvare. Se dopo CLOSE_WAIT è viva, o non ha finestre, la riga chiede
+// la conferma sul posto ("Terminare?" in C_ERR) e il secondo Canc la termina. Qualsiasi altra cosa la
+// annulla (actCancel)
+static BOOL CALLBACK closeEnum(HWND w, LPARAM lp) {
+    DWORD pid = 0;
+    GetWindowThreadProcessId(w, &pid);
+    auto* m = (std::unordered_map<DWORD, int>*)lp;
+    auto it = m->find(pid);
+    if (it != m->end() && IsWindowVisible(w) && PostMessageW(w, WM_CLOSE, 0, 0)) it->second++; // un processo elevato (UIPI) non riceve: niente finestre a cui si è chiesto
+    return TRUE;
+}
+
+static bool actAny(uint8_t act) {
+    for (const Proc& p : A.procs) if (p.act == act) return true;
+    return false;
+}
+
+// L'azione in corso, annullata: nessuna riga aspetta più niente
+static void actCancel() {
+    if (!A.closeAt && !actAny(ACT_CONFIRM) && !actAny(ACT_CLOSING)) return;
+    for (Proc& p : A.procs) p.act = ACT_NONE;
+    A.closeAt = 0;
+    KillTimer(UI.hwnd, TIMER_CLOSE);
+    UI.dirty = true;
+}
+
+// Canc: se una riga aspetta la conferma la termina; se aspetta la chiusura gentile salta l'attesa;
+// altrimenti comincia (tree: anche chi è nato dal processo)
+static void actTerminate() {
+    std::vector<uint32_t> rows;
+    bool self = false; // [z]t stesso: chiude la sua finestra (salva le impostazioni), non si termina da fuori
+    for (uint32_t r = 0; r < (uint32_t)A.procs.size(); r++) {
+        if (A.procs[r].act != ACT_CONFIRM || A.procs[r].gone) continue;
+        if (A.procs[r].pid == GetCurrentProcessId()) self = true;
+        else rows.push_back(r);
+    }
+    ActRes res = actEach(rows, PROCESS_TERMINATE, [](HANDLE h) { return TerminateProcess(h, 1); });
+    for (Proc& p : A.procs) if (p.act == ACT_CONFIRM) p.act = ACT_NONE; // un processo che non è riuscito non resta in attesa
+    if (!actAny(ACT_CLOSING)) { // chi aspetta ancora la chiusura gentile (righe miste) ha bisogno del suo timer
+        A.closeAt = 0;
+        KillTimer(UI.hwnd, TIMER_CLOSE);
+    }
+    actReport(res, kVerbKill);
+    if (self) PostMessageW(UI.hwnd, WM_CLOSE, 0, 0);
+    UI.dirty = true;
+}
+
+static void actCloseCmd(bool tree) {
+    if (actAny(ACT_CONFIRM)) { actTerminate(); return; }
+    if (actAny(ACT_CLOSING)) { // non aspettare oltre: la conferma subito
+        for (Proc& p : A.procs) if (p.act == ACT_CLOSING) p.act = ACT_CONFIRM;
+        A.closeAt = 0;
+        KillTimer(UI.hwnd, TIMER_CLOSE);
+        UI.dirty = true;
+        return;
+    }
+    std::vector<uint32_t> rows;
+    for (uint32_t r : actRows(true)) {
+        if (tree) actTree(r, rows);
+        else if (std::find(rows.begin(), rows.end(), r) == rows.end()) rows.push_back(r);
+    }
+    if (rows.empty()) return;
+    double t0 = nowMs();
+    std::unordered_map<DWORD, int> windows; // PID → finestre a cui si è chiesto di chiudersi
+    for (uint32_t r : rows) windows[A.procs[r].pid] = 0;
+    EnumWindows(closeEnum, (LPARAM)&windows);
+    int asked = 0;
+    for (uint32_t r : rows) {
+        Proc& p = A.procs[r];
+        p.act = windows[p.pid] ? ACT_CLOSING : ACT_CONFIRM; // senza finestre non c'è niente da chiedere con le buone
+        if (p.act == ACT_CLOSING) asked++;
+    }
+    if (asked) {
+        A.closeAt = nowMs() + ui::CLOSE_WAIT;
+        SetTimer(UI.hwnd, TIMER_CLOSE, ui::CLOSE_WAIT + 1, nullptr);
+        std::wstring who;
+        for (uint32_t r : rows) if (A.procs[r].act == ACT_CLOSING) { who = A.procs[r].name; break; }
+        notice(asked == 1 ? L"Chiesto a " + who + L" di chiudersi" : L"Chiesto a " + std::to_wstring(asked) + L" processi di chiudersi", true);
+    }
+    double ms = nowMs() - t0;
+    A.actMs = ms;
+    A.actMax = std::max(A.actMax, ms);
+    if (ms > ui::LOG_ACT) hitchLog("chiudi: finestre lente", (unsigned)rows.size(), ms);
+    UI.dirty = true;
+}
+
+// TIMER_CLOSE: CLOSE_WAIT è passato. Chi è ancora vivo passa alla conferma, chi è finito non aspetta niente
+static void actCloseTimer() {
+    KillTimer(UI.hwnd, TIMER_CLOSE);
+    double left = A.closeAt - nowMs();
+    if (A.closeAt && left > 0) { SetTimer(UI.hwnd, TIMER_CLOSE, (UINT)left + 1, nullptr); return; } // il timer di Windows può arrivare in anticipo
+    A.closeAt = 0;
+    double t0 = nowMs();
+    int n = 0;
+    for (Proc& p : A.procs)
+        if (p.act == ACT_CLOSING) { p.act = actAlive(p) ? ACT_CONFIRM : ACT_NONE; n++; }
+    double ms = nowMs() - t0;
+    A.actMs = ms;
+    A.actMax = std::max(A.actMax, ms);
+    if (ms > ui::LOG_ACT) hitchLog("chiudi: attesa finita, lenta", (unsigned)n, ms);
+    UI.dirty = true;
+}
+
+// --- sospendi, riprendi, priorità, affinità, efficienza ---------------------------------------------------
+typedef LONG(NTAPI* PFN_NtProc)(HANDLE);
+static PFN_NtProc ntProcFn(const char* name) {
+    return (PFN_NtProc)GetProcAddress(GetModuleHandleW(L"ntdll.dll"), name);
+}
+
+// Il risultato di un lavoro su un thread: kind 0 apri percorso, 1 diritti, 2 sospendi o riprendi
+struct ActDone {
+    int kind = 0;
+    DWORD err = 0;
+    std::wstring text;
+    ActRes res;                  // kind 2: l'esito, contato sul thread
+    bool resume = false;         // kind 2
+    std::vector<uint64_t> keys;  // kind 2: i processi toccati (chiavi, le righe si compattano)
+    double ms = 0;               // kind 2: quanto ha impiegato il thread
+};
+ZF_WORK(WM_APP_ACTDONE, ActDone)
+struct ActReq { HWND hwnd; std::wstring path, name; bool elevated = false; };
+
+// NtSuspendProcess e NtResumeProcess aspettano che ogni thread del processo si fermi o riparta: con molti
+// processi, o uno con molti thread, il thread dell'interfaccia resterebbe fermo. Quindi su un thread, con
+// una copia di ciò che serve (mai A.procs da lì)
+struct ActTarget { DWORD pid; uint64_t created, key; std::wstring name; };
+struct ActSusp { HWND hwnd; bool resume; std::vector<ActTarget> t; };
+
+static bool g_susBusy = false; // un lavoro di sospendi/riprendi è in corso (thread UI)
+static double g_susSince = 0;  // da quando (nowMs)
+static void suspendRun(std::unique_ptr<ActSusp> r) {
+    std::unique_ptr<ActDone> d(new ActDone);
+    d->kind = 2;
+    d->resume = r->resume;
+    double t0 = nowMs();
+    PFN_NtProc fn = ntProcFn(r->resume ? "NtResumeProcess" : "NtSuspendProcess");
+    for (const ActTarget& t : r->t) {
+        DWORD err = 0;
+        HANDLE h = actOpenId(t.pid, t.created, PROCESS_SUSPEND_RESUME);
+        if (!h) err = GetLastError();
+        else {
+            LONG st = fn(h);
+            CloseHandle(h);
+            if (st < 0) err = st == (LONG)0xC0000022L ? ERROR_ACCESS_DENIED : ERROR_GEN_FAILURE; // STATUS_ACCESS_DENIED
+        }
+        if (err) { if (!d->res.fail++) { d->res.failName = t.name; d->res.err = err; } }
+        else { if (!d->res.ok++) d->res.okName = t.name; d->keys.push_back(t.key); }
+    }
+    d->ms = nowMs() - t0;
+    HWND h = r->hwnd;
+    workPost<WM_APP_ACTDONE>(h, d.release());
+}
+
+static void actSuspend(bool resume) {
+    if (!ntProcFn(resume ? "NtResumeProcess" : "NtSuspendProcess")) { notice(L"Windows non permette di sospendere i processi", false); return; }
+    // Finché il lavoro di prima non è finito, p.suspended è ancora quello vecchio: due Sospendi di fila
+    // sospenderebbero due volte (e servirebbero due Riprendi)
+    if (g_susBusy) {
+        double s = (nowMs() - g_susSince) / 1000;
+        notice(nowMs() - g_susSince > ui::SUSPEND_LATE ? L"Un'altra sospensione è in corso da " + std::to_wstring((int)s) + L" s: un processo non risponde"
+                                                       : L"Un'altra sospensione è ancora in corso", nowMs() - g_susSince <= ui::SUSPEND_LATE);
+        return;
+    }
+    std::unique_ptr<ActSusp> r(new ActSusp{ A.hwnd, resume, {} });
+    bool self = false;
+    std::vector<uint32_t> rows = actRows(true);
+    for (uint32_t row : rows) {
+        const Proc& p = A.procs[row];
+        if (p.pid == GetCurrentProcessId()) { self = true; continue; } // sospendere [z]t ferma anche la sua finestra, e nessuno lo riprende
+        if (p.suspended == resume) r->t.push_back({ p.pid, procCreated(p), p.key, p.name }); // solo chi cambia
+    }
+    if (self) notice(L"[z]t non può sospendere se stesso", false); // se gli altri partono, l'esito li sostituisce
+    if (r->t.empty()) {
+        if (!self && !rows.empty()) notice(resume ? L"Nessun processo sospeso da riprendere" : L"Già sospesi", true);
+        return;
+    }
+    if (workStart<suspendRun>(r)) { g_susBusy = true; g_susSince = nowMs(); }
+    else notice(L"Impossibile avviare l'azione (errore " + std::to_wstring(GetLastError()) + L")", false);
+}
+
+// L'esito di sospendi/riprendi: lo stato subito (senza aspettare la lettura dopo) per chi è riuscito, poi l'avviso
+static void onSuspendDone(const ActDone& d) {
+    for (uint64_t k : d.keys) {
+        auto it = A.byKey.find(k);
+        if (it == A.byKey.end()) continue;
+        A.procs[it->second].suspended = !d.resume;
+        A.procs[it->second].susHold = nowMs() + ui::SUSPEND_HOLD; // una lettura già partita è di prima: non lo rimette com'era
+    }
+    g_susBusy = false;
+    A.susMs = d.ms;
+    A.susMax = std::max(A.susMax, d.ms);
+    if (d.ms > ui::LOG_SUSPEND) hitchLog("sospendi: lento (thread)", (unsigned)d.keys.size(), d.ms);
+    actReport(d.res, d.resume ? kVerbResume : kVerbSuspend);
+    UI.dirty = true;
+}
+
+static const wchar_t* kPrioName[5] = { L"Bassa", L"Sotto la norma", L"Normale", L"Sopra la norma", L"Alta" };
+static const DWORD kPrioClass[5] = { IDLE_PRIORITY_CLASS, BELOW_NORMAL_PRIORITY_CLASS, NORMAL_PRIORITY_CLASS,
+                                     ABOVE_NORMAL_PRIORITY_CLASS, HIGH_PRIORITY_CLASS };
+// La priorità di base che Windows dà a ogni livello (la tabella è qui, in un posto solo), e da cui comincia Tempo reale
+static const LONG kPrioBase[5] = { 4, 6, 8, 10, 13 };
+static const LONG PRIO_REALTIME = 24;
+static const LONG PRIO_NORMAL = kPrioBase[2], PRIO_EFFICIENT = kPrioBase[0]; // Normale; Bassa (la modalità efficienza)
+// La priorità di base di Windows nel livello della scelta (0..4), -1 per le altre (Tempo reale)
+static int prioLevel(LONG base) {
+    for (int i = 0; i < 5; i++) if (kPrioBase[i] == base) return i;
+    return -1;
+}
+
+static void actPriority(int level) {
+    if (level < 0 || level > 4) return;
+    std::vector<uint32_t> rows = actRows(true);
+    ActRes res = actEach(rows, PROCESS_SET_INFORMATION, [&](HANDLE h) { return SetPriorityClass(h, kPrioClass[level]); });
+    for (uint32_t r : rows) if (!res.fail) A.procs[r].basePrio = kPrioBase[level];
+    std::wstring who = res.ok == 1 ? res.okName : std::to_wstring(res.ok) + L" processi";
+    actReport(res, kVerbPrio, res.ok ? L"Priorità di " + who + L": " + kPrioName[level] : std::wstring());
+    UI.dirty = true;
+}
+
+// L'affinità del processo di p: i processori del gruppo 0 che può usare, e quelli che ci sono
+static bool procAffinity(const Proc& p, DWORD_PTR& mask, DWORD_PTR& sys) {
+    HANDLE h = actOpen(p, 0);
+    if (!h) return false;
+    BOOL ok = GetProcessAffinityMask(h, &mask, &sys);
+    CloseHandle(h);
+    return ok != FALSE;
+}
+
+// Un processore acceso o spento per i processi scelti; il bit lo decide il processo del cursore (se ce
+// l'ha acceso si spegne per tutti, altrimenti si accende per tutti). all: tutti i processori
+static void actAffinity(int cpu, bool all) {
+    std::vector<uint32_t> rows = actRows(true);
+    if (rows.empty()) return;
+    DWORD_PTR cur = 0, sys = 0;
+    if (!procAffinity(A.procs[rows.front()], cur, sys)) { notice(L"Accesso negato a " + A.procs[rows.front()].name, false); return; }
+    if (A.sel >= 0 && A.sel < (int)A.view.size()) procAffinity(A.procs[A.view[(size_t)A.sel]], cur, sys);
+    bool on = !all && !(cur >> cpu & 1); // il bit del cursore, rovesciato
+    ActRes res = actEach(rows, PROCESS_SET_INFORMATION, [&](HANDLE h) {
+        DWORD_PTR m = 0, s = 0;
+        if (!GetProcessAffinityMask(h, &m, &s)) return FALSE;
+        DWORD_PTR n = all ? s : on ? (m | ((DWORD_PTR)1 << cpu)) : (m & ~((DWORD_PTR)1 << cpu));
+        if (!n) { SetLastError(ERROR_INVALID_PARAMETER); return FALSE; }
+        return SetProcessAffinityMask(h, n);
+    });
+    if (res.fail && res.err == ERROR_INVALID_PARAMETER) notice(L"Serve almeno un processore", false);
+    else actReport(res, kVerbPrio, res.ok ? L"Affinità di " + (res.ok == 1 ? res.okName : std::to_wstring(res.ok) + L" processi") + L" cambiata" : std::wstring());
+    UI.dirty = true;
+}
+
+// La modalità efficienza: limite di velocità del processo (EcoQoS) e priorità Bassa, come in Windows
+static bool procEfficiency(const Proc& p) {
+    HANDLE h = actOpen(p, 0);
+    if (!h) return false;
+    PROCESS_POWER_THROTTLING_STATE st = {};
+    st.Version = PROCESS_POWER_THROTTLING_CURRENT_VERSION; // anche per leggere: senza, Windows rifiuta la domanda
+    bool on = GetProcessInformation(h, ProcessPowerThrottling, &st, sizeof(st)) &&
+              (st.ControlMask & PROCESS_POWER_THROTTLING_EXECUTION_SPEED) && (st.StateMask & PROCESS_POWER_THROTTLING_EXECUTION_SPEED);
+    CloseHandle(h);
+    return on;
+}
+static void actEfficiency() {
+    std::vector<uint32_t> rows = actRows(true);
+    if (rows.empty()) return;
+    bool on = !(A.sel >= 0 && A.sel < (int)A.view.size() ? procEfficiency(A.procs[A.view[(size_t)A.sel]]) : false);
+    ActRes res = actEach(rows, PROCESS_SET_INFORMATION, [&](HANDLE h) {
+        PROCESS_POWER_THROTTLING_STATE st = {};
+        st.Version = PROCESS_POWER_THROTTLING_CURRENT_VERSION;
+        if (on) st.ControlMask = st.StateMask = PROCESS_POWER_THROTTLING_EXECUTION_SPEED; // spento: Windows decide da solo
+        if (!SetProcessInformation(h, ProcessPowerThrottling, &st, sizeof(st))) return FALSE;
+        return SetPriorityClass(h, on ? IDLE_PRIORITY_CLASS : NORMAL_PRIORITY_CLASS);
+    });
+    for (uint32_t r : rows) if (!res.fail) A.procs[r].basePrio = on ? PRIO_EFFICIENT : PRIO_NORMAL;
+    std::wstring who = res.ok == 1 ? res.okName : std::to_wstring(res.ok) + L" processi";
+    actReport(res, kVerbPrio, res.ok ? L"Modalità efficienza " + std::wstring(on ? L"accesa" : L"spenta") + L" per " + who : std::wstring());
+    UI.dirty = true;
+}
+
+// --- apri percorso, richiesta dei diritti (su un thread) ---------------------------------------------------
+// (ActDone, ActReq e ActSusp sono sopra, con sospendi)
+
+// [z]f è il file explorer predefinito (il suo verbo "z-f" su Directory\shell, DESIGN [z]f "Integrazione")?
+// Allora l'exe del suo comando; SHOpenFolderAndSelectItems no: parla con Explorer e non passa dal
+// verbo (lo dice integration.cpp di [z]f), quindi per [z]f serve il suo exe con /select,
+static bool zfDefaultExe(std::wstring& exe) {
+    wchar_t verb[64] = {}, cmd[1024] = {};
+    DWORD n = sizeof(verb), m = sizeof(cmd);
+    if (RegGetValueW(HKEY_CURRENT_USER, L"Software\\Classes\\Directory\\shell", nullptr, RRF_RT_REG_SZ, nullptr, verb, &n) != ERROR_SUCCESS ||
+        wcscmp(verb, L"z-f")) return false;
+    if (RegGetValueW(HKEY_CURRENT_USER, L"Software\\Classes\\Directory\\shell\\z-f\\command", nullptr, RRF_RT_REG_SZ, nullptr, cmd, &m) != ERROR_SUCCESS ||
+        cmd[0] != L'"') return false;
+    wchar_t* q = wcschr(cmd + 1, L'"');
+    if (!q) return false;
+    exe.assign(cmd + 1, q);
+    return GetFileAttributesW(exe.c_str()) != INVALID_FILE_ATTRIBUTES;
+}
+
+static void openRun(std::unique_ptr<ActReq> r) {
+    std::unique_ptr<ActDone> d(new ActDone);
+    d->text = r->name;
+    std::wstring exe;
+    // Con i diritti mai l'exe scritto nel registro dell'utente (una chiave che un programma senza diritti può
+    // riscrivere): partirebbe con i diritti, senza richiesta. Allora la shell di Windows
+    if (!r->elevated && zfDefaultExe(exe)) {
+        std::wstring cmd = L"\"" + exe + L"\" /select,\"" + r->path + L"\"";
+        STARTUPINFOW si = { sizeof(si) };
+        PROCESS_INFORMATION pi = {};
+        if (CreateProcessW(nullptr, &cmd[0], nullptr, nullptr, FALSE, 0, nullptr, nullptr, &si, &pi)) { CloseHandle(pi.hProcess); CloseHandle(pi.hThread); }
+        else d->err = GetLastError();
+    } else {
+        HRESULT co = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
+        PIDLIST_ABSOLUTE pidl = ILCreateFromPathW(r->path.c_str());
+        HRESULT hr = pidl ? SHOpenFolderAndSelectItems(pidl, 0, nullptr, 0) : HRESULT_FROM_WIN32(ERROR_FILE_NOT_FOUND);
+        if (pidl) ILFree(pidl);
+        if (SUCCEEDED(co)) CoUninitialize();
+        if (FAILED(hr)) d->err = (DWORD)(HRESULT_FACILITY(hr) == FACILITY_WIN32 ? HRESULT_CODE(hr) : hr);
+    }
+    HWND h = r->hwnd;
+    workPost<WM_APP_ACTDONE>(h, d.release());
+}
+
+static void actOpenPath() {
+    if (A.sel < 0 || A.sel >= (int)A.view.size()) return;
+    const Proc& p = A.procs[A.view[(size_t)A.sel]];
+    if (p.path.empty()) { notice(L"Nessun percorso per " + p.name, false); return; }
+    std::unique_ptr<ActReq> r(new ActReq{ A.hwnd, p.path, p.name, A.elevated });
+    if (!workStart<openRun>(r)) notice(L"Impossibile aprire la cartella di " + p.name + L" (errore " + std::to_wstring(GetLastError()) + L")", false);
+}
+
+// La richiesta dei diritti: il [z]t con i diritti parte da solo, aspetta che questo finisca (--dopo,
+// così il mutex dell'istanza unica è libero e impostazioni.txt già scritto) e si riapre con lo stesso
+// filtro. ShellExecuteEx con "runas" aspetta la risposta di Windows: su un thread
+static void elevateRun(std::unique_ptr<ActReq> r) {
+    std::unique_ptr<ActDone> d(new ActDone);
+    d->kind = 1;
+    wchar_t exe[MAX_PATH * 2];
+    DWORD n = GetModuleFileNameW(nullptr, exe, MAX_PATH * 2);
+    std::wstring args = L"--dopo=" + std::to_wstring(GetCurrentProcessId());
+    if (!r->path.empty()) { // il filtro tra virgolette: un backslash vale come escape solo davanti a una virgoletta (o alla chiusura)
+        std::wstring f;
+        size_t bs = 0;
+        for (wchar_t c : r->path) {
+            if (c == L'\\') { bs++; continue; }
+            if (c == L'"') f.append(bs * 2 + 1, L'\\'); // i backslash prima di una virgoletta si raddoppiano, e la virgoletta si protegge
+            else f.append(bs, L'\\');
+            bs = 0;
+            f += c;
+        }
+        f.append(bs * 2, L'\\'); // quelli in fondo precedono la virgoletta di chiusura
+        args += L" \"--filtro=" + f + L"\"";
+    }
+    SHELLEXECUTEINFOW sei = { sizeof(sei) };
+    sei.fMask = SEE_MASK_NOASYNC;
+    sei.lpVerb = L"runas";
+    sei.lpFile = exe;
+    sei.lpParameters = args.c_str();
+    sei.nShow = SW_SHOWNORMAL;
+    if (!n || n >= MAX_PATH * 2 || !ShellExecuteExW(&sei)) d->err = n ? GetLastError() : ERROR_FILE_NOT_FOUND;
+    HWND h = r->hwnd;
+    workPost<WM_APP_ACTDONE>(h, d.release());
+}
+static bool g_elevating = false; // la richiesta di Windows è aperta: una seconda non parte
+static void actElevate() {
+    if (A.elevated) { notice(L"[z]t ha già i diritti di amministratore", true); return; }
+    if (g_elevating) return;
+    std::unique_ptr<ActReq> r(new ActReq{ A.hwnd, A.filter, L"" });
+    if (workStart<elevateRun>(r)) g_elevating = true;
+    else notice(L"Impossibile chiedere i diritti (errore " + std::to_wstring(GetLastError()) + L")", false);
+}
+
+// Il thread ha finito. Diritti: se Windows li ha dati, questo [z]t si chiude (l'altro lo aspetta); se
+// l'utente ha detto no (ERROR_CANCELLED) resta com'è
+static void onActDone(ActDone* raw) {
+    std::unique_ptr<ActDone> d(raw);
+    if (d->kind == 2) { onSuspendDone(*d); return; }
+    if (d->kind == 1) {
+        g_elevating = false;
+        if (!d->err) { PostMessageW(UI.hwnd, WM_CLOSE, 0, 0); return; }
+        if (d->err == ERROR_CANCELLED) notice(L"Diritti non concessi: [z]t resta com'è", true);
+        else notice(L"Impossibile chiedere i diritti (errore " + std::to_wstring(d->err) + L")", false);
+        return;
+    }
+    if (d->err) notice(L"Impossibile aprire la cartella di " + d->text + L" (errore " + std::to_wstring(d->err) + L")", false);
+}
+
+// --- copia -------------------------------------------------------------------------------------------------
+// Le righe scelte come testo: il nome e le colonne che si vedono, nell'ordine dello schermo, separate da
+// tabulazioni (un foglio di calcolo le mette in colonne), una riga per processo
+static void actCopy() {
+    std::wstring s;
+    wchar_t buf[32];
+    int n = 0;
+    for (uint32_t r : actRows(false)) {
+        const Proc& p = A.procs[r];
+        s += p.name;
+        for (int c : kColOrder) {
+            if (A.colWd[c] <= 0) continue;
+            s += L'\t';
+            if (procCell(p, c, buf)) s += buf;
+        }
+        s += L"\r\n";
+        n++;
+    }
+    if (!n) return;
+    clipSetText(new ClipSet{ A.hwnd, std::move(s), n == 1 ? L"Riga copiata" : L"Righe copiate", L"Impossibile copiare le righe" });
+}
+
+// --- il menu -------------------------------------------------------------------------------------------------
+// Per "Priorità" e "Affinità" un secondo menu prende il posto del primo, come "Raggruppa per…" in [z]f
+static const Proc* menuProc() {
+    return A.sel >= 0 && A.sel < (int)A.view.size() ? &A.procs[A.view[(size_t)A.sel]] : nullptr;
+}
+
+static void menuRows(float x, float y, bool fromKeyboard, double t0) {
+    PopupMenu& m = UI.menu;
+    m.items.clear();
+    m.labels.clear();
+    m.paths.clear();
+    m.vals.clear();
+    m.kind = MENU_ROWS;
+    m.target = -1;
+    m.hot = -1; // da tastiera la prima voce attiva, mai quella che il mouse aveva in un menu di prima
+    const Proc* p = menuProc();
+    int rows = (int)actRows(true).size();
+    bool one = rows <= 1;
+    bool live = p && !p->gone;
+    menuAdd(L"Chiudi", CMD_CLOSE, live);
+    menuAdd(one ? L"Chiudi l'albero" : L"Chiudi gli alberi", CMD_TREE, live);
+    menuSep();
+    menuAdd(p && p->suspended ? L"Riprendi" : L"Sospendi", p && p->suspended ? CMD_RESUME : CMD_SUSPEND, live);
+    menuAdd(L"Priorità…", CMD_PRIO_MENU, live);
+    menuAdd(L"Affinità…", CMD_AFF_MENU, live);
+    menuAdd(L"Modalità efficienza", CMD_EFFICIENCY, live);
+    if (live && procEfficiency(*p)) m.items.back().icon = 3;
+    menuSep();
+    menuAdd(L"Apri percorso", CMD_OPEN_PATH, p && !p->path.empty());
+    menuAdd(L"Copia", CMD_COPY, p != nullptr);
+    if (!A.elevated) {
+        menuSep();
+        menuAdd(L"Riavvia come amministratore", CMD_ELEVATE);
+    }
+    menuPlace(x, y, fromKeyboard, t0);
+}
+
+static void menuPrio(float x, float y, bool fromKeyboard, double t0) {
+    PopupMenu& m = UI.menu;
+    m.items.clear();
+    m.kind = MENU_PRIO;
+    m.hot = -1;
+    const Proc* p = menuProc();
+    int cur = p ? prioLevel(p->basePrio) : -1;
+    for (int i = 4; i >= 0; i--) { // dalla più alta, come in Windows
+        menuAdd(kPrioName[i], M_PRIO + i);
+        if (i == cur) m.items.back().icon = 3;
+    }
+    menuPlace(x, y, fromKeyboard, t0);
+}
+
+// Le spunte dell'affinità dal processo del cursore, riletta a ogni clic: il menu resta aperto (keep)
+static void menuAffChecks() {
+    PopupMenu& m = UI.menu;
+    DWORD_PTR mask = 0, sys = 0;
+    const Proc* p = menuProc();
+    bool ok = p && procAffinity(*p, mask, sys);
+    for (MenuItem& it : m.items) {
+        if (it.id < M_AFF || it.id >= M_AFF + 64) { it.icon = 0; continue; }
+        it.icon = ok && (mask >> (it.id - M_AFF) & 1) ? 3 : 0;
+    }
+}
+static void menuAff(float x, float y, bool fromKeyboard, double t0) {
+    PopupMenu& m = UI.menu;
+    m.items.clear();
+    m.labels.clear();
+    m.kind = MENU_AFF;
+    m.hot = -1;
+    DWORD_PTR mask = 0, sys = 0;
+    const Proc* p = menuProc();
+    if (!p || !procAffinity(*p, mask, sys)) { notice(L"Accesso negato a " + (p ? p->name : std::wstring(L"questo processo")), false); menuClose(); return; }
+    menuAdd(L"Tutti i processori", M_AFF + 64);
+    menuSep();
+    for (int c = 0; c < 64; c++) {
+        if (!(sys >> c & 1)) continue;
+        m.labels.push_back(L"Processore " + std::to_wstring(c));
+        menuAdd(m.labels.back().c_str(), M_AFF + c);
+        m.items.back().keep = true;
+    }
+    menuAffChecks();
+    menuPlace(x, y, fromKeyboard, t0);
+}
+
+// Il menu del tasto destro su una riga (o di Menu, Maiusc+F10): se la riga non è selezionata prende lei
+// la selezione; in (x, y) del mouse o, da tastiera, sotto la riga del cursore
+static void menuOpenRows(int x, int y, bool fromKeyboard) {
+    double t0 = nowMs();
+    actCancel();
+    tipHide();
+    if (!fromKeyboard) {
+        int vi = rowAt(x, y);
+        if (vi < 0) return;
+        if (!tableIsSel(A, A.view[(size_t)vi])) rowClick(vi, false, false);
+        else { A.sel = vi; A.cursorMoved = true; }
+    }
+    if (A.view.empty()) return;
+    if (fromKeyboard) {
+        float oy;
+        float ox;
+        tableScrollOffset(A, A, ox, oy);
+        x = (int)(A.nameX + px(ui::GAP_L));
+        y = (int)(A.listTop + tableItemAlong(A, A, A.sel) - oy + UI.rowH);
+    }
+    menuRows((float)x, (float)y, fromKeyboard, t0);
+}
+
+// Un comando, dal menu o dalla tastiera (kKeys): lo stesso codice
+static void runCmd(int id) {
+    switch (id) {
+    case CMD_CLOSE: actCloseCmd(false); break;
+    case CMD_TREE: actCloseCmd(true); break;
+    case CMD_SUSPEND: actSuspend(false); break;
+    case CMD_RESUME: actSuspend(true); break;
+    case CMD_EFFICIENCY: actEfficiency(); break;
+    case CMD_OPEN_PATH: actOpenPath(); break;
+    case CMD_COPY: actCopy(); break;
+    case CMD_ELEVATE: actElevate(); break;
+    case CMD_DETAIL: detailToggle(); break;
+    }
+}
+
+static void appMenuExec(int i) {
+    PopupMenu& m = UI.menu;
+    int id = m.items[i].id;
+    if (m.kind == MENU_PRIO) { menuClose(); actPriority(id - M_PRIO); return; }
+    if (m.kind == MENU_AFF) {
+        if (id == M_AFF + 64) { menuClose(); actAffinity(0, true); return; }
+        m.hot = i;
+        actAffinity(id - M_AFF, false); // il menu resta, con le spunte nuove
+        menuAffChecks();
+        return;
+    }
+    float x = m.x, y = m.y;
+    bool key = g_menuByKey;
+    if (id == CMD_PRIO_MENU) { menuPrio(x, y, key, nowMs()); return; }
+    if (id == CMD_AFF_MENU) { menuAff(x, y, key, nowMs()); return; }
+    menuClose();
+    runCmd(id);
+}

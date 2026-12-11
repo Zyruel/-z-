@@ -6,7 +6,7 @@ misure, testo, movimento, stati di un elemento) sono in `docs/core/DESIGN.md`, l
 comune della suite; qui c'è solo ciò che è di [z]t. Componenti già fatti
 (tabella, barra laterale, anteprima, menu, avvisi, conferma sul posto) si usano come in [z]f.
 
-Le scelte di Zyruel, con il motivo, sono in `locale/scelte-design.md`, sezione "[z]t"; ciò che è
+Le scelte, con il motivo e chi le ha fatte, sono in `locale/scelte-design.md`, sezione "[z]t"; ciò che è
 segnato *Proposta* non è ancora deciso e si guarda a schermo nella sua fase. Cosa si può leggere e
 quanto costa: `docs/z-t/ARCHITETTURA.md`.
 
@@ -61,7 +61,7 @@ servizi) e toglie i suoi quattro fastidi:
 
 - **Barra del titolo:** il nome, ⚙ (opzioni) e i pulsanti di sistema, come la cornice di [z]f;
   niente schede. *Proposta.*
-- **Barra laterale** (scelta di Zyruel): le parti di [z]t come voci, con il conteggio in `C_DIM`
+- **Barra laterale**: le parti di [z]t come voci, con il conteggio in `C_DIM`
   a destra: Processi, Servizi (quelli avviati), App di avvio (quelle accese), Prestazioni. In fondo
   i totali, sempre visibili, con la barra d'uso delle unità di [z]f: CPU, Memoria (in uso su
   totale), I/O, Rete. Un clic su un totale apre Prestazioni. *Proposta: ordine delle voci, totali.*
@@ -76,7 +76,7 @@ servizi) e toglie i suoi quattro fastidi:
 
 ## 4. Processi
 
-Una tabella piatta, con i gruppi (scelta di Zyruel; l'albero padre-figli no). È anche la scheda
+Una tabella piatta, con i gruppi (l'albero padre-figli no). È anche la scheda
 "Dettagli" del task manager di Windows: le sue informazioni sono colonne.
 
 - **Colonne** (menu delle colonne come in [z]f): Nome (icona dell'exe e nome del file), PID, CPU,
@@ -92,7 +92,7 @@ Una tabella piatta, con i gruppi (scelta di Zyruel; l'albero padre-figli no). È
 - **Un processo che non si può aprire** (servizi, csrss, dwm…; `ARCHITETTURA.md`) ha comunque
   nome, PID, CPU, Memoria, I/O e percorso; le celle che non si leggono restano vuote e il tooltip
   dice "Accesso negato · 🛡 per i diritti di amministratore". *Proposta.*
-- **Ordine fermo** (scelta di Zyruel): ordinata per una colonna che cambia (CPU, Memoria, I/O), con
+- **Ordine fermo**: ordinata per una colonna che cambia (CPU, Memoria, I/O), con
   il mouse sulla tabella o un menu aperto da lì i numeri cambiano ma le righe restano al loro
   posto; si riordina quando il mouse esce dalla tabella o con un clic sull'intestazione.
   - mentre l'ordine è fermo, un processo nuovo va in fondo e uno finito resta in `C_FAINT` fino al
@@ -107,46 +107,84 @@ Una tabella piatta, con i gruppi (scelta di Zyruel; l'albero padre-figli no). È
   dei numeri. *Proposta: i valori e i totali.*
 - **Filtro:** digitare filtra subito per nome, descrizione e PID; filtro per colonna su Utente,
   Tipo, Priorità e sulle fasce di CPU e Memoria, con il menu del filtro di [z]f. *Proposta.*
-- **Tooltip** di una riga: percorso, descrizione, riga di comando, utente, avvio, padre.
+- **Tooltip** di una riga: descrizione, percorso, riga di comando, utente, avvio, padre. Solo con il
+  pannello di dettaglio chiuso: aperto, dice già le stesse cose. *Proposta.*
 
 ---
 
 ## 5. Azioni sui processi
 
-Dal menu del tasto destro, dalle scorciatoie (`kShortcuts`) e da "Vai a", sulle righe selezionate.
+Dal menu del tasto destro (anche con Menu e Maiusc+F10) e dalle scorciatoie (`kKeys`), sulle righe
+selezionate.
 
-- **Chiudi** (Canc), prima gentile poi forzata (scelta di Zyruel):
+- **Chiudi** (Canc), prima gentile poi forzata:
   - il primo Canc chiede alle finestre del processo di chiudersi, come un clic sulla loro ×:
-    l'app può chiedere di salvare. Avviso "Chiesto a vivaldi.exe di chiudersi";
+    l'app può chiedere di salvare. Avviso "Chiesto a vivaldi.exe di chiudersi"; la riga dice
+    "Chiusura…" (in `C_DIM`, `C_DIM_SEL` sulla riga selezionata, a destra del nome) finché aspetta;
   - se dopo `CLOSE_WAIT` (2 s) il processo è vivo, o non ha finestre, la riga passa alla **conferma sul
-    posto** del cestino dei preferiti: "Terminare?" in `C_ERR`; il secondo Canc lo termina
-    ("vivaldi.exe terminato"). Uscendo dalla riga, con un altro tasto o con Esc la conferma si
-    annulla. *Proposta: il tempo e le parole;*
-  - **Chiudi l'albero:** il processo con tutti quelli nati da lui, con la stessa conferma.
-- **Sospendi e Riprendi:** un processo sospeso ha CPU vuota e "Sospeso" in `C_DIM` nella colonna
-  CPU. *Proposta: l'aspetto.*
+    posto** del cestino dei preferiti: "Terminare?" in `C_ERR`; il secondo Canc, o un clic su
+    "Terminare?", lo termina ("vivaldi.exe terminato"). *Proposta: il tempo e le parole;*
+  - la conferma si annulla uscendo dalla riga, con un altro tasto, con un clic (anche destro)
+    altrove, con un filtro o un ordine nuovo, o con Esc. Un tasto tenuto premuto non la annulla né
+    la conferma da solo (la ripetizione automatica non conta). Un clic o un Canc termina tutte le
+    righe che la aspettano; [z]t non termina se stesso da fuori: chiude la sua finestra;
+  - **Chiudi l'albero** (Maiusc+Canc): il processo con tutti quelli nati da lui (stesso padre,
+    avviati dopo), con la stessa conferma su ogni riga.
+- **Sospendi e Riprendi:** un processo sospeso (tutti i suoi thread fermi) ha CPU vuota e
+  "Sospeso" in `C_DIM` nella colonna CPU. Il comando del menu è uno solo, "Riprendi" se è sospeso
+  il processo col cursore, e agisce solo sulle righe che cambiano. [z]t non sospende se stesso
+  (avviso), e con una sospensione ancora in corso un'altra non parte (avviso, che dice da quanto se
+  dura oltre `SUSPEND_LATE`). Se tutte le righe sono già nello stato chiesto l'avviso lo dice. *Proposta: l'aspetto.*
 - **Priorità** (sottomenu a scelta sola: Alta, Sopra la norma, Normale, Sotto la norma, Bassa) e
-  **Affinità** (sottomenu con un processore per voce, voci a spunta che non chiudono il menu),
-  **Modalità efficienza** (a spunta). Tempo reale non c'è. *Proposta.*
-- **Apri percorso** (scelta di Zyruel): la cartella dell'exe con l'exe selezionato, nel file
+  **Affinità** (sottomenu con un processore per voce, voci a spunta che non chiudono il menu,
+  e "Tutti i processori"), **Modalità efficienza** (a spunta; accende la modalità efficienza di
+  Windows e la priorità Bassa). Il sottomenu prende il posto del menu, come "Raggruppa per…" in
+  [z]f, e la spunta mostra ciò che ha già il processo col cursore. Tempo reale non c'è. Sono solo nel menu: senza scorciatoia. *Proposta.*
+- **Apri percorso**: la cartella dell'exe con l'exe selezionato, nel file
   explorer predefinito di Windows: [z]f se è attivo "[z]f al posto di Explorer", altrimenti Esplora
-  file.
-- **Copia** (Ctrl+C): le righe selezionate come testo, con le colonne che si vedono. *Proposta.*
+  file. Con i diritti sempre la shell di Windows, mai un programma scritto nel registro
+  dell'utente. Si apre con Ctrl+Invio, e dal collegamento del percorso nel pannello.
+- **Copia** (Ctrl+C): le righe selezionate come testo, con le colonne che si vedono, separate da
+  tabulazioni. *Proposta.*
 - **Un'azione che non riesce** (processo di un altro utente, elevato, protetto) dà l'errore con
-  `notice`: "Accesso negato a csrss.exe"; niente finestre.
-- **Diritti** (scelta di Zyruel: su richiesta): [z]t parte senza diritti di amministratore. Lo
-  scudo 🛡 nella barra in fondo, in `C_DIM`, apre la richiesta di Windows e riapre [z]t con i
-  diritti, nella stessa parte e con lo stesso filtro; con i diritti lo scudo è in `C_ACCENT` e non
-  fa niente. Anche nel menu ("Riavvia come amministratore"). *Proposta: lo scudo e dove sta.*
+  `notice`: "Accesso negato a csrss.exe"; niente finestre. Con più righe l'avviso dice quante non
+  sono riuscite.
+- **Diritti** (su richiesta, non sempre né mai): [z]t parte senza diritti di amministratore. Lo
+  scudo 🛡 nella barra in fondo, all'estremo destro, in `C_DIM` (tooltip "Diritti di
+  amministratore"), apre la richiesta di Windows e riapre [z]t con i diritti, nella stessa parte
+  e con lo stesso filtro; con i diritti lo scudo è in `C_ACCENT` e un clic dà solo l'avviso "[z]t
+  ha già i diritti di amministratore". Anche nel menu ("Riavvia come amministratore"). Se si
+  rifiuta la richiesta, un avviso lo dice e [z]t resta com'è. *Proposta: lo scudo e dove sta.*
+  - **Finestra con i diritti e UIPI:** Windows non lascia a un'app senza diritti mandare messaggi a
+    una con i diritti (UIPI). Una copia di [z]t senza diritti, aperta quando ce n'è una con i
+    diritti, la trova (il mutex non si apre) ma non può portarla davanti. L'istanza con i diritti
+    ha un'altra cartella dei dati se l'utente dell'elevazione è un altro.
+  - La nuova istanza aspetta che la vecchia si chiuda (fino a `ELEVATE_WAIT`, 5 s: argomento
+    `--dopo=<pid>`), così non vede una "finestra già aperta"; il filtro passa con `--filtro=`.
 
 ---
 
 ## 6. Pannello di dettaglio e file aperti
 
-- **Dettaglio** della riga col cursore, come l'anteprima di [z]f: icona grande, nome, descrizione,
-  percorso (collegamento: Apri percorso), riga di comando, utente, avvio, padre e figli
-  (collegamenti: portano il cursore lì), CPU e Memoria degli ultimi 60 secondi in piccolo, servizi
-  ospitati, connessioni, **file aperti**. *Proposta.*
+- **Dettaglio** della riga col cursore, come l'anteprima di [z]f, dall'alto:
+  - icona, nome, descrizione ed editore (dalla versione dell'exe), PID;
+  - percorso (collegamento: Apri percorso), "Comando" (la riga di comando, fino a 4 righe), utente,
+    avvio;
+  - padre e figli (collegamenti: portano il cursore lì; "+ 10 altri" oltre sei), priorità, servizi
+    ospitati, connessioni TCP;
+  - CPU e Memoria degli ultimi 60 secondi in piccolo, poi i **file aperti**.
+
+  Aspetto: le etichette e la descrizione in `C_DIM`, i valori in `C_TEXT`; l'editore e il valore che non si legge
+  ("—") in `C_FAINT`; i collegamenti in `C_ACCENT`, sottolineati in `C_TEXT` col mouse sopra e con
+  la mano; il bordo a sinistra `C_LINE` (`C_SEL_EDGE` sotto il mouse o trascinandolo, con il
+  cursore ↔); i grafici su `C_INPUT` con le barre in `C_ACCENT` all'85%. Tooltip del percorso
+  ("Apri percorso", con la scorciatoia), dei collegamenti ("Vai al processo") e del bordo.
+
+  Ciò che non si legge (un processo protetto) è "—"; la riga di comando che non si può leggere dice
+  "Accesso negato" in `C_FAINT`. Le letture lente stanno su un thread, con una
+  cache per processo: il pannello mostra subito ciò che c'è e il resto arriva dopo. *Proposta.* Non
+  ancora fatti: l'icona grande (il motore non ne ha di più grandi di quella della riga) e i file
+  aperti.
 - **File aperti da un processo:** i file su disco che tiene aperti, letti a richiesta (si apre la
   sezione), solo per i processi dell'utente senza i diritti.
 - **Chi tiene aperto un file:** un percorso scritto nel filtro, o un file trascinato su [z]t (anche

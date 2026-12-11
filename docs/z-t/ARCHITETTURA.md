@@ -43,7 +43,7 @@ componenti del motore (`core/`) sono descritti in `docs/z-f/ARCHITETTURA.md`.
 - **La tabella** è quella del motore: `App` eredita `TableState`, `TableLayout`, `TableLines`,
   `TableFilterBar` e `TableWin`; la sorgente delle righe è `ProcRows` (confronto per colonna, poi
   nome, poi PID; testo del filtro: nome o PID). Le colonne sono `kColDefs`, le larghezze e l'ordine
-  si salvano in `impostazioni.txt` (`ordine`, `ordine_decrescente`; le larghezze `colonna_<chiave>`
+  si salvano in `impostazioni.txt` (`ordine`, `ordine_decrescente`, `dettaglio`, `dettaglio_larghezza`; le larghezze `colonna_<chiave>`
   le scrive il motore, `tableColsSettingsText`). Del motore sono anche la barra di scorrimento
   (`tableScrollBarDown`/`Move`/`End`/`Draw`) e i tooltip del titolo di una colonna e del campo del
   filtro (`tableTipHeadAt`, `tableFilterFieldAt`, poi `tableTipSort` e `tableTipFilter` in
@@ -51,19 +51,88 @@ componenti del motore (`core/`) sono descritti in `docs/z-f/ARCHITETTURA.md`.
 - **Il disegno** (`render.cpp`) è virtualizzato: solo le righe in vista, i numeri a destra, uno
   zero come cella vuota (`procCell`), le righe finite in `C_FAINT`, il cursore solo con la finestra
   attiva.
+- **Le azioni** (`azioni.cpp`) girano sul thread dell'interfaccia: sono chiamate che tornano
+  subito (`OpenProcess` con il solo accesso che serve, `TerminateProcess`, `SetPriorityClass`,
+  `SetProcessAffinityMask`, `SetProcessInformation` per la modalità efficienza, `PostMessage`
+  WM_CLOSE alle finestre di primo livello trovate con `EnumWindows`) e `actEach` ne misura il tempo
+  (oltre `LOG_ACT`, 4 ms, va nel registro; F12 ha la riga "azione"). Si agisce sulle righe scelte
+  (`actRows`: indici di riga ricalcolati a ogni azione, mai tenuti tra due frame); l'esito si conta
+  (`ActRes`) e `actReport` dà un solo avviso. Ciò che può bloccarsi va su un thread (sotto).
+  - **Sospendi e Riprendi** (`NtSuspendProcess`/`NtResumeProcess` da ntdll con `GetProcAddress`)
+    aspettano i thread di ogni processo: vanno su un thread (`suspendRun`, con una copia di PID, ora
+    di avvio, chiave e nome: mai `A.procs` da lì) e `onSuspendDone` mette lo stato e l'avviso.
+  - **Un solo lavoro per volta** (`g_susBusy`): `Proc::suspended` cambia a lavoro finito, e due
+    Sospendi di fila sospenderebbero due volte. Dopo l'esito la lettura non lo cambia per
+    `SUSPEND_HOLD` (`Proc::susHold`): una già partita è di prima. [z]t non sospende se stesso.
+    Misura: F12 "sospendi (thread)", registro oltre `LOG_SUSPEND` (50 ms).
+  - **Chiudi in due tempi:** `Proc::act` è `ACT_NONE`, `ACT_CLOSING` (WM_CLOSE mandato, il
+    `TIMER_CLOSE` aspetta `CLOSE_WAIT`) o `ACT_CONFIRM` ("Terminare?"). Alla scadenza `actAlive`
+    (`GetExitCodeProcess`) dice se il processo c'è ancora; senza finestre si passa subito alla
+    conferma. L'albero è "stesso padre, avviato dopo" (`procIsChild`: i PID si riusano, la sola
+    `ppid` non basta). `actCloseTimer` misura `actAlive` come le altre azioni.
+  - **La conferma:** un secondo Canc o un clic su "Terminare?" chiama `actTerminate` (tutte le righe
+    in conferma; [z]t stesso chiude la sua finestra); qualunque altra cosa (tasto, clic anche
+    destro, cursore, filtro, ordine) `actCancel`. La ripetizione automatica (bit 30 di `lParam`)
+    non conta per i comandi che cambiano stato.
+  - **Sospeso:** si legge dalla stessa lettura: tutti i thread in attesa con motivo "Suspended"
+    (`NtThread`, 80 byte dopo `SYSTEM_PROCESS_INFORMATION`); la priorità di base (`kPrioBase`: 4, 6,
+    8, 10, 13) dice il livello mostrato.
+  - **Apri percorso** e **diritti** su un thread (`ZF_WORK`, risultato con `WM_APP_ACTDONE`): la
+    prima legge `Directory\shell` in HKCU e, se il predefinito è [z]f, lancia `z-f.exe /select,…`,
+    altrimenti (e sempre con i diritti: la chiave in HKCU la può riscrivere un programma senza diritti)
+    `SHOpenFolderAndSelectItems`; la seconda è `ShellExecuteEx` con `runas`, che si
+    ferma sulla richiesta di Windows. Se riesce, la vecchia istanza si chiude da sola (WM_CLOSE);
+    la nuova aspetta il suo processo (`--dopo=`, `ELEVATE_WAIT`) e parte con `--filtro=`.
+  - **Il menu** (`menuProc`, il processo del cursore): una voce per azione con la sua scorciatoia
+    (`kKeys` → `shortcutFor`); "Priorità…" e "Affinità…" aprono un secondo menu al posto del primo.
+    Dopo il clic su una voce il secondo clic di un doppio clic non conta (`g_menuClickAt`), salvo su
+    una voce a spunta che lascia il menu aperto (`g_menuKeepOpen`: conta due volte); chiuso il menu,
+    `menuAfter` rimette hover e ordine fermo in pari col mouse.
+  - **I tasti del menu:** il tasto che ha chiuso il menu (`g_menuKeyHeld`) e il tasto Menu non
+    agiscono con la ripetizione automatica; Maiusc+F10 è un tasto di sistema (`WM_SYSKEYDOWN`, e
+    `WM_SYSKEYUP` di F10 e Alt non va a `DefWindowProc`).
+- **Il pannello di dettaglio** (`dettaglio.cpp`): occupa a destra `detWidth` (`DETAIL_W`, bordo
+  trascinabile tra `DETAIL_MIN` e `DETAIL_MAX` della finestra; `detailPlace` dà il bordo destro
+  alla tabella). I collegamenti (padre, figli) tengono la chiave del processo, non la riga: le
+  righe si compattano tra un frame e il clic.
+  - Ciò che costa sta su un thread (`detailRun`, `ZF_WORK`): descrizione ed editore dalla versione
+    dell'exe, utente dal token, riga di comando (`NtQueryInformationProcess`, classe 60), servizi
+    ospitati (`EnumServicesStatusEx`), connessioni TCP (`GetExtendedTcpTable`). `version.dll` e
+    `iphlpapi.dll` si caricano una volta sul thread, solo da System32, alla prima lettura: dopo il
+    primo frame (il cursore e `DETAIL_DELAY`), mai prima. Il processo si apre con `actOpenId`, che
+    controlla l'ora di avvio: un PID riusato non dà i dati di un altro.
+  - Una richiesta per volta (`detAsked`, la prossima in `detQueued`: quella del pannello vale più di
+    quella di un tooltip), dopo `DETAIL_DELAY` (80 ms) dall'ultimo spostamento del cursore, con una
+    cache per chiave (64 voci) rinnovata dopo `DETAIL_REFRESH` (5 s).
+  - I grafici di CPU e Memoria sono i 60 campioni (`HIST_N`) che `onProcs` scrive in `cpuH`/`memH` a
+    ogni giro con differenze.
+  - Percorso e riga di comando si spezzano in righe misurando un carattere alla volta (fino a
+    `DETAIL_WRAP_MAX`): il risultato si ricorda (`detWrap`, `DETAIL_WRAP_MEMO` voci) con testo,
+    larghezza, carattere e scala nella chiave.
+  - Il tooltip di una riga (`TIP_PROC`, a pannello chiuso) prende descrizione, comando e utente dalla
+    stessa cache: se mancano `appTipWait` li chiede e il tooltip aspetta al più `TIP_INFO_WAIT`;
+    `onDetail` lo mostra appena arrivano. Il percorso e i collegamenti del pannello, e il suo bordo,
+    hanno il loro tooltip (`TIP_DET_PATH`, `TIP_DET_LINK`, `TIP_DET_EDGE`).
 
-*Misurato* (10/12/2026, build di prova MSVC, `z-t-dev.exe --prova-avvio`, 3 avvii, 315–318 processi,
-lo stesso PC delle misure qui sotto):
+*Misurato* (10/12/2026, build di prova MSVC con il pannello aperto, `z-t-dev.exe --prova-avvio` e
+prove a schermo con i processi di `prove\processo-prova.cpp`, 315–318 processi):
 
-- contenuto a schermo 47 ms dall'avvio, prima lettura consegnata a 40 ms (il primo avvio dopo la
-  compilazione, a freddo, 89 e 81 ms);
-- un giro sul thread 4,6–4,7 ms, di cui `NtQuerySystemInformation` 4,5–4,7 ms: la parte di [z]t
+- contenuto a schermo 37–51 ms dall'avvio, prima lettura consegnata a 32–40 ms (il primo avvio dopo
+  la compilazione, a freddo, 89 e 81 ms);
+- un giro sul thread 4,0–4,7 ms, di cui `NtQuerySystemInformation` quasi tutto: la parte di [z]t
   (differenze, percorsi delle righe nuove) è sotto 0,1 ms. La chiamata costa 1,2 ms ripetuta
   subito, 4,3–4,5 ms una volta al secondo o ogni 250 ms (programma di prova a parte): è il costo
   "a freddo" di Windows, non del buffer;
-- la presa sul thread dell'interfaccia 0,08 ms, il frame 0,04–0,05 ms di mediana (0,05 al 90%);
+- la presa sul thread dell'interfaccia 0,08 ms, il frame 0,06 ms di mediana (0,08 al 90%, 0,15–0,18
+  al 99%);
 - ridotta a icona: 4,6–7,2 milioni di cicli in 5 s, contro 170–240 milioni con la finestra aperta
-  (`QueryProcessCycleTime`).
+  (`QueryProcessCycleTime`);
+- azioni e dettaglio (F12, "azione", "dettaglio (thread)", "dettaglio (disegno)"): un'azione sul
+  thread dell'interfaccia 0,03 ms, una sospensione sul suo thread 0,03 ms (con processi di prova
+  piccoli: con processi grandi e tanti thread costa di più, per questo sta su un thread), una
+  lettura del dettaglio 1,2 ms sul thread, il disegno del pannello 0,02 ms (0,04 al peggio). Nel
+  registro nessuna riga di "azione sui processi lenta" (4 ms) né di "dettaglio lento" (300 ms).
+  Il solo messaggio lento (25–32 ms) è la prima presa con le icone.
 
 Il registro `z-t-log.txt` scrive un giro sul thread oltre `LOG_READ` (8 ms) e una presa oltre
 `LOG_MERGE` (4 ms); F12 mostra lettura, "di cui Windows", presa e ordine fermo o libero, e a ogni
@@ -75,11 +144,13 @@ apertura e chiusura azzera i peggiori (`statsToggle`, e `appStatsReset` per lett
 | --- | --- |
 | `app/z-t/z-t.cpp` | unity build: i file di `core/` (con gli avvisi di funzioni inutilizzate spenti solo per loro, con zig) e i moduli di [z]t |
 | `app/z-t/id.h`, `risorse.h`, `z-t.rc` | nome, versione, prefisso dei tag, cartella dei dati; l'icona (per ora quella di [z]f) |
-| `app/z-t/messaggi.h` | i messaggi dei thread (`WM_APP_PROCS`, `WM_APP_SETLOAD`) |
+| `app/z-t/messaggi.h` | i messaggi dei thread (`WM_APP_PROCS`, `WM_APP_SETLOAD`, `WM_APP_DETAIL`, `WM_APP_ACTDONE`) |
 | `app/z-t/theme.h` | misure e tempi di [z]t: larghezze delle colonne, periodi della lettura, soglie del registro |
 | `app/z-t/app.h` | `Proc`, le colonne (`kColDefs`), lo stato della finestra `App`, le dichiarazioni anticipate |
 | `app/z-t/procs.cpp` | la lettura sul thread, la presa, la sorgente delle righe, l'ordine fermo |
-| `app/z-t/render.cpp` | misure della finestra (`layout`), righe, barra in fondo, frame |
+| `app/z-t/azioni.cpp` | chiudi (gentile, conferma sul posto, albero), sospendi, priorità, affinità, efficienza, apri percorso, copia, diritti, menu del tasto destro |
+| `app/z-t/dettaglio.cpp` | il pannello di dettaglio: letture sul thread, cache, disegno, collegamenti, bordo trascinabile |
+| `app/z-t/render.cpp` | misure della finestra (`layout`), righe, barra in fondo con lo scudo, frame |
 | `app/z-t/input.cpp` | mouse, tastiera, scorciatoie, timer, richiami del motore, impostazioni |
 | `app/z-t/main.cpp` | istanza unica, avvio, impostazioni, la prova d'avvio (`--prova-avvio`) |
 
@@ -142,7 +213,7 @@ niente: apre processi, servizi e chiavi solo per sapere se l'accesso c'è.
 
 ## Cosa chiede al motore
 
-Per il piano del motore (prompt 065): ciò che [z]t usa di [z]f, oltre a finestra, cornice, tema,
+Per il piano del motore: ciò che [z]t usa di [z]f, oltre a finestra, cornice, tema,
 ciclo dei messaggi, F12, registro dei rallentamenti, impostazioni con `saveDataAsync`, `notice` e
 aggiornamento con il prefisso `z-t-v`.
 
@@ -159,8 +230,12 @@ aggiornamento con il prefisso `z-t-v`.
 - **Pannello di dettaglio** a destra come l'anteprima: righe etichetta e valore (`tipRow`,
   `fileRows`), collegamenti, sezioni che si aprono e leggono a richiesta.
 - **Menu** con sottomenu, scelta sola e voci a spunta che non chiudono (`MenuItem::keep`).
-- **Conferma sul posto** (oggi nel cestino dei preferiti e nei profili) come componente: una riga
-  in `C_ERR` con la domanda, il secondo gesto conferma, uscire o Esc annulla.
+- **Conferma sul posto:** una riga in `C_ERR` con la domanda, il secondo gesto conferma, uscire o
+  Esc annulla. Il motore non ha il componente: [z]t ha il suo in `azioni.cpp` (`Proc::act`,
+  `kConfirmText`, `actCancel`), con `IC_SHIELD` (lo scudo, `0xEA18` del font di icone) in `theme.h`.
+- **Copie locali di [z]t di pezzi che [z]f ha già:** l'a capo del pannello (`detWrapRaw`, un
+  carattere alla volta, con la sua memo) e l'avviso d'errore delle copie negli appunti (il ramo di
+  `WM_APP_CLIPSET`, come `onClipSet` di [z]f).
 - **Lavoro periodico** nel componente dei thread: `WorkEvery` in `core/work.h` (la lettura dei
   processi).
 - **Icone degli exe** da `icons.cpp` per percorso, e la descrizione dalla versione dell'exe, letta

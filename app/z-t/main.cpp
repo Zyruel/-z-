@@ -26,7 +26,11 @@ static void onSetLoad(SetLoad* raw) {
 static HANDLE g_instance = nullptr;
 static bool otherInstance() {
     g_instance = CreateMutexW(nullptr, FALSE, L"Local\\" ZF_ID L"-istanza");
-    if (!g_instance || GetLastError() != ERROR_ALREADY_EXISTS) return false;
+    // Il [z]t con i diritti ha creato il mutex con la sicurezza di chi è elevato: uno senza diritti non
+    // lo apre (accesso negato), e questo vuol dire che c'è (DESIGN §5, "Diritti"). Gli manda la richiesta
+    // di venire avanti, ma Windows (UIPI) non lascia passare i messaggi dal livello basso all'alto: la
+    // finestra può restare dov'è
+    if (!g_instance ? GetLastError() != ERROR_ACCESS_DENIED : GetLastError() != ERROR_ALREADY_EXISTS) return false;
     HWND w = nullptr;
     ULONGLONG until = GetTickCount64() + ui::FWD_WAIT;
     while (!(w = FindWindowW(ZF_ID, nullptr)) && GetTickCount64() < until) Sleep(ui::FWD_POLL);
@@ -49,8 +53,18 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
     QueryPerformanceFrequency(&f);
     g_qpcFreq = (double)f.QuadPart;
     Probe probe;
-    for (int i = 1; i < __argc; i++)
-        if (__wargv && !wcscmp(__wargv[i], L"--prova-avvio")) probe.on = true;
+    std::wstring startFilter;
+    for (int i = 1; i < __argc; i++) {
+        if (!__wargv) break;
+        if (!wcscmp(__wargv[i], L"--prova-avvio")) probe.on = true;
+        else if (!wcsncmp(__wargv[i], L"--filtro=", 9)) startFilter = __wargv[i] + 9;
+        // --dopo=<pid>: il [z]t che ha chiesto i diritti è ancora aperto; si aspetta che finisca (e
+        // abbia scritto impostazioni.txt, e lasciato il mutex dell'istanza unica), al più ELEVATE_WAIT
+        else if (!wcsncmp(__wargv[i], L"--dopo=", 7)) {
+            HANDLE prev = OpenProcess(SYNCHRONIZE, FALSE, (DWORD)_wtoi(__wargv[i] + 7));
+            if (prev) { WaitForSingleObject(prev, ui::ELEVATE_WAIT); CloseHandle(prev); }
+        }
+    }
     if (otherInstance()) return 0;
     d3dPreloadStart();
     hitchLog("--- avvio", GetCurrentProcessId(), 0);
@@ -65,6 +79,16 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
     tableWinInit(kCols, *t_app); // larghezze della prima volta; impostazioni.txt le cambia dopo
     t_app->sortCol = COL_CPU;    // ordine predefinito: CPU dal più alto (DESIGN §4)
     t_app->sortDesc = true;
+    t_app->filter = startFilter; // il filtro di chi ha chiesto i diritti
+    { // con i diritti di amministratore? (il token di questo processo, una chiamata)
+        HANDLE tok = nullptr;
+        if (OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &tok)) {
+            TOKEN_ELEVATION el = {};
+            DWORD n = 0;
+            if (GetTokenInformation(tok, TokenElevation, &el, sizeof(el), &n)) t_app->elevated = el.TokenIsElevated != 0;
+            CloseHandle(tok);
+        }
+    }
     t_ui = t_app;
     coreStateNew();
     UI.inst = inst;

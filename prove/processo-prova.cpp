@@ -1,0 +1,96 @@
+// Processi di prova per [z]t (prompt 073): chiudere, terminare, sospendere, priorità, affinità, albero.
+// Le prove di [z]t agiscono solo su questi, mai sui processi di chi usa il PC: si riconoscono dal nome
+// (processo-prova.exe) e finiscono da soli dopo 15 minuti.
+//
+// Uso:  processo-prova.exe dorme|ignora|chiude|albero
+//   dorme   nessuna finestra, aspetta
+//   ignora  una finestra "z-t prova ignora" che non si chiude con WM_CLOSE (chiede la conferma di [z]t)
+//   chiude  una finestra "z-t prova chiude" che si chiude con WM_CLOSE (la chiusura gentile)
+//   albero  aspetta e lancia un figlio "albero2", che lancia un nipote "dorme": padre, figlio, nipote
+//   protetto  come dorme, ma nega a tutti di terminarlo, sospenderlo e cambiargli priorità e affinità:
+//           il caso "senza diritti" (accesso negato). Finisce quando esiste build\processo-prova.fine
+//
+// Compilare (da Bash, nella cartella del progetto):  cmd //c '.\build.bat prova prove\processo-prova.cpp user32.lib advapi32.lib'
+#define NOMINMAX
+#include <windows.h>
+#include <aclapi.h>
+#include <wchar.h>
+
+static const wchar_t* g_mode = L"dorme";
+static LRESULT CALLBACK proc(HWND h, UINT m, WPARAM w, LPARAM l) {
+    if (m == WM_CLOSE) {
+        if (!wcscmp(g_mode, L"ignora")) return 0; // non si chiude: serve terminarlo
+        DestroyWindow(h);
+        return 0;
+    }
+    if (m == WM_DESTROY) { PostQuitMessage(0); return 0; }
+    return DefWindowProcW(h, m, w, l);
+}
+
+static void spawn(const wchar_t* mode) {
+    wchar_t exe[MAX_PATH * 2], cmd[MAX_PATH * 2 + 32];
+    GetModuleFileNameW(nullptr, exe, MAX_PATH * 2);
+    _snwprintf(cmd, MAX_PATH * 2 + 31, L"\"%s\" %s", exe, mode);
+    STARTUPINFOW si = { sizeof(si) };
+    PROCESS_INFORMATION pi = {};
+    if (CreateProcessW(nullptr, cmd, nullptr, nullptr, FALSE, CREATE_NO_WINDOW, nullptr, nullptr, &si, &pi)) { CloseHandle(pi.hProcess); CloseHandle(pi.hThread); }
+}
+
+// Il file che dice di finire (lo crea prove\zt-prova.py "fine"): un processo "protetto" non si può
+// terminare da fuori, ed è il solo modo di toglierlo prima dei 15 minuti
+static bool stopFile() {
+    wchar_t exe[MAX_PATH * 2];
+    GetModuleFileNameW(nullptr, exe, MAX_PATH * 2);
+    wchar_t* dot = wcsrchr(exe, L'.');
+    if (dot) *dot = 0;
+    wcscat_s(exe, L".fine");
+    return GetFileAttributesW(exe) != INVALID_FILE_ATTRIBUTES;
+}
+
+// "protetto": il processo nega a tutti terminarlo, sospenderlo e cambiargli priorità e affinità (una ACE
+// di rifiuto sul suo oggetto): il caso "senza diritti" di [z]t senza toccare i processi di nessuno
+static void protect() {
+    SID_IDENTIFIER_AUTHORITY world = SECURITY_WORLD_SID_AUTHORITY;
+    PSID everyone = nullptr;
+    if (!AllocateAndInitializeSid(&world, 1, SECURITY_WORLD_RID, 0, 0, 0, 0, 0, 0, 0, &everyone)) return;
+    EXPLICIT_ACCESSW ea = {};
+    ea.grfAccessPermissions = PROCESS_TERMINATE | PROCESS_SUSPEND_RESUME | PROCESS_SET_INFORMATION | PROCESS_SET_QUOTA;
+    ea.grfAccessMode = DENY_ACCESS;
+    ea.grfInheritance = NO_INHERITANCE;
+    ea.Trustee.TrusteeForm = TRUSTEE_IS_SID;
+    ea.Trustee.TrusteeType = TRUSTEE_IS_WELL_KNOWN_GROUP;
+    ea.Trustee.ptstrName = (LPWSTR)everyone;
+    PACL acl = nullptr;
+    if (SetEntriesInAclW(1, &ea, nullptr, &acl) == ERROR_SUCCESS)
+        SetSecurityInfo(GetCurrentProcess(), SE_KERNEL_OBJECT, DACL_SECURITY_INFORMATION, nullptr, nullptr, acl, nullptr);
+}
+
+int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
+    if (__argc > 1) g_mode = __wargv[1];
+    if (!wcscmp(g_mode, L"protetto")) protect();
+    if (!wcscmp(g_mode, L"albero")) spawn(L"albero2");
+    else if (!wcscmp(g_mode, L"albero2")) spawn(L"dorme");
+    if (!wcscmp(g_mode, L"ignora") || !wcscmp(g_mode, L"chiude")) {
+        WNDCLASSW wc = {};
+        wc.lpfnWndProc = proc;
+        wc.hInstance = inst;
+        wc.lpszClassName = L"zt-prova";
+        wc.hbrBackground = (HBRUSH)(COLOR_WINDOW + 1);
+        RegisterClassW(&wc);
+        CreateWindowExW(0, L"zt-prova", !wcscmp(g_mode, L"ignora") ? L"z-t prova ignora" : L"z-t prova chiude", WS_OVERLAPPEDWINDOW | WS_VISIBLE,
+                        40, 40, 260, 120, nullptr, nullptr, inst, nullptr);
+        ULONGLONG until = GetTickCount64() + 15 * 60 * 1000;
+        MSG m;
+        for (;;) { // ogni mezzo secondo si guarda il file che dice di finire
+            while (PeekMessageW(&m, nullptr, 0, 0, PM_REMOVE)) {
+                if (m.message == WM_QUIT) return 0;
+                TranslateMessage(&m);
+                DispatchMessageW(&m);
+            }
+            if (GetTickCount64() > until || stopFile()) return 0;
+            MsgWaitForMultipleObjects(0, nullptr, FALSE, 500, QS_ALLINPUT);
+        }
+    }
+    for (ULONGLONG until = GetTickCount64() + 15 * 60 * 1000; GetTickCount64() < until && !stopFile();) Sleep(500);
+    return 0;
+}

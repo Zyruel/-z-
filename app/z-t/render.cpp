@@ -13,7 +13,7 @@ static void layout() {
     float W = (float)G.w, H = (float)G.h;
     A.headY = UI.tabH;
     A.listX = 0;
-    A.listR = W;
+    A.listR = detailPlace(W); // a destra il pannello di dettaglio, se c'è (DESIGN §3)
     A.listTop = A.headY + UI.rowH;
     A.footY = H;
     A.listH = std::max(0.0f, H - UI.statusH - A.listTop);
@@ -73,7 +73,16 @@ static void drawRows(double dt, double now) {
         }
         tableItemBgDraw(A, A, i, bpX, y, bpW, rh);
         drawProcIcon(p, A.iconX, y + floorf((rh - iconS) * 0.5f), k, now);
-        drawText(A.nameX, y + textOff, p.name, fadeA(p.gone ? C_FAINT : C_TEXT, k), A.nameEnd);
+        // "Chiudi" in corso (DESIGN §5): la domanda a destra del nome, che si accorcia per lasciarle posto
+        float nEnd = A.nameEnd;
+        if (p.act) {
+            const wchar_t* lab = p.act == ACT_CONFIRM ? kConfirmText : kClosingText;
+            float w = (float)textWidth(lab, (int)wcslen(lab));
+            uint32_t dimSel = tableIsSel(A, A.view[i]) ? C_DIM_SEL : C_DIM; // la riga in chiusura è quasi sempre selezionata
+            drawText(nEnd - w, y + textOff, lab, (int)wcslen(lab), fadeA(p.act == ACT_CONFIRM ? C_ERR : dimSel, k));
+            nEnd -= w + px(ui::GAP_M);
+        }
+        drawText(A.nameX, y + textOff, p.name, fadeA(p.gone ? C_FAINT : C_TEXT, k), nEnd);
         uint32_t dimC = p.gone ? C_FAINT : tableIsSel(A, A.view[i]) ? C_DIM_SEL : C_DIM; // sul blu della selezione C_DIM non si legge
         for (int c : kColOrder) {
             if (A.colWd[c] <= 0) continue;
@@ -93,10 +102,18 @@ static void drawRows(double dt, double now) {
 // La barra in fondo (DESIGN §3): i contatori a destra, il filtro (del motore) a sinistra, e dopo il
 // filtro l'avviso, troncato prima dei contatori (come in [z]f)
 static void drawFoot(double dt) {
-    float y0 = A.footY - UI.statusH, W = A.listR;
+    float y0 = A.footY - UI.statusH, W = (float)G.w; // la barra è larga quanto la finestra, anche col pannello di dettaglio
     drawBarBand(0, W, y0, UI.statusH);
     float ty = y0 + floorf((UI.statusH - F.lineH) * 0.5f);
     float right = W - UI.padX;
+    // Lo scudo dei diritti all'estremo destro (DESIGN §5): C_DIM, C_ACCENT con i diritti già presi
+    A.shW = UI.statusH;
+    A.shX = right - A.shW;
+    hoverFadeUpdate(A.shFade, A.shHover && !A.elevated ? 0 : -1, dt);
+    float sa = hoverAlpha(A.shFade, 0);
+    if (sa > 0) rrect(A.shX, y0 + px(ui::GAP_XS), A.shW, UI.statusH - px(ui::GAP_XS) * 2, px(ui::R_S), fadeA(C_HOVER, sa)); // come il pulsante della barra in fondo di [z]f (drawBarView)
+    drawUiIcon(A.shX, y0, A.shW, UI.statusH, ui::IC_SHIELD, A.elevated ? C_ACCENT : A.shHover ? C_TEXT : C_DIM);
+    right = A.shX - px(ui::GAP_M);
     if (A.loaded) {
         // Le righe che si vedono, anche quelle finite in attesa del riordino: lo stesso numero del
         // suggerimento del filtro
@@ -120,11 +137,33 @@ static void appFrameBegin(double dt) {
         if (A.scrollY != A.scrollTarget) UI.animActive = true;
     }
     hoverFollow();
+    detailTrack(); // il cursore è su un altro processo: il dettaglio si chiede quando si ferma
 }
 
 static void appDrawWindow(double dt, double now) {
     float W = (float)G.w, H = (float)G.h;
     drawRows(dt, now);
+    double dt0 = nowMs();
+    drawDetail(dt);
+    if (A.detW > 0) {
+        A.detDrawMs = nowMs() - dt0;
+        A.detDrawMax = std::max(A.detDrawMax, A.detDrawMs);
+    } else {
+        A.detDrawMs = 0; // chiuso: niente da misurare, e non resta il valore di quando era aperto
+    }
+    // I collegamenti e il bordo sono cambiati sotto il mouse fermo (una freccia, il pannello che si apre o
+    // si chiude): la sottolineatura e il cursore seguono quelli di questo frame. Windows rimanda
+    // WM_SETCURSOR solo se il mouse si muove: si chiede da qui
+    if (A.mx >= 0 && !appBusy() && !UI.menu.open) {
+        int lk = detLinkAt((int)A.mx, (int)A.my);
+        bool eh = detEdgeAt((int)A.mx, (int)A.my);
+        if (lk != A.detLinkHover || eh != A.detEdgeHover) {
+            A.detLinkHover = lk;
+            A.detEdgeHover = eh;
+            UI.dirty = true;
+            PostMessageW(UI.hwnd, WM_SETCURSOR, (WPARAM)UI.hwnd, MAKELPARAM(HTCLIENT, WM_MOUSEMOVE));
+        }
+    }
     // L'intestazione, dopo le righe: le copre quando scorrono
     rect(A.listX, A.headY, A.listR - A.listX, UI.rowH, C_HEADER);
     rect(A.listX, A.headY + UI.rowH - 1, A.listR - A.listX, 1, C_LINE);

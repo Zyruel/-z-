@@ -1,12 +1,16 @@
 // [z]t — tastiera, mouse e messaggi della finestra; i richiami del motore che riguardano l'input,
 // le impostazioni, il menu e il tooltip (core/app-richiami.h).
 
-enum { TIMER_NOTICE = 1, TIMER_UNFREEZE }; // l'avviso scade; l'ordine fermo dopo i tasti finisce
-enum { CMD_SELECT_ALL = 1, CMD_FILTER_CLEAR }; // i comandi della tabella delle scorciatoie
-
+// I timer e i comandi (CMD_*, gli id del menu) sono in app.h. Tasti del menu e della tastiera: i comandi
+// con K(…) li esegue shortcutCmd → runCmd (azioni.cpp), lo stesso codice della voce di menu
 static Shortcut kKeys[] = {
     { { { L"↑ · ↓ · PagSu · PagGiù", 0 }, { L"Home · Fine", 0 } }, L"Sposta il cursore (con Shift: seleziona)" },
     { { K(CMD_SELECT_ALL, KC, 'A') }, L"Seleziona tutti i processi che si vedono" },
+    { { K(CMD_CLOSE, 0, VK_DELETE) }, L"Chiudi i processi scelti; di nuovo, se non si chiudono: terminali" },
+    { { K(CMD_TREE, KS, VK_DELETE) }, L"Chiudi i processi scelti e quelli nati da loro" },
+    { { K(CMD_COPY, KC, 'C') }, L"Copia le righe scelte" },
+    { { K(CMD_OPEN_PATH, KC, VK_RETURN) }, L"Apri la cartella del processo" },
+    { { K(CMD_DETAIL, KA, 'P') }, L"Mostra o nasconde il pannello di dettaglio" },
     { { { L"Digitare", 0 } }, L"Filtra per nome o PID" },
     { { { L"Esc", CMD_FILTER_CLEAR } }, L"Svuota il filtro" }, // a mano (dipende dal contesto), con l'id per shortcutsOf
     { { { L"Ctrl+/−", 0 } }, L"Cambia la dimensione del testo" },
@@ -22,6 +26,17 @@ static bool inHead(int x, int y) { return !statsCovers(x, y) && y >= A.headY && 
 static bool inList(int x, int y) { return !statsCovers(x, y) && y >= A.listTop && y < A.listTop + A.listH && x >= A.listX && x < A.listR; }
 // La tabella, per l'ordine fermo: intestazione, righe e barra di scorrimento
 static bool inTable(int x, int y) { return inHead(x, y) || inList(x, y); }
+// Il punto è sulla domanda "Terminare?" di una riga (DESIGN §5: anche un clic la conferma)
+static bool confirmAt(int x, int y) {
+    int vi = rowAt(x, y);
+    if (vi < 0 || A.procs[A.view[(size_t)vi]].act != ACT_CONFIRM) return false;
+    float w = (float)textWidth(kConfirmText, (int)wcslen(kConfirmText));
+    return x >= A.nameEnd - w && x < A.nameEnd;
+}
+// Lo scudo dei diritti nella barra in fondo, com'era nell'ultimo frame
+static bool shieldAt(int x, int y) {
+    return !statsCovers(x, y) && A.shW > 0 && x >= A.shX && x < A.shX + A.shW && y >= A.footY - UI.statusH && y < A.footY;
+}
 // La riga sotto il punto (indice nella vista), -1 se nessuna
 static int rowAt(int x, int y) {
     if (!inList(x, y) || x >= tableItemsRight(A)) return -1;
@@ -46,6 +61,7 @@ struct ProcEdges {
 // --- la tabella ------------------------------------------------------------------------------------
 // Il filtro è cambiato: la vista da capo, il cursore sul primo, in cima
 static void filterChanged() {
+    actCancel();
     int none = -1;
     A.sel = 0;
     A.scrollY = A.scrollTarget = 0;
@@ -59,6 +75,7 @@ static void filterChanged() {
 // Clic sul titolo di una colonna: la ordina, di nuovo inverte; il primo clic dal più grande nelle
 // colonne dei numeri (kColDefs). Riordina anche con l'ordine fermo (DESIGN §4)
 static void sortBy(int c) {
+    actCancel();
     if (A.sortCol == c) A.sortDesc = !A.sortDesc;
     else { A.sortCol = c; A.sortDesc = kCols[c].desc; }
     tableRebuild(true);
@@ -71,6 +88,7 @@ static void sortBy(int c) {
 // tasti fermano l'ordine per FREEZE_KEYS (DESIGN §4: con la tastiera la riga non scappa da sotto)
 static void cursorTo(int vi, bool shift) {
     if (A.view.empty()) return;
+    actCancel(); // la conferma sta sulla riga: uscirne la annulla (DESIGN §5)
     A.cursorMoved = true;
     vi = std::max(0, std::min(vi, (int)A.view.size() - 1));
     if (shift) {
@@ -96,6 +114,7 @@ static void keysFreeze() {
 static void rowClick(int vi, bool ctrl, bool shift) {
     if (shift) { cursorTo(vi, true); return; }
     if (ctrl) {
+        actCancel();
         A.cursorMoved = true;
         uint32_t row = A.view[(size_t)vi];
         A.selFlags[row] = !A.selFlags[row];
@@ -116,6 +135,7 @@ static bool gestureEnd(bool keep) {
     bool was = tableDragEnd(A, e, keep);
     if (was) layout();
     was = tableScrollBarEnd(A, A, keep) || was;
+    was = detailDragEnd(keep) || was;
     if (was) {
         // Durante il gesto il mouse non aggiornava niente: dov'è adesso (fuori dalla finestra, dopo
         // Alt+Tab o un trascinamento uscito), così l'ordine fermo per il mouse non resta acceso
@@ -139,10 +159,16 @@ static void mouseUpdate(int x, int y) {
     int h = x >= 0 ? rowAt(x, y) : -1;
     int b = x >= 0 && inHead(x, y) ? tableColBorderAt(kCols, A, x, UI.padX) : -1;
     bool fc = x >= 0 && tableFilterClearAt(A, x, y);
-    if (h != A.hover || b != A.colHover || fc != A.fltClearHover) {
+    bool sh = x >= 0 && shieldAt(x, y);
+    bool eh = x >= 0 && detEdgeAt(x, y);
+    int lk = x >= 0 ? detLinkAt(x, y) : -1;
+    if (h != A.hover || b != A.colHover || fc != A.fltClearHover || sh != A.shHover || eh != A.detEdgeHover || lk != A.detLinkHover) {
         A.hover = h;
         A.colHover = b;
         A.fltClearHover = fc;
+        A.shHover = sh;
+        A.detEdgeHover = eh;
+        A.detLinkHover = lk;
         UI.dirty = true;
     }
 }
@@ -158,13 +184,21 @@ static void hoverFollow() {
     UI.dirty = true;
 }
 
-// Il tooltip dell'elemento sotto il mouse: il titolo di una colonna o il campo del filtro (quello
-// delle righe arriva con il dettaglio, 073)
+// Il tooltip dell'elemento sotto il mouse: il titolo di una colonna, il campo del filtro, lo scudo, il
+// bordo e i collegamenti del pannello di dettaglio, una riga (solo con il pannello nascosto: DESIGN §4)
 static void tipMouseMove(int x, int y) {
     if (!tipAllowed()) return;
     int kind = 0, index = -1;
-    if (!statsCovers(x, y) && !tableTipHeadAt(kCols, A, A, A, headBox(), x, y, UI.padX, -1, kind, index))
+    if (!statsCovers(x, y) && !tableTipHeadAt(kCols, A, A, A, headBox(), x, y, UI.padX, -1, kind, index)) {
         if (tableFilterFieldAt(A, x, y)) kind = TIP_TABLE_FILTER;
+        else if (shieldAt(x, y)) kind = TIP_SHIELD;
+        else if (detEdgeAt(x, y)) kind = TIP_DET_EDGE;
+        else if (int li = detLinkAt(x, y); li >= 0) { kind = A.detLinks[(size_t)li].kind == 0 ? TIP_DET_PATH : TIP_DET_LINK; index = kind == TIP_DET_LINK ? li : 0; }
+        else if (A.detW <= 0) { // con il pannello che si vede dice già tutto
+            int vi = rowAt(x, y);
+            if (vi >= 0) { kind = TIP_PROC; index = (int)A.view[(size_t)vi]; } // la riga di A.procs: l'indice della vista cambia con l'ordine
+        }
+    }
     tipTrack(x, y, kind, index, nullptr);
 }
 
@@ -172,18 +206,57 @@ static void tipMouseMove(int x, int y) {
 struct SetLoad;
 static void onSetLoad(SetLoad* L); // main.cpp
 
+static double g_menuClickAt = -1e18; // l'ultimo clic su un menu (dopo, il doppio clic non conta)
+static bool g_menuKeepOpen = false;  // quel clic era su una voce a spunta e il menu è rimasto aperto: il secondo clic conta
+static UINT g_menuKeyHeld = 0;       // il tasto che ha appena chiuso il menu: le sue ripetizioni e il suo WM_CHAR (Spazio) non agiscono
+static bool g_menuKeyClosed = false; // il tasto Menu ha chiuso il menu: il suo WM_CONTEXTMENU al rilascio non lo riapre
+
+// Con il menu aperto il mouse non aggiorna hover e ordine fermo (WM_MOUSEMOVE esce prima): chiuso il menu si
+// rimettono in pari col mouse dov'è adesso, senza aspettare che si muova, e l'ordine si libera se il mouse è fuori
+static void menuAfter() {
+    if (UI.menu.open) return;
+    POINT c;
+    RECT r;
+    if (GetCursorPos(&c) && ScreenToClient(UI.hwnd, &c) && GetClientRect(UI.hwnd, &r) && PtInRect(&r, c)) mouseUpdate(c.x, c.y);
+    else mouseUpdate(-1, -1);
+    unfreezeCheck();
+}
+
 static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     switch (msg) {
     case WM_APP_PROCS: onProcs((ProcSnap*)lp); return 0;
     case WM_APP_SETLOAD: onSetLoad((SetLoad*)lp); return 0;
+    case WM_APP_DETAIL: onDetail((DetailRes*)lp); return 0;
+    case WM_APP_ACTDONE: onActDone((ActDone*)lp); return 0;
+    case WM_APP_CLIPSET: { // il testo è negli appunti, o no: l'avviso solo se è ancora l'ultima copia chiesta
+        ClipSet* c = (ClipSet*)lp;
+        if (!c->skipped) {
+            if (c->ok) { if (c->done) notice(c->done, true); }
+            else if (c->gen == g_clipSetGen) {
+                std::wstring m = c->fail;
+                if (!c->holder.empty()) m += L": gli appunti sono aperti da " + c->holder;
+                else if (c->err == ERROR_ACCESS_DENIED) m += L": gli appunti sono aperti da un altro programma";
+                if (c->err) m += L" (codice " + std::to_wstring(c->err) + L")";
+                notice(m, false);
+            }
+        }
+        delete c;
+        return 0;
+    }
     case WM_MOUSEMOVE: {
         int x = GET_X_LPARAM(lp), y = GET_Y_LPARAM(lp);
         if (!UI.trackingMouse) {
             TRACKMOUSEEVENT t = { sizeof(t), TME_LEAVE, hwnd, 0 };
             UI.trackingMouse = TrackMouseEvent(&t) != 0;
         }
+        if (UI.menu.open) { // la voce sotto il mouse; il resto sta fermo finché il menu è aperto
+            int h = menuHit(x, y);
+            if (h != UI.menu.hot) { UI.menu.hot = h; UI.dirty = true; }
+            return 0;
+        }
         if (A.colDrag >= 0) { ProcEdges e; tableDragMove(A, e, x, y); return 0; }
         if (A.thumbDrag) { tableScrollBarMove(A, A, x, y); return 0; }
+        if (A.detDrag) { detailDragMove(x); return 0; }
         mouseUpdate(x, y);
         tipMouseMove(x, y);
         return 0;
@@ -195,18 +268,41 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         tipHide();
         return 0;
     case WM_SETCURSOR:
-        if (LOWORD(lp) == HTCLIENT && (A.colHover >= 0 || A.colDrag >= 0)) { SetCursor(LoadCursorW(nullptr, IDC_SIZEWE)); return TRUE; }
+        if (LOWORD(lp) == HTCLIENT && !UI.menu.open && (A.colHover >= 0 || A.colDrag >= 0 || A.detEdgeHover || A.detDrag)) {
+            SetCursor(LoadCursorW(nullptr, IDC_SIZEWE));
+            return TRUE;
+        }
+        if (LOWORD(lp) == HTCLIENT && !UI.menu.open && A.detLinkHover >= 0) { // un collegamento del pannello
+            SetCursor(LoadCursorW(nullptr, IDC_HAND));
+            return TRUE;
+        }
         break;
     case WM_LBUTTONDOWN:
     case WM_LBUTTONDBLCLK: {
         int x = GET_X_LPARAM(lp), y = GET_Y_LPARAM(lp);
         tipHide(); // il tooltip sparisce a ogni clic, tasto o rotellina (DESIGN comune §8)
+        bool dbl = msg == WM_LBUTTONDBLCLK;
+        // Il secondo clic di un doppio clic su una voce di menu non è una scelta: né della voce del menu
+        // che prende il posto del primo (Priorità…), né di ciò che sta sotto il menu chiuso
+        // (le voci a spunta, che lasciano il menu aperto, contano due volte: DESIGN comune §7)
+        if (dbl && nowMs() - g_menuClickAt < GetDoubleClickTime() && !(g_menuKeepOpen && UI.menu.open && menuInside(x, y))) return 0;
         if (UI.menu.open) {
-            if (menuInside(x, y)) menuExec(menuHit(x, y));
+            g_menuClickAt = nowMs();
+            int h = menuInside(x, y) ? menuHit(x, y) : -1;
+            bool keep = h >= 0 && UI.menu.items[(size_t)h].keep;
+            if (menuInside(x, y)) menuExec(h);
             else menuClose();
+            g_menuKeepOpen = keep && UI.menu.open;
+            menuAfter();
             return 0;
         }
-        bool dbl = msg == WM_LBUTTONDBLCLK;
+        if (!confirmAt(x, y)) actCancel(); // un clic altrove annulla la conferma sul posto (DESIGN §5)
+        if (!statsCovers(x, y)) {
+            if (shieldAt(x, y)) { if (!dbl) actElevate(); return 0; }
+            if (detailDragStart(x, y)) return 0;
+            if (detLinkClick(x, y, dbl)) return 0;
+            if (confirmAt(x, y)) { actTerminate(); return 0; } // il secondo gesto della conferma sul posto
+        }
         if (inHead(x, y)) {
             int b = tableColBorderAt(kCols, A, x, UI.padX);
             if (b > 0) {
@@ -235,9 +331,33 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         return 0;
     case WM_RBUTTONDOWN:
         tipHide();
+        if (!UI.menu.open) actCancel(); // anche un clic destro annulla la conferma (DESIGN §5); il menu delle righe lo farebbe comunque
+        if (UI.menu.open && !menuInside(GET_X_LPARAM(lp), GET_Y_LPARAM(lp))) { menuClose(); menuAfter(); } // clic fuori: chiude; se è su una riga, WM_CONTEXTMENU ne apre uno nuovo lì
         return 0;
+    case WM_CONTEXTMENU: { // tasto destro (lp: schermo) o tasto Menu e Maiusc+F10 (lp -1)
+        if (appBusy()) return 0;
+        if (GET_X_LPARAM(lp) == -1 && GET_Y_LPARAM(lp) == -1) { // (MAKELPARAM su x64 non dà -1 esteso: si guardano le due parole) al rilascio del tasto Menu che ha appena chiuso il menu non si riapre
+            if (g_menuKeyClosed) g_menuKeyClosed = false;
+            else if (!UI.menu.open) menuOpenRows(0, 0, true);
+            return 0;
+        }
+        POINT c = { GET_X_LPARAM(lp), GET_Y_LPARAM(lp) };
+        ScreenToClient(hwnd, &c);
+        if (UI.menu.open) return 0;
+        if (inList(c.x, c.y) && !statsCovers(c.x, c.y)) menuOpenRows(c.x, c.y, false);
+        return 0;
+    }
     case WM_MOUSEWHEEL: {
         tipHide();
+        if (UI.menu.open) { // sopra il menu la rotellina è sua; altrove non fa niente
+            POINT c = { GET_X_LPARAM(lp), GET_Y_LPARAM(lp) };
+            ScreenToClient(hwnd, &c);
+            if (menuInside(c.x, c.y) && UI.menu.visible < (int)UI.menu.items.size()) {
+                menuScroll(-(int)lroundf(((float)GET_WHEEL_DELTA_WPARAM(wp) / WHEEL_DELTA) * ui::WHEEL_LINES));
+                UI.menu.hot = menuHit(c.x, c.y);
+            }
+            return 0;
+        }
         if (GET_KEYSTATE_WPARAM(wp) & MK_CONTROL) return 0; // lo zoom della lista non c'è
         POINT pt = { GET_X_LPARAM(lp), GET_Y_LPARAM(lp) };
         ScreenToClient(hwnd, &pt);
@@ -250,17 +370,42 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     }
     case WM_KEYDOWN: {
         tipHide();
-        if (UI.menu.open) { menuKey(wp); return 0; }
+        // Le ripetizioni automatiche (bit 30) di un tasto che ha chiuso il menu, o del tasto Menu, non fanno
+        // niente: né annullano la conferma appena partita, né riaprono e richiudono il menu, né scrivono nel filtro
+        bool repeat = (lp & (1 << 30)) != 0;
+        if (!repeat) g_menuKeyHeld = 0;
+        else if (wp == g_menuKeyHeld || wp == VK_APPS) return 0;
+        if (UI.menu.open) {
+            // Invio o Spazio tenuti premuti non scelgono la voce che il menu successivo ha già acceso
+            if (repeat && (wp == VK_RETURN || wp == VK_SPACE)) return 0;
+            g_menuKeyClosed = wp == VK_APPS;       // il tasto Menu che chiude il menu: al rilascio non lo riapre
+            menuKey(wp);
+            if (!UI.menu.open) g_menuKeyHeld = (UINT)wp; // lo Spazio che sceglie una voce non è un carattere del filtro
+            menuAfter();
+            return 0;
+        }
+        g_menuKeyClosed = false;
         UINT vk = (UINT)wp;
         if (appBusy()) { if (vk == VK_ESCAPE) gestureEnd(false); return 0; } // un gesto in corso: solo Esc, che lo annulla
         bool ctrl = GetKeyState(VK_CONTROL) < 0, shift = GetKeyState(VK_SHIFT) < 0;
         int mods = (ctrl ? KC : 0) | (shift ? KS : 0) | (GetKeyState(VK_MENU) < 0 ? KA : 0);
-        if (vk == VK_F12) { statsToggle(); return 0; }
-        if (shortcutCmd(vk, mods) == CMD_SELECT_ALL) {
+        if (vk == VK_F12) { if (!repeat) { actCancel(); statsToggle(); } return 0; } // tenuto premuto non lo apre e chiude di continuo
+        // Esc annulla la conferma di "Chiudi" prima di svuotare il filtro; qualsiasi altro tasto che non
+        // sia il Canc che la conferma, o un modificatore, la annulla (DESIGN §5)
+        int cmd = shortcutCmd(vk, mods);
+        // Canc tenuto premuto non deve fare i due gesti da solo: la ripetizione automatica (bit 30) non conta
+        // per i comandi che cambiano stato; le frecce e gli altri tasti ripetono come sempre
+        if (repeat && cmd != 0 && cmd != CMD_SELECT_ALL) return 0;
+        bool modifierOnly = vk == VK_SHIFT || vk == VK_CONTROL || vk == VK_MENU;
+        if (vk == VK_ESCAPE && (actAny(ACT_CONFIRM) || actAny(ACT_CLOSING))) { actCancel(); return 0; }
+        if (!modifierOnly && cmd != CMD_CLOSE && cmd != CMD_TREE) actCancel();
+        if (cmd == CMD_SELECT_ALL) {
             for (uint32_t r : A.view) A.selFlags[r] = 1;
             UI.dirty = true;
             return 0;
         }
+        if (cmd) { runCmd(cmd); return 0; }
+        if (vk == VK_APPS) { menuOpenRows(0, 0, true); return 0; } // (Maiusc+F10 è un tasto di sistema: WM_SYSKEYDOWN)
         // Solo Ctrl: con AltGr (Ctrl+Alt) quei tasti scrivono un carattere
         if (mods == KC && (vk == VK_OEM_PLUS || vk == VK_ADD)) { fontSizeStep(1); return 0; }
         if (mods == KC && (vk == VK_OEM_MINUS || vk == VK_SUBTRACT)) { fontSizeStep(-1); return 0; }
@@ -289,15 +434,40 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     }
     case WM_CHAR: { // digitare filtra (DESIGN §4)
         wchar_t c = (wchar_t)wp;
-        if (appBusy() || c < 32 || c == 127) return 0;
+        if (g_menuKeyHeld == VK_SPACE && c == L' ') return 0; // lo Spazio che ha scelto una voce del menu
+        if (g_menuKeyHeld && (lp & (1 << 30))) return 0;      // le ripetizioni di un tasto che ha chiuso il menu (WM_CHAR ha il bit 30 come WM_KEYDOWN)
+        if (appBusy() || UI.menu.open || c < 32 || c == 127) return 0;
         if (GetKeyState(VK_CONTROL) < 0 && GetKeyState(VK_MENU) >= 0) return 0; // Ctrl sì, AltGr (Ctrl+Alt) no: scrive @, #, €
         A.filter += c;
         filterChanged();
         return 0;
     }
     case WM_SYSKEYDOWN:
-    case WM_SYSCHAR: // un gesto in corso: niente menu di sistema né Alt+F4 (Esc lo annulla)
+    case WM_SYSCHAR: { // un gesto in corso: niente menu di sistema né Alt+F4 (Esc lo annulla)
         if (appBusy()) return 0;
+        // I tasti con Alt della tabella (Alt+P: il pannello di dettaglio) arrivano qui, non in WM_KEYDOWN
+        int mods = (GetKeyState(VK_CONTROL) < 0 ? KC : 0) | (GetKeyState(VK_SHIFT) < 0 ? KS : 0) | KA;
+        bool repeat = (lp & (1 << 30)) != 0;
+        if (msg == WM_SYSKEYDOWN && !UI.menu.open && shortcutCmd((UINT)wp, mods) == CMD_DETAIL) {
+            if (!repeat) { actCancel(); runCmd(CMD_DETAIL); } // tenuto premuto non lo apre e chiude di continuo
+            return 0;
+        }
+        if (msg == WM_SYSCHAR && (wp == 'p' || wp == 'P') && mods == KA) return 0; // senza, Windows suona
+        // F10 non passa da DefWindowProc: al rilascio entrerebbe nella modalità menu (SC_KEYMENU) di una barra
+        // che non c'è, invisibile, fino a Esc. Il menu delle righe lo apre [z]t con Maiusc+F10, alla pressione
+        // (non quando il tasto si ripete), come [z]f
+        if (msg == WM_SYSKEYDOWN && wp == VK_F10) {
+            if (GetKeyState(VK_SHIFT) < 0 && GetKeyState(VK_MENU) >= 0 && !repeat && !UI.menu.open)
+                SendMessageW(hwnd, WM_CONTEXTMENU, (WPARAM)hwnd, MAKELPARAM(-1, -1));
+            return 0;
+        }
+        break;
+    }
+    case WM_KEYUP:
+        if (wp == g_menuKeyHeld) g_menuKeyHeld = 0;
+        break;
+    case WM_SYSKEYUP: // F10 e Alt rilasciato da solo: niente modalità menu invisibile (vedi WM_SYSKEYDOWN)
+        if (wp == VK_F10 || wp == VK_MENU) return 0;
         break;
     case WM_TIMER:
         if (wp == TIMER_NOTICE) { // il timer di Windows può arrivare qualche ms prima della scadenza: si riprova
@@ -305,6 +475,10 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             double left = A.note.until - nowMs();
             if (left > 0) SetTimer(hwnd, TIMER_NOTICE, (UINT)left + 1, nullptr);
             UI.dirty = true;
+        } else if (wp == TIMER_CLOSE) {
+            actCloseTimer();
+        } else if (wp == TIMER_DETAIL) {
+            detailTimer();
         } else if (wp == TIMER_UNFREEZE) {
             KillTimer(hwnd, TIMER_UNFREEZE);
             double left = A.keysUntil - nowMs();
@@ -319,6 +493,7 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     case WM_KILLFOCUS: // un'altra app davanti: tooltip e menu si chiudono, come in [z]f
         tipHide();
         menuClose();
+        menuAfter();
         break;
     case WM_GETMINMAXINFO: {
         MINMAXINFO* m = (MINMAXINFO*)lp;
@@ -359,16 +534,20 @@ static void appStatsRows(StatsRows& s, int part) {
         s.row(L"di cui Windows", L"%.2f ms%s", A.ntMs, L" (NtQuerySystemInformation)");
         s.row2(L"presa (interfaccia)", A.mergeMs, A.mergeMax);
         s.rowf(L"ordine", frozen() ? L"fermo" : L"libero");
+        s.row2(L"azione (interfaccia)", A.actMs, A.actMax);
+        s.row2(L"sospendi (thread)", A.susMs, A.susMax);
+        s.row2(L"dettaglio (thread)", A.detMs, A.detMax);
+        s.row2(L"dettaglio (disegno)", A.detDrawMs, A.detDrawMax);
     } else if (part == STATS_STARTUP) {
         s.row(L"prima lettura", L"%.1f ms%s", A.firstReadAt, L"");
     }
 }
-static void appStatsReset() { A.readMax = A.mergeMax = 0; } // F12 si apre o si chiude: i peggiori da capo
+static void appStatsReset() { A.readMax = A.mergeMax = A.actMax = A.susMax = A.detMax = A.detDrawMax = 0; } // F12 si apre o si chiude: i peggiori da capo
 static bool appTitleHit(int, int) { return false; }
 // Nella barra del titolo il tooltip della tabella non resta; col mouse già sceso nell'area client
 // (A.mx valido: WM_NCMOUSELEAVE arriva dopo il suo primo movimento) non si tocca quello appena partito
 static void appTitleNcMouse() { if (A.mx < 0) tipHide(); }
-static bool appBusy() { return A.colDrag >= 0 || A.thumbDrag; }
+static bool appBusy() { return A.colDrag >= 0 || A.thumbDrag || A.detDrag; }
 static void appDeviceChanged(Gfx&, bool) {}
 static void appSettingsSaving() {}
 static void appSettingsOtherBefore() {}
@@ -379,17 +558,67 @@ static std::string appRestartSave() { return std::string(); }
 static std::wstring appRestartArgs() { return std::wstring(); }
 static void appItemIcon(int, const std::wstring*, bool, float, float, float, float) {}
 static bool appRowShowEnd(uint32_t) { return false; } // le righe sono alte una riga
-static void appMenuExec(int) { menuClose(); }         // in questa fase nessun menu (073)
-static void appMenuOpened() {}
+static void appMenuOpened() {}                        // appMenuExec è in azioni.cpp
 static void appMenuFrame(double) {}
 static float appMenuItemDraw(int, float, float, float textEnd, bool) { return textEnd; }
 static bool appMenuKey(WPARAM) { return false; }
 static const ShortcutGroup* appShortcuts(int& n) { n = (int)(sizeof(kGroups) / sizeof(kGroups[0])); return kGroups; }
-static bool appTipWait() { return false; }
-// I tooltip della tabella del motore; quello delle righe arriva con il dettaglio (073)
+// Il tooltip di una riga ha descrizione, comando e utente dal dettaglio (thread): se non ci sono ancora
+// si chiedono e il tooltip aspetta al più TIP_INFO_WAIT; onDetail lo mostra appena arrivano
+static bool appTipWait() {
+    if (T.kind != TIP_PROC || T.index < 0 || T.index >= (int)A.procs.size() || detailOf(A.procs[(size_t)T.index].key)) return false;
+    uint64_t key = A.procs[(size_t)T.index].key;
+    detailRequest(key);
+    return A.detAsked == key || A.detQueued == key;
+}
+// I tooltip della tabella del motore, e quello dello scudo
 static bool appTipBuild() {
     switch (T.kind) {
-    case TIP_TABLE_SORT: return tableTipSort(kCols, A, T.index, TIP_MENU_NONE); // il menu delle colonne arriva col 073
+    case TIP_SHIELD:
+        T.rows.clear(); // tipRow aggiunge: le righe del tooltip di prima non si svuotano da sole
+        T.title = L"Diritti di amministratore";
+        // Righe corte: il tooltip non va a capo e si ferma a TIP_MAX_W
+        if (A.elevated) {
+            tipRow(L"", L"[z]t li ha già: vede e chiude più processi di sistema");
+            tipRow(L"", L"I processi protetti da Windows restano negati");
+        } else {
+            tipRow(L"", L"Riapre [z]t con i diritti, dopo la conferma di Windows");
+            tipRow(L"", L"Il filtro resta; il [z]t di prima si chiude");
+        }
+        return true;
+    case TIP_PROC: { // percorso, descrizione, riga di comando, utente, avvio, padre (DESIGN §4); ciò che il dettaglio non ha ancora letto manca
+        if (T.index < 0 || T.index >= (int)A.procs.size()) return false;
+        const Proc& p = A.procs[(size_t)T.index];
+        const Detail* d = detailOf(p.key);
+        T.rows.clear();
+        T.title = p.name;
+        if (d && !d->desc.empty()) tipRow(L"Descrizione", d->desc);
+        if (!p.path.empty()) tipRow(L"Percorso", p.path);
+        if (d && !d->cmd.empty()) tipRow(L"Comando", d->cmd.size() > ui::TIP_CMD_MAX ? d->cmd.substr(0, ui::TIP_CMD_MAX) + L"…" : d->cmd);
+        if (d && !d->user.empty()) tipRow(L"Utente", d->user);
+        std::wstring st = detStarted(p);
+        if (!st.empty()) tipRow(L"Avviato", st);
+        int par = procParentRow((uint32_t)T.index);
+        if (par >= 0) tipRow(L"Padre", A.procs[(size_t)par].name + L" (" + std::to_wstring(p.ppid) + L")");
+        return true;
+    }
+    case TIP_DET_PATH:
+        T.rows.clear();
+        T.title = L"Apri percorso";
+        tipRow(L"", L"Apre la cartella del programma con il file selezionato");
+        tipRow(L"Scorciatoia", shortcutsOf(CMD_OPEN_PATH));
+        return true;
+    case TIP_DET_LINK:
+        T.rows.clear();
+        T.title = L"Vai al processo";
+        tipRow(L"", L"Porta il cursore sulla sua riga");
+        return true;
+    case TIP_DET_EDGE:
+        T.rows.clear();
+        T.title = L"Larghezza del pannello";
+        tipRow(L"", L"Trascina per cambiarla");
+        return true;
+    case TIP_TABLE_SORT: return tableTipSort(kCols, A, T.index, TIP_MENU_NONE);
     case TIP_TABLE_FILTER:
         tableTipFilter(A, L"Scrivi in qualsiasi punto per filtrare per nome o PID", shortcutsOf(CMD_FILTER_CLEAR));
         return true;
@@ -406,14 +635,23 @@ static void notice(const std::wstring& text, bool info) {
 // --- le chiavi di [z]t in impostazioni.txt (il file e il suo salvataggio sono del motore) -----------
 //   ordine=cpu             la colonna dell'ordinamento (nome, pid, cpu, memoria, io)
 //   ordine_decrescente=1   dal più grande
+//   dettaglio=1            il pannello di dettaglio si vede
+//   dettaglio_larghezza=320   la sua larghezza, a scala 100%
 // Le larghezze delle colonne (colonna_cpu=56…) le scrive e le legge il motore (core/table-cols.cpp)
 static void appSettingsText(std::string& d, std::string* shared) {
     settingsPut(d, shared, "ordine", A.sortCol == COL_NAME ? "nome" : kCols[A.sortCol].key);
     settingsPut(d, shared, "ordine_decrescente", A.sortDesc ? "1" : "0");
+    settingsPut(d, shared, "dettaglio", A.detOn ? "1" : "0");
+    settingsPut(d, shared, "dettaglio_larghezza", std::to_string(lroundf(A.detWidth)));
     tableColsSettingsText(kCols, A, d, shared);
 }
 static void appSettingsApply(const std::wstring& k, const std::wstring& v) {
     if (k == L"ordine") { int c = tableColByKey(kCols, v); A.sortCol = c > 0 ? c : COL_NAME; }
     else if (k == L"ordine_decrescente") A.sortDesc = v == L"1";
+    else if (k == L"dettaglio") A.detOn = v != L"0";
+    else if (k == L"dettaglio_larghezza") {
+        int n = _wtoi(v.c_str());
+        if (n >= (int)ui::DETAIL_MIN && n <= ui::DETAIL_W_FILE_MAX) A.detWidth = (float)n;
+    }
     else tableColsSettingsApply(kCols, A, k, v);
 }

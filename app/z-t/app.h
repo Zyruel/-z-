@@ -20,9 +20,50 @@ struct Proc {
     double bornAt = 0;         // comparso dopo la prima lettura: entra in dissolvenza da qui (0: c'era già)
     bool gone = false;         // finito mentre l'ordine era fermo: in C_FAINT fino al riordino
     bool seen = false;         // nell'ultima lettura (onProcs)
+    DWORD ppid = 0;            // il padre; con l'ora di avvio (created) dice chi è figlio di chi (procIsChild)
+    LONG basePrio = 8;         // la priorità di base del processo, come la dà Windows (8 = Normale)
+    bool suspended = false;    // tutti i suoi thread sospesi (DESIGN §5)
+    double susHold = 0;        // fino a quando (nowMs) la lettura non cambia suspended: una già in corso è di prima dell'azione
+    uint8_t act = 0;           // ACT_NONE / ACT_CLOSING / ACT_CONFIRM: l'azione "Chiudi" in corso (azioni.cpp)
+    // Gli ultimi secondi di CPU (decimi di %) e Memoria (KB), un valore a lettura, in un anello
+    // (DESIGN §6, il pannello di dettaglio); hn: quanti valori ci sono, hp: il prossimo da scrivere
+    uint16_t cpuH[ui::HIST_N] = {};
+    uint32_t memH[ui::HIST_N] = {};
+    uint8_t hn = 0, hp = 0;
 };
 
+// L'ora di avvio, da cui la chiave è fatta (procKey): serve a riaprire lo stesso processo e non
+// quello che ha preso il suo PID
+static uint64_t procCreated(const Proc& p) { return p.key ^ ((uint64_t)p.pid << 32); }
+
+enum { ACT_NONE, ACT_CLOSING, ACT_CONFIRM };
+
+// I comandi di [z]t: l'id delle voci di menu e dei tasti della tabella delle scorciatoie. Le scelte di
+// Priorità e Affinità sono in fila dopo il loro primo id (M_PRIO + livello, M_AFF + processore)
+enum {
+    CMD_SELECT_ALL = 1, CMD_FILTER_CLEAR, CMD_CLOSE, CMD_TREE, CMD_SUSPEND, CMD_RESUME, CMD_EFFICIENCY,
+    CMD_OPEN_PATH, CMD_COPY, CMD_ELEVATE, CMD_DETAIL, CMD_PRIO_MENU, CMD_AFF_MENU,
+    M_PRIO = 100,   // + 0..4: Bassa, Sotto la norma, Normale, Sopra la norma, Alta
+    M_AFF = 200,    // + processore (0..63)
+};
+enum { MENU_ROWS = 1, MENU_PRIO, MENU_AFF };
+
 enum { COL_NAME, COL_PID, COL_CPU, COL_MEM, COL_IO, COL_COUNT };
+
+// Ciò che si sa di un processo oltre la lettura al secondo, letto su un thread quando la riga prende
+// il cursore (dettaglio.cpp): i file aperti non ci sono ancora
+struct Detail {
+    uint64_t key = 0;
+    bool ready = false;
+    std::wstring desc, company, cmd, user;
+    std::vector<std::wstring> services;  // i servizi che il processo ospita
+    int tcp = 0;                          // connessioni TCP del processo
+    bool cmdDenied = false;               // la riga di comando non si legge (processo protetto o di un altro utente)
+    double at = 0;                        // quando è arrivato (nowMs): dopo DETAIL_REFRESH si rilegge, servizi e connessioni cambiano
+};
+
+// Un collegamento del pannello, dove è stato disegnato nell'ultimo frame (per il mouse)
+struct DetLink { float x, y, w, h; int kind; uint64_t key; }; // kind 0: Apri percorso; 1: il cursore al processo key (non alla riga: le righe si compattano)
 
 // --- lo stato della finestra -----------------------------------------------------------------------
 struct App : UiState, TableState, TableLayout, TableLines, TableFilterBar, TableWin {
@@ -51,10 +92,33 @@ struct App : UiState, TableState, TableLayout, TableLines, TableFilterBar, Table
 
     Notice note;
 
+    // Azioni e diritti (azioni.cpp)
+    bool elevated = false;     // [z]t gira con i diritti di amministratore
+    float shX = 0, shW = 0;    // lo scudo nella barra in fondo, com'era nell'ultimo frame (per il mouse)
+    bool shHover = false;
+    HoverFade shFade;
+    double closeAt = 0;        // quando scade CLOSE_WAIT per i processi in ACT_CLOSING (0: nessuno)
+
+    // Pannello di dettaglio (dettaglio.cpp)
+    bool detOn = true;         // Alt+P (impostazioni.txt: dettaglio)
+    float detWidth = ui::DETAIL_W; // larghezza scelta, px a scala 100% (dettaglio_larghezza)
+    float detX = 0, detW = 0;  // dove sta il pannello (pixel, layout()): detW 0 se chiuso o la finestra è troppo stretta
+    bool detEdgeHover = false, detDrag = false;
+    float detDragW0 = 0;       // la larghezza di prima del trascinamento (Esc la rimette)
+    std::vector<DetLink> detLinks; int detLinkHover = -1;
+    std::unordered_map<uint64_t, Detail> detCache; // per chiave; si svuota se cresce troppo
+    uint64_t detAsked = 0;     // la chiave di cui il thread sta leggendo il dettaglio
+    uint64_t detQueued = 0;    // quella chiesta mentre il thread lavorava: parte appena finisce
+    uint64_t detWant = 0;      // la chiave a cui il cursore si è fermato (TIMER_DETAIL)
+
     // Misure (F12, registro)
     double readMs = 0, readMax = 0;   // una lettura sul thread
     double ntMs = 0;                  // di cui NtQuerySystemInformation
     double mergeMs = 0, mergeMax = 0; // la stessa presa dal thread dell'interfaccia (onProcs)
+    double actMs = 0, actMax = 0;     // l'ultima azione sui processi, sul thread dell'interfaccia (azioni.cpp)
+    double susMs = 0, susMax = 0;     // l'ultimo sospendi/riprendi, sul suo thread (onSuspendDone)
+    double detMs = 0, detMax = 0;    // l'ultima lettura del dettaglio sul thread (onDetail)
+    double detDrawMs = 0, detDrawMax = 0; // il disegno del pannello in un frame (drawDetail)
     double firstReadAt = 0;           // la prima lettura arrivata (dall'avvio)
     int reads = 0;
 };
@@ -80,3 +144,17 @@ static void tableRebuild(bool force);
 static bool frozen();
 static void unfreezeCheck();
 static void hoverFollow();
+static int rowAt(int x, int y);                     // input.cpp
+static void rowClick(int vi, bool ctrl, bool shift);
+static void cursorTo(int vi, bool shift);
+static void detailToggle();                         // dettaglio.cpp
+static void detailTick();
+static void viewRebuild(int curRow);                // procs.cpp
+static void actCancel();                            // azioni.cpp
+
+// I timer della finestra (WM_TIMER); i comandi stanno sopra, con i loro id
+enum { TIMER_NOTICE = 1, TIMER_UNFREEZE, TIMER_CLOSE, TIMER_DETAIL };
+// I tooltip di [z]t (quelli della tabella sono del motore, da TIP_TABLE)
+// lo scudo dei diritti; una riga (index: la riga di A.procs); nel pannello di dettaglio il percorso, un collegamento a un
+// altro processo e il bordo da trascinare
+enum { TIP_SHIELD = 1, TIP_PROC, TIP_DET_PATH, TIP_DET_LINK, TIP_DET_EDGE };
