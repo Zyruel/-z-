@@ -39,6 +39,13 @@ meglio o in modo diverso) e **Correzioni** (errori sistemati). Una parte senza v
 
 ### Ottimizzazioni
 
+- **La conferma sul posto uguale per preferiti e profili:** "Togli?" accanto al cestino di un
+  preferito si clicca come il cestino, come già "Elimina?" nella tendina dei profili. La conferma si
+  toglie allo stesso modo nei due posti: uscendo dalla voce o dalla finestra, con Esc o con un
+  altro tasto (anche Maiusc da solo), con un clic altrove; un tasto tenuto premuto o il secondo clic
+  di un doppio clic non la toccano. Canc con "Togli?" acceso toglie solo la domanda, senza mandare
+  nel Cestino i file selezionati. Con la rotellina sulla tendina dei profili la domanda non resta
+  su una voce che non si vede più.
 - **Scheda trascinata, guide visibili:** appena si trascina una scheda compare al centro di ogni
   riquadro una croce di guide (sinistra, destra, sopra, sotto e "sposta qui"); quella sotto il mouse
   si colora e al rilascio la cartella si affianca da quel lato, o passa in quel riquadro. Mancano le

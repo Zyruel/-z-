@@ -11,6 +11,30 @@ schermo (`/prove-schermo`) o con gli script. Le voci vecchie si segnano quando u
 le incontra. Le idee per dopo sono in `docs/z-f/idee.md`, le piccole cose da sistemare in
 `docs/z-f/da-sistemare.md`; le versioni vecchie sono in `build\` (`z-f-0.N.exe`).
 
+## [z]f adotta la conferma sul posto e l'avviso degli appunti del motore (prompt 091, z-f-dev, dicembre 2026)
+
+Provato l'11/12 da Claude senza schermo (messaggi alla finestra e `PrintWindow`, finestra spostata
+via dal mouse): cestino di un preferito (primo clic, doppio clic, ↓ ripetuto, Maiusc, Esc, clic su
+"Togli?", nello spazio tra "Togli?" e il cestino, altrove, secondo clic sul cestino) e tendina dei
+profili (primo clic sul glifo, doppio clic, ↓ ripetuto, Maiusc, Esc e Invio che tolgono solo la
+domanda, uscita dalla voce, Canc, Canc ripetuto, Canc di nuovo, clic su "Elimina?"): tutto come
+atteso. Da provare con lo schermo:
+- [ ] col mouse vero: "Togli?" sparisce uscendo dalla voce e dalla finestra, resta muovendosi
+      sulla voce; sopra "Togli?" la manina, il fondo del cestino e il tooltip del cestino;
+- [ ] Canc con "Togli?" acceso e file selezionati nella lista: sparisce solo la domanda, anche con
+      Canc ripetuto (`rep`), e i file restano; un Canc nuovo dopo li manda nel Cestino; con il menu
+      del tasto destro aperto sopra la domanda Canc chiude anche il menu; con una rinomina rimasta
+      aperta (nome con ":") Canc cancella nella casella;
+- [ ] tendina dei profili aperta: col mouse fuori dalla finestra e dentro due volte, "Elimina?"
+      sparisce anche alla seconda uscita;
+- [ ] un preferito non raggiungibile con il glifo arrivato dopo il cestino (alla sua sinistra):
+      cestino cliccato, poi un clic sul glifo (a sinistra di "Togli?") apre il menu del glifo;
+- [ ] tendina dei profili con più profili di quanti ne stanno (finestra bassa): "Elimina?" su una
+      voce, poi la rotellina: la domanda sparisce con l'altra voce sotto il mouse;
+- [ ] "Copia percorso" e Ctrl+C in una casella: avviso "Percorso copiato" / "Testo copiato";
+      con gli appunti occupati (`prove\appunti-prova.cpp occupa 3`) l'avviso dice da chi, e un
+      Taglia nella casella rimette il testo.
+
 ## Il motore: conferma sul posto, a capo del testo, avviso degli appunti, icona grande (prompt 090, motore-minimo, dicembre 2026)
 
 Nel programma minimo (`build.bat motore`), prima che [z]f e [z]t li adottino. Provato l'11/12:

@@ -50,6 +50,10 @@ static const wchar_t kThisPc[] = L"::{20D04FE0-3AEA-1069-A2D8-08002B30309D}";
 // LAUNCHER: il menu dei preferiti dell'icona, in una finestra sua (launcher.cpp)
 enum { MENU_LIST, MENU_SIDE, MENU_TAB, MENU_CRUMB, MENU_DROP, MENU_VIEW, MENU_PREVIEW_POS, MENU_HEADER, MENU_FILTER, MENU_GROUP, MENU_TEXT,
        MENU_PROFILE, MENU_LAUNCHER };
+// Gli id della conferma sul posto (UI.confirm, core/draw.cpp), una per finestra: il cestino del
+// preferito i è CONFIRM_FAV + i, l'eliminazione del profilo i CONFIRM_PROFILE + i. A gruppi, perché il
+// preferito 2 non si mostri armato quando lo è il profilo 2 (la barra laterale si disegna sotto la tendina)
+enum { CONFIRM_FAV = 0, CONFIRM_PROFILE = 1 << 20 };
 
 // Un passo della cronologia: la cartella e la voce che era sotto il cursore lasciandola, che
 // Indietro e Avanti ritrovano per nome ("" = la prima)
@@ -348,9 +352,10 @@ struct App : UiState, PaneState, TableWin {
     bool favOpen = true, drvOpen = true; // barra laterale aperta: preferiti, ramo delle unità sotto Questo PC
     // Preferiti col mouse (sidebar.cpp): premuto (al rilascio ci va; trascinato cambia posto),
     // punto di partenza, posizione d'inserimento durante il trascinamento (0…n, -1 se non si
-    // trascina); cestino sotto il mouse e cestino già cliccato una volta (il secondo clic toglie)
+    // trascina); cestino sotto il mouse. Il cestino già cliccato una volta è la conferma sul posto
+    // del motore (UI.confirm, CONFIRM_FAV)
     int favPress = -1, favPressX = 0, favPressY = 0, favDropAt = -1;
-    int favTrashHover = -1, favTrashArmed = -1;
+    int favTrashHover = -1;
     // Posto del cestino deciso all'ingresso del mouse nel preferito (favTrashPinAt), per percorso: a
     // sinistra della colonna delle frecce se lì c'erano il glifo o l'anello. Due, come HoverFade:
     // la voce sotto il mouse e quella il cui cestino sta uscendo

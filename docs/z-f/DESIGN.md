@@ -486,12 +486,12 @@ Preferiti ˅ │ lista     │ anteprima │ lista     │ anteprima
     dissolvenza e la manina, come il cestino dei preferiti):
     - **salva** (`IC_SAVE`) aggiorna il profilo con le finestre di adesso ("Profilo Lavoro
       aggiornato"), che mostrano tutte il suo nome;
-    - **elimina** (`IC_DELETE`), con la conferma sul posto del cestino dei preferiti: il primo clic
-      lo fa `C_ERR` con "Elimina?" al posto di salva, il secondo elimina ("Profilo Lavoro
-      eliminato"); un doppio clic conta come un clic; uscendo dalla voce, con un tasto o con Esc la
-      conferma si annulla. Da tastiera Canc due volte (due pressioni: Canc tenuto premuto non
-      conferma); Invio e Spazio con la conferma attiva la tolgono e basta, perché aprirebbero il
-      profilo a chi voleva confermare;
+    - **elimina** (`IC_DELETE`), con la conferma sul posto del motore (DESIGN comune §7, "Conferma
+      sul posto", con le sue regole per annullarla): il primo clic lo fa `C_ERR` con "Elimina?" al
+      posto di salva, il secondo, sul glifo o sulla domanda, elimina ("Profilo Lavoro eliminato").
+      Da tastiera Canc due volte (due pressioni: Canc tenuto premuto non conferma); Invio e Spazio
+      con la conferma attiva la tolgono e basta, perché aprirebbero il profilo a chi voleva
+      confermare;
   - **"Crea profilo…"** diventa nella tendina stessa una casella di testo ("Nome del profilo"):
     Invio salva ("Profilo Lavoro salvato"; un nome che c'è già, anche con altre maiuscole, aggiorna
     quel profilo), Esc torna alla voce e il menu resta, ↑ ↓ tornano alle voci;
@@ -846,9 +846,11 @@ Preferiti ˅ │ lista     │ anteprima │ lista     │ anteprima
       (`C_DIM`, `C_TEXT` sopra di esso con il fondo `C_HOVER_STRONG` e il cursore a manina, in
       dissolvenza con l'hover; il fondo ha la sua, anche passando dalla voce al cestino; lo stesso
       il fondo del glifo "unità scollegata" sotto il mouse);
-    - **conferma sul posto, niente dialoghi**: il primo clic lo fa diventare `C_ERR` con "Togli?"
-      accanto; il secondo toglie la voce (avviso "Tolta dai preferiti"); uscendo dalla voce o con
-      Esc la conferma si annulla;
+    - **conferma sul posto, niente dialoghi** (quella del motore, DESIGN comune §7, con le sue regole
+      per annullarla): il primo clic lo fa diventare `C_ERR` con "Togli?" accanto; il secondo, sul
+      cestino o su "Togli?" (manina e tooltip anche lì), toglie la voce (avviso "Tolta dai
+      preferiti"). Canc con "Togli?" acceso toglie solo la domanda: non arriva alla lista, dove
+      manderebbe nel Cestino i file selezionati;
   - voci con icona e nome; le unità hanno lo spazio libero a destra in `C_DIM` e la barra d'uso
     sotto; un nome che non ci sta perde le lettere prima di " (C:)" (sezione 4);
   - **file tra i preferiti**: "Aggiungi ai preferiti" anche nel menu di un file della lista (non
@@ -1215,7 +1217,7 @@ Mouse e tastiera di base e i tooltip in `docs/core/DESIGN.md` §8; qui i gesti e
 | clic sul pulsante dei profili (dopo ⚙) | la tendina dei profili: apri, salva, elimina, "Crea profilo…" |
 | trascina una scheda | la riordina, la porta nella fila di un altro riquadro, su una guida di lato divide un riquadro da quel lato (su "sposta qui" la porta in quel riquadro), fuori dalla finestra la apre in una finestra nuova; Esc annulla |
 | trascina un preferito | lo sposta tra gli altri preferiti (solo l'ordine); Esc annulla |
-| cestino a destra di un preferito | primo clic: "Togli?"; secondo clic: lo toglie dai preferiti |
+| cestino a destra di un preferito | primo clic: "Togli?"; secondo clic, sul cestino o su "Togli?": lo toglie dai preferiti |
 | trascina col tasto destro | al rilascio, un menu chiede cosa fare |
 | Ctrl+rotellina | zoom della lista: Dettagli, Elenco, Icone da 20 a 100% (solo la lista; il testo con Ctrl +/−); sopra l'anteprima di una cartella, la vista dell'anteprima |
 | rotellina orizzontale, Maiusc+rotellina | sopra una tabella del Markdown letto più larga del pannello, la fa scorrere di lato (Maiusc+rotellina in giù: verso destra); altrove la rotellina orizzontale non fa niente e Maiusc+rotellina è la rotellina |
@@ -1225,7 +1227,7 @@ Mouse e tastiera di base e i tooltip in `docs/core/DESIGN.md` §8; qui i gesti e
 - **Eccezione alla scorciatoia per ogni comando:** il menu del filtro di una colonna si apre solo col mouse (l'imbuto
   nell'intestazione); da tastiera Esc toglie i filtri.
 - **Esc toglie un livello alla volta:** scheda (anche solo premuta), rettangolo, colonna, bordo,
-  preferito o cursore della barra di scorrimento trascinato (si torna a prima), conferma del cestino → menu →
+  preferito o cursore della barra di scorrimento trascinato (si torna a prima), conferma sul posto (cestino o profilo) → menu →
   modifica in corso → filtro per nome → filtri delle colonne → selezione → (nell'anteprima) la
   tastiera torna alla lista. Nel testo dell'anteprima: selezione del testo → la tastiera torna
   alla lista. Nei pannelli
