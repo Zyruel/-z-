@@ -1,5 +1,5 @@
 # 074 · [z]t, terza fase: barra laterale con i totali, gruppi, colonne e filtri
-Stato: bozza · Dopo: — (073 chiuso) · In parallelo con: — · Esecuzione: Sonnet, sforzo alto · Ramo: `dev-zt`, in `-z-\.claude\worktrees\z-t`
+Stato: in corso · Dopo: — (073 chiuso) · In parallelo con: — · Esecuzione: Sonnet, sforzo alto · Ramo: `dev-zt`, in `-z-\.claude\worktrees\z-t`
 
 ## Obiettivo
 [z]t ha la barra laterale (Processi e i totali di CPU, memoria, I/O e rete con le barre d'uso), i
