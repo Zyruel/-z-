@@ -963,6 +963,12 @@ avviso e F12: se un file di `core/` usa qualcosa di [z]f, non compila.
       0,09–2,5 µs. Uguali al codice di prima entro il rumore (±7%, come le righe che non
       cambiano). I frame con `--prova-avvio` nelle tre viste, con e senza gruppi per Tipo, 0,05–0,07
       ms.
+  - **`TABLE_COLS` a 24** (da 16, per le colonne di [z]t), misurato insieme con `confronto.sh` (7
+    giri, dicembre 2026) su 100.000 voci: gruppi per Tipo 2,8 → 3,3 ms, ordinare per Tipo 36,8 →
+    39,8, valori di Tipo 2,5 → 2,9, PagGiù da cima a fondo in Dettagli con i gruppi per Tipo 1,31 →
+    1,53; il resto entro il rumore, la verifica dà le stesse 163 righe. Con `TABLE_COLS` a 16 lo
+    stesso codice è tutto entro il rumore: il costo è delle 8 colonne in più, il punto del codice
+    non è cercato.
   - **`tabella-misura.exe verifica`** scrive un'impronta di 163 risultati (ordini in tutte le
     colonne e nei due versi, filtri, valori, testi del filtro, gruppi aperti e chiusi, Questo PC;
     le colonne: geometria, bordi, intestazione, imbuto, larghezze impostate, trascinate e adattate,

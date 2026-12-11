@@ -11,6 +11,19 @@ schermo (`/prove-schermo`) o con gli script. Le voci vecchie si segnano quando u
 le incontra. Le idee per dopo sono in `docs/z-f/idee.md`, le piccole cose da sistemare in
 `docs/z-f/da-sistemare.md`; le versioni vecchie sono in `build\` (`z-f-0.N.exe`).
 
+## [z]f con `TABLE_COLS` a 24 (`dev-core` unito in `dev-zf`, z-f-dev, dicembre 2026)
+
+Provato l'11/12 da Claude senza schermo (messaggi alla finestra e `PrintWindow`, scala 100%,
+cartella di `prove\colonne-prova.py`): menu delle colonne (sei voci e "Raggruppa per…"), colonna
+nascosta e rimostrata con `colonne=` riscritto, imbuto di Tipo con i valori e i conteggi (somma
+123 = 3 cartelle + 12 senza estensione + 7 tipi da 12 + JPG 24), filtro JPG e ZIP (36 righe) e
+"Tutti", ordine per Tipo, gruppi per Tipo, F12 senza righe fuori posto, registro senza voci nuove. Il confronto di
+`tabella-misura.cpp` con il commit di prima dà "verifica: uguali (163 righe)". Da provare con lo
+schermo:
+- [ ] col mouse vero: l'imbuto compare passando sul titolo di Tipo (con i messaggi l'hover non
+      resta: `hoverFollowList` rilegge il mouse vero a ogni frame, quindi l'imbuto si è cliccato
+      con movimento e clic mandati di seguito).
+
 ## [z]f adotta la conferma sul posto e l'avviso degli appunti del motore (prompt 091, z-f-dev, dicembre 2026)
 
 Provato l'11/12 da Claude senza schermo (messaggi alla finestra e `PrintWindow`, finestra spostata
