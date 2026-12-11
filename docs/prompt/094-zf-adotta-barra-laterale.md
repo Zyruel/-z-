@@ -1,5 +1,5 @@
 # 094 · [z]f adotta la barra laterale del motore
-Stato: bozza · Dopo: 093 · In parallelo con: 074 e 095 (file diversi: `app/z-f/` e `app/z-t/`; i documenti sono su due rami) · Esecuzione: Sonnet, sforzo alto · Ramo: `dev-zf`, in `-z-\.claude\worktrees\z-f`
+Stato: bozza · Dopo: 093 · In parallelo con: 095 (file diversi: `app/z-f/` e `app/z-t/`; i documenti sono su due rami) · Esecuzione: Sonnet, sforzo alto · Ramo: `dev-zf`, in `-z-\.claude\worktrees\z-f`
 
 ## Obiettivo
 [z]f disegna la sua barra laterale con il componente del motore (superficie, titolo, riga, barra
