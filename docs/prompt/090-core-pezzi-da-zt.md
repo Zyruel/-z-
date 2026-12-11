@@ -1,5 +1,5 @@
 # 090 · Il motore: conferma sul posto, a capo del testo, avviso degli appunti e icona grande
-Stato: bozza · Dopo: — · In parallelo con: — · Esecuzione: Sonnet, sforzo alto · Ramo: `dev-core`, in `-z-\.claude\worktrees\core`
+Stato: in corso · Dopo: — · In parallelo con: — · Esecuzione: Sonnet, sforzo alto · Ramo: `dev-core`, in `-z-\.claude\worktrees\core`
 
 ## Obiettivo
 `core/` ha tre pezzi che oggi esistono in più copie: la conferma sul posto (una riga con la domanda
