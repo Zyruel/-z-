@@ -14,7 +14,6 @@
 | [093 · Il motore: la barra laterale generica](093-core-barra-laterale.md) | bozza | — | — |
 | [094 · [z]f adotta la barra laterale del motore](094-zf-adotta-barra-laterale.md) | bozza | 093 | 095 |
 | [095 · [z]t: la barra laterale con Processi e i totali](095-zt-barra-laterale.md) | bozza | 093 (074 chiuso) | 094 |
-| In sospeso: `locale/piani/motore.md` (repository privato `locale/`), la barra laterale divisa e il limite delle colonne; manca il commit. Nello stesso repository `scelte-design.md` e `piani/079-colonne.md` non sono di questa sessione | in sospeso | — | — |
 
 Il prossimo passo si sceglie con Zyruel da `docs/z-f/idee.md` e diventa un prompt qui.
 
