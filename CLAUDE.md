@@ -83,7 +83,9 @@ dice dove).
 - **Percorsi nei file .md:** si scrivono con lo strumento Edit (da Bash i backslash possono
   rovinarsi).
 - **Su un PC vero, non a memoria.** Zyruel preferisce che le prove le faccia Claude quando può (con
-  il controllo dello schermo); altrimenti gli si chiede uno screenshot.
+  i messaggi alla finestra, `prove/finestra-prova.py`, uguale in [z]f e [z]t e senza permesso dello
+  schermo; il controllo dello schermo solo dove i messaggi non arrivano: `/prova`, sezione 4);
+  altrimenti gli si chiede uno screenshot.
 - **Rispetto per Zyruel:** se sta usando il PC (con un'app a schermo intero, per esempio), non si
   tocca schermo né tastiera; non si interferisce con le sue finestre di [z]f (le prove in z-f-dev,
   in una finestra separata con `prove\dev.bat`; le finestre di prova si chiudono per PID, mai per
