@@ -868,6 +868,17 @@ Il piano è in `locale/piani/079-colonne.md` (Proposta di Claude). Non scelti:
   `colGlyphShown`, `colBorderX`, con `[[maybe_unused]]`): codice morto in [z]f; la prova le
   definisce lei dietro `__has_include`.
 
+### Il motore per la seconda app: le strade non prese (10/12/2026, prompt 086)
+
+- **Il clic sulla traccia della barra di scorrimento sposta di una pagina**, come le barre di
+  Windows e come [z]t nella prima fase. Zyruel ha scelto quello di [z]f: il cursore salta sotto il
+  mouse e si prende.
+- **L'attivazione dopo il primo frame dentro `render`**: avrebbe tenuto il contesto Direct3D alle
+  altre finestre per i 15–80 ms della prima attivazione. Sta in `loopStep`, dopo il frame.
+- **Gli elenchi del 088 e del 089 in un documento nuovo in `docs/core/`** (un ARCHITETTURA del
+  motore): scritti nei due prompt, che li usano; il motore ha ancora il suo posto in
+  `docs/z-f/ARCHITETTURA.md`.
+
 ### [z]t: le strade non prese (Zyruel, 10/12/2026, prompt 063)
 
 Il design di [z]t è in `docs/z-t/DESIGN.md`; qui le opzioni che Zyruel non ha scelto, e le idee

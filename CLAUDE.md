@@ -50,7 +50,8 @@ dice dove).
 - **Rami e cartelle (D-021, D-023):** un ramo per area, ognuno nella sua copia di lavoro (un
   `git worktree`, con `locale\` che è una giunzione verso quello della cartella principale):
   - `dev-core`, il motore (`core/`, `build.bat`, `docs/core/`), in `-z-\.claude\worktrees\core`;
-    tocca solo il motore e si prova con `prove/motore-minimo.cpp`: le app possono non compilare
+    tocca solo il motore e si prova con `prove/motore-minimo.cpp` (`build.bat motore [avvio]`: MSVC
+    e zig senza avvisi, con `avvio` anche la prova d'avvio): le app possono non compilare
     finché non lo uniscono. Una modifica al motore che serve a un'app nasce qui;
   - `dev-zf`, [z]f, in `-z-\.claude\worktrees\z-f`; `dev-zt`, [z]t, in `-z-\.claude\worktrees\z-t`.
     Un'app unisce `dev-core` nel suo ramo e lì si adatta;
@@ -110,7 +111,10 @@ dice dove).
     l'unica animazione continua, solo dove l'utente guarda (DESIGN §5);
   - le barre in fondo: `drawBarBand`, `drawBarCount`, `drawBarView`/`barViewW` (`core/draw.cpp`),
     disegnate da destra;
-  - il tooltip (`tipRow`, `core/tooltip.cpp`);
+  - il tooltip (`core/tooltip.cpp`): a ogni movimento del mouse `tipAllowed`, poi l'elemento sotto
+    il mouse a `tipTrack` (ritardo, comparsa veloce tra elementi vicini); il contenuto con `tipRow`;
+    quelli della tabella con `tableTipHeadAt` (titolo e imbuto di una colonna), `tableTipSort`,
+    `tableTipColFilter` e `tableTipFilter` (il campo del filtro con la sua ×);
   - gli avvisi: `Notice` e `noticeSet` (`core/notice.h`); l'app li dà con il suo `notice()`;
   - il lavoro su un thread con un risultato per la finestra: `workStart`/`workPost`, con `ZF_WORK`
     accanto alla struttura (`core/work.h`); le generazioni con `workGen`;
@@ -122,7 +126,13 @@ dice dove).
     client, dimensione, DPI, GPU, i timer del motore dal 101, icone, aggiornamento e riavvio,
     impostazioni dalle altre finestre) e
     all'app gli altri (`appWndProc`); il contenuto lo disegna `appDrawWindow`;
-  - il pannello F12 (`drawStats`, `core/stats.cpp`), con le righe dell'app in `appStatsRows`;
+  - il pannello F12 (`drawStats`, `core/stats.cpp`), con le righe dell'app in `appStatsRows`; il
+    tasto F12 chiama `statsToggle`, che azzera i peggiori (quelli dell'app in `appStatsReset`); ciò
+    che sta sotto il pannello lo dice `statsCovers`;
+  - l'avvio di una finestra (`core/avvio.cpp`): `enableDpiAwareness`, `d3dPreloadStart`,
+    `winClassRegister`, `winShowFirst` con `startShow` (compare senza attivarsi, `loopStep` la attiva
+    dopo il primo frame), `firstWait` per le prime letture (`FIRST_WAIT`), `probeQuantile` per
+    `--prova-avvio`;
   - la cornice (`core/chrome.cpp`): area non client, – □ ×, menu di sistema, icona della finestra;
     i punti della barra del titolo che sono dell'app li dice `appTitleHit`;
   - le finestre del processo (`core/windows.cpp`): `winsEach`, le impostazioni alle altre con
@@ -154,13 +164,16 @@ dice dove).
     dell'app con i suoi bordi, in [z]f `FileEdges`; `tableColFit`, con `digitsWidth` di
     `core/text.cpp`); l'intestazione
     (`tableHeadDraw`, con l'imbuto del filtro); i menu delle colonne, dei gruppi e del filtro
-    (`tableMenuCols`, `tableMenuGroups`, `tableMenuFilter`);
+    (`tableMenuCols`, `tableMenuGroups`, `tableMenuFilter`); le larghezze in `impostazioni.txt`
+    (`tableColsSettingsText`, `tableColsSettingsApply`, fino a `COL_MAX`);
   - la tabella, le righe (`core/table-rows.cpp`): la geometria a linee di una lista `TableLines`
     (in [z]f data con `lines()`, che rilegge la vista corrente) e il campo del filtro
     `TableFilterBar`, che la lista dell'app eredita; la selezione (`tableSel*`, `tableSelEach`), i
     gruppi nella geometria, lo scorrimento e il cursore in vista (`tableEnsureVisible`, con il
     richiamo `appRowShowEnd`), la tastiera per linee (`tableLineStep`/`tablePageStep`), il disegno
-    (`tableItemBgDraw`, `tableCursorDraw`, `tableGroupHeadsDraw`, `tableFilterBarDraw`);
+    (`tableItemBgDraw`, `tableCursorDraw`, `tableGroupHeadsDraw`, `tableFilterBarDraw`, con
+    `tableFilterFieldAt`/`tableFilterClearAt` per il mouse); la barra di scorrimento della lista
+    (`tableThumb`, `tableScrollBarDraw`, `tableScrollBarDown`/`Move`/`End`, Esc che annulla);
   - le scorciatoie (`core/shortcuts.cpp`): la tabella dell'app (in [z]f `kShortcuts`, data con
     `appShortcuts`) è l'elenco di riferimento. Ogni tasto può indicare la voce di menu che fa la
     stessa cosa: `menuAdd` la mostra da sola (`shortcutFor`), e una voce nuova con scorciatoia si

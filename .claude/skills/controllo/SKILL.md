@@ -197,7 +197,8 @@ codice di `core/` è una segnalazione (D-012). Le macro di `id.h` (`ZF_VERSION`,
   si carica al primo uso (`mprProc`, `sidebar.cpp`). Una chiamata a una loro funzione **prima del
   primo frame** (in `main.cpp` o in ciò che l'avvio chiama) le carica all'avvio: è da segnalare.
   Eccezione: `d3d11.dll` è a caricamento ritardato per il processo dell'icona (`--icona`), ma ogni
-  avvio che apre una finestra la carica subito su un thread (`d3dPreload`, `main.cpp`): lì è voluto.
+  avvio che apre una finestra la carica subito su un thread (`d3dPreload`, `core/avvio.cpp`, dal
+  `main.cpp` dell'app): lì è voluto.
 - Niente processi in più all'avvio; ciò che non serve al primo frame parte dopo, nel blocco
   "dopo il primo frame" di `main.cpp` (barra laterale, `dropRegister`, dimensioni delle cartelle,
   collegamenti, `fdStart`, `updStartup`). Una cosa nuova messa prima di lì va giustificata con
@@ -320,11 +321,13 @@ provare solo a mano va anche in `prove\da-verificare.md`.
 - I valori citati in DESIGN.md (`PAD_X` 12, `R_M` 8…) coincidono con `theme.h`.
 - Le opzioni di `impostazioni.txt` elencate in ARCHITETTURA coincidono con quelle lette in
   `core/settings.cpp` (le chiavi del motore) e in `settings.cpp` (quelle di [z]f).
-- **Niente storia in DESIGN e ARCHITETTURA** (`docs/README.md`, righe dei due file): la regola
+- **Niente storia in DESIGN e ARCHITETTURA** (`docs/README.md`, righe di tutti i file): la regola
   scritta non è bastata, ARCHITETTURA è raddoppiata in tre rilasci. La parte meccanica la trova
-  `python .claude/skills/controllo/documenti.py [ref]` (così legge e basta): con `cambiati` sulle
-  righe cambiate rispetto a `HEAD` (o al ref dell'ambito, come l'ultimo tag), con `tutto` sui due
-  file interi. Segnala:
+  `python .claude/skills/controllo/documenti.py [ref]` (così legge e basta), lanciato dalla radice
+  della copia di lavoro che ha i documenti (per [z]t, `dev-zt`): guarda i `DESIGN.md` e
+  `ARCHITETTURA.md` di ogni cartella di `docs/` (core, z-f, z-t…), senza un elenco da tenere. Con
+  `cambiati` sulle righe cambiate rispetto a `HEAD` (o al ref dell'ambito, come l'ultimo tag), con
+  `tutto` sui file interi. Segnala:
   - DESIGN: date, "prompt NNN", chi ha scelto (Zyruel, Claude, "proposto da", `idee.md`): data e
     motivo vanno in `locale/scelte-design.md`;
   - ARCHITETTURA: date fuori da una misura, "prompt NNN", "*Provato*";
@@ -336,7 +339,9 @@ provare solo a mano va anche in `prove\da-verificare.md`.
   Chi controlla legge poi le righe che lo script dà come indizio, e giudica: in ARCHITETTURA un
   "prima…" che racconta il codice vecchio ("prima si scriveva dal thread UI"; "prima di…" che dice
   l'ordine nel codice va bene) e una misura con il confronto con la build di prima (di una misura
-  resta solo l'ultima; il confronto tra due modi di fare la stessa cosa, misurati insieme, resta).
+  resta solo l'ultima; il confronto tra due modi di fare la stessa cosa, misurati insieme, resta);
+  e il lavoro da fare ("da portare su `dev-core`", "quando serve una terza copia"): ARCHITETTURA
+  dice com'è, il lavoro da fare sta in un prompt, in `idee.md` o in `da-sistemare.md`.
 
 ### Eccezioni scritte (non sono violazioni)
 
@@ -352,7 +357,8 @@ provare solo a mano va anche in `prove\da-verificare.md`.
   dell'ultima finestra del processo principale prima di liberare il mutex (`input.cpp`; ARCHITETTURA, "Regole comuni del
   codice").
 - L'avvio prima del primo frame (`main.cpp`): la consegna della cartella a un [z]f già aperto,
-  l'attesa del thread del driver con "solo GPU", la breve attesa delle prime letture.
+  l'attesa del thread del driver con "solo GPU", la breve attesa delle prime letture (`firstWait`,
+  `core/avvio.cpp`).
 - I debiti tecnici noti di CLAUDE.md (l'attesa vsync lunga, i ritocchi da 1 px): non si
   segnalano come nuovi, solo se il codice li peggiora.
 
