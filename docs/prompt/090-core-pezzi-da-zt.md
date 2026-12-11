@@ -1,10 +1,11 @@
-# 090 · Il motore: conferma sul posto, a capo del testo e avviso degli appunti
+# 090 · Il motore: conferma sul posto, a capo del testo, avviso degli appunti e icona grande
 Stato: bozza · Dopo: — · In parallelo con: — · Esecuzione: Sonnet, sforzo alto · Ramo: `dev-core`, in `-z-\.claude\worktrees\core`
 
 ## Obiettivo
 `core/` ha tre pezzi che oggi esistono in più copie: la conferma sul posto (una riga con la domanda
 e il secondo gesto), l'a capo del testo che si può rompere dopo un `\`, e l'avviso d'errore delle
-copie negli appunti; `motore-minimo` li prova.
+copie negli appunti; in più dà un'icona della shell più grande di quella della riga (per
+l'intestazione del pannello di [z]t); `motore-minimo` li prova.
 
 ## Perché
 Il controllo del prompt 073 ha trovato le copie: la conferma sul posto è nel cestino dei preferiti
@@ -26,7 +27,10 @@ gli altri avvisi di [z]t dicono "(errore N)".
 2. `textLineEnd` con i caratteri di rottura (`\`), così [z]t toglie `detWrapRaw` e la memo.
 3. `clipSetNotice` in `core/text.cpp`: l'avviso d'errore di una copia negli appunti, con il testo
    di [z]f.
-4. `motore-minimo` li usa: `build.bat motore avvio`, MSVC e zig senza avvisi.
+4. Un'icona della shell più grande di quella della riga (`core/icons.cpp`: le icone hanno una sola
+   misura per tutta la finestra, `I.size`, da `LIST_ICON`; il pannello di [z]t usa quella della
+   riga); senza caricare niente in più all'avvio.
+5. `motore-minimo` li usa: `build.bat motore avvio`, MSVC e zig senza avvisi.
 
 ## Fuori dal compito
 Le app: [z]f e [z]t li adottano nei loro rami, dopo aver unito `dev-core` (un prompt per ramo, con

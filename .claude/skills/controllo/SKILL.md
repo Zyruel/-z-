@@ -339,7 +339,9 @@ provare solo a mano va anche in `prove\da-verificare.md`.
   Chi controlla legge poi le righe che lo script dà come indizio, e giudica: in ARCHITETTURA un
   "prima…" che racconta il codice vecchio ("prima si scriveva dal thread UI"; "prima di…" che dice
   l'ordine nel codice va bene) e una misura con il confronto con la build di prima (di una misura
-  resta solo l'ultima; il confronto tra due modi di fare la stessa cosa, misurati insieme, resta).
+  resta solo l'ultima; il confronto tra due modi di fare la stessa cosa, misurati insieme, resta);
+  e il lavoro da fare ("da portare su `dev-core`", "quando serve una terza copia"): ARCHITETTURA
+  dice com'è, il lavoro da fare sta in un prompt, in `idee.md` o in `da-sistemare.md`.
 
 ### Eccezioni scritte (non sono violazioni)
 

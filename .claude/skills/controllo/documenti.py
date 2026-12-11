@@ -57,9 +57,12 @@ TRIED = re.compile(r'\*[Pp]rovat[oi]\*|(?<![\w*])Provat[oi]\b')
 MEASURE = re.compile(r'isurat|\d[\d.,–-]*\s?(?:ms|µs|s|KB|MB|GB|%)(?!\w)')
 # Indizi da guardare a mano, solo sulle righe cambiate: troppo comuni per essere regole.
 # "prima di…" è l'ordine nel codice, e "→" senza numeri un percorso nei menu: non contano.
+# Anche il lavoro da fare ("da portare su dev-core", "quando serve una terza copia"): ARCHITETTURA dice
+# com'è, il lavoro da fare sta in un prompt, in idee.md o in da-sistemare.md (docs/README.md).
 HINT = re.compile(r"\bprima (?:si|era|erano|c'era|c'erano|veniva|faceva|usava|serviva|bastava|non)\b"
                   r'|\bora invece\b|\bnon più\b|\bda quando\b|build di prima|\b(?:era|erano) \d'
-                  r'|\d\s?(?:ms|µs|KB|MB|GB|%)?\s?→\s?\d', re.I)
+                  r'|\d\s?(?:ms|µs|KB|MB|GB|%)?\s?→\s?\d'
+                  r'|\bda portare\b|\bda fare\b|\bquando serve\b|\bnon ancora fatt[oi]\b|\bda sistemare\b', re.I)
 
 # Riallineamento: la larghezza delle righe dei due documenti.
 WIDTH = 100
@@ -253,7 +256,7 @@ def main():
         if everything and len(long_blocks) > len(shown):
             print('  … e altre %d voci oltre %d parole' % (len(long_blocks) - len(shown), MAX_WORDS))
         if hints:
-            print('  da guardare ("prima…" sul codice vecchio, confronto con la build di prima):')
+            print('  da guardare ("prima…" sul codice vecchio, confronto con la build di prima, lavoro da fare):')
             for n, line in hints:
                 print('    %s:%d  %s' % (fn, n, line[:150]))
         if not found and not long_blocks and not hints:
