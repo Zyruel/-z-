@@ -1,5 +1,5 @@
 # 095 · [z]t: la barra laterale con Processi e i totali
-Stato: bozza · Dopo: 093 e 074 (stesso ramo: non insieme al 074) · In parallelo con: 094 (file diversi: `app/z-t/` e `app/z-f/`) · Esecuzione: Sonnet, sforzo alto · Ramo: `dev-zt`, in `-z-\.claude\worktrees\z-t`
+Stato: bozza · Dopo: 093 (074 chiuso) · In parallelo con: 094 (file diversi: `app/z-t/` e `app/z-f/`) · Esecuzione: Sonnet, sforzo alto · Ramo: `dev-zt`, in `-z-\.claude\worktrees\z-t`
 
 ## Obiettivo
 [z]t ha la barra laterale, fatta con il componente del motore: la voce Processi con il conteggio e,
