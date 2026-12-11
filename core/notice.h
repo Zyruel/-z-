@@ -13,3 +13,23 @@ static void noticeSet(Notice& n, const std::wstring& text, bool info) {
     n.info = info;
     n.until = nowMs() + (info ? ui::NOTICE_INFO : ui::NOTICE_ERROR);
 }
+
+// L'avviso dell'esito di una scrittura negli appunti (clipSetText, core/text.cpp), da chiamare con
+// l'esito che arriva alla finestra (WM_APP_CLIPSET). Riuscita: l'avviso di c.done, se c'è. Non riuscita:
+// l'errore, con chi tiene aperti gli appunti se si sa, ma solo se è ancora l'ultima copia chiesta: un
+// tentativo vecchio che scade dopo una copia più recente non deve dire che gli appunti non hanno il
+// testo. Una copia superata da una più recente (skipped) non dice niente. Un Taglia che non è riuscito
+// rimette il testo nella casella prima di chiamarlo: è dell'app, che sa dov'è la casella.
+static void clipSetNotice(const ClipSet& c) {
+    if (c.skipped) return;
+    if (c.ok) {
+        if (c.done) notice(c.done, true);
+        return;
+    }
+    if (c.gen != g_clipSetGen) return;
+    std::wstring m = c.fail;
+    if (!c.holder.empty()) m += L": gli appunti sono aperti da " + c.holder;
+    else if (c.err == ERROR_ACCESS_DENIED) m += L": gli appunti sono aperti da un altro programma";
+    if (c.err) m += L" (codice " + std::to_wstring(c.err) + L")";
+    notice(m, false);
+}

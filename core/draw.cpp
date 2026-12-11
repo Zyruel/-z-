@@ -116,6 +116,75 @@ static void drawTextRight(float left, float right, float y, const wchar_t* s, in
     drawText(w <= right - left ? right - w : left, y, s, n, c, right);
 }
 
+// --- la conferma sul posto ---------------------------------------------------------------------
+// Lo stato è UI.confirm; l'app dice dove sta la domanda (confirmDraw, confirmAt) e che cosa fa il
+// secondo gesto. Le regole sono del motore e uguali in ogni app (docs/core/DESIGN.md §7): la conferma
+// si annulla uscendo dall'elemento o dalla finestra (confirmHover), con Esc o con un altro tasto
+// (confirmKey), premendo altro (confirmPress). Un tasto tenuto premuto non conta; il secondo clic di
+// un doppio clic non conferma. confirmCancel per ciò che l'app sa annullare da sé.
+
+static bool confirmOn() { return UI.confirm.id >= 0; }
+static bool confirmIs(int id) { return id >= 0 && UI.confirm.id == id; }
+
+// Il primo gesto: id aspetta il secondo (armarne un'altra toglie la prima)
+static void confirmSet(int id) {
+    if (UI.confirm.id == id) return;
+    UI.confirm.id = id;
+    UI.dirty = true;
+}
+
+// true se c'era una conferma da annullare
+static bool confirmCancel() {
+    if (!confirmOn()) return false;
+    UI.confirm = Confirm();
+    UI.dirty = true;
+    return true;
+}
+
+// Il mouse è sull'elemento id (-1: su nessuno, o fuori dalla finestra): un altro elemento annulla
+static void confirmHover(int id) {
+    if (confirmOn() && UI.confirm.id != id) confirmCancel();
+}
+
+// Un tasto premuto (lp è il lParam di WM_KEYDOWN). Il tasto che conferma lo guarda l'app prima: qui
+// arrivano gli altri. true: il tasto è consumato, Esc (che annulla, un livello alla volta) o la
+// ripetizione di un tasto tenuto premuto (la conferma vuole una pressione nuova: non annulla e non
+// conferma). Ogni altro tasto annulla e prosegue (false): un tasto che deve annullare senza far
+// altro (come Invio nei profili, che aprirebbe il profilo) lo consuma l'app prima di chiamare
+static bool confirmKey(UINT vk, LPARAM lp) {
+    if (!confirmOn()) return false;
+    if (vk == VK_ESCAPE) { confirmCancel(); return true; }
+    if (lp & (1 << 30)) return true;
+    confirmCancel();
+    return false;
+}
+
+// Una pressione del mouse: hit è l'elemento colpito (-1 nessuno), onAsk se il punto è sulla domanda
+// (confirmAt). true: è il secondo gesto, la conferma è finita e l'app esegue. Altrimenti annulla.
+// dbl: è il secondo clic di un doppio clic (WM_LBUTTONDBLCLK): il primo ha armato, questo non conferma
+// e non annulla, anche se scivola fuori dalla domanda
+static bool confirmPress(int hit, bool onAsk, bool dbl) {
+    if (!confirmOn() || dbl) return false;
+    bool yes = hit == UI.confirm.id && onAsk;
+    confirmCancel();
+    return yes;
+}
+
+// La domanda in C_ERR a destra, fino a xRight (il bordo destro libero: l'app accorcia il nome fino a
+// lì); alpha per la dissolvenza d'ingresso di una riga. Restituisce l'x da cui comincia, meno GAP_M: il
+// nuovo bordo destro
+static float confirmDraw(float xRight, float y, const wchar_t* text, float alpha = 1.0f) {
+    int n = (int)wcslen(text);
+    float w = (float)textWidth(text, n);
+    drawText(xRight - w, y, text, n, fadeA(C_ERR, alpha));
+    return xRight - w - px(ui::GAP_M);
+}
+
+// Il punto x è sulla domanda disegnata da confirmDraw con lo stesso text e xRight
+static bool confirmAt(float x, float xRight, const wchar_t* text) {
+    return x >= xRight - (float)textWidth(text, (int)wcslen(text)) && x < xRight;
+}
+
 // --- barre in fondo (in [z]f: della lista, la barra di stato, e dell'anteprima) ----------------
 // Le stesse parti in ogni pannello, così si leggono allo stesso modo. Si disegnano da destra: ogni
 // funzione riceve il bordo destro libero e restituisce quello per la parte prima. Alte UI.statusH.

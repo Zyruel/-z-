@@ -27,6 +27,7 @@ non coincidono, si corregge uno dei due nello stesso momento.
    barra di stato. Anche chiudere non chiede niente: con un'operazione sui file in corso la
    finestra sparisce subito e il processo esce a operazione finita. Eccezioni:
    - le conferme della shell di Windows (per esempio l'eliminazione definitiva);
+   - la conferma sul posto, che non è una finestra: il secondo gesto sull'elemento stesso (§7);
    - se Direct3D non parte all'avvio, un `MessageBox` (non c'è altro modo);
    - solo nella build di prova, lo stato di una finestra usato da un thread di lavoro: un
      `MessageBox` non in primo piano sulle altre app, poi [z]f si chiude (`winStateMissing`,
@@ -120,7 +121,9 @@ così i bordi cadono su pixel interi.
   100%. L'utente li cambia con Ctrl +/−, Ctrl+0, `impostazioni.txt` (Ctrl+rotellina è lo zoom della
   lista, non il testo). Le eccezioni di un'app sono nel suo DESIGN, §4.
 - **Testo su più righe** (tooltip, testo nell'anteprima, spiegazioni delle opzioni): interlinea
-  `LINE_GAP` (3); a capo dopo l'ultimo spazio che ci sta (`textLineEnd`).
+  `LINE_GAP` (3); a capo dopo l'ultimo spazio che ci sta (`textLineEnd`); un percorso a capo anche
+  dopo un `\` (i caratteri di rottura sono un parametro di `textLineEnd`, `L" \\"`; il tooltip di
+  [z]f resta a capo solo dopo gli spazi).
 - **ClearType** se Windows lo usa, altrimenti scala di grigi.
 - **Testo troncato** con "…" alla fine; il testo completo nel tooltip (anche per le etichette delle
   opzioni, che finiscono a `GAP_M` dal loro controllo).
@@ -217,9 +220,27 @@ Se serve un componente nuovo, prima si guarda se uno esistente basta con una pic
 - **Icone:** dal font di icone di Windows (Segoe Fluent Icons, Segoe MDL2 Assets su Windows 10),
   scala di grigi, dimensione 1,15 × testo; codici in `text.cpp` (`IC_*`). Niente immagini nel
   programma. Le icone di file e cartelle restano quelle della shell.
+  - **Icona grande della shell** (`iconBigForKey`, `drawIconBig`): `BIG_ICON` (32, al più 64 px alla
+    scala), per l'intestazione di un pannello. Le chiavi sono quelle della riga; la shell la dà a
+    48 px, quindi sopra i 48 px è un po' ingrandita (la vera icona jumbo di [z]f, `pvBigIcon`, è
+    un'altra cosa: l'anteprima). Poche tessere che girano (una riga in cima all'atlante): serve per
+    un'icona alla volta; finché non arriva dal thread non si disegna niente.
 - **Avvisi** (`notice`): una riga a sinistra nella barra di stato.
   - informazione in `C_ACCENT` per 2,5 s, errore in `C_ERR` per 4 s;
-  - ogni azione che non ha un effetto visibile immediato dà un avviso ("Percorso copiato", "Aggiunta ai preferiti").
+  - ogni azione che non ha un effetto visibile immediato dà un avviso ("Percorso copiato", "Aggiunta ai preferiti");
+  - copiare negli appunti non riesce sempre (un altro programma li tiene aperti): l'esito arriva da
+    un thread e l'avviso lo dà `clipSetNotice` (il testo è quello comune: "Impossibile copiare il
+    percorso: gli appunti sono aperti da rdpclip.exe (codice 5)"), solo per l'ultima copia chiesta.
+- **Conferma sul posto** (`confirm*`, `UI.confirm`, `core/draw.cpp`): niente finestre di dialogo
+  (§1, "Mai interrompere"). Il primo gesto cambia l'elemento in una domanda in `C_ERR` ("Elimina?",
+  "Togli?"), a destra del nome o accanto al glifo, che l'app disegna con `confirmDraw`; il secondo la
+  conferma, con un clic sulla domanda (`confirmAt`) o con il tasto che l'ha chiesta. Una sola per
+  finestra, con le stesse regole in ogni app:
+  - **si annulla** uscendo dall'elemento o dalla finestra col mouse (`confirmHover`), con Esc o con
+    un altro tasto (`confirmKey`), premendo altro (`confirmPress`: solo un clic sulla domanda
+    conferma). `confirmCancel` per ciò che l'app sa annullare da sé;
+  - un tasto **tenuto premuto** non annulla né conferma (la ripetizione automatica non conta);
+  - il secondo clic di un **doppio clic** non conferma e non annulla: il primo ha armato.
 - **Menu di elenco** (sottocartelle, livelli nascosti): stesso pannello del menu contestuale, con
   icona per voce; gli elementi nascosti in `C_FAINT`; l'elemento corrente già evidenziato. Se le
   voci non stanno nella finestra il menu scorre voce per voce (rotellina, frecce, PagSu/PagGiù),

@@ -11,6 +11,27 @@ schermo (`/prove-schermo`) o con gli script. Le voci vecchie si segnano quando u
 le incontra. Le idee per dopo sono in `docs/z-f/idee.md`, le piccole cose da sistemare in
 `docs/z-f/da-sistemare.md`; le versioni vecchie sono in `build\` (`z-f-0.N.exe`).
 
+## Il motore: conferma sul posto, a capo del testo, avviso degli appunti, icona grande (prompt 090, motore-minimo, dicembre 2026)
+
+Nel programma minimo (`build.bat motore`), prima che [z]f e [z]t li adottino. Provato l'11/12:
+`build.bat motore avvio` zero avvisi (MSVC e zig); `--prova-avvio` scrive "icona grande … 2" (pronta);
+a schermo, senza input: icona grande del pannello e percorso a capo dopo il `\`. Da provare con mouse
+e tastiera (la riga prima va selezionata con un clic):
+- [ ] Canc: la riga mostra "Elimina?" in rosso e il nome si accorcia; un secondo Canc dà l'avviso
+      "Riga 00N eliminata", la riga resta;
+- [ ] "Elimina?" sulla riga: un clic sulla domanda conferma; un clic sul nome o su un'altra riga,
+      Esc, un'altra lettera (anche Maiusc da solo), un clic sul titolo (ordine) o il mouse che esce
+      dalla riga o dalla finestra la tolgono;
+- [ ] Canc tenuto premuto: arma e basta, non conferma; il doppio clic sulla riga armata non conferma;
+- [ ] la rotellina che porta un'altra riga sotto il mouse fermo toglie la domanda;
+- [ ] voce "Elimina la riga" del menu: arma la riga del cursore (il mouse non è su quella riga: al
+      primo movimento la domanda sparisce, come uscire dalla riga; si conferma con Canc senza muovere
+      il mouse); "Copia il nome della riga" e Ctrl+C: avviso "Nome copiato", e Ctrl+V in un altro
+      programma lo incolla;
+- [ ] a 125% e a 175% (Zyruel): l'icona grande è nitida (40 e 56 px dai 48 della shell; a 100%, 32 px,
+      vista nitida) e la fascia in cima all'atlante non rovina le icone della riga (aprire un menu
+      con icone).
+
 ## Il motore per la seconda app: avvio, barra, F12, larghezze, tooltip (prompt 086, motore-minimo, dicembre 2026)
 
 Nel programma minimo (`build\motore-minimo.exe`, compilato come dice la sua intestazione), prima
