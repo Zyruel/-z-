@@ -1,5 +1,5 @@
 # 097 · Motore: l'interruttore e l'avviso con un'icona
-Stato: pronto · Dopo: — · In parallelo con: 096 · Esecuzione: Sonnet, sforzo alto · Ramo: `dev-core`, in `-z-\.claude\worktrees\core`
+Stato: pronto · Dopo: — · In parallelo con: — · Esecuzione: Sonnet, sforzo alto · Ramo: `dev-core`, in `-z-\.claude\worktrees\core`
 
 ## Obiettivo
 Il motore ha `drawSwitch` (l'interruttore, con la sua τ in `core/theme.h`) e un avviso che può

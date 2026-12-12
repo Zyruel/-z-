@@ -1,5 +1,5 @@
 # 098 · [z]t adotta l'interruttore e l'avviso con lo scudo; il PID collegamento; la misura di accendi/spegni
-Stato: bozza · Dopo: 097, 096 · In parallelo con: 099 · Esecuzione: Sonnet, sforzo alto · Ramo: `dev-zt`, in `-z-\.claude\worktrees\z-t`
+Stato: bozza · Dopo: 097 (096 chiuso) · In parallelo con: 099 · Esecuzione: Sonnet, sforzo alto · Ramo: `dev-zt`, in `-z-\.claude\worktrees\z-t`
 
 ## Obiettivo
 [z]t usa `drawSwitch` del motore al posto di `drawRunSwitch` (e toglie `TAU_SWITCH` dal suo

@@ -745,15 +745,6 @@ Il 076 è nel commit `e72e805` su `dev-zt`. Restano tre lavori fuori dal suo ram
   icona nel motore, prompt 097 e 098). Non scelti: il testo corto "Servono i diritti di
   amministratore" senza scudo (Proposta di Claude), o lasciarlo com'è, lungo e troncato a 984 px.
 
-Proposte di Claude, ancora da scegliere:
-- **`workEveryStart`** (`core/work.h`, `dev-core`): se il thread non parte, il codice d'errore si
-  legge dopo aver chiuso gli oggetti, e la chiusura può cambiarlo. Va letto prima.
-- **`prove/finestra-prova.py tasto`**: manda `WM_KEYUP` con lParam 0 (bit 31 spento, come se il
-  tasto fosse premuto), e `TranslateMessage` ne fa un secondo `WM_CHAR`: con Spazio o una lettera un
-  carattere in più finisce nel filtro. Il rilascio vuole lParam `0xC0000001` (con il codice di
-  scansione); finché non è corretto, per i tasti che scrivono si usa
-  `msg 0x100 <vk> 0x00390001` e `msg 0x101 <vk> 0xC0390001`. Lo script è uguale in [z]f e [z]t.
-
 ## Altre app con lo stesso motore
 
 ### Task manager, peso delle cartelle, file aperti (Zyruel, 02/12/2026)

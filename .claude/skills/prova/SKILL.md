@@ -404,7 +404,11 @@ Valgono per ogni prova a schermo, con i messaggi o con lo strumento:
     `z-t`). Su [z]t si agisce solo sui processi di `prove\processo-prova.cpp`, mai su quelli di
     chi usa il PC (`zt-prova.py avvia`, su `dev-zt`).
 - **Non scrivere nel registro** al posto di Zyruel: l'interruttore "[z]f al posto di
-  Explorer" lo usa lui (anche questo lo ferma `.claude/hooks/regole.sh`).
+  Explorer" lo usa lui (anche questo lo ferma `.claude/hooks/regole.sh`). Unica eccezione
+  (D-025): le chiavi finte delle prove di [z]t con `--avvio-prova=<chiave>`, sotto
+  `HKCU\Software\z-t-prova\<chiave>`, che la prova crea e toglie (`reg add`/`reg delete` o
+  `New-Item`/`Remove-Item` su `HKCU:\…`); il hook le lascia passare solo se ogni chiave del
+  comando sta lì sotto, senza `..` e senza le forme `HKEY_CURRENT_USER\` e `Registry::`.
 
 ### 4.1 `finestra-prova.py`: i messaggi
 

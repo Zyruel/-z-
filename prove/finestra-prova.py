@@ -34,6 +34,8 @@ U.SetProcessDpiAwarenessContext(ctypes.c_void_p(-4))  # pixel veri come le fines
 U.PostMessageW.argtypes = [W.HWND, W.UINT, W.WPARAM, W.LPARAM]
 U.SendMessageTimeoutW.argtypes = [W.HWND, W.UINT, W.WPARAM, W.LPARAM, W.UINT, W.UINT, ctypes.POINTER(ctypes.c_size_t)]
 U.GetWindowThreadProcessId.argtypes = [W.HWND, ctypes.POINTER(W.DWORD)]
+U.MapVirtualKeyW.argtypes = [W.UINT, W.UINT]
+U.MapVirtualKeyW.restype = W.UINT
 U.IsWindowVisible.argtypes = [W.HWND]
 U.IsIconic.argtypes = [W.HWND]
 U.GetWindow.argtypes = [W.HWND, W.UINT]
@@ -262,11 +264,16 @@ def main():
                 for m in (WM_SYSKEYDOWN, WM_SYSKEYUP):
                     U.SendMessageTimeoutW(h, m, vk, 1 << 29, 2, 2000, ctypes.byref(ctypes.c_size_t()))  # SMTO_ABORTIFHUNG, 2 s
                 return
-            U.PostMessageW(h, WM_KEYDOWN, vk, 0)
+            # lParam come quello di una tastiera vera: una ripetizione, il codice di scansione (bit 16-23) e il bit
+            # "esteso" (24) per frecce, Ins, Canc. Il rilascio ha i bit 30 e 31 accesi: con lParam 0 TranslateMessage
+            # lo prendeva per un tasto ancora premuto e ne faceva un secondo WM_CHAR (uno spazio in più nel filtro)
+            sc = U.MapVirtualKeyW(vk, 4)  # MAPVK_VK_TO_VSC_EX: 0xE0xx per i tasti estesi
+            base = 1 | (sc & 0xFF) << 16 | (1 << 24 if (sc & 0xFF00) in (0xE000, 0xE100) else 0)
+            U.PostMessageW(h, WM_KEYDOWN, vk, base)
             if len(p) > 1 and p[1] == "ripeti":  # il tasto tenuto premuto: tre ripetizioni automatiche (bit 30 di lParam)
                 for _ in range(3):
-                    U.PostMessageW(h, WM_KEYDOWN, vk, 1 << 30)
-            U.PostMessageW(h, WM_KEYUP, vk, 0)
+                    U.PostMessageW(h, WM_KEYDOWN, vk, base | 1 << 30)
+            U.PostMessageW(h, WM_KEYUP, vk, base | 0xC0000000)
         elif cmd == "testo":
             for c in p[0]:
                 U.PostMessageW(h, WM_CHAR, ord(c), 0)
