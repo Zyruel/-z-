@@ -61,10 +61,23 @@ servizi) e toglie i suoi quattro fastidi:
 
 - **Barra del titolo:** il nome, ⚙ (opzioni) e i pulsanti di sistema, come la cornice di [z]f;
   niente schede. *Proposta.*
-- **Barra laterale**: le parti di [z]t come voci, con il conteggio in `C_DIM`
-  a destra: Processi, Servizi (quelli avviati), App di avvio (quelle accese), Prestazioni. In fondo
-  i totali, sempre visibili, con la barra d'uso delle unità di [z]f: CPU, Memoria (in uso su
-  totale), I/O, Rete. Un clic su un totale apre Prestazioni. *Proposta: ordine delle voci, totali.*
+- **Barra laterale** (il componente del motore, DESIGN comune §7; `app/z-t/barra.cpp`): le parti di
+  [z]t come voci senza icona, con il conteggio in `C_DIM` a destra: Processi, Servizi (quelli
+  avviati), App di avvio (quelle accese), Prestazioni; la parte che si vede è la corrente. Per ora
+  c'è solo Processi. In fondo i totali, sempre visibili (con la finestra bassa vanno sotto le voci e
+  la barra scorre), con la barra d'uso delle unità di [z]f: CPU, Memoria (in uso su totale), I/O,
+  Rete. *Proposta: ordine delle voci, parole delle etichette, da vedere a schermo.*
+  - **La scala della barra d'uso:** CPU sul 100%, Memoria sul totale, I/O sul tempo attivo del disco
+    fisico più occupato, Rete sulla velocità del collegamento della scheda più occupata (il verso
+    più pieno tra ricezione e invio). Il numero a destra resta byte al secondo. *Deciso.*
+  - **Larghezza e Ctrl+B:** il bordo si trascina (doppio clic: 210 px) e Ctrl+B la nasconde, come in
+    [z]f; larghezza e stato in `impostazioni.txt`, scritti dal motore. La barra si stringe fino a
+    `SIDE_MIN` per lasciare alla tabella Nome, le colonne mostrate al minimo e il pannello di
+    dettaglio; il pannello, a sua volta, non toglie alla tabella quello spazio con la barra a
+    `SIDE_MIN`. Il bordo ha il tooltip con Ctrl+B. *Deciso.*
+  - **Un clic su un totale** aprirà Prestazioni; fino ad allora i totali non si cliccano (né hover
+    né avviso), hanno solo il tooltip: che cosa contano e su che cosa si misura la barra, aggiornato
+    a ogni lettura. *Deciso.*
 - **Tabella** al centro: la parte scelta (§4 per i processi, §7 per le altre).
 - **Pannello di dettaglio** a destra, come l'anteprima di [z]f (Alt+P lo apre e lo chiude, bordo
   trascinabile): la riga che ha il cursore (§6).

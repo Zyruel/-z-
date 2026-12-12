@@ -659,6 +659,11 @@ static void runCmd(int id) {
     case CMD_COPY: actCopy(); break;
     case CMD_ELEVATE: actElevate(); break;
     case CMD_DETAIL: detailToggle(); break;
+    case CMD_SIDEBAR: // la barra laterale si nasconde e torna larga com'era (Deciso con Zyruel il 12/12/2026, come in [z]f)
+        tipHide();
+        sidebarShow(!UI.sidebar.visible);
+        layout();
+        break;
     }
 }
 

@@ -303,10 +303,16 @@ static void onExtra(ExtraRes* raw) {
 }
 
 // --- il posto e il bordo -------------------------------------------------------------------------------
-// La larghezza del pannello nella finestra di W pixel: scelta, tra il minimo e la metà; con la finestra
-// stretta non c'è. Dà il bordo destro della tabella
+// La larghezza massima del pannello nella finestra di W pixel: la metà, e non oltre ciò che lascia alla
+// tabella il suo minimo con la barra laterale al suo (la barra si stringe dopo, sideKeep)
+static float detailMaxW(float W) {
+    float side = UI.sidebar.visible ? px(ui::SIDE_MIN) : 0;
+    return std::min(floorf(W * ui::DETAIL_MAX), W - side - tableMinW());
+}
+// La larghezza del pannello nella finestra di W pixel: scelta, tra il minimo e detailMaxW; con la
+// finestra stretta non c'è. Dà il bordo destro della tabella
 static float detailPlace(float W) {
-    float w = A.detOn ? std::min(px(A.detWidth), floorf(W * ui::DETAIL_MAX)) : 0;
+    float w = A.detOn ? std::min(px(A.detWidth), detailMaxW(W)) : 0;
     A.detW = w >= px(ui::DETAIL_MIN) ? w : 0;
     A.detX = W - A.detW;
     return A.detX;
@@ -334,7 +340,7 @@ static bool detailDragStart(int x, int y) {
 }
 static void detailDragMove(int x) {
     // Con gli stessi limiti di detailPlace: ciò che si salva è ciò che si vede
-    A.detWidth = std::min(std::max(ui::DETAIL_MIN, (float)(G.w - x) / UI.scale), ui::DETAIL_MAX * (float)G.w / UI.scale);
+    A.detWidth = std::min(std::max(ui::DETAIL_MIN, (float)(G.w - x) / UI.scale), std::max(ui::DETAIL_MIN, detailMaxW((float)G.w) / UI.scale));
     layout();
     UI.dirty = true;
 }

@@ -73,6 +73,11 @@ constexpr size_t OPEN_HANDLES_BUF = 8u << 20, OPEN_HANDLES_MAX = 128u << 20;
 constexpr DWORD OPEN_PATH_MAX = 1024;
 constexpr int HOLD_DELAY = 300;
 constexpr double LOG_HOLD = 600;
+// I totali della barra laterale (totali.cpp, DESIGN §3): i dischi fisici cercati (\\.\PhysicalDrive0…N, i
+// numeri possono avere buchi), e sotto MEM_GB_DEC GB di memoria in tutto la memoria si scrive con un decimale
+constexpr int DISK_MAX = 16;
+constexpr int NET_RESCAN = 10;     // ogni quanti giri si rifà l'elenco delle schede di rete (una scheda nuova compare entro 10 s)
+constexpr double MEM_GB_DEC = 10;
 // Lo scudo dei diritti nella barra in fondo (DESIGN §5): Shield di Segoe MDL2/Fluent, non nel motore
 constexpr uint32_t IC_SHIELD = 0xEA18;
 } // namespace ui

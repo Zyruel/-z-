@@ -20,6 +20,14 @@ parte già provata. Le prove da fare con lo schermo, a PC libero, sono in `da-ve
 prima si tolgono, dopo il sì di Zyruel (`/rilascio` §2); resta solo chi porta `(Zyruel,
 importante)` o `(lavoro, importante)`.
 
+## [z]t: la barra laterale con Processi e i totali (prompt 095, z-t-dev, dicembre 2026)
+
+- [ ] (Zyruel) la barra di Rete si riempie scaricando un file grande, e il numero di Rete è quello di
+      Gestione attività (non due o tre volte tanto: le interfacce filtro non contano); con il cavo
+      staccato o il Wi-Fi spento Rete dice "0 KB/s";
+- [ ] (Zyruel) a 175%: l'aspetto della barra, l'ordine delle voci e dei totali e le parole delle
+      etichette (DESIGN §3, *Proposta*).
+
 ## [z]t: pannello di dettaglio e azioni sui processi (prompt 073, z-t-dev, dicembre 2026)
 
 Non si possono fare senza toccare il tuo PC (il file explorer predefinito è [z]f, gli appunti

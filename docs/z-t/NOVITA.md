@@ -26,6 +26,11 @@ versione è divisa in tre parti, come quelle di [z]f: **Novità**, **Ottimizzazi
   Memoria, I/O, Commit, Thread, Handle e Connessioni, e un clic la chiude o la apre.
 - **Il filtro per colonna** con l'imbuto nel titolo: le fasce di CPU e di Memoria, gli utenti, la
   priorità e il Tipo (App con finestre, In background, Servizi), ognuno con quanti processi ha.
+- **La barra laterale** a sinistra: la voce Processi con quanti sono e, in fondo, i totali del PC
+  con la barra d'uso, aggiornati ogni secondo: CPU, Memoria (in uso su totale), I/O dei dischi (la
+  barra è il tempo attivo del disco più occupato) e Rete (la barra è la parte usata del
+  collegamento). Il tooltip di un totale dice che cosa conta. Il bordo si trascina (doppio clic: la
+  larghezza predefinita) e Ctrl+B la nasconde e la riapre, come in [z]f.
 - **Una finestra sola:** aprire [z]t con [z]t già aperto porta davanti quella che c'è.
 - **Tooltip** sul titolo di una colonna (per cosa ordina, il verso di adesso e quello del clic) e
   sul campo del filtro (come si filtra e come si toglie il filtro).

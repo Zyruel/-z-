@@ -11,6 +11,34 @@ schermo (`/prove-schermo`) o con gli script. Le voci vecchie si segnano quando u
 le incontra. Le idee per dopo sono in `docs/z-f/idee.md`, le piccole cose da sistemare in
 `docs/z-f/da-sistemare.md`; le versioni vecchie sono in `build\` (`z-f-0.N.exe`).
 
+## [z]t: la barra laterale con Processi e i totali (prompt 095, z-t-dev, dicembre 2026)
+
+Provato il 12/12 dalla sessione, senza toccare il PC (`prove\finestra-prova.py`, solo messaggi, 291–298
+processi, 100%): zero avvisi con MSVC e zig; la barra con Processi (la corrente, con la pillola e il
+numero) e i quattro totali con la barra d'uso, aggiornati ogni secondo; la barra in fondo alla sua
+destra; il bordo trascinato (`barra_laterale_larghezza` scritto al rilascio) si ferma dove la tabella
+tiene Nome e le colonne al minimo; il doppio clic rimette 210; `barra_laterale=0` all'avvio la nasconde
+e la tabella va a sinistra; a 1000 × 240 tutto ci sta; i tempi in F12 (ARCHITETTURA, "Totali"). Da
+provare:
+- [ ] Ctrl+B nasconde la barra e la riapre alla larghezza di prima (i messaggi non tengono Ctrl);
+- [ ] il cursore ↔ sul bordo e il bordo in `C_SEL_EDGE` mentre si trascina; con il mouse fermo sul
+      bordo, Ctrl+B: il cursore torna freccia senza muovere il mouse;
+- [ ] il tooltip del bordo ("Larghezza della barra laterale", Nascondi Ctrl+B);
+- [ ] il tooltip di ogni totale (che cosa conta, "Tempo attivo", "Uso del collegamento", la memoria
+      "In uso 12,6 GB di 31,8 GB"), e con il mouse fermo i numeri cambiano a ogni lettura;
+- [x] finestra di 1000 px con il bordo del pannello trascinato tutto a sinistra: il pannello si ferma
+      a 476 px, la barra a `SIDE_MIN`, la tabella tiene Nome e le colonne al minimo (12/12, messaggi);
+      il tasto destro sulla fascia del bordo dentro la tabella (righe e intestazione) non apre menu,
+      poco più a destra sì (12/12, messaggi);
+- [ ] I/O e Rete compaiono poco più di un secondo dopo l'avvio, alla terza lettura (la prima legge
+      solo la memoria); con il mouse fermo sul bordo della barra, dentro la tabella (fino a qualche
+      pixel a destra): tooltip del bordo, nessuna riga accesa, la rotellina scorre la tabella;
+      una chiavetta USB inserita con [z]t aperto si espelle senza "dispositivo in uso", e la sua copia
+      fa salire I/O;
+- [ ] con un testo grande (Ctrl++ più volte) e la finestra bassa, la rotellina sulla barra la scorre e
+      i totali restano raggiungibili;
+- [ ] la barra di I/O si riempie copiando un file grande in una cartella di prova.
+
 ## [z]t: file aperti e chi tiene aperto un file (prompt 075, z-t-dev, dicembre 2026)
 
 Provato il 12/12 dalla sessione, senza toccare il PC (`prove\finestra-prova.py`, solo messaggi, 292–296

@@ -217,6 +217,23 @@ proposti da Claude. Non scelti:
   aperta la tastiera è sua, come in Explorer, e la seconda voce nascerebbe confermando un nome non
   scelto (motivo proposto da Claude, confermato).
 
+### [z]t, la barra laterale: le strade non prese (12/12/2026, prompt 095)
+
+Zyruel il 12/12 ha scelto la barra d'uso di I/O e Rete sul tempo attivo del disco e sulla velocità
+del collegamento, il bordo trascinabile con Ctrl+B e i totali non cliccabili fino a Prestazioni
+(`docs/z-t/DESIGN.md` §3), con i motivi proposti da Claude. Non scelti:
+
+- **I/O e Rete senza barra**, solo il numero, come lo schizzo del DESIGN: niente scala da scegliere,
+  ma i quattro totali non sarebbero uguali.
+- **La barra sul picco recente** (il valore più alto degli ultimi 60 s): si muove sempre, ma un
+  carico piccolo sembra pieno.
+- **La barra solo con il bordo** (sempre visibile, niente tasto), o **fissa** a 210 px.
+- **Un clic su un totale con un avviso** "Prestazioni arriva in una prossima versione".
+
+Per il motore (proposta di Claude, da fare su `dev-core`): `SidebarRow` con un'opzione "senza icona".
+Oggi il motore lascia sempre lo spazio dell'icona e [z]t lo toglie con un `indent` negativo
+(`app/z-t/barra.cpp`).
+
 ### [z]t, i file aperti: le strade non prese (12/12/2026, prompt 075)
 
 Zyruel il 12/12 ha scelto il filtro con un percorso più il trascinamento, la sezione dei file aperti

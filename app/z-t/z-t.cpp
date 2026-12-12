@@ -33,6 +33,7 @@ struct MenuExtra {};  // [z]t non aggiunge campi al menu del motore
 #include "../../core/menu.cpp" // il menu: misura, posto, scorrimento, tastiera, disegno
 #include "../../core/table-cols.cpp" // la tabella, le colonne: definizioni, disposizione, larghezze, intestazione
 #include "../../core/table-rows.cpp" // la tabella, le righe: selezione, scorrimento, tastiera, fondo e cursore, barra del filtro
+#include "../../core/sidebar.cpp" // la barra laterale: stato, larghezza e bordo, scorrimento, voci con la barra d'uso
 #include "../../core/notice.h" // gli avvisi: testo, tipo, scadenza
 #include "../../core/stats.cpp" // il pannello F12
 #include "../../core/chrome.cpp" // la cornice: area non client, – □ ×, menu di sistema, icona della finestra
@@ -49,12 +50,14 @@ struct TooltipExtra {}; // [z]t non aggiunge campi al tooltip del motore
 #ifdef __clang__
 #pragma clang diagnostic pop
 #endif
+#include "totali.cpp" // i totali del sistema per la barra laterale, letti dal thread dei processi (prima di app.h, che li tiene)
 #include "app.h"      // stato della finestra, processi, colonne
 #include "colonne.cpp" // le celle, i processi come righe della tabella del motore, i gruppi, i menu delle colonne
 #include "procs.cpp"  // la lettura dei processi su un thread, la vista e l'ordine fermo
 #include "azioni.cpp" // le azioni sui processi, il menu, la conferma sul posto, i diritti
 #include "aperti.cpp" // i file aperti: chi tiene aperto un percorso, quali file tiene aperti un processo
 #include "dettaglio.cpp" // il pannello di dettaglio
+#include "barra.cpp"  // la barra laterale: Processi e i totali
 #include "render.cpp" // layout e disegno di un frame
 #include "input.cpp"  // tastiera, mouse, messaggi, richiami del motore, impostazioni
 #include "main.cpp"   // avvio

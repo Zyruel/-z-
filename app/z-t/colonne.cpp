@@ -351,6 +351,16 @@ static void groupToggle(int g) {
     UI.dirty = true;
 }
 
+// La larghezza sotto cui la tabella non scende quando barra laterale e pannello di dettaglio prendono
+// spazio: Nome al minimo, le colonne mostrate ristrette fino a COL_MIN (tableColsPlace non le stringe
+// oltre: più stretta, coprirebbero i nomi), la barra di scorrimento e il margine a destra, come le
+// misura layout (NAME_MIN conta già da dove comincia la lista)
+static float tableMinW() {
+    int cols = 0;
+    for (int c = 1; c < COL_COUNT; c++) cols += (int)(A.colOn >> c & 1);
+    return px(ui::NAME_MIN) + px(ui::COL_MIN) * (float)cols + UI.sbW + UI.padX;
+}
+
 // --- le colonne mostrate, i gruppi, i filtri: dopo ogni cambio ---------------------------------------
 // Le letture che il thread fa in più (procs.cpp) e quelle lente (dettaglio.cpp) seguono ciò che si vede
 static void colsChanged() {

@@ -77,7 +77,7 @@ enum { CONFIRM_PROC = 0 };
 // Priorità e Affinità sono in fila dopo il loro primo id (M_PRIO + livello, M_AFF + processore)
 enum {
     CMD_SELECT_ALL = 1, CMD_FILTER_CLEAR, CMD_CLOSE, CMD_TREE, CMD_SUSPEND, CMD_RESUME, CMD_EFFICIENCY,
-    CMD_OPEN_PATH, CMD_COPY, CMD_ELEVATE, CMD_DETAIL, CMD_PRIO_MENU, CMD_AFF_MENU, CMD_GROUP_MENU,
+    CMD_OPEN_PATH, CMD_COPY, CMD_ELEVATE, CMD_DETAIL, CMD_PRIO_MENU, CMD_AFF_MENU, CMD_GROUP_MENU, CMD_SIDEBAR,
     M_PRIO = 100,   // + 0..4: Bassa, Sotto la norma, Normale, Sopra la norma, Alta
     M_AFF = 200,    // + processore (0..63)
     M_COLUMN = 300, // + COL_*: mostra o nasconde la colonna (menu delle colonne del motore)
@@ -181,6 +181,13 @@ struct App : UiState, TableState, TableLayout, TableLines, TableFilterBar, Table
     double exMs = 0, exMax = 0;       // l'ultimo lavoro intero sul suo thread (onExtra)
     double exUiMs = 0, exUiMax = 0;   // l'ultimo lotto preso dal thread dell'interfaccia (onExtra)
     double optMs = 0, optMax = 0;     // le tabelle in più di un giro (servizi, connessioni, finestre), sul thread della lettura
+
+    // La barra laterale (barra.cpp; lo stato del motore è in UI.sidebar): i totali dell'ultima lettura
+    // (totali.cpp), i processi che ci sono (la voce Processi), il bordo sotto il mouse
+    SysTotals tot;
+    int procLive = 0;
+    bool sideEdgeHover = false;        // il mouse sul bordo della barra (cursore ↔)
+    double sysMs = 0, sysMax = 0;      // i totali sul thread della lettura
 
     // Ordine fermo (DESIGN §4): il mouse sulla tabella, o un tasto che muove il cursore da poco
     bool mouseIn = false;
@@ -292,5 +299,6 @@ static bool holdIsPath(const std::wstring& f);
 enum { TIMER_NOTICE = 1, TIMER_UNFREEZE, TIMER_CLOSE, TIMER_DETAIL, TIMER_HOLD };
 // I tooltip di [z]t (quelli della tabella sono del motore, da TIP_TABLE)
 // lo scudo dei diritti; una riga (index: la riga di A.procs); nel pannello di dettaglio il percorso, un collegamento a un
-// altro processo, il bordo da trascinare e il titolo dei file aperti; un'intestazione di gruppo (index: il gruppo di A.groups)
-enum { TIP_SHIELD = 1, TIP_PROC, TIP_DET_PATH, TIP_DET_LINK, TIP_DET_EDGE, TIP_GROUP, TIP_DET_FILES };
+// altro processo, il bordo da trascinare e il titolo dei file aperti; un'intestazione di gruppo (index: il gruppo di A.groups);
+// un totale della barra laterale (index: TOT_*, barra.cpp) e il suo bordo
+enum { TIP_SHIELD = 1, TIP_PROC, TIP_DET_PATH, TIP_DET_LINK, TIP_DET_EDGE, TIP_GROUP, TIP_DET_FILES, TIP_TOTAL, TIP_SIDE_EDGE };

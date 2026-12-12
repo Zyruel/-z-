@@ -73,6 +73,8 @@ struct ProcSnap {
     bool diff = false;     // CPU e I/O calcolati: senza, la finestra tiene i valori di prima
     bool haveSvc = false, haveTcp = false, haveWin = false; // quali tabelle in più sono state lette in questo giro
     std::vector<ProcInfo> rows;
+    SysTotals tot;         // i totali della barra laterale (totali.cpp)
+    double sysMs = 0;      // di cui i totali (memoria, dischi, rete)
 };
 ZF_WORK(WM_APP_PROCS, ProcSnap)
 
@@ -98,6 +100,7 @@ struct ProcReader {
     std::unordered_map<DWORD, std::wstring> svc;
     std::unordered_map<DWORD, int> tcp;
     std::vector<DWORD> wins; // i PID con almeno una finestra di primo livello visibile, ordinati
+    SysReader sys;           // i totali: dischi aperti e contatori di prima (totali.cpp)
 };
 
 // \Device\HarddiskVolume3\… → C:\… (le unità lette alla prima chiamata, sul thread). Un percorso che
@@ -317,6 +320,16 @@ static void procsRead(ProcReader& r) {
             p += e.NextEntryOffset;
         }
         r.prev.swap(r.next);
+        // I totali della barra laterale: la CPU è la somma dei processi (coincide con GetSystemTimes,
+        // ARCHITETTURA), il resto da Windows
+        double s0 = nowMs();
+        if (diff) {
+            double cpu = 0;
+            for (const ProcInfo& i : s->rows) if (i.cpu > 0) cpu += i.cpu;
+            s->tot.cpu = (float)std::min(100.0, cpu);
+        }
+        sysRead(r.sys, s->tot, diff, soon, r.prevAt == 0, el);
+        s->sysMs = nowMs() - s0;
         if (!soon) r.prevAt = at;
     }
     s->readMs = nowMs() - t0;
@@ -356,8 +369,8 @@ static void procsWantUpdate() {
 }
 
 // --- l'ordine e la vista ---------------------------------------------------------------------------
-// L'ordine è fermo (DESIGN §4): il mouse sulla tabella, un menu aperto, un bordo (di una colonna o del
-// pannello) o la barra di scorrimento trascinati, o un tasto che ha mosso il cursore da meno di
+// L'ordine è fermo (DESIGN §4): il mouse sulla tabella, un menu aperto, un bordo (di una colonna, del
+// pannello o della barra laterale) o la barra di scorrimento trascinati, o un tasto che ha mosso il cursore da meno di
 // FREEZE_KEYS. Le righe restano al loro posto: i numeri cambiano, un processo nuovo va in fondo, uno
 // finito resta in C_FAINT
 static bool frozen() { return A.mouseIn || UI.menu.open || A.colDrag >= 0 || A.thumbDrag || A.detDrag || nowMs() < A.keysUntil; }
@@ -515,6 +528,21 @@ static void onProcs(ProcSnap* raw) {
     if (typeNow) A.typeSeen = true;
     A.optMs = s->optMs;
     A.optMax = std::max(A.optMax, A.optMs);
+    // I totali della barra laterale: la memoria a ogni giro; CPU, I/O e rete solo con le differenze, come
+    // i valori dei processi (senza restano quelli di prima)
+    A.tot.memUsed = s->tot.memUsed;
+    A.tot.memTotal = s->tot.memTotal;
+    // Un valore che questo giro non ha (-1: una scheda appena trovata, GetIfTable2 che non risponde)
+    // lascia quello di prima, invece di svuotare il totale per un secondo
+    if (s->diff) {
+        if (s->tot.cpu >= 0) A.tot.cpu = s->tot.cpu;
+        if (s->tot.ioBps >= 0) { A.tot.ioBps = s->tot.ioBps; A.tot.ioActive = s->tot.ioActive; }
+        if (s->tot.netBps >= 0) { A.tot.netBps = s->tot.netBps; A.tot.netUse = s->tot.netUse; }
+    }
+    A.procLive = (int)s->rows.size();
+    A.sysMs = s->sysMs;
+    A.sysMax = std::max(A.sysMax, A.sysMs);
+    if (T.visible && T.kind == TIP_TOTAL) tipShow(); // il tooltip di un totale sotto il mouse dice i valori nuovi (DESIGN comune §8)
     bool typeUsed = A.groupCol == COL_TYPE || A.sortCol == COL_TYPE || A.colFilter.on(COL_TYPE);
     tableRebuild((firstCpu && !A.cursorMoved) || (typeNow && typeUsed));
     if (first) {

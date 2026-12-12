@@ -12,8 +12,12 @@ static void layout() {
     UI.capW = px(ui::CAPTION_W);
     float W = (float)G.w, H = (float)G.h;
     A.headY = UI.tabH;
-    A.listX = 0;
     A.listR = detailPlace(W); // a destra il pannello di dettaglio, se c'è (DESIGN §3)
+    // A sinistra la barra laterale, sotto la barra del titolo e fino in fondo (la barra in fondo sta alla
+    // sua destra): larga quanto lascia la tabella con il pannello di dettaglio (sideKeep)
+    sidebarLayout(UI.tabH, H, sideKeep());
+    sidebarScrollClamp(sideContentH());
+    A.listX = UI.sidebar.w;
     A.listTop = A.headY + UI.rowH;
     A.footY = H;
     A.listH = std::max(0.0f, H - UI.statusH - A.listTop);
@@ -152,8 +156,9 @@ static void drawRows(double dt, double now) {
 // La barra in fondo (DESIGN §3): i contatori a destra, il filtro (del motore) a sinistra, e dopo il
 // filtro l'avviso, troncato prima dei contatori (come in [z]f)
 static void drawFoot(double dt) {
-    float y0 = A.footY - UI.statusH, W = (float)G.w; // la barra è larga quanto la finestra, anche col pannello di dettaglio
-    drawBarBand(0, W, y0, UI.statusH);
+    // Dalla barra laterale al bordo destro, anche sotto il pannello di dettaglio (DESIGN comune §7)
+    float y0 = A.footY - UI.statusH, W = (float)G.w, x0 = UI.sidebar.w;
+    drawBarBand(x0, W, y0, UI.statusH);
     float ty = y0 + floorf((UI.statusH - F.lineH) * 0.5f);
     float right = W - UI.padX;
     // Lo scudo dei diritti all'estremo destro (DESIGN §5): C_DIM, C_ACCENT con i diritti già presi
@@ -207,13 +212,16 @@ static void appDrawWindow(double dt, double now) {
     if (A.mx >= 0 && !appBusy() && !UI.menu.open) {
         int lk = detLinkAt((int)A.mx, (int)A.my);
         bool eh = detEdgeAt((int)A.mx, (int)A.my);
-        if (lk != A.detLinkHover || eh != A.detEdgeHover) {
+        bool se = !statsCovers((int)A.mx, (int)A.my) && sidebarEdgeAt((int)A.mx, (int)A.my); // Ctrl+B, Alt+P: la barra cambia sotto il mouse
+        if (lk != A.detLinkHover || eh != A.detEdgeHover || se != A.sideEdgeHover) {
             A.detLinkHover = lk;
             A.detEdgeHover = eh;
+            A.sideEdgeHover = se;
             UI.dirty = true;
             PostMessageW(UI.hwnd, WM_SETCURSOR, (WPARAM)UI.hwnd, MAKELPARAM(HTCLIENT, WM_MOUSEMOVE));
         }
     }
+    drawSidebar(dt);
     // L'intestazione, dopo le righe: le copre quando scorrono
     rect(A.listX, A.headY, A.listR - A.listX, UI.rowH, C_HEADER);
     rect(A.listX, A.headY + UI.rowH - 1, A.listR - A.listX, 1, C_LINE);

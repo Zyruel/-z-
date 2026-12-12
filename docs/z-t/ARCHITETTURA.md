@@ -37,6 +37,19 @@ componenti del motore (`core/`) sono descritti in `docs/z-f/ARCHITETTURA.md`.
     si carica qui, solo da System32) per Connessioni, le finestre di primo livello (`winsEnum`) per
     il tipo; `svcEach` e `tcpEach` le usa anche il pannello di dettaglio. `ProcSnap::optMs` è il
     loro tempo (F12, oltre `LOG_OPT` nel registro);
+  - i totali della barra laterale (`totali.cpp`, `sysRead`): la CPU è la somma dei processi del
+    giro, la memoria da `GlobalMemoryStatusEx` a ogni giro; I/O e rete come differenza dei
+    contatori, con gli stessi `diff` e `soon` della CPU. La prima lettura, che il primo frame
+    aspetta, legge solo la memoria: dischi e rete (e `iphlpapi.dll`) cominciano dalla seconda;
+  - i dischi dei totali: ogni `\\.\PhysicalDrive0…15` si apre senza accesso, si legge con
+    `IOCTL_DISK_PERFORMANCE` (byte, e `IdleTime` su `QueryTime` per il tempo attivo) e si chiude a
+    ogni giro, così un handle non impedisce di espellere una chiavetta e un disco inserito dopo
+    conta dal giro dopo;
+  - la rete dei totali: le schede fisiche (`HardwareInterface`, non il loopback né le interfacce
+    filtro, che ripetono i byte della loro scheda) si elencano con `GetIfTable2` ogni `NET_RESCAN`
+    giri o quando una non risponde, e a ogni giro si rileggono una per una con `GetIfEntry2`;
+  - `DISK_PERFORMANCE` e `MIB_IF_ROW2` sono definite in `totali.cpp` (base.h è l'unico che include
+    file di sistema), con `static_assert` sulle posizioni misurate con l'SDK;
   - il risultato (`ProcSnap`) va alla finestra con `workPost` e una generazione di `workGen`.
 - **La presa** (`onProcs`, thread dell'interfaccia): scarta una generazione superata, aggiunge le
   righe nuove (indice stabile, `byKey` dalla chiave all'indice; `Proc::appKey`, il percorso, è la
@@ -77,7 +90,8 @@ componenti del motore (`core/`) sono descritti in `docs/z-f/ARCHITETTURA.md`.
     (`menuOpenFilter`);
   - `impostazioni.txt`: `ordine`, `ordine_decrescente`, `dettaglio`, `dettaglio_larghezza`,
     `colonne=` (le chiavi delle colonne mostrate dopo Nome), `gruppo=` (nessuno, app, utente,
-    tipo); le larghezze `colonna_<chiave>` le scrive il motore (`tableColsSettingsText`).
+    tipo); le larghezze `colonna_<chiave>` le scrive il motore (`tableColsSettingsText`), e così
+    `barra_laterale` e `barra_laterale_larghezza` (la barra laterale).
 - **I gruppi** (`colonne.cpp`): App, Utente e Tipo. App è la colonna Nome con la chiave `appKey`
   (il percorso, o il nome se non c'è) e il nome del file come testo; Utente è la colonna Utente
   ("Non letto" per chi non si legge); Tipo è la colonna Tipo (`kGroupCols`): il valore è
@@ -259,7 +273,7 @@ aperto (thread)" e "dettaglio (thread)"):
 
 Il registro `z-t-log.txt` scrive un giro sul thread oltre `LOG_READ` (8 ms), una presa oltre
 `LOG_MERGE` (4 ms), le tabelle in più oltre `LOG_OPT` (6 ms) e un lavoro di letture lente oltre
-`LOG_EXTRA` (3 s), una ricerca di chi tiene aperto un percorso oltre `LOG_HOLD` (600 ms); F12 mostra lettura, "di cui Windows", tabelle in più, presa, ordine fermo o libero,
+`LOG_EXTRA` (3 s), una ricerca di chi tiene aperto un percorso oltre `LOG_HOLD` (600 ms); F12 mostra lettura, "di cui Windows", tabelle in più, totali, presa, ordine fermo o libero,
 le colonne lente (thread e interfaccia) e il menu del filtro, e a ogni apertura e chiusura azzera i
 peggiori (`statsToggle`, e `appStatsReset`).
 
@@ -273,10 +287,12 @@ peggiori (`statsToggle`, e `appStatsReset`).
 | `app/z-t/theme.h` | misure e tempi di [z]t: larghezze delle colonne, periodi della lettura, soglie del registro |
 | `app/z-t/app.h` | `Proc`, le colonne (`kColDefs`, `kColOrder`, `kColYield`), lo stato della finestra `App`, le dichiarazioni anticipate |
 | `app/z-t/colonne.cpp` | i valori e i testi delle celle, i processi come righe della tabella del motore (`ProcRows`: ordine, fasce, gruppi), i gruppi e i loro totali, i menu delle colonne, dei gruppi e del filtro, `colonne=` e `gruppo=` |
-| `app/z-t/procs.cpp` | la lettura sul thread (anche le tabelle in più), la presa, la vista e l'ordine fermo |
+| `app/z-t/totali.cpp` | i totali del sistema per la barra laterale (`SysTotals`, `sysRead`), letti dal thread dei processi |
+| `app/z-t/procs.cpp` | la lettura sul thread (anche le tabelle in più e i totali), la presa, la vista e l'ordine fermo |
 | `app/z-t/azioni.cpp` | chiudi (gentile, conferma sul posto, albero), sospendi, priorità, affinità, efficienza, apri percorso, copia, diritti, menu del tasto destro |
 | `app/z-t/aperti.cpp` | i file aperti: gli handle del sistema, i file di un processo (`openFilesOf`), chi tiene aperto un percorso (`holdRun`: Restart Manager, moduli, handle) e il filtro con un percorso |
 | `app/z-t/dettaglio.cpp` | il pannello di dettaglio: letture sul thread, cache, disegno, collegamenti, bordo trascinabile; le letture lente per le colonne (`extraRun`) |
+| `app/z-t/barra.cpp` | la barra laterale con il componente del motore: Processi, i totali con la barra d'uso e il loro tooltip, lo spazio lasciato alla tabella (`sideKeep`, con `tableMinW` di `colonne.cpp`, che usa anche il pannello di dettaglio), il bordo `EDGE_SIDE` e il suo tooltip |
 | `app/z-t/render.cpp` | misure della finestra (`layout`), righe, totali dei gruppi, barra in fondo con lo scudo, frame |
 | `app/z-t/input.cpp` | mouse, tastiera, scorciatoie, timer, richiami del motore, impostazioni |
 | `app/z-t/main.cpp` | istanza unica, avvio, impostazioni, la prova d'avvio (`--prova-avvio`) |
@@ -322,7 +338,10 @@ niente: apre processi, servizi e chiavi solo per sapere se l'accesso c'è.
 - **Totali** (`sistema`): memoria (`GlobalMemoryStatusEx`, 0,003 ms), rete (`GetIfTable2`, 1,1 ms),
   disco fisico (`IOCTL_DISK_PERFORMANCE` su `\\.\PhysicalDrive0` aperto senza accesso: funziona
   senza diritti, 0,025 ms). GPU: da misurare nella fase delle prestazioni (D3DKMT o i contatori
-  "GPU Engine").
+  "GPU Engine"). *Misurato in [z]t (12/12/2026, F12 "totali (thread)", 291–295 processi, un gioco
+  aperto):* con `GetIfTable2` a ogni giro 1,02 ms (peggiore 1,16); con `GetIfEntry2` per le schede
+  già trovate e l'elenco ogni 10 giri, e i dischi aperti e chiusi a ogni giro, 0,38 ms (peggiore
+  1,57, il giro dell'elenco). Presa 0,08 ms, frame 0,17 ms di mediana, prima lettura 1,5 ms.
 - **File aperti** (`aperti [file]`):
   - chi tiene aperto un file: il Restart Manager (`RmGetList`), 37–52 ms a domanda; trova anche
     processi di altri utenti (System e Registry su `NTUSER.DAT`, Vivaldi sulla sua cronologia), e
@@ -372,7 +391,9 @@ aggiornamento con il prefisso `z-t-v`.
     - **`colonne=`**: l'elenco delle colonne mostrate si scrive e si legge in `colonne.cpp`
       (`colsSettingsText`/`colsSettingsApply`); [z]f ha lo stesso codice nelle sue impostazioni: i
       due si possono unire in `tableColsSettingsText`/`Apply`.
-- **Barra laterale** generica: voci con conteggio, e la barra d'uso delle unità per i totali.
+- **Barra laterale** del motore (`core/sidebar.cpp`): voce con conteggio e barra d'uso. Le voci di
+  [z]t non hanno un'icona della shell, e il motore lascia sempre il suo spazio: [z]t lo toglie con
+  un `indent` negativo (`barra.cpp`).
 - **Pannello di dettaglio** a destra come l'anteprima: righe etichetta e valore (`tipRow`,
   `fileRows`), collegamenti, sezioni che si aprono e leggono a richiesta.
 - **Menu** con sottomenu, scelta sola e voci a spunta che non chiudono (`MenuItem::keep`).

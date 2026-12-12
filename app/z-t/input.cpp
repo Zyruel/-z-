@@ -11,6 +11,7 @@ static Shortcut kKeys[] = {
     { { K(CMD_COPY, KC, 'C') }, L"Copia le righe scelte" },
     { { K(CMD_OPEN_PATH, KC, VK_RETURN) }, L"Apri la cartella del processo" },
     { { K(CMD_DETAIL, KA, 'P') }, L"Mostra o nasconde il pannello di dettaglio" },
+    { { K(CMD_SIDEBAR, KC, 'B') }, L"Mostra o nasconde la barra laterale" },
     { { { L"Digitare", 0 } }, L"Filtra per nome o PID; un percorso (C:\\…): chi lo tiene aperto" },
     { { { L"Trascinare un file", 0 } }, L"Mostra chi lo tiene aperto" },
     { { { L"Esc", CMD_FILTER_CLEAR } }, L"Svuota il filtro; di nuovo, quelli delle colonne" }, // a mano (dipende dal contesto), con l'id per shortcutsOf
@@ -23,8 +24,10 @@ static const ShortcutGroup kGroups[] = { { L"Processi", kKeys, (int)(sizeof(kKey
 
 // --- dove sta il mouse ------------------------------------------------------------------------------
 // Fuori dalla parte coperta da F12 (statsCovers: a ciò che sta sotto F12 non arriva niente, DESIGN comune §7)
-static bool inHead(int x, int y) { return !statsCovers(x, y) && y >= A.headY && y < A.listTop && x >= A.listX && x < A.listR - UI.sbW; }
-static bool inList(int x, int y) { return !statsCovers(x, y) && y >= A.listTop && y < A.listTop + A.listH && x >= A.listX && x < A.listR; }
+// La fascia del bordo della barra laterale entra di COL_GRIP nella tabella: lì il clic la trascina, e
+// tooltip, hover e tasto destro non sono della tabella
+static bool inHead(int x, int y) { return !statsCovers(x, y) && y >= A.headY && y < A.listTop && x >= A.listX && x < A.listR - UI.sbW && !sidebarEdgeAt(x, y); }
+static bool inList(int x, int y) { return !statsCovers(x, y) && y >= A.listTop && y < A.listTop + A.listH && x >= A.listX && x < A.listR && !sidebarEdgeAt(x, y); }
 // La tabella, per l'ordine fermo: intestazione, righe e barra di scorrimento
 static bool inTable(int x, int y) { return inHead(x, y) || inList(x, y); }
 // Il punto è sulla domanda "Terminare?" di una riga (DESIGN §5: anche un clic la conferma)
@@ -56,13 +59,18 @@ static int rowAt(int x, int y) {
 // L'intestazione di gruppo sotto il punto (indice in A.groups), -1 se nessuna
 static int groupAt(int x, int y) { return inList(x, y) ? tableGroupHeadAt(A, A, x, y) : -1; }
 
-// Le colonne per il trascinamento dei bordi del motore (core/table-cols.cpp): solo colonne
+// I bordi per il trascinamento del motore (core/table-cols.cpp): le colonne e il bordo della barra
+// laterale (EDGE_SIDE, a destra di ciò che comanda: cresce verso destra)
 struct ProcEdges {
-    float& chosen(int b) { return A.colW[b]; }
-    float shown(int b) { return A.colWd[b]; }
+    float& chosen(int b) { return b == EDGE_SIDE ? sidebarChosen() : A.colW[b]; }
+    float shown(int b) { return b == EDGE_SIDE ? sidebarShown() : A.colWd[b]; }
     bool vertical(int) { return false; }
-    bool before(int) { return false; }
-    void set(int b, float w) { tableColSetWidth(A, b, w, tableColMax(kCols, A, b, A.nameRoom)); layout(); }
+    bool before(int b) { return b == EDGE_SIDE; }
+    void set(int b, float w) {
+        if (b == EDGE_SIDE) sidebarWidthSet(w);
+        else tableColSetWidth(A, b, w, tableColMax(kCols, A, b, A.nameRoom));
+        layout();
+    }
     void aside(int) {}
     void back(int) { layout(); }
     bool moved(int) { return false; }
@@ -180,9 +188,11 @@ static void mouseUpdate(int x, int y) {
     bool fc = x >= 0 && tableFilterClearAt(A, x, y);
     bool sh = x >= 0 && shieldAt(x, y);
     bool eh = x >= 0 && detEdgeAt(x, y);
+    bool se = x >= 0 && !statsCovers(x, y) && sidebarEdgeAt(x, y);
     int lk = x >= 0 ? detLinkAt(x, y) : -1;
     if (fhChanged || h != A.hover || gh != A.groupHover || b != A.colHover || fg != A.colFltGlyph || fc != A.fltClearHover || sh != A.shHover ||
-        eh != A.detEdgeHover || lk != A.detLinkHover) {
+        eh != A.detEdgeHover || lk != A.detLinkHover || se != A.sideEdgeHover) {
+        A.sideEdgeHover = se;
         A.hover = h;
         A.groupHover = gh;
         A.colHover = b;
@@ -225,7 +235,9 @@ static void hoverFollow() {
 static void tipMouseMove(int x, int y) {
     if (!tipAllowed()) return;
     int kind = 0, index = -1;
-    if (!statsCovers(x, y) && !tableTipHeadAt(kCols, A, A, A, headBox(), x, y, UI.padX, colFltMenu(), kind, index)) {
+    // Il bordo della barra per primo: la sua fascia entra nell'intestazione, dove il clic trascina il bordo
+    if (!statsCovers(x, y) && sidebarEdgeAt(x, y)) kind = TIP_SIDE_EDGE;
+    else if (!statsCovers(x, y) && !tableTipHeadAt(kCols, A, A, A, headBox(), x, y, UI.padX, colFltMenu(), kind, index)) {
         if (tableFilterFieldAt(A, x, y)) kind = TIP_TABLE_FILTER;
         else if (shieldAt(x, y)) kind = TIP_SHIELD;
         else if (detEdgeAt(x, y)) kind = TIP_DET_EDGE;
@@ -235,6 +247,7 @@ static void tipMouseMove(int x, int y) {
             index = kind == TIP_DET_LINK ? li : 0;
         }
         else if (int gh = groupAt(x, y); gh >= 0) { kind = TIP_GROUP; index = gh; } // chiude o apre il gruppo
+        else if (int ti = sideTotalAt(x, y); ti >= 0) { kind = TIP_TOTAL; index = ti; } // che cosa conta e su che cosa si misura la barra
         else if (A.detW <= 0) { // con il pannello che si vede dice già tutto
             int vi = rowAt(x, y);
             if (vi >= 0) { kind = TIP_PROC; index = (int)A.view[(size_t)vi]; } // la riga di A.procs: l'indice della vista cambia con l'ordine
@@ -323,7 +336,7 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         tipHide();
         return 0;
     case WM_SETCURSOR:
-        if (LOWORD(lp) == HTCLIENT && !UI.menu.open && (A.colHover >= 0 || A.colDrag >= 0 || A.detEdgeHover || A.detDrag)) {
+        if (LOWORD(lp) == HTCLIENT && !UI.menu.open && (A.colHover >= 0 || A.colDrag >= 0 || A.detEdgeHover || A.detDrag || A.sideEdgeHover)) {
             SetCursor(LoadCursorW(nullptr, IDC_SIZEWE));
             return TRUE;
         }
@@ -358,6 +371,12 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         if (!dbl) actCancel();
         if (!statsCovers(x, y)) {
             if (shieldAt(x, y)) { if (!dbl) actElevate(); return 0; }
+            if (sidebarEdgeAt(x, y)) { // il bordo della barra laterale: il gesto dei bordi; doppio clic, la larghezza predefinita
+                ProcEdges e;
+                if (dbl) { sidebarEdgeReset(); layout(); }
+                else tableDragStart(A, e, EDGE_SIDE, x, y);
+                return 0;
+            }
             if (detailDragStart(x, y)) return 0;
             if (detLinkClick(x, y, dbl)) return 0;
         }
@@ -432,8 +451,13 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         if (GET_KEYSTATE_WPARAM(wp) & MK_CONTROL) return 0; // lo zoom della lista non c'è
         POINT pt = { GET_X_LPARAM(lp), GET_Y_LPARAM(lp) };
         ScreenToClient(hwnd, &pt);
-        if (appBusy() || !inTable(pt.x, pt.y)) return 0; // scorre ciò che sta sotto il mouse, F12 escluso (inTable)
         float lines = (float)GET_WHEEL_DELTA_WPARAM(wp) / WHEEL_DELTA;
+        // Sopra la barra laterale scorre quella, se il contenuto non ci sta (finestra bassa)
+        if (!appBusy() && !statsCovers(pt.x, pt.y) && sidebarWheel(pt.x, pt.y, lines, sideContentH())) return 0;
+        // La metà della fascia del bordo che entra nella tabella (che inTable esclude) scorre la tabella
+        bool onTable = inTable(pt.x, pt.y) || (!statsCovers(pt.x, pt.y) && sidebarEdgeAt(pt.x, pt.y) && pt.x >= UI.sidebar.w &&
+                                               pt.y >= A.headY && pt.y < A.listTop + A.listH);
+        if (appBusy() || !onTable) return 0; // scorre ciò che sta sotto il mouse, F12 escluso (inTable)
         A.scrollTarget -= lines * ui::WHEEL_LINES * UI.rowH;
         tableClampScroll(A, A);
         actHover(rowAt(pt.x, pt.y)); // con il mouse su una riga ci pensa hoverFollow; fuori dalle righe (barra di scorrimento) la riga armata scorrerebbe via in silenzio
@@ -617,6 +641,7 @@ static void appStatsRows(StatsRows& s, int part) {
         s.row2(L"lettura (thread)", A.readMs, A.readMax);
         s.row(L"di cui Windows", L"%.2f ms%s", A.ntMs, L" (NtQuerySystemInformation)");
         s.row2(L"tabelle in più (thread)", A.optMs, A.optMax); // servizi, connessioni, finestre: solo se una colonna o il tipo le vuole
+        s.row2(L"totali (thread)", A.sysMs, A.sysMax);         // memoria, dischi e rete della barra laterale
         s.row2(L"presa (interfaccia)", A.mergeMs, A.mergeMax);
         s.rowf(L"ordine", frozen() ? L"fermo" : L"libero");
         s.row2(L"azione (interfaccia)", A.actMs, A.actMax);
@@ -631,7 +656,7 @@ static void appStatsRows(StatsRows& s, int part) {
         s.row(L"prima lettura", L"%.1f ms%s", A.firstReadAt, L"");
     }
 }
-static void appStatsReset() { A.readMax = A.mergeMax = A.actMax = A.susMax = A.detMax = A.detDrawMax = A.optMax = A.exMax = A.exUiMax = A.holdMax = 0; } // F12 si apre o si chiude: i peggiori da capo
+static void appStatsReset() { A.readMax = A.mergeMax = A.actMax = A.susMax = A.detMax = A.detDrawMax = A.optMax = A.exMax = A.exUiMax = A.holdMax = A.sysMax = 0; } // F12 si apre o si chiude: i peggiori da capo
 static bool appTitleHit(int, int) { return false; }
 // Nella barra del titolo il tooltip della tabella non resta; col mouse già sceso nell'area client
 // (A.mx valido: WM_NCMOUSELEAVE arriva dopo il suo primo movimento) non si tocca quello appena partito
@@ -729,6 +754,11 @@ static bool appTipBuild() {
         A.tipGroupClosed = g.closed;
         return true;
     }
+    case TIP_TOTAL: // ancora quel totale sotto il mouse: rifatto a ogni lettura, la finestra può essere cambiata intanto
+        if (T.index < 0 || T.index >= TOT_COUNT || sideTotalAt(T.mx, T.my) != T.index) return false;
+        sideTotalTip(T.index);
+        return true;
+    case TIP_SIDE_EDGE: sideEdgeTip(); return true;
     case TIP_TABLE_SORT: return tableTipSort(kCols, A, T.index, TIP_MENU_GROUPS);
     case TIP_TABLE_COLFILTER: return tableTipColFilter(kCols, A, ProcRows{ A.procs }, T.index, shortcutsOf(CMD_FILTER_CLEAR));
     case TIP_TABLE_FILTER:

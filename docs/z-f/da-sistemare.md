@@ -23,6 +23,13 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
 
 ## Da correggere
 
+- [ ] **[z]t: un totale fermo sull'ultimo valore se la sua lettura smette per sempre** (ricontrollo
+  del prompt 095, il 12/12, dubbio, mai visto). `onProcs` (`app/z-t/procs.cpp`) copia I/O e Rete
+  solo quando il giro li ha, così una scheda appena trovata non svuota Rete per un secondo. Se però
+  dopo letture buone `GetIfTable2` fallisce a ogni giro, o nessun disco risponde più a
+  `IOCTL_DISK_PERFORMANCE`, Rete o I/O restano per sempre sull'ultimo numero. Proposta: contare i
+  giri di fila senza valore e, oltre `NET_RESCAN`, tornare a "non ancora".
+
 - [ ] **[z]t: la domanda del nome di un handle può fermare il thread** (controllo del prompt 075, il
   12/12, probabile, mai visto). `handlePath` (`app/z-t/aperti.cpp`) chiama
   `GetFinalPathNameByHandleW` su una copia dell'handle di un altro processo: su un file aperto in
