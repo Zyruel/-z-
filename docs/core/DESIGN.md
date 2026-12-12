@@ -241,6 +241,32 @@ Se serve un componente nuovo, prima si guarda se uno esistente basta con una pic
     conferma). `confirmCancel` per ciò che l'app sa annullare da sé;
   - un tasto **tenuto premuto** non annulla né conferma (la ripetizione automatica non conta);
   - il secondo clic di un **doppio clic** non conferma e non annulla: il primo ha armato.
+- **Barra laterale** (`sidebar*`, `UI.sidebar`, `core/sidebar.cpp`): la colonna a sinistra della
+  finestra, sotto le righe in alto e fino in fondo; le barre in fondo stanno alla sua destra. Il
+  motore la disegna e ne tiene lo stato; il contenuto (sezioni, voci, che cosa fa un clic) è dell'app.
+  - **superficie** `C_TABBAR` con il bordo di 1 px a destra, `C_LINE` (`C_SEL_EDGE` mentre si
+    trascina); larghezza `SIDE_W` (210), da `SIDE_MIN` (150) al 35% della finestra (`SIDE_MAX`) e a
+    quello che lascia l'app; ricordata in `impostazioni.txt` (`barra_laterale_larghezza`), per
+    finestra. Il bordo si trascina con il gesto dei bordi della tabella (fascia `COL_GRIP` per lato,
+    cursore ↔, Esc torna a prima, si salva al rilascio); doppio clic: la larghezza predefinita;
+  - **si nasconde** (in [z]f ▯ e la sua scorciatoia): `barra_laterale`, per finestra;
+  - **titolo di sezione** alto `SIDE_SECTION_H` righe: il nome in `C_DIM` (`C_TEXT` sotto il mouse)
+    e a destra la freccia ˅ (aperta) o › (chiusa) in `C_FAINT` (`C_DIM` sotto il mouse); il clic
+    apre e chiude, e l'app lo ricorda. La stessa colonna delle frecce serve a una voce che apre un
+    ramo e a ciò che l'app mette in fondo alla voce;
+  - **voce** alta una riga, margine `SIDE_PAD`, rientro `SIDE_INDENT` per un livello dell'albero:
+    icona della shell e nome in `C_DIM`; la corrente ha il fondo `C_SEL`, il nome in `C_TEXT` e la
+    pillola `C_SEL_EDGE` (`PILL_W`, alta mezza riga); una voce che contiene la corrente ha solo la
+    pillola, `C_SEL_EDGE_PARENT`. Il fondo sotto il mouse (`C_HOVER`) entra in dissolvenza, largo
+    quanto la barra anche per le voci rientrate. Il nome si accorcia con "…", o tiene le sue ultime
+    lettere (in [z]f " (C:)");
+  - **testo a destra** in `C_DIM` (`C_DIM_SEL` sulla corrente) e **barra d'uso** sotto il nome,
+    alta `EDGE`, dal nome al margine, con le estremità arrotondate: binario `C_LINE`, pieno
+    `C_SCROLL`, `C_ERR` oltre il 90%. Con la barra, nome e testo salgono di `GAP_XS`;
+  - una sezione senza voci può avere una **nota** in `C_DIM` (in [z]f la scorciatoia che aggiunge un
+    preferito);
+  - **la rotellina** scorre la barra se il contenuto non ci sta; la voce che arriva sotto il mouse
+    fermo prende l'hover.
 - **Menu di elenco** (sottocartelle, livelli nascosti): stesso pannello del menu contestuale, con
   icona per voce; gli elementi nascosti in `C_FAINT`; l'elemento corrente già evidenziato. Se le
   voci non stanno nella finestra il menu scorre voce per voce (rotellina, frecce, PagSu/PagGiù),

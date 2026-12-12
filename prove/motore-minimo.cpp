@@ -24,6 +24,13 @@
 //   - il pannello ha l'icona grande della shell (iconBigForKey) e un percorso a capo anche dopo un "\"
 //     (textLineEnd con i caratteri di rottura); Ctrl+C copia il nome della riga e l'avviso dell'esito
 //     è quello del motore (clipSetNotice)
+//   - a sinistra la barra laterale (core/sidebar.cpp): tre sezioni con titolo e freccia (clic: si
+//     chiudono e si aprono), voci con icona e hover in dissolvenza, la corrente col fondo e la
+//     pillola (clic su una voce: diventa lei la corrente), le unità con lo spazio libero a destra e la
+//     barra d'uso (una oltre il 90% in C_ERR, una con la pillola attenuata: contiene la corrente),
+//     nomi lunghi accorciati che tengono " (D:)", una sezione vuota con la sua nota; il bordo si
+//     trascina (Esc torna a prima, doppio clic: la larghezza predefinita), la rotellina la scorre se
+//     non ci sta, Ctrl+B la nasconde e la riapre
 //   - F12: il pannello delle statistiche del motore (i peggiori ripartono da zero)
 //   - --prova-avvio: dopo il primo frame 60 frame di seguito, la mediana e il 90% nel registro, poi chiude
 // Non scrive impostazioni: niente nella cartella dei dati (%APPDATA%\z-motore-minimo).
@@ -58,6 +65,7 @@ struct MenuExtra {};
 #include "../core/menu.cpp"
 #include "../core/table-cols.cpp"
 #include "../core/table-rows.cpp"
+#include "../core/sidebar.cpp"
 #include "../core/notice.h"
 #include "../core/stats.cpp"
 #include "../core/chrome.cpp"
@@ -107,10 +115,13 @@ struct MiniRows {
 
 // Il bordo della colonna Numero, per il trascinamento del motore
 static void layout();
+static float sideContentH(); // la barra laterale: l'altezza del contenuto (sideWalk)
 struct MiniEdges;
 
 // --- lo stato della finestra ----------------------------------------------------------------------
-enum { CMD_MENU = 1, CMD_INFO, CMD_ERROR, CMD_CLOSE, CMD_FILTER_CLEAR, CMD_COPY, CMD_DELETE }; // i comandi: voci del menu e tasti
+enum { CMD_MENU = 1, CMD_INFO, CMD_ERROR, CMD_CLOSE, CMD_FILTER_CLEAR, CMD_COPY, CMD_DELETE, CMD_SIDEBAR }; // i comandi: voci del menu e tasti
+enum { EDGE_SIDE = COL_COUNT };                       // il bordo della barra laterale, dopo quelli delle colonne (MiniEdges)
+const int SIDE_SECS = 3;                              // le sezioni della barra laterale (kSideSecs)
 static const wchar_t kAskText[] = L"Elimina?"; // la domanda della conferma sul posto
 static const wchar_t kLongPath[] = L"C:\\Users\\utente\\Documenti\\Progetti\\una cartella con spazi\\e una sottocartella\\prova.txt";
 enum { TIMER_NOTICE = 1, TIMER_PROBE };               // l'avviso scade: si ridisegna; --prova-avvio: sveglia il ciclo
@@ -125,16 +136,23 @@ struct Mini : UiState, TableState, TableLines, TableWin, TableLayout, TableFilte
     bool loaded = false;                     // le righe sono arrivate (WM_APP_ROWS)
     int mx = -1, my = -1;                    // il mouse nella finestra (-1: fuori), per l'hover che segue le righe
     bool menuClosedByClick = false;          // il clic ha chiuso il menu: il secondo di un doppio clic non fa altro
+    bool sideOpen[SIDE_SECS] = { true, true, true }; // le sezioni della barra laterale aperte
+    int sideCur = 0;                         // la voce corrente della barra laterale
 };
 static thread_local Mini* t_mini = nullptr;
 #define M ZF_WIN(t_mini, "M")
 
+// La colonna Numero e il bordo della barra laterale, che sta a destra di ciò che comanda
 struct MiniEdges {
-    float& chosen(int b) { return M.colW[b]; }
-    float shown(int b) { return M.colWd[b]; }
+    float& chosen(int b) { return b == EDGE_SIDE ? sidebarChosen() : M.colW[b]; }
+    float shown(int b) { return b == EDGE_SIDE ? sidebarShown() : M.colWd[b]; }
     bool vertical(int) { return false; }
-    bool before(int) { return false; }
-    void set(int b, float w) { tableColSetWidth(M, b, w, tableColMax(kCols, M, b, M.nameRoom)); layout(); }
+    bool before(int b) { return b == EDGE_SIDE; }
+    void set(int b, float w) {
+        if (b == EDGE_SIDE) sidebarWidthSet(w);
+        else tableColSetWidth(M, b, w, tableColMax(kCols, M, b, M.nameRoom));
+        layout();
+    }
     void aside(int) {}
     void back(int) { layout(); }
     bool moved(int) { return false; }
@@ -144,6 +162,7 @@ static Shortcut kKeys[] = {
     { { K(CMD_MENU, KC, 'M') }, L"Apre il menu" },
     { { K(CMD_COPY, KC, 'C') }, L"Copia il nome della riga" },
     { { K(CMD_DELETE, 0, VK_DELETE) }, L"Elimina la riga, con la conferma sul posto" },
+    { { K(CMD_SIDEBAR, KC, 'B') }, L"Nasconde o mostra la barra laterale" },
     { { { L"Digitare", 0 } }, L"Filtra le righe" },
     { { { L"Esc", CMD_FILTER_CLEAR } }, L"Svuota il filtro" }, // a mano (dipende dal contesto), con l'id per shortcutsOf
     { { { L"F12", 0 } }, L"Mostra statistiche e tempi" },
@@ -151,7 +170,8 @@ static Shortcut kKeys[] = {
 static const ShortcutGroup kGroups[] = { { L"Prova", kKeys, (int)(sizeof(kKeys) / sizeof(kKeys[0])) } };
 #undef K // la macro serve solo alla tabella: un K( scritto altrove non si espande in silenzio
 
-// La tabella nella metà sinistra, il pannello nella destra
+// A sinistra la barra laterale fino in fondo; a destra di lei la tabella nella metà sinistra, il
+// pannello nella destra
 static void layout() {
     UI.rowH = rowHeightNow();
     UI.statusH = UI.rowH;
@@ -160,9 +180,10 @@ static void layout() {
     UI.tabH = floorf(UI.rowH * ui::TAB_BAR);
     UI.capW = px(ui::CAPTION_W);
     float W = (float)G.w, H = (float)G.h;
+    sidebarLayout(UI.tabH, H, 0); // nessuno spazio da tenere oltre la frazione massima
     M.headY = UI.tabH;
-    M.listX = 0;
-    M.listR = floorf(W * 0.5f);
+    M.listX = UI.sidebar.w;
+    M.listR = M.listX + floorf((W - M.listX) * 0.5f);
     M.listTop = M.headY + UI.rowH;
     M.footY = H;
     M.listH = std::max(0.0f, H - UI.statusH - M.listTop);
@@ -179,6 +200,7 @@ static void layout() {
     M.nameEnd = M.colX[COL_NUM] - UI.padX;
     tableFilterBarPlace(M, M);
     tableClampScroll(M, M);
+    sidebarScrollClamp(sideContentH()); // più alta, la barra può non avere più niente da scorrere
 }
 
 // La vista da capo: ordine della colonna scelta, poi il filtro
@@ -251,6 +273,120 @@ static int rowAt(int x, int y) {
     tableScrollOffset(M, M, ox, oy);
     int i = (int)floorf((y - M.listTop + oy) / UI.rowH);
     return i >= 0 && i < (int)M.view.size() ? i : -1;
+}
+
+// --- la barra laterale (core/sidebar.cpp): il contenuto è dell'app ---------------------------------
+// Gli indici di hover: le voci da 0, di seguito tra le sezioni; il titolo della sezione s è -2 - s
+struct MiniSideItem { const wchar_t* name; const wchar_t* free; float used; bool parent; };
+static const MiniSideItem kSideFolders[] = {
+    { L"Documenti", nullptr, -1, false },
+    { L"Immagini", nullptr, -1, false },
+    { L"Una cartella con un nome molto lungo che non ci sta", nullptr, -1, false },
+};
+static const MiniSideItem kSideDrives[] = {
+    { L"Disco locale (C:)", L"112 GB", 0.55f, true }, // contiene la corrente: la pillola attenuata
+    { L"Archivio con un nome molto lungo (D:)", L"20,4 GB", 0.95f, false }, // oltre il 90%
+    { L"Chiavetta (E:)", L"3,1 GB", 0.2f, false },
+};
+struct MiniSideSec { const wchar_t* title; const MiniSideItem* items; int n; bool drives; const wchar_t* empty; };
+static const MiniSideSec kSideSecs[SIDE_SECS] = {
+    { L"Cartelle", kSideFolders, 3, false, nullptr },
+    { L"Unità", kSideDrives, 3, true, nullptr },
+    { L"Recenti", nullptr, 0, false, L"Nessuna cartella recente" },
+};
+
+// La geometria del contenuto, la stessa per il mouse e per l'altezza: l'elemento alla y py (-1
+// nessuno) e, in contentH, l'altezza di tutto. Il disegno (drawSide) la segue passo per passo
+static int sideWalk(float py, float* contentH) {
+    float y = sidebarContentY(), y0 = y, sh = sidebarSectionH(), ih = UI.sidebar.itemH;
+    int hit = -1, id = 0;
+    for (int s = 0; s < SIDE_SECS; s++) {
+        const MiniSideSec& sec = kSideSecs[s];
+        if (s > 0) y += px(ui::GAP_L);
+        if (py >= y && py < y + sh) hit = -2 - s;
+        y += sh;
+        int rows = !M.sideOpen[s] ? 0 : std::max(1, sec.n); // una sezione vuota ha la riga della nota
+        for (int i = 0; i < rows; i++, y += ih)
+            if (sec.n && py >= y && py < y + ih) hit = id + i;
+        id += sec.n;
+    }
+    if (contentH) *contentH = y - y0 + px(ui::GAP_M);
+    return hit;
+}
+static int sideHitAt(int x, int y) {
+    return sidebarIn(x, y) && !statsCovers(x, y) && !sidebarEdgeAt(x, y) ? sideWalk((float)y, nullptr) : -1;
+}
+static float sideContentH() { float h = 0; sideWalk(-1e9f, &h); return h; }
+// La voce i (indice di hover) e se è un'unità
+static const MiniSideItem* sideItemOf(int i, bool& drive) {
+    for (const MiniSideSec& sec : kSideSecs) {
+        if (i < sec.n) { drive = sec.drives; return &sec.items[i]; }
+        i -= sec.n;
+    }
+    return nullptr;
+}
+
+static void drawSide(double dt) {
+    if (UI.sidebar.w <= 0) return;
+    SidebarPen p = sidebarDrawBegin(dt, M.colDrag == EDGE_SIDE);
+    // Icone della shell chieste su un thread: finché non arrivano, niente
+    const IconEntry* folder = iconForKey(L"<dir>", L"cartella", FILE_ATTRIBUTE_DIRECTORY, true, false);
+    const IconEntry* drive = iconForKey(L"C:\\", L"C:\\", 0, false, false);
+    int id = 0;
+    for (int s = 0; s < SIDE_SECS; s++) {
+        const MiniSideSec& sec = kSideSecs[s];
+        if (s > 0) p.y += px(ui::GAP_L);
+        sidebarSection(p, sec.title, UI.sidebar.hover == -2 - s, M.sideOpen[s]);
+        if (M.sideOpen[s] && !sec.n) sidebarNote(p, sec.empty, px(ui::SIDE_INDENT));
+        for (int i = 0; M.sideOpen[s] && i < sec.n; i++) {
+            const MiniSideItem& it = sec.items[i];
+            SidebarRow r;
+            r.id = id + i;
+            r.icon = sec.drives ? drive : folder;
+            r.indent = px(ui::SIDE_INDENT);
+            r.current = r.id == M.sideCur;
+            r.parent = it.parent && !r.current;
+            if (it.free) { r.rightText = it.free; r.used = it.used; }
+            r.keepTail = sec.drives ? 5 : 0; // " (C:)" resta anche quando il nome non ci sta
+            sidebarRow(p, r, it.name);
+        }
+        id += sec.n;
+    }
+}
+
+// Il mouse in (x, y) sulla barra: l'elemento sotto di lui
+static void sideMouse(int x, int y) { sidebarHoverSet(sideHitAt(x, y)); }
+
+// L'hover di tutto ciò che sta sotto il mouse in (x, y): righe, bordi delle colonne, × del filtro,
+// barra laterale. Da un movimento, o da un cambio che sposta le cose sotto il mouse fermo (Ctrl+B)
+static void mouseHover(int x, int y) {
+    int h = rowAt(x, y), b = inHead(x, y) ? tableColBorderAt(kCols, M, x, UI.padX) : -1;
+    confirmHover(h >= 0 ? (int)M.view[h] : -1); // uscendo dalla riga la conferma si annulla
+    bool fc = tableFilterClearAt(M, x, y);
+    sideMouse(x, y);
+    if (h != M.hover || b != M.colHover || fc != M.fltClearHover) {
+        M.hover = h;
+        M.colHover = b;
+        M.fltClearHover = fc;
+        UI.dirty = true;
+    }
+}
+
+// Clic sulla barra: titolo (apre o chiude la sezione) o voce (diventa la corrente). true se era sulla barra
+static bool sideClick(int x, int y) {
+    if (!sidebarIn(x, y) || statsCovers(x, y)) return false;
+    int h = sideHitAt(x, y);
+    if (h <= -2) {
+        M.sideOpen[-2 - h] = !M.sideOpen[-2 - h];
+        sidebarScrollClamp(sideContentH());
+        sideMouse(x, y); // le voci sotto si sono spostate
+    } else if (h >= 0) {
+        bool dr = false;
+        if (const MiniSideItem* it = sideItemOf(h, dr)) notice(std::wstring(it->name) + L": la voce corrente", true);
+        M.sideCur = h;
+    }
+    UI.dirty = true;
+    return true;
 }
 
 static void menuOpenAt(float x, float y, bool key) {
@@ -327,6 +463,7 @@ static void drawTable(double dt) {
 static void appDrawWindow(double dt, double) {
     float W = (float)G.w, H = (float)G.h;
     drawTable(dt);
+    drawSide(dt); // prima della barra del titolo, che copre le voci scorse in su
     rect(0, 0, W, UI.tabH, C_TABBAR);
     drawText(UI.padX, floorf((UI.tabH - F.lineH) * 0.5f), ZF_NAME, C_DIM);
     chromeFrame(dt);
@@ -359,9 +496,9 @@ static void appDrawWindow(double dt, double) {
         while (start < pn && kLongPath[start] == L' ') start++; // gli spazi all'inizio della riga dopo
     }
 
-    // La barra in fondo: il filtro della tabella (del motore), poi l'avviso
+    // La barra in fondo, a destra della barra laterale: il filtro della tabella (del motore), poi l'avviso
     float y0 = M.footY - UI.statusH;
-    drawBarBand(0, W, y0, UI.statusH);
+    drawBarBand(M.listX, W, y0, UI.statusH);
     tableFilterBarDraw(M, M, M, M.listR, y0, dt, M.loaded, false);
     if (!M.note.text.empty() && nowMs() < M.note.until)
         drawText(M.listR + UI.padX, y0 + floorf((UI.statusH - F.lineH) * 0.5f), M.note.text, M.note.info ? C_ACCENT : C_ERR, W - UI.padX);
@@ -424,15 +561,7 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             if (h != UI.menu.hot) { UI.menu.hot = h; UI.dirty = true; }
             return 0;
         }
-        int h = rowAt(x, y), b = inHead(x, y) ? tableColBorderAt(kCols, M, x, UI.padX) : -1;
-        confirmHover(h >= 0 ? (int)M.view[h] : -1); // uscendo dalla riga la conferma si annulla
-        bool fc = tableFilterClearAt(M, x, y);
-        if (h != M.hover || b != M.colHover || fc != M.fltClearHover) {
-            M.hover = h;
-            M.colHover = b;
-            M.fltClearHover = fc;
-            UI.dirty = true;
-        }
+        mouseHover(x, y);
         tipMouseMove(x, y);
         return 0;
     }
@@ -442,11 +571,17 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         M.mx = M.my = -1;
         tipHide();
         confirmHover(-1); // fuori dalla finestra la conferma si annulla
+        sidebarHoverSet(-1);
         if (M.hover >= 0 || M.colHover >= 0 || M.fltClearHover) { M.hover = M.colHover = -1; M.fltClearHover = false; UI.dirty = true; }
         return 0;
-    case WM_SETCURSOR:
-        if (LOWORD(lp) == HTCLIENT && (M.colHover >= 0 || M.colDrag >= 0)) { SetCursor(LoadCursorW(nullptr, IDC_SIZEWE)); return TRUE; }
+    case WM_SETCURSOR: {
+        // Il bordo della barra dal punto del cursore adesso: dopo un gesto finito sopra la tabella
+        // WM_SETCURSOR arriva prima del WM_MOUSEMOVE che aggiornerebbe un valore tenuto da parte
+        POINT c;
+        bool sideEdge = GetCursorPos(&c) && ScreenToClient(hwnd, &c) && !statsCovers(c.x, c.y) && sidebarEdgeAt(c.x, c.y);
+        if (LOWORD(lp) == HTCLIENT && (M.colHover >= 0 || M.colDrag >= 0 || sideEdge)) { SetCursor(LoadCursorW(nullptr, IDC_SIZEWE)); return TRUE; }
         break;
+    }
     case WM_LBUTTONDOWN:
     case WM_LBUTTONDBLCLK: {
         int x = GET_X_LPARAM(lp), y = GET_Y_LPARAM(lp);
@@ -467,6 +602,13 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         // annulla; il secondo clic di un doppio clic non fa né l'uno né l'altro
         int vc = rowAt(x, y), asked = UI.confirm.id;
         if (confirmPress(vc >= 0 ? (int)M.view[vc] : -1, vc >= 0 && confirmAt((float)x, M.nameEnd, kAskText), dbl)) { rowDeleted(asked); return 0; }
+        // Il bordo della barra laterale: si trascina; il doppio clic rimette la larghezza predefinita
+        if (!statsCovers(x, y) && sidebarEdgeAt(x, y)) {
+            if (dbl) { sidebarEdgeReset(); layout(); }
+            else { MiniEdges e; tableDragStart(M, e, EDGE_SIDE, x, y); }
+            return 0;
+        }
+        if (!dbl && sideClick(x, y)) return 0; // il secondo clic non richiude la sezione appena aperta
         if (inHead(x, y)) {
             int b = tableColBorderAt(kCols, M, x, UI.padX);
             if (b > 0) { if (!dbl) { MiniEdges e; tableDragStart(M, e, b, x, y); } return 0; } // qui il doppio clic non adatta la colonna
@@ -502,6 +644,10 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             if (menuInside(pt.x, pt.y)) return 0;
             menuClose();
         }
+        if (!statsCovers(pt.x, pt.y) && sidebarWheel(pt.x, pt.y, (float)GET_WHEEL_DELTA_WPARAM(wp) / WHEEL_DELTA, sideContentH())) {
+            sideMouse(pt.x, pt.y); // l'hover va alla voce che ora sta sotto il mouse
+            return 0;
+        }
         if (!inList(pt.x, pt.y)) return 0; // scorre ciò che sta sotto il mouse
         M.scrollTarget -= (float)GET_WHEEL_DELTA_WPARAM(wp) / WHEEL_DELTA * ui::WHEEL_LINES * UI.rowH;
         tableClampScroll(M, M);
@@ -536,6 +682,11 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         if (wp == VK_BACK && !M.filter.empty()) { M.filter.pop_back(); viewRebuild(); return 0; }
         if (cmd == CMD_MENU) menuOpenAt(M.px0 + UI.padX, M.py0 + M.ph, true);
         else if (cmd == CMD_COPY) rowCopy();
+        else if (cmd == CMD_SIDEBAR) { // barra e tabella si spostano sotto il mouse fermo: l'hover va a ciò che ora c'è (DESIGN §6)
+            sidebarShow(!UI.sidebar.visible);
+            layout();
+            if (M.mx >= 0) mouseHover(M.mx, M.my);
+        }
         return 0;
     }
     case WM_CHAR: { // digitare filtra

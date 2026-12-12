@@ -111,8 +111,16 @@ constexpr float DRAG_MIN = 48;     // spazio minimo per trascinare la finestra n
 constexpr float PAD_X = 12;        // margine orizzontale dei contenuti
 constexpr float SCROLL_W = 10, THUMB_MIN = 24;
 constexpr float COL_MIN = 48;      // colonne dopo la prima: larghezza minima
-constexpr float COL_MAX = 4000;    // colonne: larghezza massima letta da impostazioni.txt (oltre, un numero scritto a mano sbagliato)
-constexpr float COL_GRIP = 4;      // bordo tra due colonne: fascia per afferrarlo, per lato
+constexpr float COL_MAX = 4000;    // colonne e barra laterale: larghezza massima letta da impostazioni.txt (oltre, un numero scritto a mano sbagliato)
+constexpr float COL_GRIP = 4;      // bordo tra due colonne: fascia per afferrarlo, per lato (anche il bordo della barra laterale)
+// Barra laterale (core/sidebar.cpp): larghezza predefinita e minima (impostazioni.txt la cambia),
+// massima in frazione della finestra; margine orizzontale delle voci; titolo di sezione, in righe;
+// rientro di un livello dell'albero (in [z]f i preferiti sotto il titolo, le unità sotto "Questo PC")
+constexpr float SIDE_W = 210, SIDE_MIN = 150, SIDE_MAX = 0.35f;
+constexpr float SIDE_PAD = 10;
+constexpr float SIDE_SECTION_H = 1.25f;
+constexpr float SIDE_INDENT = 16;
+constexpr float USE_FULL = 0.9f;   // barra d'uso: oltre questa parte occupata il pieno è C_ERR (disco quasi pieno)
 constexpr float GROUP_GAP = 8;     // gruppi della lista: spazio prima di ogni gruppo tranne il primo, lungo l'asse dello scorrimento
 constexpr float MENU_PAD_X = 14, MENU_PAD_Y = 5, MENU_SEP = 9, MENU_KEYS_GAP = 40;
 constexpr float TIP_PAD = 10, TIP_MAX_W = 520, TIP_COL_GAP = 14, TIP_OFFSET_X = 12, TIP_OFFSET_Y = 22;

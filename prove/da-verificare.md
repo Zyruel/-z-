@@ -11,6 +11,25 @@ schermo (`/prove-schermo`) o con gli script. Le voci vecchie si segnano quando u
 le incontra. Le idee per dopo sono in `docs/z-f/idee.md`, le piccole cose da sistemare in
 `docs/z-f/da-sistemare.md`; le versioni vecchie sono in `build\` (`z-f-0.N.exe`).
 
+## Il motore: la barra laterale (prompt 093, motore-minimo, dicembre 2026)
+
+Nel programma minimo (`build.bat motore`), prima che [z]f (094) e [z]t (095) la adottino. Provato il
+12/12 con i messaggi alla finestra (`prove/finestra-prova.py`, che ora accetta anche
+`z-motore-minimo`): `build.bat motore avvio` zero avvisi (MSVC e zig); a schermo le tre sezioni, la
+corrente col fondo e la pillola, la pillola attenuata su C:, le barre d'uso (D: oltre il 90% in
+rosso), il nome lungo che tiene " (D:)", la nota della sezione vuota; il bordo trascinato (si ferma
+al 35%, acceso mentre si trascina), Esc che lo riporta a prima, il doppio clic che rimette 210 px; il
+clic su "Unità" che chiude e riapre; la rotellina con la finestra bassa, che si ferma in fondo e dà
+l'hover alla voce arrivata sotto il mouse. Da provare con mouse e tastiera veri:
+- [ ] l'hover di una voce entra in dissolvenza e sfuma uscendo; il titolo di una sezione e la sua
+      freccia si schiariscono sotto il mouse;
+- [ ] il cursore ↔ sul bordo della barra (fascia di 4 px per lato), anche mentre si trascina fuori
+      dalla finestra; il bordo trascinato oltre il 35% della finestra si ferma, sotto 150 px anche;
+- [ ] Ctrl+B nasconde la barra (la tabella va a sinistra, la barra in fondo si allarga) e la riapre
+      alla larghezza di prima;
+- [ ] clic su una voce: diventa la corrente (fondo e pillola) e l'avviso lo dice; a 175% le misure
+      sono quelle di [z]f (voci alte una riga, titoli di 1,25 righe).
+
 ## Il motore: conferma sul posto, a capo del testo, avviso degli appunti, icona grande (prompt 090, motore-minimo, dicembre 2026)
 
 Nel programma minimo (`build.bat motore`), prima che [z]f e [z]t li adottino. Provato l'11/12:
