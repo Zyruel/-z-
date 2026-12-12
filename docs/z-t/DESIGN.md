@@ -297,14 +297,17 @@ Fasi dopo i processi; ognuna rilegge questo paragrafo e lo completa.
     l'arresto) dà l'errore con `notice`. Il tipo di avvio non si cambia. Avvia, Ferma, Riavvia e
     Vai al processo sono solo nel menu, senza scorciatoia: un tasto premuto per sbaglio fermerebbe
     un servizio di sistema. *Deciso.*
-  - **L'avviso dei diritti** porta lo scudo del font di icone (un avviso con icona, nel motore:
-    prompt 097 e 098). Finché non c'è dice "Servizi: servono i diritti di amministratore", senza
-    simbolo: il carattere 🛡 nel font del testo esce come un quadratino. *Deciso: lo scudo.*
+  - **L'avviso dei diritti** è "Servizi: servono i diritti di amministratore" con lo scudo del font
+    di icone davanti (l'avviso con un'icona del motore): il carattere 🛡 nel font del testo esce come
+    un quadratino. Lo scudo è anche negli altri avvisi dei diritti: le App di avvio, "Accesso negato
+    a …" dei processi (solo senza diritti) e la ricerca di chi tiene aperto un percorso senza
+    diritti. *Deciso: lo scudo; Proposta: gli altri avvisi.*
   - **L'icona della riga** è l'ingranaggio (`IC_SETTINGS`), la stessa per tutti, come nel task
     manager di Windows. *Deciso.*
   - **Il PID** è un collegamento, come quelli del pannello di dettaglio (`C_ACCENT`, la mano):
-    porta al processo con un doppio clic sulla cella e con "Vai al processo" nel menu. *Deciso;
-    l'aspetto di collegamento è ancora da fare.*
+    porta al processo con un doppio clic sulla cella e con "Vai al processo" nel menu. La mano e la
+    sottolineatura solo sul testo del PID; il PID vuoto (servizio fermo) non è un collegamento.
+    *Deciso.*
   - **Il menu** ha anche Vai al processo, Copia (Ctrl+C) e, senza diritti, Riavvia come
     amministratore; `--parte=servizi` riapre [z]t sui Servizi. *Proposta.*
   - **Tooltip della riga:** il nome intero, poi nome breve, descrizione, account e percorso; non
@@ -315,12 +318,12 @@ Fasi dopo i processi; ognuna rilegge questo paragrafo e lo completa.
   - **Colonne:** Nome (la descrizione dell'exe, o il nome della voce se non ce l'ha), Editore, Dove
     (Registro dell'utente, Registro di tutti, Cartella dell'utente, Cartella di tutti), Stato si
     vedono di predefinito; Comando si sceglie. *Proposta.*
-  - **Stato:** l'interruttore delle opzioni di [z]f. Un clic sull'interruttore accende o spegne
-    subito (un altro clic torna indietro), Spazio cambia le righe selezionate, e nel menu c'è
-    "Accendi" o "Spegni". Accendere e spegnere scrive solo `StartupApproved`, come Windows; non si
-    aggiungono né si tolgono voci. Le voci di tutti gli utenti si cambiano solo con i diritti
-    (senza, l'avviso dei diritti). Accendi e Spegni non hanno scorciatoia, e "Spazio" non compare
-    accanto nel menu. *Deciso.*
+  - **Stato:** l'interruttore del motore (DESIGN comune §7), lo stesso delle opzioni di [z]f. Un
+    clic sull'interruttore accende o spegne subito (un altro clic torna indietro), Spazio cambia le
+    righe selezionate, e nel menu c'è "Accendi" o "Spegni". Accendere e spegnere scrive solo
+    `StartupApproved`, come Windows; non si aggiungono né si tolgono voci. Le voci di tutti gli
+    utenti si cambiano solo con i diritti (senza, l'avviso dei diritti). Accendi e Spegni non hanno
+    scorciatoia, e "Spazio" non compare accanto nel menu. *Deciso.*
   - **Come si comporta l'interruttore:** è solo l'interruttore, senza parole; "Accesa" e "Spenta"
     sono nel filtro, nei gruppi, nel tooltip e in Copia. Un clic cambia solo la sua riga, anche il
     secondo di un doppio clic (che la rimette com'era); Spazio dà alle righe scelte lo stato
@@ -338,7 +341,7 @@ Fasi dopo i processi; ognuna rilegge questo paragrafo e lo completa.
   - **Senza righe:** "Nessuna app di avvio" in `C_DIM` (o "Nessun risultato per il filtro").
     *Proposta.*
   - **L'avviso dei diritti:** "App di avvio di tutti gli utenti: servono i diritti di
-    amministratore". *Proposta.*
+    amministratore", con lo scudo come quello dei Servizi. *Proposta.*
 - **Prestazioni:** grafici degli ultimi 60 secondi di CPU (anche per processore), memoria, I/O dei
   dischi, rete, GPU; un componente nuovo del motore, con il suo design nella sua fase.
 

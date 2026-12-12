@@ -11,6 +11,16 @@ schermo (`/prove-schermo`) o con gli script. Le voci vecchie si segnano quando u
 le incontra. Le idee per dopo sono in `docs/z-f/idee.md`, le piccole cose da sistemare in
 `docs/z-f/da-sistemare.md`; le versioni vecchie sono in `build\` (`z-f-0.N.exe`).
 
+## [z]t: interruttore del motore, avviso con lo scudo, PID collegamento (prompt 098, z-t-dev, dicembre 2026)
+
+Provati il 12/12 con i messaggi su chiavi di prova (`--avvio-prova`): l'interruttore accende e
+spegne con l'animazione del motore, l'avviso "Servizi: servono i diritti" ha lo scudo, il PID è
+in `C_ACCENT` e il doppio clic porta al processo. Da provare con il mouse vero:
+- Servizi: sul testo di un PID il cursore è la mano e il PID è in `C_TEXT` sottolineato, sulla
+  cella vuota di un servizio fermo e a sinistra del numero no; un servizio fermato con il mouse
+  fermo sul suo PID toglie mano e sottolineatura.
+- A 175%: lo scudo dell'avviso è alto quanto il testo e non lo tocca.
+
 ## [z]t: Servizi e App di avvio (prompt 076, z-t-dev, dicembre 2026)
 
 Provati il 12/12 con i messaggi (il piano 076, fase 4): imbuti, filtro su Stato a ordine fermo con i

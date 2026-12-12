@@ -121,15 +121,14 @@ static void svcRead(SvcReader& r) {
 
 // Il thread parte dopo il primo frame (main.cpp): la prima lettura dà il numero della barra laterale. Con
 // [z]t aperto sui Servizi (--parte=servizi, dopo la richiesta dei diritti) un giro al secondo da subito
-// Se il thread non parte: l'errore in A.svcErrCode, letto subito (i distruttori dopo possono cambiarlo), e
-// niente lettore, che svcShown non sveglierebbe
+// Se il thread non parte: l'errore in A.svcErrCode, letto subito (i distruttori dopo possono cambiarlo);
+// workEveryStart lascia A.svcReader vuoto, e svcShown non sveglia niente
 static bool svcStart() {
     std::unique_ptr<SvcReader> r(new SvcReader);
     r->hwnd = A.hwnd;
     DWORD ms = A.part == PART_SVC ? ui::READ_PERIOD : ui::SVC_IDLE;
     if (workEveryStart<svcRead>(A.svcReader, r, ms, ms)) return true;
     A.svcErrCode = GetLastError();
-    A.svcReader.reset();
     return false;
 }
 // La parte Servizi si vede (un giro al secondo, con la configurazione letta da capo) o no (un giro ogni
@@ -451,6 +450,17 @@ static void onSvcs(SvcSnap* raw) {
 // --- il disegno di una riga --------------------------------------------------------------------------------
 // Al posto dell'icona dell'exe l'ingranaggio del font di icone, come i servizi nel task manager di Windows: il
 // nome sta dove sta quello dei processi, allineato all'intestazione, ai gruppi e al filtro
+// Il PID della riga vi della vista è sotto il punto x? Il collegamento è il testo, come nel pannello di
+// dettaglio; un servizio fermo (PID vuoto) o che non c'è più non ne ha
+static bool svcPidAt(int vi, int x) {
+    if (A.part != PART_SVC || vi < 0 || vi >= (int)A.view.size() || A.colWd[SC_PID] <= 0) return false;
+    const Svc& v = A.svcs[A.view[(size_t)vi]];
+    if (!v.pid || v.gone) return false;
+    float x0 = tableColStart(kSvcCols, A, SC_PID, UI.padX), x1 = tableColEnd(kSvcCols, A, SC_PID, UI.padX);
+    float w = (float)textWidth(v.pidText, (int)wcslen(v.pidText));
+    return (float)x >= std::max(x0, x1 - w) && (float)x < x1;
+}
+
 static void drawSvcRow(const Svc& v, uint32_t row, float y, float textOff, float k) {
     uint32_t dimC = v.gone ? C_FAINT : tableIsSel(A, row) ? C_DIM_SEL : C_DIM;
     drawUiIcon(A.iconX, y, (float)I.size, UI.rowH, IC_SETTINGS, fadeA(dimC, k));
@@ -462,8 +472,19 @@ static void drawSvcRow(const Svc& v, uint32_t row, float y, float textOff, float
         const wchar_t* s = svcText(v, c, buf, n);
         if (!n) continue;
         float x0 = tableColStart(kSvcCols, A, c, UI.padX), x1 = tableColEnd(kSvcCols, A, c, UI.padX);
-        if (kSvcCols[c].right) drawTextRight(x0, x1, y + textOff, s, n, fadeA(dimC, k));
-        else drawText(x0, y + textOff, s, n, fadeA(dimC, k), x1);
+        // il PID è un collegamento al suo processo (DESIGN §7), come quelli del pannello di dettaglio:
+        // C_ACCENT, e col mouse sopra C_TEXT sottolineato. Deciso qui, dalla riga sotto il mouse di
+        // questo frame (la rotellina la cambia prima di svcPidHover), e mai sotto un menu aperto
+        bool link = c == SC_PID && !v.gone;
+        bool hot = link && !UI.menu.open && A.hover >= 0 && A.hover < (int)A.view.size() && A.view[(size_t)A.hover] == row &&
+                   svcPidAt(A.hover, A.mx);
+        uint32_t tc = hot ? C_TEXT : link ? C_ACCENT : dimC;
+        if (kSvcCols[c].right) drawTextRight(x0, x1, y + textOff, s, n, fadeA(tc, k));
+        else drawText(x0, y + textOff, s, n, fadeA(tc, k), x1);
+        if (hot) {
+            float w = std::min((float)textWidth(s, n), x1 - x0);
+            rect(x1 - w, y + textOff + (float)F.lineH, w, 1, fadeA(C_TEXT, k));
+        }
     }
 }
 
@@ -508,6 +529,7 @@ static void partShow(int p) {
     A.colHover = -1;
     A.detLinks.clear();
     A.detLinkHover = -1;
+    A.svcPidHover = false;
     svcShown(p == PART_SVC);
     layout();
     if (p == PART_PROCS) {
@@ -609,8 +631,8 @@ static bool svcActChanges(const Svc& v, int verb) {
 static void svcAct(int verb) {
     std::vector<uint32_t> rows = svcRows(true);
     if (rows.empty()) return;
-    // Senza "· 🛡": il font del testo non ha lo scudo (esce un quadratino); lo scudo è in fondo a destra (DESIGN §7)
-    if (!A.elevated) { notice(L"Servizi: servono i diritti di amministratore", false); return; }
+    // Lo scudo come icona dell'avviso (drawNotice): il carattere 🛡 nel font del testo esce come un quadratino
+    if (!A.elevated) { notice(L"Servizi: servono i diritti di amministratore", false, IC_SHIELD); return; }
     std::unique_ptr<SvcAct> r(new SvcAct{ A.hwnd, verb, {} });
     for (uint32_t row : rows) if (svcActChanges(A.svcs[row], verb)) r->names.push_back(A.svcs[row].name);
     if (r->names.empty()) {

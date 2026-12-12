@@ -313,6 +313,7 @@ struct App : UiState, TableState, TableLayout, TableLines, TableFilterBar, Table
     bool detEdgeHover = false, detDrag = false;
     float detDragW0 = 0;       // la larghezza di prima del trascinamento (Esc la rimette)
     std::vector<DetLink> detLinks; int detLinkHover = -1;
+    bool svcPidHover = false;  // il mouse sul PID di un servizio, un collegamento (la mano)
     std::unordered_map<uint64_t, Detail> detCache; // per chiave; si svuota se cresce troppo
     uint64_t detAsked = 0;     // la chiave di cui il thread sta leggendo il dettaglio
     uint64_t detQueued = 0;    // quella chiesta mentre il thread lavorava: parte appena finisce

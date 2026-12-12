@@ -297,7 +297,7 @@ static void onHold(HoldRes* raw) {
     if (r->failed) { notice(L"Impossibile leggere gli handle del sistema", false); if (procsShown()) filterChanged(); else A.procsStale = true; return; }
     A.holdFolder = r->folder;
     for (uint64_t k : r->keys) A.holdKeys.insert(k); // un processo non ancora nella lettura entra alla prossima
-    if (r->partial && !A.elevated) notice(L"Senza diritti si cerca solo tra i processi dell'utente", true);
+    if (r->partial && !A.elevated) notice(L"Senza diritti si cerca solo tra i processi dell'utente", true, IC_SHIELD);
     if (procsShown()) filterChanged(); // la vista con i processi trovati
     else A.procsStale = true;
 }

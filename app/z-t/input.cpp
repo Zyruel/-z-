@@ -193,8 +193,10 @@ static void mouseUpdate(int x, int y) {
     bool eh = x >= 0 && detEdgeAt(x, y);
     bool se = x >= 0 && !statsCovers(x, y) && sidebarEdgeAt(x, y);
     int lk = x >= 0 ? detLinkAt(x, y) : -1;
+    bool ph = x >= 0 && svcPidAt(h, x);
     if (fhChanged || h != A.hover || gh != A.groupHover || b != A.colHover || fg != A.colFltGlyph || fc != A.fltClearHover || sh != A.shHover ||
-        eh != A.detEdgeHover || lk != A.detLinkHover || se != A.sideEdgeHover) {
+        eh != A.detEdgeHover || lk != A.detLinkHover || se != A.sideEdgeHover || ph != A.svcPidHover) {
+        A.svcPidHover = ph;
         A.sideEdgeHover = se;
         A.hover = h;
         A.groupHover = gh;
@@ -349,7 +351,7 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             SetCursor(LoadCursorW(nullptr, IDC_SIZEWE));
             return TRUE;
         }
-        if (LOWORD(lp) == HTCLIENT && !UI.menu.open && A.detLinkHover >= 0) { // un collegamento del pannello
+        if (LOWORD(lp) == HTCLIENT && !UI.menu.open && (A.detLinkHover >= 0 || A.svcPidHover)) { // un collegamento del pannello, il PID di un servizio
             SetCursor(LoadCursorW(nullptr, IDC_HAND));
             return TRUE;
         }
@@ -821,8 +823,8 @@ static bool appTipBuild() {
     return false;
 }
 static void appTipHide() {}
-static void notice(const std::wstring& text, bool info) {
-    noticeSet(A.note, text, info);
+static void notice(const std::wstring& text, bool info, uint32_t icon) {
+    noticeSet(A.note, text, info, icon);
     SetTimer(UI.hwnd, TIMER_NOTICE, info ? ui::NOTICE_INFO : ui::NOTICE_ERROR, nullptr);
     UI.dirty = true;
 }

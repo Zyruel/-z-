@@ -81,7 +81,7 @@ static void actCount(ActRes& r, const Proc& p, bool ok, DWORD err) {
 static void actReport(const ActRes& r, const ActVerb& v, const std::wstring& custom = std::wstring()) {
     if (r.fail) {
         std::wstring who = r.fail == 1 ? r.failName : std::to_wstring(r.fail) + L" processi";
-        if (r.err == ERROR_ACCESS_DENIED) notice(L"Accesso negato a " + who, false);
+        if (r.err == ERROR_ACCESS_DENIED) notice(L"Accesso negato a " + who, false, A.elevated ? 0 : IC_SHIELD);
         else if (r.err == ERROR_NOT_FOUND) notice(who + (r.fail == 1 ? L" non c'è più" : L": non ci sono più"), false);
         else notice((r.fail == 1 ? r.failName + v.fail1 : std::to_wstring(r.fail) + v.failN) + L" (errore " + std::to_wstring(r.err) + L")", false);
     } else if (r.ok) {
@@ -359,7 +359,7 @@ static void actAffinity(int cpu, bool all) {
     std::vector<uint32_t> rows = actRows(true);
     if (rows.empty()) return;
     DWORD_PTR cur = 0, sys = 0;
-    if (!procAffinity(A.procs[rows.front()], cur, sys)) { notice(L"Accesso negato a " + A.procs[rows.front()].name, false); return; }
+    if (!procAffinity(A.procs[rows.front()], cur, sys)) { notice(L"Accesso negato a " + A.procs[rows.front()].name, false, A.elevated ? 0 : IC_SHIELD); return; }
     if (A.sel >= 0 && A.sel < (int)A.view.size()) procAffinity(A.procs[A.view[(size_t)A.sel]], cur, sys);
     bool on = !all && !(cur >> cpu & 1); // il bit del cursore, rovesciato
     ActRes res = actEach(rows, PROCESS_SET_INFORMATION, [&](HANDLE h) {
@@ -641,7 +641,7 @@ static void menuAff(float x, float y, bool fromKeyboard, double t0) {
     m.hot = -1;
     DWORD_PTR mask = 0, sys = 0;
     const Proc* p = menuProc();
-    if (!p || !procAffinity(*p, mask, sys)) { notice(L"Accesso negato a " + (p ? p->name : std::wstring(L"questo processo")), false); menuClose(); return; }
+    if (!p || !procAffinity(*p, mask, sys)) { notice(L"Accesso negato a " + (p ? p->name : std::wstring(L"questo processo")), false, A.elevated ? 0 : IC_SHIELD); menuClose(); return; }
     menuAdd(L"Tutti i processori", M_AFF + 64);
     menuSep();
     for (int c = 0; c < 64; c++) {

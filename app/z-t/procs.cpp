@@ -342,10 +342,15 @@ static void procsRead(ProcReader& r) {
 static bool procsStart() {
     std::unique_ptr<ProcReader> r(new ProcReader);
     r->hwnd = A.hwnd;
-    r->nt = (PFN_NtQSI)GetProcAddress(GetModuleHandleW(L"ntdll.dll"), "NtQuerySystemInformation");
     r->cpus = std::max(1, (int)GetActiveProcessorCount(ALL_PROCESSOR_GROUPS));
-    if (!r->nt) return false;
-    return workEveryStart<procsRead>(A.reader, r, ui::READ_SECOND, ui::READ_PERIOD);
+    r->nt = (PFN_NtQSI)GetProcAddress(GetModuleHandleW(L"ntdll.dll"), "NtQuerySystemInformation");
+    // l'errore (di GetProcAddress o di workEveryStart) letto subito e rimesso dopo aver liberato r:
+    // main.cpp lo legge con GetLastError
+    if (r->nt && workEveryStart<procsRead>(A.reader, r, ui::READ_SECOND, ui::READ_PERIOD)) return true;
+    DWORD e = GetLastError();
+    r.reset();
+    SetLastError(e);
+    return false;
 }
 
 // Ridotta a icona non si legge niente; al ripristino una lettura subito (DESIGN §2)

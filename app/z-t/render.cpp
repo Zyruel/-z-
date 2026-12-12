@@ -188,7 +188,7 @@ static void drawFoot(double dt) {
     hoverFadeUpdate(A.shFade, A.shHover && !A.elevated ? 0 : -1, dt);
     float sa = hoverAlpha(A.shFade, 0);
     if (sa > 0) rrect(A.shX, y0 + px(ui::GAP_XS), A.shW, UI.statusH - px(ui::GAP_XS) * 2, px(ui::R_S), fadeA(C_HOVER, sa)); // come il pulsante della barra in fondo di [z]f (drawBarView)
-    drawUiIcon(A.shX, y0, A.shW, UI.statusH, ui::IC_SHIELD, A.elevated ? C_ACCENT : A.shHover ? C_TEXT : C_DIM);
+    drawUiIcon(A.shX, y0, A.shW, UI.statusH, IC_SHIELD, A.elevated ? C_ACCENT : A.shHover ? C_TEXT : C_DIM);
     right = A.shX - px(ui::GAP_M);
     bool procs = procsShown(), run = A.part == PART_RUN;
     bool loaded = procs ? A.loaded : run ? A.runLoaded : A.svcLoaded;
@@ -207,8 +207,7 @@ static void drawFoot(double dt) {
         right -= w; // lo spazio prima del filtro lo mette tableFilterBarDraw, come con drawBarCount in [z]f
     }
     tableFilterBarDraw(A, A, A, right, y0, dt, loaded, false);
-    if (!A.note.text.empty() && nowMs() < A.note.until)
-        drawText(A.fltX + A.fltW + px(ui::GAP_L), ty, A.note.text, A.note.info ? C_ACCENT : C_ERR, right - px(ui::GAP_L));
+    if (nowMs() < A.note.until) drawNotice(A.fltX + A.fltW + px(ui::GAP_L), y0, UI.statusH, right - px(ui::GAP_L), A.note);
 }
 
 // Le animazioni prima del disegno: lo scorrimento con la rotellina, e l'hover che lo segue
@@ -239,7 +238,9 @@ static void appDrawWindow(double dt, double now) {
         int lk = detLinkAt((int)A.mx, (int)A.my);
         bool eh = detEdgeAt((int)A.mx, (int)A.my);
         bool se = !statsCovers((int)A.mx, (int)A.my) && sidebarEdgeAt((int)A.mx, (int)A.my); // Ctrl+B, Alt+P: la barra cambia sotto il mouse
-        if (lk != A.detLinkHover || eh != A.detEdgeHover || se != A.sideEdgeHover) {
+        bool ph = svcPidAt(rowAt((int)A.mx, (int)A.my), (int)A.mx); // un servizio che si ferma perde il PID
+        if (lk != A.detLinkHover || eh != A.detEdgeHover || se != A.sideEdgeHover || ph != A.svcPidHover) {
+            A.svcPidHover = ph;
             A.detLinkHover = lk;
             A.detEdgeHover = eh;
             A.sideEdgeHover = se;

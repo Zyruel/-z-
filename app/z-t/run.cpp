@@ -416,20 +416,6 @@ static void onRuns(RunSnap* raw) {
 }
 
 // --- il disegno di una riga ------------------------------------------------------------------------------
-// L'interruttore delle opzioni di [z]f (DESIGN §7): la pillola, contorno se spenta e piena se accesa, con il
-// pallino che scorre. Un'animazione per riga (knob), che parte quando lo stato cambia
-static void drawRunSwitch(RunItem& v, float x, float y, float k, bool sel, double dt) {
-    float target = v.on ? 1.0f : 0.0f;
-    v.knob = v.knob < 0 ? target : approach(v.knob, target, dt, ui::TAU_SWITCH, 0.01f);
-    float a = v.knob;
-    float tw = px(ui::SWITCH_W), th = px(ui::SWITCH_H), ty = y + floorf((UI.rowH - th) * 0.5f);
-    uint32_t off = v.gone ? C_FAINT : sel ? C_DIM_SEL : C_DIM;
-    rrect(x, ty, tw, th, th * 0.5f, fadeA(off, k * (1 - a)), std::max(1.0f, floorf(UI.scale)));
-    if (a > 0) rrect(x, ty, tw, th, th * 0.5f, fadeA(v.gone ? C_FAINT : C_ACCENT, k * a));
-    float in = px(ui::SWITCH_KNOB_INSET), kn = th - in * 2, kx = x + in + floorf((tw - kn - in * 2) * a);
-    rrect(kx, ty + floorf((th - kn) * 0.5f), kn, kn, kn * 0.5f, fadeA(a > 0.5f ? C_KNOB_ON : off, k));
-}
-
 static void drawRunRow(RunItem& v, uint32_t row, float y, float textOff, float k, double dt, double now) {
     bool sel = tableIsSel(A, row);
     uint32_t dimC = v.gone ? C_FAINT : sel ? C_DIM_SEL : C_DIM;
@@ -439,7 +425,8 @@ static void drawRunRow(RunItem& v, uint32_t row, float y, float textOff, float k
     for (int c : kRunColOrder) {
         if (A.colWd[c] <= 0) continue;
         float x0 = tableColStart(kRunCols, A, c, UI.padX), x1 = tableColEnd(kRunCols, A, c, UI.padX);
-        if (c == RC_STATE) { drawRunSwitch(v, x0, y, k, sel, dt); continue; }
+        // l'interruttore del motore (DESIGN §7), un'animazione per riga (knob)
+        if (c == RC_STATE) { drawSwitch(x0, y, UI.rowH, v.on, v.knob, dt, k, dimC, v.gone ? C_FAINT : C_ACCENT); continue; }
         int n;
         const wchar_t* s = runText(v, c, n);
         if (n) drawText(x0, y + textOff, s, n, fadeA(dimC, k), x1);
@@ -523,8 +510,8 @@ static void runSet(const std::vector<uint32_t>& rows, bool on) {
         if (runAllUsers(v) && !A.elevated) { denied++; continue; }
         r->items.push_back(RunSetOne{ v.id, v.entry, v.src, on });
     }
-    // Senza "· 🛡", come per i Servizi: il font del testo non ha lo scudo, che è in fondo a destra (DESIGN §7)
-    if (denied) notice(L"App di avvio di tutti gli utenti: servono i diritti di amministratore", false);
+    // Lo scudo come icona dell'avviso (drawNotice), come per i Servizi: il 🛡 nel font del testo è un quadratino
+    if (denied) notice(L"App di avvio di tutti gli utenti: servono i diritti di amministratore", false, IC_SHIELD);
     else if (busy && r->items.empty()) notice(L"Una scrittura è già in corso", true);
     if (r->items.empty()) return;
     std::vector<std::wstring> ids;

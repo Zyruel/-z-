@@ -21,6 +21,19 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
   passi del 25% dà gli stessi pixel; a una scala personalizzata no (110%: 18 invece di 17). Le
   strade: `px(ui::LIST_ICON)`, o l'eccezione scritta in DESIGN §3 e nella lista di `/controllo`.
 
+- [ ] **[z]t: il secondo clic di un doppio clic sull'interruttore dà "Una scrittura è già in
+  corso"** (prova del prompt 098, il 12/12, visto a schermo con i messaggi). Il DESIGN di [z]t §7
+  dice che il secondo clic rimette la riga com'era; invece la prima scrittura (`runSetRun`, 0,07 ms
+  sul thread) non ha ancora consegnato e `runSet` (`app/z-t/run.cpp`) rifiuta la seconda: la riga
+  resta spenta, con l'avviso. Le strade: ricordare la richiesta e scriverla quando torna la prima
+  (la riga cambia subito come ora), o togliere dal DESIGN che il secondo clic torna indietro.
+
+- [ ] **[z]t: il PID dei Servizi in `C_ACCENT` sulla riga selezionata** (controllo del prompt
+  098, il 12/12, dubbio). Sul fondo della selezione il contrasto scende a circa 4,3:1, e con il
+  mouse sopra (`C_SEL_HOVER`) a circa 3,5:1: lo stesso motivo per cui il testo secondario passa a
+  `C_DIM_SEL`. Le strade: un accento per la selezione in `theme.h`, o 3,5:1 accettato e scritto in
+  DESIGN di [z]t §7. Vale anche per i collegamenti del pannello di dettaglio? Lì non c'è selezione.
+
 ## Da correggere
 
 - [ ] **[z]t: un totale fermo sull'ultimo valore se la sua lettura smette per sempre** (ricontrollo

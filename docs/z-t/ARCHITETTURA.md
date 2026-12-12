@@ -323,7 +323,9 @@ peggiori (`statsToggle`, e `appStatsReset`).
   tentativo, l'avviso dei diritti. Il menu (`menuSvcRows`, `azioni.cpp`) mostra solo le azioni che
   cambiano qualcosa sulle righe scelte.
 - **Vai al processo** (menu e doppio clic sulla cella PID): `partShow(PART_PROCS)` e `cursorTo` sul
-  processo con quel PID. **Copia** (`svcCopy`) come `actCopy`.
+  processo con quel PID. Il PID si disegna in `C_ACCENT` (`drawSvcRow`) e sul suo testo il cursore è
+  la mano (`svcPidAt`, `A.svcPidHover`, controllato anche a ogni frame perché un servizio che si
+  ferma lo perde); un servizio fermo non ne ha. **Copia** (`svcCopy`) come `actCopy`.
 
 *Misurato* (12/12/2026, build di prova MSVC, senza diritti, 292 servizi, 130–131 avviati; F12 e
 `--prova-avvio`):
@@ -357,9 +359,9 @@ peggiori (`statsToggle`, e `appStatsReset`).
   ogni lettura. Senza descrizione il nome è quello della voce, o del file senza ".lnk".
 - **La presa** (`onRuns`) riconosce una voce da sorgente e nome (`runById`); una voce che si sta
   scrivendo (`busy`) tiene lo stato chiesto.
-- **L'interruttore** (`drawRunSwitch`, il disegno di quello delle opzioni di [z]f): clic (solo la
-  sua riga), Spazio (le righe scelte prendono lo stato opposto a quello del cursore; con un filtro
-  scritto Spazio scrive nel filtro), menu Accendi/Spegni (`menuRunRows`, solo se cambiano
+- **L'interruttore** (`drawSwitch` del motore, un'animazione per riga in `RunItem::knob`): clic
+  (solo la sua riga), Spazio (le righe scelte prendono lo stato opposto a quello del cursore; con un
+  filtro scritto Spazio scrive nel filtro), menu Accendi/Spegni (`menuRunRows`, solo se cambiano
   qualcosa). `runSet` cambia subito la riga e scrive solo `StartupApproved` su un thread
   (`runSetRun`); se non riesce la riga torna com'era. Voci di tutti senza diritti: l'avviso dei
   diritti, niente tentativo.
@@ -374,7 +376,9 @@ peggiori (`statsToggle`, e `appStatsReset`).
   l'avvio, 14–21 ms a caldo: quasi tutta è la versione degli exe; la presa 0,03–0,05 ms; il
   frame 0,17–0,19 ms di preparazione;
 - `--parte=avvio`: il primo frame a 52–60 ms dall'avvio, senza righe, la tabella piena a
-  **110–128 ms** (4 avvii).
+  **110–128 ms** (4 avvii);
+- accendere o spegnere una voce sul thread (`runSetRun`, F12 "accendi, spegni (thread)") **0,07–0,08
+  ms**, il peggiore 0,11 ms (8 scritture su chiavi di prova con `--avvio-prova`, 12/12/2026).
 
 Il registro scrive una lettura dei servizi oltre `LOG_SVC` (200 ms), un'azione sui servizi oltre
 `LOG_SVC_ACT` (2 s), una lettura delle App di avvio oltre `LOG_RUN` (300 ms) e una scrittura oltre
@@ -499,14 +503,14 @@ aggiornamento con il prefisso `z-t-v`.
 - **Barra laterale** del motore (`core/sidebar.cpp`): voce con conteggio e barra d'uso. Le voci di
   [z]t non hanno un'icona della shell, e il motore lascia sempre il suo spazio: [z]t lo toglie con
   un `indent` negativo (`barra.cpp`).
-- **Interruttore** delle opzioni di [z]f: il motore non l'ha, e le App di avvio lo disegnano con
-  una copia (`drawRunSwitch` in `run.cpp`, `TAU_SWITCH` uguale a `TAU_TAB_LINE` di [z]f).
+- **Interruttore** del motore (`drawSwitch`, `ui::TAU_SWITCH`), nelle App di avvio.
+- **Avviso con un'icona** del motore (`noticeSet` con `icon`, `drawNotice`): gli avvisi dei diritti
+  hanno lo scudo (`IC_SHIELD`); "Accesso negato" solo senza diritti.
 - **Pannello di dettaglio** a destra come l'anteprima: righe etichetta e valore (`tipRow`,
   `fileRows`), collegamenti, sezioni che si aprono e leggono a richiesta.
 - **Menu** con sottomenu, scelta sola e voci a spunta che non chiudono (`MenuItem::keep`).
 - **Conferma sul posto** del motore (`confirm*`, `core/draw.cpp`): lo stato per riga e "Chiusura…" sono
-  di [z]t (`Proc::act`, `kConfirmText`, `actCancel`); `IC_SHIELD` (lo scudo, `0xEA18` del font di
-  icone) è in `theme.h`.
+  di [z]t (`Proc::act`, `kConfirmText`, `actCancel`).
 - **A capo, avviso degli appunti e icona grande** del motore: `textLineEnd`, `clipSetNotice` (il
   ramo di `WM_APP_CLIPSET` è una riga), `iconBigForKey`/`drawIconBig`.
 - **Lavoro periodico** nel componente dei thread: `WorkEvery` in `core/work.h` (la lettura dei

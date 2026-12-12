@@ -36,7 +36,8 @@ versione è divisa in tre parti, come quelle di [z]f: **Novità**, **Ottimizzazi
   da scegliere Nome breve, Descrizione, Account e Percorso; ordine, filtro per Stato e Avvio, gruppi
   per Stato, Avvio e Processo, come i processi. Dal menu del tasto destro Avvia, Ferma e Riavvia
   (con i diritti; la riga dice "Avvio…" o "Arresto…" finché non cambia), Vai al processo (anche con
-  un doppio clic sul PID) e Copia.
+  un doppio clic sul PID, che si vede come un collegamento) e Copia. Gli avvisi che chiedono i
+  diritti di amministratore hanno lo scudo davanti.
 - **App di avvio:** le voci di avvio del registro e delle cartelle Esecuzione automatica,
   dell'utente e di tutti, con nome ed editore dell'exe e dove stanno. L'interruttore le accende e
   le spegne con un clic, con Spazio sulle righe scelte o dal menu, come fa Windows: la voce resta,

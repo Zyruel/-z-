@@ -13,10 +13,6 @@ constexpr float SVC_STATE_W = 96, SVC_START_W = 176, SVC_KEY_W = 150, SVC_ACCOUN
 // Colonne delle App di avvio (DESIGN §7): Dove quanto "Cartella dell'utente", Stato quanto il titolo con
 // l'imbuto (l'interruttore, SWITCH_W del motore, ci sta)
 constexpr float RUN_PUB_W = 180, RUN_WHERE_W = 150, RUN_STATE_W = 72;
-// Il pallino dell'interruttore che scorre: lo stesso tempo dell'interruttore delle opzioni di [z]f (TAU_TAB_LINE
-// di app/z-f/theme.h), con il disegno copiato in run.cpp (drawRunSwitch): un componente del motore che non c'è
-// ancora (docs/z-t/ARCHITETTURA.md, "Cosa chiede al motore")
-constexpr float TAU_SWITCH = 30;
 // Le App di avvio si leggono a ogni apertura della parte (registro, cartelle, la versione di ogni exe):
 // oltre LOG_RUN ms sul thread nel registro; accendere o spegnere oltre LOG_RUN_SET
 constexpr double LOG_RUN = 300, LOG_RUN_SET = 200;
@@ -102,6 +98,4 @@ constexpr double LOG_HOLD = 600;
 constexpr int DISK_MAX = 16;
 constexpr int NET_RESCAN = 10;     // ogni quanti giri si rifà l'elenco delle schede di rete (una scheda nuova compare entro 10 s)
 constexpr double MEM_GB_DEC = 10;
-// Lo scudo dei diritti nella barra in fondo (DESIGN §5): Shield di Segoe MDL2/Fluent, non nel motore
-constexpr uint32_t IC_SHIELD = 0xEA18;
 } // namespace ui
