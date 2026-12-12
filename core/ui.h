@@ -48,6 +48,21 @@ struct PopupMenu : MenuExtra {
 // riga), -1 nessuna; le funzioni sono in core/draw.cpp (confirm*)
 struct Confirm { int id = -1; };
 
+// La barra laterale (docs/core/DESIGN.md §7, "Barra laterale"; le funzioni sidebar* in
+// core/sidebar.cpp): aperta e larghezza scelta sono della finestra, in impostazioni.txt; il resto si
+// rifà a ogni layout (sidebarLayout). Il contenuto è dell'app, che sceglie anche gli indici di hover:
+// le voci da 0 (hanno il fondo in dissolvenza), i titoli e le frecce con numeri negativi
+struct Sidebar {
+    bool visible = true;        // barra_laterale
+    float width = ui::SIDE_W;   // larghezza scelta, px a scala 100% (barra_laterale_larghezza)
+    float w = 0;                // larghezza mostrata, il bordo compreso (l'ultima colonna); 0: nascosta
+    float top = 0, bottom = 0;  // dall'alto della barra al fondo
+    float itemH = 0, maxW = 0;  // altezza di una voce; larghezza massima adesso (sidebarMaxW)
+    float scroll = 0;           // scorrimento del contenuto (px)
+    int hover = -1;             // elemento sotto il mouse, con gli indici dell'app
+    HoverFade fade;             // il fondo della voce sotto il mouse entra in dissolvenza (DESIGN §5)
+};
+
 // Base dell'App di ogni app. Ogni campo ha il suo valore iniziale: il motore non dipende da come
 // l'app crea il suo stato (le misure del layout servono già a un WM_NCHITTEST prima del primo layout)
 struct UiState {
@@ -139,6 +154,7 @@ struct UiState {
     int menuItems = 0;
 
     Confirm confirm; // la conferma sul posto in corso (confirm* in core/draw.cpp)
+    Sidebar sidebar; // la barra laterale (sidebar* in core/sidebar.cpp)
 };
 
 // Lo stato dell'interfaccia della finestra di questo thread (base.h, ZF_WIN). Punta alla base UiState
