@@ -359,7 +359,7 @@ static void groupToggle(int g) {
 // oltre: più stretta, coprirebbero i nomi), la barra di scorrimento e il margine a destra, come le
 // misura layout (NAME_MIN conta già da dove comincia la lista)
 static float tableMinW() {
-    if (A.part == PART_PERF) return px(ui::PERF_COL_MIN) + px(ui::GAP_L) * 2; // i grafici in una colonna, con i margini (perfPlace)
+    if (A.part == PART_PERF) return px(ui::PERF_COL_MIN) + px(ui::GAP_L) * 2 + UI.sbW; // i grafici in una colonna, con i margini e la barra di scorrimento (perfPlace)
     int cols = 0;
     for (int c = 1; c < partCols().n; c++) cols += (int)(A.colOn >> c & 1);
     return px(ui::NAME_MIN) + px(ui::COL_MIN) * (float)cols + UI.sbW + UI.padX;

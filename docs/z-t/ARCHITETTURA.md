@@ -340,6 +340,12 @@ peggiori (`statsToggle`, e `appStatsReset`).
   scorrimento (`scrollY` insegue `scrollTarget` con `TAU_SCROLL`, `perfFrameBegin`), il grafico e
   il campione sotto il mouse (`perfHoverAt`, `graphAgeAt`), il tooltip (`perfTip`, `graphTip`),
   "Per processore" (`perfEachToggle`, `perfMenu`, `per_processore`).
+- **La barra di scorrimento** (`perfScrollBarAt`, `perfThumb`, `perfScrollBarDraw`, `perfScrollBarDown`/
+  `Move`/`End`): il gesto di quella delle tabelle (`core/table-rows.cpp`) su una pagina in pixel, con
+  `panelThumb` e le stesse misure (`UI.sbW`, `GAP_XS`, `C_SCROLL`, `THUMB_MIN`): quelle del motore
+  dipendono da `TableState`/`TableLines`. Lo stato è in `A.perf` (`thumbDrag`, `thumbGrab`,
+  `thumbFrom`); `appBusy` lo conta e `gestureEnd` lo chiude (Esc, Alt+Tab, rilascio). La griglia
+  lascia `UI.sbW` a destra (`perfPlace`, `tableMinW`), con la barra o senza.
 - **Il clic su un totale** (`sideTotalAt` in `barra.cpp`, `perfFocus`): `partShow(PART_PERF)`,
   `perfPlace`, lo scorrimento al grafico con il nome in cima; `flashWait` aspetta che arrivi, poi
   un `HoverFade` (`A.perf.flash`) spegne il fondo `C_HOVER` con `TAU_HOVER_OUT`. I totali hanno

@@ -159,6 +159,7 @@ static bool gestureEnd(bool keep) {
     bool was = tableDragEnd(A, e, keep);
     if (was) layout();
     was = tableScrollBarEnd(A, A, keep) || was;
+    was = perfScrollBarEnd(keep) || was;
     was = detailDragEnd(keep) || was;
     if (was) {
         // Durante il gesto il mouse non aggiornava niente: dov'è adesso (fuori dalla finestra, dopo
@@ -350,6 +351,7 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         }
         if (A.colDrag >= 0) { ProcEdges e; tableDragMove(A, e, x, y); return 0; }
         if (A.thumbDrag) { tableScrollBarMove(A, A, x, y); return 0; }
+        if (A.perf.thumbDrag) { perfScrollBarMove(y); return 0; }
         if (A.detDrag) { detailDragMove(x); return 0; }
         mouseUpdate(x, y);
         actHover(rowAt(x, y)); // uscendo dalla riga che chiede "Terminare?" la conferma si annulla (DESIGN §5)
@@ -411,8 +413,10 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             if (int ti = sideTotalAt(x, y); ti >= 0) { if (!dbl) perfFocus(ti); return 0; } // un totale: il suo grafico in Prestazioni
         }
         // Prestazioni: il titolo della CPU apre e chiude "Per processore", come un gruppo (il secondo clic di un
-        // doppio clic non lo rimette com'era); il resto della pagina non si clicca
+        // doppio clic non lo rimette com'era); il resto della pagina non si clicca. La barra di scorrimento prende
+        // anche il secondo clic di un doppio clic (come quella delle tabelle: il cursore si riprende e basta)
         if (A.part == PART_PERF) {
+            if (!statsCovers(x, y) && perfScrollBarDown(x, y)) return 0;
             perfHoverAt(x, y);
             if (!dbl && A.perf.titleHover) perfEachToggle();
             return 0;
@@ -755,7 +759,7 @@ static bool appTitleHit(int, int) { return false; }
 // Nella barra del titolo il tooltip della tabella non resta; col mouse già sceso nell'area client
 // (A.mx valido: WM_NCMOUSELEAVE arriva dopo il suo primo movimento) non si tocca quello appena partito
 static void appTitleNcMouse() { if (A.mx < 0) tipHide(); }
-static bool appBusy() { return A.colDrag >= 0 || A.thumbDrag || A.detDrag; }
+static bool appBusy() { return A.colDrag >= 0 || A.thumbDrag || A.perf.thumbDrag || A.detDrag; }
 static void appDeviceChanged(Gfx&, bool) {}
 static void appSettingsSaving() {}
 static void appSettingsOtherBefore() {}

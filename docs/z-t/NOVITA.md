@@ -46,7 +46,8 @@ versione è divisa in tre parti, come quelle di [z]f: **Novità**, **Ottimizzazi
   cambia solo se parte. Quelle di tutti gli utenti chiedono i diritti.
 - **Prestazioni:** i grafici degli ultimi 60 secondi di CPU, Memoria, I/O dei dischi (lettura e
   scrittura), Rete (ricezione e invio) e di ogni scheda video, in una griglia a due colonne (una se
-  la finestra è stretta) che scorre con la rotellina e i tasti. Sopra ogni grafico il valore e il
+  la finestra è stretta) che scorre con la rotellina, i tasti e la barra di scorrimento (il cursore si
+  trascina, un clic sulla traccia lo porta lì, Esc annulla). Sopra ogni grafico il valore e il
   massimo, sotto poche letture utili (processi e thread, memoria disponibile e impegnata, tempo
   attivo del disco, velocità del collegamento, nome e memoria dedicata della scheda). Un clic sul
   titolo della CPU, o "Per processore" nel menu del tasto destro, apre un grafico piccolo per ogni

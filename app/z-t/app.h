@@ -231,6 +231,10 @@ struct Perf {
     Box cpuTitle = {};
     float top = 0, contentH = 0;
     float scrollY = 0, scrollTarget = 0;
+    // Il cursore della barra di scorrimento preso col mouse (perfScrollBarDown): dove lo si è preso, dal suo
+    // inizio, e lo scorrimento di prima, per Esc. Lo stesso gesto della barra delle tabelle (core/table-rows.cpp)
+    bool thumbDrag = false;
+    float thumbGrab = 0, thumbFrom = 0;
     int hoverId = -1, hoverAge = -1;
     bool titleHover = false;
     // Il grafico di un totale cliccato nella barra laterale (perfFocus): aspetta che lo scorrimento arrivi

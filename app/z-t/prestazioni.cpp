@@ -213,9 +213,12 @@ static bool perfIn(int x, int y) {
            y < A.footY - UI.statusH;
 }
 static float perfViewH() { return std::max(0.0f, A.footY - UI.statusH - UI.tabH); }
+// La pagina intera, con il margine sopra e sotto, e fin dove scorre
+static float perfPageH() { return A.perf.contentH + px(ui::GAP_L) * 2; }
+static float perfMaxScroll() { return std::max(0.0f, perfPageH() - perfViewH()); }
 static void perfScrollClamp() {
     Perf& f = A.perf;
-    float most = std::max(0.0f, f.contentH + px(ui::GAP_L) * 2 - perfViewH());
+    float most = perfMaxScroll();
     f.scrollTarget = std::min(std::max(f.scrollTarget, 0.0f), most);
     f.scrollY = std::min(std::max(f.scrollY, 0.0f), most);
 }
@@ -228,7 +231,9 @@ static void perfScrollClamp() {
 static void perfPlace() {
     Perf& f = A.perf;
     f.boxes.clear();
-    float m = px(ui::GAP_L), gap = px(ui::GAP_XL), x0 = A.listX + m, w = A.listR - m - x0;
+    // A destra la barra di scorrimento (UI.sbW), che c'è sempre come in una tabella: il suo posto non cambia
+    // quando la pagina comincia a scorrere e i grafici non si spostano
+    float m = px(ui::GAP_L), gap = px(ui::GAP_XL), x0 = A.listX + m, w = A.listR - UI.sbW - m - x0;
     f.top = UI.tabH + m;
     f.contentH = 0;
     f.cpuTitle = {};
@@ -265,6 +270,81 @@ static void perfPlace() {
 
 // Una y della pagina non scorsa sullo schermo
 static float perfScreenY(float y) { return A.perf.top + y - A.perf.scrollY; }
+
+// --- la barra di scorrimento (DESIGN comune §7): come quella delle tabelle (core/table-rows.cpp), ma su una
+// pagina in pixel e non su righe di una vista: la traccia è la colonna di UI.sbW a destra della pagina a vista,
+// cursore, misure e gesto sono gli stessi
+// Il punto (x, y) è sulla barra, con o senza cursore
+static bool perfScrollBarAt(int x, int y) {
+    return A.part == PART_PERF && x >= A.listR - UI.sbW && x < A.listR && y >= UI.tabH && y < UI.tabH + perfViewH();
+}
+// Il cursore (panelThumb): inizio (nella finestra) e lunghezza; false se la pagina ci sta, o se la traccia non è
+// più lunga del cursore (finestra bassissima: non avrebbe dove muoversi)
+static bool perfThumb(float& t0, float& tl) {
+    float track = perfViewH();
+    if (track <= 0 || !panelThumb(track, A.perf.scrollY, track, perfPageH(), t0, tl) || tl >= track) return false;
+    t0 += UI.tabH;
+    return true;
+}
+// Solo il cursore, a pillola, con GAP_XS di margine nella barra
+static void perfScrollBarDraw() {
+    float t0, tl;
+    if (!perfThumb(t0, tl)) return;
+    float pad = px(ui::GAP_XS), th = UI.sbW - pad * 2;
+    rrect(A.listR - UI.sbW + pad, t0, th, tl, th * 0.5f, C_SCROLL);
+}
+// Lo scorrimento che corrisponde al cursore che comincia a t (nella finestra, lungo la barra)
+static void perfScrollBarSet(float t, float tl) {
+    A.perf.scrollY = A.perf.scrollTarget = (t - UI.tabH) / (perfViewH() - tl) * perfMaxScroll();
+    perfScrollClamp();
+    A.perf.flashWait = -1; // lo scorrimento verso un totale cliccato è finito qui (come perfScrollBy)
+    UI.dirty = true;
+}
+// Il cursore segue il mouse da dove lo si è preso
+static void perfScrollBarMove(int y) {
+    float t0, tl;
+    if (!A.perf.thumbDrag || !perfThumb(t0, tl)) return;
+    perfScrollBarSet((float)y - A.perf.thumbGrab, tl);
+}
+// Pressione del tasto sinistro: true se è sulla barra (il clic è suo, anche senza niente da scorrere). Sul
+// cursore lo prende; sulla traccia lo porta sotto il mouse, centrato, e lo prende: con un clic si arriva in un
+// punto qualsiasi e si continua a trascinare. Il mouse resta della finestra (SetCapture) fino a perfScrollBarEnd
+static bool perfScrollBarDown(int x, int y) {
+    if (!perfScrollBarAt(x, y)) return false;
+    float t0, tl;
+    if (!perfThumb(t0, tl)) return true;
+    Perf& f = A.perf;
+    float m = (float)y;
+    // Preso a metà di uno scorrimento animato (un totale cliccato, la rotellina): si ferma dov'è. Senza, la
+    // pagina scivolerebbe via da sotto il cursore e Esc accenderebbe il lampeggio di un grafico che non si vede
+    f.scrollTarget = f.scrollY;
+    f.flashWait = -1;
+    f.thumbFrom = f.scrollY;
+    if (m < t0 || m >= t0 + tl) { // sulla traccia: il cursore salta lì
+        perfScrollBarSet(m - tl * 0.5f, tl);
+        perfThumb(t0, tl);
+    }
+    f.thumbDrag = true;
+    f.thumbGrab = m - t0;
+    SetCapture(UI.hwnd);
+    UI.dirty = true;
+    return true;
+}
+// Fine del trascinamento: keep tiene lo scorrimento, altrimenti (Esc) torna a quello di prima della pressione.
+// Anche quando un'altra finestra prende il mouse (Alt+Tab): senza, lo scorrimento seguirebbe il mouse col tasto
+// già lasciato. true se c'era un trascinamento
+static bool perfScrollBarEnd(bool keep) {
+    Perf& f = A.perf;
+    if (!f.thumbDrag) return false;
+    f.thumbDrag = false; // prima di ReleaseCapture, che manda WM_CAPTURECHANGED: l'app torna qui e non trova niente
+    if (!keep) {
+        f.scrollY = f.scrollTarget = f.thumbFrom;
+        perfScrollClamp();
+    }
+    if (GetCapture() == UI.hwnd) ReleaseCapture();
+    UI.dirty = true;
+    return true;
+}
 
 static void perfDraw() {
     double t0 = nowMs();
@@ -311,6 +391,7 @@ static void perfDraw() {
         std::wstring r = perfReadings(pb.id);
         if (!r.empty()) drawText(b.x, gy + b.h + textOff, r, C_DIM, end);
     }
+    perfScrollBarDraw();
     f.drawMs = nowMs() - t0;
     f.drawMax = std::max(f.drawMax, f.drawMs);
 }

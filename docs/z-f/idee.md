@@ -815,6 +815,14 @@ parti (`locale/scelte-design.md`). Non scelti:
 - **Ctrl+Tab per le parti** (la dopo e la prima, come le schede: tre colpi da Processi a
   Prestazioni), o **nessun tasto** (solo il mouse).
 
+### La barra di scorrimento di Prestazioni: la strada non presa (Proposta di Claude, 12/12/2026, prompt 107)
+
+- **Generalizzare la barra delle tabelle nel motore** (una barra su una lunghezza in pixel con il gesto
+  `Down`/`Move`/`End`, che le tabelle usano con la loro): una sola copia del gesto (circa 35 righe), ma un
+  prompt su `dev-core` che cambia `core/table-rows.cpp` e quindi anche [z]f, per una pagina sola. Si
+  riprende se una terza pagina in pixel ne ha bisogno (la ragione è di Claude, non ancora confermata da
+  Zyruel).
+
 ## Altre app con lo stesso motore
 
 ### Task manager, peso delle cartelle, file aperti (Zyruel, 02/12/2026)

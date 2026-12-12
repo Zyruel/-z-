@@ -401,8 +401,11 @@ Fasi dopo i processi; ognuna rilegge questo paragrafo e lo completa.
   - **Il tooltip** di un grafico è quello del motore: il nome, il valore di ogni serie e quanti
     secondi fa; col mouse fermo segue i campioni nuovi. *Deciso.*
   - **La barra di scorrimento:** la pagina ha quella delle tabelle, solo se il contenuto non ci sta,
-    con il cursore da trascinare. *Deciso; ancora da fare: per ora si scorre con rotellina e
-    tasti.*
+    con il cursore da trascinare. *Deciso.* Il resto è come nelle tabelle (DESIGN comune §7): solo il
+    cursore, un clic sulla traccia lo porta lì e lo prende, Esc durante il trascinamento torna allo
+    scorrimento di prima, rotellina e tasti stanno fermi finché lo si tiene. La colonna della barra
+    (`UI.sbW`, a destra della pagina a vista) c'è sempre, come nelle tabelle: quando la pagina
+    comincia a scorrere i grafici non si spostano né cambiano larghezza. *Proposta.*
   - **I numeri** della pagina hanno un decimale ("40,2 KB/s", "Impegnata 33,3/63,1 GB"), quelli
     della barra laterale sono arrotondati ("40 KB/s", "19/31 GB"): la barra è stretta e si legge di
     colpo, la pagina si guarda da vicino. *Deciso.*
