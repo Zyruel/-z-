@@ -41,6 +41,9 @@ altri script di `prove\` (sezione 3) e le voci normali del registro (sezione 6).
     c'è un avviso; `cmd //c '.\build.bat motore avvio'` lancia anche `--prova-avvio` (una finestra
     per qualche secondo: non con Zyruel al PC a schermo intero) e mostra le due righe "prova avvio"
     del registro `build\z-motore-minimo-log.txt`. Gli shader li genera nella copia di lavoro.
+    A schermo: `Start-Process build\motore-minimo.exe -WindowStyle Minimized -PassThru` dà il PID,
+    e `finestra-prova.py` (sezione 4) accetta anche la classe `z-motore-minimo` (dal 093, su
+    `dev-core` finché non si unisce).
 - **Deve uscire senza avvisi.** Attenzione a C4244 (int → float), che zig non segnala. L'uscita
   normale è solo `z-f.cpp`, una riga vuota e `Fatto: …`.
 - **Gli eseguibili:**
@@ -58,6 +61,8 @@ altri script di `prove\` (sezione 3) e le voci normali del registro (sezione 6).
   comando scritto a mano (4 volte nel prompt 032). Un errore "sub-compilation of
   libcxx failed … checking cache failed: file_open Unexpected" è della cache di zig, non del
   codice: si rilancia lo stesso comando (prompt 032, due volte, passato al secondo tentativo).
+  La cache di zig non ridà gli avvisi di un file che non è cambiato: "zero avvisi" vale solo se dopo
+  l'ultima verifica il codice è cambiato (prompt 071, un rilancio senza modifiche li ha nascosti).
 - **Compilazione incrociata da Linux** (sessione cloud), equivalente:
   ```
   python3 -m ziglang c++ -target x86_64-windows-gnu -O2 -std=c++17 -municode -Wall -Wextra \

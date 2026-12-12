@@ -932,7 +932,7 @@ Zyruel ha scelto di dividerlo in 093 (motore), 094 ([z]f) e 095 ([z]t). Le altre
 [z]t arrivava a 16 colonne con le 11 nuove, e Tipo, la 17ª, restava solo un gruppo (`TABLE_COLS = 16`,
 `core/table.h`). Zyruel ha scelto di alzare la costante: `dev-core` la porta a 24 (`e4569ba`, il tetto
 vero è 32 perché le maschere sono `uint32_t`) e in `dev-zt` Tipo è una colonna con il suo filtro
-(`aa8fa88`). Il 24 è una proposta della sessione, non confermata da Zyruel. Le altre strade:
+(`aa8fa88`). Il 24, proposto dalla sessione, Zyruel l'ha confermato il 12/12/2026. Le altre strade:
 
 - **Rinunciare alla colonna e al filtro per Tipo**, tenendo il gruppo: nessuna modifica al motore, ma
   il DESIGN §4 (filtro su Utente, Tipo, Priorità) andava corretto.
