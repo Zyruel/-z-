@@ -391,7 +391,7 @@ static void paneDraw(double dt, double now) {
         }
         float leftMax = rightX - px(ui::GAP_L);
         // L'avviso è del riquadro: si legge nella sua barra, anche se non è attivo (DESIGN §7)
-        if (!A.note.text.empty()) drawText(leftX, y, A.note.text, A.note.info ? C_ACCENT : C_ERR, leftMax);
+        if (!A.note.text.empty()) drawNotice(leftX, sy0, A.statusH, leftMax, A.note);
         else if (A.loading && nowMs() - A.loadStart > ui::LOADING_AFTER) drawText(leftX, y, L"caricamento\x2026", 12, C_DIM, leftMax);
     }
 }

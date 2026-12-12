@@ -699,6 +699,14 @@ la parola dice da sola che Ctrl+Z non lo rimette (DESIGN §7). Non scelti:
 
 ## Codice
 
+### Confrontare due catture in `finestra-prova.py` (12/12/2026, prompt 099; Proposta di Claude)
+
+Nel 099 le catture "prima" e "dopo" delle opzioni si sono confrontate quattro volte con uno script
+scritto sul momento (i pixel dei due PNG uguali o no), e una volta ritagliando e ingrandendo
+l'interruttore. Un comando `confronta <a.png> <b.png> [x0 y0 x1 y1]` dello script direbbe "uguali" o
+il rettangolo che cambia, e salverebbe il ritaglio ingrandito. Serve a ogni prompt che porta un
+componente nel motore con "le catture uguali".
+
 ### Il lavoro sui thread: le strade non prese (10/12/2026, prompt 060)
 
 Il piano è in `locale/piani/thread.md` (Proposta di Claude). Non scelti:
