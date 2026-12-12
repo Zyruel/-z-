@@ -59,7 +59,7 @@ G.GetDIBits.argtypes = [W.HDC, W.HBITMAP, W.UINT, W.UINT, ctypes.c_void_p, ctype
 G.DeleteObject.argtypes = [W.HGDIOBJ]
 G.DeleteDC.argtypes = [W.HDC]
 
-PROVA = ("z-f-dev", "z-t-dev")  # le classi delle finestre di prova (ZF_ID con ZF_DEV)
+PROVA = ("z-f-dev", "z-t-dev", "z-motore-minimo")  # le classi delle finestre di prova (ZF_ID con ZF_DEV; il programma minimo del motore)
 VERE = ("z-f", "z-t")           # quelle di Zyruel: mai
 WM_MOUSEMOVE, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_LBUTTONDBLCLK = 0x200, 0x201, 0x202, 0x203
 WM_RBUTTONDOWN, WM_RBUTTONUP = 0x204, 0x205
@@ -115,7 +115,7 @@ def finestra(pid, hwnd=None):
     """La finestra di prova del PID (o quella dell'HWND dato, se è di quel PID). Mai una di Zyruel."""
     tutte = [t for t in finestre() if t[1] == pid]
     if not tutte:
-        sys.exit("nessuna finestra di z-f-dev o z-t-dev con PID %d (`elenco` dice quelle aperte)" % pid)
+        sys.exit("nessuna finestra di prova (%s) con PID %d (`elenco` dice quelle aperte)" % (", ".join(PROVA), pid))
     if hwnd is not None:
         tutte = [t for t in tutte if t[0] == hwnd]
         if not tutte:
