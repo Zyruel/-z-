@@ -1,5 +1,5 @@
 # 098 · [z]t adotta l'interruttore e l'avviso con lo scudo; il PID collegamento; la misura di accendi/spegni
-Stato: bozza · Dopo: 097 (096 chiuso) · In parallelo con: 099 · Esecuzione: Sonnet, sforzo alto · Ramo: `dev-zt`, in `-z-\.claude\worktrees\z-t`
+Stato: bozza · Dopo: — (096 e 097 chiusi, `69223a9` su `dev-core`) · In parallelo con: 099 · Esecuzione: Sonnet, sforzo alto · Ramo: `dev-zt`, in `-z-\.claude\worktrees\z-t`
 
 ## Obiettivo
 [z]t usa `drawSwitch` del motore al posto di `drawRunSwitch` (e toglie `TAU_SWITCH` dal suo
@@ -13,8 +13,16 @@ Decisioni di Zyruel del 12/12/2026 sul 076 (motore nel 097, eccezione del hook n
   `docs/z-t/ARCHITETTURA.md`, "Le parti"; `app/z-t/run.cpp`.
 
 ## Da fare
-1. `git merge dev`, poi `git merge dev-core`.
-2. `drawRunSwitch` → `drawSwitch`; gli avvisi "servono i diritti di amministratore" (processi,
+1. `git merge dev`, poi `git merge dev-core`. In `core/work.h` il conflitto su WorkEvery si risolve
+   prendendo la versione di `dev-core` (097: `workEveryStart` rimette `GetLastError` dopo aver
+   liberato l'argomento, lascia `w` vuoto se fallisce e ferma un lavoro di prima); `TAU_SWITCH` si
+   toglie da `app/z-t/theme.h` (ora è del motore). In `main.cpp` (`procsStart`) il codice
+   d'errore si legge subito dopo `workEveryStart`, prima dei distruttori di chi chiama.
+2. Il richiamo è ora `notice(text, info, uint32_t icon = 0)` (`core/app-richiami.h`): la
+   definizione di [z]t prende `icon` e lo passa a `noticeSet`, altrimenti le chiamate sono
+   ambigue e non compila; l'avviso si disegna con `drawNotice` (`core/notice.h`) al posto del
+   `drawText` di `render.cpp`. `drawRunSwitch` → `drawSwitch` (con `off`/`onC` per la voce
+   selezionata e quella che non c'è più; `knob` a -1 resta la partenza senza animazione); gli avvisi "servono i diritti di amministratore" (processi,
    servizi, app di avvio) con lo scudo; il DESIGN di [z]t senza la nota *Proposta* sul 🛡.
 3. Con `--avvio-prova=<chiave>` (chiavi sotto `HKCU\Software\z-t-prova`, create e tolte dalla
    prova): F12 "accendi, spegni (thread)", e se il doppio clic sull'interruttore con la scrittura
