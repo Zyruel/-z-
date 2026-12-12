@@ -22,8 +22,13 @@ L'avviso dei diritti di [z]t vuole lo scudo 🛡, che il font del testo non ha: 
 2. `Notice` con un'icona facoltativa (un codice del font di icone, `PH_*` o simile), disegnata in
    `C_ACCENT`/`C_ERR` come il testo prima di esso; `noticeSet` resta uguale per chi non la usa. Il
    design (posto, misura, colore) con Zyruel prima del codice, in `docs/core/DESIGN.md`.
-3. `prove/motore-minimo.cpp` li usa tutti e due; `build.bat motore avvio`, zero avvisi MSVC e zig.
-4. `/controllo` sui file cambiati.
+3. `workEveryStart` (`core/work.h`): se il thread non parte, salva `GetLastError()` subito dopo
+   `CreateEvent`/`workStart` e lo rimette con `SetLastError` prima di uscire. Oggi chi chiama lo
+   legge dopo i distruttori: in [z]t `main.cpp` (`procsStart`, "lettura dei processi: non parte")
+   dopo quello di `ProcReader`. Visto nel codice il 12/12/2026; che i distruttori lo cambino è
+   Deduzione (liberare memoria di solito non lo tocca, ma Windows non lo garantisce).
+4. `prove/motore-minimo.cpp` li usa tutti e due; `build.bat motore avvio`, zero avvisi MSVC e zig.
+5. `/controllo` sui file cambiati.
 
 ## Fuori dal compito
 Le app: [z]t nel 098, [z]f nel 099.
