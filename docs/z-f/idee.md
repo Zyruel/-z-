@@ -918,14 +918,9 @@ Scelte di Claude nel 093 (Proposta), con le alternative:
 - **Le chiavi `barra_laterale` e `barra_laterale_larghezza` restano con lo stesso nome**, ora del
   motore: il file di chi usa [z]f non cambia. Il massimo letto è `COL_MAX` (4000) invece di 8000.
 
-Per il 094 ([z]f adotta la barra): togliere da `App` `sideVisible`, `sideWidth`, `sideScroll`,
-`sideHover`, `sideFade`, `sideW`, `sideTop`, `sideItemH` e da `appSettingsText`/`appSettingsApply` le
-due chiavi; `EDGE_SIDE` in `FileEdges` passa alle funzioni `sidebar*`; `sideMaxW` diventa
-`sidebarMaxW` con il minimo dei riquadri; l'icona attenuata di un preferito nascosto è
-`SidebarRow::iconCol`; la soglia `0.9` della barra d'uso (`app/z-f/sidebar.cpp`) diventa
-`ui::USE_FULL`, e l'elenco delle chiavi in testa a `app/z-f/settings.cpp` perde le due della barra.
-Finché il 094 non c'è, un [z]f compilato con questo motore non legge più larghezza e "nascosta"
-della barra e le scrive due volte. Su `dev-core` [z]f non compila già per `appStatsReset`, che manca.
+Il 094 ([z]f adotta la barra) l'ha fatto: campi, chiavi, bordo, larghezza massima e soglia della
+barra d'uso passano al motore; le due chiavi restano in `winPrevText`/`winPrevKey` per profili,
+`schede.txt` e riavvio (`docs/z-f/ARCHITETTURA.md`, "Barra laterale").
 
 ### [z]t: le strade non prese (Zyruel, 10/12/2026, prompt 063)
 

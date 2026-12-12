@@ -183,7 +183,7 @@ static void optionsOpen() {
     OP.hover = OPT_NONE;
     OP.defaultState = defaultState();
     OP.knobAnim = A.animations ? 1.0f : 0.0f;
-    OP.knobSide = A.sideVisible ? 1.0f : 0.0f;
+    OP.knobSide = A.sidebar.visible ? 1.0f : 0.0f;
     OP.knobDefault = OP.defaultState == 1 ? 1.0f : 0.0f;
     OP.iconAuto = iconAutoState();
     OP.knobIconAuto = OP.iconAuto == 1 ? 1.0f : 0.0f;
@@ -637,7 +637,7 @@ static void drawOptions(double dt) {
         cy += px(ui::GAP_M);
 
         section(L"Finestra");
-        opt(L"Barra laterale", nullptr, A.sideVisible, OP.knobSide, OPT_SIDEBAR, C_DIM, M_SIDEBAR);
+        opt(L"Barra laterale", nullptr, A.sidebar.visible, OP.knobSide, OPT_SIDEBAR, C_DIM, M_SIDEBAR);
         opt(L"Anteprima", nullptr, A.prevOpen, OP.knobPreview, OPT_PREVIEW, C_DIM, M_PREVIEW);
         namePick(L"Posizione dell'anteprima", A.prevBottom ? L"In basso" : L"A destra", OPT_PREVIEW_POS_PREV, OPT_PREVIEW_POS_NEXT, M_PREVIEW_SWAP);
         namePick(L"Carattere dell'anteprima", FM.face, OPT_MONO_PREV, OPT_MONO_NEXT);

@@ -127,7 +127,7 @@ static bool sideHoverAt(int x, int y) {
     // Il posto del cestino si decide entrando nella voce, prima di favTrashAt e sideOffAt; solo al
     // cambio di voce: più movimenti prima di un frame (dissolvenza non ancora partita) perderebbero
     // il posto del cestino che esce
-    if (sh != A.sideHover) { A.sideHover = sh; changed = true; favTrashPinAt(sh); }
+    if (sh != A.sidebar.hover) { A.sidebar.hover = sh; changed = true; favTrashPinAt(sh); }
     int ft = favTrashAt(x, y);
     if (ft != A.favTrashHover) { A.favTrashHover = ft; changed = true; }
     int so = sideOffAt(x, y);
@@ -159,8 +159,8 @@ static void hoverClear() {
     if (PV.mdHot >= 0 && PV.barDrag < 0 && !PV.selDrag) { PV.mdHot = -1; A.dirty = true; }
     if (ListPane* p = pvPane(); p && p->fltClearHover) { p->fltClearHover = false; A.dirty = true; }
     confirmHover(-1); // fuori dalla finestra la conferma sul posto si annulla
-    if (A.hover != -1 || A.linkHover != -1 || A.tabHover != -1 || A.tabPlusHover || A.sideHover != -1 || CB.hover != -1 || A.fltClearHover || A.viewHover) {
-        A.hover = A.linkHover = A.tabHover = A.sideHover = CB.hover = -1;
+    if (A.hover != -1 || A.linkHover != -1 || A.tabHover != -1 || A.tabPlusHover || A.sidebar.hover != -1 || CB.hover != -1 || A.fltClearHover || A.viewHover) {
+        A.hover = A.linkHover = A.tabHover = A.sidebar.hover = CB.hover = -1;
         A.fltClearHover = A.viewHover = false;
         A.tabPlusHover = A.tabCloseHover = false;
         A.dirty = true;
@@ -760,10 +760,8 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         // destra, come nei browser)
         if ((GET_KEYSTATE_WPARAM(wp) & MK_SHIFT) && previewHWheel(c.x, c.y, -lines)) return 0;
         if (previewWheel(c.x, c.y, lines)) return 0; // sopra l'anteprima: scorre quella
-        if (c.x < A.sideW && c.y >= A.sideTop) { // sopra la barra laterale: scorre quella
-            A.sideScroll = std::min(sideMaxScroll(), std::max(0.0f, A.sideScroll - lines * A.sideItemH * ui::WHEEL_LINES));
+        if (sidebarWheel(c.x, c.y, lines, sideContentH())) { // sopra la barra laterale: scorre quella
             sideHoverAt(c.x, c.y);
-            A.dirty = true;
             return 0;
         }
         listWheel(lines);
@@ -865,7 +863,7 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         }
         // Il glifo "non raggiungibile" di un preferito armato sta a sinistra di "Togli?": si cerca prima
         // che favConfirmPress annulli la conferma e lo rimetta al suo posto, via da sotto il mouse
-        int sideOffHit = x < A.sideW ? sideOffAt(x, y) : -1;
+        int sideOffHit = x < A.sidebar.w ? sideOffAt(x, y) : -1;
         float sideOffX = sideOffHit >= 0 ? sideGlyphX(sideOffHit) : 0;
         if (favConfirmPress(x, y)) return 0; // il secondo clic sul cestino o su "Togli?"; altrove la conferma si annulla
         SetFocus(hwnd);
@@ -911,11 +909,11 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             return 0;
         }
         if (int pe = panelEdgeAt(x, y); pe >= 0) { colDragStart(pe, x, y); return 0; } // bordo di un pannello: larghezza (altezza)
-        if (x < A.sideW) { // voce non raggiungibile: il suo glifo chiede se ricollegare o togliere
+        if (x < A.sidebar.w) { // voce non raggiungibile: il suo glifo chiede se ricollegare o togliere
             if (sideOffHit >= 0) { tipHide(); menuOpenSideOff(sideOffHit, sideOffX); return 0; }
         }
-        if (x < A.sideW && favMouseDown(x, y)) return 0; // preferito: cestino, o clic che vale al rilascio (si può trascinare)
-        if (x < A.sideW) { // barra laterale
+        if (x < A.sidebar.w && favMouseDown(x, y)) return 0; // preferito: cestino, o clic che vale al rilascio (si può trascinare)
+        if (x < A.sidebar.w) { // barra laterale
             int si = sideHit(x, y);
             if (si == -2 || si == -3) sideToggleSection(si);
             else if (const SideItem* it = sideItem(si)) sideOpen(SideItem(*it), (wp & MK_CONTROL) != 0); // unità, percorsi di rete, Questo PC
@@ -1119,7 +1117,7 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             return 0;
         }
         if (y >= A.tabY && y < A.pathY && x >= A.rowX0 && x < A.rowX1) return 0;
-        if (x < A.sideW && sideOffAt(x, y) >= 0) return 0; // il primo clic ha aperto il menu del glifo: il secondo non lo richiude
+        if (x < A.sidebar.w && sideOffAt(x, y) >= 0) return 0; // il primo clic ha aperto il menu del glifo: il secondo non lo richiude
         if (int pe = panelEdgeAt(x, y); pe >= 0) { panelEdgeReset(pe); return 0; } // bordo di un pannello: larghezza (o altezza) predefinita
         int b = colBorderAt(x, y);
         if (b >= 0) { colFit(b); return 0; } // bordo tra due colonne: adatta al contenuto

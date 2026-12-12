@@ -198,7 +198,7 @@ avviso e F12: se un file di `core/` usa qualcosa di [z]f, non compila.
 | `core/menu.cpp` | il menu: misura e posto (`menuPlace`), voci (`menuAdd`, `menuSep`), scorrimento, mouse (`menuHit`), tastiera (`menuKey`), disegno (`drawMenu`); la scelta va a `appMenuExec` |
 | `core/table-cols.cpp` | la tabella, le colonne: definizioni (`TableColDef`, `TableCols`), disposizione di una lista (`TableLayout`: `tableColsPlace`, inizio e fine del testo, bordi, colonna sotto un punto), quelle della finestra (`TableWin`: larghezze scelte, colonne mostrate, bordo sotto il mouse e trascinato, imbuto); le larghezze (`tableColSetWidth`, `tableEdgeSet`, il trascinamento `tableDragStart`/`Move`/`End` e l'adattamento `tableColFit`, template); l'intestazione (`tableHeadDraw`, l'imbuto: `tableGlyphBox`, `tableGlyphAt`, `tableFilterHeadAt`); i menu delle colonne, dei gruppi e del filtro (`tableMenuCols`, `tableMenuGroups`, `tableMenuFilter`, `tableMenuFilterToggle`). Dopo `core/menu.cpp` |
 | `core/table-rows.cpp` | la tabella, le righe: la geometria a linee di una lista (`TableLines`: misure delle celle, voci per linea, `across` per le linee che sono colonne, hover, cursore che scivola) e il campo del filtro (`TableFilterBar`), ereditate da `ListPane`; la selezione (`tableSel*`, `tableSelEach`), i gruppi nella geometria (`tableGroupsPlace`, `tableGroupOf`, `tableItemAlong`, `tableItemsInSpan`, `tableGroupHeadAt`), scorrimento e cursore (`tableClampScroll`, `tableScrollToItem`, `tableCursorInView`, `tableEnsureVisible`, con il richiamo `appRowShowEnd`), la tastiera per linee (`tableLineStep`, `tablePageStep`), il disegno (`tableItemBgDraw`, `tableCursorDraw`, `tableGroupHeadsDraw`, `tableFilterBarDraw`, con `tableFilterFieldAt`/`tableFilterClearAt` per il mouse); la barra di scorrimento della lista (`tableThumb`, `tableScrollBarDraw`, `tableScrollBarDown`/`Move`/`End`, Esc che annulla: in [z]f `listThumbEnd`, `input.cpp`, anche per l'anteprima). Dopo `core/table-cols.cpp` |
-| `core/sidebar.cpp` | la barra laterale: stato in `UI.sidebar`, larghezza e bordo (per il gesto dei bordi della tabella), scorrimento, superficie, titolo di sezione, voce con testo a destra e barra d'uso, nota (`sidebar*`); il contenuto e l'hit test sono dell'app ("Barra laterale"). Dopo `core/table-rows.cpp`; [z]f non lo include ancora |
+| `core/sidebar.cpp` | la barra laterale: stato in `UI.sidebar`, larghezza e bordo (per il gesto dei bordi della tabella), scorrimento, superficie, titolo di sezione, voce con testo a destra e barra d'uso, nota (`sidebar*`); il contenuto e l'hit test sono dell'app ("Barra laterale"). Dopo `core/table-rows.cpp` |
 | `core/notice.h` | gli avvisi: `Notice` (testo, tipo, scadenza) e `noticeSet`; l'avviso dell'esito di una copia negli appunti (`clipSetNotice`, da `onClipSet` di [z]f); `notice()` è di [z]f (`shell.cpp`), che li tiene per riquadro |
 | `core/stats.cpp` | il pannello F12 (`drawStats`): le righe comuni (frame, messaggio più lento, vsync, risoluzione, memoria, GDI, avvio, passaggio WARP → GPU) e le colonne; le righe dell'app con `appStatsRows` (`StatsRows`), in tre punti (`STATS_TOP`, `STATS_MIDDLE`, `STATS_STARTUP`); F12 con `statsToggle`, che azzera i peggiori (quelli di [z]f in `appStatsReset`, `render.cpp`); `statsCovers`, il punto sotto il pannello (in [z]f `statsAt`, `input.cpp`, che con menu, opzioni o "Vai a" aperti dà false) |
 | `core/chrome.cpp` | la cornice comune: area non client (`chromeNcCalcSize`, `chromeNcHitTest`, che chiede all'app con `appTitleHit` se un punto della barra del titolo è suo), – □ × (`chromeSysRect`, `chromeSysExec`, `drawChromeSys`), menu di sistema (`chromeSysMenu`: `DefWindowProc` non lo apre, perché la barra del titolo per lui è area client), icona della finestra (`winIconSet`) |
@@ -1363,6 +1363,8 @@ avviso e F12: se un file di `core/` usa qualcosa di [z]f, non compila.
   riavvio sono le stesse righe dell'anteprima) e quelle di `tabsSerialize`, salvate con un nome.
   Senza le cinque righe (file di prima) restano quelle della finestra, all'avvio `impostazioni.txt`;
   `startPrev` le mette dopo di esso anche per un riquadro solo.
+  - In `impostazioni.txt` le due della barra le scrive e le legge il motore: `appSettingsText`
+    scrive le altre tre con `winPrevText(false)`.
   - **Il file** `profili.txt`: un blocco per profilo che comincia con `profilo=<nome>`, poi le
     finestre (`profWins`), ognuna dalla sua riga `finestra=`: prima quella che ha salvato, poi le
     altre dall'alto in basso (`profOthers`, `FindWindowExW` le dà nell'ordine dello schermo). Le
@@ -1457,16 +1459,16 @@ avviso e F12: se un file di `core/` usa qualcosa di [z]f, non compila.
   - **Il nome sul pulsante** lo misura `titleLayout` (`app.cpp`, la barra del titolo: `layout()`
     la chiama a ogni frame, e da sola `tabNew`, `tabClose`, `tabsRestore` e `tabsReplace`, perché i
     clic tra un cambio di schede e il frame dopo trovino la geometria giusta). Il nome prende lo spazio
-    che resta della larghezza che la barra laterale ha (o avrebbe, nascosta: `min(sideWidth,
-    sideMaxW())`), così ▯ non si sposta nel mostrarla e nasconderla; con la barra nascosta prende
+    che resta della larghezza che la barra laterale ha (o avrebbe, nascosta: `min(UI.sidebar.width,
+    sidebarMaxW(sideKeep()))`), così ▯ non si sposta nel mostrarla e nasconderla; con la barra nascosta prende
     al più quello che resta dopo le schede aperte, ognuna larga `TAB_MIN`. Un `textWidth` per
     chiamata, solo con un profilo in uso.
   - **Le schede del primo riquadro** cominciano a `max(paneX, fine del blocco) + GAP_S`
     (`tabStripX`), quindi a `paneX + GAP_S` come negli altri riquadri. ▯ è `CH_SIDEBAR` in
     `chromeRect`, della barra del titolo come ⚙. `panesMinSize` conta la barra laterale al suo
     minimo (`SIDE_MIN`) anche con un riquadro solo, senza dipendere dalla larghezza di adesso;
-    `sideMaxW` la ferma prima che stringa il riquadro sotto `PANE_MIN_W`; `sidebarToggle` chiama
-    `panesFit` mostrandola; `g_dpiTo` dà i minimi con la scala di arrivo durante `WM_DPICHANGED`.
+    `sidebarMaxW` la ferma prima che stringa il riquadro sotto `PANE_MIN_W` (`sideKeep`, in
+    `app.cpp`, gli dà i minimi dei riquadri); `sidebarToggle` chiama `panesFit` mostrandola; `g_dpiTo` dà i minimi con la scala di arrivo durante `WM_DPICHANGED`.
   - *Misurato* (1/12/2026, `--prova-avvio`, 8 giri alternati, mediane di "contenuto" e "icone"):
     con `profili.txt` (2 profili) 41,1 e 68,0 ms, senza 49,9 e 76,7 (la variazione da un avvio
     all'altro è 36–112 ms); un profilo in una finestra nuova (`--profilo=Lavoro`: 2 schede,
@@ -1587,8 +1589,8 @@ Ogni riquadro ha i suoi osservatori e le sue miniature, anche se non è quello a
 - **L'albero delle divisioni** (`A.paneTree`, `PaneNode`): ogni nodo è una foglia (un riquadro, per
   `id`) o una divisione in due (`a`, `b`, `down`, `frac`); la radice è il nodo 0, l'albero è vuoto
   con un riquadro solo. I minimi di un nodo (`paneMinW`/`paneMinH`) sommano quelli dei figli
-  affiancati; `panesMinSize` dà a `WM_GETMINMAXINFO` la misura minima della finestra, e `sideMaxW`
-  ferma la barra laterale prima che stringa i riquadri.
+  affiancati; `panesMinSize` dà a `WM_GETMINMAXINFO` la misura minima della finestra, e
+  `sidebarMaxW` (con `sideKeep`) ferma la barra laterale prima che stringa i riquadri.
 - **Layout:** `panesLayout` (da `layout`, dopo le misure della finestra) dà a ogni foglia il suo
   rettangolo (`paneX`…`paneH`, con 1 px di bordo tra i due figli e ognuno almeno al suo minimo), poi
   le sue righe in alto (`rowX0`, `rowX1`, `topRow`, `firstPane`, `lastPane`) e il suo `paneLayout`
@@ -2403,6 +2405,18 @@ per blocco.
     prima del nome (`SidebarRowAt`);
   - prova: `prove/motore-minimo.cpp`. Misurato (`--prova-avvio`, 100%, con la barra): frame 0,05 ms
     (mediana), 0,07 ms (90%).
+- **In [z]f** (`sidebar.cpp`) restano il contenuto e ciò che è solo suo: le voci (`SideItem`) e la
+  loro geometria (`sideFavY`, `sidePcY`, `sideItemY`, `sideContentH` per lo scorrimento del
+  motore), l'hit test (`sideHit`, dentro `sidebarIn`) con gli indici di hover (voci da 0, -3 il
+  titolo "Preferiti", -2 la freccia di Questo PC), e in `drawSidebar` cosa mostra ogni voce
+  (`SidebarRow`: corrente, unità che la contiene, icona attenuata di un preferito nascosto, spazio
+  libero e barra d'uso, " (C:)" che resta) con il lambda per cestino, "Togli?", glifo e anello.
+  - La larghezza massima lascia i minimi dei riquadri (`sideKeep`, `app.cpp`); il bordo è
+    `EDGE_SIDE` dei bordi di [z]f (`FileEdges`), che passa alle funzioni `sidebar*`.
+  - Misurato (12/12/2026, 100%, `build\z-f-dev.exe` contro la build senza il componente, stessi
+    dati, `prove\finestra-prova.py`): nella barra 0 pixel diversi su 17 foto (scorsa, sezioni
+    chiuse, bordo trascinato e rimesso, voce corrente, riordino, nascosta e riaperta, nascosta da
+    `schede.txt`), in 15 tutta la finestra uguale; frame 0,14–0,16 ms di mediana nelle due build.
 
 - **All'avvio**, `sideFastRun` (solo kernel32) legge i file di [z]f (vedi "File di [z]f e
   impostazioni") e le lettere delle unità, così il primo frame mostra già la barra. Nomi
@@ -2485,7 +2499,7 @@ per blocco.
     (`sideFind`, `sideSame`): una rilettura a menu aperto (`WM_DEVICECHANGE`, la fine di
     un'operazione di rete) sposta gli indici, e "Disconnetti" andrebbe all'unità che ha preso il
     posto;
-  - il glifo di un preferito sta nella colonna delle frecce (`sideChevronX`) e il cestino entra alla
+  - il glifo di un preferito sta nella colonna delle frecce (`sidebarChevronX`) e il cestino entra alla
     sua sinistra (`favTrashX`), così il clic sul glifo non cambia bersaglio durante la dissolvenza.
     Il lato del cestino si decide all'ingresso del mouse (`favTrashPinAt`, per percorso, due come
     `HoverFade`: la voce sotto il mouse e quella che esce) e vale finché il cestino si vede; un

@@ -107,10 +107,10 @@ static void menuOpenSideOff(int i, float gx) {
     SideRemove r = sideRemove(*it);
     if (r.label) { menuSep(); menuAdd(r.label, r.id, r.on); }
     float rowY = sideItemY(i);
-    menuPlace(gx, rowY + A.sideItemH, false, t0);
+    menuPlace(gx, rowY + A.sidebar.itemH, false, t0);
     // Sotto non ci sta: sopra la riga, non sopra il glifo. Il secondo clic di un doppio clic cadrebbe
     // nel menu e al rilascio eseguirebbe la voce lì sotto ("Disconnetti", che Ctrl+Z non annulla)
-    if (m.y < rowY + A.sideItemH) m.y = std::max(px(ui::GAP_XS), floorf(rowY - m.h));
+    if (m.y < rowY + A.sidebar.itemH) m.y = std::max(px(ui::GAP_XS), floorf(rowY - m.h));
 }
 
 static void menuOpenTab(float cx, float cy, int i) {

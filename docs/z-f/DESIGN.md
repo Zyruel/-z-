@@ -834,7 +834,9 @@ Preferiti ˅ │ lista     │ anteprima │ lista     │ anteprima
     sono tutte al minimo, e sotto `PREVIEW_MIN` sparisce, ma resta aperto e torna quando c'è
     spazio. Aprendolo senza spazio: avviso. Se il pannello cedesse per primo, ogni colonna
     stretta col mouse lo allargherebbe, e allargare una colonna sarebbe impossibile.
-- **Barra laterale:**
+- **Barra laterale:** superficie, larghezza e bordo, nascosta, titolo di sezione, voce (fondo,
+  pillola, spazio libero, barra d'uso) e scorrimento sono del motore, con le regole del DESIGN
+  comune §7, "Barra laterale"; qui il contenuto di [z]f e ciò che è solo suo:
   - la sezione "Preferiti" ha il titolo in `C_DIM` (`C_TEXT` sotto il mouse) e una freccia ˅/› a destra; clic sul titolo: la sezione si chiude o si apre (ricordato);
     le voci stanno sotto il titolo rientrate di `SIDE_INDENT`, come le unità sotto Questo PC (lo
     sfondo di hover e selezione resta largo quanto la barra);

@@ -324,7 +324,7 @@ struct App : UiState, PaneState, TableWin {
     double gotoOpenMs = 0, gotoSearchMs = 0, gotoSearchMax = 0, gotoReadMs = 0;
     int gotoCands = 0, gotoReadDirs = 0;
 
-    HoverFade sideFade, tabFade;
+    HoverFade tabFade;
     HoverFade tabBtnFade;             // + e × delle schede (0 = +, i + 1 = × della scheda i)
     int wheelAcc = 0;                 // Ctrl+rotellina: rotelline ad alta risoluzione
 
@@ -344,11 +344,10 @@ struct App : UiState, PaneState, TableWin {
     int paneDrag = -1, paneDragAt0 = 0;
     float paneDragFrac0 = 0;
 
-    // Barra laterale
-    bool sideVisible = true;
-    float sideWidth = ui::SIDE_W;     // larghezza scelta (px a scala 100%, in impostazioni.txt)
+    // Barra laterale: aperta, larghezze, scorrimento e hover sono del motore (UI.sidebar, core/ui.h).
+    // Gli indici di hover (UI.sidebar.hover) sono quelli di sideHit: favs, Questo PC, drives; -3 titolo
+    // Preferiti, -2 freccia di Questo PC
     std::vector<SideItem> favs, drives;
-    int sideHover = -1;               // come sideHit: favs, Questo PC, drives; -3 titolo Preferiti, -2 freccia di Questo PC
     bool favOpen = true, drvOpen = true; // barra laterale aperta: preferiti, ramo delle unità sotto Questo PC
     // Preferiti col mouse (sidebar.cpp): premuto (al rilascio ci va; trascinato cambia posto),
     // punto di partenza, posizione d'inserimento durante il trascinamento (0…n, -1 se non si
@@ -362,7 +361,6 @@ struct App : UiState, PaneState, TableWin {
     struct FavTrashPin { std::wstring path; bool left = false; } favTrashPins[2];
     int sideOffHover = -1; // glifo "non raggiungibile" sotto il mouse (sideOffAt)
     HoverFade sideGlyphFade; // fondo del glifo sotto il mouse: cestino della voce i (2i), "non raggiungibile" (2i + 1)
-    float sideScroll = 0;
     uint64_t sideGen = 0;
     double sideLoadedAt = -1e9;
     double sideMs = 0, sideSlowMs = 0; // F12: lettura delle voci locali, ultimo giro di quelle lente (thread)
@@ -449,7 +447,7 @@ struct App : UiState, PaneState, TableWin {
     float topH, headH;
     float timesH = 0;                 // barra dei tempi (0 se spenta)
     float footH = 0;                  // sotto la lista: barra dei tempi più barra di stato
-    float sideW, sideTop, sideItemH;              // (tabH e capW, la barra del titolo: in UiState, core/ui.h)
+    // (tabH e capW, la barra del titolo, e la barra laterale: in UiState, core/ui.h)
     float btnW, navW;                             // barra del titolo e riga del percorso
     float navMenuW = 0;                           // ˅ della posizione dell'anteprima, accanto a ◨
     float profW = 0, profNameW = 0;               // pulsante dei profili, dopo ⚙, e il nome che mostra (0: niente nome)

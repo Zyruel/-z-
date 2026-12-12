@@ -392,7 +392,7 @@ static bool tipBuild() {
             tipRow(L"Scorciatoia", shortcutsOf(M_OPTIONS));
             if (updBadge()) tipRow(L"", updMenuLabel()); // il pallino: cosa c'è da fare nelle opzioni
             break;
-        case CH_SIDEBAR: T.title = A.sideVisible ? L"Nascondi la barra laterale" : L"Mostra la barra laterale"; tipRow(L"Scorciatoia", shortcutsOf(M_SIDEBAR)); break;
+        case CH_SIDEBAR: T.title = A.sidebar.visible ? L"Nascondi la barra laterale" : L"Mostra la barra laterale"; tipRow(L"Scorciatoia", shortcutsOf(M_SIDEBAR)); break;
         case CH_BACK:
             T.title = L"Indietro";
             if (!A.back.empty()) tipRow(L"Va a", A.back.back().path.empty() ? L"Questo PC" : A.back.back().path);

@@ -11,6 +11,22 @@ schermo (`/prove-schermo`) o con gli script. Le voci vecchie si segnano quando u
 le incontra. Le idee per dopo sono in `docs/z-f/idee.md`, le piccole cose da sistemare in
 `docs/z-f/da-sistemare.md`; le versioni vecchie sono in `build\` (`z-f-0.N.exe`).
 
+## [z]f adotta la barra laterale del motore (prompt 094, z-f-dev, dicembre 2026)
+
+Provato il 12/12 da Claude senza schermo (messaggi alla finestra e `PrintWindow`, scala 100%),
+confrontando i pixel con la build di prima, stessi dati: barra all'avvio (larghezza da
+`impostazioni.txt`), rotellina, "Preferiti" e il ramo di Questo PC chiusi e riaperti, bordo
+trascinato e doppio clic, voce corrente con la pillola, unità che la contiene, barre d'uso,
+riordino di un preferito, ▯ nasconde e riapre, barra nascosta e larghezza da `schede.txt`: nella
+barra tutto uguale; in `impostazioni.txt` le due chiavi della barra una volta sola. Da provare con
+il mouse vero (i messaggi non tengono l'hover, `/prova` §4.2):
+- [ ] l'hover di una voce e del titolo "Preferiti" entra ed esce in dissolvenza come prima;
+- [ ] cestino di un preferito in dissolvenza con l'hover, primo clic "Togli?", secondo clic che
+      toglie; il glifo "non raggiungibile" e il suo fondo sotto il mouse;
+- [ ] il cursore ↔ sul bordo della barra e il bordo acceso mentre si trascina; Esc durante il
+      trascinamento che torna alla larghezza di prima;
+- [ ] Ctrl+B nasconde e riapre la barra; a 175% le misure come prima.
+
 ## [z]f con `TABLE_COLS` a 24 (`dev-core` unito in `dev-zf`, z-f-dev, dicembre 2026)
 
 Provato l'11/12 da Claude senza schermo (messaggi alla finestra e `PrintWindow`, scala 100%,

@@ -597,7 +597,7 @@ static void profileDelete(int i) {
 // posizione e vista passano poi da previewToggle, previewPlace e previewZoom, che sanno cosa
 // liberare e cosa ridisporre (e salvano)
 static void profilePreview(const std::vector<std::wstring>& prev) {
-    bool open = A.prevOpen, bottom = A.prevBottom, side = A.sideVisible;
+    bool open = A.prevOpen, bottom = A.prevBottom, side = A.sidebar.visible;
     int zoom = A.prevZoom;
     settingsApply(prev);
     bool wantOpen = A.prevOpen, wantBottom = A.prevBottom;
@@ -605,10 +605,13 @@ static void profilePreview(const std::vector<std::wstring>& prev) {
     A.prevOpen = open;
     A.prevBottom = bottom;
     A.prevZoom = zoom;
-    if (A.sideVisible != side) { // la lista si sposta: niente hover vecchio
-        A.sideHover = -1;
+    if (A.sidebar.visible != side) { // la lista si sposta: niente hover vecchio
+        // Come ▯ (sidebarToggle): sidebarShow toglie l'hover della barra con la sua dissolvenza e salva
+        bool wantSide = A.sidebar.visible;
+        A.sidebar.visible = side;
+        sidebarShow(wantSide);
         A.hover = -1;
-        if (A.sideVisible && !g_inPane && !g_paneOther) panesFit(); // una finestra stretta si allarga, come in sidebarToggle
+        if (A.sidebar.visible && !g_inPane && !g_paneOther) panesFit(); // una finestra stretta si allarga, come in sidebarToggle
     }
     if (wantZoom != zoom) previewZoom(wantZoom);
     if (wantBottom != bottom) previewPlace(wantBottom);

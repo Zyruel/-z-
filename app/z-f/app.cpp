@@ -115,7 +115,7 @@ static void layoutItems(bool noDate, const LayoutKeep& k) {
 // PaneScope): la larghezza voluta, quella mostrata la decide il disegno (drawBarFilter)
 static void fltLayout() { tableFilterBarPlace(A, lines()); }
 
-static float sideMaxW(); // più sotto: serve a titleLayout
+static float sideKeep(); // più sotto: serve a titleLayout
 
 // La fila di schede del riquadro di App: [⚙] [profili ˅] [▯] schede [+] · spazio per trascinare ·
 // [–][□][×]. Il blocco ⚙ profili ▯ solo nel riquadro in alto a sinistra, sopra la barra laterale: le
@@ -140,8 +140,8 @@ static void titleLayout() {
         // lo si clicca per mostrarla o nasconderla. Con la barra nascosta le schede vengono dopo il blocco: il nome prende al più lo
         // spazio che resta dopo le schede aperte, ognuna larga TAB_MIN, "+", DRAG_MIN e i pulsanti di sistema
         float profFixed = px(ui::GAP_S) * 2 + (float)F.lineH * 2 + px(ui::GAP_XS);
-        float nameRoom = std::min(px(A.sideWidth), sideMaxW()) - A.btnW * 2 - profFixed - px(ui::GAP_S);
-        if (A.sideW <= 0) {
+        float nameRoom = std::min(px(A.sidebar.width), sidebarMaxW(sideKeep())) - A.btnW * 2 - profFixed - px(ui::GAP_S);
+        if (A.sidebar.w <= 0) {
             float tabsMin = px(ui::TAB_MIN) * (float)std::max<size_t>(1, A.tabs.size());
             nameRoom = std::min(nameRoom, right - x0 - A.btnW * 2 - profFixed - px(ui::GAP_S) * 2 - tabsMin);
         }
@@ -185,11 +185,10 @@ static void titleHoldCheck() {
     if (!titleMouseOver()) titleHoldRelease();
 }
 
-// La barra laterale più larga: una parte della finestra, e quello che lasciano i minimi dei riquadri
-// (si ferma lei, non loro; con un riquadro solo, PANE_MIN_W), ma mai sotto il suo minimo
-static float sideMaxW() {
-    float mn = A.paneTree.empty() ? px(ui::PANE_MIN_W) : paneMinW(0);
-    return std::max(px(ui::SIDE_MIN), std::min(floorf(G.w * ui::SIDE_MAX), (float)G.w - mn));
+// Lo spazio che la barra laterale lascia a destra (sidebarMaxW, sidebarLayout): i minimi dei riquadri
+// (si ferma lei, non loro; con un riquadro solo, PANE_MIN_W)
+static float sideKeep() {
+    return A.paneTree.empty() ? px(ui::PANE_MIN_W) : paneMinW(0);
 }
 
 static void layout() {
@@ -211,9 +210,8 @@ static void layout() {
     A.tabH = floorf(A.rowH * ui::TAB_BAR);
     A.navW = floorf(A.rowH * ui::NAV_W);
     A.navMenuW = floorf(A.rowH * ui::NAV_MENU_W);
-    A.sideTop = A.tabH + A.topH;
-    A.sideItemH = A.rowH;
-    A.sideW = A.sideVisible ? std::min(px(A.sideWidth), sideMaxW()) : 0;
+    // Fino in fondo alla finestra: il filtro e le barre in basso stanno a destra (render.cpp)
+    sidebarLayout(A.tabH + A.topH, (float)G.h, sideKeep());
     A.timesH = A.timesBar ? A.rowH : 0;
     A.footH = A.statusH + A.timesH;
     panesLayout(); // i rettangoli, poi paneLayout per ogni riquadro (quelli non attivi nel loro PaneOn)
@@ -259,18 +257,18 @@ static void paneLayout() {
 // laterale, anteprima): cursore ↔, Esc torna a prima, si salva al rilascio (listmouse.cpp).
 enum { EDGE_SIDE = COL_COUNT, EDGE_PREVIEW };
 static float& colChosen(int b) {
-    return b < COL_COUNT ? A.colW[b] : b == EDGE_SIDE ? A.sideWidth : A.prevBottom ? A.prevHeight : A.prevWidth;
+    return b < COL_COUNT ? A.colW[b] : b == EDGE_SIDE ? sidebarChosen() : A.prevBottom ? A.prevHeight : A.prevWidth;
 }
 static float colShown(int b) {
-    return b < COL_COUNT ? A.colWd[b] : b == EDGE_SIDE ? A.sideW : A.prevBottom ? A.prevH : A.prevW;
+    return b < COL_COUNT ? A.colWd[b] : b == EDGE_SIDE ? sidebarShown() : A.prevBottom ? A.prevH : A.prevW;
 }
-// Bordo di un pannello sotto il mouse: EDGE_SIDE, EDGE_PREVIEW o -1. Barra laterale per tutta
-// l'altezza: COL_GRIP per lato (la lista ha GAP_S di margine). Anteprima per tutto il suo lato:
+// Bordo di un pannello sotto il mouse: EDGE_SIDE, EDGE_PREVIEW o -1. Barra laterale con
+// sidebarEdgeAt del motore (la lista ha GAP_S di margine). Anteprima per tutto il suo lato:
 // COL_GRIP verso il pannello, solo GAP_XS verso la lista per non prendere la barra di scorrimento
 // (in basso, quella orizzontale di Elenco).
 static int panelEdgeAt(int x, int y) {
     float grip = px(ui::COL_GRIP), in = px(ui::GAP_XS);
-    if (y >= A.sideTop && A.sideW > 0 && x >= A.sideW - grip && x < A.sideW + grip) return EDGE_SIDE;
+    if (sidebarEdgeAt(x, y)) return EDGE_SIDE;
     if (y < A.bodyY || A.prevW <= 0) return -1;
     if (A.prevBottom) {
         if (x >= A.prevX && x < A.prevX + A.prevW && y >= A.prevY - in && y < A.prevY + grip) return EDGE_PREVIEW;
