@@ -17,8 +17,9 @@ enum { TY_APP, TY_BACKGROUND, TY_SERVICE, TY_UNREAD };
 
 // Un processo nella tabella. L'indice in A.procs è la riga della tabella del motore: resta lo stesso
 // finché il processo c'è, così selezione e cursore seguono il processo e non la posizione (DESIGN §4).
-// Un processo finito resta con gone finché l'ordine è fermo; al riordino le righe si compattano
-// (procsCompact) e gli indici cambiano tutti insieme
+// Un processo finito resta con gone finché l'ordine è fermo; al riordino, o a ogni lettura con un'altra
+// parte che si vede (procsCompactHidden), le righe si compattano (partCompact) e gli indici cambiano
+// tutti insieme
 struct Proc {
     uint64_t key = 0;          // PID e ora di avvio: i PID si riusano (procKey)
     DWORD pid = 0;
@@ -78,6 +79,8 @@ enum { CONFIRM_PROC = 0 };
 enum {
     CMD_SELECT_ALL = 1, CMD_FILTER_CLEAR, CMD_CLOSE, CMD_TREE, CMD_SUSPEND, CMD_RESUME, CMD_EFFICIENCY,
     CMD_OPEN_PATH, CMD_COPY, CMD_ELEVATE, CMD_DETAIL, CMD_PRIO_MENU, CMD_AFF_MENU, CMD_GROUP_MENU, CMD_SIDEBAR,
+    CMD_SVC_START, CMD_SVC_STOP, CMD_SVC_RESTART, CMD_GOTO_PROC, // i Servizi (servizi.cpp)
+    CMD_RUN_ON, CMD_RUN_OFF, CMD_RUN_TOGGLE,                    // le App di avvio (run.cpp): Accendi, Spegni, Spazio
     M_PRIO = 100,   // + 0..4: Bassa, Sotto la norma, Normale, Sopra la norma, Alta
     M_AFF = 200,    // + processore (0..63)
     M_COLUMN = 300, // + COL_*: mostra o nasconde la colonna (menu delle colonne del motore)
@@ -142,8 +145,104 @@ struct DetLink { float x, y, w, h; int kind; uint64_t key; }; // LINK_PATH: Apri
 // percorso non esiste, la ricerca non è partita (il thread)
 enum { HOLD_NONE, HOLD_BUSY, HOLD_DONE, HOLD_MISSING, HOLD_FAILED };
 
+// --- le parti (DESIGN §3, §7) ----------------------------------------------------------------------
+// Le parti di [z]t, nell'ordine delle voci della barra laterale. Ognuna ha la sua tabella; quella che si
+// vede sta nelle basi di App (il codice della tabella la usa com'è), le altre in App::parts (partShow)
+enum { PART_PROCS, PART_SVC, PART_RUN, PART_COUNT };
+struct PartTable {
+    TableState st;
+    TableLayout lay;
+    TableLines lines;
+    TableFilterBar fb;
+    TableWin win;
+};
+
+// Un servizio di Windows (servizi.cpp). Come per i processi l'indice in A.svcs è la riga della tabella: resta
+// lo stesso finché il servizio c'è (la chiave è il nome breve)
+enum { SS_RUN, SS_STARTING, SS_STOPPING, SS_PAUSED, SS_STOP }; // lo stato, nell'ordine del filtro
+enum { SV_AUTO, SV_DELAYED, SV_MANUAL, SV_DISABLED, SV_UNREAD };  // il tipo di avvio; SV_UNREAD finché la configurazione non c'è
+enum { SVA_NONE, SVA_START, SVA_STOP, SVA_RESTART };             // l'azione in corso su un servizio (DESIGN §7)
+struct Svc {
+    std::wstring name, lower;  // il nome breve ("Spooler"); minuscolo per il filtro
+    std::wstring disp, dispLower; // il nome leggibile ("Spooler di stampa")
+    std::wstring desc, account, path; // dalla configurazione, letta una volta per servizio
+    DWORD pid = 0;             // il processo che lo ospita, 0 se fermo
+    wchar_t pidText[12] = {};
+    uint8_t state = SS_STOP;
+    uint8_t start = SV_UNREAD;
+    double bornAt = 0;         // comparso dopo la prima lettura: entra in dissolvenza
+    bool gone = false, seen = false;
+    // Avvia, Ferma, Riavvia (servizi.cpp): la riga dice "Avvio…" o "Arresto…" da subito, finché una lettura
+    // non dà lo stato nuovo. actBusy: il thread ci lavora; dopo, la lettura ha fino a actUntil per dirlo
+    uint8_t act = SVA_NONE, actFrom = SS_STOP; // actFrom: lo stato di prima, se l'azione non riesce
+    bool actBusy = false;
+    double actUntil = 0;
+};
+
+// Le colonne dei Servizi (DESIGN §7), nell'ordine dei bit di TableWin::colOn della loro tabella
+enum { SC_NAME, SC_STATE, SC_START, SC_PID, SC_KEY, SC_DESC, SC_ACCOUNT, SC_PATH, SC_COUNT };
+
+// Un'app di avvio (run.cpp, DESIGN §7): un valore di una chiave Run o un file di una cartella Esecuzione
+// automatica. La chiave è la sorgente (RUN_SRC_*) con il nome della voce: l'indice in A.runs resta lo stesso
+// finché la voce c'è. Dove: nell'ordine del filtro e dei gruppi
+enum { RW_USER_REG, RW_ALL_REG, RW_USER_DIR, RW_ALL_DIR };
+struct RunItem {
+    std::wstring id;           // la sorgente e la voce, in minuscolo: chi è tra una lettura e l'altra
+    std::wstring name, lower;  // la descrizione dell'exe, o la voce se non ce l'ha
+    std::wstring entry;        // il nome del valore (o del file): quello che StartupApproved ricorda
+    std::wstring publisher, cmd, place; // editore; comando; la chiave o la cartella da cui viene
+    std::wstring exe;          // l'exe del comando (o del collegamento), per l'icona; vuoto se non si trova
+    uint8_t src = 0, where = RW_USER_REG;
+    bool on = true;            // accesa (StartupApproved non la spegne)
+    bool busy = false;         // la scrittura è in corso: la riga mostra già lo stato chiesto
+    uint64_t wroteGen = 0;     // workGen alla fine dell'ultima scrittura: una lettura partita prima non dice lo stato
+    float knob = -1;           // l'interruttore che si muove verso on (-1: al suo posto, senza animazione)
+    double bornAt = 0;
+    bool gone = false, seen = false;
+};
+
+// Le colonne delle App di avvio (DESIGN §7)
+enum { RC_NAME, RC_PUB, RC_WHERE, RC_STATE, RC_CMD, RC_COUNT };
+
 // --- lo stato della finestra -----------------------------------------------------------------------
 struct App : UiState, TableState, TableLayout, TableLines, TableFilterBar, TableWin {
+    // La parte che si vede, e le tabelle di quelle che non si vedono (il posto della corrente non vale)
+    int part = PART_PROCS;
+    PartTable parts[PART_COUNT];
+    bool procsStale = false;   // la vista dei processi è cambiata mentre si vedeva un'altra parte: tornando si rifà
+
+    // I servizi (servizi.cpp)
+    std::vector<Svc> svcs;
+    std::unordered_map<std::wstring, uint32_t> svcByName;
+    std::unordered_map<DWORD, std::wstring> svcHosts; // PID → nome del processo, per il gruppo Processo (svcHostsUpdate)
+    std::shared_ptr<WorkEvery> svcReader;
+    uint64_t svcGen = 0;
+    bool svcLoaded = false;    // la prima lettura è arrivata
+    bool svcStale = false;     // letture arrivate con l'ordine fermo: al riordino si rifà tutto
+    std::vector<uint32_t> svcPre; // la vista filtrata prima dei gruppi (partViewRebuild): un gruppo chiuso non rifiltra
+    bool svcErr = false;       // l'ultima lettura non è riuscita (o il thread non è partito)
+    bool svcErrSaid = false;   // l'avviso dell'errore è già stato dato (svcErrSay)
+    DWORD svcErrCode = 0;      // il codice dell'errore, per l'avviso
+    int svcLive = 0;           // i servizi avviati (la voce della barra laterale)
+    double svcMs = 0, svcMax = 0;       // una lettura sul thread
+    double svcCfgMs = 0, svcCfgMax = 0; // di cui la configurazione dei servizi nuovi
+    double svcMergeMs = 0, svcMergeMax = 0; // la stessa presa dal thread dell'interfaccia
+    double svcActMs = 0, svcActMax = 0;     // Avvia, Ferma, Riavvia sul loro thread (Riavvia aspetta il servizio)
+
+    // Le app di avvio (run.cpp): lette su un thread a ogni apertura della parte e dopo ogni scrittura
+    std::vector<RunItem> runs;
+    std::unordered_map<std::wstring, uint32_t> runById;
+    uint64_t runGen = 0;       // l'ultima lettura chiesta: una più vecchia si scarta
+    bool runBusy = false;      // una lettura è in corso
+    bool runAgain = false;     // chiesta mentre l'altra lavorava: parte appena finisce
+    bool runLoaded = false;
+    bool runStale = false;
+    std::vector<uint32_t> runPre; // come svcPre
+    int runLive = 0;           // le accese (la voce della barra laterale)
+    double runMs = 0, runMax = 0;           // una lettura sul thread (registro, cartelle, versioni degli exe)
+    double runMergeMs = 0, runMergeMax = 0; // la stessa presa dal thread dell'interfaccia
+    double runSetMs = 0, runSetMax = 0;     // accendere o spegnere sul thread
+
     std::vector<Proc> procs;
     std::unordered_map<uint64_t, uint32_t> byKey; // chiave → riga
     std::shared_ptr<WorkEvery> reader;            // il thread della lettura (procs.cpp)
@@ -273,8 +372,63 @@ static const int kColYield[COL_COUNT - 1] = { COL_CMD, COL_PATH, COL_SVC, COL_DE
                                               COL_HANDLES, COL_THREADS, COL_COMMIT, COL_PID, COL_IO, COL_MEM, COL_CPU };
 static const TableCols kCols = { kColDefs, COL_COUNT, kColOrder, kColYield };
 
+// Le colonne dei Servizi (DESIGN §7): Nome, Stato, Avvio e PID si vedono di predefinito (Deciso con Zyruel il
+// 12/12/2026), le altre si scelgono. Le chiavi sono diverse da quelle dei processi: le larghezze stanno nello
+// stesso impostazioni.txt (colonna_<chiave>)
+static const TableColDef kSvcColDefs[SC_COUNT] = {
+    { L"Nome",        L"Ordina per nome",        nullptr,              nullptr,                false, false, 0,               false },
+    { L"Stato",       L"Ordina per stato",       L"Filtra per stato",  "servizio_stato",       false, false, ui::SVC_STATE_W, true },
+    { L"Avvio",       L"Ordina per avvio",       L"Filtra per avvio",  "servizio_avvio",       false, false, ui::SVC_START_W, true },
+    { L"PID",         L"Ordina per PID",         nullptr,              "servizio_pid",         true,  false, ui::PID_W,       true },
+    { L"Nome breve",  L"Ordina per nome breve",  nullptr,              "servizio_breve",       false, false, ui::SVC_KEY_W,   false },
+    { L"Descrizione", L"Ordina per descrizione", nullptr,              "servizio_descrizione", false, false, ui::DESC_W,      false },
+    { L"Account",     L"Ordina per account",     nullptr,              "servizio_account",     false, false, ui::SVC_ACCOUNT_W, false },
+    { L"Percorso",    L"Ordina per percorso",    nullptr,              "servizio_percorso",    false, false, ui::PATH_W,      false },
+};
+static const int kSvcColOrder[SC_COUNT - 1] = { SC_KEY, SC_STATE, SC_START, SC_PID, SC_ACCOUNT, SC_DESC, SC_PATH };
+static const int kSvcColYield[SC_COUNT - 1] = { SC_PATH, SC_DESC, SC_ACCOUNT, SC_KEY, SC_PID, SC_START, SC_STATE };
+static const TableCols kSvcCols = { kSvcColDefs, SC_COUNT, kSvcColOrder, kSvcColYield };
+// I gruppi dei Servizi: Stato, Avvio e Processo (la colonna PID: i servizi ospitati dallo stesso processo)
+static const int kSvcGroupCols[3] = { SC_STATE, SC_START, SC_PID };
+static const wchar_t* const kSvcGroupTitles[3] = { L"Stato", L"Avvio", L"Processo" };
+
+// Le colonne delle App di avvio (DESIGN §7): Nome, Editore, Dove e Stato si vedono di predefinito, Comando si
+// sceglie. Il filtro su Editore, Dove e Stato
+static const TableColDef kRunColDefs[RC_COUNT] = {
+    { L"Nome",    L"Ordina per nome",    nullptr,               nullptr,          false, false, 0,               false },
+    { L"Editore", L"Ordina per editore", L"Filtra per editore", "avvio_editore",  false, false, ui::RUN_PUB_W,   true },
+    { L"Dove",    L"Ordina per dove",    L"Filtra per dove",    "avvio_dove",     false, false, ui::RUN_WHERE_W, true },
+    { L"Stato",   L"Ordina per stato",   L"Filtra per stato",   "avvio_stato",    false, false, ui::RUN_STATE_W, true },
+    { L"Comando", L"Ordina per comando", nullptr,               "avvio_comando",  false, false, ui::CMD_W,       false },
+};
+static const int kRunColOrder[RC_COUNT - 1] = { RC_PUB, RC_WHERE, RC_STATE, RC_CMD };
+static const int kRunColYield[RC_COUNT - 1] = { RC_CMD, RC_PUB, RC_WHERE, RC_STATE };
+static const TableCols kRunCols = { kRunColDefs, RC_COUNT, kRunColOrder, kRunColYield };
+// I gruppi delle App di avvio: Dove, Stato, Editore
+static const int kRunGroupCols[3] = { RC_WHERE, RC_STATE, RC_PUB };
+static const wchar_t* const kRunGroupTitles[3] = { L"Dove", L"Stato", L"Editore" };
+
+// Le colonne della parte che si vede
+static const TableCols& partCols() { return t_app->part == PART_SVC ? kSvcCols : t_app->part == PART_RUN ? kRunCols : kCols; }
+
+// La parte che si vede è Processi: il codice dei processi che legge A.view (azioni, dettaglio, tooltip
+// della riga) vale solo lì
+static bool procsShown() { return t_app->part == PART_PROCS; }
+
 // --- dichiarazioni anticipate ----------------------------------------------------------------------
 static void layout();
+static void procsRebuild(bool force);               // procs.cpp
+static void procsViewRebuild(int curRow, bool refilter);
+static void svcRebuild(bool force);                 // servizi.cpp
+static void svcViewRebuild(int curRow, bool refilter);
+static void runRebuild(bool force);                 // run.cpp
+static void runViewRebuild(int curRow, bool refilter);
+static void runAsk();                               // run.cpp: una lettura delle App di avvio
+template <class Fn> static void partRows(Fn&& fn);  // run.cpp: le righe della parte che si vede (ProcRows, SvcRows, RunRows)
+static void drawExeIcon(const std::wstring& path, bool gone, float x, float y, float k, double now); // render.cpp
+static TableState& partSt(int p);                   // la tabella della parte p, che si veda o no
+static TableWin& partWin(int p);
+static void partShow(int p);
 static void tableRebuild(bool force);
 static bool frozen();
 static void unfreezeCheck();
@@ -283,6 +437,7 @@ static int rowAt(int x, int y);                     // input.cpp
 static void rowClick(int vi, bool ctrl, bool shift);
 static void cursorTo(int vi, bool shift);
 static void detailToggle();                         // dettaglio.cpp
+static void detVersion(const std::wstring& path, std::wstring& desc, std::wstring& company); // descrizione ed editore dell'exe (anche run.cpp)
 static void detailTick();
 static void viewRebuild(int curRow, bool refilter = true); // procs.cpp (refilter false: i gruppi sulla vista di prima)
 static void actCancel();                            // azioni.cpp
@@ -301,4 +456,5 @@ enum { TIMER_NOTICE = 1, TIMER_UNFREEZE, TIMER_CLOSE, TIMER_DETAIL, TIMER_HOLD }
 // lo scudo dei diritti; una riga (index: la riga di A.procs); nel pannello di dettaglio il percorso, un collegamento a un
 // altro processo, il bordo da trascinare e il titolo dei file aperti; un'intestazione di gruppo (index: il gruppo di A.groups);
 // un totale della barra laterale (index: TOT_*, barra.cpp) e il suo bordo
-enum { TIP_SHIELD = 1, TIP_PROC, TIP_DET_PATH, TIP_DET_LINK, TIP_DET_EDGE, TIP_GROUP, TIP_DET_FILES, TIP_TOTAL, TIP_SIDE_EDGE };
+// una riga dei servizi (index: la riga di A.svcs); una delle App di avvio (index: la riga di A.runs)
+enum { TIP_SHIELD = 1, TIP_PROC, TIP_DET_PATH, TIP_DET_LINK, TIP_DET_EDGE, TIP_GROUP, TIP_DET_FILES, TIP_TOTAL, TIP_SIDE_EDGE, TIP_SVC, TIP_RUN };

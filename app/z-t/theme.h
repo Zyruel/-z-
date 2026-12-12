@@ -8,7 +8,31 @@ constexpr float PID_W = 64, CPU_W = 68, MEM_W = 88, IO_W = 80;
 // Quelle che si scelgono (DESIGN §4): il testo lungo ha più spazio, i numeri quanto "1.234.567"
 constexpr float DESC_W = 200, USER_W = 120, CMD_W = 320, PATH_W = 300, START_W = 132, SVC_W = 200;
 constexpr float THREADS_W = 68, HANDLES_W = 76, PRIO_W = 120, COMMIT_W = 92, CONN_W = 100, TYPE_W = 128; // TYPE_W: "App con finestre"
+// Colonne dei Servizi (DESIGN §7): Stato quanto "Arresto…", Avvio quanto "Automatico (ritardato)"
+constexpr float SVC_STATE_W = 96, SVC_START_W = 176, SVC_KEY_W = 150, SVC_ACCOUNT_W = 180;
+// Colonne delle App di avvio (DESIGN §7): Dove quanto "Cartella dell'utente", Stato quanto il titolo con
+// l'imbuto (l'interruttore, SWITCH_W del motore, ci sta)
+constexpr float RUN_PUB_W = 180, RUN_WHERE_W = 150, RUN_STATE_W = 72;
+// Il pallino dell'interruttore che scorre: lo stesso tempo dell'interruttore delle opzioni di [z]f (TAU_TAB_LINE
+// di app/z-f/theme.h), con il disegno copiato in run.cpp (drawRunSwitch): un componente del motore che non c'è
+// ancora (docs/z-t/ARCHITETTURA.md, "Cosa chiede al motore")
+constexpr float TAU_SWITCH = 30;
+// Le App di avvio si leggono a ogni apertura della parte (registro, cartelle, la versione di ogni exe):
+// oltre LOG_RUN ms sul thread nel registro; accendere o spegnere oltre LOG_RUN_SET
+constexpr double LOG_RUN = 300, LOG_RUN_SET = 200;
 constexpr float NAME_MIN = 160;    // spazio minimo della colonna Nome, dall'inizio della lista
+// Lettura dei servizi (servizi.cpp): ogni READ_PERIOD con la parte Servizi che si vede, ogni SVC_IDLE
+// altrimenti (serve solo il numero degli avviati nella barra laterale). Oltre LOG_SVC ms sul thread
+// nel registro: la lettura che apre la parte legge anche la configurazione di tutti i servizi (88 ms
+// per 292 il 12/12/2026), le altre 1 ms
+constexpr int SVC_IDLE = 10000;
+constexpr double LOG_SVC = 200;
+// Azioni sui servizi (DESIGN §7): Riavvia aspetta che il servizio sia fermo al più SVC_STOP_WAIT ms,
+// guardando ogni SVC_POLL; dopo l'azione la lettura ha SVC_HOLD ms per dire lo stato nuovo, e fino ad
+// allora la riga dice "Avvio…" o "Arresto…" (una lettura già partita è di prima). Il lavoro sul suo
+// thread oltre LOG_SVC_ACT ms va nel registro
+constexpr int SVC_STOP_WAIT = 20000, SVC_POLL = 100;
+constexpr double SVC_HOLD = 3000, LOG_SVC_ACT = 2000;
 // Lettura dei processi (DESIGN §8): la seconda presto, perché la CPU è la differenza tra due letture,
 // poi una al secondo. Una lettura con la precedente più vecchia di READ_STALE periodi (dopo la
 // finestra ridotta a icona) non dà la CPU: sarebbe la media di tutta la pausa

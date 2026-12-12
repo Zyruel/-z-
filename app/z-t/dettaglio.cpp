@@ -244,7 +244,7 @@ static uint8_t extraWant() {
 // Chiede le letture che mancano, se nessun lavoro è in corso: a ogni lettura dei processi (ne arrivano di
 // nuovi) e quando cambiano le colonne
 static void extraTick() {
-    if (A.exBusy || !A.loaded) return;
+    if (A.exBusy || !A.loaded || !procsShown()) return; // le righe che si vedono sono quelle di A.view: solo in Processi
     uint8_t want = extraWant();
     if (!want) return;
     std::vector<ExtraItem> items;
@@ -293,6 +293,7 @@ static void onExtra(ExtraRes* raw) {
         if (r->ms > ui::LOG_EXTRA) hitchLog("letture per le colonne lente", (unsigned)A.procs.size(), r->ms);
         uint8_t was = A.exReady;
         A.exReady |= r->want;
+        if (!procsShown()) { A.procsStale = true; return; } // si vede un'altra parte: la vista dei processi si rifà tornando
         bool userGroup = A.groupCol == COL_USER && (A.exReady & EX_USER) && !(was & EX_USER);
         bool depends = A.sortCol == COL_DESC || A.sortCol == COL_USER || A.sortCol == COL_CMD || A.colFilter.on(COL_USER) || A.groupCol == COL_USER;
         if (depends) tableRebuild(userGroup);
@@ -312,7 +313,8 @@ static float detailMaxW(float W) {
 // La larghezza del pannello nella finestra di W pixel: scelta, tra il minimo e detailMaxW; con la
 // finestra stretta non c'è. Dà il bordo destro della tabella
 static float detailPlace(float W) {
-    float w = A.detOn ? std::min(px(A.detWidth), detailMaxW(W)) : 0;
+    // Il pannello è dei processi: nelle altre parti non c'è (il tooltip della riga dice il resto)
+    float w = A.detOn && procsShown() ? std::min(px(A.detWidth), detailMaxW(W)) : 0;
     A.detW = w >= px(ui::DETAIL_MIN) ? w : 0;
     A.detX = W - A.detW;
     return A.detX;

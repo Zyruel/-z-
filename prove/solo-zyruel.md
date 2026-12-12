@@ -20,6 +20,41 @@ parte già provata. Le prove da fare con lo schermo, a PC libero, sono in `da-ve
 prima si tolgono, dopo il sì di Zyruel (`/rilascio` §2); resta solo chi porta `(Zyruel,
 importante)` o `(lavoro, importante)`.
 
+## [z]t: App di avvio, sul registro vero (prompt 076, fase 3, z-t-dev, dicembre 2026)
+
+Claude ha provato accendere e spegnere solo su chiavi di prova (`--avvio-prova=<chiave>`, sotto
+`HKCU\Software\z-t-prova`): il tuo registro l'ha soltanto letto. Meglio su una voce che non serve
+all'avvio (la si rimette com'era subito dopo).
+- [ ] (Zyruel) l'elenco di [z]t è quello di Gestione attività, scheda App di avvio: le stesse voci, gli
+      stessi stati. Da guardare: le voci di Citrix in `HKLM\…\Run` (Analytics, Connection Center,
+      Redirector, Device Posture) per [z]t sono accese, perché `StartupApproved\Run` non le nomina; le
+      spegne solo `StartupApproved\Run32`, che vale per `WOW6432Node\…\Run`, dove adesso non ci sono.
+      Se Gestione attività le dà spente, Windows legge Run32 anche per Run e [z]t va corretto.
+- [ ] (Zyruel) spegni con un clic sull'interruttore una tua voce (per esempio Steam): in Gestione
+      attività risulta "Disabilitato"; dopo un riavvio di Windows non parte. Riaccendila con Spazio.
+- [ ] (Zyruel) con i diritti ("Riavvia come amministratore" dal menu: [z]t si riapre sulle App di avvio),
+      spegni e riaccendi una voce "Registro di tutti" o "Cartella di tutti"; senza diritti l'avviso
+      "App di avvio di tutti gli utenti: servono i diritti di amministratore" e la voce non cambia.
+- [ ] (Zyruel) a 175%: l'interruttore nella colonna Stato (misura, colori sulla riga selezionata) e
+      le parole di Dove (DESIGN §7, *Proposta*).
+
+## [z]t: Servizi, le azioni (prompt 076, fase 2, z-t-dev, dicembre 2026)
+
+Servono i diritti e servizi veri: Claude non avvia né ferma i servizi del tuo PC. Meglio su un servizio
+che non serve in quel momento (per esempio "Spooler di stampa" senza stampe in corso).
+- [ ] (Zyruel) "Riavvia come amministratore" dal menu di una riga dei Servizi, con un filtro scritto:
+      accettando, [z]t si riapre sui Servizi con lo stesso filtro e lo scudo in `C_ACCENT`.
+- [ ] (Zyruel) con i diritti, Ferma su un servizio avviato: la riga dice "Arresto…" subito, poi
+      "Fermo", e l'avviso "… fermato"; Avvia lo riporta ad "Avviato" passando da "Avvio…"; Riavvia
+      passa da "Arresto…" ad "Avvio…" e torna "Avviato", con un PID nuovo se il servizio ha un
+      processo suo.
+- [ ] (Zyruel) con i diritti, Ferma su un servizio da cui altri dipendono (per esempio "Chiamata di
+      procedura remota (RPC)" non si ferma): l'avviso dice perché, la riga torna com'era.
+- [ ] (Zyruel) con i diritti, Avvia su un servizio Disabilitato: l'avviso "… è disabilitato: non si
+      avvia"; il tipo di avvio non cambia.
+- [ ] (Zyruel) con i diritti, più righe scelte (avviate e ferme insieme): Avvia agisce solo sulle
+      ferme, Ferma solo sulle avviate, e l'avviso conta i servizi.
+
 ## [z]t: la barra laterale con Processi e i totali (prompt 095, z-t-dev, dicembre 2026)
 
 - [ ] (Zyruel) la barra di Rete si riempie scaricando un file grande, e il numero di Rete è quello di

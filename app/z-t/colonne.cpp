@@ -56,7 +56,8 @@ static int procType(const Proc& q) { return q.hasWin ? TY_APP : q.hostsSvc ? TY_
 static uint32_t procTypeKey(const Proc& q) { return A.typeSeen ? (uint32_t)procType(q) : (uint32_t)TY_UNREAD; }
 // Il tipo si vede: la colonna è mostrata, o si raggruppa per Tipo. Il suo filtro e il suo ordine ci sono solo
 // con la colonna mostrata (colToggle li toglie quando si nasconde, main.cpp riporta l'ordine a Nome)
-static bool typeWanted() { return (A.colOn >> COL_TYPE & 1) || A.groupCol == COL_TYPE; }
+// Della tabella dei processi anche quando si vede un'altra parte: la lettura dei processi continua
+static bool typeWanted() { return (partWin(PART_PROCS).colOn >> COL_TYPE & 1) || partSt(PART_PROCS).groupCol == COL_TYPE; }
 
 // Le colonne che sono un testo del processo (il resto sono numeri o date): descrizione, utente, riga di
 // comando, percorso, servizi. nullptr per le altre
@@ -311,6 +312,7 @@ static bool groupTotalCol(int c) {
 // (le colonne di testo e il PID sono vuote su quella riga: il nome ci passa sopra)
 static float groupLabelEnd() {
     float end = tableItemsRight(A) - UI.padX;
+    if (!procsShown()) return end; // i gruppi dei servizi non hanno totali
     for (int c : kColOrder)
         if (A.colWd[c] > 0 && groupTotalCol(c)) end = std::min(end, tableColStart(kCols, A, c, UI.padX) - px(ui::GAP_S));
     return end;
@@ -319,7 +321,8 @@ static float groupLabelEnd() {
 // Il nome del gruppo nell'intestazione, accorciato con i puntini per lasciare posto a " · N" prima delle
 // colonne dei numeri, dove stanno i totali
 static std::wstring groupLabel(const Group& g) {
-    std::wstring s = ProcRows{ A.procs }.label(A.groupCol, g.v);
+    std::wstring s;
+    partRows([&](const auto& rows) { s = rows.label(A.groupCol, g.v); });
     std::wstring cnt = L" \x00B7 " + withThousands((uint64_t)g.total);
     float room = groupLabelEnd() - A.nameX - (float)textWidth(cnt.c_str(), (int)cnt.size());
     if ((float)textWidth(s.c_str(), (int)s.size()) <= room) return s;
@@ -357,7 +360,7 @@ static void groupToggle(int g) {
 // misura layout (NAME_MIN conta già da dove comincia la lista)
 static float tableMinW() {
     int cols = 0;
-    for (int c = 1; c < COL_COUNT; c++) cols += (int)(A.colOn >> c & 1);
+    for (int c = 1; c < partCols().n; c++) cols += (int)(A.colOn >> c & 1);
     return px(ui::NAME_MIN) + px(ui::COL_MIN) * (float)cols + UI.sbW + UI.padX;
 }
 
@@ -372,7 +375,7 @@ static void colsChanged() {
 // Mostra o nasconde la colonna c (menu delle colonne). Nascosta, non filtra e non ordina più: il suo filtro
 // si toglie, e se era l'ordine torna Nome dalla A
 static void colToggle(int c) {
-    if (c <= 0 || c >= COL_COUNT) return;
+    if (c <= 0 || c >= partCols().n) return;
     actCancel();
     A.colOn ^= 1u << c;
     bool rebuild = false;
@@ -387,10 +390,14 @@ static void colToggle(int c) {
     UI.dirty = true;
 }
 
-// Il raggruppamento scelto: i = 0 nessuno, 1..3 App, Utente, Tipo (kGroupCols). I gruppi chiusi erano del
-// raggruppamento di prima
+// I gruppi che si scelgono nella parte che si vede: le colonne e i titoli del menu "Raggruppa per…"
+static const int* partGroupCols() { return procsShown() ? kGroupCols : A.part == PART_RUN ? kRunGroupCols : kSvcGroupCols; }
+static const wchar_t* const* partGroupTitles() { return procsShown() ? kGroupTitles : A.part == PART_RUN ? kRunGroupTitles : kSvcGroupTitles; }
+
+// Il raggruppamento scelto: i = 0 nessuno, 1..3 App, Utente, Tipo (kGroupCols; per i servizi Stato, Avvio,
+// Processo; per le App di avvio Dove, Stato, Editore). I gruppi chiusi erano del raggruppamento di prima
 static void groupSet(int i) {
-    int c = i >= 1 && i <= 3 ? kGroupCols[i - 1] : -1;
+    int c = i >= 1 && i <= 3 ? partGroupCols()[i - 1] : -1;
     if (c == A.groupCol) return;
     actCancel();
     A.groupCol = c;
@@ -410,7 +417,7 @@ static int colFltMenu() { return UI.menu.open && UI.menu.kind == MENU_FILTER ? U
 // Tasto destro sull'intestazione: le colonne da mostrare (menu del motore) e "Raggruppa per…"
 static void menuOpenHeader(float x, float y) {
     tipHide();
-    tableMenuCols(kCols, A, MENU_HEADER, M_COLUMN, 0, CMD_GROUP_MENU, x, y, nowMs());
+    tableMenuCols(partCols(), A, MENU_HEADER, M_COLUMN, 0, CMD_GROUP_MENU, x, y, nowMs());
 }
 
 // "Raggruppa per…": al posto del menu delle colonne (x, y: il suo angolo in alto a sinistra). Non
@@ -424,8 +431,8 @@ static void menuGroups(float x, float y, bool fromKeyboard, double t0) {
     menuAdd(L"Nessun gruppo", M_GROUP);
     if (A.groupCol < 0) m.items.back().icon = 3;
     for (int i = 0; i < 3; i++) {
-        menuAdd(kGroupTitles[i], M_GROUP + 1 + i);
-        if (A.groupCol == kGroupCols[i]) m.items.back().icon = 3;
+        menuAdd(partGroupTitles()[i], M_GROUP + 1 + i);
+        if (A.groupCol == partGroupCols()[i]) m.items.back().icon = 3;
     }
     menuPlace(x, y, fromKeyboard, t0);
 }
@@ -433,51 +440,92 @@ static void menuGroups(float x, float y, bool fromKeyboard, double t0) {
 // Imbuto accanto al titolo della colonna c: il menu del filtro, sotto l'intestazione, allineato all'imbuto (x)
 static void menuOpenFilter(int c, float x) {
     double t0 = nowMs();
-    if (c <= 0 || c >= COL_COUNT || !kCols[c].filterBy) return;
+    const TableCols& cols = partCols();
+    if (c <= 0 || c >= cols.n || !cols[c].filterBy) return;
     // Con il tipo non letto il menu avrebbe solo "tutte le righe uguali": scegliere quel valore lascerebbe la
     // lista vuota quando i dati arrivano. Passa al massimo un quarto di secondo dopo aver mostrato la colonna
-    if (c == COL_TYPE && !A.typeSeen) return;
+    if (procsShown() && c == COL_TYPE && !A.typeSeen) return;
     tipHide();
     actCancel();
-    tableMenuFilter(kCols, A, A, ProcRows{ A.procs }, MENU_FILTER, M_COLFILTER, c, x, A.listTop, t0);
+    partRows([&](const auto& rows) { tableMenuFilter(cols, A, A, rows, MENU_FILTER, M_COLFILTER, c, x, A.listTop, t0); });
 }
 
 // --- impostazioni.txt ---------------------------------------------------------------------------------
+// Per ogni parte, con il suo prefisso (i processi senza, i servizi "servizi_", le App di avvio "avvio_"):
+//   ordine=cpu                   la colonna dell'ordinamento ("nome" per Nome)
+//   ordine_decrescente=1         dal più grande
 //   colonne=pid,cpu,memoria,io   le colonne mostrate dopo Nome, nell'ordine dello schermo
-//   gruppo=app                   nessuno, app, utente, tipo
-// Le larghezze (colonna_cpu=56…) le scrive e le legge il motore
+//   gruppo=app                   nessuno, app, utente, tipo (i servizi: nessuno, stato, avvio, processo; le
+//                                App di avvio: nessuno, dove, stato, editore)
+// Le larghezze (colonna_cpu=56…, colonna_servizio_stato=96…) le scrive e le legge il motore: le chiavi delle
+// colonne sono diverse tra le parti
 static const char* const kGroupKeys[4] = { "nessuno", "app", "utente", "tipo" };
-static void colsSettingsText(std::string& d, std::string* shared) {
-    std::string cols;
-    for (int c : kColOrder)
-        if (A.colOn >> c & 1) cols += std::string(cols.empty() ? "" : ",") + kCols[c].key;
-    settingsPut(d, shared, "colonne", cols);
-    int g = 0;
-    for (int i = 0; i < 3; i++) if (A.groupCol == kGroupCols[i]) g = i + 1;
-    settingsPut(d, shared, "gruppo", kGroupKeys[g]);
-    tableColsSettingsText(kCols, A, d, shared);
+static const char* const kSvcGroupKeys[4] = { "nessuno", "stato", "avvio", "processo" };
+static const char* const kRunGroupKeys[4] = { "nessuno", "dove", "stato", "editore" };
+struct PartKeys { const char* prefix; const TableCols* cols; const int* groupCols; const char* const* groupKeys; };
+static PartKeys partKeys(int p) {
+    if (p == PART_SVC) return PartKeys{ "servizi_", &kSvcCols, kSvcGroupCols, kSvcGroupKeys };
+    if (p == PART_RUN) return PartKeys{ "avvio_", &kRunCols, kRunGroupCols, kRunGroupKeys };
+    return PartKeys{ "", &kCols, kGroupCols, kGroupKeys };
 }
-// true se la chiave è di una colonna o del gruppo
-static bool colsSettingsApply(const std::wstring& k, const std::wstring& v) {
-    if (k == L"colonne") {
-        A.colOn = 0;
-        for (size_t i = 0; i <= v.size();) {
-            size_t e = v.find(L',', i);
-            if (e == std::wstring::npos) e = v.size();
-            size_t a = i, b = e; // scritta a mano, "pid, cpu": senza gli spazi ai capi pid sparirebbe
-            while (a < b && (v[a] == L' ' || v[a] == L'\t')) a++;
-            while (b > a && (v[b - 1] == L' ' || v[b - 1] == L'\t')) b--;
-            int c = tableColByKey(kCols, v.substr(a, b - a));
-            if (c > 0) A.colOn |= 1u << c;
-            i = e + 1;
+static bool keyIs(const std::wstring& k, const char* s) { return k.size() == strlen(s) && std::equal(k.begin(), k.end(), s); }
+
+static void colsSettingsText(std::string& d, std::string* shared) {
+    for (int p = 0; p < PART_COUNT; p++) {
+        PartKeys pk = partKeys(p);
+        const TableCols& cols = *pk.cols;
+        const TableState& st = partSt(p);
+        const TableWin& win = partWin(p);
+        std::string pre = pk.prefix;
+        settingsPut(d, shared, pre + "ordine", st.sortCol == 0 ? "nome" : cols[st.sortCol].key);
+        settingsPut(d, shared, pre + "ordine_decrescente", st.sortDesc ? "1" : "0");
+        std::string on;
+        for (int i = 0; i < cols.n - 1; i++) {
+            int c = cols.order[i];
+            if (win.colOn >> c & 1) on += std::string(on.empty() ? "" : ",") + cols[c].key;
         }
-        return true;
+        settingsPut(d, shared, pre + "colonne", on);
+        int g = 0;
+        for (int i = 0; i < 3; i++) if (st.groupCol == pk.groupCols[i]) g = i + 1;
+        settingsPut(d, shared, pre + "gruppo", pk.groupKeys[g]);
+        tableColsSettingsText(cols, win, d, shared);
     }
-    if (k == L"gruppo") {
-        A.groupCol = -1;
-        for (int i = 1; i < 4; i++)
-            if (v == std::wstring(kGroupKeys[i], kGroupKeys[i] + strlen(kGroupKeys[i]))) A.groupCol = kGroupCols[i - 1];
-        return true;
+}
+// true se la chiave è dell'ordine, di una colonna o del gruppo di una parte
+static bool colsSettingsApply(const std::wstring& key, const std::wstring& v) {
+    for (int p = PART_COUNT - 1; p >= 0; p--) { // i prefissi più lunghi prima: "servizi_ordine" non è "ordine"
+        PartKeys pk = partKeys(p);
+        size_t pl = strlen(pk.prefix);
+        if (key.size() < pl || !std::equal(key.begin(), key.begin() + (ptrdiff_t)pl, pk.prefix)) continue;
+        std::wstring k = key.substr(pl);
+        const TableCols& cols = *pk.cols;
+        TableState& st = partSt(p);
+        TableWin& win = partWin(p);
+        if (keyIs(k, "ordine")) { int c = tableColByKey(cols, v); st.sortCol = c > 0 ? c : 0; return true; }
+        if (keyIs(k, "ordine_decrescente")) { st.sortDesc = v == L"1"; return true; }
+        if (keyIs(k, "colonne")) {
+            win.colOn = 0;
+            for (size_t i = 0; i <= v.size();) {
+                size_t e = v.find(L',', i);
+                if (e == std::wstring::npos) e = v.size();
+                size_t a = i, b = e; // scritta a mano, "pid, cpu": senza gli spazi ai capi pid sparirebbe
+                while (a < b && (v[a] == L' ' || v[a] == L'\t')) a++;
+                while (b > a && (v[b - 1] == L' ' || v[b - 1] == L'\t')) b--;
+                int c = tableColByKey(cols, v.substr(a, b - a));
+                if (c > 0) win.colOn |= 1u << c;
+                i = e + 1;
+            }
+            return true;
+        }
+        if (keyIs(k, "gruppo")) {
+            st.groupCol = -1;
+            for (int i = 1; i < 4; i++)
+                if (keyIs(v, pk.groupKeys[i])) st.groupCol = pk.groupCols[i - 1];
+            return true;
+        }
     }
-    return tableColsSettingsApply(kCols, A, k, v);
+    // Le larghezze: colonna_<chiave>, con le chiavi diverse da una parte all'altra
+    for (int p = 0; p < PART_COUNT; p++)
+        if (tableColsSettingsApply(*partKeys(p).cols, partWin(p), key, v)) return true;
+    return false;
 }

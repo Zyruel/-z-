@@ -26,11 +26,21 @@ versione è divisa in tre parti, come quelle di [z]f: **Novità**, **Ottimizzazi
   Memoria, I/O, Commit, Thread, Handle e Connessioni, e un clic la chiude o la apre.
 - **Il filtro per colonna** con l'imbuto nel titolo: le fasce di CPU e di Memoria, gli utenti, la
   priorità e il Tipo (App con finestre, In background, Servizi), ognuno con quanti processi ha.
-- **La barra laterale** a sinistra: la voce Processi con quanti sono e, in fondo, i totali del PC
+- **La barra laterale** a sinistra: le voci Processi, Servizi (quelli avviati) e App di avvio
+  (quelle accese), con un clic si passa da una all'altra e, in fondo, i totali del PC
   con la barra d'uso, aggiornati ogni secondo: CPU, Memoria (in uso su totale), I/O dei dischi (la
   barra è il tempo attivo del disco più occupato) e Rete (la barra è la parte usata del
   collegamento). Il tooltip di un totale dice che cosa conta. Il bordo si trascina (doppio clic: la
   larghezza predefinita) e Ctrl+B la nasconde e la riapre, come in [z]f.
+- **Servizi:** la tabella di tutti i servizi con Nome, Stato ("Avviato", "Fermo"), Avvio e PID, e
+  da scegliere Nome breve, Descrizione, Account e Percorso; ordine, filtro per Stato e Avvio, gruppi
+  per Stato, Avvio e Processo, come i processi. Dal menu del tasto destro Avvia, Ferma e Riavvia
+  (con i diritti; la riga dice "Avvio…" o "Arresto…" finché non cambia), Vai al processo (anche con
+  un doppio clic sul PID) e Copia.
+- **App di avvio:** le voci di avvio del registro e delle cartelle Esecuzione automatica,
+  dell'utente e di tutti, con nome ed editore dell'exe e dove stanno. L'interruttore le accende e
+  le spegne con un clic, con Spazio sulle righe scelte o dal menu, come fa Windows: la voce resta,
+  cambia solo se parte. Quelle di tutti gli utenti chiedono i diritti.
 - **Una finestra sola:** aprire [z]t con [z]t già aperto porta davanti quella che c'è.
 - **Tooltip** sul titolo di una colonna (per cosa ordina, il verso di adesso e quello del clic) e
   sul campo del filtro (come si filtra e come si toglie il filtro).
@@ -57,7 +67,7 @@ versione è divisa in tre parti, come quelle di [z]f: **Novità**, **Ottimizzazi
 - **Il menu delle righe** si apre anche con il tasto Menu e con Maiusc+F10.
 - **Apri percorso** (Ctrl+Invio) e **Copia** (Ctrl+C: le righe come testo).
 - **Diritti di amministratore** su richiesta, con lo scudo in fondo a destra: [z]t si riapre con i
-  diritti, nella stessa parte e con lo stesso filtro. Un'azione negata lo dice con un avviso
+  diritti, nella stessa parte (Processi, Servizi o App di avvio) e con lo stesso filtro. Un'azione negata lo dice con un avviso
   ("Accesso negato a csrss.exe"), senza finestre.
 - **F12** a ogni apertura e chiusura fa ripartire da zero i tempi peggiori, anche quelli della
   lettura dei processi.

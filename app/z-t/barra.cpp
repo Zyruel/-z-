@@ -13,14 +13,25 @@ static const wchar_t* const kTotNames[TOT_COUNT] = { L"CPU", L"Memoria", L"I/O",
 // pannello di dettaglio, già messo da detailPlace
 static float sideKeep() { return tableMinW() + A.detW; }
 
+// Le voci delle parti, dall'alto (DESIGN §3): una per parte, nell'ordine di PART_*
+static const wchar_t* const kPartNames[PART_COUNT] = { L"Processi", L"Servizi", L"App di avvio" };
+
 // Dove comincia il blocco dei totali, dall'inizio del contenuto: in fondo alla barra, ma mai sopra le voci
-// (con la finestra bassa vanno sotto, e la barra scorre). Le voci sono una: Processi
+// (con la finestra bassa vanno sotto, e la barra scorre)
 static float sideTotalsY() {
     const Sidebar& s = UI.sidebar;
-    float items = s.itemH, block = s.itemH * TOT_COUNT;
+    float items = s.itemH * PART_COUNT, block = s.itemH * TOT_COUNT;
     return std::max(items + px(ui::GAP_L), (s.bottom - s.top) - block - px(ui::GAP_M));
 }
 static float sideContentH() { return sideTotalsY() + UI.sidebar.itemH * TOT_COUNT + px(ui::GAP_M); }
+
+// La voce della parte sotto il punto (PART_*), -1 nessuna: un clic la mostra (partShow)
+static int sidePartAt(int x, int y) {
+    if (!sidebarIn(x, y) || statsCovers(x, y) || sidebarEdgeAt(x, y)) return -1;
+    float y0 = sidebarContentY();
+    int i = (int)floorf(((float)y - y0) / UI.sidebar.itemH);
+    return (float)y >= y0 && i >= 0 && i < PART_COUNT ? i : -1;
+}
 
 // Il totale sotto il punto (TOT_*), -1 nessuno: solo per il tooltip, non si clicca finché Prestazioni (077)
 // non c'è (Deciso con Zyruel il 12/12/2026)
@@ -78,11 +89,17 @@ static void drawSidebar(double dt) {
     // Le voci di [z]t non hanno un'icona della shell: il nome comincia al margine (indent toglie lo spazio
     // dell'icona che il motore lascia)
     float noIcon = -((float)I.size + px(ui::GAP_M));
-    SidebarRow r;
-    r.indent = noIcon;
-    r.current = true; // la parte che si vede: per ora l'unica
-    if (A.loaded) r.rightText = withThousands((uint64_t)A.procLive);
-    sidebarRow(pen, r, L"Processi");
+    for (int p = 0; p < PART_COUNT; p++) {
+        SidebarRow r;
+        r.id = p; // l'hover (sidebarHoverSet, input.cpp)
+        r.indent = noIcon;
+        r.current = p == A.part;
+        // Il conteggio: i processi che ci sono, i servizi avviati, le app di avvio accese
+        if (p == PART_PROCS && A.loaded) r.rightText = withThousands((uint64_t)A.procLive);
+        if (p == PART_SVC && A.svcLoaded) r.rightText = withThousands((uint64_t)A.svcLive);
+        if (p == PART_RUN && A.runLoaded) r.rightText = withThousands((uint64_t)A.runLive);
+        sidebarRow(pen, r, kPartNames[p]);
+    }
     pen.y = sidebarContentY() + sideTotalsY();
     for (int i = 0; i < TOT_COUNT; i++) {
         SidebarRow t;

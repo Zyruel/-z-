@@ -28,7 +28,9 @@ servizi) e toglie i suoi quattro fastidi:
 
 - **Zero CPU a riposo** (`docs/core/DESIGN.md` §1.4): [z]t legge i processi una volta al secondo e
   ridisegna ciò che è cambiato, perché i numeri vivi sono la sua funzione. Solo con la finestra
-  visibile: ridotta a icona non legge niente, e al ripristino legge subito. *Proposta.*
+  visibile: ridotta a icona non legge niente, e al ripristino legge subito. I servizi si leggono
+  ogni secondo con la parte Servizi aperta e ogni 10 secondi nelle altre, per il numero degli
+  avviati nella barra laterale. *Proposta.*
 - **Mai interrompere** (§1.7): resta. Chiudere un processo non chiede niente in una finestra: la
   conferma è sul posto (§5). L'unica finestra è quella di Windows per i diritti di amministratore
   (UAC), solo quando li si chiede (§5, "Diritti"): è una conferma della shell, già tra le
@@ -63,10 +65,13 @@ servizi) e toglie i suoi quattro fastidi:
   niente schede. *Proposta.*
 - **Barra laterale** (il componente del motore, DESIGN comune §7; `app/z-t/barra.cpp`): le parti di
   [z]t come voci senza icona, con il conteggio in `C_DIM` a destra: Processi, Servizi (quelli
-  avviati), App di avvio (quelle accese), Prestazioni; la parte che si vede è la corrente. Per ora
-  c'è solo Processi. In fondo i totali, sempre visibili (con la finestra bassa vanno sotto le voci e
-  la barra scorre), con la barra d'uso delle unità di [z]f: CPU, Memoria (in uso su totale), I/O,
-  Rete. *Proposta: ordine delle voci, parole delle etichette, da vedere a schermo.*
+  avviati), App di avvio (quelle accese), Prestazioni; la parte che si vede è la corrente. In fondo
+  i totali, sempre visibili (con la finestra bassa vanno sotto le voci e la barra scorre), con la
+  barra d'uso delle unità di [z]f: CPU, Memoria (in uso su totale), I/O, Rete. *Proposta: ordine
+  delle voci, parole delle etichette, da vedere a schermo.*
+  - **Le parti:** ci sono Processi, Servizi e App di avvio. Un clic su una voce mostra la sua
+    parte, con la tabella com'era (ordine, filtro, colonne, selezione); [z]t parte sempre su
+    Processi, e nessun tasto cambia parte. *Proposta: l'avvio su Processi e nessun tasto.*
   - **La scala della barra d'uso:** CPU sul 100%, Memoria sul totale, I/O sul tempo attivo del disco
     fisico più occupato, Rete sulla velocità del collegamento della scheda più occupata (il verso
     più pieno tra ricezione e invio). Il numero a destra resta byte al secondo. *Deciso.*
@@ -80,7 +85,8 @@ servizi) e toglie i suoi quattro fastidi:
     a ogni lettura. *Deciso.*
 - **Tabella** al centro: la parte scelta (§4 per i processi, §7 per le altre).
 - **Pannello di dettaglio** a destra, come l'anteprima di [z]f (Alt+P lo apre e lo chiude, bordo
-  trascinabile): la riga che ha il cursore (§6).
+  trascinabile): la riga che ha il cursore (§6). Solo in Processi: nelle altre parti la tabella
+  prende tutta la larghezza e il tooltip della riga dice il resto. *Proposta.*
 - **Barra in fondo**, come quella di [z]f, da destra: lo scudo dei diritti (§5), il filtro, i
   contatori ("272 processi · 1 selezionato"); a sinistra gli avvisi. *Proposta.*
 - **Una finestra sola:** aprire [z]t con [z]t già aperto porta davanti quella che c'è. *Proposta.*
@@ -273,11 +279,64 @@ selezionate.
 
 Fasi dopo i processi; ognuna rilegge questo paragrafo e lo completa.
 
-- **Servizi:** tabella con nome, descrizione, stato, avvio, PID (collegamento al processo);
-  avvia, ferma, riavvia solo con i diritti, altrimenti l'avviso dice di prenderli (§5).
-- **App di avvio:** tabella con nome, editore, dove sta (registro dell'utente, di tutti, cartella
-  Esecuzione automatica), accesa o spenta; l'interruttore come quello delle opzioni di [z]f. Le voci
-  di tutti gli utenti si cambiano solo con i diritti.
+- **Servizi:** una tabella con le regole di quella dei processi (menu delle colonne, filtro,
+  ordine fermo, gruppi, Copia).
+  - **Colonne:** Nome (quello leggibile, "Spooler di stampa"), Stato, Avvio, PID si vedono di
+    predefinito; Nome breve ("Spooler"), Descrizione, Account e Percorso (la riga di comando del
+    servizio) si scelgono. *Deciso: le quattro di predefinito; Proposta: quelle da scegliere.*
+  - **Valori:** Stato "Avviato" o "Fermo", e durante un cambio "Avvio…" o "Arresto…" in `C_DIM`
+    (*Deciso*); "In pausa" per un servizio sospeso; Avvio "Automatico", "Automatico (ritardato)",
+    "Manuale", "Disabilitato", e "Non letto" (cella vuota, nel filtro e nei gruppi) per un servizio
+    che senza diritti non dà la configurazione; il PID vuoto se il servizio è fermo, e porta al
+    processo in Processi (sotto). *Proposta.*
+  - **Ordine predefinito** per Nome; filtro per colonna su Stato e Avvio; gruppi per Stato, Avvio
+    e Processo (i servizi ospitati dallo stesso svchost). *Proposta.*
+  - **Azioni** (menu del tasto destro): Avvia, Ferma, Riavvia, solo quelle che cambiano qualcosa
+    sulle righe selezionate; solo con i diritti, altrimenti l'avviso dei diritti (sotto, e §5). Un servizio che non si ferma (altri dipendono da lui, o non accetta
+    l'arresto) dà l'errore con `notice`. Il tipo di avvio non si cambia. *Deciso: senza cambiare il
+    tipo di avvio; Proposta: le parole.*
+  - **L'avviso dei diritti** dice "Servizi: servono i diritti di amministratore", senza lo scudo:
+    il carattere 🛡 nel font del testo esce come un quadratino. *Proposta; le altre strade: lo
+    scudo del font di icone disegnato dopo l'avviso (un avviso con icona, nel motore), o parole
+    che indicano lo scudo in basso a destra.*
+  - **L'icona della riga** è l'ingranaggio (`IC_SETTINGS`), la stessa per tutti, come nel task
+    manager di Windows. *Proposta.*
+  - **Il PID** porta al processo con un doppio clic sulla cella e con "Vai al processo" nel menu,
+    ma non ha l'aspetto di un collegamento (né `C_ACCENT` né la mano). *Proposta: così, o come i
+    collegamenti del pannello di dettaglio.*
+  - **Il menu** ha anche Vai al processo, Copia (Ctrl+C) e, senza diritti, Riavvia come
+    amministratore; `--parte=servizi` riapre [z]t sui Servizi. *Proposta.*
+  - **Tooltip della riga:** il nome intero, poi nome breve, descrizione, account e percorso.
+    *Proposta.*
+  - **Senza righe:** "Nessun risultato per il filtro" in `C_DIM`, come i processi; se la lettura
+    non riesce, "Servizi non letti" in `C_ERR`. *Proposta.*
+- **App di avvio:** una tabella come le altre.
+  - **Colonne:** Nome (la descrizione dell'exe, o il nome della voce se non ce l'ha), Editore, Dove
+    (Registro dell'utente, Registro di tutti, Cartella dell'utente, Cartella di tutti), Stato si
+    vedono di predefinito; Comando si sceglie. *Proposta.*
+  - **Stato:** l'interruttore delle opzioni di [z]f. Un clic sull'interruttore accende o spegne
+    subito (un altro clic torna indietro), Spazio cambia le righe selezionate, e nel menu c'è
+    "Accendi" o "Spegni". Accendere e spegnere scrive solo `StartupApproved`, come Windows; non si
+    aggiungono né si tolgono voci. Le voci di tutti gli utenti si cambiano solo con i diritti
+    (senza, l'avviso dei diritti). *Deciso: clic e Spazio; Proposta: il menu.*
+  - **Come si comporta l'interruttore:** è solo l'interruttore, senza parole; "Accesa" e "Spenta"
+    sono nel filtro, nei gruppi, nel tooltip e in Copia. Un clic cambia solo la sua riga, anche il
+    secondo di un doppio clic (che la rimette com'era); Spazio dà alle righe scelte lo stato
+    opposto a quello del cursore, e con un filtro scritto scrive nel filtro. Quando la scrittura
+    riesce nessun avviso: lo dice l'interruttore; se non riesce la riga torna com'era e l'avviso
+    dice perché. *Proposta.*
+  - **Nome:** la descrizione dell'exe; senza, il nome del valore o del file senza ".lnk" (Discord
+    si chiama "Update", come la descrizione del suo exe). *Proposta.*
+  - **Ordine** per Nome; filtro per colonna su Editore, Dove e Stato; gruppi per Dove, Stato ed
+    Editore; con l'ordine fermo una voce spenta sotto il filtro "Accesa" resta in vista fino al
+    riordino. *Proposta.*
+  - **Si rilegge** a ogni apertura della parte e dopo ogni scrittura: le voci cambiano quando si
+    installa qualcosa, e nessuno lo dice. `--parte=avvio` riapre [z]t sulle App di avvio.
+    *Proposta.*
+  - **Senza righe:** "Nessuna app di avvio" in `C_DIM` (o "Nessun risultato per il filtro").
+    *Proposta.*
+  - **L'avviso dei diritti:** "App di avvio di tutti gli utenti: servono i diritti di
+    amministratore". *Proposta.*
 - **Prestazioni:** grafici degli ultimi 60 secondi di CPU (anche per processore), memoria, I/O dei
   dischi, rete, GPU; un componente nuovo del motore, con il suo design nella sua fase.
 

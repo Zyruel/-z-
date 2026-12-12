@@ -234,6 +234,20 @@ Per il motore (proposta di Claude, da fare su `dev-core`): `SidebarRow` con un'o
 Oggi il motore lascia sempre lo spazio dell'icona e [z]t lo toglie con un `indent` negativo
 (`app/z-t/barra.cpp`).
 
+### [z]t, servizi e app di avvio: le strade non prese (12/12/2026, prompt 076)
+
+Zyruel il 12/12 ha scelto per i Servizi Nome, Stato, Avvio e PID di predefinito, le parole
+"Avviato" e "Fermo", avvia, ferma e riavvia senza cambiare il tipo di avvio, e per le App di avvio
+l'interruttore che si cambia con un clic e con Spazio (`docs/z-t/DESIGN.md` §7), con i motivi
+proposti da Claude. Non scelti:
+
+- **Le colonne del task manager di Windows** (Nome breve, PID, Descrizione, Stato, Gruppo), o le
+  quattro scelte più la Descrizione.
+- **"In esecuzione" e "Arrestato"**, le parole di Windows.
+- **Cambiare il tipo di avvio** (Automatico, Manuale, Disabilitato) con un sottomenu a scelta sola
+  come Priorità, solo con i diritti: da riprendere in una fase sua.
+- **L'interruttore solo dal menu** (Abilita/Disabilita), come Windows.
+
 ### [z]t, i file aperti: le strade non prese (12/12/2026, prompt 075)
 
 Zyruel il 12/12 ha scelto il filtro con un percorso più il trascinamento, la sezione dei file aperti

@@ -14,15 +14,7 @@ static const wchar_t kClosingText[] = L"Chiusura…";
 
 // --- i bersagli ------------------------------------------------------------------------------------
 // Le righe selezionate che si vedono; senza selezione quella del cursore. alive: senza i processi già finiti
-static std::vector<uint32_t> actRows(bool alive) {
-    std::vector<uint32_t> t;
-    tableSelEach(A, [&](uint32_t r) { if (!alive || !A.procs[r].gone) t.push_back(r); });
-    if (t.empty() && A.sel >= 0 && A.sel < (int)A.view.size()) {
-        uint32_t r = A.view[(size_t)A.sel];
-        if (!alive || !A.procs[r].gone) t.push_back(r);
-    }
-    return t;
-}
+static std::vector<uint32_t> actRows(bool alive) { return partSelRows(A.procs, alive); }
 
 // Un processo nato da un altro: stesso padre e avviato dopo di lui. Un PID riusato non è un figlio: il
 // processo che ha preso il PID di un padre morto è nato dopo, ma suo padre è quello di prima, e un
@@ -158,6 +150,7 @@ static void actConfirmCheck() {
 // motore; "Chiusura…" non è una conferma, e il mouse non la tocca
 static void actHover(int vi) {
     if (!confirmIs(CONFIRM_PROC)) return;
+    if (!procsShown()) vi = -1; // le righe di un'altra parte non sono processi
     confirmHover(vi >= 0 && A.procs[A.view[(size_t)vi]].act == ACT_CONFIRM ? CONFIRM_PROC : -1);
     if (confirmIs(CONFIRM_PROC)) return;
     for (Proc& p : A.procs) if (p.act == ACT_CONFIRM) p.act = ACT_NONE;
@@ -263,7 +256,7 @@ struct ActDone {
     double ms = 0;               // kind 2: quanto ha impiegato il thread
 };
 ZF_WORK(WM_APP_ACTDONE, ActDone)
-struct ActReq { HWND hwnd; std::wstring path, name; bool elevated = false; };
+struct ActReq { HWND hwnd; std::wstring path, name; bool elevated = false; int part = PART_PROCS; }; // part: la richiesta dei diritti
 
 // NtSuspendProcess e NtResumeProcess aspettano che ogni thread del processo si fermi o riparta: con molti
 // processi, o uno con molti thread, il thread dell'interfaccia resterebbe fermo. Quindi su un thread, con
@@ -469,6 +462,11 @@ static void elevateRun(std::unique_ptr<ActReq> r) {
     wchar_t exe[MAX_PATH * 2];
     DWORD n = GetModuleFileNameW(nullptr, exe, MAX_PATH * 2);
     std::wstring args = L"--dopo=" + std::to_wstring(GetCurrentProcessId());
+    if (r->part == PART_SVC) args += L" --parte=servizi"; // la stessa parte (DESIGN §5)
+    if (r->part == PART_RUN) args += L" --parte=avvio";
+#ifdef ZF_DEV
+    if (!g_runTest.empty()) args += L" --avvio-prova=" + g_runTest; // la prova resta sulle sue chiavi
+#endif
     if (!r->path.empty()) { // il filtro tra virgolette: un backslash vale come escape solo davanti a una virgoletta (o alla chiusura)
         std::wstring f;
         size_t bs = 0;
@@ -496,7 +494,7 @@ static bool g_elevating = false; // la richiesta di Windows è aperta: una secon
 static void actElevate() {
     if (A.elevated) { notice(L"[z]t ha già i diritti di amministratore", true); return; }
     if (g_elevating) return;
-    std::unique_ptr<ActReq> r(new ActReq{ A.hwnd, A.filter, L"" });
+    std::unique_ptr<ActReq> r(new ActReq{ A.hwnd, A.filter, L"", false, A.part });
     if (workStart<elevateRun>(r)) g_elevating = true;
     else notice(L"Impossibile chiedere i diritti (errore " + std::to_wstring(GetLastError()) + L")", false);
 }
@@ -517,34 +515,64 @@ static void onActDone(ActDone* raw) {
 }
 
 // --- copia -------------------------------------------------------------------------------------------------
-// Le righe scelte come testo: il nome e le colonne che si vedono, nell'ordine dello schermo, separate da
-// tabulazioni (un foglio di calcolo le mette in colonne), una riga per processo
+// Le righe scelte come testo (partCopy, servizi.cpp)
 static void actCopy() {
-    std::wstring s;
     wchar_t buf[32];
-    int n = 0;
-    for (uint32_t r : actRows(false)) {
+    partCopy(actRows(false), kColOrder, [&](uint32_t r, int c, std::wstring& s) {
         const Proc& p = A.procs[r];
-        s += p.name;
-        for (int c : kColOrder) {
-            if (A.colWd[c] <= 0) continue;
-            s += L'\t';
-            if (const std::wstring* t = procString(p, c)) { s += *t; continue; } // un testo si copia intero, non come si disegna
-            int len;
-            const wchar_t* v = procText(p, c, buf, len);
-            if (len) s.append(v, (size_t)len);
-        }
-        s += L"\r\n";
-        n++;
-    }
-    if (!n) return;
-    clipSetText(new ClipSet{ A.hwnd, std::move(s), n == 1 ? L"Riga copiata" : L"Righe copiate", L"Impossibile copiare le righe" });
+        if (c < 0) { s += p.name; return; }
+        if (const std::wstring* t = procString(p, c)) { s += *t; return; } // un testo si copia intero, non come si disegna
+        int len;
+        const wchar_t* v = procText(p, c, buf, len);
+        if (len) s.append(v, (size_t)len);
+    });
 }
 
 // --- il menu -------------------------------------------------------------------------------------------------
 // Per "Priorità" e "Affinità" un secondo menu prende il posto del primo, come "Raggruppa per…" in [z]f
 static const Proc* menuProc() {
     return A.sel >= 0 && A.sel < (int)A.view.size() ? &A.procs[A.view[(size_t)A.sel]] : nullptr;
+}
+
+// Le voci dei Servizi (DESIGN §7): Avvia, Ferma, Riavvia solo se cambiano qualcosa sulle righe scelte; Vai
+// al processo per il servizio del cursore; i diritti se mancano (senza, le azioni danno l'avviso)
+static void menuSvcRows() {
+    bool start = false, stop = false;
+    for (uint32_t r : svcRows(true)) {
+        start = start || svcActChanges(A.svcs[r], SVA_START);
+        stop = stop || svcActChanges(A.svcs[r], SVA_STOP);
+    }
+    const Svc* v = A.sel >= 0 && A.sel < (int)A.view.size() ? &A.svcs[A.view[(size_t)A.sel]] : nullptr;
+    if (start) menuAdd(L"Avvia", CMD_SVC_START);
+    if (stop) {
+        menuAdd(L"Ferma", CMD_SVC_STOP);
+        menuAdd(L"Riavvia", CMD_SVC_RESTART);
+    }
+    if (start || stop) menuSep();
+    menuAdd(L"Vai al processo", CMD_GOTO_PROC, v && v->pid && !v->gone);
+    menuAdd(L"Copia", CMD_COPY, v != nullptr);
+    if (!A.elevated) {
+        menuSep();
+        menuAdd(L"Riavvia come amministratore", CMD_ELEVATE);
+    }
+}
+
+// Le voci delle App di avvio (DESIGN §7): Accendi e Spegni solo se cambiano qualcosa sulle righe scelte
+// (senza diritti anche sulle voci di tutti: l'azione dà l'avviso dei diritti)
+static void menuRunRows() {
+    bool on = false, off = false;
+    for (uint32_t r : runRows(true)) {
+        on = on || !A.runs[r].on;
+        off = off || A.runs[r].on;
+    }
+    if (on) menuAdd(L"Accendi", CMD_RUN_ON);
+    if (off) menuAdd(L"Spegni", CMD_RUN_OFF);
+    if (on || off) menuSep();
+    menuAdd(L"Copia", CMD_COPY, A.sel >= 0 && A.sel < (int)A.view.size());
+    if (!A.elevated) {
+        menuSep();
+        menuAdd(L"Riavvia come amministratore", CMD_ELEVATE);
+    }
 }
 
 static void menuRows(float x, float y, bool fromKeyboard, double t0) {
@@ -556,6 +584,8 @@ static void menuRows(float x, float y, bool fromKeyboard, double t0) {
     m.kind = MENU_ROWS;
     m.target = -1;
     m.hot = -1; // da tastiera la prima voce attiva, mai quella che il mouse aveva in un menu di prima
+    if (A.part == PART_SVC) { menuSvcRows(); menuPlace(x, y, fromKeyboard, t0); return; }
+    if (A.part == PART_RUN) { menuRunRows(); menuPlace(x, y, fromKeyboard, t0); return; }
     const Proc* p = menuProc();
     int rows = (int)actRows(true).size();
     bool one = rows <= 1;
@@ -649,14 +679,29 @@ static void menuOpenRows(int x, int y, bool fromKeyboard) {
 
 // Un comando, dal menu o dalla tastiera (kKeys): lo stesso codice
 static void runCmd(int id) {
+    // Le azioni sui processi valgono solo in Processi, quelle sui servizi solo in Servizi: la vista è delle righe
+    // della parte che si vede. Copia vale per tutte. Il pannello di dettaglio c'è solo in Processi: Alt+P altrove
+    // lo aprirebbe o chiuderebbe senza vederlo
+    bool procCmd = id == CMD_CLOSE || id == CMD_TREE || id == CMD_SUSPEND || id == CMD_RESUME || id == CMD_EFFICIENCY ||
+                   id == CMD_OPEN_PATH || id == CMD_DETAIL;
+    bool svcCmd = id == CMD_SVC_START || id == CMD_SVC_STOP || id == CMD_SVC_RESTART || id == CMD_GOTO_PROC;
+    bool startCmd = id == CMD_RUN_ON || id == CMD_RUN_OFF || id == CMD_RUN_TOGGLE;
+    if ((procCmd && !procsShown()) || (svcCmd && A.part != PART_SVC) || (startCmd && A.part != PART_RUN)) return;
     switch (id) {
+    case CMD_RUN_ON: runSet(runRows(true), true); break;
+    case CMD_RUN_OFF: runSet(runRows(true), false); break;
+    case CMD_RUN_TOGGLE: runToggle(); break;
+    case CMD_SVC_START: svcAct(SVA_START); break;
+    case CMD_SVC_STOP: svcAct(SVA_STOP); break;
+    case CMD_SVC_RESTART: svcAct(SVA_RESTART); break;
+    case CMD_GOTO_PROC: svcGotoProc(); break;
     case CMD_CLOSE: actCloseCmd(false); break;
     case CMD_TREE: actCloseCmd(true); break;
     case CMD_SUSPEND: actSuspend(false); break;
     case CMD_RESUME: actSuspend(true); break;
     case CMD_EFFICIENCY: actEfficiency(); break;
     case CMD_OPEN_PATH: actOpenPath(); break;
-    case CMD_COPY: actCopy(); break;
+    case CMD_COPY: if (A.part == PART_SVC) svcCopy(); else if (A.part == PART_RUN) runCopy(); else actCopy(); break;
     case CMD_ELEVATE: actElevate(); break;
     case CMD_DETAIL: detailToggle(); break;
     case CMD_SIDEBAR: // la barra laterale si nasconde e torna larga com'era (Deciso con Zyruel il 12/12/2026, come in [z]f)
@@ -690,7 +735,7 @@ static void appMenuExec(int i) {
     if (id == CMD_PRIO_MENU) { menuPrio(x, y, key, nowMs()); return; }
     if (id == CMD_AFF_MENU) { menuAff(x, y, key, nowMs()); return; }
     if (id == CMD_GROUP_MENU) { menuGroups(x, y, key, nowMs()); return; }
-    if (m.kind == MENU_HEADER && id >= M_COLUMN && id < M_COLUMN + COL_COUNT) { menuClose(); colToggle(id - M_COLUMN); return; }
+    if (m.kind == MENU_HEADER && id >= M_COLUMN && id < M_COLUMN + partCols().n) { menuClose(); colToggle(id - M_COLUMN); return; }
     menuClose();
     runCmd(id);
 }

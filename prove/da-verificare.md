@@ -11,6 +11,19 @@ schermo (`/prove-schermo`) o con gli script. Le voci vecchie si segnano quando u
 le incontra. Le idee per dopo sono in `docs/z-f/idee.md`, le piccole cose da sistemare in
 `docs/z-f/da-sistemare.md`; le versioni vecchie sono in `build\` (`z-f-0.N.exe`).
 
+## [z]t: Servizi e App di avvio (prompt 076, z-t-dev, dicembre 2026)
+
+Provati il 12/12 con i messaggi (il piano 076, fase 4): imbuti, filtro su Stato a ordine fermo con i
+tasti, avvio con `--parte=`. Da provare con il mouse vero (i messaggi non tengono il cursore sulla
+finestra):
+- Servizi, filtro Stato "Avviato" e gruppi per Avvio, il mouse sulla tabella: si ferma un servizio dal
+  menu; la riga resta finché il mouse è sulla tabella; un clic su un'intestazione di gruppo chiude e
+  apre solo quel gruppo, senza far sparire il servizio fermato; uscendo dalla tabella sparisce.
+- App di avvio, lo stesso con il filtro Stato "Accesa" e un clic sull'interruttore.
+- Lasciato qualche minuto sui Servizi, con processi che nascono e finiscono (una compilazione):
+  tornando su Processi il cursore è sullo stesso processo, la selezione è la stessa, nessuna riga
+  sbiadita di processi finiti mentre si era via.
+
 ## [z]t: la barra laterale con Processi e i totali (prompt 095, z-t-dev, dicembre 2026)
 
 Provato il 12/12 dalla sessione, senza toccare il PC (`prove\finestra-prova.py`, solo messaggi, 291–298

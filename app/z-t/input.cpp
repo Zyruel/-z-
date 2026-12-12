@@ -12,6 +12,7 @@ static Shortcut kKeys[] = {
     { { K(CMD_OPEN_PATH, KC, VK_RETURN) }, L"Apri la cartella del processo" },
     { { K(CMD_DETAIL, KA, 'P') }, L"Mostra o nasconde il pannello di dettaglio" },
     { { K(CMD_SIDEBAR, KC, 'B') }, L"Mostra o nasconde la barra laterale" },
+    { { { L"Spazio", CMD_RUN_TOGGLE } }, L"Accende o spegne le app di avvio scelte" }, // a mano: con un filtro scritto è uno spazio
     { { { L"Digitare", 0 } }, L"Filtra per nome o PID; un percorso (C:\\…): chi lo tiene aperto" },
     { { { L"Trascinare un file", 0 } }, L"Mostra chi lo tiene aperto" },
     { { { L"Esc", CMD_FILTER_CLEAR } }, L"Svuota il filtro; di nuovo, quelli delle colonne" }, // a mano (dipende dal contesto), con l'id per shortcutsOf
@@ -32,7 +33,7 @@ static bool inList(int x, int y) { return !statsCovers(x, y) && y >= A.listTop &
 static bool inTable(int x, int y) { return inHead(x, y) || inList(x, y); }
 // Il punto è sulla domanda "Terminare?" di una riga (DESIGN §5: anche un clic la conferma)
 static bool procAskAt(int x, int y) {
-    int vi = rowAt(x, y);
+    int vi = procsShown() ? rowAt(x, y) : -1;
     return vi >= 0 && A.procs[A.view[(size_t)vi]].act == ACT_CONFIRM && confirmAt((float)x, A.nameEnd, kConfirmText);
 }
 // Lo scudo dei diritti nella barra in fondo, com'era nell'ultimo frame
@@ -68,7 +69,7 @@ struct ProcEdges {
     bool before(int b) { return b == EDGE_SIDE; }
     void set(int b, float w) {
         if (b == EDGE_SIDE) sidebarWidthSet(w);
-        else tableColSetWidth(A, b, w, tableColMax(kCols, A, b, A.nameRoom));
+        else tableColSetWidth(A, b, w, tableColMax(partCols(), A, b, A.nameRoom));
         layout();
     }
     void aside(int) {}
@@ -80,7 +81,7 @@ struct ProcEdges {
 // Il filtro è cambiato: la vista da capo, il cursore sul primo, in cima
 static void filterChanged() {
     actCancel();
-    holdCheck(false); // un percorso: chi lo tiene aperto (la vista resta vuota finché non lo si sa)
+    if (procsShown()) holdCheck(false); // un percorso: chi lo tiene aperto (la vista resta vuota finché non lo si sa)
     int none = -1;
     A.sel = 0;
     A.scrollY = A.scrollTarget = 0;
@@ -97,7 +98,7 @@ static void filterChanged() {
 static void sortBy(int c) {
     actCancel();
     if (A.sortCol == c) A.sortDesc = !A.sortDesc;
-    else { A.sortCol = c; A.sortDesc = kCols[c].desc; }
+    else { A.sortCol = c; A.sortDesc = partCols()[c].desc; }
     tableRebuild(true);
     tableEnsureVisible(A, A);
     settingsSave();
@@ -178,13 +179,15 @@ static void mouseUpdate(int x, int y) {
     }
     int h = x >= 0 ? rowAt(x, y) : -1;
     int gh = x >= 0 ? groupAt(x, y) : -1;
-    int b = x >= 0 && inHead(x, y) ? tableColBorderAt(kCols, A, x, UI.padX) : -1;
+    const TableCols& cols = partCols();
+    int b = x >= 0 && inHead(x, y) ? tableColBorderAt(cols, A, x, UI.padX) : -1;
     // L'imbuto del filtro compare sulla colonna sotto il mouse (colFltHead), e l'imbuto stesso sotto il
     // mouse dipende da quello: prima l'uno, poi l'altro (core/table-cols.cpp, tableGlyphShown)
-    int fh = x >= 0 && b < 0 && inHead(x, y) ? tableFilterHeadAt(kCols, A, A, headBox(), x, y, UI.padX) : -1;
+    int fh = x >= 0 && b < 0 && inHead(x, y) ? tableFilterHeadAt(cols, A, A, headBox(), x, y, UI.padX) : -1;
     bool fhChanged = fh != A.colFltHead;
     A.colFltHead = fh;
-    int fg = x >= 0 && inHead(x, y) ? tableGlyphAt(kCols, A, A, A, headBox(), x, y, UI.padX, colFltMenu()) : -1;
+    int fg = x >= 0 && inHead(x, y) ? tableGlyphAt(cols, A, A, A, headBox(), x, y, UI.padX, colFltMenu()) : -1;
+    sidebarHoverSet(x >= 0 ? sidePartAt(x, y) : -1); // le voci delle parti
     bool fc = x >= 0 && tableFilterClearAt(A, x, y);
     bool sh = x >= 0 && shieldAt(x, y);
     bool eh = x >= 0 && detEdgeAt(x, y);
@@ -237,7 +240,7 @@ static void tipMouseMove(int x, int y) {
     int kind = 0, index = -1;
     // Il bordo della barra per primo: la sua fascia entra nell'intestazione, dove il clic trascina il bordo
     if (!statsCovers(x, y) && sidebarEdgeAt(x, y)) kind = TIP_SIDE_EDGE;
-    else if (!statsCovers(x, y) && !tableTipHeadAt(kCols, A, A, A, headBox(), x, y, UI.padX, colFltMenu(), kind, index)) {
+    else if (!statsCovers(x, y) && !tableTipHeadAt(partCols(), A, A, A, headBox(), x, y, UI.padX, colFltMenu(), kind, index)) {
         if (tableFilterFieldAt(A, x, y)) kind = TIP_TABLE_FILTER;
         else if (shieldAt(x, y)) kind = TIP_SHIELD;
         else if (detEdgeAt(x, y)) kind = TIP_DET_EDGE;
@@ -250,7 +253,7 @@ static void tipMouseMove(int x, int y) {
         else if (int ti = sideTotalAt(x, y); ti >= 0) { kind = TIP_TOTAL; index = ti; } // che cosa conta e su che cosa si misura la barra
         else if (A.detW <= 0) { // con il pannello che si vede dice già tutto
             int vi = rowAt(x, y);
-            if (vi >= 0) { kind = TIP_PROC; index = (int)A.view[(size_t)vi]; } // la riga di A.procs: l'indice della vista cambia con l'ordine
+            if (vi >= 0) { kind = procsShown() ? TIP_PROC : A.part == PART_RUN ? TIP_RUN : TIP_SVC; index = (int)A.view[(size_t)vi]; } // la riga di A.procs (A.svcs, A.runs): l'indice della vista cambia con l'ordine
         }
     }
     tipTrack(x, y, kind, index, nullptr);
@@ -263,6 +266,7 @@ static void onSetLoad(SetLoad* L); // main.cpp
 static double g_menuClickAt = -1e18; // l'ultimo clic su un menu (dopo, il doppio clic non conta)
 static bool g_menuKeepOpen = false;  // quel clic era su una voce a spunta e il menu è rimasto aperto: il secondo clic conta
 static UINT g_menuKeyHeld = 0;       // il tasto che ha appena chiuso il menu: le sue ripetizioni e il suo WM_CHAR (Spazio) non agiscono
+static bool g_runSpace = false;      // lo Spazio ha cambiato le App di avvio: il suo WM_CHAR non va nel filtro
 static bool g_menuKeyClosed = false; // il tasto Menu ha chiuso il menu: il suo WM_CONTEXTMENU al rilascio non lo riapre
 
 // Con il menu aperto il mouse non aggiorna hover e ordine fermo (WM_MOUSEMOVE esce prima): chiuso il menu si
@@ -284,6 +288,10 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     case WM_APP_EXTRA: onExtra((ExtraRes*)lp); return 0;
     case WM_APP_ACTDONE: onActDone((ActDone*)lp); return 0;
     case WM_APP_HOLD: onHold((HoldRes*)lp); return 0;
+    case WM_APP_SVCS: onSvcs((SvcSnap*)lp); return 0;
+    case WM_APP_SVCDONE: onSvcDone((SvcDone*)lp); return 0;
+    case WM_APP_RUNS: onRuns((RunSnap*)lp); return 0;
+    case WM_APP_RUNDONE: onRunDone((RunDone*)lp); return 0;
     case WM_DROPFILES: { // un file trascinato (anche da [z]f): il suo percorso nel filtro, e chi lo tiene aperto subito
         // DragQueryFileW è di shell32, a caricamento ritardato: il primo file trascinato la carica qui, sul
         // thread dell'interfaccia (inevitabile: l'HDROP è di questo messaggio); il registro dei messaggi lenti lo misura
@@ -297,6 +305,7 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         }
         DragFinish(drop);
         if (p.empty()) { if (len) notice(L"Percorso troppo lungo da cercare", false); return 0; } // 0: niente di trascinato
+        partShow(PART_PROCS); // chi tiene aperto un file sono processi
         A.filter = p;
         holdCheck(true);
         filterChanged();
@@ -379,29 +388,38 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             }
             if (detailDragStart(x, y)) return 0;
             if (detLinkClick(x, y, dbl)) return 0;
+            if (int pa = sidePartAt(x, y); pa >= 0) { if (!dbl) partShow(pa); return 0; } // una parte: la sua tabella
         }
         if (inHead(x, y)) {
-            int b = tableColBorderAt(kCols, A, x, UI.padX);
+            const TableCols& cols = partCols();
+            int b = tableColBorderAt(cols, A, x, UI.padX);
             if (b > 0) {
                 ProcEdges e;
-                if (dbl) tableColFit(kCols, A, A, A, ProcRows{ A.procs }, e, b, UI.padX);
+                if (dbl) partRows([&](const auto& rows) { tableColFit(cols, A, A, A, rows, e, b, UI.padX); });
                 else tableDragStart(A, e, b, x, y);
                 return 0;
             }
             if (dbl) return 0; // il secondo clic non rimette l'ordine di prima né riapre il menu
-            if (int fg = tableGlyphAt(kCols, A, A, A, headBox(), x, y, UI.padX, colFltMenu()); fg >= 0) { // l'imbuto: il filtro della colonna
-                menuOpenFilter(fg, tableGlyphBox(kCols, A, A, headBox(), fg, UI.padX).x);
+            if (int fg = tableGlyphAt(cols, A, A, A, headBox(), x, y, UI.padX, colFltMenu()); fg >= 0) { // l'imbuto: il filtro della colonna
+                menuOpenFilter(fg, tableGlyphBox(cols, A, A, headBox(), fg, UI.padX).x);
                 g_menuClickAt = nowMs(); // il secondo clic di un doppio clic non chiude il menu appena aperto
                 g_menuKeepOpen = false;
                 return 0;
             }
-            sortBy(tableColAt(kCols, A, x, UI.padX));
+            sortBy(tableColAt(cols, A, x, UI.padX));
             return 0;
         }
         if (!statsCovers(x, y) && tableScrollBarDown(A, A, x, y)) return 0; // sulla traccia il cursore salta lì e si prende
         int vi = rowAt(x, y);
         bool ctrl = (wp & MK_CONTROL) != 0;
-        if (vi >= 0) { if (!(dbl && ctrl)) rowClick(vi, ctrl, (wp & MK_SHIFT) != 0); } // Ctrl: il secondo clic non la ritoglie
+        if (vi >= 0) {
+            if (!(dbl && ctrl)) rowClick(vi, ctrl, (wp & MK_SHIFT) != 0); // Ctrl: il secondo clic non la ritoglie
+            // Il PID di un servizio porta al suo processo (DESIGN §7): il doppio clic sulla cella
+            if (dbl && !ctrl && A.part == PART_SVC && tableColAt(kSvcCols, A, x, UI.padX) == SC_PID) svcGotoProc();
+            // L'interruttore di un'app di avvio (DESIGN §7): ogni clic lo cambia, solo sulla sua riga (anche il
+            // secondo di un doppio clic: torna com'era, come un interruttore di Windows)
+            if (!ctrl && !(wp & MK_SHIFT) && runSwitchAt(vi, x)) runSet({ A.view[(size_t)vi] }, !A.runs[A.view[(size_t)vi]].on);
+        }
         else if (int gh = groupAt(x, y); gh >= 0) { if (!dbl) groupToggle(gh); } // il secondo clic non lo rimette com'era
         else if (tableFilterClearAt(A, x, y)) { A.filter.clear(); filterChanged(); }
         return 0;
@@ -434,7 +452,7 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         ScreenToClient(hwnd, &c);
         if (UI.menu.open) return 0;
         if (inHead(c.x, c.y)) { menuOpenHeader((float)c.x, (float)c.y); return 0; } // le colonne e il raggruppamento
-        if (inList(c.x, c.y) && !statsCovers(c.x, c.y)) menuOpenRows(c.x, c.y, false);
+        if (inList(c.x, c.y) && !statsCovers(c.x, c.y)) menuOpenRows(c.x, c.y, false); // quello della parte che si vede (menuRows)
         return 0;
     }
     case WM_MOUSEWHEEL: {
@@ -453,7 +471,11 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         ScreenToClient(hwnd, &pt);
         float lines = (float)GET_WHEEL_DELTA_WPARAM(wp) / WHEEL_DELTA;
         // Sopra la barra laterale scorre quella, se il contenuto non ci sta (finestra bassa)
-        if (!appBusy() && !statsCovers(pt.x, pt.y) && sidebarWheel(pt.x, pt.y, lines, sideContentH())) return 0;
+        // La voce che arriva sotto il mouse fermo prende l'hover (DESIGN comune §7): il motore lo lascia all'app
+        if (!appBusy() && !statsCovers(pt.x, pt.y) && sidebarWheel(pt.x, pt.y, lines, sideContentH())) {
+            sidebarHoverSet(sidePartAt(pt.x, pt.y));
+            return 0;
+        }
         // La metà della fascia del bordo che entra nella tabella (che inTable esclude) scorre la tabella
         bool onTable = inTable(pt.x, pt.y) || (!statsCovers(pt.x, pt.y) && sidebarEdgeAt(pt.x, pt.y) && pt.x >= UI.sidebar.w &&
                                                pt.y >= A.headY && pt.y < A.listTop + A.listH);
@@ -509,6 +531,13 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             return 0;
         }
         if (cmd) { runCmd(cmd); return 0; }
+        // Spazio accende o spegne le App di avvio scelte (DESIGN §7); con un filtro scritto è uno spazio del
+        // filtro ("google chrome"). Tenuto premuto non le cambia di continuo
+        if (vk == VK_SPACE && A.part == PART_RUN && !mods && A.filter.empty()) {
+            if (!repeat) runToggle();
+            g_runSpace = true;
+            return 0;
+        }
         if (vk == VK_APPS) { menuOpenRows(0, 0, true); return 0; } // (Maiusc+F10 è un tasto di sistema: WM_SYSKEYDOWN)
         // Solo Ctrl: con AltGr (Ctrl+Alt) quei tasti scrivono un carattere
         if (mods == KC && (vk == VK_OEM_PLUS || vk == VK_ADD)) { fontSizeStep(1); return 0; }
@@ -540,6 +569,7 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     case WM_CHAR: { // digitare filtra (DESIGN §4)
         wchar_t c = (wchar_t)wp;
         if (g_menuKeyHeld == VK_SPACE && c == L' ') return 0; // lo Spazio che ha scelto una voce del menu
+        if (g_runSpace) { g_runSpace = false; if (c == L' ') return 0; } // lo Spazio dell'interruttore
         if (g_menuKeyHeld && (lp & (1 << 30))) return 0;      // le ripetizioni di un tasto che ha chiuso il menu (WM_CHAR ha il bit 30 come WM_KEYDOWN)
         if (appBusy() || UI.menu.open || c < 32 || c == 127) return 0;
         if (GetKeyState(VK_CONTROL) < 0 && GetKeyState(VK_MENU) >= 0) return 0; // Ctrl sì, AltGr (Ctrl+Alt) no: scrive @, #, €
@@ -615,6 +645,7 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         devFrameStats(); // core/loop.cpp: i tempi dei frame, riassunti nel registro
 #endif
         if (A.reader) workEveryStop(*A.reader);
+        if (A.svcReader) workEveryStop(*A.svcReader);
         workDrain(hwnd, WM_APP, WM_APP_LAST); // i risultati ancora in coda, liberati senza eseguirli
         PostQuitMessage(0);
         return 0;
@@ -630,7 +661,11 @@ static void appInput(UINT, WPARAM, LPARAM) {}
 // Ridotta a icona non si legge niente; al ripristino una lettura subito (DESIGN §2)
 static void appResized() {
     bool mini = IsIconic(UI.hwnd) != 0;
-    if (mini != A.minimized) { A.minimized = mini; procsPause(mini); }
+    if (mini != A.minimized) {
+        A.minimized = mini;
+        procsPause(mini);
+        if (A.svcReader) workEveryPause(*A.svcReader, mini);
+    }
     layout();
 }
 static void appDpiChanged() { layout(); }
@@ -652,11 +687,22 @@ static void appStatsRows(StatsRows& s, int part) {
         s.row2(L"colonne lente (thread)", A.exMs, A.exMax);          // descrizione, utente, riga di comando: una volta per processo
         s.row2(L"colonne lente (interfaccia)", A.exUiMs, A.exUiMax); // un lotto preso dal thread dell'interfaccia
         s.row(L"filtro (menu)", L"%.2f ms%s", A.colFltMenuMs, L"");
+        s.head(L"Servizi");
+        s.rowf(L"servizi", L"%d · avviati %d", (int)A.svcs.size(), A.svcLive);
+        s.row2(L"lettura (thread)", A.svcMs, A.svcMax);
+        s.row2(L"configurazione (thread)", A.svcCfgMs, A.svcCfgMax); // dei servizi nuovi, con la parte che si vede
+        s.row2(L"presa (interfaccia)", A.svcMergeMs, A.svcMergeMax);
+        s.row2(L"azione (thread)", A.svcActMs, A.svcActMax); // Avvia, Ferma, Riavvia: Riavvia aspetta il servizio
+        s.head(L"App di avvio");
+        s.rowf(L"app di avvio", L"%d · accese %d", (int)A.runs.size(), A.runLive);
+        s.row2(L"lettura (thread)", A.runMs, A.runMax); // registro, cartelle, la versione di ogni exe
+        s.row2(L"presa (interfaccia)", A.runMergeMs, A.runMergeMax);
+        s.row2(L"accendi, spegni (thread)", A.runSetMs, A.runSetMax);
     } else if (part == STATS_STARTUP) {
         s.row(L"prima lettura", L"%.1f ms%s", A.firstReadAt, L"");
     }
 }
-static void appStatsReset() { A.readMax = A.mergeMax = A.actMax = A.susMax = A.detMax = A.detDrawMax = A.optMax = A.exMax = A.exUiMax = A.holdMax = A.sysMax = 0; } // F12 si apre o si chiude: i peggiori da capo
+static void appStatsReset() { A.readMax = A.mergeMax = A.actMax = A.susMax = A.detMax = A.detDrawMax = A.optMax = A.exMax = A.exUiMax = A.holdMax = A.sysMax = A.svcMax = A.svcCfgMax = A.svcMergeMax = A.svcActMax = A.runMax = A.runMergeMax = A.runSetMax = 0; } // F12 si apre o si chiude: i peggiori da capo
 static bool appTitleHit(int, int) { return false; }
 // Nella barra del titolo il tooltip della tabella non resta; col mouse già sceso nell'area client
 // (A.mx valido: WM_NCMOUSELEAVE arriva dopo il suo primo movimento) non si tocca quello appena partito
@@ -743,11 +789,10 @@ static bool appTipBuild() {
         // filtro scritto con l'ordine fermo) e l'indice di quando il mouse si è fermato essere di un altro
         if (T.index < 0 || T.index >= (int)A.groups.size() || groupAt(T.mx, T.my) != T.index) return false;
         const Group& g = A.groups[(size_t)T.index];
-        ProcRows rows{ A.procs };
         T.rows.clear();
-        T.title = rows.label(A.groupCol, g.v);
-        if (A.groupCol == COL_NAME && g.v.text.find(L'\\') != std::wstring::npos) tipRow(L"Percorso", g.v.text); // il gruppo App è un exe: dove sta
-        tipRow(L"Processi", withThousands((uint64_t)g.total));
+        partRows([&](const auto& rows) { T.title = rows.label(A.groupCol, g.v); });
+        if (procsShown() && A.groupCol == COL_NAME && g.v.text.find(L'\\') != std::wstring::npos) tipRow(L"Percorso", g.v.text); // il gruppo App è un exe: dove sta
+        tipRow(procsShown() ? L"Processi" : A.part == PART_RUN ? L"App di avvio" : L"Servizi", withThousands((uint64_t)g.total));
         tipRow(L"", g.closed ? L"Clic: apri il gruppo" : L"Clic: chiudi il gruppo");
         A.tipGroup = g.v; // ciò che mostra, per tipGroupFollow
         A.tipGroupTotal = g.total;
@@ -758,11 +803,19 @@ static bool appTipBuild() {
         if (T.index < 0 || T.index >= TOT_COUNT || sideTotalAt(T.mx, T.my) != T.index) return false;
         sideTotalTip(T.index);
         return true;
+    case TIP_SVC: return A.part == PART_SVC && svcTip(T.index);
+    case TIP_RUN: return A.part == PART_RUN && runTip(T.index);
     case TIP_SIDE_EDGE: sideEdgeTip(); return true;
-    case TIP_TABLE_SORT: return tableTipSort(kCols, A, T.index, TIP_MENU_GROUPS);
-    case TIP_TABLE_COLFILTER: return tableTipColFilter(kCols, A, ProcRows{ A.procs }, T.index, shortcutsOf(CMD_FILTER_CLEAR));
+    case TIP_TABLE_SORT: return tableTipSort(partCols(), A, T.index, TIP_MENU_GROUPS);
+    case TIP_TABLE_COLFILTER: {
+        bool ok = false;
+        partRows([&](const auto& rows) { ok = tableTipColFilter(partCols(), A, rows, T.index, shortcutsOf(CMD_FILTER_CLEAR)); });
+        return ok;
+    }
     case TIP_TABLE_FILTER:
-        tableTipFilter(A, L"Scrivi in qualsiasi punto per filtrare per nome o PID; un percorso, o un file trascinato, mostra chi lo tiene aperto", shortcutsOf(CMD_FILTER_CLEAR));
+        tableTipFilter(A, procsShown() ? L"Scrivi in qualsiasi punto per filtrare per nome o PID; un percorso, o un file trascinato, mostra chi lo tiene aperto"
+                                       : A.part == PART_RUN ? L"Scrivi in qualsiasi punto per filtrare per nome"
+                                                            : L"Scrivi in qualsiasi punto per filtrare per nome o PID", shortcutsOf(CMD_FILTER_CLEAR));
         return true;
     }
     return false;
@@ -775,25 +828,19 @@ static void notice(const std::wstring& text, bool info) {
 }
 
 // --- le chiavi di [z]t in impostazioni.txt (il file e il suo salvataggio sono del motore) -----------
-//   ordine=cpu             la colonna dell'ordinamento (nome, pid, cpu, memoria, io)
-//   ordine_decrescente=1   dal più grande
 //   dettaglio=1            il pannello di dettaglio si vede
 //   dettaglio_larghezza=320   la sua larghezza, a scala 100%
 //   file_aperti=1          la sezione dei file aperti del pannello è aperta
-//   colonne=pid,cpu,memoria,io   le colonne mostrate dopo Nome; gruppo=app   nessuno, app, utente, tipo (colonne.cpp)
+//   ordine, colonne, gruppo di ogni parte (servizi_ordine…): colonne.cpp
 // Le larghezze delle colonne (colonna_cpu=56…) le scrive e le legge il motore (core/table-cols.cpp)
 static void appSettingsText(std::string& d, std::string* shared) {
-    settingsPut(d, shared, "ordine", A.sortCol == COL_NAME ? "nome" : kCols[A.sortCol].key);
-    settingsPut(d, shared, "ordine_decrescente", A.sortDesc ? "1" : "0");
     settingsPut(d, shared, "dettaglio", A.detOn ? "1" : "0");
     settingsPut(d, shared, "dettaglio_larghezza", std::to_string(lroundf(A.detWidth)));
     settingsPut(d, shared, "file_aperti", A.filesOn ? "1" : "0");
     colsSettingsText(d, shared);
 }
 static void appSettingsApply(const std::wstring& k, const std::wstring& v) {
-    if (k == L"ordine") { int c = tableColByKey(kCols, v); A.sortCol = c > 0 ? c : COL_NAME; }
-    else if (k == L"ordine_decrescente") A.sortDesc = v == L"1";
-    else if (k == L"dettaglio") A.detOn = v != L"0";
+    if (k == L"dettaglio") A.detOn = v != L"0";
     else if (k == L"file_aperti") A.filesOn = v == L"1";
     else if (k == L"dettaglio_larghezza") {
         int n = _wtoi(v.c_str());

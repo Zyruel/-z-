@@ -277,25 +277,130 @@ Il registro `z-t-log.txt` scrive un giro sul thread oltre `LOG_READ` (8 ms), una
 le colonne lente (thread e interfaccia) e il menu del filtro, e a ogni apertura e chiusura azzera i
 peggiori (`statsToggle`, e `appStatsReset`).
 
+## Le parti
+
+- **Tre tabelle, una alla volta:** `A.part` (`PART_PROCS`, `PART_SVC`, `PART_RUN`) dice la parte che
+  si vede; ognuna ha una `PartTable` in `A.parts` con le cinque strutture della tabella del motore.
+  `partShow` (un clic sulla voce della barra laterale, `sidePartAt`) scambia le basi di `App` con
+  quelle salvate (`partSwap`), così il codice generico (frecce, selezione, scorrimento, filtro
+  scritto, bordi, menu delle colonne e del filtro, barra di scorrimento) resta com'è: le colonne
+  della parte sono `partCols()`, le righe `partRows(fn)` (una lambda generica che riceve
+  `ProcRows`, `SvcRows` o `RunRows`). Lo stato di una parte che non si vede si legge con
+  `partSt`/`partWin`.
+- **Il codice dei processi** che legge `A.view` (azioni, dettaglio, tooltip della riga, letture
+  lente) esce subito fuori da Processi (`procsShown()`). Fuori da Processi `onProcs` prende i dati
+  (`A.procs`, totali, conteggio) ma non rifà la vista: toglie i processi finiti e rimappa la tabella
+  salvata (`procsCompactHidden`: ore sui Servizi durante una compilazione farebbero crescere
+  `A.procs` senza fine), allunga `selFlags` e segna `procsStale`; tornando a Processi la vista si
+  rifà riordinata, come uscendo dalla tabella.
+  Il pannello di dettaglio c'è solo in Processi (`detailPlace` dà la larghezza intera alle altre).
+- **Ordine fermo** come nei processi (`frozen`): una voce nuova va in fondo, una sparita resta in
+  `C_FAINT` fino al riordino; con i gruppi o il filtro per Stato la vista non si rifà finché
+  l'ordine è fermo (`svcRebuild`, `runRebuild`). `partCompact` e `partViewRebuild` (template in
+  `servizi.cpp`) servono a tutte e due le parti.
+- **Impostazioni** per parte con un prefisso (`servizi_ordine`, `servizi_colonne`, `servizi_gruppo`,
+  `avvio_…`) e chiavi di colonna proprie (`servizio_pid`…); le larghezze le scrive il motore.
+  [z]t parte sempre su Processi; `--parte=servizi` e `--parte=avvio` (la richiesta dei diritti,
+  `elevateRun`) riaprono sulla parte, con il filtro di quella parte.
+
+### Servizi (`servizi.cpp`)
+
+- **La lettura** è un lavoro periodico (`WorkEvery`, `svcRead`), che parte dopo il primo frame
+  (`svcStart`): `EnumServicesStatusEx` (tutti i servizi Win32, con stato e PID) a ogni giro; la
+  configurazione (`QueryServiceConfig`: avvio, account, percorso; `QueryServiceConfig2`: avvio
+  ritardato e descrizione, già tradotta) una volta per servizio, e di tutti da capo a ogni apertura
+  della parte (`g_svcCfg`). Un giro al secondo con la parte che si vede, ogni `SVC_IDLE` (10 s)
+  altrimenti, solo per il numero degli avviati nella barra laterale (`svcShown`). Un servizio che
+  nega la configurazione senza diritti (McmSvc) resta "Non letto" e con le celle vuote.
+- **La presa** (`onSvcs`) mette i valori per nome; la selezione (della tabella che si vede o di
+  quella salvata) segue sempre il numero dei servizi.
+- **Le azioni** (Avvia, Ferma, Riavvia: `svcAct`, `svcActRun`, `onSvcDone`) su un thread con
+  `workStart`: `OpenService` con i soli diritti che servono, `StartService`,
+  `ControlService(SERVICE_CONTROL_STOP)`; Riavvia aspetta Fermo guardando ogni `SVC_POLL` fino a
+  `SVC_STOP_WAIT`. La riga dice subito "Avvio…"/"Arresto…" (`Svc::act`, `svcActHold` dentro
+  `onSvcs`) finché la lettura non dà lo stato nuovo o passano `SVC_HOLD` dalla fine del thread; chi
+  non riesce torna com'era. Gli errori in parole (`svcErrText`) con `notice`; senza diritti nessun
+  tentativo, l'avviso dei diritti. Il menu (`menuSvcRows`, `azioni.cpp`) mostra solo le azioni che
+  cambiano qualcosa sulle righe scelte.
+- **Vai al processo** (menu e doppio clic sulla cella PID): `partShow(PART_PROCS)` e `cursorTo` sul
+  processo con quel PID. **Copia** (`svcCopy`) come `actCopy`.
+
+*Misurato* (12/12/2026, build di prova MSVC, senza diritti, 292 servizi, 130–131 avviati; F12 e
+`--prova-avvio`):
+
+- un giro sul thread 0,94 ms (peggiore 1,26); con la configurazione di tutti, all'apertura della
+  parte, 88–92 ms (288 ms la prima volta a freddo); la configurazione dei soli servizi nuovi
+  0,03 ms;
+- la presa sull'interfaccia 0,07–0,09 ms (peggiore 0,18); con il gruppo Stato 0,11 ms, con il
+  gruppo Processo 0,22 ms (peggiore 0,24): l'ordine dei gruppi confronta i nomi dei processi da
+  una mappa PID → nome (`svcHosts`, `svcHostsUpdate`) invece di costruire le etichette a ogni
+  confronto, che dava 0,56 ms; il frame con la tabella dei servizi: preparazione 0,12–0,13 ms
+  (peggiore 0,29), fine disegno 0,23–0,31 ms (0,63);
+- il cambio di parte (`partShow`, con la vista che si rifà) sotto 0,81 ms, il messaggio più lento
+  di F12 durante i cambi;
+- `--parte=servizi`: il primo frame a 46–62 ms dall'avvio, come Processi (41–62 ms nella stessa
+  serie), ma senza righe; la tabella piena a **161–172 ms** (4 avvii), perché la prima lettura con
+  la parte aperta legge anche la configurazione di tutti. Il registro lo dice con "prova avvio:
+  parte piena".
+
+### App di avvio (`run.cpp`)
+
+- **La lettura** su un thread (`runRead`, `workStart`) dopo il primo frame (per il numero delle
+  accese), a ogni apertura della parte (`runAsk` da `partShow`: le voci cambiano quando si installa
+  qualcosa, e nessuno lo dice) e dopo ogni scrittura; una per volta (`runBusy`, `runAgain`). Cinque
+  sorgenti (`kRunSrc`): `Run` di HKCU, `Run` e `WOW6432Node\…\Run` di HKLM, le due cartelle
+  Esecuzione automatica (`SHGetKnownFolderPath`). Di ogni sorgente `StartupApproved` (`Run`, `Run32`,
+  `StartupFolder`): spenta = bit 0 del primo byte (`02…` accesa, `03…`+FILETIME spenta, `06…` accesa
+  su SecurityHealth); una voce senza valore è accesa, un valore senza voce si ignora.
+- **L'exe** dal comando (`runExeOf`: virgolette, fino a ".exe", `SearchPathW`), i collegamenti con
+  `IShellLink` (COM inizializzato sul thread); nome ed editore con `detVersion` (`dettaglio.cpp`), a
+  ogni lettura. Senza descrizione il nome è quello della voce, o del file senza ".lnk".
+- **La presa** (`onRuns`) riconosce una voce da sorgente e nome (`runById`); una voce che si sta
+  scrivendo (`busy`) tiene lo stato chiesto.
+- **L'interruttore** (`drawRunSwitch`, il disegno di quello delle opzioni di [z]f): clic (solo la
+  sua riga), Spazio (le righe scelte prendono lo stato opposto a quello del cursore; con un filtro
+  scritto Spazio scrive nel filtro), menu Accendi/Spegni (`menuRunRows`, solo se cambiano
+  qualcosa). `runSet` cambia subito la riga e scrive solo `StartupApproved` su un thread
+  (`runSetRun`); se non riesce la riga torna com'era. Voci di tutti senza diritti: l'avviso dei
+  diritti, niente tentativo.
+- **Le prove** non scrivono il registro vero: nella build di prova `--avvio-prova=<chiave>` sposta
+  le chiavi sotto `HKCU\Software\z-t-prova\<chiave>\HKCU|HKLM\…` e le cartelle nei valori
+  `cartella_utente`/`cartella_tutti` di quella chiave (`runKeyOf`, `runFolder`).
+
+*Misurato* (12/12/2026, build di prova MSVC, senza diritti, 22 voci vere e 6 di prova; F12 e
+`--prova-avvio`):
+
+- la lettura sul thread 461 ms la prima volta a freddo (con un gioco aperto), 69 ms la prima dopo
+  l'avvio, 14–21 ms a caldo: quasi tutta è la versione degli exe; la presa 0,03–0,05 ms; il
+  frame 0,17–0,19 ms di preparazione;
+- `--parte=avvio`: il primo frame a 52–60 ms dall'avvio, senza righe, la tabella piena a
+  **110–128 ms** (4 avvii).
+
+Il registro scrive una lettura dei servizi oltre `LOG_SVC` (200 ms), un'azione sui servizi oltre
+`LOG_SVC_ACT` (2 s), una lettura delle App di avvio oltre `LOG_RUN` (300 ms) e una scrittura oltre
+`LOG_RUN_SET` (200 ms); F12 ha le sezioni Servizi e App di avvio.
+
 ## Moduli
 
 | File | Cosa fa |
 | --- | --- |
 | `app/z-t/z-t.cpp` | unity build: i file di `core/` (con gli avvisi di funzioni inutilizzate spenti solo per loro, con zig) e i moduli di [z]t |
 | `app/z-t/id.h`, `risorse.h`, `z-t.rc` | nome, versione, prefisso dei tag, cartella dei dati; l'icona (per ora quella di [z]f) |
-| `app/z-t/messaggi.h` | i messaggi dei thread (`WM_APP_PROCS`, `WM_APP_SETLOAD`, `WM_APP_DETAIL`, `WM_APP_ACTDONE`, `WM_APP_EXTRA`, `WM_APP_HOLD`) |
+| `app/z-t/messaggi.h` | i messaggi dei thread (`WM_APP_PROCS`, `WM_APP_SETLOAD`, `WM_APP_DETAIL`, `WM_APP_ACTDONE`, `WM_APP_EXTRA`, `WM_APP_HOLD`, `WM_APP_SVCS`, `WM_APP_SVCDONE`, `WM_APP_RUNS`, `WM_APP_RUNDONE`) |
 | `app/z-t/theme.h` | misure e tempi di [z]t: larghezze delle colonne, periodi della lettura, soglie del registro |
-| `app/z-t/app.h` | `Proc`, le colonne (`kColDefs`, `kColOrder`, `kColYield`), lo stato della finestra `App`, le dichiarazioni anticipate |
-| `app/z-t/colonne.cpp` | i valori e i testi delle celle, i processi come righe della tabella del motore (`ProcRows`: ordine, fasce, gruppi), i gruppi e i loro totali, i menu delle colonne, dei gruppi e del filtro, `colonne=` e `gruppo=` |
+| `app/z-t/app.h` | `Proc`, `Svc`, `RunItem`, le parti (`PartTable`, `partCols`, `procsShown`), le colonne (`kColDefs`, `kColOrder`, `kColYield`, `kSvcCols`, `kRunCols`), lo stato della finestra `App`, le dichiarazioni anticipate |
+| `app/z-t/colonne.cpp` | i valori e i testi delle celle, i processi come righe della tabella del motore (`ProcRows`: ordine, fasce, gruppi), i gruppi e i loro totali, i menu delle colonne, dei gruppi e del filtro, ordine, colonne e gruppo di ogni parte in `impostazioni.txt` (con i prefissi) |
 | `app/z-t/totali.cpp` | i totali del sistema per la barra laterale (`SysTotals`, `sysRead`), letti dal thread dei processi |
 | `app/z-t/procs.cpp` | la lettura sul thread (anche le tabelle in più e i totali), la presa, la vista e l'ordine fermo |
-| `app/z-t/azioni.cpp` | chiudi (gentile, conferma sul posto, albero), sospendi, priorità, affinità, efficienza, apri percorso, copia, diritti, menu del tasto destro |
+| `app/z-t/servizi.cpp` | i Servizi: lettura periodica e configurazione, `SvcRows`, vista, riga e tooltip, azioni su un thread, Vai al processo, Copia; il cambio di parte (`partSwap`, `partShow`) e i template comuni alle parti (`partCompact`, `partViewRebuild`) |
+| `app/z-t/run.cpp` | le App di avvio: lettura di registro e cartelle su un thread, `RunRows`, vista, riga con l'interruttore e tooltip, scrittura di `StartupApproved`, `--avvio-prova`; `partRows` |
+| `app/z-t/azioni.cpp` | chiudi (gentile, conferma sul posto, albero), sospendi, priorità, affinità, efficienza, apri percorso, copia, diritti, menu del tasto destro (dei processi, dei Servizi, delle App di avvio) |
 | `app/z-t/aperti.cpp` | i file aperti: gli handle del sistema, i file di un processo (`openFilesOf`), chi tiene aperto un percorso (`holdRun`: Restart Manager, moduli, handle) e il filtro con un percorso |
 | `app/z-t/dettaglio.cpp` | il pannello di dettaglio: letture sul thread, cache, disegno, collegamenti, bordo trascinabile; le letture lente per le colonne (`extraRun`) |
-| `app/z-t/barra.cpp` | la barra laterale con il componente del motore: Processi, i totali con la barra d'uso e il loro tooltip, lo spazio lasciato alla tabella (`sideKeep`, con `tableMinW` di `colonne.cpp`, che usa anche il pannello di dettaglio), il bordo `EDGE_SIDE` e il suo tooltip |
+| `app/z-t/barra.cpp` | la barra laterale con il componente del motore: le voci delle parti con il conteggio (`sidePartAt`), i totali con la barra d'uso e il loro tooltip, lo spazio lasciato alla tabella (`sideKeep`, con `tableMinW` di `colonne.cpp`, che usa anche il pannello di dettaglio), il bordo `EDGE_SIDE` e il suo tooltip |
 | `app/z-t/render.cpp` | misure della finestra (`layout`), righe, totali dei gruppi, barra in fondo con lo scudo, frame |
 | `app/z-t/input.cpp` | mouse, tastiera, scorciatoie, timer, richiami del motore, impostazioni |
-| `app/z-t/main.cpp` | istanza unica, avvio, impostazioni, la prova d'avvio (`--prova-avvio`) |
+| `app/z-t/main.cpp` | istanza unica, avvio, impostazioni, la parte di partenza (`--parte=`), le chiavi di prova delle App di avvio (`--avvio-prova=`), la prova d'avvio (`--prova-avvio`) |
 
 ## Cosa si legge dei processi
 
@@ -394,6 +499,8 @@ aggiornamento con il prefisso `z-t-v`.
 - **Barra laterale** del motore (`core/sidebar.cpp`): voce con conteggio e barra d'uso. Le voci di
   [z]t non hanno un'icona della shell, e il motore lascia sempre il suo spazio: [z]t lo toglie con
   un `indent` negativo (`barra.cpp`).
+- **Interruttore** delle opzioni di [z]f: il motore non l'ha, e le App di avvio lo disegnano con
+  una copia (`drawRunSwitch` in `run.cpp`, `TAU_SWITCH` uguale a `TAU_TAB_LINE` di [z]f).
 - **Pannello di dettaglio** a destra come l'anteprima: righe etichetta e valore (`tipRow`,
   `fileRows`), collegamenti, sezioni che si aprono e leggono a richiesta.
 - **Menu** con sottomenu, scelta sola e voci a spunta che non chiudono (`MenuItem::keep`).

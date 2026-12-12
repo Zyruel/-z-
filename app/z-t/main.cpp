@@ -15,7 +15,10 @@ static void onSetLoad(SetLoad* raw) {
     if (settingsLoaded(L->lines)) fontCreate(UI.scale);
     themeApply(); // tema scelto a mano in impostazioni.txt
     // Un ordine per una colonna che non si vede (le colonne si leggono dopo, o il file è scritto a mano): Nome
-    if (A.sortCol > 0 && !(A.colOn >> A.sortCol & 1)) { A.sortCol = COL_NAME; A.sortDesc = false; }
+    for (int p = 0; p < PART_COUNT; p++) {
+        TableState& st = partSt(p);
+        if (st.sortCol > 0 && !(partWin(p).colOn >> st.sortCol & 1)) { st.sortCol = 0; st.sortDesc = false; }
+    }
     layout();
     colsChanged(); // le letture in più che le colonne e il gruppo scelti vogliono
     if (A.loaded) tableRebuild(true); // l'ordine scelto, se la prima lettura è arrivata prima
@@ -46,7 +49,7 @@ static bool otherInstance() {
 // --prova-avvio: dopo il primo frame, le letture e i frame di seguito con tutti i processi, poi le
 // mediane nel registro (probeQuantile, core/avvio.cpp) e la chiusura (come prove\avvio.bat per [z]f)
 struct Probe {
-    bool on = false;
+    bool on = false, partFull = false;
     double from = 0;
     std::vector<double> reads, nts, merges, frames;
 };
@@ -57,10 +60,22 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
     g_qpcFreq = (double)f.QuadPart;
     Probe probe;
     std::wstring startFilter;
+    int startPart = PART_PROCS;
     for (int i = 1; i < __argc; i++) {
         if (!__wargv) break;
         if (!wcscmp(__wargv[i], L"--prova-avvio")) probe.on = true;
         else if (!wcsncmp(__wargv[i], L"--filtro=", 9)) startFilter = __wargv[i] + 9;
+        else if (!wcscmp(__wargv[i], L"--parte=servizi")) startPart = PART_SVC; // la parte di chi ha chiesto i diritti
+        else if (!wcscmp(__wargv[i], L"--parte=avvio")) startPart = PART_RUN;
+#ifdef ZF_DEV
+        // Le App di avvio su chiavi di prova (run.cpp): solo lettere, cifre, - e _, così la chiave resta sotto z-t-prova
+        else if (!wcsncmp(__wargv[i], L"--avvio-prova=", 14)) {
+            std::wstring k = __wargv[i] + 14;
+            bool ok = !k.empty();
+            for (wchar_t c : k) ok = ok && (iswalnum(c) || c == L'-' || c == L'_');
+            if (ok) g_runTest = k;
+        }
+#endif
         // --dopo=<pid>: il [z]t che ha chiesto i diritti è ancora aperto; si aspetta che finisca (e
         // abbia scritto impostazioni.txt, e lasciato il mutex dell'istanza unica), al più ELEVATE_WAIT
         else if (!wcsncmp(__wargv[i], L"--dopo=", 7)) {
@@ -80,9 +95,11 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
     // Lo stato della finestra: quello di [z]t (con dentro UiState), poi quello del motore
     t_app = new App();
     tableWinInit(kCols, *t_app); // larghezze della prima volta; impostazioni.txt le cambia dopo
+    tableWinInit(kSvcCols, t_app->parts[PART_SVC].win); // i Servizi: per Nome, dalla A (lo stato predefinito)
+    tableWinInit(kRunCols, t_app->parts[PART_RUN].win); // le App di avvio, anche loro per Nome
     t_app->sortCol = COL_CPU;    // ordine predefinito: CPU dal più alto (DESIGN §4)
     t_app->sortDesc = true;
-    t_app->filter = startFilter; // il filtro di chi ha chiesto i diritti
+    if (startPart == PART_PROCS) t_app->filter = startFilter; // il filtro di chi ha chiesto i diritti (di un'altra parte: sotto)
     { // con i diritti di amministratore? (il token di questo processo, una chiamata)
         HANDLE tok = nullptr;
         if (OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &tok)) {
@@ -147,6 +164,12 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
     // Breve attesa della prima lettura e delle impostazioni, così il primo frame mostra già l'elenco
     // pieno (DESIGN §8)
     firstWait([] { return A.loaded && A.setLoaded; }, { WM_APP_SETLOAD, WM_APP_PROCS });
+    // Riaperto con i diritti dai Servizi: si torna lì (DESIGN §5). Dopo le impostazioni, che riempiono le
+    // tabelle di tutte le parti; i servizi arrivano dopo il primo frame (svcStart)
+    if (startPart != PART_PROCS) {
+        partShow(startPart);
+        A.filter = startFilter; // il filtro è di questa parte; la vista si fa alla prima lettura dei servizi
+    }
 
     bool started = false;
     int probeReads = 0;
@@ -157,11 +180,25 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
             started = true;
             winIconSet();
             hitchLog("avvio: contenuto", (unsigned)A.view.size(), UI.startupMs); // codice: i processi del primo frame
+            // I servizi dopo il primo frame: la loro prima lettura dà solo il numero della barra laterale
+            if (!svcStart()) { // la parte dice "Servizi non letti" invece di restare vuota
+                hitchLog("lettura dei servizi: non parte", A.svcErrCode, 0);
+                A.svcErr = true;
+                svcErrSay(); // riaperto sui Servizi (--parte=servizi)
+            }
+            // E le App di avvio, per il numero delle accese (anche riaperto lì: partShow non le chiede prima del
+            // primo frame, perché la lettura carica shell32)
+            runAsk();
             if (probe.on) {
                 hitchLog("prova avvio: prima lettura", (unsigned)A.procs.size(), A.firstReadAt);
                 probe.from = nowMs();
                 probeReads = A.reads;
             }
+        }
+        // Riaperto su un'altra parte il primo frame è senza righe (le letture partono dopo): quando si riempie
+        if (probe.on && started && !probe.partFull && A.part != PART_PROCS && !A.view.empty()) {
+            probe.partFull = true;
+            hitchLog("prova avvio: parte piena", (unsigned)A.view.size(), winAgeMs());
         }
         if (probe.on && probe.from > 0) {
             if (A.reads != probeReads) { // una lettura nuova

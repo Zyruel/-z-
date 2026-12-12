@@ -361,8 +361,9 @@ static void procsPause(bool pause) {
 // legge già le tabelle che servono
 static void procsWantUpdate() {
     LONG w = 0;
-    if ((A.colOn >> COL_SVC & 1) || typeWanted()) w |= W_SVC;
-    if (A.colOn >> COL_CONN & 1) w |= W_TCP;
+    uint32_t on = partWin(PART_PROCS).colOn; // le colonne dei processi, anche con un'altra parte che si vede
+    if ((on >> COL_SVC & 1) || typeWanted()) w |= W_SVC;
+    if (on >> COL_CONN & 1) w |= W_TCP;
     if (typeWanted()) w |= W_WIN;
     LONG old = InterlockedExchange(&g_procWant, w);
     if ((w & ~old) && A.reader && A.cpuSeen) SetEvent(A.reader->wake);
@@ -377,25 +378,49 @@ static bool frozen() { return A.mouseIn || UI.menu.open || A.colDrag >= 0 || A.t
 
 // Toglie le righe dei processi finiti: gli indici cambiano, e con loro la selezione (per riga), la
 // riga da cui partono gli intervalli e la mappa per chiave. curRow: la riga del cursore, rimappata
-// (-1 se il suo processo è finito)
-static void procsCompact(int& curRow) {
-    std::vector<int> to(A.procs.size(), -1);
+// (-1 se il suo processo è finito). Per tutte le parti: rows e by, la mappa con la chiave id di ogni riga
+// (processi, servizi, App di avvio); st, la tabella della parte, quella che si vede o quella salvata
+// (procsCompactHidden). Dà la mappa dai vecchi indici ai nuovi, vuota se non è sparito niente
+template <class Row, class Map, class Key>
+static std::vector<int> partCompact(std::vector<Row>& rows, Map& by, Key Row::*id, int& curRow, TableState& st) {
+    std::vector<int> to(rows.size(), -1);
     size_t n = 0;
-    for (size_t i = 0; i < A.procs.size(); i++) {
-        if (A.procs[i].gone) { A.byKey.erase(A.procs[i].key); continue; }
+    for (size_t i = 0; i < rows.size(); i++) {
+        if (rows[i].gone) { by.erase(rows[i].*id); continue; }
         to[i] = (int)n;
         if (n != i) {
-            A.procs[n] = std::move(A.procs[i]);
-            A.byKey[A.procs[n].key] = (uint32_t)n;
-            A.selFlags[n] = A.selFlags[i];
+            rows[n] = std::move(rows[i]);
+            by[rows[n].*id] = (uint32_t)n;
+            st.selFlags[n] = st.selFlags[i];
         }
         n++;
     }
-    if (n == A.procs.size()) return;
-    A.procs.resize(n);
-    A.selFlags.resize(n);
-    if (A.anchor >= 0) A.anchor = to[(size_t)A.anchor];
+    if (n == rows.size()) return std::vector<int>();
+    rows.resize(n);
+    st.selFlags.resize(n);
+    if (st.anchor >= 0) st.anchor = to[(size_t)st.anchor];
     if (curRow >= 0) curRow = to[(size_t)curRow];
+    return to;
+}
+static std::vector<int> procsCompact(int& curRow, TableState& st) { return partCompact(A.procs, A.byKey, &Proc::key, curRow, st); }
+
+// Con un'altra parte che si vede la vista dei processi non si rifà, ma i finiti si tolgono lo stesso: lasciato
+// per ore sui Servizi (una compilazione: migliaia di processi brevi) A.procs crescerebbe senza fine, e ogni
+// lettura lo scorre tutto. La tabella salvata segue i nuovi indici: la vista rimappata con il cursore sul suo
+// processo, l'ordine e i gruppi rifatti tornando (procsStale, partShow)
+static void procsCompactHidden() {
+    TableState& st = partSt(PART_PROCS);
+    int curRow = st.sel >= 0 && st.sel < (int)st.view.size() ? (int)st.view[(size_t)st.sel] : -1;
+    std::vector<int> to = procsCompact(curRow, st);
+    if (to.empty()) return;
+    size_t k = 0;
+    for (uint32_t r : st.view) if (r < to.size() && to[r] >= 0) st.view[k++] = (uint32_t)to[r];
+    st.view.resize(k);
+    st.order.clear();
+    st.groups.clear();
+    A.groupRows.clear(); // indici di prima: tornando la vista si rifiltra
+    int vi = tableViewIndexOf(st, curRow);
+    st.sel = vi >= 0 ? vi : std::max(0, std::min(st.sel, (int)st.view.size() - 1));
 }
 
 // La vista dall'ordine, con il filtro; il cursore resta sul suo processo (o, se non c'è più, nella
@@ -403,7 +428,7 @@ static void procsCompact(int& curRow) {
 // non c'è ancora, e il primo processo per nome non è quello che l'utente cerca. refilter false: i gruppi
 // si rifanno sulla vista di prima (A.groupRows) senza rivalutare il filtro, che con valori che cambiano
 // (una fascia di CPU) farebbe entrare o uscire righe: un clic su un gruppo chiude o apre quello e basta
-static void viewRebuild(int curRow, bool refilter) {
+static void procsViewRebuild(int curRow, bool refilter) {
     int oldSel = A.sel;
     if (refilter || A.groupRows.empty()) tableFilterInto(ProcRows{ A.procs }, A, A.view, -1);
     else A.view = A.groupRows;
@@ -418,7 +443,7 @@ static void viewRebuild(int curRow, bool refilter) {
 // (A.stale, unfreezeCheck). Con i gruppi, o con un filtro che segue un valore che cambia (viewDynamic), una riga
 // nuova o un valore che cambia sposterebbe le righe sotto di sé: la vista resta com'è, cambiano i
 // numeri e i totali dei gruppi
-static void tableRebuild(bool force) {
+static void procsRebuild(bool force) {
     int curRow = A.sel >= 0 && A.sel < (int)A.view.size() ? (int)A.view[A.sel] : -1;
     if (!force && frozen() && viewDynamic()) {
         groupSumsUpdate();
@@ -429,23 +454,37 @@ static void tableRebuild(bool force) {
         std::vector<uint8_t> in(A.procs.size(), 0);
         for (uint32_t r : A.order) in[r] = 1;
         for (uint32_t r = 0; r < (uint32_t)A.procs.size(); r++) if (!in[r]) A.order.push_back(r);
-        viewRebuild(curRow);
+        procsViewRebuild(curRow, true);
         A.stale = true;
         return;
     }
-    procsCompact(curRow);
+    procsCompact(curRow, A);
     tableSort(ProcRows{ A.procs }, A.order, A.sortCol, A.sortDesc);
-    viewRebuild(curRow);
+    procsViewRebuild(curRow, true);
     A.stale = false;
     // Le righe si sono mosse: la riga sotto il mouse (lo stesso indice della vista) resta accesa, e
     // un fondo che sfumava non resta su quella che ora sta lì (DESIGN comune §5)
     hoverFadeMoved(A.rowFade, A.hover);
 }
 
+// La tabella della parte che si vede (un filtro, un ordine, un gruppo cambiati): quella dei processi, dei
+// servizi (servizi.cpp) o delle App di avvio (run.cpp)
+static void tableRebuild(bool force) {
+    if (A.part == PART_SVC) svcRebuild(force);
+    else if (A.part == PART_RUN) runRebuild(force);
+    else procsRebuild(force);
+}
+static void viewRebuild(int curRow, bool refilter) {
+    if (A.part == PART_SVC) svcViewRebuild(curRow, refilter);
+    else if (A.part == PART_RUN) runViewRebuild(curRow, refilter);
+    else procsViewRebuild(curRow, refilter);
+}
+
 // L'ordine non è più fermo (il mouse è uscito, il tempo dopo i tasti è passato): si riordina, se nel
-// frattempo è arrivata una lettura
+// frattempo è arrivata una lettura della parte che si vede
 static void unfreezeCheck() {
-    if (A.stale && !frozen()) { tableRebuild(false); A.dirty = true; }
+    if (frozen()) return;
+    if (A.part == PART_SVC ? A.svcStale : A.part == PART_RUN ? A.runStale : A.stale) { tableRebuild(false); A.dirty = true; }
 }
 
 // --- la lettura presa dal thread dell'interfaccia --------------------------------------------------
@@ -517,7 +556,7 @@ static void onProcs(ProcSnap* raw) {
     for (Proc& p : A.procs)
         if (!p.seen) { p.gone = true; p.act = ACT_NONE; } // con gli ultimi valori, in C_FAINT (render.cpp); niente più da confermare
     actConfirmCheck(); // era l'ultima riga che aspettava: la conferma del motore si spegne con lei
-    A.selFlags.resize(A.procs.size(), 0);
+    partSt(PART_PROCS).selFlags.resize(A.procs.size(), 0); // anche quella salvata, se si vede un'altra parte
     // La prima lettura con la CPU riordina anche con l'ordine fermo, se l'utente non ha ancora mosso
     // il cursore: prima l'ordine era solo per nome (CPU vuota), e la finestra può comparire sotto il mouse
     bool firstCpu = s->diff && !A.cpuSeen;
@@ -543,13 +582,16 @@ static void onProcs(ProcSnap* raw) {
     A.sysMs = s->sysMs;
     A.sysMax = std::max(A.sysMax, A.sysMs);
     if (T.visible && T.kind == TIP_TOTAL) tipShow(); // il tooltip di un totale sotto il mouse dice i valori nuovi (DESIGN comune §8)
-    bool typeUsed = A.groupCol == COL_TYPE || A.sortCol == COL_TYPE || A.colFilter.on(COL_TYPE);
-    tableRebuild((firstCpu && !A.cursorMoved) || (typeNow && typeUsed));
+    const TableState& pst = partSt(PART_PROCS);
+    bool typeUsed = pst.groupCol == COL_TYPE || pst.sortCol == COL_TYPE || pst.colFilter.on(COL_TYPE);
+    // Con un'altra parte che si vede la tabella dei processi non si tocca: si rifà tornando (partShow)
+    if (procsShown()) procsRebuild((firstCpu && !A.cursorMoved) || (typeNow && typeUsed));
+    else { procsCompactHidden(); A.procsStale = true; }
     if (first) {
         A.loaded = true;
         A.firstReadAt = winAgeMs();
         // Il filtro arrivato con i diritti (--filtro) è un percorso: chi lo tiene aperto si cerca anche qui
-        if (holdIsPath(A.filter)) { holdCheck(true); filterChanged(); }
+        if (procsShown() && holdIsPath(A.filter)) { holdCheck(true); filterChanged(); }
     }
     A.reads++;
     A.readMs = s->readMs;
