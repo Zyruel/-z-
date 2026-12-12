@@ -9,7 +9,6 @@
 | [045 · Confronto tra cartelle e navigazione collegata: design e piano](045-confronto-cartelle-design.md) | bozza | 044 | — |
 | [058 · I gruppi di preferiti: design e piano](058-gruppi-preferiti-design.md) | bozza | — | — |
 | [077 · [z]t, sesta fase: Prestazioni, i grafici](077-zt-prestazioni.md) | bozza | — (098 chiuso, commit `db6ebbe` su `dev-zt`) | — |
-| [099 · [z]f adotta l'interruttore del motore](099-zf-interruttore-motore.md) | bozza | — (097 chiuso, `69223a9` su `dev-core`) | — |
 
 Il prossimo passo si sceglie con Zyruel da `docs/z-f/idee.md` e diventa un prompt qui.
 
