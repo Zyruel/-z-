@@ -35,8 +35,22 @@ if [ "$1" = "--prova" ]; then
 0|Stop-Process -Id 1234
 0|Get-Process z-f, z-f-dev | Select-Object Id, StartTime
 0|tasklist //FI \"IMAGENAME eq z-f.exe\"
+2|reg add HKCU\\Software\\z-t-prova\\..\\Microsoft\\x /f
+2|reg add \"HKCU\\Software\\z-t-prova\\a ..\\..\\Microsoft\" /f
+2|reg add HKCU\\Software\\z-t-prova /f; reg add HKCU\\Software\\x /f
+2|reg copy HKCU\\Software\\z-t-prova\\a HKLM\\Software\\a /s /f
+2|reg add HKEY_CURRENT_USER\\Software\\z-t-prova\\a /f
+2|New-Item -Path Registry::HKEY_CURRENT_USER\\Software\\z-t-prova\\a
+2|reg add HKCU\\Software\\z-t-prova2 /f
+2|Remove-Item -Path \"HKCU:\\Software\\z-t-prova*\" -Recurse
+2|Remove-Item -Path HKCU:Software\\z-t-prova -Recurse
+2|reg import prova.reg
 0|reg query HKCU\\Software\\Classes\\Folder
 0|Get-ItemProperty HKCU:\\Software\\x
+0|reg add HKCU\\Software\\z-t-prova\\Run /v uno /d \"C:\\\\x\\\\uno.exe\" /f
+0|reg add \"HKCU\\Software\\z-t-prova\\App di avvio\" /f\nreg delete HKCU\\Software\\z-t-prova /f
+0|Remove-Item -Path \"HKCU:\\Software\\z-t-prova\" -Recurse
+0|New-Item -Path 'HKCU:\\Software\\z-t-prova\\a' -Force | Out-Null; Set-ItemProperty -Path 'HKCU:\\Software\\z-t-prova\\a' -Name x -Value 1
 0|git push origin dev
 0|git push -u origin dev
 0|git push -u origin dev-core
@@ -128,10 +142,26 @@ chk "${A}get-process${N}z-f[^;]*[|][^;]*(stop-process|[.]kill|closemainwindow)" 
 chk "${A}(pkill|killall)${N}z-f" "$m"
 chk "${A}wmic${N}z-f${N}(terminate|delete)" "$m"
 
-# Registro: l'interruttore "[z]f al posto di Explorer" lo usa Zyruel, non Claude
-m="scrive nel registro di Windows. Non si scrive nel registro al posto di Zyruel (CLAUDE.md, \"Compilare e provare\"): glielo si chiede."
-chk "${A}reg([.]exe)?[[:space:]]+(add|delete|import|copy|restore|load|unload)([[:space:]]|$)" "$m"
-chk "${A}(set|new|remove|rename|clear)-item(property)?${N}(hk(cu|lm|cr|u|cc)|registry::)" "$m"
+# Registro: l'interruttore "[z]f al posto di Explorer" lo usa Zyruel, non Claude. Eccezione (D-025):
+# le chiavi finte delle prove di [z]t (--avvio-prova=<chiave>) sotto HKCU\Software\z-t-prova. Passa
+# solo un comando in cui ogni chiave, scritta HKCU\ o HKCU:\, sta lì sotto senza risalire con "..";
+# HKEY_CURRENT_USER e Registry:: non passano, per avere una sola forma da controllare.
+if [[ $cmd =~ ${A}reg([.]exe)?[[:space:]]+(add|delete|import|copy|restore|load|unload)([[:space:]]|$) \
+   || $cmd =~ ${A}(set|new|remove|rename|clear)-item(property)?${N}(hk(cu|lm|cr|u|cc)|registry::) ]]; then
+    m="scrive nel registro di Windows. Non si scrive nel registro al posto di Zyruel (CLAUDE.md, \"Compilare e provare\"): glielo si chiede. Unica eccezione (D-025): le chiavi di prova di [z]t, scritte HKCU\\Software\\z-t-prova\\… o HKCU:\\Software\\z-t-prova\\…, senza \"..\" e senza altre chiavi nello stesso comando."
+    # Gli escape del JSON tolti in ordine: prima le coppie \\ (un backslash vero), poi \n e \"
+    t=$(printf '%s' "$cmd" | sed -E 's/\\\\/\x01/g; s/\\[nt]/ /g; s/\\"/"/g; s/\x01/\\/g')
+    [[ $t =~ [\\/][.][.]|[.][.][\\/] ]] && blocca "$m"
+    P='^hkcu:?\\software\\z-t-prova(\\|$)'
+    n=0
+    while read -r k; do
+        [ -z "$k" ] && continue
+        k=${k#[^[:alpha:]]}
+        n=$((n+1))
+        [[ $k =~ $P && ! $k =~ [.][.] && ! $k =~ [*?] ]] || blocca "$m"
+    done < <(printf '%s' "$t" | grep -oiE "(^|[^[:alnum:]_])(registry::)?(hk(cu|lm|cr|u|cc)|hkey_[a-z_]+)[^[:space:]\"';|&()\`]*")
+    [ "$n" = 0 ] && blocca "$m"
+fi
 
 # Git: main si aggiorna solo con la pull request di /rilascio; i controlli del pre-push non si
 # scavalcano; niente push forzati. Il messaggio di un commit (dopo -m "…" o in un heredoc <<) non

@@ -41,6 +41,9 @@ altri script di `prove\` (sezione 3) e le voci normali del registro (sezione 6).
     c'è un avviso; `cmd //c '.\build.bat motore avvio'` lancia anche `--prova-avvio` (una finestra
     per qualche secondo: non con Zyruel al PC a schermo intero) e mostra le due righe "prova avvio"
     del registro `build\z-motore-minimo-log.txt`. Gli shader li genera nella copia di lavoro.
+    A schermo: `Start-Process build\motore-minimo.exe -WindowStyle Minimized -PassThru` dà il PID,
+    e `finestra-prova.py` (sezione 4) accetta anche la classe `z-motore-minimo` (dal 093, su
+    `dev-core` finché non si unisce).
 - **Deve uscire senza avvisi.** Attenzione a C4244 (int → float), che zig non segnala. L'uscita
   normale è solo `z-f.cpp`, una riga vuota e `Fatto: …`.
 - **Gli eseguibili:**
@@ -401,7 +404,11 @@ Valgono per ogni prova a schermo, con i messaggi o con lo strumento:
     `z-t`). Su [z]t si agisce solo sui processi di `prove\processo-prova.cpp`, mai su quelli di
     chi usa il PC (`zt-prova.py avvia`, su `dev-zt`).
 - **Non scrivere nel registro** al posto di Zyruel: l'interruttore "[z]f al posto di
-  Explorer" lo usa lui (anche questo lo ferma `.claude/hooks/regole.sh`).
+  Explorer" lo usa lui (anche questo lo ferma `.claude/hooks/regole.sh`). Unica eccezione
+  (D-025): le chiavi finte delle prove di [z]t con `--avvio-prova=<chiave>`, sotto
+  `HKCU\Software\z-t-prova\<chiave>`, che la prova crea e toglie (`reg add`/`reg delete` o
+  `New-Item`/`Remove-Item` su `HKCU:\…`); il hook le lascia passare solo se ogni chiave del
+  comando sta lì sotto, senza `..` e senza le forme `HKEY_CURRENT_USER\` e `Registry::`.
 
 ### 4.1 `finestra-prova.py`: i messaggi
 
