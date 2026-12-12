@@ -64,4 +64,4 @@ static bool appTipBuild();                      // tipShow: titolo e righe del t
 static void appTipHide();                       // tipHide: il tooltip si chiude (l'app lascia i lavori che servivano solo a lui)
 
 // Avvisi (core/notice.h)
-static void notice(const std::wstring& text, bool info); // l'avviso nella barra di stato: l'app sa dove si mostra (noticeSet)
+static void notice(const std::wstring& text, bool info, uint32_t icon = 0); // l'avviso nella barra di stato: l'app sa dove si mostra (noticeSet, drawNotice); icon: IC_* prima del testo

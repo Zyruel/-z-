@@ -91,6 +91,7 @@ enum : uint32_t {
     IC_SYNC = 0xE895, IC_DOWNLOAD = 0xE896, IC_DONE = 0xEC61, // aggiornamento: controlla, scarica, aggiornato
     IC_OFFLINE = 0xE8CD, // DisconnectDrive: unità o percorso di rete scollegato (barra laterale)
     IC_PROFILE = 0xE7C4, IC_SAVE = 0xE74E, // TaskView: i profili (barra del titolo); Save: aggiorna un profilo
+    IC_SHIELD = 0xEA18, // Shield: servono i diritti di amministratore (l'avviso, drawNotice)
 };
 
 static void glyphReset() {

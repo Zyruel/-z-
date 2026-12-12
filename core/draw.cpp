@@ -110,6 +110,24 @@ static void drawSpinner(float cx, float cy, float d, uint32_t col) {
     if (UI.animations) UI.animActive = true;
 }
 
+// Interruttore (DESIGN §7): pillola come in Windows 11, spenta un contorno off e accesa piena onC, con il
+// pallino che scorre; x è il suo bordo sinistro, centrato in altezza nella riga [y, y + h). anim è dello
+// stato di chi la disegna (uno per interruttore): sotto zero arriva subito allo stato, così un
+// interruttore che compare non anima uno stato che non è cambiato. off e onC li cambia l'app per una
+// voce selezionata o che non c'è più (in [z]t off C_DIM_SEL sulla selezionata, tutti e due C_FAINT su
+// quella che non c'è più); il pallino acceso resta C_KNOB_ON. Il contorno è spesso quanto la scala,
+// almeno 1 px
+[[maybe_unused]] static void drawSwitch(float x, float y, float h, bool on, float& anim, double dt, float k,
+                       uint32_t off = C_DIM, uint32_t onC = C_ACCENT) {
+    float target = on ? 1.0f : 0.0f;
+    anim = anim < 0 ? target : approach(anim, target, dt, ui::TAU_SWITCH, 0.01f);
+    float a = anim, tw = px(ui::SWITCH_W), th = px(ui::SWITCH_H), ty = y + floorf((h - th) * 0.5f);
+    rrect(x, ty, tw, th, th * 0.5f, fadeA(off, k * (1 - a)), std::max(1.0f, floorf(UI.scale)));
+    if (a > 0) rrect(x, ty, tw, th, th * 0.5f, fadeA(onC, k * a));
+    float in = px(ui::SWITCH_KNOB_INSET), kn = th - in * 2, kx = x + in + floorf((tw - kn - in * 2) * a);
+    rrect(kx, ty + floorf((th - kn) * 0.5f), kn, kn, kn * 0.5f, fadeA(a > 0.5f ? C_KNOB_ON : off, k));
+}
+
 // Testo allineato a destra in [left, right]; se non ci sta, da left con "…"
 static void drawTextRight(float left, float right, float y, const wchar_t* s, int n, uint32_t c) {
     float w = (float)textWidth(s, n);

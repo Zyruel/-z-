@@ -16,7 +16,8 @@
 //     digitare filtra, la × o Esc vuotano il filtro; il mouse fermo su titolo e filtro: i tooltip
 //   - a destra il pannello; il mouse fermo sopra: il tooltip
 //   - clic sul pannello, tasto destro o Ctrl+M (dalla tabella delle scorciatoie): il menu
-//   - le voci del menu: un avviso informativo, un avviso d'errore, copiare il nome della riga, eliminare la
+//   - le voci del menu: un avviso informativo, un avviso d'errore, uno d'errore con lo scudo prima del
+//     testo (drawNotice con IC_SHIELD), copiare il nome della riga, eliminare la
 //     riga (la conferma sul posto: "Elimina?" in C_ERR; Canc o clic sulla domanda la conferma; Esc,
 //     un altro tasto, il mouse che esce dalla riga o dalla finestra, un clic su altro la annullano; la
 //     riga poi non sparisce),
@@ -24,6 +25,8 @@
 //   - il pannello ha l'icona grande della shell (iconBigForKey) e un percorso a capo anche dopo un "\"
 //     (textLineEnd con i caratteri di rottura); Ctrl+C copia il nome della riga e l'avviso dell'esito
 //     è quello del motore (clipSetNotice)
+//   - in fondo al pannello l'interruttore (drawSwitch), che un lavoro periodico del motore
+//     (workEveryStart) accende e spegne ogni TICK_MS: il pallino scorre
 //   - a sinistra la barra laterale (core/sidebar.cpp): tre sezioni con titolo e freccia (clic: si
 //     chiudono e si aprono), voci con icona e hover in dissolvenza, la corrente col fondo e la
 //     pillola (clic su una voce: diventa lei la corrente), le unità con lo spazio libero a destra e la
@@ -49,6 +52,7 @@
 
 #include "../core/base.h"
 #define WM_APP_ROWS (WM_APP + 1) // le righe della tabella "lette" su un thread: lParam RowsLoad*
+#define WM_APP_TICK (WM_APP + 2) // un giro del lavoro periodico (WorkEvery): l'interruttore cambia, nessun dato
 struct WinLiveExtra {};
 #include "../core/work.h"
 #include "../core/theme.h"
@@ -119,7 +123,7 @@ static float sideContentH(); // la barra laterale: l'altezza del contenuto (side
 struct MiniEdges;
 
 // --- lo stato della finestra ----------------------------------------------------------------------
-enum { CMD_MENU = 1, CMD_INFO, CMD_ERROR, CMD_CLOSE, CMD_FILTER_CLEAR, CMD_COPY, CMD_DELETE, CMD_SIDEBAR }; // i comandi: voci del menu e tasti
+enum { CMD_MENU = 1, CMD_INFO, CMD_ERROR, CMD_SHIELD, CMD_CLOSE, CMD_FILTER_CLEAR, CMD_COPY, CMD_DELETE, CMD_SIDEBAR }; // i comandi: voci del menu e tasti
 enum { EDGE_SIDE = COL_COUNT };                       // il bordo della barra laterale, dopo quelli delle colonne (MiniEdges)
 const int SIDE_SECS = 3;                              // le sezioni della barra laterale (kSideSecs)
 static const wchar_t kAskText[] = L"Elimina?"; // la domanda della conferma sul posto
@@ -138,6 +142,9 @@ struct Mini : UiState, TableState, TableLines, TableWin, TableLayout, TableFilte
     bool menuClosedByClick = false;          // il clic ha chiuso il menu: il secondo di un doppio clic non fa altro
     bool sideOpen[SIDE_SECS] = { true, true, true }; // le sezioni della barra laterale aperte
     int sideCur = 0;                         // la voce corrente della barra laterale
+    bool switchOn = false;                   // l'interruttore del pannello, che il lavoro periodico cambia
+    float switchAnim = -1;                   // drawSwitch: sotto zero, al primo frame niente animazione
+    std::shared_ptr<WorkEvery> ticker;       // il lavoro periodico (core/work.h): un giro ogni TICK_MS
 };
 static thread_local Mini* t_mini = nullptr;
 #define M ZF_WIN(t_mini, "M")
@@ -249,6 +256,11 @@ static void rowsLoadRun(std::unique_ptr<RowsLoad> L) {
     HWND h = L->hwnd;
     workPost<WM_APP_ROWS>(h, L.release());
 }
+// Il lavoro periodico del motore (workEveryStart): a ogni giro un messaggio senza dati, e la finestra
+// cambia l'interruttore. Il contesto è solo del thread
+struct Tick { HWND hwnd; };
+const DWORD TICK_MS = 1500;
+static void tickRun(Tick& t) { PostMessageW(t.hwnd, WM_APP_TICK, 0, 0); }
 static void onRows(RowsLoad* raw) {
     std::unique_ptr<RowsLoad> L(raw);
     M.loaded = true;
@@ -398,6 +410,7 @@ static void menuOpenAt(float x, float y, bool key) {
     m.paths.clear();
     menuAdd(L"Mostra avviso informativo", CMD_INFO);
     menuAdd(L"Mostra avviso d'errore", CMD_ERROR);
+    menuAdd(L"Mostra avviso con lo scudo", CMD_SHIELD);
     menuSep();
     menuAdd(L"Copia il nome della riga", CMD_COPY, curRow() >= 0); // la scorciatoia accanto viene dalla tabella (shortcutFor)
     menuAdd(L"Elimina la riga", CMD_DELETE, curRow() >= 0);
@@ -474,7 +487,7 @@ static void appDrawWindow(double dt, double) {
     float half = W - M.listR;
     M.pw = half - px(ui::GAP_XL) * 2;
     float head = (float)I.bigSize + px(ui::GAP_M) * 2; // l'intestazione: l'icona grande e il titolo
-    M.ph = head + UI.rowH * 6;
+    M.ph = head + UI.rowH * 7;
     M.px0 = M.listR + floorf((half - M.pw) * 0.5f);
     M.py0 = floorf((H - M.ph) * 0.5f) + e.dy;
     drawPanel(M.px0, M.py0, M.pw, M.ph, px(ui::R_M), e.k);
@@ -495,13 +508,16 @@ static void appDrawWindow(double dt, double) {
         start = end;
         while (start < pn && kLongPath[start] == L' ') start++; // gli spazi all'inizio della riga dopo
     }
+    // L'interruttore del motore, che il lavoro periodico accende e spegne
+    float sy = M.py0 + head + UI.rowH * 6;
+    drawText(tx, sy + floorf((UI.rowH - F.lineH) * 0.5f), std::wstring(L"Interruttore (drawSwitch, WorkEvery)"), fadeA(C_TEXT, e.k), te - px(ui::SWITCH_W) - px(ui::GAP_M));
+    drawSwitch(te - px(ui::SWITCH_W), sy, UI.rowH, M.switchOn, M.switchAnim, dt, e.k);
 
     // La barra in fondo, a destra della barra laterale: il filtro della tabella (del motore), poi l'avviso
     float y0 = M.footY - UI.statusH;
     drawBarBand(M.listX, W, y0, UI.statusH);
     tableFilterBarDraw(M, M, M, M.listR, y0, dt, M.loaded, false);
-    if (!M.note.text.empty() && nowMs() < M.note.until)
-        drawText(M.listR + UI.padX, y0 + floorf((UI.statusH - F.lineH) * 0.5f), M.note.text, M.note.info ? C_ACCENT : C_ERR, W - UI.padX);
+    if (nowMs() < M.note.until) drawNotice(M.listR + UI.padX, y0, UI.statusH, W - UI.padX, M.note);
 
     if (UI.showStats) drawStats(W, UI.tabH, H - UI.statusH);
     else UI.statsW = 0;
@@ -541,6 +557,7 @@ static void tipMouseMove(int x, int y) {
 static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     switch (msg) {
     case WM_APP_ROWS: onRows((RowsLoad*)lp); return 0;
+    case WM_APP_TICK: M.switchOn = !M.switchOn; UI.dirty = true; return 0;
     case WM_APP_CLIPSET: { // il nome è negli appunti, o no: l'avviso è quello del motore
         std::unique_ptr<ClipSet> c((ClipSet*)lp);
         clipSetNotice(*c);
@@ -710,13 +727,18 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         menuClose();
         break;
     case WM_DESTROY:
+        if (M.ticker) workEveryStop(*M.ticker); // il thread non si aspetta: finisce il giro e smette
         PostQuitMessage(0);
         return 0;
     }
     return DefWindowProcW(hwnd, msg, wp, lp);
 }
 static void appInput(UINT, WPARAM, LPARAM) {}
-static void appResized() { layout(); }
+// Ridotta a icona il lavoro periodico si ferma; riaperta riparte con un giro subito (workEveryPause)
+static void appResized() {
+    if (M.ticker) workEveryPause(*M.ticker, IsIconic(UI.hwnd) != 0);
+    layout();
+}
 static void appDpiChanged() { layout(); }
 static void appStatsRows(StatsRows& s, int part) {
     if (part == STATS_TOP) s.head(L"Motore minimo");
@@ -745,6 +767,7 @@ static void appMenuExec(int i) {
     menuClose();
     if (id == CMD_INFO) notice(L"Avviso informativo mostrato (noticeSet)", true);
     else if (id == CMD_ERROR) notice(L"Avviso d'errore mostrato (noticeSet)", false);
+    else if (id == CMD_SHIELD) notice(L"Servono i diritti di amministratore (noticeSet con IC_SHIELD)", false, IC_SHIELD);
     else if (id == CMD_COPY) rowCopy();
     else if (id == CMD_DELETE) rowDelete();
     else if (id == CMD_CLOSE) PostMessageW(UI.hwnd, WM_CLOSE, 0, 0);
@@ -770,8 +793,8 @@ static bool appTipBuild() {
     return false;
 }
 static void appTipHide() {}
-static void notice(const std::wstring& text, bool info) {
-    noticeSet(M.note, text, info);
+static void notice(const std::wstring& text, bool info, uint32_t icon) {
+    noticeSet(M.note, text, info, icon);
     SetTimer(UI.hwnd, TIMER_NOTICE, info ? ui::NOTICE_INFO : ui::NOTICE_ERROR, nullptr);
     UI.dirty = true;
 }
@@ -813,6 +836,11 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
     UI.scale = GetDpiForWindow(UI.hwnd) / 96.0f;
     std::unique_ptr<RowsLoad> L(new RowsLoad{ UI.hwnd });
     if (!workStart<rowsLoadRun>(L)) { M.loaded = true; tableSelReset(M, ROWS); } // senza thread: subito
+    std::unique_ptr<Tick> tick(new Tick{ UI.hwnd });
+    if (!workEveryStart<tickRun>(M.ticker, tick, TICK_MS, TICK_MS)) {
+        DWORD err = GetLastError(); // subito, prima di altro (workEveryStart)
+        notice(L"Il lavoro periodico non parte (codice " + std::to_wstring(err) + L")", false);
+    }
     winShowFirst(UI.hwnd, startShow());
     UpdateWindow(UI.hwnd);
     UI.stWindow = winAgeMs();
