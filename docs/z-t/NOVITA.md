@@ -11,7 +11,8 @@ versione è divisa in tre parti, come quelle di [z]f: **Novità**, **Ottimizzazi
 
 - **L'elenco dei processi:** nome con l'icona dell'exe, PID, CPU, Memoria (il working set privato)
   e I/O (letture e scritture al secondo), aggiornati ogni secondo; la CPU compare dopo un quarto
-  di secondo. Uno zero si lascia vuoto. Ridotto a icona, [z]t non legge niente.
+  di secondo. Uno zero si lascia vuoto. Ridotto a icona, [z]t non disegna niente e legge solo
+  processi e totali, così i grafici non hanno buchi quando torna.
 - **Ordine fermo:** ordinato per CPU (o per un'altra colonna, con un clic sull'intestazione), con
   il mouse sull'elenco o per qualche secondo dopo una freccia le righe restano al loro posto; un
   processo nuovo va in fondo, uno finito resta in grigio fino al riordino.
@@ -26,11 +27,12 @@ versione è divisa in tre parti, come quelle di [z]f: **Novità**, **Ottimizzazi
   Memoria, I/O, Commit, Thread, Handle e Connessioni, e un clic la chiude o la apre.
 - **Il filtro per colonna** con l'imbuto nel titolo: le fasce di CPU e di Memoria, gli utenti, la
   priorità e il Tipo (App con finestre, In background, Servizi), ognuno con quanti processi ha.
-- **La barra laterale** a sinistra: le voci Processi, Servizi (quelli avviati) e App di avvio
-  (quelle accese), con un clic si passa da una all'altra e, in fondo, i totali del PC
+- **La barra laterale** a sinistra: le voci Processi, Servizi (quelli avviati), App di avvio
+  (quelle accese) e Prestazioni, con un clic si passa da una all'altra e, in fondo, i totali del PC
   con la barra d'uso, aggiornati ogni secondo: CPU, Memoria (in uso su totale), I/O dei dischi (la
   barra è il tempo attivo del disco più occupato) e Rete (la barra è la parte usata del
-  collegamento). Il tooltip di un totale dice che cosa conta. Il bordo si trascina (doppio clic: la
+  collegamento). Il tooltip di un totale dice che cosa conta, e un clic porta al suo grafico in
+  Prestazioni, che si accende per un istante. Ctrl+1, 2, 3 e 4 passano da una parte all'altra. Il bordo si trascina (doppio clic: la
   larghezza predefinita) e Ctrl+B la nasconde e la riapre, come in [z]f.
 - **Servizi:** la tabella di tutti i servizi con Nome, Stato ("Avviato", "Fermo"), Avvio e PID, e
   da scegliere Nome breve, Descrizione, Account e Percorso; ordine, filtro per Stato e Avvio, gruppi
@@ -42,6 +44,14 @@ versione è divisa in tre parti, come quelle di [z]f: **Novità**, **Ottimizzazi
   dell'utente e di tutti, con nome ed editore dell'exe e dove stanno. L'interruttore le accende e
   le spegne con un clic, con Spazio sulle righe scelte o dal menu, come fa Windows: la voce resta,
   cambia solo se parte. Quelle di tutti gli utenti chiedono i diritti.
+- **Prestazioni:** i grafici degli ultimi 60 secondi di CPU, Memoria, I/O dei dischi (lettura e
+  scrittura), Rete (ricezione e invio) e di ogni scheda video, in una griglia a due colonne (una se
+  la finestra è stretta) che scorre con la rotellina e i tasti. Sopra ogni grafico il valore e il
+  massimo, sotto poche letture utili (processi e thread, memoria disponibile e impegnata, tempo
+  attivo del disco, velocità del collegamento, nome e memoria dedicata della scheda). Un clic sul
+  titolo della CPU, o "Per processore" nel menu del tasto destro, apre un grafico piccolo per ogni
+  processore. Col mouse sopra, il valore di quell'istante. La GPU si legge solo dopo la prima
+  apertura della parte.
 - **Una finestra sola:** aprire [z]t con [z]t già aperto porta davanti quella che c'è.
 - **Tooltip** sul titolo di una colonna (per cosa ordina, il verso di adesso e quello del clic) e
   sul campo del filtro (come si filtra e come si toglie il filtro).
@@ -49,7 +59,8 @@ versione è divisa in tre parti, come quelle di [z]f: **Novità**, **Ottimizzazi
   continua a trascinare senza rilasciare.
 - **Pannello di dettaglio** a destra (Alt+P lo apre e lo chiude, il bordo si trascina): descrizione
   ed editore, percorso, riga di comando, utente, avvio, padre e figli (si va lì con un clic),
-  priorità, servizi ospitati, connessioni TCP, e CPU e Memoria degli ultimi 60 secondi. In cima
+  priorità, servizi ospitati, connessioni TCP, e i grafici di CPU e Memoria degli ultimi 60
+  secondi, gli stessi di Prestazioni, con il valore di un istante col mouse sopra. In cima
   l'icona grande dell'exe, e il percorso va a capo anche dopo un `\`.
 - **File aperti** in fondo al pannello di dettaglio: aperta la sezione, i file che il processo tiene
   aperti, con il nome e la cartella; chiusa, non si legge niente. Senza diritti, solo per i processi
@@ -68,7 +79,7 @@ versione è divisa in tre parti, come quelle di [z]f: **Novità**, **Ottimizzazi
 - **Il menu delle righe** si apre anche con il tasto Menu e con Maiusc+F10.
 - **Apri percorso** (Ctrl+Invio) e **Copia** (Ctrl+C: le righe come testo).
 - **Diritti di amministratore** su richiesta, con lo scudo in fondo a destra: [z]t si riapre con i
-  diritti, nella stessa parte (Processi, Servizi o App di avvio) e con lo stesso filtro. Un'azione negata lo dice con un avviso
+  diritti, nella stessa parte (Processi, Servizi, App di avvio o Prestazioni) e con lo stesso filtro. Un'azione negata lo dice con un avviso
   ("Accesso negato a csrss.exe"), senza finestre.
 - **F12** a ogni apertura e chiusura fa ripartire da zero i tempi peggiori, anche quelli della
   lettura dei processi.

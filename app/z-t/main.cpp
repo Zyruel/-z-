@@ -15,7 +15,7 @@ static void onSetLoad(SetLoad* raw) {
     if (settingsLoaded(L->lines)) fontCreate(UI.scale);
     themeApply(); // tema scelto a mano in impostazioni.txt
     // Un ordine per una colonna che non si vede (le colonne si leggono dopo, o il file è scritto a mano): Nome
-    for (int p = 0; p < PART_COUNT; p++) {
+    for (int p = 0; p < PART_TABLES; p++) {
         TableState& st = partSt(p);
         if (st.sortCol > 0 && !(partWin(p).colOn >> st.sortCol & 1)) { st.sortCol = 0; st.sortDesc = false; }
     }
@@ -67,6 +67,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
         else if (!wcsncmp(__wargv[i], L"--filtro=", 9)) startFilter = __wargv[i] + 9;
         else if (!wcscmp(__wargv[i], L"--parte=servizi")) startPart = PART_SVC; // la parte di chi ha chiesto i diritti
         else if (!wcscmp(__wargv[i], L"--parte=avvio")) startPart = PART_RUN;
+        else if (!wcscmp(__wargv[i], L"--parte=prestazioni")) startPart = PART_PERF;
 #ifdef ZF_DEV
         // Le App di avvio su chiavi di prova (run.cpp): solo lettere, cifre, - e _, così la chiave resta sotto z-t-prova
         else if (!wcsncmp(__wargv[i], L"--avvio-prova=", 14)) {
@@ -196,7 +197,9 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
             }
         }
         // Riaperto su un'altra parte il primo frame è senza righe (le letture partono dopo): quando si riempie
-        if (probe.on && started && !probe.partFull && A.part != PART_PROCS && !A.view.empty()) {
+        // (Prestazioni non ha righe: è piena col primo campione dei grafici)
+        bool full = A.part == PART_PERF ? A.perf.cpu.count > 0 : !A.view.empty();
+        if (probe.on && started && !probe.partFull && A.part != PART_PROCS && full) {
             probe.partFull = true;
             hitchLog("prova avvio: parte piena", (unsigned)A.view.size(), winAgeMs());
         }

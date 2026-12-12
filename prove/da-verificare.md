@@ -11,6 +11,32 @@ schermo (`/prove-schermo`) o con gli script. Le voci vecchie si segnano quando u
 le incontra. Le idee per dopo sono in `docs/z-f/idee.md`, le piccole cose da sistemare in
 `docs/z-f/da-sistemare.md`; le versioni vecchie sono in `build\` (`z-f-0.N.exe`).
 
+## [z]t: Prestazioni, i grafici (prompt 101, z-t-dev, dicembre 2026)
+
+Provati il 12/12 con i messaggi alla finestra, a 96 DPI, 984 × 672: la griglia a due colonne con
+CPU, Memoria, I/O, Rete e due GPU; "Per processore" dal titolo e dal menu (`per_processore`);
+rotellina, PagGiù e Fine; una colonna sola con la barra laterale larga; ridotta a icona le letture
+vanno avanti. Il clic sui totali: CPU torna in cima, Rete scende fin dove la pagina scorre, Memoria
+si accende e dopo un secondo è spenta. I grafici del pannello di dettaglio con l'area e la linea.
+Da provare con il mouse vero (con i messaggi l'hover non resta e il tooltip non compare):
+- [ ] Prestazioni: sopra un grafico la linea di 1 px sul campione sotto il mouse e, fermo, il
+      tooltip con il nome ("GPU 1", "Processore 3"), una riga per serie ("Lettura", "Scrittura") e
+      "12 s fa"; col mouse fermo il valore cambia al campione nuovo; rotellina con il mouse fermo su
+      un grafico: linea e tooltip passano al grafico che arriva sotto il mouse;
+- [ ] il titolo della CPU: la freccia passa da `C_FAINT` a `C_DIM` e il nome a `C_TEXT` col mouse
+      sopra, tooltip "Clic: mostra un grafico per processore" (o "nascondi");
+- [ ] i totali della barra laterale: fondo dell'hover, cursore a mano, tooltip con "Clic:
+      Prestazioni" in fondo; il lampeggio del grafico a occhio (un istante, non un colpo);
+- [ ] il pannello di dettaglio: sui grafici CPU e Memoria la linea sul campione e il tooltip ("Uso",
+      "In uso", "s fa"), che segue le letture col mouse fermo; cambiando riga col mouse fermo sul
+      grafico il tooltip dice il processo nuovo;
+- [ ] Ctrl+1, Ctrl+2, Ctrl+3, Ctrl+4 mostrano Processi, Servizi, App di avvio, Prestazioni (anche
+      con un filtro scritto, che resta della sua parte); tenuto premuto non ripete; durante il
+      trascinamento di un bordo non fa niente; Ctrl+Alt+1 (AltGr) non cambia parte;
+- [ ] a PC scarico (senza giochi aperti): riduci e ripristina [z]t su Processi e guarda nel
+      registro `build\z-t-log.txt` se torna il "frame lento (CPU)" di 34 ms dopo il ripristino e il
+      contenuto a 124 ms dall'avvio (54–64 nelle prove di prima), visti con un gioco aperto.
+
 ## Il motore: il grafico degli ultimi secondi (prompt 100, motore-minimo, dicembre 2026)
 
 Nel programma minimo (`build.bat motore`), prima che [z]t (101) lo adotti. Provato il 12/12 con i

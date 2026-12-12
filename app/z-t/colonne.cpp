@@ -359,6 +359,7 @@ static void groupToggle(int g) {
 // oltre: più stretta, coprirebbero i nomi), la barra di scorrimento e il margine a destra, come le
 // misura layout (NAME_MIN conta già da dove comincia la lista)
 static float tableMinW() {
+    if (A.part == PART_PERF) return px(ui::PERF_COL_MIN) + px(ui::GAP_L) * 2; // i grafici in una colonna, con i margini (perfPlace)
     int cols = 0;
     for (int c = 1; c < partCols().n; c++) cols += (int)(A.colOn >> c & 1);
     return px(ui::NAME_MIN) + px(ui::COL_MIN) * (float)cols + UI.sbW + UI.padX;
@@ -390,9 +391,11 @@ static void colToggle(int c) {
     UI.dirty = true;
 }
 
-// I gruppi che si scelgono nella parte che si vede: le colonne e i titoli del menu "Raggruppa per…"
-static const int* partGroupCols() { return procsShown() ? kGroupCols : A.part == PART_RUN ? kRunGroupCols : kSvcGroupCols; }
-static const wchar_t* const* partGroupTitles() { return procsShown() ? kGroupTitles : A.part == PART_RUN ? kRunGroupTitles : kSvcGroupTitles; }
+// I gruppi che si scelgono nella parte che si vede: le colonne e i titoli del menu "Raggruppa per…". Come
+// partCols e partRows, fuori da Servizi e App di avvio sono quelli dei processi: Prestazioni non ha tabella
+// né menu dei gruppi, lì non servono
+static const int* partGroupCols() { return A.part == PART_SVC ? kSvcGroupCols : A.part == PART_RUN ? kRunGroupCols : kGroupCols; }
+static const wchar_t* const* partGroupTitles() { return A.part == PART_SVC ? kSvcGroupTitles : A.part == PART_RUN ? kRunGroupTitles : kGroupTitles; }
 
 // Il raggruppamento scelto: i = 0 nessuno, 1..3 App, Utente, Tipo (kGroupCols; per i servizi Stato, Avvio,
 // Processo; per le App di avvio Dove, Stato, Editore). I gruppi chiusi erano del raggruppamento di prima
@@ -471,7 +474,7 @@ static PartKeys partKeys(int p) {
 static bool keyIs(const std::wstring& k, const char* s) { return k.size() == strlen(s) && std::equal(k.begin(), k.end(), s); }
 
 static void colsSettingsText(std::string& d, std::string* shared) {
-    for (int p = 0; p < PART_COUNT; p++) {
+    for (int p = 0; p < PART_TABLES; p++) {
         PartKeys pk = partKeys(p);
         const TableCols& cols = *pk.cols;
         const TableState& st = partSt(p);
@@ -493,7 +496,7 @@ static void colsSettingsText(std::string& d, std::string* shared) {
 }
 // true se la chiave è dell'ordine, di una colonna o del gruppo di una parte
 static bool colsSettingsApply(const std::wstring& key, const std::wstring& v) {
-    for (int p = PART_COUNT - 1; p >= 0; p--) { // i prefissi più lunghi prima: "servizi_ordine" non è "ordine"
+    for (int p = PART_TABLES - 1; p >= 0; p--) { // i prefissi più lunghi prima: "servizi_ordine" non è "ordine"
         PartKeys pk = partKeys(p);
         size_t pl = strlen(pk.prefix);
         if (key.size() < pl || !std::equal(key.begin(), key.begin() + (ptrdiff_t)pl, pk.prefix)) continue;
@@ -525,7 +528,7 @@ static bool colsSettingsApply(const std::wstring& key, const std::wstring& v) {
         }
     }
     // Le larghezze: colonna_<chiave>, con le chiavi diverse da una parte all'altra
-    for (int p = 0; p < PART_COUNT; p++)
+    for (int p = 0; p < PART_TABLES; p++)
         if (tableColsSettingsApply(*partKeys(p).cols, partWin(p), key, v)) return true;
     return false;
 }

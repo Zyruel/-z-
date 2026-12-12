@@ -464,6 +464,7 @@ static void elevateRun(std::unique_ptr<ActReq> r) {
     std::wstring args = L"--dopo=" + std::to_wstring(GetCurrentProcessId());
     if (r->part == PART_SVC) args += L" --parte=servizi"; // la stessa parte (DESIGN §5)
     if (r->part == PART_RUN) args += L" --parte=avvio";
+    if (r->part == PART_PERF) args += L" --parte=prestazioni";
 #ifdef ZF_DEV
     if (!g_runTest.empty()) args += L" --avvio-prova=" + g_runTest; // la prova resta sulle sue chiavi
 #endif
@@ -529,7 +530,8 @@ static void actCopy() {
 }
 
 // --- il menu -------------------------------------------------------------------------------------------------
-// Per "Priorità" e "Affinità" un secondo menu prende il posto del primo, come "Raggruppa per…" in [z]f
+// Per "Priorità" e "Affinità" un secondo menu prende il posto del primo, come "Raggruppa per…" in [z]f.
+// Il processo del cursore, di cui parlano il menu e il pannello di dettaglio
 static const Proc* menuProc() {
     return A.sel >= 0 && A.sel < (int)A.view.size() ? &A.procs[A.view[(size_t)A.sel]] : nullptr;
 }
@@ -657,6 +659,7 @@ static void menuAff(float x, float y, bool fromKeyboard, double t0) {
 // Il menu del tasto destro su una riga (o di Menu, Maiusc+F10): se la riga non è selezionata prende lei
 // la selezione; in (x, y) del mouse o, da tastiera, sotto la riga del cursore
 static void menuOpenRows(int x, int y, bool fromKeyboard) {
+    if (A.part == PART_PERF) { if (fromKeyboard) perfMenu(0, 0, true); return; } // il menu della pagina, non delle righe (prestazioni.cpp)
     double t0 = nowMs();
     actCancel();
     tipHide();
@@ -687,7 +690,10 @@ static void runCmd(int id) {
     bool svcCmd = id == CMD_SVC_START || id == CMD_SVC_STOP || id == CMD_SVC_RESTART || id == CMD_GOTO_PROC;
     bool startCmd = id == CMD_RUN_ON || id == CMD_RUN_OFF || id == CMD_RUN_TOGGLE;
     if ((procCmd && !procsShown()) || (svcCmd && A.part != PART_SVC) || (startCmd && A.part != PART_RUN)) return;
+    // Copia è delle tabelle (Prestazioni non ha righe), "Per processore" solo di Prestazioni
+    if ((id == CMD_COPY && A.part == PART_PERF) || (id == CMD_PERF_EACH && A.part != PART_PERF)) return;
     switch (id) {
+    case CMD_PERF_EACH: perfEachToggle(); break;
     case CMD_RUN_ON: runSet(runRows(true), true); break;
     case CMD_RUN_OFF: runSet(runRows(true), false); break;
     case CMD_RUN_TOGGLE: runToggle(); break;
@@ -704,6 +710,10 @@ static void runCmd(int id) {
     case CMD_COPY: if (A.part == PART_SVC) svcCopy(); else if (A.part == PART_RUN) runCopy(); else actCopy(); break;
     case CMD_ELEVATE: actElevate(); break;
     case CMD_DETAIL: detailToggle(); break;
+    case CMD_PART + PART_PROCS:
+    case CMD_PART + PART_SVC:
+    case CMD_PART + PART_RUN:
+    case CMD_PART + PART_PERF: partShow(id - CMD_PART); break; // Ctrl+1…4, come un clic sulla voce
     case CMD_SIDEBAR: // la barra laterale si nasconde e torna larga com'era (Deciso con Zyruel il 12/12/2026, come in [z]f)
         tipHide();
         sidebarShow(!UI.sidebar.visible);

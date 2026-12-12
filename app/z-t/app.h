@@ -81,13 +81,15 @@ enum {
     CMD_OPEN_PATH, CMD_COPY, CMD_ELEVATE, CMD_DETAIL, CMD_PRIO_MENU, CMD_AFF_MENU, CMD_GROUP_MENU, CMD_SIDEBAR,
     CMD_SVC_START, CMD_SVC_STOP, CMD_SVC_RESTART, CMD_GOTO_PROC, // i Servizi (servizi.cpp)
     CMD_RUN_ON, CMD_RUN_OFF, CMD_RUN_TOGGLE,                    // le App di avvio (run.cpp): Accendi, Spegni, Spazio
+    CMD_PERF_EACH,                                              // Prestazioni: "Per processore" (prestazioni.cpp)
+    CMD_PART,                                                   // + PART_*: Ctrl+1…4 mostrano la parte (partShow), fino a M_PRIO
     M_PRIO = 100,   // + 0..4: Bassa, Sotto la norma, Normale, Sopra la norma, Alta
     M_AFF = 200,    // + processore (0..63)
     M_COLUMN = 300, // + COL_*: mostra o nasconde la colonna (menu delle colonne del motore)
     M_COLFILTER = M_COLUMN + TABLE_COLS, // una voce del menu del filtro di una colonna (PopupMenu::vals dice quale valore)
     M_GROUP = M_COLFILTER + 1,           // + 0: nessun gruppo, + 1..3: App, Utente, Tipo (kGroupCols)
 };
-enum { MENU_ROWS = 1, MENU_PRIO, MENU_AFF, MENU_HEADER, MENU_FILTER, MENU_GROUP };
+enum { MENU_ROWS = 1, MENU_PRIO, MENU_AFF, MENU_HEADER, MENU_FILTER, MENU_GROUP, MENU_PERF };
 
 // Le colonne, nell'ordine dei bit di TableWin::colOn. Tutte devono stare negli array della tabella del motore
 // (TABLE_COLS); Tipo, il tipo del processo (TY_*), è una colonna come le altre e anche un gruppo
@@ -147,8 +149,15 @@ enum { HOLD_NONE, HOLD_BUSY, HOLD_DONE, HOLD_MISSING, HOLD_FAILED };
 
 // --- le parti (DESIGN §3, §7) ----------------------------------------------------------------------
 // Le parti di [z]t, nell'ordine delle voci della barra laterale. Ognuna ha la sua tabella; quella che si
-// vede sta nelle basi di App (il codice della tabella la usa com'è), le altre in App::parts (partShow)
-enum { PART_PROCS, PART_SVC, PART_RUN, PART_COUNT };
+// vede sta nelle basi di App (il codice della tabella la usa com'è), le altre in App::parts (partShow).
+// Prestazioni non ha una tabella (i grafici, prestazioni.cpp): la sua in App::parts resta vuota, così con
+// Prestazioni a vista le basi di App sono una tabella senza righe, e le impostazioni delle tabelle si
+// scrivono solo per le prime PART_TABLES parti
+enum { PART_PROCS, PART_SVC, PART_RUN, PART_PERF, PART_COUNT };
+// I comandi nuovi vanno prima di CMD_PART: dopo ci sono gli id delle parti
+static_assert(CMD_PART == CMD_PERF_EACH + 1, "CMD_PART è l'ultimo comando: le parti occupano gli id dopo");
+static_assert(CMD_PART + PART_COUNT <= M_PRIO,"gli id di Ctrl+1…4 (CMD_PART + parte) prima di quelli della Priorità");
+static const int PART_TABLES = PART_PERF;
 struct PartTable {
     TableState st;
     TableLayout lay;
@@ -203,6 +212,36 @@ struct RunItem {
 
 // Le colonne delle App di avvio (DESIGN §7)
 enum { RC_NAME, RC_PUB, RC_WHERE, RC_STATE, RC_CMD, RC_COUNT };
+
+// Prestazioni (prestazioni.cpp, DESIGN §7): la storia di ogni grafico (core/graph.cpp), un campione per
+// lettura dei processi, e il costo delle letture che servono solo qui
+struct PerfGpu { uint64_t luid = 0; GraphHist g; }; // una scheda video (GpuTotal::luid)
+struct PerfBox { int id; Box b; }; // un grafico della pagina (PG_*), nelle coordinate della pagina non scorsa
+struct Perf {
+    GraphHist cpu, mem;          // % di tutti i processori; byte in uso
+    GraphHist io, net;           // due serie: lettura e scrittura, ricezione e invio (byte/s)
+    std::vector<GraphHist> cpus; // un grafico per processore logico (dalla prima apertura)
+    std::vector<PerfGpu> gpus;   // uno per scheda, nell'ordine di SysTotals::gpus (dalla prima apertura)
+    bool wanted = false;         // la parte è stata aperta: il thread legge anche CPU per processore e GPU (perfWant)
+    bool eachOn = false;         // "Per processore" aperto (impostazioni.txt: per_processore)
+    // La pagina (prestazioni.cpp, perfPlace): dove sono i grafici e il titolo della CPU (si clicca), quanto è
+    // alta, lo scorrimento con la rotellina; il grafico e il campione sotto il mouse (graphAgeAt), il titolo
+    // della CPU sotto il mouse
+    std::vector<PerfBox> boxes;
+    Box cpuTitle = {};
+    float top = 0, contentH = 0;
+    float scrollY = 0, scrollTarget = 0;
+    int hoverId = -1, hoverAge = -1;
+    bool titleHover = false;
+    // Il grafico di un totale cliccato nella barra laterale (perfFocus): aspetta che lo scorrimento arrivi
+    // (flashWait), poi il fondo C_HOVER si spegne come un hover che esce (flash.prev)
+    int flashWait = -1;
+    HoverFade flash;
+    double eachMs = 0, eachMax = 0; // la CPU per processore sul thread
+    double gpuMs = 0, gpuMax = 0;   // la GPU (PDH, e i nomi DXGI quando servono) sul thread
+    double openMs = 0, loadMs = 0;  // pdh.dll caricata e la query aperta, una volta; di cui il caricamento di pdh.dll
+    double drawMs = 0, drawMax = 0; // la pagina in un frame (perfDraw)
+};
 
 // --- lo stato della finestra -----------------------------------------------------------------------
 struct App : UiState, TableState, TableLayout, TableLines, TableFilterBar, TableWin {
@@ -287,6 +326,7 @@ struct App : UiState, TableState, TableLayout, TableLines, TableFilterBar, Table
     int procLive = 0;
     bool sideEdgeHover = false;        // il mouse sul bordo della barra (cursore ↔)
     double sysMs = 0, sysMax = 0;      // i totali sul thread della lettura
+    Perf perf;                         // Prestazioni: la storia dei grafici (prestazioni.cpp)
 
     // Ordine fermo (DESIGN §4): il mouse sulla tabella, o un tasto che muove il cursore da poco
     bool mouseIn = false;
@@ -313,6 +353,12 @@ struct App : UiState, TableState, TableLayout, TableLines, TableFilterBar, Table
     bool detEdgeHover = false, detDrag = false;
     float detDragW0 = 0;       // la larghezza di prima del trascinamento (Esc la rimette)
     std::vector<DetLink> detLinks; int detLinkHover = -1;
+    // I grafici CPU (0) e Memoria (1) del pannello: dove sono nell'ultimo frame (w 0: non si vedono), la storia del
+    // processo del cursore rifatta lì (detHistFill), il grafico e il campione sotto il mouse
+    Box detGraphBox[2] = {};
+    GraphHist detHist[2];
+    int detGraphHover = -1, detGraphAge = -1;
+    uint64_t detTipKey = 0;    // il processo del tooltip di un grafico: un altro sotto il mouse fermo lo chiude
     bool svcPidHover = false;  // il mouse sul PID di un servizio, un collegamento (la mano)
     std::unordered_map<uint64_t, Detail> detCache; // per chiave; si svuota se cresce troppo
     uint64_t detAsked = 0;     // la chiave di cui il thread sta leggendo il dettaglio
@@ -409,7 +455,14 @@ static const TableCols kRunCols = { kRunColDefs, RC_COUNT, kRunColOrder, kRunCol
 static const int kRunGroupCols[3] = { RC_WHERE, RC_STATE, RC_PUB };
 static const wchar_t* const kRunGroupTitles[3] = { L"Dove", L"Stato", L"Editore" };
 
-// Le colonne della parte che si vede
+// I nomi delle serie dei grafici nel tooltip (graphTip), uguali in Prestazioni e nel pannello di dettaglio
+static const wchar_t* const kSeriesUse[1] = { L"Uso" };
+static const wchar_t* const kSeriesMem[1] = { L"In uso" };
+static const wchar_t* const kSeriesIo[2] = { L"Lettura", L"Scrittura" };
+static const wchar_t* const kSeriesNet[2] = { L"Ricezione", L"Invio" };
+
+// Le colonne della parte che si vede; fuori da Servizi e App di avvio quelle dei processi (anche in Prestazioni,
+// che non ha tabella né intestazione: lì non servono, come partRows e partGroupCols)
 static const TableCols& partCols() { return t_app->part == PART_SVC ? kSvcCols : t_app->part == PART_RUN ? kRunCols : kCols; }
 
 // La parte che si vede è Processi: il codice dei processi che legge A.view (azioni, dettaglio, tooltip
@@ -440,6 +493,7 @@ static void cursorTo(int vi, bool shift);
 static void detailToggle();                         // dettaglio.cpp
 static void detVersion(const std::wstring& path, std::wstring& desc, std::wstring& company); // descrizione ed editore dell'exe (anche run.cpp)
 static void detailTick();
+static void detGraphTipFollow();                    // dettaglio.cpp: il tooltip di un grafico dopo una lettura
 static void viewRebuild(int curRow, bool refilter = true); // procs.cpp (refilter false: i gruppi sulla vista di prima)
 static void actCancel();                            // azioni.cpp
 static void actConfirmCheck();
@@ -450,6 +504,13 @@ static void extraTick();                            // dettaglio.cpp: le letture
 static void holdCheck(bool now);                    // aperti.cpp: il filtro è un percorso? chi lo tiene aperto
 static void holdTimer();
 static bool holdIsPath(const std::wstring& f);
+static void perfPush(bool each, bool gpu);          // prestazioni.cpp: un campione per grafico, nella presa
+static void perfCost(const SysCost& c, unsigned gpus);
+static void perfWant();                             // prestazioni.cpp: la prima apertura, le letture in più
+static void perfHoverAt(int x, int y);              // prestazioni.cpp: il grafico e il titolo sotto il mouse
+static void perfMenu(int x, int y, bool fromKeyboard); // prestazioni.cpp: il menu del tasto destro sulla pagina
+static void perfEachToggle();                       // prestazioni.cpp: apre o chiude "Per processore"
+static void tipMouseMove(int x, int y);             // input.cpp
 
 // I timer della finestra (WM_TIMER); i comandi stanno sopra, con i loro id
 enum { TIMER_NOTICE = 1, TIMER_UNFREEZE, TIMER_CLOSE, TIMER_DETAIL, TIMER_HOLD };
@@ -458,4 +519,7 @@ enum { TIMER_NOTICE = 1, TIMER_UNFREEZE, TIMER_CLOSE, TIMER_DETAIL, TIMER_HOLD }
 // altro processo, il bordo da trascinare e il titolo dei file aperti; un'intestazione di gruppo (index: il gruppo di A.groups);
 // un totale della barra laterale (index: TOT_*, barra.cpp) e il suo bordo
 // una riga dei servizi (index: la riga di A.svcs); una delle App di avvio (index: la riga di A.runs)
-enum { TIP_SHIELD = 1, TIP_PROC, TIP_DET_PATH, TIP_DET_LINK, TIP_DET_EDGE, TIP_GROUP, TIP_DET_FILES, TIP_TOTAL, TIP_SIDE_EDGE, TIP_SVC, TIP_RUN };
+// un grafico di Prestazioni (index: il grafico e il campione, perfTipIndex) e il titolo della CPU che apre "Per processore"
+// un grafico del pannello di dettaglio (index: 0 CPU o 1 Memoria << 8 | il campione)
+enum { TIP_SHIELD = 1, TIP_PROC, TIP_DET_PATH, TIP_DET_LINK, TIP_DET_EDGE, TIP_GROUP, TIP_DET_FILES, TIP_TOTAL, TIP_SIDE_EDGE, TIP_SVC, TIP_RUN,
+       TIP_PERF, TIP_PERF_TITLE, TIP_DET_GRAPH };

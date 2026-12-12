@@ -392,36 +392,84 @@ static std::wstring detStarted(const Proc& p) {
     return std::wstring(b, (size_t)n);
 }
 
-// Gli ultimi secondi come barre, la più recente a destra, in scala sul massimo; max: il massimo dei valori
-static void detGraph(float x, float y, float w, float h, const Proc& p, bool mem, double& cur, double& mx) {
-    cur = mx = 0;
-    rrect(x, y, w, h, px(ui::R_S), C_INPUT);
-    if (!p.hn) return;
-    auto val = [&](int i) { // il valore i-esimo, dal più vecchio
+// Gli ultimi secondi del processo nel grafico del motore (DESIGN §6): la storia compatta di Proc (un anello per
+// processo, in decimi di % e KB) rifatta in A.detHist[mem], CPU in % di tutti i processori, Memoria in MB.
+// Si rifà a ogni frame e prima di un tooltip: 60 campioni, e la storia segue il cursore senza copie per processo
+static void detHistFill(bool mem, const Proc& p) {
+    GraphHist& g = A.detHist[mem];
+    if (!g.n) graphInit(g, ui::HIST_N, 1);
+    g.count = g.next = 0;
+    for (int i = 0; i < p.hn; i++) { // dal più vecchio
         int at = ((int)p.hp - (int)p.hn + i + ui::HIST_N * 2) % ui::HIST_N;
-        return mem ? (double)p.memH[at] / 1024.0 : (double)p.cpuH[at] / 10.0; // MB, o % di tutti i processori
-    };
-    for (int i = 0; i < p.hn; i++) mx = std::max(mx, val(i));
-    cur = val(p.hn - 1);
-    double scale = std::max(mx, 1.0); // sotto 1 (% o MB) le barre non si ingrandiscono
-    float bw = w / (float)ui::HIST_N;
-    for (int i = 0; i < p.hn; i++) {
-        float bh = (float)(val(i) / scale) * h;
-        if (val(i) > 0 && bh < 1) bh = 1;
-        float bx = floorf(x + w - (float)(p.hn - i) * bw);
-        rect(bx, y + h - floorf(bh), std::max(1.0f, floorf(bw) - (bw > px(ui::DETAIL_BAR_GAP_MIN) ? 1.0f : 0.0f)), floorf(bh), fadeA(C_ACCENT, ui::DETAIL_BAR_ALPHA));
+        graphPush(g, mem ? (float)p.memH[at] / 1024.0f : (float)p.cpuH[at] / 10.0f);
     }
+}
+// La cima della scala: la CPU sul 100%, la Memoria sul massimo arrotondato, mai sotto 1 MB (DESIGN §6)
+static float detGraphTop(bool mem) { return mem ? graphTop(A.detHist[1], 0, 1) : 100; }
+static const wchar_t* detGraphName(bool mem) { return mem ? L"Memoria" : L"CPU"; } // sopra il grafico e nel tooltip
+static std::wstring detGraphValue(bool mem, float v) {
+    wchar_t b[32];
+    procTenths(v, mem ? L" MB" : L"%", b);
+    return b;
+}
+
+// Il grafico (0 CPU, 1 Memoria) e il campione sotto il punto, dai posti dell'ultimo frame; -1 nessuno
+static int detGraphAt(int x, int y, int& age) {
+    age = -1;
+    if (statsCovers(x, y)) return -1;
+    for (int m = 0; m < 2; m++) {
+        const Box& b = A.detGraphBox[m];
+        if (b.w <= 0) continue;
+        int a = graphAgeAt(A.detHist[m], b.x, b.y, b.w, b.h, (float)x, (float)y);
+        if (a >= 0) { age = a; return m; }
+    }
+    return -1;
+}
+
+// Il tooltip del campione sotto il mouse (index: il grafico << 8 | il campione), dalla storia di adesso
+static bool detGraphTip(int index) {
+    int m = index >> 8, age = index & 0xFF;
+    const Proc* p = menuProc();
+    if (m < 0 || m > 1 || !p || A.detW <= 0 || A.detGraphBox[m].w <= 0) return false;
+    detHistFill(m != 0, *p);
+    A.detTipKey = p->key;
+    return graphTip(detGraphName(m != 0), A.detHist[m], age, m ? kSeriesMem : kSeriesUse, ui::READ_PERIOD,
+                    [m](float v) { return detGraphValue(m != 0, v); });
+}
+// Dopo una lettura: il tooltip di un grafico del pannello dice il campione che ora sta sotto il mouse fermo
+// (DESIGN comune §7); se il cursore è passato a un altro processo sotto il mouse c'è un'altra cosa, e sparisce
+// (DESIGN comune §8)
+static void detGraphTipFollow() {
+    if (!T.visible || T.kind != TIP_DET_GRAPH) return;
+    const Proc* p = menuProc();
+    if (!p || p->key != A.detTipKey) tipHide();
+    else tipShow();
+}
+// A ogni frame (hoverFollow): i grafici si spostano sotto il mouse fermo (righe del pannello che arrivano o
+// se ne vanno) e crescono da destra; la linea e il tooltip vanno al campione che ora sta lì
+static void detGraphFollow() {
+    int ga = -1, gm = detGraphAt((int)A.mx, (int)A.my, ga);
+    if (gm == A.detGraphHover && ga == A.detGraphAge) return;
+    A.detGraphHover = gm;
+    A.detGraphAge = ga;
+    UI.dirty = true;
+    // Solo un tooltip già del grafico segue il campione: uno chiuso da un tasto non ricompare da solo (DESIGN comune §8)
+    if (T.kind != TIP_DET_GRAPH) return;
+    if (gm < 0 || gm != T.index >> 8) { tipHide(); return; } // l'altro grafico sotto il mouse fermo è un'altra voce (DESIGN comune §8)
+    T.index = gm << 8 | ga;
+    if (T.visible) tipShow();
 }
 
 static void drawDetail(double dt, double now) {
     A.detLinks.clear();
+    A.detGraphBox[0] = A.detGraphBox[1] = Box{}; // si rimettono se c'è posto (il mouse non li trova più altrimenti)
     if (A.detW <= 0) return;
     float top = UI.tabH, bot = A.footY - UI.statusH;
     rect(A.detX, top, A.detW, bot - top, C_BG);
     rect(A.detX, top, 1, bot - top, A.detEdgeHover || A.detDrag ? C_SEL_EDGE : C_LINE);
     float L = A.detX + UI.padX + 1, R = A.detX + A.detW - UI.padX, lh = (float)F.lineH + px(ui::GAP_XS);
     float y = top + px(ui::GAP_L);
-    const Proc* p = A.sel >= 0 && A.sel < (int)A.view.size() ? &A.procs[A.view[(size_t)A.sel]] : nullptr;
+    const Proc* p = menuProc();
     if (!p) {
         drawText(L, y, A.loaded ? L"Nessun processo" : L"", C_DIM);
         return;
@@ -521,14 +569,21 @@ static void drawDetail(double dt, double now) {
     for (int mem = 0; mem < 2; mem++) {
         float gh = px(ui::DETAIL_GRAPH_H);
         if (y + lh + gh > bot) break;
-        double cur, mx;
-        detGraph(L, y + lh, R - L, gh, *p, mem != 0, cur, mx);
-        drawText(L, y, mem ? L"Memoria" : L"CPU", C_DIM);
-        wchar_t t[64], n1[32], n2[32];
-        procTenths(cur, mem ? L" MB" : L"%", n1);
-        procTenths(mx, mem ? L" MB" : L"%", n2);
-        int n = _snwprintf(t, 63, L"%s · max %s", n1, n2);
-        if (n > 0) drawTextRight(L, R, y, t, n, C_DIM);
+        detHistFill(mem != 0, *p);
+        const GraphHist& g = A.detHist[mem];
+        Box& gb = A.detGraphBox[mem];
+        gb = { L, y + lh, R - L, gh };
+        // Sotto il mouse fermo ora c'è un altro campione (il grafico spostato da una riga del pannello, o cresciuto da
+        // destra): un altro frame, in cui hoverFollow lo ritrova. UI.dirty qui si perderebbe, render lo azzera dopo
+        // Solo quando hoverFollow segue (mouse nella finestra, niente menu né gesto): altrimenti i frame non finirebbero
+        if (A.mx >= 0 && !appBusy() && !UI.menu.open) {
+            int under = statsCovers((int)A.mx, (int)A.my) ? -1 : graphAgeAt(g, gb.x, gb.y, gb.w, gb.h, (float)A.mx, (float)A.my);
+            if (under != (A.detGraphHover == mem ? A.detGraphAge : -1)) UI.animActive = true;
+        }
+        graphDraw(g, gb.x, gb.y, gb.w, gb.h, detGraphTop(mem != 0), A.detGraphHover == mem ? A.detGraphAge : -1);
+        drawText(L, y, detGraphName(mem != 0), C_DIM);
+        std::wstring t = detGraphValue(mem != 0, g.count ? graphAt(g, 0, 0) : 0) + L" · max " + detGraphValue(mem != 0, graphMax(g));
+        drawTextRight(L, R, y, t.c_str(), (int)t.size(), C_TEXT); // come sopra i grafici di Prestazioni
         y += lh + gh + px(ui::GAP_M);
     }
     // I file aperti: il titolo con la freccia apre e chiude la sezione (come un gruppo della tabella); aperta,

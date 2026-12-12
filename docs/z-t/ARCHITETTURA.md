@@ -18,8 +18,11 @@ componenti del motore (`core/`) sono descritti in `docs/z-f/ARCHITETTURA.md`.
   frame ha già l'elenco.
 - **La lettura** (`procs.cpp`, `procsRead`) è un lavoro periodico del motore (`WorkEvery` in
   `core/work.h`): un giro subito, il secondo dopo `READ_SECOND` (250 ms, la prima stima della CPU),
-  poi ogni `READ_PERIOD` (1 s). Ridotta a icona (`appResized`, `IsIconic`) la lettura si ferma, e al
-  ripristino riparte con un giro subito e il secondo dopo 250 ms. Ogni giro:
+  poi ogni `READ_PERIOD` (1 s). Ridotta a icona (`appResized`, `IsIconic`, `A.minimized`) la
+  lettura continua, così i grafici di Prestazioni e del pannello non hanno buchi; la presa tiene
+  totali, grafici e righe (`procsCompactHidden` toglie i finiti), ma la vista, il dettaglio
+  (`detailTick`) e le letture lente (`extraTick`) aspettano il ripristino (`procsStale`). I servizi
+  ridotta a icona si fermano (`workEveryPause`) e al ripristino si leggono subito. Ogni giro:
   - `NtQuerySystemInformation(SystemProcessInformation)` nel buffer del thread (1 MB, si allarga se
     non basta); il processo inattivo (PID 0) non c'è;
   - CPU e I/O come differenza dalla lettura prima, per chiave (PID più ora di avvio, `procKey`),
@@ -48,6 +51,21 @@ componenti del motore (`core/`) sono descritti in `docs/z-f/ARCHITETTURA.md`.
   - la rete dei totali: le schede fisiche (`HardwareInterface`, non il loopback né le interfacce
     filtro, che ripetono i byte della loro scheda) si elencano con `GetIfTable2` ogni `NET_RESCAN`
     giri o quando una non risponde, e a ogni giro si rileggono una per una con `GetIfEntry2`;
+  - le letture dei totali per Prestazioni: letture e scritture dei dischi, ricezione e invio della
+    rete (le due serie dei grafici), la velocità del collegamento, memoria disponibile e impegnata
+    su limite; i processi e i thread dalla lettura dei processi;
+  - solo dopo la prima apertura di Prestazioni (`perfWant` scrive `g_sysPerf`; poi sempre, anche
+    fuori dalla parte, così tornando i grafici sono pieni), e dopo dischi e rete (`sysRead` attorno
+    a `sysReadBase`), così un giro lungo non gonfia I/O e rete: la CPU per processore
+    (`sysCpuEach`, `NtQuerySystemInformation(SystemProcessorPerformanceInformation)`, solo il
+    gruppo di processori 0, fino a 64) e la GPU da PDH (`sysGpuRead`, `\GPU Engine(*)\Utilization
+    Percentage` e `\GPU Adapter Memory(*)\Dedicated Usage`);
+  - la GPU: l'uso di una scheda è il suo motore più occupato (la somma delle istanze per `eng_N`);
+    il nome e la memoria dedicata totale vengono da DXGI per LUID (`sysGpuNames`), e una scheda
+    senza nome e senza memoria dedicata non ha il grafico. `pdh.dll` si carica, con l'apertura
+    della query (`sysGpuOpen`), nel giro dopo il primo con le differenze: non ritarda la prima
+    stima della CPU. I costi vanno in `SysCost` (F12, `perfCost`; nel registro oltre `LOG_GPU` e
+    `LOG_GPU_OPEN`);
   - `DISK_PERFORMANCE` e `MIB_IF_ROW2` sono definite in `totali.cpp` (base.h è l'unico che include
     file di sistema), con `static_assert` sulle posizioni misurate con l'SDK;
   - il risultato (`ProcSnap`) va alla finestra con `workPost` e una generazione di `workGen`.
@@ -229,8 +247,8 @@ prove a schermo con i processi di `prove\processo-prova.cpp`, 315–318 processi
   "a freddo" di Windows, non del buffer;
 - la presa sul thread dell'interfaccia 0,08 ms, il frame 0,06 ms di mediana (0,08 al 90%, 0,15–0,18
   al 99%);
-- ridotta a icona: 4,6–7,2 milioni di cicli in 5 s, contro 170–240 milioni con la finestra aperta
-  (`QueryProcessCycleTime`);
+- ridotta a icona, con la lettura che continua (12/12/2026, Prestazioni mai aperta): 107–117
+  milioni di cicli in 5 s, contro 173–318 milioni con la finestra aperta (`QueryProcessCycleTime`);
 - azioni e dettaglio (F12, "azione", "dettaglio (thread)", "dettaglio (disegno)"): un'azione sul
   thread dell'interfaccia 0,03 ms, una sospensione sul suo thread 0,03 ms (con processi di prova
   piccoli: con processi grandi e tanti thread costa di più, per questo sta su un thread), una
@@ -279,9 +297,12 @@ peggiori (`statsToggle`, e `appStatsReset`).
 
 ## Le parti
 
-- **Tre tabelle, una alla volta:** `A.part` (`PART_PROCS`, `PART_SVC`, `PART_RUN`) dice la parte che
-  si vede; ognuna ha una `PartTable` in `A.parts` con le cinque strutture della tabella del motore.
-  `partShow` (un clic sulla voce della barra laterale, `sidePartAt`) scambia le basi di `App` con
+- **Tre tabelle e una pagina, una alla volta:** `A.part` (`PART_PROCS`, `PART_SVC`, `PART_RUN`,
+  `PART_PERF`) dice la parte che si vede; ognuna ha una `PartTable` in `A.parts` con le cinque
+  strutture della tabella del motore (Prestazioni una vuota: le basi di `App` restano valide per
+  il codice generico, e le tabelle vere sono le prime `PART_TABLES`).
+- **Il cambio di parte:** `partShow` (un clic sulla voce della barra laterale, `sidePartAt`, o
+  Ctrl+1…4, `CMD_PART` + parte in `kKeys`) scambia le basi di `App` con
   quelle salvate (`partSwap`), così il codice generico (frecce, selezione, scorrimento, filtro
   scritto, bordi, menu delle colonne e del filtro, barra di scorrimento) resta com'è: le colonne
   della parte sono `partCols()`, le righe `partRows(fn)` (una lambda generica che riceve
@@ -300,8 +321,29 @@ peggiori (`statsToggle`, e `appStatsReset`).
   `servizi.cpp`) servono a tutte e due le parti.
 - **Impostazioni** per parte con un prefisso (`servizi_ordine`, `servizi_colonne`, `servizi_gruppo`,
   `avvio_…`) e chiavi di colonna proprie (`servizio_pid`…); le larghezze le scrive il motore.
-  [z]t parte sempre su Processi; `--parte=servizi` e `--parte=avvio` (la richiesta dei diritti,
-  `elevateRun`) riaprono sulla parte, con il filtro di quella parte.
+  [z]t parte sempre su Processi; `--parte=servizi`, `--parte=avvio` e `--parte=prestazioni` (la
+  richiesta dei diritti, `elevateRun`) riaprono sulla parte, con il filtro di quella parte.
+
+### Prestazioni (`prestazioni.cpp`)
+
+- **La storia:** un `GraphHist` del motore per grafico in `A.perf` (CPU, Memoria, I/O e Rete con
+  due serie, uno per processore, uno per scheda video con il suo LUID), riempito nella presa
+  (`perfPush`, da `onProcs`) con i totali di adesso, un campione per giro con le differenze; un
+  valore che non c'è ancora non entra. Una scheda nuova parte vuota, una sparita perde il suo.
+- **I campioni fuori ritmo:** anche il giro a `READ_SECOND` e quelli in più di `procsWantUpdate` danno un campione: il primo
+  punto è su 250 ms, e i "s fa" del tooltip prima di un giro anticipato sono indietro di meno di un
+  secondo.
+- **La pagina** (`perfPlace`, a ogni frame e a ogni layout: schede e processori arrivano con le
+  letture): `PerfBox` nelle coordinate della pagina non scorsa, la griglia dei processori sotto la
+  riga della CPU con le righe che servono e poi le colonne che bastano; `perfDraw` disegna solo i
+  grafici a vista, con `perfTop` (per I/O e Rete il massimo della somma delle due serie). Lo
+  scorrimento (`scrollY` insegue `scrollTarget` con `TAU_SCROLL`, `perfFrameBegin`), il grafico e
+  il campione sotto il mouse (`perfHoverAt`, `graphAgeAt`), il tooltip (`perfTip`, `graphTip`),
+  "Per processore" (`perfEachToggle`, `perfMenu`, `per_processore`).
+- **Il clic su un totale** (`sideTotalAt` in `barra.cpp`, `perfFocus`): `partShow(PART_PERF)`,
+  `perfPlace`, lo scorrimento al grafico con il nome in cima; `flashWait` aspetta che arrivi, poi
+  un `HoverFade` (`A.perf.flash`) spegne il fondo `C_HOVER` con `TAU_HOVER_OUT`. I totali hanno
+  l'hover della barra laterale con gli indici dopo le parti (`sideHoverAt`, `PART_COUNT + TOT_*`).
 
 ### Servizi (`servizi.cpp`)
 
@@ -394,14 +436,15 @@ Il registro scrive una lettura dei servizi oltre `LOG_SVC` (200 ms), un'azione s
 | `app/z-t/theme.h` | misure e tempi di [z]t: larghezze delle colonne, periodi della lettura, soglie del registro |
 | `app/z-t/app.h` | `Proc`, `Svc`, `RunItem`, le parti (`PartTable`, `partCols`, `procsShown`), le colonne (`kColDefs`, `kColOrder`, `kColYield`, `kSvcCols`, `kRunCols`), lo stato della finestra `App`, le dichiarazioni anticipate |
 | `app/z-t/colonne.cpp` | i valori e i testi delle celle, i processi come righe della tabella del motore (`ProcRows`: ordine, fasce, gruppi), i gruppi e i loro totali, i menu delle colonne, dei gruppi e del filtro, ordine, colonne e gruppo di ogni parte in `impostazioni.txt` (con i prefissi) |
-| `app/z-t/totali.cpp` | i totali del sistema per la barra laterale (`SysTotals`, `sysRead`), letti dal thread dei processi |
+| `app/z-t/totali.cpp` | i totali del sistema per la barra laterale e per Prestazioni (`SysTotals`, `sysRead`; CPU per processore `sysCpuEach`, GPU da PDH `sysGpuOpen`/`sysGpuRead`/`sysGpuNames`, i costi `SysCost`), letti dal thread dei processi |
+| `app/z-t/prestazioni.cpp` | Prestazioni: la storia dei grafici (`perfPush`), il costo delle letture (`perfCost`), la pagina (`perfPlace`, `perfDraw`), lo scorrimento, il mouse e i tooltip, "Per processore", il clic su un totale (`perfFocus`) |
 | `app/z-t/procs.cpp` | la lettura sul thread (anche le tabelle in più e i totali), la presa, la vista e l'ordine fermo |
 | `app/z-t/servizi.cpp` | i Servizi: lettura periodica e configurazione, `SvcRows`, vista, riga e tooltip, azioni su un thread, Vai al processo, Copia; il cambio di parte (`partSwap`, `partShow`) e i template comuni alle parti (`partCompact`, `partViewRebuild`) |
 | `app/z-t/run.cpp` | le App di avvio: lettura di registro e cartelle su un thread, `RunRows`, vista, riga con l'interruttore e tooltip, scrittura di `StartupApproved`, `--avvio-prova`; `partRows` |
 | `app/z-t/azioni.cpp` | chiudi (gentile, conferma sul posto, albero), sospendi, priorità, affinità, efficienza, apri percorso, copia, diritti, menu del tasto destro (dei processi, dei Servizi, delle App di avvio) |
 | `app/z-t/aperti.cpp` | i file aperti: gli handle del sistema, i file di un processo (`openFilesOf`), chi tiene aperto un percorso (`holdRun`: Restart Manager, moduli, handle) e il filtro con un percorso |
-| `app/z-t/dettaglio.cpp` | il pannello di dettaglio: letture sul thread, cache, disegno, collegamenti, bordo trascinabile; le letture lente per le colonne (`extraRun`) |
-| `app/z-t/barra.cpp` | la barra laterale con il componente del motore: le voci delle parti con il conteggio (`sidePartAt`), i totali con la barra d'uso e il loro tooltip, lo spazio lasciato alla tabella (`sideKeep`, con `tableMinW` di `colonne.cpp`, che usa anche il pannello di dettaglio), il bordo `EDGE_SIDE` e il suo tooltip |
+| `app/z-t/dettaglio.cpp` | il pannello di dettaglio: letture sul thread, cache, disegno, i grafici CPU e Memoria con il grafico del motore (`detHistFill`, `detGraphAt`, `detGraphTip`), collegamenti, bordo trascinabile; le letture lente per le colonne (`extraRun`) |
+| `app/z-t/barra.cpp` | la barra laterale con il componente del motore: le voci delle parti con il conteggio (`sidePartAt`), i totali con la barra d'uso, il loro tooltip e il clic (`sideTotalAt`, l'hover `sideHoverAt`), lo spazio lasciato alla tabella (`sideKeep`, con `tableMinW` di `colonne.cpp`, che usa anche il pannello di dettaglio), il bordo `EDGE_SIDE` e il suo tooltip |
 | `app/z-t/render.cpp` | misure della finestra (`layout`), righe, totali dei gruppi, barra in fondo con lo scudo, frame |
 | `app/z-t/input.cpp` | mouse, tastiera, scorciatoie, timer, richiami del motore, impostazioni |
 | `app/z-t/main.cpp` | istanza unica, avvio, impostazioni, la parte di partenza (`--parte=`), le chiavi di prova delle App di avvio (`--avvio-prova=`), la prova d'avvio (`--prova-avvio`) |
@@ -446,11 +489,24 @@ niente: apre processi, servizi e chiavi solo per sapere se l'accesso c'è.
   privata. **Rete per processo: non fattibile senza diritti**; con i diritti, da misurare.
 - **Totali** (`sistema`): memoria (`GlobalMemoryStatusEx`, 0,003 ms), rete (`GetIfTable2`, 1,1 ms),
   disco fisico (`IOCTL_DISK_PERFORMANCE` su `\\.\PhysicalDrive0` aperto senza accesso: funziona
-  senza diritti, 0,025 ms). GPU: da misurare nella fase delle prestazioni (D3DKMT o i contatori
-  "GPU Engine"). *Misurato in [z]t (12/12/2026, F12 "totali (thread)", 291–295 processi, un gioco
+  senza diritti, 0,025 ms). GPU da PDH, CPU per processore da `NtQuerySystemInformation` (sotto,
+  Prestazioni). *Misurato in [z]t (12/12/2026, F12 "totali (thread)", 291–295 processi, un gioco
   aperto):* con `GetIfTable2` a ogni giro 1,02 ms (peggiore 1,16); con `GetIfEntry2` per le schede
   già trovate e l'elenco ogni 10 giri, e i dischi aperti e chiusi a ogni giro, 0,38 ms (peggiore
   1,57, il giro dell'elenco). Presa 0,08 ms, frame 0,17 ms di mediana, prima lettura 1,5 ms.
+- **Prestazioni** (`prove\gpu-cpu-misura.cpp`, senza diritti, 24 processori logici, due schede):
+  - CPU per processore: 0,07–0,21 ms nel programma di prova, 48 byte a processore, nessuna DLL;
+  - GPU con D3DKMT (`D3DKMTQueryStatistics`): 3,4–33 ms a giro sulla scheda con 15 motori, 7–8 ms
+    per processo: troppo caro;
+  - GPU con PDH: 0,28–0,51 ms la raccolta più 0,31–0,40 ms la lettura di 500 istanze; una volta
+    l'apertura della query 250–305 ms e +6,6 MB di memoria privata, con `pdh.dll` in più nel
+    processo. Lo stesso valore di D3DKMT.
+
+  *Misurato in [z]t* (12/12/2026, F12, z-t-dev, 984 × 672, un gioco aperto): per processore
+  0,02–0,13 ms; GPU 0,56–0,69 ms a giro (due schede); apertura di PDH 253–378 ms una volta, di cui
+  `LoadLibraryEx(pdh.dll)` 0,4 ms (il giro va nel registro come "lettura processi lenta"); totali
+  0,92–2,29 ms. La pagina 0,06–0,08 ms a frame (peggiore 0,11), il frame (preparazione)
+  0,15–0,21 ms; il pannello di dettaglio con i grafici del motore 0,03 ms (peggiore 0,04).
 - **File aperti** (`aperti [file]`):
   - chi tiene aperto un file: il Restart Manager (`RmGetList`), 37–52 ms a domanda; trova anche
     processi di altri utenti (System e Registry su `NTUSER.DAT`, Vivaldi sulla sua cronologia), e
@@ -520,4 +576,6 @@ aggiornamento con il prefisso `z-t-v`.
   comando, una volta per processo: la coda delle icone del motore è per le icone della shell.
 - **Aprire un percorso** nel file explorer predefinito con il file selezionato (`shellOpenStart`
   e la forma `/select,`).
-- **Grafici** (fase delle prestazioni): un componente nuovo, linee degli ultimi 60 secondi.
+- **Grafici** degli ultimi secondi (`core/graph.cpp`): `GraphHist`, `graphInit`, `graphPush`,
+  `graphAt`, `graphMax`, `graphTop`, `graphDraw`, `graphAgeAt`, e `graphTip` (`core/tooltip.cpp`),
+  per Prestazioni e per CPU e Memoria del pannello di dettaglio.

@@ -12,6 +12,8 @@ static Shortcut kKeys[] = {
     { { K(CMD_OPEN_PATH, KC, VK_RETURN) }, L"Apri la cartella del processo" },
     { { K(CMD_DETAIL, KA, 'P') }, L"Mostra o nasconde il pannello di dettaglio" },
     { { K(CMD_SIDEBAR, KC, 'B') }, L"Mostra o nasconde la barra laterale" },
+    { { K(CMD_PART + PART_PROCS, KC, '1'), K(CMD_PART + PART_SVC, KC, '2') }, L"Mostra Processi, Servizi" },
+    { { K(CMD_PART + PART_RUN, KC, '3'), K(CMD_PART + PART_PERF, KC, '4') }, L"Mostra App di avvio, Prestazioni" },
     { { { L"Spazio", CMD_RUN_TOGGLE } }, L"Accende o spegne le app di avvio scelte" }, // a mano: con un filtro scritto è uno spazio
     { { { L"Digitare", 0 } }, L"Filtra per nome o PID; un percorso (C:\\…): chi lo tiene aperto" },
     { { { L"Trascinare un file", 0 } }, L"Mostra chi lo tiene aperto" },
@@ -27,8 +29,9 @@ static const ShortcutGroup kGroups[] = { { L"Processi", kKeys, (int)(sizeof(kKey
 // Fuori dalla parte coperta da F12 (statsCovers: a ciò che sta sotto F12 non arriva niente, DESIGN comune §7)
 // La fascia del bordo della barra laterale entra di COL_GRIP nella tabella: lì il clic la trascina, e
 // tooltip, hover e tasto destro non sono della tabella
-static bool inHead(int x, int y) { return !statsCovers(x, y) && y >= A.headY && y < A.listTop && x >= A.listX && x < A.listR - UI.sbW && !sidebarEdgeAt(x, y); }
-static bool inList(int x, int y) { return !statsCovers(x, y) && y >= A.listTop && y < A.listTop + A.listH && x >= A.listX && x < A.listR && !sidebarEdgeAt(x, y); }
+// Prestazioni non ha una tabella: né intestazione né righe (i grafici, perfIn)
+static bool inHead(int x, int y) { return A.part != PART_PERF && !statsCovers(x, y) && y >= A.headY && y < A.listTop && x >= A.listX && x < A.listR - UI.sbW && !sidebarEdgeAt(x, y); }
+static bool inList(int x, int y) { return A.part != PART_PERF && !statsCovers(x, y) && y >= A.listTop && y < A.listTop + A.listH && x >= A.listX && x < A.listR && !sidebarEdgeAt(x, y); }
 // La tabella, per l'ordine fermo: intestazione, righe e barra di scorrimento
 static bool inTable(int x, int y) { return inHead(x, y) || inList(x, y); }
 // Il punto è sulla domanda "Terminare?" di una riga (DESIGN §5: anche un clic la conferma)
@@ -187,15 +190,19 @@ static void mouseUpdate(int x, int y) {
     bool fhChanged = fh != A.colFltHead;
     A.colFltHead = fh;
     int fg = x >= 0 && inHead(x, y) ? tableGlyphAt(cols, A, A, A, headBox(), x, y, UI.padX, colFltMenu()) : -1;
-    sidebarHoverSet(x >= 0 ? sidePartAt(x, y) : -1); // le voci delle parti
+    sidebarHoverSet(x >= 0 ? sideHoverAt(x, y) : -1); // le voci delle parti e i totali
+    if (A.part == PART_PERF) perfHoverAt(x, y);       // il grafico e il titolo della CPU sotto il mouse
     bool fc = x >= 0 && tableFilterClearAt(A, x, y);
     bool sh = x >= 0 && shieldAt(x, y);
     bool eh = x >= 0 && detEdgeAt(x, y);
     bool se = x >= 0 && !statsCovers(x, y) && sidebarEdgeAt(x, y);
     int lk = x >= 0 ? detLinkAt(x, y) : -1;
     bool ph = x >= 0 && svcPidAt(h, x);
+    int ga = -1, gm = x >= 0 ? detGraphAt(x, y, ga) : -1; // la linea sul campione dei grafici del pannello
     if (fhChanged || h != A.hover || gh != A.groupHover || b != A.colHover || fg != A.colFltGlyph || fc != A.fltClearHover || sh != A.shHover ||
-        eh != A.detEdgeHover || lk != A.detLinkHover || se != A.sideEdgeHover || ph != A.svcPidHover) {
+        eh != A.detEdgeHover || lk != A.detLinkHover || se != A.sideEdgeHover || ph != A.svcPidHover || gm != A.detGraphHover || ga != A.detGraphAge) {
+        A.detGraphHover = gm;
+        A.detGraphAge = ga;
         A.svcPidHover = ph;
         A.sideEdgeHover = se;
         A.hover = h;
@@ -227,6 +234,7 @@ static void hoverFollow() {
     int gh = groupAt((int)A.mx, (int)A.my);
     if (gh != A.groupHover) { A.groupHover = gh; UI.dirty = true; } // le intestazioni dei gruppi si sono mosse sotto il mouse fermo
     tipGroupFollow();
+    detGraphFollow(); // i grafici del pannello: spostati da una riga del pannello, cresciuti da destra
     int h = rowAt(A.mx, A.my);
     if (h == A.hover) return;
     hoverFadeMoved(A.rowFade, h);
@@ -236,12 +244,20 @@ static void hoverFollow() {
 }
 
 // Il tooltip dell'elemento sotto il mouse: il titolo di una colonna, il campo del filtro, lo scudo, il
-// bordo e i collegamenti del pannello di dettaglio, una riga (solo con il pannello nascosto: DESIGN §4)
+// bordo, i collegamenti e i grafici CPU e Memoria del pannello di dettaglio, un'intestazione di gruppo, una riga
+// (solo con il pannello nascosto: DESIGN §4), un totale e il bordo della barra laterale; in Prestazioni il campione
+// di un grafico e il titolo della CPU. Anche col mouse fermo, quando ciò che c'è sotto si sposta (perfPush)
 static void tipMouseMove(int x, int y) {
     if (!tipAllowed()) return;
     int kind = 0, index = -1;
     // Il bordo della barra per primo: la sua fascia entra nell'intestazione, dove il clic trascina il bordo
     if (!statsCovers(x, y) && sidebarEdgeAt(x, y)) kind = TIP_SIDE_EDGE;
+    else if (A.part == PART_PERF) { // un grafico, il titolo della CPU (perfHoverAt), lo scudo, un totale
+        if (!perfTipAt(kind, index)) {
+            if (shieldAt(x, y)) kind = TIP_SHIELD;
+            else if (int ti = sideTotalAt(x, y); ti >= 0) { kind = TIP_TOTAL; index = ti; }
+        }
+    }
     else if (!statsCovers(x, y) && !tableTipHeadAt(partCols(), A, A, A, headBox(), x, y, UI.padX, colFltMenu(), kind, index)) {
         if (tableFilterFieldAt(A, x, y)) kind = TIP_TABLE_FILTER;
         else if (shieldAt(x, y)) kind = TIP_SHIELD;
@@ -251,6 +267,7 @@ static void tipMouseMove(int x, int y) {
             kind = lk == LINK_PATH ? TIP_DET_PATH : lk == LINK_FILES ? TIP_DET_FILES : TIP_DET_LINK;
             index = kind == TIP_DET_LINK ? li : 0;
         }
+        else if (int ga = -1, gm = detGraphAt(x, y, ga); gm >= 0) { kind = TIP_DET_GRAPH; index = gm << 8 | ga; } // il campione di CPU o Memoria
         else if (int gh = groupAt(x, y); gh >= 0) { kind = TIP_GROUP; index = gh; } // chiude o apre il gruppo
         else if (int ti = sideTotalAt(x, y); ti >= 0) { kind = TIP_TOTAL; index = ti; } // che cosa conta e su che cosa si misura la barra
         else if (A.detW <= 0) { // con il pannello che si vede dice già tutto
@@ -351,7 +368,7 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             SetCursor(LoadCursorW(nullptr, IDC_SIZEWE));
             return TRUE;
         }
-        if (LOWORD(lp) == HTCLIENT && !UI.menu.open && (A.detLinkHover >= 0 || A.svcPidHover)) { // un collegamento del pannello, il PID di un servizio
+        if (LOWORD(lp) == HTCLIENT && !UI.menu.open && (A.detLinkHover >= 0 || A.svcPidHover || UI.sidebar.hover >= PART_COUNT)) { // un collegamento del pannello, il PID di un servizio, un totale (porta a Prestazioni)
             SetCursor(LoadCursorW(nullptr, IDC_HAND));
             return TRUE;
         }
@@ -391,6 +408,14 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             if (detailDragStart(x, y)) return 0;
             if (detLinkClick(x, y, dbl)) return 0;
             if (int pa = sidePartAt(x, y); pa >= 0) { if (!dbl) partShow(pa); return 0; } // una parte: la sua tabella
+            if (int ti = sideTotalAt(x, y); ti >= 0) { if (!dbl) perfFocus(ti); return 0; } // un totale: il suo grafico in Prestazioni
+        }
+        // Prestazioni: il titolo della CPU apre e chiude "Per processore", come un gruppo (il secondo clic di un
+        // doppio clic non lo rimette com'era); il resto della pagina non si clicca
+        if (A.part == PART_PERF) {
+            perfHoverAt(x, y);
+            if (!dbl && A.perf.titleHover) perfEachToggle();
+            return 0;
         }
         if (inHead(x, y)) {
             const TableCols& cols = partCols();
@@ -453,6 +478,7 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         POINT c = { GET_X_LPARAM(lp), GET_Y_LPARAM(lp) };
         ScreenToClient(hwnd, &c);
         if (UI.menu.open) return 0;
+        if (perfIn(c.x, c.y)) { perfMenu(c.x, c.y, false); return 0; } // Prestazioni: "Per processore" (prestazioni.cpp)
         if (inHead(c.x, c.y)) { menuOpenHeader((float)c.x, (float)c.y); return 0; } // le colonne e il raggruppamento
         if (inList(c.x, c.y) && !statsCovers(c.x, c.y)) menuOpenRows(c.x, c.y, false); // quello della parte che si vede (menuRows)
         return 0;
@@ -475,7 +501,11 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         // Sopra la barra laterale scorre quella, se il contenuto non ci sta (finestra bassa)
         // La voce che arriva sotto il mouse fermo prende l'hover (DESIGN comune §7): il motore lo lascia all'app
         if (!appBusy() && !statsCovers(pt.x, pt.y) && sidebarWheel(pt.x, pt.y, lines, sideContentH())) {
-            sidebarHoverSet(sidePartAt(pt.x, pt.y));
+            sidebarHoverSet(sideHoverAt(pt.x, pt.y));
+            return 0;
+        }
+        if (A.part == PART_PERF) { // la pagina dei grafici, se è più alta della finestra
+            if (!appBusy() && perfIn(pt.x, pt.y)) perfScrollBy(-lines * ui::WHEEL_LINES * UI.rowH);
             return 0;
         }
         // La metà della fascia del bordo che entra nella tabella (che inTable esclude) scorre la tabella
@@ -545,6 +575,8 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         if (mods == KC && (vk == VK_OEM_PLUS || vk == VK_ADD)) { fontSizeStep(1); return 0; }
         if (mods == KC && (vk == VK_OEM_MINUS || vk == VK_SUBTRACT)) { fontSizeStep(-1); return 0; }
         if (mods == KC && (vk == '0' || vk == VK_NUMPAD0)) { fontSizeStep(0); return 0; }
+        // Prestazioni: frecce, pagine, Home e Fine scorrono i grafici; non c'è un filtro da svuotare
+        if (A.part == PART_PERF) { perfKey(vk); return 0; }
         // Le frecce e le pagine con la geometria della tabella del motore (con i gruppi saltano le intestazioni)
         int to = -2;
         switch (vk) {
@@ -573,7 +605,7 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         if (g_menuKeyHeld == VK_SPACE && c == L' ') return 0; // lo Spazio che ha scelto una voce del menu
         if (g_runSpace) { g_runSpace = false; if (c == L' ') return 0; } // lo Spazio dell'interruttore
         if (g_menuKeyHeld && (lp & (1 << 30))) return 0;      // le ripetizioni di un tasto che ha chiuso il menu (WM_CHAR ha il bit 30 come WM_KEYDOWN)
-        if (appBusy() || UI.menu.open || c < 32 || c == 127) return 0;
+        if (appBusy() || UI.menu.open || c < 32 || c == 127 || A.part == PART_PERF) return 0; // Prestazioni non ha un filtro
         if (GetKeyState(VK_CONTROL) < 0 && GetKeyState(VK_MENU) >= 0) return 0; // Ctrl sì, AltGr (Ctrl+Alt) no: scrive @, #, €
         A.filter += c;
         filterChanged();
@@ -660,13 +692,21 @@ static bool appAnimating() { return false; }
 static void appAnimEnd() {}
 static bool appFrameHold() { return false; }
 static void appInput(UINT, WPARAM, LPARAM) {}
-// Ridotta a icona non si legge niente; al ripristino una lettura subito (DESIGN §2)
+// Ridotta a icona non si disegna (la finestra è di 0 pixel: render esce subito), ma i processi si leggono
+// con il ritmo di sempre: i grafici di Prestazioni e del pannello non hanno buchi quando la finestra torna
+// (DESIGN §2). Della lettura si tengono solo totali e grafici: la tabella, il dettaglio e le letture lente si
+// rifanno al ripristino (onProcs). I servizi invece si fermano: servono solo al numero della barra laterale e
+// alla loro parte, e al ripristino si leggono subito
 static void appResized() {
     bool mini = IsIconic(UI.hwnd) != 0;
     if (mini != A.minimized) {
         A.minimized = mini;
-        procsPause(mini);
         if (A.svcReader) workEveryPause(*A.svcReader, mini);
+        if (!mini) {
+            if (procsShown() && A.procsStale) { A.procsStale = false; procsRebuild(true); }
+            detailTick();
+            extraTick();
+        }
     }
     layout();
 }
@@ -679,6 +719,12 @@ static void appStatsRows(StatsRows& s, int part) {
         s.row(L"di cui Windows", L"%.2f ms%s", A.ntMs, L" (NtQuerySystemInformation)");
         s.row2(L"tabelle in più (thread)", A.optMs, A.optMax); // servizi, connessioni, finestre: solo se una colonna o il tipo le vuole
         s.row2(L"totali (thread)", A.sysMs, A.sysMax);         // memoria, dischi e rete della barra laterale
+        if (A.perf.wanted) { // le letture di Prestazioni, dalla sua prima apertura (prestazioni.cpp)
+            s.rowf(L"di cui per processore", L"%.2f ms · peggiore %.2f · processori %d", A.perf.eachMs, A.perf.eachMax, (int)A.tot.cpuEach.size());
+            s.rowf(L"di cui GPU", L"%.2f ms · peggiore %.2f · schede %d", A.perf.gpuMs, A.perf.gpuMax, (int)A.tot.gpus.size());
+            if (A.perf.openMs > 0) s.rowf(L"apertura GPU", L"%.0f ms · di cui pdh.dll %.1f ms (una volta)", A.perf.openMs, A.perf.loadMs); // prima del giro che la apre non c'è
+            s.row2(L"Prestazioni (disegno)", A.perf.drawMs, A.perf.drawMax); // la pagina dei grafici in un frame
+        }
         s.row2(L"presa (interfaccia)", A.mergeMs, A.mergeMax);
         s.rowf(L"ordine", frozen() ? L"fermo" : L"libero");
         s.row2(L"azione (interfaccia)", A.actMs, A.actMax);
@@ -704,7 +750,7 @@ static void appStatsRows(StatsRows& s, int part) {
         s.row(L"prima lettura", L"%.1f ms%s", A.firstReadAt, L"");
     }
 }
-static void appStatsReset() { A.readMax = A.mergeMax = A.actMax = A.susMax = A.detMax = A.detDrawMax = A.optMax = A.exMax = A.exUiMax = A.holdMax = A.sysMax = A.svcMax = A.svcCfgMax = A.svcMergeMax = A.svcActMax = A.runMax = A.runMergeMax = A.runSetMax = 0; } // F12 si apre o si chiude: i peggiori da capo
+static void appStatsReset() { A.readMax = A.mergeMax = A.actMax = A.susMax = A.detMax = A.detDrawMax = A.optMax = A.exMax = A.exUiMax = A.holdMax = A.sysMax = A.svcMax = A.svcCfgMax = A.svcMergeMax = A.svcActMax = A.runMax = A.runMergeMax = A.runSetMax = A.perf.eachMax = A.perf.gpuMax = A.perf.drawMax = 0; } // F12 si apre o si chiude: i peggiori da capo
 static bool appTitleHit(int, int) { return false; }
 // Nella barra del titolo il tooltip della tabella non resta; col mouse già sceso nell'area client
 // (A.mx valido: WM_NCMOUSELEAVE arriva dopo il suo primo movimento) non si tocca quello appena partito
@@ -808,6 +854,9 @@ static bool appTipBuild() {
     case TIP_SVC: return A.part == PART_SVC && svcTip(T.index);
     case TIP_RUN: return A.part == PART_RUN && runTip(T.index);
     case TIP_SIDE_EDGE: sideEdgeTip(); return true;
+    case TIP_PERF:
+    case TIP_PERF_TITLE: return perfTip();
+    case TIP_DET_GRAPH: return detGraphTip(T.index);
     case TIP_TABLE_SORT: return tableTipSort(partCols(), A, T.index, TIP_MENU_GROUPS);
     case TIP_TABLE_COLFILTER: {
         bool ok = false;
@@ -833,17 +882,20 @@ static void notice(const std::wstring& text, bool info, uint32_t icon) {
 //   dettaglio=1            il pannello di dettaglio si vede
 //   dettaglio_larghezza=320   la sua larghezza, a scala 100%
 //   file_aperti=1          la sezione dei file aperti del pannello è aperta
+//   per_processore=1       Prestazioni: la griglia dei grafici per processore è aperta (di predefinito no)
 //   ordine, colonne, gruppo di ogni parte (servizi_ordine…): colonne.cpp
 // Le larghezze delle colonne (colonna_cpu=56…) le scrive e le legge il motore (core/table-cols.cpp)
 static void appSettingsText(std::string& d, std::string* shared) {
     settingsPut(d, shared, "dettaglio", A.detOn ? "1" : "0");
     settingsPut(d, shared, "dettaglio_larghezza", std::to_string(lroundf(A.detWidth)));
     settingsPut(d, shared, "file_aperti", A.filesOn ? "1" : "0");
+    settingsPut(d, shared, "per_processore", A.perf.eachOn ? "1" : "0");
     colsSettingsText(d, shared);
 }
 static void appSettingsApply(const std::wstring& k, const std::wstring& v) {
     if (k == L"dettaglio") A.detOn = v != L"0";
     else if (k == L"file_aperti") A.filesOn = v == L"1";
+    else if (k == L"per_processore") A.perf.eachOn = v == L"1";
     else if (k == L"dettaglio_larghezza") {
         int n = _wtoi(v.c_str());
         if (n >= (int)ui::DETAIL_MIN && n <= ui::DETAIL_W_FILE_MAX) A.detWidth = (float)n;

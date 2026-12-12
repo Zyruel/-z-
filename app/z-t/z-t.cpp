@@ -30,6 +30,7 @@ struct MenuExtra {};  // [z]t non aggiunge campi al menu del motore
 #include "../../core/icons.cpp" // icone della shell: thread, code, atlante
 #include "../../core/shortcuts.cpp" // scorciatoie: testo dal tasto, tasto del comando (la tabella è dell'app)
 #include "../../core/draw.cpp" // pannelli, voci e barre degli elenchi, barre in fondo
+#include "../../core/graph.cpp" // il grafico degli ultimi secondi (Prestazioni)
 #include "../../core/menu.cpp" // il menu: misura, posto, scorrimento, tastiera, disegno
 #include "../../core/table-cols.cpp" // la tabella, le colonne: definizioni, disposizione, larghezze, intestazione
 #include "../../core/table-rows.cpp" // la tabella, le righe: selezione, scorrimento, tastiera, fondo e cursore, barra del filtro
@@ -60,6 +61,7 @@ struct TooltipExtra {}; // [z]t non aggiunge campi al tooltip del motore
 #include "aperti.cpp" // i file aperti: chi tiene aperto un percorso, quali file tiene aperti un processo
 #include "dettaglio.cpp" // il pannello di dettaglio
 #include "barra.cpp"  // la barra laterale: le parti e i totali
+#include "prestazioni.cpp" // Prestazioni: la storia dei grafici e la pagina
 #include "render.cpp" // layout e disegno di un frame
 #include "input.cpp"  // tastiera, mouse, messaggi, richiami del motore, impostazioni
 #include "main.cpp"   // avvio

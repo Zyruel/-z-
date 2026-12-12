@@ -1,6 +1,6 @@
 // [z]t — layout e disegno di un frame: barra del titolo, intestazione delle colonne, righe dei
-// processi, barra in fondo (filtro, avvisi, contatori), F12. Le regole: docs/z-t/DESIGN.md §3 e §4, e
-// "La tabella" in docs/core/DESIGN.md.
+// processi (o, in Prestazioni, la pagina dei grafici: prestazioni.cpp), barra in fondo (filtro, avvisi,
+// contatori), F12. Le regole: docs/z-t/DESIGN.md §3, §4 e §7, e "La tabella" in docs/core/DESIGN.md.
 
 // Le misure di tutto, dalla finestra e dal carattere: dopo un cambio di misura, DPI o carattere
 static void layout() {
@@ -41,6 +41,7 @@ static void layout() {
     tableFilterBarPlace(A, A);
     tableGroupsPlace(A, A); // l'altezza della riga è cambiata: dove comincia ogni gruppo
     tableClampScroll(A, A);
+    if (A.part == PART_PERF) perfPlace(); // i grafici al posto della tabella: lo scorrimento resta nella pagina
 }
 
 // L'intestazione delle colonne, per le funzioni del motore
@@ -190,6 +191,10 @@ static void drawFoot(double dt) {
     if (sa > 0) rrect(A.shX, y0 + px(ui::GAP_XS), A.shW, UI.statusH - px(ui::GAP_XS) * 2, px(ui::R_S), fadeA(C_HOVER, sa)); // come il pulsante della barra in fondo di [z]f (drawBarView)
     drawUiIcon(A.shX, y0, A.shW, UI.statusH, IC_SHIELD, A.elevated ? C_ACCENT : A.shHover ? C_TEXT : C_DIM);
     right = A.shX - px(ui::GAP_M);
+    if (A.part == PART_PERF) { // niente righe da contare né da filtrare: solo l'avviso
+        if (nowMs() < A.note.until) drawNotice(x0 + UI.padX, y0, UI.statusH, right - px(ui::GAP_L), A.note);
+        return;
+    }
     bool procs = procsShown(), run = A.part == PART_RUN;
     bool loaded = procs ? A.loaded : run ? A.runLoaded : A.svcLoaded;
     if (loaded) {
@@ -218,13 +223,21 @@ static void appFrameBegin(double dt) {
     }
     hoverFollow();
     detailTrack(); // il cursore è su un altro processo: il dettaglio si chiede quando si ferma
+    if (A.part == PART_PERF) perfFrameBegin(dt);
 }
 
 static void appDrawWindow(double dt, double now) {
     float W = (float)G.w, H = (float)G.h;
-    drawRows(dt, now);
+    bool perf = A.part == PART_PERF;
+    if (perf) perfDraw(); // i grafici al posto della tabella, senza intestazione (DESIGN §7)
+    else drawRows(dt, now);
     double dt0 = nowMs();
     drawDetail(dt, now);
+    // Il grafico sotto il mouse è sparito (pannello chiuso o troppo basso): un frame in più perché
+    // hoverFollow tolga linea e tooltip, che drawDetail non può confrontare senza la sua casella
+    if (A.mx >= 0 && !appBusy() && !UI.menu.open && A.detGraphHover >= 0 &&
+        A.detGraphBox[A.detGraphHover].w <= 0)
+        UI.animActive = true;
     if (A.detW > 0) {
         A.detDrawMs = nowMs() - dt0;
         A.detDrawMax = std::max(A.detDrawMax, A.detDrawMs);
@@ -250,9 +263,11 @@ static void appDrawWindow(double dt, double now) {
     }
     drawSidebar(dt);
     // L'intestazione, dopo le righe: le copre quando scorrono
-    rect(A.listX, A.headY, A.listR - A.listX, UI.rowH, C_HEADER);
-    rect(A.listX, A.headY + UI.rowH - 1, A.listR - A.listX, 1, C_LINE);
-    tableHeadDraw(partCols(), A, A, A, headBox(), UI.padX, true, colFltMenu(), dt);
+    if (!perf) {
+        rect(A.listX, A.headY, A.listR - A.listX, UI.rowH, C_HEADER);
+        rect(A.listX, A.headY + UI.rowH - 1, A.listR - A.listX, 1, C_LINE);
+        tableHeadDraw(partCols(), A, A, A, headBox(), UI.padX, true, colFltMenu(), dt);
+    }
     // La barra del titolo: il nome, i pulsanti di sistema (DESIGN §3)
     rect(0, 0, W, UI.tabH, C_TABBAR);
     drawText(UI.padX, floorf((UI.tabH - F.lineH) * 0.5f), ZF_NAME, C_DIM);

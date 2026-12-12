@@ -40,7 +40,6 @@ static const ULONG NT_WAITING = 5, NT_WAIT_SUSPENDED = 5;
 struct NtProcId { HANDLE ProcessId; NtStr ImageName; }; // SYSTEM_PROCESS_ID_INFORMATION
 static const ULONG NT_PROCESSES = 5, NT_PROCESS_ID = 88;
 static const LONG NT_LENGTH_MISMATCH = (LONG)0xC0000004L;
-typedef LONG(NTAPI* PFN_NtQSI)(ULONG, PVOID, ULONG, PULONG);
 
 static uint64_t procKey(DWORD pid, uint64_t created) { return ((uint64_t)pid << 32) ^ created; }
 
@@ -73,8 +72,9 @@ struct ProcSnap {
     bool diff = false;     // CPU e I/O calcolati: senza, la finestra tiene i valori di prima
     bool haveSvc = false, haveTcp = false, haveWin = false; // quali tabelle in più sono state lette in questo giro
     std::vector<ProcInfo> rows;
-    SysTotals tot;         // i totali della barra laterale (totali.cpp)
-    double sysMs = 0;      // di cui i totali (memoria, dischi, rete)
+    SysTotals tot;         // i totali della barra laterale e di Prestazioni (totali.cpp)
+    double sysMs = 0;      // di cui i totali (memoria, dischi, rete; CPU per processore e GPU con Prestazioni)
+    SysCost sysCost;       // e di questi le letture di Prestazioni
 };
 ZF_WORK(WM_APP_PROCS, ProcSnap)
 
@@ -262,8 +262,8 @@ static void procsRead(ProcReader& r) {
             s->haveWin = true;
         }
         s->optMs = nowMs() - o0;
-        // La CPU della prima lettura, o con la precedente troppo vecchia (dopo la finestra ridotta a
-        // icona), non c'è: sarebbe da quando il processo è nato, o la media della pausa. Con la
+        // La CPU della prima lettura, o con la precedente troppo vecchia (dopo una pausa: il PC
+        // sospeso), non c'è: sarebbe da quando il processo è nato, o la media della pausa. Con la
         // precedente troppo vicina (ripresa subito dopo un giro) neanche: i tempi di Windows vanno a
         // scatti di 15,6 ms e su pochi ms darebbero picchi finti; allora prev resta, e il giro dopo
         // misura su tutto l'intervallo
@@ -328,7 +328,9 @@ static void procsRead(ProcReader& r) {
             for (const ProcInfo& i : s->rows) if (i.cpu > 0) cpu += i.cpu;
             s->tot.cpu = (float)std::min(100.0, cpu);
         }
-        sysRead(r.sys, s->tot, diff, soon, r.prevAt == 0, el);
+        s->tot.procs = (int)s->rows.size(); // la riga sotto il grafico CPU di Prestazioni
+        for (const ProcInfo& i : s->rows) s->tot.threads += i.threads;
+        sysRead(r.sys, s->tot, diff, soon, r.prevAt == 0, el, InterlockedCompareExchange(&g_sysPerf, 0, 0) != 0, s->sysCost);
         s->sysMs = nowMs() - s0;
         if (!soon) r.prevAt = at;
     }
@@ -344,6 +346,8 @@ static bool procsStart() {
     r->hwnd = A.hwnd;
     r->cpus = std::max(1, (int)GetActiveProcessorCount(ALL_PROCESSOR_GROUPS));
     r->nt = (PFN_NtQSI)GetProcAddress(GetModuleHandleW(L"ntdll.dll"), "NtQuerySystemInformation");
+    r->sys.nt = r->nt; // la CPU per processore (totali.cpp)
+    r->sys.cpus = r->cpus;
     // l'errore (di GetProcAddress o di workEveryStart) letto subito e rimesso dopo aver liberato r:
     // main.cpp lo legge con GetLastError
     if (r->nt && workEveryStart<procsRead>(A.reader, r, ui::READ_SECOND, ui::READ_PERIOD)) return true;
@@ -351,11 +355,6 @@ static bool procsStart() {
     r.reset();
     SetLastError(e);
     return false;
-}
-
-// Ridotta a icona non si legge niente; al ripristino una lettura subito (DESIGN §2)
-static void procsPause(bool pause) {
-    if (A.reader) workEveryPause(*A.reader, pause);
 }
 
 // Le tabelle in più che il thread legge a ogni giro seguono ciò che si vede: i servizi per la colonna
@@ -473,13 +472,16 @@ static void procsRebuild(bool force) {
 }
 
 // La tabella della parte che si vede (un filtro, un ordine, un gruppo cambiati): quella dei processi, dei
-// servizi (servizi.cpp) o delle App di avvio (run.cpp)
+// servizi (servizi.cpp) o delle App di avvio (run.cpp). Prestazioni non ha una tabella: le basi di A sono la
+// sua tabella vuota, e quella dei processi non ci va
 static void tableRebuild(bool force) {
+    if (A.part == PART_PERF) return;
     if (A.part == PART_SVC) svcRebuild(force);
     else if (A.part == PART_RUN) runRebuild(force);
     else procsRebuild(force);
 }
 static void viewRebuild(int curRow, bool refilter) {
+    if (A.part == PART_PERF) return;
     if (A.part == PART_SVC) svcViewRebuild(curRow, refilter);
     else if (A.part == PART_RUN) runViewRebuild(curRow, refilter);
     else procsViewRebuild(curRow, refilter);
@@ -488,7 +490,7 @@ static void viewRebuild(int curRow, bool refilter) {
 // L'ordine non è più fermo (il mouse è uscito, il tempo dopo i tasti è passato): si riordina, se nel
 // frattempo è arrivata una lettura della parte che si vede
 static void unfreezeCheck() {
-    if (frozen()) return;
+    if (frozen() || A.part == PART_PERF) return;
     if (A.part == PART_SVC ? A.svcStale : A.part == PART_RUN ? A.runStale : A.stale) { tableRebuild(false); A.dirty = true; }
 }
 
@@ -576,22 +578,47 @@ static void onProcs(ProcSnap* raw) {
     // i valori dei processi (senza restano quelli di prima)
     A.tot.memUsed = s->tot.memUsed;
     A.tot.memTotal = s->tot.memTotal;
+    A.tot.memAvail = s->tot.memAvail;
+    A.tot.commit = s->tot.commit;
+    A.tot.commitLimit = s->tot.commitLimit;
+    A.tot.procs = s->tot.procs;
+    A.tot.threads = s->tot.threads;
     // Un valore che questo giro non ha (-1: una scheda appena trovata, GetIfTable2 che non risponde)
     // lascia quello di prima, invece di svuotare il totale per un secondo
     if (s->diff) {
         if (s->tot.cpu >= 0) A.tot.cpu = s->tot.cpu;
-        if (s->tot.ioBps >= 0) { A.tot.ioBps = s->tot.ioBps; A.tot.ioActive = s->tot.ioActive; }
-        if (s->tot.netBps >= 0) { A.tot.netBps = s->tot.netBps; A.tot.netUse = s->tot.netUse; }
+        if (s->tot.ioBps >= 0) {
+            A.tot.ioBps = s->tot.ioBps;
+            A.tot.ioRead = s->tot.ioRead;
+            A.tot.ioWrite = s->tot.ioWrite;
+            A.tot.ioActive = s->tot.ioActive;
+        }
+        if (s->tot.netBps >= 0) {
+            A.tot.netBps = s->tot.netBps;
+            A.tot.netIn = s->tot.netIn;
+            A.tot.netOut = s->tot.netOut;
+            A.tot.netUse = s->tot.netUse;
+            A.tot.netLink = s->tot.netLink; // anche 0, senza schede collegate: non resta la velocità di prima
+        }
+        // Le letture di Prestazioni: un giro che non le ha (la prima raccolta di PDH) lascia quelle di prima
+        bool each = !s->tot.cpuEach.empty();
+        if (each) A.tot.cpuEach.swap(s->tot.cpuEach);
+        if (s->tot.gpuRead) A.tot.gpus.swap(s->tot.gpus);
+        perfPush(each, s->tot.gpuRead); // la storia dei grafici di Prestazioni (prestazioni.cpp), dai totali di adesso
     }
     A.procLive = (int)s->rows.size();
     A.sysMs = s->sysMs;
     A.sysMax = std::max(A.sysMax, A.sysMs);
+    perfCost(s->sysCost, (unsigned)A.tot.gpus.size());
     if (T.visible && T.kind == TIP_TOTAL) tipShow(); // il tooltip di un totale sotto il mouse dice i valori nuovi (DESIGN comune §8)
     const TableState& pst = partSt(PART_PROCS);
     bool typeUsed = pst.groupCol == COL_TYPE || pst.sortCol == COL_TYPE || pst.colFilter.on(COL_TYPE);
-    // Con un'altra parte che si vede la tabella dei processi non si tocca: si rifà tornando (partShow)
-    if (procsShown()) procsRebuild((firstCpu && !A.cursorMoved) || (typeNow && typeUsed));
-    else { procsCompactHidden(); A.procsStale = true; }
+    // Con un'altra parte che si vede la tabella dei processi non si tocca: si rifà tornando (partShow). Ridotta a
+    // icona nessuno la guarda: si rifà al ripristino (appResized), con le letture lente e il dettaglio. In tutti e
+    // due i casi i finiti si tolgono lo stesso (procsCompactHidden: partSt è A quando Processi si vede)
+    if (!procsShown() || A.minimized) { procsCompactHidden(); A.procsStale = true; }
+    else procsRebuild((firstCpu && !A.cursorMoved) || (typeNow && typeUsed));
+    detGraphTipFollow(); // dopo la vista: il cursore può essere passato a un altro processo
     if (first) {
         A.loaded = true;
         A.firstReadAt = winAgeMs();
@@ -604,8 +631,10 @@ static void onProcs(ProcSnap* raw) {
     A.ntMs = s->ntMs;
     A.mergeMs = nowMs() - t0;
     A.mergeMax = std::max(A.mergeMax, A.mergeMs);
-    detailTick(); // il dettaglio che si guarda, se è vecchio (servizi e connessioni cambiano)
-    extraTick();  // le letture lente dei processi nuovi (descrizione, utente, riga di comando)
+    if (!A.minimized) { // ridotta a icona nessuno li guarda: al ripristino (appResized)
+        detailTick(); // il dettaglio che si guarda, se è vecchio (servizi e connessioni cambiano)
+        extraTick();  // le letture lente dei processi nuovi (descrizione, utente, riga di comando)
+    }
     if (s->optMs > ui::LOG_OPT) hitchLog("tabelle in più lente", (unsigned)s->rows.size(), s->optMs);
     if (A.readMs > ui::LOG_READ) hitchLog("lettura processi lenta", (unsigned)s->rows.size(), A.readMs);
     if (A.mergeMs > ui::LOG_MERGE) hitchLog("processi presi lenti", (unsigned)s->rows.size(), A.mergeMs);

@@ -1,11 +1,12 @@
 // [z]t — la barra laterale (DESIGN §3), fatta con il componente del motore (core/sidebar.cpp): in alto le
-// parti di [z]t come voci con il conteggio (per ora solo Processi, la corrente), in fondo i totali del
-// sistema con la barra d'uso (letti in totali.cpp). Qui il contenuto, l'hit test e il disegno; lo stato,
+// parti di [z]t come voci con il conteggio, in fondo i totali del sistema con la barra d'uso (letti in
+// totali.cpp), che con un clic portano al loro grafico in Prestazioni. Qui il contenuto, l'hit test e il disegno; lo stato,
 // la superficie, il bordo e la rotellina sono del motore.
 
 // Il bordo della barra nel gesto dei bordi del motore (ProcEdges, input.cpp): dopo tutte le colonne
 static const int EDGE_SIDE = TABLE_COLS;
-// I totali, dall'alto: l'indice è quello del tooltip (TIP_TOTAL)
+// I totali, dall'alto: l'indice è quello del tooltip (TIP_TOTAL), e lo stesso ordine dei grafici di Prestazioni
+// (PG_CPU…PG_NET, perfFocus)
 enum { TOT_CPU, TOT_MEM, TOT_IO, TOT_NET, TOT_COUNT };
 static const wchar_t* const kTotNames[TOT_COUNT] = { L"CPU", L"Memoria", L"I/O", L"Rete" };
 
@@ -14,7 +15,7 @@ static const wchar_t* const kTotNames[TOT_COUNT] = { L"CPU", L"Memoria", L"I/O",
 static float sideKeep() { return tableMinW() + A.detW; }
 
 // Le voci delle parti, dall'alto (DESIGN §3): una per parte, nell'ordine di PART_*
-static const wchar_t* const kPartNames[PART_COUNT] = { L"Processi", L"Servizi", L"App di avvio" };
+static const wchar_t* const kPartNames[PART_COUNT] = { L"Processi", L"Servizi", L"App di avvio", L"Prestazioni" };
 
 // Dove comincia il blocco dei totali, dall'inizio del contenuto: in fondo alla barra, ma mai sopra le voci
 // (con la finestra bassa vanno sotto, e la barra scorre)
@@ -33,13 +34,20 @@ static int sidePartAt(int x, int y) {
     return (float)y >= y0 && i >= 0 && i < PART_COUNT ? i : -1;
 }
 
-// Il totale sotto il punto (TOT_*), -1 nessuno: solo per il tooltip, non si clicca finché Prestazioni (077)
-// non c'è (Deciso con Zyruel il 12/12/2026)
+// Il totale sotto il punto (TOT_*), -1 nessuno: il tooltip, e un clic porta al suo grafico in Prestazioni
+// (perfFocus, DESIGN §3)
 static int sideTotalAt(int x, int y) {
     if (!sidebarIn(x, y) || statsCovers(x, y) || sidebarEdgeAt(x, y)) return -1;
     float y0 = sidebarContentY() + sideTotalsY();
     int i = (int)floorf(((float)y - y0) / UI.sidebar.itemH);
     return (float)y >= y0 && i >= 0 && i < TOT_COUNT ? i : -1;
+}
+
+// La voce sotto il punto per l'hover: le parti con il loro indice, i totali dopo (PART_COUNT + TOT_*)
+static int sideHoverAt(int x, int y) {
+    if (int p = sidePartAt(x, y); p >= 0) return p;
+    int t = sideTotalAt(x, y);
+    return t >= 0 ? PART_COUNT + t : -1;
 }
 
 // I testi a destra dei totali, come nella tabella (fmtIo); vuoti finché non c'è una seconda lettura
@@ -103,6 +111,7 @@ static void drawSidebar(double dt) {
     pen.y = sidebarContentY() + sideTotalsY();
     for (int i = 0; i < TOT_COUNT; i++) {
         SidebarRow t;
+        t.id = PART_COUNT + i; // l'hover, dopo le parti (sideHoverAt)
         t.indent = noIcon;
         t.rightText = sideTotalText(i);
         t.used = sideTotalUse(i);
@@ -152,4 +161,5 @@ static void sideTotalTip(int i) {
         }
         break;
     }
+    tipRow(L"", L"Clic: Prestazioni");
 }

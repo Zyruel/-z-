@@ -1,16 +1,50 @@
-// [z]t — i totali del sistema per la barra laterale (DESIGN §3): CPU, memoria, I/O dei dischi fisici e
-// rete, letti dal thread della lettura dei processi a ogni giro e consegnati con la stessa ProcSnap. Il
-// disegno è in barra.cpp. Cosa costano: docs/z-t/ARCHITETTURA.md, "Totali".
+// [z]t — i totali del sistema per la barra laterale (DESIGN §3) e per Prestazioni (§7): CPU (anche per
+// processore), memoria, I/O dei dischi fisici, rete e GPU, letti dal thread della lettura dei processi a
+// ogni giro e consegnati con la stessa ProcSnap. Il disegno è in barra.cpp e prestazioni.cpp. Cosa
+// costano: docs/z-t/ARCHITETTURA.md, "Totali".
+
+// Una scheda video (Prestazioni, un grafico per scheda): l'uso dal motore più occupato (la somma dei suoi
+// processi), come Gestione attività; la memoria dedicata in uso (PDH) e quella che ha (DXGI)
+struct GpuTotal {
+    uint64_t luid = 0;      // la scheda: LUID di Windows, alto e basso in un numero
+    std::wstring name;      // la descrizione di DXGI ("NVIDIA GeForce RTX 5070 Ti")
+    float use = 0;          // % (0..100)
+    uint64_t dedUsed = 0, dedTotal = 0; // byte
+};
 
 // Ciò che la finestra mostra. -1: non ancora (serve una seconda lettura, come per la CPU dei processi)
 struct SysTotals {
     float cpu = -1;                     // % di tutti i processori: la somma dei processi
     uint64_t memUsed = 0, memTotal = 0; // byte (GlobalMemoryStatusEx)
+    uint64_t memAvail = 0;              // byte disponibili (la memoria libera e quella in standby)
+    uint64_t commit = 0, commitLimit = 0; // la memoria impegnata e il suo limite (memoria e file di paging), byte
     double ioBps = -1;                  // byte/s letti e scritti dai dischi fisici
+    double ioRead = -1, ioWrite = -1;   // le due parti di ioBps (le due serie del grafico I/O)
     float ioActive = -1;                // 0..1: la parte del tempo in cui lavora il disco più occupato
     double netBps = -1;                 // byte/s ricevuti e inviati dalle schede fisiche collegate
+    double netIn = -1, netOut = -1;     // le due parti di netBps
     float netUse = -1;                  // 0..1: la parte della velocità del collegamento, la scheda più occupata
+    uint64_t netLink = 0;               // bit/s: la velocità di quella scheda (la più veloce se nessuna lavora)
+    int procs = 0;                      // i processi e i loro thread (procsRead)
+    uint64_t threads = 0;
+    // Solo dopo la prima apertura di Prestazioni (g_sysPerf): vuoti prima
+    std::vector<float> cpuEach;         // % di ogni processore logico; vuoto senza la differenza
+    std::vector<GpuTotal> gpus;         // nell'ordine di DXGI (la scheda principale prima)
+    bool gpuRead = false;               // gpus è di questo giro (vuoto: nessuna scheda con il grafico)
 };
+
+// Quanto è costato un giro delle letture di Prestazioni (F12, registro), ms sul thread
+struct SysCost {
+    double each = 0;   // la CPU per processore
+    double gpu = 0;    // PDH (raccolta e lettura), con i nomi DXGI quando servono
+    double open = 0;   // il caricamento di pdh.dll e l'apertura della query: una volta, 0 negli altri giri
+    double load = 0;   // di open, il solo caricamento di pdh.dll
+};
+
+// Le letture che servono solo a Prestazioni (CPU per processore, GPU) partono alla prima apertura della
+// parte: chi non la apre non paga pdh.dll (250–305 ms e 6,6 MB una volta, ARCHITETTURA "Totali"). La
+// finestra lo scrive (perfWant), il thread lo legge a ogni giro, come g_procWant
+static volatile LONG g_sysPerf = 0;
 
 // IOCTL_DISK_PERFORMANCE e DISK_PERFORMANCE come li dà winioctl.h (base.h è l'unico che include file di
 // sistema): misurati con l'SDK il 12/12/2026, 88 byte, IdleTime a 32, QueryTime a 56
@@ -51,10 +85,58 @@ typedef DWORD(WINAPI* PFN_IfTable)(NetIfTable**);
 typedef DWORD(WINAPI* PFN_IfEntry)(NetIfRow*); // GetIfEntry2: rilegge la riga della scheda di luid
 typedef void(WINAPI* PFN_FreeMib)(PVOID);
 
+// NtQuerySystemInformation (ntdll, anche per i processi in procs.cpp) e la sua classe 8,
+// SystemProcessorPerformanceInformation: 48 byte per processore logico del gruppo di processori del thread
+// (fino a 64; oltre servirebbe la versione Ex), misurati con prove\gpu-cpu-misura.cpp. Tempi in 100 ns; KernelTime
+// comprende IdleTime
+typedef LONG(NTAPI* PFN_NtQSI)(ULONG, PVOID, ULONG, PULONG);
+static const ULONG NT_PROCESSOR_PERF = 8;
+struct NtCpuTimes { LARGE_INTEGER idle, kernel, user, dpc, irq; ULONG irqCount; };
+static_assert(sizeof(NtCpuTimes) == 48, "NtCpuTimes non è SYSTEM_PROCESSOR_PERFORMANCE_INFORMATION (x64)");
+
+// PDH come lo dà pdh.h (base.h è l'unico che include file di sistema): solo quello che serve. pdh.dll si
+// carica con LoadLibraryEx alla prima apertura di Prestazioni (g_sysPerf)
+typedef LONG PdhStatus;
+struct PdhValue { DWORD status; DWORD pad; union { double d; LONGLONG l; }; }; // PDH_FMT_COUNTERVALUE
+struct PdhItem { LPWSTR name; PdhValue v; };                                  // PDH_FMT_COUNTERVALUE_ITEM_W
+static_assert(sizeof(PdhItem) == 24, "PdhItem non è PDH_FMT_COUNTERVALUE_ITEM_W (x64)");
+typedef PdhStatus(WINAPI* PFN_PdhOpen)(LPCWSTR, DWORD_PTR, HANDLE*);
+typedef PdhStatus(WINAPI* PFN_PdhAdd)(HANDLE, LPCWSTR, DWORD_PTR, HANDLE*);
+typedef PdhStatus(WINAPI* PFN_PdhCollect)(HANDLE);
+typedef PdhStatus(WINAPI* PFN_PdhArray)(HANDLE, DWORD, LPDWORD, LPDWORD, PdhItem*);
+static const DWORD PDH_DOUBLE = 0x200, PDH_LARGE = 0x400, PDH_NOCAP100 = 0x8000;
+static const PdhStatus PDH_MORE = (PdhStatus)0x800007D2L; // PDH_MORE_DATA: il buffer non basta (le istanze sono cresciute)
+
 // Lo stato tra un giro e l'altro, sul thread: i contatori di prima per disco (per numero di
-// \\.\PhysicalDriveN) e per scheda
+// \\.\PhysicalDriveN) e per scheda, i tempi dei processori, la query PDH delle schede video
 struct SysReader {
-    struct Disk { int64_t bytes, idle, query; bool prev; };
+    PFN_NtQSI nt = nullptr;  // procsStart
+    int cpus = 1;            // i processori logici (GetActiveProcessorCount)
+    std::vector<NtCpuTimes> cpuNow, cpuPrev;
+    // PDH: la query con l'uso dei motori ("GPU Engine") e la memoria dedicata ("GPU Adapter Memory");
+    // tried: caricata (o provata e non riuscita: non si riprova). rounds: le raccolte fatte, l'uso c'è
+    // dalla seconda (è una differenza)
+    struct {
+        PFN_PdhCollect collect = nullptr;
+        PFN_PdhArray array = nullptr;
+        HANDLE q = nullptr, eng = nullptr, mem = nullptr;
+        bool tried = false;
+        int rounds = 0;
+        std::vector<BYTE> buf;
+    } pdh;
+    // I nomi delle schede da DXGI, per LUID; si rileggono quando PDH dà una scheda mai vista. Quelle che
+    // DXGI non conosce (lo schermo remoto) restano in gpuMissing: non fanno rileggere a ogni giro
+    struct Gpu { uint64_t luid; std::wstring name; uint64_t dedTotal; };
+    std::vector<Gpu> gpuNames;      // nell'ordine di DXGI, senza le schede software
+    std::vector<uint64_t> gpuMissing;
+    bool gpuNamesRead = false;
+    // C'è stato un giro con le differenze (la prima stima della CPU): PDH si apre solo dopo, così con [z]t
+    // aperto su Prestazioni i suoi 250–380 ms non ritardano il giro a READ_SECOND
+    bool diffSeen = false;
+    // Le somme di un giro, per scheda: l'uso di ogni motore (il numero di "eng_N" nel nome dell'istanza)
+    struct GpuAcc { uint64_t luid; float eng[ui::GPU_ENGINES]; uint64_t ded; bool seen; };
+    std::vector<GpuAcc> gpuAcc;
+    struct Disk { int64_t read, write, idle, query; bool prev; };
     Disk disks[ui::DISK_MAX] = {};
     struct Net { uint64_t in, out; };
     std::unordered_map<uint64_t, Net> nets, netsNext; // per LUID della scheda
@@ -78,21 +160,188 @@ static void sysNetLoad(SysReader& r) {
     if (!r.freeMib || !r.ifEntry) r.ifTable = nullptr;
 }
 
+// La CPU di ogni processore logico: 1 − tempo inattivo sul tempo di kernel e utente del giro (0,07–0,21 ms,
+// nessuna DLL). Senza diff, o se il numero dei processori cambia, solo i tempi per il giro dopo
+static void sysCpuEach(SysReader& r, SysTotals& t, bool diff) {
+    if (!r.nt) return;
+    r.cpuNow.resize((size_t)r.cpus);
+    ULONG got = 0;
+    if (r.nt(NT_PROCESSOR_PERF, r.cpuNow.data(), (ULONG)(r.cpuNow.size() * sizeof(NtCpuTimes)), &got) != 0) return;
+    r.cpuNow.resize(got / sizeof(NtCpuTimes));
+    if (diff && r.cpuPrev.size() == r.cpuNow.size()) {
+        t.cpuEach.resize(r.cpuNow.size());
+        for (size_t i = 0; i < r.cpuNow.size(); i++) {
+            const NtCpuTimes &a = r.cpuNow[i], &b = r.cpuPrev[i];
+            double idle = (double)(a.idle.QuadPart - b.idle.QuadPart);
+            double all = (double)(a.kernel.QuadPart - b.kernel.QuadPart + a.user.QuadPart - b.user.QuadPart);
+            t.cpuEach[i] = all > 0 ? (float)std::min(100.0, std::max(0.0, 100.0 * (1.0 - idle / all))) : 0;
+        }
+    }
+    r.cpuPrev.swap(r.cpuNow);
+}
+
+// pdh.dll e la query dei due contatori, una volta (la prima apertura di Prestazioni): se qualcosa non
+// riesce niente GPU, e non si riprova. I nomi inglesi dei contatori valgono in ogni lingua di Windows
+// load: quanto è costato il caricamento di pdh.dll, a parte dall'apertura della query (il lock del loader
+// di Windows si tiene durante il caricamento: il thread dell'interfaccia che carica una DLL aspetterebbe)
+static void sysGpuOpen(SysReader& r, double& load) {
+    r.pdh.tried = true;
+    double t0 = nowMs();
+    HMODULE m = LoadLibraryExW(L"pdh.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
+    load = nowMs() - t0;
+    if (!m) return;
+    PFN_PdhOpen open = (PFN_PdhOpen)GetProcAddress(m, "PdhOpenQueryW");
+    PFN_PdhAdd add = (PFN_PdhAdd)GetProcAddress(m, "PdhAddEnglishCounterW");
+    r.pdh.collect = (PFN_PdhCollect)GetProcAddress(m, "PdhCollectQueryData");
+    r.pdh.array = (PFN_PdhArray)GetProcAddress(m, "PdhGetFormattedCounterArrayW");
+    if (!open || !add || !r.pdh.collect || !r.pdh.array || open(nullptr, 0, &r.pdh.q) != 0) { r.pdh.q = nullptr; return; }
+    if (add(r.pdh.q, L"\\GPU Engine(*)\\Utilization Percentage", 0, &r.pdh.eng) != 0) r.pdh.eng = nullptr;
+    if (add(r.pdh.q, L"\\GPU Adapter Memory(*)\\Dedicated Usage", 0, &r.pdh.mem) != 0) r.pdh.mem = nullptr;
+}
+
+// Le schede da DXGI: nome e memoria dedicata, per LUID. dxgi.dll è già nel processo per Direct3D; le schede
+// software (Microsoft Basic Render Driver) non hanno il grafico
+typedef HRESULT(WINAPI* PFN_DxgiFactory)(REFIID, void**);
+// false se DXGI non risponde: i nomi si riprovano al giro dopo, e nessuna scheda passa tra quelle senza nome
+static bool sysGpuNames(SysReader& r) {
+    HMODULE m = GetModuleHandleW(L"dxgi.dll");
+    if (!m) m = LoadLibraryExW(L"dxgi.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
+    PFN_DxgiFactory create = m ? (PFN_DxgiFactory)GetProcAddress(m, "CreateDXGIFactory1") : nullptr;
+    IDXGIFactory1* f = nullptr;
+    if (!create || FAILED(create(__uuidof(IDXGIFactory1), (void**)&f)) || !f) return false;
+    r.gpuNamesRead = true;
+    r.gpuNames.clear();
+    IDXGIAdapter1* a = nullptr;
+    for (UINT i = 0; f->EnumAdapters1(i, &a) != DXGI_ERROR_NOT_FOUND; i++) {
+        DXGI_ADAPTER_DESC1 d;
+        if (a && SUCCEEDED(a->GetDesc1(&d)) && !(d.Flags & DXGI_ADAPTER_FLAG_SOFTWARE)) {
+            d.Description[127] = 0;
+            uint64_t luid = (uint64_t)(uint32_t)d.AdapterLuid.HighPart << 32 | d.AdapterLuid.LowPart;
+            // Una scheda una volta sola: due voci con lo stesso LUID darebbero due grafici con la stessa storia
+            bool twice = std::any_of(r.gpuNames.begin(), r.gpuNames.end(), [&](const SysReader::Gpu& g) { return g.luid == luid; });
+            if (!twice) r.gpuNames.push_back(SysReader::Gpu{ luid, d.Description, (uint64_t)d.DedicatedVideoMemory });
+        }
+        if (a) a->Release();
+        a = nullptr;
+    }
+    f->Release();
+    return true;
+}
+
+// Il LUID dentro il nome di un'istanza di PDH: "…luid_0x00000000_0x0000D1E3_…" (alto e basso in esadecimale)
+static bool sysLuidOf(const wchar_t* s, uint64_t& luid) {
+    const wchar_t* p = wcsstr(s, L"luid_0x");
+    if (!p) return false;
+    wchar_t* e = nullptr;
+    unsigned long hi = wcstoul(p + 7, &e, 16);
+    if (!e || wcsncmp(e, L"_0x", 3)) return false;
+    unsigned long lo = wcstoul(e + 3, nullptr, 16);
+    luid = (uint64_t)hi << 32 | (uint32_t)lo;
+    return true;
+}
+
+// Tutte le istanze di un contatore in r.pdh.buf (fmt: PDH_DOUBLE o PDH_LARGE); n quante, false se non si leggono
+static bool sysPdhArray(SysReader& r, HANDLE c, DWORD fmt, DWORD& n) {
+    for (int k = 0; k < 2; k++) { // la seconda volta se le istanze sono cresciute tra la misura e la lettura
+        DWORD size = (DWORD)r.pdh.buf.size();
+        n = 0;
+        PdhStatus s = r.pdh.array(c, fmt, &size, &n, size ? (PdhItem*)r.pdh.buf.data() : nullptr);
+        if (s == 0) return true;
+        if (s != PDH_MORE) return false;
+        r.pdh.buf.resize(size);
+    }
+    return false;
+}
+
+// Il numero del motore nel nome di un'istanza di PDH: "…_eng_3_engtype_3D" dà 3; -1 se non c'è. Non distingue
+// phys_N: in una scheda fatta di più schede fisiche (SLI, rarissima) i motori con lo stesso numero si sommano
+static int sysEngOf(const wchar_t* s) {
+    const wchar_t* p = wcsstr(s, L"_eng_");
+    if (!p) return -1;
+    wchar_t* e = nullptr;
+    unsigned long v = wcstoul(p + 5, &e, 10);
+    return e && e != p + 5 && v < (unsigned long)ui::GPU_ENGINES ? (int)v : -1;
+}
+
+// La GPU di un giro: per ogni scheda l'uso di ogni motore è la somma delle sue istanze (una per processo),
+// e l'uso della scheda è il motore più occupato, come Gestione attività; la memoria dedicata in uso è la
+// somma delle istanze della scheda. Solo le schede che DXGI conosce, e con memoria dedicata (Proposta:
+// senza nome e senza memoria niente grafico). 0,56 ms misurati (500 istanze)
+static void sysGpuRead(SysReader& r, SysTotals& t) {
+    if (!r.pdh.q || r.pdh.collect(r.pdh.q) != 0) return;
+    if (++r.pdh.rounds < 2) return; // l'uso è una differenza: dalla seconda raccolta
+    for (SysReader::GpuAcc& g : r.gpuAcc) { std::fill(g.eng, g.eng + ui::GPU_ENGINES, 0.0f); g.ded = 0; g.seen = false; }
+    auto acc = [&](uint64_t luid) -> SysReader::GpuAcc& {
+        for (SysReader::GpuAcc& g : r.gpuAcc) if (g.luid == luid) { g.seen = true; return g; }
+        r.gpuAcc.push_back(SysReader::GpuAcc{ luid, {}, 0, true });
+        return r.gpuAcc.back();
+    };
+    DWORD n = 0;
+    uint64_t luid = 0;
+    // Senza l'uso dei motori il giro non dice niente: i grafici tengono i loro campioni (gpuRead resta falso)
+    if (!r.pdh.eng || !sysPdhArray(r, r.pdh.eng, PDH_DOUBLE | PDH_NOCAP100, n)) return;
+    t.gpuRead = true;
+    {
+        const PdhItem* it = (const PdhItem*)r.pdh.buf.data();
+        for (DWORD i = 0; i < n; i++) {
+            if (!it[i].name || it[i].v.status > 1 || !sysLuidOf(it[i].name, luid)) continue; // 0 e 1: PDH_CSTATUS_VALID_DATA, NEW_DATA
+            int e = sysEngOf(it[i].name);
+            if (e >= 0) acc(luid).eng[e] += (float)it[i].v.d;
+        }
+    }
+    if (r.pdh.mem && sysPdhArray(r, r.pdh.mem, PDH_LARGE, n)) {
+        const PdhItem* it = (const PdhItem*)r.pdh.buf.data();
+        for (DWORD i = 0; i < n; i++)
+            if (it[i].name && it[i].v.status <= 1 && sysLuidOf(it[i].name, luid)) acc(luid).ded += (uint64_t)std::max<LONGLONG>(0, it[i].v.l);
+    }
+    r.gpuAcc.erase(std::remove_if(r.gpuAcc.begin(), r.gpuAcc.end(), [](const SysReader::GpuAcc& g) { return !g.seen; }), r.gpuAcc.end());
+    // Una scheda mai vista fa rileggere i nomi (una scheda arrivata dopo); se DXGI non la conosce resta in
+    // gpuMissing e non li fa rileggere più
+    auto known = [&](uint64_t l) {
+        return std::any_of(r.gpuNames.begin(), r.gpuNames.end(), [&](const SysReader::Gpu& d) { return d.luid == l; }) ||
+               std::find(r.gpuMissing.begin(), r.gpuMissing.end(), l) != r.gpuMissing.end();
+    };
+    bool unseen = !r.gpuNamesRead;
+    for (const SysReader::GpuAcc& g : r.gpuAcc) unseen = unseen || !known(g.luid);
+    if (unseen && sysGpuNames(r)) {
+        for (const SysReader::GpuAcc& g : r.gpuAcc) if (!known(g.luid)) r.gpuMissing.push_back(g.luid);
+    }
+    for (const SysReader::Gpu& d : r.gpuNames)
+        for (const SysReader::GpuAcc& g : r.gpuAcc) {
+            if (g.luid != d.luid || (!d.dedTotal && !g.ded)) continue;
+            GpuTotal o;
+            o.luid = d.luid;
+            o.name = d.name;
+            o.use = std::min(100.0f, *std::max_element(g.eng, g.eng + ui::GPU_ENGINES));
+            o.dedUsed = g.ded;
+            o.dedTotal = d.dedTotal;
+            t.gpus.push_back(std::move(o));
+        }
+}
+
 // Un giro: memoria sempre; I/O e rete come differenza con il giro di prima, se diff (lo stesso criterio
 // della CPU dei processi: la lettura di prima non è troppo vecchia). el: ms dal giro di prima. In un giro
 // troppo vicino (soon) i contatori di prima restano, come prev in procsRead: il giro dopo misura su tutto
 // l'intervallo. Nella prima lettura (first), che il primo frame aspetta, solo la memoria: dischi e rete
-// cominciano dalla seconda, a READ_SECOND, e danno i valori dalla terza. La CPU la somma procsRead
-static void sysRead(SysReader& r, SysTotals& t, bool diff, bool soon, bool first, double el) {
+// cominciano dalla seconda, a READ_SECOND, e danno i valori dalla terza. La CPU la somma procsRead.
+static void sysReadBase(SysReader& r, SysTotals& t, bool diff, bool soon, bool first, double el) {
     MEMORYSTATUSEX ms = { sizeof(ms) };
-    if (GlobalMemoryStatusEx(&ms)) { t.memTotal = ms.ullTotalPhys; t.memUsed = ms.ullTotalPhys - ms.ullAvailPhys; }
+    if (GlobalMemoryStatusEx(&ms)) {
+        t.memTotal = ms.ullTotalPhys;
+        t.memAvail = ms.ullAvailPhys;
+        t.memUsed = ms.ullTotalPhys - ms.ullAvailPhys;
+        // "TotalPageFile" è il limite della memoria impegnata (memoria più file di paging), e "AvailPageFile"
+        // quanto ne resta: la loro differenza è quella impegnata, come Gestione attività
+        t.commitLimit = ms.ullTotalPageFile;
+        t.commit = ms.ullTotalPageFile - std::min(ms.ullTotalPageFile, ms.ullAvailPageFile);
+    }
     if (soon || first) return;
     double sec = el / 1000.0;
     // I dischi: byte letti e scritti, e la parte del tempo non inattiva (IdleTime e QueryTime in 100 ns).
     // Ogni disco si apre senza accesso (basta per i contatori, senza diritti), si legge e si chiude a ogni
     // giro: un handle tenuto aperto impedirebbe di espellere una chiavetta, e così un disco inserito dopo
     // conta dal giro dopo (0,025 ms a disco, ARCHITETTURA)
-    double ioB = 0;
+    double rd = 0, wr = 0;
     float act = 0;
     bool ioOk = false;
     wchar_t name[32];
@@ -108,19 +357,25 @@ static void sysRead(SysReader& r, SysTotals& t, bool diff, bool soon, bool first
         BOOL ok = h != INVALID_HANDLE_VALUE && DeviceIoControl(h, IOCTL_DISK_PERF, nullptr, 0, &p, sizeof(p), &got, nullptr);
         if (h != INVALID_HANDLE_VALUE) CloseHandle(h);
         if (!ok) { d.prev = false; continue; }
-        int64_t bytes = p.bytesRead.QuadPart + p.bytesWritten.QuadPart;
         if (d.prev && diff && p.queryTime.QuadPart > d.query) {
             ioOk = true;
-            ioB += (double)std::max<int64_t>(0, bytes - d.bytes);
+            rd += (double)std::max<int64_t>(0, p.bytesRead.QuadPart - d.read);
+            wr += (double)std::max<int64_t>(0, p.bytesWritten.QuadPart - d.write);
             double q = (double)(p.queryTime.QuadPart - d.query), idle = (double)(p.idleTime.QuadPart - d.idle);
             act = std::max(act, (float)std::min(1.0, std::max(0.0, 1.0 - idle / q)));
         }
-        d.bytes = bytes;
+        d.read = p.bytesRead.QuadPart;
+        d.write = p.bytesWritten.QuadPart;
         d.idle = p.idleTime.QuadPart;
         d.query = p.queryTime.QuadPart;
         d.prev = true;
     }
-    if (ioOk && sec > 0) { t.ioBps = ioB / sec; t.ioActive = act; }
+    if (ioOk && sec > 0) {
+        t.ioRead = rd / sec;
+        t.ioWrite = wr / sec;
+        t.ioBps = t.ioRead + t.ioWrite;
+        t.ioActive = act;
+    }
     // La rete: le schede fisiche collegate (come Gestione attività), non le virtuali, il loopback né le
     // interfacce filtro di una scheda (WFP, QoS: anche loro HardwareInterface, con gli stessi byte), che
     // conterebbero due volte gli stessi byte. flags: bit 0 HardwareInterface, bit 1 FilterInterface
@@ -141,27 +396,56 @@ static void sysRead(SysReader& r, SysTotals& t, bool diff, bool soon, bool first
         r.freeMib(it);
     }
     {
-        double netB = 0;
+        double netIn = 0, netOut = 0;
         float use = 0;
+        uint64_t link = 0, fastest = 0; // la velocità della scheda più occupata; la più veloce, se nessuna lavora
         bool netOk = false;
         int nets = 0;
         r.netsNext.clear();
         for (const NetIfRow& w : r.ifs) {
             if (w.operStatus != 1) continue;
             nets++;
+            fastest = std::max(fastest, std::max(w.rxSpeed, w.txSpeed));
             r.netsNext[w.luid] = SysReader::Net{ w.inOctets, w.outOctets };
             auto pv = r.nets.find(w.luid);
             if (!diff || pv == r.nets.end() || sec <= 0) continue;
             netOk = true;
             double in = (double)(w.inOctets >= pv->second.in ? w.inOctets - pv->second.in : 0);
             double out = (double)(w.outOctets >= pv->second.out ? w.outOctets - pv->second.out : 0);
-            netB += in + out;
+            netIn += in;
+            netOut += out;
             // Ricezione e invio vanno insieme (full duplex): conta il verso più pieno
-            if (w.rxSpeed) use = std::max(use, (float)(in * 8.0 / sec / (double)w.rxSpeed));
-            if (w.txSpeed) use = std::max(use, (float)(out * 8.0 / sec / (double)w.txSpeed));
+            float u = 0;
+            if (w.rxSpeed) u = std::max(u, (float)(in * 8.0 / sec / (double)w.rxSpeed));
+            if (w.txSpeed) u = std::max(u, (float)(out * 8.0 / sec / (double)w.txSpeed));
+            if (u > use) { use = u; link = std::max(w.rxSpeed, w.txSpeed); }
         }
         r.nets.swap(r.netsNext);
-        if (netOk) { t.netBps = netB / sec; t.netUse = std::min(1.0f, use); }
-        else if (diff && nets == 0) { t.netBps = 0; t.netUse = 0; } // nessuna scheda collegata: zero, non "non ancora"
+        t.netLink = link ? link : fastest; // onProcs la prende con netBps: un giro senza la rete non la azzera
+        if (netOk) {
+            t.netIn = netIn / sec;
+            t.netOut = netOut / sec;
+            t.netBps = t.netIn + t.netOut;
+            t.netUse = std::min(1.0f, use);
+        } else if (diff && nets == 0) { t.netBps = t.netIn = t.netOut = 0; t.netUse = 0; } // nessuna scheda collegata: zero, non "non ancora"
     }
+}
+
+// perf: Prestazioni è stata aperta (g_sysPerf), si leggono anche CPU per processore e GPU, con il loro
+// costo in cost. Dopo dischi e rete: l'apertura di PDH (250–300 ms, una volta) fra la lettura dei processi e
+// la loro gonfierebbe I/O e rete di quel giro, divisi per el, e abbasserebbe quelli del giro dopo. PDH si apre
+// dopo il primo giro con le differenze (diffSeen), non in quello a READ_SECOND, che ritarderebbe il primo campione
+static void sysRead(SysReader& r, SysTotals& t, bool diff, bool soon, bool first, double el, bool perf, SysCost& cost) {
+    sysReadBase(r, t, diff, soon, first, el);
+    if (soon || first) return;
+    if (perf) {
+        double c0 = nowMs();
+        sysCpuEach(r, t, diff);
+        cost.each = nowMs() - c0;
+        c0 = nowMs();
+        if (!r.pdh.tried && r.diffSeen) { sysGpuOpen(r, cost.load); cost.open = nowMs() - c0; c0 = nowMs(); }
+        sysGpuRead(r, t);
+        cost.gpu = nowMs() - c0;
+    }
+    if (diff) r.diffSeen = true;
 }

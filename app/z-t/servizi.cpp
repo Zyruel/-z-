@@ -530,6 +530,11 @@ static void partShow(int p) {
     A.detLinks.clear();
     A.detLinkHover = -1;
     A.svcPidHover = false;
+    A.perf.hoverId = A.perf.hoverAge = -1;
+    A.perf.titleHover = false;
+    A.perf.flashWait = A.perf.flash.prev = -1; // un lampeggio in attesa o a metà non riprende tornando
+    A.perf.flash.pa = 0;
+    if (p == PART_PERF) perfWant(); // la prima apertura: il thread legge anche CPU per processore e GPU
     svcShown(p == PART_SVC);
     layout();
     if (p == PART_PROCS) {

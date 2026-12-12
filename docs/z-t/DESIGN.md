@@ -27,10 +27,13 @@ servizi) e toglie i suoi quattro fastidi:
 ## 2. Eccezioni ai principi
 
 - **Zero CPU a riposo** (`docs/core/DESIGN.md` §1.4): [z]t legge i processi una volta al secondo e
-  ridisegna ciò che è cambiato, perché i numeri vivi sono la sua funzione. Solo con la finestra
-  visibile: ridotta a icona non legge niente, e al ripristino legge subito. I servizi si leggono
-  ogni secondo con la parte Servizi aperta e ogni 10 secondi nelle altre, per il numero degli
-  avviati nella barra laterale. *Proposta.*
+  ridisegna ciò che è cambiato, perché i numeri vivi sono la sua funzione. Ridotta a icona non
+  disegna niente; i processi e i totali si leggono con lo stesso ritmo, così i grafici di
+  Prestazioni non hanno buchi quando la finestra torna, ma la tabella, il dettaglio e le letture
+  lente delle colonne si rifanno al ripristino. *Proposta.*
+- **I servizi** ridotta a icona non si leggono; con la finestra visibile ogni secondo con la parte
+  Servizi aperta e ogni 10 secondi nelle altre, per il numero degli avviati nella barra laterale.
+  *Proposta.*
 - **Mai interrompere** (§1.7): resta. Chiudere un processo non chiede niente in una finestra: la
   conferma è sul posto (§5). L'unica finestra è quella di Windows per i diritti di amministratore
   (UAC), solo quando li si chiede (§5, "Diritti"): è una conferma della shell, già tra le
@@ -69,10 +72,14 @@ servizi) e toglie i suoi quattro fastidi:
   i totali, sempre visibili (con la finestra bassa vanno sotto le voci e la barra scorre), con la
   barra d'uso delle unità di [z]f: CPU, Memoria (in uso su totale), I/O, Rete. *Proposta: ordine
   delle voci, parole delle etichette, da vedere a schermo.*
-  - **Le parti:** ci sono Processi, Servizi e App di avvio. Un clic su una voce mostra la sua
-    parte, con la tabella com'era (ordine, filtro, colonne, selezione); [z]t parte sempre su
-    Processi, e nessun tasto cambia parte (per ora: si riguarda quando le parti saranno di più); le
-    voci non hanno tooltip; il pannello di dettaglio c'è solo in Processi. *Deciso (12/12/2026).*
+  - **Le parti:** Processi, Servizi, App di avvio e Prestazioni. Un clic su una voce mostra la sua
+    parte, con la tabella com'era (ordine, filtro, colonne, selezione; Prestazioni con lo
+    scorrimento com'era); [z]t parte sempre su Processi; le voci non hanno tooltip; il pannello di
+    dettaglio c'è solo in Processi. *Deciso.*
+  - **Ctrl+1…4** mostrano Processi, Servizi, App di avvio, Prestazioni, come un clic sulla voce
+    (in `kKeys`, lo stesso gesto delle schede di [z]f). *Deciso.*
+  - **`--parte=`:** `--parte=servizi`, `--parte=avvio` e `--parte=prestazioni` riaprono [z]t su
+    quella parte (Riavvia come amministratore, §5). *Proposta.*
   - **La scala della barra d'uso:** CPU sul 100%, Memoria sul totale, I/O sul tempo attivo del disco
     fisico più occupato, Rete sulla velocità del collegamento della scheda più occupata (il verso
     più pieno tra ricezione e invio). Il numero a destra resta byte al secondo. *Deciso.*
@@ -81,9 +88,14 @@ servizi) e toglie i suoi quattro fastidi:
     `SIDE_MIN` per lasciare alla tabella Nome, le colonne mostrate al minimo e il pannello di
     dettaglio; il pannello, a sua volta, non toglie alla tabella quello spazio con la barra a
     `SIDE_MIN`. Il bordo ha il tooltip con Ctrl+B. *Deciso.*
-  - **Un clic su un totale** aprirà Prestazioni; fino ad allora i totali non si cliccano (né hover
-    né avviso), hanno solo il tooltip: che cosa contano e su che cosa si misura la barra, aggiornato
-    a ogni lettura. *Deciso.*
+  - **Un clic su un totale** (CPU, Memoria, I/O, Rete) apre Prestazioni e scorre fino al grafico di
+    quel totale, con il nome in cima alla pagina (o fin dove la pagina scorre); quando lo
+    scorrimento arriva il grafico si accende per un istante: il fondo `C_HOVER` dietro nome,
+    grafico e letture, che si spegne come un hover che esce (`TAU_HOVER_OUT`; con le animazioni
+    spente niente). Il secondo clic di un doppio clic non fa niente. *Deciso.*
+  - **Hover e tooltip dei totali:** prendono hover e mano come le voci; il tooltip dice che cosa
+    contano e su che cosa si misura la barra, aggiornato a ogni lettura, e in fondo "Clic:
+    Prestazioni". *Deciso.*
 - **Tabella** al centro: la parte scelta (§4 per i processi, §7 per le altre).
 - **Pannello di dettaglio** a destra, come l'anteprima di [z]f (Alt+P lo apre e lo chiude, bordo
   trascinabile): la riga che ha il cursore (§6). Solo in Processi: nelle altre parti la tabella
@@ -243,8 +255,15 @@ selezionate.
   Aspetto: le etichette e la descrizione in `C_DIM`, i valori in `C_TEXT`; l'editore e il valore che non si legge
   ("—") in `C_FAINT`; i collegamenti in `C_ACCENT`, sottolineati in `C_TEXT` col mouse sopra e con
   la mano; il bordo a sinistra `C_LINE` (`C_SEL_EDGE` sotto il mouse o trascinandolo, con il
-  cursore ↔); i grafici su `C_INPUT` con le barre in `C_ACCENT` all'85%. Tooltip del percorso
-  ("Apri percorso", con la scorciatoia), dei collegamenti ("Vai al processo") e del bordo.
+  cursore ↔). Tooltip del percorso ("Apri percorso", con la scorciatoia), dei collegamenti ("Vai
+  al processo") e del bordo.
+
+  I due grafici sono quelli del motore (DESIGN comune §7, "Grafico degli ultimi secondi"): area con
+  linea, alti `DETAIL_GRAPH_H`; sopra il nome in `C_DIM` e a destra il valore attuale e il massimo
+  dei 60 s ("4,6% · max 9,3%"). CPU sul 100% di tutti i processori, Memoria in MB sul massimo
+  arrotondato (1, 2 o 5 × 10ⁿ, mai sotto 1 MB). Col mouse sopra, la linea sul campione e il
+  tooltip dell'istante (il valore e quanti secondi fa), che segue le letture col mouse fermo.
+  *Deciso.*
 
   Ciò che non si legge (un processo protetto) è "—"; la riga di comando che non si può leggere dice
   "Accesso negato" in `C_FAINT`. Le letture lente stanno su un thread, con una
@@ -342,8 +361,51 @@ Fasi dopo i processi; ognuna rilegge questo paragrafo e lo completa.
     *Proposta.*
   - **L'avviso dei diritti:** "App di avvio di tutti gli utenti: servono i diritti di
     amministratore", con lo scudo come quello dei Servizi. *Proposta.*
-- **Prestazioni:** grafici degli ultimi 60 secondi di CPU (anche per processore), memoria, I/O dei
-  dischi, rete, GPU; un componente nuovo del motore, con il suo design nella sua fase.
+- **Prestazioni:** i grafici degli ultimi 60 secondi con il grafico del motore (DESIGN comune §7):
+  area con linea, scale, due serie, righe, tooltip.
+  - **La pagina** prende il posto della tabella, senza pannello di dettaglio: tutti i grafici a
+    vista in una griglia di due colonne, una se ognuna sarebbe più stretta di `PERF_COL_MIN` (360
+    px); ordine CPU, Memoria, I/O, Rete, poi un grafico per scheda video. Se la finestra è bassa
+    la pagina scorre con la rotellina e con frecce, PagSu, PagGiù, Home e Fine. Niente si clicca
+    per vedere tutto: la barra laterale fa già da elenco. *Deciso.*
+  - **Le misure** in `theme.h`: `PERF_COL_MIN` 360, l'altezza di un grafico `PERF_GRAPH_H` 120, i
+    grafici per processore larghi almeno `PERF_EACH_MIN` 120 e alti `PERF_EACH_H` 48. *Proposta,
+    da vedere a schermo.*
+  - **Sopra ogni grafico** il nome in `C_DIM`, a destra il valore attuale e il massimo dei 60 s in
+    `C_TEXT`; per I/O e Rete la scala dopo, in `C_DIM` ("· su 5 MB/s"). Scale: CPU e GPU sul 100%,
+    Memoria sul totale, I/O e Rete in byte al secondo sul massimo arrotondato, mai sotto 1 KB/s.
+    Due serie: I/O lettura (area) e scrittura (linea `C_GRAPH_2`), Rete ricezione (area) e invio
+    (linea). *Deciso.*
+  - **I/O e Rete sopra il grafico:** il valore e il massimo sono la somma delle due serie, lo
+    stesso numero del totale della barra laterale, e la scala va sul massimo della somma, così il
+    massimo non la supera mai. *Proposta.*
+  - **Sotto ogni grafico** una riga di letture in `C_DIM`. *Deciso.* Quali, *Proposta*: CPU
+    processi, thread, attivo da (il tempo dall'avvio di Windows); Memoria in uso, disponibile,
+    impegnata su limite; I/O lettura, scrittura, tempo attivo del disco più occupato; Rete
+    ricezione, invio, velocità del collegamento; GPU il nome della scheda e la memoria dedicata.
+    Le parti su un tutto si scrivono come nella barra laterale ("Impegnata 33,3/63,1 GB").
+  - **GPU:** un grafico per scheda, col nome "GPU 1", "GPU 2" se sono più d'una; l'uso è quello
+    del motore più occupato della scheda (come Gestione attività). Le schede senza nome e senza
+    memoria dedicata non hanno il grafico. *Proposta.*
+  - **Le letture della GPU e dei processori** partono alla prima apertura della parte: prima il
+    grafico GPU è vuoto e cresce da destra. *Deciso.*
+  - **CPU per processore:** il titolo della CPU ha la freccia ˅/› come i gruppi della tabella
+    (`C_FAINT`, `C_DIM` col mouse sopra, il nome in `C_TEXT`), con il tooltip "Clic: mostra un
+    grafico per processore"; un clic, o la voce a spunta "Per processore" nel menu del tasto destro
+    sulla pagina, apre sotto la riga della CPU una griglia di grafici piccoli larga quanto la
+    pagina, uno per processore logico, senza testo (il valore nel tooltip, con il numero del
+    processore). Di predefinito chiuso, ricordato in `impostazioni.txt` (`per_processore`).
+    *Deciso.*
+  - **Il secondo clic** di un doppio clic sul titolo non lo rimette com'era; "Per processore" non
+    ha scorciatoia. *Proposta.*
+  - **Il tooltip** di un grafico è quello del motore: il nome, il valore di ogni serie e quanti
+    secondi fa; col mouse fermo segue i campioni nuovi. *Deciso.*
+  - **La barra di scorrimento:** la pagina ha quella delle tabelle, solo se il contenuto non ci sta,
+    con il cursore da trascinare. *Deciso; ancora da fare: per ora si scorre con rotellina e
+    tasti.*
+  - **I numeri** della pagina hanno un decimale ("40,2 KB/s", "Impegnata 33,3/63,1 GB"), quelli
+    della barra laterale sono arrotondati ("40 KB/s", "19/31 GB"): la barra è stretta e si legge di
+    colpo, la pagina si guarda da vicino. *Deciso.*
 
 ---
 

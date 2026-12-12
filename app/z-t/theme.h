@@ -30,8 +30,8 @@ constexpr double LOG_SVC = 200;
 constexpr int SVC_STOP_WAIT = 20000, SVC_POLL = 100;
 constexpr double SVC_HOLD = 3000, LOG_SVC_ACT = 2000;
 // Lettura dei processi (DESIGN §8): la seconda presto, perché la CPU è la differenza tra due letture,
-// poi una al secondo. Una lettura con la precedente più vecchia di READ_STALE periodi (dopo la
-// finestra ridotta a icona) non dà la CPU: sarebbe la media di tutta la pausa
+// poi una al secondo. Una lettura con la precedente più vecchia di READ_STALE periodi (dopo una
+// pausa: il PC sospeso) non dà la CPU: sarebbe la media di tutta la pausa
 constexpr int READ_SECOND = 250, READ_PERIOD = 1000;
 constexpr float READ_STALE = 2;
 // Una lettura più vicina di così alla precedente (la ripresa subito dopo un giro) non dà la CPU: i
@@ -82,8 +82,6 @@ constexpr size_t DETAIL_WRAP_MAX = 600;  // caratteri di un testo che si spezzan
 constexpr size_t DETAIL_CACHE = 64;      // processi di cui si tiene il dettaglio letto
 constexpr size_t DESC_CACHE = 2048;      // descrizioni per percorso dell'exe (colonna Descrizione): oltre, si ricomincia
 constexpr size_t TIP_CMD_MAX = 200; // la riga di comando nel tooltip di una riga: oltre, i puntini
-constexpr float DETAIL_BAR_GAP_MIN = 3; // barre del grafico più larghe di così (px) lasciano 1 px di spazio tra l'una e l'altra
-constexpr float DETAIL_BAR_ALPHA = 0.85f; // le barre dei grafici, appena sotto il pieno
 // File aperti (aperti.cpp, DESIGN §6): l'elenco di tutti gli handle del sistema comincia con OPEN_HANDLES_BUF
 // byte (130.000 handle ne prendono 8 MB) e non va oltre OPEN_HANDLES_MAX; un percorso più lungo di
 // OPEN_PATH_MAX caratteri non si mostra. Un percorso scritto nel filtro si cerca dopo HOLD_DELAY ms dall'ultimo
@@ -98,4 +96,13 @@ constexpr double LOG_HOLD = 600;
 constexpr int DISK_MAX = 16;
 constexpr int NET_RESCAN = 10;     // ogni quanti giri si rifà l'elenco delle schede di rete (una scheda nuova compare entro 10 s)
 constexpr double MEM_GB_DEC = 10;
+// Le letture di Prestazioni (totali.cpp, DESIGN §7): al più GPU_ENGINES motori per scheda (misurati 15 sulla
+// RTX, 25 su una scheda dello schermo remoto; quelli oltre non contano). Nel registro un giro di PDH oltre
+// LOG_GPU ms e la sua apertura (una volta, 250–380 ms misurati) oltre LOG_GPU_OPEN
+constexpr int GPU_ENGINES = 64;
+constexpr double LOG_GPU = 4, LOG_GPU_OPEN = 600;
+// La pagina di Prestazioni (prestazioni.cpp, DESIGN §7): i grafici in due colonne, una se ognuna sarebbe più
+// stretta di PERF_COL_MIN; l'altezza di un grafico (senza il nome sopra e la riga delle letture sotto); i
+// grafici "Per processore" larghi almeno PERF_EACH_MIN e alti PERF_EACH_H. Proposta, da vedere a schermo
+constexpr float PERF_COL_MIN = 360, PERF_GRAPH_H = 120, PERF_EACH_MIN = 120, PERF_EACH_H = 48;
 } // namespace ui
