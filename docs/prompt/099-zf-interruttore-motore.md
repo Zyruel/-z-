@@ -1,5 +1,5 @@
 # 099 · [z]f adotta l'interruttore del motore
-Stato: bozza · Dopo: — (097 chiuso, `69223a9` su `dev-core`) · In parallelo con: 098 · Esecuzione: Sonnet, sforzo alto · Ramo: `dev-zf`, in `-z-\.claude\worktrees\z-f`
+Stato: bozza · Dopo: — (097 chiuso, `69223a9` su `dev-core`) · In parallelo con: — · Esecuzione: Sonnet, sforzo alto · Ramo: `dev-zf`, in `-z-\.claude\worktrees\z-f`
 
 ## Obiettivo
 Le righe con interruttore delle opzioni di [z]f usano `drawSwitch` del motore (097), con lo
