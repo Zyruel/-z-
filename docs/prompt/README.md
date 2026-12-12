@@ -8,8 +8,7 @@
 | --- | --- | --- | --- |
 | [045 · Confronto tra cartelle e navigazione collegata: design e piano](045-confronto-cartelle-design.md) | bozza | 044 | — |
 | [058 · I gruppi di preferiti: design e piano](058-gruppi-preferiti-design.md) | bozza | — | — |
-| [075 · [z]t, quarta fase: file aperti e chi tiene aperto un file](075-zt-file-aperti.md) | in corso · ramo `dev-zt`, in `-z-\.claude\worktrees\z-t` | — (074 chiuso) | — |
-| [076 · [z]t, quinta fase: servizi e app di avvio](076-zt-servizi-avvio.md) | bozza | 075 e 095 | — |
+| [076 · [z]t, quinta fase: servizi e app di avvio](076-zt-servizi-avvio.md) | bozza | 095 (075 chiuso) | — |
 | [077 · [z]t, sesta fase: Prestazioni, i grafici](077-zt-prestazioni.md) | bozza | 076 | — |
 | [093 · Il motore: la barra laterale generica](093-core-barra-laterale.md) | bozza | — | — |
 | [094 · [z]f adotta la barra laterale del motore](094-zf-adotta-barra-laterale.md) | bozza | 093 | 095 |
