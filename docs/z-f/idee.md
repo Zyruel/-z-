@@ -248,6 +248,18 @@ proposti da Claude. Non scelti:
   come Priorità, solo con i diritti: da riprendere in una fase sua.
 - **L'interruttore solo dal menu** (Abilita/Disabilita), come Windows.
 
+Dopo le fasi, sempre il 12/12, Zyruel ha deciso le proposte del 076 (`docs/z-t/DESIGN.md` §3 e §7).
+Non scelti:
+
+- **Il PID dei Servizi con l'aspetto normale** (scelto: un collegamento, `C_ACCENT` e la mano).
+- **[z]t che si apre sull'ultima parte vista** (scelto: sempre su Processi).
+- **Un tasto per Avvia, Ferma, Riavvia, Vai al processo, Accendi, Spegni** (scelto: solo il menu).
+- **"Accesa"/"Spenta" accanto all'interruttore** delle App di avvio (scelto: solo l'interruttore).
+- **L'icona dell'exe del servizio, o nessuna icona** (scelto: l'ingranaggio).
+- **Ctrl+1, Ctrl+2, Ctrl+3 per cambiare parte** (scelto: nessun tasto per ora; si riguarda quando
+  le parti saranno di più, con Prestazioni).
+- **I gesti nel tooltip delle righe** ("Doppio clic sul PID: vai al processo").
+
 ### [z]t, i file aperti: le strade non prese (12/12/2026, prompt 075)
 
 Zyruel il 12/12 ha scelto il filtro con un percorso più il trascinamento, la sezione dei file aperti
