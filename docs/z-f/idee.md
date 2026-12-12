@@ -795,6 +795,15 @@ lezioni da metterci:
 - la data relativa dell'anteprima ("8 min fa") cambia tra due catture;
 - Maiusc e Ctrl non si possono mandare così, perché `onKey` legge `GetKeyState`.
 
+### Lasciati dal prompt 076 ([z]t, Servizi e App di avvio, 12/12/2026)
+
+Il 076 è nel commit `e72e805` su `dev-zt`. Restano tre lavori fuori dal suo ramo:
+- **L'interruttore nel motore:** scelto da Zyruel il 12/12, prima del 077: prompt 097 (motore),
+  098 ([z]t) e 099 ([z]f). Non scelti: lasciarlo solo qui tra le idee, o farlo dopo il 077.
+- **L'avviso dei diritti** di [z]t: Zyruel il 12/12 ha scelto lo scudo nell'avviso (un avviso con
+  icona nel motore, prompt 097 e 098). Non scelti: il testo corto "Servono i diritti di
+  amministratore" senza scudo (Proposta di Claude), o lasciarlo com'è, lungo e troncato a 984 px.
+
 ## Altre app con lo stesso motore
 
 ### Task manager, peso delle cartelle, file aperti (Zyruel, 02/12/2026)
