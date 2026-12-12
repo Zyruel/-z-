@@ -1,5 +1,5 @@
 # 093 · Il motore: la barra laterale generica
-Stato: pronto · Dopo: — · In parallelo con: — · Esecuzione: Sonnet, sforzo alto · Ramo: `dev-core`, in `-z-\.claude\worktrees\core`
+Stato: in corso · ramo `dev-core` · Dopo: — · In parallelo con: — · Esecuzione: Sonnet, sforzo alto · Ramo: `dev-core`, in `-z-\.claude\worktrees\core`
 
 ## Obiettivo
 `core/` ha la barra laterale: la superficie con il bordo, il titolo di sezione, la riga (icona, nome,
