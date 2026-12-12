@@ -437,7 +437,7 @@ Il registro scrive una lettura dei servizi oltre `LOG_SVC` (200 ms), un'azione s
 | File | Cosa fa |
 | --- | --- |
 | `app/z-t/z-t.cpp` | unity build: i file di `core/` (con gli avvisi di funzioni inutilizzate spenti solo per loro, con zig) e i moduli di [z]t |
-| `app/z-t/id.h`, `risorse.h`, `z-t.rc` | nome, versione, prefisso dei tag, cartella dei dati; l'icona (per ora quella di [z]f) |
+| `app/z-t/id.h`, `risorse.h`, `z-t.rc` | nome, versione, prefisso dei tag, cartella dei dati; l'icona "[t]" (`app/z-t/z-t.ico`, scritta da `strumenti\icona.py z-t`) |
 | `app/z-t/messaggi.h` | i messaggi dei thread (`WM_APP_PROCS`, `WM_APP_SETLOAD`, `WM_APP_DETAIL`, `WM_APP_ACTDONE`, `WM_APP_EXTRA`, `WM_APP_HOLD`, `WM_APP_SVCS`, `WM_APP_SVCDONE`, `WM_APP_RUNS`, `WM_APP_RUNDONE`) |
 | `app/z-t/theme.h` | misure e tempi di [z]t: larghezze delle colonne, periodi della lettura, soglie del registro |
 | `app/z-t/app.h` | `Proc`, `Svc`, `RunItem`, le parti (`PartTable`, `partCols`, `procsShown`), le colonne (`kColDefs`, `kColOrder`, `kColYield`, `kSvcCols`, `kRunCols`), lo stato della finestra `App`, le dichiarazioni anticipate |

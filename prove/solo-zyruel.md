@@ -20,6 +20,15 @@ parte già provata. Le prove da fare con lo schermo, a PC libero, sono in `da-ve
 prima si tolgono, dopo il sì di Zyruel (`/rilascio` §2); resta solo chi porta `(Zyruel,
 importante)` o `(lavoro, importante)`.
 
+## [z]t: l'icona "[t]" (prompt 105, z-t-dev, dicembre 2026)
+
+Claude ha letto l'icona dal `.exe` (`PrivateExtractIcons`) a 28, 32 e 56 px: "[t]" in blu su
+quadrato arrotondato scuro, parentesi e lettera nitide. La finestra di prova avviata a icona non si
+cattura, quindi barra del titolo e barra delle applicazioni non le ha viste nessuno.
+- [ ] (Zyruel) A 175%, con `build\z-t-dev.exe --new-window`: l'icona nella barra del titolo, nella
+      barra delle applicazioni e in Alt+Tab è "[t]", nitida, senza alone scuro; è diversa da quella
+      di [z]f ("[f]") quando le due app sono aperte insieme.
+
 ## [z]t: App di avvio, sul registro vero (prompt 076, fase 3, z-t-dev, dicembre 2026)
 
 Claude ha provato accendere e spegnere solo su chiavi di prova (`--avvio-prova=<chiave>`, sotto

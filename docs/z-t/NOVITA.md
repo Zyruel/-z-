@@ -53,6 +53,8 @@ versione è divisa in tre parti, come quelle di [z]f: **Novità**, **Ottimizzazi
   titolo della CPU, o "Per processore" nel menu del tasto destro, apre un grafico piccolo per ogni
   processore. Col mouse sopra, il valore di quell'istante. La GPU si legge solo dopo la prima
   apertura della parte.
+- **L'icona "[t]":** [z]t ha la sua icona, nello stesso blu di quella di [z]f ("[f]"), così le due
+  app si distinguono nella barra delle applicazioni e in Alt+Tab.
 - **Una finestra sola:** aprire [z]t con [z]t già aperto porta davanti quella che c'è.
 - **Tooltip** sul titolo di una colonna (per cosa ordina, il verso di adesso e quello del clic) e
   sul campo del filtro (come si filtra e come si toglie il filtro).
