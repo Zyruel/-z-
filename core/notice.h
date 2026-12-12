@@ -6,12 +6,29 @@ struct Notice {
     std::wstring text;   // vuoto: nessun avviso
     bool info = false;   // un'informazione (C_ACCENT), non un errore (C_ERR)
     double until = 0;    // quando scade (nowMs)
+    uint32_t icon = 0;   // 0, o un'icona (IC_*) prima del testo: ciò che il font del testo non ha (lo scudo)
 };
 
-static void noticeSet(Notice& n, const std::wstring& text, bool info) {
+static void noticeSet(Notice& n, const std::wstring& text, bool info, uint32_t icon = 0) {
     n.text = text;
     n.info = info;
+    n.icon = icon;
     n.until = nowMs() + (info ? ui::NOTICE_INFO : ui::NOTICE_ERROR);
+}
+
+// L'avviso n da x in una barra [y0, y0 + h), fino a maxX: l'icona, se c'è, larga quanto l'altezza del
+// testo come quelle della barra di stato (drawBarCount) e dello stesso colore del testo, che la segue a
+// GAP_S. Se è vuoto non disegna niente; se è scaduto lo dice l'app, che sa quando lo toglie
+[[maybe_unused]] static void drawNotice(float x, float y0, float h, float maxX, const Notice& n) {
+    if (n.text.empty()) return;
+    uint32_t c = n.info ? C_ACCENT : C_ERR;
+    if (n.icon) {
+        float iw = (float)F.lineH;
+        if (x + iw > maxX) return;
+        drawUiIcon(x, y0, iw, h, n.icon, c);
+        x += iw + px(ui::GAP_S);
+    }
+    drawText(x, y0 + floorf((h - F.lineH) * 0.5f), n.text, c, maxX);
 }
 
 // L'avviso dell'esito di una scrittura negli appunti (clipSetText, core/text.cpp), da chiamare con

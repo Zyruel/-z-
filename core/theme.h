@@ -168,6 +168,7 @@ constexpr float TAU_HOVER_IN = 20, TAU_HOVER_OUT = 50; // evidenziazione al pass
 constexpr float TAU_CURSOR = 24;   // cursore che scivola tra le righe
 constexpr float TAU_LIST_IN = 35;  // cartella nuova che entra
 constexpr float TAU_SCROLL = 45;   // scorrimento con la rotellina
+constexpr float TAU_SWITCH = 30;   // pallino dell'interruttore che scorre (drawSwitch)
 constexpr int WHEEL_LINES = 3;     // righe per scatto della rotellina (lista, menu, pannelli; non Icone ed Elenco, che scorrono di una riga o colonna di voci)
 // Durate fisse (ease-out)
 constexpr float DUR_MENU = 90, DUR_TIP = 80, DUR_ICON = 110;
