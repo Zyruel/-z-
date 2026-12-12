@@ -27,7 +27,9 @@ Come si compila e si prova, passo per passo: `/prova` (skill in `.claude/skills/
   `cmd //c '.\build.bat z-f'` per `build\z-f.exe` (la build MSVC di Zyruel; come file manager
   predefinito registra una sua copia sul Desktop, slegata da `build\`), `build.bat prova` per i programmi di `prove\`.
 - **Non scrivere nel registro** al posto di Zyruel: l'interruttore "[z]f al posto di Explorer"
-  lo usa lui. Questa regola e la chiusura per nome le ferma `.claude/hooks/regole.sh`.
+  lo usa lui. Questa regola e la chiusura per nome le ferma `.claude/hooks/regole.sh`. Unica
+  eccezione (D-025): le chiavi finte delle prove di [z]t, sotto `HKCU\Software\z-t-prova`
+  (scritte `HKCU\…` o `HKCU:\…`, senza `..` e senza altre chiavi nello stesso comando).
 - **Dopo ogni prova:** controllare `build\z-f-log.txt` (le voci normali dell'avvio sono in `/prova`).
 
 ## Convenzioni del codice di [z]f

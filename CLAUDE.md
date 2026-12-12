@@ -113,6 +113,8 @@ dice dove).
     l'unica animazione continua, solo dove l'utente guarda (DESIGN §5);
   - le barre in fondo: `drawBarBand`, `drawBarCount`, `drawBarView`/`barViewW` (`core/draw.cpp`),
     disegnate da destra;
+  - l'interruttore `drawSwitch` (`core/draw.cpp`, `ui::TAU_SWITCH`), con un'animazione per
+    interruttore dell'app (sotto zero: niente animazione alla comparsa);
   - la conferma sul posto ("Elimina?", "Togli?"), una per finestra in `UI.confirm` con le regole
     del DESIGN comune §7: `confirmSet`, `confirmHover`, `confirmKey`, `confirmPress`,
     `confirmCancel`, `confirmDraw`/`confirmAt` (`core/draw.cpp`); l'app dice dove sta la domanda e
@@ -127,10 +129,12 @@ dice dove).
     il mouse a `tipTrack` (ritardo, comparsa veloce tra elementi vicini); il contenuto con `tipRow`;
     quelli della tabella con `tableTipHeadAt` (titolo e imbuto di una colonna), `tableTipSort`,
     `tableTipColFilter` e `tableTipFilter` (il campo del filtro con la sua ×);
-  - gli avvisi: `Notice` e `noticeSet` (`core/notice.h`); l'app li dà con il suo `notice()`;
+  - gli avvisi: `Notice` e `noticeSet` (`core/notice.h`), con un'icona facoltativa prima del testo
+    (`IC_SHIELD` per i diritti), disegnati con `drawNotice`; l'app li dà con il suo `notice()`;
     l'avviso dell'esito di una copia negli appunti, `clipSetNotice`, lo stesso in ogni app;
   - il lavoro su un thread con un risultato per la finestra: `workStart`/`workPost`, con `ZF_WORK`
-    accanto alla struttura (`core/work.h`); le generazioni con `workGen`;
+    accanto alla struttura (`core/work.h`); le generazioni con `workGen`; il lavoro periodico
+    (`WorkEvery`: `workEveryStart`, `workEveryPause` da ridotta a icona, `workEveryStop`);
   - `TextField` e `drawField` (anche il suggerimento a campo vuoto, "Cerca…"), `drawTextMarked`
     per evidenziare le lettere trovate da una ricerca, il testo negli appunti con `clipSetText` e
     `clipAskText` (su un thread, con l'esito alla finestra), il testo su più righe con
@@ -234,6 +238,9 @@ ramo, senza un worktree nuovo) con il percorso del piano, le fasi fatte e i file
 nella cartella. Le prove a schermo di una funzione finita si possono passare allo stesso modo, con
 `/prove-schermo` e la sua sezione di `prove\da-verificare.md` come argomento. Nella 1.0.0-beta.7 una funzione in 4 fasi
 fatta tutta in una sessione ha portato il contesto da 80k a 711k token: metà del costo del ciclo.
+Ogni fase di codice finisce con `/controllo` sul solo codice di quella fase, prima di proporre la
+sessione dopo (D-024): nel 076 tre fasi senza controllo (circa 1300 righe nuove) hanno lasciato
+all'ultima circa 33 segnalazioni.
 Allo stesso modo, quando una sessione ha già fatto un compito (decisioni, un'analisi, le prove) e
 Zyruel chiede di scrivere codice, prima di cominciare si offre la sessione nuova (`start_session`,
 "offer", contesto "fresh") con le decisioni prese e i file: nella 1.0.0-beta.12 analisi, decisioni,
