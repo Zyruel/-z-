@@ -177,6 +177,7 @@ cambiata. Mai per decorazione, mai così lente da farsi aspettare.
 | cartella nuova che entra | τ 35 ms, parte da 25% di opacità e 6 px più in basso |
 | cambio di scheda | come la cartella nuova, da 55% di opacità |
 | indicatore della scheda attiva | τ 30 ms |
+| pallino dell'interruttore | τ 30 ms |
 | scorrimento con la rotellina | τ 45 ms |
 | menu / tooltip / icona | 90 / 80 / 110 ms |
 | anello di punti: un giro | 900 ms, finché il lavoro è in corso e almeno un giro |
@@ -225,8 +226,13 @@ Se serve un componente nuovo, prima si guarda se uno esistente basta con una pic
     48 px, quindi sopra i 48 px è un po' ingrandita (la vera icona jumbo di [z]f, `pvBigIcon`, è
     un'altra cosa: l'anteprima). Poche tessere che girano (una riga in cima all'atlante): serve per
     un'icona alla volta; finché non arriva dal thread non si disegna niente.
-- **Avvisi** (`notice`): una riga a sinistra nella barra di stato.
+- **Avvisi** (`notice`, disegnati da `drawNotice` in `core/notice.h`): una riga a sinistra nella
+  barra di stato.
   - informazione in `C_ACCENT` per 2,5 s, errore in `C_ERR` per 4 s;
+  - un avviso può avere un'icona prima del testo (`IC_*`, per ciò che il font del testo non ha: lo
+    scudo `IC_SHIELD` dei diritti di amministratore): larga quanto l'altezza del testo e centrata
+    nella barra come le icone della barra di stato, dello stesso colore del testo, che la segue a
+    `GAP_S`;
   - ogni azione che non ha un effetto visibile immediato dà un avviso ("Percorso copiato", "Aggiunta ai preferiti");
   - copiare negli appunti non riesce sempre (un altro programma li tiene aperti): l'esito arriva da
     un thread e l'avviso lo dà `clipSetNotice` (il testo è quello comune: "Impossibile copiare il
@@ -436,9 +442,13 @@ Se serve un componente nuovo, prima si guarda se uno esistente basta con una pic
   - in fondo la versione in `C_DIM` (collegamento alla sua Release), seguita dall'icona di stato
     dell'aggiornamento (cliccabile, vedi `docs/z-f/DESIGN.md` §7, "Versione e aggiornamento");
   - si chiude con Esc (prima svuota la ricerca), con la × o cliccando fuori.
-- **Interruttore:** pillola 32×16 come in Windows 11: spento è un contorno `C_DIM` con il pallino
-  `C_DIM`; acceso è pieno `C_ACCENT` con il pallino `C_KNOB_ON` (scuro nel tema scuro, bianco nel chiaro). Il pallino scorre (τ come l'indicatore
-  della scheda). Tutta la riga è cliccabile.
+- **Interruttore** (`drawSwitch`, `core/draw.cpp`): pillola 32×16 come in Windows 11: spento è un
+  contorno `C_DIM` con il pallino `C_DIM`; acceso è pieno `C_ACCENT` con il pallino `C_KNOB_ON`
+  (scuro nel tema scuro, bianco nel chiaro). Il pallino scorre (`TAU_SWITCH`); un interruttore che
+  compare mostra il suo stato senza animarlo. Su una voce selezionata o che non c'è più l'app cambia
+  i colori (in [z]t: selezionata, lo spento in `C_DIM_SEL`; che non c'è più, spento e acceso in
+  `C_FAINT`). Il contorno è spesso quanto la scala (2 px dal 200%), un'eccezione ai bordi di 1 px
+  (§3), come in Windows 11. Tutta la riga è cliccabile.
 - **Selettore:** "−  13 px  +" o "‹  Segoe UI  ›": su un fondo `C_INPUT` arrotondato `R_S`
   attorno a tutto il selettore, come una casella, così si vede che il valore si cambia; pulsanti
   quadrati alti una riga, testo `C_DIM`, hover `C_HOVER_PANEL`; il valore al centro in `C_TEXT`.

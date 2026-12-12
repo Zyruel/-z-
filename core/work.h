@@ -99,8 +99,9 @@ static bool workStart(std::unique_ptr<R>& r) {
 // --- lavoro periodico ----------------------------------------------------------------------------
 // Un thread che fa Run(ctx) a giri: il primo subito, il secondo dopo second ms, poi ogni period ms
 // (in [z]t la lettura dei processi: la seconda presto, perché la CPU è la differenza tra due letture,
-// poi una al secondo). Run consegna con workPost, come un lavoro qualsiasi. Il contesto C è solo del
-// thread (in [z]t la lettura di prima, per le differenze): la finestra non lo legge mai.
+// poi una al secondo). Run consegna con workPost, come un lavoro qualsiasi (un giro senza dati, solo
+// un messaggio: PostMessage). Il contesto C è solo del thread (in [z]t la lettura di prima, per le
+// differenze): la finestra non lo legge mai.
 // La finestra lo mette in pausa (ridotta a icona non si legge niente) e lo riprende: la ripresa fa un
 // giro subito e il secondo dopo second ms, come all'inizio. Alla chiusura lo ferma; il thread non si
 // aspetta: finisce il giro in corso, e il suo workPost a una finestra chiusa libera il risultato.
@@ -113,6 +114,7 @@ struct WorkEvery {
     ~WorkEvery() { if (wake) CloseHandle(wake); }
 };
 template <class C> struct WorkEveryArg { std::shared_ptr<WorkEvery> w; std::unique_ptr<C> ctx; };
+static inline void workEveryStop(WorkEvery& w); // più sotto: workEveryStart ferma il lavoro di prima
 
 template <auto Run, class C>
 static void workEveryRun(std::unique_ptr<WorkEveryArg<C>> a) {
@@ -128,18 +130,32 @@ static void workEveryRun(std::unique_ptr<WorkEveryArg<C>> a) {
     }
 }
 
-// Parte il thread; ctx passa al thread solo se parte (altrimenti resta a chi chiama, e false)
+// Parte il thread; ctx passa al thread solo se parte (altrimenti resta a chi chiama, w resta vuoto, e
+// false con GetLastError di CreateEventW o di CreateThread). L'errore si prende subito e si rimette
+// dopo aver liberato l'argomento: liberare memoria di solito non lo cambia, ma Windows non lo
+// garantisce. Chi chiama lo legge prima dei suoi distruttori, per la stessa ragione.
+// Un lavoro di prima su w si ferma, ma non si aspetta: il suo ultimo giro può consegnare dopo il primo
+// del nuovo. Chi riparte un lavoro che consegna dati mette una workGen nel contesto e scarta i vecchi
 template <auto Run, class C>
 static bool workEveryStart(std::shared_ptr<WorkEvery>& w, std::unique_ptr<C>& ctx, DWORD second, DWORD period) {
+    if (w) workEveryStop(*w); // un lavoro di prima su w: senza, il suo thread girerebbe per sempre
     w = std::make_shared<WorkEvery>();
     w->wake = CreateEventW(nullptr, FALSE, FALSE, nullptr);
+    if (!w->wake) {
+        DWORD err = GetLastError();
+        w.reset();
+        SetLastError(err);
+        return false;
+    }
     w->second = (LONG)second;
     w->period = (LONG)period;
-    std::unique_ptr<WorkEveryArg<C>> a(new WorkEveryArg<C>{ w, nullptr });
-    if (!w->wake) return false;
-    a->ctx = std::move(ctx);
+    std::unique_ptr<WorkEveryArg<C>> a(new WorkEveryArg<C>{ w, std::move(ctx) });
     if (workStart<workEveryRun<Run, C>>(a)) return true;
+    DWORD err = GetLastError();
     ctx = std::move(a->ctx);
+    a.reset();
+    w.reset();
+    SetLastError(err);
     return false;
 }
 // In pausa (pause) o di nuovo al lavoro, con un giro subito; niente se non cambia. inline: un'app
