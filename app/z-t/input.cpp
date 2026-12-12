@@ -11,7 +11,8 @@ static Shortcut kKeys[] = {
     { { K(CMD_COPY, KC, 'C') }, L"Copia le righe scelte" },
     { { K(CMD_OPEN_PATH, KC, VK_RETURN) }, L"Apri la cartella del processo" },
     { { K(CMD_DETAIL, KA, 'P') }, L"Mostra o nasconde il pannello di dettaglio" },
-    { { { L"Digitare", 0 } }, L"Filtra per nome o PID" },
+    { { { L"Digitare", 0 } }, L"Filtra per nome o PID; un percorso (C:\\…): chi lo tiene aperto" },
+    { { { L"Trascinare un file", 0 } }, L"Mostra chi lo tiene aperto" },
     { { { L"Esc", CMD_FILTER_CLEAR } }, L"Svuota il filtro; di nuovo, quelli delle colonne" }, // a mano (dipende dal contesto), con l'id per shortcutsOf
     { { { L"Ctrl+/−", 0 } }, L"Cambia la dimensione del testo" },
     { { { L"Ctrl+0", 0 } }, L"Riporta il testo alla dimensione predefinita" },
@@ -71,6 +72,7 @@ struct ProcEdges {
 // Il filtro è cambiato: la vista da capo, il cursore sul primo, in cima
 static void filterChanged() {
     actCancel();
+    holdCheck(false); // un percorso: chi lo tiene aperto (la vista resta vuota finché non lo si sa)
     int none = -1;
     A.sel = 0;
     A.scrollY = A.scrollTarget = 0;
@@ -227,7 +229,11 @@ static void tipMouseMove(int x, int y) {
         if (tableFilterFieldAt(A, x, y)) kind = TIP_TABLE_FILTER;
         else if (shieldAt(x, y)) kind = TIP_SHIELD;
         else if (detEdgeAt(x, y)) kind = TIP_DET_EDGE;
-        else if (int li = detLinkAt(x, y); li >= 0) { kind = A.detLinks[(size_t)li].kind == 0 ? TIP_DET_PATH : TIP_DET_LINK; index = kind == TIP_DET_LINK ? li : 0; }
+        else if (int li = detLinkAt(x, y); li >= 0) {
+            int lk = A.detLinks[(size_t)li].kind;
+            kind = lk == LINK_PATH ? TIP_DET_PATH : lk == LINK_FILES ? TIP_DET_FILES : TIP_DET_LINK;
+            index = kind == TIP_DET_LINK ? li : 0;
+        }
         else if (int gh = groupAt(x, y); gh >= 0) { kind = TIP_GROUP; index = gh; } // chiude o apre il gruppo
         else if (A.detW <= 0) { // con il pannello che si vede dice già tutto
             int vi = rowAt(x, y);
@@ -264,6 +270,26 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     case WM_APP_DETAIL: onDetail((DetailRes*)lp); return 0;
     case WM_APP_EXTRA: onExtra((ExtraRes*)lp); return 0;
     case WM_APP_ACTDONE: onActDone((ActDone*)lp); return 0;
+    case WM_APP_HOLD: onHold((HoldRes*)lp); return 0;
+    case WM_DROPFILES: { // un file trascinato (anche da [z]f): il suo percorso nel filtro, e chi lo tiene aperto subito
+        // DragQueryFileW è di shell32, a caricamento ritardato: il primo file trascinato la carica qui, sul
+        // thread dell'interfaccia (inevitabile: l'HDROP è di questo messaggio); il registro dei messaggi lenti lo misura
+        HDROP drop = (HDROP)wp;
+        if (appBusy() || UI.menu.open) { DragFinish(drop); return 0; } // un gesto in corso: niente altro
+        UINT len = DragQueryFileW(drop, 0, nullptr, 0), count = DragQueryFileW(drop, 0xFFFFFFFF, nullptr, 0);
+        std::wstring p;
+        if (len && len < ui::OPEN_PATH_MAX) {
+            p.resize(len + 1);
+            p.resize(DragQueryFileW(drop, 0, &p[0], len + 1));
+        }
+        DragFinish(drop);
+        if (p.empty()) { if (len) notice(L"Percorso troppo lungo da cercare", false); return 0; } // 0: niente di trascinato
+        A.filter = p;
+        holdCheck(true);
+        filterChanged();
+        if (count > 1 && A.holdState != HOLD_FAILED) notice(L"Più file trascinati: cercato solo il primo", true); // l'errore resta
+        return 0;
+    }
     case WM_APP_CLIPSET: { // il testo è negli appunti, o no: l'avviso del motore, solo per l'ultima copia chiesta
         ClipSet* c = (ClipSet*)lp;
         clipSetNotice(*c);
@@ -534,6 +560,8 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             actCloseTimer();
         } else if (wp == TIMER_DETAIL) {
             detailTimer();
+        } else if (wp == TIMER_HOLD) {
+            holdTimer();
         } else if (wp == TIMER_UNFREEZE) {
             KillTimer(hwnd, TIMER_UNFREEZE);
             double left = A.keysUntil - nowMs();
@@ -595,6 +623,7 @@ static void appStatsRows(StatsRows& s, int part) {
         s.row2(L"sospendi (thread)", A.susMs, A.susMax);
         s.row2(L"dettaglio (thread)", A.detMs, A.detMax);
         s.row2(L"dettaglio (disegno)", A.detDrawMs, A.detDrawMax);
+        s.row2(L"chi tiene aperto (thread)", A.holdMs, A.holdMax);   // il percorso del filtro
         s.row2(L"colonne lente (thread)", A.exMs, A.exMax);          // descrizione, utente, riga di comando: una volta per processo
         s.row2(L"colonne lente (interfaccia)", A.exUiMs, A.exUiMax); // un lotto preso dal thread dell'interfaccia
         s.row(L"filtro (menu)", L"%.2f ms%s", A.colFltMenuMs, L"");
@@ -602,7 +631,7 @@ static void appStatsRows(StatsRows& s, int part) {
         s.row(L"prima lettura", L"%.1f ms%s", A.firstReadAt, L"");
     }
 }
-static void appStatsReset() { A.readMax = A.mergeMax = A.actMax = A.susMax = A.detMax = A.detDrawMax = A.optMax = A.exMax = A.exUiMax = 0; } // F12 si apre o si chiude: i peggiori da capo
+static void appStatsReset() { A.readMax = A.mergeMax = A.actMax = A.susMax = A.detMax = A.detDrawMax = A.optMax = A.exMax = A.exUiMax = A.holdMax = 0; } // F12 si apre o si chiude: i peggiori da capo
 static bool appTitleHit(int, int) { return false; }
 // Nella barra del titolo il tooltip della tabella non resta; col mouse già sceso nell'area client
 // (A.mx valido: WM_NCMOUSELEAVE arriva dopo il suo primo movimento) non si tocca quello appena partito
@@ -673,6 +702,12 @@ static bool appTipBuild() {
         T.title = L"Vai al processo";
         tipRow(L"", L"Porta il cursore sulla sua riga");
         return true;
+    case TIP_DET_FILES:
+        T.rows.clear();
+        T.title = A.filesOn ? L"Nascondi i file aperti" : L"Mostra i file aperti";
+        tipRow(L"", L"I file su disco che il processo tiene aperti");
+        if (!A.elevated) tipRow(L"", L"Senza diritti solo quelli dei processi dell'utente");
+        return true;
     case TIP_DET_EDGE:
         T.rows.clear();
         T.title = L"Larghezza del pannello";
@@ -697,7 +732,7 @@ static bool appTipBuild() {
     case TIP_TABLE_SORT: return tableTipSort(kCols, A, T.index, TIP_MENU_GROUPS);
     case TIP_TABLE_COLFILTER: return tableTipColFilter(kCols, A, ProcRows{ A.procs }, T.index, shortcutsOf(CMD_FILTER_CLEAR));
     case TIP_TABLE_FILTER:
-        tableTipFilter(A, L"Scrivi in qualsiasi punto per filtrare per nome o PID", shortcutsOf(CMD_FILTER_CLEAR));
+        tableTipFilter(A, L"Scrivi in qualsiasi punto per filtrare per nome o PID; un percorso, o un file trascinato, mostra chi lo tiene aperto", shortcutsOf(CMD_FILTER_CLEAR));
         return true;
     }
     return false;
@@ -714,6 +749,7 @@ static void notice(const std::wstring& text, bool info) {
 //   ordine_decrescente=1   dal più grande
 //   dettaglio=1            il pannello di dettaglio si vede
 //   dettaglio_larghezza=320   la sua larghezza, a scala 100%
+//   file_aperti=1          la sezione dei file aperti del pannello è aperta
 //   colonne=pid,cpu,memoria,io   le colonne mostrate dopo Nome; gruppo=app   nessuno, app, utente, tipo (colonne.cpp)
 // Le larghezze delle colonne (colonna_cpu=56…) le scrive e le legge il motore (core/table-cols.cpp)
 static void appSettingsText(std::string& d, std::string* shared) {
@@ -721,12 +757,14 @@ static void appSettingsText(std::string& d, std::string* shared) {
     settingsPut(d, shared, "ordine_decrescente", A.sortDesc ? "1" : "0");
     settingsPut(d, shared, "dettaglio", A.detOn ? "1" : "0");
     settingsPut(d, shared, "dettaglio_larghezza", std::to_string(lroundf(A.detWidth)));
+    settingsPut(d, shared, "file_aperti", A.filesOn ? "1" : "0");
     colsSettingsText(d, shared);
 }
 static void appSettingsApply(const std::wstring& k, const std::wstring& v) {
     if (k == L"ordine") { int c = tableColByKey(kCols, v); A.sortCol = c > 0 ? c : COL_NAME; }
     else if (k == L"ordine_decrescente") A.sortDesc = v == L"1";
     else if (k == L"dettaglio") A.detOn = v != L"0";
+    else if (k == L"file_aperti") A.filesOn = v == L"1";
     else if (k == L"dettaglio_larghezza") {
         int n = _wtoi(v.c_str());
         if (n >= (int)ui::DETAIL_MIN && n <= ui::DETAIL_W_FILE_MAX) A.detWidth = (float)n;

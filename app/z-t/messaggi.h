@@ -9,6 +9,7 @@
 #define WM_APP_DETAIL  (WM_APP + 3) // il dettaglio di un processo, letto su un thread (dettaglio.cpp): lParam DetailRes*
 #define WM_APP_ACTDONE (WM_APP + 4) // l'esito di "Apri percorso" o della richiesta dei diritti, su un thread (azioni.cpp): lParam ActDone*
 #define WM_APP_EXTRA   (WM_APP + 5) // un lotto delle letture lente per le colonne (dettaglio.cpp, extraRun): lParam ExtraRes*
+#define WM_APP_HOLD    (WM_APP + 6) // chi tiene aperto il percorso del filtro (aperti.cpp, holdRun): lParam HoldRes*
 
 // I campi di [z]t nella parte della finestra che leggono i thread (WinLive, core/work.h): nessuno
 struct WinLiveExtra {};

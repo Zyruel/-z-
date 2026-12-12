@@ -23,6 +23,23 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
 
 ## Da correggere
 
+- [ ] **[z]t: la domanda del nome di un handle può fermare il thread** (controllo del prompt 075, il
+  12/12, probabile, mai visto). `handlePath` (`app/z-t/aperti.cpp`) chiama
+  `GetFinalPathNameByHandleW` su una copia dell'handle di un altro processo: su un file aperto in
+  modo sincrono con una lettura che non finisce (una cartella con `ReadDirectoryChangesW` sincrono)
+  aspetta il lock dell'oggetto. Il thread dell'interfaccia non aspetta, ma il dettaglio non si
+  aggiorna più (`detAsked` resta pieno) o la lista resta su "Cerco chi lo tiene aperto…". La
+  strada: la domanda su un thread di servizio con un'attesa massima, che si abbandona se non torna
+  (un meccanismo nuovo: un prompt suo).
+- [ ] **[z]t: l'anello di "Cerco chi lo tiene aperto…" non dura un giro** (controllo del prompt 075,
+  sicuro). DESIGN comune §5 vuole almeno un giro (`SPIN_PERIOD`); un file con il Restart Manager
+  arriva in 40–70 ms e l'anello è un lampo. La strada: tenere i risultati fino a un giro dalla
+  partenza (`core/update.cpp` lo fa con `checkAt`).
+- [ ] **[z]t: la cache del dettaglio tiene l'elenco dei file aperti di 64 processi** (controllo del
+  prompt 075, dubbio). Con i diritti e la sezione aperta, processi con migliaia di file (System, i
+  browser) possono fare qualche MB di stringhe. La strada: i file solo nella voce del processo col
+  cursore, o un tetto per voce; prima misurare.
+
 - [ ] **La fine dell'intestazione di un gruppo in Elenco ricopia i margini del nome** (trovato da
   `/controllo` nel prompt 080, dubbio): `tableGroupHeadsDraw` (`core/table-rows.cpp`) toglie
   `GAP_XS + GAP_S` come fa `listParts` (`app.cpp`) per il nome in una colonna. C'era già, tutto in

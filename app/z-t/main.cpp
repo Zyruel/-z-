@@ -100,9 +100,16 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
     HDC sdc = GetDC(nullptr);
     float sys = GetDeviceCaps(sdc, LOGPIXELSX) / 96.0f;
     ReleaseDC(nullptr, sdc);
-    UI.hwnd = CreateWindowExW(0, ZF_ID, ZF_NAME, WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN, CW_USEDEFAULT, CW_USEDEFAULT,
+    // WS_EX_ACCEPTFILES: un file trascinato arriva con WM_DROPFILES (chi lo tiene aperto, DESIGN §6) senza chiamare
+    // shell32 all'avvio, come farebbe DragAcceptFiles
+    UI.hwnd = CreateWindowExW(WS_EX_ACCEPTFILES, ZF_ID, ZF_NAME, WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN, CW_USEDEFAULT, CW_USEDEFAULT,
                               (int)(ui::WINDOW_W * sys), (int)(ui::WINDOW_H * sys), nullptr, nullptr, inst, nullptr);
     if (!UI.hwnd) return 1;
+    // Con i diritti di amministratore Windows non lascia arrivare il trascinamento da un'app senza: questi due
+    // messaggi sì (WM_COPYGLOBALDATA, 0x0049, porta i dati del trascinamento). Nient'altro: ogni messaggio
+    // aperto qui lo può mandare chiunque senza diritti
+    ChangeWindowMessageFilterEx(UI.hwnd, WM_DROPFILES, MSGFLT_ALLOW, nullptr);
+    ChangeWindowMessageFilterEx(UI.hwnd, 0x0049, MSGFLT_ALLOW, nullptr);
     SetWindowPos(UI.hwnd, nullptr, 0, 0, 0, 0, SWP_FRAMECHANGED | SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
     UI.themeLight = g_themeLight != 0;
     themeWindow(UI.hwnd);

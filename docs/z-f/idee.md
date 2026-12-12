@@ -217,6 +217,22 @@ proposti da Claude. Non scelti:
   aperta la tastiera è sua, come in Explorer, e la seconda voce nascerebbe confermando un nome non
   scelto (motivo proposto da Claude, confermato).
 
+### [z]t, i file aperti: le strade non prese (12/12/2026, prompt 075)
+
+Zyruel il 12/12 ha scelto il filtro con un percorso più il trascinamento, la sezione dei file aperti
+che resta aperta e l'elenco di chi tiene aperto come foto del momento (`docs/z-t/DESIGN.md` §6), con
+i motivi proposti da Claude. Non scelti:
+
+- **Chi tiene aperto un file solo con il trascinamento:** il filtro resterebbe solo testo, ma ci
+  vorrebbe una fascia nuova da disegnare che dice il file, con la × per toglierla.
+- **Chi tiene aperto un file solo con il filtro:** meno codice (niente `WM_DROPFILES`), ma il
+  percorso andrebbe scritto o incollato a mano.
+- **I file aperti di un processo con un collegamento "Mostra i file aperti":** letti solo al clic,
+  per quel processo; cambiando processo si richiede.
+- **Chi tiene aperto un file che si rifà da solo:** la ricerca ripetuta a ogni lettura che porta
+  processi nuovi, o ogni pochi secondi (40–90 ms su un thread ogni volta). Scelta: una foto, che si
+  aggiorna riscrivendo il filtro o ritrascinando il file.
+
 ### Le domande di da-sistemare: le strade non prese (10/12/2026)
 
 Zyruel il 10/12 ha deciso tutte le voci da decidere di `da-sistemare.md`, ora in "Da correggere"

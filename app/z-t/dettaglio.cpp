@@ -1,10 +1,11 @@
 // [z]t — il pannello di dettaglio a destra (DESIGN §6): del processo che ha il cursore, ciò che la
 // lettura al secondo non dà (descrizione, riga di comando, utente, servizi, connessioni), letto su un
 // thread quando il cursore si ferma, e ciò che già c'è (percorso, avvio, padre e figli, priorità, gli
-// ultimi 60 secondi di CPU e Memoria). I file aperti non ci sono ancora.
+// ultimi 60 secondi di CPU e Memoria), e in fondo i file aperti, letti con il resto solo se la loro
+// sezione è aperta (la lettura è in aperti.cpp).
 
 // --- la lettura, sul thread --------------------------------------------------------------------------
-struct DetailReq { HWND hwnd; uint64_t key; DWORD pid; uint64_t created; std::wstring path; };
+struct DetailReq { HWND hwnd; uint64_t key; DWORD pid; uint64_t created; std::wstring path; bool files; };
 struct DetailRes { Detail d; double ms = 0; };
 ZF_WORK(WM_APP_DETAIL, DetailRes)
 
@@ -107,6 +108,7 @@ static void detailRun(std::unique_ptr<DetailReq> r) {
     }
     detServices(r->pid, d.services);
     d.tcp = detTcp(r->pid);
+    if (r->files) { openFilesOf(r->pid, r->created, d.files, d.filesDenied, d.filesUnread); d.filesRead = true; } // solo con la sezione aperta
     d.ready = true;
     res->ms = nowMs() - t0;
     HWND hw = r->hwnd;
@@ -120,10 +122,11 @@ static void detailRequest(uint64_t key) {
     auto it = A.byKey.find(key);
     if (it == A.byKey.end() || A.procs[it->second].gone) return;
     auto c = A.detCache.find(key);
-    if (c != A.detCache.end() && c->second.ready && nowMs() - c->second.at < ui::DETAIL_REFRESH) return;
+    // Con la sezione dei file aperti aperta, un dettaglio letto senza i file non basta
+    if (c != A.detCache.end() && c->second.ready && nowMs() - c->second.at < ui::DETAIL_REFRESH && (!A.filesOn || c->second.filesRead)) return;
     if (A.detAsked) { if (!A.detQueued || key == A.detWant) A.detQueued = key; return; } // la richiesta del pannello vale più di quella di un tooltip
     const Proc& p = A.procs[it->second];
-    std::unique_ptr<DetailReq> r(new DetailReq{ A.hwnd, key, p.pid, procCreated(p), p.path });
+    std::unique_ptr<DetailReq> r(new DetailReq{ A.hwnd, key, p.pid, procCreated(p), p.path, A.filesOn && A.detW > 0 });
     if (workStart<detailRun>(r)) A.detAsked = key;
 }
 
@@ -464,7 +467,7 @@ static void drawDetail(double dt, double now) {
             bool hot = !UI.menu.open && !statsCovers((int)A.mx, (int)A.my) && A.mx >= vx && A.mx < R && A.my >= y && A.my < y + lh;
             drawText(vx, y, ls[i], hot ? C_TEXT : C_ACCENT, R);
             if (hot) rect(vx, y + (float)F.lineH, std::min((float)textWidth(ls[i].c_str(), (int)ls[i].size()), vw), 1, C_TEXT);
-            A.detLinks.push_back({ vx, y, vw, lh, 0, 0ull });
+            A.detLinks.push_back({ vx, y, vw, lh, LINK_PATH, 0ull });
             y += lh;
         }
     } else {
@@ -481,12 +484,12 @@ static void drawDetail(double dt, double now) {
     line(L"Avviato", detStarted(*p), C_TEXT, 1);
     { // padre e figli, collegamenti: portano il cursore lì
         int par = procParentRow(row);
-        if (par >= 0) link(L"Padre", A.procs[(size_t)par].name + L" (" + std::to_wstring(p->ppid) + L")", 1, A.procs[(size_t)par].key, true);
+        if (par >= 0) link(L"Padre", A.procs[(size_t)par].name + L" (" + std::to_wstring(p->ppid) + L")", LINK_PROC, A.procs[(size_t)par].key, true);
         else if (p->ppid) line(L"Padre", std::to_wstring(p->ppid) + L" (non più attivo)", C_DIM, 1);
         int shown = 0, more = 0;
         for (uint32_t q = 0; q < (uint32_t)A.procs.size(); q++) {
             if (!procIsChild(A.procs[q], *p)) continue;
-            if (shown < ui::DETAIL_LIST) { link(L"Figli", A.procs[q].name + L" (" + std::to_wstring(A.procs[q].pid) + L")", 1, A.procs[q].key, shown == 0); shown++; }
+            if (shown < ui::DETAIL_LIST) { link(L"Figli", A.procs[q].name + L" (" + std::to_wstring(A.procs[q].pid) + L")", LINK_PROC, A.procs[q].key, shown == 0); shown++; }
             else more++;
         }
         if (more && y + lh <= bot) { drawText(vx, y, L"+ " + std::to_wstring(more) + L" altri", C_DIM); y += lh; }
@@ -520,6 +523,45 @@ static void drawDetail(double dt, double now) {
         if (n > 0) drawTextRight(L, R, y, t, n, C_DIM);
         y += lh + gh + px(ui::GAP_M);
     }
+    // I file aperti: il titolo con la freccia apre e chiude la sezione (come un gruppo della tabella); aperta,
+    // l'elenco letto con il dettaglio, il nome in C_TEXT e la cartella dopo, finché c'è posto
+    if (y + lh > bot) return;
+    {
+        bool hot = !UI.menu.open && !statsCovers((int)A.mx, (int)A.my) && A.mx >= L && A.mx < R && A.my >= y && A.my < y + lh;
+        float is = (float)F.lineH;
+        drawUiIcon(L, y, is, is, A.filesOn ? IC_CHEVRON_DOWN : IC_CHEVRON_RIGHT, hot ? C_DIM : C_FAINT); // come la freccia di un gruppo
+        std::wstring t = L"File aperti";
+        if (A.filesOn && d && d->filesRead && !d->filesDenied && !d->filesUnread) t += L" · " + withThousands((uint64_t)d->files.size());
+        drawText(L + is + px(ui::GAP_XS), y, t, hot ? C_TEXT : C_DIM, R);
+        A.detLinks.push_back({ L, y, R - L, lh, LINK_FILES, 0ull });
+        y += lh;
+    }
+    if (!A.filesOn) return;
+    if (!d || !d->filesRead) { if (y + lh <= bot) drawText(L, y, L"…", C_FAINT); return; }
+    if (d->filesDenied) { if (y + lh <= bot) drawText(L, y, L"Accesso negato", C_FAINT); return; } // senza diritti: lo scudo li chiede
+    if (d->filesUnread) { if (y + lh <= bot) drawText(L, y, L"—", C_FAINT); return; } // finito, o Windows non dà gli handle
+    if (d->files.empty()) { if (y + lh <= bot) drawText(L, y, L"Nessun file aperto", C_DIM); return; }
+    int room = (int)floorf((bot - y) / lh), n = (int)d->files.size();
+    int shown = n <= room ? n : std::max(0, room - 1); // se non ci stanno tutti, l'ultima riga dice quanti mancano
+    for (int i = 0; i < shown; i++) {
+        const std::wstring& f = d->files[(size_t)i];
+        size_t cut = f.find_last_of(L'\\');
+        std::wstring name = cut == std::wstring::npos ? f : f.substr(cut + 1), dir = cut == std::wstring::npos ? std::wstring() : f.substr(0, cut);
+        if (name.empty()) { name = f; dir.clear(); } // la radice di un disco o di una condivisione ("C:\"): una volta sola
+        drawText(L, y, name, C_TEXT, R);
+        float nx = L + (float)textWidth(name.c_str(), (int)name.size()) + px(ui::GAP_M);
+        if (!dir.empty() && nx < R) drawText(nx, y, dir, C_DIM, R);
+        y += lh;
+    }
+    if (shown < n && y + lh <= bot) drawText(L, y, L"+ " + withThousands((uint64_t)(n - shown)) + L" altri", C_DIM);
+}
+
+// Apre o chiude la sezione dei file aperti: aperta, il dettaglio del processo col cursore si rilegge con i file
+static void filesToggle() {
+    A.filesOn = !A.filesOn;
+    if (A.filesOn && A.sel >= 0 && A.sel < (int)A.view.size()) detailRequest(A.procs[A.view[(size_t)A.sel]].key);
+    settingsSave();
+    UI.dirty = true;
 }
 
 // Il collegamento sotto il mouse (x, y) dell'ultimo frame, -1 se nessuno
@@ -537,7 +579,8 @@ static bool detLinkClick(int x, int y, bool dbl) {
     if (i < 0) return false;
     const DetLink l = A.detLinks[(size_t)i];
     if (dbl) return true; // il secondo clic non apre due volte la cartella né rifà il salto
-    if (l.kind == 0) { actOpenPath(); return true; }
+    if (l.kind == LINK_PATH) { actOpenPath(); return true; }
+    if (l.kind == LINK_FILES) { filesToggle(); return true; }
     auto it = A.byKey.find(l.key); // per chiave: dall'ultimo frame le righe possono essersi compattate
     if (it == A.byKey.end() || A.procs[it->second].gone) { notice(L"Il processo non c'è più", false); return true; }
     int vi = tableViewIndexOf(A, (int)it->second);

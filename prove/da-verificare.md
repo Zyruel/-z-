@@ -11,6 +11,26 @@ schermo (`/prove-schermo`) o con gli script. Le voci vecchie si segnano quando u
 le incontra. Le idee per dopo sono in `docs/z-f/idee.md`, le piccole cose da sistemare in
 `docs/z-f/da-sistemare.md`; le versioni vecchie sono in `build\` (`z-f-0.N.exe`).
 
+## [z]t: file aperti e chi tiene aperto un file (prompt 075, z-t-dev, dicembre 2026)
+
+Provato il 12/12 dalla sessione, senza toccare il PC (`prove\finestra-prova.py`, solo messaggi, 292–296
+processi, senza diritti): zero avvisi con MSVC e zig; un file tenuto aperto da un PowerShell di prova
+scritto nel filtro mostra solo quel processo; la sua cartella lo stesso, con l'avviso "Senza diritti si
+cerca solo tra i processi dell'utente"; `kernel32.dll` 121 processi, `explorer.exe` uno; un percorso che
+non esiste dice "Il percorso non esiste"; la sezione "File aperti" del pannello si apre con un clic e
+mostra i 9 file del PowerShell (nome, cartella, "+ 2 altri"); i tempi in F12 (ARCHITETTURA). Da provare:
+- [ ] un file trascinato da [z]f o da Esplora file sulla finestra: il percorso va nel filtro e la ricerca
+      parte subito; più file: si cerca il primo, con l'avviso (i messaggi non possono portare un HDROP);
+- [ ] lo stesso con [z]t con i diritti (lo scudo) e Esplora file senza: il trascinamento arriva;
+- [ ] con i diritti, una cartella e una DLL di sistema trovano anche i processi degli altri utenti, e
+      l'avviso non compare;
+- [ ] Canc su un processo trovato (il PowerShell di prova): "Chiusura…", poi "Terminare?", e la riga
+      diventa grigia;
+- [ ] l'anello e "Cerco chi lo tiene aperto…" mentre si cerca una DLL che nessuno ha caricato (la ricerca
+      nei moduli arriva a 430 ms): nelle prove le ricerche finivano prima della foto;
+- [ ] la sezione "File aperti" aperta su un processo di sistema: "Accesso negato"; il tooltip del suo
+      titolo; `file_aperti=1` scritto in `impostazioni.txt` e riletto al riavvio.
+
 ## [z]t: Tipo come colonna, con `TABLE_COLS` a 24 (z-t-dev, dicembre 2026)
 
 Provato l'11/12 dalla sessione, senza toccare il PC (`prove\zt-prova.py`, solo messaggi, 272–279

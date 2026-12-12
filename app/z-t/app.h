@@ -119,7 +119,7 @@ struct GroupSum {
 };
 
 // Ciò che si sa di un processo oltre la lettura al secondo, letto su un thread quando la riga prende
-// il cursore (dettaglio.cpp): i file aperti non ci sono ancora
+// il cursore (dettaglio.cpp); i file aperti solo con la sezione aperta (aperti.cpp)
 struct Detail {
     uint64_t key = 0;
     bool ready = false;
@@ -127,11 +127,20 @@ struct Detail {
     std::vector<std::wstring> services;  // i servizi che il processo ospita
     int tcp = 0;                          // connessioni TCP del processo
     bool cmdDenied = false;               // la riga di comando non si legge (processo protetto o di un altro utente)
+    std::vector<std::wstring> files;      // i file su disco che tiene aperti, in ordine
+    bool filesRead = false;               // letti (la sezione era aperta quando si è chiesto il dettaglio)
+    bool filesDenied = false;             // il processo non si apre per copiare i suoi handle (accesso negato)
+    bool filesUnread = false;             // gli handle del sistema non si leggono, o il processo è finito: "—"
     double at = 0;                        // quando è arrivato (nowMs): dopo DETAIL_REFRESH si rilegge, servizi e connessioni cambiano
 };
 
 // Un collegamento del pannello, dove è stato disegnato nell'ultimo frame (per il mouse)
-struct DetLink { float x, y, w, h; int kind; uint64_t key; }; // kind 0: Apri percorso; 1: il cursore al processo key (non alla riga: le righe si compattano)
+enum { LINK_PATH, LINK_PROC, LINK_FILES };
+struct DetLink { float x, y, w, h; int kind; uint64_t key; }; // LINK_PATH: Apri percorso; LINK_PROC: il cursore al processo key (non alla riga: le righe si compattano); LINK_FILES: apre o chiude la sezione dei file aperti
+
+// Chi tiene aperto il percorso scritto nel filtro (aperti.cpp): nessun percorso, ricerca in corso, fatta, il
+// percorso non esiste, la ricerca non è partita (il thread)
+enum { HOLD_NONE, HOLD_BUSY, HOLD_DONE, HOLD_MISSING, HOLD_FAILED };
 
 // --- lo stato della finestra -----------------------------------------------------------------------
 struct App : UiState, TableState, TableLayout, TableLines, TableFilterBar, TableWin {
@@ -202,6 +211,14 @@ struct App : UiState, TableState, TableLayout, TableLines, TableFilterBar, Table
     uint64_t detAsked = 0;     // la chiave di cui il thread sta leggendo il dettaglio
     uint64_t detQueued = 0;    // quella chiesta mentre il thread lavorava: parte appena finisce
     uint64_t detWant = 0;      // la chiave a cui il cursore si è fermato (TIMER_DETAIL)
+    bool filesOn = false;      // la sezione dei file aperti è aperta (impostazioni.txt: file_aperti)
+
+    // Chi tiene aperto il percorso del filtro (aperti.cpp): il filtro mostra solo i processi di holdKeys
+    int holdState = HOLD_NONE;
+    std::wstring holdPath;     // il percorso cercato (il filtro com'era)
+    std::unordered_set<uint64_t> holdKeys;
+    uint64_t holdGen = 0;      // la ricerca in corso: un risultato con un'altra generazione si scarta
+    bool holdFolder = false;   // il percorso è una cartella (il testo della lista vuota)
 
     // Misure (F12, registro)
     double readMs = 0, readMax = 0;   // una lettura sul thread
@@ -211,6 +228,7 @@ struct App : UiState, TableState, TableLayout, TableLines, TableFilterBar, Table
     double susMs = 0, susMax = 0;     // l'ultimo sospendi/riprendi, sul suo thread (onSuspendDone)
     double detMs = 0, detMax = 0;    // l'ultima lettura del dettaglio sul thread (onDetail)
     double detDrawMs = 0, detDrawMax = 0; // il disegno del pannello in un frame (drawDetail)
+    double holdMs = 0, holdMax = 0;   // chi tiene aperto un percorso, sul thread (onHold)
     double firstReadAt = 0;           // la prima lettura arrivata (dall'avvio)
     int reads = 0;
 };
@@ -266,10 +284,13 @@ static void actHover(int vi);
 static void filterChanged();                        // input.cpp: un filtro è cambiato, la vista da capo
 static void procsWantUpdate();                      // procs.cpp: le tabelle in più che il thread deve leggere
 static void extraTick();                            // dettaglio.cpp: le letture lente che mancano
+static void holdCheck(bool now);                    // aperti.cpp: il filtro è un percorso? chi lo tiene aperto
+static void holdTimer();
+static bool holdIsPath(const std::wstring& f);
 
 // I timer della finestra (WM_TIMER); i comandi stanno sopra, con i loro id
-enum { TIMER_NOTICE = 1, TIMER_UNFREEZE, TIMER_CLOSE, TIMER_DETAIL };
+enum { TIMER_NOTICE = 1, TIMER_UNFREEZE, TIMER_CLOSE, TIMER_DETAIL, TIMER_HOLD };
 // I tooltip di [z]t (quelli della tabella sono del motore, da TIP_TABLE)
 // lo scudo dei diritti; una riga (index: la riga di A.procs); nel pannello di dettaglio il percorso, un collegamento a un
-// altro processo e il bordo da trascinare; un'intestazione di gruppo (index: il gruppo di A.groups)
-enum { TIP_SHIELD = 1, TIP_PROC, TIP_DET_PATH, TIP_DET_LINK, TIP_DET_EDGE, TIP_GROUP };
+// altro processo, il bordo da trascinare e il titolo dei file aperti; un'intestazione di gruppo (index: il gruppo di A.groups)
+enum { TIP_SHIELD = 1, TIP_PROC, TIP_DET_PATH, TIP_DET_LINK, TIP_DET_EDGE, TIP_GROUP, TIP_DET_FILES };

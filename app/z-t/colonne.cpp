@@ -173,8 +173,12 @@ struct ProcRows {
         if (c) return c < 0;
         return x.pid < y.pid;
     }
-    // Il filtro digitando: nel nome o nel PID (DESIGN §4); la descrizione e il percorso non si cercano
-    bool textHas(uint32_t row, const wchar_t* lower) const { return wcsstr(p[row].lower.c_str(), lower) || wcsstr(p[row].pidText, lower); }
+    // Il filtro digitando: nel nome o nel PID (DESIGN §4); la descrizione e il percorso non si cercano. Con un
+    // percorso nel filtro (holdState) contano solo i processi che aperti.cpp ha trovato: durante la ricerca nessuno
+    bool textHas(uint32_t row, const wchar_t* lower) const {
+        if (A.holdState != HOLD_NONE) return A.holdKeys.count(p[row].key) != 0;
+        return wcsstr(p[row].lower.c_str(), lower) || wcsstr(p[row].pidText, lower);
+    }
     // Il valore della riga nella colonna, per il filtro e per i gruppi. App (colonna Nome): il percorso
     // dell'exe, o il nome; Utente: il nome, uno solo per chi non si legge ("Non letto")
     TableBucket bucket(int col, uint32_t row) const {

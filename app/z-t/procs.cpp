@@ -520,6 +520,8 @@ static void onProcs(ProcSnap* raw) {
     if (first) {
         A.loaded = true;
         A.firstReadAt = winAgeMs();
+        // Il filtro arrivato con i diritti (--filtro) è un percorso: chi lo tiene aperto si cerca anche qui
+        if (holdIsPath(A.filter)) { holdCheck(true); filterChanged(); }
     }
     A.reads++;
     A.readMs = s->readMs;

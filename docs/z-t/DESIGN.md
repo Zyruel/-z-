@@ -230,12 +230,29 @@ selezionate.
   "Accesso negato" in `C_FAINT`. Le letture lente stanno su un thread, con una
   cache per processo: il pannello mostra subito ciò che c'è e il resto arriva dopo; l'intestazione ha
   l'icona grande dell'exe (senza il percorso, la generica degli exe), che entra con la dissolvenza
-  delle icone e fino ad allora lascia il posto vuoto. *Proposta.* Non ancora fatti: i file aperti.
-- **File aperti da un processo:** i file su disco che tiene aperti, letti a richiesta (si apre la
-  sezione), solo per i processi dell'utente senza i diritti.
-- **Chi tiene aperto un file:** un percorso scritto nel filtro, o un file trascinato su [z]t (anche
-  da [z]f), mostra i processi che lo tengono aperto, con la conferma sul posto per chiuderli.
-  *Proposta: come si chiede.*
+  delle icone e fino ad allora lascia il posto vuoto. *Proposta.*
+- **File aperti da un processo:** in fondo al pannello, una sezione che resta aperta o chiusa
+  (`file_aperti`). Aperta, i file su disco (anche le cartelle) si leggono con il resto del dettaglio
+  per ogni processo su cui il cursore si ferma; chiusa, mai. Senza diritti si leggono solo i processi
+  dell'utente. *Deciso.*
+  - Il titolo "File aperti · N" con la freccia dei gruppi della tabella: `C_DIM`, `C_TEXT` col mouse
+    sopra, la mano; tooltip "Mostra i file aperti" / "Nascondi i file aperti".
+  - Ogni riga ha il nome in `C_TEXT` e la cartella dopo in `C_DIM`, finché c'è posto, poi "+ N
+    altri"; senza file, "Nessun file aperto" in `C_DIM`. Un processo che non si apre dice "Accesso
+    negato" in `C_FAINT`; uno finito, o senza l'elenco degli handle, "—".
+- **Chi tiene aperto un file:** un percorso scritto nel filtro (comincia con `C:\` o `\\`) mostra
+  solo i processi che lo tengono aperto; un file trascinato su [z]t (anche da [z]f) scrive il suo
+  percorso nel filtro e cerca subito. Si chiudono con Canc e la conferma sul posto delle azioni
+  (§5). *Deciso.*
+  - Scrivendo, la ricerca parte dopo una pausa (`HOLD_DELAY`); la lista dice "Cerco chi lo tiene
+    aperto…", con l'anello da quando il thread cerca; poi, se non c'è nessuno, "Nessun processo
+    tiene aperto il file" (o "qualcosa in questa cartella"), o "Il percorso non esiste"; se la ricerca
+    non parte, "Ricerca non partita" in `C_ERR` con l'avviso dell'errore.
+  - Avvisi: senza diritti, dove la ricerca vede solo i processi dell'utente (cartelle, DLL di
+    sistema), "Senza diritti si cerca solo tra i processi dell'utente"; "Più file trascinati: cercato
+    solo il primo"; "Percorso troppo lungo da cercare".
+  - L'elenco è quello del momento della ricerca: chi apre il file dopo non compare finché il filtro
+    non si riscrive. *Deciso.*
 
 ---
 

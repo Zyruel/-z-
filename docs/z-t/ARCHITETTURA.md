@@ -176,6 +176,33 @@ componenti del motore (`core/`) sono descritti in `docs/z-f/ARCHITETTURA.md`.
     stessa cache: se mancano `appTipWait` li chiede e il tooltip aspetta al più `TIP_INFO_WAIT`;
     `onDetail` lo mostra appena arrivano. Il percorso e i collegamenti del pannello, e il suo bordo,
     hanno il loro tooltip (`TIP_DET_PATH`, `TIP_DET_LINK`, `TIP_DET_EDGE`).
+- **I file aperti** (`aperti.cpp`, DESIGN §6):
+  - **Di un processo:** con la sezione aperta (`filesOn`) `detailRun` chiama anche `openFilesOf`:
+    l'elenco di tutti gli handle (`SystemExtendedHandleInformation`, buffer da `OPEN_HANDLES_BUF`, al
+    più `OPEN_HANDLES_MAX`), il numero del tipo File da un handle nostro aperto nel frattempo (cambia
+    tra le versioni di Windows), poi una copia di ogni handle File del processo (`PROCESS_DUP_HANDLE`,
+    con `actOpenId`) e il suo percorso solo se `GetFileType` dice disco (su una pipe la domanda del
+    nome può bloccarsi). Il dettaglio in cache senza i file (`filesRead`) non basta a sezione aperta:
+    `detailRequest` lo rilegge.
+  - **Chi tiene aperto un percorso:** il filtro che comincia come un percorso (`holdIsPath`) passa a
+    `holdCheck`, che dopo `HOLD_DELAY` (subito per un file trascinato, `WM_DROPFILES`) fa partire
+    `holdRun` con una generazione (`workGen`).
+  - **Sul thread:** un file con il Restart Manager (`rstrtmgr.dll` caricata lì al primo uso; dà PID e
+    ora di avvio, cioè la chiave); se risponde con un errore (le DLL di sistema: errore 6) i moduli
+    dei processi (`K32EnumProcessModulesEx`) e gli handle con lo stesso percorso; una cartella (il
+    Restart Manager dà errore 5) gli handle che cominciano con il suo percorso.
+  - **Moduli e handle:** il percorso si normalizza prima (`holdPathFinal`: un'unità mappata, un
+    `subst`, un nome corto) e ogni processo trovato dà la sua chiave sul thread (`holdKeyOf`, l'ora
+    di avvio): un PID riusato durante la ricerca non entra.
+  - **Il filtro:** `onHold` mette le chiavi in `holdKeys` (un processo non ancora nella
+    lettura entra alla prossima) e `ProcRows::textHas`, finché il filtro è un percorso, mostra solo quelle.
+    Il resto (Canc, conferma sul posto, filtri delle colonne) è quello della tabella.
+  - **Il trascinamento:** la finestra nasce con `WS_EX_ACCEPTFILES` (`DragAcceptFiles` caricherebbe
+    shell32 all'avvio); `DragQueryFileW` la carica al primo file trascinato, sul thread
+    dell'interfaccia (l'HDROP è del messaggio), misurata dal registro dei messaggi lenti. Con i
+    diritti, `ChangeWindowMessageFilterEx` lascia passare solo `WM_DROPFILES` e `0x0049`. Un gesto in
+    corso (`appBusy`) o il menu aperto scartano il file.
+  - **Il filtro arrivato con i diritti** (`--filtro`) che è un percorso si cerca alla prima lettura.
 
 *Misurato* (10/12/2026, build di prova MSVC con il pannello aperto, `z-t-dev.exe --prova-avvio` e
 prove a schermo con i processi di `prove\processo-prova.cpp`, 315–318 processi):
@@ -218,9 +245,21 @@ della misura):
   (40 processi) subito;
 - il contenuto a schermo resta a 43–54 ms dall'avvio con tutte le colonne in `impostazioni.txt`.
 
+*Misurato con i file aperti* (12/12/2026, build di prova MSVC, senza diritti, 292–296 processi, prove a
+schermo con `prove\finestra-prova.py`, un file tenuto aperto da un PowerShell di prova; F12, "chi tiene
+aperto (thread)" e "dettaglio (thread)"):
+
+- chi tiene aperto un file 67 ms (Restart Manager), `explorer.exe` 70 ms (Restart Manager), una
+  cartella 60–80 ms (gli handle), `kernel32.dll` 94 ms (Restart Manager con l'errore 6, poi moduli e
+  handle: 121 processi). Non aspetta nessuno: la lista ha l'anello finché il thread cerca;
+- il dettaglio con la sezione dei file aperti 11–20 ms sul thread (14,9 ms con 9 file), contro 1,2 ms
+  senza: l'elenco di tutti gli handle è la parte grande;
+- il frame resta lo stesso: preparazione 0,15–0,24 ms, disegno del pannello 0,05–0,06 ms con l'elenco
+  dei file.
+
 Il registro `z-t-log.txt` scrive un giro sul thread oltre `LOG_READ` (8 ms), una presa oltre
 `LOG_MERGE` (4 ms), le tabelle in più oltre `LOG_OPT` (6 ms) e un lavoro di letture lente oltre
-`LOG_EXTRA` (3 s); F12 mostra lettura, "di cui Windows", tabelle in più, presa, ordine fermo o libero,
+`LOG_EXTRA` (3 s), una ricerca di chi tiene aperto un percorso oltre `LOG_HOLD` (600 ms); F12 mostra lettura, "di cui Windows", tabelle in più, presa, ordine fermo o libero,
 le colonne lente (thread e interfaccia) e il menu del filtro, e a ogni apertura e chiusura azzera i
 peggiori (`statsToggle`, e `appStatsReset`).
 
@@ -230,12 +269,13 @@ peggiori (`statsToggle`, e `appStatsReset`).
 | --- | --- |
 | `app/z-t/z-t.cpp` | unity build: i file di `core/` (con gli avvisi di funzioni inutilizzate spenti solo per loro, con zig) e i moduli di [z]t |
 | `app/z-t/id.h`, `risorse.h`, `z-t.rc` | nome, versione, prefisso dei tag, cartella dei dati; l'icona (per ora quella di [z]f) |
-| `app/z-t/messaggi.h` | i messaggi dei thread (`WM_APP_PROCS`, `WM_APP_SETLOAD`, `WM_APP_DETAIL`, `WM_APP_ACTDONE`, `WM_APP_EXTRA`) |
+| `app/z-t/messaggi.h` | i messaggi dei thread (`WM_APP_PROCS`, `WM_APP_SETLOAD`, `WM_APP_DETAIL`, `WM_APP_ACTDONE`, `WM_APP_EXTRA`, `WM_APP_HOLD`) |
 | `app/z-t/theme.h` | misure e tempi di [z]t: larghezze delle colonne, periodi della lettura, soglie del registro |
 | `app/z-t/app.h` | `Proc`, le colonne (`kColDefs`, `kColOrder`, `kColYield`), lo stato della finestra `App`, le dichiarazioni anticipate |
 | `app/z-t/colonne.cpp` | i valori e i testi delle celle, i processi come righe della tabella del motore (`ProcRows`: ordine, fasce, gruppi), i gruppi e i loro totali, i menu delle colonne, dei gruppi e del filtro, `colonne=` e `gruppo=` |
 | `app/z-t/procs.cpp` | la lettura sul thread (anche le tabelle in più), la presa, la vista e l'ordine fermo |
 | `app/z-t/azioni.cpp` | chiudi (gentile, conferma sul posto, albero), sospendi, priorità, affinità, efficienza, apri percorso, copia, diritti, menu del tasto destro |
+| `app/z-t/aperti.cpp` | i file aperti: gli handle del sistema, i file di un processo (`openFilesOf`), chi tiene aperto un percorso (`holdRun`: Restart Manager, moduli, handle) e il filtro con un percorso |
 | `app/z-t/dettaglio.cpp` | il pannello di dettaglio: letture sul thread, cache, disegno, collegamenti, bordo trascinabile; le letture lente per le colonne (`extraRun`) |
 | `app/z-t/render.cpp` | misure della finestra (`layout`), righe, totali dei gruppi, barra in fondo con lo scudo, frame |
 | `app/z-t/input.cpp` | mouse, tastiera, scorciatoie, timer, richiami del motore, impostazioni |
@@ -285,8 +325,18 @@ niente: apre processi, servizi e chiavi solo per sapere se l'accesso c'è.
   "GPU Engine").
 - **File aperti** (`aperti [file]`):
   - chi tiene aperto un file: il Restart Manager (`RmGetList`), 37–52 ms a domanda; trova anche
-    processi di altri utenti (System e Registry su `NTUSER.DAT`, Vivaldi sulla sua cronologia). Su
-    `kernel32.dll` risponde con l'errore 6: le DLL di sistema sono da capire;
+    processi di altri utenti (System e Registry su `NTUSER.DAT`, Vivaldi sulla sua cronologia), e
+    risponde anche per un exe in esecuzione (`explorer.exe`, 42–54 ms). Su `kernel32.dll` `RmGetList`
+    dà l'errore 6 (12–15 ms), su una cartella l'errore 5 (2 ms): il Restart Manager prende solo file
+    che non siano DLL di sistema;
+  - le DLL dai moduli dei processi (075): `EnumProcessModulesEx` e `GetModuleFileNameEx` dei processi
+    che si aprono con `PROCESS_QUERY_INFORMATION | PROCESS_VM_READ` (135 su 288): `kernel32.dll` 135
+    processi in 15–22 ms (si ferma al primo modulo uguale, e kernel32 è tra i primi); un modulo che
+    non c'è legge tutti i 7.483 moduli, 426 ms. Più veloce, ma solo per un modulo già caricato da
+    [z]t: `GetMappedFileName` alla sua base negli altri processi (le DLL di sistema hanno la stessa
+    base in tutti), 140 processi in 5,7–7,5 ms; non usato;
+  - le cartelle dagli handle (075): la stessa ricerca dei file aperti da un processo, con il confronto
+    del percorso, 37–58 ms; la cartella temporanea dell'utente: 25 handle di 22 processi;
   - i file aperti da un processo: l'elenco di tutti gli handle del sistema
     (`SystemExtendedHandleInformation`, 117.000 handle in 7–8 ms, 8 MB), poi una copia di ogni
     handle di tipo File dei processi che si aprono con `PROCESS_DUP_HANDLE` (121 su 266) e il suo

@@ -584,6 +584,7 @@ static void rmWho(const wchar_t* path) {
     UINT need = 0, have = 0;
     DWORD reasons = 0;
     std::vector<RM_PROCESS_INFO> info;
+    const char* step = e == ERROR_SUCCESS ? "RmGetList" : "RmRegisterResources";
     if (e == ERROR_SUCCESS) {
         e = RmGetList(sess, &need, &have, nullptr, &reasons);
         if (e == ERROR_MORE_DATA) {
@@ -593,8 +594,67 @@ static void rmWho(const wchar_t* path) {
         }
     }
     RmEndSession(sess);
-    printf("  Restart Manager su %ls: %u processi, esito %lu, %.1f ms\n", path, have, e, qpcMs() - t);
+    printf("  Restart Manager su %ls: %u processi, esito %lu (%s), %.1f ms\n", path, have, e, e ? step : "-", qpcMs() - t);
     for (UINT i = 0; i < have && i < 4; i++) printf("    %5lu  %ls\n", info[i].Process.dwProcessId, info[i].strAppName);
+}
+
+// Chi ha caricato un modulo (exe o DLL): i moduli di ogni processo che si apre con la lettura della
+// memoria, confrontati per percorso. Per le DLL di sistema, dove il Restart Manager non risponde (075)
+static void modWho(const wchar_t* path) {
+    double t = qpcMs();
+    HANDLE snap = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
+    PROCESSENTRY32W pe = {sizeof(pe)};
+    int open = 0, denied = 0, found = 0, mods = 0;
+    DWORD firstPid[4] = {};
+    for (BOOL ok = Process32FirstW(snap, &pe); ok; ok = Process32NextW(snap, &pe)) {
+        HANDLE h = OpenProcess(PROCESS_QUERY_INFORMATION | PROCESS_VM_READ, FALSE, pe.th32ProcessID);
+        if (!h) { denied++; continue; }
+        open++;
+        HMODULE m[1024];
+        DWORD need = 0;
+        if (EnumProcessModulesEx(h, m, sizeof(m), &need, LIST_MODULES_ALL)) {
+            DWORD n = std::min<DWORD>(need / sizeof(HMODULE), 1024);
+            for (DWORD i = 0; i < n; i++) {
+                wchar_t p[MAX_PATH];
+                mods++;
+                if (GetModuleFileNameExW(h, m[i], p, MAX_PATH) && !_wcsicmp(p, path)) {
+                    if (found < 4) firstPid[found] = pe.th32ProcessID;
+                    found++;
+                    break;
+                }
+            }
+        }
+        CloseHandle(h);
+    }
+    CloseHandle(snap);
+    printf("  moduli su %ls: %d processi l'hanno caricato (aperti %d, negati %d, %d moduli letti), %.1f ms\n", path, found, open,
+           denied, mods, qpcMs() - t);
+    for (int i = 0; i < found && i < 4; i++) printf("    %5lu\n", firstPid[i]);
+}
+
+// Lo stesso con il nome del modulo letto dal mapping (GetMappedFileName: percorso del dispositivo,
+// \Device\HarddiskVolume3\...), senza leggere la lista dei moduli dalla memoria del processo
+static void modWhoBase(const wchar_t* path) {
+    double t = qpcMs();
+    HANDLE snap = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
+    PROCESSENTRY32W pe = {sizeof(pe)};
+    int open = 0, found = 0;
+    // Il modulo si carica alla stessa base in tutti i processi della stessa sessione di avvio (ASLR per avvio):
+    // se è già caricato qui, quella base si cerca negli altri
+    HMODULE here = GetModuleHandleW(path);
+    wchar_t dev[MAX_PATH] = {};
+    if (here) K32GetMappedFileNameW(GetCurrentProcess(), here, dev, MAX_PATH);
+    for (BOOL ok = Process32FirstW(snap, &pe); ok && here; ok = Process32NextW(snap, &pe)) {
+        HANDLE h = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pe.th32ProcessID);
+        if (!h) continue;
+        open++;
+        wchar_t p[MAX_PATH];
+        if (K32GetMappedFileNameW(h, here, p, MAX_PATH) && !_wcsicmp(p, dev)) found++;
+        CloseHandle(h);
+    }
+    CloseHandle(snap);
+    printf("  base del modulo %ls (%ls): %d processi su %d aperti, %.1f ms%s\n", path, dev, found, open, qpcMs() - t,
+           here ? "" : " (non caricato qui: non si prova)");
 }
 
 static void secAperti(const wchar_t* extra) {
@@ -610,7 +670,24 @@ static void secAperti(const wchar_t* extra) {
     GetSystemDirectoryW(k32, MAX_PATH);
     wcscat_s(k32, L"\\kernel32.dll");
     rmWho(k32);
+    // Un exe in esecuzione (il nostro) e una DLL non di sistema non ci sono sempre: l'exe sì
+    wchar_t self[MAX_PATH];
+    GetModuleFileNameW(nullptr, self, MAX_PATH);
+    rmWho(self);
+    wchar_t ex[MAX_PATH];
+    GetWindowsDirectoryW(ex, MAX_PATH);
+    wcscat_s(ex, L"\\explorer.exe");
+    rmWho(ex);
+    // Una cartella: il Restart Manager prende solo file
+    std::wstring tmpDir(tmp);
+    if (tmpDir.size() > 3 && tmpDir.back() == L'\\') tmpDir.pop_back();
+    rmWho(tmpDir.c_str());
     if (extra) rmWho(extra);
+    // Le DLL e gli exe dai moduli dei processi
+    modWho(k32);
+    modWhoBase(k32);
+    modWho(ex);
+    if (extra) modWho(extra);
 
     // I file aperti da un processo: l'elenco di tutti gli handle del sistema, poi per i processi
     // che si possono aprire con PROCESS_DUP_HANDLE una copia di ogni handle di tipo File
@@ -643,6 +720,11 @@ static void secAperti(const wchar_t* extra) {
     t = qpcMs();
     std::unordered_map<ULONG_PTR, HANDLE> procs;
     int fileHandles = 0, dupOk = 0, disk = 0, named = 0, procOpen = 0, procDenied = 0;
+    // Chi tiene aperto qualcosa nella cartella temporanea (la cartella stessa o un file dentro): il
+    // percorso che comincia con il suo; GetFinalPathNameByHandle dà "\\?\C:\..."
+    std::wstring under = L"\\\\?\\" + tmpDir;
+    int inDir = 0;
+    std::unordered_set<ULONG_PTR> inDirProcs;
     for (ULONG_PTR i = 0; i < hi->NumberOfHandles; i++) {
         ZHANDLE& h = hi->Handles[i];
         if (h.ObjectTypeIndex != fileType) continue;
@@ -661,7 +743,14 @@ static void secAperti(const wchar_t* extra) {
         if (GetFileType(dup) == FILE_TYPE_DISK) {
             disk++;
             wchar_t p[1024];
-            if (GetFinalPathNameByHandleW(dup, p, 1024, FILE_NAME_NORMALIZED)) named++;
+            if (GetFinalPathNameByHandleW(dup, p, 1024, FILE_NAME_NORMALIZED)) {
+                named++;
+                size_t ul = under.size();
+                if (!_wcsnicmp(p, under.c_str(), ul) && (p[ul] == 0 || p[ul] == L'\\')) {
+                    inDir++;
+                    inDirProcs.insert(h.UniqueProcessId);
+                }
+            }
         }
         CloseHandle(dup);
     }
@@ -669,6 +758,8 @@ static void secAperti(const wchar_t* extra) {
         if (p.second) CloseHandle(p.second);
     printf("  handle di tipo File: %d; processi apribili per copiarli %d, negati %d\n", fileHandles, procOpen, procDenied);
     printf("  copiati %d, su disco %d, con il percorso %d, in %.1f ms\n", dupOk, disk, named, qpcMs() - t);
+    printf("  nella cartella %ls: %d handle di %zu processi (stessa ricerca, confronto del percorso)\n", tmpDir.c_str(), inDir,
+           inDirProcs.size());
     if (mine != INVALID_HANDLE_VALUE) CloseHandle(mine);
 }
 

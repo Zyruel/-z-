@@ -132,7 +132,18 @@ static void drawRows(double dt, double now) {
     bool cursorOn = A.sel >= 0 && A.sel < (int)A.view.size();
     tableCursorDraw(A, A, A.active, cursorOn ? Box{ bpX, tableItemAlong(A, A, A.sel), bpW, rh } : Box{}, &A, ox, oy, dt);
     tableScrollBarDraw(A, A);
-    if (A.loaded && A.view.empty() && A.groups.empty() && (!A.filter.empty() || A.colFilter.any()))
+    if (A.holdState == HOLD_BUSY) { // chi tiene aperto il percorso del filtro: l'anello solo da quando il thread cerca (non nella pausa HOLD_DELAY)
+        float d = floorf((float)F.lineH * ui::SPIN_SIZE), cy = A.listTop + floorf(rh * 0.5f);
+        if (A.holdGen) drawSpinner(A.iconX + d * 0.5f, cy + (float)F.lineH * 0.5f, d, C_DIM);
+        drawText(A.iconX + d + px(ui::GAP_M), cy, L"Cerco chi lo tiene aperto…", C_DIM);
+    } else if (A.loaded && A.view.empty() && A.groups.empty() && A.holdState == HOLD_MISSING)
+        drawText(A.iconX, A.listTop + floorf(rh * 0.5f), L"Il percorso non esiste", C_DIM);
+    else if (A.loaded && A.view.empty() && A.groups.empty() && A.holdState == HOLD_FAILED)
+        drawText(A.iconX, A.listTop + floorf(rh * 0.5f), L"Ricerca non partita", C_ERR); // l'avviso scade, la lista vuota no
+    else if (A.loaded && A.view.empty() && A.groups.empty() && A.holdState == HOLD_DONE && !A.colFilter.any())
+        drawText(A.iconX, A.listTop + floorf(rh * 0.5f), A.holdFolder ? L"Nessun processo tiene aperto qualcosa in questa cartella"
+                                                                      : L"Nessun processo tiene aperto il file", C_DIM);
+    else if (A.loaded && A.view.empty() && A.groups.empty() && (!A.filter.empty() || A.colFilter.any()))
         drawText(A.iconX, A.listTop + floorf(rh * 0.5f), L"Nessun risultato per il filtro", C_DIM); // il testo comune (DESIGN comune §7)
     else if (!A.loaded && !A.readErrText.empty()) // l'avviso scade, la lista vuota no: l'errore resta scritto lì
         drawText(A.iconX, A.listTop + floorf(rh * 0.5f), A.readErrText, C_ERR);

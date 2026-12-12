@@ -64,6 +64,15 @@ constexpr size_t DESC_CACHE = 2048;      // descrizioni per percorso dell'exe (c
 constexpr size_t TIP_CMD_MAX = 200; // la riga di comando nel tooltip di una riga: oltre, i puntini
 constexpr float DETAIL_BAR_GAP_MIN = 3; // barre del grafico più larghe di così (px) lasciano 1 px di spazio tra l'una e l'altra
 constexpr float DETAIL_BAR_ALPHA = 0.85f; // le barre dei grafici, appena sotto il pieno
+// File aperti (aperti.cpp, DESIGN §6): l'elenco di tutti gli handle del sistema comincia con OPEN_HANDLES_BUF
+// byte (130.000 handle ne prendono 8 MB) e non va oltre OPEN_HANDLES_MAX; un percorso più lungo di
+// OPEN_PATH_MAX caratteri non si mostra. Un percorso scritto nel filtro si cerca dopo HOLD_DELAY ms dall'ultimo
+// tasto (non a ogni lettera); la ricerca sul thread oltre LOG_HOLD ms va nel registro (una DLL di sistema,
+// cercata nei moduli di tutti i processi, arriva a 430 ms)
+constexpr size_t OPEN_HANDLES_BUF = 8u << 20, OPEN_HANDLES_MAX = 128u << 20;
+constexpr DWORD OPEN_PATH_MAX = 1024;
+constexpr int HOLD_DELAY = 300;
+constexpr double LOG_HOLD = 600;
 // Lo scudo dei diritti nella barra in fondo (DESIGN §5): Shield di Segoe MDL2/Fluent, non nel motore
 constexpr uint32_t IC_SHIELD = 0xEA18;
 } // namespace ui

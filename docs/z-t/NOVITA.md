@@ -35,6 +35,12 @@ versione è divisa in tre parti, come quelle di [z]f: **Novità**, **Ottimizzazi
   ed editore, percorso, riga di comando, utente, avvio, padre e figli (si va lì con un clic),
   priorità, servizi ospitati, connessioni TCP, e CPU e Memoria degli ultimi 60 secondi. In cima
   l'icona grande dell'exe, e il percorso va a capo anche dopo un `\`.
+- **File aperti** in fondo al pannello di dettaglio: aperta la sezione, i file che il processo tiene
+  aperti, con il nome e la cartella; chiusa, non si legge niente. Senza diritti, solo per i processi
+  dell'utente.
+- **Chi tiene aperto un file:** un percorso scritto nel filtro (`C:\…`), o un file trascinato su
+  [z]t, mostra solo i processi che tengono aperto il file o qualcosa nella cartella, anche un exe o
+  una DLL; si chiudono con Canc come sempre.
 - **Chiudi** (Canc): prima chiede alle finestre di chiudersi ("Chiusura…"); se il processo resta,
   la riga chiede "Terminare?" e un secondo Canc (o un clic) lo termina; la domanda si toglie come in
   [z]f, anche muovendo il mouse fuori dalla riga. **Chiudi l'albero**
