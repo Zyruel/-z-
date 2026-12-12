@@ -736,6 +736,21 @@ lezioni da metterci:
 - la data relativa dell'anteprima ("8 min fa") cambia tra due catture;
 - Maiusc e Ctrl non si possono mandare così, perché `onKey` legge `GetKeyState`.
 
+### Lasciati dal prompt 076 ([z]t, Servizi e App di avvio, 12/12/2026)
+
+Il 076 è nel commit `e72e805` su `dev-zt`. Restano tre lavori fuori dal suo ramo (Proposta di
+Claude; diventano prompt se Zyruel li sceglie):
+- **L'interruttore nel motore** (`dev-core`): [z]t lo disegna con una copia di quello delle opzioni
+  di [z]f (`drawRunSwitch` in `app/z-t/run.cpp`, con `TAU_SWITCH` uguale a `TAU_TAB_LINE` di [z]f).
+  Un `drawSwitch` in `core/draw.cpp`, con il tempo in `core/theme.h`, e le due app che lo usano.
+- **`workEveryStart`** (`core/work.h`, `dev-core`): se il thread non parte, il codice d'errore si
+  legge dopo aver chiuso gli oggetti, e la chiusura può cambiarlo. Va letto prima.
+- **`prove/finestra-prova.py tasto`**: manda `WM_KEYUP` con lParam 0 (bit 31 spento, come se il
+  tasto fosse premuto), e `TranslateMessage` ne fa un secondo `WM_CHAR`: con Spazio o una lettera un
+  carattere in più finisce nel filtro. Il rilascio vuole lParam `0xC0000001` (con il codice di
+  scansione); finché non è corretto, per i tasti che scrivono si usa
+  `msg 0x100 <vk> 0x00390001` e `msg 0x101 <vk> 0xC0390001`. Lo script è uguale in [z]f e [z]t.
+
 ## Altre app con lo stesso motore
 
 ### Task manager, peso delle cartelle, file aperti (Zyruel, 02/12/2026)
