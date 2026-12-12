@@ -234,6 +234,9 @@ ramo, senza un worktree nuovo) con il percorso del piano, le fasi fatte e i file
 nella cartella. Le prove a schermo di una funzione finita si possono passare allo stesso modo, con
 `/prove-schermo` e la sua sezione di `prove\da-verificare.md` come argomento. Nella 1.0.0-beta.7 una funzione in 4 fasi
 fatta tutta in una sessione ha portato il contesto da 80k a 711k token: metà del costo del ciclo.
+Ogni fase di codice finisce con `/controllo` sul solo codice di quella fase, prima di proporre la
+sessione dopo (D-024): nel 076 tre fasi senza controllo (circa 1300 righe nuove) hanno lasciato
+all'ultima circa 33 segnalazioni.
 Allo stesso modo, quando una sessione ha già fatto un compito (decisioni, un'analisi, le prove) e
 Zyruel chiede di scrivere codice, prima di cominciare si offre la sessione nuova (`start_session`,
 "offer", contesto "fresh") con le decisioni prese e i file: nella 1.0.0-beta.12 analisi, decisioni,

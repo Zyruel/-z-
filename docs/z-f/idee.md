@@ -738,11 +738,14 @@ lezioni da metterci:
 
 ### Lasciati dal prompt 076 ([z]t, Servizi e App di avvio, 12/12/2026)
 
-Il 076 è nel commit `e72e805` su `dev-zt`. Restano tre lavori fuori dal suo ramo (Proposta di
-Claude; diventano prompt se Zyruel li sceglie):
-- **L'interruttore nel motore** (`dev-core`): [z]t lo disegna con una copia di quello delle opzioni
-  di [z]f (`drawRunSwitch` in `app/z-t/run.cpp`, con `TAU_SWITCH` uguale a `TAU_TAB_LINE` di [z]f).
-  Un `drawSwitch` in `core/draw.cpp`, con il tempo in `core/theme.h`, e le due app che lo usano.
+Il 076 è nel commit `e72e805` su `dev-zt`. Restano tre lavori fuori dal suo ramo:
+- **L'interruttore nel motore:** scelto da Zyruel il 12/12, prima del 077: prompt 097 (motore),
+  098 ([z]t) e 099 ([z]f). Non scelti: lasciarlo solo qui tra le idee, o farlo dopo il 077.
+- **L'avviso dei diritti** di [z]t: Zyruel il 12/12 ha scelto lo scudo nell'avviso (un avviso con
+  icona nel motore, prompt 097 e 098). Non scelti: il testo corto "Servono i diritti di
+  amministratore" senza scudo (Proposta di Claude), o lasciarlo com'è, lungo e troncato a 984 px.
+
+Proposte di Claude, ancora da scegliere:
 - **`workEveryStart`** (`core/work.h`, `dev-core`): se il thread non parte, il codice d'errore si
   legge dopo aver chiuso gli oggetti, e la chiusura può cambiarlo. Va letto prima.
 - **`prove/finestra-prova.py tasto`**: manda `WM_KEYUP` con lParam 0 (bit 31 spento, come se il
