@@ -38,12 +38,12 @@ L'aspetto della barra di [z]f non cambia. Preferiti, unità, rete e le loro lett
 ## Deciso da Zyruel (2026-12-12)
 - **Al motore passano disegno e stato:** superficie, titolo, riga, barra d'uso, e anche larghezza
   scelta con il bordo trascinabile, scorrimento, hover con dissolvenza (in [z]f oggi `sideVisible`,
-  `sideWidth`, `sideScroll`, `sideHover`, `sideFade` in `App`). Motivo, proposto da Claude e non
-  ancora confermato: una cosa in un posto solo, e [z]t (095) li riceve già fatti.
+  `sideWidth`, `sideScroll`, `sideHover`, `sideFade` in `App`). Motivo, confermato da Zyruel:
+  una cosa in un posto solo, e [z]t (095) li riceve già fatti.
   Non scelta: solo il disegno, con lo stato riscritto da ogni app.
 - **La barra di [z]t si ridimensiona e si nasconde (▯) come quella di [z]f:** larghezza (in
-  `impostazioni.txt`) e nascondere sono del motore. Motivo, proposto da Claude e non ancora
-  confermato: il DESIGN di [z]t dice che la barra laterale si usa come in [z]f.
+  `impostazioni.txt`) e nascondere sono del motore. Motivo, confermato da Zyruel:
+  il DESIGN di [z]t dice che la barra laterale si usa come in [z]f.
   Non scelta: una barra fissa, `SIDE_W` e sempre visibile.
 
 ## Fatto quando
