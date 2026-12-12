@@ -12,6 +12,7 @@
 | [111 · "Vai a": Invio aspetta l'esito della verifica del comando](111-vai-a-invio-aspetta.md) | pronto | — | — |
 | [112 · La memoria di [z]f sale a oltre 200 MB e torna a 25, a cicli](112-memoria-picchi-ciclici.md) | pronto | — | — |
 | [113 · Check-up delle prestazioni di [z]f: le misure di oggi contro quelle scritte](113-checkup-prestazioni.md) | bozza | 112 | — |
+| [114 · Menu contestuale: "Nuova cartella" e "Nuovo file" prima di "Altre opzioni…", via "Mostra come…"](114-menu-nuovo-in-fondo.md) | pronto | — | — |
 
 **In sospeso:** dopo il push, manca lo sguardo di Zyruel al README di suite su GitHub.
 
