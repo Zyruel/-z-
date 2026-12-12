@@ -1,5 +1,5 @@
 # 093 · Il motore: la barra laterale generica
-Stato: bozza · Dopo: — · In parallelo con: — · Esecuzione: Sonnet, sforzo alto · Ramo: `dev-core`, in `-z-\.claude\worktrees\core`
+Stato: in corso · ramo `dev-core` · Dopo: — · In parallelo con: — · Esecuzione: Sonnet, sforzo alto · Ramo: `dev-core`, in `-z-\.claude\worktrees\core`
 
 ## Obiettivo
 `core/` ha la barra laterale: la superficie con il bordo, il titolo di sezione, la riga (icona, nome,
@@ -35,11 +35,16 @@ Il 074 chiedeva a [z]t "la barra laterale di `core/`", ma `core/` non ne ha una:
 Le app: [z]f adotta il componente nel 094 e [z]t nel 095, ognuna sul suo ramo dopo `git merge dev-core`.
 L'aspetto della barra di [z]f non cambia. Preferiti, unità, rete e le loro letture sui thread restano in [z]f.
 
-## Da chiedere a Zyruel
-- Quanto passa al motore: solo il disegno (superficie, titolo, riga, barra d'uso) o anche lo stato
-  (larghezza scelta e bordo trascinabile, scorrimento, hover).
-- Se la barra di [z]t si ridimensiona e si nasconde (▯) come quella di [z]f, o resta fissa: dice se
-  larghezza e nascondere sono del motore.
+## Deciso da Zyruel (2026-12-12)
+- **Al motore passano disegno e stato:** superficie, titolo, riga, barra d'uso, e anche larghezza
+  scelta con il bordo trascinabile, scorrimento, hover con dissolvenza (in [z]f oggi `sideVisible`,
+  `sideWidth`, `sideScroll`, `sideHover`, `sideFade` in `App`). Motivo, confermato da Zyruel:
+  una cosa in un posto solo, e [z]t (095) li riceve già fatti.
+  Non scelta: solo il disegno, con lo stato riscritto da ogni app.
+- **La barra di [z]t si ridimensiona e si nasconde (▯) come quella di [z]f:** larghezza (in
+  `impostazioni.txt`) e nascondere sono del motore. Motivo, confermato da Zyruel:
+  il DESIGN di [z]t dice che la barra laterale si usa come in [z]f.
+  Non scelta: una barra fissa, `SIDE_W` e sempre visibile.
 
 ## Fatto quando
 Zero avvisi con MSVC e zig; `motore-minimo` parte e prova il componente (riga con testo a destra e
