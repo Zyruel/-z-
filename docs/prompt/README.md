@@ -10,7 +10,7 @@
 | [058 · I gruppi di preferiti: design e piano](058-gruppi-preferiti-design.md) | bozza | — | — |
 | [076 · [z]t, quinta fase: servizi e app di avvio](076-zt-servizi-avvio.md) | bozza | 095 (075 chiuso) | — |
 | [077 · [z]t, sesta fase: Prestazioni, i grafici](077-zt-prestazioni.md) | bozza | 076 | — |
-| [095 · [z]t: la barra laterale con Processi e i totali](095-zt-barra-laterale.md) | bozza | 093 (074 chiuso) | — (094 chiuso) |
+| [095 · [z]t: la barra laterale con Processi e i totali](095-zt-barra-laterale.md) | in corso · ramo `dev-zt` | 093 (074 chiuso) | — (094 chiuso) |
 
 Il prossimo passo si sceglie con Zyruel da `docs/z-f/idee.md` e diventa un prompt qui.
 
