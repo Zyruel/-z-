@@ -14,8 +14,8 @@
 | [113 · Check-up delle prestazioni di [z]f: le misure di oggi contro quelle scritte](113-checkup-prestazioni.md) | bozza | 112 | — |
 | [114 · Menu contestuale: "Nuova cartella" e "Nuovo file" prima di "Altre opzioni…", via "Mostra come…"](114-menu-nuovo-in-fondo.md) | pronto | — | — |
 | [115 · La riga del percorso dentro il riquadro: la barra laterale sale fino alla barra del titolo](115-percorso-nel-riquadro.md) | pronto | — | — |
-| [116 · Motore: la barra laterale nascosta lascia una banda, e una riga in fondo per l'app](116-barra-laterale-banda.md) | pronto | — | — |
-| [117 · [z]f: ⚙ in basso a sinistra, ▯ per primo, e la banda quando la barra laterale è chiusa](117-opzioni-in-basso-banda.md) | pronto | 115, 116 | — |
+| [116 · Motore: ⚙ in basso a sinistra, nella barra in fondo della barra laterale e nella sua banda](116-barra-laterale-banda.md) | pronto | — | — |
+| [117 · [z]f: ⚙ del motore in basso, ▯ per primo, e la banda quando la barra laterale è chiusa](117-opzioni-in-basso-banda.md) | pronto | 115, 116 | — |
 
 **In sospeso:** dopo il push, manca lo sguardo di Zyruel al README di suite su GitHub.
 

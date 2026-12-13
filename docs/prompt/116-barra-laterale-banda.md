@@ -1,39 +1,44 @@
-# 116 · Motore: la barra laterale nascosta lascia una banda, e una riga in fondo per l'app
+# 116 · Motore: ⚙ in basso a sinistra, nella barra in fondo della barra laterale e nella sua banda
 Stato: pronto · Dopo: — · In parallelo con: — · Esecuzione: Sonnet, sforzo alto · Ramo: dev-core, in `-z-\.claude\worktrees\core`
 
 ## Obiettivo
-La barra laterale del motore sa due cose nuove, chieste dall'app: da nascosta resta una banda
-stretta (superficie e bordo, niente contenuto), e ha in fondo una riga sua dove l'app mette i
-pulsanti; un'app che non le chiede resta com'è oggi.
+La barra laterale del motore ha in fondo una barra sua con ⚙ a sinistra; da nascosta lascia una
+banda stretta con ⚙ in fondo e lo spazio in alto per i pulsanti dell'app; un'app senza opzioni
+non la chiede e resta com'è oggi.
 
 ## Perché
-Scelta di Zyruel (13/12/2026) per [z]f (prompt 117): chiusa la barra laterale "resta una banda a
-sinistra" con ▯, profili e ⚙; ⚙ va "in basso a sinistra". Oggi (`core/sidebar.cpp`) a barra
-nascosta `sidebarLayout` dà `w = 0` e `sidebarDrawBegin` disegna la superficie `C_TABBAR` con il
-bordo `C_LINE` da `top` a `bottom`, tutta per le voci. La barra è del motore (CLAUDE.md, DESIGN
-comune §7 "Barra laterale"), quindi la parte comune nasce qui.
+Scelta di Zyruel (13/12/2026), regola della suite: "la mia suite voglio che abbia le impostazioni
+in basso a sinistra, qui i pannelli di sinistra [quando presenti] hanno comunque una barra bassa
+dedicata almeno al glifo delle Opzioni"; chiusa la barra, "resta una banda a sinistra" con ⚙ in
+basso. Oggi ⚙ è un pulsante di [z]f nella barra del titolo (`app/z-f/chrome.cpp`, `CH_OPTIONS`,
+con il pallino dell'aggiornamento `updBadge`, che è del motore); a barra nascosta `sidebarLayout`
+dà `w = 0` (`core/sidebar.cpp`). [z]t ha la barra laterale ma ancora niente opzioni (`dev-zt`,
+13/12): le avrà più avanti, con questa regola.
 
 ## Da leggere
-`core/sidebar.cpp`; `docs/core/DESIGN.md` §7 "Barra laterale"; `prove/motore-minimo.cpp`.
+`core/sidebar.cpp`, `core/app-richiami.h`, `core/chrome.cpp` (pulsanti della cornice);
+`app/z-f/chrome.cpp` (`CH_OPTIONS`: posto, icona, pallino, tooltip, clic);
+`docs/core/DESIGN.md` §7 "Barra laterale", "Cornice"; `prove/motore-minimo.cpp`.
 
 ## Da fare
-1. La banda: larghezza chiesta dall'app (0 = niente banda), `sidebarShown()` e i punti che oggi
-   guardano `w > 0` (bordo trascinabile, `sidebarIn`, rotellina) la trattano come barra chiusa:
-   niente voci, niente bordo da trascinare.
-2. La riga in fondo: altezza chiesta dall'app (0 = niente), alla stessa altezza delle barre in
-   fondo; le voci finiscono sopra di lei e scorrono senza passarci sotto. C'è anche nella banda.
-3. `motore-minimo.cpp`: banda e riga in fondo, con un pulsante finto.
-4. DESIGN comune §7 "Barra laterale" e `docs/core/ARCHITETTURA.md` se c'è la voce.
+1. La barra in fondo della barra laterale: alta e allineata come le barre in fondo delle app,
+   con ⚙ a sinistra disegnato dal motore (icona, hover, tooltip con la scorciatoia dell'app, in [z]f "Opzioni · Ctrl+,"; pallino
+   dell'aggiornamento); il clic con un richiamo all'app (apre le sue opzioni). Le voci finiscono
+   sopra e scorrono senza passarci sotto.
+2. La banda: a barra nascosta una colonna stretta, superficie e bordo della barra, ⚙ in fondo,
+   niente voci né bordo da trascinare; in alto lo spazio per i pulsanti che l'app ci disegna.
+3. `motore-minimo.cpp`: barra in fondo, banda, un'opzione finta.
+4. DESIGN comune §7 (la regola della suite, con la ragione di Zyruel) e ARCHITETTURA del motore.
 
 ## Fuori dal compito
-I pulsanti di [z]f (117); [z]t.
+Dove vanno ▯ e profili in [z]f, e il suo ⚙ tolto dalla barra del titolo (117); [z]t (un suo
+prompt quando avrà le opzioni).
 
 ## Da chiedere a Zyruel
-- Larghezza della banda: quella di un pulsante della barra del titolo (`tabH`, come ▯; consigliata)
-  o un'altra.
-- Una linea `C_LINE` tra le voci e la riga in fondo (consigliata, come sopra le barre in fondo), o niente.
-- Anche [z]t avrà banda e ⚙ in basso (un suo prompt dopo il 117), o resta com'è?
+- Larghezza della banda: quella di un pulsante della barra del titolo (`tabH`; consigliata) o un'altra.
+- Una linea `C_LINE` tra le voci e la barra in fondo (consigliata, come sopra le barre in fondo), o niente.
 
 ## Fatto quando
 - `build.bat motore avvio`: MSVC e zig senza avvisi, prova d'avvio passata.
-- `motore-minimo` mostra banda e riga in fondo; senza chiederle è uguale a prima (foto).
+- `motore-minimo` mostra ⚙ in fondo alla barra laterale e nella banda; senza chiederli è uguale a
+  prima (foto).
