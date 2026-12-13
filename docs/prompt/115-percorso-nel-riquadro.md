@@ -35,12 +35,8 @@ per la riga del percorso) e la barra laterale comincia sotto le due righe (`app.
    basso, con la barra laterale nascosta; clic su ← e sul percorso vuoto (Vai a).
 
 ## Fuori dal compito
-La fila di schede e il blocco ⚙, profili, ▯ (restano sopra la barra laterale); i riquadri non
-primi, già allineati al loro bordo.
-
-## Da chiedere a Zyruel
-- Il blocco ⚙, profili, ▯ resta nella barra del titolo sopra la barra laterale (consigliato: è la
-  scelta del 047) o anche lui va spostato?
+La fila di schede e il blocco ⚙, profili, ▯ (qui restano dove sono: li sposta il 117, scelta di
+Zyruel del 13/12); i riquadri non primi, già allineati al loro bordo.
 
 ## Fatto quando
 - `build.bat z-f dev` senza avvisi con MSVC.
