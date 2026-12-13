@@ -13,6 +13,7 @@
 | [112 · La memoria di [z]f sale a oltre 200 MB e torna a 25, a cicli](112-memoria-picchi-ciclici.md) | pronto | — | — |
 | [113 · Check-up delle prestazioni di [z]f: le misure di oggi contro quelle scritte](113-checkup-prestazioni.md) | bozza | 112 | — |
 | [114 · Menu contestuale: "Nuova cartella" e "Nuovo file" prima di "Altre opzioni…", via "Mostra come…"](114-menu-nuovo-in-fondo.md) | pronto | — | — |
+| [115 · La riga del percorso dentro il riquadro: la barra laterale sale fino alla barra del titolo](115-percorso-nel-riquadro.md) | pronto | — | — |
 
 **In sospeso:** dopo il push, manca lo sguardo di Zyruel al README di suite su GitHub.
 
