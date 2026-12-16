@@ -16,6 +16,16 @@
 | [115 · La riga del percorso dentro il riquadro: la barra laterale sale fino alla barra del titolo](115-percorso-nel-riquadro.md) | pronto | — | — |
 | [116 · Motore: ⚙ in basso a sinistra, nella barra in fondo della barra laterale e nella sua banda](116-barra-laterale-banda.md) | pronto | — | — |
 | [117 · [z]f: ⚙ del motore in basso, ▯ per primo, e la banda quando la barra laterale è chiusa](117-opzioni-in-basso-banda.md) | pronto | 115, 116 | — |
+| [118 · Motore: una scrittura dei file dei dati non riuscita va nel registro](118-motore-scrittura-dati-nel-registro.md) | pronto | — | — |
+| [119 · Motore: le chiavi della barra laterale solo per un'app che la compila](119-motore-chiavi-barra-laterale.md) | pronto | 118 | — |
+| [120 · Motore: il frame lento dice i suoi page fault, il registro scrive i conteggi in decimale](120-motore-registro-frame-lento.md) | pronto | — | — |
+| [121 · Motore: i colori d'identità e le misure della finestra scelti dall'app](121-motore-colori-misure-app.md) | pronto | — | — |
+| [122 · Motore: il menu con la casella di ricerca](122-motore-menu-con-ricerca.md) | pronto | 121 | — |
+| [123 · Motore: le immagini dell'app con il campionamento lineare](123-motore-immagini-campionamento-lineare.md) | pronto | 120 | — |
+| [124 · Motore: gli aggiornamenti da una cartella, con la chiave dell'app](124-motore-aggiornamento-da-cartella.md) | pronto | — | — |
+| [125 · Motore: il menu a comparsa fuori dalla finestra (da `launcher.cpp`)](125-motore-menu-a-comparsa.md) | pronto | 122 | — |
+| [126 · Motore: l'avviso a comparsa che non prende il fuoco](126-motore-avviso-a-comparsa.md) | bozza | 125 | — |
+| [127 · [z]f: il launcher usa il menu a comparsa del motore](127-zf-launcher-sul-menu-del-motore.md) | bozza | 125 | — |
 
 **In sospeso:** dopo il push, manca lo sguardo di Zyruel al README di suite su GitHub.
 
