@@ -10,7 +10,7 @@
 | [058 · I gruppi di preferiti: design e piano](058-gruppi-preferiti-design.md) | bozza | — | — |
 | [108 · [z]t si aggiorna da solo, prima del suo primo rilascio](108-zt-aggiornamento.md) | pronto | — | — |
 | [111 · "Vai a": Invio aspetta l'esito della verifica del comando](111-vai-a-invio-aspetta.md) | pronto | — | — |
-| [112 · La memoria di [z]f sale a oltre 200 MB e torna a 25, a cicli](112-memoria-picchi-ciclici.md) | pronto | — | — |
+| [112 · La memoria di [z]f sale a oltre 200 MB e torna a 25, a cicli](112-memoria-picchi-ciclici.md) | in corso · ramo dev-zf | — | — |
 | [113 · Check-up delle prestazioni di [z]f: le misure di oggi contro quelle scritte](113-checkup-prestazioni.md) | bozza | 112 | — |
 | [114 · Menu contestuale: "Nuova cartella" e "Nuovo file" prima di "Altre opzioni…", via "Mostra come…"](114-menu-nuovo-in-fondo.md) | pronto | — | — |
 | [115 · La riga del percorso dentro il riquadro: la barra laterale sale fino alla barra del titolo](115-percorso-nel-riquadro.md) | pronto | — | — |

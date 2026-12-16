@@ -1,5 +1,5 @@
 # 112 · La memoria di [z]f sale a oltre 200 MB e torna a 25, a cicli
-Stato: pronto · Dopo: — · In parallelo con: — · Esecuzione: Sonnet, sforzo alto · Ramo: dev-zf, in `-z-\.claude\worktrees\z-f`
+Stato: in corso · Dopo: — · In parallelo con: — · Esecuzione: Sonnet, sforzo alto · Ramo: dev-zf, in `-z-\.claude\worktrees\z-f`
 
 ## Obiettivo
 Si sa che cosa porta [z]f, aperto e fermo, da circa 25 a oltre 200 MB e indietro a cicli, con le
