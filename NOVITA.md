@@ -17,10 +17,16 @@ meglio o in modo diverso) e **Correzioni** (errori sistemati). Una parte senza v
 
 ### Ottimizzazioni
 
+- **⚙ sta in fondo alla barra laterale, ▯ è il primo pulsante, e a barra chiusa resta una banda:**
+  le opzioni sono in basso a sinistra (come in ogni app della suite), con il pallino quando c'è una
+  versione nuova; nella barra del titolo ▯ viene per primo, poi i profili. Con la barra laterale
+  chiusa a sinistra resta una colonna stretta con ▯ in alto, i profili (icona e ˅) sotto e ⚙ in
+  fondo; schede, riga del percorso e lista cominciano dopo di lei, quindi le schede del primo
+  riquadro sono allineate a quelle degli altri anche a barra chiusa. Un clic sullo spazio vuoto
+  della colonna non fa niente.
 - **La barra laterale arriva fino alla barra del titolo, e la riga del percorso comincia al suo
   bordo:** prima la riga del percorso del primo riquadro passava sopra "Preferiti", ora sta nel
-  riquadro, allineata alla lista; la barra laterale libera tutta la colonna sotto ⚙, profili e ▯.
-  Con la barra nascosta non cambia niente.
+  riquadro, allineata alla lista; la barra laterale libera tutta la colonna sotto ▯ e i profili.
 - **Nel menu su file e cartelle "Nuova cartella" e "Nuovo file" stanno dopo Proprietà:** prima di
   "Altre opzioni…", in un gruppo loro, perché non riguardano la voce scelta ma la cartella aperta.
 - **Il menu dello sfondo non ha più "Mostra come icone/dettagli":** la vista si cambia dal suo

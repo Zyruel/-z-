@@ -140,7 +140,7 @@ static void tabNew(const std::wstring& path, bool activate, const std::wstring& 
     A.tabs.insert(A.tabs.begin() + at, std::move(t));
     A.tabOpenAfter = at;
     titleHoldRelease(); // una scheda nuova chiude la serie di chiusure
-    titleLayout(); // una scheda in più: il nome del profilo può doversi accorciare
+    titleLayout(); // una scheda in più: la fila delle schede si accorcia
     if (activate) tabActivate(at);
     sessionTouch();
     A.dirty = true;
@@ -173,10 +173,7 @@ static void tabClose(int i) {
     if (i < 0 || i >= (int)A.tabs.size()) return;
     // L'ultima scheda chiude il riquadro (panes.cpp); quella dell'ultimo riquadro, la finestra
     if (A.tabs.size() == 1) { if (!paneCloseLast()) PostMessageW(A.hwnd, WM_CLOSE, 0, 0); return; }
-    if (A.tabHoldW <= 0 && titleMouseOver()) { // la prossima × resta sotto il mouse (titleHoldCheck)
-        A.tabHoldW = tabWidth();
-        A.profHoldW = A.profNameW;
-    }
+    if (A.tabHoldW <= 0 && titleMouseOver()) A.tabHoldW = tabWidth(); // la prossima × resta sotto il mouse (titleHoldCheck)
     if (i == A.tab) tabActivate(i + 1 < (int)A.tabs.size() ? i + 1 : i - 1);
     delete A.tabs[i].cur; // non è più la scheda attiva: il suo stato è nel guscio
     A.tabs.erase(A.tabs.begin() + i);
@@ -184,7 +181,7 @@ static void tabClose(int i) {
     A.tabHover = -1;
     A.tabCloseHover = A.tabPlusHover = false;
     A.tabOpenAfter = -1;
-    titleLayout(); // una scheda in meno: con la barra laterale nascosta il nome del profilo torna a starci
+    titleLayout(); // una scheda in meno: le altre tornano larghe di più (a meno della tenuta)
     if (A.tabHoldW > 0) tabHoverAtCursor(); // il mouse è fermo sulla barra
     sessionTouch();
     A.dirty = true;
@@ -807,7 +804,7 @@ static void tabsRestore(const std::vector<SavedTab>& saved, int active, bool rep
         A.tabOpenAfter = -1;
     }
     titleHoldRelease();
-    titleLayout(); // altre schede: il nome del profilo può doversi accorciare
+    titleLayout(); // altre schede: la fila delle schede cambia larghezza
     sessionTouch();
     A.dirty = true;
 }
@@ -921,7 +918,7 @@ static int tabHit(int x, int y, bool* closeHit, bool* plusHit) {
 
 // La fila di schede del riquadro di App, da rowX0 a rowX1 in tabY. Hover, + e × sotto il mouse e la
 // barra C_ACCENT della scheda attiva solo nel riquadro attivo: negli altri la scheda attiva resta C_BAR
-// senza barra (DESIGN §7, "Riquadro attivo"). ⚙, profili e pulsanti di sistema li disegna render
+// senza barra (DESIGN §7, "Riquadro attivo"). ▯, profili e pulsanti di sistema li disegna render
 // (drawChromeTitle), della finestra
 static void drawTabs(double dt) {
     if (A.tabH <= 0) return;

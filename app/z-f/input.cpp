@@ -148,6 +148,7 @@ static bool statsAt(int x, int y) {
 static void hoverClear() {
     tipHide();
     chromeSetHover(CH_NONE);
+    sidebarOptionsHover(-1, -1);
     if (A.colHover >= 0) { A.colHover = -1; A.dirty = true; }
     if (A.colFltHead >= 0 || A.colFltGlyph >= 0) { A.colFltHead = A.colFltGlyph = -1; A.dirty = true; }
     if (A.favTrashHover >= 0) { A.favTrashHover = -1; A.dirty = true; }
@@ -186,6 +187,7 @@ static void hoverFollowList() {
     bool moved = colHeadHoverAt(c.x, c.y);
     moved |= listHoverAt(c.x, c.y);
     moved |= sideHoverAt(c.x, c.y);
+    sidebarOptionsHover(c.x, c.y); // ⚙ non si sposta (barra o banda), ma il layout può metterci sotto il mouse fermo
     moved |= tabHoverAt(c.x, c.y);
     moved |= previewNodeHover(c.x, c.y);
     previewTableHover(c.x, c.y); // la barra non ha un tooltip
@@ -764,6 +766,7 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             sideHoverAt(c.x, c.y);
             return 0;
         }
+        if (c.x < A.sidebar.w && c.y >= A.sidebar.top) return 0; // la barra in fondo (⚙) e la banda sono della colonna: non scorrono la lista lontana
         listWheel(lines);
         return 0;
     }
@@ -812,9 +815,9 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         if (A.thumbDrag) { tableScrollBarMove(A, lines(), x, y); return 0; }
         if (ListPane* p = pvPane(); p && p->thumbDrag) { PaneScope ps(p); tableScrollBarMove(A, lines(), x, y); return 0; }
         if (statsAt(x, y)) { hoverClear(); return 0; } // nel pannello F12: niente hover su ciò che copre
-        if (paneOutside(x, y)) { // un riquadro non attivo: hover e tooltip solo per ⚙, profili e ▯, della finestra
+        if (paneOutside(x, y)) { // un riquadro non attivo: hover e tooltip solo per ▯ e profili, della finestra
             int ch = chromeHit(x, y);
-            if (ch == CH_NONE || ch != CH.hover) hoverClear(); // entrando su ⚙: via l'hover di prima
+            if (ch == CH_NONE || ch != CH.hover) hoverClear(); // entrando su ▯: via l'hover di prima
             chromeSetHover(ch);
             if (ch != CH_NONE) tipMouseMove(x, y); // tipTarget dà solo quelli; il tooltip già aperto resta
             return 0;
@@ -825,6 +828,7 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         if (pvViewAt(x, y) != PV.viewHover) { PV.viewHover = !PV.viewHover; A.dirty = true; }
         tabHoverAt(x, y);
         sideHoverAt(x, y);
+        sidebarOptionsHover(x, y);
         int ch = crumbHit(x, y);
         if (ch != CB.hover) { CB.hover = ch; A.dirty = true; }
         chromeSetHover(chromeHit(x, y));
@@ -877,7 +881,8 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         if (panelEdgeAt(x, y) != EDGE_SIDE && paneClickActivate(x, y)) tabBarRestart(y);
         bool onPath = onPathBar(x, y);
         int chId = chromeHit(x, y);
-        if (chId != CH_NONE) { chromeExec(chId); return 0; } // ⚙, profili, ▯, ← → ↑, ☆, ◨, ˅
+        if (chId != CH_NONE) { chromeExec(chId); return 0; } // ▯, profili, ← → ↑, ☆, ◨, ˅
+        if (sidebarOptionsAt(x, y)) { optionsOpen(); return 0; } // ⚙ in fondo alla barra laterale o nella banda: prima del suo ramo (x < w)
         if (tableFilterClearAt(A, x, y)) {
             A.filter.clear(); // × del filtro
             rebuildView(true);
@@ -1104,9 +1109,9 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         if (nowMs() - g_menuClickAt < GetDoubleClickTime()) return 0;
         int chId = chromeHit(x, y);
         bool nav = chId >= CH_BACK && chId <= CH_UP;
-        // ⚙, profili, ▯ ☆ ˅ ◨: il secondo clic non riapre né richiude. Prima delle opzioni: su ⚙, appena
-        // aperte, sarebbe un clic fuori dal pannello e le richiuderebbe
-        if (chId != CH_NONE && !nav) return 0;
+        // ▯, profili, ☆ ˅ ◨ e ⚙ (in fondo alla barra o nella banda): il secondo clic non riapre né richiude.
+        // Prima delle opzioni: su ⚙, appena aperte, sarebbe un clic fuori dal pannello e le richiuderebbe
+        if ((chId != CH_NONE && !nav) || sidebarOptionsAt(x, y)) return 0;
         if (optionsMouseDown(x, y, true)) return 0; // nel pannello il secondo clic conta come un clic
         if (nav) { chromeExec(chId); return 0; } // doppio clic rapido su ← → ↑: due passi
         if (paneEdgeDown(x, y, true)) return 0; // bordo tra due riquadri: i due lati uguali

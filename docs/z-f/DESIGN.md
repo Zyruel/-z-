@@ -71,19 +71,33 @@ di avvisi e menu contestuale) sono in `docs/core/DESIGN.md` §7; qui i component
 ### Composizione della finestra
 
 ```
-[⚙][▤ Lavoro ˅][▯]│[scheda][scheda][+]  ·····trascina·····    [–][□][×]    barra del titolo (C_TABBAR)
+[▯][▤ Lavoro ˅]│[scheda][scheda][+]  ·····trascina·····    [–][□][×]    barra del titolo (C_TABBAR)
 Preferiti ˅  │ [←][→][↑]  Questo PC › Disco locale (C:) › Users          [☆][˅][◨]    riga del percorso (C_BAR)
   Desktop    │ Nome ↑              Data       Dimensione │ foto.jpg         intestazione (C_HEADER)
 Unità ˅      │ …                                         │                  lista (C_BG) │ anteprima (C_BG)
   Disco (D:) │                                           │  [immagine]
              │ lettura 0,18 ms · … · avvio 93 ms · F12   │                  barra dei tempi (C_BAR, opzione)
-             │ [⏷ Filtra 72 elementi…]  🗀 53 🗋 19 │ ☰ Dettagli │ 4032 × 3024 · … │ 🖼 Immagine   barre in fondo (C_BAR)
+[⚙]──────────│ [⏷ Filtra 72 elementi…]  🗀 53 🗋 19 │ ☰ Dettagli │ 4032 × 3024 · … │ 🖼 Immagine   barre in fondo (C_BAR)
 ```
 
 Barra laterale e anteprima sono le due colonne della finestra e arrivano in fondo, libere. Barra
 dei tempi e barra di stato (filtro a sinistra, contatori e vista a destra) parlano della lista e
 stanno sotto di lei, tra le due. L'anteprima ha in fondo la sua banda, con le stesse parti e alla
-stessa altezza: le due bande si leggono come una sola, divisa dal bordo del pannello.
+stessa altezza: le due bande si leggono come una sola, divisa dal bordo del pannello. In fondo alla
+barra laterale c'è la sua barra, alta come quella di stato, con ⚙ (le opzioni, regola della suite:
+in basso a sinistra, DESIGN comune §7, "Barra laterale").
+
+Con la **barra laterale chiusa** resta la banda del motore, larga un pulsante della barra del titolo,
+a sinistra dalla barra del titolo al fondo: ▯ in alto, i profili (icona e ˅) all'altezza della riga
+del percorso, ⚙ in fondo. Schede, riga del percorso e lista cominciano dopo la banda:
+
+```
+[▯]│[scheda][scheda][+]  ·····trascina·····    [–][□][×]    barra del titolo
+[▤˅]│[←][→][↑]  Questo PC › Disco locale (C:) › Users        riga del percorso
+   │ Nome ↑              Data       Dimensione               intestazione
+   │ …                                                       lista
+[⚙]│ [⏷ Filtra 72 elementi…]  🗀 53 🗋 19 │ ☰ Dettagli        barra di stato
+```
 
 Con l'**anteprima in basso** la barra laterale arriva sempre in fondo; a destra di lei, dall'alto:
 lista, barra dei tempi e barra di stato, poi l'anteprima (bordo orizzontale, intestazione col nome,
@@ -103,16 +117,19 @@ Sopra, quando servono: menu, tooltip, pannello delle opzioni, "Vai a" (sotto la 
 
 Nessuna barra del titolo di Windows: [z]f disegna la sua (la cornice del motore, `core/chrome.cpp`,
 con i pulsanti di [z]f in `app/z-f/chrome.cpp`). Ogni riga ha un compito e i comandi stanno dove
-servono: la barra del titolo è della finestra (⚙ per le opzioni, profili, ▯ per la barra laterale,
-le schede, i pulsanti di sistema); la riga del percorso di quello che si guarda (← → ↑ ☆ per la
-cartella, ◨ per l'anteprima del riquadro); filtro e vista in basso. Nessun menu dell'applicazione: ogni comando ha il suo posto, e un menu che li raccoglie sarebbe un doppione.
+servono: la barra del titolo è della finestra (▯ per la barra laterale, profili,
+le schede, i pulsanti di sistema; ⚙ per le opzioni sta in fondo alla barra laterale); la riga del
+percorso di quello che si guarda (← → ↑ ☆ per la cartella, ◨ per l'anteprima del riquadro); filtro e
+vista in basso.
+
+Nessun menu dell'applicazione: ogni comando ha il suo posto, e un menu che li raccoglie sarebbe un doppione.
 
 **Riquadri:** la finestra si divide in riquadri, ognuno con le sue cartelle: un riquadro è il
 corpo (schede, riga del percorso, lista, barra dei tempi e barra di stato) più la **sua**
 anteprima. La barra laterale resta una per la finestra, a sinistra di tutti.
 
 ```
-[⚙][▤][▯]│[Projects ×][+] ······ │[-z-w ×][+] ·········· [–][□][×]   file di schede in alto: barra del titolo
+[▯][▤]   │[Projects ×][+] ······ │[-z-w ×][+] ·········· [–][□][×]   file di schede in alto: barra del titolo
 Preferiti ˅ │[←][→][↑]… › Projects [☆]│[←][→][↑] … › -z-w [☆][˅][◨]  riga del percorso di ogni riquadro
   Desktop   │ lista     │ anteprima │ lista     │ anteprima
             │ [⏷ Filtra…] 🗀 12 🗋 10 │ [⏷ Filtra…] 🗀 9 🗋 7     barra in fondo di ogni riquadro
@@ -133,15 +150,19 @@ Preferiti ˅ │[←][→][↑]… › Projects [☆]│[←][→][↑] … › 
   fondo; la barra laterale è una, a sinistra, dalla barra del titolo al fondo: la riga del percorso di
   ogni riquadro, anche del primo, comincia al suo bordo (a `paneX`), come la lista. – □ × stanno alla
   fine della fila del riquadro in alto a destra; lo spazio vuoto di ogni fila in alto trascina la finestra.
-  - *Il blocco ⚙, profili, ▯:* in alto a sinistra della finestra, sopra la barra laterale e
-    indipendente da lei, che potrà essere compressa: ▯ è una funzione della finestra come ⚙ e
-    profili. Le schede di ogni riquadro, anche del primo, cominciano a `GAP_S` dal bordo sinistro
-    del loro riquadro, anche con un riquadro solo.
+  - *Il blocco ▯, profili:* in alto a sinistra della finestra, sopra la barra laterale: ▯ per primo,
+    "totalmente a sinistra", poi i profili. Sono funzioni della finestra, non di un riquadro. ⚙ sta
+    in fondo alla barra laterale e nella banda.
+  - *Le schede:* quelle di ogni riquadro, anche del primo, cominciano a `GAP_S` dal bordo sinistro
+    del loro riquadro (`paneX`), anche con un riquadro solo e con la barra chiusa.
   - *Il blocco sta nella larghezza della barra laterale:* il pulsante dei profili si accorcia fino
-    alla sola icona (il nome nel tooltip) quando la barra è stretta (a 100% ⚙ + ▯ + profili-icona
-    sono circa 115 px, meno di `SIDE_MIN`). Con la barra nascosta il blocco resta e le schede del
-    primo riquadro cominciano dopo di lui: è l'unico caso non allineato. Motivo: una regola sola,
-    senza una colonna in più né una fila in più.
+    alla sola icona (il nome nel tooltip) quando la barra è stretta (a 100% ▯ + profili-icona
+    sono circa 80 px, meno di `SIDE_MIN`).
+  - *Barra chiusa, la banda:* ▯ resta in alto, nello stesso punto di prima, e i profili (icona e ˅,
+    senza nome) stanno sotto di lui, all'altezza della riga del percorso, larghi come la banda senza
+    il suo bordo (`chromeRect`). Schede, riga del percorso e lista cominciano dopo la banda (`paneX
+    = sidebarBandW()`).
+  - *Clic sullo spazio vuoto della banda:* non fa niente; ▯ è l'unico modo di riaprire la barra.
 - **Bordi:** 1 px `C_LINE` tra i riquadri; si trascinano col cursore ↔ o ↕ (`C_SEL_EDGE` mentre si
   trascina), ognuno dei due lati si ferma al suo minimo; doppio clic: metà e metà; Esc durante il
   trascinamento rimette la misura di prima. La finestra non si stringe sotto la somma dei minimi.
@@ -383,11 +404,12 @@ Preferiti ˅ │[←][→][↑]… › Projects [☆]│[←][→][↑] … › 
   - se finisce col tasto ancora premuto (Esc, un'altra cartella, il cambio di vista), fino al
     rilascio niente hover e niente tooltip;
   - clic sullo spazio vuoto sotto le righe, senza trascinare: toglie la selezione (il cursore resta).
-- **Barra del titolo** (sempre visibile): a sinistra ⚙ (`IC_SETTINGS`), che apre direttamente le
-  opzioni, senza menu (tooltip "Opzioni · Ctrl+,"); poi il pulsante dei profili (sotto) e ▯ (la barra
-  laterale, spostato qui dalla riga del percorso), tutti e tre sopra la barra laterale; poi le
-  schede e "+", che cominciano a `GAP_S` dal bordo del loro riquadro; a destra – □ × della
-  cornice (DESIGN comune §7, "Cornice").
+- **Barra del titolo** (sempre visibile): a sinistra ▯ (la barra laterale, `IC_SIDEBAR`, spostato
+  qui dalla riga del percorso) e il pulsante dei profili (sotto), tutti e due sopra la barra
+  laterale; poi le schede e "+", che cominciano a `GAP_S` dal bordo del loro riquadro; a destra – □
+  × della cornice (DESIGN comune §7, "Cornice"). Le opzioni (⚙, `IC_SETTINGS`) aprono direttamente
+  il pannello, senza menu, dal pulsante in fondo alla barra laterale o nella banda (tooltip "Opzioni
+  · Ctrl+,", del motore: `sidebarTipOptions`);
   - tasto destro su ⚙, sul pulsante dei profili, su ▯ e su "+": niente menu; sulle schede il loro
     (nuova scheda, nuova finestra, Dividi a destra, Dividi in basso, chiudi); sullo spazio vuoto
     quello di sistema;
@@ -446,7 +468,7 @@ Preferiti ˅ │[←][→][↑]… › Projects [☆]│[←][→][↑] … › 
   - con un menu o "Vai a" aperti il clic centrale li chiude e basta, e il secondo clic rapido non
     chiude la scheda sotto; "Vai a" chiuso da tastiera conta allo stesso modo, come col tasto
     sinistro.
-- **Profili** (pulsante dopo ⚙ · Ctrl+Shift+P, `profiles.cpp`): tutte le finestre aperte salvate con
+- **Profili** (pulsante dopo ▯ · Ctrl+Shift+P, `profiles.cpp`): tutte le finestre aperte salvate con
   un nome, per passare da un lavoro all'altro con un clic;
   - *cosa salva, per ogni finestra:* il suo posto (posizione, misure, ingrandita o no), la barra
     laterale (aperta, larghezza, Preferiti e Unità aperti), la vista delle cartelle nell'anteprima e
@@ -463,17 +485,15 @@ Preferiti ˅ │[←][→][↑]… › Projects [☆]│[←][→][↑] … › 
     `C_DIM`; senza profilo solo icona e ˅. Fondo sotto il mouse, e anche a tendina aperta (come ˅
     accanto a ◨). Tasto destro: niente menu, come su ⚙. Il tooltip dice anche cosa fanno i glifi
     della tendina ("Sulla voce");
-  - il nome prende lo spazio che resta della larghezza della barra laterale, dopo ⚙ e ▯ (anche con
-    la barra nascosta, così ▯ non si sposta quando la si nasconde o mostra, salvo con così tante
-    schede che nasconderla le stringe), fino a sparire (a `SIDE_MIN` col testo predefinito il
-    blocco, a 100%, sta in circa 115 px; con un testo più grande il blocco può uscire dalla barra e
-    le schede cominciano dopo di lui);
-  - con la barra nascosta il nome si accorcia anche per lasciare le schede aperte (ognuna larga
-    `TAB_MIN`), "+" e `DRAG_MIN`; chiudendo schede torna, quando il mouse lascia la barra. Le schede
-    non scendono sotto `TAB_MIN`: in una finestra al minimo con molte schede le ultime finiscono
-    sotto riduci, ingrandisci e chiudi, e va bene così: si allarga la finestra;
+  - il nome prende lo spazio che resta della larghezza della barra laterale, dopo ▯, fino a sparire
+    (a `SIDE_MIN` col testo predefinito il blocco, a 100%, sta in circa 80 px; con un testo più
+    grande il blocco può uscire dalla barra e le schede cominciano dopo di lui). Con la barra chiusa
+    i profili stanno nella banda, sotto ▯, e non hanno il nome (il tooltip lo dice);
+  - le schede chiuse col mouse sulla barra tengono ferma la larghezza delle altre finché il mouse
+    non esce. Le schede non scendono sotto `TAB_MIN`: in una finestra al minimo con molte schede le
+    ultime finiscono sotto riduci, ingrandisci e chiudi, e va bene così: si allarga la finestra;
   - la finestra non scende sotto `SIDE_MIN` più `PANE_MIN_W`, anche con un riquadro solo (490 px
-    logici; nascosta la barra resta `WINDOW_MIN_W`): sotto, la fila non avrebbe posto per una scheda
+    logici; chiusa la barra conta la banda al suo posto, e resta `WINDOW_MIN_W`): sotto, la fila non avrebbe posto per una scheda
     e lo spazio per trascinare. La barra laterale si restringe fino a `SIDE_MIN` per lasciare
     `PANE_MIN_W` al riquadro, e mostrandola (▯, Ctrl+B) in una finestra più stretta, questa si
     allarga; passando a un monitor con un'altra scala il minimo è già quello della scala nuova;
@@ -521,7 +541,8 @@ Preferiti ˅ │[←][→][↑]… › Projects [☆]│[←][→][↑] … › 
   - aggiornato: cerchio pieno con la spunta (`IC_DONE`) in `C_DIM`;
   - versione nuova pronta: freccia di download (`IC_DOWNLOAD`) in `C_ACCENT`, e il testo diventa
     "Aggiorna a [z]f …" (da scaricare a mano: "Scarica [z]f …") in `C_TEXT`, cliccabile insieme
-    all'icona. Sul pulsante ⚙ compare un pallino `C_ACCENT` di `BADGE` (6) px, a `BADGE_INSET`
+    all'icona. Su ⚙ (in fondo alla barra laterale o nella banda: lo disegna il motore,
+    `sidebarFootDraw`) compare un pallino `C_ACCENT` di `BADGE` (6) px, a `BADGE_INSET`
     (8) px dall'angolo in alto a destra, e il suo tooltip aggiunge la stessa frase.
 
   Un clic sull'icona controlla di nuovo con le opzioni aperte (l'anello, poi l'icona del
@@ -564,7 +585,7 @@ Preferiti ˅ │[←][→][↑]… › Projects [☆]│[←][→][↑] … › 
   - nomi come altrove: unità con la loro etichetta, preferiti con il loro nome;
   - se non c'è spazio i primi livelli finiscono in "…", che li elenca in un menu;
   - a sinistra ← → ↑, a destra ☆ ˅ ◨. ▯ (barra laterale, icona DockLeft) è nella barra del titolo,
-    con ⚙ e profili (vedi "Composizione"); ◨ (anteprima, DockRight; DockBottom quando l'anteprima è
+    per primo, con i profili (vedi "Composizione"); ◨ (anteprima, DockRight; DockBottom quando l'anteprima è
     in basso, e allora non sta sopra un bordo) è in fondo alla riga di ogni riquadro: in `C_TEXT` se
     il pannello è aperto e `C_DIM` se è chiuso. ◨ apre e chiude l'anteprima dove sta;
   - subito a sinistra di ◨, come la metà di un pulsante doppio, **˅** (ChevronDown, `C_DIM`, largo
@@ -838,6 +859,11 @@ Preferiti ˅ │[←][→][↑]… › Projects [☆]│[←][→][↑] … › 
 - **Barra laterale:** superficie, larghezza e bordo, nascosta, titolo di sezione, voce (fondo,
   pillola, spazio libero, barra d'uso) e scorrimento sono del motore, con le regole del DESIGN
   comune §7, "Barra laterale"; qui il contenuto di [z]f e ciò che è solo suo:
+  - **⚙ e la banda:** [z]f chiede le opzioni a `sidebarLayout(…, true)`: ⚙ in fondo alla barra (e,
+    chiusa, la banda, con ▯ e i profili che [z]f disegna in alto, "Composizione della finestra"). Il
+    clic su ⚙ (non il doppio) apre le opzioni, prima del ramo della barra; hover, tooltip e pallino
+    della versione nuova sono del motore (`sidebarOptionsHover`, `sidebarTipOptions`,
+    `sidebarFootDraw`). Le voci finiscono sopra la barra in fondo (`listBottom`);
   - la sezione "Preferiti" ha il titolo in `C_DIM` (`C_TEXT` sotto il mouse) e una freccia ˅/› a destra; clic sul titolo: la sezione si chiude o si apre (ricordato);
     le voci stanno sotto il titolo rientrate di `SIDE_INDENT`, come le unità sotto Questo PC (lo
     sfondo di hover e selezione resta largo quanto la barra);
@@ -1211,7 +1237,7 @@ Mouse e tastiera di base e i tooltip in `docs/core/DESIGN.md` §8; qui i gesti e
 | trascina il bordo tra due riquadri | le loro misure, fino al minimo di ognuno; doppio clic: metà e metà |
 | clic (anche destro, centrale o laterale) in un riquadro non attivo | lo rende attivo, e il clic vale lì |
 | clic su ˅ accanto a ◨ | posizione dell'anteprima: a destra o in basso |
-| clic sul pulsante dei profili (dopo ⚙) | la tendina dei profili: apri, salva, elimina, "Crea profilo…" |
+| clic sul pulsante dei profili (dopo ▯, o nella banda a barra chiusa) | la tendina dei profili: apri, salva, elimina, "Crea profilo…" |
 | trascina una scheda | la riordina, la porta nella fila di un altro riquadro, su una guida di lato divide un riquadro da quel lato (su "sposta qui" la porta in quel riquadro), fuori dalla finestra la apre in una finestra nuova; Esc annulla |
 | trascina un preferito | lo sposta tra gli altri preferiti (solo l'ordine); Esc annulla |
 | cestino a destra di un preferito | primo clic: "Togli?"; secondo clic, sul cestino o su "Togli?": lo toglie dai preferiti |

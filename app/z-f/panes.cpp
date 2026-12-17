@@ -268,9 +268,10 @@ static void paneTreePlace(int n, float x, float y, float w, float h) {
 
 // Da layout: il rettangolo di ogni riquadro (a destra della barra laterale), le sue righe in alto, poi
 // il suo layout. La fila di schede del riquadro in alto a sinistra comincia al bordo della finestra,
-// sopra la barra laterale: ⚙, profili e ▯ stanno lì (le sue schede cominciano a paneX, o dopo il blocco
-// con la barra nascosta: titleLayout), – □ × in quello in alto a destra. La riga del percorso di ogni
-// riquadro comincia a paneX, la barra laterale arriva fino alla fila di schede (DESIGN §7)
+// sopra la barra laterale: ▯ e profili stanno lì (le sue schede cominciano a paneX: titleLayout), – □ ×
+// in quello in alto a destra. A barra chiusa x0 è la larghezza della banda, non 0: i riquadri cominciano
+// dopo di lei. La riga del percorso di ogni riquadro comincia a paneX, la barra laterale arriva fino
+// alla fila di schede (DESIGN §7)
 static void panesLayout() {
     float x0 = A.sidebar.w, W = (float)G.w, H = (float)G.h;
     if (A.paneTree.empty()) { A.paneX = x0; A.paneY = 0; A.paneW = W - x0; A.paneH = H; }
@@ -301,9 +302,10 @@ static float minScaleK() { return g_dpiTo > 0 ? g_dpiTo / A.scale : 1.0f; }
 // quella della finestra (WINDOW_MIN_H), ma la larghezza conta la barra laterale: le schede cominciano
 // dopo di lei, e senza questo la fila scenderebbe sotto TAB_MIN e DRAG_MIN con la barra aperta. La
 // barra conta al suo minimo (SIDE_MIN), non com'è ora: si restringe fino a lì (sidebarMaxW) per lasciare
-// il posto ai riquadri, e un minimo che dipendesse dalla larghezza di adesso cambierebbe stringendo
+// il posto ai riquadri, e un minimo che dipendesse dalla larghezza di adesso cambierebbe stringendo.
+// Chiusa resta la banda (sidebarBandW)
 static void panesMinSize(float* w, float* h) {
-    float side = A.sidebar.visible ? px(ui::SIDE_MIN) : 0;
+    float side = A.sidebar.visible ? px(ui::SIDE_MIN) : sidebarBandW();
     *w = *h = 0;
     if (A.paneTree.empty()) { *w = (side + px(ui::PANE_MIN_W)) * minScaleK(); return; }
     *w = (side + paneMinW(0)) * minScaleK();

@@ -1472,16 +1472,22 @@ avviso e F12: se un file di `core/` usa qualcosa di [z]f, non compila.
   - **Il nome sul pulsante** lo misura `titleLayout` (`app.cpp`, la barra del titolo: `layout()`
     la chiama a ogni frame, e da sola `tabNew`, `tabClose`, `tabsRestore` e `tabsReplace`, perché i
     clic tra un cambio di schede e il frame dopo trovino la geometria giusta). Il nome prende lo spazio
-    che resta della larghezza che la barra laterale ha (o avrebbe, nascosta: `min(UI.sidebar.width,
-    sidebarMaxW(sideKeep()))`), così ▯ non si sposta nel mostrarla e nasconderla; con la barra nascosta prende
-    al più quello che resta dopo le schede aperte, ognuna larga `TAB_MIN`. Un `textWidth` per
-    chiamata, solo con un profilo in uso.
+    che resta della larghezza della barra laterale, dopo ▯ (`min(UI.sidebar.width,
+    sidebarMaxW(sideKeep()))`). Un `textWidth` per chiamata, solo con un profilo in uso.
+  - **Il nome a barra chiusa:** i profili stanno nella banda e `titleLayout` mette `profNameW = 0` e
+    `profW = sidebarBandW() - 1`: solo icona e ˅ (`drawChromeProfile` li dispone nella banda:
+    l'icona è più larga di ˅).
   - **Le schede del primo riquadro** cominciano a `max(paneX, fine del blocco) + GAP_S`
-    (`tabStripX`), quindi a `paneX + GAP_S` come negli altri riquadri. ▯ è `CH_SIDEBAR` in
-    `chromeRect`, della barra del titolo come ⚙. `panesMinSize` conta la barra laterale al suo
-    minimo (`SIDE_MIN`) anche con un riquadro solo, senza dipendere dalla larghezza di adesso;
+    (`tabStripX`), quindi a `paneX + GAP_S` come negli altri riquadri, anche a barra chiusa: lì
+    `paneX` è la larghezza della banda (`A.sidebar.w`, `panesLayout`).
+  - **I pulsanti:** ▯ è `CH_SIDEBAR` in `chromeRect`, sempre in alto a sinistra; `CH_PROFILE` gli
+    sta accanto a barra aperta e, a barra chiusa, sotto di lui nella banda, all'altezza della riga
+    del percorso (`A.tabH`, `A.topH`). ⚙ è del motore (`sidebarFootDraw`).
+  - **I minimi:** `panesMinSize` conta la barra laterale al suo minimo (`SIDE_MIN`; chiusa,
+    `sidebarBandW()`) anche con un riquadro solo, senza dipendere dalla larghezza di adesso;
     `sidebarMaxW` la ferma prima che stringa il riquadro sotto `PANE_MIN_W` (`sideKeep`, in
-    `app.cpp`, gli dà i minimi dei riquadri); `sidebarToggle` chiama `panesFit` mostrandola; `g_dpiTo` dà i minimi con la scala di arrivo durante `WM_DPICHANGED`.
+    `app.cpp`, gli dà i minimi dei riquadri); `sidebarToggle` chiama `panesFit` mostrandola;
+    `g_dpiTo` dà i minimi con la scala di arrivo durante `WM_DPICHANGED`.
   - *Misurato* (1/12/2026, `--prova-avvio`, 8 giri alternati, mediane di "contenuto" e "icone"):
     con `profili.txt` (2 profili) 41,1 e 68,0 ms, senza 49,9 e 76,7 (la variazione da un avvio
     all'altro è 36–112 ms); un profilo in una finestra nuova (`--profilo=Lavoro`: 2 schede,
@@ -1492,14 +1498,14 @@ avviso e F12: se un file di `core/` usa qualcosa di [z]f, non compila.
   - *Misurato* (8/12/2026, z-f-dev MSVC): salvare con 3 finestre, dalla richiesta alla raccolta di
     tutte le parti ("profilo: finestre raccolte" nel registro), 0,41 ms.
 - **Schede chiuse col mouse sulla barra** (comportamento in DESIGN §7, "Barra del titolo"):
-  - **Tenuta:** `A.tabHoldW` e `A.profHoldW` tengono la larghezza delle schede e del nome di prima
-    (`tabClose`, `titleMouseOver` con `GetCursorPos` e `WindowFromPoint`, così la finestra di
-    un'altra app sopra la barra non conta). `titleHoldCheck` la lascia andare quando il mouse esce
-    dalla barra (`WM_MOUSEMOVE`, `WM_MOUSELEAVE`, `WM_NCMOUSEMOVE`, `WM_NCMOUSELEAVE`);
-    `titleHoldRelease` subito, e solo lei azzera i due valori, con una scheda nuova, un profilo
-    aperto o salvato, `WM_SIZE`, un cambio di scala (`appDpiChanged`) o di testo (`fontSizeStep`) e
-    `WM_ACTIVATEAPP` verso un'altra app. *Perché:* senza, chiudendo una scheda il nome cresce, la
-    barra scivola a destra e il clic dopo chiude la scheda di sinistra.
+  - **Tenuta:** `A.tabHoldW` tiene la larghezza delle schede di prima (`tabClose`, `titleMouseOver`
+    con `GetCursorPos` e `WindowFromPoint`, così la finestra di un'altra app sopra la barra non
+    conta). `titleHoldCheck` la lascia andare quando il mouse esce dalla barra (`WM_MOUSEMOVE`,
+    `WM_MOUSELEAVE`, `WM_NCMOUSEMOVE`, `WM_NCMOUSELEAVE`); `titleHoldRelease` subito, e solo lei
+    azzera il valore, con una scheda nuova, un profilo aperto o salvato, `WM_SIZE`, un cambio di
+    scala (`appDpiChanged`) o di testo (`fontSizeStep`) e `WM_ACTIVATEAPP` verso un'altra app.
+    *Perché:* senza, chiudendo una scheda le altre si allargano, la × scivola a destra e il clic
+    dopo chiude la scheda di sinistra.
   - **Hover:** `tabHoverAt` (da `WM_MOUSEMOVE` e da `hoverFollowList` a ogni frame, con le sue
     esclusioni: trascinamenti, menu, pannelli, tasto premuto), così con una scheda nuova, la fine
     della tenuta, il testo o la scala la × evidenziata resta quella sotto il mouse fermo. Chiusa una
@@ -2480,6 +2486,18 @@ F12):
   libero e barra d'uso, " (C:)" che resta) con il lambda per cestino, "Togli?", glifo e anello.
   - La larghezza massima lascia i minimi dei riquadri (`sideKeep`, `app.cpp`); il bordo è
     `EDGE_SIDE` dei bordi di [z]f (`FileEdges`), che passa alle funzioni `sidebar*`.
+  - **⚙ e la banda:** `layout()` chiama `sidebarLayout(…, true)`, dopo `A.statusH`. `Sidebar::w` a
+    barra chiusa è la larghezza della banda, non 0: i controlli di [z]f sulla larghezza
+    (`titleLayout`, `drawSidebar`, `sideNetResult`) chiedono `visible`; `sideHit`, `sideOffAt`,
+    `favTrashAt` passano da `sidebarIn` (già `visible`). Il ramo `x < A.sidebar.w` di
+    `WM_LBUTTONDOWN` inghiotte i clic della banda e della barra in fondo, e quello della rotellina
+    non lascia scorrere la lista sotto di loro. `sideRowShown` conta fino a `listBottom`.
+  - **Il disegno e i gesti di ⚙:** `appDrawWindow` chiama `sidebarFootDraw(dt, updBadge())` dopo
+    `drawSidebar`. Il clic (`sidebarOptionsAt`, non il doppio) apre `optionsOpen` subito dopo
+    `chromeHit`; l'hover è `sidebarOptionsHover` (movimento, `hoverFollowList` a mouse fermo,
+    `hoverClear`); il tooltip `TIP_SIDE_OPTIONS` esce da `tipTarget` con
+    `sidebarTipOptions(shortcutsOf(M_OPTIONS), …)`. Con la barra dei tempi accesa la barra in fondo
+    resta alta `statusH` e sta allineata a quella di stato.
   - Misurato (12/12/2026, 100%, `build\z-f-dev.exe` contro la build senza il componente, stessi
     dati, `prove\finestra-prova.py`): nella barra 0 pixel diversi su 17 foto (scorsa, sezioni
     chiuse, bordo trascinato e rimesso, voce corrente, riordino, nascosta e riaperta, nascosta da
@@ -2821,7 +2839,7 @@ F12):
     PC" le voci di rete di DESIGN;
   - sulle schede: Nuova scheda, Nuova finestra, Chiudi scheda, Chiudi le altre schede.
 
-  Non c'è un menu dell'applicazione: ⚙ apre direttamente le opzioni (`chromeExec`), dove stanno
+  Non c'è un menu dell'applicazione: ⚙ (in fondo alla barra laterale, `input.cpp`) apre direttamente le opzioni, dove stanno
   anche l'integrazione con Windows e la versione con l'aggiornamento. Le scorciatoie delle voci
   vengono da `kShortcuts` (`options.cpp`, data al motore con `appShortcuts`; `shortcutFor` in
   `core/shortcuts.cpp`).

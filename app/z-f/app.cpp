@@ -130,12 +130,12 @@ static void fltLayout() { tableFilterBarPlace(A, lines()); }
 
 static float sideKeep(); // più sotto: serve a titleLayout
 
-// La fila di schede del riquadro di App: [⚙] [profili ˅] [▯] schede [+] · spazio per trascinare ·
-// [–][□][×]. Il blocco ⚙ profili ▯ solo nel riquadro in alto a sinistra, sopra la barra laterale: le
-// schede cominciano comunque a GAP_S dal bordo del loro riquadro, come negli altri; solo con la barra
-// nascosta (non c'è un riquadro che cominci dopo il blocco) cominciano dopo di lui. I pulsanti di
-// sistema solo nel riquadro in alto a destra, lo spazio per trascinare in ogni riquadro in alto
-// (DESIGN §7, "Barra del titolo").
+// La fila di schede del riquadro di App: [▯] [profili ˅] schede [+] · spazio per trascinare ·
+// [–][□][×]. Il blocco ▯ profili solo nel riquadro in alto a sinistra, sopra la barra laterale: le
+// schede cominciano a GAP_S dal bordo del loro riquadro (paneX) in ogni caso, anche con la barra
+// chiusa: lì il blocco non c'è, ▯ sta in alto nella banda del motore e i profili sotto di lui, all'altezza
+// della riga del percorso (chromeRect). I pulsanti di sistema solo nel riquadro in alto a destra, lo
+// spazio per trascinare in ogni riquadro in alto (DESIGN §7, "Barra del titolo").
 // Da layout, e da sola quando cambia il numero di schede (tabs.cpp) o finisce la tenuta
 // (titleHoldRelease): la lista non va rifatta
 static void titleLayout() {
@@ -147,23 +147,21 @@ static void titleLayout() {
     float x0 = A.rowX0;
     if (A.firstPane) {
         // Profili: icona, nome del profilo in uso (se c'è, fino a PROFILE_NAME_MAX), ˅ (chrome.cpp).
-        // Il blocco ⚙ profili ▯ sta sopra la barra laterale e il nome prende lo spazio che resta della sua
-        // larghezza (a SIDE_MIN poco o niente: allora solo icona e ˅, il tooltip dice il nome). Con la barra
-        // nascosta si conta la larghezza che avrebbe da visibile, così ▯ non scivola sotto il mouse quando
-        // lo si clicca per mostrarla o nasconderla. Con la barra nascosta le schede vengono dopo il blocco: il nome prende al più lo
-        // spazio che resta dopo le schede aperte, ognuna larga TAB_MIN, "+", DRAG_MIN e i pulsanti di sistema
+        // Il blocco ▯ profili sta sopra la barra laterale e il nome prende lo spazio che resta della sua
+        // larghezza (a SIDE_MIN poco o niente: allora solo icona e ˅, il tooltip dice il nome). Con la
+        // barra chiusa i profili stanno nella banda, larghi come lei (senza il suo bordo): solo icona e ˅
         float profFixed = px(ui::GAP_S) * 2 + (float)F.lineH * 2 + px(ui::GAP_XS);
-        float nameRoom = std::min(px(A.sidebar.width), sidebarMaxW(sideKeep())) - A.btnW * 2 - profFixed - px(ui::GAP_S);
-        if (A.sidebar.w <= 0) {
-            float tabsMin = px(ui::TAB_MIN) * (float)std::max<size_t>(1, A.tabs.size());
-            nameRoom = std::min(nameRoom, right - x0 - A.btnW * 2 - profFixed - px(ui::GAP_S) * 2 - tabsMin);
+        if (A.sidebar.visible) {
+            float nameRoom = std::min(px(A.sidebar.width), sidebarMaxW(sideKeep())) - A.btnW - profFixed - px(ui::GAP_S);
+            A.profNameW = A.profile.empty() ? 0
+                        : floorf(std::min({ px(ui::PROFILE_NAME_MAX), nameRoom, (float)textWidth(A.profile.c_str(), (int)A.profile.size()) }));
+            if (std::min(px(ui::PROFILE_NAME_MAX), nameRoom) < (float)F.lineH) A.profNameW = 0; // lo spazio, non il nome: "Io" si vede
+            A.profW = floorf(profFixed + (A.profNameW > 0 ? px(ui::GAP_S) + A.profNameW : 0));
+            x0 += A.btnW + A.profW;
+        } else {
+            A.profNameW = 0;
+            A.profW = sidebarBandW() - 1;
         }
-        A.profNameW = A.profile.empty() ? 0
-                    : floorf(std::min({ px(ui::PROFILE_NAME_MAX), nameRoom, (float)textWidth(A.profile.c_str(), (int)A.profile.size()) }));
-        if (std::min(px(ui::PROFILE_NAME_MAX), nameRoom) < (float)F.lineH) A.profNameW = 0; // lo spazio, non il nome: "Io" si vede
-        if (A.profHoldW >= 0) A.profNameW = std::min(A.profNameW, A.profHoldW); // schede chiuse col mouse qui: non cresce
-        A.profW = floorf(profFixed + (A.profNameW > 0 ? px(ui::GAP_S) + A.profNameW : 0));
-        x0 += A.btnW * 2 + A.profW;
     }
     // Il primo riquadro comincia dopo la barra laterale (paneX), gli altri sono già a paneX (rowX0)
     A.tabStripX = std::max(A.paneX, x0) + px(ui::GAP_S);
@@ -180,13 +178,12 @@ static bool titleMouseOver() {
     return p.x >= A.rowX0 && p.x < A.rowX1 && p.y >= A.tabY && p.y < A.tabY + A.tabH;
 }
 
-// Finita la serie di chiusure: schede e nome del profilo tornano alle loro larghezze. Anche quando
-// cambia qualcosa che le larghezze tenute non sanno: una scheda nuova, un profilo aperto o salvato,
-// le misure della finestra, la scala, la dimensione del testo, un'altra app davanti
+// Finita la serie di chiusure: le schede tornano alla loro larghezza. Anche quando cambia qualcosa
+// che la larghezza tenuta non sa: una scheda nuova, un profilo aperto o salvato, le misure della
+// finestra, la scala, la dimensione del testo, un'altra app davanti
 static void titleHoldRelease() {
-    if (A.tabHoldW <= 0 && A.profHoldW < 0) return;
+    if (A.tabHoldW <= 0) return;
     A.tabHoldW = 0;
-    A.profHoldW = -1;
     titleLayout();
     A.dirty = true;
 }
@@ -194,7 +191,7 @@ static void titleHoldRelease() {
 // Il mouse ha lasciato la barra del titolo. Dai movimenti e dalle uscite del mouse, nell'area
 // client e fuori (input.cpp, chrome.cpp); senza tenuta esce subito
 static void titleHoldCheck() {
-    if (A.tabHoldW <= 0 && A.profHoldW < 0) return;
+    if (A.tabHoldW <= 0) return;
     if (!titleMouseOver()) titleHoldRelease();
 }
 
@@ -224,8 +221,9 @@ static void layout() {
     A.navW = floorf(A.rowH * ui::NAV_W);
     A.navMenuW = floorf(A.rowH * ui::NAV_MENU_W);
     // Dalla barra del titolo (la sua linea in fondo ne è il bordo in alto) fino in fondo alla finestra: la
-    // riga del percorso, il filtro e le barre in basso stanno a destra (render.cpp; DESIGN §7)
-    sidebarLayout(A.tabH, (float)G.h, sideKeep());
+    // riga del percorso, il filtro e le barre in basso stanno a destra (render.cpp; DESIGN §7). Con le opzioni
+    // (true): ⚙ in fondo alla barra, e a barra chiusa la banda (sidebarBandW) con ▯ e i profili
+    sidebarLayout(A.tabH, (float)G.h, sideKeep(), true);
     A.timesH = A.timesBar ? A.rowH : 0;
     A.footH = A.statusH + A.timesH;
     panesLayout(); // i rettangoli, poi paneLayout per ogni riquadro (quelli non attivi nel loro PaneOn)

@@ -331,7 +331,14 @@ Due cartelle una accanto all'altra (o una sotto l'altra), fino a quattro.
     sempre occupata.
   - **Barra laterale mai più stretta del blocco** (al posto di sparire resta una colonna larga
     quanto lui): schede sempre allineate, anche a barra nascosta, ma ▯ non nasconderebbe più del
-    tutto la barra.
+    tutto la barra. Poi scelta (prompt 117, 13/12/2026, due schizzi di Zyruel): resta una banda
+    larga un pulsante con ▯ in alto e i profili sotto, ⚙ in fondo (regola della suite).
+  - **Il blocco ⚙, profili, ▯ in alto con la barra chiusa** (la scelta del 047, fino al prompt
+    117, 17/12/2026): ⚙ nella barra del titolo e, a barra nascosta, le schede del primo riquadro
+    dopo il blocco, "l'unico caso non allineato". Sostituita da ⚙ in fondo alla barra laterale, ▯
+    per primo e la banda.
+  - **Un clic sullo spazio vuoto della banda che riapre la barra** (prompt 117, 17/12/2026): più
+    comodo, ma un clic mancato su profili o ⚙ la riaprirebbe per errore; Zyruel ha scelto "niente".
   - **Solo con più riquadri:** la finestra con un riquadro solo resta com'è, ma le schede si
     spostano quando si divide o si richiude e le regole sono due.
   - **Riquadro attivo segnato da un contorno** (si confonde con la destinazione di un

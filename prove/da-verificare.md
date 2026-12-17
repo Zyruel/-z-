@@ -11,6 +11,21 @@ schermo (`/prove-schermo`) o con gli script. Le voci vecchie si segnano quando u
 le incontra. Le idee per dopo sono in `docs/z-f/idee.md`, le piccole cose da sistemare in
 `docs/z-f/da-sistemare.md`; le versioni vecchie sono in `build\` (`z-f-0.N.exe`).
 
+## ⚙ in basso, ▯ per primo e la banda (prompt 117, z-f-dev, dicembre 2026)
+
+Provato il 17/12 da Claude con `prove\finestra-prova.py` a 100% (984 × 672): foto con la barra aperta
+e chiusa, con un riquadro e con due (Dividi a destra dal menu della scheda), e con la barra dei tempi
+accesa (la barra in fondo della barra laterale è allineata a quella di stato); clic su ⚙ nei due
+stati (si apre il pannello delle opzioni), sui profili nella banda (si apre la tendina), su ▯
+(mostra e nasconde, nello stesso punto), su uno spazio vuoto della banda (niente); build MSVC e zig
+senza avvisi. Il pallino su ⚙ è in `prove/solo-zyruel.md`.
+
+- [ ] Con il mouse vero: l'evidenziazione di ⚙ (in fondo alla barra e nella banda) e il tooltip
+  "Opzioni · Ctrl+," (i messaggi non lasciano l'hover); il tooltip dei profili nella banda dice il
+  nome; Ctrl+B con il mouse fermo su ⚙ lascia l'evidenziazione.
+- [ ] Un profilo in uso con la barra aperta: il nome sul pulsante dopo ▯, e chiusa la barra i profili
+  nella banda (solo icona e ˅) con il nome nel tooltip.
+
 ## La memoria e la CPU a riposo (prompt 112, z-f-dev, dicembre 2026)
 
 Provato il 17/12 da Claude con i messaggi alla finestra e `prove\memoria.ps1`: albero di 3000
@@ -31,8 +46,6 @@ motore avvio` senza avvisi.
   Ctrl).
 - [ ] Una barra con tante voci, più alta della finestra: le voci scorrono e finiscono sopra la barra
   in fondo, senza comparire sotto ⚙.
-- [ ] Il pallino di una versione nuova pronta su ⚙, e il tooltip che lo dice (serve un aggiornamento
-  vero: si prova in [z]f dopo il 117).
 
 ## Correzioni del controllo del rilascio 1.0.0-beta.14 (z-f-dev, dicembre 2026)
 

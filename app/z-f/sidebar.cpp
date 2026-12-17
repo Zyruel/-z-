@@ -998,7 +998,7 @@ static bool sameShare(const std::wstring& a, const std::wstring& b) {
 // La riga della voce i (come sideHit) si vede tutta, nella parte della barra scorsa fin lì
 static bool sideRowShown(int i) {
     float y = sideItemY(i);
-    return y >= A.sidebar.top && y + A.sidebar.itemH <= A.sidebar.bottom;
+    return y >= A.sidebar.top && y + A.sidebar.itemH <= A.sidebar.listBottom; // sopra la barra in fondo
 }
 
 // Esito della lettura della cartella p (err 0: letta). Se la condivisione non si è aperta, le voci
@@ -1017,7 +1017,7 @@ static bool sideNetResult(const std::wstring& p, DWORD err) {
             if (mark ? samePath(f.path, p) || insidePath(p, f.path) || insidePath(f.path, p) : sameShare(f.path, p))
                 sideOffSet(f, mark, now);
     }
-    if (!err || A.sidebar.w <= 0) return false;
+    if (!err || !A.sidebar.visible) return false;
     // La spiega il glifo che mostra ora proprio questo errore di rete, o quello di una lettera che non
     // c'è più (ogni errore lì viene da quello). Il glifo di prima, con un altro errore, no: "percorso
     // non trovato" su G: si dice anche se G: aveva ancora il glifo
@@ -1123,7 +1123,7 @@ static int sideFind(const SideItem& it) {
 static bool sideReconnecting(const SideItem& it);
 
 static void drawSidebar(double dt) {
-    if (A.sidebar.w <= 0) return;
+    if (!A.sidebar.visible) return; // chiusa: resta la banda, che disegna sidebarFootDraw (render.cpp)
     // Superficie, bordo (acceso mentre si trascina) e dissolvenza dell'hover sono del motore
     SidebarPen pen = sidebarDrawBegin(dt, A.colDrag == EDGE_SIDE);
     std::wstring curPath = A.cur ? A.cur->path : L"\x1";

@@ -23,6 +23,11 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
 
 ## Da correggere
 
+- [ ] **⚙ resta evidenziato dietro il pannello delle opzioni o un menu**
+  (`/controllo` del 117, 17/12/2026: `sidebarOptionsHover` in `input.cpp`). Con il mouse su ⚙ e il
+  pannello aperto con Ctrl+, ⚙ resta con il fondo di hover finché il mouse non si muove; era già
+  così per `CH.hover` della barra del titolo. Da provare con il mouse vero; la correzione è
+  nell'hover, azzerarlo all'apertura di un pannello.
 - [ ] **Il motore dice ancora che la barra laterale sta "sotto le righe in alto"**
   (`/controllo` del 115, 17/12/2026: `docs/core/DESIGN.md` §7 "Barra laterale", e i commenti in
   testa a `core/sidebar.cpp` e a `sidebarContentY`). La barra parte dalla barra del titolo e l'app
@@ -148,8 +153,8 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
   (Deduzione: lì la lista è larga circa 210 px). Poi DESIGN §7, "Lista". `PANE_MIN_W` resta 340.
 - [ ] **Riquadri: quali clic attivano il riquadro** (deciso da Zyruel il 10/12; dal controllo del
   prompt 041, 8/12). DESIGN §7 dice "si attiva con un clic in qualunque punto". Da fare:
-  - un clic su ⚙ o sul pulsante dei profili non attiva nessun riquadro e non rilegge niente (oggi
-    attiva quello in alto a sinistra e ne rilegge la cartella). Motivo: sono pulsanti della finestra,
+  - un clic su ▯ o sul pulsante dei profili non attiva nessun riquadro e non rilegge niente (oggi
+    attiva quello in alto a sinistra e ne rilegge la cartella; ⚙ è già fuori da ogni riquadro). Motivo: sono pulsanti della finestra,
     non di un riquadro, e una rilettura inutile è lavoro sprecato (proposto da Claude, scelto da
     Zyruel);
   - un clic sullo spazio vuoto della fila di schede in alto di un riquadro non attivo lo attiva e

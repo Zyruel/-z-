@@ -562,8 +562,9 @@ static void appDrawWindow(double dt, double now) {
     thumbsBeginFrame(); // risultati arrivati e potature delle miniature: della finestra, una volta per frame
     panesDraw(dt, now); // i riquadri non attivi, poi quello attivo (panes.cpp, paneDraw)
     drawSidebar(dt);
+    sidebarFootDraw(dt, updBadge()); // dopo le voci: ⚙ in fondo alla barra le copre; chiusa, la banda (pallino: versione nuova pronta)
     panesDrawEdges();
-    drawChromeTitle(dt); // ⚙, profili, ▯ e pulsanti di sistema: della finestra
+    drawChromeTitle(dt); // ▯, profili e pulsanti di sistema: della finestra
 
     // Il pannello F12 (core/stats.cpp) nel riquadro attivo, fino al suo bordo destro (con uno solo,
     // la finestra). Con l'anteprima in basso scende fino alle barre dell'anteprima (pvGeom): sopra

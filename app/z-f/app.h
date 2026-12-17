@@ -226,7 +226,7 @@ struct PaneState : ListPane, ListNav {
     float paneX = 0, paneY = 0, paneW = 0, paneH = 0, rowX0 = 0, rowX1 = 0;
     float tabY = 0, pathY = 0, bodyY = 0;
     // In alto (la sua fila di schede è barra del titolo: si trascina la finestra), in alto a sinistra
-    // (⚙, profili, ▯), in alto a destra (– □ ×)
+    // (▯, profili), in alto a destra (– □ ×)
     bool topRow = true, firstPane = true, lastPane = true;
     float tabStripX = 0, tabStripW = 0;    // schede del riquadro (titleLayout)
     float tabLineX = -1, tabLineW = 0;     // indicatore della scheda attiva che scorre
@@ -450,11 +450,11 @@ struct App : UiState, PaneState, TableWin {
     // (tabH e capW, la barra del titolo, e la barra laterale: in UiState, core/ui.h)
     float btnW, navW;                             // barra del titolo e riga del percorso
     float navMenuW = 0;                           // ˅ della posizione dell'anteprima, accanto a ◨
-    float profW = 0, profNameW = 0;               // pulsante dei profili, dopo ⚙, e il nome che mostra (0: niente nome)
-    // Schede chiuse col mouse sulla barra del titolo: larghezza delle schede e del nome del profilo
-    // restano quelle di prima finché il mouse non esce dalla barra (titleHoldCheck), così la × della
-    // scheda dopo arriva sotto il mouse invece di scivolare via. 0 e -1: niente da tenere
-    float tabHoldW = 0, profHoldW = -1;
+    float profW = 0, profNameW = 0;               // pulsante dei profili, dopo ▯ (o nella banda), e il nome che mostra (0: niente nome)
+    // Schede chiuse col mouse sulla barra del titolo: la larghezza delle schede resta quella di prima
+    // finché il mouse non esce dalla barra (titleHoldCheck), così la × della scheda dopo arriva sotto
+    // il mouse invece di scivolare via. 0: niente da tenere
+    float tabHoldW = 0;
     double tabClickAt = -1e18, tabClickPrev = -1e18; // gli ultimi due clic sulla barra delle schede: tabBarPress
     // Avvio, riapertura delle schede e riavvio dopo un aggiornamento (tabs.cpp, main.cpp)
     bool reopenTabs = false;   // riapri_schede: all'avvio si riaprono tutte le finestre con le loro schede (schede.txt)
