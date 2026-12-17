@@ -1,5 +1,5 @@
 # 119 · Motore: le chiavi della barra laterale solo per un'app che la compila
-Stato: pronto · Dopo: 118 · In parallelo con: — · Esecuzione: Sonnet, sforzo alto · Ramo: dev-core, in `-z-\.claude\worktrees\core`
+Stato: in corso · Dopo: 118 · In parallelo con: — · Esecuzione: Sonnet, sforzo alto · Ramo: dev-core, in `-z-\.claude\worktrees\core`
 
 ## Obiettivo
 `impostazioni.txt` ha `barra_laterale` e `barra_laterale_larghezza` solo se l'app compila la barra
