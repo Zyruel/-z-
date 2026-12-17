@@ -25,6 +25,7 @@ struct PopupItem {
     int icon = 0;             // come MenuItem::icon: 0 nessuna, 1 cartella, 2 unità, 3 spunta, 4 file (le icone 2 e 4 vogliono path)
     bool dim = false;         // elemento nascosto (icona attenuata)
     std::wstring path;        // il percorso per le icone 2 e 4
+    bool slow = false;        // il percorso è su un'unità di rete o ottica (in [z]f slowPath): la sua icona va sulla coda lenta
 };
 
 // Cosa aprire e cosa è stato scelto. Si riempie prima e si passa a popupMenuRun, che dà l'esito in chosen
@@ -45,6 +46,7 @@ struct PopupState : UiState {};
 
 static const wchar_t kPopupClass[] = ZF_ID L"-popup";
 static thread_local PopupMenuReq* t_popupReq = nullptr; // la richiesta in corso su questo thread
+static thread_local std::vector<std::wstring> t_popupSlow; // i percorsi lenti della richiesta (PopupItem::slow): il disegno non ha la voce, solo il percorso
 static thread_local bool t_popupFieldDrag = false;      // il tasto è premuto nella casella: il mouse allarga la selezione
 
 // La voce i è stata scelta (clic, Invio, Spazio): si ricorda e il menu si chiude (menuExec)
@@ -54,16 +56,18 @@ static void popupChosen(int i) {
 }
 
 // Le icone di una voce: la cartella, l'unità o il file della shell, come nella lista. Le regole sono
-// più semplici di quelle di [z]f (che guarda anche gli attributi del file e le unità lente): un file
-// con l'icona sua (.exe, .lnk…) la prende dal file, gli altri dal tipo
+// più semplici di quelle di [z]f (che guarda anche gli attributi del file): un file con l'icona sua
+// (.exe, .lnk…) la prende dal file, gli altri dal tipo; un percorso lento (PopupItem::slow) va sulla
+// coda lenta, per non fermare le icone delle finestre dell'app. Un'icona 2 o 4 senza percorso è la cartella
 static void popupItemIcon(int icon, const std::wstring* path, bool dim, float x, float y, float ih, float k) {
     const IconEntry* ie = nullptr;
-    if (icon == 4 && path) {
+    bool slow = path && std::find(t_popupSlow.begin(), t_popupSlow.end(), *path) != t_popupSlow.end();
+    if (icon == 4 && path && !path->empty()) {
         const wchar_t* name = path->c_str() + (path->find_last_of(L'\\') + 1); // senza barra: npos + 1 = 0
         const wchar_t* dot = wcsrchr(name, L'.');
-        ie = dot && iconPerFile(dot) ? iconReal(*path, false) : iconExt(name);
-    } else if (icon == 2 && path) {
-        ie = iconForKey(*path, *path, 0, false, false);
+        ie = dot && iconPerFile(dot) ? iconReal(*path, slow) : iconExt(name);
+    } else if (icon == 2 && path && !path->empty()) {
+        ie = iconForKey(*path, *path, 0, false, false, slow);
     } else {
         ie = iconForKey(L"<dir>", L"cartella", FILE_ATTRIBUTE_DIRECTORY, true, false);
     }
@@ -116,6 +120,7 @@ static void popupFill(const PopupMenuReq& req) {
     m.items.clear();
     m.labels.clear();
     m.paths.clear();
+    t_popupSlow.clear();
     m.vals.clear();
     m.target = -1;
     m.hot = -1;
@@ -130,6 +135,7 @@ static void popupFill(const PopupMenuReq& req) {
         m.items.push_back(MenuItem{ label, keys, it.id, it.enabled, it.icon, it.dim });
         m.paths.resize(m.items.size());
         m.paths.back() = it.path;
+        if (it.slow && !it.path.empty()) t_popupSlow.push_back(it.path);
     }
     if (!m.items.empty() && !m.items.back().id) { m.items.pop_back(); m.paths.resize(m.items.size()); } // un separatore in fondo non serve
     m.search = req.search;
@@ -218,8 +224,10 @@ static LRESULT CALLBACK popupProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             if (!(m.searching && h < 0)) m.hot = h;
         }
         return 0;
-    case WM_KEYDOWN:
+    case WM_KEYDOWN: case WM_SYSKEYDOWN: // Alt+lettera e F10 arrivano come tasti di sistema: non devono lasciare il menu aperto né suonare
         if (m.open) menuKey(wp);
+        return 0;
+    case WM_SYSCHAR:
         return 0;
     case WM_CHAR: // le lettere sono della casella di ricerca, se c'è
         if (m.open) menuChar((wchar_t)wp);
@@ -240,13 +248,7 @@ static LRESULT CALLBACK popupProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     }
     case WM_APP_CLIPSET: { // Ctrl+C o Ctrl+X nella casella: nessun avviso (qui non c'è dove mostrarlo), ma il testo tagliato che gli appunti non hanno preso torna
         std::unique_ptr<ClipSet> c((ClipSet*)lp);
-        if (!c->skipped && !c->ok && c->target == &m.field && m.open && m.searching && m.field.text == c->after &&
-            c->at <= (int)m.field.text.size()) {
-            m.field.text.insert((size_t)c->at, c->text);
-            m.field.anchor = c->at;
-            m.field.caret = c->at + (int)c->text.size();
-            menuQueryChanged();
-        }
+        menuClipRestore(*c);
         return 0;
     }
     case WM_CLOSE:
@@ -329,6 +331,12 @@ static int popupLive(PopupMenuReq& req) {
     render(); // il primo frame prima di mostrarla: niente lampo del fondo
     ShowWindow(UI.hwnd, SW_SHOWNOACTIVATE);
     SetForegroundWindow(UI.hwnd); // dopo il clic sull'icona: l'ultimo input è stato del processo, o l'icona ha passato il diritto (AllowSetForegroundWindow)
+    if (GetForegroundWindow() != UI.hwnd) {
+        // Windows ha negato il primo piano: senza, la tastiera va a un'altra finestra e nessun
+        // WM_ACTIVATE chiuderebbe il menu, che resterebbe sopra le altre. Si chiude, e si scrive nel registro
+        hitchLog("menu a comparsa: primo piano negato", 0, 0);
+        menuClose();
+    }
     SetCapture(UI.hwnd);
     // Il tempo dalla richiesta (code 1), o dalla creazione del processo se la richiesta è la sua partenza (code 0)
     hitchLog("menu a comparsa: primo frame", req.t0 > 0 ? 1 : 0, req.t0 > 0 ? nowMs() - req.t0 : processAgeMs());
@@ -341,10 +349,14 @@ static int popupLive(PopupMenuReq& req) {
 // Il menu a comparsa sul thread che chiama, con il suo stato e fino alla chiusura; poi la scelta è in
 // req.chosen. 0 se la finestra è vissuta, 1 se non è partita (richiesta vuota, finestra o Direct3D). Il
 // thread è dell'app (workStart): la scelta si esegue lì, a finestra chiusa. Un thread senza finestre sue
-// (t_ui nullo); un menu per volta lo garantisce l'app. Ogni app include popup.cpp, anche prima di usarlo
+// (t_ui nullo) e un menu per volta nel processo (con un altro già aperto torna 1, senza aprire niente:
+// il secondo si prenderebbe la cattura del mouse e chiuderebbe il primo). Ogni app include popup.cpp,
+// anche prima di usarlo
+static volatile LONG g_popupOpen = 0;
 [[maybe_unused]] static int popupMenuRun(PopupMenuReq& req) {
     req.chosen = 0;
     if (req.items.empty() || t_ui) return 1;
+    if (InterlockedCompareExchange(&g_popupOpen, 1, 0)) return 1;
     t_popupFieldDrag = false;
     InitOnceExecuteOnce(&g_popupOnce, popupRegister, nullptr, nullptr);
     iconInit(); // prima di coreStateFree, che usa il lock delle icone anche se la finestra non parte; una volta per processo
@@ -358,6 +370,7 @@ static int popupLive(PopupMenuReq& req) {
     t_popupReq = nullptr;
     coreStateFree();
     t_ui = nullptr;
+    InterlockedExchange(&g_popupOpen, 0);
     MSG q;
     while (PeekMessageW(&q, nullptr, WM_QUIT, WM_QUIT, PM_REMOVE)) {} // un WM_QUIT rimasto non deve fermare il ciclo di chi ci ha chiamato
     return rc;

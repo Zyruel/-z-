@@ -175,6 +175,20 @@ static bool menuInsert(const std::wstring& s) {
     if (c < 32 || c == 127) return false;
     return menuInsert(std::wstring(1, c));
 }
+// Ctrl+X nella casella del menu: il testo è già tolto; se gli appunti non lo prendono (WM_APP_CLIPSET)
+// torna, e la ricerca con lui. c.target è &UI.menu.field solo per il Taglia di quella casella. true se
+// l'ha rimesso; l'avviso dell'esito (clipSetNotice) è dell'app
+[[maybe_unused]] static bool menuClipRestore(const ClipSet& c) {
+    PopupMenu& m = UI.menu;
+    if (c.skipped || c.ok || c.target != &m.field || !m.open || !m.searching || m.field.text != c.after ||
+        c.at > (int)m.field.text.size())
+        return false;
+    m.field.text.insert((size_t)c.at, c.text);
+    m.field.anchor = c.at;
+    m.field.caret = c.at + (int)c.text.size();
+    menuQueryChanged();
+    return true;
+}
 // Clic sulla casella: il cursore va lì (shift: la selezione si allunga; dbl: la parola). true se il
 // clic era suo, e il menu resta com'è
 [[maybe_unused]] static bool menuFieldPress(int x, int y, bool shift, bool dbl) {

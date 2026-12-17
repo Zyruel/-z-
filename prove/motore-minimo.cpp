@@ -914,16 +914,7 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     case WM_APP_POPUP: onPopup((MiniPopup*)lp); return 0;
     case WM_APP_CLIPSET: { // il nome è negli appunti, o no: l'avviso è quello del motore
         std::unique_ptr<ClipSet> c((ClipSet*)lp);
-        // Ctrl+X nella casella del menu: il testo è già tolto; se gli appunti non lo prendono, torna (e la
-        // ricerca con lui). target è &UI.menu.field solo per il Taglia di quella casella
-        if (!c->skipped && !c->ok && c->target == &UI.menu.field && UI.menu.open && UI.menu.searching &&
-            UI.menu.field.text == c->after && c->at <= (int)UI.menu.field.text.size()) {
-            TextField& f = UI.menu.field;
-            f.text.insert((size_t)c->at, c->text);
-            f.anchor = c->at;
-            f.caret = c->at + (int)c->text.size();
-            menuQueryChanged();
-        }
+        menuClipRestore(*c); // Ctrl+X nella casella del menu: se gli appunti non lo prendono, il testo torna
         clipSetNotice(*c);
         return 0;
     }

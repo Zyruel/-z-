@@ -178,7 +178,7 @@ frame con la ricerca 0,05–0,06 ms, anche col menu scorso in fondo (0,07), con 
 **Il menu a comparsa** (`core/popup.cpp`): una finestra senza bordo con solo un menu, sul suo thread, con
 il suo stato (`coreStateNew`) e il ciclo `loopStep`, nata da `menuWinRun` di
 `app/z-f/launcher.cpp`. L'app fa girare `popupMenuRun(PopupMenuReq&)` su un thread (`workStart`), uno
-per volta: la richiesta ha le voci (`PopupItem`: testo, tasti, `id`, spenta, icona, percorso), il punto
+per volta (il motore lo garantisce): la richiesta ha le voci (`PopupItem`), il punto
 dello schermo, la ricerca facoltativa, `animations` e `t0` (da quando si conta il primo frame); a
 finestra chiusa `chosen` ha l'`id` scelto e l'app lo esegue sul suo thread. Ogni app include
 `core/popup.cpp`, anche prima di usarlo: `menu.cpp` e `draw.cpp` ne chiamano le funzioni.

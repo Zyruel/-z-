@@ -367,15 +367,18 @@ Se serve un componente nuovo, prima si guarda se uno esistente basta con una pic
     stanno scorrono come in ogni menu lungo;
   - **tastiera e mouse:** prende la tastiera (Su, Giù, Invio, Esc, le lettere della ricerca) e cattura
     il mouse: un clic fuori la chiude, e il rilascio degli altri pulsanti non fa niente. La chiudono
-    anche Esc, un altro tasto, un'altra finestra davanti e la scheda video persa; non si recupera;
+    anche Esc, un altro tasto (Alt+lettera compreso), un'altra finestra davanti, la scheda video persa
+    (non si recupera) e il primo piano negato da Windows (senza, la tastiera andrebbe altrove);
   - **la scelta** arriva dopo la chiusura (`PopupMenuReq::chosen`: l'`id` della voce, 0 se non ce n'è),
     sul thread che ha chiamato: lo esegue l'app lì, a finestra sparita (quella dell'app può prendere
-    il fuoco senza che il menu lo ritolga). L'app lo fa girare su un thread (`workStart`), uno per volta,
-    e riceve il risultato con `workPost`; ogni app include `core/popup.cpp`;
+    il fuoco senza che il menu lo ritolga). L'app lo fa girare su un thread (`workStart`) e riceve il
+    risultato con `workPost`; ne vive uno solo per processo (un secondo torna subito, senza aprire
+    niente); ogni app include `core/popup.cpp`;
   - **niente di quello dell'app:** nessun tooltip, nessun avviso, nessuna dissolvenza d'ingresso (quella
     della voce attiva c'è, e segue `animazioni`: `PopupMenuReq::animations`), nessun richiamo
     dell'app (il suo stato su quel thread non c'è: `UI.popupWin`). Le icone di una voce sono semplici
-    (`PopupItem::icon`: cartella, unità, spunta, file, con il percorso); i dettagli di un'app (le
+    (`PopupItem::icon`: cartella, unità, spunta, file, con il percorso; `slow` per un'unità di rete o
+    ottica); i dettagli di un'app (le
     icone del suo elenco) non ci sono;
   - **grafica:** il dispositivo del processo se c'è, se no un WARP creato per la finestra e liberato con
     lei. Il primo frame si conta dalla
