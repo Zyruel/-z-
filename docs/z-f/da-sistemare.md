@@ -69,6 +69,21 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
   Nello stesso passo, se serve: `SidebarRow::rightText` è una `std::wstring` costruita per ogni
   unità a ogni frame (dubbio: il frame misurato è uguale a prima).
 
+- [ ] **Quattro segnalazioni del `/code-review` del prompt 119, su codice dei prompt 116 e 118**
+  (non toccano il diff del 119; da correggere su `dev-core`):
+  - `sidebarOptionsHover` (`core/sidebar.cpp`) non si aggiorna quando cambia il layout o la barra
+    compare con il mouse fermo sopra ⚙: l'evidenziazione resta quella di prima fino al
+    movimento successivo (nit). Da fare: rinfrescarla in `sidebarLayout`/`sidebarShow`;
+  - `saveFailLog` (`core/settings.cpp:117`) scrive una riga a ogni salvataggio fallito, senza
+    deduplicare: con il disco pieno o la cartella non scrivibile il registro cresce a ogni cambio di
+    impostazione (nit). Da fare: una sola riga per nome finché l'esito non cambia;
+  - con la cartella dei dati vuota (`settings.cpp:132`, `fp.empty()`) il `continue` salta
+    `w.merge->done(false)`: chi aspetta l'esito non lo riceve (c'era già prima del 118). Da fare:
+    chiamarlo anche in quel ramo;
+  - `sidebarIn` (`core/sidebar.cpp:65`) si ferma a `listBottom`, quindi il piede con ⚙ non è
+    "dentro la barra": un'app che prova `x < sidebar.w` come fa oggi [z]f considererebbe barra
+    anche il piede. Da guardare quando [z]f passa a `sidebarLayout(…, true)`, prima di migrare i
+    suoi test del mouse.
 - [ ] **Lo scorrimento della barra laterale non torna nei limiti quando il contenuto si accorcia**
   (`/controllo` del prompt 094, dubbio; c'era già prima): `sidebarScrollClamp` si chiama solo
   chiudendo una sezione (`sideToggleSection`). Con la barra scorsa in fondo, togliere un preferito o
