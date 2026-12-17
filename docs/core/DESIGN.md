@@ -273,7 +273,19 @@ Se serve un componente nuovo, prima si guarda se uno esistente basta con una pic
   - una sezione senza voci può avere una **nota** in `C_DIM` (in [z]f la scorciatoia che aggiunge un
     preferito);
   - **la rotellina** scorre la barra se il contenuto non ci sta; la voce che arriva sotto il mouse
-    fermo prende l'hover.
+    fermo prende l'hover;
+  - **le opzioni sono in basso a sinistra**: ⚙ sta sempre in basso a sinistra, in ogni app che ha
+    le opzioni. Un'app che le ha lo chiede a `sidebarLayout`; una senza resta com'è:
+    - **barra in fondo** alta come le barre in fondo delle app (`UI.statusH`), `C_TABBAR` con la
+      linea `C_LINE` sopra, continua con quella delle barre in fondo; le voci finiscono sopra e la
+      barra copre ciò che scorre sotto. ⚙ a sinistra, `IC_SETTINGS` in `C_TEXT`, con il fondo
+      `C_HOVER_STRONG` in dissolvenza sotto il mouse (come i pulsanti della barra del titolo); il
+      pallino `C_ACCENT` se c'è una versione nuova pronta; il tooltip "Opzioni" con la scorciatoia
+      dell'app e, col pallino, che cosa c'è da fare;
+    - **banda** a barra nascosta: una colonna larga quanto un pulsante della barra del titolo
+      (`UI.tabH`), superficie e bordo della barra, ⚙ in fondo nello stesso punto; niente voci né
+      bordo da trascinare. In alto lo spazio è dell'app, per i pulsanti che ci disegna; il
+      contenuto dell'app comincia dopo la banda.
 - **Menu di elenco** (sottocartelle, livelli nascosti): stesso pannello del menu contestuale, con
   icona per voce; gli elementi nascosti in `C_FAINT`; l'elemento corrente già evidenziato. Se le
   voci non stanno nella finestra il menu scorre voce per voce (rotellina, frecce, PagSu/PagGiù),
