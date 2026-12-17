@@ -116,6 +116,8 @@ così i bordi cadono su pixel interi.
 - **Finestra:** nuova `WINDOW_W` × `WINDOW_H` (1000 × 680), minima `WINDOW_MIN_W` × `WINDOW_MIN_H`
   (420 × 240). Un'app che vuole altre misure le scrive nel suo `id.h`, prima di `theme.h`:
   `ZF_WINDOW_W`, `ZF_WINDOW_H`, `ZF_WINDOW_MIN_W`, `ZF_WINDOW_MIN_H` (in pixel a scala 100%).
+- **Immagini ridotte:** per punti, come glifi e icone; un'app che le vuole morbide scrive
+  `ZF_IMG_LINEAR` nel suo `id.h` (campionamento lineare di anteprima e miniature, `core/gfx.cpp`).
 - **Margine orizzontale dei contenuti:** `PAD_X` (12).
 - **Barre d'accento** (cursore, scheda attiva, barra d'uso): `EDGE` (2).
 - **Linee e bordi:** 1 px, anche ad alta risoluzione.

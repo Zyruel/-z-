@@ -3,7 +3,9 @@
 // (ZF_LOG_NAME), prima di ogni altro file; nessun altro modulo include file di sistema.
 // Altre macro che ogni app definisce per il motore: ZF_ID (il suo nome nelle classi delle finestre,
 // in id.h) e ZF_ICON (l'id della sua icona nelle risorse, prima di core/chrome.cpp). Facoltative, in
-// id.h: ZF_COLORS_APP, ZF_WINDOW_*, ZF_NOTICE_ERROR (colori d'identità, finestra, avviso d'errore: core/theme.h).
+// id.h: ZF_COLORS_APP, ZF_WINDOW_*, ZF_NOTICE_ERROR (colori d'identità, finestra, avviso d'errore: core/theme.h)
+// e ZF_IMG_LINEAR (le immagini dell'app, anteprima e miniature, campionate in modo lineare: core/gfx.cpp;
+// spenta se non definita).
 
 #ifndef UNICODE
 #define UNICODE

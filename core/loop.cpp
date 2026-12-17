@@ -106,7 +106,8 @@ static void render() {
     G.ctx->PSSetShader(G.d->ps, nullptr, 0);
     ID3D11ShaderResourceView* srvs[5] = { G.atlasSrv, G.iconSrv, G.prevSrv, G.thumbSrv[0], G.thumbSrv[1] };
     G.ctx->PSSetShaderResources(0, 5, srvs);
-    G.ctx->PSSetSamplers(0, 1, &G.d->samp);
+    ID3D11SamplerState* samps[2] = { G.d->samp, G.d->sampImg };
+    G.ctx->PSSetSamplers(0, 2, samps);
     float bf[4] = { 0, 0, 0, 0 };
     G.ctx->OMSetBlendState(G.d->blend, bf, 0xffffffff);
     G.ctx->RSSetState(G.d->rs);

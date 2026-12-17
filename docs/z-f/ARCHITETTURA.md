@@ -209,7 +209,7 @@ avviso e F12: se un file di `core/` usa qualcosa di [z]f, non compila.
 | `core/work.h` | lavoro sui thread: avvio, consegna alla finestra, liberazione alla chiusura (`ZF_WORK`, `workDrain`), generazioni; `WinLive` (`WIN_LIVE`), lo stato di una finestra che i thread possono leggere dopo la sua chiusura |
 | `core/theme.h` | colori, misure e tempi dell'interfaccia della suite con un nome per ognuno (regole d'uso in `docs/core/DESIGN.md`) |
 | `theme.h` | misure e tempi degli elementi solo di [z]f (schede, colonne dei file, profili, riquadri, anteprima, vista a icone, "Vai a", opzioni, lavoro sui file), stesso `namespace ui`; dopo `core/theme.h` |
-| `core/gfx.cpp` | D3D11: device del processo (`GDev`, con il lock del contesto), swapchain flip-model della finestra, shader, batch di quad (rettangoli, glifi, icone in un unico vertex buffer), ritaglio (`clipBegin`) |
+| `core/gfx.cpp` | D3D11: device del processo (`GDev`, con il lock del contesto), swapchain flip-model della finestra, shader, due sampler (per punti per glifi e icone, `s1` per le immagini: per punti o lineare con `ZF_IMG_LINEAR` dell'app), batch di quad (rettangoli, glifi, icone in un unico vertex buffer), ritaglio (`clipBegin`) |
 | `core/text.cpp` | glifi rasterizzati con GDI al primo uso in un atlante RGBA (ClearType), disegno del testo, casella di testo, testo negli appunti; la larghezza di un testo con le cifre più larghe (`digitsWidth`, per adattare una colonna); `textLineEnd` con i caratteri di rottura (spazio, o anche `\` per i percorsi) |
 | `core/table.h` | la tabella, i dati: `TableState` (ordine, vista, selezione, scorrimento, filtri, gruppi, ordinamento), `TableFilter`, `TableValue`, `Group`; le funzioni template sulla sorgente delle righe: `tableSort`, `tableFilterInto` (con `TableTest` per una riga sola), `tableValues`, `tableFilterText`, `tableGroupsBuild`; `TABLE_COLS` (24) è il massimo delle colonne di una tabella, ad array fissi (il tetto vero è 32: le maschere di colonna sono `uint32_t`); prima di `core/ui.h` (il menu del filtro tiene i suoi `TableValue`) |
 | `listing.cpp` | lettura delle cartelle su thread di lavoro, chiavi di ordinamento naturale |
@@ -597,6 +597,25 @@ avviso e F12: se un file di `core/` usa qualcosa di [z]f, non compila.
   altrimenti scala di grigi con lo stesso percorso.
 - **Icone e testo in un solo shader:** le icone stanno in un atlante BGRA letto dallo stesso
   shader del testo; le UV con x ≥ 1 indicano l'atlante delle icone.
+- **Due sampler (`core/gfx.cpp`, `core/loop.cpp`):** `s0`, per punti, per glifi e icone (a 1:1 è
+  quello giusto); `s1` per le immagini (anteprima, miniature della lista e della cartella: le UV con
+  x ≥ 2, `tp`, `tt`, `tq`). `s1` è per punti come `s0`, salvo che l'app scriva `ZF_IMG_LINEAR` nel
+  suo `id.h`: allora è lineare (`MIN_MAG_MIP_LINEAR`, bordi `CLAMP`) e un'immagine disegnata più
+  piccola di com'è decodificata non perde le linee sottili. Lo shader è lo stesso con e senza (lo
+  precompila fxc, che non vede `id.h`): cambia solo il sampler legato a `s1`.
+  - *Attenzione:* con il filtro lineare un atlante di miniature sbava una cella nell'altra se non
+    c'è un margine tra le celle (il bordo `CLAMP` conta solo ai lati della texture): chi accende
+    `ZF_IMG_LINEAR` per le miniature deve lasciare almeno 1 texel tra una e l'altra. Le immagini
+    sono BGRA non premoltiplicate: un'immagine con i bordi trasparenti (RGB 0 sotto alfa 0),
+    ridotta, prende un alone scuro, perché il filtro mescola anche il colore dei texel trasparenti.
+  - *Niente mipmap:* una riduzione forte (da 2:1 in su) resta a scatti anche con il lineare, perché
+    legge quattro texel del livello 0.
+  - Misurato (17/12/2026, `prove\motore-minimo.cpp --prova-avvio --prova-immagine=N`, 8 immagini di
+    2048×2048 a tutta finestra, ridotte, mediana di 5 avvii): WARP 5,04 ms di lavoro GPU per frame
+    con `s1` per punti, 6,10 con `ZF_IMG_LINEAR` (+0,13 ms per immagine, +21%); RTX 5070 Ti, 64
+    immagini a tutta finestra: 0,6 ms con punti e lineare. Il tempo CPU del frame non cambia (0,14
+    ms su WARP, 0,09 sulla GPU), né il primo frame dell'avvio (mediana di 8 avvii: 28,7 ms con il
+    secondo sampler, 30,5 senza).
 - **Un buffer di vertici per tutto il frame** (`gfx.cpp`): `quad` e `rrect` scrivono in coda in un
   buffer dinamico di `MAXQ` quadrati (16 384, 2,4 MB). A inizio frame `mapVB` lo mappa con
   `D3D11_MAP_WRITE_DISCARD`; quando la coda si svuota a metà frame (`flushQuads`: un ritaglio,

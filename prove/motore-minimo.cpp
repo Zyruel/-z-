@@ -52,6 +52,12 @@
 //     altri colori, un'altra finestra e un altro avviso d'errore con ZF_COLORS_APP, ZF_WINDOW_* e
 //     ZF_NOTICE_ERROR (prompt 121). La finestra minima (ZF_WINDOW_MIN_*) il programma non la applica
 //     (niente WM_GETMINMAXINFO): la prova prove\colori-prova.cpp ne stampa i valori
+//   - --prova-immagine[=N] (prompt 123): una texture di 2048x2048 con righe sottili nello slot
+//     dell'anteprima (G.prevTex), disegnata in alto a sinistra ridotta a 0,6, a 1:1 e dall'angolo, e con
+//     N > 0 N volte su tutta la finestra; con --prova-avvio il lavoro GPU del frame (F12 acceso) nel
+//     registro. Con /DPROVA_IMG_LINEAR (build.bat prova prove\motore-minimo.cpp /Ibuild /DPROVA_IMG_LINEAR
+//     /link /SUBSYSTEM:WINDOWS) l'app chiede ZF_IMG_LINEAR e le immagini sono campionate in modo lineare;
+//     --gpu=warp e --gpu=hw scelgono il renderer (come in [z]f)
 //   - --barra-nascosta: parte con la barra laterale nascosta (la banda), per le foto con i messaggi
 //   - --prova-avvio: dopo il primo frame 60 frame di seguito, la mediana e il 90% nel registro, poi chiude
 //   - --prova-menu=N: apre il menu con ricerca di N voci e vi scrive "voce 0" e lo cancella, due volte,
@@ -72,6 +78,9 @@
 #define ZF_TAG_RELEASE ZF_TAG
 #define ZF_ID L"z-motore-minimo"
 #define ZF_LOG_NAME L"z-motore-minimo-log.txt"
+#ifdef PROVA_IMG_LINEAR
+#define ZF_IMG_LINEAR // prompt 123: le immagini (anteprima, miniature) campionate in modo lineare (core/gfx.cpp)
+#endif
 #ifdef PROVA_COLORI_APP
 // Con /DPROVA_COLORI_APP: l'identità di un'altra app (prompt 121). Accento, selezione e errore diversi,
 // finestra più larga, avviso d'errore di 6 s; il campione in fondo (accento, errore, rettangolo di
@@ -603,6 +612,58 @@ static void drawTable(double dt) {
     tableHeadDraw(kCols, M, M, M, headBox(), UI.padX, true, -1, dt);
 }
 
+// --- --prova-immagine[=N] (prompt 123): la texture dell'anteprima (G.prevTex) con righe sottili -----
+// Un'immagine di IMG_T x IMG_T texel: a sinistra righe orizzontali di 1 texel ogni 6, a destra righe
+// diagonali di 1 texel ogni 12, tutta cornice di 1 texel. Disegnata in tre modi: ridotta a 0,6 (i tratti
+// sottili che per punti si spezzano), a 1:1 (le coordinate sui centri dei pixel: lineare e per punti
+// danno gli stessi pixel) e, con N > 0, N volte su tutta la finestra (il costo di un frame con
+// un'immagine grande, col lavoro GPU misurato: F12 acceso)
+static int g_imgProbe = -1;       // -1 spenta, altrimenti N
+static GDev* g_imgDev = nullptr;  // il device per cui G.prevTex è fatta: con l'avvio ibrido cambia
+static const int IMG_T = 2048;
+static void imgProbeTexture() {
+    if (G.prevTex && g_imgDev == G.d) return;
+    safeRelease(G.prevSrv);
+    safeRelease(G.prevTex);
+    std::vector<uint32_t> img((size_t)IMG_T * IMG_T);
+    for (int y = 0; y < IMG_T; y++)
+        for (int x = 0; x < IMG_T; x++) {
+            uint32_t c = 0xffffffffu; // bianco, BGRA opaco
+            bool left = x < IMG_T / 2;
+            if (left ? (y % 6 == 0) : ((x + y) % 12 == 0)) c = 0xff000000u;
+            if (x == 0 || y == 0 || x == IMG_T - 1 || y == IMG_T - 1) c = 0xffcc0000u;
+            img[(size_t)y * IMG_T + x] = c;
+        }
+    D3D11_TEXTURE2D_DESC td = {};
+    td.Width = td.Height = IMG_T;
+    td.MipLevels = td.ArraySize = 1;
+    td.Format = DXGI_FORMAT_B8G8R8A8_UNORM;
+    td.SampleDesc.Count = 1;
+    td.Usage = D3D11_USAGE_IMMUTABLE;
+    td.BindFlags = D3D11_BIND_SHADER_RESOURCE;
+    D3D11_SUBRESOURCE_DATA sd = { img.data(), (UINT)IMG_T * 4, 0 };
+    if (SUCCEEDED(G.dev->CreateTexture2D(&td, &sd, &G.prevTex))) G.dev->CreateShaderResourceView(G.prevTex, nullptr, &G.prevSrv);
+    if (!G.prevSrv) return; // senza texture si riprova al frame dopo
+    g_imgDev = G.d;
+    G.ctx->PSSetShaderResources(2, 1, &G.prevSrv); // il frame in corso l'ha già legata (loop.cpp): si rilega
+}
+static void imgProbeDraw(float W, float H) {
+    if (g_imgProbe < 0) return;
+    imgProbeTexture();
+    if (!G.prevSrv) return;
+    const float TS = (float)IMG_T;
+    // Un riquadro dell'immagine: tx, ty, tw, th in texel; u + 2 è la texture dell'anteprima
+    auto img = [&](float x, float y, float w, float h, float tx, float ty, float tw, float th) {
+        quad(x, y, x + w, y + h, 2.0f + tx / TS, ty / TS, 2.0f + (tx + tw) / TS, (ty + th) / TS, C_ICON);
+    };
+    for (int k = 0; k < g_imgProbe; k++) img(0, UI.tabH, W, H - UI.tabH, 0, 0, TS, TS);
+    // A sinistra in alto, in posizioni intere: 480 texel ridotti a 288 pixel (0,6), poi 64 texel a 1:1
+    // dal punto (992, 0) (a cavallo tra le righe orizzontali e le diagonali), poi 200 texel a 0,6 dall'angolo (la cornice)
+    img(40, UI.tabH + 40, 288, 288, 0, 0, 480, 480);
+    img(40 + 288 + 20, UI.tabH + 40, 64, 64, 992, 0, 64, 64);
+    img(40 + 288 + 20, UI.tabH + 40 + 64 + 20, 120, 120, 0, 0, 200, 200);
+}
+
 static void appDrawWindow(double dt, double) {
     float W = (float)G.w, H = (float)G.h;
     drawTable(dt);
@@ -685,6 +746,7 @@ static void appDrawWindow(double dt, double) {
         }
     }
 
+    imgProbeDraw(W, H);
     if (UI.showStats) drawStats(W, UI.tabH, H - UI.statusH);
     else UI.statsW = 0;
     if (UI.menu.open) drawMenu(dt);
@@ -1043,12 +1105,16 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
     for (int i = 1; __wargv && i < __argc; i++) {
         if (!wcsncmp(__wargv[i], L"--prova-menu=", 13)) menuProbe = std::max(1, _wtoi(__wargv[i] + 13));
         if (!wcscmp(__wargv[i], L"--prova-avvio")) probe = true;
+        if (!wcsncmp(__wargv[i], L"--prova-immagine", 16)) g_imgProbe = __wargv[i][16] == L'=' ? std::max(0, _wtoi(__wargv[i] + 17)) : 0;
+        if (!wcscmp(__wargv[i], L"--gpu=warp")) g_gpuPref = GPU_WARP; // le stesse opzioni di [z]f, solo per le misure
+        if (!wcscmp(__wargv[i], L"--gpu=hw")) g_gpuPref = GPU_HW;
         if (!wcscmp(__wargv[i], L"--prova-scrittura")) writeProbe = true;
         if (!wcscmp(__wargv[i], L"--chiaro")) light = true;
         if (!wcscmp(__wargv[i], L"--barra-nascosta")) noSide = true; // parte con la banda: Ctrl+B non si può mandare con i messaggi (finestra-prova.py)
     }
     d3dPreloadStart();
     enableDpiAwareness();
+    if (g_gpuPref == GPU_HW) g_hwTh = hwStart(); // solo GPU: il driver si carica subito (come in [z]f)
     themeStart();
     if (light) themeColors(true); // il tema chiaro anche con Windows scuro (qui non c'è impostazioni.txt)
     winClassRegister(inst);
@@ -1118,7 +1184,8 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
     M.panelAt = nowMs();
 
     bool first = true;
-    std::vector<double> frames, keyMs, menuFrames, scrollFrames;
+    std::vector<double> frames, keyMs, menuFrames, scrollFrames, gpuFrames;
+    if (g_imgProbe > 0) UI.showStats = true; // il lavoro GPU del frame (timestamp) con le N immagini grandi
     int menuStep = -1; // --prova-menu: -1 il menu da aprire, poi i tasti
     double probeFrom = nowMs();
     // Senza frame da forzare (avvio ibrido non ancora passato alla GPU) il ciclo dorme: il timer lo
@@ -1166,12 +1233,19 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
         if (!probe) continue;
         // Solo i frame del renderer definitivo: nell'avvio ibrido quelli di WARP e il passaggio alla
         // GPU non sono il regime (come in [z]f)
-        if (drew && (UI.switched || g_gpuPref == GPU_WARP)) frames.push_back(UI.frameMs);
+        if (drew && (UI.switched || g_gpuPref == GPU_WARP)) { frames.push_back(UI.frameMs); if (g_imgProbe > 0) gpuFrames.push_back(UI.gpuMs); }
         // Ridotta a icona non disegna, e senza GPU i frame possono non arrivare: si chiude lo stesso
         if (frames.size() >= 60 || IsIconic(UI.hwnd) || nowMs() - probeFrom > ui::PROBE_FRAME_WAIT) {
             if (!frames.empty()) { // senza frame del regime non c'è una misura da scrivere
                 hitchLog("prova avvio: frame", (unsigned)frames.size(), probeQuantile(frames, 50));
                 hitchLog("prova avvio: frame 90%", (unsigned)frames.size(), probeQuantile(frames, 90));
+            }
+            if (!gpuFrames.empty()) { // --prova-immagine=N: il lavoro GPU del frame (con F12 acceso)
+                hitchLog("prova immagine: lavoro GPU", (unsigned)g_imgProbe, probeQuantile(gpuFrames, 50));
+                hitchLog("prova immagine: lavoro GPU 90%", (unsigned)g_imgProbe, probeQuantile(gpuFrames, 90));
+                char nm[160]; // con quale scheda: 1 = WARP (software), 0 = GPU
+                WideCharToMultiByte(CP_ACP, 0, G.d->adapterName, -1, nm, (int)sizeof(nm), nullptr, nullptr);
+                hitchLog(nm, G.d->isWarp ? 1u : 0u, 0.0);
             }
             // L'icona grande del pannello è arrivata dal thread e sta nell'atlante (stato 2): il suo lato e
             // quanto ha impiegato il thread (la shell e il raster)
