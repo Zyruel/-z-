@@ -11,7 +11,6 @@
 | [108 · [z]t si aggiorna da solo, prima del suo primo rilascio](108-zt-aggiornamento.md) | pronto | — | — |
 | [111 · "Vai a": Invio aspetta l'esito della verifica del comando](111-vai-a-invio-aspetta.md) | pronto | — | — |
 | [113 · Check-up delle prestazioni di [z]f: le misure di oggi contro quelle scritte](113-checkup-prestazioni.md) | bozza | — | — |
-| [124 · Motore: gli aggiornamenti da una cartella, con la chiave dell'app](124-motore-aggiornamento-da-cartella.md) | pronto | — | — |
 | [126 · Motore: l'avviso a comparsa che non prende il fuoco](126-motore-avviso-a-comparsa.md) | bozza | — (il 125 è chiuso) | — |
 | [127 · [z]f: il launcher usa il menu a comparsa del motore](127-zf-launcher-sul-menu-del-motore.md) | bozza | — (il 125 è chiuso) | — |
 | [130 · Motore: l'icona nell'area di notifica (da `launcher.cpp`)](130-motore-icona-tray.md) | bozza | 127 | — |
@@ -19,6 +18,8 @@
 | [129 · [z]t: unisce dev-core e scrive «prova avvio: primo frame»](129-zt-primo-frame-prova-avvio.md) | pronto | — | 128 |
 
 **In sospeso:** dopo il push, manca lo sguardo di Zyruel al README di suite su GitHub.
+
+**In sospeso (124, dev-core `d49e788`):** provato solo col programma minimo (sei casi da cartella e un server, `prove\aggiornamento-cartella.py`) e con la chiave di sempre; il percorso reale da GitHub di [z]f e [z]t si prova solo con un rilascio (non lanciarlo a ridosso di uno). Non misurata una cartella su condivisione di rete. Unendo `dev-core`: in `app/z-f/main.cpp:582` il commento di `--aggiorna-da` dice «server locale», ora anche una cartella (e in [z]t, se c'è); `kUpdApi` si chiama `kUpdFixed` (nessuna app lo usava). L'errore di rete 12030 col server di prova (`da-sistemare.md`) è più di metà dei controlli su questo PC, con il codice di prima come con quello nuovo.
 
 **In sospeso (125, dev-core `b897dff`):** unendo `dev-core` ogni app deve includere `core/popup.cpp` (`menu.cpp` e `draw.cpp` ne chiamano `popupChosen` e `popupItemIcon`), anche prima di usarlo, o non compila: i prompt 128 e 129 lo fanno insieme alla chiamata a `probeFirstFrameLog`. Provato col programma minimo: il menu si apre nel punto, prende la tastiera (Esc, frecce, la ricerca), si chiude con Esc e col clic fuori; primo frame misurato (launcher 42,8 ms, menu del motore 46,5 ms, a processo spento; 11–13 ms con il processo acceso). Non provato: il clic fuori col mouse vero (provato con il messaggio alla finestra) e la scelta di una voce col clic. Le voci del launcher e la rimisura con il processo acceso sono nel 127.
 
