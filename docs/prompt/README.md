@@ -11,7 +11,6 @@
 | [108 · [z]t si aggiorna da solo, prima del suo primo rilascio](108-zt-aggiornamento.md) | pronto | — | — |
 | [111 · "Vai a": Invio aspetta l'esito della verifica del comando](111-vai-a-invio-aspetta.md) | pronto | — | — |
 | [113 · Check-up delle prestazioni di [z]f: le misure di oggi contro quelle scritte](113-checkup-prestazioni.md) | bozza | — | — |
-| [118 · Motore: una scrittura dei file dei dati non riuscita va nel registro](118-motore-scrittura-dati-nel-registro.md) | in corso · dev-core | — | — |
 | [119 · Motore: le chiavi della barra laterale solo per un'app che la compila](119-motore-chiavi-barra-laterale.md) | pronto | 118 | — |
 | [120 · Motore: il frame lento dice i suoi page fault, il registro scrive i conteggi in decimale](120-motore-registro-frame-lento.md) | pronto | — | — |
 | [121 · Motore: i colori d'identità e le misure della finestra scelti dall'app](121-motore-colori-misure-app.md) | pronto | — | — |
