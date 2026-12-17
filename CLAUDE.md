@@ -165,8 +165,8 @@ dice dove).
     che sta sotto il pannello lo dice `statsCovers`;
   - l'avvio di una finestra (`core/avvio.cpp`): `enableDpiAwareness`, `d3dPreloadStart`,
     `winClassRegister`, `winShowFirst` con `startShow` (compare senza attivarsi, `loopStep` la attiva
-    dopo il primo frame), `firstWait` per le prime letture (`FIRST_WAIT`), `probeQuantile` per
-    `--prova-avvio`;
+    dopo il primo frame), `firstWait` per le prime letture (`FIRST_WAIT`), `probeQuantile` e
+    `probeFirstFrameLog` («primo frame», dal `main`) per `--prova-avvio`;
   - la cornice (`core/chrome.cpp`): area non client, – □ ×, menu di sistema, icona della finestra;
     i punti della barra del titolo che sono dell'app li dice `appTitleHit`;
   - le finestre del processo (`core/windows.cpp`): `winsEach`, le impostazioni alle altre con
