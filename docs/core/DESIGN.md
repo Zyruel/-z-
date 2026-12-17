@@ -256,7 +256,9 @@ Se serve un componente nuovo, prima si guarda se uno esistente basta con una pic
     quello che lascia l'app; ricordata in `impostazioni.txt` (`barra_laterale_larghezza`), per
     finestra. Il bordo si trascina con il gesto dei bordi della tabella (fascia `COL_GRIP` per lato,
     cursore ↔, Esc torna a prima, si salva al rilascio); doppio clic: la larghezza predefinita;
-  - **si nasconde** (in [z]f ▯ e la sua scorciatoia): `barra_laterale`, per finestra;
+  - **si nasconde** (in [z]f ▯ e la sua scorciatoia): `barra_laterale`, per finestra. Questa e
+    `barra_laterale_larghezza` ci sono in `impostazioni.txt` solo in un'app che ha la barra laterale
+    del motore;
   - **titolo di sezione** alto `SIDE_SECTION_H` righe: il nome in `C_DIM` (`C_TEXT` sotto il mouse)
     e a destra la freccia ˅ (aperta) o › (chiusa) in `C_FAINT` (`C_DIM` sotto il mouse); il clic
     apre e chiude, e l'app lo ricorda. La stessa colonna delle frecce serve a una voce che apre un

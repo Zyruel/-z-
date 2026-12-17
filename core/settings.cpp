@@ -10,11 +10,19 @@
 //   animazioni=1           0: niente animazioni (tutto cambia di colpo)
 //   barra_laterale=1       0: la barra laterale nascosta (della finestra, non mandata alle altre)
 //   barra_laterale_larghezza=210  la sua larghezza in pixel a scala 100% (della finestra)
+//                          le due solo se l'app compila core/sidebar.cpp (ZF_SIDEBAR): in un'altra,
+//                          una riga rimasta nel file va all'app come ogni chiave che non conosce e
+//                          sparisce al primo salvataggio
 //   aggiornamenti=1        0: niente controllo automatico degli aggiornamenti (in [z]f il clic sull'icona accanto alla versione, nelle opzioni, controlla lo stesso)
 //   aggiornamenti_beta=1   anche le beta; senza la riga: sì se la versione in uso è una beta
 //   aggiornamenti_ultimo=0 ultimo controllo degli aggiornamenti (secondi dal 1970): uno al giorno
 // Il file lo legge l'app su un thread (il thread UI non tocca il disco) e lo dà a settingsLoaded; si
 // salva su un thread a parte, scrivendo un file temporaneo e rinominandolo.
+
+// Per core/sidebar.cpp, che lo trova già definito se è incluso dopo (#error): le chiavi della barra
+// laterale in settingsText e settingsApply dipendono da ZF_SIDEBAR, e un ordine sbagliato le toglierebbe
+// in silenzio
+#define ZF_SETTINGS_INCLUDED
 
 // %APPDATA%\<ZF_ID>: in [z]f z-f, o z-f-dev per la build di prova
 static std::wstring zfDataPath(const wchar_t* name) {
@@ -286,9 +294,11 @@ static std::string settingsText(std::string* shared = nullptr) {
     settingsPut(d, shared, "carattere", toUtf8(F.face));
     settingsPut(d, shared, "tema", toUtf8(kThemeKeys[UI.theme]));
     settingsPut(d, shared, "animazioni", b(UI.animations));
+#ifdef ZF_SIDEBAR
     // La barra laterale è della finestra (DESIGN §7): solo in d, non alle altre finestre
     settingsPut(d, nullptr, "barra_laterale", b(UI.sidebar.visible));
     settingsPut(d, nullptr, "barra_laterale_larghezza", std::to_string(lroundf(UI.sidebar.width)));
+#endif
     appSettingsText(d, shared);
     settingsPut(d, shared, "aggiornamenti", b(UI.updAuto));
     if (UI.updBeta >= 0) settingsPut(d, shared, "aggiornamenti_beta", b(UI.updBeta != 0));
@@ -357,11 +367,13 @@ static bool settingsApply(const std::vector<std::wstring>& lines) {
             for (int t = 0; t < THEME_COUNT; t++) if (v == kThemeKeys[t]) UI.theme = t;
         }
         else if (k == L"animazioni") UI.animations = v != L"0";
+#ifdef ZF_SIDEBAR
         else if (k == L"barra_laterale") UI.sidebar.visible = v != L"0";
         else if (k == L"barra_laterale_larghezza") { // oltre COL_MAX, un numero scritto a mano sbagliato
             int n = _wtoi(v.c_str());
             if (n >= (int)ui::SIDE_MIN && n <= (int)ui::COL_MAX) UI.sidebar.width = (float)n;
         }
+#endif
         else if (k == L"aggiornamenti") UI.updAuto = v != L"0";
         else if (k == L"aggiornamenti_beta") UI.updBeta = v == L"1" ? 1 : v == L"0" ? 0 : -1;
         else if (k == L"aggiornamenti_ultimo") UI.updLast = _wtoi64(v.c_str());
