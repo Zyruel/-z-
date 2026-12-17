@@ -1,5 +1,5 @@
 # 121 · Motore: i colori d'identità e le misure della finestra scelti dall'app
-Stato: pronto · Dopo: — · In parallelo con: — · Esecuzione: Sonnet, sforzo alto · Ramo: dev-core, in `-z-\.claude\worktrees\core`
+Stato: in corso · Dopo: — · In parallelo con: — · Esecuzione: Sonnet, sforzo alto · Ramo: dev-core, in `-z-\.claude\worktrees\core`
 
 ## Obiettivo
 Un'app sceglie, senza toccare `core/theme.h`, i suoi colori d'identità (accento, selezione, errore)
