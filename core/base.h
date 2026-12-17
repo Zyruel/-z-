@@ -2,7 +2,8 @@
 // RGBA, i messaggi interni del motore. Lo include il .cpp di ogni app subito dopo il suo id.h
 // (ZF_LOG_NAME), prima di ogni altro file; nessun altro modulo include file di sistema.
 // Altre macro che ogni app definisce per il motore: ZF_ID (il suo nome nelle classi delle finestre,
-// in id.h) e ZF_ICON (l'id della sua icona nelle risorse, prima di core/chrome.cpp).
+// in id.h) e ZF_ICON (l'id della sua icona nelle risorse, prima di core/chrome.cpp). Facoltative, in
+// id.h: ZF_COLORS_APP, ZF_WINDOW_*, ZF_NOTICE_ERROR (colori d'identità, finestra, avviso d'errore: core/theme.h).
 
 #ifndef UNICODE
 #define UNICODE

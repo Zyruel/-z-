@@ -575,7 +575,10 @@ avviso e F12: se un file di `core/` usa qualcosa di [z]f, non compila.
 - **Tema** (`theme.h`, `core/settings.cpp`):
   - i colori sono una tabella sola, `ZF_COLORS`, con il valore scuro e quello chiaro di ogni
     colore sulla stessa riga; i nomi `C_*` sono variabili che `themeColors` riempie con la colonna
-    del tema in uso;
+    del tema in uso; `C_MARQUEE`, `C_SEL_EDGE_PARENT` e `C_ACCENT_60` non sono nella tabella: li
+    calcola `themeColors` dal loro colore base con un'alfa propria. Un'app cambia i suoi colori
+    d'identità con `ZF_COLORS_APP(X)` e la finestra con `ZF_WINDOW_*` nel suo `id.h` (DESIGN comune
+    §2 e §3; `prove\colori-prova.cpp` ne stampa i valori, per confrontare due versioni del motore);
   - `themeApply` sceglie: `tema=scuro` o `chiaro`, oppure `sistema` (predefinito), che legge
     `AppsUseLightTheme` in HKCU. Si applica prima di creare la finestra (il fondo che GDI disegna
     prima di D3D è già giusto), all'arrivo di `impostazioni.txt`, dalle opzioni e a

@@ -47,6 +47,19 @@ e cambia tutto subito, anche la cornice e il menu completo di Windows.
   barre un po' più scure; gli stati del mouse (`C_HOVER`, `C_HOVER_STRONG`, `C_HOVER_PANEL`) sono
   nero trasparente, così si vedono uguali su sfondo, barre e barra laterale.
 - I contrasti scritti qui sotto sono del tema scuro.
+- **Quali colori sono dell'app.** Solo i colori d'identità: accento (`C_ACCENT`), selezione
+  (`C_SEL`, `C_SEL_HOVER`, `C_SEL_EDGE`, `C_SEL_TEXT`, e `C_DIM_SEL` che gli sta sopra) ed errore
+  (`C_ERR`). Un'app li cambia nel suo `id.h`, prima di `theme.h`, con `ZF_COLORS_APP(X)`, nella
+  forma di `ZF_COLORS` e con gli stessi nomi (un nome che non c'è non compila; senza la macro nulla
+  cambia). Superfici, testo e stati del mouse restano comuni a tutta la suite: un'app che li vuole
+  cambiare lo propone a parte.
+- **I colori derivati** (`C_MARQUEE`, `C_SEL_EDGE_PARENT`, `C_ACCENT_60`) non si scrivono mai:
+  `themeColors` li calcola da `C_SEL_EDGE` e `C_ACCENT` con la loro alfa, quindi seguono il colore
+  dell'app, e una riga di `ZF_COLORS_APP` che li nomina viene sovrascritta.
+- **Chi cambia i colori ricontrolla i contrasti** scritti qui: `C_SEL` e `C_DIM_SEL` (5,4:1 sopra
+  `C_SEL`), `C_ACCENT` su `C_BG` e su `C_INPUT`; il pallino `C_KNOB_ON` sul fondo `C_ACCENT` non è
+  dell'app, e se non regge con il suo accento lo propone a parte. L'errore non ha il tono
+  dell'accento: si legge per il colore (spazio quasi esaurito, voci non raggiungibili).
 
 | Nome | Uso |
 |---|---|
@@ -100,6 +113,9 @@ così i bordi cadono su pixel interi.
   l'unità verticale di tutto:
   - righe della lista, voci di menu, voci della barra laterale, intestazione e barra di stato sono alte una riga;
   - la barra del percorso è alta `PATH_BAR` (1,45) righe, la barra delle schede `TAB_BAR` (1,35).
+- **Finestra:** nuova `WINDOW_W` × `WINDOW_H` (1000 × 680), minima `WINDOW_MIN_W` × `WINDOW_MIN_H`
+  (420 × 240). Un'app che vuole altre misure le scrive nel suo `id.h`, prima di `theme.h`:
+  `ZF_WINDOW_W`, `ZF_WINDOW_H`, `ZF_WINDOW_MIN_W`, `ZF_WINDOW_MIN_H` (in pixel a scala 100%).
 - **Margine orizzontale dei contenuti:** `PAD_X` (12).
 - **Barre d'accento** (cursore, scheda attiva, barra d'uso): `EDGE` (2).
 - **Linee e bordi:** 1 px, anche ad alta risoluzione.
@@ -229,7 +245,8 @@ Se serve un componente nuovo, prima si guarda se uno esistente basta con una pic
     un'icona alla volta; finché non arriva dal thread non si disegna niente.
 - **Avvisi** (`notice`, disegnati da `drawNotice` in `core/notice.h`): una riga a sinistra nella
   barra di stato.
-  - informazione in `C_ACCENT` per 2,5 s, errore in `C_ERR` per 4 s;
+  - informazione in `C_ACCENT` per 2,5 s, errore in `C_ERR` per 4 s (un'app cambia l'errore con
+    `ZF_NOTICE_ERROR`, in ms, nel suo `id.h`);
   - un avviso può avere un'icona prima del testo (`IC_*`, per ciò che il font del testo non ha: lo
     scudo `IC_SHIELD` dei diritti di amministratore): larga quanto l'altezza del testo e centrata
     nella barra come le icone della barra di stato, dello stesso colore del testo, che la segue a

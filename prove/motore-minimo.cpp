@@ -41,6 +41,12 @@
 //   - in fondo alla barra laterale la sua barra con ⚙ (una opzione finta: Ctrl+, o il clic mostrano un
 //     avviso; il tooltip ha la scorciatoia), e a barra nascosta la banda stretta con ⚙ in fondo
 //   - F12: il pannello delle statistiche del motore (i peggiori ripartono da zero)
+//   - in fondo a destra il campione dei colori d'identità: "Accento" in C_ACCENT, "Errore" in C_ERR e un
+//     rettangolo di selezione (C_MARQUEE con il contorno C_SEL_EDGE). Con /DPROVA_COLORI_APP (build.bat
+//     prova prove\motore-minimo.cpp /Ibuild /DPROVA_COLORI_APP /link /SUBSYSTEM:WINDOWS) l'app sceglie
+//     altri colori, un'altra finestra e un altro avviso d'errore con ZF_COLORS_APP, ZF_WINDOW_* e
+//     ZF_NOTICE_ERROR (prompt 121). La finestra minima (ZF_WINDOW_MIN_*) il programma non la applica
+//     (niente WM_GETMINMAXINFO): la prova prove\colori-prova.cpp ne stampa i valori
 //   - --barra-nascosta: parte con la barra laterale nascosta (la banda), per le foto con i messaggi
 //   - --prova-avvio: dopo il primo frame 60 frame di seguito, la mediana e il 90% nel registro, poi chiude
 //   - --prova-scrittura: niente finestra; salva impostazioni.txt (saveDataAsync, saveFlush), scrive il registro
@@ -58,6 +64,22 @@
 #define ZF_TAG_RELEASE ZF_TAG
 #define ZF_ID L"z-motore-minimo"
 #define ZF_LOG_NAME L"z-motore-minimo-log.txt"
+#ifdef PROVA_COLORI_APP
+// Con /DPROVA_COLORI_APP: l'identità di un'altra app (prompt 121). Accento, selezione e errore diversi,
+// finestra più larga, avviso d'errore di 6 s; il campione in fondo (accento, errore, rettangolo di
+// selezione) e la riga corrente nella tabella li mostrano. Senza, il programma è quello di sempre
+#define ZF_COLORS_APP(X) \
+    X(C_ACCENT,   rgba(0x3d, 0xd6, 0x8c),        rgba(0x0a, 0x7d, 0x4c)) \
+    X(C_SEL,      rgba(0x1c, 0x4a, 0x38),        rgba(0xcc, 0xf0, 0xdf)) \
+    X(C_SEL_HOVER, rgba(0x23, 0x5c, 0x45),       rgba(0xb8, 0xe6, 0xd2)) \
+    X(C_SEL_EDGE, rgba(0x3d, 0xd6, 0x8c),        rgba(0x0a, 0x7d, 0x4c)) \
+    X(C_ERR,      rgba(0xff, 0x9a, 0x3c),        rgba(0xb3, 0x5a, 0x00))
+#define ZF_WINDOW_W 1280
+#define ZF_WINDOW_H 760
+#define ZF_WINDOW_MIN_W 560
+#define ZF_WINDOW_MIN_H 320
+#define ZF_NOTICE_ERROR 6000
+#endif
 #define ZF_ICON 1 // nessuna risorsa: Windows lascia la sua icona generica
 
 #include "../core/base.h"
@@ -610,6 +632,20 @@ static void appDrawWindow(double dt, double) {
     drawBarBand(M.listX, W, y0, UI.statusH);
     tableFilterBarDraw(M, M, M, M.listR, y0, dt, M.loaded, false);
     if (nowMs() < M.note.until) drawNotice(M.listR + UI.padX, y0, UI.statusH, W - UI.padX, M.note);
+    else {
+        // Il campione dei colori d'identità (quelli che un'app sceglie con ZF_COLORS_APP, core/theme.h):
+        // accento, errore e un rettangolo di selezione (C_MARQUEE e C_SEL_EDGE), a destra della barra
+        float bw = UI.rowH * 2.5f, bh = UI.statusH - px(ui::GAP_M);
+        float bx = W - UI.padX - bw, by = y0 + floorf((UI.statusH - bh) * 0.5f);
+        float ex = bx - px(ui::GAP_L), ay = y0 + floorf((UI.statusH - F.lineH) * 0.5f);
+        float ax = ex - (float)textWidth(L"Errore", 6) - px(ui::GAP_L) - (float)textWidth(L"Accento", 7);
+        float filterW = std::min(px(ui::FILTER_W), (W - M.listR) * ui::FILTER_MAX); // il campo del filtro, a sinistra
+        if (ax > M.listR + UI.padX + filterW + px(ui::GAP_L)) { // il campione solo se c'è posto accanto
+            drawMarqueeRect(bx, by, bw, bh);
+            drawTextRight(M.listR, ex, ay, L"Errore", 6, C_ERR);
+            drawTextRight(M.listR, ax + (float)textWidth(L"Accento", 7), ay, L"Accento", 7, C_ACCENT);
+        }
+    }
 
     if (UI.showStats) drawStats(W, UI.tabH, H - UI.statusH);
     else UI.statsW = 0;
