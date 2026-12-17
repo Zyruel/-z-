@@ -12,13 +12,15 @@
 | [111 · "Vai a": Invio aspetta l'esito della verifica del comando](111-vai-a-invio-aspetta.md) | pronto | — | — |
 | [113 · Check-up delle prestazioni di [z]f: le misure di oggi contro quelle scritte](113-checkup-prestazioni.md) | bozza | — | — |
 | [124 · Motore: gli aggiornamenti da una cartella, con la chiave dell'app](124-motore-aggiornamento-da-cartella.md) | pronto | — | — |
-| [125 · Motore: il menu a comparsa fuori dalla finestra (da `launcher.cpp`)](125-motore-menu-a-comparsa.md) | pronto | — (il 122 è chiuso) | — |
-| [126 · Motore: l'avviso a comparsa che non prende il fuoco](126-motore-avviso-a-comparsa.md) | bozza | 125 | — |
-| [127 · [z]f: il launcher usa il menu a comparsa del motore](127-zf-launcher-sul-menu-del-motore.md) | bozza | 125 | — |
+| [126 · Motore: l'avviso a comparsa che non prende il fuoco](126-motore-avviso-a-comparsa.md) | bozza | — (il 125 è chiuso) | — |
+| [127 · [z]f: il launcher usa il menu a comparsa del motore](127-zf-launcher-sul-menu-del-motore.md) | bozza | — (il 125 è chiuso) | — |
+| [130 · Motore: l'icona nell'area di notifica (da `launcher.cpp`)](130-motore-icona-tray.md) | bozza | 127 | — |
 | [128 · [z]f: unisce dev-core e scrive «prova avvio: primo frame»](128-zf-primo-frame-prova-avvio.md) | pronto | — | 129 |
 | [129 · [z]t: unisce dev-core e scrive «prova avvio: primo frame»](129-zt-primo-frame-prova-avvio.md) | pronto | — | 128 |
 
 **In sospeso:** dopo il push, manca lo sguardo di Zyruel al README di suite su GitHub.
+
+**In sospeso (125, dev-core `b897dff`):** unendo `dev-core` ogni app deve includere `core/popup.cpp` (`menu.cpp` e `draw.cpp` ne chiamano `popupChosen` e `popupItemIcon`), anche prima di usarlo, o non compila: i prompt 128 e 129 lo fanno insieme alla chiamata a `probeFirstFrameLog`. Provato col programma minimo: il menu si apre nel punto, prende la tastiera (Esc, frecce, la ricerca), si chiude con Esc e col clic fuori; primo frame misurato (launcher 42,8 ms, menu del motore 46,5 ms, a processo spento; 11–13 ms con il processo acceso). Non provato: il clic fuori col mouse vero (provato con il messaggio alla finestra) e la scelta di una voce col clic. Le voci del launcher e la rimisura con il processo acceso sono nel 127.
 
 **In sospeso (123, dev-core `78ecff6`):** `ZF_IMG_LINEAR` è spenta in [z]f e [z]t (scelta di Zyruel il 17/12/2026); unendo `dev-core` le app compilano senza cambiare niente (nessuna lega i sampler da sé). Non verificato su [z]f vero: due catture (lista a icone, anteprima di un'immagine) prima e dopo l'unione, da fare nei prompt 128 e 129 o alla prima unione; nel programma minimo le catture sono identiche pixel per pixel. Accenderla è un'idea (`docs/z-f/idee.md`, «Miniature e anteprima morbide quando sono ridotte»).
 

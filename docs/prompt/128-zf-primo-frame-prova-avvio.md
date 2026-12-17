@@ -16,7 +16,10 @@ prima unire `dev-core` (24 commit che `dev-zf` non ha).
 «Prova d'avvio» (quella dell'aiuto del motore, da aggiornare).
 
 ## Da fare
-Si lavora in `-z-\.claude\worktrees\z-f`, ramo `dev-zf` (oggi `9d66d1b`, pulito).
+Si lavora in `-z-\.claude\worktrees\z-f`, ramo `dev-zf` (oggi `9d66d1b`, pulito). **Dal 125 (dev-core
+`b897dff`):** `core/menu.cpp` e `core/draw.cpp` chiamano `popupChosen` e `popupItemIcon`, che stanno in
+`core/popup.cpp`: `app/z-f/z-f.cpp` deve includerlo (dopo `core/stato.cpp`, come nel programma minimo
+`prove/motore-minimo.cpp`), anche se il launcher lo userà solo con il 127.
 1. `git merge dev` se `dev` è avanti, poi `git merge dev-core`. Con `git merge-tree` l'unico conflitto è in
    `docs/z-f/da-sistemare.md` (verificato): si tengono le voci di tutti e due i rami. Gli altri file si uniscono da
    soli.

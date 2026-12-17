@@ -16,7 +16,10 @@ ha lasciato alle app. [z]t scrive già `UI.stMain = winAgeMs()` all'inizio del `
 sull'avvio e su `--prova-avvio` (riga 239 e vicine).
 
 ## Da fare
-Si lavora in `-z-\.claude\worktrees\z-t`, ramo `dev-zt` (oggi `4fabdcf`, pulito).
+Si lavora in `-z-\.claude\worktrees\z-t`, ramo `dev-zt` (oggi `4fabdcf`, pulito). **Dal 125 (dev-core
+`b897dff`):** `core/menu.cpp` e `core/draw.cpp` chiamano `popupChosen` e `popupItemIcon`, che stanno in
+`core/popup.cpp`: il file unico di [z]t deve includerlo (dopo `core/stato.cpp`, come nel programma
+minimo `prove/motore-minimo.cpp`), anche se [z]t non apre menu a comparsa.
 1. `git merge dev` se `dev` è avanti, poi `git merge dev-core`. Con `git merge-tree` i conflitti sono in
    `docs/z-f/da-sistemare.md` e `prove/da-verificare.md` (verificato): si tengono le voci di tutti e due i rami.
 2. L'unione porta il richiamo nuovo `appMenuQuery` (`core/app-richiami.h:56`): senza una definizione l'app non
