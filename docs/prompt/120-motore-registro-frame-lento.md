@@ -1,5 +1,5 @@
 # 120 · Motore: il frame lento dice i suoi page fault, il registro scrive i conteggi in decimale
-Stato: pronto · Dopo: — · In parallelo con: — · Esecuzione: Sonnet, sforzo alto · Ramo: dev-core, in `-z-\.claude\worktrees\core`
+Stato: in corso · Dopo: — · In parallelo con: — · Esecuzione: Sonnet, sforzo alto · Ramo: dev-core, in `-z-\.claude\worktrees\core`
 
 ## Obiettivo
 Sotto ogni «frame lento» del registro c'è una riga con i page fault del processo avuti durante quel
