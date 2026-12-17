@@ -1,5 +1,5 @@
 # 118 · Motore: una scrittura dei file dei dati non riuscita va nel registro
-Stato: pronto · Dopo: — · In parallelo con: — · Esecuzione: Sonnet, sforzo alto · Ramo: dev-core, in `-z-\.claude\worktrees\core`
+Stato: in corso · Dopo: — · In parallelo con: — · Esecuzione: Sonnet, sforzo alto · Ramo: dev-core, in `-z-\.claude\worktrees\core`
 
 ## Obiettivo
 Quando `saveThread` non riesce a scrivere un file dei dati (`impostazioni.txt`, o uno che l'app
