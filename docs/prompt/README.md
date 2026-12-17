@@ -11,14 +11,15 @@
 | [108 · [z]t si aggiorna da solo, prima del suo primo rilascio](108-zt-aggiornamento.md) | pronto | — | — |
 | [111 · "Vai a": Invio aspetta l'esito della verifica del comando](111-vai-a-invio-aspetta.md) | pronto | — | — |
 | [113 · Check-up delle prestazioni di [z]f: le misure di oggi contro quelle scritte](113-checkup-prestazioni.md) | bozza | — | — |
-| [120 · Motore: il frame lento dice i suoi page fault, il registro scrive i conteggi in decimale](120-motore-registro-frame-lento.md) | in corso | — | — |
-| [123 · Motore: le immagini dell'app con il campionamento lineare](123-motore-immagini-campionamento-lineare.md) | pronto | 120 | — |
+| [123 · Motore: le immagini dell'app con il campionamento lineare](123-motore-immagini-campionamento-lineare.md) | pronto | — (il 120 è chiuso) | — |
 | [124 · Motore: gli aggiornamenti da una cartella, con la chiave dell'app](124-motore-aggiornamento-da-cartella.md) | pronto | — | — |
 | [125 · Motore: il menu a comparsa fuori dalla finestra (da `launcher.cpp`)](125-motore-menu-a-comparsa.md) | pronto | — (il 122 è chiuso) | — |
 | [126 · Motore: l'avviso a comparsa che non prende il fuoco](126-motore-avviso-a-comparsa.md) | bozza | 125 | — |
 | [127 · [z]f: il launcher usa il menu a comparsa del motore](127-zf-launcher-sul-menu-del-motore.md) | bozza | 125 | — |
 
 **In sospeso:** dopo il push, manca lo sguardo di Zyruel al README di suite su GitHub.
+
+**In sospeso (120, dev-core `81e6ced`):** il motore ha `probeFirstFrameLog` («prova avvio: primo frame», dal `main`): lo chiamino `app/z-f/main.cpp` e il `main` di [z]t, uno per ramo, dopo «prova avvio: contenuto». Dove le parole dicono ancora «CPU» per il tempo di un frame, ora trascorso: `app/z-f/tooltip.cpp:458` (riga «frame» di F12, l'etichetta del motore non ha più «(CPU)»), `.claude/skills/prova/SKILL.md` (righe 314 e 727), `prove/avvio-confronto.sh:13`, `prove/avvio.bat:6`, e in `CLAUDE.md` («avvio di una finestra») va nominato `probeFirstFrameLog` accanto a `probeQuantile`. Non misurato: la chiamata costa 0,23 µs a frame, il «prima/dopo» sul frame a regime sta sotto la risoluzione del registro.
 
 **In sospeso (122, dev-core `efdbba0`):** unendo `dev-core`, `dev-zf` e `dev-zt` aggiungono `static void appMenuQuery() {}` (richiamo nuovo di `core/app-richiami.h`) o non compilano; se un'app accende la ricerca di un menu (`menu.search = true`) usa `menuCount()` e non `items.size()` nel confronto «il menu scorre» (in [z]f `input.cpp`, la rotellina, e `launcher.cpp`) e dà a `menuChar`, `menuInsert` e `menuFieldPress` i messaggi (`ARCHITETTURA`, «Il menu con la casella di ricerca»). Mancano, di Zyruel: lo sguardo al menu (`motore-minimo`, Ctrl+K) e la scelta sull'altezza che segue le voci (`locale/idee.md`).
 
