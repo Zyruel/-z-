@@ -3504,7 +3504,16 @@ e la regola di scrittura in `.claude/rules/z-f.md`, "File di [z]f").
   - un file che scrivono anche le altre finestre passa a `saveDataAsync` una funzione `merge`, che
     prepara il testo sul thread di scrittura dal file riletto (`profili.txt`,
     `profilesMake`/`profilesDone`). `readDataLines` può dire se ha letto tutto il file (`whole`):
-    un pezzo non vale per chi lo riscrive.
+    un pezzo non vale per chi lo riscrive;
+  - un file non scritto (creazione o scrittura che falliscono, scrittura corta, rinomina fallita,
+    dopo `SAVE_TRIES` per i rifiuti d'accesso, cartella dei dati assente) lascia una riga nel
+    registro, `saveFailLog`: "<file> non scritto" e il codice di `GetLastError()` preso subito,
+    prima di `CloseHandle` (0 per la scrittura corta senza errore o per la cartella assente). Una
+    riga per file e per tentativo. Un `MergeWrite` che decide di non scrivere non è un errore;
+    niente `notice()`, il thread di scrittura non tocca la finestra;
+  - a fine processo la riga di `saveFlush` esce con il `logFlush` che l'app chiama subito dopo
+    (in [z]f `main.cpp`). Nel programma minimo `--prova-scrittura` salva `impostazioni.txt` e
+    chiude, per vedere la riga con il file in sola lettura.
 - **Le impostazioni** di `impostazioni.txt`, modificabili anche a mano: `dimensione`, `carattere`,
   `barra_laterale`, `barra_laterale_larghezza`, `barra_tempi`, `tema` (`sistema`, `scuro` o
   `chiaro`), `animazioni`, `preferiti_aperti`, `unita_aperte`, `colonne` (quelle mostrate),

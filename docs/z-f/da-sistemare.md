@@ -23,6 +23,11 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
 
 ## Da correggere
 
+- [ ] **`saveThread`, cartella dei dati assente con una scrittura `MergeWrite`** (`core/settings.cpp`,
+  `/code-review` del prompt 118; il codice c'era già). Con `zfDataPath` vuoto il ramo salta senza
+  chiamare `w.merge->done(false)`: chi aspetta l'esito (in [z]f `profilesDone`, `profili.txt`) non
+  sa che non si è scritto e può credere le modifiche salvate. Da guardare con `profilesDone`: se
+  accetta un `done(false)` senza `make`, basta chiamarlo prima del `continue`.
 - [ ] **Il launcher, prima che esca** (`/controllo` del rilascio 1.0.0-beta.14; nella versione
   pubblicata l'opzione è nascosta, `kIconAutoShown`):
   - `iconStart` (`launcher.cpp`) conta i giri da 10 ms invece del tempo: con `Sleep(10)` a passi di

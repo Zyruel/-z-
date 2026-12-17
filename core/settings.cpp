@@ -102,6 +102,15 @@ static void saveTmpSweep(const std::wstring& fp) {
     FindClose(f);
 }
 
+// Una scrittura persa lascia una riga nel registro (nome del file, codice di Windows nel campo
+// numerico): senza, l'utente se ne accorge al prossimo avvio, quando un'impostazione non c'è. Non un
+// notice(): da un thread di scrittura non si tocca la finestra. Il registro lo scrive il suo thread;
+// all'uscita le righe arrivano dopo saveFlush con il logFlush che l'app chiama subito dopo.
+static void saveFailLog(const std::wstring& name, DWORD err) {
+    std::string what = toUtf8(name) + " non scritto"; // oltre 22 caratteri la colonna si allarga, non si taglia
+    hitchLog(what.c_str(), err, 0);
+}
+
 // flush (non nullo): saveFlush, sul thread UI all'uscita: lì niente pulizia dei temporanei, una
 // lettura della cartella in più (ARCHITETTURA, "Regole comuni del codice"); la fa la prossima scrittura, in un altro processo
 static DWORD WINAPI saveThread(void* flush) {
@@ -112,7 +121,7 @@ static DWORD WINAPI saveThread(void* flush) {
     LeaveCriticalSection(&g_saveLock);
     for (const PendingWrite& w : todo) {
         std::wstring fp = zfDataPath(w.name.c_str());
-        if (fp.empty()) continue;
+        if (fp.empty()) { saveFailLog(w.name, 0); continue; } // niente cartella dei dati: nessun codice di Windows da dire
         bool write = true;
         std::string merged = w.merge ? w.merge->make(write) : std::string();
         if (!write) continue;
@@ -122,17 +131,23 @@ static DWORD WINAPI saveThread(void* flush) {
         // (in [z]f profili.txt) non si contendono lo stesso .tmp
         std::wstring tmp = fp + L"." + std::to_wstring(GetCurrentProcessId()) + L".tmp";
         HANDLE h = CreateFileW(tmp.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, 0, nullptr);
-        DWORD n = 0;
-        bool ok = h != INVALID_HANDLE_VALUE && WriteFile(h, data.data(), (DWORD)data.size(), &n, nullptr) && n == data.size();
-        if (h != INVALID_HANDLE_VALUE) CloseHandle(h);
+        DWORD n = 0, err = 0; // err: il codice di Windows del primo passo fallito (0: una scrittura corta senza errore)
+        bool ok = false;
+        if (h == INVALID_HANDLE_VALUE) err = GetLastError();
+        else {
+            BOOL wrote = WriteFile(h, data.data(), (DWORD)data.size(), &n, nullptr);
+            if (!wrote) err = GetLastError(); // subito, prima di CloseHandle: lo azzererebbe
+            ok = wrote && n == data.size();
+            CloseHandle(h);
+        }
         // Mai un file a metà. Se un'altra finestra lo sta leggendo proprio adesso la rinomina può
         // fallire: si riprova (è un thread, l'attesa non tocca l'interfaccia)
         for (int t = 0; ok && !MoveFileExW(tmp.c_str(), fp.c_str(), MOVEFILE_REPLACE_EXISTING); t++) {
             DWORD e = GetLastError();
-            if (t + 1 >= ui::SAVE_TRIES || (e != ERROR_ACCESS_DENIED && e != ERROR_SHARING_VIOLATION)) ok = false;
+            if (t + 1 >= ui::SAVE_TRIES || (e != ERROR_ACCESS_DENIED && e != ERROR_SHARING_VIOLATION)) { ok = false; err = e; }
             else Sleep(ui::SAVE_RETRY);
         }
-        if (!ok) DeleteFileW(tmp.c_str());
+        if (!ok) { DeleteFileW(tmp.c_str()); saveFailLog(w.name, err); }
         if (w.merge) w.merge->done(ok);
         if (!flush) saveTmpSweep(fp);
     }

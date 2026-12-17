@@ -58,6 +58,10 @@ meglio o in modo diverso) e **Correzioni** (errori sistemati). Una parte senza v
   controllo prima della risposta, nelle opzioni delle altre l'anello girava senza fine, i clic
   sull'icona non facevano niente e il controllo di ogni giorno non ripartiva fino al riavvio di
   [z]f. Ora la risposta arriva lo stesso, e si può controllare di nuovo da qualunque finestra.
+- **Un'impostazione non salvata lascia traccia:** se un file dei dati (`impostazioni.txt` e gli
+  altri) non si riesce a scrivere (disco pieno, un antivirus che lo tiene aperto, il file in sola
+  lettura), prima non restava niente e l'impostazione mancava al riavvio dopo. Ora
+  `build\z-f-log.txt` ha la riga "<file> non scritto" con il codice d'errore di Windows.
 
 ## 1.0.0-beta.13 (dicembre 2026)
 

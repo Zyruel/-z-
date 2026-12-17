@@ -43,7 +43,10 @@
 //   - F12: il pannello delle statistiche del motore (i peggiori ripartono da zero)
 //   - --barra-nascosta: parte con la barra laterale nascosta (la banda), per le foto con i messaggi
 //   - --prova-avvio: dopo il primo frame 60 frame di seguito, la mediana e il 90% nel registro, poi chiude
-// Non scrive impostazioni: niente nella cartella dei dati (%APPDATA%\z-motore-minimo).
+//   - --prova-scrittura: niente finestra; salva impostazioni.txt (saveDataAsync, saveFlush), scrive il registro
+//     e chiude. Con il file in sola lettura (la rinomina è rifiutata dopo SAVE_TRIES tentativi) il registro
+//     ha la riga "impostazioni.txt non scritto" con il codice di Windows; riuscito, nessuna riga
+// Per il resto non scrive impostazioni: niente nella cartella dei dati (%APPDATA%\z-motore-minimo).
 
 // --- chi è l'app (come l'id.h di un'app) -----------------------------------------------------------
 #define ZF_VERSION L"0.0.0"
@@ -925,9 +928,10 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
     LARGE_INTEGER f;
     QueryPerformanceFrequency(&f);
     g_qpcFreq = (double)f.QuadPart;
-    bool probe = false, light = false, noSide = false;
+    bool probe = false, light = false, noSide = false, writeProbe = false;
     for (int i = 1; __wargv && i < __argc; i++) {
         if (!wcscmp(__wargv[i], L"--prova-avvio")) probe = true;
+        if (!wcscmp(__wargv[i], L"--prova-scrittura")) writeProbe = true;
         if (!wcscmp(__wargv[i], L"--chiaro")) light = true;
         if (!wcscmp(__wargv[i], L"--barra-nascosta")) noSide = true; // parte con la banda: Ctrl+B non si può mandare con i messaggi (finestra-prova.py)
     }
@@ -937,6 +941,12 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
     if (light) themeColors(true); // il tema chiaro anche con Windows scuro (qui non c'è impostazioni.txt)
     winClassRegister(inst);
     saveInit();
+    if (writeProbe) { // la fine del processo di un'app: saveFlush, poi logFlush (la riga d'errore arriva prima della fine)
+        saveDataAsync(L"impostazioni.txt", "prova=1\r\n");
+        saveFlush();
+        logFlush();
+        return 0;
+    }
     winsInit();
 
     // Lo stato della finestra: quello dell'app (con dentro UiState), poi quello del motore
