@@ -23,6 +23,11 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
 
 ## Da correggere
 
+- [ ] **Il motore dice ancora che la barra laterale sta "sotto le righe in alto"**
+  (`/controllo` del 115, 17/12/2026: `docs/core/DESIGN.md` §7 "Barra laterale", e i commenti in
+  testa a `core/sidebar.cpp` e a `sidebarContentY`). La barra parte dalla barra del titolo e l'app
+  dice dove con il `top` di `sidebarLayout`: sono file di `dev-core`, la correzione nasce lì
+  ("sotto la barra del titolo" o "dal `top` che l'app dà").
 - [ ] **`zipRemoveTree` (`zip.cpp`) è ricorsiva, con un handle e un `WIN32_FIND_DATAW` per livello**
   (visto nel 112, 17/12/2026, leggendo i chiamanti di `FindFirstFileEx`; non provato). Toglie le
   cartelle temporanee dell'estrazione da uno zip: in un archivio con migliaia di livelli

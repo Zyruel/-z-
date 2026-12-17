@@ -72,11 +72,11 @@ di avvisi e menu contestuale) sono in `docs/core/DESIGN.md` §7; qui i component
 
 ```
 [⚙][▤ Lavoro ˅][▯]│[scheda][scheda][+]  ·····trascina·····    [–][□][×]    barra del titolo (C_TABBAR)
- [←][→][↑]  Questo PC › Disco locale (C:) › Users               [☆][˅][◨]    riga del percorso (C_BAR)
-Preferiti ˅  │ Nome ↑              Data       Dimensione │ foto.jpg         intestazione (C_HEADER)
-  Desktop    │ …                                         │                  lista (C_BG) │ anteprima (C_BG)
-Unità ˅      │                                           │  [immagine]
-  Disco (D:) │ lettura 0,18 ms · … · avvio 93 ms · F12   │                  barra dei tempi (C_BAR, opzione)
+Preferiti ˅  │ [←][→][↑]  Questo PC › Disco locale (C:) › Users          [☆][˅][◨]    riga del percorso (C_BAR)
+  Desktop    │ Nome ↑              Data       Dimensione │ foto.jpg         intestazione (C_HEADER)
+Unità ˅      │ …                                         │                  lista (C_BG) │ anteprima (C_BG)
+  Disco (D:) │                                           │  [immagine]
+             │ lettura 0,18 ms · … · avvio 93 ms · F12   │                  barra dei tempi (C_BAR, opzione)
              │ [⏷ Filtra 72 elementi…]  🗀 53 🗋 19 │ ☰ Dettagli │ 4032 × 3024 · … │ 🖼 Immagine   barre in fondo (C_BAR)
 ```
 
@@ -113,9 +113,9 @@ anteprima. La barra laterale resta una per la finestra, a sinistra di tutti.
 
 ```
 [⚙][▤][▯]│[Projects ×][+] ······ │[-z-w ×][+] ·········· [–][□][×]   file di schede in alto: barra del titolo
- [←][→][↑]│… › Projects [☆]│[←][→][↑] … › -z-w [☆][˅][◨]     riga del percorso di ogni riquadro
-Preferiti ˅ │ lista     │ anteprima │ lista     │ anteprima
-  Desktop   │ [⏷ Filtra…] 🗀 12 🗋 10 │ [⏷ Filtra…] 🗀 9 🗋 7     barra in fondo di ogni riquadro
+Preferiti ˅ │[←][→][↑]… › Projects [☆]│[←][→][↑] … › -z-w [☆][˅][◨]  riga del percorso di ogni riquadro
+  Desktop   │ lista     │ anteprima │ lista     │ anteprima
+            │ [⏷ Filtra…] 🗀 12 🗋 10 │ [⏷ Filtra…] 🗀 9 🗋 7     barra in fondo di ogni riquadro
             ├──────────────────────┼─────────────────────────
             │[Projects ×][+]       │[Projects ×][+]            riquadri in basso: la loro fila di schede
             │[←][→][↑] … › Projects│[←][→][↑] … › Projects
@@ -130,8 +130,9 @@ Preferiti ˅ │ lista     │ anteprima │ lista     │ anteprima
   diventa attivo. Se una metà scenderebbe sotto `PANE_MIN_W` × `PANE_MIN_H`, non si divide e un
   avviso (informazione) lo dice.
 - **Composizione:** ogni riquadro ha fila di schede, riga del percorso, lista, anteprima e barra in
-  fondo; la barra laterale è una, a sinistra, sotto le righe in alto. – □ × stanno alla fine della
-  fila del riquadro in alto a destra; lo spazio vuoto di ogni fila in alto trascina la finestra.
+  fondo; la barra laterale è una, a sinistra, dalla barra del titolo al fondo: la riga del percorso di
+  ogni riquadro, anche del primo, comincia al suo bordo (a `paneX`), come la lista. – □ × stanno alla
+  fine della fila del riquadro in alto a destra; lo spazio vuoto di ogni fila in alto trascina la finestra.
   - *Il blocco ⚙, profili, ▯:* in alto a sinistra della finestra, sopra la barra laterale e
     indipendente da lei, che potrà essere compressa: ▯ è una funzione della finestra come ⚙ e
     profili. Le schede di ogni riquadro, anche del primo, cominciano a `GAP_S` dal bordo sinistro

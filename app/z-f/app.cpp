@@ -213,9 +213,9 @@ static void layout() {
     A.statusH = A.rowH;
     A.sbW = px(ui::SCROLL_W);
     A.padX = px(ui::PAD_X);
-    // Dall'alto: [schede] [barra del percorso] poi [barra laterale | intestazione + lista |
-    // anteprima]. I due pannelli arrivano in fondo alla finestra; tra loro, sotto la lista, la barra
-    // dei tempi (se scelta) e quella di stato, con il filtro: sono del corpo centrale.
+    // Dall'alto: le schede; sotto, la barra laterale a sinistra e a destra la riga del percorso, poi
+    // [intestazione + lista | anteprima]. I due pannelli arrivano in fondo alla finestra; tra loro, sotto
+    // la lista, la barra dei tempi (se scelta) e quella di stato, con il filtro: sono del corpo centrale.
     // Le schede sono sempre visibili: se comparissero alla seconda, il contenuto salterebbe in
     // basso proprio mentre si sta cliccando.
     // Con più riquadri (DESIGN §7) a destra della barra laterale c'è l'albero delle divisioni: ogni
@@ -223,8 +223,9 @@ static void layout() {
     A.tabH = floorf(A.rowH * ui::TAB_BAR);
     A.navW = floorf(A.rowH * ui::NAV_W);
     A.navMenuW = floorf(A.rowH * ui::NAV_MENU_W);
-    // Fino in fondo alla finestra: il filtro e le barre in basso stanno a destra (render.cpp)
-    sidebarLayout(A.tabH + A.topH, (float)G.h, sideKeep());
+    // Dalla barra del titolo (la sua linea in fondo ne è il bordo in alto) fino in fondo alla finestra: la
+    // riga del percorso, il filtro e le barre in basso stanno a destra (render.cpp; DESIGN §7)
+    sidebarLayout(A.tabH, (float)G.h, sideKeep());
     A.timesH = A.timesBar ? A.rowH : 0;
     A.footH = A.statusH + A.timesH;
     panesLayout(); // i rettangoli, poi paneLayout per ogni riquadro (quelli non attivi nel loro PaneOn)
@@ -1131,7 +1132,12 @@ static bool zipNoShell() {
 }
 
 // Il punto sulla riga del percorso del riquadro attivo (segmenti, "›", spazio vuoto): il clic e il doppio clic la riconoscono allo stesso modo
-static bool onPathBar(int x, int y) { return y >= A.pathY && y < A.pathY + A.topH && x >= A.rowX0 && x < A.rowX1; }
+// La riga del percorso comincia a paneX, al bordo della barra laterale: anche nel primo riquadro (rowX0, che
+// arriva al bordo della finestra, è della fila di schede, sopra la barra laterale). La fascia per afferrare
+// il bordo della barra, che ora arriva fin qui, è del bordo: il cursore ↔ e il clic devono dire la stessa cosa
+static bool onPathBar(int x, int y) {
+    return y >= A.pathY && y < A.pathY + A.topH && x >= A.paneX && x < A.rowX1 && !sidebarEdgeAt(x, y);
+}
 
 // Percorso dentro lo zip aperto (o un altro, a vista: un componente che finisce in ".zip"). Per le
 // destinazioni di un trascinamento: in uno zip non si rilascia.

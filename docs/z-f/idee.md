@@ -341,6 +341,10 @@ Due cartelle una accanto all'altra (o una sotto l'altra), fino a quattro.
   - **Profili con le sole schede:** la disposizione andrebbe rifatta a mano.
   - **Dividere solo con i comandi**, senza trascinare una scheda: Zyruel vuole anche il
     trascinamento.
+  - **La riga del percorso del primo riquadro dal bordo della finestra, sopra la barra laterale**
+    (com'era fino al prompt 115, 17/12/2026): la barra laterale cominciava sotto le due righe e il
+    percorso passava sopra "Preferiti". Zyruel l'ha cambiata: la barra del "Vai a" "dovrebbe essere
+    dentro la scheda e liberare completamente il pannello sinistro".
   - **Un puntatore al riquadro attivo in ogni accesso** (prompt 028, 4/12/2026; Proposta di
     Claude): il più esplicito, ma circa 1900 righe da cambiare sui 4052 accessi `A.` in 31 file.
     Scelto: il riquadro attivo nei campi di `App`, gli altri scambiati con `PaneOn` (ARCHITETTURA,

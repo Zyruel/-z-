@@ -267,9 +267,10 @@ static void paneTreePlace(int n, float x, float y, float w, float h) {
 }
 
 // Da layout: il rettangolo di ogni riquadro (a destra della barra laterale), le sue righe in alto, poi
-// il suo layout. Quelle del riquadro in alto a sinistra cominciano al bordo della finestra, sopra la
-// barra laterale; ⚙, profili e ▯ stanno lì (le sue schede cominciano a paneX, o dopo il blocco con la
-// barra nascosta: titleLayout), – □ × in quello in alto a destra (DESIGN §7)
+// il suo layout. La fila di schede del riquadro in alto a sinistra comincia al bordo della finestra,
+// sopra la barra laterale: ⚙, profili e ▯ stanno lì (le sue schede cominciano a paneX, o dopo il blocco
+// con la barra nascosta: titleLayout), – □ × in quello in alto a destra. La riga del percorso di ogni
+// riquadro comincia a paneX, la barra laterale arriva fino alla fila di schede (DESIGN §7)
 static void panesLayout() {
     float x0 = A.sidebar.w, W = (float)G.w, H = (float)G.h;
     if (A.paneTree.empty()) { A.paneX = x0; A.paneY = 0; A.paneW = W - x0; A.paneH = H; }
@@ -363,7 +364,7 @@ static int paneAt(int x, int y) {
     for (int k = 0; k < (int)A.panes.size(); k++) {
         const PaneState& s = paneSt(k);
         if (y < s.paneY || y >= s.paneY + s.paneH || x >= s.paneX + s.paneW) continue;
-        if (x >= s.paneX || (x >= s.rowX0 && y < s.bodyY)) return k;
+        if (x >= s.paneX || (x >= s.rowX0 && y < s.pathY)) return k; // a sinistra di paneX solo la fila di schede
     }
     return -1;
 }

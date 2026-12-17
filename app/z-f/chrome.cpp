@@ -29,7 +29,7 @@ static bool chromeRect(int id, float& x, float& y, float& w, float& h) {
     case CH_PROFILE: x = A.btnW;           y = 0; w = A.profW; h = A.tabH; return true;
     case CH_SIDEBAR: x = A.btnW + A.profW; y = 0; w = A.btnW; h = A.tabH; return true; // dopo i profili
     case CH_BACK: case CH_FWD: case CH_UP: // a sinistra: ← → ↑
-        x = A.rowX0 + px(ui::GAP_S) + (id - CH_BACK) * A.navW; y = A.pathY + floorf((A.topH - A.rowH) * 0.5f);
+        x = A.paneX + px(ui::GAP_S) + (id - CH_BACK) * A.navW; y = A.pathY + floorf((A.topH - A.rowH) * 0.5f);
         w = A.navW; h = A.rowH; return true;
     case CH_STAR: case CH_PREVIEW_POS: case CH_PREVIEW: // a destra: ☆ ˅ ◨ (˅ più stretto)
         y = A.pathY + floorf((A.topH - A.rowH) * 0.5f);

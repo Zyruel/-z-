@@ -1610,6 +1610,13 @@ Ogni riquadro ha i suoi osservatori e le sue miniature, anche se non è quello a
   le sue righe in alto (`rowX0`, `rowX1`, `topRow`, `firstPane`, `lastPane`) e il suo `paneLayout`
   (schede, percorso, lista, anteprima, barra in fondo, tutti in `PaneState`), in un `PaneOn` per gli
   altri riquadri.
+- **La riga del percorso e la barra laterale:** `rowX0` è l'inizio della fila di schede (nel primo
+  riquadro 0, sopra la barra laterale); la riga del percorso comincia sempre a `paneX` (`onPathBar`,
+  `chromeRect` per ← → ↑, il disegno in `render.cpp`), e `paneAt` assegna a un riquadro l'area a
+  sinistra di `paneX` solo sopra `pathY`. `sidebarLayout` parte da `tabH`: la linea in fondo alla
+  fila di schede è il bordo in alto della barra. La fascia per afferrare il bordo della barra
+  (`sidebarEdgeAt`) entra nella riga del percorso, e `onPathBar` la esclude: cursore e clic dicono
+  la stessa cosa.
 - **Disegno** (`panesDraw`, da `render`): prima gli altri riquadri, ognuno in un `PaneOn` con
   `previewSync` (la sua anteprima segue la lista arrivata mentre non era attivo) e il suo ritaglio
   (`clipOuterBegin`: le forbici dell'anteprima e degli elenchi si intersecano con quelle del

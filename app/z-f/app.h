@@ -220,9 +220,9 @@ struct PaneState : ListPane, ListNav {
     // pannello è chiuso o non c'è spazio, in tutte e due le posizioni
     float prevX = 0, prevY = 0, prevW = 0, prevH = 0;
     // Geometria del riquadro (layout, panes.cpp). Il rettangolo dall'albero delle divisioni, a destra
-    // della barra laterale; le sue due righe in alto (schede, percorso) da rowX0 a rowX1: quella del
-    // riquadro in alto a sinistra comincia al bordo della finestra, sopra la barra laterale. Sotto le
-    // righe, da bodyY, intestazione, lista e anteprima
+    // della barra laterale; la sua fila di schede da rowX0 a rowX1 (nel riquadro in alto a sinistra
+    // comincia al bordo della finestra, sopra la barra laterale) e la riga del percorso da paneX a rowX1.
+    // Sotto le righe, da bodyY, intestazione, lista e anteprima
     float paneX = 0, paneY = 0, paneW = 0, paneH = 0, rowX0 = 0, rowX1 = 0;
     float tabY = 0, pathY = 0, bodyY = 0;
     // In alto (la sua fila di schede è barra del titolo: si trascina la finestra), in alto a sinistra

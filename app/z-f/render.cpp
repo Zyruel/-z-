@@ -318,7 +318,7 @@ static void paneDraw(double dt, double now) {
     drawTabs(dt); // prima della riga del percorso: la scheda attiva ci sconfina e la riga ne copre il fondo
 
     // --- riga del percorso: [←][→][↑] percorso a segmenti [☆][˅][◨] ---
-    float rx0 = A.rowX0, rw = A.rowX1 - A.rowX0;
+    float rx0 = A.paneX, rw = A.rowX1 - A.paneX; // dal bordo della barra laterale, come la lista
     rect(rx0, A.pathY, rw, A.topH, C_BAR);
     rect(rx0, A.pathY + A.topH - 1, rw, 1, C_LINE);
     {

@@ -17,6 +17,10 @@ meglio o in modo diverso) e **Correzioni** (errori sistemati). Una parte senza v
 
 ### Ottimizzazioni
 
+- **La barra laterale arriva fino alla barra del titolo, e la riga del percorso comincia al suo
+  bordo:** prima la riga del percorso del primo riquadro passava sopra "Preferiti", ora sta nel
+  riquadro, allineata alla lista; la barra laterale libera tutta la colonna sotto ⚙, profili e ▯.
+  Con la barra nascosta non cambia niente.
 - **Nel menu su file e cartelle "Nuova cartella" e "Nuovo file" stanno dopo Proprietà:** prima di
   "Altre opzioni…", in un gruppo loro, perché non riguardano la voce scelta ma la cartella aperta.
 - **Il menu dello sfondo non ha più "Mostra come icone/dettagli":** la vista si cambia dal suo
