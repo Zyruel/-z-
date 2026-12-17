@@ -17,7 +17,7 @@ sull'avvio e su `--prova-avvio` (riga 239 e vicine).
 
 ## Da fare
 Si lavora in `-z-\.claude\worktrees\z-t`, ramo `dev-zt` (oggi `4fabdcf`, pulito). **Dal 125 (dev-core
-`9f38744`):** `core/menu.cpp` e `core/draw.cpp` chiamano `popupChosen` e `popupItemIcon`, che stanno in
+`b897dff`):** `core/menu.cpp` e `core/draw.cpp` chiamano `popupChosen` e `popupItemIcon`, che stanno in
 `core/popup.cpp`: il file unico di [z]t deve includerlo (dopo `core/stato.cpp`, come nel programma
 minimo `prove/motore-minimo.cpp`), anche se [z]t non apre menu a comparsa.
 1. `git merge dev` se `dev` è avanti, poi `git merge dev-core`. Con `git merge-tree` i conflitti sono in
