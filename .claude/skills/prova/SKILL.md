@@ -43,7 +43,10 @@ altri script di `prove\` (sezione 3) e le voci normali del registro (sezione 6).
     del registro `build\z-motore-minimo-log.txt`. Gli shader li genera nella copia di lavoro.
     A schermo: `Start-Process build\motore-minimo.exe -WindowStyle Minimized -PassThru` dà il PID,
     e `finestra-prova.py` (sezione 4) accetta anche la classe `z-motore-minimo` (dal 093, su
-    `dev-core` finché non si unisce).
+    `dev-core` finché non si unisce). `build\motore-minimo.exe --prova-scrittura` (senza finestra,
+    dal 118) salva `impostazioni.txt` in `%APPDATA%\z-motore-minimo` e chiude: con il file in sola
+    lettura (`(Get-Item $f).IsReadOnly = $true`) il registro ha "impostazioni.txt non scritto"
+    con il codice di Windows (0x0005), con il file scrivibile nessuna riga; poi si toglie il file.
 - **Deve uscire senza avvisi.** Attenzione a C4244 (int → float), che zig non segnala. L'uscita
   normale è solo `z-f.cpp`, una riga vuota e `Fatto: …`.
 - **Gli eseguibili:**
