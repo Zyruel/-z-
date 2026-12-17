@@ -1,5 +1,5 @@
 # 113 · Check-up delle prestazioni di [z]f: le misure di oggi contro quelle scritte
-Stato: bozza · Dopo: 112 · In parallelo con: — · Esecuzione: — · Ramo: dev-zf, in `-z-\.claude\worktrees\z-f`
+Stato: bozza · Dopo: — (il 112 è chiuso) · In parallelo con: — · Esecuzione: — · Ramo: dev-zf, in `-z-\.claude\worktrees\z-f`
 
 ## Obiettivo
 Una tabella: per ogni misura di riferimento di `ARCHITETTURA.md` il valore scritto, quello di oggi
