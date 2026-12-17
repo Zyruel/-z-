@@ -108,7 +108,8 @@ dice dove).
   - i pannelli sovrapposti: `panelEnter` (dissolvenza d'ingresso) e `drawPanel` (ombra, fondo,
     contorno), in `core/draw.cpp`: ogni pannello nuovo passa da lì;
   - il menu (`menuAdd`, `menuPlace`, `core/menu.cpp`), anche per gli elenchi che scorrono, con le
-    voci a spunta che non lo chiudono (`MenuItem::keep`);
+    voci a spunta che non lo chiudono (`MenuItem::keep`), e con la casella di ricerca per gli elenchi
+    lunghi (`menu.search = true` prima di `menuPlace`, `menuChar`, `appMenuQuery`: DESIGN comune);
   - le voci e la barra di scorrimento degli elenchi nei pannelli (`drawPanelItem`,
     `drawPanelScroll`), la stessa barra in orizzontale (`drawPanelScrollH`) e il suo cursore per il
     mouse (`panelThumb`), in `core/draw.cpp`;
