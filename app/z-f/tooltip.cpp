@@ -453,7 +453,7 @@ static bool tipBuild() {
         tipRow(L"chiavi", L"preparazione dell'ordinamento naturale");
         tipRow(L"ordinamento", L"ordinamento della lista");
         tipRow(L"filtro", L"ultimo filtro applicato");
-        tipRow(L"frame", L"preparazione dell'ultimo frame (CPU)");
+        tipRow(L"frame", L"preparazione dell'ultimo frame");
         tipRow(L"avvio", L"dalla creazione del processo al contenuto visibile");
         tipRow(L"", L"F12: tutti i dettagli");
         break;
