@@ -55,9 +55,13 @@ struct Confirm { int id = -1; };
 struct Sidebar {
     bool visible = true;        // barra_laterale
     float width = ui::SIDE_W;   // larghezza scelta, px a scala 100% (barra_laterale_larghezza)
-    float w = 0;                // larghezza mostrata, il bordo compreso (l'ultima colonna); 0: nascosta
+    float w = 0;                // larghezza occupata, il bordo compreso (l'ultima colonna): la barra, o la banda se nascosta e l'app ha le opzioni; 0 se non c'è niente
     float top = 0, bottom = 0;  // dall'alto della barra al fondo
+    float listBottom = 0;       // dove finiscono le voci: bottom, o sopra la barra in fondo (opts)
     float itemH = 0, maxW = 0;  // altezza di una voce; larghezza massima adesso (sidebarMaxW)
+    bool opts = false;          // l'app ha le opzioni (sidebarLayout): la barra ha ⚙ in fondo e, nascosta, lascia la banda
+    bool optsHot = false;       // il mouse è su ⚙ (sidebarOptionsHover)
+    HoverFade optsFade;         // il fondo di ⚙ sotto il mouse entra in dissolvenza (indice 0)
     float scroll = 0;           // scorrimento del contenuto (px)
     int hover = -1;             // elemento sotto il mouse, con gli indici dell'app
     HoverFade fade;             // il fondo della voce sotto il mouse entra in dissolvenza (DESIGN §5)

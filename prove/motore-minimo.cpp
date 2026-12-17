@@ -8,7 +8,7 @@
 // (/Ibuild: gli shader precompilati da build.bat z-f; senza, si compilano all'avvio)
 // Con zig, le opzioni di build_zig.bat più -Wno-unused-function: il programma non usa tutte le
 // funzioni static del motore (workDrain, fontLineH…), e zig avvisa per ognuna; MSVC no.
-// Uso: build\motore-minimo.exe [--prova-avvio] [--chiaro]   (--chiaro: il tema chiaro, anche con Windows scuro)
+// Uso: build\motore-minimo.exe [--prova-avvio] [--chiaro] [--barra-nascosta]   (--chiaro: il tema chiaro, anche con Windows scuro)
 //   - a sinistra la tabella (core/table*): 300 righe lette "su un thread", che il primo frame
 //     aspetta (firstWait); clic sul titolo ordina, il bordo della colonna Numero si trascina (Esc
 //     torna a prima; il doppio clic qui non adatta la colonna: niente tableColFit), la barra di
@@ -38,7 +38,10 @@
 //     nomi lunghi accorciati che tengono " (D:)", una sezione vuota con la sua nota; il bordo si
 //     trascina (Esc torna a prima, doppio clic: la larghezza predefinita), la rotellina la scorre se
 //     non ci sta, Ctrl+B la nasconde e la riapre
+//   - in fondo alla barra laterale la sua barra con ⚙ (una opzione finta: Ctrl+, o il clic mostrano un
+//     avviso; il tooltip ha la scorciatoia), e a barra nascosta la banda stretta con ⚙ in fondo
 //   - F12: il pannello delle statistiche del motore (i peggiori ripartono da zero)
+//   - --barra-nascosta: parte con la barra laterale nascosta (la banda), per le foto con i messaggi
 //   - --prova-avvio: dopo il primo frame 60 frame di seguito, la mediana e il 90% nel registro, poi chiude
 // Non scrive impostazioni: niente nella cartella dei dati (%APPDATA%\z-motore-minimo).
 
@@ -123,13 +126,16 @@ struct MiniRows {
     bool groupable(int) const { return false; }
 };
 
+// L'opzione finta: ⚙ della barra laterale (o Ctrl+,) mostra un avviso al posto delle opzioni di un'app
+static void optionsOpen();
+
 // Il bordo della colonna Numero, per il trascinamento del motore
 static void layout();
 static float sideContentH(); // la barra laterale: l'altezza del contenuto (sideWalk)
 struct MiniEdges;
 
 // --- lo stato della finestra ----------------------------------------------------------------------
-enum { CMD_MENU = 1, CMD_INFO, CMD_ERROR, CMD_SHIELD, CMD_CLOSE, CMD_FILTER_CLEAR, CMD_COPY, CMD_DELETE, CMD_SIDEBAR }; // i comandi: voci del menu e tasti
+enum { CMD_MENU = 1, CMD_INFO, CMD_ERROR, CMD_SHIELD, CMD_CLOSE, CMD_FILTER_CLEAR, CMD_COPY, CMD_DELETE, CMD_SIDEBAR, CMD_OPTIONS }; // i comandi: voci del menu e tasti
 enum { EDGE_SIDE = COL_COUNT };                       // il bordo della barra laterale, dopo quelli delle colonne (MiniEdges)
 const int SIDE_SECS = 3;                              // le sezioni della barra laterale (kSideSecs)
 static const wchar_t kAskText[] = L"Elimina?"; // la domanda della conferma sul posto
@@ -185,6 +191,7 @@ static Shortcut kKeys[] = {
     { { K(CMD_COPY, KC, 'C') }, L"Copia il nome della riga" },
     { { K(CMD_DELETE, 0, VK_DELETE) }, L"Elimina la riga, con la conferma sul posto" },
     { { K(CMD_SIDEBAR, KC, 'B') }, L"Nasconde o mostra la barra laterale" },
+    { { K(CMD_OPTIONS, KC, VK_OEM_COMMA) }, L"Mostra un avviso al posto delle opzioni" },
     { { { L"Digitare", 0 } }, L"Filtra le righe" },
     { { { L"Esc", CMD_FILTER_CLEAR } }, L"Svuota il filtro" }, // a mano (dipende dal contesto), con l'id per shortcutsOf
     { { { L"F12", 0 } }, L"Mostra statistiche e tempi" },
@@ -202,7 +209,7 @@ static void layout() {
     UI.tabH = floorf(UI.rowH * ui::TAB_BAR);
     UI.capW = px(ui::CAPTION_W);
     float W = (float)G.w, H = (float)G.h;
-    sidebarLayout(UI.tabH, H, 0); // nessuno spazio da tenere oltre la frazione massima
+    sidebarLayout(UI.tabH, H, 0, true); // nessuno spazio da tenere oltre la frazione massima; con le opzioni: ⚙ in fondo, e la banda a barra nascosta
     M.headY = UI.tabH;
     M.listX = UI.sidebar.w;
     M.listR = M.listX + floorf((W - M.listX) * 0.5f);
@@ -398,7 +405,7 @@ static const MiniSideItem* sideItemOf(int i, bool& drive) {
 }
 
 static void drawSide(double dt) {
-    if (UI.sidebar.w <= 0) return;
+    if (!UI.sidebar.visible) return; // nascosta: resta la banda, che disegna sidebarFootDraw
     SidebarPen p = sidebarDrawBegin(dt, M.colDrag == EDGE_SIDE);
     // Icone della shell chieste su un thread: finché non arrivano, niente
     const IconEntry* folder = iconForKey(L"<dir>", L"cartella", FILE_ATTRIBUTE_DIRECTORY, true, false);
@@ -435,6 +442,7 @@ static void mouseHover(int x, int y) {
     confirmHover(h >= 0 ? (int)M.view[h] : -1); // uscendo dalla riga la conferma si annulla
     bool fc = tableFilterClearAt(M, x, y);
     sideMouse(x, y);
+    sidebarOptionsHover(statsCovers(x, y) ? -1 : x, y);
     if (h != M.hover || b != M.colHover || fc != M.fltClearHover) {
         M.hover = h;
         M.colHover = b;
@@ -536,6 +544,7 @@ static void appDrawWindow(double dt, double) {
     float W = (float)G.w, H = (float)G.h;
     drawTable(dt);
     drawSide(dt); // prima della barra del titolo, che copre le voci scorse in su
+    sidebarFootDraw(dt, updBadge()); // dopo le voci: la barra in fondo con ⚙ le copre, o la banda
     rect(0, 0, W, UI.tabH, C_TABBAR);
     drawText(UI.padX, floorf((UI.tabH - F.lineH) * 0.5f), ZF_NAME, C_DIM);
     chromeFrame(dt);
@@ -639,6 +648,7 @@ static void tipMouseMove(int x, int y) {
     const void* owner = nullptr;
     if (!statsCovers(x, y) && !tableTipHeadAt(kCols, M, M, M, headBox(), x, y, UI.padX, -1, kind, index)) {
         if (tableFilterFieldAt(M, x, y)) kind = TIP_TABLE_FILTER;
+        else if (sidebarOptionsAt(x, y)) kind = TIP_SIDE_OPTIONS;
         else if (inPanel(x, y)) {
             kind = TIP_PANEL;
             for (int i = 0; i < GRAPHS; i++)
@@ -686,6 +696,7 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         tipHide();
         confirmHover(-1); // fuori dalla finestra la conferma si annulla
         sidebarHoverSet(-1);
+        sidebarOptionsHover(-1, -1);
         if (M.hover >= 0 || M.colHover >= 0 || M.fltClearHover) { M.hover = M.colHover = -1; M.fltClearHover = false; UI.dirty = true; }
         return 0;
     case WM_SETCURSOR: {
@@ -720,6 +731,10 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         if (!statsCovers(x, y) && sidebarEdgeAt(x, y)) {
             if (dbl) { sidebarEdgeReset(); layout(); }
             else { MiniEdges e; tableDragStart(M, e, EDGE_SIDE, x, y); }
+            return 0;
+        }
+        if (!statsCovers(x, y) && sidebarOptionsAt(x, y)) { // ⚙ in fondo alla barra o nella banda: qui le opzioni sono un avviso
+            if (!dbl) optionsOpen();
             return 0;
         }
         if (!dbl && sideClick(x, y)) return 0; // il secondo clic non richiude la sezione appena aperta
@@ -796,6 +811,7 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         if (wp == VK_BACK && !M.filter.empty()) { M.filter.pop_back(); viewRebuild(); return 0; }
         if (cmd == CMD_MENU) menuOpenAt(M.px0 + UI.padX, M.py0 + M.ph, true);
         else if (cmd == CMD_COPY) rowCopy();
+        else if (cmd == CMD_OPTIONS) optionsOpen();
         else if (cmd == CMD_SIDEBAR) { // barra e tabella si spostano sotto il mouse fermo: l'hover va a ciò che ora c'è (DESIGN §6)
             sidebarShow(!UI.sidebar.visible);
             layout();
@@ -882,6 +898,7 @@ static bool appTipBuild() {
     case TIP_TABLE_SORT: return tableTipSort(kCols, M, T.index, TIP_MENU_NONE); // qui nessun menu delle colonne
     case TIP_TABLE_COLFILTER: return tableTipColFilter(kCols, M, MiniRows(), T.index, std::wstring()); // qui nessuna colonna filtra
     case TIP_TABLE_FILTER: tableTipFilter(M, L"Scrivi in qualsiasi punto per filtrare le righe", shortcutsOf(CMD_FILTER_CLEAR)); return true;
+    case TIP_SIDE_OPTIONS: sidebarTipOptions(shortcutsOf(CMD_OPTIONS), updBadge() ? updMenuLabel() : std::wstring()); return true;
     case TIP_PANEL:
         T.rows.clear(); // tipShow non le svuota: ogni volta si rifanno
         T.title = L"Il tooltip del motore";
@@ -901,16 +918,18 @@ static void notice(const std::wstring& text, bool info, uint32_t icon) {
     SetTimer(UI.hwnd, TIMER_NOTICE, info ? ui::NOTICE_INFO : ui::NOTICE_ERROR, nullptr);
     UI.dirty = true;
 }
+static void optionsOpen() { notice(L"Qui si aprirebbero le opzioni dell'app", true); }
 
 // --- avvio (core/avvio.cpp) -----------------------------------------------------------------------
 int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
     LARGE_INTEGER f;
     QueryPerformanceFrequency(&f);
     g_qpcFreq = (double)f.QuadPart;
-    bool probe = false, light = false;
+    bool probe = false, light = false, noSide = false;
     for (int i = 1; __wargv && i < __argc; i++) {
         if (!wcscmp(__wargv[i], L"--prova-avvio")) probe = true;
         if (!wcscmp(__wargv[i], L"--chiaro")) light = true;
+        if (!wcscmp(__wargv[i], L"--barra-nascosta")) noSide = true; // parte con la banda: Ctrl+B non si può mandare con i messaggi (finestra-prova.py)
     }
     d3dPreloadStart();
     enableDpiAwareness();
@@ -925,6 +944,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
     tableWinInit(kCols, *t_mini);
     t_ui = t_mini;
     coreStateNew();
+    if (noSide) UI.sidebar.visible = false;
     UI.inst = inst;
     UI.stMain = winAgeMs();
 

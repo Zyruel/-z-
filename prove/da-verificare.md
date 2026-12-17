@@ -11,6 +11,19 @@ schermo (`/prove-schermo`) o con gli script. Le voci vecchie si segnano quando u
 le incontra. Le idee per dopo sono in `docs/z-f/idee.md`, le piccole cose da sistemare in
 `docs/z-f/da-sistemare.md`; le versioni vecchie sono in `build\` (`z-f-0.N.exe`).
 
+## ⚙ in fondo alla barra laterale e la banda (motore-minimo, dicembre 2026)
+
+Provato il 17/12 da Claude con `prove\finestra-prova.py` a 100%: foto con la barra aperta e con
+`--barra-nascosta`, clic su ⚙ nei due stati (l'avviso), tasto destro su ⚙ (nessun menu), `build.bat
+motore avvio` senza avvisi.
+
+- [ ] Ctrl+B con il mouse fermo su ⚙: l'evidenziazione di ⚙ resta (non si può mandare con i messaggi:
+  Ctrl).
+- [ ] Una barra con tante voci, più alta della finestra: le voci scorrono e finiscono sopra la barra
+  in fondo, senza comparire sotto ⚙.
+- [ ] Il pallino di una versione nuova pronta su ⚙, e il tooltip che lo dice (serve un aggiornamento
+  vero: si prova in [z]f dopo il 117).
+
 ## Correzioni del controllo del rilascio 1.0.0-beta.14 (z-f-dev, dicembre 2026)
 
 Provato il 12/12 da Claude senza schermo: build di rilascio e di prova senza avvisi;
