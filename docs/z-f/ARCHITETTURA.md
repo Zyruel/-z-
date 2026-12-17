@@ -175,6 +175,36 @@ Misurato (17/12/2026, `motore-minimo --prova-menu=N`, 100%): apertura 0,28 ms co
 10 000 (`menuPlace` misura tutte le voci); ogni tasto, filtro compreso, 0,01 e 0,27 ms (massimo 0,61);
 frame con la ricerca 0,05–0,06 ms, anche col menu scorso in fondo (0,07), con 300 e con 10 000 voci.
 
+**Il menu a comparsa** (`core/popup.cpp`): una finestra senza bordo con solo un menu, sul suo thread, con
+il suo stato (`coreStateNew`) e il ciclo `loopStep`, nata da `menuWinRun` di
+`app/z-f/launcher.cpp`. L'app fa girare `popupMenuRun(PopupMenuReq&)` su un thread (`workStart`), uno
+per volta: la richiesta ha le voci (`PopupItem`: testo, tasti, `id`, spenta, icona, percorso), il punto
+dello schermo, la ricerca facoltativa, `animations` e `t0` (da quando si conta il primo frame); a
+finestra chiusa `chosen` ha l'`id` scelto e l'app lo esegue sul suo thread. Ogni app include
+`core/popup.cpp`, anche prima di usarlo: `menu.cpp` e `draw.cpp` ne chiamano le funzioni.
+- **Niente dell'app su quel thread:** i suoi puntatori `thread_local` sono nulli (in `ZF_DEV` uno stato
+  che manca ferma il processo), quindi `UiState::popupWin` (con `menuWin`) fa saltare al motore i richiami
+  `appFrameBegin`, `appFrameHold`, `appAnimating`, `appAnimEnd`, `appMenuOpened`, `appMenuQuery`,
+  `appMenuKey`, `appMenuFrame`, `appMenuItemDraw`, `appItemIcon` e `appMenuExec`: la scelta passa da
+  `popupChosen`, le icone da `popupItemIcon` (cartella, unità, file, spunta: più semplici delle regole
+  dell'elenco di un'app). Il launcher di [z]f lascia `popupWin` spento: non cambia.
+- **Grafica:** il device del processo (`devCurrent`) se c'è, se no un WARP creato per la finestra
+  (`gdevCreate(true)`, non pubblicato, liberato da `gfxRelease`); nessun cambio di GPU né recupero:
+  persa la scheda video il menu si chiude.
+- **`iconInit`** è sicura da più thread e fatta una volta sola (`INIT_ONCE`): la prima finestra
+  dell'app e il menu a comparsa possono chiamarla insieme.
+- **Prova:** `prove/motore-minimo.cpp` apre il menu col mouse nel punto (Ctrl+P, con ricerca
+  Ctrl+Maiusc+P, o dal menu della finestra), `--prova-popup` (con la finestra, e il device del processo) e
+  `--solo-popup` (un processo che parte solo per il menu, WARP, come il launcher con [z]f spento); si
+  chiude da sola dopo 0,6 s.
+- **Misurato** (18/12/2026, 175%, alternando le prove per avere lo stesso stato del PC), primo frame con
+  il processo che parte solo per il menu: launcher di [z]f (`z-f-dev --menu=300,300`) mediana 42,8 ms su 12
+  (33,6–71,5), menu a comparsa del motore 46,5 ms su 12 (35,8–52,3); la differenza è nel rumore, e quasi
+  tutto è la creazione del device WARP (14–44 ms su 50).
+- **Misurato** (stesso giorno), con il processo già acceso: 11–13 ms dalla richiesta (6 prove a PC fermo;
+  a PC occupato 18–43). Il launcher con il processo acceso (14–17 ms il 9/12/2026, vedi «Il launcher:
+  l'icona e il menu dei preferiti») non è stato rimisurato.
+
 **I messaggi della finestra:** la classe della finestra ha come procedura `uiWindowProc`
 (`core/loop.cpp`), che misura il messaggio, conta i cicli modali (`g_modalCalls`) e lo dà a
 `uiWndProc`. Questa tiene quelli uguali per ogni app (area non client, `WM_SIZE`, DPI, GPU, i
@@ -255,6 +285,7 @@ avviso e F12: se un file di `core/` usa qualcosa di [z]f, non compila.
 | `crumbs.cpp` | percorso a segmenti cliccabili, menu delle sottocartelle |
 | `tooltip-extra.h` | i campi di [z]f nel tooltip del motore (`TooltipExtra`), i tipi (`TipKind`) e le informazioni del thread (`TipInfo`); prima di `core/tooltip.cpp` |
 | `core/tooltip.cpp` | il tooltip: stato (`Tooltip`, `T`, con `owner`), righe (`tipRow`, `InfoRows`), `tipShow`, `tipHide`, disegno; il tooltip che segue il mouse (`tipAllowed`, `tipTrack`: in [z]f `tipMouseMove`, `tooltip.cpp`); i tooltip della tabella (`TIP_TABLE_*`, sopra i `TipKind` di [z]f: `tableTipHeadAt`, solo in Dettagli, `tableTipSort`, `tableTipColFilter`, `tableTipFilter`); quello di ⚙ della barra laterale (`TIP_SIDE_OPTIONS`, `sidebarTipOptions`); i timer `TIMER_TIP`, `TIMER_TIP_INFO` (`tipOnTimer`, da `uiWndProc`; se aspettare le informazioni dal thread lo dice l'app con `appTipWait`). Dopo i moduli di [z]f che servono a `TooltipExtra` (`app.h` dichiara `tipHide` e `drawTooltip` per quelli prima) |
+| `core/popup.cpp` | il menu a comparsa: una finestra senza bordo con solo un menu, sul suo thread (`popupMenuRun`, `PopupMenuReq`, `PopupItem`), prende la tastiera e si chiude al clic fuori o con Esc; la scelta torna sul thread che chiama (`chosen`); device del processo o un WARP suo; `UI.popupWin` ferma i richiami dell'app. Dopo `core/loop.cpp` e `core/stato.cpp` |
 | `core/stato.cpp` | lo stato del motore di una finestra: `coreStateNew` (caratteri, tooltip, `WinLive`, icone) e `coreStateFree` (code delle icone, oggetti GDI, device, icone della finestra, poi lo stato), chiamati da `winStateNew`/`winStateFree`; `stateDelete`. Dopo `core/tooltip.cpp` |
 | `tooltip.cpp` | tooltip di [z]f: che cosa c'è sotto il mouse (`tipTarget`), contenuto (`tipBuild`), informazioni lette su un thread (anche per l'anteprima) |
 | `preview.cpp` | pannello di anteprima: immagini (WIC), testo (con la selezione e la copia), testo formattato (JSON, XML, Markdown letto, anche lui con la selezione), cartelle come seconda lista (`ListPane`), informazioni; lettura e decodifica su un thread |

@@ -88,6 +88,7 @@ struct UiState {
     HWND viewWnd = nullptr;   // finestra figlia su cui disegna la swapchain corrente
     HINSTANCE inst = nullptr;
     bool menuWin = false;     // la finestra è solo un menu (in [z]f quello del launcher): disegna solo il menu, niente lista né barre
+    bool popupWin = false;    // è il menu a comparsa del motore (core/popup.cpp, con menuWin): il suo thread non ha lo stato dell'app, quindi il motore non ne chiama i richiami (appFrameBegin, appMenuExec…)
 
     // Scala e tema
     float scale = 1.0f;

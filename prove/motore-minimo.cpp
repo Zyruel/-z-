@@ -21,6 +21,11 @@
 //     destra, senza badare alle maiuscole) con le lettere trovate in C_ACCENT; le frecce, PagSu/PagGiù,
 //     Home, Fine e Invio vanno alle voci rimaste, Esc chiude; il clic sulla casella mette il cursore,
 //     Ctrl+V incolla, la rotellina scorre; una voce ogni undici è spenta
+//   - Ctrl+P e Ctrl+Maiusc+P (anche dal menu): il menu a comparsa del motore (core/popup.cpp, prompt 125), fuori
+//     dalla finestra e dove sta il mouse: senza cornice, prende la tastiera (frecce, Invio, Esc), si chiude al
+//     clic fuori o se un'altra finestra passa davanti; la scelta arriva alla finestra (un avviso) a menu chiuso.
+//     La prima ha le icone della cartella, dell'unità e del file, una voce spenta, una con la spunta e un testo a
+//     destra; la seconda sessanta voci con la casella di ricerca
 //   - le voci del menu: un avviso informativo, un avviso d'errore, uno d'errore con lo scudo prima del
 //     testo (drawNotice con IC_SHIELD), copiare il nome della riga, eliminare la
 //     riga (la conferma sul posto: "Elimina?" in C_ERR; Canc o clic sulla domanda la conferma; Esc,
@@ -63,6 +68,11 @@
 //   - --prova-menu=N: apre il menu con ricerca di N voci e vi scrive "voce 0" e lo cancella, due volte,
 //     un tasto per frame, dopo sei volte Fine; nel registro l'apertura (menuPlace) e, mediana, 90% e
 //     massimo, il tasto (filtro compreso) e il frame che lo mostra, e i frame col menu in fondo; poi chiude
+//   - --prova-popup: dopo i primi frame sul renderer definitivo apre il menu a comparsa in (120, 120), lo
+//     chiude da sé dopo 0,6 s e chiude la finestra: nel registro «menu a comparsa: primo frame», col
+//     codice 1 e i millisecondi dalla richiesta (processo acceso)
+//   - --solo-popup: niente finestra, solo il menu a comparsa in (120, 120), chiuso da sé: la stessa riga col
+//     codice 0 e i millisecondi dalla creazione del processo (processo che parte solo per il menu)
 //   - --prova-scrittura: niente finestra; salva impostazioni.txt (saveDataAsync, saveFlush), scrive il registro
 //     e chiude. Con il file in sola lettura (la rinomina è rifiutata dopo SAVE_TRIES tentativi) il registro
 //     ha la riga "impostazioni.txt non scritto" con il codice di Windows; riuscito, nessuna riga
@@ -103,6 +113,7 @@
 #define WM_APP_ROWS (WM_APP + 1) // le righe della tabella "lette" su un thread: lParam RowsLoad*
 #define WM_APP_TICK (WM_APP + 2) // un giro del lavoro periodico (WorkEvery): l'interruttore cambia, nessun dato
 #define WM_APP_SAMPLE (WM_APP + 3) // un campione dei grafici: nessun dato, i valori finti li fa la finestra
+#define WM_APP_POPUP (WM_APP + 4) // il menu a comparsa si è chiuso (core/popup.cpp): lParam MiniPopup* con la scelta
 struct WinLiveExtra {};
 #include "../core/work.h"
 #include "../core/theme.h"
@@ -134,6 +145,7 @@ struct WinStartExtra {};
 struct TooltipExtra {};
 #include "../core/tooltip.cpp"
 #include "../core/stato.cpp"
+#include "../core/popup.cpp"
 
 // --- la tabella: Nome e Numero ---------------------------------------------------------------------
 enum { COL_NAME, COL_NUM, COL_COUNT };
@@ -178,7 +190,7 @@ struct MiniEdges;
 
 // --- lo stato della finestra ----------------------------------------------------------------------
 enum { CMD_MENU = 1, CMD_INFO, CMD_ERROR, CMD_SHIELD, CMD_CLOSE, CMD_FILTER_CLEAR, CMD_COPY, CMD_DELETE, CMD_SIDEBAR, CMD_OPTIONS,
-       CMD_SEARCH, CMD_SEARCH_BIG, CMD_PICK = 100 }; // i comandi: voci del menu e tasti; CMD_PICK + n: la voce n del menu con ricerca
+       CMD_SEARCH, CMD_SEARCH_BIG, CMD_POPUP, CMD_POPUP_SEARCH, CMD_PICK = 100 }; // i comandi: voci del menu e tasti; CMD_PICK + n: la voce n del menu con ricerca
 const int SEARCH_ITEMS = 300, SEARCH_ITEMS_BIG = 10000; // le voci del menu con ricerca (Ctrl+K, Ctrl+Maiusc+K)
 enum { EDGE_SIDE = COL_COUNT };                       // il bordo della barra laterale, dopo quelli delle colonne (MiniEdges)
 const int SIDE_SECS = 3;                              // le sezioni della barra laterale (kSideSecs)
@@ -238,6 +250,8 @@ static Shortcut kKeys[] = {
     { { K(CMD_OPTIONS, KC, VK_OEM_COMMA) }, L"Mostra un avviso al posto delle opzioni" },
     { { K(CMD_SEARCH, KC, 'K') }, L"Apre il menu con la casella di ricerca (300 voci)" },
     { { K(CMD_SEARCH_BIG, KC | KS, 'K') }, L"Lo stesso con 10 000 voci" },
+    { { K(CMD_POPUP, KC, 'P') }, L"Apre il menu a comparsa, fuori dalla finestra, sul mouse" },
+    { { K(CMD_POPUP_SEARCH, KC | KS, 'P') }, L"Lo stesso con la casella di ricerca (60 voci)" },
     { { { L"Digitare", 0 } }, L"Filtra le righe" },
     { { { L"Esc", CMD_FILTER_CLEAR } }, L"Svuota il filtro" }, // a mano (dipende dal contesto), con l'id per shortcutsOf
     { { { L"F12", 0 } }, L"Mostra statistiche e tempi" },
@@ -531,6 +545,8 @@ static void menuOpenAt(float x, float y, bool key) {
     menuAdd(L"Apri menu", CMD_MENU, false); // la scorciatoia accanto viene dalla tabella (shortcutFor)
     menuAdd(L"Menu con ricerca (300 voci)", CMD_SEARCH);
     menuAdd(L"Menu con ricerca (10 000 voci)", CMD_SEARCH_BIG);
+    menuAdd(L"Menu a comparsa", CMD_POPUP);
+    menuAdd(L"Menu a comparsa con ricerca", CMD_POPUP_SEARCH);
     menuSep();
     menuAdd(L"Chiudi finestra", CMD_CLOSE);
     menuPlace(x, y, key, t0);
@@ -558,6 +574,99 @@ static void menuOpenSearch(float x, float y, int count, bool key) {
     m.hot = -1; // quella del menu di prima: da tastiera menuPlace la terrebbe
     m.search = true; // la casella la chiede l'app, per ogni menu (menuPlace la legge e la azzera)
     menuPlace(x, y, key, t0);
+}
+
+// --- il menu a comparsa (core/popup.cpp, prompt 125) ----------------------------------------------
+// La richiesta con la finestra che l'ha chiesta: il thread la fa girare fino alla chiusura e consegna la
+// scelta (WM_APP_POPUP). Un menu per volta
+struct MiniPopup : PopupMenuReq { HWND hwnd = nullptr; };
+ZF_WORK(WM_APP_POPUP, MiniPopup)
+static volatile LONG g_popupLive = 0;
+static bool g_probePopup = false; // --prova-popup: finita la prova la finestra si chiude
+static void popupThread(std::unique_ptr<MiniPopup> r) {
+    HWND h = r->hwnd; // letto prima di release: l'ordine di valutazione degli argomenti non è fissato
+    popupMenuRun(*r);
+    MiniPopup* res = r.release();
+    if (!workPost<WM_APP_POPUP>(h, res)) InterlockedExchange(&g_popupLive, 0); // la finestra non c'è più: nessuno azzererebbe il flag
+}
+// Le voci: dieci con separatori, una spenta, una con la spunta, la cartella, l'unità e il file con le loro
+// icone e un testo a destra; con la ricerca sessanta voci
+static void popupItems(PopupMenuReq& r, bool search) {
+    r.items.clear();
+    auto add = [&](const wchar_t* label, int id, const wchar_t* keys = L"", bool on = true, int icon = 0, const wchar_t* path = L"") {
+        PopupItem it;
+        it.label = label;
+        it.id = id;
+        it.keys = keys;
+        it.enabled = on;
+        it.icon = icon;
+        it.path = path;
+        r.items.push_back(it);
+    };
+    if (search) {
+        static const wchar_t* const kNames[] = { L"Alfa", L"Bravo", L"Charlie", L"Delta", L"Echo", L"Foxtrot", L"Golf", L"Hotel" };
+        for (int i = 0; i < 60; i++) {
+            wchar_t b[48];
+            _snwprintf(b, 47, L"Voce %04d %s", i + 1, kNames[i % 8]);
+            b[47] = 0;
+            add(b, CMD_PICK + i, i % 7 == 0 ? L"Ctrl+N" : L"", i % 11 != 10);
+        }
+        r.search = true;
+        return;
+    }
+    add(L"Nuova finestra", 1, L"Ctrl+N");
+    add(L"Opzioni\x2026", 2);
+    r.items.push_back(PopupItem()); // un separatore
+    add(L"Documenti", 3, L"", true, 1);
+    add(L"Disco locale (C:)", 4, L"", true, 2, L"C:\\");
+    add(L"Un file di testo", 5, L"", true, 4, L"C:\\prova.txt");
+    add(L"Una voce spenta", 6, L"", false);
+    add(L"Una voce con la spunta", 7, L"", true, 3);
+    r.items.push_back(PopupItem());
+    add(L"Chiudi", 8, L"Ctrl+Q");
+}
+static void popupOpen(bool search, int x, int y) {
+    if (InterlockedCompareExchange(&g_popupLive, 1, 0)) return; // uno per volta
+    tipHide();
+    std::unique_ptr<MiniPopup> r(new MiniPopup());
+    r->hwnd = UI.hwnd;
+    r->x = x;
+    r->y = y;
+    r->animations = UI.animations;
+    r->fontPx = F.px;
+    r->face = F.face;
+    r->t0 = nowMs();
+    popupItems(*r, search);
+    if (!workStart<popupThread>(r)) {
+        InterlockedExchange(&g_popupLive, 0);
+        notice(L"Il menu a comparsa non parte (thread)", false);
+    }
+}
+// La scelta arriva a finestra chiusa: l'app la esegue qui, sul suo thread
+static void onPopup(MiniPopup* raw) {
+    std::unique_ptr<MiniPopup> r(raw);
+    InterlockedExchange(&g_popupLive, 0);
+    if (!r->chosen) notice(L"Menu a comparsa: chiuso senza una scelta", true);
+    for (const PopupItem& it : r->items) if (it.id && it.id == r->chosen) notice(L"Menu a comparsa: " + it.label, true);
+    if (g_probePopup) PostMessageW(UI.hwnd, WM_CLOSE, 0, 0);
+}
+// Prove (--prova-popup, --solo-popup): la finestra compare, resta un momento e si chiude da sola; il
+// tempo del primo frame è nel registro. Un thread: la finestra è di un altro
+static DWORD WINAPI popupCloser(void*) {
+    for (int i = 0; i < 250; i++) { // al più cinque secondi
+        HWND w = FindWindowW(kPopupClass, nullptr);
+        if (w && IsWindowVisible(w)) {
+            Sleep(600);
+            PostMessageW(w, WM_CLOSE, 0, 0);
+            return 0;
+        }
+        Sleep(20);
+    }
+    return 0;
+}
+static void popupCloseLater() {
+    HANDLE h = CreateThread(nullptr, 0, popupCloser, nullptr, 0, nullptr);
+    if (h) CloseHandle(h);
 }
 
 // Fine del gesto in corso (bordo della colonna o barra di scorrimento): keep tiene il risultato,
@@ -802,6 +911,7 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     case WM_APP_ROWS: onRows((RowsLoad*)lp); return 0;
     case WM_APP_TICK: M.switchOn = !M.switchOn; UI.dirty = true; return 0;
     case WM_APP_SAMPLE: graphSample(); return 0;
+    case WM_APP_POPUP: onPopup((MiniPopup*)lp); return 0;
     case WM_APP_CLIPSET: { // il nome è negli appunti, o no: l'avviso è quello del motore
         std::unique_ptr<ClipSet> c((ClipSet*)lp);
         // Ctrl+X nella casella del menu: il testo è già tolto; se gli appunti non lo prendono, torna (e la
@@ -978,6 +1088,11 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         if (cmd == CMD_MENU) menuOpenAt(M.px0 + UI.padX, M.py0 + M.ph, true);
         else if (cmd == CMD_SEARCH || cmd == CMD_SEARCH_BIG)
             menuOpenSearch(M.px0 + UI.padX, M.py0 + M.ph, cmd == CMD_SEARCH ? SEARCH_ITEMS : SEARCH_ITEMS_BIG, true);
+        else if (cmd == CMD_POPUP || cmd == CMD_POPUP_SEARCH) { // fuori dalla finestra, dove sta il mouse
+            POINT p;
+            GetCursorPos(&p);
+            popupOpen(cmd == CMD_POPUP_SEARCH, p.x, p.y);
+        }
         else if (cmd == CMD_COPY) rowCopy();
         else if (cmd == CMD_OPTIONS) optionsOpen();
         else if (cmd == CMD_SIDEBAR) { // barra e tabella si spostano sotto il mouse fermo: l'hover va a ciò che ora c'è (DESIGN §6)
@@ -1054,6 +1169,11 @@ static void appMenuExec(int i) {
     menuClose();
     if (id >= CMD_PICK) notice(L"Scelta: " + label, true);
     else if (id == CMD_SEARCH || id == CMD_SEARCH_BIG) menuOpenSearch(mx, my, id == CMD_SEARCH ? SEARCH_ITEMS : SEARCH_ITEMS_BIG, byKey); // al posto di questo
+    else if (id == CMD_POPUP || id == CMD_POPUP_SEARCH) { // al posto di questo, ma fuori dalla finestra
+        POINT p = { (LONG)mx, (LONG)my };
+        ClientToScreen(UI.hwnd, &p);
+        popupOpen(id == CMD_POPUP_SEARCH, p.x, p.y);
+    }
     else if (id == CMD_INFO) notice(L"Avviso informativo mostrato (noticeSet)", true);
     else if (id == CMD_ERROR) notice(L"Avviso d'errore mostrato (noticeSet)", false);
     else if (id == CMD_SHIELD) notice(L"Servono i diritti di amministratore (noticeSet con IC_SHIELD)", false, IC_SHIELD);
@@ -1100,9 +1220,11 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
     LARGE_INTEGER f;
     QueryPerformanceFrequency(&f);
     g_qpcFreq = (double)f.QuadPart;
-    bool probe = false, light = false, noSide = false, writeProbe = false;
+    bool probe = false, light = false, noSide = false, writeProbe = false, popupProbe = false, soloPopup = false;
     int menuProbe = 0; // --prova-menu=N: il menu con ricerca di N voci, un tasto per frame
     for (int i = 1; __wargv && i < __argc; i++) {
+        if (!wcscmp(__wargv[i], L"--prova-popup")) popupProbe = true;
+        if (!wcscmp(__wargv[i], L"--solo-popup")) soloPopup = true;
         if (!wcsncmp(__wargv[i], L"--prova-menu=", 13)) menuProbe = std::max(1, _wtoi(__wargv[i] + 13));
         if (!wcscmp(__wargv[i], L"--prova-avvio")) probe = true;
         if (!wcsncmp(__wargv[i], L"--prova-immagine", 16)) g_imgProbe = __wargv[i][16] == L'=' ? std::max(0, _wtoi(__wargv[i] + 17)) : 0;
@@ -1126,6 +1248,15 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
         return 0;
     }
     winsInit();
+    if (soloPopup) { // niente finestra: un processo che parte solo per il menu (come il launcher di [z]f con [z]f spento)
+        PopupMenuReq r;
+        popupItems(r, false);
+        r.x = r.y = 120;
+        popupCloseLater();
+        popupMenuRun(r); // t0 vale 0: il primo frame si conta dalla creazione del processo
+        logFlush();
+        return 0;
+    }
 
     // Lo stato della finestra: quello dell'app (con dentro UiState), poi quello del motore
     t_mini = new Mini();
@@ -1196,6 +1327,13 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
         bool drew = false; // loopStep lo scrive solo quando disegna
         if (!loopStep(&drew)) break;
         if (drew && first) { first = false; UI.stFirst = winAgeMs(); if (probe) probeFirstFrameLog(); winIconSet(); continue; } // il frame dell'avvio non è nella serie
+        if (popupProbe && drew && (UI.switched || g_gpuPref == GPU_WARP)) { // --prova-popup: sul renderer definitivo, il menu a comparsa; si chiude da sé, e con lui la finestra
+            popupProbe = false;
+            g_probePopup = true;
+            popupOpen(false, 120, 120);
+            popupCloseLater();
+            continue;
+        }
         if (menuProbe > 0 && drew && (UI.switched || g_gpuPref == GPU_WARP)) {
             // Il menu con ricerca (prompt 122): si apre; sei volte Fine (il menu scorso in fondo: la barra di
             // scorrimento conta le voci prima, a ogni frame); poi un tasto prima di ogni frame (si scrive

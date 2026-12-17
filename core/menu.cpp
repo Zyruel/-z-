@@ -10,6 +10,9 @@
 
 static thread_local bool g_menuByKey = false; // la voce che si sta eseguendo è stata scelta da tastiera (menuKey)
 
+// Nel menu a comparsa (UI.popupWin, core/popup.cpp) la scelta non va all'app: la ricorda la finestra
+static void popupChosen(int i);
+
 static void menuClose() {
     if (!UI.menu.open) return;
     UI.menu.open = false;
@@ -147,7 +150,7 @@ static void menuFilter() {
 // restano quelle che lo contengono, dall'inizio, con la prima attiva in evidenza (Invio la sceglie)
 static void menuQueryChanged() {
     PopupMenu& m = UI.menu;
-    appMenuQuery();
+    if (!UI.popupWin) appMenuQuery();
     menuFilter();
     m.first = 0;
     m.hot = -1;
@@ -244,7 +247,7 @@ static void menuPlace(float cx, float cy, bool fromKeyboard, double t0) {
     m.openedAt = nowMs();
     m.fade = HoverFade(); // le voci del menu di prima non sono queste
     m.pressed = false;
-    appMenuOpened();
+    if (!UI.popupWin) appMenuOpened();
     UI.dirty = true;
     UI.ourMenuMs = nowMs() - t0;
 }
@@ -272,7 +275,8 @@ static int menuHit(int x, int y) {
 static void menuExec(int i) {
     const PopupMenu& m = UI.menu;
     if (i < 0 || i >= (int)m.items.size() || !m.items[i].id || !m.items[i].enabled) return;
-    appMenuExec(i);
+    if (UI.popupWin) popupChosen(i);
+    else appMenuExec(i);
 }
 
 static void menuKey(WPARAM vk) {
@@ -281,7 +285,7 @@ static void menuKey(WPARAM vk) {
     // con Ctrl (WM_KEYDOWN); senza, è WM_SYSKEYDOWN e non passa da qui
     if (vk == VK_SHIFT || vk == VK_CONTROL || vk == VK_MENU) return;
     PopupMenu& m = UI.menu;
-    if (appMenuKey(vk)) return; // un menu con una parte dell'app (in [z]f la casella del nome di un profilo)
+    if (!UI.popupWin && appMenuKey(vk)) return; // un menu con una parte dell'app (in [z]f la casella del nome di un profilo)
     // Con la casella: frecce, Pag, Home, Fine e Invio sono delle voci, Esc chiude, ogni altro tasto
     // della casella (cursore, Canc, Ctrl+A/C/X/V) e le lettere non chiudono: arrivano scritte da menuChar
     if (m.searching && vk != VK_ESCAPE && vk != VK_UP && vk != VK_DOWN && vk != VK_PRIOR && vk != VK_NEXT &&
@@ -338,7 +342,7 @@ static const uint8_t* menuMarked(std::vector<uint8_t>& v, const wchar_t* s, int 
 static void drawMenu(double dt) {
     PopupMenu& m = UI.menu;
     hoverFadeUpdate(m.fade, m.hot, dt);
-    appMenuFrame(dt);
+    if (!UI.popupWin) appMenuFrame(dt);
     PanelEnter e = panelEnter(m.openedAt, ui::DUR_MENU);
     float k = e.k;
     float textOff = floorf((m.ih - F.lineH) * 0.5f);
@@ -365,10 +369,10 @@ static void drawMenu(double dt) {
         int kn = (int)wcslen(it.keys);
         float keysX = m.x + m.w - m.pad - (kn ? textWidth(it.keys, kn) : 0);
         float textEnd = kn ? keysX - px(ui::GAP_M) : m.x + m.w - m.pad;
-        if (appMenuItemDraw(i, y, k, textEnd, false) < 0) { y += m.ih; continue; } // la riga l'ha disegnata l'app
+        if (!UI.popupWin && appMenuItemDraw(i, y, k, textEnd, false) < 0) { y += m.ih; continue; } // la riga l'ha disegnata l'app
         float tx = drawPanelItem(m.x, m.w, y, m.ih, m.pad, hoverAlpha(m.fade, i), it.icon,
                                  i < (int)m.paths.size() ? &m.paths[i] : nullptr, it.dim, m.iconW, k);
-        textEnd = appMenuItemDraw(i, y, k, textEnd, true);
+        if (!UI.popupWin) textEnd = appMenuItemDraw(i, y, k, textEnd, true);
         uint32_t tc = !it.enabled ? C_FAINT : it.dim ? C_FAINT : C_TEXT;
         int ln = (int)wcslen(it.label);
         bool marks = it.enabled && !it.dim; // una voce spenta con lettere d'accento sembrerebbe attiva

@@ -14,8 +14,9 @@ static thread_local int g_modalCalls = 0;
 // (WM_GETMINMAXINFO, dell'app) con la scala nuova prima che sia quella della finestra. 0 fuori dal cambio
 static thread_local float g_dpiTo = 0;
 
-// Qualcosa si muove ancora: un'animazione del motore (UI.animActive) o dell'app (appAnimating)
-static bool animating() { return appAnimating() || UI.animActive; }
+// Qualcosa si muove ancora: un'animazione del motore (UI.animActive) o dell'app (appAnimating). Il menu a
+// comparsa (UI.popupWin) non ha un'app dietro: solo le sue
+static bool animating() { return UI.animActive || (!UI.popupWin && appAnimating()); }
 
 // Il permesso di disegnare un frame (lo swapchain ha posto): il ciclo principale lo ottiene
 // aspettando il vsync insieme ai messaggi, così l'input non resta mai in coda dietro a un frame.
@@ -54,8 +55,8 @@ static void render() {
     // chiamerebbe render di continuo; anche ciò che il ciclo guarda con UI.dirty (animating): UI.animActive
     // e le animazioni dell'app, che render porta avanti solo a frame disegnato. Quelle dell'app
     // arrivano subito alla fine (appAnimEnd); il resto lo riaccende chi anima, dopo il ripristino
-    if (UI.gpuLost) { g_vsyncToken = false; UI.dirty = false; UI.animActive = false; appAnimEnd(); return; }
-    if (appFrameHold()) { UI.dirty = true; return; } // l'app non può disegnare adesso: si disegna dopo
+    if (UI.gpuLost) { g_vsyncToken = false; UI.dirty = false; UI.animActive = false; if (!UI.popupWin) appAnimEnd(); return; }
+    if (!UI.popupWin && appFrameHold()) { UI.dirty = true; return; } // l'app non può disegnare adesso: si disegna dopo
     // Senza render target per un ridimensionamento col device perso non si arriva al Present, che
     // è dove la perdita si vede: la si guarda qui (una chiamata al device, solo in questo caso)
     if (!G.rtv && G.dev && G.dev->GetDeviceRemovedReason() != S_OK) { gpuLost(G.dev->GetDeviceRemovedReason()); return; }
@@ -84,7 +85,7 @@ static void render() {
     UI.lastFrame = t0;
     UI.animActive = false;
 
-    appFrameBegin(dt); // le animazioni e il layout dell'app, prima del disegno
+    if (!UI.popupWin) appFrameBegin(dt); // le animazioni e il layout dell'app, prima del disegno
 
     float W = (float)G.w, H = (float)G.h;
 

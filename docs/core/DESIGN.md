@@ -355,6 +355,32 @@ Se serve un componente nuovo, prima si guarda se uno esistente basta con una pic
   - la casella è una casella di testo (§7): il clic mette il cursore e il doppio clic seleziona la parola;
     il mouse fuori da una voce attiva (la casella, una voce spenta, fuori dal menu) non toglie la voce attiva;
   - l'app può riordinare o aggiungere voci dopo ogni cambio del testo (`appMenuQuery`).
+- **Menu a comparsa** (`popupMenuRun`, `core/popup.cpp`): il menu fuori da ogni finestra dell'app, in
+  una finestra sua senza bordo, per quando l'app non ha una finestra dove aprirlo (il menu
+  dell'icona nell'area di notifica). Stesso pannello, stesse voci e stesso disegno degli altri menu,
+  con la ricerca se l'app la chiede (`PopupMenuReq::search`); cambia solo il contorno:
+  - **la finestra:** palette e fondo del menu (`C_MENU`), angoli arrotondati e nessun bordo di Windows
+    (DWM), l'ombra della classe, sempre sopra le altre e fuori dalla barra delle applicazioni. Compare
+    già disegnata, senza dissolvenza: è la finestra a comparire, non il pannello;
+  - **dove sta:** a destra e sotto il punto dello schermo, o dall'altra parte del punto se non ci sta,
+    dentro l'area di lavoro dello **schermo del punto** (scala e DPI di quello); le voci che non ci
+    stanno scorrono come in ogni menu lungo;
+  - **tastiera e mouse:** prende la tastiera (Su, Giù, Invio, Esc, le lettere della ricerca) e cattura
+    il mouse: un clic fuori la chiude, e il rilascio degli altri pulsanti non fa niente. La chiudono
+    anche Esc, un altro tasto, un'altra finestra davanti e la scheda video persa; non si recupera;
+  - **la scelta** arriva dopo la chiusura (`PopupMenuReq::chosen`: l'`id` della voce, 0 se non ce n'è),
+    sul thread che ha chiamato: lo esegue l'app lì, a finestra sparita (quella dell'app può prendere
+    il fuoco senza che il menu lo ritolga). L'app lo fa girare su un thread (`workStart`), uno per volta,
+    e riceve il risultato con `workPost`; ogni app include `core/popup.cpp`;
+  - **niente di quello dell'app:** nessun tooltip, nessun avviso, nessuna dissolvenza d'ingresso (quella
+    della voce attiva c'è, e segue `animazioni`: `PopupMenuReq::animations`), nessun richiamo
+    dell'app (il suo stato su quel thread non c'è: `UI.popupWin`). Le icone di una voce sono semplici
+    (`PopupItem::icon`: cartella, unità, spunta, file, con il percorso); i dettagli di un'app (le
+    icone del suo elenco) non ci sono;
+  - **grafica:** il dispositivo del processo se c'è, se no un WARP creato per la finestra e liberato con
+    lei. Il primo frame si conta dalla
+    richiesta, o dalla creazione del processo se il processo è partito solo per il menu: nel
+    registro, «menu a comparsa: primo frame». Misure di riferimento nell'ARCHITETTURA.
 - **Tooltip:**
   - pannello `C_MENU`: titolo in `C_TEXT`, se serve su più righe; poi coppie etichetta (`C_DIM`) / valore (`C_TEXT`); le note senza etichetta in `C_DIM`;
   - larghezza massima `TIP_MAX_W` (520).

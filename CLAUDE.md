@@ -110,6 +110,8 @@ dice dove).
   - il menu (`menuAdd`, `menuPlace`, `core/menu.cpp`), anche per gli elenchi che scorrono, con le
     voci a spunta che non lo chiudono (`MenuItem::keep`), e con la casella di ricerca per gli elenchi
     lunghi (`menu.search = true` prima di `menuPlace`, `menuChar`, `appMenuQuery`: DESIGN comune);
+  - il menu fuori da ogni finestra dell'app (`core/popup.cpp`): `popupMenuRun(PopupMenuReq&)` su un
+    thread con `workStart`, la scelta in `chosen` a finestra chiusa (DESIGN comune §7);
   - le voci e la barra di scorrimento degli elenchi nei pannelli (`drawPanelItem`,
     `drawPanelScroll`), la stessa barra in orizzontale (`drawPanelScrollH`) e il suo cursore per il
     mouse (`panelThumb`), in `core/draw.cpp`;
