@@ -302,6 +302,9 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
   (la chiusura con `shutdown`, già sospettata per il 12030 nel suo commento). L'esito è un errore
   senza avviso, e il controllo si rifà all'ora dopo. Da capire con un client WinHTTP a parte contro
   il server di prova, poi correggere il server o `httpGet`.
+  Rimisurato il 18/12 nel prompt 124 col programma minimo del motore (`--prova-aggiorna`, il server
+  su 127.0.0.1): 7 su 12 con il `update.cpp` di prima del 124, 4 su 6 con quello nuovo: su questo PC
+  ora è più della metà dei controlli, e non dipende da quella modifica.
 - [ ] **`finestre-prova.py`: tasti e catture senza la finestra davanti** (chiusura del prompt 068):
   nel 068 una finestra di Windows davanti a tutto impediva le prove con la tastiera, e le prove del
   menu, dei profili, degli avvisi e del launcher sono state fatte con uno script scritto lì

@@ -3553,7 +3553,29 @@ aggiornamento").
     sparisce, il processo nuovo riceve le cartelle da fuori. La seconda finestra ha il contenuto a
     32 ms dalla partenza del suo thread, come un Ctrl+N (30); aperta subito dalla lettura del file,
     o dopo il solo primo frame della prima, erano 171–174 ms, l'attesa del driver.
-- **Prove:** `--aggiorna-da=<url>` usa un server locale (`<url>/releases.json`) al posto di GitHub,
+- **Una sorgente diversa da GitHub** (per [z]f e [z]t non cambia niente): un'app che non pubblica
+  sulle Release definisce nel suo `id.h` `ZF_UPD_SOURCE`, una cartella (anche `\\server\…`, con le
+  barre doppie del C++), e non ha bisogno di `ZF_REPO` né di `ZF_TAG_RELEASE` (servono `ZF_TAG` e
+  `ZF_TAG_OLD`). La sorgente è fissa nell'exe, come la chiave: nelle opzioni non si sceglie.
+  - *Cartella:* dentro `releases.json` e, per ogni versione, `<ZF_FILE>-<versione>.exe` e la sua
+    `.sig`. `updRun` legge con `ReadFile` (`fileGet`, via `updGet`, sul thread), una volta sola, senza
+    pagine: `winhttp.dll` non si carica. Exe e firma si cercano accanto a `releases.json` con il nome
+    ricavato dal tag (solo cifre, lettere e `.-+`, se no niente scambio): l'indirizzo dichiarato non
+    conta. Un clic sulla versione, e "Scarica" quando non si può scambiare, aprono la cartella.
+  - *`releases.json`:* lo stesso formato di GitHub e di `--aggiorna-da` (un parser solo); per ogni
+    Release `tag_name`, `prerelease`, `draft` e `assets` con l'exe (`name`, `size`, `digest`
+    `sha256:…`, obbligatorio) e la `.sig` (`name`). Lo scrive `strumenti\releases.py`.
+  - *Chiave:* `ZF_UPD_KEY`, se la firma è di un'altra chiave: i 72 byte della chiave pubblica
+    separati da virgole (`build\firma.exe pubblica id` li stampa pronti), con un `static_assert`
+    sulla lunghezza. Senza, la chiave di [z]f e [z]t.
+  - *`--aggiorna-da=`* accetta una cartella come un indirizzo (non comincia con `http://` o
+    `https://`) e scavalca `ZF_UPD_SOURCE`.
+  - *Prova:* `prove\aggiornamento-cartella.py <cartella di lavoro>`: firma giusta, firma di un'altra
+    chiave, `--aggiorna-da=<cartella>`, exe senza firma, cartella mancante, server; chiavi di prova
+    nello scratchpad, programma minimo con `/DPROVA_AGGIORNA`.
+  - *Misurato* (18/12/2026, programma minimo MSVC, cartella su disco locale, exe di 547 KB):
+    controllo 5 ms, lettura di exe e firma 0,3 ms; da una condivisione di rete non misurato.
+- **Prove:** `--aggiorna-da=<url>` usa un server locale (`<url>/releases.json`, o una cartella, sopra) al posto di GitHub,
   e il controllo parte dopo `UPD_DELAY_TEST` (2 s) anche in una finestra secondaria. Il server
   (`prove\aggiornamenti-prova.py`) fa le pagine come l'API, mette davanti Release di un'altra app
   (`--altre=N`), sceglie il prefisso dei tag (`--tag=`) e risponde 301 sotto `/vecchio/`;

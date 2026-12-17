@@ -73,6 +73,12 @@
 //     codice 1 e i millisecondi dalla richiesta (processo acceso)
 //   - --solo-popup: niente finestra, solo il menu a comparsa in (120, 120), chiuso da sé: la stessa riga col
 //     codice 0 e i millisecondi dalla creazione del processo (processo che parte solo per il menu)
+//   - --prova-aggiorna (prompt 124): dopo il primo frame un controllo degli aggiornamenti (updCheck) e,
+//     finito, chiude; nel registro «aggiornamento: controllo» (stato 3 pronto, 5 errore, 2 aggiornato) e
+//     «prova aggiornamento: stato». La sorgente è --aggiorna-da=<cartella o url>, o, con
+//     /DPROVA_AGGIORNA (senza ZF_REPO), la ZF_UPD_SOURCE e la ZF_UPD_KEY di build\aggiornamento-prova.h:
+//     la prova è prove\aggiornamento-cartella.py, su una COPIA dell'exe (lo scambio lo sostituisce);
+//     onUpdate scrive impostazioni.txt (UI.updLast) nella cartella dei dati del programma minimo
 //   - --prova-scrittura: niente finestra; salva impostazioni.txt (saveDataAsync, saveFlush), scrive il registro
 //     e chiude. Con il file in sola lettura (la rinomina è rifiutata dopo SAVE_TRIES tentativi) il registro
 //     ha la riga "impostazioni.txt non scritto" con il codice di Windows; riuscito, nessuna riga
@@ -82,7 +88,11 @@
 #define ZF_VERSION L"0.0.0"
 #define ZF_NAME L"[z] motore minimo"
 #define ZF_FILE L"z-motore-minimo"
+#ifdef PROVA_AGGIORNA
+#include "../build/aggiornamento-prova.h" // ZF_UPD_SOURCE e ZF_UPD_KEY, scritti da prove\aggiornamento-cartella.py; niente ZF_REPO
+#else
 #define ZF_REPO L"Zyruel/-z-"
+#endif
 #define ZF_TAG L"z-motore-minimo-v"
 #define ZF_TAG_OLD L"z-motore-minimo-v"
 #define ZF_TAG_RELEASE ZF_TAG
@@ -1213,7 +1223,10 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
     g_qpcFreq = (double)f.QuadPart;
     bool probe = false, light = false, noSide = false, writeProbe = false, popupProbe = false, soloPopup = false;
     int menuProbe = 0; // --prova-menu=N: il menu con ricerca di N voci, un tasto per frame
+    bool updProbe = false, updAsked = false; // --prova-aggiorna
     for (int i = 1; __wargv && i < __argc; i++) {
+        if (!wcscmp(__wargv[i], L"--prova-aggiorna")) updProbe = true;
+        if (!wcsncmp(__wargv[i], L"--aggiorna-da=", 14)) U.base = __wargv[i] + 14; // come in [z]f: un server di prova o una cartella
         if (!wcscmp(__wargv[i], L"--prova-popup")) popupProbe = true;
         if (!wcscmp(__wargv[i], L"--solo-popup")) soloPopup = true;
         if (!wcsncmp(__wargv[i], L"--prova-menu=", 13)) menuProbe = std::max(1, _wtoi(__wargv[i] + 13));
@@ -1357,6 +1370,20 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
             }
             menuStep++;
             UI.dirty = true;
+            continue;
+        }
+        if (updProbe) { // --prova-aggiorna: un controllo, poi si chiude (o dopo 60 s, se la rete o la cartella non rispondono)
+            if (!updAsked) {
+                updAsked = true;
+                SetTimer(UI.hwnd, TIMER_PROBE, 1000, nullptr); // sveglia il ciclo, che dorme finché non arriva l'esito
+                updCheck(true);
+            } else if (updRead() != UP_CHECKING || nowMs() - probeFrom > 60000) {
+                hitchLog("prova aggiornamento: stato", (unsigned)updRead(), 0);
+                hitchLog("prova aggiornamento: winhttp.dll caricata", GetModuleHandleW(L"winhttp.dll") ? 1u : 0u, 0); // da una cartella: 0
+                updProbe = false;
+                KillTimer(UI.hwnd, TIMER_PROBE);
+                PostMessageW(UI.hwnd, WM_CLOSE, 0, 0);
+            }
             continue;
         }
         if (!probe) continue;
