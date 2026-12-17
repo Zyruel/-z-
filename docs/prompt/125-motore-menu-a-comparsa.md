@@ -1,5 +1,5 @@
 # 125 · Motore: il menu a comparsa fuori dalla finestra (da `launcher.cpp`)
-Stato: pronto · Dopo: 122 · In parallelo con: — · Esecuzione: Sonnet, sforzo alto · Ramo: dev-core, in `-z-\.claude\worktrees\core`
+Stato: pronto · Dopo: — (il 122 è chiuso) · In parallelo con: — · Esecuzione: Sonnet, sforzo alto · Ramo: dev-core, in `-z-\.claude\worktrees\core`
 
 ## Obiettivo
 Il motore apre una finestra a comparsa senza cornice, in un punto dello schermo, che mostra solo un
