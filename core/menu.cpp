@@ -295,7 +295,7 @@ static void menuKey(WPARAM vk) {
     int n = menuCount();
     if (vk == VK_UP || vk == VK_DOWN) {
         int d = vk == VK_DOWN ? 1 : -1, p = menuPos(m.hot);
-        if (m.searching && p < 0) p = d > 0 ? -1 : 0; // nessuna voce attiva: la prima o l'ultima
+        if (p < 0) p = d > 0 ? -1 : 0; // nessuna voce attiva: la prima o l'ultima (prima Su andava alla penultima)
         for (int k = 0; k < n; k++) {
             p = (p + d + n) % n;
             if (menuPick(p)) { m.hot = menuAt(p); break; }
