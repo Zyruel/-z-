@@ -1,5 +1,5 @@
 # 117 · [z]f: ⚙ del motore in basso, ▯ per primo, e la banda quando la barra laterale è chiusa
-Stato: pronto · Dopo: 115, 116 · In parallelo con: — · Esecuzione: Sonnet, sforzo alto · Ramo: dev-zf, in `-z-\.claude\worktrees\z-f`
+Stato: in corso · ramo dev-zf · Dopo: — (il 115 e il 116 sono chiusi) · In parallelo con: — · Esecuzione: Sonnet, sforzo alto · Ramo: dev-zf, in `-z-\.claude\worktrees\z-f`
 
 ## Obiettivo
 [z]f usa ⚙ del motore in fondo alla barra laterale e nella banda (116) invece del suo nella barra
@@ -21,7 +21,17 @@ più.
   `app/z-f/chrome.cpp` (`CH_OPTIONS`, `CH_SIDEBAR`, profili), `app/z-f/panes.cpp` `panesLayout`.
 
 ## Da fare
-1. Unire `dev-core` (con il 116) in `dev-zf`.
+1. Unire `dev-core` (con il 116) in `dev-zf`. Il 116 ha tre conseguenze per [z]f: `sidebarLayout(…, true)`
+   (`app.cpp`, dopo `A.statusH`); con la banda `A.sidebar.w` non è 0 a barra nascosta, quindi
+   `w <= 0` (`titleLayout`, `drawSidebar`, `sidebar.cpp` ~1020) diventa `!visible`, `x < A.sidebar.w`
+   (`input.cpp` ~866, 912–916, 1120; `sidebar.cpp` ~914) diventa `sidebarIn` o `visible && …`, il clic
+   su ⚙ (`sidebarOptionsAt`, non doppio) va prima del ramo `x < w` di `input.cpp` ~916, `panesMinSize`
+   (`panes.cpp` ~305) conta `sidebarBandW()`, e `sideRowShown` usa `A.sidebar.listBottom`. ⚙ del motore:
+   `sidebarFootDraw(dt, updBadge())` dopo `drawSidebar`, hover con `sidebarOptionsHover` (anche dopo
+   ogni layout a mouse fermo), tooltip `TIP_SIDE_OPTIONS` con `sidebarTipOptions(shortcutsOf(M_OPTIONS),
+   updBadge() ? updMenuLabel() : L"")`; si tolgono `CH_OPTIONS` e le sue copie di `drawChromeBg` e del
+   pallino. Con la barra dei tempi accesa (`footH = statusH + timesH`) la barra in fondo della barra
+   laterale è alta `statusH`: da guardare nella foto.
 2. Via `CH_OPTIONS` dalla barra del titolo; il richiamo del motore apre `optionsOpen`. Barra del
    titolo: ▯, profili (col nome, come oggi), poi le schede.
 3. Barra chiusa: nella banda ▯ all'altezza della barra del titolo, profili all'altezza della riga
