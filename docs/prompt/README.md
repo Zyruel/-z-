@@ -21,7 +21,7 @@
 
 **In sospeso:** dopo il push, manca lo sguardo di Zyruel al README di suite su GitHub.
 
-**In sospeso (120, dev-core `81e6ced`):** il motore ha `probeFirstFrameLog` («prova avvio: primo frame», dal `main`): lo chiamino `app/z-f/main.cpp` e il `main` di [z]t, uno per ramo e dopo aver unito `dev-core`, dopo «prova avvio: contenuto». Non misurato: il «prima/dopo» sul frame a regime sta sotto la risoluzione del registro (la chiamata sola costa 0,23 µs).
+**In sospeso (120, dev-core `81e6ced`):** la chiamata a `probeFirstFrameLog` nelle app, con l'unione di `dev-core`, è nei prompt 128 ([z]f) e 129 ([z]t). Non misurato: il «prima/dopo» sul frame a regime sta sotto la risoluzione del registro (la chiamata sola costa 0,23 µs).
 
 **In sospeso (122, dev-core `efdbba0`):** unendo `dev-core`, `dev-zf` e `dev-zt` aggiungono `static void appMenuQuery() {}` (richiamo nuovo di `core/app-richiami.h`) o non compilano; se un'app accende la ricerca di un menu (`menu.search = true`) usa `menuCount()` e non `items.size()` nel confronto «il menu scorre» (in [z]f `input.cpp`, la rotellina, e `launcher.cpp`) e dà a `menuChar`, `menuInsert` e `menuFieldPress` i messaggi (`ARCHITETTURA`, «Il menu con la casella di ricerca»). Mancano, di Zyruel: lo sguardo al menu (`motore-minimo`, Ctrl+K) e la scelta sull'altezza che segue le voci (`locale/idee.md`).
 
