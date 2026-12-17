@@ -135,7 +135,10 @@ dice dove).
     `sidebarHoverSet`, il bordo con il gesto dei bordi della tabella (`sidebarEdgeAt`,
     `sidebarChosen`/`sidebarShown`/`sidebarWidthSet`, `sidebarEdgeReset`), il disegno con
     `sidebarDrawBegin`, `sidebarSection`, `sidebarRow` (testo a destra, barra d'uso, ciò che l'app
-    aggiunge in un lambda), `sidebarNote`; il contenuto e l'hit test sono dell'app;
+    aggiunge in un lambda), `sidebarNote`; le opzioni (⚙ in basso a sinistra, regola della suite:
+    barra in fondo e, a barra nascosta, banda): `sidebarLayout(…, opts)`, `sidebarOptionsAt`/
+    `sidebarOptionsHover`, `sidebarFootDraw`, il tooltip `sidebarTipOptions`; il contenuto, l'hit
+    test e il clic su ⚙ sono dell'app;
   - il tooltip (`core/tooltip.cpp`): a ogni movimento del mouse `tipAllowed`, poi l'elemento sotto
     il mouse a `tipTrack` (ritardo, comparsa veloce tra elementi vicini); il contenuto con `tipRow`;
     quelli della tabella con `tableTipHeadAt` (titolo e imbuto di una colonna), `tableTipSort`,
