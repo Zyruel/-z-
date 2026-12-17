@@ -11,7 +11,6 @@
 | [108 · [z]t si aggiorna da solo, prima del suo primo rilascio](108-zt-aggiornamento.md) | pronto | — | — |
 | [111 · "Vai a": Invio aspetta l'esito della verifica del comando](111-vai-a-invio-aspetta.md) | pronto | — | — |
 | [113 · Check-up delle prestazioni di [z]f: le misure di oggi contro quelle scritte](113-checkup-prestazioni.md) | bozza | — | — |
-| [123 · Motore: le immagini dell'app con il campionamento lineare](123-motore-immagini-campionamento-lineare.md) | pronto | — (il 120 è chiuso) | — |
 | [124 · Motore: gli aggiornamenti da una cartella, con la chiave dell'app](124-motore-aggiornamento-da-cartella.md) | pronto | — | — |
 | [125 · Motore: il menu a comparsa fuori dalla finestra (da `launcher.cpp`)](125-motore-menu-a-comparsa.md) | pronto | — (il 122 è chiuso) | — |
 | [126 · Motore: l'avviso a comparsa che non prende il fuoco](126-motore-avviso-a-comparsa.md) | bozza | 125 | — |
@@ -20,6 +19,8 @@
 | [129 · [z]t: unisce dev-core e scrive «prova avvio: primo frame»](129-zt-primo-frame-prova-avvio.md) | pronto | — | 128 |
 
 **In sospeso:** dopo il push, manca lo sguardo di Zyruel al README di suite su GitHub.
+
+**In sospeso (123, dev-core `78ecff6`):** `ZF_IMG_LINEAR` è spenta in [z]f e [z]t (scelta di Zyruel il 17/12/2026); unendo `dev-core` le app compilano senza cambiare niente (nessuna lega i sampler da sé). Non verificato su [z]f vero: due catture (lista a icone, anteprima di un'immagine) prima e dopo l'unione, da fare nei prompt 128 e 129 o alla prima unione; nel programma minimo le catture sono identiche pixel per pixel. Accenderla è un'idea (`docs/z-f/idee.md`, «Miniature e anteprima morbide quando sono ridotte»).
 
 **In sospeso (120, dev-core `81e6ced`):** la chiamata a `probeFirstFrameLog` nelle app, con l'unione di `dev-core`, è nei prompt 128 ([z]f) e 129 ([z]t). Non misurato: il «prima/dopo» sul frame a regime sta sotto la risoluzione del registro (la chiamata sola costa 0,23 µs).
 
