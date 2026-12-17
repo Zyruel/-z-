@@ -1,5 +1,5 @@
 # 116 · Motore: ⚙ in basso a sinistra, nella barra in fondo della barra laterale e nella sua banda
-Stato: pronto · Dopo: — · In parallelo con: — · Esecuzione: Sonnet, sforzo alto · Ramo: dev-core, in `-z-\.claude\worktrees\core`
+Stato: in corso · Dopo: — · In parallelo con: — · Esecuzione: Sonnet, sforzo alto · Ramo: dev-core, in `-z-\.claude\worktrees\core`
 
 ## Obiettivo
 La barra laterale del motore ha in fondo una barra sua con ⚙ a sinistra; da nascosta lascia una
