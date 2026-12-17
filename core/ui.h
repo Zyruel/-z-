@@ -121,7 +121,7 @@ struct UiState {
     double warpDevMs = 0, warpSwapMs = 0, switchAt = 0, switchCost = 0;
 
     // Tempi del frame e F12
-    double frameMs = 0;
+    double frameMs = 0; // tempo trascorso per preparare il frame (render), non la CPU del thread
     double execMs = 0, presentMs = 0, execMax = 0; // misurati solo con F12 aperto
     double gpuMs = 0, gpuMax = 0, prepMax = 0, presentMax = 0;
     double ctxWaitMs = 0, ctxWaitMax = 0; // attesa del contesto D3D, preso da un'altra finestra (render)

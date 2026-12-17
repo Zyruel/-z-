@@ -272,7 +272,7 @@ constexpr int UPD_PAGE = 10, UPD_PAGES = 10;
 
 // --- registro dei rallentamenti (z-f-log.txt, ms) -----------------------------------------
 // Oltre queste soglie un tempo si scrive con l'ora. Il riferimento è un frame a 60 Hz.
-constexpr double LOG_FRAME = 16;   // frame (CPU), Present, atlante delle miniature
+constexpr double LOG_FRAME = 16;   // preparazione del frame (tempo trascorso), Present, atlante delle miniature
 constexpr double LOG_VSYNC = 34;   // attesa del vsync: due frame persi
 constexpr double LOG_MSG = 25;     // un messaggio, la shell sul thread UI, un passo del trascinamento
 constexpr double LOG_MSG_F12 = 8;  // messaggio contato come lento in F12 (non scritto nel registro)

@@ -1128,7 +1128,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
     for (;;) {
         bool drew = false; // loopStep lo scrive solo quando disegna
         if (!loopStep(&drew)) break;
-        if (drew && first) { first = false; UI.stFirst = winAgeMs(); winIconSet(); continue; } // il frame dell'avvio non è nella serie
+        if (drew && first) { first = false; UI.stFirst = winAgeMs(); if (probe) probeFirstFrameLog(); winIconSet(); continue; } // il frame dell'avvio non è nella serie
         if (menuProbe > 0 && drew && (UI.switched || g_gpuPref == GPU_WARP)) {
             // Il menu con ricerca (prompt 122): si apre; sei volte Fine (il menu scorso in fondo: la barra di
             // scorrimento conta le voci prima, a ogni frame); poi un tasto prima di ogni frame (si scrive

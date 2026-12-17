@@ -140,11 +140,12 @@ static void logFlush() {
 
 static DWORD WINAPI logThread(void*) { logFlush(); return 0; }
 
-static void hitchLog(const char* what, unsigned code, double ms) {
+// La riga con il campo del codice già scritto ("0x0042" o "  1042"): in coda e, se serve, al thread di scrittura
+static void hitchLogRow(const char* what, const char* code, double ms) {
     SYSTEMTIME st;
     GetLocalTime(&st);
     char buf[256];
-    int len = _snprintf(buf, 255, "%02u:%02u:%02u.%03u  %-22s 0x%04X  %7.2f ms\r\n", st.wHour, st.wMinute, st.wSecond,
+    int len = _snprintf(buf, 255, "%02u:%02u:%02u.%03u  %-22s %s  %7.2f ms\r\n", st.wHour, st.wMinute, st.wSecond,
                         st.wMilliseconds, what, code, ms);
     AcquireSRWLockExclusive(&g_logLock);
     g_logQueue.append(buf, (size_t)std::max(0, std::min(len, 255)));
@@ -155,6 +156,25 @@ static void hitchLog(const char* what, unsigned code, double ms) {
     HANDLE h = CreateThread(nullptr, 0, logThread, nullptr, 0, nullptr);
     if (h) CloseHandle(h);
     else logFlush(); // senza thread (non dovrebbe succedere): meglio scrivere che perdere la riga
+}
+
+// Una riga con un codice in esadecimale (id di un messaggio, thread, 0/1): quelle di sempre, che gli script
+// di prove/ leggono con "0x…"
+static void hitchLog(const char* what, unsigned code, double ms) {
+    char c[16];
+    _snprintf(c, 15, "0x%04X", code);
+    c[15] = 0;
+    hitchLogRow(what, c, ms);
+}
+
+// Una riga con un conteggio in decimale (page fault, voci, byte): per le righe nuove, dove il numero si
+// legge a occhio. Stessa larghezza del codice di hitchLog (sei caratteri, sette da un milione in su), quindi le colonne restano allineate.
+// Il tempo in coda vale 0 quando la riga è solo un conteggio: non è una durata
+static void hitchLogCount(const char* what, unsigned count, double ms) {
+    char c[16];
+    _snprintf(c, 15, "%6u", count);
+    c[15] = 0;
+    hitchLogRow(what, c, ms);
 }
 
 // Lo stato di una finestra è del thread della finestra (DESIGN §7, "Più finestre"):
@@ -235,6 +255,15 @@ static double processAgeMs() {
     uint64_t a = ((uint64_t)c.dwHighDateTime << 32) | c.dwLowDateTime;
     uint64_t b = ((uint64_t)now.dwHighDateTime << 32) | now.dwLowDateTime;
     return (double)(b - a) / 10000.0;
+}
+
+// I page fault del processo da quando è nato (anche dei suoi altri thread): una pagina toccata la prima
+// volta o che Windows deve rimappare (anche dal disco o dal file in cache). La differenza tra due letture dice quanti ne ha avuti il
+// lavoro in mezzo (la riga «page fault nel frame» del registro). K32GetProcessMemoryInfo è in kernel32.
+static unsigned pageFaultCount() {
+    PROCESS_MEMORY_COUNTERS pm = {};
+    pm.cb = sizeof(pm);
+    return K32GetProcessMemoryInfo(GetCurrentProcess(), &pm, sizeof(pm)) ? (unsigned)pm.PageFaultCount : 0;
 }
 
 // Età della finestra (ms): per la prima dalla creazione del processo, come le misure d'avvio di

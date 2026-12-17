@@ -29,7 +29,7 @@ static void noteVsyncWait(double d) {
 }
 
 #ifdef ZF_DEV
-// Solo nella build di prova, alla chiusura della finestra: i frame disegnati (tempo CPU) e quanto
+// Solo nella build di prova, alla chiusura della finestra: i frame disegnati (tempo trascorso) e quanto
 // hanno aspettato il contesto delle altre finestre, per le misure con più finestre che disegnano
 // insieme (prove\finestre-prova.py scorri). Il codice è il numero di frame (di attese sopra 0,01 ms)
 static void devFrameStats() {
@@ -78,6 +78,7 @@ static void render() {
     if (UI.ctxWaitMs > ui::LOG_FRAME) hitchLog("attesa contesto D3D", 0, UI.ctxWaitMs);
 
     double t0 = nowMs();
+    unsigned pf0 = pageFaultCount(); // la seconda lettura solo se il frame risulta lento (qui sotto)
     // Dopo una pausa il primo frame di un'animazione avanza di un vsync, non del tempo trascorso
     double dt = (UI.prevAnimating && UI.lastFrame > 0) ? std::min(50.0, t0 - UI.lastFrame) : 16.7;
     UI.lastFrame = t0;
@@ -117,13 +118,20 @@ static void render() {
     if (UI.menuWin) { if (UI.menu.open) drawMenu(dt); } // una finestra che è solo un menu: solo lui
     else appDrawWindow(dt, now);
     flushQuads(false);
-    UI.frameMs = nowMs() - t0; // tempo CPU per costruire e inviare il frame (senza l'attesa del contesto)
+    UI.frameMs = nowMs() - t0; // tempo trascorso per costruire e inviare il frame (senza l'attesa del contesto), non CPU del thread
 
     // Con F12 aperto: aspetta che la GPU (o WARP sui thread della CPU) abbia finito davvero.
     // Costa latenza, per questo non è sempre attivo.
     if (timing) { G.ctx->End(G.d->tsEnd); G.ctx->End(G.d->tsDisjoint); }
     if (UI.frameMs > UI.prepMax) UI.prepMax = UI.frameMs;
-    if (UI.frameMs > ui::LOG_FRAME) hitchLog("frame lento (CPU)", 0, UI.frameMs);
+    if (UI.frameMs > ui::LOG_FRAME) {
+        // Letti prima di scrivere: la prima riga del registro avvia il thread di scrittura, che tocca memoria
+        // nuova nello stesso processo e gonfierebbe il conteggio
+        unsigned pf1 = pageFaultCount(); // 0 se la lettura non è riuscita: allora niente riga, non una differenza assurda
+        hitchLog("frame lento", 0, UI.frameMs);
+        // Tanti page fault dicono memoria toccata o rimappata (un primo frame a freddo), pochi un lavoro del disegno
+        if (pf0 && pf1 >= pf0) hitchLogCount("page fault nel frame", pf1 - pf0, 0);
+    }
     if (UI.showStats && G.d->doneQuery) {
         G.ctx->End(G.d->doneQuery);
         while (G.ctx->GetData(G.d->doneQuery, nullptr, 0, 0) == S_FALSE) YieldProcessor();

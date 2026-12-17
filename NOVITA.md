@@ -51,6 +51,11 @@ meglio o in modo diverso) e **Correzioni** (errori sistemati). Una parte senza v
 - **Esc sulla barra di scorrimento:** trascinando il cursore della barra di scorrimento della lista
   (o dell'anteprima di una cartella), Esc lo lascia e la lista torna dov'era prima della pressione,
   come per il bordo di una colonna o il rettangolo di selezione.
+- **Il registro dice se un frame lento è memoria:** sotto ogni riga "frame lento" di `z-f-log.txt`
+  compare "page fault nel frame", le pagine di memoria che il processo ha toccato la prima volta o che
+  Windows ha dovuto rimappare in quel frame (un primo frame a freddo ne ha circa mille; pochi dicono
+  che il rallentamento è del disegno). La riga
+  non dice più "(CPU)": è un tempo trascorso, non il lavoro del processore. Costa 0,0002 ms a frame.
 
 ### Correzioni
 

@@ -907,13 +907,13 @@ in Icone sotto file-20, che con un file nuovo va a capo a sinistra (il punto sce
 file-20 resta fuori); rinomina aperta su file-20 con un file nuovo in cima (la casella scende con
 lei, col testo).
 
-- [ ] "frame lento (CPU)" 25,3 ms al primo frame aprendo WinSxS con `prove\dev.bat` (1/12, 23:56):
+- [ ] "frame lento" 25,3 ms al primo frame aprendo WinSxS con `prove\dev.bat` (1/12, 23:56):
       su WARP, prima di qualsiasi ricarica; capire se è normale per 30.000 voci. Il 2/12 WinSxS
       aperta due volte (00:12 e 00:13) senza questa voce. Il 2/12 pomeriggio, aprendo WinSxS (anche
       ridotta a icona) e una cartella di prova da 30.000 file: "messaggio lento 0x8002" 28,7–41,3 ms
       in 4 aperture su 5, cioè `WM_APP_GPU` (il passaggio WARP → GPU, `onGpuReady`, col primo frame
       sulla GPU). Non viene dalla ricarica (`remapByName`, corretta lo stesso giorno).
-- [ ] "frame lento (CPU)" 67,1 ms (2/12, 00:22:02) ridimensionando con `SetWindowPos` la finestra
+- [ ] "frame lento" 67,1 ms (2/12, 00:22:02) ridimensionando con `SetWindowPos` la finestra
       di prova da 404 × 664 a 984 × 672, con F12 aperto, gruppi per Tipo e filtro: `WM_SIZE` disegna
       subito; da capire cosa costa in quel frame. Il primo ridimensionamento di un'altra finestra
       (00:17:40) ha dato "Present lento" 28,6 ms: forse il primo Present dopo `ResizeBuffers`

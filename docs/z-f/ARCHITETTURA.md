@@ -284,6 +284,14 @@ avviso e F12: se un file di `core/` usa qualcosa di [z]f, non compila.
     di Windows (`WM_ENTERMENULOOP`), contati da `g_modalCalls`;
   - frame con preparazione oltre `LOG_FRAME` (16 ms) e Present oltre 16 ms; attese del contesto
     Direct3D preso da un'altra finestra oltre `LOG_FRAME` ("attesa contesto D3D");
+  - il frame lento: la preparazione è tempo trascorso (`UI.frameMs`), non CPU del thread. Sotto la
+    riga "frame lento" c'è "page fault nel frame": quelli del processo, anche degli altri thread,
+    avuti in quel frame (`pageFaultCount`, `core/base.h`: letto a ogni frame e di nuovo, prima di
+    scrivere, se è lento). Un primo frame a freddo ne ha circa mille, pochi dicono un lavoro del
+    disegno. *Misurato (17/12/2026):* 4 MB toccati danno 1030; la chiamata costa 0,23 µs;
+  - i conteggi nuovi si scrivono in decimale con `hitchLogCount` (sei caratteri, la stessa colonna
+    del codice in esadecimale di `hitchLog`); le righe che c'erano restano in esadecimale, perché
+    `prove/finestre-prova.py` e `prove/avvio-confronto.sh` leggono "0x…";
   - attese del vsync oltre `LOG_VSYNC` (34 ms);
   - oggetti e comandi della shell sul thread UI oltre 25 ms (`hitchLog`), che il conteggio dei
     messaggi non vede;
@@ -379,9 +387,13 @@ avviso e F12: se un file di `core/` usa qualcosa di [z]f, non compila.
   - scrive nel registro "prova avvio: contenuto", "primo fuoco" (con 1 se la finestra è in primo
     piano) e "icone";
   - poi, sul renderer definitivo (nell'ibrido dopo il passaggio alla GPU), disegna 120 frame di
-    seguito, scrive "prova avvio: frame" e "frame 90%" (tempo CPU, `A.frameMs`, dei soli frame
+    seguito, scrive "prova avvio: frame" e "frame 90%" (tempo trascorso, `A.frameMs`, dei soli frame
     disegnati davvero: mediana e 90%) e chiude la finestra. Il registro ha due decimali, per i frame
     sotto il millisecondo;
+  - l'aiuto del motore `probeFirstFrameLog` (`core/avvio.cpp`) scrive "prova avvio: primo frame": il
+    tempo dall'inizio del `main` al primo frame disegnato (`UI.startupMs - UI.stMain`). "contenuto"
+    conta dalla creazione del processo e comprende il caricamento prima del `main`. Lo chiama
+    `prove/motore-minimo.cpp` (49 ms il 17/12/2026);
   - se il passaggio alla GPU non arriva si chiude dopo circa 5–6 s (il limite si guarda al timer
     della prova, ogni 2 s) con i frame che ha, anche nessuno; ridotta a icona si chiude subito. Con
     `--gpu=hw` e la GPU che non parte si misurano i frame di WARP, il renderer che resta.
