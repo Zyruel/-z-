@@ -377,7 +377,12 @@ altri script di `prove\` (sezione 3) e le voci normali del registro (sezione 6).
   filtri, valori e gruppi su 100.000 voci finte, e dal prompt 079 le colonne: geometria, bordi,
   intestazione, imbuto, larghezze, adattamento, i tre menu; con `verifica` un'impronta di ogni risultato, per
   dire se due versioni del codice si comportano allo stesso modo; si esegue da `build\misura`,
-  perché il registro va accanto all'exe; prima e dopo un cambio con `confronto.sh`, sezione 7);
+  perché il registro va accanto all'exe; prima e dopo un cambio con `confronto.sh`, sezione 7),
+  `colori-prova.cpp` (il motore da solo: stampa tutti i `C_*` nei due temi e `WINDOW_*`, `NOTICE_*` con
+  l'`id.h` di un'app trovato con `/I`, per esempio `build.bat prova prove\colori-prova.cpp /Iapp\z-f`;
+  con `/DPROVA_APP` un'app d'esempio che cambia accento, finestra e avviso d'errore. Per il prima e il
+  dopo di una modifica a `core/theme.h`: `git archive HEAD core -o x.tar`, estratto in una cartella con
+  `prove\colori-prova.cpp` e `build.bat`, e le due stampe ordinate a confronto);
   come si compilano è scritto in cima a ognuno. Un
   programma che include [z]f e cambia `A.cur` azzera prima vista, ordine e cursore, come
   `onListing`; con l'uscita rediretta in un file, `setvbuf(stdout, nullptr, _IONBF, 0)`, o un crash
