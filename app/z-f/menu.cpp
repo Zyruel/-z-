@@ -163,13 +163,6 @@ static void menuOpenDrop(float cx, float cy, DWORD allowed, DWORD preferred) {
     menuPlace(cx, cy, true, t0);
 }
 
-// Dettagli ↔ Icone: la voce mostra la scorciatoia della vista in cui porta. Tutte le viste sono
-// nel menu della vista, nella barra di stato (menuOpenView)
-static void menuAddView() {
-    if (A.zoom == ZOOM_DETAILS) menuAdd(L"Mostra come icone", M_ICONS_M);
-    else menuAdd(L"Mostra come dettagli", M_VIEW_DETAILS);
-}
-
 // Menu della vista, dal suo controllo nella barra di stato: la vista attuale ha il segno di spunta
 // (le icone solo se lo zoom è uno dei tre delle scorciatoie). Si apre sopra il controllo, allineato
 // al suo bordo destro (cx): le voci vanno dalla più grande alla più piccola, così Dettagli, la più
@@ -293,14 +286,10 @@ static void menuOpen(float cx, float cy, POINT screenPt, bool background, bool f
         }
         menuAdd(L"Copia percorso", M_COPYPATH);
         menuSep();
-        if (!drives) { // valgono per la cartella mostrata, come sullo sfondo: non serve cercare uno spazio vuoto
-            menuAdd(L"Nuova cartella", M_NEWFOLDER, !zip);
-            menuAdd(L"Nuovo file", M_NEWFILE, !zip);
-            menuSep();
-        }
         // Le azioni che tolgono qualcosa vanno da sole, in fondo alle nostre e prima di Proprietà e
         // Altre opzioni…, così non si prendono per sbaglio al posto di quella accanto (DESIGN §7,
-        // "Menu contestuale"; scelta di Zyruel)
+        // "Menu contestuale"; scelta di Zyruel). Dopo Proprietà viene solo il gruppo Nuova cartella /
+        // Nuovo file, che riguarda la cartella e non la voce (in fondo a menuOpen)
         if (!drives) {
             menuAdd(L"Rinomina", M_RENAME, single && !zip);
             menuSep();
@@ -320,7 +309,6 @@ static void menuOpen(float cx, float cy, POINT screenPt, bool background, bool f
         menuAdd(L"Nuova cartella", M_NEWFOLDER, !zip);
         menuAdd(L"Nuovo file", M_NEWFILE, !zip);
         menuAdd(L"Aggiorna", M_REFRESH);
-        menuAddView();
         menuSep();
         menuAdd(favIndex(A.cur->path) >= 0 ? L"Togli dai preferiti" : L"Aggiungi ai preferiti", M_FAV_TOGGLE);
         menuAdd(L"Copia percorso", M_COPYPATH);
@@ -328,18 +316,30 @@ static void menuOpen(float cx, float cy, POINT screenPt, bool background, bool f
         menuSep();
     } else {
         menuAdd(L"Aggiorna", M_REFRESH);
-        menuAddView();
         menuSep();
         menuAdd(L"Connetti unità di rete\x2026", M_NET_CONNECT, !g_netBusy);
         menuAdd(L"Aggiungi percorso di rete\x2026", M_NET_PLACE);
         menuSep();
     }
+    // Nuova cartella e Nuovo file valgono per la cartella mostrata, non per la voce: stanno dopo
+    // Proprietà e prima di Altre opzioni…, in un gruppo loro (DESIGN §7, "Menu contestuale"). Sullo
+    // sfondo sono già nel suo elenco
+    bool newGroup = !background && !drives;
     if (zip) { // la shell non vede dentro lo zip: niente Proprietà né menu di Windows
-        if (!m.items.empty() && !m.items.back().id) m.items.pop_back(); // l'ultimo separatore
+        if (newGroup) { // il separatore sta già dopo Sposta nel Cestino; il gruppo chiude il menu
+            menuAdd(L"Nuova cartella", M_NEWFOLDER, false);
+            menuAdd(L"Nuovo file", M_NEWFILE, false);
+        } else if (!m.items.empty() && !m.items.back().id) m.items.pop_back(); // l'ultimo separatore
         menuPlace(cx, cy, fromKeyboard, t0);
         return;
     }
     if (!background || !drives) menuAdd(L"Proprietà", M_PROPS);
+    if (newGroup) {
+        menuSep();
+        menuAdd(L"Nuova cartella", M_NEWFOLDER);
+        menuAdd(L"Nuovo file", M_NEWFILE);
+        menuSep();
+    }
     menuAdd(L"Altre opzioni…", M_MORE, true, A.shellMenu ? L"" : nullptr); // con l'opzione Shift+F10 apre questo menu
     menuPlace(cx, cy, fromKeyboard, t0);
 }

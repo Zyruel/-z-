@@ -293,9 +293,8 @@ Preferiti ˅ │ lista     │ anteprima │ lista     │ anteprima
   - **tastiera:** ↑ ↓ in Icone, ← → in Elenco passano alla riga o alla colonna accanto; da tastiera
     i gruppi non si chiudono anche perché ← → sono già delle viste.
 - **Viste e zoom** (Ctrl+rotellina · controllo della vista nella barra di stato · Ctrl+Shift+2 per
-  Dettagli, 3 per Elenco, 4/5/6 per le icone piccole, medie, grandi · menu dello sfondo → "Mostra
-  come icone"/"Mostra come dettagli", `thumbs.cpp`): un solo livello di zoom per cartella sceglie la
-  vista. **0% Dettagli** (la lista con le colonne), **10% Elenco**, **da 20% a 100% Icone**, a passi
+  Dettagli, 3 per Elenco, 4/5/6 per le icone piccole, medie, grandi · `thumbs.cpp`): un solo
+  livello di zoom per cartella sceglie la vista. **0% Dettagli** (la lista con le colonne), **10% Elenco**, **da 20% a 100% Icone**, a passi
   di 10% (`ZOOM_*`, `THUMB_PX`). Ctrl+rotellina cambia un livello per scatto e tocca solo la lista:
   barre, menu e testo restano come sono.
   - la stessa lista in altre forme: stesse voci, ordine, filtro, selezione, cursore, rettangolo,
@@ -1018,12 +1017,18 @@ Preferiti ˅ │ lista     │ anteprima │ lista     │ anteprima
     Windows col tasto destro" (`menu_completo`) i ruoli si scambiano nella lista: il tasto destro
     apre il menu della shell, Shift+tasto destro il nostro; schede, barra laterale e percorso
     tengono sempre il nostro;
-  - "Nuova cartella" e "Nuovo file" ci sono sia sullo sfondo sia sulle voci (in un gruppo loro,
-    prima di Rinomina): valgono sempre per la cartella mostrata, e in una cartella piena non serve
-    cercare uno spazio vuoto. "Nuovo file" (Ctrl+Shift+F) crea "Nuovo file.txt", vuoto, e parte in
-    rinomina con selezionato "Nuovo file", come Nuova cartella. Con quella rinomina aperta
-    Ctrl+Shift+F e Ctrl+Shift+N vanno alla casella e non creano niente: la tastiera è della casella,
-    e la seconda voce nascerebbe confermando un nome non scelto;
+  - "Nuova cartella" e "Nuovo file" ci sono sia sullo sfondo sia sulle voci. Sulle voci stanno in un
+    gruppo loro, dopo "Proprietà" e prima di "Altre opzioni…" (Proprietà | Nuova cartella, Nuovo
+    file | Altre opzioni…), unica eccezione al "dopo tutte le altre nostre" del menu comune: non
+    riguardano la voce selezionata ma la cartella mostrata, sono azioni generiche, e in una cartella
+    piena non serve cercare uno spazio vuoto. In uno zip sono disattivate e chiudono il menu; in
+    "Questo PC" non ci sono;
+  - il menu dello sfondo non ha "Mostra come…": la vista ha già il suo controllo nella barra di
+    stato, con Ctrl+Shift+2…6 e Ctrl+rotellina, e nel menu era un terzo posto per la stessa azione;
+  - "Nuovo file" (Ctrl+Shift+F) crea "Nuovo file.txt", vuoto, e parte in rinomina con selezionato
+    "Nuovo file", come Nuova cartella. Con quella rinomina aperta Ctrl+Shift+F e Ctrl+Shift+N vanno
+    alla casella e non creano niente: la tastiera è della casella, e la seconda voce nascerebbe
+    confermando un nome non scelto;
   - **sul testo dell'anteprima** (tasto destro, anche con Shift, o tasto Menu con la tastiera nel
     testo, aperto sotto la prima riga): "Copia" (disattivata senza selezione) e "Seleziona tutto",
     come in ogni testo di Windows, con le scorciatoie Ctrl+C e Ctrl+A. Il tasto destro dà la

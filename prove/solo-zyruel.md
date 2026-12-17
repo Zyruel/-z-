@@ -68,6 +68,15 @@ passata sola, con `prove\dev.bat` e una cartella di prova (`prove/cartella.sh`).
   Integrazione con Windows): l'interruttore si accende e si spegne, e la nota, più lunga di prima,
   si legge intera e va a capo bene.
 
+## Il menu contestuale: Nuovo in fondo, via "Mostra come…" (prompt 114, z-f-dev, dicembre 2026)
+
+Provato il 17/12 da Claude con i messaggi alla finestra: ordine del menu su un file, su più voci,
+su una cartella, dentro uno zip (voci e sfondo), in "Questo PC" (voce e sfondo) e sullo sfondo di
+una cartella; la vista cambia dal controllo nella barra di stato; build MSVC senza avvisi.
+
+- [ ] (Zyruel) Ctrl+Shift+2 e Ctrl+Shift+5 cambiano ancora la vista (lo stato dei tasti non si
+  manda con i messaggi; la tabella `kShortcuts` e `menuRun` non sono cambiate).
+
 ## La memoria e la CPU a riposo (prompt 112, z-f-dev, dicembre 2026)
 
 - [ ] (Zyruel) Il tuo [z]f di tutti i giorni con la build nuova, aperto qualche ora con [z]t: la

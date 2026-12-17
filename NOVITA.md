@@ -17,6 +17,10 @@ meglio o in modo diverso) e **Correzioni** (errori sistemati). Una parte senza v
 
 ### Ottimizzazioni
 
+- **Nel menu su file e cartelle "Nuova cartella" e "Nuovo file" stanno dopo Proprietà:** prima di
+  "Altre opzioni…", in un gruppo loro, perché non riguardano la voce scelta ma la cartella aperta.
+- **Il menu dello sfondo non ha più "Mostra come icone/dettagli":** la vista si cambia dal suo
+  controllo nella barra di stato, con Ctrl+Shift+2…6 e con Ctrl+rotellina.
 - **La colonna Dimensione non riconta di continuo:** se un file cambiava nella cartella aperta,
   ogni minuto [z]f contava di nuovo tutte le sottocartelle, e con cartelle grandi (un profilo
   utente, un disco di dati) un core del processore restava al 100% anche a [z]f fermo. Ora la

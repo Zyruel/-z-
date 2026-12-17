@@ -2792,8 +2792,10 @@ F12):
 `DESIGN.md`, "Menu contestuale").
 
 - **Menu nostro** (`menu.cpp`), disegnato come il resto dell'interfaccia, con le voci essenziali:
-  - sui file: Apri, Apri con, Taglia, Copia, Copia percorso, Nuova cartella, Nuovo file, Rinomina,
-    Sposta nel Cestino, Proprietà;
+  - sui file: Apri, Apri con, Taglia, Copia, Copia percorso, Rinomina, Sposta nel Cestino,
+    Proprietà, poi Nuova cartella e Nuovo file in un gruppo loro e per ultima Altre opzioni… (le
+    ragioni in DESIGN, "Menu contestuale"; il gruppo lo mette `menuOpen` dopo Proprietà, in uno zip
+    disattivato e in fondo, in "Questo PC" assente);
   - sullo sfondo: Incolla, Annulla (e Ripeti, quando c'è), Nuova cartella e Nuovo file (che partono
     già in rinomina: `newItem` in `shell.cpp`, `fsStart` con `FS_MKDIR`/`FS_MKFILE`; il file si crea
     con `CREATE_NEW` e la sua dimensione e data vanno nella cronologia, così l'annullamento non
