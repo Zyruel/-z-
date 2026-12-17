@@ -8,7 +8,7 @@
 // (/Ibuild: gli shader precompilati da build.bat z-f; senza, si compilano all'avvio)
 // Con zig, le opzioni di build_zig.bat più -Wno-unused-function: il programma non usa tutte le
 // funzioni static del motore (workDrain, fontLineH…), e zig avvisa per ognuna; MSVC no.
-// Uso: build\motore-minimo.exe [--prova-avvio] [--chiaro] [--barra-nascosta]   (--chiaro: il tema chiaro, anche con Windows scuro)
+// Uso: build\motore-minimo.exe [--prova-avvio] [--prova-menu=N] [--chiaro] [--barra-nascosta]   (--chiaro: il tema chiaro, anche con Windows scuro)
 //   - a sinistra la tabella (core/table*): 300 righe lette "su un thread", che il primo frame
 //     aspetta (firstWait); clic sul titolo ordina, il bordo della colonna Numero si trascina (Esc
 //     torna a prima; il doppio clic qui non adatta la colonna: niente tableColFit), la barra di
@@ -16,6 +16,11 @@
 //     digitare filtra, la × o Esc vuotano il filtro; il mouse fermo su titolo e filtro: i tooltip
 //   - a destra il pannello; il mouse fermo sopra: il tooltip
 //   - clic sul pannello, tasto destro o Ctrl+M (dalla tabella delle scorciatoie): il menu
+//   - Ctrl+K (300 voci) e Ctrl+Maiusc+K (10 000): il menu con la casella di ricerca (core/menu.cpp,
+//     UI.menu.search, prompt 122): scrivendo restano le voci che hanno il testo (nell'etichetta o a
+//     destra, senza badare alle maiuscole) con le lettere trovate in C_ACCENT; le frecce, PagSu/PagGiù,
+//     Home, Fine e Invio vanno alle voci rimaste, Esc chiude; il clic sulla casella mette il cursore,
+//     Ctrl+V incolla, la rotellina scorre; una voce ogni undici è spenta
 //   - le voci del menu: un avviso informativo, un avviso d'errore, uno d'errore con lo scudo prima del
 //     testo (drawNotice con IC_SHIELD), copiare il nome della riga, eliminare la
 //     riga (la conferma sul posto: "Elimina?" in C_ERR; Canc o clic sulla domanda la conferma; Esc,
@@ -49,6 +54,9 @@
 //     (niente WM_GETMINMAXINFO): la prova prove\colori-prova.cpp ne stampa i valori
 //   - --barra-nascosta: parte con la barra laterale nascosta (la banda), per le foto con i messaggi
 //   - --prova-avvio: dopo il primo frame 60 frame di seguito, la mediana e il 90% nel registro, poi chiude
+//   - --prova-menu=N: apre il menu con ricerca di N voci e vi scrive "voce 0" e lo cancella, due volte,
+//     un tasto per frame, dopo sei volte Fine; nel registro l'apertura (menuPlace) e, mediana, 90% e
+//     massimo, il tasto (filtro compreso) e il frame che lo mostra, e i frame col menu in fondo; poi chiude
 //   - --prova-scrittura: niente finestra; salva impostazioni.txt (saveDataAsync, saveFlush), scrive il registro
 //     e chiude. Con il file in sola lettura (la rinomina è rifiutata dopo SAVE_TRIES tentativi) il registro
 //     ha la riga "impostazioni.txt non scritto" con il codice di Windows; riuscito, nessuna riga
@@ -160,7 +168,9 @@ static float sideContentH(); // la barra laterale: l'altezza del contenuto (side
 struct MiniEdges;
 
 // --- lo stato della finestra ----------------------------------------------------------------------
-enum { CMD_MENU = 1, CMD_INFO, CMD_ERROR, CMD_SHIELD, CMD_CLOSE, CMD_FILTER_CLEAR, CMD_COPY, CMD_DELETE, CMD_SIDEBAR, CMD_OPTIONS }; // i comandi: voci del menu e tasti
+enum { CMD_MENU = 1, CMD_INFO, CMD_ERROR, CMD_SHIELD, CMD_CLOSE, CMD_FILTER_CLEAR, CMD_COPY, CMD_DELETE, CMD_SIDEBAR, CMD_OPTIONS,
+       CMD_SEARCH, CMD_SEARCH_BIG, CMD_PICK = 100 }; // i comandi: voci del menu e tasti; CMD_PICK + n: la voce n del menu con ricerca
+const int SEARCH_ITEMS = 300, SEARCH_ITEMS_BIG = 10000; // le voci del menu con ricerca (Ctrl+K, Ctrl+Maiusc+K)
 enum { EDGE_SIDE = COL_COUNT };                       // il bordo della barra laterale, dopo quelli delle colonne (MiniEdges)
 const int SIDE_SECS = 3;                              // le sezioni della barra laterale (kSideSecs)
 static const wchar_t kAskText[] = L"Elimina?"; // la domanda della conferma sul posto
@@ -217,6 +227,8 @@ static Shortcut kKeys[] = {
     { { K(CMD_DELETE, 0, VK_DELETE) }, L"Elimina la riga, con la conferma sul posto" },
     { { K(CMD_SIDEBAR, KC, 'B') }, L"Nasconde o mostra la barra laterale" },
     { { K(CMD_OPTIONS, KC, VK_OEM_COMMA) }, L"Mostra un avviso al posto delle opzioni" },
+    { { K(CMD_SEARCH, KC, 'K') }, L"Apre il menu con la casella di ricerca (300 voci)" },
+    { { K(CMD_SEARCH_BIG, KC | KS, 'K') }, L"Lo stesso con 10 000 voci" },
     { { { L"Digitare", 0 } }, L"Filtra le righe" },
     { { { L"Esc", CMD_FILTER_CLEAR } }, L"Svuota il filtro" }, // a mano (dipende dal contesto), con l'id per shortcutsOf
     { { { L"F12", 0 } }, L"Mostra statistiche e tempi" },
@@ -508,8 +520,34 @@ static void menuOpenAt(float x, float y, bool key) {
     menuAdd(L"Elimina la riga", CMD_DELETE, curRow() >= 0);
     menuSep();
     menuAdd(L"Apri menu", CMD_MENU, false); // la scorciatoia accanto viene dalla tabella (shortcutFor)
+    menuAdd(L"Menu con ricerca (300 voci)", CMD_SEARCH);
+    menuAdd(L"Menu con ricerca (10 000 voci)", CMD_SEARCH_BIG);
     menuSep();
     menuAdd(L"Chiudi finestra", CMD_CLOSE);
+    menuPlace(x, y, key, t0);
+}
+
+// Il menu con la casella di ricerca (core/menu.cpp, UI.menu.search): count voci "Voce 0001 Nome", ogni
+// settima con una scorciatoia a destra, una ogni undici spenta; scrivendo restano quelle che hanno il
+// testo, con le lettere segnate. Le etichette vivono in labels (deque: indirizzi stabili)
+static void menuOpenSearch(float x, float y, int count, bool key) {
+    double t0 = nowMs();
+    tipHide();
+    PopupMenu& m = UI.menu;
+    m.items.clear();
+    m.labels.clear();
+    m.paths.clear();
+    static const wchar_t* const kNames[] = { L"Alfa", L"Bravo", L"Charlie", L"Delta", L"Echo", L"Foxtrot", L"Golf", L"Hotel" };
+    for (int i = 0; i < count; i++) {
+        wchar_t b[48];
+        _snwprintf(b, 47, L"Voce %04d %s", i + 1, kNames[i % 8]);
+        b[47] = 0;
+        m.labels.push_back(b);
+        m.items.push_back(MenuItem{ m.labels.back().c_str(), i % 7 == 0 ? L"Ctrl+N" : L"", CMD_PICK + i, i % 11 != 10 });
+    }
+    m.kind = 0;
+    m.hot = -1; // quella del menu di prima: da tastiera menuPlace la terrebbe
+    m.search = true; // la casella la chiede l'app, per ogni menu (menuPlace la legge e la azzera)
     menuPlace(x, y, key, t0);
 }
 
@@ -704,7 +742,22 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     case WM_APP_SAMPLE: graphSample(); return 0;
     case WM_APP_CLIPSET: { // il nome è negli appunti, o no: l'avviso è quello del motore
         std::unique_ptr<ClipSet> c((ClipSet*)lp);
+        // Ctrl+X nella casella del menu: il testo è già tolto; se gli appunti non lo prendono, torna (e la
+        // ricerca con lui). target è &UI.menu.field solo per il Taglia di quella casella
+        if (!c->skipped && !c->ok && c->target == &UI.menu.field && UI.menu.open && UI.menu.searching &&
+            UI.menu.field.text == c->after && c->at <= (int)UI.menu.field.text.size()) {
+            TextField& f = UI.menu.field;
+            f.text.insert((size_t)c->at, c->text);
+            f.anchor = c->at;
+            f.caret = c->at + (int)c->text.size();
+            menuQueryChanged();
+        }
         clipSetNotice(*c);
+        return 0;
+    }
+    case WM_APP_CLIPTEXT: { // Ctrl+V nella casella del menu: il testo arriva da un thread; l'unica casella qui
+        std::unique_ptr<ClipText> c((ClipText*)lp);
+        if (c->gen == g_clipGen && c->target == &UI.menu.field) menuInsert(c->text);
         return 0;
     }
     case WM_MOUSEMOVE: {
@@ -719,6 +772,9 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         if (M.colDrag >= 0) { MiniEdges e; tableDragMove(M, e, x, y); return 0; }
         if (UI.menu.open) {
             int h = menuInside(x, y) ? menuHit(x, y) : -1;
+            // Nel menu con ricerca il mouse sulla casella, su una voce spenta o fuori dal menu non toglie la
+            // voce attiva che Invio sceglie
+            if (UI.menu.searching && h < 0) return 0;
             if (h != UI.menu.hot) { UI.menu.hot = h; UI.dirty = true; }
             return 0;
         }
@@ -755,10 +811,12 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         // scoperto chiudendolo (DESIGN §7, "Pulsanti")
         bool closed = M.menuClosedByClick;
         M.menuClosedByClick = false;
+        if (dbl && UI.menu.open && menuFieldPress(x, y, false, true)) return 0; // la parola nella casella
         if (dbl && (UI.menu.open || closed)) return 0;
         if (UI.menu.open) {
-            if (menuInside(x, y)) menuExec(menuHit(x, y));
-            else menuClose();
+            if (menuInside(x, y)) {
+                if (!menuFieldPress(x, y, GetKeyState(VK_SHIFT) < 0, dbl)) menuExec(menuHit(x, y)); // la casella prende il cursore e il menu resta
+            } else menuClose();
             M.menuClosedByClick = !UI.menu.open; // chiuso da una voce o da un clic fuori
             return 0;
         }
@@ -808,8 +866,15 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         POINT pt = { GET_X_LPARAM(lp), GET_Y_LPARAM(lp) };
         ScreenToClient(hwnd, &pt);
         if (appBusy()) return 0;
-        if (UI.menu.open) { // sul menu niente (le sue cinque voci non scorrono); fuori lo chiude e scorre ciò che c'è sotto
-            if (menuInside(pt.x, pt.y)) return 0;
+        if (UI.menu.open) { // sul menu scorre se le voci non ci stanno (il menu con ricerca); fuori lo chiude e scorre ciò che c'è sotto
+            if (menuInside(pt.x, pt.y)) {
+                if (UI.menu.visible < menuCount()) {
+                    menuScroll(-(int)lroundf((float)GET_WHEEL_DELTA_WPARAM(wp) / WHEEL_DELTA * ui::WHEEL_LINES));
+                    int h = menuHit(pt.x, pt.y); // sotto il mouse fermo c'è un'altra voce
+                    if (!(UI.menu.searching && h < 0)) UI.menu.hot = h;
+                }
+                return 0;
+            }
             menuClose();
         }
         if (!statsCovers(pt.x, pt.y) && sidebarWheel(pt.x, pt.y, (float)GET_WHEEL_DELTA_WPARAM(wp) / WHEEL_DELTA, sideContentH())) {
@@ -849,6 +914,8 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         if (wp == VK_ESCAPE) { if (!M.filter.empty()) { M.filter.clear(); viewRebuild(); } return 0; }
         if (wp == VK_BACK && !M.filter.empty()) { M.filter.pop_back(); viewRebuild(); return 0; }
         if (cmd == CMD_MENU) menuOpenAt(M.px0 + UI.padX, M.py0 + M.ph, true);
+        else if (cmd == CMD_SEARCH || cmd == CMD_SEARCH_BIG)
+            menuOpenSearch(M.px0 + UI.padX, M.py0 + M.ph, cmd == CMD_SEARCH ? SEARCH_ITEMS : SEARCH_ITEMS_BIG, true);
         else if (cmd == CMD_COPY) rowCopy();
         else if (cmd == CMD_OPTIONS) optionsOpen();
         else if (cmd == CMD_SIDEBAR) { // barra e tabella si spostano sotto il mouse fermo: l'hover va a ciò che ora c'è (DESIGN §6)
@@ -860,7 +927,8 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     }
     case WM_CHAR: { // digitare filtra
         wchar_t c = (wchar_t)wp;
-        if (appBusy() || UI.menu.open || c < 32 || c == 127) return 0;
+        if (UI.menu.open) { menuChar(c); return 0; } // col menu aperto le lettere sono della sua casella, se ce l'ha
+        if (appBusy() || c < 32 || c == 127) return 0;
         if (GetKeyState(VK_CONTROL) < 0 && GetKeyState(VK_MENU) >= 0) return 0; // Ctrl sì, AltGr (Ctrl+Alt) no
         M.filter += (wchar_t)towlower(c);
         viewRebuild();
@@ -918,8 +986,13 @@ static void appItemIcon(int, const std::wstring*, bool, float, float, float, flo
 static bool appRowShowEnd(uint32_t) { return false; } // le righe sono alte una riga
 static void appMenuExec(int i) {
     int id = UI.menu.items[i].id;
+    std::wstring label = UI.menu.items[i].label; // menuClose non la tocca, ma il testo si legge prima di chiudere
+    float mx = UI.menu.x, my = UI.menu.y;
+    bool byKey = g_menuByKey; // scelta da tastiera: il menu nuovo ha la prima voce attiva
     menuClose();
-    if (id == CMD_INFO) notice(L"Avviso informativo mostrato (noticeSet)", true);
+    if (id >= CMD_PICK) notice(L"Scelta: " + label, true);
+    else if (id == CMD_SEARCH || id == CMD_SEARCH_BIG) menuOpenSearch(mx, my, id == CMD_SEARCH ? SEARCH_ITEMS : SEARCH_ITEMS_BIG, byKey); // al posto di questo
+    else if (id == CMD_INFO) notice(L"Avviso informativo mostrato (noticeSet)", true);
     else if (id == CMD_ERROR) notice(L"Avviso d'errore mostrato (noticeSet)", false);
     else if (id == CMD_SHIELD) notice(L"Servono i diritti di amministratore (noticeSet con IC_SHIELD)", false, IC_SHIELD);
     else if (id == CMD_COPY) rowCopy();
@@ -930,6 +1003,7 @@ static void appMenuOpened() {}
 static void appMenuFrame(double) {}
 static float appMenuItemDraw(int, float, float, float textEnd, bool) { return textEnd; }
 static bool appMenuKey(WPARAM) { return false; }
+static void appMenuQuery() {} // qui l'ordine delle voci non cambia scrivendo
 static const ShortcutGroup* appShortcuts(int& n) { n = (int)(sizeof(kGroups) / sizeof(kGroups[0])); return kGroups; }
 static bool appTipWait() { return false; }
 static bool appTipBuild() {
@@ -965,7 +1039,9 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
     QueryPerformanceFrequency(&f);
     g_qpcFreq = (double)f.QuadPart;
     bool probe = false, light = false, noSide = false, writeProbe = false;
+    int menuProbe = 0; // --prova-menu=N: il menu con ricerca di N voci, un tasto per frame
     for (int i = 1; __wargv && i < __argc; i++) {
+        if (!wcsncmp(__wargv[i], L"--prova-menu=", 13)) menuProbe = std::max(1, _wtoi(__wargv[i] + 13));
         if (!wcscmp(__wargv[i], L"--prova-avvio")) probe = true;
         if (!wcscmp(__wargv[i], L"--prova-scrittura")) writeProbe = true;
         if (!wcscmp(__wargv[i], L"--chiaro")) light = true;
@@ -1042,7 +1118,8 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
     M.panelAt = nowMs();
 
     bool first = true;
-    std::vector<double> frames;
+    std::vector<double> frames, keyMs, menuFrames, scrollFrames;
+    int menuStep = -1; // --prova-menu: -1 il menu da aprire, poi i tasti
     double probeFrom = nowMs();
     // Senza frame da forzare (avvio ibrido non ancora passato alla GPU) il ciclo dorme: il timer lo
     // sveglia a ogni giro, così la prova si chiude lo stesso (un colpo solo può arrivare prima della
@@ -1052,6 +1129,40 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
         bool drew = false; // loopStep lo scrive solo quando disegna
         if (!loopStep(&drew)) break;
         if (drew && first) { first = false; UI.stFirst = winAgeMs(); winIconSet(); continue; } // il frame dell'avvio non è nella serie
+        if (menuProbe > 0 && drew && (UI.switched || g_gpuPref == GPU_WARP)) {
+            // Il menu con ricerca (prompt 122): si apre; sei volte Fine (il menu scorso in fondo: la barra di
+            // scorrimento conta le voci prima, a ogni frame); poi un tasto prima di ogni frame (si scrive
+            // "voce 0", si cancella, due volte); si misura il tasto (filtro compreso) e il frame che lo mostra
+            static const wchar_t kType[] = L"voce 0";
+            const int SCROLL = 6, KEYS = 24, LEN = 6;
+            if (menuStep >= 1) (menuStep <= SCROLL ? scrollFrames : menuFrames).push_back(UI.frameMs);
+            if (menuStep < 0) {
+                menuOpenSearch(M.px0 + UI.padX, M.py0 + M.ph, menuProbe, true);
+                hitchLog("prova menu: apertura", (unsigned)menuProbe, UI.ourMenuMs);
+            } else if (menuStep < SCROLL) {
+                menuKey(VK_END);
+            } else if (menuStep < SCROLL + KEYS) {
+                int s = menuStep - SCROLL;
+                double t = nowMs();
+                if ((s / LEN) % 2 == 0) menuChar(kType[s % LEN]);
+                else menuKey(VK_BACK);
+                keyMs.push_back(nowMs() - t);
+            } else {
+                hitchLog("prova menu: tasto", (unsigned)keyMs.size(), probeQuantile(keyMs, 50));
+                hitchLog("prova menu: tasto 90%", (unsigned)keyMs.size(), probeQuantile(keyMs, 90));
+                hitchLog("prova menu: tasto max", (unsigned)keyMs.size(), probeQuantile(keyMs, 100));
+                hitchLog("prova menu: frame", (unsigned)menuFrames.size(), probeQuantile(menuFrames, 50));
+                hitchLog("prova menu: frame 90%", (unsigned)menuFrames.size(), probeQuantile(menuFrames, 90));
+                hitchLog("prova menu: frame max", (unsigned)menuFrames.size(), probeQuantile(menuFrames, 100));
+                hitchLog("prova menu: in fondo", (unsigned)scrollFrames.size(), probeQuantile(scrollFrames, 50));
+                hitchLog("prova menu: in fondo max", (unsigned)scrollFrames.size(), probeQuantile(scrollFrames, 100));
+                menuProbe = 0;
+                PostMessageW(UI.hwnd, WM_CLOSE, 0, 0);
+            }
+            menuStep++;
+            UI.dirty = true;
+            continue;
+        }
         if (!probe) continue;
         // Solo i frame del renderer definitivo: nell'avvio ibrido quelli di WARP e il passaggio alla
         // GPU non sono il regime (come in [z]f)

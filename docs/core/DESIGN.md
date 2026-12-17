@@ -331,6 +331,28 @@ Se serve un componente nuovo, prima si guarda se uno esistente basta con una pic
     attiva, per sceglierne altre; lo chiudono Esc, un altro tasto (non un modificatore da solo) o il clic fuori. Il doppio clic
     sulla voce conta come due clic. Si usano solo dove si sceglie più di un valore insieme; le scelte
     singole (vista, posizione dell'anteprima, colonne da mostrare) chiudono il menu come sempre.
+- **Menu con ricerca** (`PopupMenu::search`): per un elenco lungo (decine o centinaia di
+  voci) il menu ha in cima una casella, che **la chiede sempre l'app** (nessuna soglia nel motore: i
+  menu corti restano come sono). Stesso pannello, stesse voci e stessa dissolvenza del menu di elenco;
+  - la casella è una `TextField` alta una voce, con `MENU_PAD_Y` di margine attorno e il suggerimento
+    «Cerca…» a casella vuota; le voci cominciano sotto. Il clic sulla casella mette il cursore e non
+    chiude il menu;
+  - **misure:** larghezza fra `MENU_SEARCH_W_MIN` e `MENU_SEARCH_W_MAX` (220 e 420), misurata su tutte
+    le voci e che non cambia scrivendo; al massimo `MENU_SEARCH_ROWS` (16) voci, o `maxRows` dell'app,
+    oltre le quali scorre con la barra di sempre. **Anche l'altezza è quella di tutte le voci e non
+    cambia scrivendo**: il menu non si muove né salta; con poche voci restano righe vuote;
+  - scrivendo restano le voci che hanno il testo nell'etichetta o nel testo a destra, senza badare alle
+    maiuscole; le lettere trovate in `C_ACCENT` (`drawTextMarked`); senza testo ci sono tutte, i
+    separatori compresi, con il testo nessun separatore. Le voci spente restano, spente e senza lettere
+    segnate. Nessuna voce: «Nessun risultato» in `C_FAINT`;
+  - la prima voce attiva rimasta è evidenziata a ogni cambio del testo (Invio la sceglie), senza
+    dissolvenza dalla voce di prima;
+  - tasti: lettere e modifica del testo (frecce sinistra e destra, Canc, Ctrl+A/C/X/V) alla casella;
+    frecce su e giù, PagSu/PagGiù, Home, Fine e Invio alle voci rimaste (Spazio è una lettera); Esc
+    chiude, e non chiude nient'altro; la prima freccia su, senza voce attiva, va all'ultima;
+  - la casella è una casella di testo (§7): il clic mette il cursore e il doppio clic seleziona la parola;
+    il mouse fuori da una voce attiva (la casella, una voce spenta, fuori dal menu) non toglie la voce attiva;
+  - l'app può riordinare o aggiungere voci dopo ogni cambio del testo (`appMenuQuery`).
 - **Tooltip:**
   - pannello `C_MENU`: titolo in `C_TEXT`, se serve su più righe; poi coppie etichetta (`C_DIM`) / valore (`C_TEXT`); le note senza etichetta in `C_DIM`;
   - larghezza massima `TIP_MAX_W` (520).

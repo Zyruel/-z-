@@ -149,6 +149,32 @@ filtro di una colonna, che è del motore); i campi del menu che sono solo di [z]
 scrivono `A.menu.side` come gli altri. Una base e non un campo `MenuExtra`
 dentro `PopupMenu`, che sarebbe `A.menu.x.side` (le due alternative sono in `idee.md`).
 
+**Il menu con la casella di ricerca** (`core/menu.cpp`): l'app scrive `A.menu.search = true` (e a
+richiesta `maxRows`) prima di `menuPlace`, per ogni menu che la vuole; `menuPlace` li legge e li azzera
+(`searching` dice che il menu aperto ha la casella), così un menu dopo non li eredita, anche se il
+precedente non è stato chiuso da `menuClose`. La casella è una `TextField` (`menu.field`); le voci si
+cercano senza badare alle maiuscole nell'etichetta e nel testo a destra, con le lettere trovate segnate
+(`drawTextMarked`, non sulle voci spente).
+
+Con la casella `first` e `visible` e le funzioni di `menu.cpp` parlano di **posizioni** (il posto tra le
+voci che restano, `shown`: gli indici in `items`, in ordine); `hot`, `items`, `paths`, `vals` e ciò che
+l'app riceve (`appMenuExec(i)`, `appMenuItemDraw(i, …)`) restano **indici** di `items`. `menuCount`,
+`menuAt` e `menuPos` passano dall'uno all'altro, e senza la casella sono lo stesso numero: i menu senza
+ricerca non cambiano.
+
+Dall'app: `menuChar` (da `WM_CHAR`), `menuInsert` (anche per gli appunti: `WM_APP_CLIPTEXT` con target
+`&A.menu.field`), `menuFieldPress` (il clic, e il doppio clic, sulla casella) e il richiamo
+`appMenuQuery()`, dopo ogni cambio del testo e prima di scegliere le voci che restano (riordinare o
+aggiungere voci, anche i vettori paralleli); l'app lo definisce, vuoto se non le serve. Un Ctrl+X
+rifiutato dagli appunti rimette il testo come per ogni casella (`WM_APP_CLIPSET`, `onClipSet` in
+[z]f), poi `menuQueryChanged`. Il mouse che non è su una voce attiva (la casella, una voce spenta, fuori
+dal menu) non deve togliere `hot`: è del codice del mouse dell'app. Anche il confronto «il menu
+scorre» di un'app con la ricerca è `visible < menuCount()`, non `items.size()`.
+
+Misurato (17/12/2026, `motore-minimo --prova-menu=N`, 100%): apertura 0,28 ms con 300 voci e 2,4 con
+10 000 (`menuPlace` misura tutte le voci); ogni tasto, filtro compreso, 0,01 e 0,27 ms (massimo 0,61);
+frame con la ricerca 0,05–0,06 ms, anche col menu scorso in fondo (0,07), con 300 e con 10 000 voci.
+
 **I messaggi della finestra:** la classe della finestra ha come procedura `uiWindowProc`
 (`core/loop.cpp`), che misura il messaggio, conta i cicli modali (`g_modalCalls`) e lo dà a
 `uiWndProc`. Questa tiene quelli uguali per ogni app (area non client, `WM_SIZE`, DPI, GPU, i
@@ -196,7 +222,7 @@ avviso e F12: se un file di `core/` usa qualcosa di [z]f, non compila.
 | `core/icons.cpp` | icone della shell su un thread dedicato (`iconForKey`, `iconReal`, `iconExt`), atlante BGRA, `drawIcon`, la misura alla scala della finestra (`iconSetScaled`), l'icona grande per l'intestazione di un pannello (`iconBigForKey`, `drawIconBig`: cache e fascia in cima all'atlante a parte, dall'elenco extra large della shell); da dove prende l'icona una voce lo dice l'app (`icons.cpp` di [z]f) |
 | `core/shortcuts.cpp` | le scorciatoie: tasti (`ShortcutKey`, `K`), gruppi (`ShortcutGroup`), nome del tasto (`keyName`), il comando di un tasto (`shortcutCmd`), la scorciatoia di una voce di menu (`shortcutFor`, `shortcutsOf`); la tabella la dà l'app con `appShortcuts` |
 | `core/draw.cpp` | il disegno comune: pannelli sovrapposti (`panelEnter`, `drawPanel`), voci e barre di scorrimento degli elenchi (`drawPanelItem`, `drawPanelScroll`/`H`, `panelThumb`), `drawSpinner`, `drawSwitch` (l'interruttore, con uno `anim` per interruttore dell'app: sotto zero niente animazione alla comparsa; in [z]f nelle opzioni), `drawTextRight`, la conferma sul posto (`confirmSet`, `confirmCancel`, `confirmHover`, `confirmKey`, `confirmPress`, `confirmDraw`, `confirmAt`: stato in `UI.confirm`, regole in `docs/core/DESIGN.md` §7), `drawCursorLabel`, `drawMarqueeRect`, barre in fondo (`drawBarBand`, `drawBarView`/`barViewW`, `drawBarCount`), `withThousands`, il rettangolo `Box` |
-| `core/menu.cpp` | il menu: misura e posto (`menuPlace`), voci (`menuAdd`, `menuSep`), scorrimento, mouse (`menuHit`), tastiera (`menuKey`), disegno (`drawMenu`); la scelta va a `appMenuExec` |
+| `core/menu.cpp` | il menu: misura e posto (`menuPlace`), voci (`menuAdd`, `menuSep`), scorrimento, mouse (`menuHit`), tastiera (`menuKey`), disegno (`drawMenu`); la scelta va a `appMenuExec`; a richiesta la casella di ricerca (`menuFilter`, `menuQueryChanged`, `menuChar`, `menuInsert`, `menuFieldPress`; il richiamo `appMenuQuery`) |
 | `core/table-cols.cpp` | la tabella, le colonne: definizioni (`TableColDef`, `TableCols`), disposizione di una lista (`TableLayout`: `tableColsPlace`, inizio e fine del testo, bordi, colonna sotto un punto), quelle della finestra (`TableWin`: larghezze scelte, colonne mostrate, bordo sotto il mouse e trascinato, imbuto); le larghezze (`tableColSetWidth`, `tableEdgeSet`, il trascinamento `tableDragStart`/`Move`/`End` e l'adattamento `tableColFit`, template); l'intestazione (`tableHeadDraw`, l'imbuto: `tableGlyphBox`, `tableGlyphAt`, `tableFilterHeadAt`); i menu delle colonne, dei gruppi e del filtro (`tableMenuCols`, `tableMenuGroups`, `tableMenuFilter`, `tableMenuFilterToggle`). Dopo `core/menu.cpp` |
 | `core/table-rows.cpp` | la tabella, le righe: la geometria a linee di una lista (`TableLines`: misure delle celle, voci per linea, `across` per le linee che sono colonne, hover, cursore che scivola) e il campo del filtro (`TableFilterBar`), ereditate da `ListPane`; la selezione (`tableSel*`, `tableSelEach`), i gruppi nella geometria (`tableGroupsPlace`, `tableGroupOf`, `tableItemAlong`, `tableItemsInSpan`, `tableGroupHeadAt`), scorrimento e cursore (`tableClampScroll`, `tableScrollToItem`, `tableCursorInView`, `tableEnsureVisible`, con il richiamo `appRowShowEnd`), la tastiera per linee (`tableLineStep`, `tablePageStep`), il disegno (`tableItemBgDraw`, `tableCursorDraw`, `tableGroupHeadsDraw`, `tableFilterBarDraw`, con `tableFilterFieldAt`/`tableFilterClearAt` per il mouse); la barra di scorrimento della lista (`tableThumb`, `tableScrollBarDraw`, `tableScrollBarDown`/`Move`/`End`, Esc che annulla: in [z]f `listThumbEnd`, `input.cpp`, anche per l'anteprima). Dopo `core/table-cols.cpp` |
 | `core/sidebar.cpp` | la barra laterale: stato in `UI.sidebar`, larghezza e bordo (per il gesto dei bordi della tabella), scorrimento, superficie, titolo di sezione, voce con testo a destra e barra d'uso, nota, ⚙ in fondo e banda a barra nascosta (`sidebar*`); il contenuto e l'hit test sono dell'app ("Barra laterale"). Dopo `core/table-rows.cpp` |

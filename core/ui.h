@@ -40,6 +40,19 @@ struct PopupMenu : MenuExtra {
     int first = 0, visible = 0;
     float allH = 0, lastPageH = 0;
     float iconW = 0;
+    // Con la casella di ricerca (DESIGN comune, "Menu con ricerca"). search e maxRows sono una richiesta
+    // dell'app per il menu che sta per aprire: li scrive prima di menuPlace, che li legge e li azzera (un
+    // menu dopo non la eredita). searching: la casella c'è nel menu aperto. Con la casella shown ha gli
+    // indici in items delle voci che restano (in ordine di items): first, visible, e le posizioni di cui
+    // parlano le funzioni di menu.cpp, sono posizioni in shown; hot, items, paths e vals restano indici di
+    // items, come per l'app. maxRows: quante voci si vedono prima che scorra (0: quante ne stanno nella
+    // finestra, o ui::MENU_SEARCH_ROWS con la casella)
+    bool search = false, searching = false;
+    int maxRows = 0;
+    TextField field;
+    std::wstring query;      // il testo della casella senza maiuscole (menuQueryChanged)
+    std::vector<int> shown;
+    float top = 0;           // dal bordo alto del menu alla prima voce: vpad, o la casella e il margine sotto
 };
 
 // La conferma sul posto (docs/core/DESIGN.md §7, "Conferma sul posto"): al posto di una finestra di

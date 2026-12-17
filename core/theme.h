@@ -146,6 +146,8 @@ constexpr float SIDE_INDENT = 16;
 constexpr float USE_FULL = 0.9f;   // barra d'uso: oltre questa parte occupata il pieno è C_ERR (disco quasi pieno)
 constexpr float GROUP_GAP = 8;     // gruppi della lista: spazio prima di ogni gruppo tranne il primo, lungo l'asse dello scorrimento
 constexpr float MENU_PAD_X = 14, MENU_PAD_Y = 5, MENU_SEP = 9, MENU_KEYS_GAP = 40;
+constexpr float MENU_SEARCH_W_MIN = 220, MENU_SEARCH_W_MAX = 420; // menu con la casella di ricerca: larghezza (la casella ha spazio, un'etichetta lunga si tronca)
+constexpr int MENU_SEARCH_ROWS = 16;                              // …e quante voci si vedono prima che scorra, se l'app non sceglie
 constexpr float TIP_PAD = 10, TIP_MAX_W = 520, TIP_COL_GAP = 14, TIP_OFFSET_X = 12, TIP_OFFSET_Y = 22;
 constexpr float TIP_ROWS_GAP = 6, TIP_OFFSET_ABOVE = 10; // tooltip: tra titolo e righe; sopra il mouse se sotto non c'è posto
 constexpr float STATS_W = 440;     // pannello F12
