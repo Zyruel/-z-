@@ -661,7 +661,8 @@ static void profMenuFade(double dt);
 static void undoCounts(int& undo, int& redo);     // fileops.cpp: lunghezza della cronologia (F12)
 static void shellOpenStart(const std::wstring& path); // shell.cpp
 static uint64_t zipJobStart(int kind, std::vector<uint32_t> items); // zipout.cpp: estrae le voci (ZJ_OPEN, ZJ_COPY, ZJ_DRAG)
-static void dirSizeQueueCurrent();                // dirsize.cpp: colonna Dimensione della cartella aperta
+static void dirSizeQueueCurrent(bool onlyNew = false); // dirsize.cpp: colonna Dimensione (onlyNew: solo le mai contate)
+static void dirSizeWantFull();                         // dirsize.cpp: la prossima coda conta anche le scadute
 static void dirSizeForget(const std::wstring& path); // dirsize.cpp: totale non più valido (e quelli sopra)
 static void dirSizeForgetAll();                   // dirsize.cpp: nessun totale vale più (operazioni su migliaia di voci)
 static void dirSizeExpireSubs(const Listing* l);  // dirsize.cpp: F5, scaduti anche i totali delle sottocartelle dirette

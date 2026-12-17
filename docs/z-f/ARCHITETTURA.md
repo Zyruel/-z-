@@ -290,6 +290,16 @@ avviso e F12: se un file di `core/` usa qualcosa di [z]f, non compila.
     cambiano niente. Il menu completo di Windows (estensioni della shell) porta GDI a 315 e USER a
     133-135 nei primi giri, poi restano lì per altri cinque: è un livello, non una crescita a ogni
     apertura (`prove/memoria.ps1`, nello stesso momento: privata 85 MB, 1437 handle, 47 thread).
+  - **Le tre memorie non sono la stessa** (17/12/2026, z-f-dev MSVC, [z]f fermo con la lista
+    di una cartella di prova: 15 minuti, nessuna variazione): *privata* (commit) 75,5–76,4 MB, la
+    riga di F12; *working set* 62,3–62,7 MB; *working set privato*, la colonna Memoria di [z]t
+    (`WorkingSetPrivateSize`), 21,4–21,6 MB. Dire "[z]f usa 25 MB" e "[z]f usa 90 MB" è giusto in
+    tutte e due i casi: dipende da quale delle tre si legge.
+  - **Nel tempo:** `prove\memoria.ps1 -Ids <pid> -Every 1 -For 600 -Csv <file>` scrive ogni secondo
+    working set privato, working set, privata, memoria GPU, CPU (di un core e come il Task Manager),
+    thread e handle; `-Soglia` stampa le salite e le discese oltre quel salto. Sola lettura, anche
+    su un [z]f aperto. Un campione costa 0,8 s (WMI): un picco più breve di un secondo si perde, e
+    si cerca con un ciclo a 50 ms (`prove\dirsize-profondo.py`).
 - **Barra dei tempi** (opzione `barra_tempi`, spenta di solito): lettura, ordinamento, filtro,
   costruzione del frame e avvio, dalla creazione del processo al primo frame.
 - **Crash:** `crashFilter` (`main.cpp`) scrive codice e indirizzo dell'errore, relativo al modulo,
@@ -2358,6 +2368,12 @@ nessun file si scarica.
 
 - Un thread somma i file sotto una cartella senza seguire junction e collegamenti, come Explorer.
   Parte dopo il primo frame.
+- **La visita** (`dsWalk`) è iterativa e legge una cartella alla volta: ne legge tutto il contenuto
+  (`FIND_FIRST_EX_LARGE_FETCH`), chiude l'handle e solo dopo scende nelle sottocartelle. In pila
+  restano i nomi delle sottocartelle ancora da visitare e il percorso è uno solo, allungato e
+  accorciato. *Perché:* un handle aperto per livello, col suo buffer e un percorso intero, costa
+  circa 60 KB a livello (misurato sotto: +199 MB e +2.914 handle in un albero di 3000 livelli,
+  contro +0,3 MB e +1 handle).
 - Il tooltip lo chiede subito (`DS_TIP`): il totale si aggiorna ogni `DS_PROGRESS` (100 ms,
   `theme.h`) mentre cresce, e si ferma se il mouse va altrove.
 - La colonna Dimensione conta in background, con priorità di I/O bassa, le sottocartelle della
@@ -2369,6 +2385,16 @@ nessun file si scarica.
 - I risultati restano in memoria per `DS_FRESH` (un minuto), con le sottocartelle dirette, così
   entrando ci sono già; una copia, uno spostamento, un'eliminazione o una ricarica li dimenticano
   prima. Una ricarica dimentica la cartella aperta e quelle sopra (`dirSizeForget`).
+- **Si ricontano a richiesta.** La rilettura per una notifica dell'osservatore (un file che cambia
+  nella cartella aperta) conta solo le sottocartelle senza totale in cache, cioè nuove o
+  dimenticate da un'operazione (`dirSizeQueueCurrent(true)`, `DS.queueOnlyNew`): le altre tengono
+  il totale che hanno, anche oltre `DS_FRESH`. Una coda piena che non è ancora finita non si
+  sostituisce con una di sole nuove (`DS.fullPending`).
+- **Le richieste che rinnovano i totali:** F5 (`dirSizeExpireSubs`, vale in ogni caso), un nuovo
+  ingresso nella cartella (indietro, su), il ritorno su una scheda (`dirSizeWantFull`) e il
+  tooltip. *Perché a richiesta:* con un file che cambiava ogni pochi secondi, ogni sottocartella
+  si ricontava ogni minuto (F12: 5 cartelle contate diventavano 15 in 130 s), e con le cartelle di
+  un profilo utente un core al 100% a [z]f fermo: il 4% del Task Manager su 24 processori logici.
 - F5 fa anche scadere le sottocartelle dirette (`dirSizeExpireSubs`), perché l'osservatore non vede
   un file messo dentro di loro. Scadute e non tolte: colonna, ordine per Dimensione (`dirSizeFill`,
   alla rilettura) e gruppi tengono il vecchio totale finché la coda, o in rete e nell'anteprima il
@@ -2388,6 +2414,25 @@ nessun file si scarica.
 0,35). WinSxS (30.734 cartelle): contate in 6 s, 41.000 voci in cache, da 4 a 6 MB. La pulizia,
 con soglie più basse, toglie 2.842 voci su 10.266 in 0,6 ms, con il lock tenuto al massimo 0,17 ms
 per blocco.
+
+**Misurato** (17/12/2026, z-f-dev MSVC, `prove\dirsize-profondo.py`, `prove\dirsize-ricontare.py`,
+F12):
+
+- *Un albero di 3000 livelli*, F5: picco +0,3 MB e +1 handle con un handle alla volta (+1,4 MB nella
+  build finale); con un handle per livello, +199 MB e +2.914 handle.
+- *Stessi totali, stessa velocità:* una cartella con file di dimensioni note, una larga, una
+  catena di 700 livelli e una giunzione: la colonna è uguale al pixel nei due modi. `C:\Windows`
+  (WinSxS, cartelle illeggibili), 3 giri alternati: 3,6–3,7 s e 6,0–6,1 s di CPU in tutti e due; il
+  picco di privata è 105 contro 114 MB (i nomi delle sottocartelle di WinSxS in pila, solo mentre
+  conta).
+- *Un profilo utente* (`C:\Users\utente`, Dettagli, 272 s): working set privato 22–23,5 MB, privata
+  fino a 93 MB, handle 619–628; la CPU sale quando conta.
+- *Ricontare a richiesta* (5 sottocartelle, un file toccato ogni 5 s): dopo 130 s, 27 ricariche e 5
+  cartelle contate; un ingresso e il ritorno, 10; F5, 15. Una scheda nuova (10), 70 s di file che
+  cambiano e il ritorno sulla prima: 15.
+- *Non misurato:* la memoria con [z]f ridotto a icona e senza anteprima aperta.
+- *Non è stato misurato:* il [z]f di Zyruel (non era aperto), la memoria con [z]f ridotto a icona,
+  il processo senza anteprima aperta (la finestra di prova ha quella di z-f-dev).
 
 ## Barra laterale
 

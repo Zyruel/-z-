@@ -68,6 +68,13 @@ passata sola, con `prove\dev.bat` e una cartella di prova (`prove/cartella.sh`).
   Integrazione con Windows): l'interruttore si accende e si spegne, e la nota, più lunga di prima,
   si legge intera e va a capo bene.
 
+## La memoria e la CPU a riposo (prompt 112, z-f-dev, dicembre 2026)
+
+- [ ] (Zyruel) Il tuo [z]f di tutti i giorni con la build nuova, aperto qualche ora con [z]t: la
+  memoria privata (colonna "Memoria") non fa più i picchi a oltre 200 MB e la CPU a riposo resta a
+  0. Se i picchi tornano, `prove\memoria.ps1 -Ids <pid> -Every 1 -For 600 -Csv <file>` dice quando
+  e il numero di handle.
+
 ## Correzioni del controllo del rilascio 1.0.0-beta.14 (z-f-dev, dicembre 2026)
 
 - [ ] (lavoro) "Vai a" con la cartella aperta su un'unità di rete, con il server spento: scrivere

@@ -215,7 +215,9 @@ Preferiti ˅ │ lista     │ anteprima │ lista     │ anteprima
   - **dimensione delle cartelle** (`dirsize.cpp`, opzione `dimensione_cartelle`): nella colonna il
     totale di tutto il contenuto, in `C_DIM`; il parziale mentre si conta in `C_FAINT`; una
     cartella illeggibile resta vuota. Si conta in background, una cartella alla volta nell'ordine
-    della vista; ordinando per Dimensione le cartelle usano il totale già noto. Nel tooltip la riga
+    della vista; ordinando per Dimensione le cartelle usano il totale già noto. I totali si
+    rinnovano a richiesta (F5, rientrare nella cartella o nella scheda, il tooltip), non quando
+    cambia un file; le cartelle nuove si contano subito. Nel tooltip la riga
     "Dimensione" ("2,9 GB  (3.128.245.592 byte) · 17.812 file"; mentre conta "almeno 1,2 GB…";
     "accesso negato").
 - **Intestazione colonne** (le regole comuni in `docs/core/DESIGN.md` §7, "La tabella"): tooltip

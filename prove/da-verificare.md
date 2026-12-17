@@ -11,6 +11,16 @@ schermo (`/prove-schermo`) o con gli script. Le voci vecchie si segnano quando u
 le incontra. Le idee per dopo sono in `docs/z-f/idee.md`, le piccole cose da sistemare in
 `docs/z-f/da-sistemare.md`; le versioni vecchie sono in `build\` (`z-f-0.N.exe`).
 
+## La memoria e la CPU a riposo (prompt 112, z-f-dev, dicembre 2026)
+
+Provato il 17/12 da Claude con i messaggi alla finestra e `prove\memoria.ps1`: albero di 3000
+livelli (+0,3 MB), totali identici, un file che cambia (5 cartelle contate dopo 130 s), il ritorno su
+una scheda (15), build MSVC e zig senza avvisi.
+
+- [ ] Con l'anteprima chiusa (Alt+P) e [z]f ridotto a icona, sul profilo utente per 10 minuti
+  (`prove\memoria.ps1 -Ids <pid> -Every 1 -For 600 -Csv <file>`): il working set privato resta
+  sotto i 30 MB e nessun picco sopra i 40.
+
 ## Correzioni del controllo del rilascio 1.0.0-beta.14 (z-f-dev, dicembre 2026)
 
 Provato il 12/12 da Claude senza schermo: build di rilascio e di prova senza avvisi;

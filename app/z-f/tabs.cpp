@@ -121,6 +121,7 @@ static void tabActivate(int i) {
         startWatch(A.cur->path);
         A.changeAt = nowMs();
         watchTimerStop(); // armato dalla scheda di prima: rileggerebbe questa una seconda volta
+        dirSizeWantFull(); // tornare su una scheda è una richiesta: i totali vecchi si ricontano
         requestRefresh(); // mentre non era attiva la cartella può essere cambiata
     }
     layout();

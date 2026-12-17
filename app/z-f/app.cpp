@@ -849,7 +849,8 @@ static void onListing(Listing* l) {
         std::wstring oldPath = A.cur ? A.cur->path : L"";
         applyRefresh(l);
         dirSizeForget(l->path); // è cambiato qualcosa qui dentro: il totale di qui e di sopra non vale più
-        dirSizeQueueCurrent();
+        // Le sottocartelle già contate restano com'erano, anche scadute (F5 le fa scadere comunque)
+        dirSizeQueueCurrent(true);
         linksQueueCurrent(); // collegamenti nuovi o cambiati (gli altri sono già arrivati con la lettura)
         // L'osservatore partito senza una lettura (cambio di scheda, F5 dopo un osservatore perso,
         // cartella seguita dopo uno spostamento: onDirMoved) confronta la data con questa, senza

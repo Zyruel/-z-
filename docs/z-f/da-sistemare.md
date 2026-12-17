@@ -23,6 +23,20 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
 
 ## Da correggere
 
+- [ ] **`zipRemoveTree` (`zip.cpp`) è ricorsiva, con un handle e un `WIN32_FIND_DATAW` per livello**
+  (visto nel 112, 17/12/2026, leggendo i chiamanti di `FindFirstFileEx`; non provato). Toglie le
+  cartelle temporanee dell'estrazione da uno zip: in un archivio con migliaia di livelli
+  riprodurrebbe, su stack e memoria, ciò che `dsWalk` faceva prima del 112. Raro (Deduzione). Se
+  serve, la stessa visita iterativa a un handle alla volta.
+- [ ] **Colonna Dimensione: in una cartella con scritture continue la coda piena non finisce**
+  (`/controllo` del 112, 17/12/2026; non provato, c'era già prima). Dopo un ingresso o F5 la coda è
+  piena; ogni notifica ne rifà una piena (`fullPending`, `queueGen++`) e annulla il conto in corso:
+  una sottocartella più lunga dell'intervallo tra due notifiche riparte sempre da zero, e `onlyNew`
+  non scatta mai. Una cartella di download con una sottocartella grande e un file che cresce.
+  Proposta: durante una coda piena, una notifica aggiunge solo le voci nuove senza annullare il
+  conto in corso. Un `wantFull` armato da `tabActivate` che non arriva a `dirSizeQueueCurrent`
+  (errore di rete, finestra non in primo piano) resta fino alla prossima ricarica, che per una
+  volta riconta tutto: effetto piccolo.
 - [ ] **Il launcher, prima che esca** (`/controllo` del rilascio 1.0.0-beta.14; nella versione
   pubblicata l'opzione è nascosta, `kIconAutoShown`):
   - `iconStart` (`launcher.cpp`) conta i giri da 10 ms invece del tempo: con `Sleep(10)` a passi di

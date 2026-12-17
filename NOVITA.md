@@ -13,6 +13,24 @@ Dalla 1.0.0-beta.11 ogni versione è divisa in tre parti, le stesse delle note d
 **Novità** (funzioni che prima non c'erano), **Ottimizzazioni** (ciò che c'era e ora funziona
 meglio o in modo diverso) e **Correzioni** (errori sistemati). Una parte senza voci si toglie.
 
+## 1.0.0-beta.15 (dicembre 2026)
+
+### Ottimizzazioni
+
+- **La colonna Dimensione non riconta di continuo:** se un file cambiava nella cartella aperta,
+  ogni minuto [z]f contava di nuovo tutte le sottocartelle, e con cartelle grandi (un profilo
+  utente, un disco di dati) un core del processore restava al 100% anche a [z]f fermo. Ora la
+  rilettura per un file che cambia conta solo le cartelle nuove; i totali già contati si rinnovano
+  quando lo chiedi: F5, entrando di nuovo nella cartella, il tooltip.
+
+### Correzioni
+
+- **La memoria saliva a oltre 200 MB per qualche secondo:** contando la dimensione di una cartella
+  con un albero di sottocartelle molto profondo (migliaia di livelli) la visita teneva aperto un
+  handle e un buffer per ogni livello, circa 60 KB a livello. Ora ne tiene uno alla volta: in un
+  albero di 3000 livelli il picco passa da +199 a +0,3 MB, con gli stessi totali e la stessa
+  velocità.
+
 ## 1.0.0-beta.14 (dicembre 2026)
 
 ### Novità
