@@ -281,7 +281,21 @@ altri script di `prove\` (sezione 3) e le voci normali del registro (sezione 6).
   `%LOCALAPPDATA%\Temp\z-f-prova\riquadri-*.png`;
 - `istanza.bat`: istanza unica e `/select`;
 - `memoria.ps1 -Ids <pid>[,<pid>…]`: working set, memoria privata, memoria GPU, thread e handle
-  di ogni PID (da Bash: `powershell -NoProfile -File prove/memoria.ps1 -Ids <pid>,<pid>`);
+  di ogni PID (da Bash: `powershell -NoProfile -File prove/memoria.ps1 -Ids <pid>,<pid>`). Nel
+  tempo, in sola lettura anche su un [z]f aperto (112): `-Every 1 -For 600 -Csv <file>` scrive ogni
+  secondo working set privato (la colonna Memoria di [z]t: 21 MB a riposo contro 75 di privata),
+  working set, privata, GPU, CPU (un core = 100; il Task Manager divide per i processori logici),
+  thread e handle; `-Soglia <MB>` stampa i salti. Un campione costa 0,8 s: un picco di meno di un
+  secondo non si vede, si cerca con un ciclo a 50 ms come `dirsize-profondo.py`. Il CSV si legge con
+  `python -I -X utf8` (`csv.DictReader`), non a occhio; per un [z]f in uso si prende il PID con
+  `Get-Process`, non lo si chiude;
+- `dirsize-profondo.py [livelli]` (112): `z-f-dev` ridotta a icona su un albero di 3000 livelli
+  (`\\?\`, sotto `%LOCALAPPDATA%\Temp\z-f-prova\profondo112`), F5, picco di memoria privata e di
+  handle ogni 20 ms; esce con 1 se supera di 40 MB quella di prima (era +199 MB). Toglie l'albero.
+  `dirsize-ricontare.py [secondi]`: un file che cambia ogni 5 s nella cartella aperta, F12
+  fotografato all'inizio, alla fine, dopo un ingresso e dopo F5: "N cartelle" della riga
+  "dimensione cartelle (thread)" deve restare 5, poi 10 e 15. Un picco di memoria che dura meno
+  di un campione di `memoria.ps1` si cerca prima con `Get-Process` a 50 ms (`.Refresh()`);
 - `cattura.ps1 <x> <y> <larghezza> <altezza> <file.png> [-colori]`: una zona dello schermo coi
   pixel veri (coordinate dello screenshot dello strumento), per i colori che lo screenshot
   schiarisce (sezione 4, tema chiaro); con `-colori` stampa anche i colori della zona, i più
