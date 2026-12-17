@@ -12,7 +12,7 @@
 | [111 · "Vai a": Invio aspetta l'esito della verifica del comando](111-vai-a-invio-aspetta.md) | pronto | — | — |
 | [113 · Check-up delle prestazioni di [z]f: le misure di oggi contro quelle scritte](113-checkup-prestazioni.md) | bozza | — | — |
 | [120 · Motore: il frame lento dice i suoi page fault, il registro scrive i conteggi in decimale](120-motore-registro-frame-lento.md) | pronto | — | — |
-| [122 · Motore: il menu con la casella di ricerca](122-motore-menu-con-ricerca.md) | pronto | — (il 121 è chiuso) | — |
+| [122 · Motore: il menu con la casella di ricerca](122-motore-menu-con-ricerca.md) | in corso (dev-core) | — (il 121 è chiuso) | — |
 | [123 · Motore: le immagini dell'app con il campionamento lineare](123-motore-immagini-campionamento-lineare.md) | pronto | 120 | — |
 | [124 · Motore: gli aggiornamenti da una cartella, con la chiave dell'app](124-motore-aggiornamento-da-cartella.md) | pronto | — | — |
 | [125 · Motore: il menu a comparsa fuori dalla finestra (da `launcher.cpp`)](125-motore-menu-a-comparsa.md) | pronto | 122 | — |

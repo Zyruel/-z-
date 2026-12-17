@@ -1,5 +1,5 @@
 # 122 · Motore: il menu con la casella di ricerca
-Stato: pronto · Dopo: — (il 121 è chiuso) · In parallelo con: — · Esecuzione: Sonnet, sforzo alto · Ramo: dev-core, in `-z-\.claude\worktrees\core`
+Stato: in corso · Dopo: — (il 121 è chiuso) · In parallelo con: — · Esecuzione: Sonnet, sforzo alto · Ramo: dev-core, in `-z-\.claude\worktrees\core`
 
 ## Obiettivo
 Il menu del motore ha, a richiesta, una casella di ricerca in cima che restringe le voci mentre si
