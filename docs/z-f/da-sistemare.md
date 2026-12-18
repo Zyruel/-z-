@@ -60,11 +60,14 @@ Nessuna voce (18/12: le tre del gruppo F sono decise, D-033, D-034, D-035).
 - [ ] **Coerenza e pulizia dal `/controllo tutto` del 068** (10/12; fatto il resto nel gruppo B,
   restano):
   - doppioni: `errWhy` (`fileops.cpp`) e `errText` (`app.cpp`) dicono cose simili con testi
-    diversi; `parentPath` (`fileops.cpp`) e `parentOf` (`app.cpp`);
+    diversi (gruppo H, 18/12: non unite, il perché è scritto nel commento di `errText`: la frase per
+    chi apre l'avviso e quella dopo i due punti; se Zyruel le vuole una sola, si sceglie il testo);
   - dubbi: `render()` chiamato direttamente aspetta il vsync fino a 100 ms sul thread UI
     (ridimensionamento); `CreateProcess` sul thread dell'icona; lavoro rifatto a ogni frame in
-    `drawTooltip`, `drawOptions`, `drawCrumbs`; `shortcutFor` al posto di `shortcutsOf` in sei
-    tooltip; `MenuItem::icon` 3 e 4 senza nome; lock tenuto in `dsEachDir`.
+    `drawTooltip`, `drawOptions`, `drawCrumbs`; lock tenuto in `dsEachDir`; i tooltip "Esegui" e
+    "Apri" di "Vai a" (`goto.cpp`) hanno ancora `shortcutFor(M_OPEN)`, che dà "Invio", mentre
+    `shortcutsOf` darebbe "Invio · doppio clic" (in "Vai a" il doppio clic forse non vale: da
+    decidere con Zyruel, gli altri tooltip sono passati a `shortcutsOf`).
 
 - [ ] **I numeri di F12 su una cartella, con due build, scritti nel registro** (la misura "lettura di una
   cartella grande" dei piani, come WinSxS; gruppo E, 18/12): aprire F12 e fotografare ora è un comando
