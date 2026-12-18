@@ -36,10 +36,9 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
 
 ## Da correggere
 
-- [ ] **`updAction` di [z]f non chiama `updAdminStart`** (prompt 141, 18/12): lo stato `UP_ADMIN` (exe in
-  Program Files) c'è nel motore, ma il clic in `options.cpp` per quello stato cade su `updCheck(true)`,
-  che esce in silenzio. Una riga: `else if (st == UP_ADMIN) updAdminStart();` (un prompt su `dev-zf`,
-  dopo l'unione di `dev-core`; [z]t ha il suo `updAction`, un altro). Finché manca, lo scudo non reagisce.
+- [ ] **`updAction` di [z]t non chiama `updAdminStart`** (prompt 141, 18/12): in [z]f la riga c'è
+  (`options.cpp`, `else if (st == UP_ADMIN) updAdminStart();`); [z]t ha il suo `updAction`, da fare su
+  `dev-zt` quando avrà il pulsante dell'aggiornamento. Finché manca, lo scudo non reagisce.
 - [ ] **Il caso `server` di `prove\aggiornamento-cartella.py` fallisce una volta su tre o quattro** (18/12,
   visto nel prompt 141): stato 5, nel registro «errore di rete (codice 12030)» durante il download, cioè la
   connessione chiusa dal server di prova (`prove\aggiornamenti-prova.py`) anche dopo il secondo tentativo
