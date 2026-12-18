@@ -179,7 +179,10 @@ altri script di `prove\` (sezione 3) e le voci normali del registro (sezione 6).
   "GPU persa" (0x887A0007) e "GPU ripristinata";
 - `dati-dev.sh salva|rimetti|mostra [nome]`: i file di `%APPDATA%\z-f-dev` copiati prima di una
   prova che li cambia (profili, preferiti, impostazioni) e rimessi dopo, con le finestre di prova
-  chiuse; `mostra` dice cosa è cambiato;
+  chiuse; `mostra` dice cosa è cambiato. Si lancia da Bash (da PowerShell `bash` non c'è e il
+  `rimetti` non parte); la copia `dati-<nome>` si cancella solo dopo aver letto «rimessi: …», mai
+  nello stesso comando (18/12: `rimetti` non partito e copia cancellata, a mano si è ripulito
+  `recenti.txt`);
 - `preferiti-formato.sh`: la prova di `preferiti.txt` senza schermo (righe vecchie e nuove, zip,
   cartella segnata `file`, nome dato a mano, UTF-8, file che manca): z-f-dev ridotta a icona e
   senza attivarsi (non prende la tastiera), il file riscritto confrontato con quello atteso, i dati
