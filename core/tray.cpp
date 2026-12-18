@@ -36,6 +36,7 @@ static HWND g_trayHwnd = nullptr;
 static UINT g_trayMsgTaskbar = 0;     // "TaskbarCreated": Explorer si è riavviato e l'area di notifica è nuova
 static UINT g_trayMsgQuit = 0;        // il messaggio con cui un altro processo chiede di chiudere (trayQuit)
 static int g_trayTries = 0;           // tentativi di aggiungere l'icona non riusciti di fila (ui::TRAY_RETRY_MS)
+static bool g_trayFailed = false;     // almeno un tentativo non è riuscito dall'ultima aggiunta: quando riesce lo dice il registro
 static bool g_trayIconOwned = false;  // n.hIcon l'ha dato l'app (appTrayIcon) e il motore la distrugge; quella generica di Windows è condivisa e non si distrugge
 static volatile double g_trayAddedAt = 0; // processAgeMs() di quando l'icona è stata aggiunta la prima volta (0: non ancora): per le misure di avvio, lette anche da altri thread
 static HANDLE g_trayThread = nullptr; // trayStart: il thread; di chi chiama trayStart e trayStop
@@ -72,6 +73,16 @@ static bool trayAdd(HWND hwnd) {
     if (!n.hIcon) n.hIcon = LoadIconW(nullptr, IDI_APPLICATION); // meglio un'icona qualunque che un clic su uno spazio vuoto
     const wchar_t* tip = appTrayTip();
     if (tip) { wcsncpy(n.szTip, tip, ARRAYSIZE(n.szTip) - 1); n.szTip[ARRAYSIZE(n.szTip) - 1] = 0; }
+#ifdef ZF_DEV
+    // Prove: ZF_ICONA_FALLISCI=<n> fa fallire i primi n tentativi, come un'area di notifica che non è
+    // pronta, senza aspettare un accesso a Windows lento (letta una volta sola)
+    static int failLeft = [] { wchar_t v[16]; return GetEnvironmentVariableW(L"ZF_ICONA_FALLISCI", v, 16) - 1u < 15u ? _wtoi(v) : 0; }();
+    if (failLeft > 0) {
+        failLeft--;
+        hitchLog("icona nell'area di notifica: non si aggiunge (prova)", ERROR_NOT_READY, 0);
+        return false;
+    }
+#endif
     // Un NIM_ADD andato in timeout può aver aggiunto l'icona lo stesso: NIM_MODIFY riesce solo se c'è
     if (!Shell_NotifyIconW(NIM_ADD, &n) && !Shell_NotifyIconW(NIM_MODIFY, &n)) {
         hitchLog("icona nell'area di notifica: non si aggiunge", GetLastError(), 0);
@@ -83,11 +94,23 @@ static bool trayAdd(HWND hwnd) {
     return true;
 }
 
-// trayAdd con il suo nuovo tentativo: se non riesce, un timer ci riprova (ui::TRAY_RETRY_MAX volte, poi la
-// finestra si chiude: senza icona non serve a niente)
+// trayAdd con il suo nuovo tentativo: se non riesce, un timer ci riprova (ui::TRAY_RETRY_MAX volte). Poi la
+// finestra resta, senza timer e senza CPU, e aspetta solo TaskbarCreated (trayProc): un Explorer lento comunque
+// la fa ricomparire, senza aspettare il prossimo accesso a Windows
 static void trayAddRetry(HWND hwnd) {
-    if (trayAdd(hwnd)) { KillTimer(hwnd, TRAY_RETRY_TIMER); g_trayTries = 0; return; }
-    if (++g_trayTries > ui::TRAY_RETRY_MAX) { DestroyWindow(hwnd); return; }
+    if (trayAdd(hwnd)) {
+        if (g_trayFailed) hitchLog("icona nell'area di notifica: aggiunta dopo i tentativi falliti", 0, 0);
+        g_trayFailed = false;
+        KillTimer(hwnd, TRAY_RETRY_TIMER);
+        g_trayTries = 0;
+        return;
+    }
+    g_trayFailed = true;
+    if (++g_trayTries > ui::TRAY_RETRY_MAX) {
+        KillTimer(hwnd, TRAY_RETRY_TIMER);
+        hitchLogCount("icona nell'area di notifica: finiti i tentativi, aspetto Explorer", (unsigned)(g_trayTries - 1), 0);
+        return;
+    }
     SetTimer(hwnd, TRAY_RETRY_TIMER, ui::TRAY_RETRY_MS, nullptr);
 }
 
@@ -112,6 +135,7 @@ static LRESULT CALLBACK trayProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         g_trayIconOwned = false;
         g_trayHwnd = nullptr;
         g_trayAddedAt = 0;
+        g_trayFailed = false;
         PostQuitMessage(0); // il ciclo di questo thread è nostro (trayRun o il thread di trayStart)
         return 0;
     }
@@ -164,8 +188,8 @@ static bool trayCreate() {
 
 // Il thread di trayStart: il mutex, la finestra, poi l'icona e il ciclo dei messaggi. trayStart aspetta solo
 // fino alla finestra (SetEvent): l'aggiunta dell'icona, che aspetta Explorer, viene dopo. Finisce con la
-// finestra (trayQuit, il nuovo tentativo che rinuncia) o con WM_QUIT di trayStop, e il mutex con lui: un'icona
-// che non c'è più non tiene fuori un altro processo
+// finestra (trayQuit) o con WM_QUIT di trayStop, e il mutex con lui: un'icona che non c'è più non tiene fuori
+// un altro processo. Se l'icona non si aggiunge il thread resta, fermo, ad aspettare TaskbarCreated (trayAddRetry)
 static DWORD WINAPI trayThread(void* ready) {
     MSG m;
     PeekMessageW(&m, nullptr, WM_USER, WM_USER, PM_NOREMOVE); // la coda del thread nasce qui: trayStop può mandarle WM_QUIT
@@ -186,8 +210,9 @@ static DWORD WINAPI trayThread(void* ready) {
 
 // L'icona in un processo che ha già le sue finestre: parte un thread, e torna quando la finestra c'è (circa
 // un millisecondo, la prima finestra di quel thread: non aspetta la shell; l'icona compare quando Windows la
-// prende, e se non la prende ci riprova da sé ogni ui::TRAY_RETRY_MS). È un'attesa, anche se breve: da un
-// thread che può aspettare, non dal thread dell'interfaccia. true se l'icona c'è o sta nascendo: di questo
+// prende, e se non la prende ci riprova da sé ogni ui::TRAY_RETRY_MS e poi aspetta TaskbarCreated). È un'attesa, anche se breve: da un
+// thread che può aspettare, non dal thread dell'interfaccia. true se l'icona c'è, sta nascendo o aspetta
+// Explorer (finiti i tentativi: ne resta uno solo, TaskbarCreated; per ritentare prima si fa trayStop): di questo
 // processo, o già di un altro (trayRun, il launcher: D-030, non se ne fa una seconda, e trayStop qui non ha
 // niente da togliere). false se thread, mutex o finestra non nascono (l'esito va nel registro), o se un
 // trayStop che non ha finito in tempo lo sta ancora chiudendo (si riprova dopo). Già accesa: non fa niente.
@@ -252,7 +277,7 @@ static DWORD WINAPI trayThread(void* ready) {
 }
 
 // Il processo che tiene solo l'icona (da wWinMain, prima di tema, Direct3D, thread di lavoro e cache):
-// 0 se ha vissuto e ha finito (trayQuit, o l'aggiunta che ha rinunciato), 1 se non è partito. Un secondo
+// 0 se ha vissuto e ha finito (trayQuit), 1 se non è partito. Un secondo
 // avvio esce subito (0): ce n'è uno solo
 [[maybe_unused]] static int trayRun() {
     HANDLE mx; // lo chiude trayRun quando la finestra non c'è più; se esce subito (0) lo libera l'uscita del processo
@@ -267,6 +292,6 @@ static DWORD WINAPI trayThread(void* ready) {
     MSG m;
     while (GetMessageW(&m, nullptr, 0, 0) > 0) { TranslateMessage(&m); DispatchMessageW(&m); }
     CloseHandle(mx); // senza finestra non c'è più un'icona: un trayStart di un altro processo non deve credere che stia nascendo
-    logFlush(); // l'ultima riga ("non si aggiunge", se ha rinunciato) prima che il processo finisca
+    logFlush(); // l'ultima riga prima che il processo finisca
     return 0;
 }
