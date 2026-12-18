@@ -286,8 +286,8 @@ static void iconSetSize(int size) {
 // Le icone della shell alla misura della scala della finestra: all'avvio (l'app, dopo iconInit) e al
 // cambio di DPI (il motore, prima di appDpiChanged)
 static void iconSetScaled() {
-    int list = (int)lroundf(ui::LIST_ICON * UI.scale);
-    int big = std::max(8, std::min((int)ui::BIG_ICON_MAX, (int)lroundf(ui::BIG_ICON * UI.scale))); // la shell dà 48 px: oltre si ingrandirebbe troppo
+    int list = (int)px(ui::LIST_ICON); // px() come ogni misura visiva: un arrotondamento solo (a 110% 17 px, non 18)
+    int big = std::max(8, std::min((int)ui::BIG_ICON_MAX, (int)px(ui::BIG_ICON))); // la shell dà 48 px: oltre si ingrandirebbe troppo
     if (big != I.bigSize) { I.bigSize = big; iconsForget(); } // la fascia cambia misura: le tessere non valgono più
     iconSetSize(list);
 }
