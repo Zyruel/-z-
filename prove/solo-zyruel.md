@@ -3,9 +3,11 @@
 Le prove aperte che Claude non può fare, tolte da `da-verificare.md` il 9/12/2026. Ogni voce
 comincia con la sua marca:
 
-- `(Zyruel)`: serve il tuo PC o la tua mano: il monitor a 175%, un tasto tenuto mentre il mouse è
-  premuto (lo strumento dello schermo non lo fa), un trascinamento da o verso Explorer, un'altra
-  app, un'unità o un telefono veri, il registro di Windows, un giudizio a occhio o una scelta.
+- `(Zyruel)`: serve il tuo PC o la tua mano: il monitor a 175%, un'altra app (il desktop, il
+  browser), un'unità o un telefono veri, il registro di Windows, un giudizio a occhio o una scelta.
+  Un tasto tenuto mentre il mouse è premuto e un trascinamento da o verso una finestra di Explorer
+  aperta dalla prova li fa Claude con `Prova.trascina` e `Prova.explorer` (`finestre-prova.py`,
+  prompt 137), a PC libero.
 - `(lavoro)`: serve una rete o un server veri (una condivisione, un NAS, un'unità di rete).
 
 Le voci già marcate `(Zyruel)` o `(lavoro)` sono le originali; quelle a cui la marca è stata
@@ -125,7 +127,9 @@ trascinato nei Preferiti, le miniature, la barra laterale con le unità di rete,
 chiuse a lettura in corso. Restano:
 
 - [ ] (Zyruel) **Un file trascinato da Explorer** in una cartella della lista di [z]f: si copia
-      come prima, e l'annulla (Ctrl+Z) lo toglie.
+      come prima, e l'annulla (Ctrl+Z) lo toglie. (Provato da Claude il 18/12 con il mouse vero,
+      prompt 137: da Explorer sulla lista di [z]f si sposta, è la stessa unità, e Ctrl+Z lo riporta;
+      resta il rilascio su una riga di cartella e tra unità diverse, dove si copia.)
 - [ ] (lavoro) **Connetti unità di rete, Disconnetti e Ricollega…** dalla barra laterale (anche
       su un preferito-file in una condivisione scollegata): il dialogo di Windows, poi la voce
       aggiornata, come prima.
@@ -227,10 +231,11 @@ Windows, tooltip, registro pulito.
   (provato con messaggi del mouse e un Esc vero, non con il tasto fisico) e rilascio fuori dalle
   guide: non succede niente; scheda con un caricamento in corso,
   mossa o staccata;
-- (Zyruel) Esc con la scheda solo premuta (sotto la soglia): annulla e non svuota selezione o
-  filtro (serve un tasto con il mouse premuto: lo strumento lo rifiuta); un file trascinato con
-  "Vai a" aperto non ha bersaglio (come per la scheda, il clic fuori chiude Vai a); quanto dura il rilascio di una scheda (nel registro compare "scheda trascinata: rilascio lento"
-  solo oltre `LOG_MSG`: se non compare, è sotto la soglia);
+- (Zyruel) quanto dura il rilascio di una scheda (nel registro compare "scheda trascinata: rilascio lento"
+  solo oltre `LOG_MSG`: se non compare, è sotto la soglia); (provati da Claude il 18/12, prompt 137,
+  con `Prova.trascina`: Esc con la scheda solo premuta, sotto la soglia, annulla e lascia selezione
+  e filtro; un file trascinato da Explorer con "Vai a" aperto non ha bersaglio, mostra il divieto
+  e non sposta niente);
 
 ## Riquadri, fase 4: osservatori, icone e miniature di tutti i riquadri (z-f-dev, dicembre 2026)
 
@@ -356,8 +361,10 @@ che resta sul nome ridimensionando. Restano:
       sinistra; resta un file su una condivisione lenta che poi si apre.)
 - [ ] (Zyruel) F12 aperto sopra la lista, i cursori: niente manina su una destinazione di
       collegamento, freccia anche sopra il bordo di una colonna (lo screenshot non mostra il
-      cursore); file trascinati da Explorer sopra il pannello: nessuna cartella evidenziata,
-      cursore di divieto, il rilascio non fa niente (lo strumento non trascina da Explorer);
+      cursore); (file trascinato da Explorer sopra il pannello, provato da Claude il 18/12, prompt
+      137, con il mouse vero: il rilascio non fa niente e la miniatura mostra il divieto; il
+      cursore di sistema (`GetCursorInfo`) è la freccia anche sopra la lista, dove il rilascio vale,
+      quindi non distingue il divieto);
 - [ ] (lavoro) preferito-file su una condivisione lenta, mouse sopra prima che compaia l'anello
       (`LOADING_AFTER`): il cestino resta nella colonna delle frecce e l'anello compare alla sua
       sinistra; uscendo, l'anello torna nella colonna; uscendo verso il preferito accanto, e
@@ -509,10 +516,6 @@ Un posto solo per "unità lenta?" (`slowPath`), "solo online?" (`onlineOnly`) e 
 
 (Il contesto e le altre prove di questa sezione sono in `da-verificare.md`, sotto lo stesso titolo.)
 
-- [ ] (Zyruel) **Ctrl+trascinamento** (copia) e **Alt+trascinamento** (collegamento) → Ctrl+Z: la copia e il
-      .lnk vanno nel Cestino. Claude non può tenere un tasto premuto mentre trascina.
-- [ ] (Zyruel) **Con Explorer:** Taglia in Explorer e Incolla in [z]f (sposta, gli appunti si svuotano) →
-      Ctrl+Z; trascinamento da Explorer a [z]f → Ctrl+Z.
 - [ ] (Zyruel) **Tra due unità** (C: → D:, file grande): avanzamento di Explorer, poi Ctrl+Z lo riporta
       (anche qui con l'avanzamento); [z]f resta reattivo.
 - [ ] (Zyruel) **Conferma dell'eliminazione:** se nelle proprietà del Cestino hai "Visualizza conferma
@@ -556,10 +559,6 @@ Un posto solo per "unità lenta?" (`slowPath`), "solo online?" (`onlineOnly`) e 
       Angoli squadrati come Windows: va bene?
 - [ ] (Zyruel) **Scorrimento:** la velocità vicino al bordo e oltre ti sembra giusta? Parte già quando il
       mouse è sull'ultima riga visibile: se dà fastidio si riduce la fascia.
-- [ ] (Zyruel) **Copia e collegamento verificati:** Claude non ha potuto tenere premuti Ctrl o Alt durante
-      il trascinamento. Prova Ctrl+trascinamento verso un'altra cartella ("Copiato in …"), verso
-      una cartella dove il file c'è già e scegli "Salta" (nessun avviso), e Alt+trascinamento
-      ("Collegamento creato in …").
 - [ ] (Zyruel) **Allegati e altre app** (elementi senza percorso): ora dopo il rilascio non compare
       l'avviso, perché l'esito non si può verificare. Va bene così?
 

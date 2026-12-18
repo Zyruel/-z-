@@ -52,8 +52,13 @@
 # Sicurezza (skill /prova, sezioni 2 e 4):
 # - i tasti sono veri (SendInput) e vanno alla finestra davanti: la prova parte solo se il PC è
 #   fermo da 20 s e prima di ogni tasto (anche l'Alt che porta davanti una finestra) controlla che
-#   davanti ci sia una finestra sua, se no si ferma e chiude le sue finestre. Niente mouse vero:
-#   la rotellina va con PostMessage (come rotella.py, qui per HWND);
+#   davanti ci sia una finestra sua, se no si ferma e chiude le sue finestre. La rotellina va con
+#   PostMessage (come rotella.py, qui per HWND). Il mouse vero solo per i gesti che lo vogliono
+#   (prompt 137): clic(x, y), trascina(da, a, mod=(CTRL,), esc_a=…) e un Explorer aperto da qui con
+#   explorer(cartella, seleziona=…), chiuso con chiudi_esplora(); si parte e si rilascia solo su
+#   finestre della prova (z-f-dev avviato qui, Explorer aperto qui), i modificatori si rilasciano
+#   sempre e giu() dice se qualcosa è rimasto premuto. Una voce di [z]f si trascina solo se è già
+#   selezionata: prima clic(), poi trascina();
 # - si chiudono solo le finestre del processo avviato qui (WM_CLOSE per HWND), mai per nome;
 # - solo una build con ZF_DEV (dati in %APPDATA%\z-f-dev, mai quelli di Zyruel);
 # - parte solo se non ci sono altri z-f-dev aperti (dati e messaggi tra finestre sono di tutto
@@ -73,6 +78,11 @@ k = ctypes.windll.kernel32
 u.SetProcessDpiAwarenessContext(ctypes.c_void_p(-4))  # pixel veri, come la finestra di [z]f
 k.CreateFileW.restype = ctypes.c_void_p
 u.SendMessageTimeoutW.argtypes = [W.HWND, W.UINT, W.WPARAM, W.LPARAM, W.UINT, W.UINT, ctypes.POINTER(ctypes.c_size_t)]
+u.WindowFromPoint.argtypes = [W.POINT]  # una HWND a 64 bit non va troncata: restype dichiarati
+u.WindowFromPoint.restype = W.HWND
+u.GetAncestor.argtypes = [W.HWND, W.UINT]
+u.GetAncestor.restype = W.HWND
+u.GetForegroundWindow.restype = W.HWND
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TEMP = os.path.join(os.environ["LOCALAPPDATA"], "Temp", "z-f-prova")
@@ -81,6 +91,7 @@ COPIA_DATI = os.path.join(TEMP, "dati-finestre-prova")
 DATI = os.path.join(os.environ["APPDATA"], "z-f-dev")
 CLASSE = "z-f-dev"
 CTRL, SHIFT, ALT = 0x11, 0x10, 0x12
+MOUSE_MOVE, MOUSE_SU, MOUSE_GIU, MOUSE_ASSOLUTO, MOUSE_SCHERMO_INTERO = 0x0001, 0x0004, 0x0002, 0x8000, 0x4000
 VK_RETURN, VK_ESCAPE, VK_END, VK_HOME, VK_LEFT, VK_UP, VK_F10 = 0x0D, 0x1B, 0x23, 0x24, 0x25, 0x26, 0x79
 WM_CLOSE, WM_MOUSEWHEEL = 0x0010, 0x020A
 LIBERO_S = 20
@@ -91,9 +102,13 @@ class KI(ctypes.Structure):
     _fields_ = [("wVk", W.WORD), ("wScan", W.WORD), ("dwFlags", W.DWORD), ("time", W.DWORD), ("dwExtraInfo", ctypes.c_size_t)]
 
 
+class MI(ctypes.Structure):
+    _fields_ = [("dx", W.LONG), ("dy", W.LONG), ("mouseData", W.DWORD), ("dwFlags", W.DWORD), ("time", W.DWORD), ("dwExtraInfo", ctypes.c_size_t)]
+
+
 class INP(ctypes.Structure):
     class _U(ctypes.Union):
-        _fields_ = [("ki", KI), ("pad", ctypes.c_byte * 32)]
+        _fields_ = [("ki", KI), ("mi", MI), ("pad", ctypes.c_byte * 32)]
     _anonymous_ = ("u",)
     _fields_ = [("type", W.DWORD), ("u", _U)]
 
@@ -142,6 +157,8 @@ class Prova:
         self.registro = os.path.join(os.path.dirname(self.exe), "z-f-log.txt")
         self.proc = None
         self.pid = 0
+        self.esplora = set()  # le finestre di Explorer aperte da qui con explorer(): le sole che si toccano
+        self.esplora_proc = set()  # i PID di explorer.exe nati con quelle finestre
         self.inizio_registro = os.path.getsize(self.registro) if os.path.exists(self.registro) else 0
 
     # --- finestre ---
@@ -218,11 +235,14 @@ class Prova:
         # Alt premuto e rilasciato: Windows lascia passare SetForegroundWindow da un altro processo.
         # Prima il controllo: con un'app di Zyruel davanti, l'Alt le aprirebbe la barra dei menu
         self._nostra_davanti()
-        self._key(ALT, False); self._key(ALT, True)
-        u.SetForegroundWindow(h)
-        time.sleep(0.3)
-        if u.GetForegroundWindow() != h:
-            raise Ferma("la finestra non è venuta davanti")
+        for _ in range(3):  # il blocco del cambio di finestra di Windows a volte rifiuta il primo (18/12, da Explorer a z-f-dev)
+            self._nostra_davanti()  # a ogni giro: se è venuta davanti un'app di Zyruel, l'Alt non va a lei
+            self._key(ALT, False); self._key(ALT, True)
+            u.SetForegroundWindow(h)
+            time.sleep(0.3)
+            if u.GetForegroundWindow() == h:
+                return
+        raise Ferma("la finestra non è venuta davanti")
 
     def chiudi(self, h):
         u.PostMessageW(h, WM_CLOSE, 0, 0)
@@ -261,6 +281,7 @@ class Prova:
         subprocess.run([self.exe, cartella], cwd=ROOT, timeout=15)
 
     def chiudi_tutte(self):
+        self.chiudi_esplora()
         if not self.proc or not self.vivo():
             return
         for h in self.finestre():
@@ -276,11 +297,18 @@ class Prova:
         i = INP(); i.type = 1; i.ki = KI(vk, 0, 2 if up else 0, 0, 0)
         u.SendInput(1, ctypes.byref(i), ctypes.sizeof(INP))
 
-    def _nostra_davanti(self):
-        h = u.GetForegroundWindow()
+    def _della_prova(self, h):
+        """h (o la sua finestra radice) è di z-f-dev avviato qui, o un Explorer aperto da qui: per
+        PID non basta, explorer.exe è anche il desktop e la barra delle applicazioni di Zyruel"""
+        if not h:
+            return False
+        r = u.GetAncestor(h, 2) or h  # GA_ROOT
         q = W.DWORD()
-        u.GetWindowThreadProcessId(h, ctypes.byref(q))
-        if q.value != self.pid:
+        u.GetWindowThreadProcessId(r, ctypes.byref(q))
+        return q.value == self.pid or r in self.esplora
+
+    def _nostra_davanti(self):
+        if not self._della_prova(u.GetForegroundWindow()):
             raise Ferma("davanti non c'è una finestra della prova (qualcuno usa il PC?)")
 
     def tasto(self, vk, *mod):
@@ -297,6 +325,188 @@ class Prova:
                 i = INP(); i.type = 1; i.ki = KI(0, ord(ch), 4 | up, 0, 0)  # KEYEVENTF_UNICODE
                 u.SendInput(1, ctypes.byref(i), ctypes.sizeof(INP))
         time.sleep(0.05)
+
+    # --- mouse vero (SendInput) ---
+    # Un modificatore tenuto mentre il mouse è premuto va mandato come lo manda la tastiera: il
+    # tasto sinistro con il suo scan code. Con il solo VK_MENU (_key) l'OLE non vede l'Alt premuto
+    # prima del pulsante: il trascinamento diventa uno spostamento, non un collegamento (18/12)
+    _MOD = {CTRL: (0xA2, 0x1D), SHIFT: (0xA0, 0x2A), ALT: (0xA4, 0x38)}
+
+    def _mod(self, vk, up):
+        v, scan = self._MOD[vk]
+        i = INP(); i.type = 1; i.ki = KI(v, scan, 2 if up else 0, 0, 0)
+        u.SendInput(1, ctypes.byref(i), ctypes.sizeof(INP))
+
+    def _mouse(self, flag, x=None, y=None):
+        """Un evento del mouse vero; con x e y (pixel dello schermo) il cursore va lì"""
+        i = INP(); i.type = 0
+        dx = dy = 0
+        if x is not None:
+            vx, vy, vw, vh = (u.GetSystemMetrics(n) for n in (76, 77, 78, 79))  # il desktop virtuale
+            dx = int((x - vx) * 65535 / (vw - 1) + 0.5)
+            dy = int((y - vy) * 65535 / (vh - 1) + 0.5)
+            flag |= MOUSE_MOVE | MOUSE_ASSOLUTO | MOUSE_SCHERMO_INTERO
+        i.mi = MI(dx, dy, 0, flag, 0, 0)
+        u.SendInput(1, ctypes.byref(i), ctypes.sizeof(INP))
+
+    def sotto_mouse(self, x, y):
+        """La finestra radice sotto il punto è della prova: prima di premere o rilasciare il mouse,
+        che sul desktop o in un'altra app farebbe un danno a Zyruel"""
+        return self._della_prova(u.WindowFromPoint(W.POINT(int(x), int(y))))
+
+    def clic(self, x, y, mod=()):
+        """Un clic sinistro vero in (x, y), con i tasti di mod: una voce di [z]f si trascina solo se
+        è già selezionata (altrimenti parte il rettangolo di selezione), quindi prima si clicca"""
+        self._nostra_davanti()
+        if not self.sotto_mouse(x, y):
+            raise Ferma("il punto %s non è su una finestra della prova" % ((x, y),))
+        premuti = []
+        try:
+            self._mouse(0, x, y)
+            time.sleep(0.15)
+            for m in mod:
+                self._mod(m, False); premuti.append(m)
+            self._mouse(MOUSE_GIU); premuti.append(0x01)
+            time.sleep(0.05)
+            self._mouse(MOUSE_SU); premuti.remove(0x01)
+        finally:
+            if 0x01 in premuti:
+                self._mouse(MOUSE_SU)
+            for m in reversed(premuti):
+                if m != 0x01:
+                    self._mod(m, True)
+            time.sleep(0.7)  # oltre GetDoubleClickTime (500 ms): la pressione dopo non è un doppio clic
+        resto = self.giu()
+        if resto:
+            raise Ferma("dopo il clic restano premuti: %s" % ", ".join(resto))
+
+    @staticmethod
+    def giu():
+        """Ctrl, Alt, Maiusc e il pulsante sinistro ancora premuti (per nome): dopo ogni gesto deve
+        essere vuoto. Un Ctrl rimasto giù tocca il PC di Zyruel"""
+        return [n for vk, n in ((CTRL, "Ctrl"), (ALT, "Alt"), (SHIFT, "Maiusc"), (0x01, "pulsante sinistro"))
+                if u.GetAsyncKeyState(vk) & 0x8000]
+
+    @staticmethod
+    def cursore():
+        """L'handle del cursore di sistema di adesso (u.LoadCursorW(0, 32648) è IDC_NO, il divieto):
+        i cursori di sistema hanno lo stesso handle in ogni processo, quindi si legge anche da qui"""
+        class CI(ctypes.Structure):
+            _fields_ = [("cbSize", W.DWORD), ("flags", W.DWORD), ("hCursor", ctypes.c_void_p), ("pt", W.POINT)]
+        c = CI(); c.cbSize = ctypes.sizeof(CI)
+        u.GetCursorInfo(ctypes.byref(c))
+        return c.hCursor
+
+    def trascina(self, da, a, mod=(), passi=20, esc_a=None, attesa=0.4, prima_su=None):
+        """Un trascinamento col mouse vero da da a a (pixel dello schermo): i tasti di mod giù, il
+        pulsante giù, il cursore a passi (l'OLE parte oltre la soglia di trascinamento e vuole il
+        movimento vero), una pausa sul bersaglio, il pulsante su, i tasti su. Con esc_a un Esc vero
+        a quel passo (1…passi), a pulsante premuto; con prima_su una funzione chiamata sul bersaglio
+        un attimo prima di rilasciare (il cursore, una foto). I tasti si rilasciano sempre, anche dopo un
+        errore: se qualcosa resta giù, Ferma. Parte solo con davanti una finestra della prova, e
+        solo da e verso finestre della prova"""
+        self._nostra_davanti()
+        for p in (da, a):
+            if not self.sotto_mouse(*p):
+                raise Ferma("il punto %s non è su una finestra della prova" % (p,))
+        premuti = []
+        try:
+            self._mouse(0, *da)
+            time.sleep(0.15)
+            for m in mod:
+                self._mod(m, False); premuti.append(m)
+            time.sleep(0.05)
+            self._mouse(MOUSE_GIU); premuti.append(0x01)
+            time.sleep(0.1)
+            for n in range(1, passi + 1):
+                self._mouse(0, da[0] + (a[0] - da[0]) * n // passi, da[1] + (a[1] - da[1]) * n // passi)
+                time.sleep(0.03)
+                if n == esc_a:
+                    self._key(VK_ESCAPE, False); time.sleep(0.03); self._key(VK_ESCAPE, True)
+                    time.sleep(0.05)
+            time.sleep(attesa)
+            if prima_su:
+                prima_su()  # a pulsante ancora premuto sul bersaglio: il cursore, uno schermo
+            self._mouse(MOUSE_SU); premuti.remove(0x01)
+        finally:
+            if 0x01 in premuti:
+                self._mouse(MOUSE_SU)
+            for m in reversed(premuti):
+                if m != 0x01:
+                    self._mod(m, True)
+            time.sleep(0.1)
+        resto = self.giu()
+        if resto:
+            raise Ferma("dopo il trascinamento restano premuti: %s" % ", ".join(resto))
+
+    # --- Explorer, solo quello aperto da qui ---
+    @staticmethod
+    def _finestre_di_classe(classe):
+        out = []
+
+        @ctypes.WINFUNCTYPE(W.BOOL, W.HWND, W.LPARAM)
+        def cerca(h, _):
+            c = ctypes.create_unicode_buffer(64)
+            u.GetClassNameW(h, c, 64)
+            if c.value == classe and u.IsWindowVisible(h):
+                out.append(h)
+            return True
+        u.EnumWindows(cerca, 0)
+        return out
+
+    @staticmethod
+    def _titolo(h):
+        t = ctypes.create_unicode_buffer(256)
+        u.GetWindowTextW(h, t, 256)
+        return t.value
+
+    def explorer(self, cartella, seleziona=None, attesa=8):
+        """Una finestra di Explorer sulla cartella (con seleziona, il file da tenere selezionato):
+        la sua HWND, una CabinetWClass che prima non c'era. Si chiude con chiudi_esplora(), che
+        manda WM_CLOSE solo a queste. Se al suo posto si apre un [z]f (con "[z]f al posto di
+        Explorer" attivo) Ferma: non è una finestra della prova e non si tocca"""
+        prima = set(self._finestre_di_classe("CabinetWClass"))
+        zf_prima = set(self._finestre_di_classe("z-f")) | set(self._finestre_di_classe("z-f-dev"))
+        proc_prima = set(processi("explorer.exe"))
+        subprocess.Popen(["explorer.exe", "/select," + seleziona if seleziona else cartella])
+        t0 = time.time()
+        while time.time() - t0 < attesa:
+            time.sleep(0.1)
+            # la finestra è la nostra se il titolo porta il nome della cartella: una finestra aperta
+            # nel frattempo da Zyruel non si adotta (né si chiude)
+            nome = os.path.basename((os.path.dirname(seleziona) if seleziona else cartella).rstrip("\\/")).lower()
+            nuove = [h for h in self._finestre_di_classe("CabinetWClass") if h not in prima
+                     and nome in self._titolo(h).lower()]
+            if nuove:
+                self.esplora.add(nuove[0])
+                # a volte la finestra è di un explorer.exe nuovo (18/12: 183 MB, senza finestre
+                # dopo la chiusura): solo se è il processo di questa finestra e prima non c'era,
+                # si chiude per PID con chiudi_esplora
+                q = W.DWORD(); u.GetWindowThreadProcessId(nuove[0], ctypes.byref(q))
+                if q.value not in proc_prima:
+                    self.esplora_proc.add(q.value)
+                time.sleep(1.0)  # elenco e icone
+                return nuove[0]
+        zf = (set(self._finestre_di_classe("z-f")) | set(self._finestre_di_classe("z-f-dev"))) - zf_prima
+        if zf:
+            raise Ferma("si è aperto un [z]f al posto di Explorer (\"[z]f al posto di Explorer\" è attivo): non è una finestra della prova, non la tocco")
+        raise Ferma("Explorer non apre la finestra entro %d s" % attesa)
+
+    def chiudi_esplora(self):
+        for h in list(self.esplora):
+            if u.IsWindow(h):
+                u.PostMessageW(h, WM_CLOSE, 0, 0)
+        for _ in range(40):
+            if not any(u.IsWindow(h) for h in self.esplora):
+                break
+            time.sleep(0.1)
+        self.esplora = {h for h in self.esplora if u.IsWindow(h)}
+        if self.esplora:
+            print("Explorer: %d finestre non si sono chiuse" % len(self.esplora))
+        else:  # senza finestre aperte da qui, l'explorer.exe nato con loro non serve più
+            for pid in self.esplora_proc:
+                subprocess.run(["taskkill", "/F", "/PID", str(pid)], capture_output=True)  # senza finestre non c'è WM_CLOSE da mandare
+            self.esplora_proc = set()
 
     def rotella(self, h, scatti):
         """WM_MOUSEWHEEL al centro della finestra, come rotella.py: niente mouse vero"""
