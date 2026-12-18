@@ -229,7 +229,7 @@ altri script di `prove\` (sezione 3) e le voci normali del registro (sezione 6).
   `finestre_separate`; anche con la prima chiusa), `riavvio [icona]` (il riavvio dopo un
   aggiornamento: finestre e posti di prima, la ridotta a icona resta tale; `esterno`, `riavvio`,
   `nascosta`, `crash`, `bloccato` e `aggiornamento` vogliono nessun altro z-f-dev aperto, anche con
-  `--forza`), `nascosta` (due finestre, il Cestino
+  `--forza`), `nascosta` (due finestre, la copia
   di 6000 file nella prima, tutte e due chiuse e una cartella da fuori con `finestre_separate`:
   `schede.txt` torna "aperto=" con la sola finestra nuova; vuole anche lei nessun altro z-f-dev
   aperto; con `nascosta scheda` senza `finestre_separate`: la principale nascosta torna visibile),

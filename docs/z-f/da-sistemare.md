@@ -18,89 +18,52 @@ Nessuna voce (18/12: le tre del gruppo F sono decise, D-033, D-034, D-035).
 
 ## Da correggere
 
-- [ ] **Dubbi del `/controllo` del gruppo F sui gesti in corso** (18/12; provati con i messaggi alla
-  finestra nelle prove del gruppo G, restano due cose): (a) se Windows non toglie la cattura quando
-  la finestra perde il fuoco con il tasto ancora giù (Alt+Tab vero), `g_fieldDrag`/`barDrag`
-  restano veri fino al primo movimento del mouse e tutti i tasti tranne Esc non fanno niente: con
-  `WM_CAPTURECHANGED` mandato a mano il gesto finisce e i tasti tornano (provato su barra di tabella
-  e casella di rinomina), ma che Windows lo mandi davvero con Alt+Tab è da provare a mano; (b) dopo
-  Esc col sinistro ancora premuto tornano hover e tooltip fino al rilascio, perché `pvDragCancel` e
-  `fieldDragCancel` non mettono `MQ.lost` come `mqEnd`: solo estetico. Non provata la casella di
-  «Vai a» (si apre con Ctrl+P, un tasto con modificatore che i messaggi non mandano): usa lo stesso
-  `fieldMouseDown` della casella di rinomina, provata.
-
-- [ ] **Piccole cose dal controllo del rilascio 1.0.0-beta.14** (c'erano già nella 1.0.0-beta.13,
-  spostate nel motore o nell'app; dubbi):
-  - (gruppo I, 18/12, dubbio) spegnendo l'integrazione quando [z]f non era attivo (`setDefault(false)` con
-    `wasOn` falso) le `RegDelete*` delle sue chiavi non contano: se una fallisce l'interruttore dice
-    «riuscito» senza avviso. Prima era già così; il codice dell'errore resta in `g_regErr` ma `why` è 0.
+- [ ] **Gesto in corso con Alt+Tab vero** (18/12; il resto dei dubbi del gruppo F è chiuso nel gruppo K):
+  se Windows non toglie la cattura quando la finestra perde il fuoco con il tasto ancora giù,
+  `g_fieldDrag`/`barDrag` restano veri fino al primo movimento del mouse e tutti i tasti tranne Esc non
+  fanno niente. Con `WM_CAPTURECHANGED` mandato a mano il gesto finisce e i tasti tornano (provato su
+  barra di tabella e casella di rinomina), ma che Windows lo mandi davvero con Alt+Tab si può solo
+  provare a mano (i messaggi non mandano Alt+Tab). Non provata nemmeno la casella di «Vai a» (si apre
+  con Ctrl+P): usa lo stesso `fieldMouseDown` della casella di rinomina, provata.
 
 - [ ] **Coerenza e pulizia dal `/controllo tutto` del 068** (10/12; fatto il resto nel gruppo B,
   restano):
   - doppioni: `errWhy` (`fileops.cpp`) e `errText` (`app.cpp`) dicono cose simili con testi
     diversi (gruppo H, 18/12: non unite, il perché è scritto nel commento di `errText`: la frase per
-    chi apre l'avviso e quella dopo i due punti; se Zyruel le vuole una sola, si sceglie il testo);
-  - dubbi (gruppo J, 18/12: letti `dsEachDir`, `iconMenu` e `iconFor`, misurato F12; tolti
-    `dsEachDir`, `CreateProcess` sul thread dell'icona, `iconFor` e `rightText`):
-    - `render()` chiamato direttamente da `WM_SIZE` (ridimensionamento fluido, `core/loop.cpp`)
-      aspetta il vsync fino a `VSYNC_WAIT` (100 ms) sul thread UI: non è tra le eccezioni scritte in
-      ARCHITETTURA ("Attese sul thread UI") né nella lista di `/controllo`. Da misurare
-      ridimensionando una finestra (log "attesa vsync lunga") e poi scrivere l'eccezione, o toglierla;
-    - lavoro rifatto a ogni frame in `drawTooltip` e `drawOptions`: il frame a riposo con il pannello
-      delle opzioni aperto non si è potuto leggere (apre sopra F12); `drawCrumbs` misura 0,00 ms
-      (riga F12 "percorso: segmenti");
-    - i tooltip "Esegui" e "Apri" di "Vai a" (`goto.cpp`) hanno ancora `shortcutFor(M_OPEN)`, che dà
-      "Invio", mentre `shortcutsOf` darebbe "Invio · doppio clic" (in "Vai a" il doppio clic forse non
-      vale: da decidere con Zyruel, gli altri tooltip sono passati a `shortcutsOf`).
+    chi apre l'avviso e quella dopo i due punti; se Zyruel le vuole una sola, si sceglie il testo).
+  Chiusi nel gruppo K (18/12): l'attesa del vsync in `WM_SIZE` è tra le eccezioni scritte
+  (ARCHITETTURA, "Attese sul thread UI"; la misura c'è già in F12 e nel registro), `drawTooltip` e
+  `drawOptions` ricalcolano solo nei frame con il pannello che si anima (a riposo non si disegna:
+  `A.dirty`), i tooltip di "Vai a" dicono «Invio» perché lì un clic apre.
 
-- [ ] **I numeri di F12 su una cartella, con due build, scritti nel registro** (la misura "lettura di una
-  cartella grande" dei piani, come WinSxS; gruppo E, 18/12): aprire F12 e fotografare ora è un comando
-  (`finestra-prova.py <pid> tasto 0x7B`, poi `foto`: nessuna finestra davanti), ma i numeri si leggono
-  ancora dall'immagine. Da fare, ed è un meccanismo nuovo del motore (`core/stats.cpp`, solo `ZF_DEV`, su
-  `dev-core`): un modo di far scrivere nel registro le righe di F12 (per esempio un messaggio alla finestra,
-  `WM_APP_…`, che scrive le righe una volta). Va deciso da Zyruel e diventa un prompt; fino ad allora si
-  leggono dall'immagine. Rifatto a mano nel 061 e nel 062 (16 aperture).
-- [ ] **Icona ferma ad aspettare Explorer: l'opzione dice «già accesa»** (gruppo C, 18/12, dubbio): finiti
+- [ ] **Icona ferma ad aspettare Explorer: l'opzione dice «già accesa»** (gruppo C, 18/12, dubbio; Zyruel il
+  18/12: lasciare com'è): finiti ad aspettare Explorer: l'opzione dice «già accesa»** (gruppo C, 18/12, dubbio): finiti
   i tentativi il processo `--icona` resta vivo anche senza icona (deciso il 10/12); `iconStart`
   (`trayFind`) lo trova e non ne avvia un altro, quindi se Explorer recupera senza mandare
   `TaskbarCreated` l'icona manca finché non si spegne e riaccende l'opzione (o «Chiudi» e nuovo avvio).
-  Da decidere se basta, o se un secondo `--icona` deve far ritentare quello che c'è.
-- [ ] **GPU e WARP, dalla revisione del rilascio 1.0.0-beta.13** (rimandati da Zyruel il 9/12: casi
-  rari dopo una GPU persa):
-  - `gpuRecovered` (`core/hybrid.cpp`) scarta il device nuovo mentre il WARP della finestra si costruisce
-    su un thread (`A.warpPending`): con due reimpostazioni di fila la finestra resta sul WARP e
-    torna alla GPU solo dopo `GPU_REGAIN` (~5 s). Tenere il device più nuovo e provarlo in
-    `onOwnWarp` prima di adottare il WARP. Gruppo F, 18/12: il danno è al più 5 s su un WARP dopo
-    due perdite di GPU di fila, e il WARP disegna; il cambio tocca la sequenza di `gpuRecovered`/
-    `onOwnWarp`, che si prova solo con `ZF_GPU_PERSA`, e non c'è un modo di rifiutare la swapchain per
-    provare il ramo del WARP. Proposta di Claude: lasciare finché non si vede;
-  - misure mancanti in ARCHITETTURA: il WARP su un thread (`onOwnWarp` sul thread UI, con
-    `ZF_GPU_PERSA` e una swapchain rifiutata) e la scheda trascinata (misurata il 9/12 con 2 e 3
-    riquadri; manca una serie di trascinamenti con 4 riquadri).
+  Se si vede succedere: un secondo `--icona` che fa ritentare quello che c'è.
+
+- [ ] **GPU e WARP: provare i rami nuovi** (gruppo K, 18/12, già in codice: `UI.newerDev` tiene il device
+  più nuovo mentre il WARP si crea e `onOwnWarp` lo prova per primo; `UI.spareWarp` tiene il WARP che non ha
+  dato la swapchain per il tentativo dopo). Provati solo i percorsi di sempre (`finestre-prova.py persa`);
+  i rami nuovi no, perché non c'è un modo di far rifiutare la swapchain a una finestra o di far perdere il
+  device due volte di fila. Servirebbe una variabile di prova accanto a `ZF_GPU_PERSA`. Restano anche:
+  - misure mancanti in ARCHITETTURA: il WARP su un thread (con `ZF_GPU_PERSA` e una swapchain rifiutata) e
+    la scheda trascinata (misurata il 9/12 con 2 e 3 riquadri; manca una serie di trascinamenti con 4
+    riquadri);
   - la prova a schermo delle guide della scheda trascinata (trascinare con `WM_MOUSEMOVE` e
     `MK_LBUTTON`, catture a ogni passo, rilascio su una guida) è stata scritta a mano
     nello scratchpad della sessione e si perde: da portare come `guide` in `prove\riquadri-prova.py`
     (usa `finestre-prova.py`; `zona()` di cattura con `cattura.ps1` vuole la larghezza dello schermo
     come sesto argomento).
 
-- [ ] **Prove a schermo con la copia di una cartella: le voci uguali fanno comparire una finestra
-  di Windows "Sostituisci o ignora"** che blocca la finestra proprietaria (la X non risponde). Non è
-  di [z]f: `cartella.sh dest` mette `file-01…` che coincidono con quelli di una cartella grande.
-  Per provare una copia lunga: destinazione vuota (la prova passa per `dest` svuotata).
-
-- [ ] **Punti dubbi del `/controllo` del 9/12 su sessione e GPU** (non corretti, certezza "dubbio"):
-  - ricontrollo del 9/12 sulle correzioni (certezza "dubbio", gravità bassa): una nascosta senza voce
-    (chiusa entro 1 s dall'avvio) entra in `sessionLeave` con `hideSeq` 0 e può risultare più
-    vecchia di un'altra nascosta; dopo `sessionReshown` il file resta quello pulito di prima fino al
-    timer 23 (1 s), e una finestra ancora in `WM_DESTROY` risulta `IsWindow`; `winsClosing` e
-    `winHidden(false)` non sono sotto lo stesso lock; con `ownWarp` e un menu lasciato aperto il
-    timer 4 si riarma ogni `GPU_REGAIN` senza contare; la prova `nascosta` dipende dal tempo
-    (il Cestino non deve finire prima della consegna) e lascia 6000 file di prova nel Cestino a
-    ogni esecuzione;
-  - con la GPU persa e `GPU_RETRY_SLOW` ogni tentativo crea e butta un WARP sul thread UI, senza
-    fine (fermarsi non si può: la finestra non disegna): tenere il WARP tra un tentativo e l'altro.
-    Ora i tentativi falliti lasciano una riga nel registro, e quelli di una finestra su un WARP suo
-    si fermano dopo `GPU_REGAIN_TRIES`.
+- [ ] **Due finestre che finiscono nello stesso istante, una nascosta e una visibile** (gruppo K, 18/12,
+  dubbio, rarissimo): `g_winsOpen` e `g_winsHidden` (`main.cpp`) sono due atomici letti uno dopo l'altro
+  (`winsShownLast`): se si leggono sfasati, nel `schede.txt` può restare la finestra nascosta, più vecchia,
+  al posto di quella visibile, e al prossimo avvio si riapre quella. Una correzione vera vuole un contatore
+  unico impacchettato (un meccanismo nuovo); riordinare i decrementi sposta solo l'errore. La prova
+  `nascosta` ora copia 6000 file (Ctrl+C, Ctrl+V) invece di usare il Cestino, ma dipende ancora dal tempo:
+  la copia deve durare fino alla consegna da fuori.
 
 - [ ] **Profili con tutte le finestre, casi rari** (ricontrollo del prompt 037, `profiles.cpp`;
   nessuno visto nelle prove, tutti con finestre che si aprono o si chiudono nello stesso istante;
@@ -120,7 +83,7 @@ Nessuna voce (18/12: le tre del gruppo F sono decise, D-033, D-034, D-035).
   ha un'unica sequenza di consegne (`ProfGather`, `ProfApply`, `profilesLoaded`) e ognuno di questi
   casi chiede una scelta, non una riga: cosa salvare se una finestra non risponde (un profilo
   incompleto o niente), cosa fare di una parte che non trova la finestra, se le finestre in partenza
-  contano. Servono un prompt per i profili e le decisioni di Zyruel; senza un caso visto restano qui.
+  contano. Gruppo K, 18/12: Zyruel ha scelto di lasciarli finché non si vedono; restano qui.
 
 - [ ] **Chiudere una finestra costa a volte 30–55 ms in `WM_CLOSE`** (visto da Claude nel 038,
   registro del 3/12 e del 4/12, "messaggio lento 0x0010", anche con finestre non ultime; c'era già
