@@ -1,5 +1,5 @@
 # 131 · Il launcher di [z]f usa l'icona del motore (`core/tray.cpp`)
-Stato: pronto · Dopo: — · In parallelo con: — · Esecuzione: Sonnet, sforzo alto · Ramo: dev-zf, in `-z-\.claude\worktrees\z-f`
+Stato: in corso · Dopo: — · In parallelo con: — · Esecuzione: Sonnet, sforzo alto · Ramo: dev-zf, in `-z-\.claude\worktrees\z-f`
 
 ## Obiettivo
 L'icona del launcher di [z]f nell'area di notifica è disegnata e gestita da `core/tray.cpp`, non più

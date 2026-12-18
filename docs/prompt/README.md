@@ -11,7 +11,7 @@
 | [108 · [z]t si aggiorna da solo, prima del suo primo rilascio](108-zt-aggiornamento.md) | pronto | — | — |
 | [111 · "Vai a": Invio aspetta l'esito della verifica del comando](111-vai-a-invio-aspetta.md) | pronto | — | — |
 | [113 · Check-up delle prestazioni di [z]f: le misure di oggi contro quelle scritte](113-checkup-prestazioni.md) | bozza | — | — |
-| [131 · Il launcher di [z]f usa l'icona del motore (`core/tray.cpp`)](131-launcher-su-tray.md) | pronto | — | — |
+| [131 · Il launcher di [z]f usa l'icona del motore (`core/tray.cpp`)](131-launcher-su-tray.md) | in corso · ramo dev-zf | — | — |
 | [138 · Una rete di prova sul PC: condivisione SMB sul loopback](138-rete-di-prova.md) | pronto | — | — |
 
 Il prossimo passo si sceglie con Zyruel da `docs/z-f/idee.md` e diventa un prompt qui.
