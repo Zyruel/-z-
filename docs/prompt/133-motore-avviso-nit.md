@@ -1,5 +1,5 @@
 # 133 · Motore: i cinque «nit» dell'avviso a comparsa (126)
-Stato: pronto · Dopo: — · In parallelo con: — · Esecuzione: Sonnet, sforzo alto · Ramo: dev-core, in `-z-\.claude\worktrees\core`
+Stato: in corso · Dopo: — · In parallelo con: — · Esecuzione: Sonnet, sforzo alto · Ramo: dev-core, in `-z-\.claude\worktrees\core`
 
 ## Obiettivo
 I cinque difetti minori lasciati dalla revisione del 126 sono corretti, o scritti come scelta con il

@@ -13,7 +13,7 @@
 | [113 · Check-up delle prestazioni di [z]f: le misure di oggi contro quelle scritte](113-checkup-prestazioni.md) | bozza | — | — |
 | [131 · Il launcher di [z]f usa l'icona del motore (`core/tray.cpp`)](131-launcher-su-tray.md) | pronto | — | — |
 | [132 · [z]f dopo l'unione di `dev-core`: le immagini sono identiche a prima (`ZF_IMG_LINEAR`)](132-catture-immagini-lineare.md) | pronto | — | — |
-| [133 · Motore: i cinque «nit» dell'avviso a comparsa (126)](133-motore-avviso-nit.md) | pronto | — | — |
+| [133 · Motore: i cinque «nit» dell'avviso a comparsa (126)](133-motore-avviso-nit.md) | in corso · dev-core | — | — |
 | [134 · Motore: i «nit» dell'icona nell'area di notifica (130)](134-motore-icona-nit.md) | pronto | 133 | — |
 
 Il prossimo passo si sceglie con Zyruel da `docs/z-f/idee.md` e diventa un prompt qui.
