@@ -14,12 +14,16 @@ static thread_local int g_modalCalls = 0;
 // (WM_GETMINMAXINFO, dell'app) con la scala nuova prima che sia quella della finestra. 0 fuori dal cambio
 static thread_local float g_dpiTo = 0;
 
-// Qualcosa si muove ancora: un'animazione del motore (UI.animActive) o dell'app (appAnimating)
-static bool animating() { return appAnimating() || UI.animActive; }
+// Qualcosa si muove ancora: un'animazione del motore (UI.animActive) o dell'app (appAnimating). Il menu a
+// comparsa e l'avviso a comparsa (UI.popupWin) non hanno un'app dietro: solo le loro
+static bool animating() { return UI.animActive || (!UI.popupWin && appAnimating()); }
+
+// Il disegno dell'avviso a comparsa (core/popup.cpp, dopo)
+static void popupNoticeDraw(double dt);
 
 // Il permesso di disegnare un frame (lo swapchain ha posto): il ciclo principale lo ottiene
 // aspettando il vsync insieme ai messaggi, così l'input non resta mai in coda dietro a un frame.
-// Le chiamate dirette a render() (ridimensionamento) aspettano qui, al massimo 100 ms.
+// Le chiamate dirette a render() (ridimensionamento) aspettano qui, al massimo VSYNC_WAIT.
 static thread_local bool g_vsyncToken = false;
 
 static void noteVsyncWait(double d) {
@@ -29,7 +33,7 @@ static void noteVsyncWait(double d) {
 }
 
 #ifdef ZF_DEV
-// Solo nella build di prova, alla chiusura della finestra: i frame disegnati (tempo CPU) e quanto
+// Solo nella build di prova, alla chiusura della finestra: i frame disegnati (tempo trascorso) e quanto
 // hanno aspettato il contesto delle altre finestre, per le misure con più finestre che disegnano
 // insieme (prove\finestre-prova.py scorri). Il codice è il numero di frame (di attese sopra 0,01 ms)
 static void devFrameStats() {
@@ -54,15 +58,15 @@ static void render() {
     // chiamerebbe render di continuo; anche ciò che il ciclo guarda con UI.dirty (animating): UI.animActive
     // e le animazioni dell'app, che render porta avanti solo a frame disegnato. Quelle dell'app
     // arrivano subito alla fine (appAnimEnd); il resto lo riaccende chi anima, dopo il ripristino
-    if (UI.gpuLost) { g_vsyncToken = false; UI.dirty = false; UI.animActive = false; appAnimEnd(); return; }
-    if (appFrameHold()) { UI.dirty = true; return; } // l'app non può disegnare adesso: si disegna dopo
+    if (UI.gpuLost) { g_vsyncToken = false; UI.dirty = false; UI.animActive = false; if (!UI.popupWin) appAnimEnd(); return; }
+    if (!UI.popupWin && appFrameHold()) { UI.dirty = true; return; } // l'app non può disegnare adesso: si disegna dopo
     // Senza render target per un ridimensionamento col device perso non si arriva al Present, che
     // è dove la perdita si vede: la si guarda qui (una chiamata al device, solo in questo caso)
     if (!G.rtv && G.dev && G.dev->GetDeviceRemovedReason() != S_OK) { gpuLost(G.dev->GetDeviceRemovedReason()); return; }
     if (G.w <= 0 || G.h <= 0 || !G.rtv) { UI.dirty = false; return; }
     if (G.waitable && !g_vsyncToken) {
         double tw = nowMs();
-        WaitForSingleObjectEx(G.waitable, 100, TRUE);
+        WaitForSingleObjectEx(G.waitable, ui::VSYNC_WAIT, TRUE);
         noteVsyncWait(nowMs() - tw);
     }
     g_vsyncToken = false;
@@ -78,19 +82,20 @@ static void render() {
     if (UI.ctxWaitMs > ui::LOG_FRAME) hitchLog("attesa contesto D3D", 0, UI.ctxWaitMs);
 
     double t0 = nowMs();
+    unsigned pf0 = pageFaultCount(); // la seconda lettura solo se il frame risulta lento (qui sotto)
     // Dopo una pausa il primo frame di un'animazione avanza di un vsync, non del tempo trascorso
-    double dt = (UI.prevAnimating && UI.lastFrame > 0) ? std::min(50.0, t0 - UI.lastFrame) : 16.7;
+    double dt = (UI.prevAnimating && UI.lastFrame > 0) ? std::min(ui::DT_MAX, t0 - UI.lastFrame) : ui::DT_FIRST;
     UI.lastFrame = t0;
     UI.animActive = false;
 
-    appFrameBegin(dt); // le animazioni e il layout dell'app, prima del disegno
+    if (!UI.popupWin) appFrameBegin(dt); // le animazioni e il layout dell'app, prima del disegno
 
     float W = (float)G.w, H = (float)G.h;
 
     G.ctx->OMSetRenderTargets(1, &G.rtv, nullptr);
     D3D11_VIEWPORT vp = { 0, 0, W, H, 0, 1 };
     G.ctx->RSSetViewports(1, &vp);
-    uint32_t bg = UI.menuWin ? C_MENU : C_BG; // il menu riempie tutta la sua finestra
+    uint32_t bg = UI.menuWin || UI.noticeWin ? C_MENU : C_BG; // il menu e l'avviso riempiono tutta la loro finestra
     float clear[4] = { (bg & 0xff) / 255.f, ((bg >> 8) & 0xff) / 255.f, ((bg >> 16) & 0xff) / 255.f, 1 };
     G.ctx->ClearRenderTargetView(G.rtv, clear);
     float cbData[4] = { 1.0f / W, 1.0f / H, 0, 0 };
@@ -105,7 +110,8 @@ static void render() {
     G.ctx->PSSetShader(G.d->ps, nullptr, 0);
     ID3D11ShaderResourceView* srvs[5] = { G.atlasSrv, G.iconSrv, G.prevSrv, G.thumbSrv[0], G.thumbSrv[1] };
     G.ctx->PSSetShaderResources(0, 5, srvs);
-    G.ctx->PSSetSamplers(0, 1, &G.d->samp);
+    ID3D11SamplerState* samps[2] = { G.d->samp, G.d->sampImg };
+    G.ctx->PSSetSamplers(0, 2, samps);
     float bf[4] = { 0, 0, 0, 0 };
     G.ctx->OMSetBlendState(G.d->blend, bf, 0xffffffff);
     G.ctx->RSSetState(G.d->rs);
@@ -114,16 +120,24 @@ static void render() {
     mapVB();
 
     double now = t0;
-    if (UI.menuWin) { if (UI.menu.open) drawMenu(dt); } // una finestra che è solo un menu: solo lui
+    if (UI.noticeWin) popupNoticeDraw(dt); // l'avviso a comparsa: solo i suoi avvisi
+    else if (UI.menuWin) { if (UI.menu.open) drawMenu(dt); } // una finestra che è solo un menu: solo lui
     else appDrawWindow(dt, now);
     flushQuads(false);
-    UI.frameMs = nowMs() - t0; // tempo CPU per costruire e inviare il frame (senza l'attesa del contesto)
+    UI.frameMs = nowMs() - t0; // tempo trascorso per costruire e inviare il frame (senza l'attesa del contesto), non CPU del thread
 
     // Con F12 aperto: aspetta che la GPU (o WARP sui thread della CPU) abbia finito davvero.
     // Costa latenza, per questo non è sempre attivo.
     if (timing) { G.ctx->End(G.d->tsEnd); G.ctx->End(G.d->tsDisjoint); }
     if (UI.frameMs > UI.prepMax) UI.prepMax = UI.frameMs;
-    if (UI.frameMs > ui::LOG_FRAME) hitchLog("frame lento (CPU)", 0, UI.frameMs);
+    if (UI.frameMs > ui::LOG_FRAME) {
+        // Letti prima di scrivere: la prima riga del registro avvia il thread di scrittura, che tocca memoria
+        // nuova nello stesso processo e gonfierebbe il conteggio
+        unsigned pf1 = pageFaultCount(); // 0 se la lettura non è riuscita: allora niente riga, non una differenza assurda
+        hitchLog("frame lento", 0, UI.frameMs);
+        // Tanti page fault dicono memoria toccata o rimappata (un primo frame a freddo), pochi un lavoro del disegno
+        if (pf0 && pf1 >= pf0) hitchLogCount("page fault nel frame", pf1 - pf0, 0);
+    }
     if (UI.showStats && G.d->doneQuery) {
         G.ctx->End(G.d->doneQuery);
         while (G.ctx->GetData(G.d->doneQuery, nullptr, 0, 0) == S_FALSE) YieldProcessor();
@@ -185,9 +199,9 @@ static bool loopStep(bool* drew) {
         DispatchMessageW(&msg);
     } else if (G.waitable && !g_vsyncToken) {
         // C'è un frame da disegnare: si aspetta il vsync, ma qualsiasi messaggio sveglia subito.
-        // Senza vsync per 100 ms (finestra coperta) si disegna comunque, come prima.
+        // Senza vsync per VSYNC_WAIT (finestra coperta) si disegna comunque, come prima.
         double tw = nowMs();
-        DWORD r = MsgWaitForMultipleObjectsEx(1, &G.waitable, 100, QS_ALLINPUT, MWMO_INPUTAVAILABLE);
+        DWORD r = MsgWaitForMultipleObjectsEx(1, &G.waitable, ui::VSYNC_WAIT, QS_ALLINPUT, MWMO_INPUTAVAILABLE);
         if (r == WAIT_OBJECT_0) { g_vsyncToken = true; noteVsyncWait(nowMs() - tw); }
         else if (r == WAIT_TIMEOUT) g_vsyncToken = true;
     }
@@ -216,6 +230,8 @@ static bool loopStep(bool* drew) {
 // --- i messaggi della finestra -------------------------------------------------------------------
 static void tipOnTimer();     // core/tooltip.cpp, dopo (la sua struttura vuole i campi dell'app)
 static void tipOnInfoTimer();
+static void tipPress();
+static void tipPressClear();
 
 // I messaggi comuni a ogni finestra della suite: cornice (core/chrome.cpp), GPU (core/hybrid.cpp),
 // ridimensionamento, cambio di DPI, disegno di Windows, i timer del motore (GPU, tooltip,
@@ -224,6 +240,21 @@ static void tipOnInfoTimer();
 // di uno spostamento)
 static bool uiWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp, LRESULT* r) {
     *r = 0;
+    // Il tooltip dell'elemento cliccato non torna finché il mouse non passa a un altro (DESIGN, "Tooltip"):
+    // prima dell'app, che al clic chiama il suo tipHide e azzererebbe ciò che serve a ricordarlo
+    switch (msg) {
+    case WM_LBUTTONDOWN: case WM_LBUTTONDBLCLK: case WM_RBUTTONDOWN: case WM_RBUTTONDBLCLK:
+    case WM_MBUTTONDOWN: case WM_MBUTTONDBLCLK: case WM_XBUTTONDOWN: case WM_XBUTTONDBLCLK:
+    case WM_NCLBUTTONDOWN: case WM_NCRBUTTONDOWN: case WM_NCMBUTTONDOWN: case WM_NCXBUTTONDOWN:
+        tipPress(); // qualsiasi tasto, anche nella cornice (i suoi pulsanti hanno il tooltip)
+        break;
+    case WM_MOUSELEAVE:
+        tipPressClear();
+        break;
+    case WM_ACTIVATE:
+        if (LOWORD(wp) == WA_INACTIVE) tipPressClear();
+        break;
+    }
     if ((msg >= WM_MOUSEFIRST && msg <= WM_MOUSELAST) || (msg >= WM_KEYFIRST && msg <= WM_KEYLAST) ||
         msg == WM_NCLBUTTONDOWN) {
         UI.lastInputAt = nowMs();
@@ -232,6 +263,7 @@ static bool uiWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp, LRESULT* r) {
     if (msg == g_msgRestart && msg) { restartBegin(false); return true; } // un'altra finestra ha cliccato "Aggiorna"
 #ifdef ZF_DEV
     if (msg == g_msgUpdCheck && msg) { updCheck(true); return true; } // una prova chiede un controllo (windows.cpp)
+    if (msg == g_msgStatsDump && msg) { statsDump(); return true; } // una prova chiede i numeri di F12 nel registro
 #endif
     switch (msg) {
     case WM_NCCALCSIZE:
@@ -281,11 +313,13 @@ static bool uiWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp, LRESULT* r) {
         return true;
     case WM_DPICHANGED: {
         RECT* rc = (RECT*)lp;
-        g_dpiTo = HIWORD(wp) / 96.0f; // il SetWindowPos chiede i minimi (WM_GETMINMAXINFO) con la scala di arrivo
+        // Il SetWindowPos chiede i minimi (WM_GETMINMAXINFO) con la scala di arrivo; con --scala è sempre quella forzata
+        g_dpiTo = scaleForced() > 0 ? scaleForced() : HIWORD(wp) / 96.0f;
         SetWindowPos(hwnd, nullptr, rc->left, rc->top, rc->right - rc->left, rc->bottom - rc->top,
                      SWP_NOZORDER | SWP_NOACTIVATE);
         g_dpiTo = 0;
-        UI.scale = HIWORD(wp) / 96.0f;
+        // Scala forzata (--scala): la finestra spostata su un altro schermo resta a quella scala
+        if (scaleForced() <= 0) UI.scale = HIWORD(wp) / 96.0f;
         fontCreate(UI.scale);
         iconSetScaled();
         appDpiChanged();
@@ -301,7 +335,9 @@ static bool uiWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp, LRESULT* r) {
     case WM_APP_UPDATE: onUpdate((UpdJob*)lp); return true;
     case WM_APP_UPDCLEAN: onUpdClean(); return true;
     case WM_TIMER:
-        if (wp == TIMER_GPU) { KillTimer(hwnd, TIMER_GPU); onGpuReady(); UI.dirty = true; return true; }
+        // Senza UI.dirty: ciò che cambia la finestra (gpuAdopt, il passaggio WARP → GPU) lo imposta da sé; un tentativo
+        // rimandato (menu aperto) non ha niente da disegnare ogni GPU_REGAIN
+        if (wp == TIMER_GPU) { KillTimer(hwnd, TIMER_GPU); onGpuReady(); return true; }
         if (wp == TIMER_GPU_LOST) { KillTimer(hwnd, TIMER_GPU_LOST); if (UI.gpuLost) devLost(G.d); return true; } // GPU persa: nuovo tentativo
         if (wp == TIMER_TIP) { tipOnTimer(); return true; }
         if (wp == TIMER_TIP_INFO) { tipOnInfoTimer(); return true; }

@@ -112,6 +112,8 @@ riposo», §1.4, quindi i numeri sotto non coincidono con i suoi). Qui i nomi e 
   - il menu (`menuAdd`, `menuPlace`, `core/menu.cpp`), anche per gli elenchi che scorrono, con le
     voci a spunta che non lo chiudono (`MenuItem::keep`), e con la casella di ricerca per gli elenchi
     lunghi (`menu.search = true` prima di `menuPlace`, `menuChar`, `appMenuQuery`: DESIGN comune);
+  - il menu fuori da ogni finestra dell'app (`core/popup.cpp`): `popupMenuRun(PopupMenuReq&)` su un
+    thread con `workStart`, la scelta in `chosen` a finestra chiusa (DESIGN comune §7);
   - l'icona nell'area di notifica (`core/tray.cpp`, facoltativo): `trayRun` per un processo con la sola
     icona, `trayStart`/`trayStop` (thread suo) per un'app con le finestre, `trayFind`/`trayQuit` da un
     altro processo; l'app dà `appTrayIcon`, `appTrayTip`, `appTrayClick` (di solito il menu a comparsa,

@@ -11,6 +11,55 @@ schermo (`/prove-schermo`) o con gli script. Le voci vecchie si segnano quando u
 le incontra. Le idee per dopo sono in `docs/z-f/idee.md`, le piccole cose da sistemare in
 `docs/z-f/da-sistemare.md`; le versioni vecchie sono in `build\` (`z-f-0.N.exe`).
 
+## Il motore: l'icona nell'area di notifica (prompt 130, motore-minimo, dicembre 2026)
+
+Provato il 18/12 da Claude a 100% con `--prova-icona` (l'icona nell'area, un tasto destro e un clic mandati
+alla sua finestra aprono il menu a comparsa, la finestra è tolta alla chiusura) e `--solo-icona` (pronta in
+16–21 ms, 1,8 MB, un secondo avvio che esce, il clic che lancia il processo solo menu, `--chiudi-icona` da
+un altro processo); `build.bat motore` senza avvisi (MSVC e zig). I messaggi non provano il mouse vero.
+
+- [ ] `build\motore-minimo.exe --icona`: il clic sinistro e il tasto destro sull'icona vera aprono il menu a
+  comparsa dove si è cliccato, e il menu prende la tastiera (frecce, Esc). Anche Invio sull'icona (con la
+  tastiera, Tab nell'area di notifica) apre un solo menu.
+- [ ] Dopo la chiusura della finestra l'icona sparisce dall'area di notifica (passare il mouse sull'area:
+  nessuna icona fantasma). La prova automatica vede solo che la finestra dell'icona non c'è più.
+- [ ] Riavviare Explorer con l'icona accesa: l'icona torna da sola (`TaskbarCreated`).
+- [ ] Con più schermi, l'icona nell'area dell'altro schermo: il menu si apre nello schermo del clic.
+
+## Il motore: l'avviso a comparsa (prompt 126, motore-minimo, dicembre 2026)
+
+Provato il 18/12 da Claude con `--prova-avviso` (un thread guarda la finestra) a 100%: il fuoco non
+cambia, `WS_EX_NOACTIVATE`, a 16 px dall'angolo in basso a destra, 35 px con un avviso e 62 con due col
+bordo in basso fermo, un clic (messaggio) toglie la prima riga, sparisce 4,6 s dopo il primo; foto
+dell'angolo con i due avvisi; `build.bat motore` senza avvisi (MSVC e zig). Il 18/12 (prompt 133) anche:
+due clic ravvicinati (sullo stesso punto il secondo non fa niente, su un altro toglie un'altra riga), la
+foto dell'angolo con due avvisi uguale a prima, e col cursore vero sopra l'avviso per 6 s (oltre la sua
+scadenza) resta visibile e a cursore uscito sparisce dopo 3,75 s.
+
+- [ ] Col mouse vero, a mano: la riga sotto il mouse si accende (Ctrl+N nel programma minimo, il mouse
+  sull'avviso). Il tempo passato sopra senza i 100 ms in più o in meno del giro del timer non si
+  misura a questa precisione: il motore guarda dov'è il cursore (`GetCursorPos`) e l'uscita arriva da
+  `WM_MOUSELEAVE`.
+- [ ] Un clic vero sulla riga la toglie; un doppio clic sulla stessa riga ne toglie una sola; due clic
+  veloci su due righe diverse ne tolgono due.
+- [ ] Il fuoco: scrivere in un'altra finestra (il Blocco note, per esempio) mentre l'avviso compare:
+  il testo continua a entrare e l'avviso non prende la tastiera.
+- [ ] Cinque o sei avvisi di fila (Ctrl+N tenuto premuto un momento, o più colpi): al massimo cinque righe,
+  la più vecchia sparisce, la finestra cresce verso l'alto senza un lampo del fondo.
+
+## ⚙ in fondo alla barra laterale e la banda (motore-minimo, dicembre 2026)
+
+Provato il 17/12 da Claude con `prove\finestra-prova.py` a 100%: foto con la barra aperta e con
+`--barra-nascosta`, clic su ⚙ nei due stati (l'avviso), tasto destro su ⚙ (nessun menu), `build.bat
+motore avvio` senza avvisi.
+
+- [ ] Ctrl+B con il mouse fermo su ⚙: l'evidenziazione di ⚙ resta (non si può mandare con i messaggi:
+  Ctrl).
+- [ ] Una barra con tante voci, più alta della finestra: le voci scorrono e finiscono sopra la barra
+  in fondo, senza comparire sotto ⚙.
+- [ ] Il pallino di una versione nuova pronta su ⚙, e il tooltip che lo dice (serve un aggiornamento
+  vero: si prova in [z]f dopo il 117).
+
 ## Correzioni del controllo del rilascio 1.0.0-beta.14 (z-f-dev, dicembre 2026)
 
 Provato il 12/12 da Claude senza schermo: build di rilascio e di prova senza avvisi;
@@ -904,13 +953,13 @@ in Icone sotto file-20, che con un file nuovo va a capo a sinistra (il punto sce
 file-20 resta fuori); rinomina aperta su file-20 con un file nuovo in cima (la casella scende con
 lei, col testo).
 
-- [ ] "frame lento (CPU)" 25,3 ms al primo frame aprendo WinSxS con `prove\dev.bat` (1/12, 23:56):
+- [ ] "frame lento" 25,3 ms al primo frame aprendo WinSxS con `prove\dev.bat` (1/12, 23:56):
       su WARP, prima di qualsiasi ricarica; capire se è normale per 30.000 voci. Il 2/12 WinSxS
       aperta due volte (00:12 e 00:13) senza questa voce. Il 2/12 pomeriggio, aprendo WinSxS (anche
       ridotta a icona) e una cartella di prova da 30.000 file: "messaggio lento 0x8002" 28,7–41,3 ms
       in 4 aperture su 5, cioè `WM_APP_GPU` (il passaggio WARP → GPU, `onGpuReady`, col primo frame
       sulla GPU). Non viene dalla ricarica (`remapByName`, corretta lo stesso giorno).
-- [ ] "frame lento (CPU)" 67,1 ms (2/12, 00:22:02) ridimensionando con `SetWindowPos` la finestra
+- [ ] "frame lento" 67,1 ms (2/12, 00:22:02) ridimensionando con `SetWindowPos` la finestra
       di prova da 404 × 664 a 984 × 672, con F12 aperto, gruppi per Tipo e filtro: `WM_SIZE` disegna
       subito; da capire cosa costa in quel frame. Il primo ridimensionamento di un'altra finestra
       (00:17:40) ha dato "Present lento" 28,6 ms: forse il primo Present dopo `ResizeBuffers`

@@ -8,11 +8,15 @@
 // Evidenziazione al passaggio del mouse che sfuma: entra la voce nuova, esce la precedente
 struct HoverFade { int cur = -1, prev = -1; float a = 0, pa = 0; };
 
+// L'icona prima del testo di una voce di un elenco in un pannello (menu, "Vai a"). MI_DRIVE e MI_FILE
+// vogliono un percorso (PopupMenu::paths, iconPath), da cui la shell dà l'icona; MI_CHECK è la scelta attuale.
+// int e non enum class: il campo dei dati (MenuItem::icon, drawPanelItem) resta un intero
+enum MenuIcon : int { MI_NONE = 0, MI_FOLDER = 1, MI_DRIVE = 2, MI_CHECK = 3, MI_FILE = 4 };
+
 // Menu contestuale nostro: disegnato come il resto dell'interfaccia, si apre in un frame
-// id 0 = separatore. icon: 0 nessuna, 1 cartella, 2 unità (path in PopupMenu::paths), 3 segno di
-// spunta (la scelta attuale). dim: elemento nascosto. keep: voce a spunta, il clic la cambia e il
+// id 0 = separatore. icon: un MenuIcon. dim: elemento nascosto. keep: voce a spunta, il clic la cambia e il
 // menu resta aperto (si sceglie più di un valore: il filtro di una colonna)
-struct MenuItem { const wchar_t* label; const wchar_t* keys; int id; bool enabled; int icon = 0; bool dim = false; bool keep = false; };
+struct MenuItem { const wchar_t* label; const wchar_t* keys; int id; bool enabled; int icon = MI_NONE; bool dim = false; bool keep = false; };
 
 // I campi dell'app (MenuExtra) sono una base: l'app li scrive menu.side, come se fossero qui
 struct PopupMenu : MenuExtra {
@@ -40,6 +44,19 @@ struct PopupMenu : MenuExtra {
     int first = 0, visible = 0;
     float allH = 0, lastPageH = 0;
     float iconW = 0;
+    // Con la casella di ricerca (DESIGN comune, "Menu con ricerca"). search e maxRows sono una richiesta
+    // dell'app per il menu che sta per aprire: li scrive prima di menuPlace, che li legge e li azzera (un
+    // menu dopo non la eredita). searching: la casella c'è nel menu aperto. Con la casella shown ha gli
+    // indici in items delle voci che restano (in ordine di items): first, visible, e le posizioni di cui
+    // parlano le funzioni di menu.cpp, sono posizioni in shown; hot, items, paths e vals restano indici di
+    // items, come per l'app. maxRows: quante voci si vedono prima che scorra (0: quante ne stanno nella
+    // finestra, o ui::MENU_SEARCH_ROWS con la casella)
+    bool search = false, searching = false;
+    int maxRows = 0;
+    TextField field;
+    std::wstring query;      // il testo della casella senza maiuscole (menuQueryChanged)
+    std::vector<int> shown;
+    float top = 0;           // dal bordo alto del menu alla prima voce: vpad, o la casella e il margine sotto
 };
 
 // La conferma sul posto (docs/core/DESIGN.md §7, "Conferma sul posto"): al posto di una finestra di
@@ -55,9 +72,13 @@ struct Confirm { int id = -1; };
 struct Sidebar {
     bool visible = true;        // barra_laterale
     float width = ui::SIDE_W;   // larghezza scelta, px a scala 100% (barra_laterale_larghezza)
-    float w = 0;                // larghezza mostrata, il bordo compreso (l'ultima colonna); 0: nascosta
+    float w = 0;                // larghezza occupata, il bordo compreso (l'ultima colonna): la barra, o la banda se nascosta e l'app ha le opzioni; 0 se non c'è niente
     float top = 0, bottom = 0;  // dall'alto della barra al fondo
+    float listBottom = 0;       // dove finiscono le voci: bottom, o sopra la barra in fondo (opts)
     float itemH = 0, maxW = 0;  // altezza di una voce; larghezza massima adesso (sidebarMaxW)
+    bool opts = false;          // l'app ha le opzioni (sidebarLayout): la barra ha ⚙ in fondo e, nascosta, lascia la banda
+    bool optsHot = false;       // il mouse è su ⚙ (sidebarOptionsHover)
+    HoverFade optsFade;         // il fondo di ⚙ sotto il mouse entra in dissolvenza (indice 0)
     float scroll = 0;           // scorrimento del contenuto (px)
     int hover = -1;             // elemento sotto il mouse, con gli indici dell'app
     HoverFade fade;             // il fondo della voce sotto il mouse entra in dissolvenza (DESIGN §5)
@@ -71,6 +92,8 @@ struct UiState {
     HWND viewWnd = nullptr;   // finestra figlia su cui disegna la swapchain corrente
     HINSTANCE inst = nullptr;
     bool menuWin = false;     // la finestra è solo un menu (in [z]f quello del launcher): disegna solo il menu, niente lista né barre
+    bool popupWin = false;    // è una finestra a comparsa del motore (core/popup.cpp: il menu, con menuWin, o l'avviso, con noticeWin): il suo thread non ha lo stato dell'app, quindi il motore non ne chiama i richiami (appFrameBegin, appMenuExec…)
+    bool noticeWin = false;   // è l'avviso a comparsa (popupWin e non menuWin): il frame disegna popupNoticeDraw, niente menu né app
 
     // Scala e tema
     float scale = 1.0f;
@@ -97,6 +120,8 @@ struct UiState {
     bool gpuLost = false;     // device perso (driver reimpostato): non si disegna finché non c'è il nuovo
     int gpuRegainTries = 0;   // tentativi falliti di tornare alla GPU da un WARP suo (GPU_REGAIN_TRIES)
     bool warpPending = false; // il WARP suo si sta creando su un thread (WM_APP_WARP)
+    GDev* spareWarp = nullptr; // il WARP suo che non ha dato la swapchain (con il suo riferimento): il tentativo dopo (GPU_RETRY_SLOW, o un device nuovo) lo riprova invece di crearne un altro
+    GDev* newerDev = nullptr; // il device più nuovo arrivato mentre il WARP suo si crea (con il suo riferimento): onOwnWarp lo prova prima del WARP
     bool ownWarp = false;    // dopo una perdita (la swapchain non si crea sul device nuovo) o all'avvio (il device del processo non va per questa finestra): la finestra ha un WARP suo e un timer riprova la GPU
     bool firstGpuPresent = false; // il prossimo Present è il primo su una swapchain nuova della GPU (log)
     int gpuRecoveries = 0;    // device ricreati dopo una perdita (F12)
@@ -104,7 +129,7 @@ struct UiState {
     double warpDevMs = 0, warpSwapMs = 0, switchAt = 0, switchCost = 0;
 
     // Tempi del frame e F12
-    double frameMs = 0;
+    double frameMs = 0; // tempo trascorso per preparare il frame (render), non la CPU del thread
     double execMs = 0, presentMs = 0, execMax = 0; // misurati solo con F12 aperto
     double gpuMs = 0, gpuMax = 0, prepMax = 0, presentMax = 0;
     double ctxWaitMs = 0, ctxWaitMax = 0; // attesa del contesto D3D, preso da un'altra finestra (render)
@@ -161,6 +186,10 @@ struct UiState {
 // dello stato dell'app: lo imposta l'app quando lo crea, prima di coreStateNew (in [z]f winStateNew)
 static thread_local UiState* t_ui = nullptr;
 #define UI ZF_WIN(t_ui, "UI")
+
+// La scala forzata con --scala=<n> (core/avvio.cpp, prompt 135), 0 se non c'è: loop.cpp e stats.cpp
+// vengono prima di avvio.cpp
+[[maybe_unused]] static float scaleForced(); // maybe_unused: un programma di prova che include ui.h senza avvio.cpp, per zig
 
 // Misura del tema (px a scala 100%) → pixel interi alla scala DPI corrente
 static inline float px(float v) { return floorf(v * UI.scale); }

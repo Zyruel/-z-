@@ -54,17 +54,21 @@ static void drawCursorLabel(POINT pt, const std::wstring& s, float maxW) {
     drawText(floorf(x) + pad, floorf(y) + pad, s, C_TEXT, floorf(x) + w - pad);
 }
 
+// Il disegno delle icone di una voce nel menu a comparsa (core/popup.cpp, dopo)
+static void popupItemIcon(int icon, const std::wstring* iconPath, bool dim, float x, float y, float ih, float k);
+
 // Voce di un elenco in un pannello sovrapposto (menu, "Vai a"): fondo della voce attiva e icona.
-// icon: 0 nessuna, 1 cartella, 2 unità (iconPath), 3 segno di spunta, 4 file (iconPath); dim: elemento
-// nascosto. Le icone 1, 2 e 4 le disegna l'app (appItemIcon), la spunta il motore.
+// icon: un MenuIcon (core/ui.h); dim: elemento
+// nascosto. Le icone MI_FOLDER, MI_DRIVE e MI_FILE le disegna l'app (appItemIcon), la spunta il motore; nel menu a comparsa
+// (UI.popupWin, core/popup.cpp) anche quelle, con le sue regole semplici (popupItemIcon).
 // iconW: spazio riservato alle icone (0 se l'elenco non ne ha). ha: quanto la voce è attiva, dalla
 // HoverFade del pannello (il fondo entra in dissolvenza, DESIGN §5). Ritorna la x da cui comincia il testo.
 static float drawPanelItem(float x, float w, float y, float ih, float pad, float ha, int icon,
                            const std::wstring* iconPath, bool dim, float iconW, float k) {
     if (ha > 0) rrect(x + px(ui::GAP_S), y, w - px(ui::GAP_M), ih, px(ui::R_S), fadeA(C_SEL, k * ha));
     float tx = x + pad;
-    if (icon == 3) drawUiIcon(tx, y, (float)I.size, ih, IC_CHECK, fadeA(C_TEXT, k));
-    else if (icon) appItemIcon(icon, iconPath, dim, tx, y, ih, k);
+    if (icon == MI_CHECK) drawUiIcon(tx, y, (float)I.size, ih, IC_CHECK, fadeA(C_TEXT, k));
+    else if (icon) { if (UI.popupWin) popupItemIcon(icon, iconPath, dim, tx, y, ih, k); else appItemIcon(icon, iconPath, dim, tx, y, ih, k); }
     return tx + iconW;
 }
 
@@ -93,11 +97,44 @@ static void drawPanelScrollH(float trackX, float trackW, float above, float firs
     rrect(floorf(trackX + t0), above + px(ui::GAP_S), floorf(tl), px(ui::EDGE), px(ui::EDGE), fadeA(C_SCROLL, k));
 }
 
+// Disegna la casella di testo (TextField, core/text.cpp). Il testo scorre in orizzontale per tenere
+// visibile il cursore. Qui e non in text.cpp perché le misure vanno per px(), di core/ui.h.
+// hint: testo in C_FAINT a campo vuoto ("Cerca…"), un po' a destra del cursore che lampeggia
+// all'inizio; alpha: dissolvenza del pannello che contiene il campo
+static void drawField(TextField& f, float x, float y, float w, float h, const wchar_t* hint = nullptr,
+                      float alpha = 1.0f) {
+    float pad = px(ui::FIELD_PAD), line = std::max(1.0f, floorf(UI.scale));
+    float rad = px(ui::R_S); // casella di testo di Windows 11: angoli da 4 px, sottolineatura d'accento
+    rrect(x, y, w, h, rad, C_INPUT);
+    float edge = px(ui::EDGE);
+    rect(x + rad * 0.5f, y + h - edge, w - rad, edge, C_ACCENT);
+    float ty = y + floorf((h - F.lineH) * 0.5f);
+    float inner = w - pad * 2;
+    float cx = (float)textWidth(f.text.c_str(), f.caret);
+    float total = (float)textWidth(f.text.c_str(), (int)f.text.size());
+    if (cx - f.scroll > inner - 2) f.scroll = cx - inner + 2;
+    if (cx - f.scroll < 0) f.scroll = cx;
+    f.scroll = std::max(0.0f, std::min(f.scroll, std::max(0.0f, total - inner + 2)));
+    float ox = x + pad - f.scroll, l = x + pad, r = x + w - pad;
+    f.bx = x; f.by = y; f.bw = w; f.bh = h; f.ox = ox;
+    f.frame = g_frame;
+    if (f.hasSel()) {
+        float a = ox + textWidth(f.text.c_str(), f.selA()), b = ox + textWidth(f.text.c_str(), f.selB());
+        a = std::max(a, l);
+        b = std::min(b, r);
+        if (b > a) rect(a, ty, b - a, (float)F.lineH, C_SEL_TEXT);
+    }
+    drawTextClipped(ox, ty, f.text.c_str(), (int)f.text.size(), C_TEXT, l, r);
+    if (hint && f.text.empty())
+        drawTextClipped(l + px(ui::GAP_S), ty, hint, (int)wcslen(hint), fadeA(C_FAINT, alpha), l, r);
+    rect(floorf(ox + cx), ty, line, (float)F.lineH, C_ACCENT); // cursore
+}
+
 // Anello di punti di un lavoro in corso, centrato in (cx, cy), diametro d: SPIN_DOTS punti fermi
 // su un cerchio, ne gira solo la luminosità (l'unica animazione continua, DESIGN.md §5). Punti e
 // non un glifo che ruota: i glifi sono rasterizzati diritti nell'atlante. Senza animazioni è fermo.
 static void drawSpinner(float cx, float cy, float d, uint32_t col) {
-    float dot = std::max(2.0f, px(ui::SPIN_DOT)), r = (d - dot) * 0.5f;
+    float dot = std::max(ui::SPIN_DOT_MIN, px(ui::SPIN_DOT)), r = (d - dot) * 0.5f;
     float head = UI.animations ? (float)fmod(nowMs() / ui::SPIN_PERIOD, 1.0) : 0.0f;
     for (int i = 0; i < ui::SPIN_DOTS; i++) {
         float f = (float)i / ui::SPIN_DOTS, ang = (f - 0.25f) * 6.2831853f; // il primo punto in alto
@@ -147,6 +184,46 @@ static void drawSpinner(float cx, float cy, float d, uint32_t col) {
     float aw = (float)F.lineH;
     drawFoldArrow(x, y, aw, h, open, hot);
     return drawFoldName(x + aw + px(ui::GAP_XS), y + floorf((h - F.lineH) * 0.5f), t.c_str(), (int)t.size(), hot, maxX);
+}
+
+// Pulsante a icona che apre un menu (DESIGN §7, "Pulsanti a icona"): l'icona e, sul suo angolo in basso
+// a destra, la ˅ piccola (la stessa ChevronDown, al corpo IconFont::mini) in C_DIM, che dice "tendina"
+// senza una colonna in più. La ˅ entra nel riquadro dell'inchiostro dell'icona solo per MENU_BADGE_IN
+// della sua larghezza: l'angolo di un'icona è vuoto di rado (in TaskView, i profili, c'è l'angolo del
+// rettangolo dietro), più a destra sì. Icona e ˅ sono un gruppo, largo uiIconMenuW, centrato in
+// [x, x + w) × [y, y + h). Sotto la ˅ un ritaglio del fondo del pulsante, perché non si confonda con i
+// tratti dell'icona: bg è il colore pieno sotto il pulsante, over il fondo sotto il mouse già sfumato
+// (0: nessuno), rifatti come sono sotto l'icona. In verticale contano i bordi dell'inchiostro
+// (Glyph::inkT, inkB), non la cella, alta una riga
+struct IconMenuGeo { Glyph g, c; float badgeX, w; }; // badgeX: dove comincia l'inchiostro della ˅, dalla cella dell'icona
+[[maybe_unused]] static IconMenuGeo iconMenuGeo(uint32_t cp) {
+    IconMenuGeo m = { iconGlyph(cp), iconMiniGlyph(IC_CHEVRON_DOWN), 0, 0 };
+    m.badgeX = (float)(m.g.ox + m.g.w) - floorf(m.c.w * ui::MENU_BADGE_IN);
+    m.w = std::max((float)m.g.adv, m.badgeX + m.c.w);
+    return m;
+}
+// La larghezza di icona e ˅ insieme, per impaginare il pulsante
+[[maybe_unused]] static float uiIconMenuW(uint32_t cp) { return FI.ok ? iconMenuGeo(cp).w : 0; }
+[[maybe_unused]] static void drawUiIconMenu(float x, float y, float w, float h, uint32_t cp, uint32_t col,
+                                            uint32_t bg, uint32_t over) {
+    if (!FI.ok) return;
+    IconMenuGeo m = iconMenuGeo(cp);
+    const Glyph &g = m.g, &c = m.c;
+    float gx = floorf(x + (w - m.w) * 0.5f), gy = floorf(y + (h - FI.lineH) * 0.5f);
+    // i glifi si riprendono dalla cache per disegnarli: se la ˅ è quella che ha riempito l'atlante,
+    // glyphReset ha tolto l'icona presa prima, e la sua copia indicherebbe un posto ormai di altri.
+    // Le misure (ox, w, ink) restano quelle: lo stesso glifo si rasterizza uguale
+    drawGlyph(gx, gy, iconGlyph(cp), col);
+    if (!g.w || !c.w) return;
+    float out = px(ui::MENU_BADGE_OUT), cut = std::max(1.0f, px(ui::MENU_BADGE_CUT));
+    // la cella della ˅: l'inchiostro comincia a badgeX e finisce in basso out sotto quello dell'icona
+    float cx = gx + m.badgeX - c.ox, cy = gy + g.inkB + out - c.inkB;
+    float nx = cx + c.ox - cut, ny = cy + c.inkT - cut, nw = c.w + cut * 2, nh = (float)(c.inkB - c.inkT) + cut * 2;
+    // ad angoli vivi: due strati antialiasati agli angoli non rifarebbero il colore di sotto (puntini
+    // scuri con la tendina aperta), due rettangoli pieni sì; il ritaglio non si vede comunque
+    rect(nx, ny, nw, nh, bg);
+    if (over >> 24) rect(nx, ny, nw, nh, over);
+    drawGlyph(cx, cy, iconMiniGlyph(IC_CHEVRON_DOWN), C_DIM);
 }
 
 // Testo allineato a destra in [left, right]; se non ci sta, da left con "…"

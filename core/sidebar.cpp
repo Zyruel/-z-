@@ -2,12 +2,38 @@
 // dalle righe in alto fino in fondo, con titoli di sezione e voci. Il motore ha lo stato (UI.sidebar:
 // aperta, larghezza scelta, scorrimento, elemento sotto il mouse con la dissolvenza), la superficie
 // col bordo, il titolo con la freccia, la voce (fondo della corrente e dell'hover, pillola, icona,
-// testo a destra, barra d'uso, nome) e il bordo per il gesto dei bordi del motore.
+// testo a destra, barra d'uso, nome), il bordo per il gesto dei bordi del motore e, se l'app ha le
+// opzioni, la barra in fondo con ⚙ e la banda che resta a barra nascosta.
 // Il contenuto è dell'app: quali sezioni e voci, in che ordine, gli indici di hover, l'hit test (con
 // sidebarContentY, sidebarSectionH e UI.sidebar.itemH) e ciò che una voce ha in più, disegnato tra la
 // voce e il nome (in [z]f il cestino dei preferiti, "Togli?", il glifo "non raggiungibile").
 // Dopo core/table-cols.cpp (tableEdgeSet). [[maybe_unused]]: un'app può non usarle tutte (in [z]t niente
 // nota né freccia di una voce), e zig avviserebbe.
+// Includerla dice a core/settings.cpp che l'app ha la barra laterale: solo allora impostazioni.txt
+// ha barra_laterale e barra_laterale_larghezza. Per questo va prima di settings.cpp.
+#ifdef ZF_SETTINGS_INCLUDED
+#error "core/sidebar.cpp va incluso prima di core/settings.cpp: le chiavi della barra laterale in impostazioni.txt dipendono da ZF_SIDEBAR"
+#endif
+#define ZF_SIDEBAR
+
+// Le due chiavi della barra laterale di una finestra in un testo "chiave=valore" (impostazioni.txt;
+// in [z]f anche il blocco di una sessione salvata o di un profilo): il
+// testo e la lettura con i loro limiti in un posto solo, così il file delle impostazioni e le sessioni
+// restano d'accordo. La lettura dice se la chiave era sua. La larghezza fuori da SIDE_MIN…COL_MAX
+// (un numero scritto a mano sbagliato) si scarta; il massimo vero lo decide la finestra (sidebarLayout)
+[[maybe_unused]] static std::string sidebarSettingsText() {
+    return std::string("barra_laterale=") + (UI.sidebar.visible ? "1" : "0") + "\r\n"
+         + "barra_laterale_larghezza=" + std::to_string(lroundf(UI.sidebar.width)) + "\r\n";
+}
+[[maybe_unused]] static bool sidebarSettingsKey(const std::wstring& k, const std::wstring& v) {
+    if (k == L"barra_laterale") UI.sidebar.visible = v != L"0";
+    else if (k == L"barra_laterale_larghezza") {
+        int n = _wtoi(v.c_str());
+        if (n >= (int)ui::SIDE_MIN && n <= (int)ui::COL_MAX) UI.sidebar.width = (float)n;
+    }
+    else return false;
+    return true;
+}
 
 // La larghezza massima: una parte della finestra e quello che lascia keep (lo spazio che serve
 // all'app a destra; in [z]f il minimo dei riquadri), mai sotto SIDE_MIN. Si ferma lei, non l'app
@@ -15,14 +41,24 @@
     return std::max(px(ui::SIDE_MIN), std::min(floorf(G.w * ui::SIDE_MAX), (float)G.w - keep));
 }
 
-// A ogni layout: la barra da top a bottom, le voci alte una riga; keep come in sidebarMaxW
-[[maybe_unused]] static void sidebarLayout(float top, float bottom, float keep) {
+// La larghezza della banda (la barra nascosta): quella di un pulsante della barra del titolo, così ⚙
+// resta dov'era e i pulsanti che l'app ci disegna in alto stanno sulla stessa colonna
+[[maybe_unused]] static float sidebarBandW() { return UI.tabH; }
+
+// A ogni layout: la barra da top a bottom, le voci alte una riga; keep come in sidebarMaxW. opts: l'app
+// ha le opzioni, e la barra ha in fondo la sua barra alta come quelle delle app (UI.statusH) con ⚙;
+// nascosta, resta la banda (sidebarBandW) fino in fondo. Senza opzioni niente di tutto questo: nascosta
+// w è 0. Con la banda w non è 0 a barra nascosta: l'app disegna le voci e cerca il bordo solo se
+// UI.sidebar.visible (sidebarIn e sidebarEdgeAt lo fanno già)
+[[maybe_unused]] static void sidebarLayout(float top, float bottom, float keep, bool opts = false) {
     Sidebar& s = UI.sidebar;
     s.top = top;
     s.bottom = bottom;
+    s.opts = opts;
+    s.listBottom = opts && s.visible ? std::max(top, bottom - UI.statusH) : bottom;
     s.itemH = UI.rowH;
     s.maxW = sidebarMaxW(keep);
-    s.w = s.visible ? std::min(px(s.width), s.maxW) : 0;
+    s.w = s.visible ? std::min(px(s.width), s.maxW) : (opts ? sidebarBandW() : 0);
 }
 
 // Aprire o nascondere (in [z]f ▯ e la sua scorciatoia): l'app rifà poi il suo layout
@@ -32,7 +68,7 @@
     s.visible = on;
     s.hover = -1;
     hoverFadeMoved(s.fade, -1);
-    settingsSave();
+    settingsSave(); // ⚙ non si muove (barra o banda): il suo hover resta com'è
     UI.dirty = true;
 }
 
@@ -43,15 +79,16 @@
 // "Questo PC") e degli elementi che l'app mette in fondo alla voce
 [[maybe_unused]] static float sidebarChevronX() { return UI.sidebar.w - 1 - px(ui::SIDE_PAD) - F.lineH; }
 
-// Il punto è sulla barra (sotto le righe in alto; a barra nascosta mai)
+// Il punto è sulle voci della barra (sotto le righe in alto e sopra la barra in fondo; a barra nascosta,
+// banda compresa, mai)
 [[maybe_unused]] static bool sidebarIn(int x, int y) {
     const Sidebar& s = UI.sidebar;
-    return x >= 0 && x < s.w && y >= s.top && y < s.bottom;
+    return s.visible && x >= 0 && x < s.w && y >= s.top && y < s.listBottom;
 }
 
 // --- scorrimento: contentH è l'altezza di tutto il contenuto, che conosce l'app ---------------------
 [[maybe_unused]] static float sidebarScrollMax(float contentH) {
-    return std::max(0.0f, contentH - (UI.sidebar.bottom - UI.sidebar.top));
+    return std::max(0.0f, contentH - (UI.sidebar.listBottom - UI.sidebar.top));
 }
 // Il contenuto è cambiato (una sezione chiusa, voci tolte): lo scorrimento resta dentro
 [[maybe_unused]] static void sidebarScrollClamp(float contentH) {
@@ -78,11 +115,11 @@
 // --- il bordo: si trascina con il gesto dei bordi del motore (tableDragStart/Move/End) -------------
 // L'E dell'app, per il suo indice del bordo della barra, dà chosen = sidebarChosen(), shown =
 // sidebarShown(), before = true (il bordo sta a destra di ciò che comanda), set = sidebarWidthSet e
-// poi il suo layout. Per tutta l'altezza della barra, COL_GRIP per lato
+// poi il suo layout. Per tutta l'altezza della barra, COL_GRIP per lato; la banda non ha bordo da trascinare
 [[maybe_unused]] static bool sidebarEdgeAt(int x, int y) {
     const Sidebar& s = UI.sidebar;
     float grip = px(ui::COL_GRIP);
-    return s.w > 0 && y >= s.top && y < s.bottom && x >= s.w - grip && x < s.w + grip;
+    return s.visible && s.w > 0 && y >= s.top && y < s.bottom && x >= s.w - grip && x < s.w + grip;
 }
 [[maybe_unused]] static float& sidebarChosen() { return UI.sidebar.width; }
 [[maybe_unused]] static float sidebarShown() { return UI.sidebar.w; }
@@ -112,7 +149,7 @@ struct SidebarPen { float y, w, pad; };
     return SidebarPen{ sidebarContentY(), s.w - 1, px(ui::SIDE_PAD) };
 }
 
-[[maybe_unused]] static bool sidebarSeen(float y, float h) { return y + h > UI.sidebar.top && y < UI.sidebar.bottom; }
+[[maybe_unused]] static bool sidebarSeen(float y, float h) { return y + h > UI.sidebar.top && y < UI.sidebar.listBottom; }
 
 // La freccia ˅ (aperto) o › (chiuso) nella colonna delle frecce, alta h da y: C_FAINT, C_DIM sotto il mouse
 [[maybe_unused]] static void sidebarChevron(float y, float h, bool open, bool hot) {
@@ -197,4 +234,59 @@ template <class Extra> static void sidebarRow(SidebarPen& p, const SidebarRow& r
 }
 [[maybe_unused]] static void sidebarRow(SidebarPen& p, const SidebarRow& r, const std::wstring& label) {
     sidebarRow(p, r, label, [](SidebarRowAt&) {});
+}
+
+// --- le opzioni: ⚙ in fondo a sinistra (DESIGN §7, "Barra laterale") ----------------------------------
+// Con sidebarLayout(…, opts = true) la barra ha in fondo la sua barra, alta UI.statusH, e a barra nascosta
+// resta la banda; ⚙ sta nello stesso punto nell'una e nell'altra. Il clic lo gestisce l'app (come quello
+// delle voci): sidebarOptionsAt dice se è su ⚙ e l'app apre le sue opzioni
+
+// Dove sta ⚙: a sinistra, largo quanto la banda (senza il suo bordo), alto come le barre in fondo. false
+// se l'app non ha le opzioni
+[[maybe_unused]] static bool sidebarOptionsRect(float& x, float& y, float& w, float& h) {
+    const Sidebar& s = UI.sidebar;
+    if (!s.opts || s.w <= 0) return false;
+    x = 0;
+    w = sidebarBandW() - 1;
+    h = UI.statusH;
+    y = s.bottom - h;
+    return true;
+}
+
+[[maybe_unused]] static bool sidebarOptionsAt(int x, int y) {
+    float bx, by, bw, bh;
+    return sidebarOptionsRect(bx, by, bw, bh) && x >= bx && x < bx + bw && y >= by && y < by + bh;
+}
+
+// Il mouse in (x, y) (x < 0: è uscito): l'hover di ⚙
+[[maybe_unused]] static void sidebarOptionsHover(int x, int y) {
+    bool on = x >= 0 && sidebarOptionsAt(x, y);
+    if (on != UI.sidebar.optsHot) { UI.sidebar.optsHot = on; UI.dirty = true; }
+}
+
+// La barra in fondo (con la linea C_LINE sopra, come le barre in fondo delle app: continua con la loro) e
+// ⚙; a barra nascosta la banda intera. Dopo le voci: la barra in fondo copre ciò che scorre sotto. badge: c'è una
+// versione nuova (updBadge, del motore: la passa l'app, che sa se ha l'aggiornamento), un pallino su ⚙
+[[maybe_unused]] static void sidebarFootDraw(double dt, bool badge) {
+    Sidebar& s = UI.sidebar;
+    hoverFadeUpdate(s.optsFade, s.optsHot ? 0 : -1, dt);
+    float bx, by, bw, bh;
+    if (!sidebarOptionsRect(bx, by, bw, bh)) return;
+    if (s.visible) {
+        rect(0, by, s.w - 1, bh, C_TABBAR);
+        rect(0, by, s.w - 1, 1, C_LINE);
+    } else {
+        rect(0, s.top, s.w, s.bottom - s.top, C_TABBAR);
+        rect(s.w - 1, s.top, 1, s.bottom - s.top, C_LINE);
+    }
+    float a = hoverAlpha(s.optsFade, 0);
+    if (a > 0) {
+        float g = px(ui::GAP_XS);
+        rrect(bx + g, by + g, bw - g * 2, bh - g * 2, px(ui::R_S), fadeA(C_HOVER_STRONG, a));
+    }
+    drawUiIcon(bx, by, bw, bh, IC_SETTINGS, C_TEXT);
+    if (badge) {
+        float b = px(ui::BADGE), in = px(ui::BADGE_INSET);
+        rrect(floorf(bx + bw - in - b * 0.5f), floorf(by + in - b * 0.5f), b, b, b * 0.5f, C_ACCENT);
+    }
 }

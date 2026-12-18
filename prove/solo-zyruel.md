@@ -29,6 +29,8 @@ più: la loro storia è in git). Gli screenshot di Claude sono a 100% e ridotti:
 l'aspetto da vicino (nitidezza, allineamenti, troncamenti) serve il tuo schermo. Si fa in una
 passata sola, con `prove\dev.bat` e una cartella di prova (`prove/cartella.sh`).
 
+- [ ] (Zyruel) [da «Il motore: l'icona nell'area di notifica (prompt 130)»] A 175% in `build\motore-minimo.exe --icona`: l'icona piccola è nitida e il menu si apre nel punto del clic.
+- [ ] (Zyruel) [da «Il motore: l'avviso a comparsa (prompt 126)»] A 175% in `build\motore-minimo.exe` (Ctrl+N): la distanza dall'angolo, l'altezza delle righe e la larghezza dell'avviso.
 - [ ] (Zyruel) [da «Il motore: il grafico degli ultimi secondi (prompt 100)»] A 175% in `build\motore-minimo.exe` (e con `--chiaro`): la linea di 1 px (2 dal 200%) è netta nei tratti piatti e liscia in quelli obliqui; l'area al 25% e l'arancio della seconda serie si leggono nei due temi; l'area non esce dagli angoli arrotondati del fondo. Se l'aspetto va bene, `GRAPH_AREA_ALPHA` e `C_GRAPH_2` diventano Deciso in DESIGN §2 e §7.
 - [ ] (Zyruel) [da «Schede del primo riquadro (prompt 047)»] A 175%: il blocco ⚙ profili ▯ sopra la barra laterale a 150 e a 252 px, con un nome di profilo lungo (si accorcia, ▯ resta tutto dentro), e la prima scheda a filo con quelle degli altri riquadri.
 - [ ] (Zyruel) [da «Riquadri nei profili e nelle finestre riaperte»] A 175%: un profilo con 3 riquadri riaperto, finestra dalla misura minima dei riquadri (`panesFit`: cornice di Windows e barra del titolo a 175%), anteprime di ogni riquadro al loro posto.

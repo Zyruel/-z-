@@ -22,6 +22,10 @@ struct TableLines {
     float cellX = 0, cellW = 0, cellH = 0; // inizio delle voci in x, misura di una voce
     bool across = false;               // le linee sono colonne: la lista scorre in orizzontale
     float iconX = 0, nameX = 0;        // icona e nome nelle righe, dal disegno dell'app
+    float nameEndInset = 0;            // con across: quanto prima della fine della colonna finisce il nome di una voce. L'app la
+                                       // mette a ogni layout (in [z]f layoutItems) e la usa anche per il nome nella colonna (in [z]f
+                                       // listParts): l'intestazione di un gruppo finisce dove finisce il nome, senza rifare il conto.
+                                       // Non messa vale 0: l'intestazione arriva al bordo della colonna
     int hover = -1;                    // voce sotto il mouse (indice nella vista)
     HoverFade rowFade;
     float cursorX = 0, cursorY = 0;    // cursore che scivola tra le voci (coordinate del contenuto)
@@ -354,7 +358,7 @@ static void tableItemBgDraw(const TableState& st, const TableLines& ln, int vi, 
 static void tableCursorDraw(const TableState& st, TableLines& ln, bool keys, Box c, const void* list, float ox, float oy, double dt) {
     if (!keys) { ln.cursorFor = nullptr; return; }
     if (st.sel < 0 || st.sel >= (int)st.view.size()) return;
-    if (ln.cursorFor != list || fabsf(c.y - ln.cursorY) > ln.listH * 1.5f || fabsf(c.x - ln.cursorX) > (ln.listR - ln.listX) * 1.5f) {
+    if (ln.cursorFor != list || fabsf(c.y - ln.cursorY) > ln.listH * ui::CURSOR_JUMP || fabsf(c.x - ln.cursorX) > (ln.listR - ln.listX) * ui::CURSOR_JUMP) {
         ln.cursorX = c.x;
         ln.cursorY = c.y;
         ln.cursorFor = list;
@@ -363,7 +367,7 @@ static void tableCursorDraw(const TableState& st, TableLines& ln, bool keys, Box
         ln.cursorY = approach(ln.cursorY, c.y, dt, ui::TAU_CURSOR, 0.5f);
     }
     float x = floorf(ln.cursorX - ox), y = floorf(ln.listTop + ln.cursorY - oy);
-    float t = std::max(1.0f, floorf(UI.scale));
+    const float t = 1.0f; // il contorno è di 1 px anche ad alta risoluzione (DESIGN §3); l'interruttore è l'eccezione
     float pw = px(ui::PILL_W), ph = floorf(c.h * 0.5f);
     rrect(x, y + floorf((c.h - ph) * 0.5f), pw, ph, pw * 0.5f, C_SEL_EDGE);
     if (!tableIsSel(st, st.view[st.sel])) rrect(x, y, c.w, c.h, px(ui::R_S), C_SEL_EDGE, t);
@@ -384,7 +388,7 @@ static void tableGroupHeadsDraw(const TableState& st, const TableLines& ln, floa
         if (ln.across) {
             dx = g.at - ox;
             y = ln.listTop - oy; // lungo y con across oy è solo l'entrata della lista: scende con le voci
-            end = ln.cellX + g.at + tableGroupLen(ln, g) - ox - px(ui::GAP_XS) - px(ui::GAP_S); // come il nome in una colonna
+            end = ln.cellX + g.at + tableGroupLen(ln, g) - ox - ln.nameEndInset; // come il nome in una colonna
         }
         if (y + rh <= ln.listTop || y >= ln.listTop + ln.listH) continue;
         bool on = i == hot;

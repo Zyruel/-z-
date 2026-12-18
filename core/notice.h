@@ -16,6 +16,18 @@ static void noticeSet(Notice& n, const std::wstring& text, bool info, uint32_t i
     n.until = nowMs() + (info ? ui::NOTICE_INFO : ui::NOTICE_ERROR);
 }
 
+// Un lavoro che non parte (workStart falso: handle o memoria esauriti): un'azione dell'utente non
+// sparisce senza dire niente, anche nel caso estremo (DESIGN §9, "Errori": cosa non va, il codice tra
+// parentesi alla fine). what, un testo fisso, dice cosa non si è potuto fare ("Impossibile aprire
+// l'anteprima"); il perché è sempre lo stesso, un thread che Windows non crea per mancanza di risorse.
+// Il codice è il GetLastError di CreateThread, preso qui per primo: da chiamare subito dopo workStart,
+// senza altro in mezzo. Non per il lavoro che l'utente non ha chiesto (icone, miniature, controlli
+// periodici): lì un registro basta
+[[maybe_unused]] static void workStartFailed(const wchar_t* what) {
+    DWORD err = GetLastError();
+    notice(std::wstring(what) + L": risorse di sistema esaurite (codice " + std::to_wstring(err) + L")", false);
+}
+
 // L'avviso n da x in una barra [y0, y0 + h), fino a maxX: l'icona, se c'è, larga quanto l'altezza del
 // testo come quelle della barra di stato (drawBarCount) e dello stesso colore del testo, che la segue a
 // GAP_S. Se è vuoto non disegna niente; se è scaduto lo dice l'app, che sa quando lo toglie

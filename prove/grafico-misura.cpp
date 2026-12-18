@@ -115,7 +115,8 @@ int main(int argc, char** argv) {
             G.ctx->VSSetConstantBuffers(0, 1, &d->cb);
             G.ctx->PSSetShader(d->ps, nullptr, 0);
             G.ctx->PSSetShaderResources(0, 1, &G.atlasSrv);
-            G.ctx->PSSetSamplers(0, 1, &d->samp);
+            ID3D11SamplerState* samps[2] = { d->samp, d->sampImg }; // come loop.cpp: s1 è delle immagini (qui non se ne disegnano)
+            G.ctx->PSSetSamplers(0, 2, samps);
             float bf[4] = { 0, 0, 0, 0 };
             G.ctx->OMSetBlendState(d->blend, bf, 0xffffffff);
             G.ctx->RSSetState(d->rs);

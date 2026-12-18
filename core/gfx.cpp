@@ -1,4 +1,4 @@
-// [z]f — grafica: device D3D11, swapchain flip-model, shader, batch di quad.
+// [z] — grafica: device D3D11, swapchain flip-model, shader, batch di quad.
 // Tutto ciò che si vede è fatto di quad: rettangoli pieni, glifi e icone, in un solo vertex buffer.
 
 // hw..bw: rettangoli arrotondati (r > 0), o un tratto di grafico (r < 0: dx, dy, -mezzo spessore, area; graphQuad)
@@ -20,7 +20,8 @@ struct GDev {
     ID3D11InputLayout*        il = nullptr;
     ID3D11Buffer*             ib = nullptr;
     ID3D11Buffer*             cb = nullptr;
-    ID3D11SamplerState*       samp = nullptr;
+    ID3D11SamplerState*       samp = nullptr;     // s0: per punti, per glifi e icone
+    ID3D11SamplerState*       sampImg = nullptr;  // s1: le immagini (anteprima, miniature): per punti, o lineare con ZF_IMG_LINEAR
     ID3D11BlendState*         blend = nullptr;
     ID3D11RasterizerState*    rs = nullptr;
     ID3D11RasterizerState*    rsClip = nullptr;   // con il ritaglio: voci dell'anteprima che scorrono (clipBegin)
@@ -100,6 +101,7 @@ Texture2D tp : register(t2);  // anteprima (BGRA)
 Texture2D tt : register(t3);  // miniature della lista (BGRA)
 Texture2D tq : register(t4);  // miniature dell'anteprima di una cartella (BGRA)
 SamplerState s : register(s0);
+SamplerState si : register(s1); // immagini: anteprima e miniature (lineare con ZF_IMG_LINEAR, altrimenti per punti)
 // Dual-source blending: o.c is the color, o.a the per-channel coverage (ClearType: one per subpixel)
 struct PO { float4 c : SV_Target0; float4 a : SV_Target1; };
 PO ps(VO i) {
@@ -124,19 +126,19 @@ PO ps(VO i) {
         return o;
     }
     if (i.uv.x >= 4.0) { // UV shifted by +4: thumbnail atlas of the folder preview
-        float4 c = tq.SampleLevel(s, float2(i.uv.x - 4.0, i.uv.y), 0);
+        float4 c = tq.SampleLevel(si, float2(i.uv.x - 4.0, i.uv.y), 0);
         o.c = float4(c.rgb, 1.0);
         o.a = (c.a * i.c.a).xxxx;
         return o;
     }
     if (i.uv.x >= 3.0) { // UV shifted by +3: thumbnail atlas of the list (grid view)
-        float4 c = tt.SampleLevel(s, float2(i.uv.x - 3.0, i.uv.y), 0);
+        float4 c = tt.SampleLevel(si, float2(i.uv.x - 3.0, i.uv.y), 0);
         o.c = float4(c.rgb, 1.0);
         o.a = (c.a * i.c.a).xxxx;
         return o;
     }
     if (i.uv.x >= 2.0) { // UV shifted by +2: preview texture
-        float4 c = tp.SampleLevel(s, float2(i.uv.x - 2.0, i.uv.y), 0);
+        float4 c = tp.SampleLevel(si, float2(i.uv.x - 2.0, i.uv.y), 0);
         o.c = float4(c.rgb, 1.0);
         o.a = (c.a * i.c.a).xxxx;
         return o;
@@ -169,21 +171,23 @@ static bool compileShaders(std::vector<uint8_t>& vsCode, std::vector<uint8_t>& p
     if (!m) return false;
     PFN_D3DCompile_ compile = (PFN_D3DCompile_)GetProcAddress(m, "D3DCompile");
     if (!compile) return false;
-    ID3DBlob *b = nullptr, *err = nullptr;
     const UINT flags = (1 << 15); // D3DCOMPILE_OPTIMIZATION_LEVEL3
-    if (FAILED(compile(kShaderSrc, strlen(kShaderSrc), "shader", nullptr, nullptr, "vs", "vs_4_0", flags, 0, &b, &err))) {
-        if (err) OutputDebugStringA((const char*)err->GetBufferPointer());
-        return false;
-    }
-    vsCode.assign((uint8_t*)b->GetBufferPointer(), (uint8_t*)b->GetBufferPointer() + b->GetBufferSize());
-    b->Release();
-    if (FAILED(compile(kShaderSrc, strlen(kShaderSrc), "shader", nullptr, nullptr, "ps", "ps_4_0", flags, 0, &b, &err))) {
-        if (err) OutputDebugStringA((const char*)err->GetBufferPointer());
-        return false;
-    }
-    psCode.assign((uint8_t*)b->GetBufferPointer(), (uint8_t*)b->GetBufferPointer() + b->GetBufferSize());
-    b->Release();
-    return true;
+    // Un blocco di codice per entry point. Il blob dei messaggi (err) c'è anche quando riesce, con i soli
+    // avvisi: si rilascia sempre, dopo averlo scritto nel debug se è fallita
+    auto build = [&](const char* entry, const char* target, std::vector<uint8_t>& out) {
+        ID3DBlob *b = nullptr, *err = nullptr;
+        bool ok = SUCCEEDED(compile(kShaderSrc, strlen(kShaderSrc), "shader", nullptr, nullptr, entry, target, flags, 0, &b, &err));
+        if (err) {
+            if (!ok) OutputDebugStringA((const char*)err->GetBufferPointer());
+            err->Release();
+        }
+        if (b) {
+            if (ok) out.assign((uint8_t*)b->GetBufferPointer(), (uint8_t*)b->GetBufferPointer() + b->GetBufferSize());
+            b->Release();
+        }
+        return ok;
+    };
+    return build("vs", "vs_4_0", vsCode) && build("ps", "ps_4_0", psCode);
 #endif
 }
 
@@ -217,7 +221,7 @@ static void gdevUnref(GDev* d) {
     if (!d || InterlockedDecrement(&d->refs)) return;
     if (d->ctx) { d->ctx->ClearState(); d->ctx->Flush(); }
     safeRelease(d->doneQuery); safeRelease(d->tsDisjoint); safeRelease(d->tsBegin); safeRelease(d->tsEnd);
-    safeRelease(d->rs); safeRelease(d->rsClip); safeRelease(d->blend); safeRelease(d->samp);
+    safeRelease(d->rs); safeRelease(d->rsClip); safeRelease(d->blend); safeRelease(d->samp); safeRelease(d->sampImg);
     safeRelease(d->cb); safeRelease(d->ib); safeRelease(d->il); safeRelease(d->ps); safeRelease(d->vs);
     safeRelease(d->ctx); safeRelease(d->dev);
     DeleteCriticalSection(&d->lock);
@@ -314,6 +318,16 @@ static GDev* gdevCreate(bool warp) {
     smp.AddressU = smp.AddressV = smp.AddressW = D3D11_TEXTURE_ADDRESS_CLAMP;
     smp.MaxLOD = D3D11_FLOAT32_MAX;
     g.dev->CreateSamplerState(&smp, &g.samp);
+    // Le immagini (anteprima, miniature) hanno il loro sampler. Lo shader è sempre lo stesso (e quello
+    // precompilato da fxc non vede id.h): cambia il sampler legato a s1. Per punti, salvo che l'app
+    // chieda ZF_IMG_LINEAR nel suo id.h: allora un'immagine disegnata più piccola di com'è decodificata
+    // non si sgrana. I bordi restano CLAMP; un atlante di miniature ha bisogno di un margine tra le
+    // celle, o il filtro lineare sbava una nell'altra
+#ifdef ZF_IMG_LINEAR
+    smp.Filter = D3D11_FILTER_MIN_MAG_MIP_LINEAR;
+#endif
+    g.dev->CreateSamplerState(&smp, &g.sampImg);
+    if (!g.sampImg && g.samp) { g.sampImg = g.samp; g.samp->AddRef(); } // s1 mai vuoto: le immagini restano per punti
 
     D3D11_BLEND_DESC bl = {};
     bl.RenderTarget[0].BlendEnable = TRUE;
