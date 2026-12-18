@@ -108,6 +108,13 @@ static double nowMs() {
     return (double)c.QuadPart * 1000.0 / g_qpcFreq;
 }
 
+// Il clic in pt ripete quello di last, avvenuto a lastAt (nowMs): dentro il tempo del doppio clic di
+// Windows e a non più di tolX, tolY dal punto di prima (di solito la metà del rettangolo del doppio clic,
+// SM_CXDOUBLECLK / 2 e SM_CYDOUBLECLK / 2). Un solo posto per la regola; chi sceglie la tolleranza è chi chiama
+static bool clickRepeats(double lastAt, POINT last, POINT pt, int tolX, int tolY) {
+    return nowMs() - lastAt < (double)GetDoubleClickTime() && abs(pt.x - last.x) <= tolX && abs(pt.y - last.y) <= tolY;
+}
+
 // Registro dei rallentamenti: il file ZF_LOG_NAME dell'app (id.h) accanto all'exe. Scrive solo quando qualcosa supera una soglia.
 // Chi registra (quasi sempre il thread UI, proprio quando è già in ritardo) formatta la riga e la
 // mette in coda; il file lo apre e lo scrive un thread breve, come per saveDataAsync. All'uscita la

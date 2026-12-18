@@ -223,22 +223,23 @@ spostare un vettore, poi `WM_APP_NOTICE` alla finestra, o il thread nuovo se non
   (`PopupNoticeState::last`) se prima il mouse era sopra. L'uscita arriva subito come
   `WM_MOUSELEAVE` (`TrackMouseEvent(TME_LEAVE)`, armato da `WM_MOUSEMOVE`, `UI.trackingMouse`) e fa
   un giro: il tempo si conta fino all'istante vero. Il giro ogni `POPNOTICE_POLL` serve per quando
-  non arriva nessun messaggio (la finestra si accorcia o si sposta sotto il mouse fermo): lì
-  l'uscita si vede con un ritardo fino a 100 ms, e col mouse fermo nell'angolo il timer gira finché
-  sta lì.
+  non arriva nessun messaggio (la finestra si sposta sotto il mouse fermo): l'uscita si vede con un
+  ritardo fino a 100 ms, e col mouse fermo nell'angolo il timer gira finché sta lì.
+- **Il giro che accorcia la finestra:** quando `popupNoticePlace` dà `true`, il mouse sopra si
+  rivede subito, senza aspettare il giro dopo.
 - **Mouse sopra:** il punto è nella finestra (`PtInRect` su `GetWindowRect`), non `WindowFromPoint`,
   che a quanto si deduce chiede alle finestre sotto il mouse, anche di altri processi (Deduzione,
   non misurato). Una finestra "sempre sopra" di un'altra app che copre l'angolo conta come mouse
   sopra: gli avvisi restano.
-- **Il clic:** toglie la riga sotto il mouse. Il secondo clic di un doppio clic sullo stesso punto
-  (dentro `SM_CXDOUBLECLK` × `SM_CYDOUBLECLK` e `GetDoubleClickTime`, in coordinate dello schermo
-  perché la finestra si sposta) non fa niente: sotto il mouse è sceso l'avviso che stava sopra, non
-  letto. Su un altro punto è un altro clic: uno per clic.
+- **Il clic:** toglie la riga sotto il mouse. Il secondo clic di un doppio clic sulla stessa riga
+  non fa niente (`clickRepeats` in `core/base.h`: `GetDoubleClickTime`, metà di `SM_CXDOUBLECLK` in
+  orizzontale e mezza riga in verticale, in coordinate dello schermo perché la finestra si sposta):
+  sotto il mouse è sceso l'avviso che stava sopra, non letto. Un'altra riga è un altro clic: uno per
+  clic.
 - **`popupNoticeShow` e il thread che non parte:** se `CreateThread` fallisce, toglie dalla coda
-  solo la propria richiesta (il suo posto è fisso: senza thread nessuno prende dalla coda) e rimette
-  `g_noticeRunning` a falso. Quelle che altri thread hanno messo dopo, vedendo il thread «in corso»,
-  restano e le mostra il thread del prossimo avviso: chi le ha chieste si è sentito rispondere
-  `true`.
+  solo la propria richiesta (il suo posto è fisso: senza thread nessuno prende dalla coda). Se altri
+  thread hanno messo la loro dopo, vedendo il thread «in corso», riprova una volta a far partire il
+  thread per loro; se fallisce anche quello restano in coda per il prossimo avviso, col `t0` rifatto.
 - **Perché ogni app include `core/popup.cpp`** (a differenza di `tray.cpp`): `core/loop.cpp` chiama
   `popupNoticeDraw`, `core/menu.cpp` e `core/draw.cpp` `popupChosen` e `popupItemIcon`, con chiamate
   dirette (CLAUDE.md). Per non includerlo ci vorrebbero tre `#ifdef` nel motore e un interruttore in

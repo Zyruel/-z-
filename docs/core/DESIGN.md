@@ -408,8 +408,8 @@ Se serve un componente nuovo, prima si guarda se uno esistente basta con una pic
     La riga sotto il mouse si accende come la voce di un menu (`drawPanelItem`, con la dissolvenza
     di sempre, che segue `animazioni`);
   - **il clic:** **un clic sinistro toglie la riga**, uno per clic; solo il secondo clic di un
-    doppio clic di Windows sullo stesso punto non fa niente (non toglie l'avviso che è sceso sotto
-    il mouse). Gli altri pulsanti non fanno niente;
+    doppio clic di Windows sulla stessa riga non fa niente (non toglie l'avviso che è sceso sotto il
+    mouse). Gli altri pulsanti non fanno niente;
   - **la riga:** alta quanto il testo più `POPNOTICE_ROW_PAD` (10), con `GAP_S` sopra la prima e sotto
     l'ultima; il testo comincia a `PAD_X`. La finestra non ha il pannello F12: la misura è nel registro;
   - **chi lo chiede:** un thread qualsiasi, anche quello dell'interfaccia: `popupNoticeShow` mette la
