@@ -84,13 +84,16 @@ la prima voce; senza ricerca Alt+Invio chiude), `--prova-icona` (anche Invio com
 lontano: la prima voce evidenziata), `--prova-avviso` (il terzo clic veloce toglie una riga), `--prova-testi`
 (un thread che non parte nel menu a comparsa: solo la riga del registro). Con la tastiera e il mouse veri
 di Zyruel: Invio sull'icona evidenzia la prima voce, il clic no; Invio tenuto 2 s sull'icona (`--icona`) apre
-il menu dalla tastiera con la prima voce evidenziata e non la sceglie. `build.bat motore avvio` senza avvisi.
+il menu dalla tastiera con la prima voce evidenziata e non la sceglie. Nel menu con la ricerca
+(Ctrl+Maiusc+P), tastiera vera: dopo Alt+Maiusc la casella riceve «doc» (prima «d» filtra le voci), Alt+A e
+F10 chiudono il menu. Nell'avviso a comparsa (cinque Ctrl+N), clic veri sulla riga in fondo registrati col
+tasto e l'altezza ogni 5 ms: il primo toglie una riga, il secondo (194 ms dopo, 2 px) niente, il terzo
+un'altra; un quarto 483 ms dopo ma spostato di 3 px (fuori dal rettangolo del doppio clic, 4 × 4) ne toglie
+un'altra. `build.bat motore avvio` senza avvisi.
 
-- [ ] Nel menu a comparsa con la ricerca (`build\motore-minimo.exe`, Ctrl+Maiusc+P), con la tastiera vera:
-  Alt+0200 sul tastierino scrive «È» nella casella e il menu resta aperto; Alt+Maiusc (cambio della lingua
-  della tastiera), poi una parola: la casella la riceve. Alt+A e F10 chiudono il menu.
-- [ ] Nell'avviso a comparsa (Ctrl+N tre volte), tre clic veloci del mouse vero sulla riga in fondo: il
-  primo toglie una riga, il secondo niente, il terzo un'altra.
+- [ ] Nel menu a comparsa con la ricerca (`build\motore-minimo.exe`, Ctrl+Maiusc+P), con una tastiera che
+  ha il tastierino: Alt+0200 scrive «È» nella casella e il menu resta aperto. Con due lingue della
+  tastiera, Alt+Maiusc cambia lingua e la casella riceve la parola dopo (provato con una lingua sola).
 
 ## Il motore: l'icona nell'area di notifica (prompt 130, motore-minimo, dicembre 2026)
 
