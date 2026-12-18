@@ -11,7 +11,7 @@
 | [108 · [z]t si aggiorna da solo, prima del suo primo rilascio](108-zt-aggiornamento.md) | pronto | — | — |
 | [111 · "Vai a": Invio aspetta l'esito della verifica del comando](111-vai-a-invio-aspetta.md) | pronto | — | — |
 | [113 · Check-up delle prestazioni di [z]f: le misure di oggi contro quelle scritte](113-checkup-prestazioni.md) | bozza | — | — |
-| [130 · Motore: l'icona nell'area di notifica (da `launcher.cpp`)](130-motore-icona-tray.md) | bozza | — (il 127 è chiuso) | — |
+| [130 · Motore: l'icona nell'area di notifica (da `launcher.cpp`)](130-motore-icona-tray.md) | in corso · ramo dev-core, in `-z-\.claude\worktrees\core` | — (il 127 è chiuso) | — |
 | [128 · [z]f: unisce dev-core e scrive «prova avvio: primo frame»](128-zf-primo-frame-prova-avvio.md) | pronto | — | 129 |
 | [129 · [z]t: unisce dev-core e scrive «prova avvio: primo frame»](129-zt-primo-frame-prova-avvio.md) | pronto | — | 128 |
 

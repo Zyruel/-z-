@@ -1,5 +1,5 @@
 # 130 · Motore: l'icona nell'area di notifica (da `launcher.cpp`)
-Stato: bozza · Dopo: — (il 127 è chiuso) · In parallelo con: — · Esecuzione: Sonnet, sforzo alto · Ramo: dev-core, in `-z-\.claude\worktrees\core`
+Stato: in corso · Dopo: — (il 127 è chiuso) · In parallelo con: — · Esecuzione: Sonnet, sforzo alto · Ramo: dev-core, in `-z-\.claude\worktrees\core`
 
 ## Obiettivo
 Il motore ha l'icona nell'area di notifica (tray): l'app dà l'icona, il tooltip e che cosa fanno il
