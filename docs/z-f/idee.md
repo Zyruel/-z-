@@ -306,6 +306,27 @@ cima. Non scelti o rimandati:
   *toglierla quando il testo non è una cartella*, anche senza "Esegui:" (con `notepad.ex` la lista
   resterebbe vuota invece dell'avviso "Percorso non trovato"; tocca un comportamento che c'era già).
 
+### I pulsanti doppi: un'azione e un menu accanto (Zyruel, 18/12/2026)
+
+Il pulsante dei profili, che apre solo una tendina, ha preso la ˅ piccola sull'angolo dell'icona
+(`drawUiIconMenu`, DESIGN comune §7; Zyruel trovava "terribile" la ˅ accanto al glifo, che però era
+l'unico segno della tendina). ◨ con la sua ˅ (la posizione dell'anteprima) è diverso: sono due
+bersagli, ◨ apre e chiude l'anteprima, ˅ apre il menu della posizione (DESIGN di [z]f, "Barra del
+percorso"). Zyruel: "per ora nulla, i bottoni con azione diretta e opzioni li vediamo poi come
+gestirli". Le opzioni viste:
+- **La ˅ resta, ma più discreta:** due bersagli come oggi, ˅ più stretta, in `C_FAINT` e attaccata a
+  ◨ con un solo fondo sotto il mouse, che si legge come un pulsante doppio. Nessun gesto cambia.
+- **Via la ˅, menu col tasto destro su ◨** (con Alt+Shift+P e le opzioni): libera una colonna, ma il
+  tasto destro non si scopre da solo ed è un'eccezione ai pulsanti della cornice, che col destro
+  non hanno menu (DESIGN comune §7).
+- **Via la ˅, senza menu:** la posizione solo da Alt+Shift+P e dalle opzioni (◨ cambia già glifo in
+  basso); la più pulita, ma toglie la via col mouse dalla barra.
+- **Il badge anche su ◨:** il clic su ◨ apre il menu della posizione, aprire e chiudere solo con
+  Alt+P. Più coerente a vedersi, un gesto in più per l'azione più frequente; e un badge "tendina" su
+  un pulsante il cui clic non apre la tendina direbbe una cosa falsa.
+- **Frena:** quanto spesso si cambia la posizione non è misurato; Claude pensa di rado (Deduzione:
+  una volta scelta resta).
+
 ## Operazioni sui file
 
 ### Copia nella stessa cartella: le strade non prese (30/11/2026, prompt 011)

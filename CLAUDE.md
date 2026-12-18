@@ -133,6 +133,9 @@ riposo», §1.4, quindi i numeri sotto non coincidono con i suoi). Qui i nomi e 
     il clic e lo stato aperto/chiuso sono dell'app;
   - l'interruttore `drawSwitch` (`core/draw.cpp`, `ui::TAU_SWITCH`), con un'animazione per
     interruttore dell'app (sotto zero: niente animazione alla comparsa);
+  - il pulsante a icona che apre solo un menu (su `dev-core`, `core/draw.cpp`, DESIGN comune §7):
+    `drawUiIconMenu`, l'icona con la ˅ piccola sul suo angolo e il ritaglio del fondo, e
+    `uiIconMenuW` per impaginarlo; in [z]f i profili;
   - la conferma sul posto ("Elimina?", "Togli?"), una per finestra in `UI.confirm` con le regole
     del DESIGN comune §7: `confirmSet`, `confirmHover`, `confirmKey`, `confirmPress`,
     `confirmCancel`, `confirmDraw`/`confirmAt` (`core/draw.cpp`); l'app dice dove sta la domanda e
