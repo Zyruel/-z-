@@ -287,6 +287,7 @@ static void updAction() {
     std::wstring page;
     int st = updRead(nullptr, nullptr, &page); // lo stato è del processo, con il suo lock
     if (st == UP_READY) updRestartAll();
+    else if (st == UP_ADMIN) updAdminStart(); // exe in una cartella protetta: lo scambio con il consenso di Windows, poi il riavvio
     else if (st == UP_MANUAL && !page.empty()) shellOpenStart(page); // la Release nel browser, su un thread
     else updCheck(true);
 }

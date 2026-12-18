@@ -292,6 +292,7 @@ constexpr int TRAY_RETRY_MS = 3000, TRAY_RETRY_MAX = 20, TRAY_WAIT_MS = 3000;
 constexpr int UPD_DELAY = 30000, UPD_TICK = 3600 * 1000;
 constexpr int UPD_DELAY_TEST = 2000; // con --aggiorna-da (server di prova)
 constexpr int UPD_OLD_WAIT = 10000;  // dopo "Aggiorna": attesa massima che la versione di prima esca (sul thread)
+constexpr int UPD_VERIFY_TRIES = 5, UPD_VERIFY_WAIT = 400; // lo scambio con i diritti: riletture dell'exe copiato (antivirus) · ms tra l'una e l'altra
 constexpr long long UPD_EVERY = 24 * 3600;
 constexpr int UPD_TIMEOUT = 10000, UPD_TIMEOUT_READ = 30000; // rete: risoluzione, connessione, invio · lettura
 constexpr int UPD_TRIES = 2; // tentativi di una GET che finisce con il 12030 (connessione chiusa dal server) prima della risposta

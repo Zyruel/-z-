@@ -108,7 +108,11 @@
 //     «prova aggiornamento: stato». La sorgente è --aggiorna-da=<cartella o url>, o, con
 //     /DPROVA_AGGIORNA (senza ZF_REPO), la ZF_UPD_SOURCE e la ZF_UPD_KEY di build\aggiornamento-prova.h:
 //     la prova è prove\aggiornamento-cartella.py, su una COPIA dell'exe (lo scambio lo sostituisce);
-//     onUpdate scrive impostazioni.txt (UI.updLast) nella cartella dei dati del programma minimo
+//     onUpdate scrive impostazioni.txt (UI.updLast) nella cartella dei dati del programma minimo.
+//     Lo stato va anche in prova-aggiorna.txt nella cartella dei dati (con l'exe in una cartella protetta il
+//     registro accanto all'exe non si scrive). Stato 6 (UP_ADMIN, prompt 141): l'exe nuovo è pronto ma la
+//     cartella dell'exe non è scrivibile; con --prova-admin il clic (updAdminStart) fa lo scambio con il
+//     consenso di Windows, senza riavvio. --prova-pulizia: la pulizia dei file dell'aggiornamento (updCleanRun)
 //   - --prova-scrittura: niente finestra; salva impostazioni.txt (saveDataAsync, saveFlush), scrive il registro
 //     e chiude. Con il file in sola lettura (la rinomina è rifiutata dopo SAVE_TRIES tentativi) il registro
 //     ha la riga "impostazioni.txt non scritto" con il codice di Windows; riuscito, nessuna riga
@@ -461,10 +465,10 @@ static int rowAt(int x, int y) {
 
 // --- la barra laterale (core/sidebar.cpp): il contenuto è dell'app ---------------------------------
 // Gli indici di hover: le voci da 0, di seguito tra le sezioni; il titolo della sezione s è -2 - s
-struct MiniSideItem { const wchar_t* name; const wchar_t* free; float used; bool parent; };
+struct MiniSideItem { const wchar_t* name; const wchar_t* free; float used; bool parent; uint32_t glyph = 0; };
 static const MiniSideItem kSideFolders[] = {
     { L"Documenti", nullptr, -1, false },
-    { L"Immagini", nullptr, -1, false },
+    { L"Immagini", nullptr, -1, false, IC_IMAGE }, // una voce con glifo al posto dell'icona della shell
     { L"Una cartella con un nome molto lungo che non ci sta", nullptr, -1, false },
 };
 static const MiniSideItem kSideDrives[] = {
@@ -472,10 +476,10 @@ static const MiniSideItem kSideDrives[] = {
     { L"Archivio con un nome molto lungo (D:)", L"20,4 GB", 0.95f, false }, // oltre il 90%
     { L"Chiavetta (E:)", L"3,1 GB", 0.2f, false },
 };
-struct MiniSideSec { const wchar_t* title; const MiniSideItem* items; int n; bool drives; const wchar_t* empty; };
+struct MiniSideSec { const wchar_t* title; const MiniSideItem* items; int n; bool drives; const wchar_t* empty; uint32_t glyph = 0; };
 static const MiniSideSec kSideSecs[SIDE_SECS] = {
     { L"Cartelle", kSideFolders, 3, false, nullptr },
-    { L"Unità", kSideDrives, 3, true, nullptr },
+    { L"Unità", kSideDrives, 3, true, nullptr, IC_THIS_PC }, // un titolo con glifo, gli altri due senza
     { L"Recenti", nullptr, 0, false, L"Nessuna cartella recente" },
 };
 
@@ -520,13 +524,14 @@ static void drawSide(double dt) {
     for (int s = 0; s < SIDE_SECS; s++) {
         const MiniSideSec& sec = kSideSecs[s];
         if (s > 0) p.y += px(ui::GAP_L);
-        sidebarSection(p, sec.title, UI.sidebar.hover == -2 - s, M.sideOpen[s]);
+        sidebarSection(p, sec.title, UI.sidebar.hover == -2 - s, M.sideOpen[s], sec.glyph);
         if (M.sideOpen[s] && !sec.n) sidebarNote(p, sec.empty, px(ui::SIDE_INDENT));
         for (int i = 0; M.sideOpen[s] && i < sec.n; i++) {
             const MiniSideItem& it = sec.items[i];
             SidebarRow r;
             r.id = id + i;
             r.icon = sec.drives ? drive : folder;
+            r.glyph = it.glyph;
             r.indent = px(ui::SIDE_INDENT);
             r.current = r.id == M.sideCur;
             r.parent = it.parent && !r.current;
@@ -1728,7 +1733,13 @@ static bool appTipBuild() {
     return false;
 }
 static void appTipHide() {}
+static bool g_noticeFile = false; // --prova-aggiorna: gli avvisi anche in prova-avvisi.txt nella cartella dei dati (la prova li legge)
 static void notice(const std::wstring& text, bool info, uint32_t icon) {
+    if (g_noticeFile) {
+        std::string line = toUtf8(text) + "\n";
+        HANDLE fh = CreateFileW((updDataDir() + L"\\prova-avvisi.txt").c_str(), FILE_APPEND_DATA, FILE_SHARE_READ, nullptr, OPEN_ALWAYS, 0, nullptr);
+        if (fh != INVALID_HANDLE_VALUE) { DWORD w; WriteFile(fh, line.data(), (DWORD)line.size(), &w, nullptr); CloseHandle(fh); }
+    }
     noticeSet(M.note, text, info, icon);
     SetTimer(UI.hwnd, TIMER_NOTICE, info ? ui::NOTICE_INFO : ui::NOTICE_ERROR, nullptr);
     UI.dirty = true;
@@ -1743,6 +1754,8 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
     bool probe = false, light = false, noSide = false, writeProbe = false, popupProbe = false, soloPopup = false, noticeProbe = false;
     int menuProbe = 0; // --prova-menu=N: il menu con ricerca di N voci, un tasto per frame
     bool updProbe = false, updAsked = false; // --prova-aggiorna
+    bool cleanProbe = false; // --prova-pulizia
+    bool updAdmin = false, updAdminAsked = false; // --prova-admin (con --prova-aggiorna): se l'exe è in una cartella protetta (stato 6), lo scambio con il consenso, senza riavvio
     bool tipProbe = false, textProbe = false; // --prova-tooltip, --prova-testi
     bool trayWin = false, trayWinProbe = false, traySolo = false, traySecond = false, trayClose = false, trayMutexProbe = false; // --icona, --prova-icona, --solo-icona (con --secondo), --chiudi-icona, --prova-icona-mutex
     int soloX = 120, soloY = 120; // --solo-popup=x,y[,k]
@@ -1754,7 +1767,9 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
         if (!wcscmp(__wargv[i], L"--secondo")) traySecond = true;
         if (!wcscmp(__wargv[i], L"--chiudi-icona")) trayClose = true;
         if (!wcscmp(__wargv[i], L"--prova-icona-mutex")) trayMutexProbe = true;
-        if (!wcscmp(__wargv[i], L"--prova-aggiorna")) updProbe = true;
+        if (!wcscmp(__wargv[i], L"--prova-aggiorna")) updProbe = g_noticeFile = true;
+        if (!wcscmp(__wargv[i], L"--prova-admin")) updAdmin = true;
+        if (!wcscmp(__wargv[i], L"--prova-pulizia")) cleanProbe = true;
         if (!wcsncmp(__wargv[i], L"--aggiorna-da=", 14)) U.base = __wargv[i] + 14; // come in [z]f: un server di prova o una cartella
         if (!wcscmp(__wargv[i], L"--prova-popup")) popupProbe = true;
         if (!wcscmp(__wargv[i], L"--prova-tooltip")) tipProbe = true;
@@ -2074,14 +2089,36 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
             UI.dirty = true;
             continue;
         }
+        if (cleanProbe) { // --prova-pulizia: quello che le app fanno dopo il primo frame (updStartup), senza il controllo: la pulizia dei file di un aggiornamento
+            cleanProbe = false;
+            updCleanRun(std::unique_ptr<UpdClean>(new UpdClean{ UI.hwnd, exePath(), UI.restartPid }));
+            PostMessageW(UI.hwnd, WM_CLOSE, 0, 0);
+            continue;
+        }
         if (updProbe) { // --prova-aggiorna: un controllo, poi si chiude (o dopo 60 s, se la rete o la cartella non rispondono)
             if (!updAsked) {
                 updAsked = true;
                 SetTimer(UI.hwnd, TIMER_PROBE, 1000, nullptr); // sveglia il ciclo, che dorme finché non arriva l'esito
                 updCheck(true);
             } else if (updRead() != UP_CHECKING || nowMs() - probeFrom > 60000) {
+                if (updAdmin && !updAdminAsked && updRead() == UP_ADMIN) { // exe pronto, cartella protetta: il clic
+                    updAdminAsked = true;
+                    probeFrom = nowMs(); // il consenso aspetta chi lo clicca: fino a 120 s
+                    updAdminStart(false);
+                    continue;
+                }
+                if (updAdminAsked && updAdminRunning() && nowMs() - probeFrom < 120000) continue;
                 hitchLog("prova aggiornamento: stato", (unsigned)updRead(), 0);
                 hitchLog("prova aggiornamento: winhttp.dll caricata", GetModuleHandleW(L"winhttp.dll") ? 1u : 0u, 0); // da una cartella: 0
+                { // lo stesso nella cartella dei dati: con l'exe in una cartella protetta il registro, accanto all'exe, non si scrive
+                    std::wstring dir = updDataDir();
+                    char b[160];
+                    int n = snprintf(b, sizeof b, "prova aggiornamento: stato 0x%x\nprova aggiornamento: winhttp.dll caricata 0x%x\n",
+                                     (unsigned)updRead(), GetModuleHandleW(L"winhttp.dll") ? 1u : 0u);
+                    CreateDirectoryW(dir.c_str(), nullptr);
+                    HANDLE fh = CreateFileW((dir + L"\\prova-aggiorna.txt").c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, 0, nullptr);
+                    if (fh != INVALID_HANDLE_VALUE) { DWORD w; WriteFile(fh, b, (DWORD)n, &w, nullptr); CloseHandle(fh); }
+                }
                 updProbe = false;
                 KillTimer(UI.hwnd, TIMER_PROBE);
                 PostMessageW(UI.hwnd, WM_CLOSE, 0, 0);

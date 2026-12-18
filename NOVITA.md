@@ -13,6 +13,17 @@ Dalla 1.0.0-beta.11 ogni versione è divisa in tre parti, le stesse delle note d
 **Novità** (funzioni che prima non c'erano), **Ottimizzazioni** (ciò che c'era e ora funziona
 meglio o in modo diverso) e **Correzioni** (errori sistemati). Una parte senza voci si toglie.
 
+## 1.0.0-beta.16 (in corso)
+
+### Correzioni
+
+- **L'aggiornamento si installa anche con [z]f in una cartella protetta (Program Files):** prima il
+  pulsante della versione, dopo aver scaricato e verificato la versione nuova, apriva la pagina
+  della Release perché la cartella non si poteva scrivere. Ora l'icona è uno scudo e un clic
+  installa la versione nuova con il consenso di amministratore di Windows (la sua finestra), poi
+  riapre le finestre senza diritti. «No» al consenso lascia tutto com'è. La copia di prima va nella
+  cartella dei dati di [z]f e la toglie il prossimo avvio.
+
 ## 1.0.0-beta.15 (dicembre 2026)
 
 ### Ottimizzazioni

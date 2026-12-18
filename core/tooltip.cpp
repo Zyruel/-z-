@@ -274,6 +274,8 @@ enum TipSidebarKind { TIP_SIDE_OPTIONS = 0x1100 };
     T.title = L"Opzioni";
     if (!keys.empty()) tipRow(L"Scorciatoia", keys);
     if (!news.empty()) tipRow(L"", news);
+    // Con lo scudo il clic chiede il consenso di Windows (updAdminStart): il tooltip lo anticipa
+    if (!news.empty() && updRead() == UP_ADMIN) tipRow(L"", L"Serve il consenso di amministratore di Windows");
 }
 
 // Il campo del filtro per testo, × compresa: il filtro scritto, come si filtra (hint: in [z]f "Scrivi
