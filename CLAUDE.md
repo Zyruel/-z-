@@ -10,7 +10,10 @@ Claude Code le carica quando legge un file di `app/z-f/` o di `docs/z-f/`.
 
 **Documenti:** l'indice è `docs/README.md` (a cosa serve ogni file, quando si legge, come si
 aggiorna). La base (CLAUDE.md utente e plugin `zw`) porta la lingua con Zyruel, le domande, i
-commit solo quando li chiede, la chiusura e la guardia. Le decisioni sul modo di lavorare sono
+commit solo quando li chiede, la chiusura e la guardia. **`zw` è un progetto a sé:** da qui non
+se ne toccano i file né la coda dei prompt; un problema o una proposta per la base (anche dalla
+`/zw:review`) diventa un'issue su github.com/Zyruel/zw, e basta (Zyruel, 18/12/2026: «siamo noi
+che dobbiamo smetterla di toccare zw come se fosse questo stesso progetto»). Le decisioni sul modo di lavorare sono
 in un repository privato di Zyruel, clonato in `locale/` (fuori da questo repository: l'indice
 dice dove).
 
