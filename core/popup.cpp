@@ -26,7 +26,7 @@ struct PopupItem {
     bool enabled = true;
     int icon = MI_NONE;       // come MenuItem::icon (MI_DRIVE e MI_FILE vogliono path)
     bool dim = false;         // elemento nascosto (icona attenuata)
-    std::wstring path;        // il percorso per le icone 2 e 4
+    std::wstring path;        // il percorso per le icone MI_DRIVE e MI_FILE
     bool slow = false;        // il percorso è su un'unità di rete o ottica (in [z]f slowPath): la sua icona va sulla coda lenta
 };
 
@@ -439,7 +439,7 @@ static void popupNoticeDraw(double dt) {
     drawPanel(0, 0, W, H, px(ui::R_M), 1);
     float rh = popupNoticeRowH(), y = px(ui::GAP_S), padX = px(ui::PAD_X);
     for (int i = 0; i < (int)s.notices.size(); i++, y += rh) {
-        drawPanelItem(0, W, y, rh, padX, hoverAlpha(s.fade, i), 0, nullptr, false, 0, 1); // il fondo della riga accesa, come una voce di menu
+        drawPanelItem(0, W, y, rh, padX, hoverAlpha(s.fade, i), MI_NONE, nullptr, false, 0, 1); // il fondo della riga accesa, come una voce di menu
         drawNotice(padX, y, rh, W - padX, s.notices[i]);
     }
 }
