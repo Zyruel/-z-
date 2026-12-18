@@ -230,7 +230,7 @@ static void crumbChevron(int seg) {
     if (c.path.empty()) { // Questo PC: unità, già in memoria
         std::vector<std::wstring> l, p;
         for (const SideItem& d : A.drives) { l.push_back(d.label); p.push_back(d.path); }
-        crumbMenuOpen(seg, l, p, {}, 2, next, L"Nessuna unità");
+        crumbMenuOpen(seg, l, p, {}, MI_DRIVE, next, L"Nessuna unità");
         return;
     }
     CB.pendingSeg = seg;
@@ -255,7 +255,7 @@ static void crumbOnTimer() {
     if (CB.pendingSeg < 0) return;
     if (crumbOtherMenu()) { CB.pendingSeg = -1; return; } // un altro menu si è aperto intanto: questo non lo sostituisce
     CB.loadingShown = true;
-    crumbMenuOpen(CB.pendingSeg, {}, {}, {}, 0, L"", L"caricamento\x2026");
+    crumbMenuOpen(CB.pendingSeg, {}, {}, {}, MI_NONE, L"", L"caricamento\x2026");
 }
 
 static void onCrumbResult(CrumbRes* r) {
@@ -271,7 +271,7 @@ static void onCrumbResult(CrumbRes* r) {
         std::vector<std::wstring> paths;
         for (const std::wstring& n : r->names) paths.push_back(joinPath(c.path, n.c_str()));
         std::wstring next = seg + 1 < (int)CB.segs.size() ? CB.segs[seg + 1].path : L"";
-        crumbMenuOpen(seg, r->names, paths, r->hidden, 1, next,
+        crumbMenuOpen(seg, r->names, paths, r->hidden, MI_FOLDER, next,
                       r->ok ? L"Nessuna sottocartella" : L"Impossibile leggere la cartella");
     } else if (r->gen == CB.gen) {
         CB.pendingSeg = -1;
@@ -285,7 +285,7 @@ static void crumbEllipsis() {
     std::vector<uint8_t> dim;
     for (int i = (int)CB.segs.size() - 1; i >= 0; i--)
         if (!CB.segs[i].shown) { l.push_back(CB.segs[i].label); p.push_back(CB.segs[i].path); }
-    crumbMenuOpen(CRUMB_ELL, l, p, dim, 1, L"", L"");
+    crumbMenuOpen(CRUMB_ELL, l, p, dim, MI_FOLDER, L"", L"");
 }
 
 // Clic sinistro nella barra del percorso. false: spazio vuoto (si passa alla modifica del testo)

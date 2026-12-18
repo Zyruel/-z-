@@ -21,11 +21,11 @@ static void appFrameBegin(double dt) {
 }
 
 // --- i richiami del disegno del motore (core/draw.cpp) -----------------------------------------
-// Le icone di una voce di un pannello (menu, "Vai a"): cartella, unità o file (4, un file che c'è),
+// Le icone di una voce di un pannello (menu, "Vai a"): cartella, unità o file (MI_FILE, un file che c'è),
 // la stessa icona della lista
 static void appItemIcon(int icon, const std::wstring* iconPath, bool dim, float x, float y, float ih, float k) {
-    const IconEntry* ie = icon == 4 && iconPath ? iconForFile(*iconPath, FILE_ATTRIBUTE_NORMAL, false)
-                        : icon == 2 && iconPath ? iconForKey(*iconPath, *iconPath, 0, false, false, slowPath(*iconPath))
+    const IconEntry* ie = icon == MI_FILE && iconPath ? iconForFile(*iconPath, FILE_ATTRIBUTE_NORMAL, false)
+                        : icon == MI_DRIVE && iconPath ? iconForKey(*iconPath, *iconPath, 0, false, false, slowPath(*iconPath))
                                                 : iconForKey(L"<dir>", L"cartella", FILE_ATTRIBUTE_DIRECTORY, true, false);
     if (ie) drawIcon(x, y + floorf((ih - I.size) * 0.5f), *ie, fadeA(dim ? C_ICON_HIDDEN : C_ICON, k));
 }

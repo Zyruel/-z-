@@ -642,7 +642,11 @@ static bool netDown(DWORD e) {
 // entrare. "Accesso negato" no: può riguardare una cartella sola.
 static bool netBlocked(DWORD e) { return netDown(e) || e == ERROR_LOGON_FAILURE; }
 
-// file: l'errore è di un file (un preferito-file), non di una cartella
+// Perché una cartella (o un preferito-file) non si apre, in una frase con la maiuscola: l'avviso comincia
+// da qui, e drag.cpp o l'anteprima la abbassano o la usano come nota. errWhy (fileops.cpp) è invece il
+// perché di un elemento che un'operazione non ha potuto usare, dopo i due punti, in minuscolo: i codici in
+// comune (accesso negato, non trovato, rete) hanno due frasi, perché i due testi stanno in posti diversi.
+// file: l'errore è di un file, non di una cartella
 static const wchar_t* errText(DWORD e, bool file = false) {
     // 67 è anche una condivisione scritta male su un server acceso: il suo testo, ma resta in netDown
     // (la voce prende il glifo come per una condivisione sparita)
@@ -1093,8 +1097,9 @@ static bool uncShareRoot(std::wstring p) {
     return a != std::wstring::npos && p.find(L'\\', a + 1) == std::wstring::npos;
 }
 
-// Cartella che contiene p e nome di p lì dentro: per salire di livello e per "Apri percorso file"
-// (links.cpp). La radice di un'unità sta in Questo PC (parent ""). Solo testo, niente disco.
+// Cartella che contiene p e nome di p lì dentro: per salire di livello, per "Apri percorso file"
+// (links.cpp), per capire se un cambiamento riguarda la cartella guardata (watch) e, tramite parentPath
+// (fileops.cpp), per le operazioni sui file. La radice di un'unità sta in Questo PC (parent ""). Solo testo, niente disco.
 static bool parentOf(std::wstring p, std::wstring& parent, std::wstring& child) {
     while (p.size() > 3 && p.back() == L'\\') p.pop_back();
     if (p.size() <= 3 && p.size() >= 2 && p[1] == L':') { // radice di un'unità → Questo PC

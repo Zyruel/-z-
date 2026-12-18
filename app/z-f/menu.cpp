@@ -181,7 +181,7 @@ static void menuOpenView(float cx, float cy) {
     m.target = -1;
     for (const auto& v : kViews) {
         menuAdd(v.label, v.id);
-        if (v.zoom == A.zoom) m.items.back().icon = 3;
+        if (v.zoom == A.zoom) m.items.back().icon = MI_CHECK;
     }
     menuPlace(cx, cy, false, t0);
     if (m.x + m.w > cx) { m.x = std::max(px(ui::GAP_XS), floorf(cx - m.w)); } // allineato a destra anche se ci starebbe
@@ -201,9 +201,9 @@ static void menuOpenPreview(float right, float top) {
     // Alt+Shift+P alterna le due posizioni: la scorciatoia sta sulla voce dove porterebbe
     const wchar_t* swap = shortcutFor(M_PREVIEW_SWAP);
     menuAdd(L"A destra", M_PREVIEW_RIGHT, true, A.prevBottom ? swap : L"");
-    if (!A.prevBottom) m.items.back().icon = 3;
+    if (!A.prevBottom) m.items.back().icon = MI_CHECK;
     menuAdd(L"In basso", M_PREVIEW_BOTTOM, true, A.prevBottom ? L"" : swap);
-    if (A.prevBottom) m.items.back().icon = 3;
+    if (A.prevBottom) m.items.back().icon = MI_CHECK;
     menuPlace(right, top, false, t0);
     if (m.x + m.w > right) m.x = std::max(px(ui::GAP_XS), floorf(right - m.w));
 }

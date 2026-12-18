@@ -18,8 +18,6 @@ struct LaunchChoice { int kind = LCH_NONE; std::wstring path; };
 // Gli id delle voci del menu a comparsa (PopupItem::id, che popupMenuRun dà alla scelta): le fisse, e un
 // preferito è LID_FAV più il suo posto in LauncherMenu::favs
 enum { LID_NEW = 1, LID_OPTIONS, LID_QUIT, LID_FAV = 100 };
-// I codici di PopupItem::icon che servono qui (i nomi del motore non ci sono: come MenuItem::icon)
-enum { LICON_FOLDER = 1, LICON_FILE = 4 };
 
 // --- le voci -----------------------------------------------------------------------------------
 
@@ -52,10 +50,10 @@ static PopupItem launcherItem(const std::wstring& label, int id, int icon, const
 // Le voci fisse, che il menu ha subito; i preferiti li legge un altro thread (launcherFavsRead) mentre la
 // finestra si prepara
 static void launcherFixed(PopupMenuReq& req) {
-    req.items.push_back(launcherItem(L"Nuova finestra", LID_NEW, 0, L"", false));
-    req.items.push_back(launcherItem(L"Opzioni\x2026", LID_OPTIONS, 0, L"", false));
+    req.items.push_back(launcherItem(L"Nuova finestra", LID_NEW, MI_NONE, L"", false));
+    req.items.push_back(launcherItem(L"Opzioni\x2026", LID_OPTIONS, MI_NONE, L"", false));
     req.items.push_back(PopupItem()); // un separatore
-    req.items.push_back(launcherItem(L"Chiudi", LID_QUIT, 0, L"", false));
+    req.items.push_back(launcherItem(L"Chiudi", LID_QUIT, MI_NONE, L"", false));
 }
 
 // Il lavoro del thread dei preferiti: legge preferiti.txt e i tipi delle unità e riempie le voci in arrivo
@@ -71,7 +69,7 @@ static void launcherFavsRead(std::unique_ptr<LauncherFavs> r) {
     readFavFile(favs);
     for (size_t i = 0; i < favs.size(); i++) {
         const SideItem& f = favs[i];
-        r->late->items.push_back(launcherItem(f.label, LID_FAV + (int)i, f.file ? LICON_FILE : LICON_FOLDER, f.path,
+        r->late->items.push_back(launcherItem(f.label, LID_FAV + (int)i, f.file ? MI_FILE : MI_FOLDER, f.path,
                                               f.file && slowDriveType(pathDriveType(f.path, drives))));
     }
     if (!favs.empty()) r->late->items.push_back(PopupItem());

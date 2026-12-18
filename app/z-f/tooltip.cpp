@@ -401,11 +401,11 @@ static bool tipBuild() {
         case CH_UP:      T.title = L"Cartella superiore"; tipRow(L"Scorciatoia", shortcutsOf(M_UP)); break;
         case CH_STAR:
             T.title = A.cur && favIndex(A.cur->path) >= 0 ? L"Togli dai preferiti" : L"Aggiungi ai preferiti";
-            tipRow(L"Scorciatoia", shortcutFor(M_FAV_TOGGLE));
+            tipRow(L"Scorciatoia", shortcutsOf(M_FAV_TOGGLE));
             break;
         case CH_PREVIEW:
             T.title = A.prevOpen ? L"Nascondi l'anteprima" : L"Mostra l'anteprima";
-            tipRow(L"Scorciatoia", shortcutFor(M_PREVIEW));
+            tipRow(L"Scorciatoia", shortcutsOf(M_PREVIEW));
             tipRow(L"Posizione", A.prevBottom ? L"in basso" : L"a destra");
             if (A.prevOpen && !A.prevW) tipRow(L"", previewNoRoom());
             break;
@@ -413,7 +413,7 @@ static bool tipBuild() {
             T.title = L"Posizione dell'anteprima";
             tipRow(L"Adesso", A.prevBottom ? L"in basso" : L"a destra");
             tipRow(L"", L"Clic per scegliere: a destra o in basso");
-            tipRow(L"Scorciatoia", shortcutFor(M_PREVIEW_SWAP));
+            tipRow(L"Scorciatoia", shortcutsOf(M_PREVIEW_SWAP));
             break;
         case CH_PROFILE: // il nome intero: sul pulsante può essere troncato
             T.title = L"Profili";

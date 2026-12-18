@@ -732,7 +732,7 @@ static void profMenuBuild(double t0, bool fromKeyboard) {
     for (const Profile& p : PF.v) {
         m.labels.push_back(p.name); // deque: l'indirizzo dell'etichetta resta
         menuAdd(m.labels.back().c_str(), M_PROFILE, true, L"");
-        if (profSame(p.name, A.profile)) m.items.back().icon = 3;
+        if (profSame(p.name, A.profile)) m.items.back().icon = MI_CHECK;
     }
     // Senza separatore: con molti profili il menu scorre voce per voce, alto un numero intero di voci (menuPlace)
     menuAdd(L"Crea profilo\x2026", M_PROFILE_NEW, true, L"");

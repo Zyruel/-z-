@@ -28,12 +28,11 @@ constexpr size_t UNDO_FILE_MAX = 900000; // annulla.txt: oltre, le operazioni pi
 constexpr int NEW_NAME_TRIES = 1000;      // nuova cartella o file: numeri " (k)" provati sul thread se il nome è stato preso
 
 // --- aiuti sui percorsi (anche per drag.cpp) ---------------------------------------------
+// La cartella che contiene p, "" se non c'è (la radice di un'unità sta in Questo PC): il conto è di parentOf
+// (app.cpp), in un posto solo
 static std::wstring parentPath(const std::wstring& p) {
-    size_t k = p.find_last_of(L'\\', p.size() > 1 ? p.size() - 2 : 0);
-    if (k == std::wstring::npos) return L"";
-    std::wstring r = p.substr(0, k);
-    if (r.size() == 2 && r[1] == L':') r += L'\\';
-    return r;
+    std::wstring parent, child;
+    return parentOf(p, parent, child) ? parent : L"";
 }
 // child è dentro dir (a qualsiasi profondità)
 static bool insidePath(const std::wstring& child, const std::wstring& dir) {

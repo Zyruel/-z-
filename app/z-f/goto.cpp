@@ -1080,7 +1080,7 @@ static bool gotoWheel(int x, int y, int lines) {
 struct GoRow {
     std::wstring label, sub;      // nome e percorso (in C_DIM)
     std::vector<uint8_t> markL, markS;
-    int icon = 1;                 // 1 cartella, 2 unità, 4 file (drawPanelItem)
+    int icon = MI_FOLDER;         // un MenuIcon (drawPanelItem)
     const std::wstring* iconPath = nullptr;
     bool dim = false;
 };
@@ -1097,7 +1097,7 @@ static void gotoRow(const GoRes& r, GoRow& o) {
     if (r.dir == -3) { // "Esegui: " e il comando intero, con l'icona del file
         o.label = L"Esegui:";
         o.sub = GT.ex.prog + (GT.ex.shownParams.empty() ? L"" : L" " + GT.ex.shownParams);
-        o.icon = 4;
+        o.icon = MI_FILE;
         o.iconPath = &GT.ex.prog;
         o.markL.assign(o.label.size() + 1, 0);
         o.markS.assign(o.sub.size() + 1, 0);
@@ -1111,7 +1111,7 @@ static void gotoRow(const GoRes& r, GoRow& o) {
     if (r.dir == -1) {
         const GoItem& g = GT.items[r.idx];
         o.label = g.label;
-        o.icon = g.drive ? 2 : 1;
+        o.icon = g.drive ? MI_DRIVE : MI_FOLDER;
         o.iconPath = &g.path;
         labelFold = &g.labelFold;
         labelIsName = g.label == g.name;
