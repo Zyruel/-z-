@@ -284,7 +284,7 @@ che lo include definisce i suoi tre richiami (`core/app-richiami.h`, «Icona nel
   motivo è nel registro). `trayStop` da qualunque thread aspetta `ui::TRAY_WAIT_MS` al più, a fine processo.
   `trayStart` e `trayStop` da un thread per volta: spetta all'app.
 - **Quando il mutex si lascia:** quello di `trayStart` è del suo thread e si chiude quando il thread finisce,
-  anche da sé (il nuovo tentativo che rinuncia); quello di `trayRun` dopo il ciclo dei messaggi, quando la
+  con `trayQuit` o `trayStop`; quello di `trayRun` dopo il ciclo dei messaggi, quando la
   finestra non c'è più. Un'icona che non c'è più non tiene fuori un altro processo. Un mutex che Windows
   non concede (`ERROR_ACCESS_DENIED`: l'icona è di un processo elevato) conta come preso.
 - **Da un altro processo:** `trayFind` la trova e `trayQuit` la chiude (`ZF_ID.icona-chiudi`; aspetta al più
@@ -292,8 +292,11 @@ che lo include definisce i suoi tre richiami (`core/app-richiami.h`, «Icona nel
   dell'interfaccia; nello stesso processo non aspetta; se la tiene un'app con le finestre, che non esce,
   aspetta tutto il tempo).
 - **Il nuovo tentativo:** `trayAddRetry`: se `NIM_ADD` non riesce (e `NIM_MODIFY` neppure) ogni
-  `ui::TRAY_RETRY_MS` (3 s), al massimo `ui::TRAY_RETRY_MAX` (20) volte, poi la finestra si chiude;
-  `TaskbarCreated` ricomincia da zero. I valori sono in `core/theme.h`.
+  `ui::TRAY_RETRY_MS` (3 s), al massimo `ui::TRAY_RETRY_MAX` (20) volte, poi la finestra resta, senza
+  timer, ad aspettare `TaskbarCreated`, che ricomincia da zero. I valori sono in `core/theme.h`. Il registro
+  dice "finiti i tentativi, aspetto Explorer" e, quando poi riesce, "aggiunta dopo i tentativi falliti".
+  Prova: `ZF_ICONA_FALLISCI=<n>` (solo z-f-dev) fa fallire i primi n tentativi; con 21 il processo
+  `--icona` dopo 70 s è vivo (senza CPU, 8–9,5 MB di working set) e `prove\icona-prova.py taskbar` rimette l'icona.
 - **Prova:** `prove/motore-minimo.cpp`. `--icona`: l'icona con la finestra (`trayStart`), il clic e il tasto
   destro aprono il menu a comparsa. `--prova-icona`: i controlli (l'icona è nell'area di notifica, un tasto
   destro e un clic mandati alla sua finestra aprono il menu, `appTrayClick` è chiamata due volte, la finestra
@@ -3207,8 +3210,8 @@ di comando.
 - **Il nuovo tentativo dell'icona** (`trayAddRetry`, `core/tray.cpp`): se `Shell_NotifyIcon(NIM_ADD)` non
   riesce (partita dalla voce `Run`, l'area di notifica può non essere pronta; un `NIM_ADD` in timeout può
   aver aggiunto l'icona lo stesso, e `NIM_MODIFY` lo dice) un timer riprova ogni `ui::TRAY_RETRY_MS`
-  (3 s), al massimo `ui::TRAY_RETRY_MAX` (20) volte, poi il processo esce; `TaskbarCreated` ricomincia
-  da zero.
+  (3 s), al massimo `ui::TRAY_RETRY_MAX` (20) volte, poi il processo resta acceso (senza timer, 0 s di
+  CPU, 8–9,5 MB di working set) e aspetta `TaskbarCreated`, che ricomincia da zero.
 
 - **Il processo dell'icona** (`trayRun`, `core/tray.cpp`, chiamato da `wWinMain` subito dopo la
   registrazione dei messaggi, prima di tema, Direct3D, thread di lavoro e cache): il mutex

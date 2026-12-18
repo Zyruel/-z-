@@ -160,24 +160,20 @@ static void launcherAct(LaunchChoice c) {
     if (c.kind == LCH_QUIT) { iconStop(); return; } // toglie l'icona (fino al prossimo accesso); senza il processo dell'icona non c'è niente da togliere
     if (c.kind == LCH_NEW) { if (!launcherPost(LA_NEW)) launcherSpawn(std::wstring()); return; }
     if (c.kind == LCH_OPTIONS) { if (!launcherPost(LA_OPTIONS)) launcherSpawn(L"--opzioni"); return; }
-    if (c.kind == LCH_FILE) { // come favOpenRun: un'occhiata al file, poi la shell
-        sideNoDiskBox();
-        DWORD a = GetFileAttributesW(longPath(c.path).c_str()), err = 0;
-        if (a == INVALID_FILE_ATTRIBUTES) err = GetLastError();
-        else if (!(a & FILE_ATTRIBUTE_DIRECTORY)) {
-            // Se la shell non lo apre lo dice Windows da sé (e "annullato", un UAC rifiutato, non è un
-            // errore): come favOpenRun, solo nel registro
-            DWORD shellErr = shellOpenNow(c.path.c_str());
-            if (shellErr) hitchLog("menu del launcher: la shell non apre il file", shellErr, 0);
-        } else c.kind = LCH_FOLDER; // intanto è diventato una cartella: si apre come tale
-        if (err) {
+    if (c.kind == LCH_FILE) { // come la barra laterale (favFileOpen): un'occhiata al file, poi la shell
+        FavFileResult r = favFileOpen(c.path, nullptr);
+        // Se la shell non lo apre lo dice Windows da sé (e "annullato", un UAC rifiutato, non è un errore):
+        // come favOpenRun, solo nel registro
+        if (r.shellErr) hitchLog("menu del launcher: la shell non apre il file", r.shellErr, 0);
+        if (r.err) {
             wchar_t buf[512];
-            _snwprintf(buf, 511, L"%s: %s (codice %lu)", errText(err, true), c.path.c_str(), (unsigned long)err);
+            _snwprintf(buf, 511, L"%s: %s (codice %lu)", errText(r.err, true), c.path.c_str(), (unsigned long)r.err);
             buf[511] = 0;
             launcherNotice(buf);
             return;
         }
-        if (c.kind == LCH_FILE) return;
+        if (!r.dir) return;
+        c.kind = LCH_FOLDER; // intanto è diventato una cartella: si apre come tale
     }
     HWND w = findMainInstance(); // LCH_FOLDER
     if (w && copyDataSend(w, c.path, std::wstring()) == 1) return;
@@ -261,7 +257,7 @@ static bool iconStart() {
         if (trayFind()) return true;
         Sleep(ui::FWD_POLL); // lo stesso passo di forwardToRunning
     } while (GetTickCount64() < until);
-    return false; // intanto può ancora comparire; chi chiama lo dice
+    return trayFind(); // un'ultima occhiata alla scadenza; se non c'è intanto può ancora comparire, chi chiama lo dice
 }
 
 static void iconStop() { trayQuit(); } // aspetta l'uscita del processo, che libera il mutex

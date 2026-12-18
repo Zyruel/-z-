@@ -619,12 +619,23 @@ static thread_local bool g_favReconnectFile = false;
 static thread_local std::vector<std::wstring>* t_favOpenedInReconnect = nullptr;
 #define g_favOpenedInReconnect ZF_WIN(t_favOpenedInReconnect, "g_favOpenedInReconnect") // della finestra (base.h; winStateNew)
 
-static void favOpenRun(std::unique_ptr<FavOpen> o) {
+// L'occhiata a un preferito-file e, se è un file, la shell: su un thread. Di favOpenRun (la finestra) e del
+// menu del launcher (launcherAct, senza lo stato di una finestra). stale (facoltativo, letto con Interlocked*):
+// l'apertura è superata da un'altra, la shell non si chiama
+struct FavFileResult { DWORD err = 0, shellErr = 0; bool dir = false; };
+static FavFileResult favFileOpen(const std::wstring& path, LONG* stale) {
+    FavFileResult r;
     sideNoDiskBox();
-    DWORD a = GetFileAttributesW(longPath(o->path).c_str());
-    if (a == INVALID_FILE_ATTRIBUTES) o->err = GetLastError();
-    else if (a & FILE_ATTRIBUTE_DIRECTORY) o->dir = true;
-    else if (!InterlockedCompareExchange(o->stale.get(), 0, 0)) o->shellErr = shellOpenNow(o->path.c_str());
+    DWORD a = GetFileAttributesW(longPath(path).c_str());
+    if (a == INVALID_FILE_ATTRIBUTES) r.err = GetLastError();
+    else if (a & FILE_ATTRIBUTE_DIRECTORY) r.dir = true;
+    else if (!stale || !InterlockedCompareExchange(stale, 0, 0)) r.shellErr = shellOpenNow(path.c_str());
+    return r;
+}
+
+static void favOpenRun(std::unique_ptr<FavOpen> o) {
+    FavFileResult r = favFileOpen(o->path, o->stale.get());
+    o->err = r.err; o->dir = r.dir; o->shellErr = r.shellErr;
     o->ms = nowMs() - o->t0;
     HWND h = o->hwnd;
     workPost<WM_APP_FAVOPEN>(h, o.release());

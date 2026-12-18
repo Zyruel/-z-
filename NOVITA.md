@@ -42,6 +42,12 @@ meglio o in modo diverso) e **Correzioni** (errori sistemati). Una parte senza v
 
 ### Correzioni
 
+- **L'icona vicino all'orologio non sparisce più se Windows è lento a prepararla:** all'accesso a
+  Windows l'area di notifica può non essere pronta; l'icona riprovava per un minuto e poi il
+  processo usciva, e l'icona mancava fino al prossimo accesso. Ora, finiti i tentativi, il processo
+  resta acceso (nessun uso del processore, circa 9 MB di memoria) e l'icona compare appena Explorer è pronto.
+  Aprire un preferito-file dal menu dell'icona fa gli stessi controlli di quando lo si apre dalla
+  barra laterale (stesso codice).
 - **In «Vai a» lo stesso testo e lo stesso Invio danno sempre lo stesso risultato:** incollando
   `notepad C:\Windows\win.ini` e premendo subito Invio, o scrivendo una parola che è sia comando sia
   cartella (`code`), il risultato dipendeva da chi arrivava prima, il controllo del comando o il tasto:

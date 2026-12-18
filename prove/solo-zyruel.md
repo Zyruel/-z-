@@ -191,7 +191,8 @@ icona (0,14 ms), registro pulito. Servono a te, sul registro vero (`z-f.exe`):
   chiuso, e un clic apre il menu. Se all'accesso l'icona manca, guarda `build\z-f-log.txt`: "icona
   nell'area di notifica: non si aggiunge" (fino al prompt 131 "icona del launcher: non si aggiunge")
   dice che l'area di notifica non era pronta; riprova ogni 3 secondi per un minuto
-  (`ui::TRAY_RETRY_MS`, `ui::TRAY_RETRY_MAX`).
+  (`ui::TRAY_RETRY_MS`, `ui::TRAY_RETRY_MAX`) e poi resta in attesa: l'icona compare appena Explorer è
+  pronto (riga "aggiunta dopo i tentativi falliti"), senza aspettare un altro accesso.
 - [x] (Zyruel) "Chiudi" nel menu con l'opzione accesa: l'icona sparisce, l'interruttore resta acceso, e
   torna al prossimo accesso.
 - [x] (Zyruel) Con la voce che punta a un altro eseguibile (`z-f-dev.exe` nella tua, o un exe spostato)
