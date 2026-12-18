@@ -118,6 +118,22 @@ così i bordi cadono su pixel interi.
   `ZF_WINDOW_W`, `ZF_WINDOW_H`, `ZF_WINDOW_MIN_W`, `ZF_WINDOW_MIN_H` (in pixel a scala 100%).
 - **Immagini ridotte:** per punti, come glifi e icone; un'app che le vuole morbide scrive
   `ZF_IMG_LINEAR` nel suo `id.h` (campionamento lineare di anteprima e miniature, `core/gfx.cpp`).
+- **Dove sta la scala** (`UI.scale`, per finestra): viene dal DPI del monitor, `scaleInitial` alla
+  creazione (`core/avvio.cpp`) e `WM_DPICHANGED` (`core/loop.cpp`) dopo; `px()` la usa per ogni misura,
+  `fontCreate` e `iconSetScaled` per il testo e le icone della shell (16 px a 100%, 28 a 175%, 36 a
+  225%), e la cornice (`core/chrome.cpp`) è nostra, quindi la segue. Prima della finestra, per
+  misurarla, `scaleSystem` (il DPI del sistema).
+- **Scala forzata** (`--scala=<n>`): `scaleForced()` (`core/avvio.cpp`) dà la scala della riga di
+  comando, da `SCALE_FORCED_MIN` a `SCALE_FORCED_MAX` (1,0–3,0, la virgola vale come il punto), 0 se
+  manca; letta una volta sola, in ogni build del motore. Con lei `scaleInitial`, `scaleSystem` e la scala
+  dei popup (`popupScale`) la danno al posto del DPI, e `WM_DPICHANGED` non cambia `UI.scale`: una
+  finestra spostata su un altro schermo resta a quella scala (il `SetWindowPos` col rettangolo suggerito
+  da Windows resta, ma con i minimi alla scala forzata). Fuori dai limiti o non un numero: ignorata, e
+  nel registro «--scala ignorata». F12 dice «scala forzata».
+- **Perché e che cosa non copre:** serve alle prove, perché a DPI 96 l'aspetto a 175% si fotografa con
+  `prove/finestra-prova.py` (`WM_DPICHANGED` porta un puntatore a `RECT` che da un altro processo non si
+  può mandare). Non copre ciò che disegna Windows (menu della shell, dialoghi, ombra di DWM, bordo della
+  finestra): resta a 96. Se un'app la vuole solo nelle build di prova lo decide lei.
 - **Margine orizzontale dei contenuti:** `PAD_X` (12).
 - **Barre d'accento** (cursore, scheda attiva, barra d'uso): `EDGE` (2).
 - **Linee e bordi:** 1 px, anche ad alta risoluzione.

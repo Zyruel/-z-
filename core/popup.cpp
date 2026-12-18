@@ -103,6 +103,7 @@ static void popupFrame(HWND hwnd) {
 
 // La scala del monitor dove sta la finestra (creata nel punto del clic: lo schermo giusto)
 static float popupScale(HWND hwnd) {
+    if (scaleForced() > 0) return scaleForced(); // --scala: anche il menu e l'avviso a comparsa (core/avvio.cpp)
     typedef UINT(WINAPI * PFN)(HWND);
     static PFN get = (PFN)GetProcAddress(GetModuleHandleW(L"user32.dll"), "GetDpiForWindow");
     if (get) return get(hwnd) / 96.0f;

@@ -69,6 +69,7 @@ static void drawStats(float right, float bodyY, float barsTop) {
     s.row(L"attesa vsync più lunga", L"%.2f ms%s", UI.waitMax, L"");
     appStatsRows(s, STATS_MIDDLE);
     s.rowf(L"risoluzione", L"%d × %d", G.w, G.h);
+    if (scaleForced() > 0) s.rowf(L"scala forzata", L"%.2f (--scala)", (double)scaleForced());
     {
         // Il peso del processo, il riferimento per ogni funzione nuova (memoria e oggetti GDI e
         // USER, che Windows limita per processo). K32GetProcessMemoryInfo è in kernel32: nessuna

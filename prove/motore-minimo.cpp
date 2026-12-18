@@ -8,7 +8,8 @@
 // (/Ibuild: gli shader precompilati da build.bat z-f; senza, si compilano all'avvio)
 // Con zig, le opzioni di build_zig.bat più -Wno-unused-function: il programma non usa tutte le
 // funzioni static del motore (workDrain, fontLineH…), e zig avvisa per ognuna; MSVC no.
-// Uso: build\motore-minimo.exe [--prova-avvio] [--prova-menu=N] [--chiaro] [--barra-nascosta]   (--chiaro: il tema chiaro, anche con Windows scuro)
+// Uso: build\motore-minimo.exe [--prova-avvio] [--prova-menu=N] [--chiaro] [--barra-nascosta] [--scala=1,75]   (--chiaro: il tema chiaro, anche con Windows scuro;
+//        --scala=<n> (prompt 135): forza la scala dell'interfaccia, da 1,0 a 3,0, anche col DPI di sistema a 96)
 //   - a sinistra la tabella (core/table*): 300 righe lette "su un thread", che il primo frame
 //     aspetta (firstWait); clic sul titolo ordina, il bordo della colonna Numero si trascina (Esc
 //     torna a prima; il doppio clic qui non adatta la colonna: niente tableColFit), la barra di
@@ -1693,9 +1694,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
     UI.inst = inst;
     UI.stMain = winAgeMs();
 
-    HDC sdc = GetDC(nullptr);
-    float sys = GetDeviceCaps(sdc, LOGPIXELSX) / 96.0f;
-    ReleaseDC(nullptr, sdc);
+    float sys = scaleSystem(); // il DPI del sistema, o --scala=<n>
     UI.hwnd = CreateWindowExW(0, ZF_ID, ZF_NAME, WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN, CW_USEDEFAULT, CW_USEDEFAULT,
                               (int)(ui::WINDOW_W * sys), (int)(ui::WINDOW_H * sys), nullptr, nullptr, inst, nullptr);
     if (!UI.hwnd) return 1;
@@ -1704,7 +1703,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
     themeWindow(UI.hwnd);
     UI.viewWnd = createView(UI.hwnd);
     InterlockedExchangePointer(&g_mainHwnd, UI.hwnd); // l'avvio ibrido: WARP, poi la GPU
-    UI.scale = GetDpiForWindow(UI.hwnd) / 96.0f;
+    UI.scale = scaleInitial(UI.hwnd);
     std::unique_ptr<RowsLoad> L(new RowsLoad{ UI.hwnd });
     if (!workStart<rowsLoadRun>(L)) { M.loaded = true; tableSelReset(M, ROWS); } // senza thread: subito
     std::unique_ptr<Tick> tick(new Tick{ UI.hwnd });
