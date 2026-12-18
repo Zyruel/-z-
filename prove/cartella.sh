@@ -3,6 +3,10 @@
 # Uso (da Bash, nella cartella del progetto):
 #   bash prove/cartella.sh <nome> [numero di file-NN.txt, predefinito 40] [--fissa] [--apri [--scala N] [--misura L A]]
 #   bash prove/cartella.sh --via <nome>
+#   bash prove/cartella.sh <nome> --vuota
+# Con --vuota la cartella è solo vuota: la destinazione di una copia. Con la cartella di prova piena
+# le voci uguali (file-01…, nota.txt) fanno comparire la finestra di Windows "Sostituisci o ignora",
+# che blocca la finestra che copia: una copia lunga si prova su una destinazione vuota.
 # Con --apri --scala N la finestra si apre a quella scala (prove\dev.bat --scala=N, anche col PC a 96 DPI). Con --misura
 # sta in (40, 40): se il mouse vero è lì sopra, per le foto di riferimento si sposta con prove\sposta.ps1.
 # Con --fissa la cartella è sempre uguale a se stessa, anche rifatta: la stessa data di creazione, modifica e
@@ -45,6 +49,7 @@ fi
 numero=40
 apri=0
 fissa=0
+vuota=0
 scala=""
 larg=""
 alt=""
@@ -55,6 +60,7 @@ while [ "$i" -lt "${#resto[@]}" ]; do
     case "$a" in
         --apri) apri=1 ;;
         --fissa) fissa=1 ;;
+        --vuota) vuota=1 ;;
         --scala)
             scala="${resto[$((i + 1))]:-}"
             [[ "$scala" =~ ^[1-3]([.,][0-9]+)?$ ]] || { echo "--scala vuole un numero da 1 a 3: --scala 1.75" >&2; exit 1; }
@@ -77,9 +83,18 @@ if [ -n "$larg" ] && [ "$apri" = 0 ]; then
     echo "--misura serve con --apri" >&2
     exit 1
 fi
+if [ "$vuota" = 1 ] && { [ "$apri" = 1 ] || [ -n "$scala" ] || [ -n "$larg" ]; }; then
+    echo "--vuota non si combina con --apri, --scala e --misura (la cartella resta vuota, senza finestra)" >&2
+    exit 1
+fi
 
 # Rifatta da capo: una cartella lasciata da una prova di prima cambierebbe l'esito.
 rm -rf -- "$dir"
+if [ "$vuota" = 1 ]; then
+    mkdir -p "$dir"
+    cygpath -w "$dir"
+    exit 0
+fi
 mkdir -p "$dir/lavoro/sotto" "$dir/foto" "$dir/documenti" "$dir/cartella nascosta"
 cd "$dir"
 for i in $(seq -w 1 "$numero"); do echo "prova $i" > "file-$i.txt"; done

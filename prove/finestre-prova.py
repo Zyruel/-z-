@@ -24,7 +24,7 @@
 #                       clic) con due finestre: va nella finestra più in alto, anche cambiando quale,
 #                       e anche con la prima chiusa. Con "separate" (finestre_separate=1) apre invece
 #                       una finestra nuova ogni volta
-#   nascosta [scheda]   schede.txt: il Cestino di 6000 file nella prima di due finestre, tutte e due
+#   nascosta [scheda]   schede.txt: la copia di 6000 file nella prima di due finestre, tutte e due
 #                       chiuse, poi una cartella da fuori (finestre_separate=1): il file torna "aperto="
 #                       con la sola finestra nuova, e alla fine pulito. Con "scheda" senza
 #                       finestre_separate: la principale nascosta torna visibile (sessionReshown)
@@ -1087,10 +1087,11 @@ def sessione_file():
 
 
 def prova_nascosta(p, args):
-    """schede.txt con una finestra nuova mentre un'altra, chiusa, aspetta il Cestino (closeDeferred):
+    """schede.txt con una finestra nuova mentre un'altra, chiusa, aspetta una copia (closeDeferred):
     la prima chiusa, la seconda chiusa, poi una cartella da fuori con finestre_separate=1. Il file
     deve tornare quello di un processo vivo ("aperto=") e senza la finestra già distrutta.
-    Il Canc manda 6000 file di prova nel Cestino vero (restano lì: si svuota a mano o si ripristinano)"""
+    L'operazione lenta è una copia di 6000 file nella cartella stessa (Ctrl+C, Ctrl+V: nome libero "(2)"): niente
+    nel Cestino vero, e le copie spariscono con la cartella"""
     riappare = "scheda" in args  # senza finestre_separate la cartella va alla principale, nascosta: torna visibile
     imposta_dati("finestre_separate=" + ("0" if riappare else "1"))
     imposta_dati("riapri_schede=1")
@@ -1108,12 +1109,14 @@ def prova_nascosta(p, args):
     p.davanti(w1)
     p.tasto(ord("A"), CTRL)
     time.sleep(0.3)
-    p.tasto(0x2E)  # Canc: il Cestino di 6000 file, qualche secondo
+    p.tasto(ord("C"), CTRL)
+    time.sleep(0.3)
+    p.tasto(ord("V"), CTRL)  # la copia di 6000 file, qualche secondo
     time.sleep(0.5)
     p.chiudi(w1)
     ok &= esito("la prima si nasconde, il processo vive", p.attendi_n(1) and p.vivo())
     p.chiudi(w2)
-    ok &= esito("la seconda chiude, il processo vive (l'attesa del Cestino)", p.attendi_n(0) and p.vivo())
+    ok &= esito("la seconda chiude, il processo vive (l'attesa della copia)", p.attendi_n(0) and p.vivo())
     time.sleep(0.4)
     prima = sessione_file()
     p.consegna(os.path.join(CARTELLA, "sotto"))

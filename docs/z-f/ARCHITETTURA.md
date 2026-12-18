@@ -90,6 +90,10 @@ CLAUDE.md (Principi, Convenzioni del codice); qui i dettagli che servono a segui
 - **Attese sul thread UI, le sole eccezioni** (volute e misurate):
   - `dwmFlush` nel passaggio WARP → GPU, una volta;
   - l'attesa della GPU con F12 aperto, per misurarla;
+  - l'attesa del vsync nel `render()` chiamato da `WM_SIZE` durante il ridimensionamento (`core/loop.cpp`):
+    al massimo `VSYNC_WAIT` (100 ms), perché il ridimensionamento fluido disegna a ogni
+    `WM_SIZE`; se il vsync non arriva (finestra coperta) si disegna comunque. Misurata come ogni attesa
+    del vsync: F12 «attesa vsync più lunga» e il registro «attesa vsync lunga»;
   - la scrittura dei file in coda (`saveFlush`) quando la finestra non c'è più: alla fine del
     processo, in `WM_ENDSESSION` e nel `WM_DESTROY` dell'ultima finestra del processo principale, prima di liberare il mutex
     dell'istanza unica (0,2–0,8 ms, "chiusura: file salvati" nel registro). Nel caso peggiore,
@@ -642,6 +646,10 @@ avviso e F12: se un file di `core/` usa qualcosa di [z]f, non compila.
     thread UI non aspetta (la creazione, se supera `LOG_MSG`, è nel registro, "WARP suo creato su un
     thread"). Una finestra che parte e ripiega su un WARP suo (`winRun`) si segna `A.ownWarp` e
     riprova la GPU come quella ripristinata;
+  - **GPU persa, i device che arrivano intanto:** un device più nuovo arrivato mentre il WARP si crea
+    (due reimpostazioni di fila) si tiene (`UI.newerDev`) e `onOwnWarp` lo prova prima del WARP; un
+    WARP che non ha dato la swapchain si tiene (`UI.spareWarp`) per il tentativo dopo, senza
+    crearne un altro;
   - **GPU persa, la riprova:** una swapchain che non si crea nemmeno su un WARP suo si riprova ogni
     `GPU_RETRY_SLOW` (ogni tentativo fallito è nel registro, "GPU: tentativo non riuscito"); una
     finestra rimasta sul suo WARP (`A.ownWarp`) riprova la GPU ogni `GPU_REGAIN` (timer 4), solo in
@@ -751,6 +759,10 @@ avviso e F12: se un file di `core/` usa qualcosa di [z]f, non compila.
   nuovo è uno per tutte le finestre (sopra, "GPU persa" nello stato della finestra). Nella build di
   prova `ZF_GPU_PERSA=<ms>` fa perdere il device alla finestra che disegna dopo `<ms>` dalla sua
   nascita, una volta per processo, senza reimpostare il driver vero.
+- **Numeri di F12 come testo** (solo build di prova): `prove\finestra-prova.py <pid> statistiche`
+  manda il messaggio registrato `z-f-dev.statistiche` e `statsDump` (`core/stats.cpp`) scrive nel registro le
+  righe del pannello, quelle di adesso, una per riga ("F12 · etichetta · valore"): senza aprire F12
+  né fotografarlo. I peggiori sono quelli dall'ultima apertura di F12.
 - **Ciclo principale:** aspetta il vsync insieme ai messaggi (`MsgWaitForMultipleObjectsEx`),
   quindi un input sveglia subito il ciclo invece di restare in coda dietro a un frame. Senza vsync
   per 100 ms (finestra coperta) si disegna comunque.

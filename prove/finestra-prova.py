@@ -21,6 +21,9 @@
 #   python -I -X utf8 prove/finestra-prova.py <pid> tasto <vk> [ripeti|alt]  un tasto (WM_KEYDOWN, WM_KEYUP); ripeti: tenuto premuto
 #   python -I -X utf8 prove/finestra-prova.py <pid> testo <testo>            il testo, un WM_CHAR per carattere (il filtro)
 #   python -I -X utf8 prove/finestra-prova.py <pid> msg <msg> <wp> <lp>      un messaggio qualsiasi (esadecimale o decimale)
+#   python -I -X utf8 prove/finestra-prova.py <pid> statistiche              le righe di F12 (con i numeri di adesso) in build\z-f-log.txt e qui,
+#                                                                            senza aprire il pannello né fotografarlo (solo build di prova; i peggiori
+#                                                                            sono quelli dall'ultima apertura di F12: `tasto 123` due volte li azzera)
 #   python -I -X utf8 prove/finestra-prova.py <pid> cornice [--salva <file>] [--confronta <file>] [--fino <px>] [--misura <l> <a>]
 #                                                                            la cornice senza il mouse vero: WM_NCHITTEST su una griglia (ogni 12 px in
 #                                                                            orizzontale, 3 in verticale, dal bordo superiore a --fino, 90 px a 96 DPI),
@@ -89,7 +92,7 @@ WM_MOUSEMOVE, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_LBUTTONDBLCLK = 0x200, 0x201, 0x2
 WM_RBUTTONDOWN, WM_RBUTTONUP = 0x204, 0x205
 WM_KEYDOWN, WM_KEYUP, WM_CHAR, WM_SYSKEYDOWN, WM_SYSKEYUP = 0x100, 0x101, 0x102, 0x104, 0x105
 MK_LBUTTON, MK_RBUTTON, MK_SHIFT, MK_CONTROL = 1, 2, 4, 8
-COMANDI = ("misura", "dietro", "foto", "clic", "doppio", "destro", "muovi", "trascina", "tasto", "testo", "msg", "cornice")
+COMANDI = ("misura", "dietro", "foto", "clic", "doppio", "destro", "muovi", "trascina", "tasto", "testo", "msg", "cornice", "statistiche")
 WM_NCHITTEST, WM_NCLBUTTONDOWN, WM_NCLBUTTONUP = 0x84, 0xA1, 0xA2
 # Il codice di WM_NCHITTEST e il suo carattere nella griglia della cornice
 HT = {0: " ", 1: ".", 2: "C", 3: "S", 8: "n", 9: "M", 20: "X", 10: "l", 11: "r", 12: "t", 13: "1", 14: "2", 15: "b", 16: "3", 17: "4", -1: "~", 18: "B"}  # 0 nessuna parte, 18 bordo senza misura; ogni altro codice è "?"
@@ -425,6 +428,17 @@ def main():
     try:
         if cmd == "cornice":
             sys.exit(0 if cornice(h, pid, p) else 1)
+        elif cmd == "statistiche":  # il messaggio registrato (come "controlla" di finestre-prova.py), solo nelle build di prova
+            msg = U.RegisterWindowMessageW(classe(h) + ".statistiche")
+            log = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "build", "z-f-log.txt")
+            prima = os.path.getsize(log) if os.path.exists(log) else 0
+            U.PostMessageW(h, msg, 0, 0)
+            time.sleep(0.6)  # la riga arriva al file da un thread breve
+            if os.path.exists(log):
+                with open(log, "rb") as f:
+                    f.seek(prima)
+                    righe = [r for r in f.read().decode("utf-8", "replace").splitlines() if "F12 · " in r]
+                print("\n".join(r.split("  ", 1)[1] for r in righe) if righe else "nessuna riga: build senza ZF_DEV?")
         elif cmd == "misura":
             print("area interna %d x %d, origine %d,%d nella finestra, dpi %d, classe %s" % (cw, ch, ox, oy, U.GetDpiForWindow(h), classe(h)))
         elif cmd == "dietro":  # ridotta a icona la finestra non ha area interna e PrintWindow non cattura niente

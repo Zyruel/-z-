@@ -42,6 +42,13 @@ static bool fieldDragCancel() {
     return true;
 }
 
+// Dopo Esc su una selezione (casella, anteprima) col sinistro ancora premuto: hover e tooltip restano
+// fermi fino al rilascio, come dopo un rettangolo (mqEnd), invece di tornare a metà del gesto
+static bool dragHoldHover(bool cancelled) {
+    if (cancelled) MQ.lost = GetKeyState(VK_LBUTTON) < 0;
+    return cancelled;
+}
+
 // Pressione nella casella (dbl: secondo clic di un doppio clic, la parola): il cursore va lì e,
 // trascinando, si seleziona. La tastiera resta a chi l'aveva: la casella è già quella che scrive
 static bool fieldMouseDown(int x, int y, bool shift, bool dbl) {
@@ -226,7 +233,7 @@ static bool gestureBusy(bool wheel = false) {
 static void onKey(WPARAM vk, bool alt) {
     bool ctrl = GetKeyState(VK_CONTROL) < 0, shift = GetKeyState(VK_SHIFT) < 0;
     profConfirmDrop(); // la tendina dei profili si è chiusa con la conferma accesa
-    if (vk == VK_ESCAPE && (tabDragEnd(false) || mqCancel() || colDragEnd(false) || paneDragEnd(false) || favMouseUp(false, false) || listThumbEnd(false) || zipDragCancel() || dragCancelArmed() || pvDragCancel() || fieldDragCancel() || confirmCancel())) return; // scheda in mano, rettangolo, colonna, bordo, preferito trascinato, barra di scorrimento, estrazione dallo zip, file premuto: si torna a prima; selezione del testo, barra di una tabella Markdown e casella: finiscono lì; cestino o profilo: niente conferma
+    if (vk == VK_ESCAPE && (tabDragEnd(false) || mqCancel() || colDragEnd(false) || paneDragEnd(false) || favMouseUp(false, false) || listThumbEnd(false) || zipDragCancel() || dragCancelArmed() || dragHoldHover(pvDragCancel()) || dragHoldHover(fieldDragCancel()) || confirmCancel())) return; // scheda in mano, rettangolo, colonna, bordo, preferito trascinato, barra di scorrimento, estrazione dallo zip, file premuto: si torna a prima; selezione del testo, barra di una tabella Markdown e casella: finiscono lì; cestino o profilo: niente conferma
     if (gestureBusy()) return; // con una scheda in mano, anche solo premuta, agisce solo Esc: nessun pannello si apre e nessuna scheda si chiude sotto il gesto
     // Il cestino di un preferito non ha un tasto che conferma: ogni altro tasto annulla e prosegue,
     // uno tenuto premuto non conta (confirmKey). Nella tendina dei profili, dove Canc conferma, i

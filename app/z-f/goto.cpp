@@ -1210,7 +1210,7 @@ static bool gotoTipBuild(int index) {
         if (!GT.ex.shownParams.empty()) tipRow(L"Parametri", GT.ex.shownParams);
         std::wstring dir = goRunDir(GT.ex.cwd); // quella del lancio, anche in Questo PC e negli zip
         if (!dir.empty()) tipRow(L"Cartella di lavoro", dir);
-        tipRow(L"Esegui", shortcutFor(M_OPEN));
+        tipRow(L"Esegui", shortcutFor(M_OPEN)); // solo Invio: in "Vai a" un clic apre, il "doppio clic" della tabella non c'entra
         return true;
     }
     std::wstring p = gotoResPath(r);
@@ -1224,7 +1224,7 @@ static bool gotoTipBuild(int index) {
                           L", l'ultima " + dateLine(rc.last));
     }
     if (favIndex(p) >= 0) tipRow(L"", L"Tra i preferiti");
-    tipRow(L"Apri", shortcutFor(M_OPEN)); // i tasti da kShortcuts, come nei menu
+    tipRow(L"Apri", shortcutFor(M_OPEN)); // i tasti da kShortcuts; solo Invio, perché qui un clic apre (shortcutsOf aggiungerebbe "doppio clic")
     tipRow(L"Nuova scheda", shortcutsOf(M_GOTO_NEWTAB));
     tipRow(L"Sottocartelle", shortcutsOf(M_GOTO_ENTER));
     return true;

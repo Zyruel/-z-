@@ -168,7 +168,7 @@ static bool setDefault(bool on) {
             regDelNote(RegDeleteKeyW(HKEY_CURRENT_USER, verb.c_str()));
         }
         // Se [z]f non era attivo, il resto appartiene a qualcun altro (un altro file manager): non si tocca
-        if (!wasOn) { notifyAssocChanged(); return true; }
+        if (!wasOn) { notifyAssocChanged(); return !g_regErr; } // una chiave nostra che non si toglie non è «riuscito»
         for (int i = 0; i < 3; i++) {
             std::wstring cur, prev; // non scritta da [z]f (gli zip, se attivato prima della 1.0.0-beta.6): non si tocca
             if (!regGet(kShellKeys[i], nullptr, cur) || cur != kVerb) continue;

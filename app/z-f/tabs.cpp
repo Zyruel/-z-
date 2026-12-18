@@ -398,6 +398,7 @@ static std::vector<SessionWin> g_session; // la principale per prima
 static int g_sessionHideSeq = 0;          // ultimo hideSeq dato
 static std::string g_sessionLast;         // l'ultimo testo mandato a saveDataAsync: uguale, non si scrive
 static bool g_sessionClean = false;       // ultima finestra chiusa o Windows che si spegne: senza "aperto="
+static bool g_sessionDropNext = false;    // sessionReshown ha già tolto «pulito»: la prima finestra nuova nel file toglie anche le chiuse già distrutte
 static ULONGLONG g_sessionEndedAt = 0;    // WM_ENDSESSION (sessionEnd): se il processo continua, il salvataggio dopo toglie g_sessionClean
 static ULONGLONG g_sessionReopenUntil = 0; // finestre riaperte dopo un crash: "riaperto=" fino a qui (GetTickCount64)
 static int g_sessionWrites = 0;           // quante scritture (nel registro alla chiusura)
@@ -495,6 +496,7 @@ static void sessionReshown() {
     AcquireSRWLockExclusive(&g_sessionLock);
     g_sessionClean = false;
     sessionDropDeadLocked();
+    g_sessionDropNext = true; // una finestra ancora in WM_DESTROY risulta viva (IsWindow): si ritoglie quando ne arriva una nuova
     ReleaseSRWLockExclusive(&g_sessionLock);
     sessionTouch();
 }
@@ -522,8 +524,9 @@ static void sessionOnTimer() {
     // Una finestra nuova mentre il file dice "uscita pulita" (l'ultima che si vedeva è chiusa e un'altra
     // aspetta un'operazione sui file): il processo vive di nuovo, come in sessionReshown
     bool wasClean = g_sessionClean && !g_sessionEndedAt;
-    if (sessionUpdateLocked() && wasClean) {
+    if (sessionUpdateLocked() && (wasClean || g_sessionDropNext)) {
         g_sessionClean = false;
+        g_sessionDropNext = false;
         sessionDropDeadLocked();
     }
     sessionWriteLocked();
