@@ -298,28 +298,37 @@ static bool httpGet(const std::wstring& url, size_t maxBytes, bool api, std::str
     if (!s) s = WinHttpOpen(ZF_FILE L"/" ZF_VERSION, WINHTTP_ACCESS_TYPE_DEFAULT_PROXY, WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0);
     if (!s) { err = netError(GetLastError()); return false; }
     WinHttpSetTimeouts(s, ui::UPD_TIMEOUT, ui::UPD_TIMEOUT, ui::UPD_TIMEOUT, ui::UPD_TIMEOUT_READ);
-    HINTERNET c = WinHttpConnect(s, host.c_str(), uc.nPort, 0);
-    HINTERNET r = c ? WinHttpOpenRequest(c, L"GET", path.c_str(), nullptr, WINHTTP_NO_REFERER, WINHTTP_DEFAULT_ACCEPT_TYPES,
-                                         uc.nScheme == INTERNET_SCHEME_HTTPS ? WINHTTP_FLAG_SECURE : 0) : nullptr;
     const wchar_t* hdr = api ? L"Accept: application/vnd.github+json\r\n" : WINHTTP_NO_ADDITIONAL_HEADERS;
     bool ok = false;
-    DWORD status = 0, sz = sizeof(status);
-    if (r && WinHttpSendRequest(r, hdr, api ? (DWORD)-1L : 0, WINHTTP_NO_REQUEST_DATA, 0, 0, 0) && WinHttpReceiveResponse(r, nullptr) &&
-        WinHttpQueryHeaders(r, WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER, WINHTTP_HEADER_NAME_BY_INDEX, &status, &sz, WINHTTP_NO_HEADER_INDEX)) {
-        if (status != 200) err = L"GitHub risponde " + std::to_wstring(status);
-        else for (ok = true;;) {
-            DWORD avail = 0, got = 0;
-            if (!WinHttpQueryDataAvailable(r, &avail)) { ok = false; err = netError(GetLastError()); break; }
-            if (!avail) break;
-            if (out.size() + avail > maxBytes) { ok = false; err = L"risposta troppo grande"; break; }
-            size_t at = out.size();
-            out.resize(at + avail);
-            if (!WinHttpReadData(r, &out[at], avail, &got)) { ok = false; err = netError(GetLastError()); break; }
-            out.resize(at + got);
-        }
-    } else if (err.empty()) err = netError(GetLastError());
-    if (r) WinHttpCloseHandle(r);
-    if (c) WinHttpCloseHandle(c);
+    // Una GET si può ripetere: il 12030 (connessione chiusa o azzerata dal server prima della risposta) con
+    // una connessione nuova di solito non torna (prove\winhttp-giri.cpp). Non si ripete se è già arrivato
+    // qualcosa del corpo (un exe da 64 MB non riparte da zero), né per ogni altro errore
+    for (int attempt = 0; attempt < ui::UPD_TRIES && !ok; attempt++) {
+        out.clear();
+        err.clear();
+        DWORD code = 0;
+        HINTERNET c = WinHttpConnect(s, host.c_str(), uc.nPort, 0);
+        HINTERNET r = c ? WinHttpOpenRequest(c, L"GET", path.c_str(), nullptr, WINHTTP_NO_REFERER, WINHTTP_DEFAULT_ACCEPT_TYPES,
+                                             uc.nScheme == INTERNET_SCHEME_HTTPS ? WINHTTP_FLAG_SECURE : 0) : nullptr;
+        DWORD status = 0, sz = sizeof(status);
+        if (r && WinHttpSendRequest(r, hdr, api ? (DWORD)-1L : 0, WINHTTP_NO_REQUEST_DATA, 0, 0, 0) && WinHttpReceiveResponse(r, nullptr) &&
+            WinHttpQueryHeaders(r, WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER, WINHTTP_HEADER_NAME_BY_INDEX, &status, &sz, WINHTTP_NO_HEADER_INDEX)) {
+            if (status != 200) err = L"GitHub risponde " + std::to_wstring(status);
+            else for (ok = true;;) {
+                DWORD avail = 0, got = 0;
+                if (!WinHttpQueryDataAvailable(r, &avail)) { ok = false; code = GetLastError(); err = netError(code); break; }
+                if (!avail) break;
+                if (out.size() + avail > maxBytes) { ok = false; err = L"risposta troppo grande"; break; }
+                size_t at = out.size();
+                out.resize(at + avail);
+                if (!WinHttpReadData(r, &out[at], avail, &got)) { ok = false; code = GetLastError(); err = netError(code); break; }
+                out.resize(at + got);
+            }
+        } else { code = GetLastError(); err = netError(code); }
+        if (r) WinHttpCloseHandle(r);
+        if (c) WinHttpCloseHandle(c);
+        if (code != ERROR_WINHTTP_CONNECTION_ERROR || !out.empty()) break;
+    }
     WinHttpCloseHandle(s);
     return ok;
 }
