@@ -227,6 +227,46 @@ spostare un vettore, poi `WM_APP_NOTICE` alla finestra, o il thread nuovo se non
   su 3 prove; altezza 35 px con un avviso e 62 con due, a 16 px dall'angolo; sparisce 4,6 s dopo
   il primo (il secondo, d'errore, arriva dopo 0,6 s e dura 4 s).
 
+**L'icona nell'area di notifica** (`core/tray.cpp`, D-029 in `locale/decisioni.md`): nel motore perché
+un'altra app di [z] non la riscriva. Un modulo facoltativo: nient'altro del motore lo chiama, e solo un'app
+che lo include definisce i suoi tre richiami (`core/app-richiami.h`, «Icona nell'area di notifica»).
+- **I richiami:** `appTrayIcon(size)` (un'icona nuova a ogni chiamata, che il motore distrugge; `nullptr`
+  dà quella generica di Windows, condivisa e non distrutta), `appTrayTip()` e `appTrayClick(x, y, right)`:
+  il punto dello schermo, `right` per `WM_CONTEXTMENU`. Invio sull'icona la chiama due volte (`NIN_SELECT` e
+  `NIN_KEYSELECT`): l'app non apre due volte. Girano sul thread della finestra dell'icona e non
+  aspettano niente; l'app apre il menu a comparsa su un altro thread (`popupMenuRun`) o in un altro
+  processo, e a quello dà il primo piano con `AllowSetForegroundWindow`.
+- **La finestra:** `trayCreate`, classe `ZF_ID-icona` (il nome del launcher, rimasto: un processo acceso da
+  prima di un aggiornamento si trova e si chiude lo stesso), di primo livello e mai mostrata (una
+  finestra solo messaggi non riceve `TaskbarCreated` né la trova `FindWindow`). Un'icona per processo;
+  `WM_DESTROY` toglie l'icona (`NIM_DELETE`) e finisce il ciclo di quel thread.
+- **Due modi, uno per app** (insieme sarebbero due icone): `trayRun` per un processo con la sola icona
+  (mutex `Local\ZF_ID-icona`, un secondo avvio esce con 0; `enableDpiAwareness`, che vuole
+  `core/avvio.cpp` prima; il ciclo dei messaggi è il thread principale; niente tema, Direct3D, thread di
+  lavoro, cache), e `trayStart`/`trayStop` per un processo con le sue finestre: `Shell_NotifyIcon` aspetta
+  Explorer, quindi finestra, icona e ciclo stanno su un thread nuovo, mai su quello dell'interfaccia
+  (`trayStart` torna subito; `trayStop` da qualunque thread, aspetta `ui::TRAY_WAIT_MS` al più, a fine
+  processo). L'app passa il clic al suo thread dell'interfaccia con un messaggio.
+- **Da un altro processo:** `trayFind` la trova e `trayQuit` la chiude (`ZF_ID.icona-chiudi`; aspetta al più
+  `ui::TRAY_WAIT_MS` l'uscita del processo che la tiene, che libera il mutex, quindi mai dal thread
+  dell'interfaccia; nello stesso processo non aspetta).
+- **Il nuovo tentativo:** `trayAddRetry`: se `NIM_ADD` non riesce (e `NIM_MODIFY` neppure) ogni
+  `ui::TRAY_RETRY_MS` (3 s), al massimo `ui::TRAY_RETRY_MAX` (20) volte, poi la finestra si chiude;
+  `TaskbarCreated` ricomincia da zero. I valori sono in `core/theme.h`.
+- **Prova:** `prove/motore-minimo.cpp`. `--icona`: l'icona con la finestra (`trayStart`), il clic e il tasto
+  destro aprono il menu a comparsa. `--prova-icona`: i controlli (l'icona è nell'area di notifica, un tasto
+  destro e un clic mandati alla sua finestra aprono il menu, `appTrayClick` è chiamata due volte, la finestra
+  è tolta alla chiusura). `--solo-icona`: il processo con la sola icona (quando è pronta, i moduli prima e dopo,
+  la memoria privata, un secondo avvio che esce, il clic che fa partire un processo solo menu,
+  `--chiudi-icona` da un altro processo). Il registro: «prova icona: …» e «prova icona (processo): …».
+- **Misurato** (18/12/2026, 100%, PC fermo, programma minimo, MSVC): `--solo-icona` pronta in 16–21 ms dalla
+  creazione del processo (3 prove), memoria privata 1,8 MB, 24 moduli prima e 29 dopo (`uxtheme`, `MSCTF`,
+  `shcore`, `windows.storage`, `shlwapi`: quelli della finestra e di `Shell_NotifyIcon`); un secondo avvio
+  esce in 11–14 ms; `--chiudi-icona` in 3–5 ms; il menu dal clic è visibile 31–94 ms dopo il messaggio.
+  `trayStart` costa 0,12 ms al thread che lo chiama.
+- **Limite della misura:** il programma minimo ha `d3d11.dll` collegata senza caricamento ritardato (in [z]f
+  lo è), quindi i moduli contati qui non dicono se il processo dell'icona carica Direct3D.
+
 **I messaggi della finestra:** la classe della finestra ha come procedura `uiWindowProc`
 (`core/loop.cpp`), che misura il messaggio, conta i cicli modali (`g_modalCalls`) e lo dà a
 `uiWndProc`. Questa tiene quelli uguali per ogni app (area non client, `WM_SIZE`, DPI, GPU, i
@@ -308,6 +348,7 @@ avviso e F12: se un file di `core/` usa qualcosa di [z]f, non compila.
 | `tooltip-extra.h` | i campi di [z]f nel tooltip del motore (`TooltipExtra`), i tipi (`TipKind`) e le informazioni del thread (`TipInfo`); prima di `core/tooltip.cpp` |
 | `core/tooltip.cpp` | il tooltip: stato (`Tooltip`, `T`, con `owner`), righe (`tipRow`, `InfoRows`), `tipShow`, `tipHide`, disegno; il tooltip che segue il mouse (`tipAllowed`, `tipTrack`: in [z]f `tipMouseMove`, `tooltip.cpp`); i tooltip della tabella (`TIP_TABLE_*`, sopra i `TipKind` di [z]f: `tableTipHeadAt`, solo in Dettagli, `tableTipSort`, `tableTipColFilter`, `tableTipFilter`); quello di ⚙ della barra laterale (`TIP_SIDE_OPTIONS`, `sidebarTipOptions`); i timer `TIMER_TIP`, `TIMER_TIP_INFO` (`tipOnTimer`, da `uiWndProc`; se aspettare le informazioni dal thread lo dice l'app con `appTipWait`). Dopo i moduli di [z]f che servono a `TooltipExtra` (`app.h` dichiara `tipHide` e `drawTooltip` per quelli prima) |
 | `core/popup.cpp` | il menu a comparsa: una finestra senza bordo con solo un menu, sul suo thread (`popupMenuRun`, `PopupMenuReq`, `PopupItem`), prende la tastiera e si chiude al clic fuori o con Esc; la scelta torna sul thread che chiama (`chosen`); device del processo o un WARP suo; `UI.popupWin` ferma i richiami dell'app; in fondo anche l'avviso a comparsa (`popupNoticeShow`: una finestra che non prende mai il fuoco, in basso a destra, sul suo thread). Dopo `core/loop.cpp`, `core/stato.cpp` e `core/notice.h` |
+| `core/tray.cpp` | l'icona nell'area di notifica: la finestra nascosta dei suoi messaggi, `Shell_NotifyIcon` e il nuovo tentativo, il riaggancio a `TaskbarCreated`, il clic e il tasto destro all'app con il punto dello schermo (`appTrayIcon`, `appTrayTip`, `appTrayClick`); `trayStart`/`trayStop` (un thread suo) in un processo con le sue finestre, `trayRun` per un processo con la sola icona, `trayFind`/`trayQuit` da un altro processo; uno dei due modi per app. Facoltativo: nient'altro lo chiama. Dopo `core/avvio.cpp` |
 | `core/stato.cpp` | lo stato del motore di una finestra: `coreStateNew` (caratteri, tooltip, `WinLive`, icone) e `coreStateFree` (code delle icone, oggetti GDI, device, icone della finestra, poi lo stato), chiamati da `winStateNew`/`winStateFree`; `stateDelete`. Dopo `core/tooltip.cpp` |
 | `tooltip.cpp` | tooltip di [z]f: che cosa c'è sotto il mouse (`tipTarget`), contenuto (`tipBuild`), informazioni lette su un thread (anche per l'anteprima) |
 | `preview.cpp` | pannello di anteprima: immagini (WIC), testo (con la selezione e la copia), testo formattato (JSON, XML, Markdown letto, anche lui con la selezione), cartelle come seconda lista (`ListPane`), informazioni; lettura e decodifica su un thread |

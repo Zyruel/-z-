@@ -64,5 +64,10 @@ static bool appTipWait();                       // tipOnTimer: il mouse è fermo
 static bool appTipBuild();                      // tipShow: titolo e righe del tooltip di T.kind (false: niente da mostrare)
 static void appTipHide();                       // tipHide: il tooltip si chiude (l'app lascia i lavori che servivano solo a lui)
 
+// Icona nell'area di notifica (core/tray.cpp): solo un'app che include tray.cpp li definisce
+static HICON appTrayIcon(int size);             // trayAdd: l'icona piccola alla misura size (SM_CXSMICON), nuova a ogni chiamata (il motore la distrugge); nullptr: quella generica di Windows. Gira sul thread dell'icona, non su quello dell'interfaccia: niente stato di una finestra (UI, tema)
+static const wchar_t* appTrayTip();             // trayAdd: il tooltip dell'icona (al massimo 127 caratteri; nullptr: nessuno); stesso thread, e il testo resta valido per tutto il processo (il motore lo rilegge a ogni nuovo tentativo e dopo un riavvio di Explorer)
+static void appTrayClick(int x, int y, bool right); // trayProc: il clic sull'icona (right: il tasto destro) nel punto dello schermo; sul thread della finestra dell'icona, che non è quello dell'interfaccia con trayStart (l'app passa il gesto al suo con un messaggio) e non deve aspettare niente (il menu a comparsa parte su un altro thread o in un altro processo; a un altro processo si dà il primo piano con AllowSetForegroundWindow: l'ultimo input è stato qui). Invio sull'icona la chiama due volte
+
 // Avvisi (core/notice.h)
 static void notice(const std::wstring& text, bool info, uint32_t icon = 0); // l'avviso nella barra di stato: l'app sa dove si mostra (noticeSet, drawNotice); icon: IC_* prima del testo
