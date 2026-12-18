@@ -3877,7 +3877,11 @@ aggiornamento").
     chiave, `--aggiorna-da=<cartella>`, exe senza firma, cartella mancante, server; chiavi di prova
     nello scratchpad, programma minimo con `/DPROVA_AGGIORNA`.
   - *Misurato* (18/12/2026, programma minimo MSVC, cartella su disco locale, exe di 547 KB):
-    controllo 5 ms, lettura di exe e firma 0,3 ms; da una condivisione di rete non misurato.
+    controllo 5 ms, lettura di exe e firma 0,3 ms. Da una condivisione di rete vera (`Z:` →
+    `\\127.0.0.1\prova`, `prove\rete.ps1`, exe di 619 KB): controllo 6–12 ms, lettura di exe e firma
+    32 ms, gli stessi esiti del disco locale. Da `\\192.0.2.1\prova`, che non risponde: il controllo
+    dura 21 s e finisce con l'errore (il programma minimo non ha finestra: che l'interfaccia non si
+    blocchi, il lavoro essendo su un thread, non è provato con z-f-dev).
 - **Prove:** `--aggiorna-da=<url>` usa un server locale (`<url>/releases.json`, o una cartella, sopra) al posto di GitHub,
   e il controllo parte dopo `UPD_DELAY_TEST` (2 s) anche in una finestra secondaria. Il server
   (`prove\aggiornamenti-prova.py`) fa le pagine come l'API, mette davanti Release di un'altra app

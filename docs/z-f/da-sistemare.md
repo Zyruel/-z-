@@ -123,3 +123,16 @@ Nessuna voce (18/12: le tre del gruppo F sono decise, D-033, D-034, D-035).
   di oggi. Da far includere il codice vero come `tabella-misura.cpp` (unity build con `ZF_NO_MAIN`),
   o da togliere se basta il confronto in finestra con F12 (check-up 113: "Vai a" 0,69 ms a tasto in
   System32 contro 0,73 della build del 10/12).
+
+- [ ] **`prove\aggiornamento-cartella.py`, il caso «server» a volte fallisce** (18/12, prompt 138): in
+  10 giri uguali, 4 volte «stato 5 (atteso 3)» con `errore di rete (codice 12030)` al download, sia con la
+  cartella di lavoro su `Z:` (`\\127.0.0.1\prova`, 2 giri su 6) sia su disco locale (2 su 4), mai gli
+  altri sei casi. Il server (`aggiornamenti-prova.py`) risponde bene a mano; sembra una corsa tra
+  l'avvio del server e la prova (il programma controlla la porta con una connessione e basta). Da
+  guardare prima di fidarsi di un esito «NO» di quel caso.
+- [ ] **Una cartella degli aggiornamenti su un server di rete che non risponde dice «manca releases.json»**
+  (18/12, prompt 138): `\\192.0.2.1\prova` → il controllo dura 21 s sul thread del lavoro (nessun blocco)
+  e poi l'avviso è «nella cartella degli aggiornamenti manca releases.json» (`fileGet`, `core/update.cpp`:
+  `ERROR_BAD_NETPATH` e `ERROR_BAD_NET_NAME` valgono «manca»). È un testo voluto per una condivisione
+  scritta male, ma per un server spento dice una cosa che non si sa; un testo che dica «non risponde» per
+  i codici di rete (`ERROR_NETWORK_UNREACHABLE`, `ERROR_BAD_NETPATH` dopo l'attesa) è da decidere.

@@ -9,6 +9,13 @@ comincia con la sua marca:
   aperta dalla prova li fa Claude con `Prova.trascina` e `Prova.explorer` (`finestre-prova.py`,
   prompt 137), a PC libero.
 - `(lavoro)`: serve una rete o un server veri (una condivisione, un NAS, un'unità di rete).
+  Un'unità di rete `Z:` vera sul PC stesso la dà `prove\rete.ps1` (prompt 138, 18/12: condivisione
+  SMB sul loopback, `su|cade|torna|giu`, un UAC per creare o togliere la condivisione, che accetta
+  Zyruel): le voci che chiedono solo un'unità di rete le prova Claude. Restano `(lavoro)` quelle che
+  vogliono un server che non risponde (attese di secondi: sul loopback la condivisione tolta dà
+  errore subito, e un'unità non si collega a un indirizzo che non risponde), il mouse vero sopra un
+  elemento (l'hover non resta con i messaggi), i dialoghi di Windows (Connetti, Ricollega…), una
+  condivisione lenta o una cartella del telefono.
 
 Le voci già marcate `(Zyruel)` o `(lavoro)` sono le originali; quelle a cui la marca è stata
 aggiunta il 9/12 sono dedotte da Claude dal testo (`(lavoro)` se nomina un server, un NAS o una
@@ -104,13 +111,13 @@ una cartella; la vista cambia dal controllo nella barra di stato; build MSVC sen
 - [ ] (Zyruel) Dopo il push: il `README.md` di suite su GitHub si legge bene (impaginazione, link, immagini).
 - [ ] (Zyruel) [da «Il motore: il menu con la casella di ricerca (prompt 122)»] In `build\motore-minimo.exe`, Ctrl+K: l'aspetto del menu con la casella di ricerca va bene. Poi la scelta sull'altezza che segue le voci (`locale/idee.md`).
 - [ ] (Zyruel, importante) [da «L'aggiornamento da una cartella (prompt 124)»] Al prossimo rilascio, il percorso reale da GitHub di [z]f e [z]t con il codice del 124 (non lanciare un rilascio solo per questo).
-- [ ] (lavoro) [da «L'aggiornamento da una cartella (prompt 124)»] Un aggiornamento da una cartella su una condivisione di rete vera: tempo e avviso se non risponde.
-
 ## Correzioni del controllo del rilascio 1.0.0-beta.14 (z-f-dev, dicembre 2026)
 
 - [ ] (lavoro) "Vai a" con la cartella aperta su un'unità di rete, con il server spento: scrivere
   `foto mare 2024` non blocca la lista, e un comando scritto dopo (`notepad`) ha la sua riga
-  "Esegui:" entro pochi secondi, non dopo decine.
+  "Esegui:" entro pochi secondi, non dopo decine. (Resta `(lavoro)`: su `Z:` → `\\127.0.0.1\prova`
+  la condivisione tolta dà errore subito (8 ms), non le attese di secondi, e un'unità collegata a
+  un server che non risponde non si crea: `net use` fallisce alla connessione.)
 
 ## Frame, messaggi, F12, cornice, GPU e finestre nel motore (prompt 078, z-f-dev, dicembre 2026)
 
@@ -273,11 +280,13 @@ barra di quel riquadro, non in quella dell'attivo, e sparisce alla scadenza; `Z:
 due volte, i file creati dopo il ritorno compaiono nel riquadro di sinistra senza attivarlo, anche
 uno creato più tardi senza toccare l'unità (l'osservatore è ripartito). Riprovato con il filtro per
 lettera: `Z:` tolta, arriva `Y:` (un'altra `subst`), poi torna `Z:`: i file nuovi compaiono nella
-lista e nell'anteprima di cartella del riquadro di sinistra, senza attivarlo. Registro pulito. Restano:
+lista e nell'anteprima di cartella del riquadro di sinistra, senza attivarlo. Registro pulito.
+Con una condivisione vera (`Z:` → `\\127.0.0.1\prova`, `prove\rete.ps1 cade` e `torna`, 18/12,
+prompt 138): il riquadro di sinistra non attivo non si blocca, `Z:` prende il glifo rosso in barra
+laterale senza avviso (voluto: la voce lo dice), con F5 la lista resta com'è; dopo `torna` non
+cambia niente da solo (Windows non segnala il ritorno), poi F5 o il clic nel riquadro rileggono la
+lista (compare il file creato nel frattempo) e il glifo sparisce. Restano:
 
-- [ ] (lavoro) Una cartella di rete mostrata da un riquadro non attivo, con la rete che cade e
-  torna: nessun blocco, e la lista si aggiorna quando si attiva il riquadro o con F5 (Windows non
-  segnala il ritorno di una condivisione; con `subst` riparte da solo, provato da Claude l'8/12, sopra).
 - [ ] (lavoro) Con 4 riquadri in Icone in cartelle di centinaia di immagini, il riquadro attivo si
   riempie per primo. Claude, 8/12: con 4 × 366 immagini finte da 3 MB (`griglia-prova.py`) e la
   finestra allargata di colpo, le miniature nuove arrivano in tutti e quattro entro circa 100 ms
@@ -454,10 +463,12 @@ Compilato senza avvisi con MSVC il 3/12 (DESIGN, "Menu contestuale"). Provate da
 il 4/12 sera: menu di un file (anche nello zip, che finisce con "Sposta nel Cestino" spento), di un
 preferito, di un percorso di rete; glifo di un preferito e di un percorso di rete che non
 rispondono (`prove\rete-prova.sh`, tolti subito dopo): "Ricollega…", separatore, "Togli dai
-preferiti"/"Elimina percorso di rete", menu sotto la riga. Resta:
-- [ ] (lavoro) "Disconnetti" nel menu del glifo di un'unità di rete che non risponde (provato il
-      18/12 con `Z:` su `\\127.0.0.1\C$`: nel menu della riga dell'unità è da solo tra separatori,
-      prima di Proprietà; il glifo rosso compare solo con un server che non risponde).
+preferiti"/"Elimina percorso di rete", menu sotto la riga. «Disconnetti» nel menu del glifo di
+un'unità di rete (18/12, prompt 138, `Z:` → `\\127.0.0.1\prova` con la condivisione tolta da
+`rete.ps1 cade`, glifo rosso in barra laterale): il menu della riga è Apri, Apri in nuova scheda,
+Ricollega…, Disconnetti, Proprietà; «Disconnetti» da solo tra separatori, prima di Proprietà.
+(Con la condivisione tolta l'errore è immediato; col server che non risponde il glifo è lo stesso
+stato, ma non si prova.)
 
 ## Profili: prompt 013 (z-f-dev, novembre 2026)
 
@@ -506,14 +517,16 @@ Un posto solo per "unità lenta?" (`slowPath`), "solo online?" (`onlineOnly`) e 
 
 (Il contesto e le altre prove di questa sezione sono in `da-verificare.md`, sotto lo stesso titolo.)
 
-- [ ] (lavoro) **un'unità di rete vera**: un'unità non raggiungibile non deve bloccare niente (il nome della condivisione provato il 18/12: `C$ (Z:)` per `\\127.0.0.1\C$`, senza il server, che per progetto sta nel tooltip: `netLabel`; Explorer dice `C$ (\\127.0.0.1) (Z:)`);
+- [ ] (lavoro) **un'unità di rete vera**: un'unità non raggiungibile non deve bloccare niente (il nome della condivisione provato il 18/12: `C$ (Z:)` per `\\127.0.0.1\C$`, senza il server, che per progetto sta nel tooltip: `netLabel`; Explorer dice `C$ (\\127.0.0.1) (Z:)`; con `Z:` → `\\127.0.0.1\prova` e la condivisione tolta (`rete.ps1 cade`) niente si blocca, errore subito, nome `prova (Z:)`. Resta il server che non risponde, con le attese di secondi, che il loopback non dà);
 
 ## Vista a griglia con miniature (0.19)
 
 (Il contesto e le altre prove di questa sezione sono in `da-verificare.md`, sotto lo stesso titolo.)
 
-- [ ] (lavoro) **Una cartella di foto vera del telefono** (HEIC, se hai il codec) e una **di rete**: le
-      miniature arrivano senza bloccare niente; uscendo dalla cartella di rete le altre restano veloci.
+- [ ] (lavoro) **Una cartella di foto vera del telefono** (HEIC, se hai il codec): le miniature
+      arrivano senza bloccare niente. (Quella di rete provata il 18/12, prompt 138: 607 file finti
+      di `griglia-prova.py` su `Z:\foto` → `\\127.0.0.1\prova`, Icone: miniature e anteprima già
+      a 150 ms, uscendo verso `C:\` tutto immediato, registro pulito.)
 - [ ] (Zyruel) **Scala 150%** (o un altro monitor): il riquadro e le miniature si rifanno alla misura nuova.
 - [ ] (Zyruel) **Da decidere:** l'aspetto (riquadri, nome su due righe, cartelle e icone a metà del
       riquadro, cursore) e i thread delle miniature (metà dei core, da 2 a 8), che per un attimo
