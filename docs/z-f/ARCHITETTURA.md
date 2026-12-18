@@ -497,6 +497,44 @@ avviso e F12: se un file di `core/` usa qualcosa di [z]f, non compila.
   alle prove: `prove\dev.bat --scala=1.75`, con le foto di `prove\riferimento.py` (come si usa lo dice la sua intestazione).
 - **Prove ripetibili** in `prove\` (avvio, tema all'avvio, istanza unica, dialoghi, appunti, zip,
   collegamenti, file solo online…), citate nelle aree che le usano; come si usano lo dice la skill `/prova`.
+- **Check-up del 18/12/2026** (prompt 113): le misure di riferimento delle aree più usate rifatte
+  sul ramo `dev-zf` (015e72d, `z-f-dev` MSVC, 100%, PC fermo, AMD Ryzen 9 7900, RTX 5070 Ti),
+  stesso programma e stesso modo della misura scritta. Soglia di segnalazione: oltre il 10% sul valore
+  scritto, ripetendo la misura se è rumorosa.
+
+  | Area | Misura | Scritta | Oggi | Scarto |
+  | --- | --- | --- | --- | --- |
+  | Avvio | contenuto (10/12, 10 giri) | 39,1 ms | 40,1 (4 × 10 giri: 37,8–43,0) | +2% |
+  | Avvio | primo fuoco | 9,3 ms | 9,5 (9,1–9,8) | +2% |
+  | Avvio | icone | 64,5 ms | 69,1 (68,1–75,6) | +7%, il rumore tra due giri della stessa build è ±7 ms |
+  | Frame | mediana (90%) in `--prova-avvio` | 0,06 ms (0,10) | 0,10 (0,13–0,14) | la build del 10/12 ricompilata oggi dà 0,09 (0,13): il 0,06 era di quel giorno |
+  | A riposo | memoria privata (17/12, 15 min) | 75,5–76,4 MB | 77,2–77,3 (3 min, 134 campioni) | +1% |
+  | A riposo | working set | 62,3–62,7 MB | 65,9–66,4 | +6% |
+  | A riposo | working set privato | 21,4–21,6 MB | 22,1–22,7 | +4% |
+  | A riposo | CPU | 0 | 0,09% di un core (massimo 1,2) | uguale |
+  | Cartelle enormi | albero di 3000 livelli, F5 (17/12) | +0,3 MB, +1 handle | +0,3 MB, +1 handle | uguale |
+  | Cartelle enormi | 100.000 voci: ordinare per Nome · Tipo | 43,3 · 50,4 ms | 29,1 · 32,6 | −33% · −35% |
+  | Cartelle enormi | 100.000 voci: filtro per nome · gruppi per Tipo | 1,21 · 3,81 ms | 0,71 · 2,73 | −41% · −28% |
+  | Cartelle enormi | 100.000 voci: Giù fino in fondo, Dettagli · con gruppi | 0,43 · 1,19 ms | 0,42 · 0,70 | uguale · −41% |
+  | Cartelle enormi | System32 (4.876 voci), frame preparazione | — | 0,24 ms (peggiore 0,81) | senza riferimento diretto |
+  | Griglia | 2.983 file in Icone grandi, avvio contro la build del 10/12 (8 giri) | contenuto 44,8 · frame 0,04 | 41,5 · 0,05 | entro il rumore |
+  | Anteprima | tokenizer JSON 252 KB · XML · Markdown 252 KB | 0,56 · 0,73 · 2,8 ms | 0,57 · 0,75 · 2,79 | uguale |
+  | "Vai a" | ricerca a ogni tasto, System32, "driv", contro la build del 10/12 (6 giri) | 0,73 ms | 0,69 | uguale; apertura 0,05 contro 0,07 |
+  | "Vai a" | caso peggiore sintetico (`vai-a-misura.cpp`), una ricerca · somma con 30 cartelle | 2,5–5,8 · 40–70 ms | 2,4–5,2 · 38–66 | uguale |
+
+  - **Nessuno scarto oltre il 10% in peggio:** niente voci o prompt nuovi per i tempi.
+  - **Le misure rifatte contro la build del 10/12** (ricompilata in un worktree) sono quelle
+    confrontabili in modo sicuro: stessa cartella, stesso PC, giri alternati. I numeri scritti, di
+    giorni e carichi diversi, vanno letti con ±7–10% di rumore (le righe della tabella da 100.000 voci
+    sono migliorate del 28–41% senza che il codice della tabella sia cambiato: la misura scritta era
+    di un altro momento del PC).
+  - **Non rifatto:** la prima schermata di miniature in Icone grandi (111–135 ms, 10/12: la prima
+    schermata di `griglia-prova.py` ora è fatta di cartelle), WinSxS e `C:\` (conta delle dimensioni, 6 s e
+    14,4 s), la memoria a [z]f ridotto a icona, le misure di F12 dell'anteprima di immagini e testo in
+    finestra, i 15 minuti a riposo (qui 3).
+  - **`vai-a-misura.cpp` è una copia del codice del 26/11:** `goto.cpp` è cambiato più volte da allora
+    (l'ultima il 18/12), quindi quella misura dice come va l'algoritmo di allora, non il codice di
+    oggi. Il confronto in finestra qui sopra è quello che vale.
 
 ## Avvio, finestra e rendering
 

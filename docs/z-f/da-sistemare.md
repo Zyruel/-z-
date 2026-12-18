@@ -112,3 +112,14 @@ Nessuna voce (18/12: le tre del gruppo F sono decise, D-033, D-034, D-035).
   del prompt 009): il mouse era sopra la finestra mentre compariva. Il gestore fa solo test di
   posizione in memoria; al riavvio nello stesso punto non si è ripetuto. Forse il primo
   caricamento del cursore di Windows: da guardare se torna.
+  **Torna (18/12, check-up 113):** 22 righe nel registro di quel giorno, 26–64 ms, e nelle tre
+  controllate subito dopo "prova avvio: primo fuoco" di un `--prova-avvio`, cioè senza mouse sopra la
+  finestra: l'ipotesi del cursore sopra la finestra non basta. Da guardare con F12 aperto e un
+  avvio normale (non `--prova-avvio`), per vedere se compare anche lì.
+
+- [ ] **`prove\vai-a-misura.cpp` è una copia del codice di `goto.cpp` del 26/11**: `foldText`,
+  `fuzzyScore`, `fuzzyRest`, `gotoChildPath`, `gotoTop` e il ciclo di `gotoSearchFuzzy` sono copiati, e
+  `goto.cpp` è cambiato dopo (ultima volta il 18/12, d809e70). Misura l'algoritmo di allora, non quello
+  di oggi. Da far includere il codice vero come `tabella-misura.cpp` (unity build con `ZF_NO_MAIN`),
+  o da togliere se basta il confronto in finestra con F12 (check-up 113: "Vai a" 0,69 ms a tasto in
+  System32 contro 0,73 della build del 10/12).
