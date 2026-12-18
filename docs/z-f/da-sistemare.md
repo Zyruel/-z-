@@ -124,15 +124,14 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
 - [ ] **Il launcher, prima che esca** (`/controllo` del rilascio 1.0.0-beta.14; nella versione
   pubblicata l'opzione è nascosta, `kIconAutoShown`):
   - `iconStart` (`launcher.cpp`) conta i giri da 10 ms invece del tempo: con `Sleep(10)` a passi di
-    15,6 ms aspetta circa 4,7 s invece di `ICON_WAIT_MS`; da fare come `forwardToRunning`
+    15,6 ms aspetta circa 4,7 s invece di `ui::TRAY_WAIT_MS` (era `ICON_WAIT_MS`, prompt 131); da fare come `forwardToRunning`
     (`GetTickCount64` e un passo in `theme.h`);
   - i commenti di `launcherPostMsg` e `iconMenu` dicono che con una finestra che non risponde si
     ripiega sul processo di solo menu, ma `PostMessageW` riesce anche verso una finestra ferma: il
     menu compare in ritardo. Correggere i commenti, o `SendMessageTimeout`;
   - l'ombra del menu è quella di Windows (`CS_DROPSHADOW`), DESIGN §7 dice quella di `drawPanel`:
     allineare il DESIGN o il codice (dubbio);
-  - `ICON_CALLBACK = WM_APP + 1` fuori da `messaggi.h`; il ramo `LCH_FILE` di `launcherAct` che
-    ripete `favOpenRun` (dubbi).
+  - il ramo `LCH_FILE` di `launcherAct` che ripete `favOpenRun` (dubbio).
 - [ ] **Piccole cose dal controllo del rilascio 1.0.0-beta.14** (c'erano già nella 1.0.0-beta.13,
   spostate nel motore o nell'app; dubbi):
   - numeri fuori da `theme.h`: l'attesa del vsync (100) e i passi dell'animazione (50, 16,7) in
@@ -427,8 +426,9 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
   `prove\uscita-prova.cpp` (pile dei thread dopo la chiusura), poi correggere.
 - [ ] **L'icona resta viva dopo i tentativi** (deciso da Zyruel il 10/12, prompt 057; motivo: deve
   comparire comunque, anche con un Explorer lento, senza aspettare il prossimo accesso). Oggi, se
-  all'accesso l'area di notifica non è pronta, l'icona riprova ogni `ICON_RETRY_MS` al massimo
-  `ICON_RETRY_MAX` volte e poi il processo esce (`iconAddRetry`, `launcher.cpp`). Da fare: finiti i
+  all'accesso l'area di notifica non è pronta, l'icona riprova ogni `ui::TRAY_RETRY_MS` al massimo
+  `ui::TRAY_RETRY_MAX` volte e poi il processo esce (`trayAddRetry`, `core/tray.cpp` dal prompt 131: la
+  modifica è del motore, quindi su `dev-core`; era `ICON_RETRY_*` e `iconAddRetry` in `launcher.cpp`). Da fare: finiti i
   tentativi a tempo il processo resta acceso e aspetta solo `TaskbarCreated` (nessuna CPU, circa
   1,7 MB); poi DESIGN §7 ("Launcher", la riga che dice "poi il processo esce"), ARCHITETTURA (il
   nuovo tentativo) e la prova di "uscita e rientro da Windows" in `prove/solo-zyruel.md`. Con

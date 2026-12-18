@@ -397,7 +397,7 @@ avviso e F12: se un file di `core/` usa qualcosa di [z]f, non compila.
 | `tooltip-extra.h` | i campi di [z]f nel tooltip del motore (`TooltipExtra`), i tipi (`TipKind`) e le informazioni del thread (`TipInfo`); prima di `core/tooltip.cpp` |
 | `core/tooltip.cpp` | il tooltip: stato (`Tooltip`, `T`, con `owner`), righe (`tipRow`, `InfoRows`), `tipShow`, `tipHide`, disegno; il tooltip che segue il mouse (`tipAllowed`, `tipTrack`: in [z]f `tipMouseMove`, `tooltip.cpp`); i tooltip della tabella (`TIP_TABLE_*`, sopra i `TipKind` di [z]f: `tableTipHeadAt`, solo in Dettagli, `tableTipSort`, `tableTipColFilter`, `tableTipFilter`); quello di ⚙ della barra laterale (`TIP_SIDE_OPTIONS`, `sidebarTipOptions`); i timer `TIMER_TIP`, `TIMER_TIP_INFO` (`tipOnTimer`, da `uiWndProc`; se aspettare le informazioni dal thread lo dice l'app con `appTipWait`). Dopo i moduli di [z]f che servono a `TooltipExtra` (`app.h` dichiara `tipHide` e `drawTooltip` per quelli prima) |
 | `core/popup.cpp` | il menu a comparsa: una finestra senza bordo con solo un menu, sul suo thread (`popupMenuRun`, `PopupMenuReq`, `PopupItem`), prende la tastiera e si chiude al clic fuori o con Esc; la scelta torna sul thread che chiama (`chosen`); device del processo o un WARP suo; `UI.popupWin` ferma i richiami dell'app; in fondo anche l'avviso a comparsa (`popupNoticeShow`: una finestra che non prende mai il fuoco, in basso a destra, sul suo thread). Dopo `core/loop.cpp`, `core/stato.cpp` e `core/notice.h` |
-| `core/tray.cpp` | l'icona nell'area di notifica: la finestra nascosta dei suoi messaggi, `Shell_NotifyIcon` e il nuovo tentativo, il riaggancio a `TaskbarCreated`, il clic e il tasto destro all'app con il punto dello schermo (`appTrayIcon`, `appTrayTip`, `appTrayClick`); `trayStart`/`trayStop` (un thread suo) in un processo con le sue finestre, `trayRun` per un processo con la sola icona, `trayFind`/`trayQuit` da un altro processo; uno dei due modi per app. Facoltativo: nient'altro lo chiama. Dopo `core/avvio.cpp` |
+| `core/tray.cpp` | l'icona nell'area di notifica: la finestra nascosta dei suoi messaggi, `Shell_NotifyIcon` e il nuovo tentativo, il riaggancio a `TaskbarCreated`, il clic e il tasto destro all'app con il punto dello schermo (`appTrayIcon`, `appTrayTip`, `appTrayClick`); `trayStart`/`trayStop` (un thread suo) in un processo con le sue finestre, `trayRun` per un processo con la sola icona, `trayFind`/`trayQuit` da un altro processo; uno dei due modi per app. Facoltativo: nient'altro del motore lo chiama. Dopo `core/avvio.cpp`. In [z]f lo usa il launcher: `trayRun` per `--icona` |
 | `core/stato.cpp` | lo stato del motore di una finestra: `coreStateNew` (caratteri, tooltip, `WinLive`, icone) e `coreStateFree` (code delle icone, oggetti GDI, device, icone della finestra, poi lo stato), chiamati da `winStateNew`/`winStateFree`; `stateDelete`. Dopo `core/tooltip.cpp` |
 | `tooltip.cpp` | tooltip di [z]f: che cosa c'è sotto il mouse (`tipTarget`), contenuto (`tipBuild`), informazioni lette su un thread (anche per l'anteprima) |
 | `preview.cpp` | pannello di anteprima: immagini (WIC), testo (con la selezione e la copia), testo formattato (JSON, XML, Markdown letto, anche lui con la selezione), cartelle come seconda lista (`ListPane`), informazioni; lettura e decodifica su un thread |
@@ -414,7 +414,7 @@ avviso e F12: se un file di `core/` usa qualcosa di [z]f, non compila.
 | `profiles.cpp` | profili: tutte le finestre, con riquadri, schede, anteprima e posto, salvate con un nome (`profili.txt`), apertura al posto delle finestre aperte o in finestre nuove, tendina nella barra del titolo (l'eliminazione con la conferma sul posto del motore: `profArmed`, id `CONFIRM_PROFILE`; una conferma rimasta da una tendina chiusa da fuori la toglie `profConfirmDrop`) |
 | `input.cpp` | tastiera, mouse, i messaggi della finestra che sono di [z]f (`appWndProc`, `appInput`, `appResized`, `appDpiChanged`) |
 | `main.cpp` | avvio, istanza unica, le finestre di [z]f (`winRun`); che cosa fa [z]f quando cambia il device (`appDeviceChanged`) |
-| `launcher.cpp` | il menu dei preferiti del launcher: le voci (`launcherBuild`, `launcherLook`) e la scelta con le sue azioni (`launcherAct`), nel menu a comparsa del motore (`core/popup.cpp`) su un thread suo, nel processo acceso o in un processo solo per il menu (`--menu=x,y`); in fondo il processo con la sola icona nell'area di notifica (`--icona`) |
+| `launcher.cpp` | il menu dei preferiti del launcher: le voci (`launcherFixed`, `launcherFavsRead`, `launcherLook`) e la scelta con le sue azioni (`launcherAct`), nel menu a comparsa del motore (`core/popup.cpp`) su un thread suo, nel processo acceso o in un processo solo per il menu (`--menu=x,y`); in fondo i richiami dell'icona nell'area di notifica (`appTrayIcon`, `appTrayTip`, `appTrayClick`: il processo con la sola icona, `--icona`, è `trayRun` del motore) e l'opzione che l'accende (`iconStart`, `iconStop`) |
 | `z-f.rc` / `z-f.ico` / `risorse.h` | risorse dell'exe: l'icona, disegnata da `strumenti\icona.py`; gli ID, in comune con `messaggi.h` |
 
 ## Misure e diagnostica
@@ -3159,35 +3159,36 @@ di comando.
     scrive o toglie la voce (`iconAutoSet`), poi `iconStart` o `iconStop`, e manda `WM_APP_ICONAUTO` a
     tutte le finestre (l'avviso solo a quella che l'ha chiesto, bit 1 di `lParam`; bit 2: l'icona non è
     partita, la voce c'è). Il flag si libera solo dopo l'attesa: `iconStart` aspetta la finestra
-    dell'icona (al massimo `ICON_WAIT_MS`; con l'icona già accesa non fa niente, il secondo avvio
-    uscirebbe dal mutex), `iconStop` manda `.icona-chiudi` e aspetta l'uscita del processo, che tiene
-    il mutex. Così due clic di fila non lasciano un'icona orfana.
+    dell'icona (`trayFind`, al massimo `ui::TRAY_WAIT_MS`; con l'icona già accesa non fa niente, il
+    secondo avvio uscirebbe dal mutex), `iconStop` è `trayQuit` del motore: manda `.icona-chiudi` e
+    aspetta l'uscita del processo, che tiene il mutex. Così due clic di fila non lasciano un'icona orfana.
   - **La build di prova** scrive in `HKCU\Software\z-f-dev\ProvaRun`, che Windows non legge:
     `z-f-dev.exe` si prova davvero senza toccare l'avvio di Windows (`kIconAutoTest`).
-  - **Misurato** (9/12/2026, `z-f-dev.exe`, voce del registro "icona all'avvio di Windows", scrive
-    sempre): accendere 23–25 ms (scrittura 6 ms più il processo che compare), spegnere 4 ms.
-- **Il nuovo tentativo dell'icona** (`iconAddRetry`): se `Shell_NotifyIcon(NIM_ADD)` non riesce (partita
-  dalla voce `Run`, l'area di notifica può non essere pronta; un `NIM_ADD` in timeout può aver
-  aggiunto l'icona lo stesso, e `NIM_MODIFY` lo dice) un timer riprova ogni `ICON_RETRY_MS` (3 s), al
-  massimo `ICON_RETRY_MAX` (20) volte, poi il processo esce; `TaskbarCreated` ricomincia da zero.
+  - **Misurato** (18/12/2026, `z-f-dev.exe`, voce del registro "icona all'avvio di Windows", scrive
+    sempre): accendere 16 ms (la scrittura e il processo che compare), spegnere 3,9 ms.
+- **Il nuovo tentativo dell'icona** (`trayAddRetry`, `core/tray.cpp`): se `Shell_NotifyIcon(NIM_ADD)` non
+  riesce (partita dalla voce `Run`, l'area di notifica può non essere pronta; un `NIM_ADD` in timeout può
+  aver aggiunto l'icona lo stesso, e `NIM_MODIFY` lo dice) un timer riprova ogni `ui::TRAY_RETRY_MS`
+  (3 s), al massimo `ui::TRAY_RETRY_MAX` (20) volte, poi il processo esce; `TaskbarCreated` ricomincia
+  da zero.
 
-- **Il processo dell'icona** (`launcher.cpp`, `iconRun`, chiamato da `wWinMain` subito dopo la
+- **Il processo dell'icona** (`trayRun`, `core/tray.cpp`, chiamato da `wWinMain` subito dopo la
   registrazione dei messaggi, prima di tema, Direct3D, thread di lavoro e cache): il mutex
-  `Local\z-f-icona` (un secondo avvio esce subito), una finestra nascosta di classe `kIconClass`
-  (`WS_POPUP` di primo livello e mai mostrata: una finestra solo messaggi non la trova `FindWindow`
-  di "Chiudi" e non riceve `TaskbarCreated`), `Shell_NotifyIcon` con l'icona piccola dell'exe
-  (`LoadImageW(ZF_ICON)` alla misura di `SM_CXSMICON`, dopo `enableDpiAwareness`), tooltip "[z]f"
-  (`NIF_SHOWTIP`) e `NOTIFYICON_VERSION_4`. Non usa lo stato di una finestra (`A`, `G`): il menu è
-  in un altro processo.
-  - **Il clic** (`iconWinProc`): `NIN_SELECT` (sinistro), `WM_CONTEXTMENU` (destro) e `NIN_KEYSELECT`
-    (tastiera) portano la posizione dello schermo in `wParam`; gli altri messaggi del mouse non
-    contano. `iconMenu`: con un [z]f acceso `launcherPostMsg` (`AllowSetForegroundWindow` e `.menu`
-    alla sua finestra, come `--menu=` che spedisce); se non c'è o non risponde,
-    `launcherSpawn("--menu=x,y", &h)`, che dà il primo piano al nuovo processo e ne tiene l'handle:
-    finché è vivo un altro clic (doppio clic, Invio che manda `NIN_SELECT` e `NIN_KEYSELECT`) non ne
-    avvia un secondo.
-  - **"Chiudi"** (`.icona-chiudi`, `g_msgIconQuit`) distrugge la finestra; `WM_DESTROY` toglie l'icona
-    (`NIM_DELETE`) e il processo esce. `TaskbarCreated` (Explorer riavviato) rimette l'icona.
+  `Local\z-f-icona` (un secondo avvio esce subito), una finestra nascosta di classe `z-f-icona`
+  (`WS_POPUP` di primo livello e mai mostrata: una finestra solo messaggi non la trova `FindWindow` di
+  "Chiudi" e non riceve `TaskbarCreated`), `Shell_NotifyIcon` con `NOTIFYICON_VERSION_4`.
+  - **I richiami** (`launcher.cpp`): `appTrayIcon` (`LoadImageW(ZF_ICON)` alla misura di `SM_CXSMICON`,
+    dopo `enableDpiAwareness`), `appTrayTip` ("[z]f", `NIF_SHOWTIP`) e `appTrayClick`. Non usano lo stato
+    di una finestra (`A`, `G`): il menu è in un altro processo. Restano qui anche `iconStart` e
+    `iconStop` dell'opzione; [z]f non usa `trayStart`/`trayStop` (le sue finestre non hanno un'icona).
+  - **Il clic** (`appTrayClick`, che il motore chiama per `NIN_SELECT`, `WM_CONTEXTMENU` e `NIN_KEYSELECT`
+    con la posizione dello schermo; sinistro e destro fanno lo stesso): `iconMenu`, con un [z]f acceso
+    `launcherPostMsg` (`AllowSetForegroundWindow` e `.menu` alla sua finestra, come `--menu=` che
+    spedisce); se non c'è o non risponde, `launcherSpawn("--menu=x,y", &h)`, che dà il primo piano al
+    nuovo processo e ne tiene l'handle: finché è vivo un altro clic (doppio clic, Invio che manda
+    `NIN_SELECT` e `NIN_KEYSELECT`) non ne avvia un secondo.
+  - **"Chiudi"** (`.icona-chiudi`, registrato dal motore) distrugge la finestra; `WM_DESTROY` toglie
+    l'icona (`NIM_DELETE`) e il processo esce. `TaskbarCreated` (Explorer riavviato) rimette l'icona.
   - **`d3d11.dll` a caricamento ritardato:** con l'importazione normale il processo dell'icona
     caricava `d3d11.dll` e `dxgi.dll` (non il driver) senza usarle. `build.bat` ha `/DELAYLOAD:d3d11.dll`
     e `wWinMain` la carica su un thread (`d3dPreloadStart`, `core/avvio.cpp`) in ogni avvio che apre
@@ -3197,11 +3198,11 @@ di comando.
     - *Misurato:* senza quel thread l'avvio normale peggiora (`prove\avvio-confronto.sh`, mediane
       del contenuto: +6 ms con il solo caricamento ritardato, perché Windows carica le importazioni
       normali in parallelo); con il thread la differenza sta nel rumore, −0,3 ms su 30 avvii.
-  - **Misurato** (9/12/2026, `z-f-dev.exe --icona`, PC fermo, `prove\memoria.ps1` e l'elenco dei
-    moduli): memoria privata 1,7 MB (1,8 con `d3d11.dll`), working set 11,4 MB (quasi tutto immagini
-    di sistema condivise), 4 thread, 148 handle, 25 moduli, nessuna DLL di Direct3D né del driver
-    (`shell32` e `windows.storage` arrivano con `Shell_NotifyIcon`); icona nell'area di notifica
-    21–26 ms dopo la creazione del processo (6 avvii).
+  - **Misurato** (18/12/2026, `z-f-dev.exe --icona` MSVC, PC fermo, 8 avvii, `prove\memoria.ps1` e
+    l'elenco dei moduli): icona nell'area di notifica 14,5–16 ms dopo la creazione del processo (25 ms il
+    primo, a freddo), memoria privata 1,6 MB, working set 10,3 MB, 4 thread, 133 handle, 24 moduli.
+    `d3d11.dll` e `dxgi.dll` non si caricano (`/DELAYLOAD` di `build.bat`, e `tray.cpp` non le chiama);
+    con zig sì. Gli stessi numeri del codice proprio del launcher (14,5–15,9 ms, 1,61 MB).
   - **L'aggiornamento non sa dell'icona:** il processo resta sull'exe di prima (`z-f.old.exe`, che
     `updCleanRun` non cancella finché l'icona vive) e `exePath()` dà il nome dell'exe all'avvio,
     cioè il nuovo exe: un clic lancia il [z]f nuovo con l'icona di prima.
@@ -3237,7 +3238,7 @@ di comando.
     processo è già aperto;
   - `.launcher` (wParam `LA_NEW` o `LA_OPTIONS`) apre una finestra nuova, anche con le opzioni
     (`winOpenNew(..., options)`);
-  - `.icona-chiudi` va alla finestra della classe dell'icona (`kIconClass`).
+  - `.icona-chiudi` va alla finestra dell'icona (`trayFind`, la classe `z-f-icona`), che è del motore (`trayQuit`).
 - **Le azioni** (`launcherAct`):
   - una cartella si consegna alla finestra più in alto (`copyDataSend`, la stessa `WM_COPYDATA` degli
     avvii da fuori); un file si apre con la sua app, come `favOpenRun` (`GetFileAttributes`, poi

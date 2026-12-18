@@ -97,13 +97,6 @@ constexpr int DS_REFILTER = 250;
 // campo del nome, FD_OK_WAIT per Apri/Salva (che entra nella cartella)
 constexpr int FD_POLL = 25, FD_WAIT_MAX = 3000, FD_SETTLE = 150;
 constexpr int FD_MSG_WAIT = 500, FD_OK_WAIT = 2000;
-// L'icona nell'area di notifica (--icona, launcher.cpp) partita all'accesso a Windows può trovare l'area non
-// ancora pronta: se non si aggiunge, riprova ogni ICON_RETRY_MS, al massimo ICON_RETRY_MAX volte (poi esce)
-constexpr int ICON_RETRY_MS = 3000;
-constexpr int ICON_RETRY_MAX = 20;
-// L'opzione "Icona di [z]f all'avvio di Windows" (integration.cpp) aspetta così al massimo che il processo
-// dell'icona compaia o finisca, prima di liberarsi per un nuovo clic (launcher.cpp, iconStart/iconStop)
-constexpr int ICON_WAIT_MS = 3000;
 
 // --- registro dei rallentamenti (z-f-log.txt, ms) -----------------------------------------
 constexpr double LOG_MENU = 50;    // menu completo della shell e suoi comandi, sul loro thread (costano sempre: si segna solo se esagera)

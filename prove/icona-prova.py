@@ -27,7 +27,7 @@ if len(sys.argv) < 2 or sys.argv[1] not in ("clic", "destro", "chiudi", "taskbar
     print(__doc__)
     sys.exit(1)
 
-h = u.FindWindowW("z-f-dev-icona", None)  # classe di kIconClass con ZF_ID della build di prova
+h = u.FindWindowW("z-f-dev-icona", None)  # classe dell'icona (kTrayClass, core/tray.cpp) con ZF_ID della build di prova
 print("finestra dell'icona:", hex(h) if h else "NON TROVATA")
 if not h:
     sys.exit(1)

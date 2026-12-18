@@ -581,15 +581,15 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
         else if (!wcscmp(argv[i], L"--principale")) principal = true; // il processo principale che si riapre
         else if (!wcsncmp(argv[i], L"--profilo=", 10)) s.profile = argv[i] + 10; // profiles.cpp, profileFind
         else if (!wcsncmp(argv[i], L"--finestra=", 11)) placeParse(argv[i] + 11, s);
-        else if (!wcsncmp(argv[i], L"--aggiorna-da=", 14)) U.base = argv[i] + 14; // prova: server locale invece di GitHub
+        else if (!wcsncmp(argv[i], L"--aggiorna-da=", 14)) U.base = argv[i] + 14; // prova: un server locale o una cartella invece di GitHub
         if (argv[i][0] == L'-' && argv[i][1] == L'-') newWindow = true; // --new-window, --gpu=..., prove
         else resolveStartArg(argv[i], s.start, s.select);
     }
     g_msgMenu = RegisterWindowMessageW(ZF_ID L".menu");
     g_msgLaunch = RegisterWindowMessageW(ZF_ID L".launcher");
-    g_msgIconQuit = RegisterWindowMessageW(ZF_ID L".icona-chiudi");
     // Il processo dell'icona prima di tutto il resto: niente tema, Direct3D, thread di lavoro, cache
-    if (iconOnly) return iconRun(inst);
+    // (trayRun, core/tray.cpp: l'icona, il tooltip e il clic sono i richiami appTray* di launcher.cpp)
+    if (iconOnly) return trayRun();
     // Un [z]f acceso fa lui il menu o le opzioni (una finestra in più nel suo processo): qui si chiede e
     // si esce, prima di creare finestre o D3D. Spento, il menu è questo processo, con WARP; le opzioni un
     // avvio normale

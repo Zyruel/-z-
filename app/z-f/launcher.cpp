@@ -8,10 +8,8 @@
 // menu (--menu=x,y, senza altre finestre: wWinMain, sul thread principale). Cartelle, nuova finestra e
 // opzioni vanno a una finestra di un [z]f acceso, o a un [z]f normale avviato qui (il processo del menu
 // non diventa il principale: il principale ha l'avvio grafico ibrido). Questo file sta dopo main.cpp: usa
-// le sue finestre. In fondo, il processo dell'icona nell'area di notifica (--icona, iconRun), che apre il
-// menu in uno di questi due modi.
-
-static const wchar_t kIconClass[] = ZF_ID L"-icona"; // la finestra del processo dell'icona (--icona)
+// le sue finestre. In fondo, i richiami dell'icona nell'area di notifica (--icona, trayRun del motore,
+// core/tray.cpp), che apre il menu in uno di questi due modi.
 
 // Cosa si è scelto, da eseguire a finestra chiusa (launcherAct)
 enum { LCH_NONE, LCH_FOLDER, LCH_FILE, LCH_NEW, LCH_OPTIONS, LCH_QUIT };
@@ -243,76 +241,35 @@ static void winOpenMenu(int x, int y) {
 
 // --- l'icona -----------------------------------------------------------------------------------
 
-// Il processo che tiene l'icona nell'area di notifica (--icona, DESIGN §7, "Launcher"): una finestra nascosta e
-// Shell_NotifyIcon, nient'altro. Niente tema, niente Direct3D, niente thread di lavoro, niente cache:
-// sta acceso tutto il giorno. Non usa lo stato di una finestra (A, G…): chi lo usa è il menu, che è in
-// un altro processo. Ce n'è uno solo (mutex Local\z-f-icona); la finestra è di primo livello (mai
-// mostrata) e non "solo messaggi": FindWindow di "Chiudi" e il TaskbarCreated di Explorer non
-// arrivano a una finestra solo messaggi
-enum { ICON_CALLBACK = WM_APP + 1, ICON_ID = 1 };
-static NOTIFYICONDATAW g_iconNid;
-static UINT g_msgTaskbar = 0;        // "TaskbarCreated": Explorer si è riavviato e l'area di notifica è nuova
-static HANDLE g_iconMenuProc = nullptr; // il processo di solo menu partito da qui, finché è vivo
-static int g_iconTries = 0;          // tentativi di aggiungere l'icona non riusciti di fila (ICON_RETRY_MS)
-enum { ICON_RETRY_TIMER = 1 };
+// Il processo che tiene l'icona nell'area di notifica (--icona, DESIGN §7, "Launcher") è trayRun del
+// motore (core/tray.cpp, da wWinMain). Qui restano i tre richiami (l'icona, il tooltip, il clic) e
+// l'opzione che lo accende e lo spegne. Sta acceso tutto il giorno senza lo stato di una finestra
+// (A, G…): chi lo usa è il menu, che è in un altro processo
+static HANDLE g_iconMenuProc = nullptr; // il processo di solo menu partito da qui, finché è vivo (thread dell'icona)
 
 // Dall'opzione "Icona di [z]f all'avvio di Windows" (integration.cpp, su un thread): accesa avvia l'icona
 // subito, spenta la toglie. Entrambe aspettano che sia fatto (finestra comparsa, processo finito, al
-// massimo ICON_WAIT_MS): l'opzione si libera solo dopo, così un secondo clic non trova il processo a
+// massimo ui::TRAY_WAIT_MS): l'opzione si libera solo dopo, così un secondo clic non trova il processo a
 // metà (una finestra non ancora creata che "Chiudi" non vede, il mutex ancora tenuto da quello che esce)
 static bool iconStart() {
-    if (FindWindowW(kIconClass, nullptr)) return true; // già accesa
+    if (trayFind()) return true; // già accesa
     if (!launcherSpawn(L"--icona")) return false;
-    for (int t = 0; t < ui::ICON_WAIT_MS; t += 10) {
-        if (FindWindowW(kIconClass, nullptr)) return true;
+    for (int t = 0; t < ui::TRAY_WAIT_MS; t += 10) {
+        if (trayFind()) return true;
         Sleep(10);
     }
     return false; // intanto può ancora comparire; chi chiama lo dice
 }
 
-static void iconStop() {
-    HWND ic = FindWindowW(kIconClass, nullptr);
-    if (!ic) return;
-    DWORD pid = 0;
-    GetWindowThreadProcessId(ic, &pid);
-    HANDLE p = pid ? OpenProcess(SYNCHRONIZE, FALSE, pid) : nullptr;
-    PostMessageW(ic, g_msgIconQuit, 0, 0);
-    if (p) { WaitForSingleObject(p, ui::ICON_WAIT_MS); CloseHandle(p); } // il mutex lo libera l'uscita del processo
+static void iconStop() { trayQuit(); } // aspetta l'uscita del processo, che libera il mutex
+
+// L'icona piccola dell'exe (app\z-f\z-f.rc) alla misura che dice il motore; nuova a ogni chiamata, il
+// motore la distrugge. Il modulo dell'exe, non g_inst: wWinMain non l'ha ancora messo (trayRun è prima)
+static HICON appTrayIcon(int size) {
+    return (HICON)LoadImageW(GetModuleHandleW(nullptr), MAKEINTRESOURCEW(ZF_ICON), IMAGE_ICON, size, size, 0);
 }
 
-// L'icona nell'area di notifica (e ancora, dopo un riavvio di Explorer). L'icona piccola dell'exe
-// (app\z-f\z-f.rc) alla misura dello schermo; la versione 4 dà la posizione del clic sullo schermo. false se
-// Windows non la prende (all'accesso l'area di notifica può non essere ancora pronta)
-static bool iconAdd(HWND hwnd) {
-    NOTIFYICONDATAW& n = g_iconNid;
-    if (n.hIcon) DestroyIcon(n.hIcon);
-    n = {};
-    n.cbSize = sizeof(n);
-    n.hWnd = hwnd;
-    n.uID = ICON_ID;
-    n.uFlags = NIF_ICON | NIF_MESSAGE | NIF_TIP | NIF_SHOWTIP;
-    n.uCallbackMessage = ICON_CALLBACK;
-    n.hIcon = (HICON)LoadImageW(g_inst, MAKEINTRESOURCEW(ZF_ICON), IMAGE_ICON, GetSystemMetrics(SM_CXSMICON),
-                                GetSystemMetrics(SM_CYSMICON), 0);
-    if (!n.hIcon) n.hIcon = LoadIconW(nullptr, IDI_APPLICATION); // condivisa: DestroyIcon non la tocca; meglio un'icona qualunque che un clic su uno spazio vuoto
-    wcscpy(n.szTip, L"[z]f");
-    // Un NIM_ADD andato in timeout può aver aggiunto l'icona lo stesso: NIM_MODIFY riesce solo se c'è
-    if (!Shell_NotifyIconW(NIM_ADD, &n) && !Shell_NotifyIconW(NIM_MODIFY, &n)) {
-        hitchLog("icona del launcher: non si aggiunge", GetLastError(), 0);
-        return false;
-    }
-    n.uVersion = NOTIFYICON_VERSION_4;
-    Shell_NotifyIconW(NIM_SETVERSION, &n);
-    return true;
-}
-
-// iconAdd con il suo nuovo tentativo: se non riesce, un timer ci riprova (ICON_RETRY_MAX volte, poi il
-// processo esce: senza icona non serve a niente, e la voce Run lo riavvia al prossimo accesso)
-static void iconAddRetry(HWND hwnd) {
-    if (iconAdd(hwnd)) { KillTimer(hwnd, ICON_RETRY_TIMER); g_iconTries = 0; return; }
-    if (++g_iconTries > ui::ICON_RETRY_MAX) { DestroyWindow(hwnd); return; }
-    SetTimer(hwnd, ICON_RETRY_TIMER, ui::ICON_RETRY_MS, nullptr);
-}
+static const wchar_t* appTrayTip() { return ZF_NAME; }
 
 // Il clic sull'icona, in (x, y) dello schermo: il menu. Un [z]f acceso lo apre lui, in una finestra in
 // più (g_msgMenu, come --menu=x,y); spento, parte un processo di solo menu. Finché quel processo è vivo
@@ -332,52 +289,6 @@ static void iconMenu(int x, int y) {
     launcherSpawn(arg, &g_iconMenuProc);
 }
 
-static LRESULT CALLBACK iconWinProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
-    if (msg == ICON_CALLBACK) {
-        // Versione 4: il clic sinistro è NIN_SELECT, il destro WM_CONTEXTMENU, la tastiera NIN_KEYSELECT; gli
-        // altri messaggi del mouse (anche i WM_*BUTTONUP) arrivano ancora e non contano
-        switch (LOWORD(lp)) {
-        case NIN_SELECT: case NIN_KEYSELECT: case WM_CONTEXTMENU:
-            iconMenu(GET_X_LPARAM(wp), GET_Y_LPARAM(wp));
-            break;
-        }
-        return 0;
-    }
-    if (msg == g_msgTaskbar && msg) { g_iconTries = 0; iconAddRetry(hwnd); return 0; }
-    if (msg == WM_TIMER && wp == ICON_RETRY_TIMER) { iconAddRetry(hwnd); return 0; }
-    if (msg == g_msgIconQuit && msg) { DestroyWindow(hwnd); return 0; } // "Chiudi" del menu
-    if (msg == WM_DESTROY) {
-        Shell_NotifyIconW(NIM_DELETE, &g_iconNid);
-        PostQuitMessage(0);
-        return 0;
-    }
-    return DefWindowProcW(hwnd, msg, wp, lp);
-}
-
-// Il processo dell'icona, da wWinMain (--icona): 0 se ha vissuto e ha finito ("Chiudi", o
-// iconAddRetry che ha rinunciato), 1 se non è partito
-static int iconRun(HINSTANCE inst) {
-    // Una sola icona: un secondo avvio (l'opzione, Windows all'accesso) esce subito
-    HANDLE mx = CreateMutexW(nullptr, FALSE, L"Local\\" ZF_ID L"-icona");
-    if (!mx) { hitchLog("icona del launcher: non parte (mutex)", GetLastError(), 0); logFlush(); return 1; }
-    if (GetLastError() == ERROR_ALREADY_EXISTS) return 0;
-    enableDpiAwareness(); // senza, l'icona piccola è quella a 96 dpi, ingrandita da Explorer
-    g_inst = inst;
-    g_msgTaskbar = RegisterWindowMessageW(L"TaskbarCreated");
-    WNDCLASSEXW wc = {};
-    wc.cbSize = sizeof(wc);
-    wc.lpfnWndProc = iconWinProc;
-    wc.hInstance = inst;
-    wc.lpszClassName = kIconClass;
-    RegisterClassExW(&wc);
-    HWND hwnd = CreateWindowExW(WS_EX_TOOLWINDOW, kIconClass, L"[z]f", WS_POPUP, 0, 0, 0, 0, nullptr, nullptr, inst, nullptr);
-    if (!hwnd) { hitchLog("icona del launcher: non parte (finestra)", GetLastError(), 0); logFlush(); return 1; } // il processo finisce: il thread del registro non farebbe in tempo
-    iconAddRetry(hwnd);
-#ifdef ZF_DEV
-    hitchLog("icona del launcher: pronta", 0, processAgeMs()); // dalla creazione del processo; solo in prova, a ogni avvio
-#endif
-    MSG m;
-    while (GetMessageW(&m, nullptr, 0, 0) > 0) { TranslateMessage(&m); DispatchMessageW(&m); }
-    logFlush(); // l'ultima riga ("non si aggiunge", se ha rinunciato) prima che il processo finisca
-    return 0;
-}
+// Il clic (sinistro, destro o tastiera) arriva dal motore sul thread dell'icona, senza aspettare: il menu
+// parte in un altro thread o in un altro processo. Sinistro e destro aprono lo stesso menu
+static void appTrayClick(int x, int y, bool) { iconMenu(x, y); }

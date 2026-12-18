@@ -1092,7 +1092,7 @@ Preferiti ˅ │[←][→][↑]… › Projects [☆]│[←][→][↑] … › 
     avvio esce subito). Il tooltip è "[z]f". Un clic, col tasto sinistro o col destro, apre il menu;
     un clic mentre il menu sta partendo non ne apre un secondo. Se Explorer si riavvia l'icona
     ricompare da sola; se all'accesso a Windows l'area di notifica non è ancora pronta, riprova ogni
-    `ICON_RETRY_MS`, al massimo `ICON_RETRY_MAX` volte, poi il processo esce.
+    `ui::TRAY_RETRY_MS`, al massimo `ui::TRAY_RETRY_MAX` volte, poi il processo esce.
   - **Si accende** solo con l'opzione "Icona di [z]f all'avvio di Windows" (spenta di predefinito,
     nella sezione Avvio e aggiornamenti del pannello delle opzioni, sopra): accenderla scrive la voce
     `Run` di Windows e avvia subito l'icona, spegnerla toglie la voce e l'icona. "Chiudi" nel menu

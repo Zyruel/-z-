@@ -158,6 +158,11 @@ acceso, "Chiudi" che fa uscire il processo, il secondo `--icona` che esce, memor
   quando l'ultimo programma attivo era un altro (`AllowSetForegroundWindow` dall'icona, e per il
   processo solo menu `launcherSpawn(…, &h)`). Con `--menu=` da Bash ha funzionato; dal clic dipende
   da chi ha l'ultimo input.
+- [ ] (Zyruel) Dopo il prompt 131 l'icona è quella del motore (`core/tray.cpp`, stessa classe, stesso
+  mutex, stesso messaggio "Chiudi"): con `build\z-f-dev.exe --icona` è nitida a 175% come prima, il
+  tooltip dice "[z]f" e il clic vero apre il menu. Provato da Claude con messaggi (clic, doppio clic,
+  destro, `TaskbarCreated`, "Chiudi", un secondo `--icona`, l'opzione accesa e spenta), a 100%: non l'ha
+  vista a occhio.
 - [ ] (Zyruel) Il doppio clic sull'icona non apre e richiude il menu, né ne apre due; un clic
   sull'icona a menu aperto lo chiude e il rilascio non lo riapre (dal 127 il motore tiene un menu per
   volta, `g_popupOpen`, che torna a 0 prima della scelta). Con [z]f spento: un clic mentre il processo del menu sta partendo non ne avvia un secondo.
@@ -183,9 +188,10 @@ icona (0,14 ms), registro pulito. Servono a te, sul registro vero (`z-f.exe`):
   accesa a ogni avvio di Windows". `reg query HKCU\Software\Microsoft\Windows\CurrentVersion\Run /v z-f`
   dà `"…\z-f.exe" --icona`. Spegnila: l'icona sparisce, la voce non c'è più.
 - [x] (Zyruel) Acceso, esci da Windows e rientra (o riavvia): l'icona c'è da sola, anche con `z-f.exe`
-  chiuso, e un clic apre il menu. Se all'accesso l'icona manca, guarda `build\z-f-log.txt`: "icona del
-  launcher: non si aggiunge" dice che l'area di notifica non era pronta; riprova ogni 3 secondi per un
-  minuto (`ICON_RETRY_MS`, `ICON_RETRY_MAX`).
+  chiuso, e un clic apre il menu. Se all'accesso l'icona manca, guarda `build\z-f-log.txt`: "icona
+  nell'area di notifica: non si aggiunge" (fino al prompt 131 "icona del launcher: non si aggiunge")
+  dice che l'area di notifica non era pronta; riprova ogni 3 secondi per un minuto
+  (`ui::TRAY_RETRY_MS`, `ui::TRAY_RETRY_MAX`).
 - [x] (Zyruel) "Chiudi" nel menu con l'opzione accesa: l'icona sparisce, l'interruttore resta acceso, e
   torna al prossimo accesso.
 - [x] (Zyruel) Con la voce che punta a un altro eseguibile (`z-f-dev.exe` nella tua, o un exe spostato)

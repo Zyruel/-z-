@@ -610,8 +610,8 @@ static HANDLE g_instanceMutex = nullptr;
 static UINT g_msgSeparate = 0;
 // Messaggi registrati del launcher, tra l'icona (--icona), il menu e il processo principale (launcher.cpp):
 // "apri il menu a (x, y)" a una finestra del processo principale (lParam: le coordinate dello
-// schermo, MAKELPARAM), "comando del menu" (wParam: LA_*) e "toglila" all'icona
-static UINT g_msgMenu = 0, g_msgLaunch = 0, g_msgIconQuit = 0;
+// schermo, MAKELPARAM) e "comando del menu" (wParam: LA_*). "Toglila" all'icona è del motore (trayQuit)
+static UINT g_msgMenu = 0, g_msgLaunch = 0;
 enum { LA_NEW = 1, LA_OPTIONS };  // wParam di g_msgLaunch: una finestra nuova, una finestra con le opzioni aperte
 
 // Funzioni usate prima della loro definizione (l'ordine dei moduli è in z-f.cpp)
@@ -733,9 +733,8 @@ static void thPaneClosed(uint32_t paneId);           // thumbs.cpp: un riquadro 
 static void winOpenNew(const std::wstring& path, const std::wstring& select = std::wstring(), const RECT* place = nullptr, bool thisPc = false, bool options = false); // main.cpp: un'altra finestra nello stesso processo (thisPc: path vuoto vuol dire Questo PC, non la cartella utente; options: col pannello delle opzioni aperto)
 static int launcherMenuOnly(int x, int y);          // launcher.cpp: il menu del launcher a (x, y) dello schermo nel processo partito solo per lui (--menu=), sul thread principale, fino alla scelta eseguita; 0 se è vissuto, 1 se non è partito
 static bool launcherPostMsg(UINT msg, WPARAM wp, LPARAM lp); // launcher.cpp: un messaggio registrato (g_msgMenu, g_msgLaunch) alla finestra del processo principale; false se non c'è o non risponde
-static int iconRun(HINSTANCE inst);              // launcher.cpp: il processo con la sola icona (--icona), da wWinMain; 0 se ha vissuto, 1 se non è partito
-static bool iconStart();                         // launcher.cpp: avvia il processo dell'icona e aspetta che compaia (false se non parte); solo da un thread
-static void iconStop();                          // launcher.cpp: manda "Chiudi" al processo dell'icona, se c'è, e aspetta che finisca; solo da un thread
+static bool iconStart();                         // launcher.cpp: avvia il processo dell'icona (--icona, trayRun del motore) e aspetta che compaia (false se non parte); solo da un thread
+static void iconStop();                          // launcher.cpp: chiede al processo dell'icona di chiudersi (trayQuit), se c'è, e aspetta che finisca; solo da un thread
 static void launcherCommand(int action);            // launcher.cpp: un comando del menu del launcher arrivato a una finestra del processo principale (LA_*)
 static void winOpenMenu(int x, int y);               // launcher.cpp: il menu del launcher (menu a comparsa del motore, su un thread suo) in questo processo, a (x, y) dello schermo
 static void restartOpenRest();                       // main.cpp: dopo un aggiornamento, un crash o con un profilo, le altre finestre (A.restartRest)

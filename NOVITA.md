@@ -36,6 +36,9 @@ meglio o in modo diverso) e **Correzioni** (errori sistemati). Una parte senza v
   utente, un disco di dati) un core del processore restava al 100% anche a [z]f fermo. Ora la
   rilettura per un file che cambia conta solo le cartelle nuove; i totali già contati si rinnovano
   quando lo chiedi: F5, entrando di nuovo nella cartella, il tooltip.
+- **L'icona vicino all'orologio usa il codice comune della suite:** come il menu dei preferiti, ora è
+  del motore e non più di [z]f soltanto, così le altre app non la riscrivono. Non cambia niente
+  per chi la usa: stesso clic, stesso menu, stesso tempo di comparsa (15 ms) e stessa memoria (1,6 MB).
 
 ### Correzioni
 
