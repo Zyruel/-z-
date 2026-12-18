@@ -1,5 +1,5 @@
 # 134 · Motore: i «nit» dell'icona nell'area di notifica (130)
-Stato: pronto · Dopo: — (il 133 è chiuso) · In parallelo con: — · Esecuzione: Sonnet, sforzo alto · Ramo: dev-core, in `-z-\.claude\worktrees\core`
+Stato: in corso · Dopo: — (il 133 è chiuso) · In parallelo con: — · Esecuzione: Sonnet, sforzo alto · Ramo: dev-core, in `-z-\.claude\worktrees\core`
 
 ## Obiettivo
 I difetti minori lasciati dalla revisione del 130 in `core/tray.cpp` e nella sua prova sono corretti,
