@@ -1,8 +1,8 @@
 // Il menu a comparsa: una finestra senza cornice, in un punto dello schermo, che mostra solo un menu
 // (stesso pannello e stesse voci del menu della suite, core/menu.cpp), prende la tastiera e si chiude
 // con un clic fuori, con Esc o quando un'altra finestra passa davanti. È la finestra del launcher di [z]f
-// (app/z-f/launcher.cpp, menuWinRun) portata nel motore, così un'app fuori dalla suite che ha un'icona
-// nell'area di notifica non la rifà da sé (docs/core/DESIGN.md §7, "Menu a comparsa"). Qui sta anche
+// (app/z-f/launcher.cpp), così un'app fuori dalla suite che ha un'icona nell'area di notifica non la
+// rifà da sé (docs/core/DESIGN.md §7, "Menu a comparsa"). Qui sta anche
 // l'avviso a comparsa (in fondo: popupNoticeShow), l'altra finestra del motore fuori da quelle dell'app,
 // che non prende mai il fuoco ("Avviso a comparsa").
 //
@@ -527,6 +527,9 @@ static int popupLive(PopupMenuReq& req) {
     themeWindow(UI.hwnd);
     popupFrame(UI.hwnd);
     UI.viewWnd = createView(UI.hwnd);
+    // La classe della figlia è quella di winClassRegister, col fondo del tema di quel momento: un tema
+    // messo dopo (un processo solo menu) darebbe un lampo del colore sbagliato prima del primo frame
+    SetClassLongPtrW(UI.viewWnd, GCLP_HBRBACKGROUND, (LONG_PTR)themeBrush());
     UI.scale = popupScale(UI.hwnd);
     UI.animations = req.animations;
     if (req.fontPx > 0) F.px = req.fontPx;
