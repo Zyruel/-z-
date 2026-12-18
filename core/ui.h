@@ -40,6 +40,19 @@ struct PopupMenu : MenuExtra {
     int first = 0, visible = 0;
     float allH = 0, lastPageH = 0;
     float iconW = 0;
+    // Con la casella di ricerca (DESIGN comune, "Menu con ricerca"). search e maxRows sono una richiesta
+    // dell'app per il menu che sta per aprire: li scrive prima di menuPlace, che li legge e li azzera (un
+    // menu dopo non la eredita). searching: la casella c'è nel menu aperto. Con la casella shown ha gli
+    // indici in items delle voci che restano (in ordine di items): first, visible, e le posizioni di cui
+    // parlano le funzioni di menu.cpp, sono posizioni in shown; hot, items, paths e vals restano indici di
+    // items, come per l'app. maxRows: quante voci si vedono prima che scorra (0: quante ne stanno nella
+    // finestra, o ui::MENU_SEARCH_ROWS con la casella)
+    bool search = false, searching = false;
+    int maxRows = 0;
+    TextField field;
+    std::wstring query;      // il testo della casella senza maiuscole (menuQueryChanged)
+    std::vector<int> shown;
+    float top = 0;           // dal bordo alto del menu alla prima voce: vpad, o la casella e il margine sotto
 };
 
 // La conferma sul posto (docs/core/DESIGN.md §7, "Conferma sul posto"): al posto di una finestra di
@@ -55,9 +68,13 @@ struct Confirm { int id = -1; };
 struct Sidebar {
     bool visible = true;        // barra_laterale
     float width = ui::SIDE_W;   // larghezza scelta, px a scala 100% (barra_laterale_larghezza)
-    float w = 0;                // larghezza mostrata, il bordo compreso (l'ultima colonna); 0: nascosta
+    float w = 0;                // larghezza occupata, il bordo compreso (l'ultima colonna): la barra, o la banda se nascosta e l'app ha le opzioni; 0 se non c'è niente
     float top = 0, bottom = 0;  // dall'alto della barra al fondo
+    float listBottom = 0;       // dove finiscono le voci: bottom, o sopra la barra in fondo (opts)
     float itemH = 0, maxW = 0;  // altezza di una voce; larghezza massima adesso (sidebarMaxW)
+    bool opts = false;          // l'app ha le opzioni (sidebarLayout): la barra ha ⚙ in fondo e, nascosta, lascia la banda
+    bool optsHot = false;       // il mouse è su ⚙ (sidebarOptionsHover)
+    HoverFade optsFade;         // il fondo di ⚙ sotto il mouse entra in dissolvenza (indice 0)
     float scroll = 0;           // scorrimento del contenuto (px)
     int hover = -1;             // elemento sotto il mouse, con gli indici dell'app
     HoverFade fade;             // il fondo della voce sotto il mouse entra in dissolvenza (DESIGN §5)
@@ -71,6 +88,8 @@ struct UiState {
     HWND viewWnd = nullptr;   // finestra figlia su cui disegna la swapchain corrente
     HINSTANCE inst = nullptr;
     bool menuWin = false;     // la finestra è solo un menu (in [z]f quello del launcher): disegna solo il menu, niente lista né barre
+    bool popupWin = false;    // è una finestra a comparsa del motore (core/popup.cpp: il menu, con menuWin, o l'avviso, con noticeWin): il suo thread non ha lo stato dell'app, quindi il motore non ne chiama i richiami (appFrameBegin, appMenuExec…)
+    bool noticeWin = false;   // è l'avviso a comparsa (popupWin e non menuWin): il frame disegna popupNoticeDraw, niente menu né app
 
     // Scala e tema
     float scale = 1.0f;
@@ -104,7 +123,7 @@ struct UiState {
     double warpDevMs = 0, warpSwapMs = 0, switchAt = 0, switchCost = 0;
 
     // Tempi del frame e F12
-    double frameMs = 0;
+    double frameMs = 0; // tempo trascorso per preparare il frame (render), non la CPU del thread
     double execMs = 0, presentMs = 0, execMax = 0; // misurati solo con F12 aperto
     double gpuMs = 0, gpuMax = 0, prepMax = 0, presentMax = 0;
     double ctxWaitMs = 0, ctxWaitMax = 0; // attesa del contesto D3D, preso da un'altra finestra (render)

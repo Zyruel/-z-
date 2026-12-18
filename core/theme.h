@@ -40,7 +40,6 @@
     X(C_SEL_HOVER,      rgba(0x23, 0x4a, 0x6b),            rgba(0xbb, 0xdb, 0xf4))         /* selezionato e sotto il mouse */ \
     X(C_SEL_EDGE,       rgba(0x3a, 0x8e, 0xd0),            rgba(0x00, 0x78, 0xd4))         /* cursore da tastiera */ \
     X(C_SEL_TEXT,       rgba(0x2a, 0x5f, 0x93),            rgba(0x99, 0xc9, 0xef))         /* selezione dentro una casella di testo, e nel testo dell'anteprima che ha la tastiera */ \
-    X(C_MARQUEE,        rgba(0x3a, 0x8e, 0xd0, 48),        rgba(0x00, 0x78, 0xd4, 40))     /* fondo del rettangolo di selezione (C_SEL_EDGE trasparente) */ \
     X(C_SCROLL,         rgba(0x4a, 0x4d, 0x52),            rgba(0xb4, 0xb4, 0xb4))         /* barra di scorrimento, barra d'uso */ \
     /* Testo: la gerarchia si fa con il colore, non con dimensione o grassetto */ \
     X(C_TEXT,           rgba(0xdc, 0xdc, 0xdc),            rgba(0x1b, 0x1b, 0x1b))         /* primario */ \
@@ -60,9 +59,7 @@
     X(C_CLOSE,          rgba(0xc4, 0x2b, 0x1c),            rgba(0xc4, 0x2b, 0x1c))         /* pulsante chiudi della finestra sotto il mouse (il rosso di Windows) */ \
     X(C_ON_CLOSE,       rgba(0xff, 0xff, 0xff),            rgba(0xff, 0xff, 0xff))         /* il suo simbolo */ \
     X(C_KNOB_ON,        rgba(0x10, 0x10, 0x10),            rgba(0xff, 0xff, 0xff))         /* pallino di un interruttore acceso, sul fondo C_ACCENT */ \
-    X(C_SEL_EDGE_PARENT, rgba(0x3a, 0x8e, 0xd0, 153),      rgba(0x00, 0x78, 0xd4, 153))    /* pillola dell'unità che contiene la cartella aperta (C_SEL_EDGE al 60%) */ \
-    X(C_ACCENT_60,      rgba(0x4a, 0xa3, 0xff, 153),       rgba(0x00, 0x5f, 0xb8, 153))    /* guida scelta di una scheda trascinata (C_ACCENT al 60%) */ \
-    X(C_GRAPH_2,        rgba(0xff, 0xa9, 0x4d),            rgba(0xb3, 0x5a, 0x00))         /* seconda serie di un grafico (scrittura, invio), sola linea sopra l'area C_ACCENT: sopra 3:1 su C_INPUT nei due temi */ \
+    X(C_GRAPH_2,        rgba(0xff, 0xa9, 0x4d),           rgba(0xb3, 0x5a, 0x00))         /* seconda serie di un grafico (scrittura, invio), sola linea sopra l'area C_ACCENT: sopra 3:1 su C_INPUT nei due temi */ \
     /* Sintassi nell'anteprima formattata (JSON, e XML con gli stessi: SYN_TAG, SYN_ATTR, SYN_ENTITY in */ \
     /* preview.cpp): punteggiatura e commenti in C_DIM, il resto C_TEXT. */ \
     /* Contrasti su C_BG: scuro 11,4 6,5 10 5,8; chiaro 7,7 7,8 4,6 8,6 */ \
@@ -72,9 +69,30 @@
     X(C_SYN_LITERAL,    rgba(0x56, 0x9c, 0xd6),            rgba(0x00, 0x00, 0xff))         /* true, false, null */ \
     X(C_CODE,           rgba(0x23, 0x24, 0x27),            rgba(0xee, 0xee, 0xee))         /* fondo del codice nel Markdown letto (scuro come C_BAR; chiaro più scuro di F5F5F5, che sul bianco non si vedeva) */
 
+// I colori d'identità di un'app (accento, selezione, errore) li sceglie l'app, senza toccare questo
+// file: nel suo id.h, che arriva prima di theme.h, definisce ZF_COLORS_APP(X) con le righe che cambia,
+// nella stessa forma di ZF_COLORS (nome, valore scuro, valore chiaro). Un nome che non è nella tabella
+// non compila; senza la macro nulla cambia. Il motore non limita i nomi: restano all'app le righe che
+// non sono d'identità (superfici, testo: DESIGN comune §2 dice che sono comuni) e i contrasti da
+// ricontrollare. I tre colori derivati (qui sotto) li ricalcola themeColors dopo la macro: una riga
+// che li nomina viene sovrascritta.
+#ifndef ZF_COLORS_APP
+#define ZF_COLORS_APP(X)
+#endif
+
+// Derivati: lo stesso colore del base con un'alfa propria. Il fondo del rettangolo di selezione
+// (C_SEL_EDGE trasparente) è più leggero nello scuro, dove il base è più chiaro; la pillola
+// dell'unità che contiene la cartella aperta (C_SEL_EDGE) e la guida scelta di una scheda trascinata
+// (C_ACCENT) sono al 60%. Le alfa sono qui e non in ui:: perché servono prima di themeColors
+constexpr int THEME_ALPHA_MARQUEE_DARK = 48, THEME_ALPHA_MARQUEE_LIGHT = 40, THEME_ALPHA_60 = 153;
+static inline uint32_t colorAlpha(uint32_t c, int a) { return (c & 0x00FFFFFF) | ((uint32_t)a << 24); }
+
 #define X(name, dark, light) static uint32_t name = dark;
 ZF_COLORS(X)
 #undef X
+static uint32_t C_MARQUEE = colorAlpha(C_SEL_EDGE, THEME_ALPHA_MARQUEE_DARK);
+static uint32_t C_SEL_EDGE_PARENT = colorAlpha(C_SEL_EDGE, THEME_ALPHA_60);
+static uint32_t C_ACCENT_60 = colorAlpha(C_ACCENT, THEME_ALPHA_60);
 
 // Tema scelto nelle opzioni (il campo theme dello stato dell'app): come Windows (predefinito), scuro, chiaro
 enum { THEME_SYSTEM, THEME_DARK, THEME_LIGHT, THEME_COUNT };
@@ -88,7 +106,11 @@ static volatile LONG g_themeLight = 0;
 static void themeColors(bool light) {
 #define X(name, dark, lt) name = light ? lt : dark;
     ZF_COLORS(X)
+    ZF_COLORS_APP(X)
 #undef X
+    C_MARQUEE = colorAlpha(C_SEL_EDGE, light ? THEME_ALPHA_MARQUEE_LIGHT : THEME_ALPHA_MARQUEE_DARK);
+    C_SEL_EDGE_PARENT = colorAlpha(C_SEL_EDGE, THEME_ALPHA_60);
+    C_ACCENT_60 = colorAlpha(C_ACCENT, THEME_ALPHA_60);
     InterlockedExchange(&g_themeLight, light ? 1 : 0);
 }
 
@@ -124,6 +146,8 @@ constexpr float SIDE_INDENT = 16;
 constexpr float USE_FULL = 0.9f;   // barra d'uso: oltre questa parte occupata il pieno è C_ERR (disco quasi pieno)
 constexpr float GROUP_GAP = 8;     // gruppi della lista: spazio prima di ogni gruppo tranne il primo, lungo l'asse dello scorrimento
 constexpr float MENU_PAD_X = 14, MENU_PAD_Y = 5, MENU_SEP = 9, MENU_KEYS_GAP = 40;
+constexpr float MENU_SEARCH_W_MIN = 220, MENU_SEARCH_W_MAX = 420; // menu con la casella di ricerca: larghezza (la casella ha spazio, un'etichetta lunga si tronca)
+constexpr int MENU_SEARCH_ROWS = 16;                              // …e quante voci si vedono prima che scorra, se l'app non sceglie
 constexpr float TIP_PAD = 10, TIP_MAX_W = 520, TIP_COL_GAP = 14, TIP_OFFSET_X = 12, TIP_OFFSET_Y = 22;
 constexpr float TIP_ROWS_GAP = 6, TIP_OFFSET_ABOVE = 10; // tooltip: tra titolo e righe; sopra il mouse se sotto non c'è posto
 constexpr float STATS_W = 440;     // pannello F12
@@ -137,8 +161,22 @@ constexpr float ENTER_DY = 4;      // pannelli che compaiono: partono qualche pi
 constexpr float LIST_ENTER_DY = 6, LIST_ENTER_COVER = 0.75f, LIST_FADE_TAB = 0.4f;
 constexpr float FILTER_W = 300, FILTER_MAX = 0.4f; // campo del filtro: larghezza, massimo in frazione della barra di stato
 constexpr float FILTER_MIN = 2;   // sotto questa larghezza, in altezze del campo, il filtro non si disegna (lista stretta)
-constexpr float WINDOW_W = 1000, WINDOW_H = 680;   // finestra nuova
-constexpr float WINDOW_MIN_W = 420, WINDOW_MIN_H = 240;
+// Finestra nuova e minima: le sceglie l'app nel suo id.h con ZF_WINDOW_W, ZF_WINDOW_H, ZF_WINDOW_MIN_W,
+// ZF_WINDOW_MIN_H (px a scala 100%); senza, 1000 × 680 e minima 420 × 240
+#ifndef ZF_WINDOW_W
+#define ZF_WINDOW_W 1000
+#endif
+#ifndef ZF_WINDOW_H
+#define ZF_WINDOW_H 680
+#endif
+#ifndef ZF_WINDOW_MIN_W
+#define ZF_WINDOW_MIN_W 420
+#endif
+#ifndef ZF_WINDOW_MIN_H
+#define ZF_WINDOW_MIN_H 240
+#endif
+constexpr float WINDOW_W = ZF_WINDOW_W, WINDOW_H = ZF_WINDOW_H;
+constexpr float WINDOW_MIN_W = ZF_WINDOW_MIN_W, WINDOW_MIN_H = ZF_WINDOW_MIN_H;
 constexpr float ICON_FONT = 1.15f; // font delle icone (⚙, ←, ×…): un po' più grande del testo, come nelle app di Windows
 constexpr float LINE_GAP = 3;      // interlinea del testo su più righe (tooltip, testo nell'anteprima)
 constexpr float LIST_ICON = 16;    // icone della shell in lista, barra laterale e menu (arrotondate alla scala DPI)
@@ -184,7 +222,17 @@ constexpr float DUR_MENU = 90, DUR_TIP = 80, DUR_ICON = 110;
 constexpr float SPIN_PERIOD = 900;
 // Tooltip e avvisi
 constexpr int TIP_DELAY = 500, TIP_DELAY_NEAR = 60, TIP_INFO_WAIT = 150, TIP_NEAR_WINDOW = 400;
-constexpr int NOTICE_INFO = 2500, NOTICE_ERROR = 4000;
+// L'avviso d'errore dura quanto dice l'app (ZF_NOTICE_ERROR, in ms, nel suo id.h); senza, 4000
+#ifndef ZF_NOTICE_ERROR
+#define ZF_NOTICE_ERROR 4000
+#endif
+constexpr int NOTICE_INFO = 2500, NOTICE_ERROR = ZF_NOTICE_ERROR;
+// L'avviso a comparsa (core/popup.cpp, fuori dalla finestra): larghezza della finestra, avvisi insieme
+// (oltre, il più vecchio sparisce) e distanza dall'angolo dell'area di lavoro. Durata e colori sono quelli di notice()
+constexpr float POPNOTICE_W_MIN = 220, POPNOTICE_W_MAX = 420, POPNOTICE_MARGIN = GAP_XL;
+constexpr int POPNOTICE_ROWS = 5;
+constexpr float POPNOTICE_ROW_PAD = 10;            // la riga: il testo con questo margine sopra e sotto (insieme)
+constexpr int POPNOTICE_POLL = 100, POPNOTICE_MIN_WAIT = 10; // ms: col mouse sopra si guarda se è uscito; il giro dopo non è mai più vicino di così
 constexpr int LOADING_AFTER = 150; // "caricamento…" solo se la lettura supera questo tempo
 constexpr float DRAG_SCROLL = 0.35f; // trascinando: scorrimento automatico vicino ai bordi, in righe per passo
 // Selezione col rettangolo: scorre come il trascinamento (DRAG_SCROLL), più veloce quanto più il
@@ -215,6 +263,13 @@ constexpr int PROBE_ICON_WAIT = 2000, PROBE_FRAME_WAIT = 5000;
 // All'avvio il primo frame aspetta le prime letture (in [z]f cartella e barra laterale, in [z]t
 // processi e impostazioni.txt) al massimo così tanto: così compare già pieno (core/avvio.cpp, firstWait)
 constexpr int FIRST_WAIT = 100;
+// Il menu a comparsa aspetta le voci che l'app legge intanto (PopupLate) al massimo così tanto, dopo che
+// la finestra e la grafica sono pronte; scaduto, si apre con le voci che ha già (core/popup.cpp)
+constexpr int POPUP_LATE_WAIT = 100;
+// L'icona nell'area di notifica (core/tray.cpp): se non si aggiunge (all'accesso l'area può non essere
+// pronta) riprova ogni TRAY_RETRY_MS, al massimo TRAY_RETRY_MAX volte, poi la finestra si chiude;
+// TRAY_WAIT_MS: quanto trayQuit aspetta l'uscita del processo che tiene l'icona
+constexpr int TRAY_RETRY_MS = 3000, TRAY_RETRY_MAX = 20, TRAY_WAIT_MS = 3000;
 // Aggiornamento (update.cpp): primo controllo così tanto dopo il primo frame, poi al massimo uno
 // ogni UPD_EVERY secondi (anche a [z]f aperto: la condizione si guarda ogni UPD_TICK ms)
 constexpr int UPD_DELAY = 30000, UPD_TICK = 3600 * 1000;
@@ -230,7 +285,7 @@ constexpr int UPD_PAGE = 10, UPD_PAGES = 10;
 
 // --- registro dei rallentamenti (z-f-log.txt, ms) -----------------------------------------
 // Oltre queste soglie un tempo si scrive con l'ora. Il riferimento è un frame a 60 Hz.
-constexpr double LOG_FRAME = 16;   // frame (CPU), Present, atlante delle miniature
+constexpr double LOG_FRAME = 16;   // preparazione del frame (tempo trascorso), Present, atlante delle miniature
 constexpr double LOG_VSYNC = 34;   // attesa del vsync: due frame persi
 constexpr double LOG_MSG = 25;     // un messaggio, la shell sul thread UI, un passo del trascinamento
 constexpr double LOG_MSG_F12 = 8;  // messaggio contato come lento in F12 (non scritto nel registro)

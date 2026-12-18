@@ -60,6 +60,12 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
   browser) possono fare qualche MB di stringhe. La strada: i file solo nella voce del processo col
   cursore, o un tetto per voce; prima misurare.
 
+
+- [ ] **`saveThread`, cartella dei dati assente con una scrittura `MergeWrite`** (`core/settings.cpp`,
+  `/code-review` del prompt 118; il codice c'era già). Con `zfDataPath` vuoto il ramo salta senza
+  chiamare `w.merge->done(false)`: chi aspetta l'esito (in [z]f `profilesDone`, `profili.txt`) non
+  sa che non si è scritto e può credere le modifiche salvate. Da guardare con `profilesDone`: se
+  accetta un `done(false)` senza `make`, basta chiamarlo prima del `continue`.
 - [ ] **Il launcher, prima che esca** (`/controllo` del rilascio 1.0.0-beta.14; nella versione
   pubblicata l'opzione è nascosta, `kIconAutoShown`):
   - `iconStart` (`launcher.cpp`) conta i giri da 10 ms invece del tempo: con `Sleep(10)` a passi di
@@ -101,6 +107,21 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
   Nello stesso passo, se serve: `SidebarRow::rightText` è una `std::wstring` costruita per ogni
   unità a ogni frame (dubbio: il frame misurato è uguale a prima).
 
+- [ ] **Quattro segnalazioni del `/code-review` del prompt 119, su codice dei prompt 116 e 118**
+  (non toccano il diff del 119; da correggere su `dev-core`):
+  - `sidebarOptionsHover` (`core/sidebar.cpp`) non si aggiorna quando cambia il layout o la barra
+    compare con il mouse fermo sopra ⚙: l'evidenziazione resta quella di prima fino al
+    movimento successivo (nit). Da fare: rinfrescarla in `sidebarLayout`/`sidebarShow`;
+  - `saveFailLog` (`core/settings.cpp:117`) scrive una riga a ogni salvataggio fallito, senza
+    deduplicare: con il disco pieno o la cartella non scrivibile il registro cresce a ogni cambio di
+    impostazione (nit). Da fare: una sola riga per nome finché l'esito non cambia;
+  - con la cartella dei dati vuota (`settings.cpp:132`, `fp.empty()`) il `continue` salta
+    `w.merge->done(false)`: chi aspetta l'esito non lo riceve (c'era già prima del 118). Da fare:
+    chiamarlo anche in quel ramo;
+  - `sidebarIn` (`core/sidebar.cpp:65`) si ferma a `listBottom`, quindi il piede con ⚙ non è
+    "dentro la barra": un'app che prova `x < sidebar.w` come fa oggi [z]f considererebbe barra
+    anche il piede. Da guardare quando [z]f passa a `sidebarLayout(…, true)`, prima di migrare i
+    suoi test del mouse.
 - [ ] **Lo scorrimento della barra laterale non torna nei limiti quando il contenuto si accorcia**
   (`/controllo` del prompt 094, dubbio; c'era già prima): `sidebarScrollClamp` si chiama solo
   chiudendo una sezione (`sideToggleSection`). Con la barra scorsa in fondo, togliere un preferito o
@@ -319,6 +340,9 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
   (la chiusura con `shutdown`, già sospettata per il 12030 nel suo commento). L'esito è un errore
   senza avviso, e il controllo si rifà all'ora dopo. Da capire con un client WinHTTP a parte contro
   il server di prova, poi correggere il server o `httpGet`.
+  Rimisurato il 18/12 nel prompt 124 col programma minimo del motore (`--prova-aggiorna`, il server
+  su 127.0.0.1): 7 su 12 con il `update.cpp` di prima del 124, 4 su 6 con quello nuovo: su questo PC
+  ora è più della metà dei controlli, e non dipende da quella modifica.
 - [ ] **`finestre-prova.py`: tasti e catture senza la finestra davanti** (chiusura del prompt 068):
   nel 068 una finestra di Windows davanti a tutto impediva le prove con la tastiera, e le prove del
   menu, dei profili, degli avvisi e del launcher sono state fatte con uno script scritto lì

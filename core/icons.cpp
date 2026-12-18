@@ -226,14 +226,19 @@ static void iconThreadStart(int q) {
     IS.thread[q] = CreateThread(nullptr, 0, iconThread, (void*)(INT_PTR)q, 0, nullptr);
 }
 
-// Una volta per processo, prima della prima finestra che chiede icone
-static void iconInit() {
+// Una volta per processo, prima della prima finestra che chiede icone. Chiamabile da più finestre: la
+// prima la fa, le altre aspettano che sia finita (il menu a comparsa del motore, core/popup.cpp, può
+// aprirsi insieme alla prima finestra di un'app)
+static INIT_ONCE g_iconOnce = INIT_ONCE_STATIC_INIT;
+static BOOL CALLBACK iconInitOnce(PINIT_ONCE, PVOID, PVOID*) {
     InitializeCriticalSection(&IS.lock);
     IS.shellReady = CreateEventW(nullptr, TRUE, FALSE, nullptr);
     EnterCriticalSection(&IS.lock);
     iconThreadStart(IQ_EXT); // IQ_FILE e IQ_SLOW alla prima richiesta (iconForKey)
     LeaveCriticalSection(&IS.lock);
+    return TRUE;
 }
+static void iconInit() { InitOnceExecuteOnce(&g_iconOnce, iconInitOnce, nullptr, nullptr); }
 
 // L'atlante della finestra non vale più (altra dimensione, o device nuovo dopo una GPU persa): tutte
 // le sue icone si richiedono al primo disegno. Le richieste delle altre finestre restano in coda

@@ -1,4 +1,5 @@
-// [z] — aggiornamento automatico dalle Release di GitHub, per ogni app della suite.
+// [z] — aggiornamento automatico dalle Release di GitHub (o da una cartella: ZF_UPD_SOURCE, più sotto),
+// per ogni app della suite.
 //
 // Un thread a priorità bassa chiede a GitHub le Release (API pubblica, senza login), sceglie la
 // versione più alta del canale (stabili, o anche beta) tra quelle dell'app (il prefisso del tag,
@@ -11,7 +12,8 @@
 // Il thread dell'interfaccia non tocca mai la rete né il disco: riceve solo il risultato.
 // winhttp.dll e bcrypt.dll si caricano sul thread, al primo controllo (MSVC: /DELAYLOAD).
 // Dall'id.h dell'app: ZF_VERSION, ZF_NAME (nei testi), ZF_FILE (nei nomi dei file: z-f-1.2.0.exe),
-// ZF_REPO, ZF_TAG, ZF_TAG_OLD, ZF_TAG_RELEASE.
+// ZF_TAG, ZF_TAG_OLD e, da GitHub, ZF_REPO e ZF_TAG_RELEASE. Un'app che non pubblica su GitHub
+// definisce invece ZF_UPD_SOURCE (una cartella: sotto) e, se la firma con una sua chiave, ZF_UPD_KEY.
 
 // Percorso di questo eseguibile, anche oltre MAX_PATH; "" se non si riesce a leggerlo
 static std::wstring exePath() {
@@ -25,21 +27,36 @@ static std::wstring exePath() {
     return L"";
 }
 
+#ifdef ZF_UPD_SOURCE
+// Da una cartella, anche di rete (D-026): releases.json (lo stesso formato dell'API di GitHub e di
+// --aggiorna-da) accanto all'exe e alla firma di ogni versione. Niente rete: winhttp.dll non si
+// carica, e l'app non ha bisogno di ZF_REPO. Un clic sulla versione nelle opzioni apre la cartella
+static const wchar_t kUpdFixed[] = ZF_UPD_SOURCE;
+static const wchar_t kUpdThisRelease[] = ZF_UPD_SOURCE;
+#else
 // Le Release di tutta la suite, a pagine (updRun). Le copie di prima chiedono ancora Zyruel/-z-f:
 // GitHub risponde con un 301 verso il repository nuovo, e WinHTTP lo segue (D-013)
-static const wchar_t kUpdApi[] = L"https://api.github.com/repos/" ZF_REPO L"/releases";
+static const wchar_t kUpdFixed[] = L"https://api.github.com/repos/" ZF_REPO L"/releases";
 // La Release di questa versione (novità e download): la apre un clic sulla versione nelle opzioni
 static const wchar_t kUpdThisRelease[] = L"https://github.com/" ZF_REPO L"/releases/tag/" ZF_TAG_RELEASE ZF_VERSION;
+#endif
 
-// Chiave pubblica della firma dei rilasci (BCRYPT_ECCPUBLIC_BLOB: "ECS1", 32, X, Y)
-static const uint8_t kUpdKey[72] = {
+// Chiave pubblica della firma dei rilasci (BCRYPT_ECCPUBLIC_BLOB: "ECS1", 32, X, Y). Un'app con una
+// chiave sua la dà nell'id.h come ZF_UPD_KEY, i 72 byte separati da virgole (`build\firma.exe pubblica
+// id` li stampa); quella di [z]f e [z]t sono i byte qui sotto, che `firma pubblica` stampa dopo una rotazione
+static const uint8_t kUpdKey[] = {
+#ifdef ZF_UPD_KEY
+    ZF_UPD_KEY
+#else
     0x45, 0x43, 0x53, 0x31, 0x20, 0x00, 0x00, 0x00, 0x4e, 0xc3, 0xf6, 0xa9,
     0xe0, 0x50, 0x15, 0x83, 0x39, 0xf4, 0xde, 0xc4, 0xa9, 0x8b, 0x2b, 0xcc,
     0xd0, 0xd3, 0xb7, 0x87, 0x46, 0x91, 0x34, 0x31, 0x3d, 0x32, 0xa2, 0xd2,
     0x9f, 0x2a, 0xa4, 0xc9, 0xcd, 0xd9, 0x50, 0x90, 0x92, 0x64, 0xfe, 0x92,
     0xb5, 0xa3, 0x21, 0x72, 0x55, 0xcf, 0xdf, 0xb9, 0x33, 0x73, 0x7e, 0x95,
     0x7c, 0xf9, 0x5f, 0x5f, 0x0c, 0xf5, 0xc4, 0x96, 0xb7, 0xd8, 0x3d, 0x77,
+#endif
 };
+static_assert(sizeof(kUpdKey) == 72, "ZF_UPD_KEY: 72 byte (BCRYPT_ECCPUBLIC_BLOB di P-256)");
 
 enum UpdState { UP_IDLE, UP_CHECKING, UP_CURRENT, UP_READY, UP_MANUAL, UP_ERROR };
 
@@ -54,7 +71,7 @@ static struct Upd {
     HWND asker = nullptr;  // la finestra che aspetta l'esito (WM_APP_UPDATE); nullptr se ha chiuso prima (updWindowClosed)
     std::wstring version;  // versione nuova (UP_READY, UP_MANUAL)
     std::wstring page;     // pagina della sua Release (UP_MANUAL: si scarica a mano)
-    std::wstring base;     // --aggiorna-da=<url>: un server di prova al posto di GitHub (releases.json)
+    std::wstring base;     // --aggiorna-da=<url o cartella>: un server di prova o una cartella al posto della sorgente dell'app (releases.json)
     double checkAt = 0;    // inizio dell'ultimo controllo: l'anello resta almeno un giro (drawUpdateIcon)
 } U;
 static SRWLOCK g_updLock = SRWLOCK_INIT;
@@ -347,19 +364,42 @@ static bool parseDigest(const std::string& d, uint8_t out[32]) {
     return true;
 }
 
-static bool readWhole(const std::wstring& path, std::string& out) {
+// Un file per intero, al massimo maxBytes. Sul thread del lavoro: da una cartella di rete può metterci
+// un po'. err dice perché (con il nome del file, senza il percorso), per il registro e per l'avviso di
+// un controllo chiesto dall'utente
+static bool fileGet(const std::wstring& path, size_t maxBytes, std::string& out, std::wstring& err) {
+    std::wstring name = path.substr(path.find_last_of(L'\\') + 1);
     HANDLE h = CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING, 0, nullptr);
-    if (h == INVALID_HANDLE_VALUE) return false;
+    if (h == INVALID_HANDLE_VALUE) {
+        DWORD e = GetLastError();
+        err = e == ERROR_FILE_NOT_FOUND || e == ERROR_PATH_NOT_FOUND || e == ERROR_BAD_NETPATH || e == ERROR_BAD_NET_NAME
+                  ? L"nella cartella degli aggiornamenti manca " + name
+                  : L"la cartella degli aggiornamenti non si legge (" + name + L", codice " + std::to_wstring(e) + L")";
+        return false;
+    }
     LARGE_INTEGER sz;
-    bool ok = GetFileSizeEx(h, &sz) && sz.QuadPart < ui::UPD_EXE_MAX;
-    if (ok) {
+    bool ok = false;
+    if (!GetFileSizeEx(h, &sz)) err = L"la cartella degli aggiornamenti non si legge (" + name + L", codice " + std::to_wstring(GetLastError()) + L")";
+    else if (sz.QuadPart > (long long)maxBytes) err = name + L" è troppo grande";
+    else {
         out.resize((size_t)sz.QuadPart);
         DWORD got = 0;
-        ok = out.empty() || (ReadFile(h, &out[0], (DWORD)out.size(), &got, nullptr) && got == out.size());
+        if (out.empty()) ok = true;
+        else if (!ReadFile(h, &out[0], (DWORD)out.size(), &got, nullptr)) err = L"la cartella degli aggiornamenti non si legge (" + name + L", codice " + std::to_wstring(GetLastError()) + L")";
+        else if (got != out.size()) err = name + L" è incompleto"; // accorciato mentre si copiava sulla condivisione
+        else ok = true;
     }
     CloseHandle(h);
     return ok;
 }
+
+static bool readWhole(const std::wstring& path, std::string& out) {
+    std::wstring err;
+    return fileGet(path, ui::UPD_EXE_MAX - 1, out, err);
+}
+
+// La sorgente è una cartella (non un indirizzo http)? --aggiorna-da e ZF_UPD_SOURCE ammettono l'una o l'altro
+static bool updIsFolder(const std::wstring& s) { return _wcsnicmp(s.c_str(), L"http://", 7) && _wcsnicmp(s.c_str(), L"https://", 8); }
 
 static bool writeWhole(const std::wstring& path, const std::string& data) {
     HANDLE h = CreateFileW(path.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, 0, nullptr);
@@ -382,7 +422,9 @@ static std::wstring oldExeName(const std::wstring& exe, const wchar_t* suffix = 
 struct UpdJob {
     uint64_t gen;
     bool beta, manual;
-    std::wstring exe, api;
+    std::wstring exe, api;  // api: dove sono le Release (l'API di GitHub, un indirizzo con releases.json, o releases.json in una cartella)
+    bool folder = false;    // la sorgente è una cartella: file letti da disco, niente rete (updGet)
+    std::wstring dir;       // la cartella, senza barra finale (solo con folder)
     bool checkOnly = false; // build di prova: si controlla, ma non si scarica né si sostituisce l'exe
     int st = UP_ERROR;
     bool rejected = false; // scaricato ma rifiutato (impronta o firma): si dice sempre, anche nel controllo automatico
@@ -435,6 +477,11 @@ static void updWindowClosed() {
     ReleaseSRWLockExclusive(&g_updLock);
 }
 
+// Un file della sorgente: da una cartella si legge dal disco, il resto è rete (httpGet)
+static bool updGet(const UpdJob* j, const std::wstring& where, size_t maxBytes, bool api, std::string& out, std::wstring& err) {
+    return j->folder ? fileGet(where, maxBytes, out, err) : httpGet(where, maxBytes, api, out, err);
+}
+
 // Ogni uscita consegna il lavoro con updFinish
 static void updRun(std::unique_ptr<UpdJob> own) {
     UpdJob* j = own.release();
@@ -451,11 +498,17 @@ static void updRun(std::unique_ptr<UpdJob> own) {
     for (int page = 1; page <= ui::UPD_PAGES && !seen; page++) {
         j->pages = page;
         std::string json;
-        std::wstring url = j->api + L"?per_page=" + std::to_wstring(ui::UPD_PAGE) + L"&page=" + std::to_wstring(page);
-        if (!httpGet(url, ui::UPD_JSON_MAX, true, json, j->err)) { j->checkMs = nowMs() - t0; updFinish(j); return; }
+        std::wstring url = j->folder ? j->api : j->api + L"?per_page=" + std::to_wstring(ui::UPD_PAGE) + L"&page=" + std::to_wstring(page);
+        if (!updGet(j, url, ui::UPD_JSON_MAX, true, json, j->err)) { j->checkMs = nowMs() - t0; updFinish(j); return; }
+        if (json.compare(0, 3, "\xEF\xBB\xBF") == 0) json.erase(0, 3); // un releases.json scritto a mano o da PowerShell può avere il BOM
         root = JVal();
         JParser jp{ json.data(), json.data() + json.size() };
-        if (!jp.val(root) || root.t != JVal::J_ARR) { j->err = L"risposta di GitHub non valida"; j->checkMs = nowMs() - t0; updFinish(j); return; }
+        if (!jp.val(root) || root.t != JVal::J_ARR) {
+            j->err = j->folder ? L"releases.json non valido" : L"risposta di GitHub non valida";
+            j->checkMs = nowMs() - t0;
+            updFinish(j);
+            return;
+        }
         for (const JVal& r : root.a) {
             if (r.t != JVal::J_OBJ || r.flag("draft")) continue;
             SemVer v = semverParse(tagVersion(r.str("tag_name")));
@@ -469,31 +522,39 @@ static void updRun(std::unique_ptr<UpdJob> own) {
             best = v;
             rel = &r;
         }
-        if (root.a.size() < (size_t)ui::UPD_PAGE) break; // l'ultima pagina
+        if (j->folder || root.a.size() < (size_t)ui::UPD_PAGE) break; // l'ultima pagina (una cartella ha un solo releases.json)
     }
     j->checkMs = nowMs() - t0;
     if (!rel) { j->st = UP_CURRENT; updFinish(j); return; }
     std::string ver = tagVersion(rel->str("tag_name"));
     j->version = fromUtf8(ver);
-    j->page = fromUtf8(rel->str("html_url"));
+    j->page = j->folder ? j->dir : fromUtf8(rel->str("html_url")); // da una cartella, "scaricare a mano" è aprire la cartella
     if (j->checkOnly) { j->st = UP_MANUAL; j->err = L"la build di prova non si sostituisce"; updFinish(j); return; }
-    // L'exe e la sua firma tra i file della Release
+    // L'exe e la sua firma tra i file della Release (da una cartella stanno accanto a releases.json,
+    // con il loro nome: l'indirizzo che il file dichiara non conta)
     std::string name = toUtf8(ZF_FILE) + "-" + ver + ".exe", exeUrl, sigUrl;
+    bool haveExe = false, haveSig = false; // da una cartella l'indirizzo non c'è, o non conta: basta che i file siano nell'elenco
     long long size = -1;
     uint8_t digest[32];
     bool haveDigest = false;
     if (const JVal* assets = rel->get("assets"))
         for (const JVal& a : assets->a) {
             std::string n = a.str("name");
-            if (n == name) { exeUrl = a.str("browser_download_url"); size = a.num("size"); haveDigest = parseDigest(a.str("digest"), digest); }
-            else if (n == name + ".sig") sigUrl = a.str("browser_download_url");
+            if (n == name) { haveExe = true; exeUrl = a.str("browser_download_url"); size = a.num("size"); haveDigest = parseDigest(a.str("digest"), digest); }
+            else if (n == name + ".sig") { haveSig = true; sigUrl = a.str("browser_download_url"); }
         }
     j->st = UP_MANUAL; // da qui in poi un problema lascia almeno il collegamento alla Release
-    if (exeUrl.empty() || sigUrl.empty() || !haveDigest || size <= 0 || size > ui::UPD_EXE_MAX) {
-        j->err = L"la Release non ha l'exe firmato";
+    // Il nome viene dal tag, che non è controllato: da una cartella solo i caratteri di una versione (cifre, lettere, . - +),
+    // così non porta fuori dalla cartella e Windows non lo tronca o rifiuta (un NUL, * ? " < > |)
+    bool nameOk = !j->folder || ver.find_first_not_of("0123456789.-+abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ") == std::string::npos;
+    bool where = j->folder || (!exeUrl.empty() && !sigUrl.empty());
+    if (!haveExe || !haveSig || !where || !haveDigest || size <= 0 || size > ui::UPD_EXE_MAX || !nameOk) {
+        j->err = j->folder ? L"la cartella non ha l'exe firmato" : L"la Release non ha l'exe firmato";
         updFinish(j);
         return;
     }
+    std::wstring exeAt = j->folder ? j->dir + L"\\" + fromUtf8(name) : fromUtf8(exeUrl);
+    std::wstring sigAt = j->folder ? exeAt + L".sig" : fromUtf8(sigUrl);
     // Un'altra finestra dell'app ha già messo al suo posto la versione nuova
     std::wstring old = oldExeName(j->exe);
     std::string disk;
@@ -506,7 +567,7 @@ static void updRun(std::unique_ptr<UpdJob> own) {
     }
     double t1 = nowMs();
     std::string sig, bin;
-    bool got = httpGet(fromUtf8(sigUrl), 4096, false, sig, j->err) && httpGet(fromUtf8(exeUrl), ui::UPD_EXE_MAX, false, bin, j->err);
+    bool got = updGet(j, sigAt, 4096, false, sig, j->err) && updGet(j, exeAt, ui::UPD_EXE_MAX, false, bin, j->err);
     j->downloadMs = nowMs() - t1;
     if (!got) { j->st = UP_ERROR; updFinish(j); return; }
     if ((long long)bin.size() != size || !sha256(bin.data(), bin.size(), h) || memcmp(h, digest, 32)) {
@@ -579,9 +640,17 @@ static void updCheck(bool manual) {
     }
     ReleaseSRWLockExclusive(&g_updLock);
     if (busy) return;
+    // Dove sono le Release: --aggiorna-da (prove), altrimenti la sorgente dell'app (GitHub o ZF_UPD_SOURCE).
+    // Una cartella ha releases.json dentro, un server di prova pure; l'API di GitHub no
+    std::wstring src = U.base.empty() ? std::wstring(kUpdFixed) : U.base;
+    bool folder = updIsFolder(src);
+    // La barra finale si toglie, ma non quella della radice di un disco ("C:\": senza, "C:" è la cartella corrente di C)
+    while (folder && src.size() > 1 && (src.back() == L'\\' || src.back() == L'/') && !(src.size() == 3 && src[1] == L':')) src.pop_back();
     std::unique_ptr<UpdJob> j(new UpdJob{ gen, updBeta(), manual, exe,
-                                          U.base.empty() ? std::wstring(kUpdApi) : U.base + L"/releases.json" });
+                                          folder ? src + L"\\releases.json" : U.base.empty() ? src : src + L"/releases.json" });
     j->checkOnly = checkOnly;
+    j->folder = folder;
+    if (folder) j->dir = src;
     if (!workStart<updRun>(j)) { // il thread non parte: com'era prima
         AcquireSRWLockExclusive(&g_updLock);
         if (U.gen == gen) { U.running = false; U.asker = nullptr; U.st = before; U.checkAt = 0; }

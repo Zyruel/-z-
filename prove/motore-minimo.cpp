@@ -8,7 +8,7 @@
 // (/Ibuild: gli shader precompilati da build.bat z-f; senza, si compilano all'avvio)
 // Con zig, le opzioni di build_zig.bat più -Wno-unused-function: il programma non usa tutte le
 // funzioni static del motore (workDrain, fontLineH…), e zig avvisa per ognuna; MSVC no.
-// Uso: build\motore-minimo.exe [--prova-avvio] [--chiaro]   (--chiaro: il tema chiaro, anche con Windows scuro)
+// Uso: build\motore-minimo.exe [--prova-avvio] [--prova-menu=N] [--chiaro] [--barra-nascosta]   (--chiaro: il tema chiaro, anche con Windows scuro)
 //   - a sinistra la tabella (core/table*): 300 righe lette "su un thread", che il primo frame
 //     aspetta (firstWait); clic sul titolo ordina, il bordo della colonna Numero si trascina (Esc
 //     torna a prima; il doppio clic qui non adatta la colonna: niente tableColFit), la barra di
@@ -16,6 +16,16 @@
 //     digitare filtra, la × o Esc vuotano il filtro; il mouse fermo su titolo e filtro: i tooltip
 //   - a destra il pannello; il mouse fermo sopra: il tooltip
 //   - clic sul pannello, tasto destro o Ctrl+M (dalla tabella delle scorciatoie): il menu
+//   - Ctrl+K (300 voci) e Ctrl+Maiusc+K (10 000): il menu con la casella di ricerca (core/menu.cpp,
+//     UI.menu.search, prompt 122): scrivendo restano le voci che hanno il testo (nell'etichetta o a
+//     destra, senza badare alle maiuscole) con le lettere trovate in C_ACCENT; le frecce, PagSu/PagGiù,
+//     Home, Fine e Invio vanno alle voci rimaste, Esc chiude; il clic sulla casella mette il cursore,
+//     Ctrl+V incolla, la rotellina scorre; una voce ogni undici è spenta
+//   - Ctrl+P e Ctrl+Maiusc+P (anche dal menu): il menu a comparsa del motore (core/popup.cpp, prompt 125), fuori
+//     dalla finestra e dove sta il mouse: senza cornice, prende la tastiera (frecce, Invio, Esc), si chiude al
+//     clic fuori o se un'altra finestra passa davanti; la scelta arriva alla finestra (un avviso) a menu chiuso.
+//     La prima ha le icone della cartella, dell'unità e del file, una voce spenta, una con la spunta e un testo a
+//     destra; la seconda sessanta voci con la casella di ricerca
 //   - le voci del menu: un avviso informativo, un avviso d'errore, uno d'errore con lo scudo prima del
 //     testo (drawNotice con IC_SHIELD), copiare il nome della riga, eliminare la
 //     riga (la conferma sul posto: "Elimina?" in C_ERR; Canc o clic sulla domanda la conferma; Esc,
@@ -38,26 +48,95 @@
 //     nomi lunghi accorciati che tengono " (D:)", una sezione vuota con la sua nota; il bordo si
 //     trascina (Esc torna a prima, doppio clic: la larghezza predefinita), la rotellina la scorre se
 //     non ci sta, Ctrl+B la nasconde e la riapre
+//   - in fondo alla barra laterale la sua barra con ⚙ (una opzione finta: Ctrl+, o il clic mostrano un
+//     avviso; il tooltip ha la scorciatoia), e a barra nascosta la banda stretta con ⚙ in fondo
 //   - F12: il pannello delle statistiche del motore (i peggiori ripartono da zero)
+//   - in fondo a destra il campione dei colori d'identità: "Accento" in C_ACCENT, "Errore" in C_ERR e un
+//     rettangolo di selezione (C_MARQUEE con il contorno C_SEL_EDGE). Con /DPROVA_COLORI_APP (build.bat
+//     prova prove\motore-minimo.cpp /Ibuild /DPROVA_COLORI_APP /link /SUBSYSTEM:WINDOWS) l'app sceglie
+//     altri colori, un'altra finestra e un altro avviso d'errore con ZF_COLORS_APP, ZF_WINDOW_* e
+//     ZF_NOTICE_ERROR (prompt 121). La finestra minima (ZF_WINDOW_MIN_*) il programma non la applica
+//     (niente WM_GETMINMAXINFO): la prova prove\colori-prova.cpp ne stampa i valori
+//   - --prova-immagine[=N] (prompt 123): una texture di 2048x2048 con righe sottili nello slot
+//     dell'anteprima (G.prevTex), disegnata in alto a sinistra ridotta a 0,6, a 1:1 e dall'angolo, e con
+//     N > 0 N volte su tutta la finestra; con --prova-avvio il lavoro GPU del frame (F12 acceso) nel
+//     registro. Con /DPROVA_IMG_LINEAR (build.bat prova prove\motore-minimo.cpp /Ibuild /DPROVA_IMG_LINEAR
+//     /link /SUBSYSTEM:WINDOWS) l'app chiede ZF_IMG_LINEAR e le immagini sono campionate in modo lineare;
+//     --gpu=warp e --gpu=hw scelgono il renderer (come in [z]f)
+//   - --barra-nascosta: parte con la barra laterale nascosta (la banda), per le foto con i messaggi
 //   - --prova-avvio: dopo il primo frame 60 frame di seguito, la mediana e il 90% nel registro, poi chiude
-// Non scrive impostazioni: niente nella cartella dei dati (%APPDATA%\z-motore-minimo).
+//   - --prova-menu=N: apre il menu con ricerca di N voci e vi scrive "voce 0" e lo cancella, due volte,
+//     un tasto per frame, dopo sei volte Fine; nel registro l'apertura (menuPlace) e, mediana, 90% e
+//     massimo, il tasto (filtro compreso) e il frame che lo mostra, e i frame col menu in fondo; poi chiude
+//   - --prova-popup: dopo i primi frame sul renderer definitivo apre il menu a comparsa in (120, 120), lo
+//     chiude da sé dopo 0,6 s e chiude la finestra: nel registro «menu a comparsa: primo frame», col
+//     codice 1 e i millisecondi dalla richiesta (processo acceso)
+//   - --prova-avviso (prompt 126): sul renderer definitivo mostra l'avviso a comparsa e un thread lo guarda:
+//     «prova avviso: …» nel registro (il fuoco non cambia, WS_EX_NOACTIVATE, la distanza dal bordo destro e
+//     basso dell'area di lavoro, l'altezza con uno e con due avvisi e il bordo in basso fermo, quando sparisce);
+//     poi chiude. Ctrl+N e Ctrl+Maiusc+N (o il menu) ne mostrano uno a mano
+//   - --solo-popup[=x,y]: niente finestra, solo il menu a comparsa in (x, y), (120, 120) se manca, chiuso da sé: la
+//     stessa riga col codice 0 e i millisecondi dalla creazione del processo (processo che parte solo per il menu)
+//   - --icona (prompt 130): l'icona nell'area di notifica (core/tray.cpp) con la finestra: il clic e il tasto destro
+//     sull'icona aprono il menu a comparsa nel punto del clic; l'icona si toglie alla chiusura. --prova-icona: lo
+//     stesso con i controlli (l'icona è nell'area, i due clic mandati alla sua finestra aprono il menu, l'icona è
+//     tolta alla chiusura), «prova icona: …» nel registro, poi chiude. --solo-icona: un processo che tiene solo
+//     l'icona, senza finestra né stato (trayRun), come il launcher di [z]f con --icona: il clic fa partire un
+//     processo solo menu (--solo-popup=x,y); nel registro «prova icona (processo): …» (quando è pronta, i moduli
+//     prima e dopo, la memoria privata, un secondo avvio che esce, il menu dal clic), poi un altro processo
+//     (--chiudi-icona, trayQuit) la chiude e il processo finisce
+//   - --prova-aggiorna (prompt 124): dopo il primo frame un controllo degli aggiornamenti (updCheck) e,
+//     finito, chiude; nel registro «aggiornamento: controllo» (stato 3 pronto, 5 errore, 2 aggiornato) e
+//     «prova aggiornamento: stato». La sorgente è --aggiorna-da=<cartella o url>, o, con
+//     /DPROVA_AGGIORNA (senza ZF_REPO), la ZF_UPD_SOURCE e la ZF_UPD_KEY di build\aggiornamento-prova.h:
+//     la prova è prove\aggiornamento-cartella.py, su una COPIA dell'exe (lo scambio lo sostituisce);
+//     onUpdate scrive impostazioni.txt (UI.updLast) nella cartella dei dati del programma minimo
+//   - --prova-scrittura: niente finestra; salva impostazioni.txt (saveDataAsync, saveFlush), scrive il registro
+//     e chiude. Con il file in sola lettura (la rinomina è rifiutata dopo SAVE_TRIES tentativi) il registro
+//     ha la riga "impostazioni.txt non scritto" con il codice di Windows; riuscito, nessuna riga
+// Per il resto non scrive impostazioni: niente nella cartella dei dati (%APPDATA%\z-motore-minimo).
 
 // --- chi è l'app (come l'id.h di un'app) -----------------------------------------------------------
 #define ZF_VERSION L"0.0.0"
 #define ZF_NAME L"[z] motore minimo"
 #define ZF_FILE L"z-motore-minimo"
+#ifdef PROVA_AGGIORNA
+#include "../build/aggiornamento-prova.h" // ZF_UPD_SOURCE e ZF_UPD_KEY, scritti da prove\aggiornamento-cartella.py; niente ZF_REPO
+#else
 #define ZF_REPO L"Zyruel/-z-"
+#endif
 #define ZF_TAG L"z-motore-minimo-v"
 #define ZF_TAG_OLD L"z-motore-minimo-v"
 #define ZF_TAG_RELEASE ZF_TAG
 #define ZF_ID L"z-motore-minimo"
 #define ZF_LOG_NAME L"z-motore-minimo-log.txt"
+#ifdef PROVA_IMG_LINEAR
+#define ZF_IMG_LINEAR // prompt 123: le immagini (anteprima, miniature) campionate in modo lineare (core/gfx.cpp)
+#endif
+#ifdef PROVA_COLORI_APP
+// Con /DPROVA_COLORI_APP: l'identità di un'altra app (prompt 121). Accento, selezione e errore diversi,
+// finestra più larga, avviso d'errore di 6 s; il campione in fondo (accento, errore, rettangolo di
+// selezione) e la riga corrente nella tabella li mostrano. Senza, il programma è quello di sempre
+#define ZF_COLORS_APP(X) \
+    X(C_ACCENT,   rgba(0x3d, 0xd6, 0x8c),        rgba(0x0a, 0x7d, 0x4c)) \
+    X(C_SEL,      rgba(0x1c, 0x4a, 0x38),        rgba(0xcc, 0xf0, 0xdf)) \
+    X(C_SEL_HOVER, rgba(0x23, 0x5c, 0x45),       rgba(0xb8, 0xe6, 0xd2)) \
+    X(C_SEL_EDGE, rgba(0x3d, 0xd6, 0x8c),        rgba(0x0a, 0x7d, 0x4c)) \
+    X(C_ERR,      rgba(0xff, 0x9a, 0x3c),        rgba(0xb3, 0x5a, 0x00))
+#define ZF_WINDOW_W 1280
+#define ZF_WINDOW_H 760
+#define ZF_WINDOW_MIN_W 560
+#define ZF_WINDOW_MIN_H 320
+#define ZF_NOTICE_ERROR 6000
+#endif
 #define ZF_ICON 1 // nessuna risorsa: Windows lascia la sua icona generica
 
 #include "../core/base.h"
 #define WM_APP_ROWS (WM_APP + 1) // le righe della tabella "lette" su un thread: lParam RowsLoad*
 #define WM_APP_TICK (WM_APP + 2) // un giro del lavoro periodico (WorkEvery): l'interruttore cambia, nessun dato
 #define WM_APP_SAMPLE (WM_APP + 3) // un campione dei grafici: nessun dato, i valori finti li fa la finestra
+#define WM_APP_POPUP (WM_APP + 4) // il menu a comparsa si è chiuso (core/popup.cpp): lParam MiniPopup* con la scelta
+#define WM_APP_TRAY (WM_APP + 5) // il clic sull'icona nell'area di notifica (core/tray.cpp), passato dal thread dell'icona a quello della finestra: lParam il punto dello schermo (MAKELPARAM)
 struct WinLiveExtra {};
 #include "../core/work.h"
 #include "../core/theme.h"
@@ -89,6 +168,8 @@ struct WinStartExtra {};
 struct TooltipExtra {};
 #include "../core/tooltip.cpp"
 #include "../core/stato.cpp"
+#include "../core/popup.cpp"
+#include "../core/tray.cpp"
 
 // --- la tabella: Nome e Numero ---------------------------------------------------------------------
 enum { COL_NAME, COL_NUM, COL_COUNT };
@@ -123,13 +204,18 @@ struct MiniRows {
     bool groupable(int) const { return false; }
 };
 
+// L'opzione finta: ⚙ della barra laterale (o Ctrl+,) mostra un avviso al posto delle opzioni di un'app
+static void optionsOpen();
+
 // Il bordo della colonna Numero, per il trascinamento del motore
 static void layout();
 static float sideContentH(); // la barra laterale: l'altezza del contenuto (sideWalk)
 struct MiniEdges;
 
 // --- lo stato della finestra ----------------------------------------------------------------------
-enum { CMD_MENU = 1, CMD_INFO, CMD_ERROR, CMD_SHIELD, CMD_CLOSE, CMD_FILTER_CLEAR, CMD_COPY, CMD_DELETE, CMD_SIDEBAR }; // i comandi: voci del menu e tasti
+enum { CMD_MENU = 1, CMD_INFO, CMD_ERROR, CMD_SHIELD, CMD_CLOSE, CMD_FILTER_CLEAR, CMD_COPY, CMD_DELETE, CMD_SIDEBAR, CMD_OPTIONS,
+       CMD_SEARCH, CMD_SEARCH_BIG, CMD_POPUP, CMD_POPUP_SEARCH, CMD_POPNOTICE, CMD_POPNOTICE_ERR, CMD_PICK = 100 }; // i comandi: voci del menu e tasti; CMD_PICK + n: la voce n del menu con ricerca
+const int SEARCH_ITEMS = 300, SEARCH_ITEMS_BIG = 10000; // le voci del menu con ricerca (Ctrl+K, Ctrl+Maiusc+K)
 enum { EDGE_SIDE = COL_COUNT };                       // il bordo della barra laterale, dopo quelli delle colonne (MiniEdges)
 const int SIDE_SECS = 3;                              // le sezioni della barra laterale (kSideSecs)
 static const wchar_t kAskText[] = L"Elimina?"; // la domanda della conferma sul posto
@@ -185,6 +271,13 @@ static Shortcut kKeys[] = {
     { { K(CMD_COPY, KC, 'C') }, L"Copia il nome della riga" },
     { { K(CMD_DELETE, 0, VK_DELETE) }, L"Elimina la riga, con la conferma sul posto" },
     { { K(CMD_SIDEBAR, KC, 'B') }, L"Nasconde o mostra la barra laterale" },
+    { { K(CMD_OPTIONS, KC, VK_OEM_COMMA) }, L"Mostra un avviso al posto delle opzioni" },
+    { { K(CMD_SEARCH, KC, 'K') }, L"Apre il menu con la casella di ricerca (300 voci)" },
+    { { K(CMD_SEARCH_BIG, KC | KS, 'K') }, L"Lo stesso con 10 000 voci" },
+    { { K(CMD_POPUP, KC, 'P') }, L"Apre il menu a comparsa, fuori dalla finestra, sul mouse" },
+    { { K(CMD_POPUP_SEARCH, KC | KS, 'P') }, L"Lo stesso con la casella di ricerca (60 voci)" },
+    { { K(CMD_POPNOTICE, KC, 'N') }, L"Mostra un avviso a comparsa, fuori dalla finestra, in basso a destra" },
+    { { K(CMD_POPNOTICE_ERR, KC | KS, 'N') }, L"Lo stesso, d'errore" },
     { { { L"Digitare", 0 } }, L"Filtra le righe" },
     { { { L"Esc", CMD_FILTER_CLEAR } }, L"Svuota il filtro" }, // a mano (dipende dal contesto), con l'id per shortcutsOf
     { { { L"F12", 0 } }, L"Mostra statistiche e tempi" },
@@ -202,7 +295,7 @@ static void layout() {
     UI.tabH = floorf(UI.rowH * ui::TAB_BAR);
     UI.capW = px(ui::CAPTION_W);
     float W = (float)G.w, H = (float)G.h;
-    sidebarLayout(UI.tabH, H, 0); // nessuno spazio da tenere oltre la frazione massima
+    sidebarLayout(UI.tabH, H, 0, true); // nessuno spazio da tenere oltre la frazione massima; con le opzioni: ⚙ in fondo, e la banda a barra nascosta
     M.headY = UI.tabH;
     M.listX = UI.sidebar.w;
     M.listR = M.listX + floorf((W - M.listX) * 0.5f);
@@ -398,7 +491,7 @@ static const MiniSideItem* sideItemOf(int i, bool& drive) {
 }
 
 static void drawSide(double dt) {
-    if (UI.sidebar.w <= 0) return;
+    if (!UI.sidebar.visible) return; // nascosta: resta la banda, che disegna sidebarFootDraw
     SidebarPen p = sidebarDrawBegin(dt, M.colDrag == EDGE_SIDE);
     // Icone della shell chieste su un thread: finché non arrivano, niente
     const IconEntry* folder = iconForKey(L"<dir>", L"cartella", FILE_ATTRIBUTE_DIRECTORY, true, false);
@@ -435,6 +528,7 @@ static void mouseHover(int x, int y) {
     confirmHover(h >= 0 ? (int)M.view[h] : -1); // uscendo dalla riga la conferma si annulla
     bool fc = tableFilterClearAt(M, x, y);
     sideMouse(x, y);
+    sidebarOptionsHover(statsCovers(x, y) ? -1 : x, y);
     if (h != M.hover || b != M.colHover || fc != M.fltClearHover) {
         M.hover = h;
         M.colHover = b;
@@ -475,9 +569,369 @@ static void menuOpenAt(float x, float y, bool key) {
     menuAdd(L"Elimina la riga", CMD_DELETE, curRow() >= 0);
     menuSep();
     menuAdd(L"Apri menu", CMD_MENU, false); // la scorciatoia accanto viene dalla tabella (shortcutFor)
+    menuAdd(L"Menu con ricerca (300 voci)", CMD_SEARCH);
+    menuAdd(L"Menu con ricerca (10 000 voci)", CMD_SEARCH_BIG);
+    menuAdd(L"Menu a comparsa", CMD_POPUP);
+    menuAdd(L"Menu a comparsa con ricerca", CMD_POPUP_SEARCH);
+    menuAdd(L"Avviso a comparsa", CMD_POPNOTICE);
+    menuAdd(L"Avviso a comparsa d'errore", CMD_POPNOTICE_ERR);
     menuSep();
     menuAdd(L"Chiudi finestra", CMD_CLOSE);
     menuPlace(x, y, key, t0);
+}
+
+// Il menu con la casella di ricerca (core/menu.cpp, UI.menu.search): count voci "Voce 0001 Nome", ogni
+// settima con una scorciatoia a destra, una ogni undici spenta; scrivendo restano quelle che hanno il
+// testo, con le lettere segnate. Le etichette vivono in labels (deque: indirizzi stabili)
+static void menuOpenSearch(float x, float y, int count, bool key) {
+    double t0 = nowMs();
+    tipHide();
+    PopupMenu& m = UI.menu;
+    m.items.clear();
+    m.labels.clear();
+    m.paths.clear();
+    static const wchar_t* const kNames[] = { L"Alfa", L"Bravo", L"Charlie", L"Delta", L"Echo", L"Foxtrot", L"Golf", L"Hotel" };
+    for (int i = 0; i < count; i++) {
+        wchar_t b[48];
+        _snwprintf(b, 47, L"Voce %04d %s", i + 1, kNames[i % 8]);
+        b[47] = 0;
+        m.labels.push_back(b);
+        m.items.push_back(MenuItem{ m.labels.back().c_str(), i % 7 == 0 ? L"Ctrl+N" : L"", CMD_PICK + i, i % 11 != 10 });
+    }
+    m.kind = 0;
+    m.hot = -1; // quella del menu di prima: da tastiera menuPlace la terrebbe
+    m.search = true; // la casella la chiede l'app, per ogni menu (menuPlace la legge e la azzera)
+    menuPlace(x, y, key, t0);
+}
+
+// --- il menu a comparsa (core/popup.cpp, prompt 125) ----------------------------------------------
+// La richiesta con la finestra che l'ha chiesta: il thread la fa girare fino alla chiusura e consegna la
+// scelta (WM_APP_POPUP). Un menu per volta
+struct MiniPopup : PopupMenuReq { HWND hwnd = nullptr; };
+ZF_WORK(WM_APP_POPUP, MiniPopup)
+static volatile LONG g_popupLive = 0;
+static bool g_probePopup = false; // --prova-popup: finita la prova la finestra si chiude
+static void popupThread(std::unique_ptr<MiniPopup> r) {
+    HWND h = r->hwnd; // letto prima di release: l'ordine di valutazione degli argomenti non è fissato
+    popupMenuRun(*r);
+    MiniPopup* res = r.release();
+    if (!workPost<WM_APP_POPUP>(h, res)) InterlockedExchange(&g_popupLive, 0); // la finestra non c'è più: nessuno azzererebbe il flag
+}
+// Le voci: dieci con separatori, una spenta, una con la spunta, la cartella, l'unità e il file con le loro
+// icone e un testo a destra; con la ricerca sessanta voci
+static void popupItems(PopupMenuReq& r, bool search) {
+    r.items.clear();
+    auto add = [&](const wchar_t* label, int id, const wchar_t* keys = L"", bool on = true, int icon = 0, const wchar_t* path = L"") {
+        PopupItem it;
+        it.label = label;
+        it.id = id;
+        it.keys = keys;
+        it.enabled = on;
+        it.icon = icon;
+        it.path = path;
+        r.items.push_back(it);
+    };
+    if (search) {
+        static const wchar_t* const kNames[] = { L"Alfa", L"Bravo", L"Charlie", L"Delta", L"Echo", L"Foxtrot", L"Golf", L"Hotel" };
+        for (int i = 0; i < 60; i++) {
+            wchar_t b[48];
+            _snwprintf(b, 47, L"Voce %04d %s", i + 1, kNames[i % 8]);
+            b[47] = 0;
+            add(b, CMD_PICK + i, i % 7 == 0 ? L"Ctrl+N" : L"", i % 11 != 10);
+        }
+        r.search = true;
+        return;
+    }
+    add(L"Nuova finestra", 1, L"Ctrl+N");
+    add(L"Opzioni\x2026", 2);
+    r.items.push_back(PopupItem()); // un separatore
+    add(L"Documenti", 3, L"", true, 1);
+    add(L"Disco locale (C:)", 4, L"", true, 2, L"C:\\");
+    add(L"Un file di testo", 5, L"", true, 4, L"C:\\prova.txt");
+    add(L"Una voce spenta", 6, L"", false);
+    add(L"Una voce con la spunta", 7, L"", true, 3);
+    r.items.push_back(PopupItem());
+    add(L"Chiudi", 8, L"Ctrl+Q");
+}
+static void popupOpen(bool search, int x, int y) {
+    if (InterlockedCompareExchange(&g_popupLive, 1, 0)) return; // uno per volta
+    tipHide();
+    std::unique_ptr<MiniPopup> r(new MiniPopup());
+    r->hwnd = UI.hwnd;
+    r->x = x;
+    r->y = y;
+    r->animations = UI.animations;
+    r->fontPx = F.px;
+    r->face = F.face;
+    r->t0 = nowMs();
+    popupItems(*r, search);
+    if (!workStart<popupThread>(r)) {
+        InterlockedExchange(&g_popupLive, 0);
+        notice(L"Il menu a comparsa non parte (thread)", false);
+    }
+}
+// La scelta arriva a finestra chiusa: l'app la esegue qui, sul suo thread
+static void onPopup(MiniPopup* raw) {
+    std::unique_ptr<MiniPopup> r(raw);
+    InterlockedExchange(&g_popupLive, 0);
+    if (!r->chosen) notice(L"Menu a comparsa: chiuso senza una scelta", true);
+    for (const PopupItem& it : r->items) if (it.id && it.id == r->chosen) notice(L"Menu a comparsa: " + it.label, true);
+    if (g_probePopup) PostMessageW(UI.hwnd, WM_CLOSE, 0, 0);
+}
+// Prove (--prova-popup, --solo-popup): la finestra compare, resta un momento e si chiude da sola; il
+// tempo del primo frame è nel registro. Un thread: la finestra è di un altro
+static DWORD WINAPI popupCloser(void*) {
+    for (int i = 0; i < 250; i++) { // al più cinque secondi
+        HWND w = FindWindowW(kPopupClass, nullptr);
+        if (w && IsWindowVisible(w)) {
+            Sleep(600);
+            PostMessageW(w, WM_CLOSE, 0, 0);
+            return 0;
+        }
+        Sleep(20);
+    }
+    return 0;
+}
+static void popupCloseLater() {
+    HANDLE h = CreateThread(nullptr, 0, popupCloser, nullptr, 0, nullptr);
+    if (h) CloseHandle(h);
+}
+
+// --- l'avviso a comparsa (core/popup.cpp, prompt 126) ----------------------------------------------
+// Un avviso: da qualunque thread, senza aspettare. Con più chiamate di fila la finestra li impila
+static int g_noticeCount = 0;
+static void popupNoticeOpen(bool info) {
+    PopupNoticeReq r;
+    r.text = (info ? L"Avviso a comparsa n. " : L"Avviso a comparsa d'errore n. ") + std::to_wstring(++g_noticeCount);
+    r.info = info;
+    r.fontPx = F.px;
+    r.face = F.face;
+    r.animations = UI.animations;
+    if (!popupNoticeShow(r)) notice(L"L'avviso a comparsa non parte (thread)", false);
+}
+// Prova (--prova-avviso): la finestra compare senza togliere il fuoco, sta in basso a destra, con un
+// secondo avviso cresce verso l'alto (il bordo in basso non si muove) e sparisce da sola; nel registro
+// «prova avviso: …». Un thread: la finestra è di un altro
+static HWND g_noticeProbeMain = nullptr;
+static HWND g_noticeProbeFg = nullptr; // la finestra col fuoco prima dell'avviso
+static double g_noticeProbeT0 = 0;
+static DWORD WINAPI noticeProbeThread(void*) {
+    HWND w = nullptr;
+    for (int i = 0; i < 250 && !(w = FindWindowW(kNoticeClass, nullptr)); i++) Sleep(20);
+    if (!w) { hitchLog("prova avviso: non compare", 0, 0); PostMessageW(g_noticeProbeMain, WM_CLOSE, 0, 0); return 0; }
+    for (int i = 0; i < 250 && !IsWindowVisible(w); i++) Sleep(20);
+    Sleep(150); // un po' dopo la comparsa: se prendesse il fuoco, qui lo si vede
+    RECT rc, work;
+    GetWindowRect(w, &rc);
+    SystemParametersInfoW(SPI_GETWORKAREA, 0, &work, 0);
+    hitchLog("prova avviso: fuoco", GetForegroundWindow() == g_noticeProbeFg, nowMs() - g_noticeProbeT0);
+    hitchLog("prova avviso: attivabile", (GetWindowLongW(w, GWL_EXSTYLE) & WS_EX_NOACTIVATE) == 0, 0); // 0: WS_EX_NOACTIVATE c'è
+    hitchLogCount("prova avviso: dal bordo destro", (unsigned)(work.right - rc.right), 0);
+    hitchLogCount("prova avviso: dal bordo basso", (unsigned)(work.bottom - rc.bottom), 0);
+    hitchLogCount("prova avviso: altezza", (unsigned)(rc.bottom - rc.top), 0);
+    Sleep(400);
+    PopupNoticeReq r;
+    r.text = L"Il secondo avviso, d'errore";
+    r.info = false;
+    popupNoticeShow(r);
+    Sleep(200);
+    RECT r2;
+    GetWindowRect(w, &r2);
+    hitchLog("prova avviso: bordo basso fermo", r2.bottom == rc.bottom, 0);
+    hitchLogCount("prova avviso: altezza con due", (unsigned)(r2.bottom - r2.top), 0);
+    SendMessageW(w, WM_LBUTTONDOWN, MK_LBUTTON, MAKELPARAM(30, 12)); // un clic sulla prima riga (il mouse vero non c'entra: il clic usa solo il punto)
+    Sleep(150);
+    GetWindowRect(w, &r2);
+    hitchLogCount("prova avviso: altezza dopo il clic", (unsigned)(r2.bottom - r2.top), 0);
+    for (int i = 0; i < 600 && IsWindow(w) && IsWindowVisible(w); i++) Sleep(20);
+    hitchLog("prova avviso: scomparso", IsWindow(w) && IsWindowVisible(w) ? 0 : 1, nowMs() - g_noticeProbeT0);
+    PostMessageW(g_noticeProbeMain, WM_CLOSE, 0, 0);
+    return 0;
+}
+static void noticeProbeStart() {
+    g_noticeProbeMain = UI.hwnd;
+    g_noticeProbeFg = GetForegroundWindow();
+    g_noticeProbeT0 = nowMs();
+    popupNoticeOpen(true);
+    HANDLE h = CreateThread(nullptr, 0, noticeProbeThread, nullptr, 0, nullptr);
+    if (h) CloseHandle(h);
+}
+
+// --- l'icona nell'area di notifica (core/tray.cpp, prompt 130) ------------------------------------
+// --icona e --prova-icona: l'icona con la finestra (trayStart: un thread suo, che passa il clic al thread
+// della finestra con WM_APP_TRAY); il clic sull'icona apre il menu a comparsa nel punto del clic.
+// --solo-icona: un processo che tiene solo l'icona (trayRun), senza lo stato di una finestra: il clic fa
+// partire un processo solo menu (--solo-popup=x,y), come il launcher di [z]f
+static bool g_traySolo = false;          // --solo-icona: niente finestra né UI
+static HWND g_trayMain = nullptr;        // la finestra a cui il thread dell'icona passa il clic (scritta prima di trayStart)
+static int g_trayClicks = 0, g_trayRight = 0; // i clic arrivati all'app, e quanti con il tasto destro
+static HANDLE g_traySoloMenu = nullptr;  // il processo solo menu partito da un clic, finché è vivo: un altro clic (Invio manda due messaggi) non ne fa partire un secondo
+static HICON appTrayIcon(int) { return CopyIcon(LoadIconW(nullptr, IDI_INFORMATION)); } // una copia dell'icona di Windows, che il motore distrugge
+static const wchar_t* appTrayTip() { return ZF_NAME; }
+
+// Questo exe con altri argomenti, in un processo nuovo; proc: l'handle del processo, che chi chiama chiude
+static bool selfSpawn(const wchar_t* args, HANDLE* proc) {
+    wchar_t exe[MAX_PATH];
+    DWORD n = GetModuleFileNameW(nullptr, exe, MAX_PATH);
+    if (!n || n >= MAX_PATH) return false;
+    wchar_t cmd[MAX_PATH + 64];
+    _snwprintf(cmd, ARRAYSIZE(cmd) - 1, L"\"%s\" %s", exe, args);
+    cmd[ARRAYSIZE(cmd) - 1] = 0;
+    STARTUPINFOW si = {};
+    si.cb = sizeof(si);
+    PROCESS_INFORMATION pi;
+    if (!CreateProcessW(exe, cmd, nullptr, nullptr, FALSE, 0, nullptr, nullptr, &si, &pi)) return false;
+    CloseHandle(pi.hThread);
+    AllowSetForegroundWindow(pi.dwProcessId); // l'ultimo input è stato qui: il menu del processo nuovo può prendere il fuoco (popup.cpp, SetForegroundWindow)
+    *proc = pi.hProcess;
+    return true;
+}
+
+static void appTrayClick(int x, int y, bool right) {
+    g_trayClicks++;
+    if (right) g_trayRight++;
+    if (!g_traySolo) { PostMessageW(g_trayMain, WM_APP_TRAY, 0, MAKELPARAM(x, y)); return; } // la finestra apre il menu: un menu per volta, popupOpen lo sa
+    if (g_traySoloMenu) {
+        if (WaitForSingleObject(g_traySoloMenu, 0) == WAIT_TIMEOUT) return;
+        CloseHandle(g_traySoloMenu);
+        g_traySoloMenu = nullptr;
+    }
+    wchar_t arg[48];
+    _snwprintf(arg, ARRAYSIZE(arg) - 1, L"--solo-popup=%d,%d", x, y);
+    arg[ARRAYSIZE(arg) - 1] = 0;
+    selfSpawn(arg, &g_traySoloMenu);
+}
+
+// Dove sta l'icona sullo schermo: Windows lo sa solo se c'è
+static bool trayIconRect(HWND w, RECT& r) {
+    NOTIFYICONIDENTIFIER id = {};
+    id.cbSize = sizeof(id);
+    id.hWnd = w;
+    id.uID = TRAY_ID;
+    return Shell_NotifyIconGetRect(&id, &r) == S_OK;
+}
+// Aspetta (al più ms) che il menu a comparsa, di questo processo o di un altro, sia visibile o non lo sia più
+static bool popupWait(bool visible, int ms) {
+    for (int i = 0; i * 20 < ms; i++) {
+        HWND p = FindWindowW(kPopupClass, nullptr);
+        if ((p && IsWindowVisible(p)) == visible) return true;
+        Sleep(20);
+    }
+    return false;
+}
+// Il messaggio che manda Windows (versione 4): wParam il punto dello schermo, lParam l'evento e l'id
+static void trayClickSend(HWND w, int x, int y, bool right) {
+    SendMessageW(w, TRAY_CALLBACK, MAKEWPARAM(x, y), MAKELPARAM(right ? WM_CONTEXTMENU : NIN_SELECT, TRAY_ID));
+}
+
+// --prova-icona: l'icona è nell'area di notifica; un tasto destro e un clic mandati alla finestra
+// dell'icona, nel punto dell'icona, aprono il menu a comparsa (si chiude da sé); poi la finestra si
+// chiude. Un thread: i clic si mandano da fuori, come fa Windows
+static HWND g_trayProbeMain = nullptr;
+static bool g_trayProbe = false;
+static DWORD WINAPI trayProbeThread(void*) {
+    HWND w = nullptr;
+    for (int i = 0; i < 250 && !(w = trayFind()); i++) Sleep(20); // l'icona ha un thread suo: compare quando Windows la prende
+    if (!w) { hitchLog("prova icona: non compare", 0, 0); PostMessageW(g_trayProbeMain, WM_CLOSE, 0, 0); return 0; }
+    RECT r = {};
+    bool shown = false;
+    for (int i = 0; i < 50 && !(shown = trayIconRect(w, r)); i++) Sleep(20);
+    hitchLog("prova icona: nell'area di notifica", shown ? 1u : 0u, g_trayAddedAt);
+    hitchLogCount("prova icona: lato", (unsigned)(r.right - r.left), 0);
+    int x = (r.left + r.right) / 2, y = (r.top + r.bottom) / 2;
+    for (int k = 0; k < 2; k++) {
+        bool right = k == 0;
+        double t = nowMs();
+        trayClickSend(w, x, y, right);
+        bool ok = popupWait(true, 5000);
+        hitchLog(right ? "prova icona: tasto destro, menu" : "prova icona: clic, menu", ok ? 1u : 0u, nowMs() - t);
+        if (ok) { popupCloseLater(); popupWait(false, 5000); Sleep(300); } // il menu si chiude e l'app libera il suo flag (onPopup)
+    }
+    hitchLog("prova icona: richiami", g_trayClicks == 2 && g_trayRight == 1 ? 1u : 0u, 0);
+    PostMessageW(g_trayProbeMain, WM_CLOSE, 0, 0);
+    return 0;
+}
+// --icona e --prova-icona: dopo il primo frame sul renderer definitivo
+static void trayWindowStart(bool probe) {
+    g_trayMain = UI.hwnd;
+    double t = nowMs();
+    bool ok = trayStart(); // torna subito: la shell la aspetta il thread dell'icona
+    if (probe) hitchLog("prova icona: avvio", ok ? 1u : 0u, nowMs() - t);
+    if (!ok) { notice(L"L'icona nell'area di notifica non parte (thread)", false); return; }
+    if (!probe) return;
+    g_trayProbe = true;
+    g_trayProbeMain = UI.hwnd;
+    HANDLE h = CreateThread(nullptr, 0, trayProbeThread, nullptr, 0, nullptr);
+    if (h) CloseHandle(h);
+}
+
+// --solo-icona: il processo con la sola icona, e un thread che lo prova da fuori (un secondo avvio che
+// esce, il clic che fa partire il menu, la chiusura da un altro processo); le misure sono quelle di
+// un processo senza finestre
+static unsigned g_trayModsBefore = 0;
+static HMODULE g_trayModList[1024]; // i moduli prima dell'icona (MODULES_MAX)
+const unsigned MODULES_MAX = 1024;
+static unsigned moduleList(HMODULE* m) { // m ha MODULES_MAX posti
+    DWORD need = 0;
+    if (!K32EnumProcessModules(GetCurrentProcess(), m, MODULES_MAX * sizeof(HMODULE), &need)) return 0u;
+    return std::min((unsigned)(need / sizeof(HMODULE)), MODULES_MAX);
+}
+static unsigned moduleCount() {
+    HMODULE m[MODULES_MAX];
+    return moduleList(m);
+}
+// I moduli arrivati con l'icona (quelli che prima non c'erano), uno per riga: la shell li carica con Shell_NotifyIcon
+static void moduleNewLog() {
+    HMODULE now[MODULES_MAX];
+    unsigned n = moduleList(now);
+    for (unsigned i = 0; i < n; i++) {
+        bool old = false;
+        for (unsigned j = 0; j < g_trayModsBefore && !old; j++) old = g_trayModList[j] == now[i];
+        if (old) continue;
+        wchar_t path[MAX_PATH];
+        char line[96] = "prova icona (processo): modulo nuovo ";
+        if (GetModuleFileNameW(now[i], path, MAX_PATH)) {
+            const wchar_t* name = wcsrchr(path, L'\\');
+            size_t len = strlen(line);
+            WideCharToMultiByte(CP_ACP, 0, name ? name + 1 : path, -1, line + len, (int)(sizeof(line) - len), nullptr, nullptr);
+        }
+        line[sizeof(line) - 1] = 0;
+        hitchLog(line, 0, 0);
+    }
+}
+static DWORD WINAPI traySoloThread(void*) {
+    HWND w = nullptr;
+    for (int i = 0; i < 250 && !(w = trayFind()); i++) Sleep(20);
+    if (!w) { hitchLog("prova icona (processo): non compare", 0, 0); logFlush(); ExitProcess(1); } // trayRun non parte: nessuno chiuderebbe il processo
+    for (int i = 0; i < 100 && !g_trayAddedAt; i++) Sleep(10);
+    hitchLog("prova icona (processo): pronta", g_trayAddedAt > 0 ? 1u : 0u, g_trayAddedAt); // dalla creazione del processo
+    hitchLogCount("prova icona (processo): moduli prima", g_trayModsBefore, 0);
+    hitchLogCount("prova icona (processo): moduli dopo", moduleCount(), 0);
+    moduleNewLog();
+    PROCESS_MEMORY_COUNTERS_EX pmc = {};
+    pmc.cb = sizeof(pmc);
+    if (K32GetProcessMemoryInfo(GetCurrentProcess(), (PROCESS_MEMORY_COUNTERS*)&pmc, sizeof(pmc)))
+        hitchLogCount("prova icona (processo): memoria privata (KB)", (unsigned)(pmc.PrivateUsage / 1024), 0);
+    RECT r = {};
+    hitchLog("prova icona (processo): nell'area di notifica", trayIconRect(w, r) ? 1u : 0u, 0);
+    HANDLE h = nullptr;
+    double t = nowMs();
+    if (selfSpawn(L"--solo-icona --secondo", &h)) { // ce n'è una sola: il secondo avvio esce subito, senza errori
+        DWORD wait = WaitForSingleObject(h, 3000), code = 99;
+        GetExitCodeProcess(h, &code);
+        hitchLog("prova icona (processo): secondo avvio, uscito", wait == WAIT_OBJECT_0 && code == 0 ? 1u : 0u, nowMs() - t);
+        CloseHandle(h);
+    } else hitchLog("prova icona (processo): secondo avvio, non parte", 0, 0);
+    t = nowMs();
+    trayClickSend(w, (r.left + r.right) / 2, (r.top + r.bottom) / 2, true);
+    bool ok = popupWait(true, 5000); // il menu è di un altro processo
+    hitchLog("prova icona (processo): tasto destro, menu", ok ? 1u : 0u, nowMs() - t);
+    if (ok) popupWait(false, 5000); // si chiude da sé (--solo-popup)
+    if (selfSpawn(L"--chiudi-icona", &h)) { // trayQuit da un altro processo: questo finisce, e quello scrive l'esito
+        WaitForSingleObject(h, 5000);
+        CloseHandle(h);
+    } else hitchLog("prova icona (processo): --chiudi-icona non parte", 0, 0);
+    return 0;
 }
 
 // Fine del gesto in corso (bordo della colonna o barra di scorrimento): keep tiene il risultato,
@@ -532,10 +986,63 @@ static void drawTable(double dt) {
     tableHeadDraw(kCols, M, M, M, headBox(), UI.padX, true, -1, dt);
 }
 
+// --- --prova-immagine[=N] (prompt 123): la texture dell'anteprima (G.prevTex) con righe sottili -----
+// Un'immagine di IMG_T x IMG_T texel: a sinistra righe orizzontali di 1 texel ogni 6, a destra righe
+// diagonali di 1 texel ogni 12, tutta cornice di 1 texel. Disegnata in tre modi: ridotta a 0,6 (i tratti
+// sottili che per punti si spezzano), a 1:1 (le coordinate sui centri dei pixel: lineare e per punti
+// danno gli stessi pixel) e, con N > 0, N volte su tutta la finestra (il costo di un frame con
+// un'immagine grande, col lavoro GPU misurato: F12 acceso)
+static int g_imgProbe = -1;       // -1 spenta, altrimenti N
+static GDev* g_imgDev = nullptr;  // il device per cui G.prevTex è fatta: con l'avvio ibrido cambia
+static const int IMG_T = 2048;
+static void imgProbeTexture() {
+    if (G.prevTex && g_imgDev == G.d) return;
+    safeRelease(G.prevSrv);
+    safeRelease(G.prevTex);
+    std::vector<uint32_t> img((size_t)IMG_T * IMG_T);
+    for (int y = 0; y < IMG_T; y++)
+        for (int x = 0; x < IMG_T; x++) {
+            uint32_t c = 0xffffffffu; // bianco, BGRA opaco
+            bool left = x < IMG_T / 2;
+            if (left ? (y % 6 == 0) : ((x + y) % 12 == 0)) c = 0xff000000u;
+            if (x == 0 || y == 0 || x == IMG_T - 1 || y == IMG_T - 1) c = 0xffcc0000u;
+            img[(size_t)y * IMG_T + x] = c;
+        }
+    D3D11_TEXTURE2D_DESC td = {};
+    td.Width = td.Height = IMG_T;
+    td.MipLevels = td.ArraySize = 1;
+    td.Format = DXGI_FORMAT_B8G8R8A8_UNORM;
+    td.SampleDesc.Count = 1;
+    td.Usage = D3D11_USAGE_IMMUTABLE;
+    td.BindFlags = D3D11_BIND_SHADER_RESOURCE;
+    D3D11_SUBRESOURCE_DATA sd = { img.data(), (UINT)IMG_T * 4, 0 };
+    if (SUCCEEDED(G.dev->CreateTexture2D(&td, &sd, &G.prevTex))) G.dev->CreateShaderResourceView(G.prevTex, nullptr, &G.prevSrv);
+    if (!G.prevSrv) return; // senza texture si riprova al frame dopo
+    g_imgDev = G.d;
+    G.ctx->PSSetShaderResources(2, 1, &G.prevSrv); // il frame in corso l'ha già legata (loop.cpp): si rilega
+}
+static void imgProbeDraw(float W, float H) {
+    if (g_imgProbe < 0) return;
+    imgProbeTexture();
+    if (!G.prevSrv) return;
+    const float TS = (float)IMG_T;
+    // Un riquadro dell'immagine: tx, ty, tw, th in texel; u + 2 è la texture dell'anteprima
+    auto img = [&](float x, float y, float w, float h, float tx, float ty, float tw, float th) {
+        quad(x, y, x + w, y + h, 2.0f + tx / TS, ty / TS, 2.0f + (tx + tw) / TS, (ty + th) / TS, C_ICON);
+    };
+    for (int k = 0; k < g_imgProbe; k++) img(0, UI.tabH, W, H - UI.tabH, 0, 0, TS, TS);
+    // A sinistra in alto, in posizioni intere: 480 texel ridotti a 288 pixel (0,6), poi 64 texel a 1:1
+    // dal punto (992, 0) (a cavallo tra le righe orizzontali e le diagonali), poi 200 texel a 0,6 dall'angolo (la cornice)
+    img(40, UI.tabH + 40, 288, 288, 0, 0, 480, 480);
+    img(40 + 288 + 20, UI.tabH + 40, 64, 64, 992, 0, 64, 64);
+    img(40 + 288 + 20, UI.tabH + 40 + 64 + 20, 120, 120, 0, 0, 200, 200);
+}
+
 static void appDrawWindow(double dt, double) {
     float W = (float)G.w, H = (float)G.h;
     drawTable(dt);
     drawSide(dt); // prima della barra del titolo, che copre le voci scorse in su
+    sidebarFootDraw(dt, updBadge()); // dopo le voci: la barra in fondo con ⚙ le copre, o la banda
     rect(0, 0, W, UI.tabH, C_TABBAR);
     drawText(UI.padX, floorf((UI.tabH - F.lineH) * 0.5f), ZF_NAME, C_DIM);
     chromeFrame(dt);
@@ -598,7 +1105,22 @@ static void appDrawWindow(double dt, double) {
     drawBarBand(M.listX, W, y0, UI.statusH);
     tableFilterBarDraw(M, M, M, M.listR, y0, dt, M.loaded, false);
     if (nowMs() < M.note.until) drawNotice(M.listR + UI.padX, y0, UI.statusH, W - UI.padX, M.note);
+    else {
+        // Il campione dei colori d'identità (quelli che un'app sceglie con ZF_COLORS_APP, core/theme.h):
+        // accento, errore e un rettangolo di selezione (C_MARQUEE e C_SEL_EDGE), a destra della barra
+        float bw = UI.rowH * 2.5f, bh = UI.statusH - px(ui::GAP_M);
+        float bx = W - UI.padX - bw, by = y0 + floorf((UI.statusH - bh) * 0.5f);
+        float ex = bx - px(ui::GAP_L), ay = y0 + floorf((UI.statusH - F.lineH) * 0.5f);
+        float ax = ex - (float)textWidth(L"Errore", 6) - px(ui::GAP_L) - (float)textWidth(L"Accento", 7);
+        float filterW = std::min(px(ui::FILTER_W), (W - M.listR) * ui::FILTER_MAX); // il campo del filtro, a sinistra
+        if (ax > M.listR + UI.padX + filterW + px(ui::GAP_L)) { // il campione solo se c'è posto accanto
+            drawMarqueeRect(bx, by, bw, bh);
+            drawTextRight(M.listR, ex, ay, L"Errore", 6, C_ERR);
+            drawTextRight(M.listR, ax + (float)textWidth(L"Accento", 7), ay, L"Accento", 7, C_ACCENT);
+        }
+    }
 
+    imgProbeDraw(W, H);
     if (UI.showStats) drawStats(W, UI.tabH, H - UI.statusH);
     else UI.statsW = 0;
     if (UI.menu.open) drawMenu(dt);
@@ -639,6 +1161,7 @@ static void tipMouseMove(int x, int y) {
     const void* owner = nullptr;
     if (!statsCovers(x, y) && !tableTipHeadAt(kCols, M, M, M, headBox(), x, y, UI.padX, -1, kind, index)) {
         if (tableFilterFieldAt(M, x, y)) kind = TIP_TABLE_FILTER;
+        else if (sidebarOptionsAt(x, y)) kind = TIP_SIDE_OPTIONS;
         else if (inPanel(x, y)) {
             kind = TIP_PANEL;
             for (int i = 0; i < GRAPHS; i++)
@@ -653,9 +1176,17 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     case WM_APP_ROWS: onRows((RowsLoad*)lp); return 0;
     case WM_APP_TICK: M.switchOn = !M.switchOn; UI.dirty = true; return 0;
     case WM_APP_SAMPLE: graphSample(); return 0;
+    case WM_APP_POPUP: onPopup((MiniPopup*)lp); return 0;
+    case WM_APP_TRAY: popupOpen(false, GET_X_LPARAM(lp), GET_Y_LPARAM(lp)); return 0; // il menu a comparsa nel punto del clic
     case WM_APP_CLIPSET: { // il nome è negli appunti, o no: l'avviso è quello del motore
         std::unique_ptr<ClipSet> c((ClipSet*)lp);
+        menuClipRestore(*c); // Ctrl+X nella casella del menu: se gli appunti non lo prendono, il testo torna
         clipSetNotice(*c);
+        return 0;
+    }
+    case WM_APP_CLIPTEXT: { // Ctrl+V nella casella del menu: il testo arriva da un thread; l'unica casella qui
+        std::unique_ptr<ClipText> c((ClipText*)lp);
+        if (c->gen == g_clipGen && c->target == &UI.menu.field) menuInsert(c->text);
         return 0;
     }
     case WM_MOUSEMOVE: {
@@ -670,6 +1201,9 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         if (M.colDrag >= 0) { MiniEdges e; tableDragMove(M, e, x, y); return 0; }
         if (UI.menu.open) {
             int h = menuInside(x, y) ? menuHit(x, y) : -1;
+            // Nel menu con ricerca il mouse sulla casella, su una voce spenta o fuori dal menu non toglie la
+            // voce attiva che Invio sceglie
+            if (UI.menu.searching && h < 0) return 0;
             if (h != UI.menu.hot) { UI.menu.hot = h; UI.dirty = true; }
             return 0;
         }
@@ -686,6 +1220,7 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         tipHide();
         confirmHover(-1); // fuori dalla finestra la conferma si annulla
         sidebarHoverSet(-1);
+        sidebarOptionsHover(-1, -1);
         if (M.hover >= 0 || M.colHover >= 0 || M.fltClearHover) { M.hover = M.colHover = -1; M.fltClearHover = false; UI.dirty = true; }
         return 0;
     case WM_SETCURSOR: {
@@ -705,10 +1240,12 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         // scoperto chiudendolo (DESIGN §7, "Pulsanti")
         bool closed = M.menuClosedByClick;
         M.menuClosedByClick = false;
+        if (dbl && UI.menu.open && menuFieldPress(x, y, false, true)) return 0; // la parola nella casella
         if (dbl && (UI.menu.open || closed)) return 0;
         if (UI.menu.open) {
-            if (menuInside(x, y)) menuExec(menuHit(x, y));
-            else menuClose();
+            if (menuInside(x, y)) {
+                if (!menuFieldPress(x, y, GetKeyState(VK_SHIFT) < 0, dbl)) menuExec(menuHit(x, y)); // la casella prende il cursore e il menu resta
+            } else menuClose();
             M.menuClosedByClick = !UI.menu.open; // chiuso da una voce o da un clic fuori
             return 0;
         }
@@ -720,6 +1257,10 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         if (!statsCovers(x, y) && sidebarEdgeAt(x, y)) {
             if (dbl) { sidebarEdgeReset(); layout(); }
             else { MiniEdges e; tableDragStart(M, e, EDGE_SIDE, x, y); }
+            return 0;
+        }
+        if (!statsCovers(x, y) && sidebarOptionsAt(x, y)) { // ⚙ in fondo alla barra o nella banda: qui le opzioni sono un avviso
+            if (!dbl) optionsOpen();
             return 0;
         }
         if (!dbl && sideClick(x, y)) return 0; // il secondo clic non richiude la sezione appena aperta
@@ -754,8 +1295,15 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         POINT pt = { GET_X_LPARAM(lp), GET_Y_LPARAM(lp) };
         ScreenToClient(hwnd, &pt);
         if (appBusy()) return 0;
-        if (UI.menu.open) { // sul menu niente (le sue cinque voci non scorrono); fuori lo chiude e scorre ciò che c'è sotto
-            if (menuInside(pt.x, pt.y)) return 0;
+        if (UI.menu.open) { // sul menu scorre se le voci non ci stanno (il menu con ricerca); fuori lo chiude e scorre ciò che c'è sotto
+            if (menuInside(pt.x, pt.y)) {
+                if (UI.menu.visible < menuCount()) {
+                    menuScroll(-(int)lroundf((float)GET_WHEEL_DELTA_WPARAM(wp) / WHEEL_DELTA * ui::WHEEL_LINES));
+                    int h = menuHit(pt.x, pt.y); // sotto il mouse fermo c'è un'altra voce
+                    if (!(UI.menu.searching && h < 0)) UI.menu.hot = h;
+                }
+                return 0;
+            }
             menuClose();
         }
         if (!statsCovers(pt.x, pt.y) && sidebarWheel(pt.x, pt.y, (float)GET_WHEEL_DELTA_WPARAM(wp) / WHEEL_DELTA, sideContentH())) {
@@ -795,7 +1343,16 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         if (wp == VK_ESCAPE) { if (!M.filter.empty()) { M.filter.clear(); viewRebuild(); } return 0; }
         if (wp == VK_BACK && !M.filter.empty()) { M.filter.pop_back(); viewRebuild(); return 0; }
         if (cmd == CMD_MENU) menuOpenAt(M.px0 + UI.padX, M.py0 + M.ph, true);
+        else if (cmd == CMD_SEARCH || cmd == CMD_SEARCH_BIG)
+            menuOpenSearch(M.px0 + UI.padX, M.py0 + M.ph, cmd == CMD_SEARCH ? SEARCH_ITEMS : SEARCH_ITEMS_BIG, true);
+        else if (cmd == CMD_POPUP || cmd == CMD_POPUP_SEARCH) { // fuori dalla finestra, dove sta il mouse
+            POINT p;
+            GetCursorPos(&p);
+            popupOpen(cmd == CMD_POPUP_SEARCH, p.x, p.y);
+        }
+        else if (cmd == CMD_POPNOTICE || cmd == CMD_POPNOTICE_ERR) popupNoticeOpen(cmd == CMD_POPNOTICE);
         else if (cmd == CMD_COPY) rowCopy();
+        else if (cmd == CMD_OPTIONS) optionsOpen();
         else if (cmd == CMD_SIDEBAR) { // barra e tabella si spostano sotto il mouse fermo: l'hover va a ciò che ora c'è (DESIGN §6)
             sidebarShow(!UI.sidebar.visible);
             layout();
@@ -805,7 +1362,8 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     }
     case WM_CHAR: { // digitare filtra
         wchar_t c = (wchar_t)wp;
-        if (appBusy() || UI.menu.open || c < 32 || c == 127) return 0;
+        if (UI.menu.open) { menuChar(c); return 0; } // col menu aperto le lettere sono della sua casella, se ce l'ha
+        if (appBusy() || c < 32 || c == 127) return 0;
         if (GetKeyState(VK_CONTROL) < 0 && GetKeyState(VK_MENU) >= 0) return 0; // Ctrl sì, AltGr (Ctrl+Alt) no
         M.filter += (wchar_t)towlower(c);
         viewRebuild();
@@ -863,8 +1421,19 @@ static void appItemIcon(int, const std::wstring*, bool, float, float, float, flo
 static bool appRowShowEnd(uint32_t) { return false; } // le righe sono alte una riga
 static void appMenuExec(int i) {
     int id = UI.menu.items[i].id;
+    std::wstring label = UI.menu.items[i].label; // menuClose non la tocca, ma il testo si legge prima di chiudere
+    float mx = UI.menu.x, my = UI.menu.y;
+    bool byKey = g_menuByKey; // scelta da tastiera: il menu nuovo ha la prima voce attiva
     menuClose();
-    if (id == CMD_INFO) notice(L"Avviso informativo mostrato (noticeSet)", true);
+    if (id >= CMD_PICK) notice(L"Scelta: " + label, true);
+    else if (id == CMD_SEARCH || id == CMD_SEARCH_BIG) menuOpenSearch(mx, my, id == CMD_SEARCH ? SEARCH_ITEMS : SEARCH_ITEMS_BIG, byKey); // al posto di questo
+    else if (id == CMD_POPUP || id == CMD_POPUP_SEARCH) { // al posto di questo, ma fuori dalla finestra
+        POINT p = { (LONG)mx, (LONG)my };
+        ClientToScreen(UI.hwnd, &p);
+        popupOpen(id == CMD_POPUP_SEARCH, p.x, p.y);
+    }
+    else if (id == CMD_POPNOTICE || id == CMD_POPNOTICE_ERR) popupNoticeOpen(id == CMD_POPNOTICE);
+    else if (id == CMD_INFO) notice(L"Avviso informativo mostrato (noticeSet)", true);
     else if (id == CMD_ERROR) notice(L"Avviso d'errore mostrato (noticeSet)", false);
     else if (id == CMD_SHIELD) notice(L"Servono i diritti di amministratore (noticeSet con IC_SHIELD)", false, IC_SHIELD);
     else if (id == CMD_COPY) rowCopy();
@@ -875,6 +1444,7 @@ static void appMenuOpened() {}
 static void appMenuFrame(double) {}
 static float appMenuItemDraw(int, float, float, float textEnd, bool) { return textEnd; }
 static bool appMenuKey(WPARAM) { return false; }
+static void appMenuQuery() {} // qui l'ordine delle voci non cambia scrivendo
 static const ShortcutGroup* appShortcuts(int& n) { n = (int)(sizeof(kGroups) / sizeof(kGroups[0])); return kGroups; }
 static bool appTipWait() { return false; }
 static bool appTipBuild() {
@@ -882,6 +1452,7 @@ static bool appTipBuild() {
     case TIP_TABLE_SORT: return tableTipSort(kCols, M, T.index, TIP_MENU_NONE); // qui nessun menu delle colonne
     case TIP_TABLE_COLFILTER: return tableTipColFilter(kCols, M, MiniRows(), T.index, std::wstring()); // qui nessuna colonna filtra
     case TIP_TABLE_FILTER: tableTipFilter(M, L"Scrivi in qualsiasi punto per filtrare le righe", shortcutsOf(CMD_FILTER_CLEAR)); return true;
+    case TIP_SIDE_OPTIONS: sidebarTipOptions(shortcutsOf(CMD_OPTIONS), updBadge() ? updMenuLabel() : std::wstring()); return true;
     case TIP_PANEL:
         T.rows.clear(); // tipShow non le svuota: ogni volta si rifanno
         T.title = L"Il tooltip del motore";
@@ -901,30 +1472,93 @@ static void notice(const std::wstring& text, bool info, uint32_t icon) {
     SetTimer(UI.hwnd, TIMER_NOTICE, info ? ui::NOTICE_INFO : ui::NOTICE_ERROR, nullptr);
     UI.dirty = true;
 }
+static void optionsOpen() { notice(L"Qui si aprirebbero le opzioni dell'app", true); }
 
 // --- avvio (core/avvio.cpp) -----------------------------------------------------------------------
 int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
     LARGE_INTEGER f;
     QueryPerformanceFrequency(&f);
     g_qpcFreq = (double)f.QuadPart;
-    bool probe = false, light = false;
+    bool probe = false, light = false, noSide = false, writeProbe = false, popupProbe = false, soloPopup = false, noticeProbe = false;
+    int menuProbe = 0; // --prova-menu=N: il menu con ricerca di N voci, un tasto per frame
+    bool updProbe = false, updAsked = false; // --prova-aggiorna
+    bool trayWin = false, trayWinProbe = false, traySolo = false, traySecond = false, trayClose = false; // --icona, --prova-icona, --solo-icona (con --secondo), --chiudi-icona
+    int soloX = 120, soloY = 120; // --solo-popup=x,y
     for (int i = 1; __wargv && i < __argc; i++) {
+        if (!wcscmp(__wargv[i], L"--icona")) trayWin = true;
+        if (!wcscmp(__wargv[i], L"--prova-icona")) trayWin = trayWinProbe = true;
+        if (!wcscmp(__wargv[i], L"--solo-icona")) traySolo = true;
+        if (!wcscmp(__wargv[i], L"--secondo")) traySecond = true;
+        if (!wcscmp(__wargv[i], L"--chiudi-icona")) trayClose = true;
+        if (!wcscmp(__wargv[i], L"--prova-aggiorna")) updProbe = true;
+        if (!wcsncmp(__wargv[i], L"--aggiorna-da=", 14)) U.base = __wargv[i] + 14; // come in [z]f: un server di prova o una cartella
+        if (!wcscmp(__wargv[i], L"--prova-popup")) popupProbe = true;
+        if (!wcsncmp(__wargv[i], L"--solo-popup", 12) && (!__wargv[i][12] || __wargv[i][12] == L'=')) {
+            soloPopup = true;
+            if (__wargv[i][12] == L'=') { // --solo-popup=x,y: il punto del clic sull'icona (--solo-icona)
+                wchar_t* end = nullptr;
+                soloX = (int)wcstol(__wargv[i] + 13, &end, 10);
+                if (end && *end == L',') soloY = (int)wcstol(end + 1, nullptr, 10);
+            }
+        }
+        if (!wcscmp(__wargv[i], L"--prova-avviso")) noticeProbe = true;
+        if (!wcsncmp(__wargv[i], L"--prova-menu=", 13)) menuProbe = std::max(1, _wtoi(__wargv[i] + 13));
         if (!wcscmp(__wargv[i], L"--prova-avvio")) probe = true;
+        if (!wcsncmp(__wargv[i], L"--prova-immagine", 16)) g_imgProbe = __wargv[i][16] == L'=' ? std::max(0, _wtoi(__wargv[i] + 17)) : 0;
+        if (!wcscmp(__wargv[i], L"--gpu=warp")) g_gpuPref = GPU_WARP; // le stesse opzioni di [z]f, solo per le misure
+        if (!wcscmp(__wargv[i], L"--gpu=hw")) g_gpuPref = GPU_HW;
+        if (!wcscmp(__wargv[i], L"--prova-scrittura")) writeProbe = true;
         if (!wcscmp(__wargv[i], L"--chiaro")) light = true;
+        if (!wcscmp(__wargv[i], L"--barra-nascosta")) noSide = true; // parte con la banda: Ctrl+B non si può mandare con i messaggi (finestra-prova.py)
+    }
+    if (trayClose) { // --chiudi-icona: un altro processo chiede a quello dell'icona di toglierla (trayQuit) e scrive l'esito
+        double t = nowMs();
+        bool found = trayQuit();
+        hitchLog("prova icona (processo): chiusa da un altro processo", found ? 1u : 0u, nowMs() - t); // aspetta l'uscita dell'altro
+        hitchLog("prova icona (processo): finestra rimasta", trayFind() ? 1u : 0u, 0);
+        logFlush();
+        return found ? 0 : 1;
+    }
+    if (traySolo) { // --solo-icona: prima di tutto il resto, come il launcher di [z]f: niente tema, Direct3D, thread di lavoro
+        g_traySolo = true;
+        g_trayModsBefore = moduleList(g_trayModList);
+        if (!traySecond) { // il secondo avvio (--secondo) non prova niente: deve solo uscire
+            HANDLE th = CreateThread(nullptr, 0, traySoloThread, nullptr, 0, nullptr);
+            if (th) CloseHandle(th);
+        }
+        return trayRun();
     }
     d3dPreloadStart();
     enableDpiAwareness();
+    if (g_gpuPref == GPU_HW) g_hwTh = hwStart(); // solo GPU: il driver si carica subito (come in [z]f)
     themeStart();
     if (light) themeColors(true); // il tema chiaro anche con Windows scuro (qui non c'è impostazioni.txt)
     winClassRegister(inst);
     saveInit();
+    if (writeProbe) { // la fine del processo di un'app: saveFlush, poi logFlush (la riga d'errore arriva prima della fine)
+        saveDataAsync(L"impostazioni.txt", "prova=1\r\n");
+        saveFlush();
+        logFlush();
+        return 0;
+    }
     winsInit();
+    if (soloPopup) { // niente finestra: un processo che parte solo per il menu (come il launcher di [z]f con [z]f spento)
+        PopupMenuReq r;
+        popupItems(r, false);
+        r.x = soloX;
+        r.y = soloY;
+        popupCloseLater();
+        popupMenuRun(r); // t0 vale 0: il primo frame si conta dalla creazione del processo
+        logFlush();
+        return 0;
+    }
 
     // Lo stato della finestra: quello dell'app (con dentro UiState), poi quello del motore
     t_mini = new Mini();
     tableWinInit(kCols, *t_mini);
     t_ui = t_mini;
     coreStateNew();
+    if (noSide) UI.sidebar.visible = false;
     UI.inst = inst;
     UI.stMain = winAgeMs();
 
@@ -976,7 +1610,9 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
     M.panelAt = nowMs();
 
     bool first = true;
-    std::vector<double> frames;
+    std::vector<double> frames, keyMs, menuFrames, scrollFrames, gpuFrames;
+    if (g_imgProbe > 0) UI.showStats = true; // il lavoro GPU del frame (timestamp) con le N immagini grandi
+    int menuStep = -1; // --prova-menu: -1 il menu da aprire, poi i tasti
     double probeFrom = nowMs();
     // Senza frame da forzare (avvio ibrido non ancora passato alla GPU) il ciclo dorme: il timer lo
     // sveglia a ogni giro, così la prova si chiude lo stesso (un colpo solo può arrivare prima della
@@ -985,16 +1621,88 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
     for (;;) {
         bool drew = false; // loopStep lo scrive solo quando disegna
         if (!loopStep(&drew)) break;
-        if (drew && first) { first = false; UI.stFirst = winAgeMs(); winIconSet(); continue; } // il frame dell'avvio non è nella serie
+        if (drew && first) { first = false; UI.stFirst = winAgeMs(); if (probe) probeFirstFrameLog(); winIconSet(); continue; } // il frame dell'avvio non è nella serie
+        if (popupProbe && drew && (UI.switched || g_gpuPref == GPU_WARP)) { // --prova-popup: sul renderer definitivo, il menu a comparsa; si chiude da sé, e con lui la finestra
+            popupProbe = false;
+            g_probePopup = true;
+            popupOpen(false, 120, 120);
+            popupCloseLater();
+            continue;
+        }
+        if (trayWin && drew && (UI.switched || g_gpuPref == GPU_WARP)) { // --icona e --prova-icona: l'icona con la finestra, sul renderer definitivo
+            trayWin = false;
+            trayWindowStart(trayWinProbe);
+            continue;
+        }
+        if (noticeProbe && drew && (UI.switched || g_gpuPref == GPU_WARP)) { // --prova-avviso: l'avviso a comparsa, e il thread che lo guarda e chiude la finestra
+            noticeProbe = false;
+            noticeProbeStart();
+            continue;
+        }
+        if (menuProbe > 0 && drew && (UI.switched || g_gpuPref == GPU_WARP)) {
+            // Il menu con ricerca (prompt 122): si apre; sei volte Fine (il menu scorso in fondo: la barra di
+            // scorrimento conta le voci prima, a ogni frame); poi un tasto prima di ogni frame (si scrive
+            // "voce 0", si cancella, due volte); si misura il tasto (filtro compreso) e il frame che lo mostra
+            static const wchar_t kType[] = L"voce 0";
+            const int SCROLL = 6, KEYS = 24, LEN = 6;
+            if (menuStep >= 1) (menuStep <= SCROLL ? scrollFrames : menuFrames).push_back(UI.frameMs);
+            if (menuStep < 0) {
+                menuOpenSearch(M.px0 + UI.padX, M.py0 + M.ph, menuProbe, true);
+                hitchLog("prova menu: apertura", (unsigned)menuProbe, UI.ourMenuMs);
+            } else if (menuStep < SCROLL) {
+                menuKey(VK_END);
+            } else if (menuStep < SCROLL + KEYS) {
+                int s = menuStep - SCROLL;
+                double t = nowMs();
+                if ((s / LEN) % 2 == 0) menuChar(kType[s % LEN]);
+                else menuKey(VK_BACK);
+                keyMs.push_back(nowMs() - t);
+            } else {
+                hitchLog("prova menu: tasto", (unsigned)keyMs.size(), probeQuantile(keyMs, 50));
+                hitchLog("prova menu: tasto 90%", (unsigned)keyMs.size(), probeQuantile(keyMs, 90));
+                hitchLog("prova menu: tasto max", (unsigned)keyMs.size(), probeQuantile(keyMs, 100));
+                hitchLog("prova menu: frame", (unsigned)menuFrames.size(), probeQuantile(menuFrames, 50));
+                hitchLog("prova menu: frame 90%", (unsigned)menuFrames.size(), probeQuantile(menuFrames, 90));
+                hitchLog("prova menu: frame max", (unsigned)menuFrames.size(), probeQuantile(menuFrames, 100));
+                hitchLog("prova menu: in fondo", (unsigned)scrollFrames.size(), probeQuantile(scrollFrames, 50));
+                hitchLog("prova menu: in fondo max", (unsigned)scrollFrames.size(), probeQuantile(scrollFrames, 100));
+                menuProbe = 0;
+                PostMessageW(UI.hwnd, WM_CLOSE, 0, 0);
+            }
+            menuStep++;
+            UI.dirty = true;
+            continue;
+        }
+        if (updProbe) { // --prova-aggiorna: un controllo, poi si chiude (o dopo 60 s, se la rete o la cartella non rispondono)
+            if (!updAsked) {
+                updAsked = true;
+                SetTimer(UI.hwnd, TIMER_PROBE, 1000, nullptr); // sveglia il ciclo, che dorme finché non arriva l'esito
+                updCheck(true);
+            } else if (updRead() != UP_CHECKING || nowMs() - probeFrom > 60000) {
+                hitchLog("prova aggiornamento: stato", (unsigned)updRead(), 0);
+                hitchLog("prova aggiornamento: winhttp.dll caricata", GetModuleHandleW(L"winhttp.dll") ? 1u : 0u, 0); // da una cartella: 0
+                updProbe = false;
+                KillTimer(UI.hwnd, TIMER_PROBE);
+                PostMessageW(UI.hwnd, WM_CLOSE, 0, 0);
+            }
+            continue;
+        }
         if (!probe) continue;
         // Solo i frame del renderer definitivo: nell'avvio ibrido quelli di WARP e il passaggio alla
         // GPU non sono il regime (come in [z]f)
-        if (drew && (UI.switched || g_gpuPref == GPU_WARP)) frames.push_back(UI.frameMs);
+        if (drew && (UI.switched || g_gpuPref == GPU_WARP)) { frames.push_back(UI.frameMs); if (g_imgProbe > 0) gpuFrames.push_back(UI.gpuMs); }
         // Ridotta a icona non disegna, e senza GPU i frame possono non arrivare: si chiude lo stesso
         if (frames.size() >= 60 || IsIconic(UI.hwnd) || nowMs() - probeFrom > ui::PROBE_FRAME_WAIT) {
             if (!frames.empty()) { // senza frame del regime non c'è una misura da scrivere
                 hitchLog("prova avvio: frame", (unsigned)frames.size(), probeQuantile(frames, 50));
                 hitchLog("prova avvio: frame 90%", (unsigned)frames.size(), probeQuantile(frames, 90));
+            }
+            if (!gpuFrames.empty()) { // --prova-immagine=N: il lavoro GPU del frame (con F12 acceso)
+                hitchLog("prova immagine: lavoro GPU", (unsigned)g_imgProbe, probeQuantile(gpuFrames, 50));
+                hitchLog("prova immagine: lavoro GPU 90%", (unsigned)g_imgProbe, probeQuantile(gpuFrames, 90));
+                char nm[160]; // con quale scheda: 1 = WARP (software), 0 = GPU
+                WideCharToMultiByte(CP_ACP, 0, G.d->adapterName, -1, nm, (int)sizeof(nm), nullptr, nullptr);
+                hitchLog(nm, G.d->isWarp ? 1u : 0u, 0.0);
             }
             // L'icona grande del pannello è arrivata dal thread e sta nell'atlante (stato 2): il suo lato e
             // quanto ha impiegato il thread (la shell e il raster)
@@ -1008,6 +1716,10 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
             UI.dirty = true; // un frame dopo l'altro, al ritmo del vsync, solo sul renderer definitivo
         }
     }
+    double stopAt = nowMs();
+    bool stopped = trayStop(); // l'icona si toglie con la finestra, a fine processo: aspetta NIM_DELETE
+    // Che l'icona sparisca dall'area di notifica Windows non lo dice una volta tolta la finestra: lo vede a occhio chi prova (da-verificare.md)
+    if (g_trayProbe) hitchLog("prova icona: finestra tolta alla chiusura", stopped && !trayFind() ? 1u : 0u, nowMs() - stopAt);
     coreStateFree();
     stateDelete(t_mini);
     t_ui = nullptr;

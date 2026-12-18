@@ -693,6 +693,21 @@ opzioni che Zyruel non ha scelto il 29/11/2026 e le proposte rimandate:
   spuntare (`- [ ]`) con un quadratino; i colori della sintassi nei blocchi di codice con la
   lingua (` ```json `); i titoli richiudibili.
 
+### Miniature e anteprima morbide quando sono ridotte (dicembre 2026, prompt 123)
+
+Il motore sa campionare le immagini in modo lineare (`ZF_IMG_LINEAR` nell'`id.h` dell'app,
+`core/gfx.cpp`); [z]f e [z]t la tengono **spenta** (scelta di Zyruel il 17/12/2026: a schermo resta
+tutto come prima). Accenderla in [z]f renderebbe più morbide le miniature e l'anteprima ridotte (a
+1:1 non cambia nulla: provato pixel per pixel).
+
+- **Cosa servirebbe:** la riga in `app/z-f/id.h`; un margine di almeno 1 texel tra le celle
+  dell'atlante delle miniature (`thumbs.cpp`), o il lineare sbava una miniatura nell'altra;
+  le immagini con i bordi trasparenti, ridotte, prendono un alone scuro (BGRA non premoltiplicato:
+  si premoltiplica prima di caricare la texture, o si accetta); due
+  catture di [z]f (lista a icone e anteprima di un'immagine con righe sottili) prima e dopo.
+- **Frena:** su WARP il lavoro GPU per immagine sale del 21% (+0,13 ms a tutta finestra); le
+  riduzioni forti (da 2:1 in su) restano a scatti senza le mipmap, che sarebbero un'altra proposta.
+
 ## Archivi
 
 ### Modificare gli zip (novembre 2026, dopo la 0.26)

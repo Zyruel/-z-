@@ -219,6 +219,18 @@ static bool tableTipColFilter(const TableCols& cols, const TableState& st, const
     return true;
 }
 
+// --- il tooltip di ⚙ della barra laterale ---------------------------------------------------------
+// L'app lo trova con sidebarOptionsAt (kind TIP_SIDE_OPTIONS, un solo elemento) e in appTipBuild lo
+// costruisce con sidebarTipOptions: keys le scorciatoie delle opzioni (shortcutsOf), news il testo di
+// una versione nuova pronta (updMenuLabel) se c'è il pallino
+enum TipSidebarKind { TIP_SIDE_OPTIONS = 0x1100 };
+[[maybe_unused]] static void sidebarTipOptions(const std::wstring& keys, const std::wstring& news = std::wstring()) {
+    T.rows.clear();
+    T.title = L"Opzioni";
+    if (!keys.empty()) tipRow(L"Scorciatoia", keys);
+    if (!news.empty()) tipRow(L"", news);
+}
+
 // Il campo del filtro per testo, × compresa: il filtro scritto, come si filtra (hint: in [z]f "Scrivi
 // in qualsiasi punto della lista per filtrare i nomi"), le righe dell'app (extra, facoltative: in
 // [z]f i tasti dell'anteprima) e come si toglie (clearKeys, poi la ×)

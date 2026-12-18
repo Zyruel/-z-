@@ -2,7 +2,8 @@
 //
 //   firma nuova               crea la chiave (una volta sola) e la sua copia di sicurezza
 //   firma <file.exe>          scrive <file.exe>.sig (64 byte, r||s) e la verifica
-//   firma pubblica            stampa la chiave pubblica da mettere in core\update.cpp (kUpdKey)
+//   firma pubblica            stampa le righe di byte della chiave pubblica per core\update.cpp (kUpdKey, ramo #else)
+//   firma pubblica id         la stessa come #define ZF_UPD_KEY, per l'id.h di un'app con una chiave sua
 //   firma ripristina <file>   rimette la chiave da una copia di sicurezza (PC nuovo, Windows reinstallato)
 //
 // La chiave privata sta in %LOCALAPPDATA%\z-f-firma\chiave.bin, cifrata con DPAPI (la può leggere
@@ -111,10 +112,14 @@ static Bytes publicOf(const Bytes& priv) {
     return pub;
 }
 
-static void printPublic(const Bytes& pub) {
-    wprintf(L"static const uint8_t kUpdKey[72] = {\n");
-    for (size_t i = 0; i < pub.size(); i++) wprintf(L"%s0x%02x,%s", i % 12 == 0 ? L"    " : L"", pub[i], i % 12 == 11 || i + 1 == pub.size() ? L"\n" : L" ");
-    wprintf(L"};\n");
+// Senza asId le righe di byte di kUpdKey nel ramo #else di core\update.cpp (la chiave di [z]f e [z]t);
+// con asId la chiave di un'app fuori dalla suite, da incollare nel suo id.h come ZF_UPD_KEY
+static void printPublic(const Bytes& pub, bool asId = false) {
+    if (asId) wprintf(L"#define ZF_UPD_KEY \\\n");
+    for (size_t i = 0; i < pub.size(); i++) {
+        bool last = i + 1 == pub.size(), endLine = i % 12 == 11 || last;
+        wprintf(L"%s0x%02x%s%s", i % 12 == 0 ? L"    " : L"", pub[i], asId && last ? L"" : L",", endLine ? (asId && !last ? L" \\\n" : L"\n") : L" ");
+    }
 }
 
 static int cmdNew() {
@@ -136,10 +141,10 @@ static int cmdNew() {
     return 0;
 }
 
-static int cmdPublic() {
+static int cmdPublic(bool asId) {
     Bytes priv;
     if (!loadPrivate(priv)) return 1;
-    printPublic(publicOf(priv));
+    printPublic(publicOf(priv), asId);
     SecureZeroMemory(priv.data(), priv.size());
     return 0;
 }
@@ -185,9 +190,10 @@ static int cmdSign(const wchar_t* exe) {
 
 int wmain(int argc, wchar_t** argv) {
     if (argc == 2 && !wcscmp(argv[1], L"nuova")) return cmdNew();
-    if (argc == 2 && !wcscmp(argv[1], L"pubblica")) return cmdPublic();
+    if (argc == 2 && !wcscmp(argv[1], L"pubblica")) return cmdPublic(false);
+    if (argc == 3 && !wcscmp(argv[1], L"pubblica") && !wcscmp(argv[2], L"id")) return cmdPublic(true);
     if (argc == 3 && !wcscmp(argv[1], L"ripristina")) return cmdRestore(argv[2]);
     if (argc == 2) return cmdSign(argv[1]);
-    fwprintf(stderr, L"Uso: firma nuova | firma <file.exe> | firma pubblica | firma ripristina <file>\n");
+    fwprintf(stderr, L"Uso: firma nuova | firma <file.exe> | firma pubblica [id] | firma ripristina <file>\n");
     return 2;
 }

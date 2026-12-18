@@ -155,6 +155,126 @@ filtro di una colonna, che è del motore); i campi del menu che sono solo di [z]
 scrivono `A.menu.side` come gli altri. Una base e non un campo `MenuExtra`
 dentro `PopupMenu`, che sarebbe `A.menu.x.side` (le due alternative sono in `idee.md`).
 
+**Il menu con la casella di ricerca** (`core/menu.cpp`): l'app scrive `A.menu.search = true` (e a
+richiesta `maxRows`) prima di `menuPlace`, per ogni menu che la vuole; `menuPlace` li legge e li azzera
+(`searching` dice che il menu aperto ha la casella), così un menu dopo non li eredita, anche se il
+precedente non è stato chiuso da `menuClose`. La casella è una `TextField` (`menu.field`); le voci si
+cercano senza badare alle maiuscole nell'etichetta e nel testo a destra, con le lettere trovate segnate
+(`drawTextMarked`, non sulle voci spente).
+
+Con la casella `first` e `visible` e le funzioni di `menu.cpp` parlano di **posizioni** (il posto tra le
+voci che restano, `shown`: gli indici in `items`, in ordine); `hot`, `items`, `paths`, `vals` e ciò che
+l'app riceve (`appMenuExec(i)`, `appMenuItemDraw(i, …)`) restano **indici** di `items`. `menuCount`,
+`menuAt` e `menuPos` passano dall'uno all'altro, e senza la casella sono lo stesso numero: i menu senza
+ricerca non cambiano.
+
+Dall'app: `menuChar` (da `WM_CHAR`), `menuInsert` (anche per gli appunti: `WM_APP_CLIPTEXT` con target
+`&A.menu.field`), `menuFieldPress` (il clic, e il doppio clic, sulla casella) e il richiamo
+`appMenuQuery()`, dopo ogni cambio del testo e prima di scegliere le voci che restano (riordinare o
+aggiungere voci, anche i vettori paralleli); l'app lo definisce, vuoto se non le serve. Un Ctrl+X
+rifiutato dagli appunti rimette il testo come per ogni casella (`WM_APP_CLIPSET`, `onClipSet` in
+[z]f), poi `menuQueryChanged`. Il mouse che non è su una voce attiva (la casella, una voce spenta, fuori
+dal menu) non deve togliere `hot`: è del codice del mouse dell'app. Anche il confronto «il menu
+scorre» di un'app con la ricerca è `visible < menuCount()`, non `items.size()`.
+
+Misurato (17/12/2026, `motore-minimo --prova-menu=N`, 100%): apertura 0,28 ms con 300 voci e 2,4 con
+10 000 (`menuPlace` misura tutte le voci); ogni tasto, filtro compreso, 0,01 e 0,27 ms (massimo 0,61);
+frame con la ricerca 0,05–0,06 ms, anche col menu scorso in fondo (0,07), con 300 e con 10 000 voci.
+
+**Il menu a comparsa** (`core/popup.cpp`): una finestra senza bordo con solo un menu, sul suo thread, con
+il suo stato (`coreStateNew`) e il ciclo `loopStep`, nata da `menuWinRun` di
+`app/z-f/launcher.cpp`. L'app fa girare `popupMenuRun(PopupMenuReq&)` su un thread (`workStart`), uno
+per volta (il motore lo garantisce): la richiesta ha le voci (`PopupItem`), il punto
+dello schermo, la ricerca facoltativa, `animations` e `t0` (da quando si conta il primo frame); a
+finestra chiusa `chosen` ha l'`id` scelto e l'app lo esegue sul suo thread. Ogni app include
+`core/popup.cpp`, anche prima di usarlo: `menu.cpp` e `draw.cpp` ne chiamano le funzioni.
+- **Niente dell'app su quel thread:** i suoi puntatori `thread_local` sono nulli (in `ZF_DEV` uno stato
+  che manca ferma il processo), quindi `UiState::popupWin` (con `menuWin`) fa saltare al motore i richiami
+  `appFrameBegin`, `appFrameHold`, `appAnimating`, `appAnimEnd`, `appMenuOpened`, `appMenuQuery`,
+  `appMenuKey`, `appMenuFrame`, `appMenuItemDraw`, `appItemIcon` e `appMenuExec`: la scelta passa da
+  `popupChosen`, le icone da `popupItemIcon` (cartella, unità, file, spunta: più semplici delle regole
+  dell'elenco di un'app). Il launcher di [z]f lascia `popupWin` spento: non cambia.
+- **Grafica:** il device del processo (`devCurrent`) se c'è, se no un WARP creato per la finestra
+  (`gdevCreate(true)`, non pubblicato, liberato da `gfxRelease`); nessun cambio di GPU né recupero:
+  persa la scheda video il menu si chiude.
+- **`iconInit`** è sicura da più thread e fatta una volta sola (`INIT_ONCE`): la prima finestra
+  dell'app e il menu a comparsa possono chiamarla insieme.
+- **Prova:** `prove/motore-minimo.cpp` apre il menu col mouse nel punto (Ctrl+P, con ricerca
+  Ctrl+Maiusc+P, o dal menu della finestra), `--prova-popup` (con la finestra, e il device del processo) e
+  `--solo-popup` (un processo che parte solo per il menu, WARP, come il launcher con [z]f spento); si
+  chiude da sola dopo 0,6 s.
+- **Misurato** (18/12/2026, 175%, alternando le prove per avere lo stesso stato del PC), primo frame con
+  il processo che parte solo per il menu: launcher di [z]f (`z-f-dev --menu=300,300`) mediana 42,8 ms su 12
+  (33,6–71,5), menu a comparsa del motore 46,5 ms su 12 (35,8–52,3); la differenza è nel rumore, e quasi
+  tutto è la creazione del device WARP (14–44 ms su 50).
+- **Misurato** (stesso giorno), con il processo già acceso: 11–13 ms dalla richiesta (6 prove a PC fermo;
+  a PC occupato 18–43). Il launcher con il processo acceso (14–17 ms il 9/12/2026, vedi «Il launcher:
+  l'icona e il menu dei preferiti») non è stato rimisurato.
+
+**L'avviso a comparsa** (`popupNoticeShow`, in fondo a `core/popup.cpp`): una finestra con gli avvisi
+dell'app, fuori da ogni finestra dell'app, che non prende mai il fuoco né la tastiera (`WS_EX_NOACTIVATE`,
+`MA_NOACTIVATE`). Ha un thread suo (`popupNoticeThread`: nasce col primo avviso, finisce con l'ultimo) e
+il suo stato (`PopupNoticeState`, dentro `UiState`, con `UI.popupWin` e `UI.noticeWin`: il frame
+disegna `popupNoticeDraw`, niente menu né app). Chi chiede (`PopupNoticeReq`) è un thread qualsiasi,
+anche quello dell'interfaccia: la richiesta va in `g_noticePending` sotto un `SRWLOCK` tenuto il tempo di
+spostare un vettore, poi `WM_APP_NOTICE` alla finestra, o il thread nuovo se non c'è.
+- **Chiusura e richieste in arrivo:** `WM_DESTROY` toglie `g_noticeHwnd` sotto il lock, e il thread, finito il
+  giro, guarda `g_noticePending` sotto lo stesso lock con cui `popupNoticeShow` decide se serve un thread:
+  un avviso arrivato mentre la finestra si chiude lo vede uno dei due, e `popupNoticeTake` non prende niente
+  a finestra che sta chiudendo.
+- **Tempo:** ogni avviso ha il suo `Notice::until` (le durate di `notice()`, contate da quando la finestra si
+  vede). Un solo timer, riarmato a ogni giro alla scadenza del primo; col mouse sopra gira ogni
+  `POPNOTICE_POLL` per vederlo uscire, e il tempo passato sopra si aggiunge a tutti gli avvisi. A riposo
+  niente: finiti gli avvisi, `KillTimer` e il thread finisce.
+- **Prova:** `prove/motore-minimo.cpp`, `--prova-avviso` (un thread guarda la finestra: il fuoco, `WS_EX_NOACTIVATE`,
+  la distanza dall'angolo, l'altezza con uno e con due avvisi e il bordo in basso fermo, il clic, quando sparisce) e
+  Ctrl+N / Ctrl+Maiusc+N a mano.
+- **Misurato** (18/12/2026, 100%, processo acceso, WARP del processo): primo frame dalla richiesta 6,4–14,2 ms
+  su 3 prove; altezza 35 px con un avviso e 62 con due, a 16 px dall'angolo; sparisce 4,6 s dopo
+  il primo (il secondo, d'errore, arriva dopo 0,6 s e dura 4 s).
+
+**L'icona nell'area di notifica** (`core/tray.cpp`, D-029 in `locale/decisioni.md`): nel motore perché
+un'altra app di [z] non la riscriva. Un modulo facoltativo: nient'altro del motore lo chiama, e solo un'app
+che lo include definisce i suoi tre richiami (`core/app-richiami.h`, «Icona nell'area di notifica»).
+- **I richiami:** `appTrayIcon(size)` (un'icona nuova a ogni chiamata, che il motore distrugge; `nullptr`
+  dà quella generica di Windows, condivisa e non distrutta), `appTrayTip()` e `appTrayClick(x, y, right)`:
+  il punto dello schermo, `right` per `WM_CONTEXTMENU`. Invio sull'icona la chiama due volte (`NIN_SELECT` e
+  `NIN_KEYSELECT`): l'app non apre due volte. Girano sul thread della finestra dell'icona e non
+  aspettano niente; l'app apre il menu a comparsa su un altro thread (`popupMenuRun`) o in un altro
+  processo, e a quello dà il primo piano con `AllowSetForegroundWindow`.
+- **La finestra:** `trayCreate`, classe `ZF_ID-icona` (il nome del launcher, rimasto: un processo acceso da
+  prima di un aggiornamento si trova e si chiude lo stesso), di primo livello e mai mostrata (una
+  finestra solo messaggi non riceve `TaskbarCreated` né la trova `FindWindow`). Un'icona per processo;
+  `WM_DESTROY` toglie l'icona (`NIM_DELETE`) e finisce il ciclo di quel thread.
+- **Due modi, uno per app** (D-030: se c'è già un'icona, di questo processo o di un altro, `trayRun` esce con 0
+  e `trayStart` torna `true` senza farne una seconda; l'icona sparisce quando l'app chiama `trayStop` o il
+  processo finisce, non con una finestra qualunque): `trayRun` per un processo con la sola icona
+  (mutex `Local\ZF_ID-icona`, un secondo avvio esce con 0; `enableDpiAwareness`, che vuole
+  `core/avvio.cpp` prima; il ciclo dei messaggi è il thread principale; niente tema, Direct3D, thread di
+  lavoro, cache), e `trayStart`/`trayStop` per un processo con le sue finestre: `Shell_NotifyIcon` aspetta
+  Explorer, quindi finestra, icona e ciclo stanno su un thread nuovo, mai su quello dell'interfaccia
+  (`trayStart` torna subito; `trayStop` da qualunque thread, aspetta `ui::TRAY_WAIT_MS` al più, a fine
+  processo). L'app passa il clic al suo thread dell'interfaccia con un messaggio.
+- **Da un altro processo:** `trayFind` la trova e `trayQuit` la chiude (`ZF_ID.icona-chiudi`; aspetta al più
+  `ui::TRAY_WAIT_MS` l'uscita del processo che la tiene, che libera il mutex, quindi mai dal thread
+  dell'interfaccia; nello stesso processo non aspetta).
+- **Il nuovo tentativo:** `trayAddRetry`: se `NIM_ADD` non riesce (e `NIM_MODIFY` neppure) ogni
+  `ui::TRAY_RETRY_MS` (3 s), al massimo `ui::TRAY_RETRY_MAX` (20) volte, poi la finestra si chiude;
+  `TaskbarCreated` ricomincia da zero. I valori sono in `core/theme.h`.
+- **Prova:** `prove/motore-minimo.cpp`. `--icona`: l'icona con la finestra (`trayStart`), il clic e il tasto
+  destro aprono il menu a comparsa. `--prova-icona`: i controlli (l'icona è nell'area di notifica, un tasto
+  destro e un clic mandati alla sua finestra aprono il menu, `appTrayClick` è chiamata due volte, la finestra
+  è tolta alla chiusura). `--solo-icona`: il processo con la sola icona (quando è pronta, i moduli prima e dopo,
+  la memoria privata, un secondo avvio che esce, il clic che fa partire un processo solo menu,
+  `--chiudi-icona` da un altro processo). Il registro: «prova icona: …» e «prova icona (processo): …».
+- **Misurato** (18/12/2026, 100%, PC fermo, programma minimo, MSVC): `--solo-icona` pronta in 16–21 ms dalla
+  creazione del processo (3 prove), memoria privata 1,8 MB, 24 moduli prima e 29 dopo (`uxtheme`, `MSCTF`,
+  `shcore`, `windows.storage`, `shlwapi`: quelli della finestra e di `Shell_NotifyIcon`); un secondo avvio
+  esce in 11–14 ms; `--chiudi-icona` in 3–5 ms; il menu dal clic è visibile 31–94 ms dopo il messaggio.
+  `trayStart` costa 0,12 ms al thread che lo chiama.
+- **Limite della misura:** il programma minimo ha `d3d11.dll` collegata senza caricamento ritardato (in [z]f
+  lo è), quindi i moduli contati qui non dicono se il processo dell'icona carica Direct3D.
+
 **I messaggi della finestra:** la classe della finestra ha come procedura `uiWindowProc`
 (`core/loop.cpp`), che misura il messaggio, conta i cicli modali (`g_modalCalls`) e lo dà a
 `uiWndProc`. Questa tiene quelli uguali per ogni app (area non client, `WM_SIZE`, DPI, GPU, i
@@ -189,7 +309,7 @@ avviso e F12: se un file di `core/` usa qualcosa di [z]f, non compila.
 | `core/work.h` | lavoro sui thread: avvio, consegna alla finestra, liberazione alla chiusura (`ZF_WORK`, `workDrain`), generazioni; `WinLive` (`WIN_LIVE`), lo stato di una finestra che i thread possono leggere dopo la sua chiusura |
 | `core/theme.h` | colori, misure e tempi dell'interfaccia della suite con un nome per ognuno (regole d'uso in `docs/core/DESIGN.md`) |
 | `theme.h` | misure e tempi degli elementi solo di [z]f (schede, colonne dei file, profili, riquadri, anteprima, vista a icone, "Vai a", opzioni, lavoro sui file), stesso `namespace ui`; dopo `core/theme.h` |
-| `core/gfx.cpp` | D3D11: device del processo (`GDev`, con il lock del contesto), swapchain flip-model della finestra, shader, batch di quad (rettangoli, glifi, icone in un unico vertex buffer), ritaglio (`clipBegin`) |
+| `core/gfx.cpp` | D3D11: device del processo (`GDev`, con il lock del contesto), swapchain flip-model della finestra, shader, due sampler (per punti per glifi e icone, `s1` per le immagini: per punti o lineare con `ZF_IMG_LINEAR` dell'app), batch di quad (rettangoli, glifi, icone in un unico vertex buffer), ritaglio (`clipBegin`) |
 | `core/text.cpp` | glifi rasterizzati con GDI al primo uso in un atlante RGBA (ClearType), disegno del testo, casella di testo, testo negli appunti; la larghezza di un testo con le cifre più larghe (`digitsWidth`, per adattare una colonna); `textLineEnd` con i caratteri di rottura (spazio, o anche `\` per i percorsi) |
 | `core/table.h` | la tabella, i dati: `TableState` (ordine, vista, selezione, scorrimento, filtri, gruppi, ordinamento), `TableFilter`, `TableValue`, `Group`; le funzioni template sulla sorgente delle righe: `tableSort`, `tableFilterInto` (con `TableTest` per una riga sola), `tableValues`, `tableFilterText`, `tableGroupsBuild`; `TABLE_COLS` (24) è il massimo delle colonne di una tabella, ad array fissi (il tetto vero è 32: le maschere di colonna sono `uint32_t`); prima di `core/ui.h` (il menu del filtro tiene i suoi `TableValue`) |
 | `listing.cpp` | lettura delle cartelle su thread di lavoro, chiavi di ordinamento naturale |
@@ -202,17 +322,17 @@ avviso e F12: se un file di `core/` usa qualcosa di [z]f, non compila.
 | `core/icons.cpp` | icone della shell su un thread dedicato (`iconForKey`, `iconReal`, `iconExt`), atlante BGRA, `drawIcon`, la misura alla scala della finestra (`iconSetScaled`), l'icona grande per l'intestazione di un pannello (`iconBigForKey`, `drawIconBig`: cache e fascia in cima all'atlante a parte, dall'elenco extra large della shell); da dove prende l'icona una voce lo dice l'app (`icons.cpp` di [z]f) |
 | `core/shortcuts.cpp` | le scorciatoie: tasti (`ShortcutKey`, `K`), gruppi (`ShortcutGroup`), nome del tasto (`keyName`), il comando di un tasto (`shortcutCmd`), la scorciatoia di una voce di menu (`shortcutFor`, `shortcutsOf`); la tabella la dà l'app con `appShortcuts` |
 | `core/draw.cpp` | il disegno comune: pannelli sovrapposti (`panelEnter`, `drawPanel`), voci e barre di scorrimento degli elenchi (`drawPanelItem`, `drawPanelScroll`/`H`, `panelThumb`), `drawSpinner`, `drawSwitch` (l'interruttore, con uno `anim` per interruttore dell'app: sotto zero niente animazione alla comparsa; in [z]f nelle opzioni), `drawTextRight`, la conferma sul posto (`confirmSet`, `confirmCancel`, `confirmHover`, `confirmKey`, `confirmPress`, `confirmDraw`, `confirmAt`: stato in `UI.confirm`, regole in `docs/core/DESIGN.md` §7), `drawCursorLabel`, `drawMarqueeRect`, barre in fondo (`drawBarBand`, `drawBarView`/`barViewW`, `drawBarCount`), `withThousands`, il rettangolo `Box` |
-| `core/menu.cpp` | il menu: misura e posto (`menuPlace`), voci (`menuAdd`, `menuSep`), scorrimento, mouse (`menuHit`), tastiera (`menuKey`), disegno (`drawMenu`); la scelta va a `appMenuExec` |
+| `core/menu.cpp` | il menu: misura e posto (`menuPlace`), voci (`menuAdd`, `menuSep`), scorrimento, mouse (`menuHit`), tastiera (`menuKey`), disegno (`drawMenu`); la scelta va a `appMenuExec`; a richiesta la casella di ricerca (`menuFilter`, `menuQueryChanged`, `menuChar`, `menuInsert`, `menuFieldPress`; il richiamo `appMenuQuery`) |
 | `core/table-cols.cpp` | la tabella, le colonne: definizioni (`TableColDef`, `TableCols`), disposizione di una lista (`TableLayout`: `tableColsPlace`, inizio e fine del testo, bordi, colonna sotto un punto), quelle della finestra (`TableWin`: larghezze scelte, colonne mostrate, bordo sotto il mouse e trascinato, imbuto); le larghezze (`tableColSetWidth`, `tableEdgeSet`, il trascinamento `tableDragStart`/`Move`/`End` e l'adattamento `tableColFit`, template); l'intestazione (`tableHeadDraw`, l'imbuto: `tableGlyphBox`, `tableGlyphAt`, `tableFilterHeadAt`); i menu delle colonne, dei gruppi e del filtro (`tableMenuCols`, `tableMenuGroups`, `tableMenuFilter`, `tableMenuFilterToggle`). Dopo `core/menu.cpp` |
 | `core/table-rows.cpp` | la tabella, le righe: la geometria a linee di una lista (`TableLines`: misure delle celle, voci per linea, `across` per le linee che sono colonne, hover, cursore che scivola) e il campo del filtro (`TableFilterBar`), ereditate da `ListPane`; la selezione (`tableSel*`, `tableSelEach`), i gruppi nella geometria (`tableGroupsPlace`, `tableGroupOf`, `tableItemAlong`, `tableItemsInSpan`, `tableGroupHeadAt`), scorrimento e cursore (`tableClampScroll`, `tableScrollToItem`, `tableCursorInView`, `tableEnsureVisible`, con il richiamo `appRowShowEnd`), la tastiera per linee (`tableLineStep`, `tablePageStep`), il disegno (`tableItemBgDraw`, `tableCursorDraw`, `tableGroupHeadsDraw`, `tableFilterBarDraw`, con `tableFilterFieldAt`/`tableFilterClearAt` per il mouse); la barra di scorrimento della lista (`tableThumb`, `tableScrollBarDraw`, `tableScrollBarDown`/`Move`/`End`, Esc che annulla: in [z]f `listThumbEnd`, `input.cpp`, anche per l'anteprima). Dopo `core/table-cols.cpp` |
-| `core/sidebar.cpp` | la barra laterale: stato in `UI.sidebar`, larghezza e bordo (per il gesto dei bordi della tabella), scorrimento, superficie, titolo di sezione, voce con testo a destra e barra d'uso, nota (`sidebar*`); il contenuto e l'hit test sono dell'app ("Barra laterale"). Dopo `core/table-rows.cpp` |
+| `core/sidebar.cpp` | la barra laterale: stato in `UI.sidebar`, larghezza e bordo (per il gesto dei bordi della tabella), scorrimento, superficie, titolo di sezione, voce con testo a destra e barra d'uso, nota, ⚙ in fondo e banda a barra nascosta (`sidebar*`); il contenuto e l'hit test sono dell'app ("Barra laterale"). Dopo `core/table-rows.cpp` |
 | `core/notice.h` | gli avvisi: `Notice` (testo, tipo, scadenza, icona), `noticeSet` e `drawNotice` (nella barra di stato di [z]f); l'avviso dell'esito di una copia negli appunti (`clipSetNotice`, da `onClipSet` di [z]f); `notice()` è di [z]f (`shell.cpp`), che li tiene per riquadro |
 | `core/stats.cpp` | il pannello F12 (`drawStats`): le righe comuni (frame, messaggio più lento, vsync, risoluzione, memoria, GDI, avvio, passaggio WARP → GPU) e le colonne; le righe dell'app con `appStatsRows` (`StatsRows`), in tre punti (`STATS_TOP`, `STATS_MIDDLE`, `STATS_STARTUP`); F12 con `statsToggle`, che azzera i peggiori (quelli di [z]f in `appStatsReset`, `render.cpp`); `statsCovers`, il punto sotto il pannello (in [z]f `statsAt`, `input.cpp`, che con menu, opzioni o "Vai a" aperti dà false) |
 | `core/graph.cpp` | il grafico degli ultimi secondi: la storia dei campioni `GraphHist` (`graphInit`, `graphPush`, `graphAt`, `graphMax`), la scala `graphTop`, il disegno `graphDraw` con la primitiva `graphQuad` di `core/gfx.cpp`, il campione sotto il mouse `graphAgeAt`; il tooltip è `graphTip` in `core/tooltip.cpp` ("Grafico degli ultimi secondi" nel DESIGN comune). Dopo `core/draw.cpp`; [z]f non lo include |
 | `core/chrome.cpp` | la cornice comune: area non client (`chromeNcCalcSize`, `chromeNcHitTest`, che chiede all'app con `appTitleHit` se un punto della barra del titolo è suo), – □ × (`chromeSysRect`, `chromeSysExec`, `drawChromeSys`), menu di sistema (`chromeSysMenu`: `DefWindowProc` non lo apre, perché la barra del titolo per lui è area client), icona della finestra (`winIconSet`) |
 | `win-extra.h` | i campi di [z]f in una finestra da aprire (`WinStartExtra`: cartella, profilo, riavvio, menu del launcher…); prima di `core/windows.cpp` |
 | `core/windows.cpp` | le finestre del processo: elenco (`winsEach`, `winsRemove`), le impostazioni passate alle altre (`winsShare`, `WM_APP_SETTINGS`, unite da `settingsMerge`), `WinStart` e il posto (`placeParse`, `placeText`, `winPlaceSet`, `winPutBehind`); le finestre per il riavvio (`winsSerialize`) e il messaggio alle altre del processo (`othersPost`) |
-| `core/settings.cpp` | la cartella dei dati (`zfDataPath`, da `ZF_ID`), la scrittura atomica in background (`saveDataAsync`), il tema (`themeStart`, `themeApply`), `impostazioni.txt`: le chiavi del motore (dimensione, carattere, tema, animazioni, barra laterale, aggiornamenti), le altre con `appSettingsText`/`appSettingsApply`; la dimensione del testo (`fontSizeStep`); le impostazioni da un'altra finestra (`settingsFromOther`, con `appSettingsOtherBefore`/`appSettingsOther`) |
+| `core/settings.cpp` | la cartella dei dati (`zfDataPath`, da `ZF_ID`), la scrittura atomica in background (`saveDataAsync`), il tema (`themeStart`, `themeApply`), `impostazioni.txt`: le chiavi del motore (dimensione, carattere, tema, animazioni, barra laterale solo con `core/sidebar.cpp` incluso prima, aggiornamenti), le altre con `appSettingsText`/`appSettingsApply`; la dimensione del testo (`fontSizeStep`); le impostazioni da un'altra finestra (`settingsFromOther`, con `appSettingsOtherBefore`/`appSettingsOther`) |
 | `core/update.cpp` | aggiornamento automatico dalle Release di GitHub (WinHTTP, JSON, versioni, impronta e firma con CNG), scambio dell'exe, riavvio di tutte le finestre (`--riavvio`, `--finestra`; il resto lo aggiunge l'app con `appRestartSave`/`appRestartArgs`), icona di stato; nomi e tag da `id.h` (`ZF_NAME`, `ZF_FILE`, `ZF_TAG`) |
 | `core/hybrid.cpp` | WARP all'avvio, poi passaggio alla GPU (`appBusy` dice se l'app è in un trascinamento, `appDeviceChanged` le passa il device nuovo); il device di una finestra che parte (`winGfxStart`); la finestra figlia che disegna (`viewRegister`); GPU persa, ricreata una volta per tutte |
 | `core/loop.cpp` | il frame (`render`: tempo, animazioni, Present, attesa del vsync; il contenuto lo disegna l'app con `appDrawWindow`), il ciclo dei messaggi (`loopStep`), `noteVsyncWait`, i messaggi comuni della finestra (`uiWndProc`: area non client, dimensione, DPI, GPU, i timer del motore, i risultati delle icone e dell'aggiornamento, il riavvio, le impostazioni dalle altre finestre, `WM_DESTROY` per l'aggiornamento) chiamati prima di quelli dell'app (`appWndProc`) da `uiWindowProc`, con la misura dei messaggi lenti; dopo il primo frame attiva la finestra comparsa senza attivarsi (`UI.activateLater`) |
@@ -234,7 +354,9 @@ avviso e F12: se un file di `core/` usa qualcosa di [z]f, non compila.
 | `chrome.cpp` | i pulsanti di [z]f nella cornice (opzioni, barra laterale, profili) e nella riga del percorso; quali punti della barra del titolo sono di [z]f (`appTitleHit`: pulsanti, schede, bordi dei riquadri); il disegno della barra del titolo, con – □ × del motore |
 | `crumbs.cpp` | percorso a segmenti cliccabili, menu delle sottocartelle |
 | `tooltip-extra.h` | i campi di [z]f nel tooltip del motore (`TooltipExtra`), i tipi (`TipKind`) e le informazioni del thread (`TipInfo`); prima di `core/tooltip.cpp` |
-| `core/tooltip.cpp` | il tooltip: stato (`Tooltip`, `T`, con `owner`), righe (`tipRow`, `InfoRows`), `tipShow`, `tipHide`, disegno; il tooltip che segue il mouse (`tipAllowed`, `tipTrack`: in [z]f `tipMouseMove`, `tooltip.cpp`); i tooltip della tabella (`TIP_TABLE_*`, sopra i `TipKind` di [z]f: `tableTipHeadAt`, solo in Dettagli, `tableTipSort`, `tableTipColFilter`, `tableTipFilter`); i timer `TIMER_TIP`, `TIMER_TIP_INFO` (`tipOnTimer`, da `uiWndProc`; se aspettare le informazioni dal thread lo dice l'app con `appTipWait`). Dopo i moduli di [z]f che servono a `TooltipExtra` (`app.h` dichiara `tipHide` e `drawTooltip` per quelli prima) |
+| `core/tooltip.cpp` | il tooltip: stato (`Tooltip`, `T`, con `owner`), righe (`tipRow`, `InfoRows`), `tipShow`, `tipHide`, disegno; il tooltip che segue il mouse (`tipAllowed`, `tipTrack`: in [z]f `tipMouseMove`, `tooltip.cpp`); i tooltip della tabella (`TIP_TABLE_*`, sopra i `TipKind` di [z]f: `tableTipHeadAt`, solo in Dettagli, `tableTipSort`, `tableTipColFilter`, `tableTipFilter`); quello di ⚙ della barra laterale (`TIP_SIDE_OPTIONS`, `sidebarTipOptions`); i timer `TIMER_TIP`, `TIMER_TIP_INFO` (`tipOnTimer`, da `uiWndProc`; se aspettare le informazioni dal thread lo dice l'app con `appTipWait`). Dopo i moduli di [z]f che servono a `TooltipExtra` (`app.h` dichiara `tipHide` e `drawTooltip` per quelli prima) |
+| `core/popup.cpp` | il menu a comparsa: una finestra senza bordo con solo un menu, sul suo thread (`popupMenuRun`, `PopupMenuReq`, `PopupItem`), prende la tastiera e si chiude al clic fuori o con Esc; la scelta torna sul thread che chiama (`chosen`); device del processo o un WARP suo; `UI.popupWin` ferma i richiami dell'app; in fondo anche l'avviso a comparsa (`popupNoticeShow`: una finestra che non prende mai il fuoco, in basso a destra, sul suo thread). Dopo `core/loop.cpp`, `core/stato.cpp` e `core/notice.h` |
+| `core/tray.cpp` | l'icona nell'area di notifica: la finestra nascosta dei suoi messaggi, `Shell_NotifyIcon` e il nuovo tentativo, il riaggancio a `TaskbarCreated`, il clic e il tasto destro all'app con il punto dello schermo (`appTrayIcon`, `appTrayTip`, `appTrayClick`); `trayStart`/`trayStop` (un thread suo) in un processo con le sue finestre, `trayRun` per un processo con la sola icona, `trayFind`/`trayQuit` da un altro processo; uno dei due modi per app. Facoltativo: nient'altro lo chiama. Dopo `core/avvio.cpp` |
 | `core/stato.cpp` | lo stato del motore di una finestra: `coreStateNew` (caratteri, tooltip, `WinLive`, icone) e `coreStateFree` (code delle icone, oggetti GDI, device, icone della finestra, poi lo stato), chiamati da `winStateNew`/`winStateFree`; `stateDelete`. Dopo `core/tooltip.cpp` |
 | `tooltip.cpp` | tooltip di [z]f: che cosa c'è sotto il mouse (`tipTarget`), contenuto (`tipBuild`), informazioni lette su un thread (anche per l'anteprima) |
 | `preview.cpp` | pannello di anteprima: immagini (WIC), testo (con la selezione e la copia), testo formattato (JSON, XML, Markdown letto, anche lui con la selezione), cartelle come seconda lista (`ListPane`), informazioni; lettura e decodifica su un thread |
@@ -264,6 +386,14 @@ avviso e F12: se un file di `core/` usa qualcosa di [z]f, non compila.
     di Windows (`WM_ENTERMENULOOP`), contati da `g_modalCalls`;
   - frame con preparazione oltre `LOG_FRAME` (16 ms) e Present oltre 16 ms; attese del contesto
     Direct3D preso da un'altra finestra oltre `LOG_FRAME` ("attesa contesto D3D");
+  - il frame lento: la preparazione è tempo trascorso (`UI.frameMs`), non CPU del thread. Sotto la
+    riga "frame lento" c'è "page fault nel frame": quelli del processo, anche degli altri thread,
+    avuti in quel frame (`pageFaultCount`, `core/base.h`: letto a ogni frame e di nuovo, prima di
+    scrivere, se è lento). Un primo frame a freddo ne ha circa mille, pochi dicono un lavoro del
+    disegno. *Misurato (17/12/2026):* 4 MB toccati danno 1030; la chiamata costa 0,23 µs;
+  - i conteggi nuovi si scrivono in decimale con `hitchLogCount` (sei caratteri, la stessa colonna
+    del codice in esadecimale di `hitchLog`); le righe che c'erano restano in esadecimale, perché
+    `prove/finestre-prova.py` e `prove/avvio-confronto.sh` leggono "0x…";
   - attese del vsync oltre `LOG_VSYNC` (34 ms);
   - oggetti e comandi della shell sul thread UI oltre 25 ms (`hitchLog`), che il conteggio dei
     messaggi non vede;
@@ -359,9 +489,13 @@ avviso e F12: se un file di `core/` usa qualcosa di [z]f, non compila.
   - scrive nel registro "prova avvio: contenuto", "primo fuoco" (con 1 se la finestra è in primo
     piano) e "icone";
   - poi, sul renderer definitivo (nell'ibrido dopo il passaggio alla GPU), disegna 120 frame di
-    seguito, scrive "prova avvio: frame" e "frame 90%" (tempo CPU, `A.frameMs`, dei soli frame
+    seguito, scrive "prova avvio: frame" e "frame 90%" (tempo trascorso, `A.frameMs`, dei soli frame
     disegnati davvero: mediana e 90%) e chiude la finestra. Il registro ha due decimali, per i frame
     sotto il millisecondo;
+  - l'aiuto del motore `probeFirstFrameLog` (`core/avvio.cpp`) scrive "prova avvio: primo frame": il
+    tempo dall'inizio del `main` al primo frame disegnato (`UI.startupMs - UI.stMain`). "contenuto"
+    conta dalla creazione del processo e comprende il caricamento prima del `main`. Lo chiama
+    `prove/motore-minimo.cpp` (49 ms il 17/12/2026);
   - se il passaggio alla GPU non arriva si chiude dopo circa 5–6 s (il limite si guarda al timer
     della prova, ogni 2 s) con i frame che ha, anche nessuno; ridotta a icona si chiude subito. Con
     `--gpu=hw` e la GPU che non parte si misurano i frame di WARP, il renderer che resta.
@@ -565,6 +699,25 @@ avviso e F12: se un file di `core/` usa qualcosa di [z]f, non compila.
   altrimenti scala di grigi con lo stesso percorso.
 - **Icone e testo in un solo shader:** le icone stanno in un atlante BGRA letto dallo stesso
   shader del testo; le UV con x ≥ 1 indicano l'atlante delle icone.
+- **Due sampler (`core/gfx.cpp`, `core/loop.cpp`):** `s0`, per punti, per glifi e icone (a 1:1 è
+  quello giusto); `s1` per le immagini (anteprima, miniature della lista e della cartella: le UV con
+  x ≥ 2, `tp`, `tt`, `tq`). `s1` è per punti come `s0`, salvo che l'app scriva `ZF_IMG_LINEAR` nel
+  suo `id.h`: allora è lineare (`MIN_MAG_MIP_LINEAR`, bordi `CLAMP`) e un'immagine disegnata più
+  piccola di com'è decodificata non perde le linee sottili. Lo shader è lo stesso con e senza (lo
+  precompila fxc, che non vede `id.h`): cambia solo il sampler legato a `s1`.
+  - *Attenzione:* con il filtro lineare un atlante di miniature sbava una cella nell'altra se non
+    c'è un margine tra le celle (il bordo `CLAMP` conta solo ai lati della texture): chi accende
+    `ZF_IMG_LINEAR` per le miniature deve lasciare almeno 1 texel tra una e l'altra. Le immagini
+    sono BGRA non premoltiplicate: un'immagine con i bordi trasparenti (RGB 0 sotto alfa 0),
+    ridotta, prende un alone scuro, perché il filtro mescola anche il colore dei texel trasparenti.
+  - *Niente mipmap:* una riduzione forte (da 2:1 in su) resta a scatti anche con il lineare, perché
+    legge quattro texel del livello 0.
+  - Misurato (17/12/2026, `prove\motore-minimo.cpp --prova-avvio --prova-immagine=N`, 8 immagini di
+    2048×2048 a tutta finestra, ridotte, mediana di 5 avvii): WARP 5,04 ms di lavoro GPU per frame
+    con `s1` per punti, 6,10 con `ZF_IMG_LINEAR` (+0,13 ms per immagine, +21%); RTX 5070 Ti, 64
+    immagini a tutta finestra: 0,6 ms con punti e lineare. Il tempo CPU del frame non cambia (0,14
+    ms su WARP, 0,09 sulla GPU), né il primo frame dell'avvio (mediana di 8 avvii: 28,7 ms con il
+    secondo sampler, 30,5 senza).
 - **Un buffer di vertici per tutto il frame** (`gfx.cpp`): `quad` e `rrect` scrivono in coda in un
   buffer dinamico di `MAXQ` quadrati (16 384, 2,4 MB). A inizio frame `mapVB` lo mappa con
   `D3D11_MAP_WRITE_DISCARD`; quando la coda si svuota a metà frame (`flushQuads`: un ritaglio,
@@ -581,7 +734,10 @@ avviso e F12: se un file di `core/` usa qualcosa di [z]f, non compila.
 - **Tema** (`theme.h`, `core/settings.cpp`):
   - i colori sono una tabella sola, `ZF_COLORS`, con il valore scuro e quello chiaro di ogni
     colore sulla stessa riga; i nomi `C_*` sono variabili che `themeColors` riempie con la colonna
-    del tema in uso;
+    del tema in uso; `C_MARQUEE`, `C_SEL_EDGE_PARENT` e `C_ACCENT_60` non sono nella tabella: li
+    calcola `themeColors` dal loro colore base con un'alfa propria. Un'app cambia i suoi colori
+    d'identità con `ZF_COLORS_APP(X)` e la finestra con `ZF_WINDOW_*` nel suo `id.h` (DESIGN comune
+    §2 e §3; `prove\colori-prova.cpp` ne stampa i valori, per confrontare due versioni del motore);
   - `themeApply` sceglie: `tema=scuro` o `chiaro`, oppure `sistema` (predefinito), che legge
     `AppsUseLightTheme` in HKCU. Si applica prima di creare la finestra (il fondo che GDI disegna
     prima di D3D è già giusto), all'arrivo di `impostazioni.txt`, dalle opzioni e a
@@ -2403,18 +2559,31 @@ per blocco.
   laterale"). Il contenuto e l'hit test restano dell'app, perché il contenuto è suo:
   - lo stato è in `UI.sidebar` (`Sidebar`: aperta, larghezza scelta e mostrata, scorrimento, elemento
     sotto il mouse con la sua `HoverFade`); `barra_laterale` e `barra_laterale_larghezza` sono
-    chiavi del motore in `impostazioni.txt`, della finestra e non mandate alle altre;
+    chiavi del motore in `impostazioni.txt`, della finestra e non mandate alle altre, scritte e lette
+    solo se l'app compila `sidebar.cpp` (`ZF_SIDEBAR`, che `core/settings.cpp` controlla: il file va
+    incluso prima, altrimenti `#error`);
   - layout e geometria: `sidebarLayout` (con `sidebarMaxW`: lo spazio che l'app deve tenere),
     `sidebarShow`, `sidebarContentY`, `sidebarSectionH`, `sidebarChevronX`, `sidebarIn`; lo
     scorrimento con `sidebarWheel` e `sidebarScrollClamp`, con l'altezza del contenuto data dall'app;
     `sidebarHoverSet`;
+  - le opzioni, layout: `sidebarLayout(…, opts)` con `opts` vero dà la barra in fondo, alta
+    `UI.statusH`, e a barra nascosta la banda larga `sidebarBandW()` (= `UI.tabH`). Con le opzioni
+    `Sidebar::w` a barra nascosta è la larghezza della banda, non 0: `sidebarIn`, `sidebarEdgeAt` e
+    le voci dell'app chiedono `visible` (la banda non ha voci né bordo da trascinare);
+    `Sidebar::listBottom` è il fondo delle voci, sopra la barra in fondo;
+  - le opzioni, ⚙: `sidebarOptionsRect`, `sidebarOptionsAt` (il clic lo fa l'app, che apre le sue
+    opzioni: nessun richiamo in `app-richiami.h`), `sidebarOptionsHover` (dissolvenza in
+    `Sidebar::optsFade`); il disegno, dopo le voci, `sidebarFootDraw(dt, badge)` (la barra in fondo
+    copre le voci che scorrono, a barra nascosta la banda intera; il pallino se `badge`, che l'app
+    prende da `updBadge`); il tooltip `TIP_SIDE_OPTIONS` con `sidebarTipOptions`;
   - il bordo: `sidebarEdgeAt`; per il gesto dei bordi (`tableDragStart/Move/End`) l'E dell'app chiama
     `sidebarChosen`, `sidebarShown`, `sidebarWidthSet`; `sidebarEdgeReset` per il doppio clic;
   - il disegno, con una penna che scende: `sidebarDrawBegin`, `sidebarSection`, `sidebarNote`,
     `sidebarChevron`, `sidebarRow` con `SidebarRow` e un lambda per ciò che l'app mette sulla voce
     prima del nome (`SidebarRowAt`);
-  - prova: `prove/motore-minimo.cpp`. Misurato (`--prova-avvio`, 100%, con la barra): frame 0,05 ms
-    (mediana), 0,07 ms (90%).
+  - prova: `prove/motore-minimo.cpp` (con una opzione finta, Ctrl+, o il clic su ⚙; `--barra-nascosta`
+    per le foto della banda, perché Ctrl+B non si manda con i messaggi). Misurato (`--prova-avvio`,
+    100%, con la barra e ⚙): frame 0,05 ms (mediana), 0,07 ms (90%).
 - **In [z]f** (`sidebar.cpp`) restano il contenuto e ciò che è solo suo: le voci (`SideItem`) e la
   loro geometria (`sideFavY`, `sidePcY`, `sideItemY`, `sideContentH` per lo scorrimento del
   motore), l'hit test (`sideHit`, dentro `sidebarIn`) con gli indici di hover (voci da 0, -3 il
@@ -3455,7 +3624,29 @@ aggiornamento").
     sparisce, il processo nuovo riceve le cartelle da fuori. La seconda finestra ha il contenuto a
     32 ms dalla partenza del suo thread, come un Ctrl+N (30); aperta subito dalla lettura del file,
     o dopo il solo primo frame della prima, erano 171–174 ms, l'attesa del driver.
-- **Prove:** `--aggiorna-da=<url>` usa un server locale (`<url>/releases.json`) al posto di GitHub,
+- **Una sorgente diversa da GitHub** (per [z]f e [z]t non cambia niente): un'app che non pubblica
+  sulle Release definisce nel suo `id.h` `ZF_UPD_SOURCE`, una cartella (anche `\\server\…`, con le
+  barre doppie del C++), e non ha bisogno di `ZF_REPO` né di `ZF_TAG_RELEASE` (servono `ZF_TAG` e
+  `ZF_TAG_OLD`). La sorgente è fissa nell'exe, come la chiave: nelle opzioni non si sceglie.
+  - *Cartella:* dentro `releases.json` e, per ogni versione, `<ZF_FILE>-<versione>.exe` e la sua
+    `.sig`. `updRun` legge con `ReadFile` (`fileGet`, via `updGet`, sul thread), una volta sola, senza
+    pagine: `winhttp.dll` non si carica. Exe e firma si cercano accanto a `releases.json` con il nome
+    ricavato dal tag (solo cifre, lettere e `.-+`, se no niente scambio): l'indirizzo dichiarato non
+    conta. Un clic sulla versione, e "Scarica" quando non si può scambiare, aprono la cartella.
+  - *`releases.json`:* lo stesso formato di GitHub e di `--aggiorna-da` (un parser solo); per ogni
+    Release `tag_name`, `prerelease`, `draft` e `assets` con l'exe (`name`, `size`, `digest`
+    `sha256:…`, obbligatorio) e la `.sig` (`name`). Lo scrive `strumenti\releases.py`.
+  - *Chiave:* `ZF_UPD_KEY`, se la firma è di un'altra chiave: i 72 byte della chiave pubblica
+    separati da virgole (`build\firma.exe pubblica id` li stampa pronti), con un `static_assert`
+    sulla lunghezza. Senza, la chiave di [z]f e [z]t.
+  - *`--aggiorna-da=`* accetta una cartella come un indirizzo (non comincia con `http://` o
+    `https://`) e scavalca `ZF_UPD_SOURCE`.
+  - *Prova:* `prove\aggiornamento-cartella.py <cartella di lavoro>`: firma giusta, firma di un'altra
+    chiave, `--aggiorna-da=<cartella>`, exe senza firma, cartella mancante, server; chiavi di prova
+    nello scratchpad, programma minimo con `/DPROVA_AGGIORNA`.
+  - *Misurato* (18/12/2026, programma minimo MSVC, cartella su disco locale, exe di 547 KB):
+    controllo 5 ms, lettura di exe e firma 0,3 ms; da una condivisione di rete non misurato.
+- **Prove:** `--aggiorna-da=<url>` usa un server locale (`<url>/releases.json`, o una cartella, sopra) al posto di GitHub,
   e il controllo parte dopo `UPD_DELAY_TEST` (2 s) anche in una finestra secondaria. Il server
   (`prove\aggiornamenti-prova.py`) fa le pagine come l'API, mette davanti Release di un'altra app
   (`--altre=N`), sceglie il prefisso dei tag (`--tag=`) e risponde 301 sotto `/vecchio/`;
@@ -3499,7 +3690,16 @@ e la regola di scrittura in `.claude/rules/z-f.md`, "File di [z]f").
   - un file che scrivono anche le altre finestre passa a `saveDataAsync` una funzione `merge`, che
     prepara il testo sul thread di scrittura dal file riletto (`profili.txt`,
     `profilesMake`/`profilesDone`). `readDataLines` può dire se ha letto tutto il file (`whole`):
-    un pezzo non vale per chi lo riscrive.
+    un pezzo non vale per chi lo riscrive;
+  - un file non scritto (creazione o scrittura che falliscono, scrittura corta, rinomina fallita,
+    dopo `SAVE_TRIES` per i rifiuti d'accesso, cartella dei dati assente) lascia una riga nel
+    registro, `saveFailLog`: "<file> non scritto" e il codice di `GetLastError()` preso subito,
+    prima di `CloseHandle` (0 per la scrittura corta senza errore o per la cartella assente). Una
+    riga per file e per tentativo. Un `MergeWrite` che decide di non scrivere non è un errore;
+    niente `notice()`, il thread di scrittura non tocca la finestra;
+  - a fine processo la riga di `saveFlush` esce con il `logFlush` che l'app chiama subito dopo
+    (in [z]f `main.cpp`). Nel programma minimo `--prova-scrittura` salva `impostazioni.txt` e
+    chiude, per vedere la riga con il file in sola lettura.
 - **Le impostazioni** di `impostazioni.txt`, modificabili anche a mano: `dimensione`, `carattere`,
   `barra_laterale`, `barra_laterale_larghezza`, `barra_tempi`, `tema` (`sistema`, `scuro` o
   `chiaro`), `animazioni`, `preferiti_aperti`, `unita_aperte`, `colonne` (quelle mostrate),

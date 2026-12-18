@@ -114,6 +114,8 @@ dice dove).
     icona, `trayStart`/`trayStop` (thread suo) per un'app con le finestre, `trayFind`/`trayQuit` da un
     altro processo; l'app dà `appTrayIcon`, `appTrayTip`, `appTrayClick` (di solito il menu a comparsa,
     `core/popup.cpp`): non si riscrive in un'app (DESIGN comune §7);
+  - il menu fuori da ogni finestra dell'app (`core/popup.cpp`): `popupMenuRun(PopupMenuReq&)` su un
+    thread con `workStart`, la scelta in `chosen` a finestra chiusa (DESIGN comune §7);
   - le voci e la barra di scorrimento degli elenchi nei pannelli (`drawPanelItem`,
     `drawPanelScroll`), la stessa barra in orizzontale (`drawPanelScrollH`) e il suo cursore per il
     mouse (`panelThumb`), in `core/draw.cpp`;
