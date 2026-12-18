@@ -483,6 +483,10 @@ avviso e F12: se un file di `core/` usa qualcosa di [z]f, non compila.
   in `z-f-crash.txt` accanto all'eseguibile.
 - **Diagnostica del rendering:** `--gpu=hw` (solo GPU, attende il driver), `--gpu=warp` (solo
   rendering software).
+- **Scala forzata:** `--scala=<n>` (da 1,0 a 3,0, anche con il DPI del sistema a 96): `main.cpp` la prende da
+  `scaleForced()` del motore per `g_sysScale` (`scaleSystem()`) e per la scala della finestra, che resta a
+  `GetDpiForWindow` caricata a runtime (non `scaleInitial`, che la importa) quando la scala non è forzata. Serve
+  alle prove: `prove\dev.bat --scala=1.75`, con le foto di `prove\riferimento.py` (come si usa lo dice la sua intestazione).
 - **Prove ripetibili** in `prove\` (avvio, tema all'avvio, istanza unica, dialoghi, appunti, zip,
   collegamenti, file solo online…), citate nelle aree che le usano; come si usano lo dice la skill `/prova`.
 

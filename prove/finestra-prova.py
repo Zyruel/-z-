@@ -143,17 +143,25 @@ def lp(x, y):
     return ((y & 0xFFFF) << 16) | (x & 0xFFFF)
 
 
-def png(out, w, hh, raw):
-    """Il PNG (RGB) dai byte BGRA di GetDIBits, senza librerie."""
+def rgb_righe(raw, w, hh):
+    """Le righe RGB (bytes) dai byte BGRA di GetDIBits: l'alfa non conta (la usa anche prove/riferimento.py)."""
     righe = []
     for y in range(hh):
         linea = raw[y * w * 4:(y + 1) * w * 4]
         rgb = bytearray(w * 3)
         rgb[0::3], rgb[1::3], rgb[2::3] = linea[2::4], linea[1::4], linea[0::4]
-        righe.append(b"\0" + bytes(rgb))
+        righe.append(bytes(rgb))
+    return righe
 
-    def pezzo(t, d):
-        return struct.pack(">I", len(d)) + t + d + struct.pack(">I", zlib.crc32(t + d) & 0xFFFFFFFF)
+
+def pezzo(t, d):
+    """Un pezzo di PNG: lunghezza, tipo, dati, CRC."""
+    return struct.pack(">I", len(d)) + t + d + struct.pack(">I", zlib.crc32(t + d) & 0xFFFFFFFF)
+
+
+def png(out, w, hh, raw):
+    """Il PNG (RGB) dai byte BGRA di GetDIBits, senza librerie."""
+    righe = [b"\0" + r for r in rgb_righe(raw, w, hh)]
     dati = b"\x89PNG\r\n\x1a\n" + pezzo(b"IHDR", struct.pack(">IIBBBBB", w, hh, 8, 2, 0, 0, 0)) \
         + pezzo(b"IDAT", zlib.compress(b"".join(righe), 6)) + pezzo(b"IEND", b"")
     with open(out, "wb") as f:
@@ -174,8 +182,9 @@ def ritaglia(raw, w, hh, rit, scala):
     return b"".join(righe), rw * scala, rh * scala
 
 
-def foto(h, out, intera, attesa_ms, rit=None, scala=1):
-    """PW_RENDERFULLCONTENT: la swapchain di Direct3D. Senza PW_CLIENTONLY la finestra ha anche i bordi
+def cattura(h, intera, attesa_ms):
+    """I byte BGRA della finestra e la sua misura (w, hh); la usa anche prove/riferimento.py.
+    PW_RENDERFULLCONTENT: la swapchain di Direct3D. Senza PW_CLIENTONLY la finestra ha anche i bordi
     trasparenti di DWM: la x di un punto è quella dell'area interna più l'origine che dà `misura`."""
     if U.IsIconic(h):
         print("attenzione: la finestra è ridotta a icona, la cattura può essere vuota")
@@ -197,6 +206,11 @@ def foto(h, out, intera, attesa_ms, rit=None, scala=1):
     U.ReleaseDC(None, dc)
     if not ok or not raw.strip(b"\0"):
         sys.exit("cattura vuota (PrintWindow %s): la finestra è ridotta a icona o non ha ancora disegnato" % ("riuscita" if ok else "fallita"))
+    return raw, w, hh
+
+
+def foto(h, out, intera, attesa_ms, rit=None, scala=1):
+    raw, w, hh = cattura(h, intera, attesa_ms)
     dove = "(finestra intera)" if intera else "(area interna)"
     if rit or scala > 1:
         raw, w2, h2 = ritaglia(raw, w, hh, rit, scala)

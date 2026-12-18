@@ -322,7 +322,10 @@ static int winRun(WinStart& s) {
         InterlockedExchangePointer(&g_mainHwnd, A.hwnd);
         if (InterlockedCompareExchange(&g_hwDone, 0, 0)) PostMessageW(A.hwnd, WM_APP_GPU, 0, 0);
     }
-    A.scale = pGetDpiForWindow ? pGetDpiForWindow(A.hwnd) / 96.0f : g_sysScale;
+    // --scala=<n> (prova, core/avvio.cpp) vale prima del DPI del monitor, e g_sysScale è già la scala forzata.
+    // Non scaleInitial: importa GetDpiForWindow in modo statico, mentre [z]f la carica a runtime per partire
+    // anche prima di Windows 10 1607
+    A.scale = (scaleForced() <= 0 && pGetDpiForWindow) ? pGetDpiForWindow(A.hwnd) / 96.0f : g_sysScale;
 
     // Prima lettura (cartella e barra laterale) in parallelo con l'inizializzazione della GPU
     if (deferStart) { A.startDeferred = true; A.startDefault = start; InterlockedExchange(&WIN_LIVE->starting, 1); }
@@ -633,9 +636,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
     winClassRegister(inst); // con la finestra figlia della swapchain (core/hybrid.cpp)
     g_inst = inst;
 
-    HDC sdc = GetDC(nullptr);
-    g_sysScale = GetDeviceCaps(sdc, LOGPIXELSX) / 96.0f;
-    ReleaseDC(nullptr, sdc);
+    g_sysScale = scaleSystem(); // la scala forzata con --scala, altrimenti il DPI del sistema
     saveInit();
     winsInit();
     g_winsGone = CreateEventW(nullptr, TRUE, FALSE, nullptr);

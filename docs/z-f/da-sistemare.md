@@ -37,6 +37,13 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
   manda `TaskbarCreated`. Le strade: lasciare com'è (con `trayRun` senza icona il processo non serve a
   niente, e una finestra senza timer costerebbe zero ma resterebbe accesa per nulla), o fermare solo il
   timer e chiudere la finestra solo in `trayRun`.
+- [ ] **`--scala=<n>` vale anche in `z-f.exe`, non solo nella build di prova** (prompt 136, 18/12/2026). Il prompt
+  proponeva di limitarla a `ZF_DEV` (proposta di Claude, mai decisa); non si può da `main.cpp`: la scala forzata la
+  legge `core/avvio.cpp` in ogni build e la usano `core/loop.cpp`, `core/popup.cpp` e `core/stats.cpp`, quindi una
+  guardia solo in `main.cpp` lascerebbe `z-f.exe` mezzo forzato (finestra a 96 DPI, ma `WM_DPICHANGED` ignorato).
+  Le strade: lasciarla (come `--gpu=` e `--aggiorna-da=`, che in `main.cpp` non sono sotto `ZF_DEV`), o un prompt di
+  `dev-core` che la limita a una macro che l'app definisce (`scaleFromCmdLine` restituisce 0 senza). Con l'opzione
+  non è un rischio per chi usa [z]f: serve scriverla a mano, e un valore fuori da 1,0–3,0 si ignora.
 
 ## Da correggere
 

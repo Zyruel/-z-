@@ -1,8 +1,13 @@
 #!/usr/bin/env bash
 # [z]f — cartella di prova con file finti, sempre nello stesso posto, per le prove a schermo.
 # Uso (da Bash, nella cartella del progetto):
-#   bash prove/cartella.sh <nome> [numero di file-NN.txt, predefinito 40] [--apri [--misura L A]]
+#   bash prove/cartella.sh <nome> [numero di file-NN.txt, predefinito 40] [--fissa] [--apri [--scala N] [--misura L A]]
 #   bash prove/cartella.sh --via <nome>
+# Con --apri --scala N la finestra si apre a quella scala (prove\dev.bat --scala=N, anche col PC a 96 DPI). Con --misura
+# sta in (40, 40): se il mouse vero è lì sopra, per le foto di riferimento si sposta con prove\sposta.ps1.
+# Con --fissa la cartella è sempre uguale a se stessa, anche rifatta: la stessa data di creazione, modifica e
+# accesso a ogni voce, e grande.bin con byte fissi (non casuali). Serve alle foto di riferimento (prove/riferimento.py,
+# prompt 136): una foto è uguale solo se lo è ciò che mostra.
 # Stampa il percorso Windows (quello da dare a prove\dev.bat). Con --apri avvia anche la finestra
 # di prova su quella cartella e stampa il suo PID (serve per chiuderla: mai per nome). Con --misura
 # la finestra si porta a L × A pixel veri, in (40, 40), come prove\sposta.ps1: serve per i riquadri,
@@ -39,6 +44,8 @@ fi
 
 numero=40
 apri=0
+fissa=0
+scala=""
 larg=""
 alt=""
 resto=("${@:2}")
@@ -47,6 +54,11 @@ while [ "$i" -lt "${#resto[@]}" ]; do
     a="${resto[$i]}"
     case "$a" in
         --apri) apri=1 ;;
+        --fissa) fissa=1 ;;
+        --scala)
+            scala="${resto[$((i + 1))]:-}"
+            [[ "$scala" =~ ^[1-3]([.,][0-9]+)?$ ]] || { echo "--scala vuole un numero da 1 a 3: --scala 1.75" >&2; exit 1; }
+            i=$((i + 1)) ;;
         --misura)
             larg="${resto[$((i + 1))]:-}"
             alt="${resto[$((i + 2))]:-}"
@@ -57,6 +69,10 @@ while [ "$i" -lt "${#resto[@]}" ]; do
     esac
     i=$((i + 1))
 done
+if [ -n "$scala" ] && [ "$apri" = 0 ]; then
+    echo "--scala serve con --apri" >&2
+    exit 1
+fi
 if [ -n "$larg" ] && [ "$apri" = 0 ]; then
     echo "--misura serve con --apri" >&2
     exit 1
@@ -75,19 +91,34 @@ for i in 1 2 3; do echo "documento $i" > "documenti/doc$i.txt"; done
 printf '{\n  "nome": "prova",\n  "voci": [1, 2, 3],\n  "dentro": { "a": true, "b": null }\n}\n' > dati.json
 printf '<?xml version="1.0" encoding="utf-8"?>\n<radice>\n  <voce id="1">uno</voce>\n  <voce id="2">due</voce>\n</radice>\n' > pagina.xml
 printf '# Titolo\n\nUn paragrafo con **grassetto** e `codice`.\n\n- uno\n- due\n' > leggimi.md
-head -c 200000 /dev/urandom > grande.bin
+if [ "$fissa" = 1 ]; then
+    head -c 200000 /dev/zero | tr '\0' 'g' > grande.bin # byte fissi, non casuali: la foto di riferimento mostra anche l'anteprima
+else
+    head -c 200000 /dev/urandom > grande.bin
+fi
 echo "nascosto" > nascosto.txt
 w="$(cygpath -w "$dir")"
 attrib +h "$w\\nascosto.txt" > /dev/null
 attrib +h "$w\\cartella nascosta" > /dev/null
-powershell -NoProfile -Command "\$ErrorActionPreference='Stop'; Set-Location -LiteralPath '$w'; Compress-Archive -Path lavoro,nota.txt -DestinationPath archivio.zip -Force; \$l=(New-Object -ComObject WScript.Shell).CreateShortcut('$w\\collegamento.lnk'); \$l.TargetPath='$w\\nota.txt'; \$l.Save()"
+# --fissa: la stessa data di creazione, modifica e accesso a tutto (cartella compresa), prima e dopo lo zip e il
+# collegamento: `touch` non cambia la data di creazione, che una colonna di Dettagli può mostrare
+fissa_date="Get-ChildItem -LiteralPath '$w' -Recurse -Force | ForEach-Object { \$_.CreationTime=\$d; \$_.LastWriteTime=\$d; \$_.LastAccessTime=\$d }"
+# la cartella stessa a parte, e alla fine: PowerShell ci sta dentro (Set-Location) e finché ci sta non si cambia
+fissa_radice="Set-Location -LiteralPath \$env:TEMP; \$r=Get-Item -LiteralPath '$w'; \$r.CreationTime=\$d; \$r.LastWriteTime=\$d; \$r.LastAccessTime=\$d"
+cd "$progetto" # anche Bash sta nella cartella (cd "$dir" sopra): Windows non lascia cambiare la data di una cartella in uso
+fissa_pre=""
+fissa_post=""
+if [ "$fissa" = 1 ]; then
+    fissa_pre="\$d=[datetime]'2026-01-01 12:00:00'; $fissa_date; "
+    fissa_post="; $fissa_date; $fissa_radice"
+fi
+powershell -NoProfile -Command "\$ErrorActionPreference='Stop'; Set-Location -LiteralPath '$w'; ${fissa_pre}Compress-Archive -Path lavoro,nota.txt -DestinationPath archivio.zip -Force; \$l=(New-Object -ComObject WScript.Shell).CreateShortcut('$w\\collegamento.lnk'); \$l.TargetPath='$w\\nota.txt'; \$l.Save()${fissa_post}"
 echo "$w"
 
 if [ "$apri" = 1 ]; then
     pids() { tasklist //FI "IMAGENAME eq z-f-dev.exe" //FO CSV //NH | cut -d'"' -f4 | grep -E '^[0-9]+$' || true; }
     prima="$(pids)"
-    cd "$progetto"
-    cmd //c ".\\prove\\dev.bat $w"
+    cmd //c ".\\prove\\dev.bat ${scala:+--scala=$scala }$w"
     # La finestra nuova è il PID che prima non c'era; z-f-dev parte in meno di un secondo.
     for _ in $(seq 1 20); do
         nuovo="$(comm -13 <(echo "$prima" | sort) <(pids | sort) | head -1)"

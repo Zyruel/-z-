@@ -59,11 +59,15 @@ passata sola, con `prove\dev.bat` e una cartella di prova (`prove/cartella.sh`).
 - [ ] (Zyruel) [da «Unità sotto Questo PC nella barra laterale»] a 175%, la sfumatura della pillola della voce in uso su Questo PC e sulle unità;
 - [ ] (Zyruel) [da «Pannello delle opzioni dalla revisione di design», «Scorciatoie della revisione
   prima della 1.0.0-beta.10», «Piccole correzioni di da-sistemare»] Il pannello delle opzioni, con le
-  descrizioni più lunghe (a 175% se ne troncano di più): le spiegazioni vanno a capo bene; le
+  descrizioni più lunghe (a 175% se ne troncano di più): le spiegazioni vanno a capo bene (a 175%
+  provato da Claude il 18/12/2026 con `prove\dev.bat --scala=1.75` e le foto, prompt 136: a capo bene, senza
+  tagli, nelle sezioni Aspetto, Finestra, Integrazione con Windows, File e Avvio; nelle Scorciatoie le
+  etichette e i tasti troppo lunghi si troncano con «…»); le
   etichette e le descrizioni troncate hanno il tooltip col testo intero (le scorciatoie nuove della
   sezione Vista, le righe Dimensione del testo (Ctrl+/−, predefinita Ctrl+0), Barra laterale (Ctrl+B),
-  Anteprima (Alt+P), Posizione dell'anteprima (Alt+Shift+P)); quante lettere del nome di un'unità
-  restano prima di "… (C:)". (A 100% provati da Claude: l'1/12 i tooltip delle righe; il 4/12
+  Anteprima (Alt+P), Posizione dell'anteprima (Alt+Shift+P): ci vuole il mouse vero, i messaggi non danno
+  il tooltip); quante lettere del nome di un'unità
+  restano prima di "… (C:)" (un'unità di rete con un nome lungo: qui non c'è). (A 100% provati da Claude: l'1/12 i tooltip delle righe; il 4/12
   notte il triplo clic "nel Markdown letto: il paragrafo", il quadratino del JSON o XML, Ctrl+C ·
   Ctrl+A "quando ha la tastiera" e "Rotellina di lato · Shift+rotellina" troncate, col testo intero
   e i tasti nel tooltip; "rotellina" nella ricerca trova anche la riga nuova.)
