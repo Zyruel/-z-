@@ -11,6 +11,24 @@ schermo (`/prove-schermo`) o con gli script. Le voci vecchie si segnano quando u
 le incontra. Le idee per dopo sono in `docs/z-f/idee.md`, le piccole cose da sistemare in
 `docs/z-f/da-sistemare.md`; le versioni vecchie sono in `build\` (`z-f-0.N.exe`).
 
+## Il motore: correzioni prima della 1.0.0-beta.15 (motore-minimo, dicembre 2026)
+
+Provato il 18/12 da Claude a 100%, con i messaggi: `--prova-popup` (14 casi: Invio sceglie la prima voce
+solo se il menu è aperto dalla tastiera; con la ricerca Alt+lettera, F10 e Alt+F4 chiudono, Alt e
+Alt+Maiusc da soli, una lettera e Alt+tastierino no; Invio ripetuto non sceglie; il mouse fermo non toglie
+la prima voce; senza ricerca Alt+Invio chiude), `--prova-icona` (anche Invio come `NIN_SELECT` col cursore
+lontano: la prima voce evidenziata), `--prova-avviso` (il terzo clic veloce toglie una riga), `--prova-testi`
+(un thread che non parte nel menu a comparsa: solo la riga del registro). Con la tastiera e il mouse veri
+di Zyruel: Invio sull'icona evidenzia la prima voce, il clic no. `build.bat motore avvio` senza avvisi.
+
+- [ ] Nel menu a comparsa con la ricerca (`build\motore-minimo.exe`, Ctrl+Maiusc+P), con la tastiera vera:
+  Alt+0200 sul tastierino scrive «È» nella casella e il menu resta aperto; Alt+Maiusc (cambio della lingua
+  della tastiera), poi una parola: la casella la riceve. Alt+A e F10 chiudono il menu.
+- [ ] Nell'avviso a comparsa (Ctrl+N tre volte), tre clic veloci del mouse vero sulla riga in fondo: il
+  primo toglie una riga, il secondo niente, il terzo un'altra.
+- [ ] Invio tenuto premuto sull'icona (Win+B, frecce, Invio tenuto oltre la ripetizione): il menu si apre
+  con la prima voce evidenziata e non la sceglie da solo.
+
 ## Il motore: l'icona nell'area di notifica (prompt 130, motore-minimo, dicembre 2026)
 
 Provato il 18/12 da Claude a 100% con `--prova-icona` (l'icona nell'area, un tasto destro e un clic mandati
@@ -18,9 +36,9 @@ alla sua finestra aprono il menu a comparsa, la finestra è tolta alla chiusura)
 16–21 ms, 1,8 MB, un secondo avvio che esce, il clic che lancia il processo solo menu, `--chiudi-icona` da
 un altro processo); `build.bat motore` senza avvisi (MSVC e zig). I messaggi non provano il mouse vero.
 
-- [ ] `build\motore-minimo.exe --icona`: il clic sinistro e il tasto destro sull'icona vera aprono il menu a
-  comparsa dove si è cliccato, e il menu prende la tastiera (frecce, Esc). Anche Invio sull'icona (con la
-  tastiera, Tab nell'area di notifica) apre un solo menu.
+- [ ] `build\motore-minimo.exe --icona`: il tasto destro sull'icona vera apre il menu a comparsa dove si è
+  cliccato, e il menu prende la tastiera (frecce, Esc). (Il clic sinistro, Invio e Spazio provati da Zyruel il
+  18/12: un menu per gesto, Esc lo chiude.)
 - [ ] Dopo la chiusura della finestra l'icona sparisce dall'area di notifica (passare il mouse sull'area:
   nessuna icona fantasma). La prova automatica vede solo che la finestra dell'icona non c'è più.
 - [ ] Riavviare Explorer con l'icona accesa: l'icona torna da sola (`TaskbarCreated`).
