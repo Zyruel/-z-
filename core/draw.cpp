@@ -100,14 +100,16 @@ static void drawPanelScrollH(float trackX, float trackW, float above, float firs
 // Disegna la casella di testo (TextField, core/text.cpp). Il testo scorre in orizzontale per tenere
 // visibile il cursore. Qui e non in text.cpp perché le misure vanno per px(), di core/ui.h.
 // hint: testo in C_FAINT a campo vuoto ("Cerca…"), un po' a destra del cursore che lampeggia
-// all'inizio; alpha: dissolvenza del pannello che contiene il campo
+// all'inizio; alpha: dissolvenza del pannello che contiene il campo, su tutta la casella (fondo, testo,
+// selezione, cursore), che compare e sparisce con il pannello
 static void drawField(TextField& f, float x, float y, float w, float h, const wchar_t* hint = nullptr,
                       float alpha = 1.0f) {
     float pad = px(ui::FIELD_PAD), line = std::max(1.0f, floorf(UI.scale));
     float rad = px(ui::R_S); // casella di testo di Windows 11: angoli da 4 px, sottolineatura d'accento
-    rrect(x, y, w, h, rad, C_INPUT);
+    rrect(x, y, w, h, rad, fadeA(C_INPUT, alpha));
     float edge = px(ui::EDGE);
-    rect(x + rad * 0.5f, y + h - edge, w - rad, edge, C_ACCENT);
+    uint32_t accent = fadeA(C_ACCENT, alpha);
+    rect(x + rad * 0.5f, y + h - edge, w - rad, edge, accent);
     float ty = y + floorf((h - F.lineH) * 0.5f);
     float inner = w - pad * 2;
     float cx = (float)textWidth(f.text.c_str(), f.caret);
@@ -122,12 +124,12 @@ static void drawField(TextField& f, float x, float y, float w, float h, const wc
         float a = ox + textWidth(f.text.c_str(), f.selA()), b = ox + textWidth(f.text.c_str(), f.selB());
         a = std::max(a, l);
         b = std::min(b, r);
-        if (b > a) rect(a, ty, b - a, (float)F.lineH, C_SEL_TEXT);
+        if (b > a) rect(a, ty, b - a, (float)F.lineH, fadeA(C_SEL_TEXT, alpha));
     }
-    drawTextClipped(ox, ty, f.text.c_str(), (int)f.text.size(), C_TEXT, l, r);
+    drawTextClipped(ox, ty, f.text.c_str(), (int)f.text.size(), fadeA(C_TEXT, alpha), l, r);
     if (hint && f.text.empty())
         drawTextClipped(l + px(ui::GAP_S), ty, hint, (int)wcslen(hint), fadeA(C_FAINT, alpha), l, r);
-    rect(floorf(ox + cx), ty, line, (float)F.lineH, C_ACCENT); // cursore
+    rect(floorf(ox + cx), ty, line, (float)F.lineH, accent); // cursore
 }
 
 // Anello di punti di un lavoro in corso, centrato in (cx, cy), diametro d: SPIN_DOTS punti fermi

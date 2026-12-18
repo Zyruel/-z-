@@ -413,17 +413,6 @@ static void appInput(UINT msg, WPARAM wp, LPARAM lp) {
     }
 }
 
-// Rotellina per gli elenchi che scorrono a righe intere (menu, "Vai a"). I touchpad di
-// precisione e le rotelle libere mandano frazioni di scatto: sommate, arrivano a una riga invece
-// di perdersi una per una nell'arrotondamento.
-static int wheelSteps(float lines) {
-    static thread_local float acc = 0;
-    acc += lines;
-    int n = (int)acc; // verso lo zero: il resto resta per il messaggio successivo
-    acc -= (float)n;
-    return n;
-}
-
 // Fine del trascinamento della barra di scorrimento (core/table-rows.cpp), della lista o
 // dell'anteprima di una cartella: keep tiene lo scorrimento, false (Esc) torna a quello di prima.
 // true se ce n'era uno

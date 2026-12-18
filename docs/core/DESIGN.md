@@ -129,8 +129,8 @@ così i bordi cadono su pixel interi.
   misurarla, `scaleSystem` (il DPI del sistema).
 - **Scala forzata** (`--scala=<n>`): `scaleForced()` (`core/avvio.cpp`) dà la scala della riga di
   comando, da `SCALE_FORCED_MIN` a `SCALE_FORCED_MAX` (1,0–3,0, la virgola vale come il punto), 0 se
-  manca; letta una volta sola, in ogni build del motore. Con lei `scaleInitial`, `scaleSystem` e la scala
-  dei popup (`popupScale`) la danno al posto del DPI, e `WM_DPICHANGED` non cambia `UI.scale`: una
+  manca; letta una volta sola, in ogni build del motore. Con lei `scaleInitial` (anche per le finestre a
+  comparsa) e `scaleSystem` la danno al posto del DPI, e `WM_DPICHANGED` non cambia `UI.scale`: una
   finestra spostata su un altro schermo resta a quella scala (il `SetWindowPos` col rettangolo suggerito
   da Windows resta, ma con i minimi alla scala forzata). Fuori dai limiti o non un numero: ignorata, e
   nel registro «--scala ignorata». F12 dice «scala forzata».
@@ -402,8 +402,12 @@ Se serve un componente nuovo, prima si guarda se uno esistente basta con una pic
     stanno scorrono come in ogni menu lungo;
   - **tastiera e mouse:** prende la tastiera (Su, Giù, Invio, Esc, le lettere della ricerca) e cattura
     il mouse: un clic fuori la chiude, e il rilascio degli altri pulsanti non fa niente. La chiudono
-    anche Esc, un altro tasto (Alt+lettera compreso), un'altra finestra davanti, la scheda video persa
-    (non si recupera) e il primo piano negato da Windows (senza, la tastiera andrebbe altrove);
+    anche Esc, un altro tasto (anche con la ricerca ogni Alt+tasto, F10 e Alt+F4; non Alt e Alt+Maiusc
+    da soli, né i codici Alt col tastierino, che scrivono nella casella), un'altra finestra davanti, la
+    scheda video persa (non si recupera) e il primo piano negato da Windows (senza, la tastiera
+    andrebbe altrove);
+  - **i gesti fermi:** il mouse fermo non toglie la voce attiva (nemmeno con la rotellina fuori dal
+    menu); Invio, o Spazio senza la ricerca, tenuto premuto non sceglie;
   - **la scelta** arriva dopo la chiusura (`PopupMenuReq::chosen`: l'`id` della voce, 0 se non ce n'è),
     sul thread che ha chiamato: lo esegue l'app lì, a finestra sparita (quella dell'app può prendere
     il fuoco senza che il menu lo ritolga). L'app lo fa girare su un thread (`workStart`) e riceve il
@@ -444,7 +448,7 @@ Se serve un componente nuovo, prima si guarda se uno esistente basta con una pic
     di sempre, che segue `animazioni`);
   - **il clic:** **un clic sinistro toglie la riga**, uno per clic; solo il secondo clic di un
     doppio clic di Windows sulla stessa riga non fa niente (non toglie l'avviso che è sceso sotto il
-    mouse). Gli altri pulsanti non fanno niente;
+    mouse); un terzo clic, anche veloce, è un clic nuovo e toglie la riga. Gli altri pulsanti non fanno niente;
   - **la riga:** alta quanto il testo più `POPNOTICE_ROW_PAD` (10), con `GAP_S` sopra la prima e sotto
     l'ultima; il testo comincia a `PAD_X`. La finestra non ha il pannello F12: la misura è nel registro;
   - **chi lo chiede:** un thread qualsiasi, anche quello dell'interfaccia: `popupNoticeShow` mette la
@@ -461,10 +465,15 @@ Se serve un componente nuovo, prima si guarda se uno esistente basta con una pic
   - **l'icona e il tooltip** li dà l'app: l'icona piccola dell'exe alla misura dello schermo e il
     nome dell'app. Una per app e per sessione (se un altro processo ha già l'icona, non se ne fa una seconda),
     e si toglie (`NIM_DELETE`) quando l'app la ferma o il processo finisce;
-  - **il gesto:** il clic sinistro, il tasto destro e la tastiera (Invio sull'icona) arrivano all'app con il
-    punto dello schermo dell'icona (dove l'utente ha cliccato, con la scala di quello schermo): di solito
-    aprono il menu a comparsa, e un secondo clic, o Invio che manda due messaggi, non ne apre un secondo
-    (lo garantisce l'app: il menu a comparsa del motore ne vive uno solo per processo);
+  - **il gesto:** il clic sinistro, il tasto destro e la tastiera (Invio o Spazio sull'icona)
+    arrivano all'app con il punto dello schermo dell'icona (dove l'utente ha cliccato, con la scala
+    di quello schermo): di solito aprono il menu a comparsa, e un secondo clic non ne apre un
+    secondo (lo garantisce l'app: il menu a comparsa del motore ne vive uno solo per processo);
+  - **dalla tastiera** (Invio o Spazio sull'icona) il menu ha evidenziata la prima voce attiva, come
+    ogni menu aperto dalla tastiera (`g_trayByKey` durante `appTrayClick`, che l'app passa a
+    `PopupMenuReq::byKey`); Windows manda gli stessi messaggi del clic, e la tastiera si riconosce
+    dal cursore lontano dall'icona (`trayKeyGesture`): col cursore fermo sull'icona il menu si apre
+    come dal mouse;
   - **non interrompe:** nessuna finestra sua, nessun dialogo, nessun fuoco preso (§1, "Mai interrompere"): compare
     solo l'icona, e il menu a un gesto dell'utente;
   - **sempre presente:** se Explorer si riavvia l'icona si rimette da sola; se all'accesso l'area di notifica
@@ -478,10 +487,12 @@ Se serve un componente nuovo, prima si guarda se uno esistente basta con una pic
 - **Casella di testo:** fondo `C_INPUT`, selezione `C_SEL_TEXT`, margine interno `FIELD_PAD` (6).
   Una sola implementazione (`TextField`) per rinomina, ricerca delle opzioni, "Vai a" e
   ogni campo futuro. Il suggerimento a casella vuota è in `C_FAINT`, `GAP_S` dopo il cursore.
-  Col mouse come le caselle di Windows: sopra il cursore per scrivere (`IDC_IBEAM`); il clic mette
-  il cursore tra le due lettere più vicine (con Maiusc allunga la selezione), trascinando si
-  seleziona, il doppio clic seleziona la parola (tra i separatori di Ctrl+frecce). La tastiera
-  resta a chi l'aveva.
+  In un pannello compare e sparisce con lui: la dissolvenza (`drawField`, `alpha`) vale per fondo,
+  testo, selezione e cursore.
+  - **Col mouse** come le caselle di Windows: sopra il cursore per scrivere (`IDC_IBEAM`); il clic
+    mette il cursore tra le due lettere più vicine (con Maiusc allunga la selezione), trascinando si
+    seleziona, il doppio clic seleziona la parola (tra i separatori di Ctrl+frecce). La tastiera
+    resta a chi l'aveva.
 - **Barra di scorrimento:** solo il cursore, `C_SCROLL`, largo `SCROLL_W` (10) con margine; alto
   almeno `THUMB_MIN` (24). Nelle liste (la tabella) il cursore si prende e segue il mouse; un clic
   sulla traccia lo porta lì, centrato sotto il mouse, e lo prende, così si continua a trascinare.

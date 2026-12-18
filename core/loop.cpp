@@ -14,6 +14,18 @@ static thread_local int g_modalCalls = 0;
 // (WM_GETMINMAXINFO, dell'app) con la scala nuova prima che sia quella della finestra. 0 fuori dal cambio
 static thread_local float g_dpiTo = 0;
 
+// La rotellina negli elenchi che scorrono a righe intere (i menu, anche quello a comparsa; in [z]f
+// "Vai a"): lines sono le righe di questo messaggio, il risultato quelle da scorrere adesso. I touchpad
+// di precisione e le rotelle libere mandano frazioni di scatto: sommate, arrivano a una riga invece di
+// perdersi una per una nell'arrotondamento. Una somma per thread (una finestra per thread)
+static int wheelSteps(float lines) {
+    static thread_local float acc = 0;
+    acc += lines;
+    int n = (int)acc; // verso lo zero: il resto resta per il messaggio successivo
+    acc -= (float)n;
+    return n;
+}
+
 // Qualcosa si muove ancora: un'animazione del motore (UI.animActive) o dell'app (appAnimating). Il menu a
 // comparsa e l'avviso a comparsa (UI.popupWin) non hanno un'app dietro: solo le loro
 static bool animating() { return UI.animActive || (!UI.popupWin && appAnimating()); }

@@ -24,6 +24,13 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
 
 ## Da correggere
 
+- [ ] **Il menu del launcher aperto dalla tastiera non evidenzia la prima voce** (unione di `dev-core`
+  prima della 1.0.0-beta.15, 18/12). Il motore lo fa con `PopupMenuReq::byKey` (DESIGN comune §7), che
+  l'app riempie con `g_trayByKey` (`core/tray.cpp`) durante `appTrayClick`; il launcher di [z]f non lo
+  passa: `iconMenu` (`launcher.cpp`) manda solo x e y, a [z]f acceso con `g_msgMenu` e spento con
+  `--menu=x,y`. Serve il segno in tutti e due i passaggi (per esempio `--menu=x,y,1`, come
+  `--solo-popup=x,y,k` di `motore-minimo`) e `req.byKey` in `launcherMenuRun`.
+
 - [ ] **Due finestre che finiscono nello stesso istante, una nascosta e una visibile** (gruppo K, 18/12,
   dubbio, rarissimo): `g_winsOpen` e `g_winsHidden` (`main.cpp`) sono due atomici letti uno dopo l'altro
   (`winsShownLast`): se si leggono sfasati, nel `schede.txt` può restare la finestra nascosta, più vecchia,

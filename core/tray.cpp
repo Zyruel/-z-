@@ -42,6 +42,10 @@ static volatile double g_trayAddedAt = 0; // processAgeMs() di quando l'icona è
 static HANDLE g_trayThread = nullptr; // trayStart: il thread; di chi chiama trayStart e trayStop
 static DWORD g_trayThreadId = 0;
 static bool g_trayStopSent = false;   // trayStop ha chiesto la chiusura e il thread non è ancora finito: trayStart non lo dà per acceso
+// Il gesto che appTrayClick sta ricevendo viene dalla tastiera (Invio o Spazio sull'icona: trayKeyGesture): l'app
+// lo legge durante il richiamo e lo passa al menu (PopupMenuReq::byKey: la prima voce evidenziata, DESIGN §7);
+// fuori dal richiamo è falso. Come g_menuByKey (core/menu.cpp): un'app che non lo legge resta com'era
+static bool g_trayByKey = false;
 
 // Come è andata la partenza di un'icona: chi la prova prima di creare la finestra (trayOnlyTake)
 enum TrayOnly { TRAYONLY_OURS, TRAYONLY_TAKEN, TRAYONLY_FAIL };
@@ -114,14 +118,36 @@ static void trayAddRetry(HWND hwnd) {
     SetTimer(hwnd, TRAY_RETRY_TIMER, ui::TRAY_RETRY_MS, nullptr);
 }
 
+// Il gesto sull'icona (NIN_SELECT o NIN_KEYSELECT nel punto x, y) viene dalla tastiera? Invio e Spazio
+// sull'icona (Win+B, le frecce) non mandano NIN_KEYSELECT, al contrario di quel che dice la
+// documentazione, ma gli stessi messaggi del clic (WM_LBUTTONDOWN, WM_LBUTTONUP, NIN_SELECT), con il punto
+// dell'icona: provato con la tastiera vera su Windows 11 (prove\motore-minimo.cpp, --icona, le righe
+// «icona: …» del registro). Col mouse il cursore è lì; dalla tastiera è dove l'utente l'ha lasciato. Il
+// cursore fermo sull'icona fa un gesto del mouse: il menu si apre lo stesso, senza la prima voce
+// evidenziata; così anche senza cursore (desktop protetto, GetCursorPos fallisce). Il punto e il cursore
+// sono entrambi in pixel fisici solo con la scala per schermo (enableDpiAwareness): col ripiego per i
+// Windows prima del 10 1703 un clic su uno schermo a un'altra scala può sembrare della tastiera, e il menu
+// si apre con la prima voce evidenziata, nient'altro
+static bool trayKeyGesture(UINT ev, int x, int y) {
+    if (ev == NIN_KEYSELECT) return true; // dove Windows lo manda
+    POINT c;
+    if (!GetCursorPos(&c)) return false;
+    int tol = GetSystemMetrics(SM_CXSMICON); // il lato dell'icona: il cursore che si sposta un poco dopo il clic resta mouse
+    return abs(c.x - x) > tol || abs(c.y - y) > tol;
+}
+
 static LRESULT CALLBACK trayProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     if (msg == TRAY_CALLBACK) {
-        // Versione 4: il clic sinistro è NIN_SELECT, il destro WM_CONTEXTMENU, la tastiera NIN_KEYSELECT
-        // (Invio manda sia NIN_SELECT sia NIN_KEYSELECT: due chiamate, l'app non apre due volte); gli
-        // altri messaggi del mouse (anche i WM_*BUTTONUP) arrivano ancora e non contano
+        // Versione 4: il clic sinistro è NIN_SELECT, il destro WM_CONTEXTMENU; gli altri messaggi del mouse
+        // (anche i WM_*BUTTONUP) arrivano ancora e non contano. Durante la chiamata g_trayByKey dice se il
+        // gesto è della tastiera (trayKeyGesture)
         switch (LOWORD(lp)) {
-        case NIN_SELECT: case NIN_KEYSELECT: appTrayClick(GET_X_LPARAM(wp), GET_Y_LPARAM(wp), false); break;
-        case WM_CONTEXTMENU:                 appTrayClick(GET_X_LPARAM(wp), GET_Y_LPARAM(wp), true);  break;
+        case NIN_SELECT: case NIN_KEYSELECT:
+            g_trayByKey = trayKeyGesture(LOWORD(lp), GET_X_LPARAM(wp), GET_Y_LPARAM(wp));
+            appTrayClick(GET_X_LPARAM(wp), GET_Y_LPARAM(wp), false);
+            g_trayByKey = false;
+            break;
+        case WM_CONTEXTMENU: appTrayClick(GET_X_LPARAM(wp), GET_Y_LPARAM(wp), true); break;
         }
         return 0;
     }

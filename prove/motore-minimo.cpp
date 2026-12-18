@@ -77,20 +77,24 @@
 //   - --prova-menu=N: apre il menu con ricerca di N voci e vi scrive "voce 0" e lo cancella, due volte,
 //     un tasto per frame, dopo sei volte Fine; nel registro l'apertura (menuPlace) e, mediana, 90% e
 //     massimo, il tasto (filtro compreso) e il frame che lo mostra, e i frame col menu in fondo; poi chiude
-//   - --prova-popup: dopo i primi frame sul renderer definitivo apre il menu a comparsa in (120, 120), lo
-//     chiude da sé dopo 0,6 s e chiude la finestra: nel registro «menu a comparsa: primo frame», col
-//     codice 1 e i millisecondi dalla richiesta (processo acceso)
+//   - --prova-popup: dopo i primi frame sul renderer definitivo apre più volte il menu a comparsa in (120, 120)
+//     e un thread manda tasti alla sua finestra (aperto dalla tastiera Invio sceglie la prima voce, dal mouse
+//     no; con la ricerca Alt+lettera, F10 e Alt+F4 lo chiudono, Alt e Alt+Maiusc e una lettera no), poi
+//     chiude la finestra: nel registro «prova popup: …», 1 se va come deve, e per ogni apertura «menu a
+//     comparsa: primo frame», col codice 1 e i millisecondi dalla richiesta (processo acceso)
 //   - --prova-avviso (prompt 126): sul renderer definitivo mostra l'avviso a comparsa e un thread lo guarda:
 //     «prova avviso: …» nel registro (il fuoco non cambia, WS_EX_NOACTIVATE, la distanza dal bordo destro e
 //     basso dell'area di lavoro, l'altezza con uno e con due avvisi e il bordo in basso fermo, quando sparisce;
-//     poi quattro avvisi e due clic ravvicinati: sullo stesso punto il secondo non fa niente, su un altro toglie
-//     un'altra riga); poi chiude. Ctrl+N e Ctrl+Maiusc+N (o il menu) ne mostrano uno a mano
-//   - --solo-popup[=x,y]: niente finestra, solo il menu a comparsa in (x, y), (120, 120) se manca, chiuso da sé: la
+//     poi cinque avvisi e i clic ravvicinati: sullo stesso punto il secondo non fa niente e il terzo toglie una
+//     riga, su un altro punto toglie un'altra riga); poi chiude. Ctrl+N e Ctrl+Maiusc+N (o il menu) ne mostrano uno a mano
+//   - --solo-popup[=x,y[,k]]: niente finestra, solo il menu a comparsa in (x, y), (120, 120) se manca, con k = 1 aperto
+//     dalla tastiera (la prima voce evidenziata), chiuso da sé: la
 //     stessa riga col codice 0 e i millisecondi dalla creazione del processo (processo che parte solo per il menu)
 //   - --icona (prompt 130): l'icona nell'area di notifica (core/tray.cpp) con la finestra: il clic e il tasto destro
-//     sull'icona aprono il menu a comparsa nel punto del clic; l'icona si toglie alla chiusura. --prova-icona: lo
-//     stesso con i controlli (l'icona è nell'area, i due clic mandati alla sua finestra aprono il menu, l'icona è
-//     tolta alla chiusura), «prova icona: …» nel registro, poi chiude. --solo-icona: un processo che tiene solo
+//     sull'icona aprono il menu a comparsa nel punto del clic (Invio con la prima voce evidenziata); ogni gesto è una
+//     riga «icona: …» del registro; l'icona si toglie alla chiusura. --prova-icona: lo stesso con i controlli
+//     (l'icona è nell'area, il destro, il clic e la tastiera mandati alla sua finestra aprono il menu, dalla tastiera
+//     Invio sceglie la prima voce, l'icona è tolta alla chiusura), «prova icona: …» nel registro, poi chiude. --solo-icona: un processo che tiene solo
 //     l'icona, senza finestra né stato (trayRun), come il launcher di [z]f con --icona: il clic fa partire un
 //     processo solo menu (--solo-popup=x,y); nel registro «prova icona (processo): …» (quando è pronta, i moduli
 //     prima e dopo, la memoria privata, un secondo avvio che esce, il menu dal clic), poi un altro processo
@@ -150,7 +154,9 @@
 #define WM_APP_TICK (WM_APP + 2) // un giro del lavoro periodico (WorkEvery): l'interruttore cambia, nessun dato
 #define WM_APP_SAMPLE (WM_APP + 3) // un campione dei grafici: nessun dato, i valori finti li fa la finestra
 #define WM_APP_POPUP (WM_APP + 4) // il menu a comparsa si è chiuso (core/popup.cpp): lParam MiniPopup* con la scelta
-#define WM_APP_TRAY (WM_APP + 5) // il clic sull'icona nell'area di notifica (core/tray.cpp), passato dal thread dell'icona a quello della finestra: lParam il punto dello schermo (MAKELPARAM)
+#define WM_APP_TRAY (WM_APP + 5) // il clic sull'icona nell'area di notifica (core/tray.cpp), passato dal thread dell'icona a quello della finestra: lParam il punto dello schermo (MAKELPARAM), wParam 1 se dalla tastiera
+#define WM_APP_POPTEST (WM_APP + 6) // --prova-popup: il thread della prova chiede un menu a comparsa in (120, 120); wParam POPTEST_*
+enum { POPTEST_KEY = 1, POPTEST_SEARCH = 2 }; // dalla tastiera, con la ricerca
 struct WinLiveExtra {};
 #include "../core/work.h"
 #include "../core/theme.h"
@@ -624,7 +630,7 @@ static void menuOpenSearch(float x, float y, int count, bool key) {
 struct MiniPopup : PopupMenuReq { HWND hwnd = nullptr; };
 ZF_WORK(WM_APP_POPUP, MiniPopup)
 static volatile LONG g_popupLive = 0;
-static bool g_probePopup = false; // --prova-popup: finita la prova la finestra si chiude
+static volatile LONG g_popupChosenLast = -1; // --prova-popup: la scelta dell'ultimo menu chiuso (onPopup), -1 finché non arriva
 static void popupThread(std::unique_ptr<MiniPopup> r) {
     HWND h = r->hwnd; // letto prima di release: l'ordine di valutazione degli argomenti non è fissato
     popupMenuRun(*r);
@@ -667,13 +673,15 @@ static void popupItems(PopupMenuReq& r, bool search) {
     r.items.push_back(PopupItem());
     add(L"Chiudi", 8, L"Ctrl+Q");
 }
-static void popupOpen(bool search, int x, int y) {
+// byKey: aperto dalla tastiera (Ctrl+P, una voce scelta con Invio, Invio sull'icona): la prima voce evidenziata
+static void popupOpen(bool search, int x, int y, bool byKey) {
     if (InterlockedCompareExchange(&g_popupLive, 1, 0)) return; // uno per volta
     tipHide();
     std::unique_ptr<MiniPopup> r(new MiniPopup());
     r->hwnd = UI.hwnd;
     r->x = x;
     r->y = y;
+    r->byKey = byKey;
     r->animations = UI.animations;
     r->fontPx = F.px;
     r->face = F.face;
@@ -687,10 +695,10 @@ static void popupOpen(bool search, int x, int y) {
 // La scelta arriva a finestra chiusa: l'app la esegue qui, sul suo thread
 static void onPopup(MiniPopup* raw) {
     std::unique_ptr<MiniPopup> r(raw);
+    InterlockedExchange(&g_popupChosenLast, r->chosen); // prima di liberare il flag: la prova la legge quando il flag è libero
     InterlockedExchange(&g_popupLive, 0);
     if (!r->chosen) notice(L"Menu a comparsa: chiuso senza una scelta", true);
     for (const PopupItem& it : r->items) if (it.id && it.id == r->chosen) notice(L"Menu a comparsa: " + it.label, true);
-    if (g_probePopup) PostMessageW(UI.hwnd, WM_CLOSE, 0, 0);
 }
 // Prove (--prova-popup, --solo-popup): la finestra compare, resta un momento e si chiude da sola; il
 // tempo del primo frame è nel registro. Un thread: la finestra è di un altro
@@ -765,9 +773,10 @@ static DWORD WINAPI noticeProbeThread(void*) {
 
     // Due clic ravvicinati (dentro il tempo del doppio clic di Windows). Sullo stesso punto il secondo non fa
     // niente: sotto il mouse è sceso l'avviso che stava sopra, non letto. Su un altro punto toglie l'avviso che
-    // c'è lì, uno per clic. Quattro avvisi in una finestra nuova; i clic hanno il punto dello schermo
+    // c'è lì, uno per clic. Un terzo clic veloce sullo stesso punto è un clic nuovo e toglie l'avviso sotto.
+    // Cinque avvisi in una finestra nuova; i clic hanno il punto dello schermo
     // che avrebbe dato il mouse (mai quello vero: Zyruel può usarlo)
-    for (int i = 1; i <= 4; i++) {
+    for (int i = 1; i <= 5; i++) {
         PopupNoticeReq q;
         q.text = L"Avviso per i clic n. " + std::to_wstring(i);
         q.fontPx = g_noticeProbeFontPx; // lo stesso carattere della prima finestra: l'altezza di una riga si ricava dalle due
@@ -782,9 +791,9 @@ static DWORD WINAPI noticeProbeThread(void*) {
     if (!w2) {
         hitchLog("prova avviso: clic ravvicinati, non compare", 0, 0);
     } else {
-        RECT c4;
-        GetWindowRect(w2, &c4);
-        float rowH = (float)((c4.bottom - c4.top) - (rc.bottom - rc.top)) / 3.0f; // quattro righe meno una, in tre
+        RECT c5;
+        GetWindowRect(w2, &c5);
+        float rowH = (float)((c5.bottom - c5.top) - (rc.bottom - rc.top)) / 4.0f; // cinque righe meno una, in quattro
         float gap = ((float)(rc.bottom - rc.top) - rowH) * 0.5f;                  // lo spazio sopra la prima riga
         auto rows = [&]() { RECT r3; GetWindowRect(w2, &r3); return (int)lroundf(((float)(r3.bottom - r3.top) - 2 * gap) / rowH); };
         auto click = [&](bool bottom) { // il centro della riga in fondo o in cima, nella finestra com'è adesso
@@ -794,11 +803,13 @@ static DWORD WINAPI noticeProbeThread(void*) {
             ScreenToClient(w2, &p);
             SendMessageW(w2, WM_LBUTTONDOWN, MK_LBUTTON, MAKELPARAM(p.x, p.y));
         };
-        hitchLogCount("prova avviso: righe prima dei clic", (unsigned)rows(), 0); // 4
+        hitchLogCount("prova avviso: righe prima dei clic", (unsigned)rows(), 0); // 5
         click(true);
-        hitchLogCount("prova avviso: righe dopo il primo clic", (unsigned)rows(), 0); // 3
+        hitchLogCount("prova avviso: righe dopo il primo clic", (unsigned)rows(), 0); // 4
         click(true);                                                                   // lo stesso punto, subito
-        hitchLogCount("prova avviso: righe dopo il clic sullo stesso punto", (unsigned)rows(), 0); // 3: non fa niente
+        hitchLogCount("prova avviso: righe dopo il clic sullo stesso punto", (unsigned)rows(), 0); // 4: non fa niente
+        click(true);                                                                   // ancora, subito: il terzo
+        hitchLogCount("prova avviso: righe dopo il terzo clic veloce", (unsigned)rows(), 0); // 3: un clic nuovo
         Sleep(GetDoubleClickTime() + 100);                                             // finito il doppio clic
         click(true);
         hitchLogCount("prova avviso: righe dopo il clic in fondo", (unsigned)rows(), 0); // 2
@@ -838,8 +849,8 @@ constexpr int TP_SECOND_MS = 3000;   // un secondo avvio esce
 constexpr int TP_QUIT_MS = 5000;     // --chiudi-icona finisce
 static bool g_traySolo = false;          // --solo-icona: niente finestra né UI
 static HWND g_trayMain = nullptr;        // la finestra a cui il thread dell'icona passa il clic (scritta prima di trayStart)
-static volatile LONG g_trayClicks = 0, g_trayRight = 0; // i clic arrivati all'app, e quanti con il tasto destro (scritti dal thread dell'icona, letti da quello della prova)
-static HANDLE g_traySoloMenu = nullptr;  // il processo solo menu partito da un clic, finché è vivo: un altro clic (Invio manda due messaggi) non ne fa partire un secondo
+static volatile LONG g_trayClicks = 0, g_trayRight = 0, g_trayKeys = 0; // i clic arrivati all'app, quanti con il tasto destro e quanti dalla tastiera (scritti dal thread dell'icona, letti da quello della prova)
+static HANDLE g_traySoloMenu = nullptr;  // il processo solo menu partito da un clic, finché è vivo: un altro clic (un doppio clic) non ne fa partire un secondo
 static HICON appTrayIcon(int) { return CopyIcon(LoadIconW(nullptr, IDI_INFORMATION)); } // una copia dell'icona di Windows, che il motore distrugge
 static const wchar_t* appTrayTip() { return ZF_NAME; }
 
@@ -862,16 +873,21 @@ static bool selfSpawn(const wchar_t* args, HANDLE* proc) {
 }
 
 static void appTrayClick(int x, int y, bool right) {
+    bool key = g_trayByKey; // Invio o Spazio sull'icona: il menu con la prima voce evidenziata
     InterlockedIncrement(&g_trayClicks);
     if (right) InterlockedIncrement(&g_trayRight);
-    if (!g_traySolo) { PostMessageW(g_trayMain, WM_APP_TRAY, 0, MAKELPARAM(x, y)); return; } // la finestra apre il menu: un menu per volta, popupOpen lo sa
+    if (key) InterlockedIncrement(&g_trayKeys);
+    // Ogni gesto nel registro: con Invio vero sull'icona dice che cosa manda Windows (due righe di tastiera,
+    // o un clic e una di tastiera: prove\da-verificare.md)
+    hitchLog(right ? "icona: tasto destro" : key ? "icona: tastiera" : "icona: clic", 0, 0);
+    if (!g_traySolo) { PostMessageW(g_trayMain, WM_APP_TRAY, key, MAKELPARAM(x, y)); return; } // la finestra apre il menu: un menu per volta, popupOpen lo sa
     if (g_traySoloMenu) {
         if (WaitForSingleObject(g_traySoloMenu, 0) == WAIT_TIMEOUT) return;
         CloseHandle(g_traySoloMenu);
         g_traySoloMenu = nullptr;
     }
     wchar_t arg[48];
-    _snwprintf(arg, ARRAYSIZE(arg) - 1, L"--solo-popup=%d,%d", x, y);
+    _snwprintf(arg, ARRAYSIZE(arg) - 1, L"--solo-popup=%d,%d,%d", x, y, key ? 1 : 0);
     arg[ARRAYSIZE(arg) - 1] = 0;
     selfSpawn(arg, &g_traySoloMenu);
 }
@@ -916,8 +932,98 @@ static bool popupWait(bool visible, int ms) {
     return false;
 }
 // Il messaggio che manda Windows (versione 4): wParam il punto dello schermo, lParam l'evento e l'id
-static void trayClickSend(HWND w, int x, int y, bool right) {
-    SendMessageW(w, TRAY_CALLBACK, MAKEWPARAM(x, y), MAKELPARAM(right ? WM_CONTEXTMENU : NIN_SELECT, TRAY_ID));
+static void trayClickSend(HWND w, int x, int y, UINT ev) {
+    SendMessageW(w, TRAY_CALLBACK, MAKEWPARAM(x, y), MAKELPARAM(ev, TRAY_ID));
+}
+
+// --- --prova-popup: i tasti del menu a comparsa -----------------------------------------------------
+// Un caso: il menu aperto (POPTEST_*), i tasti mandati alla sua finestra (PostMessage, come finestra-prova.py:
+// GetKeyState non cambia), poi o si chiude con la scelta attesa, o resta aperto (chosen -1) e lo chiude la prova
+struct PopKey { UINT msg; WPARAM vk; LPARAM lp = 1; }; // lp: quello del messaggio; PK_MOUSE per WM_MOUSEMOVE nel punto dove sta il mouse
+constexpr LPARAM PK_MOUSE = -1;
+constexpr LPARAM PK_REPEAT = 1 | (1 << 30); // un tasto ripetuto (tenuto premuto)
+constexpr LPARAM PK_PAD = 1;                // un tasto del tastierino: senza il bit esteso
+constexpr LPARAM PK_EXT = 1 | (1 << 24);    // lo stesso tasto fuori dal tastierino (le frecce vere)
+constexpr LPARAM PK_OUT = -2;               // WM_MOUSEMOVE fuori dal menu, lontano dal mouse vero
+struct PopCase { const char* name; WPARAM flags; PopKey keys[2]; int nkeys; int chosen; };
+static HWND g_popupProbeMain = nullptr;
+static bool popupLiveWait(int ms) { // il menu chiuso e la scelta arrivata alla finestra (onPopup)
+    for (int i = 0; i * TP_POLL < ms; i++) { if (!g_popupLive) return true; Sleep(TP_POLL); }
+    return false;
+}
+static DWORD WINAPI popupKeysProbe(void*) {
+    static const PopCase kCases[] = {
+        { "prova popup: da tastiera, Invio sceglie la prima voce", POPTEST_KEY, { { WM_KEYDOWN, VK_RETURN } }, 1, 1 },
+        { "prova popup: dal mouse, Invio senza voce attiva resta aperto", 0, { { WM_KEYDOWN, VK_RETURN } }, 1, -1 },
+        { "prova popup: ricerca, Alt e Alt+Maiusc da soli restano aperti", POPTEST_SEARCH, { { WM_SYSKEYDOWN, VK_MENU }, { WM_SYSKEYDOWN, VK_SHIFT } }, 2, -1 },
+        { "prova popup: ricerca, una lettera resta aperto", POPTEST_SEARCH, { { WM_KEYDOWN, 'V' }, { WM_CHAR, 'v' } }, 2, -1 },
+        { "prova popup: ricerca, Alt+lettera chiude", POPTEST_SEARCH, { { WM_SYSKEYDOWN, 'A' } }, 1, 0 },
+        { "prova popup: ricerca, F10 chiude", POPTEST_SEARCH, { { WM_SYSKEYDOWN, VK_F10 } }, 1, 0 },
+        { "prova popup: ricerca, Alt+F4 chiude", POPTEST_SEARCH, { { WM_SYSKEYDOWN, VK_F4 } }, 1, 0 },
+        { "prova popup: ricerca da tastiera, Invio sceglie la prima voce", POPTEST_SEARCH | POPTEST_KEY, { { WM_KEYDOWN, VK_RETURN } }, 1, CMD_PICK },
+        { "prova popup: da tastiera, Invio ripetuto non sceglie", POPTEST_KEY, { { WM_KEYDOWN, VK_RETURN, PK_REPEAT } }, 1, -1 },
+        { "prova popup: da tastiera, il mouse fermo non toglie la prima voce", POPTEST_KEY, { { WM_MOUSEMOVE, 0, PK_MOUSE }, { WM_KEYDOWN, VK_RETURN } }, 2, 1 },
+        { "prova popup: da tastiera, il mouse che si muove fuori toglie la prima voce", POPTEST_KEY, { { WM_MOUSEMOVE, 0, PK_OUT }, { WM_KEYDOWN, VK_RETURN } }, 2, -1 },
+        { "prova popup: ricerca, Alt+tastierino (codice Alt) resta aperto", POPTEST_SEARCH, { { WM_SYSKEYDOWN, VK_NUMPAD0 }, { WM_SYSKEYDOWN, VK_LEFT, PK_PAD } }, 2, -1 },
+        { "prova popup: ricerca, Alt+freccia (non del tastierino) chiude", POPTEST_SEARCH, { { WM_SYSKEYDOWN, VK_LEFT, PK_EXT } }, 1, 0 },
+        { "prova popup: senza ricerca, Alt+Invio chiude", POPTEST_KEY, { { WM_SYSKEYDOWN, VK_RETURN } }, 1, 0 },
+    };
+    // La finestra della prova si attiva dopo il suo primo frame (startShow): se lo fa a menu aperto gli
+    // toglie il primo piano, e il menu si chiude. Prima del primo caso deve essere già davanti
+    for (int i = 0; i * TP_POLL < TP_MENU_MS && GetForegroundWindow() != g_popupProbeMain; i++) Sleep(TP_POLL);
+    Sleep(TP_SETTLE_MS);
+    for (const PopCase& c : kCases) {
+        InterlockedExchange(&g_popupChosenLast, -1);
+        PostMessageW(g_popupProbeMain, WM_APP_POPTEST, c.flags, 0);
+        bool ok = popupWait(true, TP_MENU_MS);
+        HWND p = ok ? FindWindowW(kPopupClass, nullptr) : nullptr;
+        if (p) {
+            // Il menu deve essere davanti e aperto prima dei tasti: se si è chiuso da sé (primo piano negato),
+            // un caso «chiude» passerebbe senza aver provato niente
+            Sleep(TP_SETTLE_MS);
+            if (!(g_popupLive && IsWindowVisible(p) && GetForegroundWindow() == p)) {
+                hitchLog(c.name, 0, 0);
+                hitchLog("prova popup: il menu non è davanti", 0, 0);
+                PostMessageW(p, WM_CLOSE, 0, 0);
+                if (!popupLiveWait(TP_MENU_MS)) break;
+                continue;
+            }
+            RECT pr;
+            GetWindowRect(p, &pr);
+            POINT cur = {};
+            GetCursorPos(&cur);
+            bool mouseCase = false;
+            for (int k = 0; k < c.nkeys; k++) mouseCase |= c.keys[k].lp == PK_MOUSE;
+            if (mouseCase && PtInRect(&pr, cur)) { // il mouse vero sul menu: col mouse fermo su una voce il caso non prova niente
+                hitchLog((std::string(c.name) + ": saltata, il mouse è sul menu").c_str(), 0, 0);
+                PostMessageW(p, WM_CLOSE, 0, 0);
+                if (!popupLiveWait(TP_MENU_MS)) break;
+                continue;
+            }
+            for (int k = 0; k < c.nkeys; k++) {
+                LPARAM lp = c.keys[k].lp;
+                if (lp == PK_MOUSE) { POINT m = cur; ScreenToClient(p, &m); lp = MAKELPARAM(m.x, m.y); } // il mouse vero non si muove: il punto è dov'è
+                else if (lp == PK_OUT) { POINT m = { cur.x == pr.left - 40 ? pr.left - 60 : pr.left - 40, pr.top - 40 }; ScreenToClient(p, &m); lp = MAKELPARAM(m.x, m.y); }
+                PostMessageW(p, c.keys[k].msg, c.keys[k].vk, lp);
+            }
+            if (c.chosen >= 0) {
+                ok = popupLiveWait(TP_MENU_MS) && g_popupChosenLast == c.chosen;
+            } else {
+                Sleep(TP_SETTLE_MS);
+                ok = g_popupLive && IsWindowVisible(p); // ancora aperto
+                PostMessageW(p, WM_CLOSE, 0, 0);
+                ok = popupLiveWait(TP_MENU_MS) && ok && g_popupChosenLast == 0;
+            }
+        } else ok = false;
+        hitchLog(c.name, ok ? 1u : 0u, 0);
+        if (g_popupLive) { // rimasto aperto (un caso «chiude» fallito) o comparso tardi: si chiude, e i casi dopo partono
+            HWND q = FindWindowW(kPopupClass, nullptr);
+            if (q) PostMessageW(q, WM_CLOSE, 0, 0);
+        }
+        if (!popupLiveWait(TP_MENU_MS)) break; // un menu che non si chiude: quelli dopo non partirebbero
+    }
+    PostMessageW(g_popupProbeMain, WM_CLOSE, 0, 0);
+    return 0;
 }
 
 // --prova-icona: l'icona è nell'area di notifica; un tasto destro e un clic mandati alla finestra
@@ -933,15 +1039,35 @@ static DWORD WINAPI trayProbeThread(void*) {
     hitchLog("prova icona: nell'area di notifica", shown ? 1u : 0u, g_trayAddedAt);
     hitchLogCount("prova icona: lato", (unsigned)(r.right - r.left), 0);
     int x = (r.left + r.right) / 2, y = (r.top + r.bottom) / 2;
-    for (int k = 0; k < 2; k++) {
-        bool right = k == 0;
+    // I gesti come li manda Windows 11 (provato con la tastiera vera: core/tray.cpp, trayKeyGesture): il destro
+    // WM_CONTEXTMENU; il clic NIN_SELECT nel punto del mouse; Invio NIN_SELECT nel punto dell'icona, col mouse
+    // altrove. Il mouse vero non si muove: il clic prende il punto dov'è, la tastiera il centro dell'icona
+    POINT cur = {};
+    GetCursorPos(&cur);
+    int tol = GetSystemMetrics(SM_CXSMICON);
+    bool away = abs(cur.x - x) > tol || abs(cur.y - y) > tol; // il mouse non è sull'icona: la tastiera si distingue
+    static const char* const kNames[] = { "prova icona: tasto destro, menu", "prova icona: clic, menu", "prova icona: tastiera, menu" };
+    for (int k = 0; k < 3; k++) {
+        if (k == 2 && !away) { hitchLog("prova icona: tastiera, saltata (il mouse è sull'icona)", 0, 0); continue; }
         double t = nowMs();
-        trayClickSend(w, x, y, right);
+        InterlockedExchange(&g_popupChosenLast, -1);
+        if (k == 0) trayClickSend(w, x, y, WM_CONTEXTMENU);
+        else if (k == 1) trayClickSend(w, cur.x, cur.y, NIN_SELECT);
+        else trayClickSend(w, x, y, NIN_SELECT);
         bool ok = popupWait(true, TP_MENU_MS);
-        hitchLog(right ? "prova icona: tasto destro, menu" : "prova icona: clic, menu", ok ? 1u : 0u, nowMs() - t);
-        if (ok) { popupCloseLater(); popupWait(false, TP_MENU_MS); Sleep(TP_SETTLE_MS); } // il menu si chiude e l'app libera il suo flag (onPopup)
+        hitchLog(kNames[k], ok ? 1u : 0u, nowMs() - t);
+        if (!ok) continue;
+        if (k == 2) { // dalla tastiera la prima voce è evidenziata: Invio la sceglie
+            HWND p = FindWindowW(kPopupClass, nullptr);
+            if (p) PostMessageW(p, WM_KEYDOWN, VK_RETURN, 1);
+            bool closed = popupWait(false, TP_MENU_MS);
+            Sleep(TP_SETTLE_MS); // l'app riceve la scelta e libera il suo flag (onPopup)
+            hitchLog("prova icona: tastiera, Invio sceglie la prima voce", closed && g_popupChosenLast == 1 ? 1u : 0u, 0);
+            continue;
+        }
+        popupCloseLater(); popupWait(false, TP_MENU_MS); Sleep(TP_SETTLE_MS); // il menu si chiude e l'app libera il suo flag (onPopup)
     }
-    hitchLog("prova icona: richiami", g_trayClicks == 2 && g_trayRight == 1 ? 1u : 0u, 0);
+    hitchLog("prova icona: richiami", g_trayClicks == (away ? 3 : 2) && g_trayRight == 1 && g_trayKeys == (away ? 1 : 0) ? 1u : 0u, 0);
     PostMessageW(g_trayProbeMain, WM_CLOSE, 0, 0);
     return 0;
 }
@@ -1024,7 +1150,7 @@ static DWORD WINAPI traySoloThread(void*) {
         CloseHandle(h);
     } else hitchLog("prova icona (processo): secondo avvio, non parte", 0, 0);
     t = nowMs();
-    trayClickSend(w, (r.left + r.right) / 2, (r.top + r.bottom) / 2, true);
+    trayClickSend(w, (r.left + r.right) / 2, (r.top + r.bottom) / 2, WM_CONTEXTMENU);
     bool ok = popupWait(true, TP_MENU_MS); // il menu è di un altro processo
     hitchLog("prova icona (processo): tasto destro, menu", ok ? 1u : 0u, nowMs() - t);
     if (ok) popupWait(false, TP_MENU_MS); // si chiude da sé (--solo-popup)
@@ -1311,7 +1437,8 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     case WM_APP_TICK: M.switchOn = !M.switchOn; UI.dirty = true; return 0;
     case WM_APP_SAMPLE: graphSample(); return 0;
     case WM_APP_POPUP: onPopup((MiniPopup*)lp); return 0;
-    case WM_APP_TRAY: popupOpen(false, GET_X_LPARAM(lp), GET_Y_LPARAM(lp)); return 0; // il menu a comparsa nel punto del clic
+    case WM_APP_TRAY: popupOpen(false, GET_X_LPARAM(lp), GET_Y_LPARAM(lp), wp != 0); return 0; // il menu a comparsa nel punto del clic; wParam: dalla tastiera
+    case WM_APP_POPTEST: popupOpen((wp & POPTEST_SEARCH) != 0, 120, 120, (wp & POPTEST_KEY) != 0); return 0;
     case WM_APP_CLIPSET: { // il nome è negli appunti, o no: l'avviso è quello del motore
         std::unique_ptr<ClipSet> c((ClipSet*)lp);
         menuClipRestore(*c); // Ctrl+X nella casella del menu: se gli appunti non lo prendono, il testo torna
@@ -1482,7 +1609,7 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         else if (cmd == CMD_POPUP || cmd == CMD_POPUP_SEARCH) { // fuori dalla finestra, dove sta il mouse
             POINT p;
             GetCursorPos(&p);
-            popupOpen(cmd == CMD_POPUP_SEARCH, p.x, p.y);
+            popupOpen(cmd == CMD_POPUP_SEARCH, p.x, p.y, true);
         }
         else if (cmd == CMD_POPNOTICE || cmd == CMD_POPNOTICE_ERR) popupNoticeOpen(cmd == CMD_POPNOTICE);
         else if (cmd == CMD_COPY) rowCopy();
@@ -1564,7 +1691,7 @@ static void appMenuExec(int i) {
     else if (id == CMD_POPUP || id == CMD_POPUP_SEARCH) { // al posto di questo, ma fuori dalla finestra
         POINT p = { (LONG)mx, (LONG)my };
         ClientToScreen(UI.hwnd, &p);
-        popupOpen(id == CMD_POPUP_SEARCH, p.x, p.y);
+        popupOpen(id == CMD_POPUP_SEARCH, p.x, p.y, byKey);
     }
     else if (id == CMD_POPNOTICE || id == CMD_POPNOTICE_ERR) popupNoticeOpen(id == CMD_POPNOTICE);
     else if (id == CMD_INFO) notice(L"Avviso informativo mostrato (noticeSet)", true);
@@ -1618,7 +1745,8 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
     bool updProbe = false, updAsked = false; // --prova-aggiorna
     bool tipProbe = false, textProbe = false; // --prova-tooltip, --prova-testi
     bool trayWin = false, trayWinProbe = false, traySolo = false, traySecond = false, trayClose = false, trayMutexProbe = false; // --icona, --prova-icona, --solo-icona (con --secondo), --chiudi-icona, --prova-icona-mutex
-    int soloX = 120, soloY = 120; // --solo-popup=x,y
+    int soloX = 120, soloY = 120; // --solo-popup=x,y[,k]
+    bool soloKey = false;         // k = 1: aperto dalla tastiera (Invio sull'icona)
     for (int i = 1; __wargv && i < __argc; i++) {
         if (!wcscmp(__wargv[i], L"--icona")) trayWin = true;
         if (!wcscmp(__wargv[i], L"--prova-icona")) trayWin = trayWinProbe = true;
@@ -1636,7 +1764,8 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
             if (__wargv[i][12] == L'=') { // --solo-popup=x,y: il punto del clic sull'icona (--solo-icona)
                 wchar_t* end = nullptr;
                 soloX = (int)wcstol(__wargv[i] + 13, &end, 10);
-                if (end && *end == L',') soloY = (int)wcstol(end + 1, nullptr, 10);
+                if (end && *end == L',') soloY = (int)wcstol(end + 1, &end, 10);
+                if (end && *end == L',') soloKey = wcstol(end + 1, nullptr, 10) != 0;
             }
         }
         if (!wcscmp(__wargv[i], L"--prova-avviso")) noticeProbe = true;
@@ -1690,6 +1819,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
         popupItems(r, false);
         r.x = soloX;
         r.y = soloY;
+        r.byKey = soloKey;
         popupCloseLater();
         popupMenuRun(r); // t0 vale 0: il primo frame si conta dalla creazione del processo
         logFlush();
@@ -1855,6 +1985,16 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
             workStartFailed(L"Impossibile avviare la prova");
             hitchLog("prova testi: thread che non parte, avviso d'errore con il codice",
                      !M.note.info && M.note.text == L"Impossibile avviare la prova: risorse di sistema esaurite (codice 1816)" ? 1u : 0u, 0);
+            // Lo stesso in una finestra a comparsa (UI.popupWin: Ctrl+V nella casella del menu a comparsa) non chiama
+            // notice() dell'app, che quel thread non ha: solo la riga del registro «finestra a comparsa: …» (codice 1816)
+            {
+                M.note.text.clear();
+                UI.popupWin = true;
+                SetLastError(ERROR_NOT_ENOUGH_QUOTA);
+                workStartFailed(L"Impossibile incollare");
+                UI.popupWin = false;
+                hitchLog("prova testi: thread che non parte nel menu a comparsa, nessun avviso", M.note.text.empty() ? 1u : 0u, 0);
+            }
             // Le due chiavi della barra laterale: testo e lettura con i loro limiti in un posto solo (motore e app)
             {
                 bool vis = UI.sidebar.visible;
@@ -1882,11 +2022,12 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
             PostMessageW(UI.hwnd, WM_CLOSE, 0, 0);
             continue;
         }
-        if (popupProbe && drew && (UI.switched || g_gpuPref == GPU_WARP)) { // --prova-popup: sul renderer definitivo, il menu a comparsa; si chiude da sé, e con lui la finestra
+        if (popupProbe && drew && (UI.switched || g_gpuPref == GPU_WARP)) { // --prova-popup: sul renderer definitivo, i menu a comparsa e i loro tasti; finiti i casi, la finestra si chiude
             popupProbe = false;
-            g_probePopup = true;
-            popupOpen(false, 120, 120);
-            popupCloseLater();
+            g_popupProbeMain = UI.hwnd;
+            HANDLE h = CreateThread(nullptr, 0, popupKeysProbe, nullptr, 0, nullptr);
+            if (h) CloseHandle(h);
+            else PostMessageW(UI.hwnd, WM_CLOSE, 0, 0);
             continue;
         }
         if (trayWin && drew && (UI.switched || g_gpuPref == GPU_WARP)) { // --icona e --prova-icona: l'icona con la finestra, sul renderer definitivo

@@ -18,13 +18,20 @@ static void noticeSet(Notice& n, const std::wstring& text, bool info, uint32_t i
 
 // Un lavoro che non parte (workStart falso: handle o memoria esauriti): un'azione dell'utente non
 // sparisce senza dire niente, anche nel caso estremo (DESIGN §9, "Errori": cosa non va, il codice tra
-// parentesi alla fine). what, un testo fisso, dice cosa non si è potuto fare ("Impossibile aprire
-// l'anteprima"); il perché è sempre lo stesso, un thread che Windows non crea per mancanza di risorse.
-// Il codice è il GetLastError di CreateThread, preso qui per primo: da chiamare subito dopo workStart,
-// senza altro in mezzo. Non per il lavoro che l'utente non ha chiesto (icone, miniature, controlli
-// periodici): lì un registro basta
+// parentesi alla fine). what dice cosa non si è potuto fare ("Impossibile aprire l'anteprima"), anche
+// con il nome di ciò che non parte: un testo composto si prepara prima di workStart, perché comporlo
+// dopo (memoria, altre chiamate) può cambiare il codice. Il perché è sempre lo stesso, un thread che Windows non
+// crea per mancanza di risorse. Il codice è il GetLastError di CreateThread, preso qui per primo: da
+// chiamare subito dopo workStart, senza altro in mezzo. Non per il lavoro che l'utente non ha chiesto (icone, miniature, controlli
+// periodici): lì un registro basta. Nelle finestre a comparsa del motore (UI.popupWin: Ctrl+V nella
+// casella del menu a comparsa) solo il registro: il loro thread non ha lo stato dell'app, che notice()
+// userebbe, e l'avviso a comparsa (popupNoticeShow) vorrebbe un thread suo proprio quando i thread non partono
 [[maybe_unused]] static void workStartFailed(const wchar_t* what) {
     DWORD err = GetLastError();
+    if (UI.popupWin) {
+        hitchLog(("finestra a comparsa: " + toUtf8(what) + " (thread)").c_str(), err, 0);
+        return;
+    }
     notice(std::wstring(what) + L": risorse di sistema esaurite (codice " + std::to_wstring(err) + L")", false);
 }
 
