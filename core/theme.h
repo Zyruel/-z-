@@ -198,6 +198,12 @@ constexpr float SPIN_DOT = 3, SPIN_SIZE = 1.0f, SPIN_MIN_ALPHA = 0.2f;
 constexpr float SPIN_DOT_MIN = 2; // il punto non scende sotto 2 pixel veri, a qualunque scala (non va per px())
 // Pallino su ⚙ quando c'è una versione nuova pronta: diametro, distanza dall'angolo in alto a destra
 constexpr float BADGE = 6, BADGE_INSET = 8;
+// La ˅ sull'angolo di un pulsante che apre un menu (drawUiIconMenu): il suo corpo in frazione di quello
+// delle icone (ICON_FONT); quanto della sua larghezza entra nel riquadro dell'inchiostro dell'icona (il
+// resto sporge a destra); quanto il suo inchiostro scende sotto quello dell'icona; il margine del
+// ritaglio del fondo intorno a lei (con px(): 1, 2 e 3 pixel a 100%, 175% e 200%). Scelti sulle foto a
+// 100%, 175% e 200%
+constexpr float MENU_BADGE_SIZE = 0.6f, MENU_BADGE_IN = 0.34f, MENU_BADGE_OUT = 2, MENU_BADGE_CUT = 1.5f;
 // Grafico degli ultimi secondi (core/graph.cpp): spessore della linea (con px(), almeno 1: 2 px dal
 // 200%, come il contorno dell'interruttore), opacità dell'area sotto la prima serie, parti tra le
 // righe orizzontali (4: righe a 25, 50 e 75%). I dati stanno a GAP_XS dal bordo del fondo, così

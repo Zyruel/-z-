@@ -250,6 +250,21 @@ Se serve un componente nuovo, prima si guarda se uno esistente basta con una pic
 - **Pulsanti a icona** (⚙, ▯, ← → ↑, ☆, ◨, pulsanti di sistema): quadrati o larghi `NAV_W` righe,
   icona centrata, hover come le voci. Disattivati in `C_FAINT` (← senza cronologia). Uno stato
   attivo si mostra col colore dell'icona (☆ piena in `C_ACCENT` se la cartella è tra i preferiti).
+  - **un pulsante che apre solo un menu** (in [z]f i profili) ha una ˅ piccola sull'angolo in basso
+    a destra dell'icona (`drawUiIconMenu`, `core/draw.cpp`): dice "tendina" senza una colonna in
+    più. Non vale per un pulsante doppio, con un'azione sua e il menu accanto (◨ e la sua ˅): lì
+    sono due bersagli;
+    - *la ˅:* la stessa ChevronDown delle altre, in `C_DIM`, a `MENU_BADGE_SIZE` del corpo delle
+      icone (rasterizzata a quel corpo, non rimpicciolita: resta netta);
+    - *dove sta:* entra nel riquadro dell'icona per `MENU_BADGE_IN` della sua larghezza e scende
+      `MENU_BADGE_OUT` sotto, perché l'angolo di un'icona è vuoto di rado (in TaskView c'è il
+      rettangolo dietro); intorno ha un ritaglio del fondo del pulsante (`MENU_BADGE_CUT`) per le
+      icone che lì hanno tratti. Icona e ˅ sono un gruppo, largo `uiIconMenuW`, centrato nel
+      pulsante; con un testo accanto, a `GAP_S` dal bordo e il testo dopo;
+  - **una scelta attiva:** in un pulsante che sceglie una voce di un menu dove "nessuna" è possibile
+    (i profili), una scelta in uso fa l'icona `C_ACCENT`, come ☆; il resto del pulsante (il nome del
+    profilo) resta com'è. *Proposta:* dove una voce è sempre scelta (la vista, la posizione
+    dell'anteprima) l'icona non cambia, perché l'accento sarebbe sempre acceso e non direbbe niente;
   - il doppio clic ripete il comando solo su ← → ↑ (due passi); su ⚙ ▯ ☆ ˅ ◨ e sul pulsante dei
     profili conta come un clic;
   - nel pannello delle opzioni il secondo clic conta come un clic, tranne sulla versione e

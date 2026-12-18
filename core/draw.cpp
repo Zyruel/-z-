@@ -186,6 +186,46 @@ static void drawSpinner(float cx, float cy, float d, uint32_t col) {
     return drawFoldName(x + aw + px(ui::GAP_XS), y + floorf((h - F.lineH) * 0.5f), t.c_str(), (int)t.size(), hot, maxX);
 }
 
+// Pulsante a icona che apre un menu (DESIGN §7, "Pulsanti a icona"): l'icona e, sul suo angolo in basso
+// a destra, la ˅ piccola (la stessa ChevronDown, al corpo IconFont::mini) in C_DIM, che dice "tendina"
+// senza una colonna in più. La ˅ entra nel riquadro dell'inchiostro dell'icona solo per MENU_BADGE_IN
+// della sua larghezza: l'angolo di un'icona è vuoto di rado (in TaskView, i profili, c'è l'angolo del
+// rettangolo dietro), più a destra sì. Icona e ˅ sono un gruppo, largo uiIconMenuW, centrato in
+// [x, x + w) × [y, y + h). Sotto la ˅ un ritaglio del fondo del pulsante, perché non si confonda con i
+// tratti dell'icona: bg è il colore pieno sotto il pulsante, over il fondo sotto il mouse già sfumato
+// (0: nessuno), rifatti come sono sotto l'icona. In verticale contano i bordi dell'inchiostro
+// (Glyph::inkT, inkB), non la cella, alta una riga
+struct IconMenuGeo { Glyph g, c; float badgeX, w; }; // badgeX: dove comincia l'inchiostro della ˅, dalla cella dell'icona
+[[maybe_unused]] static IconMenuGeo iconMenuGeo(uint32_t cp) {
+    IconMenuGeo m = { iconGlyph(cp), iconMiniGlyph(IC_CHEVRON_DOWN), 0, 0 };
+    m.badgeX = (float)(m.g.ox + m.g.w) - floorf(m.c.w * ui::MENU_BADGE_IN);
+    m.w = std::max((float)m.g.adv, m.badgeX + m.c.w);
+    return m;
+}
+// La larghezza di icona e ˅ insieme, per impaginare il pulsante
+[[maybe_unused]] static float uiIconMenuW(uint32_t cp) { return FI.ok ? iconMenuGeo(cp).w : 0; }
+[[maybe_unused]] static void drawUiIconMenu(float x, float y, float w, float h, uint32_t cp, uint32_t col,
+                                            uint32_t bg, uint32_t over) {
+    if (!FI.ok) return;
+    IconMenuGeo m = iconMenuGeo(cp);
+    const Glyph &g = m.g, &c = m.c;
+    float gx = floorf(x + (w - m.w) * 0.5f), gy = floorf(y + (h - FI.lineH) * 0.5f);
+    // i glifi si riprendono dalla cache per disegnarli: se la ˅ è quella che ha riempito l'atlante,
+    // glyphReset ha tolto l'icona presa prima, e la sua copia indicherebbe un posto ormai di altri.
+    // Le misure (ox, w, ink) restano quelle: lo stesso glifo si rasterizza uguale
+    drawGlyph(gx, gy, iconGlyph(cp), col);
+    if (!g.w || !c.w) return;
+    float out = px(ui::MENU_BADGE_OUT), cut = std::max(1.0f, px(ui::MENU_BADGE_CUT));
+    // la cella della ˅: l'inchiostro comincia a badgeX e finisce in basso out sotto quello dell'icona
+    float cx = gx + m.badgeX - c.ox, cy = gy + g.inkB + out - c.inkB;
+    float nx = cx + c.ox - cut, ny = cy + c.inkT - cut, nw = c.w + cut * 2, nh = (float)(c.inkB - c.inkT) + cut * 2;
+    // ad angoli vivi: due strati antialiasati agli angoli non rifarebbero il colore di sotto (puntini
+    // scuri con la tendina aperta), due rettangoli pieni sì; il ritaglio non si vede comunque
+    rect(nx, ny, nw, nh, bg);
+    if (over >> 24) rect(nx, ny, nw, nh, over);
+    drawGlyph(cx, cy, iconMiniGlyph(IC_CHEVRON_DOWN), C_DIM);
+}
+
 // Testo allineato a destra in [left, right]; se non ci sta, da left con "…"
 static void drawTextRight(float left, float right, float y, const wchar_t* s, int n, uint32_t c) {
     float w = (float)textWidth(s, n);
