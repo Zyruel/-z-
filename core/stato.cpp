@@ -26,6 +26,8 @@ template <class X> static void stateDelete(X*& p) { delete p; p = nullptr; } // 
 static void coreStateFree() {
     iconsWindowClosed();
     textRelease();
+    if (UI.spareWarp) { gdevUnref(UI.spareWarp); UI.spareWarp = nullptr; }
+    if (UI.newerDev) { gdevUnref(UI.newerDev); UI.newerDev = nullptr; } // arrivato mentre il WARP suo si creava
     gfxRelease(G);
     winIconRelease();
     stateDelete(t_f);

@@ -120,6 +120,8 @@ struct UiState {
     bool gpuLost = false;     // device perso (driver reimpostato): non si disegna finché non c'è il nuovo
     int gpuRegainTries = 0;   // tentativi falliti di tornare alla GPU da un WARP suo (GPU_REGAIN_TRIES)
     bool warpPending = false; // il WARP suo si sta creando su un thread (WM_APP_WARP)
+    GDev* spareWarp = nullptr; // il WARP suo che non ha dato la swapchain (con il suo riferimento): il tentativo dopo (GPU_RETRY_SLOW, o un device nuovo) lo riprova invece di crearne un altro
+    GDev* newerDev = nullptr; // il device più nuovo arrivato mentre il WARP suo si crea (con il suo riferimento): onOwnWarp lo prova prima del WARP
     bool ownWarp = false;    // dopo una perdita (la swapchain non si crea sul device nuovo) o all'avvio (il device del processo non va per questa finestra): la finestra ha un WARP suo e un timer riprova la GPU
     bool firstGpuPresent = false; // il prossimo Present è il primo su una swapchain nuova della GPU (log)
     int gpuRecoveries = 0;    // device ricreati dopo una perdita (F12)

@@ -252,7 +252,7 @@ constexpr int FWD_POLL = 10, FWD_WAIT = 3000;
 // L'attesa di una risposta a WM_COPYDATA da un'altra finestra di [z]f (cartella o avviso consegnati, main.cpp)
 constexpr int COPYDATA_WAIT = 3000;
 // GPU persa e né GPU né WARP ripartono (hybrid.cpp): nuovo tentativo dopo GPU_RETRY; se la swapchain
-// non si crea nemmeno su un WARP suo, dopo GPU_RETRY_SLOW (ogni tentativo crea e butta un WARP); una
+// non si crea nemmeno su un WARP suo, dopo GPU_RETRY_SLOW (il WARP che non ha dato la swapchain si tiene e si riprova); una
 // finestra che è rimasta sul suo WARP riprova la GPU ogni GPU_REGAIN, per al massimo GPU_REGAIN_TRIES
 // tentativi falliti (un device nuovo ricomincia il conto)
 constexpr int GPU_RETRY = 1000, GPU_RETRY_SLOW = 10000, GPU_REGAIN = 5000, GPU_REGAIN_TRIES = 6;

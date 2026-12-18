@@ -263,6 +263,7 @@ static bool uiWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp, LRESULT* r) {
     if (msg == g_msgRestart && msg) { restartBegin(false); return true; } // un'altra finestra ha cliccato "Aggiorna"
 #ifdef ZF_DEV
     if (msg == g_msgUpdCheck && msg) { updCheck(true); return true; } // una prova chiede un controllo (windows.cpp)
+    if (msg == g_msgStatsDump && msg) { statsDump(); return true; } // una prova chiede i numeri di F12 nel registro
 #endif
     switch (msg) {
     case WM_NCCALCSIZE:
@@ -334,7 +335,9 @@ static bool uiWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp, LRESULT* r) {
     case WM_APP_UPDATE: onUpdate((UpdJob*)lp); return true;
     case WM_APP_UPDCLEAN: onUpdClean(); return true;
     case WM_TIMER:
-        if (wp == TIMER_GPU) { KillTimer(hwnd, TIMER_GPU); onGpuReady(); UI.dirty = true; return true; }
+        // Senza UI.dirty: ciò che cambia la finestra (gpuAdopt, il passaggio WARP → GPU) lo imposta da sé; un tentativo
+        // rimandato (menu aperto) non ha niente da disegnare ogni GPU_REGAIN
+        if (wp == TIMER_GPU) { KillTimer(hwnd, TIMER_GPU); onGpuReady(); return true; }
         if (wp == TIMER_GPU_LOST) { KillTimer(hwnd, TIMER_GPU_LOST); if (UI.gpuLost) devLost(G.d); return true; } // GPU persa: nuovo tentativo
         if (wp == TIMER_TIP) { tipOnTimer(); return true; }
         if (wp == TIMER_TIP_INFO) { tipOnInfoTimer(); return true; }

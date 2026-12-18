@@ -149,6 +149,8 @@ static void logFlush() {
 
 static DWORD WINAPI logThread(void*) { logFlush(); return 0; }
 
+static void hitchLogQueue(const char* buf, int len);
+
 // La riga con il campo del codice già scritto ("0x0042" o "  1042"): in coda e, se serve, al thread di scrittura
 static void hitchLogRow(const char* what, const char* code, double ms) {
     SYSTEMTIME st;
@@ -156,8 +158,13 @@ static void hitchLogRow(const char* what, const char* code, double ms) {
     char buf[256];
     int len = _snprintf(buf, 255, "%02u:%02u:%02u.%03u  %-22s %s  %7.2f ms\r\n", st.wHour, st.wMinute, st.wSecond,
                         st.wMilliseconds, what, code, ms);
+    hitchLogQueue(buf, std::max(0, std::min(len, 255)));
+}
+
+// Una riga già scritta (con il suo \r\n) in coda al registro e, se serve, al thread di scrittura
+static void hitchLogQueue(const char* buf, int len) {
     AcquireSRWLockExclusive(&g_logLock);
-    g_logQueue.append(buf, (size_t)std::max(0, std::min(len, 255)));
+    g_logQueue.append(buf, (size_t)len);
     bool start = !g_logWriter;
     g_logWriter = true;
     ReleaseSRWLockExclusive(&g_logLock);

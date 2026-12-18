@@ -259,6 +259,7 @@ static void gpuAdopt(Gfx& hw, HWND v2, bool own, double t0) {
     KillTimer(UI.hwnd, TIMER_GPU);
     UI.ownWarp = own;
     UI.gpuRegainTries = 0;
+    if (UI.spareWarp) { gdevUnref(UI.spareWarp); UI.spareWarp = nullptr; } // la finestra ha ripreso a disegnare: non serve più
     if (own) SetTimer(UI.hwnd, TIMER_GPU, ui::GPU_REGAIN, nullptr); // il device nuovo non andava per questa finestra: si riprova (onGpuReady)
     Gfx old = G;
     G = hw;
@@ -283,16 +284,43 @@ static void onOwnWarp(GDev* w, double createMs) {
     if (!UI.warpPending) { gdevUnref(w); return; } // non è quello che questa finestra ha chiesto
     UI.warpPending = false;
     if (createMs > ui::LOG_MSG) hitchLog("WARP suo creato su un thread", 0, createMs);
+    // Intanto è arrivato un device più nuovo (due reimpostazioni di fila: gpuRecovered lo ha tenuto): si prova
+    // prima di quello del WARP, che resta la strada se anche questo non va per la finestra
+    if (UI.newerDev) {
+        GDev* d = UI.newerDev;
+        UI.newerDev = nullptr;
+        HWND vn = createView(UI.hwnd);
+        Gfx hn;
+        if (vn && gfxAttach(hn, d) && gfxCreateSwapchain(hn, vn, UI.hwnd)) {
+            gdevUnref(w);
+            hitchLog("GPU: device più nuovo al posto del WARP suo", 0, nowMs() - t0);
+            gpuAdopt(hn, vn, false, t0);
+            return;
+        }
+        if (vn) {
+            // Perso anche lui (terza reimpostazione): si segna, come fa gpuRecovered, e se ne crea un altro per tutte
+            if (hn.d && hn.d->dev->GetDeviceRemovedReason() != S_OK) devLost(hn.d);
+            gfxRelease(hn); // gfxAttach ha preso il riferimento di d: gfxRelease lo rende
+            DestroyWindow(vn);
+        } else gdevUnref(d);
+    }
     HWND v2 = w ? createView(UI.hwnd) : nullptr;
     Gfx hw;
     bool ok = false;
-    if (v2) ok = gfxAttach(hw, w) && gfxCreateSwapchain(hw, v2, UI.hwnd);
-    else gdevUnref(w);
+    if (v2) {
+        gdevRef(w); // uno in più: se la swapchain non si crea, il WARP si tiene (spareWarp)
+        ok = gfxAttach(hw, w) && gfxCreateSwapchain(hw, v2, UI.hwnd);
+        if (ok) gdevUnref(w); // il riferimento della finestra è quello di hw
+    } else gdevUnref(w);
     if (!ok) {
         if (v2) DestroyWindow(v2);
         gfxRelease(hw);
+        if (v2) { // il WARP c'è ancora (il riferimento in più): per il tentativo dopo, se la GPU è ancora persa
+            if (UI.gpuLost && !UI.spareWarp) UI.spareWarp = w;
+            else gdevUnref(w);
+        }
         hitchLog("GPU: tentativo non riuscito", 1, nowMs() - t0);
-        if (UI.gpuLost) SetTimer(UI.hwnd, TIMER_GPU_LOST, ui::GPU_RETRY_SLOW, nullptr); // ogni tentativo crea un WARP e lo butta
+        if (UI.gpuLost) SetTimer(UI.hwnd, TIMER_GPU_LOST, ui::GPU_RETRY_SLOW, nullptr); // il WARP che non ha dato la swapchain si tiene (spareWarp)
         return;
     }
     gpuAdopt(hw, v2, true, t0);
@@ -301,7 +329,8 @@ static void onOwnWarp(GDev* w, double createMs) {
 // d: il device corrente, con un riferimento che passa alla finestra; la sua parte si ricrea lì
 static void gpuRecovered(GDev* d) {
     double t0 = nowMs();
-    if (UI.warpPending) { gdevUnref(d); return; } // il WARP suo è in arrivo (WM_APP_WARP)
+    // Il WARP suo è in arrivo (WM_APP_WARP): il device nuovo si tiene (l'ultimo che arriva), onOwnWarp lo prova
+    if (UI.warpPending) { if (UI.newerDev) gdevUnref(UI.newerDev); UI.newerDev = d; return; }
     HWND v2 = createView(UI.hwnd);
     Gfx hw;
     bool ok = false;
@@ -320,6 +349,13 @@ static void gpuRecovered(GDev* d) {
         // (onOwnWarp), come una finestra che parte
         gfxRelease(hw);
         DestroyWindow(v2);
+        // Un WARP già creato dal tentativo prima (onOwnWarp): si riprova con quello, senza crearne un altro
+        if (UI.spareWarp) {
+            GDev* w = UI.spareWarp;
+            UI.spareWarp = nullptr;
+            if (w->dev->GetDeviceRemovedReason() == S_OK) { UI.warpPending = true; onOwnWarp(w, 0); return; }
+            gdevUnref(w);
+        }
         std::unique_ptr<WarpReq> r(new WarpReq{ UI.hwnd });
         if (workStart<ownWarpRun>(r)) UI.warpPending = true;
         else SetTimer(UI.hwnd, TIMER_GPU_LOST, ui::GPU_RETRY_SLOW, nullptr);
@@ -328,6 +364,7 @@ static void gpuRecovered(GDev* d) {
     if (!ok) {
         if (v2) DestroyWindow(v2);
         gfxRelease(hw);
+        UI.dirty = true; // la vista provvisoria è stata in cima per un momento: la finestra si ridisegna
         // Il device della finestra è perso e lei non l'ha ancora visto (WARP dell'avvio ibrido):
         // senza un frame nessuno lo direbbe, quindi lo si dice qui
         if (!UI.gpuLost && G.d && G.d->dev->GetDeviceRemovedReason() != S_OK) gpuLost(G.d->dev->GetDeviceRemovedReason());
