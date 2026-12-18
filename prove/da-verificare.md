@@ -83,15 +83,14 @@ Alt+Maiusc da soli, una lettera e Alt+tastierino no; Invio ripetuto non sceglie;
 la prima voce; senza ricerca Alt+Invio chiude), `--prova-icona` (anche Invio come `NIN_SELECT` col cursore
 lontano: la prima voce evidenziata), `--prova-avviso` (il terzo clic veloce toglie una riga), `--prova-testi`
 (un thread che non parte nel menu a comparsa: solo la riga del registro). Con la tastiera e il mouse veri
-di Zyruel: Invio sull'icona evidenzia la prima voce, il clic no. `build.bat motore avvio` senza avvisi.
+di Zyruel: Invio sull'icona evidenzia la prima voce, il clic no; Invio tenuto 2 s sull'icona (`--icona`) apre
+il menu dalla tastiera con la prima voce evidenziata e non la sceglie. `build.bat motore avvio` senza avvisi.
 
 - [ ] Nel menu a comparsa con la ricerca (`build\motore-minimo.exe`, Ctrl+Maiusc+P), con la tastiera vera:
   Alt+0200 sul tastierino scrive «È» nella casella e il menu resta aperto; Alt+Maiusc (cambio della lingua
   della tastiera), poi una parola: la casella la riceve. Alt+A e F10 chiudono il menu.
 - [ ] Nell'avviso a comparsa (Ctrl+N tre volte), tre clic veloci del mouse vero sulla riga in fondo: il
   primo toglie una riga, il secondo niente, il terzo un'altra.
-- [ ] Invio tenuto premuto sull'icona (Win+B, frecce, Invio tenuto oltre la ripetizione): il menu si apre
-  con la prima voce evidenziata e non la sceglie da solo.
 
 ## Il motore: l'icona nell'area di notifica (prompt 130, motore-minimo, dicembre 2026)
 
