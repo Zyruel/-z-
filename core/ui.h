@@ -9,8 +9,12 @@
 struct HoverFade { int cur = -1, prev = -1; float a = 0, pa = 0; };
 
 // Menu contestuale nostro: disegnato come il resto dell'interfaccia, si apre in un frame
-// id 0 = separatore. icon: 0 nessuna, 1 cartella, 2 unità (path in PopupMenu::paths), 3 segno di
-// spunta (la scelta attuale). dim: elemento nascosto. keep: voce a spunta, il clic la cambia e il
+// L'icona prima del testo di una voce di un elenco in un pannello (menu, "Vai a"). MI_DRIVE e MI_FILE
+// vogliono un percorso (PopupMenu::paths, iconPath), da cui la shell dà l'icona; MI_CHECK è la scelta attuale.
+// int e non enum class: il campo dei dati (MenuItem::icon, drawPanelItem) resta un intero
+enum MenuIcon : int { MI_NONE = 0, MI_FOLDER = 1, MI_DRIVE = 2, MI_CHECK = 3, MI_FILE = 4 };
+
+// id 0 = separatore. icon: un MenuIcon. dim: elemento nascosto. keep: voce a spunta, il clic la cambia e il
 // menu resta aperto (si sceglie più di un valore: il filtro di una colonna)
 struct MenuItem { const wchar_t* label; const wchar_t* keys; int id; bool enabled; int icon = 0; bool dim = false; bool keep = false; };
 

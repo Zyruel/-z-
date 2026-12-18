@@ -42,7 +42,7 @@ static std::string appRestartSave();            // restartKeep: lo stato della f
 static std::wstring appRestartArgs();           // restartKeep: argomenti in più per il processo nuovo (" --principale"), "" se nessuno; finché la finestra c'è
 
 // Disegno (core/draw.cpp)
-static void appItemIcon(int icon, const std::wstring* path, bool dim, float x, float y, float ih, float k); // drawPanelItem: le icone 1, 2, 4 (cartella, unità, file) di una voce, alte ih da y
+static void appItemIcon(int icon, const std::wstring* path, bool dim, float x, float y, float ih, float k); // drawPanelItem: le icone MI_FOLDER, MI_DRIVE, MI_FILE (cartella, unità, file) di una voce, alte ih da y
 
 // Tabella (core/table-rows.cpp)
 static bool appRowShowEnd(uint32_t row);        // tableEnsureVisible: la riga row, più alta della lista, si mostra dal fondo e non dalla cima (in [z]f la voce in rinomina in Icone: la casella sta sotto la miniatura)

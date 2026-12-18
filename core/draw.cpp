@@ -58,8 +58,8 @@ static void drawCursorLabel(POINT pt, const std::wstring& s, float maxW) {
 static void popupItemIcon(int icon, const std::wstring* iconPath, bool dim, float x, float y, float ih, float k);
 
 // Voce di un elenco in un pannello sovrapposto (menu, "Vai a"): fondo della voce attiva e icona.
-// icon: 0 nessuna, 1 cartella, 2 unità (iconPath), 3 segno di spunta, 4 file (iconPath); dim: elemento
-// nascosto. Le icone 1, 2 e 4 le disegna l'app (appItemIcon), la spunta il motore; nel menu a comparsa
+// icon: un MenuIcon (core/ui.h); dim: elemento
+// nascosto. Le icone MI_FOLDER, MI_DRIVE e MI_FILE le disegna l'app (appItemIcon), la spunta il motore; nel menu a comparsa
 // (UI.popupWin, core/popup.cpp) anche quelle, con le sue regole semplici (popupItemIcon).
 // iconW: spazio riservato alle icone (0 se l'elenco non ne ha). ha: quanto la voce è attiva, dalla
 // HoverFade del pannello (il fondo entra in dissolvenza, DESIGN §5). Ritorna la x da cui comincia il testo.
@@ -67,7 +67,7 @@ static float drawPanelItem(float x, float w, float y, float ih, float pad, float
                            const std::wstring* iconPath, bool dim, float iconW, float k) {
     if (ha > 0) rrect(x + px(ui::GAP_S), y, w - px(ui::GAP_M), ih, px(ui::R_S), fadeA(C_SEL, k * ha));
     float tx = x + pad;
-    if (icon == 3) drawUiIcon(tx, y, (float)I.size, ih, IC_CHECK, fadeA(C_TEXT, k));
+    if (icon == MI_CHECK) drawUiIcon(tx, y, (float)I.size, ih, IC_CHECK, fadeA(C_TEXT, k));
     else if (icon) { if (UI.popupWin) popupItemIcon(icon, iconPath, dim, tx, y, ih, k); else appItemIcon(icon, iconPath, dim, tx, y, ih, k); }
     return tx + iconW;
 }
