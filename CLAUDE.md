@@ -176,7 +176,7 @@ dice dove).
   - le finestre del processo (`core/windows.cpp`): `winsEach`, le impostazioni alle altre con
     `winsShare`, `WinStart` e il posto con `winPlaceSet`;
   - i file dei dati (`core/settings.cpp`): la cartella `zfDataPath` (da `ZF_ID`), letti con
-    `readDataLines` su un thread e scritti solo con `saveDataAsync` (temporaneo poi rinominato); in
+    `readDataLines` su un thread (`readDataRetry` se il file può essere momentaneamente bloccato) e scritti solo con `saveDataAsync` (temporaneo poi rinominato); in
     `impostazioni.txt` le chiavi del motore e quelle dell'app (`appSettingsText`/
     `appSettingsApply`), `settingsSave` dopo ogni cambio, `fontSizeStep`, `themeApply`; quelle
     cambiate in un'altra finestra le riceve il motore (`settingsFromOther`), all'app restano

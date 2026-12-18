@@ -14,20 +14,21 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
 
 ## Da decidere
 
-- [ ] **La misura delle icone della shell si arrotonda al più vicino, non con `px()`**
-  (`iconSetScaled`, `core/icons.cpp`; controllo del prompt 084, il 10/12; il codice c'era già in
-  [z]f). `lroundf(LIST_ICON * scala)` è un secondo arrotondamento fuori da `px()`, scritto solo nel
-  commento di `theme.h`, non in DESIGN §3 tra le eccezioni (c'è solo `ROW_EXTRA`). Alle scale a
-  passi del 25% dà gli stessi pixel; a una scala personalizzata no (110%: 18 invece di 17). Le
-  strade: `px(ui::LIST_ICON)`, o l'eccezione scritta in DESIGN §3 e nella lista di `/controllo`.
-
-- [ ] **`PV.selDrag`, `PV.barDrag` e `g_fieldDrag` non sono nei gesti in corso** (`/controllo` del
-  18/12, dubbio; `gestureBusy`, `input.cpp`). Durante la selezione del testo nell'anteprima, la barra
-  delle tabelle Markdown o la selezione in una casella di testo, rotellina, clic centrale e
-  scorciatoie restano attive. DESIGN §7 non li elenca come gesti. Strade: aggiungerli a
-  `gestureBusy` e scriverlo in DESIGN, o lasciarli e scrivere che non lo sono.
+Nessuna voce (18/12: le tre del gruppo F sono decise, D-033, D-034, D-035).
 
 ## Da correggere
+
+- [ ] **Dubbi del `/controllo` del gruppo F sui gesti in corso** (18/12, tre, da provare prima di
+  correggere): (a) `WM_RBUTTONUP` non è inibito: con un gesto del sinistro in corso, destro premuto
+  (ignorato), sinistro rilasciato e poi destro rilasciato, `DefWindowProc` manda `WM_CONTEXTMENU` a
+  gesto finito e si apre il menu senza che il clic sia stato elaborato (vale anche per i gesti di
+  prima; correzione: un flag in `WM_RBUTTONDOWN` inibito, consumato da `WM_RBUTTONUP`); (b) con la
+  selezione in una casella o la barra di una tabella, se la finestra perde il fuoco senza che
+  Windows tolga la cattura (Alt+Tab col tasto ancora giù), `g_fieldDrag`/`barDrag` restano veri fino
+  al primo movimento del mouse e tutti i tasti tranne Esc non fanno niente (i messaggi alla finestra non
+  tengono un tasto: da provare a mano, o con `WM_CAPTURECHANGED` mandato a mano); (c) dopo Esc col sinistro ancora premuto
+  tornano hover e tooltip fino al rilascio, perché `pvDragCancel` e `fieldDragCancel` non mettono
+  `MQ.lost` come `mqEnd`: solo estetico.
 
 - [ ] **Shift+F12 e Ctrl+F12 non aprono più le statistiche** (gruppo B, 18/12): F12 è ora una voce di
   `kShortcuts` (`M_STATS`) e la tabella vuole i modificatori esatti; prima `onKey` non li guardava.
@@ -105,10 +106,10 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
   - `gpuRecovered` (`core/hybrid.cpp`) scarta il device nuovo mentre il WARP della finestra si costruisce
     su un thread (`A.warpPending`): con due reimpostazioni di fila la finestra resta sul WARP e
     torna alla GPU solo dopo `GPU_REGAIN` (~5 s). Tenere il device più nuovo e provarlo in
-    `onOwnWarp` prima di adottare il WARP;
-  - una seconda finestra a cui il device del processo rifiuta la swapchain (`main.cpp`, `winRun`)
-    crea il suo WARP con `gdevCreate(true)` sul suo thread UI: passare anch'essa da
-    `ownWarpRun`/`WM_APP_WARP`, o scrivere perché all'avvio va bene;
+    `onOwnWarp` prima di adottare il WARP. Gruppo F, 18/12: il danno è al più 5 s su un WARP dopo
+    due perdite di GPU di fila, e il WARP disegna; il cambio tocca la sequenza di `gpuRecovered`/
+    `onOwnWarp`, che si prova solo con `ZF_GPU_PERSA`, e non c'è un modo di rifiutare la swapchain per
+    provare il ramo del WARP. Proposta di Claude: lasciare finché non si vede;
   - misure mancanti in ARCHITETTURA: il WARP su un thread (`onOwnWarp` sul thread UI, con
     `ZF_GPU_PERSA` e una swapchain rifiutata) e la scheda trascinata (misurata il 9/12 con 2 e 3
     riquadri; manca una serie di trascinamenti con 4 riquadri).
@@ -124,11 +125,6 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
   Per provare una copia lunga: destinazione vuota (la prova passa per `dest` svuotata).
 
 - [ ] **Punti dubbi del `/controllo` del 9/12 su sessione e GPU** (non corretti, certezza "dubbio"):
-  - `final` di `sessionLeave` si calcola da tre contatori letti fuori da `g_sessionLock`
-    (`winsClosing`, `winHidden`, `winsShownLast`): due finestre che chiudono insieme potrebbero
-    risultare tutte e due l'ultima, e restare nel file; da calcolare dentro il lock;
-  - la rilettura di `schede.txt` (`sideFastRun`) ripete `profilesReadRetry`: un solo helper di
-    rilettura con tentativi, usato da tutti e due;
   - ricontrollo del 9/12 sulle correzioni (certezza "dubbio", gravità bassa): una nascosta senza voce
     (chiusa entro 1 s dall'avvio) entra in `sessionLeave` con `hideSeq` 0 e può risultare più
     vecchia di un'altra nascosta; dopo `sessionReshown` il file resta quello pulito di prima fino al
@@ -155,6 +151,12 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
     sostituisce;
   - le finestre ancora in partenza (`WinLive::starting`, `profOthers`) non sono né riusate né
     chiuse da "al posto delle schede": restano accanto a quelle del profilo.
+
+  Gruppo F, 18/12: nessuno dei quattro è stato corretto. Il codice di un profilo con più finestre
+  ha un'unica sequenza di consegne (`ProfGather`, `ProfApply`, `profilesLoaded`) e ognuno di questi
+  casi chiede una scelta, non una riga: cosa salvare se una finestra non risponde (un profilo
+  incompleto o niente), cosa fare di una parte che non trova la finestra, se le finestre in partenza
+  contano. Servono un prompt per i profili e le decisioni di Zyruel; senza un caso visto restano qui.
 
 - [ ] **Chiudere una finestra costa a volte 30–55 ms in `WM_CLOSE`** (visto da Claude nel 038,
   registro del 3/12 e del 4/12, "messaggio lento 0x0010", anche con finestre non ultime; c'era già
