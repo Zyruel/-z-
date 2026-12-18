@@ -21,17 +21,6 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
   passi del 25% dà gli stessi pixel; a una scala personalizzata no (110%: 18 invece di 17). Le
   strade: `px(ui::LIST_ICON)`, o l'eccezione scritta in DESIGN §3 e nella lista di `/controllo`.
 
-- [ ] **Tre contorni di 2 px dal 200%: tornano a 1 px** (deciso da Zyruel il 10/12, `/controllo
-  tutto` del 068; motivo non detto, l'opzione diceva "1 px come le altre", DESIGN §3 "Linee e
-  bordi: 1 px, anche ad alta risoluzione"). Oggi sono `max(1, floor(scala))`: il contorno
-  dell'interruttore spento (`options.cpp:701`), il bordo del trascinamento dei file
-  (`drag.cpp:903`) e il contorno del cursore della lista (`render.cpp:289`). Scartato: scrivere
-  l'eccezione in DESIGN.
-  Dalla chiusura del gruppo B (18/12): **in conflitto con una scelta più recente**, quella del
-  12/12 in `locale/scelte-design.md` ("Interruttore: il contorno spesso quanto la scala, 2 px dal
-  200%, eccezione ai bordi di 1 px di §3"). Anche il cursore di `drawField` (`core/draw.cpp`) usa
-  `max(1, floor(scala))`. Non toccato: serve una scelta sola per i tre contorni e il campo.
-
 - [ ] **`PV.selDrag`, `PV.barDrag` e `g_fieldDrag` non sono nei gesti in corso** (`/controllo` del
   18/12, dubbio; `gestureBusy`, `input.cpp`). Durante la selezione del testo nell'anteprima, la barra
   delle tabelle Markdown o la selezione in una casella di testo, rotellina, clic centrale e
@@ -95,19 +84,6 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
   prompt 064 li ha spostati senza riscriverli). Da fare: DESIGN §1 tiene il testo completo, con
   quello che c'è solo in `CLAUDE.md` (frame sotto 1 ms, `PostMessage` con il contatore di
   generazione); `CLAUDE.md` tiene i nomi dei principi, il rimando a DESIGN §1 e le regole del codice.
-- [ ] **`schede.txt` tenuto da un altro programma oltre i 100 ms all'avvio: non sovrascriverlo**
-  (deciso da Zyruel il 10/12, motivo: la sessione salvata è un dato dell'utente e un blocco
-  momentaneo non deve cancellarla, per quanto raro; motivo proposto da Claude, scelto da Zyruel;
-  visto da Claude il 9/12 con `finestre-prova.py bloccato`, blocco di 1,5 s). La lettura
-  all'avvio (`sideFastRun`) riprova `SAVE_TRIES` volte a `SAVE_RETRY` (5 × 20 ms); poi tratta il
-  file come mancante: il crash di prima non si riconosce, le schede non si riaprono e la sessione
-  viene sovrascritta alla prima scrittura. Con un blocco di 70 ms (un antivirus) tutto torna. Da
-  fare: dopo i tentativi non si riscrive `schede.txt` finché non si è riuscito a leggerlo
-  (rilettura più tardi, con un avviso).
-  Fatto in `dev-zf` il 18/12 con una variante di Claude: dopo i tentativi il processo non riscrive
-  `schede.txt` per quella sessione (`g_sessionProc = 0`, `onStartTabs`) e lo dice con un avviso,
-  invece di rileggerlo più tardi. Da confermare da Zyruel; poi la voce si toglie.
-
 - [ ] **Con la scheda in mano passano ancora Alt+F4 e Alt+Spazio** (`/controllo tutto` del 062,
   probabile; il resto della voce "Un gesto in corso inibisce tutto" è fatto in `gestureBusy`,
   `input.cpp`): `WM_SYSKEYDOWN` li lascia a Windows perché non sono in `kShortcuts`. Da fare:
