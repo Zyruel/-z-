@@ -263,6 +263,9 @@ constexpr int PROBE_ICON_WAIT = 2000, PROBE_FRAME_WAIT = 5000;
 // All'avvio il primo frame aspetta le prime letture (in [z]f cartella e barra laterale, in [z]t
 // processi e impostazioni.txt) al massimo così tanto: così compare già pieno (core/avvio.cpp, firstWait)
 constexpr int FIRST_WAIT = 100;
+// Il menu a comparsa aspetta le voci che l'app legge intanto (PopupLate) al massimo così tanto, dopo che
+// la finestra e la grafica sono pronte; scaduto, si apre con le voci che ha già (core/popup.cpp)
+constexpr int POPUP_LATE_WAIT = 100;
 // Aggiornamento (update.cpp): primo controllo così tanto dopo il primo frame, poi al massimo uno
 // ogni UPD_EVERY secondi (anche a [z]f aperto: la condizione si guarda ogni UPD_TICK ms)
 constexpr int UPD_DELAY = 30000, UPD_TICK = 3600 * 1000;

@@ -30,9 +30,21 @@ struct PopupItem {
     bool slow = false;        // il percorso è su un'unità di rete o ottica (in [z]f slowPath): la sua icona va sulla coda lenta
 };
 
+// Voci che l'app legge su un altro thread mentre la finestra si prepara (il disco, un file di preferiti):
+// il thread riempie items e fa SetEvent(ready); il menu le aspetta, dopo la finestra e la grafica, al
+// massimo ui::POPUP_LATE_WAIT, e se arrivano le mette prima di quelle di PopupMenuReq::items. Scaduta
+// l'attesa il menu si apre senza, e il thread può finire quando vuole (il dato è condiviso, nessuno lo
+// libera da sotto). L'app lo crea con std::make_shared e non tocca items dopo SetEvent
+struct PopupLate {
+    HANDLE ready = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+    std::vector<PopupItem> items;
+    ~PopupLate() { if (ready) CloseHandle(ready); }
+};
+
 // Cosa aprire e cosa è stato scelto. Si riempie prima e si passa a popupMenuRun, che dà l'esito in chosen
 struct PopupMenuReq {
     std::vector<PopupItem> items;
+    std::shared_ptr<PopupLate> late; // facoltativo: voci in arrivo da un altro thread, prima di items
     int x = 0, y = 0;         // il punto dello schermo (il clic sull'icona): il menu si apre a destra e sotto se ci sta, se no dall'altra parte
     bool search = false;      // la casella di ricerca in cima (PopupMenu::search)
     int maxRows = 0;          // voci visibili prima che scorra (PopupMenu::maxRows); 0: quante ne stanno nello schermo
@@ -542,6 +554,13 @@ static int popupLive(PopupMenuReq& req) {
     fontCreate(UI.scale);
     iconSetScaled();
     UI.rowH = rowHeightNow(); // senza layout(): menuPlace vuole l'altezza di una voce
+    if (req.late) {
+        double w0 = nowMs();
+        if (WaitForSingleObject(req.late->ready, ui::POPUP_LATE_WAIT) == WAIT_OBJECT_0)
+            req.items.insert(req.items.begin(), req.late->items.begin(), req.late->items.end());
+        else
+            hitchLog("menu a comparsa: voci in ritardo", 0, nowMs() - w0);
+    }
     popupFill(req);
 
     // Dentro l'area di lavoro dello schermo del clic: a destra e sotto se ci sta, se no dall'altra parte
