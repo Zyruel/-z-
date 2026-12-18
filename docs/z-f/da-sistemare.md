@@ -21,54 +21,51 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
   passi del 25% dà gli stessi pixel; a una scala personalizzata no (110%: 18 invece di 17). Le
   strade: `px(ui::LIST_ICON)`, o l'eccezione scritta in DESIGN §3 e nella lista di `/controllo`.
 
+- [ ] **Tre contorni di 2 px dal 200%: tornano a 1 px** (deciso da Zyruel il 10/12, `/controllo
+  tutto` del 068; motivo non detto, l'opzione diceva "1 px come le altre", DESIGN §3 "Linee e
+  bordi: 1 px, anche ad alta risoluzione"). Oggi sono `max(1, floor(scala))`: il contorno
+  dell'interruttore spento (`options.cpp:701`), il bordo del trascinamento dei file
+  (`drag.cpp:903`) e il contorno del cursore della lista (`render.cpp:289`). Scartato: scrivere
+  l'eccezione in DESIGN.
+  Dalla chiusura del gruppo B (18/12): **in conflitto con una scelta più recente**, quella del
+  12/12 in `locale/scelte-design.md` ("Interruttore: il contorno spesso quanto la scala, 2 px dal
+  200%, eccezione ai bordi di 1 px di §3"). Anche il cursore di `drawField` (`core/draw.cpp`) usa
+  `max(1, floor(scala))`. Non toccato: serve una scelta sola per i tre contorni e il campo.
+
+- [ ] **`PV.selDrag`, `PV.barDrag` e `g_fieldDrag` non sono nei gesti in corso** (`/controllo` del
+  18/12, dubbio; `gestureBusy`, `input.cpp`). Durante la selezione del testo nell'anteprima, la barra
+  delle tabelle Markdown o la selezione in una casella di testo, rotellina, clic centrale e
+  scorciatoie restano attive. DESIGN §7 non li elenca come gesti. Strade: aggiungerli a
+  `gestureBusy` e scriverlo in DESIGN, o lasciarli e scrivere che non lo sono.
+
 ## Da correggere
+
+- [ ] **`recentLoaded({})` segna le cartelle recenti come lette anche se il file non si è letto**
+  (`sidebar.cpp:242`, `goto.cpp`; `/controllo` del 18/12, dubbio): `RC.loaded = true` con le
+  impostazioni illeggibili, e col ritorno anticipato di `recentLoaded` nessun'altra finestra lo
+  ripara; un salvataggio dopo può riscrivere `recenti.txt` con un elenco parziale. Da fare: segnare
+  `loaded` solo a lettura riuscita.
+
+- [ ] **Shift+F12 e Ctrl+F12 non aprono più le statistiche** (gruppo B, 18/12): F12 è ora una voce di
+  `kShortcuts` (`M_STATS`) e la tabella vuole i modificatori esatti; prima `onKey` non li guardava.
+  Voluto dalla regola di `CLAUDE.md` ("Scorciatoie"); da scrivere in DESIGN se si tiene.
 
 - [ ] **Il launcher, prima che esca** (`/controllo` del rilascio 1.0.0-beta.14; nella versione
   pubblicata l'opzione è nascosta, `kIconAutoShown`):
-  - `iconStart` (`launcher.cpp`) conta i giri da 10 ms invece del tempo: con `Sleep(10)` a passi di
-    15,6 ms aspetta circa 4,7 s invece di `ICON_WAIT_MS`; da fare come `forwardToRunning`
-    (`GetTickCount64` e un passo in `theme.h`);
-  - `menuWinRun` rifà `firstWait` (`core/avvio.cpp`) a mano, con `MENU_FAV_WAIT` uguale a
-    `FIRST_WAIT`: usare `firstWait`;
-  - i commenti di `launcherPostMsg` e `iconMenu` dicono che con una finestra che non risponde si
-    ripiega sul processo di solo menu, ma `PostMessageW` riesce anche verso una finestra ferma: il
-    menu compare in ritardo. Correggere i commenti, o `SendMessageTimeout`;
+  - `iconStart` (`launcher.cpp`) usa ora `ui::FWD_POLL` come passo: da verificare che l'attesa sia in
+    tempo reale (`GetTickCount64`, come `forwardToRunning`) e non a giri di `Sleep` da 15,6 ms;
   - l'ombra del menu è quella di Windows (`CS_DROPSHADOW`), DESIGN §7 dice quella di `drawPanel`:
     allineare il DESIGN o il codice (dubbio);
-  - `ICON_CALLBACK = WM_APP + 1` fuori da `messaggi.h`; il codice d'icona 4 usato come "è un file"
-    in `launcherExec`; il ramo `LCH_FILE` di `launcherAct` che ripete `favOpenRun` (dubbi).
+  - il codice d'icona 4 usato come "è un file" in `launcherExec`; il ramo `LCH_FILE` di
+    `launcherAct` che ripete `favOpenRun` (dubbi).
+
 - [ ] **Piccole cose dal controllo del rilascio 1.0.0-beta.14** (c'erano già nella 1.0.0-beta.13,
   spostate nel motore o nell'app; dubbi):
-  - numeri fuori da `theme.h`: l'attesa del vsync (100) e i passi dell'animazione (50, 16,7) in
-    `core/loop.cpp`, il limite del `.sig` (4096) in `core/update.cpp`, il minimo del punto dello
-    spinner (2 px) in `core/draw.cpp`, `n <= 8000` per l'anteprima in `app/z-f/settings.cpp`, la
-    schermata e mezza del salto lungo in `core/table-rows.cpp`;
-  - `terminalRun` (`shell.cpp`): `ShellExecuteW` di `wt.exe` senza `SEE_MASK_FLAG_NO_UI` (senza
-    Windows Terminal può comparire l'errore di Windows), nessun avviso se fallisce anche cmd,
-    `CoUninitialize` anche se `CoInitializeEx` è fallito;
-  - `pvPump` (`preview.cpp`): se `workStart` non parte, l'anteprima resta su "caricamento…";
-  - `watch.cpp` consegna `WM_APP_DIRMOVED` con `PostMessageW` e `free` a mano invece di `workPost`;
   - `confirmAt` del motore non lo usa nessuna app (`favTrashAt`, `profMenuMove` rifanno la zona);
-  - `FileRows::less` (`columns.cpp`) legge `tg` di `COL_LINK` senza controllo se `sortReady` non
-    è stata chiamata;
-  - `lnk.cpp` rifà `expandEnvVars` (che però è in `app.cpp`, incluso dopo: serve spostarla);
   - `iconFor` (`icons.cpp`) costruisce una stringa per voce a ogni frame: misurare in F12 con una
     cartella di `.exe` e `.lnk`;
-  - `core/gfx.cpp`: il blob `err` di `D3DCompile` non si rilascia (lo può dare anche con i soli
-    avvisi): una perdita una volta per processo, solo dove lo shader si compila all'avvio.
-- [ ] **Le chiavi della barra laterale lette e scritte in due posti** (`/controllo` del prompt
-  094, probabile): `barra_laterale` e `barra_laterale_larghezza`, con i loro limiti, le scrive e le
-  legge il motore (`settingsText`, `settingsApply` in `core/settings.cpp`) e di nuovo [z]f per
-  profili, `schede.txt` e riavvio (`winPrevText`, `winPrevKey` in `app/z-f/settings.cpp`). Da fare,
-  su `dev-core`: due funzioni del motore (il testo delle due righe, una chiave letta) usate dai due.
-  Nello stesso passo, se serve: `SidebarRow::rightText` è una `std::wstring` costruita per ogni
-  unità a ogni frame (dubbio: il frame misurato è uguale a prima).
-
-- [ ] **Lo scorrimento della barra laterale non torna nei limiti quando il contenuto si accorcia**
-  (`/controllo` del prompt 094, dubbio; c'era già prima): `sidebarScrollClamp` si chiama solo
-  chiudendo una sezione (`sideToggleSection`). Con la barra scorsa in fondo, togliere un preferito o
-  ingrandire la finestra lascia un vuoto in fondo finché non si gira la rotellina. Da fare:
-  `sidebarScrollClamp(sideContentH())` dopo il layout.
+  - `SidebarRow::rightText` è una `std::wstring` costruita per ogni unità a ogni frame (il frame
+    misurato è uguale a prima).
 
 - [ ] **Un crash alla chiusura del processo principale** (trovato provando il prompt 094; c'era già
   prima). z-f-dev avviato senza argomenti, con `schede.txt` di prova, e chiuso per PID (`taskkill`
@@ -80,16 +77,6 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
   (+0x9e), la cache di `dirsize.cpp`: Deduzione, un thread delle dimensioni che scrive nella cache
   mentre l'uscita del processo la distrugge. Da fare: `/zw:fix`, con `uscita-prova.cpp` per le pile.
 
-- [ ] **Il cursore della barra di scorrimento trascinato non è un gesto in corso** (`input.cpp`,
-  controllo del prompt 088). Col cursore preso, tasti, scorciatoie e rotellina agiscono ancora
-  (con un gesto in corso agisce solo Esc: la voce "Un gesto in corso inibisce tutto…" qui sotto, e
-  `/controllo`, Interazione); il tasto destro su una voce, mosso, trascina i file. Dal 088 Esc torna allo scorrimento di prima
-  della pressione: se intanto Backspace, Alt+← o il tasto laterale hanno cambiato cartella,
-  Ctrl+Tab la scheda o Ctrl+rotellina la vista (anche dell'anteprima, `previewZoom`), la lista
-  nuova salta a quello scorrimento; il tasto destro apre il menu sotto il trascinamento. La strada:
-  trattarlo come la scheda in mano (`A.tdrag.busy()` in `onKey`, `onChar`, rotellina, tasti del
-  mouse, `WM_CONTEXTMENU`), con `listsBusy`.
-
 - [ ] **La fine dell'intestazione di un gruppo in Elenco ricopia i margini del nome** (trovato da
   `/controllo` nel prompt 080, dubbio): `tableGroupHeadsDraw` (`core/table-rows.cpp`) toglie
   `GAP_XS + GAP_S` come fa `listParts` (`app.cpp`) per il nome in una colonna. C'era già, tutto in
@@ -97,76 +84,10 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
   segue. Da fare: la rientranza della fine del nome in un campo di `TableLines`, messa da
   `layoutItems`.
 
-- [ ] **Dopo un clic il tooltip non torna finché il mouse non esce dalla voce** (deciso da Zyruel il
-  10/12, come i tooltip di Windows; motivo non detto; scartato: lasciarlo ricomparire e scriverlo in
-  DESIGN). Visto da Claude il 10/12 nelle prove del prompt 068 (z-f-dev a 100%, uguale nella build
-  di prima): il clic chiude il tooltip (`tipHide` in `WM_LBUTTONDOWN`), ma a 100 ms è già di nuovo
-  lì. Deduzione: un movimento sullo stesso punto dopo il clic lo riarma con `TIP_DELAY_NEAR`
-  (`tipMouseMove`, `tooltip.cpp`). Da fare: ricordare l'elemento cliccato e non riarmare finché il
-  mouse non passa a un altro; poi DESIGN core, "Tooltip".
-
-- [ ] **Il nome di [z]f scritto nel codice di `core/base.h`** (trovato da `/controllo` nel prompt
-  066): il messaggio di `winStateMissing`, solo nella build di prova, dice "[z]f si chiude" e ha
-  il titolo "[z]f, build di prova". Una build di prova di [z]t direbbe [z]f. Da fare: il nome
-  dell'app da `id.h`, come `ZF_LOG_NAME` (un `ZF_NAME`, che il piano del motore prevede per
-  `update.cpp` nel prompt 081). Il 066 non cambiava codice oltre gli `#include`. Lo stesso, dal
-  `/controllo tutto` del 068: `core/gfx.cpp` passa "z-f" come nome della sorgente a `D3DCompile`, e
-  `core/gfx.cpp` e `core/text.cpp` hanno ancora l'intestazione "[z]f — …" (con il prompt 078).
 - [ ] **`prove\finestre.ps1` non vede il menu del launcher né il DPI** (prompt 067): la finestra
   `z-f-dev-menu` risulta "(senza finestra)", e per sapere la scala di ogni finestra è servito uno
   script scritto sul momento (`EnumWindows` con thread, classe, `GetDpiForWindow` e rettangolo, il
   processo reso DPI-aware). Da fare: in `finestre.ps1` le finestre senza titolo e la colonna DPI.
-- [ ] **Riquadro stretto in Dettagli: le colonne che non ci stanno si nascondono da sole** (deciso
-  da Zyruel il 10/12, motivo: il nome è la cosa che serve di più e deve restare leggibile, e i
-  riquadri stretti devono restare possibili; motivo proposto da Claude, scelto da Zyruel; visto da
-  Claude l'8/12 nelle prove del prompt 041, z-f-dev a 100%, due riquadri affiancati con la finestra
-  alla misura minima, ognuno largo circa 340 px, tutte le colonne visibili). Le voci mostrano
-  l'icona e "…" al posto del nome, e nell'intestazione "Nome" non si vede: le altre colonne, ognuna
-  al minimo `COL_MIN`, non lasciano a Nome i suoi `COL_NAME_MIN` (DESIGN §7, "Lista"). Da fare
-  (`columns.cpp`): una colonna che non ci sta nemmeno al minimo si nasconde, nell'ordine in cui
-  oggi le colonne cedono (Destinazione, Attributi, Data creazione, Tipo, Data modifica,
-  Dimensione), e torna quando lo spazio c'è; vale anche per un riquadro solo alla finestra minima
-  (Deduzione: lì la lista è larga circa 210 px). Poi DESIGN §7, "Lista". `PANE_MIN_W` resta 340.
-- [ ] **Riquadri: quali clic attivano il riquadro** (deciso da Zyruel il 10/12; dal controllo del
-  prompt 041, 8/12). DESIGN §7 dice "si attiva con un clic in qualunque punto". Da fare:
-  - un clic su ⚙ o sul pulsante dei profili non attiva nessun riquadro e non rilegge niente (oggi
-    attiva quello in alto a sinistra e ne rilegge la cartella). Motivo: sono pulsanti della finestra,
-    non di un riquadro, e una rilettura inutile è lavoro sprecato (proposto da Claude, scelto da
-    Zyruel);
-  - un clic sullo spazio vuoto della fila di schede in alto di un riquadro non attivo lo attiva e
-    trascina la finestra (oggi trascina, `HTCAPTION`, senza attivarlo). Motivo: DESIGN dice già "in
-    qualunque punto", niente eccezioni da ricordare (proposto da Claude, scelto da Zyruel);
-  - i tasti laterali del mouse sopra la barra del titolo (`WM_APPCOMMAND`) navigano il riquadro
-    sotto il mouse, come sulla lista (`WM_XBUTTONDOWN`); oggi navigano quello attivo. Motivo: stesso
-    tasto, stesso effetto (proposto da Claude, scelto da Zyruel);
-  - tasto destro e clic centrale sulla presa del bordo tra due riquadri (cursore ↔) non fanno
-    niente: oggi attivano il riquadro da quel lato e aprono il menu della lista o una scheda nuova.
-    Non chiesto: DESIGN §7 ("Bordi") dice già che col tasto destro su un bordo non succede niente;
-    il clic centrale fa lo stesso (scelta di Claude).
-- [ ] **Riquadri: ogni riquadro con i suoi timer dell'anteprima e i suoi caratteri del Markdown**
-  (deciso da Zyruel il 10/12, motivo: un riquadro non deve mai disturbare quello attivo, anche poco;
-  motivo proposto da Claude, scelto da Zyruel; Claude consigliava di lasciarli con un commento; dal
-  ricontrollo del prompt 041, 8/12, effetto piccolo, non visto a schermo). Oggi i timer 11 e 12
-  dell'anteprima sono uno per la finestra: la richiesta di un riquadro non attivo rimanda il
-  "caricamento…" di quello attivo, e viceversa. I caratteri del Markdown sono della finestra
-  (`styleReset` in `pvSetResult`): un riquadro non attivo che mostra un file non Markdown fa rifare
-  l'impaginazione a quello attivo.
-- [ ] **Riquadri: `panesMinSize` e l'avviso di F6** (dal ricontrollo del prompt 041, 8/12; non
-  chiesto, lo dicono le regole). `panesMinSize` usa la barra laterale com'è: stringendo la finestra
-  si ferma prima che la barra ceda fino a `SIDE_MIN`, mentre DESIGN §7 vuole la somma dei minimi.
-  L'avviso di F6 con un riquadro solo scrive i tasti a mano invece di prenderli da `kShortcuts`
-  (CLAUDE.md, "Scorciatoie").
-- [ ] **Riquadri: zip e Questo PC non si rileggono a ogni attivazione** (deciso da Zyruel il 10/12,
-  motivo: si aggiornano già per altre vie, l'arrivo di un'unità e F5, e rileggerli a ogni clic è
-  lavoro sprecato; motivo proposto da Claude, scelto da Zyruel; dal controllo delle correzioni del
-  prompt 042, 8/12). Dentro uno zip e in Questo PC non c'è un osservatore (`startWatch` esce
-  subito), quindi `A.watching` resta falso e `watchRetry` li tratta come osservatori persi: ogni
-  clic o F6 che attiva il riquadro rilegge l'archivio o le unità, su un thread; anche all'arrivo di
-  un'unità, per uno zip su quella lettera. Da fare: `watchRetry` salta gli zip e Questo PC. Nello
-  stesso codice, un caso dubbio: `panesDriveArrived` non fa niente se `WM_DEVICECHANGE` arriva
-  dentro un `PaneOn` (`g_paneOther`); nessun caso concreto trovato. Da rimandare all'uscita dal
-  `PaneOn` (scelta di Claude, più sicura di un commento).
-
 - [ ] **I principi in un posto solo: `docs/core/DESIGN.md` §1** (deciso da Zyruel il 10/12, motivo:
   una cosa in un posto, perché due testi quasi uguali prima o poi divergono e DESIGN è già il più
   completo ed è della suite; motivo proposto da Claude, scelto da Zyruel). Oggi i principi di
@@ -174,17 +95,6 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
   prompt 064 li ha spostati senza riscriverli). Da fare: DESIGN §1 tiene il testo completo, con
   quello che c'è solo in `CLAUDE.md` (frame sotto 1 ms, `PostMessage` con il contatore di
   generazione); `CLAUDE.md` tiene i nomi dei principi, il rimando a DESIGN §1 e le regole del codice.
-- [ ] **Un thread che non parte: un avviso comune** (deciso da Zyruel il 10/12, motivo: un'azione
-  non deve sparire senza dire niente, anche nel caso estremo, e costa poche righe in un posto solo;
-  motivo proposto da Claude, scelto da Zyruel; dal `/controllo tutto` del 062, succede solo con
-  handle o memoria esauriti). Se `workStart` torna falso, il clic su "›", "Cartella delle
-  impostazioni", Connetti/Ricollega, la rinomina, un rilascio, l'anteprima e il controllo degli
-  aggiornamenti non fanno niente e non dicono niente; `favOpenStart`, `procStart` e `gotoRunLaunch`
-  invece avvisano. Le code del processo non lo gestiscono: `iconThreadStart` ricrea l'evento a
-  ogni richiesta, `pvBigIcon` aspetta `IS.shellReady` per sempre. Elenco dei punti in
-  `build\controllo-codice-062.md` (Correttezza). Da fare: un avviso d'errore comune quando `workStart`
-  non parte, più `SetEvent(IS.shellReady)` se
-  il thread delle icone non parte.
 - [ ] **`schede.txt` tenuto da un altro programma oltre i 100 ms all'avvio: non sovrascriverlo**
   (deciso da Zyruel il 10/12, motivo: la sessione salvata è un dato dell'utente e un blocco
   momentaneo non deve cancellarla, per quanto raro; motivo proposto da Claude, scelto da Zyruel;
@@ -194,84 +104,24 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
   viene sovrascritta alla prima scrittura. Con un blocco di 70 ms (un antivirus) tutto torna. Da
   fare: dopo i tentativi non si riscrive `schede.txt` finché non si è riuscito a leggerlo
   (rilettura più tardi, con un avviso).
-- [ ] **Riquadri: l'esito di un lavoro va nel riquadro che l'ha chiesto** (deciso da Zyruel il 10/12,
-  motivo: l'avviso ha senso accanto alla cartella a cui si riferisce, e DESIGN l'aveva già deciso;
-  motivo proposto da Claude, scelto da Zyruel; dal controllo delle correzioni del prompt 042, 8/12,
-  non visto a schermo). Gli avvisi dati dentro il `PaneOn` di un riquadro (osservatore, lettura)
-  vanno nella sua barra, ma gli esiti dei lavori (`onFileJob`, `onFsDone`, annulla, `onZipJob`)
-  arrivano nel riquadro attivo nel momento in cui finiscono: Incolla nel riquadro A, clic su B
-  prima della fine, e "N elementi copiati in …" compare in B. "Estrazione dall'archivio…" si
-  rinnova (`zipOnTimer`) nel riquadro attivo di quel momento: dopo F6 per circa 1 s si vede in
-  tutti e due. DESIGN §7, "Avvisi dei riquadri", dice "nel riquadro da cui viene" e resta così. Da
-  fare: i lavori portano l'id del riquadro che li ha chiesti (`paneActiveId` alla partenza, vicino
-  a `hereNow`) e l'esito va lì in un `PaneOn`.
+  Fatto in `dev-zf` il 18/12 con una variante di Claude: dopo i tentativi il processo non riscrive
+  `schede.txt` per quella sessione (`g_sessionProc = 0`, `onStartTabs`) e lo dice con un avviso,
+  invece di rileggerlo più tardi. Da confermare da Zyruel; poi la voce si toglie.
 
-- [ ] **Le cartelle recenti di "Vai a" sono del processo, senza lock** (`goto.cpp`, `RC`; trovato
-  da `/controllo tutto` nel prompt 062, verificato sul codice il 10/12). Ogni finestra nuova
-  rilegge `recenti.txt` (`sideFastRun` → `recentLoaded`) e somma di nuovo le visite di tutte le
-  voci già in memoria: "Aperta N volte" e la classifica raddoppiano a ogni finestra. Con due
-  finestre, `recentVisit` in una e `gotoBuild` nell'altra lavorano sullo stesso vettore da thread
-  diversi (crash possibile). Con "Vai a" aperto, `recentForget`/`recentTrim` spostano gli indici
-  di `GoItem::recent`. Strada: un lock come `g_session`, il file unito una volta sola nel
-  processo, il percorso al posto dell'indice.
-- [ ] **Un gesto in corso inibisce tutto solo con la scheda in mano** (regola decisa da Zyruel il
-  9/12; `/controllo tutto` del 062, verificato in `onKey` il 10/12). Gli ingressi guardano solo
-  `A.tdrag.busy()` (10 punti in `input.cpp`, più `listmouse.cpp`): durante un rettangolo di
-  selezione, il trascinamento di un bordo tra riquadri o di una colonna, o di un preferito, Ctrl+W
-  chiude la scheda, Ctrl+P apre "Vai a", il clic centrale chiude una scheda, il tasto destro apre il
-  menu, i tasti laterali cambiano cartella. Rotellina e Ctrl+rotellina durante il rettangolo
-  (`mqAxisLost`, `mqTick` in `listmouse.cpp`) restano: eccezione decisa da Zyruel il 10/12 e
-  scritta in DESIGN §7 ("Rettangolo"), motivo: servono ad allungare il rettangolo oltre la parte
-  visibile, e scritte in DESIGN non sembrano un errore (proposto da Claude, scelto da Zyruel). Con
-  la scheda in mano passano Alt+F4 e Alt+Spazio (`WM_SYSKEYDOWN`, probabile). Strada: una funzione
-  sola per "un gesto in corso" (scheda, rettangolo, colonna, bordo, preferito) al posto di
-  `A.tdrag.busy()`, che lascia passare rotellina e Ctrl+rotellina solo per il rettangolo, e
-  `WM_SYSKEYDOWN`/`WM_SYSCHAR` fermati durante il gesto. Anche l'estrazione da uno zip col tasto
-  premuto (`DD.zipWait`, `zipout.cpp`) è un gesto (`/controllo tutto` del 068): oggi Esc toglie
-  filtro o selezione e il trascinamento parte lo stesso; Esc deve chiamare `zipDragCancel()`.
-- [ ] **Una scheda che si attiva da fuori scarta la rinomina in corso** (`tabs.cpp:75`,
-  `tabActivate` fa `A.renaming = false`; `/controllo tutto` del 068, probabile, non visto a
-  schermo): una cartella mandata a [z]f (`onCopyData` → scheda nuova) o un profilo applicato da
-  un'altra finestra durante una rinomina perdono il nome scritto. Strada: `renameCommitAll()`,
-  come `paneActivate`.
-- [ ] **Il menu di "›" può sostituire un altro menu** (`crumbs.cpp`, `onCrumbResult`; `/controllo
-  tutto` del 068, probabile): se le sottocartelle arrivano prima del "caricamento…" e intanto si è
-  aperto il menu contestuale (tasto destro su un file), il menu di "›" lo sostituisce. Strada:
-  annullare `CB.pendingSeg` quando si apre un altro menu o pannello.
-- [ ] **Tre contorni di 2 px dal 200%: tornano a 1 px** (deciso da Zyruel il 10/12, `/controllo
-  tutto` del 068; motivo non detto, l'opzione diceva "1 px come le altre", DESIGN §3 "Linee e
-  bordi: 1 px, anche ad alta risoluzione"). Oggi sono `max(1, floor(scala))`: il contorno
-  dell'interruttore spento (`options.cpp:701`), il bordo del trascinamento dei file
-  (`drag.cpp:903`) e il contorno del cursore della lista (`render.cpp:289`). Scartato: scrivere
-  l'eccezione in DESIGN.
-- [ ] **La data dell'ultimo controllo degli aggiornamenti sempre in `gg/mm/aaaa hh:mm`** (deciso da
-  Zyruel il 10/12, `/controllo tutto` del 068; motivo non detto, l'opzione diceva "una regola sola").
-  Oggi `updLastText` (`update.cpp:668-670`) scrive "oggi alle 9:30", "ieri alle 9:30", "il 5/3 alle
-  9:30". Scartato (consigliato da Claude): "oggi alle"/"ieri alle" ammessi in DESIGN §9, il resto
-  con la data intera.
-- [ ] **Coerenza e pulizia dal `/controllo tutto` del 068** (10/12, verificati sul codice; elenco
-  con le righe in `build\controllo-codice.md`):
-  - tempi scritti come numeri invece che in `theme.h`: 100 ms del vsync (`core/loop.cpp`, due volte),
-    100 ms delle prime letture (`main.cpp:557`, uguale a `MENU_FAV_WAIT`), 50 e 16,7 di `dt`
-    (`core/loop.cpp:81`), `Sleep(16)` (`core/hybrid.cpp:66`), passo di 10 ms (`launcher.cpp:383`),
-    `STALE_MS`/`ASK_AGAIN_MS` (`goto.cpp`), `kThUploadMs` (`thumbs.cpp`); numeri visivi: `w * 0.6f`
-    (`options.cpp:621`), minimo 2 px dello spinner (`core/draw.cpp`), tolleranza 2 px
-    (`preview.cpp:2240`), `drawField` con `scale` invece di `px()` (`core/text.cpp`);
-  - testi: "Si apre in 200–400 ms" (`options.cpp:767`, DESIGN dice 200–450); "Impossibile leggere
-    l'archivio … (codice N)" senza il perché (`zipout.cpp:93`); "errore di rete 12029" senza il
-    codice tra parentesi (`update.cpp:226`);
-  - misura mancante: rinomina, nuova cartella e nuovo file (`fsRun`, né F12 né `hitchLog`);
-  - doppioni: `leafName` (`zipout.cpp`) = `leafOf`; `errWhy`/`errText`; `parentPath`/`parentOf`;
-    cinque chiavi di percorso (`lkKey`, `viewKey`, `dsKey`, `pathKey`, `dirKey`); dwmapi caricata in
-    tre posti; `A.menu.open = false` invece di `menuClose()` (`tabs.cpp:76`, `crumbs.cpp:288`);
-  - scorciatoie: F12, Ctrl+Tab, Ctrl+Maiusc+Tab, Ctrl +/−/0 a mano in `onKey` invece che con `K(…)`;
-  - commenti: `drag.cpp:6-10` (al rilascio non passa più dalla shell), `preview.cpp:2516` (storia),
-    `watch.cpp:4` ("50 ms" invece di `WATCH_BATCH`); `docs/z-f/DESIGN.md:449` (data e autore della
-    scelta, da portare in `locale/scelte-design.md`);
+- [ ] **Con la scheda in mano passano ancora Alt+F4 e Alt+Spazio** (`/controllo tutto` del 062,
+  probabile; il resto della voce "Un gesto in corso inibisce tutto" è fatto in `gestureBusy`,
+  `input.cpp`): `WM_SYSKEYDOWN` li lascia a Windows perché non sono in `kShortcuts`. Da fare:
+  fermarli durante il gesto, se si vuole la regola alla lettera.
+
+- [ ] **Coerenza e pulizia dal `/controllo tutto` del 068** (10/12; fatto il resto nel gruppo B,
+  restano):
+  - doppioni: `errWhy` (`fileops.cpp`) e `errText` (`app.cpp`) dicono cose simili con testi
+    diversi; `parentPath` (`fileops.cpp`) e `parentOf` (`app.cpp`);
   - dubbi: `render()` chiamato direttamente aspetta il vsync fino a 100 ms sul thread UI
     (ridimensionamento); `CreateProcess` sul thread dell'icona; lavoro rifatto a ogni frame in
     `drawTooltip`, `drawOptions`, `drawCrumbs`; `shortcutFor` al posto di `shortcutsOf` in sei
     tooltip; `MenuItem::icon` 3 e 4 senza nome; lock tenuto in `dsEachDir`.
+
 - [ ] **Il controllo degli aggiornamenti col server di prova a volte finisce con "errore di rete
   12030"** (visto da Claude il 10/12 nelle prove del prompt 070, z-f-dev MSVC, con
   `prove\aggiornamenti-casi.py … --giri=20`): 4 su 20 con una pagina sola, 2 su 20 con il codice di
