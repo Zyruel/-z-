@@ -13,7 +13,6 @@
 | [113 · Check-up delle prestazioni di [z]f: le misure di oggi contro quelle scritte](113-checkup-prestazioni.md) | bozza | — | — |
 | [131 · Il launcher di [z]f usa l'icona del motore (`core/tray.cpp`)](131-launcher-su-tray.md) | pronto | — | — |
 | [132 · [z]f dopo l'unione di `dev-core`: le immagini sono identiche a prima (`ZF_IMG_LINEAR`)](132-catture-immagini-lineare.md) | pronto | — | — |
-| [134 · Motore: i «nit» dell'icona nell'area di notifica (130)](134-motore-icona-nit.md) | in corso | — | — |
 | [135 · Motore: `--scala=<n>` forza la scala dell'interfaccia](135-motore-scala-forzata.md) | pronto | — | 137 |
 | [136 · [z]f usa `--scala` e le foto di riferimento](136-zf-scala-e-foto-di-riferimento.md) | pronto | 135, 137 | — |
 | [137 · Trascinamenti con i tasti veri: Ctrl, Alt, Esc e da o verso Explorer](137-zf-modificatori-e-trascinamento.md) | pronto | — | 135 |
