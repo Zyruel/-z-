@@ -46,6 +46,15 @@ meglio o in modo diverso) e **Correzioni** (errori sistemati). Una parte senza v
   selezione nel testo dell'anteprima, nella barra di una tabella Markdown o in una casella di testo,
   la rotellina, il clic centrale e i tasti non fanno più niente (come con una scheda in mano); Esc
   finisce il trascinamento.
+- **Dopo Esc su una selezione, il mouse non cambia ciò che è sotto finché non lo rilasci:** se premevi
+  Esc mentre trascinavi la selezione nel testo dell'anteprima o in una casella di testo, con il tasto
+  ancora giù tornavano subito l'evidenziazione sotto il mouse e i tooltip a metà gesto.
+- **Dopo una chiusura lenta, una finestra già chiusa non torna al prossimo avvio:** se una cartella
+  arrivava da fuori proprio mentre l'ultima finestra stava chiudendo, nel file delle schede poteva
+  restare anche quella finestra, e [z]f ne riapriva una in più.
+- **Se la scheda video si reimposta due volte di fila, la finestra torna alla GPU subito:** prima
+  poteva restare fino a cinque secondi sul disegno software (WARP), che disegna comunque ma è più
+  lento; un menu aperto non fa più ridisegnare la finestra a vuoto mentre aspetta di tornare alla GPU.
 - **Il tasto destro premuto durante un gesto non apre più un menu a gesto finito:** se premevi il
   destro mentre trascinavi qualcosa (un rettangolo di selezione, una scheda, la selezione in una
   casella) e lo rilasciavi dopo, si apriva il menu di ciò che stava sotto il mouse.
