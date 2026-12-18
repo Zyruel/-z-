@@ -115,6 +115,8 @@ meglio o in modo diverso) e **Correzioni** (errori sistemati). Una parte senza v
   fanno niente); la rotellina resta attiva solo durante il rettangolo di selezione.
 - **Cambiando scheda durante una rinomina il nome si conferma** invece di perdersi.
 - **Il menu «›» della riga del percorso non sostituisce più un altro menu** aperto nel frattempo.
+- **In un menu senza voce evidenziata, la freccia su va all'ultima voce** (prima alla penultima),
+  come già nei menu con la casella di ricerca.
 - **Un `schede.txt` che non si legge non viene più sovrascritto:** [z]f lo dice con un avviso e in
   quella sessione non salva le schede, così la sessione di prima non va persa.
 - **Un clic attiva il riquadro** anche sullo spazio vuoto della sua fila di schede e con i tasti
