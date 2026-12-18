@@ -23,12 +23,6 @@ enum { LID_NEW = 1, LID_OPTIONS, LID_QUIT, LID_FAV = 100 };
 // I codici di PopupItem::icon che servono qui (i nomi del motore non ci sono: come MenuItem::icon)
 enum { LICON_FOLDER = 1, LICON_FILE = 4 };
 
-// La richiesta al menu e i preferiti da cui sono nate le voci (la scelta li ritrova per id)
-struct LauncherMenu {
-    PopupMenuReq req;
-    std::vector<SideItem> favs;
-};
-
 // --- le voci -----------------------------------------------------------------------------------
 
 // Il carattere, le animazioni e il tema come li dice impostazioni.txt (settingsLookRead, core/settings.cpp:
@@ -47,35 +41,48 @@ static void launcherLook(PopupMenuReq& req, bool theme) {
 // icona, una cartella la cartella), poi le voci fisse. La scorciatoia non si mostra: qui non vale. Un
 // preferito-file su un'unità di rete o ottica va sulla coda lenta delle icone (PopupItem::slow, che
 // il motore guarda solo per le icone con un percorso: la cartella ha quella generica)
-static void launcherBuild(LauncherMenu& lm) {
-    PopupMenuReq& req = lm.req;
+static PopupItem launcherItem(const std::wstring& label, int id, int icon, const std::wstring& path, bool slow) {
+    PopupItem it;
+    it.label = label;
+    it.id = id;
+    it.icon = icon;
+    it.path = path;
+    it.slow = slow;
+    return it;
+}
+
+// Le voci fisse, che il menu ha subito; i preferiti li legge un altro thread (launcherFavsRead) mentre la
+// finestra si prepara
+static void launcherFixed(PopupMenuReq& req) {
+    req.items.push_back(launcherItem(L"Nuova finestra", LID_NEW, 0, L"", false));
+    req.items.push_back(launcherItem(L"Opzioni\x2026", LID_OPTIONS, 0, L"", false));
+    req.items.push_back(PopupItem()); // un separatore
+    req.items.push_back(launcherItem(L"Chiudi", LID_QUIT, 0, L"", false));
+}
+
+// Il lavoro del thread dei preferiti: legge preferiti.txt e i tipi delle unità e riempie le voci in arrivo
+// (PopupLate, il motore le mette prima delle fisse), col separatore se ce n'è. favs è anche di launcherChoice
+struct LauncherFavs {
+    std::shared_ptr<PopupLate> late;
+    std::shared_ptr<std::vector<SideItem>> favs;
+};
+static void launcherFavsRead(std::unique_ptr<LauncherFavs> r) {
     std::vector<SideItem> drives;
     drivesList(drives); // solo i tipi delle unità, senza leggere i volumi
-    readFavFile(lm.favs);
-    auto add = [&](const std::wstring& label, int id, int icon, const std::wstring& path, bool slow) {
-        PopupItem it;
-        it.label = label;
-        it.id = id;
-        it.icon = icon;
-        it.path = path;
-        it.slow = slow;
-        req.items.push_back(std::move(it));
-    };
-    for (size_t i = 0; i < lm.favs.size(); i++) {
-        const SideItem& f = lm.favs[i];
-        add(f.label, LID_FAV + (int)i, f.file ? LICON_FILE : LICON_FOLDER, f.path,
-            f.file && slowDriveType(pathDriveType(f.path, drives)));
+    std::vector<SideItem>& favs = *r->favs;
+    readFavFile(favs);
+    for (size_t i = 0; i < favs.size(); i++) {
+        const SideItem& f = favs[i];
+        r->late->items.push_back(launcherItem(f.label, LID_FAV + (int)i, f.file ? LICON_FILE : LICON_FOLDER, f.path,
+                                              f.file && slowDriveType(pathDriveType(f.path, drives))));
     }
-    req.items.push_back(PopupItem()); // un separatore
-    add(L"Nuova finestra", LID_NEW, 0, L"", false);
-    add(L"Opzioni\x2026", LID_OPTIONS, 0, L"", false);
-    req.items.push_back(PopupItem());
-    add(L"Chiudi", LID_QUIT, 0, L"", false);
+    if (!favs.empty()) r->late->items.push_back(PopupItem());
+    SetEvent(r->late->ready); // da qui il menu può leggere late->items e favs
 }
 
 // L'id della voce scelta, come cosa fare. Un file con la sua app; uno zip, come la barra laterale
 // (favPlain), si apre come una cartella
-static LaunchChoice launcherChoice(int id, const std::vector<SideItem>& favs) {
+static LaunchChoice launcherChoice(int id, const std::vector<SideItem>& favs) { // favs: letti, se id è un preferito
     LaunchChoice c;
     if (id == LID_NEW) c.kind = LCH_NEW;
     else if (id == LID_OPTIONS) c.kind = LCH_OPTIONS;
@@ -187,16 +194,22 @@ static void launcherAct(LaunchChoice c) {
 // partito solo per il menu (--menu=), che non ha finestre che abbiano già messo il tema. Un secondo menu
 // mentre uno è aperto non si apre (popupMenuRun torna 1, senza scrivere niente): l'icona premuta due
 // volte non ne fa due. 0 se il menu è vissuto, 1 se non è partito (finestra e Direct3D lo dicono nel
-// registro; un altro menu già aperto no)
+// registro; un altro menu già aperto no). I preferiti si leggono su un altro thread mentre la finestra si
+// prepara (il motore li aspetta al massimo ui::POPUP_LATE_WAIT: con un disco lento il menu si apre con le
+// sole voci fisse); se il thread non parte si leggono qui
 static int launcherMenuRun(int x, int y, double t0, bool only) {
-    LauncherMenu lm;
-    lm.req.x = x;
-    lm.req.y = y;
-    lm.req.t0 = t0;
-    launcherLook(lm.req, only);
-    launcherBuild(lm);
-    if (popupMenuRun(lm.req)) return 1;
-    launcherAct(launcherChoice(lm.req.chosen, lm.favs));
+    PopupMenuReq req;
+    req.x = x;
+    req.y = y;
+    req.t0 = t0;
+    req.late = std::make_shared<PopupLate>();
+    std::shared_ptr<std::vector<SideItem>> favs = std::make_shared<std::vector<SideItem>>();
+    std::unique_ptr<LauncherFavs> job(new LauncherFavs{ req.late, favs });
+    if (!workStart<launcherFavsRead>(job)) launcherFavsRead(std::move(job));
+    launcherLook(req, only);
+    launcherFixed(req);
+    if (popupMenuRun(req)) return 1;
+    launcherAct(launcherChoice(req.chosen, *favs));
     return 0;
 }
 

@@ -14,16 +14,6 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
 
 ## Da decidere
 
-- [ ] **Il launcher con il menu del motore: 2 ms in più a processo spento, e nessun tetto alla
-  lettura dei preferiti** (prompt 127, `/controllo`, 18/12/2026). A processo spento il primo frame è
-  44,5 ms contro 42 di prima (tre giri alternati di 8: 44,5 · 42,9 · 44,3 contro 40,5 · 42,1 · 42,4);
-  a [z]f acceso 14,6 contro 15,1. Leggere i file costa 0,35 ms: il resto non è misurato (Deduzione:
-  la finestra parte dopo la lettura, prima partiva insieme). Inoltre `preferiti.txt` e
-  `impostazioni.txt` si leggono prima della finestra e senza il tetto di 100 ms (`MENU_FAV_WAIT`) che
-  c'era: con APPDATA su un disco lentissimo il menu compare in ritardo (nessuna misura); i clic
-  ripetuti sull'icona non accumulano più thread (`g_menuBusy`). Strade: tenere così (la differenza è
-  nel rumore), o far partire la finestra insieme alla lettura (serve un cambio in `core/popup.cpp`,
-  `dev-core`).
 - [ ] **La misura delle icone della shell si arrotonda al più vicino, non con `px()`**
   (`iconSetScaled`, `core/icons.cpp`; controllo del prompt 084, il 10/12; il codice c'era già in
   [z]f). `lroundf(LIST_ICON * scala)` è un secondo arrotondamento fuori da `px()`, scritto solo nel

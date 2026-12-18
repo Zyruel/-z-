@@ -177,11 +177,13 @@ frame con la ricerca 0,05–0,06 ms, anche col menu scorso in fondo (0,07), con 
 
 **Il menu a comparsa** (`core/popup.cpp`): una finestra senza bordo con solo un menu, sul suo thread, con
 il suo stato (`coreStateNew`) e il ciclo `loopStep`. L'app fa girare `popupMenuRun(PopupMenuReq&)` su un
-thread (`workStart`), uno per volta (il motore lo garantisce): la richiesta ha le voci (`PopupItem`), il
-punto dello schermo, la ricerca facoltativa, `animations` e `t0` (da quando si conta il primo frame); a
-finestra chiusa `chosen` ha l'`id` scelto e l'app lo esegue sul suo thread. Ogni app include
-`core/popup.cpp`, anche prima di usarlo: `menu.cpp` e `draw.cpp` ne chiamano le funzioni. In [z]f lo usa
-il launcher (`launcher.cpp`).
+thread (`workStart`), uno per volta (il motore lo garantisce): la richiesta ha le voci (`PopupItem`, e
+`PopupLate` per quelle che l'app legge intanto su un altro thread), il punto dello schermo, la ricerca
+facoltativa, `animations` e `t0` (da quando si conta il primo frame); a
+finestra chiusa `chosen` ha l'`id` scelto e l'app lo esegue sul suo thread.
+
+Ogni app include `core/popup.cpp`, anche prima di usarlo: `menu.cpp` e `draw.cpp` ne chiamano le
+funzioni. In [z]f lo usa il launcher (`launcher.cpp`).
 - **Niente dell'app su quel thread:** i suoi puntatori `thread_local` sono nulli (in `ZF_DEV` uno stato
   che manca ferma il processo), quindi `UiState::popupWin` (con `menuWin`) fa saltare al motore i richiami
   `appFrameBegin`, `appFrameHold`, `appAnimating`, `appAnimEnd`, `appMenuOpened`, `appMenuQuery`,
@@ -3105,12 +3107,17 @@ di comando.
   il posto dentro l'area di lavoro dello schermo del clic, Esc, clic fuori e perdita del fuoco). Gira
   su un thread **senza lo stato di una finestra di [z]f** (`A` non c'è, `UI.popupWin`): le icone
   (`popupItemIcon`) e la scelta (`popupChosen`) sono del motore.
-- **Le voci** (`launcherBuild`, `launcherMenuRun`): il thread legge da sé `preferiti.txt` (`readFavFile`)
-  e da `impostazioni.txt` `dimensione`, `carattere`, `animazioni` e `tema` (`launcherLook` con
-  `settingsLookRead` del motore, le stesse regole di `settingsApply`), e costruisce una `PopupMenuReq`.
-  Un solo thread di menu per volta (`g_menuBusy`). Il tema lo mette solo il processo di
-  solo menu (`themeColors`): in un [z]f acceso i colori sono già quelli delle sue finestre.
-- **Un preferito** è un `PopupItem` con id `LID_FAV` più il suo posto in `LauncherMenu::favs`
+- **Le voci** (`launcherMenuRun`): il thread legge da sé `impostazioni.txt` (`dimensione`, `carattere`,
+  `animazioni` e `tema`: `launcherLook` con `settingsLookRead` del motore, le stesse regole di
+  `settingsApply`), mette le voci fisse (`launcherFixed`) e costruisce una `PopupMenuReq`. Un solo thread
+  di menu per volta (`g_menuBusy`). Il tema lo mette solo il processo di solo menu (`themeColors`): in un
+  [z]f acceso i colori sono già quelli delle sue finestre.
+- **I preferiti si leggono mentre la finestra si prepara:** un altro thread (`launcherFavsRead`) legge
+  `preferiti.txt` e i tipi delle unità e riempie `PopupMenuReq::late` (`PopupLate`, un evento e le voci);
+  il motore le aspetta dopo la finestra e la grafica, al massimo `ui::POPUP_LATE_WAIT` (100 ms), e le
+  mette prima delle fisse. Scaduto il tempo il menu si apre con le sole fisse e scrive «menu a comparsa:
+  voci in ritardo» nel registro.
+- **Un preferito** è un `PopupItem` con id `LID_FAV` più il suo posto nei preferiti letti
   (`launcherChoice` lo ritrova dall'id scelto) e icona `LICON_FILE` o `LICON_FOLDER`. Le icone sono le
   semplici del motore: un file con l'icona sua la prende dal file, gli altri dal tipo. Un preferito-file
   su un'unità di rete o ottica ha `slow` (`slowDriveType(pathDriveType(…, drivesList))`: solo i tipi
@@ -3118,8 +3125,6 @@ di comando.
 - **La scelta:** `popupMenuRun` torna a finestra chiusa e `req.chosen` è l'id; si esegue **sullo stesso
   thread** (`launcherAct`), che non ha niente da disegnare e può aspettare la shell o la finestra che
   risponde. Il processo non finisce prima (`g_winCount`, nel caso del thread nuovo).
-- **I preferiti si leggono prima della finestra,** sul thread del menu e senza un tetto d'attesa: con
-  un disco lentissimo il menu compare dopo la lettura.
 - **Messaggi registrati** (`RegisterWindowMessageW(ZF_ID ...)`, in `wWinMain`):
   - `.menu` (lParam: x, y dello schermo, con segno) a una finestra del processo principale apre il
     menu lì (`winOpenMenu`: un thread nuovo con `workStart`, che conta in `g_winCount` ma non tra le
@@ -3148,10 +3153,11 @@ di comando.
   creato dal motore, `popupGfx`). Il processo finisce con il menu.
 - **Misurato** (18/12/2026, `z-f-dev.exe`, 175%, PC fermo, 20 preferiti, voce del registro «menu a
   comparsa: primo frame»):
-  - processo spento (`--menu=300,300`): mediana 44,5 ms su 12 (37,0–95,7, il primo a freddo), in tre giri
-    di 8 44,5 · 42,9 · 44,3; quasi tutto è il WARP. Leggere `impostazioni.txt`, `preferiti.txt` e i tipi
-    delle unità costa 0,35 ms;
-  - [z]f acceso (`--principale`, il menu chiesto a lui con `.menu`): 14,6 ms su 10 (13,7–14,8), più i
+  - processo spento (`--menu=300,300`): mediana 41,8 · 40,0 · 42,3 ms in tre giri di 8 (35–82); quasi
+    tutto è il WARP. Leggere `impostazioni.txt`, `preferiti.txt` e i tipi delle unità costa 0,35 ms, ora
+    in parallelo alla finestra. Con la lettura rallentata di 400 ms (prova) il menu si apre dopo 150 ms
+    con le sole voci fisse;
+  - [z]f acceso (`--principale`, il menu chiesto a lui con `.menu`): 13,8 ms su 10 (13,4–15,1), più i
     circa 48 ms del processo che spedisce il messaggio;
   - la finestra a 100% misura 150 × 548 px.
 - **Non misurata:** la memoria del processo solo menu (`prove\memoria.ps1`), in `prove\da-verificare.md`.
