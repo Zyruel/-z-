@@ -1,5 +1,5 @@
 # 136 · [z]f usa `--scala` e le foto di riferimento
-Stato: pronto · Dopo: 137 (il 135 è chiuso, dev-core f17756a) · In parallelo con: — · Esecuzione: Sonnet, sforzo alto · Ramo: dev-zf, in `-z-\.claude\worktrees\z-f`
+Stato: pronto · Dopo: — (il 135 è chiuso, dev-core f17756a; il 137 è chiuso, dev-zf 9156b6a) · In parallelo con: — · Esecuzione: Sonnet, sforzo alto · Ramo: dev-zf, in `-z-\.claude\worktrees\z-f`
 
 ## Obiettivo
 `prove\dev.bat` accetta `--scala=<n>`, e `prove\riferimento.py` confronta una foto della finestra con una di riferimento: un cambio di aspetto a 100%, 175% o 200% si vede in un confronto e non a occhio.
