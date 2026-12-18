@@ -367,7 +367,7 @@ static void tableCursorDraw(const TableState& st, TableLines& ln, bool keys, Box
         ln.cursorY = approach(ln.cursorY, c.y, dt, ui::TAU_CURSOR, 0.5f);
     }
     float x = floorf(ln.cursorX - ox), y = floorf(ln.listTop + ln.cursorY - oy);
-    float t = std::max(1.0f, floorf(UI.scale));
+    const float t = 1.0f; // il contorno è di 1 px anche ad alta risoluzione (DESIGN §3); l'interruttore è l'eccezione
     float pw = px(ui::PILL_W), ph = floorf(c.h * 0.5f);
     rrect(x, y + floorf((c.h - ph) * 0.5f), pw, ph, pw * 0.5f, C_SEL_EDGE);
     if (!tableIsSel(st, st.view[st.sel])) rrect(x, y, c.w, c.h, px(ui::R_S), C_SEL_EDGE, t);
