@@ -1,4 +1,4 @@
-// [z]f — grafica: device D3D11, swapchain flip-model, shader, batch di quad.
+// [z] — grafica: device D3D11, swapchain flip-model, shader, batch di quad.
 // Tutto ciò che si vede è fatto di quad: rettangoli pieni, glifi e icone, in un solo vertex buffer.
 
 // hw..bw: rettangoli arrotondati (r > 0), o un tratto di grafico (r < 0: dx, dy, -mezzo spessore, area; graphQuad)
@@ -171,21 +171,23 @@ static bool compileShaders(std::vector<uint8_t>& vsCode, std::vector<uint8_t>& p
     if (!m) return false;
     PFN_D3DCompile_ compile = (PFN_D3DCompile_)GetProcAddress(m, "D3DCompile");
     if (!compile) return false;
-    ID3DBlob *b = nullptr, *err = nullptr;
     const UINT flags = (1 << 15); // D3DCOMPILE_OPTIMIZATION_LEVEL3
-    if (FAILED(compile(kShaderSrc, strlen(kShaderSrc), "shader", nullptr, nullptr, "vs", "vs_4_0", flags, 0, &b, &err))) {
-        if (err) OutputDebugStringA((const char*)err->GetBufferPointer());
-        return false;
-    }
-    vsCode.assign((uint8_t*)b->GetBufferPointer(), (uint8_t*)b->GetBufferPointer() + b->GetBufferSize());
-    b->Release();
-    if (FAILED(compile(kShaderSrc, strlen(kShaderSrc), "shader", nullptr, nullptr, "ps", "ps_4_0", flags, 0, &b, &err))) {
-        if (err) OutputDebugStringA((const char*)err->GetBufferPointer());
-        return false;
-    }
-    psCode.assign((uint8_t*)b->GetBufferPointer(), (uint8_t*)b->GetBufferPointer() + b->GetBufferSize());
-    b->Release();
-    return true;
+    // Un blocco di codice per entry point. Il blob dei messaggi (err) c'è anche quando riesce, con i soli
+    // avvisi: si rilascia sempre, dopo averlo scritto nel debug se è fallita
+    auto build = [&](const char* entry, const char* target, std::vector<uint8_t>& out) {
+        ID3DBlob *b = nullptr, *err = nullptr;
+        bool ok = SUCCEEDED(compile(kShaderSrc, strlen(kShaderSrc), "shader", nullptr, nullptr, entry, target, flags, 0, &b, &err));
+        if (err) {
+            if (!ok) OutputDebugStringA((const char*)err->GetBufferPointer());
+            err->Release();
+        }
+        if (b) {
+            if (ok) out.assign((uint8_t*)b->GetBufferPointer(), (uint8_t*)b->GetBufferPointer() + b->GetBufferSize());
+            b->Release();
+        }
+        return ok;
+    };
+    return build("vs", "vs_4_0", vsCode) && build("ps", "ps_4_0", psCode);
 #endif
 }
 

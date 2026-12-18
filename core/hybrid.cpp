@@ -2,6 +2,7 @@
 // Il device è del processo (gfx.cpp, GDev): qui come diventa il corrente per una finestra, come la
 // finestra ci arriva (winGfxStart) e come si sostituisce quando si perde. Le risorse dell'app sul
 // device (in [z]f anteprima, miniature) le rifà l'app, con appDeviceChanged; glifi e icone sono del motore.
+// Dopo core/settings.cpp: dwmLib (dwmapi.dll) è sua.
 
 static void render(); // core/loop.cpp
 
@@ -58,8 +59,8 @@ static GDev* devForWindow() {
 
 static void dwmFlush() {
     typedef HRESULT(WINAPI * PFN)();
-    static PFN f = (PFN)GetProcAddress(LoadLibraryW(L"dwmapi.dll"), "DwmFlush");
-    if (!f || FAILED(f())) Sleep(16);
+    static PFN f = (PFN)GetProcAddress(dwmLib(), "DwmFlush");
+    if (!f || FAILED(f())) Sleep(ui::DWM_FLUSH_FALLBACK);
 }
 
 // La finestra figlia su cui disegna la swapchain (UI.viewWnd): al passaggio a un device nuovo ne

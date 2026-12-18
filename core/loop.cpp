@@ -23,7 +23,7 @@ static void popupNoticeDraw(double dt);
 
 // Il permesso di disegnare un frame (lo swapchain ha posto): il ciclo principale lo ottiene
 // aspettando il vsync insieme ai messaggi, così l'input non resta mai in coda dietro a un frame.
-// Le chiamate dirette a render() (ridimensionamento) aspettano qui, al massimo 100 ms.
+// Le chiamate dirette a render() (ridimensionamento) aspettano qui, al massimo VSYNC_WAIT.
 static thread_local bool g_vsyncToken = false;
 
 static void noteVsyncWait(double d) {
@@ -66,7 +66,7 @@ static void render() {
     if (G.w <= 0 || G.h <= 0 || !G.rtv) { UI.dirty = false; return; }
     if (G.waitable && !g_vsyncToken) {
         double tw = nowMs();
-        WaitForSingleObjectEx(G.waitable, 100, TRUE);
+        WaitForSingleObjectEx(G.waitable, ui::VSYNC_WAIT, TRUE);
         noteVsyncWait(nowMs() - tw);
     }
     g_vsyncToken = false;
@@ -84,7 +84,7 @@ static void render() {
     double t0 = nowMs();
     unsigned pf0 = pageFaultCount(); // la seconda lettura solo se il frame risulta lento (qui sotto)
     // Dopo una pausa il primo frame di un'animazione avanza di un vsync, non del tempo trascorso
-    double dt = (UI.prevAnimating && UI.lastFrame > 0) ? std::min(50.0, t0 - UI.lastFrame) : 16.7;
+    double dt = (UI.prevAnimating && UI.lastFrame > 0) ? std::min(ui::DT_MAX, t0 - UI.lastFrame) : ui::DT_FIRST;
     UI.lastFrame = t0;
     UI.animActive = false;
 
@@ -199,9 +199,9 @@ static bool loopStep(bool* drew) {
         DispatchMessageW(&msg);
     } else if (G.waitable && !g_vsyncToken) {
         // C'è un frame da disegnare: si aspetta il vsync, ma qualsiasi messaggio sveglia subito.
-        // Senza vsync per 100 ms (finestra coperta) si disegna comunque, come prima.
+        // Senza vsync per VSYNC_WAIT (finestra coperta) si disegna comunque, come prima.
         double tw = nowMs();
-        DWORD r = MsgWaitForMultipleObjectsEx(1, &G.waitable, 100, QS_ALLINPUT, MWMO_INPUTAVAILABLE);
+        DWORD r = MsgWaitForMultipleObjectsEx(1, &G.waitable, ui::VSYNC_WAIT, QS_ALLINPUT, MWMO_INPUTAVAILABLE);
         if (r == WAIT_OBJECT_0) { g_vsyncToken = true; noteVsyncWait(nowMs() - tw); }
         else if (r == WAIT_TIMEOUT) g_vsyncToken = true;
     }
@@ -230,6 +230,8 @@ static bool loopStep(bool* drew) {
 // --- i messaggi della finestra -------------------------------------------------------------------
 static void tipOnTimer();     // core/tooltip.cpp, dopo (la sua struttura vuole i campi dell'app)
 static void tipOnInfoTimer();
+static void tipPress();
+static void tipPressClear();
 
 // I messaggi comuni a ogni finestra della suite: cornice (core/chrome.cpp), GPU (core/hybrid.cpp),
 // ridimensionamento, cambio di DPI, disegno di Windows, i timer del motore (GPU, tooltip,
@@ -238,6 +240,21 @@ static void tipOnInfoTimer();
 // di uno spostamento)
 static bool uiWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp, LRESULT* r) {
     *r = 0;
+    // Il tooltip dell'elemento cliccato non torna finché il mouse non passa a un altro (DESIGN, "Tooltip"):
+    // prima dell'app, che al clic chiama il suo tipHide e azzererebbe ciò che serve a ricordarlo
+    switch (msg) {
+    case WM_LBUTTONDOWN: case WM_LBUTTONDBLCLK: case WM_RBUTTONDOWN: case WM_RBUTTONDBLCLK:
+    case WM_MBUTTONDOWN: case WM_MBUTTONDBLCLK: case WM_XBUTTONDOWN: case WM_XBUTTONDBLCLK:
+    case WM_NCLBUTTONDOWN: case WM_NCRBUTTONDOWN: case WM_NCMBUTTONDOWN: case WM_NCXBUTTONDOWN:
+        tipPress(); // qualsiasi tasto, anche nella cornice (i suoi pulsanti hanno il tooltip)
+        break;
+    case WM_MOUSELEAVE:
+        tipPressClear();
+        break;
+    case WM_ACTIVATE:
+        if (LOWORD(wp) == WA_INACTIVE) tipPressClear();
+        break;
+    }
     if ((msg >= WM_MOUSEFIRST && msg <= WM_MOUSELAST) || (msg >= WM_KEYFIRST && msg <= WM_KEYLAST) ||
         msg == WM_NCLBUTTONDOWN) {
         UI.lastInputAt = nowMs();

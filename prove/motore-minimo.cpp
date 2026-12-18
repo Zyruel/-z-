@@ -66,6 +66,14 @@
 //     --gpu=warp e --gpu=hw scelgono il renderer (come in [z]f)
 //   - --barra-nascosta: parte con la barra laterale nascosta (la banda), per le foto con i messaggi
 //   - --prova-avvio: dopo il primo frame 60 frame di seguito, la mediana e il 90% nel registro, poi chiude
+//   - --prova-tooltip: dopo il primo frame traccia un elemento, manda alla finestra un clic vero
+//     (WM_LBUTTONDOWN, quindi da uiWndProc) e lo ritraccia: dopo il clic il tooltip non deve ripartire
+//     finché il mouse non passa a un altro elemento o esce; nel registro «prova tooltip: …», 1 se va
+//     come deve (senza primo piano né mouse: tipTrack si chiama direttamente); poi chiude
+//   - --prova-testi: dopo il primo frame controlla i testi che il motore compone (la data dell'ultimo
+//     controllo degli aggiornamenti, DESIGN §9, con oggi, ieri e dieci giorni fa; l'errore di rete con il
+//     codice tra parentesi; l'avviso d'errore di un thread che non parte, workStartFailed); nel registro «prova testi:
+//     …», 1 se il testo è quello atteso; poi chiude
 //   - --prova-menu=N: apre il menu con ricerca di N voci e vi scrive "voce 0" e lo cancella, due volte,
 //     un tasto per frame, dopo sei volte Fine; nel registro l'apertura (menuPlace) e, mediana, 90% e
 //     massimo, il tasto (filtro compreso) e il frame che lo mostra, e i frame col menu in fondo; poi chiude
@@ -1608,6 +1616,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
     bool probe = false, light = false, noSide = false, writeProbe = false, popupProbe = false, soloPopup = false, noticeProbe = false;
     int menuProbe = 0; // --prova-menu=N: il menu con ricerca di N voci, un tasto per frame
     bool updProbe = false, updAsked = false; // --prova-aggiorna
+    bool tipProbe = false, textProbe = false; // --prova-tooltip, --prova-testi
     bool trayWin = false, trayWinProbe = false, traySolo = false, traySecond = false, trayClose = false, trayMutexProbe = false; // --icona, --prova-icona, --solo-icona (con --secondo), --chiudi-icona, --prova-icona-mutex
     int soloX = 120, soloY = 120; // --solo-popup=x,y
     for (int i = 1; __wargv && i < __argc; i++) {
@@ -1620,6 +1629,8 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
         if (!wcscmp(__wargv[i], L"--prova-aggiorna")) updProbe = true;
         if (!wcsncmp(__wargv[i], L"--aggiorna-da=", 14)) U.base = __wargv[i] + 14; // come in [z]f: un server di prova o una cartella
         if (!wcscmp(__wargv[i], L"--prova-popup")) popupProbe = true;
+        if (!wcscmp(__wargv[i], L"--prova-tooltip")) tipProbe = true;
+        if (!wcscmp(__wargv[i], L"--prova-testi")) textProbe = true;
         if (!wcsncmp(__wargv[i], L"--solo-popup", 12) && (!__wargv[i][12] || __wargv[i][12] == L'=')) {
             soloPopup = true;
             if (__wargv[i][12] == L'=') { // --solo-popup=x,y: il punto del clic sull'icona (--solo-icona)
@@ -1752,6 +1763,125 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
         bool drew = false; // loopStep lo scrive solo quando disegna
         if (!loopStep(&drew)) break;
         if (drew && first) { first = false; UI.stFirst = winAgeMs(); if (probe) probeFirstFrameLog(); winIconSet(); continue; } // il frame dell'avvio non è nella serie
+        if (tipProbe && !first) { // --prova-tooltip: i casi del clic sul tooltip (DESIGN, "Tooltip"); ognuno scrive 1 se va come deve
+            tipProbe = false;
+            auto click = [](int x, int y) { // un clic vero: passa da uiWindowProc (il motore) e poi dall'app
+                SendMessageW(UI.hwnd, WM_LBUTTONDOWN, MK_LBUTTON, MAKELPARAM(x, y));
+                SendMessageW(UI.hwnd, WM_LBUTTONUP, 0, MAKELPARAM(x, y));
+            };
+            const int kA = TIP_PANEL, kB = TIP_GRAPH; // due elementi diversi
+            tipHide();
+            bool a = tipTrack(100, 100, kA, -1, nullptr);               // un elemento: il tooltip parte
+            click(100, 100);
+            bool b = !tipTrack(101, 100, kA, -1, nullptr);              // lo stesso dopo il clic: non riparte
+            bool c = !tipTrack(102, 100, kA, -1, nullptr);              // e continua a non ripartire muovendosi dentro
+            tipTrack(110, 100, 0, -1, nullptr);                         // il mouse passa su niente
+            bool d = tipTrack(100, 100, kA, -1, nullptr);               // tornato sull'elemento: riparte
+            click(100, 100);
+            bool e = tipTrack(100, 120, kB, 0, &M.graph[0]);            // un altro elemento: parte
+            bool f = tipTrack(100, 100, kA, -1, nullptr);               // e il primo, ora, è di nuovo "nuovo": parte
+            tipHide();                                                  // il tooltip chiuso da altro (rotellina, un tasto), il mouse fermo
+            click(100, 100);                                            // un clic sullo stesso elemento blocca lo stesso
+            bool g = !tipTrack(100, 100, kA, -1, nullptr);
+            click(100, 100);
+            click(100, 100);                                            // un secondo clic sullo stesso elemento tiene il blocco
+            bool h = !tipTrack(101, 100, kA, -1, nullptr);
+            SendMessageW(UI.hwnd, WM_MOUSELEAVE, 0, 0);                 // il mouse esce dalla finestra: il blocco finisce
+            bool i = tipTrack(100, 100, kA, -1, nullptr);
+            // Gli altri messaggi che sono un clic (tasto destro, doppio clic, cornice) bloccano; perdere il primo piano scioglie
+            // I messaggi del client passano da uiWndProc (lo smistamento del motore, senza l'app); quelli della
+            // cornice no: un WM_NCLBUTTONDOWN vero apre il ciclo modale di Windows, e lì si prova tipPress
+            bool j = true;
+            for (UINT m : { (UINT)WM_LBUTTONDBLCLK, (UINT)WM_RBUTTONDOWN, (UINT)WM_RBUTTONDBLCLK, (UINT)WM_MBUTTONDOWN, (UINT)WM_XBUTTONDOWN }) {
+                tipTrack(100, 100, 0, -1, nullptr);                     // fuori da tutto: il blocco di prima finisce
+                tipTrack(100, 100, kA, -1, nullptr);                    // sull'elemento, con il tooltip in arrivo
+                LRESULT r;
+                uiWndProc(UI.hwnd, m, 0, MAKELPARAM(100, 100), &r);
+                if (tipTrack(101, 100, kA, -1, nullptr)) j = false;     // il blocco c'è: non riparte
+            }
+            tipTrack(100, 100, 0, -1, nullptr);
+            tipTrack(100, 100, kA, -1, nullptr);
+            tipPress();                                                 // la cornice
+            bool k = !tipTrack(101, 100, kA, -1, nullptr);
+            LRESULT r2;
+            uiWndProc(UI.hwnd, WM_ACTIVATE, WA_INACTIVE, 0, &r2);       // un'altra finestra davanti: il blocco finisce
+            bool l = tipTrack(101, 100, kA, -1, nullptr);
+            hitchLog("prova tooltip: parte", a ? 1u : 0u, 0);
+            hitchLog("prova tooltip: dopo il clic non riparte", b ? 1u : 0u, 0);
+            hitchLog("prova tooltip: muovendosi dentro non riparte", c ? 1u : 0u, 0);
+            hitchLog("prova tooltip: dopo essere uscito riparte", d ? 1u : 0u, 0);
+            hitchLog("prova tooltip: un altro elemento parte", e ? 1u : 0u, 0);
+            hitchLog("prova tooltip: il primo, dopo l'altro, riparte", f ? 1u : 0u, 0);
+            hitchLog("prova tooltip: un clic a tooltip già chiuso blocca lo stesso", g ? 1u : 0u, 0);
+            hitchLog("prova tooltip: due clic di fila tengono il blocco", h ? 1u : 0u, 0);
+            hitchLog("prova tooltip: uscito dalla finestra riparte", i ? 1u : 0u, 0);
+            hitchLog("prova tooltip: doppio clic, tasto destro, centrale e laterale bloccano", j ? 1u : 0u, 0);
+            hitchLog("prova tooltip: un clic nella cornice blocca", k ? 1u : 0u, 0);
+            hitchLog("prova tooltip: perso il primo piano riparte", l ? 1u : 0u, 0);
+            tipHide();
+            PostMessageW(UI.hwnd, WM_CLOSE, 0, 0);
+            continue;
+        }
+        if (textProbe && !first) { // --prova-testi: i testi del motore, scritti come li vuole DESIGN §9
+            textProbe = false;
+            // La data dell'ultimo controllo: sempre gg/mm/aaaa hh:mm, anche oggi e ieri. L'atteso si compone da
+            // SystemTimeToTzSpecificLocalTime, non dalle API di updLastText
+            for (int giorni : { 0, 1, 10 }) {
+                long long t = unixNow() - (long long)giorni * 86400;
+                ULARGE_INTEGER u;
+                u.QuadPart = (ULONGLONG)(t + 11644473600LL) * 10000000ULL;
+                FILETIME ft = { u.LowPart, u.HighPart };
+                SYSTEMTIME utc, loc;
+                FileTimeToSystemTime(&ft, &utc);
+                SystemTimeToTzSpecificLocalTime(nullptr, &utc, &loc);
+                wchar_t atteso[32];
+                swprintf(atteso, 32, L"%02u/%02u/%04u %02u:%02u", loc.wDay, loc.wMonth, loc.wYear, loc.wHour, loc.wMinute);
+                UI.updLast = t;
+                std::wstring got = updLastText();
+                char nome[64];
+                snprintf(nome, sizeof(nome), "prova testi: ultimo controllo %d giorni fa", giorni);
+                hitchLog(nome, got == atteso ? 1u : 0u, 0);
+                if (got != atteso) { // il testo vero, per chi legge il registro
+                    char b[160];
+                    WideCharToMultiByte(CP_UTF8, 0, got.c_str(), -1, b, (int)sizeof(b), nullptr, nullptr);
+                    hitchLog(b, 0, 0);
+                }
+            }
+            // Un errore di rete senza parole nostre: il codice va tra parentesi alla fine (DESIGN §9, "Errori")
+            hitchLog("prova testi: errore di rete con il codice tra parentesi", netError(12030) == L"errore di rete (codice 12030)" ? 1u : 0u, 0);
+            // Un thread che non parte: l'avviso d'errore comune, con il GetLastError di CreateThread (1816: quota
+            // esaurita) tra parentesi; il caso vero (handle esauriti) non si riproduce
+            SetLastError(ERROR_NOT_ENOUGH_QUOTA);
+            workStartFailed(L"Impossibile avviare la prova");
+            hitchLog("prova testi: thread che non parte, avviso d'errore con il codice",
+                     !M.note.info && M.note.text == L"Impossibile avviare la prova: risorse di sistema esaurite (codice 1816)" ? 1u : 0u, 0);
+            // Le due chiavi della barra laterale: testo e lettura con i loro limiti in un posto solo (motore e app)
+            {
+                bool vis = UI.sidebar.visible;
+                float w = UI.sidebar.width;
+                UI.sidebar.visible = false;
+                UI.sidebar.width = 250;
+                bool text = sidebarSettingsText() == "barra_laterale=0\r\nbarra_laterale_larghezza=250\r\n" &&
+                            settingsText().find(sidebarSettingsText()) != std::string::npos; // e impostazioni.txt le scrive da lì
+                bool alien = !sidebarSettingsKey(L"tema", L"scuro");                         // una chiave d'altri: non sua
+                bool lim = sidebarSettingsKey(L"barra_laterale_larghezza", L"9999") && UI.sidebar.width == 250 && // oltre COL_MAX: scartata
+                           sidebarSettingsKey(L"barra_laterale_larghezza", L"1") && UI.sidebar.width == 250;      // sotto SIDE_MIN: scartata
+                bool read = sidebarSettingsKey(L"barra_laterale_larghezza", L"230") && UI.sidebar.width == 230 &&
+                            sidebarSettingsKey(L"barra_laterale", L"1") && UI.sidebar.visible;
+                std::vector<std::wstring> lines = { L"barra_laterale=0", L"barra_laterale_larghezza=240" }; // e settingsApply le legge da lì
+                settingsApply(lines);
+                bool viaApply = !UI.sidebar.visible && UI.sidebar.width == 240;
+                UI.sidebar.visible = vis;
+                UI.sidebar.width = w;
+                hitchLog("prova testi: barra laterale, testo delle due chiavi", text ? 1u : 0u, 0);
+                hitchLog("prova testi: barra laterale, una chiave d'altri non è sua", alien ? 1u : 0u, 0);
+                hitchLog("prova testi: barra laterale, larghezza fuori dai limiti scartata", lim ? 1u : 0u, 0);
+                hitchLog("prova testi: barra laterale, lettura", read ? 1u : 0u, 0);
+                hitchLog("prova testi: barra laterale, settingsApply le legge", viaApply ? 1u : 0u, 0);
+            }
+            PostMessageW(UI.hwnd, WM_CLOSE, 0, 0);
+            continue;
+        }
         if (popupProbe && drew && (UI.switched || g_gpuPref == GPU_WARP)) { // --prova-popup: sul renderer definitivo, il menu a comparsa; si chiude da sé, e con lui la finestra
             popupProbe = false;
             g_probePopup = true;

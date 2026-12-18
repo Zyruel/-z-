@@ -744,6 +744,12 @@ Se serve un componente nuovo, prima si guarda se uno esistente basta con una pic
   quando sotto il mouse fermo arriva un'altra voce (una ricarica che sposta le righe). Se dopo una
   ricarica sotto il mouse c'è la stessa voce, il tooltip resta, con i dati riletti (Download
   durante uno scaricamento: la dimensione che cresce).
+- Dopo un clic (qualsiasi tasto, anche un doppio clic o nella cornice) il tooltip dell'elemento sotto
+  il mouse non torna finché il mouse non passa a un altro, o esce dalla finestra, o la finestra perde
+  il primo piano (come in Windows), anche se il tooltip era già chiuso per un'altra ragione. Un menu
+  aperto non scioglie il blocco. Lo fa il motore per ogni app (`tipPress`, prima dell'app): un
+  movimento sullo stesso punto, subito dopo il clic, non lo riarma. L'uscita dalla finestra arriva
+  solo se l'app arma `TrackMouseEvent` per l'hover.
 - Solo a finestra attiva, come i tooltip di Windows: con un'altra app davanti che non copre il
   mouse (su un altro monitor) l'hover resta, il tooltip no.
 - Le informazioni lente (dal disco) si leggono su un thread; il tooltip le aspetta al massimo

@@ -195,6 +195,7 @@ constexpr float MD_H1 = 1.5f, MD_H2 = 1.25f;
 // la luminosità, come l'anello di avanzamento di Windows. Diametro in frazione dell'icona
 constexpr int SPIN_DOTS = 8;
 constexpr float SPIN_DOT = 3, SPIN_SIZE = 1.0f, SPIN_MIN_ALPHA = 0.2f;
+constexpr float SPIN_DOT_MIN = 2; // il punto non scende sotto 2 pixel veri, a qualunque scala (non va per px())
 // Pallino su ⚙ quando c'è una versione nuova pronta: diametro, distanza dall'angolo in alto a destra
 constexpr float BADGE = 6, BADGE_INSET = 8;
 // Grafico degli ultimi secondi (core/graph.cpp): spessore della linea (con px(), almeno 1: 2 px dal
@@ -211,6 +212,7 @@ constexpr int FONT_PX = 13, FONT_MIN = 10, FONT_MAX = 24; // una sola dimensione
 // Costanti di tempo per gli avvicinamenti esponenziali (al 95% in circa 3×)
 constexpr float TAU_HOVER_IN = 20, TAU_HOVER_OUT = 50; // evidenziazione al passaggio del mouse
 constexpr float TAU_CURSOR = 24;   // cursore che scivola tra le righe
+constexpr float CURSOR_JUMP = 1.5f; // più lontano di tante lunghezze della lista (una schermata e mezza) il cursore salta invece di scivolare
 constexpr float TAU_LIST_IN = 35;  // cartella nuova che entra
 constexpr float TAU_SCROLL = 45;   // scorrimento con la rotellina
 constexpr float TAU_SWITCH = 30;   // pallino dell'interruttore che scorre (drawSwitch)
@@ -257,6 +259,12 @@ constexpr int GPU_RETRY = 1000, GPU_RETRY_SLOW = 10000, GPU_REGAIN = 5000, GPU_R
 // Passaggio da WARP alla GPU (onGpuReady): si aspetta un momento tranquillo, cioè così tanto
 // dall'ultimo input, ritentando ogni GPU_SWITCH_TICK, al massimo per GPU_SWITCH_WAIT
 constexpr int GPU_SWITCH_IDLE = 150, GPU_SWITCH_WAIT = 2000, GPU_SWITCH_TICK = 50;
+// Il frame (core/loop.cpp): attesa massima del vsync, poi si disegna comunque (finestra coperta, o una
+// chiamata diretta a render() nel ridimensionamento); un passo di animazione non supera DT_MAX ms, e il
+// primo dopo una pausa vale un vsync a 60 Hz (DT_FIRST). DWM_FLUSH_FALLBACK: se DwmFlush non c'è o
+// fallisce, il frame aspetta così (hybrid.cpp)
+constexpr int VSYNC_WAIT = 100, DWM_FLUSH_FALLBACK = 16;
+constexpr double DT_MAX = 50, DT_FIRST = 16.7;
 // --prova-avvio (main.cpp): quanto si aspettano le prime icone, e la GPU o i frame della serie di
 // misura, prima di chiudere lo stesso (ms)
 constexpr int PROBE_ICON_WAIT = 2000, PROBE_FRAME_WAIT = 5000;
@@ -280,7 +288,7 @@ constexpr int UPD_DELAY_TEST = 2000; // con --aggiorna-da (server di prova)
 constexpr int UPD_OLD_WAIT = 10000;  // dopo "Aggiorna": attesa massima che la versione di prima esca (sul thread)
 constexpr long long UPD_EVERY = 24 * 3600;
 constexpr int UPD_TIMEOUT = 10000, UPD_TIMEOUT_READ = 30000; // rete: risoluzione, connessione, invio · lettura
-constexpr int UPD_JSON_MAX = 2 << 20, UPD_EXE_MAX = 64 << 20; // risposte più grandi si scartano
+constexpr int UPD_JSON_MAX = 2 << 20, UPD_EXE_MAX = 64 << 20, UPD_SIG_MAX = 4096; // risposte più grandi si scartano (UPD_SIG_MAX: il file .sig)
 // Release chieste a GitHub per pagina (una pagina da 10 sono circa 110 KB, con le note) e pagine al
 // massimo, se la prima non basta a decidere (piena di Release delle altre app, o di beta per chi
 // non le vuole: updRun)
