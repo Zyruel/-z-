@@ -58,10 +58,6 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
   segue. Da fare: la rientranza della fine del nome in un campo di `TableLines`, messa da
   `layoutItems`.
 
-- [ ] **`prove\finestre.ps1` non vede il menu del launcher né il DPI** (prompt 067): la finestra
-  `z-f-dev-menu` risulta "(senza finestra)", e per sapere la scala di ogni finestra è servito uno
-  script scritto sul momento (`EnumWindows` con thread, classe, `GetDpiForWindow` e rettangolo, il
-  processo reso DPI-aware). Da fare: in `finestre.ps1` le finestre senza titolo e la colonna DPI.
 - [ ] **I principi in un posto solo: `docs/core/DESIGN.md` §1** (deciso da Zyruel il 10/12, motivo:
   una cosa in un posto, perché due testi quasi uguali prima o poi divergono e DESIGN è già il più
   completo ed è della suite; motivo proposto da Claude, scelto da Zyruel). Oggi i principi di
@@ -78,30 +74,13 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
     `drawTooltip`, `drawOptions`, `drawCrumbs`; `shortcutFor` al posto di `shortcutsOf` in sei
     tooltip; `MenuItem::icon` 3 e 4 senza nome; lock tenuto in `dsEachDir`.
 
-- [ ] **`finestre-prova.py`: tasti e catture senza la finestra davanti** (chiusura del prompt 068):
-  nel 068 una finestra di Windows davanti a tutto impediva le prove con la tastiera, e le prove del
-  menu, dei profili, degli avvisi e del launcher sono state fatte con uno script scritto lì
-  (`PostMessage` di tasti e clic, catture con `PrintWindow`, confronto dei pixel tra due build).
-  Il metodo è in `/prova` ("Senza la finestra davanti"); da portare in `finestre-prova.py` come
-  comandi `tasto`, `clic`, `cattura` e `confronta`.
-- [ ] **`finestre-prova.py cornice`: la cornice provata senza il mouse vero, con due build**
-  (chiusura del prompt 078): nel 078 l'ha fatta uno script scritto lì, fuori dal repository.
-  - `WM_NCHITTEST` su una griglia di punti, dal bordo superiore alla riga del percorso, ogni 12 px
-    in orizzontale e 3 in verticale, con la finestra a 1200 × 800: l'esito di ogni punto
-    (`HTCLIENT`, `HTCAPTION`, `HTMAXBUTTON`…);
-  - poi □, □, – e × mandati come `WM_NCLBUTTONDOWN`/`UP` (`HTMAXBUTTON`, `HTMINBUTTON`,
-    `HTCLOSE`), con `IsZoomed`/`IsIconic` dopo ognuno e il processo finito dopo ×;
-  - con `--exe` della build di prima, le due griglie confrontate riga per riga.
-
-  Serve quando si tocca `core/chrome.cpp`, `appTitleHit` o la barra del titolo. Non prova lo snap
-  layout, il menu di sistema e gli hover: quelli vogliono il mouse vero.
-- [ ] **`finestre-prova.py`: un comando per i numeri di F12 su una cartella, con due build** (la
-  misura "lettura di una cartella grande" dei piani, come WinSxS): nel prompt 061 l'ha fatta uno
-  script scritto lì (`avvia`, `posa`, attesa, F12, `png`, per ogni exe), e i numeri si leggono
-  dall'immagine. Meglio se il comando li stampa: F12 li ha già, basterebbe scriverli nel registro.
-  Rifatto a mano nel 062 (WinSxS, Dimensione, miniature: 16 aperture lette dall'immagine). F12 si
-  può aprire con `PostMessage(WM_KEYDOWN, VK_F12)` alla finestra di prova, anche senza il primo
-  piano e senza tastiera vera: va bene anche quando c'è una finestra di Windows davanti.
+- [ ] **I numeri di F12 su una cartella, con due build, scritti nel registro** (la misura "lettura di una
+  cartella grande" dei piani, come WinSxS; gruppo E, 18/12): aprire F12 e fotografare ora è un comando
+  (`finestra-prova.py <pid> tasto 0x7B`, poi `foto`: nessuna finestra davanti), ma i numeri si leggono
+  ancora dall'immagine. Da fare, ed è un meccanismo nuovo del motore (`core/stats.cpp`, solo `ZF_DEV`, su
+  `dev-core`): un modo di far scrivere nel registro le righe di F12 (per esempio un messaggio alla finestra,
+  `WM_APP_…`, che scrive le righe una volta). Va deciso da Zyruel e diventa un prompt; fino ad allora si
+  leggono dall'immagine. Rifatto a mano nel 061 e nel 062 (16 aperture).
 - [ ] **12030 negli aggiornamenti: la ripetizione non è provata con la prova che lo mostrava** (gruppo D,
   18/12): `httpGet` ripete una volta la GET che finisce con 12030 prima della risposta. Con il client a parte
   (`prove\winhttp-giri.cpp` contro un server Python come quello di prova, 4000 GET) l'errore usciva in 0,1–0,4
@@ -121,12 +100,6 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
   (`trayFind`) lo trova e non ne avvia un altro, quindi se Explorer recupera senza mandare
   `TaskbarCreated` l'icona manca finché non si spegne e riaccende l'opzione (o «Chiudi» e nuovo avvio).
   Da decidere se basta, o se un secondo `--icona` deve far ritentare quello che c'è.
-- [ ] **Uno script per provare il menu del launcher** (proposta della chiusura del 055): in quella
-  sessione sono serviti due script a mano (posizione della finestra, clic) e molti `SendKeys`; se
-  i prompt 056–057 li riusano, un `prove\menu-prova.py` accanto a `finestre-prova.py`. (Il 056 ha
-  aggiunto `prove\icona-prova.py` per i messaggi dell'icona; la posizione della finestra del menu e i
-  clic sulle voci restano a mano.)
-
 - [ ] **GPU e WARP, dalla revisione del rilascio 1.0.0-beta.13** (rimandati da Zyruel il 9/12: casi
   rari dopo una GPU persa):
   - `gpuRecovered` (`core/hybrid.cpp`) scarta il device nuovo mentre il WARP della finestra si costruisce

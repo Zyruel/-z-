@@ -208,10 +208,11 @@ altri script di `prove\` (sezione 3) e le voci normali del registro (sezione 6).
 - `icona-prova.py clic|destro|chiudi|taskbar` (prompt 056): al processo `z-f-dev.exe --icona` manda i
   messaggi di Explorer (il clic sull'icona in X, Y dello schermo, "Chiudi", TaskbarCreated) senza
   muovere mouse né tastiera. Il clic vero sull'icona non si simula: `prove\solo-zyruel.md`;
-- `finestre.ps1`: le finestre di z-f-dev con PID, posizione e misura (pixel veri, per
+- `finestre.ps1`: le finestre di z-f-dev con PID, posizione, misura e DPI (pixel veri, per
   `sposta.ps1`), titolo e riga di comando; al posto di `Get-CimInstance` scritto a mano. Tutte le
   finestre di ogni processo, dall'alto in basso, con quella in primo piano, ingrandita, ridotta o
-  nascosta e il posto da non ingrandita (quello di un profilo);
+  nascosta e il posto da non ingrandita (quello di un profilo). Anche quelle di servizio senza
+  titolo: il menu a comparsa (`z-f-dev-popup`), l'avviso e la finestra nascosta dell'icona;
 - `finestre-prova.py <prova>` (`python -I prove/finestre-prova.py …`): più finestre dello stesso
   processo (Ctrl+N) senza lo strumento dello schermo, con tasti veri, catture e confronto dei
   pixel. Prove: `impostazioni` (un'opzione di [z]f arriva all'altra finestra, una della finestra
@@ -283,8 +284,9 @@ altri script di `prove\` (sezione 3) e le voci normali del registro (sezione 6).
   prompt 068): è il modo normale di provare a schermo, `finestra-prova.py` (sezione 4). Dopo
   `Prova().avvia(cartella)` `foto`, `clic`, `tasto` e `testo` valgono con il suo PID, e così si
   confrontano i pixel di due build (menu col tasto Menu, voce attiva, avvisi, la tendina dei profili
-  dal suo pulsante, il menu del launcher con `icona-prova.py clic`: classe `z-f-dev-popup`, che
-  `finestra-prova.py` non prende);
+  dal suo pulsante, il menu del launcher con `icona-prova.py destro X Y` e poi
+  `finestra-prova.py <pid> --classe popup foto|muovi|clic`: il PID è quello che dice `elenco` o
+  `finestre.ps1`, di solito [z]f acceso; senza `--classe` i comandi vanno alla finestra principale);
 - `riquadri-prova.py <prova>` (`python -I -X utf8 prove/riquadri-prova.py …`, usa `finestre-prova.py`
   e le sue regole): i riquadri salvati e riaperti, con finestre vere. `crash` (3 riquadri, processo
   ucciso per PID: il testo di `schede.txt` torna uguale), `profilo` (salva con "Crea profilo…",
@@ -480,7 +482,18 @@ Valgono per ogni prova a schermo, con i messaggi o con lo strumento:
   - `tasto <vk> [ripeti|alt]`, `testo <testo>` (un WM_CHAR per carattere, il filtro) e
     `msg <msg> <wp> <lp>` per un messaggio qualsiasi (Maiusc+F10: `msg 0x7B 0 0xFFFFFFFF`;
     l'uscita dalla finestra: `msg 0x2A3 0 0`);
-  - `misura`: area interna, origine, DPI; `dietro`: sezione 2.
+  - `misura`: area interna, origine, DPI; `dietro`: sezione 2;
+  - `cornice [--salva f] [--confronta f] [--fino px] [--misura l a]`: la cornice senza il mouse vero,
+    WM_NCHITTEST su una griglia (12 × 3 px, finestra a 1200 × 800, un carattere per punto: `.` area
+    interna, `C` titolo, `n` `M` `X` riduci, ingrandisci, chiudi, bordi e angoli); con `--confronta`
+    le righe diverse dal file `--salva` di un'altra build (la build di prima si avvia e si salva, poi
+    quella nuova: serve quando si tocca `core/chrome.cpp`, `appTitleHit` o la barra del titolo).
+    `cornice bottoni` poi manda
+    ingrandisci, ripristina, riduci e chiudi come WM_NCLBUTTONDOWN/UP e controlla `IsZoomed`,
+    `IsIconic` e la finestra chiusa: ingrandisce e riduce, quindi solo a PC fermo da 20 s. Non prova
+    snap layout, menu di sistema e hover (vogliono il mouse vero);
+  - `--classe popup|popup-avviso` (o `--hwnd`): la finestra di servizio del processo, il menu a
+    comparsa del launcher o il suo avviso, con gli stessi comandi.
 - **Le coordinate** sono dell'area interna in pixel veri (lo script è per monitor, come le app):
   984 × 672 a misura minima, la finestra intera 1000 × 680, in [z]f e in [z]t (12/12; il
   1000 × 680 che [z]t aveva nelle note era la finestra intera di `zt-prova.py foto`). Quelle di
