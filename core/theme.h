@@ -263,12 +263,15 @@ constexpr int PROBE_ICON_WAIT = 2000, PROBE_FRAME_WAIT = 5000;
 // All'avvio il primo frame aspetta le prime letture (in [z]f cartella e barra laterale, in [z]t
 // processi e impostazioni.txt) al massimo così tanto: così compare già pieno (core/avvio.cpp, firstWait)
 constexpr int FIRST_WAIT = 100;
+// I limiti di --scala=<n>, la scala forzata dell'interfaccia (core/avvio.cpp, scaleForced); fuori da qui si ignora
+constexpr double SCALE_FORCED_MIN = 1.0, SCALE_FORCED_MAX = 3.0;
 // Il menu a comparsa aspetta le voci che l'app legge intanto (PopupLate) al massimo così tanto, dopo che
 // la finestra e la grafica sono pronte; scaduto, si apre con le voci che ha già (core/popup.cpp)
 constexpr int POPUP_LATE_WAIT = 100;
 // L'icona nell'area di notifica (core/tray.cpp): se non si aggiunge (all'accesso l'area può non essere
 // pronta) riprova ogni TRAY_RETRY_MS, al massimo TRAY_RETRY_MAX volte, poi la finestra si chiude;
-// TRAY_WAIT_MS: quanto trayQuit aspetta l'uscita del processo che tiene l'icona
+// TRAY_WAIT_MS: quanto trayQuit aspetta l'uscita del processo che tiene l'icona, e quanto trayStop che la
+// shell la tolga
 constexpr int TRAY_RETRY_MS = 3000, TRAY_RETRY_MAX = 20, TRAY_WAIT_MS = 3000;
 // Aggiornamento (update.cpp): primo controllo così tanto dopo il primo frame, poi al massimo uno
 // ogni UPD_EVERY secondi (anche a [z]f aperto: la condizione si guarda ogni UPD_TICK ms)

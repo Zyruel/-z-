@@ -1110,3 +1110,6 @@ usarli negli altri progetti di quella che può diventare una suite (il filo dell
     assente;
   - solo il comando di Win+R scritto nella spiegazione dell'opzione.
   Intanto si riavvia con `z-f.exe --icona`, spegnendo e riaccendendo l'opzione, o al prossimo accesso.
+- **`trayStart` che torna subito, senza aspettare la finestra** (scartata il 18/12/2026, prompt 134, D-031):
+  0,12 ms invece di circa 1 ms al chiamante; `false` solo se il thread non parte, e l'esito della finestra
+  dato all'app con un messaggio. Da riprendere se `trayStart` dovesse girare sul thread dell'interfaccia.

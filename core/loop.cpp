@@ -295,11 +295,13 @@ static bool uiWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp, LRESULT* r) {
         return true;
     case WM_DPICHANGED: {
         RECT* rc = (RECT*)lp;
-        g_dpiTo = HIWORD(wp) / 96.0f; // il SetWindowPos chiede i minimi (WM_GETMINMAXINFO) con la scala di arrivo
+        // Il SetWindowPos chiede i minimi (WM_GETMINMAXINFO) con la scala di arrivo; con --scala è sempre quella forzata
+        g_dpiTo = scaleForced() > 0 ? scaleForced() : HIWORD(wp) / 96.0f;
         SetWindowPos(hwnd, nullptr, rc->left, rc->top, rc->right - rc->left, rc->bottom - rc->top,
                      SWP_NOZORDER | SWP_NOACTIVATE);
         g_dpiTo = 0;
-        UI.scale = HIWORD(wp) / 96.0f;
+        // Scala forzata (--scala): la finestra spostata su un altro schermo resta a quella scala
+        if (scaleForced() <= 0) UI.scale = HIWORD(wp) / 96.0f;
         fontCreate(UI.scale);
         iconSetScaled();
         appDpiChanged();

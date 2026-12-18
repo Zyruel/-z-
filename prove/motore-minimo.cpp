@@ -8,7 +8,8 @@
 // (/Ibuild: gli shader precompilati da build.bat z-f; senza, si compilano all'avvio)
 // Con zig, le opzioni di build_zig.bat più -Wno-unused-function: il programma non usa tutte le
 // funzioni static del motore (workDrain, fontLineH…), e zig avvisa per ognuna; MSVC no.
-// Uso: build\motore-minimo.exe [--prova-avvio] [--prova-menu=N] [--chiaro] [--barra-nascosta]   (--chiaro: il tema chiaro, anche con Windows scuro)
+// Uso: build\motore-minimo.exe [--prova-avvio] [--prova-menu=N] [--chiaro] [--barra-nascosta] [--scala=1,75]   (--chiaro: il tema chiaro, anche con Windows scuro;
+//        --scala=<n> (prompt 135): forza la scala dell'interfaccia, da 1,0 a 3,0, anche col DPI di sistema a 96)
 //   - a sinistra la tabella (core/table*): 300 righe lette "su un thread", che il primo frame
 //     aspetta (firstWait); clic sul titolo ordina, il bordo della colonna Numero si trascina (Esc
 //     torna a prima; il doppio clic qui non adatta la colonna: niente tableColFit), la barra di
@@ -73,8 +74,9 @@
 //     codice 1 e i millisecondi dalla richiesta (processo acceso)
 //   - --prova-avviso (prompt 126): sul renderer definitivo mostra l'avviso a comparsa e un thread lo guarda:
 //     «prova avviso: …» nel registro (il fuoco non cambia, WS_EX_NOACTIVATE, la distanza dal bordo destro e
-//     basso dell'area di lavoro, l'altezza con uno e con due avvisi e il bordo in basso fermo, quando sparisce);
-//     poi chiude. Ctrl+N e Ctrl+Maiusc+N (o il menu) ne mostrano uno a mano
+//     basso dell'area di lavoro, l'altezza con uno e con due avvisi e il bordo in basso fermo, quando sparisce;
+//     poi quattro avvisi e due clic ravvicinati: sullo stesso punto il secondo non fa niente, su un altro toglie
+//     un'altra riga); poi chiude. Ctrl+N e Ctrl+Maiusc+N (o il menu) ne mostrano uno a mano
 //   - --solo-popup[=x,y]: niente finestra, solo il menu a comparsa in (x, y), (120, 120) se manca, chiuso da sé: la
 //     stessa riga col codice 0 e i millisecondi dalla creazione del processo (processo che parte solo per il menu)
 //   - --icona (prompt 130): l'icona nell'area di notifica (core/tray.cpp) con la finestra: il clic e il tasto destro
@@ -84,7 +86,11 @@
 //     l'icona, senza finestra né stato (trayRun), come il launcher di [z]f con --icona: il clic fa partire un
 //     processo solo menu (--solo-popup=x,y); nel registro «prova icona (processo): …» (quando è pronta, i moduli
 //     prima e dopo, la memoria privata, un secondo avvio che esce, il menu dal clic), poi un altro processo
-//     (--chiudi-icona, trayQuit) la chiude e il processo finisce
+//     (--chiudi-icona, trayQuit) la chiude e il processo finisce. La prova cerca solo la finestra dell'icona del
+//     suo processo (trayFindOwn: un --solo-icona rimasto acceso non la falsa), e se non compare esce dal thread
+//     principale (WM_QUIT, codice 1). --prova-icona-mutex (prompt 134): senza finestre né UI, il mutex di D-030:
+//     con un trayRun che sta nascendo trayStart non fa una seconda icona, con una sua icona il mutex è preso
+//     finché c'è, «prova icona (mutex): …» nel registro. I tempi della prova sono i TP_* in testa alla sezione
 //   - --prova-aggiorna (prompt 124): dopo il primo frame un controllo degli aggiornamenti (updCheck) e,
 //     finito, chiude; nel registro «aggiornamento: controllo» (stato 3 pronto, 5 errore, 2 aggiornato) e
 //     «prova aggiornamento: stato». La sorgente è --aggiorna-da=<cartella o url>, o, con
@@ -715,6 +721,9 @@ static void popupNoticeOpen(bool info) {
 static HWND g_noticeProbeMain = nullptr;
 static HWND g_noticeProbeFg = nullptr; // la finestra col fuoco prima dell'avviso
 static double g_noticeProbeT0 = 0;
+static int g_noticeProbeFontPx = 0;        // carattere e animazioni della finestra principale, che il thread della prova non ha (F e UI sono del thread)
+static std::wstring g_noticeProbeFace;
+static bool g_noticeProbeAnim = true;
 static DWORD WINAPI noticeProbeThread(void*) {
     HWND w = nullptr;
     for (int i = 0; i < 250 && !(w = FindWindowW(kNoticeClass, nullptr)); i++) Sleep(20);
@@ -745,6 +754,49 @@ static DWORD WINAPI noticeProbeThread(void*) {
     hitchLogCount("prova avviso: altezza dopo il clic", (unsigned)(r2.bottom - r2.top), 0);
     for (int i = 0; i < 600 && IsWindow(w) && IsWindowVisible(w); i++) Sleep(20);
     hitchLog("prova avviso: scomparso", IsWindow(w) && IsWindowVisible(w) ? 0 : 1, nowMs() - g_noticeProbeT0);
+
+    // Due clic ravvicinati (dentro il tempo del doppio clic di Windows). Sullo stesso punto il secondo non fa
+    // niente: sotto il mouse è sceso l'avviso che stava sopra, non letto. Su un altro punto toglie l'avviso che
+    // c'è lì, uno per clic. Quattro avvisi in una finestra nuova; i clic hanno il punto dello schermo
+    // che avrebbe dato il mouse (mai quello vero: Zyruel può usarlo)
+    for (int i = 1; i <= 4; i++) {
+        PopupNoticeReq q;
+        q.text = L"Avviso per i clic n. " + std::to_wstring(i);
+        q.fontPx = g_noticeProbeFontPx; // lo stesso carattere della prima finestra: l'altezza di una riga si ricava dalle due
+        q.face = g_noticeProbeFace;
+        q.animations = g_noticeProbeAnim;
+        popupNoticeShow(q);
+    }
+    HWND w2 = nullptr;
+    for (int i = 0; i < 250 && !(w2 = FindWindowW(kNoticeClass, nullptr)); i++) Sleep(20);
+    for (int i = 0; w2 && i < 250 && !IsWindowVisible(w2); i++) Sleep(20);
+    Sleep(200);
+    if (!w2) {
+        hitchLog("prova avviso: clic ravvicinati, non compare", 0, 0);
+    } else {
+        RECT c4;
+        GetWindowRect(w2, &c4);
+        float rowH = (float)((c4.bottom - c4.top) - (rc.bottom - rc.top)) / 3.0f; // quattro righe meno una, in tre
+        float gap = ((float)(rc.bottom - rc.top) - rowH) * 0.5f;                  // lo spazio sopra la prima riga
+        auto rows = [&]() { RECT r3; GetWindowRect(w2, &r3); return (int)lroundf(((float)(r3.bottom - r3.top) - 2 * gap) / rowH); };
+        auto click = [&](bool bottom) { // il centro della riga in fondo o in cima, nella finestra com'è adesso
+            RECT r3;
+            GetWindowRect(w2, &r3);
+            POINT p = { (r3.left + r3.right) / 2, bottom ? r3.bottom - (int)(gap + rowH * 0.5f) : r3.top + (int)(gap + rowH * 0.5f) };
+            ScreenToClient(w2, &p);
+            SendMessageW(w2, WM_LBUTTONDOWN, MK_LBUTTON, MAKELPARAM(p.x, p.y));
+        };
+        hitchLogCount("prova avviso: righe prima dei clic", (unsigned)rows(), 0); // 4
+        click(true);
+        hitchLogCount("prova avviso: righe dopo il primo clic", (unsigned)rows(), 0); // 3
+        click(true);                                                                   // lo stesso punto, subito
+        hitchLogCount("prova avviso: righe dopo il clic sullo stesso punto", (unsigned)rows(), 0); // 3: non fa niente
+        Sleep(GetDoubleClickTime() + 100);                                             // finito il doppio clic
+        click(true);
+        hitchLogCount("prova avviso: righe dopo il clic in fondo", (unsigned)rows(), 0); // 2
+        click(false);                                                                  // un altro punto, subito: la riga in cima
+        hitchLogCount("prova avviso: righe dopo il clic in un altro punto", (unsigned)rows(), 0); // 1: uno per clic
+    }
     PostMessageW(g_noticeProbeMain, WM_CLOSE, 0, 0);
     return 0;
 }
@@ -752,6 +804,9 @@ static void noticeProbeStart() {
     g_noticeProbeMain = UI.hwnd;
     g_noticeProbeFg = GetForegroundWindow();
     g_noticeProbeT0 = nowMs();
+    g_noticeProbeFontPx = F.px;
+    g_noticeProbeFace = F.face;
+    g_noticeProbeAnim = UI.animations;
     popupNoticeOpen(true);
     HANDLE h = CreateThread(nullptr, 0, noticeProbeThread, nullptr, 0, nullptr);
     if (h) CloseHandle(h);
@@ -762,9 +817,20 @@ static void noticeProbeStart() {
 // della finestra con WM_APP_TRAY); il clic sull'icona apre il menu a comparsa nel punto del clic.
 // --solo-icona: un processo che tiene solo l'icona (trayRun), senza lo stato di una finestra: il clic fa
 // partire un processo solo menu (--solo-popup=x,y), come il launcher di [z]f
+//
+// I tempi della prova, in ms (sono della prova, non del motore: non stanno in theme.h)
+constexpr int TP_POLL = 20;          // ogni quanto si ricontrolla ciò che si aspetta
+constexpr int TP_FIND_MS = 5000;     // la finestra dell'icona di questo processo c'è (nasce subito; l'icona nell'area, che aspetta Explorer, è TP_RECT_MS)
+constexpr int TP_RECT_MS = 1000;     // Windows dà il punto dell'icona sullo schermo
+constexpr int TP_ADDED_MS = 1000;    // trayRun: l'icona è stata aggiunta (g_trayAddedAt), controllato ogni TP_ADDED_POLL
+constexpr int TP_ADDED_POLL = 10;
+constexpr int TP_MENU_MS = 5000;     // il menu a comparsa si apre, e poi si chiude
+constexpr int TP_SETTLE_MS = 300;    // dopo il menu: l'app libera il suo flag (onPopup)
+constexpr int TP_SECOND_MS = 3000;   // un secondo avvio esce
+constexpr int TP_QUIT_MS = 5000;     // --chiudi-icona finisce
 static bool g_traySolo = false;          // --solo-icona: niente finestra né UI
 static HWND g_trayMain = nullptr;        // la finestra a cui il thread dell'icona passa il clic (scritta prima di trayStart)
-static int g_trayClicks = 0, g_trayRight = 0; // i clic arrivati all'app, e quanti con il tasto destro
+static volatile LONG g_trayClicks = 0, g_trayRight = 0; // i clic arrivati all'app, e quanti con il tasto destro (scritti dal thread dell'icona, letti da quello della prova)
 static HANDLE g_traySoloMenu = nullptr;  // il processo solo menu partito da un clic, finché è vivo: un altro clic (Invio manda due messaggi) non ne fa partire un secondo
 static HICON appTrayIcon(int) { return CopyIcon(LoadIconW(nullptr, IDI_INFORMATION)); } // una copia dell'icona di Windows, che il motore distrugge
 static const wchar_t* appTrayTip() { return ZF_NAME; }
@@ -788,8 +854,8 @@ static bool selfSpawn(const wchar_t* args, HANDLE* proc) {
 }
 
 static void appTrayClick(int x, int y, bool right) {
-    g_trayClicks++;
-    if (right) g_trayRight++;
+    InterlockedIncrement(&g_trayClicks);
+    if (right) InterlockedIncrement(&g_trayRight);
     if (!g_traySolo) { PostMessageW(g_trayMain, WM_APP_TRAY, 0, MAKELPARAM(x, y)); return; } // la finestra apre il menu: un menu per volta, popupOpen lo sa
     if (g_traySoloMenu) {
         if (WaitForSingleObject(g_traySoloMenu, 0) == WAIT_TIMEOUT) return;
@@ -802,6 +868,22 @@ static void appTrayClick(int x, int y, bool right) {
     selfSpawn(arg, &g_traySoloMenu);
 }
 
+// La finestra dell'icona di questo processo, nullptr se non c'è. trayFind prende la prima di qualunque
+// processo (un --solo-icona rimasto acceso farebbe passare la prova senza che questa icona esista)
+static HWND trayFindOwn() {
+    for (HWND w = nullptr; (w = FindWindowExW(nullptr, w, kTrayClass, nullptr)) != nullptr; ) {
+        DWORD pid = 0;
+        GetWindowThreadProcessId(w, &pid);
+        if (pid == GetCurrentProcessId()) return w;
+    }
+    return nullptr;
+}
+// Aspetta (al più ms) che la finestra dell'icona di questo processo ci sia
+static HWND trayWaitOwn(int ms) {
+    HWND w = nullptr;
+    for (int i = 0; i * TP_POLL < ms && !(w = trayFindOwn()); i++) Sleep(TP_POLL);
+    return w;
+}
 // Dove sta l'icona sullo schermo: Windows lo sa solo se c'è
 static bool trayIconRect(HWND w, RECT& r) {
     NOTIFYICONIDENTIFIER id = {};
@@ -810,12 +892,18 @@ static bool trayIconRect(HWND w, RECT& r) {
     id.uID = TRAY_ID;
     return Shell_NotifyIconGetRect(&id, &r) == S_OK;
 }
+// Aspetta (al più TP_RECT_MS) che Windows sappia dove sta l'icona
+static bool trayWaitRect(HWND w, RECT& r) {
+    bool shown = false;
+    for (int i = 0; i * TP_POLL < TP_RECT_MS && !(shown = trayIconRect(w, r)); i++) Sleep(TP_POLL);
+    return shown;
+}
 // Aspetta (al più ms) che il menu a comparsa, di questo processo o di un altro, sia visibile o non lo sia più
 static bool popupWait(bool visible, int ms) {
-    for (int i = 0; i * 20 < ms; i++) {
+    for (int i = 0; i * TP_POLL < ms; i++) {
         HWND p = FindWindowW(kPopupClass, nullptr);
         if ((p && IsWindowVisible(p)) == visible) return true;
-        Sleep(20);
+        Sleep(TP_POLL);
     }
     return false;
 }
@@ -830,12 +918,10 @@ static void trayClickSend(HWND w, int x, int y, bool right) {
 static HWND g_trayProbeMain = nullptr;
 static bool g_trayProbe = false;
 static DWORD WINAPI trayProbeThread(void*) {
-    HWND w = nullptr;
-    for (int i = 0; i < 250 && !(w = trayFind()); i++) Sleep(20); // l'icona ha un thread suo: compare quando Windows la prende
+    HWND w = trayWaitOwn(TP_FIND_MS); // quella di questo processo (trayStart è tornato con la finestra: qui di solito c'è già)
     if (!w) { hitchLog("prova icona: non compare", 0, 0); PostMessageW(g_trayProbeMain, WM_CLOSE, 0, 0); return 0; }
     RECT r = {};
-    bool shown = false;
-    for (int i = 0; i < 50 && !(shown = trayIconRect(w, r)); i++) Sleep(20);
+    bool shown = trayWaitRect(w, r);
     hitchLog("prova icona: nell'area di notifica", shown ? 1u : 0u, g_trayAddedAt);
     hitchLogCount("prova icona: lato", (unsigned)(r.right - r.left), 0);
     int x = (r.left + r.right) / 2, y = (r.top + r.bottom) / 2;
@@ -843,9 +929,9 @@ static DWORD WINAPI trayProbeThread(void*) {
         bool right = k == 0;
         double t = nowMs();
         trayClickSend(w, x, y, right);
-        bool ok = popupWait(true, 5000);
+        bool ok = popupWait(true, TP_MENU_MS);
         hitchLog(right ? "prova icona: tasto destro, menu" : "prova icona: clic, menu", ok ? 1u : 0u, nowMs() - t);
-        if (ok) { popupCloseLater(); popupWait(false, 5000); Sleep(300); } // il menu si chiude e l'app libera il suo flag (onPopup)
+        if (ok) { popupCloseLater(); popupWait(false, TP_MENU_MS); Sleep(TP_SETTLE_MS); } // il menu si chiude e l'app libera il suo flag (onPopup)
     }
     hitchLog("prova icona: richiami", g_trayClicks == 2 && g_trayRight == 1 ? 1u : 0u, 0);
     PostMessageW(g_trayProbeMain, WM_CLOSE, 0, 0);
@@ -855,9 +941,9 @@ static DWORD WINAPI trayProbeThread(void*) {
 static void trayWindowStart(bool probe) {
     g_trayMain = UI.hwnd;
     double t = nowMs();
-    bool ok = trayStart(); // torna subito: la shell la aspetta il thread dell'icona
+    bool ok = trayStart(); // torna con la finestra (circa 1 ms, misurato qui sotto): la shell la aspetta il thread dell'icona
     if (probe) hitchLog("prova icona: avvio", ok ? 1u : 0u, nowMs() - t);
-    if (!ok) { notice(L"L'icona nell'area di notifica non parte (thread)", false); return; }
+    if (!ok) { notice(L"L'icona nell'area di notifica non parte", false); return; } // il motivo (thread, mutex, finestra) è nel registro
     if (!probe) return;
     g_trayProbe = true;
     g_trayProbeMain = UI.hwnd;
@@ -869,8 +955,8 @@ static void trayWindowStart(bool probe) {
 // esce, il clic che fa partire il menu, la chiusura da un altro processo); le misure sono quelle di
 // un processo senza finestre
 static unsigned g_trayModsBefore = 0;
-static HMODULE g_trayModList[1024]; // i moduli prima dell'icona (MODULES_MAX)
-const unsigned MODULES_MAX = 1024;
+constexpr unsigned MODULES_MAX = 1024;
+static HMODULE g_trayModList[MODULES_MAX]; // i moduli prima dell'icona
 static unsigned moduleList(HMODULE* m) { // m ha MODULES_MAX posti
     DWORD need = 0;
     if (!K32EnumProcessModules(GetCurrentProcess(), m, MODULES_MAX * sizeof(HMODULE), &need)) return 0u;
@@ -899,11 +985,18 @@ static void moduleNewLog() {
         hitchLog(line, 0, 0);
     }
 }
+static DWORD g_traySoloMainThread = 0;   // il thread principale, che fa girare trayRun
+static bool g_traySoloFail = false;      // la prova ha rinunciato: il processo finisce con 1
 static DWORD WINAPI traySoloThread(void*) {
-    HWND w = nullptr;
-    for (int i = 0; i < 250 && !(w = trayFind()); i++) Sleep(20);
-    if (!w) { hitchLog("prova icona (processo): non compare", 0, 0); logFlush(); ExitProcess(1); } // trayRun non parte: nessuno chiuderebbe il processo
-    for (int i = 0; i < 100 && !g_trayAddedAt; i++) Sleep(10);
+    HWND w = trayWaitOwn(TP_FIND_MS);
+    if (!w) { // trayRun non ha una finestra: nessuno chiuderebbe il processo, che esce dal suo thread principale (WM_QUIT: trayRun torna)
+        hitchLog("prova icona (processo): non compare", 0, 0);
+        logFlush();
+        g_traySoloFail = true;
+        PostThreadMessageW(g_traySoloMainThread, WM_QUIT, 0, 0);
+        return 0;
+    }
+    for (int i = 0; i * TP_ADDED_POLL < TP_ADDED_MS && !g_trayAddedAt; i++) Sleep(TP_ADDED_POLL);
     hitchLog("prova icona (processo): pronta", g_trayAddedAt > 0 ? 1u : 0u, g_trayAddedAt); // dalla creazione del processo
     hitchLogCount("prova icona (processo): moduli prima", g_trayModsBefore, 0);
     hitchLogCount("prova icona (processo): moduli dopo", moduleCount(), 0);
@@ -917,20 +1010,53 @@ static DWORD WINAPI traySoloThread(void*) {
     HANDLE h = nullptr;
     double t = nowMs();
     if (selfSpawn(L"--solo-icona --secondo", &h)) { // ce n'è una sola: il secondo avvio esce subito, senza errori
-        DWORD wait = WaitForSingleObject(h, 3000), code = 99;
+        DWORD wait = WaitForSingleObject(h, TP_SECOND_MS), code = 99;
         GetExitCodeProcess(h, &code);
         hitchLog("prova icona (processo): secondo avvio, uscito", wait == WAIT_OBJECT_0 && code == 0 ? 1u : 0u, nowMs() - t);
         CloseHandle(h);
     } else hitchLog("prova icona (processo): secondo avvio, non parte", 0, 0);
     t = nowMs();
     trayClickSend(w, (r.left + r.right) / 2, (r.top + r.bottom) / 2, true);
-    bool ok = popupWait(true, 5000); // il menu è di un altro processo
+    bool ok = popupWait(true, TP_MENU_MS); // il menu è di un altro processo
     hitchLog("prova icona (processo): tasto destro, menu", ok ? 1u : 0u, nowMs() - t);
-    if (ok) popupWait(false, 5000); // si chiude da sé (--solo-popup)
+    if (ok) popupWait(false, TP_MENU_MS); // si chiude da sé (--solo-popup)
     if (selfSpawn(L"--chiudi-icona", &h)) { // trayQuit da un altro processo: questo finisce, e quello scrive l'esito
-        WaitForSingleObject(h, 5000);
+        WaitForSingleObject(h, TP_QUIT_MS);
         CloseHandle(h);
     } else hitchLog("prova icona (processo): --chiudi-icona non parte", 0, 0);
+    return 0;
+}
+
+// Il mutex dell'icona (D-030), in un processo senza finestre né UI: l'icona di un altro processo che sta
+// nascendo (ha il mutex e non ancora la finestra) tiene fuori trayStart; un'icona di trayStart tiene il mutex
+// finché c'è, e lo lascia con trayStop
+static bool trayMutexHeld() { // il nome è già preso da qualcuno
+    HANDLE m = CreateMutexW(nullptr, FALSE, kTrayMutex);
+    bool held = m && GetLastError() == ERROR_ALREADY_EXISTS;
+    if (m) CloseHandle(m);
+    return held;
+}
+static int trayMutexProve() {
+    bool clean = !trayFind() && !trayMutexHeld(); // senza, la prova non prova niente
+    hitchLog("prova icona (mutex): partenza pulita", clean ? 1u : 0u, 0);
+    HANDLE other = CreateMutexW(nullptr, FALSE, kTrayMutex); // il trayRun di un altro processo, che sta nascendo
+    double t = nowMs();
+    bool ok = trayStart();
+    hitchLog("prova icona (mutex): trayStart con un'icona che sta nascendo, true", ok ? 1u : 0u, nowMs() - t);
+    hitchLog("prova icona (mutex): nessuna seconda finestra", trayFindOwn() ? 0u : 1u, 0);
+    if (other) CloseHandle(other);
+    hitchLog("prova icona (mutex): mutex libero dopo", trayMutexHeld() ? 0u : 1u, 0); // il thread di trayStart non ha preso né lasciato il mutex dell'altro
+    t = nowMs();
+    ok = trayStart(); // ora tocca a noi
+    hitchLog("prova icona (mutex): trayStart, true", ok ? 1u : 0u, nowMs() - t);
+    HWND w = trayWaitOwn(TP_FIND_MS);
+    hitchLog("prova icona (mutex): finestra di questo processo", w ? 1u : 0u, 0);
+    hitchLog("prova icona (mutex): mutex preso dall'icona", trayMutexHeld() ? 1u : 0u, 0);
+    hitchLog("prova icona (mutex): secondo trayStart, true", trayStart() ? 1u : 0u, 0); // già accesa: non fa niente
+    bool stopped = trayStop();
+    hitchLog("prova icona (mutex): trayStop", stopped ? 1u : 0u, 0);
+    hitchLog("prova icona (mutex): mutex lasciato da trayStop", trayMutexHeld() ? 0u : 1u, 0);
+    logFlush();
     return 0;
 }
 
@@ -1482,7 +1608,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
     bool probe = false, light = false, noSide = false, writeProbe = false, popupProbe = false, soloPopup = false, noticeProbe = false;
     int menuProbe = 0; // --prova-menu=N: il menu con ricerca di N voci, un tasto per frame
     bool updProbe = false, updAsked = false; // --prova-aggiorna
-    bool trayWin = false, trayWinProbe = false, traySolo = false, traySecond = false, trayClose = false; // --icona, --prova-icona, --solo-icona (con --secondo), --chiudi-icona
+    bool trayWin = false, trayWinProbe = false, traySolo = false, traySecond = false, trayClose = false, trayMutexProbe = false; // --icona, --prova-icona, --solo-icona (con --secondo), --chiudi-icona, --prova-icona-mutex
     int soloX = 120, soloY = 120; // --solo-popup=x,y
     for (int i = 1; __wargv && i < __argc; i++) {
         if (!wcscmp(__wargv[i], L"--icona")) trayWin = true;
@@ -1490,6 +1616,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
         if (!wcscmp(__wargv[i], L"--solo-icona")) traySolo = true;
         if (!wcscmp(__wargv[i], L"--secondo")) traySecond = true;
         if (!wcscmp(__wargv[i], L"--chiudi-icona")) trayClose = true;
+        if (!wcscmp(__wargv[i], L"--prova-icona-mutex")) trayMutexProbe = true;
         if (!wcscmp(__wargv[i], L"--prova-aggiorna")) updProbe = true;
         if (!wcsncmp(__wargv[i], L"--aggiorna-da=", 14)) U.base = __wargv[i] + 14; // come in [z]f: un server di prova o una cartella
         if (!wcscmp(__wargv[i], L"--prova-popup")) popupProbe = true;
@@ -1515,18 +1642,23 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
         double t = nowMs();
         bool found = trayQuit();
         hitchLog("prova icona (processo): chiusa da un altro processo", found ? 1u : 0u, nowMs() - t); // aspetta l'uscita dell'altro
-        hitchLog("prova icona (processo): finestra rimasta", trayFind() ? 1u : 0u, 0);
+        hitchLog("prova icona (processo): finestra rimasta", trayFind() ? 1u : 0u, 0); // di qualunque processo: questo non ne ha, e dopo trayQuit non ne deve restare nessuna
         logFlush();
         return found ? 0 : 1;
     }
+    if (trayMutexProbe) return trayMutexProve();
     if (traySolo) { // --solo-icona: prima di tutto il resto, come il launcher di [z]f: niente tema, Direct3D, thread di lavoro
         g_traySolo = true;
         g_trayModsBefore = moduleList(g_trayModList);
         if (!traySecond) { // il secondo avvio (--secondo) non prova niente: deve solo uscire
+            MSG q;
+            PeekMessageW(&q, nullptr, WM_USER, WM_USER, PM_NOREMOVE); // la coda di questo thread c'è già: il thread di prova può mandarle WM_QUIT
+            g_traySoloMainThread = GetCurrentThreadId();
             HANDLE th = CreateThread(nullptr, 0, traySoloThread, nullptr, 0, nullptr);
             if (th) CloseHandle(th);
         }
-        return trayRun();
+        int r = trayRun();
+        return g_traySoloFail ? 1 : r;
     }
     d3dPreloadStart();
     enableDpiAwareness();
@@ -1562,9 +1694,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
     UI.inst = inst;
     UI.stMain = winAgeMs();
 
-    HDC sdc = GetDC(nullptr);
-    float sys = GetDeviceCaps(sdc, LOGPIXELSX) / 96.0f;
-    ReleaseDC(nullptr, sdc);
+    float sys = scaleSystem(); // il DPI del sistema, o --scala=<n>
     UI.hwnd = CreateWindowExW(0, ZF_ID, ZF_NAME, WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN, CW_USEDEFAULT, CW_USEDEFAULT,
                               (int)(ui::WINDOW_W * sys), (int)(ui::WINDOW_H * sys), nullptr, nullptr, inst, nullptr);
     if (!UI.hwnd) return 1;
@@ -1573,7 +1703,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
     themeWindow(UI.hwnd);
     UI.viewWnd = createView(UI.hwnd);
     InterlockedExchangePointer(&g_mainHwnd, UI.hwnd); // l'avvio ibrido: WARP, poi la GPU
-    UI.scale = GetDpiForWindow(UI.hwnd) / 96.0f;
+    UI.scale = scaleInitial(UI.hwnd);
     std::unique_ptr<RowsLoad> L(new RowsLoad{ UI.hwnd });
     if (!workStart<rowsLoadRun>(L)) { M.loaded = true; tableSelReset(M, ROWS); } // senza thread: subito
     std::unique_ptr<Tick> tick(new Tick{ UI.hwnd });
@@ -1719,7 +1849,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
     double stopAt = nowMs();
     bool stopped = trayStop(); // l'icona si toglie con la finestra, a fine processo: aspetta NIM_DELETE
     // Che l'icona sparisca dall'area di notifica Windows non lo dice una volta tolta la finestra: lo vede a occhio chi prova (da-verificare.md)
-    if (g_trayProbe) hitchLog("prova icona: finestra tolta alla chiusura", stopped && !trayFind() ? 1u : 0u, nowMs() - stopAt);
+    if (g_trayProbe) hitchLog("prova icona: finestra tolta alla chiusura", stopped && !trayFindOwn() ? 1u : 0u, nowMs() - stopAt);
     coreStateFree();
     stateDelete(t_mini);
     t_ui = nullptr;

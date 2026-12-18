@@ -118,6 +118,22 @@ così i bordi cadono su pixel interi.
   `ZF_WINDOW_W`, `ZF_WINDOW_H`, `ZF_WINDOW_MIN_W`, `ZF_WINDOW_MIN_H` (in pixel a scala 100%).
 - **Immagini ridotte:** per punti, come glifi e icone; un'app che le vuole morbide scrive
   `ZF_IMG_LINEAR` nel suo `id.h` (campionamento lineare di anteprima e miniature, `core/gfx.cpp`).
+- **Dove sta la scala** (`UI.scale`, per finestra): viene dal DPI del monitor, `scaleInitial` alla
+  creazione (`core/avvio.cpp`) e `WM_DPICHANGED` (`core/loop.cpp`) dopo; `px()` la usa per ogni misura,
+  `fontCreate` e `iconSetScaled` per il testo e le icone della shell (16 px a 100%, 28 a 175%, 36 a
+  225%), e la cornice (`core/chrome.cpp`) è nostra, quindi la segue. Prima della finestra, per
+  misurarla, `scaleSystem` (il DPI del sistema).
+- **Scala forzata** (`--scala=<n>`): `scaleForced()` (`core/avvio.cpp`) dà la scala della riga di
+  comando, da `SCALE_FORCED_MIN` a `SCALE_FORCED_MAX` (1,0–3,0, la virgola vale come il punto), 0 se
+  manca; letta una volta sola, in ogni build del motore. Con lei `scaleInitial`, `scaleSystem` e la scala
+  dei popup (`popupScale`) la danno al posto del DPI, e `WM_DPICHANGED` non cambia `UI.scale`: una
+  finestra spostata su un altro schermo resta a quella scala (il `SetWindowPos` col rettangolo suggerito
+  da Windows resta, ma con i minimi alla scala forzata). Fuori dai limiti o non un numero: ignorata, e
+  nel registro «--scala ignorata». F12 dice «scala forzata».
+- **Perché e che cosa non copre:** serve alle prove, perché a DPI 96 l'aspetto a 175% si fotografa con
+  `prove/finestra-prova.py` (`WM_DPICHANGED` porta un puntatore a `RECT` che da un altro processo non si
+  può mandare). Non copre ciò che disegna Windows (menu della shell, dialoghi, ombra di DWM, bordo della
+  finestra): resta a 96. Se un'app la vuole solo nelle build di prova lo decide lei.
 - **Margine orizzontale dei contenuti:** `PAD_X` (12).
 - **Barre d'accento** (cursore, scheda attiva, barra d'uso): `EDGE` (2).
 - **Linee e bordi:** 1 px, anche ad alta risoluzione.
@@ -402,12 +418,14 @@ Se serve un componente nuovo, prima si guarda se uno esistente basta con una pic
     all'angolo). Cresce verso l'alto: il bordo in basso non si muove. Larga quanto l'avviso più largo,
     fra `POPNOTICE_W_MIN` e `POPNOTICE_W_MAX` (220 e 420); al massimo `POPNOTICE_ROWS` (5) righe, oltre le
     quali sparisce la più vecchia. Ogni riga scade per conto suo; senza più righe la finestra si chiude;
-  - **mouse:** finché il mouse è sulla finestra nessun avviso scade, e il tempo passato sopra non conta
-    (a mouse uscito ognuno ha ancora il suo tempo; l'uscita si vede entro `POPNOTICE_POLL`, 100 ms). La
-    riga sotto il mouse si accende come la voce di un menu (`drawPanelItem`, con la dissolvenza di sempre,
-    che segue `animazioni`); **un clic sinistro la toglie**, e un secondo clic entro il tempo del doppio
-    clic di Windows non fa niente (non toglie l'avviso che è sceso sotto il mouse). Gli altri pulsanti non
-    fanno niente;
+  - **mouse sopra:** finché il mouse è sulla finestra nessun avviso scade, e il tempo passato sopra
+    non conta (a mouse uscito ognuno ha ancora il suo tempo: l'uscita è contata al momento in cui
+    avviene; se la finestra si sposta sotto il mouse fermo, si vede entro `POPNOTICE_POLL`, 100 ms).
+    La riga sotto il mouse si accende come la voce di un menu (`drawPanelItem`, con la dissolvenza
+    di sempre, che segue `animazioni`);
+  - **il clic:** **un clic sinistro toglie la riga**, uno per clic; solo il secondo clic di un
+    doppio clic di Windows sulla stessa riga non fa niente (non toglie l'avviso che è sceso sotto il
+    mouse). Gli altri pulsanti non fanno niente;
   - **la riga:** alta quanto il testo più `POPNOTICE_ROW_PAD` (10), con `GAP_S` sopra la prima e sotto
     l'ultima; il testo comincia a `PAD_X`. La finestra non ha il pannello F12: la misura è nel registro;
   - **chi lo chiede:** un thread qualsiasi, anche quello dell'interfaccia: `popupNoticeShow` mette la
@@ -422,7 +440,8 @@ Se serve un componente nuovo, prima si guarda se uno esistente basta con una pic
   finestra, o accanto alle sue finestre; il suo menu è il menu a comparsa (sopra). Comune a ogni app che
   la usa, così il gesto è lo stesso:
   - **l'icona e il tooltip** li dà l'app: l'icona piccola dell'exe alla misura dello schermo e il
-    nome dell'app. Una per processo, e si toglie (`NIM_DELETE`) quando l'app la ferma o il processo finisce;
+    nome dell'app. Una per app e per sessione (se un altro processo ha già l'icona, non se ne fa una seconda),
+    e si toglie (`NIM_DELETE`) quando l'app la ferma o il processo finisce;
   - **il gesto:** il clic sinistro, il tasto destro e la tastiera (Invio sull'icona) arrivano all'app con il
     punto dello schermo dell'icona (dove l'utente ha cliccato, con la scala di quello schermo): di solito
     aprono il menu a comparsa, e un secondo clic, o Invio che manda due messaggi, non ne apre un secondo
@@ -431,8 +450,9 @@ Se serve un componente nuovo, prima si guarda se uno esistente basta con una pic
     solo l'icona, e il menu a un gesto dell'utente;
   - **sempre presente:** se Explorer si riavvia l'icona si rimette da sola; se all'accesso l'area di notifica
     non è ancora pronta riprova ogni 3 s, al massimo 20 volte, poi rinuncia senza avvisi;
-  - **leggera:** un processo che tiene solo l'icona (`trayRun`) non carica tema, Direct3D né thread di lavoro;
-    le misure sono nell'ARCHITETTURA.
+  - **leggera:** un processo che tiene solo l'icona (`trayRun`) non avvia tema, Direct3D né thread di lavoro;
+    se la DLL di Direct3D è a caricamento ritardato nemmeno si carica (da misurare nel processo dell'app); le
+    misure sono nell'ARCHITETTURA.
 - **Tooltip:**
   - pannello `C_MENU`: titolo in `C_TEXT`, se serve su più righe; poi coppie etichetta (`C_DIM`) / valore (`C_TEXT`); le note senza etichetta in `C_DIM`;
   - larghezza massima `TIP_MAX_W` (520).

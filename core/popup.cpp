@@ -103,6 +103,7 @@ static void popupFrame(HWND hwnd) {
 
 // La scala del monitor dove sta la finestra (creata nel punto del clic: lo schermo giusto)
 static float popupScale(HWND hwnd) {
+    if (scaleForced() > 0) return scaleForced(); // --scala: anche il menu e l'avviso a comparsa (core/avvio.cpp)
     typedef UINT(WINAPI * PFN)(HWND);
     static PFN get = (PFN)GetProcAddress(GetModuleHandleW(L"user32.dll"), "GetDpiForWindow");
     if (get) return get(hwnd) / 96.0f;
@@ -309,7 +310,8 @@ struct PopupNoticeState : UiState {
     double last = 0;             // nowMs() dell'ultimo giro (popupNoticeTick): il tempo che il mouse sopra ha fermato
     int placedX = 0, placedY = 0, placedW = 0, placedH = 0; // dove l'ho messa l'ultima volta (SetWindowPos solo se cambia)
     bool relayout = true;        // gli avvisi sono cambiati: misure e posto da rifare (non a ogni movimento del mouse)
-    double lastClick = -1e9;     // nowMs() dell'ultimo clic che ha tolto un avviso: un doppio clic non ne toglie due
+    double lastClick = -1e9;     // nowMs() dell'ultimo clic che ha tolto un avviso...
+    POINT lastClickPt = {};      // ...e il suo punto dello schermo (la finestra si sposta quando un avviso se ne va): il secondo clic di un doppio clic sullo stesso punto non ne toglie un altro
 };
 static PopupNoticeState& noticeState() { return *static_cast<PopupNoticeState*>(t_ui); }
 
@@ -354,9 +356,9 @@ static void popupNoticeTake() {
 // Dove sta e quanto è grande: larga quanto l'avviso più largo (fra POPNOTICE_W_MIN e POPNOTICE_W_MAX),
 // alta quanto le sue righe, con l'angolo in basso a destra a ui::POPNOTICE_MARGIN dall'area di lavoro
 // dello schermo principale. Cresce verso l'alto: il bordo in basso non si muove
-static void popupNoticePlace() {
+static bool popupNoticePlace() {
     PopupNoticeState& s = noticeState();
-    if (!s.relayout) return;
+    if (!s.relayout) return false;
     s.relayout = false;
     float tw = 0;
     for (const Notice& n : s.notices) {
@@ -369,10 +371,11 @@ static void popupNoticePlace() {
     GetMonitorInfoW(MonitorFromPoint(POINT{ 0, 0 }, MONITOR_DEFAULTTOPRIMARY), &mi);
     int m = (int)ceilf(px(ui::POPNOTICE_MARGIN));
     int x = mi.rcWork.right - m - w, y = mi.rcWork.bottom - m - h;
-    if (x == s.placedX && y == s.placedY && w == s.placedW && h == s.placedH) return;
+    if (x == s.placedX && y == s.placedY && w == s.placedW && h == s.placedH) return false;
     s.placedX = x; s.placedY = y; s.placedW = w; s.placedH = h;
     SetWindowPos(UI.hwnd, HWND_TOPMOST, x, y, w, h, SWP_NOACTIVATE);
     UI.dirty = true;
+    return true;
 }
 
 // Un giro: il mouse è sopra o no, scadono gli avvisi (se il mouse è sopra, nessuno: il tempo passato sopra
@@ -387,9 +390,15 @@ static void popupNoticeTick() {
         for (Notice& n : s.notices) n.until += d;
     }
     s.last = now;
-    POINT c;
+    POINT c = { INT_MIN, INT_MIN }; // se GetCursorPos fallisce (desktop bloccato, richiesta UAC): fuori da ogni finestra, gli avvisi scadono
     GetCursorPos(&c);
-    s.hover = WindowFromPoint(c) == UI.hwnd; // la figlia della swapchain è trasparente al mouse (viewProc)
+    // Il punto è dentro la finestra: non WindowFromPoint, che a quanto si deduce (non misurato) chiede
+    // (WM_NCHITTEST) alle finestre sotto il mouse, anche di altri processi, e qui non c'è niente da aspettare.
+    // La finestra è sempre sopra, quindi sotto il mouse c'è lei; solo un'altra finestra "sempre sopra"
+    // potrebbe coprirla, e allora gli avvisi restano finché il mouse è in quell'angolo: il lato sicuro,
+    // nessun avviso non letto sparisce
+    auto inside = [&]() { RECT wr; GetWindowRect(UI.hwnd, &wr); return PtInRect(&wr, c) != 0; };
+    s.hover = inside();
     if (!s.hover) {
         size_t before = s.notices.size();
         s.notices.erase(std::remove_if(s.notices.begin(), s.notices.end(), [now](const Notice& n) { return n.until <= now; }), s.notices.end());
@@ -401,7 +410,9 @@ static void popupNoticeTick() {
         PostMessageW(UI.hwnd, WM_CLOSE, 0, 0);
         return;
     }
-    popupNoticePlace();
+    // Se la finestra si è accorciata o spostata, il mouse può non essere più sopra: lo si decide qui, non al giro
+    // dopo, che altrimenti sommerebbe fino a POPNOTICE_POLL di tempo «sopra» a tutti gli avvisi
+    if (popupNoticePlace()) s.hover = inside();
     int hot = -1;
     if (s.hover) {
         ScreenToClient(UI.hwnd, &c);
@@ -459,19 +470,33 @@ static LRESULT CALLBACK popupNoticeProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM l
         UI.dirty = true;
         if (G.swap && LOWORD(lp) > 0) render(); // cresce o si accorcia a finestra visibile: il frame col posto nuovo subito, senza un fondo vuoto (come uiWndProc)
         return 0;
-    case WM_MOUSEMOVE: // il mouse è entrato o si muove: la riga sotto e il tempo fermo
+    case WM_MOUSEMOVE: { // il mouse è entrato o si muove: la riga sotto e il tempo fermo
+        if (!UI.trackingMouse) { // l'uscita arriva come WM_MOUSELEAVE, subito: il tempo passato sopra si conta fino a lì, non fino al giro dopo
+            TRACKMOUSEEVENT te = { sizeof(te), TME_LEAVE, hwnd, 0 };
+            UI.trackingMouse = TrackMouseEvent(&te) != 0;
+        }
+        popupNoticeTick();
+        return 0;
+    }
+    case WM_MOUSELEAVE:
+        UI.trackingMouse = false;
         popupNoticeTick();
         return 0;
     case WM_LBUTTONDOWN: { // un clic toglie l'avviso sotto il mouse
         PopupNoticeState& s = noticeState();
         double now = nowMs();
-        // Il secondo clic di un doppio clic (la classe non ha CS_DBLCLKS) non deve togliere l'avviso che è
-        // sceso sotto il mouse: uno non letto
-        if (now - s.lastClick < (double)GetDoubleClickTime()) return 0;
+        POINT pt = { GET_X_LPARAM(lp), GET_Y_LPARAM(lp) };
+        ClientToScreen(hwnd, &pt); // prima di togliere: la finestra si sposta
+        // Il secondo clic di un doppio clic (la classe non ha CS_DBLCLKS) sulla stessa riga non deve togliere
+        // l'avviso che è sceso sotto il mouse: uno non letto. Per questo la tolleranza in verticale è mezza
+        // riga e non il rettangolo del doppio clic (qualche pixel): un mouse che si sposta di poco resta sulla
+        // stessa riga. Un'altra riga è un altro clic, e toglie quella che c'è lì: uno per clic
+        if (clickRepeats(s.lastClick, s.lastClickPt, pt, GetSystemMetrics(SM_CXDOUBLECLK) / 2, (int)(popupNoticeRowH() * 0.5f) - 1)) return 0;
         int i = (int)(((float)GET_Y_LPARAM(lp) - px(ui::GAP_S)) / popupNoticeRowH());
         if (GET_Y_LPARAM(lp) >= px(ui::GAP_S) && i >= 0 && i < (int)s.notices.size()) {
             s.notices.erase(s.notices.begin() + i);
             s.lastClick = now;
+            s.lastClickPt = pt;
             s.fade = HoverFade();
             s.hot = -1;
             s.relayout = true;
@@ -722,23 +747,43 @@ static DWORD WINAPI popupNoticeThread(void*) {
     req.t0 = nowMs();
     bool start;
     HWND h;
+    size_t mine; // il posto della mia richiesta in coda
     {
         NoticeLock lock;
+        mine = g_noticePending.size();
+        start = !g_noticeRunning;
+        // Un thread che parte ora prende anche le richieste rimaste in coda da un tentativo fallito: il loro t0 è
+        // vecchio e «primo frame» nel registro darebbe una falsa lentezza
+        if (start) for (PopupNoticeReq& r : g_noticePending) r.t0 = req.t0;
         g_noticePending.push_back(std::move(req));
         h = g_noticeHwnd;
-        start = !g_noticeRunning;
         g_noticeRunning = true;
     }
     if (start) {
         HANDLE t = CreateThread(nullptr, 0, popupNoticeThread, nullptr, 0, nullptr);
         if (!t) {
             DWORD err = GetLastError();
+            bool others;
             {
+                // Senza thread nessuno toglie dalla coda: il mio posto è ancora quello. Le richieste che gli
+                // altri thread hanno messo dopo la mia (g_noticeRunning era già vero) restano: chi le ha chieste
+                // si è sentito rispondere true. Se ce ne sono, g_noticeRunning resta vero e un secondo tentativo
+                // fa partire il thread per loro; se fallisce anche quello restano in coda per il prossimo avviso
                 NoticeLock lock;
-                g_noticePending.clear();
-                g_noticeRunning = false;
+                if (mine < g_noticePending.size()) g_noticePending.erase(g_noticePending.begin() + mine);
+                others = !g_noticePending.empty();
+                if (!others) g_noticeRunning = false;
             }
             hitchLog("avviso a comparsa: non parte (thread)", err, 0); // fuori dal lock: la riga può avviare il thread del registro
+            if (others) {
+                HANDLE t2 = CreateThread(nullptr, 0, popupNoticeThread, nullptr, 0, nullptr);
+                if (t2) {
+                    CloseHandle(t2);
+                } else {
+                    NoticeLock lock;
+                    g_noticeRunning = false;
+                }
+            }
             return false;
         }
         CloseHandle(t);

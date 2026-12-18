@@ -181,6 +181,10 @@ struct UiState {
 static thread_local UiState* t_ui = nullptr;
 #define UI ZF_WIN(t_ui, "UI")
 
+// La scala forzata con --scala=<n> (core/avvio.cpp, prompt 135), 0 se non c'è: loop.cpp e stats.cpp
+// vengono prima di avvio.cpp
+[[maybe_unused]] static float scaleForced(); // maybe_unused: un programma di prova che include ui.h senza avvio.cpp, per zig
+
 // Misura del tema (px a scala 100%) → pixel interi alla scala DPI corrente
 static inline float px(float v) { return floorf(v * UI.scale); }
 

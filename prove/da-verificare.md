@@ -25,7 +25,6 @@ un altro processo); `build.bat motore` senza avvisi (MSVC e zig). I messaggi non
   nessuna icona fantasma). La prova automatica vede solo che la finestra dell'icona non c'è più.
 - [ ] Riavviare Explorer con l'icona accesa: l'icona torna da sola (`TaskbarCreated`).
 - [ ] Con più schermi, l'icona nell'area dell'altro schermo: il menu si apre nello schermo del clic.
-- [ ] A 175% (il monitor di Zyruel): l'icona piccola è nitida e il menu si apre nel punto del clic.
 
 ## Il launcher nel menu a comparsa del motore (prompt 127, z-f-dev, dicembre 2026)
 
@@ -80,17 +79,21 @@ una scheda (15), build MSVC e zig senza avvisi.
 Provato il 18/12 da Claude con `--prova-avviso` (un thread guarda la finestra) a 100%: il fuoco non
 cambia, `WS_EX_NOACTIVATE`, a 16 px dall'angolo in basso a destra, 35 px con un avviso e 62 con due col
 bordo in basso fermo, un clic (messaggio) toglie la prima riga, sparisce 4,6 s dopo il primo; foto
-dell'angolo con i due avvisi; `build.bat motore` senza avvisi (MSVC e zig).
+dell'angolo con i due avvisi; `build.bat motore` senza avvisi (MSVC e zig). Il 18/12 (prompt 133) anche:
+due clic ravvicinati (sullo stesso punto il secondo non fa niente, su un altro toglie un'altra riga), la
+foto dell'angolo con due avvisi uguale a prima, e col cursore vero sopra l'avviso per 6 s (oltre la sua
+scadenza) resta visibile e a cursore uscito sparisce dopo 3,75 s.
 
-- [ ] Col mouse vero sopra la finestra (Ctrl+N nel programma minimo e poi il mouse sull'avviso): non
-  scade finché il mouse sta sopra, la riga si accende, e a mouse uscito scade (il mouse vero non si
-  manda con i messaggi: `WindowFromPoint` guarda il cursore).
-- [ ] Un clic vero sulla riga la toglie, e un doppio clic ne toglie una sola.
+- [ ] Col mouse vero, a mano: la riga sotto il mouse si accende (Ctrl+N nel programma minimo, il mouse
+  sull'avviso). Il tempo passato sopra senza i 100 ms in più o in meno del giro del timer non si
+  misura a questa precisione: il motore guarda dov'è il cursore (`GetCursorPos`) e l'uscita arriva da
+  `WM_MOUSELEAVE`.
+- [ ] Un clic vero sulla riga la toglie; un doppio clic sulla stessa riga ne toglie una sola; due clic
+  veloci su due righe diverse ne tolgono due.
 - [ ] Il fuoco: scrivere in un'altra finestra (il Blocco note, per esempio) mentre l'avviso compare:
   il testo continua a entrare e l'avviso non prende la tastiera.
 - [ ] Cinque o sei avvisi di fila (Ctrl+N tenuto premuto un momento, o più colpi): al massimo cinque righe,
   la più vecchia sparisce, la finestra cresce verso l'alto senza un lampo del fondo.
-- [ ] A 175% (il monitor di Zyruel): la distanza dall'angolo, l'altezza delle righe e la larghezza.
 
 ## ⚙ in fondo alla barra laterale e la banda (motore-minimo, dicembre 2026)
 
