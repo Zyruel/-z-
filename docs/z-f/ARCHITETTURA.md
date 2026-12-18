@@ -3877,8 +3877,9 @@ aggiornamento").
 - **La copia di prima e la pulizia:** `updCleanRun` toglie `z-f.old*.exe` e `z-f.nuovo*.exe` dalla
   cartella dei dati (uno ancora tenuto aperto da un'altra finestra non si cancella). Con la cartella
   dei dati su un altro volume la copia di prima resta accanto all'exe con un altro nome (un exe in uso
-  non si sposta su un altro volume): il primo avvio dopo lo scambio non la può cancellare e il
-  "Aggiornato a …" dice che si cancella a mano.
+  non si sposta su un altro volume): il primo avvio dopo lo scambio non la può cancellare e al posto
+  del "Aggiornato a …" l'avviso dice "Togli la copia di prima accanto all'exe" (la riga è di circa 40
+  caratteri: una frase più lunga si taglia).
 - **Quando non scambia:** se la cartella non è scrivibile per altri motivi che i permessi, o la Release
   non ha l'exe firmato,
   l'avviso dice che c'è una versione nuova e un clic apre la sua pagina. Mai su un exe in rete né

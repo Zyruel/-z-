@@ -1087,9 +1087,9 @@ static void updOnTimer() { // ogni tanto: un giorno dopo l'ultimo controllo se n
 
 // left (wParam): la copia di prima è rimasta nella cartella dell'exe, che è protetta (updCleanRun)
 static void onUpdClean(WPARAM left) {
-    std::wstring text = L"Aggiornato a " ZF_NAME L" " ZF_VERSION;
-    if (left) text += L". La copia di prima è rimasta accanto all'exe: si cancella a mano, con i diritti di amministratore";
-    notice(text, true);
+    // L'avviso sta in una riga di circa 40 caratteri e dura pochi secondi: con la copia rimasta dice solo
+    // quella (che l'app si è aggiornata lo mostra già il riavvio); non c'è posto per «con i diritti di amministratore»
+    notice(left ? std::wstring(L"Togli la copia di prima accanto all'exe") : L"Aggiornato a " ZF_NAME L" " ZF_VERSION, true);
 }
 
 // --- disegno --------------------------------------------------------------------------------
