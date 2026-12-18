@@ -57,7 +57,10 @@ dice dove).
     Un'app unisce `dev-core` nel suo ramo e lì si adatta;
   - la cartella principale `Projects\-z-` sta su `dev`, il punto d'incontro: lì vivono la coda dei
     prompt, le skill, gli hook, `CLAUDE.md` e `docs/README.md`, e lì un prompt si apre, va in corso
-    e si chiude (commit "Coda: …"). Il codice e i documenti della sua area (ARCHITETTURA, NOVITA, il
+    e si chiude (commit "Coda: …"). **Il commit alla chiusura:** `/zw:close` di un prompt della
+    coda, con le prove e `/controllo` passati, committa senza chiedere sul ramo dell'area e la
+    "Coda:" su `dev`; il push resta su richiesta di Zyruel (nella 1.0.0-beta.14 61 messaggi su 325
+    chiedevano un commit, nessuno rifiutato; due push sì). Il codice e i documenti della sua area (ARCHITETTURA, NOVITA, il
     DESIGN dell'app, le prove da verificare) vanno sul ramo dell'area, nella sua copia; una sessione
     comincia lì con `git merge dev` se `dev` è avanti;
   - su `dev` il codice entra solo con un'unione (`.githooks/pre-commit` lo controlla): il ramo di
@@ -105,7 +108,12 @@ dice dove).
   - i pannelli sovrapposti: `panelEnter` (dissolvenza d'ingresso) e `drawPanel` (ombra, fondo,
     contorno), in `core/draw.cpp`: ogni pannello nuovo passa da lì;
   - il menu (`menuAdd`, `menuPlace`, `core/menu.cpp`), anche per gli elenchi che scorrono, con le
-    voci a spunta che non lo chiudono (`MenuItem::keep`);
+    voci a spunta che non lo chiudono (`MenuItem::keep`), e con la casella di ricerca per gli elenchi
+    lunghi (`menu.search = true` prima di `menuPlace`, `menuChar`, `appMenuQuery`: DESIGN comune);
+  - l'icona nell'area di notifica (`core/tray.cpp`, facoltativo): `trayRun` per un processo con la sola
+    icona, `trayStart`/`trayStop` (thread suo) per un'app con le finestre, `trayFind`/`trayQuit` da un
+    altro processo; l'app dà `appTrayIcon`, `appTrayTip`, `appTrayClick` (di solito il menu a comparsa,
+    `core/popup.cpp`): non si riscrive in un'app (DESIGN comune §7);
   - le voci e la barra di scorrimento degli elenchi nei pannelli (`drawPanelItem`,
     `drawPanelScroll`), la stessa barra in orizzontale (`drawPanelScrollH`) e il suo cursore per il
     mouse (`panelThumb`), in `core/draw.cpp`;
@@ -132,7 +140,10 @@ dice dove).
     `sidebarHoverSet`, il bordo con il gesto dei bordi della tabella (`sidebarEdgeAt`,
     `sidebarChosen`/`sidebarShown`/`sidebarWidthSet`, `sidebarEdgeReset`), il disegno con
     `sidebarDrawBegin`, `sidebarSection`, `sidebarRow` (testo a destra, barra d'uso, ciò che l'app
-    aggiunge in un lambda), `sidebarNote`; il contenuto e l'hit test sono dell'app;
+    aggiunge in un lambda), `sidebarNote`; le opzioni (⚙ in basso a sinistra, regola della suite:
+    barra in fondo e, a barra nascosta, banda): `sidebarLayout(…, opts)`, `sidebarOptionsAt`/
+    `sidebarOptionsHover`, `sidebarFootDraw`, il tooltip `sidebarTipOptions`; il contenuto, l'hit
+    test e il clic su ⚙ sono dell'app;
   - il tooltip (`core/tooltip.cpp`): a ogni movimento del mouse `tipAllowed`, poi l'elemento sotto
     il mouse a `tipTrack` (ritardo, comparsa veloce tra elementi vicini); il contenuto con `tipRow`;
     quelli della tabella con `tableTipHeadAt` (titolo e imbuto di una colonna), `tableTipSort`,
@@ -158,8 +169,8 @@ dice dove).
     che sta sotto il pannello lo dice `statsCovers`;
   - l'avvio di una finestra (`core/avvio.cpp`): `enableDpiAwareness`, `d3dPreloadStart`,
     `winClassRegister`, `winShowFirst` con `startShow` (compare senza attivarsi, `loopStep` la attiva
-    dopo il primo frame), `firstWait` per le prime letture (`FIRST_WAIT`), `probeQuantile` per
-    `--prova-avvio`;
+    dopo il primo frame), `firstWait` per le prime letture (`FIRST_WAIT`), `probeQuantile` e
+    `probeFirstFrameLog` («primo frame», dal `main`) per `--prova-avvio`;
   - la cornice (`core/chrome.cpp`): area non client, – □ ×, menu di sistema, icona della finestra;
     i punti della barra del titolo che sono dell'app li dice `appTitleHit`;
   - le finestre del processo (`core/windows.cpp`): `winsEach`, le impostazioni alle altre con
@@ -256,8 +267,21 @@ correzioni e plugin in una sessione sola hanno dato 46 giri oltre 400k, gli unic
 Una domanda di Zyruel sul modo di lavorare (sessioni, fasi, ordine) ha sempre una risposta scritta
 prima di ripresentare il piano.
 
+**Le sessioni figlie** (avviate da un'altra sessione; il brief lo ripete): non possono cambiare
+`.claude/` della cartella principale (skill, hook, impostazioni), quindi scrivono la modifica
+esatta (file, testo vecchio, testo nuovo) nel resoconto finale e la applica la sessione madre;
+una decisione presa in una figlia si scrive e si toglie dalla lista "Per Zyruel" del piano; a
+lavoro finito, committato e senza nulla in sospeso, la figlia si archivia da sola (permesso di
+Zyruel). Nella 1.0.0-beta.14: 9 modifiche a `.claude/` rifiutate in 5 sessioni figlie, una
+sessione in più per due righe di `/prova`, circa 24 messaggi di Zyruel per instradare e
+archiviare, una decisione chiesta due volte.
+
 Dopo:
 - misurare e controllare il log (`/prova`);
+- le prove nuove le fa la sessione, prima di `/zw:close`, con `prove/finestra-prova.py` (`/prova`
+  §8): in `prove\da-verificare.md` restano scritte solo quelle che i messaggi non possono fare, e
+  un difetto trovato va in `da-sistemare.md` (nella 1.0.0-beta.14 il file è passato da 174 a 255
+  voci aperte, con una sola sessione di prove);
 - aggiornare `docs/z-f/ARCHITETTURA.md` (funzione, misure, tabella dei moduli), `NOVITA.md` (sezione della
   versione in corso, nella sua parte: Novità, Ottimizzazioni o Correzioni) e il DESIGN (comune o dell'app); il README solo se cambia qualcosa per chi usa [z]f (elenco
   "Cosa sa fare", scorciatoie), restando breve;

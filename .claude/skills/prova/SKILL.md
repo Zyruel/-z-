@@ -43,7 +43,10 @@ altri script di `prove\` (sezione 3) e le voci normali del registro (sezione 6).
     del registro `build\z-motore-minimo-log.txt`. Gli shader li genera nella copia di lavoro.
     A schermo: `Start-Process build\motore-minimo.exe -WindowStyle Minimized -PassThru` dà il PID,
     e `finestra-prova.py` (sezione 4) accetta anche la classe `z-motore-minimo` (dal 093, su
-    `dev-core` finché non si unisce).
+    `dev-core` finché non si unisce). `build\motore-minimo.exe --prova-scrittura` (senza finestra,
+    dal 118) salva `impostazioni.txt` in `%APPDATA%\z-motore-minimo` e chiude: con il file in sola
+    lettura (`(Get-Item $f).IsReadOnly = $true`) il registro ha "impostazioni.txt non scritto"
+    con il codice di Windows (0x0005), con il file scrivibile nessuna riga; poi si toglie il file.
 - **Deve uscire senza avvisi.** Attenzione a C4244 (int → float), che zig non segnala. L'uscita
   normale è solo `z-f.cpp`, una riga vuota e `Fatto: …`.
 - **Gli eseguibili:**
@@ -281,7 +284,21 @@ altri script di `prove\` (sezione 3) e le voci normali del registro (sezione 6).
   `%LOCALAPPDATA%\Temp\z-f-prova\riquadri-*.png`;
 - `istanza.bat`: istanza unica e `/select`;
 - `memoria.ps1 -Ids <pid>[,<pid>…]`: working set, memoria privata, memoria GPU, thread e handle
-  di ogni PID (da Bash: `powershell -NoProfile -File prove/memoria.ps1 -Ids <pid>,<pid>`);
+  di ogni PID (da Bash: `powershell -NoProfile -File prove/memoria.ps1 -Ids <pid>,<pid>`). Nel
+  tempo, in sola lettura anche su un [z]f aperto (112): `-Every 1 -For 600 -Csv <file>` scrive ogni
+  secondo working set privato (la colonna Memoria di [z]t: 21 MB a riposo contro 75 di privata),
+  working set, privata, GPU, CPU (un core = 100; il Task Manager divide per i processori logici),
+  thread e handle; `-Soglia <MB>` stampa i salti. Un campione costa 0,8 s: un picco di meno di un
+  secondo non si vede, si cerca con un ciclo a 50 ms come `dirsize-profondo.py`. Il CSV si legge con
+  `python -I -X utf8` (`csv.DictReader`), non a occhio; per un [z]f in uso si prende il PID con
+  `Get-Process`, non lo si chiude;
+- `dirsize-profondo.py [livelli]` (112): `z-f-dev` ridotta a icona su un albero di 3000 livelli
+  (`\\?\`, sotto `%LOCALAPPDATA%\Temp\z-f-prova\profondo112`), F5, picco di memoria privata e di
+  handle ogni 20 ms; esce con 1 se supera di 40 MB quella di prima (era +199 MB). Toglie l'albero.
+  `dirsize-ricontare.py [secondi]`: un file che cambia ogni 5 s nella cartella aperta, F12
+  fotografato all'inizio, alla fine, dopo un ingresso e dopo F5: "N cartelle" della riga
+  "dimensione cartelle (thread)" deve restare 5, poi 10 e 15. Un picco di memoria che dura meno
+  di un campione di `memoria.ps1` si cerca prima con `Get-Process` a 50 ms (`.Refresh()`);
 - `cattura.ps1 <x> <y> <larghezza> <altezza> <file.png> [-colori]`: una zona dello schermo coi
   pixel veri (coordinate dello screenshot dello strumento), per i colori che lo screenshot
   schiarisce (sezione 4, tema chiaro); con `-colori` stampa anche i colori della zona, i più
@@ -294,12 +311,15 @@ altri script di `prove\` (sezione 3) e le voci normali del registro (sezione 6).
 - `avvio.bat [volte] [exe]`: tempi di avvio con `--prova-avvio` (nel registro "prova avvio:
   contenuto", "primo fuoco", "icone", cioè la prima icona vera al posto dei segnaposto, e "icona
   fin.", l'icona della finestra con la misura grande nel codice; poi 120 frame di seguito, "frame"
-  e "frame 90%", il tempo CPU di un frame senza schermo né F12; la finestra si chiude dopo i frame;
+  e "frame 90%", il tempo trascorso di un frame senza schermo né F12; la finestra si chiude dopo i frame;
   predefiniti 10 volte e `build\z-f-dev.exe`). `--prova-avvio` è un'opzione `--`: il processo non
   è il principale e non misura quello che fa solo lui (lettura di `schede.txt`, aggiornamenti;
   prompt 035). Ogni
   avvio porta una finestra in primo piano: **solo a PC libero**. Per confrontare due build,
-  `avvio-confronto.sh` (sezione 7);
+  `avvio-confronto.sh` (sezione 7). Da Bash si lancia con `cmd //c 'prove\avvio.bat 1'` (o `1 build\z-t-dev.exe`
+  per [z]t): **mai** `cmd //c 'start "" /wait …'`, perché cmd riceve `start \"\" /wait`, legge `\\` come
+  programma e la shell mostra «Impossibile trovare '\\'» sullo schermo di Zyruel (18/12/2026). Da
+  PowerShell, `Start-Process -Wait`;
 - `rotella.py <pid> <scatti> [ctrl|maiusc|semplice] [x y]`: rotellina, Ctrl+rotellina e
   Maiusc+rotellina mandate alla finestra di quel PID (`WM_MOUSEWHEEL`, senza toccare mouse e
   tastiera), nel punto x y della finestra (pixel veri dall'angolo dell'area interna: la x dello
@@ -360,7 +380,12 @@ altri script di `prove\` (sezione 3) e le voci normali del registro (sezione 6).
   filtri, valori e gruppi su 100.000 voci finte, e dal prompt 079 le colonne: geometria, bordi,
   intestazione, imbuto, larghezze, adattamento, i tre menu; con `verifica` un'impronta di ogni risultato, per
   dire se due versioni del codice si comportano allo stesso modo; si esegue da `build\misura`,
-  perché il registro va accanto all'exe; prima e dopo un cambio con `confronto.sh`, sezione 7);
+  perché il registro va accanto all'exe; prima e dopo un cambio con `confronto.sh`, sezione 7),
+  `colori-prova.cpp` (il motore da solo: stampa tutti i `C_*` nei due temi e `WINDOW_*`, `NOTICE_*` con
+  l'`id.h` di un'app trovato con `/I`, per esempio `build.bat prova prove\colori-prova.cpp /Iapp\z-f`;
+  con `/DPROVA_APP` un'app d'esempio che cambia accento, finestra e avviso d'errore. Per il prima e il
+  dopo di una modifica a `core/theme.h`: `git archive HEAD core -o x.tar`, estratto in una cartella con
+  `prove\colori-prova.cpp` e `build.bat`, e le due stampe ordinate a confronto);
   come si compilano è scritto in cima a ognuno. Un
   programma che include [z]f e cambia `A.cur` azzera prima vista, ordine e cursore, come
   `onListing`; con l'uscita rediretta in un file, `setvbuf(stdout, nullptr, _IONBF, 0)`, o un crash
@@ -429,7 +454,9 @@ Valgono per ogni prova a schermo, con i messaggi o con lo strumento:
     diversi). Ridotta a icona la finestra non ha area interna (0 × 0) e `foto` dice "cattura
     vuota". Per guardare da vicino (antialias, linee di 1 px, bordi) `--ritaglio x y w h --scala
     n`: solo quel rettangolo, ingrandito n volte a pixel netti (fino a 16; dal 100, su
-    `dev-core` e nei rami che l'hanno unito), invece di uno script scritto sul momento;
+    `dev-core` e nei rami che l'hanno unito), invece di uno script scritto sul momento: Pillow
+    con `python -I` non si carica (è nei pacchetti dell'utente, che `-I` esclude; 3 errori nella
+    1.0.0-beta.14);
   - `clic x y [ctrl|maiusc]`, `doppio x y`, `destro x y` (WM_RBUTTONDOWN e UP, come il mouse: il
     menu si apre, e uno aperto altrove si chiude), `muovi x y`, `trascina x0 y0 x1 y1`;
   - `tasto <vk> [ripeti|alt]`, `testo <testo>` (un WM_CHAR per carattere, il filtro) e
@@ -700,7 +727,7 @@ della finestra"), e il codice dice il thread.
   giri alternati, mediane di "contenuto", "primo fuoco" e "icone" con la differenza; parte solo
   se il PC è fermo da 2 minuti (`libero.ps1`), salvo `--subito`, solo quando Zyruel ha detto che
   lo lascia fermo. La stessa build contro sé stessa (2/12, 3 giri):
-  differenze entro 1–2 ms, il rumore da cui partire. Dà anche "frame" e "frame 90%" (tempo CPU di
+  differenze entro 1–2 ms, il rumore da cui partire. Dà anche "frame" e "frame 90%" (tempo trascorso di
   un frame, due decimali): così il frame si confronta senza schermo (prompt 032: 0,09 ms con la
   cartella utente). La build di prima deve avere la misura (dal prompt 032), altrimenti "-".
 - **Un programma di `prove\` prima e dopo un cambio:**
@@ -746,6 +773,10 @@ della finestra"), e il codice dice il thread.
 
 ## 8. Cosa resta
 
-Le prove a mano che restano (perché servono Zyruel, un dialogo Apri/Salva, una rete o un disco
-che non c'è) si scrivono subito in `prove\da-verificare.md`, nella sezione della funzione, con
-cosa è già stato provato e da chi. Le misure vanno in `docs/z-f/ARCHITETTURA.md` ("Misurato: …").
+Prima di `/zw:close` la sessione fa lei, con `finestra-prova.py` (sezione 4.1), le prove della
+funzione che scriverebbe in `prove\da-verificare.md`: clic, tasti, menu, foto. Si scrivono lì solo
+quelle che i messaggi non possono fare (4.2) e che Claude può fare con lo schermo, e in
+`prove\solo-zyruel.md` quelle che servono Zyruel (un dialogo Apri/Salva, una rete o un disco che
+non c'è, un giudizio a occhio, 175%), nella sezione della funzione, con cosa è già stato provato e
+da chi; un difetto trovato va in `docs/z-f/da-sistemare.md`. Nella 1.0.0-beta.14 ogni prompt
+lasciava 1–8 prove aperte: `da-verificare.md` da 174 a 255 voci, con una sola sessione di prove. Le misure vanno in `docs/z-f/ARCHITETTURA.md` ("Misurato: …").

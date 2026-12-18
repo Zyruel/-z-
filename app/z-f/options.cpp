@@ -182,23 +182,12 @@ static void optionsOpen() {
     OP.scroll = 0;
     OP.hover = OPT_NONE;
     OP.defaultState = defaultState();
-    OP.knobAnim = A.animations ? 1.0f : 0.0f;
-    OP.knobSide = A.sideVisible ? 1.0f : 0.0f;
-    OP.knobDefault = OP.defaultState == 1 ? 1.0f : 0.0f;
-    OP.iconAuto = iconAutoState();
-    OP.knobIconAuto = OP.iconAuto == 1 ? 1.0f : 0.0f;
-    OP.knobPreview = A.prevOpen ? 1.0f : 0.0f;
-    OP.knobFormat = A.prevFormat ? 1.0f : 0.0f;
-    OP.knobUndo = A.undoPersist ? 1.0f : 0.0f;
-    OP.knobMenu = A.shellMenu ? 1.0f : 0.0f;
-    OP.knobDirSizes = A.dirSizes ? 1.0f : 0.0f;
-    OP.knobExt = A.showExt ? 1.0f : 0.0f;
-    OP.knobDialogs = A.dialogJump ? 1.0f : 0.0f;
-    OP.knobTimes = A.timesBar ? 1.0f : 0.0f;
-    OP.knobReopen = A.reopenTabs ? 1.0f : 0.0f;
-    OP.knobSeparate = A.separateWindows ? 1.0f : 0.0f;
-    OP.knobUpdates = A.updAuto ? 1.0f : 0.0f;
-    OP.knobBeta = updBeta() ? 1.0f : 0.0f;
+    if constexpr (kIconAutoShown) OP.iconAuto = iconAutoState(); // la riga non c'è: il registro non serve
+    // Sotto zero: all'apertura ogni interruttore compare già nel suo stato (drawSwitch)
+    for (float* kn : { &OP.knobAnim, &OP.knobSide, &OP.knobDefault, &OP.knobIconAuto, &OP.knobPreview, &OP.knobFormat,
+                       &OP.knobUndo, &OP.knobMenu, &OP.knobDirSizes, &OP.knobExt, &OP.knobDialogs, &OP.knobTimes,
+                       &OP.knobReopen, &OP.knobSeparate, &OP.knobUpdates, &OP.knobBeta })
+        *kn = -1;
     OP.faces = installedFaces(kFaceChoices, F.face);
     OP.monoFaces = installedFaces(kMonoChoices, FM.face);
     menuClose();
@@ -590,16 +579,11 @@ static void drawOptions(double dt) {
             if (visible(hy, rowH)) drawText(inL, hy + textOff, hint + l.first, l.second - l.first, fadeA(hintCol, k), inR);
             hy += lh;
         }
-        // Interruttore: pillola come in Windows 11, spento contorno, acceso pieno
-        anim = approach(anim, on ? 1.0f : 0.0f, dt, ui::TAU_TAB_LINE, 0.01f);
-        float tw = px(ui::SWITCH_W), th = px(ui::SWITCH_H), tx = inR - tw, ty = cy + floorf((rowH - th) * 0.5f);
-        if (visible(cy, rowH)) {
-            rrect(tx, ty, tw, th, th * 0.5f, fadeA(C_DIM, k * (1 - anim)), std::max(1.0f, floorf(A.scale)));
-            if (anim > 0) rrect(tx, ty, tw, th, th * 0.5f, fadeA(C_ACCENT, k * anim));
-            float in = px(ui::SWITCH_KNOB_INSET), kn = th - in * 2, kx = tx + in + floorf((tw - kn - in * 2) * anim);
-            uint32_t kc = anim > 0.5f ? C_KNOB_ON : C_DIM;
-            rrect(kx, ty + floorf((th - kn) * 0.5f), kn, kn, kn * 0.5f, fadeA(kc, k));
-        }
+        // Fuori vista l'interruttore torna "sotto zero" (drawSwitch: niente animazione alla comparsa):
+        // una riga che rientra scorrendo non anima un cambio fatto mentre era nascosta, e un
+        // interruttore che non si vede non tiene accesi i frame
+        if (visible(cy, rowH)) drawSwitch(inR - px(ui::SWITCH_W), cy, rowH, on, anim, dt, k);
+        else anim = -1;
         hit(rowL, cy, right - rowL, rh, id);
         cy += rh;
     };
@@ -637,7 +621,7 @@ static void drawOptions(double dt) {
         cy += px(ui::GAP_M);
 
         section(L"Finestra");
-        opt(L"Barra laterale", nullptr, A.sideVisible, OP.knobSide, OPT_SIDEBAR, C_DIM, M_SIDEBAR);
+        opt(L"Barra laterale", nullptr, A.sidebar.visible, OP.knobSide, OPT_SIDEBAR, C_DIM, M_SIDEBAR);
         opt(L"Anteprima", nullptr, A.prevOpen, OP.knobPreview, OPT_PREVIEW, C_DIM, M_PREVIEW);
         namePick(L"Posizione dell'anteprima", A.prevBottom ? L"In basso" : L"A destra", OPT_PREVIEW_POS_PREV, OPT_PREVIEW_POS_NEXT, M_PREVIEW_SWAP);
         namePick(L"Carattere dell'anteprima", FM.face, OPT_MONO_PREV, OPT_MONO_NEXT);
@@ -683,12 +667,14 @@ static void drawOptions(double dt) {
             A.reopenTabs, OP.knobReopen, OPT_REOPEN);
         // Come "[z]f al posto di Explorer": con un altro eseguibile l'interruttore è spento e la spiegazione,
         // in C_ACCENT, dice cosa fa il clic. La build di prova scrive una chiave sua, non quella di Windows
-        bool iconNote = kIconAutoTest || OP.iconAuto == 2;
-        opt(L"Icona di [z]f all'avvio di Windows",
-            kIconAutoTest ? L"Build di prova: la voce va in una chiave di prova, Windows non la legge"
-            : OP.iconAuto == 2 ? L"Attiva con un altro eseguibile di [z]f: un clic la assegna a questo"
-                               : L"Vicino all'orologio, con i preferiti a un clic anche senza una finestra di [z]f",
-            OP.iconAuto == 1, OP.knobIconAuto, OPT_ICON_AUTO, iconNote ? C_ACCENT : C_DIM);
+        if constexpr (kIconAutoShown) { // nascosta nella versione pubblicata, finché il launcher non esce (integration.cpp)
+            bool iconNote = kIconAutoTest || OP.iconAuto == 2;
+            opt(L"Icona di [z]f all'avvio di Windows",
+                kIconAutoTest ? L"Build di prova: la voce va in una chiave di prova, Windows non la legge"
+                : OP.iconAuto == 2 ? L"Attiva con un altro eseguibile di [z]f: un clic la assegna a questo"
+                                   : L"Vicino all'orologio, con i preferiti a un clic anche senza una finestra di [z]f",
+                OP.iconAuto == 1, OP.knobIconAuto, OPT_ICON_AUTO, iconNote ? C_ACCENT : C_DIM);
+        }
         std::wstring last = updLastText();
         std::wstring hint = L"Una volta al giorno da GitHub" + (last.empty() ? std::wstring() : L" \x00B7 ultimo controllo " + last);
         opt(L"Aggiornamenti automatici", hint.c_str(), A.updAuto, OP.knobUpdates, OPT_UPDATES);

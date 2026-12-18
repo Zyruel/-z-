@@ -247,7 +247,7 @@ static thread_local std::vector<SmThread>* t_sm = nullptr;               // thre
 #define g_sm ZF_WIN(t_sm, "g_sm") // della finestra (base.h; winStateNew)
 // L'ultima richiesta valida, di qualsiasi finestra: le altre non si mostrano. Del processo perché il
 // mouse è uno: un clic destro in un'altra finestra mentre il menu si costruisce vuol dire che
-// l'utente è passato ad altro (WinLive, messaggi.h). Le generazioni vengono da un contatore del processo
+// l'utente è passato ad altro (WinLive, core/work.h). Le generazioni vengono da un contatore del processo
 static volatile LONG64 g_smGen = 0, g_smLatest = 0;
 
 static bool shellMenuBusy() {
@@ -685,8 +685,8 @@ static void smartPasteText(const std::wstring& t) {
 
 // L'avviso è del riquadro di App: dentro un PaneOn (osservatore, lettura di un riquadro non attivo)
 // quello da cui viene, che lo mostra nella sua barra (DESIGN §7, "Avvisi dei riquadri")
-static void notice(const std::wstring& text, bool info) {
-    noticeSet(A.note, text, info);
+static void notice(const std::wstring& text, bool info, uint32_t icon) {
+    noticeSet(A.note, text, info, icon);
     // Arrivato durante un caricamento: dice qualcosa di nuovo (l'esito di un lavoro partito prima),
     // non della cartella che si lascia, e resta quando quel caricamento finisce (onListing)
     A.noticeGen = A.loading ? A.gen : 0;

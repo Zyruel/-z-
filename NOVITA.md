@@ -13,7 +13,7 @@ Dalla 1.0.0-beta.11 ogni versione è divisa in tre parti, le stesse delle note d
 **Novità** (funzioni che prima non c'erano), **Ottimizzazioni** (ciò che c'era e ora funziona
 meglio o in modo diverso) e **Correzioni** (errori sistemati). Una parte senza voci si toglie.
 
-## 1.0.0-beta.14 (in corso)
+## 1.0.0-beta.14 (dicembre 2026)
 
 ### Novità
 
@@ -24,21 +24,19 @@ meglio o in modo diverso) e **Correzioni** (errori sistemati). Una parte senza v
   cartella aperta, poi nel PATH e tra i programmi registrati. Una cartella resta una navigazione; ↓
   passa alle cartelle trovate. Sotto "Esegui:" non c'è più la riga che ripeteva il comando con
   l'icona di una cartella.
-- **Il launcher, l'icona e il menu dei preferiti** (si accende con l'opzione "Icona di [z]f
-  all'avvio di Windows", in Avvio e aggiornamenti, spenta di predefinito: accesa avvia subito l'icona e la
-  tiene a ogni accesso a Windows, spenta la toglie; a mano si avvia con `z-f.exe --icona`): un'icona di
-  [z]f nell'area di notifica, tenuta da un
-  processo a parte che non apre finestre e non usa Direct3D (1,7 MB di memoria privata, pronta in
-  circa 22 ms). Se all'accesso a Windows l'area di notifica non è ancora pronta, l'icona riprova ogni
-  3 secondi. Un clic, col sinistro o col destro, apre una finestra senza cornice col menu dei
-  preferiti, un separatore e Nuova finestra, Opzioni… e Chiudi (che toglie l'icona). Con [z]f acceso
-  la apre il processo che c'è; con [z]f spento parte un processo solo per il menu (WARP, primo frame
-  in circa 42 ms, 20 MB di memoria privata) e finisce con lui; si apre anche con `--menu=x,y`. Una
-  cartella si apre in [z]f, un file con la sua app, un errore compare come avviso nella finestra di
-  [z]f; Esc, un clic fuori o un'altra finestra lo chiudono.
 
 ### Ottimizzazioni
 
+- **L'icona di [z]f è "[f]":** nella finestra, nella barra delle applicazioni e vicino
+  all'orologio. Prima era "[z]", la sigla della suite; ora ogni app ha la sua lettera fra le
+  parentesi quadre, nello stesso blu del tema. Il file pesa 7,4 KB (prima 8,7).
+- **La conferma sul posto uguale per preferiti e profili:** "Togli?" accanto al cestino di un
+  preferito si clicca come il cestino, come già "Elimina?" nella tendina dei profili. La conferma si
+  toglie allo stesso modo nei due posti: uscendo dalla voce o dalla finestra, con Esc o con un
+  altro tasto (anche Maiusc da solo), con un clic altrove; un tasto tenuto premuto o il secondo clic
+  di un doppio clic non la toccano. Canc con "Togli?" acceso toglie solo la domanda, senza mandare
+  nel Cestino i file selezionati. Con la rotellina sulla tendina dei profili la domanda non resta
+  su una voce che non si vede più.
 - **Scheda trascinata, guide visibili:** appena si trascina una scheda compare al centro di ogni
   riquadro una croce di guide (sinistra, destra, sopra, sotto e "sposta qui"); quella sotto il mouse
   si colora e al rilascio la cartella si affianca da quel lato, o passa in quel riquadro. Mancano le
@@ -50,6 +48,9 @@ meglio o in modo diverso) e **Correzioni** (errori sistemati). Una parte senza v
   e ignorando quelle delle altre app. Chi aggiorna a questa versione continua a ricevere gli
   aggiornamenti da solo; una copia più vecchia non vedrà le versioni successive e andrà scaricata a
   mano.
+- **Esc sulla barra di scorrimento:** trascinando il cursore della barra di scorrimento della lista
+  (o dell'anteprima di una cartella), Esc lo lascia e la lista torna dov'era prima della pressione,
+  come per il bordo di una colonna o il rettangolo di selezione.
 
 ### Correzioni
 
