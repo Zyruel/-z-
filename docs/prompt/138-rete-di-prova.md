@@ -1,5 +1,5 @@
 # 138 · Una rete di prova sul PC: condivisione SMB sul loopback
-Stato: pronto · Dopo: 136 · In parallelo con: — · Esecuzione: Sonnet, sforzo alto · Ramo: dev-zf, in `-z-\.claude\worktrees\z-f`
+Stato: in corso · Dopo: — (il 136 è chiuso, dev-zf c4365ff) · In parallelo con: — · Esecuzione: Sonnet, sforzo alto · Ramo: dev-zf, in `-z-\.claude\worktrees\z-f`
 
 ## Obiettivo
 `prove\rete.ps1` crea, e toglie, una condivisione e un'unità di rete (`Z:`) sul PC stesso, e le voci `(lavoro)` che chiedono solo «un'unità di rete vera» si provano da Claude.

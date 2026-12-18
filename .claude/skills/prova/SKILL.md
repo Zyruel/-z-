@@ -1,6 +1,6 @@
 ---
 name: prova
-description: Come si prova [z]f sul PC: compilazione MSVC senza avvisi da Bash (build.bat z-f dev per la build di prova, build.bat prova per i programmi di prove\; o zig, o incrociata da Linux), finestra di prova separata con prove\dev.bat, gli altri script di prove\, le prove a schermo con messaggi alla finestra (prove\finestra-prova.py, lo stesso per [z]f e [z]t, senza permesso dello schermo: foto, clic, destro, tasto, testo, i limiti dei messaggi), le regole dello strumento dello schermo per ciò che i messaggi non possono fare (Zyruel al PC, le sue finestre, cartella di prova, zoom prima di premere, chiusura per PID), la copia sul PC da una sessione cloud, il registro build\z-f-log.txt con le voci normali, le misure di avvio e dove scrivere le prove a mano che restano. Da usare prima di provare una modifica o misurare.
+description: Come si prova [z]f sul PC: compilazione MSVC senza avvisi da Bash (build.bat z-f dev per la build di prova, build.bat prova per i programmi di prove\; o zig, o incrociata da Linux), finestra di prova separata con prove\dev.bat, gli altri script di prove\, le prove a schermo con messaggi alla finestra (prove\finestra-prova.py, lo stesso per [z]f e [z]t, senza permesso dello schermo: foto, clic, destro, tasto, testo, i limiti dei messaggi; le foto di riferimento prove\riferimento.py a 100%, 175% e 200% con prove\dev.bat --scala=1.75), le regole dello strumento dello schermo per ciò che i messaggi non possono fare (Zyruel al PC, le sue finestre, cartella di prova, zoom prima di premere, chiusura per PID), la copia sul PC da una sessione cloud, il registro build\z-f-log.txt con le voci normali, le misure di avvio e dove scrivere le prove a mano che restano. Da usare prima di provare una modifica o misurare.
 ---
 
 # /prova — provare [z]f sul PC
@@ -8,7 +8,8 @@ description: Come si prova [z]f sul PC: compilazione MSVC senza avvisi da Bash (
 Le prove si fanno **su un PC vero, non a memoria.** Zyruel preferisce che le faccia Claude quando
 può (con i messaggi alla finestra, sezione 4, e solo dove non bastano con il controllo dello
 schermo); altrimenti gli si chiede uno screenshot. Il monitor di Zyruel è a 175%: l'aspetto si
-giudica anche lì.
+giudica anche lì, e a 96 DPI lo si prova con `--scala=1.75` e le foto di riferimento (4.4); a Zyruel
+resta il «mi piace».
 
 **Comune e di [z]f.** Valgono per tutta la suite (anche per una modifica a `core/`, che si prova
 in tutte le app nello stesso commit, D-012): le sezioni 4 (provare a schermo: `finestra-prova.py`
@@ -439,7 +440,8 @@ Valgono per ogni prova a schermo, con i messaggi o con lo strumento:
 
 ### 4.1 `finestra-prova.py`: i messaggi
 
-- **Il PID:** `bash prove/cartella.sh <nome> --apri` o `prove\dev.bat <cartella>` per [z]f,
+- **Il PID:** `bash prove/cartella.sh <nome> --apri` (`--fissa` per una cartella sempre uguale, `--scala N`
+  per forzare la scala: 4.4) o `prove\dev.bat <cartella>` per [z]f,
   `build\z-t-dev.exe` per [z]t. `python -I -X utf8 prove/finestra-prova.py elenco` dice le finestre
   di prova aperte (PID, HWND, classe, area interna, DPI). Si dà il **PID**, mai il nome di un exe
   (prenderebbe anche le finestre di altri). Con più finestre dello stesso processo (Ctrl+N) il PID
@@ -467,7 +469,8 @@ Valgono per ogni prova a schermo, con i messaggi o con lo strumento:
   984 × 672 a misura minima, la finestra intera 1000 × 680, in [z]f e in [z]t (12/12; il
   1000 × 680 che [z]t aveva nelle note era la finestra intera di `zt-prova.py foto`). Quelle di
   `png()` di `finestre-prova.py` (sezione 3) valgono invece dalla finestra intera. `misura` dice
-  il DPI: a 96 le prove a 175% si fanno con `--scala=1.75` (vedi §4.1; 12/12: 96).
+  il DPI: a 96 le prove a 175% si fanno con `--scala=1.75` (§4.4; 12/12: 96), e con la scala forzata
+  `misura` dice 96 lo stesso.
 - **Più messaggi insieme, nessuna pausa:** `clic` manda movimento, pressione e rilascio di
   seguito; un elemento che compare solo sotto il mouse si prova così (4.2). Un avviso informativo
   dura 2,5 s (`NOTICE_INFO`): `clic …; foto … --attesa 0` nella stessa riga.
@@ -504,7 +507,8 @@ Verificati il 12/12/2026 con finestre vere di z-f-dev e z-t-dev, salvo dove dett
   (da `zt-prova.py`, non riprovato il 12/12); l'`hold_key` dello strumento non ripete (4.3).
 - **Restano all'altro metodo** il trascinamento di file (OLE, vuole il mouse vero), i dialoghi
   Apri/Salva (4.3), una cattura a metà animazione (`PrintWindow` più il PNG costano circa 100 ms:
-  `rotella-cattura.ps1`, sezione 3), l'aspetto a 175% e il giudizio di Zyruel.
+  `rotella-cattura.ps1`, sezione 3) e il giudizio di Zyruel; l'aspetto a 175% non è più tra questi:
+  si misura con `--scala=1.75` e le foto di riferimento (4.4).
 
 ### 4.3 Lo strumento dello schermo: le regole
 
@@ -663,6 +667,42 @@ Solo per ciò che 4.2 lascia fuori. Tutto qui sotto vale per `z-f-dev.exe` e, co
   "al ritorno" (`filedlg.cpp`) con un dialogo vero lo prova Zyruel. Senza mouse né tastiera lo
   simula `dialoghi-prova ritorno <pid di z-f-dev> <A> <B> [ms] [ms in [z]f]`, che funziona anche a
   PC bloccato (porta davanti le finestre e legge il primo piano dalla notifica).
+
+### 4.4 Foto di riferimento: l'aspetto a 100%, 175% e 200% in un confronto
+
+Un cambio di aspetto si vede in un numero, non a occhio (prompt 136). `prove/riferimento.py` fa la foto
+di un ritaglio della finestra di prova (la cattura di `finestra-prova.py`, 4.1) e la confronta pixel per
+pixel con una salvata prima; solo libreria standard. Le foto stanno in git, in
+`prove/riferimento/<scala in percento>/<nome>.png`, solo ritagli piccoli (0,8–9 kB i primi tre); la
+soglia è 0 pixel diversi (decisi da Zyruel il 18/12/2026).
+
+- **Scala:** `bash prove/cartella.sh <nome> --fissa --apri --scala 1.75 --misura 1800 1200` apre la
+  finestra a 1,75 su una cartella sempre uguale (`--fissa`: stessa data di creazione e modifica a ogni
+  voce, `grande.bin` con byte fissi). `--scala` è `prove\dev.bat --scala=1.75`: forza la scala
+  dell'interfaccia (da 1,0 a 3,0) anche col PC a 96 DPI, per tutto quel processo; il DPI della finestra
+  resta 96 (`misura`). Senza forzarla, 100% e 200% sono quelli del monitor.
+- **Il mouse vero fuori dalla finestra:** con il cursore sopra la finestra l'hover e il tooltip finiscono
+  nella foto, e il mouse di Zyruel non si tocca: `riferimento.py` rifiuta la foto (uscita 3) e si sposta la
+  **finestra**, sempre alla stessa misura, per esempio
+  `powershell -NoProfile -File prove/sposta.ps1 <pid> 700 100 1800 1200` (1784 × 1192 di area interna a
+  1,75: la misura cambia i riquadri, quindi i ritagli).
+- **Salvare e confrontare:** `python -I -X utf8 prove/riferimento.py salva <pid> <nome> --scala 1.75
+  --ritaglio x y w h` e, dopo la modifica, `confronta <pid> <nome> --scala 1.75` (il ritaglio lo legge dal
+  file). `--scala` si dà sempre: la cartella si ricava dal DPI della finestra, che con la scala forzata
+  è 96, e senza la foto finisce nella serie 100. Uscita 0 uguale, 1 diversa (quanti pixel, il rettangolo che
+  li contiene, `build\riferimento-<scala>-<nome>.png` con le differenze in rosso), 2 misura diversa o
+  riferimento mancante, 3 errore. Un pannello si apre prima con `clic` (⚙ per le opzioni: 31, 1166 a 1,75).
+- **Scegliere il ritaglio:** parti della finestra che non dipendono dai dati di z-f-dev: titolo di una
+  sezione, intestazione della tabella, un pannello nella parte che non mostra preferiti, unità o spazio
+  libero. Cosa fa cambiare una foto senza che il codice cambi è nell'intestazione dello script (dati di
+  `%APPDATA%\z-f-dev`, tema «Come Windows», una casella col cursore del testo, la scheda video: con
+  `prove\warp.bat` è un'altra serie). Se due foto della stessa cosa non vengono uguali, ci si ferma e si
+  scrive perché: la soglia non si allarga.
+- **Una foto salvata cambia solo di proposito:** se il cambio di aspetto è voluto (nuovo colore, nuova
+  misura), si rifà `salva` e il commit lo dice; il confronto a 0 serve a vedere i cambi che nessuno voleva.
+- **Cosa resta a Zyruel:** il «mi piace» e ciò che 4.2 lascia ai messaggi (il tooltip, il mouse vero, il
+  trascinamento di file). Le voci «a 175%» di `prove/solo-zyruel.md` che sono troncamenti, allineamenti e
+  angoli si verificano con le foto; il 18/12 la prima è stata il pannello delle opzioni.
 
 ## 5. Sessione cloud con il PC collegato
 
