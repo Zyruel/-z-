@@ -760,14 +760,14 @@ segnalare:
 - `sessione: testo lento` solo oltre `LOG_MSG`: il testo delle schede e dei riquadri di una finestra
   (normalmente 0,02–0,03 ms con 3 riquadri);
 - `menu a comparsa: primo frame` a ogni apertura del menu (codice 0 il processo solo menu, 1 un
-  menu nel [z]f acceso; 15–60 ms) e `icona del launcher: pronta` a ogni avvio di `--icona`, solo in
-  z-f-dev (21–26 ms dalla creazione del processo): sono misure, si segnalano solo se crescono;
-  `icona all'avvio di Windows` a ogni clic sull'interruttore dell'opzione (codice 1 acceso, 0
-  spento; 20–25 ms acceso, 4 ms spento): è una misura;
-  `menu a comparsa: non parte (…)`, `menu del launcher: … non parte` e `icona del launcher: non …`
-  sono errori, salvo `icona del
-  launcher: non si aggiunge` ripetuta all'accesso a Windows (l'area di notifica non è pronta, fino a
-  `ICON_RETRY_MAX` righe) se poi l'icona compare;
+  menu nel [z]f acceso; 15–60 ms) e `icona nell'area di notifica: pronta` a ogni avvio di `--icona`
+  (la riga è di `core/tray.cpp`; fino al prompt 131 si chiamava `icona del launcher: pronta`), solo in
+  z-f-dev (14,5–16 ms dalla creazione del processo, 25 il primo a freddo): sono misure, si segnalano
+  solo se crescono; `icona all'avvio di Windows` a ogni clic sull'interruttore dell'opzione (codice 1
+  acceso, 0 spento; 16 ms acceso, 4 ms spento): è una misura;
+  `menu a comparsa: non parte (…)`, `menu del launcher: … non parte` e `icona nell'area di notifica: non …`
+  sono errori, salvo `icona nell'area di notifica: non si aggiunge` ripetuta all'accesso a Windows
+  (l'area di notifica non è pronta, fino a `ui::TRAY_RETRY_MAX` righe) se poi l'icona compare;
 - il passaggio WARP → GPU può arrivare anche come `messaggio lento 0x0113` (circa 50 ms, al
   posto di `0x8034`): è il timer che lo rimanda se l'interfaccia è occupata (`core/hybrid.cpp`).
 
