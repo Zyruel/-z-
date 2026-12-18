@@ -179,7 +179,10 @@ altri script di `prove\` (sezione 3) e le voci normali del registro (sezione 6).
   "GPU persa" (0x887A0007) e "GPU ripristinata";
 - `dati-dev.sh salva|rimetti|mostra [nome]`: i file di `%APPDATA%\z-f-dev` copiati prima di una
   prova che li cambia (profili, preferiti, impostazioni) e rimessi dopo, con le finestre di prova
-  chiuse; `mostra` dice cosa è cambiato;
+  chiuse; `mostra` dice cosa è cambiato. Si lancia da Bash (da PowerShell `bash` non c'è e il
+  `rimetti` non parte); la copia `dati-<nome>` si cancella solo dopo aver letto «rimessi: …», mai
+  nello stesso comando (18/12: `rimetti` non partito e copia cancellata, a mano si è ripulito
+  `recenti.txt`);
 - `preferiti-formato.sh`: la prova di `preferiti.txt` senza schermo (righe vecchie e nuove, zip,
   cartella segnata `file`, nome dato a mano, UTF-8, file che manca): z-f-dev ridotta a icona e
   senza attivarsi (non prende la tastiera), il file riscritto confrontato con quello atteso, i dati
@@ -189,6 +192,11 @@ altri script di `prove\` (sezione 3) e le voci normali del registro (sezione 6).
   un indirizzo che non risponde; cinque preferiti finti in `%APPDATA%\z-f-dev`). I percorsi di rete
   valgono per tutto l'account: si vedono anche in Explorer e nelle finestre vere di [z]f di
   Zyruel, quindi `togli` appena finita la prova;
+- `giunzione-prova.py [unità]`: la cartella aperta rinominata o spostata da fuori, in 8 casi (giunzioni
+  con `mklink /J` verso una cartella altrove o accanto, cartelle normali, solo maiuscole, dentro una
+  giunzione); legge il titolo di z-f-dev ridotta a icona, senza mouse né tastiera. Con una lettera
+  (`Z`, da `net use Z: \\127.0.0.1\C$`, senza amministratore) la prova passa da un'unità collegata.
+  Con `prove/dati-dev.sh salva|rimetti` intorno: la finestra scrive `recenti.txt` di z-f-dev;
 - `libero.ps1`: da quanti secondi il PC non riceve mouse né tastiera; le prove che portano finestre
   in primo piano partono solo a PC libero, controllato **prima** di avviare qualsiasi finestra o
   menu di prova (anche una sola, anche con un messaggio simulato: il menu prende il fuoco);
