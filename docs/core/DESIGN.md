@@ -449,7 +449,7 @@ Se serve un componente nuovo, prima si guarda se uno esistente basta con una pic
   - **non interrompe:** nessuna finestra sua, nessun dialogo, nessun fuoco preso (§1, "Mai interrompere"): compare
     solo l'icona, e il menu a un gesto dell'utente;
   - **sempre presente:** se Explorer si riavvia l'icona si rimette da sola; se all'accesso l'area di notifica
-    non è ancora pronta riprova ogni 3 s, al massimo 20 volte, poi rinuncia senza avvisi;
+    non è ancora pronta riprova ogni 3 s, al massimo 20 volte, poi resta, senza timer né CPU, ad aspettare `TaskbarCreated`, senza avvisi;
   - **leggera:** un processo che tiene solo l'icona (`trayRun`) non avvia tema, Direct3D né thread di lavoro;
     se la DLL di Direct3D è a caricamento ritardato nemmeno si carica (da misurare nel processo dell'app); le
     misure sono nell'ARCHITETTURA.

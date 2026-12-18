@@ -277,7 +277,7 @@ constexpr double SCALE_FORCED_MIN = 1.0, SCALE_FORCED_MAX = 3.0;
 // la finestra e la grafica sono pronte; scaduto, si apre con le voci che ha già (core/popup.cpp)
 constexpr int POPUP_LATE_WAIT = 100;
 // L'icona nell'area di notifica (core/tray.cpp): se non si aggiunge (all'accesso l'area può non essere
-// pronta) riprova ogni TRAY_RETRY_MS, al massimo TRAY_RETRY_MAX volte, poi la finestra si chiude;
+// pronta) riprova ogni TRAY_RETRY_MS, al massimo TRAY_RETRY_MAX volte, poi resta ad aspettare TaskbarCreated;
 // TRAY_WAIT_MS: quanto trayQuit aspetta l'uscita del processo che tiene l'icona, e quanto trayStop che la
 // shell la tolga
 constexpr int TRAY_RETRY_MS = 3000, TRAY_RETRY_MAX = 20, TRAY_WAIT_MS = 3000;
