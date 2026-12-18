@@ -31,23 +31,16 @@ struct LauncherMenu {
 
 // --- le voci -----------------------------------------------------------------------------------
 
-// Il carattere, le animazioni e il tema come li dice impostazioni.txt (le chiavi di settingsApply,
-// core/settings.cpp: il menu non ha lo stato di una finestra dove applicarle). Il tema lo mette solo il
-// processo di solo menu (theme): in un [z]f acceso i colori del processo sono già quelli delle sue finestre
+// Il carattere, le animazioni e il tema come li dice impostazioni.txt (settingsLookRead, core/settings.cpp:
+// il menu non ha lo stato di una finestra dove applicarli). Il tema lo mette solo il processo di solo
+// menu (theme): in un [z]f acceso i colori del processo sono già quelli delle sue finestre
 static void launcherLook(PopupMenuReq& req, bool theme) {
-    std::vector<std::wstring> lines;
-    readDataLines(L"impostazioni.txt", lines);
-    int themeKey = THEME_SYSTEM;
-    for (const std::wstring& l : lines) {
-        size_t eq = l.find(L'=');
-        if (eq == std::wstring::npos) continue;
-        std::wstring k = l.substr(0, eq), v = l.substr(eq + 1);
-        if (k == L"dimensione") { int n = _wtoi(v.c_str()); if (n >= ui::FONT_MIN && n <= ui::FONT_MAX) req.fontPx = n; }
-        else if (k == L"carattere") { if (!v.empty() && v.size() < LF_FACESIZE) req.face = v; }
-        else if (k == L"animazioni") req.animations = v != L"0";
-        else if (k == L"tema") { for (int t = 0; t < THEME_COUNT; t++) if (v == kThemeKeys[t]) themeKey = t; }
-    }
-    if (theme) themeColors(themeKey == THEME_LIGHT || (themeKey == THEME_SYSTEM && themeSystemLight()));
+    SettingsLook look = { req.fontPx, req.face, req.animations, THEME_SYSTEM };
+    settingsLookRead(look);
+    req.fontPx = look.px;
+    req.face = look.face;
+    req.animations = look.animations;
+    if (theme) themeColors(look.theme == THEME_LIGHT || (look.theme == THEME_SYSTEM && themeSystemLight()));
 }
 
 // I preferiti nell'ordine della barra laterale, con l'icona e il nome che hanno lì (un file con la sua
@@ -213,8 +206,12 @@ static int launcherMenuOnly(int x, int y) { return launcherMenuRun(x, y, 0, true
 
 // Dove aprire il menu in questo processo, e da quando si conta il primo frame
 struct LauncherAt { int x, y; double t0; };
+// Un thread di menu per volta: finché uno vive (la lettura, il menu, la scelta che aspetta la shell) un
+// altro clic sull'icona non ne fa partire un secondo, che leggerebbe i file per niente
+static volatile LONG g_menuBusy = 0;
 static void launcherAtRun(std::unique_ptr<LauncherAt> r) {
     launcherMenuRun(r->x, r->y, r->t0, false);
+    InterlockedExchange(&g_menuBusy, 0);
     winEnded();
 }
 
@@ -222,9 +219,11 @@ static void launcherAtRun(std::unique_ptr<LauncherAt> r) {
 // conta in g_winCount (il processo non finisce finché il menu non ha eseguito la scelta) ma non tra le
 // finestre di schede.txt
 static void winOpenMenu(int x, int y) {
+    if (InterlockedCompareExchange(&g_menuBusy, 1, 0)) return; // ce n'è già uno
     std::unique_ptr<LauncherAt> r(new LauncherAt{ x, y, nowMs() });
     InterlockedIncrement(&g_winCount);
     if (workStart<launcherAtRun>(r)) return;
+    InterlockedExchange(&g_menuBusy, 0);
     hitchLog("menu del launcher: non parte (thread)", GetLastError(), 0);
     winEnded();
 }

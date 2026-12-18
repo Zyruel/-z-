@@ -28,10 +28,11 @@ zig senza avvisi. Misure in ARCHITETTURA, "Il launcher".
   arriva dopo, senza fermare le icone di una finestra di [z]f aperta.
 - [ ] Memoria del processo solo menu rimisurata (`prove\memoria.ps1`): il 9/12 erano 34,5 MB di working
   set e 20,3 MB di privata col menu di prima.
-- [ ] Con il tema o il carattere scelti a mano (`tema=chiaro`, `dimensione=16` in `impostazioni.txt` di
-  `z-f-dev`), il menu nel processo solo menu ha gli stessi colori e lo stesso corpo di una finestra:
-  `launcherLook` li legge da sé, e non è stato provato (le impostazioni di prova erano `tema=sistema`,
-  `dimensione=13`).
+- [ ] Il carattere scelto a mano (`dimensione=16` in `impostazioni.txt` di `z-f-dev`): il menu nel
+  processo solo menu ha lo stesso corpo di una finestra (`settingsLookRead`). Il tema `chiaro` con
+  Windows scuro è stato provato con una foto (colori giusti); il lampo del fondo prima del primo frame,
+  che il motore ora evita col fondo della classe della figlia, non si vede in una foto: da guardare a
+  occhio.
 
 ## ⚙ in basso, ▯ per primo e la banda (prompt 117, z-f-dev, dicembre 2026)
 

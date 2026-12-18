@@ -20,9 +20,10 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
   a [z]f acceso 14,6 contro 15,1. Leggere i file costa 0,35 ms: il resto non è misurato (Deduzione:
   la finestra parte dopo la lettura, prima partiva insieme). Inoltre `preferiti.txt` e
   `impostazioni.txt` si leggono prima della finestra e senza il tetto di 100 ms (`MENU_FAV_WAIT`) che
-  c'era: con APPDATA su un disco lentissimo il menu compare in ritardo (nessuna misura). Strade:
-  tenere così (la differenza è nel rumore), o far partire la finestra insieme alla lettura (serve un
-  cambio in `core/popup.cpp`, `dev-core`).
+  c'era: con APPDATA su un disco lentissimo il menu compare in ritardo (nessuna misura); i clic
+  ripetuti sull'icona non accumulano più thread (`g_menuBusy`). Strade: tenere così (la differenza è
+  nel rumore), o far partire la finestra insieme alla lettura (serve un cambio in `core/popup.cpp`,
+  `dev-core`).
 - [ ] **La misura delle icone della shell si arrotonda al più vicino, non con `px()`**
   (`iconSetScaled`, `core/icons.cpp`; controllo del prompt 084, il 10/12; il codice c'era già in
   [z]f). `lroundf(LIST_ICON * scala)` è un secondo arrotondamento fuori da `px()`, scritto solo nel
@@ -39,22 +40,13 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
   solo menu, 1 un [z]f acceso, 14–15 ms acceso e circa 45 ms spento); gli errori di partenza sono
   «menu a comparsa: non parte (finestra|Direct3D)» e «menu del launcher: non parte (thread)». Da
   correggere su `dev`.
-- [ ] **Dal 127: le quattro chiavi del menu si leggono due volte** (`launcherLook` in `launcher.cpp` e
-  `settingsApply` in `core/settings.cpp`: `dimensione`, `carattere`, `animazioni`, `tema`): il thread
-  del menu non ha lo stato di una finestra dove applicarle. Nasce in `dev-core` una lettura sola
-  (per esempio `settingsLook(righe)` che dà carattere, corpo, animazioni e tema, usata da
-  `settingsApply` e da un'app che apre un menu a comparsa), e `launcherLook` si riduce a una chiamata.
-  Lo stesso per `onClipSet` (`input.cpp`): non può chiamare `menuClipRestore` (è della casella del
-  menu, `UI.menu.field`); ripristinano il testo tagliato, con le stesse righe, anche le caselle di
-  "Vai a", delle opzioni e della rinomina, e il motore potrebbe dare `clipRestoreField(TextField&,
-  const ClipSet&)` a tutte e due.
-- [ ] **Dal 127, tre cose del motore da guardare in `dev-core`** (`/controllo`, non toccate da questo
-  ramo): il commento in testa a `core/popup.cpp` (riga 4) nomina ancora `menuWinRun`, che non c'è più;
-  `popupRegister` registra anche l'avviso a comparsa, quindi [z]f lo linka senza usarlo (il costo in
-  byte di `z-f.exe` non è misurato); nel processo solo menu un tema scelto a mano, diverso da quello di
-  Windows, cambia i colori con `themeColors` ma non il pennello di fondo della classe della figlia
-  della swapchain (`themeApply` lo fa), forse un lampo prima del primo frame (non provato: in
-  `prove/da-verificare.md`).
+- [ ] **`onClipSet` non usa `menuClipRestore`** (`input.cpp`; prompt 127): `menuClipRestore` è della
+  casella del menu (`UI.menu.field`), e ripristinano il testo tagliato, con le stesse righe, anche le
+  caselle di "Vai a", delle opzioni e della rinomina. Il motore potrebbe dare `clipRestoreField(TextField&,
+  const ClipSet&)` a tutte e due (un prompt di `dev-core`).
+- [ ] **`popupRegister` registra anche l'avviso a comparsa** (`core/popup.cpp`, `/controllo` del 127):
+  [z]f ne linka il codice senza usarlo; il costo in byte di `z-f.exe` non è misurato. Se pesa, l'avviso
+  si registra solo a chi lo chiama (un cambio in `dev-core`).
 
 - [ ] **⚙ resta evidenziato dietro il pannello delle opzioni o un menu**
   (`/controllo` del 117, 17/12/2026: `sidebarOptionsHover` in `input.cpp`). Con il mouse su ⚙ e il

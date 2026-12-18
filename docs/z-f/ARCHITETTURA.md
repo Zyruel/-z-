@@ -3106,8 +3106,9 @@ di comando.
   su un thread **senza lo stato di una finestra di [z]f** (`A` non c'è, `UI.popupWin`): le icone
   (`popupItemIcon`) e la scelta (`popupChosen`) sono del motore.
 - **Le voci** (`launcherBuild`, `launcherMenuRun`): il thread legge da sé `preferiti.txt` (`readFavFile`)
-  e da `impostazioni.txt` `dimensione`, `carattere`, `animazioni` e `tema` (`launcherLook`, le stesse
-  chiavi di `settingsApply`), e costruisce una `PopupMenuReq`. Il tema lo mette solo il processo di
+  e da `impostazioni.txt` `dimensione`, `carattere`, `animazioni` e `tema` (`launcherLook` con
+  `settingsLookRead` del motore, le stesse regole di `settingsApply`), e costruisce una `PopupMenuReq`.
+  Un solo thread di menu per volta (`g_menuBusy`). Il tema lo mette solo il processo di
   solo menu (`themeColors`): in un [z]f acceso i colori sono già quelli delle sue finestre.
 - **Un preferito** è un `PopupItem` con id `LID_FAV` più il suo posto in `LauncherMenu::favs`
   (`launcherChoice` lo ritrova dall'id scelto) e icona `LICON_FILE` o `LICON_FOLDER`. Le icone sono le
@@ -3122,9 +3123,9 @@ di comando.
 - **Messaggi registrati** (`RegisterWindowMessageW(ZF_ID ...)`, in `wWinMain`):
   - `.menu` (lParam: x, y dello schermo, con segno) a una finestra del processo principale apre il
     menu lì (`winOpenMenu`: un thread nuovo con `workStart`, che conta in `g_winCount` ma non tra le
-    finestre di `schede.txt`); un menu solo per volta nel processo lo garantisce il motore
-    (`popupMenuRun` torna 1 senza aprire niente se ce n'è già uno: il thread di una seconda richiesta
-    legge i preferiti e finisce);
+    finestre di `schede.txt`); un menu solo per volta: `g_menuBusy` ferma una seconda richiesta prima
+    del thread (vale fino alla fine della scelta), e `popupMenuRun` torna 1 se un altro menu del
+    processo è già aperto;
   - `.launcher` (wParam `LA_NEW` o `LA_OPTIONS`) apre una finestra nuova, anche con le opzioni
     (`winOpenNew(..., options)`);
   - `.icona-chiudi` va alla finestra della classe dell'icona (`kIconClass`).
