@@ -663,6 +663,9 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
     // Di solito l'ha già chiuso l'ultima finestra (WM_DESTROY); qui se nessuna è arrivata a chiudersi
     if (g_instanceMutex) { CloseHandle(g_instanceMutex); g_instanceMutex = nullptr; }
     if (restart) restartLaunch(); // dopo saveFlush: le schede sono già in riavvio-<pid>.txt
-    return ret;
+    // Un `return` farebbe girare i distruttori degli statici (la cache delle dimensioni, le code delle
+    // icone…) mentre i thread di servizio, che non si fermano, ci scrivono ancora: un crash raro alla
+    // chiusura. ExitProcess li salta, e tutto è già salvato (saveFlush, logFlush)
+    ExitProcess((UINT)ret);
 }
 #endif

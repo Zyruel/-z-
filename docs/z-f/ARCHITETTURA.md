@@ -3726,7 +3726,9 @@ aggiornamento").
   risultato (`WM_APP_UPDATE`, con un contatore di generazione).
 - **Controllo:** chiede all'API pubblica di GitHub le Release del repository della suite (`ZF_REPO`,
   `app/z-f/id.h`), senza login, con WinHTTP (a caricamento ritardato), il proxy del sistema e tempi
-  massimi `UPD_TIMEOUT` (10 s) e `UPD_TIMEOUT_READ` (30 s per leggere). Un lettore JSON nostro tiene
+  massimi `UPD_TIMEOUT` (10 s) e `UPD_TIMEOUT_READ` (30 s per leggere). Una GET che finisce con
+  l'errore 12030 (`ERROR_WINHTTP_CONNECTION_ERROR`, connessione chiusa dal server) si ripete una
+  volta con una connessione nuova (`httpGet`); ogni altro errore vale subito. Un lettore JSON nostro tiene
   solo `tag_name`, `prerelease`, `draft`, `html_url` e i file. Sceglie la versione più alta del
   canale (Semantic Versioning: `1.0.0-beta.2` < `1.0.0-beta.10` < `1.0.0-rc.1` < `1.0.0`) più nuova
   di quella in uso.
@@ -3870,8 +3872,10 @@ e la regola di scrittura in `.claude/rules/z-f.md`, "File di [z]f").
     prima di `CloseHandle` (0 per la scrittura corta senza errore o per la cartella assente). Una
     riga per file e per tentativo. Un `MergeWrite` che decide di non scrivere non è un errore;
     niente `notice()`, il thread di scrittura non tocca la finestra;
-  - a fine processo la riga di `saveFlush` esce con il `logFlush` che l'app chiama subito dopo
-    (in [z]f `main.cpp`). Nel programma minimo `--prova-scrittura` salva `impostazioni.txt` e
+  - a fine processo la riga di `saveFlush` esce con il `logFlush` che l'app chiama subito dopo (in
+    [z]f `main.cpp`, che finisce con `ExitProcess` e non con `return`: i thread di servizio, cioè
+    dimensioni, icone, collegamenti e miniature, non si fermano, e i distruttori degli statici
+    li farebbero correre con le loro cache distrutte). Nel programma minimo `--prova-scrittura` salva `impostazioni.txt` e
     chiude, per vedere la riga con il file in sola lettura.
 - **Le impostazioni** di `impostazioni.txt`, modificabili anche a mano: `dimensione`, `carattere`,
   `barra_laterale`, `barra_laterale_larghezza`, `barra_tempi`, `tema` (`sistema`, `scuro` o

@@ -42,6 +42,15 @@ meglio o in modo diverso) e **Correzioni** (errori sistemati). Una parte senza v
 
 ### Correzioni
 
+- **Un crash raro alla chiusura di [z]f:** chiudendo il
+  processo principale mentre [z]f contava ancora la dimensione di una cartella grande (1 volta su 12
+  con `C:\Windows` chiuso dopo 1,5 s), Windows distruggeva la cache delle dimensioni mentre il suo
+  thread ci scriveva. Ora a fine programma il processo esce con `ExitProcess`, dopo aver salvato:
+  0 crash su 50 chiusure con la stessa prova (prima 4 su 30, e 1 su 12 la prima volta).
+- **Il controllo degli aggiornamenti non finisce più con «errore di rete 12030»:** una richiesta a cui
+  il server chiude la connessione prima di rispondere si ripete una volta con una connessione nuova.
+  Con un client a parte (`prove\winhttp-giri.cpp`) contro il server di prova l'errore usciva in 0,1–0,4
+  richieste su cento, con la ripetizione mai in 4000.
 - **L'icona vicino all'orologio non sparisce più se Windows è lento a prepararla:** all'accesso a
   Windows l'area di notifica può non essere pronta; l'icona riprovava per un minuto e poi il
   processo usciva, e l'icona mancava fino al prossimo accesso. Ora, finiti i tentativi, il processo
