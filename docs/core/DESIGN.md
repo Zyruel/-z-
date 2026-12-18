@@ -16,9 +16,13 @@ non coincidono, si corregge uno dei due nello stesso momento.
 1. **Leggerezza.** Niente framework, dipendenze o processi in più. Ogni byte e ogni millisecondo
    all'avvio va giustificato.
 2. **Prestazioni misurate, non presunte.** Ogni operazione importante ha un tempo misurato (barra
-   di stato, F12, `z-f-log.txt`). Un cambiamento che peggiora un tempo si discute prima di tenerlo.
+   di stato, F12, `z-f-log.txt`): una funzione nuova si misura, e un cambiamento che peggiora un
+   tempo si discute prima di tenerlo. Riferimento: un frame sotto 1 ms; l'avvio di ogni app, nelle
+   regole dell'app.
 3. **Il thread dell'interfaccia non tocca mai il disco** e non aspetta niente di lento (shell, rete,
-   unità): tutto ciò che può bloccare va su un thread, l'interfaccia mostra quello che ha.
+   unità): tutto ciò che può bloccare va su un thread, l'interfaccia mostra quello che ha. Il
+   thread consegna il risultato con `PostMessage` e un contatore di generazione, per scartare i
+   risultati superati.
 4. **Zero CPU a riposo.** Si ridisegna solo dopo un input o finché qualcosa si muove.
 5. **Pulizia.** Poco testo, poche linee, nessuna decorazione senza funzione: un elemento che non
    aiuta a capire o a fare qualcosa non c'è.
