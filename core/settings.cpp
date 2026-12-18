@@ -208,9 +208,17 @@ static bool themeWanted() {
     return UI.theme == THEME_LIGHT || (UI.theme == THEME_SYSTEM && themeSystemLight());
 }
 
+// dwmapi.dll, caricata una volta per processo e lasciata: la cornice (themeWindow) e DwmFlush
+// (hybrid.cpp) la usano insieme. Il menu a comparsa (popup.cpp) non la carica: se non c'è, non la
+// usa, per non pagarla in un processo che apre solo il menu
+static HMODULE dwmLib() {
+    static HMODULE m = LoadLibraryW(L"dwmapi.dll");
+    return m;
+}
+
 // Cornice di Windows (bordo, ombra, colori della finestra mentre non è attiva) come il tema
 static void themeWindow(HWND hwnd) {
-    static HMODULE dwm = LoadLibraryW(L"dwmapi.dll"); // resta caricata: serve anche a DwmFlush
+    HMODULE dwm = dwmLib();
     if (!dwm) return;
     typedef HRESULT(WINAPI * PFN)(HWND, DWORD, LPCVOID, DWORD);
     static PFN set = (PFN)GetProcAddress(dwm, "DwmSetWindowAttribute");
@@ -296,8 +304,7 @@ static std::string settingsText(std::string* shared = nullptr) {
     settingsPut(d, shared, "animazioni", b(UI.animations));
 #ifdef ZF_SIDEBAR
     // La barra laterale è della finestra (DESIGN §7): solo in d, non alle altre finestre
-    settingsPut(d, nullptr, "barra_laterale", b(UI.sidebar.visible));
-    settingsPut(d, nullptr, "barra_laterale_larghezza", std::to_string(lroundf(UI.sidebar.width)));
+    d += sidebarSettingsText();
 #endif
     appSettingsText(d, shared);
     settingsPut(d, shared, "aggiornamenti", b(UI.updAuto));
@@ -391,11 +398,7 @@ static bool settingsApply(const std::vector<std::wstring>& lines) {
         std::wstring k = l.substr(0, eq), v = l.substr(eq + 1);
         if (settingsLookKey(k, v, look)) {}
 #ifdef ZF_SIDEBAR
-        else if (k == L"barra_laterale") UI.sidebar.visible = v != L"0";
-        else if (k == L"barra_laterale_larghezza") { // oltre COL_MAX, un numero scritto a mano sbagliato
-            int n = _wtoi(v.c_str());
-            if (n >= (int)ui::SIDE_MIN && n <= (int)ui::COL_MAX) UI.sidebar.width = (float)n;
-        }
+        else if (sidebarSettingsKey(k, v)) {}
 #endif
         else if (k == L"aggiornamenti") UI.updAuto = v != L"0";
         else if (k == L"aggiornamenti_beta") UI.updBeta = v == L"1" ? 1 : v == L"0" ? 0 : -1;

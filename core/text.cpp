@@ -1,4 +1,4 @@
-// [z]f — testo: glifi rasterizzati con GDI al primo uso in un atlante RGBA, disegno del testo,
+// [z] — testo: glifi rasterizzati con GDI al primo uso in un atlante RGBA, disegno del testo,
 // casella di testo riutilizzabile (percorso, rinomina) e appunti in formato testo.
 //
 // Con ClearType attivo in Windows i glifi si rasterizzano in ClearType: ogni pixel ha tre
@@ -581,10 +581,18 @@ static void clipTextRun(std::unique_ptr<ClipText> c) {
     workPost<WM_APP_CLIPTEXT>(h, c.release());
 }
 
-// target: la casella che riceverà il testo; nullptr: Ctrl+V nella lista (smartPaste)
-static void clipAskText(HWND h, void* target) {
+// target: la casella che riceverà il testo; nullptr: Ctrl+V nella lista (smartPaste). false se il
+// thread non parte: nessun testo arriverà, e chi chiama lo dice con workStartFailed (subito, per il
+// codice di GetLastError)
+static bool clipAskText(HWND h, void* target) {
+    uint64_t before = g_clipGen;
     std::unique_ptr<ClipText> c(new ClipText{ h, g_clipGen = workGen(), target, L"" });
-    workStart<clipTextRun>(c);
+    bool ok = workStart<clipTextRun>(c);
+    DWORD err = GetLastError(); // liberare la richiesta non deve cambiare il codice che chi chiama legge
+    if (!ok) g_clipGen = before; // senza thread, il risultato di una richiesta di prima ancora in volo vale
+    c.reset();
+    SetLastError(err);
+    return ok;
 }
 
 // Anche scrivere il testo (Copia e Taglia nelle caselle, "Copia percorso") lo fa un thread:
@@ -808,37 +816,7 @@ struct TextField {
     }
 };
 
-// Disegna la casella. Il testo scorre in orizzontale per tenere visibile il cursore.
-// hint: testo in C_FAINT a campo vuoto ("Cerca…"), un po' a destra del cursore che lampeggia
-// all'inizio; alpha: dissolvenza del pannello che contiene il campo
-static void drawField(TextField& f, float x, float y, float w, float h, float scale, const wchar_t* hint = nullptr,
-                      float alpha = 1.0f) {
-    float pad = floorf(ui::FIELD_PAD * scale), line = std::max(1.0f, floorf(scale));
-    float rad = floorf(ui::R_S * scale); // casella di testo di Windows 11: angoli da 4 px, sottolineatura d'accento
-    rrect(x, y, w, h, rad, C_INPUT);
-    float edge = floorf(ui::EDGE * scale);
-    rect(x + rad * 0.5f, y + h - edge, w - rad, edge, C_ACCENT);
-    float ty = y + floorf((h - F.lineH) * 0.5f);
-    float inner = w - pad * 2;
-    float cx = (float)textWidth(f.text.c_str(), f.caret);
-    float total = (float)textWidth(f.text.c_str(), (int)f.text.size());
-    if (cx - f.scroll > inner - 2) f.scroll = cx - inner + 2;
-    if (cx - f.scroll < 0) f.scroll = cx;
-    f.scroll = std::max(0.0f, std::min(f.scroll, std::max(0.0f, total - inner + 2)));
-    float ox = x + pad - f.scroll, l = x + pad, r = x + w - pad;
-    f.bx = x; f.by = y; f.bw = w; f.bh = h; f.ox = ox;
-    f.frame = g_frame;
-    if (f.hasSel()) {
-        float a = ox + textWidth(f.text.c_str(), f.selA()), b = ox + textWidth(f.text.c_str(), f.selB());
-        a = std::max(a, l);
-        b = std::min(b, r);
-        if (b > a) rect(a, ty, b - a, (float)F.lineH, C_SEL_TEXT);
-    }
-    drawTextClipped(ox, ty, f.text.c_str(), (int)f.text.size(), C_TEXT, l, r);
-    if (hint && f.text.empty())
-        drawTextClipped(l + floorf(ui::GAP_S * scale), ty, hint, (int)wcslen(hint), fadeA(C_FAINT, alpha), l, r);
-    rect(floorf(ox + cx), ty, line, (float)F.lineH, C_ACCENT); // cursore
-}
+// (drawField, il disegno della casella, è in core/draw.cpp: vuole px(), di core/ui.h, che viene dopo)
 
 // Virgola decimale all'italiana: solo i punti tra due cifre (un nome come "GeForce 5070.Ti" non c'è,
 // ma un "x.y" fuori dai numeri resta com'è). F12 e i numeri dell'app

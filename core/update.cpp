@@ -282,7 +282,7 @@ static int semverCmp(const SemVer& a, const SemVer& b) {
 static std::wstring netError(DWORD e) {
     if (e == ERROR_WINHTTP_NAME_NOT_RESOLVED || e == ERROR_WINHTTP_CANNOT_CONNECT) return L"nessuna connessione";
     if (e == ERROR_WINHTTP_TIMEOUT) return L"la rete non risponde";
-    return L"errore di rete " + std::to_wstring(e);
+    return L"errore di rete (codice " + std::to_wstring(e) + L")"; // il codice tra parentesi, alla fine, come negli altri errori (DESIGN §9)
 }
 
 // GET di url in out (al massimo maxBytes). api: risposta JSON dell'API di GitHub
@@ -567,7 +567,7 @@ static void updRun(std::unique_ptr<UpdJob> own) {
     }
     double t1 = nowMs();
     std::string sig, bin;
-    bool got = updGet(j, sigAt, 4096, false, sig, j->err) && updGet(j, exeAt, ui::UPD_EXE_MAX, false, bin, j->err);
+    bool got = updGet(j, sigAt, ui::UPD_SIG_MAX, false, sig, j->err) && updGet(j, exeAt, ui::UPD_EXE_MAX, false, bin, j->err);
     j->downloadMs = nowMs() - t1;
     if (!got) { j->st = UP_ERROR; updFinish(j); return; }
     if ((long long)bin.size() != size || !sha256(bin.data(), bin.size(), h) || memcmp(h, digest, 32)) {
@@ -652,9 +652,14 @@ static void updCheck(bool manual) {
     j->folder = folder;
     if (folder) j->dir = src;
     if (!workStart<updRun>(j)) { // il thread non parte: com'era prima
+        DWORD err = GetLastError();
         AcquireSRWLockExclusive(&g_updLock);
         if (U.gen == gen) { U.running = false; U.asker = nullptr; U.st = before; U.checkAt = 0; }
         ReleaseSRWLockExclusive(&g_updLock);
+        if (manual) { // chi l'ha chiesto dalle opzioni non resta senza risposta; il controllo di ogni giorno riprova da sé
+            SetLastError(err);
+            workStartFailed(L"Impossibile controllare gli aggiornamenti");
+        }
         return;
     }
     UI.dirty = true;
@@ -825,22 +830,17 @@ static std::wstring updMenuLabel() {
     return ZF_NAME L" " ZF_VERSION;
 }
 
-// "oggi alle 10:42", "ieri alle 18:05", "il 25/11 alle 9:30"
+// "25/11/2026 09:30": la data di DESIGN §9 sempre intera, anche per oggi e ieri (una regola sola)
 static std::wstring updLastText() {
     if (UI.updLast <= 0) return L"";
     uint64_t t = (uint64_t)(UI.updLast + 11644473600LL) * 10000000ULL;
-    FILETIME ft = { (DWORD)t, (DWORD)(t >> 32) }, lt, nowFt, nowLt;
-    SYSTEMTIME s, n;
-    if (!FileTimeToLocalFileTime(&ft, &lt) || !FileTimeToSystemTime(&lt, &s)) return L"";
-    GetSystemTimeAsFileTime(&nowFt);
-    FileTimeToLocalFileTime(&nowFt, &nowLt);
-    FileTimeToSystemTime(&nowLt, &n);
-    auto day = [](const FILETIME& f) { return ((((uint64_t)f.dwHighDateTime << 32) | f.dwLowDateTime) / 10000000ULL) / 86400; };
-    uint64_t d0 = day(lt), d1 = day(nowLt);
-    wchar_t b[64];
-    if (d0 == d1) _snwprintf(b, 63, L"oggi alle %u:%02u", s.wHour, s.wMinute);
-    else if (d0 + 1 == d1) _snwprintf(b, 63, L"ieri alle %u:%02u", s.wHour, s.wMinute);
-    else _snwprintf(b, 63, L"il %u/%u alle %u:%02u", s.wDay, s.wMonth, s.wHour, s.wMinute);
-    b[63] = 0;
+    FILETIME ft = { (DWORD)t, (DWORD)(t >> 32) };
+    SYSTEMTIME utc, s;
+    // Il fuso e l'ora legale di quella data, non di adesso (FileTimeToLocalFileTime userebbe quelli di oggi:
+    // un controllo di ottobre letto a novembre sarebbe sbagliato di un'ora)
+    if (!FileTimeToSystemTime(&ft, &utc) || !SystemTimeToTzSpecificLocalTime(nullptr, &utc, &s)) return L"";
+    wchar_t b[32];
+    _snwprintf(b, 31, L"%02u/%02u/%04u %02u:%02u", s.wDay, s.wMonth, s.wYear, s.wHour, s.wMinute);
+    b[31] = 0;
     return b;
 }

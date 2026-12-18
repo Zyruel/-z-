@@ -97,11 +97,44 @@ static void drawPanelScrollH(float trackX, float trackW, float above, float firs
     rrect(floorf(trackX + t0), above + px(ui::GAP_S), floorf(tl), px(ui::EDGE), px(ui::EDGE), fadeA(C_SCROLL, k));
 }
 
+// Disegna la casella di testo (TextField, core/text.cpp). Il testo scorre in orizzontale per tenere
+// visibile il cursore. Qui e non in text.cpp perché le misure vanno per px(), di core/ui.h.
+// hint: testo in C_FAINT a campo vuoto ("Cerca…"), un po' a destra del cursore che lampeggia
+// all'inizio; alpha: dissolvenza del pannello che contiene il campo
+static void drawField(TextField& f, float x, float y, float w, float h, const wchar_t* hint = nullptr,
+                      float alpha = 1.0f) {
+    float pad = px(ui::FIELD_PAD), line = std::max(1.0f, floorf(UI.scale));
+    float rad = px(ui::R_S); // casella di testo di Windows 11: angoli da 4 px, sottolineatura d'accento
+    rrect(x, y, w, h, rad, C_INPUT);
+    float edge = px(ui::EDGE);
+    rect(x + rad * 0.5f, y + h - edge, w - rad, edge, C_ACCENT);
+    float ty = y + floorf((h - F.lineH) * 0.5f);
+    float inner = w - pad * 2;
+    float cx = (float)textWidth(f.text.c_str(), f.caret);
+    float total = (float)textWidth(f.text.c_str(), (int)f.text.size());
+    if (cx - f.scroll > inner - 2) f.scroll = cx - inner + 2;
+    if (cx - f.scroll < 0) f.scroll = cx;
+    f.scroll = std::max(0.0f, std::min(f.scroll, std::max(0.0f, total - inner + 2)));
+    float ox = x + pad - f.scroll, l = x + pad, r = x + w - pad;
+    f.bx = x; f.by = y; f.bw = w; f.bh = h; f.ox = ox;
+    f.frame = g_frame;
+    if (f.hasSel()) {
+        float a = ox + textWidth(f.text.c_str(), f.selA()), b = ox + textWidth(f.text.c_str(), f.selB());
+        a = std::max(a, l);
+        b = std::min(b, r);
+        if (b > a) rect(a, ty, b - a, (float)F.lineH, C_SEL_TEXT);
+    }
+    drawTextClipped(ox, ty, f.text.c_str(), (int)f.text.size(), C_TEXT, l, r);
+    if (hint && f.text.empty())
+        drawTextClipped(l + px(ui::GAP_S), ty, hint, (int)wcslen(hint), fadeA(C_FAINT, alpha), l, r);
+    rect(floorf(ox + cx), ty, line, (float)F.lineH, C_ACCENT); // cursore
+}
+
 // Anello di punti di un lavoro in corso, centrato in (cx, cy), diametro d: SPIN_DOTS punti fermi
 // su un cerchio, ne gira solo la luminosità (l'unica animazione continua, DESIGN.md §5). Punti e
 // non un glifo che ruota: i glifi sono rasterizzati diritti nell'atlante. Senza animazioni è fermo.
 static void drawSpinner(float cx, float cy, float d, uint32_t col) {
-    float dot = std::max(2.0f, px(ui::SPIN_DOT)), r = (d - dot) * 0.5f;
+    float dot = std::max(ui::SPIN_DOT_MIN, px(ui::SPIN_DOT)), r = (d - dot) * 0.5f;
     float head = UI.animations ? (float)fmod(nowMs() / ui::SPIN_PERIOD, 1.0) : 0.0f;
     for (int i = 0; i < ui::SPIN_DOTS; i++) {
         float f = (float)i / ui::SPIN_DOTS, ang = (f - 0.25f) * 6.2831853f; // il primo punto in alto

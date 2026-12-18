@@ -16,6 +16,25 @@
 #endif
 #define ZF_SIDEBAR
 
+// Le due chiavi della barra laterale di una finestra in un testo "chiave=valore" (impostazioni.txt;
+// in [z]f anche il blocco di una sessione salvata o di un profilo): il
+// testo e la lettura con i loro limiti in un posto solo, così il file delle impostazioni e le sessioni
+// restano d'accordo. La lettura dice se la chiave era sua. La larghezza fuori da SIDE_MIN…COL_MAX
+// (un numero scritto a mano sbagliato) si scarta; il massimo vero lo decide la finestra (sidebarLayout)
+[[maybe_unused]] static std::string sidebarSettingsText() {
+    return std::string("barra_laterale=") + (UI.sidebar.visible ? "1" : "0") + "\r\n"
+         + "barra_laterale_larghezza=" + std::to_string(lroundf(UI.sidebar.width)) + "\r\n";
+}
+[[maybe_unused]] static bool sidebarSettingsKey(const std::wstring& k, const std::wstring& v) {
+    if (k == L"barra_laterale") UI.sidebar.visible = v != L"0";
+    else if (k == L"barra_laterale_larghezza") {
+        int n = _wtoi(v.c_str());
+        if (n >= (int)ui::SIDE_MIN && n <= (int)ui::COL_MAX) UI.sidebar.width = (float)n;
+    }
+    else return false;
+    return true;
+}
+
 // La larghezza massima: una parte della finestra e quello che lascia keep (lo spazio che serve
 // all'app a destra; in [z]f il minimo dei riquadri), mai sotto SIDE_MIN. Si ferma lei, non l'app
 [[maybe_unused]] static float sidebarMaxW(float keep) {

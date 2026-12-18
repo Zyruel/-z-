@@ -220,10 +220,18 @@ static void iconResultPush(HWND hwnd, IconRes&& res) {
 }
 
 // Con IS.lock preso: il thread q parte alla prima richiesta che gli spetta, da qualsiasi finestra
+// Se non parte (handle o memoria esauriti) le icone restano col segnaposto e riprova alla richiesta
+// dopo: l'evento è uno per coda, non uno per tentativo, e chi aspetta la prima SHGetFileInfo
+// (gli altri thread, in [z]f pvBigIcon) non resta fermo per sempre senza il thread che la fa
 static void iconThreadStart(int q) {
     if (IS.thread[q]) return;
-    IS.wake[q] = CreateEventW(nullptr, FALSE, FALSE, nullptr);
-    IS.thread[q] = CreateThread(nullptr, 0, iconThread, (void*)(INT_PTR)q, 0, nullptr);
+    if (!IS.wake[q]) IS.wake[q] = CreateEventW(nullptr, FALSE, FALSE, nullptr);
+    if (IS.wake[q]) IS.thread[q] = CreateThread(nullptr, 0, iconThread, (void*)(INT_PTR)q, 0, nullptr);
+    if (IS.thread[q]) return;
+    DWORD err = GetLastError(); // di CreateEventW o di CreateThread, prima del resto
+    if (q == IQ_EXT && IS.shellReady) SetEvent(IS.shellReady); // senza thread che la fa, la prima SHGetFileInfo non arriva mai
+    static bool logged[IQ_COUNT]; // una riga per coda: ogni richiesta riprova
+    if (!logged[q]) { logged[q] = true; hitchLog("icone: il thread non parte", err, 0); }
 }
 
 // Una volta per processo, prima della prima finestra che chiede icone. Chiamabile da più finestre: la

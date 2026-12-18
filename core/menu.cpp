@@ -362,7 +362,7 @@ static void drawMenu(double dt) {
     float textOff = floorf((m.ih - F.lineH) * 0.5f);
     float my = m.y - e.dy;
     drawPanel(m.x, my, m.w, m.h, px(ui::R_M), k);
-    if (m.searching) drawField(m.field, m.x + m.vpad, my + m.vpad, m.w - m.vpad * 2, m.ih, UI.scale, L"Cerca…", k);
+    if (m.searching) drawField(m.field, m.x + m.vpad, my + m.vpad, m.w - m.vpad * 2, m.ih, L"Cerca…", k);
     float y = my + m.top;
     int n = menuCount();
     if (m.searching && !n) {
