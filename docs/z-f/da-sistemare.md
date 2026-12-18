@@ -29,16 +29,20 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
 
 ## Da correggere
 
-- [ ] **`recentLoaded({})` segna le cartelle recenti come lette anche se il file non si è letto**
-  (`sidebar.cpp:242`, `goto.cpp`; `/controllo` del 18/12, dubbio): `RC.loaded = true` con le
-  impostazioni illeggibili, e col ritorno anticipato di `recentLoaded` nessun'altra finestra lo
-  ripara; un salvataggio dopo può riscrivere `recenti.txt` con un elenco parziale. Da fare: segnare
-  `loaded` solo a lettura riuscita.
-
 - [ ] **Shift+F12 e Ctrl+F12 non aprono più le statistiche** (gruppo B, 18/12): F12 è ora una voce di
   `kShortcuts` (`M_STATS`) e la tabella vuole i modificatori esatti; prima `onKey` non li guardava.
   Voluto dalla regola di `CLAUDE.md` ("Scorciatoie"); da scrivere in DESIGN se si tiene.
 
+- [ ] **`CLAUDE.md`, "Componenti da riusare del motore", va allineato al codice** (gruppo B, 18/12;
+  tocca la suite, serve il sì di Zyruel): `drawField` non è più in `core/text.cpp` ma in
+  `core/draw.cpp` e non prende più `scale`; manca `workStartFailed` (`core/notice.h`: l'avviso quando
+  un lavoro chiesto dall'utente non parte, subito dopo un `workStart` fallito) e le funzioni
+  `sidebarSettingsText`/`sidebarSettingsKey` (chiavi della barra laterale per profili e riavvio).
+- [ ] **Dubbi della fase 1 del gruppo B, non corretti** (`/controllo` del 18/12):
+  - `onDefaultDone` (`integration.cpp`): «Impossibile modificare il registro» senza il codice
+    dell'errore; il thread `defaultRun` consegna solo ok/non ok (serve passare il codice nel `lParam`);
+  - il thread IQ_EXT delle icone riparte dopo che altri thread sono stati rilasciati: ordine da
+    controllare.
 - [ ] **Il launcher, prima che esca** (`/controllo` del rilascio 1.0.0-beta.14; nella versione
   pubblicata l'opzione è nascosta, `kIconAutoShown`):
   - `iconStart` (`launcher.cpp`) usa ora `ui::FWD_POLL` come passo: da verificare che l'attesa sia in
@@ -84,11 +88,6 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
   prompt 064 li ha spostati senza riscriverli). Da fare: DESIGN §1 tiene il testo completo, con
   quello che c'è solo in `CLAUDE.md` (frame sotto 1 ms, `PostMessage` con il contatore di
   generazione); `CLAUDE.md` tiene i nomi dei principi, il rimando a DESIGN §1 e le regole del codice.
-- [ ] **Con la scheda in mano passano ancora Alt+F4 e Alt+Spazio** (`/controllo tutto` del 062,
-  probabile; il resto della voce "Un gesto in corso inibisce tutto" è fatto in `gestureBusy`,
-  `input.cpp`): `WM_SYSKEYDOWN` li lascia a Windows perché non sono in `kShortcuts`. Da fare:
-  fermarli durante il gesto, se si vuole la regola alla lettera.
-
 - [ ] **Coerenza e pulizia dal `/controllo tutto` del 068** (10/12; fatto il resto nel gruppo B,
   restano):
   - doppioni: `errWhy` (`fileops.cpp`) e `errText` (`app.cpp`) dicono cose simili con testi
