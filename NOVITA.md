@@ -70,8 +70,8 @@ meglio o in modo diverso) e **Correzioni** (errori sistemati). Una parte senza v
   di quel giorno (prima «oggi alle», «ieri alle», e un'ora di errore tra ottobre e novembre).
 - **Con un gesto in corso Esc lo annulla e il resto non fa niente:** vale anche per il trascinamento di
   file o di un riquadro, per la presa di un bordo o di una colonna e per il clic ancora premuto su un
-  file (prima tasti, tasti laterali e clic destro agivano a metà gesto); la rotellina resta attiva solo
-  durante il rettangolo di selezione.
+  file (prima tasti, tasti laterali e clic destro agivano a metà gesto; ora anche Alt+F4 e Alt+Spazio non
+  fanno niente); la rotellina resta attiva solo durante il rettangolo di selezione.
 - **Cambiando scheda durante una rinomina il nome si conferma** invece di perdersi.
 - **Il menu «›» della riga del percorso non sostituisce più un altro menu** aperto nel frattempo.
 - **Un `schede.txt` che non si legge non viene più sovrascritto:** [z]f lo dice con un avviso e in

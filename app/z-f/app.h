@@ -694,7 +694,7 @@ static bool optionsTipBuild(int index);              // options.cpp: il suo tool
 static void drawCrumbs(float x0, float x1, float y, float h, float textY, double dt); // crumbs.cpp
 static void recentVisit(const std::wstring& path);   // goto.cpp: cartella aperta (cartelle recenti)
 static void recentForget(const std::wstring& path);  // goto.cpp: cartella che non esiste più
-static void recentLoaded(const std::vector<std::wstring>& lines); // goto.cpp: recenti.txt letto all'avvio
+static void recentLoaded(const std::vector<std::wstring>& lines, bool read = true); // goto.cpp: recenti.txt letto all'avvio
 static void gotoOpen();                              // goto.cpp
 static void gotoOpenHere();                          // goto.cpp: dalla cartella aperta (clic sul percorso, Ctrl+L, F4)
 static bool gotoIsOpen();                            // goto.cpp

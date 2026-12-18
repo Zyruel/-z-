@@ -25,6 +25,7 @@ struct SideLoad {
     std::vector<std::wstring> settings; // righe di impostazioni.txt (solo lettura veloce)
     std::vector<SideItem> favs, drives;
     std::vector<std::wstring> recents;  // righe di recenti.txt (solo lettura veloce)
+    bool recentsRead = true;            // false: il file c'è ma non si è aperto (un altro programma): niente salvataggio parziale
     std::vector<std::wstring> undo;     // righe di annulla.txt (solo lettura veloce; vuoto se l'opzione è spenta)
     std::vector<std::wstring> views;    // righe di viste.txt (solo lettura veloce)
     bool startTabs = false;             // lettura veloce: cercare le schede da riaprire (WM_APP_START)
@@ -211,7 +212,9 @@ static void sideFastRun(std::unique_ptr<SideLoad> L) {
         if (!workPost<WM_APP_START>(L->hwnd, s) && session) InterlockedExchange(&g_sessionStartWait, 0);
     }
     L->fileFound = readFavFile(L->favs);
-    readDataLines(L"recenti.txt", L->recents);
+    SetLastError(ERROR_PATH_NOT_FOUND); // percorso dei dati vuoto: readDataLines non lo imposta
+    L->recentsRead = readDataLines(L"recenti.txt", L->recents) || GetLastError() == ERROR_FILE_NOT_FOUND ||
+                     GetLastError() == ERROR_PATH_NOT_FOUND; // senza il file non c'è niente da leggere: va bene
     readDataLines(L"annulla.txt", L->undo);
     readDataLines(L"viste.txt", L->views);
     if (!L->profilesRead) L->profilesOk = profilesReadFile(L->profiles);
@@ -239,7 +242,7 @@ static void sideStartFast() {
         // finestre vanno solo quelli cambiati dopo, non i predefiniti (settingsShare)
         A.setShared.clear();
         settingsText(&A.setShared);
-        recentLoaded({});
+        recentLoaded({}, false); // non letto: niente salvataggio di un elenco parziale
         viewsLoaded({}); // profili.txt no: non letto, lo rilegge la tendina (profilesRefresh)
         if (A.startDeferred) { A.startDeferred = false; InterlockedExchange(&WIN_LIVE->starting, 0); navigate(A.startDefault, 0, L""); }
     }
@@ -492,7 +495,7 @@ static void onSideLoaded(SideLoad* L) {
         themeApply(); // tema scelto a mano in impostazioni.txt
         if (!A.favsReady && L->fileFound && favAdopt(L->favs)) favSave();
         if (A.drives.empty()) A.drives.swap(L->drives);
-        recentLoaded(L->recents);
+        recentLoaded(L->recents, L->recentsRead);
         undoLoaded(L->undo); // dopo le impostazioni: vale solo con "Annullamento anche dopo il riavvio"
         viewsLoaded(L->views);
         if (L->profilesOk) profilesLoaded(L->profiles); // non letto: PF.loaded resta falso, lo rilegge la tendina
@@ -671,7 +674,8 @@ static void favOpenStart(const std::wstring& path, bool again = false, const Fav
     // Prima di workStart: il thread può finire e liberare o prima che si torni qui
     uint64_t gen = o->gen;
     std::shared_ptr<LONG> stale = o->stale;
-    if (!workStart<favOpenRun>(o)) { notice(L"Impossibile aprire " + path, false); return; }
+    const std::wstring failText = L"Impossibile aprire " + path; // prima di workStart: dopo, GetLastError deve restare quello
+    if (!workStart<favOpenRun>(o)) { workStartFailed(failText.c_str()); return; }
     favOpenSupersede(path); // quelle di prima (again): la nuova non è ancora in g_favPending
     favPendingPrune();
     // L'anello che si vede già (dopo Ricollega, o il giro finale dell'apertura di prima) continua:

@@ -240,7 +240,7 @@ static void onKey(WPARAM vk, bool alt) {
     // Il tastierino numerico fa lo stesso dei tasti della riga dei numeri (Ctrl +/−/0 nella tabella)
     const UINT tv = vk == VK_ADD ? VK_OEM_PLUS : vk == VK_SUBTRACT ? VK_OEM_MINUS : vk == VK_NUMPAD0 ? (UINT)'0' : (UINT)vk;
     // Ctrl+Maiusc+= (dove il + vuole Maiusc) vale Ctrl++ come prima della tabella
-    const int lookMods = (tv == VK_OEM_PLUS || tv == VK_OEM_MINUS) && mods == (KC | KS) ? KC : mods;
+    const int lookMods = (tv == VK_OEM_PLUS || tv == VK_OEM_MINUS || tv == '0') && mods == (KC | KS) ? KC : mods;
     int cmd = shortcutCmd(tv, lookMods);
     ListPane* kp = previewHasKeys() ? pvPane() : nullptr;
     bool window = false;
@@ -470,6 +470,7 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             tabDragEnd(false); // la scheda trascinata torna dov'era
             listThumbEnd(true); // senza, lo scorrimento seguirebbe il mouse senza tasto premuto
             pvSelDragStop(); // la selezione del testo resta com'è
+            if (DD.armed) { DD.armed = false; DD.deferRow = -1; } // il clic premuto su una voce: senza il mouse non è più un gesto
         }
         break;
     case WM_CONTEXTMENU:
@@ -691,6 +692,9 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         onKey(wp, false);
         return 0;
     case WM_SYSKEYDOWN:
+        // Un gesto in corso inibisce tutto tranne Esc (DESIGN §7): anche Alt+F4 e Alt+Spazio, che
+        // altrimenti chiuderebbero la finestra o aprirebbero il suo menu a metà del gesto
+        if (gestureBusy()) return 0;
         tipHide();
         // Alt+frecce, Alt+Invio, Alt+P (il riquadro di anteprima di Explorer)…: quelli della tabella.
         // Gli altri (Alt+F4, Alt+Spazio) restano a Windows.
@@ -716,6 +720,7 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         if (wp == VK_F10 || wp == VK_MENU) return 0;
         break;
     case WM_SYSCHAR: // un tasto Alt della tabella: niente segnale acustico di Windows
+        if (gestureBusy()) return 0; // Alt+Spazio arriva da qui: con un gesto in corso non apre il menu di sistema
         if (wp < 128 && shortcutCmd((UINT)towupper((wint_t)wp), altMods())) return 0;
         break;
     case WM_CHAR:
@@ -1066,7 +1071,7 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         return 0;
     case WM_RBUTTONUP: // senza trascinamento: DefWindowProc manda WM_CONTEXTMENU
         // Il gesto è del sinistro (premuto e ancora armato): il destro non fa niente, nemmeno il menu
-        if (DD.armed && DD.armButton != MK_RBUTTON) return 0;
+        if ((DD.armed || DD.zipWait) && DD.armButton != MK_RBUTTON) return 0; // anche l'estrazione da zip col sinistro premuto
         if (DD.armed) { DD.armed = false; ReleaseCapture(); }
         zipDragCancel();
         break;
@@ -1075,6 +1080,7 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         menuClose();
         break;
     case WM_LBUTTONUP:
+        if (DD.armed && DD.armButton == MK_RBUTTON) return 0; // il gesto del destro in corso: il sinistro non lo annulla
         MQ.lost = false; // rilasciato: hover e tooltip tornano
         if (g_fieldDrag) { g_fieldDrag = nullptr; ReleaseCapture(); return 0; } // la pressione era nella casella
         if (tabDragUp()) return 0; // una scheda trascinata: rilasciata (un clic sulla scheda prosegue sotto)

@@ -205,8 +205,8 @@ static void toggleDefault() {
     bool on = defaultState() != 1; // lettura del registro: microsecondi
     std::unique_ptr<DefaultJob> j(new DefaultJob{ A.hwnd, on });
     if (workStart<defaultRun>(j)) return;
+    workStartFailed(L"Impossibile modificare il registro"); // subito: legge il codice dell'errore
     InterlockedExchange(&g_defaultBusy, 0);
-    notice(L"Impossibile modificare il registro", false);
 }
 
 // Esito di toggleDefault (WM_APP_DEFAULT)
