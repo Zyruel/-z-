@@ -104,6 +104,22 @@ static bool sameDir(HANDLE h, const std::wstring& path) {
     CloseHandle(o);
     return same;
 }
+// 1 se la voce path è una giunzione o un link simbolico (non un .lnk: quello è un file), 0 se no, -1 se
+// non si sa (non si apre). La si apre senza seguirla: aperta normalmente darebbe la destinazione. Si
+// guarda il bit "nome per un'altra cartella" del reparse tag (IsReparseTagNameSurrogate): ce l'hanno
+// giunzioni e link simbolici, non i segnaposto del cloud (OneDrive). Solo su un thread: in rete è una
+// domanda al server
+static int entryIsJunctionOrSymlink(const std::wstring& path) {
+    HANDLE o = CreateFileW(longPath(path).c_str(), FILE_READ_ATTRIBUTES, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+                           nullptr, OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT, nullptr);
+    if (o == INVALID_HANDLE_VALUE) return -1;
+    FILE_ATTRIBUTE_TAG_INFO t;
+    int r = -1;
+    if (GetFileInformationByHandleEx(o, FileAttributeTagInfo, &t, sizeof t))
+        r = (t.FileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) && IsReparseTagNameSurrogate(t.ReparseTag) ? 1 : 0;
+    CloseHandle(o);
+    return r;
+}
 static std::wstring pathShown(const std::wstring& real, const PathRoots& r) {
     size_t n = r.real.size();
     if (!n || real.size() < n || _wcsnicmp(real.c_str(), r.real.c_str(), n) != 0 || (real.size() > n && real[n] != L'\\'))
@@ -235,15 +251,22 @@ static DWORD WINAPI watchThread(void* p) {
                 std::wstring np = finalPathOf(c->dir);
                 std::wstring shown = np.empty() ? np : pathShown(np, roots);
                 // Aperta da una giunzione (C:\Users\utente\Documenti → D:\Documenti) l'handle è della
-                // destinazione, che non si muove: rinominata la giunzione, il percorso vero non è
-                // nella cartella sopra. Allora si segue il nome nuovo lì, non la destinazione. Si
-                // guarda la cartella e non il nome: il nome nuovo può essere uguale a quello della
-                // destinazione, e la notifica può dare il nome breve (8.3) di una cartella normale.
-                // Non coperta: una giunzione verso una cartella della stessa cartella sopra
-                std::wstring npParent, npName;
-                if (!np.empty() && !newName.empty() && !real.empty() && parentOf(np, npParent, npName) &&
-                    _wcsicmp(npParent.c_str(), real.c_str()) != 0)
-                    shown = joinPath(par, newName.c_str());
+                // destinazione, che non si muove: rinominata la giunzione, la lista deve seguire il
+                // nome nuovo nella cartella sopra, non la destinazione. Si guarda cos'è la voce col
+                // nome nuovo (entryIsJunctionOrSymlink) e non dove sta la destinazione: una giunzione
+                // verso una cartella sorella ha il percorso vero nella stessa cartella sopra, come una
+                // cartella normale rinominata. Il nome nuovo può anche essere uguale a quello della
+                // destinazione. Se la voce non si apre (il server cade, un'altra rinomina intanto) si
+                // confronta il percorso vero con la cartella sopra: se non sta lì, è la destinazione
+                // di una giunzione e si segue il nome nuovo
+                if (!np.empty() && !newName.empty()) {
+                    std::wstring entry = joinPath(par, newName.c_str());
+                    int link = entryIsJunctionOrSymlink(entry);
+                    std::wstring npParent, npName;
+                    if (link == 1 || (link < 0 && !real.empty() && parentOf(np, npParent, npName) &&
+                                      _wcsicmp(npParent.c_str(), real.c_str()) != 0))
+                        shown = entry;
+                }
                 wchar_t* out = shown.empty() ? nullptr : _wcsdup(shown.c_str());
                 if (!PostMessageW(c->hwnd, WM_APP_DIRMOVED, (WPARAM)c->gen, (LPARAM)out)) free(out);
             }

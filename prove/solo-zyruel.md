@@ -136,9 +136,11 @@ chiuse a lettura in corso. Restano:
       come prima, e l'annulla (Ctrl+Z) lo toglie. (Provato da Claude il 18/12 con il mouse vero,
       prompt 137: da Explorer sulla lista di [z]f si sposta, è la stessa unità, e Ctrl+Z lo riporta;
       resta il rilascio su una riga di cartella e tra unità diverse, dove si copia.)
-- [ ] (lavoro) **Connetti unità di rete, Disconnetti e Ricollega…** dalla barra laterale (anche
-      su un preferito-file in una condivisione scollegata): il dialogo di Windows, poi la voce
-      aggiornata, come prima.
+- [ ] (lavoro) **Connetti unità di rete e Ricollega…** dalla barra laterale (anche su un
+      preferito-file in una condivisione scollegata): il dialogo di Windows, poi la voce
+      aggiornata, come prima. («Disconnetti» provato il 18/12 su `Z:` → `\\127.0.0.1\C$`: l'unità
+      sparisce dalla barra laterale, la finestra che era dentro passa a Questo PC con l'avviso,
+      niente blocchi. I dialoghi di Windows non si pilotano con i messaggi.)
 
 ## L'icona del launcher (prompt 056, z-f-dev, dicembre 2026)
 
@@ -330,15 +332,16 @@ finestre, cartelle e posizioni di prima, con `--principale`, e il file di riavvi
 - [ ] (Zyruel) Con `finestre_separate`, doppio clic su una cartella in Explorer (o Win+E con [z]f al posto
   di Explorer): la finestra nuova viene in primo piano, sopra Explorer.
 
-## Giunzione rinominata, code delle miniature con più finestre (z-f-dev, dicembre 2026)
+## Giunzione rinominata, rinomina su un'unità collegata (z-f-dev, dicembre 2026)
 
-(Il contesto e le altre prove di questa sezione sono in `da-verificare.md`, sotto lo stesso titolo.)
+Provato da Claude il 18/12 con `prove\giunzione-prova.py` (8 casi, anche su `Z:` → `\\127.0.0.1\C$`).
 
-- [ ] (lavoro) Una giunzione su un'unità collegata (`Z:\…`), aperta e rinominata da fuori: la
-  lista va a `Z:\…\nome nuovo`.
-- [ ] (lavoro) Una cartella su `Z:\` (unità di rete collegata) rinominata cambiando solo le
-  maiuscole: la lista resta su `Z:\…`, senza avviso (le radici ora passano da `sameDir`, che in
-  rete chiede l'id del file al server).
+- [ ] (Zyruel) Un link simbolico a cartella (`mklink /D`: vuole la modalità sviluppatore o
+  l'amministratore) aperto e rinominato da fuori, anche con la destinazione nella stessa cartella:
+  la lista segue il nome nuovo, come per una giunzione.
+- [ ] (Zyruel) Una cartella su una `Z:` collegata a un server vero, rinominata da un altro PC o da
+  Explorer: la lista resta su `Z:\…`, e una rinomina di sole maiuscole non dà "Cartella spostata
+  in" (con `ren` su `\\127.0.0.1\C$` va).
 
 ## Indietro e Avanti con la voce, atlante dell'anteprima, unità collegate (z-f-dev, dicembre 2026)
 
@@ -347,9 +350,6 @@ finestre, cartelle e posizioni di prima, con `--principale`, e il file di riavvi
 - [ ] (Zyruel) le dissolvenze, a occhio: scorrendo tra una cartella e un file nell'anteprima in
       Icone le sue miniature non rientrano in dissolvenza; Ctrl+rotellina nella lista da 20 a 100%:
       quelle dell'anteprima restano ferme (lo screenshot arriva a dissolvenza finita);
-- [ ] (lavoro) una cartella su una `Z:` collegata a una condivisione, rinominata da un altro PC o
-      da Explorer: la lista resta su `Z:\…`, e una rinomina di sole maiuscole non dà "Cartella
-      spostata in".
 
 ## Glifo del preferito, pannello F12, colonne, menu, rinomina (z-f-dev, dicembre 2026)
 
@@ -441,13 +441,6 @@ osservatore nella lista e nell'anteprima di una cartella. Restano:
       può chiudere);
 - [ ] (Zyruel) un dialogo Apri di un altro programma che salta nella cartella di z-f-dev;
 
-## Nuova cartella e Nuovo file nel menu (z-f-dev, dicembre 2026)
-
-(Il contesto e le altre prove di questa sezione sono in `da-verificare.md`, sotto lo stesso titolo.)
-
-- [ ] (lavoro) Ctrl+Z dopo Nuovo file e rinomina su una condivisione di rete: nessuna finestra
-      "eliminare definitivamente?";
-
 ## Voci che tolgono qualcosa in fondo ai menu (z-f-dev, dicembre 2026)
 
 Compilato senza avvisi con MSVC il 3/12 (DESIGN, "Menu contestuale"). Provate da Claude a schermo
@@ -455,8 +448,9 @@ il 4/12 sera: menu di un file (anche nello zip, che finisce con "Sposta nel Cest
 preferito, di un percorso di rete; glifo di un preferito e di un percorso di rete che non
 rispondono (`prove\rete-prova.sh`, tolti subito dopo): "Ricollega…", separatore, "Togli dai
 preferiti"/"Elimina percorso di rete", menu sotto la riga. Resta:
-- [ ] (lavoro) su un'unità di rete "Disconnetti" da solo tra separatori, prima di Proprietà, e
-      nel menu del glifo.
+- [ ] (lavoro) "Disconnetti" nel menu del glifo di un'unità di rete che non risponde (provato il
+      18/12 con `Z:` su `\\127.0.0.1\C$`: nel menu della riga dell'unità è da solo tra separatori,
+      prima di Proprietà; il glifo rosso compare solo con un server che non risponde).
 
 ## Profili: prompt 013 (z-f-dev, novembre 2026)
 
@@ -505,7 +499,7 @@ Un posto solo per "unità lenta?" (`slowPath`), "solo online?" (`onlineOnly`) e 
 
 (Il contesto e le altre prove di questa sezione sono in `da-verificare.md`, sotto lo stesso titolo.)
 
-- [ ] (lavoro) **un'unità di rete vera**: deve avere il nome della condivisione, come in Explorer; un'unità non raggiungibile non deve bloccare niente;
+- [ ] (lavoro) **un'unità di rete vera**: un'unità non raggiungibile non deve bloccare niente (il nome della condivisione provato il 18/12: `C$ (Z:)` per `\\127.0.0.1\C$`, senza il server, che per progetto sta nel tooltip: `netLabel`; Explorer dice `C$ (\\127.0.0.1) (Z:)`);
 
 ## Vista a griglia con miniature (0.19)
 

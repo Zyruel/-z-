@@ -44,6 +44,8 @@ meglio o in modo diverso) e **Correzioni** (errori sistemati). Una parte senza v
   handle e un buffer per ogni livello, circa 60 KB a livello. Ora ne tiene uno alla volta: in un
   albero di 3000 livelli il picco passa da +199 a +0,3 MB, con gli stessi totali e la stessa
   velocità.
+- **Una giunzione rinominata da fuori mentre è aperta:** se la sua destinazione stava nella stessa
+  cartella della giunzione, la lista passava alla destinazione invece di seguire il nome nuovo.
 
 ## 1.0.0-beta.14 (dicembre 2026)
 

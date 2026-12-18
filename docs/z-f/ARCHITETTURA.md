@@ -1316,11 +1316,19 @@ avviso e F12: se un file di `core/` usa qualcosa di [z]f, non compila.
     che il percorso mostrato apra ancora la stessa cartella (`sameDir`, id del file; se il server
     non lo dà, le radici restano); se no niente radici.
   - **Giunzioni:** aperta una giunzione (`…\Documenti` → `D:\Documenti`), l'handle è della
-    destinazione, che rinominando la giunzione non si muove. Se dopo una rinomina nella cartella
-    sopra il percorso vero non sta più lì, la lista segue il nome nuovo nella cartella sopra. Si
-    guarda la cartella, non il nome: il nome nuovo può essere quello della destinazione, e una
-    notifica può dare il nome breve (8.3). Non coperta: una giunzione verso una cartella della
-    stessa cartella sopra.
+    destinazione, che rinominando la giunzione non si muove. Dopo una rinomina nella cartella sopra
+    il thread apre la voce col nome nuovo senza seguirla (`entryIsJunctionOrSymlink`: reparse point
+    con il bit «nome per un'altra cartella»; non i segnaposto del cloud): se è una giunzione o un
+    link simbolico la lista segue il nome nuovo nella cartella sopra, se no il percorso vero della
+    cartella (`np`).
+  - **Giunzioni, perché la voce:** si guarda cos'è la voce e non dove sta la destinazione, perché
+    una giunzione verso una cartella sorella (`rete\giunz` → `rete\foto`) ha il percorso vero nella
+    stessa cartella sopra, come una cartella normale rinominata. Il nome nuovo può anche essere
+    quello della destinazione. Se la voce non si apre (il server cade, un'altra rinomina intanto) si
+    confronta il percorso vero con la cartella sopra: se non sta lì, si segue il nome nuovo.
+  - **Giunzioni, costo:** una apertura in più, solo su una rinomina della cartella aperta, sul
+    thread dell'osservatore (in rete una domanda al server). Non misurata: è rara. I casi sono in
+    `prove\giunzione-prova.py`.
   - **Sole maiuscole:** una rinomina che cambia solo le maiuscole si segue allo stesso modo (i
     confronti di `onDirMoved` e del titolo distinguono le maiuscole), ma senza avviso; l'avviso
     confronta il percorso nuovo con l'ultimo seguito (`A.watchPath`), non con `A.cur`, che con A →

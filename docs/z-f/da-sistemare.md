@@ -47,6 +47,16 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
 
 ## Da correggere
 
+- [ ] **Una giunzione aperta e poi eliminata o rinominata due volte di fila va alla destinazione**
+  (`watchThread`, ramo `hit`, `watch.cpp`; dal controllo della correzione della giunzione rinominata,
+  18/12; stesso comportamento prima e dopo). Due scenari: (1) la giunzione aperta si elimina (`rmdir`):
+  arriva solo `REMOVED`, senza nome nuovo, il percorso vero (la destinazione) esiste ancora e la lista
+  passa lì con «Cartella spostata in …», invece di salire alla cartella sopra con «eliminata o
+  spostata»; (2) due rinomine nello stesso buffer di notifiche (`g7` → `g8` → `g9`): il ciclo segue
+  solo il nome iniziale, `newName` resta `g8`, che non esiste più, e vale il percorso vero (la
+  destinazione). La seconda è rara (le due rinomine nello stesso istante; con 1,5 s tra l'una e l'altra
+  `prove\giunzione-prova.py` va). Da correggere con `/zw:fix`: il ciclo può seguire la catena dei nomi,
+  e una `REMOVED` del nome aperto con la voce che è una giunzione dà «eliminata».
 - [ ] **Dal 127: la skill `/prova` ha ancora i nomi del vecchio menu del launcher**
   (`.claude/skills/prova/SKILL.md`, righe 272 e 703–708; non toccata da una sessione di un ramo di
   area). La classe della finestra del menu è `z-f-dev-popup` (era `z-f-dev-menu`) e la riga del

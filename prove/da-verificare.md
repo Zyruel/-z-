@@ -786,7 +786,13 @@ resta su `Q:\…`. Le code: misurate a parte
 con lo schermo (z-f-dev MSVC, 100%): due finestre affiancate in Icone piccole (40%, non 20%) sulla
 stessa cartella di 1500 file (`griglia-prova.py 0.5`), scorse una dopo l'altra con la rotellina: le
 miniature arrivano in tutte e due e nessuna resta vuota; il registro non ha frame lenti nuovi
-(solo "attesa vsync lunga"). Niente resta aperto in questa sezione.
+(solo "attesa vsync lunga"). Provato da Claude il 18/12 (prompt 138) con `Z:` su `\\127.0.0.1\C$`
+(`DRIVE_REMOTE`, senza amministratore): una giunzione con la destinazione in un'altra cartella,
+aperta e rinominata da `Z:`, la lista segue il nome nuovo; una cartella su `Z:` rinominata cambiando
+solo le maiuscole resta su `Z:\…` senza avviso. Con la destinazione accanto alla giunzione la lista
+andava alla destinazione, anche in locale: corretto lo stesso giorno (`entryIsLink`, `watch.cpp`), e
+`prove\giunzione-prova.py` prova 8 casi, in locale e su `Z:`. Niente altro resta aperto in questa
+sezione.
 
 ## Indietro e Avanti con la voce, atlante dell'anteprima, unità collegate (z-f-dev, dicembre 2026)
 
