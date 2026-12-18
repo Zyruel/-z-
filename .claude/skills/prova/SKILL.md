@@ -177,6 +177,11 @@ altri script di `prove\` (sezione 3) e le voci normali del registro (sezione 6).
   dalla sua nascita fa come se il Present avesse perso il device, una volta per processo: il
   ripristino si prova senza reimpostare il driver vero (che tocca tutti i programmi). Nel registro
   "GPU persa" (0x887A0007) e "GPU ripristinata";
+- `ZF_ICONA_FALLISCI=<n>` (variabile d'ambiente, solo z-f-dev): i primi `n` tentativi di aggiungere
+  l'icona nell'area di notifica falliscono, come con un Explorer lento all'accesso. Con 21 (1 + 20 a
+  tempo, 63 s) il processo `--icona` deve restare vivo, e `prove\icona-prova.py taskbar` rimette
+  l'icona (riga "aggiunta dopo i tentativi falliti"); si avvia con `Start-Process` di PowerShell con
+  la variabile impostata nella sessione, e si chiude con `prove\icona-prova.py chiudi`;
 - `dati-dev.sh salva|rimetti|mostra [nome]`: i file di `%APPDATA%\z-f-dev` copiati prima di una
   prova che li cambia (profili, preferiti, impostazioni) e rimessi dopo, con le finestre di prova
   chiuse; `mostra` dice cosa è cambiato. Si lancia da Bash (da PowerShell `bash` non c'è e il
@@ -203,10 +208,11 @@ altri script di `prove\` (sezione 3) e le voci normali del registro (sezione 6).
 - `icona-prova.py clic|destro|chiudi|taskbar` (prompt 056): al processo `z-f-dev.exe --icona` manda i
   messaggi di Explorer (il clic sull'icona in X, Y dello schermo, "Chiudi", TaskbarCreated) senza
   muovere mouse né tastiera. Il clic vero sull'icona non si simula: `prove\solo-zyruel.md`;
-- `finestre.ps1`: le finestre di z-f-dev con PID, posizione e misura (pixel veri, per
+- `finestre.ps1`: le finestre di z-f-dev con PID, posizione, misura e DPI (pixel veri, per
   `sposta.ps1`), titolo e riga di comando; al posto di `Get-CimInstance` scritto a mano. Tutte le
   finestre di ogni processo, dall'alto in basso, con quella in primo piano, ingrandita, ridotta o
-  nascosta e il posto da non ingrandita (quello di un profilo);
+  nascosta e il posto da non ingrandita (quello di un profilo). Anche quelle di servizio senza
+  titolo: il menu a comparsa (`z-f-dev-popup`), l'avviso e la finestra nascosta dell'icona;
 - `finestre-prova.py <prova>` (`python -I prove/finestre-prova.py …`): più finestre dello stesso
   processo (Ctrl+N) senza lo strumento dello schermo, con tasti veri, catture e confronto dei
   pixel. Prove: `impostazioni` (un'opzione di [z]f arriva all'altra finestra, una della finestra
@@ -223,7 +229,7 @@ altri script di `prove\` (sezione 3) e le voci normali del registro (sezione 6).
   `finestre_separate`; anche con la prima chiusa), `riavvio [icona]` (il riavvio dopo un
   aggiornamento: finestre e posti di prima, la ridotta a icona resta tale; `esterno`, `riavvio`,
   `nascosta`, `crash`, `bloccato` e `aggiornamento` vogliono nessun altro z-f-dev aperto, anche con
-  `--forza`), `nascosta` (due finestre, il Cestino
+  `--forza`), `nascosta` (due finestre, la copia
   di 6000 file nella prima, tutte e due chiuse e una cartella da fuori con `finestre_separate`:
   `schede.txt` torna "aperto=" con la sola finestra nuova; vuole anche lei nessun altro z-f-dev
   aperto; con `nascosta scheda` senza `finestre_separate`: la principale nascosta torna visibile),
@@ -278,8 +284,9 @@ altri script di `prove\` (sezione 3) e le voci normali del registro (sezione 6).
   prompt 068): è il modo normale di provare a schermo, `finestra-prova.py` (sezione 4). Dopo
   `Prova().avvia(cartella)` `foto`, `clic`, `tasto` e `testo` valgono con il suo PID, e così si
   confrontano i pixel di due build (menu col tasto Menu, voce attiva, avvisi, la tendina dei profili
-  dal suo pulsante, il menu del launcher con `icona-prova.py clic`: classe `z-f-dev-popup`, che
-  `finestra-prova.py` non prende);
+  dal suo pulsante, il menu del launcher con `icona-prova.py destro X Y` e poi
+  `finestra-prova.py <pid> --classe popup foto|muovi|clic`: il PID è quello che dice `elenco` o
+  `finestre.ps1`, di solito [z]f acceso; senza `--classe` i comandi vanno alla finestra principale);
 - `riquadri-prova.py <prova>` (`python -I -X utf8 prove/riquadri-prova.py …`, usa `finestre-prova.py`
   e le sue regole): i riquadri salvati e riaperti, con finestre vere. `crash` (3 riquadri, processo
   ucciso per PID: il testo di `schede.txt` torna uguale), `profilo` (salva con "Crea profilo…",
@@ -408,6 +415,9 @@ altri script di `prove\` (sezione 3) e le voci normali del registro (sezione 6).
   fino all'uscita (solo nomi di modulo e offset: per le funzioni di [z]f si ricompila con
   `LINK='/MAP:build\z-f-dev.map' cmd //c '.\build.bat z-f dev'` e si cercano gli offset nel .map,
   base `0x140000000`).
+- `winhttp-giri.cpp <url> [giri] [proxy|senza] [nuova|unica] [riprova]`: una GET WinHTTP ripetuta
+  contro il server di prova degli aggiornamenti, con la sequenza di `httpGet`; dice quale chiamata
+  fallisce e con che codice (12030). Si compila con `build.bat prova prove\winhttp-giri.cpp winhttp.lib`.
 - `tema-avvio.cpp [volte] [exe] [opzione]`: il tema all'avvio, a schermo. Avvia z-f-dev in una
   finestra separata e scrive i cambi di colore di quattro punti della finestra (letti dallo schermo
   ogni 6 ms circa) col tempo dall'avvio; il tema lo decide `%APPDATA%\z-f-dev\impostazioni.txt`.
@@ -472,7 +482,18 @@ Valgono per ogni prova a schermo, con i messaggi o con lo strumento:
   - `tasto <vk> [ripeti|alt]`, `testo <testo>` (un WM_CHAR per carattere, il filtro) e
     `msg <msg> <wp> <lp>` per un messaggio qualsiasi (Maiusc+F10: `msg 0x7B 0 0xFFFFFFFF`;
     l'uscita dalla finestra: `msg 0x2A3 0 0`);
-  - `misura`: area interna, origine, DPI; `dietro`: sezione 2.
+  - `misura`: area interna, origine, DPI; `dietro`: sezione 2;
+  - `cornice [--salva f] [--confronta f] [--fino px] [--misura l a]`: la cornice senza il mouse vero,
+    WM_NCHITTEST su una griglia (12 × 3 px, finestra a 1200 × 800, un carattere per punto: `.` area
+    interna, `C` titolo, `n` `M` `X` riduci, ingrandisci, chiudi, bordi e angoli); con `--confronta`
+    le righe diverse dal file `--salva` di un'altra build (la build di prima si avvia e si salva, poi
+    quella nuova: serve quando si tocca `core/chrome.cpp`, `appTitleHit` o la barra del titolo).
+    `cornice bottoni` poi manda
+    ingrandisci, ripristina, riduci e chiudi come WM_NCLBUTTONDOWN/UP e controlla `IsZoomed`,
+    `IsIconic` e la finestra chiusa: ingrandisce e riduce, quindi solo a PC fermo da 20 s. Non prova
+    snap layout, menu di sistema e hover (vogliono il mouse vero);
+  - `--classe popup|popup-avviso` (o `--hwnd`): la finestra di servizio del processo, il menu a
+    comparsa del launcher o il suo avviso, con gli stessi comandi.
 - **Le coordinate** sono dell'area interna in pixel veri (lo script è per monitor, come le app):
   984 × 672 a misura minima, la finestra intera 1000 × 680, in [z]f e in [z]t (12/12; il
   1000 × 680 che [z]t aveva nelle note era la finestra intera di `zt-prova.py foto`). Quelle di
