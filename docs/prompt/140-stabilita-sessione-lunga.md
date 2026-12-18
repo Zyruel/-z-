@@ -1,5 +1,5 @@
 # 140 · Stabilità di [z]f: una sessione lunga con tutto insieme, senza perdite né cedimenti
-Stato: bozza · Dopo: — (il 113 e il 112 sono chiusi) · In parallelo con: — · Esecuzione: Sonnet, sforzo alto · Ramo: dev-zf, in `-z-\.claude\worktrees\z-f`
+Stato: pronto · Dopo: — (il 113 e il 112 sono chiusi) · In parallelo con: — · Esecuzione: Sonnet, sforzo alto · Ramo: dev-zf, in `-z-\.claude\worktrees\z-f`
 
 ## Obiettivo
 Un resoconto con numeri che dice se [z]f regge ore di uso: nessun crash, memoria, handle, GDI, USER e
@@ -35,11 +35,18 @@ memoria a riposo), "GPU persa" e la sessione dopo un crash (`schede.txt`); `/pro
 Le correzioni; [z]t; la rete SMB di prova (138: se fatto prima, un'aggiunta a parte); le misure di
 tempo (113).
 
-## Da chiedere a Zyruel
-- Durata: un'ora, quattro, o una notte (PC acceso, fermo e senza altre app a schermo intero)?
-- Che cosa è una perdita: la mia proposta, non confermata, è privata o handle in crescita oltre il 10%
-  dopo 100 giri, o ogni salita che non scende dopo la chiusura delle finestre.
-- Includere GPU persa e crash forzato (solo sui processi di prova), o lasciarli alle prove già scritte?
+## Deciso con Zyruel (18/12/2026)
+Il motivo delle tre scelte non è stato detto: da chiedere.
+- **Durata (Deciso):** una notte, con il PC acceso e fermo. Il lancio si fa quando Zyruel lo lascia
+  così; la sessione tiene il PC sveglio (`request_keep_awake`) e non usa lo schermo.
+  *Da verificare prima di partire:* `finestra-prova.py` (PrintWindow) con lo schermo spento o
+  bloccato, e che il PC non vada in stand-by da solo.
+- **Perdita (Deciso):** privata, handle, GDI, USER o thread in crescita oltre il 10% dopo 100
+  giri (dal valore del giro 10, a finestre chiuse). Non scelta: segnalare ogni salita che non scende
+  dopo la chiusura delle finestre (resta come lettura aggiuntiva nel resoconto, senza soglia).
+- **GPU persa e crash forzato (Deciso):** inclusi, solo su finestre `z-f-dev` avviate dallo script,
+  chiusi per PID; il crash forzato si prova con `finestre-prova.py crash`, che vuole nessun altro
+  `z-f-dev` aperto.
 
 ## Fatto quando
 - Il resoconto c'è, con data, build e durata; ogni crescita netta e ogni riga anomala ha la sua voce
