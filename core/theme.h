@@ -227,6 +227,12 @@ constexpr int TIP_DELAY = 500, TIP_DELAY_NEAR = 60, TIP_INFO_WAIT = 150, TIP_NEA
 #define ZF_NOTICE_ERROR 4000
 #endif
 constexpr int NOTICE_INFO = 2500, NOTICE_ERROR = ZF_NOTICE_ERROR;
+// L'avviso a comparsa (core/popup.cpp, fuori dalla finestra): larghezza della finestra, avvisi insieme
+// (oltre, il più vecchio sparisce) e distanza dall'angolo dell'area di lavoro. Durata e colori sono quelli di notice()
+constexpr float POPNOTICE_W_MIN = 220, POPNOTICE_W_MAX = 420, POPNOTICE_MARGIN = GAP_XL;
+constexpr int POPNOTICE_ROWS = 5;
+constexpr float POPNOTICE_ROW_PAD = 10;            // la riga: il testo con questo margine sopra e sotto (insieme)
+constexpr int POPNOTICE_POLL = 100, POPNOTICE_MIN_WAIT = 10; // ms: col mouse sopra si guarda se è uscito; il giro dopo non è mai più vicino di così
 constexpr int LOADING_AFTER = 150; // "caricamento…" solo se la lettura supera questo tempo
 constexpr float DRAG_SCROLL = 0.35f; // trascinando: scorrimento automatico vicino ai bordi, in righe per passo
 // Selezione col rettangolo: scorre come il trascinamento (DRAG_SCROLL), più veloce quanto più il

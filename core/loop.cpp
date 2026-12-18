@@ -15,8 +15,11 @@ static thread_local int g_modalCalls = 0;
 static thread_local float g_dpiTo = 0;
 
 // Qualcosa si muove ancora: un'animazione del motore (UI.animActive) o dell'app (appAnimating). Il menu a
-// comparsa (UI.popupWin) non ha un'app dietro: solo le sue
+// comparsa e l'avviso a comparsa (UI.popupWin) non hanno un'app dietro: solo le loro
 static bool animating() { return UI.animActive || (!UI.popupWin && appAnimating()); }
+
+// Il disegno dell'avviso a comparsa (core/popup.cpp, dopo)
+static void popupNoticeDraw(double dt);
 
 // Il permesso di disegnare un frame (lo swapchain ha posto): il ciclo principale lo ottiene
 // aspettando il vsync insieme ai messaggi, così l'input non resta mai in coda dietro a un frame.
@@ -92,7 +95,7 @@ static void render() {
     G.ctx->OMSetRenderTargets(1, &G.rtv, nullptr);
     D3D11_VIEWPORT vp = { 0, 0, W, H, 0, 1 };
     G.ctx->RSSetViewports(1, &vp);
-    uint32_t bg = UI.menuWin ? C_MENU : C_BG; // il menu riempie tutta la sua finestra
+    uint32_t bg = UI.menuWin || UI.noticeWin ? C_MENU : C_BG; // il menu e l'avviso riempiono tutta la loro finestra
     float clear[4] = { (bg & 0xff) / 255.f, ((bg >> 8) & 0xff) / 255.f, ((bg >> 16) & 0xff) / 255.f, 1 };
     G.ctx->ClearRenderTargetView(G.rtv, clear);
     float cbData[4] = { 1.0f / W, 1.0f / H, 0, 0 };
@@ -117,7 +120,8 @@ static void render() {
     mapVB();
 
     double now = t0;
-    if (UI.menuWin) { if (UI.menu.open) drawMenu(dt); } // una finestra che è solo un menu: solo lui
+    if (UI.noticeWin) popupNoticeDraw(dt); // l'avviso a comparsa: solo i suoi avvisi
+    else if (UI.menuWin) { if (UI.menu.open) drawMenu(dt); } // una finestra che è solo un menu: solo lui
     else appDrawWindow(dt, now);
     flushQuads(false);
     UI.frameMs = nowMs() - t0; // tempo trascorso per costruire e inviare il frame (senza l'attesa del contesto), non CPU del thread

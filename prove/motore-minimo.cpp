@@ -71,6 +71,10 @@
 //   - --prova-popup: dopo i primi frame sul renderer definitivo apre il menu a comparsa in (120, 120), lo
 //     chiude da sé dopo 0,6 s e chiude la finestra: nel registro «menu a comparsa: primo frame», col
 //     codice 1 e i millisecondi dalla richiesta (processo acceso)
+//   - --prova-avviso (prompt 126): sul renderer definitivo mostra l'avviso a comparsa e un thread lo guarda:
+//     «prova avviso: …» nel registro (il fuoco non cambia, WS_EX_NOACTIVATE, la distanza dal bordo destro e
+//     basso dell'area di lavoro, l'altezza con uno e con due avvisi e il bordo in basso fermo, quando sparisce);
+//     poi chiude. Ctrl+N e Ctrl+Maiusc+N (o il menu) ne mostrano uno a mano
 //   - --solo-popup: niente finestra, solo il menu a comparsa in (120, 120), chiuso da sé: la stessa riga col
 //     codice 0 e i millisecondi dalla creazione del processo (processo che parte solo per il menu)
 //   - --prova-aggiorna (prompt 124): dopo il primo frame un controllo degli aggiornamenti (updCheck) e,
@@ -200,7 +204,7 @@ struct MiniEdges;
 
 // --- lo stato della finestra ----------------------------------------------------------------------
 enum { CMD_MENU = 1, CMD_INFO, CMD_ERROR, CMD_SHIELD, CMD_CLOSE, CMD_FILTER_CLEAR, CMD_COPY, CMD_DELETE, CMD_SIDEBAR, CMD_OPTIONS,
-       CMD_SEARCH, CMD_SEARCH_BIG, CMD_POPUP, CMD_POPUP_SEARCH, CMD_PICK = 100 }; // i comandi: voci del menu e tasti; CMD_PICK + n: la voce n del menu con ricerca
+       CMD_SEARCH, CMD_SEARCH_BIG, CMD_POPUP, CMD_POPUP_SEARCH, CMD_POPNOTICE, CMD_POPNOTICE_ERR, CMD_PICK = 100 }; // i comandi: voci del menu e tasti; CMD_PICK + n: la voce n del menu con ricerca
 const int SEARCH_ITEMS = 300, SEARCH_ITEMS_BIG = 10000; // le voci del menu con ricerca (Ctrl+K, Ctrl+Maiusc+K)
 enum { EDGE_SIDE = COL_COUNT };                       // il bordo della barra laterale, dopo quelli delle colonne (MiniEdges)
 const int SIDE_SECS = 3;                              // le sezioni della barra laterale (kSideSecs)
@@ -262,6 +266,8 @@ static Shortcut kKeys[] = {
     { { K(CMD_SEARCH_BIG, KC | KS, 'K') }, L"Lo stesso con 10 000 voci" },
     { { K(CMD_POPUP, KC, 'P') }, L"Apre il menu a comparsa, fuori dalla finestra, sul mouse" },
     { { K(CMD_POPUP_SEARCH, KC | KS, 'P') }, L"Lo stesso con la casella di ricerca (60 voci)" },
+    { { K(CMD_POPNOTICE, KC, 'N') }, L"Mostra un avviso a comparsa, fuori dalla finestra, in basso a destra" },
+    { { K(CMD_POPNOTICE_ERR, KC | KS, 'N') }, L"Lo stesso, d'errore" },
     { { { L"Digitare", 0 } }, L"Filtra le righe" },
     { { { L"Esc", CMD_FILTER_CLEAR } }, L"Svuota il filtro" }, // a mano (dipende dal contesto), con l'id per shortcutsOf
     { { { L"F12", 0 } }, L"Mostra statistiche e tempi" },
@@ -557,6 +563,8 @@ static void menuOpenAt(float x, float y, bool key) {
     menuAdd(L"Menu con ricerca (10 000 voci)", CMD_SEARCH_BIG);
     menuAdd(L"Menu a comparsa", CMD_POPUP);
     menuAdd(L"Menu a comparsa con ricerca", CMD_POPUP_SEARCH);
+    menuAdd(L"Avviso a comparsa", CMD_POPNOTICE);
+    menuAdd(L"Avviso a comparsa d'errore", CMD_POPNOTICE_ERR);
     menuSep();
     menuAdd(L"Chiudi finestra", CMD_CLOSE);
     menuPlace(x, y, key, t0);
@@ -676,6 +684,66 @@ static DWORD WINAPI popupCloser(void*) {
 }
 static void popupCloseLater() {
     HANDLE h = CreateThread(nullptr, 0, popupCloser, nullptr, 0, nullptr);
+    if (h) CloseHandle(h);
+}
+
+// --- l'avviso a comparsa (core/popup.cpp, prompt 126) ----------------------------------------------
+// Un avviso: da qualunque thread, senza aspettare. Con più chiamate di fila la finestra li impila
+static int g_noticeCount = 0;
+static void popupNoticeOpen(bool info) {
+    PopupNoticeReq r;
+    r.text = (info ? L"Avviso a comparsa n. " : L"Avviso a comparsa d'errore n. ") + std::to_wstring(++g_noticeCount);
+    r.info = info;
+    r.fontPx = F.px;
+    r.face = F.face;
+    r.animations = UI.animations;
+    if (!popupNoticeShow(r)) notice(L"L'avviso a comparsa non parte (thread)", false);
+}
+// Prova (--prova-avviso): la finestra compare senza togliere il fuoco, sta in basso a destra, con un
+// secondo avviso cresce verso l'alto (il bordo in basso non si muove) e sparisce da sola; nel registro
+// «prova avviso: …». Un thread: la finestra è di un altro
+static HWND g_noticeProbeMain = nullptr;
+static HWND g_noticeProbeFg = nullptr; // la finestra col fuoco prima dell'avviso
+static double g_noticeProbeT0 = 0;
+static DWORD WINAPI noticeProbeThread(void*) {
+    HWND w = nullptr;
+    for (int i = 0; i < 250 && !(w = FindWindowW(kNoticeClass, nullptr)); i++) Sleep(20);
+    if (!w) { hitchLog("prova avviso: non compare", 0, 0); PostMessageW(g_noticeProbeMain, WM_CLOSE, 0, 0); return 0; }
+    for (int i = 0; i < 250 && !IsWindowVisible(w); i++) Sleep(20);
+    Sleep(150); // un po' dopo la comparsa: se prendesse il fuoco, qui lo si vede
+    RECT rc, work;
+    GetWindowRect(w, &rc);
+    SystemParametersInfoW(SPI_GETWORKAREA, 0, &work, 0);
+    hitchLog("prova avviso: fuoco", GetForegroundWindow() == g_noticeProbeFg, nowMs() - g_noticeProbeT0);
+    hitchLog("prova avviso: attivabile", (GetWindowLongW(w, GWL_EXSTYLE) & WS_EX_NOACTIVATE) == 0, 0); // 0: WS_EX_NOACTIVATE c'è
+    hitchLogCount("prova avviso: dal bordo destro", (unsigned)(work.right - rc.right), 0);
+    hitchLogCount("prova avviso: dal bordo basso", (unsigned)(work.bottom - rc.bottom), 0);
+    hitchLogCount("prova avviso: altezza", (unsigned)(rc.bottom - rc.top), 0);
+    Sleep(400);
+    PopupNoticeReq r;
+    r.text = L"Il secondo avviso, d'errore";
+    r.info = false;
+    popupNoticeShow(r);
+    Sleep(200);
+    RECT r2;
+    GetWindowRect(w, &r2);
+    hitchLog("prova avviso: bordo basso fermo", r2.bottom == rc.bottom, 0);
+    hitchLogCount("prova avviso: altezza con due", (unsigned)(r2.bottom - r2.top), 0);
+    SendMessageW(w, WM_LBUTTONDOWN, MK_LBUTTON, MAKELPARAM(30, 12)); // un clic sulla prima riga (il mouse vero non c'entra: il clic usa solo il punto)
+    Sleep(150);
+    GetWindowRect(w, &r2);
+    hitchLogCount("prova avviso: altezza dopo il clic", (unsigned)(r2.bottom - r2.top), 0);
+    for (int i = 0; i < 600 && IsWindow(w) && IsWindowVisible(w); i++) Sleep(20);
+    hitchLog("prova avviso: scomparso", IsWindow(w) && IsWindowVisible(w) ? 0 : 1, nowMs() - g_noticeProbeT0);
+    PostMessageW(g_noticeProbeMain, WM_CLOSE, 0, 0);
+    return 0;
+}
+static void noticeProbeStart() {
+    g_noticeProbeMain = UI.hwnd;
+    g_noticeProbeFg = GetForegroundWindow();
+    g_noticeProbeT0 = nowMs();
+    popupNoticeOpen(true);
+    HANDLE h = CreateThread(nullptr, 0, noticeProbeThread, nullptr, 0, nullptr);
     if (h) CloseHandle(h);
 }
 
@@ -1094,6 +1162,7 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             GetCursorPos(&p);
             popupOpen(cmd == CMD_POPUP_SEARCH, p.x, p.y);
         }
+        else if (cmd == CMD_POPNOTICE || cmd == CMD_POPNOTICE_ERR) popupNoticeOpen(cmd == CMD_POPNOTICE);
         else if (cmd == CMD_COPY) rowCopy();
         else if (cmd == CMD_OPTIONS) optionsOpen();
         else if (cmd == CMD_SIDEBAR) { // barra e tabella si spostano sotto il mouse fermo: l'hover va a ciò che ora c'è (DESIGN §6)
@@ -1175,6 +1244,7 @@ static void appMenuExec(int i) {
         ClientToScreen(UI.hwnd, &p);
         popupOpen(id == CMD_POPUP_SEARCH, p.x, p.y);
     }
+    else if (id == CMD_POPNOTICE || id == CMD_POPNOTICE_ERR) popupNoticeOpen(id == CMD_POPNOTICE);
     else if (id == CMD_INFO) notice(L"Avviso informativo mostrato (noticeSet)", true);
     else if (id == CMD_ERROR) notice(L"Avviso d'errore mostrato (noticeSet)", false);
     else if (id == CMD_SHIELD) notice(L"Servono i diritti di amministratore (noticeSet con IC_SHIELD)", false, IC_SHIELD);
@@ -1221,7 +1291,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
     LARGE_INTEGER f;
     QueryPerformanceFrequency(&f);
     g_qpcFreq = (double)f.QuadPart;
-    bool probe = false, light = false, noSide = false, writeProbe = false, popupProbe = false, soloPopup = false;
+    bool probe = false, light = false, noSide = false, writeProbe = false, popupProbe = false, soloPopup = false, noticeProbe = false;
     int menuProbe = 0; // --prova-menu=N: il menu con ricerca di N voci, un tasto per frame
     bool updProbe = false, updAsked = false; // --prova-aggiorna
     for (int i = 1; __wargv && i < __argc; i++) {
@@ -1229,6 +1299,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
         if (!wcsncmp(__wargv[i], L"--aggiorna-da=", 14)) U.base = __wargv[i] + 14; // come in [z]f: un server di prova o una cartella
         if (!wcscmp(__wargv[i], L"--prova-popup")) popupProbe = true;
         if (!wcscmp(__wargv[i], L"--solo-popup")) soloPopup = true;
+        if (!wcscmp(__wargv[i], L"--prova-avviso")) noticeProbe = true;
         if (!wcsncmp(__wargv[i], L"--prova-menu=", 13)) menuProbe = std::max(1, _wtoi(__wargv[i] + 13));
         if (!wcscmp(__wargv[i], L"--prova-avvio")) probe = true;
         if (!wcsncmp(__wargv[i], L"--prova-immagine", 16)) g_imgProbe = __wargv[i][16] == L'=' ? std::max(0, _wtoi(__wargv[i] + 17)) : 0;
@@ -1336,6 +1407,11 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
             g_probePopup = true;
             popupOpen(false, 120, 120);
             popupCloseLater();
+            continue;
+        }
+        if (noticeProbe && drew && (UI.switched || g_gpuPref == GPU_WARP)) { // --prova-avviso: l'avviso a comparsa, e il thread che lo guarda e chiude la finestra
+            noticeProbe = false;
+            noticeProbeStart();
             continue;
         }
         if (menuProbe > 0 && drew && (UI.switched || g_gpuPref == GPU_WARP)) {

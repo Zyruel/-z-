@@ -2,7 +2,9 @@
 // (stesso pannello e stesse voci del menu della suite, core/menu.cpp), prende la tastiera e si chiude
 // con un clic fuori, con Esc o quando un'altra finestra passa davanti. È la finestra del launcher di [z]f
 // (app/z-f/launcher.cpp, menuWinRun) portata nel motore, così un'app fuori dalla suite che ha un'icona
-// nell'area di notifica non la rifà da sé (docs/core/DESIGN.md §7, "Menu a comparsa").
+// nell'area di notifica non la rifà da sé (docs/core/DESIGN.md §7, "Menu a comparsa"). Qui sta anche
+// l'avviso a comparsa (in fondo: popupNoticeShow), l'altra finestra del motore fuori da quelle dell'app,
+// che non prende mai il fuoco ("Avviso a comparsa").
 //
 // Vive su un thread, quello che chiama popupMenuRun (un'app lo avvia con workStart): ha il suo stato,
 // il suo ciclo (loopStep) e la sua grafica, e non tocca niente dell'app. Il thread non ha lo stato
@@ -262,8 +264,239 @@ static LRESULT CALLBACK popupProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     return DefWindowProcW(hwnd, msg, wp, lp);
 }
 
-// La classe della finestra e quella della sua figlia (la swapchain), una volta per processo. La figlia di
-// solito c'è già (winClassRegister dell'app): una seconda registrazione non fa danno e non cambia la prima
+// --- l'avviso a comparsa ------------------------------------------------------------------------
+// Una finestra fuori da quelle dell'app che dà un avviso (come notice(), stessi colori e durata) senza
+// prendere il fuoco né la tastiera: chi scrive altrove continua a scrivere. Sta in basso a destra
+// dell'area di lavoro dello schermo principale e cresce verso l'alto con più avvisi; ogni avviso scade
+// da solo (ui::NOTICE_INFO, ui::NOTICE_ERROR), resta finché il mouse è sopra la finestra, e un clic
+// lo toglie. Chi lo chiede (popupNoticeShow) è un thread qualsiasi, anche quello dell'interfaccia: non
+// aspetta niente. La finestra ha un thread suo, che nasce col primo avviso e finisce quando non ce
+// ne sono più; il contenuto lo disegna il motore (un avviso è solo testo e un'icona: la finestra non
+// ha lo stato dell'app, UI.popupWin). Dopo core/notice.h (Notice, noticeSet, drawNotice)
+
+// Cosa mostrare. Il carattere, la dimensione e le animazioni sono quelli dell'app: la finestra usa
+// quelli della prima richiesta con cui nasce
+struct PopupNoticeReq {
+    std::wstring text;
+    bool info = true;         // un'informazione (C_ACCENT), non un errore (C_ERR): come Notice::info
+    uint32_t icon = 0;        // 0, o un'icona (IC_*) prima del testo: come Notice::icon
+    int fontPx = 0;           // come PopupMenuReq::fontPx
+    std::wstring face;        // come PopupMenuReq::face
+    bool animations = true;   // come PopupMenuReq::animations (la dissolvenza della riga sotto il mouse)
+    double t0 = 0;            // nowMs() di quando è stato chiesto (lo mette popupNoticeShow): per «primo frame» nel registro
+};
+
+// Lo stato del thread della finestra: quello del motore e gli avvisi che mostra
+struct PopupNoticeState : UiState {
+    std::vector<Notice> notices; // dal più vecchio (in alto) al più nuovo (in basso, vicino all'angolo)
+    PopupNoticeReq look;         // la richiesta che l'ha aperta (carattere, dimensione, animazioni) e il t0 del primo frame
+    HoverFade fade;              // la riga sotto il mouse
+    int hot = -1;                // la riga sotto il mouse, -1 nessuna
+    bool hover = false;          // il mouse è sulla finestra: gli avvisi non scadono
+    bool closing = false;        // WM_CLOSE è già partito
+    double last = 0;             // nowMs() dell'ultimo giro (popupNoticeTick): il tempo che il mouse sopra ha fermato
+    int placedX = 0, placedY = 0, placedW = 0, placedH = 0; // dove l'ho messa l'ultima volta (SetWindowPos solo se cambia)
+    bool relayout = true;        // gli avvisi sono cambiati: misure e posto da rifare (non a ogni movimento del mouse)
+    double lastClick = -1e9;     // nowMs() dell'ultimo clic che ha tolto un avviso: un doppio clic non ne toglie due
+};
+static PopupNoticeState& noticeState() { return *static_cast<PopupNoticeState*>(t_ui); }
+
+static const wchar_t kNoticeClass[] = ZF_ID L"-popup-avviso";
+// Il timer della finestra: l'id 1 sta nell'intervallo dell'app (base.h) ma qui non c'è conflitto, perché la
+// finestra ha la procedura sua e non passa da uiWndProc, che è dove i timer del motore (da 101) e dell'app si distinguono
+static const UINT_PTR kNoticeTimer = 1;
+
+// Gli avvisi chiesti e non ancora presi dalla finestra, la finestra e se c'è un thread: di tutti i thread,
+// sotto un SRWLOCK che si tiene solo il tempo di spostare un vettore
+static SRWLOCK g_noticeLock = SRWLOCK_INIT;
+static std::vector<PopupNoticeReq> g_noticePending;
+static HWND g_noticeHwnd = nullptr;
+static bool g_noticeRunning = false;
+struct NoticeLock {
+    NoticeLock() { AcquireSRWLockExclusive(&g_noticeLock); }
+    ~NoticeLock() { ReleaseSRWLockExclusive(&g_noticeLock); }
+};
+
+// Altezza di una riga: il testo con ui::POPNOTICE_ROW_PAD sopra e sotto (insieme); la finestra ha ui::GAP_S sopra e sotto
+static float popupNoticeRowH() { return (float)F.lineH + px(ui::POPNOTICE_ROW_PAD); }
+
+// Gli avvisi arrivati dagli altri thread entrano nella finestra, e il più vecchio esce se sono troppi
+static void popupNoticeTake() {
+    PopupNoticeState& s = noticeState();
+    if (s.closing) return; // sta chiudendo: gli avvisi restano in coda, e il thread apre un'altra finestra (popupNoticeThread)
+    std::vector<PopupNoticeReq> got;
+    {
+        NoticeLock lock;
+        got.swap(g_noticePending);
+    }
+    for (PopupNoticeReq& r : got) {
+        if (s.notices.empty() && s.look.text.empty()) s.look = r; // il primo: il suo carattere e il suo t0
+        s.notices.emplace_back();
+        noticeSet(s.notices.back(), r.text, r.info, r.icon);
+    }
+    while ((int)s.notices.size() > ui::POPNOTICE_ROWS) s.notices.erase(s.notices.begin());
+    s.relayout = true;
+    UI.dirty = true;
+}
+
+// Dove sta e quanto è grande: larga quanto l'avviso più largo (fra POPNOTICE_W_MIN e POPNOTICE_W_MAX),
+// alta quanto le sue righe, con l'angolo in basso a destra a ui::POPNOTICE_MARGIN dall'area di lavoro
+// dello schermo principale. Cresce verso l'alto: il bordo in basso non si muove
+static void popupNoticePlace() {
+    PopupNoticeState& s = noticeState();
+    if (!s.relayout) return;
+    s.relayout = false;
+    float tw = 0;
+    for (const Notice& n : s.notices) {
+        float w = textWidth(n.text.c_str(), (int)n.text.size()) + (n.icon ? (float)F.lineH + px(ui::GAP_S) : 0);
+        tw = std::max(tw, w);
+    }
+    int w = (int)ceilf(std::max(px(ui::POPNOTICE_W_MIN), std::min(px(ui::POPNOTICE_W_MAX), tw + px(ui::PAD_X) * 2)));
+    int h = (int)ceilf((float)s.notices.size() * popupNoticeRowH() + px(ui::GAP_S) * 2);
+    MONITORINFO mi = { sizeof(mi) };
+    GetMonitorInfoW(MonitorFromPoint(POINT{ 0, 0 }, MONITOR_DEFAULTTOPRIMARY), &mi);
+    int m = (int)ceilf(px(ui::POPNOTICE_MARGIN));
+    int x = mi.rcWork.right - m - w, y = mi.rcWork.bottom - m - h;
+    if (x == s.placedX && y == s.placedY && w == s.placedW && h == s.placedH) return;
+    s.placedX = x; s.placedY = y; s.placedW = w; s.placedH = h;
+    SetWindowPos(UI.hwnd, HWND_TOPMOST, x, y, w, h, SWP_NOACTIVATE);
+    UI.dirty = true;
+}
+
+// Un giro: il mouse è sopra o no, scadono gli avvisi (se il mouse è sopra, nessuno: il tempo passato sopra
+// si aggiunge a tutti), la finestra si adatta o, senza più avvisi, si chiude; e il timer dopo: alla
+// scadenza del primo avviso, o ogni 100 ms finché il mouse è sopra (per vederlo uscire)
+static void popupNoticeTick() {
+    PopupNoticeState& s = noticeState();
+    if (!UI.hwnd || s.closing) return;
+    double now = nowMs();
+    if (s.hover) {
+        double d = now - s.last;
+        for (Notice& n : s.notices) n.until += d;
+    }
+    s.last = now;
+    POINT c;
+    GetCursorPos(&c);
+    s.hover = WindowFromPoint(c) == UI.hwnd; // la figlia della swapchain è trasparente al mouse (viewProc)
+    if (!s.hover) {
+        size_t before = s.notices.size();
+        s.notices.erase(std::remove_if(s.notices.begin(), s.notices.end(), [now](const Notice& n) { return n.until <= now; }), s.notices.end());
+        if (s.notices.size() != before) { s.fade = HoverFade(); s.relayout = true; UI.dirty = true; }
+    }
+    if (s.notices.empty()) {
+        s.closing = true;
+        KillTimer(UI.hwnd, kNoticeTimer);
+        PostMessageW(UI.hwnd, WM_CLOSE, 0, 0);
+        return;
+    }
+    popupNoticePlace();
+    int hot = -1;
+    if (s.hover) {
+        ScreenToClient(UI.hwnd, &c);
+        float y = (float)c.y - px(ui::GAP_S);
+        if (y >= 0) hot = (int)(y / popupNoticeRowH());
+        if (hot >= (int)s.notices.size()) hot = -1;
+    }
+    if (hot != s.hot) { s.hot = hot; UI.dirty = true; }
+    double wait = ui::POPNOTICE_POLL;
+    if (!s.hover) {
+        double next = s.notices.front().until;
+        for (const Notice& n : s.notices) next = std::min(next, n.until);
+        wait = std::max((double)ui::POPNOTICE_MIN_WAIT, next - now);
+    }
+    SetTimer(UI.hwnd, kNoticeTimer, (UINT)wait, nullptr);
+}
+
+// Il frame: il pannello e una riga per avviso, uguale a quella della barra di stato (drawNotice); sotto il
+// mouse la riga si accende come quella di un menu (un clic la toglie)
+static void popupNoticeDraw(double dt) {
+    PopupNoticeState& s = noticeState();
+    hoverFadeUpdate(s.fade, s.hot, dt);
+    float W = (float)G.w, H = (float)G.h;
+    drawPanel(0, 0, W, H, px(ui::R_M), 1);
+    float rh = popupNoticeRowH(), y = px(ui::GAP_S), padX = px(ui::PAD_X);
+    for (int i = 0; i < (int)s.notices.size(); i++, y += rh) {
+        drawPanelItem(0, W, y, rh, padX, hoverAlpha(s.fade, i), 0, nullptr, false, 0, 1); // il fondo della riga accesa, come una voce di menu
+        drawNotice(padX, y, rh, W - padX, s.notices[i]);
+    }
+}
+
+// I messaggi dell'avviso. Mai attiva (MA_NOACTIVATE, e WS_EX_NOACTIVATE): né fuoco né tastiera, il clic su di
+// lei non toglie niente a chi scrive altrove; il mouse non è catturato
+static LRESULT CALLBACK popupNoticeProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
+    switch (msg) {
+    case WM_NCCALCSIZE:
+        if (wp) return 0; // tutto client: il pannello riempie la finestra
+        break;
+    case WM_NCHITTEST:
+        return HTCLIENT;
+    case WM_MOUSEACTIVATE:
+        return MA_NOACTIVATE;
+    case WM_ERASEBKGND:
+        return 1;
+    case WM_PAINT: {
+        PAINTSTRUCT ps;
+        BeginPaint(hwnd, &ps);
+        EndPaint(hwnd, &ps);
+        UI.dirty = true;
+        return 0;
+    }
+    case WM_SIZE:
+        if (UI.viewWnd) MoveWindow(UI.viewWnd, 0, 0, LOWORD(lp), HIWORD(lp), FALSE);
+        gfxResize(LOWORD(lp), HIWORD(lp));
+        UI.dirty = true;
+        if (G.swap && LOWORD(lp) > 0) render(); // cresce o si accorcia a finestra visibile: il frame col posto nuovo subito, senza un fondo vuoto (come uiWndProc)
+        return 0;
+    case WM_MOUSEMOVE: // il mouse è entrato o si muove: la riga sotto e il tempo fermo
+        popupNoticeTick();
+        return 0;
+    case WM_LBUTTONDOWN: { // un clic toglie l'avviso sotto il mouse
+        PopupNoticeState& s = noticeState();
+        double now = nowMs();
+        // Il secondo clic di un doppio clic (la classe non ha CS_DBLCLKS) non deve togliere l'avviso che è
+        // sceso sotto il mouse: uno non letto
+        if (now - s.lastClick < (double)GetDoubleClickTime()) return 0;
+        int i = (int)(((float)GET_Y_LPARAM(lp) - px(ui::GAP_S)) / popupNoticeRowH());
+        if (GET_Y_LPARAM(lp) >= px(ui::GAP_S) && i >= 0 && i < (int)s.notices.size()) {
+            s.notices.erase(s.notices.begin() + i);
+            s.lastClick = now;
+            s.fade = HoverFade();
+            s.hot = -1;
+            s.relayout = true;
+            UI.dirty = true;
+            popupNoticeTick();
+        }
+        return 0;
+    }
+    // Gli altri pulsanti e il menu di scelta rapida non fanno niente: a DefWindowProc, WM_XBUTTONUP diventerebbe
+    // un WM_APPCOMMAND (Indietro) per la shell
+    case WM_RBUTTONUP: case WM_MBUTTONUP: case WM_XBUTTONUP: case WM_CONTEXTMENU:
+        return 0;
+    case WM_TIMER:
+        if (wp == kNoticeTimer) popupNoticeTick();
+        return 0;
+    case WM_APP_NOTICE:
+        popupNoticeTake();
+        popupNoticeTick();
+        return 0;
+    case WM_CLOSE:
+        DestroyWindow(hwnd);
+        return 0;
+    case WM_DESTROY:
+        KillTimer(hwnd, kNoticeTimer);
+        {
+            NoticeLock lock;
+            g_noticeHwnd = nullptr; // da qui chi chiede un avviso lo lascia in g_noticePending: il thread, finito il giro, ne apre un'altra
+        }
+        workDrain(hwnd, WM_APP, WM_APP_LAST); // i risultati rimasti in coda (device di un WARP) si liberano
+        PostQuitMessage(0);
+        return 0;
+    }
+    return DefWindowProcW(hwnd, msg, wp, lp);
+}
+
+// Le classi delle finestre a comparsa e quella della figlia (la swapchain), una volta per processo. La figlia
+// di solito c'è già (winClassRegister dell'app): una seconda registrazione non fa danno e non cambia la prima
 static INIT_ONCE g_popupOnce = INIT_ONCE_STATIC_INIT;
 static BOOL CALLBACK popupRegister(PINIT_ONCE, PVOID, PVOID*) {
     HINSTANCE inst = GetModuleHandleW(nullptr);
@@ -274,6 +507,10 @@ static BOOL CALLBACK popupRegister(PINIT_ONCE, PVOID, PVOID*) {
     wc.hInstance = inst;
     wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
     wc.lpszClassName = kPopupClass;
+    RegisterClassExW(&wc);
+    wc.style = CS_DROPSHADOW; // l'avviso non ha il doppio clic
+    wc.lpfnWndProc = popupNoticeProc;
+    wc.lpszClassName = kNoticeClass;
     RegisterClassExW(&wc);
     viewRegister(inst, themeBrush());
     return TRUE;
@@ -374,4 +611,117 @@ static volatile LONG g_popupOpen = 0;
     MSG q;
     while (PeekMessageW(&q, nullptr, WM_QUIT, WM_QUIT, PM_REMOVE)) {} // un WM_QUIT rimasto non deve fermare il ciclo di chi ci ha chiamato
     return rc;
+}
+
+// La finestra dell'avviso, dalla creazione alla chiusura (senza più avvisi, o la GPU persa). 0 se è
+// vissuta, 1 se non è partita (il registro dice perché). Prende gli avvisi già chiesti, così nasce
+// con quello che deve mostrare e il primo frame è quello giusto
+static int popupNoticeLive() {
+    PopupNoticeState& s = noticeState();
+    popupNoticeTake();
+    if (s.notices.empty()) return 1;
+    HINSTANCE inst = GetModuleHandleW(nullptr);
+    UI.inst = inst;
+    MONITORINFO mi = { sizeof(mi) };
+    GetMonitorInfoW(MonitorFromPoint(POINT{ 0, 0 }, MONITOR_DEFAULTTOPRIMARY), &mi);
+    // Creata dentro l'area di lavoro dello schermo principale: la sua scala è quella di dove sta
+    UI.hwnd = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_TOPMOST | WS_EX_NOACTIVATE, kNoticeClass, ZF_NAME, WS_POPUP | WS_CLIPCHILDREN,
+                              mi.rcWork.right - 1, mi.rcWork.bottom - 1, 1, 1, nullptr, nullptr, inst, nullptr);
+    if (!UI.hwnd) { hitchLog("avviso a comparsa: non parte (finestra)", GetLastError(), 0); return 1; }
+    UI.themeLight = g_themeLight != 0;
+    themeWindow(UI.hwnd);
+    popupFrame(UI.hwnd);
+    UI.viewWnd = createView(UI.hwnd);
+    UI.scale = popupScale(UI.hwnd);
+    UI.animations = s.look.animations;
+    if (s.look.fontPx > 0) F.px = s.look.fontPx;
+    if (!s.look.face.empty()) F.face = s.look.face;
+    if (!popupGfx()) {
+        hitchLog("avviso a comparsa: non parte (Direct3D)", 0, 0);
+        DestroyWindow(UI.hwnd);
+        return 1;
+    }
+    fontCreate(UI.scale); // niente icone della shell né UI.rowH: un avviso è testo e un'icona del font (drawNotice)
+    popupNoticePlace();
+    UI.dirty = true;
+    render(); // il primo frame prima di mostrarla: niente lampo del fondo
+    {
+        NoticeLock lock;
+        g_noticeHwnd = UI.hwnd;
+    }
+    ShowWindow(UI.hwnd, SW_SHOWNOACTIVATE); // mai SetForegroundWindow: il fuoco resta a chi ce l'ha
+    hitchLog("avviso a comparsa: primo frame", 1, nowMs() - s.look.t0);
+    // La durata conta da quando si vede, non da quando la richiesta è stata presa: nascere (il device, anche un
+    // WARP) ha richiesto decine di millisecondi
+    for (Notice& n : s.notices) n.until = nowMs() + (n.info ? ui::NOTICE_INFO : ui::NOTICE_ERROR);
+    s.last = nowMs();
+    popupNoticeTick();
+    PostMessageW(UI.hwnd, WM_APP_NOTICE, 0, 0); // quelli arrivati mentre la finestra nasceva (g_noticeHwnd era ancora vuoto)
+    // La GPU persa non si recupera (la finestra dura poco): si chiude, e gli avvisi non ancora visti si perdono
+    while (loopStep(nullptr)) { if (UI.gpuLost && !s.closing) { s.closing = true; PostMessageW(UI.hwnd, WM_CLOSE, 0, 0); } }
+    return 0;
+}
+
+// Il thread dell'avviso: una finestra dopo l'altra finché ci sono avvisi in coda. Un avviso arrivato
+// mentre la finestra si chiude resta in g_noticePending (WM_DESTROY ha già tolto g_noticeHwnd): qui si
+// guarda sotto lo stesso lock con cui popupNoticeShow decide se serve un thread, quindi o lo vede questo
+// giro, o lo vede chi chiede e ne avvia uno nuovo. Non passa da workStart: vive quanto la finestra e non
+// consegna un risultato a nessuno (come winThread), e a processo che esce con un avviso a schermo il
+// thread lo ferma il sistema (la finestra sparisce con lui)
+static DWORD WINAPI popupNoticeThread(void*) {
+    InitOnceExecuteOnce(&g_popupOnce, popupRegister, nullptr, nullptr);
+    iconInit(); // prima di coreStateFree, che usa il lock delle icone anche se la finestra non parte
+    for (;;) {
+        t_winBorn = processAgeMs();
+        std::unique_ptr<PopupNoticeState> st(new PopupNoticeState());
+        t_ui = st.get();
+        coreStateNew();
+        UI.popupWin = UI.noticeWin = true;
+        int rc = popupNoticeLive();
+        coreStateFree();
+        t_ui = nullptr;
+        MSG q;
+        while (PeekMessageW(&q, nullptr, WM_QUIT, WM_QUIT, PM_REMOVE)) {} // un WM_QUIT rimasto non deve fermare il ciclo
+        NoticeLock lock;
+        if (rc) g_noticePending.clear(); // la finestra non parte: niente da riprovare in cerchio
+        if (g_noticePending.empty()) {
+            g_noticeHwnd = nullptr;
+            g_noticeRunning = false;
+            return 0;
+        }
+    }
+}
+
+// Un avviso a comparsa, da un thread qualsiasi (anche quello dell'interfaccia): non aspetta niente, mette
+// la richiesta in coda e sveglia la finestra, o avvia il thread se non c'è. false se il thread non parte.
+// Ogni app include popup.cpp, anche prima di usarlo
+[[maybe_unused]] static bool popupNoticeShow(PopupNoticeReq req) {
+    if (req.text.empty()) return false;
+    req.t0 = nowMs();
+    bool start;
+    HWND h;
+    {
+        NoticeLock lock;
+        g_noticePending.push_back(std::move(req));
+        h = g_noticeHwnd;
+        start = !g_noticeRunning;
+        g_noticeRunning = true;
+    }
+    if (start) {
+        HANDLE t = CreateThread(nullptr, 0, popupNoticeThread, nullptr, 0, nullptr);
+        if (!t) {
+            DWORD err = GetLastError();
+            {
+                NoticeLock lock;
+                g_noticePending.clear();
+                g_noticeRunning = false;
+            }
+            hitchLog("avviso a comparsa: non parte (thread)", err, 0); // fuori dal lock: la riga può avviare il thread del registro
+            return false;
+        }
+        CloseHandle(t);
+    } else if (h) {
+        PostMessageW(h, WM_APP_NOTICE, 0, 0);
+    }
+    return true;
 }

@@ -24,7 +24,7 @@ non coincidono, si corregge uno dei due nello stesso momento.
    aiuta a capire o a fare qualcosa non c'è.
 6. **Coerenza.** Lo stesso concetto ha sempre lo stesso aspetto, nome e scorciatoia.
 7. **Mai interrompere.** Niente finestre di dialogo nostre né conferme: si agisce e si avvisa nella
-   barra di stato. Anche chiudere non chiede niente: con un'operazione sui file in corso la
+   barra di stato, o, per un'app che non ha una finestra dove darlo, con l'avviso a comparsa (§7). Anche chiudere non chiede niente: con un'operazione sui file in corso la
    finestra sparisce subito e il processo esce a operazione finita. Eccezioni:
    - le conferme della shell di Windows (per esempio l'eliminazione definitiva);
    - la conferma sul posto, che non è una finestra: il secondo gesto sull'elemento stesso (§7);
@@ -384,6 +384,40 @@ Se serve un componente nuovo, prima si guarda se uno esistente basta con una pic
     lei. Il primo frame si conta dalla
     richiesta, o dalla creazione del processo se il processo è partito solo per il menu: nel
     registro, «menu a comparsa: primo frame». Misure di riferimento nell'ARCHITETTURA.
+- **Avviso a comparsa** (`popupNoticeShow`, `core/popup.cpp`): un avviso fuori da ogni finestra
+  dell'app, per quando l'app non ne ha una dove darlo (un'app con la sola icona nell'area di
+  notifica). È l'unico elemento della suite che compare fuori dalla finestra senza essere stato
+  chiesto da un gesto: per questo non prende **mai** il fuoco né la tastiera (§1, "Mai interrompere":
+  chi scrive altrove continua a scrivere). Il contenuto è quello di `notice()`, stesso testo, stessi
+  colori e stessa durata (`C_ACCENT` 2,5 s per un'informazione, `C_ERR` 4 s per un errore, icona
+  facoltativa), disegnato da `drawNotice`:
+  - **la finestra:** palette, fondo e contorno di un pannello (`drawPanel`), angoli arrotondati e
+    nessun bordo di Windows (DWM), l'ombra della classe, sempre sopra le altre e fuori dalla barra
+    delle applicazioni; `WS_EX_NOACTIVATE` e `WM_MOUSEACTIVATE` che la rifiuta, nessuna cattura del mouse.
+    Compare già disegnata, senza dissolvenza (è la finestra a comparire, come il menu a comparsa);
+  - **dove sta:** in basso a destra dell'area di lavoro dello **schermo principale**, a
+    `POPNOTICE_MARGIN` (16) dall'angolo. L'angolo è uno solo nel codice (`popupNoticePlace`): in futuro
+    potrà essere un'opzione dell'utente, come la durata, ma oggi non lo è;
+  - **più avvisi:** una finestra sola, una riga per avviso (il più vecchio in alto, il nuovo in basso, vicino
+    all'angolo). Cresce verso l'alto: il bordo in basso non si muove. Larga quanto l'avviso più largo,
+    fra `POPNOTICE_W_MIN` e `POPNOTICE_W_MAX` (220 e 420); al massimo `POPNOTICE_ROWS` (5) righe, oltre le
+    quali sparisce la più vecchia. Ogni riga scade per conto suo; senza più righe la finestra si chiude;
+  - **mouse:** finché il mouse è sulla finestra nessun avviso scade, e il tempo passato sopra non conta
+    (a mouse uscito ognuno ha ancora il suo tempo; l'uscita si vede entro `POPNOTICE_POLL`, 100 ms). La
+    riga sotto il mouse si accende come la voce di un menu (`drawPanelItem`, con la dissolvenza di sempre,
+    che segue `animazioni`); **un clic sinistro la toglie**, e un secondo clic entro il tempo del doppio
+    clic di Windows non fa niente (non toglie l'avviso che è sceso sotto il mouse). Gli altri pulsanti non
+    fanno niente;
+  - **la riga:** alta quanto il testo più `POPNOTICE_ROW_PAD` (10), con `GAP_S` sopra la prima e sotto
+    l'ultima; il testo comincia a `PAD_X`. La finestra non ha il pannello F12: la misura è nel registro;
+  - **chi lo chiede:** un thread qualsiasi, anche quello dell'interfaccia: `popupNoticeShow` mette la
+    richiesta in coda e non aspetta niente (nessun lock tenuto più del tempo di spostare un vettore). La
+    finestra ha un thread suo, che nasce col primo avviso e finisce con l'ultimo. Il carattere, la
+    dimensione e le animazioni sono quelli della richiesta con cui nasce la finestra (`PopupNoticeReq`);
+  - **niente di quello dell'app:** nessun tooltip né richiamo (il suo stato su quel thread non c'è: `UI.popupWin`,
+    `UI.noticeWin`); grafica come il menu a comparsa (il dispositivo del processo se c'è, se no un WARP suo).
+    Il primo frame si conta dalla richiesta: nel registro, «avviso a comparsa: primo frame». Ogni app
+    include `core/popup.cpp`.
 - **Tooltip:**
   - pannello `C_MENU`: titolo in `C_TEXT`, se serve su più righe; poi coppie etichetta (`C_DIM`) / valore (`C_TEXT`); le note senza etichetta in `C_DIM`;
   - larghezza massima `TIP_MAX_W` (520).

@@ -11,6 +11,23 @@ schermo (`/prove-schermo`) o con gli script. Le voci vecchie si segnano quando u
 le incontra. Le idee per dopo sono in `docs/z-f/idee.md`, le piccole cose da sistemare in
 `docs/z-f/da-sistemare.md`; le versioni vecchie sono in `build\` (`z-f-0.N.exe`).
 
+## Il motore: l'avviso a comparsa (prompt 126, motore-minimo, dicembre 2026)
+
+Provato il 18/12 da Claude con `--prova-avviso` (un thread guarda la finestra) a 100%: il fuoco non
+cambia, `WS_EX_NOACTIVATE`, a 16 px dall'angolo in basso a destra, 35 px con un avviso e 62 con due col
+bordo in basso fermo, un clic (messaggio) toglie la prima riga, sparisce 4,6 s dopo il primo; foto
+dell'angolo con i due avvisi; `build.bat motore` senza avvisi (MSVC e zig).
+
+- [ ] Col mouse vero sopra la finestra (Ctrl+N nel programma minimo e poi il mouse sull'avviso): non
+  scade finché il mouse sta sopra, la riga si accende, e a mouse uscito scade (il mouse vero non si
+  manda con i messaggi: `WindowFromPoint` guarda il cursore).
+- [ ] Un clic vero sulla riga la toglie, e un doppio clic ne toglie una sola.
+- [ ] Il fuoco: scrivere in un'altra finestra (il Blocco note, per esempio) mentre l'avviso compare:
+  il testo continua a entrare e l'avviso non prende la tastiera.
+- [ ] Cinque o sei avvisi di fila (Ctrl+N tenuto premuto un momento, o più colpi): al massimo cinque righe,
+  la più vecchia sparisce, la finestra cresce verso l'alto senza un lampo del fondo.
+- [ ] A 175% (il monitor di Zyruel): la distanza dall'angolo, l'altezza delle righe e la larghezza.
+
 ## ⚙ in fondo alla barra laterale e la banda (motore-minimo, dicembre 2026)
 
 Provato il 17/12 da Claude con `prove\finestra-prova.py` a 100%: foto con la barra aperta e con

@@ -205,6 +205,28 @@ finestra chiusa `chosen` ha l'`id` scelto e l'app lo esegue sul suo thread. Ogni
   a PC occupato 18–43). Il launcher con il processo acceso (14–17 ms il 9/12/2026, vedi «Il launcher:
   l'icona e il menu dei preferiti») non è stato rimisurato.
 
+**L'avviso a comparsa** (`popupNoticeShow`, in fondo a `core/popup.cpp`): una finestra con gli avvisi
+dell'app, fuori da ogni finestra dell'app, che non prende mai il fuoco né la tastiera (`WS_EX_NOACTIVATE`,
+`MA_NOACTIVATE`). Ha un thread suo (`popupNoticeThread`: nasce col primo avviso, finisce con l'ultimo) e
+il suo stato (`PopupNoticeState`, dentro `UiState`, con `UI.popupWin` e `UI.noticeWin`: il frame
+disegna `popupNoticeDraw`, niente menu né app). Chi chiede (`PopupNoticeReq`) è un thread qualsiasi,
+anche quello dell'interfaccia: la richiesta va in `g_noticePending` sotto un `SRWLOCK` tenuto il tempo di
+spostare un vettore, poi `WM_APP_NOTICE` alla finestra, o il thread nuovo se non c'è.
+- **Chiusura e richieste in arrivo:** `WM_DESTROY` toglie `g_noticeHwnd` sotto il lock, e il thread, finito il
+  giro, guarda `g_noticePending` sotto lo stesso lock con cui `popupNoticeShow` decide se serve un thread:
+  un avviso arrivato mentre la finestra si chiude lo vede uno dei due, e `popupNoticeTake` non prende niente
+  a finestra che sta chiudendo.
+- **Tempo:** ogni avviso ha il suo `Notice::until` (le durate di `notice()`, contate da quando la finestra si
+  vede). Un solo timer, riarmato a ogni giro alla scadenza del primo; col mouse sopra gira ogni
+  `POPNOTICE_POLL` per vederlo uscire, e il tempo passato sopra si aggiunge a tutti gli avvisi. A riposo
+  niente: finiti gli avvisi, `KillTimer` e il thread finisce.
+- **Prova:** `prove/motore-minimo.cpp`, `--prova-avviso` (un thread guarda la finestra: il fuoco, `WS_EX_NOACTIVATE`,
+  la distanza dall'angolo, l'altezza con uno e con due avvisi e il bordo in basso fermo, il clic, quando sparisce) e
+  Ctrl+N / Ctrl+Maiusc+N a mano.
+- **Misurato** (18/12/2026, 100%, processo acceso, WARP del processo): primo frame dalla richiesta 6,4–14,2 ms
+  su 3 prove; altezza 35 px con un avviso e 62 con due, a 16 px dall'angolo; sparisce 4,6 s dopo
+  il primo (il secondo, d'errore, arriva dopo 0,6 s e dura 4 s).
+
 **I messaggi della finestra:** la classe della finestra ha come procedura `uiWindowProc`
 (`core/loop.cpp`), che misura il messaggio, conta i cicli modali (`g_modalCalls`) e lo dà a
 `uiWndProc`. Questa tiene quelli uguali per ogni app (area non client, `WM_SIZE`, DPI, GPU, i
@@ -285,7 +307,7 @@ avviso e F12: se un file di `core/` usa qualcosa di [z]f, non compila.
 | `crumbs.cpp` | percorso a segmenti cliccabili, menu delle sottocartelle |
 | `tooltip-extra.h` | i campi di [z]f nel tooltip del motore (`TooltipExtra`), i tipi (`TipKind`) e le informazioni del thread (`TipInfo`); prima di `core/tooltip.cpp` |
 | `core/tooltip.cpp` | il tooltip: stato (`Tooltip`, `T`, con `owner`), righe (`tipRow`, `InfoRows`), `tipShow`, `tipHide`, disegno; il tooltip che segue il mouse (`tipAllowed`, `tipTrack`: in [z]f `tipMouseMove`, `tooltip.cpp`); i tooltip della tabella (`TIP_TABLE_*`, sopra i `TipKind` di [z]f: `tableTipHeadAt`, solo in Dettagli, `tableTipSort`, `tableTipColFilter`, `tableTipFilter`); quello di ⚙ della barra laterale (`TIP_SIDE_OPTIONS`, `sidebarTipOptions`); i timer `TIMER_TIP`, `TIMER_TIP_INFO` (`tipOnTimer`, da `uiWndProc`; se aspettare le informazioni dal thread lo dice l'app con `appTipWait`). Dopo i moduli di [z]f che servono a `TooltipExtra` (`app.h` dichiara `tipHide` e `drawTooltip` per quelli prima) |
-| `core/popup.cpp` | il menu a comparsa: una finestra senza bordo con solo un menu, sul suo thread (`popupMenuRun`, `PopupMenuReq`, `PopupItem`), prende la tastiera e si chiude al clic fuori o con Esc; la scelta torna sul thread che chiama (`chosen`); device del processo o un WARP suo; `UI.popupWin` ferma i richiami dell'app. Dopo `core/loop.cpp` e `core/stato.cpp` |
+| `core/popup.cpp` | il menu a comparsa: una finestra senza bordo con solo un menu, sul suo thread (`popupMenuRun`, `PopupMenuReq`, `PopupItem`), prende la tastiera e si chiude al clic fuori o con Esc; la scelta torna sul thread che chiama (`chosen`); device del processo o un WARP suo; `UI.popupWin` ferma i richiami dell'app; in fondo anche l'avviso a comparsa (`popupNoticeShow`: una finestra che non prende mai il fuoco, in basso a destra, sul suo thread). Dopo `core/loop.cpp`, `core/stato.cpp` e `core/notice.h` |
 | `core/stato.cpp` | lo stato del motore di una finestra: `coreStateNew` (caratteri, tooltip, `WinLive`, icone) e `coreStateFree` (code delle icone, oggetti GDI, device, icone della finestra, poi lo stato), chiamati da `winStateNew`/`winStateFree`; `stateDelete`. Dopo `core/tooltip.cpp` |
 | `tooltip.cpp` | tooltip di [z]f: che cosa c'è sotto il mouse (`tipTarget`), contenuto (`tipBuild`), informazioni lette su un thread (anche per l'anteprima) |
 | `preview.cpp` | pannello di anteprima: immagini (WIC), testo (con la selezione e la copia), testo formattato (JSON, XML, Markdown letto, anche lui con la selezione), cartelle come seconda lista (`ListPane`), informazioni; lettura e decodifica su un thread |
