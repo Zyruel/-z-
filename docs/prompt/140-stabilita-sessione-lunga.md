@@ -32,7 +32,7 @@ memoria a riposo), "GPU persa" e la sessione dopo un crash (`schede.txt`); `/pro
    in `da-sistemare.md` senza correggerli; lo script resta in `prove\` e in `/prova` §3.
 
 ## Fuori dal compito
-Le correzioni; [z]t; la rete SMB di prova (138: se fatto prima, un'aggiunta a parte); le misure di
+Le correzioni; [z]t; la rete SMB di prova (138, fatto: `prove\rete.ps1`; usarla qui sarebbe un'aggiunta a parte); le misure di
 tempo (113).
 
 ## Deciso con Zyruel (18/12/2026)
