@@ -357,6 +357,26 @@ gestirli". Le opzioni viste:
 - **Frena:** quanto spesso si cambia la posizione non è misurato; Claude pensa di rado (Deduzione:
   una volta scelta resta).
 
+### L'aggiornamento in una cartella protetta: le strade non prese (Zyruel, 18/12/2026, prompt 141)
+
+Scelta (Deciso, Zyruel): lo scambio con i diritti lo fa il motore con `IFileOperation` della shell
+(il consenso lo chiede Windows con la sua finestra). Le ragioni sono di Claude, non ancora
+confermate da Zyruel: nessun processo in più, nessun argomento nel `main.cpp` delle app (vale
+subito anche per [z]t), finestra di Windows ammessa dal DESIGN comune §1.7. Non scelte:
+- **(b) `cmd` o `powershell` con il consenso, nascosto:** un processo in più solo al clic e nessun
+  codice nell'avvio delle app; ma la finestra dice «Windows Command Processor» e lo scambio non
+  può verificare nulla. È la strada di ripiego se `IFileOperation` non regge la prova.
+- **(a) L'exe nuovo lanciato con il consenso e un argomento suo:** può riverificare firma e
+  impronta con i diritti; vuole codice in `main.cpp` di ogni app (un secondo prompt su `dev-zf`).
+- **(c) Niente consenso, il clic scarica in Download e mostra il file:** la più semplice, ma non
+  installa.
+- **L'exe verificato in `%TEMP%`** invece che nella cartella dei dati: Windows può ripulirla
+  prima del clic, e allora si riscarica.
+- **La copia di prima lasciata in Program Files:** si accumula una copia a ogni versione, che solo
+  un amministratore toglie.
+- **La prova con il consenso vero al rilascio** (`prove\solo-zyruel.md`): servono due rilasci prima
+  di vedere se funziona.
+
 ## Operazioni sui file
 
 ### Copia nella stessa cartella: le strade non prese (30/11/2026, prompt 011)
