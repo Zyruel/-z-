@@ -125,7 +125,7 @@ riposo», §1.4, quindi i numeri sotto non coincidono con i suoi). Qui i nomi e 
     l'unica animazione continua, solo dove l'utente guarda (DESIGN §5);
   - le barre in fondo: `drawBarBand`, `drawBarCount`, `drawBarView`/`barViewW` (`core/draw.cpp`),
     disegnate da destra;
-  - il grafico degli ultimi secondi (`core/graph.cpp`, su `dev-core`): la storia `GraphHist` dell'app,
+  - il grafico degli ultimi secondi (`core/graph.cpp`): la storia `GraphHist` dell'app,
     solo sul thread dell'interfaccia (`graphInit`, `graphPush` col campione che il thread consegna,
     `graphAt`, `graphMax`), la scala `graphTop` (fissa, o sul massimo tondo anche nell'unità dei
     byte), `graphDraw`, il campione sotto il mouse `graphAgeAt` e il tooltip `graphTip`
@@ -135,14 +135,14 @@ riposo», §1.4, quindi i numeri sotto non coincidono con i suoi). Qui i nomi e 
     il clic e lo stato aperto/chiuso sono dell'app;
   - l'interruttore `drawSwitch` (`core/draw.cpp`, `ui::TAU_SWITCH`), con un'animazione per
     interruttore dell'app (sotto zero: niente animazione alla comparsa);
-  - il pulsante a icona che apre solo un menu (su `dev-core`, `core/draw.cpp`, DESIGN comune §7):
+  - il pulsante a icona che apre solo un menu (`core/draw.cpp`, DESIGN comune §7):
     `drawUiIconMenu`, l'icona con la ˅ piccola sul suo angolo e il ritaglio del fondo, e
     `uiIconMenuW` per impaginarlo; in [z]f i profili;
   - la conferma sul posto ("Elimina?", "Togli?"), una per finestra in `UI.confirm` con le regole
     del DESIGN comune §7: `confirmSet`, `confirmHover`, `confirmKey`, `confirmPress`,
     `confirmCancel`, `confirmDraw`/`confirmAt` (`core/draw.cpp`); l'app dice dove sta la domanda e
     che cosa fa il secondo gesto (in [z]f gli id a gruppi `CONFIRM_FAV`, `CONFIRM_PROFILE`);
-  - la barra laterale (`core/sidebar.cpp`, su `dev-core`), stato in `UI.sidebar` con le regole del
+  - la barra laterale (`core/sidebar.cpp`), stato in `UI.sidebar` con le regole del
     DESIGN comune §7: `sidebarLayout`, `sidebarShow`, `sidebarWheel`/`sidebarScrollClamp`,
     `sidebarHoverSet`, il bordo con il gesto dei bordi della tabella (`sidebarEdgeAt`,
     `sidebarChosen`/`sidebarShown`/`sidebarWidthSet`, `sidebarEdgeReset`), il disegno con
@@ -152,7 +152,7 @@ riposo», §1.4, quindi i numeri sotto non coincidono con i suoi). Qui i nomi e 
     `sidebarOptionsHover`, `sidebarFootDraw`, il tooltip `sidebarTipOptions`; il contenuto, l'hit
     test e il clic su ⚙ sono dell'app; le chiavi
     della barra laterale in `impostazioni.txt` e nei dati per profili e riavvio
-    (`sidebarSettingsText`, `sidebarSettingsKey`, su `dev-core`: definite in `core/sidebar.cpp`, le
+    (`sidebarSettingsText`, `sidebarSettingsKey`: definite in `core/sidebar.cpp`, le
     usa `core/settings.cpp`);
   - il tooltip (`core/tooltip.cpp`): a ogni movimento del mouse `tipAllowed`, poi l'elemento sotto
     il mouse a `tipTrack` (ritardo, comparsa veloce tra elementi vicini); il contenuto con `tipRow`;
@@ -161,13 +161,13 @@ riposo», §1.4, quindi i numeri sotto non coincidono con i suoi). Qui i nomi e 
   - gli avvisi: `Notice` e `noticeSet` (`core/notice.h`), con un'icona facoltativa prima del testo
     (`IC_SHIELD` per i diritti), disegnati con `drawNotice`; l'app li dà con il suo `notice()`;
     l'avviso dell'esito di una copia negli appunti, `clipSetNotice`, lo stesso in ogni app;
-    quando un lavoro chiesto dall'utente non parte, `workStartFailed` (su `dev-core`, subito dopo il
+    quando un lavoro chiesto dall'utente non parte, `workStartFailed` (subito dopo il
     `workStart` fallito: dà l'avviso con il codice di sistema);
   - il lavoro su un thread con un risultato per la finestra: `workStart`/`workPost`, con `ZF_WORK`
     accanto alla struttura (`core/work.h`); le generazioni con `workGen`; il lavoro periodico
     (`WorkEvery`: `workEveryStart`, `workEveryPause` da ridotta a icona, `workEveryStop`);
-  - `TextField` (`core/text.cpp`) e `drawField` (anche il suggerimento a campo vuoto, "Cerca…"; su
-    `dev-core` in `core/draw.cpp`, senza `scale`), `drawTextMarked` per evidenziare le lettere trovate da una ricerca, il testo
+  - `TextField` (`core/text.cpp`) e `drawField` (anche il suggerimento a campo vuoto, "Cerca…";
+    in `core/draw.cpp`, senza `scale`), `drawTextMarked` per evidenziare le lettere trovate da una ricerca, il testo
     negli appunti con `clipSetText` e `clipAskText` (su un thread, con l'esito alla finestra), il
     testo su più righe con `textLineEnd` (a capo dopo i caratteri di rottura: lo spazio, o `L" \\"`
     per i percorsi), in `core/text.cpp`;
