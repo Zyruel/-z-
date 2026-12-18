@@ -13,16 +13,9 @@
 | [113 · Check-up delle prestazioni di [z]f: le misure di oggi contro quelle scritte](113-checkup-prestazioni.md) | bozza | — | — |
 | [131 · Il launcher di [z]f usa l'icona del motore (`core/tray.cpp`)](131-launcher-su-tray.md) | pronto | — | — |
 | [132 · [z]f dopo l'unione di `dev-core`: le immagini sono identiche a prima (`ZF_IMG_LINEAR`)](132-catture-immagini-lineare.md) | pronto | — | — |
+| [133 · Motore: i cinque «nit» dell'avviso a comparsa (126)](133-motore-avviso-nit.md) | pronto | — | — |
+| [134 · Motore: i «nit» dell'icona nell'area di notifica (130)](134-motore-icona-nit.md) | pronto | 133 | — |
 
-**In sospeso:** dopo il push, manca lo sguardo di Zyruel al README di suite su GitHub.
-
-**In sospeso (130, dev-core `f3cf077`):** il launcher di [z]f non usa ancora `core/tray.cpp`: è il prompt 131, che misura anche se il processo dell'icona carica Direct3D. Unendo `dev-core` nulla cambia: il modulo è facoltativo e solo chi lo include definisce `appTrayIcon`, `appTrayTip` e `appTrayClick`. Non provato, in `prove/da-verificare.md` del ramo: il mouse vero sull'icona, nessuna icona fantasma dopo la chiusura, Explorer riavviato, più schermi. Due icone nella stessa app non si fanno (D-030: `trayRun` esce e `trayStart` non ne apre una seconda se `trayFind` ne trova una; provato a mano con `--icona` e poi `--solo-icona --secondo`, uscito in 30 ms, non è nel programma minimo); l'icona di `trayStart` sparisce quando l'app chiama `trayStop`. Dal controllo restano cinque «nit» non corretti (la prova può trovare l'icona di un altro processo, `ExitProcess` nel thread di prova, tempi della prova scritti nel codice, `trayStart` che non dice se la finestra non nasce). D-029 e D-030 sono in `locale/decisioni.md` (commit `9c1ffef` e `d3c55d0` nel repository di `locale/`, non pushati); «[z]t userà un'icona» non è deciso.
-
-**In sospeso (126, dev-core `6ec1192`):** unendo `dev-core` ogni app deve già includere `core/popup.cpp` (125) e `core/notice.h` prima di lui: `loop.cpp` chiama `popupNoticeDraw` (dichiarata lì, definita in `popup.cpp`). Provato col programma minimo (`--prova-avviso`: il fuoco non cambia, `WS_EX_NOACTIVATE`, 16 px dall'angolo in basso a destra, bordo in basso fermo con due avvisi, un clic (messaggio) toglie la riga, sparisce da solo; primo frame 6–14 ms col processo acceso) e con una foto dell'angolo. Non provato, in `prove/da-verificare.md` del ramo: il mouse vero sopra l'avviso (non scade finché ci sta) e il clic vero, il fuoco scrivendo in un'altra finestra, cinque o sei avvisi di fila. Dalla revisione restano cinque «nit» non corretti: un doppio clic su due righe diverse ne toglie una, `popupNoticeShow` che fallisce `CreateThread` scarta anche le richieste degli altri thread, `WindowFromPoint` sul thread dell'avviso, `loop.cpp` che ora vuole `popup.cpp` in ogni app, il tempo passato sopra contato a passi di 100 ms. **D-028** (angolo, durata, clic; «in futuro personalizzabile») è in `locale/decisioni.md` (commit `ae05b05` nel repository di `locale/`, non pushato); il motivo dell'elemento in sé è ancora «proposto da Claude, da confermare».
-
-**In sospeso (124, dev-core `d49e788`):** provato solo col programma minimo (sei casi da cartella e un server, `prove\aggiornamento-cartella.py`) e con la chiave di sempre; il percorso reale da GitHub di [z]f e [z]t si prova solo con un rilascio (non lanciarlo a ridosso di uno). Non misurata una cartella su condivisione di rete. Il commento di `--aggiorna-da` in `app/z-f/main.cpp` («server locale», ora anche una cartella) si corregge nel 131; in [z]t, se c'è, è ancora da fare. L'errore di rete 12030 col server di prova (`da-sistemare.md`) è più di metà dei controlli su questo PC, con il codice di prima come con quello nuovo.
-
-**In sospeso (122, dev-core `efdbba0`):** se un'app accende la ricerca di un menu (`menu.search = true`) usa `menuCount()` e non `items.size()` nel confronto «il menu scorre» e dà a `menuChar`, `menuInsert` e `menuFieldPress` i messaggi (`ARCHITETTURA`, «Il menu con la casella di ricerca»). Mancano, di Zyruel: guardare il menu a occhio (`motore-minimo`, Ctrl+K) e la scelta sull'altezza che segue le voci (`locale/idee.md`).
 Il prossimo passo si sceglie con Zyruel da `docs/z-f/idee.md` e diventa un prompt qui.
 
 ## Il modello
@@ -62,6 +55,9 @@ Ramo: il ramo dell'area e la sua copia di lavoro (CLAUDE.md, "Rami e cartelle", 
 Regole: un prompt è una sessione; se non ci sta, diventa due prompt con la loro dipendenza. Soglia indicativa: circa 40 righe. Il file si chiama `NNN-nome.md`, con un numero mai usato (anche nella storia di git). Due prompt girano insieme solo se uno elenca l'altro in "In parallelo con".
 
 - **Correzioni:** un prompt di correzioni tiene una sola area di codice (anteprima, barra laterale, tastiera…) o al massimo circa 6 voci; di più diventano più prompt. Nella 1.0.0-beta.10 i prompt 008 (14 voci) e 009 (11) hanno fatto 118 dei 200 giri del ciclo oltre i 400k token di contesto, le funzioni divise in prompt sono rimaste sotto i 431k.
+- **Niente paragrafi «in sospeso» sotto la tabella:** ciò che una sessione lascia (una prova, una correzione
+  minore, una scelta) diventa un prompt della tabella o una voce di `prove/da-verificare.md` (la fa
+  Claude) o di `prove/solo-zyruel.md` (la fai tu). Qui restano la tabella e il modello.
 - **Lavoro in sospeso:** una sessione che finisce con modifiche non committate (sue, o di
   un'altra lasciate lì) aggiunge alla tabella una riga "in sospeso: cosa, file, cosa manca" (una
   prova, lo sguardo di Zyruel, il commit); il commit che le prende toglie la riga (`/zw:close`).
