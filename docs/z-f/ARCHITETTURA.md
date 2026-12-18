@@ -265,22 +265,32 @@ che lo include definisce i suoi tre richiami (`core/app-richiami.h`, «Icona nel
   `NIN_KEYSELECT`): l'app non apre due volte. Girano sul thread della finestra dell'icona e non
   aspettano niente; l'app apre il menu a comparsa su un altro thread (`popupMenuRun`) o in un altro
   processo, e a quello dà il primo piano con `AllowSetForegroundWindow`.
-- **La finestra:** `trayCreate`, classe `ZF_ID-icona` (il nome del launcher, rimasto: un processo acceso da
-  prima di un aggiornamento si trova e si chiude lo stesso), di primo livello e mai mostrata (una
-  finestra solo messaggi non riceve `TaskbarCreated` né la trova `FindWindow`). Un'icona per processo;
-  `WM_DESTROY` toglie l'icona (`NIM_DELETE`) e finisce il ciclo di quel thread.
-- **Due modi, uno per app** (D-030: se c'è già un'icona, di questo processo o di un altro, `trayRun` esce con 0
-  e `trayStart` torna `true` senza farne una seconda; l'icona sparisce quando l'app chiama `trayStop` o il
-  processo finisce, non con una finestra qualunque): `trayRun` per un processo con la sola icona
-  (mutex `Local\ZF_ID-icona`, un secondo avvio esce con 0; `enableDpiAwareness`, che vuole
-  `core/avvio.cpp` prima; il ciclo dei messaggi è il thread principale; niente tema, Direct3D, thread di
-  lavoro, cache), e `trayStart`/`trayStop` per un processo con le sue finestre: `Shell_NotifyIcon` aspetta
-  Explorer, quindi finestra, icona e ciclo stanno su un thread nuovo, mai su quello dell'interfaccia
-  (`trayStart` torna subito; `trayStop` da qualunque thread, aspetta `ui::TRAY_WAIT_MS` al più, a fine
-  processo). L'app passa il clic al suo thread dell'interfaccia con un messaggio.
+- **La finestra:** `trayWindowCreate` (con l'icona, `trayCreate`), classe `ZF_ID-icona` (il nome del launcher,
+  rimasto: un processo acceso da prima di un aggiornamento si trova e si chiude lo stesso), di primo livello
+  e mai mostrata (una finestra solo messaggi non riceve `TaskbarCreated` né la trova `FindWindow`). Un'icona
+  per app e per sessione (sotto); `WM_DESTROY` toglie l'icona (`NIM_DELETE`) e finisce il ciclo di quel thread.
+- **Un'icona sola** (D-030): se c'è già un'icona, di questo processo o di un altro, `trayRun` esce con 0 e
+  `trayStart` torna `true` senza farne una seconda; l'icona sparisce quando l'app chiama `trayStop` o il
+  processo finisce, non con una finestra qualunque. Chi la tiene prende, prima della finestra, il mutex di
+  sessione `Local\ZF_ID-icona` (`trayOnlyTake`): `trayFind` da solo non vede chi sta ancora nascendo, e due
+  icone sarebbero possibili. `trayFind` resta per i processi accesi prima del mutex (un aggiornamento in corso).
+- **`trayRun`**, per un processo con la sola icona: il mutex lo lascia l'uscita del processo, un secondo avvio
+  esce con 0; `enableDpiAwareness`, che vuole `core/avvio.cpp` prima; il ciclo dei messaggi è il thread
+  principale; niente tema, Direct3D, thread di lavoro, cache.
+- **`trayStart`/`trayStop`**, per un processo con le sue finestre: `Shell_NotifyIcon` aspetta Explorer, quindi
+  finestra, icona e ciclo stanno su un thread nuovo, mai su quello dell'interfaccia. `trayStart` torna quando la
+  finestra c'è, non quando la shell ha preso l'icona (un'attesa di circa 1 ms, vedi «Misurato»): `true` se
+  l'icona è sua o sta nascendo in un altro processo, `false` se thread, mutex o finestra non nascono (il
+  motivo è nel registro). `trayStop` da qualunque thread aspetta `ui::TRAY_WAIT_MS` al più, a fine processo.
+  `trayStart` e `trayStop` da un thread per volta: spetta all'app.
+- **Quando il mutex si lascia:** quello di `trayStart` è del suo thread e si chiude quando il thread finisce,
+  anche da sé (il nuovo tentativo che rinuncia); quello di `trayRun` dopo il ciclo dei messaggi, quando la
+  finestra non c'è più. Un'icona che non c'è più non tiene fuori un altro processo. Un mutex che Windows
+  non concede (`ERROR_ACCESS_DENIED`: l'icona è di un processo elevato) conta come preso.
 - **Da un altro processo:** `trayFind` la trova e `trayQuit` la chiude (`ZF_ID.icona-chiudi`; aspetta al più
   `ui::TRAY_WAIT_MS` l'uscita del processo che la tiene, che libera il mutex, quindi mai dal thread
-  dell'interfaccia; nello stesso processo non aspetta).
+  dell'interfaccia; nello stesso processo non aspetta; se la tiene un'app con le finestre, che non esce,
+  aspetta tutto il tempo).
 - **Il nuovo tentativo:** `trayAddRetry`: se `NIM_ADD` non riesce (e `NIM_MODIFY` neppure) ogni
   `ui::TRAY_RETRY_MS` (3 s), al massimo `ui::TRAY_RETRY_MAX` (20) volte, poi la finestra si chiude;
   `TaskbarCreated` ricomincia da zero. I valori sono in `core/theme.h`.
@@ -290,11 +300,19 @@ che lo include definisce i suoi tre richiami (`core/app-richiami.h`, «Icona nel
   è tolta alla chiusura). `--solo-icona`: il processo con la sola icona (quando è pronta, i moduli prima e dopo,
   la memoria privata, un secondo avvio che esce, il clic che fa partire un processo solo menu,
   `--chiudi-icona` da un altro processo). Il registro: «prova icona: …» e «prova icona (processo): …».
+- **La prova cerca la sua icona:** `trayFindOwn` trova solo la finestra dell'icona del proprio processo: con
+  l'icona di un altro processo acceso `--prova-icona` dice «non compare» invece di passare sulla sua.
+  `--solo-icona` che non la trova esce dal thread principale con il codice 1. I tempi della prova (`TP_*`) sono
+  in testa alla sua sezione.
+- **Il mutex:** `--prova-icona-mutex`, senza finestre né UI: con un mutex preso come farebbe un `trayRun` che
+  sta nascendo `trayStart` non fa una seconda icona e torna `true`; con la sua icona il mutex è preso finché
+  c'è e libero dopo `trayStop`. Il registro: «prova icona (mutex): …».
 - **Misurato** (18/12/2026, 100%, PC fermo, programma minimo, MSVC): `--solo-icona` pronta in 16–21 ms dalla
   creazione del processo (3 prove), memoria privata 1,8 MB, 24 moduli prima e 29 dopo (`uxtheme`, `MSCTF`,
   `shcore`, `windows.storage`, `shlwapi`: quelli della finestra e di `Shell_NotifyIcon`); un secondo avvio
   esce in 11–14 ms; `--chiudi-icona` in 3–5 ms; il menu dal clic è visibile 31–94 ms dopo il messaggio.
-  `trayStart` costa 0,12 ms al thread che lo chiama.
+  `trayStart` costa 1,0–1,2 ms al thread che lo chiama (5 prove: aspetta la finestra del suo thread, la prima
+  di quel thread; non aspetta la shell).
 - **Limite della misura:** il programma minimo ha `d3d11.dll` collegata senza caricamento ritardato (in [z]f
   lo è), quindi i moduli contati qui non dicono se il processo dell'icona carica Direct3D.
 

@@ -424,7 +424,8 @@ Se serve un componente nuovo, prima si guarda se uno esistente basta con una pic
   finestra, o accanto alle sue finestre; il suo menu è il menu a comparsa (sopra). Comune a ogni app che
   la usa, così il gesto è lo stesso:
   - **l'icona e il tooltip** li dà l'app: l'icona piccola dell'exe alla misura dello schermo e il
-    nome dell'app. Una per processo, e si toglie (`NIM_DELETE`) quando l'app la ferma o il processo finisce;
+    nome dell'app. Una per app e per sessione (se un altro processo ha già l'icona, non se ne fa una seconda),
+    e si toglie (`NIM_DELETE`) quando l'app la ferma o il processo finisce;
   - **il gesto:** il clic sinistro, il tasto destro e la tastiera (Invio sull'icona) arrivano all'app con il
     punto dello schermo dell'icona (dove l'utente ha cliccato, con la scala di quello schermo): di solito
     aprono il menu a comparsa, e un secondo clic, o Invio che manda due messaggi, non ne apre un secondo
@@ -433,8 +434,9 @@ Se serve un componente nuovo, prima si guarda se uno esistente basta con una pic
     solo l'icona, e il menu a un gesto dell'utente;
   - **sempre presente:** se Explorer si riavvia l'icona si rimette da sola; se all'accesso l'area di notifica
     non è ancora pronta riprova ogni 3 s, al massimo 20 volte, poi rinuncia senza avvisi;
-  - **leggera:** un processo che tiene solo l'icona (`trayRun`) non carica tema, Direct3D né thread di lavoro;
-    le misure sono nell'ARCHITETTURA.
+  - **leggera:** un processo che tiene solo l'icona (`trayRun`) non avvia tema, Direct3D né thread di lavoro;
+    se la DLL di Direct3D è a caricamento ritardato nemmeno si carica (da misurare nel processo dell'app); le
+    misure sono nell'ARCHITETTURA.
 - **Tooltip:**
   - pannello `C_MENU`: titolo in `C_TEXT`, se serve su più righe; poi coppie etichetta (`C_DIM`) / valore (`C_TEXT`); le note senza etichetta in `C_DIM`;
   - larghezza massima `TIP_MAX_W` (520).

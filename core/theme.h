@@ -268,7 +268,8 @@ constexpr int FIRST_WAIT = 100;
 constexpr int POPUP_LATE_WAIT = 100;
 // L'icona nell'area di notifica (core/tray.cpp): se non si aggiunge (all'accesso l'area può non essere
 // pronta) riprova ogni TRAY_RETRY_MS, al massimo TRAY_RETRY_MAX volte, poi la finestra si chiude;
-// TRAY_WAIT_MS: quanto trayQuit aspetta l'uscita del processo che tiene l'icona
+// TRAY_WAIT_MS: quanto trayQuit aspetta l'uscita del processo che tiene l'icona, e quanto trayStop che la
+// shell la tolga
 constexpr int TRAY_RETRY_MS = 3000, TRAY_RETRY_MAX = 20, TRAY_WAIT_MS = 3000;
 // Aggiornamento (update.cpp): primo controllo così tanto dopo il primo frame, poi al massimo uno
 // ogni UPD_EVERY secondi (anche a [z]f aperto: la condizione si guarda ogni UPD_TICK ms)
