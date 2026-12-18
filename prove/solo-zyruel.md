@@ -67,12 +67,15 @@ passata sola, con `prove\dev.bat` e una cartella di prova (`prove/cartella.sh`).
 
 Provato il 18/12 con il programma minimo, da Claude e Zyruel al PC (il consenso lo clicca lui:
 `prove\aggiornamento-cartella.py <cartella> --consenso` e `--rifiuto`): scambio riuscito con la copia di
-prima nella cartella dei dati, «No» che lascia tutto com'è. Restano:
+prima nella cartella dei dati, «No» che lascia tutto com'è. Provato il 19/12 in z-f-dev (una copia in
+una cartella senza scrittura per gli Utenti, chiave di prova, Release finta, `--aggiorna-da`): pallino
+su ⚙, «Aggiorna a [z]f …» con lo scudo nelle opzioni, un clic, il consenso di Windows («Sì»), il riavvio
+con l'exe nuovo (stessa impronta della Release) e niente avanzi nella cartella dei dati. Restano:
 
-- (Zyruel) Dopo che `updAction` di [z]f chiama `updAdminStart` (un prompt su `dev-zf`, in
-  `da-sistemare.md`): una copia di [z]f in `C:\Program Files\…` con `--aggiorna-da=<cartella con una
-  Release finta>`; nelle opzioni lo scudo e «Aggiorna a [z]f …», il tooltip di ⚙ con la riga del
-  consenso; un clic, il consenso di Windows, poi le finestre si riaprono e dicono «Aggiornato a …».
+- (Zyruel) Il tooltip di ⚙ con la riga «Serve il consenso di amministratore di Windows» e l'avviso
+  «Aggiornato a …» dopo il riavvio: non visti (il tooltip vuole il mouse vero, l'avviso era già scaduto
+  nella foto). Una copia vera in `C:\Program Files\…` non è stata provata: la cartella di prova aveva
+  gli stessi permessi, non il percorso di sistema.
 - (Zyruel) Con la cartella dei dati su un altro volume dell'exe (APPDATA su un altro disco): dopo lo scambio
   la copia di prima resta accanto all'exe con un altro nome e l'avviso lo dice. Solo il programma minimo con
   due volumi: non provato.
