@@ -1192,7 +1192,13 @@ Preferiti ˅ │[←][→][↑]… › Projects [☆]│[←][→][↑] … › 
     lista ha una voce. Senza, per un testo che non esiste, resta quella voce e Invio dà l'avviso
     "Percorso non trovato";
   - la riga compare un istante dopo il tasto (la verifica va su un thread) e sparisce se il testo
-    cambia e non è più un comando. Se nel frattempo si è già scelta un'altra voce, resta quella;
+    cambia e non è più un comando. Se nel frattempo si è già scelta un'altra voce, resta quella. Mentre
+    si scrivono i parametri la riga non sparisce: resta, coi parametri scritti, finché non arriva l'esito;
+  - **Invio con la verifica in corso** (stesso testo, stesso Invio, stesso risultato): non fa niente
+    subito, aspetta l'esito e poi lancia (se la scelta era la prima voce e c'è "Esegui") o apre la voce
+    scelta; Ctrl+Invio e clic uguale. Dopo `LOADING_AFTER` un anello a destra della voce attiva dice che si
+    aspetta; Esc annulla l'attesa (e basta), come un altro tasto o il testo che cambia. Oltre
+    `GOTO_RUN_WAIT_MAX` (1,5 s, un server che non risponde) apre la voce senza "Esegui";
   - i nomi senza percorso si cercano nella cartella aperta, poi nel PATH e tra i programmi registrati;
     con un percorso il file deve esistere com'è scritto. Il programma parte con la cartella aperta come
     cartella di lavoro (in Questo PC e negli zip, con il profilo dell'utente);
@@ -1256,7 +1262,8 @@ Mouse e tastiera di base e i tooltip in `docs/core/DESIGN.md` §8; qui i gesti e
   modifica in corso → filtro per nome → filtri delle colonne → selezione → (nell'anteprima) la
   tastiera torna alla lista. Nel testo dell'anteprima: selezione del testo → la tastiera torna
   alla lista. Nei pannelli
-  con una ricerca (opzioni, "Vai a"): prima svuota la ricerca, poi chiude.
+  con una ricerca (opzioni, "Vai a"): prima svuota la ricerca, poi chiude; in "Vai a" un Invio che
+  aspetta l'esito della verifica si annulla prima di tutto, e basta.
 - **Indietro e Avanti ritrovano la voce:** ogni passo della cronologia ricorda la voce sotto il
   cursore lasciando la cartella, e tornandoci il cursore è lì (e la lista scorre fino a lei), da
   qualunque salto si torni (Su, preferito, "Vai a", una cartella aperta). Se la voce non c'è più, il

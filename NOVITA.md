@@ -42,6 +42,13 @@ meglio o in modo diverso) e **Correzioni** (errori sistemati). Una parte senza v
 
 ### Correzioni
 
+- **In «Vai a» lo stesso testo e lo stesso Invio danno sempre lo stesso risultato:** incollando
+  `notepad C:\Windows\win.ini` e premendo subito Invio, o scrivendo una parola che è sia comando sia
+  cartella (`code`), il risultato dipendeva da chi arrivava prima, il controllo del comando o il tasto:
+  si apriva la prima cartella trovata. Ora Invio aspetta l'esito e poi lancia o apre (dopo un istante
+  compare un anello sulla voce; Esc annulla l'attesa; se il controllo non risponde, per esempio per un
+  server spento, dopo un secondo e mezzo si apre la voce scelta). Mentre si scrivono i parametri la
+  riga «Esegui:» resta al suo posto, senza sparire e ricomparire a ogni tasto.
 - **La memoria saliva a oltre 200 MB per qualche secondo:** contando la dimensione di una cartella
   con un albero di sottocartelle molto profondo (migliaia di livelli) la visita teneva aperto un
   handle e un buffer per ogni livello, circa 60 KB a livello. Ora ne tiene uno alla volta: in un

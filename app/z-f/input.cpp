@@ -651,6 +651,7 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         if (wp == 1) panesNoticeTimer(); // un avviso scaduto, in qualunque riquadro
         if (wp == 2) { KillTimer(hwnd, 2); panesLoadingTimer(); } // un altro riquadro che carica: anche il suo "caricamento…"
         if (wp == 9) KillTimer(hwnd, 9); // "Vai a": cartella lenta da leggere, si mostra "caricamento…"
+        if (wp == 25) { gotoWaitTimer(); return 0; } // "Vai a": Invio aspetta l'esito della verifica (anello, poi il tetto)
         if (wp == 21) { KillTimer(hwnd, 21); favSpinTimer(); } // preferito-file che non si è ancora aperto: l'anello (favOpening), e il prossimo
         if (wp == 22) { KillTimer(hwnd, 22); profilesRetry(); return 0; } // profili.txt non ancora scritto
         if (wp == 23) { sessionOnTimer(); return 0; } // schede.txt dopo una serie di cambi

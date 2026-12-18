@@ -696,6 +696,7 @@ static void recentLoaded(const std::vector<std::wstring>& lines); // goto.cpp: r
 static void gotoOpen();                              // goto.cpp
 static void gotoOpenHere();                          // goto.cpp: dalla cartella aperta (clic sul percorso, Ctrl+L, F4)
 static bool gotoIsOpen();                            // goto.cpp
+static void gotoWaitTimer();                         // goto.cpp: timer 25, l'Invio che aspetta l'esito della verifica
 static void drawGoto(double dt);                     // goto.cpp
 static bool gotoTipTarget(int x, int y, int& index); // goto.cpp: voce sotto il mouse, per il tooltip
 static bool gotoTipBuild(int index);                 // goto.cpp: contenuto del tooltip di una voce

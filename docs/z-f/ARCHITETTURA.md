@@ -3018,6 +3018,23 @@ F12):
     Invio, Ctrl+Invio e clic (anche centrale) la lanciano: `gotoRunLaunch` → `ShellExecuteExW` su un thread
     (`SEE_MASK_FLAG_NO_UI`; non `shellOpenNow`, che lascia alla shell la sua finestra d'errore), e un
     errore è un `notice` nostro con il perché (`errWhy`); annullato (UAC rifiutato) no;
+  - **Invio aspetta l'esito:** `GoExec::settled` dice se l'esito per `asked` è arrivato (`onGotoRun`;
+    falso a ogni testo nuovo, `gotoRunAsk`). Se no (`gotoRunPending`) `gotoExec` non agisce ma ricorda la
+    scelta (`gotoWaitStart`: nuova scheda sì/no, se era la prima voce, il percorso della voce, perché
+    l'elenco cambia quando l'esito arriva) e all'arrivo `gotoWaitDone` fa quello che Invio avrebbe fatto:
+    "Esegui" se c'è e la scelta era la prima voce, altrimenti la voce scelta (o la prima dell'elenco, se
+    la scelta era la riga rimasta di prima);
+  - il tetto dell'attesa è `ui::GOTO_RUN_WAIT_MAX` (1500 ms, timer 25, `gotoWaitTimer`): scaduto, si apre
+    la voce senza "Esegui" e il registro scrive "vai a: Invio senza esito della verifica"; un'attesa
+    finita oltre `LOG_RUN_WAIT` (50 ms) si scrive pure. Esc (che non fa altro), un altro tasto che non sia
+    un modificatore, un carattere, un testo che cambia o il pannello che si chiude (`gotoWaitCancel`)
+    annullano l'attesa. L'anello (`drawSpinner`) compare sulla voce attiva dopo `LOADING_AFTER`. Una
+    verifica alla volta resta: una bloccata su un server spento (21 s nella prova) fa aspettare le
+    seguenti, e il tetto è ciò che libera Invio;
+  - la riga di prima resta mentre si scrivono i parametri (`gotoExecKeeps`): finché l'esito del testo di
+    adesso non arriva, se il testo comincia con il programma di prima (confine: spazio, o virgolette;
+    "notepad" non tiene "notepad2") la riga resta in cima, coi parametri scritti ora (`shownParams`);
+    all'esito `onGotoRun` rifà la ricerca solo se la riga compare o sparisce (`GT.execRow != X.have`);
   - con la riga `gotoSearch` toglie la voce "percorso scritto" (`dir == -2`), che ripeterebbe il comando
     con l'icona di una cartella, e `gotoNote` non dà nessuna nota ("Impossibile leggere la cartella"
     verrebbe dalla cartella dei parametri): la lista ha una voce.
@@ -3028,6 +3045,10 @@ F12):
   PATH con 50 voci): 12 ms per una parola, 12 ms nel caso peggiore (20 parole e nessun comando,
   16 prove: solo la prima ha il PATH da cercare); il registro segna "vai a: verifica del comando lenta"
   oltre `LOG_RUN` (150 ms);
+- Invio che aspetta l'esito della verifica (`gotoWaitDone`, prova a messaggi del 18/12 con
+  `cmd /c mkdir`, Invio 0,2 ms dopo l'ultimo carattere): meno di `LOG_RUN_WAIT` (50 ms), nessuna voce nel
+  registro; con un server spento (`\\192.0.2.1\…`, nessuna risposta) scade `GOTO_RUN_WAIT_MAX` e il
+  registro scrive 1513 ms; la stessa verifica, lasciata finire sul suo thread, 21 s;
 - 0,3 ms a tasto su 20.000 nomi; dal percorso (F4 in System32, 1/12, z-f-dev, 100%): apertura
   0,28 ms con 3.403 candidati, ricerca 0,36 ms a tasto (peggiore 0,37), sottocartelle lette sul
   thread in 45,1 ms (25 cartelle);

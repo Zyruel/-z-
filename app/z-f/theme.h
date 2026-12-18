@@ -30,6 +30,7 @@ constexpr float OPT_SEARCH_W = 240;
 constexpr float GOTO_W = 600;      // pannello "Vai a": larghezza massima
 constexpr int GOTO_ROWS = 12;      // pannello "Vai a": voci visibili prima di scorrere
 constexpr float GOTO_NAME_MAX = 0.6f; // pannello "Vai a": spazio massimo del nome, il resto al percorso
+constexpr int GOTO_RUN_WAIT_MAX = 1500; // "Vai a": quanto Invio aspetta la verifica del comando (ms), poi apre la voce scelta
 constexpr float MENU_KEYBOARD_X = 48; // menu aperto da tastiera sullo sfondo o in elenco: distanza dall'inizio della lista
 // Pannello di anteprima: larghezza (a destra) e altezza (in basso) predefinite e minime
 // (impostazioni.txt le cambia), massime in frazione della finestra; in basso la lista sopra tiene
@@ -102,5 +103,6 @@ constexpr int FD_MSG_WAIT = 500, FD_OK_WAIT = 2000;
 constexpr double LOG_MENU = 50;    // menu completo della shell e suoi comandi, sul loro thread (costano sempre: si segna solo se esagera)
 constexpr double LOG_GOTO = 8;     // ricerca di "Vai a"
 constexpr double LOG_RUN = 150;    // verifica di un file o di un comando di "Vai a", sul suo thread (dischi e registro)
+constexpr double LOG_RUN_WAIT = 50; // Invio in "Vai a" che ha aspettato l'esito della verifica (dal tasto all'esecuzione)
 constexpr double LOG_ZIP = 100;   // zip: lettura della directory centrale, estrazione (sul loro thread)
 } // namespace ui

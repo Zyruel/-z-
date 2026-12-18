@@ -11,6 +11,22 @@ schermo (`/prove-schermo`) o con gli script. Le voci vecchie si segnano quando u
 le incontra. Le idee per dopo sono in `docs/z-f/idee.md`, le piccole cose da sistemare in
 `docs/z-f/da-sistemare.md`; le versioni vecchie sono in `build\` (`z-f-0.N.exe`).
 
+## «Vai a»: Invio aspetta l'esito della verifica (prompt 111, z-f-dev, dicembre 2026)
+
+Provato il 18/12 da Claude a 100% con messaggi alla finestra (`finestra-prova.py`, i caratteri e Invio di
+seguito senza pause): `cmd /c mkdir` parte con Invio subito dopo il testo (con la build di prima no: si
+apriva la cartella utente), Esc annulla l'attesa, un testo riscritto dopo Esc non aspetta, un server che non
+risponde (`\\192.0.2.1\…`) mostra l'anello e dopo 1,5 s apre la voce (registro: 1513 ms).
+`prove\vai-a-esegue-prova.exe` 0 casi sbagliati. I messaggi non provano il mouse vero né Ctrl.
+
+- [ ] Con il mouse vero: Ctrl+Invio e il clic (anche centrale) su una riga mentre la verifica è in corso
+  aspettano e poi aprono la scheda nuova o lanciano; un clic su un'altra riga cambia la scelta e sposta
+  l'anello; il mouse che passa su altre righe durante l'attesa non sposta l'anello.
+- [ ] Con una condivisione lenta vera (la rete di prova del prompt 138, se c'è): l'anello compare dopo
+  150 ms, e Invio apre la voce a 1,5 s se il server non risponde; con la verifica finita in tempo lancia.
+- [ ] A occhio: la riga «Esegui:» non sfarfalla scrivendo `cmd /k dir` a tasti veloci (l'esito arriva in pochi
+  millisecondi, la cattura a messaggi non coglie il frame in mezzo).
+
 ## Il motore: l'icona nell'area di notifica (prompt 130, motore-minimo, dicembre 2026)
 
 Provato il 18/12 da Claude a 100% con `--prova-icona` (l'icona nell'area, un tasto destro e un clic mandati
