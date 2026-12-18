@@ -240,7 +240,9 @@ che lo include definisce i suoi tre richiami (`core/app-richiami.h`, «Icona nel
   prima di un aggiornamento si trova e si chiude lo stesso), di primo livello e mai mostrata (una
   finestra solo messaggi non riceve `TaskbarCreated` né la trova `FindWindow`). Un'icona per processo;
   `WM_DESTROY` toglie l'icona (`NIM_DELETE`) e finisce il ciclo di quel thread.
-- **Due modi, uno per app** (insieme sarebbero due icone): `trayRun` per un processo con la sola icona
+- **Due modi, uno per app** (D-030: se c'è già un'icona, di questo processo o di un altro, `trayRun` esce con 0
+  e `trayStart` torna `true` senza farne una seconda; l'icona sparisce quando l'app chiama `trayStop` o il
+  processo finisce, non con una finestra qualunque): `trayRun` per un processo con la sola icona
   (mutex `Local\ZF_ID-icona`, un secondo avvio esce con 0; `enableDpiAwareness`, che vuole
   `core/avvio.cpp` prima; il ciclo dei messaggi è il thread principale; niente tema, Direct3D, thread di
   lavoro, cache), e `trayStart`/`trayStop` per un processo con le sue finestre: `Shell_NotifyIcon` aspetta

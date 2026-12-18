@@ -6,7 +6,8 @@
 // comparsa del motore (core/popup.cpp, popupMenuRun), ma qui non si sa.
 //
 // Il modulo è facoltativo: nient'altro del motore lo chiama, e un'app che non lo include non definisce
-// i suoi richiami. Si usa in uno di due modi per app, mai tutti e due (sarebbero due icone):
+// i suoi richiami. Si usa in uno di due modi per app; se si usassero tutti e due, o in due processi, il
+// secondo che arriva non fa niente (trayFind trova l'icona già accesa: D-030), un'icona sola:
 //  - un processo che tiene solo l'icona (il launcher di [z]f con --icona): trayRun, sul thread principale.
 //    Non usa lo stato di una finestra (UI, G, F): niente tema, niente Direct3D, niente thread di lavoro,
 //    e resta acceso tutto il giorno. Il mutex fa sì che ce ne sia uno solo; gli altri processi lo
@@ -155,6 +156,7 @@ static DWORD WINAPI trayThread(void* ready) {
         g_trayThread = nullptr;
         g_trayStopSent = false;
     }
+    if (trayFind()) return true; // l'icona c'è già, di un altro processo (trayRun, il launcher): non se ne fa una seconda, e trayStop qui non ha niente da togliere
     HANDLE ready = CreateEventW(nullptr, TRUE, FALSE, nullptr);
     if (!ready) return false;
     g_trayThread = CreateThread(nullptr, 0, trayThread, ready, 0, &g_trayThreadId);
@@ -199,7 +201,7 @@ static DWORD WINAPI trayThread(void* ready) {
 [[maybe_unused]] static int trayRun() {
     HANDLE mx = CreateMutexW(nullptr, FALSE, L"Local\\" ZF_ID L"-icona"); // senza CloseHandle: lo libera l'uscita del processo
     if (!mx) { hitchLog("icona nell'area di notifica: non parte (mutex)", GetLastError(), 0); logFlush(); return 1; }
-    if (GetLastError() == ERROR_ALREADY_EXISTS) return 0;
+    if (GetLastError() == ERROR_ALREADY_EXISTS || trayFind()) return 0; // l'icona c'è già: di un altro processo con il mutex, o di un'app con le finestre (trayStart)
     enableDpiAwareness(); // senza, l'icona piccola è quella a 96 dpi, ingrandita da Explorer
     if (!trayCreate()) { logFlush(); return 1; } // il processo finisce: il thread del registro non farebbe in tempo
 #ifdef ZF_DEV
