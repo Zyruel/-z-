@@ -86,6 +86,8 @@ meglio o in modo diverso) e **Correzioni** (errori sistemati). Una parte senza v
 - **In Dettagli, con la finestra o il riquadro stretti, le colonne che non ci stanno si nascondono**
   (prima Destinazione, Attributi, Data creazione, Tipo…) e tornano quando c'è spazio, invece di
   restare tagliate.
+- **Il bordo del trascinamento dei file e il contorno del cursore della lista sono di 1 px anche dal
+  200%** (prima 2 px); l'interruttore resta l'eccezione, spesso quanto la scala.
 - **La barra laterale non lascia un vuoto in fondo:** scorsa in fondo, se si toglie un preferito o si
   ingrandisce la finestra, il contenuto torna a riempire lo spazio senza girare la rotellina.
 

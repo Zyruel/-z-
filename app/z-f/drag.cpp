@@ -917,7 +917,8 @@ static void dragTick() {
 // --- disegno: bordo della destinazione, linea d'inserimento, azione se Windows non la scrive ---
 static void drawDrop() {
     if (!DD.over || DD.effect == DROPEFFECT_NONE) return;
-    float t = std::max(1.0f, floorf(A.scale)), r = px(ui::R_S);
+    const float t = 1.0f; // bordo di 1 px anche ad alta risoluzione (DESIGN §3)
+    float r = px(ui::R_S);
     PaneOn pon(dropPaneIndex()); // la destinazione è nel riquadro sotto il mouse, anche se non è l'attivo
     // In un riquadro non attivo l'hover non si disegna (g_paneOther): il fondo C_HOVER lo dà il trascinamento
     auto fill = [&](float x, float y, float w, float h) { if (g_paneOther) rrect(x, y, w, h, r, C_HOVER); };
