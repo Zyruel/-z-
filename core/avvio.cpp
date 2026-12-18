@@ -83,3 +83,11 @@ static double probeQuantile(std::vector<double>& v, int pct) {
     std::sort(v.begin(), v.end());
     return v[std::min(v.size() - 1, v.size() * (size_t)pct / 100)];
 }
+
+// --prova-avvio: la riga «prova avvio: primo frame», il tempo dall'inizio del main al primo frame disegnato
+// (UI.stMain → UI.startupMs, che `render` scrive a quel frame). «contenuto» dell'app conta dalla creazione del
+// processo e comprende il caricamento prima del main, che il programma non governa: questo no. Si chiama una
+// volta, dopo il primo frame; prima non scrive niente. Il codice della riga è 0 (gli script tolgono « 0x…»)
+[[maybe_unused]] static void probeFirstFrameLog() { // le app lo chiamano più tardi: senza, zig avvisa
+    if (UI.startupMs > UI.stMain) hitchLog("prova avvio: primo frame", 0, UI.startupMs - UI.stMain);
+}

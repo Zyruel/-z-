@@ -53,6 +53,7 @@ static void appMenuOpened();                    // menuPlace: il menu si apre (l
 static void appMenuFrame(double dt);            // drawMenu: una volta per frame, prima delle voci
 static float appMenuItemDraw(int i, float y, float k, float textEnd, bool over); // drawMenu: la voce i; over false prima del fondo (< 0: l'app ha disegnato la riga), true dopo il fondo; restituisce dove finisce l'etichetta
 static bool appMenuKey(WPARAM vk);              // menuKey: un tasto a menu aperto, prima del motore (true: preso)
+static void appMenuQuery();                     // menuQueryChanged: il testo della casella di ricerca è cambiato (UI.menu.field), prima di scegliere le voci che restano; l'app può riordinare o aggiungere voci (con i vettori paralleli); vuoto se non le serve
 
 // Scorciatoie (core/shortcuts.cpp)
 struct ShortcutGroup;

@@ -16,6 +16,7 @@ Texture2D tp : register(t2);  // preview (BGRA)
 Texture2D tt : register(t3);  // thumbnails of the list (BGRA)
 Texture2D tq : register(t4);  // thumbnails of the folder preview (BGRA)
 SamplerState s : register(s0);
+SamplerState si : register(s1); // images: preview and thumbnails (linear with ZF_IMG_LINEAR, else point)
 // Dual-source blending: o.c is the color, o.a the per-channel coverage (ClearType: one per subpixel)
 struct PO { float4 c : SV_Target0; float4 a : SV_Target1; };
 PO ps(VO i) {
@@ -40,19 +41,19 @@ PO ps(VO i) {
         return o;
     }
     if (i.uv.x >= 4.0) { // UV shifted by +4: thumbnail atlas of the folder preview
-        float4 c = tq.SampleLevel(s, float2(i.uv.x - 4.0, i.uv.y), 0);
+        float4 c = tq.SampleLevel(si, float2(i.uv.x - 4.0, i.uv.y), 0);
         o.c = float4(c.rgb, 1.0);
         o.a = (c.a * i.c.a).xxxx;
         return o;
     }
     if (i.uv.x >= 3.0) { // UV shifted by +3: thumbnail atlas of the list (grid view)
-        float4 c = tt.SampleLevel(s, float2(i.uv.x - 3.0, i.uv.y), 0);
+        float4 c = tt.SampleLevel(si, float2(i.uv.x - 3.0, i.uv.y), 0);
         o.c = float4(c.rgb, 1.0);
         o.a = (c.a * i.c.a).xxxx;
         return o;
     }
     if (i.uv.x >= 2.0) { // UV shifted by +2: preview texture
-        float4 c = tp.SampleLevel(s, float2(i.uv.x - 2.0, i.uv.y), 0);
+        float4 c = tp.SampleLevel(si, float2(i.uv.x - 2.0, i.uv.y), 0);
         o.c = float4(c.rgb, 1.0);
         o.a = (c.a * i.c.a).xxxx;
         return o;

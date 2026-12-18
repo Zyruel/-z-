@@ -9,6 +9,12 @@
 // voce e il nome (in [z]f il cestino dei preferiti, "Togli?", il glifo "non raggiungibile").
 // Dopo core/table-cols.cpp (tableEdgeSet). [[maybe_unused]]: un'app può non usarle tutte (in [z]t niente
 // nota né freccia di una voce), e zig avviserebbe.
+// Includerla dice a core/settings.cpp che l'app ha la barra laterale: solo allora impostazioni.txt
+// ha barra_laterale e barra_laterale_larghezza. Per questo va prima di settings.cpp.
+#ifdef ZF_SETTINGS_INCLUDED
+#error "core/sidebar.cpp va incluso prima di core/settings.cpp: le chiavi della barra laterale in impostazioni.txt dipendono da ZF_SIDEBAR"
+#endif
+#define ZF_SIDEBAR
 
 // La larghezza massima: una parte della finestra e quello che lascia keep (lo spazio che serve
 // all'app a destra; in [z]f il minimo dei riquadri), mai sotto SIDE_MIN. Si ferma lei, non l'app

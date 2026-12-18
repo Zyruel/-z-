@@ -14,8 +14,12 @@ static thread_local int g_modalCalls = 0;
 // (WM_GETMINMAXINFO, dell'app) con la scala nuova prima che sia quella della finestra. 0 fuori dal cambio
 static thread_local float g_dpiTo = 0;
 
-// Qualcosa si muove ancora: un'animazione del motore (UI.animActive) o dell'app (appAnimating)
-static bool animating() { return appAnimating() || UI.animActive; }
+// Qualcosa si muove ancora: un'animazione del motore (UI.animActive) o dell'app (appAnimating). Il menu a
+// comparsa e l'avviso a comparsa (UI.popupWin) non hanno un'app dietro: solo le loro
+static bool animating() { return UI.animActive || (!UI.popupWin && appAnimating()); }
+
+// Il disegno dell'avviso a comparsa (core/popup.cpp, dopo)
+static void popupNoticeDraw(double dt);
 
 // Il permesso di disegnare un frame (lo swapchain ha posto): il ciclo principale lo ottiene
 // aspettando il vsync insieme ai messaggi, così l'input non resta mai in coda dietro a un frame.
@@ -29,7 +33,7 @@ static void noteVsyncWait(double d) {
 }
 
 #ifdef ZF_DEV
-// Solo nella build di prova, alla chiusura della finestra: i frame disegnati (tempo CPU) e quanto
+// Solo nella build di prova, alla chiusura della finestra: i frame disegnati (tempo trascorso) e quanto
 // hanno aspettato il contesto delle altre finestre, per le misure con più finestre che disegnano
 // insieme (prove\finestre-prova.py scorri). Il codice è il numero di frame (di attese sopra 0,01 ms)
 static void devFrameStats() {
@@ -54,8 +58,8 @@ static void render() {
     // chiamerebbe render di continuo; anche ciò che il ciclo guarda con UI.dirty (animating): UI.animActive
     // e le animazioni dell'app, che render porta avanti solo a frame disegnato. Quelle dell'app
     // arrivano subito alla fine (appAnimEnd); il resto lo riaccende chi anima, dopo il ripristino
-    if (UI.gpuLost) { g_vsyncToken = false; UI.dirty = false; UI.animActive = false; appAnimEnd(); return; }
-    if (appFrameHold()) { UI.dirty = true; return; } // l'app non può disegnare adesso: si disegna dopo
+    if (UI.gpuLost) { g_vsyncToken = false; UI.dirty = false; UI.animActive = false; if (!UI.popupWin) appAnimEnd(); return; }
+    if (!UI.popupWin && appFrameHold()) { UI.dirty = true; return; } // l'app non può disegnare adesso: si disegna dopo
     // Senza render target per un ridimensionamento col device perso non si arriva al Present, che
     // è dove la perdita si vede: la si guarda qui (una chiamata al device, solo in questo caso)
     if (!G.rtv && G.dev && G.dev->GetDeviceRemovedReason() != S_OK) { gpuLost(G.dev->GetDeviceRemovedReason()); return; }
@@ -78,19 +82,20 @@ static void render() {
     if (UI.ctxWaitMs > ui::LOG_FRAME) hitchLog("attesa contesto D3D", 0, UI.ctxWaitMs);
 
     double t0 = nowMs();
+    unsigned pf0 = pageFaultCount(); // la seconda lettura solo se il frame risulta lento (qui sotto)
     // Dopo una pausa il primo frame di un'animazione avanza di un vsync, non del tempo trascorso
     double dt = (UI.prevAnimating && UI.lastFrame > 0) ? std::min(50.0, t0 - UI.lastFrame) : 16.7;
     UI.lastFrame = t0;
     UI.animActive = false;
 
-    appFrameBegin(dt); // le animazioni e il layout dell'app, prima del disegno
+    if (!UI.popupWin) appFrameBegin(dt); // le animazioni e il layout dell'app, prima del disegno
 
     float W = (float)G.w, H = (float)G.h;
 
     G.ctx->OMSetRenderTargets(1, &G.rtv, nullptr);
     D3D11_VIEWPORT vp = { 0, 0, W, H, 0, 1 };
     G.ctx->RSSetViewports(1, &vp);
-    uint32_t bg = UI.menuWin ? C_MENU : C_BG; // il menu riempie tutta la sua finestra
+    uint32_t bg = UI.menuWin || UI.noticeWin ? C_MENU : C_BG; // il menu e l'avviso riempiono tutta la loro finestra
     float clear[4] = { (bg & 0xff) / 255.f, ((bg >> 8) & 0xff) / 255.f, ((bg >> 16) & 0xff) / 255.f, 1 };
     G.ctx->ClearRenderTargetView(G.rtv, clear);
     float cbData[4] = { 1.0f / W, 1.0f / H, 0, 0 };
@@ -105,7 +110,8 @@ static void render() {
     G.ctx->PSSetShader(G.d->ps, nullptr, 0);
     ID3D11ShaderResourceView* srvs[5] = { G.atlasSrv, G.iconSrv, G.prevSrv, G.thumbSrv[0], G.thumbSrv[1] };
     G.ctx->PSSetShaderResources(0, 5, srvs);
-    G.ctx->PSSetSamplers(0, 1, &G.d->samp);
+    ID3D11SamplerState* samps[2] = { G.d->samp, G.d->sampImg };
+    G.ctx->PSSetSamplers(0, 2, samps);
     float bf[4] = { 0, 0, 0, 0 };
     G.ctx->OMSetBlendState(G.d->blend, bf, 0xffffffff);
     G.ctx->RSSetState(G.d->rs);
@@ -114,16 +120,24 @@ static void render() {
     mapVB();
 
     double now = t0;
-    if (UI.menuWin) { if (UI.menu.open) drawMenu(dt); } // una finestra che è solo un menu: solo lui
+    if (UI.noticeWin) popupNoticeDraw(dt); // l'avviso a comparsa: solo i suoi avvisi
+    else if (UI.menuWin) { if (UI.menu.open) drawMenu(dt); } // una finestra che è solo un menu: solo lui
     else appDrawWindow(dt, now);
     flushQuads(false);
-    UI.frameMs = nowMs() - t0; // tempo CPU per costruire e inviare il frame (senza l'attesa del contesto)
+    UI.frameMs = nowMs() - t0; // tempo trascorso per costruire e inviare il frame (senza l'attesa del contesto), non CPU del thread
 
     // Con F12 aperto: aspetta che la GPU (o WARP sui thread della CPU) abbia finito davvero.
     // Costa latenza, per questo non è sempre attivo.
     if (timing) { G.ctx->End(G.d->tsEnd); G.ctx->End(G.d->tsDisjoint); }
     if (UI.frameMs > UI.prepMax) UI.prepMax = UI.frameMs;
-    if (UI.frameMs > ui::LOG_FRAME) hitchLog("frame lento (CPU)", 0, UI.frameMs);
+    if (UI.frameMs > ui::LOG_FRAME) {
+        // Letti prima di scrivere: la prima riga del registro avvia il thread di scrittura, che tocca memoria
+        // nuova nello stesso processo e gonfierebbe il conteggio
+        unsigned pf1 = pageFaultCount(); // 0 se la lettura non è riuscita: allora niente riga, non una differenza assurda
+        hitchLog("frame lento", 0, UI.frameMs);
+        // Tanti page fault dicono memoria toccata o rimappata (un primo frame a freddo), pochi un lavoro del disegno
+        if (pf0 && pf1 >= pf0) hitchLogCount("page fault nel frame", pf1 - pf0, 0);
+    }
     if (UI.showStats && G.d->doneQuery) {
         G.ctx->End(G.d->doneQuery);
         while (G.ctx->GetData(G.d->doneQuery, nullptr, 0, 0) == S_FALSE) YieldProcessor();

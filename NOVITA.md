@@ -83,6 +83,11 @@ meglio o in modo diverso) e **Correzioni** (errori sistemati). Una parte senza v
 - **Esc sulla barra di scorrimento:** trascinando il cursore della barra di scorrimento della lista
   (o dell'anteprima di una cartella), Esc lo lascia e la lista torna dov'era prima della pressione,
   come per il bordo di una colonna o il rettangolo di selezione.
+- **Il registro dice se un frame lento è memoria:** sotto ogni riga "frame lento" di `z-f-log.txt`
+  compare "page fault nel frame", le pagine di memoria che il processo ha toccato la prima volta o che
+  Windows ha dovuto rimappare in quel frame (un primo frame a freddo ne ha circa mille; pochi dicono
+  che il rallentamento è del disegno). La riga
+  non dice più "(CPU)": è un tempo trascorso, non il lavoro del processore. Costa 0,0002 ms a frame.
 
 ### Correzioni
 
@@ -90,6 +95,10 @@ meglio o in modo diverso) e **Correzioni** (errori sistemati). Una parte senza v
   controllo prima della risposta, nelle opzioni delle altre l'anello girava senza fine, i clic
   sull'icona non facevano niente e il controllo di ogni giorno non ripartiva fino al riavvio di
   [z]f. Ora la risposta arriva lo stesso, e si può controllare di nuovo da qualunque finestra.
+- **Un'impostazione non salvata lascia traccia:** se un file dei dati (`impostazioni.txt` e gli
+  altri) non si riesce a scrivere (disco pieno, un antivirus che lo tiene aperto, il file in sola
+  lettura), prima non restava niente e l'impostazione mancava al riavvio dopo. Ora
+  `build\z-f-log.txt` ha la riga "<file> non scritto" con il codice d'errore di Windows.
 
 ## 1.0.0-beta.13 (dicembre 2026)
 

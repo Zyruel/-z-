@@ -60,7 +60,7 @@ static void drawStats(float right, float bodyY, float barsTop) {
     if (!UI.showStats) return;
     StatsRows s;
     appStatsRows(s, STATS_TOP);
-    s.row2(L"frame: preparazione (CPU)", UI.frameMs, UI.prepMax);
+    s.row2(L"frame: preparazione", UI.frameMs, UI.prepMax);
     s.row2(L"frame: lavoro GPU (timestamp)", UI.gpuMs, UI.gpuMax);
     s.row2(L"frame: fine disegno (con attese)", UI.execMs, UI.execMax);
     s.row2(L"Present", UI.presentMs, UI.presentMax);

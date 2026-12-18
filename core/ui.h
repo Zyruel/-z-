@@ -40,6 +40,19 @@ struct PopupMenu : MenuExtra {
     int first = 0, visible = 0;
     float allH = 0, lastPageH = 0;
     float iconW = 0;
+    // Con la casella di ricerca (DESIGN comune, "Menu con ricerca"). search e maxRows sono una richiesta
+    // dell'app per il menu che sta per aprire: li scrive prima di menuPlace, che li legge e li azzera (un
+    // menu dopo non la eredita). searching: la casella c'è nel menu aperto. Con la casella shown ha gli
+    // indici in items delle voci che restano (in ordine di items): first, visible, e le posizioni di cui
+    // parlano le funzioni di menu.cpp, sono posizioni in shown; hot, items, paths e vals restano indici di
+    // items, come per l'app. maxRows: quante voci si vedono prima che scorra (0: quante ne stanno nella
+    // finestra, o ui::MENU_SEARCH_ROWS con la casella)
+    bool search = false, searching = false;
+    int maxRows = 0;
+    TextField field;
+    std::wstring query;      // il testo della casella senza maiuscole (menuQueryChanged)
+    std::vector<int> shown;
+    float top = 0;           // dal bordo alto del menu alla prima voce: vpad, o la casella e il margine sotto
 };
 
 // La conferma sul posto (docs/core/DESIGN.md §7, "Conferma sul posto"): al posto di una finestra di
@@ -75,6 +88,8 @@ struct UiState {
     HWND viewWnd = nullptr;   // finestra figlia su cui disegna la swapchain corrente
     HINSTANCE inst = nullptr;
     bool menuWin = false;     // la finestra è solo un menu (in [z]f quello del launcher): disegna solo il menu, niente lista né barre
+    bool popupWin = false;    // è una finestra a comparsa del motore (core/popup.cpp: il menu, con menuWin, o l'avviso, con noticeWin): il suo thread non ha lo stato dell'app, quindi il motore non ne chiama i richiami (appFrameBegin, appMenuExec…)
+    bool noticeWin = false;   // è l'avviso a comparsa (popupWin e non menuWin): il frame disegna popupNoticeDraw, niente menu né app
 
     // Scala e tema
     float scale = 1.0f;
@@ -108,7 +123,7 @@ struct UiState {
     double warpDevMs = 0, warpSwapMs = 0, switchAt = 0, switchCost = 0;
 
     // Tempi del frame e F12
-    double frameMs = 0;
+    double frameMs = 0; // tempo trascorso per preparare il frame (render), non la CPU del thread
     double execMs = 0, presentMs = 0, execMax = 0; // misurati solo con F12 aperto
     double gpuMs = 0, gpuMax = 0, prepMax = 0, presentMax = 0;
     double ctxWaitMs = 0, ctxWaitMax = 0; // attesa del contesto D3D, preso da un'altra finestra (render)
