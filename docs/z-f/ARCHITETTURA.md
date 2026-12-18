@@ -3849,14 +3849,38 @@ aggiornamento").
   P-256 con la chiave pubblica che [z]f contiene (CNG, `bcrypt.dll`, a caricamento ritardato). La
   chiave privata sta solo sul PC di chi pubblica, cifrata con DPAPI (`strumenti\firma.cpp`).
 - **Scambio**, sullo stesso disco: `z-f.exe.nuovo` accanto all'exe, `z-f.exe` → `z-f.old.exe`
-  (Windows permette di rinominare un exe in esecuzione), `z-f.exe.nuovo` → `z-f.exe`; se il
-  secondo passo fallisce si rimette il primo. Un'altra finestra che controlla dopo lo scambio trova
-  già sul disco l'exe giusto (`z-f.old.exe` c'è e l'impronta di `z-f.exe` coincide) e non scarica
-  di nuovo. Dopo il primo frame (`updStartup`) la versione nuova cancella `z-f.old.exe` su un
-  thread e dice "Aggiornato a [z]f …". Dopo "Aggiorna" la versione di prima la lancia mentre sta
+  (un exe in esecuzione si rinomina), `z-f.exe.nuovo` → `z-f.exe`; se il secondo passo fallisce
+  si rimette il primo. Un'altra finestra che controlla dopo lo scambio trova
+  già sul disco l'exe giusto (l'impronta coincide con quella pubblicata). Dopo il primo frame
+  (`updStartup`) la versione nuova cancella `z-f.old.exe` su un thread e dice "Aggiornato a [z]f …". Dopo "Aggiorna" la versione di prima la lancia mentre sta
   ancora uscendo, e finché il suo processo c'è il suo exe non si può cancellare: il thread aspetta
   che esca, al massimo `UPD_OLD_WAIT` (10 s).
-- **Quando non scambia:** se la cartella non è scrivibile o la Release non ha l'exe firmato,
+- **Cartella protetta (`UP_ADMIN`):** con l'exe in `C:\Program Files\…` scrivere `z-f.exe.nuovo` dà
+  "accesso negato" (solo quello: un disco pieno o un antivirus restano `UP_MANUAL`). L'exe, già
+  verificato in memoria (dimensione, impronta, firma), si scrive in
+  `%APPDATA%\z-f\z-f.nuovo-<pid>.exe` (`updStage`, un nome per processo) e il file resta aperto in
+  `U.hold`, in lettura e scrittura ma senza condividere né scrittura né cancellazione: chi scrive nella
+  cartella dei dati non lo cambia tra la verifica e la copia con i diritti (Deduzione). Lo stato 6 dà
+  l'icona con lo scudo (`IC_SHIELD`), lo stesso testo "Aggiorna a [z]f …" e un avviso con lo scudo.
+- **Lo scambio con i diritti** (`updAdminStart`, che l'app chiama dal suo `updAction`; `updSwapRun` su
+  un thread): `IFileOperation` con `FOFX_REQUIREELEVATION`, un lotto che sposta `z-f.exe` nella
+  cartella dei dati (`z-f.old-<tick>.exe`) e copia lì l'exe pronto al suo posto. Senza `FOF_NOERRORUI`
+  né `FOF_SILENT`: sopprimono il consenso e il lotto fallisce subito con "accesso negato"
+  (`prove\diritti-prova.cpp`). Il consenso è la finestra di Windows (UAC), e parte solo da un clic: mai
+  dal controllo automatico. Il riavvio dopo è `updRestartAll`, senza diritti.
+- **Gli esiti dello scambio:** l'esito vero lo dice il disco (l'impronta di `z-f.exe`), non il codice del
+  lotto. «No» al consenso dà `0x80270000` (`COPYENGINE_E_USER_CANCELLED`): lo stato non cambia e l'avviso
+  è "Aggiornamento annullato". Se la copia di prima è uscita e la nuova non è arrivata, un secondo
+  lotto la rimette (un altro consenso); se anche quello è rifiutato l'avviso dice dove sta. Il file
+  pronto lo chiude `updSwapRun`, sul thread. Prova: `prove\aggiornamento-cartella.py` (caso
+  `cartella-protetta`; con `--consenso` e `--rifiuto` chi è al PC clicca «Sì» o «No» nel consenso).
+- **La copia di prima e la pulizia:** `updCleanRun` toglie `z-f.old*.exe` e `z-f.nuovo*.exe` dalla
+  cartella dei dati (uno ancora tenuto aperto da un'altra finestra non si cancella). Con la cartella
+  dei dati su un altro volume la copia di prima resta accanto all'exe con un altro nome (un exe in uso
+  non si sposta su un altro volume): il primo avvio dopo lo scambio non la può cancellare e il
+  "Aggiornato a …" dice che si cancella a mano.
+- **Quando non scambia:** se la cartella non è scrivibile per altri motivi che i permessi, o la Release
+  non ha l'exe firmato,
   l'avviso dice che c'è una versione nuova e un clic apre la sua pagina. Mai su un exe in rete né
   nelle build compilate con `ZF_DEV` (`build.bat z-f dev`, `build_zig.bat`): lì si controlla solo con
   un clic sull'icona (`UpdJob::checkOnly`), per vedere l'icona di stato; ci si ferma prima del

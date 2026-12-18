@@ -36,6 +36,22 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
 
 ## Da correggere
 
+- [ ] **`updAction` di [z]f non chiama `updAdminStart`** (prompt 141, 18/12): lo stato `UP_ADMIN` (exe in
+  Program Files) c'è nel motore, ma il clic in `options.cpp` per quello stato cade su `updCheck(true)`,
+  che esce in silenzio. Una riga: `else if (st == UP_ADMIN) updAdminStart();` (un prompt su `dev-zf`,
+  dopo l'unione di `dev-core`; [z]t ha il suo `updAction`, un altro). Finché manca, lo scudo non reagisce.
+- [ ] **Il caso `server` di `prove\aggiornamento-cartella.py` fallisce una volta su tre o quattro** (18/12,
+  visto nel prompt 141): stato 5, nel registro «errore di rete (codice 12030)» durante il download, cioè la
+  connessione chiusa dal server di prova (`prove\aggiornamenti-prova.py`) anche dopo il secondo tentativo
+  di `httpGet` (`UPD_TRIES`). Il codice di rete non è stato toccato dal 141. Da vedere se è il server di
+  prova (un thread solo, Connection: close) o il tentativo che non basta.
+- [ ] **Chiudere l'ultima finestra durante il consenso dello scambio** (controllo del 141, 18/12, dubbio):
+  `updSwapRun` è nel lotto di `IFileOperation` mentre il processo può uscire (`U.running` non frena
+  l'uscita come `closePending` per `foRun`). Se esce dopo che `z-f.exe` è stato spostato e prima della
+  copia, resta la copia di prima nella cartella dei dati e manca l'exe. Da vedere: far aspettare l'uscita
+  finché lo scambio è in corso, o lasciare così (la finestra di consenso di Windows resta, e il lotto
+  della shell di norma finisce da sé).
+
 - [ ] **Due finestre che finiscono nello stesso istante, una nascosta e una visibile** (gruppo K, 18/12,
   dubbio, rarissimo): `g_winsOpen` e `g_winsHidden` (`main.cpp`) sono due atomici letti uno dopo l'altro
   (`winsShownLast`): se si leggono sfasati, nel `schede.txt` può restare la finestra nascosta, più vecchia,

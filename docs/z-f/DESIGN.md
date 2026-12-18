@@ -555,6 +555,11 @@ Preferiti ˅ │[←][→][↑]… › Projects [☆]│[←][→][↑] … › 
     all'icona. Su ⚙ (in fondo alla barra laterale o nella banda: lo disegna il motore,
     `sidebarFootDraw`) compare un pallino `C_ACCENT` di `BADGE` (6) px, a `BADGE_INSET`
     (8) px dall'angolo in alto a destra, e il suo tooltip aggiunge la stessa frase.
+  - versione nuova pronta con [z]f in una cartella dove l'utente non scrive (Program Files): l'icona è lo
+    scudo (`IC_SHIELD`) in `C_ACCENT` al posto della freccia, il testo è lo stesso, e il tooltip di ⚙
+    aggiunge "Serve il consenso di amministratore di Windows". Il clic fa lo scambio con quel consenso
+    (la finestra di Windows, non una nostra: §1.7 comune) e riapre le finestre; «No» lascia tutto
+    com'è, con l'avviso "Aggiornamento annullato".
 
   Un clic sull'icona controlla di nuovo con le opzioni aperte (l'anello, poi l'icona del
   risultato); con una versione pronta chiude e riapre tutte le finestre di [z]f con le loro schede.
