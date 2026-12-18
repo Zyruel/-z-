@@ -18,7 +18,8 @@ sulla destinazione di un collegamento non la apre e rimette la selezione (il cli
 destro premuto, Esc, rilascio: nessun menu; rotellina durante il rettangolo col mouse sulla barra
 laterale: scorre la lista; destro su ▯ e sul pulsante dei profili con due riquadri, anche con un menu
 aperto: il riquadro attivo resta; lo stesso col tasto laterale Indietro su ▯ e sui profili (nella lista
-del riquadro non attivo invece lo attiva). Il menu del launcher con `z-f-dev --icona` e `icona-prova.py`:
+del riquadro non attivo invece lo attiva); il tasto laterale Indietro sulla presa del bordo della barra
+laterale e su quella tra i due riquadri: il riquadro attivo resta. Il menu del launcher con `z-f-dev --icona` e `icona-prova.py`:
 un clic lontano dal cursore (per il motore un gesto della tastiera) apre il menu con la prima voce
 evidenziata, a [z]f spento (`--menu=x,y,1`) e acceso (`.menu` al processo principale, anche da un
 `--menu=x,y,1` avviato a mano); il clic nel punto del cursore e il destro no. Con la tastiera vera
@@ -36,6 +37,8 @@ le prove col mouse vero, a PC libero.
   ferma l'estrazione e al rilascio del destro non si apre nessun menu.
 - [ ] Due riquadri, uno zip con un file grande in ognuno: "Copia" in uno, F6, "Copia" nell'altro.
   «Estrazione dall'archivio…» compare in tutti e due e sparisce da ognuno quando finisce la sua.
+  Poi di nuovo, ma chiudendo il secondo riquadro mentre estrae: quando finisce l'estrazione del primo,
+  l'avviso resta nel riquadro rimasto finché non finisce anche quella del riquadro chiuso.
 - [ ] Con z-f-dev acceso e `z-f-dev.exe --icona`, carattere più grande nelle opzioni: il clic
   sull'icona (`prove\icona-prova.py clic`) apre il menu col carattere della finestra.
 - [ ] Due riquadri, copia lunga nel primo, F6, × sulla finestra (si nasconde): a copia finita la

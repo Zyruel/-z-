@@ -977,8 +977,9 @@ static void gotoComplete() {
 
 // --- input: true se l'evento è del pannello ----------------------------------------------------
 // Un Invio aspetta l'esito: un altro tasto lo annulla (DESIGN §7), anche con Alt (alt: da WM_SYSKEYDOWN,
-// prima di ogni altra cosa: Alt+lettera, Alt+F4 e F10 non arrivano a gotoKey). Non i modificatori da
-// soli, né F12 (il pannello dei tempi resta raggiungibile), né Invio senza Alt, che è quello in attesa
+// prima delle scorciatoie, dopo il controllo dei gesti: Alt+lettera, Alt+F4 e F10 non arrivano a
+// gotoKey). Non i modificatori da soli, né F12 (il pannello dei tempi resta raggiungibile), né Invio
+// senza Alt, che è quello in attesa
 static void gotoWaitKey(WPARAM vk, bool alt) {
     if (!GT.open || !GT.ex.wait) return;
     if ((alt || vk != VK_RETURN) && vk != VK_F12 && !keyIsModifier(vk)) gotoWaitCancel();

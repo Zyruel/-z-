@@ -143,9 +143,10 @@ meglio o in modo diverso) e **Correzioni** (errori sistemati). Una parte senza v
 - **File rilasciati su un riquadro non attivo:** l'esito, gli avvisi e l'aggiornamento della sua
   anteprima sono di quel riquadro, non di quello attivo.
 - **«Estrazione dall'archivio…» compare in ogni riquadro che sta estraendo,** non solo nel primo, e
-  sparisce da ognuno quando la sua estrazione finisce.
+  sparisce da ognuno quando la sua estrazione finisce; quella di un riquadro chiuso lo tiene nel
+  riquadro attivo finché dura.
 - **Il tasto destro, quello centrale e i tasti laterali su ▯ e sul pulsante dei profili non attivano
-  il riquadro sotto**, come il sinistro.
+  il riquadro sotto**, come il sinistro; i tasti laterali nemmeno sulla presa di un bordo.
 - **In «Vai a», con Invio che aspetta l'esito della verifica, anche Alt+tasto annulla l'attesa**,
   come ogni altro tasto (F12 no).
 - **Il menu dell'icona nell'area di notifica non rilegge le impostazioni dal disco** con [z]f acceso:

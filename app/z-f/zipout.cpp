@@ -105,10 +105,11 @@ static bool zipDragCancel() {
 static void onZipJob(ZipJob* j) {
     if (auto it = std::find(g_zipBusyPanes.begin(), g_zipBusyPanes.end(), j->pane); it != g_zipBusyPanes.end()) g_zipBusyPanes.erase(it);
     if (g_zipBusyPanes.empty()) KillTimer(A.hwnd, 14);
-    // L'avviso va via dai riquadri senza più estrazioni (quello di un riquadro chiuso può essere in un
-    // altro: il prossimo rinnovo lo rimette dove serve ancora)
+    // L'avviso va via dai riquadri senza più estrazioni. Quella di un riquadro chiuso lo mostra nel
+    // riquadro attivo (zipOnTimer), che lo tiene finché lei dura: senza, sparirebbe fino al prossimo rinnovo
+    const bool orphan = std::any_of(g_zipBusyPanes.begin(), g_zipBusyPanes.end(), [](uint32_t id) { return paneIndex(id) < 0; });
     for (int k = 0; k < (int)A.panes.size(); k++)
-        if (paneSt(k).note.text == kZipBusy &&
+        if (paneSt(k).note.text == kZipBusy && !(orphan && k == A.pane) &&
             std::find(g_zipBusyPanes.begin(), g_zipBusyPanes.end(), A.panes[(size_t)k].id) == g_zipBusyPanes.end())
             paneSt(k).note.text.clear();
     A.zipMs = j->ms;
