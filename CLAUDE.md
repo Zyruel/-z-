@@ -59,10 +59,12 @@ riposo», §1.4, quindi i numeri sotto non coincidono con i suoi). Qui i nomi e 
     Un'app unisce `dev-core` nel suo ramo e lì si adatta;
   - la cartella principale `Projects\-z-` sta su `dev`, il punto d'incontro: lì vivono la coda dei
     prompt, le skill, gli hook, `CLAUDE.md` e `docs/README.md`, e lì un prompt si apre, va in corso
-    e si chiude (commit "Coda: …"). **Il commit alla chiusura:** `/zw:close` di un prompt della
-    coda, con le prove e `/controllo` passati, committa senza chiedere sul ramo dell'area e la
-    "Coda:" su `dev`; il push resta su richiesta di Zyruel (nella 1.0.0-beta.14 61 messaggi su 325
-    chiedevano un commit, nessuno rifiutato; due push sì). Il codice e i documenti della sua area (ARCHITETTURA, NOVITA, il
+    e si chiude (commit "Coda: …"). **Commit e push alla chiusura:** `/zw:close` di un prompt della
+    coda, o di un gruppo di correzioni di `da-sistemare.md` fatto con `/zw:fix`, con le prove e
+    `/controllo` passati, committa senza chiedere sul ramo dell'area e la "Coda:" su `dev`, poi
+    pusha i rami che ha committato (mai `main`: lo ferma `.githooks/pre-push`), perché GitHub e le
+    copie restino allineati (nella 1.0.0-beta.14 61 messaggi su 325 chiedevano un commit, nessuno
+    rifiutato; nella 1.0.0-beta.15 37 con "commit" e 22 con "push", nessuno rifiutato). Il codice e i documenti della sua area (ARCHITETTURA, NOVITA, il
     DESIGN dell'app, le prove da verificare) vanno sul ramo dell'area, nella sua copia; una sessione
     comincia lì con `git merge dev` se `dev` è avanti;
   - su `dev` il codice entra solo con un'unione (`.githooks/pre-commit` lo controlla): il ramo di
@@ -276,6 +278,12 @@ Allo stesso modo, quando una sessione ha già fatto un compito (decisioni, un'an
 Zyruel chiede di scrivere codice, prima di cominciare si offre la sessione nuova (`start_session`,
 "offer", contesto "fresh") con le decisioni prese e i file: nella 1.0.0-beta.12 analisi, decisioni,
 correzioni e plugin in una sessione sola hanno dato 46 giri oltre 400k, gli unici del ciclo.
+Un lavoro a gruppi (un ciclo di correzioni di `da-sistemare.md`, le fasi di un piano) si scrive
+come prompt della coda, uno per gruppo, e ogni gruppo parte con `/zw:next` in una sessione nuova,
+non "qui" uno dopo l'altro. Se `start_session` non parte nella copia dell'area (da Remote Control
+una sessione in un'altra cartella è rifiutata), si avvia nella cartella principale con il percorso
+della copia nel brief. Nella 1.0.0-beta.15 undici gruppi in una sessione sola hanno letto 296 M
+token più 69 M nei subagenti (il 27% del ciclo), con 8 compattazioni.
 Una domanda di Zyruel sul modo di lavorare (sessioni, fasi, ordine) ha sempre una risposta scritta
 prima di ripresentare il piano.
 
@@ -298,6 +306,13 @@ Dopo:
   versione in corso, nella sua parte: Novità, Ottimizzazioni o Correzioni) e il DESIGN (comune o dell'app); il README solo se cambia qualcosa per chi usa [z]f (elenco
   "Cosa sa fare", scorciatoie), restando breve;
 - zero avvisi con MSVC;
+- **ogni rilievo corretto o scritto, mai solo in chat:** un rilievo di `/controllo` o di
+  `/code-review` sul codice della sessione si corregge qualunque sia la gravità, i nit compresi;
+  va in `docs/z-f/da-sistemare.md` (con file, scenario e motivo, prima del commit) solo quello che
+  chiede una scelta di Zyruel o è fuori dall'area della sessione, e la chiusura ha una riga per
+  rilievo, "corretto" o "scritto in …". Nella 1.0.0-beta.15 circa 13 messaggi di Zyruel in 12
+  sessioni chiedevano di correggere o scrivere ciò che una revisione aveva trovato e la chiusura
+  aveva solo citato, e la revisione del rilascio ha trovato ancora 28 punti;
 - `/controllo` (skill in `.claude/skills/controllo`) sui file cambiati: le regole di questo file e
   dei DESIGN, controllate sul codice, con un resoconto e senza correzioni automatiche
   (prima di un rilascio, o quando serve, `/controllo tutto`). Si fa sul codice che va nel commit:

@@ -145,7 +145,11 @@ altri script di `prove\` (sezione 3) e le voci normali del registro (sezione 6).
   testo, JSON, XML, Markdown, un binario, sottocartelle, uno zip, un collegamento, file e cartella
   nascosti) in `%LOCALAPPDATA%\Temp\z-f-prova\<nome>`, rifatta da capo; stampa il percorso Windows
   e, con `--apri`, il PID della finestra di prova (con `--misura L A` portata a L × A pixel veri, come
-  `sposta.ps1`). `cartella.sh --via <nome>` la toglie. Al posto
+  `sposta.ps1`). `cartella.sh --via <nome>` toglie una cartella qualsiasi di
+  `%LOCALAPPDATA%\Temp\z-f-prova` (anche quelle fatte a mano da una prova; nome in minuscole,
+  cifre e trattini): è il modo di cancellarle, al posto di `rm -rf "$R/…"` (5 degli 11 blocchi
+  della guardia zw nella 1.0.0-beta.15 erano lì); le cartelle di prova nuove si fanno lì
+  dentro, non in `Temp`. Al posto
   di `mkdir` e `rm -rf "$S/…"` a mano (4 blocchi della guardia zw nella 1.0.0-beta.11).
   **Si cancellano solo elementi di prova** (le cartelle di `cartella.sh`, quelle fatte dalla
   sessione nello scratchpad, i `.tmp` di prova in `%APPDATA%\z-f-dev`), e con il percorso scritto

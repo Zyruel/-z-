@@ -74,6 +74,12 @@ if [ "$1" = "--prova" ]; then
 0|python - <<'EOF'\nimport json\nopen('dati.json','w').write('{}')\nEOF
 0|python -I prove/rotella.py 1234 2
 0|python -I -X utf8 prove/formattata-prova.py
+2|sed -i 's/a/b/' docs/prompt/README.md
+2|cd docs && sed -E -i \"s/a/b/\" prompt/120-x.md
+2|sed --in-place 's/a/b/' NOVITA.md
+0|sed -n 10,20p docs/prompt/README.md
+0|sed -i 's/a/b/' build/x.txt
+0|grep -n x a.md | sed 's/a/b/'
 CASI
     # Controllo dello schermo: JSON intero (atteso|strumento|input)
     while IFS='|' read -r atteso t i; do
@@ -182,5 +188,10 @@ PY="${A}(python3?|py)([.]exe)?([[:space:]]${N})?[[:space:]](-c|-)([[:space:]]|$)
 W="(open[(][^)]*,[[:space:]]*(mode[[:space:]]*=[[:space:]]*)?[\\]*[${Q}][wa]|write_(text|bytes)[(])"
 F="([.](cpp|h|hlsl|md)([^[:alnum:]]|$)|(core|app)[/\\])"
 [[ $cmd =~ $PY && $cmd =~ $W && $cmd =~ $F ]] && blocca "modifica sorgenti o documenti con uno script Python in linea. Le modifiche ai file si fanno con lo strumento Edit (CLAUDE.md, \"Convenzioni del codice\"). Per un cambio meccanico uguale su molti file: uno script in un file dello scratchpad, con un assert per ogni sostituzione."
+
+# Documenti modificati con sed -i: nella 1.0.0-beta.15 20 volte su file tracciati, 11 sulla tabella
+# della coda (docs/prompt/README.md). Nei .md i backslash dei percorsi si rovinano: si usa Edit.
+chk "${A}sed[[:space:]]([^;&|]*[[:space:]])?(-[a-z]*i|--in-place)${N}[.]md([^[:alnum:]]|$)" \
+    "modifica un .md con sed -i. I documenti si modificano con lo strumento Edit (CLAUDE.md, \"Provare\": i backslash dei percorsi)."
 
 exit 0
