@@ -21,6 +21,18 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
   cursore resta sulla voce premuta (`A.sel = r` alla pressione, `input.cpp`). Due strade:
   `dragCancelArmed` rimette anche il cursore di prima (come il rettangolo), oppure si lascia così (la
   selezione è già quella di prima) e il DESIGN §7, "Rettangolo", lo dice.
+- [ ] **Il tasto Windows da solo chiude i menu del motore, non «Vai a»** (controllo delle correzioni prima
+  della 1.0.0-beta.15, 18/12). `menuKey` (`core/menu.cpp`) salta da soli Maiusc, Ctrl e Alt, ma non Win:
+  Win premuto con un menu aperto lo chiude. [z]f invece tratta Win come gli altri modificatori
+  (`keyIsModifier`, `app.h`: «Vai a» in attesa resta). Due strade: una sola lista dei modificatori nel
+  motore, usata dai menu e da «Vai a» (Win da solo non chiude un menu), oppure si lascia così e un
+  commento in `menuKey` dice perché.
+- [ ] **Il tasto Menu sull'icona vicino all'orologio apre il menu senza voce evidenziata** (controllo delle
+  correzioni prima della 1.0.0-beta.15, 18/12). Il tasto Menu (o Maiusc+F10) sull'icona arriva come
+  `WM_CONTEXTMENU`, come il destro, e `appTrayClick` lo riceve con `right`: il menu si apre senza la
+  prima voce evidenziata, mentre Invio e Spazio la evidenziano. Due strade: conta come gesto della
+  tastiera (prima voce evidenziata, DESIGN comune §7, «come ogni menu aperto dalla tastiera»), oppure
+  vale come il destro e il DESIGN comune §7 lo scrive.
 
 ## Da correggere
 
