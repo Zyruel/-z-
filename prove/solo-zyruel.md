@@ -91,6 +91,13 @@ una cartella; la vista cambia dal controllo nella barra di stato; build MSVC sen
   0. Se i picchi tornano, `prove\memoria.ps1 -Ids <pid> -Every 1 -For 600 -Csv <file>` dice quando
   e il numero di handle.
 
+## Da guardare dopo il push e al prossimo rilascio (dicembre 2026)
+
+- [ ] (Zyruel) Dopo il push: il `README.md` di suite su GitHub si legge bene (impaginazione, link, immagini).
+- [ ] (Zyruel) [da «Il motore: il menu con la casella di ricerca (prompt 122)»] In `build\motore-minimo.exe`, Ctrl+K: l'aspetto del menu con la casella di ricerca va bene. Poi la scelta sull'altezza che segue le voci (`locale/idee.md`).
+- [ ] (Zyruel, importante) [da «L'aggiornamento da una cartella (prompt 124)»] Al prossimo rilascio, il percorso reale da GitHub di [z]f e [z]t con il codice del 124 (non lanciare un rilascio solo per questo).
+- [ ] (lavoro) [da «L'aggiornamento da una cartella (prompt 124)»] Un aggiornamento da una cartella su una condivisione di rete vera: tempo e avviso se non risponde.
+
 ## Correzioni del controllo del rilascio 1.0.0-beta.14 (z-f-dev, dicembre 2026)
 
 - [ ] (lavoro) "Vai a" con la cartella aperta su un'unità di rete, con il server spento: scrivere

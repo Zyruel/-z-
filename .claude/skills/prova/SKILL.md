@@ -254,7 +254,7 @@ altri script di `prove\` (sezione 3) e le voci normali del registro (sezione 6).
   nel processo in pochi ms, salvata in BMP (prompt 068). Le coordinate di un punto del PNG di `png()` valgono dal
   `GetWindowRect` della finestra, non dall'area interna. Serve il PC fermo (`libero.ps1`); una
   schermata intera mostra il desktop di Zyruel: per il pannello bastano le zone. Il DPI del PC è
-  `GetDpiForSystem()`: a 96 le prove a 175% restano a Zyruel (prompt 054, 9/12);
+  `GetDpiForSystem()`: a 96 le prove a 175% si fanno con `--scala=1.75` (`motore-minimo`; in [z]f dal prompt 136), tranne ciò che disegna Windows (menu della shell, dialoghi, ombra di DWM);
 - **Un'opzione a schermo con i tasti veri, senza lo strumento dello schermo** (i messaggi di
   `finestra-prova.py` non tengono Ctrl, sezione 4; Zyruel in remoto: `request_access` non si può
   approvare, `libero.ps1` dice migliaia di secondi): `cartella.sh <nome> --apri` per il PID,
@@ -269,7 +269,7 @@ altri script di `prove\` (sezione 3) e le voci normali del registro (sezione 6).
   prompt 068): è il modo normale di provare a schermo, `finestra-prova.py` (sezione 4). Dopo
   `Prova().avvia(cartella)` `foto`, `clic`, `tasto` e `testo` valgono con il suo PID, e così si
   confrontano i pixel di due build (menu col tasto Menu, voce attiva, avvisi, la tendina dei profili
-  dal suo pulsante, il menu del launcher con `icona-prova.py clic`: classe `z-f-dev-menu`, che
+  dal suo pulsante, il menu del launcher con `icona-prova.py clic`: classe `z-f-dev-popup`, che
   `finestra-prova.py` non prende);
 - `riquadri-prova.py <prova>` (`python -I -X utf8 prove/riquadri-prova.py …`, usa `finestre-prova.py`
   e le sue regole): i riquadri salvati e riaperti, con finestre vere. `crash` (3 riquadri, processo
@@ -316,7 +316,10 @@ altri script di `prove\` (sezione 3) e le voci normali del registro (sezione 6).
   è il principale e non misura quello che fa solo lui (lettura di `schede.txt`, aggiornamenti;
   prompt 035). Ogni
   avvio porta una finestra in primo piano: **solo a PC libero**. Per confrontare due build,
-  `avvio-confronto.sh` (sezione 7);
+  `avvio-confronto.sh` (sezione 7). Da Bash si lancia con `cmd //c 'prove\avvio.bat 1'` (o `1 build\z-t-dev.exe`
+  per [z]t): **mai** `cmd //c 'start "" /wait …'`, perché cmd riceve `start \"\" /wait`, legge `\\` come
+  programma e la shell mostra «Impossibile trovare '\\'» sullo schermo di Zyruel (18/12/2026). Da
+  PowerShell, `Start-Process -Wait`;
 - `rotella.py <pid> <scatti> [ctrl|maiusc|semplice] [x y]`: rotellina, Ctrl+rotellina e
   Maiusc+rotellina mandate alla finestra di quel PID (`WM_MOUSEWHEEL`, senza toccare mouse e
   tastiera), nel punto x y della finestra (pixel veri dall'angolo dell'area interna: la x dello
@@ -464,7 +467,7 @@ Valgono per ogni prova a schermo, con i messaggi o con lo strumento:
   984 × 672 a misura minima, la finestra intera 1000 × 680, in [z]f e in [z]t (12/12; il
   1000 × 680 che [z]t aveva nelle note era la finestra intera di `zt-prova.py foto`). Quelle di
   `png()` di `finestre-prova.py` (sezione 3) valgono invece dalla finestra intera. `misura` dice
-  il DPI: a 96 le prove a 175% restano a Zyruel (12/12: 96).
+  il DPI: a 96 le prove a 175% si fanno con `--scala=1.75` (vedi §4.1; 12/12: 96).
 - **Più messaggi insieme, nessuna pausa:** `clic` manda movimento, pressione e rilascio di
   seguito; un elemento che compare solo sotto il mouse si prova così (4.2). Un avviso informativo
   dura 2,5 s (`NOTICE_INFO`): `clic …; foto … --attesa 0` nella stessa riga.
@@ -700,12 +703,13 @@ segnalare:
   finestra da allargare): si segnala solo se supera qualche millisecondo;
 - `sessione: testo lento` solo oltre `LOG_MSG`: il testo delle schede e dei riquadri di una finestra
   (normalmente 0,02–0,03 ms con 3 riquadri);
-- `menu del launcher: primo frame` a ogni apertura del menu (codice 0 il processo solo menu, 1 un
+- `menu a comparsa: primo frame` a ogni apertura del menu (codice 0 il processo solo menu, 1 un
   menu nel [z]f acceso; 15–60 ms) e `icona del launcher: pronta` a ogni avvio di `--icona`, solo in
   z-f-dev (21–26 ms dalla creazione del processo): sono misure, si segnalano solo se crescono;
   `icona all'avvio di Windows` a ogni clic sull'interruttore dell'opzione (codice 1 acceso, 0
   spento; 20–25 ms acceso, 4 ms spento): è una misura;
-  `menu del launcher: … non parte` e `icona del launcher: non …` sono errori, salvo `icona del
+  `menu a comparsa: non parte (…)`, `menu del launcher: … non parte` e `icona del launcher: non …`
+  sono errori, salvo `icona del
   launcher: non si aggiunge` ripetuta all'accesso a Windows (l'area di notifica non è pronta, fino a
   `ICON_RETRY_MAX` righe) se poi l'icona compare;
 - il passaggio WARP → GPU può arrivare anche come `messaggio lento 0x0113` (circa 50 ms, al
