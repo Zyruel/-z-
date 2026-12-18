@@ -9,9 +9,8 @@
 | [045 · Confronto tra cartelle e navigazione collegata: design e piano](045-confronto-cartelle-design.md) | bozza | 044 | — |
 | [058 · I gruppi di preferiti: design e piano](058-gruppi-preferiti-design.md) | bozza | — | — |
 | [108 · [z]t si aggiorna da solo, prima del suo primo rilascio](108-zt-aggiornamento.md) | pronto | — | — |
-| [111 · "Vai a": Invio aspetta l'esito della verifica del comando](111-vai-a-invio-aspetta.md) | pronto | — | — |
-
-**In sospeso:** dopo il push, manca lo sguardo di Zyruel al README di suite su GitHub.
+| [139 · L'ombra dei menu a comparsa è la nostra, come negli altri pannelli](139-ombra-menu-a-comparsa.md) | bozza | — | — |
+| [140 · Stabilità di [z]f: una sessione lunga con tutto insieme, senza perdite né cedimenti](140-stabilita-sessione-lunga.md) | pronto | — | — |
 
 Il prossimo passo si sceglie con Zyruel da `docs/z-f/idee.md` e diventa un prompt qui.
 
@@ -52,6 +51,9 @@ Ramo: il ramo dell'area e la sua copia di lavoro (CLAUDE.md, "Rami e cartelle", 
 Regole: un prompt è una sessione; se non ci sta, diventa due prompt con la loro dipendenza. Soglia indicativa: circa 40 righe. Il file si chiama `NNN-nome.md`, con un numero mai usato (anche nella storia di git). Due prompt girano insieme solo se uno elenca l'altro in "In parallelo con".
 
 - **Correzioni:** un prompt di correzioni tiene una sola area di codice (anteprima, barra laterale, tastiera…) o al massimo circa 6 voci; di più diventano più prompt. Nella 1.0.0-beta.10 i prompt 008 (14 voci) e 009 (11) hanno fatto 118 dei 200 giri del ciclo oltre i 400k token di contesto, le funzioni divise in prompt sono rimaste sotto i 431k.
+- **Niente paragrafi «in sospeso» sotto la tabella:** ciò che una sessione lascia (una prova, una correzione
+  minore, una scelta) diventa un prompt della tabella o una voce di `prove/da-verificare.md` (la fa
+  Claude) o di `prove/solo-zyruel.md` (la fai tu). Qui restano la tabella e il modello.
 - **Lavoro in sospeso:** una sessione che finisce con modifiche non committate (sue, o di
   un'altra lasciate lì) aggiunge alla tabella una riga "in sospeso: cosa, file, cosa manca" (una
   prova, lo sguardo di Zyruel, il commit); il commit che le prende toglie la riga (`/zw:close`).

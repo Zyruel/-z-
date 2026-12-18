@@ -2,7 +2,10 @@
 // RGBA, i messaggi interni del motore. Lo include il .cpp di ogni app subito dopo il suo id.h
 // (ZF_LOG_NAME), prima di ogni altro file; nessun altro modulo include file di sistema.
 // Altre macro che ogni app definisce per il motore: ZF_ID (il suo nome nelle classi delle finestre,
-// in id.h) e ZF_ICON (l'id della sua icona nelle risorse, prima di core/chrome.cpp).
+// in id.h) e ZF_ICON (l'id della sua icona nelle risorse, prima di core/chrome.cpp). Facoltative, in
+// id.h: ZF_COLORS_APP, ZF_WINDOW_*, ZF_NOTICE_ERROR (colori d'identità, finestra, avviso d'errore: core/theme.h)
+// e ZF_IMG_LINEAR (le immagini dell'app, anteprima e miniature, campionate in modo lineare: core/gfx.cpp;
+// spenta se non definita).
 
 #ifndef UNICODE
 #define UNICODE
@@ -105,6 +108,13 @@ static double nowMs() {
     return (double)c.QuadPart * 1000.0 / g_qpcFreq;
 }
 
+// Il clic in pt ripete quello di last, avvenuto a lastAt (nowMs): dentro il tempo del doppio clic di
+// Windows e a non più di tolX, tolY dal punto di prima (di solito la metà del rettangolo del doppio clic,
+// SM_CXDOUBLECLK / 2 e SM_CYDOUBLECLK / 2). Un solo posto per la regola; chi sceglie la tolleranza è chi chiama
+static bool clickRepeats(double lastAt, POINT last, POINT pt, int tolX, int tolY) {
+    return nowMs() - lastAt < (double)GetDoubleClickTime() && abs(pt.x - last.x) <= tolX && abs(pt.y - last.y) <= tolY;
+}
+
 // Registro dei rallentamenti: il file ZF_LOG_NAME dell'app (id.h) accanto all'exe. Scrive solo quando qualcosa supera una soglia.
 // Chi registra (quasi sempre il thread UI, proprio quando è già in ritardo) formatta la riga e la
 // mette in coda; il file lo apre e lo scrive un thread breve, come per saveDataAsync. All'uscita la
@@ -139,14 +149,22 @@ static void logFlush() {
 
 static DWORD WINAPI logThread(void*) { logFlush(); return 0; }
 
-static void hitchLog(const char* what, unsigned code, double ms) {
+static void hitchLogQueue(const char* buf, int len);
+
+// La riga con il campo del codice già scritto ("0x0042" o "  1042"): in coda e, se serve, al thread di scrittura
+static void hitchLogRow(const char* what, const char* code, double ms) {
     SYSTEMTIME st;
     GetLocalTime(&st);
     char buf[256];
-    int len = _snprintf(buf, 255, "%02u:%02u:%02u.%03u  %-22s 0x%04X  %7.2f ms\r\n", st.wHour, st.wMinute, st.wSecond,
+    int len = _snprintf(buf, 255, "%02u:%02u:%02u.%03u  %-22s %s  %7.2f ms\r\n", st.wHour, st.wMinute, st.wSecond,
                         st.wMilliseconds, what, code, ms);
+    hitchLogQueue(buf, std::max(0, std::min(len, 255)));
+}
+
+// Una riga già scritta (con il suo \r\n) in coda al registro e, se serve, al thread di scrittura
+static void hitchLogQueue(const char* buf, int len) {
     AcquireSRWLockExclusive(&g_logLock);
-    g_logQueue.append(buf, (size_t)std::max(0, std::min(len, 255)));
+    g_logQueue.append(buf, (size_t)len);
     bool start = !g_logWriter;
     g_logWriter = true;
     ReleaseSRWLockExclusive(&g_logLock);
@@ -154,6 +172,25 @@ static void hitchLog(const char* what, unsigned code, double ms) {
     HANDLE h = CreateThread(nullptr, 0, logThread, nullptr, 0, nullptr);
     if (h) CloseHandle(h);
     else logFlush(); // senza thread (non dovrebbe succedere): meglio scrivere che perdere la riga
+}
+
+// Una riga con un codice in esadecimale (id di un messaggio, thread, 0/1): quelle di sempre, che gli script
+// di prove/ leggono con "0x…"
+static void hitchLog(const char* what, unsigned code, double ms) {
+    char c[16];
+    _snprintf(c, 15, "0x%04X", code);
+    c[15] = 0;
+    hitchLogRow(what, c, ms);
+}
+
+// Una riga con un conteggio in decimale (page fault, voci, byte): per le righe nuove, dove il numero si
+// legge a occhio. Stessa larghezza del codice di hitchLog (sei caratteri, sette da un milione in su), quindi le colonne restano allineate.
+// Il tempo in coda vale 0 quando la riga è solo un conteggio: non è una durata
+static void hitchLogCount(const char* what, unsigned count, double ms) {
+    char c[16];
+    _snprintf(c, 15, "%6u", count);
+    c[15] = 0;
+    hitchLogRow(what, c, ms);
 }
 
 // Lo stato di una finestra è del thread della finestra (DESIGN §7, "Più finestre"):
@@ -211,6 +248,7 @@ static inline uint32_t fadeA(uint32_t c, float a) {
 #define WM_APP_UPDATE     (WM_APP + 53) // controllo o download dell'aggiornamento finito (update.cpp): lParam UpdJob*
 #define WM_APP_UPDCLEAN   (WM_APP + 54) // exe della versione precedente tolto dopo un aggiornamento (update.cpp)
 #define WM_APP_ICON       (WM_APP + 55) // icone della shell pronte per la finestra (icons.cpp): un messaggio per lotto
+#define WM_APP_NOTICE     (WM_APP + 56) // un avviso nuovo per la finestra dell'avviso a comparsa (popup.cpp): nessun dato, sta in g_noticePending
 #define WM_APP_LAST       (WM_APP + 63) // l'ultimo, del motore e delle app: workDrain libera quelli fino a qui
 
 // I timer di una finestra: l'app usa i numeri da 1 a 99, il motore da 101. Li gestisce uiWndProc
@@ -234,6 +272,15 @@ static double processAgeMs() {
     uint64_t a = ((uint64_t)c.dwHighDateTime << 32) | c.dwLowDateTime;
     uint64_t b = ((uint64_t)now.dwHighDateTime << 32) | now.dwLowDateTime;
     return (double)(b - a) / 10000.0;
+}
+
+// I page fault del processo da quando è nato (anche dei suoi altri thread): una pagina toccata la prima
+// volta o che Windows deve rimappare (anche dal disco o dal file in cache). La differenza tra due letture dice quanti ne ha avuti il
+// lavoro in mezzo (la riga «page fault nel frame» del registro). K32GetProcessMemoryInfo è in kernel32.
+static unsigned pageFaultCount() {
+    PROCESS_MEMORY_COUNTERS pm = {};
+    pm.cb = sizeof(pm);
+    return K32GetProcessMemoryInfo(GetCurrentProcess(), &pm, sizeof(pm)) ? (unsigned)pm.PageFaultCount : 0;
 }
 
 // Età della finestra (ms): per la prima dalla creazione del processo, come le misure d'avvio di

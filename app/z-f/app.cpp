@@ -13,6 +13,18 @@ static std::wstring envVar(const wchar_t* name) {
 // La cartella dell'utente: dove si ripiega e dove parte ciò che si lancia senza una cartella aperta
 static std::wstring userHome() { return envVar(L"USERPROFILE"); }
 
+// La chiave di un percorso per confrontarlo e per le mappe (Windows non distingue le maiuscole): pathKey
+// lo porta in minuscolo com'è; dirKey toglie anche le barre finali di una cartella, tranne la radice
+// "C:\" (dimensioni, "Vai a"). Una sola copia: erano cinque
+static std::wstring pathKey(std::wstring s) {
+    if (!s.empty()) CharLowerBuffW(&s[0], (DWORD)s.size());
+    return s;
+}
+static std::wstring dirKey(std::wstring p) {
+    while (p.size() > 3 && p.back() == L'\\') p.pop_back();
+    return pathKey(std::move(p));
+}
+
 // Spazio per le colonne dopo il nome: tutto tranne il minimo del nome
 static float colRoom() { return A.listR - A.sbW - A.padX - A.listX - px(ui::COL_NAME_MIN); }
 
@@ -84,6 +96,16 @@ static void layoutItems(bool noDate, const LayoutKeep& k) {
     float mn = px(ui::COL_MIN);
     for (int c = 0; c < COL_COUNT; c++)
         A.colWd[c] = A.zoom == ZOOM_DETAILS && c != COL_NAME && colWanted(c, noDate) ? px(A.colW[c]) : 0;
+    // Il nome è ciò che serve di più e resta leggibile (DESIGN §7, "Lista"): una colonna che non ci sta
+    // nemmeno al minimo si nasconde, nell'ordine in cui le colonne cedono, e torna quando lo spazio c'è
+    // (a ogni layout si riparte dalle colonne scelte). Vale anche per un riquadro stretto o la finestra
+    // alla misura minima
+    float need = 0;
+    for (int c = 1; c < COL_COUNT; c++) if (A.colWd[c] > 0) need += mn;
+    for (int i = 0; i < COL_COUNT - 1 && need > colRoom(); i++) {
+        int c = kColYield[i];
+        if (A.colWd[c] > 0) { A.colWd[c] = 0; need -= mn; }
+    }
     tableColsPlace(kCols, A, A.listR - A.sbW - A.padX, colRoom());
     if (A.colWd[COL_LINK] > 0) { // Destinazione è la prima da sinistra: si stringe verso destra
         float next = A.colX[COL_LINK] + A.colWd[COL_LINK];
@@ -111,6 +133,7 @@ static void layoutItems(bool noDate, const LayoutKeep& k) {
         A.perLine = std::max(1, (int)((A.listH - A.sbW) / A.rowH) - (grouped() ? 1 : 0)); // con i gruppi la prima riga è delle intestazioni
         A.cellW = std::max(1.0f, std::min(px(ui::LIST_COL_W), lw - m * 2));
         A.cellX = A.listX + m;
+        A.nameEndInset = m + px(ui::GAP_S); // il fondo della voce (itemBg) e il margine del nome: lo usa anche listParts
     } else {
         A.thumbPx = 0;
         A.perLine = 1;
@@ -118,6 +141,7 @@ static void layoutItems(bool noDate, const LayoutKeep& k) {
         A.cellX = A.listX;
         A.cellH = A.rowH;
     }
+    if (!listView()) A.nameEndInset = 0; // lo legge solo Elenco (across): fuori da lì non vale
     groupsPlace();
     mqFollow(false); // un rettangolo in corso: il suo inizio resta sulla sua voce nella geometria nuova
     bool changed = A.perLine != k.perLine || lineLen() != k.line || viewLen() != k.view;
@@ -130,12 +154,12 @@ static void fltLayout() { tableFilterBarPlace(A, lines()); }
 
 static float sideKeep(); // più sotto: serve a titleLayout
 
-// La fila di schede del riquadro di App: [⚙] [profili ˅] [▯] schede [+] · spazio per trascinare ·
-// [–][□][×]. Il blocco ⚙ profili ▯ solo nel riquadro in alto a sinistra, sopra la barra laterale: le
-// schede cominciano comunque a GAP_S dal bordo del loro riquadro, come negli altri; solo con la barra
-// nascosta (non c'è un riquadro che cominci dopo il blocco) cominciano dopo di lui. I pulsanti di
-// sistema solo nel riquadro in alto a destra, lo spazio per trascinare in ogni riquadro in alto
-// (DESIGN §7, "Barra del titolo").
+// La fila di schede del riquadro di App: [▯] [profili] schede [+] · spazio per trascinare ·
+// [–][□][×]. Il blocco ▯ profili solo nel riquadro in alto a sinistra, sopra la barra laterale: le
+// schede cominciano a GAP_S dal bordo del loro riquadro (paneX) in ogni caso, anche con la barra
+// chiusa: lì il blocco non c'è, ▯ sta in alto nella banda del motore e i profili sotto di lui, all'altezza
+// della riga del percorso (chromeRect). I pulsanti di sistema solo nel riquadro in alto a destra, lo
+// spazio per trascinare in ogni riquadro in alto (DESIGN §7, "Barra del titolo").
 // Da layout, e da sola quando cambia il numero di schede (tabs.cpp) o finisce la tenuta
 // (titleHoldRelease): la lista non va rifatta
 static void titleLayout() {
@@ -146,24 +170,24 @@ static void titleLayout() {
     float right = A.rowX1 - (A.lastPane ? A.capW * 3 : 0) - (A.topRow ? px(ui::DRAG_MIN) : 0) - A.rowH * ui::TAB_PLUS_W;
     float x0 = A.rowX0;
     if (A.firstPane) {
-        // Profili: icona, nome del profilo in uso (se c'è, fino a PROFILE_NAME_MAX), ˅ (chrome.cpp).
-        // Il blocco ⚙ profili ▯ sta sopra la barra laterale e il nome prende lo spazio che resta della sua
-        // larghezza (a SIDE_MIN poco o niente: allora solo icona e ˅, il tooltip dice il nome). Con la barra
-        // nascosta si conta la larghezza che avrebbe da visibile, così ▯ non scivola sotto il mouse quando
-        // lo si clicca per mostrarla o nasconderla. Con la barra nascosta le schede vengono dopo il blocco: il nome prende al più lo
-        // spazio che resta dopo le schede aperte, ognuna larga TAB_MIN, "+", DRAG_MIN e i pulsanti di sistema
-        float profFixed = px(ui::GAP_S) * 2 + (float)F.lineH * 2 + px(ui::GAP_XS);
-        float nameRoom = std::min(px(A.sidebar.width), sidebarMaxW(sideKeep())) - A.btnW * 2 - profFixed - px(ui::GAP_S);
-        if (A.sidebar.w <= 0) {
-            float tabsMin = px(ui::TAB_MIN) * (float)std::max<size_t>(1, A.tabs.size());
-            nameRoom = std::min(nameRoom, right - x0 - A.btnW * 2 - profFixed - px(ui::GAP_S) * 2 - tabsMin);
+        // Profili: icona con la ˅ sull'angolo e nome del profilo in uso (se c'è, fino a PROFILE_NAME_MAX;
+        // chrome.cpp). Il blocco ▯ profili sta sopra la barra laterale e il nome prende lo spazio che
+        // resta della sua larghezza (a SIDE_MIN poco o niente: allora solo l'icona, il tooltip dice il
+        // nome). Con la barra chiusa i profili stanno nella banda, larghi come lei (senza il suo bordo)
+        float profFixed = px(ui::GAP_S) * 2 + uiIconMenuW(IC_PROFILE);
+        if (A.sidebar.visible) {
+            float nameRoom = std::min(px(A.sidebar.width), sidebarMaxW(sideKeep())) - A.btnW - profFixed - px(ui::GAP_S);
+            A.profNameW = A.profile.empty() ? 0
+                        : floorf(std::min({ px(ui::PROFILE_NAME_MAX), nameRoom, (float)textWidth(A.profile.c_str(), (int)A.profile.size()) }));
+            if (std::min(px(ui::PROFILE_NAME_MAX), nameRoom) < (float)F.lineH) A.profNameW = 0; // lo spazio, non il nome: "Io" si vede
+            // senza nome almeno quadrato come ▯ (DESIGN comune §7, "Pulsanti a icona"): icona e ˅ da
+            // sole sono più strette che alte, e il bersaglio del clic sarebbe una striscia
+            A.profW = floorf(std::max(A.btnW, profFixed + (A.profNameW > 0 ? px(ui::GAP_S) + A.profNameW : 0)));
+            x0 += A.btnW + A.profW;
+        } else {
+            A.profNameW = 0;
+            A.profW = sidebarBandW() - 1;
         }
-        A.profNameW = A.profile.empty() ? 0
-                    : floorf(std::min({ px(ui::PROFILE_NAME_MAX), nameRoom, (float)textWidth(A.profile.c_str(), (int)A.profile.size()) }));
-        if (std::min(px(ui::PROFILE_NAME_MAX), nameRoom) < (float)F.lineH) A.profNameW = 0; // lo spazio, non il nome: "Io" si vede
-        if (A.profHoldW >= 0) A.profNameW = std::min(A.profNameW, A.profHoldW); // schede chiuse col mouse qui: non cresce
-        A.profW = floorf(profFixed + (A.profNameW > 0 ? px(ui::GAP_S) + A.profNameW : 0));
-        x0 += A.btnW * 2 + A.profW;
     }
     // Il primo riquadro comincia dopo la barra laterale (paneX), gli altri sono già a paneX (rowX0)
     A.tabStripX = std::max(A.paneX, x0) + px(ui::GAP_S);
@@ -180,13 +204,12 @@ static bool titleMouseOver() {
     return p.x >= A.rowX0 && p.x < A.rowX1 && p.y >= A.tabY && p.y < A.tabY + A.tabH;
 }
 
-// Finita la serie di chiusure: schede e nome del profilo tornano alle loro larghezze. Anche quando
-// cambia qualcosa che le larghezze tenute non sanno: una scheda nuova, un profilo aperto o salvato,
-// le misure della finestra, la scala, la dimensione del testo, un'altra app davanti
+// Finita la serie di chiusure: le schede tornano alla loro larghezza. Anche quando cambia qualcosa
+// che la larghezza tenuta non sa: una scheda nuova, un profilo aperto o salvato, le misure della
+// finestra, la scala, la dimensione del testo, un'altra app davanti
 static void titleHoldRelease() {
-    if (A.tabHoldW <= 0 && A.profHoldW < 0) return;
+    if (A.tabHoldW <= 0) return;
     A.tabHoldW = 0;
-    A.profHoldW = -1;
     titleLayout();
     A.dirty = true;
 }
@@ -194,7 +217,7 @@ static void titleHoldRelease() {
 // Il mouse ha lasciato la barra del titolo. Dai movimenti e dalle uscite del mouse, nell'area
 // client e fuori (input.cpp, chrome.cpp); senza tenuta esce subito
 static void titleHoldCheck() {
-    if (A.tabHoldW <= 0 && A.profHoldW < 0) return;
+    if (A.tabHoldW <= 0) return;
     if (!titleMouseOver()) titleHoldRelease();
 }
 
@@ -213,9 +236,9 @@ static void layout() {
     A.statusH = A.rowH;
     A.sbW = px(ui::SCROLL_W);
     A.padX = px(ui::PAD_X);
-    // Dall'alto: [schede] [barra del percorso] poi [barra laterale | intestazione + lista |
-    // anteprima]. I due pannelli arrivano in fondo alla finestra; tra loro, sotto la lista, la barra
-    // dei tempi (se scelta) e quella di stato, con il filtro: sono del corpo centrale.
+    // Dall'alto: le schede; sotto, la barra laterale a sinistra e a destra la riga del percorso, poi
+    // [intestazione + lista | anteprima]. I due pannelli arrivano in fondo alla finestra; tra loro, sotto
+    // la lista, la barra dei tempi (se scelta) e quella di stato, con il filtro: sono del corpo centrale.
     // Le schede sono sempre visibili: se comparissero alla seconda, il contenuto salterebbe in
     // basso proprio mentre si sta cliccando.
     // Con più riquadri (DESIGN §7) a destra della barra laterale c'è l'albero delle divisioni: ogni
@@ -223,8 +246,10 @@ static void layout() {
     A.tabH = floorf(A.rowH * ui::TAB_BAR);
     A.navW = floorf(A.rowH * ui::NAV_W);
     A.navMenuW = floorf(A.rowH * ui::NAV_MENU_W);
-    // Fino in fondo alla finestra: il filtro e le barre in basso stanno a destra (render.cpp)
-    sidebarLayout(A.tabH + A.topH, (float)G.h, sideKeep());
+    // Dalla barra del titolo (la sua linea in fondo ne è il bordo in alto) fino in fondo alla finestra: la
+    // riga del percorso, il filtro e le barre in basso stanno a destra (render.cpp; DESIGN §7). Con le opzioni
+    // (true): ⚙ in fondo alla barra, e a barra chiusa la banda (sidebarBandW) con ▯ e i profili
+    sidebarLayout(A.tabH, (float)G.h, sideKeep(), true);
     A.timesH = A.timesBar ? A.rowH : 0;
     A.footH = A.statusH + A.timesH;
     panesLayout(); // i rettangoli, poi paneLayout per ogni riquadro (quelli non attivi nel loro PaneOn)
@@ -381,7 +406,8 @@ struct RowParts { float iconX, nameX, nameEnd; };
 static RowParts listParts(int vi) {
     Box b = itemRect(vi), bg = itemBg(vi);
     float d = b.x - A.cellX;
-    return { A.iconX + d, A.nameX + d, bg.x + bg.w - px(ui::GAP_S) };
+    // Elenco: la fine del nome è quella dell'intestazione di un gruppo (tableGroupHeadsDraw), da nameEndInset
+    return { A.iconX + d, A.nameX + d, listView() ? b.x + b.w - A.nameEndInset : bg.x + bg.w - px(ui::GAP_S) };
 }
 // Griglia: riquadro della miniatura e spazio del nome di una voce (stesse coordinate di itemRect)
 struct CellParts { Box thumb, name; };
@@ -595,7 +621,11 @@ static void navigate(const std::wstring& path, int history, const std::wstring& 
     A.loadPath = path;
     A.pendingHistory = history;
     A.pendingSelect = selectName;
-    if (!workStart<listRun>(r)) A.loading = false;
+    if (!workStart<listRun>(r)) { // si resta nella cartella di prima, e si dice perché non si è aperta quella nuova
+        workStartFailed(L"Impossibile aprire la cartella");
+        A.loading = false;
+        return;
+    }
     SetTimer(A.hwnd, 2, ui::LOADING_AFTER, nullptr); // per mostrare "caricamento…" se è lento
 }
 
@@ -614,7 +644,11 @@ static bool netDown(DWORD e) {
 // entrare. "Accesso negato" no: può riguardare una cartella sola.
 static bool netBlocked(DWORD e) { return netDown(e) || e == ERROR_LOGON_FAILURE; }
 
-// file: l'errore è di un file (un preferito-file), non di una cartella
+// Perché una cartella (o un preferito-file) non si apre, in una frase con la maiuscola: l'avviso comincia
+// da qui, e drag.cpp o l'anteprima la abbassano o la usano come nota. errWhy (fileops.cpp) è invece il
+// perché di un elemento che un'operazione non ha potuto usare, dopo i due punti, in minuscolo: i codici in
+// comune (accesso negato, non trovato, rete) hanno due frasi, perché i due testi stanno in posti diversi.
+// file: l'errore è di un file, non di una cartella
 static const wchar_t* errText(DWORD e, bool file = false) {
     // 67 è anche una condivisione scritta male su un server acceso: il suo testo, ma resta in netDown
     // (la voce prende il glifo come per una condivisione sparita)
@@ -849,7 +883,8 @@ static void onListing(Listing* l) {
         std::wstring oldPath = A.cur ? A.cur->path : L"";
         applyRefresh(l);
         dirSizeForget(l->path); // è cambiato qualcosa qui dentro: il totale di qui e di sopra non vale più
-        dirSizeQueueCurrent();
+        // Le sottocartelle già contate restano com'erano, anche scadute (F5 le fa scadere comunque)
+        dirSizeQueueCurrent(true);
         linksQueueCurrent(); // collegamenti nuovi o cambiati (gli altri sono già arrivati con la lettura)
         // L'osservatore partito senza una lettura (cambio di scheda, F5 dopo un osservatore perso,
         // cartella seguita dopo uno spostamento: onDirMoved) confronta la data con questa, senza
@@ -996,7 +1031,7 @@ static void onListing(Listing* l) {
     selReset();
     selOnly(A.sel);
     A.renaming = false;
-    A.menu.open = false;
+    menuClose(); // non a mano: azzera anche il tasto premuto e chiude una finestra che è solo un menu
     layout();
     ensureVisible();
     // Sole maiuscole cambiate (onDirMoved segue anche quelle): niente avviso
@@ -1064,8 +1099,9 @@ static bool uncShareRoot(std::wstring p) {
     return a != std::wstring::npos && p.find(L'\\', a + 1) == std::wstring::npos;
 }
 
-// Cartella che contiene p e nome di p lì dentro: per salire di livello e per "Apri percorso file"
-// (links.cpp). La radice di un'unità sta in Questo PC (parent ""). Solo testo, niente disco.
+// Cartella che contiene p e nome di p lì dentro: per salire di livello, per "Apri percorso file"
+// (links.cpp), per capire se un cambiamento riguarda la cartella guardata (watch) e, tramite parentPath
+// (fileops.cpp), per le operazioni sui file. La radice di un'unità sta in Questo PC (parent ""). Solo testo, niente disco.
 static bool parentOf(std::wstring p, std::wstring& parent, std::wstring& child) {
     while (p.size() > 3 && p.back() == L'\\') p.pop_back();
     if (p.size() <= 3 && p.size() >= 2 && p[1] == L':') { // radice di un'unità → Questo PC
@@ -1130,7 +1166,12 @@ static bool zipNoShell() {
 }
 
 // Il punto sulla riga del percorso del riquadro attivo (segmenti, "›", spazio vuoto): il clic e il doppio clic la riconoscono allo stesso modo
-static bool onPathBar(int x, int y) { return y >= A.pathY && y < A.pathY + A.topH && x >= A.rowX0 && x < A.rowX1; }
+// La riga del percorso comincia a paneX, al bordo della barra laterale: anche nel primo riquadro (rowX0, che
+// arriva al bordo della finestra, è della fila di schede, sopra la barra laterale). La fascia per afferrare
+// il bordo della barra, che ora arriva fin qui, è del bordo: il cursore ↔ e il clic devono dire la stessa cosa
+static bool onPathBar(int x, int y) {
+    return y >= A.pathY && y < A.pathY + A.topH && x >= A.paneX && x < A.rowX1 && !sidebarEdgeAt(x, y);
+}
 
 // Percorso dentro lo zip aperto (o un altro, a vista: un componente che finisce in ".zip"). Per le
 // destinazioni di un trascinamento: in uno zip non si rilascia.
@@ -1143,10 +1184,8 @@ static bool pathInZip(const std::wstring& p) {
 
 // %USERPROFILE%, ecc.; il testo com'è se non c'è niente da espandere. Anche dai thread
 static std::wstring expandEnvVars(const std::wstring& p) {
-    if (p.find(L'%') == std::wstring::npos) return p;
-    wchar_t buf[2048];
-    DWORD n = ExpandEnvironmentStringsW(p.c_str(), buf, 2048);
-    return n && n <= 2048 ? std::wstring(buf) : p;
+    std::wstring o;
+    return p.find(L'%') != std::wstring::npos && envExpand(p, o) ? o : p; // envExpand è di lnk.cpp
 }
 
 static std::wstring normalizePath(std::wstring p) {

@@ -38,11 +38,6 @@ static struct Links {
 } LK;
 
 // --- thread ------------------------------------------------------------------------------
-static std::wstring lkKey(std::wstring p) {
-    if (!p.empty()) CharLowerBuffW(&p[0], (DWORD)p.size());
-    return p;
-}
-
 // Uno in coda per finestra (WinLive::lkPosted, lo riarma onLinks)
 static void lkPost(const std::shared_ptr<WinLive>& live, HWND hwnd) {
     if (live) workPostOnce(&live->lkPosted, hwnd, WM_APP_LINKS);
@@ -56,7 +51,7 @@ static DWORD WINAPI linksThread(void*) {
         if (LK.next < LK.queue.size()) { j = LK.queue[LK.next++]; have = true; }
         LeaveCriticalSection(&LK.lock);
         if (!have) { WaitForSingleObject(LK.wake, INFINITE); continue; }
-        std::wstring key = lkKey(j.path);
+        std::wstring key = pathKey(j.path);
         LinkTarget t;
         EnterCriticalSection(&LK.lock);
         auto it = LK.cache.find(key);
@@ -112,7 +107,7 @@ static void linksFind(Listing* l) {
     EnterCriticalSection(&LK.lock);
     for (size_t k = 0; k < l->lnk.size(); k++) {
         const Entry& x = l->e[l->lnk[k]];
-        auto it = LK.cache.find(lkKey(joinPath(l->path, l->name(x))));
+        auto it = LK.cache.find(pathKey(joinPath(l->path, l->name(x))));
         if (it != LK.cache.end() && it->second.mtime == x.mtime) l->lnkTo[k] = it->second.t;
     }
     LeaveCriticalSection(&LK.lock);

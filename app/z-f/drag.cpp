@@ -6,8 +6,10 @@
 // Destinazione: la finestra si registra (RegisterDragDrop) dopo il primo frame, perché OLE non
 // si carica all'avvio. Mentre il mouse si muove l'effetto si decide qui, senza disco né shell:
 // stessa unità = sposta, altra unità = copia; Ctrl copia, Shift sposta, Alt o Ctrl+Shift crea un
-// collegamento. Solo al rilascio si chiede alla shell la cartella vera (il suo IDropTarget) e le
-// si passa l'effetto scelto: copia, conflitti e avanzamento sono quelli di Explorer.
+// collegamento. Al rilascio i file con un percorso li copia o sposta [z]f (fileTransfer, la stessa
+// IFileOperation di Incolla: conflitti e avanzamento sono quelli di Explorer, e si annulla con Ctrl+Z);
+// solo un collegamento o una sorgente senza percorsi (un'altra app, un telefono) passano dalla shell,
+// su un thread, con la cartella vera (il suo IDropTarget) e l'effetto scelto.
 // Col tasto destro, al rilascio si apre il nostro menu (Copia qui, Sposta qui, Crea collegamento).
 // Tra i preferiti (sopra o sotto una voce, o sul titolo) le cartelle si aggiungono ai preferiti.
 
@@ -420,6 +422,7 @@ struct ShellDrop {
     POINTL pt;
     std::vector<std::wstring> src; // percorsi trascinati (CF_HDROP), se ci sono
     bool notify;               // la destinazione non è la cartella aperta: l'effetto non si vede
+    uint32_t pane;             // il riquadro su cui si è rilasciato: l'esito e gli avvisi vanno lì
     bool ok = false;
     HRESULT hr = S_OK;
     int done = -1;             // collegamenti comparsi davvero; -1 se non si sa (elementi senza percorso)
@@ -550,22 +553,39 @@ static void shellDropRun(std::unique_ptr<ShellDrop> j) {
 // Restituisce subito l'effetto da dichiarare alla sorgente. Per uno spostamento è
 // DROPEFFECT_NONE, come fa Explorer: i file li sposta [z]f, la sorgente non deve cancellare
 // niente (con DROPEFFECT_MOVE alcune app cancellerebbero gli originali prima della fine).
-static DWORD dropToShell(IDataObject* obj, const std::wstring& path, const std::wstring& name, DWORD fx, POINTL pt, const std::vector<std::wstring>& src) {
+// pane: il riquadro della destinazione (DD.pane, 0 se l'attivo). Il lavoro è suo come se fosse attivo
+// (PaneOn): l'esito, gli avvisi e la rilettura dell'anteprima che mostra la cartella (DESIGN §7,
+// "Trascinamento dei file")
+static DWORD dropToShell(IDataObject* obj, const std::wstring& path, const std::wstring& name, DWORD fx, POINTL pt, const std::vector<std::wstring>& src, uint32_t pane) {
+    const uint32_t id = pane ? pane : paneActiveId(); // 0 in DD.pane: il riquadro attivo
+    PaneOn on(pane ? paneIndex(pane) : -1);
+    const std::wstring failText = L"Impossibile completare il rilascio in " + name; // per l'avviso, con la destinazione
     bool notify = !paneShowsFolder(path);
     if (!src.empty() && fx != DROPEFFECT_LINK)
-        return fileTransfer(fx == DROPEFFECT_MOVE, src, path, name, notify) ? (fx == DROPEFFECT_MOVE ? DROPEFFECT_NONE : fx) : DROPEFFECT_NONE;
+        return fileTransfer(fx == DROPEFFECT_MOVE, src, path, name, notify, id) ? (fx == DROPEFFECT_MOVE ? DROPEFFECT_NONE : fx) : DROPEFFECT_NONE;
     IStream* st = nullptr;
-    if (FAILED(CoMarshalInterThreadInterfaceInStream(IID_IDataObject, obj, &st))) return DROPEFFECT_NONE;
-    std::unique_ptr<ShellDrop> j(new ShellDrop{ A.hwnd, st, path, name, fx, pt, src, notify });
+    if (HRESULT hr = CoMarshalInterThreadInterfaceInStream(IID_IDataObject, obj, &st); FAILED(hr)) {
+        // Senza lo stream il thread non riceve i dati: il rilascio non fa niente, e lo si dice (DESIGN §7, "Avvisi")
+        DWORD e = HRESULT_FACILITY(hr) == FACILITY_WIN32 ? (DWORD)HRESULT_CODE(hr) : 0; // il perché, come smVerbFailed
+        notice(failText + L": " + errWhy(e) + L" (codice " + hrCodeText(hr) + L")", false);
+        return DROPEFFECT_NONE;
+    }
+    std::unique_ptr<ShellDrop> j(new ShellDrop{ A.hwnd, st, path, name, fx, pt, src, notify, id });
     // Non partito: lo stream non sarà mai letto, e senza CoReleaseMarshalData il riferimento
     // all'oggetto della sorgente (spesso un altro processo) resterebbe per sempre
-    if (!workStart<shellDropRun>(j)) { CoReleaseMarshalData(st); st->Release(); return DROPEFFECT_NONE; }
+    if (!workStart<shellDropRun>(j)) {
+        workStartFailed(failText.c_str()); // prima del resto: legge il codice dell'errore
+        CoReleaseMarshalData(st);
+        st->Release();
+        return DROPEFFECT_NONE;
+    }
     UH.running++;
     return fx == DROPEFFECT_MOVE ? DROPEFFECT_NONE : fx;
 }
 
 static void onShellDrop(ShellDrop* j) {
     UH.running--;
+    PaneOn on(paneIndex(j->pane)); // l'esito è del riquadro del rilascio; se è stato chiuso, dell'attivo
     A.dropMs = j->ms;
     A.changeAt = nowMs();
     // Nell'anteprima che mostra la cartella l'esito si vede: niente "Collegamento creato in …"
@@ -576,7 +596,6 @@ static void onShellDrop(ShellDrop* j) {
     undoPush(std::move(j->op));
     delete j;
     A.dirty = true;
-    closeIfIdle();
 }
 
 // Tempo passato sul thread dell'interfaccia in una chiamata del trascinamento (F12, registro)
@@ -645,14 +664,15 @@ struct DropTarget : IDropTarget {
         std::vector<std::wstring> src = std::move(DD.src); // dopo il rilascio non servono più: niente copia di ogni percorso
         bool right = DD.right;
         DWORD allowed = DD.allowed;
+        uint32_t pane = DD.pane; // il riquadro sotto il mouse (0: l'attivo); dropEnd lo azzera
         dropEnd();
         dropNoteUi(t0); // il menu del tasto destro è tempo dell'utente: quello che segue si misura a parte
         *pe = DROPEFFECT_NONE;
         if (!fx) return S_OK;
         if (kind == DT_FAVGAP) {
             std::unique_ptr<FavDrop> f(new FavDrop{ A.hwnd, std::move(src), favAt });
-            workStart<favDropRun>(f);
-            *pe = fx;
+            if (workStart<favDropRun>(f)) *pe = fx;
+            else workStartFailed(L"Impossibile aggiungere ai preferiti");
             return S_OK;
         }
         if (right) {
@@ -660,7 +680,7 @@ struct DropTarget : IDropTarget {
             if (!fx) return S_OK;
         }
         double t1 = nowMs();
-        *pe = dropToShell(obj, path, name, fx, p, src);
+        *pe = dropToShell(obj, path, name, fx, p, src, pane);
         dropNoteUi(t1);
         return S_OK;
     }
@@ -812,8 +832,8 @@ static bool dragPaneGone() {
     return DD.preview && (!p || !p->cur || !samePath(p->cur->path, DD.pressPath));
 }
 
-// Il riquadro attivo cambia col tasto premuto (F6): la pressione e la voce rimandata erano di
-// un'altra lista
+// Il file premuto non vale più: Esc ha annullato il gesto, o paneActivate lo chiude per prudenza (la
+// pressione e la voce rimandata sarebbero di un'altra lista)
 static void dragDisarm() {
     if (DD.armed && GetCapture() == A.hwnd) ReleaseCapture();
     DD.armed = false;
@@ -833,6 +853,14 @@ static bool dragCheck(int x, int y, WPARAM wp) {
         obj = dragPrepare(allowed);
     }
     if (obj) dragRun(obj, allowed);
+    return true;
+}
+
+// Esc con un file premuto e non ancora trascinato: il gesto si annulla, e col rilascio non vale il clic
+// rimandato sulla selezione (vero se c'era qualcosa da annullare)
+static bool dragCancelArmed() {
+    if (!DD.armed) return false;
+    dragDisarm();
     return true;
 }
 
@@ -900,7 +928,8 @@ static void dragTick() {
 // --- disegno: bordo della destinazione, linea d'inserimento, azione se Windows non la scrive ---
 static void drawDrop() {
     if (!DD.over || DD.effect == DROPEFFECT_NONE) return;
-    float t = std::max(1.0f, floorf(A.scale)), r = px(ui::R_S);
+    const float t = 1.0f; // bordo di 1 px anche ad alta risoluzione (DESIGN §3)
+    float r = px(ui::R_S);
     PaneOn pon(dropPaneIndex()); // la destinazione è nel riquadro sotto il mouse, anche se non è l'attivo
     // In un riquadro non attivo l'hover non si disegna (g_paneOther): il fondo C_HOVER lo dà il trascinamento
     auto fill = [&](float x, float y, float w, float h) { if (g_paneOther) rrect(x, y, w, h, r, C_HOVER); };

@@ -1,6 +1,6 @@
 # [z]f — server locale che fa da GitHub per provare l'aggiornamento (update.cpp).
 #
-#   python prove\aggiornamenti-prova.py <cartella> [porta] [--tag=z-f-v] [--altre=N]
+#   python prove\aggiornamenti-prova.py <cartella> [porta] [--tag=z-f-v] [--altre=N] [--file=z-f]
 #
 # Nella cartella: z-f-<versione>.exe e la sua firma z-f-<versione>.exe.sig (build\firma.exe).
 # Lo script scrive releases.json (con dimensione e impronta SHA-256 veri, come l'API di GitHub)
@@ -10,6 +10,7 @@
 #
 # Come GitHub (D-013, D-014): le Release dalla più nuova, a pagine (per_page, page; 30 se non si
 # chiede); --tag è il prefisso dei tag di [z]f ("v" se manca: quello di prima e del rilascio ponte);
+# --file è il nome dei file dell'app (ZF_FILE: z-f se manca; z-motore-minimo per il programma minimo);
 # --altre=N mette davanti N Release più nuove di un'altra app (z-t-v0.1.N), che [z]f deve ignorare;
 # un indirizzo che comincia con /vecchio/ risponde 301 verso lo stesso senza /vecchio, come il
 # repository rinominato (--aggiorna-da=http://127.0.0.1:8766/vecchio).
@@ -18,7 +19,7 @@
 # "aggiornamento: download" con lo stato (3 pronto, 4 a mano, 5 errore). Mai sulla copia di
 # build\z-f.exe in uso: l'exe viene sostituito.
 # Un server minimo e non http.server: su questo PC quello di Python mandava 3 KB al secondo.
-import hashlib, json, os, re, socket, sys, threading
+import json, os, socket, sys, threading
 sys.stdout.reconfigure(encoding="utf-8")   # la console di Windows non è UTF-8, e -I ignora PYTHONUTF8
 
 opts = {a[2:].split("=")[0]: a.split("=", 1)[1] for a in sys.argv[1:] if a.startswith("--")}
@@ -27,25 +28,15 @@ root = args[0]
 port = int(args[1]) if len(args) > 1 else 8766
 tag = opts.get("tag", "v")
 base = "http://127.0.0.1:%d/" % port
-releases = []
-for name in sorted(os.listdir(root)):
-    m = re.fullmatch(r"z-f-(.+)\.exe", name)
-    if not m:
-        continue
-    data = open(os.path.join(root, name), "rb").read()
-    ver = m.group(1)
-    assets = [{"name": name, "size": len(data), "digest": "sha256:" + hashlib.sha256(data).hexdigest(),
-               "browser_download_url": base + name}]
-    if os.path.exists(os.path.join(root, name + ".sig")):
-        assets.append({"name": name + ".sig", "size": 64, "digest": None, "browser_download_url": base + name + ".sig"})
-    releases.append({"tag_name": tag + ver, "prerelease": "-" in ver, "draft": False,
-                     "html_url": base + "pagina-" + ver, "assets": assets})
-releases.reverse()  # dalla più nuova, come GitHub
+# L'indice lo scrive strumenti\releases.py, lo stesso che si usa per una cartella di aggiornamenti
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "strumenti"))
+from releases import releases as releases_of, write as releases_write
+releases = releases_of(root, opts.get("file", "z-f"), tag, base)
 others = [{"tag_name": "z-t-v0.1.%d" % n, "prerelease": True, "draft": False, "html_url": base + "z-t-%d" % n,
            "assets": [{"name": "z-t-0.1.%d.exe" % n, "size": 1, "digest": None, "browser_download_url": base + "z-t"}]}
           for n in range(int(opts.get("altre", 0)), 0, -1)]
 releases = others + releases
-json.dump(releases, open(os.path.join(root, "releases.json"), "w"), indent=1)
+releases_write(root, releases)
 print("releases.json:", [r["tag_name"] for r in releases], flush=True)
 
 def handle(c):

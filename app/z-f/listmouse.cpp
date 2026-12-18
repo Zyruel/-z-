@@ -312,9 +312,11 @@ static void mqFollow(bool viewChanged) {
     MQ.startY = b.y;
 }
 
-// Esc: rimette la selezione di prima del clic
+// Esc: rimette la selezione di prima del clic. Anche con la sola pressione (MQ.armed, il rettangolo non
+// ancora partito), che blocca gli altri tasti come un gesto: senza, al rilascio valeva il clic sulla
+// destinazione di un collegamento o sull'intestazione di un gruppo (WM_LBUTTONUP li vuole con MQ.armed)
 static bool mqCancel() {
-    if (!MQ.active) return false;
+    if (!MQ.active && !MQ.armed) return false;
     PaneScope ps(mqScope());
     if (mqSameList()) {
         A.selFlags = MQ.base;

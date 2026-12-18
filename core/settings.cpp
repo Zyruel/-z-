@@ -10,11 +10,19 @@
 //   animazioni=1           0: niente animazioni (tutto cambia di colpo)
 //   barra_laterale=1       0: la barra laterale nascosta (della finestra, non mandata alle altre)
 //   barra_laterale_larghezza=210  la sua larghezza in pixel a scala 100% (della finestra)
+//                          le due solo se l'app compila core/sidebar.cpp (ZF_SIDEBAR): in un'altra,
+//                          una riga rimasta nel file va all'app come ogni chiave che non conosce e
+//                          sparisce al primo salvataggio
 //   aggiornamenti=1        0: niente controllo automatico degli aggiornamenti (in [z]f il clic sull'icona accanto alla versione, nelle opzioni, controlla lo stesso)
 //   aggiornamenti_beta=1   anche le beta; senza la riga: sì se la versione in uso è una beta
 //   aggiornamenti_ultimo=0 ultimo controllo degli aggiornamenti (secondi dal 1970): uno al giorno
 // Il file lo legge l'app su un thread (il thread UI non tocca il disco) e lo dà a settingsLoaded; si
 // salva su un thread a parte, scrivendo un file temporaneo e rinominandolo.
+
+// Per core/sidebar.cpp, che lo trova già definito se è incluso dopo (#error): le chiavi della barra
+// laterale in settingsText e settingsApply dipendono da ZF_SIDEBAR, e un ordine sbagliato le toglierebbe
+// in silenzio
+#define ZF_SETTINGS_INCLUDED
 
 // %APPDATA%\<ZF_ID>: in [z]f z-f, o z-f-dev per la build di prova
 static std::wstring zfDataPath(const wchar_t* name) {
@@ -32,7 +40,7 @@ static std::wstring zfDataPath(const wchar_t* name) {
 // riscrive il file da quello che legge (in [z]f profili.txt) non deve prendere un pezzo per il tutto
 static bool readDataLines(const wchar_t* name, std::vector<std::wstring>& out, bool* whole = nullptr) {
     std::wstring fp = zfDataPath(name);
-    if (fp.empty()) return false;
+    if (fp.empty()) { SetLastError(ERROR_PATH_NOT_FOUND); return false; } // senza cartella dei dati non c'è niente da leggere né da riprovare
     HANDLE h = CreateFileW(fp.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING, 0, nullptr);
     if (h == INVALID_HANDLE_VALUE) return false;
     std::string data;
@@ -62,6 +70,34 @@ static bool readDataLines(const wchar_t* name, std::vector<std::wstring>& out, b
         i = e + 1;
     }
     return true;
+}
+
+// readDataLines riprovata SAVE_TRIES volte a SAVE_RETRY, dove serve il file e si può aspettare un attimo
+// (un'altra finestra lo sostituisce con una rinomina, l'antivirus lo tiene): righe vuote prese per "file
+// vuoto" cancellerebbero i dati dell'utente alla scrittura dopo. Vero se letto o se il file non c'è (niente
+// da riprovare); falso se c'è e non si apre, o, con needWhole, se si legge solo in parte: out resta vuoto,
+// *err è il codice dell'ultimo tentativo e *tries quanti ne sono falliti (chi vuole li scrive nel registro)
+[[maybe_unused]] static bool readDataRetry(const wchar_t* name, std::vector<std::wstring>& out, bool needWhole = false, DWORD* err = nullptr, int* tries = nullptr) {
+    int failed = 0;
+    DWORD last = 0;
+    bool ok = false;
+    for (int t = 0; t < ui::SAVE_TRIES && !ok; t++) {
+        out.clear();
+        bool whole = true;
+        if (readDataLines(name, out, &whole)) {
+            if (whole || !needWhole) { ok = true; break; }
+            last = ERROR_FILE_TOO_LARGE; // letto solo in parte: non vale
+        } else {
+            last = GetLastError();
+            if (last == ERROR_FILE_NOT_FOUND || last == ERROR_PATH_NOT_FOUND) { ok = true; break; }
+        }
+        out.clear();
+        failed++;
+        if (t + 1 < ui::SAVE_TRIES) Sleep(ui::SAVE_RETRY);
+    }
+    if (err) *err = ok ? 0 : last;
+    if (tries) *tries = failed;
+    return ok;
 }
 
 // --- salvataggio asincrono: per ogni file vale l'ultima versione richiesta ----------------------
@@ -102,6 +138,15 @@ static void saveTmpSweep(const std::wstring& fp) {
     FindClose(f);
 }
 
+// Una scrittura persa lascia una riga nel registro (nome del file, codice di Windows nel campo
+// numerico): senza, l'utente se ne accorge al prossimo avvio, quando un'impostazione non c'è. Non un
+// notice(): da un thread di scrittura non si tocca la finestra. Il registro lo scrive il suo thread;
+// all'uscita le righe arrivano dopo saveFlush con il logFlush che l'app chiama subito dopo.
+static void saveFailLog(const std::wstring& name, DWORD err) {
+    std::string what = toUtf8(name) + " non scritto"; // oltre 22 caratteri la colonna si allarga, non si taglia
+    hitchLog(what.c_str(), err, 0);
+}
+
 // flush (non nullo): saveFlush, sul thread UI all'uscita: lì niente pulizia dei temporanei, una
 // lettura della cartella in più (ARCHITETTURA, "Regole comuni del codice"); la fa la prossima scrittura, in un altro processo
 static DWORD WINAPI saveThread(void* flush) {
@@ -112,7 +157,7 @@ static DWORD WINAPI saveThread(void* flush) {
     LeaveCriticalSection(&g_saveLock);
     for (const PendingWrite& w : todo) {
         std::wstring fp = zfDataPath(w.name.c_str());
-        if (fp.empty()) continue;
+        if (fp.empty()) { saveFailLog(w.name, 0); continue; } // niente cartella dei dati: nessun codice di Windows da dire
         bool write = true;
         std::string merged = w.merge ? w.merge->make(write) : std::string();
         if (!write) continue;
@@ -122,17 +167,23 @@ static DWORD WINAPI saveThread(void* flush) {
         // (in [z]f profili.txt) non si contendono lo stesso .tmp
         std::wstring tmp = fp + L"." + std::to_wstring(GetCurrentProcessId()) + L".tmp";
         HANDLE h = CreateFileW(tmp.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, 0, nullptr);
-        DWORD n = 0;
-        bool ok = h != INVALID_HANDLE_VALUE && WriteFile(h, data.data(), (DWORD)data.size(), &n, nullptr) && n == data.size();
-        if (h != INVALID_HANDLE_VALUE) CloseHandle(h);
+        DWORD n = 0, err = 0; // err: il codice di Windows del primo passo fallito (0: una scrittura corta senza errore)
+        bool ok = false;
+        if (h == INVALID_HANDLE_VALUE) err = GetLastError();
+        else {
+            BOOL wrote = WriteFile(h, data.data(), (DWORD)data.size(), &n, nullptr);
+            if (!wrote) err = GetLastError(); // subito, prima di CloseHandle: lo azzererebbe
+            ok = wrote && n == data.size();
+            CloseHandle(h);
+        }
         // Mai un file a metà. Se un'altra finestra lo sta leggendo proprio adesso la rinomina può
         // fallire: si riprova (è un thread, l'attesa non tocca l'interfaccia)
         for (int t = 0; ok && !MoveFileExW(tmp.c_str(), fp.c_str(), MOVEFILE_REPLACE_EXISTING); t++) {
             DWORD e = GetLastError();
-            if (t + 1 >= ui::SAVE_TRIES || (e != ERROR_ACCESS_DENIED && e != ERROR_SHARING_VIOLATION)) ok = false;
+            if (t + 1 >= ui::SAVE_TRIES || (e != ERROR_ACCESS_DENIED && e != ERROR_SHARING_VIOLATION)) { ok = false; err = e; }
             else Sleep(ui::SAVE_RETRY);
         }
-        if (!ok) DeleteFileW(tmp.c_str());
+        if (!ok) { DeleteFileW(tmp.c_str()); saveFailLog(w.name, err); }
         if (w.merge) w.merge->done(ok);
         if (!flush) saveTmpSweep(fp);
     }
@@ -185,9 +236,18 @@ static bool themeWanted() {
     return UI.theme == THEME_LIGHT || (UI.theme == THEME_SYSTEM && themeSystemLight());
 }
 
+// dwmapi.dll, caricata una volta per processo e lasciata: la cornice (themeWindow), DwmFlush
+// (hybrid.cpp) e gli angoli delle finestre a comparsa (popupFrame, core/popup.cpp) la usano insieme.
+// Anche un processo che apre solo il menu la carica, con themeWindow: senza, la finestra non avrebbe
+// la cornice del tema
+static HMODULE dwmLib() {
+    static HMODULE m = LoadLibraryW(L"dwmapi.dll");
+    return m;
+}
+
 // Cornice di Windows (bordo, ombra, colori della finestra mentre non è attiva) come il tema
 static void themeWindow(HWND hwnd) {
-    static HMODULE dwm = LoadLibraryW(L"dwmapi.dll"); // resta caricata: serve anche a DwmFlush
+    HMODULE dwm = dwmLib();
     if (!dwm) return;
     typedef HRESULT(WINAPI * PFN)(HWND, DWORD, LPCVOID, DWORD);
     static PFN set = (PFN)GetProcAddress(dwm, "DwmSetWindowAttribute");
@@ -271,9 +331,10 @@ static std::string settingsText(std::string* shared = nullptr) {
     settingsPut(d, shared, "carattere", toUtf8(F.face));
     settingsPut(d, shared, "tema", toUtf8(kThemeKeys[UI.theme]));
     settingsPut(d, shared, "animazioni", b(UI.animations));
+#ifdef ZF_SIDEBAR
     // La barra laterale è della finestra (DESIGN §7): solo in d, non alle altre finestre
-    settingsPut(d, nullptr, "barra_laterale", b(UI.sidebar.visible));
-    settingsPut(d, nullptr, "barra_laterale_larghezza", std::to_string(lroundf(UI.sidebar.width)));
+    d += sidebarSettingsText();
+#endif
     appSettingsText(d, shared);
     settingsPut(d, shared, "aggiornamenti", b(UI.updAuto));
     if (UI.updBeta >= 0) settingsPut(d, shared, "aggiornamenti_beta", b(UI.updBeta != 0));
@@ -327,34 +388,58 @@ static void settingsSave() {
     }
 }
 
+// L'aspetto che dicono le impostazioni: carattere, dimensione, animazioni e tema. Un posto solo per le
+// regole di queste quattro chiavi (intervalli, limiti): le usano settingsApply e chi non ha lo stato di
+// una finestra, come il menu a comparsa di un'app (settingsLookRead)
+struct SettingsLook {
+    int px;
+    std::wstring face;
+    bool animations;
+    int theme; // THEME_SYSTEM, THEME_DARK, THEME_LIGHT
+};
+// true se la chiave è una delle quattro (e l'ha applicata a `s`)
+static bool settingsLookKey(const std::wstring& k, const std::wstring& v, SettingsLook& s) {
+    if (k == L"dimensione") { int n = _wtoi(v.c_str()); if (n >= ui::FONT_MIN && n <= ui::FONT_MAX) s.px = n; }
+    else if (k == L"carattere") { if (!v.empty() && v.size() < LF_FACESIZE) s.face = v; }
+    else if (k == L"animazioni") s.animations = v != L"0";
+    else if (k == L"tema") { for (int t = 0; t < THEME_COUNT; t++) if (v == kThemeKeys[t]) s.theme = t; }
+    else return false;
+    return true;
+}
+// Legge impostazioni.txt e dà le quattro chiavi, su un thread (legge il disco); `s` parte dai valori
+// di chi chiama, e ciò che il file non dice resta com'era. maybe_unused: la usa solo un processo che
+// apre il menu a comparsa senza finestre (in [z]f il launcher)
+[[maybe_unused]] static void settingsLookRead(SettingsLook& s) {
+    std::vector<std::wstring> lines;
+    readDataLines(L"impostazioni.txt", lines);
+    for (const std::wstring& l : lines) {
+        size_t eq = l.find(L'=');
+        if (eq != std::wstring::npos) settingsLookKey(l.substr(0, eq), l.substr(eq + 1), s);
+    }
+}
+
 // Applica le righe lette (il file, o quelle arrivate da un'altra finestra): le chiavi del motore qui,
 // le altre all'app (appSettingsApply). true se il carattere è cambiato (va ricreato)
 static bool settingsApply(const std::vector<std::wstring>& lines) {
-    int px = F.px;
-    std::wstring face = F.face;
+    SettingsLook look = { F.px, F.face, UI.animations, UI.theme };
     for (const std::wstring& l : lines) {
         size_t eq = l.find(L'=');
         if (eq == std::wstring::npos) continue;
         std::wstring k = l.substr(0, eq), v = l.substr(eq + 1);
-        if (k == L"dimensione") { int n = _wtoi(v.c_str()); if (n >= ui::FONT_MIN && n <= ui::FONT_MAX) px = n; }
-        else if (k == L"carattere") { if (!v.empty() && v.size() < LF_FACESIZE) face = v; }
-        else if (k == L"tema") {
-            for (int t = 0; t < THEME_COUNT; t++) if (v == kThemeKeys[t]) UI.theme = t;
-        }
-        else if (k == L"animazioni") UI.animations = v != L"0";
-        else if (k == L"barra_laterale") UI.sidebar.visible = v != L"0";
-        else if (k == L"barra_laterale_larghezza") { // oltre COL_MAX, un numero scritto a mano sbagliato
-            int n = _wtoi(v.c_str());
-            if (n >= (int)ui::SIDE_MIN && n <= (int)ui::COL_MAX) UI.sidebar.width = (float)n;
-        }
+        if (settingsLookKey(k, v, look)) {}
+#ifdef ZF_SIDEBAR
+        else if (sidebarSettingsKey(k, v)) {}
+#endif
         else if (k == L"aggiornamenti") UI.updAuto = v != L"0";
         else if (k == L"aggiornamenti_beta") UI.updBeta = v == L"1" ? 1 : v == L"0" ? 0 : -1;
         else if (k == L"aggiornamenti_ultimo") UI.updLast = _wtoi64(v.c_str());
         else appSettingsApply(k, v);
     }
-    bool changed = px != F.px || face != F.face;
-    F.px = px;
-    F.face = face;
+    UI.animations = look.animations;
+    UI.theme = look.theme;
+    bool changed = look.px != F.px || look.face != F.face;
+    F.px = look.px;
+    F.face = look.face;
     return changed;
 }
 

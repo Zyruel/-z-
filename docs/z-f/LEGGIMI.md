@@ -4,7 +4,7 @@ File explorer per Windows, veloce e leggero: C++ con Win32 e Direct3D 11, senza 
 dipendenze. L'obiettivo è che ogni operazione sembri istantanea. È gratuito e il codice è
 libero, con [licenza MIT](../../LICENSE). Fa parte della suite [z] ([README della suite](../../README.md)).
 
-**Versione attuale: 1.0.0-beta.14.** Cosa cambia in ogni versione è in [`NOVITA.md`](../../NOVITA.md).
+**Versione attuale: 1.0.0-beta.15.** Cosa cambia in ogni versione è in [`NOVITA.md`](../../NOVITA.md).
 
 ## Scaricare
 
@@ -61,13 +61,13 @@ bit (provato su Windows 11).
   l'opzione "Una finestra per ogni cartella aperta da fuori", apre una finestra nuova). Con
   l'opzione "Schede riaperte all'avvio" si riparte dalle finestre e dalle schede che c'erano alla
   chiusura; dopo un crash tornano comunque.
-- **Profili** (pulsante dopo ⚙, Ctrl+Shift+P): tutte le finestre aperte, con le loro schede, la
+- **Profili** (pulsante dopo ▯, Ctrl+Shift+P): tutte le finestre aperte, con le loro schede, la
   loro anteprima e il loro posto, salvate con un nome, per passare da un lavoro all'altro con un clic.
 - **Si aggiorna da solo:** una volta al giorno guarda se c'è una versione nuova, la scarica, ne
   controlla la firma e la installa per il prossimo avvio. Un pallino su ⚙ lo segnala, e in fondo
   alle opzioni "Aggiorna" riavvia subito [z]f con le stesse schede. Si spegne nelle opzioni.
 - **Tema chiaro o scuro**, o come le app di Windows (il predefinito), anche quando lo si cambia.
-- **Opzioni** (⚙ in alto a sinistra, Ctrl+,) con effetto immediato.
+- **Opzioni** (⚙ in basso a sinistra, Ctrl+,) con effetto immediato.
 
 ## Scorciatoie
 

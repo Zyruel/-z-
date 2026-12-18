@@ -15,6 +15,10 @@ struct Tooltip : TooltipExtra {
     bool visible = false, waiting = false; // waiting: aspetta le informazioni lette su un thread (TIMER_TIP_INFO)
     double shownAt = 0, hiddenAt = -1e9;
     int mx = 0, my = 0;          // il mouse, nella finestra
+    int underKind = 0, underIndex = -1; // l'elemento sotto il mouse all'ultimo tipTrack, anche a tooltip chiuso
+    const void* underOwner = nullptr;
+    int pressKind = 0, pressIndex = -1; // l'elemento su cui si è cliccato (kind 0: nessuno): il suo tooltip non torna
+    const void* pressOwner = nullptr;   // finché il mouse non passa a un altro (tipPress, tipTrack)
     std::wstring title;
     InfoRows rows;
 };
@@ -32,6 +36,24 @@ static void tipHide() {
     T.kind = 0;
     T.index = -1;
     T.owner = nullptr;
+}
+
+// Il tooltip dell'elemento cliccato può tornare
+static void tipPressRelease() {
+    T.pressKind = 0;
+    T.pressIndex = -1;
+    T.pressOwner = nullptr;
+}
+
+// Il mouse esce dalla finestra, o la finestra perde il primo piano: il tooltip dell'elemento cliccato
+// può tornare, e quello sotto il mouse non si sa più. WM_MOUSELEAVE arriva solo se l'app arma
+// TrackMouseEvent per l'area client (l'hover: DESIGN comune, "Tooltip"); il passaggio a un altro
+// elemento lo scioglie tipTrack
+static void tipPressClear() {
+    tipPressRelease();
+    T.underKind = 0;
+    T.underIndex = -1;
+    T.underOwner = nullptr;
 }
 
 // Il tooltip si mostra, con il contenuto che l'app gli dà; mai sopra un menu aperto
@@ -53,15 +75,38 @@ static void tipShow() {
 // Windows manda al cambio di finestra attiva lo riaccenderebbe subito dopo il tipHide che l'app fa
 // quando perde il primo piano. Si chiama prima di cercare l'elemento sotto il mouse, che costa: false, non si cerca
 static bool tipAllowed() {
-    if (!UI.menu.open && GetForegroundWindow() == UI.hwnd) return true;
+    bool front = GetForegroundWindow() == UI.hwnd;
+    if (!UI.menu.open && front) return true;
     if (T.kind) tipHide();
+    // Con un menu aperto il blocco resta (un clic destro apre il menu, e chiuso il tooltip di quella voce
+    // non torna da solo); un'altra app davanti lo scioglie
+    if (!front) tipPressClear();
     return false;
 }
+// Un clic (uiWndProc, prima dell'app, per ogni tasto del mouse): l'elemento sotto il mouse non riavrà il
+// tooltip finché il mouse non passa a un altro o esce, come in Windows. Senza, il tipHide del clic azzera
+// kind e il primo movimento sullo stesso punto vede un elemento "nuovo" e lo riarma (TIP_DELAY_NEAR: a
+// 100 ms dal clic è già di nuovo lì). L'elemento è quello dell'ultimo tipTrack, non T.kind: il tooltip
+// può essere già chiuso (rotellina, un tasto) col mouse fermo sulla stessa voce
+static void tipPress() {
+    T.pressKind = T.underKind;
+    T.pressIndex = T.underIndex;
+    T.pressOwner = T.underOwner;
+    if (T.kind) tipHide(); // il tooltip sparisce a ogni clic (DESIGN): lo fa il motore, per ogni app
+}
 // Sotto il mouse (x, y) c'è l'elemento (kind, index, owner) dell'app (kind 0: niente). Lo stesso di
-// prima: niente cambia. Un altro: il tooltip di prima si chiude e il nuovo compare dopo TIP_DELAY,
-// o dopo TIP_DELAY_NEAR se uno si vedeva o si è chiuso da poco (scorrendo tra elementi vicini). true
-// se ne è partito uno nuovo: l'app ci mette i suoi campi (TooltipExtra)
+// prima, o quello su cui si è cliccato (tipPress): niente cambia. Un altro: il tooltip di prima si
+// chiude e il nuovo compare dopo TIP_DELAY, o dopo TIP_DELAY_NEAR se uno si vedeva o si è chiuso da poco
+// (scorrendo tra elementi vicini). true se ne è partito uno nuovo: l'app ci mette i suoi campi
+// (TooltipExtra)
 static bool tipTrack(int x, int y, int kind, int index, const void* owner) {
+    T.underKind = kind;
+    T.underIndex = index;
+    T.underOwner = owner;
+    if (T.pressKind) {
+        if (kind == T.pressKind && index == T.pressIndex && owner == T.pressOwner) return false;
+        tipPressRelease(); // un altro elemento, o niente: il blocco finisce
+    }
     if (kind == T.kind && index == T.index && owner == T.owner) return false;
     bool wasVisible = T.visible;
     tipHide();
@@ -217,6 +262,18 @@ static bool tableTipColFilter(const TableCols& cols, const TableState& st, const
         tipRow(L"Togli il filtro", off);
     }
     return true;
+}
+
+// --- il tooltip di ⚙ della barra laterale ---------------------------------------------------------
+// L'app lo trova con sidebarOptionsAt (kind TIP_SIDE_OPTIONS, un solo elemento) e in appTipBuild lo
+// costruisce con sidebarTipOptions: keys le scorciatoie delle opzioni (shortcutsOf), news il testo di
+// una versione nuova pronta (updMenuLabel) se c'è il pallino
+enum TipSidebarKind { TIP_SIDE_OPTIONS = 0x1100 };
+[[maybe_unused]] static void sidebarTipOptions(const std::wstring& keys, const std::wstring& news = std::wstring()) {
+    T.rows.clear();
+    T.title = L"Opzioni";
+    if (!keys.empty()) tipRow(L"Scorciatoia", keys);
+    if (!news.empty()) tipRow(L"", news);
 }
 
 // Il campo del filtro per testo, × compresa: il filtro scritto, come si filtra (hint: in [z]f "Scrivi

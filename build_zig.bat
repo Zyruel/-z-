@@ -54,10 +54,12 @@ exit /b 0
 set "TMPV=%TEMP%\%APP%-verifica-%RANDOM%"
 set "ERR=0"
 echo con ZF_DEV
-zig c++ %OPZ% -O0 -DZF_DEV -c %SRC% -o "%TMPV%-dev.obj" 2> "%TMPV%-dev.txt" || set "ERR=1"
+rem -DZF_VERIFICA=%RANDOM%: zig tiene in cache la compilazione e a una seconda esecuzione identica non
+rem ripete gli avvisi (diceva "zero" con gli avvisi ancora lì, 18/12/2026): un valore nuovo la salta
+zig c++ %OPZ% -O0 -DZF_DEV -DZF_VERIFICA=%RANDOM% -c %SRC% -o "%TMPV%-dev.obj" 2> "%TMPV%-dev.txt" || set "ERR=1"
 type "%TMPV%-dev.txt"
 echo senza ZF_DEV
-zig c++ %OPZ% -O0 -c %SRC% -o "%TMPV%.obj" 2> "%TMPV%.txt" || set "ERR=1"
+zig c++ %OPZ% -O0 -DZF_VERIFICA=%RANDOM% -c %SRC% -o "%TMPV%.obj" 2> "%TMPV%.txt" || set "ERR=1"
 type "%TMPV%.txt"
 findstr /c:"warning:" "%TMPV%-dev.txt" "%TMPV%.txt" >nul && set "ERR=1"
 del /q "%TMPV%-dev.obj" "%TMPV%.obj" "%TMPV%-dev.txt" "%TMPV%.txt" 2>nul

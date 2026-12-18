@@ -16,15 +16,19 @@ non coincidono, si corregge uno dei due nello stesso momento.
 1. **Leggerezza.** Niente framework, dipendenze o processi in più. Ogni byte e ogni millisecondo
    all'avvio va giustificato.
 2. **Prestazioni misurate, non presunte.** Ogni operazione importante ha un tempo misurato (barra
-   di stato, F12, `z-f-log.txt`). Un cambiamento che peggiora un tempo si discute prima di tenerlo.
+   di stato, F12, `z-f-log.txt`): una funzione nuova si misura, e un cambiamento che peggiora un
+   tempo si discute prima di tenerlo. Riferimento: un frame sotto 1 ms; l'avvio di ogni app, nelle
+   regole dell'app.
 3. **Il thread dell'interfaccia non tocca mai il disco** e non aspetta niente di lento (shell, rete,
-   unità): tutto ciò che può bloccare va su un thread, l'interfaccia mostra quello che ha.
+   unità): tutto ciò che può bloccare va su un thread, l'interfaccia mostra quello che ha. Il
+   thread consegna il risultato con `PostMessage` e un contatore di generazione, per scartare i
+   risultati superati.
 4. **Zero CPU a riposo.** Si ridisegna solo dopo un input o finché qualcosa si muove.
 5. **Pulizia.** Poco testo, poche linee, nessuna decorazione senza funzione: un elemento che non
    aiuta a capire o a fare qualcosa non c'è.
 6. **Coerenza.** Lo stesso concetto ha sempre lo stesso aspetto, nome e scorciatoia.
 7. **Mai interrompere.** Niente finestre di dialogo nostre né conferme: si agisce e si avvisa nella
-   barra di stato. Anche chiudere non chiede niente: con un'operazione sui file in corso la
+   barra di stato, o, per un'app che non ha una finestra dove darlo, con l'avviso a comparsa (§7). Anche chiudere non chiede niente: con un'operazione sui file in corso la
    finestra sparisce subito e il processo esce a operazione finita. Eccezioni:
    - le conferme della shell di Windows (per esempio l'eliminazione definitiva);
    - la conferma sul posto, che non è una finestra: il secondo gesto sull'elemento stesso (§7);
@@ -47,6 +51,19 @@ e cambia tutto subito, anche la cornice e il menu completo di Windows.
   barre un po' più scure; gli stati del mouse (`C_HOVER`, `C_HOVER_STRONG`, `C_HOVER_PANEL`) sono
   nero trasparente, così si vedono uguali su sfondo, barre e barra laterale.
 - I contrasti scritti qui sotto sono del tema scuro.
+- **Quali colori sono dell'app.** Solo i colori d'identità: accento (`C_ACCENT`), selezione
+  (`C_SEL`, `C_SEL_HOVER`, `C_SEL_EDGE`, `C_SEL_TEXT`, e `C_DIM_SEL` che gli sta sopra) ed errore
+  (`C_ERR`). Un'app li cambia nel suo `id.h`, prima di `theme.h`, con `ZF_COLORS_APP(X)`, nella
+  forma di `ZF_COLORS` e con gli stessi nomi (un nome che non c'è non compila; senza la macro nulla
+  cambia). Superfici, testo e stati del mouse restano comuni a tutta la suite: un'app che li vuole
+  cambiare lo propone a parte.
+- **I colori derivati** (`C_MARQUEE`, `C_SEL_EDGE_PARENT`, `C_ACCENT_60`) non si scrivono mai:
+  `themeColors` li calcola da `C_SEL_EDGE` e `C_ACCENT` con la loro alfa, quindi seguono il colore
+  dell'app, e una riga di `ZF_COLORS_APP` che li nomina viene sovrascritta.
+- **Chi cambia i colori ricontrolla i contrasti** scritti qui: `C_SEL` e `C_DIM_SEL` (5,4:1 sopra
+  `C_SEL`), `C_ACCENT` su `C_BG` e su `C_INPUT`; il pallino `C_KNOB_ON` sul fondo `C_ACCENT` non è
+  dell'app, e se non regge con il suo accento lo propone a parte. L'errore non ha il tono
+  dell'accento: si legge per il colore (spazio quasi esaurito, voci non raggiungibili).
 
 | Nome | Uso |
 |---|---|
@@ -100,6 +117,27 @@ così i bordi cadono su pixel interi.
   l'unità verticale di tutto:
   - righe della lista, voci di menu, voci della barra laterale, intestazione e barra di stato sono alte una riga;
   - la barra del percorso è alta `PATH_BAR` (1,45) righe, la barra delle schede `TAB_BAR` (1,35).
+- **Finestra:** nuova `WINDOW_W` × `WINDOW_H` (1000 × 680), minima `WINDOW_MIN_W` × `WINDOW_MIN_H`
+  (420 × 240). Un'app che vuole altre misure le scrive nel suo `id.h`, prima di `theme.h`:
+  `ZF_WINDOW_W`, `ZF_WINDOW_H`, `ZF_WINDOW_MIN_W`, `ZF_WINDOW_MIN_H` (in pixel a scala 100%).
+- **Immagini ridotte:** per punti, come glifi e icone; un'app che le vuole morbide scrive
+  `ZF_IMG_LINEAR` nel suo `id.h` (campionamento lineare di anteprima e miniature, `core/gfx.cpp`).
+- **Dove sta la scala** (`UI.scale`, per finestra): viene dal DPI del monitor, `scaleInitial` alla
+  creazione (`core/avvio.cpp`) e `WM_DPICHANGED` (`core/loop.cpp`) dopo; `px()` la usa per ogni misura,
+  `fontCreate` e `iconSetScaled` per il testo e le icone della shell (16 px a 100%, 28 a 175%, 36 a
+  225%), e la cornice (`core/chrome.cpp`) è nostra, quindi la segue. Prima della finestra, per
+  misurarla, `scaleSystem` (il DPI del sistema).
+- **Scala forzata** (`--scala=<n>`): `scaleForced()` (`core/avvio.cpp`) dà la scala della riga di
+  comando, da `SCALE_FORCED_MIN` a `SCALE_FORCED_MAX` (1,0–3,0, la virgola vale come il punto), 0 se
+  manca; letta una volta sola, in ogni build del motore. Con lei `scaleInitial` (anche per le finestre a
+  comparsa) e `scaleSystem` la danno al posto del DPI, e `WM_DPICHANGED` non cambia `UI.scale`: una
+  finestra spostata su un altro schermo resta a quella scala (il `SetWindowPos` col rettangolo suggerito
+  da Windows resta, ma con i minimi alla scala forzata). Fuori dai limiti o non un numero: ignorata, e
+  nel registro «--scala ignorata». F12 dice «scala forzata».
+- **Perché e che cosa non copre:** serve alle prove, perché a DPI 96 l'aspetto a 175% si fotografa con
+  `prove/finestra-prova.py` (`WM_DPICHANGED` porta un puntatore a `RECT` che da un altro processo non si
+  può mandare). Non copre ciò che disegna Windows (menu della shell, dialoghi, ombra di DWM, bordo della
+  finestra): resta a 96. Se un'app la vuole solo nelle build di prova lo decide lei.
 - **Margine orizzontale dei contenuti:** `PAD_X` (12).
 - **Barre d'accento** (cursore, scheda attiva, barra d'uso): `EDGE` (2).
 - **Linee e bordi:** 1 px, anche ad alta risoluzione.
@@ -212,6 +250,21 @@ Se serve un componente nuovo, prima si guarda se uno esistente basta con una pic
 - **Pulsanti a icona** (⚙, ▯, ← → ↑, ☆, ◨, pulsanti di sistema): quadrati o larghi `NAV_W` righe,
   icona centrata, hover come le voci. Disattivati in `C_FAINT` (← senza cronologia). Uno stato
   attivo si mostra col colore dell'icona (☆ piena in `C_ACCENT` se la cartella è tra i preferiti).
+  - **un pulsante che apre solo un menu** (in [z]f i profili) ha una ˅ piccola sull'angolo in basso
+    a destra dell'icona (`drawUiIconMenu`, `core/draw.cpp`): dice "tendina" senza una colonna in
+    più. Non vale per un pulsante doppio, con un'azione sua e il menu accanto (◨ e la sua ˅): lì
+    sono due bersagli;
+    - *la ˅:* la stessa ChevronDown delle altre, in `C_DIM`, a `MENU_BADGE_SIZE` del corpo delle
+      icone (rasterizzata a quel corpo, non rimpicciolita: resta netta);
+    - *dove sta:* entra nel riquadro dell'icona per `MENU_BADGE_IN` della sua larghezza e scende
+      `MENU_BADGE_OUT` sotto, perché l'angolo di un'icona è vuoto di rado (in TaskView c'è il
+      rettangolo dietro); intorno ha un ritaglio del fondo del pulsante (`MENU_BADGE_CUT`) per le
+      icone che lì hanno tratti. Icona e ˅ sono un gruppo, largo `uiIconMenuW`, centrato nel
+      pulsante; con un testo accanto, a `GAP_S` dal bordo e il testo dopo;
+  - **una scelta attiva:** in un pulsante che sceglie una voce di un menu dove "nessuna" è possibile
+    (i profili), una scelta in uso fa l'icona `C_ACCENT`, come ☆; il resto del pulsante (il nome del
+    profilo) resta com'è. *Proposta:* dove una voce è sempre scelta (la vista, la posizione
+    dell'anteprima) l'icona non cambia, perché l'accento sarebbe sempre acceso e non direbbe niente;
   - il doppio clic ripete il comando solo su ← → ↑ (due passi); su ⚙ ▯ ☆ ˅ ◨ e sul pulsante dei
     profili conta come un clic;
   - nel pannello delle opzioni il secondo clic conta come un clic, tranne sulla versione e
@@ -229,7 +282,8 @@ Se serve un componente nuovo, prima si guarda se uno esistente basta con una pic
     un'icona alla volta; finché non arriva dal thread non si disegna niente.
 - **Avvisi** (`notice`, disegnati da `drawNotice` in `core/notice.h`): una riga a sinistra nella
   barra di stato.
-  - informazione in `C_ACCENT` per 2,5 s, errore in `C_ERR` per 4 s;
+  - informazione in `C_ACCENT` per 2,5 s, errore in `C_ERR` per 4 s (un'app cambia l'errore con
+    `ZF_NOTICE_ERROR`, in ms, nel suo `id.h`);
   - un avviso può avere un'icona prima del testo (`IC_*`, per ciò che il font del testo non ha: lo
     scudo `IC_SHIELD` dei diritti di amministratore): larga quanto l'altezza del testo e centrata
     nella barra come le icone della barra di stato, dello stesso colore del testo, che la segue a
@@ -256,7 +310,9 @@ Se serve un componente nuovo, prima si guarda se uno esistente basta con una pic
     quello che lascia l'app; ricordata in `impostazioni.txt` (`barra_laterale_larghezza`), per
     finestra. Il bordo si trascina con il gesto dei bordi della tabella (fascia `COL_GRIP` per lato,
     cursore ↔, Esc torna a prima, si salva al rilascio); doppio clic: la larghezza predefinita;
-  - **si nasconde** (in [z]f ▯ e la sua scorciatoia): `barra_laterale`, per finestra;
+  - **si nasconde** (in [z]f ▯ e la sua scorciatoia): `barra_laterale`, per finestra. Questa e
+    `barra_laterale_larghezza` ci sono in `impostazioni.txt` solo in un'app che ha la barra laterale
+    del motore;
   - **titolo di sezione** alto `SIDE_SECTION_H` righe: il nome in `C_DIM` (`C_TEXT` sotto il mouse)
     e a destra la freccia ˅ (aperta) o › (chiusa) in `C_FAINT` (`C_DIM` sotto il mouse); il clic
     apre e chiude, e l'app lo ricorda. La stessa colonna delle frecce serve a una voce che apre un
@@ -273,7 +329,19 @@ Se serve un componente nuovo, prima si guarda se uno esistente basta con una pic
   - una sezione senza voci può avere una **nota** in `C_DIM` (in [z]f la scorciatoia che aggiunge un
     preferito);
   - **la rotellina** scorre la barra se il contenuto non ci sta; la voce che arriva sotto il mouse
-    fermo prende l'hover.
+    fermo prende l'hover;
+  - **le opzioni sono in basso a sinistra**: ⚙ sta sempre in basso a sinistra, in ogni app che ha
+    le opzioni. Un'app che le ha lo chiede a `sidebarLayout`; una senza resta com'è:
+    - **barra in fondo** alta come le barre in fondo delle app (`UI.statusH`), `C_TABBAR` con la
+      linea `C_LINE` sopra, continua con quella delle barre in fondo; le voci finiscono sopra e la
+      barra copre ciò che scorre sotto. ⚙ a sinistra, `IC_SETTINGS` in `C_TEXT`, con il fondo
+      `C_HOVER_STRONG` in dissolvenza sotto il mouse (come i pulsanti della barra del titolo); il
+      pallino `C_ACCENT` se c'è una versione nuova pronta; il tooltip "Opzioni" con la scorciatoia
+      dell'app e, col pallino, che cosa c'è da fare;
+    - **banda** a barra nascosta: una colonna larga quanto un pulsante della barra del titolo
+      (`UI.tabH`), superficie e bordo della barra, ⚙ in fondo nello stesso punto; niente voci né
+      bordo da trascinare. In alto lo spazio è dell'app, per i pulsanti che ci disegna; il
+      contenuto dell'app comincia dopo la banda.
 - **Menu di elenco** (sottocartelle, livelli nascosti): stesso pannello del menu contestuale, con
   icona per voce; gli elementi nascosti in `C_FAINT`; l'elemento corrente già evidenziato. Se le
   voci non stanno nella finestra il menu scorre voce per voce (rotellina, frecce, PagSu/PagGiù),
@@ -300,16 +368,131 @@ Se serve un componente nuovo, prima si guarda se uno esistente basta con una pic
     attiva, per sceglierne altre; lo chiudono Esc, un altro tasto (non un modificatore da solo) o il clic fuori. Il doppio clic
     sulla voce conta come due clic. Si usano solo dove si sceglie più di un valore insieme; le scelte
     singole (vista, posizione dell'anteprima, colonne da mostrare) chiudono il menu come sempre.
+- **Menu con ricerca** (`PopupMenu::search`): per un elenco lungo (decine o centinaia di
+  voci) il menu ha in cima una casella, che **la chiede sempre l'app** (nessuna soglia nel motore: i
+  menu corti restano come sono). Stesso pannello, stesse voci e stessa dissolvenza del menu di elenco;
+  - la casella è una `TextField` alta una voce, con `MENU_PAD_Y` di margine attorno e il suggerimento
+    «Cerca…» a casella vuota; le voci cominciano sotto. Il clic sulla casella mette il cursore e non
+    chiude il menu;
+  - **misure:** larghezza fra `MENU_SEARCH_W_MIN` e `MENU_SEARCH_W_MAX` (220 e 420), misurata su tutte
+    le voci e che non cambia scrivendo; al massimo `MENU_SEARCH_ROWS` (16) voci, o `maxRows` dell'app,
+    oltre le quali scorre con la barra di sempre. **Anche l'altezza è quella di tutte le voci e non
+    cambia scrivendo**: il menu non si muove né salta; con poche voci restano righe vuote;
+  - scrivendo restano le voci che hanno il testo nell'etichetta o nel testo a destra, senza badare alle
+    maiuscole; le lettere trovate in `C_ACCENT` (`drawTextMarked`); senza testo ci sono tutte, i
+    separatori compresi, con il testo nessun separatore. Le voci spente restano, spente e senza lettere
+    segnate. Nessuna voce: «Nessun risultato» in `C_FAINT`;
+  - la prima voce attiva rimasta è evidenziata a ogni cambio del testo (Invio la sceglie), senza
+    dissolvenza dalla voce di prima;
+  - tasti: lettere e modifica del testo (frecce sinistra e destra, Canc, Ctrl+A/C/X/V) alla casella;
+    frecce su e giù, PagSu/PagGiù, Home, Fine e Invio alle voci rimaste (Spazio è una lettera); Esc
+    chiude, e non chiude nient'altro; la prima freccia su, senza voce attiva, va all'ultima;
+  - la casella è una casella di testo (§7): il clic mette il cursore e il doppio clic seleziona la parola;
+    il mouse fuori da una voce attiva (la casella, una voce spenta, fuori dal menu) non toglie la voce attiva;
+  - l'app può riordinare o aggiungere voci dopo ogni cambio del testo (`appMenuQuery`).
+- **Menu a comparsa** (`popupMenuRun`, `core/popup.cpp`): il menu fuori da ogni finestra dell'app, in
+  una finestra sua senza bordo, per quando l'app non ha una finestra dove aprirlo (il menu
+  dell'icona nell'area di notifica). Stesso pannello, stesse voci e stesso disegno degli altri menu,
+  con la ricerca se l'app la chiede (`PopupMenuReq::search`); cambia solo il contorno:
+  - **la finestra:** palette e fondo del menu (`C_MENU`), angoli arrotondati e nessun bordo di Windows
+    (DWM), l'ombra della classe, sempre sopra le altre e fuori dalla barra delle applicazioni. Compare
+    già disegnata, senza dissolvenza: è la finestra a comparire, non il pannello;
+  - **dove sta:** a destra e sotto il punto dello schermo, o dall'altra parte del punto se non ci sta,
+    dentro l'area di lavoro dello **schermo del punto** (scala e DPI di quello); le voci che non ci
+    stanno scorrono come in ogni menu lungo;
+  - **tastiera e mouse:** prende la tastiera (Su, Giù, Invio, Esc, le lettere della ricerca) e cattura
+    il mouse: un clic fuori la chiude, e il rilascio degli altri pulsanti non fa niente. La chiudono
+    anche Esc, un altro tasto (anche con la ricerca ogni Alt+tasto, F10 e Alt+F4; non Alt e Alt+Maiusc
+    da soli, né i codici Alt col tastierino, che scrivono nella casella), un'altra finestra davanti, la
+    scheda video persa (non si recupera) e il primo piano negato da Windows (senza, la tastiera
+    andrebbe altrove);
+  - **i gesti fermi:** il mouse fermo non toglie la voce attiva (nemmeno con la rotellina fuori dal
+    menu); Invio, o Spazio senza la ricerca, tenuto premuto non sceglie;
+  - **la scelta** arriva dopo la chiusura (`PopupMenuReq::chosen`: l'`id` della voce, 0 se non ce n'è),
+    sul thread che ha chiamato: lo esegue l'app lì, a finestra sparita (quella dell'app può prendere
+    il fuoco senza che il menu lo ritolga). L'app lo fa girare su un thread (`workStart`) e riceve il
+    risultato con `workPost`; ne vive uno solo per processo (un secondo torna subito, senza aprire
+    niente); ogni app include `core/popup.cpp`;
+  - **niente di quello dell'app:** nessun tooltip, nessun avviso, nessuna dissolvenza d'ingresso (quella
+    della voce attiva c'è, e segue `animazioni`: `PopupMenuReq::animations`), nessun richiamo
+    dell'app (il suo stato su quel thread non c'è: `UI.popupWin`). Le icone di una voce sono semplici
+    (`PopupItem::icon`: cartella, unità, spunta, file, con il percorso; `slow` per un'unità di rete o
+    ottica); i dettagli di un'app (le
+    icone del suo elenco) non ci sono;
+  - **grafica:** il dispositivo del processo se c'è, se no un WARP creato per la finestra e liberato con
+    lei. Il primo frame si conta dalla
+    richiesta, o dalla creazione del processo se il processo è partito solo per il menu: nel
+    registro, «menu a comparsa: primo frame». Misure di riferimento nell'ARCHITETTURA.
+- **Avviso a comparsa** (`popupNoticeShow`, `core/popup.cpp`): un avviso fuori da ogni finestra
+  dell'app, per quando l'app non ne ha una dove darlo (un'app con la sola icona nell'area di
+  notifica). È l'unico elemento della suite che compare fuori dalla finestra senza essere stato
+  chiesto da un gesto: per questo non prende **mai** il fuoco né la tastiera (§1, "Mai interrompere":
+  chi scrive altrove continua a scrivere). Il contenuto è quello di `notice()`, stesso testo, stessi
+  colori e stessa durata (`C_ACCENT` 2,5 s per un'informazione, `C_ERR` 4 s per un errore, icona
+  facoltativa), disegnato da `drawNotice`:
+  - **la finestra:** palette, fondo e contorno di un pannello (`drawPanel`), angoli arrotondati e
+    nessun bordo di Windows (DWM), l'ombra della classe, sempre sopra le altre e fuori dalla barra
+    delle applicazioni; `WS_EX_NOACTIVATE` e `WM_MOUSEACTIVATE` che la rifiuta, nessuna cattura del mouse.
+    Compare già disegnata, senza dissolvenza (è la finestra a comparire, come il menu a comparsa);
+  - **dove sta:** in basso a destra dell'area di lavoro dello **schermo principale**, a
+    `POPNOTICE_MARGIN` (16) dall'angolo. L'angolo è uno solo nel codice (`popupNoticePlace`): in futuro
+    potrà essere un'opzione dell'utente, come la durata, ma oggi non lo è;
+  - **più avvisi:** una finestra sola, una riga per avviso (il più vecchio in alto, il nuovo in basso, vicino
+    all'angolo). Cresce verso l'alto: il bordo in basso non si muove. Larga quanto l'avviso più largo,
+    fra `POPNOTICE_W_MIN` e `POPNOTICE_W_MAX` (220 e 420); al massimo `POPNOTICE_ROWS` (5) righe, oltre le
+    quali sparisce la più vecchia. Ogni riga scade per conto suo; senza più righe la finestra si chiude;
+  - **mouse sopra:** finché il mouse è sulla finestra nessun avviso scade, e il tempo passato sopra
+    non conta (a mouse uscito ognuno ha ancora il suo tempo: l'uscita è contata al momento in cui
+    avviene; se la finestra si sposta sotto il mouse fermo, si vede entro `POPNOTICE_POLL`, 100 ms).
+    La riga sotto il mouse si accende come la voce di un menu (`drawPanelItem`, con la dissolvenza
+    di sempre, che segue `animazioni`);
+  - **il clic:** **un clic sinistro toglie la riga**, uno per clic; solo il secondo clic di un
+    doppio clic di Windows sulla stessa riga non fa niente (non toglie l'avviso che è sceso sotto il
+    mouse); un terzo clic, anche veloce, è un clic nuovo e toglie la riga. Gli altri pulsanti non fanno niente;
+  - **la riga:** alta quanto il testo più `POPNOTICE_ROW_PAD` (10), con `GAP_S` sopra la prima e sotto
+    l'ultima; il testo comincia a `PAD_X`. La finestra non ha il pannello F12: la misura è nel registro;
+  - **chi lo chiede:** un thread qualsiasi, anche quello dell'interfaccia: `popupNoticeShow` mette la
+    richiesta in coda e non aspetta niente (nessun lock tenuto più del tempo di spostare un vettore). La
+    finestra ha un thread suo, che nasce col primo avviso e finisce con l'ultimo. Il carattere, la
+    dimensione e le animazioni sono quelli della richiesta con cui nasce la finestra (`PopupNoticeReq`);
+  - **niente di quello dell'app:** nessun tooltip né richiamo (il suo stato su quel thread non c'è: `UI.popupWin`,
+    `UI.noticeWin`); grafica come il menu a comparsa (il dispositivo del processo se c'è, se no un WARP suo).
+    Il primo frame si conta dalla richiesta: nel registro, «avviso a comparsa: primo frame». Ogni app
+    include `core/popup.cpp`.
+- **Icona nell'area di notifica** (`core/tray.cpp`): l'icona di un'app che sta accesa senza una
+  finestra, o accanto alle sue finestre; il suo menu è il menu a comparsa (sopra). Comune a ogni app che
+  la usa, così il gesto è lo stesso:
+  - **l'icona e il tooltip** li dà l'app: l'icona piccola dell'exe alla misura dello schermo e il
+    nome dell'app. Una per app e per sessione (se un altro processo ha già l'icona, non se ne fa una seconda),
+    e si toglie (`NIM_DELETE`) quando l'app la ferma o il processo finisce;
+  - **il gesto:** il clic sinistro, il tasto destro e la tastiera (Invio o Spazio sull'icona)
+    arrivano all'app con il punto dello schermo dell'icona (dove l'utente ha cliccato, con la scala
+    di quello schermo): di solito aprono il menu a comparsa, e un secondo clic non ne apre un
+    secondo (lo garantisce l'app: il menu a comparsa del motore ne vive uno solo per processo);
+  - **dalla tastiera** (Invio o Spazio sull'icona) il menu ha evidenziata la prima voce attiva, come
+    ogni menu aperto dalla tastiera (`g_trayByKey` durante `appTrayClick`, che l'app passa a
+    `PopupMenuReq::byKey`); Windows manda gli stessi messaggi del clic, e la tastiera si riconosce
+    dal cursore lontano dall'icona (`trayKeyGesture`): col cursore fermo sull'icona il menu si apre
+    come dal mouse;
+  - **non interrompe:** nessuna finestra sua, nessun dialogo, nessun fuoco preso (§1, "Mai interrompere"): compare
+    solo l'icona, e il menu a un gesto dell'utente;
+  - **sempre presente:** se Explorer si riavvia l'icona si rimette da sola; se all'accesso l'area di notifica
+    non è ancora pronta riprova ogni 3 s, al massimo 20 volte, poi resta, senza timer né CPU, ad aspettare `TaskbarCreated`, senza avvisi;
+  - **leggera:** un processo che tiene solo l'icona (`trayRun`) non avvia tema, Direct3D né thread di lavoro;
+    se la DLL di Direct3D è a caricamento ritardato nemmeno si carica (da misurare nel processo dell'app); le
+    misure sono nell'ARCHITETTURA.
 - **Tooltip:**
   - pannello `C_MENU`: titolo in `C_TEXT`, se serve su più righe; poi coppie etichetta (`C_DIM`) / valore (`C_TEXT`); le note senza etichetta in `C_DIM`;
   - larghezza massima `TIP_MAX_W` (520).
 - **Casella di testo:** fondo `C_INPUT`, selezione `C_SEL_TEXT`, margine interno `FIELD_PAD` (6).
   Una sola implementazione (`TextField`) per rinomina, ricerca delle opzioni, "Vai a" e
   ogni campo futuro. Il suggerimento a casella vuota è in `C_FAINT`, `GAP_S` dopo il cursore.
-  Col mouse come le caselle di Windows: sopra il cursore per scrivere (`IDC_IBEAM`); il clic mette
-  il cursore tra le due lettere più vicine (con Maiusc allunga la selezione), trascinando si
-  seleziona, il doppio clic seleziona la parola (tra i separatori di Ctrl+frecce). La tastiera
-  resta a chi l'aveva.
+  In un pannello compare e sparisce con lui: la dissolvenza (`drawField`, `alpha`) vale per fondo,
+  testo, selezione e cursore.
+  - **Col mouse** come le caselle di Windows: sopra il cursore per scrivere (`IDC_IBEAM`); il clic
+    mette il cursore tra le due lettere più vicine (con Maiusc allunga la selezione), trascinando si
+    seleziona, il doppio clic seleziona la parola (tra i separatori di Ctrl+frecce). La tastiera
+    resta a chi l'aveva.
 - **Barra di scorrimento:** solo il cursore, `C_SCROLL`, largo `SCROLL_W` (10) con margine; alto
   almeno `THUMB_MIN` (24). Nelle liste (la tabella) il cursore si prende e segue il mouse; un clic
   sulla traccia lo porta lì, centrato sotto il mouse, e lo prende, così si continua a trascinare.
@@ -591,6 +774,12 @@ Se serve un componente nuovo, prima si guarda se uno esistente basta con una pic
   quando sotto il mouse fermo arriva un'altra voce (una ricarica che sposta le righe). Se dopo una
   ricarica sotto il mouse c'è la stessa voce, il tooltip resta, con i dati riletti (Download
   durante uno scaricamento: la dimensione che cresce).
+- Dopo un clic (qualsiasi tasto, anche un doppio clic o nella cornice) il tooltip dell'elemento sotto
+  il mouse non torna finché il mouse non passa a un altro, o esce dalla finestra, o la finestra perde
+  il primo piano (come in Windows), anche se il tooltip era già chiuso per un'altra ragione. Un menu
+  aperto non scioglie il blocco. Lo fa il motore per ogni app (`tipPress`, prima dell'app): un
+  movimento sullo stesso punto, subito dopo il clic, non lo riarma. L'uscita dalla finestra arriva
+  solo se l'app arma `TrackMouseEvent` per l'hover.
 - Solo a finestra attiva, come i tooltip di Windows: con un'altra app davanti che non copre il
   mouse (su un altro monitor) l'hover resta, il tooltip no.
 - Le informazioni lente (dal disco) si leggono su un thread; il tooltip le aspetta al massimo

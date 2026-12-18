@@ -28,14 +28,13 @@
 // di quelli grandi quanto l'anteprima. Ognuno si crea al
 // primo uso e si libera quando nessuna delle sue liste è più in Icone. In RAM le copie dei
 // pixel, fino a kThRamMax. Se ne vanno prima quelle usate meno di recente. Il thread UI carica sulla
-// GPU al massimo kThUploadMs per frame, il resto al frame dopo. Lo spazio di una voce è fisso: una
+// GPU al massimo ui::THUMB_UPLOAD_MS per frame, il resto al frame dopo. Lo spazio di una voce è fisso: una
 // miniatura che arriva non sposta niente, entra con la dissolvenza delle icone.
 
 static const int kThAtlasMax = 4096;              // lato massimo di un atlante (BGRA: 64 MB); quello della lista
 static const int kThPreviewPer = 8;               // posti per riga dell'atlante dell'anteprima, almeno: 64 a ogni scala
 static const int kThPreviewMin = 2048;            // lato minimo dell'atlante dell'anteprima (16 MB)
 static const size_t kThRamMax = (size_t)96 << 20; // copie dei pixel in RAM
-static const double kThUploadMs = 0.25;           // caricamenti sulla GPU per frame, al massimo
 static const size_t kThMaxEntries = 20000;        // voci ricordate (le vuote si tolgono oltre)
 static const size_t kThWarmMax = 1000;            // miniature da far entrare nella cache di Windows
 static const int kViewsMax = 500;                 // cartelle ricordate in viste.txt
@@ -603,7 +602,7 @@ static int thSlotAlloc(int ai) {
 // Sulla GPU, nell'atlante ai della lista che la disegna, entro il limite del frame (altrimenti al
 // frame dopo). Già in quello di un'altra lista (la stessa icona grande in più) resta lì
 static bool thUpload(ThumbEntry& t, int ai) {
-    if (TH.frameUpMs >= kThUploadMs) { A.animActive = true; return false; }
+    if (TH.frameUpMs >= ui::THUMB_UPLOAD_MS) { A.animActive = true; return false; }
     ThAtlas& a = TH.at[ai];
     if (t.w <= 0 || t.h <= 0 || t.w > a.slotPx || t.h > a.slotPx || !thAtlasEnsure(ai)) return false;
     int s = thSlotAlloc(ai);
@@ -1142,14 +1141,8 @@ static void drawThumb(int vi, const Box& box, bool hidden, double now, bool prev
 // 40" (zoom in percento), con i gruppi "<TAB>" e la chiave della colonna ("percorso<TAB>dettagli<TAB>
 // data"). Le righe "percorso<TAB>griglia" delle versioni di prima valgono la misura che aveva la
 // griglia (griglia_dimensione, A.gridLegacyZoom), e il file si riscrive nella forma nuova.
-static std::wstring viewKey(const std::wstring& path) {
-    std::wstring k = path;
-    if (!k.empty()) CharLowerBuffW(&k[0], (DWORD)k.size());
-    return k;
-}
-
 static int viewZoomOf(const std::wstring& path, int* group) {
-    auto it = A.viewFolders.find(viewKey(path));
+    auto it = A.viewFolders.find(pathKey(path));
     if (group) *group = it == A.viewFolders.end() ? -1 : it->second.group;
     if (it == A.viewFolders.end()) return ZOOM_DETAILS;
     it->second.use = ++A.viewUse; // usata di recente: resta tra le kViewsMax
@@ -1236,7 +1229,7 @@ static void viewsLoaded(const std::vector<std::wstring>& lines) {
         int g = tab2 == std::wstring::npos ? -1 : colByKey(l.substr(tab2 + 1)); // se non vale per la cartella, grouped() la ignora
         if (z == ZOOM_DETAILS && g < 0) continue; // Dettagli senza gruppi (una colonna che non c'è più) è la vista di partenza
         old = old || l.compare(tab + 1, std::wstring::npos, L"griglia") == 0;
-        std::wstring k = viewKey(l.substr(0, tab));
+        std::wstring k = pathKey(l.substr(0, tab));
         if (!A.viewFolders.count(k)) A.viewFolders[k] = { n - i, z, g };
     }
     A.viewUse = std::max(A.viewUse, n);
@@ -1253,7 +1246,7 @@ static void viewsLoaded(const std::vector<std::wstring>& lines) {
 // partenza, non si scrive
 static void viewRemember() {
     if (!A.cur) return;
-    std::wstring k = viewKey(A.cur->path);
+    std::wstring k = pathKey(A.cur->path);
     int g = grouped() ? A.groupCol : -1; // una colonna che qui non raggruppa non si scrive
     if (A.zoom == ZOOM_DETAILS && g < 0) A.viewFolders.erase(k);
     else A.viewFolders[k] = { ++A.viewUse, A.zoom, g };

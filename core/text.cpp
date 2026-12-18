@@ -1,4 +1,4 @@
-// [z]f — testo: glifi rasterizzati con GDI al primo uso in un atlante RGBA, disegno del testo,
+// [z] — testo: glifi rasterizzati con GDI al primo uso in un atlante RGBA, disegno del testo,
 // casella di testo riutilizzabile (percorso, rinomina) e appunti in formato testo.
 //
 // Con ClearType attivo in Windows i glifi si rasterizzano in ClearType: ogni pixel ha tre
@@ -6,7 +6,10 @@
 // risultato del testo delle app di Windows, più nitido della scala di grigi su sfondo scuro.
 // Senza ClearType le tre coperture sono uguali (scala di grigi) e il percorso è lo stesso.
 
-struct Glyph { uint16_t x, y, w, h; int16_t ox, adv; };
+// inkT, inkB: prima riga con inchiostro e quella dopo l'ultima, dall'alto della cella (0, 0 per un glifo
+// vuoto). La cella è alta come la riga, l'inchiostro no: serve a chi mette qualcosa sull'angolo di
+// un'icona (drawUiIconMenu)
+struct Glyph { uint16_t x, y, w, h; int16_t ox, adv, inkT, inkB; };
 
 struct GlyphCache {
     HDC      dc = nullptr;
@@ -36,11 +39,15 @@ static thread_local GlyphCache* t_f = nullptr; // della finestra (base.h, ZF_WIN
 // Icone dell'interfaccia: il font di icone di Windows (Segoe Fluent Icons su Windows 11, Segoe MDL2
 // Assets su Windows 10), rasterizzato nello stesso atlante del testo, in scala di grigi (il
 // ClearType sulle icone farebbe aloni colorati). Segue la dimensione del testo.
+// mini: lo stesso font a ui::MENU_BADGE_SIZE del corpo, per la ˅ sull'angolo dei pulsanti che aprono
+// un menu (drawUiIconMenu); si crea al primo uso. Rimpicciolire il glifo grande nell'atlante lo
+// sfocherebbe, rasterizzato al suo corpo resta netto. Non "small": è una macro di rpcndr.h (char)
 struct IconFont {
-    HFONT font = nullptr;
+    HFONT font = nullptr, mini = nullptr;
+    const wchar_t* face = nullptr; // quello trovato dei due
     int lineH = 0, px = 0;
     bool ok = false;
-    std::unordered_map<uint32_t, Glyph> map;
+    std::unordered_map<uint32_t, Glyph> map, miniMap;
 };
 static thread_local IconFont* t_fi = nullptr; // della finestra (base.h, ZF_WIN; coreStateNew)
 #define FI ZF_WIN(t_fi, "FI")
@@ -98,6 +105,7 @@ static void glyphReset() {
     flushQuads(G.mapped != nullptr); // ciò che è già in coda usa l'atlante vecchio
     F.map.clear();
     FI.map.clear();
+    FI.miniMap.clear();
     FM.map.clear();
     memset(F.has, 0, sizeof(F.has));
     memset(FM.has, 0, sizeof(FM.has));
@@ -132,6 +140,7 @@ static void textRelease() {
     for (StyleFont& s : FS) if (s.font) { DeleteObject(s.font); s.font = nullptr; }
     if (FM.font) { DeleteObject(FM.font); FM.font = nullptr; }
     if (FI.font) { DeleteObject(FI.font); FI.font = nullptr; }
+    if (FI.mini) { DeleteObject(FI.mini); FI.mini = nullptr; }
     if (F.dc) { DeleteDC(F.dc); F.dc = nullptr; }
     if (F.bmp) { DeleteObject(F.bmp); F.bmp = nullptr; }
     if (F.font) { DeleteObject(F.font); F.font = nullptr; }
@@ -207,15 +216,17 @@ static void fontCreate(float scale) {
     }
     fontMetrics(F.lineH, F.ascent, F.xh);
     if (FI.font) { DeleteObject(FI.font); FI.font = nullptr; }
+    if (FI.mini) { DeleteObject(FI.mini); FI.mini = nullptr; } // al prossimo uso, col corpo nuovo
     FI.px = (int)lroundf(F.px * ui::ICON_FONT * scale); // un po' più grande del testo
     FI.ok = false;
+    FI.face = nullptr;
     for (const wchar_t* face : { L"Segoe Fluent Icons", L"Segoe MDL2 Assets" }) {
         FI.font = CreateFontW(-FI.px, 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE, DEFAULT_CHARSET, OUT_DEFAULT_PRECIS,
                               CLIP_DEFAULT_PRECIS, ANTIALIASED_QUALITY, DEFAULT_PITCH, face);
         SelectObject(F.dc, FI.font);
         wchar_t g2[LF_FACESIZE] = {};
         GetTextFaceW(F.dc, LF_FACESIZE, g2);
-        if (!_wcsicmp(g2, face)) { FI.ok = true; break; }
+        if (!_wcsicmp(g2, face)) { FI.ok = true; FI.face = face; break; }
         SelectObject(F.dc, F.font);
         DeleteObject(FI.font);
         FI.font = nullptr;
@@ -297,11 +308,16 @@ static Glyph glyphRasterImpl(uint32_t cp, int h) {
     ExtTextOutW(F.dc, pad, 0, ETO_OPAQUE | ETO_CLIPPED, &rc, s, (UINT)n, nullptr);
     GdiFlush();
 
-    int minx = w, maxx = -1;
+    int minx = w, maxx = -1, miny = -1, maxy = -1;
     for (int y = 0; y < h; y++) {
         const uint32_t* row = F.bits + (size_t)y * F.bw;
         for (int x = 0; x < w; x++)
-            if (row[x] & 0xFFFFFF) { if (x < minx) minx = x; if (x > maxx) maxx = x; }
+            if (row[x] & 0xFFFFFF) {
+                if (x < minx) minx = x;
+                if (x > maxx) maxx = x;
+                if (miny < 0) miny = y;
+                maxy = y;
+            }
     }
     Glyph g = {};
     g.adv = (int16_t)sz.cx;
@@ -330,6 +346,8 @@ static Glyph glyphRasterImpl(uint32_t cp, int h) {
     g.x = (uint16_t)F.penX; g.y = (uint16_t)F.penY;
     g.w = (uint16_t)gw;     g.h = (uint16_t)h;
     g.ox = (int16_t)(minx - pad);
+    g.inkT = (int16_t)miny;
+    g.inkB = (int16_t)(maxy + 1);
     F.penX += gw + 1;
     if (h > F.shelfH) F.shelfH = h;
     return g;
@@ -352,6 +370,18 @@ static Glyph iconGlyph(uint32_t cp) {
     if (it != FI.map.end()) return it->second;
     Glyph g = FI.font ? glyphRaster(cp, FI.font) : Glyph{};
     FI.map[cp] = g;
+    return g;
+}
+
+// Un'icona al corpo piccolo (IconFont::mini), che si crea qui la prima volta
+static Glyph iconMiniGlyph(uint32_t cp) {
+    auto it = FI.miniMap.find(cp);
+    if (it != FI.miniMap.end()) return it->second;
+    if (!FI.mini && FI.face)
+        FI.mini = CreateFontW(-std::max(1L, lroundf(FI.px * ui::MENU_BADGE_SIZE)), 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE,
+                               DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, ANTIALIASED_QUALITY, DEFAULT_PITCH, FI.face);
+    Glyph g = FI.mini ? glyphRaster(cp, FI.mini) : Glyph{};
+    FI.miniMap[cp] = g;
     return g;
 }
 
@@ -581,10 +611,19 @@ static void clipTextRun(std::unique_ptr<ClipText> c) {
     workPost<WM_APP_CLIPTEXT>(h, c.release());
 }
 
-// target: la casella che riceverà il testo; nullptr: Ctrl+V nella lista (smartPaste)
-static void clipAskText(HWND h, void* target) {
+// target: la casella che riceverà il testo; nullptr: Ctrl+V nella lista (smartPaste). false se il
+// thread non parte: nessun testo arriverà, e chi chiama lo dice con workStartFailed (subito, per il
+// codice di GetLastError)
+static void workStartFailed(const wchar_t* what); // core/notice.h, incluso dopo
+static bool clipAskText(HWND h, void* target) {
+    uint64_t before = g_clipGen;
     std::unique_ptr<ClipText> c(new ClipText{ h, g_clipGen = workGen(), target, L"" });
-    workStart<clipTextRun>(c);
+    bool ok = workStart<clipTextRun>(c);
+    DWORD err = GetLastError(); // liberare la richiesta non deve cambiare il codice che chi chiama legge
+    if (!ok) g_clipGen = before; // senza thread, il risultato di una richiesta di prima ancora in volo vale
+    c.reset();
+    SetLastError(err);
+    return ok;
 }
 
 // Anche scrivere il testo (Copia e Taglia nelle caselle, "Copia percorso") lo fa un thread:
@@ -802,43 +841,16 @@ struct TextField {
                 }
                 return true;
             }
-            if (vk == 'V') { clipAskText(h, this); return true; } // il testo arriva dopo: onClipText
+            if (vk == 'V') { // il testo arriva dopo: onClipText
+                if (!clipAskText(h, this)) workStartFailed(L"Impossibile incollare");
+                return true;
+            }
         }
         return false;
     }
 };
 
-// Disegna la casella. Il testo scorre in orizzontale per tenere visibile il cursore.
-// hint: testo in C_FAINT a campo vuoto ("Cerca…"), un po' a destra del cursore che lampeggia
-// all'inizio; alpha: dissolvenza del pannello che contiene il campo
-static void drawField(TextField& f, float x, float y, float w, float h, float scale, const wchar_t* hint = nullptr,
-                      float alpha = 1.0f) {
-    float pad = floorf(ui::FIELD_PAD * scale), line = std::max(1.0f, floorf(scale));
-    float rad = floorf(ui::R_S * scale); // casella di testo di Windows 11: angoli da 4 px, sottolineatura d'accento
-    rrect(x, y, w, h, rad, C_INPUT);
-    float edge = floorf(ui::EDGE * scale);
-    rect(x + rad * 0.5f, y + h - edge, w - rad, edge, C_ACCENT);
-    float ty = y + floorf((h - F.lineH) * 0.5f);
-    float inner = w - pad * 2;
-    float cx = (float)textWidth(f.text.c_str(), f.caret);
-    float total = (float)textWidth(f.text.c_str(), (int)f.text.size());
-    if (cx - f.scroll > inner - 2) f.scroll = cx - inner + 2;
-    if (cx - f.scroll < 0) f.scroll = cx;
-    f.scroll = std::max(0.0f, std::min(f.scroll, std::max(0.0f, total - inner + 2)));
-    float ox = x + pad - f.scroll, l = x + pad, r = x + w - pad;
-    f.bx = x; f.by = y; f.bw = w; f.bh = h; f.ox = ox;
-    f.frame = g_frame;
-    if (f.hasSel()) {
-        float a = ox + textWidth(f.text.c_str(), f.selA()), b = ox + textWidth(f.text.c_str(), f.selB());
-        a = std::max(a, l);
-        b = std::min(b, r);
-        if (b > a) rect(a, ty, b - a, (float)F.lineH, C_SEL_TEXT);
-    }
-    drawTextClipped(ox, ty, f.text.c_str(), (int)f.text.size(), C_TEXT, l, r);
-    if (hint && f.text.empty())
-        drawTextClipped(l + floorf(ui::GAP_S * scale), ty, hint, (int)wcslen(hint), fadeA(C_FAINT, alpha), l, r);
-    rect(floorf(ox + cx), ty, line, (float)F.lineH, C_ACCENT); // cursore
-}
+// (drawField, il disegno della casella, è in core/draw.cpp: vuole px(), di core/ui.h, che viene dopo)
 
 // Virgola decimale all'italiana: solo i punti tra due cifre (un nome come "GeForce 5070.Ti" non c'è,
 // ma un "x.y" fuori dai numeri resta com'è). F12 e i numeri dell'app

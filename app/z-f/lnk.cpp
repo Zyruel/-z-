@@ -9,6 +9,16 @@
 // (app dello Store, Pannello di controllo) non hanno destinazione: target vuoto.
 // Lo usano la colonna Destinazione (links.cpp) e tooltip e anteprima (readInfo), sui loro thread.
 
+// %USERPROFILE%, ecc.: false se non si può espandere (errore, o più di 2048 caratteri). Anche dai thread.
+// Qui perché il lettore viene prima di app.cpp (expandEnvVars) e la usa per HasExpString
+static bool envExpand(const std::wstring& p, std::wstring& out) {
+    wchar_t buf[2048];
+    DWORD n = ExpandEnvironmentStringsW(p.c_str(), buf, 2048);
+    if (!n || n > 2048) return false;
+    out = buf;
+    return true;
+}
+
 static constexpr size_t kLinkMaxBytes = 64 * 1024; // un .lnk normale sta in pochi KB; oltre non si legge il resto
 
 static uint32_t lkU32(const uint8_t* p) { uint32_t v; memcpy(&v, p, 4); return v; }
@@ -185,9 +195,8 @@ static bool linkParse(const uint8_t* b, size_t n, const std::wstring& lnkPath, s
         pos += bs;
     }
     if ((flags & 0x200) && !env.empty()) { // HasExpString: %ProgramFiles%\… vale più del resto
-        wchar_t buf[2048];
-        DWORD k = ExpandEnvironmentStringsW(env.c_str(), buf, 2048);
-        if (k && k <= 2048) target = buf;
+        std::wstring x;
+        if (envExpand(env, x)) target = x;
     }
     if (target.empty()) target = lkJoin(local, suffix);
     if (target.empty()) target = lkJoin(device, suffix);

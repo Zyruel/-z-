@@ -25,6 +25,7 @@ struct SideLoad {
     std::vector<std::wstring> settings; // righe di impostazioni.txt (solo lettura veloce)
     std::vector<SideItem> favs, drives;
     std::vector<std::wstring> recents;  // righe di recenti.txt (solo lettura veloce)
+    bool recentsRead = true;            // false: il file c'è ma non si è aperto (un altro programma): niente salvataggio parziale
     std::vector<std::wstring> undo;     // righe di annulla.txt (solo lettura veloce; vuoto se l'opzione è spenta)
     std::vector<std::wstring> views;    // righe di viste.txt (solo lettura veloce)
     bool startTabs = false;             // lettura veloce: cercare le schede da riaprire (WM_APP_START)
@@ -185,15 +186,12 @@ static void sideFastRun(std::unique_ptr<SideLoad> L) {
             // sovrascriverebbe. Come profili.txt, si riprova qualche volta; senza il file, niente attesa
             double tRead = nowMs();
             int tries = 0;
-            for (int t = 0; t < ui::SAVE_TRIES; t++) {
-                s->lines.clear();
-                SetLastError(ERROR_PATH_NOT_FOUND); // percorso dei dati vuoto: readDataLines non lo imposta, e non c'è niente da riprovare
-                if (readDataLines(L"schede.txt", s->lines)) break;
-                DWORD e = GetLastError();
-                if (e == ERROR_FILE_NOT_FOUND || e == ERROR_PATH_NOT_FOUND) break;
-                tries++;
-                if (t + 1 < ui::SAVE_TRIES) Sleep(ui::SAVE_RETRY);
-            }
+            DWORD readErr = 0;
+            // C'è ma non si apre: dopo l'ultimo tentativo resta "non letto", e questo processo non
+            // lo riscrive (onStartTabs): la sessione salvata è un dato dell'utente, un blocco
+            // momentaneo non deve cancellarla
+            s->unreadable = !readDataRetry(L"schede.txt", s->lines, false, &readErr, &tries);
+            if (s->unreadable) s->unreadCode = readErr;
             if (tries) hitchLog("schede.txt non si apre: riletto", (unsigned)tries, nowMs() - tRead); // ritarda la prima cartella: sempre nel registro
             bool reopen = false;
             for (const std::wstring& l : L->settings) if (l == L"riapri_schede=1") reopen = true;
@@ -205,7 +203,8 @@ static void sideFastRun(std::unique_ptr<SideLoad> L) {
         if (!workPost<WM_APP_START>(L->hwnd, s) && session) InterlockedExchange(&g_sessionStartWait, 0);
     }
     L->fileFound = readFavFile(L->favs);
-    readDataLines(L"recenti.txt", L->recents);
+    L->recentsRead = readDataLines(L"recenti.txt", L->recents) || GetLastError() == ERROR_FILE_NOT_FOUND ||
+                     GetLastError() == ERROR_PATH_NOT_FOUND; // senza il file non c'è niente da leggere: va bene
     readDataLines(L"annulla.txt", L->undo);
     readDataLines(L"viste.txt", L->views);
     if (!L->profilesRead) L->profilesOk = profilesReadFile(L->profiles);
@@ -233,7 +232,7 @@ static void sideStartFast() {
         // finestre vanno solo quelli cambiati dopo, non i predefiniti (settingsShare)
         A.setShared.clear();
         settingsText(&A.setShared);
-        recentLoaded({});
+        recentLoaded({}, false); // non letto: niente salvataggio di un elenco parziale
         viewsLoaded({}); // profili.txt no: non letto, lo rilegge la tendina (profilesRefresh)
         if (A.startDeferred) { A.startDeferred = false; InterlockedExchange(&WIN_LIVE->starting, 0); navigate(A.startDefault, 0, L""); }
     }
@@ -486,7 +485,7 @@ static void onSideLoaded(SideLoad* L) {
         themeApply(); // tema scelto a mano in impostazioni.txt
         if (!A.favsReady && L->fileFound && favAdopt(L->favs)) favSave();
         if (A.drives.empty()) A.drives.swap(L->drives);
-        recentLoaded(L->recents);
+        recentLoaded(L->recents, L->recentsRead);
         undoLoaded(L->undo); // dopo le impostazioni: vale solo con "Annullamento anche dopo il riavvio"
         viewsLoaded(L->views);
         if (L->profilesOk) profilesLoaded(L->profiles); // non letto: PF.loaded resta falso, lo rilegge la tendina
@@ -610,12 +609,23 @@ static thread_local bool g_favReconnectFile = false;
 static thread_local std::vector<std::wstring>* t_favOpenedInReconnect = nullptr;
 #define g_favOpenedInReconnect ZF_WIN(t_favOpenedInReconnect, "g_favOpenedInReconnect") // della finestra (base.h; winStateNew)
 
-static void favOpenRun(std::unique_ptr<FavOpen> o) {
+// L'occhiata a un preferito-file e, se è un file, la shell: su un thread. Di favOpenRun (la finestra) e del
+// menu del launcher (launcherAct, senza lo stato di una finestra). stale (facoltativo, letto con Interlocked*):
+// l'apertura è superata da un'altra, la shell non si chiama
+struct FavFileResult { DWORD err = 0, shellErr = 0; bool dir = false; };
+static FavFileResult favFileOpen(const std::wstring& path, LONG* stale) {
+    FavFileResult r;
     sideNoDiskBox();
-    DWORD a = GetFileAttributesW(longPath(o->path).c_str());
-    if (a == INVALID_FILE_ATTRIBUTES) o->err = GetLastError();
-    else if (a & FILE_ATTRIBUTE_DIRECTORY) o->dir = true;
-    else if (!InterlockedCompareExchange(o->stale.get(), 0, 0)) o->shellErr = shellOpenNow(o->path.c_str());
+    DWORD a = GetFileAttributesW(longPath(path).c_str());
+    if (a == INVALID_FILE_ATTRIBUTES) r.err = GetLastError();
+    else if (a & FILE_ATTRIBUTE_DIRECTORY) r.dir = true;
+    else if (!stale || !InterlockedCompareExchange(stale, 0, 0)) r.shellErr = shellOpenNow(path.c_str());
+    return r;
+}
+
+static void favOpenRun(std::unique_ptr<FavOpen> o) {
+    FavFileResult r = favFileOpen(o->path, o->stale.get());
+    o->err = r.err; o->dir = r.dir; o->shellErr = r.shellErr;
     o->ms = nowMs() - o->t0;
     HWND h = o->hwnd;
     workPost<WM_APP_FAVOPEN>(h, o.release());
@@ -665,7 +675,8 @@ static void favOpenStart(const std::wstring& path, bool again = false, const Fav
     // Prima di workStart: il thread può finire e liberare o prima che si torni qui
     uint64_t gen = o->gen;
     std::shared_ptr<LONG> stale = o->stale;
-    if (!workStart<favOpenRun>(o)) { notice(L"Impossibile aprire " + path, false); return; }
+    const std::wstring failText = L"Impossibile aprire " + path; // prima di workStart: dopo, GetLastError deve restare quello
+    if (!workStart<favOpenRun>(o)) { workStartFailed(failText.c_str()); return; }
     favOpenSupersede(path); // quelle di prima (again): la nuova non è ancora in g_favPending
     favPendingPrune();
     // L'anello che si vede già (dopo Ricollega, o il giro finale dell'apertura di prima) continua:
@@ -998,7 +1009,7 @@ static bool sameShare(const std::wstring& a, const std::wstring& b) {
 // La riga della voce i (come sideHit) si vede tutta, nella parte della barra scorsa fin lì
 static bool sideRowShown(int i) {
     float y = sideItemY(i);
-    return y >= A.sidebar.top && y + A.sidebar.itemH <= A.sidebar.bottom;
+    return y >= A.sidebar.top && y + A.sidebar.itemH <= A.sidebar.listBottom; // sopra la barra in fondo
 }
 
 // Esito della lettura della cartella p (err 0: letta). Se la condivisione non si è aperta, le voci
@@ -1017,7 +1028,7 @@ static bool sideNetResult(const std::wstring& p, DWORD err) {
             if (mark ? samePath(f.path, p) || insidePath(p, f.path) || insidePath(f.path, p) : sameShare(f.path, p))
                 sideOffSet(f, mark, now);
     }
-    if (!err || A.sidebar.w <= 0) return false;
+    if (!err || !A.sidebar.visible) return false;
     // La spiega il glifo che mostra ora proprio questo errore di rete, o quello di una lettera che non
     // c'è più (ogni errore lì viene da quello). Il glifo di prima, con un altro errore, no: "percorso
     // non trovato" su G: si dice anche se G: aveva ancora il glifo
@@ -1123,7 +1134,7 @@ static int sideFind(const SideItem& it) {
 static bool sideReconnecting(const SideItem& it);
 
 static void drawSidebar(double dt) {
-    if (A.sidebar.w <= 0) return;
+    if (!A.sidebar.visible) return; // chiusa: resta la banda, che disegna sidebarFootDraw (render.cpp)
     // Superficie, bordo (acceso mentre si trascina) e dissolvenza dell'hover sono del motore
     SidebarPen pen = sidebarDrawBegin(dt, A.colDrag == EDGE_SIDE);
     std::wstring curPath = A.cur ? A.cur->path : L"\x1";
@@ -1349,7 +1360,10 @@ static void netStart(NetOp op, const std::wstring& drive) {
     }
     std::unique_ptr<NetJob> j(new NetJob{ A.hwnd, op, drive, 0, std::move(watchers) });
     if (workStart<netRun>(j)) { if (op != NET_PLACE) g_netBusy = true; }
-    else for (HANDLE w : j->watchers) CloseHandle(w);
+    else {
+        workStartFailed(L"Impossibile completare l'operazione sull'unità"); // prima di CloseHandle: legge l'errore
+        for (HANDLE w : j->watchers) CloseHandle(w);
+    }
 }
 
 // Cosa ricollegare per la voce it: la condivisione (\\server\condivisione) e, per un'unità di rete,
@@ -1399,7 +1413,7 @@ static void sideReconnect(const SideItem& it) {
     DWORD e = sideOff(it);
     j->prompt = e == ERROR_LOGON_FAILURE || e == ERROR_ACCESS_DENIED;
     bool openFile = j->openFile; // j è del thread da qui in poi
-    if (!workStart<netRun>(j)) return;
+    if (!workStart<netRun>(j)) { workStartFailed(L"Impossibile ricollegare"); return; }
     if (openFile) favOpenSupersede(it.path); // la riapre l'esito, se riesce
     g_favReconnectFile = openFile;
     g_favOpenedInReconnect.clear();

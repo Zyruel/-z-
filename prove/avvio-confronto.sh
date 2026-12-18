@@ -10,7 +10,7 @@
 #     -- argomenti       passati a tutte e due (per esempio -- --profilo=Lavoro)
 # Ogni avvio è "--prova-avvio" (main.cpp): dopo la prima icona vera la finestra disegna 120 frame di
 # seguito e si chiude da sola; scrive nel registro accanto al suo exe "prova avvio: contenuto",
-# "primo fuoco", "icone", e "frame" e "frame 90%" (tempo CPU di un frame, mediana e 90%: le build
+# "primo fuoco", "icone", e "frame" e "frame 90%" (tempo trascorso di un frame, mediana e 90%: le build
 # senza questa misura, prima del prompt 032, danno "-"). Si
 # leggono solo le righe aggiunte da quell'avvio, così le due build possono stare nella stessa
 # cartella e condividere il registro. La build di prima si fa come in /prova sezione 7
