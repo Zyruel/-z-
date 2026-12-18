@@ -11,7 +11,7 @@
 | [108 · [z]t si aggiorna da solo, prima del suo primo rilascio](108-zt-aggiornamento.md) | pronto | — | — |
 | [111 · "Vai a": Invio aspetta l'esito della verifica del comando](111-vai-a-invio-aspetta.md) | pronto | — | — |
 | [113 · Check-up delle prestazioni di [z]f: le misure di oggi contro quelle scritte](113-checkup-prestazioni.md) | bozza | — | — |
-| [129 · [z]t: unisce dev-core e scrive «prova avvio: primo frame»](129-zt-primo-frame-prova-avvio.md) | pronto | — | — |
+| [129 · [z]t: unisce dev-core e scrive «prova avvio: primo frame»](129-zt-primo-frame-prova-avvio.md) | in corso · dev-zt | — | — |
 
 **In sospeso:** dopo il push, manca lo sguardo di Zyruel al README di suite su GitHub.
 

@@ -1,5 +1,5 @@
 # 129 · [z]t: unisce dev-core e scrive «prova avvio: primo frame»
-Stato: pronto · Dopo: — (il 120 è chiuso e committato: dev-core `81e6ced`) · In parallelo con: — (il 128 è chiuso: dev-zf `50dc543`; dev-core ha in più `f8aed16`, i tre avvisi zig di `appTray*`: unirlo) · Esecuzione: Sonnet, sforzo alto · Ramo: dev-zt, in `-z-\.claude\worktrees\z-t`
+Stato: in corso · Dopo: — (il 120 è chiuso e committato: dev-core `81e6ced`) · In parallelo con: — (il 128 è chiuso: dev-zf `50dc543`; dev-core ha in più `f8aed16`, i tre avvisi zig di `appTray*`: unirlo) · Esecuzione: Sonnet, sforzo alto · Ramo: dev-zt, in `-z-\.claude\worktrees\z-t`
 
 ## Obiettivo
 `dev-zt` contiene `dev-core` e `--prova-avvio` scrive nel registro di [z]t anche «prova avvio: primo frame», il
