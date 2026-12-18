@@ -179,8 +179,8 @@ constexpr float WINDOW_W = ZF_WINDOW_W, WINDOW_H = ZF_WINDOW_H;
 constexpr float WINDOW_MIN_W = ZF_WINDOW_MIN_W, WINDOW_MIN_H = ZF_WINDOW_MIN_H;
 constexpr float ICON_FONT = 1.15f; // font delle icone (⚙, ←, ×…): un po' più grande del testo, come nelle app di Windows
 constexpr float LINE_GAP = 3;      // interlinea del testo su più righe (tooltip, testo nell'anteprima)
-constexpr float LIST_ICON = 16;    // icone della shell in lista, barra laterale e menu (arrotondate alla scala DPI)
-constexpr float BIG_ICON = 32;     // l'icona grande della shell (iconBigForKey): l'intestazione di un pannello (arrotondata alla scala DPI)
+constexpr float LIST_ICON = 16;    // icone della shell in lista, barra laterale e menu (con px(), come ogni misura)
+constexpr float BIG_ICON = 32;     // l'icona grande della shell (iconBigForKey): l'intestazione di un pannello (con px())
 constexpr float BIG_ICON_MAX = 64; // lato massimo dell'icona grande: la shell la dà a 48 px, oltre si ingrandirebbe troppo
 // Segnaposto delle icone in lista (prima che arrivi l'icona vera), in frazioni del lato dell'icona:
 // cartella = linguetta (da PH_TAB_Y, larga PH_TAB_W, alta PH_TAB_H) più corpo (da PH_BODY_Y, largo
@@ -241,7 +241,7 @@ constexpr float DRAG_SCROLL = 0.35f; // trascinando: scorrimento automatico vici
 // mouse va oltre il bordo, fino a questo multiplo
 constexpr float MARQUEE_SCROLL_MAX = 6;
 // Lavoro in background
-constexpr int SAVE_RETRY = 20, SAVE_TRIES = 5; // file dei dati: un'altra finestra lo sta leggendo, la rinomina si riprova (ms, volte); in [z]f anche la lettura di profili.txt che non si apre
+constexpr int SAVE_RETRY = 20, SAVE_TRIES = 5; // file dei dati: un'altra finestra lo sta leggendo, la rinomina si riprova (ms, volte); vale anche per le letture riprovate (readDataRetry)
 // Appunti aperti da un altro programma (rdpclip, un gestore degli appunti): i thread che scrivono e
 // leggono il testo (text.cpp) riprovano ogni CLIP_RETRY, per al massimo CLIP_WAIT_MAX, come fanno
 // Windows Forms e WPF (10 volte, 100 ms)

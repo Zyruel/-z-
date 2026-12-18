@@ -40,7 +40,7 @@ static std::wstring zfDataPath(const wchar_t* name) {
 // riscrive il file da quello che legge (in [z]f profili.txt) non deve prendere un pezzo per il tutto
 static bool readDataLines(const wchar_t* name, std::vector<std::wstring>& out, bool* whole = nullptr) {
     std::wstring fp = zfDataPath(name);
-    if (fp.empty()) return false;
+    if (fp.empty()) { SetLastError(ERROR_PATH_NOT_FOUND); return false; } // senza cartella dei dati non c'è niente da leggere né da riprovare
     HANDLE h = CreateFileW(fp.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING, 0, nullptr);
     if (h == INVALID_HANDLE_VALUE) return false;
     std::string data;
@@ -77,14 +77,13 @@ static bool readDataLines(const wchar_t* name, std::vector<std::wstring>& out, b
 // vuoto" cancellerebbero i dati dell'utente alla scrittura dopo. Vero se letto o se il file non c'è (niente
 // da riprovare); falso se c'è e non si apre, o, con needWhole, se si legge solo in parte: out resta vuoto,
 // *err è il codice dell'ultimo tentativo e *tries quanti ne sono falliti (chi vuole li scrive nel registro)
-static bool readDataRetry(const wchar_t* name, std::vector<std::wstring>& out, bool needWhole = false, DWORD* err = nullptr, int* tries = nullptr) {
+[[maybe_unused]] static bool readDataRetry(const wchar_t* name, std::vector<std::wstring>& out, bool needWhole = false, DWORD* err = nullptr, int* tries = nullptr) {
     int failed = 0;
     DWORD last = 0;
     bool ok = false;
     for (int t = 0; t < ui::SAVE_TRIES && !ok; t++) {
         out.clear();
         bool whole = true;
-        SetLastError(ERROR_PATH_NOT_FOUND); // percorso dei dati vuoto: readDataLines non imposta niente, e non c'è niente da riprovare
         if (readDataLines(name, out, &whole)) {
             if (whole || !needWhole) { ok = true; break; }
             last = ERROR_FILE_TOO_LARGE; // letto solo in parte: non vale
