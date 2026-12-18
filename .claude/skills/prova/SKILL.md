@@ -413,6 +413,9 @@ altri script di `prove\` (sezione 3) e le voci normali del registro (sezione 6).
   fino all'uscita (solo nomi di modulo e offset: per le funzioni di [z]f si ricompila con
   `LINK='/MAP:build\z-f-dev.map' cmd //c '.\build.bat z-f dev'` e si cercano gli offset nel .map,
   base `0x140000000`).
+- `winhttp-giri.cpp <url> [giri] [proxy|senza] [nuova|unica] [riprova]`: una GET WinHTTP ripetuta
+  contro il server di prova degli aggiornamenti, con la sequenza di `httpGet`; dice quale chiamata
+  fallisce e con che codice (12030). Si compila con `build.bat prova prove\winhttp-giri.cpp winhttp.lib`.
 - `tema-avvio.cpp [volte] [exe] [opzione]`: il tema all'avvio, a schermo. Avvia z-f-dev in una
   finestra separata e scrive i cambi di colore di quattro punti della finestra (letti dallo schermo
   ogni 6 ms circa) col tempo dall'avvio; il tema lo decide `%APPDATA%\z-f-dev\impostazioni.txt`.

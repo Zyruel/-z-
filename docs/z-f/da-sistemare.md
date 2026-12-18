@@ -51,16 +51,6 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
   - `SidebarRow::rightText` è una `std::wstring` costruita per ogni unità a ogni frame (il frame
     misurato è uguale a prima).
 
-- [ ] **Un crash alla chiusura del processo principale** (trovato provando il prompt 094; c'era già
-  prima). z-f-dev avviato senza argomenti, con `schede.txt` di prova, e chiuso per PID (`taskkill`
-  senza `/F`) scrive `z-f-crash.txt`: eccezione 0xC0000005 a `+ 0x1EA4E` dell'exe, dopo "chiusura:
-  file salvati" nel registro. Due volte su tre il 12/12: con la build di `dev-zf` prima del 094
-  (commit `9c31301`) e con quella del 094, allo stesso indirizzo. Le finestre aperte con
-  `--new-window` (processi non principali) si sono chiuse senza errori in 12 prove. La mappa della
-  build (`LINK=/MAP`) mette l'indirizzo in `std::unordered_map<uint64_t, DirSize>::try_emplace`
-  (+0x9e), la cache di `dirsize.cpp`: Deduzione, un thread delle dimensioni che scrive nella cache
-  mentre l'uscita del processo la distrugge. Da fare: `/zw:fix`, con `uscita-prova.cpp` per le pile.
-
 - [ ] **La fine dell'intestazione di un gruppo in Elenco ricopia i margini del nome** (trovato da
   `/controllo` nel prompt 080, dubbio): `tableGroupHeadsDraw` (`core/table-rows.cpp`) toglie
   `GAP_XS + GAP_S` come fa `listParts` (`app.cpp`) per il nome in una colonna. C'era già, tutto in
@@ -88,16 +78,6 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
     `drawTooltip`, `drawOptions`, `drawCrumbs`; `shortcutFor` al posto di `shortcutsOf` in sei
     tooltip; `MenuItem::icon` 3 e 4 senza nome; lock tenuto in `dsEachDir`.
 
-- [ ] **Il controllo degli aggiornamenti col server di prova a volte finisce con "errore di rete
-  12030"** (visto da Claude il 10/12 nelle prove del prompt 070, z-f-dev MSVC, con
-  `prove\aggiornamenti-casi.py … --giri=20`): 4 su 20 con una pagina sola, 2 su 20 con il codice di
-  prima del 070, circa 5 su 45 a due pagine. C'era già prima, le pagine non c'entrano. Il server
-  accetta la connessione, risponde, e dopo non riceve niente; nel registro manca "pagine chieste",
-  quindi fallisce la lettura della prima pagina. Esclusa la finestra della prova prima ancora in
-  chiusura (lo script la aspetta). Con GitHub non visto (2 controlli): forse è il server di prova
-  (la chiusura con `shutdown`, già sospettata per il 12030 nel suo commento). L'esito è un errore
-  senza avviso, e il controllo si rifà all'ora dopo. Da capire con un client WinHTTP a parte contro
-  il server di prova, poi correggere il server o `httpGet`.
 - [ ] **`finestre-prova.py`: tasti e catture senza la finestra davanti** (chiusura del prompt 068):
   nel 068 una finestra di Windows davanti a tutto impediva le prove con la tastiera, e le prove del
   menu, dei profili, degli avvisi e del launcher sono state fatte con uno script scritto lì
@@ -122,10 +102,19 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
   Rifatto a mano nel 062 (WinSxS, Dimensione, miniature: 16 aperture lette dall'immagine). F12 si
   può aprire con `PostMessage(WM_KEYDOWN, VK_F12)` alla finestra di prova, anche senza il primo
   piano e senza tastiera vera: va bene anche quando c'è una finestra di Windows davanti.
+- [ ] **12030 negli aggiornamenti: la ripetizione non è provata con la prova che lo mostrava** (gruppo D,
+  18/12): `httpGet` ripete una volta la GET che finisce con 12030 prima della risposta. Con il client a parte
+  (`prove\winhttp-giri.cpp` contro un server Python come quello di prova, 4000 GET) l'errore usciva in 0,1–0,4
+  su cento e con la ripetizione mai; ma `aggiornamenti-casi.py … --giri=20` lo mostrava molto più spesso (4 su 20),
+  forse perché lì il client è un processo appena avviato. Da fare: `aggiornamenti-casi.py` con una build
+  di prova a versione bassa e `--giri=20`, e se esce ancora, capire la differenza con il client a parte.
 - [ ] **Chiusa l'ultima finestra, il processo non finisce entro 5 s** (visto da Claude il 10/12 nelle
   misure del prompt 061, `finestre-prova.py giri 10`, z-f-dev con `--new-window`: "processo finito
   NO" con la build di prima del 061 e con quella nuova; la prima va chiusa per PID, la nuova finisce
-  da sola più tardi). Da capire cosa lo tiene vivo con
+  da sola più tardi). Gruppo D, 18/12: con la correzione del crash (la `wWinMain` esce con `ExitProcess`) un giro da 10
+  è finito ("processo finito OK") e 25 chiusure con `--new-window` sono finite tutte in ~120 ms; Deduzione: lo teneva vivo
+  un distruttore degli statici. Da riprovare con `finestre-prova.py giri 10` due o tre volte (vuole il PC fermo da 20 s) e,
+  se è sempre OK, chiudere. Se torna, `prove\uscita-prova.cpp` (pile dei thread dopo la chiusura). Prima da capire cosa lo tiene vivo con
   `prove\uscita-prova.cpp` (pile dei thread dopo la chiusura), poi correggere.
 - [ ] **Icona ferma ad aspettare Explorer: l'opzione dice «già accesa»** (gruppo C, 18/12, dubbio): finiti
   i tentativi il processo `--icona` resta vivo anche senza icona (deciso il 10/12); `iconStart`
