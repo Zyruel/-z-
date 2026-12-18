@@ -976,12 +976,18 @@ static void gotoComplete() {
 }
 
 // --- input: true se l'evento è del pannello ----------------------------------------------------
+// Un Invio aspetta l'esito: un altro tasto lo annulla (DESIGN §7), anche con Alt (alt: da WM_SYSKEYDOWN,
+// prima di ogni altra cosa: Alt+lettera, Alt+F4 e F10 non arrivano a gotoKey). Non i modificatori da
+// soli, né F12 (il pannello dei tempi resta raggiungibile), né Invio senza Alt, che è quello in attesa
+static void gotoWaitKey(WPARAM vk, bool alt) {
+    if (!GT.open || !GT.ex.wait) return;
+    if ((alt || vk != VK_RETURN) && vk != VK_F12 && !keyIsModifier(vk)) gotoWaitCancel();
+}
+
 static bool gotoKey(WPARAM vk, bool ctrl, bool shift) {
     if (!GT.open) return false;
-    if (GT.ex.wait) { // un Invio aspetta l'esito: Esc lo annulla (e basta), un altro tasto (non un modificatore) pure
-        if (vk == VK_ESCAPE) { gotoWaitCancel(); return true; }
-        if (vk != VK_RETURN && vk != VK_F12 && vk != VK_SHIFT && vk != VK_CONTROL && vk != VK_MENU) gotoWaitCancel();
-    }
+    if (GT.ex.wait && vk == VK_ESCAPE) { gotoWaitCancel(); return true; } // Esc annulla l'attesa, e basta
+    gotoWaitKey(vk, false);
     int n = (int)GT.res.size();
     switch (vk) {
     case VK_F12: return false; // il pannello dei tempi resta raggiungibile

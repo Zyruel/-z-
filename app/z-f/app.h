@@ -578,6 +578,12 @@ static bool tabDragUp();                  // tabdrag.cpp: tasto rilasciato (true
 static bool tabDragEnd(bool commit);      // tabdrag.cpp: fine (commit: si rilascia dove si è); Esc e perdita del mouse annullano
 static void drawTabDrag(double dt);       // tabdrag.cpp: linea d'inserimento, guide, cartellino
 
+// Un modificatore premuto da solo (anche il tasto Windows, che porta Win+Maiusc+S e simili): non è un
+// tasto che annulla l'attesa di "Vai a" o il menu della shell che si costruisce
+static inline bool keyIsModifier(WPARAM vk) {
+    return vk == VK_SHIFT || vk == VK_CONTROL || vk == VK_MENU || vk == VK_LWIN || vk == VK_RWIN;
+}
+
 static inline bool gridView() { return A.zoom >= ZOOM_ICONS; }
 static inline bool listView() { return A.zoom == ZOOM_LIST; }
 // Le linee della lista per il motore (core/table-rows.cpp), con l'asse della vista di adesso (Elenco
@@ -626,6 +632,7 @@ static void stopWatch(HANDLE* thread = nullptr);                                
 static bool watchingPath(const std::wstring& path);                                    // watch.cpp
 static void watchCheck(const struct Listing* l);                                       // watch.cpp
 static bool insidePath(const std::wstring& child, const std::wstring& dir);            // fileops.cpp
+static const wchar_t* leafOf(const std::wstring& p);                                   // fileops.cpp: l'ultimo nome del percorso
 static void requestRefresh();                     // watch.cpp
 static void watchTimerStop();                     // watch.cpp
 static bool samePath(const std::wstring& a, const std::wstring& b); // sidebar.cpp

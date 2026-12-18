@@ -372,7 +372,8 @@ Preferiti ˅ │[←][→][↑]… › Projects [☆]│[←][→][↑] … › 
     "Non disponibile dentro un archivio zip". Un trascinamento sopra lo zip non ha destinazione
     (divieto);
   - aprire, copiare e trascinare usano copie estratte su un thread: se l'estrazione supera
-    `LOADING_AFTER`, l'avviso informativo "Estrazione dall'archivio…" resta finché finisce;
+    `LOADING_AFTER`, l'avviso informativo "Estrazione dall'archivio…" resta finché finisce, nel
+    riquadro che l'ha chiesta (con estrazioni in più riquadri, in ognuno);
     - Copia dà "Estratto e copiato: foto.jpg" / "Estratti e copiati 3 elementi"; un errore dice cosa
       e perché ("Impossibile estrarre a.txt: è danneggiato (e altri 2)");
     - il trascinamento parte quando i file ci sono, col tasto ancora premuto, ed è sempre una copia;
@@ -384,7 +385,7 @@ Preferiti ˅ │[←][→][↑]… › Projects [☆]│[←][→][↑] … › 
   - parte trascinando da qualsiasi punto della lista, **nome compreso**, tranne icona e nome di una
     voce **già selezionata**, da dove parte il trascinamento dei file (per trascinare un file non
     selezionato prima lo si clicca). Comincia oltre la soglia di trascinamento di Windows: prima è
-    un clic normale, che vale subito;
+    un clic normale, che vale subito (Esc prima del rilascio lo disfa, più sotto);
   - prende le righe che tocca in altezza e le seleziona mentre si muove. Senza tasti sostituisce la
     selezione, Ctrl alterna le righe toccate, Shift le aggiunge. Alla fine il cursore è sulla riga
     del mouse e l'ancora su quella di partenza;
@@ -393,7 +394,9 @@ Preferiti ˅ │[←][→][↑]… › Projects [☆]│[←][→][↑] … › 
   - vicino ai bordi (una riga) o oltre la lista scorre di `DRAG_SCROLL` righe a passo, più veloce
     quanto più il mouse è lontano, fino a `MARQUEE_SCROLL_MAX` volte. Il punto di partenza resta
     attaccato alla sua riga;
-  - Esc lo annulla e rimette la selezione di prima del clic;
+  - Esc lo annulla e rimette la selezione di prima del clic, anche se non è ancora partito (tasto
+    premuto, mouse fermo): allora al rilascio non vale nemmeno il clic sulla destinazione di un
+    collegamento o sull'intestazione di un gruppo;
   - una ricarica della stessa cartella (un file arrivato da fuori) non lo chiude: la selezione di
     prima del clic si ritrova per nome e il rettangolo continua dalla voce dove era partito, anche
     se prima arrivano o spariscono voci (o un totale sposta le voci tra i gruppi). Dallo spazio
@@ -404,7 +407,8 @@ Preferiti ˅ │[←][→][↑]… › Projects [☆]│[←][→][↑] … › 
     Dettagli o Icone (Ctrl+rotellina col tasto premuto): le linee cambiano asse e il punto di
     partenza non ha più dove stare;
   - durante il rettangolo gli altri ingressi non fanno niente, tranne la rotellina, che scorre la
-    lista, e Ctrl+rotellina, che cambia lo zoom: servono ad allungarlo oltre la parte visibile;
+    sua lista, e Ctrl+rotellina, che ne cambia lo zoom, ovunque sia il mouse (anche sopra la barra
+    laterale, l'anteprima o un altro riquadro): servono ad allungarlo oltre la parte visibile;
   - se finisce col tasto ancora premuto (Esc, un'altra cartella, il cambio di vista), fino al
     rilascio niente hover e niente tooltip;
   - clic sullo spazio vuoto sotto le righe, senza trascinare: toglie la selezione (il cursore resta).
@@ -1207,7 +1211,8 @@ Preferiti ˅ │[←][→][↑]… › Projects [☆]│[←][→][↑] … › 
   - **Invio con la verifica in corso** (stesso testo, stesso Invio, stesso risultato): non fa niente
     subito, aspetta l'esito e poi lancia (se la scelta era la prima voce e c'è "Esegui") o apre la voce
     scelta; Ctrl+Invio e clic uguale. Dopo `LOADING_AFTER` un anello a destra della voce attiva dice che si
-    aspetta; Esc annulla l'attesa (e basta), come un altro tasto o il testo che cambia. Oltre
+    aspetta; Esc annulla l'attesa (e basta), come un altro tasto (anche Alt+tasto; non F12 né i
+    modificatori da soli, anche il tasto Windows) o il testo che cambia. Oltre
     `GOTO_RUN_WAIT_MAX` (1,5 s, un server che non risponde) apre la voce senza "Esegui";
   - i nomi senza percorso si cercano nella cartella aperta, poi nel PATH e tra i programmi registrati;
     con un percorso il file deve esistere com'è scritto. Il programma parte con la cartella aperta come
@@ -1267,13 +1272,18 @@ Mouse e tastiera di base e i tooltip in `docs/core/DESIGN.md` §8; qui i gesti e
 ### Tastiera
 - **Eccezione alla scorciatoia per ogni comando:** il menu del filtro di una colonna si apre solo col mouse (l'imbuto
   nell'intestazione); da tastiera Esc toglie i filtri.
-- **Esc toglie un livello alla volta:** scheda (anche solo premuta), rettangolo, colonna, bordo,
-  preferito o cursore della barra di scorrimento trascinato (si torna a prima), conferma sul posto
+- **Eccezione ai modificatori esatti:** Ctrl+Maiusc con +, − o 0 vale come Ctrl. Dove il + vuole
+  Maiusc (sul tasto =) Ctrl++ è Ctrl+Maiusc+=, e i tre tasti della dimensione del testo rispondono
+  allo stesso modo.
+- **Esc toglie un livello alla volta:** gesto in corso (si torna a prima), conferma sul posto
   (cestino o profilo) → menu → modifica in corso → filtro per nome → filtri delle colonne →
-  selezione → (nell'anteprima) la tastiera torna alla lista. Nel testo dell'anteprima: selezione
-  del testo → la tastiera torna alla lista. Nei pannelli
-  con una ricerca (opzioni, "Vai a"): prima svuota la ricerca, poi chiude; in "Vai a" un Invio che
-  aspetta l'esito della verifica si annulla prima di tutto, e basta.
+  selezione → (nell'anteprima) la tastiera torna alla lista.
+  - I gesti: scheda (anche solo premuta), rettangolo (anche solo premuto), colonna, bordo, preferito
+    o cursore della barra di scorrimento trascinato, file premuto (anche durante l'estrazione da uno
+    zip; col tasto destro il rilascio non apre il menu).
+  - Nel testo dell'anteprima: selezione del testo → la tastiera torna alla lista. Nei pannelli con
+    una ricerca (opzioni, "Vai a"): prima svuota la ricerca, poi chiude; in "Vai a" un Invio che
+    aspetta l'esito della verifica si annulla prima di tutto, e basta.
 - **Indietro e Avanti ritrovano la voce:** ogni passo della cronologia ricorda la voce sotto il
   cursore lasciando la cartella, e tornandoci il cursore è lì (e la lista scorre fino a lei), da
   qualunque salto si torni (Su, preferito, "Vai a", una cartella aperta). Se la voce non c'è più, il

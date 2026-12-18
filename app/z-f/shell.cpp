@@ -596,6 +596,16 @@ static void shellVerbPath(const char* verb, const std::wstring& path, const std:
     smSend(r, L"Windows è ancora occupato con un altro comando");
 }
 
+// Il codice di un HRESULT per un avviso: un errore di Windows col suo numero, come gli altri avvisi;
+// gli altri (COM, la shell) in esadecimale
+static std::wstring hrCodeText(HRESULT hr) {
+    wchar_t code[32];
+    if (HRESULT_FACILITY(hr) == FACILITY_WIN32) _snwprintf(code, 31, L"%lu", (unsigned long)HRESULT_CODE(hr));
+    else _snwprintf(code, 31, L"0x%08lX", (unsigned long)hr);
+    code[31] = 0;
+    return code;
+}
+
 // Un comando della shell senza menu che non è partito (la shell non ha trovato le voci): cosa e
 // perché, perché altrimenti non comparirebbe niente
 static void smVerbFailed(const SmRes* r) {
@@ -606,12 +616,8 @@ static void smVerbFailed(const SmRes* r) {
                    : !strcmp(v, "copy")       ? L"Impossibile copiare "
                    : !strcmp(v, "cut")        ? L"Impossibile tagliare "
                                               : L"Impossibile eseguire il comando su ";
-    wchar_t code[32];
-    if (HRESULT_FACILITY(r->verbErr) == FACILITY_WIN32) _snwprintf(code, 31, L"%lu", (unsigned long)HRESULT_CODE(r->verbErr));
-    else _snwprintf(code, 31, L"0x%08lX", (unsigned long)r->verbErr);
-    code[31] = 0;
     DWORD e = HRESULT_FACILITY(r->verbErr) == FACILITY_WIN32 ? (DWORD)HRESULT_CODE(r->verbErr) : 0;
-    notice(t + r->what + L": " + errWhy(e) + L" (codice " + code + L")", false);
+    notice(t + r->what + L": " + errWhy(e) + L" (codice " + hrCodeText(r->verbErr) + L")", false);
 }
 
 // Fine di un menu o di un comando (WM_APP_SHELLMENU): le voci che fa [z]f, con i percorsi del
@@ -752,7 +758,11 @@ static void openRun(std::unique_ptr<std::wstring> p) {
 // ShellExecuteW può aspettare la shell, quindi su un thread
 static void shellOpenStart(const std::wstring& path) {
     std::unique_ptr<std::wstring> p(new std::wstring(path));
-    if (!workStart<openRun>(p)) workStartFailed(L"Impossibile aprire");
+    // Prima di workStart: dopo, GetLastError deve restare quello. Di un file il nome (il percorso intero
+    // non sta nella barra), di un indirizzo tutto
+    const bool file = path.size() > 2 && (path[1] == L':' || (path[0] == L'\\' && path[1] == L'\\'));
+    const std::wstring failText = std::wstring(L"Impossibile aprire ") + (file ? leafOf(path) : path.c_str());
+    if (!workStart<openRun>(p)) workStartFailed(failText.c_str());
 }
 
 // Apri con: il verbo "openas" sul thread del menu, non SHOpenWithDialog sul thread UI, che è modale

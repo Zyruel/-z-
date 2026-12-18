@@ -14,7 +14,13 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
 
 ## Da decidere
 
-Nessuna voce (18/12: le tre del gruppo F sono decise, D-033, D-034, D-035).
+- [ ] **Esc su un file premuto e non trascinato: il cursore resta spostato** (controllo delle correzioni
+  prima della 1.0.0-beta.15, 18/12, dubbio). Premuto sul nome di una voce non selezionata (il rettangolo
+  armato, `mqCancel`), Esc prima del rilascio rimette selezione e cursore di prima. Premuto su icona o nome
+  di una voce già selezionata (il trascinamento armato, `dragCancelArmed`), la selezione non cambia ma il
+  cursore resta sulla voce premuta (`A.sel = r` alla pressione, `input.cpp`). Due strade:
+  `dragCancelArmed` rimette anche il cursore di prima (come il rettangolo), oppure si lascia così (la
+  selezione è già quella di prima) e il DESIGN §7, "Rettangolo", lo dice.
 
 ## Da correggere
 

@@ -11,6 +11,29 @@ schermo (`/prove-schermo`) o con gli script. Le voci vecchie si segnano quando u
 le incontra. Le idee per dopo sono in `docs/z-f/idee.md`, le piccole cose da sistemare in
 `docs/z-f/da-sistemare.md`; le versioni vecchie sono in `build\` (`z-f-0.N.exe`).
 
+## Correzioni prima della 1.0.0-beta.15 (z-f-dev, dicembre 2026)
+
+Provato il 18/12 da Claude con messaggi alla finestra (PC in uso, niente schermo): Esc con la pressione
+sulla destinazione di un collegamento non la apre e rimette la selezione (il clic di controllo la apre);
+destro premuto, Esc, rilascio: nessun menu; rotellina durante il rettangolo col mouse sulla barra
+laterale: scorre la lista; destro su ▯ e sul pulsante dei profili con due riquadri, anche con un menu
+aperto: il riquadro attivo resta; lo stesso col tasto laterale Indietro su ▯ e sui profili (nella lista
+del riquadro non attivo invece lo attiva). Restano le prove col mouse vero, a PC libero.
+
+- [ ] Due riquadri, il destro non attivo su una cartella di prova (anche nell'anteprima di una sua
+  sottocartella): file trascinati da Esplora file sul riquadro non attivo. A copia finita l'avviso è
+  nella sua barra, non in quella del riquadro attivo; con la sottocartella in anteprima su
+  `\\127.0.0.1\c$\…` l'anteprima si rilegge.
+- [ ] Trascinamento col tasto destro di un file da uno zip con un file grande (qualche centinaio di
+  MB, l'estrazione dura): durante l'estrazione un clic sinistro su un'altra scheda non fa niente; Esc
+  ferma l'estrazione e al rilascio del destro non si apre nessun menu.
+- [ ] Due riquadri, uno zip con un file grande in ognuno: "Copia" in uno, F6, "Copia" nell'altro.
+  «Estrazione dall'archivio…» compare in tutti e due e sparisce da ognuno quando finisce la sua.
+- [ ] Con z-f-dev acceso e `z-f-dev.exe --icona`, carattere più grande nelle opzioni: il clic
+  sull'icona (`prove\icona-prova.py clic`) apre il menu col carattere della finestra.
+- [ ] Due riquadri, copia lunga nel primo, F6, × sulla finestra (si nasconde): a copia finita la
+  finestra si chiude, e alla riapertura (`schede.txt`) il riquadro attivo è il secondo.
+
 ## Contorni a 1 px dal 200% (ciclo di correzioni, gruppo B, z-f-dev, dicembre 2026)
 
 Provato il 18/12 da Claude con messaggi alla finestra e `--scala=2`: il contorno del cursore della lista

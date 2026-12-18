@@ -788,12 +788,31 @@ static void fileJobRun(std::unique_ptr<FileJob> own) {
     workPost<WM_APP_FILEOP>(j->hwnd, own.release());
 }
 
-// Non partito: j resta a chi chiama, false
+// Che cosa si annulla o si ripete, per gli avvisi (UndoWhat)
+static const wchar_t* const kUndoNoun[UW_COUNT] = { L"lo spostamento", L"la copia", L"l'eliminazione", L"la rinomina",
+                                                    L"la creazione", L"il collegamento", L"la creazione" };
+
+// L'avviso di un lavoro che non parte: che cosa e dove (DESIGN §7, "Avvisi"), come dicono gli esiti
+static std::wstring fileJobFailText(const FileJob* j) {
+    switch (j->kind) {
+    case J_COPY:  return L"Impossibile copiare in " + j->destName;
+    case J_MOVE:  return L"Impossibile spostare in " + j->destName;
+    case J_PASTE: return L"Impossibile incollare in " + j->destName;
+    case J_RECYCLE:
+        return L"Impossibile spostare nel Cestino " +
+               (j->src.size() == 1 ? std::wstring(leafOf(j->src[0])) : std::to_wstring(j->src.size()) + L" elementi");
+    default: return std::wstring(j->redo ? L"Impossibile ripetere " : L"Impossibile annullare ") + kUndoNoun[j->op.what];
+    }
+}
+
+// Non partito: j resta a chi chiama, false. Il riquadro è quello attivo, se chi chiama non ne ha dato
+// un altro (fileTransfer: quello del rilascio)
 static bool fileJobStart(std::unique_ptr<FileJob>& j) {
     j->hwnd = A.hwnd;
-    j->pane = paneActiveId();
+    if (!j->pane) j->pane = paneActiveId();
     int kind = j->kind;
-    if (!workStart<fileJobRun>(j)) { workStartFailed(L"Impossibile avviare l'operazione"); return false; }
+    const std::wstring failText = fileJobFailText(j.get()); // prima di workStart: dopo, GetLastError deve restare quello
+    if (!workStart<fileJobRun>(j)) { workStartFailed(failText.c_str()); return false; }
     if (kind == J_INVERT) UH.busy = true;
     else UH.running++;
     return true;
@@ -832,10 +851,12 @@ static bool selMarkSameList(const std::wstring& a, const std::wstring& b) {
     return n != std::wstring::npos && b.size() > n && a.compare(0, n + 1, b, 0, n + 1) == 0;
 }
 
-// Rilascio di file veri: copia o sposta con l'esito di ogni elemento
-static bool fileTransfer(bool move, const std::vector<std::wstring>& src, const std::wstring& dest, const std::wstring& destName, bool notify) {
+// Rilascio di file veri: copia o sposta con l'esito di ogni elemento. pane: il riquadro del rilascio
+// (dropToShell, che chiama da dentro il suo PaneOn)
+static bool fileTransfer(bool move, const std::vector<std::wstring>& src, const std::wstring& dest, const std::wstring& destName, bool notify, uint32_t pane) {
     if (!oleReady()) return false;
     auto j = std::make_unique<FileJob>();
+    j->pane = pane;
     j->kind = move ? J_MOVE : J_COPY;
     j->src = src;
     j->dest = dest;
@@ -921,11 +942,9 @@ static void transferNotice(DWORD fx, bool ok, bool cancelled, bool notify, int d
 
 // Esito di un annullamento o di una ripetizione: cosa è stato fatto, dove, e cosa no
 static void invertNotice(const FileJob* j) {
-    static const wchar_t* noun[UW_COUNT] = { L"lo spostamento", L"la copia", L"l'eliminazione", L"la rinomina",
-                                             L"la creazione", L"il collegamento", L"la creazione" };
     static const bool fem[UW_COUNT] = { false, true, true, true, true, false, true };
     int w = j->op.what;
-    std::wstring head = std::wstring(j->redo ? (fem[w] ? L"Ripetuta " : L"Ripetuto ") : (fem[w] ? L"Annullata " : L"Annullato ")) + noun[w];
+    std::wstring head = std::wstring(j->redo ? (fem[w] ? L"Ripetuta " : L"Ripetuto ") : (fem[w] ? L"Annullata " : L"Annullato ")) + kUndoNoun[w];
     std::wstring why;
     if (!j->fails.empty()) {
         why = j->fails[0];
@@ -933,7 +952,7 @@ static void invertNotice(const FileJob* j) {
         if (!j->left.items.empty()) why += L"; si può riprovare";
     }
     if (j->done == 0) {
-        std::wstring t = std::wstring(j->redo ? L"Impossibile ripetere " : L"Impossibile annullare ") + noun[w];
+        std::wstring t = fileJobFailText(j); // lo stesso di un annullamento che non parte
         notice(why.empty() ? t : t + L": " + why, false);
         return;
     }
@@ -1002,7 +1021,9 @@ static bool closeDeferred() {
     return true;
 }
 
-// Dopo ogni operazione finita: se la finestra aspettava di chiudersi ed è l'ultima, si chiude
+// Dopo ogni operazione finita: se la finestra aspettava di chiudersi ed è l'ultima, si chiude. Fuori da
+// ogni PaneOn (lo chiamano i gestori degli esiti, in input.cpp, e onShellMenu): la chiusura salva schede.txt, che deve
+// vedere attivo il riquadro attivo vero
 static void closeIfIdle() {
     if (A.closePending && !UH.running && !UH.busy && !shellMenuBusy()) DestroyWindow(A.hwnd);
 }
@@ -1175,7 +1196,6 @@ static void onFileJob(FileJob* j) {
     }
     delete j;
     A.dirty = true;
-    closeIfIdle();
 }
 
 // --- rinomina, nuova cartella, nuovo file: chiamate dirette, l'esito è certo ----------------
@@ -1219,23 +1239,27 @@ static void fsRun(std::unique_ptr<FsJob> own) {
     workPost<WM_APP_FSDONE>(j->hwnd, own.release(), err);
 }
 
+// L'avviso di un'operazione non riuscita o non partita: cosa e dove (DESIGN §7, "Avvisi"), perché intanto
+// si può essere passati a un'altra cartella
+static std::wstring fsFailText(const FsJob* j) {
+    return j->op == FS_RENAME ? L"Impossibile rinominare " + std::wstring(leafOf(j->a)) + L" in " + j->name + L", in " + tabTitleFor(parentPath(j->a))
+                              : (j->op == FS_MKFILE ? L"Impossibile creare il file " : L"Impossibile creare la cartella ") + j->name +
+                                    L" in " + tabTitleFor(parentPath(j->a));
+}
+
 static void fsStart(int op, const std::wstring& a, const std::wstring& b, const std::wstring& name, bool merge) {
     std::unique_ptr<FsJob> j(new FsJob{ A.hwnd, op, a, b, name, merge });
     j->pane = paneActiveId();
+    const std::wstring failText = fsFailText(j.get()); // prima di workStart: dopo, GetLastError deve restare quello
     if (workStart<fsRun>(j)) UH.running++;
-    else workStartFailed(L"Impossibile avviare l'operazione");
+    else workStartFailed(failText.c_str());
 }
 
 static void onFsDone(DWORD err, FsJob* j) {
     UH.running--;
     PaneOn on(paneIndex(j->pane)); // l'esito è del riquadro che ha chiesto l'operazione
     if (err) {
-        // Cosa e dove (DESIGN §7, "Avvisi"): intanto si può essere passati a un'altra cartella
-        std::wstring what = j->op == FS_RENAME ? L"Impossibile rinominare " + std::wstring(leafOf(j->a)) + L" in " + j->name +
-                                                     L", in " + tabTitleFor(parentPath(j->a))
-                          : (j->op == FS_MKFILE ? L"Impossibile creare il file " : L"Impossibile creare la cartella ") + j->name +
-                                L" in " + tabTitleFor(parentPath(j->a));
-        notice(what + L": " + errWhy(err) + L" (codice " + std::to_wstring(err) + L")", false);
+        notice(fsFailText(j) + L": " + errWhy(err) + L" (codice " + std::to_wstring(err) + L")", false);
     } else {
         UndoOp op;
         UndoItem it;
@@ -1279,5 +1303,4 @@ static void onFsDone(DWORD err, FsJob* j) {
     }
     delete j;
     A.dirty = true;
-    closeIfIdle();
 }

@@ -171,7 +171,9 @@ Dall'app: `menuChar` (da `WM_CHAR`), `menuInsert` (anche per gli appunti: `WM_AP
 `appMenuQuery()`, dopo ogni cambio del testo e prima di scegliere le voci che restano (riordinare o
 aggiungere voci, anche i vettori paralleli); l'app lo definisce, vuoto se non le serve. Un Ctrl+X
 rifiutato dagli appunti rimette il testo come per ogni casella (`WM_APP_CLIPSET`, `onClipSet` in
-[z]f), poi `menuQueryChanged`. Il mouse che non è su una voce attiva (la casella, una voce spenta, fuori
+[z]f), poi `menuQueryChanged`.
+
+Il mouse che non è su una voce attiva (la casella, una voce spenta, fuori
 dal menu) non deve togliere `hot`: è del codice del mouse dell'app. Anche il confronto «il menu
 scorre» di un'app con la ricerca è `visible < menuCount()`, non `items.size()`.
 
@@ -497,7 +499,7 @@ avviso e F12: se un file di `core/` usa qualcosa di [z]f, non compila.
   alle prove: `prove\dev.bat --scala=1.75`, con le foto di `prove\riferimento.py` (come si usa lo dice la sua intestazione).
 - **Prove ripetibili** in `prove\` (avvio, tema all'avvio, istanza unica, dialoghi, appunti, zip,
   collegamenti, file solo online…), citate nelle aree che le usano; come si usano lo dice la skill `/prova`.
-- **Check-up del 18/12/2026** (prompt 113): le misure di riferimento delle aree più usate rifatte
+- **Check-up del 18/12/2026:** le misure di riferimento delle aree più usate rifatte
   sul ramo `dev-zf` (015e72d, `z-f-dev` MSVC, 100%, PC fermo, AMD Ryzen 9 7900, RTX 5070 Ti),
   stesso programma e stesso modo della misura scritta. Soglia di segnalazione: oltre il 10% sul valore
   scritto, ripetendo la misura se è rumorosa.
@@ -532,9 +534,8 @@ avviso e F12: se un file di `core/` usa qualcosa di [z]f, non compila.
     schermata di `griglia-prova.py` ora è fatta di cartelle), WinSxS e `C:\` (conta delle dimensioni, 6 s e
     14,4 s), la memoria a [z]f ridotto a icona, le misure di F12 dell'anteprima di immagini e testo in
     finestra, i 15 minuti a riposo (qui 3).
-  - **`vai-a-misura.cpp` è una copia del codice del 26/11:** `goto.cpp` è cambiato più volte da allora
-    (l'ultima il 18/12), quindi quella misura dice come va l'algoritmo di allora, non il codice di
-    oggi. Il confronto in finestra qui sopra è quello che vale.
+  - **`vai-a-misura.cpp` è una copia di un `goto.cpp` di prima:** quella misura dice come va
+    l'algoritmo copiato, non il codice di oggi. Il confronto in finestra qui sopra è quello che vale.
 
 ## Avvio, finestra e rendering
 
@@ -1842,10 +1843,15 @@ Ogni riquadro ha i suoi osservatori e le sue miniature, anche se non è quello a
   - la navigazione invece gira: la lettura parte con la generazione del riquadro e torna a lui;
   - dentro un `PaneScope` non si entra (`App` è la lista dell'anteprima): chi consegna lo rimanda
     con `g_paneAfter`;
-  - i lavori che consegnano un esito (`FileJob`, `FsJob`, `ZipJob`) portano l'id del riquadro che li ha
-    chiesti (`pane`, da `paneActiveId()`): `onFileJob`, `onFsDone` e `onZipJob` lo risolvono con
-    `paneIndex` in un `PaneOn` (se è chiuso, nel riquadro attivo; il trascinamento da zip no: è un gesto
-    modale); l'avviso «zip occupato» va a `g_zipBusyPane`;
+  - i lavori che consegnano un esito (`FileJob`, `FsJob`, `ZipJob`, `ShellDrop`) portano l'id del
+    riquadro che li ha chiesti (`pane`, da `paneActiveId()`; per un rilascio quello sotto il mouse,
+    `DD.pane`, e `dropToShell` prepara il lavoro nel suo `PaneOn`): `onFileJob`, `onFsDone`,
+    `onShellDrop` e `onZipJob` lo risolvono con `paneIndex` in un `PaneOn` (se è chiuso, nel riquadro
+    attivo; il trascinamento da zip no: è un gesto modale). `closeIfIdle`, che può chiudere la finestra
+    e salvare `schede.txt`, lo chiama il gestore del messaggio dopo, fuori dal `PaneOn`;
+  - l'avviso «Estrazione dall'archivio…» va in ogni riquadro che ha un'estrazione in corso
+    (`g_zipBusyPanes`, una voce per estrazione; il timer 14 lo rinnova; il primo lavoro di un
+    riquadro lo anticipa a `LOADING_AFTER`, mai lo rimanda: `g_zipTimerAt`);
   - `panesDriveArrived` dentro un `PaneOn` accumula le unità in `g_paneUnitsLater` e le consegna
     all'uscita, come il `layout`;
   - i timer 11 e 12 dell'anteprima sono uno per finestra: `pvTimerAt` tiene la scadenza più vicina
@@ -3112,11 +3118,13 @@ F12):
     la scelta era la riga rimasta di prima);
   - il tetto dell'attesa è `ui::GOTO_RUN_WAIT_MAX` (1500 ms, timer 25, `gotoWaitTimer`): scaduto, si apre
     la voce senza "Esegui" e il registro scrive "vai a: Invio senza esito della verifica"; un'attesa
-    finita oltre `LOG_RUN_WAIT` (50 ms) si scrive pure. Esc (che non fa altro), un altro tasto che non sia
-    un modificatore, un carattere, un testo che cambia o il pannello che si chiude (`gotoWaitCancel`)
-    annullano l'attesa. L'anello (`drawSpinner`) compare sulla voce attiva dopo `LOADING_AFTER`. Una
-    verifica alla volta resta: una bloccata su un server spento (21 s nella prova) fa aspettare le
-    seguenti, e il tetto è ciò che libera Invio;
+    finita oltre `LOG_RUN_WAIT` (50 ms) si scrive pure. L'anello (`drawSpinner`) compare sulla voce
+    attiva dopo `LOADING_AFTER`. Una verifica alla volta resta: una bloccata su un server spento (21 s
+    nella prova) fa aspettare le seguenti, e il tetto è ciò che libera Invio;
+  - annullano l'attesa (`gotoWaitCancel`) Esc, che non fa altro, un altro tasto che non sia un
+    modificatore (`keyIsModifier`, anche il tasto Windows) o F12 (`gotoWaitKey`, anche con Alt: lo
+    chiama `WM_SYSKEYDOWN` per primo), un
+    carattere, un testo che cambia o il pannello che si chiude;
   - la riga di prima resta mentre si scrivono i parametri (`gotoExecKeeps`): finché l'esito del testo di
     adesso non arriva, se il testo comincia con il programma di prima (confine: spazio, o virgolette;
     "notepad" non tiene "notepad2") la riga resta in cima, coi parametri scritti ora (`shownParams`);
@@ -3266,10 +3274,11 @@ di comando.
   - **Il thread**, come `toggleDefault`: `toggleIconAuto` prende `g_iconAutoBusy`, `iconAutoRun`
     scrive o toglie la voce (`iconAutoSet`), poi `iconStart` o `iconStop`, e manda `WM_APP_ICONAUTO` a
     tutte le finestre (l'avviso solo a quella che l'ha chiesto, bit 1 di `lParam`; bit 2: l'icona non è
-    partita, la voce c'è; dal bit 8 il codice dell'errore, come per `WM_APP_DEFAULT`). Il flag si libera solo dopo l'attesa: `iconStart` aspetta la finestra
-    dell'icona (`trayFind`, al massimo `ui::TRAY_WAIT_MS`; con l'icona già accesa non fa niente, il
-    secondo avvio uscirebbe dal mutex), `iconStop` è `trayQuit` del motore: manda `.icona-chiudi` e
-    aspetta l'uscita del processo, che tiene il mutex. Così due clic di fila non lasciano un'icona orfana.
+    partita, la voce c'è; dal bit 8 il codice dell'errore, come per `WM_APP_DEFAULT`).
+  - **Il flag si libera solo dopo l'attesa:** `iconStart` aspetta la finestra dell'icona (`trayFind`,
+    al massimo `ui::TRAY_WAIT_MS`; con l'icona già accesa non fa niente, il secondo avvio uscirebbe dal
+    mutex), `iconStop` è `trayQuit` del motore: manda `.icona-chiudi` e aspetta l'uscita del processo,
+    che tiene il mutex. Così due clic di fila non lasciano un'icona orfana.
   - **La build di prova** scrive in `HKCU\Software\z-f-dev\ProvaRun`, che Windows non legge:
     `z-f-dev.exe` si prova davvero senza toccare l'avvio di Windows (`kIconAutoTest`).
   - **Misurato** (18/12/2026, `z-f-dev.exe`, voce del registro "icona all'avvio di Windows", scrive
@@ -3320,11 +3329,13 @@ di comando.
   il posto dentro l'area di lavoro dello schermo del clic, Esc, clic fuori e perdita del fuoco). Gira
   su un thread **senza lo stato di una finestra di [z]f** (`A` non c'è, `UI.popupWin`): le icone
   (`popupItemIcon`) e la scelta (`popupChosen`) sono del motore.
-- **Le voci** (`launcherMenuRun`): il thread legge da sé `impostazioni.txt` (`dimensione`, `carattere`,
-  `animazioni` e `tema`: `launcherLook` con `settingsLookRead` del motore, le stesse regole di
-  `settingsApply`), mette le voci fisse (`launcherFixed`) e costruisce una `PopupMenuReq`. Un solo thread
-  di menu per volta (`g_menuBusy`). Il tema lo mette solo il processo di solo menu (`themeColors`): in un
-  [z]f acceso i colori sono già quelli delle sue finestre.
+- **Le voci** (`launcherMenuRun`): carattere e animazioni vengono da `launcherLook`, mette le voci fisse
+  (`launcherFixed`) e costruisce una `PopupMenuReq`. Un solo thread di menu per volta (`g_menuBusy`).
+  - In un [z]f acceso sono quelli della finestra che riceve `g_msgMenu` (`F`, `UI`, presi in
+    `winOpenMenu` sul suo thread e passati in `LauncherAt`): niente disco prima del menu.
+  - Nel processo di solo menu il thread legge `impostazioni.txt` (`dimensione`, `carattere`,
+    `animazioni` e `tema`: `settingsLookRead` del motore, le stesse regole di `settingsApply`) e mette
+    il tema (`themeColors`); in un [z]f acceso i colori sono già quelli delle sue finestre.
 - **I preferiti si leggono mentre la finestra si prepara:** un altro thread (`launcherFavsRead`) legge
   `preferiti.txt` e i tipi delle unità e riempie `PopupMenuReq::late` (`PopupLate`, un evento e le voci);
   il motore le aspetta dopo la finestra e la grafica, al massimo `ui::POPUP_LATE_WAIT` (100 ms), e le
