@@ -131,6 +131,34 @@ meglio o in modo diverso) e **Correzioni** (errori sistemati). Una parte senza v
   200%** (prima 2 px); l'interruttore resta l'eccezione, spesso quanto la scala.
 - **La barra laterale non lascia un vuoto in fondo:** scorsa in fondo, se si toglie un preferito o si
   ingrandisce la finestra, il contenuto torna a riempire lo spazio senza girare la rotellina.
+- **Esc annulla anche una pressione che non è ancora un gesto:** col tasto premuto sulla destinazione
+  di un collegamento o sull'intestazione di un gruppo, dopo Esc il rilascio non apre la cartella né
+  chiude il gruppo, e la selezione torna com'era; col tasto destro premuto su un file, dopo Esc il
+  rilascio non apre il menu.
+- **Durante il rettangolo di selezione la rotellina scorre sempre la sua lista,** anche col mouse
+  uscito sopra la barra laterale, l'anteprima o un altro riquadro (Ctrl+rotellina cambia la vista della
+  sua lista); la rotellina di lato non fa scorrere niente.
+- **Trascinando col tasto destro un file da uno zip,** un clic sinistro durante l'estrazione non fa
+  più niente (attivava una scheda e annullava il trascinamento).
+- **File rilasciati su un riquadro non attivo:** l'esito, gli avvisi e l'aggiornamento della sua
+  anteprima sono di quel riquadro, non di quello attivo.
+- **«Estrazione dall'archivio…» compare in ogni riquadro che sta estraendo,** non solo nel primo, e
+  sparisce da ognuno quando la sua estrazione finisce.
+- **Il tasto destro, quello centrale e i tasti laterali su ▯ e sul pulsante dei profili non attivano
+  il riquadro sotto**, come il sinistro.
+- **In «Vai a», con Invio che aspetta l'esito della verifica, anche Alt+tasto annulla l'attesa**,
+  come ogni altro tasto (F12 no).
+- **Il menu dell'icona nell'area di notifica non rilegge le impostazioni dal disco** con [z]f acceso:
+  prende carattere e animazioni dalla finestra.
+- **Il menu dell'icona aperto dalla tastiera ha evidenziata la prima voce** (Invio o Spazio
+  sull'icona), con [z]f acceso o spento.
+- **Gli avvisi dicono su cosa** quando un'operazione non parte per le risorse di sistema (il file,
+  la cartella o l'operazione), e un rilascio di file che non si può completare lo dice con la
+  destinazione e il codice.
+- **Chiudendo la finestra con un'operazione in corso in un riquadro non attivo,** alla riapertura il
+  riquadro attivo è quello giusto.
+- **Togliendo «[z]f al posto di Explorer»,** se qualcosa non va l'avviso dice il codice dell'errore
+  vero: poteva dire "codice 5" per una chiave che resta apposta.
 
 ## 1.0.0-beta.14 (dicembre 2026)
 

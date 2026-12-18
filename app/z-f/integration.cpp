@@ -187,7 +187,9 @@ static bool setDefault(bool on) {
         }
         regDelNote(RegDeleteTreeW(HKEY_CURRENT_USER, kBackup));
         regDelNote(RegDeleteKeyW(HKEY_CURRENT_USER, kBackup));
-        regDelNote(RegDeleteKeyW(HKEY_CURRENT_USER, L"Software\\z-f")); // solo se vuota
+        // Solo se non ha più sottochiavi: con altre dentro resta, ed è voluto (ERROR_ACCESS_DENIED). Non è un
+        // fallimento, quindi non si annota: l'avviso di un fallimento venuto da altro direbbe il codice 5
+        RegDeleteKeyW(HKEY_CURRENT_USER, L"Software\\z-f");
         ok = defaultState() == 0;
     }
     notifyAssocChanged();

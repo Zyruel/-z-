@@ -396,9 +396,11 @@ static void paneActivate(int i) {
     titleHoldRelease(); // la tenuta delle schede chiuse col mouse è della sua fila
     if (A.menu.open) menuClose();
     renameCommitAll(); // come un clic altrove: la rinomina si conferma, non si perde
-    // I gesti in corso (F6 col tasto premuto) finiscono dove sono: col mouse catturato andrebbero
-    // avanti nel riquadro nuovo, o in quello lasciato al suo ritorno. Rilasciare il mouse ferma il
-    // resto (WM_CAPTURECHANGED: rettangolo, selezione del testo, casella)
+    // Un gesto in corso finisce dov'è. Oggi non dovrebbe essercene: col tasto premuto gestureBusy
+    // (input.cpp) blocca F6 e i clic che attivano un riquadro, rightGesture il sinistro durante un file
+    // premuto col destro; resta per prudenza, perché col mouse catturato andrebbe avanti nel riquadro
+    // nuovo, o in quello lasciato al suo ritorno. Rilasciare il mouse ferma il resto (WM_CAPTURECHANGED:
+    // rettangolo, selezione del testo, casella)
     colDragEnd(true);
     paneDragEnd(true);
     dragDisarm();

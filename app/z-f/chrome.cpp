@@ -176,11 +176,8 @@ static void drawChromeProfile() {
     }
     float iw = uiIconMenuW(IC_PROFILE), cx = x + px(ui::GAP_S); // icona e ˅, come in titleLayout
     drawUiIconMenu(cx, y, iw, h, IC_PROFILE, col, C_TABBAR, over);
-    cx += iw;
-    if (A.profNameW > 0) { // la larghezza la decide titleLayout, con lo spazio della barra laterale
-        cx += px(ui::GAP_S);
-        drawText(cx, y + floorf((h - F.lineH) * 0.5f), A.profile.c_str(), (int)A.profile.size(), C_TEXT, cx + A.profNameW);
-    }
+    cx += iw + px(ui::GAP_S); // il nome: la larghezza la decide titleLayout, con lo spazio della barra laterale
+    drawText(cx, y + floorf((h - F.lineH) * 0.5f), A.profile.c_str(), (int)A.profile.size(), C_TEXT, cx + A.profNameW);
 }
 
 static void drawChromeTitle(double dt) {

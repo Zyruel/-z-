@@ -11,6 +11,36 @@ schermo (`/prove-schermo`) o con gli script. Le voci vecchie si segnano quando u
 le incontra. Le idee per dopo sono in `docs/z-f/idee.md`, le piccole cose da sistemare in
 `docs/z-f/da-sistemare.md`; le versioni vecchie sono in `build\` (`z-f-0.N.exe`).
 
+## Correzioni prima della 1.0.0-beta.15 (z-f-dev, dicembre 2026)
+
+Provato il 18/12 da Claude con messaggi alla finestra (PC in uso, niente schermo): Esc con la pressione
+sulla destinazione di un collegamento non la apre e rimette la selezione (il clic di controllo la apre);
+destro premuto, Esc, rilascio: nessun menu; rotellina durante il rettangolo col mouse sulla barra
+laterale: scorre la lista; destro su ▯ e sul pulsante dei profili con due riquadri, anche con un menu
+aperto: il riquadro attivo resta; lo stesso col tasto laterale Indietro su ▯ e sui profili (nella lista
+del riquadro non attivo invece lo attiva). Il menu del launcher con `z-f-dev --icona` e `icona-prova.py`:
+un clic lontano dal cursore (per il motore un gesto della tastiera) apre il menu con la prima voce
+evidenziata, a [z]f spento (`--menu=x,y,1`) e acceso (`.menu` al processo principale, anche da un
+`--menu=x,y,1` avviato a mano); il clic nel punto del cursore e il destro no. Con la tastiera vera
+(Zyruel al PC, il menu fotografato da `finestra-prova.py` appena compare): Win+B, frecce, Invio, Spazio e
+Invio tenuto 2 s aprono il menu con la prima voce evidenziata, a [z]f spento (`--menu=x,y,1`) e acceso (il
+menu nel processo principale); Invio tenuto non sceglie; il clic vero del mouse sull'icona no. Restano
+le prove col mouse vero, a PC libero.
+
+- [ ] Due riquadri, il destro non attivo su una cartella di prova (anche nell'anteprima di una sua
+  sottocartella): file trascinati da Esplora file sul riquadro non attivo. A copia finita l'avviso è
+  nella sua barra, non in quella del riquadro attivo; con la sottocartella in anteprima su
+  `\\127.0.0.1\c$\…` l'anteprima si rilegge.
+- [ ] Trascinamento col tasto destro di un file da uno zip con un file grande (qualche centinaio di
+  MB, l'estrazione dura): durante l'estrazione un clic sinistro su un'altra scheda non fa niente; Esc
+  ferma l'estrazione e al rilascio del destro non si apre nessun menu.
+- [ ] Due riquadri, uno zip con un file grande in ognuno: "Copia" in uno, F6, "Copia" nell'altro.
+  «Estrazione dall'archivio…» compare in tutti e due e sparisce da ognuno quando finisce la sua.
+- [ ] Con z-f-dev acceso e `z-f-dev.exe --icona`, carattere più grande nelle opzioni: il clic
+  sull'icona (`prove\icona-prova.py clic`) apre il menu col carattere della finestra.
+- [ ] Due riquadri, copia lunga nel primo, F6, × sulla finestra (si nasconde): a copia finita la
+  finestra si chiude, e alla riapertura (`schede.txt`) il riquadro attivo è il secondo.
+
 ## Contorni a 1 px dal 200% (ciclo di correzioni, gruppo B, z-f-dev, dicembre 2026)
 
 Provato il 18/12 da Claude con messaggi alla finestra e `--scala=2`: il contorno del cursore della lista
@@ -45,6 +75,26 @@ risponde (`\\192.0.2.1\…`) mostra l'anello e dopo 1,5 s apre la voce (registro
 - [ ] Invio premuto su una voce che non è la prima mentre la verifica è in corso: resta quella voce anche se
   poi arriva «Esegui» (provato solo con la prima voce e con la lista vuota).
 
+## Il motore: correzioni prima della 1.0.0-beta.15 (motore-minimo, dicembre 2026)
+
+Provato il 18/12 da Claude a 100%, con i messaggi: `--prova-popup` (14 casi: Invio sceglie la prima voce
+solo se il menu è aperto dalla tastiera; con la ricerca Alt+lettera, F10 e Alt+F4 chiudono, Alt e
+Alt+Maiusc da soli, una lettera e Alt+tastierino no; Invio ripetuto non sceglie; il mouse fermo non toglie
+la prima voce; senza ricerca Alt+Invio chiude), `--prova-icona` (anche Invio come `NIN_SELECT` col cursore
+lontano: la prima voce evidenziata), `--prova-avviso` (il terzo clic veloce toglie una riga), `--prova-testi`
+(un thread che non parte nel menu a comparsa: solo la riga del registro). Con la tastiera e il mouse veri
+di Zyruel: Invio sull'icona evidenzia la prima voce, il clic no; Invio tenuto 2 s sull'icona (`--icona`) apre
+il menu dalla tastiera con la prima voce evidenziata e non la sceglie. Nel menu con la ricerca
+(Ctrl+Maiusc+P), tastiera vera: dopo Alt+Maiusc la casella riceve «doc» (prima «d» filtra le voci), Alt+A e
+F10 chiudono il menu. Nell'avviso a comparsa (cinque Ctrl+N), clic veri sulla riga in fondo registrati col
+tasto e l'altezza ogni 5 ms: il primo toglie una riga, il secondo (194 ms dopo, 2 px) niente, il terzo
+un'altra; un quarto 483 ms dopo ma spostato di 3 px (fuori dal rettangolo del doppio clic, 4 × 4) ne toglie
+un'altra. `build.bat motore avvio` senza avvisi.
+
+- [ ] Nel menu a comparsa con la ricerca (`build\motore-minimo.exe`, Ctrl+Maiusc+P), con una tastiera che
+  ha il tastierino: Alt+0200 scrive «È» nella casella e il menu resta aperto. Con due lingue della
+  tastiera, Alt+Maiusc cambia lingua e la casella riceve la parola dopo (provato con una lingua sola).
+
 ## Il motore: l'icona nell'area di notifica (prompt 130, motore-minimo, dicembre 2026)
 
 Provato il 18/12 da Claude a 100% con `--prova-icona` (l'icona nell'area, un tasto destro e un clic mandati
@@ -52,9 +102,9 @@ alla sua finestra aprono il menu a comparsa, la finestra è tolta alla chiusura)
 16–21 ms, 1,8 MB, un secondo avvio che esce, il clic che lancia il processo solo menu, `--chiudi-icona` da
 un altro processo); `build.bat motore` senza avvisi (MSVC e zig). I messaggi non provano il mouse vero.
 
-- [ ] `build\motore-minimo.exe --icona`: il clic sinistro e il tasto destro sull'icona vera aprono il menu a
-  comparsa dove si è cliccato, e il menu prende la tastiera (frecce, Esc). Anche Invio sull'icona (con la
-  tastiera, Tab nell'area di notifica) apre un solo menu.
+- [ ] `build\motore-minimo.exe --icona`: il tasto destro sull'icona vera apre il menu a comparsa dove si è
+  cliccato, e il menu prende la tastiera (frecce, Esc). (Il clic sinistro, Invio e Spazio provati da Zyruel il
+  18/12: un menu per gesto, Esc lo chiude.)
 - [ ] Dopo la chiusura della finestra l'icona sparisce dall'area di notifica (passare il mouse sull'area:
   nessuna icona fantasma). La prova automatica vede solo che la finestra dell'icona non c'è più.
 - [ ] Riavviare Explorer con l'icona accesa: l'icona torna da sola (`TaskbarCreated`).

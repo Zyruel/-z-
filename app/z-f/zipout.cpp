@@ -7,8 +7,14 @@
 // tasto ancora premuto, e appena l'estrazione finisce parte il trascinamento di Windows. Rilasciando
 // prima, non parte niente (e l'estrazione si ferma). Di solito sono pochi millisecondi.
 
-static thread_local int g_zipRunning = 0;          // estrazioni in corso: dopo LOADING_AFTER l'avviso "Estrazione…"
-static thread_local uint32_t g_zipBusyPane = 0;    // il riquadro della prima: l'avviso "Estrazione…" si rinnova lì, anche dopo F6
+// Estrazioni in corso, una voce per estrazione: il riquadro che l'ha chiesta. Dopo LOADING_AFTER l'avviso
+// "Estrazione…" in ognuno di quei riquadri, anche dopo F6, finché la sua ultima estrazione non finisce
+static thread_local std::vector<uint32_t> g_zipBusyPanes;
+static thread_local double g_zipTimerAt = 0; // quando scade il timer 14 (nowMs), per non rimandarlo
+static void zipTimerSet(int ms) {
+    SetTimer(A.hwnd, 14, (UINT)ms, nullptr);
+    g_zipTimerAt = nowMs() + ms;
+}
 static const wchar_t kZipBusy[] = L"Estrazione dall'archivio\x2026";
 
 // Estrae le voci indicate della cartella aperta (dentro uno zip). Ritorna la generazione (0: non partita)
@@ -35,20 +41,27 @@ static uint64_t zipJobStart(int kind, std::vector<uint32_t> items) {
         InterlockedCompareExchange64(&g_zipLatest[kind], prev, (LONG64)gen);
         return 0;
     }
-    if (g_zipRunning++ == 0) {
-        g_zipBusyPane = pane;
-        SetTimer(A.hwnd, 14, ui::LOADING_AFTER, nullptr);
-    }
+    // Il primo lavoro di un riquadro anticipa il timer a LOADING_AFTER, se scadeva dopo: lì l'avviso arriva
+    // presto, non al prossimo rinnovo. Non lo rimanda mai: a estrazioni fitte (Ctrl+C tenuto su un file
+    // piccolo) il rinnovo di chi mostra già l'avviso non arriverebbe, e il suo avviso scadrebbe
+    const bool fresh = std::find(g_zipBusyPanes.begin(), g_zipBusyPanes.end(), pane) == g_zipBusyPanes.end();
+    const bool idle = g_zipBusyPanes.empty();
+    g_zipBusyPanes.push_back(pane);
+    if (idle || (fresh && g_zipTimerAt - nowMs() > ui::LOADING_AFTER)) zipTimerSet(ui::LOADING_AFTER);
     return gen;
 }
 
-// Timer 14: l'estrazione dura; l'avviso resta finché non finisce
+// Timer 14: le estrazioni durano; l'avviso resta, in ogni riquadro che ne ha una, finché non finisce
+// (quella di un riquadro chiuso nel riquadro attivo, dove andrà anche il suo esito)
 static void zipOnTimer() {
     KillTimer(A.hwnd, 14);
-    if (g_zipRunning <= 0) return;
-    PaneOn on(paneIndex(g_zipBusyPane)); // nel riquadro che ha chiesto l'estrazione, anche se intanto è attivo un altro
-    notice(kZipBusy, true);
-    SetTimer(A.hwnd, 14, ui::NOTICE_RENEW, nullptr);
+    if (g_zipBusyPanes.empty()) return;
+    for (size_t i = 0; i < g_zipBusyPanes.size(); i++) {
+        if (std::find(g_zipBusyPanes.begin(), g_zipBusyPanes.begin() + (ptrdiff_t)i, g_zipBusyPanes[i]) != g_zipBusyPanes.begin() + (ptrdiff_t)i) continue; // già detto
+        PaneOn on(paneIndex(g_zipBusyPanes[i]));
+        notice(kZipBusy, true);
+    }
+    zipTimerSet(ui::NOTICE_RENEW);
 }
 
 static const wchar_t* zipWhy(int err) {
@@ -90,13 +103,14 @@ static bool zipDragCancel() {
 
 // Fine di un'estrazione (WM_APP_ZIP)
 static void onZipJob(ZipJob* j) {
-    if (--g_zipRunning <= 0) {
-        g_zipRunning = 0;
-        KillTimer(A.hwnd, 14);
-        // L'avviso è del riquadro attivo quando si è rinnovato: cambiando riquadro può essere in un altro
-        for (int k = 0; k < (int)A.panes.size(); k++)
-            if (paneSt(k).note.text == kZipBusy) paneSt(k).note.text.clear();
-    }
+    if (auto it = std::find(g_zipBusyPanes.begin(), g_zipBusyPanes.end(), j->pane); it != g_zipBusyPanes.end()) g_zipBusyPanes.erase(it);
+    if (g_zipBusyPanes.empty()) KillTimer(A.hwnd, 14);
+    // L'avviso va via dai riquadri senza più estrazioni (quello di un riquadro chiuso può essere in un
+    // altro: il prossimo rinnovo lo rimette dove serve ancora)
+    for (int k = 0; k < (int)A.panes.size(); k++)
+        if (paneSt(k).note.text == kZipBusy &&
+            std::find(g_zipBusyPanes.begin(), g_zipBusyPanes.end(), A.panes[(size_t)k].id) == g_zipBusyPanes.end())
+            paneSt(k).note.text.clear();
     A.zipMs = j->ms;
     A.zipBytes = j->bytes;
     A.dirty = true;

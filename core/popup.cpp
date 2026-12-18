@@ -17,7 +17,8 @@
 // (per il registro: ZF_LOG_NAME) e, per l'avvio rapido, d3dPreloadStart. Il device è quello del processo se
 // c'è (un'app con le sue finestre), altrimenti un WARP creato per questa finestra e liberato con lei:
 // niente driver da caricare, il primo frame in poche decine di millisecondi. Dopo core/stato.cpp
-// (coreStateNew) e core/loop.cpp (loopStep).
+// (coreStateNew), core/loop.cpp (loopStep, wheelSteps), core/avvio.cpp (scaleInitial) e core/settings.cpp
+// (dwmLib, themeWindow).
 
 // Una voce del menu a comparsa
 struct PopupItem {
@@ -52,6 +53,7 @@ struct PopupMenuReq {
     std::wstring face;        // il carattere; vuoto: quello di sempre
     double t0 = 0;            // nowMs() di quando l'app ha ricevuto la richiesta, per «primo frame» nel registro; 0: dalla creazione del processo (un processo che parte solo per il menu)
     bool animations = true;   // l'impostazione "animazioni" dell'app: spenta, le dissolvenze della voce attiva arrivano subito
+    bool byKey = false;       // aperto dalla tastiera (Invio o Spazio sull'icona: g_trayByKey, core/tray.cpp): la prima voce attiva è evidenziata (DESIGN §7)
     int chosen = 0;           // l'esito: l'id della voce scelta, 0 se il menu si è chiuso senza una scelta
 };
 
@@ -60,8 +62,9 @@ struct PopupState : UiState {};
 
 static const wchar_t kPopupClass[] = ZF_ID L"-popup";
 static thread_local PopupMenuReq* t_popupReq = nullptr; // la richiesta in corso su questo thread
-static thread_local std::vector<std::wstring> t_popupSlow; // i percorsi lenti della richiesta (PopupItem::slow): il disegno non ha la voce, solo il percorso
+static thread_local std::vector<bool> t_popupSlow; // PopupItem::slow di ogni voce, stesso indice di PopupMenu::paths: il disegno non ha la voce, solo il suo percorso
 static thread_local bool t_popupFieldDrag = false;      // il tasto è premuto nella casella: il mouse allarga la selezione
+static thread_local POINT t_popupMouse = {};            // l'ultimo punto dello schermo del mouse: un WM_MOUSEMOVE nello stesso punto non è un movimento
 
 // La voce i è stata scelta (clic, Invio, Spazio): si ricorda e il menu si chiude (menuExec)
 static void popupChosen(int i) {
@@ -75,7 +78,10 @@ static void popupChosen(int i) {
 // coda lenta, per non fermare le icone delle finestre dell'app. Un'icona MI_DRIVE o MI_FILE senza percorso è la cartella
 static void popupItemIcon(int icon, const std::wstring* path, bool dim, float x, float y, float ih, float k) {
     const IconEntry* ie = nullptr;
-    bool slow = path && std::find(t_popupSlow.begin(), t_popupSlow.end(), *path) != t_popupSlow.end();
+    // path è &UI.menu.paths[i] (drawMenu): il suo indice dice se è lento, senza cercarlo a ogni frame
+    const std::vector<std::wstring>& paths = UI.menu.paths;
+    size_t at = path && !paths.empty() && path >= paths.data() && path < paths.data() + paths.size() ? (size_t)(path - paths.data()) : SIZE_MAX;
+    bool slow = at < t_popupSlow.size() && t_popupSlow[at];
     if (icon == MI_FILE && path && !path->empty()) {
         const wchar_t* name = path->c_str() + (path->find_last_of(L'\\') + 1); // senza barra: npos + 1 = 0
         const wchar_t* dot = wcsrchr(name, L'.');
@@ -89,28 +95,17 @@ static void popupItemIcon(int icon, const std::wstring* path, bool dim, float x,
 }
 
 // Angoli arrotondati e niente bordo di Windows 11 (il contorno è quello del pannello, drawPanel); le
-// altre versioni di Windows ignorano gli attributi. dwmapi.dll è già caricata da themeWindow
+// altre versioni di Windows ignorano gli attributi. dwmapi.dll è quella di themeWindow (dwmLib)
 static void popupFrame(HWND hwnd) {
-    HMODULE dwm = GetModuleHandleW(L"dwmapi.dll");
+    HMODULE dwm = dwmLib();
+    if (!dwm) return;
     typedef HRESULT(WINAPI * PFN)(HWND, DWORD, LPCVOID, DWORD);
-    PFN set = dwm ? (PFN)GetProcAddress(dwm, "DwmSetWindowAttribute") : nullptr;
+    static PFN set = (PFN)GetProcAddress(dwm, "DwmSetWindowAttribute");
     if (!set) return;
     DWORD round = 2;           // DWMWA_WINDOW_CORNER_PREFERENCE = DWMWCP_ROUND
     set(hwnd, 33, &round, sizeof(round));
     DWORD none = 0xFFFFFFFE;   // DWMWA_BORDER_COLOR = DWMWA_COLOR_NONE
     set(hwnd, 34, &none, sizeof(none));
-}
-
-// La scala del monitor dove sta la finestra (creata nel punto del clic: lo schermo giusto)
-static float popupScale(HWND hwnd) {
-    if (scaleForced() > 0) return scaleForced(); // --scala: anche il menu e l'avviso a comparsa (core/avvio.cpp)
-    typedef UINT(WINAPI * PFN)(HWND);
-    static PFN get = (PFN)GetProcAddress(GetModuleHandleW(L"user32.dll"), "GetDpiForWindow");
-    if (get) return get(hwnd) / 96.0f;
-    HDC dc = GetDC(nullptr);
-    float s = GetDeviceCaps(dc, LOGPIXELSX) / 96.0f;
-    ReleaseDC(nullptr, dc);
-    return s;
 }
 
 // Il device: quello del processo se c'è; se no, o se non va per questa finestra, un WARP suo, senza
@@ -142,7 +137,7 @@ static void popupFill(const PopupMenuReq& req) {
     m.background = false;
     m.screenPt = POINT{};
     for (const PopupItem& it : req.items) {
-        if (!it.id) { menuSep(); m.paths.resize(m.items.size()); continue; }
+        if (!it.id) { menuSep(); m.paths.resize(m.items.size()); t_popupSlow.resize(m.items.size()); continue; }
         m.labels.push_back(it.label);
         const wchar_t* label = m.labels.back().c_str();
         m.labels.push_back(it.keys);
@@ -150,11 +145,23 @@ static void popupFill(const PopupMenuReq& req) {
         m.items.push_back(MenuItem{ label, keys, it.id, it.enabled, it.icon, it.dim });
         m.paths.resize(m.items.size());
         m.paths.back() = it.path;
-        if (it.slow && !it.path.empty()) t_popupSlow.push_back(it.path);
+        t_popupSlow.resize(m.items.size());
+        t_popupSlow.back() = it.slow && !it.path.empty();
     }
-    if (!m.items.empty() && !m.items.back().id) { m.items.pop_back(); m.paths.resize(m.items.size()); } // un separatore in fondo non serve
+    if (!m.items.empty() && !m.items.back().id) { m.items.pop_back(); m.paths.resize(m.items.size()); t_popupSlow.resize(m.items.size()); } // un separatore in fondo non serve
     m.search = req.search;
     m.maxRows = req.maxRows;
+}
+
+// Un tasto del tastierino premuto con Alt: una cifra di un codice Alt. Con BlocNum spento le cifre arrivano
+// come frecce, Home, Fine, Ins…, ma senza il bit "esteso" (24) di lParam, che i tasti fuori dal tastierino hanno
+static bool popupAltCode(WPARAM vk, LPARAM lp) {
+    if (vk >= VK_NUMPAD0 && vk <= VK_NUMPAD9) return true;
+    switch (vk) {
+    case VK_INSERT: case VK_END: case VK_DOWN: case VK_NEXT: case VK_LEFT: case VK_CLEAR: case VK_RIGHT: case VK_HOME: case VK_UP: case VK_PRIOR:
+        return !(lp & (1 << 24));
+    }
+    return false;
 }
 
 // Mouse, tastiera e messaggi del menu a comparsa. Il mouse è catturato (WM_LBUTTONDOWN fuori dal menu lo
@@ -191,6 +198,13 @@ static LRESULT CALLBACK popupProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         return 0;
     case WM_MOUSEMOVE: {
         if (!m.open) return 0;
+        // Il mouse è catturato: ogni movimento sullo schermo arriva qui, e toglie la voce attiva. Windows ne
+        // manda uno anche col mouse fermo (dopo SetCapture o una finestra che compare): non conta, se no la
+        // prima voce evidenziata di un menu aperto dalla tastiera sparirebbe da sola
+        POINT sp = { GET_X_LPARAM(lp), GET_Y_LPARAM(lp) };
+        ClientToScreen(hwnd, &sp);
+        if (sp.x == t_popupMouse.x && sp.y == t_popupMouse.y) return 0;
+        t_popupMouse = sp;
         if (t_popupFieldDrag) { // selezione col mouse nella casella, finché il tasto è premuto
             if (wp & MK_LBUTTON) { m.field.dragTo(GET_X_LPARAM(lp)); UI.dirty = true; return 0; }
             t_popupFieldDrag = false;
@@ -229,19 +243,36 @@ static LRESULT CALLBACK popupProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         if (m.open && m.visible < menuCount()) { // scorre solo se le voci non stanno
             POINT c = { GET_X_LPARAM(lp), GET_Y_LPARAM(lp) };
             ScreenToClient(hwnd, &c);
-            // Le frazioni di scatto dei touchpad si sommano: una per una l'arrotondamento le perderebbe
-            static thread_local float acc = 0;
-            acc += (float)GET_WHEEL_DELTA_WPARAM(wp) / WHEEL_DELTA * ui::WHEEL_LINES;
-            int steps = (int)acc; // verso lo zero: il resto resta per il messaggio dopo
-            acc -= (float)steps;
-            menuScroll(-steps);
-            int h = menuHit(c.x, c.y); // sotto il mouse fermo c'è un'altra voce
-            if (!(m.searching && h < 0)) m.hot = h;
+            menuScroll(-wheelSteps((float)GET_WHEEL_DELTA_WPARAM(wp) / WHEEL_DELTA * ui::WHEEL_LINES));
+            // Sotto il mouse fermo c'è un'altra voce. Il mouse fuori dal menu non tocca la voce attiva:
+            // nemmeno la prima di un menu aperto dalla tastiera (il mouse fermo non la toglie, DESIGN §7)
+            RECT rc;
+            GetClientRect(hwnd, &rc);
+            int h = menuHit(c.x, c.y);
+            if (PtInRect(&rc, c) && !(m.searching && h < 0)) m.hot = h;
         }
         return 0;
     case WM_KEYDOWN: case WM_SYSKEYDOWN: // Alt+lettera e F10 arrivano come tasti di sistema: non devono lasciare il menu aperto né suonare
-        if (m.open) menuKey(wp);
+        if (!m.open) return 0;
+        // La ripetizione di Invio (o di Spazio, senza la casella dove è una lettera) non sceglie: l'Invio
+        // tenuto che ha aperto il menu dalla tastiera sceglierebbe da solo la prima voce, già attiva. Con la
+        // casella lo Spazio tenuto scrive spazi, come in ogni casella, anche quando è lo Spazio che ha aperto
+        // il menu (da una voce di un altro menu): il carattere lo dà TranslateMessage, non questo tasto
+        if ((wp == VK_RETURN || (wp == VK_SPACE && !m.searching)) && (lp & (1 << 30))) return 0;
+        if (msg == WM_SYSKEYDOWN && wp != VK_MENU && wp != VK_SHIFT && wp != VK_CONTROL) {
+            // Un codice Alt (Alt+0200 per È) si scrive nella casella: il carattere arriva come WM_CHAR al
+            // rilascio di Alt, e i suoi tasti non fanno altro
+            if (m.searching && popupAltCode(wp, lp)) return 0;
+            // Ogni altro Alt+tasto, F10 e Alt+F4 chiudono, con la casella o senza, come ogni altro tasto del
+            // menu a comparsa (DESIGN §7): con la casella menuKey li darebbe a lei, che non ne fa niente. Un
+            // modificatore da solo no (Alt+Maiusc cambia la lingua della tastiera); AltGr+lettera, che
+            // scrive, arriva come WM_KEYDOWN (c'è Ctrl)
+            menuClose();
+            return 0;
+        }
+        menuKey(wp);
         return 0;
+    case WM_SYSKEYUP: // Alt rilasciato, a DefWindowProc, metterebbe la finestra nel modo menu (SC_KEYMENU), che si prende i tasti dopo; il carattere di un codice Alt lo dà TranslateMessage, prima di qui
     case WM_SYSCHAR:
         return 0;
     case WM_CHAR: // le lettere sono della casella di ricerca, se c'è
@@ -490,8 +521,12 @@ static LRESULT CALLBACK popupNoticeProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM l
         // Il secondo clic di un doppio clic (la classe non ha CS_DBLCLKS) sulla stessa riga non deve togliere
         // l'avviso che è sceso sotto il mouse: uno non letto. Per questo la tolleranza in verticale è mezza
         // riga e non il rettangolo del doppio clic (qualche pixel): un mouse che si sposta di poco resta sulla
-        // stessa riga. Un'altra riga è un altro clic, e toglie quella che c'è lì: uno per clic
-        if (clickRepeats(s.lastClick, s.lastClickPt, pt, GetSystemMetrics(SM_CXDOUBLECLK) / 2, (int)(popupNoticeRowH() * 0.5f) - 1)) return 0;
+        // stessa riga. Un'altra riga è un altro clic, e toglie quella che c'è lì: uno per clic. Il clic
+        // scartato chiude il doppio clic: un terzo, anche veloce, è un clic nuovo e toglie l'avviso sotto
+        if (clickRepeats(s.lastClick, s.lastClickPt, pt, GetSystemMetrics(SM_CXDOUBLECLK) / 2, (int)(popupNoticeRowH() * 0.5f) - 1)) {
+            s.lastClick = -1e9;
+            return 0;
+        }
         int i = (int)(((float)GET_Y_LPARAM(lp) - px(ui::GAP_S)) / popupNoticeRowH());
         if (GET_Y_LPARAM(lp) >= px(ui::GAP_S) && i >= 0 && i < (int)s.notices.size()) {
             s.notices.erase(s.notices.begin() + i);
@@ -567,7 +602,7 @@ static int popupLive(PopupMenuReq& req) {
     // La classe della figlia è quella di winClassRegister, col fondo del tema di quel momento: un tema
     // messo dopo (un processo solo menu) darebbe un lampo del colore sbagliato prima del primo frame
     SetClassLongPtrW(UI.viewWnd, GCLP_HBRBACKGROUND, (LONG_PTR)themeBrush());
-    UI.scale = popupScale(UI.hwnd);
+    UI.scale = scaleInitial(UI.hwnd); // creata nel punto del clic (o nell'angolo dell'avviso): la scala di quello schermo, o --scala
     UI.animations = req.animations;
     if (req.fontPx > 0) F.px = req.fontPx;
     if (!req.face.empty()) F.face = req.face;
@@ -597,7 +632,7 @@ static int popupLive(PopupMenuReq& req) {
     int gw = G.w, gh = G.h;
     G.w = work.right - work.left;
     G.h = work.bottom - work.top;
-    menuPlace(0, 0, false, nowMs());
+    menuPlace(0, 0, req.byKey, nowMs()); // da tastiera la prima voce attiva: popupFill ha tolto hot
     G.w = gw;
     G.h = gh;
     int w = (int)ceilf(m.w), h = (int)ceilf(m.h);
@@ -613,6 +648,8 @@ static int popupLive(PopupMenuReq& req) {
     m.open = true;
     UI.dirty = true;
     render(); // il primo frame prima di mostrarla: niente lampo del fondo
+    t_popupMouse = POINT{ INT_MIN, INT_MIN };
+    GetCursorPos(&t_popupMouse); // dov'è il mouse: il WM_MOUSEMOVE che Windows manda lì non è un movimento
     ShowWindow(UI.hwnd, SW_SHOWNOACTIVATE);
     SetForegroundWindow(UI.hwnd); // dopo il clic sull'icona: l'ultimo input è stato del processo, o l'icona ha passato il diritto (AllowSetForegroundWindow)
     if (GetForegroundWindow() != UI.hwnd) {
@@ -679,7 +716,7 @@ static int popupNoticeLive() {
     themeWindow(UI.hwnd);
     popupFrame(UI.hwnd);
     UI.viewWnd = createView(UI.hwnd);
-    UI.scale = popupScale(UI.hwnd);
+    UI.scale = scaleInitial(UI.hwnd); // creata nel punto del clic (o nell'angolo dell'avviso): la scala di quello schermo, o --scala
     UI.animations = s.look.animations;
     if (s.look.fontPx > 0) F.px = s.look.fontPx;
     if (!s.look.face.empty()) F.face = s.look.face;

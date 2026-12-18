@@ -2,14 +2,14 @@
 // motore (core/popup.cpp, DESIGN §7, "Launcher"). La finestra, il pannello C_MENU, la tastiera, la
 // chiusura e il posto sullo schermo sono del motore: qui ci sono le voci (i preferiti, le fisse) e la
 // scelta. Il menu gira su un thread senza lo stato di una finestra di [z]f (popupMenuRun): legge da sé
-// preferiti.txt e impostazioni.txt, e la scelta si esegue a finestra chiusa, sullo stesso thread. Si apre
-// in due modi: in un [z]f acceso con un messaggio registrato (g_msgMenu, che l'icona manda alla finestra
-// del processo principale: un thread nuovo, winOpenMenu), o in un processo nuovo che parte solo per il
-// menu (--menu=x,y, senza altre finestre: wWinMain, sul thread principale). Cartelle, nuova finestra e
-// opzioni vanno a una finestra di un [z]f acceso, o a un [z]f normale avviato qui (il processo del menu
-// non diventa il principale: il principale ha l'avvio grafico ibrido). Questo file sta dopo main.cpp: usa
-// le sue finestre. In fondo, i richiami dell'icona nell'area di notifica (--icona, trayRun del motore,
-// core/tray.cpp), che apre il menu in uno di questi due modi.
+// preferiti.txt (e impostazioni.txt nel processo di solo menu), e la scelta si esegue a finestra chiusa,
+// sullo stesso thread. Si apre in due modi: in un [z]f acceso con un messaggio registrato (g_msgMenu,
+// che l'icona manda alla finestra del processo principale: un thread nuovo, winOpenMenu), o in un
+// processo nuovo che parte solo per il menu (--menu=x,y, senza altre finestre: wWinMain, sul thread
+// principale). Cartelle, nuova finestra e opzioni vanno a una finestra di un [z]f acceso, o a un [z]f
+// normale avviato qui (il processo del menu non diventa il principale: il principale ha l'avvio grafico
+// ibrido). Questo file sta dopo main.cpp: usa le sue finestre. In fondo, i richiami dell'icona nell'area
+// di notifica (--icona, trayRun del motore, core/tray.cpp), che apre il menu in uno di questi due modi.
 
 // Cosa si è scelto, da eseguire a finestra chiusa (launcherAct)
 enum { LCH_NONE, LCH_FOLDER, LCH_FILE, LCH_NEW, LCH_OPTIONS, LCH_QUIT };
@@ -21,16 +21,19 @@ enum { LID_NEW = 1, LID_OPTIONS, LID_QUIT, LID_FAV = 100 };
 
 // --- le voci -----------------------------------------------------------------------------------
 
-// Il carattere, le animazioni e il tema come li dice impostazioni.txt (settingsLookRead, core/settings.cpp:
-// il menu non ha lo stato di una finestra dove applicarli). Il tema lo mette solo il processo di solo
-// menu (theme): in un [z]f acceso i colori del processo sono già quelli delle sue finestre
-static void launcherLook(PopupMenuReq& req, bool theme) {
+// Il carattere e le animazioni del menu (il menu non ha lo stato di una finestra dove applicarli). In un
+// [z]f acceso (have) sono quelli della finestra che l'ha chiesto, già in memoria: rileggere qui
+// impostazioni.txt farebbe aspettare il disco al menu (con %APPDATA% in rete lenta). Nel processo di solo
+// menu (have nullptr) li dice impostazioni.txt (settingsLookRead, core/settings.cpp), e con loro il tema:
+// in un [z]f acceso i colori del processo sono già quelli delle sue finestre
+static void launcherLook(PopupMenuReq& req, const SettingsLook* have) {
     SettingsLook look = { req.fontPx, req.face, req.animations, THEME_SYSTEM };
-    settingsLookRead(look);
+    if (have) look = *have;
+    else settingsLookRead(look);
     req.fontPx = look.px;
     req.face = look.face;
     req.animations = look.animations;
-    if (theme) themeColors(look.theme == THEME_LIGHT || (look.theme == THEME_SYSTEM && themeSystemLight()));
+    if (!have) themeColors(look.theme == THEME_LIGHT || (look.theme == THEME_SYSTEM && themeSystemLight()));
 }
 
 // I preferiti nell'ordine della barra laterale, con l'icona e il nome che hanno lì (un file con la sua
@@ -183,23 +186,24 @@ static void launcherAct(LaunchChoice c) {
 // Il menu dalla richiesta alla scelta, su un thread senza lo stato di una finestra (popupMenuRun: il
 // motore ne fa la finestra e lo tiene fino alla chiusura); poi la scelta, sullo stesso thread, che non ha
 // più niente da disegnare e può aspettare la shell o la finestra che risponde. t0: nowMs() della
-// richiesta, 0 se è la partenza del processo (il primo frame si conta da lì). only: il processo è
-// partito solo per il menu (--menu=), che non ha finestre che abbiano già messo il tema. Un secondo menu
-// mentre uno è aperto non si apre (popupMenuRun torna 1, senza scrivere niente): l'icona premuta due
-// volte non ne fa due. 0 se il menu è vissuto, 1 se non è partito (finestra e Direct3D lo dicono nel
+// richiesta, 0 se è la partenza del processo (il primo frame si conta da lì). have: carattere e animazioni
+// della finestra che l'ha chiesto (launcherLook); nullptr se il processo è partito solo per il menu
+// (--menu=), che non ha finestre che abbiano già messo il tema. Un secondo menu mentre uno è aperto
+// non si apre (popupMenuRun torna 1, senza scrivere niente): l'icona premuta due volte non ne fa due. 0 se il menu è vissuto, 1 se non è partito (finestra e Direct3D lo dicono nel
 // registro; un altro menu già aperto no). I preferiti si leggono su un altro thread mentre la finestra si
 // prepara (il motore li aspetta al massimo ui::POPUP_LATE_WAIT: con un disco lento il menu si apre con le
 // sole voci fisse); se il thread non parte si leggono qui
-static int launcherMenuRun(int x, int y, double t0, bool only) {
+static int launcherMenuRun(int x, int y, double t0, const SettingsLook* have, bool byKey) {
     PopupMenuReq req;
     req.x = x;
     req.y = y;
     req.t0 = t0;
+    req.byKey = byKey; // Invio o Spazio sull'icona: la prima voce evidenziata (DESIGN comune §7)
     req.late = std::make_shared<PopupLate>();
     std::shared_ptr<std::vector<SideItem>> favs = std::make_shared<std::vector<SideItem>>();
     std::unique_ptr<LauncherFavs> job(new LauncherFavs{ req.late, favs });
     if (!workStart<launcherFavsRead>(job)) launcherFavsRead(std::move(job));
-    launcherLook(req, only);
+    launcherLook(req, have);
     launcherFixed(req);
     if (popupMenuRun(req)) return 1;
     launcherAct(launcherChoice(req.chosen, *favs));
@@ -208,15 +212,16 @@ static int launcherMenuRun(int x, int y, double t0, bool only) {
 
 // Il menu a (x, y) dello schermo nel processo solo menu, sul thread principale (wWinMain): 0 se è
 // vissuto, 1 se non è partito
-static int launcherMenuOnly(int x, int y) { return launcherMenuRun(x, y, 0, true); }
+static int launcherMenuOnly(int x, int y, bool byKey) { return launcherMenuRun(x, y, 0, nullptr, byKey); }
 
-// Dove aprire il menu in questo processo, e da quando si conta il primo frame
-struct LauncherAt { int x, y; double t0; };
+// Dove aprire il menu in questo processo, da quando si conta il primo frame, l'aspetto della finestra
+// che l'ha chiesto (F e UI sono del suo thread: il thread del menu non li ha) e se il gesto è della tastiera
+struct LauncherAt { int x, y; double t0; SettingsLook look; bool byKey; };
 // Un thread di menu per volta: finché uno vive (la lettura, il menu, la scelta che aspetta la shell) un
 // altro clic sull'icona non ne fa partire un secondo, che leggerebbe i file per niente
 static volatile LONG g_menuBusy = 0;
 static void launcherAtRun(std::unique_ptr<LauncherAt> r) {
-    launcherMenuRun(r->x, r->y, r->t0, false);
+    launcherMenuRun(r->x, r->y, r->t0, &r->look, r->byKey);
     InterlockedExchange(&g_menuBusy, 0);
     winEnded();
 }
@@ -224,9 +229,9 @@ static void launcherAtRun(std::unique_ptr<LauncherAt> r) {
 // Il menu in questo processo, chiesto da una finestra che ha ricevuto g_msgMenu: un thread nuovo, che
 // conta in g_winCount (il processo non finisce finché il menu non ha eseguito la scelta) ma non tra le
 // finestre di schede.txt
-static void winOpenMenu(int x, int y) {
+static void winOpenMenu(int x, int y, bool byKey) {
     if (InterlockedCompareExchange(&g_menuBusy, 1, 0)) return; // ce n'è già uno
-    std::unique_ptr<LauncherAt> r(new LauncherAt{ x, y, nowMs() });
+    std::unique_ptr<LauncherAt> r(new LauncherAt{ x, y, nowMs(), { F.px, F.face, UI.animations, UI.theme }, byKey });
     InterlockedIncrement(&g_winCount);
     if (workStart<launcherAtRun>(r)) return;
     InterlockedExchange(&g_menuBusy, 0);
@@ -270,23 +275,28 @@ static const wchar_t* appTrayTip() { return ZF_NAME; }
 
 // Il clic sull'icona, in (x, y) dello schermo: il menu. Un [z]f acceso lo apre lui, in una finestra in
 // più (g_msgMenu, come --menu=x,y); spento, parte un processo di solo menu. Finché quel processo è vivo
-// un altro clic (il doppio clic, Invio che manda due messaggi) non ne fa partire un secondo
-static void iconMenu(int x, int y) {
+// un altro clic (il doppio clic, Invio ripetuto) non ne fa partire un secondo. byKey (il gesto è della
+// tastiera: su Windows 11 Invio e Spazio sull'icona mandano NIN_SELECT come il clic, e il motore li
+// riconosce dal cursore lontano) arriva al menu come wParam 1 del messaggio o come ",1" in fondo a --menu=
+static void iconMenu(int x, int y, bool byKey) {
     // L'ultimo input è stato qui: la finestra del menu può prendere il fuoco. Se la finestra intanto
     // si chiude il clic non va perso: parte il processo di solo menu. Con una finestra ferma il menu
     // compare quando torna a rispondere (PostMessageW riesce lo stesso)
-    if (launcherPostMsg(g_msgMenu, 0, MAKELPARAM((WORD)x, (WORD)y))) return;
+    if (launcherPostMsg(g_msgMenu, byKey ? 1 : 0, MAKELPARAM((WORD)x, (WORD)y))) return;
     if (g_iconMenuProc) {
         if (WaitForSingleObject(g_iconMenuProc, 0) == WAIT_TIMEOUT) return;
         CloseHandle(g_iconMenuProc);
         g_iconMenuProc = nullptr;
     }
     wchar_t arg[48];
-    _snwprintf(arg, 47, L"--menu=%d,%d", x, y);
+    _snwprintf(arg, 47, byKey ? L"--menu=%d,%d,1" : L"--menu=%d,%d", x, y);
     arg[47] = 0;
     launcherSpawn(arg, &g_iconMenuProc);
 }
 
-// Il clic (sinistro, destro o tastiera) arriva dal motore sul thread dell'icona, senza aspettare: il menu
-// parte in un altro thread o in un altro processo. Sinistro e destro aprono lo stesso menu
-static void appTrayClick(int x, int y, bool) { iconMenu(x, y); }
+// Il clic (sinistro, destro o tastiera) arriva dal motore sul thread dell'icona, che non aspetta il menu:
+// con [z]f acceso parte in un thread di quel processo (un messaggio), spento in un processo nuovo, che
+// CreateProcessW crea da qui, sul thread dell'icona (pochi millisecondi). Sinistro e destro aprono lo
+// stesso menu; Invio o Spazio sull'icona (g_trayByKey del motore, vero solo durante questa chiamata) con
+// la prima voce evidenziata
+static void appTrayClick(int x, int y, bool right) { iconMenu(x, y, !right && g_trayByKey); }

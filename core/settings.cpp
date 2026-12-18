@@ -236,9 +236,10 @@ static bool themeWanted() {
     return UI.theme == THEME_LIGHT || (UI.theme == THEME_SYSTEM && themeSystemLight());
 }
 
-// dwmapi.dll, caricata una volta per processo e lasciata: la cornice (themeWindow) e DwmFlush
-// (hybrid.cpp) la usano insieme. Il menu a comparsa (popup.cpp) non la carica: se non c'è, non la
-// usa, per non pagarla in un processo che apre solo il menu
+// dwmapi.dll, caricata una volta per processo e lasciata: la cornice (themeWindow), DwmFlush
+// (hybrid.cpp) e gli angoli delle finestre a comparsa (popupFrame, core/popup.cpp) la usano insieme.
+// Anche un processo che apre solo il menu la carica, con themeWindow: senza, la finestra non avrebbe
+// la cornice del tema
 static HMODULE dwmLib() {
     static HMODULE m = LoadLibraryW(L"dwmapi.dll");
     return m;
@@ -406,8 +407,9 @@ static bool settingsLookKey(const std::wstring& k, const std::wstring& v, Settin
     return true;
 }
 // Legge impostazioni.txt e dà le quattro chiavi, su un thread (legge il disco); `s` parte dai valori
-// di chi chiama, e ciò che il file non dice resta com'era
-static void settingsLookRead(SettingsLook& s) {
+// di chi chiama, e ciò che il file non dice resta com'era. maybe_unused: la usa solo un processo che
+// apre il menu a comparsa senza finestre (in [z]f il launcher)
+[[maybe_unused]] static void settingsLookRead(SettingsLook& s) {
     std::vector<std::wstring> lines;
     readDataLines(L"impostazioni.txt", lines);
     for (const std::wstring& l : lines) {

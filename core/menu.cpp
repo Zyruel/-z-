@@ -295,8 +295,8 @@ static void menuExec(int i) {
 
 static void menuKey(WPARAM vk) {
     // Un modificatore da solo non è una scelta: Shift premuto per "Sposta nel Cestino" al clic
-    // chiudeva il menu, e il clic finiva nella lista come Shift+clic. Alt da solo arriva qui solo
-    // con Ctrl (WM_KEYDOWN); senza, è WM_SYSKEYDOWN e non passa da qui
+    // chiudeva il menu, e il clic finiva nella lista come Shift+clic. Alt da solo arriva qui con Ctrl
+    // (WM_KEYDOWN), o come WM_SYSKEYDOWN dal menu a comparsa (popupProc): non chiude nemmeno lui
     if (vk == VK_SHIFT || vk == VK_CONTROL || vk == VK_MENU) return;
     PopupMenu& m = UI.menu;
     if (!UI.popupWin && appMenuKey(vk)) return; // un menu con una parte dell'app (in [z]f la casella del nome di un profilo)
