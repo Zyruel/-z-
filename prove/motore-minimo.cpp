@@ -465,10 +465,10 @@ static int rowAt(int x, int y) {
 
 // --- la barra laterale (core/sidebar.cpp): il contenuto è dell'app ---------------------------------
 // Gli indici di hover: le voci da 0, di seguito tra le sezioni; il titolo della sezione s è -2 - s
-struct MiniSideItem { const wchar_t* name; const wchar_t* free; float used; bool parent; };
+struct MiniSideItem { const wchar_t* name; const wchar_t* free; float used; bool parent; uint32_t glyph = 0; };
 static const MiniSideItem kSideFolders[] = {
     { L"Documenti", nullptr, -1, false },
-    { L"Immagini", nullptr, -1, false },
+    { L"Immagini", nullptr, -1, false, IC_IMAGE }, // una voce con glifo al posto dell'icona della shell
     { L"Una cartella con un nome molto lungo che non ci sta", nullptr, -1, false },
 };
 static const MiniSideItem kSideDrives[] = {
@@ -476,10 +476,10 @@ static const MiniSideItem kSideDrives[] = {
     { L"Archivio con un nome molto lungo (D:)", L"20,4 GB", 0.95f, false }, // oltre il 90%
     { L"Chiavetta (E:)", L"3,1 GB", 0.2f, false },
 };
-struct MiniSideSec { const wchar_t* title; const MiniSideItem* items; int n; bool drives; const wchar_t* empty; };
+struct MiniSideSec { const wchar_t* title; const MiniSideItem* items; int n; bool drives; const wchar_t* empty; uint32_t glyph = 0; };
 static const MiniSideSec kSideSecs[SIDE_SECS] = {
     { L"Cartelle", kSideFolders, 3, false, nullptr },
-    { L"Unità", kSideDrives, 3, true, nullptr },
+    { L"Unità", kSideDrives, 3, true, nullptr, IC_THIS_PC }, // un titolo con glifo, gli altri due senza
     { L"Recenti", nullptr, 0, false, L"Nessuna cartella recente" },
 };
 
@@ -524,13 +524,14 @@ static void drawSide(double dt) {
     for (int s = 0; s < SIDE_SECS; s++) {
         const MiniSideSec& sec = kSideSecs[s];
         if (s > 0) p.y += px(ui::GAP_L);
-        sidebarSection(p, sec.title, UI.sidebar.hover == -2 - s, M.sideOpen[s]);
+        sidebarSection(p, sec.title, UI.sidebar.hover == -2 - s, M.sideOpen[s], sec.glyph);
         if (M.sideOpen[s] && !sec.n) sidebarNote(p, sec.empty, px(ui::SIDE_INDENT));
         for (int i = 0; M.sideOpen[s] && i < sec.n; i++) {
             const MiniSideItem& it = sec.items[i];
             SidebarRow r;
             r.id = id + i;
             r.icon = sec.drives ? drive : folder;
+            r.glyph = it.glyph;
             r.indent = px(ui::SIDE_INDENT);
             r.current = r.id == M.sideCur;
             r.parent = it.parent && !r.current;

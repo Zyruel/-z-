@@ -157,12 +157,20 @@ struct SidebarPen { float y, w, pad; };
 }
 
 // Il titolo di una sezione: il nome in C_DIM (C_TEXT sotto il mouse) e la freccia; il clic lo
-// gestisce l'app (apre o chiude, e lo ricorda)
-[[maybe_unused]] static void sidebarSection(SidebarPen& p, const wchar_t* t, bool hot, bool open) {
+// gestisce l'app (apre o chiude, e lo ricorda). glyph (un codice IC_*, 0 = nessuno): il glifo prima del
+// nome, nella colonna delle icone delle voci (larga I.size) e del colore del nome: così il nome parte
+// dove parte quello di una voce senza rientro, e di tanto si accorcia
+[[maybe_unused]] static void sidebarSection(SidebarPen& p, const wchar_t* t, bool hot, bool open, uint32_t glyph = 0) {
     float sh = sidebarSectionH();
     if (sidebarSeen(p.y, sh)) {
         float off = floorf((sh - F.lineH) * 0.5f) + px(ui::GAP_XS);
-        drawFoldName(p.pad, p.y + off, t, (int)wcslen(t), hot, p.w - p.pad - UI.rowH);
+        float nx = p.pad;
+        if (glyph) {
+            float gw = (float)I.size;
+            drawUiIcon(p.pad, p.y + px(ui::GAP_XS), gw, sh, glyph, hot ? C_TEXT : C_DIM);
+            nx += gw + px(ui::GAP_M);
+        }
+        drawFoldName(nx, p.y + off, t, (int)wcslen(t), hot, p.w - p.pad - UI.rowH);
         sidebarChevron(p.y + px(ui::GAP_XS), sh, open, hot);
     }
     p.y += sh;
@@ -180,10 +188,12 @@ struct SidebarPen { float y, w, pad; };
 // C_SEL e la pillola; parent (la voce contiene la corrente: in [z]f l'unità della cartella aperta)
 // solo la pillola, attenuata. rightText in C_DIM a destra (in [z]f lo spazio libero), used da 0 a 1:
 // la barra d'uso sotto il nome (C_ERR oltre USE_FULL; < 0 nessuna). keepTail: le lettere finali del nome
-// che restano anche quando non ci sta (drawTextKeepTail; in [z]f " (C:)")
+// che restano anche quando non ci sta (drawTextKeepTail; in [z]f " (C:)"). glyph (un codice IC_*, 0 =
+// nessuno) sta al posto dell'icona della shell, nello stesso riquadro e rientro, del colore del nome
 struct SidebarRow {
     int id = -1;
     const IconEntry* icon = nullptr;
+    uint32_t glyph = 0;
     uint32_t iconCol = 0;       // 0: C_ICON
     float indent = 0, right = 0;
     bool current = false, parent = false;
@@ -211,7 +221,8 @@ template <class Extra> static void sidebarRow(SidebarPen& p, const SidebarRow& r
         rrect(bx, y + floorf((ih - ph) * 0.5f), pw, ph, pw * 0.5f, r.current ? C_SEL_EDGE : C_SEL_EDGE_PARENT);
     }
     float iconS = (float)I.size;
-    if (r.icon) drawIcon(p.pad + r.indent, y + floorf((ih - iconS) * 0.5f), *r.icon, r.iconCol ? r.iconCol : C_ICON);
+    if (r.glyph) drawUiIcon(p.pad + r.indent, y, iconS, ih, r.glyph, r.current ? C_TEXT : C_DIM);
+    else if (r.icon) drawIcon(p.pad + r.indent, y + floorf((ih - iconS) * 0.5f), *r.icon, r.iconCol ? r.iconCol : C_ICON);
     float tx = p.pad + r.indent + iconS + px(ui::GAP_M);
     SidebarRowAt at{ y, textOff, r.right > 0 ? r.right : p.w - p.pad };
     bool bar = r.used >= 0;

@@ -99,6 +99,7 @@ enum : uint32_t {
     IC_OFFLINE = 0xE8CD, // DisconnectDrive: unità o percorso di rete scollegato (barra laterale)
     IC_PROFILE = 0xE7C4, IC_SAVE = 0xE74E, // TaskView: i profili (barra del titolo); Save: aggiorna un profilo
     IC_SHIELD = 0xEA18, // Shield: servono i diritti di amministratore (l'avviso, drawNotice)
+    IC_THIS_PC = 0xE7F4, // TVMonitor: Questo PC (barra laterale)
 };
 
 static void glyphReset() {

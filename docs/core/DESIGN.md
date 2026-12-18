@@ -317,12 +317,19 @@ Se serve un componente nuovo, prima si guarda se uno esistente basta con una pic
     e a destra la freccia ˅ (aperta) o › (chiusa) in `C_FAINT` (`C_DIM` sotto il mouse); il clic
     apre e chiude, e l'app lo ricorda. La stessa colonna delle frecce serve a una voce che apre un
     ramo e a ciò che l'app mette in fondo alla voce;
+  - **glifo del titolo** (facoltativo, `sidebarSection(…, glyph)`, un codice `IC_*` del font di
+    icone): prima del nome, nella colonna delle icone delle voci (riquadro largo `I.size` a
+    `SIDE_PAD`), del colore del nome (`C_DIM`, `C_TEXT` sotto il mouse). Il nome parte dopo il
+    riquadro più `GAP_M`, dove parte quello di una voce senza rientro; senza glifo parte a
+    `SIDE_PAD`;
   - **voce** alta una riga, margine `SIDE_PAD`, rientro `SIDE_INDENT` per un livello dell'albero:
     icona della shell e nome in `C_DIM`; la corrente ha il fondo `C_SEL`, il nome in `C_TEXT` e la
     pillola `C_SEL_EDGE` (`PILL_W`, alta mezza riga); una voce che contiene la corrente ha solo la
     pillola, `C_SEL_EDGE_PARENT`. Il fondo sotto il mouse (`C_HOVER`) entra in dissolvenza, largo
     quanto la barra anche per le voci rientrate. Il nome si accorcia con "…", o tiene le sue ultime
     lettere (in [z]f " (C:)");
+  - **glifo della voce** (facoltativo, `SidebarRow::glyph`, un codice `IC_*`): al posto dell'icona
+    della shell, nello stesso riquadro e con lo stesso rientro; `C_DIM`, `C_TEXT` sulla corrente;
   - **testo a destra** in `C_DIM` (`C_DIM_SEL` sulla corrente) e **barra d'uso** sotto il nome,
     alta `EDGE`, dal nome al margine, con le estremità arrotondate: binario `C_LINE`, pieno
     `C_SCROLL`, `C_ERR` oltre il 90%. Con la barra, nome e testo salgono di `GAP_XS`;
