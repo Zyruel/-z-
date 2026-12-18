@@ -755,6 +755,7 @@ static void appStatsRows(StatsRows& s, int part) {
     }
 }
 static void appStatsReset() { A.readMax = A.mergeMax = A.actMax = A.susMax = A.detMax = A.detDrawMax = A.optMax = A.exMax = A.exUiMax = A.holdMax = A.sysMax = A.svcMax = A.svcCfgMax = A.svcMergeMax = A.svcActMax = A.runMax = A.runMergeMax = A.runSetMax = A.perf.eachMax = A.perf.gpuMax = A.perf.drawMax = 0; } // F12 si apre o si chiude: i peggiori da capo
+static void appMenuQuery() {} // [z]t non accende la ricerca dei menu del motore
 static bool appTitleHit(int, int) { return false; }
 // Nella barra del titolo il tooltip della tabella non resta; col mouse già sceso nell'area client
 // (A.mx valido: WM_NCMOUSELEAVE arriva dopo il suo primo movimento) non si tocca quello appena partito

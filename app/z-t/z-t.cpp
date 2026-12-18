@@ -48,6 +48,7 @@ struct WinStartExtra {}; // [z]t ha una finestra sola: niente campi per aprirne 
 struct TooltipExtra {}; // [z]t non aggiunge campi al tooltip del motore
 #include "../../core/tooltip.cpp" // il tooltip: stato, chiusura, disegno
 #include "../../core/stato.cpp" // lo stato del motore di una finestra: coreStateNew, coreStateFree
+#include "../../core/popup.cpp" // il menu a comparsa: lo chiamano menu.cpp e draw.cpp (popupChosen, popupItemIcon), [z]t non ne apre
 #ifdef __clang__
 #pragma clang diagnostic pop
 #endif

@@ -241,6 +241,9 @@ prove a schermo con i processi di `prove\processo-prova.cpp`, 315–318 processi
 
 - contenuto a schermo 37–51 ms dall'avvio, prima lettura consegnata a 32–40 ms (il primo avvio dopo
   la compilazione, a freddo, 89 e 81 ms);
+- «prova avvio: primo frame» (18/12/2026, `probeFirstFrameLog` del motore, scritto dal blocco di `--prova-avvio` nel
+  `main`): il tempo dall'inizio del `main` (`UI.stMain`) al primo frame disegnato, cioè «contenuto» senza il
+  caricamento del processo prima del `main`; 3 avvii: 29,5–42,7 ms contro «contenuto» 36,6–54,9 ms;
 - un giro sul thread 4,0–4,7 ms, di cui `NtQuerySystemInformation` quasi tutto: la parte di [z]t
   (differenze, percorsi delle righe nuove) è sotto 0,1 ms. La chiamata costa 1,2 ms ripetuta
   subito, 4,3–4,5 ms una volta al secondo o ogni 250 ms (programma di prova a parte): è il costo

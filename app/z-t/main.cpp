@@ -191,6 +191,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
             // primo frame, perché la lettura carica shell32)
             runAsk();
             if (probe.on) {
+                probeFirstFrameLog(); // «primo frame»: dall'inizio del main, senza il caricamento prima (core/avvio.cpp)
                 hitchLog("prova avvio: prima lettura", (unsigned)A.procs.size(), A.firstReadAt);
                 probe.from = nowMs();
                 probeReads = A.reads;
