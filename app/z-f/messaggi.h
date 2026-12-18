@@ -22,7 +22,7 @@
 #define WM_APP_NET        (WM_APP + 16)
 #define WM_APP_DIRSIZE    (WM_APP + 17)
 #define WM_APP_OPENTAB    (WM_APP + 18) // lParam: new std::wstring, cartella da aprire in una scheda
-#define WM_APP_DEFAULT    (WM_APP + 19) // "[z]f al posto di Explorer" scritto, a tutte le finestre: wParam acceso; lParam bit 0 riuscito, bit 1 la finestra che l'ha chiesto (solo lei dà l'avviso)
+#define WM_APP_DEFAULT    (WM_APP + 19) // "[z]f al posto di Explorer" scritto, a tutte le finestre: wParam acceso; lParam bit 0 riuscito, bit 1 la finestra che l'ha chiesto (solo lei dà l'avviso), dal bit 8 il codice dell'errore
 // WM_APP + 20 e 28: liberi (WM_APP_CLIPTEXT e WM_APP_CLIPSET sono passati al motore, core/base.h)
 #define WM_APP_SHELLMENU  (WM_APP + 21) // menu completo della shell chiuso (shell.cpp): lParam SmRes*
 #define WM_APP_ZIP        (WM_APP + 22) // estrazione da uno zip finita (zip.cpp): lParam ZipJob*

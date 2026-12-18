@@ -28,6 +28,11 @@ static TextField* fieldAt(int x, int y) {
 // Casella in cui si sta selezionando col mouse premuto (fieldMouseDown), fino al rilascio
 static thread_local TextField* g_fieldDrag = nullptr;
 
+// Il destro premuto durante un gesto non ha fatto niente: neppure il suo rilascio, a gesto finito (senza
+// questo DefWindowProc manda WM_CONTEXTMENU e si apre un menu su un clic mai elaborato). Si rimette a ogni
+// pressione, così un rilascio perso non lo lascia acceso
+static thread_local bool g_rightIgnored = false;
+
 // Esc: la selezione in una casella finisce (quella fatta fin lì resta, non si annulla: come per il testo
 // dell'anteprima, selezionare non cambia niente da rimettere a posto), il mouse torna libero
 static bool fieldDragCancel() {
@@ -562,7 +567,7 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         onStartFail((DWORD)wp, (ProcStart*)lp);
         return 0;
     case WM_APP_DEFAULT:
-        if (lp & 2) onDefaultDone(wp != 0, (lp & 1) != 0); // le altre finestre rileggono solo lo stato
+        if (lp & 2) onDefaultDone(wp != 0, (lp & 1) != 0, (LONG)(lp >> 8)); // le altre finestre rileggono solo lo stato
         if (OP.open) OP.defaultState = defaultState();
         A.dirty = true;
         return 0;
@@ -1053,8 +1058,12 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         }
         break; // altrove il secondo clic centrale non fa niente (DefWindowProc)
     }
+    case WM_RBUTTONDBLCLK: // il secondo clic destro in fretta: non è gestito, ma conta come una pressione per il rilascio che segue
+        g_rightIgnored = gestureBusy();
+        break;
     case WM_RBUTTONDOWN:
-        if (gestureBusy()) return 0; // niente selezione né menu con una scheda in mano (WM_CONTEXTMENU sotto)
+        g_rightIgnored = gestureBusy();
+        if (g_rightIgnored) return 0; // niente selezione né menu con una scheda in mano (WM_CONTEXTMENU sotto)
         tipHide();
         if (!(A.menu.open && menuInside(GET_X_LPARAM(lp), GET_Y_LPARAM(lp))) && anyEdgeAt(GET_X_LPARAM(lp), GET_Y_LPARAM(lp))) {
             menuClose(); // la fascia di un bordo: niente riquadro attivato, selezione né menu (onContextMenu)
@@ -1081,6 +1090,7 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         }
         return 0;
     case WM_RBUTTONUP: // senza trascinamento: DefWindowProc manda WM_CONTEXTMENU
+        if (g_rightIgnored) { g_rightIgnored = false; return 0; } // premuto durante un gesto: ignorato, e il rilascio con lui
         // Il gesto è del sinistro (premuto e ancora armato): il destro non fa niente, nemmeno il menu
         if ((DD.armed || DD.zipWait) && DD.armButton != MK_RBUTTON) return 0; // anche l'estrazione da zip col sinistro premuto
         if (DD.armed) { DD.armed = false; ReleaseCapture(); }

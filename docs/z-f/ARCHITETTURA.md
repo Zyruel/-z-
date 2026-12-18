@@ -1929,7 +1929,9 @@ Ogni riquadro ha i suoi osservatori e le sue miniature, anche se non è quello a
   esce se la divisione non può riuscire.
 - **Selezioni col mouse come gesti:** la selezione del testo dell'anteprima (`PV.selDrag`), la barra
   di una tabella Markdown (`PV.barDrag`) e la selezione in una casella (`g_fieldDrag`) sono in
-  `gestureBusy`, e la rotellina vi resta inibita (non è l'eccezione del rettangolo). Esc
+  `gestureBusy`, e la rotellina vi resta inibita (non è l'eccezione del rettangolo). Il destro
+  premuto durante un gesto (anche il secondo clic di un doppio) non fa niente, e neppure il suo
+  rilascio a gesto finito (`g_rightIgnored`: senza, `DefWindowProc` apre il menu). Esc
   (`pvDragCancel`, `fieldDragCancel`) li finisce lì, senza annullare quello che hanno già fatto;
   `WM_CAPTURECHANGED` fa lo stesso se un'altra finestra prende il mouse.
 - **Misura:** il rilascio oltre `LOG_MSG` va nel registro ("scheda trascinata: rilascio lento", col

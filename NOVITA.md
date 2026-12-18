@@ -46,6 +46,11 @@ meglio o in modo diverso) e **Correzioni** (errori sistemati). Una parte senza v
   selezione nel testo dell'anteprima, nella barra di una tabella Markdown o in una casella di testo,
   la rotellina, il clic centrale e i tasti non fanno più niente (come con una scheda in mano); Esc
   finisce il trascinamento.
+- **Il tasto destro premuto durante un gesto non apre più un menu a gesto finito:** se premevi il
+  destro mentre trascinavi qualcosa (un rettangolo di selezione, una scheda, la selezione in una
+  casella) e lo rilasciavi dopo, si apriva il menu di ciò che stava sotto il mouse.
+- **Se «[z]f al posto di Explorer» non riesce a scrivere nel registro, l'avviso dice il codice
+  dell'errore** (come gli altri avvisi di errore).
 - **Le icone dei file hanno la misura giusta a una scala personalizzata:** con la scala dell'interfaccia
   al 110% erano 18 px invece di 17, un arrotondamento diverso da quello di ogni altra misura. Alle
   scale del 25% (100, 125, 150, 175, 200%) non cambia niente.

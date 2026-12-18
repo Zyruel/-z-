@@ -33,11 +33,17 @@ static bool regGet(const wchar_t* sub, const wchar_t* name, std::wstring& out) {
     return true;
 }
 
+// Il primo errore di una scrittura (LSTATUS, 0 se nessuna è fallita) di questo thread: setDefault dà solo
+// riuscito o no, e l'avviso del fallimento dice il codice (DESIGN §9). Si azzera con regErrReset
+static thread_local LONG g_regErr = 0;
+static void regErrReset() { g_regErr = 0; }
 static bool regSet(const wchar_t* sub, const wchar_t* name, const std::wstring& v) {
     HKEY k;
-    if (RegCreateKeyExW(HKEY_CURRENT_USER, sub, 0, nullptr, 0, KEY_SET_VALUE, nullptr, &k, nullptr) != ERROR_SUCCESS) return false;
-    LONG r = RegSetValueExW(k, name, 0, REG_SZ, (const BYTE*)v.c_str(), (DWORD)((v.size() + 1) * sizeof(wchar_t)));
+    LONG r = RegCreateKeyExW(HKEY_CURRENT_USER, sub, 0, nullptr, 0, KEY_SET_VALUE, nullptr, &k, nullptr);
+    if (r != ERROR_SUCCESS) { if (!g_regErr) g_regErr = r; return false; }
+    r = RegSetValueExW(k, name, 0, REG_SZ, (const BYTE*)v.c_str(), (DWORD)((v.size() + 1) * sizeof(wchar_t)));
     RegCloseKey(k);
+    if (r != ERROR_SUCCESS && !g_regErr) g_regErr = r;
     return r == ERROR_SUCCESS;
 }
 
@@ -187,14 +193,16 @@ static void defaultRun(std::unique_ptr<DefaultJob> p) {
     p.reset();
     double t0 = nowMs();
     HRESULT co = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE); // SHChangeNotify
+    regErrReset();
     bool ok = setDefault(j.on);
+    LONG why = ok ? 0 : g_regErr; // letto qui: è del thread
     if (SUCCEEDED(co)) CoUninitialize();
     hitchLog("al posto di Explorer", j.on, nowMs() - t0); // raro: il tempo si registra sempre
     InterlockedExchange(&g_defaultBusy, 0); // qui e non all'esito: la finestra può chiudersi prima
     // A tutte le finestre, che rileggono l'interruttore (una può aver avuto "Modifica del registro in
     // corso"); l'avviso dell'esito solo a chi l'ha chiesto (bit 1 di lParam)
     winsEach([&](HWND h, const std::shared_ptr<WinLive>&) {
-        PostMessageW(h, WM_APP_DEFAULT, j.on, (ok ? 1 : 0) | (h == j.hwnd ? 2 : 0));
+        PostMessageW(h, WM_APP_DEFAULT, j.on, (ok ? 1 : 0) | (h == j.hwnd ? 2 : 0) | ((LPARAM)why << 8));
     });
 }
 
@@ -210,8 +218,8 @@ static void toggleDefault() {
 }
 
 // Esito di toggleDefault (WM_APP_DEFAULT)
-static void onDefaultDone(bool on, bool ok) {
-    if (!ok) notice(L"Impossibile modificare il registro", false);
+static void onDefaultDone(bool on, bool ok, LONG why) {
+    if (!ok) notice(why ? L"Impossibile modificare il registro (codice " + std::to_wstring(why) + L")" : std::wstring(L"Impossibile modificare il registro"), false);
     else notice(on ? L"[z]f apre cartelle, unità e zip al posto di Explorer (anche Win+E)" : L"Ripristinato Explorer", true);
 }
 

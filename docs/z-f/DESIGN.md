@@ -1169,7 +1169,9 @@ Preferiti ˅ │[←][→][↑]… › Projects [☆]│[←][→][↑] … › 
   - col tasto destro, al rilascio, il menu Copia qui / Sposta qui / Crea collegamento qui / Annulla,
     con la voce che farebbe un trascinamento normale già evidenziata.
 - **Pannello F12** (DESIGN comune §7): in [z]f sta tra la riga del percorso e le barre in fondo
-  della lista; con l'anteprima in basso, quelle dell'anteprima, sopra la quale si stende.
+  della lista; con l'anteprima in basso, quelle dell'anteprima, sopra la quale si stende. Si apre e
+  si chiude con F12 da solo: Shift+F12 e Ctrl+F12 non fanno niente, come ogni scorciatoia di
+  `kShortcuts`, che vuole i modificatori esatti.
 - **"Vai a"** (Ctrl+P · Ctrl+G · clic sul percorso vuoto, `goto.cpp`): pannello sovrapposto (`drawPanel`,
   `R_M`, compare come il menu) centrato in orizzontale, appena sotto la riga del percorso, largo
   al massimo `GOTO_W` (600). Il resto della finestra non si attenua: è un'azione rapida, come un menu.
