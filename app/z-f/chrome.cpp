@@ -1,9 +1,11 @@
 // [z]f — i pulsanti di [z]f nella cornice: le schede stanno nella barra del titolo.
 //
-//   [▯][▤ profilo ˅]│[scheda][scheda][+]   ·····trascina·····   [–][□][×]
+//   [▯][▤ profilo]│[scheda][scheda][+]   ·····trascina·····   [–][□][×]
 //    [←][→][↑]  Questo PC › Disco locale (C:) › Users               [☆][˅][◨]
 //
-// Barra laterale chiusa: la banda del motore a sinistra, ▯ in alto e i profili (icona e ˅) all'altezza
+// (la ˅ dei profili sta sull'angolo dell'icona ▤: drawUiIconMenu)
+//
+// Barra laterale chiusa: la banda del motore a sinistra, ▯ in alto e i profili (solo l'icona) all'altezza
 // della riga del percorso; le schede e i riquadri cominciano dopo la banda.
 //
 // ⚙ non è qui: sta in fondo alla barra laterale e nella banda (`sidebarFootDraw`, del motore).
@@ -156,30 +158,29 @@ static void drawChromeButton(int id, bool toolbar) {
     drawUiIcon(x, y, w, h, cp, col);
 }
 
-// Profili: [icona nome ˅], con il fondo dei pulsanti sotto il mouse e a tendina aperta (come ˅
-// accanto a ◨). Senza profilo in uso (o senza spazio per il nome), solo icona e ˅; nella banda
-// (barra chiusa, larga un pulsante) l'icona e ˅ si dividono la larghezza
+// Profili: [icona nome], con la ˅ sull'angolo dell'icona (drawUiIconMenu: il pulsante apre solo la
+// tendina) e il fondo dei pulsanti sotto il mouse e a tendina aperta. L'icona è C_ACCENT con un
+// profilo in uso, la scelta attiva (DESIGN comune §7); il nome resta C_TEXT. Senza profilo in uso (o
+// senza spazio per il nome) solo l'icona; nella banda (barra chiusa, larga un pulsante) al centro.
+// Sotto c'è C_TABBAR, nella barra del titolo e nella banda: il ritaglio dietro la ˅ lo rifà
 static void drawChromeProfile() {
     float x, y, w, h;
     chromeRect(CH_PROFILE, x, y, w, h);
     float a = hoverAlpha(CH.fade, CH_PROFILE);
     if (A.menu.open && A.menu.kind == MENU_PROFILE) a = 1;
     if (a > 0) drawChromeBg(x, y, w, h, C_HOVER_STRONG, a);
-    if (!A.sidebar.visible) {
-        float iw = (float)F.lineH + px(ui::GAP_S); // l'icona è più larga di ˅: a metà ciascuno uscirebbe dalla banda
-        drawUiIcon(x, y, iw, h, IC_PROFILE, C_TEXT);
-        drawUiIcon(x + iw, y, w - iw, h, IC_CHEVRON_DOWN, C_DIM);
+    uint32_t col = A.profile.empty() ? C_TEXT : C_ACCENT, over = a > 0 ? fadeA(C_HOVER_STRONG, a) : 0;
+    if (!A.sidebar.visible || A.profNameW <= 0) { // senza nome al centro del pulsante, quadrato come ▯ (titleLayout)
+        drawUiIconMenu(x, y, w, h, IC_PROFILE, col, C_TABBAR, over);
         return;
     }
-    float iw = (float)F.lineH, cx = x + px(ui::GAP_S);
-    drawUiIcon(cx, y, iw, h, IC_PROFILE, C_TEXT);
+    float iw = uiIconMenuW(IC_PROFILE), cx = x + px(ui::GAP_S); // icona e ˅, come in titleLayout
+    drawUiIconMenu(cx, y, iw, h, IC_PROFILE, col, C_TABBAR, over);
     cx += iw;
     if (A.profNameW > 0) { // la larghezza la decide titleLayout, con lo spazio della barra laterale
         cx += px(ui::GAP_S);
         drawText(cx, y + floorf((h - F.lineH) * 0.5f), A.profile.c_str(), (int)A.profile.size(), C_TEXT, cx + A.profNameW);
-        cx += A.profNameW;
     }
-    drawUiIcon(cx + px(ui::GAP_XS), y, iw, h, IC_CHEVRON_DOWN, C_DIM);
 }
 
 static void drawChromeTitle(double dt) {

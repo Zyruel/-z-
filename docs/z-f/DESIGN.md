@@ -71,7 +71,7 @@ di avvisi e menu contestuale) sono in `docs/core/DESIGN.md` §7; qui i component
 ### Composizione della finestra
 
 ```
-[▯][▤ Lavoro ˅]│[scheda][scheda][+]  ·····trascina·····    [–][□][×]    barra del titolo (C_TABBAR)
+[▯][▤ Lavoro]│[scheda][scheda][+]  ·····trascina·····    [–][□][×]    barra del titolo (C_TABBAR)
 Preferiti ˅  │ [←][→][↑]  Questo PC › Disco locale (C:) › Users          [☆][˅][◨]    riga del percorso (C_BAR)
   Desktop    │ Nome ↑              Data       Dimensione │ foto.jpg         intestazione (C_HEADER)
 Unità ˅      │ …                                         │                  lista (C_BG) │ anteprima (C_BG)
@@ -88,7 +88,7 @@ barra laterale c'è la sua barra, alta come quella di stato, con ⚙ (le opzioni
 in basso a sinistra, DESIGN comune §7, "Barra laterale").
 
 Con la **barra laterale chiusa** resta la banda del motore, larga un pulsante della barra del titolo,
-a sinistra dalla barra del titolo al fondo: ▯ in alto, i profili (icona e ˅) all'altezza della riga
+a sinistra dalla barra del titolo al fondo: ▯ in alto, i profili (l'icona con la sua ˅) all'altezza della riga
 del percorso, ⚙ in fondo. Schede, riga del percorso e lista cominciano dopo la banda:
 
 ```
@@ -157,11 +157,11 @@ Preferiti ˅ │[←][→][↑]… › Projects [☆]│[←][→][↑] … › 
     del loro riquadro (`paneX`), anche con un riquadro solo e con la barra chiusa.
   - *Il blocco sta nella larghezza della barra laterale:* il pulsante dei profili si accorcia fino
     alla sola icona (il nome nel tooltip) quando la barra è stretta (a 100% ▯ + profili-icona
-    sono circa 80 px, meno di `SIDE_MIN`).
-  - *Barra chiusa, la banda:* ▯ resta in alto, nello stesso punto di prima, e i profili (icona e ˅,
-    senza nome) stanno sotto di lui, all'altezza della riga del percorso, larghi come la banda senza
-    il suo bordo (`chromeRect`). Schede, riga del percorso e lista cominciano dopo la banda (`paneX
-    = sidebarBandW()`).
+    sono circa 70 px, meno di `SIDE_MIN`).
+  - *Barra chiusa, la banda:* ▯ resta in alto, nello stesso punto di prima, e i profili (l'icona con
+    la sua ˅, centrate nella banda, senza nome) stanno sotto di lui, all'altezza della riga del
+    percorso, larghi come la banda senza il suo bordo (`chromeRect`). Schede, riga del percorso e
+    lista cominciano dopo la banda (`paneX = sidebarBandW()`).
   - *Clic sullo spazio vuoto della banda:* non fa niente; ▯ è l'unico modo di riaprire la barra.
 - **Bordi:** 1 px `C_LINE` tra i riquadri; si trascinano col cursore ↔ o ↕ (`C_SEL_EDGE` mentre si
   trascina), ognuno dei due lati si ferma al suo minimo; doppio clic: metà e metà; Esc durante il
@@ -484,13 +484,16 @@ Preferiti ˅ │[←][→][↑]… › Projects [☆]│[←][→][↑] … › 
   - *profili di prima:* uno senza posto (una finestra) si apre come prima; uno senza riquadri in un
     riquadro solo, con la sua anteprima; uno senza barra laterale e vista delle cartelle tiene
     quelle della finestra, o di `impostazioni.txt` all'avvio;
-  - il pulsante: icona `IC_PROFILE` in `C_TEXT`, il nome del profilo in uso (aperto o salvato da
-    questa finestra, com'è salvato; troncato a `PROFILE_NAME_MAX`, intero nel tooltip) e ˅ in
-    `C_DIM`; senza profilo solo icona e ˅. Fondo sotto il mouse, e anche a tendina aperta (come ˅
-    accanto a ◨). Tasto destro: niente menu, come su ⚙. Il tooltip dice anche cosa fanno i glifi
-    della tendina ("Sulla voce");
+  - il pulsante: icona `IC_PROFILE` con la ˅ piccola sul suo angolo (`drawUiIconMenu`, DESIGN comune
+    §7: il pulsante apre solo la tendina), in `C_ACCENT` con un profilo in uso (la scelta attiva) e
+    in `C_TEXT` senza; poi il nome del profilo in uso (aperto o salvato da questa finestra, com'è
+    salvato; troncato a `PROFILE_NAME_MAX`, intero nel tooltip) in `C_TEXT`, a `GAP_S`; senza nome
+    (nessun profilo, o niente spazio) solo l'icona, al centro di un pulsante quadrato come ▯;
+  - sul pulsante: fondo sotto il mouse, e anche a tendina aperta (come ˅ accanto a ◨). Tasto
+    destro: niente menu, come su ⚙. Il tooltip dice anche cosa fanno i glifi della tendina ("Sulla
+    voce");
   - il nome prende lo spazio che resta della larghezza della barra laterale, dopo ▯, fino a sparire
-    (a `SIDE_MIN` col testo predefinito il blocco, a 100%, sta in circa 80 px; con un testo più
+    (a `SIDE_MIN` col testo predefinito il blocco, a 100%, sta in circa 70 px; con un testo più
     grande il blocco può uscire dalla barra e le schede cominciano dopo di lui). Con la barra chiusa
     i profili stanno nella banda, sotto ▯, e non hanno il nome (il tooltip lo dice);
   - le schede chiuse col mouse sulla barra tengono ferma la larghezza delle altre finché il mouse

@@ -154,7 +154,7 @@ static void fltLayout() { tableFilterBarPlace(A, lines()); }
 
 static float sideKeep(); // più sotto: serve a titleLayout
 
-// La fila di schede del riquadro di App: [▯] [profili ˅] schede [+] · spazio per trascinare ·
+// La fila di schede del riquadro di App: [▯] [profili] schede [+] · spazio per trascinare ·
 // [–][□][×]. Il blocco ▯ profili solo nel riquadro in alto a sinistra, sopra la barra laterale: le
 // schede cominciano a GAP_S dal bordo del loro riquadro (paneX) in ogni caso, anche con la barra
 // chiusa: lì il blocco non c'è, ▯ sta in alto nella banda del motore e i profili sotto di lui, all'altezza
@@ -170,17 +170,19 @@ static void titleLayout() {
     float right = A.rowX1 - (A.lastPane ? A.capW * 3 : 0) - (A.topRow ? px(ui::DRAG_MIN) : 0) - A.rowH * ui::TAB_PLUS_W;
     float x0 = A.rowX0;
     if (A.firstPane) {
-        // Profili: icona, nome del profilo in uso (se c'è, fino a PROFILE_NAME_MAX), ˅ (chrome.cpp).
-        // Il blocco ▯ profili sta sopra la barra laterale e il nome prende lo spazio che resta della sua
-        // larghezza (a SIDE_MIN poco o niente: allora solo icona e ˅, il tooltip dice il nome). Con la
-        // barra chiusa i profili stanno nella banda, larghi come lei (senza il suo bordo): solo icona e ˅
-        float profFixed = px(ui::GAP_S) * 2 + (float)F.lineH * 2 + px(ui::GAP_XS);
+        // Profili: icona con la ˅ sull'angolo e nome del profilo in uso (se c'è, fino a PROFILE_NAME_MAX;
+        // chrome.cpp). Il blocco ▯ profili sta sopra la barra laterale e il nome prende lo spazio che
+        // resta della sua larghezza (a SIDE_MIN poco o niente: allora solo l'icona, il tooltip dice il
+        // nome). Con la barra chiusa i profili stanno nella banda, larghi come lei (senza il suo bordo)
+        float profFixed = px(ui::GAP_S) * 2 + uiIconMenuW(IC_PROFILE);
         if (A.sidebar.visible) {
             float nameRoom = std::min(px(A.sidebar.width), sidebarMaxW(sideKeep())) - A.btnW - profFixed - px(ui::GAP_S);
             A.profNameW = A.profile.empty() ? 0
                         : floorf(std::min({ px(ui::PROFILE_NAME_MAX), nameRoom, (float)textWidth(A.profile.c_str(), (int)A.profile.size()) }));
             if (std::min(px(ui::PROFILE_NAME_MAX), nameRoom) < (float)F.lineH) A.profNameW = 0; // lo spazio, non il nome: "Io" si vede
-            A.profW = floorf(profFixed + (A.profNameW > 0 ? px(ui::GAP_S) + A.profNameW : 0));
+            // senza nome almeno quadrato come ▯ (DESIGN comune §7, "Pulsanti a icona"): icona e ˅ da
+            // sole sono più strette che alte, e il bersaglio del clic sarebbe una striscia
+            A.profW = floorf(std::max(A.btnW, profFixed + (A.profNameW > 0 ? px(ui::GAP_S) + A.profNameW : 0)));
             x0 += A.btnW + A.profW;
         } else {
             A.profNameW = 0;

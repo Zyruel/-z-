@@ -96,7 +96,13 @@ senza avvisi. Il pallino su ⚙ è in `prove/solo-zyruel.md`.
   "Opzioni · Ctrl+," (i messaggi non lasciano l'hover); il tooltip dei profili nella banda dice il
   nome; Ctrl+B con il mouse fermo su ⚙ lascia l'evidenziazione.
 - [ ] Un profilo in uso con la barra aperta: il nome sul pulsante dopo ▯, e chiusa la barra i profili
-  nella banda (solo icona e ˅) con il nome nel tooltip.
+  nella banda (solo l'icona con la sua ˅) con il nome nel tooltip.
+- [ ] Con il mouse vero, sul pulsante dei profili (la ˅ sull'angolo, `drawUiIconMenu`): durante la
+  dissolvenza del fondo sotto il mouse, entrando e uscendo, intorno alla ˅ non compare un rettangolo
+  di un altro colore (il ritaglio rifà fondo e hover; con la tendina aperta provato con i messaggi a
+  100% e 175%, 18/12); senza profilo il fondo sotto il mouse è largo come quello di ▯ (a tendina
+  aperta provato con i messaggi a 100%, 18/12), e allargando la barra laterale con un profilo in uso
+  il nome compare e sparisce senza che icona e ˅ saltino.
 
 ## La memoria e la CPU a riposo (prompt 112, z-f-dev, dicembre 2026)
 

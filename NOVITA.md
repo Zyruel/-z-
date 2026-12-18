@@ -20,10 +20,15 @@ meglio o in modo diverso) e **Correzioni** (errori sistemati). Una parte senza v
 - **⚙ sta in fondo alla barra laterale, ▯ è il primo pulsante, e a barra chiusa resta una banda:**
   le opzioni sono in basso a sinistra (come in ogni app della suite), con il pallino quando c'è una
   versione nuova; nella barra del titolo ▯ viene per primo, poi i profili. Con la barra laterale
-  chiusa a sinistra resta una colonna stretta con ▯ in alto, i profili (icona e ˅) sotto e ⚙ in
+  chiusa a sinistra resta una colonna stretta con ▯ in alto, i profili sotto e ⚙ in
   fondo; schede, riga del percorso e lista cominciano dopo di lei, quindi le schede del primo
   riquadro sono allineate a quelle degli altri anche a barra chiusa. Un clic sullo spazio vuoto
   della colonna non fa niente.
+- **Il pulsante dei profili ha la ˅ sull'angolo dell'icona, che prende il colore d'accento con un
+  profilo in uso:** la ˅ che dice "si apre una tendina" stava dopo l'icona e dopo il nome, larga
+  quanto una riga, e con la barra chiusa si attaccava alla ← della riga del percorso. Ora è piccola,
+  nell'angolo in basso a destra dell'icona, e il pulsante è più stretto. L'icona colorata dice che un
+  profilo è in uso, come ☆ piena per una cartella tra i preferiti.
 - **La barra laterale arriva fino alla barra del titolo, e la riga del percorso comincia al suo
   bordo:** prima la riga del percorso del primo riquadro passava sopra "Preferiti", ora sta nel
   riquadro, allineata alla lista; la barra laterale libera tutta la colonna sotto ▯ e i profili.

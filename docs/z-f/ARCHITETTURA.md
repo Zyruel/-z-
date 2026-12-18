@@ -369,7 +369,7 @@ avviso e F12: se un file di `core/` usa qualcosa di [z]f, non compila.
 | `core/app-richiami.h` | i richiami: ciò che il motore chiede all'app, dichiarato qui e definito da [z]f (`appMenuExec`, `appItemIcon`, `appTipBuild`, `appSettingsText`, `appShortcuts`, `appRowShowEnd`, `notice`…), ognuno con chi lo chiama |
 | `core/icons.cpp` | icone della shell su un thread dedicato (`iconForKey`, `iconReal`, `iconExt`), atlante BGRA, `drawIcon`, la misura alla scala della finestra (`iconSetScaled`), l'icona grande per l'intestazione di un pannello (`iconBigForKey`, `drawIconBig`: cache e fascia in cima all'atlante a parte, dall'elenco extra large della shell); da dove prende l'icona una voce lo dice l'app (`icons.cpp` di [z]f) |
 | `core/shortcuts.cpp` | le scorciatoie: tasti (`ShortcutKey`, `K`), gruppi (`ShortcutGroup`), nome del tasto (`keyName`), il comando di un tasto (`shortcutCmd`), la scorciatoia di una voce di menu (`shortcutFor`, `shortcutsOf`); la tabella la dà l'app con `appShortcuts` |
-| `core/draw.cpp` | il disegno comune: pannelli sovrapposti (`panelEnter`, `drawPanel`), voci e barre di scorrimento degli elenchi (`drawPanelItem`, `drawPanelScroll`/`H`, `panelThumb`), `drawSpinner`, `drawSwitch` (l'interruttore, con uno `anim` per interruttore dell'app: sotto zero niente animazione alla comparsa; in [z]f nelle opzioni), `drawTextRight`, la conferma sul posto (`confirmSet`, `confirmCancel`, `confirmHover`, `confirmKey`, `confirmPress`, `confirmDraw`, `confirmAt`: stato in `UI.confirm`, regole in `docs/core/DESIGN.md` §7), `drawCursorLabel`, `drawMarqueeRect`, barre in fondo (`drawBarBand`, `drawBarView`/`barViewW`, `drawBarCount`), `withThousands`, il rettangolo `Box` |
+| `core/draw.cpp` | il disegno comune: pannelli sovrapposti (`panelEnter`, `drawPanel`), voci e barre di scorrimento degli elenchi (`drawPanelItem`, `drawPanelScroll`/`H`, `panelThumb`), `drawSpinner`, il pulsante a icona che apre solo un menu (`drawUiIconMenu`: la ˅ piccola sull'angolo dell'icona, col ritaglio del fondo; `uiIconMenuW` per impaginarlo; in [z]f i profili), `drawSwitch` (l'interruttore, con uno `anim` per interruttore dell'app: sotto zero niente animazione alla comparsa; in [z]f nelle opzioni), `drawTextRight`, la conferma sul posto (`confirmSet`, `confirmCancel`, `confirmHover`, `confirmKey`, `confirmPress`, `confirmDraw`, `confirmAt`: stato in `UI.confirm`, regole in `docs/core/DESIGN.md` §7), `drawCursorLabel`, `drawMarqueeRect`, barre in fondo (`drawBarBand`, `drawBarView`/`barViewW`, `drawBarCount`), `withThousands`, il rettangolo `Box` |
 | `core/menu.cpp` | il menu: misura e posto (`menuPlace`), voci (`menuAdd`, `menuSep`), scorrimento, mouse (`menuHit`), tastiera (`menuKey`), disegno (`drawMenu`); la scelta va a `appMenuExec`; a richiesta la casella di ricerca (`menuFilter`, `menuQueryChanged`, `menuChar`, `menuInsert`, `menuFieldPress`; il richiamo `appMenuQuery`) |
 | `core/table-cols.cpp` | la tabella, le colonne: definizioni (`TableColDef`, `TableCols`), disposizione di una lista (`TableLayout`: `tableColsPlace`, inizio e fine del testo, bordi, colonna sotto un punto), quelle della finestra (`TableWin`: larghezze scelte, colonne mostrate, bordo sotto il mouse e trascinato, imbuto); le larghezze (`tableColSetWidth`, `tableEdgeSet`, il trascinamento `tableDragStart`/`Move`/`End` e l'adattamento `tableColFit`, template); l'intestazione (`tableHeadDraw`, l'imbuto: `tableGlyphBox`, `tableGlyphAt`, `tableFilterHeadAt`); i menu delle colonne, dei gruppi e del filtro (`tableMenuCols`, `tableMenuGroups`, `tableMenuFilter`, `tableMenuFilterToggle`). Dopo `core/menu.cpp` |
 | `core/table-rows.cpp` | la tabella, le righe: la geometria a linee di una lista (`TableLines`: misure delle celle, voci per linea, `across` per le linee che sono colonne, hover, cursore che scivola) e il campo del filtro (`TableFilterBar`), ereditate da `ListPane`; la selezione (`tableSel*`, `tableSelEach`), i gruppi nella geometria (`tableGroupsPlace`, `tableGroupOf`, `tableItemAlong`, `tableItemsInSpan`, `tableGroupHeadAt`), scorrimento e cursore (`tableClampScroll`, `tableScrollToItem`, `tableCursorInView`, `tableEnsureVisible`, con il richiamo `appRowShowEnd`), la tastiera per linee (`tableLineStep`, `tablePageStep`), il disegno (`tableItemBgDraw`, `tableCursorDraw`, `tableGroupHeadsDraw`, `tableFilterBarDraw`, con `tableFilterFieldAt`/`tableFilterClearAt` per il mouse); la barra di scorrimento della lista (`tableThumb`, `tableScrollBarDraw`, `tableScrollBarDown`/`Move`/`End`, Esc che annulla: in [z]f `listThumbEnd`, `input.cpp`, anche per l'anteprima). Dopo `core/table-cols.cpp` |
@@ -807,7 +807,15 @@ avviso e F12: se un file di `core/` usa qualcosa di [z]f, non compila.
 - **Testo:** tutto disegnato dalla GPU, con un atlante di glifi rasterizzati da GDI al primo uso.
   Se Windows usa ClearType i glifi hanno tre coperture per pixel, una per subpixel, fuse con lo
   sfondo dallo shader con il dual-source blending (come il testo delle app di Windows);
-  altrimenti scala di grigi con lo stesso percorso.
+  altrimenti scala di grigi con lo stesso percorso. Ogni glifo sa dove comincia e finisce il suo
+  inchiostro, in larghezza (`ox`, `w`) e in altezza (`inkT`, `inkB`: la cella è alta una riga, l'icona
+  no), per mettere qualcosa sull'angolo di un'icona.
+- **Il corpo piccolo delle icone** (`IconFont::mini`, `core/text.cpp`): lo stesso font a
+  `MENU_BADGE_SIZE` del corpo, creato al primo uso (in [z]f la ˅ sul pulsante dei profili) e rifatto
+  col corpo normale (dimensione del testo, scala). Rimpicciolire il glifo grande nell'atlante lo
+  sfocherebbe. Non si chiama `small`: è una macro di `rpcndr.h`. *Misurato* (18/12/2026, programma a
+  parte con i passi di `glyphRaster`, corpo normale già in uso): creazione, prima selezione e la ˅
+  0,02–0,15 ms la prima volta, a 100%, 175% e 200%.
 - **Icone e testo in un solo shader:** le icone stanno in un atlante BGRA letto dallo stesso
   shader del testo; le UV con x ≥ 1 indicano l'atlante delle icone.
 - **Due sampler (`core/gfx.cpp`, `core/loop.cpp`):** `s0`, per punti, per glifi e icone (a 1:1 è
@@ -1747,9 +1755,11 @@ avviso e F12: se un file di `core/` usa qualcosa di [z]f, non compila.
     clic tra un cambio di schede e il frame dopo trovino la geometria giusta). Il nome prende lo spazio
     che resta della larghezza della barra laterale, dopo ▯ (`min(UI.sidebar.width,
     sidebarMaxW(sideKeep()))`). Un `textWidth` per chiamata, solo con un profilo in uso.
+  - **Icona e ˅ del pulsante:** `uiIconMenuW` a ogni `titleLayout`, dalla cache; il primo uso dopo
+    un cambio di carattere rasterizza i due glifi e crea il corpo piccolo (misurato in "Testo").
+    Senza nome il pulsante è largo almeno `btnW`, come ▯.
   - **Il nome a barra chiusa:** i profili stanno nella banda e `titleLayout` mette `profNameW = 0` e
-    `profW = sidebarBandW() - 1`: solo icona e ˅ (`drawChromeProfile` li dispone nella banda:
-    l'icona è più larga di ˅).
+    `profW = sidebarBandW() - 1`: solo l'icona con la sua ˅ (`drawUiIconMenu`, centrate nella banda).
   - **Le schede del primo riquadro** cominciano a `max(paneX, fine del blocco) + GAP_S`
     (`tabStripX`), quindi a `paneX + GAP_S` come negli altri riquadri, anche a barra chiusa: lì
     `paneX` è la larghezza della banda (`A.sidebar.w`, `panesLayout`).
