@@ -291,6 +291,15 @@ cima. Non scelti o rimandati:
   file). Non scelti: *lasciarla com'è* (nessuna modifica, ma due righe quasi uguali per ogni comando);
   *toglierla quando il testo non è una cartella*, anche senza "Esegui:" (con `notepad.ex` la lista
   resterebbe vuota invece dell'avviso "Percorso non trovato"; tocca un comportamento che c'era già).
+- **Invio aspetta l'esito della verifica: le strade non prese** (Zyruel, 12/12/2026, prompt 111; l'anello
+  durante l'attesa è una scelta di Zyruel del 18/12, il motivo è di Claude). Deciso: Invio aspetta. Non
+  scelti: *Invio vince sempre sull'esito* (lo stato di prima: lo stesso testo e lo stesso Invio davano due
+  risultati secondo i tempi); *aspettare senza anello* (su un'unità lenta non si vede che Invio è stato
+  preso); *annullare la verifica ferma* invece del tetto: una verifica alla volta resta (`GoExec::busy`),
+  quindi una bloccata su un server spento (21 s nella prova del 18/12) fa aspettare anche le seguenti,
+  e Invio le copre solo con il tetto di 1,5 s. Per liberarle servirebbe un thread per verifica con
+  generazione (`workGen`) e il risultato superato scartato, o un limite di tempo nella verifica stessa
+  (`runAnalyze`, ma `GetFileAttributes` su una rete non si interrompe): non si fa senza un caso reale.
 
 ## Operazioni sui file
 

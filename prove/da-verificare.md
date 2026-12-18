@@ -25,7 +25,14 @@ risponde (`\\192.0.2.1\…`) mostra l'anello e dopo 1,5 s apre la voce (registro
 - [ ] Con una condivisione lenta vera (la rete di prova del prompt 138, se c'è): l'anello compare dopo
   150 ms, e Invio apre la voce a 1,5 s se il server non risponde; con la verifica finita in tempo lancia.
 - [ ] A occhio: la riga «Esegui:» non sfarfalla scrivendo `cmd /k dir` a tasti veloci (l'esito arriva in pochi
-  millisecondi, la cattura a messaggi non coglie il frame in mezzo).
+  millisecondi, la cattura a messaggi non coglie il frame in mezzo). La riga tenuta dal testo di prima
+  (`gotoExecKeeps`) è controllata solo sul codice, per quattro casi (`cmd /k di` → `cmd /k dir`, `cmd`, `cm`,
+  `notepad` → `notepad2`).
+- [ ] Incollando `notepad C:\Windows\win.ini` e premendo subito Invio parte Blocco note: il caso del prompt,
+  non provato come scritto (la prova ha usato `cmd /c mkdir`, che lascia una cartella come segno, per non aprire
+  una finestra sul PC di Zyruel né toccare le sue schede di Blocco note).
+- [ ] Invio premuto su una voce che non è la prima mentre la verifica è in corso: resta quella voce anche se
+  poi arriva «Esegui» (provato solo con la prima voce e con la lista vuota).
 
 ## Il motore: l'icona nell'area di notifica (prompt 130, motore-minimo, dicembre 2026)
 

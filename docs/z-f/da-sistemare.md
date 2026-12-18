@@ -44,6 +44,25 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
   Le strade: lasciarla (come `--gpu=` e `--aggiorna-da=`, che in `main.cpp` non sono sotto `ZF_DEV`), o un prompt di
   `dev-core` che la limita a una macro che l'app definisce (`scaleFromCmdLine` restituisce 0 senza). Con l'opzione
   non è un rischio per chi usa [z]f: serve scriverla a mano, e un valore fuori da 1,0–3,0 si ignora.
+- [ ] **«Vai a», Invio che aspetta l'esito: cinque punti scelti o lasciati da Claude nel prompt 111, non
+  ancora confermati** (18/12/2026, `goto.cpp`; dal controllo del subagente e da `/code-review medium`, gravità
+  «nit»; strade non prese dell'attesa in `idee.md`):
+  - i valori: il tetto `GOTO_RUN_WAIT_MAX` (1500 ms) e la soglia del registro `LOG_RUN_WAIT` (50 ms) sono
+    proposte di Claude, il prompt non li fissava (con un server spento il registro segna 1513 ms; senza,
+    l'attesa sta sotto i 50 ms). Strade: confermarli, o un tetto più corto (1 s) che libera Invio prima;
+  - la scelta e «Esegui»: se Invio era sulla prima voce e arriva «Esegui», parte il comando anche se la prima
+    era una cartella vera (`C:\notepad`) che si stava guardando; con un'altra voce scelta resta quella. È lo
+    stesso risultato che si ha con l'esito già arrivato (la riga diventa la prima), ma il prompt diceva solo
+    «"Esegui:" se c'è, altrimenti la voce scelta», e la regola sulle altre voci è di Claude;
+  - dopo il tetto: `settled` resta falso, quindi ogni Invio successivo per lo stesso testo riaspetta 1,5 s e
+    chiude lo stesso con la voce. Strade: lasciare (lo stesso testo e lo stesso Invio hanno sempre lo stesso
+    esito), o dare il testo per verificato dopo il tetto (il secondo Invio apre subito);
+  - l'anello non completa il giro: compare dopo `LOADING_AFTER` e sparisce di colpo con il pannello che si
+    chiude, quindi un esito a 160–900 ms mostra un lampo (DESIGN comune §5: «almeno un giro»). Strade: lasciare
+    (il pannello si chiude con l'azione), o far comparire l'anello più tardi;
+  - nessuna voce da aprire: se l'esito arriva senza «Esegui» e la lista è vuota ("Nessuna cartella") Invio non
+    fa niente e non avvisa, come prima del 111; l'avviso «La verifica del comando non ha risposto» c'è solo
+    allo scadere del tetto. Strade: lasciare (la nota "Nessuna cartella" è già visibile), o un avviso anche lì.
 
 ## Da correggere
 
