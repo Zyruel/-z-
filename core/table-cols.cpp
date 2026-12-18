@@ -385,7 +385,7 @@ static void tableMenuCols(const TableCols& cols, const TableWin& win, int kind, 
         int c = cols.order[i];
         bool fx = (fixed >> c & 1) != 0;
         menuAdd(cols[c].title, idCol + c, !fx);
-        if (fx || (win.colOn >> c & 1)) m.items.back().icon = 3;
+        if (fx || (win.colOn >> c & 1)) m.items.back().icon = MI_CHECK;
     }
     if (idGroups) {
         menuSep();
@@ -408,12 +408,12 @@ static void tableMenuGroups(const TableCols& cols, const TableState& st, const R
     m.hot = -1; // quella del menu delle colonne non vale qui
     bool grouped = st.groupCol >= 0 && rows.groupable(st.groupCol);
     menuAdd(L"Nessun gruppo", idGroup);
-    if (!grouped) m.items.back().icon = 3;
+    if (!grouped) m.items.back().icon = MI_CHECK;
     for (int i = 0; i < cols.n - 1; i++) {
         int c = cols.order[i];
         if (!rows.groupable(c)) continue;
         menuAdd(cols[c].title, idGroup + c);
-        if (grouped && st.groupCol == c) m.items.back().icon = 3;
+        if (grouped && st.groupCol == c) m.items.back().icon = MI_CHECK;
     }
     menuPlace(x, y, fromKeyboard, t0);
 }

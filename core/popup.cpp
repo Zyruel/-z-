@@ -24,7 +24,7 @@ struct PopupItem {
     std::wstring label, keys; // la scritta, e il testo a destra (una scorciatoia, uno stato)
     int id = 0;               // > 0: una voce, che popupMenuRun dà alla scelta; 0: un separatore
     bool enabled = true;
-    int icon = 0;             // come MenuItem::icon: 0 nessuna, 1 cartella, 2 unità, 3 spunta, 4 file (le icone 2 e 4 vogliono path)
+    int icon = MI_NONE;       // come MenuItem::icon (MI_DRIVE e MI_FILE vogliono path)
     bool dim = false;         // elemento nascosto (icona attenuata)
     std::wstring path;        // il percorso per le icone 2 e 4
     bool slow = false;        // il percorso è su un'unità di rete o ottica (in [z]f slowPath): la sua icona va sulla coda lenta
@@ -72,15 +72,15 @@ static void popupChosen(int i) {
 // Le icone di una voce: la cartella, l'unità o il file della shell, come nella lista. Le regole sono
 // più semplici di quelle di [z]f (che guarda anche gli attributi del file): un file con l'icona sua
 // (.exe, .lnk…) la prende dal file, gli altri dal tipo; un percorso lento (PopupItem::slow) va sulla
-// coda lenta, per non fermare le icone delle finestre dell'app. Un'icona 2 o 4 senza percorso è la cartella
+// coda lenta, per non fermare le icone delle finestre dell'app. Un'icona MI_DRIVE o MI_FILE senza percorso è la cartella
 static void popupItemIcon(int icon, const std::wstring* path, bool dim, float x, float y, float ih, float k) {
     const IconEntry* ie = nullptr;
     bool slow = path && std::find(t_popupSlow.begin(), t_popupSlow.end(), *path) != t_popupSlow.end();
-    if (icon == 4 && path && !path->empty()) {
+    if (icon == MI_FILE && path && !path->empty()) {
         const wchar_t* name = path->c_str() + (path->find_last_of(L'\\') + 1); // senza barra: npos + 1 = 0
         const wchar_t* dot = wcsrchr(name, L'.');
         ie = dot && iconPerFile(dot) ? iconReal(*path, slow) : iconExt(name);
-    } else if (icon == 2 && path && !path->empty()) {
+    } else if (icon == MI_DRIVE && path && !path->empty()) {
         ie = iconForKey(*path, *path, 0, false, false, slow);
     } else {
         ie = iconForKey(L"<dir>", L"cartella", FILE_ATTRIBUTE_DIRECTORY, true, false);
