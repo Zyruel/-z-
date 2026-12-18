@@ -18,11 +18,12 @@ Provato il 18/12 con il programma minimo, da Claude e Zyruel al PC (il consenso 
 prima nella cartella dei dati, «No» che lascia tutto com'è. Provato il 19/12 in z-f-dev (una copia in
 una cartella senza scrittura per gli Utenti, chiave di prova, Release finta, `--aggiorna-da`): pallino
 su ⚙, «Aggiorna a [z]f …» con lo scudo nelle opzioni, un clic, il consenso di Windows («Sì»), il riavvio
-con l'exe nuovo (stessa impronta della Release) e niente avanzi nella cartella dei dati. Restano:
+con l'exe nuovo (stessa impronta della Release) e niente avanzi nella cartella dei dati; il 19/12 una
+seconda volta, con foto a ogni secondo dal riavvio: l'avviso «Aggiornato a [z]f …» compare subito nella
+barra in fondo e dopo pochi secondi sparisce. Restano:
 
-- L'avviso «Aggiornato a …» dopo il riavvio e il tooltip di ⚙ con la riga «Serve il consenso di
-  amministratore di Windows»: non visti (l'avviso era già scaduto nella foto, la prima va fatta subito dopo
-  il riavvio; il tooltip vuole la finestra attiva e il mouse vero).
+- Il tooltip di ⚙ con la riga «Serve il consenso di amministratore di Windows»: non visto (vuole la
+  finestra attiva e il mouse vero).
 - Con la cartella dei dati su un altro volume dell'exe (APPDATA sul disco D:): dopo lo scambio la copia di
   prima resta accanto all'exe con un altro nome e l'avviso lo dice. Non provato.
 - Una copia vera in `C:\Program Files\…`: la cartella di prova aveva gli stessi permessi, non il percorso
