@@ -222,7 +222,11 @@ static void iconResultPush(HWND hwnd, IconRes&& res) {
 // Con IS.lock preso: il thread q parte alla prima richiesta che gli spetta, da qualsiasi finestra
 // Se non parte (handle o memoria esauriti) le icone restano col segnaposto e riprova alla richiesta
 // dopo: l'evento è uno per coda, non uno per tentativo, e chi aspetta la prima SHGetFileInfo
-// (gli altri thread, in [z]f pvBigIcon) non resta fermo per sempre senza il thread che la fa
+// (gli altri thread, in [z]f pvBigIcon) non resta fermo per sempre senza il thread che la fa.
+// Se IQ_EXT riparte dopo (la creazione riuscita a un tentativo successivo) la sua prima SHGetFileInfo
+// può coincidere con quelle degli altri thread, già liberati: l'icona che fallisce resta col segnaposto
+// finché la cache non si azzera (iconsForget: cambio di DPI, GPU persa). Caso estremo (risorse
+// esaurite), meglio di un'attesa senza fine
 static void iconThreadStart(int q) {
     if (IS.thread[q]) return;
     if (!IS.wake[q]) IS.wake[q] = CreateEventW(nullptr, FALSE, FALSE, nullptr);
