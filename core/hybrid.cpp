@@ -101,6 +101,10 @@ static bool winGfxStart(bool first) {
         GDev* d = devForWindow();
         ok = d && gfxAttach(G, d) && gfxCreateSwapchain(G, UI.viewWnd, UI.hwnd);
         if (!ok && d) { // il device del processo non va per questa finestra: un WARP suo, finché non arriva WM_APP_GPU
+            // Sul thread della finestra, e va bene: siamo prima del primo frame (la finestra non ha ancora
+            // niente da disegnare né input da servire), come il WARP della prima finestra qui sotto, che
+            // si crea allo stesso modo. Dopo una perdita invece c'è una finestra che si vede: lì il WARP
+            // si crea su un thread (ownWarpRun)
             gfxRelease(G);
             d = gdevCreate(true);
             ok = d && gfxAttach(G, d) && gfxCreateSwapchain(G, UI.viewWnd, UI.hwnd);

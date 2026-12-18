@@ -72,6 +72,35 @@ static bool readDataLines(const wchar_t* name, std::vector<std::wstring>& out, b
     return true;
 }
 
+// readDataLines riprovata SAVE_TRIES volte a SAVE_RETRY, dove serve il file e si può aspettare un attimo
+// (un'altra finestra lo sostituisce con una rinomina, l'antivirus lo tiene): righe vuote prese per "file
+// vuoto" cancellerebbero i dati dell'utente alla scrittura dopo. Vero se letto o se il file non c'è (niente
+// da riprovare); falso se c'è e non si apre, o, con needWhole, se si legge solo in parte: out resta vuoto,
+// *err è il codice dell'ultimo tentativo e *tries quanti ne sono falliti (chi vuole li scrive nel registro)
+static bool readDataRetry(const wchar_t* name, std::vector<std::wstring>& out, bool needWhole = false, DWORD* err = nullptr, int* tries = nullptr) {
+    int failed = 0;
+    DWORD last = 0;
+    bool ok = false;
+    for (int t = 0; t < ui::SAVE_TRIES && !ok; t++) {
+        out.clear();
+        bool whole = true;
+        SetLastError(ERROR_PATH_NOT_FOUND); // percorso dei dati vuoto: readDataLines non imposta niente, e non c'è niente da riprovare
+        if (readDataLines(name, out, &whole)) {
+            if (whole || !needWhole) { ok = true; break; }
+            last = ERROR_FILE_TOO_LARGE; // letto solo in parte: non vale
+        } else {
+            last = GetLastError();
+            if (last == ERROR_FILE_NOT_FOUND || last == ERROR_PATH_NOT_FOUND) { ok = true; break; }
+        }
+        out.clear();
+        failed++;
+        if (t + 1 < ui::SAVE_TRIES) Sleep(ui::SAVE_RETRY);
+    }
+    if (err) *err = ok ? 0 : last;
+    if (tries) *tries = failed;
+    return ok;
+}
+
 // --- salvataggio asincrono: per ogni file vale l'ultima versione richiesta ----------------------
 // Due lock: g_saveLock protegge solo la coda (il thread UI lo tiene per uno scambio di puntatori),
 // g_writeLock tiene in ordine le scritture (mai due insieme). Con un lock solo, tenuto durante
