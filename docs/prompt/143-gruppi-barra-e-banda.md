@@ -1,5 +1,5 @@
 # 143 · [z]f: un glifo per gruppo nella barra laterale, e i gruppi nella banda a barra chiusa
-Stato: pronto · Dopo: 142 · In parallelo con: — · Esecuzione: Sonnet, sforzo alto · Ramo: dev-zf, in `-z-\.claude\worktrees\z-f`
+Stato: in corso · ramo dev-zf · Dopo: 142 · In parallelo con: — · Esecuzione: Sonnet, sforzo alto · Ramo: dev-zf, in `-z-\.claude\worktrees\z-f`
 
 ## Obiettivo
 Barra aperta: "Preferiti" ha la ☆ a sinistra del titolo e "Questo PC" il glifo del monitor al posto
