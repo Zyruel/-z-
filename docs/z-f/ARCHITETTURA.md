@@ -218,11 +218,39 @@ spostare un vettore, poi `WM_APP_NOTICE` alla finestra, o il thread nuovo se non
   a finestra che sta chiudendo.
 - **Tempo:** ogni avviso ha il suo `Notice::until` (le durate di `notice()`, contate da quando la finestra si
   vede). Un solo timer, riarmato a ogni giro alla scadenza del primo; col mouse sopra gira ogni
-  `POPNOTICE_POLL` per vederlo uscire, e il tempo passato sopra si aggiunge a tutti gli avvisi. A riposo
-  niente: finiti gli avvisi, `KillTimer` e il thread finisce.
+  `POPNOTICE_POLL`. A riposo niente: finiti gli avvisi, `KillTimer` e il thread finisce.
+- **Il tempo passato sopra:** ogni giro somma a tutti gli avvisi il tempo dall'ultimo
+  (`PopupNoticeState::last`) se prima il mouse era sopra. L'uscita arriva subito come
+  `WM_MOUSELEAVE` (`TrackMouseEvent(TME_LEAVE)`, armato da `WM_MOUSEMOVE`, `UI.trackingMouse`) e fa
+  un giro: il tempo si conta fino all'istante vero. Il giro ogni `POPNOTICE_POLL` serve per quando
+  non arriva nessun messaggio (la finestra si accorcia o si sposta sotto il mouse fermo): lì
+  l'uscita si vede con un ritardo fino a 100 ms, e col mouse fermo nell'angolo il timer gira finché
+  sta lì.
+- **Mouse sopra:** il punto è nella finestra (`PtInRect` su `GetWindowRect`), non `WindowFromPoint`,
+  che a quanto si deduce chiede alle finestre sotto il mouse, anche di altri processi (Deduzione,
+  non misurato). Una finestra "sempre sopra" di un'altra app che copre l'angolo conta come mouse
+  sopra: gli avvisi restano.
+- **Il clic:** toglie la riga sotto il mouse. Il secondo clic di un doppio clic sullo stesso punto
+  (dentro `SM_CXDOUBLECLK` × `SM_CYDOUBLECLK` e `GetDoubleClickTime`, in coordinate dello schermo
+  perché la finestra si sposta) non fa niente: sotto il mouse è sceso l'avviso che stava sopra, non
+  letto. Su un altro punto è un altro clic: uno per clic.
+- **`popupNoticeShow` e il thread che non parte:** se `CreateThread` fallisce, toglie dalla coda
+  solo la propria richiesta (il suo posto è fisso: senza thread nessuno prende dalla coda) e rimette
+  `g_noticeRunning` a falso. Quelle che altri thread hanno messo dopo, vedendo il thread «in corso»,
+  restano e le mostra il thread del prossimo avviso: chi le ha chieste si è sentito rispondere
+  `true`.
+- **Perché ogni app include `core/popup.cpp`** (a differenza di `tray.cpp`): `core/loop.cpp` chiama
+  `popupNoticeDraw`, `core/menu.cpp` e `core/draw.cpp` `popupChosen` e `popupItemIcon`, con chiamate
+  dirette (CLAUDE.md). Per non includerlo ci vorrebbero tre `#ifdef` nel motore e un interruttore in
+  ogni app, e se manca l'errore di compilazione è lontano da dove si è sbagliato.
+- **Il costo di includerlo:** il codice di quelle tre funzioni, poche centinaia di byte (Deduzione,
+  non misurato: `popupMenuRun` e `popupNoticeShow` sono `[[maybe_unused]]` e, non chiamate, il
+  compilatore le toglie).
 - **Prova:** `prove/motore-minimo.cpp`, `--prova-avviso` (un thread guarda la finestra: il fuoco, `WS_EX_NOACTIVATE`,
-  la distanza dall'angolo, l'altezza con uno e con due avvisi e il bordo in basso fermo, il clic, quando sparisce) e
-  Ctrl+N / Ctrl+Maiusc+N a mano.
+  la distanza dall'angolo, l'altezza con uno e con due avvisi e il bordo in basso fermo, il clic, quando sparisce;
+  poi quattro avvisi e due clic ravvicinati, con i punti dello schermo che avrebbe dato il mouse: sullo stesso punto il secondo non fa
+  niente, su un altro toglie un'altra riga) e Ctrl+N / Ctrl+Maiusc+N a mano. Il mouse sopra (che non scada, il tempo
+  contato) si prova solo con il mouse vero.
 - **Misurato** (18/12/2026, 100%, processo acceso, WARP del processo): primo frame dalla richiesta 6,4–14,2 ms
   su 3 prove; altezza 35 px con un avviso e 62 con due, a 16 px dall'angolo; sparisce 4,6 s dopo
   il primo (il secondo, d'errore, arriva dopo 0,6 s e dura 4 s).

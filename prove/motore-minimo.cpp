@@ -73,8 +73,9 @@
 //     codice 1 e i millisecondi dalla richiesta (processo acceso)
 //   - --prova-avviso (prompt 126): sul renderer definitivo mostra l'avviso a comparsa e un thread lo guarda:
 //     «prova avviso: …» nel registro (il fuoco non cambia, WS_EX_NOACTIVATE, la distanza dal bordo destro e
-//     basso dell'area di lavoro, l'altezza con uno e con due avvisi e il bordo in basso fermo, quando sparisce);
-//     poi chiude. Ctrl+N e Ctrl+Maiusc+N (o il menu) ne mostrano uno a mano
+//     basso dell'area di lavoro, l'altezza con uno e con due avvisi e il bordo in basso fermo, quando sparisce;
+//     poi quattro avvisi e due clic ravvicinati: sullo stesso punto il secondo non fa niente, su un altro toglie
+//     un'altra riga); poi chiude. Ctrl+N e Ctrl+Maiusc+N (o il menu) ne mostrano uno a mano
 //   - --solo-popup[=x,y]: niente finestra, solo il menu a comparsa in (x, y), (120, 120) se manca, chiuso da sé: la
 //     stessa riga col codice 0 e i millisecondi dalla creazione del processo (processo che parte solo per il menu)
 //   - --icona (prompt 130): l'icona nell'area di notifica (core/tray.cpp) con la finestra: il clic e il tasto destro
@@ -715,6 +716,9 @@ static void popupNoticeOpen(bool info) {
 static HWND g_noticeProbeMain = nullptr;
 static HWND g_noticeProbeFg = nullptr; // la finestra col fuoco prima dell'avviso
 static double g_noticeProbeT0 = 0;
+static int g_noticeProbeFontPx = 0;        // carattere e animazioni della finestra principale, che il thread della prova non ha (F e UI sono del thread)
+static std::wstring g_noticeProbeFace;
+static bool g_noticeProbeAnim = true;
 static DWORD WINAPI noticeProbeThread(void*) {
     HWND w = nullptr;
     for (int i = 0; i < 250 && !(w = FindWindowW(kNoticeClass, nullptr)); i++) Sleep(20);
@@ -745,6 +749,49 @@ static DWORD WINAPI noticeProbeThread(void*) {
     hitchLogCount("prova avviso: altezza dopo il clic", (unsigned)(r2.bottom - r2.top), 0);
     for (int i = 0; i < 600 && IsWindow(w) && IsWindowVisible(w); i++) Sleep(20);
     hitchLog("prova avviso: scomparso", IsWindow(w) && IsWindowVisible(w) ? 0 : 1, nowMs() - g_noticeProbeT0);
+
+    // Due clic ravvicinati (dentro il tempo del doppio clic di Windows). Sullo stesso punto il secondo non fa
+    // niente: sotto il mouse è sceso l'avviso che stava sopra, non letto. Su un altro punto toglie l'avviso che
+    // c'è lì, uno per clic. Quattro avvisi in una finestra nuova; i clic hanno il punto dello schermo
+    // che avrebbe dato il mouse (mai quello vero: Zyruel può usarlo)
+    for (int i = 1; i <= 4; i++) {
+        PopupNoticeReq q;
+        q.text = L"Avviso per i clic n. " + std::to_wstring(i);
+        q.fontPx = g_noticeProbeFontPx; // lo stesso carattere della prima finestra: l'altezza di una riga si ricava dalle due
+        q.face = g_noticeProbeFace;
+        q.animations = g_noticeProbeAnim;
+        popupNoticeShow(q);
+    }
+    HWND w2 = nullptr;
+    for (int i = 0; i < 250 && !(w2 = FindWindowW(kNoticeClass, nullptr)); i++) Sleep(20);
+    for (int i = 0; w2 && i < 250 && !IsWindowVisible(w2); i++) Sleep(20);
+    Sleep(200);
+    if (!w2) {
+        hitchLog("prova avviso: clic ravvicinati, non compare", 0, 0);
+    } else {
+        RECT c4;
+        GetWindowRect(w2, &c4);
+        float rowH = (float)((c4.bottom - c4.top) - (rc.bottom - rc.top)) / 3.0f; // quattro righe meno una, in tre
+        float gap = ((float)(rc.bottom - rc.top) - rowH) * 0.5f;                  // lo spazio sopra la prima riga
+        auto rows = [&]() { RECT r3; GetWindowRect(w2, &r3); return (int)lroundf(((float)(r3.bottom - r3.top) - 2 * gap) / rowH); };
+        auto click = [&](bool bottom) { // il centro della riga in fondo o in cima, nella finestra com'è adesso
+            RECT r3;
+            GetWindowRect(w2, &r3);
+            POINT p = { (r3.left + r3.right) / 2, bottom ? r3.bottom - (int)(gap + rowH * 0.5f) : r3.top + (int)(gap + rowH * 0.5f) };
+            ScreenToClient(w2, &p);
+            SendMessageW(w2, WM_LBUTTONDOWN, MK_LBUTTON, MAKELPARAM(p.x, p.y));
+        };
+        hitchLogCount("prova avviso: righe prima dei clic", (unsigned)rows(), 0); // 4
+        click(true);
+        hitchLogCount("prova avviso: righe dopo il primo clic", (unsigned)rows(), 0); // 3
+        click(true);                                                                   // lo stesso punto, subito
+        hitchLogCount("prova avviso: righe dopo il clic sullo stesso punto", (unsigned)rows(), 0); // 3: non fa niente
+        Sleep(GetDoubleClickTime() + 100);                                             // finito il doppio clic
+        click(true);
+        hitchLogCount("prova avviso: righe dopo il clic in fondo", (unsigned)rows(), 0); // 2
+        click(false);                                                                  // un altro punto, subito: la riga in cima
+        hitchLogCount("prova avviso: righe dopo il clic in un altro punto", (unsigned)rows(), 0); // 1: uno per clic
+    }
     PostMessageW(g_noticeProbeMain, WM_CLOSE, 0, 0);
     return 0;
 }
@@ -752,6 +799,9 @@ static void noticeProbeStart() {
     g_noticeProbeMain = UI.hwnd;
     g_noticeProbeFg = GetForegroundWindow();
     g_noticeProbeT0 = nowMs();
+    g_noticeProbeFontPx = F.px;
+    g_noticeProbeFace = F.face;
+    g_noticeProbeAnim = UI.animations;
     popupNoticeOpen(true);
     HANDLE h = CreateThread(nullptr, 0, noticeProbeThread, nullptr, 0, nullptr);
     if (h) CloseHandle(h);

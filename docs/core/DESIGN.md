@@ -402,12 +402,14 @@ Se serve un componente nuovo, prima si guarda se uno esistente basta con una pic
     all'angolo). Cresce verso l'alto: il bordo in basso non si muove. Larga quanto l'avviso più largo,
     fra `POPNOTICE_W_MIN` e `POPNOTICE_W_MAX` (220 e 420); al massimo `POPNOTICE_ROWS` (5) righe, oltre le
     quali sparisce la più vecchia. Ogni riga scade per conto suo; senza più righe la finestra si chiude;
-  - **mouse:** finché il mouse è sulla finestra nessun avviso scade, e il tempo passato sopra non conta
-    (a mouse uscito ognuno ha ancora il suo tempo; l'uscita si vede entro `POPNOTICE_POLL`, 100 ms). La
-    riga sotto il mouse si accende come la voce di un menu (`drawPanelItem`, con la dissolvenza di sempre,
-    che segue `animazioni`); **un clic sinistro la toglie**, e un secondo clic entro il tempo del doppio
-    clic di Windows non fa niente (non toglie l'avviso che è sceso sotto il mouse). Gli altri pulsanti non
-    fanno niente;
+  - **mouse sopra:** finché il mouse è sulla finestra nessun avviso scade, e il tempo passato sopra
+    non conta (a mouse uscito ognuno ha ancora il suo tempo: l'uscita è contata al momento in cui
+    avviene; se la finestra si sposta sotto il mouse fermo, si vede entro `POPNOTICE_POLL`, 100 ms).
+    La riga sotto il mouse si accende come la voce di un menu (`drawPanelItem`, con la dissolvenza
+    di sempre, che segue `animazioni`);
+  - **il clic:** **un clic sinistro toglie la riga**, uno per clic; solo il secondo clic di un
+    doppio clic di Windows sullo stesso punto non fa niente (non toglie l'avviso che è sceso sotto
+    il mouse). Gli altri pulsanti non fanno niente;
   - **la riga:** alta quanto il testo più `POPNOTICE_ROW_PAD` (10), con `GAP_S` sopra la prima e sotto
     l'ultima; il testo comincia a `PAD_X`. La finestra non ha il pannello F12: la misura è nel registro;
   - **chi lo chiede:** un thread qualsiasi, anche quello dell'interfaccia: `popupNoticeShow` mette la
