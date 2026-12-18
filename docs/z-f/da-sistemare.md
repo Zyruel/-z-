@@ -47,6 +47,24 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
 
 ## Da correggere
 
+- [ ] **Dalla revisione del codice del prompt 131 (18/12), tre voci fuori dal diff, non verificate**
+  (`/code-review medium`, gravità «nit»; si correggono con `/zw:fix`, partendo da un caso che le mostri):
+  - `trayRun` (`core/tray.cpp`, quindi `dev-core`) non chiude il mutex `mx` sul ritorno anticipato
+    «l'icona c'è già» (`only == TRAYONLY_TAKEN || trayFind()`): con un processo acceso prima
+    dell'aggiornamento che ha la finestra ma non il mutex, il nuovo `--icona` lo prende, vede la finestra
+    e ritorna 0. Nessun danno oggi (il processo esce e lo libera Windows); contava solo se `trayRun`
+    girasse in un processo che resta vivo. Correzione: `CloseHandle(mx)` prima del `return 0`;
+  - `popupNoticeThread` (`core/popup.cpp`, vicino a riga 783, `dev-core`): quando la creazione della
+    finestra dell'avviso o Direct3D falliscono (codice 1) azzera tutta `g_noticePending`, anche le
+    richieste arrivate dopo quella presa, che avevano già avuto `true` perché `g_noticeRunning` era vero;
+    quella richiesta non si vede mai. Il ramo «thread non parte» sopra la riga 780 lo gestisce già
+    (toglie solo la propria); questo no. Da riprodurre prima di correggere;
+  - `dirSizeWantFull` (`dirsize.cpp:466` e `:510`): il flag `DS.wantFull` è a uso singolo e lo prende
+    la prima `dirSizeQueueCurrent`, che può essere quella di `panes.cpp` o delle opzioni e non quella
+    del ritorno alla scheda; il `dirSizeQueueCurrent(true)` della scheda poi fa solo le cartelle nuove e i
+    totali più vecchi di 60 s restano. Correzione proposta: legare il flag alla generazione della
+    lista per cui è stato chiesto.
+
 - [ ] **Una giunzione aperta e poi eliminata o rinominata due volte di fila va alla destinazione**
   (`watchThread`, ramo `hit`, `watch.cpp`; dal controllo della correzione della giunzione rinominata,
   18/12; stesso comportamento prima e dopo). Due scenari: (1) la giunzione aperta si elimina (`rmdir`):
