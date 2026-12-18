@@ -1,5 +1,5 @@
 # 113 · Check-up delle prestazioni di [z]f: le misure di oggi contro quelle scritte
-Stato: bozza · Dopo: — (il 112 è chiuso) · In parallelo con: — · Esecuzione: — · Ramo: dev-zf, in `-z-\.claude\worktrees\z-f`
+Stato: in corso · Dopo: — (il 112 è chiuso) · In parallelo con: — · Esecuzione: — · Ramo: dev-zf, in `-z-\.claude\worktrees\z-f`
 
 ## Obiettivo
 Una tabella: per ogni misura di riferimento di `ARCHITETTURA.md` il valore scritto, quello di oggi
@@ -27,11 +27,14 @@ la skill `/prova` (misure di avvio, registro); i programmi di misura in `prove\`
 ## Fuori dal compito
 Le correzioni; le misure di [z]t.
 
-## Da chiedere a Zyruel
-- Quali aree: tutte (lunga, forse due sessioni) o le più usate (avvio, cartelle enormi, griglia,
-  anteprima, "Vai a")?
-- Che cosa è un peggioramento da segnalare: oltre il 10%, o oltre i riferimenti di CLAUDE.md
-  (frame sotto 1 ms) soltanto?
+## Deciso con Zyruel (18/12/2026)
+- **Aree (Deciso):** le più usate: avvio, cartelle enormi, griglia, anteprima, "Vai a", più sempre
+  frame, avvio, memoria e CPU a riposo. Le altre aree restano fuori da questo giro. Il motivo non è
+  stato detto: da chiedere.
+- **Soglia (Deciso):** un peggioramento da segnalare è oltre il 10% sul valore scritto. Il
+  riferimento di CLAUDE.md (frame sotto 1 ms) resta un limite assoluto a parte. Il motivo non è
+  stato detto: da chiedere. Per misure rumorose (avvio) si ripete la misura prima di segnalare
+  (mia proposta, non ancora confermata).
 
 ## Fatto quando
 - La tabella c'è, con data e build; ogni scarto ha la sua voce o il suo prompt.
