@@ -22,10 +22,10 @@ con l'exe nuovo (stessa impronta della Release) e niente avanzi nella cartella d
 seconda volta, con foto a ogni secondo dal riavvio: l'avviso «Aggiornato a [z]f …» compare subito nella
 barra in fondo e dopo pochi secondi sparisce. Il 19/12 anche con l'exe su C: (cartella protetta) e i dati
 su D:: lo scambio riesce (exe nuovo con l'impronta della Release), la copia di prima resta accanto all'exe
-come `z-f-dev.old-<numero>.exe` e l'avviso lo dice, ma tagliato (in `da-sistemare.md`). Restano:
+come `z-f-dev.old-<numero>.exe` e l'avviso lo dice, ma tagliato (in `da-sistemare.md`). Il tooltip di ⚙
+visto con il mouse vero: «Opzioni», «Scorciatoia Ctrl+,», «Aggiorna a [z]f …», «Serve il consenso di
+amministratore di Windows». Restano:
 
-- Il tooltip di ⚙ con la riga «Serve il consenso di amministratore di Windows»: non visto (vuole la
-  finestra attiva e il mouse vero).
 - Una copia vera in `C:\Program Files\…`: la cartella di prova aveva gli stessi permessi, non il percorso
   di sistema.
 
