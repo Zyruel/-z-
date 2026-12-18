@@ -316,7 +316,10 @@ altri script di `prove\` (sezione 3) e le voci normali del registro (sezione 6).
   è il principale e non misura quello che fa solo lui (lettura di `schede.txt`, aggiornamenti;
   prompt 035). Ogni
   avvio porta una finestra in primo piano: **solo a PC libero**. Per confrontare due build,
-  `avvio-confronto.sh` (sezione 7);
+  `avvio-confronto.sh` (sezione 7). Da Bash si lancia con `cmd //c 'prove\avvio.bat 1'` (o `1 build\z-t-dev.exe`
+  per [z]t): **mai** `cmd //c 'start "" /wait …'`, perché cmd riceve `start \"\" /wait`, legge `\\` come
+  programma e la shell mostra «Impossibile trovare '\\'» sullo schermo di Zyruel (18/12/2026). Da
+  PowerShell, `Start-Process -Wait`;
 - `rotella.py <pid> <scatti> [ctrl|maiusc|semplice] [x y]`: rotellina, Ctrl+rotellina e
   Maiusc+rotellina mandate alla finestra di quel PID (`WM_MOUSEWHEEL`, senza toccare mouse e
   tastiera), nel punto x y della finestra (pixel veri dall'angolo dell'area interna: la x dello

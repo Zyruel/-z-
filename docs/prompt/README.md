@@ -11,8 +11,7 @@
 | [108 · [z]t si aggiorna da solo, prima del suo primo rilascio](108-zt-aggiornamento.md) | pronto | — | — |
 | [111 · "Vai a": Invio aspetta l'esito della verifica del comando](111-vai-a-invio-aspetta.md) | pronto | — | — |
 | [113 · Check-up delle prestazioni di [z]f: le misure di oggi contro quelle scritte](113-checkup-prestazioni.md) | bozza | — | — |
-| [128 · [z]f: unisce dev-core e scrive «prova avvio: primo frame»](128-zf-primo-frame-prova-avvio.md) | pronto | — | 129 |
-| [129 · [z]t: unisce dev-core e scrive «prova avvio: primo frame»](129-zt-primo-frame-prova-avvio.md) | pronto | — | 128 |
+| [129 · [z]t: unisce dev-core e scrive «prova avvio: primo frame»](129-zt-primo-frame-prova-avvio.md) | pronto | — | — |
 
 **In sospeso:** dopo il push, manca lo sguardo di Zyruel al README di suite su GitHub.
 
@@ -28,7 +27,9 @@
 
 **In sospeso (123, dev-core `78ecff6`):** `ZF_IMG_LINEAR` è spenta in [z]f e [z]t (scelta di Zyruel il 17/12/2026); unendo `dev-core` le app compilano senza cambiare niente (nessuna lega i sampler da sé). Non verificato su [z]f vero: due catture (lista a icone, anteprima di un'immagine) prima e dopo l'unione, da fare nei prompt 128 e 129 o alla prima unione; nel programma minimo le catture sono identiche pixel per pixel. Accenderla è un'idea (`docs/z-f/idee.md`, «Miniature e anteprima morbide quando sono ridotte»).
 
-**In sospeso (120, dev-core `81e6ced`):** la chiamata a `probeFirstFrameLog` nelle app, con l'unione di `dev-core`, è nei prompt 128 ([z]f) e 129 ([z]t). Non misurato: il «prima/dopo» sul frame a regime sta sotto la risoluzione del registro (la chiamata sola costa 0,23 µs).
+**In sospeso (128, dev-zf `50dc543`, dev-core `f8aed16`):** [z]f ha `dev-core` e scrive «prova avvio: primo frame» (61,9 e 37,7 ms contro «contenuto» 73,3 e 54,9). Il 130 aveva lasciato tre avvisi zig (`appTrayIcon`/`appTrayTip`/`appTrayClick` dichiarate e non definite da chi non include `tray.cpp`): `[[maybe_unused]]` in `dev-core`, e `build_zig.bat verifica` ora aggira la cache di zig (prima dalla seconda esecuzione diceva «zero» con gli avvisi ancora lì). Il 129 deve unire `dev-core` di nuovo (`f8aed16`) per averli. Le due catture del 123 (lista a icone, anteprima di un'immagine, prima e dopo l'unione) non sono state fatte nel 128: restano per il 129 o per la prima prova a schermo. La finestra «Impossibile trovare '\\'» del 18/12 era di `cmd //c 'start "" /wait …'` da Bash (cmd riceve `\"\"`): ora i prompt 128/129 e `/prova` dicono di usare `prove\avvio.bat`.
+
+**In sospeso (120, dev-core `81e6ced`):** la chiamata a `probeFirstFrameLog` è in [z]f (128); manca [z]t (prompt 129). Non misurato: il «prima/dopo» sul frame a regime sta sotto la risoluzione del registro (la chiamata sola costa 0,23 µs).
 
 **In sospeso (122, dev-core `efdbba0`):** unendo `dev-core`, `dev-zf` e `dev-zt` aggiungono `static void appMenuQuery() {}` (richiamo nuovo di `core/app-richiami.h`) o non compilano; se un'app accende la ricerca di un menu (`menu.search = true`) usa `menuCount()` e non `items.size()` nel confronto «il menu scorre» (in [z]f `input.cpp`, la rotellina, e `launcher.cpp`) e dà a `menuChar`, `menuInsert` e `menuFieldPress` i messaggi (`ARCHITETTURA`, «Il menu con la casella di ricerca»). Mancano, di Zyruel: lo sguardo al menu (`motore-minimo`, Ctrl+K) e la scelta sull'altezza che segue le voci (`locale/idee.md`).
 

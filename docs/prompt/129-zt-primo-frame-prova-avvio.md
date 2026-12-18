@@ -1,5 +1,5 @@
 # 129 · [z]t: unisce dev-core e scrive «prova avvio: primo frame»
-Stato: pronto · Dopo: — (il 120 è chiuso e committato: dev-core `81e6ced`) · In parallelo con: 128 · Esecuzione: Sonnet, sforzo alto · Ramo: dev-zt, in `-z-\.claude\worktrees\z-t`
+Stato: pronto · Dopo: — (il 120 è chiuso e committato: dev-core `81e6ced`) · In parallelo con: — (il 128 è chiuso: dev-zf `50dc543`; dev-core ha in più `f8aed16`, i tre avvisi zig di `appTray*`: unirlo) · Esecuzione: Sonnet, sforzo alto · Ramo: dev-zt, in `-z-\.claude\worktrees\z-t`
 
 ## Obiettivo
 `dev-zt` contiene `dev-core` e `--prova-avvio` scrive nel registro di [z]t anche «prova avvio: primo frame», il
@@ -32,8 +32,9 @@ minimo `prove/motore-minimo.cpp`), anche se [z]t non apre menu a comparsa.
 4. `docs/z-t/ARCHITETTURA.md`: dove elenca le righe di `--prova-avvio`, aggiungere «primo frame» (cosa misura, in una
    riga) con un numero di una prova. Poi `python -I -X utf8 .claude/skills/controllo/documenti.py` senza segnalazioni.
 5. Build e prova (Bash, dalla cartella del ramo): `cmd //c '.\build.bat z-t dev'` e `cmd //c '.\build.bat z-t'`
-   senza avvisi MSVC; `cmd //c '.\build_zig.bat z-t verifica'` senza avvisi zig. Poi `start "" /wait
-   build\z-t-dev.exe --prova-avvio` (una volta, finestra separata) e `build\z-t-log.txt`: la riga «primo frame» c'è.
+   senza avvisi MSVC; `cmd //c '.\build_zig.bat z-t verifica'` senza avvisi zig. Poi `cmd //c 'prove\avvio.bat 1 build\z-t-dev.exe'`
+   (una `--prova-avvio`, finestra separata; **mai** `cmd //c 'start "" /wait …'` da Bash: cmd riceve `\"\"`, `start`
+   cerca il programma `\\` e la shell mostra «Impossibile trovare '\\'») e `build\z-t-log.txt`: la riga «primo frame» c'è.
    Anche `prove\zt-prova.py` (la prova di [z]t di `prove\`) passa come prima dell'unione: leggere in testa al file
    come si lancia.
 
