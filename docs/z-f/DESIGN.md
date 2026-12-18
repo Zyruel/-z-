@@ -1082,7 +1082,9 @@ Preferiti ˅ │[←][→][↑]… › Projects [☆]│[←][→][↑] … › 
     I nomi delle due voci sono quelli di Windows;
   - **annulla e ripeti:** la voce dice cosa annulla ("Annulla spostamento", "Annulla nuova
     cartella"); senza niente da annullare è "Annulla", disattivata. Nel menu dello sfondo stanno
-    subito dopo Incolla: "Annulla …" sempre, "Ripeti …" solo quando c'è.
+    subito dopo Incolla: "Annulla …" sempre, "Ripeti …" solo quando c'è. Annullano solo ciò che
+    esegue [z]f: un file trascinato su una finestra di Explorer lo sposta Explorer, e Ctrl+Z in
+    [z]f dice "Niente da annullare" (lo annulla Explorer, col suo Ctrl+Z).
 - **Launcher: l'icona nell'area di notifica e il suo menu** (`launcher.cpp`): i preferiti a portata
   di un clic anche senza una finestra di [z]f aperta.
   - **L'icona** (quella di [z]f, vicino all'orologio) la tiene un processo leggero a parte

@@ -22,6 +22,23 @@ un selettore si cambia solo col mouse, mentre il resto di [z]f si usa tutto da t
 - **Frena:** oggi ogni tasto che non è di navigazione va alla ricerca: Spazio e Tab andrebbero
   tolti alla casella. Poco codice, ma un comportamento nuovo da scrivere in DESIGN §8.
 
+### L'avviso come toast, non solo nella barra in fondo (Zyruel, 18/12/2026, Proposta)
+
+Viene da una prova del prompt 137: nella barra in fondo l'avviso si tronca a circa 11 caratteri
+(«Copiato in f…») e perde il nome della cartella (`da-sistemare.md`, "Da decidere"). Zyruel propone
+una piccola finestra, come un toast o la notifica dell'area di notifica, in basso al centro della
+finestra, al posto della scritta nella barra: per errori, informazioni e azioni riuscite.
+
+- **Cosa c'è già:** l'avviso a comparsa del motore (`popupNoticeShow`, `core/popup.cpp`, DESIGN comune §7)
+  è una finestra senza bordo, più avvisi in colonna, mouse che li ferma, clic che li toglie; sta in basso
+  a destra dello schermo principale ed è per le app senza finestra (il launcher).
+- **Cosa servirebbe:** decidere se vale per le finestre di [z]f (una per finestra o una per schermo, e
+  in basso al centro di cosa), se sostituisce la barra o si aggiunge (gli avvisi di un riquadro stanno nella
+  barra del riquadro, DESIGN §7), e come si distingue l'errore dall'informazione.
+- **Frena:** il principio 6 e la regola 7 del DESIGN comune dicono "si avvisa nella barra di stato"
+  (decisa, da cambiare con un sì esplicito); un avviso che copre la lista o la barra in fondo; una
+  finestra in più per processo (principio 1).
+
 ### Colonne vicine al nome nelle finestre larghe (novembre 2026)
 
 A finestra ingrandita su uno schermo da 2560 px, i nomi stanno a sinistra e Data modifica e

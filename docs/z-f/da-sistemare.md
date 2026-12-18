@@ -20,13 +20,6 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
   commento di `theme.h`, non in DESIGN §3 tra le eccezioni (c'è solo `ROW_EXTRA`). Alle scale a
   passi del 25% dà gli stessi pixel; a una scala personalizzata no (110%: 18 invece di 17). Le
   strade: `px(ui::LIST_ICON)`, o l'eccezione scritta in DESIGN §3 e nella lista di `/controllo`.
-- [ ] **Un file trascinato da [z]f su una finestra di Explorer non si annulla con Ctrl+Z** (prompt 137,
-  18/12, z-f-dev a pila di annullamento pulita). Lo sposta Explorer, che è il bersaglio: [z]f come
-  sorgente non mette niente in `UH.undo` (`undoPush` è solo nel rilascio verso [z]f, `drag.cpp:576`), e
-  Ctrl+Z dice «Niente da annullare» (provato: `file-01.txt` resta dov'è stato rilasciato). Nel verso
-  opposto (da Explorer a [z]f, e Taglia/Incolla) l'annullamento riporta il file. Le strade: lasciarlo
-  così (Ctrl+Z è di Explorer, che ha il suo), o registrare lo spostamento quando il rilascio dà
-  `DROPEFFECT_MOVE` e i file di partenza non ci sono più (l'esito però lo sa solo Explorer).
 - [ ] **L'avviso in fondo alla lista si tronca a circa 11 caratteri e perde il nome della cartella**
   (prompt 137, 18/12, z-f-dev a 96 DPI, finestra 1000 × 700, anteprima aperta, `prove\finestre-prova.py`):
   «Copiato in foto» diventa «Copiato in f…», «Collegamento creato in foto» «Collegame…», «Niente da
@@ -34,7 +27,9 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
   Lo spazio tra il campo del filtro e i contatori è piccolo e il resto del testo non si legge da
   nessuna parte (non verificato: un tooltip con il testo intero, né la stessa finestra a 175%). Le
   strade: avvisi più corti («Copiato in foto» è già breve), lo spazio dato all'avviso quando c'è,
-  o il testo intero nel tooltip dell'avviso.
+  o il testo intero nel tooltip dell'avviso. Il 18/12 Zyruel non ha scelto tra queste: ha proposto
+  un'altra strada (l'avviso come un toast in basso al centro, per errori, informazioni e azioni
+  riuscite), scritta in `idee.md` ("L'avviso come toast"). Resta da decidere, dopo quell'idea.
 
 ## Da correggere
 
