@@ -11,7 +11,6 @@
 | [108 · [z]t si aggiorna da solo, prima del suo primo rilascio](108-zt-aggiornamento.md) | pronto | — | — |
 | [139 · L'ombra dei menu a comparsa è la nostra, come negli altri pannelli](139-ombra-menu-a-comparsa.md) | bozza | — | — |
 | [140 · Stabilità di [z]f: una sessione lunga con tutto insieme, senza perdite né cedimenti](140-stabilita-sessione-lunga.md) | pronto | — | — |
-| [142 · Barra laterale del motore: il glifo nel titolo di sezione e al posto dell'icona di una voce](142-glifi-sezioni-barra-motore.md) | pronto | — | — |
 | [143 · [z]f: un glifo per gruppo nella barra laterale, e i gruppi nella banda a barra chiusa](143-gruppi-barra-e-banda.md) | pronto | 142 | — |
 
 Il prossimo passo si sceglie con Zyruel da `docs/z-f/idee.md` e diventa un prompt qui.
