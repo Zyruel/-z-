@@ -143,7 +143,10 @@ dice dove).
     aggiunge in un lambda), `sidebarNote`; le opzioni (⚙ in basso a sinistra, regola della suite:
     barra in fondo e, a barra nascosta, banda): `sidebarLayout(…, opts)`, `sidebarOptionsAt`/
     `sidebarOptionsHover`, `sidebarFootDraw`, il tooltip `sidebarTipOptions`; il contenuto, l'hit
-    test e il clic su ⚙ sono dell'app;
+    test e il clic su ⚙ sono dell'app; le chiavi
+    della barra laterale in `impostazioni.txt` e nei dati per profili e riavvio
+    (`sidebarSettingsText`, `sidebarSettingsKey`, su `dev-core`: definite in `core/sidebar.cpp`, le
+    usa `core/settings.cpp`);
   - il tooltip (`core/tooltip.cpp`): a ogni movimento del mouse `tipAllowed`, poi l'elemento sotto
     il mouse a `tipTrack` (ritardo, comparsa veloce tra elementi vicini); il contenuto con `tipRow`;
     quelli della tabella con `tableTipHeadAt` (titolo e imbuto di una colonna), `tableTipSort`,
@@ -151,14 +154,16 @@ dice dove).
   - gli avvisi: `Notice` e `noticeSet` (`core/notice.h`), con un'icona facoltativa prima del testo
     (`IC_SHIELD` per i diritti), disegnati con `drawNotice`; l'app li dà con il suo `notice()`;
     l'avviso dell'esito di una copia negli appunti, `clipSetNotice`, lo stesso in ogni app;
+    quando un lavoro chiesto dall'utente non parte, `workStartFailed` (su `dev-core`, subito dopo il
+    `workStart` fallito: dà l'avviso con il codice di sistema);
   - il lavoro su un thread con un risultato per la finestra: `workStart`/`workPost`, con `ZF_WORK`
     accanto alla struttura (`core/work.h`); le generazioni con `workGen`; il lavoro periodico
     (`WorkEvery`: `workEveryStart`, `workEveryPause` da ridotta a icona, `workEveryStop`);
-  - `TextField` e `drawField` (anche il suggerimento a campo vuoto, "Cerca…"), `drawTextMarked`
-    per evidenziare le lettere trovate da una ricerca, il testo negli appunti con `clipSetText` e
-    `clipAskText` (su un thread, con l'esito alla finestra), il testo su più righe con
-    `textLineEnd` (a capo dopo i caratteri di rottura: lo spazio, o `L" \\"` per i percorsi), in
-    `core/text.cpp`;
+  - `TextField` (`core/text.cpp`) e `drawField` (anche il suggerimento a campo vuoto, "Cerca…"; su
+    `dev-core` in `core/draw.cpp`, senza `scale`), `drawTextMarked` per evidenziare le lettere trovate da una ricerca, il testo
+    negli appunti con `clipSetText` e `clipAskText` (su un thread, con l'esito alla finestra), il
+    testo su più righe con `textLineEnd` (a capo dopo i caratteri di rottura: lo spazio, o `L" \\"`
+    per i percorsi), in `core/text.cpp`;
   - il frame e il ciclo dei messaggi (`render`, `loopStep`, `core/loop.cpp`): la classe della
     finestra ha `uiWindowProc`, che misura i messaggi e dà a `uiWndProc` quelli comuni (area non
     client, dimensione, DPI, GPU, i timer del motore dal 101, icone, aggiornamento e riavvio,

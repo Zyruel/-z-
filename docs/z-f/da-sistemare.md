@@ -18,39 +18,32 @@ Nessuna voce (18/12: le tre del gruppo F sono decise, D-033, D-034, D-035).
 
 ## Da correggere
 
-- [ ] **Dubbi del `/controllo` del gruppo F sui gesti in corso** (18/12, tre, da provare prima di
-  correggere): (a) `WM_RBUTTONUP` non è inibito: con un gesto del sinistro in corso, destro premuto
-  (ignorato), sinistro rilasciato e poi destro rilasciato, `DefWindowProc` manda `WM_CONTEXTMENU` a
-  gesto finito e si apre il menu senza che il clic sia stato elaborato (vale anche per i gesti di
-  prima; correzione: un flag in `WM_RBUTTONDOWN` inibito, consumato da `WM_RBUTTONUP`); (b) con la
-  selezione in una casella o la barra di una tabella, se la finestra perde il fuoco senza che
-  Windows tolga la cattura (Alt+Tab col tasto ancora giù), `g_fieldDrag`/`barDrag` restano veri fino
-  al primo movimento del mouse e tutti i tasti tranne Esc non fanno niente (i messaggi alla finestra non
-  tengono un tasto: da provare a mano, o con `WM_CAPTURECHANGED` mandato a mano); (c) dopo Esc col sinistro ancora premuto
-  tornano hover e tooltip fino al rilascio, perché `pvDragCancel` e `fieldDragCancel` non mettono
-  `MQ.lost` come `mqEnd`: solo estetico.
+- [ ] **Dubbi del `/controllo` del gruppo F sui gesti in corso** (18/12, due, da provare prima di
+  correggere; il terzo, `WM_RBUTTONUP`, è corretto nel gruppo G con `g_rightIgnored` e provato con i
+  messaggi: rettangolo e casella di rinomina, destro premuto e rilasciato durante il gesto, nessun
+  menu): (a) con la selezione in una casella o la barra di una tabella, se la finestra perde il
+  fuoco senza che Windows tolga la cattura (Alt+Tab col tasto ancora giù), `g_fieldDrag`/`barDrag`
+  restano veri fino al primo movimento del mouse e tutti i tasti tranne Esc non fanno niente (i
+  messaggi alla finestra non tengono un tasto: da provare a mano, o con `WM_CAPTURECHANGED` mandato a
+  mano); (b) dopo Esc col sinistro ancora premuto tornano hover e tooltip fino al rilascio, perché
+  `pvDragCancel` e `fieldDragCancel` non mettono `MQ.lost` come `mqEnd`: solo estetico. Non provata
+  nemmeno la barra di una tabella Markdown (la barra non è comparsa con i messaggi di movimento: vuole
+  il mouse vero) e la casella di "Vai a" (si apre con Ctrl+P, un tasto con modificatore che i messaggi non
+  mandano).
 
-- [ ] **Shift+F12 e Ctrl+F12 non aprono più le statistiche** (gruppo B, 18/12): F12 è ora una voce di
-  `kShortcuts` (`M_STATS`) e la tabella vuole i modificatori esatti; prima `onKey` non li guardava.
-  Voluto dalla regola di `CLAUDE.md` ("Scorciatoie"); da scrivere in DESIGN se si tiene.
-
-- [ ] **`CLAUDE.md`, "Componenti da riusare del motore", va allineato al codice** (gruppo B, 18/12;
-  tocca la suite, serve il sì di Zyruel): `drawField` non è più in `core/text.cpp` ma in
-  `core/draw.cpp` e non prende più `scale`; manca `workStartFailed` (`core/notice.h`: l'avviso quando
-  un lavoro chiesto dall'utente non parte, subito dopo un `workStart` fallito) e le funzioni
-  `sidebarSettingsText`/`sidebarSettingsKey` (chiavi della barra laterale per profili e riavvio).
-- [ ] **Dubbi della fase 1 del gruppo B, non corretti** (`/controllo` del 18/12):
-  - `onDefaultDone` (`integration.cpp`): «Impossibile modificare il registro» senza il codice
-    dell'errore; il thread `defaultRun` consegna solo ok/non ok (serve passare il codice nel `lParam`);
-  - il thread IQ_EXT delle icone riparte dopo che altri thread sono stati rilasciati: ordine da
-    controllare.
 - [ ] **Piccole cose dal controllo del rilascio 1.0.0-beta.14** (c'erano già nella 1.0.0-beta.13,
   spostate nel motore o nell'app; dubbi):
   - `confirmAt` del motore non lo usa nessuna app (`favTrashAt`, `profMenuMove` rifanno la zona);
   - `iconFor` (`icons.cpp`) costruisce una stringa per voce a ogni frame: misurare in F12 con una
     cartella di `.exe` e `.lnk`;
   - `SidebarRow::rightText` è una `std::wstring` costruita per ogni unità a ogni frame (il frame
-    misurato è uguale a prima).
+    misurato è uguale a prima);
+  - (gruppo G, 18/12, dubbi) l'avviso «Impossibile modificare il registro (codice N)» di
+    `toggleDefault` ha il codice solo se fallisce una scrittura (`regSet`): spegnendo
+    l'integrazione, un `RegDelete*` che fallisce dà l'avviso senza codice; e lo stesso avviso per
+    l'icona all'avvio (`toggleIconAuto`/`onIconAutoDone`, solo build di prova) è senza codice, senza
+    `workStartFailed` se il thread non parte. Da correggere con lo stesso `why` nei bit da 8 di
+    `WM_APP_ICONAUTO` (il bit 2 è già `notStarted`).
 
 - [ ] **La fine dell'intestazione di un gruppo in Elenco ricopia i margini del nome** (trovato da
   `/controllo` nel prompt 080, dubbio): `tableGroupHeadsDraw` (`core/table-rows.cpp`) toglie
@@ -82,20 +75,6 @@ Nessuna voce (18/12: le tre del gruppo F sono decise, D-033, D-034, D-035).
   `dev-core`): un modo di far scrivere nel registro le righe di F12 (per esempio un messaggio alla finestra,
   `WM_APP_…`, che scrive le righe una volta). Va deciso da Zyruel e diventa un prompt; fino ad allora si
   leggono dall'immagine. Rifatto a mano nel 061 e nel 062 (16 aperture).
-- [ ] **12030 negli aggiornamenti: la ripetizione non è provata con la prova che lo mostrava** (gruppo D,
-  18/12): `httpGet` ripete una volta la GET che finisce con 12030 prima della risposta. Con il client a parte
-  (`prove\winhttp-giri.cpp` contro un server Python come quello di prova, 4000 GET) l'errore usciva in 0,1–0,4
-  su cento e con la ripetizione mai; ma `aggiornamenti-casi.py … --giri=20` lo mostrava molto più spesso (4 su 20),
-  forse perché lì il client è un processo appena avviato. Da fare: `aggiornamenti-casi.py` con una build
-  di prova a versione bassa e `--giri=20`, e se esce ancora, capire la differenza con il client a parte.
-- [ ] **Chiusa l'ultima finestra, il processo non finisce entro 5 s** (visto da Claude il 10/12 nelle
-  misure del prompt 061, `finestre-prova.py giri 10`, z-f-dev con `--new-window`: "processo finito
-  NO" con la build di prima del 061 e con quella nuova; la prima va chiusa per PID, la nuova finisce
-  da sola più tardi). Gruppo D, 18/12: con la correzione del crash (la `wWinMain` esce con `ExitProcess`) un giro da 10
-  è finito ("processo finito OK") e 25 chiusure con `--new-window` sono finite tutte in ~120 ms; Deduzione: lo teneva vivo
-  un distruttore degli statici. Da riprovare con `finestre-prova.py giri 10` due o tre volte (vuole il PC fermo da 20 s) e,
-  se è sempre OK, chiudere. Se torna, `prove\uscita-prova.cpp` (pile dei thread dopo la chiusura). Prima da capire cosa lo tiene vivo con
-  `prove\uscita-prova.cpp` (pile dei thread dopo la chiusura), poi correggere.
 - [ ] **Icona ferma ad aspettare Explorer: l'opzione dice «già accesa»** (gruppo C, 18/12, dubbio): finiti
   i tentativi il processo `--icona` resta vivo anche senza icona (deciso il 10/12); `iconStart`
   (`trayFind`) lo trova e non ne avvia un altro, quindi se Explorer recupera senza mandare
