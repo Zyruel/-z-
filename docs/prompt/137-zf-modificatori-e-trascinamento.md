@@ -1,5 +1,5 @@
 # 137 · Trascinamenti con i tasti veri: Ctrl, Alt, Esc e da o verso Explorer
-Stato: pronto · Dopo: — · In parallelo con: 135 · Esecuzione: Sonnet, sforzo alto · Ramo: dev-zf, in `-z-\.claude\worktrees\z-f`
+Stato: pronto · Dopo: — · In parallelo con: — (il 135 è chiuso) · Esecuzione: Sonnet, sforzo alto · Ramo: dev-zf, in `-z-\.claude\worktrees\z-f`
 
 ## Obiettivo
 La libreria `Prova` di `prove/finestre-prova.py` trascina con il mouse vero tenendo Ctrl, Alt o Maiusc e premendo Esc a metà, anche tra z-f-dev e una finestra di Explorer aperta dalla prova; le voci di `prove/solo-zyruel.md` che chiedono questi gesti le prova Claude, a PC libero.
