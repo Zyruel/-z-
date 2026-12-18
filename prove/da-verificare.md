@@ -11,6 +11,23 @@ schermo (`/prove-schermo`) o con gli script. Le voci vecchie si segnano quando u
 le incontra. Le idee per dopo sono in `docs/z-f/idee.md`, le piccole cose da sistemare in
 `docs/z-f/da-sistemare.md`; le versioni vecchie sono in `build\` (`z-f-0.N.exe`).
 
+## L'aggiornamento con l'exe in Program Files (prompt 141, z-f-dev, dicembre 2026)
+
+Provato il 18/12 con il programma minimo, da Claude e Zyruel al PC (il consenso lo clicca lui:
+`prove\aggiornamento-cartella.py <cartella> --consenso` e `--rifiuto`): scambio riuscito con la copia di
+prima nella cartella dei dati, «No» che lascia tutto com'è. Provato il 19/12 in z-f-dev (una copia in
+una cartella senza scrittura per gli Utenti, chiave di prova, Release finta, `--aggiorna-da`): pallino
+su ⚙, «Aggiorna a [z]f …» con lo scudo nelle opzioni, un clic, il consenso di Windows («Sì»), il riavvio
+con l'exe nuovo (stessa impronta della Release) e niente avanzi nella cartella dei dati. Restano:
+
+- L'avviso «Aggiornato a …» dopo il riavvio e il tooltip di ⚙ con la riga «Serve il consenso di
+  amministratore di Windows»: non visti (l'avviso era già scaduto nella foto, la prima va fatta subito dopo
+  il riavvio; il tooltip vuole la finestra attiva e il mouse vero).
+- Con la cartella dei dati su un altro volume dell'exe (APPDATA sul disco D:): dopo lo scambio la copia di
+  prima resta accanto all'exe con un altro nome e l'avviso lo dice. Non provato.
+- Una copia vera in `C:\Program Files\…`: la cartella di prova aveva gli stessi permessi, non il percorso
+  di sistema.
+
 ## Correzioni prima della 1.0.0-beta.15 (z-f-dev, dicembre 2026)
 
 Provato il 18/12 da Claude con messaggi alla finestra (PC in uso, niente schermo): Esc con la pressione

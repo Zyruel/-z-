@@ -63,23 +63,6 @@ passata sola, con `prove\dev.bat` e una cartella di prova (`prove/cartella.sh`).
   si legge intera e va a capo bene.
 - [ ] (Zyruel) [da «Il launcher nel menu a comparsa del motore (prompt 127)»] A 175%: il menu del launcher (col processo solo menu e con [z]f acceso) si apre nel punto del clic, con le icone dei preferiti nitide e il corpo del testo come una finestra.
 
-## L'aggiornamento con l'exe in Program Files (prompt 141, dicembre 2026)
-
-Provato il 18/12 con il programma minimo, da Claude e Zyruel al PC (il consenso lo clicca lui:
-`prove\aggiornamento-cartella.py <cartella> --consenso` e `--rifiuto`): scambio riuscito con la copia di
-prima nella cartella dei dati, «No» che lascia tutto com'è. Provato il 19/12 in z-f-dev (una copia in
-una cartella senza scrittura per gli Utenti, chiave di prova, Release finta, `--aggiorna-da`): pallino
-su ⚙, «Aggiorna a [z]f …» con lo scudo nelle opzioni, un clic, il consenso di Windows («Sì»), il riavvio
-con l'exe nuovo (stessa impronta della Release) e niente avanzi nella cartella dei dati. Restano:
-
-- (Zyruel) Il tooltip di ⚙ con la riga «Serve il consenso di amministratore di Windows» e l'avviso
-  «Aggiornato a …» dopo il riavvio: non visti (il tooltip vuole il mouse vero, l'avviso era già scaduto
-  nella foto). Una copia vera in `C:\Program Files\…` non è stata provata: la cartella di prova aveva
-  gli stessi permessi, non il percorso di sistema.
-- (Zyruel) Con la cartella dei dati su un altro volume dell'exe (APPDATA su un altro disco): dopo lo scambio
-  la copia di prima resta accanto all'exe con un altro nome e l'avviso lo dice. Solo il programma minimo con
-  due volumi: non provato.
-
 ## ⚙ in basso, ▯ per primo e la banda (prompt 117, z-f-dev, dicembre 2026)
 
 - [ ] (Zyruel) Il pallino di una versione nuova pronta su ⚙, in fondo alla barra laterale e nella
