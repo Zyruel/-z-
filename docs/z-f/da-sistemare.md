@@ -20,13 +20,6 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
   commento di `theme.h`, non in DESIGN §3 tra le eccezioni (c'è solo `ROW_EXTRA`). Alle scale a
   passi del 25% dà gli stessi pixel; a una scala personalizzata no (110%: 18 invece di 17). Le
   strade: `px(ui::LIST_ICON)`, o l'eccezione scritta in DESIGN §3 e nella lista di `/controllo`.
-- [ ] **`trayStart` aspetta la finestra dell'icona: circa 1 ms al thread che lo chiama** (`core/tray.cpp`,
-  prompt 134; misurato 1,0–1,2 ms in 5 prove, prima 0,12 ms). Per dare l'esito (`false` se la finestra non
-  nasce) `trayStart` aspetta che il thread nuovo l'abbia creata: la prima finestra di un thread costa circa
-  1 ms, e con antivirus o hook di altri processi di più. Il riferimento di CLAUDE.md è un frame sotto 1 ms e il
-  thread dell'interfaccia non aspetta niente (principio 3). Le strade: tenerlo e chiamarlo da un thread
-  che può aspettare (`workStart`), scritto nel commento; oppure tornare a 0,12 ms con `false` solo se il thread
-  non parte, e l'esito della finestra dato da un messaggio all'app.
 - [ ] **L'icona nell'area di notifica rinuncia dopo 60 s e non ascolta più `TaskbarCreated`**
   (`trayAddRetry`, `core/tray.cpp`; controllo del prompt 134; è scritto in DESIGN comune §7, "sempre
   presente"). Dopo `ui::TRAY_RETRY_MAX` tentativi (20 × 3 s) la finestra si distrugge: se Explorer parte
