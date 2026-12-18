@@ -16,22 +16,24 @@ dice dove).
 
 ## Principi (da prendere sul serio, sempre)
 
-1. **Leggerezza:** nessuna dipendenza, niente processi o DLL in più all'avvio (shell32 e ole32
-   sono a caricamento ritardato).
-2. **Velocità misurata, non presunta:** barra di stato, pannello F12 e `build\z-f-log.txt`
-   (rallentamenti con l'ora) dicono i tempi. Ogni funzione nuova si misura; un peggioramento si
-   discute prima di tenerlo. Riferimento: frame sotto 1 ms; l'avvio di ogni app nella sua parte.
-3. **Correttezza:**
-   - il thread dell'interfaccia non tocca mai il disco e non aspetta mai niente: né disco, né shell, né vsync;
-   - il lavoro lento va su un thread, che consegna il risultato con `PostMessage` e un contatore di generazione per scartare i risultati superati.
-4. **Pulizia e niente duplicazioni:** prima di scrivere qualcosa, cerca se esiste già. Componenti,
-   colori, misure e tempi sono in un posto solo.
-5. **Coerenza dell'interfaccia:** **`docs/core/DESIGN.md` e il DESIGN dell'app sono vincolanti.** Si inventa
-   solo per elementi davvero nuovi, e in quel caso li si aggiunge al DESIGN (a quello comune se valgono per
-   la suite). Tutti i valori visivi stanno in `core/theme.h`
-   e si usano con `px()`; un numero visivo scritto direttamente nel codice nuovo è un errore.
-6. **Mai interrompere l'utente:** niente finestre di dialogo nostre. Si agisce e si avvisa con
-   `notice()`.
+Il testo dei principi è in `docs/core/DESIGN.md` §1 (lì sono sette: c'è anche «Zero CPU a
+riposo», §1.4, quindi i numeri sotto non coincidono con i suoi). Qui i nomi e le regole del codice.
+
+1. **Leggerezza** (§1.1): nessuna dipendenza, niente processi o DLL in più all'avvio (shell32 e
+   ole32 sono a caricamento ritardato).
+2. **Velocità misurata, non presunta** (§1.2): ogni funzione nuova si misura (barra di stato,
+   pannello F12, `build\z-f-log.txt`); un peggioramento si discute prima di tenerlo.
+3. **Correttezza** (§1.3): il thread dell'interfaccia non tocca il disco e non aspetta niente (né
+   shell, né vsync); il lavoro lento va su un thread che consegna con `PostMessage` e un contatore
+   di generazione.
+4. **Pulizia e niente duplicazioni** (§1.5): prima di scrivere qualcosa, cerca se esiste già.
+   Componenti, colori, misure e tempi sono in un posto solo.
+5. **Coerenza dell'interfaccia** (§1.6 e §2–§9): **`docs/core/DESIGN.md` e il DESIGN dell'app sono
+   vincolanti.** Si inventa solo per elementi davvero nuovi, e li si aggiunge al DESIGN (a quello
+   comune se valgono per la suite). Tutti i valori visivi stanno in `core/theme.h` e si usano con
+   `px()`; un numero visivo scritto direttamente nel codice nuovo è un errore.
+6. **Mai interrompere l'utente** (§1.7): niente finestre di dialogo nostre; si agisce e si avvisa
+   con `notice()`.
 
 ## Struttura
 

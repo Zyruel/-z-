@@ -31,32 +31,14 @@ Nessuna voce (18/12: le tre del gruppo F sono decise, D-033, D-034, D-035).
 
 - [ ] **Piccole cose dal controllo del rilascio 1.0.0-beta.14** (c'erano già nella 1.0.0-beta.13,
   spostate nel motore o nell'app; dubbi):
-  - `confirmAt` del motore non lo usa nessuna app (`favTrashAt`, `profMenuMove` rifanno la zona);
   - `iconFor` (`icons.cpp`) costruisce una stringa per voce a ogni frame: misurare in F12 con una
     cartella di `.exe` e `.lnk`;
   - `SidebarRow::rightText` è una `std::wstring` costruita per ogni unità a ogni frame (il frame
     misurato è uguale a prima);
-  - (gruppo G, 18/12, dubbi) l'avviso «Impossibile modificare il registro (codice N)» di
-    `toggleDefault` ha il codice solo se fallisce una scrittura (`regSet`): spegnendo
-    l'integrazione, un `RegDelete*` che fallisce dà l'avviso senza codice; e lo stesso avviso per
-    l'icona all'avvio (`toggleIconAuto`/`onIconAutoDone`, solo build di prova) è senza codice, senza
-    `workStartFailed` se il thread non parte. Da correggere con lo stesso `why` nei bit da 8 di
-    `WM_APP_ICONAUTO` (il bit 2 è già `notStarted`).
+  - (gruppo I, 18/12, dubbio) spegnendo l'integrazione quando [z]f non era attivo (`setDefault(false)` con
+    `wasOn` falso) le `RegDelete*` delle sue chiavi non contano: se una fallisce l'interruttore dice
+    «riuscito» senza avviso. Prima era già così; il codice dell'errore resta in `g_regErr` ma `why` è 0.
 
-- [ ] **La fine dell'intestazione di un gruppo in Elenco ricopia i margini del nome** (trovato da
-  `/controllo` nel prompt 080, dubbio): `tableGroupHeadsDraw` (`core/table-rows.cpp`) toglie
-  `GAP_XS + GAP_S` come fa `listParts` (`app.cpp`) per il nome in una colonna. C'era già, tutto in
-  [z]f; ora il conto è in due posti tra motore e app, e se `listParts` cambia l'intestazione non lo
-  segue. Da fare: la rientranza della fine del nome in un campo di `TableLines`, messa da
-  `layoutItems`.
-
-- [ ] **I principi in un posto solo: `docs/core/DESIGN.md` §1** (deciso da Zyruel il 10/12, motivo:
-  una cosa in un posto, perché due testi quasi uguali prima o poi divergono e DESIGN è già il più
-  completo ed è della suite; motivo proposto da Claude, scelto da Zyruel). Oggi i principi di
-  `CLAUDE.md` (parte della suite) e DESIGN §1 dicono quasi le stesse cose con parole diverse (il
-  prompt 064 li ha spostati senza riscriverli). Da fare: DESIGN §1 tiene il testo completo, con
-  quello che c'è solo in `CLAUDE.md` (frame sotto 1 ms, `PostMessage` con il contatore di
-  generazione); `CLAUDE.md` tiene i nomi dei principi, il rimando a DESIGN §1 e le regole del codice.
 - [ ] **Coerenza e pulizia dal `/controllo tutto` del 068** (10/12; fatto il resto nel gruppo B,
   restano):
   - doppioni: `errWhy` (`fileops.cpp`) e `errText` (`app.cpp`) dicono cose simili con testi
