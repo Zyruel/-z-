@@ -31,10 +31,6 @@ Nessuna voce (18/12: le tre del gruppo F sono decise, D-033, D-034, D-035).
 
 - [ ] **Piccole cose dal controllo del rilascio 1.0.0-beta.14** (c'erano già nella 1.0.0-beta.13,
   spostate nel motore o nell'app; dubbi):
-  - `iconFor` (`icons.cpp`) costruisce una stringa per voce a ogni frame: misurare in F12 con una
-    cartella di `.exe` e `.lnk`;
-  - `SidebarRow::rightText` è una `std::wstring` costruita per ogni unità a ogni frame (il frame
-    misurato è uguale a prima);
   - (gruppo I, 18/12, dubbio) spegnendo l'integrazione quando [z]f non era attivo (`setDefault(false)` con
     `wasOn` falso) le `RegDelete*` delle sue chiavi non contano: se una fallisce l'interruttore dice
     «riuscito» senza avviso. Prima era già così; il codice dell'errore resta in `g_regErr` ma `why` è 0.
@@ -44,12 +40,18 @@ Nessuna voce (18/12: le tre del gruppo F sono decise, D-033, D-034, D-035).
   - doppioni: `errWhy` (`fileops.cpp`) e `errText` (`app.cpp`) dicono cose simili con testi
     diversi (gruppo H, 18/12: non unite, il perché è scritto nel commento di `errText`: la frase per
     chi apre l'avviso e quella dopo i due punti; se Zyruel le vuole una sola, si sceglie il testo);
-  - dubbi: `render()` chiamato direttamente aspetta il vsync fino a 100 ms sul thread UI
-    (ridimensionamento); `CreateProcess` sul thread dell'icona; lavoro rifatto a ogni frame in
-    `drawTooltip`, `drawOptions`, `drawCrumbs`; lock tenuto in `dsEachDir`; i tooltip "Esegui" e
-    "Apri" di "Vai a" (`goto.cpp`) hanno ancora `shortcutFor(M_OPEN)`, che dà "Invio", mentre
-    `shortcutsOf` darebbe "Invio · doppio clic" (in "Vai a" il doppio clic forse non vale: da
-    decidere con Zyruel, gli altri tooltip sono passati a `shortcutsOf`).
+  - dubbi (gruppo J, 18/12: letti `dsEachDir`, `iconMenu` e `iconFor`, misurato F12; tolti
+    `dsEachDir`, `CreateProcess` sul thread dell'icona, `iconFor` e `rightText`):
+    - `render()` chiamato direttamente da `WM_SIZE` (ridimensionamento fluido, `core/loop.cpp`)
+      aspetta il vsync fino a `VSYNC_WAIT` (100 ms) sul thread UI: non è tra le eccezioni scritte in
+      ARCHITETTURA ("Attese sul thread UI") né nella lista di `/controllo`. Da misurare
+      ridimensionando una finestra (log "attesa vsync lunga") e poi scrivere l'eccezione, o toglierla;
+    - lavoro rifatto a ogni frame in `drawTooltip` e `drawOptions`: il frame a riposo con il pannello
+      delle opzioni aperto non si è potuto leggere (apre sopra F12); `drawCrumbs` misura 0,00 ms
+      (riga F12 "percorso: segmenti");
+    - i tooltip "Esegui" e "Apri" di "Vai a" (`goto.cpp`) hanno ancora `shortcutFor(M_OPEN)`, che dà
+      "Invio", mentre `shortcutsOf` darebbe "Invio · doppio clic" (in "Vai a" il doppio clic forse non
+      vale: da decidere con Zyruel, gli altri tooltip sono passati a `shortcutsOf`).
 
 - [ ] **I numeri di F12 su una cartella, con due build, scritti nel registro** (la misura "lettura di una
   cartella grande" dei piani, come WinSxS; gruppo E, 18/12): aprire F12 e fotografare ora è un comando
