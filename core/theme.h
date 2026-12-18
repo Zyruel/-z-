@@ -266,6 +266,10 @@ constexpr int FIRST_WAIT = 100;
 // Il menu a comparsa aspetta le voci che l'app legge intanto (PopupLate) al massimo così tanto, dopo che
 // la finestra e la grafica sono pronte; scaduto, si apre con le voci che ha già (core/popup.cpp)
 constexpr int POPUP_LATE_WAIT = 100;
+// L'icona nell'area di notifica (core/tray.cpp): se non si aggiunge (all'accesso l'area può non essere
+// pronta) riprova ogni TRAY_RETRY_MS, al massimo TRAY_RETRY_MAX volte, poi la finestra si chiude;
+// TRAY_WAIT_MS: quanto trayQuit aspetta l'uscita del processo che tiene l'icona
+constexpr int TRAY_RETRY_MS = 3000, TRAY_RETRY_MAX = 20, TRAY_WAIT_MS = 3000;
 // Aggiornamento (update.cpp): primo controllo così tanto dopo il primo frame, poi al massimo uno
 // ogni UPD_EVERY secondi (anche a [z]f aperto: la condizione si guarda ogni UPD_TICK ms)
 constexpr int UPD_DELAY = 30000, UPD_TICK = 3600 * 1000;

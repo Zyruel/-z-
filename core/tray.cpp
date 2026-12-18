@@ -1,0 +1,214 @@
+// L'icona nell'area di notifica: una finestra nascosta di primo livello che riceve i messaggi di
+// Shell_NotifyIcon, l'icona che si rimette quando la barra delle applicazioni si ricrea (Explorer
+// riavviato) e il clic e il tasto destro dati all'app con il punto dello schermo (docs/core/DESIGN.md §7,
+// "Icona nell'area di notifica"). L'app dà l'icona, il tooltip e che cosa fanno i clic con i richiami
+// di core/app-richiami.h (appTrayIcon, appTrayTip, appTrayClick); di solito il clic apre il menu a
+// comparsa del motore (core/popup.cpp, popupMenuRun), ma qui non si sa.
+//
+// Il modulo è facoltativo: nient'altro del motore lo chiama, e un'app che non lo include non definisce
+// i suoi richiami. Si usa in uno di due modi per app; se si usassero tutti e due, o in due processi, il
+// secondo che arriva non fa niente (trayFind trova l'icona già accesa: D-030), un'icona sola:
+//  - un processo che tiene solo l'icona (il launcher di [z]f con --icona): trayRun, sul thread principale.
+//    Non usa lo stato di una finestra (UI, G, F): niente tema, niente Direct3D, niente thread di lavoro,
+//    e resta acceso tutto il giorno. Il mutex fa sì che ce ne sia uno solo; gli altri processi lo
+//    trovano con trayFind e lo chiudono con trayQuit;
+//  - un processo che ha già le sue finestre: trayStart, da qualunque thread. Shell_NotifyIcon aspetta
+//    Explorer, che può essere lento: finestra, icona e messaggi stanno su un thread nuovo, mai su quello
+//    dell'interfaccia, e trayStop lo chiude. Nasce quando serve e costa un thread.
+// I richiami girano sul thread della finestra dell'icona, che non deve aspettare niente: un'app con
+// le finestre passa il gesto al suo thread dell'interfaccia con un messaggio. Un'icona per processo.
+//
+// Dopo core/base.h e core/theme.h (ui::TRAY_*); trayRun vuole anche core/avvio.cpp (enableDpiAwareness).
+// Carica shell32 e altri moduli della shell (Shell_NotifyIcon): non prima del primo frame di una finestra.
+
+static const wchar_t kTrayClass[] = ZF_ID L"-icona"; // il nome del launcher di [z]f, che è rimasto: un processo acceso da prima di un aggiornamento si trova e si chiude lo stesso
+enum { TRAY_CALLBACK = WM_APP + 1, TRAY_ID = 1 };
+enum { TRAY_RETRY_TIMER = 1 };
+
+// Tutto questo è del thread della finestra dell'icona (il principale con trayRun, il suo con trayStart),
+// tranne dove è scritto
+static NOTIFYICONDATAW g_trayNid;
+static HWND g_trayHwnd = nullptr;
+static UINT g_trayMsgTaskbar = 0;     // "TaskbarCreated": Explorer si è riavviato e l'area di notifica è nuova
+static UINT g_trayMsgQuit = 0;        // il messaggio con cui un altro processo chiede di chiudere (trayQuit)
+static int g_trayTries = 0;           // tentativi di aggiungere l'icona non riusciti di fila (ui::TRAY_RETRY_MS)
+static bool g_trayIconOwned = false;  // n.hIcon l'ha dato l'app (appTrayIcon) e il motore la distrugge; quella generica di Windows è condivisa e non si distrugge
+static volatile double g_trayAddedAt = 0; // processAgeMs() di quando l'icona è stata aggiunta la prima volta (0: non ancora): per le misure di avvio, lette anche da altri thread
+static HANDLE g_trayThread = nullptr; // trayStart: il thread; di chi chiama trayStart e trayStop
+static DWORD g_trayThreadId = 0;
+static bool g_trayStopSent = false;   // trayStop ha chiesto la chiusura e il thread non è ancora finito: trayStart non lo dà per acceso
+
+// Il messaggio di chiusura, registrato una volta (lo stesso nome in ogni processo della stessa app)
+static UINT trayMsgQuit() {
+    if (!g_trayMsgQuit) g_trayMsgQuit = RegisterWindowMessageW(ZF_ID L".icona-chiudi");
+    return g_trayMsgQuit;
+}
+
+// La finestra dell'icona di un processo qualunque della stessa app, 0 se non c'è
+[[maybe_unused]] static HWND trayFind() { return FindWindowW(kTrayClass, nullptr); }
+
+// L'icona nell'area di notifica (e ancora, dopo un riavvio di Explorer): quella che dà l'app, alla
+// misura dell'icona piccola dello schermo; la versione 4 dà la posizione del clic sullo schermo. false se
+// Windows non la prende (all'accesso l'area di notifica può non essere ancora pronta)
+static bool trayAdd(HWND hwnd) {
+    NOTIFYICONDATAW& n = g_trayNid;
+    if (n.hIcon && g_trayIconOwned) DestroyIcon(n.hIcon);
+    n = {};
+    n.cbSize = sizeof(n);
+    n.hWnd = hwnd;
+    n.uID = TRAY_ID;
+    n.uFlags = NIF_ICON | NIF_MESSAGE | NIF_TIP | NIF_SHOWTIP;
+    n.uCallbackMessage = TRAY_CALLBACK;
+    n.hIcon = appTrayIcon(GetSystemMetrics(SM_CXSMICON));
+    g_trayIconOwned = n.hIcon != nullptr;
+    if (!n.hIcon) n.hIcon = LoadIconW(nullptr, IDI_APPLICATION); // meglio un'icona qualunque che un clic su uno spazio vuoto
+    const wchar_t* tip = appTrayTip();
+    if (tip) { wcsncpy(n.szTip, tip, ARRAYSIZE(n.szTip) - 1); n.szTip[ARRAYSIZE(n.szTip) - 1] = 0; }
+    // Un NIM_ADD andato in timeout può aver aggiunto l'icona lo stesso: NIM_MODIFY riesce solo se c'è
+    if (!Shell_NotifyIconW(NIM_ADD, &n) && !Shell_NotifyIconW(NIM_MODIFY, &n)) {
+        hitchLog("icona nell'area di notifica: non si aggiunge", GetLastError(), 0);
+        return false;
+    }
+    n.uVersion = NOTIFYICON_VERSION_4;
+    Shell_NotifyIconW(NIM_SETVERSION, &n);
+    if (!g_trayAddedAt) g_trayAddedAt = processAgeMs();
+    return true;
+}
+
+// trayAdd con il suo nuovo tentativo: se non riesce, un timer ci riprova (ui::TRAY_RETRY_MAX volte, poi la
+// finestra si chiude: senza icona non serve a niente)
+static void trayAddRetry(HWND hwnd) {
+    if (trayAdd(hwnd)) { KillTimer(hwnd, TRAY_RETRY_TIMER); g_trayTries = 0; return; }
+    if (++g_trayTries > ui::TRAY_RETRY_MAX) { DestroyWindow(hwnd); return; }
+    SetTimer(hwnd, TRAY_RETRY_TIMER, ui::TRAY_RETRY_MS, nullptr);
+}
+
+static LRESULT CALLBACK trayProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
+    if (msg == TRAY_CALLBACK) {
+        // Versione 4: il clic sinistro è NIN_SELECT, il destro WM_CONTEXTMENU, la tastiera NIN_KEYSELECT
+        // (Invio manda sia NIN_SELECT sia NIN_KEYSELECT: due chiamate, l'app non apre due volte); gli
+        // altri messaggi del mouse (anche i WM_*BUTTONUP) arrivano ancora e non contano
+        switch (LOWORD(lp)) {
+        case NIN_SELECT: case NIN_KEYSELECT: appTrayClick(GET_X_LPARAM(wp), GET_Y_LPARAM(wp), false); break;
+        case WM_CONTEXTMENU:                 appTrayClick(GET_X_LPARAM(wp), GET_Y_LPARAM(wp), true);  break;
+        }
+        return 0;
+    }
+    if (msg == g_trayMsgTaskbar && msg) { g_trayTries = 0; trayAddRetry(hwnd); return 0; }
+    if (msg == WM_TIMER && wp == TRAY_RETRY_TIMER) { trayAddRetry(hwnd); return 0; }
+    if (msg == g_trayMsgQuit && msg) { DestroyWindow(hwnd); return 0; } // trayQuit, di un altro processo (o di questo)
+    if (msg == WM_DESTROY) {
+        Shell_NotifyIconW(NIM_DELETE, &g_trayNid);
+        if (g_trayNid.hIcon && g_trayIconOwned) DestroyIcon(g_trayNid.hIcon);
+        g_trayNid = {};
+        g_trayIconOwned = false;
+        g_trayHwnd = nullptr;
+        g_trayAddedAt = 0;
+        PostQuitMessage(0); // il ciclo di questo thread è nostro (trayRun o il thread di trayStart)
+        return 0;
+    }
+    return DefWindowProcW(hwnd, msg, wp, lp);
+}
+
+// La finestra, sul thread che chiama, e la prima aggiunta dell'icona. La finestra è di primo livello e
+// mai mostrata, non "solo messaggi": FindWindow di trayQuit e il TaskbarCreated di Explorer non arrivano
+// a una finestra solo messaggi. false se non nasce
+static bool trayCreate() {
+    HINSTANCE inst = GetModuleHandleW(nullptr);
+    g_trayMsgTaskbar = RegisterWindowMessageW(L"TaskbarCreated");
+    trayMsgQuit();
+    WNDCLASSEXW wc = {};
+    wc.cbSize = sizeof(wc);
+    wc.lpfnWndProc = trayProc;
+    wc.hInstance = inst;
+    wc.lpszClassName = kTrayClass;
+    if (!RegisterClassExW(&wc) && GetLastError() != ERROR_CLASS_ALREADY_EXISTS) { // già registrata: trayStart dopo trayStop
+        hitchLog("icona nell'area di notifica: non parte (classe)", GetLastError(), 0);
+        return false;
+    }
+    g_trayHwnd = CreateWindowExW(WS_EX_TOOLWINDOW, kTrayClass, ZF_NAME, WS_POPUP, 0, 0, 0, 0, nullptr, nullptr, inst, nullptr);
+    if (!g_trayHwnd) { hitchLog("icona nell'area di notifica: non parte (finestra)", GetLastError(), 0); return false; }
+    g_trayTries = 0;
+    trayAddRetry(g_trayHwnd);
+    return true;
+}
+
+// Il thread di trayStart: finestra, icona e ciclo dei messaggi. Finisce con la finestra (trayQuit, il nuovo
+// tentativo che rinuncia) o con WM_QUIT di trayStop
+static DWORD WINAPI trayThread(void* ready) {
+    MSG m;
+    PeekMessageW(&m, nullptr, WM_USER, WM_USER, PM_NOREMOVE); // la coda del thread nasce qui: trayStop può mandarle WM_QUIT
+    SetEvent((HANDLE)ready);
+    if (!trayCreate()) return 0;
+    while (GetMessageW(&m, nullptr, 0, 0) > 0) { TranslateMessage(&m); DispatchMessageW(&m); }
+    if (g_trayHwnd) DestroyWindow(g_trayHwnd); // WM_QUIT di trayStop: la finestra c'è ancora, e toglie l'icona
+    return 0;
+}
+
+// L'icona in un processo che ha già le sue finestre: parte un thread, e torna subito (l'icona compare
+// quando Windows la prende, e se non la prende ci riprova da sé ogni ui::TRAY_RETRY_MS). false se il
+// thread non parte, o se uno trayStop che non ha finito in tempo lo sta ancora chiudendo (si riprova dopo).
+// Già accesa: non fa niente. trayStart e trayStop vanno chiamati da un thread per volta
+[[maybe_unused]] static bool trayStart() {
+    if (g_trayThread) {
+        if (WaitForSingleObject(g_trayThread, 0) == WAIT_TIMEOUT) return !g_trayStopSent;
+        CloseHandle(g_trayThread); // il thread è finito (la finestra si è chiusa, o trayStop): se ne fa uno nuovo
+        g_trayThread = nullptr;
+        g_trayStopSent = false;
+    }
+    if (trayFind()) return true; // l'icona c'è già, di un altro processo (trayRun, il launcher): non se ne fa una seconda, e trayStop qui non ha niente da togliere
+    HANDLE ready = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+    if (!ready) return false;
+    g_trayThread = CreateThread(nullptr, 0, trayThread, ready, 0, &g_trayThreadId);
+    if (!g_trayThread) hitchLog("icona nell'area di notifica: non parte (thread)", GetLastError(), 0);
+    else WaitForSingleObject(ready, INFINITE); // il thread fa solo PeekMessage e SetEvent, non tocca la shell: un tetto lascerebbe un SetEvent su un handle chiuso
+    CloseHandle(ready);
+    return g_trayThread != nullptr;
+}
+
+// Toglie l'icona e chiude il thread, da qualunque thread. Aspetta al massimo waitMs che la shell abbia
+// tolto l'icona (NIM_DELETE: di solito un millisecondo): a fine processo, non durante l'uso. false se il
+// thread non ha finito in tempo (resta suo, e un altro trayStop lo ritenta)
+[[maybe_unused]] static bool trayStop(int waitMs = ui::TRAY_WAIT_MS) {
+    if (!g_trayThread) return true;
+    g_trayStopSent = true;
+    PostThreadMessageW(g_trayThreadId, WM_QUIT, 0, 0); // se il thread è già finito non fa niente
+    if (WaitForSingleObject(g_trayThread, (DWORD)waitMs) != WAIT_OBJECT_0) return false;
+    CloseHandle(g_trayThread);
+    g_trayThread = nullptr;
+    g_trayStopSent = false;
+    return true;
+}
+
+// Chiede a chi tiene l'icona, in questo processo o in un altro, di toglierla; aspetta al massimo waitMs
+// che il suo processo finisca (il mutex lo libera l'uscita), così un secondo avvio non lo trova a metà.
+// Aspetta: mai dal thread dell'interfaccia (come iconStop del launcher, che gira su un thread).
+// false se non c'è nessuna icona
+[[maybe_unused]] static bool trayQuit(int waitMs = ui::TRAY_WAIT_MS) {
+    HWND w = trayFind();
+    if (!w) return false;
+    DWORD pid = 0;
+    GetWindowThreadProcessId(w, &pid);
+    HANDLE p = pid && pid != GetCurrentProcessId() ? OpenProcess(SYNCHRONIZE, FALSE, pid) : nullptr; // il nostro processo non finisce: niente da aspettare
+    PostMessageW(w, trayMsgQuit(), 0, 0);
+    if (p) { WaitForSingleObject(p, (DWORD)waitMs); CloseHandle(p); }
+    return true;
+}
+
+// Il processo che tiene solo l'icona (da wWinMain, prima di tema, Direct3D, thread di lavoro e cache):
+// 0 se ha vissuto e ha finito (trayQuit, o l'aggiunta che ha rinunciato), 1 se non è partito. Un secondo
+// avvio esce subito (0): ce n'è uno solo
+[[maybe_unused]] static int trayRun() {
+    HANDLE mx = CreateMutexW(nullptr, FALSE, L"Local\\" ZF_ID L"-icona"); // senza CloseHandle: lo libera l'uscita del processo
+    if (!mx) { hitchLog("icona nell'area di notifica: non parte (mutex)", GetLastError(), 0); logFlush(); return 1; }
+    if (GetLastError() == ERROR_ALREADY_EXISTS || trayFind()) return 0; // l'icona c'è già: di un altro processo con il mutex, o di un'app con le finestre (trayStart)
+    enableDpiAwareness(); // senza, l'icona piccola è quella a 96 dpi, ingrandita da Explorer
+    if (!trayCreate()) { logFlush(); return 1; } // il processo finisce: il thread del registro non farebbe in tempo
+#ifdef ZF_DEV
+    if (g_trayAddedAt) hitchLog("icona nell'area di notifica: pronta", 0, g_trayAddedAt); // dalla creazione del processo, quando Windows ha preso l'icona; solo in prova, a ogni avvio
+#endif
+    MSG m;
+    while (GetMessageW(&m, nullptr, 0, 0) > 0) { TranslateMessage(&m); DispatchMessageW(&m); }
+    logFlush(); // l'ultima riga ("non si aggiunge", se ha rinunciato) prima che il processo finisca
+    return 0;
+}

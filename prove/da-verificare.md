@@ -11,6 +11,22 @@ schermo (`/prove-schermo`) o con gli script. Le voci vecchie si segnano quando u
 le incontra. Le idee per dopo sono in `docs/z-f/idee.md`, le piccole cose da sistemare in
 `docs/z-f/da-sistemare.md`; le versioni vecchie sono in `build\` (`z-f-0.N.exe`).
 
+## Il motore: l'icona nell'area di notifica (prompt 130, motore-minimo, dicembre 2026)
+
+Provato il 18/12 da Claude a 100% con `--prova-icona` (l'icona nell'area, un tasto destro e un clic mandati
+alla sua finestra aprono il menu a comparsa, la finestra è tolta alla chiusura) e `--solo-icona` (pronta in
+16–21 ms, 1,8 MB, un secondo avvio che esce, il clic che lancia il processo solo menu, `--chiudi-icona` da
+un altro processo); `build.bat motore` senza avvisi (MSVC e zig). I messaggi non provano il mouse vero.
+
+- [ ] `build\motore-minimo.exe --icona`: il clic sinistro e il tasto destro sull'icona vera aprono il menu a
+  comparsa dove si è cliccato, e il menu prende la tastiera (frecce, Esc). Anche Invio sull'icona (con la
+  tastiera, Tab nell'area di notifica) apre un solo menu.
+- [ ] Dopo la chiusura della finestra l'icona sparisce dall'area di notifica (passare il mouse sull'area:
+  nessuna icona fantasma). La prova automatica vede solo che la finestra dell'icona non c'è più.
+- [ ] Riavviare Explorer con l'icona accesa: l'icona torna da sola (`TaskbarCreated`).
+- [ ] Con più schermi, l'icona nell'area dell'altro schermo: il menu si apre nello schermo del clic.
+- [ ] A 175% (il monitor di Zyruel): l'icona piccola è nitida e il menu si apre nel punto del clic.
+
 ## Il launcher nel menu a comparsa del motore (prompt 127, z-f-dev, dicembre 2026)
 
 Provato il 18/12 da Claude con messaggi alla finestra (`z-f-dev-popup`) e processi veri, a PC fermo:
