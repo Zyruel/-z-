@@ -11,6 +11,17 @@ schermo (`/prove-schermo`) o con gli script. Le voci vecchie si segnano quando u
 le incontra. Le idee per dopo sono in `docs/z-f/idee.md`, le piccole cose da sistemare in
 `docs/z-f/da-sistemare.md`; le versioni vecchie sono in `build\` (`z-f-0.N.exe`).
 
+## Contorni a 1 px dal 200% (ciclo di correzioni, gruppo B, z-f-dev, dicembre 2026)
+
+Provato il 18/12 da Claude con messaggi alla finestra e `--scala=2`: il contorno del cursore della lista
+(motore, `tableCursorDraw`) è di 1 pixel, quello dell'interruttore spento di 2 (l'eccezione scritta in
+DESIGN comune §7). Il trascinamento di file passa da `SHDoDragDrop`, che i messaggi non raggiungono.
+
+- [ ] Con il mouse vero e `prove\dev.bat --scala=2` (o un monitor a 200%): trascinando dei file sopra una
+  riga, sopra lo spazio vuoto della lista, sopra una voce della barra laterale e sopra l'anteprima di una
+  cartella, il bordo della destinazione (`drawDrop`, `drag.cpp`) è di 1 pixel, come le altre linee; a 100% e
+  175% è come prima.
+
 ## «Vai a»: Invio aspetta l'esito della verifica (prompt 111, z-f-dev, dicembre 2026)
 
 Provato il 18/12 da Claude a 100% con messaggi alla finestra (`finestra-prova.py`, i caratteri e Invio di
