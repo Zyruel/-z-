@@ -27,13 +27,20 @@ constexpr int READ_RECENTS = 20;      // sottocartelle lette per le recenti più
 constexpr int DIR_MAX = 3000;         // sottocartelle per cartella, al massimo
 constexpr int RESULTS = 50;           // risultati di una ricerca
 constexpr int CACHE_MAX = 300;        // cartelle con le sottocartelle in memoria
-constexpr double STALE_MS = 10000;    // sottocartelle in memoria più vecchie di così: si rileggono
-constexpr double ASK_AGAIN_MS = 30000;// lettura chiesta e mai arrivata (rete lenta): si richiede dopo
-}                                     // la soglia del registro è ui::LOG_GOTO (theme.h)
+}                                     // i tempi sono ui::GOTO_STALE e ui::GOTO_ASK_AGAIN, la soglia del registro ui::LOG_GOTO (theme.h)
 
 // --- cartelle recenti -------------------------------------------------------------------------
 struct Recent { std::wstring path; uint32_t visits; uint64_t last; }; // last: FILETIME
-struct Recents { std::vector<Recent> v; bool loaded = false; } RC;
+// Le recenti sono del processo, non della finestra: ogni finestra ha il suo thread dell'interfaccia, e
+// recentVisit in una gira insieme a gotoBuild in un'altra. Il lock le protegge; chi legge ne prende una
+// copia (recentSnapshot) e lavora su quella, con gli indici suoi (GoItem::recent): un'altra finestra
+// che toglie o aggiunge una voce non li sposta. Le funzioni recent* senza "Snapshot" prendono il lock
+// da sole, tranne quelle con "Locked", che lo vogliono già preso
+struct Recents { std::vector<Recent> v; bool loaded = false; SRWLOCK lock = SRWLOCK_INIT; } RC;
+struct RcLock {
+    RcLock() { AcquireSRWLockExclusive(&RC.lock); }
+    ~RcLock() { ReleaseSRWLockExclusive(&RC.lock); }
+};
 
 static uint64_t fileTimeNow() {
     FILETIME ft;
@@ -49,12 +56,12 @@ static float recentRank(const Recent& r, uint64_t now) {
     return logf(1.0f + (float)r.visits) + b;
 }
 
-static int recentFind(const std::wstring& path, size_t limit = (size_t)-1) {
+static int recentFindLocked(const std::wstring& path, size_t limit = (size_t)-1) {
     for (size_t i = 0; i < RC.v.size() && i < limit; i++) if (samePath(RC.v[i].path, path)) return (int)i;
     return -1;
 }
 
-static void recentSave() {
+static void recentSaveLocked() { // saveDataAsync mette in coda: non scrive dal thread dell'interfaccia
     if (!RC.loaded) return; // prima che arrivi il file si salverebbe un elenco parziale
     uint64_t now = fileTimeNow();
     std::vector<const Recent*> o;
@@ -66,7 +73,7 @@ static void recentSave() {
     saveDataAsync(L"recenti.txt", std::move(d));
 }
 
-static void recentTrim() {
+static void recentTrimLocked() {
     uint64_t now = fileTimeNow();
     while ((int)RC.v.size() > gotolim::RECENT_MAX) {
         size_t worst = 0;
@@ -78,23 +85,34 @@ static void recentTrim() {
 
 static void recentVisit(const std::wstring& path) {
     if (path.empty()) return; // Questo PC
-    int i = recentFind(path);
+    RcLock lk;
+    int i = recentFindLocked(path);
     if (i >= 0) { RC.v[i].visits++; RC.v[i].last = fileTimeNow(); RC.v[i].path = path; }
     else RC.v.push_back(Recent{ path, 1, fileTimeNow() });
-    recentTrim();
-    recentSave();
+    recentTrimLocked();
+    recentSaveLocked();
 }
 
 static void recentForget(const std::wstring& path) {
-    int i = recentFind(path);
+    RcLock lk;
+    int i = recentFindLocked(path);
     if (i < 0) return;
     RC.v.erase(RC.v.begin() + i);
-    recentSave();
+    recentSaveLocked();
+}
+
+// Una copia delle recenti, per un pannello: non cambia più mentre lo si usa
+static void recentSnapshot(std::vector<Recent>& out) {
+    RcLock lk;
+    out = RC.v;
 }
 
 // recenti.txt letto all'avvio. Le cartelle aperte prima del suo arrivo (la cartella iniziale) si
-// sommano a quelle del file.
+// sommano a quelle del file. Una volta sola nel processo: ogni finestra nuova rilegge il file, ma la
+// memoria ha già tutto (e anche le visite di dopo): sommarlo di nuovo raddoppierebbe le visite
 static void recentLoaded(const std::vector<std::wstring>& lines) {
+    RcLock lk;
+    if (RC.loaded) return;
     size_t before = RC.v.size();
     for (const std::wstring& l : lines) {
         size_t a = l.find(L'\t'), b = a == std::wstring::npos ? a : l.find(L'\t', a + 1);
@@ -102,13 +120,13 @@ static void recentLoaded(const std::vector<std::wstring>& lines) {
         if (r.path.empty()) continue;
         if (a != std::wstring::npos) r.visits = (uint32_t)std::max(1, _wtoi(l.c_str() + a + 1));
         if (b != std::wstring::npos) r.last = _wcstoui64(l.c_str() + b + 1, nullptr, 10);
-        int i = recentFind(r.path, before); // solo tra le poche già in memoria
+        int i = recentFindLocked(r.path, before); // solo tra le poche già in memoria
         if (i >= 0) { RC.v[i].visits += r.visits; RC.v[i].last = std::max(RC.v[i].last, r.last); }
         else RC.v.push_back(std::move(r));
     }
     RC.loaded = true;
-    recentTrim();
-    if (before) recentSave();
+    recentTrimLocked();
+    if (before) recentSaveLocked();
 }
 
 // --- stato del pannello -----------------------------------------------------------------------
@@ -125,7 +143,7 @@ struct GoDir {                    // cartella di cui si conoscono le sottocartel
 struct GoItem {                   // voce in memoria: recente, preferito, unità, scheda
     std::wstring path, label, name; // name: ultimo elemento del percorso
     std::wstring labelFold, pathFold;
-    int recent = -1;              // indice in RC.v
+    int recent = -1;              // indice in GT.recents (la copia del pannello: recentSnapshot)
     bool drive = false;
     int bonus = 0;
 };
@@ -158,6 +176,7 @@ struct GotoPanel {
     bool open = false;
     double openedAt = 0, closedAt = -1e18;
     TextField field;
+    std::vector<Recent> recents;  // copia delle recenti del processo, presa a ogni gotoBuild: GoItem::recent la indicia
     std::vector<GoItem> items;
     std::vector<GoDir> dirs;
     std::unordered_map<std::wstring, int> dirIdx; // percorso in minuscolo → dirs
@@ -194,12 +213,6 @@ static void foldText(const wchar_t* s, size_t n, std::wstring& out) {
     }
 }
 static void foldText(const std::wstring& s, std::wstring& out) { foldText(s.c_str(), s.size(), out); }
-
-static std::wstring dirKey(std::wstring p) {
-    while (p.size() > 3 && p.back() == L'\\') p.pop_back();
-    if (!p.empty()) CharLowerBuffW(&p[0], (DWORD)p.size());
-    return p;
-}
 
 static int gotoDir(const std::wstring& path) {
     std::wstring k = dirKey(path);
@@ -280,8 +293,8 @@ static void gotoRead(const std::vector<int>& which) {
 static bool gotoNeedsRead(const GoDir& d) {
     double now = nowMs();
     if (d.from) return false; // la tiene aggiornata la scheda
-    if (d.askedAt > 0 && now - d.askedAt < gotolim::ASK_AGAIN_MS) return false;
-    return now - d.at > gotolim::STALE_MS;
+    if (d.askedAt > 0 && now - d.askedAt < ui::GOTO_ASK_AGAIN) return false;
+    return now - d.at > ui::GOTO_STALE;
 }
 
 static void gotoSearch(bool keepHot);
@@ -509,10 +522,11 @@ static void gotoBuild() {
         if (!p.empty()) gotoAddItem(seen, p, gotoTitleFor(p), GB_TAB, -1, false);
     }
     std::vector<std::pair<float, int>> ranked;
-    for (int i = 0; i < (int)RC.v.size(); i++) {
-        float r = recentRank(RC.v[i], now);
+    recentSnapshot(GT.recents);
+    for (int i = 0; i < (int)GT.recents.size(); i++) {
+        float r = recentRank(GT.recents[i], now);
         ranked.push_back({ r, i });
-        gotoAddItem(seen, RC.v[i].path, gotoTitleFor(RC.v[i].path), GB_RECENT + (int)(GB_RECENT_RANK * r), i, false);
+        gotoAddItem(seen, GT.recents[i].path, gotoTitleFor(GT.recents[i].path), GB_RECENT + (int)(GB_RECENT_RANK * r), i, false);
     }
     gotoAddItem(seen, L"", L"Questo PC", 0, -1, false);
     A.gotoCands = (int)GT.items.size();
@@ -543,7 +557,7 @@ static void gotoBuild() {
     }
     for (const SideItem& f : A.favs) if (!favPlain(f)) activate(gotoDir(f.path), 0);
     std::sort(ranked.begin(), ranked.end(), [](const std::pair<float, int>& a, const std::pair<float, int>& b) { return a.first > b.first; });
-    for (int i = 0; i < (int)ranked.size() && i < gotolim::READ_RECENTS; i++) activate(gotoDir(RC.v[ranked[i].second].path), 0);
+    for (int i = 0; i < (int)ranked.size() && i < gotolim::READ_RECENTS; i++) activate(gotoDir(GT.recents[ranked[i].second].path), 0);
     for (const GoActive& a : GT.active) A.gotoCands += (int)GT.dirs[a.dir].names.size();
     gotoRead(toRead);
 }
@@ -638,7 +652,7 @@ static void gotoSearchEmpty() {
     for (int i = 0; i < (int)GT.items.size(); i++) {
         const GoItem& g = GT.items[i];
         if (g.recent < 0 || samePath(g.path, cur)) continue;
-        GT.res.push_back({ -1, i, (int)(recentRank(RC.v[g.recent], now) * 1000), 0 });
+        GT.res.push_back({ -1, i, (int)(recentRank(GT.recents[g.recent], now) * 1000), 0 });
     }
     if (GT.res.empty()) // prima volta: preferiti e unità, nel loro ordine
         for (int i = 0; i < (int)GT.items.size(); i++)
@@ -1148,7 +1162,7 @@ static void drawGoto(double dt) {
     drawPanel(GT.x, GT.y - dy, GT.w, GT.h, px(ui::R_M), k);
     // Casella di testo
     float fx = GT.x + gap, fw = GT.w - gap * 2, fh = A.rowH, fy = GT.fieldY - dy;
-    drawField(GT.field, fx, fy, fw, fh, A.scale, L"Vai a una cartella\x2026", k);
+    drawField(GT.field, fx, fy, fw, fh, L"Vai a una cartella\x2026", k);
     // Voci
     int n = (int)GT.res.size();
     float ih = GT.ih, textOff = floorf((ih - F.lineH) * 0.5f);
@@ -1203,7 +1217,7 @@ static bool gotoTipBuild(int index) {
     T.title = r.dir == -2 ? p : row.label;
     tipRow(L"Percorso", p.empty() ? L"Questo PC" : p);
     if (r.dir == -1 && GT.items[r.idx].recent >= 0) {
-        const Recent& rc = RC.v[GT.items[r.idx].recent];
+        const Recent& rc = GT.recents[GT.items[r.idx].recent];
         tipRow(L"Aperta", (rc.visits == 1 ? std::wstring(L"una volta") : std::to_wstring(rc.visits) + L" volte") +
                           L", l'ultima " + dateLine(rc.last));
     }

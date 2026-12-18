@@ -912,6 +912,7 @@ static std::wstring zipExtractNode(HANDLE f, const ZipArchive& z, uint32_t idx, 
 enum { ZJ_OPEN, ZJ_COPY, ZJ_DRAG, ZJ_KINDS };
 struct ZipJob {
     HWND hwnd = nullptr;
+    uint32_t pane = 0;                  // il riquadro che l'ha chiesto (paneActiveId): l'esito e gli avvisi vanno lì
     int kind = ZJ_OPEN;
     uint64_t gen = 0;
     std::wstring archive;               // l'archivio sul disco

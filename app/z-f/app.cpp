@@ -13,6 +13,18 @@ static std::wstring envVar(const wchar_t* name) {
 // La cartella dell'utente: dove si ripiega e dove parte ciò che si lancia senza una cartella aperta
 static std::wstring userHome() { return envVar(L"USERPROFILE"); }
 
+// La chiave di un percorso per confrontarlo e per le mappe (Windows non distingue le maiuscole): pathKey
+// lo porta in minuscolo com'è; dirKey toglie anche le barre finali di una cartella, tranne la radice
+// "C:\" (dimensioni, "Vai a"). Una sola copia: erano cinque
+static std::wstring pathKey(std::wstring s) {
+    if (!s.empty()) CharLowerBuffW(&s[0], (DWORD)s.size());
+    return s;
+}
+static std::wstring dirKey(std::wstring p) {
+    while (p.size() > 3 && p.back() == L'\\') p.pop_back();
+    return pathKey(std::move(p));
+}
+
 // Spazio per le colonne dopo il nome: tutto tranne il minimo del nome
 static float colRoom() { return A.listR - A.sbW - A.padX - A.listX - px(ui::COL_NAME_MIN); }
 
@@ -84,6 +96,16 @@ static void layoutItems(bool noDate, const LayoutKeep& k) {
     float mn = px(ui::COL_MIN);
     for (int c = 0; c < COL_COUNT; c++)
         A.colWd[c] = A.zoom == ZOOM_DETAILS && c != COL_NAME && colWanted(c, noDate) ? px(A.colW[c]) : 0;
+    // Il nome è ciò che serve di più e resta leggibile (DESIGN §7, "Lista"): una colonna che non ci sta
+    // nemmeno al minimo si nasconde, nell'ordine in cui le colonne cedono, e torna quando lo spazio c'è
+    // (a ogni layout si riparte dalle colonne scelte). Vale anche per un riquadro stretto o la finestra
+    // alla misura minima
+    float need = 0;
+    for (int c = 1; c < COL_COUNT; c++) if (A.colWd[c] > 0) need += mn;
+    for (int i = 0; i < COL_COUNT - 1 && need > colRoom(); i++) {
+        int c = kColYield[i];
+        if (A.colWd[c] > 0) { A.colWd[c] = 0; need -= mn; }
+    }
     tableColsPlace(kCols, A, A.listR - A.sbW - A.padX, colRoom());
     if (A.colWd[COL_LINK] > 0) { // Destinazione è la prima da sinistra: si stringe verso destra
         float next = A.colX[COL_LINK] + A.colWd[COL_LINK];
@@ -111,6 +133,7 @@ static void layoutItems(bool noDate, const LayoutKeep& k) {
         A.perLine = std::max(1, (int)((A.listH - A.sbW) / A.rowH) - (grouped() ? 1 : 0)); // con i gruppi la prima riga è delle intestazioni
         A.cellW = std::max(1.0f, std::min(px(ui::LIST_COL_W), lw - m * 2));
         A.cellX = A.listX + m;
+        A.nameEndInset = m + px(ui::GAP_S); // il fondo della voce (itemBg) e il margine del nome: lo usa anche listParts
     } else {
         A.thumbPx = 0;
         A.perLine = 1;
@@ -118,6 +141,7 @@ static void layoutItems(bool noDate, const LayoutKeep& k) {
         A.cellX = A.listX;
         A.cellH = A.rowH;
     }
+    if (!listView()) A.nameEndInset = 0; // lo legge solo Elenco (across): fuori da lì non vale
     groupsPlace();
     mqFollow(false); // un rettangolo in corso: il suo inizio resta sulla sua voce nella geometria nuova
     bool changed = A.perLine != k.perLine || lineLen() != k.line || viewLen() != k.view;
@@ -380,7 +404,8 @@ struct RowParts { float iconX, nameX, nameEnd; };
 static RowParts listParts(int vi) {
     Box b = itemRect(vi), bg = itemBg(vi);
     float d = b.x - A.cellX;
-    return { A.iconX + d, A.nameX + d, bg.x + bg.w - px(ui::GAP_S) };
+    // Elenco: la fine del nome è quella dell'intestazione di un gruppo (tableGroupHeadsDraw), da nameEndInset
+    return { A.iconX + d, A.nameX + d, listView() ? b.x + b.w - A.nameEndInset : bg.x + bg.w - px(ui::GAP_S) };
 }
 // Griglia: riquadro della miniatura e spazio del nome di una voce (stesse coordinate di itemRect)
 struct CellParts { Box thumb, name; };
@@ -594,7 +619,11 @@ static void navigate(const std::wstring& path, int history, const std::wstring& 
     A.loadPath = path;
     A.pendingHistory = history;
     A.pendingSelect = selectName;
-    if (!workStart<listRun>(r)) A.loading = false;
+    if (!workStart<listRun>(r)) { // si resta nella cartella di prima, e si dice perché non si è aperta quella nuova
+        workStartFailed(L"Impossibile aprire la cartella");
+        A.loading = false;
+        return;
+    }
     SetTimer(A.hwnd, 2, ui::LOADING_AFTER, nullptr); // per mostrare "caricamento…" se è lento
 }
 
@@ -996,7 +1025,7 @@ static void onListing(Listing* l) {
     selReset();
     selOnly(A.sel);
     A.renaming = false;
-    A.menu.open = false;
+    menuClose(); // non a mano: azzera anche il tasto premuto e chiude una finestra che è solo un menu
     layout();
     ensureVisible();
     // Sole maiuscole cambiate (onDirMoved segue anche quelle): niente avviso
@@ -1148,10 +1177,8 @@ static bool pathInZip(const std::wstring& p) {
 
 // %USERPROFILE%, ecc.; il testo com'è se non c'è niente da espandere. Anche dai thread
 static std::wstring expandEnvVars(const std::wstring& p) {
-    if (p.find(L'%') == std::wstring::npos) return p;
-    wchar_t buf[2048];
-    DWORD n = ExpandEnvironmentStringsW(p.c_str(), buf, 2048);
-    return n && n <= 2048 ? std::wstring(buf) : p;
+    std::wstring o;
+    return p.find(L'%') != std::wstring::npos && envExpand(p, o) ? o : p; // envExpand è di lnk.cpp
 }
 
 static std::wstring normalizePath(std::wstring p) {

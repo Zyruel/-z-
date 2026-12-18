@@ -72,8 +72,9 @@ static void updateTitle() {
 static void tabActivate(int i) {
     if (g_inPane) { g_paneAfter.push_back([i] { tabActivate(i); }); return; } // App è l'anteprima (PaneScope): all'uscita
     if (i < 0 || i >= (int)A.tabs.size() || i == A.tab) return;
-    A.renaming = false;
-    A.menu.open = false;
+    renameCommitAll(); // la rinomina in corso si conferma come con un clic altrove (paneActivate), non si perde
+    A.renaming = false; // un nome non valido ha lasciato la casella aperta (con l'avviso): la scheda cambia lo stesso
+    menuClose();
     A.hover = A.groupHover = -1;
     TabState& old = A.tabs[A.tab];
     if (A.loading) { // lasciata a metà caricamento: riprende quando torna attiva
@@ -290,6 +291,8 @@ struct StartTabs { // WM_APP_START
     bool crashed = false;      // schede.txt con "aperto=": il processo di prima non si è chiuso (sessionStartLines)…
     bool againCrashed = false; // …o "riaperto=": è caduto riaprendo le finestre, che non si riaprono
     bool otherLive = false;    // il segno è di un altro processo principale ancora vivo: questo non salva
+    bool unreadable = false;   // schede.txt c'è ma non si è aperto in nessun tentativo (l'antivirus lo tiene): questo non lo riscrive
+    DWORD unreadCode = 0;      // l'errore dell'ultimo tentativo
     std::vector<std::wstring> lines;
     std::wstring missing; // --profilo=<nome> di un profilo che in profili.txt non c'è…
     bool missingUnread = false; // …o perché profili.txt non si è letto (profilesReadFile)
@@ -831,6 +834,11 @@ static void tabsReplace(const std::vector<SavedTab>& saved, int active) {
 // Dal thread veloce dell'avvio: le schede da riaprire (anche nessuna), con il profilo in uso
 static void onStartTabs(StartTabs* s) {
     if (s->otherLive) InterlockedExchange(&g_sessionProc, 0); // il file è di un altro processo vivo
+    if (s->unreadable) { // la sessione di prima è ancora nel file: non si sovrascrive (dato dell'utente)
+        InterlockedExchange(&g_sessionProc, 0);
+        notice(std::wstring(L"Impossibile leggere le schede salvate: ") + errWhy(s->unreadCode) + L" (codice " +
+                   std::to_wstring(s->unreadCode) + L"). In questa sessione non si salvano", false);
+    }
     // Dopo un crash, prima di aprire le cartelle: "riaperto=" con le finestre di prima, così se questo
     // processo cade riaprendole l'avvio dopo lo sa. Solo con il device (A.sessionOn): se Direct3D non
     // parte (il suo MessageBox serve anche questo messaggio) il file resta com'era, e l'avvio dopo

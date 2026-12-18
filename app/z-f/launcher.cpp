@@ -123,8 +123,9 @@ static bool launcherSpawn(const std::wstring& args, HANDLE* keep = nullptr) {
 }
 
 // Un messaggio registrato del launcher a una finestra del processo principale; il suo processo può
-// portarsi in primo piano (l'ultimo input è stato qui). false se non c'è o non risponde: chi chiama
-// ripiega su un processo suo
+// portarsi in primo piano (l'ultimo input è stato qui). false se non c'è (o la coda non accetta il
+// messaggio): chi chiama ripiega su un processo suo. Una finestra ferma lo accetta lo stesso, e lo
+// esegue quando torna a rispondere: il messaggio non va perso, ma arriva in ritardo
 static bool launcherPostMsg(UINT msg, WPARAM wp, LPARAM lp) {
     HWND w = findMainInstance();
     if (!w) return false;
@@ -254,10 +255,12 @@ static HANDLE g_iconMenuProc = nullptr; // il processo di solo menu partito da q
 static bool iconStart() {
     if (trayFind()) return true; // già accesa
     if (!launcherSpawn(L"--icona")) return false;
-    for (int t = 0; t < ui::TRAY_WAIT_MS; t += 10) {
+    // A tempo, non a giri (come forwardToRunning, main.cpp): Sleep(10) a passi di 15,6 ms aspetterebbe 4,7 s
+    ULONGLONG until = GetTickCount64() + ui::TRAY_WAIT_MS;
+    do {
         if (trayFind()) return true;
-        Sleep(10);
-    }
+        Sleep(ui::FWD_POLL); // lo stesso passo di forwardToRunning
+    } while (GetTickCount64() < until);
     return false; // intanto può ancora comparire; chi chiama lo dice
 }
 
@@ -276,7 +279,8 @@ static const wchar_t* appTrayTip() { return ZF_NAME; }
 // un altro clic (il doppio clic, Invio che manda due messaggi) non ne fa partire un secondo
 static void iconMenu(int x, int y) {
     // L'ultimo input è stato qui: la finestra del menu può prendere il fuoco. Se la finestra intanto
-    // si chiude (o non risponde) il clic non va perso: parte il processo di solo menu
+    // si chiude il clic non va perso: parte il processo di solo menu. Con una finestra ferma il menu
+    // compare quando torna a rispondere (PostMessageW riesce lo stesso)
     if (launcherPostMsg(g_msgMenu, 0, MAKELPARAM((WORD)x, (WORD)y))) return;
     if (g_iconMenuProc) {
         if (WaitForSingleObject(g_iconMenuProc, 0) == WAIT_TIMEOUT) return;

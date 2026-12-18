@@ -7,10 +7,15 @@ static bool appAnimating() { return fabsf(A.scrollTarget - A.scrollY) > 0.5f; }
 static void appAnimEnd() { A.scrollY = A.scrollTarget; } // GPU persa: lo scorrimento arriva subito dov'era diretto
 // App è l'anteprima (PaneScope): si disegna all'uscita, non con lo stato scambiato
 static bool appFrameHold() { return g_inPane; }
+static float sideContentH(); // sidebar.cpp (viene dopo)
 static void appFrameBegin(double dt) {
     A.scrollY = approach(A.scrollY, A.scrollTarget, dt, ui::TAU_SCROLL, 0.5f); // senza animazioni: subito
     layout();
     clampScroll();
+    // Il contenuto della barra può essersi accorciato (un preferito tolto, le unità, la finestra più alta):
+    // lo scorrimento non lascia un vuoto in fondo. Qui, dopo il layout e prima dell'hover, perché i punti
+    // che cambiano il contenuto sono tanti e l'hover deve seguire le voci già spostate
+    if (A.sidebar.visible) sidebarScrollClamp(sideContentH());
     previewSync(); // la voce sotto il cursore è cambiata: si chiede l'anteprima (su un thread)
     hoverFollowList(); // la lista si è spostata sotto il mouse fermo: l'hover la segue
 }
@@ -125,7 +130,6 @@ static void drawGroupHeads(float s0, float ox, float oy) {
 // pvPaneLayout, a destra solo Dimensione). cursor: si
 // disegna il cursore (solo nella lista che ha la tastiera).
 static void drawListItems(double dt, double now, bool preview, bool cursor) {
-    float s = A.scale;
     float textOff = floorf((A.rowH - F.lineH) * 0.5f);
     float LX = A.listX;            // la lista inizia dopo la barra laterale
     float listRight = A.listR - A.sbW; // a destra della barra di scorrimento può esserci l'anteprima
@@ -166,7 +170,7 @@ static void drawListItems(double dt, double now, bool preview, bool cursor) {
             float dy = A.listTop - oy;
             drawThumb(i, Box{ p.thumb.x, p.thumb.y + dy, p.thumb.w, p.thumb.h }, hidden, now, preview);
             if (A.renaming && (int)A.view[i] == A.renameEntry)
-                drawField(A.renameField, p.name.x, p.name.y + dy, p.name.w, A.rowH, s);
+                drawField(A.renameField, p.name.x, p.name.y + dy, p.name.w, A.rowH);
             else {
                 int n;
                 const wchar_t* nm = shownName(A.cur, e, n);
@@ -188,7 +192,7 @@ static void drawListItems(double dt, double now, bool preview, bool cursor) {
             float nx = p.nameX - ox, ne = p.nameEnd - ox;
             drawRowIcon(e, p.iconX - ox, y + floorf((A.rowH - iconS) * 0.5f), now);
             if (A.renaming && (int)A.view[i] == A.renameEntry)
-                drawField(A.renameField, nx - px(ui::FIELD_PAD), y + 1, ne + px(ui::GAP_S) - nx, A.rowH - 2, s);
+                drawField(A.renameField, nx - px(ui::FIELD_PAD), y + 1, ne + px(ui::GAP_S) - nx, A.rowH - 2);
             else {
                 int n, keep;
                 const wchar_t* nm = shownName(A.cur, e, n, &keep);
@@ -207,7 +211,7 @@ static void drawListItems(double dt, double now, bool preview, bool cursor) {
             bool hidden = (e.attr & FILE_ATTRIBUTE_HIDDEN) != 0;
             uint32_t dimC = isSel(A.view[i]) ? C_DIM_SEL : C_DIM; // sul blu della selezione C_DIM non si legge
             if (A.renaming && (int)A.view[i] == A.renameEntry)
-                drawField(A.renameField, nameX - px(ui::FIELD_PAD), y + 1, A.nameEnd + A.padX - nameX, A.rowH - 2, s);
+                drawField(A.renameField, nameX - px(ui::FIELD_PAD), y + 1, A.nameEnd + A.padX - nameX, A.rowH - 2);
             else {
                 int n, keep;
                 const wchar_t* nm = shownName(A.cur, e, n, &keep);

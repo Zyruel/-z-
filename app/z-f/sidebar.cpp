@@ -187,10 +187,16 @@ static void sideFastRun(std::unique_ptr<SideLoad> L) {
             int tries = 0;
             for (int t = 0; t < ui::SAVE_TRIES; t++) {
                 s->lines.clear();
+                s->unreadable = false;
                 SetLastError(ERROR_PATH_NOT_FOUND); // percorso dei dati vuoto: readDataLines non lo imposta, e non c'è niente da riprovare
                 if (readDataLines(L"schede.txt", s->lines)) break;
                 DWORD e = GetLastError();
                 if (e == ERROR_FILE_NOT_FOUND || e == ERROR_PATH_NOT_FOUND) break;
+                // C'è ma non si apre: dopo l'ultimo tentativo resta "non letto", e questo processo non
+                // lo riscrive (onStartTabs): la sessione salvata è un dato dell'utente, un blocco
+                // momentaneo non deve cancellarla
+                s->unreadable = true;
+                s->unreadCode = e;
                 tries++;
                 if (t + 1 < ui::SAVE_TRIES) Sleep(ui::SAVE_RETRY);
             }
@@ -1349,7 +1355,10 @@ static void netStart(NetOp op, const std::wstring& drive) {
     }
     std::unique_ptr<NetJob> j(new NetJob{ A.hwnd, op, drive, 0, std::move(watchers) });
     if (workStart<netRun>(j)) { if (op != NET_PLACE) g_netBusy = true; }
-    else for (HANDLE w : j->watchers) CloseHandle(w);
+    else {
+        workStartFailed(L"Impossibile completare l'operazione sull'unità"); // prima di CloseHandle: legge l'errore
+        for (HANDLE w : j->watchers) CloseHandle(w);
+    }
 }
 
 // Cosa ricollegare per la voce it: la condivisione (\\server\condivisione) e, per un'unità di rete,
@@ -1399,7 +1408,7 @@ static void sideReconnect(const SideItem& it) {
     DWORD e = sideOff(it);
     j->prompt = e == ERROR_LOGON_FAILURE || e == ERROR_ACCESS_DENIED;
     bool openFile = j->openFile; // j è del thread da qui in poi
-    if (!workStart<netRun>(j)) return;
+    if (!workStart<netRun>(j)) { workStartFailed(L"Impossibile ricollegare"); return; }
     if (openFile) favOpenSupersede(it.path); // la riapre l'esito, se riesce
     g_favReconnectFile = openFile;
     g_favOpenedInReconnect.clear();

@@ -38,14 +38,20 @@ PaneOn::PaneOn(int i) {
     g_paneOther++;
 }
 
+static void panesDriveArrived(DWORD units); // più sotto
+static thread_local DWORD g_paneUnitsLater = 0; // unità arrivate (WM_DEVICECHANGE) mentre un PaneOn era aperto: si trattano all'uscita
+
 PaneOn::~PaneOn() {
     if (!back) return;
     int i = paneIndex(back);
     paneEnter(i >= 0 ? i : 0); // il riquadro attivo non si chiude da dentro uno scope; per prudenza, il primo
-    if (--g_paneOther || !g_paneLayout) return;
-    g_paneLayout = false;
-    layout(); // chiesto dal riquadro non attivo: si rifà quello della finestra, col riquadro attivo
-    A.dirty = true;
+    if (--g_paneOther) return;
+    if (g_paneLayout) {
+        g_paneLayout = false;
+        layout(); // chiesto dal riquadro non attivo: si rifà quello della finestra, col riquadro attivo
+        A.dirty = true;
+    }
+    if (DWORD u = g_paneUnitsLater) { g_paneUnitsLater = 0; panesDriveArrived(u); } // ora il riquadro attivo è quello vero
 }
 
 // Una lettura che aspetta un riquadro non attivo: la generazione è unica nel processo (workGen), quindi tra i riquadri
@@ -712,7 +718,8 @@ static void panesNoticeTimer() {
 // (paneActivate) o con F5
 static void panesDriveArrived(DWORD units) {
     if (g_inPane) { g_paneAfter.push_back([units] { panesDriveArrived(units); }); return; } // App è l'anteprima: all'uscita
-    if (g_paneOther || !units) return;
+    if (!units) return;
+    if (g_paneOther) { g_paneUnitsLater |= units; return; } // dentro un PaneOn: all'uscita (~PaneOn)
     for (int k = 0; k < (int)A.panes.size(); k++) {
         PaneOn on(k); // il riquadro attivo: nessuno scambio
         watchRetry(units);

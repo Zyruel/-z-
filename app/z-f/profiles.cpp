@@ -888,7 +888,7 @@ static float profMenuItem(int i, float y, float k, float textEnd) {
     if (m.items[i].id == M_PROFILE_NEW) {
         if (!PM.naming) return textEnd;
         float in = floorf(m.pad * 0.5f);
-        drawField(PM.field, m.x + in, y, m.w - in * 2, m.ih, A.scale, L"Nome del profilo", k);
+        drawField(PM.field, m.x + in, y, m.w - in * 2, m.ih, L"Nome del profilo", k);
         return -1;
     }
     if (i != m.hot) return textEnd;

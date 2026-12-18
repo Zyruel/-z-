@@ -346,10 +346,7 @@ static void menuOpen(float cx, float cy, POINT screenPt, bool background, bool f
     menuPlace(cx, cy, fromKeyboard, t0);
 }
 
-// Un processo da creare (procStart); fail è un testo fisso, l'avviso se non parte. Lo stesso per una
-// finestra di [z]f che non parte (winRun): exe e cmd vuoti
-struct ProcStart { HWND hwnd; std::wstring exe, cmd; const wchar_t* fail; };
-ZF_WORK(WM_APP_STARTFAIL, ProcStart)
+// (ProcStart, il processo da creare con l'avviso se non parte, è in shell.cpp: lo usa anche il terminale)
 
 static void procStartRun(std::unique_ptr<ProcStart> w) {
     STARTUPINFOW si = {};
@@ -394,7 +391,7 @@ static void procStart(const std::wstring& args, const std::wstring& exe, const w
 // lista, pt il punto del clic. Da tastiera: la selezione e la scheda attiva.
 // shift: il comando viene da un tasto con Shift (Shift+Canc). Dal menu no, anche se Shift è ancora
 // premuto quando si fa clic: "Sposta nel Cestino" deve andare sempre nel Cestino
-struct CmdCtx { int kind = MENU_LIST, target = -1; bool bg = false, shift = false; POINT pt = { -1, -1 }; };
+struct CmdCtx { int kind = MENU_LIST, target = -1, dir = 0; bool bg = false, shift = false; POINT pt = { -1, -1 }; }; // dir: M_FONT_STEP, +1 o -1
 
 // La colonna col non si mostra più (menu delle colonne, o un'altra finestra: appSettingsOther). Un
 // filtro che non si vede non resta: nemmeno nelle altre schede. Nemmeno l'ordine per quella colonna:
@@ -484,6 +481,15 @@ static void menuRun(int id, const CmdCtx& c) {
         break;
     case M_TAB_NEW:     tabNew(A.cur ? A.cur->path : L"", true); break;
     case M_TAB_CLOSE:   tabClose(target); break;
+    case M_TAB_NEXT: case M_TAB_PREV:
+        if (A.tabs.size() > 1) {
+            int n = (int)A.tabs.size();
+            tabActivate((A.tab + (id == M_TAB_PREV ? n - 1 : 1)) % n);
+        }
+        break;
+    case M_STATS:       statsToggle(); break; // azzera i peggiori, anche quelli di [z]f (appStatsReset, render.cpp)
+    case M_FONT_STEP:   fontSizeStep(c.dir < 0 ? -1 : 1); break;
+    case M_FONT_RESET:  fontSizeStep(0); break;
     case M_OPTIONS:     optionsOpen(); break;
     case M_GOTO:        gotoOpen(); break;
     case M_PROFILE_MENU: profMenuOpen(true); break; // da tastiera: la prima voce già attiva

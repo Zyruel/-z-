@@ -440,7 +440,8 @@ avviso e F12: se un file di `core/` usa qualcosa di [z]f, non compila.
     messaggi non vede;
   - i casi con una soglia loro: menu e comandi della shell sul loro thread (`LOG_MENU`), ricerca
     di "Vai a" (`LOG_GOTO`), lettura ed estrazione degli zip (`LOG_ZIP`, 100 ms: "zip: elenco
-    lento", "zip: estrazione" col codice in MB).
+    lento", "zip: estrazione" col codice in MB), rinomina, cartella nuova e file nuovo (`LOG_FS`,
+    100 ms: "rinomina lenta", "cartella nuova lenta", "file nuovo lento").
 
   Le soglie sono tutte in `theme.h` (`LOG_*`). Le righe vanno in una coda e le scrive un thread:
   il registro stesso non tocca il disco dal thread dell'interfaccia.
@@ -1551,7 +1552,8 @@ avviso e F12: se un file di `core/` usa qualcosa di [z]f, non compila.
     dopo un aggiornamento o un crash non perde le altre finestre mentre aspettano la GPU.
   - **Lettura che non riesce:** un `schede.txt` che c'è ma non si apre (antivirus, un altro processo
     che lo rinomina) si riprova `SAVE_TRIES` volte (`sideFastRun`, come `profili.txt`); senza il
-    file non si aspetta.
+    file non si aspetta. Se alla fine non si legge, `onStartTabs` dà un avviso e azzera
+    `g_sessionProc`: il processo non riscrive il file in quella sessione.
   - **Riavvio dopo un aggiornamento** (`A.restartOnExit`): nessuna finestra esce e la riga resta. Il
     processo nuovo legge `riavvio-<pid>.txt` e riscrive `schede.txt` al primo salvataggio; se non
     parte, l'avvio dopo riapre tutte le finestre come dopo un crash.
@@ -1680,7 +1682,8 @@ avviso e F12: se un file di `core/` usa qualcosa di [z]f, non compila.
     - le righe vengono dalla memoria, anche di un salvataggio non ancora scritto: nessuna attesa del
       file. Un avviso se non parte il thread, la finestra o Direct3D (`startFailed`,
       `winStartFailed`). `procStart` (`CreateProcessW` su un thread, `WM_APP_STARTFAIL`,
-      `onStartFail`) resta per Esplora file su uno zip.
+      `onStartFail`, con `ProcStart` in `shell.cpp`) serve a Esplora file su uno zip e al terminale
+      (`terminalRun`: il thread chiede l'avviso al thread UI).
   - **`--profilo=<nome>`** sulla riga di comando: il thread veloce cerca il profilo (`profileFind`)
     e lo consegna come le righe di una finestra nuova (`profStartLines`); la prima resta dove la
     mette Windows. Un nome che non c'è: la cartella utente e un avviso. Se `profili.txt` non si
@@ -1775,7 +1778,16 @@ Ogni riquadro ha i suoi osservatori e le sue miniature, anche se non è quello a
     prende; `paneActivate` la rifà per il riquadro nuovo. Gli osservatori invece girano (sotto);
   - la navigazione invece gira: la lettura parte con la generazione del riquadro e torna a lui;
   - dentro un `PaneScope` non si entra (`App` è la lista dell'anteprima): chi consegna lo rimanda
-    con `g_paneAfter`.
+    con `g_paneAfter`;
+  - i lavori che consegnano un esito (`FileJob`, `FsJob`, `ZipJob`) portano l'id del riquadro che li ha
+    chiesti (`pane`, da `paneActiveId()`): `onFileJob`, `onFsDone` e `onZipJob` lo risolvono con
+    `paneIndex` in un `PaneOn` (se è chiuso, nel riquadro attivo; il trascinamento da zip no: è un gesto
+    modale); l'avviso «zip occupato» va a `g_zipBusyPane`;
+  - `panesDriveArrived` dentro un `PaneOn` accumula le unità in `g_paneUnitsLater` e le consegna
+    all'uscita, come il `layout`;
+  - i timer 11 e 12 dell'anteprima sono uno per finestra: `pvTimerAt` tiene la scadenza più vicina
+    (`g_pvDue`) e `pvTimerRearm` li riarma per ogni riquadro; i caratteri del Markdown (`styleReset`)
+    si rifanno solo se nessun altro riquadro ne ha uno aperto.
 - **I risultati tornano al riquadro che li ha chiesti.** Le generazioni della lista (`A.gen`),
   dell'osservatore (`A.watchGen`), dell'anteprima (`PV.gen`) e del menu del percorso (`CB.gen`)
   vengono da `workGen` (un contatore del processo), quindi sono uniche tra i riquadri:
@@ -1905,9 +1917,11 @@ Ogni riquadro ha i suoi osservatori e le sue miniature, anche se non è quello a
 - **Annullare:** Esc (anche con la scheda solo premuta, sotto la soglia: `tabDragEnd(false)` dà vero
   e Esc non continua nella catena) e `WM_CAPTURECHANGED` annullano; fuori da ogni destinazione non
   succede niente.
-- **Input ignorato:** col gesto armato (`TabDragState::busy`) il tasto destro, il centrale e la
-  rotellina (anche di lato), i tasti laterali e `WM_APPCOMMAND` non rispondono (`input.cpp`); con la
-  scheda in mano (`tdrag.on`) `onKey` e `onChar` ignorano tutto tranne Esc. Il rilascio non fa
+- **Input ignorato:** `gestureBusy` (`input.cpp`) dice se un gesto è in corso (scheda, rettangolo,
+  riquadro, colonna, clic armato su un file, trascinamento da zip, barre di scorrimento) e tasti,
+  tasti laterali e clic non fanno niente tranne Esc (la rotellina resta con il rettangolo); col
+  destro armato su un file anche il sinistro. Con la scheda in mano (`tdrag.on`) `onKey` e `onChar`
+  ignorano tutto tranne Esc. Il rilascio non fa
   niente se un menu, "Vai a", le opzioni o F12 sono aperti sotto, e `tabDragCommit` controlla
   `paneTreeCanSplit` prima di `tabTake`: la scheda non esce se la divisione non può riuscire.
 - **Misura:** il rilascio oltre `LOG_MSG` va nel registro ("scheda trascinata: rilascio lento", col
@@ -2105,7 +2119,7 @@ dove viene l'icona di una voce, `iconSource`, `iconFor`, `iconDrive`).
   layout).
 - **Copie in RAM:** fino a `kThRamMax` (96 MB); se ne vanno le meno usate di recente. Quando nessuna
   lista è più in griglia si liberano tutte; tornando in griglia le miniature arrivano dalla cache di
-  Windows. Al massimo `kThUploadMs` (0,25 ms) di caricamenti sulla GPU per frame.
+  Windows. Al massimo `ui::THUMB_UPLOAD_MS` (0,25 ms) di caricamenti sulla GPU per frame.
 - **Zoom per cartella** in `%APPDATA%\z-f\viste.txt`, le `kViewsMax` (500) più recenti: una riga
   "percorso<TAB>elenco" o "percorso<TAB>icone 40" per ogni cartella non in Dettagli. Le righe
   "griglia" delle versioni di prima valgono la misura che aveva la griglia: la vecchia
@@ -2991,7 +3005,9 @@ F12):
 - **Thread:** il thread dell'interfaccia cerca solo in memoria; le sottocartelle le legge un thread
   all'apertura del pannello (prima le unità locali, poi la rete) e restano in memoria. Una ricerca
   oltre `LOG_GOTO` (8 ms) va nel registro.
-- **Recenti** in `%APPDATA%\z-f\recenti.txt` (percorso, visite, ultima visita).
+- **Recenti** in `%APPDATA%\z-f\recenti.txt` (percorso, visite, ultima visita). L'elenco è del processo
+  e si tocca con il suo lock (`RcLock`); il pannello ne prende una copia (`recentSnapshot`) e la unisce
+  al file una volta sola (`recentLoaded`).
 - **Eseguire un file o un comando** (`runcmd.cpp`, `goto.cpp`; la riga è in `DESIGN.md`, "Vai a"):
   - a ogni cambio del testo `gotoSearch` chiama `gotoRunAsk`, che fa partire `goRunJob`
     (`WM_APP_GORUN`, `GoRun`) sul testo; una verifica alla volta (`GoExec::busy`: una rete lenta può
@@ -3086,7 +3102,8 @@ F12):
 - **Tasti dalla tabella** (la regola è in `CLAUDE.md`, "le scorciatoie"): `onKey` cerca il tasto in
   `kShortcuts` (`shortcutCmd`, righe `K(comando, modificatori, tasto)`) e lo esegue con lo stesso
   codice del menu (`menuRun(id, CmdCtx)`, con i `case` dei comandi senza voce: `M_BACK`, `M_FWD`,
-  `M_UP`, `M_EDIT_PATH`, `M_SIDEBAR`); `WM_SYSKEYDOWN` e `WM_SYSCHAR` passano a `onKey` i tasti Alt
+  `M_UP`, `M_EDIT_PATH`, `M_SIDEBAR`, `M_STATS`, `M_TAB_NEXT`/`M_TAB_PREV`, `M_FONT_STEP` con
+  `CmdCtx::dir`, `M_FONT_RESET`; il tastierino numerico vale come la riga dei numeri); `WM_SYSKEYDOWN` e `WM_SYSCHAR` passano a `onKey` i tasti Alt
   della tabella, gli altri (Alt+F4) restano a Windows; il nome mostrato si ricava dal tasto
   (`keyName`).
   - i modificatori devono essere esattamente quelli della tabella: Ctrl+Shift+W, Ctrl+Shift+T,
@@ -3323,7 +3340,8 @@ di comando.
   quando l'operazione è finita; riaprendo [z]f nel frattempo torna la stessa finestra.
 
 **Misurato:** registrare un'operazione costa meno di un microsecondo; annullare l'eliminazione di 5
-elementi 3,6 ms sul thread (mandarli nel Cestino 98 ms).
+elementi 3,6 ms sul thread (mandarli nel Cestino 98 ms). Rinomina, cartella e file nuovi: nessuna
+misura del costo normale, solo il registro oltre `LOG_FS`.
 
 ## Trascinamento
 

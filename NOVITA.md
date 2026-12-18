@@ -56,6 +56,38 @@ meglio o in modo diverso) e **Correzioni** (errori sistemati). Una parte senza v
   velocità.
 - **Una giunzione rinominata da fuori mentre è aperta:** se la sua destinazione stava nella stessa
   cartella della giunzione, la lista passava alla destinazione invece di seguire il nome nuovo.
+- **Dopo un clic il tooltip non torna finché il mouse non passa a un'altra voce:** come in Windows;
+  prima tornava dopo un istante, anche con il mouse fermo sulla voce appena cliccata. Vale per ogni
+  tasto del mouse, anche nella barra del titolo.
+- **Quando un'azione non parte, [z]f lo dice:** con pochissime risorse di sistema aprire una cartella,
+  incollare, rinominare, copiare, aprire un file o l'anteprima non facevano niente e non dicevano
+  niente. Ora compare un avviso con il codice dell'errore, e l'anteprima non resta su «caricamento…».
+- **Un archivio zip che non si legge dice perché:** «non è un archivio zip valido», «archivio su più
+  dischi, non supportato», e così via, invece del solo codice.
+- **«Apri terminale qui» senza Windows Terminal:** non compare più la finestra d'errore di Windows, si
+  apre il prompt dei comandi; se non parte nemmeno quello, un avviso dice perché.
+- **La data dell'ultimo controllo degli aggiornamenti** è sempre `gg/mm/aaaa hh:mm`, con l'ora legale
+  di quel giorno (prima «oggi alle», «ieri alle», e un'ora di errore tra ottobre e novembre).
+- **Con un gesto in corso Esc lo annulla e il resto non fa niente:** vale anche per il trascinamento di
+  file o di un riquadro, per la presa di un bordo o di una colonna e per il clic ancora premuto su un
+  file (prima tasti, tasti laterali e clic destro agivano a metà gesto); la rotellina resta attiva solo
+  durante il rettangolo di selezione.
+- **Cambiando scheda durante una rinomina il nome si conferma** invece di perdersi.
+- **Il menu «›» della riga del percorso non sostituisce più un altro menu** aperto nel frattempo.
+- **Un `schede.txt` che non si legge non viene più sovrascritto:** [z]f lo dice con un avviso e in
+  quella sessione non salva le schede, così la sessione di prima non va persa.
+- **Un clic attiva il riquadro** anche sullo spazio vuoto della sua fila di schede e con i tasti
+  laterali del mouse sopra la barra del titolo; non lo attivano i pulsanti ▯ e profili né la presa di un
+  bordo.
+- **In «Vai a» le cartelle recenti non raddoppiano** le visite e due finestre non si pestano il file.
+- **Un lavoro lungo (copia, rinomina, estrazione) risponde nel riquadro che l'ha chiesto,** anche se
+  intanto si è passati a un altro; le colonne dell'anteprima Markdown e i timer dell'anteprima non
+  si perdono più passando da un riquadro all'altro.
+- **In Dettagli, con la finestra o il riquadro stretti, le colonne che non ci stanno si nascondono**
+  (prima Destinazione, Attributi, Data creazione, Tipo…) e tornano quando c'è spazio, invece di
+  restare tagliate.
+- **La barra laterale non lascia un vuoto in fondo:** scorsa in fondo, se si toglie un preferito o si
+  ingrandisce la finestra, il contenuto torna a riempire lo spazio senza girare la rotellina.
 
 ## 1.0.0-beta.14 (dicembre 2026)
 

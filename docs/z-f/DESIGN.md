@@ -168,12 +168,14 @@ Preferiti ˅ │[←][→][↑]… › Projects [☆]│[←][→][↑] … › 
   trascinamento rimette la misura di prima. La finestra non si stringe sotto la somma dei minimi.
   Col tasto destro su un bordo (tra due riquadri, della barra laterale o dell'anteprima) non
   succede niente: nessun menu e nessun riquadro attivato, come col sinistro.
-- **Riquadro attivo:** si attiva con un clic in qualunque punto (anche col tasto destro o centrale),
+- **Riquadro attivo:** si attiva con un clic in qualunque punto (anche col tasto destro o centrale, e
+  sullo spazio vuoto della sua fila di schede), tranne i pulsanti ▯ e profili e la presa di un
+  bordo. I tasti laterali del mouse sopra la barra del titolo navigano il riquadro sotto il mouse.
   F6 e Shift+F6 passano al successivo e al precedente. Solo lì: barra `C_ACCENT` sulla scheda,
-  cursore, hover, tooltip; negli altri la selezione resta, come in una finestra senza fuoco. La
-  rotellina su un altro riquadro lo scorre senza attivarlo (Ctrl+rotellina lì non fa niente). Barra
-  laterale, "Vai a" (centrato sul riquadro attivo), Incolla, Nuova cartella, Alt+P e Alt+Shift+P
-  agiscono sul riquadro attivo.
+  cursore, hover, tooltip; negli altri la selezione resta, come in una finestra senza fuoco.
+  - La rotellina su un altro riquadro lo scorre senza attivarlo (Ctrl+rotellina lì non fa niente).
+  - Barra laterale, "Vai a" (centrato sul riquadro attivo), Incolla, Nuova cartella, Alt+P e
+    Alt+Shift+P agiscono sul riquadro attivo.
 - **Richiudere:** l'ultima scheda di un riquadro lo chiude; lo spazio va al riquadro accanto
   nell'albero, che diventa attivo. L'ultima scheda dell'ultimo riquadro chiude la finestra.
 - **Riquadri non attivi:** si aggiornano da soli (osservatore della lista e di quella mostrata
@@ -200,6 +202,8 @@ Preferiti ˅ │[←][→][↑]… › Projects [☆]│[←][→][↑] … › 
     sempre almeno `COL_NAME_MIN` (160) dall'inizio della lista: se la finestra si stringe cedono,
     una dopo l'altra fino al minimo, Destinazione, Attributi, Data creazione, Tipo, Data modifica e
     Dimensione;
+  - una colonna che non ci sta nemmeno al minimo si nasconde, nello stesso ordine, e torna quando
+    lo spazio c'è;
   - **Tipo**: l'estensione in maiuscolo ("JPG"), "Cartella" per le cartelle, vuota per i file
     senza estensione (".gitignore" non ne ha);
   - in Questo PC: colonne Nome, Tipo (il tipo di unità, "Disco locale") e, con un'unità o un

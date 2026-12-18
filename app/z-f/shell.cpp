@@ -663,7 +663,8 @@ static void smartPaste() {
         notice(L"Nell'anteprima si incollano solo file: il testo si incolla nella lista", false); // un rifiuto
         return;
     }
-    clipAskText(A.hwnd, nullptr); // il testo arriva in smartPasteText
+    // il testo arriva in smartPasteText; se il thread non parte non arriva niente, e Incolla non deve sparire
+    if (!clipAskText(A.hwnd, nullptr)) workStartFailed(L"Impossibile incollare");
 }
 
 static void smartPasteText(const std::wstring& t) {
@@ -751,7 +752,7 @@ static void openRun(std::unique_ptr<std::wstring> p) {
 // ShellExecuteW può aspettare la shell, quindi su un thread
 static void shellOpenStart(const std::wstring& path) {
     std::unique_ptr<std::wstring> p(new std::wstring(path));
-    workStart<openRun>(p);
+    if (!workStart<openRun>(p)) workStartFailed(L"Impossibile aprire");
 }
 
 // Apri con: il verbo "openas" sul thread del menu, non SHOpenWithDialog sul thread UI, che è modale
@@ -800,18 +801,38 @@ static void newItem(bool file) {
     fsStart(file ? FS_MKFILE : FS_MKDIR, joinPath(A.cur->path, name.c_str()), L"", name);
 }
 
-static void terminalRun(std::unique_ptr<std::wstring> dir) {
-    CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
-    std::wstring d = *dir;
+// Un processo da creare (procStart, menu.cpp); fail è un testo fisso, l'avviso se non parte. Lo stesso
+// per una finestra di [z]f che non parte (winRun): exe e cmd vuoti. Anche il terminale (terminalRun)
+// chiede l'avviso così: il thread non può darlo da sé
+struct ProcStart { HWND hwnd; std::wstring exe, cmd; const wchar_t* fail; };
+ZF_WORK(WM_APP_STARTFAIL, ProcStart)
+
+// Il terminale nella cartella: Windows Terminal, o senza il prompt dei comandi. Su un thread: il lancio
+// aspetta la shell. La finestra serve all'avviso, che a un thread non è permesso (A è della finestra)
+struct TerminalJob { HWND hwnd; std::wstring dir; };
+static void terminalRun(std::unique_ptr<TerminalJob> j) {
+    bool com = SUCCEEDED(CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE));
+    std::wstring d = j->dir;
     if (!d.empty() && d.back() == L'\\') d += L'.'; // "C:\" tra virgolette diventerebbe C:" per la riga di comando
     std::wstring args = L"-d \"" + d + L"\"";
-    if ((INT_PTR)ShellExecuteW(nullptr, L"open", L"wt.exe", args.c_str(), nullptr, SW_SHOWNORMAL) <= 32)
-        ShellExecuteW(nullptr, L"open", L"cmd.exe", nullptr, dir->c_str(), SW_SHOWNORMAL); // senza Windows Terminal
-    CoUninitialize();
+    // SEE_MASK_FLAG_NO_UI: senza Windows Terminal Windows non mostra il suo errore, si passa a cmd.
+    // SEE_MASK_NOASYNC: il thread finisce subito dopo e non ha un ciclo di messaggi (indicazione di Windows)
+    const ULONG mask = SEE_MASK_FLAG_NO_UI | SEE_MASK_NOASYNC;
+    SHELLEXECUTEINFOW x = { sizeof(x), mask, nullptr, L"open", L"wt.exe", args.c_str(), nullptr, SW_SHOWNORMAL };
+    bool ok = ShellExecuteExW(&x) != 0;
+    DWORD err = 0;
+    if (!ok) {
+        x = { sizeof(x), mask, nullptr, L"open", L"cmd.exe", nullptr, j->dir.c_str(), SW_SHOWNORMAL };
+        ok = ShellExecuteExW(&x) != 0;
+        if (!ok) err = GetLastError();
+    }
+    if (com) CoUninitialize();
+    if (!ok) // l'avviso dal thread UI (onStartFail)
+        workPost<WM_APP_STARTFAIL>(j->hwnd, new ProcStart{ j->hwnd, std::wstring(), std::wstring(), L"Impossibile aprire il terminale" }, err ? err : ERROR_GEN_FAILURE);
 }
 
 static void openTerminal() {
     if (!A.cur || A.cur->path.empty() || zipNoShell()) return;
-    std::unique_ptr<std::wstring> dir(new std::wstring(A.cur->path));
-    workStart<terminalRun>(dir);
+    std::unique_ptr<TerminalJob> j(new TerminalJob{ A.hwnd, A.cur->path });
+    if (!workStart<terminalRun>(j)) workStartFailed(L"Impossibile aprire il terminale");
 }

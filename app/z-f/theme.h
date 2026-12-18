@@ -26,9 +26,13 @@ constexpr float TAB_CLOSE_INSET_Y = 3; // fondo della × sotto il mouse: rientro
 // Pannello delle opzioni: misura massima, spazio dal bordo della finestra, distanza minima dall'alto;
 // la casella della ricerca
 constexpr float OPT_W = 640, OPT_H = 720, OPT_MARGIN = 48, OPT_TOP_MIN = 24;
+constexpr float OPT_INFO_FRAC = 0.6f; // l'informazione sull'aggiornamento occupa questa parte della larghezza del pannello
 constexpr float OPT_SEARCH_W = 240;
 constexpr float GOTO_W = 600;      // pannello "Vai a": larghezza massima
 constexpr int GOTO_ROWS = 12;      // pannello "Vai a": voci visibili prima di scorrere
+// "Vai a": le sottocartelle in memoria più vecchie di GOTO_STALE (ms) si rileggono; una lettura chiesta e
+// mai arrivata (rete lenta) si richiede dopo GOTO_ASK_AGAIN (ms)
+constexpr double GOTO_STALE = 10000, GOTO_ASK_AGAIN = 30000;
 constexpr float GOTO_NAME_MAX = 0.6f; // pannello "Vai a": spazio massimo del nome, il resto al percorso
 constexpr int GOTO_RUN_WAIT_MAX = 1500; // "Vai a": quanto Invio aspetta la verifica del comando (ms), poi apre la voce scelta
 constexpr float MENU_KEYBOARD_X = 48; // menu aperto da tastiera sullo sfondo o in elenco: distanza dall'inizio della lista
@@ -39,6 +43,8 @@ constexpr float PREVIEW_W = 360, PREVIEW_MIN = 220, PREVIEW_MAX = 0.5f;
 constexpr float PREVIEW_H = 280, PREVIEW_HMIN = 140;
 constexpr int PREVIEW_LIST_ROWS = 4;
 constexpr float PREVIEW_ICON = 96;
+constexpr float PREVIEW_SAVED_MAX = 8000; // larghezza o altezza letta da un file: oltre, un numero scritto a mano sbagliato
+constexpr int PREVIEW_FIT_TOL = 2;        // px di differenza tra l'immagine pronta e la misura voluta, sotto cui non si rilegge
 // Nodi richiudibili nell'anteprima formattata: quadratino con + o − in una colonna a sinistra del
 // testo, larga NODE_BOX + GAP_M; segno a GAP_XS dal bordo del quadratino
 constexpr float NODE_BOX = 9;
@@ -53,6 +59,7 @@ constexpr float MD_INDENT = 24;
 // dei file senza miniatura in frazione del riquadro; righe del nome sotto la miniatura
 constexpr float THUMB_PX[9] = { 64, 80, 96, 112, 128, 160, 192, 224, 256 };
 constexpr float THUMB_ICON = 0.5f;
+constexpr double THUMB_UPLOAD_MS = 0.25; // miniature: tempo massimo, per frame, di caricamenti sulla GPU (il resto al frame dopo)
 constexpr int GRID_NAME_LINES = 2;
 constexpr float LIST_COL_W = 300;  // vista Elenco (zoom 10%): larghezza di una colonna di voci
 
@@ -105,4 +112,5 @@ constexpr double LOG_GOTO = 8;     // ricerca di "Vai a"
 constexpr double LOG_RUN = 150;    // verifica di un file o di un comando di "Vai a", sul suo thread (dischi e registro)
 constexpr double LOG_RUN_WAIT = 50; // Invio in "Vai a" che ha aspettato l'esito della verifica (dal tasto all'esecuzione)
 constexpr double LOG_ZIP = 100;   // zip: lettura della directory centrale, estrazione (sul loro thread)
+constexpr double LOG_FS = 100;    // rinomina, cartella nuova, file nuovo (fsRun, sul suo thread)
 } // namespace ui

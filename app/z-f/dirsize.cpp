@@ -44,7 +44,7 @@ static struct DirSizer {
     std::shared_ptr<WinLive> owner;
     HWND askHwnd[DS_SLOTS] = {};      // la finestra di ogni richiesta urgente
     std::shared_ptr<WinLive> askLive[DS_SLOTS];
-    std::unordered_map<uint64_t, DirSize> cache; // chiave: dsHash(dsKey(percorso))
+    std::unordered_map<uint64_t, DirSize> cache; // chiave: dsHash(dirKey(percorso))
     // F5 (dirSizeExpireSubs): per la cartella (dsHash), da quando i totali delle sue sottocartelle
     // dirette non sono più freschi (DirSize::parent). Poche voci: si tolgono dopo DS_FRESH
     std::unordered_map<uint64_t, double> staleBefore;
@@ -82,13 +82,6 @@ struct DsPending {
 };
 static thread_local DsPending* t_dsw = nullptr;
 #define DSW ZF_WIN(t_dsw, "DSW")
-
-static std::wstring dsKey(const std::wstring& path) {
-    std::wstring k = path;
-    while (k.size() > 3 && k.back() == L'\\') k.pop_back();
-    if (!k.empty()) CharLowerBuffW(&k[0], (DWORD)k.size());
-    return k;
-}
 
 // Hash a 64 bit dei primi n caratteri di una chiave (FNV-1a e il rimescolamento finale di
 // MurmurHash3). Due percorsi con lo stesso hash si confonderebbero: con 100.000 cartelle in cache
@@ -160,7 +153,7 @@ struct DsWalk { DsJob job; DirSize live; double lastPost = 0; uint32_t tick = 0;
 static void dsCacheSub(const std::wstring& sub, DirSize s) {
     s.at = nowMs();
     EnterCriticalSection(&DS.lock);
-    if (!DS.runStale) dsPut(dsKey(sub), s);
+    if (!DS.runStale) dsPut(dirKey(sub), s);
     LeaveCriticalSection(&DS.lock);
 }
 
@@ -304,17 +297,17 @@ static DWORD WINAPI dsThread(void*) {
             if (DS.askPending[s]) {
                 DS.askPending[s] = false;
                 j = DsJob{ DS.ask[s], s, DS.askGen[s] };
-                DS.liveKey[s] = dsKey(j.path);
+                DS.liveKey[s] = dirKey(j.path);
                 DS.live[s] = DirSize();
                 have = true;
             }
         while (!have && DS.next < DS.queue.size()) {
             const std::wstring& p = DS.queue[DS.next++];
-            if (!dsFresh(dsKey(p), DS.queueOnlyNew)) { j = DsJob{ p, -1, DS.queueGen }; have = true; }
+            if (!dsFresh(dirKey(p), DS.queueOnlyNew)) { j = DsJob{ p, -1, DS.queueGen }; have = true; }
         }
         if (!have && !DS.more && !DS.queue.empty()) DS.fullPending = false; // la coda è finita
         if (!have && DS.more && !DS.moreAsked) { DS.moreAsked = true; askMore = true; } // il pezzo dopo: dirSizeRefill
-        if (have) { DS.runKey = dsKey(j.path); DS.runStale = false; }
+        if (have) { DS.runKey = dirKey(j.path); DS.runStale = false; }
         LeaveCriticalSection(&DS.lock);
         if (!have) {
             if (askMore) dsPost();
@@ -340,7 +333,7 @@ static DWORD WINAPI dsThread(void*) {
         DS.runKey.clear();
         if (ok && !stale) {
             d.at = nowMs();
-            dsPut(dsKey(j.path), d);
+            dsPut(dirKey(j.path), d);
             DS.counted++;
         } else if (bg && DS.queueGen == j.gen && DS.next > 0) {
             DS.next--; // interrotta da un'urgente, o contata prima di un cambiamento: si riprende da questa
@@ -370,11 +363,11 @@ static void dsStart() {
 // valore vecchio se c'era). false: niente da mostrare.
 static bool dirSizeGet(const std::wstring& path, DirSize& out, bool& computing) {
     if (!DS.wake) return false;
-    std::wstring k = dsKey(path);
+    std::wstring k = dirKey(path);
     EnterCriticalSection(&DS.lock);
     computing = false;
     for (int s = 0; s < DS_SLOTS; s++)
-        if ((DS.askPending[s] && dsKey(DS.ask[s]) == k) || DS.liveKey[s] == k) { computing = true; out = DS.live[s]; }
+        if ((DS.askPending[s] && dirKey(DS.ask[s]) == k) || DS.liveKey[s] == k) { computing = true; out = DS.live[s]; }
     auto it = DS.cache.find(dsHash(k));
     bool known = it != DS.cache.end();
     if (known && (!computing || it->second.bytes >= out.bytes)) out = it->second; // il vecchio totale finché il nuovo non lo supera
@@ -388,8 +381,8 @@ static void dirSizeAsk(int slot, const std::wstring& path) {
     EnterCriticalSection(&DS.lock);
     // "Non serve più" vale solo per la richiesta di questa finestra, non per quella di un'altra
     if (path.empty() && DS.askLive[slot] && DS.askLive[slot] != WIN_LIVE) { LeaveCriticalSection(&DS.lock); return; }
-    std::wstring k = dsKey(path);
-    bool same = !path.empty() && dsKey(DS.ask[slot]) == k && (DS.askPending[slot] || DS.liveKey[slot] == k);
+    std::wstring k = dirKey(path);
+    bool same = !path.empty() && dirKey(DS.ask[slot]) == k && (DS.askPending[slot] || DS.liveKey[slot] == k);
     if (!same) {
         DS.askGen[slot]++;
         DS.liveKey[slot].clear();
@@ -468,7 +461,7 @@ static void dirSizeQueueCurrent(bool onlyNew) {
     DS.queueOnlyNew = onlyNew;
     DS.fullPending = !onlyNew;
     DS.more = DS.moreAsked = false;
-    DS.keep = A.cur && !A.cur->isDrives ? dsHash(dsKey(A.cur->path)) : 0;
+    DS.keep = A.cur && !A.cur->isDrives ? dsHash(dirKey(A.cur->path)) : 0;
     LeaveCriticalSection(&DS.lock);
     DsPending& w = DSW;
     w.pending.clear();
@@ -529,7 +522,7 @@ static void dirSizeRefill() {
 // Qualcosa è cambiato in path: il suo totale e quelli delle cartelle che la contengono non valgono più
 static void dirSizeForget(const std::wstring& path) {
     if (!DS.wake || path.empty()) return;
-    std::wstring k = dsKey(path);
+    std::wstring k = dirKey(path);
     EnterCriticalSection(&DS.lock);
     // Il conto in corso la comprende (è lei o una che la contiene): il suo totale sarebbe quello di
     // prima e resterebbe "fresco" per DS_FRESH. Il thread non lo scrive e riconta.
@@ -551,7 +544,7 @@ static void dirSizeForget(const std::wstring& path) {
 // (staleBefore) invece di toccare ogni voce: in WinSxS (30.734 voci) toccarle costava 5–6 ms a F5
 static void dirSizeExpireSubs(const Listing* l) {
     if (!DS.wake || !l || l->isDrives || l->zipLen) return;
-    std::wstring base = dsKey(l->path);
+    std::wstring base = dirKey(l->path);
     double now = nowMs();
     EnterCriticalSection(&DS.lock);
     // Un segno oltre DS_FRESH si toglie: le voci sono scadute comunque per chi usa DS_FRESH (la coda
@@ -560,7 +553,7 @@ static void dirSizeExpireSubs(const Listing* l) {
     for (auto it = DS.staleBefore.begin(); it != DS.staleBefore.end();)
         it = now - it->second >= ui::DS_FRESH ? DS.staleBefore.erase(it) : std::next(it);
     DS.staleBefore[dsHash(base)] = now;
-    bool self = DS.runKey == base; // stessa forma di dsKey, anche per "c:\"
+    bool self = DS.runKey == base; // stessa forma di dirKey, anche per "c:\"
     if (base.back() != L'\\') base += L'\\';
     // Il conto in corso di una di loro, o della cartella stessa (che mette in cache anche le sue
     // sottocartelle, ognuna con l'ora in cui finisce), darebbe il totale di prima, "fresco": il
@@ -582,12 +575,12 @@ static void dirSizeForgetAll() {
 
 // Ogni cartella di l (per indice di voce) col suo totale in cache, nullptr se non c'è: una presa del
 // lock per tutte. La chiave di una sottocartella è quella della cartella più il nome minuscolo, che la
-// lettura ha già (Listing::lower, con la stessa CharLowerBuffW di dsKey): l'hash continua dallo stato
+// lettura ha già (Listing::lower, con la stessa CharLowerBuffW di dirKey): l'hash continua dallo stato
 // della cartella. Misurato su WinSxS (30.732 cartelle, il filtro per Dimensione): da 11,1 a 6,6 ms;
 // il resto sono le ricerche nella cache
 template <class Fn> static void dsEachDir(const Listing* l, Fn f) {
     if (!DS.wake || l->isDrives || l->zipLen) return; // zip: le cartelle hanno già il totale
-    std::wstring base = dsKey(l->path);
+    std::wstring base = dirKey(l->path);
     if (base.back() != L'\\') base += L'\\';
     uint64_t h0 = dsHashAdd(kDsHashStart, base.data(), base.size());
     EnterCriticalSection(&DS.lock);

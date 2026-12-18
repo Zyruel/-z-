@@ -64,10 +64,6 @@ static std::wstring parentName(const std::wstring& p) {
     const wchar_t* l = leafOf(d);
     return *l ? std::wstring(l) : d;
 }
-static std::wstring pathKey(std::wstring s) {
-    if (!s.empty()) CharLowerBuffW(&s[0], (DWORD)s.size());
-    return s;
-}
 // Dimensione e data di modifica: per riconoscere un file cambiato dopo la copia
 static bool statPath(const std::wstring& p, uint64_t& size, uint64_t& mtime, bool& dir) {
     WIN32_FILE_ATTRIBUTE_DATA d;
@@ -436,6 +432,7 @@ static std::vector<FoOut> foRun(HWND hwnd, int kind, const std::vector<FoItem>& 
 enum { J_COPY, J_MOVE, J_PASTE, J_RECYCLE, J_INVERT };
 struct FileJob {
     HWND hwnd = nullptr;
+    uint32_t pane = 0;              // il riquadro che l'ha chiesto (paneActiveId): l'esito e gli avvisi vanno lì
     int kind = 0;
     std::vector<std::wstring> src;  // elementi su cui agire (J_PASTE: letti dagli appunti sul thread)
     std::wstring dest, destName;    // cartella di destinazione e il suo nome per l'avviso
@@ -795,8 +792,9 @@ static void fileJobRun(std::unique_ptr<FileJob> own) {
 // Non partito: j resta a chi chiama, false
 static bool fileJobStart(std::unique_ptr<FileJob>& j) {
     j->hwnd = A.hwnd;
+    j->pane = paneActiveId();
     int kind = j->kind;
-    if (!workStart<fileJobRun>(j)) return false;
+    if (!workStart<fileJobRun>(j)) { workStartFailed(L"Impossibile avviare l'operazione"); return false; }
     if (kind == J_INVERT) UH.busy = true;
     else UH.running++;
     return true;
@@ -1051,6 +1049,9 @@ static bool pvSelectNow(ListPane* pp) {
 
 // Fine di un lavoro (WM_APP_FILEOP)
 static void onFileJob(FileJob* j) {
+    // L'esito è del riquadro che ha chiesto il lavoro, anche se intanto si è passati a un altro (DESIGN
+    // §7, "Avvisi dei riquadri"); se è stato chiuso resta il riquadro attivo
+    PaneOn on(paneIndex(j->pane));
     A.changeAt = nowMs();
     // Le dimensioni delle cartelle toccate (e di quelle che le contengono) vanno ricontate. Con
     // migliaia di voci, una per una costava 76 ms sul thread UI (20.000 file spostati): si dimentica
@@ -1180,7 +1181,7 @@ static void onFileJob(FileJob* j) {
 
 // --- rinomina, nuova cartella, nuovo file: chiamate dirette, l'esito è certo ----------------
 // merge: la rinomina partita da sola dopo una creazione, che con lei diventa una voce sola (undoPush)
-struct FsJob { HWND hwnd; int op; std::wstring a, b, name; bool merge = false; uint64_t size = 0, mtime = 0; };
+struct FsJob { HWND hwnd; int op; std::wstring a, b, name; bool merge = false; uint64_t size = 0, mtime = 0; uint32_t pane = 0; /* il riquadro che l'ha chiesto */ };
 ZF_WORK(WM_APP_FSDONE, FsJob) // wParam: l'errore di Windows, 0 se riuscito
 
 // "Nuovo file (2).txt" → "Nuovo file", ".txt" (l'estensione solo per i file)
@@ -1196,6 +1197,7 @@ static void newNameSplit(const std::wstring& name, bool dir, std::wstring& base,
 
 static void fsRun(std::unique_ptr<FsJob> own) {
     FsJob* j = own.get();
+    double t0 = nowMs();
     DWORD err;
     if (j->op == FS_RENAME) {
         err = MoveFileExW(longPath(j->a).c_str(), longPath(j->b).c_str(), 0) ? 0 : GetLastError();
@@ -1213,16 +1215,21 @@ static void fsRun(std::unique_ptr<FsJob> own) {
             err = newEmpty(j->a, dir, j->size, j->mtime);
         }
     }
+    double ms = nowMs() - t0;
+    if (ms > ui::LOG_FS) hitchLog(j->op == FS_RENAME ? "rinomina lenta" : j->op == FS_MKDIR ? "cartella nuova lenta" : "file nuovo lento", err, ms);
     workPost<WM_APP_FSDONE>(j->hwnd, own.release(), err);
 }
 
 static void fsStart(int op, const std::wstring& a, const std::wstring& b, const std::wstring& name, bool merge) {
     std::unique_ptr<FsJob> j(new FsJob{ A.hwnd, op, a, b, name, merge });
+    j->pane = paneActiveId();
     if (workStart<fsRun>(j)) UH.running++;
+    else workStartFailed(L"Impossibile avviare l'operazione");
 }
 
 static void onFsDone(DWORD err, FsJob* j) {
     UH.running--;
+    PaneOn on(paneIndex(j->pane)); // l'esito è del riquadro che ha chiesto l'operazione
     if (err) {
         // Cosa e dove (DESIGN §7, "Avvisi"): intanto si può essere passati a un'altra cartella
         std::wstring what = j->op == FS_RENAME ? L"Impossibile rinominare " + std::wstring(leafOf(j->a)) + L" in " + j->name +

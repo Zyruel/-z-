@@ -1,7 +1,7 @@
 // [z]f — aggiornamento in tempo reale della cartella aperta (ReadDirectoryChangesW).
 //
 // Un thread osserva la cartella e avvisa la finestra. La finestra raggruppa le notifiche
-// (al massimo una ricarica ogni 50 ms) e rilegge la cartella in background,
+// (al massimo una ricarica ogni WATCH_BATCH) e rilegge la cartella in background,
 // conservando selezione, scroll e filtro.
 
 // Osserva anche la cartella superiore: ReadDirectoryChangesW non segnala lo spostamento
@@ -268,7 +268,7 @@ static DWORD WINAPI watchThread(void* p) {
                         shown = entry;
                 }
                 wchar_t* out = shown.empty() ? nullptr : _wcsdup(shown.c_str());
-                if (!PostMessageW(c->hwnd, WM_APP_DIRMOVED, (WPARAM)c->gen, (LPARAM)out)) free(out);
+                workPost<WM_APP_DIRMOVED>(c->hwnd, out, (WPARAM)c->gen); // finestra chiusa: libera lui
             }
             ResetEvent(pov.hEvent);
             pok = ReadDirectoryChangesW(c->parent, pbuf, BUF, FALSE, FILE_NOTIFY_CHANGE_DIR_NAME, nullptr, &pov, nullptr);

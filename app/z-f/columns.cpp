@@ -340,7 +340,9 @@ struct FileRows {
     // I testi da misurare per adattare la colonna c al contenuto (tableColFit; listmouse.cpp, dopo
     // le destinazioni dei collegamenti e le dimensioni delle cartelle)
     template <class Fn> void fitTexts(int c, const std::vector<uint32_t>& view, Fn&& fn) const;
-    // Le cartelle sempre prima; a pari valore la chiave naturale del nome, poi l'indice
+    // Le cartelle sempre prima; a pari valore la chiave naturale del nome, poi l'indice. Per Destinazione
+    // dopo sortReady(COL_LINK), come fa sortListing, l'unico che ordina: nessun controllo per voce, il
+    // confronto è misurato (prove\tabella-misura.cpp)
     bool less(int col, uint32_t a, uint32_t b, bool desc) const {
         const Entry& x = E[a];
         const Entry& y = E[b];

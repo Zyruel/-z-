@@ -6,8 +6,10 @@
 // Destinazione: la finestra si registra (RegisterDragDrop) dopo il primo frame, perché OLE non
 // si carica all'avvio. Mentre il mouse si muove l'effetto si decide qui, senza disco né shell:
 // stessa unità = sposta, altra unità = copia; Ctrl copia, Shift sposta, Alt o Ctrl+Shift crea un
-// collegamento. Solo al rilascio si chiede alla shell la cartella vera (il suo IDropTarget) e le
-// si passa l'effetto scelto: copia, conflitti e avanzamento sono quelli di Explorer.
+// collegamento. Al rilascio i file con un percorso li copia o sposta [z]f (fileTransfer, la stessa
+// IFileOperation di Incolla: conflitti e avanzamento sono quelli di Explorer, e si annulla con Ctrl+Z);
+// solo un collegamento o una sorgente senza percorsi (un'altra app, un telefono) passano dalla shell,
+// su un thread, con la cartella vera (il suo IDropTarget) e l'effetto scelto.
 // Col tasto destro, al rilascio si apre il nostro menu (Copia qui, Sposta qui, Crea collegamento).
 // Tra i preferiti (sopra o sotto una voce, o sul titolo) le cartelle si aggiungono ai preferiti.
 
@@ -559,7 +561,12 @@ static DWORD dropToShell(IDataObject* obj, const std::wstring& path, const std::
     std::unique_ptr<ShellDrop> j(new ShellDrop{ A.hwnd, st, path, name, fx, pt, src, notify });
     // Non partito: lo stream non sarà mai letto, e senza CoReleaseMarshalData il riferimento
     // all'oggetto della sorgente (spesso un altro processo) resterebbe per sempre
-    if (!workStart<shellDropRun>(j)) { CoReleaseMarshalData(st); st->Release(); return DROPEFFECT_NONE; }
+    if (!workStart<shellDropRun>(j)) {
+        workStartFailed(L"Impossibile completare il rilascio"); // prima del resto: legge il codice dell'errore
+        CoReleaseMarshalData(st);
+        st->Release();
+        return DROPEFFECT_NONE;
+    }
     UH.running++;
     return fx == DROPEFFECT_MOVE ? DROPEFFECT_NONE : fx;
 }
@@ -651,8 +658,8 @@ struct DropTarget : IDropTarget {
         if (!fx) return S_OK;
         if (kind == DT_FAVGAP) {
             std::unique_ptr<FavDrop> f(new FavDrop{ A.hwnd, std::move(src), favAt });
-            workStart<favDropRun>(f);
-            *pe = fx;
+            if (workStart<favDropRun>(f)) *pe = fx;
+            else workStartFailed(L"Impossibile aggiungere ai preferiti");
             return S_OK;
         }
         if (right) {
@@ -833,6 +840,16 @@ static bool dragCheck(int x, int y, WPARAM wp) {
         obj = dragPrepare(allowed);
     }
     if (obj) dragRun(obj, allowed);
+    return true;
+}
+
+// Esc con un file premuto e non ancora trascinato: il gesto si annulla, e col rilascio non vale il clic
+// rimandato sulla selezione (vero se c'era qualcosa da annullare)
+static bool dragCancelArmed() {
+    if (!DD.armed) return false;
+    DD.armed = false;
+    DD.deferRow = -1;
+    if (GetCapture() == A.hwnd) ReleaseCapture();
     return true;
 }
 

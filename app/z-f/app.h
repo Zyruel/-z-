@@ -30,7 +30,9 @@ enum MenuId { M_OPEN = 1, M_OPENWITH, M_CUT, M_COPY, M_PASTE, M_COPYPATH, M_RENA
               M_PROFILE_MENU, // Ctrl+Shift+P: la tendina dei profili (profiles.cpp)
               M_PREVIEW_SWAP, // Alt+Shift+P: l'anteprima da destra in basso e viceversa
               M_PANE_NEXT, M_PANE_PREV, // F6, Maiusc+F6: il riquadro successivo, il precedente (panes.cpp)
-              M_FONT_STEP, M_FONT_RESET, // Ctrl+/−, Ctrl+0: dimensione del testo (scritti in onKey; l'id serve ai tooltip)
+              M_FONT_STEP, M_FONT_RESET, // Ctrl++ e Ctrl+−, Ctrl+0: dimensione del testo (M_FONT_STEP: la direzione la dà CmdCtx::dir)
+              M_STATS,       // F12: il pannello delle statistiche e dei tempi
+              M_TAB_NEXT, M_TAB_PREV, // Ctrl+Tab, Ctrl+Shift+Tab: la scheda successiva, la precedente
               M_COLUMN,      // menu delle colonne: M_COLUMN + COL_* mostra o nasconde quella colonna (columns.cpp)
               M_COLUMN_END = M_COLUMN + COL_COUNT,
               M_COLFILTER = M_COLUMN_END, // voce del menu del filtro di una colonna (PopupMenu::vals dice quale valore)
