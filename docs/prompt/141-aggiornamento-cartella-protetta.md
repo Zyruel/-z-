@@ -1,5 +1,5 @@
 # 141 · L'aggiornamento si installa anche con l'exe in una cartella protetta (Program Files)
-Stato: pronto · Dopo: — · In parallelo con: — · Esecuzione: Sonnet, sforzo alto · Ramo: dev-core, in `-z-\.claude\worktrees\core`
+Stato: in corso · Dopo: — · In parallelo con: — · Esecuzione: Sonnet, sforzo alto · Ramo: dev-core, in `-z-\.claude\worktrees\core`
 
 ## Obiettivo
 Con l'exe in una cartella dove l'utente non scrive (`C:\Program Files\…`), il pulsante della versione nelle opzioni installa la versione nuova (con il consenso di amministratore di Windows) invece di aprire la pagina della Release.
