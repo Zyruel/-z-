@@ -18,18 +18,16 @@ Nessuna voce (18/12: le tre del gruppo F sono decise, D-033, D-034, D-035).
 
 ## Da correggere
 
-- [ ] **Dubbi del `/controllo` del gruppo F sui gesti in corso** (18/12, due, da provare prima di
-  correggere; il terzo, `WM_RBUTTONUP`, è corretto nel gruppo G con `g_rightIgnored` e provato con i
-  messaggi: rettangolo e casella di rinomina, destro premuto e rilasciato durante il gesto, nessun
-  menu): (a) con la selezione in una casella o la barra di una tabella, se la finestra perde il
-  fuoco senza che Windows tolga la cattura (Alt+Tab col tasto ancora giù), `g_fieldDrag`/`barDrag`
-  restano veri fino al primo movimento del mouse e tutti i tasti tranne Esc non fanno niente (i
-  messaggi alla finestra non tengono un tasto: da provare a mano, o con `WM_CAPTURECHANGED` mandato a
-  mano); (b) dopo Esc col sinistro ancora premuto tornano hover e tooltip fino al rilascio, perché
-  `pvDragCancel` e `fieldDragCancel` non mettono `MQ.lost` come `mqEnd`: solo estetico. Non provata
-  nemmeno la barra di una tabella Markdown (la barra non è comparsa con i messaggi di movimento: vuole
-  il mouse vero) e la casella di "Vai a" (si apre con Ctrl+P, un tasto con modificatore che i messaggi non
-  mandano).
+- [ ] **Dubbi del `/controllo` del gruppo F sui gesti in corso** (18/12; provati con i messaggi alla
+  finestra nelle prove del gruppo G, restano due cose): (a) se Windows non toglie la cattura quando
+  la finestra perde il fuoco con il tasto ancora giù (Alt+Tab vero), `g_fieldDrag`/`barDrag`
+  restano veri fino al primo movimento del mouse e tutti i tasti tranne Esc non fanno niente: con
+  `WM_CAPTURECHANGED` mandato a mano il gesto finisce e i tasti tornano (provato su barra di tabella
+  e casella di rinomina), ma che Windows lo mandi davvero con Alt+Tab è da provare a mano; (b) dopo
+  Esc col sinistro ancora premuto tornano hover e tooltip fino al rilascio, perché `pvDragCancel` e
+  `fieldDragCancel` non mettono `MQ.lost` come `mqEnd`: solo estetico. Non provata la casella di
+  «Vai a» (si apre con Ctrl+P, un tasto con modificatore che i messaggi non mandano): usa lo stesso
+  `fieldMouseDown` della casella di rinomina, provata.
 
 - [ ] **Piccole cose dal controllo del rilascio 1.0.0-beta.14** (c'erano già nella 1.0.0-beta.13,
   spostate nel motore o nell'app; dubbi):
