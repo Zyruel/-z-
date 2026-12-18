@@ -15,6 +15,10 @@
 | [132 · [z]f dopo l'unione di `dev-core`: le immagini sono identiche a prima (`ZF_IMG_LINEAR`)](132-catture-immagini-lineare.md) | pronto | — | — |
 | [133 · Motore: i cinque «nit» dell'avviso a comparsa (126)](133-motore-avviso-nit.md) | in corso · dev-core | — | — |
 | [134 · Motore: i «nit» dell'icona nell'area di notifica (130)](134-motore-icona-nit.md) | pronto | 133 | — |
+| [135 · Motore: `--scala=<n>` forza la scala dell'interfaccia](135-motore-scala-forzata.md) | pronto | — | 137 |
+| [136 · [z]f usa `--scala` e le foto di riferimento](136-zf-scala-e-foto-di-riferimento.md) | pronto | 135, 137 | — |
+| [137 · Trascinamenti con i tasti veri: Ctrl, Alt, Esc e da o verso Explorer](137-zf-modificatori-e-trascinamento.md) | pronto | — | 135 |
+| [138 · Una rete di prova sul PC: condivisione SMB sul loopback](138-rete-di-prova.md) | pronto | 136 | — |
 
 Il prossimo passo si sceglie con Zyruel da `docs/z-f/idee.md` e diventa un prompt qui.
 
