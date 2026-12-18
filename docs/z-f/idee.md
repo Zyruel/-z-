@@ -22,6 +22,23 @@ un selettore si cambia solo col mouse, mentre il resto di [z]f si usa tutto da t
 - **Frena:** oggi ogni tasto che non è di navigazione va alla ricerca: Spazio e Tab andrebbero
   tolti alla casella. Poco codice, ma un comportamento nuovo da scrivere in DESIGN §8.
 
+### L'avviso come toast, non solo nella barra in fondo (Zyruel, 18/12/2026, Proposta)
+
+Viene da una prova del prompt 137: nella barra in fondo l'avviso si tronca a circa 11 caratteri
+(«Copiato in f…») e perde il nome della cartella (`da-sistemare.md`, "Da decidere"). Zyruel propone
+una piccola finestra, come un toast o la notifica dell'area di notifica, in basso al centro della
+finestra, al posto della scritta nella barra: per errori, informazioni e azioni riuscite.
+
+- **Cosa c'è già:** l'avviso a comparsa del motore (`popupNoticeShow`, `core/popup.cpp`, DESIGN comune §7)
+  è una finestra senza bordo, più avvisi in colonna, mouse che li ferma, clic che li toglie; sta in basso
+  a destra dello schermo principale ed è per le app senza finestra (il launcher).
+- **Cosa servirebbe:** decidere se vale per le finestre di [z]f (una per finestra o una per schermo, e
+  in basso al centro di cosa), se sostituisce la barra o si aggiunge (gli avvisi di un riquadro stanno nella
+  barra del riquadro, DESIGN §7), e come si distingue l'errore dall'informazione.
+- **Frena:** il principio 6 e la regola 7 del DESIGN comune dicono "si avvisa nella barra di stato"
+  (decisa, da cambiare con un sì esplicito); un avviso che copre la lista o la barra in fondo; una
+  finestra in più per processo (principio 1).
+
 ### Colonne vicine al nome nelle finestre larghe (novembre 2026)
 
 A finestra ingrandita su uno schermo da 2560 px, i nomi stanno a sinistra e Data modifica e
@@ -285,6 +302,10 @@ adesso. Le due prime sono scelte di Zyruel; le altre sono proposte di Claude, ch
   ARCHITETTURA, "Misure e diagnostica"). Ipotesi per `WM_CLOSE`: il tempo è in `DestroyWindow`
   (finestre figlie con la swapchain, DWM), non nel nostro gestore. Se tornano: leggere le righe e
   decidere se spostare qualcosa su un thread.
+  **`WM_SETCURSOR` è tornato** (18/12, check-up 113, su `dev-zf`): 22 righe nel registro di quel giorno,
+  26–64 ms, e nelle tre controllate subito dopo "prova avvio: primo fuoco" di un `--prova-avvio`, cioè
+  senza mouse sopra la finestra: l'ipotesi del cursore sopra la finestra non basta. Da guardare con F12
+  aperto e un avvio normale (non `--prova-avvio`), per vedere se compare anche lì.
 
 ### "Vai a" esegue file e comandi: le strade non prese (Zyruel, 09/12/2026, prompt 054)
 
@@ -305,6 +326,15 @@ cima. Non scelti o rimandati:
   file). Non scelti: *lasciarla com'è* (nessuna modifica, ma due righe quasi uguali per ogni comando);
   *toglierla quando il testo non è una cartella*, anche senza "Esegui:" (con `notepad.ex` la lista
   resterebbe vuota invece dell'avviso "Percorso non trovato"; tocca un comportamento che c'era già).
+- **Invio aspetta l'esito della verifica: le strade non prese** (Zyruel, 12/12/2026, prompt 111; l'anello
+  durante l'attesa è una scelta di Zyruel del 18/12, il motivo è di Claude). Deciso: Invio aspetta. Non
+  scelti: *Invio vince sempre sull'esito* (lo stato di prima: lo stesso testo e lo stesso Invio davano due
+  risultati secondo i tempi); *aspettare senza anello* (su un'unità lenta non si vede che Invio è stato
+  preso); *annullare la verifica ferma* invece del tetto: una verifica alla volta resta (`GoExec::busy`),
+  quindi una bloccata su un server spento (21 s nella prova del 18/12) fa aspettare anche le seguenti,
+  e Invio le copre solo con il tetto di 1,5 s. Per liberarle servirebbe un thread per verifica con
+  generazione (`workGen`) e il risultato superato scartato, o un limite di tempo nella verifica stessa
+  (`runAnalyze`, ma `GetFileAttributes` su una rete non si interrompe): non si fa senza un caso reale.
 
 ### I pulsanti doppi: un'azione e un menu accanto (Zyruel, 18/12/2026)
 
@@ -383,7 +413,14 @@ Due cartelle una accanto all'altra (o una sotto l'altra), fino a quattro.
     sempre occupata.
   - **Barra laterale mai più stretta del blocco** (al posto di sparire resta una colonna larga
     quanto lui): schede sempre allineate, anche a barra nascosta, ma ▯ non nasconderebbe più del
-    tutto la barra.
+    tutto la barra. Poi scelta (prompt 117, 13/12/2026, due schizzi di Zyruel): resta una banda
+    larga un pulsante con ▯ in alto e i profili sotto, ⚙ in fondo (regola della suite).
+  - **Il blocco ⚙, profili, ▯ in alto con la barra chiusa** (la scelta del 047, fino al prompt
+    117, 17/12/2026): ⚙ nella barra del titolo e, a barra nascosta, le schede del primo riquadro
+    dopo il blocco, "l'unico caso non allineato". Sostituita da ⚙ in fondo alla barra laterale, ▯
+    per primo e la banda.
+  - **Un clic sullo spazio vuoto della banda che riapre la barra** (prompt 117, 17/12/2026): più
+    comodo, ma un clic mancato su profili o ⚙ la riaprirebbe per errore; Zyruel ha scelto "niente".
   - **Solo con più riquadri:** la finestra con un riquadro solo resta com'è, ma le schede si
     spostano quando si divide o si richiude e le regole sono due.
   - **Riquadro attivo segnato da un contorno** (si confonde con la destinazione di un
@@ -393,6 +430,10 @@ Due cartelle una accanto all'altra (o una sotto l'altra), fino a quattro.
   - **Profili con le sole schede:** la disposizione andrebbe rifatta a mano.
   - **Dividere solo con i comandi**, senza trascinare una scheda: Zyruel vuole anche il
     trascinamento.
+  - **La riga del percorso del primo riquadro dal bordo della finestra, sopra la barra laterale**
+    (com'era fino al prompt 115, 17/12/2026): la barra laterale cominciava sotto le due righe e il
+    percorso passava sopra "Preferiti". Zyruel l'ha cambiata: la barra del "Vai a" "dovrebbe essere
+    dentro la scheda e liberare completamente il pannello sinistro".
   - **Un puntatore al riquadro attivo in ogni accesso** (prompt 028, 4/12/2026; Proposta di
     Claude): il più esplicito, ma circa 1900 righe da cambiare sui 4052 accessi `A.` in 31 file.
     Scelto: il riquadro attivo nei campi di `App`, gli altri scambiati con `PaneOn` (ARCHITETTURA,

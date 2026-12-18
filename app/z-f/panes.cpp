@@ -38,14 +38,20 @@ PaneOn::PaneOn(int i) {
     g_paneOther++;
 }
 
+static void panesDriveArrived(DWORD units); // più sotto
+static thread_local DWORD g_paneUnitsLater = 0; // unità arrivate (WM_DEVICECHANGE) mentre un PaneOn era aperto: si trattano all'uscita
+
 PaneOn::~PaneOn() {
     if (!back) return;
     int i = paneIndex(back);
     paneEnter(i >= 0 ? i : 0); // il riquadro attivo non si chiude da dentro uno scope; per prudenza, il primo
-    if (--g_paneOther || !g_paneLayout) return;
-    g_paneLayout = false;
-    layout(); // chiesto dal riquadro non attivo: si rifà quello della finestra, col riquadro attivo
-    A.dirty = true;
+    if (--g_paneOther) return;
+    if (g_paneLayout) {
+        g_paneLayout = false;
+        layout(); // chiesto dal riquadro non attivo: si rifà quello della finestra, col riquadro attivo
+        A.dirty = true;
+    }
+    if (DWORD u = g_paneUnitsLater) { g_paneUnitsLater = 0; panesDriveArrived(u); } // ora il riquadro attivo è quello vero
 }
 
 // Una lettura che aspetta un riquadro non attivo: la generazione è unica nel processo (workGen), quindi tra i riquadri
@@ -267,9 +273,11 @@ static void paneTreePlace(int n, float x, float y, float w, float h) {
 }
 
 // Da layout: il rettangolo di ogni riquadro (a destra della barra laterale), le sue righe in alto, poi
-// il suo layout. Quelle del riquadro in alto a sinistra cominciano al bordo della finestra, sopra la
-// barra laterale; ⚙, profili e ▯ stanno lì (le sue schede cominciano a paneX, o dopo il blocco con la
-// barra nascosta: titleLayout), – □ × in quello in alto a destra (DESIGN §7)
+// il suo layout. La fila di schede del riquadro in alto a sinistra comincia al bordo della finestra,
+// sopra la barra laterale: ▯ e profili stanno lì (le sue schede cominciano a paneX: titleLayout), – □ ×
+// in quello in alto a destra. A barra chiusa x0 è la larghezza della banda, non 0: i riquadri cominciano
+// dopo di lei. La riga del percorso di ogni riquadro comincia a paneX, la barra laterale arriva fino
+// alla fila di schede (DESIGN §7)
 static void panesLayout() {
     float x0 = A.sidebar.w, W = (float)G.w, H = (float)G.h;
     if (A.paneTree.empty()) { A.paneX = x0; A.paneY = 0; A.paneW = W - x0; A.paneH = H; }
@@ -300,9 +308,10 @@ static float minScaleK() { return g_dpiTo > 0 ? g_dpiTo / A.scale : 1.0f; }
 // quella della finestra (WINDOW_MIN_H), ma la larghezza conta la barra laterale: le schede cominciano
 // dopo di lei, e senza questo la fila scenderebbe sotto TAB_MIN e DRAG_MIN con la barra aperta. La
 // barra conta al suo minimo (SIDE_MIN), non com'è ora: si restringe fino a lì (sidebarMaxW) per lasciare
-// il posto ai riquadri, e un minimo che dipendesse dalla larghezza di adesso cambierebbe stringendo
+// il posto ai riquadri, e un minimo che dipendesse dalla larghezza di adesso cambierebbe stringendo.
+// Chiusa resta la banda (sidebarBandW)
 static void panesMinSize(float* w, float* h) {
-    float side = A.sidebar.visible ? px(ui::SIDE_MIN) : 0;
+    float side = A.sidebar.visible ? px(ui::SIDE_MIN) : sidebarBandW();
     *w = *h = 0;
     if (A.paneTree.empty()) { *w = (side + px(ui::PANE_MIN_W)) * minScaleK(); return; }
     *w = (side + paneMinW(0)) * minScaleK();
@@ -363,7 +372,7 @@ static int paneAt(int x, int y) {
     for (int k = 0; k < (int)A.panes.size(); k++) {
         const PaneState& s = paneSt(k);
         if (y < s.paneY || y >= s.paneY + s.paneH || x >= s.paneX + s.paneW) continue;
-        if (x >= s.paneX || (x >= s.rowX0 && y < s.bodyY)) return k;
+        if (x >= s.paneX || (x >= s.rowX0 && y < s.pathY)) return k; // a sinistra di paneX solo la fila di schede
     }
     return -1;
 }
@@ -709,7 +718,8 @@ static void panesNoticeTimer() {
 // (paneActivate) o con F5
 static void panesDriveArrived(DWORD units) {
     if (g_inPane) { g_paneAfter.push_back([units] { panesDriveArrived(units); }); return; } // App è l'anteprima: all'uscita
-    if (g_paneOther || !units) return;
+    if (!units) return;
+    if (g_paneOther) { g_paneUnitsLater |= units; return; } // dentro un PaneOn: all'uscita (~PaneOn)
     for (int k = 0; k < (int)A.panes.size(); k++) {
         PaneOn on(k); // il riquadro attivo: nessuno scambio
         watchRetry(units);

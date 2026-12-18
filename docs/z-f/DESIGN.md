@@ -71,19 +71,33 @@ di avvisi e menu contestuale) sono in `docs/core/DESIGN.md` §7; qui i component
 ### Composizione della finestra
 
 ```
-[⚙][▤ Lavoro ˅][▯]│[scheda][scheda][+]  ·····trascina·····    [–][□][×]    barra del titolo (C_TABBAR)
- [←][→][↑]  Questo PC › Disco locale (C:) › Users               [☆][˅][◨]    riga del percorso (C_BAR)
-Preferiti ˅  │ Nome ↑              Data       Dimensione │ foto.jpg         intestazione (C_HEADER)
-  Desktop    │ …                                         │                  lista (C_BG) │ anteprima (C_BG)
-Unità ˅      │                                           │  [immagine]
-  Disco (D:) │ lettura 0,18 ms · … · avvio 93 ms · F12   │                  barra dei tempi (C_BAR, opzione)
-             │ [⏷ Filtra 72 elementi…]  🗀 53 🗋 19 │ ☰ Dettagli │ 4032 × 3024 · … │ 🖼 Immagine   barre in fondo (C_BAR)
+[▯][▤ Lavoro]│[scheda][scheda][+]  ·····trascina·····    [–][□][×]    barra del titolo (C_TABBAR)
+Preferiti ˅  │ [←][→][↑]  Questo PC › Disco locale (C:) › Users          [☆][˅][◨]    riga del percorso (C_BAR)
+  Desktop    │ Nome ↑              Data       Dimensione │ foto.jpg         intestazione (C_HEADER)
+Unità ˅      │ …                                         │                  lista (C_BG) │ anteprima (C_BG)
+  Disco (D:) │                                           │  [immagine]
+             │ lettura 0,18 ms · … · avvio 93 ms · F12   │                  barra dei tempi (C_BAR, opzione)
+[⚙]──────────│ [⏷ Filtra 72 elementi…]  🗀 53 🗋 19 │ ☰ Dettagli │ 4032 × 3024 · … │ 🖼 Immagine   barre in fondo (C_BAR)
 ```
 
 Barra laterale e anteprima sono le due colonne della finestra e arrivano in fondo, libere. Barra
 dei tempi e barra di stato (filtro a sinistra, contatori e vista a destra) parlano della lista e
 stanno sotto di lei, tra le due. L'anteprima ha in fondo la sua banda, con le stesse parti e alla
-stessa altezza: le due bande si leggono come una sola, divisa dal bordo del pannello.
+stessa altezza: le due bande si leggono come una sola, divisa dal bordo del pannello. In fondo alla
+barra laterale c'è la sua barra, alta come quella di stato, con ⚙ (le opzioni, regola della suite:
+in basso a sinistra, DESIGN comune §7, "Barra laterale").
+
+Con la **barra laterale chiusa** resta la banda del motore, larga un pulsante della barra del titolo,
+a sinistra dalla barra del titolo al fondo: ▯ in alto, i profili (l'icona con la sua ˅) all'altezza della riga
+del percorso, ⚙ in fondo. Schede, riga del percorso e lista cominciano dopo la banda:
+
+```
+[▯]│[scheda][scheda][+]  ·····trascina·····    [–][□][×]    barra del titolo
+[▤˅]│[←][→][↑]  Questo PC › Disco locale (C:) › Users        riga del percorso
+   │ Nome ↑              Data       Dimensione               intestazione
+   │ …                                                       lista
+[⚙]│ [⏷ Filtra 72 elementi…]  🗀 53 🗋 19 │ ☰ Dettagli        barra di stato
+```
 
 Con l'**anteprima in basso** la barra laterale arriva sempre in fondo; a destra di lei, dall'alto:
 lista, barra dei tempi e barra di stato, poi l'anteprima (bordo orizzontale, intestazione col nome,
@@ -103,19 +117,22 @@ Sopra, quando servono: menu, tooltip, pannello delle opzioni, "Vai a" (sotto la 
 
 Nessuna barra del titolo di Windows: [z]f disegna la sua (la cornice del motore, `core/chrome.cpp`,
 con i pulsanti di [z]f in `app/z-f/chrome.cpp`). Ogni riga ha un compito e i comandi stanno dove
-servono: la barra del titolo è della finestra (⚙ per le opzioni, profili, ▯ per la barra laterale,
-le schede, i pulsanti di sistema); la riga del percorso di quello che si guarda (← → ↑ ☆ per la
-cartella, ◨ per l'anteprima del riquadro); filtro e vista in basso. Nessun menu dell'applicazione: ogni comando ha il suo posto, e un menu che li raccoglie sarebbe un doppione.
+servono: la barra del titolo è della finestra (▯ per la barra laterale, profili,
+le schede, i pulsanti di sistema; ⚙ per le opzioni sta in fondo alla barra laterale); la riga del
+percorso di quello che si guarda (← → ↑ ☆ per la cartella, ◨ per l'anteprima del riquadro); filtro e
+vista in basso.
+
+Nessun menu dell'applicazione: ogni comando ha il suo posto, e un menu che li raccoglie sarebbe un doppione.
 
 **Riquadri:** la finestra si divide in riquadri, ognuno con le sue cartelle: un riquadro è il
 corpo (schede, riga del percorso, lista, barra dei tempi e barra di stato) più la **sua**
 anteprima. La barra laterale resta una per la finestra, a sinistra di tutti.
 
 ```
-[⚙][▤][▯]│[Projects ×][+] ······ │[-z-w ×][+] ·········· [–][□][×]   file di schede in alto: barra del titolo
- [←][→][↑]│… › Projects [☆]│[←][→][↑] … › -z-w [☆][˅][◨]     riga del percorso di ogni riquadro
-Preferiti ˅ │ lista     │ anteprima │ lista     │ anteprima
-  Desktop   │ [⏷ Filtra…] 🗀 12 🗋 10 │ [⏷ Filtra…] 🗀 9 🗋 7     barra in fondo di ogni riquadro
+[▯][▤]   │[Projects ×][+] ······ │[-z-w ×][+] ·········· [–][□][×]   file di schede in alto: barra del titolo
+Preferiti ˅ │[←][→][↑]… › Projects [☆]│[←][→][↑] … › -z-w [☆][˅][◨]  riga del percorso di ogni riquadro
+  Desktop   │ lista     │ anteprima │ lista     │ anteprima
+            │ [⏷ Filtra…] 🗀 12 🗋 10 │ [⏷ Filtra…] 🗀 9 🗋 7     barra in fondo di ogni riquadro
             ├──────────────────────┼─────────────────────────
             │[Projects ×][+]       │[Projects ×][+]            riquadri in basso: la loro fila di schede
             │[←][→][↑] … › Projects│[←][→][↑] … › Projects
@@ -130,28 +147,35 @@ Preferiti ˅ │ lista     │ anteprima │ lista     │ anteprima
   diventa attivo. Se una metà scenderebbe sotto `PANE_MIN_W` × `PANE_MIN_H`, non si divide e un
   avviso (informazione) lo dice.
 - **Composizione:** ogni riquadro ha fila di schede, riga del percorso, lista, anteprima e barra in
-  fondo; la barra laterale è una, a sinistra, sotto le righe in alto. – □ × stanno alla fine della
-  fila del riquadro in alto a destra; lo spazio vuoto di ogni fila in alto trascina la finestra.
-  - *Il blocco ⚙, profili, ▯:* in alto a sinistra della finestra, sopra la barra laterale e
-    indipendente da lei, che potrà essere compressa: ▯ è una funzione della finestra come ⚙ e
-    profili. Le schede di ogni riquadro, anche del primo, cominciano a `GAP_S` dal bordo sinistro
-    del loro riquadro, anche con un riquadro solo.
+  fondo; la barra laterale è una, a sinistra, dalla barra del titolo al fondo: la riga del percorso di
+  ogni riquadro, anche del primo, comincia al suo bordo (a `paneX`), come la lista. – □ × stanno alla
+  fine della fila del riquadro in alto a destra; lo spazio vuoto di ogni fila in alto trascina la finestra.
+  - *Il blocco ▯, profili:* in alto a sinistra della finestra, sopra la barra laterale: ▯ per primo,
+    "totalmente a sinistra", poi i profili. Sono funzioni della finestra, non di un riquadro. ⚙ sta
+    in fondo alla barra laterale e nella banda.
+  - *Le schede:* quelle di ogni riquadro, anche del primo, cominciano a `GAP_S` dal bordo sinistro
+    del loro riquadro (`paneX`), anche con un riquadro solo e con la barra chiusa.
   - *Il blocco sta nella larghezza della barra laterale:* il pulsante dei profili si accorcia fino
-    alla sola icona (il nome nel tooltip) quando la barra è stretta (a 100% ⚙ + ▯ + profili-icona
-    sono circa 115 px, meno di `SIDE_MIN`). Con la barra nascosta il blocco resta e le schede del
-    primo riquadro cominciano dopo di lui: è l'unico caso non allineato. Motivo: una regola sola,
-    senza una colonna in più né una fila in più.
+    alla sola icona (il nome nel tooltip) quando la barra è stretta (a 100% ▯ + profili-icona
+    sono circa 70 px, meno di `SIDE_MIN`).
+  - *Barra chiusa, la banda:* ▯ resta in alto, nello stesso punto di prima, e i profili (l'icona con
+    la sua ˅, centrate nella banda, senza nome) stanno sotto di lui, all'altezza della riga del
+    percorso, larghi come la banda senza il suo bordo (`chromeRect`). Schede, riga del percorso e
+    lista cominciano dopo la banda (`paneX = sidebarBandW()`).
+  - *Clic sullo spazio vuoto della banda:* non fa niente; ▯ è l'unico modo di riaprire la barra.
 - **Bordi:** 1 px `C_LINE` tra i riquadri; si trascinano col cursore ↔ o ↕ (`C_SEL_EDGE` mentre si
   trascina), ognuno dei due lati si ferma al suo minimo; doppio clic: metà e metà; Esc durante il
   trascinamento rimette la misura di prima. La finestra non si stringe sotto la somma dei minimi.
   Col tasto destro su un bordo (tra due riquadri, della barra laterale o dell'anteprima) non
   succede niente: nessun menu e nessun riquadro attivato, come col sinistro.
-- **Riquadro attivo:** si attiva con un clic in qualunque punto (anche col tasto destro o centrale),
+- **Riquadro attivo:** si attiva con un clic in qualunque punto (anche col tasto destro o centrale, e
+  sullo spazio vuoto della sua fila di schede), tranne i pulsanti ▯ e profili e la presa di un
+  bordo. I tasti laterali del mouse sopra la barra del titolo navigano il riquadro sotto il mouse.
   F6 e Shift+F6 passano al successivo e al precedente. Solo lì: barra `C_ACCENT` sulla scheda,
-  cursore, hover, tooltip; negli altri la selezione resta, come in una finestra senza fuoco. La
-  rotellina su un altro riquadro lo scorre senza attivarlo (Ctrl+rotellina lì non fa niente). Barra
-  laterale, "Vai a" (centrato sul riquadro attivo), Incolla, Nuova cartella, Alt+P e Alt+Shift+P
-  agiscono sul riquadro attivo.
+  cursore, hover, tooltip; negli altri la selezione resta, come in una finestra senza fuoco.
+  - La rotellina su un altro riquadro lo scorre senza attivarlo (Ctrl+rotellina lì non fa niente).
+  - Barra laterale, "Vai a" (centrato sul riquadro attivo), Incolla, Nuova cartella, Alt+P e
+    Alt+Shift+P agiscono sul riquadro attivo.
 - **Richiudere:** l'ultima scheda di un riquadro lo chiude; lo spazio va al riquadro accanto
   nell'albero, che diventa attivo. L'ultima scheda dell'ultimo riquadro chiude la finestra.
 - **Riquadri non attivi:** si aggiornano da soli (osservatore della lista e di quella mostrata
@@ -178,6 +202,8 @@ Preferiti ˅ │ lista     │ anteprima │ lista     │ anteprima
     sempre almeno `COL_NAME_MIN` (160) dall'inizio della lista: se la finestra si stringe cedono,
     una dopo l'altra fino al minimo, Destinazione, Attributi, Data creazione, Tipo, Data modifica e
     Dimensione;
+  - una colonna che non ci sta nemmeno al minimo si nasconde, nello stesso ordine, e torna quando
+    lo spazio c'è;
   - **Tipo**: l'estensione in maiuscolo ("JPG"), "Cartella" per le cartelle, vuota per i file
     senza estensione (".gitignore" non ne ha);
   - in Questo PC: colonne Nome, Tipo (il tipo di unità, "Disco locale") e, con un'unità o un
@@ -215,7 +241,9 @@ Preferiti ˅ │ lista     │ anteprima │ lista     │ anteprima
   - **dimensione delle cartelle** (`dirsize.cpp`, opzione `dimensione_cartelle`): nella colonna il
     totale di tutto il contenuto, in `C_DIM`; il parziale mentre si conta in `C_FAINT`; una
     cartella illeggibile resta vuota. Si conta in background, una cartella alla volta nell'ordine
-    della vista; ordinando per Dimensione le cartelle usano il totale già noto. Nel tooltip la riga
+    della vista; ordinando per Dimensione le cartelle usano il totale già noto. I totali si
+    rinnovano a richiesta (F5, rientrare nella cartella o nella scheda, il tooltip), non quando
+    cambia un file; le cartelle nuove si contano subito. Nel tooltip la riga
     "Dimensione" ("2,9 GB  (3.128.245.592 byte) · 17.812 file"; mentre conta "almeno 1,2 GB…";
     "accesso negato").
 - **Intestazione colonne** (le regole comuni in `docs/core/DESIGN.md` §7, "La tabella"): tooltip
@@ -291,9 +319,8 @@ Preferiti ˅ │ lista     │ anteprima │ lista     │ anteprima
   - **tastiera:** ↑ ↓ in Icone, ← → in Elenco passano alla riga o alla colonna accanto; da tastiera
     i gruppi non si chiudono anche perché ← → sono già delle viste.
 - **Viste e zoom** (Ctrl+rotellina · controllo della vista nella barra di stato · Ctrl+Shift+2 per
-  Dettagli, 3 per Elenco, 4/5/6 per le icone piccole, medie, grandi · menu dello sfondo → "Mostra
-  come icone"/"Mostra come dettagli", `thumbs.cpp`): un solo livello di zoom per cartella sceglie la
-  vista. **0% Dettagli** (la lista con le colonne), **10% Elenco**, **da 20% a 100% Icone**, a passi
+  Dettagli, 3 per Elenco, 4/5/6 per le icone piccole, medie, grandi · `thumbs.cpp`): un solo
+  livello di zoom per cartella sceglie la vista. **0% Dettagli** (la lista con le colonne), **10% Elenco**, **da 20% a 100% Icone**, a passi
   di 10% (`ZOOM_*`, `THUMB_PX`). Ctrl+rotellina cambia un livello per scatto e tocca solo la lista:
   barre, menu e testo restano come sono.
   - la stessa lista in altre forme: stesse voci, ordine, filtro, selezione, cursore, rettangolo,
@@ -381,11 +408,12 @@ Preferiti ˅ │ lista     │ anteprima │ lista     │ anteprima
   - se finisce col tasto ancora premuto (Esc, un'altra cartella, il cambio di vista), fino al
     rilascio niente hover e niente tooltip;
   - clic sullo spazio vuoto sotto le righe, senza trascinare: toglie la selezione (il cursore resta).
-- **Barra del titolo** (sempre visibile): a sinistra ⚙ (`IC_SETTINGS`), che apre direttamente le
-  opzioni, senza menu (tooltip "Opzioni · Ctrl+,"); poi il pulsante dei profili (sotto) e ▯ (la barra
-  laterale, spostato qui dalla riga del percorso), tutti e tre sopra la barra laterale; poi le
-  schede e "+", che cominciano a `GAP_S` dal bordo del loro riquadro; a destra – □ × della
-  cornice (DESIGN comune §7, "Cornice").
+- **Barra del titolo** (sempre visibile): a sinistra ▯ (la barra laterale, `IC_SIDEBAR`, spostato
+  qui dalla riga del percorso) e il pulsante dei profili (sotto), tutti e due sopra la barra
+  laterale; poi le schede e "+", che cominciano a `GAP_S` dal bordo del loro riquadro; a destra – □
+  × della cornice (DESIGN comune §7, "Cornice"). Le opzioni (⚙, `IC_SETTINGS`) aprono direttamente
+  il pannello, senza menu, dal pulsante in fondo alla barra laterale o nella banda (tooltip "Opzioni
+  · Ctrl+,", del motore: `sidebarTipOptions`);
   - tasto destro su ⚙, sul pulsante dei profili, su ▯ e su "+": niente menu; sulle schede il loro
     (nuova scheda, nuova finestra, Dividi a destra, Dividi in basso, chiudi); sullo spazio vuoto
     quello di sistema;
@@ -444,7 +472,7 @@ Preferiti ˅ │ lista     │ anteprima │ lista     │ anteprima
   - con un menu o "Vai a" aperti il clic centrale li chiude e basta, e il secondo clic rapido non
     chiude la scheda sotto; "Vai a" chiuso da tastiera conta allo stesso modo, come col tasto
     sinistro.
-- **Profili** (pulsante dopo ⚙ · Ctrl+Shift+P, `profiles.cpp`): tutte le finestre aperte salvate con
+- **Profili** (pulsante dopo ▯ · Ctrl+Shift+P, `profiles.cpp`): tutte le finestre aperte salvate con
   un nome, per passare da un lavoro all'altro con un clic;
   - *cosa salva, per ogni finestra:* il suo posto (posizione, misure, ingrandita o no), la barra
     laterale (aperta, larghezza, Preferiti e Unità aperti), la vista delle cartelle nell'anteprima e
@@ -456,22 +484,23 @@ Preferiti ˅ │ lista     │ anteprima │ lista     │ anteprima
   - *profili di prima:* uno senza posto (una finestra) si apre come prima; uno senza riquadri in un
     riquadro solo, con la sua anteprima; uno senza barra laterale e vista delle cartelle tiene
     quelle della finestra, o di `impostazioni.txt` all'avvio;
-  - il pulsante: icona `IC_PROFILE` in `C_TEXT`, il nome del profilo in uso (aperto o salvato da
-    questa finestra, com'è salvato; troncato a `PROFILE_NAME_MAX`, intero nel tooltip) e ˅ in
-    `C_DIM`; senza profilo solo icona e ˅. Fondo sotto il mouse, e anche a tendina aperta (come ˅
-    accanto a ◨). Tasto destro: niente menu, come su ⚙. Il tooltip dice anche cosa fanno i glifi
-    della tendina ("Sulla voce");
-  - il nome prende lo spazio che resta della larghezza della barra laterale, dopo ⚙ e ▯ (anche con
-    la barra nascosta, così ▯ non si sposta quando la si nasconde o mostra, salvo con così tante
-    schede che nasconderla le stringe), fino a sparire (a `SIDE_MIN` col testo predefinito il
-    blocco, a 100%, sta in circa 115 px; con un testo più grande il blocco può uscire dalla barra e
-    le schede cominciano dopo di lui);
-  - con la barra nascosta il nome si accorcia anche per lasciare le schede aperte (ognuna larga
-    `TAB_MIN`), "+" e `DRAG_MIN`; chiudendo schede torna, quando il mouse lascia la barra. Le schede
-    non scendono sotto `TAB_MIN`: in una finestra al minimo con molte schede le ultime finiscono
-    sotto riduci, ingrandisci e chiudi, e va bene così: si allarga la finestra;
+  - il pulsante: icona `IC_PROFILE` con la ˅ piccola sul suo angolo (`drawUiIconMenu`, DESIGN comune
+    §7: il pulsante apre solo la tendina), in `C_ACCENT` con un profilo in uso (la scelta attiva) e
+    in `C_TEXT` senza; poi il nome del profilo in uso (aperto o salvato da questa finestra, com'è
+    salvato; troncato a `PROFILE_NAME_MAX`, intero nel tooltip) in `C_TEXT`, a `GAP_S`; senza nome
+    (nessun profilo, o niente spazio) solo l'icona, al centro di un pulsante quadrato come ▯;
+  - sul pulsante: fondo sotto il mouse, e anche a tendina aperta (come ˅ accanto a ◨). Tasto
+    destro: niente menu, come su ⚙. Il tooltip dice anche cosa fanno i glifi della tendina ("Sulla
+    voce");
+  - il nome prende lo spazio che resta della larghezza della barra laterale, dopo ▯, fino a sparire
+    (a `SIDE_MIN` col testo predefinito il blocco, a 100%, sta in circa 70 px; con un testo più
+    grande il blocco può uscire dalla barra e le schede cominciano dopo di lui). Con la barra chiusa
+    i profili stanno nella banda, sotto ▯, e non hanno il nome (il tooltip lo dice);
+  - le schede chiuse col mouse sulla barra tengono ferma la larghezza delle altre finché il mouse
+    non esce. Le schede non scendono sotto `TAB_MIN`: in una finestra al minimo con molte schede le
+    ultime finiscono sotto riduci, ingrandisci e chiudi, e va bene così: si allarga la finestra;
   - la finestra non scende sotto `SIDE_MIN` più `PANE_MIN_W`, anche con un riquadro solo (490 px
-    logici; nascosta la barra resta `WINDOW_MIN_W`): sotto, la fila non avrebbe posto per una scheda
+    logici; chiusa la barra conta la banda al suo posto, e resta `WINDOW_MIN_W`): sotto, la fila non avrebbe posto per una scheda
     e lo spazio per trascinare. La barra laterale si restringe fino a `SIDE_MIN` per lasciare
     `PANE_MIN_W` al riquadro, e mostrandola (▯, Ctrl+B) in una finestra più stretta, questa si
     allarga; passando a un monitor con un'altra scala il minimo è già quello della scala nuova;
@@ -519,7 +548,8 @@ Preferiti ˅ │ lista     │ anteprima │ lista     │ anteprima
   - aggiornato: cerchio pieno con la spunta (`IC_DONE`) in `C_DIM`;
   - versione nuova pronta: freccia di download (`IC_DOWNLOAD`) in `C_ACCENT`, e il testo diventa
     "Aggiorna a [z]f …" (da scaricare a mano: "Scarica [z]f …") in `C_TEXT`, cliccabile insieme
-    all'icona. Sul pulsante ⚙ compare un pallino `C_ACCENT` di `BADGE` (6) px, a `BADGE_INSET`
+    all'icona. Su ⚙ (in fondo alla barra laterale o nella banda: lo disegna il motore,
+    `sidebarFootDraw`) compare un pallino `C_ACCENT` di `BADGE` (6) px, a `BADGE_INSET`
     (8) px dall'angolo in alto a destra, e il suo tooltip aggiunge la stessa frase.
 
   Un clic sull'icona controlla di nuovo con le opzioni aperte (l'anello, poi l'icona del
@@ -562,7 +592,7 @@ Preferiti ˅ │ lista     │ anteprima │ lista     │ anteprima
   - nomi come altrove: unità con la loro etichetta, preferiti con il loro nome;
   - se non c'è spazio i primi livelli finiscono in "…", che li elenca in un menu;
   - a sinistra ← → ↑, a destra ☆ ˅ ◨. ▯ (barra laterale, icona DockLeft) è nella barra del titolo,
-    con ⚙ e profili (vedi "Composizione"); ◨ (anteprima, DockRight; DockBottom quando l'anteprima è
+    per primo, con i profili (vedi "Composizione"); ◨ (anteprima, DockRight; DockBottom quando l'anteprima è
     in basso, e allora non sta sopra un bordo) è in fondo alla riga di ogni riquadro: in `C_TEXT` se
     il pannello è aperto e `C_DIM` se è chiuso. ◨ apre e chiude l'anteprima dove sta;
   - subito a sinistra di ◨, come la metà di un pulsante doppio, **˅** (ChevronDown, `C_DIM`, largo
@@ -836,6 +866,11 @@ Preferiti ˅ │ lista     │ anteprima │ lista     │ anteprima
 - **Barra laterale:** superficie, larghezza e bordo, nascosta, titolo di sezione, voce (fondo,
   pillola, spazio libero, barra d'uso) e scorrimento sono del motore, con le regole del DESIGN
   comune §7, "Barra laterale"; qui il contenuto di [z]f e ciò che è solo suo:
+  - **⚙ e la banda:** [z]f chiede le opzioni a `sidebarLayout(…, true)`: ⚙ in fondo alla barra (e,
+    chiusa, la banda, con ▯ e i profili che [z]f disegna in alto, "Composizione della finestra"). Il
+    clic su ⚙ (non il doppio) apre le opzioni, prima del ramo della barra; hover, tooltip e pallino
+    della versione nuova sono del motore (`sidebarOptionsHover`, `sidebarTipOptions`,
+    `sidebarFootDraw`). Le voci finiscono sopra la barra in fondo (`listBottom`);
   - la sezione "Preferiti" ha il titolo in `C_DIM` (`C_TEXT` sotto il mouse) e una freccia ˅/› a destra; clic sul titolo: la sezione si chiude o si apre (ricordato);
     le voci stanno sotto il titolo rientrate di `SIDE_INDENT`, come le unità sotto Questo PC (lo
     sfondo di hover e selezione resta largo quanto la barra);
@@ -1016,12 +1051,18 @@ Preferiti ˅ │ lista     │ anteprima │ lista     │ anteprima
     Windows col tasto destro" (`menu_completo`) i ruoli si scambiano nella lista: il tasto destro
     apre il menu della shell, Shift+tasto destro il nostro; schede, barra laterale e percorso
     tengono sempre il nostro;
-  - "Nuova cartella" e "Nuovo file" ci sono sia sullo sfondo sia sulle voci (in un gruppo loro,
-    prima di Rinomina): valgono sempre per la cartella mostrata, e in una cartella piena non serve
-    cercare uno spazio vuoto. "Nuovo file" (Ctrl+Shift+F) crea "Nuovo file.txt", vuoto, e parte in
-    rinomina con selezionato "Nuovo file", come Nuova cartella. Con quella rinomina aperta
-    Ctrl+Shift+F e Ctrl+Shift+N vanno alla casella e non creano niente: la tastiera è della casella,
-    e la seconda voce nascerebbe confermando un nome non scelto;
+  - "Nuova cartella" e "Nuovo file" ci sono sia sullo sfondo sia sulle voci. Sulle voci stanno in un
+    gruppo loro, dopo "Proprietà" e prima di "Altre opzioni…" (Proprietà | Nuova cartella, Nuovo
+    file | Altre opzioni…), unica eccezione al "dopo tutte le altre nostre" del menu comune: non
+    riguardano la voce selezionata ma la cartella mostrata, sono azioni generiche, e in una cartella
+    piena non serve cercare uno spazio vuoto. In uno zip sono disattivate e chiudono il menu; in
+    "Questo PC" non ci sono;
+  - il menu dello sfondo non ha "Mostra come…": la vista ha già il suo controllo nella barra di
+    stato, con Ctrl+Shift+2…6 e Ctrl+rotellina, e nel menu era un terzo posto per la stessa azione;
+  - "Nuovo file" (Ctrl+Shift+F) crea "Nuovo file.txt", vuoto, e parte in rinomina con selezionato
+    "Nuovo file", come Nuova cartella. Con quella rinomina aperta Ctrl+Shift+F e Ctrl+Shift+N vanno
+    alla casella e non creano niente: la tastiera è della casella, e la seconda voce nascerebbe
+    confermando un nome non scelto;
   - **sul testo dell'anteprima** (tasto destro, anche con Shift, o tasto Menu con la tastiera nel
     testo, aperto sotto la prima riga): "Copia" (disattivata senza selezione) e "Seleziona tutto",
     come in ogni testo di Windows, con le scorciatoie Ctrl+C e Ctrl+A. Il tasto destro dà la
@@ -1048,7 +1089,9 @@ Preferiti ˅ │ lista     │ anteprima │ lista     │ anteprima
     I nomi delle due voci sono quelli di Windows;
   - **annulla e ripeti:** la voce dice cosa annulla ("Annulla spostamento", "Annulla nuova
     cartella"); senza niente da annullare è "Annulla", disattivata. Nel menu dello sfondo stanno
-    subito dopo Incolla: "Annulla …" sempre, "Ripeti …" solo quando c'è.
+    subito dopo Incolla: "Annulla …" sempre, "Ripeti …" solo quando c'è. Annullano solo ciò che
+    esegue [z]f: un file trascinato su una finestra di Explorer lo sposta Explorer, e Ctrl+Z in
+    [z]f dice "Niente da annullare" (lo annulla Explorer, col suo Ctrl+Z).
 - **Launcher: l'icona nell'area di notifica e il suo menu** (`launcher.cpp`): i preferiti a portata
   di un clic anche senza una finestra di [z]f aperta.
   - **L'icona** (quella di [z]f, vicino all'orologio) la tiene un processo leggero a parte
@@ -1056,7 +1099,8 @@ Preferiti ˅ │ lista     │ anteprima │ lista     │ anteprima
     avvio esce subito). Il tooltip è "[z]f". Un clic, col tasto sinistro o col destro, apre il menu;
     un clic mentre il menu sta partendo non ne apre un secondo. Se Explorer si riavvia l'icona
     ricompare da sola; se all'accesso a Windows l'area di notifica non è ancora pronta, riprova ogni
-    `ICON_RETRY_MS`, al massimo `ICON_RETRY_MAX` volte, poi il processo esce.
+    `ui::TRAY_RETRY_MS`, al massimo `ui::TRAY_RETRY_MAX` volte, poi resta acceso (nessuna CPU) e
+    l'icona compare quando Explorer è pronto.
   - **Si accende** solo con l'opzione "Icona di [z]f all'avvio di Windows" (spenta di predefinito,
     nella sezione Avvio e aggiornamenti del pannello delle opzioni, sopra): accenderla scrive la voce
     `Run` di Windows e avvia subito l'icona, spegnerla toglie la voce e l'icona. "Chiudi" nel menu
@@ -1128,7 +1172,9 @@ Preferiti ˅ │ lista     │ anteprima │ lista     │ anteprima
   - col tasto destro, al rilascio, il menu Copia qui / Sposta qui / Crea collegamento qui / Annulla,
     con la voce che farebbe un trascinamento normale già evidenziata.
 - **Pannello F12** (DESIGN comune §7): in [z]f sta tra la riga del percorso e le barre in fondo
-  della lista; con l'anteprima in basso, quelle dell'anteprima, sopra la quale si stende.
+  della lista; con l'anteprima in basso, quelle dell'anteprima, sopra la quale si stende. Si apre e
+  si chiude con F12 da solo: Shift+F12 e Ctrl+F12 non fanno niente, come ogni scorciatoia di
+  `kShortcuts`, che vuole i modificatori esatti.
 - **"Vai a"** (Ctrl+P · Ctrl+G · clic sul percorso vuoto, `goto.cpp`): pannello sovrapposto (`drawPanel`,
   `R_M`, compare come il menu) centrato in orizzontale, appena sotto la riga del percorso, largo
   al massimo `GOTO_W` (600). Il resto della finestra non si attenua: è un'azione rapida, come un menu.
@@ -1156,7 +1202,13 @@ Preferiti ˅ │ lista     │ anteprima │ lista     │ anteprima
     lista ha una voce. Senza, per un testo che non esiste, resta quella voce e Invio dà l'avviso
     "Percorso non trovato";
   - la riga compare un istante dopo il tasto (la verifica va su un thread) e sparisce se il testo
-    cambia e non è più un comando. Se nel frattempo si è già scelta un'altra voce, resta quella;
+    cambia e non è più un comando. Se nel frattempo si è già scelta un'altra voce, resta quella. Mentre
+    si scrivono i parametri la riga non sparisce: resta, coi parametri scritti, finché non arriva l'esito;
+  - **Invio con la verifica in corso** (stesso testo, stesso Invio, stesso risultato): non fa niente
+    subito, aspetta l'esito e poi lancia (se la scelta era la prima voce e c'è "Esegui") o apre la voce
+    scelta; Ctrl+Invio e clic uguale. Dopo `LOADING_AFTER` un anello a destra della voce attiva dice che si
+    aspetta; Esc annulla l'attesa (e basta), come un altro tasto o il testo che cambia. Oltre
+    `GOTO_RUN_WAIT_MAX` (1,5 s, un server che non risponde) apre la voce senza "Esegui";
   - i nomi senza percorso si cercano nella cartella aperta, poi nel PATH e tra i programmi registrati;
     con un percorso il file deve esistere com'è scritto. Il programma parte con la cartella aperta come
     cartella di lavoro (in Questo PC e negli zip, con il profilo dell'utente);
@@ -1198,12 +1250,12 @@ Mouse e tastiera di base e i tooltip in `docs/core/DESIGN.md` §8; qui i gesti e
 | clic sull'imbuto accanto al titolo di una colonna | il menu del filtro della colonna, con i valori presenti |
 | clic sull'intestazione di un gruppo | chiude o apre il gruppo |
 | clic sul quadratino di un nodo (o su "… N voci") nell'anteprima di un JSON o XML | chiude o apre l'oggetto, l'array o l'elemento |
-| trascina nel testo dell'anteprima | seleziona i caratteri (oltre il bordo alto o basso il testo scorre; nel Markdown letto, oltre il bordo sinistro o destro di una tabella più larga del pannello, la tabella scorre di lato); doppio clic la parola, triplo clic la riga (nel Markdown letto il paragrafo), Shift+clic allunga la selezione; il clic dà la tastiera all'anteprima |
+| trascina nel testo dell'anteprima (e la barra di una tabella del Markdown letto, e una casella di testo) | finché il tasto è premuto la rotellina, il clic centrale e i tasti non fanno niente; Esc finisce il trascinamento e lascia quello che ha già fatto. Seleziona i caratteri (oltre il bordo alto o basso il testo scorre; nel Markdown letto, oltre il bordo sinistro o destro di una tabella più larga del pannello, la tabella scorre di lato); doppio clic la parola, triplo clic la riga (nel Markdown letto il paragrafo), Shift+clic allunga la selezione; il clic dà la tastiera all'anteprima |
 | trascina il bordo della barra laterale o dell'anteprima | larghezza del pannello (altezza dell'anteprima in basso); doppio clic: predefinita |
 | trascina il bordo tra due riquadri | le loro misure, fino al minimo di ognuno; doppio clic: metà e metà |
 | clic (anche destro, centrale o laterale) in un riquadro non attivo | lo rende attivo, e il clic vale lì |
 | clic su ˅ accanto a ◨ | posizione dell'anteprima: a destra o in basso |
-| clic sul pulsante dei profili (dopo ⚙) | la tendina dei profili: apri, salva, elimina, "Crea profilo…" |
+| clic sul pulsante dei profili (dopo ▯, o nella banda a barra chiusa) | la tendina dei profili: apri, salva, elimina, "Crea profilo…" |
 | trascina una scheda | la riordina, la porta nella fila di un altro riquadro, su una guida di lato divide un riquadro da quel lato (su "sposta qui" la porta in quel riquadro), fuori dalla finestra la apre in una finestra nuova; Esc annulla |
 | trascina un preferito | lo sposta tra gli altri preferiti (solo l'ordine); Esc annulla |
 | cestino a destra di un preferito | primo clic: "Togli?"; secondo clic, sul cestino o su "Togli?": lo toglie dai preferiti |
@@ -1216,11 +1268,12 @@ Mouse e tastiera di base e i tooltip in `docs/core/DESIGN.md` §8; qui i gesti e
 - **Eccezione alla scorciatoia per ogni comando:** il menu del filtro di una colonna si apre solo col mouse (l'imbuto
   nell'intestazione); da tastiera Esc toglie i filtri.
 - **Esc toglie un livello alla volta:** scheda (anche solo premuta), rettangolo, colonna, bordo,
-  preferito o cursore della barra di scorrimento trascinato (si torna a prima), conferma sul posto (cestino o profilo) → menu →
-  modifica in corso → filtro per nome → filtri delle colonne → selezione → (nell'anteprima) la
-  tastiera torna alla lista. Nel testo dell'anteprima: selezione del testo → la tastiera torna
-  alla lista. Nei pannelli
-  con una ricerca (opzioni, "Vai a"): prima svuota la ricerca, poi chiude.
+  preferito o cursore della barra di scorrimento trascinato (si torna a prima), conferma sul posto
+  (cestino o profilo) → menu → modifica in corso → filtro per nome → filtri delle colonne →
+  selezione → (nell'anteprima) la tastiera torna alla lista. Nel testo dell'anteprima: selezione
+  del testo → la tastiera torna alla lista. Nei pannelli
+  con una ricerca (opzioni, "Vai a"): prima svuota la ricerca, poi chiude; in "Vai a" un Invio che
+  aspetta l'esito della verifica si annulla prima di tutto, e basta.
 - **Indietro e Avanti ritrovano la voce:** ogni passo della cronologia ricorda la voce sotto il
   cursore lasciando la cartella, e tornandoci il cursore è lì (e la lista scorre fino a lei), da
   qualunque salto si torni (Su, preferito, "Vai a", una cartella aperta). Se la voce non c'è più, il

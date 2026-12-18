@@ -61,13 +61,13 @@ bit (provato su Windows 11).
   l'opzione "Una finestra per ogni cartella aperta da fuori", apre una finestra nuova). Con
   l'opzione "Schede riaperte all'avvio" si riparte dalle finestre e dalle schede che c'erano alla
   chiusura; dopo un crash tornano comunque.
-- **Profili** (pulsante dopo ⚙, Ctrl+Shift+P): tutte le finestre aperte, con le loro schede, la
+- **Profili** (pulsante dopo ▯, Ctrl+Shift+P): tutte le finestre aperte, con le loro schede, la
   loro anteprima e il loro posto, salvate con un nome, per passare da un lavoro all'altro con un clic.
 - **Si aggiorna da solo:** una volta al giorno guarda se c'è una versione nuova, la scarica, ne
   controlla la firma e la installa per il prossimo avvio. Un pallino su ⚙ lo segnala, e in fondo
   alle opzioni "Aggiorna" riavvia subito [z]f con le stesse schede. Si spegne nelle opzioni.
 - **Tema chiaro o scuro**, o come le app di Windows (il predefinito), anche quando lo si cambia.
-- **Opzioni** (⚙ in alto a sinistra, Ctrl+,) con effetto immediato.
+- **Opzioni** (⚙ in basso a sinistra, Ctrl+,) con effetto immediato.
 
 ## Scorciatoie
 

@@ -72,8 +72,9 @@ static void updateTitle() {
 static void tabActivate(int i) {
     if (g_inPane) { g_paneAfter.push_back([i] { tabActivate(i); }); return; } // App è l'anteprima (PaneScope): all'uscita
     if (i < 0 || i >= (int)A.tabs.size() || i == A.tab) return;
-    A.renaming = false;
-    A.menu.open = false;
+    renameCommitAll(); // la rinomina in corso si conferma come con un clic altrove (paneActivate), non si perde
+    A.renaming = false; // un nome non valido ha lasciato la casella aperta (con l'avviso): la scheda cambia lo stesso
+    menuClose();
     A.hover = A.groupHover = -1;
     TabState& old = A.tabs[A.tab];
     if (A.loading) { // lasciata a metà caricamento: riprende quando torna attiva
@@ -121,6 +122,7 @@ static void tabActivate(int i) {
         startWatch(A.cur->path);
         A.changeAt = nowMs();
         watchTimerStop(); // armato dalla scheda di prima: rileggerebbe questa una seconda volta
+        dirSizeWantFull(); // tornare su una scheda è una richiesta: i totali vecchi si ricontano
         requestRefresh(); // mentre non era attiva la cartella può essere cambiata
     }
     layout();
@@ -139,7 +141,7 @@ static void tabNew(const std::wstring& path, bool activate, const std::wstring& 
     A.tabs.insert(A.tabs.begin() + at, std::move(t));
     A.tabOpenAfter = at;
     titleHoldRelease(); // una scheda nuova chiude la serie di chiusure
-    titleLayout(); // una scheda in più: il nome del profilo può doversi accorciare
+    titleLayout(); // una scheda in più: la fila delle schede si accorcia
     if (activate) tabActivate(at);
     sessionTouch();
     A.dirty = true;
@@ -172,10 +174,7 @@ static void tabClose(int i) {
     if (i < 0 || i >= (int)A.tabs.size()) return;
     // L'ultima scheda chiude il riquadro (panes.cpp); quella dell'ultimo riquadro, la finestra
     if (A.tabs.size() == 1) { if (!paneCloseLast()) PostMessageW(A.hwnd, WM_CLOSE, 0, 0); return; }
-    if (A.tabHoldW <= 0 && titleMouseOver()) { // la prossima × resta sotto il mouse (titleHoldCheck)
-        A.tabHoldW = tabWidth();
-        A.profHoldW = A.profNameW;
-    }
+    if (A.tabHoldW <= 0 && titleMouseOver()) A.tabHoldW = tabWidth(); // la prossima × resta sotto il mouse (titleHoldCheck)
     if (i == A.tab) tabActivate(i + 1 < (int)A.tabs.size() ? i + 1 : i - 1);
     delete A.tabs[i].cur; // non è più la scheda attiva: il suo stato è nel guscio
     A.tabs.erase(A.tabs.begin() + i);
@@ -183,7 +182,7 @@ static void tabClose(int i) {
     A.tabHover = -1;
     A.tabCloseHover = A.tabPlusHover = false;
     A.tabOpenAfter = -1;
-    titleLayout(); // una scheda in meno: con la barra laterale nascosta il nome del profilo torna a starci
+    titleLayout(); // una scheda in meno: le altre tornano larghe di più (a meno della tenuta)
     if (A.tabHoldW > 0) tabHoverAtCursor(); // il mouse è fermo sulla barra
     sessionTouch();
     A.dirty = true;
@@ -292,6 +291,8 @@ struct StartTabs { // WM_APP_START
     bool crashed = false;      // schede.txt con "aperto=": il processo di prima non si è chiuso (sessionStartLines)…
     bool againCrashed = false; // …o "riaperto=": è caduto riaprendo le finestre, che non si riaprono
     bool otherLive = false;    // il segno è di un altro processo principale ancora vivo: questo non salva
+    bool unreadable = false;   // schede.txt c'è ma non si è aperto in nessun tentativo (l'antivirus lo tiene): questo non lo riscrive
+    DWORD unreadCode = 0;      // l'errore dell'ultimo tentativo
     std::vector<std::wstring> lines;
     std::wstring missing; // --profilo=<nome> di un profilo che in profili.txt non c'è…
     bool missingUnread = false; // …o perché profili.txt non si è letto (profilesReadFile)
@@ -397,6 +398,7 @@ static std::vector<SessionWin> g_session; // la principale per prima
 static int g_sessionHideSeq = 0;          // ultimo hideSeq dato
 static std::string g_sessionLast;         // l'ultimo testo mandato a saveDataAsync: uguale, non si scrive
 static bool g_sessionClean = false;       // ultima finestra chiusa o Windows che si spegne: senza "aperto="
+static bool g_sessionDropNext = false;    // sessionReshown ha già tolto «pulito»: la prima finestra nuova nel file toglie anche le chiuse già distrutte
 static ULONGLONG g_sessionEndedAt = 0;    // WM_ENDSESSION (sessionEnd): se il processo continua, il salvataggio dopo toglie g_sessionClean
 static ULONGLONG g_sessionReopenUntil = 0; // finestre riaperte dopo un crash: "riaperto=" fino a qui (GetTickCount64)
 static int g_sessionWrites = 0;           // quante scritture (nel registro alla chiusura)
@@ -494,6 +496,7 @@ static void sessionReshown() {
     AcquireSRWLockExclusive(&g_sessionLock);
     g_sessionClean = false;
     sessionDropDeadLocked();
+    g_sessionDropNext = true; // una finestra ancora in WM_DESTROY risulta viva (IsWindow): si ritoglie quando ne arriva una nuova
     ReleaseSRWLockExclusive(&g_sessionLock);
     sessionTouch();
 }
@@ -521,8 +524,9 @@ static void sessionOnTimer() {
     // Una finestra nuova mentre il file dice "uscita pulita" (l'ultima che si vedeva è chiusa e un'altra
     // aspetta un'operazione sui file): il processo vive di nuovo, come in sessionReshown
     bool wasClean = g_sessionClean && !g_sessionEndedAt;
-    if (sessionUpdateLocked() && wasClean) {
+    if (sessionUpdateLocked() && (wasClean || g_sessionDropNext)) {
         g_sessionClean = false;
+        g_sessionDropNext = false;
         sessionDropDeadLocked();
     }
     sessionWriteLocked();
@@ -806,7 +810,7 @@ static void tabsRestore(const std::vector<SavedTab>& saved, int active, bool rep
         A.tabOpenAfter = -1;
     }
     titleHoldRelease();
-    titleLayout(); // altre schede: il nome del profilo può doversi accorciare
+    titleLayout(); // altre schede: la fila delle schede cambia larghezza
     sessionTouch();
     A.dirty = true;
 }
@@ -833,6 +837,11 @@ static void tabsReplace(const std::vector<SavedTab>& saved, int active) {
 // Dal thread veloce dell'avvio: le schede da riaprire (anche nessuna), con il profilo in uso
 static void onStartTabs(StartTabs* s) {
     if (s->otherLive) InterlockedExchange(&g_sessionProc, 0); // il file è di un altro processo vivo
+    if (s->unreadable) { // la sessione di prima è ancora nel file: non si sovrascrive (dato dell'utente)
+        InterlockedExchange(&g_sessionProc, 0);
+        notice(std::wstring(L"Impossibile leggere le schede salvate: ") + errWhy(s->unreadCode) + L" (codice " +
+                   std::to_wstring(s->unreadCode) + L"). In questa sessione non si salvano", false);
+    }
     // Dopo un crash, prima di aprire le cartelle: "riaperto=" con le finestre di prima, così se questo
     // processo cade riaprendole l'avvio dopo lo sa. Solo con il device (A.sessionOn): se Direct3D non
     // parte (il suo MessageBox serve anche questo messaggio) il file resta com'era, e l'avvio dopo
@@ -920,7 +929,7 @@ static int tabHit(int x, int y, bool* closeHit, bool* plusHit) {
 
 // La fila di schede del riquadro di App, da rowX0 a rowX1 in tabY. Hover, + e × sotto il mouse e la
 // barra C_ACCENT della scheda attiva solo nel riquadro attivo: negli altri la scheda attiva resta C_BAR
-// senza barra (DESIGN §7, "Riquadro attivo"). ⚙, profili e pulsanti di sistema li disegna render
+// senza barra (DESIGN §7, "Riquadro attivo"). ▯, profili e pulsanti di sistema li disegna render
 // (drawChromeTitle), della finestra
 static void drawTabs(double dt) {
     if (A.tabH <= 0) return;

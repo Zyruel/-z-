@@ -22,8 +22,10 @@ static void appMenuOpened() {
     m.forPath = m.preview && A.cur ? A.cur->path : L""; // il percorso: una rilettura della cartella cambia il Listing
     A.hover = A.groupHover = -1;
 }
+// Il testo della ricerca di un menu è cambiato: nessun menu di [z]f ha la casella di ricerca
+static void appMenuQuery() {}
 // La tendina dei profili ha una parte sua: i glifi della voce attiva, la casella del nome, i tasti
-// (profiles.cpp). Il menu del launcher non ne ha
+// (profiles.cpp)
 static void appMenuFrame(double dt) { if (A.menu.kind == MENU_PROFILE) profMenuFade(dt); }
 static float appMenuItemDraw(int i, float y, float k, float textEnd, bool over) {
     const PopupMenu& m = A.menu;
@@ -163,13 +165,6 @@ static void menuOpenDrop(float cx, float cy, DWORD allowed, DWORD preferred) {
     menuPlace(cx, cy, true, t0);
 }
 
-// Dettagli ↔ Icone: la voce mostra la scorciatoia della vista in cui porta. Tutte le viste sono
-// nel menu della vista, nella barra di stato (menuOpenView)
-static void menuAddView() {
-    if (A.zoom == ZOOM_DETAILS) menuAdd(L"Mostra come icone", M_ICONS_M);
-    else menuAdd(L"Mostra come dettagli", M_VIEW_DETAILS);
-}
-
 // Menu della vista, dal suo controllo nella barra di stato: la vista attuale ha il segno di spunta
 // (le icone solo se lo zoom è uno dei tre delle scorciatoie). Si apre sopra il controllo, allineato
 // al suo bordo destro (cx): le voci vanno dalla più grande alla più piccola, così Dettagli, la più
@@ -186,7 +181,7 @@ static void menuOpenView(float cx, float cy) {
     m.target = -1;
     for (const auto& v : kViews) {
         menuAdd(v.label, v.id);
-        if (v.zoom == A.zoom) m.items.back().icon = 3;
+        if (v.zoom == A.zoom) m.items.back().icon = MI_CHECK;
     }
     menuPlace(cx, cy, false, t0);
     if (m.x + m.w > cx) { m.x = std::max(px(ui::GAP_XS), floorf(cx - m.w)); } // allineato a destra anche se ci starebbe
@@ -206,9 +201,9 @@ static void menuOpenPreview(float right, float top) {
     // Alt+Shift+P alterna le due posizioni: la scorciatoia sta sulla voce dove porterebbe
     const wchar_t* swap = shortcutFor(M_PREVIEW_SWAP);
     menuAdd(L"A destra", M_PREVIEW_RIGHT, true, A.prevBottom ? swap : L"");
-    if (!A.prevBottom) m.items.back().icon = 3;
+    if (!A.prevBottom) m.items.back().icon = MI_CHECK;
     menuAdd(L"In basso", M_PREVIEW_BOTTOM, true, A.prevBottom ? L"" : swap);
-    if (A.prevBottom) m.items.back().icon = 3;
+    if (A.prevBottom) m.items.back().icon = MI_CHECK;
     menuPlace(right, top, false, t0);
     if (m.x + m.w > right) m.x = std::max(px(ui::GAP_XS), floorf(right - m.w));
 }
@@ -293,14 +288,10 @@ static void menuOpen(float cx, float cy, POINT screenPt, bool background, bool f
         }
         menuAdd(L"Copia percorso", M_COPYPATH);
         menuSep();
-        if (!drives) { // valgono per la cartella mostrata, come sullo sfondo: non serve cercare uno spazio vuoto
-            menuAdd(L"Nuova cartella", M_NEWFOLDER, !zip);
-            menuAdd(L"Nuovo file", M_NEWFILE, !zip);
-            menuSep();
-        }
         // Le azioni che tolgono qualcosa vanno da sole, in fondo alle nostre e prima di Proprietà e
         // Altre opzioni…, così non si prendono per sbaglio al posto di quella accanto (DESIGN §7,
-        // "Menu contestuale"; scelta di Zyruel)
+        // "Menu contestuale"; scelta di Zyruel). Dopo Proprietà viene solo il gruppo Nuova cartella /
+        // Nuovo file, che riguarda la cartella e non la voce (in fondo a menuOpen)
         if (!drives) {
             menuAdd(L"Rinomina", M_RENAME, single && !zip);
             menuSep();
@@ -320,7 +311,6 @@ static void menuOpen(float cx, float cy, POINT screenPt, bool background, bool f
         menuAdd(L"Nuova cartella", M_NEWFOLDER, !zip);
         menuAdd(L"Nuovo file", M_NEWFILE, !zip);
         menuAdd(L"Aggiorna", M_REFRESH);
-        menuAddView();
         menuSep();
         menuAdd(favIndex(A.cur->path) >= 0 ? L"Togli dai preferiti" : L"Aggiungi ai preferiti", M_FAV_TOGGLE);
         menuAdd(L"Copia percorso", M_COPYPATH);
@@ -328,26 +318,35 @@ static void menuOpen(float cx, float cy, POINT screenPt, bool background, bool f
         menuSep();
     } else {
         menuAdd(L"Aggiorna", M_REFRESH);
-        menuAddView();
         menuSep();
         menuAdd(L"Connetti unità di rete\x2026", M_NET_CONNECT, !g_netBusy);
         menuAdd(L"Aggiungi percorso di rete\x2026", M_NET_PLACE);
         menuSep();
     }
+    // Nuova cartella e Nuovo file valgono per la cartella mostrata, non per la voce: stanno dopo
+    // Proprietà e prima di Altre opzioni…, in un gruppo loro (DESIGN §7, "Menu contestuale"). Sullo
+    // sfondo sono già nel suo elenco
+    bool newGroup = !background && !drives;
     if (zip) { // la shell non vede dentro lo zip: niente Proprietà né menu di Windows
-        if (!m.items.empty() && !m.items.back().id) m.items.pop_back(); // l'ultimo separatore
+        if (newGroup) { // il separatore sta già dopo Sposta nel Cestino; il gruppo chiude il menu
+            menuAdd(L"Nuova cartella", M_NEWFOLDER, false);
+            menuAdd(L"Nuovo file", M_NEWFILE, false);
+        } else if (!m.items.empty() && !m.items.back().id) m.items.pop_back(); // l'ultimo separatore
         menuPlace(cx, cy, fromKeyboard, t0);
         return;
     }
     if (!background || !drives) menuAdd(L"Proprietà", M_PROPS);
+    if (newGroup) {
+        menuSep();
+        menuAdd(L"Nuova cartella", M_NEWFOLDER);
+        menuAdd(L"Nuovo file", M_NEWFILE);
+        menuSep();
+    }
     menuAdd(L"Altre opzioni…", M_MORE, true, A.shellMenu ? L"" : nullptr); // con l'opzione Shift+F10 apre questo menu
     menuPlace(cx, cy, fromKeyboard, t0);
 }
 
-// Un processo da creare (procStart); fail è un testo fisso, l'avviso se non parte. Lo stesso per una
-// finestra di [z]f che non parte (winRun): exe e cmd vuoti
-struct ProcStart { HWND hwnd; std::wstring exe, cmd; const wchar_t* fail; };
-ZF_WORK(WM_APP_STARTFAIL, ProcStart)
+// (ProcStart, il processo da creare con l'avviso se non parte, è in shell.cpp: lo usa anche il terminale)
 
 static void procStartRun(std::unique_ptr<ProcStart> w) {
     STARTUPINFOW si = {};
@@ -392,7 +391,7 @@ static void procStart(const std::wstring& args, const std::wstring& exe, const w
 // lista, pt il punto del clic. Da tastiera: la selezione e la scheda attiva.
 // shift: il comando viene da un tasto con Shift (Shift+Canc). Dal menu no, anche se Shift è ancora
 // premuto quando si fa clic: "Sposta nel Cestino" deve andare sempre nel Cestino
-struct CmdCtx { int kind = MENU_LIST, target = -1; bool bg = false, shift = false; POINT pt = { -1, -1 }; };
+struct CmdCtx { int kind = MENU_LIST, target = -1, dir = 0; bool bg = false, shift = false; POINT pt = { -1, -1 }; }; // dir: M_FONT_STEP, +1 o -1
 
 // La colonna col non si mostra più (menu delle colonne, o un'altra finestra: appSettingsOther). Un
 // filtro che non si vede non resta: nemmeno nelle altre schede. Nemmeno l'ordine per quella colonna:
@@ -482,6 +481,15 @@ static void menuRun(int id, const CmdCtx& c) {
         break;
     case M_TAB_NEW:     tabNew(A.cur ? A.cur->path : L"", true); break;
     case M_TAB_CLOSE:   tabClose(target); break;
+    case M_TAB_NEXT: case M_TAB_PREV:
+        if (A.tabs.size() > 1) {
+            int n = (int)A.tabs.size();
+            tabActivate((A.tab + (id == M_TAB_PREV ? n - 1 : 1)) % n);
+        }
+        break;
+    case M_STATS:       statsToggle(); break; // azzera i peggiori, anche quelli di [z]f (appStatsReset, render.cpp)
+    case M_FONT_STEP:   fontSizeStep(c.dir < 0 ? -1 : 1); break;
+    case M_FONT_RESET:  fontSizeStep(0); break;
     case M_OPTIONS:     optionsOpen(); break;
     case M_GOTO:        gotoOpen(); break;
     case M_PROFILE_MENU: profMenuOpen(true); break; // da tastiera: la prima voce già attiva
@@ -546,7 +554,6 @@ static void menuRun(int id, const CmdCtx& c) {
 static void appMenuExec(int i) {
     PopupMenu& m = A.menu;
     if (m.kind == MENU_PROFILE) { profMenuExec(i); return; } // voce, glifi e casella del nome: profiles.cpp
-    if (m.kind == MENU_LAUNCHER) { launcherExec(i); return; } // la scelta si esegue a finestra chiusa: launcher.cpp
     if (m.items[i].keep) { // voce a spunta: cambia e il menu resta, con la voce attiva
         m.hot = i;
         if (m.kind == MENU_FILTER) menuFilterToggle(i);
@@ -597,7 +604,7 @@ static void onContextMenu(POINT pt) {
         bool closeHit, plusHit;
         int t = tabHit(c.x, c.y, &closeHit, &plusHit);
         if (t >= 0) { menuOpenTab((float)c.x, (float)c.y, t); return; }
-        if (c.y >= A.tabY && c.y < A.pathY && c.x >= A.rowX0 && c.x < A.rowX1) return; // ⚙, profili e "+": niente menu (lo spazio vuoto ha quello di sistema)
+        if (c.y >= A.tabY && c.y < A.pathY && c.x >= A.rowX0 && c.x < A.rowX1) return; // ▯, profili e "+": niente menu (lo spazio vuoto ha quello di sistema)
         if (pvTextAt(c.x, c.y)) { menuOpenText((float)c.x, (float)c.y, false); return; } // anche con Shift: la shell qui non ha niente
         int si = sideHit(c.x, c.y);
         if (si == -2) si = (int)A.favs.size(); // la freccia è sulla riga di Questo PC: il suo menu

@@ -230,7 +230,7 @@ static void crumbChevron(int seg) {
     if (c.path.empty()) { // Questo PC: unità, già in memoria
         std::vector<std::wstring> l, p;
         for (const SideItem& d : A.drives) { l.push_back(d.label); p.push_back(d.path); }
-        crumbMenuOpen(seg, l, p, {}, 2, next, L"Nessuna unità");
+        crumbMenuOpen(seg, l, p, {}, MI_DRIVE, next, L"Nessuna unità");
         return;
     }
     CB.pendingSeg = seg;
@@ -238,21 +238,31 @@ static void crumbChevron(int seg) {
     CB.loadingShown = false;
     std::unique_ptr<CrumbReq> r(new CrumbReq{ A.hwnd, CB.gen = workGen(), c.path });
     if (workStart<crumbRun>(r)) SetTimer(A.hwnd, 7, ui::LOADING_AFTER, nullptr);
-    else CB.pendingSeg = -1;
+    else {
+        workStartFailed(L"Impossibile leggere le sottocartelle"); // subito: legge il codice dell'errore
+        CB.pendingSeg = -1;
+    }
 }
+
+// Un menu che non è dei segmenti è aperto: quello dei segmenti, che arriva dopo una lettura, non lo
+// sostituisce (un menu con il tasto destro aperto mentre la lettura era in corso). Un altro "›" sì:
+// è il clic dell'utente sul segmento dopo
+static bool crumbOtherMenu() { return A.menu.open && A.menu.kind != MENU_CRUMB; }
 
 // La lettura è lenta (unità di rete, disco che si sveglia): il menu si apre subito, vuoto
 static void crumbOnTimer() {
     KillTimer(A.hwnd, 7);
     if (CB.pendingSeg < 0) return;
+    if (crumbOtherMenu()) { CB.pendingSeg = -1; return; } // un altro menu si è aperto intanto: questo non lo sostituisce
     CB.loadingShown = true;
-    crumbMenuOpen(CB.pendingSeg, {}, {}, {}, 0, L"", L"caricamento\x2026");
+    crumbMenuOpen(CB.pendingSeg, {}, {}, {}, MI_NONE, L"", L"caricamento\x2026");
 }
 
 static void onCrumbResult(CrumbRes* r) {
     bool stillWanted = r->gen == CB.gen && CB.pendingSeg >= 0 && CB.pendingSeg < (int)CB.segs.size() &&
                        CB.segs[CB.pendingSeg].path == CB.pendingPath &&                       // stessa cartella
-                       (!CB.loadingShown || (A.menu.open && A.menu.kind == MENU_CRUMB)); // menu non chiuso nel frattempo
+                       (!CB.loadingShown || (A.menu.open && A.menu.kind == MENU_CRUMB)) && // menu non chiuso nel frattempo
+                       !crumbOtherMenu(); // né un altro aperto: il suo posto non si prende
     if (r->gen == CB.gen) { KillTimer(A.hwnd, 7); }
     if (stillWanted) {
         int seg = CB.pendingSeg;
@@ -261,7 +271,7 @@ static void onCrumbResult(CrumbRes* r) {
         std::vector<std::wstring> paths;
         for (const std::wstring& n : r->names) paths.push_back(joinPath(c.path, n.c_str()));
         std::wstring next = seg + 1 < (int)CB.segs.size() ? CB.segs[seg + 1].path : L"";
-        crumbMenuOpen(seg, r->names, paths, r->hidden, 1, next,
+        crumbMenuOpen(seg, r->names, paths, r->hidden, MI_FOLDER, next,
                       r->ok ? L"Nessuna sottocartella" : L"Impossibile leggere la cartella");
     } else if (r->gen == CB.gen) {
         CB.pendingSeg = -1;
@@ -275,7 +285,7 @@ static void crumbEllipsis() {
     std::vector<uint8_t> dim;
     for (int i = (int)CB.segs.size() - 1; i >= 0; i--)
         if (!CB.segs[i].shown) { l.push_back(CB.segs[i].label); p.push_back(CB.segs[i].path); }
-    crumbMenuOpen(CRUMB_ELL, l, p, dim, 1, L"", L"");
+    crumbMenuOpen(CRUMB_ELL, l, p, dim, MI_FOLDER, L"", L"");
 }
 
 // Clic sinistro nella barra del percorso. false: spazio vuoto (si passa alla modifica del testo)
@@ -285,7 +295,7 @@ static bool crumbClick(int x, int y) {
     if (id == CRUMB_ELL) { crumbEllipsis(); return true; }
     int seg = id / 2;
     if (id & 1) { // "›": se il suo menu è già aperto, il clic lo chiude
-        if (A.menu.open && A.menu.kind == MENU_CRUMB && CB.menuFor == seg) { A.menu.open = false; A.dirty = true; return true; }
+        if (A.menu.open && A.menu.kind == MENU_CRUMB && CB.menuFor == seg) { menuClose(); return true; }
         crumbChevron(seg);
         return true;
     }

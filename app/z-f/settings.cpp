@@ -69,23 +69,16 @@ static std::string panePrevText(const PaneState& s) {
 // Le cinque chiavi della finestra (non del riquadro), nel testo di un profilo o di schede.txt. Le due
 // della barra laterale in impostazioni.txt le scrive il motore (settingsText): lì sidebar false
 static std::string winPrevText(bool sidebar = true) {
-    std::string t;
-    if (sidebar)
-        t = std::string("barra_laterale=") + (A.sidebar.visible ? "1" : "0") + "\r\n"
-          + "barra_laterale_larghezza=" + std::to_string(lroundf(A.sidebar.width)) + "\r\n";
+    std::string t = sidebar ? sidebarSettingsText() : std::string(); // il testo delle due chiavi è del motore
     return t + "preferiti_aperti=" + (A.favOpen ? "1" : "0") + "\r\n"
              + "unita_aperte=" + (A.drvOpen ? "1" : "0") + "\r\n"
              + "anteprima_vista=" + viewText(A.prevZoom) + "\r\n";
 }
 // Una chiave letta (k, v): true se era una delle cinque della finestra, applicata a A. Da
 // impostazioni.txt quelle della barra le legge il motore (settingsApply) e non arrivano qui; qui da
-// un riquadro di schede.txt o di un profilo (panePrevApply), con gli stessi limiti del motore
+// un riquadro di schede.txt o di un profilo (panePrevApply), la barra laterale con le funzioni del motore
 static bool winPrevKey(const std::wstring& k, const std::wstring& v) {
-    if (k == L"barra_laterale") A.sidebar.visible = v != L"0";
-    else if (k == L"barra_laterale_larghezza") {
-        int n = _wtoi(v.c_str()); // il massimo lo decide la finestra (sidebarLayout)
-        if (n >= (int)ui::SIDE_MIN && n <= (int)ui::COL_MAX) A.sidebar.width = (float)n;
-    }
+    if (sidebarSettingsKey(k, v)) {} // le due della barra laterale, con i limiti del motore
     else if (k == L"preferiti_aperti") A.favOpen = v != L"0";
     else if (k == L"unita_aperte") A.drvOpen = v != L"0";
     else if (k == L"anteprima_vista") {
@@ -101,11 +94,11 @@ static bool panePrevKey(PaneState& s, const std::wstring& k, const std::wstring&
     else if (k == L"anteprima_posizione") s.prevBottom = v == L"basso";
     else if (k == L"anteprima_larghezza") {
         int n = _wtoi(v.c_str()); // il massimo lo decide la finestra (layout)
-        if (n >= (int)ui::PREVIEW_MIN && n <= 8000) s.prevWidth = (float)n;
+        if (n >= (int)ui::PREVIEW_MIN && n <= (int)ui::PREVIEW_SAVED_MAX) s.prevWidth = (float)n;
     }
     else if (k == L"anteprima_altezza") {
         int n = _wtoi(v.c_str());
-        if (n >= (int)ui::PREVIEW_HMIN && n <= 8000) s.prevHeight = (float)n;
+        if (n >= (int)ui::PREVIEW_HMIN && n <= (int)ui::PREVIEW_SAVED_MAX) s.prevHeight = (float)n;
     }
     else return false;
     return true;

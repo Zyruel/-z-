@@ -10,7 +10,8 @@ Uso (da Bash, nella cartella del progetto; prima prove\\libero.ps1: il menu pren
   python -I -X utf8 prove/icona-prova.py taskbar        TaskbarCreated (Explorer riavviato)
 X e Y sono le coordinate dello schermo dove si apre il menu. Il risultato si legge dall'elenco dei
 processi (con [z]f spento un solo z-f-dev.exe --menu= in più, anche con più clic) e da build\\z-f-log.txt
-("menu del launcher: primo frame", codice 0 processo solo menu, 1 menu nel [z]f acceso).
+("menu a comparsa: primo frame", codice 0 processo solo menu, 1 menu nel [z]f acceso; la finestra del
+menu ha la classe z-f-dev-popup).
 """
 import ctypes, sys
 from ctypes import wintypes
@@ -26,7 +27,7 @@ if len(sys.argv) < 2 or sys.argv[1] not in ("clic", "destro", "chiudi", "taskbar
     print(__doc__)
     sys.exit(1)
 
-h = u.FindWindowW("z-f-dev-icona", None)  # classe di kIconClass con ZF_ID della build di prova
+h = u.FindWindowW("z-f-dev-icona", None)  # classe dell'icona (kTrayClass, core/tray.cpp) con ZF_ID della build di prova
 print("finestra dell'icona:", hex(h) if h else "NON TROVATA")
 if not h:
     sys.exit(1)

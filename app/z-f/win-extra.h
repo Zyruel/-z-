@@ -10,8 +10,4 @@ struct WinStartExtra {
     bool thisPc = false;                 // start vuoto: Questo PC (una scheda lasciata fuori dalla finestra), non la cartella utente
     bool options = false;                // dal menu del launcher: dopo il primo frame il pannello delle opzioni (--opzioni)
     std::wstring notice;                 // …o un avviso (--avviso=): un file del menu del launcher che non si è aperto
-    // Il menu del launcher (launcher.cpp, menuWinRun): una finestra senza cornice che disegna solo il menu
-    bool menu = false, menuOnly = false; // menuOnly: il processo è partito solo per lui (--menu=), con WARP, e finisce con lui
-    int menuX = 0, menuY = 0;            // dove si apre, in coordinate dello schermo
-    double menuT0 = 0;                   // nowMs() del comando, per il tempo fino al primo frame
 };

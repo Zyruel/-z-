@@ -3,10 +3,19 @@
 Le prove aperte che Claude non può fare, tolte da `da-verificare.md` il 9/12/2026. Ogni voce
 comincia con la sua marca:
 
-- `(Zyruel)`: serve il tuo PC o la tua mano: il monitor a 175%, un tasto tenuto mentre il mouse è
-  premuto (lo strumento dello schermo non lo fa), un trascinamento da o verso Explorer, un'altra
-  app, un'unità o un telefono veri, il registro di Windows, un giudizio a occhio o una scelta.
+- `(Zyruel)`: serve il tuo PC o la tua mano: il monitor a 175%, un'altra app (il desktop, il
+  browser), un'unità o un telefono veri, il registro di Windows, un giudizio a occhio o una scelta.
+  Un tasto tenuto mentre il mouse è premuto e un trascinamento da o verso una finestra di Explorer
+  aperta dalla prova li fa Claude con `Prova.trascina` e `Prova.explorer` (`finestre-prova.py`,
+  prompt 137), a PC libero.
 - `(lavoro)`: serve una rete o un server veri (una condivisione, un NAS, un'unità di rete).
+  Un'unità di rete `Z:` vera sul PC stesso la dà `prove\rete.ps1` (prompt 138, 18/12: condivisione
+  SMB sul loopback, `su|cade|torna|giu`, un UAC per creare o togliere la condivisione, che accetta
+  Zyruel): le voci che chiedono solo un'unità di rete le prova Claude. Restano `(lavoro)` quelle che
+  vogliono un server che non risponde (attese di secondi: sul loopback la condivisione tolta dà
+  errore subito, e un'unità non si collega a un indirizzo che non risponde), il mouse vero sopra un
+  elemento (l'hover non resta con i messaggi), i dialoghi di Windows (Connetti, Ricollega…), una
+  condivisione lenta o una cartella del telefono.
 
 Le voci già marcate `(Zyruel)` o `(lavoro)` sono le originali; quelle a cui la marca è stata
 aggiunta il 9/12 sono dedotte da Claude dal testo (`(lavoro)` se nomina un server, un NAS o una
@@ -32,7 +41,7 @@ passata sola, con `prove\dev.bat` e una cartella di prova (`prove/cartella.sh`).
 - [ ] (Zyruel) [da «Il motore: l'icona nell'area di notifica (prompt 130)»] A 175% in `build\motore-minimo.exe --icona`: l'icona piccola è nitida e il menu si apre nel punto del clic.
 - [ ] (Zyruel) [da «Il motore: l'avviso a comparsa (prompt 126)»] A 175% in `build\motore-minimo.exe` (Ctrl+N): la distanza dall'angolo, l'altezza delle righe e la larghezza dell'avviso.
 - [ ] (Zyruel) [da «Il motore: il grafico degli ultimi secondi (prompt 100)»] A 175% in `build\motore-minimo.exe` (e con `--chiaro`): la linea di 1 px (2 dal 200%) è netta nei tratti piatti e liscia in quelli obliqui; l'area al 25% e l'arancio della seconda serie si leggono nei due temi; l'area non esce dagli angoli arrotondati del fondo. Se l'aspetto va bene, `GRAPH_AREA_ALPHA` e `C_GRAPH_2` diventano Deciso in DESIGN §2 e §7.
-- [ ] (Zyruel) [da «Schede del primo riquadro (prompt 047)»] A 175%: il blocco ⚙ profili ▯ sopra la barra laterale a 150 e a 252 px, con un nome di profilo lungo (si accorcia, ▯ resta tutto dentro), e la prima scheda a filo con quelle degli altri riquadri.
+- [ ] (Zyruel) [da «Schede del primo riquadro (prompt 047)»] A 175%: il blocco ▯ profili sopra la barra laterale a 150 e a 252 px, con un nome di profilo lungo (si accorcia, ▯ resta tutto dentro), e la prima scheda a filo con quelle degli altri riquadri; con la barra chiusa la banda con ▯ in alto, i profili sotto e ⚙ in fondo (prompt 117): l'icona dei profili con la sua ˅ sta dentro la banda, senza tagli, e nello stesso punto la riga del percorso del primo riquadro comincia dopo la banda.
 - [ ] (Zyruel) [da «Riquadri nei profili e nelle finestre riaperte»] A 175%: un profilo con 3 riquadri riaperto, finestra dalla misura minima dei riquadri (`panesFit`: cornice di Windows e barra del titolo a 175%), anteprime di ogni riquadro al loro posto.
 - [ ] (Zyruel) [da «Scheda trascinata: guide visibili (prompt 048)»] A 175% e col mouse vero: la croce di guide (40 px, 6 px tra i riquadretti) è della misura giusta, le icone sono nitide e la guida scelta cambia colore senza scatti; se l'aspetto va bene lo si segna Deciso in DESIGN §7 ("Proposta di Claude" per ora). Anche il tema chiaro: il testo scuro sulla guida al 60% si legge.
 - [ ] (Zyruel) [da «"Vai a" esegue file e comandi (prompt 054)»] A 175%: in "Vai a" la riga "Esegui:" (icona e testo) si legge come le altre voci del pannello, e il suo tooltip (programma, parametri, cartella di lavoro) sta nella finestra.
@@ -57,11 +66,15 @@ passata sola, con `prove\dev.bat` e una cartella di prova (`prove/cartella.sh`).
 - [ ] (Zyruel) [da «Unità sotto Questo PC nella barra laterale»] a 175%, la sfumatura della pillola della voce in uso su Questo PC e sulle unità;
 - [ ] (Zyruel) [da «Pannello delle opzioni dalla revisione di design», «Scorciatoie della revisione
   prima della 1.0.0-beta.10», «Piccole correzioni di da-sistemare»] Il pannello delle opzioni, con le
-  descrizioni più lunghe (a 175% se ne troncano di più): le spiegazioni vanno a capo bene; le
+  descrizioni più lunghe (a 175% se ne troncano di più): le spiegazioni vanno a capo bene (a 175%
+  provato da Claude il 18/12/2026 con `prove\dev.bat --scala=1.75` e le foto, prompt 136: a capo bene, senza
+  tagli, nelle sezioni Aspetto, Finestra, Integrazione con Windows, File e Avvio; nelle Scorciatoie le
+  etichette e i tasti troppo lunghi si troncano con «…»); le
   etichette e le descrizioni troncate hanno il tooltip col testo intero (le scorciatoie nuove della
   sezione Vista, le righe Dimensione del testo (Ctrl+/−, predefinita Ctrl+0), Barra laterale (Ctrl+B),
-  Anteprima (Alt+P), Posizione dell'anteprima (Alt+Shift+P)); quante lettere del nome di un'unità
-  restano prima di "… (C:)". (A 100% provati da Claude: l'1/12 i tooltip delle righe; il 4/12
+  Anteprima (Alt+P), Posizione dell'anteprima (Alt+Shift+P): ci vuole il mouse vero, i messaggi non danno
+  il tooltip); quante lettere del nome di un'unità
+  restano prima di "… (C:)" (un'unità di rete con un nome lungo: qui non c'è). (A 100% provati da Claude: l'1/12 i tooltip delle righe; il 4/12
   notte il triplo clic "nel Markdown letto: il paragrafo", il quadratino del JSON o XML, Ctrl+C ·
   Ctrl+A "quando ha la tastiera" e "Rotellina di lato · Shift+rotellina" troncate, col testo intero
   e i tasti nel tooltip; "rotellina" nella ricerca trova anche la riga nuova.)
@@ -69,20 +82,44 @@ passata sola, con `prove\dev.bat` e una cartella di prova (`prove/cartella.sh`).
   cartella aperta da fuori»] L'opzione "Una finestra per ogni cartella aperta da fuori" (Ctrl+, →
   Integrazione con Windows): l'interruttore si accende e si spegne, e la nota, più lunga di prima,
   si legge intera e va a capo bene.
+- [ ] (Zyruel) [da «Il launcher nel menu a comparsa del motore (prompt 127)»] A 175%: il menu del launcher (col processo solo menu e con [z]f acceso) si apre nel punto del clic, con le icone dei preferiti nitide e il corpo del testo come una finestra.
+
+## ⚙ in basso, ▯ per primo e la banda (prompt 117, z-f-dev, dicembre 2026)
+
+- [ ] (Zyruel) Il pallino di una versione nuova pronta su ⚙, in fondo alla barra laterale e nella
+  banda, e il tooltip che lo dice: serve un aggiornamento vero (il motore lo disegna, già provato
+  in `motore-minimo`; qui resta il collegamento con `updBadge`).
+
+## Il menu contestuale: Nuovo in fondo, via "Mostra come…" (prompt 114, z-f-dev, dicembre 2026)
+
+Provato il 17/12 da Claude con i messaggi alla finestra: ordine del menu su un file, su più voci,
+su una cartella, dentro uno zip (voci e sfondo), in "Questo PC" (voce e sfondo) e sullo sfondo di
+una cartella; la vista cambia dal controllo nella barra di stato; build MSVC senza avvisi.
+
+- [ ] (Zyruel) Ctrl+Shift+2 e Ctrl+Shift+5 cambiano ancora la vista (lo stato dei tasti non si
+  manda con i messaggi; la tabella `kShortcuts` e `menuRun` non sono cambiate).
+
+## La memoria e la CPU a riposo (prompt 112, z-f-dev, dicembre 2026)
+
+- [ ] (Zyruel) Il tuo [z]f di tutti i giorni con la build nuova, aperto qualche ora con [z]t: la
+  memoria privata (colonna "Memoria") non fa più i picchi a oltre 200 MB e la CPU a riposo resta a
+  0. Se i picchi tornano, `prove\memoria.ps1 -Ids <pid> -Every 1 -For 600 -Csv <file>` dice quando
+  e il numero di handle.
 
 ## Da guardare dopo il push e al prossimo rilascio (dicembre 2026)
 
 - [ ] (Zyruel) Dopo il push: il `README.md` di suite su GitHub si legge bene (impaginazione, link, immagini).
 - [ ] (Zyruel) [da «Il motore: il menu con la casella di ricerca (prompt 122)»] In `build\motore-minimo.exe`, Ctrl+K: l'aspetto del menu con la casella di ricerca va bene. Poi la scelta sull'altezza che segue le voci (`locale/idee.md`).
 - [ ] (Zyruel, importante) [da «L'aggiornamento da una cartella (prompt 124)»] Al prossimo rilascio, il percorso reale da GitHub di [z]f e [z]t con il codice del 124 (non lanciare un rilascio solo per questo).
-- [ ] (lavoro) [da «L'aggiornamento da una cartella (prompt 124)»] Un aggiornamento da una cartella su una condivisione di rete vera: tempo e avviso se non risponde.
 - [ ] (Zyruel) [da da-sistemare.md, 18/12] Alt+Tab vero con un gesto in corso (tasto del mouse giù su una barra di tabella, sulla casella di rinomina, sulla casella di «Vai a» con Ctrl+P): tornando nella finestra i tasti funzionano e Esc chiude il gesto. Con `WM_CAPTURECHANGED` mandato a mano è provato (barra di tabella e rinomina); manca solo che Windows lo mandi davvero con Alt+Tab. Se non lo manda, `g_fieldDrag`/`barDrag` restano veri fino al primo movimento del mouse e tutti i tasti tranne Esc non fanno niente.
 
 ## Correzioni del controllo del rilascio 1.0.0-beta.14 (z-f-dev, dicembre 2026)
 
 - [ ] (lavoro) "Vai a" con la cartella aperta su un'unità di rete, con il server spento: scrivere
   `foto mare 2024` non blocca la lista, e un comando scritto dopo (`notepad`) ha la sua riga
-  "Esegui:" entro pochi secondi, non dopo decine.
+  "Esegui:" entro pochi secondi, non dopo decine. (Resta `(lavoro)`: su `Z:` → `\\127.0.0.1\prova`
+  la condivisione tolta dà errore subito (8 ms), non le attese di secondi, e un'unità collegata a
+  un server che non risponde non si crea: `net use` fallisce alla connessione.)
 
 ## Frame, messaggi, F12, cornice, GPU e finestre nel motore (prompt 078, z-f-dev, dicembre 2026)
 
@@ -105,10 +142,14 @@ trascinato nei Preferiti, le miniature, la barra laterale con le unità di rete,
 chiuse a lettura in corso. Restano:
 
 - [ ] (Zyruel) **Un file trascinato da Explorer** in una cartella della lista di [z]f: si copia
-      come prima, e l'annulla (Ctrl+Z) lo toglie.
-- [ ] (lavoro) **Connetti unità di rete, Disconnetti e Ricollega…** dalla barra laterale (anche
-      su un preferito-file in una condivisione scollegata): il dialogo di Windows, poi la voce
-      aggiornata, come prima.
+      come prima, e l'annulla (Ctrl+Z) lo toglie. (Provato da Claude il 18/12 con il mouse vero,
+      prompt 137: da Explorer sulla lista di [z]f si sposta, è la stessa unità, e Ctrl+Z lo riporta;
+      resta il rilascio su una riga di cartella e tra unità diverse, dove si copia.)
+- [ ] (lavoro) **Connetti unità di rete e Ricollega…** dalla barra laterale (anche su un
+      preferito-file in una condivisione scollegata): il dialogo di Windows, poi la voce
+      aggiornata, come prima. («Disconnetti» provato il 18/12 su `Z:` → `\\127.0.0.1\C$`: l'unità
+      sparisce dalla barra laterale, la finestra che era dentro passa a Questo PC con l'avviso,
+      niente blocchi. I dialoghi di Windows non si pilotano con i messaggi.)
 
 ## L'icona del launcher (prompt 056, z-f-dev, dicembre 2026)
 
@@ -126,9 +167,14 @@ acceso, "Chiudi" che fa uscire il processo, il secondo `--icona` che esce, memor
   quando l'ultimo programma attivo era un altro (`AllowSetForegroundWindow` dall'icona, e per il
   processo solo menu `launcherSpawn(…, &h)`). Con `--menu=` da Bash ha funzionato; dal clic dipende
   da chi ha l'ultimo input.
+- [ ] (Zyruel) Dopo il prompt 131 l'icona è quella del motore (`core/tray.cpp`, stessa classe, stesso
+  mutex, stesso messaggio "Chiudi"): con `build\z-f-dev.exe --icona` è nitida a 175% come prima, il
+  tooltip dice "[z]f" e il clic vero apre il menu. Provato da Claude con messaggi (clic, doppio clic,
+  destro, `TaskbarCreated`, "Chiudi", un secondo `--icona`, l'opzione accesa e spenta), a 100%: non l'ha
+  vista a occhio.
 - [ ] (Zyruel) Il doppio clic sull'icona non apre e richiude il menu, né ne apre due; un clic
-  sull'icona a menu aperto lo chiude e il rilascio non lo riapre (`g_menuLive` torna a 0 prima della
-  scelta). Con [z]f spento: un clic mentre il processo del menu sta partendo non ne avvia un secondo.
+  sull'icona a menu aperto lo chiude e il rilascio non lo riapre (dal 127 il motore tiene un menu per
+  volta, `g_popupOpen`, che torna a 0 prima della scelta). Con [z]f spento: un clic mentre il processo del menu sta partendo non ne avvia un secondo.
 - [ ] (Zyruel) "Chiudi" toglie l'icona e il processo esce (Gestione attività: nessun `z-f.exe
   --icona`); riavviata l'icona, la voce c'è di nuovo. Un secondo `--icona` con l'icona accesa non fa
   niente.
@@ -151,9 +197,11 @@ icona (0,14 ms), registro pulito. Servono a te, sul registro vero (`z-f.exe`):
   accesa a ogni avvio di Windows". `reg query HKCU\Software\Microsoft\Windows\CurrentVersion\Run /v z-f`
   dà `"…\z-f.exe" --icona`. Spegnila: l'icona sparisce, la voce non c'è più.
 - [x] (Zyruel) Acceso, esci da Windows e rientra (o riavvia): l'icona c'è da sola, anche con `z-f.exe`
-  chiuso, e un clic apre il menu. Se all'accesso l'icona manca, guarda `build\z-f-log.txt`: "icona del
-  launcher: non si aggiunge" dice che l'area di notifica non era pronta; riprova ogni 3 secondi per un
-  minuto (`ICON_RETRY_MS`, `ICON_RETRY_MAX`).
+  chiuso, e un clic apre il menu. Se all'accesso l'icona manca, guarda `build\z-f-log.txt`: "icona
+  nell'area di notifica: non si aggiunge" (fino al prompt 131 "icona del launcher: non si aggiunge")
+  dice che l'area di notifica non era pronta; riprova ogni 3 secondi per un minuto
+  (`ui::TRAY_RETRY_MS`, `ui::TRAY_RETRY_MAX`) e poi resta in attesa: l'icona compare appena Explorer è
+  pronto (riga "aggiunta dopo i tentativi falliti"), senza aspettare un altro accesso.
 - [x] (Zyruel) "Chiudi" nel menu con l'opzione accesa: l'icona sparisce, l'interruttore resta acceso, e
   torna al prossimo accesso.
 - [x] (Zyruel) Con la voce che punta a un altro eseguibile (`z-f-dev.exe` nella tua, o un exe spostato)
@@ -185,6 +233,9 @@ verso sinistra e in alto), 60 preferiti (scorrono con la rotellina), registro pu
   (Le prove dall'icona vera, che erano qui, sono nella sezione del prompt 056.)
 - [ ] (Zyruel) Un secondo schermo con scala diversa: il menu si apre con la scala dello schermo del
   clic e dentro la sua area di lavoro.
+- [ ] (Zyruel) Dal 127 il menu è quello del motore (`core/popup.cpp`): col mouse vero, un clic fuori
+  dal menu lo chiude (Claude l'ha provato con il messaggio alla finestra), il clic su una voce la
+  sceglie, e il clic sull'icona a menu aperto non lo riapre.
 
 ## "Vai a" esegue file e comandi (prompt 054, z-f-dev, dicembre 2026)
 
@@ -204,10 +255,11 @@ Windows, tooltip, registro pulito.
   (provato con messaggi del mouse e un Esc vero, non con il tasto fisico) e rilascio fuori dalle
   guide: non succede niente; scheda con un caricamento in corso,
   mossa o staccata;
-- (Zyruel) Esc con la scheda solo premuta (sotto la soglia): annulla e non svuota selezione o
-  filtro (serve un tasto con il mouse premuto: lo strumento lo rifiuta); un file trascinato con
-  "Vai a" aperto non ha bersaglio (come per la scheda, il clic fuori chiude Vai a); quanto dura il rilascio di una scheda (nel registro compare "scheda trascinata: rilascio lento"
-  solo oltre `LOG_MSG`: se non compare, è sotto la soglia);
+- (Zyruel) quanto dura il rilascio di una scheda (nel registro compare "scheda trascinata: rilascio lento"
+  solo oltre `LOG_MSG`: se non compare, è sotto la soglia); (provati da Claude il 18/12, prompt 137,
+  con `Prova.trascina`: Esc con la scheda solo premuta, sotto la soglia, annulla e lascia selezione
+  e filtro; un file trascinato da Explorer con "Vai a" aperto non ha bersaglio, mostra il divieto
+  e non sposta niente);
 
 ## Riquadri, fase 4: osservatori, icone e miniature di tutti i riquadri (z-f-dev, dicembre 2026)
 
@@ -230,11 +282,13 @@ barra di quel riquadro, non in quella dell'attivo, e sparisce alla scadenza; `Z:
 due volte, i file creati dopo il ritorno compaiono nel riquadro di sinistra senza attivarlo, anche
 uno creato più tardi senza toccare l'unità (l'osservatore è ripartito). Riprovato con il filtro per
 lettera: `Z:` tolta, arriva `Y:` (un'altra `subst`), poi torna `Z:`: i file nuovi compaiono nella
-lista e nell'anteprima di cartella del riquadro di sinistra, senza attivarlo. Registro pulito. Restano:
+lista e nell'anteprima di cartella del riquadro di sinistra, senza attivarlo. Registro pulito.
+Con una condivisione vera (`Z:` → `\\127.0.0.1\prova`, `prove\rete.ps1 cade` e `torna`, 18/12,
+prompt 138): il riquadro di sinistra non attivo non si blocca, `Z:` prende il glifo rosso in barra
+laterale senza avviso (voluto: la voce lo dice), con F5 la lista resta com'è; dopo `torna` non
+cambia niente da solo (Windows non segnala il ritorno), poi F5 o il clic nel riquadro rileggono la
+lista (compare il file creato nel frattempo) e il glifo sparisce. Restano:
 
-- [ ] (lavoro) Una cartella di rete mostrata da un riquadro non attivo, con la rete che cade e
-  torna: nessun blocco, e la lista si aggiorna quando si attiva il riquadro o con F5 (Windows non
-  segnala il ritorno di una condivisione; con `subst` riparte da solo, provato da Claude l'8/12, sopra).
 - [ ] (lavoro) Con 4 riquadri in Icone in cartelle di centinaia di immagini, il riquadro attivo si
   riempie per primo. Claude, 8/12: con 4 × 366 immagini finte da 3 MB (`griglia-prova.py`) e la
   finestra allargata di colpo, le miniature nuove arrivano in tutti e quattro entro circa 100 ms
@@ -296,15 +350,16 @@ finestre, cartelle e posizioni di prima, con `--principale`, e il file di riavvi
 - [ ] (Zyruel) Con `finestre_separate`, doppio clic su una cartella in Explorer (o Win+E con [z]f al posto
   di Explorer): la finestra nuova viene in primo piano, sopra Explorer.
 
-## Giunzione rinominata, code delle miniature con più finestre (z-f-dev, dicembre 2026)
+## Giunzione rinominata, rinomina su un'unità collegata (z-f-dev, dicembre 2026)
 
-(Il contesto e le altre prove di questa sezione sono in `da-verificare.md`, sotto lo stesso titolo.)
+Provato da Claude il 18/12 con `prove\giunzione-prova.py` (8 casi, anche su `Z:` → `\\127.0.0.1\C$`).
 
-- [ ] (lavoro) Una giunzione su un'unità collegata (`Z:\…`), aperta e rinominata da fuori: la
-  lista va a `Z:\…\nome nuovo`.
-- [ ] (lavoro) Una cartella su `Z:\` (unità di rete collegata) rinominata cambiando solo le
-  maiuscole: la lista resta su `Z:\…`, senza avviso (le radici ora passano da `sameDir`, che in
-  rete chiede l'id del file al server).
+- [ ] (Zyruel) Un link simbolico a cartella (`mklink /D`: vuole la modalità sviluppatore o
+  l'amministratore) aperto e rinominato da fuori, anche con la destinazione nella stessa cartella:
+  la lista segue il nome nuovo, come per una giunzione.
+- [ ] (Zyruel) Una cartella su una `Z:` collegata a un server vero, rinominata da un altro PC o da
+  Explorer: la lista resta su `Z:\…`, e una rinomina di sole maiuscole non dà "Cartella spostata
+  in" (con `ren` su `\\127.0.0.1\C$` va).
 
 ## Indietro e Avanti con la voce, atlante dell'anteprima, unità collegate (z-f-dev, dicembre 2026)
 
@@ -313,9 +368,6 @@ finestre, cartelle e posizioni di prima, con `--principale`, e il file di riavvi
 - [ ] (Zyruel) le dissolvenze, a occhio: scorrendo tra una cartella e un file nell'anteprima in
       Icone le sue miniature non rientrano in dissolvenza; Ctrl+rotellina nella lista da 20 a 100%:
       quelle dell'anteprima restano ferme (lo screenshot arriva a dissolvenza finita);
-- [ ] (lavoro) una cartella su una `Z:` collegata a una condivisione, rinominata da un altro PC o
-      da Explorer: la lista resta su `Z:\…`, e una rinomina di sole maiuscole non dà "Cartella
-      spostata in".
 
 ## Glifo del preferito, pannello F12, colonne, menu, rinomina (z-f-dev, dicembre 2026)
 
@@ -333,8 +385,10 @@ che resta sul nome ridimensionando. Restano:
       sinistra; resta un file su una condivisione lenta che poi si apre.)
 - [ ] (Zyruel) F12 aperto sopra la lista, i cursori: niente manina su una destinazione di
       collegamento, freccia anche sopra il bordo di una colonna (lo screenshot non mostra il
-      cursore); file trascinati da Explorer sopra il pannello: nessuna cartella evidenziata,
-      cursore di divieto, il rilascio non fa niente (lo strumento non trascina da Explorer);
+      cursore); (file trascinato da Explorer sopra il pannello, provato da Claude il 18/12, prompt
+      137, con il mouse vero: il rilascio non fa niente e la miniatura mostra il divieto; il
+      cursore di sistema (`GetCursorInfo`) è la freccia anche sopra la lista, dove il rilascio vale,
+      quindi non distingue il divieto);
 - [ ] (lavoro) preferito-file su una condivisione lenta, mouse sopra prima che compaia l'anello
       (`LOADING_AFTER`): il cestino resta nella colonna delle frecce e l'anello compare alla sua
       sinistra; uscendo, l'anello torna nella colonna; uscendo verso il preferito accanto, e
@@ -405,22 +459,18 @@ osservatore nella lista e nell'anteprima di una cartella. Restano:
       può chiudere);
 - [ ] (Zyruel) un dialogo Apri di un altro programma che salta nella cartella di z-f-dev;
 
-## Nuova cartella e Nuovo file nel menu (z-f-dev, dicembre 2026)
-
-(Il contesto e le altre prove di questa sezione sono in `da-verificare.md`, sotto lo stesso titolo.)
-
-- [ ] (lavoro) Ctrl+Z dopo Nuovo file e rinomina su una condivisione di rete: nessuna finestra
-      "eliminare definitivamente?";
-
 ## Voci che tolgono qualcosa in fondo ai menu (z-f-dev, dicembre 2026)
 
 Compilato senza avvisi con MSVC il 3/12 (DESIGN, "Menu contestuale"). Provate da Claude a schermo
 il 4/12 sera: menu di un file (anche nello zip, che finisce con "Sposta nel Cestino" spento), di un
 preferito, di un percorso di rete; glifo di un preferito e di un percorso di rete che non
 rispondono (`prove\rete-prova.sh`, tolti subito dopo): "Ricollega…", separatore, "Togli dai
-preferiti"/"Elimina percorso di rete", menu sotto la riga. Resta:
-- [ ] (lavoro) su un'unità di rete "Disconnetti" da solo tra separatori, prima di Proprietà, e
-      nel menu del glifo.
+preferiti"/"Elimina percorso di rete", menu sotto la riga. «Disconnetti» nel menu del glifo di
+un'unità di rete (18/12, prompt 138, `Z:` → `\\127.0.0.1\prova` con la condivisione tolta da
+`rete.ps1 cade`, glifo rosso in barra laterale): il menu della riga è Apri, Apri in nuova scheda,
+Ricollega…, Disconnetti, Proprietà; «Disconnetti» da solo tra separatori, prima di Proprietà.
+(Con la condivisione tolta l'errore è immediato; col server che non risponde il glifo è lo stesso
+stato, ma non si prova.)
 
 ## Profili: prompt 013 (z-f-dev, novembre 2026)
 
@@ -469,14 +519,16 @@ Un posto solo per "unità lenta?" (`slowPath`), "solo online?" (`onlineOnly`) e 
 
 (Il contesto e le altre prove di questa sezione sono in `da-verificare.md`, sotto lo stesso titolo.)
 
-- [ ] (lavoro) **un'unità di rete vera**: deve avere il nome della condivisione, come in Explorer; un'unità non raggiungibile non deve bloccare niente;
+- [ ] (lavoro) **un'unità di rete vera**: un'unità non raggiungibile non deve bloccare niente (il nome della condivisione provato il 18/12: `C$ (Z:)` per `\\127.0.0.1\C$`, senza il server, che per progetto sta nel tooltip: `netLabel`; Explorer dice `C$ (\\127.0.0.1) (Z:)`; con `Z:` → `\\127.0.0.1\prova` e la condivisione tolta (`rete.ps1 cade`) niente si blocca, errore subito, nome `prova (Z:)`. Resta il server che non risponde, con le attese di secondi, che il loopback non dà);
 
 ## Vista a griglia con miniature (0.19)
 
 (Il contesto e le altre prove di questa sezione sono in `da-verificare.md`, sotto lo stesso titolo.)
 
-- [ ] (lavoro) **Una cartella di foto vera del telefono** (HEIC, se hai il codec) e una **di rete**: le
-      miniature arrivano senza bloccare niente; uscendo dalla cartella di rete le altre restano veloci.
+- [ ] (lavoro) **Una cartella di foto vera del telefono** (HEIC, se hai il codec): le miniature
+      arrivano senza bloccare niente. (Quella di rete provata il 18/12, prompt 138: 607 file finti
+      di `griglia-prova.py` su `Z:\foto` → `\\127.0.0.1\prova`, Icone: miniature e anteprima già
+      a 150 ms, uscendo verso `C:\` tutto immediato, registro pulito.)
 - [ ] (Zyruel) **Scala 150%** (o un altro monitor): il riquadro e le miniature si rifanno alla misura nuova.
 - [ ] (Zyruel) **Da decidere:** l'aspetto (riquadri, nome su due righe, cartelle e icone a metà del
       riquadro, cursore) e i thread delle miniature (metà dei core, da 2 a 8), che per un attimo
@@ -486,10 +538,6 @@ Un posto solo per "unità lenta?" (`slowPath`), "solo online?" (`onlineOnly`) e 
 
 (Il contesto e le altre prove di questa sezione sono in `da-verificare.md`, sotto lo stesso titolo.)
 
-- [ ] (Zyruel) **Ctrl+trascinamento** (copia) e **Alt+trascinamento** (collegamento) → Ctrl+Z: la copia e il
-      .lnk vanno nel Cestino. Claude non può tenere un tasto premuto mentre trascina.
-- [ ] (Zyruel) **Con Explorer:** Taglia in Explorer e Incolla in [z]f (sposta, gli appunti si svuotano) →
-      Ctrl+Z; trascinamento da Explorer a [z]f → Ctrl+Z.
 - [ ] (Zyruel) **Tra due unità** (C: → D:, file grande): avanzamento di Explorer, poi Ctrl+Z lo riporta
       (anche qui con l'avanzamento); [z]f resta reattivo.
 - [ ] (Zyruel) **Conferma dell'eliminazione:** se nelle proprietà del Cestino hai "Visualizza conferma
@@ -533,10 +581,6 @@ Un posto solo per "unità lenta?" (`slowPath`), "solo online?" (`onlineOnly`) e 
       Angoli squadrati come Windows: va bene?
 - [ ] (Zyruel) **Scorrimento:** la velocità vicino al bordo e oltre ti sembra giusta? Parte già quando il
       mouse è sull'ultima riga visibile: se dà fastidio si riduce la fascia.
-- [ ] (Zyruel) **Copia e collegamento verificati:** Claude non ha potuto tenere premuti Ctrl o Alt durante
-      il trascinamento. Prova Ctrl+trascinamento verso un'altra cartella ("Copiato in …"), verso
-      una cartella dove il file c'è già e scegli "Salta" (nessun avviso), e Alt+trascinamento
-      ("Collegamento creato in …").
 - [ ] (Zyruel) **Allegati e altre app** (elementi senza percorso): ora dopo il rilascio non compare
       l'avviso, perché l'esito non si può verificare. Va bene così?
 

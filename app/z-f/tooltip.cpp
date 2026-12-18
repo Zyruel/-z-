@@ -387,11 +387,6 @@ static bool tipBuild() {
         break;
     case TIP_CHROME:
         switch (T.index) {
-        case CH_OPTIONS:
-            T.title = L"Opzioni";
-            tipRow(L"Scorciatoia", shortcutsOf(M_OPTIONS));
-            if (updBadge()) tipRow(L"", updMenuLabel()); // il pallino: cosa c'è da fare nelle opzioni
-            break;
         case CH_SIDEBAR: T.title = A.sidebar.visible ? L"Nascondi la barra laterale" : L"Mostra la barra laterale"; tipRow(L"Scorciatoia", shortcutsOf(M_SIDEBAR)); break;
         case CH_BACK:
             T.title = L"Indietro";
@@ -406,11 +401,11 @@ static bool tipBuild() {
         case CH_UP:      T.title = L"Cartella superiore"; tipRow(L"Scorciatoia", shortcutsOf(M_UP)); break;
         case CH_STAR:
             T.title = A.cur && favIndex(A.cur->path) >= 0 ? L"Togli dai preferiti" : L"Aggiungi ai preferiti";
-            tipRow(L"Scorciatoia", shortcutFor(M_FAV_TOGGLE));
+            tipRow(L"Scorciatoia", shortcutsOf(M_FAV_TOGGLE));
             break;
         case CH_PREVIEW:
             T.title = A.prevOpen ? L"Nascondi l'anteprima" : L"Mostra l'anteprima";
-            tipRow(L"Scorciatoia", shortcutFor(M_PREVIEW));
+            tipRow(L"Scorciatoia", shortcutsOf(M_PREVIEW));
             tipRow(L"Posizione", A.prevBottom ? L"in basso" : L"a destra");
             if (A.prevOpen && !A.prevW) tipRow(L"", previewNoRoom());
             break;
@@ -418,7 +413,7 @@ static bool tipBuild() {
             T.title = L"Posizione dell'anteprima";
             tipRow(L"Adesso", A.prevBottom ? L"in basso" : L"a destra");
             tipRow(L"", L"Clic per scegliere: a destra o in basso");
-            tipRow(L"Scorciatoia", shortcutFor(M_PREVIEW_SWAP));
+            tipRow(L"Scorciatoia", shortcutsOf(M_PREVIEW_SWAP));
             break;
         case CH_PROFILE: // il nome intero: sul pulsante può essere troncato
             T.title = L"Profili";
@@ -430,6 +425,9 @@ static bool tipBuild() {
             break;
         default: return false;
         }
+        break;
+    case TIP_SIDE_OPTIONS: // ⚙ in fondo alla barra laterale o nella banda: il tooltip è del motore
+        sidebarTipOptions(shortcutsOf(M_OPTIONS), updBadge() ? updMenuLabel() : std::wstring()); // il pallino: cosa c'è da fare nelle opzioni
         break;
     case TIP_VIEW:
         if (T.index == 1) { // quella dell'anteprima: una per tutte le cartelle che mostra
@@ -455,7 +453,7 @@ static bool tipBuild() {
         tipRow(L"chiavi", L"preparazione dell'ordinamento naturale");
         tipRow(L"ordinamento", L"ordinamento della lista");
         tipRow(L"filtro", L"ultimo filtro applicato");
-        tipRow(L"frame", L"preparazione dell'ultimo frame (CPU)");
+        tipRow(L"frame", L"preparazione dell'ultimo frame");
         tipRow(L"avvio", L"dalla creazione del processo al contenuto visibile");
         tipRow(L"", L"F12: tutti i dettagli");
         break;
@@ -523,6 +521,7 @@ static void tipTarget(int x, int y, int& kind, int& index, bool& preview) {
     if (plusHit) { kind = TIP_TABPLUS; return; }
     int chId = chromeHit(x, y);
     if (chId != CH_NONE && chId != CH_MIN && chId != CH_MAX && chId != CH_CLOSE) { kind = TIP_CHROME; index = chId; return; }
+    if (sidebarOptionsAt(x, y)) { kind = TIP_SIDE_OPTIONS; return; }
     if (paneOutside(x, y)) return; // un riquadro non attivo: il tooltip è del riquadro attivo (il clic lo rende attivo)
     if (tableFilterFieldAt(A, x, y)) { kind = TIP_TABLE_FILTER; return; }
     if (ListPane* p = pvPane(); p && tableFilterFieldAt(*p, x, y)) { kind = TIP_TABLE_FILTER; preview = true; return; } // quello dell'anteprima

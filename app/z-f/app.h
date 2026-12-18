@@ -30,15 +30,15 @@ enum MenuId { M_OPEN = 1, M_OPENWITH, M_CUT, M_COPY, M_PASTE, M_COPYPATH, M_RENA
               M_PROFILE_MENU, // Ctrl+Shift+P: la tendina dei profili (profiles.cpp)
               M_PREVIEW_SWAP, // Alt+Shift+P: l'anteprima da destra in basso e viceversa
               M_PANE_NEXT, M_PANE_PREV, // F6, Maiusc+F6: il riquadro successivo, il precedente (panes.cpp)
-              M_FONT_STEP, M_FONT_RESET, // Ctrl+/−, Ctrl+0: dimensione del testo (scritti in onKey; l'id serve ai tooltip)
+              M_FONT_STEP, M_FONT_RESET, // Ctrl++ e Ctrl+−, Ctrl+0: dimensione del testo (M_FONT_STEP: la direzione la dà CmdCtx::dir)
+              M_STATS,       // F12: il pannello delle statistiche e dei tempi
+              M_TAB_NEXT, M_TAB_PREV, // Ctrl+Tab, Ctrl+Shift+Tab: la scheda successiva, la precedente
               M_COLUMN,      // menu delle colonne: M_COLUMN + COL_* mostra o nasconde quella colonna (columns.cpp)
               M_COLUMN_END = M_COLUMN + COL_COUNT,
               M_COLFILTER = M_COLUMN_END, // voce del menu del filtro di una colonna (PopupMenu::vals dice quale valore)
               M_GROUP_MENU,  // "Raggruppa per…" nel menu delle colonne: apre il menu dei gruppi
               M_GROUP,       // menu dei gruppi: M_GROUP + COL_* raggruppa per quella colonna, M_GROUP + COL_NAME nessun gruppo (thumbs.cpp)
-              M_GROUP_END = M_GROUP + COL_COUNT,
-              // Il menu del launcher (launcher.cpp): un preferito (PopupMenu::paths dice quale), e le voci fisse
-              M_LAUNCH_FAV, M_LAUNCH_NEW, M_LAUNCH_OPTIONS, M_LAUNCH_QUIT };
+              M_GROUP_END = M_GROUP + COL_COUNT };
 
 // "Questo PC" per la shell: è una cartella virtuale, la si raggiunge col suo CLSID
 static const wchar_t kThisPc[] = L"::{20D04FE0-3AEA-1069-A2D8-08002B30309D}";
@@ -46,10 +46,9 @@ static const wchar_t kThisPc[] = L"::{20D04FE0-3AEA-1069-A2D8-08002B30309D}";
 // I tipi del menu nostro (PopupMenu::kind; il menu è in core/ui.h, i campi di [z]f in menu-extra.h).
 // TEXT: il testo dell'anteprima; HEADER: le colonne, dall'intestazione; FILTER: il filtro di una
 // colonna (target); GROUP: "Raggruppa per…"; POS: la posizione dell'anteprima, da non confondere con
-// PopupMenu::preview (un menu aperto nell'anteprima); PROFILE: la tendina dei profili (profiles.cpp);
-// LAUNCHER: il menu dei preferiti dell'icona, in una finestra sua (launcher.cpp)
+// PopupMenu::preview (un menu aperto nell'anteprima); PROFILE: la tendina dei profili (profiles.cpp)
 enum { MENU_LIST, MENU_SIDE, MENU_TAB, MENU_CRUMB, MENU_DROP, MENU_VIEW, MENU_PREVIEW_POS, MENU_HEADER, MENU_FILTER, MENU_GROUP, MENU_TEXT,
-       MENU_PROFILE, MENU_LAUNCHER };
+       MENU_PROFILE };
 // Gli id della conferma sul posto (UI.confirm, core/draw.cpp), una per finestra: il cestino del
 // preferito i è CONFIRM_FAV + i, l'eliminazione del profilo i CONFIRM_PROFILE + i. A gruppi, perché il
 // preferito 2 non si mostri armato quando lo è il profilo 2 (la barra laterale si disegna sotto la tendina)
@@ -220,13 +219,13 @@ struct PaneState : ListPane, ListNav {
     // pannello è chiuso o non c'è spazio, in tutte e due le posizioni
     float prevX = 0, prevY = 0, prevW = 0, prevH = 0;
     // Geometria del riquadro (layout, panes.cpp). Il rettangolo dall'albero delle divisioni, a destra
-    // della barra laterale; le sue due righe in alto (schede, percorso) da rowX0 a rowX1: quella del
-    // riquadro in alto a sinistra comincia al bordo della finestra, sopra la barra laterale. Sotto le
-    // righe, da bodyY, intestazione, lista e anteprima
+    // della barra laterale; la sua fila di schede da rowX0 a rowX1 (nel riquadro in alto a sinistra
+    // comincia al bordo della finestra, sopra la barra laterale) e la riga del percorso da paneX a rowX1.
+    // Sotto le righe, da bodyY, intestazione, lista e anteprima
     float paneX = 0, paneY = 0, paneW = 0, paneH = 0, rowX0 = 0, rowX1 = 0;
     float tabY = 0, pathY = 0, bodyY = 0;
     // In alto (la sua fila di schede è barra del titolo: si trascina la finestra), in alto a sinistra
-    // (⚙, profili, ▯), in alto a destra (– □ ×)
+    // (▯, profili), in alto a destra (– □ ×)
     bool topRow = true, firstPane = true, lastPane = true;
     float tabStripX = 0, tabStripW = 0;    // schede del riquadro (titleLayout)
     float tabLineX = -1, tabLineW = 0;     // indicatore della scheda attiva che scorre
@@ -450,11 +449,11 @@ struct App : UiState, PaneState, TableWin {
     // (tabH e capW, la barra del titolo, e la barra laterale: in UiState, core/ui.h)
     float btnW, navW;                             // barra del titolo e riga del percorso
     float navMenuW = 0;                           // ˅ della posizione dell'anteprima, accanto a ◨
-    float profW = 0, profNameW = 0;               // pulsante dei profili, dopo ⚙, e il nome che mostra (0: niente nome)
-    // Schede chiuse col mouse sulla barra del titolo: larghezza delle schede e del nome del profilo
-    // restano quelle di prima finché il mouse non esce dalla barra (titleHoldCheck), così la × della
-    // scheda dopo arriva sotto il mouse invece di scivolare via. 0 e -1: niente da tenere
-    float tabHoldW = 0, profHoldW = -1;
+    float profW = 0, profNameW = 0;               // pulsante dei profili, dopo ▯ (o nella banda), e il nome che mostra (0: niente nome)
+    // Schede chiuse col mouse sulla barra del titolo: la larghezza delle schede resta quella di prima
+    // finché il mouse non esce dalla barra (titleHoldCheck), così la × della scheda dopo arriva sotto
+    // il mouse invece di scivolare via. 0: niente da tenere
+    float tabHoldW = 0;
     double tabClickAt = -1e18, tabClickPrev = -1e18; // gli ultimi due clic sulla barra delle schede: tabBarPress
     // Avvio, riapertura delle schede e riavvio dopo un aggiornamento (tabs.cpp, main.cpp)
     bool reopenTabs = false;   // riapri_schede: all'avvio si riaprono tutte le finestre con le loro schede (schede.txt)
@@ -613,8 +612,8 @@ static HANDLE g_instanceMutex = nullptr;
 static UINT g_msgSeparate = 0;
 // Messaggi registrati del launcher, tra l'icona (--icona), il menu e il processo principale (launcher.cpp):
 // "apri il menu a (x, y)" a una finestra del processo principale (lParam: le coordinate dello
-// schermo, MAKELPARAM), "comando del menu" (wParam: LA_*) e "toglila" all'icona
-static UINT g_msgMenu = 0, g_msgLaunch = 0, g_msgIconQuit = 0;
+// schermo, MAKELPARAM) e "comando del menu" (wParam: LA_*). "Toglila" all'icona è del motore (trayQuit)
+static UINT g_msgMenu = 0, g_msgLaunch = 0;
 enum { LA_NEW = 1, LA_OPTIONS };  // wParam di g_msgLaunch: una finestra nuova, una finestra con le opzioni aperte
 
 // Funzioni usate prima della loro definizione (l'ordine dei moduli è in z-f.cpp)
@@ -661,7 +660,8 @@ static void profMenuFade(double dt);
 static void undoCounts(int& undo, int& redo);     // fileops.cpp: lunghezza della cronologia (F12)
 static void shellOpenStart(const std::wstring& path); // shell.cpp
 static uint64_t zipJobStart(int kind, std::vector<uint32_t> items); // zipout.cpp: estrae le voci (ZJ_OPEN, ZJ_COPY, ZJ_DRAG)
-static void dirSizeQueueCurrent();                // dirsize.cpp: colonna Dimensione della cartella aperta
+static void dirSizeQueueCurrent(bool onlyNew = false); // dirsize.cpp: colonna Dimensione (onlyNew: solo le mai contate)
+static void dirSizeWantFull();                         // dirsize.cpp: la prossima coda conta anche le scadute
 static void dirSizeForget(const std::wstring& path); // dirsize.cpp: totale non più valido (e quelli sopra)
 static void dirSizeForgetAll();                   // dirsize.cpp: nessun totale vale più (operazioni su migliaia di voci)
 static void dirSizeExpireSubs(const Listing* l);  // dirsize.cpp: F5, scaduti anche i totali delle sottocartelle dirette
@@ -694,10 +694,11 @@ static bool optionsTipBuild(int index);              // options.cpp: il suo tool
 static void drawCrumbs(float x0, float x1, float y, float h, float textY, double dt); // crumbs.cpp
 static void recentVisit(const std::wstring& path);   // goto.cpp: cartella aperta (cartelle recenti)
 static void recentForget(const std::wstring& path);  // goto.cpp: cartella che non esiste più
-static void recentLoaded(const std::vector<std::wstring>& lines); // goto.cpp: recenti.txt letto all'avvio
+static void recentLoaded(const std::vector<std::wstring>& lines, bool read = true); // goto.cpp: recenti.txt letto all'avvio
 static void gotoOpen();                              // goto.cpp
 static void gotoOpenHere();                          // goto.cpp: dalla cartella aperta (clic sul percorso, Ctrl+L, F4)
 static bool gotoIsOpen();                            // goto.cpp
+static void gotoWaitTimer();                         // goto.cpp: timer 25, l'Invio che aspetta l'esito della verifica
 static void drawGoto(double dt);                     // goto.cpp
 static bool gotoTipTarget(int x, int y, int& index); // goto.cpp: voce sotto il mouse, per il tooltip
 static bool gotoTipBuild(int index);                 // goto.cpp: contenuto del tooltip di una voce
@@ -733,14 +734,12 @@ static void thumbsPreviewIdle();                     // thumbs.cpp: l'anteprima 
 static void thumbsBeginFrame();                      // thumbs.cpp: una volta per frame, prima dei riquadri
 static void thPaneClosed(uint32_t paneId);           // thumbs.cpp: un riquadro si chiude: i suoi client di miniature se ne vanno
 static void winOpenNew(const std::wstring& path, const std::wstring& select = std::wstring(), const RECT* place = nullptr, bool thisPc = false, bool options = false); // main.cpp: un'altra finestra nello stesso processo (thisPc: path vuoto vuol dire Questo PC, non la cartella utente; options: col pannello delle opzioni aperto)
-static void launcherRegister(HINSTANCE inst);        // launcher.cpp: la classe della finestra del menu, una volta per processo (wWinMain)
-static void launcherExec(int i);                    // launcher.cpp: la voce i del menu del launcher scelta: la ricorda e chiude il menu
+static int launcherMenuOnly(int x, int y);          // launcher.cpp: il menu del launcher a (x, y) dello schermo nel processo partito solo per lui (--menu=), sul thread principale, fino alla scelta eseguita; 0 se è vissuto, 1 se non è partito
 static bool launcherPostMsg(UINT msg, WPARAM wp, LPARAM lp); // launcher.cpp: un messaggio registrato (g_msgMenu, g_msgLaunch) alla finestra del processo principale; false se non c'è o non risponde
-static int iconRun(HINSTANCE inst);              // launcher.cpp: il processo con la sola icona (--icona), da wWinMain; 0 se ha vissuto, 1 se non è partito
-static bool iconStart();                         // launcher.cpp: avvia il processo dell'icona e aspetta che compaia (false se non parte); solo da un thread
-static void iconStop();                          // launcher.cpp: manda "Chiudi" al processo dell'icona, se c'è, e aspetta che finisca; solo da un thread
+static bool iconStart();                         // launcher.cpp: avvia il processo dell'icona (--icona, trayRun del motore) e aspetta che compaia (false se non parte); solo da un thread
+static void iconStop();                          // launcher.cpp: chiede al processo dell'icona di chiudersi (trayQuit), se c'è, e aspetta che finisca; solo da un thread
 static void launcherCommand(int action);            // launcher.cpp: un comando del menu del launcher arrivato a una finestra del processo principale (LA_*)
-static void winOpenMenu(int x, int y);               // launcher.cpp: il menu del launcher in una finestra sua, in questo processo, a (x, y) dello schermo
+static void winOpenMenu(int x, int y);               // launcher.cpp: il menu del launcher (menu a comparsa del motore, su un thread suo) in questo processo, a (x, y) dello schermo
 static void restartOpenRest();                       // main.cpp: dopo un aggiornamento, un crash o con un profilo, le altre finestre (A.restartRest)
 static void winOpenPlaced(const std::wstring& place, std::vector<std::wstring> lines, HWND behind); // main.cpp: una finestra nuova al suo posto, con le schede da riaprire (un profilo), sotto behind
 static void sessionTouch();                          // tabs.cpp: schede o posto cambiati, schede.txt poco dopo

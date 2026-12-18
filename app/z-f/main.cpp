@@ -261,9 +261,7 @@ static void winStartFailed(const WinStart& s, DWORD e, const wchar_t* fail) {
     workPost<WM_APP_STARTFAIL>(s.opener, new ProcStart{ s.opener, std::wstring(), std::wstring(), fail }, e);
 }
 
-static int menuWinRun(WinStart& s); // launcher.cpp: la finestra del menu del launcher, dalla creazione alla scelta
 static int winRun(WinStart& s) {
-    if (s.menu) return menuWinRun(s);
     winStateNew();
     A.startOptions = s.options;
     A.startNotice = s.notice;
@@ -324,7 +322,10 @@ static int winRun(WinStart& s) {
         InterlockedExchangePointer(&g_mainHwnd, A.hwnd);
         if (InterlockedCompareExchange(&g_hwDone, 0, 0)) PostMessageW(A.hwnd, WM_APP_GPU, 0, 0);
     }
-    A.scale = pGetDpiForWindow ? pGetDpiForWindow(A.hwnd) / 96.0f : g_sysScale;
+    // --scala=<n> (prova, core/avvio.cpp) vale prima del DPI del monitor, e g_sysScale è già la scala forzata.
+    // Non scaleInitial: importa GetDpiForWindow in modo statico, mentre [z]f la carica a runtime per partire
+    // anche prima di Windows 10 1607
+    A.scale = (scaleForced() <= 0 && pGetDpiForWindow) ? pGetDpiForWindow(A.hwnd) / 96.0f : g_sysScale;
 
     // Prima lettura (cartella e barra laterale) in parallelo con l'inizializzazione della GPU
     if (deferStart) { A.startDeferred = true; A.startDefault = start; InterlockedExchange(&WIN_LIVE->starting, 1); }
@@ -394,6 +395,7 @@ static int winRun(WinStart& s) {
         if (!A.sideStarted && A.firstFrameDone) { // dopo il primo frame (loopStep l'ha già attivata): nomi delle unità, spazio libero
             if (s.probe) { // --prova-avvio: i tempi nel registro, poi si chiude
                 hitchLog("prova avvio: contenuto", activateLater, A.startupMs);
+                probeFirstFrameLog(); // dal `main` al primo frame: senza il caricamento prima del `main`, che la build non governa
                 hitchLog("prova avvio: primo fuoco", GetForegroundWindow() == A.hwnd, A.stActivate);
                 probeIconsFrom = nowMs(); // si chiude quando arriva la prima icona vera (qui sotto)
                 SetTimer(A.hwnd, 16, (UINT)ui::PROBE_ICON_WAIT, nullptr); // sveglia il ciclo se le icone non arrivano
@@ -579,15 +581,15 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
         else if (!wcscmp(argv[i], L"--principale")) principal = true; // il processo principale che si riapre
         else if (!wcsncmp(argv[i], L"--profilo=", 10)) s.profile = argv[i] + 10; // profiles.cpp, profileFind
         else if (!wcsncmp(argv[i], L"--finestra=", 11)) placeParse(argv[i] + 11, s);
-        else if (!wcsncmp(argv[i], L"--aggiorna-da=", 14)) U.base = argv[i] + 14; // prova: server locale invece di GitHub
+        else if (!wcsncmp(argv[i], L"--aggiorna-da=", 14)) U.base = argv[i] + 14; // prova: un server locale o una cartella invece di GitHub
         if (argv[i][0] == L'-' && argv[i][1] == L'-') newWindow = true; // --new-window, --gpu=..., prove
         else resolveStartArg(argv[i], s.start, s.select);
     }
     g_msgMenu = RegisterWindowMessageW(ZF_ID L".menu");
     g_msgLaunch = RegisterWindowMessageW(ZF_ID L".launcher");
-    g_msgIconQuit = RegisterWindowMessageW(ZF_ID L".icona-chiudi");
     // Il processo dell'icona prima di tutto il resto: niente tema, Direct3D, thread di lavoro, cache
-    if (iconOnly) return iconRun(inst);
+    // (trayRun, core/tray.cpp: l'icona, il tooltip e il clic sono i richiami appTray* di launcher.cpp)
+    if (iconOnly) return trayRun();
     // Un [z]f acceso fa lui il menu o le opzioni (una finestra in più nel suo processo): qui si chiede e
     // si esce, prima di creare finestre o D3D. Spento, il menu è questo processo, con WARP; le opzioni un
     // avvio normale
@@ -598,10 +600,6 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
     }
     if (menuOnly) {
         g_gpuPref = GPU_WARP; // un menu piccolo: nessun driver da caricare
-        s.menu = s.menuOnly = true;
-        s.menuX = menuX;
-        s.menuY = menuY;
-        s.menuT0 = 0; // il processo: winAgeMs
         newWindow = true;
     }
     Forward fwd = newWindow ? FWD_NONE : forwardToRunning(s.start, s.select);
@@ -636,12 +634,9 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
     // prima del primo frame di D3D
     themeStart();
     winClassRegister(inst); // con la finestra figlia della swapchain (core/hybrid.cpp)
-    launcherRegister(inst);
     g_inst = inst;
 
-    HDC sdc = GetDC(nullptr);
-    g_sysScale = GetDeviceCaps(sdc, LOGPIXELSX) / 96.0f;
-    ReleaseDC(nullptr, sdc);
+    g_sysScale = scaleSystem(); // la scala forzata con --scala, altrimenti il DPI del sistema
     saveInit();
     winsInit();
     g_winsGone = CreateEventW(nullptr, TRUE, FALSE, nullptr);
@@ -649,7 +644,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
     s.show = startShow();
 
     winCount();
-    int ret = winRun(s);
+    int ret = menuOnly ? launcherMenuOnly(menuX, menuY) : winRun(s); // solo menu: il menu a comparsa del motore, sul thread principale
     // Le altre finestre del processo: questa libera il suo stato (con l'ultima no: il processo
     // finisce) e si aspetta che finiscano, rispondendo ai messaggi che possono ancora arrivare a
     // questo thread
@@ -668,6 +663,9 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
     // Di solito l'ha già chiuso l'ultima finestra (WM_DESTROY); qui se nessuna è arrivata a chiudersi
     if (g_instanceMutex) { CloseHandle(g_instanceMutex); g_instanceMutex = nullptr; }
     if (restart) restartLaunch(); // dopo saveFlush: le schede sono già in riavvio-<pid>.txt
-    return ret;
+    // Un `return` farebbe girare i distruttori degli statici (la cache delle dimensioni, le code delle
+    // icone…) mentre i thread di servizio, che non si fermano, ci scrivono ancora: un crash raro alla
+    // chiusura. ExitProcess li salta, e tutto è già salvato (saveFlush, logFlush)
+    ExitProcess((UINT)ret);
 }
 #endif

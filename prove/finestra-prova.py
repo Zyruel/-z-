@@ -21,8 +21,27 @@
 #   python -I -X utf8 prove/finestra-prova.py <pid> tasto <vk> [ripeti|alt]  un tasto (WM_KEYDOWN, WM_KEYUP); ripeti: tenuto premuto
 #   python -I -X utf8 prove/finestra-prova.py <pid> testo <testo>            il testo, un WM_CHAR per carattere (il filtro)
 #   python -I -X utf8 prove/finestra-prova.py <pid> msg <msg> <wp> <lp>      un messaggio qualsiasi (esadecimale o decimale)
+#   python -I -X utf8 prove/finestra-prova.py <pid> statistiche              le righe di F12 (con i numeri di adesso) in build\z-f-log.txt e qui,
+#                                                                            senza aprire il pannello né fotografarlo (solo build di prova; i peggiori
+#                                                                            sono quelli dall'ultima apertura di F12: `tasto 123` due volte li azzera)
+#   python -I -X utf8 prove/finestra-prova.py <pid> cornice [--salva <file>] [--confronta <file>] [--fino <px>] [--misura <l> <a>]
+#                                                                            la cornice senza il mouse vero: WM_NCHITTEST su una griglia (ogni 12 px in
+#                                                                            orizzontale, 3 in verticale, dal bordo superiore a --fino, 90 px a 96 DPI),
+#                                                                            un carattere per punto (. area interna, C titolo, n riduci, M ingrandisci,
+#                                                                            X chiudi, S menu di sistema, bordi l r t b e angoli 1 2 3 4, ~ trasparente);
+#                                                                            la finestra prima a --misura (predefinito 1200 800, e ci resta). Con --confronta
+#                                                                            le righe diverse da un file di un'altra build, anche la prima (misura e DPI:
+#                                                                            esce con 1); --salva lo scrive
+#   python -I -X utf8 prove/finestra-prova.py <pid> cornice bottoni          poi ingrandisci, ripristina, riduci e chiudi mandati come WM_NCLBUTTONDOWN/UP:
+#                                                                            IsZoomed/IsIconic dopo ognuno e la finestra chiusa dopo "chiudi" (la finestra
+#                                                                            non c'è più). Ingrandisce e riduce: solo a PC fermo da 20 s
 # x y sono dell'area interna, in pixel veri (lo script è per monitor, come le app). Con più finestre dello
 # stesso processo (Ctrl+N) il PID prende la prima dall'alto: `--hwnd <esadecimale>` (da `elenco`) sceglie.
+# Le finestre di servizio dello stesso processo (il menu a comparsa del launcher, `z-f-dev-popup`, e l'avviso
+# `z-f-dev-popup-avviso`) si scelgono con `--classe popup` o `--classe popup-avviso` (o con `--hwnd`): senza,
+# i comandi vanno alla finestra principale anche quando il menu è aperto. Con [z]f spento il menu è un processo
+# suo (`--menu=`), senza finestra principale: lì il PID basta. Il menu del launcher si apre con
+# icona-prova.py (`destro X Y`) e vuole prove/libero.ps1 (prende il fuoco): /prova, sezione 4.
 # Ctrl, Maiusc e Alt dipendono da GetKeyState, che PostMessage non cambia; l'hover non resta e il tooltip
 # vuole la finestra attiva e il mouse vero: i limiti sono scritti in /prova, sezione 4.
 import ctypes, os, struct, sys, time, zlib
@@ -40,6 +59,9 @@ U.MapVirtualKeyW.argtypes = [W.UINT, W.UINT]
 U.MapVirtualKeyW.restype = W.UINT
 U.IsWindowVisible.argtypes = [W.HWND]
 U.IsIconic.argtypes = [W.HWND]
+U.IsZoomed.argtypes = [W.HWND]
+U.SendMessageTimeoutW.restype = ctypes.c_ssize_t  # LRESULT
+U.GetLastInputInfo.restype = W.BOOL
 U.GetWindow.argtypes = [W.HWND, W.UINT]
 U.GetWindow.restype = W.HWND
 U.GetClassNameW.argtypes = [W.HWND, W.LPWSTR, ctypes.c_int]
@@ -64,12 +86,21 @@ G.DeleteObject.argtypes = [W.HGDIOBJ]
 G.DeleteDC.argtypes = [W.HDC]
 
 PROVA = ("z-f-dev", "z-t-dev", "z-motore-minimo")  # le classi delle finestre di prova (ZF_ID con ZF_DEV; il programma minimo del motore)
+SERVIZIO = tuple(c + s for c in PROVA for s in ("-popup", "-popup-avviso"))  # il menu a comparsa del motore e il suo avviso (core/popup.cpp)
 VERE = ("z-f", "z-t")           # quelle di Zyruel: mai
 WM_MOUSEMOVE, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_LBUTTONDBLCLK = 0x200, 0x201, 0x202, 0x203
 WM_RBUTTONDOWN, WM_RBUTTONUP = 0x204, 0x205
 WM_KEYDOWN, WM_KEYUP, WM_CHAR, WM_SYSKEYDOWN, WM_SYSKEYUP = 0x100, 0x101, 0x102, 0x104, 0x105
 MK_LBUTTON, MK_RBUTTON, MK_SHIFT, MK_CONTROL = 1, 2, 4, 8
-COMANDI = ("misura", "dietro", "foto", "clic", "doppio", "destro", "muovi", "trascina", "tasto", "testo", "msg")
+COMANDI = ("misura", "dietro", "foto", "clic", "doppio", "destro", "muovi", "trascina", "tasto", "testo", "msg", "cornice", "statistiche")
+WM_NCHITTEST, WM_NCLBUTTONDOWN, WM_NCLBUTTONUP = 0x84, 0xA1, 0xA2
+# Il codice di WM_NCHITTEST e il suo carattere nella griglia della cornice
+HT = {0: " ", 1: ".", 2: "C", 3: "S", 8: "n", 9: "M", 20: "X", 10: "l", 11: "r", 12: "t", 13: "1", 14: "2", 15: "b", 16: "3", 17: "4", -1: "~", 18: "B"}  # 0 nessuna parte, 18 bordo senza misura; ogni altro codice è "?"
+HTCLOSE, HTMINBUTTON, HTMAXBUTTON = 20, 8, 9
+# La griglia della cornice: i bordi e i bottoni sono larghi 8–14 px e alti qualche decina, quindi 12 px in orizzontale
+# e 3 in verticale li vedono tutti senza migliaia di messaggi; 90 px a 96 DPI arrivano alla riga del percorso
+GRIGLIA_X, GRIGLIA_Y, GRIGLIA_FINO = 12, 3, 90  # px veri; il fino è a 96 DPI e si scala
+PC_FERMO_S = 20  # secondi senza mouse né tastiera: chi usa il PC non trova la sua finestra ingrandita o ridotta
 
 
 def uso():
@@ -100,7 +131,7 @@ def pid_di(h):
     return p.value
 
 
-def finestre(classi=PROVA + VERE):
+def finestre(classi=PROVA + SERVIZIO + VERE):
     """Le finestre di primo livello delle classi date, dall'alto in basso: (hwnd, pid, classe)."""
     trovate = []
     CB = ctypes.WINFUNCTYPE(W.BOOL, W.HWND, W.LPARAM)
@@ -115,8 +146,9 @@ def finestre(classi=PROVA + VERE):
     return trovate
 
 
-def finestra(pid, hwnd=None):
-    """La finestra di prova del PID (o quella dell'HWND dato, se è di quel PID). Mai una di Zyruel."""
+def finestra(pid, hwnd=None, suffisso=None):
+    """La finestra di prova del PID: l'HWND dato (se è di quel PID), quella con la classe che finisce per
+    "-<suffisso>" (popup, popup-avviso), altrimenti la principale più in alto. Mai una di Zyruel."""
     tutte = [t for t in finestre() if t[1] == pid]
     if not tutte:
         sys.exit("nessuna finestra di prova (%s) con PID %d (`elenco` dice quelle aperte)" % (", ".join(PROVA), pid))
@@ -124,6 +156,12 @@ def finestra(pid, hwnd=None):
         tutte = [t for t in tutte if t[0] == hwnd]
         if not tutte:
             sys.exit("il PID %d non ha la finestra 0x%X" % (pid, hwnd))
+    elif suffisso:
+        tutte = [t for t in tutte if t[2].endswith("-" + suffisso)]
+        if not tutte:
+            sys.exit("il PID %d non ha una finestra %s (il menu a comparsa si apre con icona-prova.py)" % (pid, suffisso))
+    else:  # i comandi vanno alla finestra principale: quelle di servizio solo se chieste
+        tutte = [t for t in tutte if t[2] not in SERVIZIO] or tutte
     h, _, c = tutte[0]
     if c in VERE:
         sys.exit("il PID %d è una finestra vera di Zyruel (classe %s): non si tocca; la prova va in z-f-dev o z-t-dev" % (pid, c))
@@ -143,17 +181,25 @@ def lp(x, y):
     return ((y & 0xFFFF) << 16) | (x & 0xFFFF)
 
 
-def png(out, w, hh, raw):
-    """Il PNG (RGB) dai byte BGRA di GetDIBits, senza librerie."""
+def rgb_righe(raw, w, hh):
+    """Le righe RGB (bytes) dai byte BGRA di GetDIBits: l'alfa non conta (la usa anche prove/riferimento.py)."""
     righe = []
     for y in range(hh):
         linea = raw[y * w * 4:(y + 1) * w * 4]
         rgb = bytearray(w * 3)
         rgb[0::3], rgb[1::3], rgb[2::3] = linea[2::4], linea[1::4], linea[0::4]
-        righe.append(b"\0" + bytes(rgb))
+        righe.append(bytes(rgb))
+    return righe
 
-    def pezzo(t, d):
-        return struct.pack(">I", len(d)) + t + d + struct.pack(">I", zlib.crc32(t + d) & 0xFFFFFFFF)
+
+def pezzo(t, d):
+    """Un pezzo di PNG: lunghezza, tipo, dati, CRC."""
+    return struct.pack(">I", len(d)) + t + d + struct.pack(">I", zlib.crc32(t + d) & 0xFFFFFFFF)
+
+
+def png(out, w, hh, raw):
+    """Il PNG (RGB) dai byte BGRA di GetDIBits, senza librerie."""
+    righe = [b"\0" + r for r in rgb_righe(raw, w, hh)]
     dati = b"\x89PNG\r\n\x1a\n" + pezzo(b"IHDR", struct.pack(">IIBBBBB", w, hh, 8, 2, 0, 0, 0)) \
         + pezzo(b"IDAT", zlib.compress(b"".join(righe), 6)) + pezzo(b"IEND", b"")
     with open(out, "wb") as f:
@@ -174,8 +220,9 @@ def ritaglia(raw, w, hh, rit, scala):
     return b"".join(righe), rw * scala, rh * scala
 
 
-def foto(h, out, intera, attesa_ms, rit=None, scala=1):
-    """PW_RENDERFULLCONTENT: la swapchain di Direct3D. Senza PW_CLIENTONLY la finestra ha anche i bordi
+def cattura(h, intera, attesa_ms):
+    """I byte BGRA della finestra e la sua misura (w, hh); la usa anche prove/riferimento.py.
+    PW_RENDERFULLCONTENT: la swapchain di Direct3D. Senza PW_CLIENTONLY la finestra ha anche i bordi
     trasparenti di DWM: la x di un punto è quella dell'area interna più l'origine che dà `misura`."""
     if U.IsIconic(h):
         print("attenzione: la finestra è ridotta a icona, la cattura può essere vuota")
@@ -197,6 +244,11 @@ def foto(h, out, intera, attesa_ms, rit=None, scala=1):
     U.ReleaseDC(None, dc)
     if not ok or not raw.strip(b"\0"):
         sys.exit("cattura vuota (PrintWindow %s): la finestra è ridotta a icona o non ha ancora disegnato" % ("riuscita" if ok else "fallita"))
+    return raw, w, hh
+
+
+def foto(h, out, intera, attesa_ms, rit=None, scala=1):
+    raw, w, hh = cattura(h, intera, attesa_ms)
     dove = "(finestra intera)" if intera else "(area interna)"
     if rit or scala > 1:
         raw, w2, h2 = ritaglia(raw, w, hh, rit, scala)
@@ -212,12 +264,151 @@ def clic(h, x, y, wp):
     U.PostMessageW(h, WM_LBUTTONUP, 0, lp(x, y))
 
 
+def colpo(h, x, y):
+    """Il codice di WM_NCHITTEST nel punto (x, y) dello schermo, col segno (HTTRANSPARENT è -1)."""
+    r = ctypes.c_size_t()
+    if not U.SendMessageTimeoutW(h, WM_NCHITTEST, 0, lp(x, y), 2, 2000, ctypes.byref(r)):  # SMTO_ABORTIFHUNG, 2 s
+        sys.exit("la finestra non risponde a WM_NCHITTEST")
+    v = r.value & 0xFFFFFFFF
+    return v - (1 << 32) if v >= 1 << 31 else v
+
+
+def cornice_griglia(h, fino, misura):
+    """Le righe della griglia di WM_NCHITTEST: (y dalla cima della finestra, testo). La finestra prima a `misura`."""
+    if U.IsIconic(h):  # il rettangolo di una finestra ridotta è l'icona, a -32000: niente cornice
+        sys.exit("la finestra è ridotta a icona: prima `dietro`")
+    if U.IsZoomed(h):  # ingrandita non ha il bordo superiore: la cornice da provare è quella normale
+        U.ShowWindow(h, 9)  # SW_RESTORE
+        time.sleep(0.4)
+    if misura:
+        U.SetWindowPos(h, W.HWND(0), 0, 0, misura[0], misura[1], 0x0002 | 0x0004 | 0x0010)  # SWP_NOMOVE, NOZORDER, NOACTIVATE
+        time.sleep(0.4)
+    r = W.RECT()
+    U.GetWindowRect(h, ctypes.byref(r))
+    dpi = U.GetDpiForWindow(h)
+    fino = fino * dpi // 96
+    w = r.right - r.left
+    xs = list(range(0, w, GRIGLIA_X))
+    if xs[-1] != w - 1:  # l'ultimo pixel: senza, il bordo destro e l'angolo si vedono o no secondo il DPI
+        xs.append(w - 1)
+    righe = []
+    for dy in range(0, fino, GRIGLIA_Y):
+        righe.append((dy, "".join(HT.get(colpo(h, r.left + dx, r.top + dy), "?") for dx in xs)))
+    return righe, (w, r.bottom - r.top, dpi)
+
+
+def cornice_bottoni(h, pid):
+    """Ingrandisci, ripristina, riduci e chiudi come messaggi della cornice: dove sta ogni bottone si legge
+    dal primo punto con quel codice di WM_NCHITTEST."""
+    r = W.RECT()
+    U.GetWindowRect(h, ctypes.byref(r))
+    posto = {}
+    for dy in range(0, 120 * U.GetDpiForWindow(h) // 96, 2):  # la barra del titolo e un po' più giù
+        for dx in range(0, r.right - r.left, 4):
+            c = colpo(h, r.left + dx, r.top + dy)
+            if c in (HTMINBUTTON, HTMAXBUTTON, HTCLOSE) and c not in posto:
+                posto[c] = (r.left + dx, r.top + dy)
+        if len(posto) == 3:
+            break
+    mancanti = [n for n, c in (("riduci", HTMINBUTTON), ("ingrandisci", HTMAXBUTTON), ("chiudi", HTCLOSE)) if c not in posto]
+    if mancanti:
+        print("non trovo i bottoni:", ", ".join(mancanti))
+        return False
+    ok = True
+
+    def premi(nome, codice):
+        x, y = posto[codice]
+        U.PostMessageW(h, WM_NCLBUTTONDOWN, codice, lp(x, y))
+        U.PostMessageW(h, WM_NCLBUTTONUP, codice, lp(x, y))
+        time.sleep(0.5)
+        print("%s: ingrandita %s, ridotta %s" % (nome, bool(U.IsZoomed(h)), bool(U.IsIconic(h))))
+    premi("ingrandisci", HTMAXBUTTON)
+    ok &= bool(U.IsZoomed(h))
+    premi("ripristina", HTMAXBUTTON)
+    ok &= not U.IsZoomed(h)
+    premi("riduci", HTMINBUTTON)
+    ok &= bool(U.IsIconic(h))
+    U.ShowWindow(h, 4)  # SW_SHOWNOACTIVATE: com'era, senza attivarla
+    time.sleep(0.4)
+    premi("chiudi", HTCLOSE)
+    fine = False
+    for _ in range(40):  # 4 s
+        if h not in [t[0] for t in finestre()]:  # la finestra provata, non ogni finestra del processo (un'altra, il menu)
+            fine = True
+            break
+        time.sleep(0.1)
+    print("dopo chiudi: la finestra %s" % ("è chiusa" if fine else "c'è ancora"))
+    return ok and fine
+
+
+def libero_s():
+    """Da quanti secondi il PC non riceve mouse né tastiera (GetLastInputInfo)."""
+    class LII(ctypes.Structure):
+        _fields_ = [("cbSize", W.UINT), ("dwTime", W.DWORD)]
+    l = LII()
+    l.cbSize = ctypes.sizeof(LII)
+    if not U.GetLastInputInfo(ctypes.byref(l)):
+        return 0  # se non si sa, il PC non è libero
+    return ((ctypes.windll.kernel32.GetTickCount() - l.dwTime) & 0xFFFFFFFF) / 1000
+
+
+def cornice(h, pid, p):
+    def valore(nome, n=1):
+        if nome not in p:
+            return None
+        i = p.index(nome)
+        v = p[i + 1:i + 1 + n]
+        if len(v) < n:
+            sys.exit(uso())
+        del p[i:i + 1 + n]
+        return v
+    salva, conf = valore("--salva"), valore("--confronta")
+    fino, misura = valore("--fino"), valore("--misura", 2)
+    righe, (w, hh, dpi) = cornice_griglia(h, int(fino[0]) if fino else GRIGLIA_FINO, tuple(int(v) for v in misura) if misura else (1200, 800))
+    nuovo = ["%d x %d dpi %d" % (w, hh, dpi)] + ["%3d %s" % (dy, t) for dy, t in righe]
+    print("\n".join(nuovo))
+    ok = True
+    if conf:  # prima di --salva: con lo stesso file si confronta con quello di prima
+        if not os.path.exists(conf[0]):
+            sys.exit("manca %s (si scrive con --salva)" % conf[0])
+        with open(conf[0], encoding="utf-8-sig") as f:
+            vecchio = f.read().rstrip("\n").split("\n")
+        if len(vecchio) != len(nuovo):
+            print("righe di numero diverso: prima %d, ora %d" % (len(vecchio), len(nuovo)))
+            ok = False
+        for i, (a, b) in enumerate(zip(vecchio, nuovo)):
+            if a != b:
+                print("riga %d diversa:\n  prima %s\n  ora   %s" % (i, a, b))
+                ok = False
+        if ok:
+            print("uguale a %s" % conf[0])
+    if salva:
+        with open(salva[0], "w", encoding="utf-8") as f:
+            f.write("\n".join(nuovo) + "\n")
+    if p and p != ["bottoni"]:
+        sys.exit(uso())
+    if p:
+        if libero_s() < PC_FERMO_S:
+            sys.exit("il PC è fermo da %.0f s (servono %d): i bottoni ingrandiscono e riducono la finestra" % (libero_s(), PC_FERMO_S))
+        ok &= cornice_bottoni(h, pid)
+    return ok
+
+
 def main():
     a = sys.argv[1:]
     hwnd = None
     if "--hwnd" in a:
         i = a.index("--hwnd")
+        if i + 1 >= len(a):
+            sys.exit(uso())
         hwnd = int(a[i + 1], 0)
+        del a[i:i + 2]
+    suffisso = None
+    if "--classe" in a:
+        i = a.index("--classe")
+        if i + 1 >= len(a):
+            sys.exit(uso())
+        suffisso = a[i + 1]
         del a[i:i + 2]
     if a and a[0] == "elenco":
         for h, pid, c in finestre():
@@ -232,10 +423,23 @@ def main():
     except ValueError:
         sys.exit("il primo argomento è il PID (`elenco` dice quelli aperti): niente nomi di exe, che prenderebbero anche le finestre di altri")
     cmd, p = a[1], a[2:]
-    h = finestra(pid, hwnd)
+    h = finestra(pid, hwnd, suffisso)
     ox, oy, cw, ch = origine(h)
     try:
-        if cmd == "misura":
+        if cmd == "cornice":
+            sys.exit(0 if cornice(h, pid, p) else 1)
+        elif cmd == "statistiche":  # il messaggio registrato (come "controlla" di finestre-prova.py), solo nelle build di prova
+            msg = U.RegisterWindowMessageW(classe(h) + ".statistiche")
+            log = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "build", "z-f-log.txt")
+            prima = os.path.getsize(log) if os.path.exists(log) else 0
+            U.PostMessageW(h, msg, 0, 0)
+            time.sleep(0.6)  # la riga arriva al file da un thread breve
+            if os.path.exists(log):
+                with open(log, "rb") as f:
+                    f.seek(prima)
+                    righe = [r for r in f.read().decode("utf-8", "replace").splitlines() if "F12 · " in r]
+                print("\n".join(r.split("  ", 1)[1] for r in righe) if righe else "nessuna riga: build senza ZF_DEV?")
+        elif cmd == "misura":
             print("area interna %d x %d, origine %d,%d nella finestra, dpi %d, classe %s" % (cw, ch, ox, oy, U.GetDpiForWindow(h), classe(h)))
         elif cmd == "dietro":  # ridotta a icona la finestra non ha area interna e PrintWindow non cattura niente
             if U.IsIconic(h):

@@ -13,6 +13,125 @@ Dalla 1.0.0-beta.11 ogni versione è divisa in tre parti, le stesse delle note d
 **Novità** (funzioni che prima non c'erano), **Ottimizzazioni** (ciò che c'era e ora funziona
 meglio o in modo diverso) e **Correzioni** (errori sistemati). Una parte senza voci si toglie.
 
+## 1.0.0-beta.15 (dicembre 2026)
+
+### Ottimizzazioni
+
+- **⚙ sta in fondo alla barra laterale, ▯ è il primo pulsante, e a barra chiusa resta una banda:**
+  le opzioni sono in basso a sinistra (come in ogni app della suite), con il pallino quando c'è una
+  versione nuova; nella barra del titolo ▯ viene per primo, poi i profili. Con la barra laterale
+  chiusa a sinistra resta una colonna stretta con ▯ in alto, i profili sotto e ⚙ in
+  fondo; schede, riga del percorso e lista cominciano dopo di lei, quindi le schede del primo
+  riquadro sono allineate a quelle degli altri anche a barra chiusa. Un clic sullo spazio vuoto
+  della colonna non fa niente.
+- **Il pulsante dei profili ha la ˅ sull'angolo dell'icona, che prende il colore d'accento con un
+  profilo in uso:** la ˅ che dice "si apre una tendina" stava dopo l'icona e dopo il nome, larga
+  quanto una riga, e con la barra chiusa si attaccava alla ← della riga del percorso. Ora è piccola,
+  nell'angolo in basso a destra dell'icona, e il pulsante è più stretto. L'icona colorata dice che un
+  profilo è in uso, come ☆ piena per una cartella tra i preferiti.
+- **La barra laterale arriva fino alla barra del titolo, e la riga del percorso comincia al suo
+  bordo:** prima la riga del percorso del primo riquadro passava sopra "Preferiti", ora sta nel
+  riquadro, allineata alla lista; la barra laterale libera tutta la colonna sotto ▯ e i profili.
+- **Nel menu su file e cartelle "Nuova cartella" e "Nuovo file" stanno dopo Proprietà:** prima di
+  "Altre opzioni…", in un gruppo loro, perché non riguardano la voce scelta ma la cartella aperta.
+- **Il menu dello sfondo non ha più "Mostra come icone/dettagli":** la vista si cambia dal suo
+  controllo nella barra di stato, con Ctrl+Shift+2…6 e con Ctrl+rotellina.
+- **La colonna Dimensione non riconta di continuo:** se un file cambiava nella cartella aperta,
+  ogni minuto [z]f contava di nuovo tutte le sottocartelle, e con cartelle grandi (un profilo
+  utente, un disco di dati) un core del processore restava al 100% anche a [z]f fermo. Ora la
+  rilettura per un file che cambia conta solo le cartelle nuove; i totali già contati si rinnovano
+  quando lo chiedi: F5, entrando di nuovo nella cartella, il tooltip.
+- **L'icona vicino all'orologio usa il codice comune della suite:** come il menu dei preferiti, ora è
+  del motore e non più di [z]f soltanto, così le altre app non la riscrivono. Non cambia niente
+  per chi la usa: stesso clic, stesso menu, stesso tempo di comparsa (15 ms) e stessa memoria (1,6 MB).
+
+### Correzioni
+
+- **Selezionare il testo con il mouse non si mescola più con il resto:** mentre si trascina la
+  selezione nel testo dell'anteprima, nella barra di una tabella Markdown o in una casella di testo,
+  la rotellina, il clic centrale e i tasti non fanno più niente (come con una scheda in mano); Esc
+  finisce il trascinamento.
+- **Dopo Esc su una selezione, il mouse non cambia ciò che è sotto finché non lo rilasci:** se premevi
+  Esc mentre trascinavi la selezione nel testo dell'anteprima o in una casella di testo, con il tasto
+  ancora giù tornavano subito l'evidenziazione sotto il mouse e i tooltip a metà gesto.
+- **Dopo una chiusura lenta, una finestra già chiusa non torna al prossimo avvio:** se una cartella
+  arrivava da fuori proprio mentre l'ultima finestra stava chiudendo, nel file delle schede poteva
+  restare anche quella finestra, e [z]f ne riapriva una in più.
+- **Se la scheda video si reimposta due volte di fila, la finestra torna alla GPU subito:** prima
+  poteva restare fino a cinque secondi sul disegno software (WARP), che disegna comunque ma è più
+  lento; un menu aperto non fa più ridisegnare la finestra a vuoto mentre aspetta di tornare alla GPU.
+- **Il tasto destro premuto durante un gesto non apre più un menu a gesto finito:** se premevi il
+  destro mentre trascinavi qualcosa (un rettangolo di selezione, una scheda, la selezione in una
+  casella) e lo rilasciavi dopo, si apriva il menu di ciò che stava sotto il mouse.
+- **Se «[z]f al posto di Explorer» non riesce a scrivere nel registro, l'avviso dice il codice
+  dell'errore** (come gli altri avvisi di errore).
+- **Le icone dei file hanno la misura giusta a una scala personalizzata:** con la scala dell'interfaccia
+  al 110% erano 18 px invece di 17, un arrotondamento diverso da quello di ogni altra misura. Alle
+  scale del 25% (100, 125, 150, 175, 200%) non cambia niente.
+- **Un crash raro alla chiusura di [z]f:** chiudendo il
+  processo principale mentre [z]f contava ancora la dimensione di una cartella grande (1 volta su 12
+  con `C:\Windows` chiuso dopo 1,5 s), Windows distruggeva la cache delle dimensioni mentre il suo
+  thread ci scriveva. Ora a fine programma il processo esce con `ExitProcess`, dopo aver salvato:
+  0 crash su 50 chiusure con la stessa prova (prima 4 su 30, e 1 su 12 la prima volta).
+- **Il controllo degli aggiornamenti non finisce più con «errore di rete 12030»:** una richiesta a cui
+  il server chiude la connessione prima di rispondere si ripete una volta con una connessione nuova.
+  Con un client a parte (`prove\winhttp-giri.cpp`) contro il server di prova l'errore usciva in 0,1–0,4
+  richieste su cento, con la ripetizione mai in 4000.
+- **L'icona vicino all'orologio non sparisce più se Windows è lento a prepararla:** all'accesso a
+  Windows l'area di notifica può non essere pronta; l'icona riprovava per un minuto e poi il
+  processo usciva, e l'icona mancava fino al prossimo accesso. Ora, finiti i tentativi, il processo
+  resta acceso (nessun uso del processore, circa 9 MB di memoria) e l'icona compare appena Explorer è pronto.
+  Aprire un preferito-file dal menu dell'icona fa gli stessi controlli di quando lo si apre dalla
+  barra laterale (stesso codice).
+- **In «Vai a» lo stesso testo e lo stesso Invio danno sempre lo stesso risultato:** incollando
+  `notepad C:\Windows\win.ini` e premendo subito Invio, o scrivendo una parola che è sia comando sia
+  cartella (`code`), il risultato dipendeva da chi arrivava prima, il controllo del comando o il tasto:
+  si apriva la prima cartella trovata. Ora Invio aspetta l'esito e poi lancia o apre (dopo un istante
+  compare un anello sulla voce; Esc annulla l'attesa; se il controllo non risponde, per esempio per un
+  server spento, dopo un secondo e mezzo si apre la voce scelta). Mentre si scrivono i parametri la
+  riga «Esegui:» resta al suo posto, senza sparire e ricomparire a ogni tasto.
+- **La memoria saliva a oltre 200 MB per qualche secondo:** contando la dimensione di una cartella
+  con un albero di sottocartelle molto profondo (migliaia di livelli) la visita teneva aperto un
+  handle e un buffer per ogni livello, circa 60 KB a livello. Ora ne tiene uno alla volta: in un
+  albero di 3000 livelli il picco passa da +199 a +0,3 MB, con gli stessi totali e la stessa
+  velocità.
+- **Una giunzione rinominata da fuori mentre è aperta:** se la sua destinazione stava nella stessa
+  cartella della giunzione, la lista passava alla destinazione invece di seguire il nome nuovo.
+- **Dopo un clic il tooltip non torna finché il mouse non passa a un'altra voce:** come in Windows;
+  prima tornava dopo un istante, anche con il mouse fermo sulla voce appena cliccata. Vale per ogni
+  tasto del mouse, anche nella barra del titolo.
+- **Quando un'azione non parte, [z]f lo dice:** con pochissime risorse di sistema aprire una cartella,
+  incollare, rinominare, copiare, aprire un file o l'anteprima non facevano niente e non dicevano
+  niente. Ora compare un avviso con il codice dell'errore, e l'anteprima non resta su «caricamento…».
+- **Un archivio zip che non si legge dice perché:** «non è un archivio zip valido», «archivio su più
+  dischi, non supportato», e così via, invece del solo codice.
+- **«Apri terminale qui» senza Windows Terminal:** non compare più la finestra d'errore di Windows, si
+  apre il prompt dei comandi; se non parte nemmeno quello, un avviso dice perché.
+- **La data dell'ultimo controllo degli aggiornamenti** è sempre `gg/mm/aaaa hh:mm`, con l'ora legale
+  di quel giorno (prima «oggi alle», «ieri alle», e un'ora di errore tra ottobre e novembre).
+- **Con un gesto in corso Esc lo annulla e il resto non fa niente:** vale anche per il trascinamento di
+  file o di un riquadro, per la presa di un bordo o di una colonna e per il clic ancora premuto su un
+  file (prima tasti, tasti laterali e clic destro agivano a metà gesto; ora anche Alt+F4 e Alt+Spazio non
+  fanno niente); la rotellina resta attiva solo durante il rettangolo di selezione.
+- **Cambiando scheda durante una rinomina il nome si conferma** invece di perdersi.
+- **Il menu «›» della riga del percorso non sostituisce più un altro menu** aperto nel frattempo.
+- **Un `schede.txt` che non si legge non viene più sovrascritto:** [z]f lo dice con un avviso e in
+  quella sessione non salva le schede, così la sessione di prima non va persa.
+- **Un clic attiva il riquadro** anche sullo spazio vuoto della sua fila di schede e con i tasti
+  laterali del mouse sopra la barra del titolo; non lo attivano i pulsanti ▯ e profili né la presa di un
+  bordo.
+- **In «Vai a» le cartelle recenti non raddoppiano** le visite e due finestre non si pestano il file.
+- **Un lavoro lungo (copia, rinomina, estrazione) risponde nel riquadro che l'ha chiesto,** anche se
+  intanto si è passati a un altro; le colonne dell'anteprima Markdown e i timer dell'anteprima non
+  si perdono più passando da un riquadro all'altro.
+- **In Dettagli, con la finestra o il riquadro stretti, le colonne che non ci stanno si nascondono**
+  (prima Destinazione, Attributi, Data creazione, Tipo…) e tornano quando c'è spazio, invece di
+  restare tagliate.
+- **Il bordo del trascinamento dei file e il contorno del cursore della lista sono di 1 px anche dal
+  200%** (prima 2 px); l'interruttore resta l'eccezione, spesso quanto la scala.
+- **La barra laterale non lascia un vuoto in fondo:** scorsa in fondo, se si toglie un preferito o si
+  ingrandisce la finestra, il contenuto torna a riempire lo spazio senza girare la rotellina.
+
 ## 1.0.0-beta.14 (dicembre 2026)
 
 ### Novità

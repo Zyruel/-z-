@@ -162,15 +162,10 @@ static bool profilesReadFile(std::vector<std::wstring>& lines) {
     return e == ERROR_FILE_NOT_FOUND || e == ERROR_PATH_NOT_FOUND;
 }
 
-// Lo stesso, riprovato SAVE_TRIES volte a SAVE_RETRY: dove serve il file e si può aspettare un
-// attimo (la scrittura, profilesMake; una finestra aperta con --profilo, sideFastRun)
+// Lo stesso, riprovato (readDataRetry): dove serve il file e si può aspettare un attimo (la scrittura,
+// profilesMake; una finestra aperta con --profilo, sideFastRun)
 static bool profilesReadRetry(std::vector<std::wstring>& lines) {
-    for (int t = 0; t < ui::SAVE_TRIES; t++) {
-        if (profilesReadFile(lines)) return true;
-        lines.clear();
-        if (t + 1 < ui::SAVE_TRIES) Sleep(ui::SAVE_RETRY);
-    }
-    return false;
+    return readDataRetry(L"profili.txt", lines, true);
 }
 
 // profili.txt è nella coda del thread di scrittura (con g_saveLock)
@@ -737,7 +732,7 @@ static void profMenuBuild(double t0, bool fromKeyboard) {
     for (const Profile& p : PF.v) {
         m.labels.push_back(p.name); // deque: l'indirizzo dell'etichetta resta
         menuAdd(m.labels.back().c_str(), M_PROFILE, true, L"");
-        if (profSame(p.name, A.profile)) m.items.back().icon = 3;
+        if (profSame(p.name, A.profile)) m.items.back().icon = MI_CHECK;
     }
     // Senza separatore: con molti profili il menu scorre voce per voce, alto un numero intero di voci (menuPlace)
     menuAdd(L"Crea profilo\x2026", M_PROFILE_NEW, true, L"");
@@ -888,7 +883,7 @@ static float profMenuItem(int i, float y, float k, float textEnd) {
     if (m.items[i].id == M_PROFILE_NEW) {
         if (!PM.naming) return textEnd;
         float in = floorf(m.pad * 0.5f);
-        drawField(PM.field, m.x + in, y, m.w - in * 2, m.ih, A.scale, L"Nome del profilo", k);
+        drawField(PM.field, m.x + in, y, m.w - in * 2, m.ih, L"Nome del profilo", k);
         return -1;
     }
     if (i != m.hot) return textEnd;
