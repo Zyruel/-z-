@@ -139,8 +139,8 @@ acceso, "Chiudi" che fa uscire il processo, il secondo `--icona` che esce, memor
   processo solo menu `launcherSpawn(…, &h)`). Con `--menu=` da Bash ha funzionato; dal clic dipende
   da chi ha l'ultimo input.
 - [ ] (Zyruel) Il doppio clic sull'icona non apre e richiude il menu, né ne apre due; un clic
-  sull'icona a menu aperto lo chiude e il rilascio non lo riapre (`g_menuLive` torna a 0 prima della
-  scelta). Con [z]f spento: un clic mentre il processo del menu sta partendo non ne avvia un secondo.
+  sull'icona a menu aperto lo chiude e il rilascio non lo riapre (dal 127 il motore tiene un menu per
+  volta, `g_popupOpen`, che torna a 0 prima della scelta). Con [z]f spento: un clic mentre il processo del menu sta partendo non ne avvia un secondo.
 - [ ] (Zyruel) "Chiudi" toglie l'icona e il processo esce (Gestione attività: nessun `z-f.exe
   --icona`); riavviata l'icona, la voce c'è di nuovo. Un secondo `--icona` con l'icona accesa non fa
   niente.
@@ -197,6 +197,9 @@ verso sinistra e in alto), 60 preferiti (scorrono con la rotellina), registro pu
   (Le prove dall'icona vera, che erano qui, sono nella sezione del prompt 056.)
 - [ ] (Zyruel) Un secondo schermo con scala diversa: il menu si apre con la scala dello schermo del
   clic e dentro la sua area di lavoro.
+- [ ] (Zyruel) Dal 127 il menu è quello del motore (`core/popup.cpp`): col mouse vero, un clic fuori
+  dal menu lo chiude (Claude l'ha provato con il messaggio alla finestra), il clic su una voce la
+  sceglie, e il clic sull'icona a menu aperto non lo riapre.
 
 ## "Vai a" esegue file e comandi (prompt 054, z-f-dev, dicembre 2026)
 

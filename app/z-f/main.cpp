@@ -261,9 +261,7 @@ static void winStartFailed(const WinStart& s, DWORD e, const wchar_t* fail) {
     workPost<WM_APP_STARTFAIL>(s.opener, new ProcStart{ s.opener, std::wstring(), std::wstring(), fail }, e);
 }
 
-static int menuWinRun(WinStart& s); // launcher.cpp: la finestra del menu del launcher, dalla creazione alla scelta
 static int winRun(WinStart& s) {
-    if (s.menu) return menuWinRun(s);
     winStateNew();
     A.startOptions = s.options;
     A.startNotice = s.notice;
@@ -598,10 +596,6 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
     }
     if (menuOnly) {
         g_gpuPref = GPU_WARP; // un menu piccolo: nessun driver da caricare
-        s.menu = s.menuOnly = true;
-        s.menuX = menuX;
-        s.menuY = menuY;
-        s.menuT0 = 0; // il processo: winAgeMs
         newWindow = true;
     }
     Forward fwd = newWindow ? FWD_NONE : forwardToRunning(s.start, s.select);
@@ -636,7 +630,6 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
     // prima del primo frame di D3D
     themeStart();
     winClassRegister(inst); // con la finestra figlia della swapchain (core/hybrid.cpp)
-    launcherRegister(inst);
     g_inst = inst;
 
     HDC sdc = GetDC(nullptr);
@@ -649,7 +642,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
     s.show = startShow();
 
     winCount();
-    int ret = winRun(s);
+    int ret = menuOnly ? launcherMenuOnly(menuX, menuY) : winRun(s); // solo menu: il menu a comparsa del motore, sul thread principale
     // Le altre finestre del processo: questa libera il suo stato (con l'ultima no: il processo
     // finisce) e si aspetta che finiscano, rispondendo ai messaggi che possono ancora arrivare a
     // questo thread

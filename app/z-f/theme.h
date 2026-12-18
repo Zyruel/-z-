@@ -97,9 +97,6 @@ constexpr int DS_REFILTER = 250;
 // campo del nome, FD_OK_WAIT per Apri/Salva (che entra nella cartella)
 constexpr int FD_POLL = 25, FD_WAIT_MAX = 3000, FD_SETTLE = 150;
 constexpr int FD_MSG_WAIT = 500, FD_OK_WAIT = 2000;
-// Il menu del launcher (launcher.cpp) aspetta i preferiti letti dal thread veloce al massimo così, come la
-// prima finestra (main.cpp): con il disco lento si apre senza, e le voci fisse bastano a chiuderlo
-constexpr int MENU_FAV_WAIT = 100;
 // L'icona nell'area di notifica (--icona, launcher.cpp) partita all'accesso a Windows può trovare l'area non
 // ancora pronta: se non si aggiunge, riprova ogni ICON_RETRY_MS, al massimo ICON_RETRY_MAX volte (poi esce)
 constexpr int ICON_RETRY_MS = 3000;

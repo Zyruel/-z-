@@ -176,18 +176,18 @@ Misurato (17/12/2026, `motore-minimo --prova-menu=N`, 100%): apertura 0,28 ms co
 frame con la ricerca 0,05–0,06 ms, anche col menu scorso in fondo (0,07), con 300 e con 10 000 voci.
 
 **Il menu a comparsa** (`core/popup.cpp`): una finestra senza bordo con solo un menu, sul suo thread, con
-il suo stato (`coreStateNew`) e il ciclo `loopStep`, nata da `menuWinRun` di
-`app/z-f/launcher.cpp`. L'app fa girare `popupMenuRun(PopupMenuReq&)` su un thread (`workStart`), uno
-per volta (il motore lo garantisce): la richiesta ha le voci (`PopupItem`), il punto
-dello schermo, la ricerca facoltativa, `animations` e `t0` (da quando si conta il primo frame); a
+il suo stato (`coreStateNew`) e il ciclo `loopStep`. L'app fa girare `popupMenuRun(PopupMenuReq&)` su un
+thread (`workStart`), uno per volta (il motore lo garantisce): la richiesta ha le voci (`PopupItem`), il
+punto dello schermo, la ricerca facoltativa, `animations` e `t0` (da quando si conta il primo frame); a
 finestra chiusa `chosen` ha l'`id` scelto e l'app lo esegue sul suo thread. Ogni app include
-`core/popup.cpp`, anche prima di usarlo: `menu.cpp` e `draw.cpp` ne chiamano le funzioni.
+`core/popup.cpp`, anche prima di usarlo: `menu.cpp` e `draw.cpp` ne chiamano le funzioni. In [z]f lo usa
+il launcher (`launcher.cpp`).
 - **Niente dell'app su quel thread:** i suoi puntatori `thread_local` sono nulli (in `ZF_DEV` uno stato
   che manca ferma il processo), quindi `UiState::popupWin` (con `menuWin`) fa saltare al motore i richiami
   `appFrameBegin`, `appFrameHold`, `appAnimating`, `appAnimEnd`, `appMenuOpened`, `appMenuQuery`,
   `appMenuKey`, `appMenuFrame`, `appMenuItemDraw`, `appItemIcon` e `appMenuExec`: la scelta passa da
   `popupChosen`, le icone da `popupItemIcon` (cartella, unità, file, spunta: più semplici delle regole
-  dell'elenco di un'app). Il launcher di [z]f lascia `popupWin` spento: non cambia.
+  dell'elenco di un'app).
 - **Grafica:** il device del processo (`devCurrent`) se c'è, se no un WARP creato per la finestra
   (`gdevCreate(true)`, non pubblicato, liberato da `gfxRelease`); nessun cambio di GPU né recupero:
   persa la scheda video il menu si chiude.
@@ -197,13 +197,11 @@ finestra chiusa `chosen` ha l'`id` scelto e l'app lo esegue sul suo thread. Ogni
   Ctrl+Maiusc+P, o dal menu della finestra), `--prova-popup` (con la finestra, e il device del processo) e
   `--solo-popup` (un processo che parte solo per il menu, WARP, come il launcher con [z]f spento); si
   chiude da sola dopo 0,6 s.
-- **Misurato** (18/12/2026, 175%, alternando le prove per avere lo stesso stato del PC), primo frame con
-  il processo che parte solo per il menu: launcher di [z]f (`z-f-dev --menu=300,300`) mediana 42,8 ms su 12
-  (33,6–71,5), menu a comparsa del motore 46,5 ms su 12 (35,8–52,3); la differenza è nel rumore, e quasi
-  tutto è la creazione del device WARP (14–44 ms su 50).
-- **Misurato** (stesso giorno), con il processo già acceso: 11–13 ms dalla richiesta (6 prove a PC fermo;
-  a PC occupato 18–43). Il launcher con il processo acceso (14–17 ms il 9/12/2026, vedi «Il launcher:
-  l'icona e il menu dei preferiti») non è stato rimisurato.
+- **Misurato** (18/12/2026, 175%, `motore-minimo --solo-popup`), primo frame con il processo che parte
+  solo per il menu: mediana 46,5 ms su 12 (35,8–52,3); quasi tutto è la creazione del device WARP
+  (14–44 ms su 50). Con il processo già acceso: 11–13 ms dalla richiesta (6 prove a PC fermo; a PC
+  occupato 18–43). Le misure del launcher di [z]f, che usa questo menu, sono in «Il launcher: l'icona e
+  il menu dei preferiti».
 
 **L'avviso a comparsa** (`popupNoticeShow`, in fondo a `core/popup.cpp`): una finestra con gli avvisi
 dell'app, fuori da ogni finestra dell'app, che non prende mai il fuoco né la tastiera (`WS_EX_NOACTIVATE`,
@@ -282,7 +280,7 @@ avviso e F12: se un file di `core/` usa qualcosa di [z]f, non compila.
 | `core/stats.cpp` | il pannello F12 (`drawStats`): le righe comuni (frame, messaggio più lento, vsync, risoluzione, memoria, GDI, avvio, passaggio WARP → GPU) e le colonne; le righe dell'app con `appStatsRows` (`StatsRows`), in tre punti (`STATS_TOP`, `STATS_MIDDLE`, `STATS_STARTUP`); F12 con `statsToggle`, che azzera i peggiori (quelli di [z]f in `appStatsReset`, `render.cpp`); `statsCovers`, il punto sotto il pannello (in [z]f `statsAt`, `input.cpp`, che con menu, opzioni o "Vai a" aperti dà false) |
 | `core/graph.cpp` | il grafico degli ultimi secondi: la storia dei campioni `GraphHist` (`graphInit`, `graphPush`, `graphAt`, `graphMax`), la scala `graphTop`, il disegno `graphDraw` con la primitiva `graphQuad` di `core/gfx.cpp`, il campione sotto il mouse `graphAgeAt`; il tooltip è `graphTip` in `core/tooltip.cpp` ("Grafico degli ultimi secondi" nel DESIGN comune). Dopo `core/draw.cpp`; [z]f non lo include |
 | `core/chrome.cpp` | la cornice comune: area non client (`chromeNcCalcSize`, `chromeNcHitTest`, che chiede all'app con `appTitleHit` se un punto della barra del titolo è suo), – □ × (`chromeSysRect`, `chromeSysExec`, `drawChromeSys`), menu di sistema (`chromeSysMenu`: `DefWindowProc` non lo apre, perché la barra del titolo per lui è area client), icona della finestra (`winIconSet`) |
-| `win-extra.h` | i campi di [z]f in una finestra da aprire (`WinStartExtra`: cartella, profilo, riavvio, menu del launcher…); prima di `core/windows.cpp` |
+| `win-extra.h` | i campi di [z]f in una finestra da aprire (`WinStartExtra`: cartella, profilo, riavvio, opzioni o avviso del launcher…); prima di `core/windows.cpp` |
 | `core/windows.cpp` | le finestre del processo: elenco (`winsEach`, `winsRemove`), le impostazioni passate alle altre (`winsShare`, `WM_APP_SETTINGS`, unite da `settingsMerge`), `WinStart` e il posto (`placeParse`, `placeText`, `winPlaceSet`, `winPutBehind`); le finestre per il riavvio (`winsSerialize`) e il messaggio alle altre del processo (`othersPost`) |
 | `core/settings.cpp` | la cartella dei dati (`zfDataPath`, da `ZF_ID`), la scrittura atomica in background (`saveDataAsync`), il tema (`themeStart`, `themeApply`), `impostazioni.txt`: le chiavi del motore (dimensione, carattere, tema, animazioni, barra laterale solo con `core/sidebar.cpp` incluso prima, aggiornamenti), le altre con `appSettingsText`/`appSettingsApply`; la dimensione del testo (`fontSizeStep`); le impostazioni da un'altra finestra (`settingsFromOther`, con `appSettingsOtherBefore`/`appSettingsOther`) |
 | `core/update.cpp` | aggiornamento automatico dalle Release di GitHub (WinHTTP, JSON, versioni, impronta e firma con CNG), scambio dell'exe, riavvio di tutte le finestre (`--riavvio`, `--finestra`; il resto lo aggiunge l'app con `appRestartSave`/`appRestartArgs`), icona di stato; nomi e tag da `id.h` (`ZF_NAME`, `ZF_FILE`, `ZF_TAG`) |
@@ -324,7 +322,7 @@ avviso e F12: se un file di `core/` usa qualcosa di [z]f, non compila.
 | `profiles.cpp` | profili: tutte le finestre, con riquadri, schede, anteprima e posto, salvate con un nome (`profili.txt`), apertura al posto delle finestre aperte o in finestre nuove, tendina nella barra del titolo (l'eliminazione con la conferma sul posto del motore: `profArmed`, id `CONFIRM_PROFILE`; una conferma rimasta da una tendina chiusa da fuori la toglie `profConfirmDrop`) |
 | `input.cpp` | tastiera, mouse, i messaggi della finestra che sono di [z]f (`appWndProc`, `appInput`, `appResized`, `appDpiChanged`) |
 | `main.cpp` | avvio, istanza unica, le finestre di [z]f (`winRun`); che cosa fa [z]f quando cambia il device (`appDeviceChanged`) |
-| `launcher.cpp` | il menu dei preferiti del launcher in una finestra sua (popup senza cornice), nel processo acceso o in un processo solo per il menu (`--menu=x,y`); la scelta e le sue azioni; in fondo il processo con la sola icona nell'area di notifica (`--icona`) |
+| `launcher.cpp` | il menu dei preferiti del launcher: le voci (`launcherBuild`, `launcherLook`) e la scelta con le sue azioni (`launcherAct`), nel menu a comparsa del motore (`core/popup.cpp`) su un thread suo, nel processo acceso o in un processo solo per il menu (`--menu=x,y`); in fondo il processo con la sola icona nell'area di notifica (`--icona`) |
 | `z-f.rc` / `z-f.ico` / `risorse.h` | risorse dell'exe: l'icona, disegnata da `strumenti\icona.py`; gli ID, in comune con `messaggi.h` |
 
 ## Misure e diagnostica
@@ -3102,34 +3100,31 @@ di comando.
     `updCleanRun` non cancella finché l'icona vive) e `exePath()` dà il nome dell'exe all'avvio,
     cioè il nuovo exe: un clic lancia il [z]f nuovo con l'icona di prima.
 
-- **Una finestra popup sul suo thread** (`launcher.cpp`, `menuWinRun`): `WS_POPUP`,
-  `WS_EX_TOOLWINDOW | WS_EX_TOPMOST` (niente pulsante nella barra delle applicazioni), classe
-  `z-f-menu` con `CS_DROPSHADOW`, angoli e bordo di Windows 11 via DWM (`menuWinFrame`). Come le altre
-  finestre ha il suo stato (`winStateNew`), la sua swapchain su una finestra figlia e `A.menuWin`; il
-  suo ciclo è `loopStep` (lo stesso di `winRun`, in `core/loop.cpp`).
-- **Si disegna con il menu che c'è:** `launcherBuild` riempie `A.menu` (`menuAdd`, `menuSep`,
-  `MENU_LAUNCHER`, un preferito è `M_LAUNCH_FAV` e il percorso sta in `PopupMenu::paths`);
-  `menuPlace` misura con `G.w`/`G.h` portati un momento all'area di lavoro dello schermo del clic, poi
-  la finestra prende la misura del pannello e `m.x = m.y = 0`. `render()` con `A.menuWin` salta
-  layout e anteprime e disegna solo `drawMenu` (il resto di un frame di una finestra normale è in
-  `appDrawWindow`).
-  - `A.rowH` si calcola con `rowHeightNow` (`core/ui.h`, la formula di `layout()`), dopo i
-    preferiti, perché il corpo del testo arriva con le impostazioni; `layout()` qui non gira e senza
-    `menuPlace` farebbe le voci alte zero.
-- **Chiusura:** `menuClose` posta `WM_CLOSE`; Esc, il clic fuori (il mouse è catturato),
-  `WM_ACTIVATE` inattivo e `WM_KILLFOCUS` la chiedono. Gli altri tasti del mouse e `WM_CONTEXTMENU`
-  non passano a `DefWindowProc`, che libererebbe la cattura.
-- **La scelta:** `appMenuExec` passa a `launcherExec`, che la ricorda in un `thread_local`
-  (`LaunchChoice`) e chiude. Si esegue **dopo la chiusura**, sullo stesso thread (`launcherAct`), che non
-  ha più niente da disegnare e può aspettare la shell o la finestra che risponde. Il processo non finisce
-  prima (`g_winCount`).
-- **I preferiti:** il menu non tocca il disco sul thread dell'interfaccia: li legge il thread veloce
-  della barra laterale (`sideStartFast`) e la finestra li aspetta al massimo `MENU_FAV_WAIT` (100 ms, come
-  la prima finestra), poi si apre con quelli che ci sono.
+- **La finestra è del motore:** il menu a comparsa di `core/popup.cpp` (`popupMenuRun`, «Il menu a
+  comparsa» più su: `WS_POPUP`, classe `z-f-popup` con `CS_DROPSHADOW`, angoli e bordo di Windows 11,
+  il posto dentro l'area di lavoro dello schermo del clic, Esc, clic fuori e perdita del fuoco). Gira
+  su un thread **senza lo stato di una finestra di [z]f** (`A` non c'è, `UI.popupWin`): le icone
+  (`popupItemIcon`) e la scelta (`popupChosen`) sono del motore.
+- **Le voci** (`launcherBuild`, `launcherMenuRun`): il thread legge da sé `preferiti.txt` (`readFavFile`)
+  e da `impostazioni.txt` `dimensione`, `carattere`, `animazioni` e `tema` (`launcherLook`, le stesse
+  chiavi di `settingsApply`), e costruisce una `PopupMenuReq`. Il tema lo mette solo il processo di
+  solo menu (`themeColors`): in un [z]f acceso i colori sono già quelli delle sue finestre.
+- **Un preferito** è un `PopupItem` con id `LID_FAV` più il suo posto in `LauncherMenu::favs`
+  (`launcherChoice` lo ritrova dall'id scelto) e icona `LICON_FILE` o `LICON_FOLDER`. Le icone sono le
+  semplici del motore: un file con l'icona sua la prende dal file, gli altri dal tipo. Un preferito-file
+  su un'unità di rete o ottica ha `slow` (`slowDriveType(pathDriveType(…, drivesList))`: solo i tipi
+  delle unità, niente volumi), che manda la sua icona sulla coda lenta.
+- **La scelta:** `popupMenuRun` torna a finestra chiusa e `req.chosen` è l'id; si esegue **sullo stesso
+  thread** (`launcherAct`), che non ha niente da disegnare e può aspettare la shell o la finestra che
+  risponde. Il processo non finisce prima (`g_winCount`, nel caso del thread nuovo).
+- **I preferiti si leggono prima della finestra,** sul thread del menu e senza un tetto d'attesa: con
+  un disco lentissimo il menu compare dopo la lettura.
 - **Messaggi registrati** (`RegisterWindowMessageW(ZF_ID ...)`, in `wWinMain`):
   - `.menu` (lParam: x, y dello schermo, con segno) a una finestra del processo principale apre il
-    menu lì (`winOpenMenu`: un thread nuovo, che conta in `g_winCount` ma non tra le finestre di
-    `schede.txt`); un menu solo per volta nel processo (`g_menuLive`);
+    menu lì (`winOpenMenu`: un thread nuovo con `workStart`, che conta in `g_winCount` ma non tra le
+    finestre di `schede.txt`); un menu solo per volta nel processo lo garantisce il motore
+    (`popupMenuRun` torna 1 senza aprire niente se ce n'è già uno: il thread di una seconda richiesta
+    legge i preferiti e finisce);
   - `.launcher` (wParam `LA_NEW` o `LA_OPTIONS`) apre una finestra nuova, anche con le opzioni
     (`winOpenNew(..., options)`);
   - `.icona-chiudi` va alla finestra della classe dell'icona (`kIconClass`).
@@ -3148,16 +3143,17 @@ di comando.
   sempre.
 - **Solo menu** (`--menu=x,y`, `wWinMain`): se un [z]f è acceso gli spedisce `.menu` e finisce
   (circa 48 ms il processo che spedisce); se no, `g_gpuPref = GPU_WARP`, nessuna finestra normale,
-  un solo thread. Il processo finisce con la finestra del menu (`g_winCount`).
-- **Misurato** (9/12/2026, `z-f-dev.exe`, WARP, PC fermo, voce del registro "menu del launcher:
-  primo frame", 15 preferiti):
-  - processo spento, dall'avvio del processo al primo frame: 40–50 ms (mediana 41,8 su 5; con la cache
-    fredda, 58 e 77 ms); con [z]f acceso 14–17 ms dall'arrivo del messaggio, più i circa 48 ms del
-    processo che lo spedisce;
-  - memoria del processo solo menu (`prove\memoria.ps1`): working set 34,5 MB, privata 20,3 MB, GPU 0,
-    29 thread (quelli di WARP), 437 handle; una finestra normale sulla GPU, per confronto: 88 MB,
-    141,5 MB, 86 MB sulla GPU, 77 thread;
-  - il frame di una finestra normale: 0,09 ms, contenuto a 46 ms (`prove\avvio.bat`).
+  e il menu gira sul thread principale (`launcherMenuOnly`, al posto di `winRun`; il device è un WARP
+  creato dal motore, `popupGfx`). Il processo finisce con il menu.
+- **Misurato** (18/12/2026, `z-f-dev.exe`, 175%, PC fermo, 20 preferiti, voce del registro «menu a
+  comparsa: primo frame»):
+  - processo spento (`--menu=300,300`): mediana 44,5 ms su 12 (37,0–95,7, il primo a freddo), in tre giri
+    di 8 44,5 · 42,9 · 44,3; quasi tutto è il WARP. Leggere `impostazioni.txt`, `preferiti.txt` e i tipi
+    delle unità costa 0,35 ms;
+  - [z]f acceso (`--principale`, il menu chiesto a lui con `.menu`): 14,6 ms su 10 (13,7–14,8), più i
+    circa 48 ms del processo che spedisce il messaggio;
+  - la finestra a 100% misura 150 × 548 px.
+- **Non misurata:** la memoria del processo solo menu (`prove\memoria.ps1`), in `prove\da-verificare.md`.
 - **Da guardare con Zyruel a schermo:** `prove\solo-zyruel.md`, "Il menu del launcher".
 
 ## Operazioni sui file e annulla

@@ -36,9 +36,7 @@ enum MenuId { M_OPEN = 1, M_OPENWITH, M_CUT, M_COPY, M_PASTE, M_COPYPATH, M_RENA
               M_COLFILTER = M_COLUMN_END, // voce del menu del filtro di una colonna (PopupMenu::vals dice quale valore)
               M_GROUP_MENU,  // "Raggruppa per…" nel menu delle colonne: apre il menu dei gruppi
               M_GROUP,       // menu dei gruppi: M_GROUP + COL_* raggruppa per quella colonna, M_GROUP + COL_NAME nessun gruppo (thumbs.cpp)
-              M_GROUP_END = M_GROUP + COL_COUNT,
-              // Il menu del launcher (launcher.cpp): un preferito (PopupMenu::paths dice quale), e le voci fisse
-              M_LAUNCH_FAV, M_LAUNCH_NEW, M_LAUNCH_OPTIONS, M_LAUNCH_QUIT };
+              M_GROUP_END = M_GROUP + COL_COUNT };
 
 // "Questo PC" per la shell: è una cartella virtuale, la si raggiunge col suo CLSID
 static const wchar_t kThisPc[] = L"::{20D04FE0-3AEA-1069-A2D8-08002B30309D}";
@@ -46,10 +44,9 @@ static const wchar_t kThisPc[] = L"::{20D04FE0-3AEA-1069-A2D8-08002B30309D}";
 // I tipi del menu nostro (PopupMenu::kind; il menu è in core/ui.h, i campi di [z]f in menu-extra.h).
 // TEXT: il testo dell'anteprima; HEADER: le colonne, dall'intestazione; FILTER: il filtro di una
 // colonna (target); GROUP: "Raggruppa per…"; POS: la posizione dell'anteprima, da non confondere con
-// PopupMenu::preview (un menu aperto nell'anteprima); PROFILE: la tendina dei profili (profiles.cpp);
-// LAUNCHER: il menu dei preferiti dell'icona, in una finestra sua (launcher.cpp)
+// PopupMenu::preview (un menu aperto nell'anteprima); PROFILE: la tendina dei profili (profiles.cpp)
 enum { MENU_LIST, MENU_SIDE, MENU_TAB, MENU_CRUMB, MENU_DROP, MENU_VIEW, MENU_PREVIEW_POS, MENU_HEADER, MENU_FILTER, MENU_GROUP, MENU_TEXT,
-       MENU_PROFILE, MENU_LAUNCHER };
+       MENU_PROFILE };
 // Gli id della conferma sul posto (UI.confirm, core/draw.cpp), una per finestra: il cestino del
 // preferito i è CONFIRM_FAV + i, l'eliminazione del profilo i CONFIRM_PROFILE + i. A gruppi, perché il
 // preferito 2 non si mostri armato quando lo è il profilo 2 (la barra laterale si disegna sotto la tendina)
@@ -734,14 +731,13 @@ static void thumbsPreviewIdle();                     // thumbs.cpp: l'anteprima 
 static void thumbsBeginFrame();                      // thumbs.cpp: una volta per frame, prima dei riquadri
 static void thPaneClosed(uint32_t paneId);           // thumbs.cpp: un riquadro si chiude: i suoi client di miniature se ne vanno
 static void winOpenNew(const std::wstring& path, const std::wstring& select = std::wstring(), const RECT* place = nullptr, bool thisPc = false, bool options = false); // main.cpp: un'altra finestra nello stesso processo (thisPc: path vuoto vuol dire Questo PC, non la cartella utente; options: col pannello delle opzioni aperto)
-static void launcherRegister(HINSTANCE inst);        // launcher.cpp: la classe della finestra del menu, una volta per processo (wWinMain)
-static void launcherExec(int i);                    // launcher.cpp: la voce i del menu del launcher scelta: la ricorda e chiude il menu
+static int launcherMenuOnly(int x, int y);          // launcher.cpp: il menu del launcher a (x, y) dello schermo nel processo partito solo per lui (--menu=), sul thread principale, fino alla scelta eseguita; 0 se è vissuto, 1 se non è partito
 static bool launcherPostMsg(UINT msg, WPARAM wp, LPARAM lp); // launcher.cpp: un messaggio registrato (g_msgMenu, g_msgLaunch) alla finestra del processo principale; false se non c'è o non risponde
 static int iconRun(HINSTANCE inst);              // launcher.cpp: il processo con la sola icona (--icona), da wWinMain; 0 se ha vissuto, 1 se non è partito
 static bool iconStart();                         // launcher.cpp: avvia il processo dell'icona e aspetta che compaia (false se non parte); solo da un thread
 static void iconStop();                          // launcher.cpp: manda "Chiudi" al processo dell'icona, se c'è, e aspetta che finisca; solo da un thread
 static void launcherCommand(int action);            // launcher.cpp: un comando del menu del launcher arrivato a una finestra del processo principale (LA_*)
-static void winOpenMenu(int x, int y);               // launcher.cpp: il menu del launcher in una finestra sua, in questo processo, a (x, y) dello schermo
+static void winOpenMenu(int x, int y);               // launcher.cpp: il menu del launcher (menu a comparsa del motore, su un thread suo) in questo processo, a (x, y) dello schermo
 static void restartOpenRest();                       // main.cpp: dopo un aggiornamento, un crash o con un profilo, le altre finestre (A.restartRest)
 static void winOpenPlaced(const std::wstring& place, std::vector<std::wstring> lines, HWND behind); // main.cpp: una finestra nuova al suo posto, con le schede da riaprire (un profilo), sotto behind
 static void sessionTouch();                          // tabs.cpp: schede o posto cambiati, schede.txt poco dopo

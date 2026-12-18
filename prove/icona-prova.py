@@ -10,7 +10,8 @@ Uso (da Bash, nella cartella del progetto; prima prove\\libero.ps1: il menu pren
   python -I -X utf8 prove/icona-prova.py taskbar        TaskbarCreated (Explorer riavviato)
 X e Y sono le coordinate dello schermo dove si apre il menu. Il risultato si legge dall'elenco dei
 processi (con [z]f spento un solo z-f-dev.exe --menu= in più, anche con più clic) e da build\\z-f-log.txt
-("menu del launcher: primo frame", codice 0 processo solo menu, 1 menu nel [z]f acceso).
+("menu a comparsa: primo frame", codice 0 processo solo menu, 1 menu nel [z]f acceso; la finestra del
+menu ha la classe z-f-dev-popup).
 """
 import ctypes, sys
 from ctypes import wintypes

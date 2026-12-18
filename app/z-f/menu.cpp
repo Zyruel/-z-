@@ -22,8 +22,10 @@ static void appMenuOpened() {
     m.forPath = m.preview && A.cur ? A.cur->path : L""; // il percorso: una rilettura della cartella cambia il Listing
     A.hover = A.groupHover = -1;
 }
+// Il testo della ricerca di un menu è cambiato: nessun menu di [z]f ha la casella di ricerca
+static void appMenuQuery() {}
 // La tendina dei profili ha una parte sua: i glifi della voce attiva, la casella del nome, i tasti
-// (profiles.cpp). Il menu del launcher non ne ha
+// (profiles.cpp)
 static void appMenuFrame(double dt) { if (A.menu.kind == MENU_PROFILE) profMenuFade(dt); }
 static float appMenuItemDraw(int i, float y, float k, float textEnd, bool over) {
     const PopupMenu& m = A.menu;
@@ -546,7 +548,6 @@ static void menuRun(int id, const CmdCtx& c) {
 static void appMenuExec(int i) {
     PopupMenu& m = A.menu;
     if (m.kind == MENU_PROFILE) { profMenuExec(i); return; } // voce, glifi e casella del nome: profiles.cpp
-    if (m.kind == MENU_LAUNCHER) { launcherExec(i); return; } // la scelta si esegue a finestra chiusa: launcher.cpp
     if (m.items[i].keep) { // voce a spunta: cambia e il menu resta, con la voce attiva
         m.hot = i;
         if (m.kind == MENU_FILTER) menuFilterToggle(i);

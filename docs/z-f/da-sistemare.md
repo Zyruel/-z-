@@ -14,6 +14,15 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
 
 ## Da decidere
 
+- [ ] **Il launcher con il menu del motore: 2 ms in più a processo spento, e nessun tetto alla
+  lettura dei preferiti** (prompt 127, `/controllo`, 18/12/2026). A processo spento il primo frame è
+  44,5 ms contro 42 di prima (tre giri alternati di 8: 44,5 · 42,9 · 44,3 contro 40,5 · 42,1 · 42,4);
+  a [z]f acceso 14,6 contro 15,1. Leggere i file costa 0,35 ms: il resto non è misurato (Deduzione:
+  la finestra parte dopo la lettura, prima partiva insieme). Inoltre `preferiti.txt` e
+  `impostazioni.txt` si leggono prima della finestra e senza il tetto di 100 ms (`MENU_FAV_WAIT`) che
+  c'era: con APPDATA su un disco lentissimo il menu compare in ritardo (nessuna misura). Strade:
+  tenere così (la differenza è nel rumore), o far partire la finestra insieme alla lettura (serve un
+  cambio in `core/popup.cpp`, `dev-core`).
 - [ ] **La misura delle icone della shell si arrotonda al più vicino, non con `px()`**
   (`iconSetScaled`, `core/icons.cpp`; controllo del prompt 084, il 10/12; il codice c'era già in
   [z]f). `lroundf(LIST_ICON * scala)` è un secondo arrotondamento fuori da `px()`, scritto solo nel
@@ -22,6 +31,30 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
   strade: `px(ui::LIST_ICON)`, o l'eccezione scritta in DESIGN §3 e nella lista di `/controllo`.
 
 ## Da correggere
+
+- [ ] **Dal 127: la skill `/prova` ha ancora i nomi del vecchio menu del launcher**
+  (`.claude/skills/prova/SKILL.md`, righe 272 e 703–708; non toccata da una sessione di un ramo di
+  area). La classe della finestra del menu è `z-f-dev-popup` (era `z-f-dev-menu`) e la riga del
+  registro «menu a comparsa: primo frame» (era «menu del launcher: primo frame»; codice 0 il processo
+  solo menu, 1 un [z]f acceso, 14–15 ms acceso e circa 45 ms spento); gli errori di partenza sono
+  «menu a comparsa: non parte (finestra|Direct3D)» e «menu del launcher: non parte (thread)». Da
+  correggere su `dev`.
+- [ ] **Dal 127: le quattro chiavi del menu si leggono due volte** (`launcherLook` in `launcher.cpp` e
+  `settingsApply` in `core/settings.cpp`: `dimensione`, `carattere`, `animazioni`, `tema`): il thread
+  del menu non ha lo stato di una finestra dove applicarle. Nasce in `dev-core` una lettura sola
+  (per esempio `settingsLook(righe)` che dà carattere, corpo, animazioni e tema, usata da
+  `settingsApply` e da un'app che apre un menu a comparsa), e `launcherLook` si riduce a una chiamata.
+  Lo stesso per `onClipSet` (`input.cpp`): non può chiamare `menuClipRestore` (è della casella del
+  menu, `UI.menu.field`); ripristinano il testo tagliato, con le stesse righe, anche le caselle di
+  "Vai a", delle opzioni e della rinomina, e il motore potrebbe dare `clipRestoreField(TextField&,
+  const ClipSet&)` a tutte e due.
+- [ ] **Dal 127, tre cose del motore da guardare in `dev-core`** (`/controllo`, non toccate da questo
+  ramo): il commento in testa a `core/popup.cpp` (riga 4) nomina ancora `menuWinRun`, che non c'è più;
+  `popupRegister` registra anche l'avviso a comparsa, quindi [z]f lo linka senza usarlo (il costo in
+  byte di `z-f.exe` non è misurato); nel processo solo menu un tema scelto a mano, diverso da quello di
+  Windows, cambia i colori con `themeColors` ma non il pennello di fondo della classe della figlia
+  della swapchain (`themeApply` lo fa), forse un lampo prima del primo frame (non provato: in
+  `prove/da-verificare.md`).
 
 - [ ] **⚙ resta evidenziato dietro il pannello delle opzioni o un menu**
   (`/controllo` del 117, 17/12/2026: `sidebarOptionsHover` in `input.cpp`). Con il mouse su ⚙ e il
@@ -57,15 +90,13 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
   - `iconStart` (`launcher.cpp`) conta i giri da 10 ms invece del tempo: con `Sleep(10)` a passi di
     15,6 ms aspetta circa 4,7 s invece di `ICON_WAIT_MS`; da fare come `forwardToRunning`
     (`GetTickCount64` e un passo in `theme.h`);
-  - `menuWinRun` rifà `firstWait` (`core/avvio.cpp`) a mano, con `MENU_FAV_WAIT` uguale a
-    `FIRST_WAIT`: usare `firstWait`;
   - i commenti di `launcherPostMsg` e `iconMenu` dicono che con una finestra che non risponde si
     ripiega sul processo di solo menu, ma `PostMessageW` riesce anche verso una finestra ferma: il
     menu compare in ritardo. Correggere i commenti, o `SendMessageTimeout`;
   - l'ombra del menu è quella di Windows (`CS_DROPSHADOW`), DESIGN §7 dice quella di `drawPanel`:
     allineare il DESIGN o il codice (dubbio);
-  - `ICON_CALLBACK = WM_APP + 1` fuori da `messaggi.h`; il codice d'icona 4 usato come "è un file"
-    in `launcherExec`; il ramo `LCH_FILE` di `launcherAct` che ripete `favOpenRun` (dubbi).
+  - `ICON_CALLBACK = WM_APP + 1` fuori da `messaggi.h`; il ramo `LCH_FILE` di `launcherAct` che
+    ripete `favOpenRun` (dubbi).
 - [ ] **Piccole cose dal controllo del rilascio 1.0.0-beta.14** (c'erano già nella 1.0.0-beta.13,
   spostate nel motore o nell'app; dubbi):
   - numeri fuori da `theme.h`: l'attesa del vsync (100) e i passi dell'animazione (50, 16,7) in
@@ -157,7 +188,7 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
   `/controllo tutto` del 068: `core/gfx.cpp` passa "z-f" come nome della sorgente a `D3DCompile`, e
   `core/gfx.cpp` e `core/text.cpp` hanno ancora l'intestazione "[z]f — …" (con il prompt 078).
 - [ ] **`prove\finestre.ps1` non vede il menu del launcher né il DPI** (prompt 067): la finestra
-  `z-f-dev-menu` risulta "(senza finestra)", e per sapere la scala di ogni finestra è servito uno
+  `z-f-dev-popup` risulta "(senza finestra)", e per sapere la scala di ogni finestra è servito uno
   script scritto sul momento (`EnumWindows` con thread, classe, `GetDpiForWindow` e rettangolo, il
   processo reso DPI-aware). Da fare: in `finestre.ps1` le finestre senza titolo e la colonna DPI.
 - [ ] **Riquadro stretto in Dettagli: le colonne che non ci stanno si nascondono da sole** (deciso
@@ -296,7 +327,7 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
 - [ ] **Coerenza e pulizia dal `/controllo tutto` del 068** (10/12, verificati sul codice; elenco
   con le righe in `build\controllo-codice.md`):
   - tempi scritti come numeri invece che in `theme.h`: 100 ms del vsync (`core/loop.cpp`, due volte),
-    100 ms delle prime letture (`main.cpp:557`, uguale a `MENU_FAV_WAIT`), 50 e 16,7 di `dt`
+    100 ms delle prime letture (`main.cpp:557`), 50 e 16,7 di `dt`
     (`core/loop.cpp:81`), `Sleep(16)` (`core/hybrid.cpp:66`), passo di 10 ms (`launcher.cpp:383`),
     `STALE_MS`/`ASK_AGAIN_MS` (`goto.cpp`), `kThUploadMs` (`thumbs.cpp`); numeri visivi: `w * 0.6f`
     (`options.cpp:621`), minimo 2 px dello spinner (`core/draw.cpp`), tolleranza 2 px

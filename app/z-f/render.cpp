@@ -9,7 +9,6 @@ static void appAnimEnd() { A.scrollY = A.scrollTarget; } // GPU persa: lo scorri
 static bool appFrameHold() { return g_inPane; }
 static void appFrameBegin(double dt) {
     A.scrollY = approach(A.scrollY, A.scrollTarget, dt, ui::TAU_SCROLL, 0.5f); // senza animazioni: subito
-    if (A.menuWin) return; // il menu del launcher non ha lista né anteprima
     layout();
     clampScroll();
     previewSync(); // la voce sotto il cursore è cambiata: si chiede l'anteprima (su un thread)
@@ -557,7 +556,7 @@ static void appStatsRows(StatsRows& s, int part) {
 }
 
 // Il contenuto della finestra di [z]f: riquadri, barra laterale, cornice, pannello F12 e pannelli sovrapposti,
-// dal fondo già pulito e dai quad già mappati (render). Il menu del launcher non lo disegna (A.menuWin)
+// dal fondo già pulito e dai quad già mappati (render)
 static void appDrawWindow(double dt, double now) {
     thumbsBeginFrame(); // risultati arrivati e potature delle miniature: della finestra, una volta per frame
     panesDraw(dt, now); // i riquadri non attivi, poi quello attivo (panes.cpp, paneDraw)

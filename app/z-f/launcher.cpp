@@ -1,76 +1,98 @@
-// [z]f — il launcher: il menu dei preferiti dell'icona nell'area di notifica, in una finestra sua
-// (DESIGN §7, "Launcher"). La finestra è un popup senza cornice che disegna solo il pannello C_MENU
-// (drawMenu, lo stesso del menu contestuale), sul suo thread come le altre finestre del processo
-// (main.cpp). Si apre in due modi: in un [z]f acceso con un messaggio registrato (g_msgMenu, che
-// l'icona manda alla finestra del processo principale), o in un processo nuovo che parte solo per il
-// menu (--menu=x,y, con WARP, senza altre finestre: wWinMain). La scelta si esegue a finestra chiusa,
-// su questo thread: cartelle, nuova finestra e opzioni vanno a una finestra di un [z]f acceso, o a un
-// [z]f normale avviato qui (il processo del menu non diventa il principale: parte con WARP, e il
-// principale ha l'avvio grafico ibrido). Questo file sta dopo main.cpp: usa le sue finestre. In fondo,
-// il processo dell'icona nell'area di notifica (--icona, iconRun), che apre il menu in uno di questi due modi.
+// [z]f — il launcher: il menu dei preferiti dell'icona nell'area di notifica, nel menu a comparsa del
+// motore (core/popup.cpp, DESIGN §7, "Launcher"). La finestra, il pannello C_MENU, la tastiera, la
+// chiusura e il posto sullo schermo sono del motore: qui ci sono le voci (i preferiti, le fisse) e la
+// scelta. Il menu gira su un thread senza lo stato di una finestra di [z]f (popupMenuRun): legge da sé
+// preferiti.txt e impostazioni.txt, e la scelta si esegue a finestra chiusa, sullo stesso thread. Si apre
+// in due modi: in un [z]f acceso con un messaggio registrato (g_msgMenu, che l'icona manda alla finestra
+// del processo principale: un thread nuovo, winOpenMenu), o in un processo nuovo che parte solo per il
+// menu (--menu=x,y, senza altre finestre: wWinMain, sul thread principale). Cartelle, nuova finestra e
+// opzioni vanno a una finestra di un [z]f acceso, o a un [z]f normale avviato qui (il processo del menu
+// non diventa il principale: il principale ha l'avvio grafico ibrido). Questo file sta dopo main.cpp: usa
+// le sue finestre. In fondo, il processo dell'icona nell'area di notifica (--icona, iconRun), che apre il
+// menu in uno di questi due modi.
 
-static const wchar_t kMenuClass[] = ZF_ID L"-menu";
 static const wchar_t kIconClass[] = ZF_ID L"-icona"; // la finestra del processo dell'icona (--icona)
-
-// Un menu per volta nel processo: l'icona premuta mentre il menu è aperto lo chiude (il clic fuori lo
-// prende il menu), non ne apre un secondo
-static volatile LONG g_menuLive = 0;
 
 // Cosa si è scelto, da eseguire a finestra chiusa (launcherAct)
 enum { LCH_NONE, LCH_FOLDER, LCH_FILE, LCH_NEW, LCH_OPTIONS, LCH_QUIT };
 struct LaunchChoice { int kind = LCH_NONE; std::wstring path; };
-static thread_local LaunchChoice t_choice;
+
+// Gli id delle voci del menu a comparsa (PopupItem::id, che popupMenuRun dà alla scelta): le fisse, e un
+// preferito è LID_FAV più il suo posto in LauncherMenu::favs
+enum { LID_NEW = 1, LID_OPTIONS, LID_QUIT, LID_FAV = 100 };
+// I codici di PopupItem::icon che servono qui (i nomi del motore non ci sono: come MenuItem::icon)
+enum { LICON_FOLDER = 1, LICON_FILE = 4 };
+
+// La richiesta al menu e i preferiti da cui sono nate le voci (la scelta li ritrova per id)
+struct LauncherMenu {
+    PopupMenuReq req;
+    std::vector<SideItem> favs;
+};
 
 // --- le voci -----------------------------------------------------------------------------------
 
-// I preferiti nell'ordine della barra laterale, con l'icona e il nome che hanno lì (un file con la sua
-// icona, una cartella la cartella), poi le voci fisse. Il testo vive in PopupMenu::labels, il percorso
-// in PopupMenu::paths (stesso indice delle voci). La scorciatoia non si mostra: qui non vale
-static void launcherBuild() {
-    PopupMenu& m = A.menu;
-    m.items.clear();
-    m.labels.clear();
-    m.paths.clear();
-    m.vals.clear();
-    m.kind = MENU_LAUNCHER;
-    m.target = -1;
-    m.hot = -1;
-    m.background = false;
-    m.screenPt = POINT{};
-    auto add = [&](const wchar_t* label, int id, int icon, const std::wstring& path) {
-        menuAdd(label, id, true, L"");
-        m.items.back().icon = icon;
-        m.paths.resize(m.items.size()); // i separatori non hanno percorso, ma tengono il posto
-        m.paths.back() = path;
-    };
-    for (const SideItem& f : A.favs) {
-        m.labels.push_back(f.label.empty() ? folderTitle(f.path) : f.label);
-        add(m.labels.back().c_str(), M_LAUNCH_FAV, f.file ? 4 : 1, f.path);
+// Il carattere, le animazioni e il tema come li dice impostazioni.txt (le chiavi di settingsApply,
+// core/settings.cpp: il menu non ha lo stato di una finestra dove applicarle). Il tema lo mette solo il
+// processo di solo menu (theme): in un [z]f acceso i colori del processo sono già quelli delle sue finestre
+static void launcherLook(PopupMenuReq& req, bool theme) {
+    std::vector<std::wstring> lines;
+    readDataLines(L"impostazioni.txt", lines);
+    int themeKey = THEME_SYSTEM;
+    for (const std::wstring& l : lines) {
+        size_t eq = l.find(L'=');
+        if (eq == std::wstring::npos) continue;
+        std::wstring k = l.substr(0, eq), v = l.substr(eq + 1);
+        if (k == L"dimensione") { int n = _wtoi(v.c_str()); if (n >= ui::FONT_MIN && n <= ui::FONT_MAX) req.fontPx = n; }
+        else if (k == L"carattere") { if (!v.empty() && v.size() < LF_FACESIZE) req.face = v; }
+        else if (k == L"animazioni") req.animations = v != L"0";
+        else if (k == L"tema") { for (int t = 0; t < THEME_COUNT; t++) if (v == kThemeKeys[t]) themeKey = t; }
     }
-    menuSep();
-    add(L"Nuova finestra", M_LAUNCH_NEW, 0, L"");
-    add(L"Opzioni\x2026", M_LAUNCH_OPTIONS, 0, L"");
-    menuSep();
-    add(L"Chiudi", M_LAUNCH_QUIT, 0, L"");
+    if (theme) themeColors(themeKey == THEME_LIGHT || (themeKey == THEME_SYSTEM && themeSystemLight()));
 }
 
-// La voce i è stata scelta (clic, Invio): si ricorda cosa e il menu si chiude. Il resto (aprire la
-// cartella, il file) lo fa launcherAct, a finestra chiusa
-static void launcherExec(int i) {
-    PopupMenu& m = A.menu;
-    LaunchChoice& c = t_choice;
-    switch (m.items[i].id) {
-    case M_LAUNCH_FAV:
-        c.path = m.paths[i];
-        // Un file con la sua app; uno zip, come la barra laterale (favPlain), si apre come una cartella
-        c.kind = m.items[i].icon == 4 && !zipNameEnd(c.path, c.path.size()) ? LCH_FILE : LCH_FOLDER;
-        break;
-    case M_LAUNCH_NEW:     c.kind = LCH_NEW; break;
-    case M_LAUNCH_OPTIONS: c.kind = LCH_OPTIONS; break;
-    case M_LAUNCH_QUIT:    c.kind = LCH_QUIT; break;
-    default: return;
+// I preferiti nell'ordine della barra laterale, con l'icona e il nome che hanno lì (un file con la sua
+// icona, una cartella la cartella), poi le voci fisse. La scorciatoia non si mostra: qui non vale. Un
+// preferito-file su un'unità di rete o ottica va sulla coda lenta delle icone (PopupItem::slow, che
+// il motore guarda solo per le icone con un percorso: la cartella ha quella generica)
+static void launcherBuild(LauncherMenu& lm) {
+    PopupMenuReq& req = lm.req;
+    std::vector<SideItem> drives;
+    drivesList(drives); // solo i tipi delle unità, senza leggere i volumi
+    readFavFile(lm.favs);
+    auto add = [&](const std::wstring& label, int id, int icon, const std::wstring& path, bool slow) {
+        PopupItem it;
+        it.label = label;
+        it.id = id;
+        it.icon = icon;
+        it.path = path;
+        it.slow = slow;
+        req.items.push_back(std::move(it));
+    };
+    for (size_t i = 0; i < lm.favs.size(); i++) {
+        const SideItem& f = lm.favs[i];
+        add(f.label, LID_FAV + (int)i, f.file ? LICON_FILE : LICON_FOLDER, f.path,
+            f.file && slowDriveType(pathDriveType(f.path, drives)));
     }
-    menuClose();
+    req.items.push_back(PopupItem()); // un separatore
+    add(L"Nuova finestra", LID_NEW, 0, L"", false);
+    add(L"Opzioni\x2026", LID_OPTIONS, 0, L"", false);
+    req.items.push_back(PopupItem());
+    add(L"Chiudi", LID_QUIT, 0, L"", false);
+}
+
+// L'id della voce scelta, come cosa fare. Un file con la sua app; uno zip, come la barra laterale
+// (favPlain), si apre come una cartella
+static LaunchChoice launcherChoice(int id, const std::vector<SideItem>& favs) {
+    LaunchChoice c;
+    if (id == LID_NEW) c.kind = LCH_NEW;
+    else if (id == LID_OPTIONS) c.kind = LCH_OPTIONS;
+    else if (id == LID_QUIT) c.kind = LCH_QUIT;
+    else if (id >= LID_FAV && id - LID_FAV < (int)favs.size()) {
+        const SideItem& f = favs[(size_t)(id - LID_FAV)];
+        c.path = f.path;
+        c.kind = f.file && !zipNameEnd(f.path, f.path.size()) ? LCH_FILE : LCH_FOLDER;
+    }
+    return c;
 }
 
 // --- la scelta ---------------------------------------------------------------------------------
@@ -163,198 +185,47 @@ static void launcherAct(LaunchChoice c) {
     launcherSpawn(quoteArg(c.path));
 }
 
-// --- la finestra -------------------------------------------------------------------------------
+// --- il menu ------------------------------------------------------------------------------------
 
-// Angoli arrotondati e niente bordo di Windows 11 (il contorno è quello del pannello, drawPanel); le
-// altre versioni di Windows ignorano gli attributi
-static void menuWinFrame(HWND hwnd) {
-    HMODULE dwm = GetModuleHandleW(L"dwmapi.dll"); // già caricata da themeWindow
-    typedef HRESULT(WINAPI * PFN)(HWND, DWORD, LPCVOID, DWORD);
-    PFN set = dwm ? (PFN)GetProcAddress(dwm, "DwmSetWindowAttribute") : nullptr;
-    if (!set) return;
-    DWORD round = 2;           // DWMWA_WINDOW_CORNER_PREFERENCE = DWMWCP_ROUND
-    set(hwnd, 33, &round, sizeof(round));
-    DWORD none = 0xFFFFFFFE;   // DWMWA_BORDER_COLOR = DWMWA_COLOR_NONE
-    set(hwnd, 34, &none, sizeof(none));
-}
-
-// Mouse, tastiera e messaggi della finestra del menu: il resto (i risultati dei thread, le impostazioni
-// delle altre finestre) lo sanno già uiWndProc e appWndProc. Il mouse è catturato (WM_LBUTTONDOWN fuori dal menu lo
-// chiude, come i menu di Windows), la tastiera è del menu mentre ha il fuoco
-static LRESULT CALLBACK menuWinProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
-    if (msg >= WM_APP && msg <= WM_APP_LAST) { LRESULT r; return uiWndProc(hwnd, msg, wp, lp, &r) ? r : appWndProc(hwnd, msg, wp, lp); }
-    PopupMenu& m = A.menu;
-    switch (msg) {
-    case WM_NCCALCSIZE:
-        if (wp) return 0; // tutto client: il pannello riempie la finestra
-        break;
-    case WM_NCHITTEST:
-        return HTCLIENT;
-    case WM_ERASEBKGND:
-        return 1;
-    case WM_PAINT: {
-        PAINTSTRUCT ps;
-        BeginPaint(hwnd, &ps);
-        EndPaint(hwnd, &ps);
-        A.dirty = true;
-        return 0;
-    }
-    case WM_SETCURSOR:
-        SetCursor(LoadCursorW(nullptr, IDC_ARROW));
-        return TRUE;
-    case WM_SIZE:
-        if (A.viewWnd) MoveWindow(A.viewWnd, 0, 0, LOWORD(lp), HIWORD(lp), FALSE);
-        gfxResize(LOWORD(lp), HIWORD(lp));
-        A.dirty = true;
-        return 0;
-    case WM_MOUSEMOVE: {
-        if (!m.open) return 0;
-        int h = menuHit(GET_X_LPARAM(lp), GET_Y_LPARAM(lp));
-        if (h != m.hot) { m.hot = h; A.dirty = true; }
-        return 0;
-    }
-    case WM_LBUTTONDOWN: case WM_LBUTTONDBLCLK: case WM_RBUTTONDOWN: case WM_MBUTTONDOWN: case WM_XBUTTONDOWN:
-        if (!m.open) return 0;
-        if (!menuInside(GET_X_LPARAM(lp), GET_Y_LPARAM(lp))) menuClose(); // fuori: chiude e basta
-        else if (msg == WM_LBUTTONDOWN || msg == WM_LBUTTONDBLCLK) m.pressed = true;
-        return 0;
-    // Gli altri tasti rilasciati e il menu di scelta rapida: a DefWindowProc, che con la finestra
-    // catturata libera il mouse e manda WM_CONTEXTMENU, un clic fuori non chiuderebbe più il menu
-    case WM_RBUTTONUP: case WM_MBUTTONUP: case WM_XBUTTONUP: case WM_CONTEXTMENU:
-        return 0;
-    case WM_LBUTTONUP:
-        if (m.open && m.pressed) {
-            m.pressed = false;
-            menuExec(menuHit(GET_X_LPARAM(lp), GET_Y_LPARAM(lp)));
-        }
-        return 0;
-    case WM_MOUSEWHEEL:
-        if (m.open && m.visible < (int)m.items.size()) { // scorre solo se le voci non stanno (tanti preferiti)
-            POINT c = { GET_X_LPARAM(lp), GET_Y_LPARAM(lp) };
-            ScreenToClient(hwnd, &c);
-            menuScroll(-wheelSteps((float)GET_WHEEL_DELTA_WPARAM(wp) / WHEEL_DELTA * ui::WHEEL_LINES));
-            m.hot = menuHit(c.x, c.y);
-        }
-        return 0;
-    case WM_KEYDOWN:
-        if (m.open) menuKey(wp);
-        return 0;
-    case WM_ACTIVATE: // un'altra finestra davanti (Alt+Tab, un clic dove il mouse non è catturato)
-        if (LOWORD(wp) == WA_INACTIVE) menuClose();
-        return 0;
-    case WM_KILLFOCUS:
-        menuClose();
-        return 0;
-    case WM_CLOSE:
-        DestroyWindow(hwnd);
-        return 0;
-    case WM_DESTROY:
-        workDrain(hwnd, WM_APP_LISTING, WM_APP_LAST);
-        PostQuitMessage(0);
-        return 0;
-    }
-    return DefWindowProcW(hwnd, msg, wp, lp);
-}
-
-static void launcherRegister(HINSTANCE inst) {
-    WNDCLASSEXW wc = {};
-    wc.cbSize = sizeof(wc);
-    wc.style = CS_DBLCLKS | CS_DROPSHADOW; // l'ombra di Windows intorno al pannello
-    wc.lpfnWndProc = menuWinProc;
-    wc.hInstance = inst;
-    wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
-    wc.lpszClassName = kMenuClass;
-    RegisterClassExW(&wc);
-}
-
-// La finestra del menu, dalla creazione alla chiusura, sul thread che la chiama (winRun); poi la
-// scelta. 0 se è vissuta, 1 se non è partita
-static int menuWinRun(WinStart& s) {
-    winStateNew();
-    A.menuWin = true;
-    A.inst = g_inst;
-    A.hwnd = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_TOPMOST, kMenuClass, L"[z]f", WS_POPUP | WS_CLIPCHILDREN,
-                             s.menuX, s.menuY, 1, 1, nullptr, nullptr, g_inst, nullptr); // dove si clicca: lo schermo giusto, e la sua scala
-    if (!A.hwnd) { hitchLog("menu del launcher: non parte (finestra)", GetLastError(), 0); InterlockedExchange(&g_menuLive, 0); return 1; }
-    A.themeLight = g_themeLight != 0;
-    themeWindow(A.hwnd);
-    menuWinFrame(A.hwnd);
-    A.viewWnd = createView(A.hwnd);
-    A.scale = pGetDpiForWindow ? pGetDpiForWindow(A.hwnd) / 96.0f : g_sysScale;
-    sideStartFast(); // i preferiti, su un thread, mentre parte la grafica
-    bool ok = winGfxStart(s.first);
-    if (s.first && g_hwTh) { CloseHandle(g_hwTh); g_hwTh = nullptr; }
-    if (!ok) {
-        hitchLog("menu del launcher: non parte (Direct3D)", 0, 0);
-        gfxRelease(G);
-        DestroyWindow(A.hwnd);
-        InterlockedExchange(&g_menuLive, 0);
-        return 1;
-    }
-    fontCreate(A.scale);
-    if (s.first) iconInit(); // una volta per processo, prima di iconSetScaled
-    iconSetScaled();
-    // I preferiti letti (e il tema e il corpo del testo, che arrivano con loro): senza non si sa quante
-    // voci sono. Come la prima finestra (winRun), solo i messaggi che servono, al massimo MENU_FAV_WAIT
-    double tw = nowMs();
-    MSG pm;
-    while (!A.sideFastDone && nowMs() - tw < ui::MENU_FAV_WAIT) {
-        if (PeekMessageW(&pm, nullptr, WM_APP_SIDEBAR, WM_APP_SIDEBAR, PM_REMOVE)) DispatchMessageW(&pm);
-        else Sleep(0);
-    }
-    A.rowH = rowHeightNow(); // dopo i preferiti: il corpo del testo è quello delle impostazioni. layout() qui non gira
-    launcherBuild();
-    // Dentro l'area di lavoro dello schermo del clic: a destra e sotto se ci sta, se no dall'altra
-    // parte del punto; le voci che non ci stanno scorrono (menuPlace, con le misure dello schermo)
-    MONITORINFO mi = { sizeof(mi) };
-    GetMonitorInfoW(MonitorFromPoint(POINT{ s.menuX, s.menuY }, MONITOR_DEFAULTTONEAREST), &mi);
-    const RECT& work = mi.rcWork;
-    int gw = G.w, gh = G.h;
-    G.w = work.right - work.left;
-    G.h = work.bottom - work.top;
-    menuPlace(0, 0, false, nowMs());
-    G.w = gw;
-    G.h = gh;
-    PopupMenu& m = A.menu;
-    int w = (int)ceilf(m.w), h = (int)ceilf(m.h);
-    m.w = (float)w;
-    m.h = (float)h;
-    m.x = m.y = 0;
-    m.openedAt = -1e9; // senza l'entrata del pannello: è la finestra a comparire
-    int left = s.menuX + w > work.right ? s.menuX - w : s.menuX;
-    int top = s.menuY + h > work.bottom ? s.menuY - h : s.menuY;
-    left = std::max((int)work.left, std::min(left, (int)work.right - w));
-    top = std::max((int)work.top, std::min(top, (int)work.bottom - h));
-    SetWindowPos(A.hwnd, HWND_TOPMOST, left, top, w, h, SWP_NOACTIVATE);
-    m.open = true;
-    A.dirty = true;
-    render(); // il primo frame prima di mostrarla: niente lampo del fondo
-    ShowWindow(A.hwnd, SW_SHOWNOACTIVATE);
-    SetForegroundWindow(A.hwnd); // dopo il clic sull'icona: l'icona ha passato il diritto (AllowSetForegroundWindow)
-    SetCapture(A.hwnd);
-    hitchLog("menu del launcher: primo frame", s.menuOnly ? 0 : 1, s.menuOnly ? winAgeMs() : nowMs() - s.menuT0);
-    A.dirty = true;
-    while (loopStep(nullptr)) {}
-    InterlockedExchange(&g_menuLive, 0);
-    launcherAct(t_choice);
+// Il menu dalla richiesta alla scelta, su un thread senza lo stato di una finestra (popupMenuRun: il
+// motore ne fa la finestra e lo tiene fino alla chiusura); poi la scelta, sullo stesso thread, che non ha
+// più niente da disegnare e può aspettare la shell o la finestra che risponde. t0: nowMs() della
+// richiesta, 0 se è la partenza del processo (il primo frame si conta da lì). only: il processo è
+// partito solo per il menu (--menu=), che non ha finestre che abbiano già messo il tema. Un secondo menu
+// mentre uno è aperto non si apre (popupMenuRun torna 1, senza scrivere niente): l'icona premuta due
+// volte non ne fa due. 0 se il menu è vissuto, 1 se non è partito (finestra e Direct3D lo dicono nel
+// registro; un altro menu già aperto no)
+static int launcherMenuRun(int x, int y, double t0, bool only) {
+    LauncherMenu lm;
+    lm.req.x = x;
+    lm.req.y = y;
+    lm.req.t0 = t0;
+    launcherLook(lm.req, only);
+    launcherBuild(lm);
+    if (popupMenuRun(lm.req)) return 1;
+    launcherAct(launcherChoice(lm.req.chosen, lm.favs));
     return 0;
 }
 
-// Il menu in una finestra sua, in questo processo (da una finestra del processo principale, che ha
-// ricevuto g_msgMenu)
+// Il menu a (x, y) dello schermo nel processo solo menu, sul thread principale (wWinMain): 0 se è
+// vissuto, 1 se non è partito
+static int launcherMenuOnly(int x, int y) { return launcherMenuRun(x, y, 0, true); }
+
+// Dove aprire il menu in questo processo, e da quando si conta il primo frame
+struct LauncherAt { int x, y; double t0; };
+static void launcherAtRun(std::unique_ptr<LauncherAt> r) {
+    launcherMenuRun(r->x, r->y, r->t0, false);
+    winEnded();
+}
+
+// Il menu in questo processo, chiesto da una finestra che ha ricevuto g_msgMenu: un thread nuovo, che
+// conta in g_winCount (il processo non finisce finché il menu non ha eseguito la scelta) ma non tra le
+// finestre di schede.txt
 static void winOpenMenu(int x, int y) {
-    if (InterlockedCompareExchange(&g_menuLive, 1, 0)) return; // già aperto
-    WinStart* s = new WinStart;
-    s->menu = true;
-    s->menuX = x;
-    s->menuY = y;
-    s->menuT0 = nowMs();
-    InterlockedIncrement(&g_winCount); // il processo resta finché il menu non finisce, ma non conta tra le finestre di schede.txt (g_winsOpen)
-    HANDLE h = CreateThread(nullptr, 0, winThread, s, 0, nullptr);
-    if (h) { CloseHandle(h); return; }
+    std::unique_ptr<LauncherAt> r(new LauncherAt{ x, y, nowMs() });
+    InterlockedIncrement(&g_winCount);
+    if (workStart<launcherAtRun>(r)) return;
     hitchLog("menu del launcher: non parte (thread)", GetLastError(), 0);
-    delete s;
-    InterlockedExchange(&g_menuLive, 0);
     winEnded();
 }
 

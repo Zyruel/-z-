@@ -11,6 +11,28 @@ schermo (`/prove-schermo`) o con gli script. Le voci vecchie si segnano quando u
 le incontra. Le idee per dopo sono in `docs/z-f/idee.md`, le piccole cose da sistemare in
 `docs/z-f/da-sistemare.md`; le versioni vecchie sono in `build\` (`z-f-0.N.exe`).
 
+## Il launcher nel menu a comparsa del motore (prompt 127, z-f-dev, dicembre 2026)
+
+Provato il 18/12 da Claude con messaggi alla finestra (`z-f-dev-popup`) e processi veri, a PC fermo:
+[z]f spento (`--menu=300,300`) e acceso (`--principale`): Esc, un clic fuori (messaggio con
+coordinate fuori dal pannello), Fine + Invio ("Chiudi" senza icona: niente), Giù ×5 + Invio (Immagini:
+con [z]f acceso una scheda nuova nella finestra, con [z]f spento un [z]f nuovo con la cartella), un
+file che non c'è (Giù + Invio: l'avviso rosso nella barra della finestra di [z]f), il doppio clic
+dall'icona (`icona-prova.py clic 300 300 2`: un menu solo, Esc lo chiude, "Chiudi" ferma l'icona),
+**Nuova finestra** e **Opzioni…** (acceso: una finestra in più ciascuna; spento: un [z]f nuovo ciascuna;
+il pannello delle opzioni aperto non è stato guardato, solo il numero di finestre);
+la foto della finestra, prima e dopo, ha gli stessi pixel; build MSVC (anche `prove\tabella-misura.cpp`) e
+zig senza avvisi. Misure in ARCHITETTURA, "Il launcher".
+
+- [ ] Un preferito su un'unità di rete o ottica (`PopupItem::slow`): il menu si apre subito e l'icona
+  arriva dopo, senza fermare le icone di una finestra di [z]f aperta.
+- [ ] Memoria del processo solo menu rimisurata (`prove\memoria.ps1`): il 9/12 erano 34,5 MB di working
+  set e 20,3 MB di privata col menu di prima.
+- [ ] Con il tema o il carattere scelti a mano (`tema=chiaro`, `dimensione=16` in `impostazioni.txt` di
+  `z-f-dev`), il menu nel processo solo menu ha gli stessi colori e lo stesso corpo di una finestra:
+  `launcherLook` li legge da sé, e non è stato provato (le impostazioni di prova erano `tema=sistema`,
+  `dimensione=13`).
+
 ## ⚙ in basso, ▯ per primo e la banda (prompt 117, z-f-dev, dicembre 2026)
 
 Provato il 17/12 da Claude con `prove\finestra-prova.py` a 100% (984 × 672): foto con la barra aperta
