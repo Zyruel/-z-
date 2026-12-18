@@ -11,13 +11,14 @@
 | [108 · [z]t si aggiorna da solo, prima del suo primo rilascio](108-zt-aggiornamento.md) | pronto | — | — |
 | [111 · "Vai a": Invio aspetta l'esito della verifica del comando](111-vai-a-invio-aspetta.md) | pronto | — | — |
 | [113 · Check-up delle prestazioni di [z]f: le misure di oggi contro quelle scritte](113-checkup-prestazioni.md) | bozza | — | — |
-| [126 · Motore: l'avviso a comparsa che non prende il fuoco](126-motore-avviso-a-comparsa.md) | bozza | — (il 125 è chiuso) | — |
 | [127 · [z]f: il launcher usa il menu a comparsa del motore](127-zf-launcher-sul-menu-del-motore.md) | bozza | — (il 125 è chiuso) | — |
 | [130 · Motore: l'icona nell'area di notifica (da `launcher.cpp`)](130-motore-icona-tray.md) | bozza | 127 | — |
 | [128 · [z]f: unisce dev-core e scrive «prova avvio: primo frame»](128-zf-primo-frame-prova-avvio.md) | pronto | — | 129 |
 | [129 · [z]t: unisce dev-core e scrive «prova avvio: primo frame»](129-zt-primo-frame-prova-avvio.md) | pronto | — | 128 |
 
 **In sospeso:** dopo il push, manca lo sguardo di Zyruel al README di suite su GitHub.
+
+**In sospeso (126, dev-core `6ec1192`):** unendo `dev-core` ogni app deve già includere `core/popup.cpp` (125) e `core/notice.h` prima di lui: `loop.cpp` chiama `popupNoticeDraw` (dichiarata lì, definita in `popup.cpp`). Provato col programma minimo (`--prova-avviso`: il fuoco non cambia, `WS_EX_NOACTIVATE`, 16 px dall'angolo in basso a destra, bordo in basso fermo con due avvisi, un clic (messaggio) toglie la riga, sparisce da solo; primo frame 6–14 ms col processo acceso) e con una foto dell'angolo. Non provato, in `prove/da-verificare.md` del ramo: il mouse vero sopra l'avviso (non scade finché ci sta) e il clic vero, il fuoco scrivendo in un'altra finestra, cinque o sei avvisi di fila, il 175%. Dalla revisione restano cinque «nit» non corretti: un doppio clic su due righe diverse ne toglie una, `popupNoticeShow` che fallisce `CreateThread` scarta anche le richieste degli altri thread, `WindowFromPoint` sul thread dell'avviso, `loop.cpp` che ora vuole `popup.cpp` in ogni app, il tempo passato sopra contato a passi di 100 ms. **D-028** (angolo, durata, clic; «in futuro personalizzabile») è in `locale/decisioni.md`, non committato nel repository di `locale/`.
 
 **In sospeso (124, dev-core `d49e788`):** provato solo col programma minimo (sei casi da cartella e un server, `prove\aggiornamento-cartella.py`) e con la chiave di sempre; il percorso reale da GitHub di [z]f e [z]t si prova solo con un rilascio (non lanciarlo a ridosso di uno). Non misurata una cartella su condivisione di rete. Unendo `dev-core`: in `app/z-f/main.cpp:582` il commento di `--aggiorna-da` dice «server locale», ora anche una cartella (e in [z]t, se c'è); `kUpdApi` si chiama `kUpdFixed` (nessuna app lo usava). L'errore di rete 12030 col server di prova (`da-sistemare.md`) è più di metà dei controlli su questo PC, con il codice di prima come con quello nuovo.
 
