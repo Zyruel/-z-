@@ -20,12 +20,12 @@ una cartella senza scrittura per gli Utenti, chiave di prova, Release finta, `--
 su ⚙, «Aggiorna a [z]f …» con lo scudo nelle opzioni, un clic, il consenso di Windows («Sì»), il riavvio
 con l'exe nuovo (stessa impronta della Release) e niente avanzi nella cartella dei dati; il 19/12 una
 seconda volta, con foto a ogni secondo dal riavvio: l'avviso «Aggiornato a [z]f …» compare subito nella
-barra in fondo e dopo pochi secondi sparisce. Restano:
+barra in fondo e dopo pochi secondi sparisce. Il 19/12 anche con l'exe su C: (cartella protetta) e i dati
+su D:: lo scambio riesce (exe nuovo con l'impronta della Release), la copia di prima resta accanto all'exe
+come `z-f-dev.old-<numero>.exe` e l'avviso lo dice, ma tagliato (in `da-sistemare.md`). Restano:
 
 - Il tooltip di ⚙ con la riga «Serve il consenso di amministratore di Windows»: non visto (vuole la
   finestra attiva e il mouse vero).
-- Con la cartella dei dati su un altro volume dell'exe (APPDATA sul disco D:): dopo lo scambio la copia di
-  prima resta accanto all'exe con un altro nome e l'avviso lo dice. Non provato.
 - Una copia vera in `C:\Program Files\…`: la cartella di prova aveva gli stessi permessi, non il percorso
   di sistema.
 

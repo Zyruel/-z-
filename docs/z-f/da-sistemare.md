@@ -36,6 +36,12 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
 
 ## Da correggere
 
+- [ ] **L'avviso sulla copia di prima rimasta accanto all'exe si legge a metà** (`onUpdClean`,
+  `core/update.cpp`; visto il 19/12 in z-f-dev con i dati su un altro volume e l'exe in una cartella
+  protetta): «Aggiornato a [z]f 1.0.0-beta.15. La copia di …» sta nello spazio tra il filtro e i conteggi
+  (a 984 px circa 290 px) e dura 2,5 s, quindi la frase che dice di cancellarla a mano non si legge mai.
+  Il testo va accorciato (solo la copia da togliere, senza ripetere «Aggiornato a …») e va deciso se
+  dura di più (come un errore, 4 s): una scelta di Zyruel sul testo.
 - [ ] **`updAction` di [z]t non chiama `updAdminStart`** (prompt 141, 18/12): in [z]f la riga c'è
   (`options.cpp`, `else if (st == UP_ADMIN) updAdminStart();`); [z]t ha il suo `updAction`, da fare su
   `dev-zt` quando avrà il pulsante dell'aggiornamento. Finché manca, lo scudo non reagisce.
