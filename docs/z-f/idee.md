@@ -255,6 +255,37 @@ con il motivo (proposto da Claude, scelto da Zyruel). Non scelti:
   ne avesse bisogno: scelto di spostarli nel motore subito, perché [z]t deve partire da un motore
   che non chiede di ricopiare codice di [z]f.
 
+### Voci di da-sistemare chiuse senza correzione: le strade non prese (18/12/2026)
+
+Il 18/12 Zyruel ha chiesto di svuotare `da-sistemare.md` di ciò che non è un difetto da correggere
+adesso. Le due prime sono scelte di Zyruel; le altre sono proposte di Claude, chiuse su sua richiesta
+(il motivo è di Claude finché Zyruel non lo conferma). Non fatte:
+
+- **Icona ferma ad aspettare Explorer** (Zyruel: lasciare com'è). Il processo `--icona` resta vivo anche
+  senza icona e `iconStart` (`trayFind`) lo trova: se Explorer recupera senza mandare `TaskbarCreated`,
+  l'icona manca finché non si spegne e riaccende l'opzione. Strada non presa, da fare se si vede
+  succedere: un secondo `--icona` che fa ritentare quello che c'è.
+- **Profili con tutte le finestre, quattro casi rari** (Zyruel: lasciarli finché non si vedono; mai
+  visti nelle prove, tutti con finestre che si aprono o chiudono nello stesso istante; `profiles.cpp`):
+  - il nome sul pulsante delle altre finestre (`PROF_NAMED`, `profileShow`) si perde se arriva
+    l'elenco di un'altra scrittura di `profili.txt` (`profilesLoaded`) che non ha ancora il profilo;
+  - un salvataggio aspetta tutte le parti senza limite di tempo (`ProfGather::left`): una finestra
+    ferma in un ciclo modale della shell lo tiene in sospeso, senza avviso (da scegliere: salvare un
+    profilo incompleto o niente);
+  - una parte da applicare (`ProfApply`) mandata a una finestra che proprio allora chiude la libera
+    `workDrain`: quella parte non si apre e nessuna finestra nuova la sostituisce;
+  - le finestre ancora in partenza (`WinLive::starting`, `profOthers`) non sono né riusate né chiuse da
+    "al posto delle schede" (da scegliere se contano).
+- **`errWhy` (`fileops.cpp`) e `errText` (`app.cpp`) uniti in una sola funzione** (Claude): i testi
+  sono diversi apposta, la frase per chi apre l'avviso e quella dopo i due punti; il perché è nel
+  commento di `errText`. Se Zyruel le vuole una sola, si sceglie il testo.
+- **`WM_CLOSE` lento, 30–55 ms** (visto nel 038, registro del 3 e 4/12) e **un `WM_SETCURSOR` di 27,8 ms
+  all'avvio** (30/11, non ripetuto): niente da correggere finché non tornano. Il registro li dice da
+  solo («messaggio lento»); `WM_CLOSE` misura le parti quando la chiusura è lenta (righe `chiusura: …`,
+  ARCHITETTURA, "Misure e diagnostica"). Ipotesi per `WM_CLOSE`: il tempo è in `DestroyWindow`
+  (finestre figlie con la swapchain, DWM), non nel nostro gestore. Se tornano: leggere le righe e
+  decidere se spostare qualcosa su un thread.
+
 ### "Vai a" esegue file e comandi: le strade non prese (Zyruel, 09/12/2026, prompt 054)
 
 Deciso (Zyruel, 09/12): percorsi *e* comandi, cartella di lavoro la cartella aperta, riga "Esegui" in
@@ -274,6 +305,27 @@ cima. Non scelti o rimandati:
   file). Non scelti: *lasciarla com'è* (nessuna modifica, ma due righe quasi uguali per ogni comando);
   *toglierla quando il testo non è una cartella*, anche senza "Esegui:" (con `notepad.ex` la lista
   resterebbe vuota invece dell'avviso "Percorso non trovato"; tocca un comportamento che c'era già).
+
+### I pulsanti doppi: un'azione e un menu accanto (Zyruel, 18/12/2026)
+
+Il pulsante dei profili, che apre solo una tendina, ha preso la ˅ piccola sull'angolo dell'icona
+(`drawUiIconMenu`, DESIGN comune §7; Zyruel trovava "terribile" la ˅ accanto al glifo, che però era
+l'unico segno della tendina). ◨ con la sua ˅ (la posizione dell'anteprima) è diverso: sono due
+bersagli, ◨ apre e chiude l'anteprima, ˅ apre il menu della posizione (DESIGN di [z]f, "Barra del
+percorso"). Zyruel: "per ora nulla, i bottoni con azione diretta e opzioni li vediamo poi come
+gestirli". Le opzioni viste:
+- **La ˅ resta, ma più discreta:** due bersagli come oggi, ˅ più stretta, in `C_FAINT` e attaccata a
+  ◨ con un solo fondo sotto il mouse, che si legge come un pulsante doppio. Nessun gesto cambia.
+- **Via la ˅, menu col tasto destro su ◨** (con Alt+Shift+P e le opzioni): libera una colonna, ma il
+  tasto destro non si scopre da solo ed è un'eccezione ai pulsanti della cornice, che col destro
+  non hanno menu (DESIGN comune §7).
+- **Via la ˅, senza menu:** la posizione solo da Alt+Shift+P e dalle opzioni (◨ cambia già glifo in
+  basso); la più pulita, ma toglie la via col mouse dalla barra.
+- **Il badge anche su ◨:** il clic su ◨ apre il menu della posizione, aprire e chiudere solo con
+  Alt+P. Più coerente a vedersi, un gesto in più per l'azione più frequente; e un badge "tendina" su
+  un pulsante il cui clic non apre la tendina direbbe una cosa falsa.
+- **Frena:** quanto spesso si cambia la posizione non è misurato; Claude pensa di rado (Deduzione:
+  una volta scelta resta).
 
 ## Operazioni sui file
 

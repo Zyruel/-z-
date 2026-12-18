@@ -16,22 +16,24 @@ dice dove).
 
 ## Principi (da prendere sul serio, sempre)
 
-1. **Leggerezza:** nessuna dipendenza, niente processi o DLL in più all'avvio (shell32 e ole32
-   sono a caricamento ritardato).
-2. **Velocità misurata, non presunta:** barra di stato, pannello F12 e `build\z-f-log.txt`
-   (rallentamenti con l'ora) dicono i tempi. Ogni funzione nuova si misura; un peggioramento si
-   discute prima di tenerlo. Riferimento: frame sotto 1 ms; l'avvio di ogni app nella sua parte.
-3. **Correttezza:**
-   - il thread dell'interfaccia non tocca mai il disco e non aspetta mai niente: né disco, né shell, né vsync;
-   - il lavoro lento va su un thread, che consegna il risultato con `PostMessage` e un contatore di generazione per scartare i risultati superati.
-4. **Pulizia e niente duplicazioni:** prima di scrivere qualcosa, cerca se esiste già. Componenti,
-   colori, misure e tempi sono in un posto solo.
-5. **Coerenza dell'interfaccia:** **`docs/core/DESIGN.md` e il DESIGN dell'app sono vincolanti.** Si inventa
-   solo per elementi davvero nuovi, e in quel caso li si aggiunge al DESIGN (a quello comune se valgono per
-   la suite). Tutti i valori visivi stanno in `core/theme.h`
-   e si usano con `px()`; un numero visivo scritto direttamente nel codice nuovo è un errore.
-6. **Mai interrompere l'utente:** niente finestre di dialogo nostre. Si agisce e si avvisa con
-   `notice()`.
+Il testo dei principi è in `docs/core/DESIGN.md` §1 (lì sono sette: c'è anche «Zero CPU a
+riposo», §1.4, quindi i numeri sotto non coincidono con i suoi). Qui i nomi e le regole del codice.
+
+1. **Leggerezza** (§1.1): nessuna dipendenza, niente processi o DLL in più all'avvio (shell32 e
+   ole32 sono a caricamento ritardato).
+2. **Velocità misurata, non presunta** (§1.2): ogni funzione nuova si misura (barra di stato,
+   pannello F12, `build\z-f-log.txt`); un peggioramento si discute prima di tenerlo.
+3. **Correttezza** (§1.3): il thread dell'interfaccia non tocca il disco e non aspetta niente (né
+   shell, né vsync); il lavoro lento va su un thread che consegna con `PostMessage` e un contatore
+   di generazione.
+4. **Pulizia e niente duplicazioni** (§1.5): prima di scrivere qualcosa, cerca se esiste già.
+   Componenti, colori, misure e tempi sono in un posto solo.
+5. **Coerenza dell'interfaccia** (§1.6 e §2–§9): **`docs/core/DESIGN.md` e il DESIGN dell'app sono
+   vincolanti.** Si inventa solo per elementi davvero nuovi, e li si aggiunge al DESIGN (a quello
+   comune se valgono per la suite). Tutti i valori visivi stanno in `core/theme.h` e si usano con
+   `px()`; un numero visivo scritto direttamente nel codice nuovo è un errore.
+6. **Mai interrompere l'utente** (§1.7): niente finestre di dialogo nostre; si agisce e si avvisa
+   con `notice()`.
 
 ## Struttura
 
@@ -133,6 +135,9 @@ dice dove).
     il clic e lo stato aperto/chiuso sono dell'app;
   - l'interruttore `drawSwitch` (`core/draw.cpp`, `ui::TAU_SWITCH`), con un'animazione per
     interruttore dell'app (sotto zero: niente animazione alla comparsa);
+  - il pulsante a icona che apre solo un menu (su `dev-core`, `core/draw.cpp`, DESIGN comune §7):
+    `drawUiIconMenu`, l'icona con la ˅ piccola sul suo angolo e il ritaglio del fondo, e
+    `uiIconMenuW` per impaginarlo; in [z]f i profili;
   - la conferma sul posto ("Elimina?", "Togli?"), una per finestra in `UI.confirm` con le regole
     del DESIGN comune §7: `confirmSet`, `confirmHover`, `confirmKey`, `confirmPress`,
     `confirmCancel`, `confirmDraw`/`confirmAt` (`core/draw.cpp`); l'app dice dove sta la domanda e
@@ -145,7 +150,10 @@ dice dove).
     aggiunge in un lambda), `sidebarNote`; le opzioni (⚙ in basso a sinistra, regola della suite:
     barra in fondo e, a barra nascosta, banda): `sidebarLayout(…, opts)`, `sidebarOptionsAt`/
     `sidebarOptionsHover`, `sidebarFootDraw`, il tooltip `sidebarTipOptions`; il contenuto, l'hit
-    test e il clic su ⚙ sono dell'app;
+    test e il clic su ⚙ sono dell'app; le chiavi
+    della barra laterale in `impostazioni.txt` e nei dati per profili e riavvio
+    (`sidebarSettingsText`, `sidebarSettingsKey`, su `dev-core`: definite in `core/sidebar.cpp`, le
+    usa `core/settings.cpp`);
   - il tooltip (`core/tooltip.cpp`): a ogni movimento del mouse `tipAllowed`, poi l'elemento sotto
     il mouse a `tipTrack` (ritardo, comparsa veloce tra elementi vicini); il contenuto con `tipRow`;
     quelli della tabella con `tableTipHeadAt` (titolo e imbuto di una colonna), `tableTipSort`,
@@ -153,14 +161,16 @@ dice dove).
   - gli avvisi: `Notice` e `noticeSet` (`core/notice.h`), con un'icona facoltativa prima del testo
     (`IC_SHIELD` per i diritti), disegnati con `drawNotice`; l'app li dà con il suo `notice()`;
     l'avviso dell'esito di una copia negli appunti, `clipSetNotice`, lo stesso in ogni app;
+    quando un lavoro chiesto dall'utente non parte, `workStartFailed` (su `dev-core`, subito dopo il
+    `workStart` fallito: dà l'avviso con il codice di sistema);
   - il lavoro su un thread con un risultato per la finestra: `workStart`/`workPost`, con `ZF_WORK`
     accanto alla struttura (`core/work.h`); le generazioni con `workGen`; il lavoro periodico
     (`WorkEvery`: `workEveryStart`, `workEveryPause` da ridotta a icona, `workEveryStop`);
-  - `TextField` e `drawField` (anche il suggerimento a campo vuoto, "Cerca…"), `drawTextMarked`
-    per evidenziare le lettere trovate da una ricerca, il testo negli appunti con `clipSetText` e
-    `clipAskText` (su un thread, con l'esito alla finestra), il testo su più righe con
-    `textLineEnd` (a capo dopo i caratteri di rottura: lo spazio, o `L" \\"` per i percorsi), in
-    `core/text.cpp`;
+  - `TextField` (`core/text.cpp`) e `drawField` (anche il suggerimento a campo vuoto, "Cerca…"; su
+    `dev-core` in `core/draw.cpp`, senza `scale`), `drawTextMarked` per evidenziare le lettere trovate da una ricerca, il testo
+    negli appunti con `clipSetText` e `clipAskText` (su un thread, con l'esito alla finestra), il
+    testo su più righe con `textLineEnd` (a capo dopo i caratteri di rottura: lo spazio, o `L" \\"`
+    per i percorsi), in `core/text.cpp`;
   - il frame e il ciclo dei messaggi (`render`, `loopStep`, `core/loop.cpp`): la classe della
     finestra ha `uiWindowProc`, che misura i messaggi e dà a `uiWndProc` quelli comuni (area non
     client, dimensione, DPI, GPU, i timer del motore dal 101, icone, aggiornamento e riavvio,
@@ -178,7 +188,7 @@ dice dove).
   - le finestre del processo (`core/windows.cpp`): `winsEach`, le impostazioni alle altre con
     `winsShare`, `WinStart` e il posto con `winPlaceSet`;
   - i file dei dati (`core/settings.cpp`): la cartella `zfDataPath` (da `ZF_ID`), letti con
-    `readDataLines` su un thread e scritti solo con `saveDataAsync` (temporaneo poi rinominato); in
+    `readDataLines` su un thread (`readDataRetry` se il file può essere momentaneamente bloccato) e scritti solo con `saveDataAsync` (temporaneo poi rinominato); in
     `impostazioni.txt` le chiavi del motore e quelle dell'app (`appSettingsText`/
     `appSettingsApply`), `settingsSave` dopo ogni cambio, `fontSizeStep`, `themeApply`; quelle
     cambiate in un'altra finestra le riceve il motore (`settingsFromOther`), all'app restano

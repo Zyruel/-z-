@@ -9,15 +9,8 @@
 | [045 · Confronto tra cartelle e navigazione collegata: design e piano](045-confronto-cartelle-design.md) | bozza | 044 | — |
 | [058 · I gruppi di preferiti: design e piano](058-gruppi-preferiti-design.md) | bozza | — | — |
 | [108 · [z]t si aggiorna da solo, prima del suo primo rilascio](108-zt-aggiornamento.md) | pronto | — | — |
-| [111 · "Vai a": Invio aspetta l'esito della verifica del comando](111-vai-a-invio-aspetta.md) | pronto | — | — |
-| [113 · Check-up delle prestazioni di [z]f: le misure di oggi contro quelle scritte](113-checkup-prestazioni.md) | bozza | — | — |
-| [131 · Il launcher di [z]f usa l'icona del motore (`core/tray.cpp`)](131-launcher-su-tray.md) | pronto | — | — |
-| [132 · [z]f dopo l'unione di `dev-core`: le immagini sono identiche a prima (`ZF_IMG_LINEAR`)](132-catture-immagini-lineare.md) | pronto | — | — |
-| [134 · Motore: i «nit» dell'icona nell'area di notifica (130)](134-motore-icona-nit.md) | in corso | — | — |
-| [135 · Motore: `--scala=<n>` forza la scala dell'interfaccia](135-motore-scala-forzata.md) | pronto | — | 137 |
-| [136 · [z]f usa `--scala` e le foto di riferimento](136-zf-scala-e-foto-di-riferimento.md) | pronto | 135, 137 | — |
-| [137 · Trascinamenti con i tasti veri: Ctrl, Alt, Esc e da o verso Explorer](137-zf-modificatori-e-trascinamento.md) | pronto | — | 135 |
-| [138 · Una rete di prova sul PC: condivisione SMB sul loopback](138-rete-di-prova.md) | pronto | 136 | — |
+| [139 · L'ombra dei menu a comparsa è la nostra, come negli altri pannelli](139-ombra-menu-a-comparsa.md) | bozza | — | — |
+| [140 · Stabilità di [z]f: una sessione lunga con tutto insieme, senza perdite né cedimenti](140-stabilita-sessione-lunga.md) | pronto | — | — |
 
 Il prossimo passo si sceglie con Zyruel da `docs/z-f/idee.md` e diventa un prompt qui.
 

@@ -291,7 +291,7 @@ provare solo a mano va anche in `prove\da-verificare.md`.
   `pvImage`/`pvText`/`pvBigIcon`, `itemRect`/`itemBg`/`itemAt`/`gridParts`,
   `TextField`/`drawField`, `slowPath`/`onlineOnly`/`driveKind`/`uncShareRoot`,
   `clipSetFiles`/`hdropPaths`, `clipSetText`/`clipAskText`, `zipSplit`/`zipInside`/`zipReadMem`/`zipJobStart`,
-  `linkRead`/`linkOf`/`linkReveal`, `netPlacesRead`, `parentOf`, `notice`, `shellOpenStart`, `drawSpinner`, `drawFold`/`drawFoldArrow`/`drawFoldName` (il titolo che apre e chiude: la freccia ˅/› non si disegna a mano),
+  `linkRead`/`linkOf`/`linkReveal`, `netPlacesRead`, `parentOf`, `notice`, `shellOpenStart`, `drawSpinner`, `drawFold`/`drawFoldArrow`/`drawFoldName` (il titolo che apre e chiude: la freccia ˅/› non si disegna a mano), `drawUiIconMenu`/`uiIconMenuW` (un pulsante che apre solo un menu: la ˅ sull'angolo dell'icona, non accanto),
   `drawBarBand`/`drawBarCount`/`drawBarView`/`drawBarFilter` (barre in fondo, lista e anteprima),
   `drawListItems`/`layoutItems` con `ListPane` e `PaneScope` (lista e anteprima di una cartella),
   `remapByName`, le colonne e i gruppi (`columns.cpp`: `FileRows`, `colBucket`; la tabella del motore, `core/table.h`: `TableFilter`, `tableFilterInto`, `tableValues`, `tableGroupsBuild`; le colonne, `core/table-cols.cpp`: `tableColsPlace`, `tableColSetWidth`, `tableDragStart`/`Move`/`End`, `tableColFit`, `tableHeadDraw`, `tableMenuCols`/`tableMenuGroups`/`tableMenuFilter`; le righe, `core/table-rows.cpp`: `TableLines` con `lines()`, `TableFilterBar`, `tableSel*`/`tableSelEach`, `tableEnsureVisible`/`tableScrollToItem`, `tableLineStep`/`tablePageStep`, `tableItemBgDraw`, `tableCursorDraw`, `tableGroupHeadsDraw`, `tableFilterBarDraw`),
@@ -348,6 +348,8 @@ provare solo a mano va anche in `prove\da-verificare.md`.
 - Il `MessageBox` se Direct3D non parte all'avvio (`main.cpp`; DESIGN §1.7).
 - Il `MessageBox` di `winStateMissing` (`base.h`, solo `ZF_DEV`), senza `MB_SYSTEMMODAL`: stato
   di una finestra usato da un thread di lavoro (DESIGN §1.7).
+- L'attesa del vsync nel `render()` chiamato da `WM_SIZE` (ridimensionamento fluido, al massimo
+  `VSYNC_WAIT`): ARCHITETTURA, "Attese sul thread UI".
 - `dwmFlush` nel passaggio WARP → GPU, una volta; l'attesa della GPU con F12 aperto
   (ARCHITETTURA, "Regole comuni del codice").
 - L'attesa del contesto Direct3D preso da un'altra finestra (`CtxLock` in `render`, un suo frame
