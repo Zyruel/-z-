@@ -584,6 +584,7 @@ static void clipTextRun(std::unique_ptr<ClipText> c) {
 // target: la casella che riceverà il testo; nullptr: Ctrl+V nella lista (smartPaste). false se il
 // thread non parte: nessun testo arriverà, e chi chiama lo dice con workStartFailed (subito, per il
 // codice di GetLastError)
+static void workStartFailed(const wchar_t* what); // core/notice.h, incluso dopo
 static bool clipAskText(HWND h, void* target) {
     uint64_t before = g_clipGen;
     std::unique_ptr<ClipText> c(new ClipText{ h, g_clipGen = workGen(), target, L"" });
@@ -810,7 +811,10 @@ struct TextField {
                 }
                 return true;
             }
-            if (vk == 'V') { clipAskText(h, this); return true; } // il testo arriva dopo: onClipText
+            if (vk == 'V') { // il testo arriva dopo: onClipText
+                if (!clipAskText(h, this)) workStartFailed(L"Impossibile incollare");
+                return true;
+            }
         }
         return false;
     }
