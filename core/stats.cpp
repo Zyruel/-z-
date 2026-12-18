@@ -53,12 +53,9 @@ static void statsToggle() {
     UI.dirty = true;
 }
 
-// Il pannello, se F12 è aperto: nel riquadro che finisce a destra in right, sotto bodyY (l'inizio del
-// contenuto) e sopra barsTop (le barre in fondo). Lo dice UI.statsX/Y/W/H (statsW 0: chiuso)
-static void drawStats(float right, float bodyY, float barsTop) {
-    UI.statsW = 0;
-    if (!UI.showStats) return;
-    StatsRows s;
+// Le righe del pannello, dalle misure di adesso: le disegna drawStats, e in una build di prova le scrive
+// nel registro statsDump
+static void statsFill(StatsRows& s) {
     appStatsRows(s, STATS_TOP);
     s.row2(L"frame: preparazione", UI.frameMs, UI.prepMax);
     s.row2(L"frame: lavoro GPU (timestamp)", UI.gpuMs, UI.gpuMax);
@@ -124,6 +121,39 @@ static void drawStats(float right, float bodyY, float barsTop) {
             s.rowf(L"passaggio WARP → GPU", L"in attesa del driver");
         }
     }
+}
+
+#ifdef ZF_DEV
+// Prove (prove\finestra-prova.py statistiche): le righe di F12, come le mostrerebbe il pannello, una per riga del
+// registro ("F12 · etichetta · valore"), senza aprire il pannello né fotografare: i numeri si leggono come testo.
+// Le misure sono quelle di adesso, quindi i peggiori sono quelli dall'ultima apertura di F12 (statsToggle)
+static void statsDump() {
+    StatsRows s;
+    statsFill(s);
+    for (int i = 0; i < s.n; i++) {
+        wchar_t w[256];
+        _snwprintf(w, 255, s.r[i].head ? L"F12 · · %s" : L"F12 · %s · %s", s.r[i].label, s.r[i].val);
+        w[255] = 0;
+        SYSTEMTIME st;
+        GetLocalTime(&st);
+        char buf[600];
+        int n = _snprintf(buf, 40, "%02u:%02u:%02u.%03u  ", st.wHour, st.wMinute, st.wSecond, st.wMilliseconds);
+        int c = WideCharToMultiByte(CP_UTF8, 0, w, -1, buf + n, (int)sizeof(buf) - 4 - n, nullptr, nullptr);
+        if (c <= 0) continue; // non ci sta: si salta
+        n += c - 1;
+        buf[n++] = '\r'; buf[n++] = '\n';
+        hitchLogQueue(buf, n);
+    }
+}
+#endif
+
+// Il pannello, se F12 è aperto: nel riquadro che finisce a destra in right, sotto bodyY (l'inizio del
+// contenuto) e sopra barsTop (le barre in fondo). Lo dice UI.statsX/Y/W/H (statsW 0: chiuso)
+static void drawStats(float right, float bodyY, float barsTop) {
+    UI.statsW = 0;
+    if (!UI.showStats) return;
+    StatsRows s;
+    statsFill(s);
     StatsRows::Row* rows = s.r;
     int nr = s.n;
 

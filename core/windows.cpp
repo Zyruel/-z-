@@ -21,6 +21,8 @@ static UINT g_msgRestart = 0;
 // Prove (prove\finestre-prova.py aggiornamento): un controllo degli aggiornamenti chiesto da fuori a
 // una finestra, come il clic sull'icona accanto alla versione, senza mouse né tastiera
 static UINT g_msgUpdCheck = 0;
+// Prove (prove\finestra-prova.py statistiche): le righe di F12 nel registro (statsDump)
+static UINT g_msgStatsDump = 0;
 #endif
 
 // Una volta per processo, prima della prima finestra
@@ -29,6 +31,7 @@ static void winsInit() {
     g_msgRestart = RegisterWindowMessageW(ZF_ID L".riavvio");
 #ifdef ZF_DEV
     g_msgUpdCheck = RegisterWindowMessageW(ZF_ID L".controlla");
+    g_msgStatsDump = RegisterWindowMessageW(ZF_ID L".statistiche");
 #endif
 }
 
