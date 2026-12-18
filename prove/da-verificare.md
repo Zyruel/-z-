@@ -546,7 +546,12 @@ finestre: ripristino di tutte e due, "GPU ripristinata" 3,6 e 36,5 ms; il "messa
       aperte e chiuse: non crescono (le icone si liberano in `winIconRelease`).
 - [ ] **WARP suo su un thread:** il caso (device nuovo che va ma non per questa finestra) non si
       riproduce con `ZF_GPU_PERSA`; letto nel codice, non provato. Nessuna misura di quanto
-      bloccava prima.
+      bloccava prima. Stesso limite per i rami nuovi del 18/12: `UI.newerDev` (device più nuovo
+      tenuto mentre il WARP si crea, `onOwnWarp` lo prova per primo) e `UI.spareWarp` (WARP che non
+      ha dato la swapchain, per il tentativo dopo): non c'è modo di far rifiutare la swapchain a
+      una finestra né di far perdere il device due volte di fila; servirebbe una variabile di
+      prova accanto a `ZF_GPU_PERSA`. Da misurare in ARCHITETTURA: il WARP su un thread (con
+      `ZF_GPU_PERSA` e una swapchain rifiutata).
 - [ ] **Una chiavetta inserita con due riquadri su Questo PC:** compare in tutti e due senza F5.
 - [ ] **Aggiornamento con più finestre, una nascosta** (closePending): il riavvio riapre le
       finestre come prima.
@@ -599,7 +604,12 @@ In una cartella di prova con file finti, con due riquadri:
 - [ ] **Tasto destro sul bordo tra due riquadri:** nessun menu.
 - [ ] **F6 con un riquadro solo:** l'avviso nomina Alt+Shift+→ e Alt+Shift+↓.
 - [ ] **Misura:** registro pulito dopo i gesti (nessuna riga "scheda trascinata: …lento"); rilascio
-      in uno slot, in una divisione e fuori dalla finestra sotto `LOG_MSG`.
+      in uno slot, in una divisione e fuori dalla finestra sotto `LOG_MSG`. Manca una serie di
+      trascinamenti con 4 riquadri (misurata il 9/12 con 2 e 3).
+- [ ] **Portare la prova delle guide in `prove\riquadri-prova.py` come `guide`:** la prova a schermo
+      (trascinare con `WM_MOUSEMOVE` e `MK_LBUTTON`, catture a ogni passo, rilascio su una guida) è
+      stata scritta a mano nello scratchpad e si è persa. Usa `finestre-prova.py`; `zona()` di
+      cattura con `cattura.ps1` vuole la larghezza dello schermo come sesto argomento.
 
 ## Schede del primo riquadro (prompt 047, z-f-dev, dicembre 2026)
 

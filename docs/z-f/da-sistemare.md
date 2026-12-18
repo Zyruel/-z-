@@ -18,45 +18,6 @@ Nessuna voce (18/12: le tre del gruppo F sono decise, D-033, D-034, D-035).
 
 ## Da correggere
 
-- [ ] **Gesto in corso con Alt+Tab vero** (18/12; il resto dei dubbi del gruppo F è chiuso nel gruppo K):
-  se Windows non toglie la cattura quando la finestra perde il fuoco con il tasto ancora giù,
-  `g_fieldDrag`/`barDrag` restano veri fino al primo movimento del mouse e tutti i tasti tranne Esc non
-  fanno niente. Con `WM_CAPTURECHANGED` mandato a mano il gesto finisce e i tasti tornano (provato su
-  barra di tabella e casella di rinomina), ma che Windows lo mandi davvero con Alt+Tab si può solo
-  provare a mano (i messaggi non mandano Alt+Tab). Non provata nemmeno la casella di «Vai a» (si apre
-  con Ctrl+P): usa lo stesso `fieldMouseDown` della casella di rinomina, provata.
-
-- [ ] **Coerenza e pulizia dal `/controllo tutto` del 068** (10/12; fatto il resto nel gruppo B,
-  restano):
-  - doppioni: `errWhy` (`fileops.cpp`) e `errText` (`app.cpp`) dicono cose simili con testi
-    diversi (gruppo H, 18/12: non unite, il perché è scritto nel commento di `errText`: la frase per
-    chi apre l'avviso e quella dopo i due punti; se Zyruel le vuole una sola, si sceglie il testo).
-  Chiusi nel gruppo K (18/12): l'attesa del vsync in `WM_SIZE` è tra le eccezioni scritte
-  (ARCHITETTURA, "Attese sul thread UI"; la misura c'è già in F12 e nel registro), `drawTooltip` e
-  `drawOptions` ricalcolano solo nei frame con il pannello che si anima (a riposo non si disegna:
-  `A.dirty`), i tooltip di "Vai a" dicono «Invio» perché lì un clic apre.
-
-- [ ] **Icona ferma ad aspettare Explorer: l'opzione dice «già accesa»** (gruppo C, 18/12, dubbio; Zyruel il
-  18/12: lasciare com'è): finiti ad aspettare Explorer: l'opzione dice «già accesa»** (gruppo C, 18/12, dubbio): finiti
-  i tentativi il processo `--icona` resta vivo anche senza icona (deciso il 10/12); `iconStart`
-  (`trayFind`) lo trova e non ne avvia un altro, quindi se Explorer recupera senza mandare
-  `TaskbarCreated` l'icona manca finché non si spegne e riaccende l'opzione (o «Chiudi» e nuovo avvio).
-  Se si vede succedere: un secondo `--icona` che fa ritentare quello che c'è.
-
-- [ ] **GPU e WARP: provare i rami nuovi** (gruppo K, 18/12, già in codice: `UI.newerDev` tiene il device
-  più nuovo mentre il WARP si crea e `onOwnWarp` lo prova per primo; `UI.spareWarp` tiene il WARP che non ha
-  dato la swapchain per il tentativo dopo). Provati solo i percorsi di sempre (`finestre-prova.py persa`);
-  i rami nuovi no, perché non c'è un modo di far rifiutare la swapchain a una finestra o di far perdere il
-  device due volte di fila. Servirebbe una variabile di prova accanto a `ZF_GPU_PERSA`. Restano anche:
-  - misure mancanti in ARCHITETTURA: il WARP su un thread (con `ZF_GPU_PERSA` e una swapchain rifiutata) e
-    la scheda trascinata (misurata il 9/12 con 2 e 3 riquadri; manca una serie di trascinamenti con 4
-    riquadri);
-  - la prova a schermo delle guide della scheda trascinata (trascinare con `WM_MOUSEMOVE` e
-    `MK_LBUTTON`, catture a ogni passo, rilascio su una guida) è stata scritta a mano
-    nello scratchpad della sessione e si perde: da portare come `guide` in `prove\riquadri-prova.py`
-    (usa `finestre-prova.py`; `zona()` di cattura con `cattura.ps1` vuole la larghezza dello schermo
-    come sesto argomento).
-
 - [ ] **Due finestre che finiscono nello stesso istante, una nascosta e una visibile** (gruppo K, 18/12,
   dubbio, rarissimo): `g_winsOpen` e `g_winsHidden` (`main.cpp`) sono due atomici letti uno dopo l'altro
   (`winsShownLast`): se si leggono sfasati, nel `schede.txt` può restare la finestra nascosta, più vecchia,
@@ -64,35 +25,6 @@ Nessuna voce (18/12: le tre del gruppo F sono decise, D-033, D-034, D-035).
   unico impacchettato (un meccanismo nuovo); riordinare i decrementi sposta solo l'errore. La prova
   `nascosta` ora copia 6000 file (Ctrl+C, Ctrl+V) invece di usare il Cestino, ma dipende ancora dal tempo:
   la copia deve durare fino alla consegna da fuori.
-
-- [ ] **Profili con tutte le finestre, casi rari** (ricontrollo del prompt 037, `profiles.cpp`;
-  nessuno visto nelle prove, tutti con finestre che si aprono o si chiudono nello stesso istante;
-  da sistemare con il prompt 044, che torna sui profili):
-  - il nome sul pulsante delle altre finestre (`PROF_NAMED`, `profileShow`) si perde se intanto
-    arriva in quella finestra l'elenco di un'altra scrittura di `profili.txt` (`profilesLoaded`)
-    che non ha ancora il profilo: il pulsante resta senza nome;
-  - un salvataggio aspetta tutte le parti senza limite di tempo (`ProfGather::left`): una finestra
-    che non risponde (ferma in un ciclo modale della shell) lo tiene in sospeso, senza avviso;
-  - una parte da applicare (`ProfApply`) mandata a una finestra che proprio allora chiude la
-    libera `workDrain`: quella parte del profilo non si apre, e nessuna finestra nuova la
-    sostituisce;
-  - le finestre ancora in partenza (`WinLive::starting`, `profOthers`) non sono né riusate né
-    chiuse da "al posto delle schede": restano accanto a quelle del profilo.
-
-  Gruppo F, 18/12: nessuno dei quattro è stato corretto. Il codice di un profilo con più finestre
-  ha un'unica sequenza di consegne (`ProfGather`, `ProfApply`, `profilesLoaded`) e ognuno di questi
-  casi chiede una scelta, non una riga: cosa salvare se una finestra non risponde (un profilo
-  incompleto o niente), cosa fare di una parte che non trova la finestra, se le finestre in partenza
-  contano. Gruppo K, 18/12: Zyruel ha scelto di lasciarli finché non si vedono; restano qui.
-
-- [ ] **Chiudere una finestra costa a volte 30–55 ms in `WM_CLOSE`** (visto da Claude nel 038,
-  registro del 3/12 e del 4/12, "messaggio lento 0x0010", anche con finestre non ultime; c'era già
-  prima delle correzioni del controllo). La finestra sparisce subito dopo e nessuno aspetta.
-  `WM_DESTROY` non è mai comparso da solo come messaggio lento (oltre 25 ms): il tempo può essere
-  fuori dal nostro gestore, in `DestroyWindow` (finestre figlie con la swapchain, DWM). *Dal 4/12
-  notte* `WM_CLOSE` misura le parti quando la chiusura è lenta (righe `chiusura: …`, elenco in
-  ARCHITETTURA, "Misure e diagnostica"); nelle prove `giri 10` e `tre 012` di quella notte non è successo. Alla
-  prossima volta che compare: leggere le righe e decidere se spostare qualcosa su un thread.
 
 - [ ] **Percorso di rete scritto in "Vai a": si apre una cartella vuota invece della cartella giusta**
   (visto da Zyruel al lavoro il 30/11 su un Windows Server, non riprodotto). Scrivendo
@@ -107,15 +39,6 @@ Nessuna voce (18/12: le tre del gruppo F sono decise, D-033, D-034, D-035).
   righe di `z-f-log.txt` di quel momento; se si ripete scrivendo di nuovo il percorso intero
   (forse un collegamento DFS o l'enumerazione basata sull'accesso, non verificato). Da notare
   comunque: `ERROR_FILE_NOT_FOUND` vale "vuota" per ogni cartella, non solo per una radice.
-
-- [ ] **Un "messaggio lento 0x0020" (WM_SETCURSOR) di 27,8 ms all'avvio** (z-f-dev, 30/11, prove
-  del prompt 009): il mouse era sopra la finestra mentre compariva. Il gestore fa solo test di
-  posizione in memoria; al riavvio nello stesso punto non si è ripetuto. Forse il primo
-  caricamento del cursore di Windows: da guardare se torna.
-  **Torna (18/12, check-up 113):** 22 righe nel registro di quel giorno, 26–64 ms, e nelle tre
-  controllate subito dopo "prova avvio: primo fuoco" di un `--prova-avvio`, cioè senza mouse sopra la
-  finestra: l'ipotesi del cursore sopra la finestra non basta. Da guardare con F12 aperto e un
-  avvio normale (non `--prova-avvio`), per vedere se compare anche lì.
 
 - [ ] **`prove\vai-a-misura.cpp` è una copia del codice di `goto.cpp` del 26/11**: `foldText`,
   `fuzzyScore`, `fuzzyRest`, `gotoChildPath`, `gotoTop` e il ciclo di `gotoSearchFuzzy` sono copiati, e
@@ -136,3 +59,45 @@ Nessuna voce (18/12: le tre del gruppo F sono decise, D-033, D-034, D-035).
   `ERROR_BAD_NETPATH` e `ERROR_BAD_NET_NAME` valgono «manca»). È un testo voluto per una condivisione
   scritta male, ma per un server spento dice una cosa che non si sa; un testo che dica «non risponde» per
   i codici di rete (`ERROR_NETWORK_UNREACHABLE`, `ERROR_BAD_NETPATH` dopo l'attesa) è da decidere.
+
+- [ ] **L'icona nell'area di notifica, i punti minori del controllo del prompt 134** (`core/tray.cpp`;
+  non corretti perché dubbi o da provare con un processo che qui non c'è):
+  - un processo elevato (amministratore) non riceve `TaskbarCreated` né il messaggio di `trayQuit` da
+    processi a integrità più bassa (UIPI): manca `ChangeWindowMessageFilterEx(hwnd, msg, MSGFLT_ALLOW,
+    nullptr)` per i due messaggi dopo `CreateWindowExW`; da provare con [z]f avviato come amministratore e
+    un Explorer riavviato (probabile, non provato);
+  - `trayStart` torna `true` con il mutex preso da un `trayRun` che sta nascendo, anche se quello poi non
+    crea la finestra e chiude il mutex: nessuna icona e l'app non riprova (finestra di millisecondi);
+  - `trayQuit` aspetta fino a `ui::TRAY_WAIT_MS` l'uscita del processo anche quando l'icona è di un'app con
+    le finestre, che non esce: la finestra sparisce subito e l'attesa è inutile; aspettare che `IsWindow(w)`
+    sia falso, e il processo solo se ha ancora il mutex (rara);
+  - `g_trayAddedAt` è un `volatile double` letto da più thread: nel resto del motore i valori condivisi sono
+    `volatile LONG`; innocuo a 64 bit, da portare a un intero (decimi di ms) se si compila a 32;
+  - `trayAdd` scrive `GetLastError()` nel registro dopo `Shell_NotifyIcon`, che non lo imposta (il codice è
+    casuale), e non controlla `NIM_SETVERSION`: se fallisce i clic arrivano come `WM_LBUTTONUP`, che
+    `trayProc` ignora, senza una riga nel registro.
+
+- [ ] **Skill `/controllo`: `trayThread` e l'attesa di `trayStop` non sono tra le eccezioni** (`.claude/skills/
+  controllo/SKILL.md`, righe dell'elenco «thread che vivono quanto qualcosa» e delle eccezioni scritte;
+  controllo del prompt 134, in `.claude/` della cartella principale): ogni controllo li segnala di nuovo,
+  come `popupNoticeThread`. Aggiungere i tre nomi con una riga di motivo ciascuno.
+
+- [ ] **`saveThread`, cartella dei dati assente con una scrittura `MergeWrite`** (`core/settings.cpp`,
+  `/code-review` dei prompt 118 e 119; il codice c'era già). Con `zfDataPath` vuoto il ramo salta senza
+  chiamare `w.merge->done(false)`: chi aspetta l'esito (in [z]f `profilesDone`, `profili.txt`) non
+  sa che non si è scritto e può credere le modifiche salvate. Da guardare con `profilesDone`: se
+  accetta un `done(false)` senza `make`, basta chiamarlo prima del `continue`.
+
+- [ ] **Tre segnalazioni del `/code-review` del prompt 119, su codice dei prompt 116 e 118**
+  (non toccano il diff del 119; da correggere su `dev-core`; la quarta, `saveThread` con la cartella
+  dei dati vuota, è la voce sopra):
+  - `sidebarOptionsHover` (`core/sidebar.cpp`) non si aggiorna quando cambia il layout o la barra
+    compare con il mouse fermo sopra ⚙: l'evidenziazione resta quella di prima fino al
+    movimento successivo (nit). Da fare: rinfrescarla in `sidebarLayout`/`sidebarShow`;
+  - `saveFailLog` (`core/settings.cpp`) scrive una riga a ogni salvataggio fallito, senza
+    deduplicare: con il disco pieno o la cartella non scrivibile il registro cresce a ogni cambio di
+    impostazione (nit). Da fare: una sola riga per nome finché l'esito non cambia;
+  - `sidebarIn` (`core/sidebar.cpp`) si ferma a `listBottom`, quindi il piede con ⚙ non è
+    "dentro la barra": un'app che prova `x < sidebar.w` come fa oggi [z]f considererebbe barra
+    anche il piede. Da guardare quando [z]f passa a `sidebarLayout(…, true)`, prima di migrare i
+    suoi test del mouse.

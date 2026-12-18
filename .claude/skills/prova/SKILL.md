@@ -192,6 +192,7 @@ altri script di `prove\` (sezione 3) e le voci normali del registro (sezione 6).
   cartella segnata `file`, nome dato a mano, UTF-8, file che manca): z-f-dev ridotta a icona e
   senza attivarsi (non prende la tastiera), il file riscritto confrontato con quello atteso, i dati
   di prima rimessi. Con le finestre di z-f-dev chiuse;
+- `rete.ps1 su|cade|torna|giu|mostra`: un'unità di rete vera sul PC (condivisione SMB `prova` e `Z:` → `\\127.0.0.1\prova`, DRIVE_REMOTE); creare e togliere la condivisione vuole l'amministratore (un UAC a comando, lo accetta Zyruel), `Z:` no. `cade` toglie la condivisione e lascia `Z:`, `torna` la rimette, `giu` pulisce: sempre `giu` a fine prova (SMB è in ascolto anche per la rete di casa);
 - `rete-prova.sh crea|togli|mostra`: i dati di prova della rete senza un server (tre percorsi di
   rete di Windows in Network Shortcuts, verso una cartella su C:, la stessa da `\\localhost\C$` e
   un indirizzo che non risponde; cinque preferiti finti in `%APPDATA%\z-f-dev`). I percorsi di rete
