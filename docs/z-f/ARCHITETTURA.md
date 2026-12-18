@@ -376,7 +376,7 @@ avviso e F12: se un file di `core/` usa qualcosa di [z]f, non compila.
 | `core/chrome.cpp` | la cornice comune: area non client (`chromeNcCalcSize`, `chromeNcHitTest`, che chiede all'app con `appTitleHit` se un punto della barra del titolo è suo), – □ × (`chromeSysRect`, `chromeSysExec`, `drawChromeSys`), menu di sistema (`chromeSysMenu`: `DefWindowProc` non lo apre, perché la barra del titolo per lui è area client), icona della finestra (`winIconSet`) |
 | `win-extra.h` | i campi di [z]f in una finestra da aprire (`WinStartExtra`: cartella, profilo, riavvio, opzioni o avviso del launcher…); prima di `core/windows.cpp` |
 | `core/windows.cpp` | le finestre del processo: elenco (`winsEach`, `winsRemove`), le impostazioni passate alle altre (`winsShare`, `WM_APP_SETTINGS`, unite da `settingsMerge`), `WinStart` e il posto (`placeParse`, `placeText`, `winPlaceSet`, `winPutBehind`); le finestre per il riavvio (`winsSerialize`) e il messaggio alle altre del processo (`othersPost`) |
-| `core/settings.cpp` | la cartella dei dati (`zfDataPath`, da `ZF_ID`), la scrittura atomica in background (`saveDataAsync`), il tema (`themeStart`, `themeApply`), `impostazioni.txt`: le chiavi del motore (dimensione, carattere, tema, animazioni, barra laterale solo con `core/sidebar.cpp` incluso prima, aggiornamenti), le altre con `appSettingsText`/`appSettingsApply`; la dimensione del testo (`fontSizeStep`); le impostazioni da un'altra finestra (`settingsFromOther`, con `appSettingsOtherBefore`/`appSettingsOther`) |
+| `core/settings.cpp` | la cartella dei dati (`zfDataPath`, da `ZF_ID`), la scrittura atomica in background (`saveDataAsync`), la lettura riprovata di un file che non si apre (`readDataRetry`, su un thread), il tema (`themeStart`, `themeApply`), `impostazioni.txt`: le chiavi del motore (dimensione, carattere, tema, animazioni, barra laterale solo con `core/sidebar.cpp` incluso prima, aggiornamenti), le altre con `appSettingsText`/`appSettingsApply`; la dimensione del testo (`fontSizeStep`); le impostazioni da un'altra finestra (`settingsFromOther`, con `appSettingsOtherBefore`/`appSettingsOther`) |
 | `core/update.cpp` | aggiornamento automatico dalle Release di GitHub (WinHTTP, JSON, versioni, impronta e firma con CNG), scambio dell'exe, riavvio di tutte le finestre (`--riavvio`, `--finestra`; il resto lo aggiunge l'app con `appRestartSave`/`appRestartArgs`), icona di stato; nomi e tag da `id.h` (`ZF_NAME`, `ZF_FILE`, `ZF_TAG`) |
 | `core/hybrid.cpp` | WARP all'avvio, poi passaggio alla GPU (`appBusy` dice se l'app è in un trascinamento, `appDeviceChanged` le passa il device nuovo); il device di una finestra che parte (`winGfxStart`); la finestra figlia che disegna (`viewRegister`); GPU persa, ricreata una volta per tutte |
 | `core/loop.cpp` | il frame (`render`: tempo, animazioni, Present, attesa del vsync; il contenuto lo disegna l'app con `appDrawWindow`), il ciclo dei messaggi (`loopStep`), `noteVsyncWait`, i messaggi comuni della finestra (`uiWndProc`: area non client, dimensione, DPI, GPU, i timer del motore, i risultati delle icone e dell'aggiornamento, il riavvio, le impostazioni dalle altre finestre, `WM_DESTROY` per l'aggiornamento) chiamati prima di quelli dell'app (`appWndProc`) da `uiWindowProc`, con la misura dei messaggi lenti; dopo il primo frame attiva la finestra comparsa senza attivarsi (`UI.activateLater`) |
@@ -1554,9 +1554,9 @@ avviso e F12: se un file di `core/` usa qualcosa di [z]f, non compila.
     `hwnd` nullo); la prima finestra nuova non principale ne prende il posto. Il primo salvataggio
     dopo un aggiornamento o un crash non perde le altre finestre mentre aspettano la GPU.
   - **Lettura che non riesce:** un `schede.txt` che c'è ma non si apre (antivirus, un altro processo
-    che lo rinomina) si riprova `SAVE_TRIES` volte (`sideFastRun`, come `profili.txt`); senza il
-    file non si aspetta. Se alla fine non si legge, `onStartTabs` dà un avviso e azzera
-    `g_sessionProc`: il processo non riscrive il file in quella sessione.
+    che lo rinomina) si riprova `SAVE_TRIES` volte (`sideFastRun`, con `readDataRetry` del motore, la
+    stessa di `profili.txt`); senza il file non si aspetta. Se alla fine non si legge, `onStartTabs`
+    dà un avviso e azzera `g_sessionProc`: il processo non riscrive il file in quella sessione.
   - **Riavvio dopo un aggiornamento** (`A.restartOnExit`): nessuna finestra esce e la riga resta. Il
     processo nuovo legge `riavvio-<pid>.txt` e riscrive `schede.txt` al primo salvataggio; se non
     parte, l'avvio dopo riapre tutte le finestre come dopo un crash.
@@ -1924,9 +1924,14 @@ Ogni riquadro ha i suoi osservatori e le sue miniature, anche se non è quello a
   riquadro, colonna, clic armato su un file, trascinamento da zip, barre di scorrimento) e tasti,
   tasti laterali e clic non fanno niente tranne Esc (la rotellina resta con il rettangolo); col
   destro armato su un file anche il sinistro. Con la scheda in mano (`tdrag.on`) `onKey` e `onChar`
-  ignorano tutto tranne Esc. Il rilascio non fa
-  niente se un menu, "Vai a", le opzioni o F12 sono aperti sotto, e `tabDragCommit` controlla
-  `paneTreeCanSplit` prima di `tabTake`: la scheda non esce se la divisione non può riuscire.
+  ignorano tutto tranne Esc. Il rilascio non fa niente se un menu, "Vai a", le opzioni o F12 sono
+  aperti sotto, e `tabDragCommit` controlla `paneTreeCanSplit` prima di `tabTake`: la scheda non
+  esce se la divisione non può riuscire.
+- **Selezioni col mouse come gesti:** la selezione del testo dell'anteprima (`PV.selDrag`), la barra
+  di una tabella Markdown (`PV.barDrag`) e la selezione in una casella (`g_fieldDrag`) sono in
+  `gestureBusy`, e la rotellina vi resta inibita (non è l'eccezione del rettangolo). Esc
+  (`pvDragCancel`, `fieldDragCancel`) li finisce lì, senza annullare quello che hanno già fatto;
+  `WM_CAPTURECHANGED` fa lo stesso se un'altra finestra prende il mouse.
 - **Misura:** il rilascio oltre `LOG_MSG` va nel registro ("scheda trascinata: rilascio lento", col
   tipo di bersaglio), e così il calcolo del bersaglio ("bersaglio lento"). *Misurato* il 9/12
   (z-f-dev MSVC, 100%, 2 e 3 riquadri, trascinamenti con i messaggi del mouse): nessuna riga

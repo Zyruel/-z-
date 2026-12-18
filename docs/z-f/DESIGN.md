@@ -1245,7 +1245,7 @@ Mouse e tastiera di base e i tooltip in `docs/core/DESIGN.md` §8; qui i gesti e
 | clic sull'imbuto accanto al titolo di una colonna | il menu del filtro della colonna, con i valori presenti |
 | clic sull'intestazione di un gruppo | chiude o apre il gruppo |
 | clic sul quadratino di un nodo (o su "… N voci") nell'anteprima di un JSON o XML | chiude o apre l'oggetto, l'array o l'elemento |
-| trascina nel testo dell'anteprima | seleziona i caratteri (oltre il bordo alto o basso il testo scorre; nel Markdown letto, oltre il bordo sinistro o destro di una tabella più larga del pannello, la tabella scorre di lato); doppio clic la parola, triplo clic la riga (nel Markdown letto il paragrafo), Shift+clic allunga la selezione; il clic dà la tastiera all'anteprima |
+| trascina nel testo dell'anteprima (e la barra di una tabella del Markdown letto, e una casella di testo) | finché il tasto è premuto la rotellina, il clic centrale e i tasti non fanno niente; Esc finisce il trascinamento e lascia quello che ha già fatto. Seleziona i caratteri (oltre il bordo alto o basso il testo scorre; nel Markdown letto, oltre il bordo sinistro o destro di una tabella più larga del pannello, la tabella scorre di lato); doppio clic la parola, triplo clic la riga (nel Markdown letto il paragrafo), Shift+clic allunga la selezione; il clic dà la tastiera all'anteprima |
 | trascina il bordo della barra laterale o dell'anteprima | larghezza del pannello (altezza dell'anteprima in basso); doppio clic: predefinita |
 | trascina il bordo tra due riquadri | le loro misure, fino al minimo di ognuno; doppio clic: metà e metà |
 | clic (anche destro, centrale o laterale) in un riquadro non attivo | lo rende attivo, e il clic vale lì |
@@ -1263,10 +1263,10 @@ Mouse e tastiera di base e i tooltip in `docs/core/DESIGN.md` §8; qui i gesti e
 - **Eccezione alla scorciatoia per ogni comando:** il menu del filtro di una colonna si apre solo col mouse (l'imbuto
   nell'intestazione); da tastiera Esc toglie i filtri.
 - **Esc toglie un livello alla volta:** scheda (anche solo premuta), rettangolo, colonna, bordo,
-  preferito o cursore della barra di scorrimento trascinato (si torna a prima), conferma sul posto (cestino o profilo) → menu →
-  modifica in corso → filtro per nome → filtri delle colonne → selezione → (nell'anteprima) la
-  tastiera torna alla lista. Nel testo dell'anteprima: selezione del testo → la tastiera torna
-  alla lista. Nei pannelli
+  preferito o cursore della barra di scorrimento trascinato (si torna a prima), conferma sul posto
+  (cestino o profilo) → menu → modifica in corso → filtro per nome → filtri delle colonne →
+  selezione → (nell'anteprima) la tastiera torna alla lista. Nel testo dell'anteprima: selezione
+  del testo → la tastiera torna alla lista. Nei pannelli
   con una ricerca (opzioni, "Vai a"): prima svuota la ricerca, poi chiude; in "Vai a" un Invio che
   aspetta l'esito della verifica si annulla prima di tutto, e basta.
 - **Indietro e Avanti ritrovano la voce:** ogni passo della cronologia ricorda la voce sotto il

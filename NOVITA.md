@@ -42,6 +42,13 @@ meglio o in modo diverso) e **Correzioni** (errori sistemati). Una parte senza v
 
 ### Correzioni
 
+- **Selezionare il testo con il mouse non si mescola più con il resto:** mentre si trascina la
+  selezione nel testo dell'anteprima, nella barra di una tabella Markdown o in una casella di testo,
+  la rotellina, il clic centrale e i tasti non fanno più niente (come con una scheda in mano); Esc
+  finisce il trascinamento.
+- **Le icone dei file hanno la misura giusta a una scala personalizzata:** con la scala dell'interfaccia
+  al 110% erano 18 px invece di 17, un arrotondamento diverso da quello di ogni altra misura. Alle
+  scale del 25% (100, 125, 150, 175, 200%) non cambia niente.
 - **Un crash raro alla chiusura di [z]f:** chiudendo il
   processo principale mentre [z]f contava ancora la dimensione di una cartella grande (1 volta su 12
   con `C:\Windows` chiuso dopo 1,5 s), Windows distruggeva la cache delle dimensioni mentre il suo

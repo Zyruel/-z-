@@ -162,15 +162,10 @@ static bool profilesReadFile(std::vector<std::wstring>& lines) {
     return e == ERROR_FILE_NOT_FOUND || e == ERROR_PATH_NOT_FOUND;
 }
 
-// Lo stesso, riprovato SAVE_TRIES volte a SAVE_RETRY: dove serve il file e si può aspettare un
-// attimo (la scrittura, profilesMake; una finestra aperta con --profilo, sideFastRun)
+// Lo stesso, riprovato (readDataRetry): dove serve il file e si può aspettare un attimo (la scrittura,
+// profilesMake; una finestra aperta con --profilo, sideFastRun)
 static bool profilesReadRetry(std::vector<std::wstring>& lines) {
-    for (int t = 0; t < ui::SAVE_TRIES; t++) {
-        if (profilesReadFile(lines)) return true;
-        lines.clear();
-        if (t + 1 < ui::SAVE_TRIES) Sleep(ui::SAVE_RETRY);
-    }
-    return false;
+    return readDataRetry(L"profili.txt", lines, true);
 }
 
 // profili.txt è nella coda del thread di scrittura (con g_saveLock)

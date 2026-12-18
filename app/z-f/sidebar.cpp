@@ -186,21 +186,12 @@ static void sideFastRun(std::unique_ptr<SideLoad> L) {
             // sovrascriverebbe. Come profili.txt, si riprova qualche volta; senza il file, niente attesa
             double tRead = nowMs();
             int tries = 0;
-            for (int t = 0; t < ui::SAVE_TRIES; t++) {
-                s->lines.clear();
-                s->unreadable = false;
-                SetLastError(ERROR_PATH_NOT_FOUND); // percorso dei dati vuoto: readDataLines non lo imposta, e non c'è niente da riprovare
-                if (readDataLines(L"schede.txt", s->lines)) break;
-                DWORD e = GetLastError();
-                if (e == ERROR_FILE_NOT_FOUND || e == ERROR_PATH_NOT_FOUND) break;
-                // C'è ma non si apre: dopo l'ultimo tentativo resta "non letto", e questo processo non
-                // lo riscrive (onStartTabs): la sessione salvata è un dato dell'utente, un blocco
-                // momentaneo non deve cancellarla
-                s->unreadable = true;
-                s->unreadCode = e;
-                tries++;
-                if (t + 1 < ui::SAVE_TRIES) Sleep(ui::SAVE_RETRY);
-            }
+            DWORD readErr = 0;
+            // C'è ma non si apre: dopo l'ultimo tentativo resta "non letto", e questo processo non
+            // lo riscrive (onStartTabs): la sessione salvata è un dato dell'utente, un blocco
+            // momentaneo non deve cancellarla
+            s->unreadable = !readDataRetry(L"schede.txt", s->lines, false, &readErr, &tries);
+            if (s->unreadable) s->unreadCode = readErr;
             if (tries) hitchLog("schede.txt non si apre: riletto", (unsigned)tries, nowMs() - tRead); // ritarda la prima cartella: sempre nel registro
             bool reopen = false;
             for (const std::wstring& l : L->settings) if (l == L"riapri_schede=1") reopen = true;
@@ -212,7 +203,6 @@ static void sideFastRun(std::unique_ptr<SideLoad> L) {
         if (!workPost<WM_APP_START>(L->hwnd, s) && session) InterlockedExchange(&g_sessionStartWait, 0);
     }
     L->fileFound = readFavFile(L->favs);
-    SetLastError(ERROR_PATH_NOT_FOUND); // percorso dei dati vuoto: readDataLines non lo imposta
     L->recentsRead = readDataLines(L"recenti.txt", L->recents) || GetLastError() == ERROR_FILE_NOT_FOUND ||
                      GetLastError() == ERROR_PATH_NOT_FOUND; // senza il file non c'è niente da leggere: va bene
     readDataLines(L"annulla.txt", L->undo);

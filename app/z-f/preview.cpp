@@ -1958,6 +1958,15 @@ static void pvSelDragStop() {
     PV.barDrag = -1;
     if (!g_paneOther) KillTimer(A.hwnd, 20); // il timer è della finestra: del riquadro attivo (PaneOn)
 }
+
+// Esc durante il trascinamento: finisce lì, la selezione o lo scorrimento della barra fatti fin lì restano
+// (non c'è niente da rimettere a posto, a differenza della scheda, del rettangolo o di una colonna)
+static bool pvDragCancel() {
+    if (!PV.selDrag && PV.barDrag < 0) return false;
+    pvSelDragStop();
+    A.dirty = true;
+    return true;
+}
 // Il testo cambia (un'altra voce, il pannello chiuso): niente selezione
 static void pvSelClear() {
     pvSelDragStop();

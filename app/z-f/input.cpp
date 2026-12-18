@@ -28,6 +28,15 @@ static TextField* fieldAt(int x, int y) {
 // Casella in cui si sta selezionando col mouse premuto (fieldMouseDown), fino al rilascio
 static thread_local TextField* g_fieldDrag = nullptr;
 
+// Esc: la selezione in una casella finisce (quella fatta fin lì resta, non si annulla: come per il testo
+// dell'anteprima, selezionare non cambia niente da rimettere a posto), il mouse torna libero
+static bool fieldDragCancel() {
+    if (!g_fieldDrag) return false;
+    g_fieldDrag = nullptr;
+    if (GetCapture() == A.hwnd) ReleaseCapture();
+    return true;
+}
+
 // Pressione nella casella (dbl: secondo clic di un doppio clic, la parola): il cursore va lì e,
 // trascinando, si seleziona. La tastiera resta a chi l'aveva: la casella è già quella che scrive
 static bool fieldMouseDown(int x, int y, bool shift, bool dbl) {
@@ -196,7 +205,9 @@ static void hoverFollowList() {
 
 // Un gesto in corso: una scheda in mano (anche solo premuta), il rettangolo di selezione, una colonna o
 // il bordo di un pannello o di un riquadro, un preferito, un file (anche l'attesa dell'estrazione da uno
-// zip) o la barra di scorrimento. Finché dura tutto il resto è inibito (scelta di Zyruel del 9/12/2026):
+// zip), la barra di scorrimento, la selezione del testo nell'anteprima, la barra di una tabella Markdown o la
+// selezione in una casella di testo. Finché dura tutto il resto è inibito (scelta di Zyruel del 9/12/2026,
+// per gli ultimi tre del 18/12/2026):
 // gli altri tasti del mouse e il loro doppio clic, la rotellina, i tasti laterali, i tasti e le
 // scorciatoie, il menu. Solo Esc annulla il gesto (onKey). Un posto solo: un gesto nuovo si aggiunge qui,
 // non nei punti che lo guardano. Eccezione scritta in DESIGN §7 ("Rettangolo", scelta del 10/12):
@@ -204,13 +215,13 @@ static void hoverFollowList() {
 // visibile, quindi per loro (wheel) il rettangolo non conta
 static bool gestureBusy(bool wheel = false) {
     return A.tdrag.busy() || (!wheel && (MQ.armed || MQ.active)) || A.paneDrag >= 0 || A.colDrag >= 0 ||
-           A.favPress >= 0 || DD.armed || DD.zipWait || A.thumbDrag || PV.pane.thumbDrag;
+           A.favPress >= 0 || DD.armed || DD.zipWait || A.thumbDrag || PV.pane.thumbDrag || PV.selDrag || PV.barDrag >= 0 || g_fieldDrag;
 }
 
 static void onKey(WPARAM vk, bool alt) {
     bool ctrl = GetKeyState(VK_CONTROL) < 0, shift = GetKeyState(VK_SHIFT) < 0;
     profConfirmDrop(); // la tendina dei profili si è chiusa con la conferma accesa
-    if (vk == VK_ESCAPE && (tabDragEnd(false) || mqCancel() || colDragEnd(false) || paneDragEnd(false) || favMouseUp(false, false) || listThumbEnd(false) || zipDragCancel() || dragCancelArmed() || confirmCancel())) return; // scheda in mano, rettangolo, colonna, bordo, preferito trascinato, barra di scorrimento, estrazione dallo zip, file premuto: si torna a prima; cestino o profilo: niente conferma
+    if (vk == VK_ESCAPE && (tabDragEnd(false) || mqCancel() || colDragEnd(false) || paneDragEnd(false) || favMouseUp(false, false) || listThumbEnd(false) || zipDragCancel() || dragCancelArmed() || pvDragCancel() || fieldDragCancel() || confirmCancel())) return; // scheda in mano, rettangolo, colonna, bordo, preferito trascinato, barra di scorrimento, estrazione dallo zip, file premuto: si torna a prima; selezione del testo, barra di una tabella Markdown e casella: finiscono lì; cestino o profilo: niente conferma
     if (gestureBusy()) return; // con una scheda in mano, anche solo premuta, agisce solo Esc: nessun pannello si apre e nessuna scheda si chiude sotto il gesto
     // Il cestino di un preferito non ha un tasto che conferma: ogni altro tasto annulla e prosegue,
     // uno tenuto premuto non conta (confirmKey). Nella tendina dei profili, dove Canc conferma, i
@@ -469,7 +480,7 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             mqEnd(); colDragEnd(true); paneDragEnd(true); favMouseUp(false, false); zipDragCancel();
             tabDragEnd(false); // la scheda trascinata torna dov'era
             listThumbEnd(true); // senza, lo scorrimento seguirebbe il mouse senza tasto premuto
-            pvSelDragStop(); // la selezione del testo resta com'è
+            pvSelDragStop(); // la selezione del testo e la barra di una tabella restano com'è
             if (DD.armed) { DD.armed = false; DD.deferRow = -1; } // il clic premuto su una voce: senza il mouse non è più un gesto
         }
         break;
