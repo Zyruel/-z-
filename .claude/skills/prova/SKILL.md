@@ -177,6 +177,11 @@ altri script di `prove\` (sezione 3) e le voci normali del registro (sezione 6).
   dalla sua nascita fa come se il Present avesse perso il device, una volta per processo: il
   ripristino si prova senza reimpostare il driver vero (che tocca tutti i programmi). Nel registro
   "GPU persa" (0x887A0007) e "GPU ripristinata";
+- `ZF_ICONA_FALLISCI=<n>` (variabile d'ambiente, solo z-f-dev): i primi `n` tentativi di aggiungere
+  l'icona nell'area di notifica falliscono, come con un Explorer lento all'accesso. Con 21 (1 + 20 a
+  tempo, 63 s) il processo `--icona` deve restare vivo, e `prove\icona-prova.py taskbar` rimette
+  l'icona (riga "aggiunta dopo i tentativi falliti"); si avvia con `Start-Process` di PowerShell con
+  la variabile impostata nella sessione, e si chiude con `prove\icona-prova.py chiudi`;
 - `dati-dev.sh salva|rimetti|mostra [nome]`: i file di `%APPDATA%\z-f-dev` copiati prima di una
   prova che li cambia (profili, preferiti, impostazioni) e rimessi dopo, con le finestre di prova
   chiuse; `mostra` dice cosa è cambiato. Si lancia da Bash (da PowerShell `bash` non c'è e il

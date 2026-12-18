@@ -43,15 +43,6 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
     dell'errore; il thread `defaultRun` consegna solo ok/non ok (serve passare il codice nel `lParam`);
   - il thread IQ_EXT delle icone riparte dopo che altri thread sono stati rilasciati: ordine da
     controllare.
-- [ ] **Il launcher, prima che esca** (`/controllo` del rilascio 1.0.0-beta.14; nella versione
-  pubblicata l'opzione è nascosta, `kIconAutoShown`):
-  - `iconStart` (`launcher.cpp`) usa ora `ui::FWD_POLL` come passo: da verificare che l'attesa sia in
-    tempo reale (`GetTickCount64`, come `forwardToRunning`) e non a giri di `Sleep` da 15,6 ms;
-  - l'ombra del menu è quella di Windows (`CS_DROPSHADOW`), DESIGN §7 dice quella di `drawPanel`:
-    allineare il DESIGN o il codice (dubbio);
-  - il codice d'icona 4 usato come "è un file" in `launcherExec`; il ramo `LCH_FILE` di
-    `launcherAct` che ripete `favOpenRun` (dubbi).
-
 - [ ] **Piccole cose dal controllo del rilascio 1.0.0-beta.14** (c'erano già nella 1.0.0-beta.13,
   spostate nel motore o nell'app; dubbi):
   - `confirmAt` del motore non lo usa nessuna app (`favTrashAt`, `profMenuMove` rifanno la zona);
@@ -136,14 +127,11 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
   NO" con la build di prima del 061 e con quella nuova; la prima va chiusa per PID, la nuova finisce
   da sola più tardi). Da capire cosa lo tiene vivo con
   `prove\uscita-prova.cpp` (pile dei thread dopo la chiusura), poi correggere.
-- [ ] **L'icona resta viva dopo i tentativi** (deciso da Zyruel il 10/12, prompt 057; motivo: deve
-  comparire comunque, anche con un Explorer lento, senza aspettare il prossimo accesso). Oggi, se
-  all'accesso l'area di notifica non è pronta, l'icona riprova ogni `ICON_RETRY_MS` al massimo
-  `ICON_RETRY_MAX` volte e poi il processo esce (`iconAddRetry`, `launcher.cpp`). Da fare: finiti i
-  tentativi a tempo il processo resta acceso e aspetta solo `TaskbarCreated` (nessuna CPU, circa
-  1,7 MB); poi DESIGN §7 ("Launcher", la riga che dice "poi il processo esce"), ARCHITETTURA (il
-  nuovo tentativo) e la prova di "uscita e rientro da Windows" in `prove/solo-zyruel.md`. Con
-  `/zw:fix`, in una sessione sua (CLAUDE.md, "Il lavoro").
+- [ ] **Icona ferma ad aspettare Explorer: l'opzione dice «già accesa»** (gruppo C, 18/12, dubbio): finiti
+  i tentativi il processo `--icona` resta vivo anche senza icona (deciso il 10/12); `iconStart`
+  (`trayFind`) lo trova e non ne avvia un altro, quindi se Explorer recupera senza mandare
+  `TaskbarCreated` l'icona manca finché non si spegne e riaccende l'opzione (o «Chiudi» e nuovo avvio).
+  Da decidere se basta, o se un secondo `--icona` deve far ritentare quello che c'è.
 - [ ] **Uno script per provare il menu del launcher** (proposta della chiusura del 055): in quella
   sessione sono serviti due script a mano (posizione della finestra, clic) e molti `SendKeys`; se
   i prompt 056–057 li riusano, un `prove\menu-prova.py` accanto a `finestre-prova.py`. (Il 056 ha
