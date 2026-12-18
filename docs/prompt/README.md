@@ -13,7 +13,7 @@
 | [113 · Check-up delle prestazioni di [z]f: le misure di oggi contro quelle scritte](113-checkup-prestazioni.md) | bozza | — | — |
 | [131 · Il launcher di [z]f usa l'icona del motore (`core/tray.cpp`)](131-launcher-su-tray.md) | pronto | — | — |
 | [132 · [z]f dopo l'unione di `dev-core`: le immagini sono identiche a prima (`ZF_IMG_LINEAR`)](132-catture-immagini-lineare.md) | pronto | — | — |
-| [138 · Una rete di prova sul PC: condivisione SMB sul loopback](138-rete-di-prova.md) | in corso · dev-zf | — | — |
+| [138 · Una rete di prova sul PC: condivisione SMB sul loopback](138-rete-di-prova.md) | pronto | — | — |
 
 Il prossimo passo si sceglie con Zyruel da `docs/z-f/idee.md` e diventa un prompt qui.
 

@@ -1,5 +1,5 @@
 # 138 · Una rete di prova sul PC: condivisione SMB sul loopback
-Stato: in corso · Dopo: — (il 136 è chiuso, dev-zf c4365ff) · In parallelo con: — · Esecuzione: Sonnet, sforzo alto · Ramo: dev-zf, in `-z-\.claude\worktrees\z-f`
+Stato: pronto · Dopo: — (il 136 è chiuso, dev-zf c4365ff) · In parallelo con: — · Esecuzione: Sonnet, sforzo alto · Ramo: dev-zf, in `-z-\.claude\worktrees\z-f`
 
 ## Obiettivo
 `prove\rete.ps1` crea, e toglie, una condivisione e un'unità di rete (`Z:`) sul PC stesso, e le voci `(lavoro)` che chiedono solo «un'unità di rete vera» si provano da Claude.
@@ -15,6 +15,10 @@ Stato: in corso · Dopo: — (il 136 è chiuso, dev-zf c4365ff) · In parallelo 
 2. `prove/rete.ps1 su|giu|cade|torna`: crea la cartella di prova, la condivisione e `Z:`; `cade` toglie la condivisione senza smontare `Z:` (la condivisione sparita, che dà un errore subito); `torna` la rimette; `giu` pulisce. La parte da amministratore la lancia Zyruel una volta (finestra di UAC), non Claude.
 3. Provare le voci `(lavoro)` che chiedono solo un'unità di rete vera: nome dell'unità, «Disconnetti» nel menu, cartella di rete rinominata (anche solo nelle maiuscole), Ctrl+Z dopo Nuovo file e rinomina, giunzione su `Z:`.
 4. Un server che non risponde (attese di secondi: «Vai a» con il server spento, preferito-file su una condivisione lenta, riquadro con la rete che cade) il loopback non lo dà: si prova, dove si può, con i percorsi UNC verso `\\192.0.2.1` di `prove/rete-prova.sh`, e le voci che vogliono un'unità collegata lenta restano `(lavoro)` con il motivo.
+
+## Già verificato (18/12/2026, sessione che ha aperto il prompt e si è fermata: Zyruel non era al PC)
+- Il passo 1 vale **senza amministratore**: `net use Z: \\127.0.0.1\C$` dal processo normale ha dato `GetDriveTypeW` = 4 (`DRIVE_REMOTE`) e `WNetGetConnectionW` = `\\127.0.0.1\C$`; `Z:` tolta con `net use Z: /delete` (il PC è com'era). Quindi la parte `net use` si fa da Claude senza UAC, e la condivisione amministrativa `C$` basta per le voci che non chiedono di toglierla (nome dell'unità, «Disconnetti», rinomina, Ctrl+Z, giunzione).
+- `Get-SmbShare` si legge senza amministratore; `New-SmbShare`/`Remove-SmbShare` (quindi `cade`/`torna`) no: restano da fare con Zyruel al PC, scelta aperta sul modo (un UAC a comando, consigliato, o solo `C$` senza `cade`/`torna`). Sconsigliata un'attività pianificata con privilegi alti: lascia un modo permanente di eseguire comandi da amministratore.
 
 ## Fuori dal compito
 Un secondo PC o una macchina virtuale; il codice di [z]f (se una prova trova un difetto: `docs/z-f/da-sistemare.md`, senza correggerlo).
