@@ -67,6 +67,7 @@ passata sola, con `prove\dev.bat` e una cartella di prova (`prove/cartella.sh`).
   cartella aperta da fuori»] L'opzione "Una finestra per ogni cartella aperta da fuori" (Ctrl+, →
   Integrazione con Windows): l'interruttore si accende e si spegne, e la nota, più lunga di prima,
   si legge intera e va a capo bene.
+- [ ] (Zyruel) [da «Il launcher nel menu a comparsa del motore (prompt 127)»] A 175%: il menu del launcher (col processo solo menu e con [z]f acceso) si apre nel punto del clic, con le icone dei preferiti nitide e il corpo del testo come una finestra.
 
 ## ⚙ in basso, ▯ per primo e la banda (prompt 117, z-f-dev, dicembre 2026)
 
