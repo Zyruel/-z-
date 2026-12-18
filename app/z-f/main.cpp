@@ -392,6 +392,7 @@ static int winRun(WinStart& s) {
         if (!A.sideStarted && A.firstFrameDone) { // dopo il primo frame (loopStep l'ha già attivata): nomi delle unità, spazio libero
             if (s.probe) { // --prova-avvio: i tempi nel registro, poi si chiude
                 hitchLog("prova avvio: contenuto", activateLater, A.startupMs);
+                probeFirstFrameLog(); // dal `main` al primo frame: senza il caricamento prima del `main`, che la build non governa
                 hitchLog("prova avvio: primo fuoco", GetForegroundWindow() == A.hwnd, A.stActivate);
                 probeIconsFrom = nowMs(); // si chiude quando arriva la prima icona vera (qui sotto)
                 SetTimer(A.hwnd, 16, (UINT)ui::PROBE_ICON_WAIT, nullptr); // sveglia il ciclo se le icone non arrivano

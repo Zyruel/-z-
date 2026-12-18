@@ -498,8 +498,10 @@ avviso e F12: se un file di `core/` usa qualcosa di [z]f, non compila.
     sotto il millisecondo;
   - l'aiuto del motore `probeFirstFrameLog` (`core/avvio.cpp`) scrive "prova avvio: primo frame": il
     tempo dall'inizio del `main` al primo frame disegnato (`UI.startupMs - UI.stMain`). "contenuto"
-    conta dalla creazione del processo e comprende il caricamento prima del `main`. Lo chiama
-    `prove/motore-minimo.cpp` (49 ms il 17/12/2026);
+    conta dalla creazione del processo e comprende il caricamento prima del `main`. Lo chiamano
+    `prove/motore-minimo.cpp` (49 ms il 17/12/2026) e [z]f, dopo "contenuto" (il 18/12/2026, `z-f-dev` con i
+    dati di `z-f-dev`, due `--prova-avvio`: 61,9 e 37,7 ms di "primo frame" contro 73,3 e 54,9 di
+    "contenuto"; la differenza, 11–17 ms, è il caricamento prima del `main`);
   - se il passaggio alla GPU non arriva si chiude dopo circa 5–6 s (il limite si guarda al timer
     della prova, ogni 2 s) con i frame che ha, anche nessuno; ridotta a icona si chiude subito. Con
     `--gpu=hw` e la GPU che non parte si misurano i frame di WARP, il renderer che resta.
