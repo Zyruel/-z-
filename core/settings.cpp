@@ -352,21 +352,44 @@ static void settingsSave() {
     }
 }
 
+// L'aspetto che dicono le impostazioni: carattere, dimensione, animazioni e tema. Un posto solo per le
+// regole di queste quattro chiavi (intervalli, limiti): le usano settingsApply e chi non ha lo stato di
+// una finestra, come il menu a comparsa di un'app (settingsLookRead)
+struct SettingsLook {
+    int px;
+    std::wstring face;
+    bool animations;
+    int theme; // THEME_SYSTEM, THEME_DARK, THEME_LIGHT
+};
+// true se la chiave è una delle quattro (e l'ha applicata a `s`)
+static bool settingsLookKey(const std::wstring& k, const std::wstring& v, SettingsLook& s) {
+    if (k == L"dimensione") { int n = _wtoi(v.c_str()); if (n >= ui::FONT_MIN && n <= ui::FONT_MAX) s.px = n; }
+    else if (k == L"carattere") { if (!v.empty() && v.size() < LF_FACESIZE) s.face = v; }
+    else if (k == L"animazioni") s.animations = v != L"0";
+    else if (k == L"tema") { for (int t = 0; t < THEME_COUNT; t++) if (v == kThemeKeys[t]) s.theme = t; }
+    else return false;
+    return true;
+}
+// Legge impostazioni.txt e dà le quattro chiavi, su un thread (legge il disco); `s` parte dai valori
+// di chi chiama, e ciò che il file non dice resta com'era
+static void settingsLookRead(SettingsLook& s) {
+    std::vector<std::wstring> lines;
+    readDataLines(L"impostazioni.txt", lines);
+    for (const std::wstring& l : lines) {
+        size_t eq = l.find(L'=');
+        if (eq != std::wstring::npos) settingsLookKey(l.substr(0, eq), l.substr(eq + 1), s);
+    }
+}
+
 // Applica le righe lette (il file, o quelle arrivate da un'altra finestra): le chiavi del motore qui,
 // le altre all'app (appSettingsApply). true se il carattere è cambiato (va ricreato)
 static bool settingsApply(const std::vector<std::wstring>& lines) {
-    int px = F.px;
-    std::wstring face = F.face;
+    SettingsLook look = { F.px, F.face, UI.animations, UI.theme };
     for (const std::wstring& l : lines) {
         size_t eq = l.find(L'=');
         if (eq == std::wstring::npos) continue;
         std::wstring k = l.substr(0, eq), v = l.substr(eq + 1);
-        if (k == L"dimensione") { int n = _wtoi(v.c_str()); if (n >= ui::FONT_MIN && n <= ui::FONT_MAX) px = n; }
-        else if (k == L"carattere") { if (!v.empty() && v.size() < LF_FACESIZE) face = v; }
-        else if (k == L"tema") {
-            for (int t = 0; t < THEME_COUNT; t++) if (v == kThemeKeys[t]) UI.theme = t;
-        }
-        else if (k == L"animazioni") UI.animations = v != L"0";
+        if (settingsLookKey(k, v, look)) {}
 #ifdef ZF_SIDEBAR
         else if (k == L"barra_laterale") UI.sidebar.visible = v != L"0";
         else if (k == L"barra_laterale_larghezza") { // oltre COL_MAX, un numero scritto a mano sbagliato
@@ -379,9 +402,11 @@ static bool settingsApply(const std::vector<std::wstring>& lines) {
         else if (k == L"aggiornamenti_ultimo") UI.updLast = _wtoi64(v.c_str());
         else appSettingsApply(k, v);
     }
-    bool changed = px != F.px || face != F.face;
-    F.px = px;
-    F.face = face;
+    UI.animations = look.animations;
+    UI.theme = look.theme;
+    bool changed = look.px != F.px || look.face != F.face;
+    F.px = look.px;
+    F.face = look.face;
     return changed;
 }
 
