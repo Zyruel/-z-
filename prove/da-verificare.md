@@ -25,7 +25,6 @@ un altro processo); `build.bat motore` senza avvisi (MSVC e zig). I messaggi non
   nessuna icona fantasma). La prova automatica vede solo che la finestra dell'icona non c'è più.
 - [ ] Riavviare Explorer con l'icona accesa: l'icona torna da sola (`TaskbarCreated`).
 - [ ] Con più schermi, l'icona nell'area dell'altro schermo: il menu si apre nello schermo del clic.
-- [ ] A 175% (il monitor di Zyruel): l'icona piccola è nitida e il menu si apre nel punto del clic.
 
 ## Il motore: l'avviso a comparsa (prompt 126, motore-minimo, dicembre 2026)
 
@@ -42,7 +41,6 @@ dell'angolo con i due avvisi; `build.bat motore` senza avvisi (MSVC e zig).
   il testo continua a entrare e l'avviso non prende la tastiera.
 - [ ] Cinque o sei avvisi di fila (Ctrl+N tenuto premuto un momento, o più colpi): al massimo cinque righe,
   la più vecchia sparisce, la finestra cresce verso l'alto senza un lampo del fondo.
-- [ ] A 175% (il monitor di Zyruel): la distanza dall'angolo, l'altezza delle righe e la larghezza.
 
 ## ⚙ in fondo alla barra laterale e la banda (motore-minimo, dicembre 2026)
 
