@@ -11,19 +11,24 @@
 | [108 · [z]t si aggiorna da solo, prima del suo primo rilascio](108-zt-aggiornamento.md) | pronto | — | — |
 | [111 · "Vai a": Invio aspetta l'esito della verifica del comando](111-vai-a-invio-aspetta.md) | pronto | — | — |
 | [113 · Check-up delle prestazioni di [z]f: le misure di oggi contro quelle scritte](113-checkup-prestazioni.md) | bozza | — | — |
-| [117 · [z]f: ⚙ del motore in basso, ▯ per primo, e la banda quando la barra laterale è chiusa](117-opzioni-in-basso-banda.md) | in corso · ramo dev-zf | — (il 116 è chiuso) | — |
-| [118 · Motore: una scrittura dei file dei dati non riuscita va nel registro](118-motore-scrittura-dati-nel-registro.md) | pronto | — | — |
-| [119 · Motore: le chiavi della barra laterale solo per un'app che la compila](119-motore-chiavi-barra-laterale.md) | pronto | 118 | — |
-| [120 · Motore: il frame lento dice i suoi page fault, il registro scrive i conteggi in decimale](120-motore-registro-frame-lento.md) | pronto | — | — |
-| [121 · Motore: i colori d'identità e le misure della finestra scelti dall'app](121-motore-colori-misure-app.md) | pronto | — | — |
-| [122 · Motore: il menu con la casella di ricerca](122-motore-menu-con-ricerca.md) | pronto | 121 | — |
-| [123 · Motore: le immagini dell'app con il campionamento lineare](123-motore-immagini-campionamento-lineare.md) | pronto | 120 | — |
-| [124 · Motore: gli aggiornamenti da una cartella, con la chiave dell'app](124-motore-aggiornamento-da-cartella.md) | pronto | — | — |
-| [125 · Motore: il menu a comparsa fuori dalla finestra (da `launcher.cpp`)](125-motore-menu-a-comparsa.md) | pronto | 122 | — |
-| [126 · Motore: l'avviso a comparsa che non prende il fuoco](126-motore-avviso-a-comparsa.md) | bozza | 125 | — |
-| [127 · [z]f: il launcher usa il menu a comparsa del motore](127-zf-launcher-sul-menu-del-motore.md) | bozza | 125 | — |
+| [127 · [z]f: il launcher usa il menu a comparsa del motore](127-zf-launcher-sul-menu-del-motore.md) | bozza | — (il 125 è chiuso) | — |
+| [130 · Motore: l'icona nell'area di notifica (da `launcher.cpp`)](130-motore-icona-tray.md) | bozza | 127 | — |
+| [128 · [z]f: unisce dev-core e scrive «prova avvio: primo frame»](128-zf-primo-frame-prova-avvio.md) | pronto | — | 129 |
+| [129 · [z]t: unisce dev-core e scrive «prova avvio: primo frame»](129-zt-primo-frame-prova-avvio.md) | pronto | — | 128 |
 
 **In sospeso:** dopo il push, manca lo sguardo di Zyruel al README di suite su GitHub.
+
+**In sospeso (126, dev-core `6ec1192`):** unendo `dev-core` ogni app deve già includere `core/popup.cpp` (125) e `core/notice.h` prima di lui: `loop.cpp` chiama `popupNoticeDraw` (dichiarata lì, definita in `popup.cpp`). Provato col programma minimo (`--prova-avviso`: il fuoco non cambia, `WS_EX_NOACTIVATE`, 16 px dall'angolo in basso a destra, bordo in basso fermo con due avvisi, un clic (messaggio) toglie la riga, sparisce da solo; primo frame 6–14 ms col processo acceso) e con una foto dell'angolo. Non provato, in `prove/da-verificare.md` del ramo: il mouse vero sopra l'avviso (non scade finché ci sta) e il clic vero, il fuoco scrivendo in un'altra finestra, cinque o sei avvisi di fila, il 175%. Dalla revisione restano cinque «nit» non corretti: un doppio clic su due righe diverse ne toglie una, `popupNoticeShow` che fallisce `CreateThread` scarta anche le richieste degli altri thread, `WindowFromPoint` sul thread dell'avviso, `loop.cpp` che ora vuole `popup.cpp` in ogni app, il tempo passato sopra contato a passi di 100 ms. **D-028** (angolo, durata, clic; «in futuro personalizzabile») è in `locale/decisioni.md` (commit `ae05b05` nel repository di `locale/`, non pushato); il motivo dell'elemento in sé è ancora «proposto da Claude, da confermare».
+
+**In sospeso (124, dev-core `d49e788`):** provato solo col programma minimo (sei casi da cartella e un server, `prove\aggiornamento-cartella.py`) e con la chiave di sempre; il percorso reale da GitHub di [z]f e [z]t si prova solo con un rilascio (non lanciarlo a ridosso di uno). Non misurata una cartella su condivisione di rete. Unendo `dev-core`: in `app/z-f/main.cpp:582` il commento di `--aggiorna-da` dice «server locale», ora anche una cartella (e in [z]t, se c'è); `kUpdApi` si chiama `kUpdFixed` (nessuna app lo usava). L'errore di rete 12030 col server di prova (`da-sistemare.md`) è più di metà dei controlli su questo PC, con il codice di prima come con quello nuovo.
+
+**In sospeso (125, dev-core `b897dff`):** unendo `dev-core` ogni app deve includere `core/popup.cpp` (`menu.cpp` e `draw.cpp` ne chiamano `popupChosen` e `popupItemIcon`), anche prima di usarlo, o non compila: i prompt 128 e 129 lo fanno insieme alla chiamata a `probeFirstFrameLog`. Provato col programma minimo: il menu si apre nel punto, prende la tastiera (Esc, frecce, la ricerca), si chiude con Esc e col clic fuori; primo frame misurato (launcher 42,8 ms, menu del motore 46,5 ms, a processo spento; 11–13 ms con il processo acceso). Non provato: il clic fuori col mouse vero (provato con il messaggio alla finestra) e la scelta di una voce col clic. Le voci del launcher e la rimisura con il processo acceso sono nel 127.
+
+**In sospeso (123, dev-core `78ecff6`):** `ZF_IMG_LINEAR` è spenta in [z]f e [z]t (scelta di Zyruel il 17/12/2026); unendo `dev-core` le app compilano senza cambiare niente (nessuna lega i sampler da sé). Non verificato su [z]f vero: due catture (lista a icone, anteprima di un'immagine) prima e dopo l'unione, da fare nei prompt 128 e 129 o alla prima unione; nel programma minimo le catture sono identiche pixel per pixel. Accenderla è un'idea (`docs/z-f/idee.md`, «Miniature e anteprima morbide quando sono ridotte»).
+
+**In sospeso (120, dev-core `81e6ced`):** la chiamata a `probeFirstFrameLog` nelle app, con l'unione di `dev-core`, è nei prompt 128 ([z]f) e 129 ([z]t). Non misurato: il «prima/dopo» sul frame a regime sta sotto la risoluzione del registro (la chiamata sola costa 0,23 µs).
+
+**In sospeso (122, dev-core `efdbba0`):** unendo `dev-core`, `dev-zf` e `dev-zt` aggiungono `static void appMenuQuery() {}` (richiamo nuovo di `core/app-richiami.h`) o non compilano; se un'app accende la ricerca di un menu (`menu.search = true`) usa `menuCount()` e non `items.size()` nel confronto «il menu scorre» (in [z]f `input.cpp`, la rotellina, e `launcher.cpp`) e dà a `menuChar`, `menuInsert` e `menuFieldPress` i messaggi (`ARCHITETTURA`, «Il menu con la casella di ricerca»). Mancano, di Zyruel: lo sguardo al menu (`motore-minimo`, Ctrl+K) e la scelta sull'altezza che segue le voci (`locale/idee.md`).
 
 Il prossimo passo si sceglie con Zyruel da `docs/z-f/idee.md` e diventa un prompt qui.
 

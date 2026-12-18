@@ -20,6 +20,14 @@ quando il 125 è chiuso.
 2. Primo frame del menu misurato prima e dopo (i valori in ARCHITETTURA); `/prova` e
    `prove\da-verificare.md` per l'apertura dal tasto destro sull'icona.
 3. ARCHITETTURA, tabella dei moduli.
+4. Dal 125 (dev-core, ultimo commit del motore: `git log -1 core/popup.cpp`), da fare qui:
+   - le voci del launcher con `PopupItem::slow` (da `slowPath`) per le unità di rete o ottiche, e
+     le regole delle icone di `launcherBuild` (preferiti), più ricche di quelle del motore, se
+     servono: portarle nel motore o accettare le semplici;
+   - `onClipSet` di `app/z-f/input.cpp` usa `menuClipRestore` del motore (c'è un'unica copia);
+   - `g_menuLive` del launcher non serve più (un menu per volta lo garantisce il motore);
+   - misurare di nuovo il launcher con il processo di [z]f acceso, prima e dopo (nel 125 non c'era
+     [z]f in esecuzione; il motore ha 11–13 ms dalla richiesta).
 
 ## Fuori dal compito
 Cambiare il comportamento del launcher.

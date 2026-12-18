@@ -43,7 +43,10 @@ altri script di `prove\` (sezione 3) e le voci normali del registro (sezione 6).
     del registro `build\z-motore-minimo-log.txt`. Gli shader li genera nella copia di lavoro.
     A schermo: `Start-Process build\motore-minimo.exe -WindowStyle Minimized -PassThru` dà il PID,
     e `finestra-prova.py` (sezione 4) accetta anche la classe `z-motore-minimo` (dal 093, su
-    `dev-core` finché non si unisce).
+    `dev-core` finché non si unisce). `build\motore-minimo.exe --prova-scrittura` (senza finestra,
+    dal 118) salva `impostazioni.txt` in `%APPDATA%\z-motore-minimo` e chiude: con il file in sola
+    lettura (`(Get-Item $f).IsReadOnly = $true`) il registro ha "impostazioni.txt non scritto"
+    con il codice di Windows (0x0005), con il file scrivibile nessuna riga; poi si toglie il file.
 - **Deve uscire senza avvisi.** Attenzione a C4244 (int → float), che zig non segnala. L'uscita
   normale è solo `z-f.cpp`, una riga vuota e `Fatto: …`.
 - **Gli eseguibili:**
@@ -308,7 +311,7 @@ altri script di `prove\` (sezione 3) e le voci normali del registro (sezione 6).
 - `avvio.bat [volte] [exe]`: tempi di avvio con `--prova-avvio` (nel registro "prova avvio:
   contenuto", "primo fuoco", "icone", cioè la prima icona vera al posto dei segnaposto, e "icona
   fin.", l'icona della finestra con la misura grande nel codice; poi 120 frame di seguito, "frame"
-  e "frame 90%", il tempo CPU di un frame senza schermo né F12; la finestra si chiude dopo i frame;
+  e "frame 90%", il tempo trascorso di un frame senza schermo né F12; la finestra si chiude dopo i frame;
   predefiniti 10 volte e `build\z-f-dev.exe`). `--prova-avvio` è un'opzione `--`: il processo non
   è il principale e non misura quello che fa solo lui (lettura di `schede.txt`, aggiornamenti;
   prompt 035). Ogni
@@ -374,7 +377,12 @@ altri script di `prove\` (sezione 3) e le voci normali del registro (sezione 6).
   filtri, valori e gruppi su 100.000 voci finte, e dal prompt 079 le colonne: geometria, bordi,
   intestazione, imbuto, larghezze, adattamento, i tre menu; con `verifica` un'impronta di ogni risultato, per
   dire se due versioni del codice si comportano allo stesso modo; si esegue da `build\misura`,
-  perché il registro va accanto all'exe; prima e dopo un cambio con `confronto.sh`, sezione 7);
+  perché il registro va accanto all'exe; prima e dopo un cambio con `confronto.sh`, sezione 7),
+  `colori-prova.cpp` (il motore da solo: stampa tutti i `C_*` nei due temi e `WINDOW_*`, `NOTICE_*` con
+  l'`id.h` di un'app trovato con `/I`, per esempio `build.bat prova prove\colori-prova.cpp /Iapp\z-f`;
+  con `/DPROVA_APP` un'app d'esempio che cambia accento, finestra e avviso d'errore. Per il prima e il
+  dopo di una modifica a `core/theme.h`: `git archive HEAD core -o x.tar`, estratto in una cartella con
+  `prove\colori-prova.cpp` e `build.bat`, e le due stampe ordinate a confronto);
   come si compilano è scritto in cima a ognuno. Un
   programma che include [z]f e cambia `A.cur` azzera prima vista, ordine e cursore, come
   `onListing`; con l'uscita rediretta in un file, `setvbuf(stdout, nullptr, _IONBF, 0)`, o un crash
@@ -716,7 +724,7 @@ della finestra"), e il codice dice il thread.
   giri alternati, mediane di "contenuto", "primo fuoco" e "icone" con la differenza; parte solo
   se il PC è fermo da 2 minuti (`libero.ps1`), salvo `--subito`, solo quando Zyruel ha detto che
   lo lascia fermo. La stessa build contro sé stessa (2/12, 3 giri):
-  differenze entro 1–2 ms, il rumore da cui partire. Dà anche "frame" e "frame 90%" (tempo CPU di
+  differenze entro 1–2 ms, il rumore da cui partire. Dà anche "frame" e "frame 90%" (tempo trascorso di
   un frame, due decimali): così il frame si confronta senza schermo (prompt 032: 0,09 ms con la
   cartella utente). La build di prima deve avere la misura (dal prompt 032), altrimenti "-".
 - **Un programma di `prove\` prima e dopo un cambio:**

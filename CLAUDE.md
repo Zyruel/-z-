@@ -108,7 +108,8 @@ dice dove).
   - i pannelli sovrapposti: `panelEnter` (dissolvenza d'ingresso) e `drawPanel` (ombra, fondo,
     contorno), in `core/draw.cpp`: ogni pannello nuovo passa da lì;
   - il menu (`menuAdd`, `menuPlace`, `core/menu.cpp`), anche per gli elenchi che scorrono, con le
-    voci a spunta che non lo chiudono (`MenuItem::keep`);
+    voci a spunta che non lo chiudono (`MenuItem::keep`), e con la casella di ricerca per gli elenchi
+    lunghi (`menu.search = true` prima di `menuPlace`, `menuChar`, `appMenuQuery`: DESIGN comune);
   - le voci e la barra di scorrimento degli elenchi nei pannelli (`drawPanelItem`,
     `drawPanelScroll`), la stessa barra in orizzontale (`drawPanelScrollH`) e il suo cursore per il
     mouse (`panelThumb`), in `core/draw.cpp`;
@@ -164,8 +165,8 @@ dice dove).
     che sta sotto il pannello lo dice `statsCovers`;
   - l'avvio di una finestra (`core/avvio.cpp`): `enableDpiAwareness`, `d3dPreloadStart`,
     `winClassRegister`, `winShowFirst` con `startShow` (compare senza attivarsi, `loopStep` la attiva
-    dopo il primo frame), `firstWait` per le prime letture (`FIRST_WAIT`), `probeQuantile` per
-    `--prova-avvio`;
+    dopo il primo frame), `firstWait` per le prime letture (`FIRST_WAIT`), `probeQuantile` e
+    `probeFirstFrameLog` («primo frame», dal `main`) per `--prova-avvio`;
   - la cornice (`core/chrome.cpp`): area non client, – □ ×, menu di sistema, icona della finestra;
     i punti della barra del titolo che sono dell'app li dice `appTitleHit`;
   - le finestre del processo (`core/windows.cpp`): `winsEach`, le impostazioni alle altre con
