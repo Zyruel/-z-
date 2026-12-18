@@ -424,7 +424,7 @@ static void tableMenuFilterChecks(const TableState& st) {
     PopupMenu& m = UI.menu;
     int c = m.target;
     for (size_t i = 0; i < m.items.size(); i++)
-        m.items[i].icon = (i == 0 ? !st.colFilter.on(c) : tableFilterHas(st.colFilter, c, m.vals[i])) ? 3 : 0;
+        m.items[i].icon = (i == 0 ? !st.colFilter.on(c) : tableFilterHas(st.colFilter, c, m.vals[i])) ? MI_CHECK : MI_NONE;
 }
 
 // L'imbuto accanto al titolo della colonna c: "Tutti", poi i valori presenti col numero di righe (al
