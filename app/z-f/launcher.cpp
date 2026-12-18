@@ -193,11 +193,12 @@ static void launcherAct(LaunchChoice c) {
 // registro; un altro menu già aperto no). I preferiti si leggono su un altro thread mentre la finestra si
 // prepara (il motore li aspetta al massimo ui::POPUP_LATE_WAIT: con un disco lento il menu si apre con le
 // sole voci fisse); se il thread non parte si leggono qui
-static int launcherMenuRun(int x, int y, double t0, const SettingsLook* have) {
+static int launcherMenuRun(int x, int y, double t0, const SettingsLook* have, bool byKey) {
     PopupMenuReq req;
     req.x = x;
     req.y = y;
     req.t0 = t0;
+    req.byKey = byKey; // Invio o Spazio sull'icona: la prima voce evidenziata (DESIGN comune §7)
     req.late = std::make_shared<PopupLate>();
     std::shared_ptr<std::vector<SideItem>> favs = std::make_shared<std::vector<SideItem>>();
     std::unique_ptr<LauncherFavs> job(new LauncherFavs{ req.late, favs });
@@ -211,16 +212,16 @@ static int launcherMenuRun(int x, int y, double t0, const SettingsLook* have) {
 
 // Il menu a (x, y) dello schermo nel processo solo menu, sul thread principale (wWinMain): 0 se è
 // vissuto, 1 se non è partito
-static int launcherMenuOnly(int x, int y) { return launcherMenuRun(x, y, 0, nullptr); }
+static int launcherMenuOnly(int x, int y, bool byKey) { return launcherMenuRun(x, y, 0, nullptr, byKey); }
 
-// Dove aprire il menu in questo processo, da quando si conta il primo frame, e l'aspetto della finestra
-// che l'ha chiesto (F e UI sono del suo thread: il thread del menu non li ha)
-struct LauncherAt { int x, y; double t0; SettingsLook look; };
+// Dove aprire il menu in questo processo, da quando si conta il primo frame, l'aspetto della finestra
+// che l'ha chiesto (F e UI sono del suo thread: il thread del menu non li ha) e se il gesto è della tastiera
+struct LauncherAt { int x, y; double t0; SettingsLook look; bool byKey; };
 // Un thread di menu per volta: finché uno vive (la lettura, il menu, la scelta che aspetta la shell) un
 // altro clic sull'icona non ne fa partire un secondo, che leggerebbe i file per niente
 static volatile LONG g_menuBusy = 0;
 static void launcherAtRun(std::unique_ptr<LauncherAt> r) {
-    launcherMenuRun(r->x, r->y, r->t0, &r->look);
+    launcherMenuRun(r->x, r->y, r->t0, &r->look, r->byKey);
     InterlockedExchange(&g_menuBusy, 0);
     winEnded();
 }
@@ -228,9 +229,9 @@ static void launcherAtRun(std::unique_ptr<LauncherAt> r) {
 // Il menu in questo processo, chiesto da una finestra che ha ricevuto g_msgMenu: un thread nuovo, che
 // conta in g_winCount (il processo non finisce finché il menu non ha eseguito la scelta) ma non tra le
 // finestre di schede.txt
-static void winOpenMenu(int x, int y) {
+static void winOpenMenu(int x, int y, bool byKey) {
     if (InterlockedCompareExchange(&g_menuBusy, 1, 0)) return; // ce n'è già uno
-    std::unique_ptr<LauncherAt> r(new LauncherAt{ x, y, nowMs(), { F.px, F.face, UI.animations, UI.theme } });
+    std::unique_ptr<LauncherAt> r(new LauncherAt{ x, y, nowMs(), { F.px, F.face, UI.animations, UI.theme }, byKey });
     InterlockedIncrement(&g_winCount);
     if (workStart<launcherAtRun>(r)) return;
     InterlockedExchange(&g_menuBusy, 0);
@@ -274,19 +275,21 @@ static const wchar_t* appTrayTip() { return ZF_NAME; }
 
 // Il clic sull'icona, in (x, y) dello schermo: il menu. Un [z]f acceso lo apre lui, in una finestra in
 // più (g_msgMenu, come --menu=x,y); spento, parte un processo di solo menu. Finché quel processo è vivo
-// un altro clic (il doppio clic, Invio che manda due messaggi) non ne fa partire un secondo
-static void iconMenu(int x, int y) {
+// un altro clic (il doppio clic, Invio ripetuto) non ne fa partire un secondo. byKey (il gesto è della
+// tastiera: su Windows 11 Invio e Spazio sull'icona mandano NIN_SELECT come il clic, e il motore li
+// riconosce dal cursore lontano) arriva al menu come wParam 1 del messaggio o come ",1" in fondo a --menu=
+static void iconMenu(int x, int y, bool byKey) {
     // L'ultimo input è stato qui: la finestra del menu può prendere il fuoco. Se la finestra intanto
     // si chiude il clic non va perso: parte il processo di solo menu. Con una finestra ferma il menu
     // compare quando torna a rispondere (PostMessageW riesce lo stesso)
-    if (launcherPostMsg(g_msgMenu, 0, MAKELPARAM((WORD)x, (WORD)y))) return;
+    if (launcherPostMsg(g_msgMenu, byKey ? 1 : 0, MAKELPARAM((WORD)x, (WORD)y))) return;
     if (g_iconMenuProc) {
         if (WaitForSingleObject(g_iconMenuProc, 0) == WAIT_TIMEOUT) return;
         CloseHandle(g_iconMenuProc);
         g_iconMenuProc = nullptr;
     }
     wchar_t arg[48];
-    _snwprintf(arg, 47, L"--menu=%d,%d", x, y);
+    _snwprintf(arg, 47, byKey ? L"--menu=%d,%d,1" : L"--menu=%d,%d", x, y);
     arg[47] = 0;
     launcherSpawn(arg, &g_iconMenuProc);
 }
@@ -294,5 +297,6 @@ static void iconMenu(int x, int y) {
 // Il clic (sinistro, destro o tastiera) arriva dal motore sul thread dell'icona, che non aspetta il menu:
 // con [z]f acceso parte in un thread di quel processo (un messaggio), spento in un processo nuovo, che
 // CreateProcessW crea da qui, sul thread dell'icona (pochi millisecondi). Sinistro e destro aprono lo
-// stesso menu
-static void appTrayClick(int x, int y, bool) { iconMenu(x, y); }
+// stesso menu; Invio o Spazio sull'icona (g_trayByKey del motore, vero solo durante questa chiamata) con
+// la prima voce evidenziata
+static void appTrayClick(int x, int y, bool right) { iconMenu(x, y, !right && g_trayByKey); }

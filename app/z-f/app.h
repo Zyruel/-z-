@@ -741,12 +741,12 @@ static void thumbsPreviewIdle();                     // thumbs.cpp: l'anteprima 
 static void thumbsBeginFrame();                      // thumbs.cpp: una volta per frame, prima dei riquadri
 static void thPaneClosed(uint32_t paneId);           // thumbs.cpp: un riquadro si chiude: i suoi client di miniature se ne vanno
 static void winOpenNew(const std::wstring& path, const std::wstring& select = std::wstring(), const RECT* place = nullptr, bool thisPc = false, bool options = false); // main.cpp: un'altra finestra nello stesso processo (thisPc: path vuoto vuol dire Questo PC, non la cartella utente; options: col pannello delle opzioni aperto)
-static int launcherMenuOnly(int x, int y);          // launcher.cpp: il menu del launcher a (x, y) dello schermo nel processo partito solo per lui (--menu=), sul thread principale, fino alla scelta eseguita; 0 se è vissuto, 1 se non è partito
+static int launcherMenuOnly(int x, int y, bool byKey); // launcher.cpp: il menu del launcher a (x, y) dello schermo nel processo partito solo per lui (--menu=), sul thread principale, fino alla scelta eseguita (byKey: aperto dalla tastiera); 0 se è vissuto, 1 se non è partito
 static bool launcherPostMsg(UINT msg, WPARAM wp, LPARAM lp); // launcher.cpp: un messaggio registrato (g_msgMenu, g_msgLaunch) alla finestra del processo principale; false se non c'è o non risponde
 static bool iconStart();                         // launcher.cpp: avvia il processo dell'icona (--icona, trayRun del motore) e aspetta che compaia (false se non parte); solo da un thread
 static void iconStop();                          // launcher.cpp: chiede al processo dell'icona di chiudersi (trayQuit), se c'è, e aspetta che finisca; solo da un thread
 static void launcherCommand(int action);            // launcher.cpp: un comando del menu del launcher arrivato a una finestra del processo principale (LA_*)
-static void winOpenMenu(int x, int y);               // launcher.cpp: il menu del launcher (menu a comparsa del motore, su un thread suo) in questo processo, a (x, y) dello schermo
+static void winOpenMenu(int x, int y, bool byKey);   // launcher.cpp: il menu del launcher (menu a comparsa del motore, su un thread suo) in questo processo, a (x, y) dello schermo (byKey: aperto dalla tastiera)
 static void restartOpenRest();                       // main.cpp: dopo un aggiornamento, un crash o con un profilo, le altre finestre (A.restartRest)
 static void winOpenPlaced(const std::wstring& place, std::vector<std::wstring> lines, HWND behind); // main.cpp: una finestra nuova al suo posto, con le schede da riaprire (un profilo), sotto behind
 static void sessionTouch();                          // tabs.cpp: schede o posto cambiati, schede.txt poco dopo

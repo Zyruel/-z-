@@ -8,7 +8,9 @@ Uso (da Bash, nella cartella del progetto; prima prove\\libero.ps1: il menu pren
   python -I -X utf8 prove/icona-prova.py destro X Y     clic destro (WM_CONTEXTMENU)
   python -I -X utf8 prove/icona-prova.py chiudi         "Chiudi" del menu: l'icona e il processo finiscono
   python -I -X utf8 prove/icona-prova.py taskbar        TaskbarCreated (Explorer riavviato)
-X e Y sono le coordinate dello schermo dove si apre il menu. Il risultato si legge dall'elenco dei
+X e Y sono le coordinate dello schermo dove si apre il menu. Un clic lontano dal cursore vero il motore
+lo prende per Invio sull'icona (trayKeyGesture: il menu con la prima voce evidenziata); per un clic del
+mouse X Y sono la posizione del cursore. Il risultato si legge dall'elenco dei
 processi (con [z]f spento un solo z-f-dev.exe --menu= in più, anche con più clic) e da build\\z-f-log.txt
 ("menu a comparsa: primo frame", codice 0 processo solo menu, 1 menu nel [z]f acceso; la finestra del
 menu ha la classe z-f-dev-popup).

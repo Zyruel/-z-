@@ -150,6 +150,8 @@ meglio o in modo diverso) e **Correzioni** (errori sistemati). Una parte senza v
   come ogni altro tasto (F12 no).
 - **Il menu dell'icona nell'area di notifica non rilegge le impostazioni dal disco** con [z]f acceso:
   prende carattere e animazioni dalla finestra.
+- **Il menu dell'icona aperto dalla tastiera ha evidenziata la prima voce** (Invio o Spazio
+  sull'icona), con [z]f acceso o spento.
 - **Gli avvisi dicono su cosa** quando un'operazione non parte per le risorse di sistema (il file,
   la cartella o l'operazione), e un rilascio di file che non si può completare lo dice con la
   destinazione e il codice.

@@ -18,7 +18,16 @@ sulla destinazione di un collegamento non la apre e rimette la selezione (il cli
 destro premuto, Esc, rilascio: nessun menu; rotellina durante il rettangolo col mouse sulla barra
 laterale: scorre la lista; destro su ▯ e sul pulsante dei profili con due riquadri, anche con un menu
 aperto: il riquadro attivo resta; lo stesso col tasto laterale Indietro su ▯ e sui profili (nella lista
-del riquadro non attivo invece lo attiva). Restano le prove col mouse vero, a PC libero.
+del riquadro non attivo invece lo attiva). Il menu del launcher con `z-f-dev --icona` e `icona-prova.py`:
+un clic lontano dal cursore (per il motore un gesto della tastiera) apre il menu con la prima voce
+evidenziata, a [z]f spento (`--menu=x,y,1`) e acceso (`.menu` al processo principale, anche da un
+`--menu=x,y,1` avviato a mano); il clic nel punto del cursore e il destro no. Restano le prove col mouse
+vero, a PC libero.
+
+- [ ] Con `z-f-dev --icona` e la tastiera vera: Win+B, le frecce fino all'icona, Invio (e Spazio). Il
+  menu si apre con la prima voce evidenziata, a [z]f spento e acceso; con il clic vero del mouse
+  sull'icona nessuna voce evidenziata. Invio tenuto oltre la ripetizione: il menu non sceglie da solo
+  (la prima voce è un preferito), a [z]f spento e acceso.
 
 - [ ] Due riquadri, il destro non attivo su una cartella di prova (anche nell'anteprima di una sua
   sottocartella): file trascinati da Esplora file sul riquadro non attivo. A copia finita l'avviso è

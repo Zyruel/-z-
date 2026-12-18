@@ -553,19 +553,21 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
     // shell32.dll all'avvio (con MSVC si carica solo quando serve, sul thread delle icone)
     WinStart s;
     s.first = true;
-    bool newWindow = false, principal = false, menuOnly = false, iconOnly = false;
+    bool newWindow = false, principal = false, menuOnly = false, menuByKey = false, iconOnly = false;
     int menuX = 0, menuY = 0;
     wchar_t** argv = __wargv;
     int argc = __argc;
     for (int i = 1; argv && i < argc; i++) {
-        // Del launcher (launcher.cpp): --menu=x,y è il menu dei preferiti a (x, y) dello schermo; --opzioni
-        // e --avviso=<testo> sono un avvio normale con le opzioni aperte, o con un avviso. Né l'uno né gli
-        // altri sono un percorso da aprire. --icona è il processo con la sola icona nell'area di notifica
+        // Del launcher (launcher.cpp): --menu=x,y[,1] è il menu dei preferiti a (x, y) dello schermo (,1:
+        // aperto dalla tastiera, la prima voce evidenziata); --opzioni e --avviso=<testo> sono un avvio
+        // normale con le opzioni aperte, o con un avviso. Né l'uno né gli altri sono un percorso da
+        // aprire. --icona è il processo con la sola icona nell'area di notifica
         if (!wcscmp(argv[i], L"--icona")) { iconOnly = true; continue; }
         if (!wcsncmp(argv[i], L"--menu=", 7)) {
             wchar_t* e = nullptr;
             menuX = (int)wcstol(argv[i] + 7, &e, 10);
-            menuY = e && *e == L',' ? (int)wcstol(e + 1, nullptr, 10) : 0;
+            menuY = e && *e == L',' ? (int)wcstol(e + 1, &e, 10) : 0;
+            menuByKey = e && *e == L',' && wcstol(e + 1, nullptr, 10) == 1;
             menuOnly = true;
             continue;
         }
@@ -594,7 +596,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
     // si esce, prima di creare finestre o D3D. Spento, il menu è questo processo, con WARP; le opzioni un
     // avvio normale
     if (menuOnly || s.options) {
-        bool sent = menuOnly ? launcherPostMsg(g_msgMenu, 0, MAKELPARAM((WORD)menuX, (WORD)menuY))
+        bool sent = menuOnly ? launcherPostMsg(g_msgMenu, menuByKey ? 1 : 0, MAKELPARAM((WORD)menuX, (WORD)menuY))
                              : launcherPostMsg(g_msgLaunch, LA_OPTIONS, 0);
         if (sent) return 0;
     }
@@ -644,7 +646,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
     s.show = startShow();
 
     winCount();
-    int ret = menuOnly ? launcherMenuOnly(menuX, menuY) : winRun(s); // solo menu: il menu a comparsa del motore, sul thread principale
+    int ret = menuOnly ? launcherMenuOnly(menuX, menuY, menuByKey) : winRun(s); // solo menu: il menu a comparsa del motore, sul thread principale
     // Le altre finestre del processo: questa libera il suo stato (con l'ultima no: il processo
     // finisce) e si aspetta che finiscano, rispondendo ai messaggi che possono ancora arrivare a
     // questo thread

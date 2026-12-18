@@ -3309,12 +3309,19 @@ di comando.
     dopo `enableDpiAwareness`), `appTrayTip` ("[z]f", `NIF_SHOWTIP`) e `appTrayClick`. Non usano lo stato
     di una finestra (`A`, `G`): il menu è in un altro processo. Restano qui anche `iconStart` e
     `iconStop` dell'opzione; [z]f non usa `trayStart`/`trayStop` (le sue finestre non hanno un'icona).
-  - **Il clic** (`appTrayClick`, che il motore chiama per `NIN_SELECT`, `WM_CONTEXTMENU` e `NIN_KEYSELECT`
-    con la posizione dello schermo; sinistro e destro fanno lo stesso): `iconMenu`, con un [z]f acceso
+  - **Il clic** (`appTrayClick`, che il motore chiama per `NIN_SELECT`, anche per Invio e Spazio
+    sull'icona, che su Windows 11 non mandano mai `NIN_KEYSELECT`, e per `WM_CONTEXTMENU`, con la
+    posizione dello schermo; sinistro e destro fanno lo stesso): `iconMenu`, con un [z]f acceso
     `launcherPostMsg` (`AllowSetForegroundWindow` e `.menu` alla sua finestra, come `--menu=` che
-    spedisce); se non c'è o non risponde, `launcherSpawn("--menu=x,y", &h)`, che dà il primo piano al
-    nuovo processo e ne tiene l'handle: finché è vivo un altro clic (doppio clic, Invio che manda
-    `NIN_SELECT` e `NIN_KEYSELECT`) non ne avvia un secondo.
+    spedisce); se non c'è o non risponde, `launcherSpawn("--menu=x,y[,1]", &h)`, che dà il primo piano al
+    nuovo processo e ne tiene l'handle: finché è vivo un altro clic (doppio clic, Invio ripetuto) non ne
+    avvia un secondo.
+  - **Dalla tastiera** (Invio o Spazio sull'icona: `g_trayByKey` del motore, che la riconosce dal
+    cursore lontano dall'icona, letto durante `appTrayClick`; mai col destro, nemmeno il tasto Menu,
+    che arriva come `WM_CONTEXTMENU`): il segno arriva al menu come `wParam` 1 di `.menu` o come `,1` in
+    fondo a `--menu=x,y`, la via più semplice per i due passaggi (lo stesso terzo campo di
+    `--solo-popup=x,y,k` di `motore-minimo`); `launcherMenuRun` lo mette in `PopupMenuReq::byKey` e il
+    menu si apre con la prima voce evidenziata.
   - **"Chiudi"** (`.icona-chiudi`, registrato dal motore) distrugge la finestra; `WM_DESTROY` toglie
     l'icona (`NIM_DELETE`) e il processo esce. `TaskbarCreated` (Explorer riavviato) rimette l'icona.
   - **`d3d11.dll` a caricamento ritardato:** con l'importazione normale il processo dell'icona
@@ -3361,7 +3368,8 @@ di comando.
   thread** (`launcherAct`), che non ha niente da disegnare e può aspettare la shell o la finestra che
   risponde. Il processo non finisce prima (`g_winCount`, nel caso del thread nuovo).
 - **Messaggi registrati** (`RegisterWindowMessageW(ZF_ID ...)`, in `wWinMain`):
-  - `.menu` (lParam: x, y dello schermo, con segno) a una finestra del processo principale apre il
+  - `.menu` (lParam: x, y dello schermo, con segno; wParam 1: aperto dalla tastiera,
+    `PopupMenuReq::byKey`) a una finestra del processo principale apre il
     menu lì (`winOpenMenu`: un thread nuovo con `workStart`, che conta in `g_winCount` ma non tra le
     finestre di `schede.txt`); un menu solo per volta: `g_menuBusy` ferma una seconda richiesta prima
     del thread (vale fino alla fine della scelta), e `popupMenuRun` torna 1 se un altro menu del
@@ -3382,7 +3390,7 @@ di comando.
   cartella, `--opzioni`, `--avviso=`, nessun argomento per Nuova finestra) e il processo del menu
   finisce. Parte con WARP e senza il thread dell'avvio ibrido; il principale deve avere l'avvio di
   sempre.
-- **Solo menu** (`--menu=x,y`, `wWinMain`): se un [z]f è acceso gli spedisce `.menu` e finisce
+- **Solo menu** (`--menu=x,y[,1]`, `wWinMain`): se un [z]f è acceso gli spedisce `.menu` e finisce
   (circa 48 ms il processo che spedisce); se no, `g_gpuPref = GPU_WARP`, nessuna finestra normale,
   e il menu gira sul thread principale (`launcherMenuOnly`, al posto di `winRun`; il device è un WARP
   creato dal motore, `popupGfx`). Il processo finisce con il menu.
