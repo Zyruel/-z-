@@ -572,7 +572,7 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         A.dirty = true;
         return 0;
     case WM_APP_ICONAUTO:
-        if (lp & 2) onIconAutoDone(wp != 0, (lp & 1) != 0, (lp & 4) != 0);
+        if (lp & 2) onIconAutoDone(wp != 0, (lp & 1) != 0, (lp & 4) != 0, (LONG)(lp >> 8));
         if constexpr (kIconAutoShown) if (OP.open) OP.iconAuto = iconAutoState();
         A.dirty = true;
         return 0;

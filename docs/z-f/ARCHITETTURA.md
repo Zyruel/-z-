@@ -3206,7 +3206,7 @@ di comando.
   - **Il thread**, come `toggleDefault`: `toggleIconAuto` prende `g_iconAutoBusy`, `iconAutoRun`
     scrive o toglie la voce (`iconAutoSet`), poi `iconStart` o `iconStop`, e manda `WM_APP_ICONAUTO` a
     tutte le finestre (l'avviso solo a quella che l'ha chiesto, bit 1 di `lParam`; bit 2: l'icona non è
-    partita, la voce c'è). Il flag si libera solo dopo l'attesa: `iconStart` aspetta la finestra
+    partita, la voce c'è; dal bit 8 il codice dell'errore, come per `WM_APP_DEFAULT`). Il flag si libera solo dopo l'attesa: `iconStart` aspetta la finestra
     dell'icona (`trayFind`, al massimo `ui::TRAY_WAIT_MS`; con l'icona già accesa non fa niente, il
     secondo avvio uscirebbe dal mutex), `iconStop` è `trayQuit` del motore: manda `.icona-chiudi` e
     aspetta l'uscita del processo, che tiene il mutex. Così due clic di fila non lasciano un'icona orfana.
