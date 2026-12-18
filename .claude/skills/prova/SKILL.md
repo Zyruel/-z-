@@ -706,6 +706,14 @@ soglia è 0 pixel diversi (decisi da Zyruel il 18/12/2026).
   `%APPDATA%\z-f-dev`, tema «Come Windows», una casella col cursore del testo, la scheda video: con
   `prove\warp.bat` è un'altra serie). Se due foto della stessa cosa non vengono uguali, ci si ferma e si
   scrive perché: la soglia non si allarga.
+- **Miniature: la cache di Windows cambia la prima foto (prompt 132, 18/12):** nella prima finestra su una
+  cartella di immagini mai viste le miniature non vengono dalla cache delle miniature di Windows, nelle
+  successive sì, e i pixel sono molto diversi (37% di una lista a icone). Si lancia la finestra una volta e
+  la si chiude prima di `salva`, e si fa sempre un `confronta` di controllo con la stessa build (0 pixel) prima
+  di confrontare due build. Per confrontare due build, quella «prima» si compila in un `git worktree add
+  --detach` nello scratchpad. A 1:1 (miniature e anteprima sono già ridotte alla misura e disegnate 1:1) anche
+  `ZF_IMG_LINEAR` dà 0 pixel diversi: per vedere il campionatore serve un'immagine disegnata a una scala
+  diversa da quella decodificata (non provata).
 - **Una foto salvata cambia solo di proposito:** se il cambio di aspetto è voluto (nuovo colore, nuova
   misura), si rifà `salva` e il commit lo dice; il confronto a 0 serve a vedere i cambi che nessuno voleva.
 - **Cosa resta a Zyruel:** il «mi piace» e ciò che 4.2 lascia ai messaggi (il tooltip, il mouse vero, il
