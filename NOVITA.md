@@ -15,6 +15,14 @@ meglio o in modo diverso) e **Correzioni** (errori sistemati). Una parte senza v
 
 ## 1.0.0-beta.16 (in corso)
 
+### Novità
+
+- **Un glifo per gruppo nella barra laterale, anche a barra chiusa:** «Preferiti» ha la ☆ a
+  sinistra del titolo e «Questo PC» il glifo del monitor al posto dell'icona del PC, con i nomi
+  allineati. A barra chiusa, nella banda a sinistra, sotto i profili, ci sono gli stessi due glifi:
+  un clic apre un menu con le voci del gruppo (i preferiti, oppure «Questo PC» e le unità) e una
+  voce si apre come dalla barra aperta, nel riquadro attivo; Esc o un clic fuori lo chiudono.
+
 ### Correzioni
 
 - **L'aggiornamento si installa anche con [z]f in una cartella protetta (Program Files):** prima il

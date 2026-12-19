@@ -225,6 +225,11 @@ static void hoverFollowList() {
     moved |= listHoverAt(c.x, c.y);
     moved |= sideHoverAt(c.x, c.y);
     sidebarOptionsHover(c.x, c.y); // ⚙ non si sposta (barra o banda), ma il layout può metterci sotto il mouse fermo
+    // I pulsanti della cornice: dopo una scelta o Esc in un menu aperto da un glifo della banda il mouse è
+    // rimasto fermo sul menu, e senza questo il glifo resterebbe acceso finché il mouse non si muove
+    int chBefore = CH.hover;
+    chromeSetHover(chromeHit(c.x, c.y));
+    moved |= CH.hover != chBefore; // il glifo del tooltip aperto è sparito dal posto
     moved |= tabHoverAt(c.x, c.y);
     moved |= previewNodeHover(c.x, c.y);
     previewTableHover(c.x, c.y); // la barra non ha un tooltip
@@ -390,11 +395,12 @@ static void appResized() {
     if (!A.inSizeMove) sessionTouch(); // ingrandita o ridotta (col bordo: WM_EXITSIZEMOVE)
 }
 
-// ▯ e il pulsante dei profili (in alto o nella banda) sono della finestra, non di un riquadro: un clic lì,
-// con qualsiasi tasto, non attiva il riquadro che sta sotto (DESIGN §7, "Riquadro attivo")
+// ▯, il pulsante dei profili (in alto o nella banda) e i glifi dei gruppi (nella banda) sono della
+// finestra, non di un riquadro: un clic lì, con qualsiasi tasto, non attiva il riquadro che sta sotto
+// (DESIGN §7, "Riquadro attivo")
 static bool windowButtonAt(int x, int y) {
     int ch = chromeHit(x, y);
-    return ch == CH_SIDEBAR || ch == CH_PROFILE;
+    return ch == CH_SIDEBAR || ch == CH_PROFILE || ch == CH_GROUP_FAV || ch == CH_GROUP_PC;
 }
 
 // Un clic o un tasto (non un modificatore tenuto premuto) mentre il menu della shell si costruisce

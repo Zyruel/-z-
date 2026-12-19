@@ -46,9 +46,11 @@ static const wchar_t kThisPc[] = L"::{20D04FE0-3AEA-1069-A2D8-08002B30309D}";
 // I tipi del menu nostro (PopupMenu::kind; il menu è in core/ui.h, i campi di [z]f in menu-extra.h).
 // TEXT: il testo dell'anteprima; HEADER: le colonne, dall'intestazione; FILTER: il filtro di una
 // colonna (target); GROUP: "Raggruppa per…"; POS: la posizione dell'anteprima, da non confondere con
-// PopupMenu::preview (un menu aperto nell'anteprima); PROFILE: la tendina dei profili (profiles.cpp)
+// PopupMenu::preview (un menu aperto nell'anteprima); PROFILE: la tendina dei profili (profiles.cpp);
+// SIDEGROUP: le voci di un gruppo della barra laterale, dal glifo nella banda a barra chiusa (target: SIDEGRP_*)
 enum { MENU_LIST, MENU_SIDE, MENU_TAB, MENU_CRUMB, MENU_DROP, MENU_VIEW, MENU_PREVIEW_POS, MENU_HEADER, MENU_FILTER, MENU_GROUP, MENU_TEXT,
-       MENU_PROFILE };
+       MENU_PROFILE, MENU_SIDEGROUP };
+enum { SIDEGRP_FAV, SIDEGRP_PC }; // i gruppi della barra laterale: Preferiti, Questo PC (con le unità)
 // Gli id della conferma sul posto (UI.confirm, core/draw.cpp), una per finestra: il cestino del
 // preferito i è CONFIRM_FAV + i, l'eliminazione del profilo i CONFIRM_PROFILE + i. A gruppi, perché il
 // preferito 2 non si mostri armato quando lo è il profilo 2 (la barra laterale si disegna sotto la tendina)
@@ -727,6 +729,7 @@ static void previewToggle();                         // preview.cpp: Alt+P, puls
 static const wchar_t* previewNoRoom();               // preview.cpp: perché l'anteprima aperta non si vede (finestra troppo stretta o bassa)
 static void previewPlace(bool bottom);               // preview.cpp: a destra o in basso (menu di ˅, opzioni)
 static void menuOpenPreview(float right, float top); // menu.cpp: menu della posizione dell'anteprima, sotto ˅
+static void sideGroupMenuOpen(int group); // menu.cpp: il menu di un gruppo della barra laterale (SIDEGRP_*), dal glifo nella banda
 static void viewZoom(int zoom);                      // thumbs.cpp: livello di zoom della cartella corrente
 static void zoomStep(int delta);                     // thumbs.cpp: Ctrl+rotellina
 static int viewZoomOf(const std::wstring& path, int* group = nullptr); // thumbs.cpp: vista ricordata della cartella (e colonna dei gruppi)

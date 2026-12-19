@@ -115,6 +115,57 @@ static void menuOpenSideOff(int i, float gx) {
     if (m.y < rowY + A.sidebar.itemH) m.y = std::max(px(ui::GAP_XS), floorf(rowY - m.h));
 }
 
+// Le voci di un gruppo della barra laterale (id = M_SIDEGRP_ITEM + indice in items, e in A.menu.groupItems)
+enum { M_SIDEGRP_ITEM = 6000 };
+
+// Il menu di un gruppo, dal suo glifo nella banda (barra chiusa): Preferiti, o Questo PC con le unità e
+// i percorsi di rete. Si apre a destra della banda, con il bordo alto all'altezza del glifo (DESIGN §7).
+// Le voci sono copie: alla scelta si ritrovano per percorso e tipo (sideFind), la barra può essere stata
+// riletta nel frattempo
+static void sideGroupMenuOpen(int group) {
+    double t0 = nowMs();
+    float x, y, w, h;
+    if (!chromeRect(CH_GROUP_FAV + group, x, y, w, h)) return; // barra aperta o glifo nascosto: niente menu
+    PopupMenu& m = A.menu;
+    m.items.clear();
+    m.labels.clear();
+    m.paths.clear();
+    m.groupItems.clear();
+    m.kind = MENU_SIDEGROUP;
+    m.target = group;
+    m.hot = -1;
+    // paths e groupItems restano allineati a items: un separatore o una nota hanno la loro voce vuota
+    auto sync = [&] { m.paths.resize(m.items.size()); m.groupItems.resize(m.items.size()); };
+    // Una voce: etichetta e icona della barra (cartella, file, unità; Questo PC quella della shell, perché
+    // MenuItem non ha glifi); il percorso dà l'icona della shell (appItemIcon)
+    auto add = [&](const SideItem& it) {
+        m.labels.push_back(it.label);
+        MenuItem mi{ m.labels.back().c_str(), L"", M_SIDEGRP_ITEM + (int)m.items.size(), true };
+        mi.icon = it.path.empty() || it.drive ? MI_DRIVE : it.file ? MI_FILE : MI_FOLDER;
+        mi.dim = sideHidden(it);
+        m.items.push_back(mi);
+        sync();
+        m.paths.back() = it.path.empty() ? std::wstring(kThisPc) : it.path;
+        m.groupItems.back() = it;
+    };
+    if (group == SIDEGRP_FAV) {
+        for (const SideItem& f : A.favs) add(f);
+        if (A.favs.empty()) { // come la nota della barra
+            m.labels.push_back(sideFavNote());
+            m.items.push_back(MenuItem{ m.labels.back().c_str(), L"", M_SIDEGRP_ITEM, false });
+            sync();
+        }
+    } else {
+        add(sidePc());
+        if (!A.drives.empty()) {
+            menuSep();
+            sync();
+            for (const SideItem& d : A.drives) add(d);
+        }
+    }
+    menuPlace(x + w + px(ui::GAP_XS), y, false, t0);
+}
+
 static void menuOpenTab(float cx, float cy, int i) {
     double t0 = nowMs();
     PopupMenu& m = A.menu;
@@ -560,6 +611,16 @@ static void appMenuExec(int i) {
         return;
     }
     int id = m.items[i].id;
+    if (m.kind == MENU_SIDEGROUP) { // una voce del gruppo: si apre come dalla barra aperta (clic semplice)
+        size_t k = (size_t)(id - M_SIDEGRP_ITEM);
+        bool known = k < m.groupItems.size();
+        SideItem it = known ? m.groupItems[k] : SideItem();
+        menuClose();
+        if (!known) return;
+        if (sideFind(it) < 0) { notice(kSideGone, false); return; }
+        sideOpen(it, false);
+        return;
+    }
     CmdCtx c;
     c.bg = m.background;
     c.pt = m.screenPt;
@@ -570,7 +631,7 @@ static void appMenuExec(int i) {
     if (c.kind == MENU_SIDE) c.target = sideFind(m.side);
     std::wstring itemPath = (c.kind == MENU_CRUMB && i < (int)m.paths.size()) ? m.paths[i] : L"";
     menuClose();
-    if (c.kind == MENU_SIDE && c.target < 0) { notice(L"La voce non è più nella barra laterale", false); return; }
+    if (c.kind == MENU_SIDE && c.target < 0) { notice(kSideGone, false); return; }
     if (c.kind == MENU_CRUMB) { if (!itemPath.empty()) navigate(itemPath, 1, L""); return; }
     if (c.kind == MENU_DROP) { g_dropChoice = id; return; } // lo esegue chi ha aperto il menu (drag.cpp)
     if (m.preview) { // dell'anteprima: nel suo PaneScope, se mostra ancora quella cartella

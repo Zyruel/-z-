@@ -11,6 +11,19 @@ schermo (`/prove-schermo`) o con gli script. Le voci vecchie si segnano quando u
 le incontra. Le idee per dopo sono in `docs/z-f/idee.md`, le piccole cose da sistemare in
 `docs/z-f/da-sistemare.md`; le versioni vecchie sono in `build\` (`z-f-0.N.exe`).
 
+## I gruppi della barra laterale nella banda (prompt 143, z-f-dev, dicembre 2026)
+
+Provato il 19/12 da Claude con messaggi alla finestra, a 100% e a 175%: barra aperta con ☆ e il monitor e i
+nomi allineati; barra chiusa con i due glifi sotto i profili; clic su ☆ (menu dei preferiti), su una
+cartella (si apre nel riquadro attivo), su un file (si apre con la sua app); clic sul monitor (menu con
+«Questo PC», il separatore e le unità), su un'unità e su «Questo PC»; Esc chiude. Restano le prove
+col mouse vero, a PC libero: il tooltip dei due glifi (nome e «Clic per aprire…»); il fondo che
+entra in dissolvenza al passaggio e che si spegne dopo una scelta o Esc a mouse fermo sul menu
+(`hoverFollowList`); con un preferito-file `.lnk` o `.exe` su una condivisione di rete spenta il menu
+si apre subito, senza l'icona del tipo (`iconForFile` con `sideOff`); la barra riaperta da un'altra
+finestra mentre il menu è aperto lo chiude; a carattere grande e finestra bassa il glifo del
+monitor non copre ⚙.
+
 ## Correzioni prima della 1.0.0-beta.15 (z-f-dev, dicembre 2026)
 
 Provato il 18/12 da Claude con messaggi alla finestra (PC in uso, niente schermo): Esc con la pressione

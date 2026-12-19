@@ -423,6 +423,14 @@ static bool tipBuild() {
             tipRow(L"Sulla voce", L"salva (aggiorna) \x00B7 elimina (due clic, o Canc due volte)"); // i glifi non hanno un tooltip loro: sono in un menu
             tipRow(L"Scorciatoia", shortcutsOf(M_PROFILE_MENU));
             break;
+        case CH_GROUP_FAV: // a barra chiusa: il nome del gruppo, come il titolo della barra aperta
+            T.title = L"Preferiti";
+            tipRow(L"", L"Clic per aprire l'elenco");
+            break;
+        case CH_GROUP_PC:
+            T.title = L"Questo PC";
+            tipRow(L"", L"Clic per aprire l'elenco: Questo PC e le unità");
+            break;
         default: return false;
         }
         break;

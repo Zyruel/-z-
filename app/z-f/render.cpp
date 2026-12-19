@@ -16,15 +16,35 @@ static void appFrameBegin(double dt) {
     // lo scorrimento non lascia un vuoto in fondo. Qui, dopo il layout e prima dell'hover, perché i punti
     // che cambiano il contenuto sono tanti e l'hover deve seguire le voci già spostate
     if (A.sidebar.visible) sidebarScrollClamp(sideContentH());
+    // La barra si è aperta (un profilo applicato a questa finestra, profilePreview) con il menu di un
+    // gruppo aperto: i glifi della banda non ci sono più, il menu resterebbe senza il suo
+    if (A.sidebar.visible && A.menu.open && A.menu.kind == MENU_SIDEGROUP) menuClose();
     previewSync(); // la voce sotto il cursore è cambiata: si chiede l'anteprima (su un thread)
     hoverFollowList(); // la lista si è spostata sotto il mouse fermo: l'hover la segue
 }
 
 // --- i richiami del disegno del motore (core/draw.cpp) -----------------------------------------
-// Le icone di una voce di un pannello (menu, "Vai a"): cartella, unità o file (MI_FILE, un file che c'è),
-// la stessa icona della lista
+static DWORD sideOff(const SideItem& it); // sidebar.cpp (viene dopo)
+// Il preferito-file di una voce del menu di un gruppo, ritrovato dal suo percorso (iconPath è &paths[i], e
+// groupItems ha lo stesso indice): ne servono gli attributi e se la sua rete risponde, come nella barra.
+// nullptr se la voce non è di quel menu
+static const SideItem* groupItemOf(const std::wstring* iconPath) {
+    const PopupMenu& m = A.menu;
+    if (!m.open || m.kind != MENU_SIDEGROUP || !iconPath || m.paths.empty() || iconPath < m.paths.data() ||
+        iconPath >= m.paths.data() + m.paths.size()) return nullptr;
+    size_t i = (size_t)(iconPath - m.paths.data());
+    return i < m.groupItems.size() ? &m.groupItems[i] : nullptr;
+}
+
+// Le icone di una voce di un pannello (menu, "Vai a"): cartella, unità (o Questo PC, con kThisPc come
+// percorso) o file (MI_FILE, un file che c'è), la stessa icona della lista. Un preferito-file del menu di
+// un gruppo segue le regole della barra (iconForFile: attributi non ancora letti, file solo online, rete
+// spenta: niente lettura della shell, che aspetterebbe 20–45 s)
 static void appItemIcon(int icon, const std::wstring* iconPath, bool dim, float x, float y, float ih, float k) {
-    const IconEntry* ie = icon == MI_FILE && iconPath ? iconForFile(*iconPath, FILE_ATTRIBUTE_NORMAL, false)
+    const SideItem* gi = icon == MI_FILE ? groupItemOf(iconPath) : nullptr;
+    const IconEntry* ie = icon == MI_FILE && iconPath ? (gi ? iconForFile(*iconPath, gi->attr, sideOff(*gi) != 0)
+                                                           : iconForFile(*iconPath, FILE_ATTRIBUTE_NORMAL, false))
+                        : icon == MI_DRIVE && iconPath && *iconPath == kThisPc ? iconForKey(L"<questo-pc>", kThisPc, 0, false, false)
                         : icon == MI_DRIVE && iconPath ? iconForKey(*iconPath, *iconPath, 0, false, false, slowPath(*iconPath))
                                                 : iconForKey(L"<dir>", L"cartella", FILE_ATTRIBUTE_DIRECTORY, true, false);
     if (ie) drawIcon(x, y + floorf((ih - I.size) * 0.5f), *ie, fadeA(dim ? C_ICON_HIDDEN : C_ICON, k));

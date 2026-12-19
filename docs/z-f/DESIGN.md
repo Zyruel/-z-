@@ -89,13 +89,14 @@ in basso a sinistra, DESIGN comune §7, "Barra laterale").
 
 Con la **barra laterale chiusa** resta la banda del motore, larga un pulsante della barra del titolo,
 a sinistra dalla barra del titolo al fondo: ▯ in alto, i profili (l'icona con la sua ˅) all'altezza della riga
-del percorso, ⚙ in fondo. Schede, riga del percorso e lista cominciano dopo la banda:
+del percorso, sotto di loro un glifo per gruppo della barra (☆ Preferiti, il monitor Questo PC), ⚙ in
+fondo. Schede, riga del percorso e lista cominciano dopo la banda:
 
 ```
 [▯]│[scheda][scheda][+]  ·····trascina·····    [–][□][×]    barra del titolo
 [▤˅]│[←][→][↑]  Questo PC › Disco locale (C:) › Users        riga del percorso
-   │ Nome ↑              Data       Dimensione               intestazione
-   │ …                                                       lista
+[☆]│ Nome ↑              Data       Dimensione               intestazione
+[🖵]│ …                                                       lista
 [⚙]│ [⏷ Filtra 72 elementi…]  🗀 53 🗋 19 │ ☰ Dettagli        barra di stato
 ```
 
@@ -162,6 +163,12 @@ Preferiti ˅ │[←][→][↑]… › Projects [☆]│[←][→][↑] … › 
     la sua ˅, centrate nella banda, senza nome) stanno sotto di lui, all'altezza della riga del
     percorso, larghi come la banda senza il suo bordo (`chromeRect`). Schede, riga del percorso e
     lista cominciano dopo la banda (`paneX = sidebarBandW()`).
+  - *Barra chiusa, i gruppi:* sotto i profili, uno sotto l'altro, un glifo per gruppo della barra,
+    gli stessi dei titoli della barra aperta (`IC_STAR`, `IC_THIS_PC`), in `C_DIM`, larghi e alti
+    come il pulsante dei profili (`CH_GROUP_FAV`, `CH_GROUP_PC`, `chromeRect`), col fondo
+    `C_HOVER_STRONG` in dissolvenza e, a menu aperto, acceso. Come i profili sono della finestra: il
+    clic non attiva un riquadro. Il clic apre il menu del gruppo (sotto, "Barra laterale"); al
+    passaggio il tooltip dà il nome.
   - *Clic sullo spazio vuoto della banda:* non fa niente; ▯ è l'unico modo di riaprire la barra.
 - **Bordi:** 1 px `C_LINE` tra i riquadri; si trascinano col cursore ↔ o ↕ (`C_SEL_EDGE` mentre si
   trascina), ognuno dei due lati si ferma al suo minimo; doppio clic: metà e metà; Esc durante il
@@ -169,7 +176,7 @@ Preferiti ˅ │[←][→][↑]… › Projects [☆]│[←][→][↑] … › 
   Col tasto destro su un bordo (tra due riquadri, della barra laterale o dell'anteprima) non
   succede niente: nessun menu e nessun riquadro attivato, come col sinistro.
 - **Riquadro attivo:** si attiva con un clic in qualunque punto (anche col tasto destro o centrale, e
-  sullo spazio vuoto della sua fila di schede), tranne i pulsanti ▯ e profili e la presa di un
+  sullo spazio vuoto della sua fila di schede), tranne i pulsanti ▯, profili e gruppi (nella banda) e la presa di un
   bordo. I tasti laterali del mouse sopra la barra del titolo navigano il riquadro sotto il mouse.
   F6 e Shift+F6 passano al successivo e al precedente. Solo lì: barra `C_ACCENT` sulla scheda,
   cursore, hover, tooltip; negli altri la selezione resta, come in una finestra senza fuoco.
@@ -418,9 +425,9 @@ Preferiti ˅ │[←][→][↑]… › Projects [☆]│[←][→][↑] … › 
   × della cornice (DESIGN comune §7, "Cornice"). Le opzioni (⚙, `IC_SETTINGS`) aprono direttamente
   il pannello, senza menu, dal pulsante in fondo alla barra laterale o nella banda (tooltip "Opzioni
   · Ctrl+,", del motore: `sidebarTipOptions`);
-  - tasto destro su ⚙, sul pulsante dei profili, su ▯ e su "+": niente menu; sulle schede il loro
-    (nuova scheda, nuova finestra, Dividi a destra, Dividi in basso, chiudi); sullo spazio vuoto
-    quello di sistema;
+  - tasto destro su ⚙, sul pulsante dei profili, sui glifi dei gruppi nella banda, su ▯ e su "+":
+    niente menu; sulle schede il loro (nuova scheda, nuova finestra, Dividi a destra, Dividi in
+    basso, chiudi); sullo spazio vuoto quello di sistema;
   - dello spazio vuoto, che trascina la finestra come in ogni cornice, resta sempre almeno
     `DRAG_MIN`;
   - scheda attiva in `C_BAR` con barra `C_ACCENT` in alto; schede inattive in `C_TABBAR`, separate da un trattino `C_LINE`;
@@ -880,9 +887,24 @@ Preferiti ˅ │[←][→][↑]… › Projects [☆]│[←][→][↑] … › 
     clic su ⚙ (non il doppio) apre le opzioni, prima del ramo della barra; hover, tooltip e pallino
     della versione nuova sono del motore (`sidebarOptionsHover`, `sidebarTipOptions`,
     `sidebarFootDraw`). Le voci finiscono sopra la barra in fondo (`listBottom`);
-  - la sezione "Preferiti" ha il titolo in `C_DIM` (`C_TEXT` sotto il mouse) e una freccia ˅/› a destra; clic sul titolo: la sezione si chiude o si apre (ricordato);
-    le voci stanno sotto il titolo rientrate di `SIDE_INDENT`, come le unità sotto Questo PC (lo
-    sfondo di hover e selezione resta largo quanto la barra);
+  - la sezione "Preferiti" ha il titolo in `C_DIM` (`C_TEXT` sotto il mouse) con la ☆ (`IC_STAR`) a
+    sinistra del nome e una freccia ˅/› a destra; clic sul titolo: la sezione si chiude o si apre
+    (ricordato); le voci stanno sotto il titolo rientrate di `SIDE_INDENT`, come le unità sotto
+    Questo PC (lo sfondo di hover e selezione resta largo quanto la barra); "Questo PC" ha il glifo
+    del monitor (`IC_THIS_PC`) al posto dell'icona della shell, nella stessa colonna: i due nomi
+    partono dallo stesso punto;
+  - **i gruppi a barra chiusa:** il menu di un gruppo si apre **solo col clic** sul suo glifo nella
+    banda ("Composizione della finestra"; al passaggio, il tooltip col nome: tutti i menu della
+    suite si aprono col clic), a destra della banda con il bordo alto all'altezza del glifo
+    (`MENU_SIDEGROUP`, `sideGroupMenuOpen`, `menu.cpp`); si chiude come gli altri (clic fuori, Esc,
+    una scelta), e con la barra che si riapre;
+    - Preferiti: i preferiti nell'ordine della barra, con l'icona della barra (quella attenuata se
+      nascosti); senza preferiti una voce disattivata con la nota della barra ("Ctrl+D aggiunge").
+      Questo PC: in cima "Questo PC" (con l'icona della shell: le voci di un menu non hanno glifi),
+      un separatore, poi unità e percorsi di rete (`A.drives`);
+    - la scelta si apre come dal clic nella barra aperta (`sideOpen`): la cartella nel riquadro
+      attivo, il file con la sua app, Questo PC l'elenco delle unità; la voce si ritrova con
+      `sideFind` (la barra può essere riletta tra apertura e clic: se non c'è più, un avviso);
   - **preferiti col mouse**: il clic vale al rilascio, così una voce si trascina tra le altre
     (oltre la soglia di trascinamento di Windows): linea d'inserimento `C_SEL_EDGE` alta `EDGE`,
     la stessa di quando si rilasciano cartelle da fuori; Esc annulla. Cambia solo l'ordine, mai la
@@ -924,13 +946,13 @@ Preferiti ˅ │[←][→][↑]… › Projects [☆]│[←][→][↑] … › 
       avvisi al maschile (anche con Ctrl+D a zip aperto) e i file trascinati, che non riceve; "Vai
       a" non elenca i preferiti-file. I file trascinati da uno zip aperto in [z]f (copie temporanee)
       non si rilasciano tra i preferiti;
-  - dopo i preferiti, a `GAP_L`, "Questo PC" (icona della shell) come nodo dell'albero, con le
-    unità sotto rientrate di `SIDE_INDENT`. Ha a destra la
-    freccia ˅/› dei titoli (`C_FAINT`, `C_DIM` sotto il mouse): clic sulla freccia, il ramo delle
-    unità si chiude o si apre (ricordato); clic sul resto della voce, ci va. È evidenziata quando
-    è aperta; a ramo chiuso porta la pillola `C_SEL_EDGE_PARENT` se la cartella aperta è su
-    un'unità. Non riceve file trascinati. Menu (anche col tasto destro sulla freccia): Apri, Apri
-    in nuova scheda, Connetti unità di rete…, Aggiungi percorso di rete…, Proprietà;
+  - dopo i preferiti, a `GAP_L`, "Questo PC" (col glifo del monitor) come nodo dell'albero, con le
+    unità sotto rientrate di `SIDE_INDENT`. Ha a destra la freccia ˅/› dei titoli (`C_FAINT`,
+    `C_DIM` sotto il mouse): clic sulla freccia, il ramo delle unità si chiude o si apre
+    (ricordato); clic sul resto della voce, ci va. È evidenziata quando è aperta; a ramo chiuso
+    porta la pillola `C_SEL_EDGE_PARENT` se la cartella aperta è su un'unità. Non riceve file
+    trascinati. Menu (anche col tasto destro sulla freccia): Apri, Apri in nuova scheda, Connetti
+    unità di rete…, Aggiungi percorso di rete…, Proprietà;
   - preferiti vuoti: una riga con la scorciatoia che li aggiunge, in `C_DIM`;
   - unità di rete: il nome della condivisione, come in Windows ("Condivisione (G:)", o quello dato
     dall'utente), non l'etichetta del disco sul server; `\\server\condivisione` nel tooltip
@@ -1268,6 +1290,7 @@ Mouse e tastiera di base e i tooltip in `docs/core/DESIGN.md` §8; qui i gesti e
 | clic (anche destro, centrale o laterale) in un riquadro non attivo | lo rende attivo, e il clic vale lì |
 | clic su ˅ accanto a ◨ | posizione dell'anteprima: a destra o in basso |
 | clic sul pulsante dei profili (dopo ▯, o nella banda a barra chiusa) | la tendina dei profili: apri, salva, elimina, "Crea profilo…" |
+| clic su ☆ o sul monitor nella banda a barra chiusa | il menu del gruppo (Preferiti, o Questo PC con le unità); una voce si apre come dalla barra aperta; Esc o un clic fuori lo chiude |
 | trascina una scheda | la riordina, la porta nella fila di un altro riquadro, su una guida di lato divide un riquadro da quel lato (su "sposta qui" la porta in quel riquadro), fuori dalla finestra la apre in una finestra nuova; Esc annulla |
 | trascina un preferito | lo sposta tra gli altri preferiti (solo l'ordine); Esc annulla |
 | cestino a destra di un preferito | primo clic: "Togli?"; secondo clic, sul cestino o su "Togli?": lo toglie dai preferiti |

@@ -14,6 +14,12 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
 
 ## Da decidere
 
+- [ ] **I glifi dei gruppi nella banda non hanno una scorciatoia** (controllo del prompt 143, 19/12, dubbio).
+  ▯ ha Ctrl+B e i profili Ctrl+Shift+P, e il tooltip lo dice (DESIGN comune §8: ogni elemento
+  interattivo ha il tooltip con la scorciatoia); ☆ e il monitor, a barra chiusa, aprono il menu di un
+  gruppo e non hanno un tasto, quindi il tooltip dà solo il nome e «Clic per aprire…». Due strade: una
+  scorciatoia per ognuno (voce di menu, `kShortcuts`, riga «Scorciatoia» nel tooltip), oppure si lascia
+  così: il menu è per chi usa il mouse con la barra chiusa, e con la barra aperta ci sono già le voci.
 - [ ] **Esc su un file premuto e non trascinato: il cursore resta spostato** (controllo delle correzioni
   prima della 1.0.0-beta.15, 18/12, dubbio). Premuto sul nome di una voce non selezionata (il rettangolo
   armato, `mqCancel`), Esc prima del rilascio rimette selezione e cursore di prima. Premuto su icona o nome
@@ -36,6 +42,17 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
 
 ## Da correggere
 
+- [ ] **Icona assente nel menu di un gruppo se gli attributi di un preferito-file non sono ancora letti**
+  (`/code-review` del prompt 143, 19/12, nit). `groupItemOf` (`render.cpp`) dà la copia della voce presa
+  all'apertura del menu: con `attr == 0` (i thread della barra non hanno ancora finito, subito dopo
+  l'avvio) `iconForFile` dà nullptr per un `.exe` o `.lnk`, e la voce resta senza icona finché il menu è
+  aperto; la barra aperta la mostra appena gli attributi arrivano. Non corretto: il menu dura pochi
+  secondi e il caso è l'avvio. Proposta: ritrovare la voce viva con `sideFind` in `groupItemOf`.
+- [ ] **Il DESIGN comune non nomina i glifi dei gruppi tra i pulsanti della cornice** (controllo del prompt
+  143, 19/12; è di `dev-core`: da qui non si tocca). `docs/core/DESIGN.md` (§7, doppio clic: «su ⚙ ▯ ☆ ˅ ◨ e
+  sul pulsante dei profili conta come un clic») elenca i pulsanti di [z]f; con i glifi della banda
+  (☆ Preferiti, il monitor Questo PC, solo a barra chiusa) l'elenco va completato: il doppio clic su un
+  glifo non fa niente di più di un clic (il secondo clic con il menu aperto è scartato).
 - [ ] **Il caso `server` di `prove\aggiornamento-cartella.py` fallisce una volta su tre o quattro** (18/12,
   visto nel prompt 141): stato 5, nel registro «errore di rete (codice 12030)» durante il download, cioè la
   connessione chiusa dal server di prova (`prove\aggiornamenti-prova.py`) anche dopo il secondo tentativo

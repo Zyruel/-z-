@@ -412,7 +412,7 @@ avviso e F12: se un file di `core/` usa qualcosa di [z]f, non compila.
 | `integration.cpp` | [z]f al posto di Explorer: chiavi in HKCU, salvataggio e ripristino dei valori precedenti; in fondo la voce `Run` che avvia l'icona del launcher (`--icona`) all'accesso a Windows |
 | `filedlg.cpp` | dialoghi Apri e Salva degli altri programmi nella cartella di [z]f (`SetWinEventHook`, campo del nome da un thread) |
 | `settings.cpp` | le impostazioni di [z]f (`appSettingsText`, `appSettingsApply`), l'anteprima di ogni riquadro, il passaggio dai file di zx; le chiavi del motore e il salvataggio sono di `core/settings.cpp` |
-| `chrome.cpp` | i pulsanti di [z]f nella cornice (opzioni, barra laterale, profili) e nella riga del percorso; quali punti della barra del titolo sono di [z]f (`appTitleHit`: pulsanti, schede, bordi dei riquadri); il disegno della barra del titolo, con – □ × del motore |
+| `chrome.cpp` | i pulsanti di [z]f nella cornice (opzioni, barra laterale, profili, a barra chiusa i glifi dei gruppi nella banda) e nella riga del percorso; quali punti della barra del titolo sono di [z]f (`appTitleHit`: pulsanti, schede, bordi dei riquadri); il disegno della barra del titolo, con – □ × del motore |
 | `crumbs.cpp` | percorso a segmenti cliccabili, menu delle sottocartelle |
 | `tooltip-extra.h` | i campi di [z]f nel tooltip del motore (`TooltipExtra`), i tipi (`TipKind`) e le informazioni del thread (`TipInfo`); prima di `core/tooltip.cpp` |
 | `core/tooltip.cpp` | il tooltip: stato (`Tooltip`, `T`, con `owner`), righe (`tipRow`, `InfoRows`), `tipShow`, `tipHide`, disegno; il tooltip che segue il mouse (`tipAllowed`, `tipTrack`: in [z]f `tipMouseMove`, `tooltip.cpp`); i tooltip della tabella (`TIP_TABLE_*`, sopra i `TipKind` di [z]f: `tableTipHeadAt`, solo in Dettagli, `tableTipSort`, `tableTipColFilter`, `tableTipFilter`); quello di ⚙ della barra laterale (`TIP_SIDE_OPTIONS`, `sidebarTipOptions`); i timer `TIMER_TIP`, `TIMER_TIP_INFO` (`tipOnTimer`, da `uiWndProc`; se aspettare le informazioni dal thread lo dice l'app con `appTipWait`). Dopo i moduli di [z]f che servono a `TooltipExtra` (`app.h` dichiara `tipHide` e `drawTooltip` per quelli prima) |
@@ -430,7 +430,7 @@ avviso e F12: se un file di `core/` usa qualcosa di [z]f, non compila.
 | `tabdrag.cpp` | scheda trascinata: riordino nella fila, passaggio a un altro riquadro, divisione di un riquadro da una guida |
 | `zipout.cpp` | dallo zip verso fuori: aprire, copiare e trascinare con i file estratti su un thread in `%TEMP%\z-f` |
 | `listmouse.cpp` | lista col mouse: selezione col rettangolo, le parti di [z]f delle colonne ridimensionabili (i bordi per il motore, `FileEdges`, con Destinazione che cede e i bordi dei pannelli; i testi da misurare, `FileRows::fitTexts`) |
-| `menu.cpp` | le voci dei menu di [z]f (lista, voci della barra laterale, schede, rilascio col tasto destro, vista) e che cosa fanno (`appMenuExec`, `menuRun`); i richiami del menu del motore |
+| `menu.cpp` | le voci dei menu di [z]f (lista, voci della barra laterale, i gruppi della barra dalla banda con `sideGroupMenuOpen`, schede, rilascio col tasto destro, vista) e che cosa fanno (`appMenuExec`, `menuRun`); i richiami del menu del motore |
 | `profiles.cpp` | profili: tutte le finestre, con riquadri, schede, anteprima e posto, salvate con un nome (`profili.txt`), apertura al posto delle finestre aperte o in finestre nuove, tendina nella barra del titolo (l'eliminazione con la conferma sul posto del motore: `profArmed`, id `CONFIRM_PROFILE`; una conferma rimasta da una tendina chiusa da fuori la toglie `profConfirmDrop`) |
 | `input.cpp` | tastiera, mouse, i messaggi della finestra che sono di [z]f (`appWndProc`, `appInput`, `appResized`, `appDpiChanged`) |
 | `main.cpp` | avvio, istanza unica, le finestre di [z]f (`winRun`); che cosa fa [z]f quando cambia il device (`appDeviceChanged`) |
@@ -1778,6 +1778,30 @@ avviso e F12: se un file di `core/` usa qualcosa di [z]f, non compila.
   - **I pulsanti:** ▯ è `CH_SIDEBAR` in `chromeRect`, sempre in alto a sinistra; `CH_PROFILE` gli
     sta accanto a barra aperta e, a barra chiusa, sotto di lui nella banda, all'altezza della riga
     del percorso (`A.tabH`, `A.topH`). ⚙ è del motore (`sidebarFootDraw`).
+  - **I gruppi nella banda:** `CH_GROUP_FAV` e `CH_GROUP_PC` (dopo `CH_PROFILE` in `ChromeId`, e
+    `chromeHit` arriva fino a `CH_GROUP_PC`) esistono solo a barra chiusa: `chromeRect` dà `false`
+    con la barra aperta, o se il glifo cadrebbe sopra ⚙ (carattere grande, finestra bassa);
+    altrimenti li mette sotto i profili (`x = 0`, `y = A.tabH + A.topH * (1 + gruppo)`, larghi
+    `A.profW`, alti `A.topH`). Disegnati da `drawChromeButton` col glifo del titolo corrispondente
+    (`IC_STAR`, `IC_THIS_PC`) e, a menu aperto, accesi; sono della finestra (`windowButtonAt`: il
+    clic non attiva un riquadro).
+  - **Hover e tooltip dei gruppi:** `hoverFollowList` rilegge `chromeHit` a mouse fermo, così dopo
+    una scelta o Esc il glifo non resta acceso; il tooltip è un caso di `TIP_CHROME` in
+    `tooltip.cpp`.
+  - **Il menu di un gruppo:** `chromeExec` chiama `sideGroupMenuOpen` (`menu.cpp`): un
+    `MENU_SIDEGROUP` con `target` `SIDEGRP_FAV`/`SIDEGRP_PC`. Le voci sono copiate in
+    `A.menu.groupItems`, con `paths` e `items` allo stesso indice (un separatore o la nota
+    disattivata hanno la loro voce vuota); l'id di una voce è `M_SIDEGRP_ITEM` + l'indice. Le icone:
+    `MI_FILE`, `MI_FOLDER`, `MI_DRIVE`; per Questo PC `MI_DRIVE` con `kThisPc`, che `appItemIcon`
+    risolve nell'icona della shell; per un preferito-file `appItemIcon` ritrova la voce da
+    `&paths[i]` (`groupItemOf`) e passa a `iconForFile` attributi e `sideOff`, come la barra (niente
+    lettura della shell per un file solo online o su una rete spenta).
+  - **La scelta di un gruppo:** `appMenuExec` ritrova la voce con `sideFind` e la apre con
+    `sideOpen`, la stessa strada del clic nella barra aperta; `kSideGone` se non c'è più. Con la
+    barra che si riapre a menu aperto (un profilo applicato alla finestra, `profilePreview`)
+    `appFrameBegin` lo chiude. Il tempo di apertura è `ourMenuMs`, in F12 ("menu contestuale:
+    apertura"), come ogni menu nostro. *Misurato* (19/12/2026, z-f-dev MSVC, 100%): 0,028 ms per il
+    menu di Questo PC (5 voci: «Questo PC» e 4 unità o percorsi di rete).
   - **I minimi:** `panesMinSize` conta la barra laterale al suo minimo (`SIDE_MIN`; chiusa,
     `sidebarBandW()`) anche con un riquadro solo, senza dipendere dalla larghezza di adesso;
     `sidebarMaxW` la ferma prima che stringa il riquadro sotto `PANE_MIN_W` (`sideKeep`, in
