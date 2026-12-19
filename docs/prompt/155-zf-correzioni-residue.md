@@ -1,5 +1,5 @@
 # 155 · Correzioni di [z]f: le voci sicure rimaste dal ciclo del 19/12
-Stato: pronto · Dopo: — (151–154 chiusi) · In parallelo con: — · Esecuzione: Sonnet, sforzo alto · Ramo: dev-zf, in `-z-\.claude\worktrees\z-f`
+Stato: in corso · ramo dev-zf · Dopo: — (151–154 chiusi) · In parallelo con: — · Esecuzione: Sonnet, sforzo alto · Ramo: dev-zf, in `-z-\.claude\worktrees\z-f`
 
 ## Obiettivo
 Sei voci di `da-sistemare.md` che non chiedono una scelta di Zyruel sono corrette e provate.
