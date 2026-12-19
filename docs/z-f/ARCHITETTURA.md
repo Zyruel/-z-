@@ -576,6 +576,18 @@ avviso e F12: se un file di `core/` usa qualcosa di [z]f, non compila.
 - **La cartella consegnata** si apre in una scheda della finestra, che va in primo piano; se è già
   aperta in una scheda (anche ancora in caricamento) passa a quella. Si accetta anche un file (apre
   la cartella e lo seleziona) e la forma di Explorer `/select,<percorso>`.
+- **Un percorso di rete non fa aspettare la finestra** (`resolveStartArg`, `startArgSlow`): «è un
+  file?» si chiede in linea (`GetFileAttributesW`) solo per un percorso locale; per `\\server\…` o una
+  lettera di rete o ottica la finestra parte col percorso com'è, e se la lettura non lo apre come
+  cartella è `listRun`, sul suo thread, a chiedere gli attributi (`ListRequest::ask`, messo da
+  `A.askPath` per la sola prima navigazione di una finestra o di una scheda da fuori, e ricordato da una
+  scheda lasciata a metà, `TabState::pendingAsk`; `Listing::startFile`);
+  - `onListing` apre allora la cartella sopra con la voce selezionata, o passa alla scheda che già la
+    mostra (`openedElsewhere`). Con la rete che non risponde la lettura aspetta il suo timeout sul
+    thread («caricamento…») e l'errore resta come avviso sulla cartella utente;
+  - *Misurato* (`prove\rete-avvio.py`, `\\192.0.2.1\prova`): finestra a 15 ms invece di 21.058 ms
+    (`GetFileAttributesW` da solo 21.039 ms); cartella, file, `/select,` e percorso che non c'è invariati
+    (14–16 ms alla finestra, 10 giri); `--prova-avvio` (mediana di 15 giri): contenuto 38 ms, icone 66 ms.
 - **Il mutex** (`Local\z-f-istanza`) dice "c'è un processo principale": lo tiene il processo finché
   ha una finestra. Lo chiude l'ultima finestra nel suo `WM_DESTROY` (`winsClosing`: un contatore
   delle finestre aperte o in partenza che scende all'inizio della chiusura, così due finestre che

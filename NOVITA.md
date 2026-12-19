@@ -77,6 +77,11 @@ meglio o in modo diverso) e **Correzioni** (errori sistemati). Una parte senza v
 
 ### Correzioni
 
+- **La finestra compare subito anche con un percorso di rete che non risponde:** aprire [z]f con
+  `\\server\condivisione` su un server spento faceva comparire la finestra dopo 21 secondi; ora compare
+  subito («caricamento…») e, quando la rete rinuncia, lo dice con un avviso. Vale anche per un percorso
+  che non esiste: l'avviso resta dopo il ripiego sulla cartella utente, che prima lo toglieva. Chi apre
+  [z]f da un altro [z]f con un percorso di rete non aspetta più.
 - **Il confronto: il riquadro che segue mostra quello che segue:** con le righe allineate, l'intestazione
   del riquadro che non comanda ha i segni di ordine e filtro di chi comanda (prima «Dimensione ↓» mentre le
   righe erano per Nome), e un gruppo per Stato ha il nome anche lì («Solo qui · 2», non «· 2»). Il menu del

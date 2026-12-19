@@ -325,17 +325,25 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
   dall'osservatore (`WATCH_BATCH`); da fare, se serve: non partire se un calcolo è ancora in volo e
   rifarlo al suo arrivo. Il numero reale si guarda con F12, «confronto», in una cartella che cambia.
 
-- [ ] **Con un indirizzo di rete che non risponde nella riga di comando la finestra compare dopo 21 s**
-  (prompt 140, 19/12, misurato tre volte: 21,5 · 21,1 s e una terza nella prova breve;
-  `prove\stabilita.py`, episodio «rete»: `z-f-dev.exe --new-window \\192.0.2.1\prova`, un indirizzo
-  che non risponde). *Misurato:* il processo parte e la finestra non c'è per 21 s; poi c'è e risponde
-  (WM_NULL 0,03–0,05 ms per i 10 s dopo). *Deduzione dal codice, non misurata dentro la chiamata:* è
-  `resolveStartArg` (`app/z-f/main.cpp:69`), che chiede `GetFileAttributesW` sull'argomento prima di
-  creare la finestra («qui il thread non serve ancora l'interfaccia») e su SMB aspetta il timeout.
-  Vale per ogni percorso di rete che non risponde dato come argomento (un collegamento a un server
-  spento, un `/select,`). Contro il principio 3 (CLAUDE.md: il thread dell'interfaccia non aspetta il
-  disco) e il 6. Strada: la finestra compare subito col percorso come arriva e la domanda «è un file
-  da selezionare?» si fa su un thread (o con un tetto di tempo), come le letture della lista.
+- [ ] **Un argomento della riga di comando che passa da una giunzione o un collegamento simbolico locale
+  verso la rete aspetta ancora in linea** (controllo del 154, 19/12, dubbio). `startArgSlow`
+  (`app/z-f/main.cpp`) guarda solo la forma del percorso e il tipo della lettera: `C:\collegamento` verso
+  `\\server\…` è «locale» e `GetFileAttributesW` aspetta il timeout prima della finestra. Da vedere: se
+  serve (rarissimo), lasciare la domanda alla lettura per ogni percorso che non è una lettera fissa
+  conosciuta, a costo di una lettura in più per i file locali.
+- [ ] **Un file di rete aperto da fuori, restato «in lettura» durante un aggiornamento o un crash, torna come
+  cartella** (revisione del 154, dubbio, bassa gravità): `schede.txt` e `riavvio-<pid>.txt` non scrivono
+  `TabState::pendingAsk`, e alla riapertura `\\srv\sh\file.txt` è una cartella che dà «Non è una cartella».
+  Da vedere se serve (20 s di finestra e un riavvio nello stesso momento): `tabsRestore` potrebbe mettere
+  `A.askPath` per le schede senza voce che finiscono in errore.
+- [ ] **Un server che risponde `ERROR_FILE_NOT_FOUND` a `file\*` darebbe una cartella vuota** (revisione del
+  154, dubbio, da provare con un NAS o Samba veri): `enumFindFirst` (`app/z-f/listing.cpp`) trasforma 2 in
+  «radice vuota» (err 0) e la domanda `ask` non parte; prima `resolveStartArg` riconosceva il file. Su
+  Windows/SMB la risposta è 3 o 267 (provato con `\\localhost\C$`). Se capita: un flag «errore grezzo 2» da
+  `enumFindFirst` nella condizione di `listRun`.
+- [ ] **`pathDriveType` dà `DRIVE_REMOTE` a `\\?\C:\…`** (controllo del 154, difetto già esistente):
+  il percorso comincia con `\\` e conta come di rete, quindi `slowPath` lo tratta come lento (letture in
+  background dopo le locali, niente totali delle cartelle). `startArgSlow` invece lo legge giusto.
 - [ ] **Chiudere l'ultima finestra durante il consenso dello scambio** (controllo del 141, 18/12, dubbio):
   `updSwapRun` è nel lotto di `IFileOperation` mentre il processo può uscire (`U.running` non frena
   l'uscita come `closePending` per `foRun`). Se esce dopo che `z-f.exe` è stato spostato e prima della

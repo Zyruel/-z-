@@ -56,6 +56,20 @@ static HWND findMainInstance() {
     return hidden;
 }
 
+// Il percorso sta su una rete o un disco ottico: chiederne gli attributi può aspettare un timeout lungo.
+// GetDriveTypeW non va in rete (il tipo di una lettera è nella tabella locale delle unità); \\server\… e
+// \\?\UNC\… sono di rete anche senza lettera. Non slowPath (app.cpp): quella decide dall'elenco delle unità
+// della barra laterale, che prima della finestra non c'è. Una giunzione o un collegamento simbolico locale
+// che porta in rete passa per locale (da-sistemare.md)
+static bool startArgSlow(const std::wstring& p) {
+    size_t i = 0;
+    if (p.compare(0, 4, L"\\\\?\\") == 0 && p.size() >= 6 && p[5] == L':') i = 4; // \\?\C:\…
+    else if (p.size() >= 2 && p[0] == L'\\' && p[1] == L'\\') return true;
+    if (p.size() < i + 2 || p[i + 1] != L':') return false;
+    wchar_t root[4] = { p[i], L':', L'\\', 0 };
+    return slowDriveType(GetDriveTypeW(root));
+}
+
 // Percorso dalla riga di comando: assoluto, senza virgolette; un file diventa cartella + voce
 static void resolveStartArg(std::wstring arg, std::wstring& path, std::wstring& select) {
     bool sel = false;
@@ -65,9 +79,15 @@ static void resolveStartArg(std::wstring arg, std::wstring& path, std::wstring& 
     wchar_t full[1024];
     DWORD n = GetFullPathNameW(arg.c_str(), 1024, full, nullptr);
     if (n && n < 1024) arg = full;
-    // Prima della finestra: qui il thread non serve ancora l'interfaccia
-    DWORD at = GetFileAttributesW(longPath(arg).c_str());
-    bool file = at != INVALID_FILE_ATTRIBUTES && !(at & FILE_ATTRIBUTE_DIRECTORY);
+    // Prima della finestra, e solo per un percorso locale: su una rete che non risponde GetFileAttributesW
+    // aspetta il timeout di SMB (21 s con \\192.0.2.1\prova, misurato il 19/12/2026) e la finestra non
+    // comparirebbe (principi 3 e 6). Là la domanda "è un file?" la fa la lettura della cartella sul suo
+    // thread (ListRequest::ask, onListing) e la finestra parte col percorso com'è
+    bool file = false;
+    if (!sel && !startArgSlow(arg)) {
+        DWORD at = GetFileAttributesW(longPath(arg).c_str());
+        file = at != INVALID_FILE_ATTRIBUTES && !(at & FILE_ATTRIBUTE_DIRECTORY);
+    }
     // Uno zip (doppio clic fuori da [z]f, con l'integrazione: integration.cpp) si apre come una cartella
     if (sel || (file && !zipNameEnd(arg, arg.size()))) {
         while (arg.size() > 3 && arg.back() == L'\\') arg.pop_back();
@@ -329,7 +349,13 @@ static int winRun(WinStart& s) {
 
     // Prima lettura (cartella e barra laterale) in parallelo con l'inizializzazione della GPU
     if (deferStart) { A.startDeferred = true; A.startDefault = start; InterlockedExchange(&WIN_LIVE->starting, 1); }
-    else navigate(start, 0, s.select);
+    else {
+        // Senza voce da selezionare il percorso può essere un file di rete (resolveStartArg non l'ha chiesto).
+        // Vale per ogni finestra con un percorso (anche Ctrl+N, una scheda portata fuori): se la lettura
+        // riesce, la domanda non parte
+        if (s.select.empty()) A.askPath = start;
+        navigate(start, 0, s.select);
+    }
     sideStartFast();
 
     // La finestra compare subito (sfondo del tema); il contenuto arriva quando D3D è pronto.

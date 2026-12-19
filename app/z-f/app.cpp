@@ -641,7 +641,11 @@ static void navigate(const std::wstring& path, int history, const std::wstring& 
         return;
     }
     if (!refresh && !g_pairFollow) pairNavStart(); // una navigazione dell'utente: la lettura non è più del collegamento
-    std::unique_ptr<ListRequest> r(new ListRequest{ A.hwnd, A.gen = workGen(), path, A.sortCol, A.sortDesc, refresh, g_pairFollow > 0 });
+    // Una sola navigazione: la prima dopo che il percorso è arrivato da fuori (askPath)
+    const bool ask = !refresh && !A.askPath.empty() && samePath(A.askPath, path);
+    A.askPath.clear();
+    if (!refresh) A.loadAsk = ask;
+    std::unique_ptr<ListRequest> r(new ListRequest{ A.hwnd, A.gen = workGen(), path, A.sortCol, A.sortDesc, refresh, g_pairFollow > 0, ask });
     if (refresh) {
         A.refreshAgain = false; // la lettura che parte ora vede già tutti i cambiamenti arrivati finora
         A.refreshInFlight = workStart<listRun>(r);
@@ -708,13 +712,15 @@ static const wchar_t* errText(DWORD e, bool file = false) {
 // La cartella p non si legge (err). Un'unità o un percorso di rete scollegato lo dice la sua voce
 // nella barra laterale (glifo e tooltip): l'avviso serve solo se nessuna voce visibile lo mostra
 // file: p è un file (un preferito-file che non si apre), per il testo
-static void listErrNotice(const std::wstring& p, DWORD err, bool file = false) {
-    if (sideNetResult(p, err)) return;
+// true se l'avviso è stato dato (non se lo dice già la voce della barra laterale)
+static bool listErrNotice(const std::wstring& p, DWORD err, bool file = false) {
+    if (sideNetResult(p, err)) return false;
     wchar_t buf[512];
     _snwprintf(buf, 511, L"%s: %s (codice %lu)", errText(err, file), p.c_str(), (unsigned long)err);
     buf[511] = 0;
     A.noticeKeep = false; // questo errore sostituisce l'avviso che doveva restare
     notice(buf, false);
+    return true;
 }
 
 
@@ -937,9 +943,18 @@ static void onListing(Listing* l) {
         cmpListingArrived(); // riletta: lo stato di ogni voce si rifà (confronto acceso)
         return;
     }
+    // Un percorso da fuori che era un file (ListRequest::ask): la cartella che lo contiene, con la voce
+    // selezionata, come per /select, o per un file locale (se quella cartella è già in un'altra scheda, ci si
+    // passa). La generazione nuova di navigate scarta questa
+    std::wstring parent, child;
+    if (l->startFile && parentOf(l->path, parent, child) && !parent.empty()) {
+        delete l;
+        if (!openedElsewhere(parent, child)) navigate(parent, A.pendingHistory, child);
+        return;
+    }
     A.loading = false;
     if (l->err) {
-        listErrNotice(l->path, l->err);
+        const bool noted = listErrNotice(l->path, l->err);
         if (l->err == ERROR_PATH_NOT_FOUND || l->err == ERROR_FILE_NOT_FOUND || l->err == ERROR_DIRECTORY ||
             l->err == ERROR_INVALID_NAME)
             recentForget(l->path); // sparita: "Vai a" non la propone più (un'unità non pronta invece resta)
@@ -971,6 +986,9 @@ static void onListing(Listing* l) {
         }
         if (first && !A.fellBack) { // il percorso iniziale non esiste: ripiego (una volta per riquadro) sulla cartella utente
             A.fellBack = true;
+            // L'avviso dell'errore (rete che non risponde, percorso che non c'è) spiega proprio questo cambio
+            // di cartella: senza, la lettura della cartella utente lo toglieva appena arrivata
+            if (noted) A.noticeKeep = true; // non lo spegne: può essere già acceso da un avviso d'avvio
             std::wstring home = userHome();
             navigate(home.empty() ? L"C:\\" : home, 0, L"");
         }

@@ -525,6 +525,7 @@ static void paneSplit(bool down) {
     }
     if (!paneTreeCanSplit(id)) return;
     std::wstring path = A.loading ? A.loadPath : A.cur ? A.cur->path : std::wstring(), sel;
+    const bool ask = A.loading && A.loadAsk; // un file di rete da fuori ancora in lettura: il riquadro nuovo lo chiede a sua volta
     if (A.loading) sel = A.pendingSelect;
     else if (A.cur && A.sel >= 0 && A.sel < (int)A.view.size()) {
         const Entry& e = A.cur->e[A.view[(size_t)A.sel]];
@@ -532,6 +533,7 @@ static void paneSplit(bool down) {
     }
     paneTreeSplit(id, false, down, paneNewFrom(A.pane));
     paneActivate((int)A.panes.size() - 1);
+    if (ask) A.askPath = path;
     navigate(path, 0, sel);
     sessionTouch();
 }

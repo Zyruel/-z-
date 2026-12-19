@@ -91,6 +91,7 @@ struct TabState : TabList {
     bool pending = false;
     std::wstring pendingPath; // "" = Questo PC
     std::wstring pendingSelect; // voce da selezionare all'arrivo
+    bool pendingAsk = false; // il percorso viene da fuori e può essere un file (A.loadAsk, ListRequest::ask)
     int pendingHistory = 0;
     std::wstring pendingMoved; // A.movedTo della scheda lasciata a metà caricamento
 };
@@ -166,6 +167,7 @@ struct ListNav {
     bool loading = false;
     double loadStart = 0;
     std::wstring loadPath;       // cartella in caricamento (navigazione, non ricarica)
+    bool loadAsk = false;        // …e la sua lettura chiede se è un file (ListRequest::ask): una scheda lasciata a metà se lo ricorda
     int pendingHistory = 0;      // 0 = nessuna, 1 = push su back, 2 = da back, 3 = da forward
     std::wstring pendingSelect;
     // Aggiornamento in tempo reale
@@ -554,6 +556,11 @@ struct App : UiState, PaneState, TableWin {
     bool separateWindows = false; // finestre_separate: una cartella aperta da fuori apre una finestra nuova, non una scheda
     bool startDeferred = false; // avvio senza cartella: la prima aspetta di sapere se ci sono schede da riaprire
     std::wstring startDefault; // …e se non ce ne sono si va qui (la cartella utente)
+    // Il percorso con cui la finestra parte o che arriva da un altro [z]f, che la prossima navigazione apre
+    // senza sapere se è una cartella o un file di rete (ListRequest::ask): lo mette winRun o
+    // openFromOutside, lo consuma navigate. Con una cartella già nota la domanda non parte mai: la
+    // lettura riesce
+    std::wstring askPath;
     bool startOptions = false; // aperta dal menu del launcher ("Opzioni…", --opzioni): dopo il primo frame il pannello delle opzioni
     std::wstring startNotice;  // …o con un avviso da dare dopo il primo frame (un file del menu del launcher che non si apre, --avviso=)
     std::vector<std::wstring> startLines; // …o già lette (le altre finestre di un riavvio o di un crash, restartOpenRest; un profilo, winOpenPlaced)
@@ -806,6 +813,7 @@ static void dirSizeExpireSubs(const Listing* l);  // dirsize.cpp: F5, scaduti an
 static void dirSizeTotals(const Listing* l, std::vector<uint64_t>& out); // dirsize.cpp: totale già contato di ogni cartella (filtro per Dimensione)
 static void linksQueueCurrent();                  // links.cpp: destinazioni dei collegamenti della cartella aperta
 static void tabNew(const std::wstring& path, bool activate, const std::wstring& select = L""); // tabs.cpp
+static bool openedElsewhere(const std::wstring& parent, const std::wstring& select); // tabs.cpp: la cartella di un file da fuori è già in un'altra scheda
 static void updateTitle();                        // tabs.cpp
 static LRESULT onCopyData(const COPYDATASTRUCT* cd); // main.cpp
 static void drawTabs(double dt);                   // tabs.cpp

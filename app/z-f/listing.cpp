@@ -39,6 +39,9 @@ struct Listing {
     // La cartella non c'è (lettura lenient, ListRequest): l'elenco è vuoto, senza errore, e la lista dice
     // "manca". Nessun osservatore: si rilegge con F5 e dopo ogni operazione, dove la cartella può comparire
     bool                  missing = false;
+    // Lettura chiesta con ask (ListRequest): il percorso non è una cartella ma un file. onListing apre la
+    // cartella che lo contiene con la voce selezionata, invece di dare l'errore
+    bool                  startFile = false;
     // Data di modifica della cartella all'inizio della lettura (la voce "."): l'osservatore che parte
     // dopo la confronta con la sua (watch.cpp, WATCH_MISSED). 0: nessuna (radice di un'unità, zip)
     uint64_t              dirTime = 0;
@@ -252,7 +255,10 @@ static void zipList(Listing* l, size_t alen);                 // zip.cpp
 
 // lenient: la cartella che non c'è non è un errore ma un elenco vuoto con Listing::missing (la chiede il
 // collegamento dei riquadri, pair.cpp: dall'altro lato la cartella può mancare)
-struct ListRequest { HWND hwnd; uint64_t gen; std::wstring path; int sortCol; bool sortDesc; bool refresh; bool lenient = false; };
+// ask: il percorso viene da fuori (riga di comando, un altro [z]f) e non si sa se è una cartella o un file, perché
+// chiederlo a un server che non risponde fa aspettare il timeout (A.askPath): se la lettura non si apre come
+// cartella, è la lettura, sul suo thread, a chiedere gli attributi (Listing::startFile)
+struct ListRequest { HWND hwnd; uint64_t gen; std::wstring path; int sortCol; bool sortDesc; bool refresh; bool lenient = false; bool ask = false; };
 
 static void addEntry(Listing* l, const wchar_t* name, uint32_t len, uint32_t attr, uint64_t size, uint64_t mtime,
                      uint64_t ctime = 0) {
@@ -343,6 +349,19 @@ static void listRun(std::unique_ptr<ListRequest> r) {
         l->e.reserve(1 << 10);
         enumFindFirst(l, longPath(r->path));
         linksFind(l); // con le destinazioni già lette: in una ricarica la colonna non lampeggia
+        // Solo con un errore da "non è una cartella": la rete che non risponde ha già aspettato il suo
+        // timeout nella lettura, e chiedere ancora gli attributi lo raddoppierebbe. Non ERROR_FILE_NOT_FOUND:
+        // enumFindFirst lo trasforma in una cartella vuota
+        if (r->ask && (l->err == ERROR_PATH_NOT_FOUND || l->err == ERROR_DIRECTORY || l->err == ERROR_INVALID_NAME)) {
+#ifdef ZF_DEV
+            const double ta = nowMs();
+#endif
+            DWORD at = GetFileAttributesW(longPath(r->path).c_str());
+            l->startFile = at != INVALID_FILE_ATTRIBUTES && !(at & FILE_ATTRIBUTE_DIRECTORY);
+#ifdef ZF_DEV
+            hitchLog("avvio: è un file?", l->startFile, nowMs() - ta); // il costo della domanda, ora fuori dalla finestra
+#endif
+        }
     }
     if (r->lenient && (l->err == ERROR_PATH_NOT_FOUND || l->err == ERROR_FILE_NOT_FOUND || l->err == ERROR_DIRECTORY ||
                        l->err == ERROR_INVALID_NAME)) { // c'è un file al posto della cartella (ERROR_DIRECTORY): manca anche lei

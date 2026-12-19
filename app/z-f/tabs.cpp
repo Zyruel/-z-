@@ -81,6 +81,7 @@ static void tabActivate(int i) {
         old.pending = true;
         old.pendingPath = A.loadPath;
         old.pendingSelect = A.pendingSelect; // la sottocartella da cui si è saliti, /select da fuori…
+        old.pendingAsk = A.loadAsk; // …e un file di rete da fuori, che la lettura riconosce quando riprende
         old.pendingHistory = A.pendingHistory;
         old.pendingMoved.swap(A.movedTo); // la cartella in cui è, spostata intanto (onDirMoved)
     }
@@ -105,6 +106,8 @@ static void tabActivate(int i) {
         std::wstring p, sel;
         p.swap(shell.pendingPath);
         sel.swap(shell.pendingSelect);
+        if (shell.pendingAsk) A.askPath = p; // navigate lo consuma subito
+        shell.pendingAsk = false;
         // La cartella della scheda precedente non riguarda questa. Si osserva quella in cui si è,
         // come durante ogni caricamento: se la nuova non si apre ci si resta, e senza osservatore i
         // cambiamenti dopo non arriverebbero più (solo onListing riuscito lo riavvia)
@@ -231,9 +234,12 @@ static void selectByName(const std::wstring& name) {
 
 // Una cartella aperta da fuori (seconda istanza di [z]f): diventa una scheda di questa finestra.
 // Se la cartella è già aperta in una scheda si passa a quella invece di duplicarla.
-static void openFromOutside(const std::wstring& path, const std::wstring& select) {
-    if (IsIconic(A.hwnd)) ShowWindow(A.hwnd, SW_RESTORE);
-    SetForegroundWindow(A.hwnd);
+// raise false: solo la scheda (openedElsewhere), senza portare la finestra davanti
+static void openFromOutside(const std::wstring& path, const std::wstring& select, bool raise = true) {
+    if (raise) {
+        if (IsIconic(A.hwnd)) ShowWindow(A.hwnd, SW_RESTORE);
+        SetForegroundWindow(A.hwnd);
+    }
     if (path.empty() && select.empty()) return; // solo "portami [z]f davanti"
     for (int i = 0; i < (int)A.tabs.size(); i++) {
         TabState& t = A.tabs[i];
@@ -264,7 +270,30 @@ static void openFromOutside(const std::wstring& path, const std::wstring& select
         }
     }
     A.tabOpenAfter = (int)A.tabs.size() - 1; // in fondo, come una scheda nuova del browser
+    // Un file di rete non è stato distinto da una cartella (resolveStartArg): lo dice la lettura (ListRequest::ask)
+    if (select.empty()) A.askPath = path;
     tabNew(path, true, select);
+    A.askPath.clear(); // la scheda è già attiva e ha navigato; se no, niente resta per un'altra navigazione
+}
+
+// Il file di rete aperto da fuori (ListRequest::ask) era in una scheda nata per lui: se la cartella che lo
+// contiene è già aperta in un'altra scheda, ci si passa (con la voce selezionata) e quella del file si
+// chiude, come openFromOutside fa con una cartella già aperta. false: non c'è, la scheda resta e naviga
+static bool openedElsewhere(const std::wstring& parent, const std::wstring& select) {
+    int found = -1;
+    for (int i = 0; i < (int)A.tabs.size() && found < 0; i++) {
+        if (i == A.tab) continue;
+        const TabState& t = A.tabs[i];
+        if (t.pending ? samePath(t.pendingPath, parent) : t.cur && samePath(t.cur->path, parent)) found = i;
+    }
+    if (found < 0) return false;
+    // Prima si attiva quella che c'è, poi si toglie la scheda del file (non più attiva: nessun'altra
+    // scheda si attiva a vuoto)
+    const int born = A.tab;
+    tabActivate(found);
+    tabClose(born);
+    openFromOutside(parent, select, false);
+    return true;
 }
 
 // --- riapertura delle schede ----------------------------------------------------

@@ -1154,8 +1154,9 @@ Preferiti ˅ │[←][→][↑]… › Projects [☆]│[←][→][↑] … › 
     annullare la copia: e.txt è stato modificato dopo". Se il motivo può passare (file in uso,
     Annulla nella finestra della shell, permessi) gli elementi restano da annullare e l'avviso
     finisce con "; si può riprovare";
-  - un avviso che spiega un cambio di cartella ("La cartella è stata eliminata o spostata") resta
-    anche dopo l'arrivo della cartella nuova; gli altri spariscono quando si cambia cartella,
+  - un avviso che spiega un cambio di cartella ("La cartella è stata eliminata o spostata", o l'errore
+    del percorso con cui la finestra è partita, rete che non risponde o percorso che non c'è, prima della
+    cartella utente) resta anche dopo l'arrivo della cartella nuova; gli altri spariscono quando si cambia cartella,
     tranne quelli arrivati mentre la cartella nuova si stava aprendo (l'esito di un lavoro partito
     prima: dicono qualcosa di nuovo, non della cartella che si lascia);
   - un incolla o un rilascio nell'anteprima di una cartella ha l'esito sotto gli occhi: niente "N

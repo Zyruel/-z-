@@ -63,6 +63,20 @@ passata sola, con `prove\dev.bat` e una cartella di prova (`prove/cartella.sh`).
   si legge intera e va a capo bene.
 - [ ] (Zyruel) [da «Il launcher nel menu a comparsa del motore (prompt 127)»] A 175%: il menu del launcher (col processo solo menu e con [z]f acceso) si apre nel punto del clic, con le icone dei preferiti nitide e il corpo del testo come una finestra.
 
+## Un percorso di rete non fa aspettare la finestra (prompt 154, z-f-dev, dicembre 2026)
+
+Provato il 19/12 da Claude con `prove\rete-avvio.py` (`cartella file select nonesiste muta risponde file-rete`)
+e foto: `\\192.0.2.1\prova` dà la finestra a 15 ms con «caricamento…» e, dopo il timeout, l'avviso sulla cartella
+utente; un file su `\\localhost\C$` apre la cartella sopra con la voce selezionata e non duplica la scheda.
+
+- (lavoro) Con una lettera di rete (`Z:`, `prove\rete.ps1 su`) o un server vero che non risponde: `z-f-dev.exe
+  --new-window Z:\cartella\file.txt` e `\\server-spento\condivisione` mostrano la finestra subito (la lettera
+  mappata a un server spento è la parte non provata: `GetDriveTypeW` non dovrebbe andare in rete). Anche un `.lnk`
+  e uno zip su una condivisione.
+- (lavoro) Un file di rete aperto da fuori mentre la sua scheda è ancora in lettura e si passa a un'altra scheda e
+  si torna: la lista deve aprirsi sulla cartella con la voce, non dare «Non è una cartella» (`TabState::pendingAsk`;
+  la parte di codice è scritta, non provata).
+
 ## Il confronto per contenuto (prompt 148, z-f-dev, dicembre 2026)
 
 - (lavoro) Il confronto per contenuto di due cartelle su una condivisione di rete vera (una LAN, un NAS): la
