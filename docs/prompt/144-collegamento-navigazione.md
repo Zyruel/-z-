@@ -1,5 +1,5 @@
 # 144 · Confronto, fase 1: due riquadri collegati navigano insieme
-Stato: pronto · Dopo: 140 · In parallelo con: — · Esecuzione: Sonnet, sforzo alto · Ramo: dev-zf, in `-z-\.claude\worktrees\z-f`
+Stato: in corso · ramo dev-zf · Dopo: — · In parallelo con: 140 (stessa copia di lavoro, scelto da Zyruel il 19/12/2026) · Esecuzione: Sonnet, sforzo alto · Ramo: dev-zf, in `-z-\.claude\worktrees\z-f`
 
 ## Obiettivo
 Un comando collega due riquadri: il doppio clic su una cartella, Indietro, Avanti e Su di uno portano
