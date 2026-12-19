@@ -662,12 +662,6 @@ static bool tabDragUp();                  // tabdrag.cpp: tasto rilasciato (true
 static bool tabDragEnd(bool commit);      // tabdrag.cpp: fine (commit: si rilascia dove si è); Esc e perdita del mouse annullano
 static void drawTabDrag(double dt);       // tabdrag.cpp: linea d'inserimento, guide, cartellino
 
-// Un modificatore premuto da solo (anche il tasto Windows, che porta Win+Maiusc+S e simili): non è un
-// tasto che annulla l'attesa di "Vai a" o il menu della shell che si costruisce
-static inline bool keyIsModifier(WPARAM vk) {
-    return vk == VK_SHIFT || vk == VK_CONTROL || vk == VK_MENU || vk == VK_LWIN || vk == VK_RWIN;
-}
-
 static inline bool gridView() { return A.zoom >= ZOOM_ICONS; }
 static inline bool listView() { return A.zoom == ZOOM_LIST; }
 // Le linee della lista per il motore (core/table-rows.cpp), con l'asse della vista di adesso (Elenco
@@ -829,7 +823,7 @@ static void winOpenNew(const std::wstring& path, const std::wstring& select = st
 static int launcherMenuOnly(int x, int y, bool byKey); // launcher.cpp: il menu del launcher a (x, y) dello schermo nel processo partito solo per lui (--menu=), sul thread principale, fino alla scelta eseguita (byKey: aperto dalla tastiera); 0 se è vissuto, 1 se non è partito
 static bool launcherPostMsg(UINT msg, WPARAM wp, LPARAM lp); // launcher.cpp: un messaggio registrato (g_msgMenu, g_msgLaunch) alla finestra del processo principale; false se non c'è o non risponde
 static bool iconStart();                         // launcher.cpp: avvia il processo dell'icona (--icona, trayRun del motore) e aspetta che compaia (false se non parte); solo da un thread
-static void iconStop();                          // launcher.cpp: chiede al processo dell'icona di chiudersi (trayQuit), se c'è, e aspetta che finisca; solo da un thread
+static void iconStop();                          // launcher.cpp: chiede al processo dell'icona di chiudersi (trayQuit), se c'è, e aspetta che la sua finestra sparisca e il mutex si liberi (non l'uscita del processo); solo da un thread
 static void launcherCommand(int action);            // launcher.cpp: un comando del menu del launcher arrivato a una finestra del processo principale (LA_*)
 static void winOpenMenu(int x, int y, bool byKey);   // launcher.cpp: il menu del launcher (menu a comparsa del motore, su un thread suo) in questo processo, a (x, y) dello schermo (byKey: aperto dalla tastiera)
 static void restartOpenRest();                       // main.cpp: dopo un aggiornamento, un crash o con un profilo, le altre finestre (A.restartRest)

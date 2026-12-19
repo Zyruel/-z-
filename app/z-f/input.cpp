@@ -43,7 +43,8 @@ static bool rightGesture() { return (DD.armed || DD.zipWait) && DD.armButton == 
 // tooltip restano fermi fino al rilascio, come dopo un rettangolo (vero se c'era un gesto da annullare)
 static bool pressCancel() {
     bool right = rightGesture();
-    if (!zipDragCancel() && !dragCancelArmed()) return false;
+    if (zipDragCancel()) dragCursorRestore(); // dragPrepare ha spento DD.armed ma non curBefore
+    else if (!dragCancelArmed()) return false;
     if (right) g_rightIgnored = true;
     else MQ.lost = GetKeyState(VK_LBUTTON) < 0;
     return true;
@@ -224,7 +225,9 @@ static void hoverFollowList() {
     bool moved = colHeadHoverAt(c.x, c.y);
     moved |= listHoverAt(c.x, c.y);
     moved |= sideHoverAt(c.x, c.y);
-    sidebarOptionsHover(c.x, c.y); // ⚙ non si sposta (barra o banda), ma il layout può metterci sotto il mouse fermo
+    // ⚙: il layout (sidebarLayout) rifà l'hover dall'ultimo punto dato, che qui torna quello vero del mouse. Serve
+    // dopo un gesto o un menu, durante i quali WM_MOUSEMOVE non lo aggiornava: senza, resterebbe il punto di prima
+    sidebarOptionsHover(c.x, c.y);
     // I pulsanti della cornice: dopo una scelta o Esc in un menu aperto da un glifo della banda il mouse è
     // rimasto fermo sul menu, e senza questo il glifo resterebbe acceso finché il mouse non si muove
     int chBefore = CH.hover;
@@ -259,8 +262,7 @@ static void onKey(WPARAM vk, bool alt) {
     // Il cestino di un preferito non ha un tasto che conferma: ogni altro tasto annulla e prosegue,
     // uno tenuto premuto non conta (confirmKey). Nella tendina dei profili, dove Canc conferma, i
     // tasti li guarda prima profMenuKey; non i modificatori da soli, che menuKey non le passa
-    bool modifier = vk == VK_SHIFT || vk == VK_CONTROL || vk == VK_MENU; // quelli che menuKey salta (core/menu.cpp): non keyIsModifier
-    bool profKeys = A.menu.open && A.menu.kind == MENU_PROFILE && !modifier;
+    bool profKeys = A.menu.open && A.menu.kind == MENU_PROFILE && !keyIsModifier(vk);
     // Canc con "Togli?" acceso toglie solo la domanda: chi lo preme per confermare, come nella tendina
     // dei profili, manderebbe nel Cestino i file selezionati nella lista (scelta di Zyruel); nemmeno
     // le sue ripetizioni ci arrivano (g_delHeld). Nella casella di rinomina che ha i tasti (quella
@@ -1044,7 +1046,7 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         // vale al rilascio, così si può trascinare tutta la selezione); da ogni altro punto, nome
         // di una voce non selezionata compreso, il clic vale subito e trascinando parte il rettangolo.
         if (r >= 0 && !shift && isSel(A.view[r]) && itemGrabHit(r, x, y)) {
-            A.sel = r;
+            dragCursorTo(r);
             DD.deferRow = r;
             DD.deferToggle = ctrl;
             A.dirty = true;

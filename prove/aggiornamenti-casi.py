@@ -17,7 +17,8 @@
 #   301        come due-app, dall'indirizzo vecchio con il 301 (D-013): trova, 2 pagine
 # --prima: la copia è di prima del prompt 070 (legge solo "v…", una pagina): trova solo il ponte,
 # negli altri casi è "aggiornato" (il costo accettato in D-014).
-# --giri=N ripete ogni caso N volte (l'errore 12030 di docs/z-f/da-sistemare.md, circa 1 su 10).
+# --giri=N ripete ogni caso N volte (per un errore di rete a caso, come il 12030 che il server di prova dava
+# con la chiusura di prima: prove\aggiornamenti-prova.py, prompt 152).
 # Il canale stabile non è qui: vuole aggiornamenti_beta=0 in %APPDATA%\z-f-dev\impostazioni.txt,
 # da salvare e rimettere con prove/dati-dev.sh.
 import os, re, shutil, socket, subprocess, sys, time

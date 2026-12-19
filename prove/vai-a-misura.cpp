@@ -1,167 +1,53 @@
-// Misura a parte della ricerca di "Vai a" (goto.cpp) nel caso peggiore, con le stesse funzioni
-// (foldText, fuzzyScore, fuzzyRest, gotoChildPath, gotoTop e il ciclo di gotoSearchFuzzy, copiati).
+// Misura a parte della ricerca di "Vai a" (goto.cpp) nel caso peggiore, con il codice vero: la unity
+// build intera di [z]f senza wWinMain (ZF_NO_MAIN, come tabella-misura.cpp) e `gotoSearchFuzzy` di
+// goto.cpp, che gira sullo stato della finestra (GT) riempito qui con le cartelle da cercare. Fino al
+// 19/12/2026 il file ne copiava le funzioni (del 26/11) e misurava l'algoritmo di allora.
 // Domanda: ogni cartella che arriva dal thread rifà tutta la ricerca (onGotoDir → gotoSearch):
 // conviene raggrupparle?
 //  - sintetico: 30 cartelle attive con 3000 sottocartelle ciascuna (DIR_MAX), 90.000 nomi;
-//  - reale: le cartelle che "Vai a" leggerebbe ora (preferiti e 20 recenti di %APPDATA%\z-f).
+//  - reale: le cartelle che "Vai a" leggerebbe ora (preferiti e 20 recenti di %APPDATA%\z-f, che si
+//    leggono soltanto: la prova non scrive niente).
 // Per ogni ricerca: il tempo con tutte le cartelle, e la somma delle ricerche rifatte mentre le
 // cartelle arrivano una alla volta (come onGotoDir).
+// Non misura il resto di gotoSearch (la verifica «file o comando», le voci in memoria): è la parte che
+// cresce con le sottocartelle, e l'unica che il thread dell'interfaccia rifà a ogni cartella arrivata.
 //
 // Compilare (da Bash, nella cartella del progetto; l'exe va in build\):
-//   cmd //c '.\build.bat prova prove\vai-a-misura.cpp user32.lib'
-#define NOMINMAX
-#include <windows.h>
-#include <stdio.h>
-#include <stdint.h>
-#include <string>
-#include <vector>
-#include <algorithm>
+//   cmd //c '.\build.bat prova prove\vai-a-misura.cpp /Ibuild'
+// Eseguire da una cartella sua, perché il registro dei rallentamenti va accanto all'exe e non deve
+// finire in build\z-f-log.txt:
+//   mkdir -p build/misura && cp build/vai-a-misura.exe build/misura/ && build/misura/vai-a-misura.exe
+// Prima e dopo un cambio a goto.cpp: l'exe di prima in build/misura/vai-a-misura-prima.exe.
+#define ZF_NO_MAIN
+#include "../app/z-f/z-f.cpp"
+#include <cstdio>
 #include <random>
 
-static double freq;
-static double nowMs() { LARGE_INTEGER c; QueryPerformanceCounter(&c); return c.QuadPart * 1000.0 / freq; }
+static std::vector<GoActive> g_vmAll; // le cartelle da cercare, nell'ordine in cui "arrivano"
 
-// --- da goto.cpp ------------------------------------------------------------------------------
-static void foldText(const wchar_t* s, size_t n, std::wstring& out) {
-    out.resize(n);
-    for (size_t i = 0; i < n; i++) {
-        wchar_t c = s[i];
-        if (c < 0x80) {
-            if (c >= L'A' && c <= L'Z') c += 32;
-            else if (c == L'/') c = L'\\';
-        } else {
-            wchar_t b[4];
-            if (FoldStringW(MAP_COMPOSITE, &c, 1, b, 4) > 0) c = b[0];
-            CharLowerBuffW(&c, 1);
-        }
-        out[i] = c;
-    }
-}
-static void foldText(const std::wstring& s, std::wstring& out) { foldText(s.c_str(), s.size(), out); }
-
-static inline bool gotoWordSep(wchar_t c) {
-    return c == L' ' || c == L'\\' || c == L'-' || c == L'_' || c == L'.' || c == L'(' || c == L'[';
-}
-static int fuzzyScore(const wchar_t* t, int n, const wchar_t* o, const wchar_t* q, int m, uint8_t* marks) {
-    if (m == 0) return 0;
-    if (m > n) return -1;
-    int j = 0, end = -1;
-    for (int i = 0; i < n; i++) if (t[i] == q[j] && ++j == m) { end = i; break; }
-    if (end < 0) return -1;
-    int start = end;
-    j = m - 1;
-    for (int i = end; i >= 0; i--) if (t[i] == q[j] && --j < 0) { start = i; break; }
-    int score = 0, prev = -2;
-    j = 0;
-    for (int i = start; i <= end && j < m; i++) {
-        if (t[i] != q[j]) continue;
-        int s = 16;
-        if (i == 0) s += 10;
-        else if (gotoWordSep(t[i - 1])) s += 8;
-        else if (o && o[i] >= L'A' && o[i] <= L'Z' && o[i - 1] >= L'a' && o[i - 1] <= L'z') s += 7;
-        if (prev == i - 1) s += 8;
-        else if (j > 0) s -= std::min(i - prev - 1, 10) + 2;
-        if (marks) marks[i] = 1;
-        score += s;
-        prev = i;
-        j++;
-    }
-    score -= std::min(start, 15) / 3;
-    if (start == 0 && end == m - 1) score += n == m ? 40 : 20;
-    score -= std::min(n - m, 40) / 4;
-    return score;
-}
-static bool fuzzyRest(const std::wstring& t, const std::wstring& q, int j) {
-    for (size_t i = 0; i < t.size() && j < (int)q.size(); i++) if (t[i] == q[j]) j++;
-    return j == (int)q.size();
-}
-
-struct GoDir { std::wstring path, fold; std::vector<std::wstring> names, folds; std::vector<uint8_t> hidden; };
-struct GoRes { int dir, idx, score; uint8_t where; };
-static std::vector<GoDir> dirs;
-static std::vector<GoRes> res;
-
-static void gotoChildPath(const GoDir& d, int c, std::wstring& buf) {
-    buf = d.fold;
-    if (!buf.empty() && buf.back() != L'\\') buf += L'\\';
-    buf += d.folds[c];
-}
-static std::wstring joinPath(const std::wstring& dir, const wchar_t* name) {
-    if (dir.empty()) return name;
-    if (dir.back() == L'\\') return dir + name;
-    return dir + L'\\' + name;
-}
-static bool samePath(const std::wstring& a, const std::wstring& b) { return !_wcsicmp(a.c_str(), b.c_str()); }
-static void gotoTop(size_t keep) {
-    std::vector<GoRes>& R = res;
-    auto better = [](const GoRes& a, const GoRes& b) {
-        if (a.score != b.score) return a.score > b.score;
-        return a.dir != b.dir ? a.dir < b.dir : a.idx < b.idx;
-    };
-    size_t k = std::min(R.size(), keep * 2);
-    std::partial_sort(R.begin(), R.begin() + k, R.end(), better);
-    R.resize(k);
-    std::vector<GoRes> out;
-    std::vector<std::wstring> seen;
-    for (const GoRes& r : R) {
-        std::wstring p = joinPath(dirs[r.dir].path, dirs[r.dir].names[r.idx].c_str());
-        bool dup = false;
-        for (const std::wstring& s : seen) if (samePath(s, p)) { dup = true; break; }
-        if (dup) continue;
-        seen.push_back(std::move(p));
-        out.push_back(r);
-        if (out.size() >= keep) break;
-    }
-    R.swap(out);
-}
-// Il ciclo sulle sottocartelle di gotoSearchFuzzy (le voci in memoria sono al massimo ~300: a parte)
-static void searchDirs(const std::wstring& text, int active) {
-    std::wstring Q;
-    foldText(text, Q);
-    bool pathQuery = Q.find(L'\\') != std::wstring::npos;
-    const wchar_t* q = Q.c_str();
-    int m = (int)Q.size();
-    res.clear();
-    std::wstring buf;
-    for (int a = 0; a < active; a++) {
-        const GoDir& d = dirs[a];
-        int jd = 0;
-        for (size_t i = 0; i < d.fold.size() && jd < m; i++) if (d.fold[i] == q[jd]) jd++;
-        if (jd < m && q[jd] == L'\\' && !d.fold.empty() && d.fold.back() != L'\\') jd++;
-        for (int c = 0; c < (int)d.names.size(); c++) {
-            const std::wstring& f = d.folds[c];
-            int s = pathQuery ? -1 : fuzzyScore(f.c_str(), (int)f.size(), d.names[c].c_str(), q, m, nullptr);
-            uint8_t where = 0;
-            if (s < 0) {
-                if (!fuzzyRest(f, Q, jd)) continue;
-                gotoChildPath(d, c, buf);
-                s = fuzzyScore(buf.c_str(), (int)buf.size(), nullptr, q, m, nullptr);
-                if (s < 0) continue;
-                where = 1;
-                if (!pathQuery) s += -30;
-            }
-            res.push_back({ a, c, s + (d.hidden[c] ? -6 : 0), where });
-        }
-    }
-    gotoTop(50);
-}
-// --- fine delle copie -------------------------------------------------------------------------
-
-static void addDir(const std::wstring& path, std::vector<std::wstring> names) {
+// Una cartella con queste sottocartelle, come la lascia onGotoDir: piegate, al massimo DIR_MAX
+static void vmAddDir(const std::wstring& path, std::vector<std::wstring> names) {
     GoDir d;
     d.path = path;
     foldText(path, d.fold);
-    if (names.size() > 3000) names.resize(3000);
+    if ((int)names.size() > gotolim::DIR_MAX) names.resize(gotolim::DIR_MAX);
     for (std::wstring& n : names) {
         d.folds.emplace_back();
         foldText(n, d.folds.back());
         d.hidden.push_back(0);
         d.names.push_back(std::move(n));
     }
-    dirs.push_back(std::move(d));
+    d.ok = true;
+    GT.dirs.push_back(std::move(d));
+    g_vmAll.push_back({ (int)GT.dirs.size() - 1, 0 });
 }
 
-static std::vector<std::wstring> subfolders(const std::wstring& path) {
+static void vmClear() {
+    GT.dirs.clear();
+    g_vmAll.clear();
+}
+
+static std::vector<std::wstring> vmSubfolders(const std::wstring& path) {
     std::vector<std::wstring> v;
     WIN32_FIND_DATAW fd;
     std::wstring pat = path + (path.back() == L'\\' ? L"*" : L"\\*");
@@ -176,7 +62,7 @@ static std::vector<std::wstring> subfolders(const std::wstring& path) {
     return v;
 }
 
-static std::vector<std::wstring> readLines(const wchar_t* file, size_t max) {
+static std::vector<std::wstring> vmReadLines(const wchar_t* file, size_t max) {
     std::vector<std::wstring> out;
     wchar_t p[MAX_PATH];
     GetEnvironmentVariableW(L"APPDATA", p, MAX_PATH);
@@ -206,34 +92,45 @@ static std::vector<std::wstring> readLines(const wchar_t* file, size_t max) {
     return out;
 }
 
-static void run(const wchar_t* title, const std::vector<const wchar_t*>& queries) {
+// La ricerca del testo sulle prime `active` cartelle: il codice vero, senza il resto di gotoSearch
+static void vmSearch(const std::wstring& text, int active) {
+    GT.res.clear();
+    GT.active.assign(g_vmAll.begin(), g_vmAll.begin() + active);
+    gotoSearchFuzzy(text);
+}
+
+static void vmRun(const wchar_t* title, const std::vector<const wchar_t*>& queries) {
     size_t total = 0;
-    for (const GoDir& d : dirs) total += d.names.size();
-    wprintf(L"%s: %d cartelle, %zu nomi\n", title, (int)dirs.size(), total);
+    for (const GoActive& a : g_vmAll) total += GT.dirs[a.dir].names.size();
+    wprintf(L"%s: %d cartelle, %zu nomi\n", title, (int)g_vmAll.size(), total);
     for (const wchar_t* qq : queries) {
         double best = 1e9, worst = 0;
         for (int rep = 0; rep < 5; rep++) {
             double t0 = nowMs();
-            searchDirs(qq, (int)dirs.size());
+            vmSearch(qq, (int)g_vmAll.size());
             double d = nowMs() - t0;
             best = std::min(best, d);
             worst = std::max(worst, d);
         }
         double sum = 0, maxStep = 0;
-        for (int k = 1; k <= (int)dirs.size(); k++) { // le cartelle arrivano una alla volta
+        for (int k = 1; k <= (int)g_vmAll.size(); k++) { // le cartelle arrivano una alla volta
             double t0 = nowMs();
-            searchDirs(qq, k);
+            vmSearch(qq, k);
             double d = nowMs() - t0;
             sum += d;
             maxStep = std::max(maxStep, d);
         }
         wprintf(L"  \"%s\": tutte %.2f ms (peggiore %.2f), %zu risultati; arrivo una alla volta: somma %.1f ms, passo peggiore %.2f ms\n",
-                qq, best, worst, res.size(), sum, maxStep);
+                qq, best, worst, GT.res.size(), sum, maxStep);
     }
 }
 
-int wmain() {
-    LARGE_INTEGER f; QueryPerformanceFrequency(&f); freq = (double)f.QuadPart;
+int main() {
+    setvbuf(stdout, nullptr, _IONBF, 0); // ExitProcess non svuota il buffer
+    LARGE_INTEGER f;
+    QueryPerformanceFrequency(&f);
+    g_qpcFreq = (double)f.QuadPart;
+    winStateNew(); // lo stato della finestra senza la finestra: GT è del thread
     std::vector<const wchar_t*> queries = { L"a", L"e", L"foto", L"users", L"utente", L"users\\utente", L"progetti 2024", L"zzqx" };
 
     // Sintetico: nomi plausibili da parole comuni, percorsi sotto C:\Users\utente (le lettere di
@@ -252,14 +149,16 @@ int wmain() {
             n += std::to_wstring(rng() % 10000);
             names.push_back(n);
         }
-        addDir(L"C:\\Users\\utente\\Documents\\Archivio\\cartella " + std::to_wstring(d), std::move(names));
+        vmAddDir(L"C:\\Users\\utente\\Documents\\Archivio\\cartella " + std::to_wstring(d), std::move(names));
     }
-    run(L"sintetico (caso peggiore)", queries);
+    vmRun(L"sintetico (caso peggiore)", queries);
 
-    dirs.clear();
-    std::vector<std::wstring> paths = readLines(L"preferiti.txt", 1000);
-    for (const std::wstring& p : readLines(L"recenti.txt", 20)) paths.push_back(p); // già in ordine di rango
-    for (const std::wstring& p : paths) addDir(p, subfolders(p));
-    run(L"reale (preferiti e 20 recenti di questo PC)", queries);
-    return 0;
+    vmClear();
+    std::vector<std::wstring> paths = vmReadLines(L"preferiti.txt", 1000);
+    for (const std::wstring& p : vmReadLines(L"recenti.txt", 20)) paths.push_back(p); // già in ordine di rango
+    for (const std::wstring& p : paths) vmAddDir(p, vmSubfolders(p));
+    vmRun(L"reale (preferiti e 20 recenti di questo PC)", queries);
+    // L'uscita senza distruttori: lo stato della finestra è del thread e il runtime lo distruggerebbe
+    // in un ordine che [z]f non prevede (come tabella-misura.cpp)
+    ExitProcess(0);
 }

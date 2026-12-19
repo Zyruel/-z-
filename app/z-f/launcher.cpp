@@ -198,7 +198,7 @@ static int launcherMenuRun(int x, int y, double t0, const SettingsLook* have, bo
     req.x = x;
     req.y = y;
     req.t0 = t0;
-    req.byKey = byKey; // Invio o Spazio sull'icona: la prima voce evidenziata (DESIGN comune §7)
+    req.byKey = byKey; // Invio, Spazio o il tasto Menu sull'icona: la prima voce evidenziata (DESIGN comune §7)
     req.late = std::make_shared<PopupLate>();
     std::shared_ptr<std::vector<SideItem>> favs = std::make_shared<std::vector<SideItem>>();
     std::unique_ptr<LauncherFavs> job(new LauncherFavs{ req.late, favs });
@@ -248,9 +248,10 @@ static void winOpenMenu(int x, int y, bool byKey) {
 static HANDLE g_iconMenuProc = nullptr; // il processo di solo menu partito da qui, finché è vivo (thread dell'icona)
 
 // Dall'opzione "Icona di [z]f all'avvio di Windows" (integration.cpp, su un thread): accesa avvia l'icona
-// subito, spenta la toglie. Entrambe aspettano che sia fatto (finestra comparsa, processo finito, al
-// massimo ui::TRAY_WAIT_MS): l'opzione si libera solo dopo, così un secondo clic non trova il processo a
-// metà (una finestra non ancora creata che "Chiudi" non vede, il mutex ancora tenuto da quello che esce)
+// subito, spenta la toglie. Entrambe aspettano che sia fatto (la finestra dell'icona comparsa; sparita, e il
+// mutex libero, al massimo ui::TRAY_WAIT_MS: non l'uscita del processo): l'opzione si libera solo dopo, così
+// un secondo clic non trova l'icona a metà (una finestra non ancora creata che "Chiudi" non vede, il mutex
+// ancora tenuto da quella che se ne va)
 static bool iconStart() {
     if (trayFind()) return true; // già accesa
     if (!launcherSpawn(L"--icona")) return false;
@@ -263,7 +264,7 @@ static bool iconStart() {
     return trayFind(); // un'ultima occhiata alla scadenza; se non c'è intanto può ancora comparire, chi chiama lo dice
 }
 
-static void iconStop() { trayQuit(); } // aspetta l'uscita del processo, che libera il mutex
+static void iconStop() { trayQuit(); } // aspetta che la finestra dell'icona sparisca e il suo mutex si liberi, non l'uscita del processo
 
 // L'icona piccola dell'exe (app\z-f\z-f.rc) alla misura che dice il motore; nuova a ogni chiamata, il
 // motore la distrugge. Il modulo dell'exe, non g_inst: wWinMain non l'ha ancora messo (trayRun è prima)
@@ -277,7 +278,8 @@ static const wchar_t* appTrayTip() { return ZF_NAME; }
 // più (g_msgMenu, come --menu=x,y); spento, parte un processo di solo menu. Finché quel processo è vivo
 // un altro clic (il doppio clic, Invio ripetuto) non ne fa partire un secondo. byKey (il gesto è della
 // tastiera: su Windows 11 Invio e Spazio sull'icona mandano NIN_SELECT come il clic, e il motore li
-// riconosce dal cursore lontano) arriva al menu come wParam 1 del messaggio o come ",1" in fondo a --menu=
+// riconosce dal cursore lontano; il tasto Menu arriva come WM_CONTEXTMENU e il motore lo distingue dal
+// destro allo stesso modo: dedotto, non provato con la tastiera vera, core/tray.cpp) arriva al menu come wParam 1 del messaggio o come ",1" in fondo a --menu=
 static void iconMenu(int x, int y, bool byKey) {
     // L'ultimo input è stato qui: la finestra del menu può prendere il fuoco. Se la finestra intanto
     // si chiude il clic non va perso: parte il processo di solo menu. Con una finestra ferma il menu
@@ -297,6 +299,6 @@ static void iconMenu(int x, int y, bool byKey) {
 // Il clic (sinistro, destro o tastiera) arriva dal motore sul thread dell'icona, che non aspetta il menu:
 // con [z]f acceso parte in un thread di quel processo (un messaggio), spento in un processo nuovo, che
 // CreateProcessW crea da qui, sul thread dell'icona (pochi millisecondi). Sinistro e destro aprono lo
-// stesso menu; Invio o Spazio sull'icona (g_trayByKey del motore, vero solo durante questa chiamata) con
-// la prima voce evidenziata
+// stesso menu; Invio, Spazio o il tasto Menu sull'icona (g_trayByKey del motore, vero solo durante questa
+// chiamata, con `right` falso) con la prima voce evidenziata
 static void appTrayClick(int x, int y, bool right) { iconMenu(x, y, !right && g_trayByKey); }

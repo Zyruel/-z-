@@ -18,7 +18,10 @@
 #   senza-indirizzi releases.json senza browser_download_url (da una cartella non serve): pronto
 #   manca          la cartella non c'è: errore «manca releases.json», nessun exe cambiato
 #   server         --aggiorna-da=http://127.0.0.1:<porta> (prove\aggiornamenti-prova.py, lo stesso indice):
-#                  pronto, e qui winhttp.dll è caricata (la prova che negli altri casi non lo è davvero)
+#                  pronto, e qui winhttp.dll è caricata (la prova che negli altri casi non lo è davvero).
+#                  Passa 100 giri su 100 (--solo=server --giri=100); fino al 19/12/2026 falliva 4 volte su 30 con
+#                  il 12030 al download, per la chiusura del server di prova (vedi il suo commento), non per
+#                  l'app né per UPD_TRIES
 #   cartella-protetta  la copia sta in una cartella dove l'utente non scrive (icacls: solo lettura per gli Utenti,
 #                  come Program Files; prompt 141): stato 6 (pronto ma serve il consenso di amministratore),
 #                  l'exe è rimasto com'era, niente .old né .nuovo accanto, e l'exe nuovo, identico a quello della
@@ -43,8 +46,17 @@ RIFIUTO = "--rifiuto" in sys.argv
 for opz in ("--consenso", "--rifiuto"):
     if opz in sys.argv:
         sys.argv.remove(opz)
+# --solo=<caso>: solo quel caso (gli altri non partono); --giri=N: il caso «server» ripetuto N volte, con un solo
+# server (un esito «NO» di quel caso non vale finché non è stabile in 10 giri: prompt 152)
+SOLO = next((a.split("=", 1)[1] for a in sys.argv if a.startswith("--solo=")), None)
+GIRI = int(next((a.split("=", 1)[1] for a in sys.argv if a.startswith("--giri=")), "1"))
+sys.argv = [a for a in sys.argv if not a.startswith(("--solo=", "--giri="))]
+CASI = ("fonte-ok", "firma-sbagliata", "aggiorna-da", "senza-firma", "cartella-protetta", "manca", "nome-di-rete-sbagliato",
+        "server-spento", "senza-indirizzi", "server", "consenso", "rifiuto")
+if SOLO and SOLO not in CASI:  # un nome sbagliato non farebbe partire niente e la prova direbbe «esito atteso»
+    sys.exit("--solo=%s: caso sconosciuto (%s)" % (SOLO, ", ".join(CASI)))
 if len(sys.argv) != 2:
-    sys.exit("Uso: python -I -X utf8 prove\\aggiornamento-cartella.py <cartella di lavoro> [--consenso | --rifiuto]")
+    sys.exit("Uso: python -I -X utf8 prove\\aggiornamento-cartella.py <cartella di lavoro> [--consenso | --rifiuto] [--solo=<caso>] [--giri=N]")
 W = os.path.abspath(sys.argv[1])
 os.makedirs(W, exist_ok=True)
 fails = []
@@ -137,6 +149,8 @@ def caso(nome, args, atteso, nuovo=None, winhttp=0, errore=None, protetta=False,
     nuovo: l'exe della cartella, se l'aggiornamento deve averlo messo al posto della copia.
     protetta: la copia sta in una cartella senza scrittura per l'utente (Program Files); lo stato si legge
     da prova-aggiorna.txt nella cartella dei dati, perché il registro accanto all'exe non si scrive."""
+    if SOLO and nome != SOLO:
+        return
     print(nome)
     run = os.path.join(W, "caso-" + nome)
     sblocca(os.path.join(run, "protetta"))
@@ -171,6 +185,10 @@ def caso(nome, args, atteso, nuovo=None, winhttp=0, errore=None, protetta=False,
     m = re.search(r"prova aggiornamento: stato 0x([0-9a-f]+)", log)
     stato = int(m.group(1), 16) if m else None
     check(stato == atteso, "stato %s (atteso %d: 2 aggiornato, 3 pronto, 4 a mano, 5 errore, 6 pronto ma serve il consenso)" % (stato, atteso))
+    if stato != atteso:  # il perché sta nel registro: senza queste righe un NO non dice che cosa è andato storto
+        for riga in log.splitlines():
+            if "aggiornamento" in riga:
+                print("       registro: " + riga.strip(), flush=True)
     m = re.search(r"prova aggiornamento: winhttp.dll caricata 0x([0-9a-f]+)", log)
     check(m is not None and int(m.group(1), 16) == winhttp, "winhttp.dll %s" % ("caricata" if winhttp else "mai caricata"))
     if errore:
@@ -221,8 +239,10 @@ SENZA_URL = os.path.join(W, "senza-indirizzi")
 exe_senza_url = cartella(SENZA_URL, "a", senza_indirizzi=True)
 caso("senza-indirizzi", ["--aggiorna-da=" + SENZA_URL], 3, nuovo=exe_senza_url)
 # Il server di prova serve la cartella ALTRA (il suo releases.json ha i nomi, non gli indirizzi: lo riscrive il server)
+srv_log = open(os.path.join(W, "server.txt"), "w", encoding="utf-8")  # le richieste, per capire un NO
 srv = subprocess.Popen([sys.executable, "-I", "-X", "utf8", os.path.join(ROOT, "prove", "aggiornamenti-prova.py"), ALTRA,
-                        str(PORT), "--tag=" + TAG, "--file=" + FILE], cwd=ROOT, stdout=subprocess.DEVNULL, stderr=subprocess.STDOUT)
+                        str(PORT), "--tag=" + TAG, "--file=" + FILE], cwd=ROOT,
+                       stdout=srv_log, stderr=subprocess.STDOUT)
 try:
     for _ in range(50):
         try:
@@ -230,9 +250,11 @@ try:
             break
         except OSError:
             time.sleep(0.1)
-    caso("server", ["--aggiorna-da=http://127.0.0.1:%d" % PORT], 3, nuovo=exe_altra, winhttp=1)
+    for _ in range(GIRI):
+        caso("server", ["--aggiorna-da=http://127.0.0.1:%d" % PORT], 3, nuovo=exe_altra, winhttp=1)
 finally:
     srv.kill()
+    srv_log.close()
 
 if CONSENSO:
     # Il consenso di Windows lo clicca chi è al PC (Claude non lo accetta): una volta

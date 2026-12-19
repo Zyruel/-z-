@@ -14,6 +14,30 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
 
 ## Da decidere
 
+- [ ] **`sidebarLayout` rifà l'hover di ⚙ da un punto che può essere vecchio, con un menu aperto** (`/code-review`
+  del prompt 150, nit; il limite è scritto nel commento di `sidebarLayout`; guardato nel 152). `Sidebar::optsX`/
+  `optsY` si aggiornano solo quando l'app chiama `sidebarOptionsHover`; con un menu, le opzioni o «Vai a»
+  aperti non la chiama né `WM_MOUSEMOVE` né `hoverFollowList` (esce prima). Scenario: il mouse sta su ⚙, si
+  apre un menu, il mouse si sposta, la finestra cambia altezza: ⚙ si accende dove cade il vecchio punto,
+  fino alla chiusura del menu (poi `hoverFollowList` rimette il punto vero). La riga di `hoverFollowList`
+  (`input.cpp`) **resta**: non fa lo stesso lavoro di `sidebarLayout` ma gli dà il punto giusto dopo un gesto
+  o un menu (Deduzione dal codice, non provata: l'hover non si prova con i messaggi, /prova 4.2). Proposta
+  di Claude, non confermata: lasciare così (il limite resta solo con un menu aperto, dove ⚙ non si vede
+  cambiare sotto un mouse che non è lì); la strada contraria è che l'app dia `sidebarOptionsHover(-1, 0)`
+  quando un menu si apre.
+- [ ] **Esc su un file premuto, dopo una ricarica della cartella: il cursore resta sulla voce premuta** (controllo
+  del prompt 152, 19/12, sicuro sul fatto). Il cursore di prima si ricorda per voce e per `Listing::id`
+  (`dragCursorTo`, `drag.cpp`): una ricarica della stessa cartella col tasto premuto (un download in corso, il
+  watch) crea un `Listing` nuovo e Esc non rimette niente; il rettangolo (`mqReload`) invece continua e rimette
+  tutto per nome. Il DESIGN §7 lo dice («se la cartella non è stata ricaricata»). Due strade: lasciare così
+  (la ricarica col tasto premuto è rara) oppure ricordare il nome della voce e ritrovarlo con `remapByName`.
+- [ ] **Il tasto Windows da solo annulla la conferma sul posto della tendina dei profili** (controllo del prompt 152,
+  19/12, dubbio; `confirmKey`, `core/draw.cpp`, è del motore: `dev-core`). Con `keyIsModifier` del motore in
+  `onKey` (152, punto 2) `profKeys` è falso per Win come per Maiusc, Ctrl e Alt, e `confirmKey` annulla «Elimina?» per
+  ogni tasto non ripetuto, modificatori da soli compresi: Win+Maiusc+S la fa sparire e lascia aperto il menu.
+  Maiusc, Ctrl e Alt facevano già così. Strada: `confirmKey` ignora `keyIsModifier(vk)` (motore, con il DESIGN
+  comune §7, «Conferma sul posto»).
+
 - [ ] **Il confronto: il clic su un riquadro non attivo cade su un'altra voce se l'ordine cambia** (prompt 146b, 19/12,
   dubbio). Attivare l'altro riquadro rifà le righe nel suo ordine (`cmpLeadChanged`, prima che il clic sia letto): con
   ordini diversi la riga cliccata è un'altra voce. Due strade: il primo clic su un riquadro non attivo fa solo da
@@ -72,23 +96,6 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
   trova la finestra.
 
 ## Da correggere
-
-- [ ] **Esc su un file premuto e non trascinato: il cursore resta spostato** (controllo delle correzioni
-  prima della 1.0.0-beta.15, 18/12; deciso da Zyruel il 19/12/2026, motivo: un solo comportamento per Esc,
-  come il rettangolo; prompt 152). Premuto su icona o nome di una voce già selezionata (il trascinamento
-  armato, `dragCancelArmed`), la selezione non cambia ma il cursore resta sulla voce premuta (`A.sel = r` alla
-  pressione, `input.cpp`); il rettangolo (`mqCancel`) rimette selezione e cursore. Da fare: `dragCancelArmed`
-  rimette anche il cursore di prima. Strada non scelta in `idee.md`.
-- [ ] **Il tasto Windows da solo chiude i menu del motore, non «Vai a»** (controllo delle correzioni prima
-  della 1.0.0-beta.15, 18/12; deciso da Zyruel il 19/12/2026, motivo: una cosa in un posto solo; prompt 150 per
-  il motore e 152 per [z]f). `menuKey` (`core/menu.cpp`) salta da soli Maiusc, Ctrl e Alt, ma non Win; [z]f
-  tratta Win come gli altri modificatori (`keyIsModifier`, `app.h`). Da fare: una sola lista dei modificatori
-  nel motore, usata dai menu e da «Vai a». Strada non scelta in `idee.md`.
-- [ ] **Il tasto Menu sull'icona vicino all'orologio apre il menu senza voce evidenziata** (controllo delle
-  correzioni prima della 1.0.0-beta.15, 18/12; deciso da Zyruel il 19/12/2026, motivo: il DESIGN comune §7 dice
-  già «come ogni menu aperto dalla tastiera»; prompt 151). Il tasto Menu (o Maiusc+F10) arriva come
-  `WM_CONTEXTMENU`, come il destro, e `appTrayClick` lo riceve con `right`. Da fare: distinguere il gesto della
-  tastiera e evidenziare la prima voce. Strada non scelta in `idee.md`.
 
 - [ ] **Il confronto, la vista allineata: tre cose del riquadro che segue** (prompt 146b e 146c, 19/12, sicuro):
   - il riquadro che segue ha nell'intestazione i segni di ordine e filtro *suoi* (per esempio «Dimensione ↓»,
@@ -155,16 +162,6 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
   spento, un `/select,`). Contro il principio 3 (CLAUDE.md: il thread dell'interfaccia non aspetta il
   disco) e il 6. Strada: la finestra compare subito col percorso come arriva e la domanda «è un file
   da selezionare?» si fa su un thread (o con un tetto di tempo), come le letture della lista.
-- [ ] **Il DESIGN comune non nomina i glifi dei gruppi tra i pulsanti della cornice** (controllo del prompt
-  143, 19/12; è di `dev-core`: da qui non si tocca). `docs/core/DESIGN.md` (§7, doppio clic: «su ⚙ ▯ ☆ ˅ ◨ e
-  sul pulsante dei profili conta come un clic») elenca i pulsanti di [z]f; con i glifi della banda
-  (☆ Preferiti, il monitor Questo PC, solo a barra chiusa) l'elenco va completato: il doppio clic su un
-  glifo non fa niente di più di un clic (il secondo clic con il menu aperto è scartato).
-- [ ] **Il caso `server` di `prove\aggiornamento-cartella.py` fallisce una volta su tre o quattro** (18/12,
-  visto nel prompt 141): stato 5, nel registro «errore di rete (codice 12030)» durante il download, cioè la
-  connessione chiusa dal server di prova (`prove\aggiornamenti-prova.py`) anche dopo il secondo tentativo
-  di `httpGet` (`UPD_TRIES`). Il codice di rete non è stato toccato dal 141. Da vedere se è il server di
-  prova (un thread solo, Connection: close) o il tentativo che non basta.
 - [ ] **Chiudere l'ultima finestra durante il consenso dello scambio** (controllo del 141, 18/12, dubbio):
   `updSwapRun` è nel lotto di `IFileOperation` mentre il processo può uscire (`U.running` non frena
   l'uscita come `closePending` per `foRun`). Se esce dopo che `z-f.exe` è stato spostato e prima della
@@ -194,28 +191,6 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
   (forse un collegamento DFS o l'enumerazione basata sull'accesso, non verificato). Da notare
   comunque: `ERROR_FILE_NOT_FOUND` vale "vuota" per ogni cartella, non solo per una radice.
 
-- [ ] **`prove\vai-a-misura.cpp` è una copia del codice di `goto.cpp` del 26/11**: `foldText`,
-  `fuzzyScore`, `fuzzyRest`, `gotoChildPath`, `gotoTop` e il ciclo di `gotoSearchFuzzy` sono copiati, e
-  `goto.cpp` è cambiato dopo (ultima volta il 18/12, d809e70). Misura l'algoritmo di allora, non quello
-  di oggi. Da far includere il codice vero come `tabella-misura.cpp` (unity build con `ZF_NO_MAIN`),
-  o da togliere se basta il confronto in finestra con F12 (check-up 113: "Vai a" 0,69 ms a tasto in
-  System32 contro 0,73 della build del 10/12).
-
-- [ ] **`prove\aggiornamento-cartella.py`, il caso «server» a volte fallisce** (18/12, prompt 138): in
-  10 giri uguali, 4 volte «stato 5 (atteso 3)» con `errore di rete (codice 12030)` al download, sia con la
-  cartella di lavoro su `Z:` (`\\127.0.0.1\prova`, 2 giri su 6) sia su disco locale (2 su 4), mai gli
-  altri sei casi. Il server (`aggiornamenti-prova.py`) risponde bene a mano; sembra una corsa tra
-  l'avvio del server e la prova (il programma controlla la porta con una connessione e basta). Da
-  guardare prima di fidarsi di un esito «NO» di quel caso.
-
-- [ ] **Commenti stantii sul `trayQuit` del motore** (prompt 151, 19/12, sicuro): dopo l'unione di `dev-core`
-  `trayQuit` aspetta che la finestra sparisca e il mutex si liberi, non l'uscita del processo, e il tasto Menu
-  è un gesto della tastiera come Invio e Spazio. Da aggiornare su `dev-zf` (i numeri di riga cambiano, si
-  cerca il testo): in `app/z-f/launcher.cpp` il commento di `iconStart` («massimo ui::TRAY_WAIT_MS): l'opzione
-  si libera solo dopo»), `iconStop` («aspetta l'uscita del processo, che libera il mutex»), la riga di
-  `launcherMenuRun` («Invio o Spazio sull'icona») e il commento di `appTrayClick`; in `app/z-f/app.h` quello di
-  `iconStop` («e aspetta che finisca»). La skill `/controllo` è già aggiornata (`4da5d98`, su `dev`).
-
 - [ ] **`trayQuit` torna `false` anche quando la finestra dell'icona rifiuta il messaggio (UIPI), e `iconStop` lo
   ignora** (revisione del prompt 151, 19/12, dubbio): con un'icona accesa da un processo elevato di una versione
   senza il filtro, «Toglila» non fa niente e non dice niente (prima era uguale, aspettando 3 s). Da guardare su
@@ -229,20 +204,6 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
   legge (codice N)». Inoltre la soglia `UPD_NET_SLOW_MS` (5 s) presume che un nome sbagliato dia
   `ERROR_BAD_NETPATH` subito: su questo PC sì (2–30 ms per tre nomi), in una rete con una risoluzione lenta
   (NetBIOS) un nome sbagliato oltre 5 s direbbe «non risponde». Strada: un solo elenco in `core/` usato da tutti e due.
-
-- [ ] **Skill `/controllo`: `trayThread` e l'attesa di `trayStop` non sono tra le eccezioni** (`.claude/skills/
-  controllo/SKILL.md`, righe dell'elenco «thread che vivono quanto qualcosa» e delle eccezioni scritte;
-  controllo del prompt 134, in `.claude/` della cartella principale): ogni controllo li segnala di nuovo,
-  come `popupNoticeThread`. Aggiungere i tre nomi con una riga di motivo ciascuno.
-
-- [ ] **`sidebarLayout` rifà l'hover di ⚙ da un punto che può essere vecchio** (`/code-review` del prompt
-  150, nit; il limite è scritto nel commento di `sidebarLayout`). `Sidebar::optsX`/`optsY` si aggiornano solo
-  quando l'app chiama `sidebarOptionsHover`; con un menu, le opzioni o «Vai a» aperti l'app non la chiama
-  (`optionsMouseMove` esce prima, `hoverFollowList` in [z]f no). Scenario: il mouse sta su ⚙, si apre un menu,
-  il mouse si sposta, la finestra cambia altezza: ⚙ si accende dove cade il vecchio punto, fino al
-  movimento successivo. Strada: l'app dà `sidebarOptionsHover(-1, 0)` quando smette di seguire il mouse
-  (come `hoverClear`), oppure il motore controlla `GetCursorPos`; si decide nel 152, che guarda anche il
-  doppione in `hoverFollowList`.
 
 - [ ] **`saveFailLog`: una scrittura saltata non azzera la riga** (`/code-review` del prompt 150, nit; è la
   regola chiesta: una riga per nome finché l'esito non cambia). La riga si azzera solo con una scrittura

@@ -62,6 +62,9 @@ meglio o in modo diverso) e **Correzioni** (errori sistemati). Una parte senza v
   cartella dei dati di [z]f e la toglie il prossimo avvio.
 - **Il tasto Windows da solo non chiude più un menu aperto:** Win+Maiusc+S e simili non chiudevano
   «Vai a» ma chiudevano i menu; ora i menu e «Vai a» ignorano gli stessi modificatori.
+- **Esc su un file già selezionato e premuto rimette anche il cursore:** premendo il tasto sul nome o
+  sull'icona di una voce selezionata, Esc prima di trascinare lascia selezione e cursore com'erano, come
+  il rettangolo di selezione (il cursore restava sulla voce premuta).
 - **Il registro non si riempie quando un file non si può salvare:** con il disco pieno o la cartella dei
   dati non scrivibile c'era una riga a ogni tentativo, ora una per file finché l'errore non cambia.
   I profili non salvati per la cartella dei dati assente restano in attesa invece di sembrare salvati.

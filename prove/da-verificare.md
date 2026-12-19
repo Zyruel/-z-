@@ -11,6 +11,14 @@ schermo (`/prove-schermo`) o con gli script. Le voci vecchie si segnano quando u
 le incontra. Le idee per dopo sono in `docs/z-f/idee.md`, le piccole cose da sistemare in
 `docs/z-f/da-sistemare.md`; le versioni vecchie sono in `build\` (`z-f-0.N.exe`).
 
+## Esc su un file premuto: il cursore (prompt 152, z-f-dev, dicembre 2026)
+
+Provato il 19/12 da Claude con messaggi alla finestra (WM_LBUTTONDOWN, Esc, WM_LBUTTONUP) e foto: premuto su un file
+già selezionato con due file selezionati e il cursore sul secondo, Esc rimette il cursore sul secondo (col sinistro e
+col destro, senza menu al rilascio); senza Esc il rilascio porta selezione e cursore sul file premuto. Restano: Esc
+durante l'estrazione da uno zip (`zipDragCancel`: serve un'estrazione lunga, i messaggi non la fanno durare), e Esc
+nell'anteprima di una cartella (`DD.preview`).
+
 ## Il confronto: le righe vuote, lo scorrimento comune e i gesti (prompt 146c, z-f-dev, dicembre 2026)
 
 Provato il 19/12 da Claude con messaggi alla finestra e foto (`prove\confronto-prova.py vuote`, `gesti`,

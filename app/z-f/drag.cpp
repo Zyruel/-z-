@@ -61,6 +61,10 @@ struct DragState {
     double retargetAt = 0;
     int deferRow = -1;          // clic su una voce già selezionata: vale al rilascio, se non si trascina
     bool deferToggle = false;   // …ed era un Ctrl+clic
+    // Il cursore di prima della pressione (la voce, non l'indice: una vista che cambia lo sposta) e il
+    // Listing::id in cui era: Esc lo rimette (dragCancelArmed). -1: non c'era, o la pressione non l'ha mosso
+    int curBefore = -1;
+    uint64_t curBeforeList = 0;
     uint64_t zipWait = 0;       // trascinamento da uno zip: estrazione in corso col tasto premuto (zipout.cpp)
 };
 static thread_local DragState* t_dd = nullptr; // della finestra (base.h, ZF_WIN; winStateNew)
@@ -804,6 +808,16 @@ static IDataObject* dragPrepare(DWORD& allowed) {
     return obj;
 }
 
+// Premuto su una voce già selezionata: la selezione resta com'è e il cursore va lì; Esc prima del
+// rilascio lo rimette dov'era (come il rettangolo, mqCancel). Da chiamare subito prima di dragArm, nello
+// scope della lista premuta
+static void dragCursorTo(int r) {
+    bool had = A.sel >= 0 && A.sel < (int)A.view.size();
+    DD.curBefore = had ? (int)A.view[A.sel] : -1;
+    DD.curBeforeList = A.cur ? A.cur->id : 0;
+    A.sel = r;
+}
+
 // Tasto sinistro premuto su una riga (dopo aver aggiornato la selezione)
 static void dragArm(int x, int y, DWORD button) {
     DD.armed = true;
@@ -820,8 +834,9 @@ static void dragPressRight(int x, int y) {
     if (A.menu.open || OP.open || A.renaming || !A.cur || x < A.listX || x >= itemsRight()) return;
     int r = itemAt(x, y);
     if (r < 0) return;
+    DD.curBefore = -1; // moveCursorTo cambia la selezione e Esc non la rimette: come Explorer, il destro seleziona
     if (!isSel(A.view[r])) moveCursorTo(r, false, false);
-    else A.sel = r;
+    else dragCursorTo(r);
     A.dirty = true;
     dragArm(x, y, MK_RBUTTON);
 }
@@ -856,10 +871,23 @@ static bool dragCheck(int x, int y, WPARAM wp) {
     return true;
 }
 
+// Esc con un file premuto (anche durante l'estrazione da uno zip, che il tasto premuto aspetta): il
+// cursore torna dov'era prima della pressione, se la cartella non è stata ricaricata e quella voce è ancora
+// in vista (DESIGN §7, «Rettangolo»; una ricarica cambia Listing::id e il cursore resta dov'è)
+static void dragCursorRestore() {
+    if (DD.curBefore >= 0 && !dragPaneGone()) {
+        PaneScope ps(DD.preview ? pvPane() : nullptr);
+        int vi = A.cur && A.cur->id == DD.curBeforeList ? viewIndexOf(DD.curBefore) : -1;
+        if (vi >= 0) { A.sel = vi; A.dirty = true; }
+    }
+    DD.curBefore = -1;
+}
+
 // Esc con un file premuto e non ancora trascinato: il gesto si annulla, e col rilascio non vale il clic
 // rimandato sulla selezione (vero se c'era qualcosa da annullare)
 static bool dragCancelArmed() {
     if (!DD.armed) return false;
+    dragCursorRestore();
     dragDisarm();
     return true;
 }

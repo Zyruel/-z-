@@ -558,8 +558,8 @@ avviso e F12: se un file di `core/` usa qualcosa di [z]f, non compila.
     schermata di `griglia-prova.py` ora è fatta di cartelle), WinSxS e `C:\` (conta delle dimensioni, 6 s e
     14,4 s), la memoria a [z]f ridotto a icona, le misure di F12 dell'anteprima di immagini e testo in
     finestra, i 15 minuti a riposo (qui 3).
-  - **`vai-a-misura.cpp` è una copia di un `goto.cpp` di prima:** quella misura dice come va
-    l'algoritmo copiato, non il codice di oggi. Il confronto in finestra qui sopra è quello che vale.
+  - **`vai-a-misura.cpp` misura il codice vero:** la unity build con `ZF_NO_MAIN` e `gotoSearchFuzzy`
+    sullo stato `GT`; solo la ricerca per cartelle, non il resto di `gotoSearch`.
 
 ## Avvio, finestra e rendering
 
@@ -4165,7 +4165,8 @@ aggiornamento").
 - **Prove:** `--aggiorna-da=<url>` usa un server locale (`<url>/releases.json`, o una cartella, sopra) al posto di GitHub,
   e il controllo parte dopo `UPD_DELAY_TEST` (2 s) anche in una finestra secondaria. Il server
   (`prove\aggiornamenti-prova.py`) fa le pagine come l'API, mette davanti Release di un'altra app
-  (`--altre=N`), sceglie il prefisso dei tag (`--tag=`) e risponde 301 sotto `/vecchio/`;
+  (`--altre=N`), sceglie il prefisso dei tag (`--tag=`) e risponde 301 sotto `/vecchio/`; chiude con
+  `SO_LINGER` (il perché è nel suo commento);
   `prove\aggiornamenti-casi.py` fa i casi uno dopo l'altro e dice l'esito di ognuno.
 
 **Perché così.**

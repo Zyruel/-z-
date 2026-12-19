@@ -449,9 +449,11 @@ Preferiti ˅ │[←][→][↑]… › Projects [☆]│[←][→][↑] … › 
   - vicino ai bordi (una riga) o oltre la lista scorre di `DRAG_SCROLL` righe a passo, più veloce
     quanto più il mouse è lontano, fino a `MARQUEE_SCROLL_MAX` volte. Il punto di partenza resta
     attaccato alla sua riga;
-  - Esc lo annulla e rimette la selezione di prima del clic, anche se non è ancora partito (tasto
+  - Esc lo annulla e rimette selezione e cursore di prima del clic, anche se non è ancora partito (tasto
     premuto, mouse fermo): allora al rilascio non vale nemmeno il clic sulla destinazione di un
-    collegamento o sull'intestazione di un gruppo;
+    collegamento o sull'intestazione di un gruppo. Lo stesso per un file già selezionato premuto e
+    non ancora trascinato (o con l'estrazione da uno zip in corso): Esc rimette il cursore dov'era
+    (la selezione non è cambiata), se la cartella non è stata ricaricata intanto;
   - una ricarica della stessa cartella (un file arrivato da fuori) non lo chiude: la selezione di
     prima del clic si ritrova per nome e il rettangolo continua dalla voce dove era partito, anche
     se prima arrivano o spariscono voci (o un totale sposta le voci tra i gruppi). Dallo spazio
@@ -1357,7 +1359,11 @@ Mouse e tastiera di base e i tooltip in `docs/core/DESIGN.md` §8; qui i gesti e
   selezione → (nell'anteprima) la tastiera torna alla lista.
   - I gesti: scheda (anche solo premuta), rettangolo (anche solo premuto), colonna, bordo, preferito
     o cursore della barra di scorrimento trascinato, file premuto (anche durante l'estrazione da uno
-    zip; col tasto destro il rilascio non apre il menu).
+    zip; col tasto destro il rilascio non apre il menu). Selezione **e cursore** tornano
+    com'erano prima della pressione: col rettangolo (§7) e con un file già selezionato premuto (che non
+    cambia la selezione ma porta il cursore sulla voce; vale anche col destro, se la cartella non è stata
+    ricaricata intanto). Il destro su un file
+    non selezionato lo seleziona subito, come in Explorer, e Esc non lo disfa.
   - Nel testo dell'anteprima: selezione del testo → la tastiera torna alla lista. Nei pannelli con
     una ricerca (opzioni, "Vai a"): prima svuota la ricerca, poi chiude; in "Vai a" un Invio che
     aspetta l'esito della verifica si annulla prima di tutto, e basta.
