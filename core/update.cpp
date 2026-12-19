@@ -393,10 +393,18 @@ static bool parseDigest(const std::string& d, uint8_t out[32]) {
 // un controllo chiesto dall'utente
 static bool fileGet(const std::wstring& path, size_t maxBytes, std::string& out, std::wstring& err) {
     std::wstring name = path.substr(path.find_last_of(L'\\') + 1);
+    double t0 = nowMs();
     HANDLE h = CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING, 0, nullptr);
     if (h == INVALID_HANDLE_VALUE) {
         DWORD e = GetLastError();
-        err = e == ERROR_FILE_NOT_FOUND || e == ERROR_PATH_NOT_FOUND || e == ERROR_BAD_NETPATH || e == ERROR_BAD_NET_NAME
+        // Un server spento o fuori portata non è una cartella scritta male: «manca releases.json» manderebbe a
+        // guardare la cartella. ERROR_NETWORK_UNREACHABLE lo dice da sé; ERROR_BAD_NETPATH vale per un nome che
+        // non si risolve (subito: nome sbagliato, «manca») come per un server che non risponde (dopo decine di
+        // secondi: provato con un indirizzo che non c'è, 21 s). Il secondo caso si riconosce solo dall'attesa; una
+        // risposta ripetuta entro pochi minuti Windows la dà subito dalla sua memoria, e torna a sembrare un nome sbagliato
+        bool down = e == ERROR_NETWORK_UNREACHABLE || e == ERROR_HOST_UNREACHABLE || (e == ERROR_BAD_NETPATH && nowMs() - t0 >= ui::UPD_NET_SLOW_MS);
+        err = down ? L"il server della cartella degli aggiornamenti non risponde (codice " + std::to_wstring(e) + L")"
+              : e == ERROR_FILE_NOT_FOUND || e == ERROR_PATH_NOT_FOUND || e == ERROR_BAD_NETPATH || e == ERROR_BAD_NET_NAME
                   ? L"nella cartella degli aggiornamenti manca " + name
                   : L"la cartella degli aggiornamenti non si legge (" + name + L", codice " + std::to_wstring(e) + L")";
         return false;

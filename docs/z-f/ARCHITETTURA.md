@@ -278,7 +278,9 @@ che lo include definisce i suoi tre richiami (`core/app-richiami.h`, «Icona nel
 - **La tastiera:** Invio e Spazio sull'icona mandano gli stessi messaggi del clic (`NIN_SELECT`, mai
   `NIN_KEYSELECT`: provato con la tastiera vera su Windows 11). La si riconosce dal cursore lontano
   dal punto del messaggio (`trayKeyGesture`, tolleranza `SM_CXSMICON`); durante la chiamata lo dice
-  `g_trayByKey`, da passare a `PopupMenuReq::byKey`.
+  `g_trayByKey`, da passare a `PopupMenuReq::byKey`. Lo stesso per il tasto Menu, che arriva come
+  `WM_CONTEXTMENU` (dedotto da Invio, non provato con la tastiera vera): `appTrayClick` lo riceve con
+  `right` falso, che è solo il destro del mouse.
 - **La finestra:** `trayWindowCreate` (con l'icona, `trayCreate`), classe `ZF_ID-icona` (il nome del launcher,
   rimasto: un processo acceso da prima di un aggiornamento si trova e si chiude lo stesso), di primo livello
   e mai mostrata (una finestra solo messaggi non riceve `TaskbarCreated` né la trova `FindWindow`). Un'icona
@@ -302,9 +304,15 @@ che lo include definisce i suoi tre richiami (`core/app-richiami.h`, «Icona nel
   finestra non c'è più. Un'icona che non c'è più non tiene fuori un altro processo. Un mutex che Windows
   non concede (`ERROR_ACCESS_DENIED`: l'icona è di un processo elevato) conta come preso.
 - **Da un altro processo:** `trayFind` la trova e `trayQuit` la chiude (`ZF_ID.icona-chiudi`; aspetta al più
-  `ui::TRAY_WAIT_MS` l'uscita del processo che la tiene, che libera il mutex, quindi mai dal thread
-  dell'interfaccia; nello stesso processo non aspetta; se la tiene un'app con le finestre, che non esce,
-  aspetta tutto il tempo).
+  `ui::TRAY_WAIT_MS`, ogni `ui::FWD_POLL`, che la finestra sparisca e il mutex si liberi, quindi mai dal
+  thread dell'interfaccia; non aspetta il processo, che con le finestre non esce). Se il messaggio è
+  rifiutato (una finestra elevata senza il filtro) `trayQuit` torna `false` senza aspettare.
+- **UIPI:** la finestra ammette `TaskbarCreated` e il messaggio di chiusura anche da un processo meno protetto
+  (`ChangeWindowMessageFilterEx`). Prova con un processo a integrità bassa (`prove\icona-prova.py uipi`:
+  senza il filtro la finestra resta, col filtro sparisce); manca la prova con un processo elevato e con `TaskbarCreated`.
+- **Un limite noto:** `trayStart` torna `true` col mutex di un `trayRun` che sta nascendo; se quello non
+  crea la finestra e chiude il mutex, l'icona non c'è e se ne accorge solo la chiamata dopo (nessun nuovo
+  tentativo: costerebbe un thread in attesa a ogni chiamata).
 - **Il nuovo tentativo:** `trayAddRetry`: se `NIM_ADD` non riesce (e `NIM_MODIFY` neppure) ogni
   `ui::TRAY_RETRY_MS` (3 s), al massimo `ui::TRAY_RETRY_MAX` (20) volte, poi la finestra resta, senza
   timer, ad aspettare `TaskbarCreated`, che ricomincia da zero. I valori sono in `core/theme.h`. Il registro
@@ -313,9 +321,9 @@ che lo include definisce i suoi tre richiami (`core/app-richiami.h`, «Icona nel
   `--icona` dopo 70 s è vivo (senza CPU, 8–9,5 MB di working set) e `prove\icona-prova.py taskbar` rimette l'icona.
 - **Prova:** `prove/motore-minimo.cpp`. `--icona`: l'icona con la finestra (`trayStart`), il clic e il tasto
   destro aprono il menu a comparsa. `--prova-icona`: i controlli (l'icona è nell'area di notifica, il tasto
-  destro, il clic e la tastiera mandati alla sua finestra aprono il menu, dalla tastiera Invio sceglie la prima
-  voce, `appTrayClick` è chiamata tre volte, la finestra è tolta alla chiusura); ogni gesto è una riga
-  «icona: …».
+  destro, il clic, la tastiera (Invio) e il tasto Menu mandati alla sua finestra aprono il menu, con Invio e con
+  il tasto Menu Invio sceglie la prima voce, `appTrayClick` è chiamata quattro volte, con un solo `right`);
+  ogni gesto è una riga «icona: …».
 - **Prova del processo con la sola icona:** `--solo-icona` (quando è pronta, i moduli prima e dopo,
   la memoria privata, un secondo avvio che esce, il clic che fa partire un processo solo menu,
   `--chiudi-icona` da un altro processo). Il registro: «prova icona: …» e «prova icona (processo):
@@ -327,12 +335,15 @@ che lo include definisce i suoi tre richiami (`core/app-richiami.h`, «Icona nel
 - **Il mutex:** `--prova-icona-mutex`, senza finestre né UI: con un mutex preso come farebbe un `trayRun` che
   sta nascendo `trayStart` non fa una seconda icona e torna `true`; con la sua icona il mutex è preso finché
   c'è e libero dopo `trayStop`. Il registro: «prova icona (mutex): …».
-- **Misurato** (18/12/2026, 100%, PC fermo, programma minimo, MSVC): `--solo-icona` pronta in 16–21 ms dalla
+- **Misurato** (19/12/2026, 100%, programma minimo, MSVC): `--solo-icona` pronta in 15–18 ms dalla
   creazione del processo (3 prove), memoria privata 1,8 MB, 24 moduli prima e 29 dopo (`uxtheme`, `MSCTF`,
   `shcore`, `windows.storage`, `shlwapi`: quelli della finestra e di `Shell_NotifyIcon`); un secondo avvio
-  esce in 11–14 ms; `--chiudi-icona` in 3–5 ms; il menu dal clic è visibile 31–94 ms dopo il messaggio.
-  `trayStart` costa 1,0–1,2 ms al thread che lo chiama (5 prove: aspetta la finestra del suo thread, la prima
-  di quel thread; non aspetta la shell).
+  esce in 11–12 ms; il menu dal clic è visibile 35–66 ms dopo il messaggio.
+- **Misurato, `trayQuit` e `trayStart`** (19/12/2026, stesse condizioni): `--chiudi-icona` in 17–24 ms per un
+  processo con la sola icona e in 14–19 ms per l'icona di una finestra aperta (`--icona`, che non esce); il
+  minimo è un passo del timer (`ui::FWD_POLL`, circa 15 ms), e `trayQuit` gira su un thread. `trayStart` costa
+  2,0–2,6 ms al thread che lo chiama (6 prove: aspetta la finestra del suo thread, la prima di quel thread,
+  con i due `ChangeWindowMessageFilterEx`; non aspetta la shell).
 - **Limite della misura:** il programma minimo ha `d3d11.dll` collegata senza caricamento ritardato (in [z]f
   lo è), quindi i moduli contati qui non dicono se il processo dell'icona carica Direct3D.
 
@@ -2986,7 +2997,7 @@ F12):
     `Sidebar::listBottom` è il fondo delle voci, sopra la barra in fondo;
   - le opzioni, ⚙: `sidebarOptionsRect`, `sidebarOptionsAt` (il clic lo fa l'app, che apre le sue
     opzioni: nessun richiamo in `app-richiami.h`), `sidebarOptionsHover` (dissolvenza in
-    `Sidebar::optsFade`); il disegno, dopo le voci, `sidebarFootDraw(dt, badge)` (la barra in fondo
+    `Sidebar::optsFade`; `sidebarLayout` la rifà dall'ultimo punto, `Sidebar::optsX`/`optsY`); il disegno, dopo le voci, `sidebarFootDraw(dt, badge)` (la barra in fondo
     copre le voci che scorrono, a barra nascosta la banda intera; il pallino se `badge`, che l'app
     prende da `updBadge`); il tooltip `TIP_SIDE_OPTIONS` con `sidebarTipOptions`;
   - il bordo: `sidebarEdgeAt`; per il gesto dei bordi (`tableDragStart/Move/End`) l'E dell'app chiama
@@ -3487,8 +3498,8 @@ di comando.
     partita, la voce c'è; dal bit 8 il codice dell'errore, come per `WM_APP_DEFAULT`).
   - **Il flag si libera solo dopo l'attesa:** `iconStart` aspetta la finestra dell'icona (`trayFind`,
     al massimo `ui::TRAY_WAIT_MS`; con l'icona già accesa non fa niente, il secondo avvio uscirebbe dal
-    mutex), `iconStop` è `trayQuit` del motore: manda `.icona-chiudi` e aspetta l'uscita del processo,
-    che tiene il mutex. Così due clic di fila non lasciano un'icona orfana.
+    mutex), `iconStop` è `trayQuit` del motore: manda `.icona-chiudi` e aspetta che la finestra sparisca
+    e il mutex si liberi. Così due clic di fila non lasciano un'icona orfana.
   - **La build di prova** scrive in `HKCU\Software\z-f-dev\ProvaRun`, che Windows non legge:
     `z-f-dev.exe` si prova davvero senza toccare l'avvio di Windows (`kIconAutoTest`).
   - **Misurato** (18/12/2026, `z-f-dev.exe`, voce del registro "icona all'avvio di Windows", scrive
@@ -3515,9 +3526,9 @@ di comando.
     spedisce); se non c'è o non risponde, `launcherSpawn("--menu=x,y[,1]", &h)`, che dà il primo piano al
     nuovo processo e ne tiene l'handle: finché è vivo un altro clic (doppio clic, Invio ripetuto) non ne
     avvia un secondo.
-  - **Dalla tastiera** (Invio o Spazio sull'icona: `g_trayByKey` del motore, che la riconosce dal
-    cursore lontano dall'icona, letto durante `appTrayClick`; mai col destro, nemmeno il tasto Menu,
-    che arriva come `WM_CONTEXTMENU`): il segno arriva al menu come `wParam` 1 di `.menu` o come `,1` in
+  - **Dalla tastiera** (Invio, Spazio o il tasto Menu sull'icona: `g_trayByKey` del motore, che la
+    riconosce dal cursore lontano dall'icona, letto durante `appTrayClick`; `right` è solo il destro del
+    mouse): il segno arriva al menu come `wParam` 1 di `.menu` o come `,1` in
     fondo a `--menu=x,y`, la via più semplice per i due passaggi (lo stesso terzo campo di
     `--solo-popup=x,y,k` di `motore-minimo`); `launcherMenuRun` lo mette in `PopupMenuReq::byKey` e il
     menu si apre con la prima voce evidenziata.
@@ -4129,6 +4140,11 @@ aggiornamento").
     pagine: `winhttp.dll` non si carica. Exe e firma si cercano accanto a `releases.json` con il nome
     ricavato dal tag (solo cifre, lettere e `.-+`, se no niente scambio): l'indirizzo dichiarato non
     conta. Un clic sulla versione, e "Scarica" quando non si può scambiare, aprono la cartella.
+  - *Server di rete che non risponde:* `ERROR_NETWORK_UNREACHABLE`, `ERROR_HOST_UNREACHABLE` o
+    `ERROR_BAD_NETPATH` dopo `ui::UPD_NET_SLOW_MS` (un indirizzo che non c'è dà il codice dopo 21 s) hanno il
+    loro avviso, «non risponde»; un nome sbagliato, che lo dà subito, resta «manca releases.json». Windows
+    ripete subito la risposta di un indirizzo già provato, e allora torna «manca»: l'attesa è l'unico indizio.
+    `prove\aggiornamento-cartella.py`, casi `nome-di-rete-sbagliato` e `server-spento`.
   - *`releases.json`:* lo stesso formato di GitHub e di `--aggiorna-da` (un parser solo); per ogni
     Release `tag_name`, `prerelease`, `draft` e `assets` con l'exe (`name`, `size`, `digest`
     `sha256:…`, obbligatorio) e la `.sig` (`name`). Lo scrive `strumenti\releases.py`.
@@ -4195,13 +4211,17 @@ e la regola di scrittura in `.claude/rules/z-f.md`, "File di [z]f").
     dopo `SAVE_TRIES` per i rifiuti d'accesso, cartella dei dati assente) lascia una riga nel
     registro, `saveFailLog`: "<file> non scritto" e il codice di `GetLastError()` preso subito,
     prima di `CloseHandle` (0 per la scrittura corta senza errore o per la cartella assente). Una
-    riga per file e per tentativo. Un `MergeWrite` che decide di non scrivere non è un errore;
-    niente `notice()`, il thread di scrittura non tocca la finestra;
+    riga per file finché il codice non cambia (`g_saveFails`; torna dopo una scrittura riuscita):
+    con il disco pieno il registro non cresce a ogni tentativo. Un `MergeWrite` che decide di non
+    scrivere non è un errore; con la cartella dei dati assente `make` non si chiama e `done(false)`
+    sì, perché chi aspetta l'esito tenga le sue modifiche (in [z]f `profilesDone`); niente
+    `notice()`, il thread di scrittura non tocca la finestra;
   - a fine processo la riga di `saveFlush` esce con il `logFlush` che l'app chiama subito dopo (in
     [z]f `main.cpp`, che finisce con `ExitProcess` e non con `return`: i thread di servizio, cioè
     dimensioni, icone, collegamenti e miniature, non si fermano, e i distruttori degli statici
     li farebbero correre con le loro cache distrutte). Nel programma minimo `--prova-scrittura` salva `impostazioni.txt` e
-    chiude, per vedere la riga con il file in sola lettura.
+    chiude, per vedere la riga con il file in sola lettura; `--prova-scrittura-vuota` toglie `APPDATA` e
+    conta `done(false)`, `make` e le righe «non scritto» (3: una per codice, di nuovo dopo il successo).
 - **Le impostazioni** di `impostazioni.txt`, modificabili anche a mano: `dimensione`, `carattere`,
   `barra_laterale`, `barra_laterale_larghezza`, `barra_tempi`, `tema` (`sistema`, `scuro` o
   `chiaro`), `animazioni`, `preferiti_aperti`, `unita_aperte`, `colonne` (quelle mostrate),

@@ -48,6 +48,10 @@ altri script di `prove\` (sezione 3) e le voci normali del registro (sezione 6).
     dal 118) salva `impostazioni.txt` in `%APPDATA%\z-motore-minimo` e chiude: con il file in sola
     lettura (`(Get-Item $f).IsReadOnly = $true`) il registro ha "impostazioni.txt non scritto"
     con il codice di Windows (0x0005), con il file scrivibile nessuna riga; poi si toglie il file.
+    `--prova-scrittura-vuota` (senza finestra, dal 150) toglie `APPDATA` e scrive solo in `%TEMP%`: nel
+    registro `make` 0, `done(false)` 3, `done(true)` 1 e «righe non scritto» 3. `--prova-menu=300` dà
+    anche «modificatori che lasciano aperto» 5 e «opzioni dopo il layout» 0; `--prova-popup` ha i casi
+    del tasto Windows (con una finestra e un menu per caso: non con Zyruel al PC a schermo intero).
 - **Deve uscire senza avvisi.** Attenzione a C4244 (int → float), che zig non segnala. L'uscita
   normale è solo `z-f.cpp`, una riga vuota e `Fatto: …`.
 - **Gli eseguibili:**

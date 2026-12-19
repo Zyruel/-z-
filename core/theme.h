@@ -288,8 +288,9 @@ constexpr double SCALE_FORCED_MIN = 1.0, SCALE_FORCED_MAX = 3.0;
 constexpr int POPUP_LATE_WAIT = 100;
 // L'icona nell'area di notifica (core/tray.cpp): se non si aggiunge (all'accesso l'area può non essere
 // pronta) riprova ogni TRAY_RETRY_MS, al massimo TRAY_RETRY_MAX volte, poi resta ad aspettare TaskbarCreated;
-// TRAY_WAIT_MS: quanto trayQuit aspetta l'uscita del processo che tiene l'icona, e quanto trayStop che la
-// shell la tolga
+// TRAY_WAIT_MS: quanto trayQuit aspetta che la finestra dell'icona sparisca e il suo mutex si liberi
+// (controllando ogni FWD_POLL), e quanto trayStop che la shell tolga l'icona; lo usa anche il launcher
+// di un'app per aspettare che l'icona compaia
 constexpr int TRAY_RETRY_MS = 3000, TRAY_RETRY_MAX = 20, TRAY_WAIT_MS = 3000;
 // Aggiornamento (update.cpp): primo controllo così tanto dopo il primo frame, poi al massimo uno
 // ogni UPD_EVERY secondi (anche a [z]f aperto: la condizione si guarda ogni UPD_TICK ms)
@@ -299,6 +300,7 @@ constexpr int UPD_OLD_WAIT = 10000;  // dopo "Aggiorna": attesa massima che la v
 constexpr int UPD_VERIFY_TRIES = 5, UPD_VERIFY_WAIT = 400; // lo scambio con i diritti: riletture dell'exe copiato (antivirus) · ms tra l'una e l'altra
 constexpr long long UPD_EVERY = 24 * 3600;
 constexpr int UPD_TIMEOUT = 10000, UPD_TIMEOUT_READ = 30000; // rete: risoluzione, connessione, invio · lettura
+constexpr int UPD_NET_SLOW_MS = 5000; // fileGet: un percorso di rete che dà «percorso non trovato» solo dopo così tanto è un server che non risponde, non un nome sbagliato (che lo dà subito)
 constexpr int UPD_TRIES = 2; // tentativi di una GET che finisce con il 12030 (connessione chiusa dal server) prima della risposta
 constexpr int UPD_JSON_MAX = 2 << 20, UPD_EXE_MAX = 64 << 20, UPD_SIG_MAX = 4096; // risposte più grandi si scartano (UPD_SIG_MAX: il file .sig)
 // Release chieste a GitHub per pagina (una pagina da 10 sono circa 110 KB, con le note) e pagine al

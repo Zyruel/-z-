@@ -266,8 +266,9 @@ Se serve un componente nuovo, prima si guarda se uno esistente basta con una pic
     (i profili), una scelta in uso fa l'icona `C_ACCENT`, come ☆; il resto del pulsante (il nome del
     profilo) resta com'è. *Proposta:* dove una voce è sempre scelta (la vista, la posizione
     dell'anteprima) l'icona non cambia, perché l'accento sarebbe sempre acceso e non direbbe niente;
-  - il doppio clic ripete il comando solo su ← → ↑ (due passi); su ⚙ ▯ ☆ ˅ ◨ e sul pulsante dei
-    profili conta come un clic;
+  - il doppio clic ripete il comando solo su ← → ↑ (due passi); su ⚙ ▯ ☆ ˅ ◨, sul pulsante dei
+    profili e sui glifi dei gruppi nella banda (☆ Preferiti, il monitor Questo PC, solo a barra
+    chiusa) conta come un clic: il secondo clic, con il menu del primo aperto, è scartato;
   - nel pannello delle opzioni il secondo clic conta come un clic, tranne sulla versione e
     sull'icona dell'aggiornamento (aprirebbero la pagina due volte) e su ‹ › dei selettori a due
     valori, posizione dell'anteprima e "Un profilo si apre" (riporterebbero il valore di prima);
@@ -349,7 +350,11 @@ Se serve un componente nuovo, prima si guarda se uno esistente basta con una pic
     - **banda** a barra nascosta: una colonna larga quanto un pulsante della barra del titolo
       (`UI.tabH`), superficie e bordo della barra, ⚙ in fondo nello stesso punto; niente voci né
       bordo da trascinare. In alto lo spazio è dell'app, per i pulsanti che ci disegna; il
-      contenuto dell'app comincia dopo la banda.
+      contenuto dell'app comincia dopo la banda;
+    - **«dentro la barra»:** `sidebarIn` vale solo per le voci (sopra la barra in fondo, a barra
+      aperta): né il piede con ⚙ né la banda ne fanno parte. Un'app che prova `x < sidebar.w` per
+      i clic della barra chiede prima `sidebarOptionsAt` (come [z]f), o passa da `sidebarIn`; l'hover
+      di ⚙ si rifà a ogni `sidebarLayout`, dall'ultimo punto dato a `sidebarOptionsHover`.
 - **Menu di elenco** (sottocartelle, livelli nascosti): stesso pannello del menu contestuale, con
   icona per voce; gli elementi nascosti in `C_FAINT`; l'elemento corrente già evidenziato. Se le
   voci non stanno nella finestra il menu scorre voce per voce (rotellina, frecce, PagSu/PagGiù),
@@ -369,8 +374,8 @@ Se serve un componente nuovo, prima si guarda se uno esistente basta con una pic
     per non far saltare la voce secondo lo stato;
   - aperto dalla tastiera (tasto Menu) ha evidenziata la prima voce attiva, mai quella che il mouse
     aveva in un menu usato prima;
-  - lo chiude Esc o un altro tasto, ma non Shift, Ctrl e Alt da soli: Shift tenuto al clic su una
-    voce ("Sposta nel Cestino") non deve chiuderlo prima del clic;
+  - lo chiude Esc o un altro tasto, ma non Shift, Ctrl, Alt e il tasto Windows da soli (`keyIsModifier`):
+    Shift tenuto al clic su una voce ("Sposta nel Cestino") non deve chiuderlo prima del clic;
   - **voci a spunta che non chiudono** (`MenuItem::keep`, il menu del filtro di una colonna): il
     clic, Invio o Spazio cambiano la spunta della voce e il menu resta aperto, con la voce ancora
     attiva, per sceglierne altre; lo chiudono Esc, un altro tasto (non un modificatore da solo) o il clic fuori. Il doppio clic
@@ -410,8 +415,8 @@ Se serve un componente nuovo, prima si guarda se uno esistente basta con una pic
     stanno scorrono come in ogni menu lungo;
   - **tastiera e mouse:** prende la tastiera (Su, Giù, Invio, Esc, le lettere della ricerca) e cattura
     il mouse: un clic fuori la chiude, e il rilascio degli altri pulsanti non fa niente. La chiudono
-    anche Esc, un altro tasto (anche con la ricerca ogni Alt+tasto, F10 e Alt+F4; non Alt e Alt+Maiusc
-    da soli, né i codici Alt col tastierino, che scrivono nella casella), un'altra finestra davanti, la
+    anche Esc, un altro tasto (anche con la ricerca ogni Alt+tasto, F10 e Alt+F4; non Alt, Alt+Maiusc
+    e il tasto Windows da soli, né i codici Alt col tastierino, che scrivono nella casella), un'altra finestra davanti, la
     scheda video persa (non si recupera) e il primo piano negato da Windows (senza, la tastiera
     andrebbe altrove);
   - **i gesti fermi:** il mouse fermo non toglie la voce attiva (nemmeno con la rotellina fuori dal
@@ -473,15 +478,16 @@ Se serve un componente nuovo, prima si guarda se uno esistente basta con una pic
   - **l'icona e il tooltip** li dà l'app: l'icona piccola dell'exe alla misura dello schermo e il
     nome dell'app. Una per app e per sessione (se un altro processo ha già l'icona, non se ne fa una seconda),
     e si toglie (`NIM_DELETE`) quando l'app la ferma o il processo finisce;
-  - **il gesto:** il clic sinistro, il tasto destro e la tastiera (Invio o Spazio sull'icona)
+  - **il gesto:** il clic sinistro, il tasto destro e la tastiera (Invio, Spazio o il tasto Menu sull'icona)
     arrivano all'app con il punto dello schermo dell'icona (dove l'utente ha cliccato, con la scala
     di quello schermo): di solito aprono il menu a comparsa, e un secondo clic non ne apre un
     secondo (lo garantisce l'app: il menu a comparsa del motore ne vive uno solo per processo);
-  - **dalla tastiera** (Invio o Spazio sull'icona) il menu ha evidenziata la prima voce attiva, come
+  - **dalla tastiera** (Invio, Spazio o il tasto Menu sull'icona) il menu ha evidenziata la prima voce attiva, come
     ogni menu aperto dalla tastiera (`g_trayByKey` durante `appTrayClick`, che l'app passa a
-    `PopupMenuReq::byKey`); Windows manda gli stessi messaggi del clic, e la tastiera si riconosce
+    `PopupMenuReq::byKey`); Windows manda gli stessi messaggi del clic e del destro, e la tastiera si riconosce
     dal cursore lontano dall'icona (`trayKeyGesture`): col cursore fermo sull'icona il menu si apre
-    come dal mouse;
+    come dal mouse. Il contrario, un clic del mouse (anche il destro) col cursore spostato lontano prima
+    che il messaggio arrivi, vale come tastiera: la prima voce evidenziata, nient'altro;
   - **non interrompe:** nessuna finestra sua, nessun dialogo, nessun fuoco preso (§1, "Mai interrompere"): compare
     solo l'icona, e il menu a un gesto dell'utente;
   - **sempre presente:** se Explorer si riavvia l'icona si rimette da sola; se all'accesso l'area di notifica

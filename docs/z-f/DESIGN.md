@@ -1198,8 +1198,7 @@ Preferiti ˅ │[←][→][↑]… › Projects [☆]│[←][→][↑] … › 
     finestra senza cornice vicino all'icona, dentro l'area di lavoro dello schermo (a destra e sotto
     il punto del clic, se non ci sta dall'altra parte; le voci che non ci stanno scorrono). Si chiude
     con Esc, un clic fuori o la perdita del fuoco; frecce, Invio e mouse come nel menu contestuale.
-    Aperto dalla tastiera (Invio o Spazio sull'icona) ha evidenziata la prima voce attiva (DESIGN
-    comune §7).
+    Aperto con la tastiera (anche il tasto Menu) ha evidenziata la prima voce attiva (DESIGN comune §7).
   - **Compare già disegnato**, senza l'entrata in dissolvenza del pannello (è la finestra a comparire),
     con gli angoli arrotondati di Windows 11.
   - **Le voci:** i preferiti nell'ordine della barra laterale, con l'icona e il nome che hanno lì;

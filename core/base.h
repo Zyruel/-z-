@@ -115,6 +115,13 @@ static bool clickRepeats(double lastAt, POINT last, POINT pt, int tolX, int tolY
     return nowMs() - lastAt < (double)GetDoubleClickTime() && abs(pt.x - last.x) <= tolX && abs(pt.y - last.y) <= tolY;
 }
 
+// Un modificatore premuto da solo (anche il tasto Windows, che porta Win+Maiusc+S e simili): non è una
+// scelta. Un solo elenco per chi deve ignorarlo: i menu (menuKey, popupProc, che non si chiudono) e
+// l'attesa di "Vai a" di [z]f (che resta in attesa)
+static inline bool keyIsModifier(WPARAM vk) {
+    return vk == VK_SHIFT || vk == VK_CONTROL || vk == VK_MENU || vk == VK_LWIN || vk == VK_RWIN;
+}
+
 // Registro dei rallentamenti: il file ZF_LOG_NAME dell'app (id.h) accanto all'exe. Scrive solo quando qualcosa supera una soglia.
 // Chi registra (quasi sempre il thread UI, proprio quando è già in ritardo) formatta la riga e la
 // mette in coda; il file lo apre e lo scrive un thread breve, come per saveDataAsync. All'uscita la

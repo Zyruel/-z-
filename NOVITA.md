@@ -60,6 +60,22 @@ meglio o in modo diverso) e **Correzioni** (errori sistemati). Una parte senza v
   installa la versione nuova con il consenso di amministratore di Windows (la sua finestra), poi
   riapre le finestre senza diritti. «No» al consenso lascia tutto com'è. La copia di prima va nella
   cartella dei dati di [z]f e la toglie il prossimo avvio.
+- **Il tasto Windows da solo non chiude più un menu aperto:** Win+Maiusc+S e simili non chiudevano
+  «Vai a» ma chiudevano i menu; ora i menu e «Vai a» ignorano gli stessi modificatori.
+- **Il registro non si riempie quando un file non si può salvare:** con il disco pieno o la cartella dei
+  dati non scrivibile c'era una riga a ogni tentativo, ora una per file finché l'errore non cambia.
+  I profili non salvati per la cartella dei dati assente restano in attesa invece di sembrare salvati.
+- **L'evidenziazione di ⚙ in fondo alla barra laterale** si aggiorna anche quando la finestra cambia
+  altezza con il mouse fermo, senza aspettare un movimento.
+- **Il tasto Menu sull'icona vicino all'orologio evidenzia la prima voce:** come Invio e Spazio, e come ogni
+  menu aperto dalla tastiera; il tasto destro del mouse apre il menu senza voce evidenziata.
+- **Una cartella degli aggiornamenti su un server spento lo dice:** invece di «manca releases.json» dopo
+  21 secondi, l'avviso è «il server della cartella degli aggiornamenti non risponde (codice N)»; un nome
+  di server che Windows non risolve subito resta «manca releases.json».
+- **L'icona vicino all'orologio ubbidisce a «Toglila» e al riavvio di Explorer anche quando [z]f gira come
+  amministratore**, e toglierla non aspetta più 3 secondi quando l'icona è di un [z]f con le finestre aperte.
+  La parte per l'amministratore è provata solo con un processo a integrità bassa, non con un vero
+  amministratore (`prove\solo-zyruel.md`).
 
 ## 1.0.0-beta.15 (dicembre 2026)
 

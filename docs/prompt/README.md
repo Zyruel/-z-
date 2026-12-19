@@ -9,10 +9,13 @@
 | [058 · I gruppi di preferiti: design e piano](058-gruppi-preferiti-design.md) | bozza | — | — |
 | [108 · [z]t si aggiorna da solo, prima del suo primo rilascio](108-zt-aggiornamento.md) | pronto | — | — |
 | [139 · L'ombra dei menu a comparsa è la nostra, come negli altri pannelli](139-ombra-menu-a-comparsa.md) | bozza | — | — |
-| [146c · Confronto, fase 3c: le righe vuote "manca", lo scorrimento comune e i gesti](146c-confronto-righe-vuote-gesti.md) | in corso · ramo dev-zf | — (il 146b è chiuso) | — |
-| [147 · Confronto, fase 4: Copia → e Copia ← sulle differenze](147-confronto-azioni.md) | pronto | 146c | — |
+| [147 · Confronto, fase 4: Copia → e Copia ← sulle differenze](147-confronto-azioni.md) | pronto | — (il 146c è chiuso) | — |
 | [148 · Confronto, fase 5: il confronto per contenuto e le cartelle con differenze](148-confronto-contenuto-differenze.md) | pronto | 147 | — |
 | [149 · Stabilità di [z]f: la notte di prova e il resoconto](149-stabilita-notte.md) | pronto | — | — |
+| [151 · Correzioni del motore: l'icona nell'area di notifica](151-motore-icona-area-notifica.md) | in corso | — (il 150 è chiuso) | — |
+| [152 · Correzioni di [z]f: Esc e cursore, tasto Windows, due prove](152-zf-esc-modificatori-prove.md) | pronto | — (il 150 è chiuso) | — |
+| [153 · Correzioni del confronto: la vista allineata e il cursore](153-zf-confronto-vista-allineata.md) | pronto | 148 | — |
+| [154 · [z]f: la finestra compare subito anche con un percorso di rete che non risponde](154-zf-percorso-di-rete-all-avvio.md) | pronto | — | — |
 
 Il prossimo passo si sceglie con Zyruel da `docs/z-f/idee.md` e diventa un prompt qui.
 

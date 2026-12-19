@@ -53,7 +53,7 @@ struct PopupMenuReq {
     std::wstring face;        // il carattere; vuoto: quello di sempre
     double t0 = 0;            // nowMs() di quando l'app ha ricevuto la richiesta, per «primo frame» nel registro; 0: dalla creazione del processo (un processo che parte solo per il menu)
     bool animations = true;   // l'impostazione "animazioni" dell'app: spenta, le dissolvenze della voce attiva arrivano subito
-    bool byKey = false;       // aperto dalla tastiera (Invio o Spazio sull'icona: g_trayByKey, core/tray.cpp): la prima voce attiva è evidenziata (DESIGN §7)
+    bool byKey = false;       // aperto dalla tastiera (Invio, Spazio o il tasto Menu sull'icona: g_trayByKey, core/tray.cpp): la prima voce attiva è evidenziata (DESIGN §7)
     int chosen = 0;           // l'esito: l'id della voce scelta, 0 se il menu si è chiuso senza una scelta
 };
 
@@ -259,7 +259,7 @@ static LRESULT CALLBACK popupProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         // casella lo Spazio tenuto scrive spazi, come in ogni casella, anche quando è lo Spazio che ha aperto
         // il menu (da una voce di un altro menu): il carattere lo dà TranslateMessage, non questo tasto
         if ((wp == VK_RETURN || (wp == VK_SPACE && !m.searching)) && (lp & (1 << 30))) return 0;
-        if (msg == WM_SYSKEYDOWN && wp != VK_MENU && wp != VK_SHIFT && wp != VK_CONTROL) {
+        if (msg == WM_SYSKEYDOWN && !keyIsModifier(wp)) {
             // Un codice Alt (Alt+0200 per È) si scrive nella casella: il carattere arriva come WM_CHAR al
             // rilascio di Alt, e i suoi tasti non fanno altro
             if (m.searching && popupAltCode(wp, lp)) return 0;

@@ -62,6 +62,15 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
   `Group` a 64 byte (togliere un campo, per esempio `total` ricavandolo da `n` e `closed`) e rimisurare.
   Prova e misure: `prove\tabella-posti-prova.cpp` (intestazione del file per il confronto col codice di prima).
 
+- [ ] **`trayStart` torna `true` con il mutex di un `trayRun` che nasce e non crea la finestra** (`core/tray.cpp`,
+  prompt 151, 19/12; il prompt lasciava la scelta a chi lo eseguiva, qui scelto da Claude: nota, non confermato).
+  Scenario: il launcher (`trayRun`) ha preso il mutex e la sua classe o finestra falliscono (già nel registro del
+  suo processo) e chiude il mutex; `trayStart` di [z]f, in quel millisecondo, ha visto il mutex preso e ha
+  detto `true` senza fare un'icona: niente icona fino alla chiamata dopo di `trayStart`. Due strade: lasciare la
+  nota (consigliata: la finestra nasce in millisecondi e non nasce quasi mai, e un nuovo tentativo costa un thread
+  che aspetta a ogni chiamata) oppure un nuovo tentativo dopo qualche decimo di secondo, se `trayFind` non
+  trova la finestra.
+
 ## Da correggere
 
 - [ ] **Esc su un file premuto e non trascinato: il cursore resta spostato** (controllo delle correzioni
@@ -198,53 +207,47 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
   altri sei casi. Il server (`aggiornamenti-prova.py`) risponde bene a mano; sembra una corsa tra
   l'avvio del server e la prova (il programma controlla la porta con una connessione e basta). Da
   guardare prima di fidarsi di un esito «NO» di quel caso.
-- [ ] **Una cartella degli aggiornamenti su un server di rete che non risponde dice «manca releases.json»**
-  (18/12, prompt 138): `\\192.0.2.1\prova` → il controllo dura 21 s sul thread del lavoro (nessun blocco)
-  e poi l'avviso è «nella cartella degli aggiornamenti manca releases.json» (`fileGet`, `core/update.cpp`:
-  `ERROR_BAD_NETPATH` e `ERROR_BAD_NET_NAME` valgono «manca»). È un testo voluto per una condivisione
-  scritta male, ma per un server spento dice una cosa che non si sa. Deciso da Zyruel il 19/12/2026 (motivo
-  proposto da Claude, non ancora confermato: per un server spento «manca» è falso): per i codici di rete
-  (`ERROR_NETWORK_UNREACHABLE`, `ERROR_BAD_NETPATH` dopo l'attesa) l'avviso dice «non risponde»; prompt 151.
-  Strada non scelta in `idee.md`.
 
-- [ ] **L'icona nell'area di notifica, i punti minori del controllo del prompt 134** (`core/tray.cpp`;
-  non corretti perché dubbi o da provare con un processo che qui non c'è):
-  - un processo elevato (amministratore) non riceve `TaskbarCreated` né il messaggio di `trayQuit` da
-    processi a integrità più bassa (UIPI): manca `ChangeWindowMessageFilterEx(hwnd, msg, MSGFLT_ALLOW,
-    nullptr)` per i due messaggi dopo `CreateWindowExW`; da provare con [z]f avviato come amministratore e
-    un Explorer riavviato (probabile, non provato);
-  - `trayStart` torna `true` con il mutex preso da un `trayRun` che sta nascendo, anche se quello poi non
-    crea la finestra e chiude il mutex: nessuna icona e l'app non riprova (finestra di millisecondi);
-  - `trayQuit` aspetta fino a `ui::TRAY_WAIT_MS` l'uscita del processo anche quando l'icona è di un'app con
-    le finestre, che non esce: la finestra sparisce subito e l'attesa è inutile; aspettare che `IsWindow(w)`
-    sia falso, e il processo solo se ha ancora il mutex (rara);
-  - `g_trayAddedAt` è un `volatile double` letto da più thread: nel resto del motore i valori condivisi sono
-    `volatile LONG`; innocuo a 64 bit, da portare a un intero (decimi di ms) se si compila a 32;
-  - `trayAdd` scrive `GetLastError()` nel registro dopo `Shell_NotifyIcon`, che non lo imposta (il codice è
-    casuale), e non controlla `NIM_SETVERSION`: se fallisce i clic arrivano come `WM_LBUTTONUP`, che
-    `trayProc` ignora, senza una riga nel registro.
+- [ ] **Commenti stantii sul `trayQuit` del motore** (prompt 151, 19/12, sicuro): dopo l'unione di `dev-core`
+  `trayQuit` aspetta che la finestra sparisca e il mutex si liberi, non l'uscita del processo, e il tasto Menu
+  è un gesto della tastiera come Invio e Spazio. Da aggiornare su `dev-zf` (i numeri di riga cambiano, si
+  cerca il testo): in `app/z-f/launcher.cpp` il commento di `iconStart` («massimo ui::TRAY_WAIT_MS): l'opzione
+  si libera solo dopo»), `iconStop` («aspetta l'uscita del processo, che libera il mutex»), la riga di
+  `launcherMenuRun` («Invio o Spazio sull'icona») e il commento di `appTrayClick`; in `app/z-f/app.h` quello di
+  `iconStop` («e aspetta che finisca»). La skill `/controllo` è già aggiornata (`4da5d98`, su `dev`).
+
+- [ ] **`trayQuit` torna `false` anche quando la finestra dell'icona rifiuta il messaggio (UIPI), e `iconStop` lo
+  ignora** (revisione del prompt 151, 19/12, dubbio): con un'icona accesa da un processo elevato di una versione
+  senza il filtro, «Toglila» non fa niente e non dice niente (prima era uguale, aspettando 3 s). Da guardare su
+  `dev-zf` dopo l'unione: `iconStop` può dare un avviso (DESIGN comune §7, «Avvisi») se `trayQuit` torna `false`
+  e `trayFind` trova ancora la finestra.
+
+- [ ] **`fileGet` ripete i codici di rete di `netDown` (`app/z-f/app.cpp`) e ne lascia fuori alcuni** (revisione
+  del prompt 151, 19/12, dubbio): `netDown` elenca gli stessi `ERROR_NETWORK_UNREACHABLE`, `ERROR_HOST_UNREACHABLE`,
+  `ERROR_BAD_NETPATH` e il motore non può chiamarlo; mancano in `fileGet` `ERROR_SEM_TIMEOUT`,
+  `ERROR_NETNAME_DELETED`, `ERROR_NO_NETWORK`, `ERROR_CONNECTION_UNAVAIL`, che per un server spento danno «non si
+  legge (codice N)». Inoltre la soglia `UPD_NET_SLOW_MS` (5 s) presume che un nome sbagliato dia
+  `ERROR_BAD_NETPATH` subito: su questo PC sì (2–30 ms per tre nomi), in una rete con una risoluzione lenta
+  (NetBIOS) un nome sbagliato oltre 5 s direbbe «non risponde». Strada: un solo elenco in `core/` usato da tutti e due.
 
 - [ ] **Skill `/controllo`: `trayThread` e l'attesa di `trayStop` non sono tra le eccezioni** (`.claude/skills/
   controllo/SKILL.md`, righe dell'elenco «thread che vivono quanto qualcosa» e delle eccezioni scritte;
   controllo del prompt 134, in `.claude/` della cartella principale): ogni controllo li segnala di nuovo,
   come `popupNoticeThread`. Aggiungere i tre nomi con una riga di motivo ciascuno.
 
-- [ ] **`saveThread`, cartella dei dati assente con una scrittura `MergeWrite`** (`core/settings.cpp`,
-  `/code-review` dei prompt 118 e 119; il codice c'era già). Con `zfDataPath` vuoto il ramo salta senza
-  chiamare `w.merge->done(false)`: chi aspetta l'esito (in [z]f `profilesDone`, `profili.txt`) non
-  sa che non si è scritto e può credere le modifiche salvate. Da guardare con `profilesDone`: se
-  accetta un `done(false)` senza `make`, basta chiamarlo prima del `continue`.
+- [ ] **`sidebarLayout` rifà l'hover di ⚙ da un punto che può essere vecchio** (`/code-review` del prompt
+  150, nit; il limite è scritto nel commento di `sidebarLayout`). `Sidebar::optsX`/`optsY` si aggiornano solo
+  quando l'app chiama `sidebarOptionsHover`; con un menu, le opzioni o «Vai a» aperti l'app non la chiama
+  (`optionsMouseMove` esce prima, `hoverFollowList` in [z]f no). Scenario: il mouse sta su ⚙, si apre un menu,
+  il mouse si sposta, la finestra cambia altezza: ⚙ si accende dove cade il vecchio punto, fino al
+  movimento successivo. Strada: l'app dà `sidebarOptionsHover(-1, 0)` quando smette di seguire il mouse
+  (come `hoverClear`), oppure il motore controlla `GetCursorPos`; si decide nel 152, che guarda anche il
+  doppione in `hoverFollowList`.
 
-- [ ] **Tre segnalazioni del `/code-review` del prompt 119, su codice dei prompt 116 e 118**
-  (non toccano il diff del 119; da correggere su `dev-core`; la quarta, `saveThread` con la cartella
-  dei dati vuota, è la voce sopra):
-  - `sidebarOptionsHover` (`core/sidebar.cpp`) non si aggiorna quando cambia il layout o la barra
-    compare con il mouse fermo sopra ⚙: l'evidenziazione resta quella di prima fino al
-    movimento successivo (nit). Da fare: rinfrescarla in `sidebarLayout`/`sidebarShow`;
-  - `saveFailLog` (`core/settings.cpp`) scrive una riga a ogni salvataggio fallito, senza
-    deduplicare: con il disco pieno o la cartella non scrivibile il registro cresce a ogni cambio di
-    impostazione (nit). Da fare: una sola riga per nome finché l'esito non cambia;
-  - `sidebarIn` (`core/sidebar.cpp`) si ferma a `listBottom`, quindi il piede con ⚙ non è
-    "dentro la barra": un'app che prova `x < sidebar.w` come fa oggi [z]f considererebbe barra
-    anche il piede. Da guardare quando [z]f passa a `sidebarLayout(…, true)`, prima di migrare i
-    suoi test del mouse.
+- [ ] **`saveFailLog`: una scrittura saltata non azzera la riga** (`/code-review` del prompt 150, nit; è la
+  regola chiesta: una riga per nome finché l'esito non cambia). La riga si azzera solo con una scrittura
+  riuscita. Scenario: `profili.txt` fallisce per disco pieno (una riga), poi una scrittura è saltata
+  (`make` mette `write` a `false`, nessuna modifica in attesa), poi fallisce di nuovo con lo stesso codice: nessuna
+  seconda riga, e il registro sembra dire che il secondo fallimento non c'è stato. Strada: azzerare la riga
+  anche per una scrittura saltata, o lasciare e dirlo in ARCHITETTURA (già dice «torna dopo una scrittura
+  riuscita»).

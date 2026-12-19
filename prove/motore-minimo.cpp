@@ -91,10 +91,10 @@
 //     dalla tastiera (la prima voce evidenziata), chiuso da sé: la
 //     stessa riga col codice 0 e i millisecondi dalla creazione del processo (processo che parte solo per il menu)
 //   - --icona (prompt 130): l'icona nell'area di notifica (core/tray.cpp) con la finestra: il clic e il tasto destro
-//     sull'icona aprono il menu a comparsa nel punto del clic (Invio con la prima voce evidenziata); ogni gesto è una
+//     sull'icona aprono il menu a comparsa nel punto del clic (Invio e il tasto Menu con la prima voce evidenziata); ogni gesto è una
 //     riga «icona: …» del registro; l'icona si toglie alla chiusura. --prova-icona: lo stesso con i controlli
-//     (l'icona è nell'area, il destro, il clic e la tastiera mandati alla sua finestra aprono il menu, dalla tastiera
-//     Invio sceglie la prima voce, l'icona è tolta alla chiusura), «prova icona: …» nel registro, poi chiude. --solo-icona: un processo che tiene solo
+//     (l'icona è nell'area, il destro, il clic, la tastiera e il tasto Menu mandati alla sua finestra aprono il menu,
+//     dalla tastiera e col tasto Menu Invio sceglie la prima voce, l'icona è tolta alla chiusura), «prova icona: …» nel registro, poi chiude. --solo-icona: un processo che tiene solo
 //     l'icona, senza finestra né stato (trayRun), come il launcher di [z]f con --icona: il clic fa partire un
 //     processo solo menu (--solo-popup=x,y); nel registro «prova icona (processo): …» (quando è pronta, i moduli
 //     prima e dopo, la memoria privata, un secondo avvio che esce, il menu dal clic), poi un altro processo
@@ -115,7 +115,11 @@
 //     consenso di Windows, senza riavvio. --prova-pulizia: la pulizia dei file dell'aggiornamento (updCleanRun)
 //   - --prova-scrittura: niente finestra; salva impostazioni.txt (saveDataAsync, saveFlush), scrive il registro
 //     e chiude. Con il file in sola lettura (la rinomina è rifiutata dopo SAVE_TRIES tentativi) il registro
-//     ha la riga "impostazioni.txt non scritto" con il codice di Windows; riuscito, nessuna riga
+//     ha la riga "impostazioni.txt non scritto" con il codice di Windows; riuscito, nessuna riga.
+//     --prova-scrittura-vuota (prompt 150): senza APPDATA, con una scrittura MergeWrite: done(false) 3 volte e
+//     nessun make; una riga "non scritto" sola per tre fallimenti uguali, un'altra dopo una scrittura riuscita
+//     (nella cartella temporanea). --prova-menu=N controlla anche i modificatori che lasciano aperto un menu
+//     semplice (5 su 5, il tasto Windows compreso) e l'hover di ⚙ rifatto dal layout (0 dopo)
 // Per il resto non scrive impostazioni: niente nella cartella dei dati (%APPDATA%\z-motore-minimo).
 
 // --- chi è l'app (come l'id.h di un'app) -----------------------------------------------------------
@@ -678,7 +682,7 @@ static void popupItems(PopupMenuReq& r, bool search) {
     r.items.push_back(PopupItem());
     add(L"Chiudi", 8, L"Ctrl+Q");
 }
-// byKey: aperto dalla tastiera (Ctrl+P, una voce scelta con Invio, Invio sull'icona): la prima voce evidenziata
+// byKey: aperto dalla tastiera (Ctrl+P, una voce scelta con Invio, Invio o il tasto Menu sull'icona): la prima voce evidenziata
 static void popupOpen(bool search, int x, int y, bool byKey) {
     if (InterlockedCompareExchange(&g_popupLive, 1, 0)) return; // uno per volta
     tipHide();
@@ -878,7 +882,7 @@ static bool selfSpawn(const wchar_t* args, HANDLE* proc) {
 }
 
 static void appTrayClick(int x, int y, bool right) {
-    bool key = g_trayByKey; // Invio o Spazio sull'icona: il menu con la prima voce evidenziata
+    bool key = g_trayByKey; // Invio, Spazio o il tasto Menu sull'icona: il menu con la prima voce evidenziata
     InterlockedIncrement(&g_trayClicks);
     if (right) InterlockedIncrement(&g_trayRight);
     if (key) InterlockedIncrement(&g_trayKeys);
@@ -961,6 +965,9 @@ static DWORD WINAPI popupKeysProbe(void*) {
         { "prova popup: da tastiera, Invio sceglie la prima voce", POPTEST_KEY, { { WM_KEYDOWN, VK_RETURN } }, 1, 1 },
         { "prova popup: dal mouse, Invio senza voce attiva resta aperto", 0, { { WM_KEYDOWN, VK_RETURN } }, 1, -1 },
         { "prova popup: ricerca, Alt e Alt+Maiusc da soli restano aperti", POPTEST_SEARCH, { { WM_SYSKEYDOWN, VK_MENU }, { WM_SYSKEYDOWN, VK_SHIFT } }, 2, -1 },
+        { "prova popup: ricerca, il tasto Windows da solo resta aperto", POPTEST_SEARCH, { { WM_KEYDOWN, VK_LWIN } }, 1, -1 },
+        { "prova popup: senza ricerca, il tasto Windows con Alt resta aperto", 0, { { WM_SYSKEYDOWN, VK_RWIN } }, 1, -1 },
+        { "prova popup: senza ricerca, il tasto Windows da solo resta aperto", 0, { { WM_KEYDOWN, VK_RWIN } }, 1, -1 },
         { "prova popup: ricerca, una lettera resta aperto", POPTEST_SEARCH, { { WM_KEYDOWN, 'V' }, { WM_CHAR, 'v' } }, 2, -1 },
         { "prova popup: ricerca, Alt+lettera chiude", POPTEST_SEARCH, { { WM_SYSKEYDOWN, 'A' } }, 1, 0 },
         { "prova popup: ricerca, F10 chiude", POPTEST_SEARCH, { { WM_SYSKEYDOWN, VK_F10 } }, 1, 0 },
@@ -1041,38 +1048,42 @@ static DWORD WINAPI trayProbeThread(void*) {
     if (!w) { hitchLog("prova icona: non compare", 0, 0); PostMessageW(g_trayProbeMain, WM_CLOSE, 0, 0); return 0; }
     RECT r = {};
     bool shown = trayWaitRect(w, r);
-    hitchLog("prova icona: nell'area di notifica", shown ? 1u : 0u, g_trayAddedAt);
+    hitchLog("prova icona: nell'area di notifica", shown ? 1u : 0u, trayAddedMs());
     hitchLogCount("prova icona: lato", (unsigned)(r.right - r.left), 0);
     int x = (r.left + r.right) / 2, y = (r.top + r.bottom) / 2;
-    // I gesti come li manda Windows 11 (provato con la tastiera vera: core/tray.cpp, trayKeyGesture): il destro
-    // WM_CONTEXTMENU; il clic NIN_SELECT nel punto del mouse; Invio NIN_SELECT nel punto dell'icona, col mouse
-    // altrove. Il mouse vero non si muove: il clic prende il punto dov'è, la tastiera il centro dell'icona
+    // I gesti come li manda Windows 11 (provato con la tastiera vera per Invio: core/tray.cpp, trayKeyGesture): il
+    // destro WM_CONTEXTMENU e il clic NIN_SELECT nel punto del mouse; Invio NIN_SELECT e il tasto Menu
+    // WM_CONTEXTMENU nel punto dell'icona, col mouse altrove (il tasto Menu: dedotto da Invio, non provato con la
+    // tastiera vera, prove\solo-zyruel.md). Il mouse vero non si muove: il clic prende il punto dov'è, la
+    // tastiera il centro dell'icona
     POINT cur = {};
     GetCursorPos(&cur);
     int tol = GetSystemMetrics(SM_CXSMICON);
     bool away = abs(cur.x - x) > tol || abs(cur.y - y) > tol; // il mouse non è sull'icona: la tastiera si distingue
-    static const char* const kNames[] = { "prova icona: tasto destro, menu", "prova icona: clic, menu", "prova icona: tastiera, menu" };
-    for (int k = 0; k < 3; k++) {
-        if (k == 2 && !away) { hitchLog("prova icona: tastiera, saltata (il mouse è sull'icona)", 0, 0); continue; }
+    static const char* const kNames[] = { "prova icona: tasto destro, menu", "prova icona: clic, menu", "prova icona: tastiera, menu", "prova icona: tasto Menu, menu" };
+    static const char* const kEnter[] = { nullptr, nullptr, "prova icona: tastiera, Invio sceglie la prima voce", "prova icona: tasto Menu, Invio sceglie la prima voce" };
+    for (int k = 0; k < 4; k++) {
+        if (k >= 2 && !away) { if (k == 2) hitchLog("prova icona: tastiera e tasto Menu, saltati (il mouse è sull'icona)", 0, 0); continue; }
         double t = nowMs();
         InterlockedExchange(&g_popupChosenLast, -1);
-        if (k == 0) trayClickSend(w, x, y, WM_CONTEXTMENU);
+        if (k == 0) trayClickSend(w, cur.x, cur.y, WM_CONTEXTMENU);
         else if (k == 1) trayClickSend(w, cur.x, cur.y, NIN_SELECT);
-        else trayClickSend(w, x, y, NIN_SELECT);
+        else trayClickSend(w, x, y, k == 2 ? NIN_SELECT : WM_CONTEXTMENU);
         bool ok = popupWait(true, TP_MENU_MS);
         hitchLog(kNames[k], ok ? 1u : 0u, nowMs() - t);
         if (!ok) continue;
-        if (k == 2) { // dalla tastiera la prima voce è evidenziata: Invio la sceglie
+        if (k >= 2) { // dalla tastiera la prima voce è evidenziata: Invio la sceglie
             HWND p = FindWindowW(kPopupClass, nullptr);
             if (p) PostMessageW(p, WM_KEYDOWN, VK_RETURN, 1);
             bool closed = popupWait(false, TP_MENU_MS);
             Sleep(TP_SETTLE_MS); // l'app riceve la scelta e libera il suo flag (onPopup)
-            hitchLog("prova icona: tastiera, Invio sceglie la prima voce", closed && g_popupChosenLast == 1 ? 1u : 0u, 0);
+            hitchLog(kEnter[k], closed && g_popupChosenLast == 1 ? 1u : 0u, 0);
             continue;
         }
         popupCloseLater(); popupWait(false, TP_MENU_MS); Sleep(TP_SETTLE_MS); // il menu si chiude e l'app libera il suo flag (onPopup)
     }
-    hitchLog("prova icona: richiami", g_trayClicks == (away ? 3 : 2) && g_trayRight == 1 && g_trayKeys == (away ? 1 : 0) ? 1u : 0u, 0);
+    // Il tasto Menu conta come la tastiera e non come il destro (right è solo il tasto destro del mouse)
+    hitchLog("prova icona: richiami", g_trayClicks == (away ? 4 : 2) && g_trayRight == 1 && g_trayKeys == (away ? 2 : 0) ? 1u : 0u, 0);
     PostMessageW(g_trayProbeMain, WM_CLOSE, 0, 0);
     return 0;
 }
@@ -1136,7 +1147,7 @@ static DWORD WINAPI traySoloThread(void*) {
         return 0;
     }
     for (int i = 0; i * TP_ADDED_POLL < TP_ADDED_MS && !g_trayAddedAt; i++) Sleep(TP_ADDED_POLL);
-    hitchLog("prova icona (processo): pronta", g_trayAddedAt > 0 ? 1u : 0u, g_trayAddedAt); // dalla creazione del processo
+    hitchLog("prova icona (processo): pronta", g_trayAddedAt > 0 ? 1u : 0u, trayAddedMs()); // dalla creazione del processo
     hitchLogCount("prova icona (processo): moduli prima", g_trayModsBefore, 0);
     hitchLogCount("prova icona (processo): moduli dopo", moduleCount(), 0);
     moduleNewLog();
@@ -1155,7 +1166,9 @@ static DWORD WINAPI traySoloThread(void*) {
         CloseHandle(h);
     } else hitchLog("prova icona (processo): secondo avvio, non parte", 0, 0);
     t = nowMs();
-    trayClickSend(w, (r.left + r.right) / 2, (r.top + r.bottom) / 2, WM_CONTEXTMENU);
+    POINT cur = {};
+    GetCursorPos(&cur); // il destro vero parte dal cursore: dal centro dell'icona, con il mouse lontano, sarebbe un tasto Menu (trayKeyGesture)
+    trayClickSend(w, cur.x, cur.y, WM_CONTEXTMENU);
     bool ok = popupWait(true, TP_MENU_MS); // il menu è di un altro processo
     hitchLog("prova icona (processo): tasto destro, menu", ok ? 1u : 0u, nowMs() - t);
     if (ok) popupWait(false, TP_MENU_MS); // si chiude da sé (--solo-popup)
@@ -1168,15 +1181,9 @@ static DWORD WINAPI traySoloThread(void*) {
 
 // Il mutex dell'icona (D-030), in un processo senza finestre né UI: l'icona di un altro processo che sta
 // nascendo (ha il mutex e non ancora la finestra) tiene fuori trayStart; un'icona di trayStart tiene il mutex
-// finché c'è, e lo lascia con trayStop
-static bool trayMutexHeld() { // il nome è già preso da qualcuno
-    HANDLE m = CreateMutexW(nullptr, FALSE, kTrayMutex);
-    bool held = m && GetLastError() == ERROR_ALREADY_EXISTS;
-    if (m) CloseHandle(m);
-    return held;
-}
+// finché c'è, e lo lascia con trayStop (il mutex c'è ancora: trayMutexLive del motore, la stessa domanda di trayQuit)
 static int trayMutexProve() {
-    bool clean = !trayFind() && !trayMutexHeld(); // senza, la prova non prova niente
+    bool clean = !trayFind() && !trayMutexLive(); // senza, la prova non prova niente
     hitchLog("prova icona (mutex): partenza pulita", clean ? 1u : 0u, 0);
     HANDLE other = CreateMutexW(nullptr, FALSE, kTrayMutex); // il trayRun di un altro processo, che sta nascendo
     double t = nowMs();
@@ -1184,17 +1191,17 @@ static int trayMutexProve() {
     hitchLog("prova icona (mutex): trayStart con un'icona che sta nascendo, true", ok ? 1u : 0u, nowMs() - t);
     hitchLog("prova icona (mutex): nessuna seconda finestra", trayFindOwn() ? 0u : 1u, 0);
     if (other) CloseHandle(other);
-    hitchLog("prova icona (mutex): mutex libero dopo", trayMutexHeld() ? 0u : 1u, 0); // il thread di trayStart non ha preso né lasciato il mutex dell'altro
+    hitchLog("prova icona (mutex): mutex libero dopo", trayMutexLive() ? 0u : 1u, 0); // il thread di trayStart non ha preso né lasciato il mutex dell'altro
     t = nowMs();
     ok = trayStart(); // ora tocca a noi
     hitchLog("prova icona (mutex): trayStart, true", ok ? 1u : 0u, nowMs() - t);
     HWND w = trayWaitOwn(TP_FIND_MS);
     hitchLog("prova icona (mutex): finestra di questo processo", w ? 1u : 0u, 0);
-    hitchLog("prova icona (mutex): mutex preso dall'icona", trayMutexHeld() ? 1u : 0u, 0);
+    hitchLog("prova icona (mutex): mutex preso dall'icona", trayMutexLive() ? 1u : 0u, 0);
     hitchLog("prova icona (mutex): secondo trayStart, true", trayStart() ? 1u : 0u, 0); // già accesa: non fa niente
     bool stopped = trayStop();
     hitchLog("prova icona (mutex): trayStop", stopped ? 1u : 0u, 0);
-    hitchLog("prova icona (mutex): mutex lasciato da trayStop", trayMutexHeld() ? 0u : 1u, 0);
+    hitchLog("prova icona (mutex): mutex lasciato da trayStop", trayMutexLive() ? 0u : 1u, 0);
     logFlush();
     return 0;
 }
@@ -1747,10 +1754,72 @@ static void notice(const std::wstring& text, bool info, uint32_t icon) {
 static void optionsOpen() { notice(L"Qui si aprirebbero le opzioni dell'app", true); }
 
 // --- avvio (core/avvio.cpp) -----------------------------------------------------------------------
+// --prova-scrittura-vuota (prompt 150): senza cartella dei dati (APPDATA tolta) una scrittura con MergeWrite
+// dice comunque l'esito, done(false) senza make; e il registro ha una riga sola per nome finché l'esito non
+// cambia (tre fallimenti uguali: una riga; poi una scrittura riuscita e di nuovo un fallimento: la seconda)
+static int g_wvMake = 0, g_wvDone = 0, g_wvDoneOk = 0;
+static std::string wvMake(bool& write) { g_wvMake++; write = true; return "prova=1\r\n"; }
+static void wvDone(bool ok) { g_wvDone++; if (ok) g_wvDoneOk++; }
+static const MergeWrite kWvWrite = { wvMake, wvDone };
+
+// Quante volte compare il testo nel registro (dopo logFlush): la prova conta la differenza tra prima e dopo
+static unsigned logCountOf(const char* needle) {
+    logFlush();
+    wchar_t path[MAX_PATH];
+    DWORD n = GetModuleFileNameW(nullptr, path, MAX_PATH);
+    while (n && path[n - 1] != L'\\') n--;
+    wcscpy(path + n, ZF_LOG_NAME);
+    HANDLE f = CreateFileW(path, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_EXISTING, 0, nullptr);
+    if (f == INVALID_HANDLE_VALUE) return 0;
+    std::string d;
+    LARGE_INTEGER sz;
+    if (GetFileSizeEx(f, &sz) && sz.QuadPart < (64 << 20)) {
+        d.resize((size_t)sz.QuadPart);
+        DWORD got = 0;
+        ReadFile(f, &d[0], (DWORD)d.size(), &got, nullptr);
+        d.resize(got);
+    }
+    CloseHandle(f);
+    unsigned c = 0;
+    for (size_t at = d.find(needle); at != std::string::npos; at = d.find(needle, at + 1)) c++;
+    return c;
+}
+
+static void writeEmptyProbe() {
+    wchar_t tmp[MAX_PATH], old[MAX_PATH];
+    DWORD n = GetTempPathW(MAX_PATH, tmp), oldN = GetEnvironmentVariableW(L"APPDATA", old, MAX_PATH);
+    if (!n || n >= MAX_PATH) return;
+    std::wstring dir(tmp, n);
+    while (!dir.empty() && dir.back() == L'\\') dir.pop_back();
+    std::wstring blocker = dir + L"\\z-prova-vuota.tmp"; // un file dove APPDATA vorrebbe una cartella: la scrittura fallisce con un codice di Windows
+    unsigned before = logCountOf("vuoto.txt non scritto");
+    SetEnvironmentVariableW(L"APPDATA", nullptr); // zfDataPath vuoto (codice 0)
+    for (int i = 0; i < 3; i++) { saveDataAsync(L"vuoto.txt", "x", &kWvWrite); saveFlush(); }
+    saveDataAsync(L"vuoto.txt", "x"); saveFlush(); // senza MergeWrite: nessun done da chiamare, e la stessa riga
+    hitchLogCount("prova vuota: make", (unsigned)g_wvMake, 0);                       // 0: niente cartella, niente testo
+    hitchLogCount("prova vuota: done(false)", (unsigned)(g_wvDone - g_wvDoneOk), 0); // 3
+    HANDLE bl = CreateFileW(blocker.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, 0, nullptr);
+    if (bl != INVALID_HANDLE_VALUE) CloseHandle(bl);
+    SetEnvironmentVariableW(L"APPDATA", blocker.c_str());                            // fallisce con un altro codice: una riga nuova, non due
+    for (int i = 0; i < 2; i++) { saveDataAsync(L"vuoto.txt", "x", &kWvWrite); saveFlush(); }
+    DeleteFileW(blocker.c_str());
+    SetEnvironmentVariableW(L"APPDATA", dir.c_str());                                // la cartella c'è: la scrittura riesce e l'esito torna "buono"
+    saveDataAsync(L"vuoto.txt", "x", &kWvWrite); saveFlush();
+    hitchLogCount("prova vuota: done(true)", (unsigned)g_wvDoneOk, 0);               // 1
+    SetEnvironmentVariableW(L"APPDATA", nullptr);
+    saveDataAsync(L"vuoto.txt", "x", &kWvWrite); saveFlush();                        // dopo una scrittura riuscita il fallimento torna a dirsi
+    unsigned lines = logCountOf("vuoto.txt non scritto") - before;
+    hitchLogCount("prova vuota: righe non scritto", lines, 0);                       // 3: codice 0 (quattro fallimenti), altro codice (due), codice 0 dopo il successo
+    DeleteFileW((dir + L"\\" ZF_ID L"\\vuoto.txt").c_str());
+    RemoveDirectoryW((dir + L"\\" ZF_ID).c_str());
+    SetEnvironmentVariableW(L"APPDATA", oldN && oldN < MAX_PATH ? old : nullptr);    // com'era
+}
+
 int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
     LARGE_INTEGER f;
     QueryPerformanceFrequency(&f);
     g_qpcFreq = (double)f.QuadPart;
+    bool writeEmpty = false; // --prova-scrittura-vuota
     bool probe = false, light = false, noSide = false, writeProbe = false, popupProbe = false, soloPopup = false, noticeProbe = false;
     int menuProbe = 0; // --prova-menu=N: il menu con ricerca di N voci, un tasto per frame
     bool updProbe = false, updAsked = false; // --prova-aggiorna
@@ -1759,7 +1828,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
     bool tipProbe = false, textProbe = false; // --prova-tooltip, --prova-testi
     bool trayWin = false, trayWinProbe = false, traySolo = false, traySecond = false, trayClose = false, trayMutexProbe = false; // --icona, --prova-icona, --solo-icona (con --secondo), --chiudi-icona, --prova-icona-mutex
     int soloX = 120, soloY = 120; // --solo-popup=x,y[,k]
-    bool soloKey = false;         // k = 1: aperto dalla tastiera (Invio sull'icona)
+    bool soloKey = false;         // k = 1: aperto dalla tastiera (Invio o il tasto Menu sull'icona)
     for (int i = 1; __wargv && i < __argc; i++) {
         if (!wcscmp(__wargv[i], L"--icona")) trayWin = true;
         if (!wcscmp(__wargv[i], L"--prova-icona")) trayWin = trayWinProbe = true;
@@ -1790,14 +1859,16 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
         if (!wcscmp(__wargv[i], L"--gpu=warp")) g_gpuPref = GPU_WARP; // le stesse opzioni di [z]f, solo per le misure
         if (!wcscmp(__wargv[i], L"--gpu=hw")) g_gpuPref = GPU_HW;
         if (!wcscmp(__wargv[i], L"--prova-scrittura")) writeProbe = true;
+        if (!wcscmp(__wargv[i], L"--prova-scrittura-vuota")) writeEmpty = true;
         if (!wcscmp(__wargv[i], L"--chiaro")) light = true;
         if (!wcscmp(__wargv[i], L"--barra-nascosta")) noSide = true; // parte con la banda: Ctrl+B non si può mandare con i messaggi (finestra-prova.py)
     }
     if (trayClose) { // --chiudi-icona: un altro processo chiede a quello dell'icona di toglierla (trayQuit) e scrive l'esito
         double t = nowMs();
         bool found = trayQuit();
-        hitchLog("prova icona (processo): chiusa da un altro processo", found ? 1u : 0u, nowMs() - t); // aspetta l'uscita dell'altro
+        hitchLog("prova icona (processo): chiusa da un altro processo", found ? 1u : 0u, nowMs() - t); // aspetta che la finestra dell'altro sparisca e il suo mutex si liberi
         hitchLog("prova icona (processo): finestra rimasta", trayFind() ? 1u : 0u, 0); // di qualunque processo: questo non ne ha, e dopo trayQuit non ne deve restare nessuna
+        hitchLog("prova icona (processo): mutex libero", trayMutexLive() ? 0u : 1u, 0); // chi viene dopo parte pulito
         logFlush();
         return found ? 0 : 1;
     }
@@ -1822,6 +1893,11 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
     if (light) themeColors(true); // il tema chiaro anche con Windows scuro (qui non c'è impostazioni.txt)
     winClassRegister(inst);
     saveInit();
+    if (writeEmpty) {
+        writeEmptyProbe();
+        logFlush();
+        return 0;
+    }
     if (writeProbe) { // la fine del processo di un'app: saveFlush, poi logFlush (la riga d'errore arriva prima della fine)
         saveDataAsync(L"impostazioni.txt", "prova=1\r\n");
         saveFlush();
@@ -2074,6 +2150,26 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
                 else menuKey(VK_BACK);
                 keyMs.push_back(nowMs() - t);
             } else {
+                // Un modificatore da solo non chiude il menu (prompt 150: anche il tasto Windows): 5 su 5.
+                // Un menu semplice, senza la casella (con la casella i tasti vanno a lei e non lo chiuderebbero comunque)
+                unsigned stayed = 0;
+                for (WPARAM vk : { (WPARAM)VK_SHIFT, (WPARAM)VK_CONTROL, (WPARAM)VK_MENU, (WPARAM)VK_LWIN, (WPARAM)VK_RWIN }) {
+                    menuOpenAt(M.px0 + UI.padX, M.py0 + M.ph, true);
+                    menuKey(vk);
+                    if (UI.menu.open) stayed++;
+                    menuClose();
+                }
+                hitchLogCount("prova menu: modificatori che lasciano aperto", stayed, 0);
+                // L'hover di ⚙ con il mouse fermo (prompt 150): sopra ⚙, poi un layout con la barra più corta di
+                // 100 px sposta ⚙ in su, via da sotto il mouse; senza nuovo movimento l'hover deve essersi rifatto
+                layout();
+                sidebarOptionsHover(2, (int)UI.sidebar.bottom - 2);
+                unsigned hotBefore = UI.sidebar.optsHot ? 1u : 0u; // 1
+                sidebarLayout(UI.sidebar.top, UI.sidebar.bottom - 100, 0, true);
+                hitchLogCount("prova menu: opzioni sotto il mouse", hotBefore, 0);
+                hitchLogCount("prova menu: opzioni dopo il layout", UI.sidebar.optsHot ? 1u : 0u, 0); // 0
+                sidebarOptionsHover(-1, 0);
+                layout();
                 hitchLog("prova menu: tasto", (unsigned)keyMs.size(), probeQuantile(keyMs, 50));
                 hitchLog("prova menu: tasto 90%", (unsigned)keyMs.size(), probeQuantile(keyMs, 90));
                 hitchLog("prova menu: tasto max", (unsigned)keyMs.size(), probeQuantile(keyMs, 100));

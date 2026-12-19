@@ -108,6 +108,19 @@ una cartella; la vista cambia dal controllo nella barra di stato; build MSVC sen
 
 ## Il motore: correzioni prima della 1.0.0-beta.15 (motore-minimo, dicembre 2026)
 
+- [ ] (Zyruel) Il tasto Menu (o Maiusc+F10) sull'icona vicino all'orologio (prompt 151, 19/12): selezionata
+  l'icona con Win+B e le frecce, il menu si apre con la prima voce evidenziata, come con Invio; il destro
+  vero del mouse no. Provato da Claude solo con i messaggi come li manda Windows 11 per Invio (il tasto
+  Menu come `WM_CONTEXTMENU` nel punto dell'icona, mouse altrove): che Windows 11 faccia lo stesso col
+  tasto vero non è verificato.
+
+- [ ] (Zyruel) L'icona vicino all'orologio con [z]f avviato come amministratore (prompt 151, 19/12): «Toglila»
+  da un [z]f non elevato la toglie, e dopo un Explorer riavviato (`Stop-Process explorer` e `explorer.exe`, o
+  `taskkill /f /im explorer.exe` da un terminale) l'icona ricompare. Il meccanismo (`ChangeWindowMessageFilterEx`)
+  è provato con un processo a integrità bassa (`python -I -X utf8 prove\icona-prova.py uipi`, prima
+  `build.bat motore`): un vero processo elevato qui non si può avviare (il consenso di Windows lo dà solo
+  Zyruel), e `TaskbarCreated` col filtro non è stato provato.
+
 - [ ] (Zyruel) La casella di ricerca segue la dissolvenza del menu (`drawField` con `alpha`): in
   `build\motore-minimo.exe`, Ctrl+K (il menu con ricerca nella finestra) e Esc più volte, con un testo
   scritto e selezionato. La casella compare e sparisce insieme al pannello, senza restare un attimo piena
