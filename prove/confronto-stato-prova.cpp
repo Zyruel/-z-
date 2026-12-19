@@ -56,15 +56,31 @@ static uint8_t stOf(const Listing& l, const std::vector<uint8_t>& st, const wcha
     return 0;
 }
 
+// Le righe unite di un confronto, come le consegna il thread (cmpRun)
+struct RowsOut {
+    std::vector<CmpRow> rows;
+    std::vector<uint32_t> rowOf[2];
+    uint32_t dirs = 0;
+    CmpSide side[2];
+};
+
+static void rowsCheck(const Listing& a, const Listing& b, const std::vector<uint8_t>& sa, const std::vector<uint8_t>& sb,
+                      const RowsOut& o, const char* what); // più sotto
+
 static void run(const std::vector<Fi>& va, const std::vector<Fi>& vb, bool ordered, Listing*& a, Listing*& b,
-                std::vector<uint8_t>& sa, std::vector<uint8_t>& sb) {
+                std::vector<uint8_t>& sa, std::vector<uint8_t>& sb, RowsOut* ro = nullptr) {
     a = new Listing(); // mai distrutte apposta: l'uscita è ExitProcess, senza distruttori
     b = new Listing();
     fill(*a, va);
     fill(*b, vb);
     CmpSide x = side(*a, ordered), y = side(*b, ordered);
     if (!ordered) { cmpOrder(x); cmpOrder(y); }
-    cmpMerge(x, y, sa, sb);
+    RowsOut local;
+    RowsOut& o = ro ? *ro : local;
+    cmpMerge(x, y, sa, sb, o.rows);
+    cmpRowIndex(x, y, o.rows, o.rowOf, o.dirs);
+    o.side[0] = std::move(x);
+    o.side[1] = std::move(y);
 }
 
 static void cases(bool ordered) {
@@ -99,7 +115,8 @@ static void cases(bool ordered) {
     };
     Listing *a, *b;
     std::vector<uint8_t> sa, sb;
-    run(va, vb, ordered, a, b, sa, sb);
+    RowsOut ro;
+    run(va, vb, ordered, a, b, sa, sb, &ro);
     check(stOf(*a, sa, L"uguale.txt") == CMP_SAME && stOf(*b, sb, L"uguale.txt") == CMP_SAME, "uguale: uguale da tutte e due le parti");
     check(stOf(*a, sa, L"dimensione.txt") == CMP_DIFF && stOf(*b, sb, L"dimensione.txt") == CMP_DIFF, "dimensione diversa: diverso da tutte e due");
     check(stOf(*a, sa, L"data-1s.txt") == CMP_SAME, "data a 1 s: uguale (FAT)");
@@ -116,6 +133,72 @@ static void cases(bool ordered) {
     for (uint8_t s : sa) if (s == CMP_NONE) none = true;
     for (uint8_t s : sb) if (s == CMP_NONE) none = true;
     check(!none, "nessuna voce senza stato");
+    rowsCheck(*a, *b, sa, sb, ro, "casi a mano");
+    // Le righe dei casi a mano: i nomi di due voci abbinate sono una riga, le altre una riga con un lato solo
+    auto rowOfName = [&](const Listing& l, int s, const wchar_t* n) -> const CmpRow* {
+        for (uint32_t k = 0; k < l.e.size(); k++) if (wcscmp(l.name(l.e[k]), n) == 0) return &ro.rows[ro.rowOf[s][k]];
+        return nullptr;
+    };
+    const CmpRow* w = rowOfName(*a, 0, L"uguale.txt");
+    check(w && w->a != CMP_NOENT && w->b != CMP_NOENT && w->stato == CMP_SAME, "riga di uguale.txt: le due voci");
+    w = rowOfName(*a, 0, L"solo-a.txt");
+    check(w && w->a != CMP_NOENT && w->b == CMP_NOENT && w->stato == CMP_ONLY, "riga di solo-a.txt: manca nel secondo");
+    w = rowOfName(*b, 1, L"solo-b.txt");
+    check(w && w->a == CMP_NOENT && w->b != CMP_NOENT && w->stato == CMP_ONLY, "riga di solo-b.txt: manca nel primo");
+    const CmpRow* wa = rowOfName(*a, 0, L"nome");
+    const CmpRow* wb = rowOfName(*b, 1, L"nome");
+    check(wa && wb && wa != wb && wa->b == CMP_NOENT && wb->a == CMP_NOENT, "cartella e file con lo stesso nome: due righe, ognuna con la sua riga vuota di fronte");
+    wa = rowOfName(*a, 0, L"Report.TXT");
+    wb = rowOfName(*b, 1, L"report.txt");
+    check(wa && wa == wb, "maiuscole diverse: la stessa riga");
+    wa = rowOfName(*a, 0, L"\x00e9");
+    wb = rowOfName(*a, 0, L"\x00ca");
+    check(wa && wb && wa != wb && wa->b != CMP_NOENT && wb->b == CMP_NOENT, "\"é\" e \"Ê\" (stessa chiave): due righe, solo la prima abbinata");
+    size_t dirsN = 0;
+    for (const Fi& f : va) if (f.dir) dirsN++;
+    for (const Fi& f : vb) if (f.dir && f.name != L"cartella") dirsN++; // "cartella" è in tutte e due; "nome" è una cartella solo in A
+    check(ro.dirs == dirsN, "le prime righe sono le cartelle");
+}
+
+// Le righe unite (prompt 146b): ogni voce di ogni lato in una riga sola, con il suo stato; le righe in ordine di
+// chiave (cartelle prima); i due lati di una riga con lo stesso nome e la stessa natura
+static void rowsCheck(const Listing& a, const Listing& b, const std::vector<uint8_t>& sa, const std::vector<uint8_t>& sb,
+                      const RowsOut& o, const char* what) {
+    size_t bad = 0, pairs = 0;
+    const Listing* L[2] = { &a, &b };
+    const std::vector<uint8_t>* S[2] = { &sa, &sb };
+    std::vector<int> seen[2] = { std::vector<int>(a.e.size()), std::vector<int>(b.e.size()) };
+    for (uint32_t i = 0; i < (uint32_t)o.rows.size(); i++) {
+        const CmpRow& w = o.rows[i];
+        const uint32_t e[2] = { w.a, w.b };
+        if (e[0] == CMP_NOENT && e[1] == CMP_NOENT) { bad++; continue; }
+        int rep = e[0] != CMP_NOENT ? 0 : 1;
+        for (int s = 0; s < 2; s++) {
+            if (e[s] == CMP_NOENT) continue;
+            if (e[s] >= L[s]->e.size()) { bad++; continue; }
+            seen[s][e[s]]++;
+            if (o.rowOf[s][e[s]] != i) bad++;
+            if ((*S[s])[e[s]] != w.stato) bad++;
+        }
+        if (e[0] != CMP_NOENT && e[1] != CMP_NOENT) {
+            pairs++;
+            if (wcscmp(a.lowerName(a.e[e[0]]), b.lowerName(b.e[e[1]])) != 0) bad++;
+            if (cmpIsDir(a.e[e[0]]) != cmpIsDir(b.e[e[1]])) bad++;
+            if (w.stato == CMP_ONLY || w.stato == CMP_NONE) bad++;
+        } else if (w.stato != CMP_ONLY) bad++;
+        const Entry& re = L[rep]->e[e[rep]];
+        if (cmpIsDir(re) != (i < o.dirs)) bad++; // le prime dirs righe sono cartelle, le altre no
+        if (i > 0) {
+            const CmpRow& p = o.rows[i - 1];
+            int ps = p.a != CMP_NOENT ? 0 : 1;
+            if (cmpKeyCmp(o.side[ps], o.side[ps].e[ps ? p.b : p.a], o.side[rep], o.side[rep].e[e[rep]]) > 0) bad++; // ordine di chiave
+        }
+    }
+    for (int s = 0; s < 2; s++) for (int n : seen[s]) if (n != 1) bad++;
+    if (o.rows.size() != a.e.size() + b.e.size() - pairs) bad++;
+    char t[200];
+    snprintf(t, sizeof t, "righe unite: %s (%zu righe, %zu coppie, %zu difetti)", what, o.rows.size(), pairs, bad);
+    check(bad == 0, t);
 }
 
 // Il confronto per tabella hash dei nomi minuscoli: la strada più semplice, per le 20.000 voci a caso
@@ -168,8 +251,10 @@ static void casuali(bool ordered) {
     }
     Listing *a, *b;
     std::vector<uint8_t> sa, sb, ha, hb;
-    run(va, vb, ordered, a, b, sa, sb);
+    RowsOut ro;
+    run(va, vb, ordered, a, b, sa, sb, &ro);
     hashStates(*a, *b, ha, hb);
+    rowsCheck(*a, *b, sa, sb, ro, "voci a caso");
     size_t bad = 0, ns[4] = {};
     for (size_t k = 0; k < sa.size(); k++) { if (sa[k] != ha[k]) bad++; ns[sa[k]]++; }
     for (size_t k = 0; k < sb.size(); k++) if (sb[k] != hb[k]) bad++;
@@ -179,6 +264,263 @@ static void casuali(bool ordered) {
     check(ns[CMP_DIFF] > 100 && ns[CMP_ONLY] > 100 && ns[CMP_SAME] > 100, "i dati hanno un po' di tutto (altrimenti la prova non prova)");
 }
 
+// --- la vista allineata (prompt 146b): righe unite → viste dei due riquadri e mappa dei posti -------------------
+// cmpSidesBuild (il codice vero) contro una forza bruta scritta in un altro modo: ordine per confronto diretto
+// (non dall'ordine delle voci), filtro riga per riga, gruppi per valore, posti contati voce per voce. E la
+// mappa vista dal motore: tableSlotted vero e tableSlotItem che rende, per ogni posto, la voce della riga
+
+struct ViewCfg {
+    const char* name;
+    int sortCol;
+    bool desc;
+    int groupCol;           // -1 nessuno
+    const wchar_t* text;    // filtro per testo (nome di uno dei due lati), o nullptr
+    bool fltType;           // filtro per Tipo: solo cartelle
+    bool fltState;          // filtro per Stato: diverse e solo qui
+    bool closeFirst;        // chiude il gruppo "solo qui" (per Stato) o "Cartelle" (per Tipo)
+};
+
+struct Expect {
+    std::vector<uint32_t> view[2], slot[2];
+    std::vector<Group> groups[2];
+    uint32_t slots[2] = {};
+    std::vector<uint32_t> seq;   // la riga di ogni posto, in ordine
+};
+
+static bool groupSame(const Group& x, const Group& y) {
+    return tableValueSame(x.v, y.v) && x.first == y.first && x.n == y.n && x.total == y.total && x.closed == y.closed &&
+           x.slot0 == y.slot0 && x.slots == y.slots;
+}
+
+static bool viewCase(Listing* L[2], const std::vector<CmpRow>& rows, const std::vector<uint32_t> rowOf[2], uint32_t dirs,
+                     int lead, const ViewCfg& c, const char* tag) {
+    const uint32_t R = (uint32_t)rows.size();
+    auto ent = [&](uint32_t r, int s) { return s ? rows[r].b : rows[r].a; };
+    Listing* own = L[lead];
+    // lo stato del riquadro che comanda, come lo farebbero ordinamento e filtri dell'utente
+    TableState st;
+    sortListing(own, st.order, c.sortCol, c.desc);
+    st.sortCol = c.sortCol;
+    st.sortDesc = c.desc;
+    st.groupCol = c.groupCol;
+    if (c.text) st.filter = c.text;
+    if (c.fltType) st.colFilter.keys[COL_TYPE].push_back(TK_DIR);
+    if (c.fltState) { st.colFilter.keys[COL_STATE].push_back(CMP_DIFF); st.colFilter.keys[COL_STATE].push_back(CMP_ONLY); }
+    TableValue closedV;
+    if (c.closeFirst) {
+        closedV = c.groupCol == COL_STATE ? TableValue{ CMP_ONLY, L"" } : TableValue{ TK_DIR, L"" };
+        st.groupClosed.push_back(closedV);
+    }
+    // il codice vero
+    CmpRows src(rows, lead, own, L[1 - lead], 1u << COL_TYPE);
+    CmpSideView sv[2];
+    uint32_t slots[2];
+    bool ok = cmpSidesBuild(src, st, rowOf[lead], dirs, sv, slots, nullptr);
+    // la forza bruta
+    FileRows fr(own, 1u << COL_TYPE);
+    auto stRank = [](uint8_t s) { return s == CMP_DIFF ? 0 : s == CMP_ONLY ? 1 : 2; };
+    std::vector<uint32_t> present, missing, ord;
+    for (uint32_t r = 0; r < R; r++) (ent(r, lead) != CMP_NOENT ? present : missing).push_back(r);
+    if (c.sortCol == COL_STATE) {
+        ord.resize(R);
+        for (uint32_t r = 0; r < R; r++) ord[r] = r;
+        auto isDir = [&](uint32_t r) { return cmpIsDir(rows[r].a != CMP_NOENT ? L[0]->e[rows[r].a] : L[1]->e[rows[r].b]); };
+        std::sort(ord.begin(), ord.end(), [&](uint32_t x, uint32_t y) {
+            bool dx = isDir(x), dy = isDir(y);
+            if (dx != dy) return dx;
+            int rx = stRank(rows[x].stato), ry = stRank(rows[y].stato);
+            if (rx != ry) return c.desc ? rx > ry : rx < ry;
+            return c.desc ? x > y : x < y;
+        });
+    } else {
+        std::sort(present.begin(), present.end(), [&](uint32_t x, uint32_t y) { return fr.less(c.sortCol, ent(x, lead), ent(y, lead), c.desc); });
+        ord = present;
+        for (uint32_t r : missing) ord.push_back(r);
+    }
+    std::wstring needle;
+    if (c.text) { needle = c.text; CharLowerBuffW(&needle[0], (DWORD)needle.size()); }
+    std::vector<uint32_t> pass;
+    for (uint32_t r : ord) {
+        uint32_t e = ent(r, lead), o = ent(r, 1 - lead);
+        if (c.text) {
+            bool in = (e != CMP_NOENT && wcsstr(own->lowerName(own->e[e]), needle.c_str())) ||
+                      (o != CMP_NOENT && wcsstr(L[1 - lead]->lowerName(L[1 - lead]->e[o]), needle.c_str()));
+            if (!in) continue;
+        }
+        if (c.fltType && !(e != CMP_NOENT && cmpIsDir(own->e[e]))) continue;
+        if (c.fltState && rows[r].stato != CMP_DIFF && rows[r].stato != CMP_ONLY) continue;
+        pass.push_back(r);
+    }
+    // gruppi: valore di ogni riga passata, in ordine di valore (rovesciato come tableGroupsBuild), "manca" in fondo
+    Expect x;
+    std::vector<TableValue> vals;
+    std::vector<int> rowGroup(pass.size(), -1);
+    if (c.groupCol >= 0) {
+        for (size_t i = 0; i < pass.size(); i++) {
+            uint32_t r = pass[i], e = ent(r, lead);
+            TableValue v;
+            if (c.groupCol == COL_STATE) v = TableValue{ rows[r].stato, L"" };
+            else if (e == CMP_NOENT) v = TableValue{ CMP_MISS_KEY, L"" };
+            else { TableBucket b = fr.bucket(c.groupCol, e); v = TableValue{ b.key, b.text ? b.text : L"" }; }
+            size_t g = 0;
+            while (g < vals.size() && !tableValueSame(vals[g], v)) g++;
+            if (g == vals.size()) vals.push_back(v);
+            rowGroup[i] = (int)g;
+        }
+    }
+    std::vector<int> gorder;
+    if (c.groupCol >= 0) {
+        for (int g = 0; g < (int)vals.size(); g++) gorder.push_back(g);
+        bool rev = c.sortCol == c.groupCol && c.desc != fr.valueDesc(c.groupCol);
+        std::stable_sort(gorder.begin(), gorder.end(), [&](int p, int q) {
+            bool pm = cmpMissValue(vals[(size_t)p]), qm = cmpMissValue(vals[(size_t)q]);
+            if (pm != qm) return qm;                 // "manca" dopo tutti
+            if (pm) return false;
+            return rev ? fr.valueBefore(c.groupCol, vals[(size_t)q], vals[(size_t)p]) : fr.valueBefore(c.groupCol, vals[(size_t)p], vals[(size_t)q]);
+        });
+    } else {
+        gorder.push_back(-1);
+    }
+    uint32_t pos = 0;
+    for (int g : gorder) {
+        Group gr[2];
+        bool closed = false;
+        if (g >= 0) {
+            closed = c.closeFirst && tableValueSame(vals[(size_t)g], closedV);
+            for (int s = 0; s < 2; s++) { gr[s].v = vals[(size_t)g]; gr[s].closed = closed; gr[s].first = (int)x.view[s].size(); gr[s].slot0 = pos; }
+        }
+        uint32_t nrows = 0;
+        for (size_t i = 0; i < pass.size(); i++) {
+            if (g >= 0 && rowGroup[i] != g) continue;
+            nrows++;
+            uint32_t r = pass[i];
+            for (int s = 0; s < 2; s++) {
+                uint32_t e = ent(r, s);
+                if (e == CMP_NOENT) continue;
+                gr[s].total++;
+                if (!closed) { x.view[s].push_back(e); x.slot[s].push_back(pos); gr[s].n++; }
+            }
+            if (!closed) { x.seq.push_back(r); pos++; }
+        }
+        if (g >= 0) for (int s = 0; s < 2; s++) { gr[s].slots = closed ? 0 : nrows; x.groups[s].push_back(gr[s]); }
+    }
+    for (int s = 0; s < 2; s++) {
+        if (x.view[s].size() == pos) { x.slot[s].clear(); for (Group& q : x.groups[s]) q.slot0 = q.slots = 0; }
+        x.slots[s] = x.view[s].size() == pos ? 0 : pos;
+    }
+    // il confronto
+    bool same = ok;
+    for (int s = 0; s < 2 && same; s++) {
+        same = sv[s].view == x.view[s] && sv[s].slot == x.slot[s] && slots[s] == x.slots[s] && sv[s].groups.size() == x.groups[s].size();
+        for (size_t i = 0; same && i < x.groups[s].size(); i++) same = groupSame(sv[s].groups[i], x.groups[s][i]);
+    }
+    // la mappa vista dal motore: coerente, e ogni posto rende la voce della sua riga (o nessuna)
+    bool engine = true;
+    for (int s = 0; s < 2 && same; s++) {
+        TableState es;
+        es.view = sv[s].view;
+        es.slot = sv[s].slot;
+        es.slots = slots[s];
+        es.groups = sv[s].groups;
+        TableLines ln;
+        if (slots[s] > 0) engine = engine && tableSlotted(es, ln);
+        else engine = engine && !tableSlotted(es, ln);
+        for (uint32_t p = 0; engine && p < pos; p++) {
+            uint32_t e = ent(x.seq[p], s);
+            int vi = tableSlotItem(es, ln, (int)p);
+            if (slots[s] > 0) engine = e == CMP_NOENT ? vi == -1 : (vi >= 0 && es.view[(size_t)vi] == e);
+            else engine = vi >= 0 && es.view[(size_t)vi] == e; // senza mappa il posto è l'indice, e nessuna riga è vuota
+        }
+    }
+    char t[240];
+    snprintf(t, sizeof t, "vista allineata %s, comanda %c: %zu voci / %zu voci, %u posti, %zu e %zu gruppi", tag, lead ? 'B' : 'A',
+             sv[0].view.size(), sv[1].view.size(), pos, sv[0].groups.size(), sv[1].groups.size());
+    check(same && engine, t);
+    return same && engine;
+}
+
+static void viewCases() {
+    printf("\n== vista allineata contro la forza bruta ==\n");
+    std::vector<Fi> va, vb;
+    std::unordered_map<std::wstring, bool> seenA, seenB;
+    auto lowerOf = [](std::wstring s) { CharLowerBuffW(&s[0], (DWORD)s.size()); return s; };
+    for (int i = 0; i < 6000; i++) {
+        uint64_t h = mix((uint64_t)i * 104729 + 7);
+        Fi f{ randName(h % 1500) + (((h >> 12) % 3) ? L"." + std::wstring(((h >> 14) & 1) ? L"txt" : L"cpp") : L""), (h >> 20) % 8 == 0, (h >> 24) % 5, kT0 + ((h >> 30) % 6) * kSec };
+        std::wstring k = lowerOf(f.name);
+        if ((h >> 40) % 4 != 0 && !seenA.count(k)) { seenA[k] = true; va.push_back(f); }
+        Fi g = f;
+        g.name = ((h >> 44) & 1) ? lowerOf(f.name) : f.name;
+        if ((h >> 46) % 7 == 0) g.dir = !g.dir;
+        if ((h >> 50) % 4 == 0) g.size++;
+        k = lowerOf(g.name);
+        if ((h >> 52) % 3 != 0 && !seenB.count(k)) { seenB[k] = true; vb.push_back(g); }
+    }
+    Listing *a, *b;
+    std::vector<uint8_t> sa, sb;
+    RowsOut ro;
+    run(va, vb, true, a, b, sa, sb, &ro);
+    a->cmp = sa; // lo stato per voce: FileRows::less per Stato (l'ordine delle voci) lo legge da qui
+    b->cmp = sb;
+    Listing* L[2] = { a, b };
+    const std::vector<uint32_t>* rowOf = ro.rowOf;
+    // le configurazioni: ordini (Nome, Dimensione, Tipo, Stato, in tutti e due i versi), filtri, gruppi
+    const std::vector<ViewCfg> cfgs = {
+        { "Nome crescente", COL_NAME, false, -1, nullptr, false, false, false },
+        { "Nome decrescente", COL_NAME, true, -1, nullptr, false, false, false },
+        { "Dimensione crescente", COL_SIZE, false, -1, nullptr, false, false, false },
+        { "Dimensione decrescente", COL_SIZE, true, -1, nullptr, false, false, false },
+        { "Stato crescente", COL_STATE, false, -1, nullptr, false, false, false },
+        { "Stato decrescente", COL_STATE, true, -1, nullptr, false, false, false },
+        { "filtro per testo \"a\"", COL_NAME, false, -1, L"a", false, false, false },
+        { "filtro per testo \"10\", Dimensione", COL_SIZE, true, -1, L"10", false, false, false },
+        { "filtro Tipo: cartelle", COL_NAME, false, -1, nullptr, true, false, false },
+        { "filtro Stato: diverse e solo qui", COL_NAME, false, -1, nullptr, false, true, false },
+        { "filtro Tipo e Stato e testo", COL_TYPE, false, -1, L"e", true, true, false },
+        { "gruppi per Stato", COL_NAME, false, COL_STATE, nullptr, false, false, false },
+        { "gruppi per Stato, ordine per Stato decrescente", COL_STATE, true, COL_STATE, nullptr, false, false, false },
+        { "gruppi per Stato, chiuso \"solo qui\"", COL_NAME, false, COL_STATE, nullptr, false, false, true },
+        { "gruppi per Tipo", COL_NAME, false, COL_TYPE, nullptr, false, false, false },
+        { "gruppi per Tipo, ordine per Tipo decrescente", COL_TYPE, true, COL_TYPE, nullptr, false, false, false },
+        { "gruppi per Tipo, chiuso \"Cartelle\"", COL_NAME, true, COL_TYPE, nullptr, false, false, true },
+        { "gruppi per Tipo con filtro per testo", COL_TYPE, false, COL_TYPE, L"1", false, false, false },
+    };
+    int fails = 0;
+    for (int lead = 0; lead < 2; lead++)
+        for (const ViewCfg& c : cfgs)
+            if (!viewCase(L, ro.rows, rowOf, ro.dirs, lead, c, c.name)) fails++;
+    // senza righe vuote da nessuna parte: la mappa non serve, la geometria è quella di sempre
+    std::vector<Fi> same = { { L"a.txt", false, 1, kT0 }, { L"b.txt", false, 2, kT0 }, { L"c", true, 0, kT0 } };
+    Listing *a2, *b2;
+    std::vector<uint8_t> s2a, s2b;
+    RowsOut r2;
+    run(same, same, true, a2, b2, s2a, s2b, &r2);
+    a2->cmp = s2a;
+    b2->cmp = s2b;
+    Listing* L2[2] = { a2, b2 };
+    ViewCfg plain = { "nessuna riga vuota", COL_NAME, false, -1, nullptr, false, false, false };
+    viewCase(L2, r2.rows, r2.rowOf, r2.dirs, 0, plain, "senza righe vuote");
+    TableState st2;
+    sortListing(a2, st2.order, COL_NAME, false);
+    CmpRows src2(r2.rows, 0, a2, b2, 0);
+    CmpSideView sv2[2];
+    uint32_t sl2[2];
+    cmpSidesBuild(src2, st2, r2.rowOf[0], r2.dirs, sv2, sl2, nullptr);
+    check(sl2[0] == 0 && sl2[1] == 0 && sv2[0].slot.empty() && sv2[1].slot.empty() && sv2[0].view.size() == 3,
+          "due cartelle uguali: nessuna mappa dei posti");
+    // due cartelle vuote, e una vuota con una piena
+    run({}, {}, true, a2, b2, s2a, s2b, &r2);
+    Listing* L3[2] = { a2, b2 };
+    check(viewCase(L3, r2.rows, r2.rowOf, r2.dirs, 0, plain, "due liste vuote"), "due liste vuote: nessuna riga");
+    run({}, same, true, a2, b2, s2a, s2b, &r2);
+    a2->cmp = s2a;
+    b2->cmp = s2b;
+    Listing* L4[2] = { a2, b2 };
+    check(viewCase(L4, r2.rows, r2.rowOf, r2.dirs, 0, plain, "A vuota, B piena") && viewCase(L4, r2.rows, r2.rowOf, r2.dirs, 1, plain, "B comanda"),
+          "una cartella vuota e una piena: tutte righe vuote da una parte");
+    printf("   %d configurazioni fallite\n", fails);
+}
+
 int main() {
     setvbuf(stdout, nullptr, _IONBF, 0);
     LARGE_INTEGER f;
@@ -186,6 +528,7 @@ int main() {
     g_qpcFreq = (double)f.QuadPart;
     initPunctRank();
     for (bool ordered : { true, false }) { cases(ordered); casuali(ordered); }
+    viewCases();
     printf("\n%s\n", g_fail ? "ESITO: FALLITA" : "ESITO: tutto torna");
     ExitProcess(g_fail ? 1 : 0); // senza distruttori: i Listing e lo stato statico di [z]f non si distruggono in ordine
 }

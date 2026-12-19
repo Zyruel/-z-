@@ -423,6 +423,7 @@ static void paneActivate(int i) {
     clampScroll();
     updateTitle();
     A.dirty = true;
+    cmpLeadChanged(); // col confronto, ordine, gruppi e filtri delle righe unite sono ora di questo riquadro
     pairPicked(); // "Collega a…" con più di due riquadri aspettava questo
 }
 

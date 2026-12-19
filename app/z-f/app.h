@@ -297,6 +297,14 @@ struct TabDragState {
     bool busy() const { return armed || on; } // col tasto sinistro in mano ai tasti del mouse, alla rotellina e ai tasti laterali non si risponde
 };
 
+// Una riga del confronto (compare.cpp, DESIGN §10, "Liste allineate"): un nome, con la sua voce nel primo
+// riquadro (a) e nel secondo (b), CMP_NOENT dove non c'è, e lo stato che hanno in comune (CMP_DIFF, CMP_ONLY,
+// CMP_SAME). 12 byte per nome
+constexpr uint32_t CMP_NOENT = UINT32_MAX;
+constexpr uint32_t CMP_MISS_KEY = UINT32_MAX; // il valore di gruppo delle righe senza voce nel riquadro che comanda (colValueLabel: "Manca…")
+constexpr uint32_t CMP_MISS_FLAG = 1u << 31;  // lo stesso per una colonna a bit (Attributi), dove la chiave è un insieme di attributi: un bit che Windows non usa
+struct CmpRow { uint32_t a = CMP_NOENT, b = CMP_NOENT; uint8_t stato = 0; };
+
 // Il collegamento di due riquadri (pair.cpp, DESIGN §10): una coppia per finestra. I riquadri e le
 // schede si riconoscono per id (Pane::id, TabState::id: gli indici cambierebbero), le radici sono le
 // cartelle di quando si è collegato. Il collegamento riguarda la scheda attiva dei due riquadri
@@ -320,6 +328,17 @@ struct PairState {
     uint64_t cmpGen = 0;
     double cmpMs = 0, cmpSnapMs = 0;
     uint32_t cmpN = 0;
+    // Le righe unite per nome dell'ultimo risultato (cmpRows: dall'unione sul thread, cmpRowOf: per ogni
+    // voce di un lato la sua riga) e le liste a cui appartengono (Listing::id; 0: nessuna riga). Le prime
+    // cmpDirs righe sono cartelle. Sul thread UI; vecchie appena una delle due liste cambia
+    std::vector<CmpRow> cmpRows;
+    std::vector<uint32_t> cmpRowOf[2];
+    uint64_t cmpId[2] = {};
+    uint32_t cmpDirs = 0;
+    // Il lato (0 o 1) che comanda ordine, gruppi e filtri delle righe unite: il riquadro attivo se è uno dei
+    // due, altrimenti l'ultimo che lo è stato
+    int lead = 0;
+    double cmpViewMs = 0; // F12: l'ultima vista allineata (ordine, filtro, gruppi e i due riquadri)
 };
 
 // Lo stato di una finestra. Lo stato dell'interfaccia (finestra, scala, tema, frame, GPU, F12, menu…)
@@ -624,6 +643,8 @@ static void pairCommand();                // pair.cpp: M_PAIR, Alt+L
 static bool cmpHere();                    // compare.cpp: il confronto è acceso per il riquadro di App (non per un'anteprima di cartella)
 static void cmpCarry(const Listing* old, Listing* l); // compare.cpp: una lista riletta porta lo stato di quella che sostituisce (listReload)
 static void cmpListingArrived();        // compare.cpp: il riquadro di App ha una cartella nuova o riletta (onListing): il confronto si rifà
+static bool cmpViewBuild();               // compare.cpp: da applyFilter, con il confronto: ordine, filtro e gruppi delle righe unite e la vista dei due riquadri (false: le righe non valgono, vista normale)
+static void cmpLeadChanged();             // compare.cpp: il riquadro attivo è cambiato (paneActivate): l'ordine, i gruppi e i filtri sono del nuovo
 static void cmpCommand();                 // compare.cpp: M_COMPARE, Alt+C
 static void cmpOff();                     // compare.cpp: il confronto si spegne (anche perché il collegamento si scioglie)
 static void onCompare(struct CmpRes* r);  // compare.cpp: lo stato delle voci calcolato dal thread (WM_APP_COMPARE)

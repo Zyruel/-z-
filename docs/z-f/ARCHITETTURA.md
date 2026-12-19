@@ -422,7 +422,7 @@ avviso e F12: se un file di `core/` usa qualcosa di [z]f, non compila.
 | `tooltip.cpp` | tooltip di [z]f: che cosa c'è sotto il mouse (`tipTarget`), contenuto (`tipBuild`), informazioni lette su un thread (anche per l'anteprima) |
 | `preview.cpp` | pannello di anteprima: immagini (WIC), testo (con la selezione e la copia), testo formattato (JSON, XML, Markdown letto, anche lui con la selezione), cartelle come seconda lista (`ListPane`), informazioni; lettura e decodifica su un thread |
 | `panes.cpp` | riquadri della finestra: il riquadro attivo nei campi di `App`, gli altri nella loro `Pane`; `PaneOn` per renderne attivo un altro per un momento, la consegna dei risultati al riquadro che li ha chiesti, la ricostruzione dei riquadri salvati (`panesRestore`) |
-| `compare.cpp` | il confronto dei due riquadri collegati: lo stato di ogni voce (`cmpMerge`, thread con generazione), `cmpCommand` (`M_COMPARE`), `onCompare`, `cmpOff`; dopo `menu.cpp` |
+| `compare.cpp` | il confronto dei due riquadri collegati: lo stato di ogni voce e le righe unite (`cmpMerge`, thread con generazione), la vista allineata (`CmpRows`, `cmpSidesBuild`, `cmpViewBuild`), `cmpCommand` (`M_COMPARE`), `onCompare`, `cmpOff`; dopo `menu.cpp` |
 | `pair.cpp` | due riquadri collegati che navigano insieme (`PairState` in `A.pair`): il comando `M_PAIR`, il seguito dell'altro riquadro (`pairNavigated`, da `onListing`), lo scioglimento con l'avviso (`pairCheck`, `pairBreak`), la riga `collegati=` di `schede.txt` (`pairText`, `pairRestore`); dopo `panes.cpp` |
 | `thumbs.cpp` | vista a icone: miniature (cache di Windows, WIC, shell, icone) su thread, atlante sulla GPU, per la lista e l'anteprima (`ThClient`); zoom e vista per cartella (`viste.txt`) |
 | `options.cpp` | pannello delle opzioni, tabella delle scorciatoie (`kShortcuts`, anche per i menu; al motore con `appShortcuts`), versione, il pulsante dell'aggiornamento (`updAction`), le impostazioni da un'altra finestra per [z]f (`appSettingsOtherBefore`, `appSettingsOther`) |
@@ -2180,8 +2180,8 @@ DESIGN §7, "Confrontare", e §10 per ciò che manca. Dopo `menu.cpp` (usa `colH
   ordine incoerente tra «Ê» e «é» non fa errori. Una cartella presente da tutte e due le parti è *uguale*;
   un file è *diverso* se la dimensione cambia o la data di modifica differisce di più di `CMP_MTIME_TOL` (2 s).
 - **La consegna:** `WM_APP_COMPARE` → `onCompare`: scarta se la generazione è vecchia, ritrova i `Listing` per
-  `id` (se il riquadro ha cambiato cartella nel frattempo l'esito non vale), sposta gli stati in `Listing::cmp` e
-  rifà ordine/filtro/gruppi solo se uno di questi è sulla colonna Stato (`cmpApplied`).
+  `id` (se il riquadro ha cambiato cartella nel frattempo l'esito non vale), sposta gli stati in `Listing::cmp`,
+  le righe unite in `A.pair.cmpRows` e rifà la vista dei due riquadri (`cmpViewApply`).
 - **La colonna:** `COL_STATE` (`columns.cpp`): `colWanted` la mostra solo con `cmpHere()` e ignora `colOn`;
   nel menu delle colonne è spuntata e disabilitata (`fixed`), a confronto spento il clic dà un avviso. Spegnere
   il confronto (`cmpOff`, anche da `pairBreak`) libera i vettori e con `cmpFixAll` toglie ordinamento,
@@ -2192,7 +2192,9 @@ DESIGN §7, "Confrontare", e §10 per ciò che manca. Dopo `menu.cpp` (usa `colH
   (thread) + copia 2,52 ms sul thread UI (200.000 voci); nessuna riga nel registro per il confronto.
   Prove: `prove\confronto-stato-prova.cpp` (il codice vero contro una tabella hash, circa 2.200 voci casuali
   per lato, due ordini) e `prove\confronto-prova.py stato|scioglie|menu|misura`.
-- **Righe allineate: la rappresentazione** (*Progetto, non ancora scritto*; DESIGN §10, prompt 146a–c).
+- **Righe allineate: la rappresentazione** (DESIGN §10). Fatti i dati e la vista (righe unite,
+  ordine, filtro, gruppi, vista fissa); il disegno delle righe vuote, la tinta, lo scorrimento
+  comune e i gesti no.
   - La vista di un riquadro (`TableState::view`) resta fatta solo di voci vere (indici di `Listing::e`):
     le 64 righe di 14 file di [z]f che leggono `A.view[i]` non cambiano. L'allineamento è una mappa a
     parte: per ogni indice della vista il suo *posto* (`TableState::slot`, crescente; un posto senza
@@ -2208,6 +2210,37 @@ DESIGN §7, "Confrontare", e §10 per ciò che manca. Dopo `menu.cpp` (usa `colH
     sua `FileRows` (una voce mancante: in fondo, per nome; i filtri e i gruppi per Stato sullo stato della
     riga) e da quell'ordine ricava la vista e i posti dei due riquadri. Cambiando il riquadro attivo si
     rifà. Lo scorrimento è uno, copiato dall'attivo all'altro.
+  - **Com'è fatta.** `cmpMerge` dà anche le righe (`CmpRes::rows`, `CmpRow {a, b, stato}`, e per
+    voce la sua riga, `rowOf[2]`, con `dirs` le righe che sono cartelle): `A.pair.cmpRows`,
+    `cmpRowOf`, `cmpId` (il `Listing::id` di ogni lato: se una lista è stata riletta le righe non
+    valgono e `applyFilter` torna alla vista normale, senza mappa, finché non arriva il nuovo
+    esito).
+  - **La sorgente e le viste.** `CmpRows` è la sorgente di righe per `tableFilterInto` e
+    `tableGroupsBuild` del motore (testo sul nome di una delle due voci; colonna sul valore del
+    riquadro che comanda; `COL_STATE` sullo stato della riga; il gruppo senza voce ha la chiave
+    `CMP_MISS_KEY`, o `CMP_MISS_FLAG` per gli Attributi; "Manca nel riquadro attivo", in fondo).
+  - **`cmpSidesBuild`** (pura, la chiama anche la prova) ricava dall'ordine delle voci di chi
+    comanda (`A.order`, senza riordinare: è O(righe)) l'ordine delle righe, filtra, raggruppa e dà a
+    ogni lato `view`, `slot` e i gruppi con `slot0`/`slots`; un lato senza righe vuote non ha la
+    mappa. Per Stato l'ordine è un conteggio per stato (cartelle prima, poi differenze, solo qui,
+    uguali).
+  - **Chi comanda e quando si rifà.** Chi comanda (`A.pair.lead`) è il riquadro attivo se è uno dei
+    due, altrimenti l'ultimo dei due che lo era; l'altro riquadro riceve la vista con `cmpSideApply`
+    dentro un `PaneOn`, tenendo cursore e selezione sulle stesse voci. Si rifà a ogni esito,
+    rilettura, cambio del riquadro attivo (`paneActivate` → `cmpLeadChanged`) e cambio di ordine,
+    filtro o gruppi (`applyFilter` → `cmpViewBuild`). Senza confronto, in Elenco/Icone o in un
+    `PaneScope` non cambia niente.
+  - **Vista fissa.** `cmpCommand` porta le due liste in Dettagli (`cmpZoomSet`); `viewZoom` dà solo
+    un avviso, `viewApply` e `onListing` usano Dettagli con `cmpHere()`, `viewRemember` salva la
+    vista vera (`viewZoomOf` del disco). `cmpOff` e `pairBreak` (`cmpFixAll`) la rimettono da
+    `viste.txt`: niente stato in più, niente scritture.
+  - *Misurato* (19/12/2026, z-f-dev MSVC, due cartelle di 100.000 voci, 110.000 righe unite, 175%):
+    F12 «vista allineata» 1,75 ms per un cambio di ordine (Nome o Dimensione), 2,48 ms per il cambio
+    del riquadro attivo e 0,94 ms per un filtro; si somma al riordino delle voci del riquadro
+    (`ordinamento`, 10–17 ms), tutto sul thread UI e sotto `LOG_MSG`: nessuna riga nel registro
+    (`hitchLog` «vista allineata lenta» se un giorno supera la soglia). Prove:
+    `prove\confronto-stato-prova.cpp` (righe, mappa e viste contro il calcolo diretto: 18
+    configurazioni × 2 lati) e `prove\confronto-prova.py allineate|schede|misura-vista`.
   - Le strade non prese (sentinella in `view`, righe finte in `Listing::e`, sorgente di righe unite senza
     mappa) sono in `idee.md`.
 

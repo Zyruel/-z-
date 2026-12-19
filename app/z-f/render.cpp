@@ -462,6 +462,7 @@ static void appStatsRows(StatsRows& s, int part) {
     if (A.pair.compare) { // il confronto di due riquadri collegati (compare.cpp)
         if (A.pair.cmpN) s.rowf(L"confronto", L"%.2f ms (thread) · copia %.2f ms · %u voci", A.pair.cmpMs, A.pair.cmpSnapMs, (unsigned)A.pair.cmpN);
         else s.rowf(L"confronto", L"in attesa delle due cartelle");
+        if (A.pair.cmpViewMs > 0) s.rowf(L"vista allineata", L"%.2f ms · %u righe unite", A.pair.cmpViewMs, (unsigned)A.pair.cmpRows.size());
     }
     if (A.cur && A.cur->path.empty()) s.rowf(L"aggiornamento automatico", L"—");
     else s.rowf(L"aggiornamento automatico", L"%s · %d notifiche · %d ricariche", A.watching ? L"attivo" : L"non attivo",

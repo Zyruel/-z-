@@ -14,6 +14,11 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
 
 ## Da decidere
 
+- [ ] **Il confronto: il clic su un riquadro non attivo cade su un'altra voce se l'ordine cambia** (prompt 146b, 19/12,
+  dubbio). Attivare l'altro riquadro rifà le righe nel suo ordine (`cmpLeadChanged`, prima che il clic sia letto): con
+  ordini diversi la riga cliccata è un'altra voce. Due strade: il primo clic su un riquadro non attivo fa solo da
+  attivazione, oppure la voce si calcola prima del riordino e si seleziona quella. Da decidere insieme al cursore
+  dell'altro riquadro (146c).
 - [ ] **`z-f-crash.txt` tiene solo l'ultimo crash e non dice quando** (prompt 140, 19/12, dubbio). 
   `crashFilter` (`app/z-f/main.cpp:12`) lo apre con `CREATE_ALWAYS`: ogni crash cancella quello di
   prima, e il file ha solo codice, indirizzo e modulo, senza data, PID né versione. In `build\` del
@@ -66,6 +71,24 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
 
 ## Da correggere
 
+- [ ] **Il confronto, la vista allineata: tre cose per il 146c** (prompt 146b, 19/12, sicuro):
+  - il riquadro che segue ha nell'intestazione i segni di ordine e filtro *suoi* (per esempio «Dimensione ↓»)
+    mentre le righe seguono chi comanda: mostrare i segni di chi comanda (`tableHeadDraw`);
+  - un clic su un titolo di gruppo del riquadro che segue cambia il suo `groupClosed`, che la vista allineata
+    ignora: il gruppo deve chiudersi in chi comanda (e quindi nei due);
+  - lo scorrimento non è comune (è del 146c): finché non lo è, il riquadro che non ha il cursore può mostrare
+    righe diverse da quelle di fronte.
+- [ ] **`prove\confronto-prova.py`: `porta_davanti` va portata in `Prova.davanti`** (prompt 146b, 19/12, sicuro).
+  Con il PC fermo da ore Windows non lascia attivare la finestra di prova col solo Alt (`Prova.davanti`, in
+  `prove\finestre-prova.py`, che deve restare uguale in [z]f e [z]t): la funzione locale (`AttachThreadInput` e
+  `SetForegroundWindow`, solo a PC fermo) va messa lì come secondo tentativo, nei due repository, e tolta da qui.
+- [ ] **Il confronto: una rilettura mostra per un attimo la vista normale** (prompt 146b, 19/12, probabile).
+  Rileggendo una delle due cartelle `Listing::id` cambia e `cmpViewBuild` dà `false` finché non arriva il nuovo
+  esito (`onCompare`): in quell'attimo `applyFilter` fa la vista normale, senza mappa. Se si vede come uno
+  sfarfallio, tenere le righe vecchie per nome (`remapByName`) fino all'esito.
+- [ ] **Il menu del filtro conta le voci, non le righe** (prompt 146b, 19/12, sicuro; `app/z-f/menu.cpp`,
+  `tableValues`). Con il confronto i conteggi accanto ai valori (Tipo, Stato…) sono quelli delle voci del
+  riquadro, non delle righe unite: la somma può non tornare con le righe mostrate.
 - [ ] **Il confronto, tre nit del secondo `/code-review` del prompt 145** (`app/z-f/compare.cpp`):
   - `cmpCarry` guarda 32 voci avanti nella lista di prima: dopo più di 32 voci tolte di fila (una
     cancellazione di massa) le seguenti restano senza stato fino al risultato, e con il filtro «solo

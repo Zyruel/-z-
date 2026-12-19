@@ -31,6 +31,13 @@ meglio o in modo diverso) e **Correzioni** (errori sistemati). Una parte senza v
   un thread e si rifà a ogni rilettura di una delle due cartelle; scollegare i riquadri spegne il
   confronto. Con 100.000 voci per lato il calcolo costa circa 2 ms sul thread, più circa 2,5 ms per
   copiare le due liste.
+- **Il confronto ha una vista sola, allineata, e comanda il riquadro attivo:** a confronto acceso i
+  due riquadri passano in Dettagli e ci restano (il cambio di vista e lo zoom dicono perché non
+  fanno niente), spegnendolo ognuno torna alla sua vista. Ordine, filtro e gruppi sono quelli del
+  riquadro attivo, e l'altro ne segue le righe (la voce che manca da una parte va in fondo; il filtro
+  per testo cerca il nome da entrambi i lati; si può raggruppare e filtrare per Stato e per Tipo).
+  Cambiando riquadro attivo le righe si riordinano. Con 100.000 voci per lato ricostruire la vista
+  costa da 1 a 2,5 ms. Le righe vuote «manca» si vedranno col prossimo passo.
 - **Un glifo per gruppo nella barra laterale, anche a barra chiusa:** «Preferiti» ha la ☆ a
   sinistra del titolo e «Questo PC» il glifo del monitor al posto dell'icona del PC, con i nomi
   allineati. A barra chiusa, nella banda a sinistra, sotto i profili, ci sono gli stessi due glifi:

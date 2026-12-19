@@ -55,6 +55,25 @@ def cartelle():
     return base
 
 
+def porta_davanti(p, w):
+    """Con il PC fermo da ore (main l'ha controllato) Windows non lascia attivare una finestra di un altro
+    processo, e davanti resta l'app di Claude: p.davanti si fermerebbe. Qui la finestra va davanti senza
+    mandare tasti a nessuno (SetForegroundWindow col thread di input dell'app che sta davanti)"""
+    u, ct = Z["u"], Z["ctypes"]
+    fg = u.GetForegroundWindow()
+    if fg == w: return
+    # Come _nostra_davanti, in un altro modo: prima si guarda che nessuno usi il PC (la finestra davanti non è nostra)
+    if Z["libero_s"]() < Z["LIBERO_S"]:
+        raise Ferma("davanti c'è un'altra finestra e il PC non è fermo da %d s: qualcuno lo usa" % Z["LIBERO_S"])
+    t_fg = u.GetWindowThreadProcessId(fg, None)
+    t_me = ct.windll.kernel32.GetCurrentThreadId()
+    u.AttachThreadInput(t_me, t_fg, True)
+    u.SetForegroundWindow(w)
+    u.BringWindowToTop(w)
+    u.AttachThreadInput(t_me, t_fg, False)
+    time.sleep(0.4)
+
+
 def due_riquadri(p, base):
     """Una finestra con due riquadri affiancati, il sinistro in base\\a e il destro in base\\b, collegati.
     Dà la finestra"""
@@ -62,6 +81,7 @@ def due_riquadri(p, base):
     scala = os.environ.get("ZF_SCALA")   # per esempio 1: la prova a 100% (--scala di core/avvio.cpp)
     w = p.avvia(os.path.join(base, "a"), principale=True, altri=(["--scala=" + scala] if scala else []))
     p.posa(w, 0, 1)
+    porta_davanti(p, w)
     p.davanti(w)
     time.sleep(0.3)
     p.tasto(VK_RIGHT, ALT, SHIFT)   # Dividi a destra: il riquadro nuovo, attivo, è in base\a
@@ -164,6 +184,62 @@ def prova_menu(p, args):
     return True
 
 
+def prova_allineate(p, args):
+    """Le righe unite (prompt 146b): con il confronto acceso i due riquadri vanno in Dettagli e restano lì
+    (Ctrl+Maiusc+3, Elenco, dà solo un avviso); ordine per Dimensione, cambio del riquadro attivo, filtro
+    sul nome e gruppi per Stato; poi Alt+C spegne e la vista di prima torna. Le foto sono da guardare. Le
+    coordinate sono quelle di una finestra a tutto schermo a 175% (foto di 2552 px)"""
+    base = cartelle()
+    w = due_riquadri(p, base)
+    r = Z["W"].RECT(); Z["u"].GetWindowRect(w, Z["ctypes"].byref(r))
+    sx, sy = r.left, r.top
+    p.tasto(ord("3"), Z["CTRL"], SHIFT)         # Elenco: prima del confronto vale
+    time.sleep(0.6)
+    p.png(w, PNG + "-allineate-elenco.png")
+    p.tasto(ord("C"), ALT)
+    time.sleep(1.5)
+    p.png(w, PNG + "-allineate-acceso.png")      # tutti e due in Dettagli
+    p.tasto(ord("3"), Z["CTRL"], SHIFT)         # con il confronto: solo l'avviso
+    time.sleep(0.6)
+    p.png(w, PNG + "-allineate-avviso.png")
+    p.clic(sx + 2310, sy + 85)                   # il titolo Dimensione del riquadro destro (attivo)
+    time.sleep(0.8)
+    p.png(w, PNG + "-allineate-dimensione.png")
+    p.clic(sx + 800, sy + 600)                   # il riquadro sinistro diventa quello che comanda
+    time.sleep(0.8)
+    p.png(w, PNG + "-allineate-sinistro.png")
+    p.clic(sx + 350, sy + 979)                   # il campo del filtro in fondo: i nomi con "solo"
+    p.scrivi("solo")
+    time.sleep(0.8)
+    p.png(w, PNG + "-allineate-filtro.png")
+    p.tasto(0x1B)                                # Esc svuota il filtro
+    time.sleep(0.6)
+    p.tasto(ord("C"), ALT)                       # spento: la vista di prima (Elenco) torna
+    time.sleep(1.0)
+    p.png(w, PNG + "-allineate-spento.png")
+    return True
+
+
+def prova_schede(p, args):
+    """Il confronto acceso e un cambio di scheda nel riquadro attivo: il collegamento si rompe e la scheda lasciata
+    non deve restare in Dettagli con la mappa dei posti. Il riquadro destro sta in Elenco prima; Alt+C, Ctrl+T
+    (scheda nuova, attiva), Ctrl+1 (la prima): torna in Elenco, senza righe vuote. Foto da guardare"""
+    base = cartelle()
+    w = due_riquadri(p, base)
+    p.tasto(ord("3"), Z["CTRL"], SHIFT)         # Elenco, nel riquadro destro (attivo)
+    time.sleep(0.6)
+    p.tasto(ord("C"), ALT)
+    time.sleep(1.5)
+    p.png(w, PNG + "-schede-acceso.png")
+    p.tasto(ord("T"), Z["CTRL"])                # scheda nuova: il collegamento si rompe, il confronto si spegne
+    time.sleep(1.2)
+    p.png(w, PNG + "-schede-nuova.png")
+    p.tasto(ord("1"), Z["CTRL"])                # la prima scheda del riquadro
+    time.sleep(1.2)
+    p.png(w, PNG + "-schede-prima.png")
+    return True
+
+
 def prova_misura(p, args):
     """Due cartelle da 100.000 voci (confronto-100k\\a e \\b: le crea lo script dello scratchpad del prompt
     145, ~110.000 in b): Alt+C e il pannello F12 con la riga «confronto» (thread, copia, voci). Foto da
@@ -186,7 +262,41 @@ def prova_misura(p, args):
     return True
 
 
-PROVE = {"stato": prova_stato, "scioglie": prova_scioglie, "menu": prova_menu, "misura": prova_misura}
+def prova_misura_vista(p, args):
+    """Il costo della vista allineata (prompt 146b) con 100.000 voci per lato: dopo Alt+C, F12 e una foto per
+    ogni cambio (la riga «vista allineata» di F12 dà ms e righe dell'ultima ricostruzione): il titolo Nome
+    del riquadro destro (si inverte), il titolo Dimensione, il cambio di riquadro attivo (clic a sinistra),
+    il filtro sul nome. Le foto sono da guardare; il registro non deve avere «vista allineata lenta»"""
+    base = os.path.join(TEMP, "confronto-100k")
+    if not os.path.isdir(os.path.join(base, "a")) or not os.path.isdir(os.path.join(base, "b")):
+        raise Ferma("mancano %s\\a e \\b (100.000 file ognuna)" % base)
+    w = due_riquadri(p, base)
+    time.sleep(4)
+    r = Z["W"].RECT(); Z["u"].GetWindowRect(w, Z["ctypes"].byref(r))
+    sx, sy = r.left, r.top
+    p.tasto(ord("C"), ALT)
+    time.sleep(3)
+    p.tasto(0x7B)                                # F12
+    time.sleep(1.0)
+    p.png(w, PNG + "-vista-0-acceso.png")
+    p.clic(sx + 1456, sy + 85)                   # Nome del riquadro destro: si inverte
+    time.sleep(1.5)
+    p.png(w, PNG + "-vista-1-nome.png")
+    p.clic(sx + 2310, sy + 85)                   # Dimensione
+    time.sleep(1.5)
+    p.png(w, PNG + "-vista-2-dimensione.png")
+    p.clic(sx + 800, sy + 400)                   # il riquadro sinistro comanda
+    time.sleep(1.5)
+    p.png(w, PNG + "-vista-3-cambio.png")
+    p.clic(sx + 350, sy + 979)
+    p.scrivi("9999")
+    time.sleep(1.5)
+    p.png(w, PNG + "-vista-4-filtro.png")
+    return True
+
+
+PROVE = {"stato": prova_stato, "scioglie": prova_scioglie, "menu": prova_menu, "allineate": prova_allineate, "schede": prova_schede, "misura": prova_misura,
+         "misura-vista": prova_misura_vista}
 
 
 def main():

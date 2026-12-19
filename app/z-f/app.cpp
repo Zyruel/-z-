@@ -359,7 +359,7 @@ static float dragScrollRows(float d, float unit) {
 static float lineLen() { return tableLineLen(lines()); }
 static float viewLen() { return tableViewLen(lines()); }
 static float groupHeadLen() { return tableGroupHeadLen(lines()); }
-static int groupLines(const Group& g) { return tableGroupLines(lines(), g); }
+static int groupLines(const Group& g) { return tableGroupLines(A, lines(), g); }
 static void groupsPlace() { tableGroupsPlace(A, lines()); }
 static int groupOf(int vi) { return tableGroupOf(A, vi); }
 static int groupAtLen(float a) { return tableGroupAtLen(A, a); }
@@ -425,6 +425,7 @@ static int itemAt(int x, int y) {
     float cx = x + ox - A.cellX, cy = y - A.listTop + oy;
     float along = listView() ? cx : cy, cross = listView() ? cy : cx;
     int first = 0, n = (int)A.view.size();
+    const Group* grp = nullptr;
     if (!A.groups.empty()) { // il gruppo lungo l'asse; fuori dalle sue voci (intestazione, spazio tra i gruppi) nessuna
         const Group& g = A.groups[groupAtLen(along)];
         along -= g.at + groupHeadLen();
@@ -432,9 +433,14 @@ static int itemAt(int x, int y) {
         if (along < 0 || cross < 0) return -1;
         first = g.first;
         n = g.n;
+        grp = &g;
     }
     int line = (int)floorf(along / lineLen()), k = listView() ? (int)floorf(cross / A.cellH) : gridView() ? (int)floorf(cross / A.cellW) : 0;
     if (line < 0 || k < 0 || k >= A.perLine) return -1;
+    if (tableSlotted(A, lines())) { // il confronto: la linea è un posto, che può essere una riga vuota (nessuna voce)
+        if (grp && line >= (int)grp->slots) return -1;
+        return tableSlotItem(A, lines(), (grp ? (int)grp->slot0 : 0) + line);
+    }
     int i = line * A.perLine + k;
     return i < n ? first + i : -1;
 }
@@ -497,16 +503,23 @@ static void dayTimerUpdate() {
 
 // Applica i filtri all'ordine corrente (la tabella del motore, sulle voci di A.cur)
 static void applyFilter() {
-    double t0 = nowMs();
-    FileRows rows(A.cur, viewCtxCols()); // una per filtro e gruppi: i totali delle cartelle si leggono una volta sola
-    tableFilterInto(rows, A, A.view, -1);
-    double t1 = nowMs();
-    A.filterMs = t1 - t0;
-    tableGroupsBuild(rows, A); // i gruppi dopo i filtri: un gruppo c'è solo se ha voci che passano
-    groupsPlace();
-    if (!A.groups.empty()) {
-        A.groupMs = nowMs() - t1;
-        if (A.groupMs > ui::LOG_MSG) hitchLog("gruppi lenti", (unsigned)A.view.size(), A.groupMs);
+    // Col confronto acceso la vista è fatta dalle righe unite dei due riquadri (compare.cpp), ordinate,
+    // filtrate e raggruppate come vuole il riquadro attivo; senza, o se le righe non valgono (una lista
+    // appena riletta), è quella di sempre, senza la mappa dei posti
+    if (!cmpViewBuild()) {
+        A.slot.clear();
+        A.slots = 0;
+        double t0 = nowMs();
+        FileRows rows(A.cur, viewCtxCols()); // una per filtro e gruppi: i totali delle cartelle si leggono una volta sola
+        tableFilterInto(rows, A, A.view, -1);
+        double t1 = nowMs();
+        A.filterMs = t1 - t0;
+        tableGroupsBuild(rows, A); // i gruppi dopo i filtri: un gruppo c'è solo se ha voci che passano
+        groupsPlace();
+        if (!A.groups.empty()) {
+            A.groupMs = nowMs() - t1;
+            if (A.groupMs > ui::LOG_MSG) hitchLog("gruppi lenti", (unsigned)A.view.size(), A.groupMs);
+        }
     }
     A.counts.dirty = true; // un filtro diverso può dare lo stesso numero di voci, ma non le stesse
     dayTimerUpdate();
@@ -537,11 +550,7 @@ static void rebuildView(bool keepSelection) {
 // chiudere un gruppo non cambia) va alla prima voce dei gruppi dopo quel gruppo: all'ultima voce
 // prima, se dopo non ce ne sono di aperti. Se la selezione esce tutta dalla vista, si seleziona la
 // voce al cursore, come rebuildView e listReload: non si resta senza nessuna voce selezionata
-static void refilterQuiet(int closed = -1) {
-    if (!A.cur) return;
-    bool hadSel = selCount(nullptr) > 0;
-    uint32_t selEntry = A.sel >= 0 && A.sel < (int)A.view.size() ? A.view[A.sel] : UINT32_MAX;
-    applyFilter();
+static void viewKeepSel(bool hadSel, uint32_t selEntry, int closed = -1) {
     int sel = -1;
     for (int i = 0; selEntry != UINT32_MAX && i < (int)A.view.size(); i++)
         if (A.view[i] == selEntry) { sel = i; break; }
@@ -550,6 +559,14 @@ static void refilterQuiet(int closed = -1) {
     selKeepVisible();
     if (hadSel && selCount(nullptr) == 0) selOnly(A.sel);
     clampScroll();
+}
+// (viewKeepSel sopra è la parte che tiene cursore e selezione: refilterQuiet è applyFilter e lei)
+static void refilterQuiet(int closed = -1) {
+    if (!A.cur) return;
+    bool hadSel = selCount(nullptr) > 0;
+    uint32_t selEntry = A.sel >= 0 && A.sel < (int)A.view.size() ? A.view[A.sel] : UINT32_MAX;
+    applyFilter();
+    viewKeepSel(hadSel, selEntry, closed); // anche il confronto, per la vista dell'altro riquadro (cmpSideApply)
     A.dirty = true;
 }
 
@@ -1024,7 +1041,8 @@ static void onListing(Listing* l) {
     else if (A.noticeGen != l->gen) A.note.text.clear(); // non se è arrivato durante questo caricamento
     A.filter.clear();
     A.colFilter.clear(); // i filtri sono della cartella: cambiandola si tolgono tutti
-    A.zoom = viewZoomOf(readPath, &A.groupCol); // vista e gruppi sono della cartella (viste.txt)
+    int zoomOf = viewZoomOf(readPath, &A.groupCol); // vista e gruppi sono della cartella (viste.txt)
+    A.zoom = cmpHere() ? ZOOM_DETAILS : zoomOf; // col confronto la vista è fissa in Dettagli: quella della cartella torna spegnendolo
     A.groupClosed.clear(); // i gruppi chiusi sono della scheda finché resta nella cartella
     applyFilter();
     A.sel = 0;

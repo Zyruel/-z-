@@ -1400,18 +1400,25 @@ nuova: sono i riquadri affiancati (sezione 7, "Riquadri") con un legame. Il coll
   per la colonna del riquadro attivo; l'altro riquadro segue le stesse righe. Le righe che mancano nel
   riquadro attivo vanno in fondo, per nome (non hanno un valore da ordinare). Il filtro per testo è
   sul nome, il filtro per colonna sul valore del riquadro attivo; lo Stato, uguale nei due lati,
-  ordina, raggruppa e filtra in ogni caso. Cambiando il riquadro attivo le righe si riordinano (stesso
-  ordine, stessi gruppi e stessi filtri del nuovo attivo). *Proposta di dettaglio:* una riga senza voce
-  nel riquadro attivo non passa un filtro per colonna diverso da Stato, perché non ha il valore.
+  ordina, raggruppa e filtra in ogni caso. Cambiando il riquadro attivo le righe si riordinano. Fatto:
+  le impostazioni dell'altro riquadro (anche i suoi segni in intestazione) non contano finché non comanda.
+  - *Proposta di dettaglio:* una riga senza voce nel riquadro che comanda non passa un filtro per
+    colonna diverso da Stato, perché non ha il valore.
+  - *Proposta di dettaglio:* se è attivo un riquadro fuori dalla coppia, comanda l'ultimo dei due
+    che lo era.
+  - *Proposta di dettaglio:* raggruppando, le righe senza voce dove si comanda stanno in un gruppo
+    in fondo, "Manca nel riquadro attivo".
 - **Vista fissa in Dettagli.** Col confronto acceso i due riquadri stanno in Dettagli (l'unica vista con
   lo Stato in colonna e le righe da allineare) e il cambio di vista e lo zoom non fanno niente, con un
-  avviso che ne dice la ragione. Spegnendo il confronto ogni riquadro torna alla vista che aveva; la
-  vista di prima non si salva su disco, come il confronto.
+  avviso che ne dice la ragione ("Con il confronto la vista è Dettagli: Alt+C lo spegne"). Spegnendo il
+  confronto ogni riquadro torna alla vista che aveva; la vista di prima non si salva su disco, come il
+  confronto (resta quella di `viste.txt`). Fatto.
 - **Due interruttori.** *Navigazione collegata*, da sola: doppio clic, Indietro, Avanti e Su di un
   riquadro portano l'altro alla cartella corrispondente; le liste restano normali (senza righe vuote,
   senza scorrimento agganciato). *Confronto*, sopra il primo: righe allineate, stati, scorrimento e
   cursore insieme. Le voci "Collega a…" e "Confronta" sono nel menu delle schede (sezione 7). Righe
-  allineate, scorrimento comune, ordine e vista fissa restano da fare.
+  allineate (vista, ordine, filtro, gruppi, vista fissa) sono fatte nei dati; restano da fare il disegno
+  delle righe vuote, la tinta, lo scorrimento comune e i gesti.
 - **Come si collega, uscire dalla cartella di partenza, cartella mancante.** Fatti, descritti in
   sezione 7, "Collegare". Col confronto le voci dell'altro lato di una cartella mancante sono "solo
   qui", ognuna con di fronte una riga "manca"; se la cartella compare (o la crea Copia →) l'elenco si
