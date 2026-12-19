@@ -16,7 +16,8 @@ righe vuote non si disegnano e lo scorrimento è di ogni riquadro.
   `ensureVisible`), `app/z-f/input.cpp`, `listmouse.cpp`, `drag.cpp`, `panes.cpp`.
 
 ## Da fare
-1. Disegno: per i posti senza voce (`tableSlotsInSpan`, `tableSlotItem`) una riga vuota con "manca" in
+1. Disegno: per i posti senza voce (`tableSlotsInSpan`, `tableSlotItem(st, ln, posto)`, la posizione con
+   `tableSlotAlong`) una riga vuota con "manca" in
    C_FAINT nella colonna Stato; la tinta di *solo qui* dell'altro lato (*Proposta*, vedi sotto). Il resto della
    riga resta senza testo.
 2. `itemAt`: un clic su una riga vuota non fa niente (nemmeno deseleziona); il rettangolo di selezione, il

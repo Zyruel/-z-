@@ -1,5 +1,5 @@
 # 146b · Confronto, fase 3b: le righe unite, la vista del riquadro attivo e la vista fissa in Dettagli
-Stato: pronto · Dopo: 146a · In parallelo con: — · Esecuzione: Sonnet, sforzo alto · Ramo: dev-zf, in `-z-\.claude\worktrees\z-f`
+Stato: pronto · Dopo: — (il 146a è chiuso) · In parallelo con: — · Esecuzione: Sonnet, sforzo alto · Ramo: dev-zf, in `-z-\.claude\worktrees\z-f`
 
 ## Obiettivo
 Con il confronto acceso ogni riquadro ha una vista fatta dalle righe unite per nome, ordinate, filtrate e
@@ -17,6 +17,17 @@ Lascia la vista giusta ma ancora senza righe vuote disegnate: ci pensa il 146c.
   `rebuildView`, `refilterQuiet`, `resort`), `app/z-f/columns.cpp` (`FileRows`), `app/z-f/pair.cpp`.
 
 ## Da fare
+0. Il motore (146a, su `dev-core`): in `dev-zf`, `git merge dev-core`. Cosa cambia per [z]f (dalla chiusura del
+   146a): `tableGroupLines` e `tableGroupLen` chiedono lo stato (`groupLines` in `app.cpp`: `tableGroupLines(A,
+   lines(), g)`: è l'unico punto che non compila); `tableSlotItem(st, ln, posto)` ha anche `ln`; c'è in più
+   `tableSlotAlong(st, ln, posto)` (dove sta un posto, anche vuoto); la mappa si legge solo se coerente
+   (`TableState::slot` lunga come la vista e `slot0 + slots` dell'ultimo gruppo uguale a `slots`), quindi
+   mappa, vista e gruppi si rifanno insieme. Le funzioni nuove sono `[[maybe_unused]]` finché nessuno le usa.
+   Quando la mappa è in uso, in ARCHITETTURA la voce "Righe allineate: la rappresentazione" passa da *Progetto*
+   a com'è, rimandando alla voce "La mappa dei posti" (dove 146a ha scritto prova e misure del motore); nel
+   CLAUDE.md della cartella principale (elenco "la tabella, le righe") e nella lista Pulizia di
+   `.claude/skills/controllo/SKILL.md` si aggiungono `tableSlotItem`/`tableSlotsInSpan`/`tableSlotAlong` e
+   `TableState::slot` (file di `dev`: da fare con la chiusura, in "Coda: …").
 1. `cmpMerge` consegna anche le righe unite, `CmpRow {a, b, stato}` (indici di voce o `UINT32_MAX`, 12 byte
    per nome, in ordine di nome) in `CmpRes`; gli stati per voce restano (`Listing::cmp`).
 2. Una sorgente di righe per la tabella del motore (`CmpRows`: un indice è una riga unita; `less`, `textHas`,
