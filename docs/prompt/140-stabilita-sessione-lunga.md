@@ -1,5 +1,5 @@
 # 140 · Stabilità di [z]f: una sessione lunga con tutto insieme, senza perdite né cedimenti
-Stato: pronto · Dopo: — (il 113 e il 112 sono chiusi) · In parallelo con: — · Esecuzione: Sonnet, sforzo alto · Ramo: dev-zf, in `-z-\.claude\worktrees\z-f`
+Stato: in corso · ramo dev-zf · Dopo: — (il 113 e il 112 sono chiusi) · In parallelo con: — · Esecuzione: Sonnet, sforzo alto · Ramo: dev-zf, in `-z-\.claude\worktrees\z-f`
 
 ## Obiettivo
 Un resoconto con numeri che dice se [z]f regge ore di uso: nessun crash, memoria, handle, GDI, USER e
@@ -23,7 +23,9 @@ memoria a riposo), "GPU persa" e la sessione dopo un crash (`schede.txt`); `/pro
 1. Un programma di ciclo, `prove\stabilita.py`, sopra `finestra-prova.py` (la classe `Prova`): in
    ogni giro apre e chiude finestre e schede, cambia vista, naviga, F5, Vai a, anteprima, ridimensiona,
    riduce e ripristina, cartella con molti file; ogni N giri una GPU persa (`ZF_GPU_PERSA`), una
-   lettura lenta (`ZF_LETTURA_LENTA`) e un indirizzo che non risponde (`\\192.0.2.1`).
+   lettura lenta (`ZF_LETTURA_LENTA`) e un indirizzo che non risponde (`\\192.0.2.1`). Le cartelle di
+   prova si fanno dentro `%LOCALAPPDATA%\Temp\z-f-prova` e si tolgono con `cartella.sh --via <nome>`
+   (`/prova` §3, 19/12/2026): niente `rm -rf` a mano, che la guardia di zw blocca.
 2. Ogni 5 minuti: memoria privata e working set, handle, thread (`memoria.ps1 -Csv`), GDI e USER
    (F12), righe nuove del registro non nell'elenco normale di `/prova` §6, `z-f-crash.txt`.
 3. Una sola finestra principale a lungo, più cicli di avvio e chiusura (`giri`) e un crash forzato per
@@ -51,4 +53,4 @@ Il motivo delle tre scelte non è stato detto: da chiedere.
 ## Fatto quando
 - Il resoconto c'è, con data, build e durata; ogni crescita netta e ogni riga anomala ha la sua voce
   in `da-sistemare.md`; `prove\stabilita.py` gira da solo con `finestra-prova.py` e `z-f-dev` chiude
-  tutto per PID, senza lasciare finestre.
+  tutto per PID, senza lasciare finestre né cartelle di prova.
