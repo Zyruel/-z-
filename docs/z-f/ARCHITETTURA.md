@@ -2165,6 +2165,24 @@ DESIGN §7, "Confrontare", e §10 per ciò che manca. Dopo `menu.cpp` (usa `colH
   (thread) + copia 2,52 ms sul thread UI (200.000 voci); nessuna riga nel registro per il confronto.
   Prove: `prove\confronto-stato-prova.cpp` (il codice vero contro una tabella hash, circa 2.200 voci casuali
   per lato, due ordini) e `prove\confronto-prova.py stato|scioglie|menu|misura`.
+- **Righe allineate: la rappresentazione** (*Progetto, non ancora scritto*; DESIGN §10, prompt 146a–c).
+  - La vista di un riquadro (`TableState::view`) resta fatta solo di voci vere (indici di `Listing::e`):
+    le 64 righe di 14 file di [z]f che leggono `A.view[i]` non cambiano. L'allineamento è una mappa a
+    parte: per ogni indice della vista il suo *posto* (`TableState::slot`, crescente; un posto senza
+    voce è una riga vuota), `slots` il numero dei posti, e per ogni gruppo `slot0` e `slots` (un gruppo
+    ha lo stesso numero di posti nei due riquadri, e meno voci dove ne mancano). Senza la mappa (confronto
+    spento, Elenco, Icone, [z]t) il posto è l'indice, e niente cambia.
+  - La geometria del motore (`tableItemAlong`, `tableContentLen`, `tableGroupLines`/`tableGroupLen`,
+    `tableItemsInSpan`) misura in posti quando la mappa c'è, e dà `tableSlotItem` (la voce di un posto, o
+    -1 se è una riga vuota) per disegnare le righe vuote e per il clic (`itemAt`). `tableLineStep` e
+    `tablePageStep` contano voci vere, quindi frecce e Pag↑/↓ saltano le righe vuote da sole.
+  - L'unione vera è una tabella `CmpRow {a, b, stato}` (12 byte per nome, in ordine di nome) che il thread
+    consegna con gli stati (`CmpRes`). Il riquadro attivo ordina, filtra e raggruppa le righe unite sulla
+    sua `FileRows` (una voce mancante: in fondo, per nome; i filtri e i gruppi per Stato sullo stato della
+    riga) e da quell'ordine ricava la vista e i posti dei due riquadri. Cambiando il riquadro attivo si
+    rifà. Lo scorrimento è uno, copiato dall'attivo all'altro.
+  - Le strade non prese (sentinella in `view`, righe finte in `Listing::e`, sorgente di righe unite senza
+    mappa) sono in `idee.md`.
 
 ## Icone
 

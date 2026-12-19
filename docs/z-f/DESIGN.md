@@ -1388,23 +1388,38 @@ nuova: sono i riquadri affiancati (sezione 7, "Riquadri") con un legame. Il coll
 
 `▒` segna una riga tinta. Con il confronto spento le liste sono normali, senza righe vuote.
 
-- **Liste allineate.** Unione dei nomi: ogni nome ha una riga, vuota dal lato dove non c'è;
-  scorrimento, cursore e riga in vista stanno sullo stesso indice nei due riquadri; le righe vuote si
-  saltano in disegno, selezione, frecce e operazioni. L'unione parte dall'ordine per nome: che cosa
-  fanno gli altri ordinamenti con il confronto acceso è ancora aperto.
+- **Liste allineate.** Unione dei nomi: ogni nome ha una riga, vuota dal lato dove non c'è (la riga
+  vuota dice "manca"); scorrimento, riga in vista e intestazioni dei gruppi stanno alla stessa altezza
+  nei due riquadri, e la rotellina su uno scorre anche l'altro. Il cursore sta solo sulle voci vere e
+  salta le righe vuote: frecce, Home/Fine, Pag↑/↓, selezione, Invio, Canc, Incolla, trascinamento e
+  menu non incontrano mai una riga vuota; un clic su una riga vuota non fa niente. Il cursore
+  dell'altro riquadro, quando lo si attiva, sta sulla voce della stessa riga, o se lì manca sulla voce
+  vera più vicina (*Proposta*). Una cartella da un lato e un file con lo stesso nome dall'altro stanno su
+  due righe, ognuna con la sua riga vuota di fronte.
+- **Ordine, gruppi e filtri: comanda il riquadro attivo.** Le righe unite si ordinano e si raggruppano
+  per la colonna del riquadro attivo; l'altro riquadro segue le stesse righe. Le righe che mancano nel
+  riquadro attivo vanno in fondo, per nome (non hanno un valore da ordinare). Il filtro per testo è
+  sul nome, il filtro per colonna sul valore del riquadro attivo; lo Stato, uguale nei due lati,
+  ordina, raggruppa e filtra in ogni caso. Cambiando il riquadro attivo le righe si riordinano (stesso
+  ordine, stessi gruppi e stessi filtri del nuovo attivo). *Proposta di dettaglio:* una riga senza voce
+  nel riquadro attivo non passa un filtro per colonna diverso da Stato, perché non ha il valore.
+- **Vista fissa in Dettagli.** Col confronto acceso i due riquadri stanno in Dettagli (l'unica vista con
+  lo Stato in colonna e le righe da allineare) e il cambio di vista e lo zoom non fanno niente, con un
+  avviso che ne dice la ragione. Spegnendo il confronto ogni riquadro torna alla vista che aveva; la
+  vista di prima non si salva su disco, come il confronto.
 - **Due interruttori.** *Navigazione collegata*, da sola: doppio clic, Indietro, Avanti e Su di un
   riquadro portano l'altro alla cartella corrispondente; le liste restano normali (senza righe vuote,
   senza scorrimento agganciato). *Confronto*, sopra il primo: righe allineate, stati, scorrimento e
   cursore insieme. Le voci "Collega a…" e "Confronta" sono nel menu delle schede (sezione 7). Righe
-  allineate, scorrimento e cursore insieme restano da fare.
+  allineate, scorrimento comune, ordine e vista fissa restano da fare.
 - **Come si collega, uscire dalla cartella di partenza, cartella mancante.** Fatti, descritti in
   sezione 7, "Collegare". Col confronto le voci dell'altro lato di una cartella mancante sono "solo
   qui", ognuna con di fronte una riga "manca"; se la cartella compare (o la crea Copia →) l'elenco si
   riempie.
 - **Stato di una voce.** Fatto: la colonna Stato e la tinta di due colori, descritte in sezione 7
   ("Confrontare", "Lista"). *Proposta, da fare con le righe allineate:* la tinta copre anche le righe
-  "manca", e ordinamento e gruppi con le righe unite. In Elenco e Icone il confronto non mostra stati
-  (*Proposta*).
+  "manca". Ordinamento, gruppi e filtro per Stato passano dalle righe unite (sopra). In Elenco e Icone
+  il confronto non c'è: la vista è fissa in Dettagli (sopra).
 - **Che cosa vuol dire "diverso".** È un'opzione. Predefinito: *dimensione o data*, diverso se la
   dimensione cambia o la data di modifica differisce di più di 2 s (tolleranza per FAT), senza leggere
   i file. L'altra scelta: *per contenuto* (hash). *Proposta:* per contenuto, diverso se la dimensione
@@ -1418,14 +1433,15 @@ nuova: sono i riquadri affiancati (sezione 7, "Riquadri") con un legame. Il coll
   nome stanno su due righe (la cartella da una parte, il file dall'altra), ognuna "solo qui" con la
   sua riga vuota di fronte: è quello che dà l'unione per nome. I colori nuovi (uguale, diverso, solo
   qui) stanno in `core/theme.h`, con i rapporti di contrasto in `docs/core/DESIGN.md` §2.
-- **Proposta — cursore e gesti.** Sul lato dove la riga è vuota il cursore sta sulla riga ma nessuna
-  voce si seleziona e Invio non fa niente; la rotellina su un riquadro scorre anche l'altro; un gesto
-  in corso inibisce il resto come negli altri casi (§8).
+- **Gesti.** Un gesto in corso inibisce il resto come negli altri casi (§8); la rotellina, la barra
+  di scorrimento e la tastiera di un riquadro scorrono anche l'altro (liste allineate, sopra).
 - **Proposta — azioni.** Copia → e Copia ← sulle voci selezionate, con `foRun` e `undoPush`; "con
   differenze" sulle cartelle (ricorsivo, su un thread con la generazione).
 - **Costo.** L'unione per nome gira su un thread con la generazione e si rifà a ogni rilettura di
   una delle due cartelle. Una lista ordinata per un'altra colonna prima va ordinata per nome (circa
-  50 ms per 100.000 voci), sempre sul thread.
+  50 ms per 100.000 voci), sempre sul thread. Ordinare le righe unite per un'altra colonna del
+  riquadro attivo costa quanto ordinare una lista di quella grandezza (stessa misura), e si rifà a ogni
+  cambio di riquadro attivo: da misurare con le righe allineate.
 - **Costo misurato.** Con due cartelle di 100.000 voci già ordinate per nome: 2,1 ms sul thread, più
   2,5 ms sul thread UI per copiare le due liste (oltre la soglia di 1 ms; le liste si scrivono lì).
   Il filtro "solo differenze" sulle righe unite costa 0,2 ms. Il registro non segnala niente.

@@ -402,6 +402,30 @@ Le scelte sono in `DESIGN.md` §10. Qui le altre strade, con il loro costo.
 - **Stato solo con una tinta e un segno (=, ≠, →, ←) accanto al nome.** Nessuna colonna, ma niente
   ordinamento, gruppi e filtro per stato dai menu delle colonne.
 
+### Confronto tra cartelle: righe allineate, le strade non prese (Zyruel, 19/12/2026, prompt 146)
+
+Le scelte sono in `DESIGN.md` §10; la rappresentazione in `ARCHITETTURA.md`, "Confronto di due
+riquadri collegati".
+
+- **Ordinare e raggruppare solo per Nome e per Stato** (la consigliata). Una sola unione per nome, le
+  altre colonne spente nei menu e nessuna ambiguità su quale lato comanda; filtro solo per testo e per
+  Stato. Meno codice, ma col confronto acceso non si ordina per Dimensione o Data.
+- **Ogni lista per sé quando l'ordine non è per nome.** Il confronto perde l'allineamento (righe vuote
+  tolte, solo la tinta). Due modi di vedere il confronto, uno dei quali non allinea.
+- **Il cursore anche sulle righe vuote.** La Proposta di DESIGN §10 prima di questa scelta: nessuna voce
+  si seleziona e Invio non fa niente. Frena: ogni punto che legge la voce del cursore (Invio, Canc,
+  tooltip, anteprima, rinomina, menu) deve riconoscere la riga vuota.
+- **Elenco e Icone senza stato né allineamento** (la consigliata): il confronto si legge solo in Dettagli
+  e si spegne a vista cambiando zoom. Scartata anche *accendere il confronto porta i due riquadri in
+  Dettagli senza bloccare il cambio vista*, e *Alt+C rifiutato se un riquadro non è in Dettagli*.
+- **Una sentinella nella vista** (un indice speciale per le righe vuote in `view`). Frena: 64 righe di
+  14 file leggono `A.view[i]` (verificato con `grep`): chi dimentica un controllo legge o scrive fuori da
+  `selFlags` o da `Listing::e`.
+- **Righe finte in `Listing::e`** (una voce vuota per ogni riga "manca"). Frena: inquinano `order`, `keys`,
+  il thread del confronto (copia `e`) e il controllo `order.size() == e.size()`.
+- **Una sorgente di righe fatta dall'unione senza mappa dei posti** (la vista con indici di righe unite).
+  Frena: la stessa rottura della sentinella, perché `A.view[i]` non sarebbe più una voce.
+
 ## Operazioni sui file
 
 ### Copia nella stessa cartella: le strade non prese (30/11/2026, prompt 011)
