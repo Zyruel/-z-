@@ -377,7 +377,7 @@ struct PairState {
     std::shared_ptr<volatile LONG64> cmpLatest;
     uint32_t cmpBusy = 0, cmpDeepFiles = 0, cmpDeepDirs = 0;
     uint64_t cmpDeepBytes = 0, cmpDeepEntries = 0;
-    double cmpDeepMs = 0;
+    double cmpDeepMs = 0, cmpDeepPrepMs = 0; // il thread; e la preparazione dei lavori sul thread UI (cmpDeepStart)
 };
 
 // Lo stato di una finestra. Lo stato dell'interfaccia (finestra, scala, tema, frame, GPU, F12, menu…)
@@ -691,7 +691,7 @@ static bool cmpScrollFollow();            // compare.cpp: il riquadro di App pre
 static void cmpCommand();                 // compare.cpp: M_COMPARE, Alt+C
 static void cmpCopyCommand(bool right);   // compare.cpp: M_CMP_TO_RIGHT (true) e M_CMP_TO_LEFT (false), Ctrl+Alt+→ e ←
 static bool cmpCopyRight(bool* vertical); // compare.cpp: il riquadro di App è quello di sinistra (o sopra) della coppia: la sua copia va a destra (menu della lista); vertical: stanno uno sull'altro
-static bool syncCopyStart(std::vector<SyncItem> items, int same, bool byContent, const std::wstring& dir, const std::wstring& destName, uint32_t pane, uint32_t destPane); // fileops.cpp: Copia → e Copia ←
+static bool syncCopyStart(std::vector<SyncItem> items, int same, int held, bool byContent, const std::wstring& dir, const std::wstring& destName, uint32_t pane, uint32_t destPane); // fileops.cpp: Copia → e Copia ←
 static void cmpOff();                     // compare.cpp: il confronto si spegne (anche perché il collegamento si scioglie)
 static void onCompare(struct CmpRes* r);  // compare.cpp: lo stato delle voci calcolato dal thread (WM_APP_COMPARE)
 static void onCmpDeep(struct CmpDeepRes* r, bool viewNow = true); // compare.cpp: gli esiti del lavoro lungo (contenuto, cartelle), a lotti (WM_APP_CMPDEEP)

@@ -529,14 +529,15 @@ def cartelle_contenuto():
     return base
 
 
-def prova_contenuto(p, args, per_contenuto=True):
+def prova_contenuto(p, args, per_contenuto=True, rete=False):
     """Il confronto per contenuto (impostazione confronto_contenuto=1) o per dimensione e data (predefinito) con le
     cartelle con differenze. Foto subito (le righe «in calcolo» se si fa in tempo) e dopo 3 s con i risultati; con F12
     aperto anche la riga «contenuto e cartelle». Da guardare: gli stati attesi sono in cartelle_contenuto"""
     base = cartelle_contenuto()
     Z["imposta_dati"]("confronto_contenuto=" + ("1" if per_contenuto else "0"))
-    w = due_riquadri(p, base)
-    tag = "-contenuto" if per_contenuto else "-differenze"
+    # rete: le stesse cartelle da \\localhost\C$ (SMB sul PC): per [z]f sono di rete (slowPath), come una condivisione vera
+    w = due_riquadri(p, ("\\\\localhost\\" + base[0] + "$" + base[2:]) if rete else base)
+    tag = ("-rete" if rete else "") + ("-contenuto" if per_contenuto else "-differenze")
     p.tasto(ord("C"), ALT)
     time.sleep(0.15)
     p.png(w, PNG + tag + "-subito.png")
@@ -557,10 +558,25 @@ def prova_differenze(p, args):
     return prova_contenuto(p, args, False)
 
 
+def prova_rete_contenuto(p, args):
+    """Come «contenuto», ma da una condivisione (rete): la visita dentro le cartelle parte solo per contenuto"""
+    return prova_contenuto(p, args, True, True)
+
+
+def prova_rete_differenze(p, args):
+    """Come «differenze», ma da una condivisione (rete): senza «per contenuto» le cartelle comuni dicono «non verificata»
+    subito, senza visitarle (guardia delle unità lente, DESIGN §10)"""
+    return prova_contenuto(p, args, False, True)
+
+
 def prova_contenuto_grande(p, args):
     """10.000 file da 4 KB per lato, in 20 sottocartelle, con le date diverse e due soli contenuti diversi: per contenuto
-    le 20 cartelle sono «in calcolo» e poi, a lotti, «uguale» o «con differenze»; F12 dà la riga «contenuto e cartelle»"""
+    le 20 cartelle sono «in calcolo» e poi, a lotti, «uguale» o «con differenze»; F12 dà la riga «contenuto e cartelle».
+    Con «ordina» (anche: contenuto-grande ordina) il titolo Stato si clicca subito: i lotti rifanno la vista e d07 e d17,
+    «con differenze», finiscono in cima (coordinate di una finestra a tutto schermo a 175%)"""
     base = os.path.join(TEMP, "confronto-grande-dati")
+    ordina = "ordina" in args
+    args = [a for a in args if a != "ordina"]
     n = int(args[0]) if args else 10000
     if os.path.isdir(os.path.join(base, "a")) and len(os.listdir(os.path.join(base, "a"))) == 20 + 0:
         pass
@@ -579,6 +595,10 @@ def prova_contenuto_grande(p, args):
     Z["imposta_dati"]("confronto_contenuto=1")
     w = due_riquadri(p, base)
     p.tasto(ord("C"), ALT)
+    if ordina:
+        time.sleep(0.4)
+        r = Z["W"].RECT(); Z["u"].GetWindowRect(w, Z["ctypes"].byref(r))
+        p.clic(r.left + 2412, r.top + 85)   # il titolo Stato del riquadro destro (attivo)
     time.sleep(1.0)
     p.png(w, PNG + "-grande-1s.png")
     time.sleep(6)
@@ -590,7 +610,113 @@ def prova_contenuto_grande(p, args):
     return esito("foto con 10.000 file (da guardare: " + PNG + "-grande.png)", True)
 
 
-PROVE = {"contenuto-grande": prova_contenuto_grande, "contenuto": prova_contenuto, "differenze": prova_differenze, "scorri": prova_misura_scorri, "vuote": prova_vuote, "gesti": prova_gesti, "gruppi": prova_gruppi, "stato": prova_stato, "scioglie": prova_scioglie, "menu": prova_menu, "allineate": prova_allineate, "schede": prova_schede, "misura": prova_misura,
+def prova_menu_contenuto(p, args):
+    """Il clic sulla voce «Confronta per contenuto» del menu delle schede (tasto destro sulla scheda del riquadro destro,
+    coordinate di una finestra a tutto schermo a 175%): prima senza confronto (la spunta compare e l'avviso dice che
+    deciderà dal contenuto), poi col confronto acceso (la voce si rifà da capo: copia-data.bin diventa «uguale»).
+    Le foto sono da guardare"""
+    base = cartelle_contenuto()
+    Z["imposta_dati"]("confronto_contenuto=0")
+    w = due_riquadri(p, base)
+    r = Z["W"].RECT(); Z["u"].GetWindowRect(w, Z["ctypes"].byref(r))
+    sx, sy = r.left, r.top
+    scheda = (1510, 20)             # la scheda «b» del riquadro destro
+    voce = args[0:2] if len(args) >= 2 else None
+    clic_destro(p, sx + scheda[0], sy + scheda[1])
+    p.png(w, PNG + "-menucont-aperto.png")
+    if voce:
+        p.clic(sx + int(voce[0]), sy + int(voce[1]))
+        time.sleep(0.8)
+        p.png(w, PNG + "-menucont-spento.png")
+        p.tasto(ord("C"), ALT)
+        time.sleep(2.5)
+        p.png(w, PNG + "-menucont-acceso-differenze.png")
+        clic_destro(p, sx + scheda[0], sy + scheda[1])
+        p.clic(sx + int(voce[0]), sy + int(voce[1]))   # spunta tolta: «per contenuto» spento, il confronto si rifà
+        time.sleep(2.5)
+        p.png(w, PNG + "-menucont-tolto.png")
+    return esito("foto del menu (da guardare: " + PNG + "-menucont-*.png)", True)
+
+
+def prova_copia_differenze(p, args):
+    """Copia → (Ctrl+Alt+→) con il confronto per contenuto acceso: una cartella «con differenze» (sotto-manca) o una riga
+    ancora «in calcolo» non parte, e l'avviso lo dice (prompt 148). Prima si preme subito (con il thread che legge), poi,
+    a risultati pronti, la sola cartella: le foto sono da guardare. Coordinate di una finestra a tutto schermo a 175%"""
+    CTRL = Z["CTRL"]
+    base = cartelle_contenuto()
+    Z["imposta_dati"]("confronto_contenuto=1")
+    w = due_riquadri(p, base)
+    r = Z["W"].RECT(); Z["u"].GetWindowRect(w, Z["ctypes"].byref(r))
+    sx, sy = r.left, r.top
+    p.tasto(ord("C"), ALT)
+    time.sleep(2.5)
+    p.clic(sx + 330, sy + 163)              # sotto-manca nel riquadro sinistro (con differenze)
+    time.sleep(0.4)
+    p.tasto(0x27, CTRL, ALT)                # Ctrl+Alt+→
+    time.sleep(0.5)
+    p.png(w, PNG + "-copia-cartella.png")
+    p.clic(sx + 330, sy + 215, (CTRL,))     # più contenuto.bin (diverso per contenuto): parte, e l'avviso dice che la cartella è saltata
+    time.sleep(0.3)
+    p.tasto(0x27, CTRL, ALT)
+    time.sleep(0.9)
+    p.png(w, PNG + "-copia-mista.png")
+    return esito("foto (da guardare: " + PNG + "-copia-cartella.png: avviso sulle cartelle che non si uniscono; -copia-mista.png: «1 elemento copiato…; 1 saltata»)", True)
+
+
+def prova_interrompi(p, args):
+    """Il lavoro lungo smette quando la generazione cambia (prompt 148): con 100.000 file della stessa dimensione per lato
+    (c100k, per contenuto) il thread di lettura e i suoi 7 compagni vivono per ~20 s; dopo 2 s si cambia generazione
+    (args[0]: «spegni» = Alt+C, «su» = Alt+Su, i due riquadri collegati vanno nella cartella sopra) e si contano i thread
+    del processo: devono tornare al numero di prima. Esito dai numeri"""
+    base = os.path.join(TEMP, "c100k")
+    if not os.path.isdir(os.path.join(base, "a")): return esito("mancano le cartelle " + base, False)
+    modo = args[0] if args else "spegni"
+    Z["imposta_dati"]("confronto_contenuto=1")
+    w = due_riquadri(p, base)
+    pid = Z["processi"]("z-f-dev.exe")[0]
+    import subprocess
+    def thread():
+        o = subprocess.run(["powershell", "-NoProfile", "-Command", "(Get-Process -Id %d).Threads.Count" % pid], capture_output=True, text=True)
+        return int(o.stdout.strip())
+    prima = thread()
+    p.tasto(ord("C"), ALT)
+    time.sleep(2.0)
+    durante = thread()
+    if modo == "su": p.tasto(VK_UP, ALT)
+    else: p.tasto(ord("C"), ALT)
+    time.sleep(1.5)
+    dopo = thread()
+    print("thread: prima %d · durante la lettura %d · dopo %s %d" % (prima, durante, modo, dopo))
+    p.tasto(0x7B)
+    time.sleep(0.8)
+    p.png(w, PNG + "-interrompi-f12.png")
+    p.tasto(0x7B)
+    return esito("thread dopo l'interruzione tornati a %d (prima %d, durante %d)" % (dopo, prima, durante), dopo <= prima + 1 and durante > prima + 4)
+
+
+def prova_contenuto_100k(p, args):
+    """100.000 file della stessa dimensione per lato (c100k\\a e \\b, date diverse: per contenuto sono tutti «in
+    calcolo»), senza sottocartelle: quanto costa sul thread UI preparare i lavori (F12, riga «visita»: preparazione) e
+    se l'interfaccia resta viva. Le cartelle le crea `python prove\\confronto-prova.py` no: uno script a parte
+    (n file «file-con-nome-lungo-numero-NNNNNN.dat» da 64 byte, date a+0 e b+600 s) in TEMP\\c100k"""
+    base = os.path.join(TEMP, "c100k")
+    if not os.path.isdir(os.path.join(base, "a")): return esito("mancano le cartelle " + base, False)
+    Z["imposta_dati"]("confronto_contenuto=1")
+    w = due_riquadri(p, base)
+    p.tasto(ord("C"), ALT)
+    time.sleep(0.5)
+    p.png(w, PNG + "-100k-subito.png")
+    for i in range(6):               # l'interfaccia risponde mentre il thread legge: la rotellina scorre la lista
+        p.tasto(0x22)                # Pag↓
+        time.sleep(0.5)
+    p.tasto(0x7B)
+    time.sleep(0.8)
+    p.png(w, PNG + "-100k-f12.png")
+    p.tasto(0x7B)
+    return esito("foto 100.000 file (da guardare: " + PNG + "-100k-f12.png)", True)
+
+
+PROVE = {"copia-differenze": prova_copia_differenze, "interrompi": prova_interrompi, "menu-contenuto": prova_menu_contenuto, "contenuto-100k": prova_contenuto_100k, "rete-contenuto": prova_rete_contenuto, "rete-differenze": prova_rete_differenze, "contenuto-grande": prova_contenuto_grande, "contenuto": prova_contenuto, "differenze": prova_differenze, "scorri": prova_misura_scorri, "vuote": prova_vuote, "gesti": prova_gesti, "gruppi": prova_gruppi, "stato": prova_stato, "scioglie": prova_scioglie, "menu": prova_menu, "allineate": prova_allineate, "schede": prova_schede, "misura": prova_misura,
          "misura-vista": prova_misura_vista}
 
 

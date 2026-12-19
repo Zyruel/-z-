@@ -63,9 +63,12 @@ meglio o in modo diverso) e **Correzioni** (errori sistemati). Una parte senza v
   navigazione, non ha letto. Una cartella presente da tutte e due le parti dice «in calcolo» e poi
   *uguale* o *con differenze* (un nome mancante, una dimensione o, per contenuto, un byte diversi, anche
   in una sottocartella); il filtro «Diversi» la tiene. I file solo online, gli zip e le visite oltre i tetti
-  (200.000 voci, 8 GiB letti per lato) dicono «non verificata». Misurato: 10.000 file da 4 KB per lato, uguali,
-  8,1 s su una condivisione di rete e 0,2 s in locale, 14 ms la seconda volta; una differenza in un file da
-  512 MB si trova in 6–10 ms. Copia → e Copia ← usano lo stesso criterio.
+  (200.000 voci, 8 GiB letti per lato) dicono «non verificata». Su rete e unità ottiche, senza «per
+  contenuto», le cartelle comuni dicono «non verificata» subito: non si legge niente in sottofondo che
+  l'utente non abbia chiesto. Misurato: 10.000 file da 4 KB per lato, uguali, 8,1 s su una condivisione di rete
+  e 0,2 s in locale, 14 ms la seconda volta; una differenza in un file da 512 MB si trova in 6–10 ms.
+  Copia → e Copia ← usano lo stesso criterio; una cartella «con differenze» o «non verificata» si salta e
+  l'avviso conta le saltate.
 - **Un glifo per gruppo nella barra laterale, anche a barra chiusa:** «Preferiti» ha la ☆ a
   sinistra del titolo e «Questo PC» il glifo del monitor al posto dell'icona del PC, con i nomi
   allineati. A barra chiusa, nella banda a sinistra, sotto i profili, ci sono gli stessi due glifi:

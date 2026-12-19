@@ -2207,22 +2207,37 @@ DESIGN §7, "Confrontare", e §10 per ciò che manca. Dopo `menu.cpp` (usa `colH
   gruppi di `CMP_DEEP_GROUP_N` letti insieme. Un lotto di esiti (`WM_APP_CMPDEEP`, `onCmpDeep`) parte ogni
   `CMP_DEEP_BATCH_MS` o `CMP_DEEP_BATCH_N` esiti e rifà la vista (`cmpViewApply`).
 - **Quando smette e cosa non legge:** una navigazione, una rilettura, il confronto spento o l'opzione cambiata
-  portano una generazione nuova e il thread smette da sé. Le coppie dentro uno zip e i file solo online
-  (`onlineOnly`) sono «non verificate» subito, senza leggerle. Su rete e unità ottiche la visita parte come
-  per le altre: la scelta è scritta in DESIGN §10.
+  portano una generazione nuova e il thread smette da sé (anche a finestra chiusa: `flush` dice l'esito di
+  `workPost`). Le coppie dentro uno zip e i file solo online (`onlineOnly`) sono «non verificate» subito, senza
+  leggerle; un collegamento (junction) al primo livello è «uguale» se c'è da tutte e due le parti, altrimenti
+  «con differenze», senza visita (come in `cmpTree`).
+- **La guardia di rete e ottiche** (`slowNoContent` in `cmpDeepStart`): su `slowPath` e senza «per contenuto» le
+  cartelle comuni sono «non verificate» subito, senza visita; con «per contenuto» la visita parte coi tetti.
+  *Proposta*, scritta in DESIGN §10.
+- **Il lavoro del thread UI per il secondo thread:** `cmpDeepStart` copia solo `Listing::path` e `names` dei due
+  lati e una lista di `CmpJob` (offset dei nomi, dimensioni, date); i percorsi li costruisce il thread
+  (`CmpDeepReq::pathOf`). Misurato sul thread UI, 100.000 coppie della stessa dimensione per contenuto:
+  4,9 ms (F12, riga «visita», «preparazione»; oltre `LOG_MSG` il registro dice «preparazione del lavoro
+  lungo lenta»).
 - **Il disco** (`comparefs.cpp`, mai sul thread UI): `cmpFilesEqual` confronta a blocchi di `CMP_READ_BLOCK`
-  (1 MB) e si ferma al primo diverso, senza hash (misura sotto). `cmpTree` percorre le due cartelle con
+  (1 MB) e si ferma al primo diverso, senza hash (misura sotto); `cmpReadFull` ripete `ReadFile` finché il
+  blocco è pieno o il file finisce (una lettura corta non dà un «diverso» falso). `cmpTree` percorre le due cartelle con
   `FindFirstFileExW` senza seguire i collegamenti, si ferma al primo nome mancante o diverso e legge poi i file
   della stessa dimensione dal più piccolo; i tetti sono `CMP_DIR_MAX_ENTRIES` (voci delle due parti) e
   `CMP_DIR_MAX_READ` (byte letti per lato), e oltre, o con un file illeggibile, l'esito è `CMT_OVER`.
 - **Letture insieme e esiti ricordati:** `cmpParallel` legge `CMP_READ_THREADS` coppie insieme con thread suoi
   (`CreateThread`, di sfondo, attesi prima di tornare): è un'eccezione alla regola di `workStart` perché sono
-  thread fork-join di un lavoro già su un thread, e non consegnano niente alla finestra. Gli esiti sono in
-  `g_cmpV` (chiave: i due percorsi in ordine, dimensioni e date; `CMP_VERDICT_MAX` voci, poi si svuota);
-  `runSync` toglie a fine copia le coppie che ha guardato per copiarle, perché la copia conserva la data.
+  thread fork-join di un lavoro già su un thread, e non consegnano niente alla finestra. Mentre aspetta,
+  ogni `CMP_WAIT_MS` guarda `stop()` e, se la generazione è cambiata, `CancelSynchronousIo` sui suoi thread
+  (la lettura di chi chiama non si annulla).
+- **Gli esiti ricordati:** `g_cmpV` (chiave: i due percorsi in minuscolo, in ordine, dimensioni e date;
+  `CMP_VERDICT_MAX` voci, poi si svuota); `runSync` toglie a fine copia le coppie che ha guardato per copiarle,
+  perché la copia conserva la data.
 - **La consegna:** `WM_APP_COMPARE` → `onCompare`: scarta se la generazione è vecchia, ritrova i `Listing` per
   `id` (se il riquadro ha cambiato cartella nel frattempo l'esito non vale), sposta gli stati in `Listing::cmp`,
-  le righe unite in `A.pair.cmpRows` e rifà la vista dei due riquadri (`cmpViewApply`).
+  le righe unite in `A.pair.cmpRows` e rifà la vista dei due riquadri (`cmpViewApply`). `onCmpDeep` (i lotti
+  del secondo thread) rifà la vista solo se `cmpViewUsesState()`: l'ordinamento, il gruppo o un filtro per
+  colonna del riquadro che comanda sono sullo Stato; altrimenti solo `A.dirty`.
 - **La colonna:** `COL_STATE` (`columns.cpp`): `colWanted` la mostra solo con `cmpHere()` e ignora `colOn`;
   nel menu delle colonne è spuntata e disabilitata (`fixed`), a confronto spento il clic dà un avviso. Spegnere
   il confronto (`cmpOff`, anche da `pairBreak`) libera i vettori e con `cmpFixAll` toglie ordinamento,
@@ -2234,8 +2249,8 @@ DESIGN §7, "Confrontare", e §10 per ciò che manca. Dopo `menu.cpp` (usa `colH
 - *Misurato, il contenuto* (19/12/2026, `prove\confronto-contenuto-misura.cpp`, MSVC, cache calda; F12 ha le
   righe «contenuto e cartelle» e «visita»):
   - in memoria: hash a 64 bit 14,5 GB/s, `memcmp` 24,6 GB/s;
-  - 10.000 file da 4 KB per lato, uguali, in 20 cartelle: in locale 542 ms con 1 thread, 126 ms con 4, 228 ms
-    con 8, 230 ms con 16; su rete (condivisione su questo PC) 45,6 s con 1, 8,1 s con 8, 5,1 s con 16;
+  - 10.000 file da 4 KB per lato, uguali, in 20 cartelle: in locale 542–560 ms con 1 thread, 126–132 ms con 4,
+    223–228 ms con 8, 230–250 ms con 16 (in locale 8 va più piano di 4: 8 è scelto per la rete); su rete (condivisione su questo PC) 45,6 s con 1, 8,1 s con 8, 5,1 s con 16;
   - con gli esiti ricordati 14 ms in locale e 33 ms su rete; una differenza nell'ultimo file 105–180 ms in
     locale e 3,6 s su rete; un nome mancante 5 ms;
   - file da 512 MB uguali: a blocchi 116 ms, l'hash dei due 168 ms; che differiscono al primo blocco 6–10 ms;
@@ -4307,7 +4322,7 @@ e la regola di scrittura in `.claude/rules/z-f.md`, "File di [z]f").
   Stato; il suo bit in `colonne=` non conta), `estensioni`, `anteprima`,
   `anteprima_larghezza`, `anteprima_posizione` (`destra` o `basso`), `anteprima_altezza`,
   `anteprima_vista`, `carattere_anteprima`, `anteprima_formattata`, `annulla_dopo_riavvio`,
-  `menu_completo`, `dimensione_cartelle`, `dialoghi`, `riapri_schede`, `finestre_separate`,
+  `menu_completo`, `dimensione_cartelle`, `confronto_contenuto`, `dialoghi`, `riapri_schede`, `finestre_separate`,
   `profili_apertura` (`schede` o `finestra`), `aggiornamenti`, `aggiornamenti_beta`,
   `aggiornamenti_ultimo` (e, solo in lettura, `griglia_dimensione` delle versioni fino alla
   1.0.0-beta.5).

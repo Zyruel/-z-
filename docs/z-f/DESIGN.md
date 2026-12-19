@@ -378,7 +378,8 @@ Preferiti ˅ │[←][→][↑]… › Projects [☆]│[←][→][↑] … › 
     - i filtri delle colonne sono della scheda: restano con le ricariche, l'ordinamento e il cambio
       di vista, e si tolgono cambiando cartella, come il filtro per nome (§8, Esc).
   - **Raggruppa per…** (in ogni vista): Tipo, Data modifica, Data creazione, Dimensione e, col
-    confronto acceso, Stato («Diversi», «Solo qui», «Uguali»).
+    confronto acceso, Stato («Diversi», «Solo qui», «Uguali», «In calcolo», «Non verificate»; le cartelle
+    «con differenze» stanno con «Diversi»).
     - in Questo PC solo Tipo (i tipi di unità);
     - Attributi non c'è: una voce ha più attributi, e in un gruppo deve starci una volta sola;
     - il raggruppamento è della cartella, come la vista: si ricorda per cartella (`viste.txt`), le
@@ -1467,16 +1468,22 @@ nuova: sono i riquadri affiancati (sezione 7, "Riquadri") con un legame. Il coll
     blocco diverso) e non ha collisioni; a file uguali va comunque più in fretta (116 ms contro 168 ms).
   - **Un file già letto si ricorda** per coppia (percorsi, dimensioni e date), non con un hash: è quello che
     l'hash darebbe. Dopo una copia si tolgono le coppie copiate.
-  - **Più file si leggono insieme** (`CMP_READ_THREADS`, 8): in locale oltre 4 non guadagna, su una
-    condivisione di rete 10.000 file da 4 KB passano da 45,6 s (uno alla volta) a 8,1 s (8) e 5,1 s (16).
+  - **Più file si leggono insieme** (`CMP_READ_THREADS`, 8): in locale 4 bastano (10.000 file: 560 ms uno
+    alla volta, 132 ms con 4, 223 ms con 8); 8 è scelto per la rete, dove 10.000 file da 4 KB passano da
+    45,6 s (uno alla volta) a 8,1 s (8) e 5,1 s (16).
   - **Il file si legge per intero**, anche se è grande: nessun campione (che direbbe «uguale» di due file
     diversi). Costa la lettura dei due file; la riga dice «in calcolo» finché non è pronta.
   - **La visita di una cartella ha un tetto** (`CMP_DIR_MAX_ENTRIES`, 200.000 voci delle due parti insieme,
     e `CMP_DIR_MAX_READ`, 8 GiB letti per lato, i file più piccoli per primi): oltre, lo stato è *non
     verificata* e non si finge né «uguale» né «con differenze». Motivo: tiene la memoria e il tempo di una
     sola cartella entro misure note (la visita costa circa 0,3 µs a voce in locale e 1 µs su rete).
-  - **Rete e unità ottiche** non hanno una guardia: il confronto di una cartella di rete parte da solo come
-    quello di una locale, perché è proprio lì che il contenuto serve; i file solo online e gli zip no.
+  - **Rete e unità ottiche: senza «per contenuto» non si visita niente.** Se uno dei due lati è su rete o
+    ottica (`slowPath`) e il confronto è per dimensione e data, le cartelle presenti da tutte e due le parti
+    dicono subito *non verificata*, senza lettura in sottofondo (come i totali delle cartelle, `dirsize.cpp`:
+    su quei percorsi non si legge niente che l'utente non abbia chiesto). Con «per contenuto» acceso la
+    visita parte comunque, con i tetti sopra: lì l'utente ha chiesto di leggere. *Proposta*; le strade non
+    scelte sono in `da-sistemare.md`, "Da decidere".
+  - **Mai visitati:** i file solo online, gli zip e i collegamenti (junction).
 - **Il percorso.** Il collegamento si salva (sezione 7, "Collegare"); il confronto no: dopo un riavvio, o
   riaprendo un profilo, si riaccende con Alt+C.
 - **Proposta — stati e testi.** Nel riquadro dove la voce c'è: *uguale*, *diverso*, *solo qui*; nella
@@ -1507,7 +1514,8 @@ nuova: sono i riquadri affiancati (sezione 7, "Riquadri") con un legame. Il coll
     (`CMP_COPY_MERGES_DIRS`): unirla farebbe chiedere alla shell i conflitti file per file su una riga che dice
     «uguale» (o «con differenze»: non parte neanche quella, e se è l'unica cosa selezionata l'avviso lo dice);
     il suo contenuto si guarda con il confronto delle cartelle;
-  - una coppia «in calcolo» o «non verificata» non parte: l'avviso dice di riprovare tra un momento;
+  - una riga «in calcolo» ferma l'intera copia (l'avviso dice di riprovare tra un momento: il contenuto lo sta
+    ancora leggendo un thread); una «non verificata» salta solo se stessa e l'avviso la conta tra le «saltate»;
   - il verso delle frecce segue la posizione dei riquadri (sinistra → destra, sopra → sotto) e non
     quale è attivo: la selezione di partenza è quella del riquadro da cui si parte; se lì non c'è nulla di
     selezionato l'avviso lo dice.

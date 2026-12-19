@@ -16,12 +16,18 @@ le incontra. Le idee per dopo sono in `docs/z-f/idee.md`, le piccole cose da sis
 Provato il 19/12 da Claude con messaggi alla finestra e foto (`prove\confronto-prova.py contenuto|differenze|contenuto-grande`),
 su cartelle finte: in tutte e due i modi le sottocartelle dicono «uguale» o «con differenze» come attese (data diversa,
 byte diversi, file mancante), un file riscritto sul disco si rifà da solo, 10.000 coppie di file in 20 cartelle (due
-con una differenza) in 4,4 s sul thread di sfondo, F12 e registro senza righe nuove. Resta da provare, e Claude lo può
-fare: (1) il clic sulla voce «Confronta per contenuto» del menu delle schede (provato solo con il file
-`impostazioni.txt`), con il confronto acceso e spento (avviso); (2) la navigazione durante una visita lunga: la
-generazione nuova ferma il thread (cartella grande, F12 «in calcolo» che scende a zero); (3) Copia → con la sola
-«con differenze» selezionata (avviso) e con file «in calcolo»; (4) un file solo online (OneDrive) e un `.zip` aperto:
-«non verificata»; (5) a 100% e 200%, «con differenze» sta nella colonna Stato (a 175% sta).
+con una differenza) in 4,4 s sul thread di sfondo, F12 e registro senza righe nuove. Rifatto nella revisione del
+19/12 (`prove\confronto-prova.py contenuto|differenze|contenuto-grande [ordina]|contenuto-100k|menu-contenuto|
+interrompi spegni|su|copia-differenze|rete-differenze|rete-contenuto`, foto guardate): il clic sulla voce
+«Confronta per contenuto» (spunta, avviso, il confronto si rifà, e toglierla lo rifà); la navigazione e lo
+spegnimento durante la lettura di 100.000 file fermano il thread (i thread del processo tornano a quelli di prima);
+Copia → con una cartella «con differenze» e un file diverso copia il file e dice «1 saltata»; a 100%, 175% e 200%
+«con differenze» sta nella colonna Stato; su `\\localhost\C$` senza «per contenuto» le cartelle comuni dicono «non
+verificata» subito e con «per contenuto» la visita parte; con l'ordine per Stato le cartelle con differenze salgono
+in cima mentre il thread lavora e il cursore resta dov'è; 100.000 file: preparazione sul thread UI 4,9 ms (era
+32,8 ms), registro senza righe. Resta da provare: un file solo online (OneDrive) e un `.zip` aperto, «non
+verificata» (non c'è un file online su questo PC); un rettangolo di selezione durante la visita con l'ordine per
+Stato (da-sistemare); AltGr e tastiera vera restano come prima.
 
 ## Il confronto: Copia → e Copia ← (prompt 147, z-f-dev, dicembre 2026)
 

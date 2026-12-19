@@ -199,7 +199,7 @@ static void cmpRowsDrop() {
     A.pair.cmpViewMs = 0; // F12 non mostra il tempo di una vista che non c'è più
     A.pair.cmpDeepFiles = A.pair.cmpDeepDirs = 0;
     A.pair.cmpDeepBytes = A.pair.cmpDeepEntries = 0;
-    A.pair.cmpDeepMs = 0;
+    A.pair.cmpDeepMs = A.pair.cmpDeepPrepMs = 0;
 }
 
 // Uno dei due riquadri collegati (gli id restano anche se il collegamento si è sciolto)
@@ -479,6 +479,15 @@ static void cmpViewApply() {
     A.dirty = true;
 }
 
+// L'ordine, i gruppi o un filtro del riquadro che comanda guardano lo Stato? Solo allora un cambio di stato (cmpDeepRun)
+// sposta le righe
+static bool cmpViewUsesState() {
+    int k = paneIndex(A.pair.pane[cmpLead()]);
+    if (k < 0) return false;
+    const ListPane& s = paneSt(k);
+    return s.sortCol == COL_STATE || s.groupCol == COL_STATE || s.colFilter.on(COL_STATE);
+}
+
 // Il riquadro attivo è un altro (paneActivate): se è uno dei due, ordine, gruppi e filtri sono i suoi
 static void cmpLeadChanged() {
     if (!A.pair.on || !A.pair.compare || g_inPane || g_paneOther) return;
@@ -645,13 +654,18 @@ static void cmpFixAll() {
 // è un rifacimento della vista) e smette appena la generazione di cmpLatest non è più la sua: una navigazione, la
 // rilettura di una delle due cartelle, il confronto spento o l'opzione cambiata.
 
-struct CmpJob { uint32_t row = 0; bool dir = false; std::wstring a, b; uint64_t size = 0, ma = 0, mb = 0; };
+// na e nb sono gli offset del nome nei `names` dei due lati: i percorsi interi li costruisce il thread (100.000
+// righe in calcolo: 33 ms sul thread UI, F12 «preparazione»), qui si copiano solo i numeri
+struct CmpJob { uint32_t row = 0; bool dir = false; uint32_t na = 0, nb = 0; uint64_t size = 0, ma = 0, mb = 0; };
 struct CmpDeepReq {
     HWND hwnd = nullptr;
     uint64_t gen = 0, id[2] = {};
     std::shared_ptr<volatile LONG64> latest;
     bool byContent = false;
+    std::wstring path[2];           // le due cartelle
+    std::vector<wchar_t> names[2];  // i nomi delle voci dei due lati (Listing::names), per gli offset dei lavori
     std::vector<CmpJob> jobs;
+    std::wstring pathOf(int s, uint32_t off) const { return joinPath(path[s], names[s].data() + off); }
 };
 struct CmpDeepRes {
     uint64_t gen = 0, id[2] = {};
@@ -671,7 +685,8 @@ static void cmpDeepRun(std::unique_ptr<CmpDeepReq> r) {
     CmpDeepRes tot; // i totali, copiati in ogni lotto
     std::unique_ptr<CmpDeepRes> out(new CmpDeepRes());
     double last = t0;
-    auto flush = [&] {
+    // false: la finestra non c'è più (chiusa mentre si leggeva: non alza cmpLatest), e leggere ancora non serve a nessuno
+    auto flush = [&]() -> bool {
         tot.ms = nowMs() - t0;
         out->gen = r->gen;
         out->id[0] = r->id[0];
@@ -681,16 +696,17 @@ static void cmpDeepRun(std::unique_ptr<CmpDeepReq> r) {
         out->entries = tot.entries;
         out->files = tot.files;
         out->dirs = tot.dirs;
-        workPost<WM_APP_CMPDEEP>(r->hwnd, out.release());
+        const bool ok = workPost<WM_APP_CMPDEEP>(r->hwnd, out.release());
         out.reset(new CmpDeepRes());
         last = nowMs();
+        return ok;
     };
     for (size_t i = 0; i < r->jobs.size();) {
         if (stop()) return;
         if (r->jobs[i].dir) {
             const CmpJob& j = r->jobs[i++];
             CmpTreeStats ts;
-            uint8_t t = cmpTree(io, j.a, j.b, r->byContent, stop, ts);
+            uint8_t t = cmpTree(io, r->pathOf(0, j.na), r->pathOf(1, j.nb), r->byContent, stop, ts);
             if (t == CMT_STOP) return;
             out->upd.emplace_back(j.row, t == CMT_SAME ? CMP_SAME : t == CMT_DIFF ? CMP_DIRDIFF : CMP_OVER);
             tot.entries += ts.entries;
@@ -703,10 +719,10 @@ static void cmpDeepRun(std::unique_ptr<CmpDeepReq> r) {
             while (i + n < r->jobs.size() && !r->jobs[i + n].dir && n < ui::CMP_DEEP_GROUP_N) n++;
             std::vector<uint8_t> res(n, CMR_STOP);
             std::vector<uint64_t> got(n, 0);
-            cmpParallel(n, io, [&](size_t k, CmpIo& w) {
+            cmpParallel(n, io, stop, [&](size_t k, CmpIo& w) {
                 if (stop()) return;
                 const CmpJob& j = r->jobs[i + k];
-                res[k] = cmpFilesEqual(w, j.a, j.size, j.ma, j.b, j.size, j.mb, stop, &got[k]);
+                res[k] = cmpFilesEqual(w, r->pathOf(0, j.na), j.size, j.ma, r->pathOf(1, j.nb), j.size, j.mb, stop, &got[k]);
             });
             if (stop()) return;
             for (size_t k = 0; k < n; k++) {
@@ -717,7 +733,7 @@ static void cmpDeepRun(std::unique_ptr<CmpDeepReq> r) {
             }
             i += n;
         }
-        if (out->upd.size() >= ui::CMP_DEEP_BATCH_N || nowMs() - last >= ui::CMP_DEEP_BATCH_MS) flush();
+        if ((out->upd.size() >= ui::CMP_DEEP_BATCH_N || nowMs() - last >= ui::CMP_DEEP_BATCH_MS) && !flush()) return;
     }
     flush();
 }
@@ -729,7 +745,15 @@ static void cmpDeepStart() {
     A.pair.cmpBusy = 0;
     A.pair.cmpDeepFiles = A.pair.cmpDeepDirs = 0;
     A.pair.cmpDeepBytes = A.pair.cmpDeepEntries = 0;
-    A.pair.cmpDeepMs = 0;
+    A.pair.cmpDeepMs = A.pair.cmpDeepPrepMs = 0;
+    // Quanto costa sul thread UI preparare i lavori (F12; nel registro se supera la soglia dei messaggi)
+    struct PrepTime {
+        double t0 = nowMs();
+        ~PrepTime() {
+            A.pair.cmpDeepPrepMs = nowMs() - t0;
+            if (A.pair.cmpDeepPrepMs > ui::LOG_MSG) hitchLog("confronto: preparazione del lavoro lungo lenta", (uint32_t)A.pair.cmpRows.size(), A.pair.cmpDeepPrepMs);
+        }
+    } prepTime;
     const Listing* l[2];
     for (int s = 0; s < 2; s++) {
         int k = paneIndex(A.pair.pane[s]);
@@ -740,21 +764,33 @@ static void cmpDeepStart() {
     std::vector<CmpJob> dirs;
     std::unique_ptr<CmpDeepRes> skip(new CmpDeepRes()); // le righe che non si leggono: «non verificate» subito
     const bool inZip = l[0]->zipLen || l[1]->zipLen;    // dentro uno zip il disco non ha quei percorsi
+    // Rete e unità ottiche (slowPath: solo sul thread UI, ed è questo): senza «per contenuto» una cartella non si
+    // visita dentro, come i totali delle cartelle (dirsize.cpp) che lì non partono da soli. Con «per contenuto»
+    // l'utente ha chiesto di leggere, e la visita parte coi suoi tetti
+    const bool slowNoContent = !A.cmpByContent && (slowPath(l[0]->path) || slowPath(l[1]->path));
     for (uint32_t i = 0; i < (uint32_t)A.pair.cmpRows.size(); i++) {
         const CmpRow& w = A.pair.cmpRows[i];
         if (w.stato != CMP_BUSY || w.a == CMP_NOENT || w.b == CMP_NOENT) continue;
         const Entry& x = l[0]->e[w.a];
         const Entry& y = l[1]->e[w.b];
-        // Uno zip, o un file solo online (leggerlo lo scaricherebbe: `onlineOnly`) non si legge
-        if (inZip || (!cmpIsDir(x) && (onlineOnly(x.attr) || onlineOnly(y.attr)))) {
+        // Uno zip, una cartella su un'unità lenta senza «per contenuto», o un file solo online (leggerlo lo
+        // scaricherebbe: `onlineOnly`) non si legge
+        if (inZip || (slowNoContent && cmpIsDir(x)) || onlineOnly(x.attr) || onlineOnly(y.attr)) {
             skip->upd.emplace_back(i, (uint8_t)CMP_OVER);
+            continue;
+        }
+        // Un collegamento o una junction non si segue (come dentro cmpTree): ci sono da tutte e due le parti, e basta;
+        // da una parte sola, è una differenza
+        if (cmpIsDir(x) && ((x.attr | y.attr) & FILE_ATTRIBUTE_REPARSE_POINT)) {
+            const bool both = (x.attr & y.attr & FILE_ATTRIBUTE_REPARSE_POINT) != 0;
+            skip->upd.emplace_back(i, (uint8_t)(both ? CMP_SAME : CMP_DIRDIFF));
             continue;
         }
         CmpJob j;
         j.row = i;
         j.dir = cmpIsDir(x);
-        j.a = joinPath(l[0]->path, l[0]->name(x));
-        j.b = joinPath(l[1]->path, l[1]->name(y));
+        j.na = x.nameOff;
+        j.nb = y.nameOff;
         j.size = x.size;
         j.ma = x.mtime;
         j.mb = y.mtime;
@@ -775,6 +811,10 @@ static void cmpDeepStart() {
     r->id[1] = A.pair.cmpId[1];
     r->latest = A.pair.cmpLatest;
     r->byContent = A.cmpByContent;
+    for (int s = 0; s < 2; s++) { // le liste possono essere liberate dal thread UI mentre il thread lavora: ci vanno una copia dei nomi (una memcpy) e il percorso
+        r->path[s] = l[s]->path;
+        r->names[s] = l[s]->names;
+    }
     if (workStart<cmpDeepRun>(r)) return;
     // Il thread non parte: le righe non restano "in calcolo" per sempre, sono "non verificate"
     workStartFailed(L"Impossibile leggere il contenuto per il confronto");
@@ -812,7 +852,10 @@ static void onCmpDeep(CmpDeepRes* raw, bool viewNow) {
     A.pair.cmpDeepEntries = r->entries;
     A.pair.cmpDeepFiles = r->files;
     A.pair.cmpDeepDirs = r->dirs;
-    if (!r->upd.empty() && viewNow) cmpViewApply(); // viewNow falso: lo fa chi chiama, subito dopo
+    // Un lotto rifà la vista solo se ordine, gruppi o un filtro del riquadro che comanda dipendono dallo Stato: altrimenti
+    // le righe stanno dove stavano (un rifacimento ogni 100 ms sotto un rettangolo di selezione o un trascinamento non
+    // cambia niente di ciò che l'utente ha in mano), e basta ridisegnare la colonna e la tinta. viewNow falso: lo fa chi chiama
+    if (!r->upd.empty() && viewNow && cmpViewUsesState()) cmpViewApply();
     A.dirty = true;
 }
 
@@ -960,9 +1003,9 @@ static void cmpCopyCommand(bool right) {
     if (busy) { notice(L"Il contenuto è ancora in calcolo: riprova tra un momento", true); return; }
     if (items.empty()) {
         notice(same ? (same == 1 ? L"Niente da copiare: già uguale" : L"Niente da copiare: già uguali")
-                    : held ? L"Niente da copiare: le cartelle che ci sono da tutte e due le parti non si uniscono, e il contenuto non verificato non si sostituisce"
+                    : held ? L"Niente da copiare: cartelle comuni o righe non verificate" // corto: nella barra di un riquadro stretto il testo lungo veniva tagliato
                            : std::wstring(L"Niente di selezionato nel riquadro ") + fromName, true);
         return;
     }
-    syncCopyStart(std::move(items), same, A.cmpByContent, dst->path, tabTitleFor(dst->path), A.pair.pane[from], A.pair.pane[to]);
+    syncCopyStart(std::move(items), same, held, A.cmpByContent, dst->path, tabTitleFor(dst->path), A.pair.pane[from], A.pair.pane[to]);
 }

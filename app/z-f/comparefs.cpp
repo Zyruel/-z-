@@ -21,14 +21,25 @@ static struct CmpVerdicts {
     std::unordered_map<uint64_t, uint8_t> m; // chiave: hash a 64 bit dei due percorsi, delle dimensioni e delle date
 } g_cmpV;
 
-static uint64_t cmpVerdictKey(const std::wstring& a, uint64_t sa, uint64_t ma, const std::wstring& b, uint64_t sb, uint64_t mb) {
-    if (b < a) return cmpVerdictKey(b, sb, mb, a, sa, ma); // la coppia non ha un verso: Copia ← la chiede al contrario
+static std::wstring cmpLower(const std::wstring& s) {
+    std::wstring r = s;
+    if (!r.empty()) CharLowerBuffW(&r[0], (DWORD)r.size());
+    return r;
+}
+
+// I percorsi sono in minuscolo nella chiave: il lavoro lungo apre il nome dell'altro lato, la copia (runSync) quello
+// della sorgente, e due nomi che differiscono per le maiuscole sono lo stesso file
+static uint64_t cmpVerdictKeyLow(const std::wstring& a, uint64_t sa, uint64_t ma, const std::wstring& b, uint64_t sb, uint64_t mb) {
+    if (b < a) return cmpVerdictKeyLow(b, sb, mb, a, sa, ma); // la coppia non ha un verso: Copia ← la chiede al contrario
     uint64_t h = dsHashAdd(kDsHashStart, a.data(), a.size());
     h = dsHashAdd(h, L"|", 1);
     h = dsHashAdd(h, b.data(), b.size());
     const uint64_t nums[4] = { sa, ma, sb, mb };
     h = dsHashAdd(h, (const wchar_t*)nums, 4 * sizeof(uint64_t) / sizeof(wchar_t)); // i 32 byte come 16 caratteri
     return dsHashEnd(h);
+}
+static uint64_t cmpVerdictKey(const std::wstring& a, uint64_t sa, uint64_t ma, const std::wstring& b, uint64_t sb, uint64_t mb) {
+    return cmpVerdictKeyLow(cmpLower(a), sa, ma, cmpLower(b), sb, mb);
 }
 static bool cmpVerdictGet(uint64_t key, uint8_t& v) {
     AcquireSRWLockShared(&g_cmpV.lock);
@@ -82,7 +93,7 @@ template <class Fn> static DWORD WINAPI cmpPoolProc(void* p) {
     }
     return 0;
 }
-template <class Fn> static void cmpParallel(size_t n, CmpIo& mine, Fn&& fn) {
+template <class Stop, class Fn> static void cmpParallel(size_t n, CmpIo& mine, Stop&& stop, Fn&& fn) {
     if (n == 0) return;
     CmpPool<std::remove_reference_t<Fn>> c{ &fn, n, 0 };
     HANDLE h[ui::CMP_READ_THREADS_MAX];
@@ -97,7 +108,11 @@ template <class Fn> static void cmpParallel(size_t n, CmpIo& mine, Fn&& fn) {
         fn(i, mine);
     }
     if (started) {
-        WaitForMultipleObjects((DWORD)started, h, TRUE, INFINITE);
+        // L'attesa guarda stop(): superata la generazione, una lettura rimasta appesa (una condivisione che cade) dei
+        // thread nostri si annulla (CancelSynchronousIo). La lettura di chi chiama, se è lei ad appendersi, no: dura
+        // quanto il timeout della rete, come prima
+        while (WaitForMultipleObjects((DWORD)started, h, TRUE, ui::CMP_WAIT_MS) == WAIT_TIMEOUT)
+            if (stop()) for (size_t k = 0; k < started; k++) CancelSynchronousIo(h[k]);
         for (size_t k = 0; k < started; k++) CloseHandle(h[k]);
     }
 }
@@ -106,6 +121,20 @@ enum : uint8_t { CMR_DIFF = 0, CMR_SAME, CMR_FAIL, CMR_STOP }; // esito della le
 static HANDLE cmpOpen(const std::wstring& p) {
     return CreateFileW(longPath(p).c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr,
                        OPEN_EXISTING, FILE_FLAG_SEQUENTIAL_SCAN, nullptr);
+}
+
+// Legge fino a want byte, ripetendo la lettura finché il file non finisce: su una condivisione di rete o con un filtro
+// una ReadFile può dare meno byte di quelli chiesti senza che il file sia finito, e due letture corte di misure diverse
+// non sono due file diversi. got < want solo alla fine del file; false se la lettura fallisce
+static bool cmpReadFull(HANDLE h, uint8_t* buf, DWORD want, DWORD& got) {
+    got = 0;
+    while (got < want) {
+        DWORD n = 0;
+        if (!ReadFile(h, buf + got, want - got, &n, nullptr)) return false;
+        if (n == 0) break; // fine del file
+        got += n;
+    }
+    return true;
 }
 
 // Due file della stessa dimensione (size): lo stesso contenuto? sa/ma e sb/mb sono dimensioni e date che chi chiama
@@ -130,7 +159,7 @@ static uint8_t cmpFilesEqual(CmpIo& io, const std::wstring& a, uint64_t sa, uint
     for (uint64_t left = sa; left > 0;) {
         if (stop()) { res = CMR_STOP; break; }
         DWORD want = (DWORD)std::min<uint64_t>(left, ui::CMP_READ_BLOCK), ga = 0, gb = 0;
-        if (!ReadFile(ha, pa, want, &ga, nullptr) || !ReadFile(hb, pb, want, &gb, nullptr)) { res = CMR_FAIL; break; }
+        if (!cmpReadFull(ha, pa, want, ga) || !cmpReadFull(hb, pb, want, gb)) { res = CMR_FAIL; break; }
         if (read) *read += ga;
         if (ga != gb) { res = CMR_DIFF; break; }           // uno dei due è cambiato mentre si leggeva
         if (ga == 0) { res = CMR_DIFF; break; }            // finito prima della dimensione che si sapeva: è cambiato
@@ -147,8 +176,10 @@ static uint8_t cmpFilesEqual(CmpIo& io, const std::wstring& a, uint64_t sa, uint
 
 struct CmpDirItem { std::wstring name; uint32_t attr = 0; uint64_t size = 0, mtime = 0; };
 
-// Le voci di una cartella (senza . e ..); false se non si legge
-static bool cmpDirRead(const std::wstring& path, std::vector<CmpDirItem>& out) {
+// Le voci di una cartella (senza . e ..); false se non si legge. Smette appena ne ha lette più di maxItems (chi
+// chiama conta contro il tetto e dice «oltre»): una cartella da milioni di voci non occupa la memoria per intero
+// prima di accorgersene
+static bool cmpDirRead(const std::wstring& path, std::vector<CmpDirItem>& out, size_t maxItems) {
     out.clear();
     std::wstring pat = longPath(path);
     pat += pat.back() == L'\\' ? L"*" : L"\\*";
@@ -164,16 +195,11 @@ static bool cmpDirRead(const std::wstring& path, std::vector<CmpDirItem>& out) {
         it.size = ((uint64_t)fd.nFileSizeHigh << 32) | fd.nFileSizeLow;
         it.mtime = ((uint64_t)fd.ftLastWriteTime.dwHighDateTime << 32) | fd.ftLastWriteTime.dwLowDateTime;
         out.push_back(std::move(it));
+        if (out.size() > maxItems) { FindClose(h); return true; }
     } while (FindNextFileW(h, &fd));
     DWORD err = GetLastError();
     FindClose(h);
     return err == ERROR_NO_MORE_FILES;
-}
-
-static std::wstring cmpLower(const std::wstring& s) {
-    std::wstring r = s;
-    if (!r.empty()) CharLowerBuffW(&r[0], (DWORD)r.size());
-    return r;
 }
 
 enum : uint8_t { CMT_SAME = 0, CMT_DIFF, CMT_OVER, CMT_STOP }; // esito di una visita: niente di diverso, una differenza, oltre i tetti o illeggibile, interrotta
@@ -200,7 +226,8 @@ static uint8_t cmpTree(CmpIo& io, const std::wstring& a, const std::wstring& b, 
         std::wstring rel = std::move(todo.back());
         todo.pop_back();
         std::wstring pa = rel.empty() ? a : joinPath(a, rel.c_str()), pb = rel.empty() ? b : joinPath(b, rel.c_str());
-        if (!cmpDirRead(pa, la) || !cmpDirRead(pb, lb)) { failed = true; continue; }
+        const size_t room = (size_t)(ui::CMP_DIR_MAX_ENTRIES - std::min<uint64_t>(st.entries, ui::CMP_DIR_MAX_ENTRIES)); // quanto resta dei tetti
+        if (!cmpDirRead(pa, la, room) || !cmpDirRead(pb, lb, room)) { failed = true; continue; }
         if (la.size() != lb.size()) return CMT_DIFF; // il numero di voci basta, prima di contarle contro i tetti
         st.entries += la.size() + lb.size();
         if (st.entries > ui::CMP_DIR_MAX_ENTRIES) return CMT_OVER;
@@ -217,6 +244,7 @@ static uint8_t cmpTree(CmpIo& io, const std::wstring& a, const std::wstring& b, 
             if (dx) {
                 bool rx = (x.attr & FILE_ATTRIBUTE_REPARSE_POINT) != 0, ry = (y.attr & FILE_ATTRIBUTE_REPARSE_POINT) != 0;
                 if (rx != ry) return CMT_DIFF;
+                if (onlineOnly(x.attr) || onlineOnly(y.attr)) { failed = true; continue; } // cartella solo online: elencarla la scaricherebbe
                 if (!rx) todo.push_back(rel.empty() ? x.name : joinPath(rel, x.name.c_str()));
                 continue;
             }
@@ -237,7 +265,7 @@ static uint8_t cmpTree(CmpIo& io, const std::wstring& a, const std::wstring& b, 
     std::vector<uint64_t> got(take, 0);
     volatile LONG found = 0; // una differenza trovata da un thread ferma gli altri
     auto halt = [&] { return found != 0 || stop(); };
-    cmpParallel(take, io, [&](size_t i, CmpIo& w) {
+    cmpParallel(take, io, halt, [&](size_t i, CmpIo& w) {
         if (halt()) return;
         const Pair& p = reads[i];
         res[i] = cmpFilesEqual(w, p.a, p.size, p.ma, p.b, p.size, p.mb, halt, &got[i]);

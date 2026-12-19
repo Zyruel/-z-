@@ -458,6 +458,7 @@ struct FileJob {
     uint32_t pushMark = 0;          // J_INVERT: UH.pushes alla partenza
     std::vector<SyncItem> sync;     // J_SYNC: le voci da copiare in dest
     int syncSame = 0;               // J_SYNC: le voci già uguali, non portate al lavoro (per l'avviso)
+    int syncHeld = 0;               // J_SYNC: le voci tenute fuori perché non si sa o non si unisce (cartelle comuni, non verificate): l'avviso le dice
     bool syncByContent = false;     // J_SYNC: il confronto decide "diverso" dal contenuto (cmpSameFile): lo stesso criterio al ricontrollo
     uint32_t destPane = 0;          // J_SYNC: il riquadro della cartella di destinazione
     int replaced = 0, binless = 0;  // J_SYNC: quelle sostituite, e tra queste le eliminate per sempre (senza Cestino)
@@ -1095,7 +1096,7 @@ static bool fileTransfer(bool move, const std::vector<std::wstring>& src, const 
 // Una copia del confronto alla volta per finestra (il tasto tenuto premuto la ripeterebbe); ogni finestra ha il suo
 // thread UI, quindi il contatore è suo
 static thread_local int g_syncRunning = 0;
-static bool syncCopyStart(std::vector<SyncItem> items, int same, bool byContent, const std::wstring& dir, const std::wstring& destName,
+static bool syncCopyStart(std::vector<SyncItem> items, int same, int held, bool byContent, const std::wstring& dir, const std::wstring& destName,
                           uint32_t pane, uint32_t destPane) {
     if (!oleReady()) { notice(L"Impossibile copiare in " + destName, false); return false; }
     auto j = std::make_unique<FileJob>();
@@ -1104,6 +1105,7 @@ static bool syncCopyStart(std::vector<SyncItem> items, int same, bool byContent,
     j->kind = J_SYNC;
     j->sync = std::move(items);
     j->syncSame = same;
+    j->syncHeld = held;
     j->syncByContent = byContent;
     j->dest = dir;
     j->destName = destName;
@@ -1201,6 +1203,10 @@ static void syncNotice(const FileJob* j) {
     if (j->syncSame > 0) {
         std::wstring same = std::to_wstring(j->syncSame) + (j->syncSame == 1 ? L" già uguale" : L" già uguali");
         t += t.empty() ? L"Niente da copiare: " + same : L"; " + same;
+    }
+    if (j->syncHeld > 0) { // cartelle comuni e righe non verificate: senza dirlo sembrerebbero copiate
+        std::wstring held = std::to_wstring(j->syncHeld) + (j->syncHeld == 1 ? L" saltata" : L" saltate");
+        t += t.empty() ? L"Niente da copiare: " + held : L"; " + held;
     }
     if (!j->fails.empty()) {
         t += (t.empty() ? L"" : L"; ") + j->fails[0];

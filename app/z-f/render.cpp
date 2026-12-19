@@ -477,7 +477,8 @@ static void appStatsRows(StatsRows& s, int part) {
         if (A.pair.cmpDeepMs > 0 || A.pair.cmpBusy) { // il lavoro lungo (thread): contenuto dei file e cartelle con differenze
             s.rowf(L"contenuto e cartelle", L"%.0f ms (thread) · %u file · %u cartelle · %u in calcolo", A.pair.cmpDeepMs,
                    (unsigned)A.pair.cmpDeepFiles, (unsigned)A.pair.cmpDeepDirs, (unsigned)A.pair.cmpBusy);
-            s.rowf(L"visita", L"%llu voci · %.1f MB letti", (unsigned long long)A.pair.cmpDeepEntries, (double)A.pair.cmpDeepBytes / 1048576.0);
+            s.rowf(L"visita", L"%llu voci · %.1f MB letti · preparazione %.2f ms (UI)", (unsigned long long)A.pair.cmpDeepEntries,
+                   (double)A.pair.cmpDeepBytes / 1048576.0, A.pair.cmpDeepPrepMs);
         }
     }
     if (A.cur && A.cur->path.empty()) s.rowf(L"aggiornamento automatico", L"—");
