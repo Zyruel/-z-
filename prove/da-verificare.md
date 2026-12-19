@@ -11,6 +11,20 @@ schermo (`/prove-schermo`) o con gli script. Le voci vecchie si segnano quando u
 le incontra. Le idee per dopo sono in `docs/z-f/idee.md`, le piccole cose da sistemare in
 `docs/z-f/da-sistemare.md`; le versioni vecchie sono in `build\` (`z-f-0.N.exe`).
 
+## Il confronto: le righe vuote, lo scorrimento comune e i gesti (prompt 146c, z-f-dev, dicembre 2026)
+
+Provato il 19/12 da Claude con messaggi alla finestra e foto (`prove\confronto-prova.py vuote`, `gesti`,
+`gruppi`, `scorri`, `allineate`, `schede`), con due cartelle finte da 120 nomi a posti alternati e con
+due da 100.000 voci: «manca» in grigio senza tinta, rotellina nel riquadro attivo e nell'altro, Pag↓,
+Fine e Home con le righe a paro, il clic su una riga vuota (la selezione resta), il rettangolo che parte
+da una riga vuota e scorre da solo, Ctrl+C / F6 / Ctrl+V, il trascinamento con Ctrl su una riga vuota
+dell'altro riquadro, Canc e Ctrl+Z, F2, la ricerca scrivendo, Invio su una cartella, i gruppi per Stato,
+100.000 voci per lato con F12 (frame 0,28 ms mediano, 0,56 ms al 99%). Restano: il tasto destro su una
+riga vuota (il menu deve essere quello dello spazio vuoto della lista); il tooltip e l'anteprima col
+cursore accanto a righe vuote; la finestra a 100% (da rifare con `prove\dev.bat --scala=1`, perché
+`ZF_SCALA=1` non basta); il tema chiaro; Pag↑/↓ che con righe vuote tra le voci muovono il cursore di
+una pagina di posti; il clic sul riquadro non attivo con ordini diversi (da decidere, `da-sistemare.md`).
+
 ## Il confronto: lo stato di ogni voce (prompt 145, z-f-dev, dicembre 2026)
 
 Provato il 19/12 da Claude con messaggi alla finestra, a 175%, tema scuro (`prove\confronto-prova.py stato`,

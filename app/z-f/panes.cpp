@@ -339,8 +339,10 @@ static void panesDraw(double dt, double now) {
     for (int k = 0; k < (int)A.panes.size(); k++) {
         if (k == act) continue;
         PaneOn on(k);
-        A.scrollY = approach(A.scrollY, A.scrollTarget, dt, ui::TAU_SCROLL, 0.5f);
-        clampScroll();
+        if (!cmpScrollFollow()) { // col confronto l'altro dei due ha lo scorrimento di chi comanda (DESIGN §7, "Righe allineate")
+            A.scrollY = approach(A.scrollY, A.scrollTarget, dt, ui::TAU_SCROLL, 0.5f);
+            clampScroll();
+        }
         previewSync(); // la sua lista può essere arrivata da poco (onListing nel suo PaneOn)
         paneDrawClipped(dt, now);
     }
@@ -406,6 +408,7 @@ static void paneActivate(int i) {
     dragDisarm();
     A.thumbDrag = PV.pane.thumbDrag = false;
     if (GetCapture() == A.hwnd) ReleaseCapture();
+    const int from = A.pane; // il riquadro lasciato: col confronto il cursore del nuovo va alla voce dello stesso posto
     paneEnter(i);
     A.rowFade = HoverFade();
     // Ogni riquadro visibile ha i suoi osservatori (della lista e della sua anteprima), che continuano
@@ -424,6 +427,7 @@ static void paneActivate(int i) {
     updateTitle();
     A.dirty = true;
     cmpLeadChanged(); // col confronto, ordine, gruppi e filtri delle righe unite sono ora di questo riquadro
+    cmpCursorFollow(from); // e il cursore sta sul posto dell'altro
     pairPicked(); // "Collega a…" con più di due riquadri aspettava questo
 }
 

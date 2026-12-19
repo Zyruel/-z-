@@ -67,6 +67,9 @@ static int colByKey(const std::wstring& k) { return tableColByKey(kCols, k); }
 
 // Lo stato di confronto della voce i di l (CMP_NONE finché il thread non l'ha consegnato)
 static inline uint8_t cmpOf(const Listing* l, uint32_t i) { return i < l->cmp.size() ? l->cmp[i] : (uint8_t)CMP_NONE; }
+// Il testo della riga vuota di fronte a una voce dell'altro riquadro (DESIGN §7, "Righe allineate"): sta nella
+// colonna Stato
+static const wchar_t kCmpMissText[] = L"manca";
 // Il testo della cella di Stato (DESIGN §10): vuoto finché lo stato non c'è
 static const wchar_t* cmpText(uint8_t st) {
     return st == CMP_DIFF ? L"diverso" : st == CMP_ONLY ? L"solo qui" : st == CMP_SAME ? L"uguale" : L"";

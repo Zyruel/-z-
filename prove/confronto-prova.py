@@ -7,6 +7,8 @@
 #             spariscono; riaccesa e a un cambiamento sul disco (un file nuovo in b) lo stato si rifà senza
 #             che si tocchi niente
 #   scioglie  il confronto se ne va col collegamento (Alt+L spegne tutti e due)
+#   Le altre (menu, allineate, schede, misura, misura-vista, vuote, gesti, gruppi, scorri): l'elenco PROVE in fondo,
+#   con in testa a ognuna che cosa prova e le coordinate che usa (a 175%, finestra a tutto schermo)
 # Regole di finestre-prova.py: PC fermo da 20 s, solo z-f-dev, chiusura per PID/HWND, dati salvati e rimessi.
 # A fine prova le righe nuove del registro (build\z-f-log.txt).
 import os, runpy, sys, time
@@ -18,6 +20,7 @@ Prova, Ferma, esito = Z["Prova"], Z["Ferma"], Z["esito"]
 ALT, SHIFT = Z["ALT"], Z["SHIFT"]
 VK_RETURN, VK_UP = Z["VK_RETURN"], Z["VK_UP"]
 VK_RIGHT, VK_DOWN = 0x27, 0x28
+VK_END, VK_HOME = 0x23, 0x24
 TEMP = Z["TEMP"]
 PNG = os.environ.get("ZF_PNG", os.path.join(TEMP, "confronto"))
 
@@ -295,7 +298,205 @@ def prova_misura_vista(p, args):
     return True
 
 
-PROVE = {"stato": prova_stato, "scioglie": prova_scioglie, "menu": prova_menu, "allineate": prova_allineate, "schede": prova_schede, "misura": prova_misura,
+def prova_misura_scorri(p, args):
+    """Lo scorrimento comune con 100.000 voci per lato e le righe vuote (prompt 146c): dopo Alt+C e F12, la rotellina
+    nel riquadro destro (attivo) e nel sinistro, Pag↓ ripetuto, Fine e Home. In F12 si legge il frame (mediana,
+    90%, 99%) di quello scorrimento; il registro a fine prova dà i percentili. Foto da guardare"""
+    base = os.path.join(TEMP, "confronto-100k")
+    if not os.path.isdir(os.path.join(base, "a")) or not os.path.isdir(os.path.join(base, "b")):
+        raise Ferma("mancano %s\\a e \\b (100.000 file ognuna)" % base)
+    w = due_riquadri(p, base)
+    time.sleep(4)
+    p.tasto(ord("C"), ALT)
+    time.sleep(3)
+    p.tasto(0x7B)                                # F12
+    time.sleep(1.0)
+    for i in range(10):
+        rotella_in(p, w, 0.75, 0.5, -10)         # destro, attivo
+    for i in range(10):
+        rotella_in(p, w, 0.25, 0.5, -10)         # sinistro, non attivo
+    p.png(w, PNG + "-scorri-1-rotella.png")
+    for i in range(30):
+        p.tasto(0x22)                            # Pag↓
+    time.sleep(0.8)
+    p.png(w, PNG + "-scorri-2-pagina.png")
+    p.tasto(VK_END)
+    time.sleep(1.0)
+    p.png(w, PNG + "-scorri-3-fine.png")
+    p.tasto(VK_HOME)
+    time.sleep(1.0)
+    p.png(w, PNG + "-scorri-4-inizio.png")
+    return True
+
+
+def cartelle_lunghe(n=120):
+    """base\\a e base\\b con n nomi f000…: i multipli di 3 solo in a, quelli di 3k+1 solo in b, gli altri in tutte
+    e due (uguali): righe vuote alternate nei due riquadri, abbastanza da far scorrere. Una sottocartella in
+    tutte e due. Dà base"""
+    base = os.path.join(TEMP, "confronto-lunghe")
+    t = time.time() - 86400 * 3
+    for lato in ("a", "b"):
+        d = os.path.join(base, lato)
+        if os.path.isdir(d):
+            for nome in os.listdir(d):
+                q = os.path.join(d, nome)
+                if os.path.isfile(q): os.remove(q)
+        os.makedirs(os.path.join(d, "sotto"), exist_ok=True)
+    for i in range(n):
+        nome = "f%03d.txt" % i
+        if i % 3 != 1: scrivi(os.path.join(base, "a", nome), b"x", 100 + i, t)
+        if i % 3 != 0: scrivi(os.path.join(base, "b", nome), b"x", 100 + i, t)
+    return base
+
+
+def rotella_in(p, w, fx, fy, scatti):
+    """Una rotellina (WM_MOUSEWHEEL, senza mouse vero) sul punto della finestra a frazione fx, fy della sua area
+    interna: nel riquadro sinistro fx 0.25, nel destro 0.75"""
+    r = Z["W"].RECT(); Z["u"].GetClientRect(w, Z["ctypes"].byref(r))
+    o = Z["W"].POINT(0, 0); Z["u"].ClientToScreen(w, Z["ctypes"].byref(o))
+    x, y = o.x + int(r.right * fx), o.y + int(r.bottom * fy)
+    Z["u"].PostMessageW(w, 0x020A, (Z["ctypes"].c_uint16(scatti * 120).value << 16), (y << 16) | (x & 0xFFFF))
+    time.sleep(0.8)
+
+
+def prova_vuote(p, args):
+    """Righe vuote «manca» e scorrimento comune (prompt 146c): due cartelle con nomi alternati, Alt+C, foto; la
+    rotellina nel riquadro destro (attivo) e poi nel sinistro (non attivo), Pag↓, Fine, Home. Le foto sono da
+    guardare: i due riquadri stanno sempre alla stessa riga (a 175%, come le altre prove di questo file)"""
+    base = cartelle_lunghe()
+    w = due_riquadri(p, base)
+    p.tasto(ord("C"), ALT)
+    time.sleep(1.5)
+    p.png(w, PNG + "-vuote-0.png")
+    rotella_in(p, w, 0.75, 0.5, -5)              # destro, attivo: giù di 5 scatti
+    p.png(w, PNG + "-vuote-1-rotella-destro.png")
+    rotella_in(p, w, 0.25, 0.5, -5)              # sinistro, non attivo: scorre anche lui (e l'altro con lui)
+    p.png(w, PNG + "-vuote-2-rotella-sinistro.png")
+    p.tasto(0x22)                                # Pag↓
+    time.sleep(0.8)
+    p.png(w, PNG + "-vuote-3-pagina.png")
+    p.tasto(VK_END)
+    time.sleep(0.8)
+    p.png(w, PNG + "-vuote-4-fine.png")
+    p.tasto(VK_HOME)
+    time.sleep(0.8)
+    p.png(w, PNG + "-vuote-5-inizio.png")
+    return True
+
+
+def prova_gesti(p, args):
+    """I gesti accanto alle righe vuote (prompt 146c). Coordinate di una finestra a tutto schermo a 175% (foto di
+    2552 px, senza ZF_SCALA: con ZF_SCALA=1 i clic cadono su altre righe): la riga i della lista sta a y = 111 + 26 i, il riquadro sinistro a x 300…1380, il destro
+    a x 1440…2520. Comanda il riquadro attivo: le sue voci per prime, le righe che gli mancano in fondo (le vuote
+    stanno dall'altra parte, e in coda). Le foto sono da guardare (PNG-gesti-*.png)"""
+    base = cartelle_lunghe()
+    w = due_riquadri(p, base)
+    p.tasto(ord("C"), ALT)
+    time.sleep(1.5)
+    r = Z["W"].RECT(); Z["u"].GetWindowRect(w, Z["ctypes"].byref(r))
+    sx, sy = r.left, r.top
+    riga = lambda i: sy + 111 + 26 * i
+    # 1. destro (attivo, comanda): f002 (riga 2) selezionata
+    p.clic(sx + 1480, riga(2))
+    p.png(w, PNG + "-gesti-1-destro.png")
+    # 2. Fine: l'ultima voce (f119) e sotto le righe vuote di coda; un clic su una riga vuota non toglie la selezione
+    p.tasto(VK_END)
+    time.sleep(0.8)
+    p.png(w, PNG + "-gesti-2-fine.png")
+    p.clic(sx + 2000, riga(4))
+    time.sleep(1.5)                                  # il mouse resta sulla riga vuota: niente hover né tooltip
+    p.png(w, PNG + "-gesti-3-clic-vuota.png")
+    # 3. il rettangolo parte da una riga vuota (4) e sale fino a f119 (0): la prende, come dal vuoto della lista
+    p.trascina((sx + 2000, riga(4)), (sx + 2000, riga(0)))
+    p.png(w, PNG + "-gesti-4-rettangolo.png")
+    # 4. il tasto destro su una riga vuota: il menu della cartella
+    clic_destro(p, sx + 2000, riga(4))
+    p.png(w, PNG + "-gesti-5-destro-vuota.png")
+    p.tasto(0x1B)
+    time.sleep(0.4)
+    # 5. Incolla: f001 (solo in b, riga 1) copiata dal destro e incollata nel sinistro (F6: comanda lui, le righe si
+    # riordinano e il cursore va alla voce più vicina); f001 diventa uguale
+    p.tasto(VK_HOME)
+    time.sleep(0.6)
+    p.clic(sx + 1480, riga(1))
+    p.tasto(ord("C"), Z["CTRL"])
+    p.tasto(0x75)
+    time.sleep(0.8)
+    p.png(w, PNG + "-gesti-6-f6.png")
+    p.tasto(ord("V"), Z["CTRL"])
+    time.sleep(3)
+    p.tasto(VK_HOME)
+    time.sleep(0.8)
+    p.png(w, PNG + "-gesti-7-incolla.png")
+    # 6. trascinamento con Ctrl dal sinistro (comanda): f000 (riga 1, solo in a) sull'altro riquadro, sulla riga vuota
+    # che le sta di fronte: la copia in b
+    p.clic(sx + 320, riga(1))
+    p.trascina((sx + 320, riga(1)), (sx + 2000, riga(1)), mod=(Z["CTRL"],))
+    time.sleep(3)
+    p.png(w, PNG + "-gesti-8-trascina.png")
+    # 7. Canc sulla riga 2 del sinistro (dopo l'incolla è f001: sotto, f000, f001…): nel Cestino; a destra la riga
+    # vuota; poi Ctrl+Z (il Cestino è quello vero: il file è finto, e il Ctrl+Z lo rimette)
+    p.clic(sx + 320, riga(2))
+    p.tasto(0x2E)
+    time.sleep(2.5)
+    p.png(w, PNG + "-gesti-9-canc.png")
+    p.tasto(ord("Z"), Z["CTRL"])
+    time.sleep(2.5)
+    p.png(w, PNG + "-gesti-10-annulla.png")
+    # 8. F2 sulla riga 3 del sinistro (f002): rinominata, la riga si sposta; poi Ctrl+Z
+    p.clic(sx + 320, riga(3))
+    p.tasto(0x71)
+    time.sleep(0.5)
+    p.scrivi("q")
+    p.tasto(VK_RETURN)
+    time.sleep(2.5)
+    p.png(w, PNG + "-gesti-11-rinomina.png")
+    p.tasto(ord("Z"), Z["CTRL"])
+    time.sleep(2.5)
+    # 9. scrivere "f09" filtra: le righe vuote seguono il filtro
+    p.scrivi("f09")
+    time.sleep(1.2)
+    p.png(w, PNG + "-gesti-12-ricerca.png")
+    p.tasto(0x1B)
+    time.sleep(0.6)
+    # 10. Invio su sotto (riga 0): i due riquadri entrano nella cartella
+    p.tasto(VK_HOME)
+    time.sleep(0.5)
+    p.tasto(VK_RETURN)
+    time.sleep(1.5)
+    p.png(w, PNG + "-gesti-13-invio.png")
+    return True
+
+
+def prova_gruppi(p, args):
+    """Gruppi per Stato con le righe vuote (prompt 146c): rotellina, Pag↓, Fine e Home nei gruppi. Le coordinate sono
+    quelle di prova_menu (finestra a tutto schermo a 175%, foto di 2552 px); le foto sono da guardare"""
+    base = cartelle_lunghe()
+    w = due_riquadri(p, base)
+    p.tasto(ord("C"), ALT)
+    time.sleep(1.5)
+    r = Z["W"].RECT(); Z["u"].GetWindowRect(w, Z["ctypes"].byref(r))
+    sx, sy = r.left, r.top
+    clic_destro(p, sx + 2100, sy + 85)
+    p.clic(sx + 2187, sy + 295)     # "Raggruppa per…"
+    p.clic(sx + 2153, sy + 233)     # "Stato"
+    time.sleep(1.0)
+    p.png(w, PNG + "-gruppi-0-per-stato.png")
+    rotella_in(p, w, 0.75, 0.5, -5)
+    p.png(w, PNG + "-gruppi-1-rotella.png")
+    p.tasto(0x22)
+    time.sleep(0.8)
+    p.png(w, PNG + "-gruppi-2-pagina.png")
+    p.tasto(VK_END)
+    time.sleep(0.8)
+    p.png(w, PNG + "-gruppi-3-fine.png")
+    p.tasto(VK_HOME)
+    time.sleep(0.8)
+    p.png(w, PNG + "-gruppi-4-inizio.png")
+    return True
+
+
+PROVE = {"scorri": prova_misura_scorri, "vuote": prova_vuote, "gesti": prova_gesti, "gruppi": prova_gruppi, "stato": prova_stato, "scioglie": prova_scioglie, "menu": prova_menu, "allineate": prova_allineate, "schede": prova_schede, "misura": prova_misura,
          "misura-vista": prova_misura_vista}
 
 

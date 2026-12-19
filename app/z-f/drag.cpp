@@ -898,9 +898,7 @@ static void dragTick() {
                 int dir = listView() ? (x < A.listX + A.rowH ? -1 : x >= itemsRight() - A.rowH ? 1 : 0)
                         : (y < A.listTop + A.rowH) ? -1 : (y >= A.listTop + A.listH - A.rowH) ? 1 : 0;
                 if (dir) {
-                    A.scrollTarget += dir * A.rowH * ui::DRAG_SCROLL; // stessa velocità in pixel in ogni vista
-                    clampScroll();
-                    A.scrollY = A.scrollTarget;
+                    scrollBy(dir * A.rowH * ui::DRAG_SCROLL, true); // stessa velocità in pixel in ogni vista
                     scrolled = true;
                 }
             }

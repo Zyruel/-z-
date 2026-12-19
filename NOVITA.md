@@ -37,7 +37,15 @@ meglio o in modo diverso) e **Correzioni** (errori sistemati). Una parte senza v
   riquadro attivo, e l'altro ne segue le righe (la voce che manca da una parte va in fondo; il filtro
   per testo cerca il nome da entrambi i lati; si può raggruppare e filtrare per Stato e per Tipo).
   Cambiando riquadro attivo le righe si riordinano. Con 100.000 voci per lato ricostruire la vista
-  costa da 1 a 2,5 ms. Le righe vuote «manca» si vedranno col prossimo passo.
+  costa da 1 a 2,5 ms.
+- **Le righe vuote «manca» e lo scorrimento comune:** dove una voce c'è da una parte sola, dall'altra
+  c'è una riga vuota con «manca» in grigio nella colonna Stato (senza tinta). I due riquadri
+  scorrono insieme, con la rotellina (anche sul riquadro non attivo), la barra di scorrimento, la
+  tastiera e il trascinamento al bordo, e i titoli dei gruppi stanno alla stessa altezza. Il cursore
+  salta le righe vuote; un clic su una riga vuota non fa niente (nemmeno toglie la selezione); il
+  rettangolo di selezione e il trascinamento che passano da lì si comportano come sullo spazio
+  vuoto. Passando all'altro riquadro il cursore va sulla voce della stessa riga o sulla più vicina.
+  Con 100.000 voci per lato lo scorrimento resta sotto il millisecondo per frame.
 - **Un glifo per gruppo nella barra laterale, anche a barra chiusa:** «Preferiti» ha la ☆ a
   sinistra del titolo e «Questo PC» il glifo del monitor al posto dell'icona del PC, con i nomi
   allineati. A barra chiusa, nella banda a sinistra, sotto i profili, ci sono gli stessi due glifi:

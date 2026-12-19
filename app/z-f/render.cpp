@@ -236,6 +236,17 @@ static void drawListItems(double dt, double now, bool preview, bool cursor) {
             }
         }
     } else {
+        // Col confronto le righe senza voce (la mappa dei posti): vuote, neutre, con "manca" nella colonna
+        // Stato (DESIGN §7, "Righe allineate": nessuna tinta, né selezione né hover: il mouse non le trova, itemAt). Si
+        // cercano tra i posti che si vedono, uno per uno (tableSlotItem è una ricerca binaria)
+        if (tableSlotted(A, lines()) && A.colWd[COL_STATE] > 0) {
+            int s0i, s1i;
+            tableSlotsInSpan(A, lines(), s0, s0 + viewLen(), s0i, s1i);
+            for (int s = s0i; s < s1i; s++)
+                if (tableSlotItem(A, lines(), s) < 0)
+                    drawText(colStart(COL_STATE), A.listTop + tableSlotAlong(A, lines(), s) - oy + textOff, kCmpMissText,
+                             (int)wcslen(kCmpMissText), C_FAINT, colEnd(COL_STATE));
+        }
         for (int i = first; i < last; i++) {
             float y = A.listTop + itemRect(i).y - oy;
             const Entry& e = A.cur->e[A.view[i]];
@@ -301,7 +312,7 @@ static void drawListItems(double dt, double now, bool preview, bool cursor) {
     // Barra di scorrimento: verticale a destra, in Elenco orizzontale in fondo alla lista
     tableScrollBarDraw(A, lines());
     if (A.view.empty() && A.groups.empty()) { // con i gruppi tutti chiusi restano le intestazioni
-        const wchar_t* msg = A.cur && A.cur->missing ? L"manca" : !filtering() ? L"Cartella vuota" : L"Nessun risultato per il filtro";
+        const wchar_t* msg = A.cur && A.cur->missing ? kCmpMissText : !filtering() ? L"Cartella vuota" : L"Nessun risultato per il filtro";
         drawText(iconX, A.listTop + A.rowH * 0.5f, msg, (int)wcslen(msg), C_DIM);
     }
 }

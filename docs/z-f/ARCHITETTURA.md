@@ -2192,9 +2192,7 @@ DESIGN §7, "Confrontare", e §10 per ciò che manca. Dopo `menu.cpp` (usa `colH
   (thread) + copia 2,52 ms sul thread UI (200.000 voci); nessuna riga nel registro per il confronto.
   Prove: `prove\confronto-stato-prova.cpp` (il codice vero contro una tabella hash, circa 2.200 voci casuali
   per lato, due ordini) e `prove\confronto-prova.py stato|scioglie|menu|misura`.
-- **Righe allineate: la rappresentazione** (DESIGN §10). Fatti i dati e la vista (righe unite,
-  ordine, filtro, gruppi, vista fissa); il disegno delle righe vuote, la tinta, lo scorrimento
-  comune e i gesti no.
+- **Righe allineate: la rappresentazione, il disegno e i gesti** (DESIGN §7, "Confrontare").
   - La vista di un riquadro (`TableState::view`) resta fatta solo di voci vere (indici di `Listing::e`):
     le 64 righe di 14 file di [z]f che leggono `A.view[i]` non cambiano. L'allineamento è una mappa a
     parte: per ogni indice della vista il suo *posto* (`TableState::slot`, crescente; un posto senza
@@ -2209,7 +2207,7 @@ DESIGN §7, "Confrontare", e §10 per ciò che manca. Dopo `menu.cpp` (usa `colH
     consegna con gli stati (`CmpRes`). Il riquadro attivo ordina, filtra e raggruppa le righe unite sulla
     sua `FileRows` (una voce mancante: in fondo, per nome; i filtri e i gruppi per Stato sullo stato della
     riga) e da quell'ordine ricava la vista e i posti dei due riquadri. Cambiando il riquadro attivo si
-    rifà. Lo scorrimento è uno, copiato dall'attivo all'altro.
+    rifà. Lo scorrimento è uno, quello di chi comanda (sotto).
   - **Com'è fatta.** `cmpMerge` dà anche le righe (`CmpRes::rows`, `CmpRow {a, b, stato}`, e per
     voce la sua riga, `rowOf[2]`, con `dirs` le righe che sono cartelle): `A.pair.cmpRows`,
     `cmpRowOf`, `cmpId` (il `Listing::id` di ogni lato: se una lista è stata riletta le righe non
@@ -2234,6 +2232,34 @@ DESIGN §7, "Confrontare", e §10 per ciò che manca. Dopo `menu.cpp` (usa `colH
     un avviso, `viewApply` e `onListing` usano Dettagli con `cmpHere()`, `viewRemember` salva la
     vista vera (`viewZoomOf` del disco). `cmpOff` e `pairBreak` (`cmpFixAll`) la rimettono da
     `viste.txt`: niente stato in più, niente scritture.
+  - **Le righe vuote.** `drawListItems` (`render.cpp`), in Dettagli con la mappa e la colonna Stato
+    larga, scrive «manca» (`kCmpMissText`, `columns.cpp`) in `C_FAINT` nella colonna Stato dei posti
+    senza voce che stanno nella finestra (`tableSlotsInSpan`, `tableSlotItem` < 0, `tableSlotAlong`):
+    niente tinta, niente hover. Il costo è un giro sui posti visibili. Il testo entra anche
+    nell'adattamento della larghezza di Stato (`tableColFit`, `fitTexts` in `listmouse.cpp`).
+  - **I gesti.** `itemAt(x, y, &blank)` (`app.cpp`) dice se il punto cade su un posto vuoto (dentro i
+    posti, non sotto l'ultima riga): `mqPress` (`listmouse.cpp`) allora non deseleziona e il rettangolo
+    di selezione, il trascinamento e il menu partono come dallo spazio vuoto; `cellAt` per il
+    rettangolo usa `tableSlotLower` (la prima voce con posto ≥ a quello della riga). Invio, Canc, Incolla,
+    rinomina e ricerca scrivendo lavorano sulle voci vere (`A.sel`, `A.view`) e non incontrano le righe vuote.
+  - **Scorrimento comune.** `scrollBy(d, jump)` (`app.cpp`) è l'unico modo di muovere lo scorrimento da
+    rotellina (`listWheel`) e da trascinamento al bordo (`dragTick`, `drag.cpp`): se questo riquadro non
+    comanda (`cmpScrollLead()`, `compare.cpp`: il `PaneState` di chi comanda, solo con le righe valide)
+    sposta lo scorrimento di chi comanda, altrimenti il suo. `appFrameBegin` fa muovere chi comanda; il
+    riquadro che segue copia `scrollY` e `scrollTarget` di chi comanda in `panesDraw`
+    (`cmpScrollFollow()`), senza un `approach` suo: i due stanno sempre alla stessa altezza. I posti e
+    `rowH` sono gli stessi, ma l'altezza della lista può differire (uno sopra l'altro, anteprima in basso
+    in uno solo): il massimo è quello di ognuno (chi comanda con `clampScroll`, chi segue in
+    `cmpScrollFollow`), quindi in fondo le righe possono non essere di fronte. Se chi comanda non è il riquadro attivo (3 o più riquadri) `scrollBy` non lo anima.
+  - **Il cursore passando all'altro riquadro.** `cmpCursorFollow(from)`, chiamata da `paneActivate`
+    dopo `cmpLeadChanged`: dal posto del cursore del riquadro lasciato (`slot[sel]`) cerca nel nuovo la
+    voce con quel posto o, se manca, la più vicina (a parità la successiva, `tableSlotLower`); cambia
+    solo `A.sel` e lo porta in vista, la selezione resta.
+  - *Misurato* (19/12/2026, z-f-dev MSVC, due cartelle di 100.000 voci, 110.000 righe unite, 175%,
+    rotellina in tutti e due i riquadri, Pag↓ e Fine con F12 aperto): «frame: preparazione» 0,25 ms
+    (peggiore 1,67), mediana del frame 0,28 ms e 99% 0,56 ms, «vista allineata» 1,81 ms; nessuna riga
+    lenta nel registro. Prova: `prove\confronto-prova.py vuote|gesti|gruppi|scorri` (le foto sono da
+    guardare).
   - *Misurato* (19/12/2026, z-f-dev MSVC, due cartelle di 100.000 voci, 110.000 righe unite, 175%):
     F12 «vista allineata» 1,75 ms per un cambio di ordine (Nome o Dimensione), 2,48 ms per il cambio
     del riquadro attivo e 0,94 ms per un filtro; si somma al riordino delle voci del riquadro

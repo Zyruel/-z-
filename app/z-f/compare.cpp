@@ -469,6 +469,67 @@ static void cmpLeadChanged() {
     cmpViewApply();
 }
 
+// --- scorrimento comune e cursore (DESIGN §7, "Righe allineate") ----------------------------------------------
+//
+// Con le righe allineate un posto è alla stessa altezza nei due riquadri: lo scorrimento è uno, quello del riquadro
+// che comanda (il riquadro attivo, o l'ultimo dei due che lo era), e l'altro lo prende a ogni frame. Chi scorre da
+// solo un riquadro che non comanda (rotellina, trascinamento di file) passa da scrollBy (app.cpp), che cambia quello
+// di chi comanda; tutti gli altri gesti (barra, tastiera, rettangolo, ensureVisible) agiscono nel riquadro attivo,
+// che è quello che comanda. Un posto solo per la regola: qui.
+
+// Lo stato del riquadro che comanda, se il riquadro di App è l'altro dei due e le righe valgono (le due viste sono
+// allineate, e hanno la stessa lunghezza dei contenuti); altrimenti nullptr: lo scorrimento di App è suo
+static PaneState* cmpScrollLead() {
+    if (!cmpHere()) return nullptr;
+    const int lead = cmpLead();
+    if (pairSideOf(pairHereId()) == lead) return nullptr;
+    const int ka = paneIndex(A.pair.pane[0]), kb = paneIndex(A.pair.pane[1]);
+    if (!cmpRowsValid(ka, kb)) return nullptr;
+    return &paneSt(lead ? kb : ka);
+}
+
+// Il riquadro di App prende lo scorrimento di chi comanda (true se lo ha preso: niente animazione sua)
+static bool cmpScrollFollow() {
+    const PaneState* s = cmpScrollLead();
+    if (!s) return false;
+    A.scrollY = s->scrollY;
+    A.scrollTarget = s->scrollTarget;
+    clampScroll();
+    // L'altezza della lista può non essere la stessa nei due riquadri (uno sopra l'altro, o con l'anteprima in
+    // basso in uno solo): chi segue si ferma al suo scorrimento massimo e in fondo le righe possono non essere di
+    // fronte, ma nessuna riga di chi comanda diventa irraggiungibile
+    return true;
+}
+
+// Il riquadro attivo era from, ed è uno dei due: il suo cursore va alla voce dello stesso posto di quello che aveva
+// l'altro, o se lì manca (riga vuota) alla voce più vicina, la successiva se a pari distanza (DESIGN §7, "Righe allineate").
+// Dopo cmpLeadChanged: le viste sono già nell'ordine del riquadro nuovo, quindi i posti sono quelli di adesso. La
+// selezione resta com'è: si sposta solo il cursore
+static void cmpCursorFollow(int from) {
+    if (!cmpHere() || from < 0 || from >= (int)A.panes.size() || from == A.pane || A.view.empty()) return;
+    if (pairSideOf(A.panes[(size_t)from].id) != 1 - pairSideOf(pairHereId())) return;
+    if (!cmpRowsValid(paneIndex(A.pair.pane[0]), paneIndex(A.pair.pane[1]))) return;
+    const PaneState& o = paneSt(from);
+    if (o.sel < 0 || o.sel >= (int)o.view.size()) return;
+    const bool oSlotted = tableSlotted(o, lines()), aSlotted = tableSlotted(A, lines());
+    const int slot = oSlotted ? (int)o.slot[(size_t)o.sel] : o.sel; // senza la mappa il posto è l'indice
+    const int n = (int)A.view.size();
+    int vi;
+    if (!aSlotted) {
+        vi = std::min(slot, n - 1);
+    } else {
+        const int next = tableSlotLower(A, slot); // la prima voce con posto >= slot
+        const int prev = next - 1;
+        if (next < n && (int)A.slot[(size_t)next] == slot) vi = next;
+        else if (prev < 0) vi = next;
+        else if (next >= n) vi = prev;
+        else vi = (int)A.slot[(size_t)next] - slot <= slot - (int)A.slot[(size_t)prev] ? next : prev;
+    }
+    A.sel = std::max(0, std::min(vi, n - 1));
+    ensureVisible();
+    A.dirty = true;
+}
+
 // Una lista riletta (listReload) nasce senza stato: fino al nuovo risultato porta quello della lista che
 // sostituisce, voce per voce per nome (le due letture hanno le voci nello stesso ordine: si cerca solo poco
 // più avanti, come remapByName). Una voce cambiata tiene lo stato di prima per qualche frame, finché non

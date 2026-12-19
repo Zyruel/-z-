@@ -1037,7 +1037,8 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         // lo fa saltare lì. A destra delle voci il clic non va oltre, anche fuori dalla barra
         if (tableScrollBarDown(A, lines(), x, y) || x >= itemsRight()) return 0;
         if (!A.cur || y >= A.listTop + A.listH) return 0;
-        int r = itemAt(x, y);
+        bool blank;
+        int r = itemAt(x, y, &blank);
         bool shift = (wp & MK_SHIFT) != 0, ctrl = (wp & MK_CONTROL) != 0;
         // Da icona o nome di una voce già selezionata si trascinano i file (il clic
         // vale al rilascio, così si può trascinare tutta la selezione); da ogni altro punto, nome
@@ -1059,7 +1060,7 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         int gp = r < 0 ? groupHeadAt(x, y) : -1;
         A.groupPressed = gp >= 0;
         if (gp >= 0) { A.groupPressV = A.groups[gp].v; A.groupPressPath = A.cur->path; A.groupPressCol = A.groupCol; }
-        mqPress(x, y, r, shift, ctrl);
+        mqPress(x, y, r, shift, ctrl, blank);
         return 0;
     }
     case WM_MBUTTONDOWN: { // clic centrale: cartella in nuova scheda, scheda chiusa

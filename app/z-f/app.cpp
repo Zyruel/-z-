@@ -366,11 +366,26 @@ static int groupAtLen(float a) { return tableGroupAtLen(A, a); }
 static float itemAlong(int vi) { return tableItemAlong(A, lines(), vi); }
 static float maxScroll() { return tableMaxScroll(A, lines()); }
 static void clampScroll() { tableClampScroll(A, lines()); }
+// Lo scorrimento della lista di App cambia di d (pixel lungo l'asse, col segno); jump: senza animazione. Col
+// confronto acceso lo scorrimento è uno, di chi comanda (DESIGN §7, "Righe allineate"): in un riquadro che non
+// comanda il cambio va a quello che comanda, e questo lo segue subito (cmpScrollFollow, compare.cpp). Lo usano la
+// rotellina e il trascinamento al bordo, che possono agire su un riquadro non attivo
+static void scrollBy(float d, bool jump) {
+    if (PaneState* lead = cmpScrollLead()) {
+        lead->scrollTarget = std::max(lead->scrollTarget + d, 0.0f); // il massimo lo mette chi comanda (clampScroll a ogni frame): la sua lista può essere più alta o più bassa di questa
+        // Chi comanda non è il riquadro attivo (3 o più riquadri): nessuno chiede i frame della sua animazione
+        if (jump || paneActiveId() != A.pair.pane[A.pair.lead]) lead->scrollY = lead->scrollTarget;
+        cmpScrollFollow();
+        return;
+    }
+    A.scrollTarget += d;
+    clampScroll();
+    if (jump) A.scrollY = A.scrollTarget;
+}
 // Rotellina sulla lista di App (anche l'anteprima nel suo PaneScope), con lo scorrimento morbido.
 // Icone: una riga di voci a scatto; Elenco: una colonna (scorre in orizzontale)
 static void listWheel(float lines) {
-    A.scrollTarget -= lines * (gridView() ? A.cellH : listView() ? A.cellW : A.rowH * ui::WHEEL_LINES);
-    clampScroll();
+    scrollBy(-lines * (gridView() ? A.cellH : listView() ? A.cellW : A.rowH * ui::WHEEL_LINES), false);
     A.dirty = true;
 }
 
@@ -417,8 +432,10 @@ static CellParts gridParts(int vi) {
     return { { tx, b.y + pad, A.thumbPx, A.thumbPx }, { b.x + px(ui::GAP_S), ny, b.w - px(ui::GAP_S) * 2, b.y + b.h - pad - ny } };
 }
 
-// Voce sotto il punto (coordinate della finestra), -1 se nessuna
-static int itemAt(int x, int y) {
+// Voce sotto il punto (coordinate della finestra), -1 se nessuna. blank: il punto sta su una riga vuota del
+// confronto (la riga "manca", DESIGN §7, "Righe allineate"): per i gesti un clic lì non fa niente, nemmeno toglie la selezione
+static int itemAt(int x, int y, bool* blank = nullptr) {
+    if (blank) *blank = false;
     if (y < A.listTop || y >= A.listTop + A.listH || x < A.listX || x >= itemsRight()) return -1;
     float ox, oy;
     scrollOffset(ox, oy);
@@ -439,7 +456,9 @@ static int itemAt(int x, int y) {
     if (line < 0 || k < 0 || k >= A.perLine) return -1;
     if (tableSlotted(A, lines())) { // il confronto: la linea è un posto, che può essere una riga vuota (nessuna voce)
         if (grp && line >= (int)grp->slots) return -1;
-        return tableSlotItem(A, lines(), (grp ? (int)grp->slot0 : 0) + line);
+        int vi = tableSlotItem(A, lines(), (grp ? (int)grp->slot0 : 0) + line);
+        if (vi < 0 && blank) *blank = line < (grp ? (int)grp->slots : (int)A.slots); // un posto senza voce, non lo spazio sotto l'ultimo
+        return vi;
     }
     int i = line * A.perLine + k;
     return i < n ? first + i : -1;

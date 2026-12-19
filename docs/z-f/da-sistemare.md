@@ -17,8 +17,20 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
 - [ ] **Il confronto: il clic su un riquadro non attivo cade su un'altra voce se l'ordine cambia** (prompt 146b, 19/12,
   dubbio). Attivare l'altro riquadro rifà le righe nel suo ordine (`cmpLeadChanged`, prima che il clic sia letto): con
   ordini diversi la riga cliccata è un'altra voce. Due strade: il primo clic su un riquadro non attivo fa solo da
-  attivazione, oppure la voce si calcola prima del riordino e si seleziona quella. Da decidere insieme al cursore
-  dell'altro riquadro (146c).
+  attivazione, oppure la voce si calcola prima del riordino e si seleziona quella. Il cursore dell'altro riquadro
+  (prompt 146c) è fatto (`cmpCursorFollow`, in `paneActivate`); come si comporta il clic, con quel cursore, non è
+  stato provato: da vedere prima di decidere.
+- [ ] **Il confronto: il tasto destro su una riga vuota «manca»** (prompt 146c, 19/12, dubbio). Oggi apre il menu
+  dello spazio vuoto della lista (Incolla, Nuova cartella…) e non cambia la selezione (`itemAt` dà -1, `menu.cpp`).
+  Due strade: lasciarlo così (come il rettangolo e il trascinamento, che partono «come dallo spazio vuoto»), oppure
+  nessun menu. Da scrivere in DESIGN §7, "Righe allineate", dopo la scelta.
+- [ ] **Il confronto con una cartella mancante dice «manca» due volte** (prompt 146c, 19/12, dubbio). Una cartella
+  che dall'altra parte non c'è mostra il messaggio «manca» nella colonna Nome (`render.cpp`) e, per ogni voce
+  dell'altro lato, la riga vuota con «manca» nella colonna Stato. Due strade: tenere il messaggio (dice che è la
+  cartella a mancare) o toglierlo col confronto acceso (lo dicono già le righe).
+- [ ] **`C_FAINT` per «manca»** (prompt 146c, 19/12, dubbio). `docs/core/DESIGN.md` §2 dice che `C_FAINT` non va
+  per un testo che porta un'informazione; «manca» la ripete l'altro lato («solo qui»), ma l'uso non è nell'elenco
+  del DESIGN comune. Due strade: aggiungere l'uso alla riga di `C_FAINT` (su `dev-core`), oppure usare `C_DIM`.
 - [ ] **`z-f-crash.txt` tiene solo l'ultimo crash e non dice quando** (prompt 140, 19/12, dubbio). 
   `crashFilter` (`app/z-f/main.cpp:12`) lo apre con `CREATE_ALWAYS`: ogni crash cancella quello di
   prima, e il file ha solo codice, indirizzo e modulo, senza data, PID né versione. In `build\` del
@@ -71,13 +83,29 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
 
 ## Da correggere
 
-- [ ] **Il confronto, la vista allineata: tre cose per il 146c** (prompt 146b, 19/12, sicuro):
-  - il riquadro che segue ha nell'intestazione i segni di ordine e filtro *suoi* (per esempio «Dimensione ↓»)
-    mentre le righe seguono chi comanda: mostrare i segni di chi comanda (`tableHeadDraw`);
+- [ ] **Il confronto, la vista allineata: tre cose del riquadro che segue** (prompt 146b e 146c, 19/12, sicuro):
+  - il riquadro che segue ha nell'intestazione i segni di ordine e filtro *suoi* (per esempio «Dimensione ↓»,
+    visto nella foto `allineate-filtro`) mentre le righe seguono chi comanda: mostrare i segni di chi comanda
+    (`tableHeadDraw`);
   - un clic su un titolo di gruppo del riquadro che segue cambia il suo `groupClosed`, che la vista allineata
     ignora: il gruppo deve chiudersi in chi comanda (e quindi nei due);
-  - lo scorrimento non è comune (è del 146c): finché non lo è, il riquadro che non ha il cursore può mostrare
-    righe diverse da quelle di fronte.
+  - il titolo di un gruppo raggruppato per Stato nel riquadro che segue non ha il nome (si legge «· 40» e non
+    «Solo qui · 40»; foto `gruppi-4-inizio`, prompt 146c): il nome del valore si ricava dalle voci del
+    riquadro, e nel riquadro che segue il gruppo è fatto di posti senza voce.
+- [ ] **Il confronto, il cursore che segue il cambio di riquadro: tre nit** (prompt 146c, 19/12;
+  `cmpCursorFollow`, `app/z-f/compare.cpp`):
+  - la distanza è solo sul posto: con un posto vuoto in fondo a un gruppo, a parità vince la voce successiva anche se
+    è nel gruppo dopo (oltre l'intestazione); preferire una voce vicina dello stesso gruppo;
+  - si muove solo `A.sel`, non `A.anchor`: Maiusc+freccia subito dopo il cambio di riquadro seleziona dall'ancora
+    vecchia al cursore spostato;
+  - la ricerca della voce più vicina è scritta a mano sul vettore dei posti: spostarla nel motore come
+    `tableSlotNearest` (`core/table-rows.cpp`, su `dev-core`, con CLAUDE.md), usando anche `tableSlotOf`/`tableSlotItem`
+    (e `cellAt` in `listmouse.cpp` ha un caso simile).
+- [ ] **`prove\confronto-prova.py`: coordinate fisse e `rotella_in`** (prompt 146c, 19/12, dubbio). Le prove `gesti` e
+  `gruppi` hanno le coordinate di una finestra a tutto schermo a 175% e non controllano la scala: con un'altra i
+  clic cadono su altre righe e la prova passa lo stesso (le foto sono da guardare); mettere un `Ferma` se la scala
+  o la finestra non sono quelle. `rotella_in` è `Prova.rotella` (`finestre-prova.py`, comune con [z]t) con un punto
+  scelto: dare a `Prova.rotella` due parametri `fx, fy` nei due repository.
 - [ ] **`prove\confronto-prova.py`: `porta_davanti` va portata in `Prova.davanti`** (prompt 146b, 19/12, sicuro).
   Con il PC fermo da ore Windows non lascia attivare la finestra di prova col solo Alt (`Prova.davanti`, in
   `prove\finestre-prova.py`, che deve restare uguale in [z]f e [z]t): la funzione locale (`AttachThreadInput` e
