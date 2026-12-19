@@ -1,7 +1,7 @@
 // Misura a parte della ricerca di "Vai a" (goto.cpp) nel caso peggiore, con il codice vero: la unity
 // build intera di [z]f senza wWinMain (ZF_NO_MAIN, come tabella-misura.cpp) e `gotoSearchFuzzy` di
-// goto.cpp, che gira sullo stato della finestra (GT) riempito qui con le cartelle da cercare. Fino al
-// 19/12/2026 il file ne copiava le funzioni (del 26/11) e misurava l'algoritmo di allora.
+// goto.cpp, che gira sullo stato della finestra (GT) riempito qui con le cartelle da cercare (quelle vere
+// le legge `readSubfolders`, con le nascoste, come la lettura dell'app).
 // Domanda: ogni cartella che arriva dal thread rifà tutta la ricerca (onGotoDir → gotoSearch):
 // conviene raggrupparle?
 //  - sintetico: 30 cartelle attive con 3000 sottocartelle ciascuna (DIR_MAX), 90.000 nomi;
@@ -18,6 +18,9 @@
 // finire in build\z-f-log.txt:
 //   mkdir -p build/misura && cp build/vai-a-misura.exe build/misura/ && build/misura/vai-a-misura.exe
 // Prima e dopo un cambio a goto.cpp: l'exe di prima in build/misura/vai-a-misura-prima.exe.
+// Il rumore di questo PC è a due livelli: lo stesso exe dà 0,35 o 0,7 ms nel caso reale (24 cartelle, 3337
+// nomi) da una esecuzione all'altra, e un exe contro l'altro si confronta solo con più esecuzioni di ognuno
+// (19/12/2026: la copia del 26/11 e il codice vero davano entrambi 0,35 e 0,7 ms, in esecuzioni diverse).
 #define ZF_NO_MAIN
 #include "../app/z-f/z-f.cpp"
 #include <cstdio>
@@ -25,17 +28,19 @@
 
 static std::vector<GoActive> g_vmAll; // le cartelle da cercare, nell'ordine in cui "arrivano"
 
-// Una cartella con queste sottocartelle, come la lascia onGotoDir: piegate, al massimo DIR_MAX
-static void vmAddDir(const std::wstring& path, std::vector<std::wstring> names) {
+// Una cartella con queste sottocartelle, come la lascia onGotoDir: piegate, al massimo DIR_MAX; hidden
+// (come lo dà readSubfolders) vuoto: nessuna nascosta
+static void vmAddDir(const std::wstring& path, std::vector<std::wstring> names, std::vector<uint8_t> hidden = {}) {
     GoDir d;
     d.path = path;
     foldText(path, d.fold);
     if ((int)names.size() > gotolim::DIR_MAX) names.resize(gotolim::DIR_MAX);
-    for (std::wstring& n : names) {
+    hidden.resize(names.size(), 0);
+    for (size_t i = 0; i < names.size(); i++) {
         d.folds.emplace_back();
-        foldText(n, d.folds.back());
-        d.hidden.push_back(0);
-        d.names.push_back(std::move(n));
+        foldText(names[i], d.folds.back());
+        d.hidden.push_back(hidden[i]);
+        d.names.push_back(std::move(names[i]));
     }
     d.ok = true;
     GT.dirs.push_back(std::move(d));
@@ -45,21 +50,6 @@ static void vmAddDir(const std::wstring& path, std::vector<std::wstring> names) 
 static void vmClear() {
     GT.dirs.clear();
     g_vmAll.clear();
-}
-
-static std::vector<std::wstring> vmSubfolders(const std::wstring& path) {
-    std::vector<std::wstring> v;
-    WIN32_FIND_DATAW fd;
-    std::wstring pat = path + (path.back() == L'\\' ? L"*" : L"\\*");
-    HANDLE h = FindFirstFileExW(pat.c_str(), FindExInfoBasic, &fd, FindExSearchLimitToDirectories, nullptr, FIND_FIRST_EX_LARGE_FETCH);
-    if (h == INVALID_HANDLE_VALUE) return v;
-    do {
-        if (!(fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)) continue;
-        if (!wcscmp(fd.cFileName, L".") || !wcscmp(fd.cFileName, L"..")) continue;
-        v.push_back(fd.cFileName);
-    } while (FindNextFileW(h, &fd));
-    FindClose(h);
-    return v;
 }
 
 static std::vector<std::wstring> vmReadLines(const wchar_t* file, size_t max) {
@@ -141,7 +131,7 @@ int main() {
     std::mt19937 rng(7);
     for (int d = 0; d < 30; d++) {
         std::vector<std::wstring> names;
-        for (int i = 0; i < 3000; i++) {
+        for (int i = 0; i < gotolim::DIR_MAX; i++) {
             std::wstring n = words[rng() % 24];
             n += L' ';
             n += words[rng() % 24];
@@ -156,7 +146,12 @@ int main() {
     vmClear();
     std::vector<std::wstring> paths = vmReadLines(L"preferiti.txt", 1000);
     for (const std::wstring& p : vmReadLines(L"recenti.txt", 20)) paths.push_back(p); // già in ordine di rango
-    for (const std::wstring& p : paths) vmAddDir(p, vmSubfolders(p));
+    for (const std::wstring& p : paths) {
+        std::vector<std::wstring> names;
+        std::vector<uint8_t> hidden;
+        readSubfolders(p, names, hidden); // una cartella che non si legge resta senza voci
+        vmAddDir(p, std::move(names), std::move(hidden));
+    }
     vmRun(L"reale (preferiti e 20 recenti di questo PC)", queries);
     // L'uscita senza distruttori: lo stato della finestra è del thread e il runtime lo distruggerebbe
     // in un ordine che [z]f non prevede (come tabella-misura.cpp)

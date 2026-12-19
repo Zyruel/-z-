@@ -40,12 +40,11 @@ releases_write(root, releases)
 print("releases.json:", [r["tag_name"] for r in releases], flush=True)
 
 def handle(c):
-    # Chiusura con SO_LINGER (il close() aspetta, fino a 10 s, che la risposta sia partita) e non con
-    # shutdown(SHUT_WR) subito dopo sendall e un recv fino alla chiusura del client, come fino al 19/12/2026:
-    # su questo PC, con un corpo da 650 KB su loopback, WinHTTP dava il 12030 (connessione azzerata) in
-    # QueryDataAvailable una volta su cinque (19–26 giri su 100 con shutdown, 0 su 100 con SO_LINGER o con
-    # un'attesa di 0,2 s prima del close; prove\winhttp-giri.cpp, prompt 152). Con un corpo piccolo
-    # quasi mai: 1 su 300 (il caso «server» di aggiornamento-cartella.py falliva 4 e 3 volte su 30)
+    # Chiusura con SO_LINGER: il close() aspetta (fino a 10 s) che la risposta sia partita e confermata. Con
+    # shutdown(SHUT_WR) subito dopo sendall e un recv fino alla chiusura del client, su loopback e con un corpo
+    # da 650 KB (l'exe di prova) WinHTTP dava il 12030 (connessione azzerata) in QueryDataAvailable una volta su
+    # cinque o sei; con SO_LINGER mai in 100 giri (prove\winhttp-giri.cpp: stesso client, stesso corpo). Con un
+    # corpo piccolo la chiusura di prima quasi non falliva (1 su 300)
     try:
         c.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, struct.pack("hh", 1, 10))
         req = b""

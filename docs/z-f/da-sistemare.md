@@ -29,8 +29,10 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
   del prompt 152, 19/12, sicuro sul fatto). Il cursore di prima si ricorda per voce e per `Listing::id`
   (`dragCursorTo`, `drag.cpp`): una ricarica della stessa cartella col tasto premuto (un download in corso, il
   watch) crea un `Listing` nuovo e Esc non rimette niente; il rettangolo (`mqReload`) invece continua e rimette
-  tutto per nome. Il DESIGN §7 lo dice («se la cartella non è stata ricaricata»). Due strade: lasciare così
-  (la ricarica col tasto premuto è rara) oppure ricordare il nome della voce e ritrovarlo con `remapByName`.
+  per nome la selezione e l'ancora, mentre il suo cursore resta alla stessa posizione della vista (`MQ.sel`).
+  Il DESIGN §7 lo dice («se la cartella non è stata ricaricata»). Due strade: lasciare così (la ricarica col
+  tasto premuto è rara) oppure ricordare il nome della voce e ritrovarlo nella vista, come `listReload` col
+  cursore (`curEntry`); la voce «`DD.deferRow` dopo una ricarica» in «Da correggere» è lo stesso lavoro.
 - [ ] **Il tasto Windows da solo annulla la conferma sul posto della tendina dei profili** (controllo del prompt 152,
   19/12, dubbio; `confirmKey`, `core/draw.cpp`, è del motore: `dev-core`). Con `keyIsModifier` del motore in
   `onKey` (152, punto 2) `profKeys` è falso per Win come per Maiusc, Ctrl e Alt, e `confirmKey` annulla «Elimina?» per
@@ -97,6 +99,14 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
 
 ## Da correggere
 
+- [ ] **`DD.deferRow` dopo una ricarica: il rilascio porta il cursore su un'altra voce** (revisione del prompt 152,
+  19/12, sicuro dal codice, non provato). Premuto su una voce già selezionata, `DD.deferRow` è un indice di vista
+  (`input.cpp`, `WM_LBUTTONDOWN`) che vale al rilascio (`dragRelease`: `moveCursorTo(r)`). Una ricarica della
+  stessa cartella col tasto premuto (un file arrivato da fuori, un download in corso) rifà `A.view` e
+  `listReload` ritrova per nome cursore, ancora e destinazione di un collegamento (`linkEntry`), ma non
+  `deferRow`. Scenario: premere su `b.txt` (indice 4), un file nuovo ordinato prima arriva, rilasciare: il
+  cursore va sulla voce che ora ha l'indice 4, non su `b.txt`. Strada: tenere la voce (`A.view[r]`) invece
+  dell'indice, come `curBefore`, e ritrovarla con `viewIndexOf` al rilascio.
 - [ ] **Il confronto, la vista allineata: tre cose del riquadro che segue** (prompt 146b e 146c, 19/12, sicuro):
   - il riquadro che segue ha nell'intestazione i segni di ordine e filtro *suoi* (per esempio «Dimensione ↓»,
     visto nella foto `allineate-filtro`) mentre le righe seguono chi comanda: mostrare i segni di chi comanda

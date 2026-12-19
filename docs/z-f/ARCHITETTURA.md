@@ -558,8 +558,8 @@ avviso e F12: se un file di `core/` usa qualcosa di [z]f, non compila.
     schermata di `griglia-prova.py` ora è fatta di cartelle), WinSxS e `C:\` (conta delle dimensioni, 6 s e
     14,4 s), la memoria a [z]f ridotto a icona, le misure di F12 dell'anteprima di immagini e testo in
     finestra, i 15 minuti a riposo (qui 3).
-  - **`vai-a-misura.cpp` misura il codice vero:** la unity build con `ZF_NO_MAIN` e `gotoSearchFuzzy`
-    sullo stato `GT`; solo la ricerca per cartelle, non il resto di `gotoSearch`.
+  - **`vai-a-misura.cpp` misura il codice vero:** la unity build con `ZF_NO_MAIN` e
+    `gotoSearchFuzzy` sullo stato `GT`; solo la ricerca per cartelle, non il resto di `gotoSearch`.
 
 ## Avvio, finestra e rendering
 
@@ -2068,6 +2068,10 @@ Ogni riquadro ha i suoi osservatori e le sue miniature, anche se non è quello a
   ignorano tutto tranne Esc. Il rilascio non fa niente se un menu, "Vai a", le opzioni o F12 sono
   aperti sotto, e `tabDragCommit` controlla `paneTreeCanSplit` prima di `tabTake`: la scheda non
   esce se la divisione non può riuscire.
+- **Esc su un file premuto:** `dragCursorTo` ricorda il cursore di prima (la voce e il
+  `Listing::id`: `DragState::curBefore`, `curBeforeList`), `dragCursorRestore` lo rimette, da
+  `dragCancelArmed` e da `pressCancel` durante l'estrazione da uno zip (`zipDragCancel` non lo
+  tocca). Una ricarica della cartella intanto cambia l'id: il cursore resta sulla voce premuta.
 - **Selezioni col mouse come gesti:** la selezione del testo dell'anteprima (`PV.selDrag`), la barra
   di una tabella Markdown (`PV.barDrag`) e la selezione in una casella (`g_fieldDrag`) sono in
   `gestureBusy`, e la rotellina vi resta inibita (non è l'eccezione del rettangolo). Il destro

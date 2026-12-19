@@ -62,7 +62,8 @@ struct DragState {
     int deferRow = -1;          // clic su una voce già selezionata: vale al rilascio, se non si trascina
     bool deferToggle = false;   // …ed era un Ctrl+clic
     // Il cursore di prima della pressione (la voce, non l'indice: una vista che cambia lo sposta) e il
-    // Listing::id in cui era: Esc lo rimette (dragCancelArmed). -1: non c'era, o la pressione non l'ha mosso
+    // Listing::id in cui era: Esc lo rimette (dragCursorRestore, da dragCancelArmed e, durante l'estrazione da
+    // uno zip, da pressCancel). -1: non c'era, o la pressione non l'ha mosso
     int curBefore = -1;
     uint64_t curBeforeList = 0;
     uint64_t zipWait = 0;       // trascinamento da uno zip: estrazione in corso col tasto premuto (zipout.cpp)
