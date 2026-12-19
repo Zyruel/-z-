@@ -1,5 +1,5 @@
 # 152 · Correzioni di [z]f: Esc e cursore, tasto Windows, due prove
-Stato: pronto · Dopo: 150 · In parallelo con: — · Esecuzione: Sonnet, sforzo alto · Ramo: dev-zf, in `-z-\.claude\worktrees\z-f`
+Stato: pronto · Dopo: — (il 150 è chiuso) · In parallelo con: — · Esecuzione: Sonnet, sforzo alto · Ramo: dev-zf, in `-z-\.claude\worktrees\z-f`
 
 ## Obiettivo
 Quattro voci di `da-sistemare.md` corrette: Esc sul trascinamento armato rimette il cursore, [z]f usa la lista dei
@@ -19,8 +19,9 @@ include il codice vero con `ZF_NO_MAIN`), `prove\aggiornamenti-prova.py`, `core/
 1. Esc (deciso, sotto): `dragCancelArmed` rimette anche il cursore di prima, come `mqCancel` (`A.sel = r` alla pressione:
    salvare il valore di prima insieme alla selezione). Prova con la finestra: premere su una voce già selezionata,
    Esc, controllare cursore e selezione; DESIGN §7 «Rettangolo» lo dice.
-2. Win: `keyIsModifier` esce da `app.h` e si usa quello del motore (150); il commento di `input.cpp:262` («quelli che
-   menuKey salta: non keyIsModifier») si toglie.
+2. Win: `keyIsModifier` esce da `app.h` e si usa quello del motore (150, `core/base.h`, stessa firma: finché
+   non si toglie da `app.h` l'unione di `dev-core` non compila, «ridefinizione»); il commento di `input.cpp:262`
+   («quelli che menuKey salta: non keyIsModifier») si toglie, e `modifier` lì diventa `keyIsModifier(vk)`.
 3. `prove\vai-a-misura.cpp`: includere `goto.cpp` vero (unity build con `ZF_NO_MAIN`, come `tabella-misura.cpp`) invece
    della copia del 26/11; se non si può senza trascinarsi mezza app, toglierlo e lasciare il confronto con F12 in
    `/prova`. Una delle due, con la misura prima e dopo.
@@ -29,7 +30,11 @@ include il codice vero con `ZF_NO_MAIN`), `prove\aggiornamenti-prova.py`, `core/
    close) o il tentativo (`UPD_TRIES`) o l'avvio; correggere la prova (attesa che il server risponda davvero) e, se è
    il tentativo, scrivere cosa vede un utente. Un esito «NO» di quel caso non vale finché non è stabile in 10 giri.
 5. Togliere da `da-sistemare.md` la voce della skill `/controllo` (fatta il 19/12 su `dev`: `trayThread` tra i thread
-   che vivono quanto qualcosa, le attese di `trayStop` e `trayQuit` tra le eccezioni).
+   che vivono quanto qualcosa, le attese di `trayStop` e `trayQuit` tra le eccezioni), e quella del DESIGN comune
+   che non nomina i glifi dei gruppi (fatta nel 150: è solo nella copia di `dev-zf`, quella di `dev-core` non l'ha).
+   Poi, dal 150: `sidebarLayout` rifà da sé l'hover di ⚙ dall'ultimo punto di `sidebarOptionsHover`: guardare se
+   la riga di `hoverFollowList` (`input.cpp`, `GetCursorPos`) che fa lo stesso per ⚙ serve ancora (resta se
+   copre il mouse fermo con un menu aperto, dove l'app non chiama `sidebarOptionsHover`); una cosa in un posto solo.
 6. ARCHITETTURA, NOVITA (Correzioni), zero avvisi MSVC e zig, `/controllo`, `/zw:close`.
 
 ## Fuori dal compito

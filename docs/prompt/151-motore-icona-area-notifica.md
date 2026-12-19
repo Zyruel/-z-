@@ -1,5 +1,5 @@
 # 151 · Correzioni del motore: l'icona nell'area di notifica
-Stato: pronto · Dopo: 150 · In parallelo con: — · Esecuzione: Sonnet, sforzo alto · Ramo: dev-core, in `-z-\.claude\worktrees\core`
+Stato: pronto · Dopo: — (il 150 è chiuso) · In parallelo con: — · Esecuzione: Sonnet, sforzo alto · Ramo: dev-core, in `-z-\.claude\worktrees\core`
 
 ## Obiettivo
 Le correzioni di `core/tray.cpp` rimaste dal controllo del prompt 134, più il tasto Menu che evidenzia la prima voce.
