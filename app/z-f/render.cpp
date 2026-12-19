@@ -293,7 +293,7 @@ static void drawListItems(double dt, double now, bool preview, bool cursor) {
     // Barra di scorrimento: verticale a destra, in Elenco orizzontale in fondo alla lista
     tableScrollBarDraw(A, lines());
     if (A.view.empty() && A.groups.empty()) { // con i gruppi tutti chiusi restano le intestazioni
-        const wchar_t* msg = !filtering() ? L"Cartella vuota" : L"Nessun risultato per il filtro";
+        const wchar_t* msg = A.cur && A.cur->missing ? L"manca" : !filtering() ? L"Cartella vuota" : L"Nessun risultato per il filtro";
         drawText(iconX, A.listTop + A.rowH * 0.5f, msg, (int)wcslen(msg), C_DIM);
     }
 }

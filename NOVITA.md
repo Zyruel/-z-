@@ -17,6 +17,12 @@ meglio o in modo diverso) e **Correzioni** (errori sistemati). Una parte senza v
 
 ### Novità
 
+- **Due riquadri collegati navigano insieme (Alt+L, o «Collega a…» nel menu delle schede):**
+  doppio clic su una cartella, Indietro, Avanti e Su in un riquadro portano l'altro alla stessa
+  cartella; se dall'altra parte non c'è, il riquadro mostra «manca». Uscire dalla cartella di partenza,
+  chiudere uno dei due riquadri o cambiare scheda scioglie il collegamento con un avviso; lo stesso
+  comando lo toglie. Il collegamento torna con i profili, il riavvio e le schede riaperte. È la prima
+  fase del confronto tra cartelle.
 - **Un glifo per gruppo nella barra laterale, anche a barra chiusa:** «Preferiti» ha la ☆ a
   sinistra del titolo e «Questo PC» il glifo del monitor al posto dell'icona del PC, con i nomi
   allineati. A barra chiusa, nella banda a sinistra, sotto i profili, ci sono gli stessi due glifi:

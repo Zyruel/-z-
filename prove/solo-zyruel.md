@@ -63,6 +63,20 @@ passata sola, con `prove\dev.bat` e una cartella di prova (`prove/cartella.sh`).
   si legge intera e va a capo bene.
 - [ ] (Zyruel) [da «Il launcher nel menu a comparsa del motore (prompt 127)»] A 175%: il menu del launcher (col processo solo menu e con [z]f acceso) si apre nel punto del clic, con le icone dei preferiti nitide e il corpo del testo come una finestra.
 
+## Riquadri collegati (prompt 144, z-f-dev, dicembre 2026)
+
+Provato il 19/12 da Claude con messaggi alla finestra e finestre vere (`prove\riquadri-prova.py
+collegati`, `collegati-manca`, `collegati-profilo`, `collegati-scelta`), a 100%. Restano:
+
+- [ ] (Zyruel) Col mouse vero, con tre riquadri: Alt+L e un clic sul contenuto di un altro riquadro lo
+  collega; un clic fuori dall'avviso (dopo 2,5 s) è solo un clic; lo stesso comando scollega.
+- [ ] (Zyruel) A 175%: l'avviso «Riquadri collegati: navigano insieme» e «Riquadri scollegati: …» si leggono
+  nella barra del riquadro (in un riquadro stretto con l'anteprima aperta il testo si tronca, come per
+  ogni avviso); la parola «manca» in un elenco vuoto è al suo posto.
+- [ ] (Zyruel) Il doppio clic su una cartella in un riquadro porta l'altro nella stessa cartella senza
+  scatti, e Alt+← / Alt+→ / Alt+↑ fanno lo stesso; la voce «Collega a…» del menu delle schede ha la
+  spunta finché i riquadri sono collegati.
+
 ## ⚙ in basso, ▯ per primo e la banda (prompt 117, z-f-dev, dicembre 2026)
 
 - [ ] (Zyruel) Il pallino di una versione nuova pronta su ⚙, in fondo alla barra laterale e nella

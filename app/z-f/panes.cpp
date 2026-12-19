@@ -423,22 +423,26 @@ static void paneActivate(int i) {
     clampScroll();
     updateTitle();
     A.dirty = true;
+    pairPicked(); // "Collega a…" con più di due riquadri aspettava questo
 }
 
 static bool paneClickActivate(int x, int y) {
     if (A.panes.size() < 2) return false;
     int k = paneAt(x, y);
-    if (k < 0 || k == A.pane) return false;
+    if (k < 0) return false;
+    if (k == A.pane) { pairPickCancel(); return false; } // "Collega a…" aspettava un altro riquadro: il clic su quello di partenza la annulla
     paneActivate(k);
     return k == A.pane;
 }
 
+// Un comando che vuole più riquadri, con un riquadro solo: un tasto senza effetto lo dice (DESIGN §7, "Avvisi")
+static void paneOnlyOneNotice() {
+    notice(L"Un riquadro solo: " + shortcutsOf(M_SPLIT_RIGHT) + L" o " + shortcutsOf(M_SPLIT_DOWN) + L" lo dividono", true);
+}
+
 // F6, Maiusc+F6: il riquadro dopo (o prima) nell'ordine in cui si leggono, in giro
 static void paneNext(int dir) {
-    if (A.paneTree.empty()) { // un tasto senza effetto lo dice (DESIGN §7, "Avvisi")
-        notice(L"Un riquadro solo: " + shortcutsOf(M_SPLIT_RIGHT) + L" o " + shortcutsOf(M_SPLIT_DOWN) + L" lo dividono", true);
-        return;
-    }
+    if (A.paneTree.empty()) { paneOnlyOneNotice(); return; }
     std::vector<uint32_t> ids;
     paneLeaves(0, ids);
     int n = (int)ids.size(), at = 0;
@@ -592,6 +596,7 @@ static bool paneClose(uint32_t id) {
         A.panes.erase(A.panes.begin() + k);
         if (A.pane > k) A.pane--;
     }
+    pairCheck(); // uno dei due collegati si è chiuso: l'avviso va a quello che resta
     layout();
     sessionTouch();
     A.dirty = true;
@@ -646,9 +651,19 @@ static void panesRestore(const SavedLayout& L, int how) {
     double t0 = nowMs();
     const SavedPane& me = L.panes[(size_t)L.active];
     if (how != PR_APPLY && !me.prev.empty()) panePrevApply(A, me.prev);
+    // I due riquadri collegati riaprono la cartella salvata anche se dall'altra parte non c'è più ("manca",
+    // come l'ultima volta): senza, il ripiego sulla cartella utente la porta fuori dalla radice e il
+    // collegamento si scioglie con un avviso che non dice il vero (pairRestore lo riprende dopo)
+    const int np = (int)L.panes.size();
+    auto linked = [&](size_t i) {
+        return how != PR_ADD && L.pair.a >= 1 && L.pair.b >= 1 && L.pair.a <= np && L.pair.b <= np && L.pair.a != L.pair.b &&
+               ((int)i == L.pair.a - 1 || (int)i == L.pair.b - 1);
+    };
+    if (linked((size_t)L.active)) g_pairFollow++;
     if (how == PR_REPLACE) tabsRestore(me.tabs, me.active, true);
     else if (how == PR_ADD) tabsRestore(me.tabs, me.active, false);
     else tabsReplace(me.tabs, me.active);
+    if (linked((size_t)L.active)) g_pairFollow--;
     if (L.panes.size() < 2 || L.tree.empty() || A.panes.size() != 1) return;
     std::vector<uint32_t> ids(L.panes.size(), 0);
     ids[(size_t)L.active] = A.panes[(size_t)A.pane].id;
@@ -677,9 +692,12 @@ static void panesRestore(const SavedLayout& L, int how) {
         int k = paneIndex(ids[i]);
         if (k < 0) continue;
         PaneOn on(k);
+        if (linked(i)) g_pairFollow++;
         tabsRestore(L.panes[i].tabs, L.panes[i].active, true);
+        if (linked(i)) g_pairFollow--;
     }
     layout();
+    if (how != PR_ADD) pairRestore(L, ids); // con PR_ADD la scheda attiva non è quella salvata: il collegamento non si rifà
     sessionTouch();
     A.dirty = true;
     hitchLog("riquadri: riaperti", (unsigned)L.panes.size(), nowMs() - t0); // raro (avvio, profilo): sempre nel registro, come "profilo: finestre raccolte"

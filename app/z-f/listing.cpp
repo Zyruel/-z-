@@ -36,6 +36,9 @@ struct Listing {
     bool                  isDrives = false;
     uint32_t              zipLen = 0;   // dentro uno zip: lunghezza del percorso dell'archivio in path (zip.cpp)
     bool                  refresh = false; // ricarica automatica: conserva selezione, scroll e filtro
+    // La cartella non c'è (lettura lenient, ListRequest): l'elenco è vuoto, senza errore, e la lista dice
+    // "manca". Nessun osservatore: si rilegge con F5 e dopo ogni operazione, dove la cartella può comparire
+    bool                  missing = false;
     // Data di modifica della cartella all'inizio della lettura (la voce "."): l'osservatore che parte
     // dopo la confronta con la sua (watch.cpp, WATCH_MISSED). 0: nessuna (radice di un'unità, zip)
     uint64_t              dirTime = 0;
@@ -219,7 +222,9 @@ static std::wstring longPath(const std::wstring& p) {
 static bool zipSplit(const std::wstring& path, size_t& alen); // zip.cpp
 static void zipList(Listing* l, size_t alen);                 // zip.cpp
 
-struct ListRequest { HWND hwnd; uint64_t gen; std::wstring path; int sortCol; bool sortDesc; bool refresh; };
+// lenient: la cartella che non c'è non è un errore ma un elenco vuoto con Listing::missing (la chiede il
+// collegamento dei riquadri, pair.cpp: dall'altro lato la cartella può mancare)
+struct ListRequest { HWND hwnd; uint64_t gen; std::wstring path; int sortCol; bool sortDesc; bool refresh; bool lenient = false; };
 
 static void addEntry(Listing* l, const wchar_t* name, uint32_t len, uint32_t attr, uint64_t size, uint64_t mtime,
                      uint64_t ctime = 0) {
@@ -310,6 +315,15 @@ static void listRun(std::unique_ptr<ListRequest> r) {
         l->e.reserve(1 << 10);
         enumFindFirst(l, longPath(r->path));
         linksFind(l); // con le destinazioni già lette: in una ricarica la colonna non lampeggia
+    }
+    if (r->lenient && (l->err == ERROR_PATH_NOT_FOUND || l->err == ERROR_FILE_NOT_FOUND || l->err == ERROR_DIRECTORY ||
+                       l->err == ERROR_INVALID_NAME)) { // c'è un file al posto della cartella (ERROR_DIRECTORY): manca anche lei
+        l->err = 0;
+        l->missing = true;
+        l->e.clear();
+        l->names.clear();
+        l->lnk.clear();
+        l->lnkTo.clear();
     }
     l->enumMs = nowMs() - t0;
 

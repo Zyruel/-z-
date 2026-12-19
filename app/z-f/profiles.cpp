@@ -49,7 +49,7 @@ static uint32_t g_profWrittenGen = 0; // le modifiche comprese nell'ultimo testo
 // Le righe di una finestra di un profilo (come in schede.txt, tabs.cpp): l'anteprima (panePrevLine,
 // le chiavi di impostazioni.txt), le schede e, con più riquadri, l'albero e i blocchi
 static bool profTabLine(const std::wstring& l) { return !l.compare(0, 7, L"attiva=") || !l.compare(0, 7, L"scheda="); }
-static bool profPaneLine(const std::wstring& l) { return !l.compare(0, 9, L"riquadri=") || !l.compare(0, 9, L"riquadro=") || !l.compare(0, 16, L"riquadro_attivo="); }
+static bool profPaneLine(const std::wstring& l) { return !l.compare(0, 9, L"riquadri=") || !l.compare(0, 9, L"riquadro=") || !l.compare(0, 16, L"riquadro_attivo=") || !l.compare(0, 10, L"collegati="); }
 static bool profWinLine(const std::wstring& l) { return !l.compare(0, 9, L"finestra="); }
 
 // Le finestre di un profilo: le righe di ognuna e il suo posto ("" se non c'è: un profilo di prima,

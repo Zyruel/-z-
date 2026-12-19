@@ -147,6 +147,19 @@ Preferiti ˅ │[←][→][↑]… › Projects [☆]│[←][→][↑] … › 
   divisioni. Il nuovo apre la stessa cartella con la stessa voce, eredita le scelte dell'anteprima e
   diventa attivo. Se una metà scenderebbe sotto `PANE_MIN_W` × `PANE_MIN_H`, non si divide e un
   avviso (informazione) lo dice.
+- **Collegare:** "Collega a…" (Alt+L), nel menu delle schede dopo le due divisioni, lega il riquadro
+  attivo a un altro: doppio clic su una cartella, Indietro, Avanti e Su di uno portano l'altro alla
+  cartella corrispondente (lo stesso percorso relativo alla radice, cioè la cartella di ognuno
+  quando li si è collegati). Con due soli riquadri collega subito; con più di due un avviso chiede il
+  clic sul riquadro da collegare (Esc, o il passare dell'avviso, annulla). Una sola coppia per
+  finestra. Lo stesso comando scollega; la voce ha la spunta finché il riquadro è collegato.
+- **Quando si scioglie:** con un avviso (informazione) e basta, quando si esce dalla radice (sopra,
+  un'altra unità, un preferito, un percorso scritto), quando si chiude uno dei due riquadri (l'avviso
+  va a quello che resta) e quando in uno dei due cambia la scheda attiva; il comando lo ricrea. Se
+  l'uscita è dovuta a una cartella sparita, il suo avviso resta e lo scioglimento gli si accoda.
+  Se la cartella corrispondente dall'altra parte non c'è, il riquadro mostra l'elenco vuoto con la
+  dicitura "manca" e il collegamento resta; Questo PC non si collega. Si salva con i riquadri (profili,
+  riavvio, schede riaperte).
 - **Composizione:** ogni riquadro ha fila di schede, riga del percorso, lista, anteprima e barra in
   fondo; la barra laterale è una, a sinistra, dalla barra del titolo al fondo: la riga del percorso di
   ogni riquadro, anche del primo, comincia al suo bordo (a `paneX`), come la lista. – □ × stanno alla
@@ -1346,8 +1359,8 @@ Un elemento previsto si descrive qui prima di costruirlo, poi passa nella sezion
 
 Due riquadri si **collegano**: navigano insieme, e sopra si può accendere il **confronto**, che mette
 le loro voci a paro e dice di ognuna se è uguale, diversa o c'è da una parte sola. Non è una vista
-nuova: sono i riquadri affiancati (sezione 7, "Riquadri") con un legame. Ciò che non è ancora deciso
-è segnato *Proposta*.
+nuova: sono i riquadri affiancati (sezione 7, "Riquadri") con un legame. Il collegamento c'è già
+(sezione 7, "Collegare"); il confronto no. Ciò che non è ancora deciso è segnato *Proposta*.
 
 ```
  A: Progetti\src                    │ B: Backup\src
@@ -1367,21 +1380,13 @@ nuova: sono i riquadri affiancati (sezione 7, "Riquadri") con un legame. Ciò ch
 - **Due interruttori.** *Navigazione collegata*, da sola: doppio clic, Indietro, Avanti e Su di un
   riquadro portano l'altro alla cartella corrispondente; le liste restano normali (senza righe vuote,
   senza scorrimento agganciato). *Confronto*, sopra il primo: righe allineate, stati, scorrimento e
-  cursore insieme. *Proposta:* posto e aspetto dei due interruttori (la pillola `drawSwitch` o voci
-  del menu delle schede): ancora da decidere.
-- **Come si collega.** Un comando sul riquadro attivo lo collega a un altro: con due soli riquadri
-  subito, con più di due si sceglie l'altro con un clic. Una sola coppia per finestra. *Proposta:* lo
-  stesso comando scollega; chiudere uno dei due riquadri scioglie il collegamento, e l'avviso va al
-  riquadro che resta (§7, "Avvisi dei riquadri").
-- **Uscire dalla cartella di partenza.** Sopra la radice del collegamento (anche con Su), su
-  un'altra unità, con un preferito o un percorso digitato il collegamento si scioglie con `notice()` e
-  basta; il comando lo ricrea dalle cartelle aperte. *Proposta:* il collegamento riguarda la scheda
-  attiva dei due riquadri; cambiare scheda o aprirne un'altra in uno dei due lo scioglie allo stesso
-  modo.
-- **Cartella mancante.** Il collegamento resta. Con la sola navigazione collegata il riquadro senza la
-  cartella mostra un elenco vuoto con la dicitura "manca"; con il confronto le voci dell'altro lato
-  sono "solo qui", ognuna con di fronte una riga "manca". Se la cartella compare (o la crea Copia →)
-  l'elenco si riempie.
+  cursore insieme. La navigazione collegata ha la voce "Collega a…" nel menu delle schede;
+  *Proposta:* posto e aspetto dell'interruttore del confronto (la pillola `drawSwitch` o una voce
+  del menu): ancora da decidere.
+- **Come si collega, uscire dalla cartella di partenza, cartella mancante.** Fatti, descritti in
+  sezione 7, "Collegare". Col confronto le voci dell'altro lato di una cartella mancante sono "solo
+  qui", ognuna con di fronte una riga "manca"; se la cartella compare (o la crea Copia →) l'elenco si
+  riempie.
 - **Stato di una voce.** Una colonna **Stato** in Dettagli (ordinamento, gruppi e filtro "solo
   differenze" dai menu delle colonne) e una **tinta** leggera sulla riga, con colori di `theme.h`.
   *Proposta:* la tinta copre tutta la riga, anche le righe "manca"; in Elenco e Icone il confronto
@@ -1391,10 +1396,8 @@ nuova: sono i riquadri affiancati (sezione 7, "Riquadri") con un legame. Ciò ch
   i file. L'altra scelta: *per contenuto* (hash). *Proposta:* per contenuto, diverso se la dimensione
   cambia o l'hash differisce, la data non conta; l'hash si calcola su un thread e la riga dice "in
   calcolo" finché non è pronto; l'opzione sta nel menu del comando Confronta, dopo la prima versione.
-- **Proposta — il percorso.** Le radici sono le due cartelle dei riquadri quando si collega; ogni
-  navigazione che resta sotto la radice porta l'altro lato allo stesso percorso relativo. Lo stato
-  del collegamento (riquadri per id, radici, interruttori) si salva nei profili e al riavvio come
-  l'albero dei riquadri.
+- **Il percorso.** Fatto per il collegamento (sezione 7, "Collegare"). *Proposta:* l'interruttore del
+  confronto si salva con le radici, nei profili e al riavvio.
 - **Proposta — stati e testi.** Nel riquadro dove la voce c'è: *uguale*, *diverso*, *solo qui*; nella
   riga vuota dell'altro: *manca*. Una cartella presente da tutte e due le parti è *uguale* per nome:
   se contiene differenze lo dice solo "con differenze" (sotto). Una cartella e un file con lo stesso

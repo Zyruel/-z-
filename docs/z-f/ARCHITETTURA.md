@@ -422,6 +422,7 @@ avviso e F12: se un file di `core/` usa qualcosa di [z]f, non compila.
 | `tooltip.cpp` | tooltip di [z]f: che cosa c'è sotto il mouse (`tipTarget`), contenuto (`tipBuild`), informazioni lette su un thread (anche per l'anteprima) |
 | `preview.cpp` | pannello di anteprima: immagini (WIC), testo (con la selezione e la copia), testo formattato (JSON, XML, Markdown letto, anche lui con la selezione), cartelle come seconda lista (`ListPane`), informazioni; lettura e decodifica su un thread |
 | `panes.cpp` | riquadri della finestra: il riquadro attivo nei campi di `App`, gli altri nella loro `Pane`; `PaneOn` per renderne attivo un altro per un momento, la consegna dei risultati al riquadro che li ha chiesti, la ricostruzione dei riquadri salvati (`panesRestore`) |
+| `pair.cpp` | due riquadri collegati che navigano insieme (`PairState` in `A.pair`): il comando `M_PAIR`, il seguito dell'altro riquadro (`pairNavigated`, da `onListing`), lo scioglimento con l'avviso (`pairCheck`, `pairBreak`), la riga `collegati=` di `schede.txt` (`pairText`, `pairRestore`); dopo `panes.cpp` |
 | `thumbs.cpp` | vista a icone: miniature (cache di Windows, WIC, shell, icone) su thread, atlante sulla GPU, per la lista e l'anteprima (`ThClient`); zoom e vista per cartella (`viste.txt`) |
 | `options.cpp` | pannello delle opzioni, tabella delle scorciatoie (`kShortcuts`, anche per i menu; al motore con `appShortcuts`), versione, il pulsante dell'aggiornamento (`updAction`), le impostazioni da un'altra finestra per [z]f (`appSettingsOtherBefore`, `appSettingsOther`) |
 | `runcmd.cpp` | file e comandi scritti in "Vai a": cosa si esegue e con quali parametri (`runAnalyze`, solo su un thread; provato da `prove\vai-a-esegue-prova.cpp`) |
@@ -2094,6 +2095,44 @@ Ogni riquadro ha i suoi osservatori e le sue miniature, anche se non è quello a
 sempre lascia intatte le circa 4000 righe scritte con `A.` (circa 1550 a campi di `ListPane`, 310
 alla navigazione, 170 alle schede; un puntatore al riquadro attivo in ogni accesso ne avrebbe
 cambiate circa 1900), e uno scambio costa qualche spostamento di vettori.
+
+### Riquadri collegati (`pair.cpp`)
+
+DESIGN §7, "Collegare". Il nome non è `link`: in [z]f i collegamenti sono i `.lnk`.
+
+- **Stato:** `A.pair` (`PairState`, `app.h`): i due riquadri per `Pane::id`, la scheda attiva di
+  ciascuno (`TabState::id`), le due radici, `following[k]` (la lettura in corso del riquadro k l'ha
+  chiesta il collegamento, non l'utente) e la scelta in corso del riquadro da collegare. Una coppia
+  per finestra.
+- **Il seguito:** `onListing` chiama `pairNavigated` quando una cartella è arrivata, quindi vale per
+  doppio clic, Indietro, Avanti, Su, un percorso scritto e un preferito. Se la cartella è dentro la
+  radice, l'altro riquadro riceve `navigate` (in un `PaneOn`, con `PairFollow`: `g_pairFollow` spegne
+  `pairNavStart` e rende la lettura "lenient"); altrimenti `pairBreak`. Niente disco sul thread UI:
+  `pairTarget` è solo testo, la lettura è quella di sempre, su un thread con la sua generazione.
+- **Niente rimbalzo:** l'altro riquadro, arrivato dove doveva, trova il primo già lì (`samePath`). Se sta
+  leggendo una cartella che ha chiesto l'utente non gliela si porta via; una chiesta dal collegamento
+  si sostituisce.
+- **Cartella mancante:** `ListRequest::lenient` fa diventare "non c'è" (percorso, file o nome non
+  validi) un `Listing::missing` con elenco vuoto; `render.cpp` scrive "manca", `onListing` non
+  avvia l'osservatore né registra il recente, e `requestRefresh` (F5, o la notifica che arriva dal
+  padre) rilegge con lo stesso permesso, così l'elenco si riempie quando la cartella compare.
+- **Quando si scioglie:** `pairCheck` (da `tabActivate`, `tabClose`, `paneClose` e `tabDragEnd`)
+  controlla che i due riquadri ci siano e che la scheda attiva sia quella di quando si è collegato.
+- **Salvare e riaprire:** una riga `collegati=<n>|<m>|<radice>|<radice>` in `schede.txt`, in
+  `riavvio-<pid>.txt` e nei profili (`profPaneLine` la accetta), con i due riquadri come numero
+  d'ordine tra le foglie (da 1, come `riquadro=`); `layoutParse` la mette in `SavedLayout::pair` e
+  `panesRestore` chiama `pairRestore`, che lega solo se la scheda attiva di ognuno sta dentro la sua
+  radice. Un file di prima non ha la riga e un riquadro solo non la scrive. I due riquadri riaprono
+  la cartella salvata dentro un `PairFollow` (`panesRestore`): se dall'altra parte non c'è più, resta
+  "manca" invece del ripiego sulla cartella utente, che li porterebbe fuori dalla radice.
+- **La scelta con più di due riquadri:** `pairPicking` vale finché dura l'avviso (`pickUntil`,
+  `NOTICE_INFO`); `paneActivate` chiama `pairPicked`, quindi vale il clic come F6; Esc, per ultimo
+  nella catena di `onKey`, la annulla.
+- *Misurato* (19/12/2026, z-f-dev MSVC, 100%, cartelle di prova): nessuna riga nuova nel registro
+  (nessun `hitchLog` oltre le soglie); `pairNavigated`, `pairCheck` e `pairTarget` sono confronti e
+  concatenazioni di stringhe sul thread UI, senza disco. L'altro riquadro si apre come per
+  un doppio clic: la lettura è quella di `navigate`, già in F12 ("lettura cartella"). Prove: `prove\riquadri-prova.py
+  collegati`, `collegati-manca`, `collegati-profilo`, `collegati-scelta`.
 
 ## Icone
 

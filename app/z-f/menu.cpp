@@ -177,6 +177,8 @@ static void menuOpenTab(float cx, float cy, int i) {
     menuSep();
     menuAdd(L"Dividi a destra", M_SPLIT_RIGHT); // il riquadro attivo, sulla stessa cartella (DESIGN §7)
     menuAdd(L"Dividi in basso", M_SPLIT_DOWN);
+    menuAdd(L"Collega a…", M_PAIR); // il riquadro attivo e un altro navigano insieme; la spunta dice che lo sono, un altro clic li scollega (pair.cpp)
+    if (pairOn(A.pane)) m.items.back().icon = MI_CHECK;
     menuSep();
     menuAdd(L"Chiudi scheda", M_TAB_CLOSE);
     menuAdd(L"Chiudi le altre schede", M_TAB_OTHERS, A.tabs.size() > 1);
@@ -547,6 +549,7 @@ static void menuRun(int id, const CmdCtx& c) {
     case M_PREVIEW:     previewToggle(); break;
     case M_SPLIT_RIGHT: paneSplit(false); break; // riquadri (panes.cpp)
     case M_SPLIT_DOWN:  paneSplit(true); break;
+    case M_PAIR:        pairCommand(); break; // riquadri collegati (pair.cpp)
     case M_PANE_NEXT:   paneNext(1); break;
     case M_PANE_PREV:   paneNext(-1); break;
     case M_PREVIEW_RIGHT:  previewPlace(false); break;

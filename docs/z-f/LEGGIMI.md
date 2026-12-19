@@ -136,6 +136,7 @@ Le stesse che elencano le opzioni (Ctrl+,), dove si possono anche cercare.
 | Canc due volte | Elimina il profilo evidenziato nella tendina dei profili (col mouse: due clic sul cestino) |
 | Ctrl+W · clic centrale sulla scheda | Chiude la scheda (l'ultima di un riquadro chiude il riquadro) |
 | Alt+Shift+→ · Alt+Shift+↓ | Divide il riquadro a destra · in basso, sulla stessa cartella |
+| Alt+L | Collega il riquadro attivo a un altro (con più di due, un clic su quello da collegare): doppio clic, Indietro, Avanti e Su dell'uno portano l'altro alla stessa cartella; lo stesso comando li scollega |
 | F6 · Shift+F6 · clic nel riquadro | Passa al riquadro successivo · precedente |
 | Trascina il bordo tra due riquadri · doppio clic | Cambia le misure dei riquadri · li fa uguali |
 | Ctrl+Tab · Ctrl+Shift+Tab | Passa alla scheda successiva · precedente |

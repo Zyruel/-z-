@@ -24,6 +24,7 @@ enum MenuId { M_OPEN = 1, M_OPENWITH, M_CUT, M_COPY, M_PASTE, M_COPYPATH, M_RENA
               M_TEXT_COPY, M_TEXT_ALL, // testo dell'anteprima: copia la selezione, seleziona tutto (preview.cpp)
               M_PROFILE, M_PROFILE_NEW, // tendina dei profili: un profilo (la voce i è PF.v[i]), "Crea profilo…" (profiles.cpp)
               M_SPLIT_RIGHT, M_SPLIT_DOWN, // menu delle schede: divide il riquadro attivo a destra, in basso (panes.cpp)
+              M_PAIR,        // menu delle schede, Alt+L: collega il riquadro attivo a un altro, o lo scollega (pair.cpp)
               // Comandi senza voce di menu: legano i loro tasti in kShortcuts ai tooltip
               M_BACK, M_FWD, M_UP, M_EDIT_PATH, M_SIDEBAR, M_FILTER_CLEAR, M_GOTO_NEWTAB, M_GOTO_ENTER,
               M_PANE_KEYS,   // Tab: la tastiera tra la lista e l'anteprima di una cartella (preview.cpp)
@@ -196,10 +197,13 @@ struct RestartRest { std::wstring place; std::vector<std::wstring> lines; };
 struct SavedTab { std::wstring path, select; };
 struct SavedNode { int a = -1, b = -1; bool down = false; float frac = 0.5f; };
 struct SavedPane { std::vector<SavedTab> tabs; int active = 0; std::vector<std::wstring> prev; };
+// Il collegamento dei riquadri (pair.cpp): i loro numeri d'ordine tra le foglie (da 1; 0: nessun collegamento) e le radici
+struct SavedPair { int a = 0, b = 0; std::wstring rootA, rootB; };
 struct SavedLayout {
     std::vector<SavedNode> tree; // vuoto con un riquadro solo
     std::vector<SavedPane> panes;
     int active = 0;              // il riquadro attivo
+    SavedPair pair;
 };
 enum { PR_REPLACE, PR_ADD, PR_APPLY }; // panesRestore: finestra appena nata senza cartella, con una cartella già in arrivo, un profilo in una finestra che c'è
 
@@ -292,12 +296,31 @@ struct TabDragState {
     bool busy() const { return armed || on; } // col tasto sinistro in mano ai tasti del mouse, alla rotellina e ai tasti laterali non si risponde
 };
 
+// Il collegamento di due riquadri (pair.cpp, DESIGN §10): una coppia per finestra. I riquadri e le
+// schede si riconoscono per id (Pane::id, TabState::id: gli indici cambierebbero), le radici sono le
+// cartelle di quando si è collegato. Il collegamento riguarda la scheda attiva dei due riquadri
+struct PairState {
+    bool on = false;
+    uint32_t pane[2] = {}, tab[2] = {};
+    std::wstring root[2];
+    // La lettura in corso di un riquadro l'ha chiesta il collegamento (non l'utente): una navigazione
+    // dell'altro lato la sostituisce, una dell'utente no (pairNavigated)
+    bool following[2] = {};
+    // "Collega a…" con più di due riquadri: il prossimo riquadro che diventa attivo (un clic, F6)
+    // è quello da collegare a pickFrom, se arriva prima di pickUntil
+    bool picking = false;
+    uint32_t pickFrom = 0;
+    double pickUntil = 0;
+    size_t pickPanes = 0; // quanti riquadri c'erano: dividere o chiudere durante la scelta non è un clic su uno da collegare
+};
+
 // Lo stato di una finestra. Lo stato dell'interfaccia (finestra, scala, tema, frame, GPU, F12, menu…)
 // è nella base UiState (core/ui.h), che il motore legge con UI; il riquadro attivo (lista principale,
 // navigazione, schede, anteprima) nella base PaneState; le colonne della finestra nella base TableWin
 // (core/table-cols.cpp). Tutte si scrivono anche con A.
 struct App : UiState, PaneState, TableWin {
     TabDragState tdrag;       // scheda trascinata (tabdrag.cpp)
+    PairState pair;           // i due riquadri collegati (pair.cpp)
 
     double groupMs = 0;               // F12: ultimo raggruppamento (in applyFilter)
     // Intestazione di un gruppo sotto il mouse (indice in groups) e premuta col tasto sinistro: il
@@ -506,6 +529,17 @@ struct PaneScope {
     PaneScope& operator=(const PaneScope&) = delete;
 };
 
+// Una navigazione chiesta dal collegamento (pair.cpp) o da un riquadro con la cartella che manca: la cartella
+// che non c'è non è un errore ma un elenco vuoto "manca" (Listing::missing), e non conta come una
+// navigazione dell'utente (PairState::following). Un contatore: gli scope si annidano
+static thread_local int g_pairFollow = 0;
+struct PairFollow {
+    PairFollow() { g_pairFollow++; }
+    ~PairFollow() { g_pairFollow--; }
+    PairFollow(const PairFollow&) = delete;
+    PairFollow& operator=(const PairFollow&) = delete;
+};
+
 // Dentro un PaneOn App è un riquadro non attivo, reso attivo per un momento (panes.cpp): la sua lista,
 // le sue schede, *t_cb e *t_pv sono i suoi. Quello che è della finestra e segue il riquadro attivo
 // non gira per lui: il layout si rimanda all'uscita (quello della finestra, col riquadro attivo); il
@@ -556,6 +590,7 @@ static void paneActivate(int i);          // panes.cpp
 static void paneSplit(bool down);         // panes.cpp: Dividi a destra, in basso
 static bool paneCloseLast();              // panes.cpp: l'ultima scheda del riquadro attivo si chiude: true se chiude il riquadro
 static void paneNext(int dir);            // panes.cpp: F6, Maiusc+F6
+static void paneOnlyOneNotice();          // panes.cpp: l'avviso di un comando che vuole più riquadri, con uno solo
 static void panesOthers(void (*f)());     // panes.cpp: f in ogni riquadro non attivo (PaneOn)
 static void panesLoadingTimer();          // panes.cpp: "caricamento…" di un riquadro che carica ancora (timer 2)
 static void panesNoticeTimer();           // panes.cpp: gli avvisi scaduti di tutti i riquadri si tolgono, il timer 1 va al prossimo
@@ -572,6 +607,15 @@ static bool paneTreeCanSplit(uint32_t target); // panes.cpp: il riquadro sta nel
 static bool paneSplitWith(uint32_t target, int side, struct TabState& moved); // panes.cpp: lo divide, con la scheda nel riquadro nuovo, che diventa attivo
 static bool paneClose(uint32_t id);       // panes.cpp: chiude un riquadro (anche non attivo) senza liberare le sue schede già spostate
 static PaneState& paneSt(int k);          // panes.cpp: lo stato del riquadro k (quello attivo è nei campi di App)
+static void pairNavigated(const std::wstring& select); // pair.cpp: il riquadro di App ha aperto una cartella (onListing): l'altro lo segue, o il collegamento si scioglie
+static void pairNavStart();               // pair.cpp: il riquadro di App naviga per conto suo (navigate): la sua lettura non è più del collegamento
+static void pairCheck();                  // pair.cpp: i due riquadri e le loro schede ci sono ancora? se no il collegamento si scioglie con un avviso
+static void pairPicked();                 // pair.cpp: un riquadro è diventato attivo (paneActivate): è quello che "Collega a…" aspettava?
+static bool pairPickCancel();             // pair.cpp: Esc: "Collega a…" non aspetta più (true se aspettava)
+static void pairCommand();                // pair.cpp: M_PAIR, Alt+L
+static bool pairOn(int k);                // pair.cpp: il riquadro k è uno dei due collegati
+static std::string pairText(const std::vector<uint32_t>& leaves); // pair.cpp: la riga "collegati=" per tabs.cpp (vuota se non c'è)
+static void pairRestore(const struct SavedLayout& L, const std::vector<uint32_t>& ids); // pair.cpp: il collegamento salvato, dopo che i riquadri sono tornati
 static void panesCollapse();              // panes.cpp: chiude tutti i riquadri tranne l'attivo (un profilo si apre al posto di quelli di prima)
 static void panesRestore(const SavedLayout& L, int how); // panes.cpp: i riquadri salvati (PR_REPLACE, PR_ADD, PR_APPLY)
 static bool tabDragArm(int x, int y, int tab); // tabdrag.cpp: la scheda tab è stata premuta: oltre la soglia si trascina

@@ -64,6 +64,7 @@
 #include "tooltip.cpp" // informazioni su ciò che sta sotto il mouse
 #include "preview.cpp" // pannello di anteprima: testo, immagini, cartelle
 #include "panes.cpp"  // riquadri: il riquadro attivo nei campi della finestra, gli altri a parte
+#include "pair.cpp"   // due riquadri collegati: navigano insieme, con la radice di ognuno (non i collegamenti .lnk: links.cpp)
 #include "thumbs.cpp" // vista a griglia: miniature, vista per cartella
 #include "fileops.cpp" // operazioni sui file con l'esito di ogni elemento, annulla e ripeti
 #include "menu.cpp"   // menu contestuale nostro

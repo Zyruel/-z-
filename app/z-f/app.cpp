@@ -604,7 +604,8 @@ static void navigate(const std::wstring& path, int history, const std::wstring& 
         g_paneAfter.push_back([p, history, s, refresh] { navigate(p, history, s, refresh); });
         return;
     }
-    std::unique_ptr<ListRequest> r(new ListRequest{ A.hwnd, A.gen = workGen(), path, A.sortCol, A.sortDesc, refresh });
+    if (!refresh && !g_pairFollow) pairNavStart(); // una navigazione dell'utente: la lettura non è più del collegamento
+    std::unique_ptr<ListRequest> r(new ListRequest{ A.hwnd, A.gen = workGen(), path, A.sortCol, A.sortDesc, refresh, g_pairFollow > 0 });
     if (refresh) {
         A.refreshAgain = false; // la lettura che parte ora vede già tutti i cambiamenti arrivati finora
         A.refreshInFlight = workStart<listRun>(r);
@@ -945,7 +946,8 @@ static void onListing(Listing* l) {
     // La voce ricordata da Indietro e Avanti invece cede: la Nuova cartella appena fatta, tornando
     // con Alt+← prima della rilettura, ha ancora la sua rinomina da far partire
     bool fromHistory = A.pendingHistory == 2 || A.pendingHistory == 3;
-    bool keepAfter = A.cur && !A.selectAfterRefresh.empty() && (A.pendingSelect.empty() || fromHistory) &&
+    // (una cartella che manca non ha voci da ritrovare: e requestRefresh la rileggerebbe senza fine)
+    bool keepAfter = A.cur && !l->missing && !A.selectAfterRefresh.empty() && (A.pendingSelect.empty() || fromHistory) &&
                      _wcsicmp(A.cur->path.c_str(), l->path.c_str()) == 0;
     if (!keepAfter) selectAfterForget();
     // I cambiamenti segnati durante l'apertura (refreshAgain) e il timer dell'osservatore armato da
@@ -1007,7 +1009,7 @@ static void onListing(Listing* l) {
     }
     A.cur = l;
     A.fellBack = false; // una cartella letta: la prossima scheda senza cartella (una in attesa che non si apre) può ripiegare di nuovo
-    recentVisit(l->path);
+    if (!l->missing) recentVisit(l->path); // una cartella che manca non è un posto dove si è stati
     sideNetResult(l->path, 0); // letta: la sua voce di rete, se era scollegata, è tornata
     A.order.swap(l->order);
     std::vector<uint32_t>().swap(l->order);
@@ -1042,7 +1044,8 @@ static void onListing(Listing* l) {
     // perché riavviarlo scarterebbe una notifica arrivata dopo la lettura e prima di qui, e
     // riaprirebbe la cartella (in rete anche secondi). Se è partito senza una lettura confronta la
     // data con questa
-    if (!watchingPath(l->path)) startWatch(l->path, l);
+    if (l->missing) stopWatch(); // niente da osservare: requestRefresh la rilegge dove può comparire
+    else if (!watchingPath(l->path)) startWatch(l->path, l);
     else if (!A.watchChecked) watchCheck(l);
     updateTitle();
     dirSizeQueueCurrent();
@@ -1054,11 +1057,13 @@ static void onListing(Listing* l) {
     bool reread = again;
     if (keepAfter && !selectAfterApply(A.selectAfterRefresh, A.renameAfterRefresh, A.selectAfterNote, A.selectAfterQuiet))
         reread = true;
+    const std::wstring pairSel = A.pendingSelect; // la rilettura qui sotto è una navigazione: azzera pendingSelect
     if (reread) {
         if (A.changePending) watchTimerStop(); // questa rilettura parte dopo la notifica: la copre
         requestRefresh();
     }
     A.dirty = true;
+    pairNavigated(pairSel); // l'ultima cosa: l'avviso di uno scioglimento resta, e l'altro riquadro parte da una lista a posto
 }
 
 static std::wstring joinPath(const std::wstring& dir, const wchar_t* name) {
