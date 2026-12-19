@@ -9,7 +9,7 @@
 | [058 · I gruppi di preferiti: design e piano](058-gruppi-preferiti-design.md) | bozza | — | — |
 | [108 · [z]t si aggiorna da solo, prima del suo primo rilascio](108-zt-aggiornamento.md) | pronto | — | — |
 | [139 · L'ombra dei menu a comparsa è la nostra, come negli altri pannelli](139-ombra-menu-a-comparsa.md) | bozza | — | — |
-| [146a · Confronto, fase 3a: il motore misura in posti (righe vuote nella geometria)](146a-confronto-motore-posti.md) | pronto | — | — |
+| [146a · Confronto, fase 3a: il motore misura in posti (righe vuote nella geometria)](146a-confronto-motore-posti.md) | in corso · ramo dev-core | — | — |
 | [146b · Confronto, fase 3b: le righe unite, la vista del riquadro attivo e la vista fissa in Dettagli](146b-confronto-vista-riquadro-attivo.md) | pronto | 146a | — |
 | [146c · Confronto, fase 3c: le righe vuote "manca", lo scorrimento comune e i gesti](146c-confronto-righe-vuote-gesti.md) | pronto | 146b | — |
 | [147 · Confronto, fase 4: Copia → e Copia ← sulle differenze](147-confronto-azioni.md) | pronto | 146c | — |

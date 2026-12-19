@@ -1,5 +1,5 @@
 # 146a · Confronto, fase 3a: il motore misura in posti (righe vuote nella geometria)
-Stato: pronto · Dopo: — · In parallelo con: — · Esecuzione: Sonnet, sforzo alto · Ramo: dev-core, in `-z-\.claude\worktrees\core`
+Stato: in corso · ramo dev-core · Dopo: — · In parallelo con: — · Esecuzione: Sonnet, sforzo alto · Ramo: dev-core, in `-z-\.claude\worktrees\core`
 
 ## Obiettivo
 La geometria della tabella del motore sa che una riga può mancare: con una mappa dei *posti* accanto
