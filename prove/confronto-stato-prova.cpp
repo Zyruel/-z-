@@ -319,6 +319,37 @@ static void gruppoGrande() {
     }
 }
 
+// Il caso di tutti i giorni (prompt 155, revisione): 200.000 nomi per lato, ognuno con la sua chiave, cioè gruppi
+// di una voce per lato (il percorso senza vettori di cmpMerge). Il tempo, perché la correzione dei gruppi grandi non
+// lo allunghi (ARCHITETTURA, «L'abbinamento dentro un gruppo»)
+static void gruppiDiUna() {
+    printf("\n== 200.000 nomi per lato, gruppi di una voce ==\n");
+    std::vector<Fi> va, vb;
+    for (int i = 0; i < 200000; i++) {
+        wchar_t nm[32];
+        swprintf(nm, 32, L"f%06d.txt", i);
+        va.push_back({ nm, false, 1, kT0 });
+        if (i % 3 != 0) vb.push_back({ nm, false, (i % 5) ? 1u : 2u, kT0 }); // un terzo manca in B, un quinto ha un'altra dimensione
+    }
+    Listing *a = new Listing(), *b = new Listing();
+    fill(*a, va);
+    fill(*b, vb);
+    CmpSide x = side(*a, true), y = side(*b, true);
+    std::vector<uint8_t> sa, sb, ha, hb;
+    RowsOut ro;
+    double best = 1e9;
+    for (int r = 0; r < 5; r++) {
+        sa.clear();
+        sb.clear();
+        double t0 = nowMs();
+        cmpMerge(x, y, sa, sb, ro.rows, false);
+        best = std::min(best, nowMs() - t0);
+    }
+    hashStates(*a, *b, ha, hb);
+    printf("   %zu nomi in A, %zu in B: cmpMerge %.2f ms (il migliore di 5)\n", va.size(), vb.size(), best);
+    check(sa == ha && sb == hb, "gli stessi stati della tabella hash");
+}
+
 // --- la vista allineata (prompt 146b): righe unite → viste dei due riquadri e mappa dei posti -------------------
 // cmpSidesBuild (il codice vero) contro una forza bruta scritta in un altro modo: ordine per confronto diretto
 // (non dall'ordine delle voci), filtro riga per riga, gruppi per valore, posti contati voce per voce. E la
@@ -648,6 +679,7 @@ int main() {
     initPunctRank();
     for (bool ordered : { true, false }) { cases(ordered); casuali(ordered); }
     gruppoGrande();
+    gruppiDiUna();
     esitiSvuota();
 #ifdef ZF_DEV
     ordineVerifica();

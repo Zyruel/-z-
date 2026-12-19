@@ -161,6 +161,7 @@ static bool pairMake(uint32_t a, uint32_t b) {
             return false;
         }
     }
+    cmpOff(); // un collegamento che c'era (con 3 o più riquadri, tra altri due) si perde col suo confronto: senza, il conto delle finestre col confronto (g_cmpOnWins) resterebbe acceso
     A.pair = PairState();
     A.pair.on = true;
     for (int s = 0; s < 2; s++) {

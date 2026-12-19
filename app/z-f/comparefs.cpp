@@ -2,9 +2,8 @@
 // "Che cosa vuol dire diverso" e "Cartelle con differenze").
 //
 // Solo sui thread di lavoro (CLAUDE.md, principio 3): niente qui si chiama dal thread dell'interfaccia, salvo
-// cmpVerdictsClear (un lock e uno swap, sotto). Lo usano
-// il lavoro del confronto (compare.cpp, cmpDeepRun) e la copia del confronto (fileops.cpp, runSync) che ricontrolla
-// il disco. Che cosa basta sapere per dire uguale o diverso lo decide cmpSameFile (app.h); qui si legge quando
+// cmpVerdictsClear (un lock e uno swap, sotto). Lo usano il lavoro del confronto (compare.cpp, cmpDeepRun) e la
+// copia del confronto (fileops.cpp, runSync) che ricontrolla il disco. Che cosa basta sapere per dire uguale o diverso lo decide cmpSameFile (app.h); qui si legge quando
 // non basta.
 //
 // Il contenuto di due file si confronta leggendoli a blocchi e fermandosi al primo blocco diverso, non con un
@@ -17,9 +16,10 @@
 // --- la memoria degli esiti -------------------------------------------------------------------------------
 
 // Una per processo, di tutte le finestre e di tutti i thread: il lock è uno SRWLOCK (nessun init, nessuna chiusura)
+using CmpVerdictMap = std::unordered_map<uint64_t, uint8_t>; // chiave: hash a 64 bit dei due percorsi, delle dimensioni e delle date
 static struct CmpVerdicts {
     SRWLOCK lock = SRWLOCK_INIT;
-    std::unordered_map<uint64_t, uint8_t> m; // chiave: hash a 64 bit dei due percorsi, delle dimensioni e delle date
+    CmpVerdictMap m;
 } g_cmpV;
 
 static std::wstring cmpLower(const std::wstring& s) {
@@ -63,7 +63,6 @@ static void cmpVerdictDrop(const std::vector<uint64_t>& keys) {
 // nodo di unordered_map, qualche decina di byte, fino a CMP_VERDICT_MAX). Il vuoto si prende sotto il lock e i
 // nodi si liberano fuori, su un thread se sono tanti (decine di migliaia di piccole liberazioni). Si chiama dal
 // thread dell'interfaccia: è l'unica funzione di questo file che lo fa (un lock e uno swap)
-using CmpVerdictMap = std::unordered_map<uint64_t, uint8_t>;
 struct CmpVerdictTrash { CmpVerdictMap m; };
 static void cmpVerdictTrashRun(std::unique_ptr<CmpVerdictTrash>) {} // i nodi si liberano quando il parametro esce
 static void cmpVerdictsClear() {
@@ -71,7 +70,7 @@ static void cmpVerdictsClear() {
     AcquireSRWLockExclusive(&g_cmpV.lock);
     t->m.swap(g_cmpV.m);
     ReleaseSRWLockExclusive(&g_cmpV.lock);
-    if (t->m.size() > 4096) workStart<cmpVerdictTrashRun>(t); // se il thread non parte, i nodi si liberano qui
+    if (t->m.size() > ui::CMP_VERDICT_TRASH_N) workStart<cmpVerdictTrashRun>(t); // se il thread non parte, i nodi si liberano qui
 }
 static void cmpVerdictPut(uint64_t key, uint8_t v) {
     std::unique_ptr<CmpVerdictMap> full; // i nodi si liberano dopo il lock: chi aspetta il lock (cmpVerdictsClear dal thread UI) non aspetta anche loro

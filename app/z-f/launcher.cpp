@@ -159,7 +159,7 @@ static void launcherNotice(const std::wstring& text) {
 static void launcherAct(LaunchChoice c) {
     if (c.kind == LCH_NONE) return;
     if (c.kind == LCH_QUIT) { // toglie l'icona (fino al prossimo accesso); senza il processo dell'icona non c'è niente da togliere
-        if (!iconStop()) launcherNotice(ICON_STOP_FAILED);
+        if (!iconStop()) launcherNotice(L"Icona non tolta: c'è ancora (accesa con più diritti?)");
         return;
     }
     if (c.kind == LCH_NEW) { if (!launcherPost(LA_NEW)) launcherSpawn(std::wstring()); return; }
@@ -272,8 +272,9 @@ static bool iconStart() {
 // elevato di una versione senza il filtro) e true anche se allo scadere dell'attesa c'è ancora; chi chiama lo dice
 static bool iconStop() {
 #ifdef ZF_DEV
-    // Prova (prove\icona-prova.py resta): come se la finestra rifiutasse il messaggio. Il caso vero, con un
-    // processo elevato, resta a mano (prove\solo-zyruel.md)
+    // Per la prova (prove\icona-prova.py, «Chiudi» che non toglie l'icona): con la variabile nell'ambiente non si
+    // manda il messaggio, come se la finestra lo rifiutasse. Il caso vero, con un processo elevato, si prova
+    // a mano (prove\solo-zyruel.md)
     if (GetEnvironmentVariableW(L"ZF_PROVA_ICONA_RESTA", nullptr, 0)) return !trayFind();
 #endif
     trayQuit();

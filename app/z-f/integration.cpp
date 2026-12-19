@@ -305,6 +305,6 @@ static void toggleIconAuto() {
 static void onIconAutoDone(bool on, bool ok, bool notStarted, bool notStopped, LONG why) {
     if (!ok) notice(regFailText(why), false);
     else if (notStarted) notice(L"Icona di [z]f non partita (la voce di avvio è scritta: parte al prossimo accesso)", false);
-    else if (notStopped) notice(ICON_STOP_FAILED_OPT, false);
+    else if (notStopped) notice(L"Voce di avvio tolta, ma l'icona c'è ancora (accesa con più diritti?)", false);
     else notice(on ? L"Icona di [z]f accesa a ogni avvio di Windows" : L"Icona di [z]f tolta dall'avvio di Windows", true);
 }

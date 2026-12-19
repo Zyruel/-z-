@@ -8,8 +8,9 @@
 #             che si tocchi niente
 #   scioglie  il confronto se ne va col collegamento (Alt+L spegne tutti e due)
 #   Le altre (menu, allineate, schede, misura, misura-vista, vuote, gesti, gruppi, scorri): l'elenco PROVE in fondo,
-#   con in testa a ognuna che cosa prova e le coordinate che usa (la scala è scritta in ogni prova:
-#   `gesti` e `gruppi` fermano la prova se la finestra non è larga 2552 px a 96 DPI, le altre no)
+#   con in testa a ognuna che cosa prova e le coordinate che usa (`gesti` e `gruppi` fermano la prova se la
+#   finestra non è larga 2552 px a 96 DPI; le altre no, e alcune scrivono «a 175%»: non rimisurato:
+#   docs/z-f/da-sistemare.md)
 # Regole di finestre-prova.py: PC fermo da 20 s, solo z-f-dev, chiusura per PID/HWND, dati salvati e rimessi.
 # A fine prova le righe nuove del registro (build\z-f-log.txt).
 import os, runpy, shutil, sys, time

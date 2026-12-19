@@ -110,7 +110,7 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
   per nome la selezione e l'ancora, mentre il suo cursore resta alla stessa posizione della vista (`MQ.sel`).
   Il DESIGN §7 lo dice («se la cartella non è stata ricaricata»). Due strade: lasciare così (la ricarica col
   tasto premuto è rara) oppure ricordare il nome della voce e ritrovarlo nella vista, come `listReload` col
-  cursore (`curEntry`); il clic rimandato (`DD.deferEntry`) ritrova già la voce per nome (prompt 155): resta Esc.
+  cursore (`curEntry`); il clic rimandato (`DD.deferEntry`) ritrova già la voce per nome (prompt 155): resta il caso di Esc.
 - [ ] **Il tasto Windows da solo annulla la conferma sul posto della tendina dei profili** (controllo del prompt 152,
   19/12, dubbio; `confirmKey`, `core/draw.cpp`, è del motore: `dev-core`). Con `keyIsModifier` del motore in
   `onKey` (152, punto 2) `profKeys` è falso per Win come per Maiusc, Ctrl e Alt, e `confirmKey` annulla «Elimina?» per
@@ -225,16 +225,15 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
 
 ## Da correggere
 
-- [ ] **`ICON_STOP_FAILED` e `ICON_STOP_FAILED_OPT` stanno tra le dichiarazioni di funzioni di `app.h`**
-  (controllo del 155, nit di stile; `app.h`, vicino a `iconStop`). Spostarle in un blocco di costanti di testo o
-  vicino al loro uso (`launcher.cpp`, `integration.cpp`: l'ordine del unity build lo permette solo se `integration.cpp`
-  viene dopo).
 - [ ] **`iconStop` non distingue «rifiutato» da «ancora lì allo scadere»** (controllo del 155, probabile; `launcher.cpp`).
   L'avviso ora dice solo «c'è ancora (accesa con più diritti?)»: giusto per UIPI, impreciso se Explorer è lento a
   togliere l'icona entro `TRAY_WAIT_MS`. Servirebbe il valore di `trayQuit` (motore: `dev-core`) per due testi.
-- [ ] **La skill `controllo` non elenca `cmpVerdictTrashRun` tra i thread senza consegna** (`.claude/skills/controllo/SKILL.md`
-  §3, «Lavoro su un thread senza `PostMessage`», accanto a `cmpParallel`): un thread di sola liberazione dei nodi di
-  `g_cmpV`, scritto in ARCHITETTURA. La modifica a `.claude/` la fa la sessione della cartella principale.
+- [ ] **Un esito ricordato può rientrare in `g_cmpV` dopo `cmpVerdictsClear`** (revisione del 155, nit; `comparefs.cpp`,
+  `cmpVerdictPut`). Il confronto si spegne (`cmpOff`: nuova generazione) mentre un thread di `cmpDeepRun` o `cmpParallel`
+  sta ancora leggendo: un file finito dopo lo svuotamento mette il suo esito, e a confronto spento restano al più quelli
+  dei file in volo (otto thread, qualche decina di byte l'uno) fino al prossimo confronto. Innocuo (limitato da
+  `CMP_VERDICT_MAX`, e corretto: la chiave porta dimensioni e date). Se serve: `cmpVerdictPut` non scrive se il conto
+  `g_cmpOnWins` è 0 (oggi in `compare.cpp`, dopo `comparefs.cpp`: andrebbe dichiarato prima).
 
 - [ ] **Lo stato delle cartelle si perde a ogni rilettura e la visita ricomincia** (controllo del prompt 148, probabile;
   `cmpCarry`, `onCompare`). Gli esiti dei file si ricordano (`g_cmpV`), quelli delle cartelle no: in una cartella dove
@@ -299,6 +298,19 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
   `gruppi` ora fermano la prova, prompt 155: le coordinate sono di una finestra larga 2552 px a 96 DPI, non a
   175% come scrivevano i commenti). `rotella_in` è `Prova.rotella` (`finestre-prova.py`, comune con [z]t) con un punto
   scelto: dare a `Prova.rotella` due parametri `fx, fy` nei due repository.
+- [ ] **`prove\confronto-prova.py`: le altre prove con coordinate fisse non hanno la guardia di `gesti` e `gruppi`**
+  (revisione del 155, probabile). `seguente`, `cursore`, `menu`, `allineate`, `contenuto`, `differenze`, `copia-differenze` e
+  altre scrivono nei commenti «tutto schermo a 175%, foto di 2552 px»: per `gesti` e `gruppi` il 155 ha misurato che le
+  coordinate sono di una finestra larga 2552 px a 96 DPI, e per le altre non è stato rimisurato. Da fare: misurare, correggere i
+  commenti e dare a `ferma_se_altre_coordinate` il nome della prova (oggi lo fanno solo le due).
+- [ ] **`cmpVerdictDrop` cancella sotto il lock esclusivo** (revisione del 155, dubbio; `comparefs.cpp`). `runSync` toglie
+  le chiavi di tutte le coppie copiate in un solo giro di `erase`: con decine di migliaia di file un `cmpVerdictsClear` dal
+  thread UI (confronto spento nello stesso istante) aspetterebbe il lock per quel tempo (non misurato). Se serve:
+  `extract` sotto lock e liberare fuori, come `cmpVerdictPut`.
+- [ ] **Nessuna prova osserva il conto `g_cmpOnWins`** (revisione del 155). Il conto delle finestre
+  col confronto acceso non è osservabile dal di fuori: la correzione di `pairMake` (spegne il confronto di un collegamento
+  che si sostituisce, 3 o più riquadri) è provata solo con la lettura del codice e la compilazione. Una voce in F12 o una riga di
+  `hitchLog` in `ZF_DEV` quando il conto scende sotto zero la renderebbe provabile.
 - [ ] **`prove\confronto-prova.py`: `porta_davanti` va portata in `Prova.davanti`** (prompt 146b, 19/12, sicuro).
   Con il PC fermo da ore Windows non lascia attivare la finestra di prova col solo Alt (`Prova.davanti`, in
   `prove\finestre-prova.py`, che deve restare uguale in [z]f e [z]t): la funzione locale (`AttachThreadInput` e

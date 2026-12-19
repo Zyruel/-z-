@@ -1203,10 +1203,11 @@ avviso e F12: se un file di `core/` usa qualcosa di [z]f, non compila.
     stesso per il clic sulla destinazione di un collegamento (`A.linkPressFor`): una ricarica tra
     pressione e rilascio (Download che riceve file) lo porta al Listing nuovo e ritrova la voce
     premuta per nome (`listReload`, con `remapByName`).
-  - **Il clic rimandato su una voce già selezionata** (`DD.deferEntry` con `DD.deferList`, `drag.cpp`): tiene
-    la voce (non l'indice di vista) e l'`id` della lista; `listReload` la ritrova per nome
-    (`dragDeferEntry`/`dragDeferSet`, sul nuovo `Listing`) e il rilascio rifà l'indice con `viewIndexOf`; se la
-    voce è sparita o la lista è un'altra il rilascio non fa niente (`prove\clic-rimandato-prova.py`).
+  - **Il clic rimandato su una voce già selezionata** (`DD.deferEntry` con `DD.deferList`,
+    `drag.cpp`): tiene la voce (non l'indice di vista) e l'`id` della lista; `listReload` la ritrova
+    per nome (`dragDeferEntry`/`dragDeferSet`, sul nuovo `Listing`) e il rilascio rifà l'indice con
+    `viewIndexOf`; se la voce è sparita o la lista è un'altra il rilascio non fa niente
+    (`prove\clic-rimandato-prova.py`).
   - **Cambio d'asse** (`mqAxisLost`): dallo spazio vuoto, una vista con le linee sull'altro asse
     chiude il rettangolo partito, tenendo la selezione fatta: sull'asse che non segue, l'inizio
     resterebbe nella coordinata della vista di prima, anche fuori dalla lista. Lo controllano
@@ -2217,12 +2218,13 @@ DESIGN §7, "Confrontare", e §10 per ciò che manca. Dopo `menu.cpp` (usa `colH
   è un altro, `cmpOrder` ordina sul thread); i nomi con la stessa chiave si abbinano per nome minuscolo, così un
   ordine incoerente tra «Ê» e «é» non fa errori. Una cartella presente da tutte e due le parti è *uguale*;
   un file è *diverso* se la dimensione cambia o la data di modifica differisce di più di `CMP_MTIME_TOL` (2 s).
-- **L'abbinamento dentro un gruppo:** un gruppo di una voce per lato si abbina subito; a scansione se un lato
-  ha al più 2 voci o il gruppo è piccolo (al più `CMP_PAIR_SCAN` confronti), altrimenti ordinando i due lati per
-  nome minuscolo e un passaggio. Misurato: 30.000 nomi per lato, tutti con la stessa chiave: 353 ms a scansione,
-  6,5 ms ordinando (`prove\confronto-stato-prova.cpp`); 200.000 nomi in gruppi di una voce: 3,7 ms prima, 3,3 ms ora.
-- **La verifica dell'ordine:** nelle build di prova `cmpRun` controlla che l'ordine copiato dal riquadro sia per
-  nome (`cmpOrderOk`) e, se no, lo scrive nel registro e lo rifà sul thread.
+- **L'abbinamento dentro un gruppo:** un gruppo di una voce per lato si abbina subito; a scansione
+  se un lato ha al più 2 voci o il gruppo è piccolo (al più `CMP_PAIR_SCAN` confronti), altrimenti
+  ordinando i due lati per nome minuscolo e un passaggio. Misurato
+  (`prove\confronto-stato-prova.cpp`, sul thread di lavoro): 30.000 nomi per lato, tutti con la
+  stessa chiave, 6,5 ms; 200.000 nomi in gruppi di una voce, 3,3 ms (il migliore di 5).
+- **La verifica dell'ordine:** nelle build di prova `cmpRun` controlla che l'ordine copiato dal
+  riquadro sia per nome (`cmpOrderOk`) e, se no, lo scrive nel registro e lo rifà sul thread.
 - **Il criterio di «uguale»:** in un posto solo, `cmpSameFile` (`app.h`, con `byContent`): dà `CMF_DIFF`, `CMF_SAME` o
   `CMF_READ` (per contenuto la stessa dimensione chiede la lettura, la data non conta); lo usano `cmpStateOf`,
   `cmpTree` e `runSync`. Le coppie che chiedono il disco partono `CMP_BUSY` (ogni cartella da tutte e due le
@@ -2257,10 +2259,13 @@ DESIGN §7, "Confrontare", e §10 per ciò che manca. Dopo `menu.cpp` (usa `colH
   ogni `CMP_WAIT_MS` guarda `stop()` e, se la generazione è cambiata, `CancelSynchronousIo` sui suoi thread
   (la lettura di chi chiama non si annulla).
 - **Gli esiti ricordati:** `g_cmpV` (chiave: i due percorsi in minuscolo, in ordine, dimensioni e date;
-  `CMP_VERDICT_MAX` voci, poi si svuota; si svuota con `cmpVerdictsClear` quando l'ultima finestra col confronto
-  lo spegne (`cmpOff`) o si chiude (`cmpWindowClosed`, conto `g_cmpOnWins`): il vuoto sotto il lock, la
-  liberazione dei nodi su un thread di sola liberazione se sono tanti, che non consegna niente, come `cmpParallel`); `runSync` toglie a fine copia le coppie che ha guardato per copiarle,
+  `CMP_VERDICT_MAX` voci, poi si svuota); `runSync` toglie a fine copia le coppie che ha guardato per copiarle,
   perché la copia conserva la data.
+- **Lo svuotamento degli esiti:** `cmpVerdictsClear` quando l'ultima finestra col confronto lo spegne (`cmpOff`)
+  o si chiude (`cmpWindowClosed`, conto `g_cmpOnWins`): il vuoto sotto il lock, la liberazione dei nodi su un
+  thread di sola liberazione se sono più di `CMP_VERDICT_TRASH_N` (non consegna niente, come `cmpParallel`).
+  `pairMake` spegne il confronto di un collegamento che sostituisce, o il conto resterebbe acceso. Misurato sul
+  thread dell'interfaccia: svuotare 50.000 esiti, 0,04 ms.
 - **La consegna:** `WM_APP_COMPARE` → `onCompare`: scarta se la generazione è vecchia, ritrova i `Listing` per
   `id` (se il riquadro ha cambiato cartella nel frattempo l'esito non vale), sposta gli stati in `Listing::cmp`,
   le righe unite in `A.pair.cmpRows` e rifà la vista dei due riquadri (`cmpViewApply`). `onCmpDeep` (i lotti
@@ -3633,8 +3638,8 @@ di comando.
   - **Il thread**, come `toggleDefault`: `toggleIconAuto` prende `g_iconAutoBusy`, `iconAutoRun`
     scrive o toglie la voce (`iconAutoSet`), poi `iconStart` o `iconStop`, e manda `WM_APP_ICONAUTO` a
     tutte le finestre (l'avviso solo a quella che l'ha chiesto, bit 1 di `lParam`; bit 2: l'icona non è
-    partita, la voce c'è; bit 3: la voce è tolta ma la finestra dell'icona c'è ancora, `ICON_STOP_FAILED`; dal
-    bit 8 il codice dell'errore, come per `WM_APP_DEFAULT`).
+    partita, la voce c'è; bit 3: la voce è tolta ma la finestra dell'icona c'è ancora
+    (`onIconAutoDone`); dal bit 8 il codice dell'errore, come per `WM_APP_DEFAULT`).
   - **Il flag si libera solo dopo l'attesa:** `iconStart` aspetta la finestra dell'icona (`trayFind`,
     al massimo `ui::TRAY_WAIT_MS`; con l'icona già accesa non fa niente, il secondo avvio uscirebbe dal
     mutex), `iconStop` è `trayQuit` del motore più un controllo con `trayFind` (torna `false` se
@@ -3736,8 +3741,8 @@ di comando.
   - **Chiudi** (`iconStop`) posta `.icona-chiudi` all'icona, se c'è; senza icona non fa niente. Toglie
     l'icona fino al prossimo accesso: la voce `Run` resta. `iconStop` dice se la finestra è sparita
     (`trayFind`): se c'è ancora (un'icona di un processo con più diritti che rifiuta il messaggio, UIPI) la
-    scelta del menu dà l'avviso `ICON_STOP_FAILED` (`launcherNotice`) e l'opzione lo dà con il bit 3 di
-    `WM_APP_ICONAUTO`. Nella build di prova `ZF_PROVA_ICONA_RESTA` lo simula (`prove\icona-prova.py`).
+    scelta del menu dà l'avviso «Icona non tolta: c'è ancora…» (`launcherAct`, `launcherNotice`) e
+    l'opzione lo dà con il bit 3 di `WM_APP_ICONAUTO`. Nella build di prova `ZF_PROVA_ICONA_RESTA` lo simula (`prove\icona-prova.py`).
 - **[z]f spento:** le azioni che aprono una finestra avviano un `z-f.exe` normale (`launcherSpawn`:
   cartella, `--opzioni`, `--avviso=`, nessun argomento per Nuova finestra) e il processo del menu
   finisce. Parte con WARP e senza il thread dell'avvio ibrido; il principale deve avere l'avvio di
