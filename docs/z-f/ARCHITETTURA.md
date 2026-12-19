@@ -2287,10 +2287,10 @@ DESIGN §7, "Confrontare", e §10 per ciò che manca. Dopo `menu.cpp` (usa `colH
     `cmpRowIndexE` rifà `rowOf` e `dirs`, `cmpGenNew` toglie valore al lavoro in volo), così i due
     riquadri restano allineati fino all'esito. Se tra le due letture sono cambiate più voci della
     finestra di ricerca (32) da entrambe le parti, l'abbinamento non regge e le righe cadono come
-    prima: vista normale fino all'esito. Se a rileggere è il riquadro che non comanda, la vista
-    nuova la applica `cmpSideApply` prima che `remapByName` rifaccia la sua selezione (`selFlags` ha
-    ancora la misura della lista di prima): lì non tocca selezione e cursore, li sistema
-    `listReload`.
+    prima: vista normale fino all'esito.
+  - **La rilettura del riquadro che non comanda.** La vista nuova la applica `cmpSideApply` prima
+    che `remapByName` rifaccia la sua selezione (`selFlags` ha ancora la misura della lista di
+    prima): lì non tocca selezione e cursore, li sistema `listReload`.
   - **La rilettura, misurata** (19/12/2026, build di prova, 100.000 voci per lato,
     `prove\confronto-prova.py rilettura 100k`): `cmpCarry` 2,1–2,3 ms (F12, "rilettura"; nel
     registro solo oltre `LOG_MSG`), nessun fotogramma senza righe in 4 riletture (`cmpFrameCheck`,
