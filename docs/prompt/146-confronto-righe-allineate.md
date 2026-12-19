@@ -1,5 +1,5 @@
 # 146 · Confronto, fase 3: le righe allineate, con le righe vuote "manca"
-Stato: pronto · Dopo: — (il 145 è chiuso) · In parallelo con: — · Esecuzione: Sonnet, sforzo alto · Ramo: dev-zf, in `-z-\.claude\worktrees\z-f`
+Stato: in corso · ramo dev-zf · Dopo: — (il 145 è chiuso) · In parallelo con: — · Esecuzione: Sonnet, sforzo alto · Ramo: dev-zf, in `-z-\.claude\worktrees\z-f`
 
 ## Obiettivo
 Con il confronto acceso, i due riquadri hanno la stessa riga per lo stesso nome: dove manca una voce
