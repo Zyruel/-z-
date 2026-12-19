@@ -1,5 +1,5 @@
 # 146c · Confronto, fase 3c: le righe vuote "manca", lo scorrimento comune e i gesti
-Stato: pronto · Dopo: 146b · In parallelo con: — · Esecuzione: Sonnet, sforzo alto · Ramo: dev-zf, in `-z-\.claude\worktrees\z-f`
+Stato: pronto · Dopo: — (il 146b è chiuso) · In parallelo con: — · Esecuzione: Sonnet, sforzo alto · Ramo: dev-zf, in `-z-\.claude\worktrees\z-f`
 
 ## Obiettivo
 Con il confronto acceso le righe vuote "manca" si vedono, i due riquadri scorrono insieme, il cursore salta le
@@ -33,6 +33,11 @@ righe vuote non si disegnano e lo scorrimento è di ogni riquadro.
    con F12 (non peggiora rispetto al confronto di prima del 146).
 7. Documenti: le righe allineate passano da §10 a §7 del DESIGN ("Confrontare", "Lista"), `ARCHITETTURA.md` (da
    *Progetto* a descrizione), `NOVITA.md`, `prove\da-verificare.md` per ciò che i messaggi non possono fare.
+
+8. Dal 146b, in `docs/z-f/da-sistemare.md`: i segni di ordine e filtro del riquadro che segue, il titolo di
+   gruppo cliccato nel riquadro che segue, lo scorrimento non comune, e (da decidere) il clic su un riquadro
+   non attivo quando l'ordine cambia. Le due prove nuove, `confronto-prova.py allineate` e `schede`, vanno
+   rifatte con le righe vuote visibili.
 
 ## Fuori dal compito
 Le azioni Copia → e Copia ← (147); il confronto per contenuto e le cartelle con differenze (148).

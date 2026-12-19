@@ -9,8 +9,7 @@
 | [058 · I gruppi di preferiti: design e piano](058-gruppi-preferiti-design.md) | bozza | — | — |
 | [108 · [z]t si aggiorna da solo, prima del suo primo rilascio](108-zt-aggiornamento.md) | pronto | — | — |
 | [139 · L'ombra dei menu a comparsa è la nostra, come negli altri pannelli](139-ombra-menu-a-comparsa.md) | bozza | — | — |
-| [146b · Confronto, fase 3b: le righe unite, la vista del riquadro attivo e la vista fissa in Dettagli](146b-confronto-vista-riquadro-attivo.md) | pronto | — (il 146a è chiuso) | — |
-| [146c · Confronto, fase 3c: le righe vuote "manca", lo scorrimento comune e i gesti](146c-confronto-righe-vuote-gesti.md) | pronto | 146b | — |
+| [146c · Confronto, fase 3c: le righe vuote "manca", lo scorrimento comune e i gesti](146c-confronto-righe-vuote-gesti.md) | pronto | — (il 146b è chiuso) | — |
 | [147 · Confronto, fase 4: Copia → e Copia ← sulle differenze](147-confronto-azioni.md) | pronto | 146c | — |
 | [148 · Confronto, fase 5: il confronto per contenuto e le cartelle con differenze](148-confronto-contenuto-differenze.md) | pronto | 147 | — |
 | [149 · Stabilità di [z]f: la notte di prova e il resoconto](149-stabilita-notte.md) | pronto | — | — |
