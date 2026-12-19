@@ -93,8 +93,8 @@
 //   - --icona (prompt 130): l'icona nell'area di notifica (core/tray.cpp) con la finestra: il clic e il tasto destro
 //     sull'icona aprono il menu a comparsa nel punto del clic (Invio con la prima voce evidenziata); ogni gesto è una
 //     riga «icona: …» del registro; l'icona si toglie alla chiusura. --prova-icona: lo stesso con i controlli
-//     (l'icona è nell'area, il destro, il clic e la tastiera mandati alla sua finestra aprono il menu, dalla tastiera
-//     Invio sceglie la prima voce, l'icona è tolta alla chiusura), «prova icona: …» nel registro, poi chiude. --solo-icona: un processo che tiene solo
+//     (l'icona è nell'area, il destro, il clic, la tastiera e il tasto Menu mandati alla sua finestra aprono il menu,
+//     dalla tastiera e col tasto Menu Invio sceglie la prima voce, l'icona è tolta alla chiusura), «prova icona: …» nel registro, poi chiude. --solo-icona: un processo che tiene solo
 //     l'icona, senza finestra né stato (trayRun), come il launcher di [z]f con --icona: il clic fa partire un
 //     processo solo menu (--solo-popup=x,y); nel registro «prova icona (processo): …» (quando è pronta, i moduli
 //     prima e dopo, la memoria privata, un secondo avvio che esce, il menu dal clic), poi un altro processo
@@ -882,7 +882,7 @@ static bool selfSpawn(const wchar_t* args, HANDLE* proc) {
 }
 
 static void appTrayClick(int x, int y, bool right) {
-    bool key = g_trayByKey; // Invio o Spazio sull'icona: il menu con la prima voce evidenziata
+    bool key = g_trayByKey; // Invio, Spazio o il tasto Menu sull'icona: il menu con la prima voce evidenziata
     InterlockedIncrement(&g_trayClicks);
     if (right) InterlockedIncrement(&g_trayRight);
     if (key) InterlockedIncrement(&g_trayKeys);
@@ -1048,38 +1048,42 @@ static DWORD WINAPI trayProbeThread(void*) {
     if (!w) { hitchLog("prova icona: non compare", 0, 0); PostMessageW(g_trayProbeMain, WM_CLOSE, 0, 0); return 0; }
     RECT r = {};
     bool shown = trayWaitRect(w, r);
-    hitchLog("prova icona: nell'area di notifica", shown ? 1u : 0u, g_trayAddedAt);
+    hitchLog("prova icona: nell'area di notifica", shown ? 1u : 0u, trayAddedMs());
     hitchLogCount("prova icona: lato", (unsigned)(r.right - r.left), 0);
     int x = (r.left + r.right) / 2, y = (r.top + r.bottom) / 2;
-    // I gesti come li manda Windows 11 (provato con la tastiera vera: core/tray.cpp, trayKeyGesture): il destro
-    // WM_CONTEXTMENU; il clic NIN_SELECT nel punto del mouse; Invio NIN_SELECT nel punto dell'icona, col mouse
-    // altrove. Il mouse vero non si muove: il clic prende il punto dov'è, la tastiera il centro dell'icona
+    // I gesti come li manda Windows 11 (provato con la tastiera vera per Invio: core/tray.cpp, trayKeyGesture): il
+    // destro WM_CONTEXTMENU e il clic NIN_SELECT nel punto del mouse; Invio NIN_SELECT e il tasto Menu
+    // WM_CONTEXTMENU nel punto dell'icona, col mouse altrove (il tasto Menu: dedotto da Invio, non provato con la
+    // tastiera vera, prove\solo-zyruel.md). Il mouse vero non si muove: il clic prende il punto dov'è, la
+    // tastiera il centro dell'icona
     POINT cur = {};
     GetCursorPos(&cur);
     int tol = GetSystemMetrics(SM_CXSMICON);
     bool away = abs(cur.x - x) > tol || abs(cur.y - y) > tol; // il mouse non è sull'icona: la tastiera si distingue
-    static const char* const kNames[] = { "prova icona: tasto destro, menu", "prova icona: clic, menu", "prova icona: tastiera, menu" };
-    for (int k = 0; k < 3; k++) {
-        if (k == 2 && !away) { hitchLog("prova icona: tastiera, saltata (il mouse è sull'icona)", 0, 0); continue; }
+    static const char* const kNames[] = { "prova icona: tasto destro, menu", "prova icona: clic, menu", "prova icona: tastiera, menu", "prova icona: tasto Menu, menu" };
+    static const char* const kEnter[] = { nullptr, nullptr, "prova icona: tastiera, Invio sceglie la prima voce", "prova icona: tasto Menu, Invio sceglie la prima voce" };
+    for (int k = 0; k < 4; k++) {
+        if (k >= 2 && !away) { if (k == 2) hitchLog("prova icona: tastiera e tasto Menu, saltati (il mouse è sull'icona)", 0, 0); continue; }
         double t = nowMs();
         InterlockedExchange(&g_popupChosenLast, -1);
-        if (k == 0) trayClickSend(w, x, y, WM_CONTEXTMENU);
+        if (k == 0) trayClickSend(w, cur.x, cur.y, WM_CONTEXTMENU);
         else if (k == 1) trayClickSend(w, cur.x, cur.y, NIN_SELECT);
-        else trayClickSend(w, x, y, NIN_SELECT);
+        else trayClickSend(w, x, y, k == 2 ? NIN_SELECT : WM_CONTEXTMENU);
         bool ok = popupWait(true, TP_MENU_MS);
         hitchLog(kNames[k], ok ? 1u : 0u, nowMs() - t);
         if (!ok) continue;
-        if (k == 2) { // dalla tastiera la prima voce è evidenziata: Invio la sceglie
+        if (k >= 2) { // dalla tastiera la prima voce è evidenziata: Invio la sceglie
             HWND p = FindWindowW(kPopupClass, nullptr);
             if (p) PostMessageW(p, WM_KEYDOWN, VK_RETURN, 1);
             bool closed = popupWait(false, TP_MENU_MS);
             Sleep(TP_SETTLE_MS); // l'app riceve la scelta e libera il suo flag (onPopup)
-            hitchLog("prova icona: tastiera, Invio sceglie la prima voce", closed && g_popupChosenLast == 1 ? 1u : 0u, 0);
+            hitchLog(kEnter[k], closed && g_popupChosenLast == 1 ? 1u : 0u, 0);
             continue;
         }
         popupCloseLater(); popupWait(false, TP_MENU_MS); Sleep(TP_SETTLE_MS); // il menu si chiude e l'app libera il suo flag (onPopup)
     }
-    hitchLog("prova icona: richiami", g_trayClicks == (away ? 3 : 2) && g_trayRight == 1 && g_trayKeys == (away ? 1 : 0) ? 1u : 0u, 0);
+    // Il tasto Menu conta come la tastiera e non come il destro (right è solo il tasto destro del mouse)
+    hitchLog("prova icona: richiami", g_trayClicks == (away ? 4 : 2) && g_trayRight == 1 && g_trayKeys == (away ? 2 : 0) ? 1u : 0u, 0);
     PostMessageW(g_trayProbeMain, WM_CLOSE, 0, 0);
     return 0;
 }
@@ -1143,7 +1147,7 @@ static DWORD WINAPI traySoloThread(void*) {
         return 0;
     }
     for (int i = 0; i * TP_ADDED_POLL < TP_ADDED_MS && !g_trayAddedAt; i++) Sleep(TP_ADDED_POLL);
-    hitchLog("prova icona (processo): pronta", g_trayAddedAt > 0 ? 1u : 0u, g_trayAddedAt); // dalla creazione del processo
+    hitchLog("prova icona (processo): pronta", g_trayAddedAt > 0 ? 1u : 0u, trayAddedMs()); // dalla creazione del processo
     hitchLogCount("prova icona (processo): moduli prima", g_trayModsBefore, 0);
     hitchLogCount("prova icona (processo): moduli dopo", moduleCount(), 0);
     moduleNewLog();
@@ -1866,8 +1870,9 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
     if (trayClose) { // --chiudi-icona: un altro processo chiede a quello dell'icona di toglierla (trayQuit) e scrive l'esito
         double t = nowMs();
         bool found = trayQuit();
-        hitchLog("prova icona (processo): chiusa da un altro processo", found ? 1u : 0u, nowMs() - t); // aspetta l'uscita dell'altro
+        hitchLog("prova icona (processo): chiusa da un altro processo", found ? 1u : 0u, nowMs() - t); // aspetta che la finestra dell'altro sparisca e il suo mutex si liberi
         hitchLog("prova icona (processo): finestra rimasta", trayFind() ? 1u : 0u, 0); // di qualunque processo: questo non ne ha, e dopo trayQuit non ne deve restare nessuna
+        hitchLog("prova icona (processo): mutex libero", trayMutexHeld() ? 0u : 1u, 0); // chi viene dopo parte pulito
         logFlush();
         return found ? 0 : 1;
     }

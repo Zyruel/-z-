@@ -94,6 +94,12 @@ una cartella; la vista cambia dal controllo nella barra di stato; build MSVC sen
 
 ## Il motore: correzioni prima della 1.0.0-beta.15 (motore-minimo, dicembre 2026)
 
+- [ ] (Zyruel) Il tasto Menu (o Maiusc+F10) sull'icona vicino all'orologio (prompt 151, 19/12): selezionata
+  l'icona con Win+B e le frecce, il menu si apre con la prima voce evidenziata, come con Invio; il destro
+  vero del mouse no. Provato da Claude solo con i messaggi come li manda Windows 11 per Invio (il tasto
+  Menu come `WM_CONTEXTMENU` nel punto dell'icona, mouse altrove): che Windows 11 faccia lo stesso col
+  tasto vero non è verificato.
+
 - [ ] (Zyruel) La casella di ricerca segue la dissolvenza del menu (`drawField` con `alpha`): in
   `build\motore-minimo.exe`, Ctrl+K (il menu con ricerca nella finestra) e Esc più volte, con un testo
   scritto e selezionato. La casella compare e sparisce insieme al pannello, senza restare un attimo piena

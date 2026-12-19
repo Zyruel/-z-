@@ -53,7 +53,7 @@ struct PopupMenuReq {
     std::wstring face;        // il carattere; vuoto: quello di sempre
     double t0 = 0;            // nowMs() di quando l'app ha ricevuto la richiesta, per «primo frame» nel registro; 0: dalla creazione del processo (un processo che parte solo per il menu)
     bool animations = true;   // l'impostazione "animazioni" dell'app: spenta, le dissolvenze della voce attiva arrivano subito
-    bool byKey = false;       // aperto dalla tastiera (Invio o Spazio sull'icona: g_trayByKey, core/tray.cpp): la prima voce attiva è evidenziata (DESIGN §7)
+    bool byKey = false;       // aperto dalla tastiera (Invio, Spazio o il tasto Menu sull'icona: g_trayByKey, core/tray.cpp): la prima voce attiva è evidenziata (DESIGN §7)
     int chosen = 0;           // l'esito: l'id della voce scelta, 0 se il menu si è chiuso senza una scelta
 };
 

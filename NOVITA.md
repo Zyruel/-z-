@@ -30,6 +30,11 @@ meglio o in modo diverso) e **Correzioni** (errori sistemati). Una parte senza v
   I profili non salvati per la cartella dei dati assente restano in attesa invece di sembrare salvati.
 - **L'evidenziazione di ⚙ in fondo alla barra laterale** si aggiorna anche quando la finestra cambia
   altezza con il mouse fermo, senza aspettare un movimento.
+- **Il tasto Menu sull'icona vicino all'orologio evidenzia la prima voce:** come Invio e Spazio, e come ogni
+  menu aperto dalla tastiera; il tasto destro del mouse apre il menu senza voce evidenziata.
+- **Una cartella degli aggiornamenti su un server spento lo dice:** invece di «manca releases.json» dopo
+  21 secondi, l'avviso è «il server della cartella degli aggiornamenti non risponde (codice N)»; un nome
+  di server che Windows non risolve subito resta «manca releases.json».
 
 ## 1.0.0-beta.15 (dicembre 2026)
 

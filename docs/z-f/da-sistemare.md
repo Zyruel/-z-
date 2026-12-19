@@ -31,12 +31,6 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
   cursore resta sulla voce premuta (`A.sel = r` alla pressione, `input.cpp`). Due strade:
   `dragCancelArmed` rimette anche il cursore di prima (come il rettangolo), oppure si lascia così (la
   selezione è già quella di prima) e il DESIGN §7, "Rettangolo", lo dice.
-- [ ] **Il tasto Menu sull'icona vicino all'orologio apre il menu senza voce evidenziata** (controllo delle
-  correzioni prima della 1.0.0-beta.15, 18/12). Il tasto Menu (o Maiusc+F10) sull'icona arriva come
-  `WM_CONTEXTMENU`, come il destro, e `appTrayClick` lo riceve con `right`: il menu si apre senza la
-  prima voce evidenziata, mentre Invio e Spazio la evidenziano. Due strade: conta come gesto della
-  tastiera (prima voce evidenziata, DESIGN comune §7, «come ogni menu aperto dalla tastiera»), oppure
-  vale come il destro e il DESIGN comune §7 lo scrive.
 
 ## Da correggere
 
@@ -87,29 +81,21 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
   altri sei casi. Il server (`aggiornamenti-prova.py`) risponde bene a mano; sembra una corsa tra
   l'avvio del server e la prova (il programma controlla la porta con una connessione e basta). Da
   guardare prima di fidarsi di un esito «NO» di quel caso.
-- [ ] **Una cartella degli aggiornamenti su un server di rete che non risponde dice «manca releases.json»**
-  (18/12, prompt 138): `\\192.0.2.1\prova` → il controllo dura 21 s sul thread del lavoro (nessun blocco)
-  e poi l'avviso è «nella cartella degli aggiornamenti manca releases.json» (`fileGet`, `core/update.cpp`:
-  `ERROR_BAD_NETPATH` e `ERROR_BAD_NET_NAME` valgono «manca»). È un testo voluto per una condivisione
-  scritta male, ma per un server spento dice una cosa che non si sa; un testo che dica «non risponde» per
-  i codici di rete (`ERROR_NETWORK_UNREACHABLE`, `ERROR_BAD_NETPATH` dopo l'attesa) è da decidere.
 
-- [ ] **L'icona nell'area di notifica, i punti minori del controllo del prompt 134** (`core/tray.cpp`;
-  non corretti perché dubbi o da provare con un processo che qui non c'è):
-  - un processo elevato (amministratore) non riceve `TaskbarCreated` né il messaggio di `trayQuit` da
-    processi a integrità più bassa (UIPI): manca `ChangeWindowMessageFilterEx(hwnd, msg, MSGFLT_ALLOW,
-    nullptr)` per i due messaggi dopo `CreateWindowExW`; da provare con [z]f avviato come amministratore e
-    un Explorer riavviato (probabile, non provato);
-  - `trayStart` torna `true` con il mutex preso da un `trayRun` che sta nascendo, anche se quello poi non
-    crea la finestra e chiude il mutex: nessuna icona e l'app non riprova (finestra di millisecondi);
-  - `trayQuit` aspetta fino a `ui::TRAY_WAIT_MS` l'uscita del processo anche quando l'icona è di un'app con
-    le finestre, che non esce: la finestra sparisce subito e l'attesa è inutile; aspettare che `IsWindow(w)`
-    sia falso, e il processo solo se ha ancora il mutex (rara);
-  - `g_trayAddedAt` è un `volatile double` letto da più thread: nel resto del motore i valori condivisi sono
-    `volatile LONG`; innocuo a 64 bit, da portare a un intero (decimi di ms) se si compila a 32;
-  - `trayAdd` scrive `GetLastError()` nel registro dopo `Shell_NotifyIcon`, che non lo imposta (il codice è
-    casuale), e non controlla `NIM_SETVERSION`: se fallisce i clic arrivano come `WM_LBUTTONUP`, che
-    `trayProc` ignora, senza una riga nel registro.
+- [ ] **Commenti stantii sul `trayQuit` del motore** (prompt 151, 19/12, sicuro): dopo l'unione di `dev-core`
+  `trayQuit` aspetta che la finestra sparisca e il mutex si liberi, non l'uscita del processo, e il tasto Menu
+  è un gesto della tastiera come Invio e Spazio. Da aggiornare in `app/z-f/launcher.cpp` (righe 252-253, 266,
+  278-279, 300-301) e `app/z-f/app.h:747` (su `dev-zf`), e in `.claude/skills/controllo/SKILL.md:365-367`
+  (cartella principale: «quella di `trayQuit` (che la finestra dell'icona sparisca e il suo mutex si liberi, al
+  massimo `ui::TRAY_WAIT_MS`: solo da un thread, come il launcher di un'app)»).
+
+- [ ] **L'icona nell'area di notifica con [z]f avviato come amministratore** (`core/tray.cpp`, prompt 151,
+  19/12): `ChangeWindowMessageFilterEx` per `TaskbarCreated` e per il messaggio di `trayQuit` c'è e la
+  chiamata riesce, ma non è provato con un processo elevato (qui non c'è): con [z]f come amministratore e
+  un Explorer riavviato l'icona deve ricomparire, e «Chiudi» da un processo non elevato deve chiuderla.
+  Resta anche il limite noto di `trayStart` con il mutex di un `trayRun` che nasce e non crea la finestra
+  (nota in `core/tray.cpp` e in ARCHITETTURA; scelta di Claude di non fare un nuovo tentativo, da
+  confermare con Zyruel).
 
 - [ ] **Skill `/controllo`: `trayThread` e l'attesa di `trayStop` non sono tra le eccezioni** (`.claude/skills/
   controllo/SKILL.md`, righe dell'elenco «thread che vivono quanto qualcosa» e delle eccezioni scritte;

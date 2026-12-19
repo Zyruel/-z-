@@ -478,11 +478,11 @@ Se serve un componente nuovo, prima si guarda se uno esistente basta con una pic
   - **l'icona e il tooltip** li dà l'app: l'icona piccola dell'exe alla misura dello schermo e il
     nome dell'app. Una per app e per sessione (se un altro processo ha già l'icona, non se ne fa una seconda),
     e si toglie (`NIM_DELETE`) quando l'app la ferma o il processo finisce;
-  - **il gesto:** il clic sinistro, il tasto destro e la tastiera (Invio o Spazio sull'icona)
+  - **il gesto:** il clic sinistro, il tasto destro e la tastiera (Invio, Spazio o il tasto Menu sull'icona)
     arrivano all'app con il punto dello schermo dell'icona (dove l'utente ha cliccato, con la scala
     di quello schermo): di solito aprono il menu a comparsa, e un secondo clic non ne apre un
     secondo (lo garantisce l'app: il menu a comparsa del motore ne vive uno solo per processo);
-  - **dalla tastiera** (Invio o Spazio sull'icona) il menu ha evidenziata la prima voce attiva, come
+  - **dalla tastiera** (Invio o Spazio sull'icona, il tasto Menu) il menu ha evidenziata la prima voce attiva, come
     ogni menu aperto dalla tastiera (`g_trayByKey` durante `appTrayClick`, che l'app passa a
     `PopupMenuReq::byKey`); Windows manda gli stessi messaggi del clic, e la tastiera si riconosce
     dal cursore lontano dall'icona (`trayKeyGesture`): col cursore fermo sull'icona il menu si apre
