@@ -83,6 +83,10 @@ meglio o in modo diverso) e **Correzioni** (errori sistemati). Una parte senza v
   filtro di Stato conta le righe e non le voci (con una riga «manca» «Solo qui» era 1 e non 3), e passando a
   un altro riquadro il cursore, a parità di distanza, resta nel gruppo del posto invece di saltare oltre
   l'intestazione; Maiusc+freccia parte dal cursore nuovo.
+- **Il confronto: una rilettura non fa più lampeggiare le due liste:** quando una delle due cartelle si
+  rilegge (un file cambia), le righe allineate restano finché non arriva il confronto nuovo; prima, con
+  cartelle da 100.000 voci, per un fotogramma un riquadro tornava alla vista normale e l'altro restava
+  allineato, sfasati di una riga.
 - **L'aggiornamento si installa anche con [z]f in una cartella protetta (Program Files):** prima il
   pulsante della versione, dopo aver scaricato e verificato la versione nuova, apriva la pagina
   della Release perché la cartella non si poteva scrivere. Ora l'icona è uno scudo e un clic

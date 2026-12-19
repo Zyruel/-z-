@@ -371,6 +371,7 @@ struct PairState {
     // due, altrimenti l'ultimo che lo è stato
     int lead = 0;
     double cmpViewMs = 0; // F12: l'ultima vista allineata (ordine, filtro, gruppi e i due riquadri)
+    double cmpCarryMs = 0; // F12: l'ultima volta che una rilettura ha portato lo stato e le righe di prima (cmpCarry)
     // Il lavoro lungo che segue (compare.cpp, cmpDeepRun): il contenuto dei file della stessa dimensione e le
     // cartelle con differenze. cmpLatest: l'ultima generazione, letta dal thread per smettere appena una nuova
     // la supera (navigazione, rilettura, confronto spento); cmpBusy: le righe ancora "in calcolo"; il resto, F12
@@ -618,6 +619,7 @@ struct PairFollow {
 // i < 0 o il riquadro attivo: nessuno scambio, per gli scope condizionali. Dentro un PaneScope non
 // si entra (App è un'anteprima): chi consegna lo rimanda con g_paneAfter
 static thread_local int g_paneOther = 0;
+static thread_local bool g_activateByMouse = false; // paneActivate chiamato da paneClickActivate: il clic fissa da sé l'ancora (cmpCursorFollow)
 static thread_local bool g_paneLayout = false; // layout chiesto dentro un PaneOn: lo fa l'uscita
 static thread_local uint32_t g_paneReal = 0; // l'id del riquadro attivo vero, mentre un PaneOn ne rende attivo un altro
 struct PaneOn {
@@ -690,6 +692,9 @@ static PaneState* cmpScrollLead();        // compare.cpp: col confronto, in un r
 static bool cmpScrollFollow();            // compare.cpp: il riquadro di App prende lo scorrimento di chi comanda (true se lo ha preso)
 static bool cmpMenuFilter(int c, float x, double t0); // compare.cpp: il menu del filtro dello Stato con i conteggi delle righe (menuOpenFilter); false: il menu di sempre
 static const TableState& cmpHeadState();  // compare.cpp: lo stato di ciò che le righe di App mostrano: segni dell'intestazione e colonna dei gruppi (chi comanda, se App lo segue; altrimenti App)
+#ifdef ZF_DEV
+static void cmpFrameCheck();              // compare.cpp (solo build di prova): il registro dice un fotogramma disegnato con le righe unite cadute (prove\confronto-prova.py rilettura)
+#endif
 static void cmpCommand();                 // compare.cpp: M_COMPARE, Alt+C
 static void cmpCopyCommand(bool right);   // compare.cpp: M_CMP_TO_RIGHT (true) e M_CMP_TO_LEFT (false), Ctrl+Alt+→ e ←
 static bool cmpCopyRight(bool* vertical); // compare.cpp: il riquadro di App è quello di sinistra (o sopra) della coppia: la sua copia va a destra (menu della lista); vertical: stanno uno sull'altro

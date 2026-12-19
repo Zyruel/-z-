@@ -331,6 +331,9 @@ static void paneDraw(double dt, double now) {
     // Quello che è della finestra (un mouse, un menu, i bordi trascinati, gli avvisi) si vede solo nel
     // riquadro attivo: negli altri niente hover, menu aperti né cursore (DESIGN §7, "Riquadro attivo")
     bool act = !g_paneOther;
+#ifdef ZF_DEV
+    cmpFrameCheck();
+#endif
     float textOff = floorf((A.rowH - F.lineH) * 0.5f);
     // --- voci (virtualizzate: solo quelle visibili) ---
     drawListItems(dt, now, false, act && !previewHasKeys());
@@ -475,6 +478,7 @@ static void appStatsRows(StatsRows& s, int part) {
         if (A.pair.cmpN) s.rowf(L"confronto", L"%.2f ms (thread) · copia %.2f ms · %u voci", A.pair.cmpMs, A.pair.cmpSnapMs, (unsigned)A.pair.cmpN);
         else s.rowf(L"confronto", L"in attesa delle due cartelle");
         if (A.pair.cmpViewMs > 0) s.rowf(L"vista allineata", L"%.2f ms · %u righe unite", A.pair.cmpViewMs, (unsigned)A.pair.cmpRows.size());
+        if (A.pair.cmpCarryMs > 0) s.rowf(L"rilettura", L"%.2f ms · stato di prima portato", A.pair.cmpCarryMs);
         if (A.pair.cmpDeepMs > 0 || A.pair.cmpBusy) { // il lavoro lungo (thread): contenuto dei file e cartelle con differenze
             s.rowf(L"contenuto e cartelle", L"%.0f ms (thread) · %u file · %u cartelle · %u in calcolo", A.pair.cmpDeepMs,
                    (unsigned)A.pair.cmpDeepFiles, (unsigned)A.pair.cmpDeepDirs, (unsigned)A.pair.cmpBusy);

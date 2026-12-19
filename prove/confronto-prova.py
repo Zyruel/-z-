@@ -455,7 +455,8 @@ def prova_cursore(p, args):
     del destro su «solo-in-b» (a sinistra, che comanda dopo F6, è l'ultima riga del gruppo «Solo qui» e lì manca): passando a sinistra con F6
     va alla voce dello stesso gruppo («solo-in-a.txt», una riga sopra), non a «sotto» oltre l'intestazione del gruppo
     dopo (a pari distanza vinceva la successiva); poi Maiusc+freccia giù parte da lì, non dalla voce su cui si era
-    cliccato prima a sinistra. Coordinate come in prova_seguente (175%, tutto schermo)"""
+    cliccato prima a sinistra. In fondo, col mouse l'ancora resta dov'era: un Maiusc+clic in un riquadro non attivo
+    estende da data.txt (foto 4: 3 selezionati, non 2). Coordinate come in prova_seguente (175%, tutto schermo)"""
     base = cartelle()
     w = due_riquadri(p, base)
     p.tasto(ord("C"), ALT)
@@ -479,9 +480,20 @@ def prova_cursore(p, args):
     p.tasto(VK_DOWN, SHIFT)
     time.sleep(0.6)
     p.png(w, PNG + "-cursore-3-maiusc-giu.png")
+    # Col mouse l'ancora non si sposta con l'attivazione: Maiusc+clic in un riquadro non attivo estende da dove si era
+    # cliccato lì prima (data.txt), non dalla voce che il cursore ha trovato passando
+    p.clic(sx + 320, sy + 137)                  # data.txt a sinistra: l'ancora è lì
+    time.sleep(0.5)
+    p.tasto(0x75)                               # F6: a destra (il cursore a sinistra resta su data.txt)
+    time.sleep(0.8)
+    p.clic(sx + 320, sy + 223, (SHIFT,))        # Maiusc+clic a sinistra, che non è attivo: da data.txt a «solo-cartella-a», 3 voci
+    time.sleep(0.6)
+    p.png(w, PNG + "-cursore-4-maiusc-clic.png")
     return True
 
 
+# Non si riusa png() di finestra-prova.py con runpy: ridichiara gli argtypes delle DLL di sistema già usate da
+# finestre-prova.py e Prova.cattura va in OverflowError. Qui il PNG è scritto con zlib e struct
 def png_grezzo(file, w, h, raw):
     """Un PNG dai pixel BGRA di Prova.cattura, senza librerie (zlib e struct)"""
     import struct, zlib
@@ -500,18 +512,26 @@ def png_grezzo(file, w, h, raw):
 
 def prova_rilettura(p, args):
     """Lo sfarfallio alla rilettura (prompt 153, punto 4): con il confronto acceso un file nuovo (e poi tolto) in b fa
-    rileggere la cartella; fra la lista nuova e l'esito del confronto la vista è quella normale (senza righe
-    vuote)? Si fotografa lo schermo di continuo (Prova.cattura, circa ogni 30 ms) per 2 s dopo ogni modifica e si
-    contano i fotogrammi diversi da quello di prima e da quello di dopo: uno solo basta per dire che si vede. I
-    fotogrammi in più vanno in PNG-rilettura-N-K.png. Dà True se non se ne vede nessuno"""
-    base = cartelle()
+    rileggere la cartella; fra la lista nuova e l'esito del confronto un riquadro è nella vista normale (senza righe
+    vuote) e l'altro in quella allineata? Un fotogramma solo, che la foto non prende: lo dice il registro della build
+    di prova («confronto: fotogramma senza righe», cmpFrameCheck), ed è l'esito della prova (True se nessuna riga
+    nuova dopo l'avvio del confronto). Con «100k» le cartelle sono confronto-100k\\a e \\b, dove il fotogramma c'era
+    a ogni rilettura. In più si fotografa lo schermo di continuo (Prova.cattura, circa ogni 30 ms) per 2 s dopo ogni
+    modifica e si salvano in PNG-rilettura-N-K.png i fotogrammi diversi da quello di prima e da quello di dopo: sono
+    da guardare, non decidono (la colonna Stato «in calcolo» di una cartella ne dà uno anche senza sfarfallio)"""
+    grande = "100k" in args   # confronto-100k\\a e \\b: la rilettura dura abbastanza perché una finestra intermedia si veda
+    base = os.path.join(TEMP, "confronto-100k") if grande else cartelle()
+    if grande and not os.path.isdir(os.path.join(base, "b")):
+        raise Ferma("mancano %s\\a e \\b (100.000 file ognuna)" % base)
     w = due_riquadri(p, base)
     p.tasto(ord("C"), ALT)
-    time.sleep(2.0)
+    time.sleep(6.0 if grande else 2.0)
     r = Z["W"].RECT(); Z["u"].GetClientRect(w, Z["ctypes"].byref(r))
     W, H = r.right, r.bottom
     tot = 0
-    for giro in range(6):
+    segno = "fotogramma senza righe"
+    prima_log = sum(segno in r for r in p.righe_registro())   # quelli dell'avvio del confronto non contano
+    for giro in range(4 if grande else 6):
         nome = os.path.join(base, "b", "rilettura-%d.txt" % giro)
         prima = p.cattura(w)
         t0 = time.time()
@@ -530,8 +550,11 @@ def prova_rilettura(p, args):
             print("   intermedio a %.0f ms" % (t * 1000))
         tot += len(mezzo)
         time.sleep(0.5)
-    print("intermedi in tutto:", tot)
-    return tot == 0
+    print("foto intermedie in tutto (da guardare):", tot)
+    time.sleep(1.0)   # il registro lo scrive un thread
+    senza = sum(segno in r for r in p.righe_registro()) - prima_log
+    print("fotogrammi senza righe unite dopo l'avvio del confronto (registro): %d" % senza)
+    return senza == 0
 
 
 def prova_gesti(p, args):

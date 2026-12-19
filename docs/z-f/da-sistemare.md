@@ -127,7 +127,11 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
   il clic sul titolo di un gruppo del riquadro che segue si comporta così, cioè attiva il riquadro e basta (le
   righe diventano le sue, e lì quel gruppo non c'è se non raggruppa per Stato). Per questo il clic non può cambiare
   il `groupClosed` di un riquadro che segue: la voce «un clic su un titolo di gruppo del riquadro che segue» non
-  si riproduce, e dipende da questa scelta.
+  si riproduce, e dipende da questa scelta. Verificato nel codice nella revisione del 153: `groupClosed` cambia solo
+  in `groupToggle` (`app.cpp`), chiamata solo dal rilascio del tasto sinistro (`WM_LBUTTONUP`, `input.cpp`), e la
+  pressione ha già attivato il riquadro (`paneClickActivate`) prima di cercare l'intestazione, con l'`A` nuovo;
+  nessun tasto, doppio clic (il secondo non toglie né rimette) o voce di menu lo cambia. Il clic lascia un
+  titolo di gruppo di chi comanda, mai di chi segue.
 - [ ] **Il confronto: il menu del filtro delle altre colonne (Tipo, Data…) con le righe «manca»** (prompt 153,
   19/12, dubbio; `cmpMenuFilter` in `compare.cpp`, `tableMenuFilter`/`tableValues` nel motore). Lo Stato è
   corretto (conta le righe: «Tutti 8 · Solo qui 3»). Le altre colonne sono della voce, e una riga vuota non ha un
@@ -142,6 +146,13 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
   per Dimensione col verso di quel riquadro, sull'imbuto di una colonna che lì non è filtrata apre il suo
   menu. È lo stesso gesto della voce sul clic su un riquadro non attivo (sopra): *Proposta*, deciderli insieme
   (il primo clic su un riquadro non attivo fa solo da attivazione).
+- [ ] **Il confronto: l'ancora di Maiusc+freccia dopo un clic fuori dalle voci su un riquadro non attivo** (ricontrollo
+  della revisione del prompt 153, 19/12, probabile). Col mouse l'attivazione sposta il cursore sul posto dell'altro
+  riquadro ma non l'ancora (`g_activateByMouse`, `cmpCursorFollow`): un clic su una voce la fissa lui, ma un clic
+  sull'intestazione, sulla barra di scorrimento o sullo spazio delle schede lascia l'ancora sull'ultima voce cliccata
+  lì, e Maiusc+Giù seleziona da quella al cursore nuovo. Due strade: lasciarlo (la selezione non cambia con
+  l'attivazione, come prima del cursore che segue; *Proposta*) oppure spostare l'ancora anche per questi clic (serve
+  sapere in `paneClickActivate` se il clic cade su una voce).
 - [ ] **Il confronto: il tasto destro su una riga vuota «manca»** (prompt 146c, 19/12, dubbio). Oggi apre il menu
   dello spazio vuoto della lista (Incolla, Nuova cartella…) e non cambia la selezione (`itemAt` dà -1, `menu.cpp`).
   Due strade: lasciarlo così (come il rettangolo e il trascinamento, che partono «come dallo spazio vuoto»), oppure
@@ -192,6 +203,25 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
   nota (consigliata: la finestra nasce in millisecondi e non nasce quasi mai, e un nuovo tentativo costa un thread
   che aspetta a ogni chiamata) oppure un nuovo tentativo dopo qualche decimo di secondo, se `trayFind` non
   trova la finestra.
+- [ ] **Il confronto: la freccia dell'ordine nel riquadro che segue, con la colonna nascosta** (prompt 153, 19/12,
+  dubbio; `tableColArrow`, `core/table-cols.cpp:166`, usata da `tableHeadDraw`, motore: `dev-core`). Verificato
+  nella revisione del 153: la scelta delle colonne è della finestra (togliere Dimensione a un riquadro la toglie a
+  tutti e due), e a due riquadri larghi diversi le colonne si stringono ma non spariscono (`tableColsPlace` le porta
+  fino a `COL_MIN`). Una colonna che si vede in un riquadro e non nell'altro è solo Destinazione (`colWanted`: c'è
+  con almeno un collegamento nella cartella). Allora, se chi comanda ordina per Destinazione e il riquadro che segue
+  non ha collegamenti, la freccia finisce su Nome (la regola del motore: colonna nascosta, freccia su Nome, la stessa
+  di una lista sola che ordina per una colonna che non vede). *Proposta:* lasciare così, il caso è raro e la freccia
+  su Nome è già la regola; alternativa, nel motore, nessuna freccia se la colonna non si vede (cambia anche la lista
+  sola).
+- [ ] **Il confronto: il campo del filtro in fondo del riquadro che segue** (revisione del 153, 19/12, dubbio; foto
+  `allineate-filtro`, `tableFilterBarDraw` nel motore, `drawBarFilter` in `render.cpp`). Con un filtro per nome in
+  chi comanda («solo») le righe dei due riquadri sono filtrate, ma il campo in fondo del riquadro che segue dice
+  «Filtra 1 elemento…» come senza filtro: il segno del filtro di testo è di chi comanda come quelli
+  dell'intestazione, e lì non si vede. Passare lo stato di chi comanda a `tableFilterBarDraw` mostrerebbe anche la
+  × e il cursore di scrittura in un campo che non è quello attivo (il clic sulla × attiva il riquadro e vuota il suo
+  filtro, vuoto). *Proposta:* lasciare così (il filtro si scrive e si toglie dal riquadro attivo, che comanda).
+  Alternativa: il testo di chi comanda in `C_DIM`, senza × né cursore, nel campo del riquadro che segue (richiede una
+  modifica a `tableFilterBarDraw`, `dev-core`).
 
 ## Da correggere
 
@@ -258,11 +288,6 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
   `deferRow`. Scenario: premere su `b.txt` (indice 4), un file nuovo ordinato prima arriva, rilasciare: il
   cursore va sulla voce che ora ha l'indice 4, non su `b.txt`. Strada: tenere la voce (`A.view[r]`) invece
   dell'indice, come `curBefore`, e ritrovarla con `viewIndexOf` al rilascio.
-- [ ] **Il confronto: la freccia dell'ordine nel riquadro che segue, con la colonna nascosta** (prompt 153, 19/12,
-  dubbio, non provato; `tableColArrow`, `core/table-cols.cpp:166`, usata da `tableHeadDraw`). Se chi comanda
-  ordina per una colonna che nel riquadro che segue ha larghezza 0 (un riquadro stretto), la freccia finisce su
-  Nome. Con lo stato proprio succedeva già; ora vale quello di chi comanda. Da provare con due riquadri di
-  larghezza diversa; se capita, nascondere la freccia nel riquadro che segue.
 - [ ] **Il confronto, il cursore che segue il cambio di riquadro: un nit** (prompt 146c, 19/12;
   `cmpCursorFollow`, `app/z-f/compare.cpp`; gli altri due, il gruppo a parità di distanza e `A.anchor`, sono
   corretti nel prompt 153):
@@ -278,19 +303,13 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
   Con il PC fermo da ore Windows non lascia attivare la finestra di prova col solo Alt (`Prova.davanti`, in
   `prove\finestre-prova.py`, che deve restare uguale in [z]f e [z]t): la funzione locale (`AttachThreadInput` e
   `SetForegroundWindow`, solo a PC fermo) va messa lì come secondo tentativo, nei due repository, e tolta da qui.
-- [ ] **Il confronto: una rilettura mostra per un attimo la vista normale?** (prompt 146b, 19/12, probabile dal
-  codice, *non visto*). Rileggendo una delle due cartelle `Listing::id` cambia e `cmpViewBuild` dà `false` finché
-  non arriva il nuovo esito (`onCompare`): in quell'attimo `applyFilter` fa la vista normale, senza mappa.
-  Provato il 19/12 (prompt 153, `prove\confronto-prova.py rilettura`): sei riletture (un file nuovo, poi tolto, in
-  una delle due cartelle) con lo schermo catturato di continuo per 2 s dopo ognuna: tra il fotogramma di prima e
-  quello di dopo nessun fotogramma intermedio (l'unico trovato era la finestra ridimensionata da Windows, non il
-  confronto). Da correggere (tenere le righe vecchie per nome, `remapByName`, fino all'esito) solo se qualcuno lo
-  vede, con cartelle più grandi o il disco lento.
 - [ ] **Il confronto, tre nit del secondo `/code-review` del prompt 145** (`app/z-f/compare.cpp`):
   - `cmpCarry` guarda 32 voci avanti nella lista di prima: dopo più di 32 voci tolte di fila (una
     cancellazione di massa) le seguenti restano senza stato fino al risultato, e con il filtro «solo
-    differenze» la vista si svuota per qualche frame (selezione e scorrimento persi). Da fare se capita:
-    una tabella dei nomi (come `remapByName`) oltre la finestra;
+    differenze» la vista si svuota per qualche frame (selezione e scorrimento persi). Le righe unite
+    (`cmpCarryRows`) in quel caso cadono come prima (vista normale fino al risultato: se tra le due
+    letture ne sono cambiate più di 32 da entrambe le parti). Da fare se capita: una tabella dei nomi
+    (come `remapByName`) oltre la finestra, per lo stato e per le righe;
   - `cmpMerge` abbina per nome minuscolo dentro un gruppo con la stessa chiave con un doppio ciclo,
     quadratico nel gruppo: migliaia di nomi che differiscono solo per maiuscole o accenti allungano il
     thread (che non blocca l'interfaccia). Da fare: ordinare il gruppo per nome minuscolo;

@@ -133,9 +133,10 @@ static void cmpMerge(const CmpSide& A_, const CmpSide& B_, std::vector<uint8_t>&
 
 // Per ogni voce di un lato la sua riga (la vista del riquadro che comanda le ordina per la sua colonna e da lì
 // ricava l'ordine delle righe), e quante righe sono cartelle: sono le prime, perché l'unione le mette prima
-static void cmpRowIndex(const CmpSide& a, const CmpSide& b, const std::vector<CmpRow>& rows, std::vector<uint32_t> rowOf[2], uint32_t& dirs) {
-    rowOf[0].assign(a.e.size(), CMP_NOENT);
-    rowOf[1].assign(b.e.size(), CMP_NOENT);
+static void cmpRowIndexE(const std::vector<Entry>& ea, const std::vector<Entry>& eb, const std::vector<CmpRow>& rows,
+                         std::vector<uint32_t> rowOf[2], uint32_t& dirs) {
+    rowOf[0].assign(ea.size(), CMP_NOENT);
+    rowOf[1].assign(eb.size(), CMP_NOENT);
     dirs = 0;
     bool inDirs = true;
     for (uint32_t i = 0; i < (uint32_t)rows.size(); i++) {
@@ -143,10 +144,13 @@ static void cmpRowIndex(const CmpSide& a, const CmpSide& b, const std::vector<Cm
         if (w.a != CMP_NOENT) rowOf[0][w.a] = i;
         if (w.b != CMP_NOENT) rowOf[1][w.b] = i;
         if (inDirs) {
-            if (cmpIsDir(w.a != CMP_NOENT ? a.e[w.a] : b.e[w.b])) dirs = i + 1;
+            if (cmpIsDir(w.a != CMP_NOENT ? ea[w.a] : eb[w.b])) dirs = i + 1;
             else inDirs = false;
         }
     }
+}
+static void cmpRowIndex(const CmpSide& a, const CmpSide& b, const std::vector<CmpRow>& rows, std::vector<uint32_t> rowOf[2], uint32_t& dirs) {
+    cmpRowIndexE(a.e, b.e, rows, rowOf, dirs);
 }
 
 static void cmpRun(std::unique_ptr<CmpReq> r) {
@@ -196,7 +200,7 @@ static void cmpRowsDrop() {
     for (int s = 0; s < 2; s++) std::vector<uint32_t>().swap(A.pair.cmpRowOf[s]);
     A.pair.cmpId[0] = A.pair.cmpId[1] = 0;
     A.pair.cmpDirs = 0;
-    A.pair.cmpViewMs = 0; // F12 non mostra il tempo di una vista che non c'è più
+    A.pair.cmpViewMs = A.pair.cmpCarryMs = 0; // F12 non mostra il tempo di una vista che non c'è più
     A.pair.cmpDeepFiles = A.pair.cmpDeepDirs = 0;
     A.pair.cmpDeepBytes = A.pair.cmpDeepEntries = 0;
     A.pair.cmpDeepMs = A.pair.cmpDeepPrepMs = 0;
@@ -311,6 +315,11 @@ static bool cmpRowsValid(int ka, int kb) {
     return true;
 }
 
+// Lo stesso per i due riquadri collegati di questa finestra
+static bool cmpRowsValidHere() {
+    return cmpRowsValid(paneIndex(A.pair.pane[0]), paneIndex(A.pair.pane[1]));
+}
+
 // La vista nuova di un riquadro, calcolata sulle righe: le sue voci, i posti, i gruppi
 struct CmpSideView {
     std::vector<uint32_t> view, slot;
@@ -320,14 +329,19 @@ struct CmpSideView {
 // L'altro riquadro prende la sua vista: come refilterQuiet, il cursore e la selezione restano sulle stesse voci
 static void cmpSideApply(int k, CmpSideView& v, uint32_t slots) {
     PaneOn on(k);
-    bool hadSel = selCount(nullptr) > 0;
-    uint32_t selEntry = A.sel >= 0 && A.sel < (int)A.view.size() ? A.view[A.sel] : UINT32_MAX;
+    // Una lista appena riletta (listReload: A.cur è già la nuova) ha ancora la selezione della vecchia, con un'altra
+    // misura, finché remapByName non la rifà: con la vista nuova (indici della lista nuova) non si può toccare. Cursore e
+    // selezione li sistema listReload
+    const bool reloading = A.cur && A.selFlags.size() != A.cur->e.size();
+    bool hadSel = !reloading && selCount(nullptr) > 0;
+    uint32_t selEntry = !reloading && A.sel >= 0 && A.sel < (int)A.view.size() ? A.view[A.sel] : UINT32_MAX;
     A.view.swap(v.view);
     A.slot.swap(v.slot);
     A.slots = slots;
     A.groups.swap(v.groups);
     groupsPlace();
-    viewKeepSel(hadSel, selEntry);
+    if (reloading) A.sel = std::max(0, std::min(A.sel, (int)A.view.size() - 1));
+    else viewKeepSel(hadSel, selEntry);
     A.counts.dirty = true;
 }
 
@@ -436,10 +450,10 @@ static bool cmpViewBuild() {
     const int me = pairSideOf(pairHereId());
     const int lead = cmpLead(), other = 1 - lead;
     const int kl = paneIndex(A.pair.pane[lead]), ko = paneIndex(A.pair.pane[other]);
-    if (!cmpRowsValid(paneIndex(A.pair.pane[0]), paneIndex(A.pair.pane[1]))) return false;
+    if (!cmpRowsValidHere()) return false;
     if (me != lead) { // il riquadro che non comanda: la vista la rifà quello che comanda, per tutti e due
         { PaneOn on(kl); refilterQuiet(); } // anche cursore e selezione di chi comanda restano sulle sue voci
-        return cmpRowsValid(paneIndex(A.pair.pane[0]), paneIndex(A.pair.pane[1])); // false: le righe sono cadute, questo è già a vista normale
+        return cmpRowsValidHere(); // false: le righe sono cadute, questo è già a vista normale
     }
     // Da qui App è il riquadro che comanda
     double t0 = nowMs();
@@ -547,7 +561,7 @@ static const TableState& cmpHeadState() {
 static bool cmpMenuFilter(int c, float x, double t0) {
     if (c != COL_STATE || !cmpHere()) return false;
     const int me = pairSideOf(pairHereId());
-    if (!cmpRowsValid(paneIndex(A.pair.pane[0]), paneIndex(A.pair.pane[1]))) return false; // il menu è del riquadro attivo, che comanda: le righe sono viste da lui
+    if (!cmpRowsValidHere()) return false; // il menu è del riquadro attivo, che comanda: le righe sono viste da lui
     CmpRows rows(A.pair.cmpRows, me, A.cur, paneSt(paneIndex(A.pair.pane[1 - me])).cur, A.colFilter.cols(c) | 1u << c);
     TableState rs; // il motore conta le righe di st.order: qui sono le righe unite, non le voci di App
     rs.order.reserve(A.pair.cmpRows.size());
@@ -558,6 +572,18 @@ static bool cmpMenuFilter(int c, float x, double t0) {
     return true;
 }
 
+#ifdef ZF_DEV
+// Per prove\confronto-prova.py `rilettura`: un fotogramma disegnato con il confronto acceso e le righe non valide (non
+// sono delle liste che i due riquadri mostrano) è, per un attimo, la vista normale in uno e quella allineata
+// nell'altro; una foto non lo prende (dura un fotogramma), il registro sì. Lo stesso lo scrive anche un fotogramma
+// legittimo (avvio, Alt+C, cartella cambiata): la prova guarda solo che non ne arrivino durante le riletture. Solo nella
+// build di prova
+static void cmpFrameCheck() {
+    if (cmpHere() && !cmpRowsValidHere())
+        hitchLogCount("confronto: fotogramma senza righe", (unsigned)pairSideOf(pairHereId()), 0); // il testo lo cerca la prova
+}
+#endif
+
 // Il riquadro attivo era from, ed è uno dei due: il suo cursore va alla voce dello stesso posto di quello che aveva
 // l'altro, o se lì manca (riga vuota) alla voce più vicina, la successiva se a pari distanza (DESIGN §7, "Righe allineate").
 // Dopo cmpLeadChanged: le viste sono già nell'ordine del riquadro nuovo, quindi i posti sono quelli di adesso. La
@@ -565,7 +591,7 @@ static bool cmpMenuFilter(int c, float x, double t0) {
 static void cmpCursorFollow(int from) {
     if (!cmpHere() || from < 0 || from >= (int)A.panes.size() || from == A.pane || A.view.empty()) return;
     if (pairSideOf(A.panes[(size_t)from].id) != 1 - pairSideOf(pairHereId())) return;
-    if (!cmpRowsValid(paneIndex(A.pair.pane[0]), paneIndex(A.pair.pane[1]))) return;
+    if (!cmpRowsValidHere()) return;
     const PaneState& o = paneSt(from);
     if (o.sel < 0 || o.sel >= (int)o.view.size()) return;
     const bool oSlotted = tableSlotted(o, lines()), aSlotted = tableSlotted(A, lines());
@@ -595,32 +621,86 @@ static void cmpCursorFollow(int from) {
         }
     }
     vi = std::max(0, std::min(vi, n - 1));
-    if (vi != A.sel) A.anchor = (int)A.view[(size_t)vi]; // il cursore si è spostato: Maiusc+freccia parte da qui, non dalla voce lasciata. Fermo, l'ancora (e un intervallo selezionato con Maiusc) resta
+    // Il cursore si è spostato: Maiusc+freccia parte da qui, non dalla voce lasciata. Fermo, l'ancora (e un intervallo
+    // selezionato con Maiusc) resta. Col mouse resta dov'era, com'era prima del cursore che segue: un clic su una voce la
+    // fissa lui, Maiusc+clic estende dall'ultima voce cliccata; un clic fuori dalle voci (intestazione, barra di
+    // scorrimento) non la tocca (da-sistemare.md, "Da decidere")
+    if (vi != A.sel && !g_activateByMouse) A.anchor = (int)A.view[(size_t)vi];
     A.sel = vi;
     ensureVisible();
     A.dirty = true;
+}
+
+// Le righe unite di prima per la lista riletta l (cmpCarry), finché non arriva il risultato nuovo: ogni voce di
+// prima passa alla sua nuova posizione (nm: indice di prima → indice nuovo, CMP_NOENT se non l'ha trovata), una
+// voce sparita lascia la riga all'altro lato (solo qui), una voce nuova ha una riga sua in fondo. Così la vista dei
+// due riquadri resta quella allineata (cmpRowsValid vale) invece di cadere alla vista normale per il tempo del
+// calcolo: a 100.000 voci per lato un fotogramma intermedio si vedeva a ogni rilettura (registro, prova `rilettura 100k`).
+// s: il lato di l; other: la lista dell'altro lato, che non è cambiata
+static void cmpCarryRows(const Listing* l, int s, const Listing* other, const std::vector<uint32_t>& nm) {
+    std::vector<CmpRow> rows;
+    rows.reserve(A.pair.cmpRows.size() + 8);
+    std::vector<uint8_t> seen(l->e.size(), 0);
+    for (CmpRow w : A.pair.cmpRows) {
+        uint32_t& mine = s ? w.b : w.a;
+        if (mine != CMP_NOENT) {
+            mine = mine < nm.size() ? nm[mine] : CMP_NOENT;
+            if (mine == CMP_NOENT) w.stato = CMP_ONLY; // l'abbinamento non c'è più
+            else seen[mine] = 1;
+        }
+        if (w.a != CMP_NOENT || w.b != CMP_NOENT) rows.push_back(w);
+    }
+    for (uint32_t i = 0; i < (uint32_t)l->e.size(); i++) {
+        if (seen[i]) continue;
+        CmpRow w;
+        (s ? w.b : w.a) = i;
+        w.stato = CMP_ONLY;
+        rows.push_back(w);
+    }
+    A.pair.cmpRows.swap(rows);
+    cmpRowIndexE(s ? other->e : l->e, s ? l->e : other->e, A.pair.cmpRows, A.pair.cmpRowOf, A.pair.cmpDirs);
+    A.pair.cmpId[s] = l->id;
+    cmpGenNew(); // un risultato (o un lotto del lavoro lungo) delle righe di prima non vale più: gli indici sono cambiati
 }
 
 // Una lista riletta (listReload) nasce senza stato: fino al nuovo risultato porta quello della lista che
 // sostituisce, voce per voce per nome (le due letture hanno le voci nello stesso ordine: si cerca solo poco
 // più avanti, come remapByName). Una voce cambiata tiene lo stato di prima per qualche frame, finché non
 // arriva il risultato nuovo. Senza, il filtro per Stato la svuota per qualche frame, e con lei la
-// selezione e lo scorrimento; la tinta e la colonna lampeggerebbero a ogni rilettura
+// selezione e lo scorrimento; la tinta e la colonna lampeggerebbero a ogni rilettura. Lo stesso per le righe
+// unite (cmpCarryRows), se valevano per le due liste di prima
 static void cmpCarry(const Listing* old, Listing* l) {
     if (!old || old->cmp.empty() || !cmpHere()) return;
+    const double t0 = nowMs();
     l->cmp.assign(l->e.size(), (uint8_t)CMP_NONE);
+    const int s = pairSideOf(pairHereId());
+    const int ko = paneIndex(A.pair.pane[1 - s]);
+    const Listing* other = ko < 0 ? nullptr : paneSt(ko).cur;
+    bool rows = other && A.pair.cmpId[s] == old->id && A.pair.cmpId[1 - s] == other->id &&
+                      A.pair.cmpRowOf[s].size() == old->e.size() && A.pair.cmpRowOf[1 - s].size() == other->e.size();
+    std::vector<uint32_t> nm;
+    if (rows) nm.assign(old->e.size(), CMP_NOENT);
     const size_t on = std::min(old->e.size(), old->cmp.size());
     const size_t kAhead = 32; // voci tolte di fila tra le due letture: oltre, le seguenti restano senza stato fino al risultato
-    size_t j = 0;
+    size_t j = 0, matched = 0;
     for (size_t i = 0; i < l->e.size() && j < on; i++) {
         const wchar_t* n = l->lowerName(l->e[i]);
         for (size_t k = j; k < on && k <= j + kAhead; k++) {
             if (wcscmp(n, old->lowerName(old->e[k]))) continue;
             l->cmp[i] = old->cmp[k];
+            if (rows) nm[k] = (uint32_t)i;
+            matched++;
             j = k + 1;
             break;
         }
     }
+    // Se tra le due letture ne sono cambiate tante (oltre la finestra di ricerca da entrambe le parti: una cartella
+    // svuotata e riempita d'altro) l'abbinamento si è perso e le righe di prima sarebbero quasi tutte sbagliate: meglio
+    // lasciarle cadere (vista normale fino al risultato) che mostrarne di false
+    if (rows && l->e.size() - matched > kAhead && old->e.size() - matched > kAhead) rows = false;
+    if (rows) cmpCarryRows(l, s, other, nm);
+    A.pair.cmpCarryMs = nowMs() - t0;
+    if (A.pair.cmpCarryMs > ui::LOG_MSG) hitchLogCount("confronto: portare stato e righe lento", (unsigned)l->e.size(), A.pair.cmpCarryMs);
 }
 
 // La vista fissa in Dettagli (DESIGN §10): acceso, i due riquadri collegati passano a Dettagli, l'unica vista con
@@ -1017,7 +1097,7 @@ static void cmpCopyCommand(bool right) {
     const Listing* src = paneSt(kf).cur;
     const Listing* dst = paneSt(kt).cur;
     // cmpRowsValid vuole i due riquadri nell'ordine dei lati (pane[0], pane[1]), non di partenza e arrivo
-    if (!src || !dst || paneSt(kf).loading || paneSt(kt).loading || !cmpRowsValid(paneIndex(A.pair.pane[0]), paneIndex(A.pair.pane[1])) ||
+    if (!src || !dst || paneSt(kf).loading || paneSt(kt).loading || !cmpRowsValidHere() ||
         src->cmp.size() != src->e.size()) {
         notice(L"Il confronto si sta rifacendo: riprova tra un momento", true);
         return;

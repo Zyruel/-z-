@@ -436,7 +436,9 @@ static bool paneClickActivate(int x, int y) {
     int k = paneAt(x, y);
     if (k < 0) return false;
     if (k == A.pane) { pairPickCancel(); return false; } // "Collega a…" aspettava un altro riquadro: il clic su quello di partenza la annulla
+    g_activateByMouse = true;
     paneActivate(k);
+    g_activateByMouse = false;
     return k == A.pane;
 }
 

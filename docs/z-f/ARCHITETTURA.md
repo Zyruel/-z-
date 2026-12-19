@@ -2278,9 +2278,23 @@ DESIGN §7, "Confrontare", e §10 per ciò che manca. Dopo `menu.cpp` (usa `colH
     rifà. Lo scorrimento è uno, quello di chi comanda (sotto).
   - **Com'è fatta.** `cmpMerge` dà anche le righe (`CmpRes::rows`, `CmpRow {a, b, stato}`, e per
     voce la sua riga, `rowOf[2]`, con `dirs` le righe che sono cartelle): `A.pair.cmpRows`,
-    `cmpRowOf`, `cmpId` (il `Listing::id` di ogni lato: se una lista è stata riletta le righe non
+    `cmpRowOf`, `cmpId` (il `Listing::id` di ogni lato: se le righe non sono delle liste di adesso non
     valgono e `applyFilter` torna alla vista normale, senza mappa, finché non arriva il nuovo
     esito).
+  - **La rilettura.** Una lista riletta (`listReload`) non fa cadere le righe: `cmpCarry` porta lo
+    stato delle voci per nome e `cmpCarryRows` le righe (ogni voce passa alla sua posizione nuova,
+    una voce sparita lascia la riga all'altro lato, una voce nuova ha una riga «solo qui» in fondo;
+    `cmpRowIndexE` rifà `rowOf` e `dirs`, `cmpGenNew` toglie valore al lavoro in volo), così i due
+    riquadri restano allineati fino all'esito. Se tra le due letture sono cambiate più voci della
+    finestra di ricerca (32) da entrambe le parti, l'abbinamento non regge e le righe cadono come
+    prima: vista normale fino all'esito. Se a rileggere è il riquadro che non comanda, la vista
+    nuova la applica `cmpSideApply` prima che `remapByName` rifaccia la sua selezione (`selFlags` ha
+    ancora la misura della lista di prima): lì non tocca selezione e cursore, li sistema
+    `listReload`.
+  - **La rilettura, misurata** (19/12/2026, build di prova, 100.000 voci per lato,
+    `prove\confronto-prova.py rilettura 100k`): `cmpCarry` 2,1–2,3 ms (F12, "rilettura"; nel
+    registro solo oltre `LOG_MSG`), nessun fotogramma senza righe in 4 riletture (`cmpFrameCheck`,
+    nel registro della build di prova).
   - **La sorgente e le viste.** `CmpRows` è la sorgente di righe per `tableFilterInto` e
     `tableGroupsBuild` del motore (testo sul nome di una delle due voci; colonna sul valore del
     riquadro che comanda; `COL_STATE` sullo stato della riga; il gruppo senza voce ha la chiave
@@ -2352,14 +2366,16 @@ DESIGN §7, "Confrontare", e §10 per ciò che manca. Dopo `menu.cpp` (usa `colH
   - **Il cursore passando all'altro riquadro.** `cmpCursorFollow(from)`, chiamata da `paneActivate`
     dopo `cmpLeadChanged`: dal posto del cursore del riquadro lasciato (`slot[sel]`) cerca nel nuovo la
     voce con quel posto o, se manca, la più vicina (a parità la successiva, `tableSlotLower`, tranne che
-    solo la precedente stia nel gruppo del posto); cambia `A.sel` e `A.anchor` e lo porta in vista, la
-    selezione resta.
-  - **Ciò che il riquadro che segue mostra.** `cmpHeadState()` (`compare.cpp`) dà lo stato di chi comanda
-    (`cmpScrollLead()`) o, altrimenti, di App: l'intestazione (`tableHeadDraw`), il nome dei gruppi
-    (`drawGroupHeads`, il tooltip) usano quello. Il menu del filtro di Stato è `cmpMenuFilter`: conta le
-    righe unite (`CmpRows` con un `TableState` che ha `order` = tutte le righe), le altre colonne le voci.
-    *Misurato* (19/12/2026, z-f-dev MSVC, due cartelle di 100.000 voci, 110.000 righe unite, 175%):
-    F12 «menu del filtro di una colonna» 0,66 ms per Stato (prova `misura-filtro-stato`).
+    solo la precedente stia nel gruppo del posto); cambia `A.sel` e lo porta in vista, la selezione
+    resta. `A.anchor` va con il cursore solo se l'attivazione non viene dal mouse (`g_activateByMouse`,
+    messo da `paneClickActivate`): il clic fissa da sé l'ancora, e Maiusc+clic estende dall'ultima voce.
+  - **Ciò che il riquadro che segue mostra.** `cmpHeadState()` (`compare.cpp`) dà lo stato di chi
+    comanda (`cmpScrollLead()`) o, altrimenti, di App: l'intestazione (`tableHeadDraw`), il nome dei
+    gruppi (`drawGroupHeads`, il tooltip) usano quello. Il menu del filtro di Stato è
+    `cmpMenuFilter`: conta le righe unite (`CmpRows` con un `TableState` che ha `order` = tutte le
+    righe), le altre colonne le voci. *Misurato* (19/12/2026, z-f-dev MSVC, due cartelle di 100.000
+    voci, 110.000 righe unite, 175%): F12 «menu del filtro di una colonna» 0,66 ms per Stato (prova
+    `misura-filtro-stato`).
   - *Misurato* (19/12/2026, z-f-dev MSVC, due cartelle di 100.000 voci, 110.000 righe unite, 175%,
     rotellina in tutti e due i riquadri, Pag↓ e Fine con F12 aperto): «frame: preparazione» 0,25 ms
     (peggiore 1,67), mediana del frame 0,28 ms e 99% 0,56 ms, «vista allineata» 1,81 ms; nessuna riga
