@@ -115,7 +115,11 @@
 //     consenso di Windows, senza riavvio. --prova-pulizia: la pulizia dei file dell'aggiornamento (updCleanRun)
 //   - --prova-scrittura: niente finestra; salva impostazioni.txt (saveDataAsync, saveFlush), scrive il registro
 //     e chiude. Con il file in sola lettura (la rinomina è rifiutata dopo SAVE_TRIES tentativi) il registro
-//     ha la riga "impostazioni.txt non scritto" con il codice di Windows; riuscito, nessuna riga
+//     ha la riga "impostazioni.txt non scritto" con il codice di Windows; riuscito, nessuna riga.
+//     --prova-scrittura-vuota (prompt 150): senza APPDATA, con una scrittura MergeWrite: done(false) 3 volte e
+//     nessun make; una riga "non scritto" sola per tre fallimenti uguali, un'altra dopo una scrittura riuscita
+//     (nella cartella temporanea). --prova-menu=N controlla anche i modificatori che lasciano aperto un menu
+//     semplice (5 su 5, il tasto Windows compreso) e l'hover di ⚙ rifatto dal layout (0 dopo)
 // Per il resto non scrive impostazioni: niente nella cartella dei dati (%APPDATA%\z-motore-minimo).
 
 // --- chi è l'app (come l'id.h di un'app) -----------------------------------------------------------
@@ -961,6 +965,9 @@ static DWORD WINAPI popupKeysProbe(void*) {
         { "prova popup: da tastiera, Invio sceglie la prima voce", POPTEST_KEY, { { WM_KEYDOWN, VK_RETURN } }, 1, 1 },
         { "prova popup: dal mouse, Invio senza voce attiva resta aperto", 0, { { WM_KEYDOWN, VK_RETURN } }, 1, -1 },
         { "prova popup: ricerca, Alt e Alt+Maiusc da soli restano aperti", POPTEST_SEARCH, { { WM_SYSKEYDOWN, VK_MENU }, { WM_SYSKEYDOWN, VK_SHIFT } }, 2, -1 },
+        { "prova popup: ricerca, il tasto Windows da solo resta aperto", POPTEST_SEARCH, { { WM_KEYDOWN, VK_LWIN } }, 1, -1 },
+        { "prova popup: senza ricerca, il tasto Windows con Alt resta aperto", 0, { { WM_SYSKEYDOWN, VK_RWIN } }, 1, -1 },
+        { "prova popup: senza ricerca, il tasto Windows da solo resta aperto", 0, { { WM_KEYDOWN, VK_RWIN } }, 1, -1 },
         { "prova popup: ricerca, una lettera resta aperto", POPTEST_SEARCH, { { WM_KEYDOWN, 'V' }, { WM_CHAR, 'v' } }, 2, -1 },
         { "prova popup: ricerca, Alt+lettera chiude", POPTEST_SEARCH, { { WM_SYSKEYDOWN, 'A' } }, 1, 0 },
         { "prova popup: ricerca, F10 chiude", POPTEST_SEARCH, { { WM_SYSKEYDOWN, VK_F10 } }, 1, 0 },
@@ -1747,10 +1754,72 @@ static void notice(const std::wstring& text, bool info, uint32_t icon) {
 static void optionsOpen() { notice(L"Qui si aprirebbero le opzioni dell'app", true); }
 
 // --- avvio (core/avvio.cpp) -----------------------------------------------------------------------
+// --prova-scrittura-vuota (prompt 150): senza cartella dei dati (APPDATA tolta) una scrittura con MergeWrite
+// dice comunque l'esito, done(false) senza make; e il registro ha una riga sola per nome finché l'esito non
+// cambia (tre fallimenti uguali: una riga; poi una scrittura riuscita e di nuovo un fallimento: la seconda)
+static int g_wvMake = 0, g_wvDone = 0, g_wvDoneOk = 0;
+static std::string wvMake(bool& write) { g_wvMake++; write = true; return "prova=1\r\n"; }
+static void wvDone(bool ok) { g_wvDone++; if (ok) g_wvDoneOk++; }
+static const MergeWrite kWvWrite = { wvMake, wvDone };
+
+// Quante volte compare il testo nel registro (dopo logFlush): la prova conta la differenza tra prima e dopo
+static unsigned logCountOf(const char* needle) {
+    logFlush();
+    wchar_t path[MAX_PATH];
+    DWORD n = GetModuleFileNameW(nullptr, path, MAX_PATH);
+    while (n && path[n - 1] != L'\\') n--;
+    wcscpy(path + n, ZF_LOG_NAME);
+    HANDLE f = CreateFileW(path, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_EXISTING, 0, nullptr);
+    if (f == INVALID_HANDLE_VALUE) return 0;
+    std::string d;
+    LARGE_INTEGER sz;
+    if (GetFileSizeEx(f, &sz) && sz.QuadPart < (64 << 20)) {
+        d.resize((size_t)sz.QuadPart);
+        DWORD got = 0;
+        ReadFile(f, &d[0], (DWORD)d.size(), &got, nullptr);
+        d.resize(got);
+    }
+    CloseHandle(f);
+    unsigned c = 0;
+    for (size_t at = d.find(needle); at != std::string::npos; at = d.find(needle, at + 1)) c++;
+    return c;
+}
+
+static void writeEmptyProbe() {
+    wchar_t tmp[MAX_PATH], old[MAX_PATH];
+    DWORD n = GetTempPathW(MAX_PATH, tmp), oldN = GetEnvironmentVariableW(L"APPDATA", old, MAX_PATH);
+    if (!n || n >= MAX_PATH) return;
+    std::wstring dir(tmp, n);
+    while (!dir.empty() && dir.back() == L'\\') dir.pop_back();
+    std::wstring blocker = dir + L"\\z-prova-vuota.tmp"; // un file dove APPDATA vorrebbe una cartella: la scrittura fallisce con un codice di Windows
+    unsigned before = logCountOf("vuoto.txt non scritto");
+    SetEnvironmentVariableW(L"APPDATA", nullptr); // zfDataPath vuoto (codice 0)
+    for (int i = 0; i < 3; i++) { saveDataAsync(L"vuoto.txt", "x", &kWvWrite); saveFlush(); }
+    saveDataAsync(L"vuoto.txt", "x"); saveFlush(); // senza MergeWrite: nessun done da chiamare, e la stessa riga
+    hitchLogCount("prova vuota: make", (unsigned)g_wvMake, 0);                       // 0: niente cartella, niente testo
+    hitchLogCount("prova vuota: done(false)", (unsigned)(g_wvDone - g_wvDoneOk), 0); // 3
+    HANDLE bl = CreateFileW(blocker.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, 0, nullptr);
+    if (bl != INVALID_HANDLE_VALUE) CloseHandle(bl);
+    SetEnvironmentVariableW(L"APPDATA", blocker.c_str());                            // fallisce con un altro codice: una riga nuova, non due
+    for (int i = 0; i < 2; i++) { saveDataAsync(L"vuoto.txt", "x", &kWvWrite); saveFlush(); }
+    DeleteFileW(blocker.c_str());
+    SetEnvironmentVariableW(L"APPDATA", dir.c_str());                                // la cartella c'è: la scrittura riesce e l'esito torna "buono"
+    saveDataAsync(L"vuoto.txt", "x", &kWvWrite); saveFlush();
+    hitchLogCount("prova vuota: done(true)", (unsigned)g_wvDoneOk, 0);               // 1
+    SetEnvironmentVariableW(L"APPDATA", nullptr);
+    saveDataAsync(L"vuoto.txt", "x", &kWvWrite); saveFlush();                        // dopo una scrittura riuscita il fallimento torna a dirsi
+    unsigned lines = logCountOf("vuoto.txt non scritto") - before;
+    hitchLogCount("prova vuota: righe non scritto", lines, 0);                       // 3: codice 0 (quattro fallimenti), altro codice (due), codice 0 dopo il successo
+    DeleteFileW((dir + L"\\" ZF_ID L"\\vuoto.txt").c_str());
+    RemoveDirectoryW((dir + L"\\" ZF_ID).c_str());
+    SetEnvironmentVariableW(L"APPDATA", oldN && oldN < MAX_PATH ? old : nullptr);    // com'era
+}
+
 int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
     LARGE_INTEGER f;
     QueryPerformanceFrequency(&f);
     g_qpcFreq = (double)f.QuadPart;
+    bool writeEmpty = false; // --prova-scrittura-vuota
     bool probe = false, light = false, noSide = false, writeProbe = false, popupProbe = false, soloPopup = false, noticeProbe = false;
     int menuProbe = 0; // --prova-menu=N: il menu con ricerca di N voci, un tasto per frame
     bool updProbe = false, updAsked = false; // --prova-aggiorna
@@ -1790,6 +1859,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
         if (!wcscmp(__wargv[i], L"--gpu=warp")) g_gpuPref = GPU_WARP; // le stesse opzioni di [z]f, solo per le misure
         if (!wcscmp(__wargv[i], L"--gpu=hw")) g_gpuPref = GPU_HW;
         if (!wcscmp(__wargv[i], L"--prova-scrittura")) writeProbe = true;
+        if (!wcscmp(__wargv[i], L"--prova-scrittura-vuota")) writeEmpty = true;
         if (!wcscmp(__wargv[i], L"--chiaro")) light = true;
         if (!wcscmp(__wargv[i], L"--barra-nascosta")) noSide = true; // parte con la banda: Ctrl+B non si può mandare con i messaggi (finestra-prova.py)
     }
@@ -1822,6 +1892,11 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
     if (light) themeColors(true); // il tema chiaro anche con Windows scuro (qui non c'è impostazioni.txt)
     winClassRegister(inst);
     saveInit();
+    if (writeEmpty) {
+        writeEmptyProbe();
+        logFlush();
+        return 0;
+    }
     if (writeProbe) { // la fine del processo di un'app: saveFlush, poi logFlush (la riga d'errore arriva prima della fine)
         saveDataAsync(L"impostazioni.txt", "prova=1\r\n");
         saveFlush();
@@ -2074,6 +2149,26 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
                 else menuKey(VK_BACK);
                 keyMs.push_back(nowMs() - t);
             } else {
+                // Un modificatore da solo non chiude il menu (prompt 150: anche il tasto Windows): 5 su 5.
+                // Un menu semplice, senza la casella (con la casella i tasti vanno a lei e non lo chiuderebbero comunque)
+                unsigned stayed = 0;
+                for (WPARAM vk : { (WPARAM)VK_SHIFT, (WPARAM)VK_CONTROL, (WPARAM)VK_MENU, (WPARAM)VK_LWIN, (WPARAM)VK_RWIN }) {
+                    menuOpenAt(M.px0 + UI.padX, M.py0 + M.ph, true);
+                    menuKey(vk);
+                    if (UI.menu.open) stayed++;
+                    menuClose();
+                }
+                hitchLogCount("prova menu: modificatori che lasciano aperto", stayed, 0);
+                // L'hover di ⚙ con il mouse fermo (prompt 150): sopra ⚙, poi un layout con la barra più corta di
+                // 100 px sposta ⚙ in su, via da sotto il mouse; senza nuovo movimento l'hover deve essersi rifatto
+                layout();
+                sidebarOptionsHover(2, (int)UI.sidebar.bottom - 2);
+                unsigned hotBefore = UI.sidebar.optsHot ? 1u : 0u; // 1
+                sidebarLayout(UI.sidebar.top, UI.sidebar.bottom - 100, 0, true);
+                hitchLogCount("prova menu: opzioni sotto il mouse", hotBefore, 0);
+                hitchLogCount("prova menu: opzioni dopo il layout", UI.sidebar.optsHot ? 1u : 0u, 0); // 0
+                sidebarOptionsHover(-1, 0);
+                layout();
                 hitchLog("prova menu: tasto", (unsigned)keyMs.size(), probeQuantile(keyMs, 50));
                 hitchLog("prova menu: tasto 90%", (unsigned)keyMs.size(), probeQuantile(keyMs, 90));
                 hitchLog("prova menu: tasto max", (unsigned)keyMs.size(), probeQuantile(keyMs, 100));

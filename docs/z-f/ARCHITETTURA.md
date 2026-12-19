@@ -2814,7 +2814,7 @@ F12):
     `Sidebar::listBottom` è il fondo delle voci, sopra la barra in fondo;
   - le opzioni, ⚙: `sidebarOptionsRect`, `sidebarOptionsAt` (il clic lo fa l'app, che apre le sue
     opzioni: nessun richiamo in `app-richiami.h`), `sidebarOptionsHover` (dissolvenza in
-    `Sidebar::optsFade`); il disegno, dopo le voci, `sidebarFootDraw(dt, badge)` (la barra in fondo
+    `Sidebar::optsFade`; `sidebarLayout` la rifà dall'ultimo punto, `Sidebar::optsX`/`optsY`); il disegno, dopo le voci, `sidebarFootDraw(dt, badge)` (la barra in fondo
     copre le voci che scorrono, a barra nascosta la banda intera; il pallino se `badge`, che l'app
     prende da `updBadge`); il tooltip `TIP_SIDE_OPTIONS` con `sidebarTipOptions`;
   - il bordo: `sidebarEdgeAt`; per il gesto dei bordi (`tableDragStart/Move/End`) l'E dell'app chiama
@@ -4023,13 +4023,17 @@ e la regola di scrittura in `.claude/rules/z-f.md`, "File di [z]f").
     dopo `SAVE_TRIES` per i rifiuti d'accesso, cartella dei dati assente) lascia una riga nel
     registro, `saveFailLog`: "<file> non scritto" e il codice di `GetLastError()` preso subito,
     prima di `CloseHandle` (0 per la scrittura corta senza errore o per la cartella assente). Una
-    riga per file e per tentativo. Un `MergeWrite` che decide di non scrivere non è un errore;
-    niente `notice()`, il thread di scrittura non tocca la finestra;
+    riga per file finché il codice non cambia (`g_saveFails`; torna dopo una scrittura riuscita):
+    con il disco pieno il registro non cresce a ogni tentativo. Un `MergeWrite` che decide di non
+    scrivere non è un errore; con la cartella dei dati assente `make` non si chiama e `done(false)`
+    sì, perché chi aspetta l'esito tenga le sue modifiche (in [z]f `profilesDone`); niente
+    `notice()`, il thread di scrittura non tocca la finestra;
   - a fine processo la riga di `saveFlush` esce con il `logFlush` che l'app chiama subito dopo (in
     [z]f `main.cpp`, che finisce con `ExitProcess` e non con `return`: i thread di servizio, cioè
     dimensioni, icone, collegamenti e miniature, non si fermano, e i distruttori degli statici
     li farebbero correre con le loro cache distrutte). Nel programma minimo `--prova-scrittura` salva `impostazioni.txt` e
-    chiude, per vedere la riga con il file in sola lettura.
+    chiude, per vedere la riga con il file in sola lettura; `--prova-scrittura-vuota` toglie `APPDATA` e
+    conta `done(false)`, `make` e le righe «non scritto» (3: una per codice, di nuovo dopo il successo).
 - **Le impostazioni** di `impostazioni.txt`, modificabili anche a mano: `dimensione`, `carattere`,
   `barra_laterale`, `barra_laterale_larghezza`, `barra_tempi`, `tema` (`sistema`, `scuro` o
   `chiaro`), `animazioni`, `preferiti_aperti`, `unita_aperte`, `colonne` (quelle mostrate),

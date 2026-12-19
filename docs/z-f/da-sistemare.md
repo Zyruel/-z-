@@ -31,12 +31,6 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
   cursore resta sulla voce premuta (`A.sel = r` alla pressione, `input.cpp`). Due strade:
   `dragCancelArmed` rimette anche il cursore di prima (come il rettangolo), oppure si lascia così (la
   selezione è già quella di prima) e il DESIGN §7, "Rettangolo", lo dice.
-- [ ] **Il tasto Windows da solo chiude i menu del motore, non «Vai a»** (controllo delle correzioni prima
-  della 1.0.0-beta.15, 18/12). `menuKey` (`core/menu.cpp`) salta da soli Maiusc, Ctrl e Alt, ma non Win:
-  Win premuto con un menu aperto lo chiude. [z]f invece tratta Win come gli altri modificatori
-  (`keyIsModifier`, `app.h`: «Vai a» in attesa resta). Due strade: una sola lista dei modificatori nel
-  motore, usata dai menu e da «Vai a» (Win da solo non chiude un menu), oppure si lascia così e un
-  commento in `menuKey` dice perché.
 - [ ] **Il tasto Menu sull'icona vicino all'orologio apre il menu senza voce evidenziata** (controllo delle
   correzioni prima della 1.0.0-beta.15, 18/12). Il tasto Menu (o Maiusc+F10) sull'icona arriva come
   `WM_CONTEXTMENU`, come il destro, e `appTrayClick` lo riceve con `right`: il menu si apre senza la
@@ -122,22 +116,19 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
   controllo del prompt 134, in `.claude/` della cartella principale): ogni controllo li segnala di nuovo,
   come `popupNoticeThread`. Aggiungere i tre nomi con una riga di motivo ciascuno.
 
-- [ ] **`saveThread`, cartella dei dati assente con una scrittura `MergeWrite`** (`core/settings.cpp`,
-  `/code-review` dei prompt 118 e 119; il codice c'era già). Con `zfDataPath` vuoto il ramo salta senza
-  chiamare `w.merge->done(false)`: chi aspetta l'esito (in [z]f `profilesDone`, `profili.txt`) non
-  sa che non si è scritto e può credere le modifiche salvate. Da guardare con `profilesDone`: se
-  accetta un `done(false)` senza `make`, basta chiamarlo prima del `continue`.
+- [ ] **`sidebarLayout` rifà l'hover di ⚙ da un punto che può essere vecchio** (`/code-review` del prompt
+  150, nit; il limite è scritto nel commento di `sidebarLayout`). `Sidebar::optsX`/`optsY` si aggiornano solo
+  quando l'app chiama `sidebarOptionsHover`; con un menu, le opzioni o «Vai a» aperti l'app non la chiama
+  (`optionsMouseMove` esce prima, `hoverFollowList` in [z]f no). Scenario: il mouse sta su ⚙, si apre un menu,
+  il mouse si sposta, la finestra cambia altezza: ⚙ si accende dove cade il vecchio punto, fino al
+  movimento successivo. Strada: l'app dà `sidebarOptionsHover(-1, 0)` quando smette di seguire il mouse
+  (come `hoverClear`), oppure il motore controlla `GetCursorPos`; si decide nel 152, che guarda anche il
+  doppione in `hoverFollowList`.
 
-- [ ] **Tre segnalazioni del `/code-review` del prompt 119, su codice dei prompt 116 e 118**
-  (non toccano il diff del 119; da correggere su `dev-core`; la quarta, `saveThread` con la cartella
-  dei dati vuota, è la voce sopra):
-  - `sidebarOptionsHover` (`core/sidebar.cpp`) non si aggiorna quando cambia il layout o la barra
-    compare con il mouse fermo sopra ⚙: l'evidenziazione resta quella di prima fino al
-    movimento successivo (nit). Da fare: rinfrescarla in `sidebarLayout`/`sidebarShow`;
-  - `saveFailLog` (`core/settings.cpp`) scrive una riga a ogni salvataggio fallito, senza
-    deduplicare: con il disco pieno o la cartella non scrivibile il registro cresce a ogni cambio di
-    impostazione (nit). Da fare: una sola riga per nome finché l'esito non cambia;
-  - `sidebarIn` (`core/sidebar.cpp`) si ferma a `listBottom`, quindi il piede con ⚙ non è
-    "dentro la barra": un'app che prova `x < sidebar.w` come fa oggi [z]f considererebbe barra
-    anche il piede. Da guardare quando [z]f passa a `sidebarLayout(…, true)`, prima di migrare i
-    suoi test del mouse.
+- [ ] **`saveFailLog`: una scrittura saltata non azzera la riga** (`/code-review` del prompt 150, nit; è la
+  regola chiesta: una riga per nome finché l'esito non cambia). La riga si azzera solo con una scrittura
+  riuscita. Scenario: `profili.txt` fallisce per disco pieno (una riga), poi una scrittura è saltata
+  (`make` mette `write` a `false`, nessuna modifica in attesa), poi fallisce di nuovo con lo stesso codice: nessuna
+  seconda riga, e il registro sembra dire che il secondo fallimento non c'è stato. Strada: azzerare la riga
+  anche per una scrittura saltata, o lasciare e dirlo in ARCHITETTURA (già dice «torna dopo una scrittura
+  riuscita»).

@@ -45,11 +45,16 @@
 // resta dov'era e i pulsanti che l'app ci disegna in alto stanno sulla stessa colonna
 [[maybe_unused]] static float sidebarBandW() { return UI.tabH; }
 
+static void sidebarOptionsHover(int x, int y); // più sotto, con ⚙; sidebarLayout ne rifà l'hover
+
 // A ogni layout: la barra da top a bottom, le voci alte una riga; keep come in sidebarMaxW. opts: l'app
 // ha le opzioni, e la barra ha in fondo la sua barra alta come quelle delle app (UI.statusH) con ⚙;
 // nascosta, resta la banda (sidebarBandW) fino in fondo. Senza opzioni niente di tutto questo: nascosta
 // w è 0. Con la banda w non è 0 a barra nascosta: l'app disegna le voci e cerca il bordo solo se
-// UI.sidebar.visible (sidebarIn e sidebarEdgeAt lo fanno già)
+// UI.sidebar.visible (sidebarIn e sidebarEdgeAt lo fanno già). Il layout può spostare ⚙ sotto un mouse
+// fermo (finestra più alta, banda che torna barra): l'hover di ⚙ si rifà dall'ultimo punto dato a
+// sidebarOptionsHover, senza aspettare il movimento successivo (se l'app non la chiama mentre il mouse
+// si muove, per esempio con un menu aperto, il punto può essere vecchio: ⚙ si spegne al movimento dopo)
 [[maybe_unused]] static void sidebarLayout(float top, float bottom, float keep, bool opts = false) {
     Sidebar& s = UI.sidebar;
     s.top = top;
@@ -59,6 +64,7 @@
     s.itemH = UI.rowH;
     s.maxW = sidebarMaxW(keep);
     s.w = s.visible ? std::min(px(s.width), s.maxW) : (opts ? sidebarBandW() : 0);
+    sidebarOptionsHover(s.optsX, s.optsY);
 }
 
 // Aprire o nascondere (in [z]f ▯ e la sua scorciatoia): l'app rifà poi il suo layout
@@ -68,7 +74,9 @@
     s.visible = on;
     s.hover = -1;
     hoverFadeMoved(s.fade, -1);
-    settingsSave(); // ⚙ non si muove (barra o banda): il suo hover resta com'è
+    // ⚙ non si muove (barra o banda), e s.w e s.opts cambiano solo nel layout che l'app rifà subito:
+    // l'hover di ⚙ lo rifà sidebarLayout
+    settingsSave();
     UI.dirty = true;
 }
 
@@ -80,7 +88,8 @@
 [[maybe_unused]] static float sidebarChevronX() { return UI.sidebar.w - 1 - px(ui::SIDE_PAD) - F.lineH; }
 
 // Il punto è sulle voci della barra (sotto le righe in alto e sopra la barra in fondo; a barra nascosta,
-// banda compresa, mai)
+// banda compresa, mai). Il piede con ⚙ non è «dentro la barra» per scelta: ⚙ ha il suo test
+// (sidebarOptionsAt) e un'app che prova solo x < UI.sidebar.w lo deve fare prima, come [z]f (DESIGN §7)
 [[maybe_unused]] static bool sidebarIn(int x, int y) {
     const Sidebar& s = UI.sidebar;
     return s.visible && x >= 0 && x < s.w && y >= s.top && y < s.listBottom;
@@ -271,6 +280,8 @@ template <class Extra> static void sidebarRow(SidebarPen& p, const SidebarRow& r
 
 // Il mouse in (x, y) (x < 0: è uscito): l'hover di ⚙
 [[maybe_unused]] static void sidebarOptionsHover(int x, int y) {
+    UI.sidebar.optsX = x;
+    UI.sidebar.optsY = y;
     bool on = x >= 0 && sidebarOptionsAt(x, y);
     if (on != UI.sidebar.optsHot) { UI.sidebar.optsHot = on; UI.dirty = true; }
 }

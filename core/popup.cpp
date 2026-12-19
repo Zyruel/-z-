@@ -259,7 +259,7 @@ static LRESULT CALLBACK popupProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         // casella lo Spazio tenuto scrive spazi, come in ogni casella, anche quando è lo Spazio che ha aperto
         // il menu (da una voce di un altro menu): il carattere lo dà TranslateMessage, non questo tasto
         if ((wp == VK_RETURN || (wp == VK_SPACE && !m.searching)) && (lp & (1 << 30))) return 0;
-        if (msg == WM_SYSKEYDOWN && wp != VK_MENU && wp != VK_SHIFT && wp != VK_CONTROL) {
+        if (msg == WM_SYSKEYDOWN && !keyIsModifier(wp)) {
             // Un codice Alt (Alt+0200 per È) si scrive nella casella: il carattere arriva come WM_CHAR al
             // rilascio di Alt, e i suoi tasti non fanno altro
             if (m.searching && popupAltCode(wp, lp)) return 0;
