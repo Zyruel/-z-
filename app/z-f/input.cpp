@@ -314,6 +314,10 @@ static void onKey(WPARAM vk, bool alt) {
     // esattamente quei modificatori, ed eseguono lo stesso codice della voce di menu; qui sotto
     // restano quelli che dipendono dal contesto
     if (cmd) {
+        // Copia → e ← del confronto: un tasto tenuto premuto non la ripete. Alla ripetizione le righe sono ancora
+        // quelle di prima della copia (il confronto si rifà alla rilettura) e l'avviso dell'esito si coprirebbe con
+        // «già uguale» o con un conflitto che la copia di un attimo prima ha già risolto
+        if (g_keyRepeat && (cmd == M_CMP_TO_RIGHT || cmd == M_CMP_TO_LEFT)) return;
         CmdCtx c;
         c.target = A.tab; // Ctrl+W: la scheda attiva
         c.shift = shift;
@@ -739,7 +743,15 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         g_keyRepeat = (lp & (1 << 30)) != 0; // la conferma sul posto (onKey, profiles.cpp): Canc tenuto premuto nella tendina
         if (!g_keyRepeat) g_delHeld = false;
         else if (wp == VK_DELETE && g_delHeld) return 0; // ha confermato o tolto una conferma: non manda la lista nel Cestino
-        onKey(wp, false);
+        // Con Ctrl e Alt insieme Windows manda WM_KEYDOWN e non WM_SYSKEYDOWN (provato con i tasti veri, 19/12): senza
+        // questo Ctrl+Alt+→ valeva Ctrl+→. Conta l'Alt sinistro: l'Alt destro è AltGr, che nelle tastiere italiane
+        // e simili è Ctrl+Alt (e scrive caratteri), e non deve far partire le scorciatoie con Alt
+        if (GetKeyState(VK_CONTROL) < 0 && GetKeyState(VK_LMENU) < 0) {
+            gotoWaitKey(wp, true); // come WM_SYSKEYDOWN: un Invio di "Vai a" che aspetta l'esito lo annulla ogni altro tasto
+            onKey(wp, true);
+        } else {
+            onKey(wp, false);
+        }
         return 0;
     case WM_SYSKEYDOWN:
         // Un gesto in corso inibisce tutto tranne Esc (DESIGN §7): anche Alt+F4 e Alt+Spazio, che

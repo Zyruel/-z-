@@ -311,6 +311,23 @@ struct CmpRow { uint32_t a = CMP_NOENT, b = CMP_NOENT; uint8_t stato = 0; };
 // una cartella che c'è dalle due parti)
 struct SyncItem { std::wstring src; uint8_t state = 0; };
 
+// Due file uguali per il confronto: la stessa dimensione e la data di modifica entro ui::CMP_MTIME_TOL. Un posto
+// solo: lo stato delle righe (cmpStateOf, compare.cpp) e la copia che ricontrolla il disco (runSync, fileops.cpp)
+static inline bool cmpSameFile(uint64_t size1, uint64_t mtime1, uint64_t size2, uint64_t mtime2) {
+    return size1 == size2 && (mtime1 > mtime2 ? mtime1 - mtime2 : mtime2 - mtime1) <= ui::CMP_MTIME_TOL;
+}
+
+// Le due scelte di Copia → e Copia ← del confronto (DESIGN §10, "Proposta"), in un posto solo per cambiarle
+// (le leggono compare.cpp, per contare subito le cartelle già uguali, e fileops.cpp, runSync):
+// - true: una voce "diversa" sostituisce quella di fronte a copia riuscita, mettendo la vecchia nel Cestino
+//   senza una finestra della shell, e la copia si annulla anche con le sostituzioni (la vecchia torna). Dove il
+//   Cestino non c'è la vecchia, a copia riuscita, va via per sempre e l'avviso lo dice. false: la sostituzione la
+//   chiede la shell come per ogni copia (Sostituisci, Salta, Mantieni entrambi) e non si annulla
+// - true: una cartella che c'è dalle due parti si unisce (la shell chiede i conflitti file per file). false: si
+//   salta, come una voce uguale: il suo contenuto lo guarderà il confronto delle cartelle con differenze
+constexpr bool CMP_COPY_RECYCLES_OLD = true;
+constexpr bool CMP_COPY_MERGES_DIRS = false;
+
 // Il collegamento di due riquadri (pair.cpp, DESIGN §10): una coppia per finestra. I riquadri e le
 // schede si riconoscono per id (Pane::id, TabState::id: gli indici cambierebbero), le radici sono le
 // cartelle di quando si è collegato. Il collegamento riguarda la scheda attiva dei due riquadri
@@ -656,7 +673,7 @@ static PaneState* cmpScrollLead();        // compare.cpp: col confronto, in un r
 static bool cmpScrollFollow();            // compare.cpp: il riquadro di App prende lo scorrimento di chi comanda (true se lo ha preso)
 static void cmpCommand();                 // compare.cpp: M_COMPARE, Alt+C
 static void cmpCopyCommand(bool right);   // compare.cpp: M_CMP_TO_RIGHT (true) e M_CMP_TO_LEFT (false), Ctrl+Alt+→ e ←
-static bool cmpCopyRight();               // compare.cpp: il riquadro di App è quello di sinistra (o sopra) della coppia: la sua copia va a destra (menu della lista)
+static bool cmpCopyRight(bool* vertical); // compare.cpp: il riquadro di App è quello di sinistra (o sopra) della coppia: la sua copia va a destra (menu della lista); vertical: stanno uno sull'altro
 static bool syncCopyStart(std::vector<SyncItem> items, int same, const std::wstring& dir, const std::wstring& destName, uint32_t pane, uint32_t destPane); // fileops.cpp: Copia → e Copia ←
 static void cmpOff();                     // compare.cpp: il confronto si spegne (anche perché il collegamento si scioglie)
 static void onCompare(struct CmpRes* r);  // compare.cpp: lo stato delle voci calcolato dal thread (WM_APP_COMPARE)

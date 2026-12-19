@@ -9,7 +9,7 @@
 #              dal sinistro, annulla
 #   mancante   la cartella di fronte non c'è ("manca"): la crea Copia →
 # Regole di finestra-prova.py: PC fermo da 20 s, solo z-f-dev, chiusura per PID/HWND, dati salvati e rimessi.
-import os, runpy, shutil, sys, time
+import ctypes, os, runpy, shutil, sys, time
 sys.stdout.reconfigure(encoding="utf-8")
 sys.stderr.reconfigure(encoding="utf-8")
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -17,7 +17,7 @@ C = runpy.run_path(os.path.join(ROOT, "prove", "confronto-prova.py"), run_name="
 Z = C["Z"]
 Prova, Ferma, esito = Z["Prova"], Z["Ferma"], Z["esito"]
 ALT, SHIFT, CTRL = Z["ALT"], Z["SHIFT"], Z["CTRL"]
-VK_LEFT, VK_RIGHT, VK_RETURN, VK_HOME = 0x25, 0x27, 0x0D, 0x24
+VK_LEFT, VK_RIGHT, VK_RETURN, VK_HOME, VK_DOWN = 0x25, 0x27, 0x0D, 0x24, 0x28
 VK_F6 = 0x75
 TEMP = Z["TEMP"]
 PNG = os.environ.get("ZF_PNG", os.path.join(TEMP, "confronto-azioni"))
@@ -149,7 +149,113 @@ def prova_mancante(p, args):
     return ok
 
 
-PROVE = {"copia": prova_copia, "mancante": prova_mancante}
+def blocca(path):
+    """Apre il file senza condividerlo: chi lo legge dopo (la copia della shell, anche da una condivisione di rete)
+    riceve una violazione di condivisione. Dà la maniglia (CloseHandle la rilascia)"""
+    import ctypes
+    k = ctypes.WinDLL("kernel32", use_last_error=True)
+    k.CreateFileW.restype = ctypes.c_void_p
+    k.CreateFileW.argtypes = [ctypes.c_wchar_p, ctypes.c_uint32, ctypes.c_uint32, ctypes.c_void_p, ctypes.c_uint32, ctypes.c_uint32, ctypes.c_void_p]
+    h = k.CreateFileW(path, 0x80000000, 0, None, 3, 0x80, None)
+    assert h and h != ctypes.c_void_p(-1).value, "il file non si apre"
+    return k, h
+
+
+def prova_rete(p, args):
+    """Senza Cestino (le due cartelle sono viste come condivisione di rete, \\\\localhost\\c$): una «diversa» che non
+    si riesce a copiare (l'origine è aperta senza condivisione) non deve far perdere la vecchia, e una che si copia
+    la sostituisce, con l'avviso «senza Cestino»"""
+    base = cartelle()
+    assert base[1:3] == ":\\"
+    unc = "\\\\localhost\\" + base[0] + "$" + base[2:]
+    a, b = os.path.join(base, "a"), os.path.join(base, "b")
+    w = C["due_riquadri"](p, unc)
+    p.tasto(ord("C"), ALT)
+    time.sleep(2.0)
+    ok = True
+    vecchio = info(os.path.join(a, "dimensione.txt"))
+    k, h = blocca(os.path.join(b, "dimensione.txt"))
+    try:
+        p.tasto(ord("A"), CTRL)            # il riquadro destro (b) è l'attivo
+        time.sleep(0.3)
+        p.tasto(VK_LEFT, CTRL, ALT)        # Copia ←: dimensione.txt non si può leggere
+        time.sleep(3.0)
+        p.png(w, PNG + "-8-rete-bloccato.png")   # la shell chiede «File in uso» (Riprova, Ignora, Annulla)
+        p.tasto(0x1B)                      # Esc: Annulla
+        time.sleep(2.0)
+    finally:
+        k.CloseHandle(ctypes.c_void_p(h))
+    ok &= esito("rete, origine bloccata: la vecchia dimensione.txt di a c'è ancora", info(os.path.join(a, "dimensione.txt")) == vecchio,
+                str(info(os.path.join(a, "dimensione.txt"))) + " " + str(vecchio))
+    ok &= esito("rete, origine bloccata: niente file temporanei rimasti in a", sorted(os.listdir(a)) == sorted(["uguale.txt", "dimensione.txt", "data.txt", "solo-in-a.txt", "solo-in-b.txt", "cartella-a", "conflitto", "sotto"]),
+                str(sorted(os.listdir(a))))
+    ok &= esito("rete, Annulla nella shell: data.txt (diversa) non è sostituita", info(os.path.join(a, "data.txt")) == (100, round(T)),
+                str(info(os.path.join(a, "data.txt"))))
+    # ora libera: la stessa copia sostituisce, senza Cestino
+    time.sleep(0.5)
+    p.tasto(VK_LEFT, CTRL, ALT)
+    time.sleep(3.0)
+    p.png(w, PNG + "-9-rete-libero.png")
+    ok &= esito("rete: dimensione.txt di a ora è quello di b", vicini(info(os.path.join(a, "dimensione.txt")), info(os.path.join(b, "dimensione.txt"))),
+                str(info(os.path.join(a, "dimensione.txt"))))
+    ok &= esito("rete: niente file temporanei rimasti in a", sorted(os.listdir(a)) == sorted(["uguale.txt", "dimensione.txt", "data.txt", "solo-in-a.txt", "solo-in-b.txt", "cartella-a", "conflitto", "sotto"]),
+                str(sorted(os.listdir(a))))
+    return ok
+
+
+def prova_sotto(p, args):
+    """I due riquadri uno sopra l'altro (a sopra, b sotto): il verso delle frecce segue la posizione (→ da sopra a
+    sotto, ← da sotto a sopra), e la voce del menu della lista dice ↓ e ↑"""
+    base = cartelle()
+    a, b = os.path.join(base, "a"), os.path.join(base, "b")
+    Z["imposta_dati"]("anteprima=0")
+    w = p.avvia(a, principale=True, altri=[])
+    p.posa(w, 0, 1)
+    C["porta_davanti"](p, w)
+    p.davanti(w)
+    time.sleep(0.3)
+    p.tasto(VK_DOWN, ALT, SHIFT)           # Dividi in basso: il riquadro nuovo, attivo, è in base\a
+    time.sleep(0.8)
+    p.tasto(0x26, ALT)                     # su in base
+    time.sleep(0.8)
+    p.tasto(VK_DOWN)                       # "b"
+    p.tasto(VK_RETURN)
+    time.sleep(1.2)
+    p.tasto(ord("L"), ALT)
+    time.sleep(0.6)
+    p.tasto(ord("C"), ALT)
+    time.sleep(1.5)
+    p.png(w, PNG + "-10-sotto-prima.png")
+    ok = True
+    p.tasto(ord("A"), CTRL)                # il riquadro di sotto (b, attivo)
+    time.sleep(0.3)
+    p.tasto(VK_LEFT, CTRL, ALT)            # ←: da sotto a sopra, in a
+    time.sleep(2.5)
+    p.png(w, PNG + "-11-sotto-copia.png")
+    ok &= esito("sotto: Copia ← porta solo-in-b.txt dal riquadro di sotto (b) a quello di sopra (a)", os.path.isfile(os.path.join(a, "solo-in-b.txt")))
+    ok &= esito("sotto: b non è cambiata", not os.path.exists(os.path.join(b, "solo-in-a.txt")))
+    p.tasto(ord("Z"), CTRL)
+    time.sleep(2.5)
+    ok &= esito("sotto: Annulla", not os.path.exists(os.path.join(a, "solo-in-b.txt")))
+    p.tasto(VK_F6)                         # il riquadro di sopra
+    time.sleep(0.6)
+    p.tasto(ord("A"), CTRL)
+    time.sleep(0.3)
+    p.tasto(VK_RIGHT, CTRL, ALT)           # →: da sopra a sotto
+    time.sleep(2.5)
+    p.png(w, PNG + "-12-sotto-giu.png")
+    ok &= esito("sotto: Copia → porta solo-in-a.txt dal riquadro di sopra (a) a quello di sotto (b)", os.path.isfile(os.path.join(b, "solo-in-a.txt")))
+    # la voce del menu della lista, con un clic destro (messaggi alla finestra) su una riga del riquadro di sopra: dice ↓
+    import subprocess
+    fp = lambda *a: subprocess.run([sys.executable, "-I", "-X", "utf8", os.path.join(ROOT, "prove", "finestra-prova.py"), str(p.pid)] + [str(x) for x in a], check=False)
+    fp("destro", 600, 190)
+    time.sleep(0.8)
+    fp("foto", PNG + "-13-sotto-menu.png")
+    fp("tasto", "0x1B")
+    return ok
+
+
+PROVE = {"copia": prova_copia, "mancante": prova_mancante, "rete": prova_rete, "sotto": prova_sotto}
 
 
 def main():

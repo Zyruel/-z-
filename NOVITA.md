@@ -50,8 +50,9 @@ meglio o in modo diverso) e **Correzioni** (errori sistemati). Una parte senza v
   menu della lista):** col confronto acceso le voci selezionate del riquadro di sinistra (o di sopra)
   vanno nella cartella dell'altro, e viceversa, qualunque dei due sia attivo. Una voce «solo qui» va
   nella riga vuota di fronte (una cartella con tutto il suo contenuto, creando la cartella di fronte se
-  «manca»); una «diversa» prende il posto di quella di fronte, che prima va nel Cestino senza finestre
-  e torna con Ctrl+Z; le «uguali» non si toccano. La copia conserva la data di modifica, quindi le
+  «manca»); una «diversa» prende il posto di quella di fronte: la nuova si copia prima accanto, e solo se
+  la copia riesce la vecchia va nel Cestino senza finestre e torna con Ctrl+Z (dove il Cestino non c'è,
+  come in rete, l'avviso dice che non si annulla); le «uguali» non si toccano. La copia conserva la data di modifica, quindi le
   righe diventano «uguali» da sole alla rilettura. Un file di fronte a una cartella con lo stesso
   nome (o viceversa) si salta e l'avviso lo dice. Si annulla e si ripete come ogni copia, anche con
   le sostituzioni.

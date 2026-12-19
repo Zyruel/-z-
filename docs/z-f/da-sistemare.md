@@ -16,8 +16,8 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
 
 - [ ] **Copia → e Copia ←: sei scelte prese al posto di Zyruel** (prompt 147, 19/12; tutte *Proposta*, scritte
   in `docs/z-f/DESIGN.md` §10; ognuna si cambia in un punto). Il motivo è di Claude, non confermato.
-  1. *Una «diversa» sostituisce senza chiedere, dopo aver messo la vecchia nel Cestino* (`CMP_COPY_RECYCLES_OLD`,
-     `fileops.cpp`). Motivo: il comando è esplicito, niente finestre (principio 6), Ctrl+Z rimette la vecchia.
+  1. *Una «diversa» sostituisce senza chiedere, con la vecchia nel Cestino a copia riuscita* (`CMP_COPY_RECYCLES_OLD`,
+     `app.h`). Motivo: il comando è esplicito, niente finestre (principio 6), Ctrl+Z rimette la vecchia.
      Non scelte: (a) lasciar fare alla shell con la sua finestra «Sostituisci o salta» come la copia di oggi (la
      sostituzione non si annulla: `IF_REPLACED`); (b) una conferma sul posto nostra (`confirmSet`, ma per N file
      è una domanda sola prima di partire, e con le «solo qui» insieme diventa un doppio gesto).
@@ -31,12 +31,24 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
   5. *Il verso delle frecce è la posizione dei riquadri* (sinistra → destra, sopra → sotto), la selezione è quella del
      riquadro di partenza, qualunque sia attivo. Non scelta: «→ = dal riquadro attivo all'altro, ← = dall'altro
      all'attivo», che cambia verso a ogni cambio di riquadro attivo.
-  6. *Dove il Cestino non c'è (rete, o un file troppo grande per lui) la vecchia si elimina per sempre, senza la
-     conferma della shell* (`foRun` con `quiet`, `FOF_NOCONFIRMATION`; l'avviso dice «senza Cestino: non si
-     annulla» e Ctrl+Z rifiuta la sostituzione). Motivo: niente finestre (principio 6). Rischio: se la copia
-     fallisce subito dopo (disco pieno, origine in uso) la vecchia è persa, e l'avviso lo dice solo a cose fatte.
-     Non scelta: lasciare la sostituzione alla shell (`over = 1`, niente eliminazione prima) sui volumi senza
-     Cestino, con la sua finestra «Sostituisci» e senza annullamento.
+  6. *La vecchia non si tocca finché la nuova non è copiata; dove il Cestino non c'è (rete, o un file troppo
+     grande per lui) la vecchia, a copia riuscita, si elimina per sempre senza la conferma della shell*
+     (`runSync`: la nuova si copia accanto con un nome temporaneo `….z-nuovo`, poi la vecchia nel Cestino con
+     `foRun` e `quiet`, `FOF_NOCONFIRMATION`, poi il nome temporaneo diventa quello vero; l'avviso dice «senza
+     Cestino: non si annulla» e Ctrl+Z rifiuta la sostituzione). Motivo (di Claude): la prima versione eliminava
+     la vecchia prima di copiare, e in rete una copia fallita subito dopo (origine in uso, disco pieno, Annulla
+     nella finestra della shell) lasciava la cartella senza né la vecchia né la nuova: provato il 19/12 su
+     `\\localhost\c$` con un'origine aperta senza condivisione (la vecchia sparita, e un Annulla a metà dava lo
+     stesso). Ora una copia che fallisce o si annulla non toglie niente. Resta: senza Cestino la vecchia, dopo una
+     copia riuscita, è persa (come ogni sostituzione di Esplora file, ma qui senza la sua conferma); per
+     qualche istante il riquadro di fronte può mostrare il nome temporaneo, e se il processo muore tra la copia
+     accanto e il cambio di nome (kill, spegnimento) il file `nome.z-nuovo` resta, e il confronto lo mostra
+     come «solo qui» (nessuno lo ripulisce: toglierli all'apertura della cartella è un'altra strada). Non scelte: (a) rifiutare la
+     sostituzione dove il Cestino non c'è, con un avviso (serve saperlo prima di toccare, e non c'è una domanda
+     sicura: un file troppo grande per il Cestino lo scopre solo la shell, a eliminazione fatta); (b) tenere la
+     vecchia come `nome.z-vecchio` accanto alla nuova dove il Cestino non c'è (nessuna perdita, ma un file in
+     più da togliere a mano); (c) la conferma della shell «Sei sicuro di eliminare definitivamente?» solo per le
+     sostituzioni senza Cestino (una finestra: principio 6).
   Resta fuori e va in `idee.md` solo se Zyruel lo vuole: eliminare dal lato «solo qui».
 - [ ] **`sidebarLayout` rifà l'hover di ⚙ da un punto che può essere vecchio, con un menu aperto** (`/code-review`
   del prompt 150, nit; il limite è scritto nel commento di `sidebarLayout`; guardato nel 152). `Sidebar::optsX`/
@@ -123,17 +135,29 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
 
 ## Da correggere
 
-- [ ] **Copia → e Copia ←: piccole cose rimaste dal controllo del 147** (19/12, nessuna cambia l'esito dei file).
-  (1) La cartella di arrivo che mancava e che la copia ha creato resta dopo Ctrl+Z (vuota): non è nell'operazione
-  d'annullamento (`runSync`, `dirsCreate`), perché potrebbe aver preso altro; ARCHITETTURA lo dice. Registrarla
-  come `IF_EMPTYOK` la toglierebbe se vuota, ma serve il caso «la creò la copia» anche per la ripetizione.
-  (2) Se tutte le voci selezionate sono cartelle già dalle due parti, parte lo stesso un lavoro con un thread per
-  dire «già uguali» (`syncCopyStart`): il thread UI non può controllare il disco, quindi l'avviso viene dopo.
-  (3) Negli avvisi dei riquadri stretti il testo si taglia («Niente da co…»): la barra del riquadro è corta, la
-  durata è quella di sempre (2,5 s); si vede intero solo a riquadri larghi.
-  (4) Con due riquadri uno sopra l'altro la voce del menu dice «Copia → nell'altro riquadro» ma l'altro è sotto:
-  coerente con la scelta di DESIGN §10 (le frecce valgono anche in verticale), ma si potrebbe togliere la freccia
-  dall'etichetta lasciandola nella scorciatoia.
+- [ ] **Copia → e Copia ←: la cartella di arrivo creata dalla copia resta, vuota, dopo Ctrl+Z** (prompt 147,
+  19/12; rivista il 19/12: non si corregge nel 147, nessun dato in gioco). Quando la cartella di fronte «manca» la
+  crea `runSync` (`dirsCreate`) e non è nell'operazione d'annullamento, perché potrebbe aver preso altro nel
+  frattempo; dopo Ctrl+Z resta una cartella vuota. Registrarla come `IF_EMPTYOK` non basta: `runInvert` toglie
+  gli `IK_CREATED` in un lotto solo, dopo il ciclo, e a quel punto la cartella non è ancora vuota (i file sono
+  ancora dentro: `RemoveDirectoryW` fallisce e la cartella finirebbe nel lotto del Cestino insieme ai suoi file);
+  serve un terzo passaggio dopo il lotto, e per Ctrl+Y l'ordine inverso (la cartella prima dei file, che
+  altrimenti non hanno dove tornare: `placeFree`). Si fa insieme a un lavoro sull'annullamento, non qui.
+  Anche le cartelle madri create da `dirsCreate` (se ne manca più d'una) sono nella stessa condizione.
+- [ ] **Avvisi di Copia → e Copia ← troncati nei riquadri stretti** (prompt 147, 19/12, nit). Il testo di
+  `syncNotice` («Niente da co…») si taglia quando la barra del riquadro di partenza è corta; la durata è quella di
+  sempre (2,5 s) e a riquadri larghi si legge intero (provato il 19/12 a 2536 px: «4 elementi copiati in b (2
+  sostituiti); 2 già uguali; conflitto: …»). La barra e il troncamento sono del motore (`core/notice.h`,
+  `drawNotice`): da qui non si cambia. Strade: lasciare; o far durare di più un avviso troncato (motore, `dev-core`).
+- [ ] **L'estrazione da uno zip non si ferma con Esc a metà file** (revisione del prompt 152, 19/12, dubbio; c'era
+  già prima del 152). Con un `lungo.zip` da un `big.bin` di 3 GB di zeri l'estrazione dura 2,4 s anche con Esc
+  0,5 s dopo la pressione: Esc rimette il cursore (`zipDragCancel`, `zipout.cpp`, azzera `g_zipLatest[ZJ_DRAG]`) ma non
+  interrompe la lettura. Dal codice (da verificare con una misura): il controllo `sink.cancel` sta a ogni 16 blocchi
+  deflate (`zInflate`, `zip.cpp`) e, per i file non compressi, a ogni pezzo (`zipExtract`); una serie di zeri
+  compressa in pochi blocchi enormi lo incontra di rado, e dentro un blocco `zipPutFile` scrive senza guardare. Due
+  strade: (a) lasciare (un file da gigabyte di zeri è un caso estremo, e il file a metà si cancella comunque); (b)
+  guardare `sink.cancel` anche dentro `ZOut::flush`, a ogni scarico del buffer (circa ogni `kZipOutBuf` byte), così
+  Esc ferma al più tra un blocco di uscita e l'altro: costa un confronto atomico per scarico.
 
 - [ ] **`DD.deferRow` dopo una ricarica: il rilascio porta il cursore su un'altra voce** (revisione del prompt 152,
   19/12, sicuro dal codice, non provato). Premuto su una voce già selezionata, `DD.deferRow` è un indice di vista

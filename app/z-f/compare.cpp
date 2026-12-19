@@ -8,7 +8,8 @@
 //
 // Uguale = stesso nome, e per un file stessa dimensione e data di modifica entro 2 s (FAT le arrotonda);
 // una cartella presente da tutte e due le parti è uguale per nome (le differenze al suo interno sono ancora
-// da fare). Si legge solo ciò che c'è già nelle due liste: niente disco.
+// da fare). Si legge solo ciò che c'è già nelle due liste: niente disco. In fondo al file i comandi
+// Copia → e Copia ← (cmpCopyCommand), che portano le voci selezionate nell'altro riquadro (fileops.cpp, runSync).
 //
 // Il lavoro è su un thread (principio 3; l'unione costa circa 2 ms a 100.000 voci per lato, ARCHITETTURA,
 // "Confronto di due riquadri collegati"): il thread UI copia ciò che serve delle due liste (voci, chiavi e nomi minuscoli: le liste si
@@ -75,9 +76,7 @@ static void cmpOrder(CmpSide& s) {
 // file, lo garantisce cmpKeyCmp)
 static inline uint8_t cmpStateOf(const Entry& x, const Entry& y) {
     if (cmpIsDir(x)) return CMP_SAME;
-    if (x.size != y.size) return CMP_DIFF;
-    uint64_t d = x.mtime > y.mtime ? x.mtime - y.mtime : y.mtime - x.mtime;
-    return d > ui::CMP_MTIME_TOL ? CMP_DIFF : CMP_SAME;
+    return cmpSameFile(x.size, x.mtime, y.size, y.mtime) ? CMP_SAME : CMP_DIFF;
 }
 
 // L'unione: un passaggio sulle due liste per nome. Le voci senza una corrispondente restano "solo qui".
@@ -685,13 +684,14 @@ static int cmpFirstSide(bool* vertical = nullptr) {
     return a.paneY <= b.paneY ? 0 : 1;
 }
 
-// Il riquadro di App è il primo dei due (sinistra o alto): la sua copia va "a destra" (la voce del menu della lista)
-static bool cmpCopyRight() { return pairSideOf(pairHereId()) == cmpFirstSide(); }
+// Il riquadro di App è il primo dei due (sinistra o alto): la sua copia va "a destra" (la voce del menu della lista).
+// vertical: i due stanno uno sull'altro, e la voce mostra ↓ e ↑ (la freccia del tasto resta → e ←: DESIGN §10)
+static bool cmpCopyRight(bool* vertical) { return pairSideOf(pairHereId()) == cmpFirstSide(vertical); }
 
 // M_CMP_TO_RIGHT (right) e M_CMP_TO_LEFT, Ctrl+Alt+→ e ←: le voci selezionate del riquadro di partenza vanno nella
 // cartella dell'altro, a prescindere da quale dei due è attivo. Quelle "uguali" non si toccano; una "solo qui" va
-// nella riga vuota di fronte; una "diversa" sostituisce quella di fronte (runSync: prima nel Cestino, senza
-// finestre). La copia è un lavoro dei file (foRun, annullabile) e le righe si aggiornano con la rilettura
+// nella riga vuota di fronte; una "diversa" sostituisce quella di fronte (runSync: la nuova prima accanto, poi
+// la vecchia nel Cestino, senza finestre). La copia è un lavoro dei file (foRun, annullabile) e le righe si aggiornano con la rilettura
 static void cmpCopyCommand(bool right) {
     if (g_inPane) { g_paneAfter.push_back([right] { cmpCopyCommand(right); }); return; } // App è l'anteprima (PaneScope): all'uscita
     if (g_paneOther) return;
@@ -728,7 +728,7 @@ static void cmpCopyCommand(bool right) {
             const Entry& x = src->e[ei];
             bool dir = (x.attr & FILE_ATTRIBUTE_DIRECTORY) != 0;
             uint8_t st = src->cmp[ei];
-            if (st == CMP_SAME && !dir) { same++; continue; } // già uguale: non c'è niente da fare
+            if (st == CMP_SAME && (!dir || !CMP_COPY_MERGES_DIRS)) { same++; continue; } // già uguale (una cartella che c'è dalle due parti si salta): non c'è niente da fare, e senza un lavoro per dirlo
             items.push_back(SyncItem{ joinPath(src->path, src->name(x)), st });
         }
     }

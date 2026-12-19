@@ -16,10 +16,16 @@ le incontra. Le idee per dopo sono in `docs/z-f/idee.md`, le piccole cose da sis
 Provato il 19/12 da Claude con messaggi alla finestra, voci del menu della lista e foto, su cartelle finte
 (`prove\confronto-azioni-prova.py prepara`): copia in tutti e due i versi con la data di modifica conservata, una
 diversa sostituita con la vecchia nel Cestino, una cartella contro un file saltata, Annulla e Ripeti, la cartella
-mancante dall'altra parte creata e il riquadro rifatto, «Niente da copiare» sulle sole «uguale». Resta da provare
-coi tasti veri (i messaggi non mandano Ctrl+Alt): Ctrl+Alt+→ e Ctrl+Alt+← (`prove\confronto-azioni-prova.py copia`
-e `mancante`, con il PC fermo da 20 s), l'avviso intero con i riquadri larghi (coi riquadri stretti è troncato) e la
-disposizione a riquadri sopra/sotto, dove la freccia vale per sopra → sotto.
+mancante dall'altra parte creata e il riquadro rifatto, «Niente da copiare» sulle sole «uguale». Rifatto nella
+revisione del 19/12 con i **tasti veri** (`prove\confronto-azioni-prova.py copia`, `mancante`, `sotto`, `rete`,
+PC fermo da 20 s): la prima volta Ctrl+Alt+→ e ← non facevano niente (con Ctrl e Alt Windows manda
+`WM_KEYDOWN`, non `WM_SYSKEYDOWN`; corretto in `input.cpp`) e ora funzionano, in tutti e due i versi, con Annulla e
+Ripeti; a riquadri uno sopra l'altro → va da sopra a sotto, la voce del menu dice ↓ e il tasto resta Ctrl+Alt+→
+(foto); l'avviso intero si legge con i riquadri larghi (2536 px); sulla condivisione `\\localhost\c$` (senza
+Cestino) una «diversa» la cui origine è aperta senza condivisione, o con Annulla nella finestra «File in uso»,
+lascia la vecchia dov'è e nessun file `.z-nuovo`; liberata l'origine la sostituzione riesce e l'avviso dice «senza
+Cestino: non si annulla». Resta solo: AltGr + freccia su una tastiera con AltGr (italiana) non deve copiare
+(l'Alt destro non conta, dal codice; non provato: serve la tastiera vera), e il giudizio di Zyruel.
 
 ## Esc su un file premuto: il cursore (prompt 152, z-f-dev, dicembre 2026)
 

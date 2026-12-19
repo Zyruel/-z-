@@ -2255,15 +2255,26 @@ DESIGN §7, "Confrontare", e §10 per ciò che manca. Dopo `menu.cpp` (usa `colH
   - *Cosa parte:* le voci selezionate del riquadro di partenza con il loro stato in `Listing::cmp` (le
     «uguale» si contano e basta). Un lavoro `J_SYNC` su un thread, un solo `FileJob` e una sola voce
     d'annullamento.
-  - *Sul thread* (`runSync`): per ogni voce rilegge il disco; manca il lato di arrivo → `foRun` di copia
-    (la cartella di arrivo, se non c'è, si crea con `dirsCreate`, e non si toglie con l'annullamento); una
-    diversa → prima la vecchia nel Cestino con `foRun(FK_RECYCLE, …, quiet)` (senza la conferma della
-    shell, `CMP_COPY_RECYCLES_OLD`), poi la copia, con la coppia `IK_RECYCLED`/`IK_CREATED`; cartella o
-    file contro nome di altro tipo: saltato con un avviso; cartella da tutte e due le parti: saltata
-    (`CMP_COPY_MERGES_DIRS`).
+  - *Sul thread* (`runSync`): per ogni voce rilegge il disco; manca il lato di arrivo → copia (la cartella
+    di arrivo, se non c'è, si crea con `dirsCreate`, e non si toglie con l'annullamento); una diversa
+    (`CMP_COPY_RECYCLES_OLD`, `app.h`) si copia accanto con un nome temporaneo (`syncTempName`), nello
+    stesso `foRun` di copia delle altre; solo per quelle riuscite la vecchia va nel Cestino con
+    `foRun(FK_RECYCLE, …, quiet)` (senza la conferma della shell) e il nome temporaneo diventa quello vero
+    (`MoveFileExW` senza sostituire), con la coppia `IK_RECYCLED`/`IK_CREATED`.
+  - *Cosa non toglie e cosa salta:* una copia fallita o annullata (origine in uso, Annulla nella shell)
+    toglie il temporaneo e lascia la vecchia dov'è; se il Cestino non accetta la vecchia, lo stesso.
+    Cartella o file contro nome di altro tipo: saltato con un avviso; cartella da tutte e due le parti:
+    saltata (`CMP_COPY_MERGES_DIRS`), e se sono tutte così le conta `cmpCopyCommand` senza un lavoro.
   - *Annulla e ripeti:* `runInvert` lavora in due fasi (prima gli `IK_CREATED`/`IK_RESTORED`, poi gli
-    altri), così una coppia sullo stesso percorso si disfa e si rifà in ordine. Senza Cestino
-    (`binless`) la vecchia non si recupera e l'avviso lo dice.
+    altri), così una coppia sullo stesso percorso si disfa e si rifà in ordine; se la nuova non si riesce a
+    togliere, resta da annullare con la vecchia (`keep`). Senza Cestino (`binless`) la vecchia non si
+    recupera e l'avviso lo dice.
+  - *Il tasto:* con Ctrl e Alt insieme Windows manda `WM_KEYDOWN`, non `WM_SYSKEYDOWN`: `WM_KEYDOWN` dà a
+    `onKey` `alt` se Ctrl e l'Alt sinistro sono premuti (l'Alt destro è AltGr, che nelle tastiere italiane è
+    Ctrl+Alt e non deve far partire la scorciatoia).
+  - *Misurato:* il thread UI fa solo calcoli in memoria (`cmpCopyCommand`); durante le prove del 19/12 (copia,
+    annulla, ripeti, rete, riquadri sopra e sotto) il frame al 99% è stato 0,3–0,5 ms e il registro non ha
+    nessun «messaggio lento» oltre a quello d'avvio.
   - *Fine:* `onFileJob` dà `syncNotice` e, se l'arrivo non si aggiorna da sé (`missing`, niente
     osservatore, percorso lento), `requestRefresh()` del riquadro di arrivo.
   - **Le righe vuote.** `drawListItems` (`render.cpp`), in Dettagli con la mappa e la colonna Stato
@@ -3661,10 +3672,10 @@ di comando.
   Ripeti li ricrea vuoti. Una cartella riempita va nel Cestino, un file scritto dopo non si tocca.
   La creazione e la rinomina partita da sola subito dopo sono una voce sola (`renameMerge`), non una
   rinomina chiesta più tardi né confermata dopo essere passati a un'altra app con la casella aperta.
-- **Copia sulle differenze del confronto** (`J_SYNC`, `runSync`): sostituisce una versione diversa dopo aver
-  messo la vecchia nel Cestino con `foRun(FK_RECYCLE, …, quiet)` (senza la conferma della shell); la coppia
-  vecchia/nuova è una sola voce d'annullamento, e `runInvert` la disfa e la rifà in due fasi. Dettagli in
-  "Confronto di due riquadri collegati".
+- **Copia sulle differenze del confronto** (`J_SYNC`, `runSync`): sostituisce una versione diversa copiando
+  prima la nuova accanto, e solo a copia riuscita mette la vecchia nel Cestino con `foRun(FK_RECYCLE, …, quiet)`
+  (senza la conferma della shell); la coppia vecchia/nuova è una sola voce d'annullamento, e `runInvert` la
+  disfa e la rifà in due fasi. Dettagli in "Confronto di due riquadri collegati".
 - **Prima di toccare un elemento** il thread controlla il disco: se l'elemento non c'è più, se il
   suo posto è occupato, se la cartella è sparita, se una copia è stata modificata dopo o aveva
   sostituito un file, lo salta e lo dice; non sostituisce mai niente. Se il motivo può passare

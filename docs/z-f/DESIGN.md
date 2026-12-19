@@ -187,14 +187,17 @@ Preferiti ˅ │[←][→][↑]… › Projects [☆]│[←][→][↑] … › 
 - **Copia → e Copia ←:** col confronto acceso, Ctrl+Alt+→ copia le voci selezionate del riquadro di
   sinistra (di sopra, se i due stanno uno sull'altro) nella cartella dell'altro; Ctrl+Alt+← fa il contrario.
   Valgono per la selezione del riquadro di partenza, qualunque dei due sia attivo; nel menu della lista
-  c'è la voce «Copia → nell'altro riquadro» (o «←») del riquadro dove si è cliccato. Senza confronto,
-  o con una cartella di Questo PC o dentro uno zip, un avviso dice perché non valgono.
+  c'è la voce «Copia → nell'altro riquadro» (o «←») del riquadro dove si è cliccato (con i riquadri uno
+  sull'altro ↓ e ↑, e il tasto resta Ctrl+Alt+→ e ←; dentro uno zip la voce è spenta). Senza confronto,
+  o con una cartella di Questo PC o dentro uno zip, un avviso dice perché non valgono. Un tasto tenuto
+  premuto non ripete la copia.
   - *Cosa fa per ogni voce:* «uguale» non si tocca (l'avviso le conta); «solo qui» si copia nella riga
     vuota di fronte, una cartella con tutto il contenuto, e se la cartella di fronte «manca» la crea la
-    copia; «diversa» sostituisce quella di fronte, che prima va nel Cestino senza la conferma della shell.
-    Un file di fronte a una cartella con lo stesso nome, o il contrario, si salta e l'avviso lo dice:
-    niente nomi nuovi, niente finestre. Una cartella che c'è dalle due parti si salta come «uguale»: il
-    suo contenuto è del confronto delle cartelle (§10).
+    copia; «diversa» sostituisce quella di fronte: la nuova si copia prima accanto, e solo a copia riuscita
+    la vecchia va nel Cestino senza la conferma della shell.
+  - *Cosa si salta:* un file di fronte a una cartella con lo stesso nome, o il contrario, e l'avviso lo
+    dice: niente nomi nuovi, niente finestre. Una cartella che c'è dalle due parti si salta come «uguale»:
+    il suo contenuto è del confronto delle cartelle (§10).
   - *Esito:* un solo avviso nella barra del riquadro di partenza («4 elementi copiati in b (2
     sostituiti)», con le uguali e i saltati); la copia conserva la data di modifica, e a rilettura fatta
     (l'osservatore, o una lettura dopo il lavoro in rete o con la cartella creata) le righe tornano
@@ -1466,11 +1469,15 @@ nuova: sono i riquadri affiancati (sezione 7, "Riquadri") con un legame. Il coll
   `undoPush`. Resta *Proposta*: "con differenze" sulle cartelle (ricorsivo, su un thread con la
   generazione). Le scelte di Copia → e Copia ←, tutte *Proposta* (le strade non scelte sono in
   `da-sistemare.md`, "Da decidere"):
-  - una «diversa» sovrascrive **senza chiedere**, dopo aver messo la vecchia nel Cestino. Motivo: il comando è
-    il gesto esplicito dell'utente sulla riga, una finestra della shell a ogni file contraddice il principio
-    6, e col Cestino Ctrl+Z rimette tutto a posto; senza Cestino (rete) il file va via per sempre e
-    l'avviso lo dice. Si cambia con `CMP_COPY_RECYCLES_OLD` (`fileops.cpp`): spento, decide la shell con la sua
-    finestra e la sostituzione non si annulla (come la copia di oggi);
+  - una «diversa» sovrascrive **senza chiedere**: la nuova si copia accanto con un nome temporaneo e, a copia
+    riuscita, la vecchia va nel Cestino e il nome temporaneo prende il suo posto. Motivo: il comando è il gesto
+    esplicito dell'utente sulla riga, una finestra della shell a ogni file contraddice il principio 6, e col
+    Cestino Ctrl+Z rimette tutto a posto. Si cambia con `CMP_COPY_RECYCLES_OLD` (`app.h`): spento, decide la
+    shell con la sua finestra e la sostituzione non si annulla (come la copia di oggi);
+  - la vecchia **non si tocca finché la nuova non è copiata**: una copia che fallisce o si annulla non toglie
+    niente. Dove il Cestino non c'è (rete, o un file troppo grande per lui) la vecchia, a copia riuscita, va via
+    per sempre e l'avviso lo dice («senza Cestino: non si annulla»). Le strade non scelte (rifiutare la
+    sostituzione, tenere la vecchia accanto, una conferma) sono in `da-sistemare.md`;
   - la data di modifica **si conserva** (la copia della shell, come ogni copia di oggi): serve perché la
     riga torni «uguale»;
   - il doppio clic su un file diverso **resta com'è** (apre il file del lato cliccato): aprire i due file in
