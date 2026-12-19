@@ -1,5 +1,5 @@
 # 154 · [z]f: la finestra compare subito anche con un percorso di rete che non risponde
-Stato: pronto · Dopo: — · In parallelo con: — · Esecuzione: Sonnet, sforzo alto · Ramo: dev-zf, in `-z-\.claude\worktrees\z-f`
+Stato: in corso · ramo dev-zf · Dopo: — · In parallelo con: — · Esecuzione: Sonnet, sforzo alto · Ramo: dev-zf, in `-z-\.claude\worktrees\z-f`
 
 ## Obiettivo
 `z-f-dev.exe --new-window \\192.0.2.1\prova` mostra la finestra in meno di 200 ms, non dopo 21 s.
