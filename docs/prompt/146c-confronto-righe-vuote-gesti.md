@@ -1,5 +1,5 @@
 # 146c · Confronto, fase 3c: le righe vuote "manca", lo scorrimento comune e i gesti
-Stato: pronto · Dopo: — (il 146b è chiuso) · In parallelo con: — · Esecuzione: Sonnet, sforzo alto · Ramo: dev-zf, in `-z-\.claude\worktrees\z-f`
+Stato: in corso · ramo dev-zf · Dopo: — (il 146b è chiuso) · In parallelo con: — · Esecuzione: Sonnet, sforzo alto · Ramo: dev-zf, in `-z-\.claude\worktrees\z-f`
 
 ## Obiettivo
 Con il confronto acceso le righe vuote "manca" si vedono, i due riquadri scorrono insieme, il cursore salta le
