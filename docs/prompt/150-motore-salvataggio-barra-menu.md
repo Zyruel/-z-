@@ -1,5 +1,5 @@
 # 150 · Correzioni del motore: salvataggio, barra laterale, tasto Windows nei menu
-Stato: pronto · Dopo: — · In parallelo con: — · Esecuzione: Sonnet, sforzo alto · Ramo: dev-core, in `-z-\.claude\worktrees\core`
+Stato: in corso · Dopo: — · In parallelo con: — · Esecuzione: Sonnet, sforzo alto · Ramo: dev-core, in `-z-\.claude\worktrees\core`
 
 ## Obiettivo
 Le cinque voci di `da-sistemare.md` che riguardano `core/settings.cpp`, `core/sidebar.cpp` e `core/menu.cpp` sono
