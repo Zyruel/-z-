@@ -12,7 +12,6 @@
 | [147 · Confronto, fase 4: Copia → e Copia ← sulle differenze](147-confronto-azioni.md) | pronto | — (il 146c è chiuso) | — |
 | [148 · Confronto, fase 5: il confronto per contenuto e le cartelle con differenze](148-confronto-contenuto-differenze.md) | pronto | 147 | — |
 | [149 · Stabilità di [z]f: la notte di prova e il resoconto](149-stabilita-notte.md) | pronto | — | — |
-| [151 · Correzioni del motore: l'icona nell'area di notifica](151-motore-icona-area-notifica.md) | in corso | — (il 150 è chiuso) | — |
 | [152 · Correzioni di [z]f: Esc e cursore, tasto Windows, due prove](152-zf-esc-modificatori-prove.md) | pronto | — (il 150 è chiuso) | — |
 | [153 · Correzioni del confronto: la vista allineata e il cursore](153-zf-confronto-vista-allineata.md) | pronto | 148 | — |
 | [154 · [z]f: la finestra compare subito anche con un percorso di rete che non risponde](154-zf-percorso-di-rete-all-avvio.md) | pronto | — | — |
