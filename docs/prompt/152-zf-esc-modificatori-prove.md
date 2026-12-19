@@ -1,5 +1,5 @@
 # 152 · Correzioni di [z]f: Esc e cursore, tasto Windows, due prove
-Stato: pronto · Dopo: — (il 150 è chiuso) · In parallelo con: — · Esecuzione: Sonnet, sforzo alto · Ramo: dev-zf, in `-z-\.claude\worktrees\z-f`
+Stato: in corso · ramo dev-zf · Dopo: — (il 150 è chiuso) · In parallelo con: — · Esecuzione: Sonnet, sforzo alto · Ramo: dev-zf, in `-z-\.claude\worktrees\z-f`
 
 ## Obiettivo
 Quattro voci di `da-sistemare.md` corrette: Esc sul trascinamento armato rimette il cursore, [z]f usa la lista dei
