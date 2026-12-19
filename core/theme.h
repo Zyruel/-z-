@@ -60,6 +60,10 @@
     X(C_ON_CLOSE,       rgba(0xff, 0xff, 0xff),            rgba(0xff, 0xff, 0xff))         /* il suo simbolo */ \
     X(C_KNOB_ON,        rgba(0x10, 0x10, 0x10),            rgba(0xff, 0xff, 0xff))         /* pallino di un interruttore acceso, sul fondo C_ACCENT */ \
     X(C_GRAPH_2,        rgba(0xff, 0xa9, 0x4d),           rgba(0xb3, 0x5a, 0x00))         /* seconda serie di un grafico (scrittura, invio), sola linea sopra l'area C_ACCENT: sopra 3:1 su C_INPUT nei due temi */ \
+    /* Tinta di una riga che dice una differenza (il confronto tra due cartelle di [z]f): trasparente, */ \
+    /* sotto il testo. Sul fondo C_BG il testo C_TEXT resta sopra 10:1 e C_DIM sopra 4,4:1 nei due temi */ \
+    X(C_CMP_DIFF,       rgba(0xe8, 0xb8, 0x4a, 24),        rgba(0xe0, 0xa8, 0x30, 64))     /* la voce c'è da tutte e due le parti ed è diversa */ \
+    X(C_CMP_ONLY,       rgba(0x4a, 0xc2, 0x7a, 22),        rgba(0x1e, 0x9e, 0x57, 46))     /* la voce c'è solo da questa parte */ \
     /* Sintassi nell'anteprima formattata (JSON, e XML con gli stessi: SYN_TAG, SYN_ATTR, SYN_ENTITY in */ \
     /* preview.cpp): punteggiatura e commenti in C_DIM, il resto C_TEXT. */ \
     /* Contrasti su C_BG: scuro 11,4 6,5 10 5,8; chiaro 7,7 7,8 4,6 8,6 */ \
