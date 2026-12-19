@@ -2,13 +2,15 @@
 // cartelle e navigazione collegata").
 //
 // Sopra il collegamento (pair.cpp) un secondo comando (M_COMPARE) accende il confronto: ogni voce dei due
-// riquadri è "uguale", "diversa" o "solo qui". Lo stato sta in Listing::cmp (per indice di voce) e lo
+// riquadri è "uguale", "diversa" o "solo qui" (e, finché un secondo thread non l'ha deciso, "in calcolo"; una
+// cartella può essere "con differenze", una coppia "non verificata"). Lo stato sta in Listing::cmp (per indice di voce) e lo
 // mostrano la colonna Stato (columns.cpp) e la tinta della riga (render.cpp); ordine, gruppi e filtro
 // "solo differenze" passano dai menu delle colonne come per le altre.
 //
-// Uguale = stesso nome, e per un file stessa dimensione e data di modifica entro 2 s (FAT le arrotonda);
-// una cartella presente da tutte e due le parti è uguale per nome (le differenze al suo interno sono ancora
-// da fare). Si legge solo ciò che c'è già nelle due liste: niente disco. In fondo al file i comandi
+// Uguale = stesso nome, e per un file stessa dimensione e data di modifica entro 2 s (FAT le arrotonda), o
+// per contenuto (opzione, A.cmpByContent). Il primo thread (cmpRun) legge solo ciò che c'è già nelle due liste:
+// niente disco; le coppie che chiedono il disco (stessa dimensione per contenuto, ogni cartella da tutte e due
+// le parti) restano "in calcolo" e le decide un secondo thread (cmpDeepRun, comparefs.cpp). In fondo al file i comandi
 // Copia → e Copia ← (cmpCopyCommand), che portano le voci selezionate nell'altro riquadro (fileops.cpp, runSync).
 //
 // Il lavoro è su un thread (principio 3; l'unione costa circa 2 ms a 100.000 voci per lato, ARCHITETTURA,
@@ -33,7 +35,7 @@ struct CmpSide {
     std::vector<uint32_t> order;   // indici per nome crescente, cartelle prima: quello del riquadro se è così
     bool ordered = false;          // order è già per nome (altrimenti lo rifà il thread)
 };
-struct CmpReq { HWND hwnd = nullptr; uint64_t gen = 0; CmpSide s[2]; };
+struct CmpReq { HWND hwnd = nullptr; uint64_t gen = 0; bool byContent = false; CmpSide s[2]; };
 struct CmpRes {
     uint64_t gen = 0;
     uint64_t id[2] = {};
@@ -73,10 +75,13 @@ static void cmpOrder(CmpSide& s) {
 }
 
 // Uguale o diversa, per due voci con lo stesso nome (e la stessa natura: tutte e due cartelle o tutte e due
-// file, lo garantisce cmpKeyCmp)
-static inline uint8_t cmpStateOf(const Entry& x, const Entry& y) {
-    if (cmpIsDir(x)) return CMP_SAME;
-    return cmpSameFile(x.size, x.mtime, y.size, y.mtime) ? CMP_SAME : CMP_DIFF;
+// file, lo garantisce cmpKeyCmp). Sull'elenco, senza disco: quello che solo il disco sa (una cartella con
+// differenze dentro, due file della stessa dimensione che il contenuto deve distinguere) è "in calcolo", e lo
+// dice poi cmpDeepRun
+static inline uint8_t cmpStateOf(const Entry& x, const Entry& y, bool byContent) {
+    if (cmpIsDir(x)) return CMP_BUSY;
+    uint8_t v = cmpSameFile(x.size, x.mtime, y.size, y.mtime, byContent);
+    return v == CMF_SAME ? CMP_SAME : v == CMF_READ ? CMP_BUSY : CMP_DIFF;
 }
 
 // L'unione: un passaggio sulle due liste per nome. Le voci senza una corrispondente restano "solo qui".
@@ -84,7 +89,7 @@ static inline uint8_t cmpStateOf(const Entry& x, const Entry& y) {
 // una e una): l'ordine dentro il gruppo non conta. Oltre allo stato di ogni voce (sa, sb) consegna le righe
 // unite (rows): una per nome, in ordine di chiave (cartelle prima), con le due voci o CMP_NOENT da dove manca
 static void cmpMerge(const CmpSide& A_, const CmpSide& B_, std::vector<uint8_t>& sa, std::vector<uint8_t>& sb,
-                     std::vector<CmpRow>& rows) {
+                     std::vector<CmpRow>& rows, bool byContent) {
     sa.assign(A_.e.size(), CMP_NONE);
     sb.assign(B_.e.size(), CMP_NONE);
     rows.clear();
@@ -108,7 +113,7 @@ static void cmpMerge(const CmpSide& A_, const CmpSide& B_, std::vector<uint8_t>&
                 uint32_t ib = B_.order[q];
                 if (sb[ib] != CMP_NONE) continue; // già abbinata
                 if (wcscmp(na_, B_.lower.data() + B_.e[ib].nameOff) != 0) continue;
-                sa[ia] = sb[ib] = cmpStateOf(xa, B_.e[ib]);
+                sa[ia] = sb[ib] = cmpStateOf(xa, B_.e[ib], byContent);
                 pair = ib;
                 break;
             }
@@ -151,7 +156,7 @@ static void cmpRun(std::unique_ptr<CmpReq> r) {
     res->gen = r->gen;
     res->id[0] = r->s[0].id;
     res->id[1] = r->s[1].id;
-    cmpMerge(r->s[0], r->s[1], res->st[0], res->st[1], res->rows);
+    cmpMerge(r->s[0], r->s[1], res->st[0], res->st[1], res->rows, r->byContent);
     cmpRowIndex(r->s[0], r->s[1], res->rows, res->rowOf, res->dirs);
     res->ms = nowMs() - t0;
     workPost<WM_APP_COMPARE>(r->hwnd, res);
@@ -174,13 +179,27 @@ static bool cmpSnap(int k, CmpSide& out) {
     return true;
 }
 
+// Una generazione nuova per il confronto: quella dell'ultima richiesta, che il risultato deve avere per valere, e
+// quella che il thread del lavoro lungo legge (cmpLatest) per smettere appena un'altra la supera
+static uint64_t cmpGenNew() {
+    uint64_t g = workGen();
+    A.pair.cmpGen = g;
+    if (!A.pair.cmpLatest) A.pair.cmpLatest = std::shared_ptr<volatile LONG64>(new volatile LONG64(0));
+    InterlockedExchange64(A.pair.cmpLatest.get(), (LONG64)g);
+    return g;
+}
+
 // Le righe unite non valgono più (le liste sono cambiate): si liberano
 static void cmpRowsDrop() {
+    A.pair.cmpBusy = 0;
     std::vector<CmpRow>().swap(A.pair.cmpRows);
     for (int s = 0; s < 2; s++) std::vector<uint32_t>().swap(A.pair.cmpRowOf[s]);
     A.pair.cmpId[0] = A.pair.cmpId[1] = 0;
     A.pair.cmpDirs = 0;
     A.pair.cmpViewMs = 0; // F12 non mostra il tempo di una vista che non c'è più
+    A.pair.cmpDeepFiles = A.pair.cmpDeepDirs = 0;
+    A.pair.cmpDeepBytes = A.pair.cmpDeepEntries = 0;
+    A.pair.cmpDeepMs = 0;
 }
 
 // Uno dei due riquadri collegati (gli id restano anche se il collegamento si è sciolto)
@@ -197,7 +216,7 @@ static void cmpStart() {
     for (int s = 0; s < 2; s++) if (!cmpSnap(k[s], r->s[s])) { // uno dei due legge ancora, o non è una cartella: il suo arrivo riparte
         // Lo stato di prima non descrive più nessuna coppia di cartelle (uno è andato in Questo PC, o ha un
         // errore): si toglie dai due lati, con la sua tinta, e un risultato in volo non vale più
-        A.pair.cmpGen = workGen();
+        cmpGenNew();
         A.pair.cmpN = 0; // F12 dice "in attesa delle due cartelle", non i numeri di prima
         bool any = A.pair.cmpId[0] || A.pair.cmpId[1];
         for (int q = 0; q < 2; q++) {
@@ -212,7 +231,8 @@ static void cmpStart() {
         return;
     }
     r->hwnd = A.hwnd;
-    r->gen = A.pair.cmpGen = workGen();
+    r->gen = cmpGenNew();
+    r->byContent = A.cmpByContent;
     A.pair.cmpN = (uint32_t)(r->s[0].e.size() + r->s[1].e.size());
     A.pair.cmpSnapMs = nowMs() - t0;
     if (A.pair.cmpSnapMs > ui::LOG_MSG) hitchLog("confronto: copia delle liste lenta", A.pair.cmpN, A.pair.cmpSnapMs);
@@ -261,7 +281,7 @@ struct CmpRows {
     // una riga senza voce non ha un valore: per un filtro non passa mai (la chiave che nessuno sceglie), per i
     // gruppi è il suo gruppo "manca"
     TableBucket bucket(int col, uint32_t row) const {
-        if (col == COL_STATE) return { r[row].stato, nullptr };
+        if (col == COL_STATE) return { cmpGroupOf(r[row].stato), nullptr };
         uint32_t e = mine(row);
         if (e == CMP_NOENT) return { fr.flags(col) ? CMP_MISS_FLAG : CMP_MISS_KEY, nullptr };
         return fr.bucket(col, e);
@@ -321,14 +341,14 @@ static bool cmpSidesBuild(const CmpRows& src, const TableState& st, const std::v
     const uint32_t R = src.n;
     // 1. L'ordine delle righe: quello delle voci del riquadro che comanda (st.order, già per la sua colonna), con
     // in fondo, per nome, le righe che lì mancano. Per Stato non c'è un ordine delle voci da seguire (la riga
-    // ha lo stato anche dove la voce non c'è): cartelle prima, poi differenze, solo qui, uguali; dentro, per nome
+    // ha lo stato anche dove la voce non c'è): cartelle prima, poi differenze, solo qui, non verificate, uguali; dentro, per nome
     TableState rs;
     rs.order.reserve(R);
     if (st.sortCol == COL_STATE) {
         auto seg = [&](uint32_t from, uint32_t to) {
             size_t base = rs.order.size();
-            for (uint8_t s : { (uint8_t)CMP_DIFF, (uint8_t)CMP_ONLY, (uint8_t)CMP_SAME })
-                for (uint32_t i = from; i < to; i++) if (rows[i].stato == s) rs.order.push_back(i);
+            for (int rank = 1; rank <= CMP_RANKS; rank++)
+                for (uint32_t i = from; i < to; i++) if (cmpRank(rows[i].stato) == rank) rs.order.push_back(i);
             if (st.sortDesc) std::reverse(rs.order.begin() + (std::ptrdiff_t)base, rs.order.end());
         };
         seg(0, dirs);
@@ -616,6 +636,186 @@ static void cmpFixAll() {
     cmpZoomSet(false);
 }
 
+// --- il lavoro lungo: il contenuto dei file e le cartelle con differenze, su un thread (comparefs.cpp) ------------
+//
+// Dopo l'unione per nome (cmpRun) restano righe "in calcolo" (CMP_BUSY): due file della stessa dimensione che solo
+// il contenuto distingue (per contenuto), e ogni cartella che c'è da tutte e due le parti. Un secondo thread le
+// risolve una alla volta, con priorità di I/O bassa come i totali delle cartelle (dirsize.cpp): prima i file,
+// perché si vedono subito e costano meno, poi le cartelle. Consegna a lotti (ui::CMP_DEEP_BATCH_MS e _N: ogni lotto
+// è un rifacimento della vista) e smette appena la generazione di cmpLatest non è più la sua: una navigazione, la
+// rilettura di una delle due cartelle, il confronto spento o l'opzione cambiata.
+
+struct CmpJob { uint32_t row = 0; bool dir = false; std::wstring a, b; uint64_t size = 0, ma = 0, mb = 0; };
+struct CmpDeepReq {
+    HWND hwnd = nullptr;
+    uint64_t gen = 0, id[2] = {};
+    std::shared_ptr<volatile LONG64> latest;
+    bool byContent = false;
+    std::vector<CmpJob> jobs;
+};
+struct CmpDeepRes {
+    uint64_t gen = 0, id[2] = {};
+    std::vector<std::pair<uint32_t, uint8_t>> upd; // la riga e il suo stato nuovo (CMP_SAME, CMP_DIFF, CMP_DIRDIFF, CMP_OVER)
+    // Totali di tutto il lavoro fin qui (per F12)
+    double ms = 0;
+    uint64_t bytes = 0, entries = 0;
+    uint32_t files = 0, dirs = 0;
+};
+ZF_WORK(WM_APP_CMPDEEP, CmpDeepRes)
+
+static void cmpDeepRun(std::unique_ptr<CmpDeepReq> r) {
+    SetThreadPriority(GetCurrentThread(), THREAD_MODE_BACKGROUND_BEGIN); // I/O e CPU di sfondo: il thread muore con questo modo
+    const double t0 = nowMs();
+    CmpIo io;
+    auto stop = [&r] { return workGone(r->latest.get(), r->gen); };
+    CmpDeepRes tot; // i totali, copiati in ogni lotto
+    std::unique_ptr<CmpDeepRes> out(new CmpDeepRes());
+    double last = t0;
+    auto flush = [&] {
+        tot.ms = nowMs() - t0;
+        out->gen = r->gen;
+        out->id[0] = r->id[0];
+        out->id[1] = r->id[1];
+        out->ms = tot.ms;
+        out->bytes = tot.bytes;
+        out->entries = tot.entries;
+        out->files = tot.files;
+        out->dirs = tot.dirs;
+        workPost<WM_APP_CMPDEEP>(r->hwnd, out.release());
+        out.reset(new CmpDeepRes());
+        last = nowMs();
+    };
+    for (size_t i = 0; i < r->jobs.size();) {
+        if (stop()) return;
+        if (r->jobs[i].dir) {
+            const CmpJob& j = r->jobs[i++];
+            CmpTreeStats ts;
+            uint8_t t = cmpTree(io, j.a, j.b, r->byContent, stop, ts);
+            if (t == CMT_STOP) return;
+            out->upd.emplace_back(j.row, t == CMT_SAME ? CMP_SAME : t == CMT_DIFF ? CMP_DIRDIFF : CMP_OVER);
+            tot.entries += ts.entries;
+            tot.bytes += ts.bytes;
+            tot.dirs++;
+        } else {
+            // I file a gruppi, letti insieme (cmpParallel): un gruppo alla volta, perché un lotto di esiti non
+            // aspetti la fine di tutti e perché fermarsi costi al più un gruppo
+            size_t n = 0;
+            while (i + n < r->jobs.size() && !r->jobs[i + n].dir && n < ui::CMP_DEEP_GROUP_N) n++;
+            std::vector<uint8_t> res(n, CMR_STOP);
+            std::vector<uint64_t> got(n, 0);
+            cmpParallel(n, io, [&](size_t k, CmpIo& w) {
+                if (stop()) return;
+                const CmpJob& j = r->jobs[i + k];
+                res[k] = cmpFilesEqual(w, j.a, j.size, j.ma, j.b, j.size, j.mb, stop, &got[k]);
+            });
+            if (stop()) return;
+            for (size_t k = 0; k < n; k++) {
+                uint8_t v = res[k];
+                out->upd.emplace_back(r->jobs[i + k].row, v == CMR_SAME ? CMP_SAME : v == CMR_DIFF ? CMP_DIFF : CMP_OVER);
+                tot.bytes += got[k];
+                tot.files++;
+            }
+            i += n;
+        }
+        if (out->upd.size() >= ui::CMP_DEEP_BATCH_N || nowMs() - last >= ui::CMP_DEEP_BATCH_MS) flush();
+    }
+    flush();
+}
+
+// Le righe "in calcolo" dell'ultimo risultato come lavori per il thread: percorsi interi dei due lati (solo
+// qui, dove ci sono i nomi), i file prima delle cartelle, ognuno nell'ordine delle righe. Niente se non c'è niente
+// da calcolare
+static void cmpDeepStart() {
+    A.pair.cmpBusy = 0;
+    A.pair.cmpDeepFiles = A.pair.cmpDeepDirs = 0;
+    A.pair.cmpDeepBytes = A.pair.cmpDeepEntries = 0;
+    A.pair.cmpDeepMs = 0;
+    const Listing* l[2];
+    for (int s = 0; s < 2; s++) {
+        int k = paneIndex(A.pair.pane[s]);
+        l[s] = k < 0 ? nullptr : paneSt(k).cur;
+        if (!l[s] || l[s]->id != A.pair.cmpId[s]) return;
+    }
+    std::unique_ptr<CmpDeepReq> r(new CmpDeepReq());
+    std::vector<CmpJob> dirs;
+    std::unique_ptr<CmpDeepRes> skip(new CmpDeepRes()); // le righe che non si leggono: «non verificate» subito
+    const bool inZip = l[0]->zipLen || l[1]->zipLen;    // dentro uno zip il disco non ha quei percorsi
+    for (uint32_t i = 0; i < (uint32_t)A.pair.cmpRows.size(); i++) {
+        const CmpRow& w = A.pair.cmpRows[i];
+        if (w.stato != CMP_BUSY || w.a == CMP_NOENT || w.b == CMP_NOENT) continue;
+        const Entry& x = l[0]->e[w.a];
+        const Entry& y = l[1]->e[w.b];
+        // Uno zip, o un file solo online (leggerlo lo scaricherebbe: `onlineOnly`) non si legge
+        if (inZip || (!cmpIsDir(x) && (onlineOnly(x.attr) || onlineOnly(y.attr)))) {
+            skip->upd.emplace_back(i, (uint8_t)CMP_OVER);
+            continue;
+        }
+        CmpJob j;
+        j.row = i;
+        j.dir = cmpIsDir(x);
+        j.a = joinPath(l[0]->path, l[0]->name(x));
+        j.b = joinPath(l[1]->path, l[1]->name(y));
+        j.size = x.size;
+        j.ma = x.mtime;
+        j.mb = y.mtime;
+        (j.dir ? dirs : r->jobs).push_back(std::move(j));
+    }
+    for (CmpJob& j : dirs) r->jobs.push_back(std::move(j));
+    A.pair.cmpBusy = (uint32_t)(r->jobs.size() + skip->upd.size());
+    if (!skip->upd.empty()) {
+        skip->gen = A.pair.cmpGen;
+        skip->id[0] = A.pair.cmpId[0];
+        skip->id[1] = A.pair.cmpId[1];
+        onCmpDeep(skip.release(), false);
+    }
+    if (r->jobs.empty()) return;
+    r->hwnd = A.hwnd;
+    r->gen = A.pair.cmpGen;
+    r->id[0] = A.pair.cmpId[0];
+    r->id[1] = A.pair.cmpId[1];
+    r->latest = A.pair.cmpLatest;
+    r->byContent = A.cmpByContent;
+    if (workStart<cmpDeepRun>(r)) return;
+    // Il thread non parte: le righe non restano "in calcolo" per sempre, sono "non verificate"
+    workStartFailed(L"Impossibile leggere il contenuto per il confronto");
+    std::unique_ptr<CmpDeepRes> res(new CmpDeepRes());
+    res->gen = r->gen;
+    res->id[0] = r->id[0];
+    res->id[1] = r->id[1];
+    for (const CmpJob& j : r->jobs) res->upd.emplace_back(j.row, (uint8_t)CMP_OVER);
+    onCmpDeep(res.release());
+}
+
+// Un lotto di esiti: le righe e le voci dei due lati prendono il loro stato, e la vista si rifà dal riquadro che
+// comanda (ordine, filtro e gruppi per Stato dipendono da lui). Un lotto di una richiesta superata, o di liste
+// che intanto sono cambiate, non vale
+static void onCmpDeep(CmpDeepRes* raw, bool viewNow) {
+    std::unique_ptr<CmpDeepRes> r(raw);
+    if (!r || !A.pair.on || !A.pair.compare || r->gen != A.pair.cmpGen) return;
+    Listing* l[2];
+    for (int s = 0; s < 2; s++) {
+        int k = paneIndex(A.pair.pane[s]);
+        l[s] = k < 0 ? nullptr : paneSt(k).cur;
+        if (!l[s] || l[s]->id != r->id[s] || A.pair.cmpId[s] != r->id[s]) return;
+        if (l[s]->cmp.size() != l[s]->e.size() || A.pair.cmpRowOf[s].size() != l[s]->e.size()) return;
+    }
+    for (const auto& u : r->upd) {
+        if (u.first >= A.pair.cmpRows.size()) continue;
+        CmpRow& w = A.pair.cmpRows[u.first];
+        if (w.stato == CMP_BUSY && A.pair.cmpBusy) A.pair.cmpBusy--;
+        w.stato = u.second;
+        if (w.a != CMP_NOENT) l[0]->cmp[w.a] = u.second;
+        if (w.b != CMP_NOENT) l[1]->cmp[w.b] = u.second;
+    }
+    A.pair.cmpDeepMs = r->ms;
+    A.pair.cmpDeepBytes = r->bytes;
+    A.pair.cmpDeepEntries = r->entries;
+    A.pair.cmpDeepFiles = r->files;
+    A.pair.cmpDeepDirs = r->dirs;
+    if (!r->upd.empty() && viewNow) cmpViewApply(); // viewNow falso: lo fa chi chiama, subito dopo
+    A.dirty = true;
+}
+
 // lParam nullptr: il confronto si è spento (cmpOff), si sistemano i riquadri
 static void onCompare(CmpRes* raw) {
     std::unique_ptr<CmpRes> r(raw);
@@ -635,7 +835,8 @@ static void onCompare(CmpRes* raw) {
     }
     A.pair.cmpRows = std::move(r->rows);
     A.pair.cmpDirs = r->dirs;
-    cmpViewApply(); // la vista dei due, dal riquadro che comanda
+    cmpDeepStart(); // le righe "in calcolo" (contenuto, cartelle): il resto lo dice un secondo thread, a lotti
+    cmpViewApply(); // la vista dei due, dal riquadro che comanda (con le righe che cmpDeepStart ha deciso subito)
 }
 
 // Il confronto si spegne, perché lo si è chiesto o perché il collegamento si scioglie (pairBreak). Qui il
@@ -644,7 +845,7 @@ static void onCompare(CmpRes* raw) {
 static void cmpOff() {
     if (!A.pair.compare) return;
     A.pair.compare = false;
-    A.pair.cmpGen = workGen();
+    cmpGenNew();
     for (int s = 0; s < 2; s++) {
         int k = paneIndex(A.pair.pane[s]);
         if (k >= 0 && paneSt(k).cur) std::vector<uint8_t>().swap(paneSt(k).cur->cmp);
@@ -666,6 +867,26 @@ static void cmpCommand() {
     A.pair.compare = true;
     cmpZoomSet(true); // i due riquadri in Dettagli, e la colonna Stato compare
     cmpStart();
+    A.dirty = true;
+}
+
+// L'opzione "per contenuto" è cambiata (qui, o in un'altra finestra: appSettingsOther): un confronto acceso si
+// rifà da capo, perché lo stato di ogni coppia dipende da lei. Dalla generazione nuova il lavoro lungo di prima
+// smette da solo
+static void cmpOptionChanged() {
+    if (A.pair.on && A.pair.compare) cmpStart();
+}
+
+// M_CMP_CONTENT: "diverso" dal contenuto (la dimensione cambia, o i byte) invece che da dimensione e data; la
+// scelta resta in impostazioni.txt
+static void cmpContentCommand() {
+    if (g_inPane) { g_paneAfter.push_back([] { cmpContentCommand(); }); return; } // App è l'anteprima (PaneScope): all'uscita
+    if (g_paneOther) return;
+    A.cmpByContent = !A.cmpByContent;
+    settingsSave();
+    cmpOptionChanged();
+    // Senza confronto acceso il clic non cambia niente che si veda: l'avviso dice che la scelta c'è
+    if (!(A.pair.on && A.pair.compare)) notice(A.cmpByContent ? L"Il confronto deciderà dal contenuto" : L"Il confronto deciderà da dimensione e data", true);
     A.dirty = true;
 }
 
@@ -720,7 +941,7 @@ static void cmpCopyCommand(bool right) {
         return;
     }
     std::vector<SyncItem> items;
-    int same = 0;
+    int same = 0, busy = 0, held = 0;
     {
         PaneOn on(kf); // la selezione è del riquadro di partenza; il cursore senza selezione non vale (anche l'altro riquadro ne ha uno)
         for (uint32_t ei : A.view) {
@@ -728,14 +949,20 @@ static void cmpCopyCommand(bool right) {
             const Entry& x = src->e[ei];
             bool dir = (x.attr & FILE_ATTRIBUTE_DIRECTORY) != 0;
             uint8_t st = src->cmp[ei];
-            if (st == CMP_SAME && (!dir || !CMP_COPY_MERGES_DIRS)) { same++; continue; } // già uguale (una cartella che c'è dalle due parti si salta): non c'è niente da fare, e senza un lavoro per dirlo
+            if (dir && st != CMP_ONLY) { // una cartella che c'è dalle due parti (uguale, con differenze, ancora in calcolo): si salta, non si unisce
+                if (!CMP_COPY_MERGES_DIRS) { (st == CMP_SAME ? same : held)++; continue; }
+            } else if (st == CMP_SAME) { same++; continue; } // già uguale: non c'è niente da fare, e senza un lavoro per dirlo
+            else if (st == CMP_BUSY) { busy++; continue; }   // il contenuto lo sta ancora leggendo un thread: non si sa se è diversa
+            else if (st == CMP_OVER) { held++; continue; }   // non si è potuta verificare: non si sostituisce a occhi chiusi
             items.push_back(SyncItem{ joinPath(src->path, src->name(x)), st });
         }
     }
+    if (busy) { notice(L"Il contenuto è ancora in calcolo: riprova tra un momento", true); return; }
     if (items.empty()) {
         notice(same ? (same == 1 ? L"Niente da copiare: già uguale" : L"Niente da copiare: già uguali")
-                    : std::wstring(L"Niente di selezionato nel riquadro ") + fromName, true);
+                    : held ? L"Niente da copiare: le cartelle che ci sono da tutte e due le parti non si uniscono, e il contenuto non verificato non si sostituisce"
+                           : std::wstring(L"Niente di selezionato nel riquadro ") + fromName, true);
         return;
     }
-    syncCopyStart(std::move(items), same, dst->path, tabTitleFor(dst->path), A.pair.pane[from], A.pair.pane[to]);
+    syncCopyStart(std::move(items), same, A.cmpByContent, dst->path, tabTitleFor(dst->path), A.pair.pane[from], A.pair.pane[to]);
 }

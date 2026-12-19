@@ -458,6 +458,7 @@ struct FileJob {
     uint32_t pushMark = 0;          // J_INVERT: UH.pushes alla partenza
     std::vector<SyncItem> sync;     // J_SYNC: le voci da copiare in dest
     int syncSame = 0;               // J_SYNC: le voci già uguali, non portate al lavoro (per l'avviso)
+    bool syncByContent = false;     // J_SYNC: il confronto decide "diverso" dal contenuto (cmpSameFile): lo stesso criterio al ricontrollo
     uint32_t destPane = 0;          // J_SYNC: il riquadro della cartella di destinazione
     int replaced = 0, binless = 0;  // J_SYNC: quelle sostituite, e tra queste le eliminate per sempre (senza Cestino)
     bool made = false;              // J_SYNC: la cartella di destinazione mancava e l'ha creata la copia
@@ -627,6 +628,12 @@ static std::wstring syncTempName(const std::wstring& dest, const wchar_t* leaf) 
 // modifica la conserva la copia della shell: per questo, dopo, le due voci risultano uguali
 static void runSync(FileJob* j) {
     j->op.what = UW_COPY;
+    // La copia conserva la data: una coppia riscritta con la stessa dimensione e la stessa data avrebbe ancora la
+    // chiave di prima, quindi a fine lavoro (anche se la copia fallisce a metà) si tolgono dagli esiti ricordati
+    // le coppie che si sono guardate per copiarle; le altre restano
+    std::vector<uint64_t> verdictKeys;
+    struct VerdictsDrop { std::vector<uint64_t>& k; ~VerdictsDrop() { cmpVerdictDrop(k); } } verdictsDrop{ verdictKeys };
+    std::unique_ptr<CmpIo> io; // i 2 MB di lettura, presi alla prima coppia che li vuole e non a ogni voce
     std::vector<FoItem> copies;
     std::vector<char> over;      // per ogni copia: sostituisce una voce che c'è, senza averla messa nel Cestino
     struct Swap { size_t ci; std::wstring to, tmp; }; // una sostituzione: la sua copia, il percorso vero e quello temporaneo
@@ -661,9 +668,20 @@ static void runSync(FileJob* j) {
         { // il disco com'è ora: se intanto è diventato uguale (la stessa copia due volte) non si sostituisce niente
             uint64_t ss = 0, sm = 0, ts = 0, tm = 0;
             bool d1 = false, d2 = false;
-            if (statPath(s.src, ss, sm, d1) && statPath(to, ts, tm, d2) && cmpSameFile(ss, sm, ts, tm)) {
-                j->syncSame++;
-                continue;
+            if (statPath(s.src, ss, sm, d1) && statPath(to, ts, tm, d2)) {
+                uint8_t v = cmpSameFile(ss, sm, ts, tm, j->syncByContent);
+                // Per contenuto la dimensione uguale non dice niente: si legge (l'esito del confronto è già in
+                // memoria, cmpVerdictGet, se non è cambiato niente: di solito non si rilegge, in tutti e due i versi).
+                // Illeggibile: si copia come prima, la copia dirà l'errore
+                if (v == CMF_READ) {
+                    verdictKeys.push_back(cmpVerdictKey(s.src, ss, sm, to, ts, tm));
+                    if (!io) io.reset(new CmpIo());
+                    if (cmpFilesEqual(*io, s.src, ss, sm, to, ts, tm, [] { return false; }) == CMR_SAME) v = CMF_SAME;
+                }
+                if (v == CMF_SAME) {
+                    j->syncSame++;
+                    continue;
+                }
             }
         }
         if (CMP_COPY_RECYCLES_OLD) {
@@ -1077,7 +1095,7 @@ static bool fileTransfer(bool move, const std::vector<std::wstring>& src, const 
 // Una copia del confronto alla volta per finestra (il tasto tenuto premuto la ripeterebbe); ogni finestra ha il suo
 // thread UI, quindi il contatore è suo
 static thread_local int g_syncRunning = 0;
-static bool syncCopyStart(std::vector<SyncItem> items, int same, const std::wstring& dir, const std::wstring& destName,
+static bool syncCopyStart(std::vector<SyncItem> items, int same, bool byContent, const std::wstring& dir, const std::wstring& destName,
                           uint32_t pane, uint32_t destPane) {
     if (!oleReady()) { notice(L"Impossibile copiare in " + destName, false); return false; }
     auto j = std::make_unique<FileJob>();
@@ -1086,6 +1104,7 @@ static bool syncCopyStart(std::vector<SyncItem> items, int same, const std::wstr
     j->kind = J_SYNC;
     j->sync = std::move(items);
     j->syncSame = same;
+    j->syncByContent = byContent;
     j->dest = dir;
     j->destName = destName;
     if (!fileJobStart(j)) return false;

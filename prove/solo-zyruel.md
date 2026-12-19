@@ -63,6 +63,16 @@ passata sola, con `prove\dev.bat` e una cartella di prova (`prove/cartella.sh`).
   si legge intera e va a capo bene.
 - [ ] (Zyruel) [da «Il launcher nel menu a comparsa del motore (prompt 127)»] A 175%: il menu del launcher (col processo solo menu e con [z]f acceso) si apre nel punto del clic, con le icone dei preferiti nitide e il corpo del testo come una finestra.
 
+## Il confronto per contenuto (prompt 148, z-f-dev, dicembre 2026)
+
+- (lavoro) Il confronto per contenuto di due cartelle su una condivisione di rete vera (una LAN, un NAS): la
+  misura su questo PC è sul loopback (10.000 file da 4 KB per lato in 8,1 s con 8 thread), una rete vera ha più
+  latenza e `CMP_READ_THREADS` (8) potrebbe voler essere più alto. Anche su un disco rotativo, dove 8 letture
+  insieme possono costare più di una alla volta.
+- (Zyruel) Le sette scelte prese al posto tuo (`docs/z-f/da-sistemare.md`, «Da decidere»): contenuto a blocchi
+  e non un hash, file grandi per intero, tetti della visita (200.000 voci, 8 GiB), 8 letture insieme, rete senza
+  guardia, Copia → e ← che saltano le cartelle con differenze, esiti ricordati.
+
 ## Riquadri collegati (prompt 144, z-f-dev, dicembre 2026)
 
 Provato il 19/12 da Claude con messaggi alla finestra e finestre vere (`prove\riquadri-prova.py

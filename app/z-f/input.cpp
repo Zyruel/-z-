@@ -540,6 +540,9 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     case WM_APP_COMPARE:
         onCompare((CmpRes*)lp); // nullptr: il confronto si è spento (cmpOff)
         return 0;
+    case WM_APP_CMPDEEP:
+        onCmpDeep((CmpDeepRes*)lp);
+        return 0;
     case WM_APP_CRUMB:
         onCrumbResult((CrumbRes*)lp);
         return 0;

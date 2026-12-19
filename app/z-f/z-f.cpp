@@ -66,6 +66,7 @@
 #include "panes.cpp"  // riquadri: il riquadro attivo nei campi della finestra, gli altri a parte
 #include "pair.cpp"   // due riquadri collegati: navigano insieme, con la radice di ognuno (non i collegamenti .lnk: links.cpp)
 #include "thumbs.cpp" // vista a griglia: miniature, vista per cartella
+#include "comparefs.cpp" // il disco del confronto: il contenuto di due file, le differenze dentro due cartelle (solo sui thread; prima di fileops.cpp: runSync)
 #include "fileops.cpp" // operazioni sui file con l'esito di ogni elemento, annulla e ripeti
 #include "menu.cpp"   // menu contestuale nostro
 #include "compare.cpp" // il confronto di due riquadri collegati: lo stato di ogni voce, calcolato su un thread (dopo menu.cpp: colHidden)

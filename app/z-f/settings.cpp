@@ -139,6 +139,7 @@ static void appSettingsText(std::string& d, std::string* shared) {
     put("annulla_dopo_riavvio", b(A.undoPersist));
     put("menu_completo", b(A.shellMenu));
     put("dimensione_cartelle", b(A.dirSizes));
+    put("confronto_contenuto", b(A.cmpByContent));
     put("dialoghi", b(A.dialogJump));
     put("riapri_schede", b(A.reopenTabs));
     put("finestre_separate", b(A.separateWindows));
@@ -169,6 +170,7 @@ static void appSettingsApply(const std::wstring& k, const std::wstring& v) {
     else if (k == L"annulla_dopo_riavvio") A.undoPersist = v == L"1";
     else if (k == L"menu_completo") A.shellMenu = v == L"1";
     else if (k == L"dimensione_cartelle") A.dirSizes = v != L"0";
+    else if (k == L"confronto_contenuto") A.cmpByContent = v == L"1";
     else if (k == L"dialoghi") A.dialogJump = v != L"0";
     else if (k == L"griglia_dimensione") { // fino alla 1.0.0-beta.5: non si riscrive, decide solo le righe "griglia" di viste.txt
         static const int kOld[] = { ZOOM_SMALL, ZOOM_MEDIUM, ZOOM_LARGE };

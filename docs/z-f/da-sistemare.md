@@ -14,6 +14,38 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
 
 ## Da decidere
 
+- [ ] **«Confronta per contenuto» non ha una scorciatoia** (controllo del prompt 148, dubbio; `menu.cpp`, `M_CMP_CONTENT`).
+  DESIGN comune §8 dice che ogni comando ha una scorciatoia; il menu delle schede ha già voci senza (`M_TAB_OTHERS`) e
+  questa è un'opzione a spunta, non un comando. Due strade: lasciare così (proposta di Claude, non confermata) o
+  darle un tasto in `kShortcuts` (`options.cpp`).
+- [ ] **Confronto per contenuto e cartelle con differenze: sette scelte prese al posto di Zyruel** (prompt 148, 19/12;
+  tutte *Proposta*, scritte in `docs/z-f/DESIGN.md` §10; ognuna si cambia in un punto, in `theme.h` dove è un
+  numero). Il motivo è di Claude, non confermato; i numeri sono misurati (`ARCHITETTURA.md`, «Misurato, il
+  contenuto»).
+  1. *Il contenuto si confronta a blocchi, non con un hash* (il prompt diceva «hash»). Motivo: nessuna collisione,
+     si ferma al primo blocco diverso (6–10 ms contro 168 ms su due file da 512 MB) e anche a file uguali va
+     più in fretta (116 ms contro 168 ms). Non scelte: (a) un hash a 64 bit per file (14,5 GB/s in memoria
+     contro 24,6 di `memcmp`; ricordare l'hash di un file per più confronti, utile solo se lo stesso file si
+     confronta con più copie); (b) un hash forte (SHA-256 di `bcrypt`, più lento, una DLL in più all'uso).
+  2. *Il file grande si legge per intero*, nessun campione. Non scelta: leggere solo inizio, fine e qualche blocco
+     in mezzo sopra una soglia, con un avviso «controllo parziale» (più rapido, ma può dire «uguale» di due
+     file diversi).
+  3. *Il tetto della visita di una cartella*: `CMP_DIR_MAX_ENTRIES` 200.000 voci (le due parti insieme) e
+     `CMP_DIR_MAX_READ` 8 GiB per lato; oltre, «non verificata». Non scelte: un tetto di tempo (non ripetibile: lo
+     stesso confronto direbbe cose diverse su un disco lento), un tetto più alto (memoria: circa 100 byte a
+     voce sulla lista dei file da leggere), nessun tetto (una cartella di un milione di file blocca il lavoro).
+  4. *Più file si leggono insieme*: `CMP_READ_THREADS` 8, con thread nostri (`cmpParallel`) di sfondo. Non scelte:
+     4 (in locale basta, su rete 13,7 s invece di 8,1 s), 16 (5,1 s su rete, ma 16 file aperti per volta), o un
+     numero che dipende dal tipo di unità. Non è misurato su un disco rotativo.
+  5. *Rete e unità ottiche non hanno guardia*: il confronto di una cartella di rete parte da solo e visita dentro
+     le cartelle comuni (anche col criterio «dimensione o data», dove prima restavano «uguale» per nome senza
+     toccare il disco). Non scelta: sulle unità lente tenere «uguale» per nome finché l'utente non accende
+     «Confronta per contenuto», come fa il calcolo delle dimensioni delle cartelle (`slowPath`).
+  6. *Una cartella «con differenze», «in calcolo» o «non verificata» non parte con Copia → e ←* (e la sua
+     riga «uguale» si salta come prima). Non scelta: unirla come fa la copia di oggi.
+  7. *Un file con la sua stessa dimensione e data riscritto resta nell'esito ricordato* fino a una copia o al
+     riavvio (la chiave non ha l'ID del file). Non scelta: aggiungere data di creazione o ID alla chiave (una
+     chiamata in più per file).
 - [ ] **Copia → e Copia ←: sei scelte prese al posto di Zyruel** (prompt 147, 19/12; tutte *Proposta*, scritte
   in `docs/z-f/DESIGN.md` §10; ognuna si cambia in un punto). Il motivo è di Claude, non confermato.
   1. *Una «diversa» sostituisce senza chiedere, con la vecchia nel Cestino a copia riuscita* (`CMP_COPY_RECYCLES_OLD`,
@@ -135,6 +167,37 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
 
 ## Da correggere
 
+- [ ] **`cmpDeepStart` costruisce sul thread UI i percorsi di tutte le righe in calcolo** (controllo del prompt 148, 19/12,
+  probabile, non misurato; `compare.cpp`). Per ogni riga due `joinPath` e un `CmpJob`, dentro `onCompare`: con «per
+  contenuto» e 100.000 file della stessa dimensione per lato sono circa 200.000 stringhe in un messaggio, forse
+  decine di ms oltre la soglia di 1 ms (e F12 non ha una riga per questo). Correzione: passare al thread i nomi e le
+  due liste (come fa `cmpSnap`) e costruire i percorsi lì, poi misurare con `hitchLog`. Nel test a schermo con
+  10.000 coppie non si è visto un blocco.
+- [ ] **Lo stato delle cartelle si perde a ogni rilettura e la visita ricomincia** (controllo del prompt 148, probabile;
+  `cmpCarry`, `onCompare`). Gli esiti dei file si ricordano (`g_cmpV`), quelli delle cartelle no: in una cartella dove
+  un programma scrive di continuo (una build, un download) ogni notifica rifà `cmpStart`, le cartelle comuni tornano
+  «in calcolo» e la visita riparte (fino a 200.000 voci). Correzione: far portare avanti a `cmpCarry` lo stato delle
+  cartelle finché la loro data non cambia, o ricordare l'esito per cartella (percorsi e date), e rilanciare la visita
+  solo per le nuove o cambiate.
+- [ ] **`cmpParallel`: attesa senza fine e un gruppo di thread nuovo ogni 128 file** (controllo del prompt 148; `comparefs.cpp`).
+  `WaitForMultipleObjects(…, INFINITE)` non guarda `stop()`: una lettura bloccata su una condivisione che cade tiene
+  fermo il thread del lavoro (non l'interfaccia) e la sua richiesta. Inoltre fino a 7 thread nuovi, con 2 MB ognuno,
+  a ogni gruppo di `CMP_DEEP_GROUP_N` file. Correzione: un gruppo di thread che vive quanto `cmpDeepRun`, e
+  un'attesa a tempo che guarda `stop()`. L'eccezione alla regola di `workStart` è scritta in ARCHITETTURA, non nella
+  lista di `/controllo` (`.claude/skills/controllo`, della cartella principale: vedi il resoconto).
+- [ ] **Tre dubbi del ricontrollo del prompt 148** (non corretti: serve un caso vero per decidere).
+  (a) `cmpFilesEqual`, `ga != gb` (`comparefs.cpp`): su una condivisione di rete una `ReadFile` che torna meno byte
+  di quelli chiesti su un lato solo, senza fine del file, sarebbe dichiarata «diverso» e ricordata; di norma una
+  lettura di file riempie il buffer. Correzione, se capita: rileggere il resto prima di dire «diverso».
+  (b) `runSync` rilegge due file della stessa dimensione, se l'esito non è ricordato (nome con maiuscole diverse
+  nel percorso, o esito tolto), con uno `stop` che non ferma mai: due file da alcuni GB non si annullano a metà.
+  Correzione: il flag di annullamento del lavoro, se `FileJob` ne ha uno.
+  (c) L'ordine dei gruppi per Stato (`In calcolo`, `Diversi`, `Solo qui`, `Uguali`, `Non verificate`, per chiave) non
+  è quello dell'ordinamento (`cmpRank`: differenze, solo qui, non verificate, uguali, da calcolare). Due strade:
+  ordinare anche i gruppi per `cmpRank` in `colValueBefore`, o lasciare (i gruppi sono per valore).
+- [ ] **Un lotto di esiti ogni 100 ms rifà la vista durante un gesto** (controllo del prompt 148, dubbio; `onCmpDeep`).
+  Durante un rettangolo di selezione o un trascinamento un lotto chiama `cmpViewApply`; vale anche per le riletture, e
+  non si è provato che i gesti reggano. Da provare con una visita lunga e un rettangolo di selezione.
 - [ ] **Copia → e Copia ←: la cartella di arrivo creata dalla copia resta, vuota, dopo Ctrl+Z** (prompt 147,
   19/12; rivista il 19/12: non si corregge nel 147, nessun dato in gioco). Quando la cartella di fronte «manca» la
   crea `runSync` (`dirsCreate`) e non è nell'operazione d'annullamento, perché potrebbe aver preso altro nel

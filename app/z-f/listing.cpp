@@ -59,8 +59,29 @@ ZF_WORK(WM_APP_LISTING, Listing)
 enum { COL_NAME = 0, COL_DATE = 1, COL_SIZE = 2, COL_LINK = 3, COL_TYPE = 4, COL_CTIME = 5, COL_ATTR = 6, COL_STATE = 7, COL_COUNT = 8 };
 
 // Lo stato di una voce nel confronto tra due cartelle collegate (compare.cpp, Listing::cmp). L'ordine è
-// quello dei gruppi e dell'ordinamento per Stato: prima le differenze
-enum : uint8_t { CMP_NONE = 0, CMP_DIFF, CMP_ONLY, CMP_SAME }; // non ancora calcolato, diversa, solo qui, uguale
+// quello dei gruppi e dell'ordinamento per Stato: prima le differenze. Gli ultimi tre arrivano dopo, da un
+// thread che legge il disco (compare.cpp, comparefs.cpp): "in calcolo" (due file con la stessa dimensione che
+// il contenuto deve distinguere, una cartella da visitare), "con differenze" (una cartella con dentro una
+// differenza) e "non verificata" (illeggibile, o oltre i tetti di una visita)
+enum : uint8_t { CMP_NONE = 0, CMP_DIFF, CMP_ONLY, CMP_SAME, CMP_BUSY, CMP_DIRDIFF, CMP_OVER };
+constexpr uint8_t CMP_GROUP_OVER = 4; // la chiave del gruppo «Non verificate» (kCmpLabels, columns.cpp); 0..3 sono gli stati
+// Il gruppo di uno stato nei filtri e nei gruppi: la chiave del valore (etichette: kCmpLabels, columns.cpp).
+// "Con differenze" sta con "Diversi" (il filtro che toglie le uguali le tiene), "in calcolo" con "non ancora
+// calcolato"
+static inline uint8_t cmpGroupOf(uint8_t st) {
+    return st == CMP_DIRDIFF ? (uint8_t)CMP_DIFF : st == CMP_BUSY ? (uint8_t)CMP_NONE : st == CMP_OVER ? CMP_GROUP_OVER : st;
+}
+// L'ordine per Stato (ordinamento e righe unite): differenze, solo qui, non verificate, uguali, da calcolare
+static inline int cmpRank(uint8_t st) {
+    switch (st) {
+    case CMP_DIFF: case CMP_DIRDIFF: return 1;
+    case CMP_ONLY: return 2;
+    case CMP_OVER: return 3;
+    case CMP_SAME: return 4;
+    default: return 5;
+    }
+}
+constexpr int CMP_RANKS = 5;
 
 // Estensione: dopo l'ultimo punto, se non è il primo carattere (".gitignore" non ne ha) né l'ultimo
 static inline uint16_t extOffOf(const wchar_t* name, uint32_t len) {

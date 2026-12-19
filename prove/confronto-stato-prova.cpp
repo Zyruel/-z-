@@ -77,7 +77,7 @@ static void run(const std::vector<Fi>& va, const std::vector<Fi>& vb, bool order
     if (!ordered) { cmpOrder(x); cmpOrder(y); }
     RowsOut local;
     RowsOut& o = ro ? *ro : local;
-    cmpMerge(x, y, sa, sb, o.rows);
+    cmpMerge(x, y, sa, sb, o.rows, false);
     cmpRowIndex(x, y, o.rows, o.rowOf, o.dirs);
     o.side[0] = std::move(x);
     o.side[1] = std::move(y);
@@ -122,7 +122,7 @@ static void cases(bool ordered) {
     check(stOf(*a, sa, L"data-1s.txt") == CMP_SAME, "data a 1 s: uguale (FAT)");
     check(stOf(*a, sa, L"data-3s.txt") == CMP_DIFF, "data a 3 s: diverso");
     check(stOf(*a, sa, L"solo-a.txt") == CMP_ONLY && stOf(*b, sb, L"solo-b.txt") == CMP_ONLY, "solo da una parte: solo qui, da ognuna");
-    check(stOf(*a, sa, L"cartella") == CMP_SAME && stOf(*b, sb, L"cartella") == CMP_SAME, "cartella in tutte e due: uguale per nome");
+    check(stOf(*a, sa, L"cartella") == CMP_BUSY && stOf(*b, sb, L"cartella") == CMP_BUSY, "cartella in tutte e due: in calcolo (la visita dice se ha differenze)");
     check(stOf(*a, sa, L"solo-a-cartella") == CMP_ONLY, "cartella solo da una parte: solo qui");
     check(stOf(*a, sa, L"nome") == CMP_ONLY && stOf(*b, sb, L"nome") == CMP_ONLY, "cartella da una parte e file dall'altra: due righe solo qui");
     check(stOf(*a, sa, L"Report.TXT") == CMP_SAME && stOf(*b, sb, L"report.txt") == CMP_SAME, "maiuscole diverse: lo stesso nome");
@@ -212,7 +212,7 @@ static void hashStates(const Listing& a, const Listing& b, std::vector<uint8_t>&
         if (it == mb.end()) continue;
         const Entry &x = a.e[k], &y = b.e[it->second];
         if (cmpIsDir(x) != cmpIsDir(y)) continue; // cartella e file con lo stesso nome: due righe, solo qui
-        sa[k] = sb[it->second] = cmpStateOf(x, y);
+        sa[k] = sb[it->second] = cmpStateOf(x, y, false);
     }
 }
 
@@ -255,7 +255,7 @@ static void casuali(bool ordered) {
     run(va, vb, ordered, a, b, sa, sb, &ro);
     hashStates(*a, *b, ha, hb);
     rowsCheck(*a, *b, sa, sb, ro, "voci a caso");
-    size_t bad = 0, ns[4] = {};
+    size_t bad = 0, ns[8] = {};
     for (size_t k = 0; k < sa.size(); k++) { if (sa[k] != ha[k]) bad++; ns[sa[k]]++; }
     for (size_t k = 0; k < sb.size(); k++) if (sb[k] != hb[k]) bad++;
     printf("   %zu voci in A, %zu in B: diverse %zu, solo qui %zu, uguali %zu (lato A), %zu stati diversi dalla tabella hash\n",
@@ -318,7 +318,7 @@ static bool viewCase(Listing* L[2], const std::vector<CmpRow>& rows, const std::
     bool ok = cmpSidesBuild(src, st, rowOf[lead], dirs, sv, slots, nullptr);
     // la forza bruta
     FileRows fr(own, 1u << COL_TYPE);
-    auto stRank = [](uint8_t s) { return s == CMP_DIFF ? 0 : s == CMP_ONLY ? 1 : 2; };
+    auto stRank = [](uint8_t s) { return s == CMP_DIFF || s == CMP_DIRDIFF ? 0 : s == CMP_ONLY ? 1 : s == CMP_OVER ? 2 : s == CMP_SAME ? 3 : 4; };
     std::vector<uint32_t> present, missing, ord;
     for (uint32_t r = 0; r < R; r++) (ent(r, lead) != CMP_NOENT ? present : missing).push_back(r);
     if (c.sortCol == COL_STATE) {
@@ -359,7 +359,7 @@ static bool viewCase(Listing* L[2], const std::vector<CmpRow>& rows, const std::
         for (size_t i = 0; i < pass.size(); i++) {
             uint32_t r = pass[i], e = ent(r, lead);
             TableValue v;
-            if (c.groupCol == COL_STATE) v = TableValue{ rows[r].stato, L"" };
+            if (c.groupCol == COL_STATE) v = TableValue{ rows[r].stato == CMP_BUSY ? (uint32_t)CMP_NONE : rows[r].stato, L"" };
             else if (e == CMP_NOENT) v = TableValue{ CMP_MISS_KEY, L"" };
             else { TableBucket b = fr.bucket(c.groupCol, e); v = TableValue{ b.key, b.text ? b.text : L"" }; }
             size_t g = 0;
@@ -521,6 +521,26 @@ static void viewCases() {
     printf("   %d configurazioni fallite\n", fails);
 }
 
+// Il criterio per contenuto (prompt 148): cmpSameFile e cmpStateOf, senza disco
+static void contenuto() {
+    printf("\n== il criterio per contenuto, senza disco ==\n");
+    auto file = [](uint64_t size, uint64_t mtime) { Entry e; e.attr = FILE_ATTRIBUTE_ARCHIVE; e.size = size; e.mtime = mtime; return e; };
+    auto dir = []() { Entry e; e.attr = FILE_ATTRIBUTE_DIRECTORY; return e; };
+    check(cmpSameFile(10, kT0, 10, kT0, false) == CMF_SAME, "dimensione o data: stessa dimensione e data: uguali");
+    check(cmpSameFile(10, kT0, 10, kT0 + 3 * kSec, false) == CMF_DIFF, "dimensione o data: data a 3 s: diversi");
+    check(cmpSameFile(10, kT0, 11, kT0, false) == CMF_DIFF, "dimensione o data: dimensione diversa: diversi");
+    check(cmpSameFile(10, kT0, 10, kT0, true) == CMF_READ, "per contenuto: stessa dimensione: lo decide la lettura");
+    check(cmpSameFile(10, kT0, 10, kT0 + 999 * kSec, true) == CMF_READ, "per contenuto: la data non conta");
+    check(cmpSameFile(10, kT0, 11, kT0, true) == CMF_DIFF, "per contenuto: dimensione diversa: diversi, senza leggere");
+    check(cmpStateOf(file(10, kT0), file(10, kT0 + 3 * kSec), true) == CMP_BUSY, "stato per contenuto: stessa dimensione: in calcolo");
+    check(cmpStateOf(file(10, kT0), file(10, kT0 + 3 * kSec), false) == CMP_DIFF, "stato per data: data a 3 s: diverso");
+    check(cmpStateOf(file(10, kT0), file(11, kT0), true) == CMP_DIFF, "stato per contenuto: dimensione diversa: diverso subito");
+    check(cmpStateOf(dir(), dir(), false) == CMP_BUSY && cmpStateOf(dir(), dir(), true) == CMP_BUSY, "una cartella in tutte e due: in calcolo, in tutti e due i modi");
+    check(cmpGroupOf(CMP_DIRDIFF) == CMP_DIFF && cmpGroupOf(CMP_BUSY) == CMP_NONE && cmpGroupOf(CMP_OVER) == 4, "i gruppi: con differenze tra i diversi, in calcolo tra i non calcolati");
+    check(cmpRank(CMP_DIRDIFF) == cmpRank(CMP_DIFF) && cmpRank(CMP_DIFF) < cmpRank(CMP_ONLY) && cmpRank(CMP_ONLY) < cmpRank(CMP_OVER) &&
+          cmpRank(CMP_OVER) < cmpRank(CMP_SAME) && cmpRank(CMP_SAME) < cmpRank(CMP_BUSY), "l'ordine per Stato: differenze, solo qui, non verificate, uguali, in calcolo");
+}
+
 int main() {
     setvbuf(stdout, nullptr, _IONBF, 0);
     LARGE_INTEGER f;
@@ -529,6 +549,7 @@ int main() {
     initPunctRank();
     for (bool ordered : { true, false }) { cases(ordered); casuali(ordered); }
     viewCases();
+    contenuto();
     printf("\n%s\n", g_fail ? "ESITO: FALLITA" : "ESITO: tutto torna");
     ExitProcess(g_fail ? 1 : 0); // senza distruttori: i Listing e lo stato statico di [z]f non si distruggono in ordine
 }

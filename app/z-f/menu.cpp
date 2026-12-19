@@ -181,6 +181,8 @@ static void menuOpenTab(float cx, float cy, int i) {
     if (pairOn(A.pane)) m.items.back().icon = MI_CHECK;
     menuAdd(L"Confronta", M_COMPARE, pairOn(A.pane)); // sopra il collegamento: stato di ogni voce, colonna Stato e tinta (compare.cpp)
     if (A.pair.compare && pairOn(A.pane)) m.items.back().icon = MI_CHECK;
+    menuAdd(L"Confronta per contenuto", M_CMP_CONTENT, pairOn(A.pane)); // «diverso» dai byte e non da dimensione e data; la spunta dice che è acceso (compare.cpp)
+    if (A.cmpByContent) m.items.back().icon = MI_CHECK;
     menuSep();
     menuAdd(L"Chiudi scheda", M_TAB_CLOSE);
     menuAdd(L"Chiudi le altre schede", M_TAB_OTHERS, A.tabs.size() > 1);
@@ -563,6 +565,7 @@ static void menuRun(int id, const CmdCtx& c) {
     case M_SPLIT_DOWN:  paneSplit(true); break;
     case M_PAIR:        pairCommand(); break; // riquadri collegati (pair.cpp)
     case M_COMPARE:     cmpCommand(); break;  // il confronto dei due (compare.cpp)
+    case M_CMP_CONTENT: cmpContentCommand(); break; // «per contenuto» acceso o spento (compare.cpp)
     case M_CMP_TO_RIGHT: cmpCopyCommand(true); break;  // Copia →, Copia ← sulle differenze (compare.cpp)
     case M_CMP_TO_LEFT:  cmpCopyCommand(false); break;
     case M_PANE_NEXT:   paneNext(1); break;

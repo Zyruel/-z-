@@ -72,7 +72,15 @@ static inline uint8_t cmpOf(const Listing* l, uint32_t i) { return i < l->cmp.si
 static const wchar_t kCmpMissText[] = L"manca";
 // Il testo della cella di Stato (DESIGN §10): vuoto finché lo stato non c'è
 static const wchar_t* cmpText(uint8_t st) {
-    return st == CMP_DIFF ? L"diverso" : st == CMP_ONLY ? L"solo qui" : st == CMP_SAME ? L"uguale" : L"";
+    switch (st) {
+    case CMP_DIFF:    return L"diverso";
+    case CMP_ONLY:    return L"solo qui";
+    case CMP_SAME:    return L"uguale";
+    case CMP_BUSY:    return L"in calcolo";
+    case CMP_DIRDIFF: return L"con differenze";
+    case CMP_OVER:    return L"non verificata";
+    }
+    return L"";
 }
 
 // Testo della cella di Tipo, delle date, di Attributi o di Stato per una voce (buf: almeno 64 caratteri);
@@ -152,7 +160,7 @@ static const wchar_t* const kSizeLabels[] = { L"Cartelle", L"Vuoti", L"Fino a 16
                                               L"Fino a 1 GB", L"Fino a 4 GB", L"Oltre 4 GB" };
 static const wchar_t* const kAttrLabels[] = { L"Sola lettura (R)", L"Nascosto (H)", L"Sistema (S)", L"Archivio (A)",
                                               L"Compresso (C)", L"Crittografato (E)", L"Nessun attributo" };
-static const wchar_t* const kCmpLabels[] = { L"In calcolo", L"Diversi", L"Solo qui", L"Uguali" }; // nell'ordine di CMP_*
+static const wchar_t* const kCmpLabels[] = { L"In calcolo", L"Diversi", L"Solo qui", L"Uguali", L"Non verificate" }; // per chiave di gruppo (cmpGroupOf)
 static constexpr int kAttrKeys = (int)(sizeof(kAttrLabels) / sizeof(kAttrLabels[0])); // le lettere e AK_NONE
 static_assert(kAttrKeys == kAttrN + 1, "un'etichetta per lettera, più Nessun attributo");
 static constexpr int kYearTable = 1980; // gli inizi d'anno precalcolati arrivano fin qui; prima si calcolano voce per voce
@@ -270,7 +278,7 @@ static TableBucket colBucket(int col, uint32_t i, const ColCtx& c) {
         for (int i = 0; i < kAttrN; i++) if (e.attr & kAttrBits[i]) m |= 1u << i;
         return { m ? m : AK_NONE, nullptr };
     }
-    case COL_STATE: return { cmpOf(l, i), nullptr };
+    case COL_STATE: return { cmpGroupOf(cmpOf(l, i)), nullptr };
     }
     return { 0, nullptr };
 }
@@ -297,7 +305,7 @@ static std::wstring colValueLabel(int col, const TableValue& v) {
         for (int i = 0; i < kAttrKeys; i++) if (v.key == 1u << i) return kAttrLabels[i];
         return L"";
     case COL_STATE:
-        return v.key <= CMP_SAME ? kCmpLabels[v.key] : L"";
+        return v.key < sizeof(kCmpLabels) / sizeof(kCmpLabels[0]) ? kCmpLabels[v.key] : L"";
     }
     return L"";
 }
@@ -396,10 +404,8 @@ struct FileRows {
             attrText(y.attr, q);
             c = wcscmp(p, q);
         } else if (col == COL_STATE) {
-            // Le differenze prima; senza stato (non ancora calcolato) in fondo
-            int p = cmpOf(l, a), q = cmpOf(l, b);
-            if (!p) p = CMP_SAME + 1;
-            if (!q) q = CMP_SAME + 1;
+            // Le differenze prima; senza stato (non ancora calcolato, o in calcolo) in fondo
+            int p = cmpRank(cmpOf(l, a)), q = cmpRank(cmpOf(l, b));
             c = p < q ? -1 : (p > q ? 1 : 0);
         } else if (col == COL_LINK) {
             const std::wstring *p = tg[a], *q = tg[b];

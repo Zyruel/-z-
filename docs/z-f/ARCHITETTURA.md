@@ -433,7 +433,8 @@ avviso e F12: se un file di `core/` usa qualcosa di [z]f, non compila.
 | `tooltip.cpp` | tooltip di [z]f: che cosa c'è sotto il mouse (`tipTarget`), contenuto (`tipBuild`), informazioni lette su un thread (anche per l'anteprima) |
 | `preview.cpp` | pannello di anteprima: immagini (WIC), testo (con la selezione e la copia), testo formattato (JSON, XML, Markdown letto, anche lui con la selezione), cartelle come seconda lista (`ListPane`), informazioni; lettura e decodifica su un thread |
 | `panes.cpp` | riquadri della finestra: il riquadro attivo nei campi di `App`, gli altri nella loro `Pane`; `PaneOn` per renderne attivo un altro per un momento, la consegna dei risultati al riquadro che li ha chiesti, la ricostruzione dei riquadri salvati (`panesRestore`) |
-| `compare.cpp` | il confronto dei due riquadri collegati: lo stato di ogni voce e le righe unite (`cmpMerge`, thread con generazione), la vista allineata (`CmpRows`, `cmpSidesBuild`, `cmpViewBuild`), `cmpCommand` (`M_COMPARE`), `onCompare`, `cmpOff`; dopo `menu.cpp` |
+| `compare.cpp` | il confronto dei due riquadri collegati: lo stato di ogni voce e le righe unite (`cmpMerge`, thread con generazione), il secondo thread del contenuto e delle cartelle (`cmpDeepRun`, `onCmpDeep`), la vista allineata (`CmpRows`, `cmpSidesBuild`, `cmpViewBuild`), `cmpCommand` (`M_COMPARE`), `cmpContentCommand` (`M_CMP_CONTENT`), `onCompare`, `cmpOff`; dopo `menu.cpp` |
+| `comparefs.cpp` | il disco del confronto, solo su thread: il contenuto di due file a blocchi (`cmpFilesEqual`), la visita di due cartelle (`cmpTree`), gli esiti ricordati (`g_cmpV`) e la lettura di più file insieme (`cmpParallel`); prima di `fileops.cpp` (lo usa `runSync`) |
 | `pair.cpp` | due riquadri collegati che navigano insieme (`PairState` in `A.pair`): il comando `M_PAIR`, il seguito dell'altro riquadro (`pairNavigated`, da `onListing`), lo scioglimento con l'avviso (`pairCheck`, `pairBreak`), la riga `collegati=` di `schede.txt` (`pairText`, `pairRestore`); dopo `panes.cpp` |
 | `thumbs.cpp` | vista a icone: miniature (cache di Windows, WIC, shell, icone) su thread, atlante sulla GPU, per la lista e l'anteprima (`ThClient`); zoom e vista per cartella (`viste.txt`) |
 | `options.cpp` | pannello delle opzioni, tabella delle scorciatoie (`kShortcuts`, anche per i menu; al motore con `appShortcuts`), versione, il pulsante dell'aggiornamento (`updAction`), le impostazioni da un'altra finestra per [z]f (`appSettingsOtherBefore`, `appSettingsOther`) |
@@ -2184,7 +2185,10 @@ DESIGN §7, "Confrontare", e §10 per ciò che manca. Dopo `menu.cpp` (usa `colH
 - **Stato:** in `A.pair` `compare` (acceso), `cmpGen` (la generazione del lavoro), `cmpMs`/`cmpSnapMs`/
   `cmpN` (le misure per F12); per voce `Listing::cmp` (un byte per indice di `e`: `CMP_DIFF`, `CMP_ONLY`,
   `CMP_SAME`, `CMP_NONE` mentre manca; le differenze hanno i valori più bassi, così ordinamento e gruppi le
-  mettono prima). Si scrive solo sul thread UI.
+  mettono prima). Gli stati che arrivano dal secondo thread: `CMP_BUSY` («in calcolo»), `CMP_DIRDIFF` («con
+  differenze», nel gruppo «Diversi»), `CMP_OVER` («non verificata», gruppo `CMP_GROUP_OVER`). Si scrive solo sul
+  thread UI. L'opzione è `A.cmpByContent`, `confronto_contenuto` in `impostazioni.txt` (condivisa con le altre
+  finestre; `M_CMP_CONTENT`, «Confronta per contenuto», nel menu delle schede).
 - **Quando:** `cmpHere()` è vero solo nel riquadro di una coppia con il confronto acceso, fuori da un
   `PaneScope`. `cmpListingArrived()` (da tutte e due le uscite di `onListing`) rifà il calcolo a ogni arrivo
   di una delle due liste; `cmpStart()` copia sul thread UI le liste dei due riquadri (`CmpSide`: `e`,
@@ -2194,6 +2198,28 @@ DESIGN §7, "Confrontare", e §10 per ciò che manca. Dopo `menu.cpp` (usa `colH
   è un altro, `cmpOrder` ordina sul thread); i nomi con la stessa chiave si abbinano per nome minuscolo, così un
   ordine incoerente tra «Ê» e «é» non fa errori. Una cartella presente da tutte e due le parti è *uguale*;
   un file è *diverso* se la dimensione cambia o la data di modifica differisce di più di `CMP_MTIME_TOL` (2 s).
+- **Il criterio di «uguale»:** in un posto solo, `cmpSameFile` (`app.h`, con `byContent`): dà `CMF_DIFF`, `CMF_SAME` o
+  `CMF_READ` (per contenuto la stessa dimensione chiede la lettura, la data non conta); lo usano `cmpStateOf`,
+  `cmpTree` e `runSync`. Le coppie che chiedono il disco partono `CMP_BUSY` (ogni cartella da tutte e due le
+  parti, e per contenuto ogni file della stessa dimensione) e le decide il secondo thread.
+- **Il contenuto e le cartelle:** `cmpDeepStart` (da `onCompare`) avvia il thread `cmpDeepRun` con `workStart`;
+  la generazione è `cmpGenNew()`, che scrive `cmpLatest` per `workGone`. I file vanno prima delle cartelle, in
+  gruppi di `CMP_DEEP_GROUP_N` letti insieme. Un lotto di esiti (`WM_APP_CMPDEEP`, `onCmpDeep`) parte ogni
+  `CMP_DEEP_BATCH_MS` o `CMP_DEEP_BATCH_N` esiti e rifà la vista (`cmpViewApply`).
+- **Quando smette e cosa non legge:** una navigazione, una rilettura, il confronto spento o l'opzione cambiata
+  portano una generazione nuova e il thread smette da sé. Le coppie dentro uno zip e i file solo online
+  (`onlineOnly`) sono «non verificate» subito, senza leggerle. Su rete e unità ottiche la visita parte come
+  per le altre: la scelta è scritta in DESIGN §10.
+- **Il disco** (`comparefs.cpp`, mai sul thread UI): `cmpFilesEqual` confronta a blocchi di `CMP_READ_BLOCK`
+  (1 MB) e si ferma al primo diverso, senza hash (misura sotto). `cmpTree` percorre le due cartelle con
+  `FindFirstFileExW` senza seguire i collegamenti, si ferma al primo nome mancante o diverso e legge poi i file
+  della stessa dimensione dal più piccolo; i tetti sono `CMP_DIR_MAX_ENTRIES` (voci delle due parti) e
+  `CMP_DIR_MAX_READ` (byte letti per lato), e oltre, o con un file illeggibile, l'esito è `CMT_OVER`.
+- **Letture insieme e esiti ricordati:** `cmpParallel` legge `CMP_READ_THREADS` coppie insieme con thread suoi
+  (`CreateThread`, di sfondo, attesi prima di tornare): è un'eccezione alla regola di `workStart` perché sono
+  thread fork-join di un lavoro già su un thread, e non consegnano niente alla finestra. Gli esiti sono in
+  `g_cmpV` (chiave: i due percorsi in ordine, dimensioni e date; `CMP_VERDICT_MAX` voci, poi si svuota);
+  `runSync` toglie a fine copia le coppie che ha guardato per copiarle, perché la copia conserva la data.
 - **La consegna:** `WM_APP_COMPARE` → `onCompare`: scarta se la generazione è vecchia, ritrova i `Listing` per
   `id` (se il riquadro ha cambiato cartella nel frattempo l'esito non vale), sposta gli stati in `Listing::cmp`,
   le righe unite in `A.pair.cmpRows` e rifà la vista dei due riquadri (`cmpViewApply`).
@@ -2205,6 +2231,18 @@ DESIGN §7, "Confrontare", e §10 per ciò che manca. Dopo `menu.cpp` (usa `colH
   `docs/core/DESIGN.md` §2) sotto selezione e hover, solo in Dettagli; *uguale* non ha tinta.
 - *Misurato* (19/12/2026, z-f-dev MSVC, due cartelle di 100.000 voci, 175%): F12 «confronto» 2,09 ms
   (thread) + copia 2,52 ms sul thread UI (200.000 voci); nessuna riga nel registro per il confronto.
+- *Misurato, il contenuto* (19/12/2026, `prove\confronto-contenuto-misura.cpp`, MSVC, cache calda; F12 ha le
+  righe «contenuto e cartelle» e «visita»):
+  - in memoria: hash a 64 bit 14,5 GB/s, `memcmp` 24,6 GB/s;
+  - 10.000 file da 4 KB per lato, uguali, in 20 cartelle: in locale 542 ms con 1 thread, 126 ms con 4, 228 ms
+    con 8, 230 ms con 16; su rete (condivisione su questo PC) 45,6 s con 1, 8,1 s con 8, 5,1 s con 16;
+  - con gli esiti ricordati 14 ms in locale e 33 ms su rete; una differenza nell'ultimo file 105–180 ms in
+    locale e 3,6 s su rete; un nome mancante 5 ms;
+  - file da 512 MB uguali: a blocchi 116 ms, l'hash dei due 168 ms; che differiscono al primo blocco 6–10 ms;
+  - visita senza contenuto, 20.000 voci per lato: 11–15 ms in locale, 33–37 ms su rete;
+  - nell'app, 10.000 coppie di file appena scritti (con Defender): 4,4 s sul thread di sfondo, 38 MB letti, e
+    l'interfaccia non si ferma. Prove: `prove\confronto-stato-prova.cpp` (anche gli stati nuovi) e
+    `prove\confronto-prova.py contenuto|differenze|contenuto-grande`.
   Prove: `prove\confronto-stato-prova.cpp` (il codice vero contro una tabella hash, circa 2.200 voci casuali
   per lato, due ordini) e `prove\confronto-prova.py stato|scioglie|menu|misura`.
 - **Righe allineate: la rappresentazione, il disegno e i gesti** (DESIGN §7, "Confrontare").

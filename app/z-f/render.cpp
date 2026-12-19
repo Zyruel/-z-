@@ -126,7 +126,7 @@ static int viewDirs() {
 static void drawItemBg(int vi, float x, float y, float w, float h) {
     if (A.zoom == ZOOM_DETAILS && A.cur && vi >= 0 && vi < (int)A.view.size() && cmpHere()) {
         uint8_t st = cmpOf(A.cur, A.view[vi]);
-        if (st == CMP_DIFF || st == CMP_ONLY) rrect(x, y, w, h, px(ui::R_S), st == CMP_DIFF ? C_CMP_DIFF : C_CMP_ONLY);
+        if (st == CMP_DIFF || st == CMP_DIRDIFF || st == CMP_ONLY) rrect(x, y, w, h, px(ui::R_S), st == CMP_ONLY ? C_CMP_ONLY : C_CMP_DIFF);
     }
     tableItemBgDraw(A, lines(), vi, x, y, w, h);
 }
@@ -474,6 +474,11 @@ static void appStatsRows(StatsRows& s, int part) {
         if (A.pair.cmpN) s.rowf(L"confronto", L"%.2f ms (thread) · copia %.2f ms · %u voci", A.pair.cmpMs, A.pair.cmpSnapMs, (unsigned)A.pair.cmpN);
         else s.rowf(L"confronto", L"in attesa delle due cartelle");
         if (A.pair.cmpViewMs > 0) s.rowf(L"vista allineata", L"%.2f ms · %u righe unite", A.pair.cmpViewMs, (unsigned)A.pair.cmpRows.size());
+        if (A.pair.cmpDeepMs > 0 || A.pair.cmpBusy) { // il lavoro lungo (thread): contenuto dei file e cartelle con differenze
+            s.rowf(L"contenuto e cartelle", L"%.0f ms (thread) · %u file · %u cartelle · %u in calcolo", A.pair.cmpDeepMs,
+                   (unsigned)A.pair.cmpDeepFiles, (unsigned)A.pair.cmpDeepDirs, (unsigned)A.pair.cmpBusy);
+            s.rowf(L"visita", L"%llu voci · %.1f MB letti", (unsigned long long)A.pair.cmpDeepEntries, (double)A.pair.cmpDeepBytes / 1048576.0);
+        }
     }
     if (A.cur && A.cur->path.empty()) s.rowf(L"aggiornamento automatico", L"—");
     else s.rowf(L"aggiornamento automatico", L"%s · %d notifiche · %d ricariche", A.watching ? L"attivo" : L"non attivo",

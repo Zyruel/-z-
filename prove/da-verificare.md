@@ -11,6 +11,18 @@ schermo (`/prove-schermo`) o con gli script. Le voci vecchie si segnano quando u
 le incontra. Le idee per dopo sono in `docs/z-f/idee.md`, le piccole cose da sistemare in
 `docs/z-f/da-sistemare.md`; le versioni vecchie sono in `build\` (`z-f-0.N.exe`).
 
+## Il confronto per contenuto e le cartelle con differenze (prompt 148, z-f-dev, dicembre 2026)
+
+Provato il 19/12 da Claude con messaggi alla finestra e foto (`prove\confronto-prova.py contenuto|differenze|contenuto-grande`),
+su cartelle finte: in tutte e due i modi le sottocartelle dicono «uguale» o «con differenze» come attese (data diversa,
+byte diversi, file mancante), un file riscritto sul disco si rifà da solo, 10.000 coppie di file in 20 cartelle (due
+con una differenza) in 4,4 s sul thread di sfondo, F12 e registro senza righe nuove. Resta da provare, e Claude lo può
+fare: (1) il clic sulla voce «Confronta per contenuto» del menu delle schede (provato solo con il file
+`impostazioni.txt`), con il confronto acceso e spento (avviso); (2) la navigazione durante una visita lunga: la
+generazione nuova ferma il thread (cartella grande, F12 «in calcolo» che scende a zero); (3) Copia → con la sola
+«con differenze» selezionata (avviso) e con file «in calcolo»; (4) un file solo online (OneDrive) e un `.zip` aperto:
+«non verificata»; (5) a 100% e 200%, «con differenze» sta nella colonna Stato (a 175% sta).
+
 ## Il confronto: Copia → e Copia ← (prompt 147, z-f-dev, dicembre 2026)
 
 Provato il 19/12 da Claude con messaggi alla finestra, voci del menu della lista e foto, su cartelle finte

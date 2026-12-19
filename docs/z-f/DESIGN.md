@@ -156,13 +156,21 @@ Preferiti ˅ │[←][→][↑]… › Projects [☆]│[←][→][↑] … › 
 - **Confrontare:** "Confronta" (Alt+C), nel menu delle schede sotto "Collega a…", c'è (spenta) solo se
   il riquadro è collegato, con la spunta quando il confronto è acceso; senza collegamento Alt+C dà un
   avviso. Scollegare spegne il confronto.
+- **Confronta per contenuto:** voce a spunta del menu delle schede, sotto "Confronta" (abilitata come lui con i
+  riquadri collegati, senza scorciatoia). È un'opzione di [z]f, salvata in `impostazioni.txt` e uguale in tutte le
+  finestre. Il confronto acceso si rifà da capo quando cambia; spento, il clic dà un avviso che dice come
+  deciderà dal prossimo confronto.
 - **Stato e tinta:** col confronto acceso ogni voce dei due riquadri ha uno stato, *uguale*, *diverso* o
   *solo qui*, nella colonna Stato (sotto) e in una tinta della riga (§2 del DESIGN comune: `C_CMP_DIFF`
   ambra per diverso, `C_CMP_ONLY` verde per solo qui; *uguale* non ha tinta, la riga normale è già il
   segnale di "a posto"). La tinta si vede in Dettagli, sotto selezione e hover.
+- **Gli stati che arrivano dopo:** da un thread che legge il disco. *In calcolo* (senza tinta), *con
+  differenze* (una cartella che ha dentro una differenza o un nome mancante: la tinta di *diverso*) e *non
+  verificata* (illeggibile, dentro uno zip, solo online, o oltre i tetti della visita: senza tinta).
 - **Che cosa vuol dire "diverso":** dimensione diversa o data di modifica che differisce di più di 2 s
-  (tolleranza per FAT), senza leggere i file; una cartella presente da tutte e due le parti è
-  *uguale* per nome.
+  (tolleranza per FAT), senza leggere i file; con "Confronta per contenuto" la dimensione diversa, o a
+  parità di dimensione i byte diversi, e la data non conta. Una cartella presente da tutte e due le parti
+  è *in calcolo* finché non si è visitato dentro, poi *uguale* o *con differenze*.
 - **Righe allineate:** le liste dei due riquadri sono l'unione dei nomi: ogni nome ha una riga, vuota
   dal lato dove la voce non c'è. La riga vuota dice «manca» in `C_FAINT` nella colonna Stato e non ha
   tinta, né sotto il mouse; il resto della riga è vuoto. Scorrimento, riga in vista e intestazioni dei
@@ -268,7 +276,7 @@ Preferiti ˅ │[←][→][↑]… › Projects [☆]│[←][→][↑] … › 
     Dimensione, Attributi (quali si vedono lo dice il menu delle colonne), e per ultima Stato, solo
     con il confronto acceso. Nome prende lo spazio che
     avanza, le altre stanno a destra, larghe quanto scelto (predefinite `TYPE_W` 110, `DATE_W` 150
-    per le due date, `SIZE_W` 100, `ATTR_W` 80, `STATE_W` 100, minimo `COL_MIN` 48). Dimensione
+    per le due date, `SIZE_W` 100, `ATTR_W` 80, `STATE_W` 120, minimo `COL_MIN` 48). Dimensione
     allineata a destra, le altre a sinistra;
   - il nome tiene sempre almeno `COL_NAME_MIN` (160) dall'inizio della lista: se la finestra si
     stringe cedono, una dopo l'altra fino al minimo, Destinazione, Attributi, Data creazione, Tipo,
@@ -1450,24 +1458,37 @@ nuova: sono i riquadri affiancati (sezione 7, "Riquadri") con un legame. Il coll
 - **Stato di una voce.** Fatto: la colonna Stato e la tinta di due colori, descritte in sezione 7
   ("Confrontare", "Lista"). Le righe «manca» non hanno tinta. Ordinamento, gruppi e filtro per Stato passano dalle righe unite (sopra). In Elenco e Icone
   il confronto non c'è: la vista è fissa in Dettagli (sopra).
-- **Che cosa vuol dire "diverso".** È un'opzione. Predefinito: *dimensione o data*, diverso se la
-  dimensione cambia o la data di modifica differisce di più di 2 s (tolleranza per FAT), senza leggere
-  i file. L'altra scelta: *per contenuto* (hash). *Proposta:* per contenuto, diverso se la dimensione
-  cambia o l'hash differisce, la data non conta; l'hash si calcola su un thread e la riga dice "in
-  calcolo" finché non è pronto; l'opzione sta nel menu del comando Confronta, dopo la prima versione.
+- **Che cosa vuol dire "diverso".** È un'opzione (sezione 7, "Confrontare"). Predefinito: *dimensione o
+  data*, senza leggere i file. L'altra scelta, *per contenuto*, è fatta; le scelte sotto sono tutte
+  *Proposta*, ognuna con la strada non scelta in `da-sistemare.md`, "Da decidere":
+  - **Il contenuto si confronta a blocchi, non con un hash.** Due file della stessa dimensione si leggono
+    insieme a blocchi di 1 MB (`CMP_READ_BLOCK`) e si ferma al primo blocco diverso. Motivo (misurato): l'hash
+    legge ogni file per intero, il confronto no (6–10 ms contro 168 ms su due file da 512 MB con il primo
+    blocco diverso) e non ha collisioni; a file uguali va comunque più in fretta (116 ms contro 168 ms).
+  - **Un file già letto si ricorda** per coppia (percorsi, dimensioni e date), non con un hash: è quello che
+    l'hash darebbe. Dopo una copia si tolgono le coppie copiate.
+  - **Più file si leggono insieme** (`CMP_READ_THREADS`, 8): in locale oltre 4 non guadagna, su una
+    condivisione di rete 10.000 file da 4 KB passano da 45,6 s (uno alla volta) a 8,1 s (8) e 5,1 s (16).
+  - **Il file si legge per intero**, anche se è grande: nessun campione (che direbbe «uguale» di due file
+    diversi). Costa la lettura dei due file; la riga dice «in calcolo» finché non è pronta.
+  - **La visita di una cartella ha un tetto** (`CMP_DIR_MAX_ENTRIES`, 200.000 voci delle due parti insieme,
+    e `CMP_DIR_MAX_READ`, 8 GiB letti per lato, i file più piccoli per primi): oltre, lo stato è *non
+    verificata* e non si finge né «uguale» né «con differenze». Motivo: tiene la memoria e il tempo di una
+    sola cartella entro misure note (la visita costa circa 0,3 µs a voce in locale e 1 µs su rete).
+  - **Rete e unità ottiche** non hanno una guardia: il confronto di una cartella di rete parte da solo come
+    quello di una locale, perché è proprio lì che il contenuto serve; i file solo online e gli zip no.
 - **Il percorso.** Il collegamento si salva (sezione 7, "Collegare"); il confronto no: dopo un riavvio, o
   riaprendo un profilo, si riaccende con Alt+C.
 - **Proposta — stati e testi.** Nel riquadro dove la voce c'è: *uguale*, *diverso*, *solo qui*; nella
   riga vuota dell'altro: *manca*. Una cartella presente da tutte e due le parti è *uguale* per nome:
-  se contiene differenze lo dice solo "con differenze" (sotto). Una cartella e un file con lo stesso
+  se contiene differenze lo dice "con differenze" (sopra). Una cartella e un file con lo stesso
   nome stanno su due righe (la cartella da una parte, il file dall'altra), ognuna "solo qui" con la
   sua riga vuota di fronte: è quello che dà l'unione per nome. I colori nuovi (uguale, diverso, solo
   qui) stanno in `core/theme.h`, con i rapporti di contrasto in `docs/core/DESIGN.md` §2.
 - **Gesti.** Un gesto in corso inibisce il resto come negli altri casi (§8); la rotellina, la barra
   di scorrimento e la tastiera di un riquadro scorrono anche l'altro (sezione 7, "Righe allineate").
 - **Azioni.** Copia → e Copia ← sulle voci selezionate: fatte (sezione 7, "Confrontare"), con `foRun` e
-  `undoPush`. Resta *Proposta*: "con differenze" sulle cartelle (ricorsivo, su un thread con la
-  generazione). Le scelte di Copia → e Copia ←, tutte *Proposta* (le strade non scelte sono in
+  `undoPush`. Le scelte di Copia → e Copia ←, tutte *Proposta* (le strade non scelte sono in
   `da-sistemare.md`, "Da decidere"):
   - una «diversa» sovrascrive **senza chiedere**: la nuova si copia accanto con un nome temporaneo e, a copia
     riuscita, la vecchia va nel Cestino e il nome temporaneo prende il suo posto. Motivo: il comando è il gesto
@@ -1484,7 +1505,9 @@ nuova: sono i riquadri affiancati (sezione 7, "Riquadri") con un legame. Il coll
     un programma di confronto esterno non fa parte di Copia → e Copia ←;
   - una cartella presente da tutte e due le parti (per nome «uguale») **si salta**, non si unisce
     (`CMP_COPY_MERGES_DIRS`): unirla farebbe chiedere alla shell i conflitti file per file su una riga che dice
-    «uguale»; il suo contenuto lo guarderà il confronto delle cartelle con differenze;
+    «uguale» (o «con differenze»: non parte neanche quella, e se è l'unica cosa selezionata l'avviso lo dice);
+    il suo contenuto si guarda con il confronto delle cartelle;
+  - una coppia «in calcolo» o «non verificata» non parte: l'avviso dice di riprovare tra un momento;
   - il verso delle frecce segue la posizione dei riquadri (sinistra → destra, sopra → sotto) e non
     quale è attivo: la selezione di partenza è quella del riquadro da cui si parte; se lì non c'è nulla di
     selezionato l'avviso lo dice.

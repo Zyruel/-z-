@@ -11,7 +11,7 @@
 #   con in testa a ognuna che cosa prova e le coordinate che usa (a 175%, finestra a tutto schermo)
 # Regole di finestre-prova.py: PC fermo da 20 s, solo z-f-dev, chiusura per PID/HWND, dati salvati e rimessi.
 # A fine prova le righe nuove del registro (build\z-f-log.txt).
-import os, runpy, sys, time
+import os, runpy, shutil, sys, time
 sys.stdout.reconfigure(encoding="utf-8")
 sys.stderr.reconfigure(encoding="utf-8")
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -496,7 +496,101 @@ def prova_gruppi(p, args):
     return True
 
 
-PROVE = {"scorri": prova_misura_scorri, "vuote": prova_vuote, "gesti": prova_gesti, "gruppi": prova_gruppi, "stato": prova_stato, "scioglie": prova_scioglie, "menu": prova_menu, "allineate": prova_allineate, "schede": prova_schede, "misura": prova_misura,
+def cartelle_contenuto():
+    """base\\a e base\\b per il confronto per contenuto e le cartelle con differenze (prompt 148). Dà base.
+    Stato atteso per dimensione o data / per contenuto:
+      uguale.bin       uguale / uguale          copia-data.bin    diverso / uguale (data +10 min, stessi byte)
+      contenuto.bin    uguale / diverso (stessa dimensione e data, un byte cambiato)
+      dimensione.bin   diverso / diverso        solo-in-a.txt, solo-in-b.txt   solo qui
+      sotto-uguale     uguale / uguale          sotto-data        con differenze / uguale
+      sotto-diversa    uguale / con differenze  sotto-manca       con differenze / con differenze"""
+    base = os.path.join(TEMP, "confronto-contenuto-dati")
+    for lato in ("a", "b"):
+        d = os.path.join(base, lato)
+        if os.path.isdir(d): shutil.rmtree(d)
+    t = time.time() - 86400 * 3
+    def due(rel, ba, bb, ta=t, tb=t):
+        scrivi(os.path.join(base, "a", rel), ba, 5000, ta)
+        scrivi(os.path.join(base, "b", rel), bb, 5000, tb)
+    due("uguale.bin", b"x", b"x")
+    due("copia-data.bin", b"x", b"x", t, t + 600)
+    due("contenuto.bin", b"x", b"y")
+    scrivi(os.path.join(base, "a", "dimensione.bin"), b"x", 5000, t)
+    scrivi(os.path.join(base, "b", "dimensione.bin"), b"x", 5001, t)
+    scrivi(os.path.join(base, "a", "solo-in-a.txt"), b"x", 10, t)
+    scrivi(os.path.join(base, "b", "solo-in-b.txt"), b"x", 10, t)
+    due(os.path.join("sotto-uguale", "1.bin"), b"x", b"x")
+    due(os.path.join("sotto-uguale", "2.bin"), b"z", b"z")
+    due(os.path.join("sotto-data", "1.bin"), b"x", b"x", t, t + 600)
+    due(os.path.join("sotto-diversa", "1.bin"), b"x", b"x")
+    due(os.path.join("sotto-diversa", "2.bin"), b"x", b"y")
+    due(os.path.join("sotto-manca", "1.bin"), b"x", b"x")
+    scrivi(os.path.join(base, "a", "sotto-manca", "2.bin"), b"x", 7, t)
+    return base
+
+
+def prova_contenuto(p, args, per_contenuto=True):
+    """Il confronto per contenuto (impostazione confronto_contenuto=1) o per dimensione e data (predefinito) con le
+    cartelle con differenze. Foto subito (le righe «in calcolo» se si fa in tempo) e dopo 3 s con i risultati; con F12
+    aperto anche la riga «contenuto e cartelle». Da guardare: gli stati attesi sono in cartelle_contenuto"""
+    base = cartelle_contenuto()
+    Z["imposta_dati"]("confronto_contenuto=" + ("1" if per_contenuto else "0"))
+    w = due_riquadri(p, base)
+    tag = "-contenuto" if per_contenuto else "-differenze"
+    p.tasto(ord("C"), ALT)
+    time.sleep(0.15)
+    p.png(w, PNG + tag + "-subito.png")
+    time.sleep(3)
+    p.png(w, PNG + tag + ".png")
+    p.tasto(0x7B)                   # F12: i tempi, con la riga «contenuto e cartelle»
+    time.sleep(0.8)
+    p.png(w, PNG + tag + "-f12.png")
+    p.tasto(0x7B)
+    # Un file cambia sul disco: lo stato si rifà (la memoria degli esiti risparmia gli altri)
+    scrivi(os.path.join(base, "b", "contenuto.bin"), b"x", 5000, time.time() - 86400 * 3)
+    time.sleep(4)
+    p.png(w, PNG + tag + "-dopo.png")
+    return esito("foto " + tag + " (da guardare: " + PNG + tag + ".png)", True)
+
+
+def prova_differenze(p, args):
+    return prova_contenuto(p, args, False)
+
+
+def prova_contenuto_grande(p, args):
+    """10.000 file da 4 KB per lato, in 20 sottocartelle, con le date diverse e due soli contenuti diversi: per contenuto
+    le 20 cartelle sono «in calcolo» e poi, a lotti, «uguale» o «con differenze»; F12 dà la riga «contenuto e cartelle»"""
+    base = os.path.join(TEMP, "confronto-grande-dati")
+    n = int(args[0]) if args else 10000
+    if os.path.isdir(os.path.join(base, "a")) and len(os.listdir(os.path.join(base, "a"))) == 20 + 0:
+        pass
+    else:
+        for lato in ("a", "b"):
+            d = os.path.join(base, lato)
+            if os.path.isdir(d): shutil.rmtree(d)
+        t = time.time() - 86400 * 3
+        for i in range(n):
+            sub = "d%02d" % (i % 20)
+            for lato, dt in (("a", 0), ("b", 600)):
+                scrivi(os.path.join(base, lato, sub, "f%d.dat" % i), bytes([i % 251]) * 4096, 1, t + dt)
+        for lato, byte in (("a", b"x"), ("b", b"y")):   # due diversi, stessa dimensione
+            for i in (7, n - 3):
+                scrivi(os.path.join(base, lato, "d%02d" % (i % 20), "f%d.dat" % i), byte, 4096, t)
+    Z["imposta_dati"]("confronto_contenuto=1")
+    w = due_riquadri(p, base)
+    p.tasto(ord("C"), ALT)
+    time.sleep(1.0)
+    p.png(w, PNG + "-grande-1s.png")
+    time.sleep(6)
+    p.png(w, PNG + "-grande.png")
+    p.tasto(0x7B)
+    time.sleep(0.8)
+    p.png(w, PNG + "-grande-f12.png")
+    p.tasto(0x7B)
+    return esito("foto con 10.000 file (da guardare: " + PNG + "-grande.png)", True)
+
+
+PROVE = {"contenuto-grande": prova_contenuto_grande, "contenuto": prova_contenuto, "differenze": prova_differenze, "scorri": prova_misura_scorri, "vuote": prova_vuote, "gesti": prova_gesti, "gruppi": prova_gruppi, "stato": prova_stato, "scioglie": prova_scioglie, "menu": prova_menu, "allineate": prova_allineate, "schede": prova_schede, "misura": prova_misura,
          "misura-vista": prova_misura_vista}
 
 

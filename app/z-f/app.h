@@ -26,6 +26,7 @@ enum MenuId { M_OPEN = 1, M_OPENWITH, M_CUT, M_COPY, M_PASTE, M_COPYPATH, M_RENA
               M_SPLIT_RIGHT, M_SPLIT_DOWN, // menu delle schede: divide il riquadro attivo a destra, in basso (panes.cpp)
               M_PAIR,        // menu delle schede, Alt+L: collega il riquadro attivo a un altro, o lo scollega (pair.cpp)
               M_COMPARE,     // menu delle schede, Alt+C: il confronto dei due riquadri collegati, acceso o spento (compare.cpp)
+              M_CMP_CONTENT, // menu delle schede: il confronto decide "diverso" dal contenuto e non da dimensione e data, acceso o spento (compare.cpp)
               M_CMP_TO_RIGHT, M_CMP_TO_LEFT, // menu della lista e Ctrl+Alt+→ / ←, col confronto: le voci selezionate del riquadro di sinistra (o sopra) a quello di destra, e viceversa (compare.cpp)
               // Comandi senza voce di menu: legano i loro tasti in kShortcuts ai tooltip
               M_BACK, M_FWD, M_UP, M_EDIT_PATH, M_SIDEBAR, M_FILTER_CLEAR, M_GOTO_NEWTAB, M_GOTO_ENTER,
@@ -300,7 +301,8 @@ struct TabDragState {
 
 // Una riga del confronto (compare.cpp, DESIGN §10, "Liste allineate"): un nome, con la sua voce nel primo
 // riquadro (a) e nel secondo (b), CMP_NOENT dove non c'è, e lo stato che hanno in comune (CMP_DIFF, CMP_ONLY,
-// CMP_SAME). 12 byte per nome
+// CMP_SAME; le coppie che chiedono il disco partono CMP_BUSY e prendono CMP_SAME, CMP_DIFF, CMP_DIRDIFF o CMP_OVER
+// dal secondo thread). 12 byte per nome
 constexpr uint32_t CMP_NOENT = UINT32_MAX;
 constexpr uint32_t CMP_MISS_KEY = UINT32_MAX; // il valore di gruppo delle righe senza voce nel riquadro che comanda (colValueLabel: "Manca…")
 constexpr uint32_t CMP_MISS_FLAG = 1u << 31;  // lo stesso per una colonna a bit (Attributi), dove la chiave è un insieme di attributi: un bit che Windows non usa
@@ -308,17 +310,24 @@ struct CmpRow { uint32_t a = CMP_NOENT, b = CMP_NOENT; uint8_t stato = 0; };
 
 // Una voce della copia del confronto (Copia → e Copia ←, compare.cpp → fileops.cpp, syncCopyStart): il percorso
 // d'origine e lo stato che aveva (CMP_ONLY: solo qui; CMP_DIFF: diversa, sostituisce quella di fronte; CMP_SAME:
-// una cartella che c'è dalle due parti)
+// una cartella che c'è dalle due parti; le altre non partono)
 struct SyncItem { std::wstring src; uint8_t state = 0; };
 
-// Due file uguali per il confronto: la stessa dimensione e la data di modifica entro ui::CMP_MTIME_TOL. Un posto
-// solo: lo stato delle righe (cmpStateOf, compare.cpp) e la copia che ricontrolla il disco (runSync, fileops.cpp)
-static inline bool cmpSameFile(uint64_t size1, uint64_t mtime1, uint64_t size2, uint64_t mtime2) {
-    return size1 == size2 && (mtime1 > mtime2 ? mtime1 - mtime2 : mtime2 - mtime1) <= ui::CMP_MTIME_TOL;
+// Due file uguali per il confronto (DESIGN §10, "Che cosa vuol dire diverso"). Un posto solo, per le due
+// scelte: lo stato delle righe (cmpStateOf, compare.cpp), la visita delle cartelle (cmpTree, comparefs.cpp) e la
+// copia che ricontrolla il disco (runSync, fileops.cpp). Il disco qui non si tocca: dice solo se basta ciò che
+// si sa (dimensione e data) o se il contenuto deve decidere (CMF_READ, e lo legge un thread: cmpFilesEqual)
+enum : uint8_t { CMF_DIFF = 0, CMF_SAME, CMF_READ };
+// Dimensione o data (byContent false): la stessa dimensione e la data di modifica entro ui::CMP_MTIME_TOL.
+// Per contenuto: la dimensione diversa è già "diverso", la stessa dimensione chiede la lettura; la data non conta
+static inline uint8_t cmpSameFile(uint64_t size1, uint64_t mtime1, uint64_t size2, uint64_t mtime2, bool byContent) {
+    if (size1 != size2) return CMF_DIFF;
+    if (byContent) return CMF_READ;
+    return (mtime1 > mtime2 ? mtime1 - mtime2 : mtime2 - mtime1) <= ui::CMP_MTIME_TOL ? CMF_SAME : CMF_DIFF;
 }
 
 // Le due scelte di Copia → e Copia ← del confronto (DESIGN §10, "Proposta"), in un posto solo per cambiarle
-// (le leggono compare.cpp, per contare subito le cartelle già uguali, e fileops.cpp, runSync):
+// (le leggono compare.cpp, per sapere quali cartelle saltare, e fileops.cpp, runSync):
 // - true: una voce "diversa" sostituisce quella di fronte a copia riuscita, mettendo la vecchia nel Cestino
 //   senza una finestra della shell, e la copia si annulla anche con le sostituzioni (la vecchia torna). Dove il
 //   Cestino non c'è la vecchia, a copia riuscita, va via per sempre e l'avviso lo dice. false: la sostituzione la
@@ -362,6 +371,13 @@ struct PairState {
     // due, altrimenti l'ultimo che lo è stato
     int lead = 0;
     double cmpViewMs = 0; // F12: l'ultima vista allineata (ordine, filtro, gruppi e i due riquadri)
+    // Il lavoro lungo che segue (compare.cpp, cmpDeepRun): il contenuto dei file della stessa dimensione e le
+    // cartelle con differenze. cmpLatest: l'ultima generazione, letta dal thread per smettere appena una nuova
+    // la supera (navigazione, rilettura, confronto spento); cmpBusy: le righe ancora "in calcolo"; il resto, F12
+    std::shared_ptr<volatile LONG64> cmpLatest;
+    uint32_t cmpBusy = 0, cmpDeepFiles = 0, cmpDeepDirs = 0;
+    uint64_t cmpDeepBytes = 0, cmpDeepEntries = 0;
+    double cmpDeepMs = 0;
 };
 
 // Lo stato di una finestra. Lo stato dell'interfaccia (finestra, scala, tema, frame, GPU, F12, menu…)
@@ -507,6 +523,7 @@ struct App : UiState, PaneState, TableWin {
     bool undoPersist = false;         // la cronologia sopravvive al riavvio (annulla.txt), in impostazioni.txt
     bool shellMenu = false;           // tasto destro: menu completo della shell invece del nostro (Shift inverte)
     bool dirSizes = true;             // colonna Dimensione: totale delle cartelle contato in background (dirsize.cpp)
+    bool cmpByContent = false;        // confronto: "diverso" dal contenuto e non da dimensione e data (compare.cpp), in impostazioni.txt
     bool dialogJump = true;           // dialoghi Apri e Salva nella cartella di [z]f (filedlg.cpp)
     double fdHookMs = 0;               // F12: notifica più lenta dei dialoghi (UI)
     double fileOpMs = 0;              // F12: ultima copia, spostamento o eliminazione (sul thread)
@@ -674,9 +691,12 @@ static bool cmpScrollFollow();            // compare.cpp: il riquadro di App pre
 static void cmpCommand();                 // compare.cpp: M_COMPARE, Alt+C
 static void cmpCopyCommand(bool right);   // compare.cpp: M_CMP_TO_RIGHT (true) e M_CMP_TO_LEFT (false), Ctrl+Alt+→ e ←
 static bool cmpCopyRight(bool* vertical); // compare.cpp: il riquadro di App è quello di sinistra (o sopra) della coppia: la sua copia va a destra (menu della lista); vertical: stanno uno sull'altro
-static bool syncCopyStart(std::vector<SyncItem> items, int same, const std::wstring& dir, const std::wstring& destName, uint32_t pane, uint32_t destPane); // fileops.cpp: Copia → e Copia ←
+static bool syncCopyStart(std::vector<SyncItem> items, int same, bool byContent, const std::wstring& dir, const std::wstring& destName, uint32_t pane, uint32_t destPane); // fileops.cpp: Copia → e Copia ←
 static void cmpOff();                     // compare.cpp: il confronto si spegne (anche perché il collegamento si scioglie)
 static void onCompare(struct CmpRes* r);  // compare.cpp: lo stato delle voci calcolato dal thread (WM_APP_COMPARE)
+static void onCmpDeep(struct CmpDeepRes* r, bool viewNow = true); // compare.cpp: gli esiti del lavoro lungo (contenuto, cartelle), a lotti (WM_APP_CMPDEEP)
+static void cmpContentCommand();          // compare.cpp: M_CMP_CONTENT, "per contenuto" acceso o spento
+static void cmpOptionChanged();           // compare.cpp: l'opzione è cambiata (anche in un'altra finestra): il confronto acceso si rifà
 static bool pairOn(int k);                // pair.cpp: il riquadro k è uno dei due collegati
 static std::string pairText(const std::vector<uint32_t>& leaves); // pair.cpp: la riga "collegati=" per tabs.cpp (vuota se non c'è)
 static void pairRestore(const struct SavedLayout& L, const std::vector<uint32_t>& ids); // pair.cpp: il collegamento salvato, dopo che i riquadri sono tornati

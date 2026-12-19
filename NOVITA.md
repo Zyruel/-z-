@@ -56,6 +56,16 @@ meglio o in modo diverso) e **Correzioni** (errori sistemati). Una parte senza v
   righe diventano «uguali» da sole alla rilettura. Un file di fronte a una cartella con lo stesso
   nome (o viceversa) si salta e l'avviso lo dice. Si annulla e si ripete come ogni copia, anche con
   le sostituzioni.
+- **Il confronto per contenuto e le cartelle «con differenze» («Confronta per contenuto» nel menu delle
+  schede):** un'opzione a spunta, salvata e uguale in tutte le finestre. Acceso, due file della stessa
+  dimensione si dicono *uguali* se i byte sono gli stessi (la data non conta) e *diversi* al primo blocco di
+  1 MB che differisce; la riga dice «in calcolo» finché un thread, in sottofondo e annullabile come una
+  navigazione, non ha letto. Una cartella presente da tutte e due le parti dice «in calcolo» e poi
+  *uguale* o *con differenze* (un nome mancante, una dimensione o, per contenuto, un byte diversi, anche
+  in una sottocartella); il filtro «Diversi» la tiene. I file solo online, gli zip e le visite oltre i tetti
+  (200.000 voci, 8 GiB letti per lato) dicono «non verificata». Misurato: 10.000 file da 4 KB per lato, uguali,
+  8,1 s su una condivisione di rete e 0,2 s in locale, 14 ms la seconda volta; una differenza in un file da
+  512 MB si trova in 6–10 ms. Copia → e Copia ← usano lo stesso criterio.
 - **Un glifo per gruppo nella barra laterale, anche a barra chiusa:** «Preferiti» ha la ☆ a
   sinistra del titolo e «Questo PC» il glifo del monitor al posto dell'icona del PC, con i nomi
   allineati. A barra chiusa, nella banda a sinistra, sotto i profili, ci sono gli stessi due glifi:

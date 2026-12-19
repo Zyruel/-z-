@@ -424,7 +424,7 @@ template <class Fn> void FileRows::fitTexts(int b, const std::vector<uint32_t>& 
         for (uint32_t ei : view) // la prima data che c'è (dentro uno zip la creazione non c'è)
             if (int n = colText(l, b, l->e[ei], buf)) { fn(buf, n, true); break; }
     } else if (b == COL_STATE) {
-        for (uint8_t st : { CMP_DIFF, CMP_ONLY, CMP_SAME }) { // i tre testi, qualunque sia la cartella
+        for (uint8_t st : { CMP_DIFF, CMP_ONLY, CMP_SAME, CMP_BUSY, CMP_DIRDIFF, CMP_OVER }) { // i testi possibili, qualunque sia la cartella
             const wchar_t* t = cmpText(st);
             fn(t, (int)wcslen(t), false);
         }
