@@ -1,5 +1,5 @@
 # 140 · Stabilità di [z]f: una sessione lunga con tutto insieme, senza perdite né cedimenti
-Stato: in corso · ramo dev-zf · Dopo: — (il 113 e il 112 sono chiusi) · In parallelo con: 144 (stessa copia di lavoro, scelto da Zyruel il 19/12/2026) · Esecuzione: Sonnet, sforzo alto · Ramo: dev-zf, in `-z-\.claude\worktrees\z-f`
+Stato: in corso · ramo dev-zf · Dopo: — (il 113 e il 112 sono chiusi) · In parallelo con: — (il 144, nella stessa copia di lavoro, è chiuso) · Esecuzione: Sonnet, sforzo alto · Ramo: dev-zf, in `-z-\.claude\worktrees\z-f`
 
 ## Obiettivo
 Un resoconto con numeri che dice se [z]f regge ore di uso: nessun crash, memoria, handle, GDI, USER e

@@ -1,5 +1,5 @@
 # 145 · Confronto, fase 2: lo stato di ogni voce, la colonna Stato e la tinta
-Stato: pronto · Dopo: 144 · In parallelo con: — · Esecuzione: Sonnet, sforzo alto · Ramo: dev-zf, in `-z-\.claude\worktrees\z-f`
+Stato: pronto · Dopo: — (il 144 è chiuso) · In parallelo con: — · Esecuzione: Sonnet, sforzo alto · Ramo: dev-zf, in `-z-\.claude\worktrees\z-f`
 
 ## Obiettivo
 L'interruttore Confronta di due riquadri collegati calcola lo stato di ogni voce (uguale, diverso,

@@ -9,9 +9,8 @@
 | [058 · I gruppi di preferiti: design e piano](058-gruppi-preferiti-design.md) | bozza | — | — |
 | [108 · [z]t si aggiorna da solo, prima del suo primo rilascio](108-zt-aggiornamento.md) | pronto | — | — |
 | [139 · L'ombra dei menu a comparsa è la nostra, come negli altri pannelli](139-ombra-menu-a-comparsa.md) | bozza | — | — |
-| [140 · Stabilità di [z]f: una sessione lunga con tutto insieme, senza perdite né cedimenti](140-stabilita-sessione-lunga.md) | in corso · ramo dev-zf | — | 144 |
-| [144 · Confronto, fase 1: due riquadri collegati navigano insieme](144-collegamento-navigazione.md) | in corso · ramo dev-zf | — | 140 |
-| [145 · Confronto, fase 2: lo stato di ogni voce, la colonna Stato e la tinta](145-confronto-stato.md) | pronto | 144 | — |
+| [140 · Stabilità di [z]f: una sessione lunga con tutto insieme, senza perdite né cedimenti](140-stabilita-sessione-lunga.md) | in corso · ramo dev-zf | — | — |
+| [145 · Confronto, fase 2: lo stato di ogni voce, la colonna Stato e la tinta](145-confronto-stato.md) | pronto | — | — |
 | [146 · Confronto, fase 3: le righe allineate, con le righe vuote "manca"](146-confronto-righe-allineate.md) | pronto | 145 | — |
 | [147 · Confronto, fase 4: Copia → e Copia ← sulle differenze](147-confronto-azioni.md) | pronto | 146 | — |
 | [148 · Confronto, fase 5: il confronto per contenuto e le cartelle con differenze](148-confronto-contenuto-differenze.md) | pronto | 147 | — |
