@@ -670,21 +670,6 @@ static void navigate(const std::wstring& path, int history, const std::wstring& 
     SetTimer(A.hwnd, 2, ui::LOADING_AFTER, nullptr); // per mostrare "caricamento…" se è lento
 }
 
-// La rete non ha risposto (server spento, condivisione o connessione sparita)
-static bool netDown(DWORD e) {
-    switch (e) {
-    case ERROR_BAD_NETPATH: case ERROR_UNEXP_NET_ERR: case ERROR_NETNAME_DELETED: case ERROR_BAD_NET_NAME:
-    case ERROR_SEM_TIMEOUT: case ERROR_CONNECTION_UNAVAIL: case ERROR_NO_NET_OR_BAD_PATH: case ERROR_NO_NETWORK:
-    case ERROR_NETWORK_UNREACHABLE: case ERROR_HOST_UNREACHABLE: case ERROR_CONNECTION_ABORTED: case ERROR_NOT_CONNECTED:
-        return true;
-    default: return false;
-    }
-}
-// La condivisione intera non si apre: la rete non risponde o il server rifiuta le credenziali (1326,
-// provato con un server raggiungibile). Non dice niente della cartella, che c'è ancora quando si può
-// entrare. "Accesso negato" no: può riguardare una cartella sola.
-static bool netBlocked(DWORD e) { return netDown(e) || e == ERROR_LOGON_FAILURE; }
-
 // Perché una cartella (o un preferito-file) non si apre, in una frase con la maiuscola: l'avviso comincia
 // da qui, e drag.cpp o l'anteprima la abbassano o la usano come nota. errWhy (fileops.cpp) è invece il
 // perché di un elemento che un'operazione non ha potuto usare, dopo i due punti, in minuscolo: i codici in
@@ -955,8 +940,7 @@ static void onListing(Listing* l) {
     A.loading = false;
     if (l->err) {
         const bool noted = listErrNotice(l->path, l->err);
-        if (l->err == ERROR_PATH_NOT_FOUND || l->err == ERROR_FILE_NOT_FOUND || l->err == ERROR_DIRECTORY ||
-            l->err == ERROR_INVALID_NAME)
+        if (errNoFolder(l->err))
             recentForget(l->path); // sparita: "Vai a" non la propone più (un'unità non pronta invece resta)
         bool first = !A.cur;
         // Non apriva proprio questa e la rete non risponde: rileggerla fallirebbe allo stesso modo,
@@ -1131,14 +1115,21 @@ static std::wstring joinPath(const std::wstring& dir, const wchar_t* name) {
     return dir + L'\\' + name;
 }
 
+// La lettera dell'unità di p, anche nella forma \\?\C:\…; 0 se non ne ha
+static wchar_t pathLetter(const std::wstring& p) {
+    size_t i = p.compare(0, 4, L"\\\\?\\") == 0 ? 4 : 0;
+    return p.size() >= i + 2 && p[i + 1] == L':' ? p[i] : 0;
+}
+// \\server\… o \\?\UNC\…: di rete senza lettera
+static bool pathIsUnc(const std::wstring& p) { return !pathLetter(p) && p.size() >= 2 && p[0] == L'\\' && p[1] == L'\\'; }
 // Tipo dell'unità che contiene p secondo l'elenco drives (A.drives sul thread UI, o quello appena
 // letto dal thread della barra laterale): \\server\… conta come rete, una lettera che non c'è come
 // DRIVE_UNKNOWN. Solo testo, niente disco.
 static UINT pathDriveType(const std::wstring& p, const std::vector<SideItem>& drives) {
-    if (p.size() >= 2 && p[0] == L'\\' && p[1] == L'\\') return DRIVE_REMOTE;
-    if (p.size() < 2 || p[1] != L':') return DRIVE_UNKNOWN;
+    const wchar_t c = pathLetter(p);
+    if (!c) return pathIsUnc(p) ? DRIVE_REMOTE : DRIVE_UNKNOWN;
     for (const SideItem& d : drives)
-        if (d.drive && towupper(d.path[0]) == towupper(p[0])) return d.driveType;
+        if (d.drive && towupper(d.path[0]) == towupper(c)) return d.driveType;
     return DRIVE_UNKNOWN;
 }
 static bool slowDriveType(UINT t) { return t == DRIVE_REMOTE || t == DRIVE_CDROM; }

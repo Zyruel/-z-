@@ -253,11 +253,32 @@ static std::wstring longPath(const std::wstring& p) {
 static bool zipSplit(const std::wstring& path, size_t& alen); // zip.cpp
 static void zipList(Listing* l, size_t alen);                 // zip.cpp
 
+// La rete non ha risposto (server spento, condivisione o connessione sparita)
+static bool netDown(DWORD e) {
+    switch (e) {
+    case ERROR_BAD_NETPATH: case ERROR_UNEXP_NET_ERR: case ERROR_NETNAME_DELETED: case ERROR_BAD_NET_NAME:
+    case ERROR_SEM_TIMEOUT: case ERROR_CONNECTION_UNAVAIL: case ERROR_NO_NET_OR_BAD_PATH: case ERROR_NO_NETWORK:
+    case ERROR_NETWORK_UNREACHABLE: case ERROR_HOST_UNREACHABLE: case ERROR_CONNECTION_ABORTED: case ERROR_NOT_CONNECTED:
+        return true;
+    default: return false;
+    }
+}
+// La condivisione intera non si apre: la rete non risponde o il server rifiuta le credenziali (1326,
+// provato con un server raggiungibile). Non dice niente della cartella, che c'è ancora quando si può
+// entrare. "Accesso negato" no: può riguardare una cartella sola.
+static bool netBlocked(DWORD e) { return netDown(e) || e == ERROR_LOGON_FAILURE; }
+
+// La cartella non c'è, o al suo posto c'è un file (o il nome non vale)
+static bool errNoFolder(DWORD e) {
+    return e == ERROR_PATH_NOT_FOUND || e == ERROR_FILE_NOT_FOUND || e == ERROR_DIRECTORY || e == ERROR_INVALID_NAME;
+}
+
 // lenient: la cartella che non c'è non è un errore ma un elenco vuoto con Listing::missing (la chiede il
 // collegamento dei riquadri, pair.cpp: dall'altro lato la cartella può mancare)
 // ask: il percorso viene da fuori (riga di comando, un altro [z]f) e non si sa se è una cartella o un file, perché
 // chiederlo a un server che non risponde fa aspettare il timeout (A.askPath): se la lettura non si apre come
-// cartella, è la lettura, sul suo thread, a chiedere gli attributi (Listing::startFile)
+// cartella (qualunque errore non di rete, o un elenco vuoto), è la lettura, sul suo thread, a chiedere gli
+// attributi (Listing::startFile)
 struct ListRequest { HWND hwnd; uint64_t gen; std::wstring path; int sortCol; bool sortDesc; bool refresh; bool lenient = false; bool ask = false; };
 
 static void addEntry(Listing* l, const wchar_t* name, uint32_t len, uint32_t attr, uint64_t size, uint64_t mtime,
@@ -349,10 +370,11 @@ static void listRun(std::unique_ptr<ListRequest> r) {
         l->e.reserve(1 << 10);
         enumFindFirst(l, longPath(r->path));
         linksFind(l); // con le destinazioni già lette: in una ricarica la colonna non lampeggia
-        // Solo con un errore da "non è una cartella": la rete che non risponde ha già aspettato il suo
-        // timeout nella lettura, e chiedere ancora gli attributi lo raddoppierebbe. Non ERROR_FILE_NOT_FOUND:
-        // enumFindFirst lo trasforma in una cartella vuota
-        if (r->ask && (l->err == ERROR_PATH_NOT_FOUND || l->err == ERROR_DIRECTORY || l->err == ERROR_INVALID_NAME)) {
+        // Con ogni errore tranne quelli della rete che non risponde (che ha già aspettato il suo timeout nella
+        // lettura: chiedere ancora gli attributi lo raddoppierebbe): un server può dire 3, 267, 123 o altro a
+        // "file\*". Anche con l'elenco vuoto e senza errore: enumFindFirst fa di ERROR_FILE_NOT_FOUND una radice
+        // vuota. La domanda costa una chiamata, sul thread
+        if (r->ask && (l->err ? !netBlocked(l->err) : l->e.empty())) {
 #ifdef ZF_DEV
             const double ta = nowMs();
 #endif
@@ -363,8 +385,7 @@ static void listRun(std::unique_ptr<ListRequest> r) {
 #endif
         }
     }
-    if (r->lenient && (l->err == ERROR_PATH_NOT_FOUND || l->err == ERROR_FILE_NOT_FOUND || l->err == ERROR_DIRECTORY ||
-                       l->err == ERROR_INVALID_NAME)) { // c'è un file al posto della cartella (ERROR_DIRECTORY): manca anche lei
+    if (r->lenient && errNoFolder(l->err)) { // c'è un file al posto della cartella (ERROR_DIRECTORY): manca anche lei
         l->err = 0;
         l->missing = true;
         l->e.clear();

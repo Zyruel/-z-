@@ -68,11 +68,16 @@ passata sola, con `prove\dev.bat` e una cartella di prova (`prove/cartella.sh`).
 Provato il 19/12 da Claude con `prove\rete-avvio.py` (`cartella file select nonesiste muta risponde file-rete`)
 e foto: `\\192.0.2.1\prova` dà la finestra a 15 ms con «caricamento…» e, dopo il timeout, l'avviso sulla cartella
 utente; un file su `\\localhost\C$` apre la cartella sopra con la voce selezionata e non duplica la scheda.
+Rifatto nella revisione dello stesso giorno (5 giri per caso, foto): consegnato a un [z]f acceso, il file di
+rete passa alla scheda che già mostra la cartella (una sola scheda, voce selezionata); un secondo e un terzo
+percorso consegnati mentre il primo, di rete muta, sta ancora leggendo aprono ognuno la sua scheda.
 
-- (lavoro) Con una lettera di rete (`Z:`, `prove\rete.ps1 su`) o un server vero che non risponde: `z-f-dev.exe
-  --new-window Z:\cartella\file.txt` e `\\server-spento\condivisione` mostrano la finestra subito (la lettera
-  mappata a un server spento è la parte non provata: `GetDriveTypeW` non dovrebbe andare in rete). Anche un `.lnk`
-  e uno zip su una condivisione.
+- (lavoro) Con una lettera di rete mappata a un server vero che poi non risponde: `z-f-dev.exe --new-window
+  Z:\cartella\file.txt` mostra la finestra subito. Provata il 19/12 (revisione del 154) con `Y:` su
+  `\\127.0.0.1\C$` che risponde: `GetDriveTypeW` dà 4 (rete) in 0,02 ms, la finestra compare a 16 ms e la
+  lettura riconosce il file (`avvio: è un file?` 1). Con il server spento non si è potuto provare (un'unità
+  collegata a un indirizzo che non risponde non si crea, e definirne una a mano è stato rifiutato): resta la
+  deduzione che `GetDriveTypeW` non va in rete. Anche un `.lnk` e uno zip su una condivisione.
 - (lavoro) Un file di rete aperto da fuori mentre la sua scheda è ancora in lettura e si passa a un'altra scheda e
   si torna: la lista deve aprirsi sulla cartella con la voce, non dare «Non è una cartella» (`TabState::pendingAsk`;
   la parte di codice è scritta, non provata).

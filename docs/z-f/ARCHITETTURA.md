@@ -114,7 +114,8 @@ CLAUDE.md (Principi, Convenzioni del codice); qui i dettagli che servono a segui
   `slowPath` dice se un percorso è su un'unità di rete o ottica (niente letture in background,
   sempre dopo le locali: barra laterale, "Vai a", miniature, dimensione delle cartelle);
   `onlineOnly` dice se un file è un segnaposto di OneDrive e simili, che non si legge per non
-  scaricarlo.
+  scaricarlo. Prima della finestra, quando l'elenco delle unità non c'è, decide `startArgSlow`
+  (`main.cpp`) col tipo della lettera (`GetDriveTypeW`, senza rete);
 - **Niente lavoro a vuoto:** un frame si disegna solo se `A.dirty` o se un'animazione ha impostato
   `A.animActive`; a riposo [z]f non usa CPU.
 - **DLL al primo uso:** shell32, ole32, WIC, mpr, winhttp e bcrypt non si pagano all'avvio, o si
@@ -578,16 +579,18 @@ avviso e F12: se un file di `core/` usa qualcosa di [z]f, non compila.
   la cartella e lo seleziona) e la forma di Explorer `/select,<percorso>`.
 - **Un percorso di rete non fa aspettare la finestra** (`resolveStartArg`, `startArgSlow`): «è un
   file?» si chiede in linea (`GetFileAttributesW`) solo per un percorso locale; per `\\server\…` o una
-  lettera di rete o ottica la finestra parte col percorso com'è, e se la lettura non lo apre come
-  cartella è `listRun`, sul suo thread, a chiedere gli attributi (`ListRequest::ask`, messo da
-  `A.askPath` per la sola prima navigazione di una finestra o di una scheda da fuori, e ricordato da una
-  scheda lasciata a metà, `TabState::pendingAsk`; `Listing::startFile`);
+  lettera di rete o ottica la finestra parte col percorso com'è. Se la lettura non lo apre come
+  cartella (un errore che non sia di rete, o un elenco vuoto) è `listRun`, sul suo thread, a chiedere
+  gli attributi (`ListRequest::ask`, `Listing::startFile`);
+  - `ask` lo mette `A.askPath` per la sola prima navigazione: `winRun` (finestra che parte),
+    `tabActivate` (da `TabState::pendingAsk`, che `tabNew` e una scheda lasciata a metà si ricordano) e
+    `paneSplit`;
   - `onListing` apre allora la cartella sopra con la voce selezionata, o passa alla scheda che già la
     mostra (`openedElsewhere`). Con la rete che non risponde la lettura aspetta il suo timeout sul
     thread («caricamento…») e l'errore resta come avviso sulla cartella utente;
-  - *Misurato* (`prove\rete-avvio.py`, `\\192.0.2.1\prova`): finestra a 15 ms invece di 21.058 ms
-    (`GetFileAttributesW` da solo 21.039 ms); cartella, file, `/select,` e percorso che non c'è invariati
-    (14–16 ms alla finestra, 10 giri); `--prova-avvio` (mediana di 15 giri): contenuto 38 ms, icone 66 ms.
+  - *Misurato* (19/12/2026, z-f-dev MSVC, `prove\rete-avvio.py`): finestra a 15 ms con
+    `\\192.0.2.1\prova`, 14–18 ms con cartella, file, `/select,` e percorso che non c'è; `--prova-avvio`
+    (mediana di 15 giri): contenuto 38 ms, icone 66 ms.
 - **Il mutex** (`Local\z-f-istanza`) dice "c'è un processo principale": lo tiene il processo finché
   ha una finestra. Lo chiude l'ultima finestra nel suo `WM_DESTROY` (`winsClosing`: un contatore
   delle finestre aperte o in partenza che scende all'inizio della chiusura, così due finestre che

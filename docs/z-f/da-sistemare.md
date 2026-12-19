@@ -332,18 +332,13 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
   serve (rarissimo), lasciare la domanda alla lettura per ogni percorso che non è una lettera fissa
   conosciuta, a costo di una lettura in più per i file locali.
 - [ ] **Un file di rete aperto da fuori, restato «in lettura» durante un aggiornamento o un crash, torna come
-  cartella** (revisione del 154, dubbio, bassa gravità): `schede.txt` e `riavvio-<pid>.txt` non scrivono
-  `TabState::pendingAsk`, e alla riapertura `\\srv\sh\file.txt` è una cartella che dà «Non è una cartella».
-  Da vedere se serve (20 s di finestra e un riavvio nello stesso momento): `tabsRestore` potrebbe mettere
-  `A.askPath` per le schede senza voce che finiscono in errore.
-- [ ] **Un server che risponde `ERROR_FILE_NOT_FOUND` a `file\*` darebbe una cartella vuota** (revisione del
-  154, dubbio, da provare con un NAS o Samba veri): `enumFindFirst` (`app/z-f/listing.cpp`) trasforma 2 in
-  «radice vuota» (err 0) e la domanda `ask` non parte; prima `resolveStartArg` riconosceva il file. Su
-  Windows/SMB la risposta è 3 o 267 (provato con `\\localhost\C$`). Se capita: un flag «errore grezzo 2» da
-  `enumFindFirst` nella condizione di `listRun`.
-- [ ] **`pathDriveType` dà `DRIVE_REMOTE` a `\\?\C:\…`** (controllo del 154, difetto già esistente):
-  il percorso comincia con `\\` e conta come di rete, quindi `slowPath` lo tratta come lento (letture in
-  background dopo le locali, niente totali delle cartelle). `startArgSlow` invece lo legge giusto.
+  cartella** (revisione del 154, dubbio, bassa gravità): `schede.txt`, `riavvio-<pid>.txt` e i profili
+  (`profili.txt`, salvati mentre la scheda legge) non scrivono `TabState::pendingAsk`, e alla riapertura
+  (`tabsRestore`, `tabsReplace`) `\\srv\sh\file.txt` è una cartella che dà «Non è una cartella». Da
+  scegliere se serve (20 s di finestra e un riavvio o un profilo salvato nello stesso momento): (a) lasciare
+  così; (b) un flag in più nella riga `scheda=` (formato di `schede.txt`, da leggere anche senza);
+  (c) `A.askPath` per ogni scheda riaperta, a costo di una domanda in più, sul thread di lettura, quando
+  una cartella salvata non c'è più (e un file al suo posto si aprirebbe sulla cartella sopra).
 - [ ] **Chiudere l'ultima finestra durante il consenso dello scambio** (controllo del 141, 18/12, dubbio):
   `updSwapRun` è nel lotto di `IFileOperation` mentre il processo può uscire (`U.running` non frena
   l'uscita come `closePending` per `foRun`). Se esce dopo che `z-f.exe` è stato spostato e prima della

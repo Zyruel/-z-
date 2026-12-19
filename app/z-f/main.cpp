@@ -62,11 +62,10 @@ static HWND findMainInstance() {
 // della barra laterale, che prima della finestra non c'è. Una giunzione o un collegamento simbolico locale
 // che porta in rete passa per locale (da-sistemare.md)
 static bool startArgSlow(const std::wstring& p) {
-    size_t i = 0;
-    if (p.compare(0, 4, L"\\\\?\\") == 0 && p.size() >= 6 && p[5] == L':') i = 4; // \\?\C:\…
-    else if (p.size() >= 2 && p[0] == L'\\' && p[1] == L'\\') return true;
-    if (p.size() < i + 2 || p[i + 1] != L':') return false;
-    wchar_t root[4] = { p[i], L':', L'\\', 0 };
+    if (pathIsUnc(p)) return true;
+    const wchar_t c = pathLetter(p); // anche \\?\C:\…
+    if (!c) return false;
+    wchar_t root[4] = { c, L':', L'\\', 0 };
     return slowDriveType(GetDriveTypeW(root));
 }
 

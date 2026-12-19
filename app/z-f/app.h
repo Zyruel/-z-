@@ -556,10 +556,10 @@ struct App : UiState, PaneState, TableWin {
     bool separateWindows = false; // finestre_separate: una cartella aperta da fuori apre una finestra nuova, non una scheda
     bool startDeferred = false; // avvio senza cartella: la prima aspetta di sapere se ci sono schede da riaprire
     std::wstring startDefault; // …e se non ce ne sono si va qui (la cartella utente)
-    // Il percorso con cui la finestra parte o che arriva da un altro [z]f, che la prossima navigazione apre
-    // senza sapere se è una cartella o un file di rete (ListRequest::ask): lo mette winRun o
-    // openFromOutside, lo consuma navigate. Con una cartella già nota la domanda non parte mai: la
-    // lettura riesce
+    // Il percorso che la prossima navigazione apre senza sapere se è una cartella o un file di rete
+    // (ListRequest::ask): lo mettono winRun (la finestra che parte), tabActivate (da
+    // TabState::pendingAsk: una scheda da fuori o lasciata a metà) e paneSplit, lo consuma navigate. Con
+    // una cartella già nota la domanda non parte mai: la lettura riesce
     std::wstring askPath;
     bool startOptions = false; // aperta dal menu del launcher ("Opzioni…", --opzioni): dopo il primo frame il pannello delle opzioni
     std::wstring startNotice;  // …o con un avviso da dare dopo il primo frame (un file del menu del launcher che non si apre, --avviso=)
@@ -812,7 +812,7 @@ static void dirSizeForgetAll();                   // dirsize.cpp: nessun totale 
 static void dirSizeExpireSubs(const Listing* l);  // dirsize.cpp: F5, scaduti anche i totali delle sottocartelle dirette
 static void dirSizeTotals(const Listing* l, std::vector<uint64_t>& out); // dirsize.cpp: totale già contato di ogni cartella (filtro per Dimensione)
 static void linksQueueCurrent();                  // links.cpp: destinazioni dei collegamenti della cartella aperta
-static void tabNew(const std::wstring& path, bool activate, const std::wstring& select = L""); // tabs.cpp
+static void tabNew(const std::wstring& path, bool activate, const std::wstring& select = L"", bool ask = false); // tabs.cpp (ask: ListRequest::ask)
 static bool openedElsewhere(const std::wstring& parent, const std::wstring& select); // tabs.cpp: la cartella di un file da fuori è già in un'altra scheda
 static void updateTitle();                        // tabs.cpp
 static LRESULT onCopyData(const COPYDATASTRUCT* cd); // main.cpp
