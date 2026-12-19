@@ -1,5 +1,5 @@
 # 148 · Confronto, fase 5: il confronto per contenuto e le cartelle con differenze
-Stato: pronto · Dopo: 147 · In parallelo con: — · Esecuzione: Sonnet, sforzo alto · Ramo: dev-zf, in `-z-\.claude\worktrees\z-f`
+Stato: in corso · ramo dev-zf · Dopo: 147 · In parallelo con: — · Esecuzione: Sonnet, sforzo alto · Ramo: dev-zf, in `-z-\.claude\worktrees\z-f`
 
 ## Obiettivo
 Un'opzione del confronto fa decidere "diverso" dal contenuto (hash) invece che da dimensione e data,
