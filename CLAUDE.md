@@ -151,7 +151,8 @@ riposo», §1.4, quindi i numeri sotto non coincidono con i suoi). Qui i nomi e 
     DESIGN comune §7: `sidebarLayout`, `sidebarShow`, `sidebarWheel`/`sidebarScrollClamp`,
     `sidebarHoverSet`, il bordo con il gesto dei bordi della tabella (`sidebarEdgeAt`,
     `sidebarChosen`/`sidebarShown`/`sidebarWidthSet`, `sidebarEdgeReset`), il disegno con
-    `sidebarDrawBegin`, `sidebarSection`, `sidebarRow` (testo a destra, barra d'uso, ciò che l'app
+    `sidebarDrawBegin`, `sidebarSection` e `sidebarRow` (un glifo facoltativo, `glyph`, un codice
+    `IC_*`, nel titolo e al posto dell'icona della shell; testo a destra, barra d'uso, ciò che l'app
     aggiunge in un lambda), `sidebarNote`; le opzioni (⚙ in basso a sinistra, regola della suite:
     barra in fondo e, a barra nascosta, banda): `sidebarLayout(…, opts)`, `sidebarOptionsAt`/
     `sidebarOptionsHover`, `sidebarFootDraw`, il tooltip `sidebarTipOptions`; il contenuto, l'hit

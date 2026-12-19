@@ -14,18 +14,30 @@ aggiornerebbe mai. Scelta di Zyruel: prima questo prompt, poi [z]t esce al rilas
 
 ## Da leggere
 - `core/update.cpp` (le funzioni pubbliche e ciò che chiede all'app) e `core/app-richiami.h`.
-- Come lo usa [z]f: `app/z-f/options.cpp` (`updCheck`, `updRestartAll`, `drawUpdateIcon`) e il suo
-  avvio (`updStartup`, il controllo di ogni giorno).
+- Come lo usa [z]f: `app/z-f/options.cpp` (`updCheck`, `updRestartAll`, `drawUpdateIcon`, e in
+  `updAction` il clic per ogni stato, `UP_ADMIN` compreso) e il suo avvio (`updStartup`, il controllo
+  di ogni giorno).
+- L'exe in una cartella protetta (Program Files), fatto dal prompt 141 su `dev-core`: in
+  `docs/z-f/ARCHITETTURA.md` i punti "Cartella protetta (`UP_ADMIN`)" e "Lo scambio con i diritti".
+  Prima di cominciare `dev-zt` unisce `dev-core` (`git merge dev-core`): senza, `UP_ADMIN` e
+  `updAdminStart` non ci sono.
 - `docs/core/DESIGN.md` sull'aggiornamento; `docs/z-t/DESIGN.md` per dove metterlo in [z]t.
 - `.claude/skills/rilascio/SKILL.md`, la tabella "Le app".
 
 ## Da fare
 1. Collegare in [z]t il controllo all'avvio e quello di ogni giorno, l'icona dell'aggiornamento e il
    riavvio di tutte le finestre, con lo stato da riaprire (`appRestartSave`/`appRestartArgs`: la
-   parte aperta, Processi o Servizi…). Il posto nell'interfaccia lo decide Zyruel (sotto).
+   parte aperta, Processi o Servizi…). Il posto nell'interfaccia lo decide Zyruel (sotto). Il clic
+   sull'icona fa lo stesso che in [z]f per ogni stato: con `UP_ADMIN` (l'exe in una cartella senza
+   scrittura per l'utente: lo scudo) chiama `updAdminStart()`, che chiede il consenso di Windows e fa
+   lo scambio. Senza quella riga lo scudo c'è ma il clic non fa niente (visto in [z]f il 19/12).
 2. Togliere i commenti "in questa fase non parte" (`z-t.cpp`, `id.h`).
 3. Provare con una Release finta o un server locale come per [z]f (`/prova`); quello che non si può
-   provare va in `prove\da-verificare.md`.
+   provare va in `prove\da-verificare.md`. Anche con l'exe in una cartella protetta: una copia di
+   z-t-dev in una cartella nello scratchpad con i permessi tolti agli Utenti (`icacls /inheritance:r`,
+   Amministratori e SYSTEM pieni, Utenti lettura) e `--aggiorna-da`; il consenso di Windows lo clicca
+   Zyruel, Claude non lo accetta mai. Si controlla l'exe nuovo (stessa impronta della Release), il
+   riavvio e che lo stato torni dov'era.
 4. Aggiungere a `/rilascio` la riga di [z]t nella tabella "Le app" (prefisso `z-t-v`, file
    `z-t-$V.exe` e `.sig`, note `docs/z-t/NOVITA.md`): con un commit a parte su `dev`, nella
    cartella principale.
@@ -44,4 +56,6 @@ Il rilascio stesso: lo fa `/rilascio` dopo questo prompt.
 - `build.bat z-t` compila senza avvisi con MSVC e con zig.
 - [z]t con una versione più vecchia trova la Release di prova `z-t-v…` e ignora quelle di [z]f.
 - Dopo il riavvio le finestre di [z]t tornano sulla parte che avevano.
+- Con l'exe di [z]t in una cartella protetta il clic sullo scudo installa la versione nuova con il
+  consenso di Windows e riapre le finestre.
 - `/rilascio` ha la riga di [z]t.

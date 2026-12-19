@@ -6,12 +6,15 @@
 
 | Prompt | Stato | Dopo | In parallelo con |
 | --- | --- | --- | --- |
-| [045 · Confronto tra cartelle e navigazione collegata: design e piano](045-confronto-cartelle-design.md) | bozza | 044 | — |
 | [058 · I gruppi di preferiti: design e piano](058-gruppi-preferiti-design.md) | bozza | — | — |
 | [108 · [z]t si aggiorna da solo, prima del suo primo rilascio](108-zt-aggiornamento.md) | pronto | — | — |
 | [139 · L'ombra dei menu a comparsa è la nostra, come negli altri pannelli](139-ombra-menu-a-comparsa.md) | bozza | — | — |
-| [140 · Stabilità di [z]f: una sessione lunga con tutto insieme, senza perdite né cedimenti](140-stabilita-sessione-lunga.md) | pronto | — | — |
-| [141 · L'aggiornamento si installa anche con l'exe in una cartella protetta (Program Files)](141-aggiornamento-cartella-protetta.md) | in corso · ramo dev-core | — | — |
+| [146a · Confronto, fase 3a: il motore misura in posti (righe vuote nella geometria)](146a-confronto-motore-posti.md) | pronto | — | — |
+| [146b · Confronto, fase 3b: le righe unite, la vista del riquadro attivo e la vista fissa in Dettagli](146b-confronto-vista-riquadro-attivo.md) | pronto | 146a | — |
+| [146c · Confronto, fase 3c: le righe vuote "manca", lo scorrimento comune e i gesti](146c-confronto-righe-vuote-gesti.md) | pronto | 146b | — |
+| [147 · Confronto, fase 4: Copia → e Copia ← sulle differenze](147-confronto-azioni.md) | pronto | 146c | — |
+| [148 · Confronto, fase 5: il confronto per contenuto e le cartelle con differenze](148-confronto-contenuto-differenze.md) | pronto | 147 | — |
+| [149 · Stabilità di [z]f: la notte di prova e il resoconto](149-stabilita-notte.md) | pronto | — | — |
 
 Il prossimo passo si sceglie con Zyruel da `docs/z-f/idee.md` e diventa un prompt qui.
 
