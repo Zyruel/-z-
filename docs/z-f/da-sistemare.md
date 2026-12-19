@@ -61,27 +61,25 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
   tenere (consigliata: i due campi servono, e il costo c'è solo con migliaia di gruppi) oppure riportare
   `Group` a 64 byte (togliere un campo, per esempio `total` ricavandolo da `n` e `closed`) e rimisurare.
   Prova e misure: `prove\tabella-posti-prova.cpp` (intestazione del file per il confronto col codice di prima).
-- [ ] **Esc su un file premuto e non trascinato: il cursore resta spostato** (controllo delle correzioni
-  prima della 1.0.0-beta.15, 18/12, dubbio). Premuto sul nome di una voce non selezionata (il rettangolo
-  armato, `mqCancel`), Esc prima del rilascio rimette selezione e cursore di prima. Premuto su icona o nome
-  di una voce già selezionata (il trascinamento armato, `dragCancelArmed`), la selezione non cambia ma il
-  cursore resta sulla voce premuta (`A.sel = r` alla pressione, `input.cpp`). Due strade:
-  `dragCancelArmed` rimette anche il cursore di prima (come il rettangolo), oppure si lascia così (la
-  selezione è già quella di prima) e il DESIGN §7, "Rettangolo", lo dice.
-- [ ] **Il tasto Windows da solo chiude i menu del motore, non «Vai a»** (controllo delle correzioni prima
-  della 1.0.0-beta.15, 18/12). `menuKey` (`core/menu.cpp`) salta da soli Maiusc, Ctrl e Alt, ma non Win:
-  Win premuto con un menu aperto lo chiude. [z]f invece tratta Win come gli altri modificatori
-  (`keyIsModifier`, `app.h`: «Vai a» in attesa resta). Due strade: una sola lista dei modificatori nel
-  motore, usata dai menu e da «Vai a» (Win da solo non chiude un menu), oppure si lascia così e un
-  commento in `menuKey` dice perché.
-- [ ] **Il tasto Menu sull'icona vicino all'orologio apre il menu senza voce evidenziata** (controllo delle
-  correzioni prima della 1.0.0-beta.15, 18/12). Il tasto Menu (o Maiusc+F10) sull'icona arriva come
-  `WM_CONTEXTMENU`, come il destro, e `appTrayClick` lo riceve con `right`: il menu si apre senza la
-  prima voce evidenziata, mentre Invio e Spazio la evidenziano. Due strade: conta come gesto della
-  tastiera (prima voce evidenziata, DESIGN comune §7, «come ogni menu aperto dalla tastiera»), oppure
-  vale come il destro e il DESIGN comune §7 lo scrive.
 
 ## Da correggere
+
+- [ ] **Esc su un file premuto e non trascinato: il cursore resta spostato** (controllo delle correzioni
+  prima della 1.0.0-beta.15, 18/12; deciso da Zyruel il 19/12/2026, motivo: un solo comportamento per Esc,
+  come il rettangolo; prompt 152). Premuto su icona o nome di una voce già selezionata (il trascinamento
+  armato, `dragCancelArmed`), la selezione non cambia ma il cursore resta sulla voce premuta (`A.sel = r` alla
+  pressione, `input.cpp`); il rettangolo (`mqCancel`) rimette selezione e cursore. Da fare: `dragCancelArmed`
+  rimette anche il cursore di prima. Strada non scelta in `idee.md`.
+- [ ] **Il tasto Windows da solo chiude i menu del motore, non «Vai a»** (controllo delle correzioni prima
+  della 1.0.0-beta.15, 18/12; deciso da Zyruel il 19/12/2026, motivo: una cosa in un posto solo; prompt 150 per
+  il motore e 152 per [z]f). `menuKey` (`core/menu.cpp`) salta da soli Maiusc, Ctrl e Alt, ma non Win; [z]f
+  tratta Win come gli altri modificatori (`keyIsModifier`, `app.h`). Da fare: una sola lista dei modificatori
+  nel motore, usata dai menu e da «Vai a». Strada non scelta in `idee.md`.
+- [ ] **Il tasto Menu sull'icona vicino all'orologio apre il menu senza voce evidenziata** (controllo delle
+  correzioni prima della 1.0.0-beta.15, 18/12; deciso da Zyruel il 19/12/2026, motivo: il DESIGN comune §7 dice
+  già «come ogni menu aperto dalla tastiera»; prompt 151). Il tasto Menu (o Maiusc+F10) arriva come
+  `WM_CONTEXTMENU`, come il destro, e `appTrayClick` lo riceve con `right`. Da fare: distinguere il gesto della
+  tastiera e evidenziare la prima voce. Strada non scelta in `idee.md`.
 
 - [ ] **Il confronto, la vista allineata: tre cose del riquadro che segue** (prompt 146b e 146c, 19/12, sicuro):
   - il riquadro che segue ha nell'intestazione i segni di ordine e filtro *suoi* (per esempio «Dimensione ↓»,
@@ -204,8 +202,10 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
   (18/12, prompt 138): `\\192.0.2.1\prova` → il controllo dura 21 s sul thread del lavoro (nessun blocco)
   e poi l'avviso è «nella cartella degli aggiornamenti manca releases.json» (`fileGet`, `core/update.cpp`:
   `ERROR_BAD_NETPATH` e `ERROR_BAD_NET_NAME` valgono «manca»). È un testo voluto per una condivisione
-  scritta male, ma per un server spento dice una cosa che non si sa; un testo che dica «non risponde» per
-  i codici di rete (`ERROR_NETWORK_UNREACHABLE`, `ERROR_BAD_NETPATH` dopo l'attesa) è da decidere.
+  scritta male, ma per un server spento dice una cosa che non si sa. Deciso da Zyruel il 19/12/2026 (motivo
+  proposto da Claude, non ancora confermato: per un server spento «manca» è falso): per i codici di rete
+  (`ERROR_NETWORK_UNREACHABLE`, `ERROR_BAD_NETPATH` dopo l'attesa) l'avviso dice «non risponde»; prompt 151.
+  Strada non scelta in `idee.md`.
 
 - [ ] **L'icona nell'area di notifica, i punti minori del controllo del prompt 134** (`core/tray.cpp`;
   non corretti perché dubbi o da provare con un processo che qui non c'è):

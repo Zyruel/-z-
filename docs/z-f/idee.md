@@ -426,6 +426,17 @@ riquadri collegati".
 - **Una sorgente di righe fatta dall'unione senza mappa dei posti** (la vista con indici di righe unite).
   Frena: la stessa rottura della sentinella, perché `A.view[i]` non sarebbe più una voce.
 
+### Voci di da-sistemare decise il 19/12/2026: le strade non prese (Zyruel)
+
+- **Esc sul trascinamento armato lascia il cursore sulla voce premuta.** La selezione è già quella di prima; si
+  scrive nel DESIGN §7, «Rettangolo». Frena: Esc ha due effetti diversi su due gesti quasi uguali.
+- **Il tasto Windows chiude un menu del motore, con un commento in `menuKey`.** Nessun codice. Frena: due elenchi di
+  modificatori (`menuKey` e `keyIsModifier`) che possono divergere.
+- **Il tasto Menu sull'icona vale come il destro**, e il DESIGN comune §7 lo scrive. Nessun codice. Frena: chi usa la
+  tastiera deve premere una freccia in più, contro «come ogni menu aperto dalla tastiera».
+- **Aggiornamenti su un server spento: lasciare «manca releases.json».** Nessun codice; il testo dice dove guardare.
+  Frena: per un server spento dice una cosa che non si sa.
+
 ## Operazioni sui file
 
 ### Copia nella stessa cartella: le strade non prese (30/11/2026, prompt 011)
