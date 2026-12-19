@@ -9,7 +9,6 @@
 | [058 · I gruppi di preferiti: design e piano](058-gruppi-preferiti-design.md) | bozza | — | — |
 | [108 · [z]t si aggiorna da solo, prima del suo primo rilascio](108-zt-aggiornamento.md) | pronto | — | — |
 | [139 · L'ombra dei menu a comparsa è la nostra, come negli altri pannelli](139-ombra-menu-a-comparsa.md) | bozza | — | — |
-| [147 · Confronto, fase 4: Copia → e Copia ← sulle differenze](147-confronto-azioni.md) | in corso · ramo dev-zf | — (il 146c è chiuso) | — |
 | [148 · Confronto, fase 5: il confronto per contenuto e le cartelle con differenze](148-confronto-contenuto-differenze.md) | pronto | 147 | — |
 | [149 · Stabilità di [z]f: la notte di prova e il resoconto](149-stabilita-notte.md) | pronto | — | — |
 | [153 · Correzioni del confronto: la vista allineata e il cursore](153-zf-confronto-vista-allineata.md) | pronto | 148 | — |
