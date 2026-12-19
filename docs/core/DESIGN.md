@@ -512,6 +512,13 @@ Se serve un componente nuovo, prima si guarda se uno esistente basta con una pic
     di hover e selezione è arrotondato `R_S`, con un margine di `GAP_S` ai lati (stati in §6); i
     testi delle altre colonne in `C_DIM` (`C_DIM_SEL` sulla selezione). Virtualizzata: si
     disegnano solo le righe visibili;
+  - **righe che mancano** (la mappa dei posti, `TableState::slot`): una lista che ne allinea
+    un'altra (in [z]f il confronto tra due cartelle, DESIGN di [z]f §10) può avere un posto senza
+    voce, una riga vuota. Le righe vuote non sono voci: il cursore, le frecce (che le saltano), la
+    selezione e i conteggi non le vedono. Come si disegna una riga vuota lo dice l'app;
+  - **posti:** lo scorrimento, la barra di scorrimento e le intestazioni dei gruppi misurano in
+    posti, così le due liste restano allineate. Solo con una voce per linea (Dettagli): con più voci
+    per linea o con across la mappa non conta;
   - **cursore** (§6) che scivola tra le voci (`TAU_CURSOR`); con una lista nuova o un salto più
     lungo di una volta e mezza la lista si sposta e basta. Senza la tastiera non si vede, e quando
     torna compare dov'è, senza scivolare;

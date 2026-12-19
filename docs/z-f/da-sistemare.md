@@ -35,6 +35,15 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
   gruppo e non hanno un tasto, quindi il tooltip dà solo il nome e «Clic per aprire…». Due strade: una
   scorciatoia per ognuno (voce di menu, `kShortcuts`, riga «Scorciatoia» nel tooltip), oppure si lascia
   così: il menu è per chi usa il mouse con la barra chiusa, e con la barra aperta ci sono già le voci.
+- [ ] **La mappa dei posti costa qualche ns in più alle ricerche dei gruppi, anche senza confronto**
+  (prompt 146a, 19/12, misurato). Con 2000 gruppi e 100.000 voci, senza mappa, `tableItemAlong` passa da
+  6,9 a 9,1 ns, `tablePageStep` da 638 a 863 ns, `tableItemsInSpan` da 14,9 a 16,0 ns; senza gruppi
+  nessuna differenza misurabile (1,10 ns). Causa probabile (deduzione, non provata): `Group` è passato da
+  64 a 72 byte (`slot0`, `slots`), quindi la ricerca binaria tocca più righe di cache, più un controllo in
+  `tableSlotted`. In un frame sono circa 100 ns (una cinquantina di righe), mai visibili. Due strade:
+  tenere (consigliata: i due campi servono, e il costo c'è solo con migliaia di gruppi) oppure riportare
+  `Group` a 64 byte (togliere un campo, per esempio `total` ricavandolo da `n` e `closed`) e rimisurare.
+  Prova e misure: `prove\tabella-posti-prova.cpp` (intestazione del file per il confronto col codice di prima).
 - [ ] **Esc su un file premuto e non trascinato: il cursore resta spostato** (controllo delle correzioni
   prima della 1.0.0-beta.15, 18/12, dubbio). Premuto sul nome di una voce non selezionata (il rettangolo
   armato, `mqCancel`), Esc prima del rilascio rimette selezione e cursore di prima. Premuto su icona o nome
