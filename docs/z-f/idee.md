@@ -377,6 +377,31 @@ subito anche per [z]t), finestra di Windows ammessa dal DESIGN comune §1.7. Non
 - **La prova con il consenso vero al rilascio** (`prove\solo-zyruel.md`): servono due rilasci prima
   di vedere se funziona.
 
+### Confronto tra cartelle e navigazione collegata: le strade non prese (Zyruel, 19/12/2026)
+
+Le scelte sono in `DESIGN.md` §10. Qui le altre strade, con il loro costo.
+
+- **Liste indipendenti con lo scorrimento agganciato per nome.** Niente righe vuote e ordinamento
+  libero per colonna; scorrendo una lista l'altra va al primo nome che segue. Frena: le righe uguali
+  non stanno alla stessa altezza e lo scorrimento salta dove una cartella ha molte voci in più; un
+  hash dei nomi da scrivere (misurato: 17–23 ms a 100.000 voci, circa 2 volte l'unione). Meno codice
+  sulla lista, ma si legge peggio come confronto.
+- **Navigazione sola con scorrimento agganciato per nome.** Come sopra, ma solo quando il confronto è
+  spento. Frena: una seconda logica di scorrimento accanto a quella delle righe allineate.
+- **Un interruttore solo (collegare = confrontare).** Frena: non si naviga in parallelo senza le
+  righe vuote e gli stati.
+- **"Diverso" solo per dimensione, o solo per hash senza opzione.** La dimensione non vede una
+  modifica di pari lunghezza; l'hash legge i file e su rete e con cartelle grandi è lento.
+- **Cartella mancante: sospendere il collegamento, o scioglierlo con un avviso.** La sospensione
+  ferma l'altro riquadro senza una ragione che si veda; lo scioglimento perde il confronto proprio
+  dove serve.
+- **Più coppie collegate nella stessa finestra.** Frena: ogni riquadro in un solo collegamento, un
+  elenco di coppie da salvare, e un segno visibile di chi è con chi; quasi sempre serve una coppia.
+- **Su che sposta le due radici.** Più naturale per "indietro e su", ma un caso speciale da scrivere
+  e provare (e se un lato è già alla radice di un'unità?).
+- **Stato solo con una tinta e un segno (=, ≠, →, ←) accanto al nome.** Nessuna colonna, ma niente
+  ordinamento, gruppi e filtro per stato dai menu delle colonne.
+
 ## Operazioni sui file
 
 ### Copia nella stessa cartella: le strade non prese (30/11/2026, prompt 011)
@@ -501,8 +526,9 @@ argomenti. Fuori dal confronto, lo stesso comando su due file selezionati.
 - **Cosa servirebbe:** un'impostazione con il comando e il segnaposto dei due percorsi (vuota =
   voce nascosta); una voce di menu sul file diverso, e forse il doppio clic quando il confronto è
   acceso; l'avvio su un thread come `shellOpenStart`, con un `notice()` se il programma non parte.
-- **Frena:** nessuna dipendenza nostra, ma un'impostazione da scrivere a mano; da decidere in 045
-  se il doppio clic apre il file del lato cliccato (come oggi) o il confronto. I file dentro uno
+- **Frena:** nessuna dipendenza nostra, ma un'impostazione da scrivere a mano; da decidere con le
+  azioni del confronto (prompt 147) se il doppio clic apre il file del lato cliccato (come oggi) o il
+  confronto. I file dentro uno
   zip andrebbero prima estratti (`zipJobStart`). Proposta di Claude, da confermare.
 
 ### I preferiti come launcher, da un'icona fissa nell'area di notifica (Zyruel, 02/12/2026)

@@ -1340,5 +1340,74 @@ In `docs/core/DESIGN.md` §9.
 
 ## 10. Elementi previsti
 
-Un elemento previsto si descrive qui prima di costruirlo, poi passa nella sezione 7. Ora non ce
-n'è nessuno.
+Un elemento previsto si descrive qui prima di costruirlo, poi passa nella sezione 7.
+
+### Confronto tra cartelle e navigazione collegata
+
+Due riquadri si **collegano**: navigano insieme, e sopra si può accendere il **confronto**, che mette
+le loro voci a paro e dice di ognuna se è uguale, diversa o c'è da una parte sola. Non è una vista
+nuova: sono i riquadri affiancati (sezione 7, "Riquadri") con un legame. Ciò che non è ancora deciso
+è segnato *Proposta*.
+
+```
+ A: Progetti\src                    │ B: Backup\src
+ Nome        Dim     Stato          │ Nome        Dim     Stato
+ a.txt       12 KB   uguale         │ a.txt       12 KB   uguale
+▒b.txt       12 KB   diverso        │▒b.txt       14 KB   diverso
+▒c.txt       3 KB    solo qui       │▒(manca)             manca
+▒(manca)             manca          │▒d.txt       1 KB    solo qui
+```
+
+`▒` segna una riga tinta. Con il confronto spento le liste sono normali, senza righe vuote.
+
+- **Liste allineate.** Unione dei nomi: ogni nome ha una riga, vuota dal lato dove non c'è;
+  scorrimento, cursore e riga in vista stanno sullo stesso indice nei due riquadri; le righe vuote si
+  saltano in disegno, selezione, frecce e operazioni. L'unione parte dall'ordine per nome: che cosa
+  fanno gli altri ordinamenti con il confronto acceso è ancora aperto.
+- **Due interruttori.** *Navigazione collegata*, da sola: doppio clic, Indietro, Avanti e Su di un
+  riquadro portano l'altro alla cartella corrispondente; le liste restano normali (senza righe vuote,
+  senza scorrimento agganciato). *Confronto*, sopra il primo: righe allineate, stati, scorrimento e
+  cursore insieme. *Proposta:* posto e aspetto dei due interruttori (la pillola `drawSwitch` o voci
+  del menu delle schede): ancora da decidere.
+- **Come si collega.** Un comando sul riquadro attivo lo collega a un altro: con due soli riquadri
+  subito, con più di due si sceglie l'altro con un clic. Una sola coppia per finestra. *Proposta:* lo
+  stesso comando scollega; chiudere uno dei due riquadri scioglie il collegamento, e l'avviso va al
+  riquadro che resta (§7, "Avvisi dei riquadri").
+- **Uscire dalla cartella di partenza.** Sopra la radice del collegamento (anche con Su), su
+  un'altra unità, con un preferito o un percorso digitato il collegamento si scioglie con `notice()` e
+  basta; il comando lo ricrea dalle cartelle aperte. *Proposta:* il collegamento riguarda la scheda
+  attiva dei due riquadri; cambiare scheda o aprirne un'altra in uno dei due lo scioglie allo stesso
+  modo.
+- **Cartella mancante.** Il collegamento resta. Con la sola navigazione collegata il riquadro senza la
+  cartella mostra un elenco vuoto con la dicitura "manca"; con il confronto le voci dell'altro lato
+  sono "solo qui", ognuna con di fronte una riga "manca". Se la cartella compare (o la crea Copia →)
+  l'elenco si riempie.
+- **Stato di una voce.** Una colonna **Stato** in Dettagli (ordinamento, gruppi e filtro "solo
+  differenze" dai menu delle colonne) e una **tinta** leggera sulla riga, con colori di `theme.h`.
+  *Proposta:* la tinta copre tutta la riga, anche le righe "manca"; in Elenco e Icone il confronto
+  non mostra stati. Ordinamento e gruppi con le righe unite: aperti.
+- **Che cosa vuol dire "diverso".** È un'opzione. Predefinito: *dimensione o data*, diverso se la
+  dimensione cambia o la data di modifica differisce di più di 2 s (tolleranza per FAT), senza leggere
+  i file. L'altra scelta: *per contenuto* (hash). *Proposta:* per contenuto, diverso se la dimensione
+  cambia o l'hash differisce, la data non conta; l'hash si calcola su un thread e la riga dice "in
+  calcolo" finché non è pronto; l'opzione sta nel menu del comando Confronta, dopo la prima versione.
+- **Proposta — il percorso.** Le radici sono le due cartelle dei riquadri quando si collega; ogni
+  navigazione che resta sotto la radice porta l'altro lato allo stesso percorso relativo. Lo stato
+  del collegamento (riquadri per id, radici, interruttori) si salva nei profili e al riavvio come
+  l'albero dei riquadri.
+- **Proposta — stati e testi.** Nel riquadro dove la voce c'è: *uguale*, *diverso*, *solo qui*; nella
+  riga vuota dell'altro: *manca*. Una cartella presente da tutte e due le parti è *uguale* per nome:
+  se contiene differenze lo dice solo "con differenze" (sotto). Una cartella e un file con lo stesso
+  nome stanno su due righe (la cartella da una parte, il file dall'altra), ognuna "solo qui" con la
+  sua riga vuota di fronte: è quello che dà l'unione per nome. I colori nuovi (uguale, diverso, solo
+  qui) stanno in `core/theme.h`, con i rapporti di contrasto in `docs/core/DESIGN.md` §2.
+- **Proposta — cursore e gesti.** Sul lato dove la riga è vuota il cursore sta sulla riga ma nessuna
+  voce si seleziona e Invio non fa niente; la rotellina su un riquadro scorre anche l'altro; un gesto
+  in corso inibisce il resto come negli altri casi (§8).
+- **Proposta — azioni.** Copia → e Copia ← sulle voci selezionate, con `foRun` e `undoPush`; "con
+  differenze" sulle cartelle (ricorsivo, su un thread con la generazione).
+- **Costo.** L'unione per nome di due liste ordinate per nome costa circa 0,3 ms a 10.000 voci e
+  alcuni ms (6–13 a PC scarico) a 100.000, oltre la soglia di 1 ms: gira su un thread con la
+  generazione e si rifà a ogni rilettura di una delle due cartelle. Una lista ordinata per un'altra
+  colonna prima va ordinata per nome (circa 50 ms per 100.000 voci). Il filtro "solo differenze" sulle
+  righe unite costa 0,2 ms.
