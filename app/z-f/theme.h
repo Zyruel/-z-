@@ -15,6 +15,10 @@ constexpr float PROFILE_MENU_W = 220;   // tendina dei profili, larghezza minima
 constexpr float PANE_MIN_W = 340, PANE_MIN_H = 240;
 constexpr float DATE_W = 150, SIZE_W = 100;     // colonne: larghezze predefinite (impostazioni.txt le cambia); DATE_W anche Data creazione
 constexpr float TYPE_W = 110, ATTR_W = 80;      // colonne Tipo (ci sta "Percorso di rete" di Questo PC) e Attributi
+constexpr float STATE_W = 100;     // colonna Stato del confronto tra cartelle (ci sta "solo qui")
+// Due date di modifica che differiscono di meno non sono una differenza: FAT le arrotonda a 2 s (confronto
+// tra cartelle, intervalli da 100 ns come i FILETIME)
+constexpr uint64_t CMP_MTIME_TOL = 2ull * 10000000ull;
 constexpr float LINK_W = 300;      // colonna Destinazione (cartelle con collegamenti): larghezza predefinita
 constexpr float LINK_MAX = 0.5f;   // colonna Destinazione: al massimo questa frazione dello spazio tra l'inizio della lista e la colonna dopo (mai più larga di Nome)
 constexpr float COL_NAME_MIN = 160; // spazio minimo della colonna Nome, dall'inizio della lista

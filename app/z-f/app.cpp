@@ -770,6 +770,7 @@ static void listReload(Listing* l, std::wstring& selectAfter, bool& renameAfter,
     A.cur = l;
     A.order.swap(l->order);
     std::vector<uint32_t>().swap(l->order);
+    cmpCarry(old, l); // lo stato di prima fino al nuovo (confronto acceso)
     applyFilter();
     bool hadSel = false;
     if (old) {
@@ -897,6 +898,7 @@ static void onListing(Listing* l) {
         }
         if (oldPath != l->path) updateTitle(); // cartella seguita dopo uno spostamento, anche di sole maiuscole
         if (A.refreshAgain) { A.refreshAgain = false; requestRefresh(); }
+        cmpListingArrived(); // riletta: lo stato di ogni voce si rifà (confronto acceso)
         return;
     }
     A.loading = false;
@@ -936,6 +938,7 @@ static void onListing(Listing* l) {
             std::wstring home = userHome();
             navigate(home.empty() ? L"C:\\" : home, 0, L"");
         }
+        cmpListingArrived(); // l'altro lato può aver aspettato questo (pairNavigated): senza, la colonna resterebbe vuota
         return;
     }
     // Dopo l'errore: se la cartella nuova non si apre si resta in quella di prima, con la sua voce
@@ -1063,7 +1066,8 @@ static void onListing(Listing* l) {
         requestRefresh();
     }
     A.dirty = true;
-    pairNavigated(pairSel); // l'ultima cosa: l'avviso di uno scioglimento resta, e l'altro riquadro parte da una lista a posto
+    pairNavigated(pairSel); // l'avviso di uno scioglimento resta, e l'altro riquadro parte da una lista a posto
+    cmpListingArrived();    // l'ultima cosa: il confronto vede l'altro lato già in lettura (pairNavigated), non la cartella di prima
 }
 
 static std::wstring joinPath(const std::wstring& dir, const wchar_t* name) {

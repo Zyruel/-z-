@@ -11,6 +11,21 @@ schermo (`/prove-schermo`) o con gli script. Le voci vecchie si segnano quando u
 le incontra. Le idee per dopo sono in `docs/z-f/idee.md`, le piccole cose da sistemare in
 `docs/z-f/da-sistemare.md`; le versioni vecchie sono in `build\` (`z-f-0.N.exe`).
 
+## Il confronto: lo stato di ogni voce (prompt 145, z-f-dev, dicembre 2026)
+
+Provato il 19/12 da Claude con messaggi alla finestra, a 175%, tema scuro (`prove\confronto-prova.py stato`,
+`scioglie`, `menu`, `misura`; `prove\confronto-stato-prova.cpp` per lo stato contro una tabella hash):
+Alt+C accende e spegne, la colonna Stato e la tinta ambra e verde, lo stato che si rifà con un file nuovo,
+lo scollegamento che spegne il confronto, l'ordine per Stato (differenze prima), il menu delle colonne
+(Stato spuntata e spenta), il filtro dell'imbuto con i conteggi, «Diversi» come filtro solo-differenze, i
+gruppi per Stato, una rilettura col filtro acceso (la selezione resta), 100.000 voci per lato (F12:
+2,1 ms sul thread, 2,5 ms di copia). Restano: il tema chiaro (la tinta e il testo `C_DIM` sopra la
+tinta, dove i contrasti calcolati sono 5,0–5,1:1); la finestra a 100% (la prova con `ZF_SCALA=1` ha dato la
+stessa finestra di 175%, quindi non conta: da rifare con `prove\dev.bat --scala=1`); Alt+C senza
+collegamento (l'avviso «Impossibile confrontare…»); il menu delle schede con la voce «Confronta» grigia
+senza collegamento e con la spunta quando è acceso; una cartella che cambia di continuo (Download) col
+confronto acceso: la colonna e la tinta non lampeggiano a ogni rilettura.
+
 ## I gruppi della barra laterale nella banda (prompt 143, z-f-dev, dicembre 2026)
 
 Provato il 19/12 da Claude con messaggi alla finestra, a 100% e a 175%: barra aperta con ☆ e il monitor e i

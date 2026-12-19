@@ -120,8 +120,16 @@ static int viewDirs() {
     return c.dirs;
 }
 
-// Fondo di una voce (finestra): selezione e hover, del motore (core/table-rows.cpp)
-static void drawItemBg(int vi, float x, float y, float w, float h) { tableItemBgDraw(A, lines(), vi, x, y, w, h); }
+// Fondo di una voce (finestra): selezione e hover, del motore (core/table-rows.cpp). Col confronto acceso,
+// in Dettagli, la riga di una voce diversa o solo qui ha sotto la sua tinta (DESIGN §10): trasparente, così
+// la selezione e il passaggio del mouse ci stanno sopra
+static void drawItemBg(int vi, float x, float y, float w, float h) {
+    if (A.zoom == ZOOM_DETAILS && A.cur && vi >= 0 && vi < (int)A.view.size() && cmpHere()) {
+        uint8_t st = cmpOf(A.cur, A.view[vi]);
+        if (st == CMP_DIFF || st == CMP_ONLY) rrect(x, y, w, h, px(ui::R_S), st == CMP_DIFF ? C_CMP_DIFF : C_CMP_ONLY);
+    }
+    tableItemBgDraw(A, lines(), vi, x, y, w, h);
+}
 
 // Icona di una voce in Dettagli ed Elenco, in (x, y): finché non arriva il segnaposto (cartella o
 // foglio), poi l'icona vera che lo sostituisce con una dissolvenza incrociata
@@ -450,6 +458,10 @@ static void appStatsRows(StatsRows& s, int part) {
     if (part == STATS_STARTUP) {
         if (I.firstAt > 0) s.row(L"prima icona", L"a %.1f ms%s", I.firstAt, L"");
         return;
+    }
+    if (A.pair.compare) { // il confronto di due riquadri collegati (compare.cpp)
+        if (A.pair.cmpN) s.rowf(L"confronto", L"%.2f ms (thread) · copia %.2f ms · %u voci", A.pair.cmpMs, A.pair.cmpSnapMs, (unsigned)A.pair.cmpN);
+        else s.rowf(L"confronto", L"in attesa delle due cartelle");
     }
     if (A.cur && A.cur->path.empty()) s.rowf(L"aggiornamento automatico", L"—");
     else s.rowf(L"aggiornamento automatico", L"%s · %d notifiche · %d ricariche", A.watching ? L"attivo" : L"non attivo",

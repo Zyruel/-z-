@@ -179,6 +179,8 @@ static void menuOpenTab(float cx, float cy, int i) {
     menuAdd(L"Dividi in basso", M_SPLIT_DOWN);
     menuAdd(L"Collega a…", M_PAIR); // il riquadro attivo e un altro navigano insieme; la spunta dice che lo sono, un altro clic li scollega (pair.cpp)
     if (pairOn(A.pane)) m.items.back().icon = MI_CHECK;
+    menuAdd(L"Confronta", M_COMPARE, pairOn(A.pane)); // sopra il collegamento: stato di ogni voce, colonna Stato e tinta (compare.cpp)
+    if (A.pair.compare && pairOn(A.pane)) m.items.back().icon = MI_CHECK;
     menuSep();
     menuAdd(L"Chiudi scheda", M_TAB_CLOSE);
     menuAdd(L"Chiudi le altre schede", M_TAB_OTHERS, A.tabs.size() > 1);
@@ -284,7 +286,10 @@ static uint32_t colShownNow() {
 static void menuOpenHeader(float cx, float cy) {
     double t0 = nowMs();
     uint32_t fixed = A.cur && A.cur->isDrives ? 1u << COL_TYPE : 0;
+    if (cmpHere()) fixed |= 1u << COL_STATE; // col confronto acceso c'è sempre: spuntata e spenta, come Tipo in Questo PC
     tableMenuCols(kCols, A, MENU_HEADER, M_COLUMN, fixed, !g_inPane && A.cur ? M_GROUP_MENU : 0, cx, cy, t0);
+    if (!cmpHere()) // senza confronto lo Stato non c'è e non si sceglie: la voce c'è, spenta e senza spunta
+        for (MenuItem& it : UI.menu.items) if (it.id == M_COLUMN + COL_STATE) it.enabled = false;
 }
 
 // "Raggruppa per…": "Nessun gruppo" (M_GROUP + COL_NAME) e le colonne per cui si raggruppa
@@ -471,6 +476,7 @@ static void menuRun(int id, const CmdCtx& c) {
     std::wstring sidePath = si ? si->path : L"";
     if (id >= M_COLUMN && id < M_COLUMN_END) { // menu delle colonne: mostra o nasconde, per tutte le cartelle
         int col = id - M_COLUMN;
+        if (col == COL_STATE) return; // non si sceglie: c'è col confronto acceso (colWanted); la voce è spenta (menuOpenHeader)
         uint32_t shown = colShownNow();
         A.colOn ^= 1u << col;
         if (!(A.colOn >> col & 1)) colHidden(col);
@@ -550,6 +556,7 @@ static void menuRun(int id, const CmdCtx& c) {
     case M_SPLIT_RIGHT: paneSplit(false); break; // riquadri (panes.cpp)
     case M_SPLIT_DOWN:  paneSplit(true); break;
     case M_PAIR:        pairCommand(); break; // riquadri collegati (pair.cpp)
+    case M_COMPARE:     cmpCommand(); break;  // il confronto dei due (compare.cpp)
     case M_PANE_NEXT:   paneNext(1); break;
     case M_PANE_PREV:   paneNext(-1); break;
     case M_PREVIEW_RIGHT:  previewPlace(false); break;

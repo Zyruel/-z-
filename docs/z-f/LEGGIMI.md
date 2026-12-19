@@ -137,6 +137,7 @@ Le stesse che elencano le opzioni (Ctrl+,), dove si possono anche cercare.
 | Ctrl+W · clic centrale sulla scheda | Chiude la scheda (l'ultima di un riquadro chiude il riquadro) |
 | Alt+Shift+→ · Alt+Shift+↓ | Divide il riquadro a destra · in basso, sulla stessa cartella |
 | Alt+L | Collega il riquadro attivo a un altro (con più di due, un clic su quello da collegare): doppio clic, Indietro, Avanti e Su dell'uno portano l'altro alla stessa cartella; lo stesso comando li scollega |
+| Alt+C | Accende o spegne il confronto dei due riquadri collegati: la colonna Stato (uguale, diverso, solo qui) e una tinta sulle righe che differiscono |
 | F6 · Shift+F6 · clic nel riquadro | Passa al riquadro successivo · precedente |
 | Trascina il bordo tra due riquadri · doppio clic | Cambia le misure dei riquadri · li fa uguali |
 | Ctrl+Tab · Ctrl+Shift+Tab | Passa alla scheda successiva · precedente |

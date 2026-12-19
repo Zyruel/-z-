@@ -422,6 +422,7 @@ avviso e F12: se un file di `core/` usa qualcosa di [z]f, non compila.
 | `tooltip.cpp` | tooltip di [z]f: che cosa c'è sotto il mouse (`tipTarget`), contenuto (`tipBuild`), informazioni lette su un thread (anche per l'anteprima) |
 | `preview.cpp` | pannello di anteprima: immagini (WIC), testo (con la selezione e la copia), testo formattato (JSON, XML, Markdown letto, anche lui con la selezione), cartelle come seconda lista (`ListPane`), informazioni; lettura e decodifica su un thread |
 | `panes.cpp` | riquadri della finestra: il riquadro attivo nei campi di `App`, gli altri nella loro `Pane`; `PaneOn` per renderne attivo un altro per un momento, la consegna dei risultati al riquadro che li ha chiesti, la ricostruzione dei riquadri salvati (`panesRestore`) |
+| `compare.cpp` | il confronto dei due riquadri collegati: lo stato di ogni voce (`cmpMerge`, thread con generazione), `cmpCommand` (`M_COMPARE`), `onCompare`, `cmpOff`; dopo `menu.cpp` |
 | `pair.cpp` | due riquadri collegati che navigano insieme (`PairState` in `A.pair`): il comando `M_PAIR`, il seguito dell'altro riquadro (`pairNavigated`, da `onListing`), lo scioglimento con l'avviso (`pairCheck`, `pairBreak`), la riga `collegati=` di `schede.txt` (`pairText`, `pairRestore`); dopo `panes.cpp` |
 | `thumbs.cpp` | vista a icone: miniature (cache di Windows, WIC, shell, icone) su thread, atlante sulla GPU, per la lista e l'anteprima (`ThClient`); zoom e vista per cartella (`viste.txt`) |
 | `options.cpp` | pannello delle opzioni, tabella delle scorciatoie (`kShortcuts`, anche per i menu; al motore con `appShortcuts`), versione, il pulsante dell'aggiornamento (`updAction`), le impostazioni da un'altra finestra per [z]f (`appSettingsOtherBefore`, `appSettingsOther`) |
@@ -2133,6 +2134,37 @@ DESIGN §7, "Collegare". Il nome non è `link`: in [z]f i collegamenti sono i `.
   concatenazioni di stringhe sul thread UI, senza disco. L'altro riquadro si apre come per
   un doppio clic: la lettura è quella di `navigate`, già in F12 ("lettura cartella"). Prove: `prove\riquadri-prova.py
   collegati`, `collegati-manca`, `collegati-profilo`, `collegati-scelta`.
+
+### Confronto di due riquadri collegati (`compare.cpp`)
+
+DESIGN §7, "Confrontare", e §10 per ciò che manca. Dopo `menu.cpp` (usa `colHidden`).
+
+- **Stato:** in `A.pair` `compare` (acceso), `cmpGen` (la generazione del lavoro), `cmpMs`/`cmpSnapMs`/
+  `cmpN` (le misure per F12); per voce `Listing::cmp` (un byte per indice di `e`: `CMP_DIFF`, `CMP_ONLY`,
+  `CMP_SAME`, `CMP_NONE` mentre manca; le differenze hanno i valori più bassi, così ordinamento e gruppi le
+  mettono prima). Si scrive solo sul thread UI.
+- **Quando:** `cmpHere()` è vero solo nel riquadro di una coppia con il confronto acceso, fuori da un
+  `PaneScope`. `cmpListingArrived()` (da tutte e due le uscite di `onListing`) rifà il calcolo a ogni arrivo
+  di una delle due liste; `cmpStart()` copia sul thread UI le liste dei due riquadri (`CmpSide`: `e`,
+  `keys`, `lower`, ordine per nome) e `workStart` le consegna a `cmpRun`. Salta se un riquadro sta ancora
+  leggendo, o è su Questo PC.
+- **Il calcolo:** `cmpMerge` percorre in un passaggio le due liste ordinate per nome (se l'ordine del riquadro
+  è un altro, `cmpOrder` ordina sul thread); i nomi con la stessa chiave si abbinano per nome minuscolo, così un
+  ordine incoerente tra «Ê» e «é» non fa errori. Una cartella presente da tutte e due le parti è *uguale*;
+  un file è *diverso* se la dimensione cambia o la data di modifica differisce di più di `CMP_MTIME_TOL` (2 s).
+- **La consegna:** `WM_APP_COMPARE` → `onCompare`: scarta se la generazione è vecchia, ritrova i `Listing` per
+  `id` (se il riquadro ha cambiato cartella nel frattempo l'esito non vale), sposta gli stati in `Listing::cmp` e
+  rifà ordine/filtro/gruppi solo se uno di questi è sulla colonna Stato (`cmpApplied`).
+- **La colonna:** `COL_STATE` (`columns.cpp`): `colWanted` la mostra solo con `cmpHere()` e ignora `colOn`;
+  nel menu delle colonne è spuntata e disabilitata (`fixed`), a confronto spento il clic dà un avviso. Spegnere
+  il confronto (`cmpOff`, anche da `pairBreak`) libera i vettori e con `cmpFixAll` toglie ordinamento,
+  filtro e gruppo sulla colonna.
+- **La tinta:** `drawItemBg` (`render.cpp`) disegna `C_CMP_DIFF`/`C_CMP_ONLY` (`core/theme.h`, contrasti in
+  `docs/core/DESIGN.md` §2) sotto selezione e hover, solo in Dettagli; *uguale* non ha tinta.
+- *Misurato* (19/12/2026, z-f-dev MSVC, due cartelle di 100.000 voci, 175%): F12 «confronto» 2,09 ms
+  (thread) + copia 2,52 ms sul thread UI (200.000 voci); nessuna riga nel registro per il confronto.
+  Prove: `prove\confronto-stato-prova.cpp` (il codice vero contro una tabella hash, circa 2.200 voci casuali
+  per lato, due ordini) e `prove\confronto-prova.py stato|scioglie|menu|misura`.
 
 ## Icone
 
@@ -4070,7 +4102,8 @@ e la regola di scrittura in `.claude/rules/z-f.md`, "File di [z]f").
   `barra_laterale`, `barra_laterale_larghezza`, `barra_tempi`, `tema` (`sistema`, `scuro` o
   `chiaro`), `animazioni`, `preferiti_aperti`, `unita_aperte`, `colonne` (quelle mostrate),
   `colonna_<chiave>` per ogni colonna (`colonna_tipo`, `colonna_data`, `colonna_creazione`,
-  `colonna_dimensione`, `colonna_attributi`, `colonna_destinazione`), `estensioni`, `anteprima`,
+  `colonna_dimensione`, `colonna_attributi`, `colonna_destinazione`, `colonna_stato`: la larghezza di
+  Stato; il suo bit in `colonne=` non conta), `estensioni`, `anteprima`,
   `anteprima_larghezza`, `anteprima_posizione` (`destra` o `basso`), `anteprima_altezza`,
   `anteprima_vista`, `carattere_anteprima`, `anteprima_formattata`, `annulla_dopo_riavvio`,
   `menu_completo`, `dimensione_cartelle`, `dialoghi`, `riapri_schede`, `finestre_separate`,

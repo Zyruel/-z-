@@ -41,6 +41,7 @@ static void pairNoticeOn(uint32_t paneId, const wchar_t* text) {
 
 // Il collegamento è sciolto: why dice perché, nel riquadro noticePane (nullptr: l'avviso lo dà chi chiama)
 static void pairBreak(const wchar_t* why, uint32_t noticePane) {
+    cmpOff(); // il confronto è sopra il collegamento: se ne va con lui (prima, finché i due riquadri si trovano ancora)
     A.pair.on = false;
     A.pair.following[0] = A.pair.following[1] = false;
     A.pair.root[0].clear();

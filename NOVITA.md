@@ -23,6 +23,14 @@ meglio o in modo diverso) e **Correzioni** (errori sistemati). Una parte senza v
   chiudere uno dei due riquadri o cambiare scheda scioglie il collegamento con un avviso; lo stesso
   comando lo toglie. Il collegamento torna con i profili, il riavvio e le schede riaperte. È la prima
   fase del confronto tra cartelle.
+- **Il confronto di due riquadri collegati (Alt+C, o «Confronta» nel menu delle schede):** ogni voce
+  dice se è *uguale*, *diversa* (dimensione diversa, o data che differisce di più di 2 secondi) o *solo
+  qui*, in una colonna **Stato** di Dettagli, e le righe diverse o solo qui prendono una tinta leggera
+  (ambra e verde, nel tema chiaro e nello scuro). La colonna si ordina (le differenze prima), si
+  raggruppa e si filtra dall'imbuto («Diversi» è il filtro solo-differenze). Lo stato si calcola su
+  un thread e si rifà a ogni rilettura di una delle due cartelle; scollegare i riquadri spegne il
+  confronto. Con 100.000 voci per lato il calcolo costa circa 2 ms sul thread, più circa 2,5 ms per
+  copiare le due liste.
 - **Un glifo per gruppo nella barra laterale, anche a barra chiusa:** «Preferiti» ha la ☆ a
   sinistra del titolo e «Questo PC» il glifo del monitor al posto dell'icona del PC, con i nomi
   allineati. A barra chiusa, nella banda a sinistra, sotto i profili, ci sono gli stessi due glifi:

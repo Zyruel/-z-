@@ -68,6 +68,7 @@
 #include "thumbs.cpp" // vista a griglia: miniature, vista per cartella
 #include "fileops.cpp" // operazioni sui file con l'esito di ogni elemento, annulla e ripeti
 #include "menu.cpp"   // menu contestuale nostro
+#include "compare.cpp" // il confronto di due riquadri collegati: lo stato di ogni voce, calcolato su un thread (dopo menu.cpp: colHidden)
 #include "profiles.cpp" // profili: tutte le finestre, con schede, anteprima e posto, salvate con un nome
 #include "options.cpp" // pannello delle opzioni, scorciatoie, versione
 #include "runcmd.cpp" // file e comandi scritti in "Vai a": cosa si esegue e con quali parametri (sui thread)

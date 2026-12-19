@@ -153,6 +153,16 @@ Preferiti ˅ │[←][→][↑]… › Projects [☆]│[←][→][↑] … › 
   quando li si è collegati). Con due soli riquadri collega subito; con più di due un avviso chiede il
   clic sul riquadro da collegare (Esc, o il passare dell'avviso, annulla). Una sola coppia per
   finestra. Lo stesso comando scollega; la voce ha la spunta finché il riquadro è collegato.
+- **Confrontare:** "Confronta" (Alt+C), nel menu delle schede sotto "Collega a…", c'è (spenta) solo se
+  il riquadro è collegato, con la spunta quando il confronto è acceso; senza collegamento Alt+C dà un
+  avviso. Scollegare spegne il confronto.
+- **Stato e tinta:** col confronto acceso ogni voce dei due riquadri ha uno stato, *uguale*, *diverso* o
+  *solo qui*, nella colonna Stato (sotto) e in una tinta della riga (§2 del DESIGN comune: `C_CMP_DIFF`
+  ambra per diverso, `C_CMP_ONLY` verde per solo qui; *uguale* non ha tinta, la riga normale è già il
+  segnale di "a posto"). La tinta si vede in Dettagli, sotto selezione e hover.
+- **Che cosa vuol dire "diverso":** dimensione diversa o data di modifica che differisce di più di 2 s
+  (tolleranza per FAT), senza leggere i file; una cartella presente da tutte e due le parti è
+  *uguale* per nome.
 - **Quando si scioglie:** con un avviso (informazione) e basta, quando si esce dalla radice (sopra,
   un'altra unità, un preferito, un percorso scritto), quando si chiude uno dei due riquadri (l'avviso
   va a quello che resta) e quando in uno dei due cambia la scheda attiva; il comando lo ricrea. Se
@@ -215,13 +225,14 @@ Preferiti ˅ │[←][→][↑]… › Projects [☆]│[←][→][↑] … › 
   gruppi e del filtro, gruppi, campo del filtro in `docs/core/DESIGN.md` §7, "La tabella"; qui le
   colonne dei file e ciò che è solo di [z]f):
   - colonne, da sinistra, in ordine fisso: Nome, Destinazione, Tipo, Data modifica, Data creazione,
-    Dimensione, Attributi (quali si vedono lo dice il menu delle colonne). Nome prende lo spazio che
+    Dimensione, Attributi (quali si vedono lo dice il menu delle colonne), e per ultima Stato, solo
+    con il confronto acceso. Nome prende lo spazio che
     avanza, le altre stanno a destra, larghe quanto scelto (predefinite `TYPE_W` 110, `DATE_W` 150
-    per le due date, `SIZE_W` 100, `ATTR_W` 80, minimo `COL_MIN` 48). Dimensione allineata a
-    destra, le altre a sinistra. Il nome tiene
-    sempre almeno `COL_NAME_MIN` (160) dall'inizio della lista: se la finestra si stringe cedono,
-    una dopo l'altra fino al minimo, Destinazione, Attributi, Data creazione, Tipo, Data modifica e
-    Dimensione;
+    per le due date, `SIZE_W` 100, `ATTR_W` 80, `STATE_W` 100, minimo `COL_MIN` 48). Dimensione
+    allineata a destra, le altre a sinistra;
+  - il nome tiene sempre almeno `COL_NAME_MIN` (160) dall'inizio della lista: se la finestra si
+    stringe cedono, una dopo l'altra fino al minimo, Destinazione, Attributi, Data creazione, Tipo,
+    Data modifica, Dimensione e, per ultima, Stato, che è il motivo per cui il confronto è acceso;
   - una colonna che non ci sta nemmeno al minimo si nasconde, nello stesso ordine, e torna quando
     lo spazio c'è;
   - **Tipo**: l'estensione in maiuscolo ("JPG"), "Cartella" per le cartelle, vuota per i file
@@ -269,7 +280,8 @@ Preferiti ˅ │[←][→][↑]… › Projects [☆]│[←][→][↑] … › 
 - **Intestazione colonne** (le regole comuni in `docs/core/DESIGN.md` §7, "La tabella"): tooltip
   "Ordina per tipo" (e le altre colonne).
   - **menu delle colonne** (tasto destro sull'intestazione, in ogni vista): Destinazione, Tipo,
-    Data modifica, Data creazione, Dimensione, Attributi.
+    Data modifica, Data creazione, Dimensione, Attributi, Stato. Stato non si sceglie: col confronto
+      acceso è spuntata e spenta (come Tipo in Questo PC), altrimenti è spenta senza spunta.
     - le colonne scelte valgono per tutte le cartelle e le schede (`colonne` in
       `impostazioni.txt`; predefinite Destinazione, Tipo, Data modifica, Dimensione); Destinazione
       compare comunque solo nelle cartelle con collegamenti e in Questo PC con un'unità o un
@@ -291,9 +303,10 @@ Preferiti ˅ │[←][→][↑]… › Projects [☆]│[←][→][↑] … › 
     `colonna_destinazione` in `impostazioni.txt`, px a scala 100%);
   - clic su un'intestazione: date e Dimensione partono dal più recente e dal più grande, le altre
     dalla A (Tipo: le estensioni in ordine alfabetico, poi il nome);
-  - **filtro per colonna** su Tipo, Data modifica, Data creazione, Dimensione, Attributi; non Nome,
-    che ha il filtro della barra di stato, né Destinazione. Tooltip "Filtra per tipo" (data di
-    modifica, data di creazione, dimensione, attributi);
+  - **filtro per colonna** su Tipo, Data modifica, Data creazione, Dimensione, Attributi e Stato; non
+    Nome, che ha il filtro della barra di stato, né Destinazione. Tooltip "Filtra per tipo" (data di
+    modifica, data di creazione, dimensione, attributi, stato). Il filtro per Stato con «Diversi» o
+    «Solo qui» è il filtro "solo differenze"; l'ordine per Stato mette prima le differenze;
   - **menu del filtro**, i valori nell'ordine del menu:
     - **Tipo**: "Cartelle", "Senza estensione", poi le estensioni in maiuscolo come nella colonna,
       dalla A; in Questo PC i tipi di unità;
@@ -316,7 +329,8 @@ Preferiti ˅ │[←][→][↑]… › Projects [☆]│[←][→][↑] … › 
       titolo; il menu si apre solo in Dettagli;
     - i filtri delle colonne sono della scheda: restano con le ricariche, l'ordinamento e il cambio
       di vista, e si tolgono cambiando cartella, come il filtro per nome (§8, Esc).
-  - **Raggruppa per…** (in ogni vista): Tipo, Data modifica, Data creazione, Dimensione.
+  - **Raggruppa per…** (in ogni vista): Tipo, Data modifica, Data creazione, Dimensione e, col
+    confronto acceso, Stato («Diversi», «Solo qui», «Uguali»).
     - in Questo PC solo Tipo (i tipi di unità);
     - Attributi non c'è: una voce ha più attributi, e in un gruppo deve starci una volta sola;
     - il raggruppamento è della cartella, come la vista: si ricorda per cartella (`viste.txt`), le
@@ -1360,7 +1374,8 @@ Un elemento previsto si descrive qui prima di costruirlo, poi passa nella sezion
 Due riquadri si **collegano**: navigano insieme, e sopra si può accendere il **confronto**, che mette
 le loro voci a paro e dice di ognuna se è uguale, diversa o c'è da una parte sola. Non è una vista
 nuova: sono i riquadri affiancati (sezione 7, "Riquadri") con un legame. Il collegamento c'è già
-(sezione 7, "Collegare"); il confronto no. Ciò che non è ancora deciso è segnato *Proposta*.
+(sezione 7, "Collegare") e con lui lo stato di ogni voce, la colonna Stato e la tinta (sezione 7,
+"Confrontare"); qui resta ciò che manca. Ciò che non è ancora deciso è segnato *Proposta*.
 
 ```
  A: Progetti\src                    │ B: Backup\src
@@ -1380,17 +1395,16 @@ nuova: sono i riquadri affiancati (sezione 7, "Riquadri") con un legame. Il coll
 - **Due interruttori.** *Navigazione collegata*, da sola: doppio clic, Indietro, Avanti e Su di un
   riquadro portano l'altro alla cartella corrispondente; le liste restano normali (senza righe vuote,
   senza scorrimento agganciato). *Confronto*, sopra il primo: righe allineate, stati, scorrimento e
-  cursore insieme. La navigazione collegata ha la voce "Collega a…" nel menu delle schede;
-  *Proposta:* posto e aspetto dell'interruttore del confronto (la pillola `drawSwitch` o una voce
-  del menu): ancora da decidere.
+  cursore insieme. Le voci "Collega a…" e "Confronta" sono nel menu delle schede (sezione 7). Righe
+  allineate, scorrimento e cursore insieme restano da fare.
 - **Come si collega, uscire dalla cartella di partenza, cartella mancante.** Fatti, descritti in
   sezione 7, "Collegare". Col confronto le voci dell'altro lato di una cartella mancante sono "solo
   qui", ognuna con di fronte una riga "manca"; se la cartella compare (o la crea Copia →) l'elenco si
   riempie.
-- **Stato di una voce.** Una colonna **Stato** in Dettagli (ordinamento, gruppi e filtro "solo
-  differenze" dai menu delle colonne) e una **tinta** leggera sulla riga, con colori di `theme.h`.
-  *Proposta:* la tinta copre tutta la riga, anche le righe "manca"; in Elenco e Icone il confronto
-  non mostra stati. Ordinamento e gruppi con le righe unite: aperti.
+- **Stato di una voce.** Fatto: la colonna Stato e la tinta di due colori, descritte in sezione 7
+  ("Confrontare", "Lista"). *Proposta, da fare con le righe allineate:* la tinta copre anche le righe
+  "manca", e ordinamento e gruppi con le righe unite. *Proposta:* uguale non ha tinta perché una terza
+  renderebbe tutto colorato; in Elenco e Icone il confronto non mostra stati.
 - **Che cosa vuol dire "diverso".** È un'opzione. Predefinito: *dimensione o data*, diverso se la
   dimensione cambia o la data di modifica differisce di più di 2 s (tolleranza per FAT), senza leggere
   i file. L'altra scelta: *per contenuto* (hash). *Proposta:* per contenuto, diverso se la dimensione
@@ -1409,8 +1423,9 @@ nuova: sono i riquadri affiancati (sezione 7, "Riquadri") con un legame. Il coll
   in corso inibisce il resto come negli altri casi (§8).
 - **Proposta — azioni.** Copia → e Copia ← sulle voci selezionate, con `foRun` e `undoPush`; "con
   differenze" sulle cartelle (ricorsivo, su un thread con la generazione).
-- **Costo.** L'unione per nome di due liste ordinate per nome costa circa 0,3 ms a 10.000 voci e
-  alcuni ms (6–13 a PC scarico) a 100.000, oltre la soglia di 1 ms: gira su un thread con la
-  generazione e si rifà a ogni rilettura di una delle due cartelle. Una lista ordinata per un'altra
-  colonna prima va ordinata per nome (circa 50 ms per 100.000 voci). Il filtro "solo differenze" sulle
-  righe unite costa 0,2 ms.
+- **Costo.** L'unione per nome gira su un thread con la generazione e si rifà a ogni rilettura di
+  una delle due cartelle. Una lista ordinata per un'altra colonna prima va ordinata per nome (circa
+  50 ms per 100.000 voci), sempre sul thread.
+- **Costo misurato.** Con due cartelle di 100.000 voci già ordinate per nome: 2,1 ms sul thread, più
+  2,5 ms sul thread UI per copiare le due liste (oltre la soglia di 1 ms; le liste si scrivono lì).
+  Il filtro "solo differenze" sulle righe unite costa 0,2 ms. Il registro non segnala niente.

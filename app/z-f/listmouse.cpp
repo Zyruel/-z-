@@ -419,6 +419,11 @@ template <class Fn> void FileRows::fitTexts(int b, const std::vector<uint32_t>& 
     } else if (b == COL_DATE || b == COL_CTIME) {
         for (uint32_t ei : view) // la prima data che c'è (dentro uno zip la creazione non c'è)
             if (int n = colText(l, b, l->e[ei], buf)) { fn(buf, n, true); break; }
+    } else if (b == COL_STATE) {
+        for (uint8_t st : { CMP_DIFF, CMP_ONLY, CMP_SAME }) { // i tre testi, qualunque sia la cartella
+            const wchar_t* t = cmpText(st);
+            fn(t, (int)wcslen(t), false);
+        }
     } else if (b == COL_ATTR) {
         bool seen[64] = {};
         for (uint32_t ei : view) {

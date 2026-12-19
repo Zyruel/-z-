@@ -25,6 +25,7 @@ enum MenuId { M_OPEN = 1, M_OPENWITH, M_CUT, M_COPY, M_PASTE, M_COPYPATH, M_RENA
               M_PROFILE, M_PROFILE_NEW, // tendina dei profili: un profilo (la voce i è PF.v[i]), "Crea profilo…" (profiles.cpp)
               M_SPLIT_RIGHT, M_SPLIT_DOWN, // menu delle schede: divide il riquadro attivo a destra, in basso (panes.cpp)
               M_PAIR,        // menu delle schede, Alt+L: collega il riquadro attivo a un altro, o lo scollega (pair.cpp)
+              M_COMPARE,     // menu delle schede, Alt+C: il confronto dei due riquadri collegati, acceso o spento (compare.cpp)
               // Comandi senza voce di menu: legano i loro tasti in kShortcuts ai tooltip
               M_BACK, M_FWD, M_UP, M_EDIT_PATH, M_SIDEBAR, M_FILTER_CLEAR, M_GOTO_NEWTAB, M_GOTO_ENTER,
               M_PANE_KEYS,   // Tab: la tastiera tra la lista e l'anteprima di una cartella (preview.cpp)
@@ -312,6 +313,13 @@ struct PairState {
     uint32_t pickFrom = 0;
     double pickUntil = 0;
     size_t pickPanes = 0; // quanti riquadri c'erano: dividere o chiudere durante la scelta non è un clic su uno da collegare
+    // Il confronto (compare.cpp): acceso sopra il collegamento, che lo scioglie con sé. cmpGen: la richiesta
+    // più recente al thread, quella che il risultato deve avere per valere; cmpMs/cmpSnapMs/cmpN: l'ultimo
+    // calcolo (thread), la copia delle liste che lo precede (UI) e le voci dei due lati, per F12
+    bool compare = false;
+    uint64_t cmpGen = 0;
+    double cmpMs = 0, cmpSnapMs = 0;
+    uint32_t cmpN = 0;
 };
 
 // Lo stato di una finestra. Lo stato dell'interfaccia (finestra, scala, tema, frame, GPU, F12, menu…)
@@ -613,6 +621,12 @@ static void pairCheck();                  // pair.cpp: i due riquadri e le loro 
 static void pairPicked();                 // pair.cpp: un riquadro è diventato attivo (paneActivate): è quello che "Collega a…" aspettava?
 static bool pairPickCancel();             // pair.cpp: Esc: "Collega a…" non aspetta più (true se aspettava)
 static void pairCommand();                // pair.cpp: M_PAIR, Alt+L
+static bool cmpHere();                    // compare.cpp: il confronto è acceso per il riquadro di App (non per un'anteprima di cartella)
+static void cmpCarry(const Listing* old, Listing* l); // compare.cpp: una lista riletta porta lo stato di quella che sostituisce (listReload)
+static void cmpListingArrived();        // compare.cpp: il riquadro di App ha una cartella nuova o riletta (onListing): il confronto si rifà
+static void cmpCommand();                 // compare.cpp: M_COMPARE, Alt+C
+static void cmpOff();                     // compare.cpp: il confronto si spegne (anche perché il collegamento si scioglie)
+static void onCompare(struct CmpRes* r);  // compare.cpp: lo stato delle voci calcolato dal thread (WM_APP_COMPARE)
 static bool pairOn(int k);                // pair.cpp: il riquadro k è uno dei due collegati
 static std::string pairText(const std::vector<uint32_t>& leaves); // pair.cpp: la riga "collegati=" per tabs.cpp (vuota se non c'è)
 static void pairRestore(const struct SavedLayout& L, const std::vector<uint32_t>& ids); // pair.cpp: il collegamento salvato, dopo che i riquadri sono tornati

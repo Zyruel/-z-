@@ -1,0 +1,232 @@
+# [z]f — prova a schermo del confronto tra due cartelle collegate (prompt 145): stato di ogni voce,
+# colonna Stato, tinta di riga. Senza lo strumento dello schermo: messaggi alla finestra (finestre-prova.py).
+# Uso:  python -I prove\confronto-prova.py <prova> [--forza]
+#   stato     due cartelle finte (a e b, con uguale, dimensione e data diverse, solo da una parte, una
+#             sottocartella in tutte e due): finestra divisa, Alt+L, Alt+C. Foto di tutta la finestra
+#             (ZF_PNG-stato.png) con la colonna Stato e la tinta. Poi Alt+C spegne: la colonna e la tinta
+#             spariscono; riaccesa e a un cambiamento sul disco (un file nuovo in b) lo stato si rifà senza
+#             che si tocchi niente
+#   scioglie  il confronto se ne va col collegamento (Alt+L spegne tutti e due)
+# Regole di finestre-prova.py: PC fermo da 20 s, solo z-f-dev, chiusura per PID/HWND, dati salvati e rimessi.
+# A fine prova le righe nuove del registro (build\z-f-log.txt).
+import os, runpy, sys, time
+sys.stdout.reconfigure(encoding="utf-8")
+sys.stderr.reconfigure(encoding="utf-8")
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+Z = runpy.run_path(os.path.join(ROOT, "prove", "finestre-prova.py"))
+Prova, Ferma, esito = Z["Prova"], Z["Ferma"], Z["esito"]
+ALT, SHIFT = Z["ALT"], Z["SHIFT"]
+VK_RETURN, VK_UP = Z["VK_RETURN"], Z["VK_UP"]
+VK_RIGHT, VK_DOWN = 0x27, 0x28
+TEMP = Z["TEMP"]
+PNG = os.environ.get("ZF_PNG", os.path.join(TEMP, "confronto"))
+
+
+def scrivi(path, byte, n, t):
+    """Un file di n byte, con la data di modifica t (secondi da epoch)"""
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "wb") as f:
+        f.write(byte * n)
+    os.utime(path, (t, t))
+
+
+def cartelle():
+    """base\\a e base\\b: gli stessi nomi con qualche differenza. Dà base"""
+    base = os.path.join(TEMP, "confronto-dati")
+    t = time.time() - 86400 * 3
+    for lato in ("a", "b"):
+        d = os.path.join(base, lato)
+        for n in os.listdir(d) if os.path.isdir(d) else []:
+            q = os.path.join(d, n)
+            if os.path.isfile(q): os.remove(q)
+    scrivi(os.path.join(base, "a", "uguale.txt"), b"x", 100, t)
+    scrivi(os.path.join(base, "b", "uguale.txt"), b"x", 100, t)
+    scrivi(os.path.join(base, "a", "dimensione.txt"), b"x", 100, t)
+    scrivi(os.path.join(base, "b", "dimensione.txt"), b"x", 250, t)
+    scrivi(os.path.join(base, "a", "data.txt"), b"x", 100, t)
+    scrivi(os.path.join(base, "b", "data.txt"), b"x", 100, t + 600)
+    scrivi(os.path.join(base, "a", "data-vicina.txt"), b"x", 100, t)
+    scrivi(os.path.join(base, "b", "data-vicina.txt"), b"x", 100, t + 1)
+    scrivi(os.path.join(base, "a", "solo-in-a.txt"), b"x", 10, t)
+    scrivi(os.path.join(base, "b", "solo-in-b.txt"), b"x", 10, t)
+    for lato in ("a", "b"):
+        os.makedirs(os.path.join(base, lato, "sotto"), exist_ok=True)
+    os.makedirs(os.path.join(base, "a", "solo-cartella-a"), exist_ok=True)
+    return base
+
+
+def due_riquadri(p, base):
+    """Una finestra con due riquadri affiancati, il sinistro in base\\a e il destro in base\\b, collegati.
+    Dà la finestra"""
+    Z["imposta_dati"]("anteprima=0")
+    scala = os.environ.get("ZF_SCALA")   # per esempio 1: la prova a 100% (--scala di core/avvio.cpp)
+    w = p.avvia(os.path.join(base, "a"), principale=True, altri=(["--scala=" + scala] if scala else []))
+    p.posa(w, 0, 1)
+    p.davanti(w)
+    time.sleep(0.3)
+    p.tasto(VK_RIGHT, ALT, SHIFT)   # Dividi a destra: il riquadro nuovo, attivo, è in base\a
+    time.sleep(0.8)
+    p.tasto(VK_UP, ALT)             # su in base: il cursore è su "a"
+    time.sleep(0.8)
+    p.tasto(VK_DOWN)                # "b"
+    p.tasto(VK_RETURN)
+    time.sleep(1.2)
+    p.tasto(ord("L"), ALT)          # collega: radici base\a e base\b
+    time.sleep(0.6)
+    return w
+
+
+def prova_stato(p, args):
+    base = cartelle()
+    w = due_riquadri(p, base)
+    p.png(w, PNG + "-stato-prima.png")
+    p.tasto(ord("C"), ALT)          # Confronta
+    time.sleep(1.5)
+    f1 = p.png(w, PNG + "-stato.png")
+    ok = esito("foto con il confronto acceso (da guardare: " + PNG + "-stato.png)", bool(f1))
+    p.tasto(ord("C"), ALT)          # spento
+    time.sleep(0.8)
+    p.png(w, PNG + "-stato-spento.png")
+    p.tasto(ord("C"), ALT)          # di nuovo acceso
+    time.sleep(1.2)
+    scrivi(os.path.join(base, "b", "arrivato-ora.txt"), b"x", 5, time.time())
+    time.sleep(3)                   # l'osservatore rilegge b: lo stato si rifà
+    p.png(w, PNG + "-stato-dopo.png")
+    return ok
+
+
+def prova_scioglie(p, args):
+    base = cartelle()
+    w = due_riquadri(p, base)
+    p.tasto(ord("C"), ALT)
+    time.sleep(1.2)
+    p.tasto(ord("L"), ALT)          # scollega: il confronto se ne va con il collegamento
+    time.sleep(1)
+    p.png(w, PNG + "-scioglie.png")
+    return esito("foto dopo lo scollegamento (da guardare: " + PNG + "-scioglie.png)", True)
+
+
+def clic_destro(p, x, y):
+    """Un clic destro vero in (x, y) dello schermo (p.clic è solo sinistro)"""
+    p._nostra_davanti()
+    if not p.sotto_mouse(x, y):
+        raise Ferma("il punto %s non è su una finestra della prova" % ((x, y),))
+    p._mouse(0, x, y)
+    time.sleep(0.2)
+    p._mouse(0x0008)   # tasto destro giù
+    time.sleep(0.05)
+    p._mouse(0x0010)   # e su
+    time.sleep(0.6)
+
+
+def prova_menu(p, args):
+    """Con il confronto acceso: il clic sul titolo Stato ordina (le differenze prima), il tasto destro
+    sull'intestazione mostra Stato spuntata e spenta, e passando sull'intestazione compare l'imbuto del
+    filtro. Le foto sono da guardare. Le coordinate sono quelle di una finestra a tutto schermo a 175%
+    (foto di 2552 px): se la finestra è altrove si cambiano qui"""
+    base = cartelle()
+    w = due_riquadri(p, base)
+    p.tasto(ord("C"), ALT)
+    time.sleep(1.5)
+    r = Z["W"].RECT(); Z["u"].GetWindowRect(w, Z["ctypes"].byref(r))
+    sx, sy = r.left, r.top
+    stato = (2437, 85)              # il titolo Stato del riquadro destro (attivo)
+    p.clic(sx + stato[0], sy + stato[1])
+    time.sleep(0.8)
+    p.png(w, PNG + "-menu-ordine.png")
+    clic_destro(p, sx + 2100, sy + 85)
+    p.png(w, PNG + "-menu-colonne.png")
+    p.clic(sx + 2187, sy + 295)     # "Raggruppa per…": il menu dei gruppi, con Stato tra le colonne
+    p.png(w, PNG + "-menu-gruppi.png")
+    p.tasto(0x1B)                   # Esc chiude il menu
+    time.sleep(0.4)
+    p.clic(sx + 2473, sy + 85)      # l'imbuto di Stato: i valori col conteggio
+    p.png(w, PNG + "-menu-imbuto.png")
+    p.tasto(0x1B)
+    time.sleep(0.4)
+    # Raggruppa per Stato: tasto destro sull'intestazione, "Raggruppa per…", "Stato"
+    clic_destro(p, sx + 2100, sy + 85)
+    p.clic(sx + 2187, sy + 295)
+    p.clic(sx + 2153, sy + 233)
+    p.png(w, PNG + "-menu-per-gruppi.png")
+    # E il filtro "solo differenze": l'imbuto, "Diversi" (il menu del filtro resta aperto a ogni scelta)
+    p.clic(sx + 2473, sy + 85)
+    p.clic(sx + 2372, sy + 142)
+    p.clic(sx + 2377, sy + 168)
+    p.tasto(0x1B)
+    time.sleep(0.4)
+    p.png(w, PNG + "-menu-solo-differenze.png")
+    # Una rilettura col filtro acceso: la lista non si svuota (lo stato di prima resta fino al nuovo) e
+    # il cursore resta dov'era; il file nuovo compare tra i «solo qui»
+    scrivi(os.path.join(base, "b", "arrivato-ora.txt"), b"x", 5, time.time())
+    time.sleep(3)
+    p.png(w, PNG + "-menu-solo-differenze-dopo.png")
+    return True
+
+
+def prova_misura(p, args):
+    """Due cartelle da 100.000 voci (confronto-100k\\a e \\b: le crea lo script dello scratchpad del prompt
+    145, ~110.000 in b): Alt+C e il pannello F12 con la riga «confronto» (thread, copia, voci). Foto da
+    guardare; il tempo del thread si legge in F12, non qui"""
+    base = os.path.join(TEMP, "confronto-100k")
+    if not os.path.isdir(os.path.join(base, "a")) or not os.path.isdir(os.path.join(base, "b")):
+        raise Ferma("mancano %s\\a e \\b (100.000 file ognuna)" % base)
+    w = due_riquadri(p, base)
+    time.sleep(4)                   # le due letture di 100.000 voci
+    p.tasto(ord("C"), ALT)
+    time.sleep(2.5)
+    p.tasto(0x7B)                   # F12
+    time.sleep(1.0)
+    p.png(w, PNG + "-misura.png")
+    p.tasto(ord("C"), ALT)          # spento e riacceso: una seconda misura
+    time.sleep(1.0)
+    p.tasto(ord("C"), ALT)
+    time.sleep(2.5)
+    p.png(w, PNG + "-misura2.png")
+    return True
+
+
+PROVE = {"stato": prova_stato, "scioglie": prova_scioglie, "menu": prova_menu, "misura": prova_misura}
+
+
+def main():
+    args = sys.argv[1:]
+    forza = "--forza" in args
+    if forza: args.remove("--forza")
+    if not args or args[0] not in PROVE:
+        sys.exit("uso: confronto-prova.py %s [--forza]" % "|".join(PROVE))
+    p = Prova()
+    if not os.path.exists(p.exe):
+        sys.exit("non c'è %s: prima cmd //c '.\\build.bat z-f dev'" % p.exe)
+    aperti = Z["processi"]("z-f-dev.exe")
+    if aperti:
+        sys.exit("z-f-dev aperti (PID %s): dati e messaggi sono in comune; chiudili per PID" % " ".join(map(str, aperti)))
+    if not forza:
+        s = Z["libero_s"]()
+        if s < Z["LIBERO_S"]:
+            sys.exit("il PC è fermo da %.0f s (servono %d): qualcuno lo usa" % (s, Z["LIBERO_S"]))
+    Z["prepara_cartella"]()
+    Z["salva_dati"]()
+    # Partenza pulita: vuoti, non tolti (l'AppData di una sessione di Claude può essere una vista sopra quella vera)
+    os.makedirs(Z["DATI"], exist_ok=True)
+    for n in ("schede.txt", "profili.txt"):
+        with open(os.path.join(Z["DATI"], n), "w", encoding="utf-8", newline="") as t:
+            t.write("")
+    os.makedirs(os.path.dirname(PNG + "-x"), exist_ok=True)
+    ok = False
+    try:
+        ok = PROVE[args[0]](p, args[1:])
+    except Ferma as e:
+        print("fermata:", e)
+    finally:
+        p.chiudi_tutte()
+        Z["rimetti_dati"]()
+    reg = p.righe_registro()
+    if reg:
+        print("registro (%s), righe nuove:" % p.registro)
+        for r in reg: print("  " + r)
+    sys.exit(0 if ok else 1)
+
+
+if __name__ == "__main__":
+    main()

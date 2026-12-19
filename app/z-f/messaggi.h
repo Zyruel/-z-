@@ -5,7 +5,8 @@
 #include "risorse.h" // ID delle risorse (ZF_ICON), in comune con app\z-f\z-f.rc
 
 #define WM_APP_LISTING (WM_APP + 1)
-// WM_APP + 2, 5, 26, 27 e 33: liberi (WM_APP_GPU, WM_APP_ICON, WM_APP_UPDATE, WM_APP_UPDCLEAN e
+#define WM_APP_COMPARE    (WM_APP + 2)  // stato di ogni voce di due cartelle collegate calcolato (compare.cpp): lParam CmpRes*, o nullptr: il confronto si è spento (cmpFixAll)
+// WM_APP + 5, 26, 27 e 33: liberi (WM_APP_GPU, WM_APP_ICON, WM_APP_UPDATE, WM_APP_UPDCLEAN e
 // WM_APP_SETTINGS sono passati al motore, core/base.h)
 #define WM_APP_DIRCHANGED (WM_APP + 3)
 #define WM_APP_DIRMOVED   (WM_APP + 4)

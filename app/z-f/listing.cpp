@@ -46,6 +46,9 @@ struct Listing {
     // almeno uno, l'elenco ha la colonna Destinazione.
     std::vector<uint32_t>   lnk;
     std::vector<LinkTarget> lnkTo;
+    // Il confronto con la cartella collegata (compare.cpp): lo stato di ogni voce, per indice di e (CMP_*).
+    // Vuoto senza confronto o finché non è calcolato; lo scrive solo il thread UI, all'arrivo del risultato
+    std::vector<uint8_t>    cmp;
     const wchar_t* name(const Entry& x) const { return names.data() + x.nameOff; }
     const wchar_t* lowerName(const Entry& x) const { return lower.data() + x.nameOff; }
 };
@@ -53,7 +56,11 @@ ZF_WORK(WM_APP_LISTING, Listing)
 
 // Colonne della lista, anche come campo di ordinamento. I numeri non sono l'ordine sullo schermo
 // (kColOrder, columns.cpp): i primi quattro sono quelli di prima delle colonne nuove.
-enum { COL_NAME = 0, COL_DATE = 1, COL_SIZE = 2, COL_LINK = 3, COL_TYPE = 4, COL_CTIME = 5, COL_ATTR = 6, COL_COUNT = 7 };
+enum { COL_NAME = 0, COL_DATE = 1, COL_SIZE = 2, COL_LINK = 3, COL_TYPE = 4, COL_CTIME = 5, COL_ATTR = 6, COL_STATE = 7, COL_COUNT = 8 };
+
+// Lo stato di una voce nel confronto tra due cartelle collegate (compare.cpp, Listing::cmp). L'ordine è
+// quello dei gruppi e dell'ordinamento per Stato: prima le differenze
+enum : uint8_t { CMP_NONE = 0, CMP_DIFF, CMP_ONLY, CMP_SAME }; // non ancora calcolato, diversa, solo qui, uguale
 
 // Estensione: dopo l'ultimo punto, se non è il primo carattere (".gitignore" non ne ha) né l'ultimo
 static inline uint16_t extOffOf(const wchar_t* name, uint32_t len) {
