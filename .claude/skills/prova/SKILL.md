@@ -206,6 +206,10 @@ altri script di `prove\` (sezione 3) e le voci normali del registro (sezione 6).
   un indirizzo che non risponde; cinque preferiti finti in `%APPDATA%\z-f-dev`). I percorsi di rete
   valgono per tutto l'account: si vedono anche in Explorer e nelle finestre vere di [z]f di
   Zyruel, quindi `togli` appena finita la prova;
+- `rete-avvio.py [--giri N] [--attesa S] [caso …]` (154): il tempo alla finestra con un percorso dato
+  sulla riga di comando (cartella, file, `/select,`, percorso che non c'è, rete che non risponde
+  `\\192.0.2.1\prova`, file su `\\localhost\C$`); ogni caso è un processo `z-f-dev` suo, esito OK
+  sotto 200 ms;
 - `giunzione-prova.py [unità]`: la cartella aperta rinominata o spostata da fuori, in 8 casi (giunzioni
   con `mklink /J` verso una cartella altrove o accanto, cartelle normali, solo maiuscole, dentro una
   giunzione); legge il titolo di z-f-dev ridotta a icona, senza mouse né tastiera. Con una lettera
