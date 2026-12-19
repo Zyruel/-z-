@@ -294,7 +294,7 @@ static void onKey(WPARAM vk, bool alt) {
     switch (cmd) {
     case M_BACK: case M_FWD: case M_UP: case M_EDIT_PATH: case M_GOTO: case M_PREVIEW: case M_PREVIEW_SWAP: case M_SIDEBAR: case M_OPTIONS:
     case M_NEW_WINDOW: case M_TAB_NEW: case M_TAB_CLOSE: case M_FAV_TOGGLE: case M_UNDO: case M_REDO: case M_PANE_KEYS:
-    case M_PROFILE_MENU: case M_SPLIT_RIGHT: case M_SPLIT_DOWN: case M_PAIR: case M_COMPARE: case M_PANE_NEXT: case M_PANE_PREV:
+    case M_PROFILE_MENU: case M_SPLIT_RIGHT: case M_SPLIT_DOWN: case M_PAIR: case M_COMPARE: case M_CMP_TO_RIGHT: case M_CMP_TO_LEFT: case M_PANE_NEXT: case M_PANE_PREV:
     case M_STATS: case M_TAB_NEXT: case M_TAB_PREV: case M_FONT_STEP: case M_FONT_RESET:
         window = true;
         break;

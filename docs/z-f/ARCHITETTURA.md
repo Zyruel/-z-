@@ -2247,6 +2247,25 @@ DESIGN §7, "Confrontare", e §10 per ciò che manca. Dopo `menu.cpp` (usa `colH
     un avviso, `viewApply` e `onListing` usano Dettagli con `cmpHere()`, `viewRemember` salva la
     vista vera (`viewZoomOf` del disco). `cmpOff` e `pairBreak` (`cmpFixAll`) la rimettono da
     `viste.txt`: niente stato in più, niente scritture.
+- **Copia → e Copia ←** (`cmpCopyCommand`, `compare.cpp`; `syncCopyStart`, `runSync`, `fileops.cpp`).
+  - *Il comando:* `M_CMP_TO_RIGHT`/`M_CMP_TO_LEFT` (Ctrl+Alt+→/←, la voce del menu della lista). Il verso
+    segue la posizione dei riquadri (`cmpFirstSide`, `cmpCopyRight`), non quale è attivo. Le righe valgono
+    solo con `cmpRowsValid` nell'ordine dei lati (`pane[0]`, `pane[1]`), mai in quello da→a. Una copia per
+    volta (`g_syncRunning`): il tasto tenuto premuto non ne avvia una seconda sugli stessi file.
+  - *Cosa parte:* le voci selezionate del riquadro di partenza con il loro stato in `Listing::cmp` (le
+    «uguale» si contano e basta). Un lavoro `J_SYNC` su un thread, un solo `FileJob` e una sola voce
+    d'annullamento.
+  - *Sul thread* (`runSync`): per ogni voce rilegge il disco; manca il lato di arrivo → `foRun` di copia
+    (la cartella di arrivo, se non c'è, si crea con `dirsCreate`, e non si toglie con l'annullamento); una
+    diversa → prima la vecchia nel Cestino con `foRun(FK_RECYCLE, …, quiet)` (senza la conferma della
+    shell, `CMP_COPY_RECYCLES_OLD`), poi la copia, con la coppia `IK_RECYCLED`/`IK_CREATED`; cartella o
+    file contro nome di altro tipo: saltato con un avviso; cartella da tutte e due le parti: saltata
+    (`CMP_COPY_MERGES_DIRS`).
+  - *Annulla e ripeti:* `runInvert` lavora in due fasi (prima gli `IK_CREATED`/`IK_RESTORED`, poi gli
+    altri), così una coppia sullo stesso percorso si disfa e si rifà in ordine. Senza Cestino
+    (`binless`) la vecchia non si recupera e l'avviso lo dice.
+  - *Fine:* `onFileJob` dà `syncNotice` e, se l'arrivo non si aggiorna da sé (`missing`, niente
+    osservatore, percorso lento), `requestRefresh()` del riquadro di arrivo.
   - **Le righe vuote.** `drawListItems` (`render.cpp`), in Dettagli con la mappa e la colonna Stato
     larga, scrive «manca» (`kCmpMissText`, `columns.cpp`) in `C_FAINT` nella colonna Stato dei posti
     senza voce che stanno nella finestra (`tableSlotsInSpan`, `tableSlotItem` < 0, `tableSlotAlong`):
@@ -3642,6 +3661,10 @@ di comando.
   Ripeti li ricrea vuoti. Una cartella riempita va nel Cestino, un file scritto dopo non si tocca.
   La creazione e la rinomina partita da sola subito dopo sono una voce sola (`renameMerge`), non una
   rinomina chiesta più tardi né confermata dopo essere passati a un'altra app con la casella aperta.
+- **Copia sulle differenze del confronto** (`J_SYNC`, `runSync`): sostituisce una versione diversa dopo aver
+  messo la vecchia nel Cestino con `foRun(FK_RECYCLE, …, quiet)` (senza la conferma della shell); la coppia
+  vecchia/nuova è una sola voce d'annullamento, e `runInvert` la disfa e la rifà in due fasi. Dettagli in
+  "Confronto di due riquadri collegati".
 - **Prima di toccare un elemento** il thread controlla il disco: se l'elemento non c'è più, se il
   suo posto è occupato, se la cartella è sparita, se una copia è stata modificata dopo o aveva
   sostituito un file, lo salta e lo dice; non sostituisce mai niente. Se il motivo può passare

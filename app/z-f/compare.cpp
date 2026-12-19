@@ -669,3 +669,73 @@ static void cmpCommand() {
     cmpStart();
     A.dirty = true;
 }
+
+// --- Copia → e Copia ← (DESIGN §10, "Azioni") ---------------------------------------------------------------
+
+// Il lato (0 o 1) del riquadro che sta a sinistra, o in alto se i due stanno uno sull'altro: il verso delle frecce
+// (vertical, se c'è: i due riquadri stanno uno sull'altro)
+static int cmpFirstSide(bool* vertical = nullptr) {
+    if (vertical) *vertical = false;
+    int ka = paneIndex(A.pair.pane[0]), kb = paneIndex(A.pair.pane[1]);
+    if (ka < 0 || kb < 0) return 0;
+    const PaneState& a = paneSt(ka);
+    const PaneState& b = paneSt(kb);
+    if (std::fabs(a.paneX - b.paneX) > 1.f) return a.paneX < b.paneX ? 0 : 1;
+    if (vertical) *vertical = true;
+    return a.paneY <= b.paneY ? 0 : 1;
+}
+
+// Il riquadro di App è il primo dei due (sinistra o alto): la sua copia va "a destra" (la voce del menu della lista)
+static bool cmpCopyRight() { return pairSideOf(pairHereId()) == cmpFirstSide(); }
+
+// M_CMP_TO_RIGHT (right) e M_CMP_TO_LEFT, Ctrl+Alt+→ e ←: le voci selezionate del riquadro di partenza vanno nella
+// cartella dell'altro, a prescindere da quale dei due è attivo. Quelle "uguali" non si toccano; una "solo qui" va
+// nella riga vuota di fronte; una "diversa" sostituisce quella di fronte (runSync: prima nel Cestino, senza
+// finestre). La copia è un lavoro dei file (foRun, annullabile) e le righe si aggiornano con la rilettura
+static void cmpCopyCommand(bool right) {
+    if (g_inPane) { g_paneAfter.push_back([right] { cmpCopyCommand(right); }); return; } // App è l'anteprima (PaneScope): all'uscita
+    if (g_paneOther) return;
+    if (!A.pair.on || !A.pair.compare) {
+        notice(A.pair.on ? L"Copia → e Copia ← valgono col confronto acceso: " + shortcutsOf(M_COMPARE)
+                         : L"Copia → e Copia ← valgono con due riquadri collegati e il confronto acceso: " + shortcutsOf(M_PAIR) + L", poi " + shortcutsOf(M_COMPARE), true);
+        return;
+    }
+    if (g_syncRunning) { notice(L"Una copia del confronto è ancora in corso", true); return; } // anche il tasto tenuto premuto
+    bool vertical = false;
+    int first = cmpFirstSide(&vertical);
+    int from = right ? first : 1 - first, to = 1 - from;
+    int kf = paneIndex(A.pair.pane[from]), kt = paneIndex(A.pair.pane[to]);
+    if (kf < 0 || kt < 0) return;
+    const wchar_t* fromName = from == first ? (vertical ? L"di sopra" : L"di sinistra") : (vertical ? L"di sotto" : L"di destra");
+    const Listing* src = paneSt(kf).cur;
+    const Listing* dst = paneSt(kt).cur;
+    // cmpRowsValid vuole i due riquadri nell'ordine dei lati (pane[0], pane[1]), non di partenza e arrivo
+    if (!src || !dst || paneSt(kf).loading || paneSt(kt).loading || !cmpRowsValid(paneIndex(A.pair.pane[0]), paneIndex(A.pair.pane[1])) ||
+        src->cmp.size() != src->e.size()) {
+        notice(L"Il confronto si sta rifacendo: riprova tra un momento", true);
+        return;
+    }
+    if (src->isDrives || dst->isDrives || dst->path.empty() || src->zipLen || dst->zipLen) {
+        notice(L"Copia → e Copia ← valgono tra due cartelle, non in Questo PC né dentro un archivio", true);
+        return;
+    }
+    std::vector<SyncItem> items;
+    int same = 0;
+    {
+        PaneOn on(kf); // la selezione è del riquadro di partenza; il cursore senza selezione non vale (anche l'altro riquadro ne ha uno)
+        for (uint32_t ei : A.view) {
+            if (!A.selFlags[ei]) continue;
+            const Entry& x = src->e[ei];
+            bool dir = (x.attr & FILE_ATTRIBUTE_DIRECTORY) != 0;
+            uint8_t st = src->cmp[ei];
+            if (st == CMP_SAME && !dir) { same++; continue; } // già uguale: non c'è niente da fare
+            items.push_back(SyncItem{ joinPath(src->path, src->name(x)), st });
+        }
+    }
+    if (items.empty()) {
+        notice(same ? (same == 1 ? L"Niente da copiare: già uguale" : L"Niente da copiare: già uguali")
+                    : std::wstring(L"Niente di selezionato nel riquadro ") + fromName, true);
+        return;
+    }
+    syncCopyStart(std::move(items), same, dst->path, tabTitleFor(dst->path), A.pair.pane[from], A.pair.pane[to]);
+}

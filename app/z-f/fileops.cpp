@@ -372,14 +372,19 @@ static DWORD recycleFlags() {
 }
 
 // Esegue le operazioni (tutte dello stesso tipo) e restituisce l'esito di ogni elemento. Sul thread.
-static std::vector<FoOut> foRun(HWND hwnd, int kind, const std::vector<FoItem>& items, HRESULT& hr, bool& aborted) {
+// quiet (solo FK_RECYCLE): senza la conferma del Cestino, che la shell chiede a ogni file; serve a chi
+// sostituisce un file per scelta dell'utente (la copia del confronto, runSync): una finestra a ogni
+// sostituzione sarebbe un'interruzione, e senza Cestino (rete) il file va via per sempre, come in ogni
+// sostituzione, e l'esito lo dice (FoOut::path vuoto)
+static std::vector<FoOut> foRun(HWND hwnd, int kind, const std::vector<FoItem>& items, HRESULT& hr, bool& aborted, bool quiet = false) {
     std::vector<FoOut> out(items.size());
     hr = E_FAIL;
     aborted = false;
     IFileOperation* fo = nullptr;
     if (FAILED(CoCreateInstance(CLSID_FileOperation, nullptr, CLSCTX_ALL, IID_PPV_ARGS(&fo)))) return out;
     fo->SetOwnerWindow(hwnd);
-    fo->SetOperationFlags(kind == FK_RECYCLE ? recycleFlags() : FOF_ALLOWUNDO | FOF_NOCONFIRMMKDIR);
+    fo->SetOperationFlags(kind == FK_RECYCLE ? (quiet ? FOF_ALLOWUNDO | FOFX_RECYCLEONDELETE | FOF_NOCONFIRMATION : recycleFlags())
+                                             : FOF_ALLOWUNDO | FOF_NOCONFIRMMKDIR);
     OpSink* sink = new OpSink(items.size());
     std::unordered_map<std::wstring, IShellItem*> dirs;
     int queued = 0;
@@ -428,7 +433,7 @@ static std::vector<FoOut> foRun(HWND hwnd, int kind, const std::vector<FoItem>& 
 }
 
 // --- lavori sul thread ---------------------------------------------------------------------
-enum { J_COPY, J_MOVE, J_PASTE, J_RECYCLE, J_INVERT };
+enum { J_COPY, J_MOVE, J_PASTE, J_RECYCLE, J_INVERT, J_SYNC };
 struct FileJob {
     HWND hwnd = nullptr;
     uint32_t pane = 0;              // il riquadro che l'ha chiesto (paneActiveId): l'esito e gli avvisi vanno lì
@@ -451,6 +456,11 @@ struct FileJob {
     double namesMs = 0;             // copia nella stessa cartella: tempo dei nomi liberi (copyFreeName)
     int named = 0;                  // e quanti
     uint32_t pushMark = 0;          // J_INVERT: UH.pushes alla partenza
+    std::vector<SyncItem> sync;     // J_SYNC: le voci da copiare in dest
+    int syncSame = 0;               // J_SYNC: le voci già uguali, non portate al lavoro (per l'avviso)
+    uint32_t destPane = 0;          // J_SYNC: il riquadro della cartella di destinazione
+    int replaced = 0, binless = 0;  // J_SYNC: quelle sostituite, e tra queste le eliminate per sempre (senza Cestino)
+    bool made = false;              // J_SYNC: la cartella di destinazione mancava e l'ha creata la copia
     double ms = 0;
 };
 ZF_WORK(WM_APP_FILEOP, FileJob)
@@ -586,6 +596,153 @@ static void runRecycle(FileJob* j) {
     }
 }
 
+// Le due scelte di Copia → e Copia ← del confronto (DESIGN §10, "Proposta"), in un posto solo per cambiarle:
+// - true: una voce "diversa" sostituisce quella di fronte dopo averla messa nel Cestino, senza una finestra
+//   della shell, e la copia si annulla anche con le sostituzioni (la vecchia torna). false: la sostituzione la
+//   chiede la shell come per ogni copia (Sostituisci, Salta, Mantieni entrambi) e non si annulla
+// - true: una cartella che c'è dalle due parti si unisce (la shell chiede i conflitti file per file). false: si
+//   salta, come una voce uguale: il suo contenuto lo guarderà il confronto delle cartelle con differenze
+constexpr bool CMP_COPY_RECYCLES_OLD = true;
+constexpr bool CMP_COPY_MERGES_DIRS = false;
+
+// Crea la cartella e le sue madri che mancano (la copia del confronto verso una cartella che non c'è ancora:
+// il riquadro di fronte mostra "manca"). Sul thread
+static bool dirsCreate(const std::wstring& p) {
+    if (p.size() < 3 || pathExists(p)) return pathExists(p);
+    std::wstring up = parentPath(p);
+    if (up.size() < p.size() && !dirsCreate(up)) return false;
+    return CreateDirectoryW(longPath(p).c_str(), nullptr) || GetLastError() == ERROR_ALREADY_EXISTS;
+}
+
+// Copia → e Copia ← del confronto: le voci in j->sync vanno in j->dest. Una "solo qui" va nella riga vuota di
+// fronte, una cartella con tutto il suo contenuto; un file "diverso" prende il posto di quello di fronte, che
+// prima va nel Cestino (CMP_COPY_RECYCLES_OLD): l'operazione ha allora per ogni sostituzione due voci, la
+// vecchia nel Cestino (IK_RECYCLED) e la nuova (IK_CREATED) allo stesso percorso, e runInvert le annulla in
+// coppia. Niente conferme nostre né nomi nuovi: quello che non si può fare (un file di fronte a una cartella con
+// lo stesso nome, un nome comparso intanto) si salta e si dice. La data di modifica la conserva la copia della
+// shell: per questo, dopo, le due voci risultano uguali
+static void runSync(FileJob* j) {
+    j->op.what = UW_COPY;
+    std::vector<FoItem> recycles, copies;
+    std::vector<char> over;      // per ogni copia: sostituisce una voce che c'è, senza averla messa nel Cestino
+    std::vector<char> binned;    // per ogni copia: 1 la vecchia è nel Cestino (si annulla con la nuova), 2 eliminata per sempre
+    std::vector<size_t> recycleOf; // per ogni sostituzione nel Cestino, la sua copia
+    auto fail = [&](const wchar_t* leaf, const wchar_t* why) { j->fails.push_back(std::wstring(leaf) + why); };
+    for (const SyncItem& s : j->sync) {
+        const wchar_t* leaf = leafOf(s.src);
+        std::wstring to = joinPath(j->dest, leaf);
+        DWORD sa = GetFileAttributesW(longPath(s.src).c_str()), ta = GetFileAttributesW(longPath(to).c_str());
+        if (sa == INVALID_FILE_ATTRIBUTES) { fail(leaf, L" non esiste più"); continue; }
+        bool sDir = (sa & FILE_ATTRIBUTE_DIRECTORY) != 0;
+        if (ta == INVALID_FILE_ATTRIBUTES) {
+            DWORD e = GetLastError(); // accesso negato o rete caduta non è "non c'è": la shell chiederebbe un conflitto
+            if (e != ERROR_FILE_NOT_FOUND && e != ERROR_PATH_NOT_FOUND) { fail(leaf, L": di fronte non si può leggere"); continue; }
+            // di fronte non c'è: la copia crea
+            copies.push_back(FoItem{ s.src, j->dest, L"" });
+            over.push_back(0);
+            continue;
+        }
+        bool tDir = (ta & FILE_ATTRIBUTE_DIRECTORY) != 0;
+        if (sDir != tDir) { // un file e una cartella con lo stesso nome non stanno insieme: niente nomi nuovi, niente finestre
+            fail(leaf, tDir ? L": di fronte c'è una cartella con lo stesso nome" : L": di fronte c'è un file con lo stesso nome");
+            continue;
+        }
+        if (sDir) {
+            if (!CMP_COPY_MERGES_DIRS) { j->syncSame++; continue; }
+            copies.push_back(FoItem{ s.src, j->dest, L"" });
+            over.push_back(1);
+            continue;
+        }
+        if (s.state != CMP_DIFF) { fail(leaf, L": di fronte c'è già un file con lo stesso nome"); continue; } // comparso dopo il confronto
+        { // il disco com'è ora: se intanto è diventato uguale (la stessa copia due volte) non si sostituisce niente
+            uint64_t ss = 0, sm = 0, ts = 0, tm = 0;
+            bool d1 = false, d2 = false;
+            if (statPath(s.src, ss, sm, d1) && statPath(to, ts, tm, d2) && ss == ts && (sm > tm ? sm - tm : tm - sm) <= ui::CMP_MTIME_TOL) {
+                j->syncSame++;
+                continue;
+            }
+        }
+        copies.push_back(FoItem{ s.src, j->dest, L"" });
+        if (CMP_COPY_RECYCLES_OLD) {
+            over.push_back(0);
+            recycleOf.push_back(copies.size() - 1);
+            recycles.push_back(FoItem{ to, L"", L"" });
+        } else {
+            over.push_back(1);
+        }
+    }
+    j->asked = (int)copies.size();
+    if (copies.empty()) return;
+    binned.assign(copies.size(), 0);
+    // La cartella di destinazione "manca": la crea la prima copia utile, non prima (niente cartella vuota se le
+    // voci erano tutte sparite o già uguali). L'annullamento non la toglie: potrebbe contenere altro
+    if (!pathExists(j->dest)) {
+        if (!dirsCreate(j->dest)) { fail(leafOf(j->dest), L": la cartella non si può creare"); return; }
+        j->made = true;
+    }
+    std::vector<char> skip(copies.size(), 0);
+    int recycledN = 0; // le vecchie già nel Cestino: se la copia si interrompe restano lì, e l'avviso lo dice
+    if (!recycles.empty()) {
+        std::vector<FoOut> out = foRun(j->hwnd, FK_RECYCLE, recycles, j->hr, j->aborted, true);
+        for (size_t k = 0; k < recycles.size(); k++) {
+            size_t ci = recycleOf[k];
+            if (!out[k].done) { // file in uso, permessi, annullato: quel file non si sostituisce
+                skip[ci] = 1;
+                if (!j->aborted) fail(leafOf(recycles[k].path), L": non sostituito");
+                continue;
+            }
+            recycledN++;
+            if (out[k].path.empty()) { over[ci] = 1; binned[ci] = 2; continue; } // senza Cestino (rete): sostituito per sempre, non si annulla
+            binned[ci] = 1;
+            UndoItem it;
+            it.kind = IK_RECYCLED;
+            it.a = recycles[k].path;
+            it.b = out[k].path;
+            j->op.items.push_back(std::move(it));
+        }
+    }
+    std::vector<FoItem> go;
+    std::vector<size_t> goIdx;
+    for (size_t i = 0; i < copies.size(); i++)
+        if (!skip[i]) { go.push_back(copies[i]); goIdx.push_back(i); }
+    if (j->aborted || go.empty()) {
+        // Annullato nella shell dopo aver mandato delle vecchie nel Cestino: senza la nuova, e senza un avviso,
+        // la cartella sembrerebbe aver perso quei file. Ctrl+Z li rimette
+        if (j->aborted && recycledN > 0)
+            j->fails.push_back(L"copia interrotta: " + std::to_wstring(recycledN) + (recycledN == 1 ? L" vecchia nel Cestino" : L" vecchie nel Cestino") + L", Ctrl+Z le rimette");
+        return;
+    }
+    bool aborted = false;
+    std::vector<FoOut> out = foRun(j->hwnd, FK_COPY, go, j->hr, aborted);
+    j->aborted = aborted;
+    int lostBin = 0; // annullato nella shell a metà: le vecchie già nel Cestino senza la nuova
+    for (size_t k = 0; k < go.size(); k++) {
+        size_t ci = goIdx[k];
+        if (!out[k].done) {
+            if (aborted) { if (binned[ci]) lostBin++; continue; }
+            // La vecchia era già stata tolta: si dice dov'è (nel Cestino, o per sempre se non c'era)
+            fail(leafOf(go[k].path), binned[ci] == 1 ? L": non copiato, la vecchia è nel Cestino" : binned[ci] == 2 ? L": non copiato, la vecchia è stata eliminata" : L": non copiato");
+            continue;
+        }
+        j->done++;
+        UndoItem it;
+        it.kind = IK_CREATED;
+        it.b = out[k].path;
+        bool dir = false;
+        statPath(it.b, it.size, it.mtime, dir);
+        if (dir) it.flags |= IF_DIR;
+        if (over[ci]) { // sostituito o unito senza il Cestino: la shell non rimette a posto, e l'annullamento lo rifiuta
+            it.flags |= IF_REPLACED;
+            if (!dir) { j->replaced++; j->binless++; }
+        } else if (binned[ci] == 1) {
+            j->replaced++;
+        }
+        j->op.items.push_back(std::move(it));
+    }
+    if (lostBin > 0)
+        j->fails.push_back(L"copia interrotta: " + std::to_wstring(lostBin) + (lostBin == 1 ? L" vecchia" : L" vecchie") + L" nel Cestino, Ctrl+Z " + (lostBin == 1 ? L"la rimette" : L"le rimette"));
+}
+
 // Incolla: gli appunti si leggono qui, perché il proprietario (Explorer, un'altra app) può tardare
 static void runPaste(FileJob* j) {
     DWORD seq = GetClipboardSequenceNumber();
@@ -650,7 +807,15 @@ static void runInvert(FileJob* j) {
     std::vector<FoItem> moves, recycles;
     std::vector<int> moveRestore; // per ogni spostamento con la shell: 1 se è un ripristino dal Cestino
     std::vector<const UndoItem*> moveSrc, recycleSrc; // l'elemento d'origine, da tenere se la shell non ce la fa
+    // Due passaggi: prima si tolgono le voci create o ripristinate (nel Cestino), poi si rimettono quelle
+    // spostate, nel Cestino o da ricreare. Una sostituzione ha le due voci allo stesso percorso (la vecchia nel
+    // Cestino, la nuova creata: Copia → del confronto, runSync) e la vecchia può tornare solo dopo che la nuova
+    // se n'è andata; per le altre operazioni l'ordine non conta
+    HRESULT hr;
+    bool aborted;
+    for (int phase = 0; phase < 2; phase++) {
     for (const UndoItem& it : in.items) {
+        if ((it.kind == IK_CREATED || it.kind == IK_RESTORED) != (phase == 0)) continue;
         switch (it.kind) {
         case IK_MOVED:
         case IK_RECYCLED: {
@@ -660,7 +825,15 @@ static void runInvert(FileJob* j) {
                 fail(std::wstring(leafOf(it.b)) + L" era stata unita a una cartella che c'era già");
                 break;
             }
-            if (!placeFree(it.a)) break;
+            if (!placeFree(it.a)) {
+                // La nuova copia di una sostituzione non è stata tolta per un motivo che può passare (file in
+                // uso): resta da annullare, e la vecchia con lei, o al secondo Ctrl+Z la cartella resterebbe senza
+                if (restore)
+                    for (const UndoItem& h : j->left.items)
+                        // (annullando è la nuova rimasta, IK_CREATED; ripetendo è la vecchia, IK_RESTORED)
+                    if ((h.kind == IK_CREATED || h.kind == IK_RESTORED) && _wcsicmp(h.b.c_str(), it.a.c_str()) == 0) { keep(it); break; }
+                break;
+            }
             // Sullo stesso volume è un cambio di nome: immediato e senza sostituire niente.
             // Altrimenti (o se serve un permesso, o un file è in uso) lo fa la shell, con le sue finestre.
             if (MoveFileExW(longPath(it.b).c_str(), longPath(it.a).c_str(), 0)) {
@@ -736,8 +909,20 @@ static void runInvert(FileJob* j) {
         }
         }
     }
-    HRESULT hr;
-    bool aborted;
+    if (phase == 0 && !recycles.empty()) {
+        std::vector<FoOut> out = foRun(j->hwnd, FK_RECYCLE, recycles, hr, aborted);
+        for (size_t k = 0; k < recycles.size(); k++) {
+            if (!out[k].done) { fail(std::wstring(leafOf(recycles[k].path)) + (aborted ? L": interrotto" : L": non eliminato")); keep(*recycleSrc[k]); continue; }
+            j->done++;
+            if (out[k].path.empty()) continue; // senza Cestino: eliminato per sempre, non si ripete
+            UndoItem r;
+            r.kind = IK_RECYCLED;
+            r.a = recycles[k].path;
+            r.b = out[k].path;
+            j->op.items.push_back(std::move(r));
+        }
+    }
+    } // i due passaggi
     if (!moves.empty()) {
         std::vector<FoOut> out = foRun(j->hwnd, FK_MOVE, moves, hr, aborted);
         for (size_t k = 0; k < moves.size(); k++) {
@@ -757,19 +942,6 @@ static void runInvert(FileJob* j) {
             j->op.items.push_back(std::move(r));
         }
     }
-    if (!recycles.empty()) {
-        std::vector<FoOut> out = foRun(j->hwnd, FK_RECYCLE, recycles, hr, aborted);
-        for (size_t k = 0; k < recycles.size(); k++) {
-            if (!out[k].done) { fail(std::wstring(leafOf(recycles[k].path)) + (aborted ? L": interrotto" : L": non eliminato")); keep(*recycleSrc[k]); continue; }
-            j->done++;
-            if (out[k].path.empty()) continue; // senza Cestino: eliminato per sempre, non si ripete
-            UndoItem r;
-            r.kind = IK_RECYCLED;
-            r.a = recycles[k].path;
-            r.b = out[k].path;
-            j->op.items.push_back(std::move(r));
-        }
-    }
 }
 
 static void fileJobRun(std::unique_ptr<FileJob> own) {
@@ -782,6 +954,7 @@ static void fileJobRun(std::unique_ptr<FileJob> own) {
     case J_PASTE:   runPaste(j); break;
     case J_RECYCLE: runRecycle(j); break;
     case J_INVERT:  runInvert(j); break;
+    case J_SYNC:    runSync(j); break;
     }
     if (SUCCEEDED(ci)) OleUninitialize();
     j->ms = nowMs() - t0;
@@ -795,7 +968,8 @@ static const wchar_t* const kUndoNoun[UW_COUNT] = { L"lo spostamento", L"la copi
 // L'avviso di un lavoro che non parte: che cosa e dove (DESIGN §7, "Avvisi"), come dicono gli esiti
 static std::wstring fileJobFailText(const FileJob* j) {
     switch (j->kind) {
-    case J_COPY:  return L"Impossibile copiare in " + j->destName;
+    case J_COPY:
+    case J_SYNC:  return L"Impossibile copiare in " + j->destName;
     case J_MOVE:  return L"Impossibile spostare in " + j->destName;
     case J_PASTE: return L"Impossibile incollare in " + j->destName;
     case J_RECYCLE:
@@ -864,6 +1038,29 @@ static bool fileTransfer(bool move, const std::vector<std::wstring>& src, const 
     j->notify = notify;
     if (!move) j->selMark = selMark(dest);
     return fileJobStart(j);
+}
+
+// Copia → e Copia ← del confronto (compare.cpp, DESIGN §10): items in dir, la cartella dell'altro riquadro
+// (destName: il suo nome per l'avviso, destPane il suo riquadro, che alla fine si rilegge se l'osservatore non
+// basta); same: le voci già uguali che chi chiama non ha portato; pane: il riquadro che l'ha chiesto, dove va
+// l'avviso. Non partito: false
+// Una copia del confronto alla volta per finestra (il tasto tenuto premuto la ripeterebbe); ogni finestra ha il suo
+// thread UI, quindi il contatore è suo
+static thread_local int g_syncRunning = 0;
+static bool syncCopyStart(std::vector<SyncItem> items, int same, const std::wstring& dir, const std::wstring& destName,
+                          uint32_t pane, uint32_t destPane) {
+    if (!oleReady()) { notice(L"Impossibile copiare in " + destName, false); return false; }
+    auto j = std::make_unique<FileJob>();
+    j->pane = pane;
+    j->destPane = destPane;
+    j->kind = J_SYNC;
+    j->sync = std::move(items);
+    j->syncSame = same;
+    j->dest = dir;
+    j->destName = destName;
+    if (!fileJobStart(j)) return false;
+    g_syncRunning++;
+    return true;
 }
 
 // Ctrl+V, Incolla: i file degli appunti nella cartella aperta, o in dest ("Incolla" su una cartella
@@ -940,6 +1137,44 @@ static void transferNotice(DWORD fx, bool ok, bool cancelled, bool notify, int d
     if (b[0]) notice(b, ok);
 }
 
+// Esito di Copia → o Copia ←: quello che è arrivato, le sostituzioni (e se non si annullano), quello che è
+// già uguale e quello che non si è potuto fare. Niente se l'utente ha annullato nella shell e non c'è altro
+static void syncNotice(const FileJob* j) {
+    std::wstring t;
+    if (j->done > 0) {
+        t = (j->done == 1 ? std::wstring(L"1 elemento copiato in ") : std::to_wstring(j->done) + L" elementi copiati in ") + j->destName;
+        if (j->replaced > 0) {
+            t += L" (" + std::to_wstring(j->replaced) + (j->replaced == 1 ? L" sostituito" : L" sostituiti");
+            if (j->binless > 0) t += L", " + std::to_wstring(j->binless) + L" senza Cestino: non si annulla";
+            t += L")";
+        }
+    }
+    if (j->syncSame > 0) {
+        std::wstring same = std::to_wstring(j->syncSame) + (j->syncSame == 1 ? L" già uguale" : L" già uguali");
+        t += t.empty() ? L"Niente da copiare: " + same : L"; " + same;
+    }
+    if (!j->fails.empty()) {
+        t += (t.empty() ? L"" : L"; ") + j->fails[0];
+        if (j->fails.size() > 1) t += L" (e altri " + std::to_wstring(j->fails.size() - 1) + L")";
+    }
+    if (t.empty()) {
+        if (!j->aborted && !hrCancelled(j->hr) && j->done == 0 && j->asked > 0) t = j->destName.empty() ? L"Nessun elemento copiato" : L"Nessun elemento copiato in " + j->destName;
+        else return;
+    }
+    notice(t, j->fails.empty()); // anche una copia riuscita in parte è un errore: ciò che non si è potuto fare lo dice
+}
+
+// Le sostituzioni di un'operazione: coppie "la vecchia nel Cestino, la nuova allo stesso percorso" (runSync, e
+// il loro risultato dopo un annullamento). Per l'avviso, che non le conta due volte
+static int swapCount(const UndoOp& op) {
+    std::unordered_set<std::wstring> binned;
+    for (const UndoItem& it : op.items) if (it.kind == IK_RECYCLED) binned.insert(pathKey(it.a));
+    int n = 0;
+    for (const UndoItem& it : op.items)
+        if ((it.kind == IK_RESTORED || it.kind == IK_CREATED) && binned.count(pathKey(it.b))) n++;
+    return n;
+}
+
 // Esito di un annullamento o di una ripetizione: cosa è stato fatto, dove, e cosa no
 static void invertNotice(const FileJob* j) {
     static const bool fem[UW_COUNT] = { false, true, true, true, true, false, true };
@@ -966,6 +1201,22 @@ static void invertNotice(const FileJob* j) {
     bool gone = first && (first->kind == IK_RMDIR || first->kind == IK_RECYCLED); // a: dov'era
     std::wstring name = first ? std::wstring(leafOf(gone ? first->a : first->b)) : L"";
     std::wstring where = first ? tabTitleFor(parentPath(gone ? first->a : first->b)) : L""; // dov'è, o dov'era
+    // Una copia del confronto che aveva sostituito dei file: la versione di prima è tornata (annullando) o
+    // quella nuova (ripetendo). Le sostituzioni valgono una voce, non due; il resto dell'operazione le segue
+    if (int sw = w == UW_COPY ? swapCount(j->op) : 0) {
+        int others = j->done - 2 * sw; // le voci senza sostituzione (la copia di una "solo qui")
+        std::wstring nm;
+        for (const UndoItem& it : j->op.items) if (it.kind == IK_RESTORED) { nm = leafOf(it.b); break; }
+        std::wstring t = head;
+        if (sw == 1 && others <= 0) t += L" di " + nm + (j->redo ? L": versione nuova rimessa" : L": versione di prima rimessa");
+        else { // corto: nella barra di un riquadro stretto il resto si taglia
+            std::wstring s = std::to_wstring(sw) + (j->redo ? (sw == 1 ? L" sostituito" : L" sostituiti") : (sw == 1 ? L" ripristinato" : L" ripristinati"));
+            std::wstring o = others > 0 ? std::to_wstring(others) + (j->redo ? (others == 1 ? L" copiato, " : L" copiati, ") : (others == 1 ? L" tolto, " : L" tolti, ")) : std::wstring();
+            t += L": " + o + s;
+        }
+        notice(t, true);
+        return;
+    }
     int n = j->done;
     bool inBin = n == (int)j->op.items.size(); // senza Cestino (rete) l'eliminazione è definitiva
     for (const UndoItem& it : j->op.items) if (it.kind != IK_RECYCLED) inBin = false;
@@ -1175,7 +1426,16 @@ static void onFileJob(FileJob* j) {
     } else {
         UH.running--;
         A.fileOpMs = j->ms;
-        if (j->kind != J_RECYCLE) {
+        if (j->kind == J_SYNC) {
+            g_syncRunning--;
+            syncNotice(j);
+            // Il riquadro di fronte si riempie da sé con l'osservatore (in locale); dove non c'è (rete) o la
+            // cartella mancava e l'ha creata la copia, si rilegge qui, e il confronto si rifà all'arrivo
+            if (int kd = paneIndex(j->destPane); kd >= 0 && (j->done > 0 || j->made)) {
+                PaneOn d(kd);
+                if (A.cur && !A.cur->isDrives && !g_inPane && (A.cur->missing || !A.watching || slowPath(A.cur->path))) requestRefresh();
+            }
+        } else if (j->kind != J_RECYCLE) {
             DWORD fx = (j->kind == J_MOVE || (j->kind == J_PASTE && j->move)) ? DROPEFFECT_MOVE : DROPEFFECT_COPY;
             bool ok = j->done > 0 || (SUCCEEDED(j->hr) && j->asked > 0);
             // La destinazione non si vede (un rilascio altrove, o nel frattempo si è cambiata cartella).

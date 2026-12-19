@@ -14,6 +14,30 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
 
 ## Da decidere
 
+- [ ] **Copia → e Copia ←: sei scelte prese al posto di Zyruel** (prompt 147, 19/12; tutte *Proposta*, scritte
+  in `docs/z-f/DESIGN.md` §10; ognuna si cambia in un punto). Il motivo è di Claude, non confermato.
+  1. *Una «diversa» sostituisce senza chiedere, dopo aver messo la vecchia nel Cestino* (`CMP_COPY_RECYCLES_OLD`,
+     `fileops.cpp`). Motivo: il comando è esplicito, niente finestre (principio 6), Ctrl+Z rimette la vecchia.
+     Non scelte: (a) lasciar fare alla shell con la sua finestra «Sostituisci o salta» come la copia di oggi (la
+     sostituzione non si annulla: `IF_REPLACED`); (b) una conferma sul posto nostra (`confirmSet`, ma per N file
+     è una domanda sola prima di partire, e con le «solo qui» insieme diventa un doppio gesto).
+  2. *La data di modifica si conserva* (la copia della shell lo fa da sé). Motivo: la riga torna «uguale».
+     Non scelta: data di adesso (la riga resterebbe «diversa» per la data).
+  3. *Il doppio clic su un file diverso apre il file del lato cliccato* (come oggi). Non scelta: aprire i due
+     file in un programma di confronto esterno (già in `idee.md`).
+  4. *Una cartella che c'è da tutte e due le parti si salta* (`CMP_COPY_MERGES_DIRS`). Motivo: è «uguale» per nome e
+     l'unione farebbe chiedere alla shell i conflitti file per file; il contenuto è del confronto delle cartelle.
+     Non scelta: unire come fa la copia di oggi (e l'annullamento rifiuta le unioni: `IF_REPLACED`).
+  5. *Il verso delle frecce è la posizione dei riquadri* (sinistra → destra, sopra → sotto), la selezione è quella del
+     riquadro di partenza, qualunque sia attivo. Non scelta: «→ = dal riquadro attivo all'altro, ← = dall'altro
+     all'attivo», che cambia verso a ogni cambio di riquadro attivo.
+  6. *Dove il Cestino non c'è (rete, o un file troppo grande per lui) la vecchia si elimina per sempre, senza la
+     conferma della shell* (`foRun` con `quiet`, `FOF_NOCONFIRMATION`; l'avviso dice «senza Cestino: non si
+     annulla» e Ctrl+Z rifiuta la sostituzione). Motivo: niente finestre (principio 6). Rischio: se la copia
+     fallisce subito dopo (disco pieno, origine in uso) la vecchia è persa, e l'avviso lo dice solo a cose fatte.
+     Non scelta: lasciare la sostituzione alla shell (`over = 1`, niente eliminazione prima) sui volumi senza
+     Cestino, con la sua finestra «Sostituisci» e senza annullamento.
+  Resta fuori e va in `idee.md` solo se Zyruel lo vuole: eliminare dal lato «solo qui».
 - [ ] **`sidebarLayout` rifà l'hover di ⚙ da un punto che può essere vecchio, con un menu aperto** (`/code-review`
   del prompt 150, nit; il limite è scritto nel commento di `sidebarLayout`; guardato nel 152). `Sidebar::optsX`/
   `optsY` si aggiornano solo quando l'app chiama `sidebarOptionsHover`; con un menu, le opzioni o «Vai a»
@@ -98,6 +122,18 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
   trova la finestra.
 
 ## Da correggere
+
+- [ ] **Copia → e Copia ←: piccole cose rimaste dal controllo del 147** (19/12, nessuna cambia l'esito dei file).
+  (1) La cartella di arrivo che mancava e che la copia ha creato resta dopo Ctrl+Z (vuota): non è nell'operazione
+  d'annullamento (`runSync`, `dirsCreate`), perché potrebbe aver preso altro; ARCHITETTURA lo dice. Registrarla
+  come `IF_EMPTYOK` la toglierebbe se vuota, ma serve il caso «la creò la copia» anche per la ripetizione.
+  (2) Se tutte le voci selezionate sono cartelle già dalle due parti, parte lo stesso un lavoro con un thread per
+  dire «già uguali» (`syncCopyStart`): il thread UI non può controllare il disco, quindi l'avviso viene dopo.
+  (3) Negli avvisi dei riquadri stretti il testo si taglia («Niente da co…»): la barra del riquadro è corta, la
+  durata è quella di sempre (2,5 s); si vede intero solo a riquadri larghi.
+  (4) Con due riquadri uno sopra l'altro la voce del menu dice «Copia → nell'altro riquadro» ma l'altro è sotto:
+  coerente con la scelta di DESIGN §10 (le frecce valgono anche in verticale), ma si potrebbe togliere la freccia
+  dall'etichetta lasciandola nella scorciatoia.
 
 - [ ] **`DD.deferRow` dopo una ricarica: il rilascio porta il cursore su un'altra voce** (revisione del prompt 152,
   19/12, sicuro dal codice, non provato). Premuto su una voce già selezionata, `DD.deferRow` è un indice di vista

@@ -11,6 +11,16 @@ schermo (`/prove-schermo`) o con gli script. Le voci vecchie si segnano quando u
 le incontra. Le idee per dopo sono in `docs/z-f/idee.md`, le piccole cose da sistemare in
 `docs/z-f/da-sistemare.md`; le versioni vecchie sono in `build\` (`z-f-0.N.exe`).
 
+## Il confronto: Copia → e Copia ← (prompt 147, z-f-dev, dicembre 2026)
+
+Provato il 19/12 da Claude con messaggi alla finestra, voci del menu della lista e foto, su cartelle finte
+(`prove\confronto-azioni-prova.py prepara`): copia in tutti e due i versi con la data di modifica conservata, una
+diversa sostituita con la vecchia nel Cestino, una cartella contro un file saltata, Annulla e Ripeti, la cartella
+mancante dall'altra parte creata e il riquadro rifatto, «Niente da copiare» sulle sole «uguale». Resta da provare
+coi tasti veri (i messaggi non mandano Ctrl+Alt): Ctrl+Alt+→ e Ctrl+Alt+← (`prove\confronto-azioni-prova.py copia`
+e `mancante`, con il PC fermo da 20 s), l'avviso intero con i riquadri larghi (coi riquadri stretti è troncato) e la
+disposizione a riquadri sopra/sotto, dove la freccia vale per sopra → sotto.
+
 ## Esc su un file premuto: il cursore (prompt 152, z-f-dev, dicembre 2026)
 
 Provato il 19/12 da Claude con messaggi alla finestra (WM_LBUTTONDOWN, Esc, WM_LBUTTONUP) e foto: premuto su un file

@@ -26,6 +26,7 @@ enum MenuId { M_OPEN = 1, M_OPENWITH, M_CUT, M_COPY, M_PASTE, M_COPYPATH, M_RENA
               M_SPLIT_RIGHT, M_SPLIT_DOWN, // menu delle schede: divide il riquadro attivo a destra, in basso (panes.cpp)
               M_PAIR,        // menu delle schede, Alt+L: collega il riquadro attivo a un altro, o lo scollega (pair.cpp)
               M_COMPARE,     // menu delle schede, Alt+C: il confronto dei due riquadri collegati, acceso o spento (compare.cpp)
+              M_CMP_TO_RIGHT, M_CMP_TO_LEFT, // menu della lista e Ctrl+Alt+→ / ←, col confronto: le voci selezionate del riquadro di sinistra (o sopra) a quello di destra, e viceversa (compare.cpp)
               // Comandi senza voce di menu: legano i loro tasti in kShortcuts ai tooltip
               M_BACK, M_FWD, M_UP, M_EDIT_PATH, M_SIDEBAR, M_FILTER_CLEAR, M_GOTO_NEWTAB, M_GOTO_ENTER,
               M_PANE_KEYS,   // Tab: la tastiera tra la lista e l'anteprima di una cartella (preview.cpp)
@@ -304,6 +305,11 @@ constexpr uint32_t CMP_NOENT = UINT32_MAX;
 constexpr uint32_t CMP_MISS_KEY = UINT32_MAX; // il valore di gruppo delle righe senza voce nel riquadro che comanda (colValueLabel: "Manca…")
 constexpr uint32_t CMP_MISS_FLAG = 1u << 31;  // lo stesso per una colonna a bit (Attributi), dove la chiave è un insieme di attributi: un bit che Windows non usa
 struct CmpRow { uint32_t a = CMP_NOENT, b = CMP_NOENT; uint8_t stato = 0; };
+
+// Una voce della copia del confronto (Copia → e Copia ←, compare.cpp → fileops.cpp, syncCopyStart): il percorso
+// d'origine e lo stato che aveva (CMP_ONLY: solo qui; CMP_DIFF: diversa, sostituisce quella di fronte; CMP_SAME:
+// una cartella che c'è dalle due parti)
+struct SyncItem { std::wstring src; uint8_t state = 0; };
 
 // Il collegamento di due riquadri (pair.cpp, DESIGN §10): una coppia per finestra. I riquadri e le
 // schede si riconoscono per id (Pane::id, TabState::id: gli indici cambierebbero), le radici sono le
@@ -649,6 +655,9 @@ static void cmpCursorFollow(int from);    // compare.cpp: dopo paneActivate, dal
 static PaneState* cmpScrollLead();        // compare.cpp: col confronto, in un riquadro che non comanda: lo stato di quello che comanda (lo scorrimento è suo); altrimenti nullptr
 static bool cmpScrollFollow();            // compare.cpp: il riquadro di App prende lo scorrimento di chi comanda (true se lo ha preso)
 static void cmpCommand();                 // compare.cpp: M_COMPARE, Alt+C
+static void cmpCopyCommand(bool right);   // compare.cpp: M_CMP_TO_RIGHT (true) e M_CMP_TO_LEFT (false), Ctrl+Alt+→ e ←
+static bool cmpCopyRight();               // compare.cpp: il riquadro di App è quello di sinistra (o sopra) della coppia: la sua copia va a destra (menu della lista)
+static bool syncCopyStart(std::vector<SyncItem> items, int same, const std::wstring& dir, const std::wstring& destName, uint32_t pane, uint32_t destPane); // fileops.cpp: Copia → e Copia ←
 static void cmpOff();                     // compare.cpp: il confronto si spegne (anche perché il collegamento si scioglie)
 static void onCompare(struct CmpRes* r);  // compare.cpp: lo stato delle voci calcolato dal thread (WM_APP_COMPARE)
 static bool pairOn(int k);                // pair.cpp: il riquadro k è uno dei due collegati

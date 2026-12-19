@@ -184,6 +184,22 @@ Preferiti ˅ │[←][→][↑]… › Projects [☆]│[←][→][↑] … › 
   - *Vista fissa:* col confronto acceso i due riquadri stanno in Dettagli, e il cambio di vista e lo
     zoom non fanno niente, con l'avviso «Con il confronto la vista è Dettagli: Alt+C lo spegne».
     Spegnendo, ogni riquadro torna alla vista che aveva.
+- **Copia → e Copia ←:** col confronto acceso, Ctrl+Alt+→ copia le voci selezionate del riquadro di
+  sinistra (di sopra, se i due stanno uno sull'altro) nella cartella dell'altro; Ctrl+Alt+← fa il contrario.
+  Valgono per la selezione del riquadro di partenza, qualunque dei due sia attivo; nel menu della lista
+  c'è la voce «Copia → nell'altro riquadro» (o «←») del riquadro dove si è cliccato. Senza confronto,
+  o con una cartella di Questo PC o dentro uno zip, un avviso dice perché non valgono.
+  - *Cosa fa per ogni voce:* «uguale» non si tocca (l'avviso le conta); «solo qui» si copia nella riga
+    vuota di fronte, una cartella con tutto il contenuto, e se la cartella di fronte «manca» la crea la
+    copia; «diversa» sostituisce quella di fronte, che prima va nel Cestino senza la conferma della shell.
+    Un file di fronte a una cartella con lo stesso nome, o il contrario, si salta e l'avviso lo dice:
+    niente nomi nuovi, niente finestre. Una cartella che c'è dalle due parti si salta come «uguale»: il
+    suo contenuto è del confronto delle cartelle (§10).
+  - *Esito:* un solo avviso nella barra del riquadro di partenza («4 elementi copiati in b (2
+    sostituiti)», con le uguali e i saltati); la copia conserva la data di modifica, e a rilettura fatta
+    (l'osservatore, o una lettura dopo il lavoro in rete o con la cartella creata) le righe tornano
+    «uguali», senza che si tocchi niente. È una copia come le altre: finestre della shell per i file in
+    uso, avanzamento, Ctrl+Z e Ctrl+Y (anche per le sostituzioni: la versione di prima torna dal Cestino).
 - **Quando si scioglie:** con un avviso (informazione) e basta, quando si esce dalla radice (sopra,
   un'altra unità, un preferito, un percorso scritto), quando si chiude uno dei due riquadri (l'avviso
   va a quello che resta) e quando in uno dei due cambia la scheda attiva; il comando lo ricrea. Se
@@ -1446,8 +1462,25 @@ nuova: sono i riquadri affiancati (sezione 7, "Riquadri") con un legame. Il coll
   qui) stanno in `core/theme.h`, con i rapporti di contrasto in `docs/core/DESIGN.md` §2.
 - **Gesti.** Un gesto in corso inibisce il resto come negli altri casi (§8); la rotellina, la barra
   di scorrimento e la tastiera di un riquadro scorrono anche l'altro (sezione 7, "Righe allineate").
-- **Proposta — azioni.** Copia → e Copia ← sulle voci selezionate, con `foRun` e `undoPush`; "con
-  differenze" sulle cartelle (ricorsivo, su un thread con la generazione).
+- **Azioni.** Copia → e Copia ← sulle voci selezionate: fatte (sezione 7, "Confrontare"), con `foRun` e
+  `undoPush`. Resta *Proposta*: "con differenze" sulle cartelle (ricorsivo, su un thread con la
+  generazione). Le scelte di Copia → e Copia ←, tutte *Proposta* (le strade non scelte sono in
+  `da-sistemare.md`, "Da decidere"):
+  - una «diversa» sovrascrive **senza chiedere**, dopo aver messo la vecchia nel Cestino. Motivo: il comando è
+    il gesto esplicito dell'utente sulla riga, una finestra della shell a ogni file contraddice il principio
+    6, e col Cestino Ctrl+Z rimette tutto a posto; senza Cestino (rete) il file va via per sempre e
+    l'avviso lo dice. Si cambia con `CMP_COPY_RECYCLES_OLD` (`fileops.cpp`): spento, decide la shell con la sua
+    finestra e la sostituzione non si annulla (come la copia di oggi);
+  - la data di modifica **si conserva** (la copia della shell, come ogni copia di oggi): serve perché la
+    riga torni «uguale»;
+  - il doppio clic su un file diverso **resta com'è** (apre il file del lato cliccato): aprire i due file in
+    un programma di confronto esterno non fa parte di Copia → e Copia ←;
+  - una cartella presente da tutte e due le parti (per nome «uguale») **si salta**, non si unisce
+    (`CMP_COPY_MERGES_DIRS`): unirla farebbe chiedere alla shell i conflitti file per file su una riga che dice
+    «uguale»; il suo contenuto lo guarderà il confronto delle cartelle con differenze;
+  - il verso delle frecce segue la posizione dei riquadri (sinistra → destra, sopra → sotto) e non
+    quale è attivo: la selezione di partenza è quella del riquadro da cui si parte; se lì non c'è nulla di
+    selezionato l'avviso lo dice.
 - **Costo.** L'unione per nome gira su un thread con la generazione e si rifà a ogni rilettura di
   una delle due cartelle. Una lista ordinata per un'altra colonna prima va ordinata per nome (circa
   50 ms per 100.000 voci), sempre sul thread. Ordinare le righe unite per un'altra colonna del

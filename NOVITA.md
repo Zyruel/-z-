@@ -46,6 +46,15 @@ meglio o in modo diverso) e **Correzioni** (errori sistemati). Una parte senza v
   rettangolo di selezione e il trascinamento che passano da lì si comportano come sullo spazio
   vuoto. Passando all'altro riquadro il cursore va sulla voce della stessa riga o sulla più vicina.
   Con 100.000 voci per lato lo scorrimento resta sotto il millisecondo per frame.
+- **Copia → e Copia ← sulle differenze (Ctrl+Alt+→ e Ctrl+Alt+←, o «Copia → nell'altro riquadro» nel
+  menu della lista):** col confronto acceso le voci selezionate del riquadro di sinistra (o di sopra)
+  vanno nella cartella dell'altro, e viceversa, qualunque dei due sia attivo. Una voce «solo qui» va
+  nella riga vuota di fronte (una cartella con tutto il suo contenuto, creando la cartella di fronte se
+  «manca»); una «diversa» prende il posto di quella di fronte, che prima va nel Cestino senza finestre
+  e torna con Ctrl+Z; le «uguali» non si toccano. La copia conserva la data di modifica, quindi le
+  righe diventano «uguali» da sole alla rilettura. Un file di fronte a una cartella con lo stesso
+  nome (o viceversa) si salta e l'avviso lo dice. Si annulla e si ripete come ogni copia, anche con
+  le sostituzioni.
 - **Un glifo per gruppo nella barra laterale, anche a barra chiusa:** «Preferiti» ha la ☆ a
   sinistra del titolo e «Questo PC» il glifo del monitor al posto dell'icona del PC, con i nomi
   allineati. A barra chiusa, nella banda a sinistra, sotto i profili, ci sono gli stessi due glifi:

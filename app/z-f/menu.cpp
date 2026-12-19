@@ -343,6 +343,10 @@ static void menuOpen(float cx, float cy, POINT screenPt, bool background, bool f
         if (!drives) {
             menuAdd(L"Taglia", M_CUT, !zip);
             menuAdd(L"Copia", M_COPY);
+            if (cmpHere() && !zip) { // col confronto: la selezione nell'altro riquadro collegato (compare.cpp, DESIGN §10)
+                bool right = cmpCopyRight();
+                menuAdd(right ? L"Copia \x2192 nell'altro riquadro" : L"Copia \x2190 nell'altro riquadro", right ? M_CMP_TO_RIGHT : M_CMP_TO_LEFT);
+            }
         }
         menuAdd(L"Copia percorso", M_COPYPATH);
         menuSep();
@@ -557,6 +561,8 @@ static void menuRun(int id, const CmdCtx& c) {
     case M_SPLIT_DOWN:  paneSplit(true); break;
     case M_PAIR:        pairCommand(); break; // riquadri collegati (pair.cpp)
     case M_COMPARE:     cmpCommand(); break;  // il confronto dei due (compare.cpp)
+    case M_CMP_TO_RIGHT: cmpCopyCommand(true); break;  // Copia →, Copia ← sulle differenze (compare.cpp)
+    case M_CMP_TO_LEFT:  cmpCopyCommand(false); break;
     case M_PANE_NEXT:   paneNext(1); break;
     case M_PANE_PREV:   paneNext(-1); break;
     case M_PREVIEW_RIGHT:  previewPlace(false); break;
