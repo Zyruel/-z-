@@ -15,6 +15,7 @@
 //   mkdir -p build/misura && cp build/confronto-contenuto-misura.exe build/misura/ && build/misura/confronto-contenuto-misura.exe [cartella-dati] [MB-file-grande]
 
 #define ZF_NO_MAIN
+#define ZF_MISURA // g_cmpThreads è una variabile solo qui (comparefs.cpp): la misura li prova a uno a uno
 #include "../app/z-f/z-f.cpp"
 #include <cstdio>
 

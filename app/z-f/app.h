@@ -662,6 +662,8 @@ static void hoverClear();                 // input.cpp: niente più sotto il mou
 static void renameCommitAll();            // input.cpp: le rinomine aperte si confermano
 static bool colDragEnd(bool keep);        // listmouse.cpp: fine del trascinamento di un bordo (keep: la misura resta)
 static void dragDisarm();                 // drag.cpp: una pressione che poteva diventare trascinamento non vale più
+static int dragDeferEntry(const Listing* l); // drag.cpp: la voce del clic rimandato in l (-1 se il clic premuto non è su quella lista)
+static void dragDeferSet(int entry, uint64_t list); // drag.cpp: il clic rimandato è su questa voce della lista nuova, con il suo Listing::id (-1: non c'è più)
 static void paneActivate(int i);          // panes.cpp
 static void paneSplit(bool down);         // panes.cpp: Dividi a destra, in basso
 static bool paneCloseLast();              // panes.cpp: l'ultima scheda del riquadro attivo si chiude: true se chiude il riquadro
@@ -756,7 +758,7 @@ static HANDLE g_instanceMutex = nullptr;
 static UINT g_msgSeparate = 0;
 // Messaggi registrati del launcher, tra l'icona (--icona), il menu e il processo principale (launcher.cpp):
 // "apri il menu a (x, y)" a una finestra del processo principale (lParam: le coordinate dello
-// schermo, MAKELPARAM) e "comando del menu" (wParam: LA_*). "Toglila" all'icona è del motore (trayQuit)
+// schermo, MAKELPARAM) e "comando del menu" (wParam: LA_*). "Chiudi" dell'icona è del motore (trayQuit)
 static UINT g_msgMenu = 0, g_msgLaunch = 0;
 enum { LA_NEW = 1, LA_OPTIONS };  // wParam di g_msgLaunch: una finestra nuova, una finestra con le opzioni aperte
 
@@ -884,7 +886,9 @@ static void winOpenNew(const std::wstring& path, const std::wstring& select = st
 static int launcherMenuOnly(int x, int y, bool byKey); // launcher.cpp: il menu del launcher a (x, y) dello schermo nel processo partito solo per lui (--menu=), sul thread principale, fino alla scelta eseguita (byKey: aperto dalla tastiera); 0 se è vissuto, 1 se non è partito
 static bool launcherPostMsg(UINT msg, WPARAM wp, LPARAM lp); // launcher.cpp: un messaggio registrato (g_msgMenu, g_msgLaunch) alla finestra del processo principale; false se non c'è o non risponde
 static bool iconStart();                         // launcher.cpp: avvia il processo dell'icona (--icona, trayRun del motore) e aspetta che compaia (false se non parte); solo da un thread
-static void iconStop();                          // launcher.cpp: chiede al processo dell'icona di chiudersi (trayQuit), se c'è, e aspetta che la sua finestra sparisca e il mutex si liberi (non l'uscita del processo); solo da un thread
+static bool iconStop();                          // launcher.cpp: chiede al processo dell'icona di chiudersi (trayQuit), se c'è, e aspetta che la sua finestra sparisca e il mutex si liberi (non l'uscita del processo); false se la finestra c'è ancora (da dirlo con ICON_STOP_FAILED); solo da un thread
+static constexpr const wchar_t* ICON_STOP_FAILED = L"Icona non tolta: c'è ancora (accesa con più diritti?)"; // l'avviso di iconStop falso (il menu «Chiudi»)
+static constexpr const wchar_t* ICON_STOP_FAILED_OPT = L"Voce di avvio tolta, ma l'icona c'è ancora (accesa con più diritti?)"; // lo stesso, dall'interruttore
 static void launcherCommand(int action);            // launcher.cpp: un comando del menu del launcher arrivato a una finestra del processo principale (LA_*)
 static void winOpenMenu(int x, int y, bool byKey);   // launcher.cpp: il menu del launcher (menu a comparsa del motore, su un thread suo) in questo processo, a (x, y) dello schermo (byKey: aperto dalla tastiera)
 static void restartOpenRest();                       // main.cpp: dopo un aggiornamento, un crash o con un profilo, le altre finestre (A.restartRest)

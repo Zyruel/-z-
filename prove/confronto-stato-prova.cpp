@@ -7,10 +7,13 @@
 //   - che l'ordine per nome rifatto dal thread (cmpOrder) dia gli stessi stati di quello del riquadro;
 //   - voci a caso (20.000 tentativi, circa 2.200 per lato: i nomi si ripetono) con maiuscole, accenti e numeri mescolati, contro un confronto per
 //     tabella hash dei nomi minuscoli (la strada più semplice, senza l'ordine).
+//   - (prompt 155) un gruppo di decine di migliaia di nomi con la stessa chiave (tempo di cmpMerge e stati contro
+//     la tabella hash), gli esiti ricordati che si svuotano (cmpVerdictsClear) e, con /DZF_DEV, la verifica
+//     dell'ordine copiato dal riquadro (cmpOrderOk).
 // Esce con 0 se tutto torna.
 //
 // Compilare e eseguire (da Bash, nella cartella del progetto; da una cartella sua, perché il registro
-// dei rallentamenti va accanto all'exe):
+// dei rallentamenti va accanto all'exe; /DZF_DEV in più per la prova di cmpOrderOk):
 //   cmd //c '.\build.bat prova prove\confronto-stato-prova.cpp /Ibuild'
 //   mkdir -p build/misura && cp build/confronto-stato-prova.exe build/misura/ && build/misura/confronto-stato-prova.exe
 
@@ -262,6 +265,58 @@ static void casuali(bool ordered) {
            sa.size(), sb.size(), ns[CMP_DIFF], ns[CMP_ONLY], ns[CMP_SAME], bad);
     check(bad == 0, "gli stessi stati della tabella hash");
     check(ns[CMP_DIFF] > 100 && ns[CMP_ONLY] > 100 && ns[CMP_SAME] > 100, "i dati hanno un po' di tutto (altrimenti la prova non prova)");
+}
+
+// Un gruppo enorme (prompt 155): migliaia di nomi che differiscono solo per accenti e maiuscole hanno la stessa
+// chiave, e cmpMerge li abbina dentro il gruppo. Ogni lato ha n nomi di sette lettere "e" con accenti diversi
+// (minuscoli in A, maiuscoli in B, in un altro ordine), e metà dei nomi di A manca in B. Il tempo di cmpMerge
+// (sul thread, ma allunga il confronto) e gli stati contro la tabella hash.
+static void gruppoGrande() {
+    printf("\n== un gruppo enorme: nomi che differiscono solo per accenti e maiuscole ==\n");
+    static const wchar_t* const low[] = { L"e", L"\x00e8", L"\x00e9", L"\x00ea", L"\x00eb" };
+    static const wchar_t* const up[] = { L"E", L"\x00c8", L"\x00c9", L"\x00ca", L"\x00cb" };
+    const int N = 5, LEN = 7;
+    auto lowerOf = [](std::wstring s) { CharLowerBuffW(&s[0], (DWORD)s.size()); return s; };
+    for (int n : { 1000, 8000, 30000 }) {
+        std::vector<Fi> va, vb;
+        std::unordered_map<std::wstring, bool> seen;
+        for (int i = 0; i < n * 3 && (int)va.size() < n; i++) {
+            uint64_t h = mix((uint64_t)i * 31 + 5) % 78125; // 5^7
+            std::wstring lo, hi;
+            // Le maiuscole di A e di B sono scelte a caso e opposte: l'ordine per nome com'è scritto (lo spareggio
+            // a parità di chiave) di una lista non somiglia a quello dell'altra, il caso peggiore per un abbinamento a scansione
+            uint64_t m = mix(h + 99);
+            for (int k = 0, v = (int)h; k < LEN; k++, v /= N) {
+                bool upA = (m >> k) & 1;
+                lo += (upA ? up : low)[v % N];
+                hi += (upA ? low : up)[v % N];
+            }
+            std::wstring key = lowerOf(lo);
+            if (seen.count(key)) continue;
+            seen[key] = true;
+            va.push_back({ lo, false, 1, kT0 });
+            if ((h & 1) == 0) vb.push_back({ hi, false, (h & 2) ? 1u : 2u, kT0 }); // la metà di A manca in B; di quelle che ci sono, metà ha un'altra dimensione
+        }
+        std::reverse(vb.begin(), vb.end());
+        Listing *a, *b;
+        std::vector<uint8_t> sa, sb, ha, hb;
+        RowsOut ro;
+        a = new Listing();
+        b = new Listing();
+        fill(*a, va);
+        fill(*b, vb);
+        CmpSide x = side(*a, true), y = side(*b, true);
+        double t0 = nowMs();
+        cmpMerge(x, y, sa, sb, ro.rows, false);
+        double ms = nowMs() - t0;
+        cmpRowIndex(x, y, ro.rows, ro.rowOf, ro.dirs);
+        ro.side[0] = std::move(x);
+        ro.side[1] = std::move(y);
+        hashStates(*a, *b, ha, hb);
+        printf("   %zu nomi in A, %zu in B: cmpMerge %.2f ms\n", va.size(), vb.size(), ms);
+        check(sa == ha && sb == hb, "gli stessi stati della tabella hash");
+        rowsCheck(*a, *b, sa, sb, ro, "gruppo enorme");
+    }
 }
 
 // --- la vista allineata (prompt 146b): righe unite → viste dei due riquadri e mappa dei posti -------------------
@@ -541,6 +596,50 @@ static void contenuto() {
           cmpRank(CMP_OVER) < cmpRank(CMP_SAME) && cmpRank(CMP_SAME) < cmpRank(CMP_BUSY), "l'ordine per Stato: differenze, solo qui, non verificate, uguali, in calcolo");
 }
 
+// Gli esiti ricordati si svuotano a confronto spento (prompt 155): pochi qui, tanti su un thread
+static void esitiSvuota() {
+    printf("\n== gli esiti dei file ricordati si svuotano (cmpVerdictsClear) ==\n");
+    for (uint64_t k = 1; k <= 10; k++) cmpVerdictPut(k, CMR_SAME);
+    uint8_t v = 0;
+    check(cmpVerdictGet(5, v) && v == CMR_SAME, "un esito ricordato si ritrova");
+    cmpVerdictsClear();
+    check(!cmpVerdictGet(5, v) && g_cmpV.m.empty(), "svuotata (pochi esiti)");
+    for (uint64_t k = 1; k <= 50000; k++) cmpVerdictPut(k, CMR_DIFF);
+    check(g_cmpV.m.size() == 50000, "50.000 esiti ricordati");
+    double t0 = nowMs();
+    cmpVerdictsClear();
+    double ms = nowMs() - t0;
+    printf("   svuotare 50.000 esiti: %.2f ms (chi chiama)\n", ms);
+    check(g_cmpV.m.empty() && !cmpVerdictGet(100, v), "svuotata (tanti esiti, la liberazione su un thread)");
+    Sleep(200); // il thread finisce prima dell'uscita
+    cmpVerdictPut(7, CMR_SAME);
+    check(cmpVerdictGet(7, v) && v == CMR_SAME, "dopo lo svuotamento si ricorda di nuovo");
+}
+
+// La verifica dell'ordine copiato dal riquadro (prompt 155, solo con /DZF_DEV: come la build di prova)
+#ifdef ZF_DEV
+static void ordineVerifica() {
+    printf("\n== cmpOrderOk: l'ordine del riquadro, solo build di prova ==\n");
+    std::vector<Fi> v = { { L"b", false, 1, kT0 }, { L"a", false, 1, kT0 }, { L"c", false, 1, kT0 }, { L"dir", true, 0, kT0 } };
+    Listing* l = new Listing();
+    fill(*l, v);
+    CmpSide s = side(*l, true);
+    check(cmpOrderOk(s), "l'ordine di Listing::order per nome: passa");
+    CmpSide t = s;
+    std::swap(t.order[1], t.order[2]);
+    check(!cmpOrderOk(t), "due voci scambiate: non passa");
+    t = s;
+    t.order[1] = t.order[2];
+    check(!cmpOrderOk(t), "una voce due volte: non passa");
+    t = s;
+    t.order.pop_back();
+    check(!cmpOrderOk(t), "una voce di meno: non passa");
+    t = s;
+    t.order[0] = 99;
+    check(!cmpOrderOk(t), "un indice fuori dalla lista: non passa");
+}
+#endif
+
 int main() {
     setvbuf(stdout, nullptr, _IONBF, 0);
     LARGE_INTEGER f;
@@ -548,6 +647,11 @@ int main() {
     g_qpcFreq = (double)f.QuadPart;
     initPunctRank();
     for (bool ordered : { true, false }) { cases(ordered); casuali(ordered); }
+    gruppoGrande();
+    esitiSvuota();
+#ifdef ZF_DEV
+    ordineVerifica();
+#endif
     viewCases();
     contenuto();
     printf("\n%s\n", g_fail ? "ESITO: FALLITA" : "ESITO: tutto torna");

@@ -1,7 +1,8 @@
 // [z]f — il disco del confronto: il contenuto di due file e le differenze dentro due cartelle (DESIGN §10,
 // "Che cosa vuol dire diverso" e "Cartelle con differenze").
 //
-// Solo sui thread di lavoro (CLAUDE.md, principio 3): niente qui si chiama dal thread dell'interfaccia. Lo usano
+// Solo sui thread di lavoro (CLAUDE.md, principio 3): niente qui si chiama dal thread dell'interfaccia, salvo
+// cmpVerdictsClear (un lock e uno swap, sotto). Lo usano
 // il lavoro del confronto (compare.cpp, cmpDeepRun) e la copia del confronto (fileops.cpp, runSync) che ricontrolla
 // il disco. Che cosa basta sapere per dire uguale o diverso lo decide cmpSameFile (app.h); qui si legge quando
 // non basta.
@@ -58,9 +59,27 @@ static void cmpVerdictDrop(const std::vector<uint64_t>& keys) {
     for (uint64_t k : keys) g_cmpV.m.erase(k);
     ReleaseSRWLockExclusive(&g_cmpV.lock);
 }
-static void cmpVerdictPut(uint64_t key, uint8_t v) {
+// Il confronto si è spento in tutte le finestre (cmpOff): gli esiti ricordati sono memoria tenuta per niente (un
+// nodo di unordered_map, qualche decina di byte, fino a CMP_VERDICT_MAX). Il vuoto si prende sotto il lock e i
+// nodi si liberano fuori, su un thread se sono tanti (decine di migliaia di piccole liberazioni). Si chiama dal
+// thread dell'interfaccia: è l'unica funzione di questo file che lo fa (un lock e uno swap)
+using CmpVerdictMap = std::unordered_map<uint64_t, uint8_t>;
+struct CmpVerdictTrash { CmpVerdictMap m; };
+static void cmpVerdictTrashRun(std::unique_ptr<CmpVerdictTrash>) {} // i nodi si liberano quando il parametro esce
+static void cmpVerdictsClear() {
+    std::unique_ptr<CmpVerdictTrash> t(new CmpVerdictTrash());
     AcquireSRWLockExclusive(&g_cmpV.lock);
-    if (g_cmpV.m.size() >= ui::CMP_VERDICT_MAX) g_cmpV.m.clear(); // tanto vale ricominciare: una coppia riletta costa meno di una pulizia a pezzi
+    t->m.swap(g_cmpV.m);
+    ReleaseSRWLockExclusive(&g_cmpV.lock);
+    if (t->m.size() > 4096) workStart<cmpVerdictTrashRun>(t); // se il thread non parte, i nodi si liberano qui
+}
+static void cmpVerdictPut(uint64_t key, uint8_t v) {
+    std::unique_ptr<CmpVerdictMap> full; // i nodi si liberano dopo il lock: chi aspetta il lock (cmpVerdictsClear dal thread UI) non aspetta anche loro
+    AcquireSRWLockExclusive(&g_cmpV.lock);
+    if (g_cmpV.m.size() >= ui::CMP_VERDICT_MAX) { // tanto vale ricominciare: una coppia riletta costa meno di una pulizia a pezzi
+        full.reset(new CmpVerdictMap());
+        g_cmpV.m.swap(*full);
+    }
     g_cmpV.m[key] = v;
     ReleaseSRWLockExclusive(&g_cmpV.lock);
 }
@@ -72,9 +91,13 @@ struct CmpIo {
     std::unique_ptr<uint8_t[]> buf; // senza azzerarli: le pagine che un file piccolo non tocca non costano memoria
     CmpIo() : buf(new uint8_t[2 * ui::CMP_READ_BLOCK]) {}
 };
-// Quanti file si leggono insieme (cmpParallel). Una variabile e non solo la costante, perché la misura
-// (prove\confronto-contenuto-misura.cpp) li prova a uno a uno
+// Quanti file si leggono insieme (cmpParallel): la costante. Solo il programma di misura
+// (prove\confronto-contenuto-misura.cpp, che definisce ZF_MISURA) li prova a uno a uno, con una variabile
+#ifdef ZF_MISURA
 static size_t g_cmpThreads = ui::CMP_READ_THREADS;
+#else
+static constexpr size_t g_cmpThreads = ui::CMP_READ_THREADS;
+#endif
 
 // Il lavoro su n elementi diviso tra più thread: fn(i, io) per ogni i, ognuno col suo CmpIo; quello che chiama
 // lavora anche lui e aspetta gli altri. Per i file di una condivisione di rete un file alla volta costa un giro

@@ -518,7 +518,7 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             tabDragEnd(false); // la scheda trascinata torna dov'era
             listThumbEnd(true); // senza, lo scorrimento seguirebbe il mouse senza tasto premuto
             pvSelDragStop(); // la selezione del testo e la barra di una tabella restano com'è
-            if (DD.armed) { DD.armed = false; DD.deferRow = -1; } // il clic premuto su una voce: senza il mouse non è più un gesto
+            if (DD.armed) { DD.armed = false; DD.deferEntry = -1; } // il clic premuto su una voce: senza il mouse non è più un gesto
         }
         break;
     case WM_CONTEXTMENU:
@@ -611,7 +611,7 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         A.dirty = true;
         return 0;
     case WM_APP_ICONAUTO:
-        if (lp & 2) onIconAutoDone(wp != 0, (lp & 1) != 0, (lp & 4) != 0, (LONG)(lp >> 8));
+        if (lp & 2) onIconAutoDone(wp != 0, (lp & 1) != 0, (lp & 4) != 0, (lp & 8) != 0, (LONG)(lp >> 8));
         if constexpr (kIconAutoShown) if (OP.open) OP.iconAuto = iconAutoState();
         A.dirty = true;
         return 0;
@@ -1062,7 +1062,8 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         // di una voce non selezionata compreso, il clic vale subito e trascinando parte il rettangolo.
         if (r >= 0 && !shift && isSel(A.view[r]) && itemGrabHit(r, x, y)) {
             dragCursorTo(r);
-            DD.deferRow = r;
+            DD.deferEntry = (int)A.view[r];
+            DD.deferList = A.cur->id;
             DD.deferToggle = ctrl;
             A.dirty = true;
             dragArm(x, y, MK_LBUTTON);
@@ -1323,6 +1324,7 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         devFrameStats(); // core/loop.cpp: i tempi dei frame di ogni finestra, anche l'ultima
 #endif
         winsRemove(hwnd); // niente più messaggi dalle altre finestre; quelli già in coda li libera workDrain
+        cmpWindowClosed(); // il conto delle finestre col confronto acceso (gli esiti ricordati)
         InterlockedExchange(&WIN_LIVE->profClosing, 1); // profili.txt: niente più messaggi a questa finestra
         restartKeep();    // le schede per il riavvio dopo un aggiornamento: il processo le scrive alla fine
         // Dopo un aggiornamento, chiusa prima di aver aperto le altre finestre: le apre adesso, o si

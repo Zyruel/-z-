@@ -158,7 +158,10 @@ static void launcherNotice(const std::wstring& text) {
 // può aspettare una rete lenta o la finestra che risponde)
 static void launcherAct(LaunchChoice c) {
     if (c.kind == LCH_NONE) return;
-    if (c.kind == LCH_QUIT) { iconStop(); return; } // toglie l'icona (fino al prossimo accesso); senza il processo dell'icona non c'è niente da togliere
+    if (c.kind == LCH_QUIT) { // toglie l'icona (fino al prossimo accesso); senza il processo dell'icona non c'è niente da togliere
+        if (!iconStop()) launcherNotice(ICON_STOP_FAILED);
+        return;
+    }
     if (c.kind == LCH_NEW) { if (!launcherPost(LA_NEW)) launcherSpawn(std::wstring()); return; }
     if (c.kind == LCH_OPTIONS) { if (!launcherPost(LA_OPTIONS)) launcherSpawn(L"--opzioni"); return; }
     if (c.kind == LCH_FILE) { // come la barra laterale (favFileOpen): un'occhiata al file, poi la shell
@@ -264,7 +267,18 @@ static bool iconStart() {
     return trayFind(); // un'ultima occhiata alla scadenza; se non c'è intanto può ancora comparire, chi chiama lo dice
 }
 
-static void iconStop() { trayQuit(); } // aspetta che la finestra dell'icona sparisca e il suo mutex si liberi, non l'uscita del processo
+// Aspetta che la finestra dell'icona sparisca e il suo mutex si liberi, non l'uscita del processo. false se la
+// finestra c'è ancora: trayQuit torna false quando rifiuta il messaggio (UIPI: un'icona accesa da un processo
+// elevato di una versione senza il filtro) e true anche se allo scadere dell'attesa c'è ancora; chi chiama lo dice
+static bool iconStop() {
+#ifdef ZF_DEV
+    // Prova (prove\icona-prova.py resta): come se la finestra rifiutasse il messaggio. Il caso vero, con un
+    // processo elevato, resta a mano (prove\solo-zyruel.md)
+    if (GetEnvironmentVariableW(L"ZF_PROVA_ICONA_RESTA", nullptr, 0)) return !trayFind();
+#endif
+    trayQuit();
+    return !trayFind();
+}
 
 // L'icona piccola dell'exe (app\z-f\z-f.rc) alla misura che dice il motore; nuova a ogni chiamata, il
 // motore la distrugge. Il modulo dell'exe, non g_inst: wWinMain non l'ha ancora messo (trayRun è prima)

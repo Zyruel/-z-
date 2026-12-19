@@ -59,7 +59,11 @@ struct DragState {
     // primo frame cominciato da retargetAt, perché pvPaneAt e la geometria sono quelle dell'ultimo frame
     bool retarget = false;
     double retargetAt = 0;
-    int deferRow = -1;          // clic su una voce già selezionata: vale al rilascio, se non si trascina
+    // clic su una voce già selezionata: vale al rilascio, se non si trascina. La voce (Entry) e il Listing::id in cui
+    // sta, non l'indice di vista: una vista che si rifà a tasto premuto (un lotto di esiti del confronto, un file
+    // arrivato da fuori) lo sposterebbe; al rilascio si ritrova con viewIndexOf, come curBefore
+    int deferEntry = -1;
+    uint64_t deferList = 0;
     bool deferToggle = false;   // …ed era un Ctrl+clic
     // Il cursore di prima della pressione (la voce, non l'indice: una vista che cambia lo sposta) e il
     // Listing::id in cui era: Esc lo rimette (dragCursorRestore, da dragCancelArmed e, durante l'estrazione da
@@ -786,7 +790,7 @@ static void dragRun(IDataObject* obj, DWORD allowed) {
 // rilasci che devono trovare App com'è sempre
 static IDataObject* dragPrepare(DWORD& allowed) {
     DD.armed = false;
-    DD.deferRow = -1; // si trascina la selezione così com'è
+    DD.deferEntry = -1; // si trascina la selezione così com'è
     if (A.cur && A.cur->zipLen && !A.renaming) { // da uno zip: prima si estrae, col tasto premuto (zipout.cpp)
         DD.zipWait = zipJobStart(ZJ_DRAG, selectedEntries());
         if (!DD.zipWait) ReleaseCapture();
@@ -853,13 +857,26 @@ static bool dragPaneGone() {
 static void dragDisarm() {
     if (DD.armed && GetCapture() == A.hwnd) ReleaseCapture();
     DD.armed = false;
-    DD.deferRow = -1;
+    DD.deferEntry = -1;
+}
+
+// Il clic rimandato su una voce vale al rilascio, e una ricarica della stessa cartella a tasto premuto (un
+// file arrivato da fuori, un download in corso) crea un Listing nuovo, con altri indici di voce: listReload
+// prende la voce prima (se `l` è la lista premuta: per id, non per percorso, perché due riquadri possono
+// mostrare la stessa cartella), la ritrova per nome come il cursore e la rimette dopo
+static int dragDeferEntry(const Listing* l) {
+    return l && DD.deferEntry >= 0 && DD.deferList == l->id ? DD.deferEntry : -1;
+}
+
+static void dragDeferSet(int entry, uint64_t list) {
+    DD.deferEntry = entry; // -1: sparita, al rilascio niente da fare
+    DD.deferList = list;
 }
 
 // Movimento col tasto premuto: oltre la soglia di Windows parte il trascinamento
 static bool dragCheck(int x, int y, WPARAM wp) {
     if (!DD.armed) return false;
-    if (!(wp & DD.armButton)) { DD.armed = false; return false; }
+    if (!(wp & DD.armButton)) { DD.armed = false; DD.deferEntry = -1; return false; } // il rilascio è andato perso: niente clic rimandato per il prossimo
     if (abs(x - DD.down.x) <= GetSystemMetrics(SM_CXDRAG) && abs(y - DD.down.y) <= GetSystemMetrics(SM_CYDRAG)) return false;
     if (dragPaneGone()) { DD.armed = false; ReleaseCapture(); return false; } // l'anteprima è cambiata
     DWORD allowed = 0;
@@ -896,10 +913,12 @@ static bool dragCancelArmed() {
 // Tasto sinistro rilasciato senza trascinare: vale il clic rimandato sulla selezione
 static void dragRelease() {
     if (DD.armed) { DD.armed = false; ReleaseCapture(); }
-    int r = DD.deferRow;
-    DD.deferRow = -1;
+    int entry = DD.deferEntry;
+    DD.deferEntry = -1;
     if (dragPaneGone()) return;
     PaneScope ps(DD.preview ? pvPane() : nullptr);
+    // La voce in vista adesso, se la lista è ancora quella premuta (un'altra cartella: niente da fare)
+    int r = entry >= 0 && A.cur && A.cur->id == DD.deferList ? viewIndexOf(entry) : -1;
     if (r < 0 || r >= (int)A.view.size()) return;
     if (DD.deferToggle) { // Ctrl+clic su una voce selezionata: la toglie
         uint32_t ei = A.view[r];

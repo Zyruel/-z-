@@ -31,6 +31,7 @@ constexpr size_t   CMP_READ_THREADS = 8;                  // file letti insieme 
 constexpr uint64_t CMP_DIR_MAX_ENTRIES = 200000;           // voci (file e cartelle) viste, di tutti e due i lati, per una cartella
 constexpr uint64_t CMP_DIR_MAX_READ = 8ull << 30;          // byte di contenuto letti (per lato) per una cartella; un file della lista non ha tetto
 constexpr uint64_t CMP_VERDICT_MAX = 200000;               // coppie di file ricordate (esito del confronto per contenuto, finché data e dimensione non cambiano)
+constexpr size_t   CMP_PAIR_SCAN = 16;                     // cmpMerge: un gruppo di nomi con la stessa chiave si abbina a scansione fino a tanti confronti (lati per lati) o se un lato ha al più 2 voci, oltre ordinando per nome minuscolo
 constexpr double   CMP_DEEP_BATCH_MS = 100;                // il thread consegna gli esiti a lotti, al massimo uno ogni tanto (un rifacimento della vista ognuno)
 constexpr size_t   CMP_DEEP_BATCH_N = 512;                 // …o appena sono tanti
 constexpr float LINK_W = 300;      // colonna Destinazione (cartelle con collegamenti): larghezza predefinita

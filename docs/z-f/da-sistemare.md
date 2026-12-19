@@ -110,7 +110,7 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
   per nome la selezione e l'ancora, mentre il suo cursore resta alla stessa posizione della vista (`MQ.sel`).
   Il DESIGN §7 lo dice («se la cartella non è stata ricaricata»). Due strade: lasciare così (la ricarica col
   tasto premuto è rara) oppure ricordare il nome della voce e ritrovarlo nella vista, come `listReload` col
-  cursore (`curEntry`); la voce «`DD.deferRow` dopo una ricarica» in «Da correggere» è lo stesso lavoro.
+  cursore (`curEntry`); il clic rimandato (`DD.deferEntry`) ritrova già la voce per nome (prompt 155): resta Esc.
 - [ ] **Il tasto Windows da solo annulla la conferma sul posto della tendina dei profili** (controllo del prompt 152,
   19/12, dubbio; `confirmKey`, `core/draw.cpp`, è del motore: `dev-core`). Con `keyIsModifier` del motore in
   `onKey` (152, punto 2) `profKeys` è falso per Win come per Maiusc, Ctrl e Alt, e `confirmKey` annulla «Elimina?» per
@@ -225,6 +225,17 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
 
 ## Da correggere
 
+- [ ] **`ICON_STOP_FAILED` e `ICON_STOP_FAILED_OPT` stanno tra le dichiarazioni di funzioni di `app.h`**
+  (controllo del 155, nit di stile; `app.h`, vicino a `iconStop`). Spostarle in un blocco di costanti di testo o
+  vicino al loro uso (`launcher.cpp`, `integration.cpp`: l'ordine del unity build lo permette solo se `integration.cpp`
+  viene dopo).
+- [ ] **`iconStop` non distingue «rifiutato» da «ancora lì allo scadere»** (controllo del 155, probabile; `launcher.cpp`).
+  L'avviso ora dice solo «c'è ancora (accesa con più diritti?)»: giusto per UIPI, impreciso se Explorer è lento a
+  togliere l'icona entro `TRAY_WAIT_MS`. Servirebbe il valore di `trayQuit` (motore: `dev-core`) per due testi.
+- [ ] **La skill `controllo` non elenca `cmpVerdictTrashRun` tra i thread senza consegna** (`.claude/skills/controllo/SKILL.md`
+  §3, «Lavoro su un thread senza `PostMessage`», accanto a `cmpParallel`): un thread di sola liberazione dei nodi di
+  `g_cmpV`, scritto in ARCHITETTURA. La modifica a `.claude/` la fa la sessione della cartella principale.
+
 - [ ] **Lo stato delle cartelle si perde a ogni rilettura e la visita ricomincia** (controllo del prompt 148, probabile;
   `cmpCarry`, `onCompare`). Gli esiti dei file si ricordano (`g_cmpV`), quelli delle cartelle no: in una cartella dove
   un programma scrive di continuo (una build, un download) ogni notifica rifà `cmpStart`, le cartelle comuni tornano
@@ -243,11 +254,9 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
   148; `fileops.cpp`). Se l'esito non è ricordato (esito tolto o `CMP_VERDICT_MAX` superato) la rilegge con uno
   `stop` che non ferma mai (`FileJob` non ha un flag di annullamento): due file da alcuni GB non si annullano a
   metà. Correzione: il flag di annullamento del lavoro, se `FileJob` ne ha uno (da vedere con la copia, `foRun`).
-- [ ] **Tre dubbi del controllo del prompt 148** (non corretti: serve un caso vero per decidere).
-  (a) `g_cmpV` non si svuota a confronto spento: gli esiti restano fino a `CMP_VERDICT_MAX` voci (circa
-  100 byte l'una) o al riavvio; con confronto spento è memoria tenuta per niente (poca). (b) `g_cmpThreads` è una
-  variabile solo per la misura (`confronto-contenuto-misura`): potrebbe essere una costante.
-  (c) L'ordine dei gruppi per Stato (`In calcolo`, `Diversi`, `Solo qui`, `Uguali`, `Non verificate`, per chiave) non
+- [ ] **Un dubbio del controllo del prompt 148** (non corretto: serve un caso vero per decidere; gli altri due,
+  `g_cmpV` svuotata a confronto spento e `g_cmpThreads` costante, sono corretti nel prompt 155).
+  L'ordine dei gruppi per Stato (`In calcolo`, `Diversi`, `Solo qui`, `Uguali`, `Non verificate`, per chiave) non
   è quello dell'ordinamento (`cmpRank`: differenze, solo qui, non verificate, uguali, da calcolare). Due strade:
   ordinare anche i gruppi per `cmpRank` in `colValueBefore`, o lasciare (i gruppi sono per valore).
 - [ ] **Un lotto di esiti rifà la vista durante un gesto, se la vista dipende dallo Stato** (controllo del prompt 148,
@@ -280,43 +289,28 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
   guardare `sink.cancel` anche dentro `ZOut::flush`, a ogni scarico del buffer (circa ogni `kZipOutBuf` byte), così
   Esc ferma al più tra un blocco di uscita e l'altro: costa un confronto atomico per scarico.
 
-- [ ] **`DD.deferRow` dopo una ricarica: il rilascio porta il cursore su un'altra voce** (revisione del prompt 152,
-  19/12, sicuro dal codice, non provato). Premuto su una voce già selezionata, `DD.deferRow` è un indice di vista
-  (`input.cpp`, `WM_LBUTTONDOWN`) che vale al rilascio (`dragRelease`: `moveCursorTo(r)`). Una ricarica della
-  stessa cartella col tasto premuto (un file arrivato da fuori, un download in corso) rifà `A.view` e
-  `listReload` ritrova per nome cursore, ancora e destinazione di un collegamento (`linkEntry`), ma non
-  `deferRow`. Scenario: premere su `b.txt` (indice 4), un file nuovo ordinato prima arriva, rilasciare: il
-  cursore va sulla voce che ora ha l'indice 4, non su `b.txt`. Strada: tenere la voce (`A.view[r]`) invece
-  dell'indice, come `curBefore`, e ritrovarla con `viewIndexOf` al rilascio.
 - [ ] **Il confronto, il cursore che segue il cambio di riquadro: un nit** (prompt 146c, 19/12;
   `cmpCursorFollow`, `app/z-f/compare.cpp`; gli altri due, il gruppo a parità di distanza e `A.anchor`, sono
   corretti nel prompt 153):
   - la ricerca della voce più vicina è scritta a mano sul vettore dei posti: spostarla nel motore come
     `tableSlotNearest` (`core/table-rows.cpp`, su `dev-core`, con CLAUDE.md), usando anche `tableSlotOf`/`tableSlotItem`
     (e `cellAt` in `listmouse.cpp` ha un caso simile).
-- [ ] **`prove\confronto-prova.py`: coordinate fisse e `rotella_in`** (prompt 146c, 19/12, dubbio). Le prove `gesti` e
-  `gruppi` hanno le coordinate di una finestra a tutto schermo a 175% e non controllano la scala: con un'altra i
-  clic cadono su altre righe e la prova passa lo stesso (le foto sono da guardare); mettere un `Ferma` se la scala
-  o la finestra non sono quelle. `rotella_in` è `Prova.rotella` (`finestre-prova.py`, comune con [z]t) con un punto
+- [ ] **`prove\confronto-prova.py`: `rotella_in`** (prompt 146c, 19/12, dubbio; le coordinate fisse di `gesti` e
+  `gruppi` ora fermano la prova, prompt 155: le coordinate sono di una finestra larga 2552 px a 96 DPI, non a
+  175% come scrivevano i commenti). `rotella_in` è `Prova.rotella` (`finestre-prova.py`, comune con [z]t) con un punto
   scelto: dare a `Prova.rotella` due parametri `fx, fy` nei due repository.
 - [ ] **`prove\confronto-prova.py`: `porta_davanti` va portata in `Prova.davanti`** (prompt 146b, 19/12, sicuro).
   Con il PC fermo da ore Windows non lascia attivare la finestra di prova col solo Alt (`Prova.davanti`, in
   `prove\finestre-prova.py`, che deve restare uguale in [z]f e [z]t): la funzione locale (`AttachThreadInput` e
   `SetForegroundWindow`, solo a PC fermo) va messa lì come secondo tentativo, nei due repository, e tolta da qui.
-- [ ] **Il confronto, tre nit del secondo `/code-review` del prompt 145** (`app/z-f/compare.cpp`):
+- [ ] **Il confronto, un nit del secondo `/code-review` del prompt 145** (`app/z-f/compare.cpp`; gli altri due,
+  `cmpMerge` quadratico e la verifica dell'ordine di `cmpSnap`, sono corretti nel prompt 155):
   - `cmpCarry` guarda 32 voci avanti nella lista di prima: dopo più di 32 voci tolte di fila (una
     cancellazione di massa) le seguenti restano senza stato fino al risultato, e con il filtro «solo
     differenze» la vista si svuota per qualche frame (selezione e scorrimento persi). Le righe unite
     (`cmpCarryRows`) in quel caso cadono come prima (vista normale fino al risultato: se tra le due
     letture ne sono cambiate più di 32 da entrambe le parti). Da fare se capita: una tabella dei nomi
-    (come `remapByName`) oltre la finestra, per lo stato e per le righe;
-  - `cmpMerge` abbina per nome minuscolo dentro un gruppo con la stessa chiave con un doppio ciclo,
-    quadratico nel gruppo: migliaia di nomi che differiscono solo per maiuscole o accenti allungano il
-    thread (che non blocca l'interfaccia). Da fare: ordinare il gruppo per nome minuscolo;
-  - `cmpSnap` si fida di `PaneState::order` come ordine per nome quando l'ordinamento è Nome crescente
-    e la lunghezza coincide: se un riordino rimandato lo lasciasse vecchio, l'unione sbaglierebbe senza
-    dirlo (dubbio: non l'ho visto; `listReload` mette l'ordine della lettura, già ordinato). Da fare:
-    una verifica a basso costo in `cmpRun` nelle build di sviluppo.
+    (come `remapByName`) oltre la finestra, per lo stato e per le righe.
 
 - [ ] **Il confronto copia le due liste sul thread UI a ogni rilettura, senza limite di frequenza**
   (`app/z-f/compare.cpp`, `cmpStart`, `/code-review` del prompt 145, nit). Con due cartelle grandi e
@@ -367,12 +361,6 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
   righe di `z-f-log.txt` di quel momento; se si ripete scrivendo di nuovo il percorso intero
   (forse un collegamento DFS o l'enumerazione basata sull'accesso, non verificato). Da notare
   comunque: `ERROR_FILE_NOT_FOUND` vale "vuota" per ogni cartella, non solo per una radice.
-
-- [ ] **`trayQuit` torna `false` anche quando la finestra dell'icona rifiuta il messaggio (UIPI), e `iconStop` lo
-  ignora** (revisione del prompt 151, 19/12, dubbio): con un'icona accesa da un processo elevato di una versione
-  senza il filtro, «Toglila» non fa niente e non dice niente (prima era uguale, aspettando 3 s). Da guardare su
-  `dev-zf` dopo l'unione: `iconStop` può dare un avviso (DESIGN comune §7, «Avvisi») se `trayQuit` torna `false`
-  e `trayFind` trova ancora la finestra.
 
 - [ ] **`fileGet` ripete i codici di rete di `netDown` (`app/z-f/app.cpp`) e ne lascia fuori alcuni** (revisione
   del prompt 151, 19/12, dubbio): `netDown` elenca gli stessi `ERROR_NETWORK_UNREACHABLE`, `ERROR_HOST_UNREACHABLE`,

@@ -143,12 +143,15 @@ una cartella; la vista cambia dal controllo nella barra di stato; build MSVC sen
   Menu come `WM_CONTEXTMENU` nel punto dell'icona, mouse altrove): che Windows 11 faccia lo stesso col
   tasto vero non è verificato.
 
-- [ ] (Zyruel) L'icona vicino all'orologio con [z]f avviato come amministratore (prompt 151, 19/12): «Toglila»
+- [ ] (Zyruel) L'icona vicino all'orologio con [z]f avviato come amministratore (prompt 151, 19/12): «Chiudi» del menu
   da un [z]f non elevato la toglie, e dopo un Explorer riavviato (`Stop-Process explorer` e `explorer.exe`, o
   `taskkill /f /im explorer.exe` da un terminale) l'icona ricompare. Il meccanismo (`ChangeWindowMessageFilterEx`)
   è provato con un processo a integrità bassa (`python -I -X utf8 prove\icona-prova.py uipi`, prima
   `build.bat motore`): un vero processo elevato qui non si può avviare (il consenso di Windows lo dà solo
-  Zyruel), e `TaskbarCreated` col filtro non è stato provato.
+  Zyruel), e `TaskbarCreated` col filtro non è stato provato. Con un'icona accesa da un processo elevato di
+  una versione senza il filtro, «Chiudi» del menu dà l'avviso «Icona non tolta: c'è ancora (accesa con più diritti?)»
+  (prompt 155: `iconStop` dice se la finestra c'è ancora). Il ramo dell'avviso è provato in `z-f-dev` con
+  `ZF_PROVA_ICONA_RESTA=1` (la finestra come se rifiutasse il messaggio), non con un vero processo elevato.
 
 - [ ] (Zyruel) La casella di ricerca segue la dissolvenza del menu (`drawField` con `alpha`): in
   `build\motore-minimo.exe`, Ctrl+K (il menu con ricerca nella finestra) e Esc più volte, con un testo

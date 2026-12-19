@@ -1226,7 +1226,9 @@ Preferiti ˅ │[←][→][↑]… › Projects [☆]│[←][→][↑] … › 
   - **L'interruttore** è come quello di "[z]f al posto di Explorer": la scrittura è su un thread,
     l'esito è un avviso ("Icona di [z]f accesa a ogni avvio di Windows", "Icona di [z]f tolta
     dall'avvio di Windows"; se l'icona non compare, "Icona di [z]f non partita", con la voce già
-    scritta), un secondo clic mentre lavora dà "Modifica del registro in corso".
+    scritta), un secondo clic mentre lavora dà "Modifica del registro in corso". Se spegnendola
+    l'icona resta (la sua finestra c'è ancora: accesa con più diritti), la voce è tolta e
+    l'avviso lo dice: "Voce di avvio tolta, ma l'icona c'è ancora (accesa con più diritti?)".
   - **Stati a metà:** se la voce c'è ma con un altro eseguibile (un [z]f spostato, una copia)
     l'interruttore è spento e la spiegazione, in `C_ACCENT`, dice che un clic la assegna a questo. In
     `z-f-dev` scrive una chiave di prova che Windows non legge, e la spiegazione, sempre in `C_ACCENT`,
@@ -1248,7 +1250,9 @@ Preferiti ˅ │[←][→][↑]… › Projects [☆]│[←][→][↑] … › 
       laterale; se il file non c'è, l'avviso d'errore di sempre compare nella finestra di [z]f che si
       apre al suo posto (mai un dialogo); un errore della shell lo dice Windows da sé;
     - **Nuova finestra** apre una finestra di [z]f come Ctrl+N; **Opzioni…** una finestra con il
-      pannello delle opzioni aperto; **Chiudi** toglie solo l'icona, le finestre di [z]f restano.
+      pannello delle opzioni aperto; **Chiudi** toglie solo l'icona, le finestre di [z]f restano; se
+      l'icona non sparisce (la sua finestra non risponde), compare nella finestra di [z]f che si apre
+      l'avviso "Icona non tolta: c'è ancora (accesa con più diritti?)".
   - **[z]f spento:** il clic avvia [z]f in sola modalità menu: nessuna finestra, solo il menu, con
     WARP (nessun driver della GPU: il menu è piccolo). Il processo finisce quando il menu si chiude;
     con una scelta che apre una finestra avvia prima un [z]f normale (con il suo avvio grafico, il

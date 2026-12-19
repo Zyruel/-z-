@@ -77,6 +77,17 @@ meglio o in modo diverso) e **Correzioni** (errori sistemati). Una parte senza v
 
 ### Correzioni
 
+- **Un clic su una voce selezionata resta sulla voce se la cartella cambia a tasto premuto:** premendo su
+  una voce già selezionata e rilasciando dopo che un file è arrivato da fuori (un download, un programma che
+  scrive), il cursore andava sulla voce che aveva preso il suo posto nella lista; ora va su quella premuta,
+  e se è sparita il rilascio non fa niente.
+- **«Chiudi» dell'icona dice quando non riesce:** con un'icona accesa da un processo con più diritti
+  (una versione senza il filtro dei messaggi), «Chiudi» o l'opzione «Icona all'avvio di Windows» spenta non
+  toglievano l'icona e non dicevano niente; ora un avviso («Icona non tolta: c'è ancora…»).
+- **Il confronto non rallenta con migliaia di nomi che differiscono solo per accenti o maiuscole:** i
+  nomi con la stessa chiave di ordinamento si abbinano ordinando il gruppo, non con un doppio ciclo
+  (30.000 nomi per lato: da 353 a 6,5 ms sul thread). A confronto spento gli esiti dei file ricordati si
+  liberano.
 - **La finestra compare subito anche con un percorso di rete che non risponde:** aprire [z]f con
   `\\server\condivisione` su un server spento faceva comparire la finestra dopo 21 secondi; ora compare
   subito («caricamento…») e, quando la rete rinuncia, lo dice con un avviso. Vale anche per un percorso
@@ -113,7 +124,7 @@ meglio o in modo diverso) e **Correzioni** (errori sistemati). Una parte senza v
 - **Una cartella degli aggiornamenti su un server spento lo dice:** invece di «manca releases.json» dopo
   21 secondi, l'avviso è «il server della cartella degli aggiornamenti non risponde (codice N)»; un nome
   di server che Windows non risolve subito resta «manca releases.json».
-- **L'icona vicino all'orologio ubbidisce a «Toglila» e al riavvio di Explorer anche quando [z]f gira come
+- **L'icona vicino all'orologio ubbidisce a «Chiudi» e al riavvio di Explorer anche quando [z]f gira come
   amministratore**, e toglierla non aspetta più 3 secondi quando l'icona è di un [z]f con le finestre aperte.
   La parte per l'amministratore è provata solo con un processo a integrità bassa, non con un vero
   amministratore (`prove\solo-zyruel.md`).

@@ -39,7 +39,7 @@
 #define WM_APP_PROFAPPLY  (WM_APP + 35) // un profilo aperto in un'altra finestra: la parte di questa (profiles.cpp): lParam ProfApply*
 // WM_APP + 36: libero (WM_APP_WARP è passato al motore, core/base.h)
 #define WM_APP_GORUN      (WM_APP + 37) // "Vai a": un testo verificato come file o comando, o un lancio finito (goto.cpp): lParam GoRun*
-#define WM_APP_ICONAUTO   (WM_APP + 38) // "Icona di [z]f all'avvio di Windows" scritta, a tutte le finestre (integration.cpp): wParam acceso; lParam bit 0 riuscito, bit 1 la finestra che l'ha chiesto (solo lei dà l'avviso), bit 2 l'icona non è partita, dal bit 8 il codice dell'errore
+#define WM_APP_ICONAUTO   (WM_APP + 38) // "Icona di [z]f all'avvio di Windows" scritta, a tutte le finestre (integration.cpp): wParam acceso; lParam bit 0 riuscito, bit 1 la finestra che l'ha chiesto (solo lei dà l'avviso), bit 2 l'icona non è partita, bit 3 l'icona non si è tolta, dal bit 8 il codice dell'errore
 
 // I campi di [z]f nella parte della finestra che leggono i thread (WinLive, core/work.h): una base,
 // così si scrivono live->slowBusy come quelli del motore

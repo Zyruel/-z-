@@ -8,7 +8,8 @@
 #             che si tocchi niente
 #   scioglie  il confronto se ne va col collegamento (Alt+L spegne tutti e due)
 #   Le altre (menu, allineate, schede, misura, misura-vista, vuote, gesti, gruppi, scorri): l'elenco PROVE in fondo,
-#   con in testa a ognuna che cosa prova e le coordinate che usa (a 175%, finestra a tutto schermo)
+#   con in testa a ognuna che cosa prova e le coordinate che usa (la scala è scritta in ogni prova:
+#   `gesti` e `gruppi` fermano la prova se la finestra non è larga 2552 px a 96 DPI, le altre no)
 # Regole di finestre-prova.py: PC fermo da 20 s, solo z-f-dev, chiusura per PID/HWND, dati salvati e rimessi.
 # A fine prova le righe nuove del registro (build\z-f-log.txt).
 import os, runpy, shutil, sys, time
@@ -75,6 +76,22 @@ def porta_davanti(p, w):
     u.BringWindowToTop(w)
     u.AttachThreadInput(t_me, t_fg, False)
     time.sleep(0.4)
+
+
+def ferma_se_altre_coordinate(w, nome):
+    """Le prove `gesti` e `gruppi` hanno le coordinate di una finestra larga 2552 px (l'area di lavoro di 2560 px
+    meno 8, come `Prova.posa`) a 96 DPI, con la scala dell'interfaccia di sempre: la riga i sta a 111 + 26 i
+    (misurato il 19/12/2026 in una foto a 96 DPI). Con un'altra scala (il monitor a 175%, ZF_SCALA) o un'altra
+    misura i clic cadono su altre righe e la prova passerebbe lo stesso (le foto sono da guardare). Qui si ferma,
+    dicendo che cosa non va (prompt 155)"""
+    u, ct, W = Z["u"], Z["ctypes"], Z["W"]
+    u.GetDpiForWindow.argtypes = [W.HWND]
+    dpi = u.GetDpiForWindow(w)
+    r = W.RECT()
+    u.GetWindowRect(w, ct.byref(r))
+    if os.environ.get("ZF_SCALA") or dpi != 96 or abs((r.right - r.left) - 2552) > 8:
+        raise Ferma("%s: le coordinate sono di una finestra larga 2552 px a 96 DPI e senza ZF_SCALA; questa è a %d DPI, larga %d px%s"
+                    % (nome, dpi, r.right - r.left, ", con ZF_SCALA" if os.environ.get("ZF_SCALA") else ""))
 
 
 def due_riquadri(p, base):
@@ -558,12 +575,13 @@ def prova_rilettura(p, args):
 
 
 def prova_gesti(p, args):
-    """I gesti accanto alle righe vuote (prompt 146c). Coordinate di una finestra a tutto schermo a 175% (foto di
-    2552 px, senza ZF_SCALA: con ZF_SCALA=1 i clic cadono su altre righe): la riga i della lista sta a y = 111 + 26 i, il riquadro sinistro a x 300…1380, il destro
+    """I gesti accanto alle righe vuote (prompt 146c). Coordinate di una finestra larga 2552 px a 96 DPI, senza
+    ZF_SCALA (altrimenti la prova si ferma: ferma_se_altre_coordinate): la riga i della lista sta a y = 111 + 26 i, il riquadro sinistro a x 300…1380, il destro
     a x 1440…2520. Comanda il riquadro attivo: le sue voci per prime, le righe che gli mancano in fondo (le vuote
     stanno dall'altra parte, e in coda). Le foto sono da guardare (PNG-gesti-*.png)"""
     base = cartelle_lunghe()
     w = due_riquadri(p, base)
+    ferma_se_altre_coordinate(w, "gesti")
     p.tasto(ord("C"), ALT)
     time.sleep(1.5)
     r = Z["W"].RECT(); Z["u"].GetWindowRect(w, Z["ctypes"].byref(r))
@@ -643,9 +661,10 @@ def prova_gesti(p, args):
 
 def prova_gruppi(p, args):
     """Gruppi per Stato con le righe vuote (prompt 146c): rotellina, Pag↓, Fine e Home nei gruppi. Le coordinate sono
-    quelle di prova_menu (finestra a tutto schermo a 175%, foto di 2552 px); le foto sono da guardare"""
+    quelle di prova_menu (finestra larga 2552 px a 96 DPI: ferma_se_altre_coordinate); le foto sono da guardare"""
     base = cartelle_lunghe()
     w = due_riquadri(p, base)
+    ferma_se_altre_coordinate(w, "gruppi")
     p.tasto(ord("C"), ALT)
     time.sleep(1.5)
     r = Z["W"].RECT(); Z["u"].GetWindowRect(w, Z["ctypes"].byref(r))

@@ -95,6 +95,7 @@ static void cmpMerge(const CmpSide& A_, const CmpSide& B_, std::vector<uint8_t>&
     rows.clear();
     rows.reserve(std::max(A_.e.size(), B_.e.size()) + 16);
     size_t i = 0, j = 0, na = A_.order.size(), nb = B_.order.size();
+    std::vector<uint32_t> pairOf, sortA, sortB; // per gruppo, riusati
     auto only = [&rows](uint32_t ia, uint32_t ib) { CmpRow r; r.a = ia; r.b = ib; r.stato = CMP_ONLY; rows.push_back(r); };
     while (i < na && j < nb) {
         const Entry& x = A_.e[A_.order[i]];
@@ -105,17 +106,53 @@ static void cmpMerge(const CmpSide& A_, const CmpSide& B_, std::vector<uint8_t>&
         size_t i2 = i + 1, j2 = j + 1;
         while (i2 < na && cmpKeyCmp(A_, A_.e[A_.order[i2]], B_, y) == 0) i2++;
         while (j2 < nb && cmpKeyCmp(A_, x, B_, B_.e[B_.order[j2]]) == 0) j2++;
-        for (size_t p = i; p < i2; p++) {
-            uint32_t ia = A_.order[p], pair = CMP_NOENT;
-            const Entry& xa = A_.e[ia];
-            const wchar_t* na_ = A_.lower.data() + xa.nameOff;
-            for (size_t q = j; q < j2; q++) {
-                uint32_t ib = B_.order[q];
-                if (sb[ib] != CMP_NONE) continue; // già abbinata
-                if (wcscmp(na_, B_.lower.data() + B_.e[ib].nameOff) != 0) continue;
-                sa[ia] = sb[ib] = cmpStateOf(xa, B_.e[ib], byContent);
-                pair = ib;
-                break;
+        size_t ga = i2 - i, gb = j2 - j;
+        if (ga == 1 && gb == 1) { // quasi sempre: niente vettori
+            uint32_t ia = A_.order[i], ib = B_.order[j];
+            if (wcscmp(A_.lower.data() + A_.e[ia].nameOff, B_.lower.data() + B_.e[ib].nameOff) == 0) {
+                sa[ia] = sb[ib] = cmpStateOf(A_.e[ia], B_.e[ib], byContent);
+                CmpRow r; r.a = ia; r.b = ib; r.stato = sa[ia]; rows.push_back(r);
+            } else {
+                only(ia, CMP_NOENT);
+                only(CMP_NOENT, ib);
+            }
+            i = i2;
+            j = j2;
+            continue;
+        }
+        // pairOf[p]: la posizione nel gruppo di B (da j) della voce abbinata alla p-esima del gruppo di A, o CMP_NOENT
+        pairOf.assign(ga, CMP_NOENT);
+        auto lowA = [&](size_t p) { return A_.lower.data() + A_.e[A_.order[i + p]].nameOff; };
+        auto lowB = [&](size_t q) { return B_.lower.data() + B_.e[B_.order[j + q]].nameOff; };
+        if (ga <= 2 || gb <= 2 || ga * gb <= ui::CMP_PAIR_SCAN) { // un lato piccolo, o pochi confronti: la scansione costa meno di un ordinamento
+            for (size_t p = 0; p < ga; p++)
+                for (size_t q = 0; q < gb; q++) {
+                    if (sb[B_.order[j + q]] != CMP_NONE) continue; // già abbinata (il segno provvisorio: lo stato vero lo dà l'emissione qui sotto)
+                    if (wcscmp(lowA(p), lowB(q)) != 0) continue;
+                    pairOf[p] = (uint32_t)q;
+                    sb[B_.order[j + q]] = CMP_SAME;
+                    break;
+                }
+        } else { // migliaia di nomi che differiscono solo per accenti o maiuscole: i due lati per nome minuscolo, e un passaggio
+            sortA.resize(ga);
+            sortB.resize(gb);
+            for (size_t p = 0; p < ga; p++) sortA[p] = (uint32_t)p;
+            for (size_t q = 0; q < gb; q++) sortB[q] = (uint32_t)q;
+            // a parità di nome la posizione: il primo di A prende il primo di B, come la scansione
+            std::sort(sortA.begin(), sortA.end(), [&](uint32_t a, uint32_t b) { int c = wcscmp(lowA(a), lowA(b)); return c ? c < 0 : a < b; });
+            std::sort(sortB.begin(), sortB.end(), [&](uint32_t a, uint32_t b) { int c = wcscmp(lowB(a), lowB(b)); return c ? c < 0 : a < b; });
+            for (size_t u = 0, v = 0; u < ga && v < gb;) {
+                int c = wcscmp(lowA(sortA[u]), lowB(sortB[v]));
+                if (c < 0) u++;
+                else if (c > 0) v++;
+                else { pairOf[sortA[u]] = sortB[v]; u++; v++; }
+            }
+        }
+        for (size_t p = 0; p < ga; p++) {
+            uint32_t ia = A_.order[i + p], pair = CMP_NOENT;
+            if (pairOf[p] != CMP_NOENT) {
+                pair = B_.order[j + pairOf[p]];
+                sa[ia] = sb[pair] = cmpStateOf(A_.e[ia], B_.e[pair], byContent);
             }
             if (pair == CMP_NOENT) only(ia, CMP_NOENT);
             else { CmpRow r; r.a = ia; r.b = pair; r.stato = sa[ia]; rows.push_back(r); }
@@ -153,9 +190,34 @@ static void cmpRowIndex(const CmpSide& a, const CmpSide& b, const std::vector<Cm
     cmpRowIndexE(a.e, b.e, rows, rowOf, dirs);
 }
 
+#ifdef ZF_DEV
+// L'ordine che cmpSnap ha copiato dal riquadro (PaneState::order, Nome crescente) è davvero per nome, e una
+// permutazione delle voci: cmpMerge se ne fida senza guardare, e un riordino rimandato che lo lasciasse vecchio
+// darebbe righe sbagliate senza dirlo. Un passaggio (O(n)), solo nelle build di prova
+static bool cmpOrderOk(const CmpSide& s) {
+    if (s.order.size() != s.e.size()) return false;
+    std::vector<uint8_t> seen(s.e.size(), 0);
+    for (size_t k = 0; k < s.order.size(); k++) {
+        uint32_t x = s.order[k];
+        if (x >= s.e.size() || seen[x]) return false;
+        seen[x] = 1;
+        if (k && cmpKeyCmp(s, s.e[s.order[k - 1]], s, s.e[x]) > 0) return false;
+    }
+    return true;
+}
+#endif
+
 static void cmpRun(std::unique_ptr<CmpReq> r) {
     double t0 = nowMs();
-    for (int s = 0; s < 2; s++) if (!r->s[s].ordered) cmpOrder(r->s[s]);
+    for (int s = 0; s < 2; s++) {
+        if (!r->s[s].ordered) cmpOrder(r->s[s]);
+#ifdef ZF_DEV
+        else if (!cmpOrderOk(r->s[s])) { // lo dice il registro, e il risultato resta giusto
+            hitchLog("confronto: ordine del riquadro non per nome", (unsigned)s, 0);
+            cmpOrder(r->s[s]);
+        }
+#endif
+    }
     CmpRes* res = new CmpRes();
     res->gen = r->gen;
     res->id[0] = r->s[0].id;
@@ -1005,6 +1067,17 @@ static void onCompare(CmpRes* raw) {
     cmpViewApply(); // la vista dei due, dal riquadro che comanda (con le righe che cmpDeepStart ha deciso subito)
 }
 
+// Le finestre del processo col confronto acceso: gli esiti ricordati (g_cmpV) sono di tutte, e si liberano quando
+// l'ultima lo spegne (cmpOff) o viene chiusa (cmpWinGone)
+static volatile LONG g_cmpOnWins = 0;
+
+static void cmpWinGone() {
+    if (InterlockedDecrement(&g_cmpOnWins) <= 0) cmpVerdictsClear(); // gli esiti dei file ricordati non servono più a nessuna finestra
+}
+
+// Una finestra col confronto acceso si chiude (WM_DESTROY): senza lo spegnimento di cmpOff, solo il conto
+static void cmpWindowClosed() { if (A.pair.compare) cmpWinGone(); }
+
 // Il confronto si spegne, perché lo si è chiesto o perché il collegamento si scioglie (pairBreak). Qui il
 // poco che si può fare da qualunque punto: un risultato in arrivo non vale più, gli stati si liberano; il
 // resto (ordine, filtro, gruppi, layout dei riquadri) lo sistema un messaggio, fuori da ogni scambio
@@ -1017,6 +1090,7 @@ static void cmpOff() {
         if (k >= 0 && paneSt(k).cur) std::vector<uint8_t>().swap(paneSt(k).cur->cmp);
     }
     cmpRowsDrop();
+    cmpWinGone();
     PostMessageW(A.hwnd, WM_APP_COMPARE, 0, 0);
     A.dirty = true;
 }
@@ -1031,6 +1105,7 @@ static void cmpCommand() {
     }
     if (A.pair.compare) { cmpOff(); return; }
     A.pair.compare = true;
+    InterlockedIncrement(&g_cmpOnWins);
     cmpZoomSet(true); // i due riquadri in Dettagli, e la colonna Stato compare
     cmpStart();
     A.dirty = true;
