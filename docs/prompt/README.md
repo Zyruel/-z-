@@ -10,7 +10,7 @@
 | [108 · [z]t si aggiorna da solo, prima del suo primo rilascio](108-zt-aggiornamento.md) | pronto | — | — |
 | [139 · L'ombra dei menu a comparsa è la nostra, come negli altri pannelli](139-ombra-menu-a-comparsa.md) | bozza | — | — |
 | [149 · Stabilità di [z]f: la notte di prova e il resoconto](149-stabilita-notte.md) | pronto | — | — |
-| [154 · [z]f: la finestra compare subito anche con un percorso di rete che non risponde](154-zf-percorso-di-rete-all-avvio.md) | in corso · ramo dev-zf | — | — |
+| [155 · Correzioni di [z]f: le voci sicure rimaste dal ciclo del 19/12](155-zf-correzioni-residue.md) | in corso · ramo dev-zf | — (151–154 chiusi) | — |
 
 Il prossimo passo si sceglie con Zyruel da `docs/z-f/idee.md` e diventa un prompt qui.
 
