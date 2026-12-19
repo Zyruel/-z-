@@ -211,6 +211,12 @@ caso("senza-firma", ["--aggiorna-da=" + SENZA], 4, errore="la cartella non ha l'
 caso("cartella-protetta", ["--aggiorna-da=" + ALTRA], 6, nuovo=exe_altra, protetta=True)
 sblocca(os.path.join(W, "caso-cartella-protetta", "protetta"))
 caso("manca", ["--aggiorna-da=" + os.path.join(W, "non-esiste")], 5, errore="manca releases.json")
+# Una condivisione di rete: un nome che Windows non risolve dà «percorso di rete non trovato» subito (nome scritto
+# male: «manca»); un indirizzo che non risponde (192.0.2.1: TEST-NET-1, non instradato) lo dà dopo decine di
+# secondi (21 il 18/12): è un server spento, e l'avviso lo dice (fileGet, prompt 151). Windows ripete subito una
+# risposta già data per lo stesso indirizzo, per qualche minuto: il secondo giro può dare «manca» (non è un errore)
+caso("nome-di-rete-sbagliato", ["--aggiorna-da=\\\\zf-prova-non-esiste\\prova"], 5, errore="manca releases.json")
+caso("server-spento", ["--aggiorna-da=\\\\192.0.2.1\\prova"], 5, errore="non risponde", timeout=120)
 SENZA_URL = os.path.join(W, "senza-indirizzi")
 exe_senza_url = cartella(SENZA_URL, "a", senza_indirizzi=True)
 caso("senza-indirizzi", ["--aggiorna-da=" + SENZA_URL], 3, nuovo=exe_senza_url)

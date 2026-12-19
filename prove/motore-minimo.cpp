@@ -91,7 +91,7 @@
 //     dalla tastiera (la prima voce evidenziata), chiuso da sé: la
 //     stessa riga col codice 0 e i millisecondi dalla creazione del processo (processo che parte solo per il menu)
 //   - --icona (prompt 130): l'icona nell'area di notifica (core/tray.cpp) con la finestra: il clic e il tasto destro
-//     sull'icona aprono il menu a comparsa nel punto del clic (Invio con la prima voce evidenziata); ogni gesto è una
+//     sull'icona aprono il menu a comparsa nel punto del clic (Invio e il tasto Menu con la prima voce evidenziata); ogni gesto è una
 //     riga «icona: …» del registro; l'icona si toglie alla chiusura. --prova-icona: lo stesso con i controlli
 //     (l'icona è nell'area, il destro, il clic, la tastiera e il tasto Menu mandati alla sua finestra aprono il menu,
 //     dalla tastiera e col tasto Menu Invio sceglie la prima voce, l'icona è tolta alla chiusura), «prova icona: …» nel registro, poi chiude. --solo-icona: un processo che tiene solo
@@ -682,7 +682,7 @@ static void popupItems(PopupMenuReq& r, bool search) {
     r.items.push_back(PopupItem());
     add(L"Chiudi", 8, L"Ctrl+Q");
 }
-// byKey: aperto dalla tastiera (Ctrl+P, una voce scelta con Invio, Invio sull'icona): la prima voce evidenziata
+// byKey: aperto dalla tastiera (Ctrl+P, una voce scelta con Invio, Invio o il tasto Menu sull'icona): la prima voce evidenziata
 static void popupOpen(bool search, int x, int y, bool byKey) {
     if (InterlockedCompareExchange(&g_popupLive, 1, 0)) return; // uno per volta
     tipHide();
@@ -1166,7 +1166,9 @@ static DWORD WINAPI traySoloThread(void*) {
         CloseHandle(h);
     } else hitchLog("prova icona (processo): secondo avvio, non parte", 0, 0);
     t = nowMs();
-    trayClickSend(w, (r.left + r.right) / 2, (r.top + r.bottom) / 2, WM_CONTEXTMENU);
+    POINT cur = {};
+    GetCursorPos(&cur); // il destro vero parte dal cursore: dal centro dell'icona, con il mouse lontano, sarebbe un tasto Menu (trayKeyGesture)
+    trayClickSend(w, cur.x, cur.y, WM_CONTEXTMENU);
     bool ok = popupWait(true, TP_MENU_MS); // il menu è di un altro processo
     hitchLog("prova icona (processo): tasto destro, menu", ok ? 1u : 0u, nowMs() - t);
     if (ok) popupWait(false, TP_MENU_MS); // si chiude da sé (--solo-popup)
@@ -1179,15 +1181,9 @@ static DWORD WINAPI traySoloThread(void*) {
 
 // Il mutex dell'icona (D-030), in un processo senza finestre né UI: l'icona di un altro processo che sta
 // nascendo (ha il mutex e non ancora la finestra) tiene fuori trayStart; un'icona di trayStart tiene il mutex
-// finché c'è, e lo lascia con trayStop
-static bool trayMutexHeld() { // il nome è già preso da qualcuno
-    HANDLE m = CreateMutexW(nullptr, FALSE, kTrayMutex);
-    bool held = m && GetLastError() == ERROR_ALREADY_EXISTS;
-    if (m) CloseHandle(m);
-    return held;
-}
+// finché c'è, e lo lascia con trayStop (il mutex c'è ancora: trayMutexLive del motore, la stessa domanda di trayQuit)
 static int trayMutexProve() {
-    bool clean = !trayFind() && !trayMutexHeld(); // senza, la prova non prova niente
+    bool clean = !trayFind() && !trayMutexLive(); // senza, la prova non prova niente
     hitchLog("prova icona (mutex): partenza pulita", clean ? 1u : 0u, 0);
     HANDLE other = CreateMutexW(nullptr, FALSE, kTrayMutex); // il trayRun di un altro processo, che sta nascendo
     double t = nowMs();
@@ -1195,17 +1191,17 @@ static int trayMutexProve() {
     hitchLog("prova icona (mutex): trayStart con un'icona che sta nascendo, true", ok ? 1u : 0u, nowMs() - t);
     hitchLog("prova icona (mutex): nessuna seconda finestra", trayFindOwn() ? 0u : 1u, 0);
     if (other) CloseHandle(other);
-    hitchLog("prova icona (mutex): mutex libero dopo", trayMutexHeld() ? 0u : 1u, 0); // il thread di trayStart non ha preso né lasciato il mutex dell'altro
+    hitchLog("prova icona (mutex): mutex libero dopo", trayMutexLive() ? 0u : 1u, 0); // il thread di trayStart non ha preso né lasciato il mutex dell'altro
     t = nowMs();
     ok = trayStart(); // ora tocca a noi
     hitchLog("prova icona (mutex): trayStart, true", ok ? 1u : 0u, nowMs() - t);
     HWND w = trayWaitOwn(TP_FIND_MS);
     hitchLog("prova icona (mutex): finestra di questo processo", w ? 1u : 0u, 0);
-    hitchLog("prova icona (mutex): mutex preso dall'icona", trayMutexHeld() ? 1u : 0u, 0);
+    hitchLog("prova icona (mutex): mutex preso dall'icona", trayMutexLive() ? 1u : 0u, 0);
     hitchLog("prova icona (mutex): secondo trayStart, true", trayStart() ? 1u : 0u, 0); // già accesa: non fa niente
     bool stopped = trayStop();
     hitchLog("prova icona (mutex): trayStop", stopped ? 1u : 0u, 0);
-    hitchLog("prova icona (mutex): mutex lasciato da trayStop", trayMutexHeld() ? 0u : 1u, 0);
+    hitchLog("prova icona (mutex): mutex lasciato da trayStop", trayMutexLive() ? 0u : 1u, 0);
     logFlush();
     return 0;
 }
@@ -1832,7 +1828,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
     bool tipProbe = false, textProbe = false; // --prova-tooltip, --prova-testi
     bool trayWin = false, trayWinProbe = false, traySolo = false, traySecond = false, trayClose = false, trayMutexProbe = false; // --icona, --prova-icona, --solo-icona (con --secondo), --chiudi-icona, --prova-icona-mutex
     int soloX = 120, soloY = 120; // --solo-popup=x,y[,k]
-    bool soloKey = false;         // k = 1: aperto dalla tastiera (Invio sull'icona)
+    bool soloKey = false;         // k = 1: aperto dalla tastiera (Invio o il tasto Menu sull'icona)
     for (int i = 1; __wargv && i < __argc; i++) {
         if (!wcscmp(__wargv[i], L"--icona")) trayWin = true;
         if (!wcscmp(__wargv[i], L"--prova-icona")) trayWin = trayWinProbe = true;
@@ -1872,7 +1868,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
         bool found = trayQuit();
         hitchLog("prova icona (processo): chiusa da un altro processo", found ? 1u : 0u, nowMs() - t); // aspetta che la finestra dell'altro sparisca e il suo mutex si liberi
         hitchLog("prova icona (processo): finestra rimasta", trayFind() ? 1u : 0u, 0); // di qualunque processo: questo non ne ha, e dopo trayQuit non ne deve restare nessuna
-        hitchLog("prova icona (processo): mutex libero", trayMutexHeld() ? 0u : 1u, 0); // chi viene dopo parte pulito
+        hitchLog("prova icona (processo): mutex libero", trayMutexLive() ? 0u : 1u, 0); // chi viene dopo parte pulito
         logFlush();
         return found ? 0 : 1;
     }

@@ -305,10 +305,11 @@ che lo include definisce i suoi tre richiami (`core/app-richiami.h`, «Icona nel
   non concede (`ERROR_ACCESS_DENIED`: l'icona è di un processo elevato) conta come preso.
 - **Da un altro processo:** `trayFind` la trova e `trayQuit` la chiude (`ZF_ID.icona-chiudi`; aspetta al più
   `ui::TRAY_WAIT_MS`, ogni `ui::FWD_POLL`, che la finestra sparisca e il mutex si liberi, quindi mai dal
-  thread dell'interfaccia; non aspetta il processo, che con le finestre non esce). La finestra ammette
-  `TaskbarCreated` e il messaggio di chiusura anche da un processo meno protetto
-  (`ChangeWindowMessageFilterEx`, UIPI; provato solo che la chiamata riesce, non con un processo elevato). Se
-  il messaggio è rifiutato (una finestra elevata senza il filtro) `trayQuit` torna `false` senza aspettare.
+  thread dell'interfaccia; non aspetta il processo, che con le finestre non esce). Se il messaggio è
+  rifiutato (una finestra elevata senza il filtro) `trayQuit` torna `false` senza aspettare.
+- **UIPI:** la finestra ammette `TaskbarCreated` e il messaggio di chiusura anche da un processo meno protetto
+  (`ChangeWindowMessageFilterEx`). Prova con un processo a integrità bassa (`prove\icona-prova.py uipi`:
+  senza il filtro la finestra resta, col filtro sparisce); manca la prova con un processo elevato e con `TaskbarCreated`.
 - **Un limite noto:** `trayStart` torna `true` col mutex di un `trayRun` che sta nascendo; se quello non
   crea la finestra e chiude il mutex, l'icona non c'è e se ne accorge solo la chiamata dopo (nessun nuovo
   tentativo: costerebbe un thread in attesa a ogni chiamata).
@@ -334,13 +335,15 @@ che lo include definisce i suoi tre richiami (`core/app-richiami.h`, «Icona nel
 - **Il mutex:** `--prova-icona-mutex`, senza finestre né UI: con un mutex preso come farebbe un `trayRun` che
   sta nascendo `trayStart` non fa una seconda icona e torna `true`; con la sua icona il mutex è preso finché
   c'è e libero dopo `trayStop`. Il registro: «prova icona (mutex): …».
-- **Misurato** (18/12/2026, 100%, PC fermo, programma minimo, MSVC): `--solo-icona` pronta in 16–21 ms dalla
+- **Misurato** (19/12/2026, 100%, programma minimo, MSVC): `--solo-icona` pronta in 15–18 ms dalla
   creazione del processo (3 prove), memoria privata 1,8 MB, 24 moduli prima e 29 dopo (`uxtheme`, `MSCTF`,
   `shcore`, `windows.storage`, `shlwapi`: quelli della finestra e di `Shell_NotifyIcon`); un secondo avvio
-  esce in 11–14 ms; `--chiudi-icona` in 22 ms, e con l'icona di una finestra
-  aperta (`--icona`, che non esce) in 12 ms; il menu dal clic è visibile 31–94 ms dopo il messaggio.
-  `trayStart` costa 1,0–1,2 ms al thread che lo chiama (5 prove: aspetta la finestra del suo thread, la prima
-  di quel thread; non aspetta la shell).
+  esce in 11–12 ms; il menu dal clic è visibile 35–66 ms dopo il messaggio.
+- **Misurato, `trayQuit` e `trayStart`** (19/12/2026, stesse condizioni): `--chiudi-icona` in 17–24 ms per un
+  processo con la sola icona e in 14–19 ms per l'icona di una finestra aperta (`--icona`, che non esce); il
+  minimo è un passo del timer (`ui::FWD_POLL`, circa 15 ms), e `trayQuit` gira su un thread. `trayStart` costa
+  2,0–2,6 ms al thread che lo chiama (6 prove: aspetta la finestra del suo thread, la prima di quel thread,
+  con i due `ChangeWindowMessageFilterEx`; non aspetta la shell).
 - **Limite della misura:** il programma minimo ha `d3d11.dll` collegata senza caricamento ritardato (in [z]f
   lo è), quindi i moduli contati qui non dicono se il processo dell'icona carica Direct3D.
 
@@ -3351,9 +3354,9 @@ di comando.
     spedisce); se non c'è o non risponde, `launcherSpawn("--menu=x,y[,1]", &h)`, che dà il primo piano al
     nuovo processo e ne tiene l'handle: finché è vivo un altro clic (doppio clic, Invio ripetuto) non ne
     avvia un secondo.
-  - **Dalla tastiera** (Invio o Spazio sull'icona: `g_trayByKey` del motore, che la riconosce dal
-    cursore lontano dall'icona, letto durante `appTrayClick`; mai col destro, nemmeno il tasto Menu,
-    che arriva come `WM_CONTEXTMENU`): il segno arriva al menu come `wParam` 1 di `.menu` o come `,1` in
+  - **Dalla tastiera** (Invio, Spazio o il tasto Menu sull'icona: `g_trayByKey` del motore, che la
+    riconosce dal cursore lontano dall'icona, letto durante `appTrayClick`; `right` è solo il destro del
+    mouse): il segno arriva al menu come `wParam` 1 di `.menu` o come `,1` in
     fondo a `--menu=x,y`, la via più semplice per i due passaggi (lo stesso terzo campo di
     `--solo-popup=x,y,k` di `motore-minimo`); `launcherMenuRun` lo mette in `PopupMenuReq::byKey` e il
     menu si apre con la prima voce evidenziata.
@@ -3964,11 +3967,12 @@ aggiornamento").
     `.sig`. `updRun` legge con `ReadFile` (`fileGet`, via `updGet`, sul thread), una volta sola, senza
     pagine: `winhttp.dll` non si carica. Exe e firma si cercano accanto a `releases.json` con il nome
     ricavato dal tag (solo cifre, lettere e `.-+`, se no niente scambio): l'indirizzo dichiarato non
-    conta. Un clic sulla versione, e "Scarica" quando non si può scambiare, aprono la cartella. Il
-    server di una cartella di rete che non risponde (`ERROR_NETWORK_UNREACHABLE`, `ERROR_HOST_UNREACHABLE` o `ERROR_BAD_NETPATH`
-    dopo `ui::UPD_NET_SLOW_MS`: un indirizzo che non c'è dà il codice dopo 21 s) ha il suo avviso; un nome
-    sbagliato, che lo dà subito, resta «manca releases.json». Windows ripete la risposta di un indirizzo
-    già provato subito, e allora torna «manca»: l'attesa è l'unico indizio.
+    conta. Un clic sulla versione, e "Scarica" quando non si può scambiare, aprono la cartella.
+  - *Server di rete che non risponde:* `ERROR_NETWORK_UNREACHABLE`, `ERROR_HOST_UNREACHABLE` o
+    `ERROR_BAD_NETPATH` dopo `ui::UPD_NET_SLOW_MS` (un indirizzo che non c'è dà il codice dopo 21 s) hanno il
+    loro avviso, «non risponde»; un nome sbagliato, che lo dà subito, resta «manca releases.json». Windows
+    ripete subito la risposta di un indirizzo già provato, e allora torna «manca»: l'attesa è l'unico indizio.
+    `prove\aggiornamento-cartella.py`, casi `nome-di-rete-sbagliato` e `server-spento`.
   - *`releases.json`:* lo stesso formato di GitHub e di `--aggiorna-da` (un parser solo); per ogni
     Release `tag_name`, `prerelease`, `draft` e `assets` con l'exe (`name`, `size`, `digest`
     `sha256:…`, obbligatorio) e la `.sig` (`name`). Lo scrive `strumenti\releases.py`.

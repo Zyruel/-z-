@@ -482,11 +482,12 @@ Se serve un componente nuovo, prima si guarda se uno esistente basta con una pic
     arrivano all'app con il punto dello schermo dell'icona (dove l'utente ha cliccato, con la scala
     di quello schermo): di solito aprono il menu a comparsa, e un secondo clic non ne apre un
     secondo (lo garantisce l'app: il menu a comparsa del motore ne vive uno solo per processo);
-  - **dalla tastiera** (Invio o Spazio sull'icona, il tasto Menu) il menu ha evidenziata la prima voce attiva, come
+  - **dalla tastiera** (Invio, Spazio o il tasto Menu sull'icona) il menu ha evidenziata la prima voce attiva, come
     ogni menu aperto dalla tastiera (`g_trayByKey` durante `appTrayClick`, che l'app passa a
-    `PopupMenuReq::byKey`); Windows manda gli stessi messaggi del clic, e la tastiera si riconosce
+    `PopupMenuReq::byKey`); Windows manda gli stessi messaggi del clic e del destro, e la tastiera si riconosce
     dal cursore lontano dall'icona (`trayKeyGesture`): col cursore fermo sull'icona il menu si apre
-    come dal mouse;
+    come dal mouse. Il contrario, un clic del mouse (anche il destro) col cursore spostato lontano prima
+    che il messaggio arrivi, vale come tastiera: la prima voce evidenziata, nient'altro;
   - **non interrompe:** nessuna finestra sua, nessun dialogo, nessun fuoco preso (§1, "Mai interrompere"): compare
     solo l'icona, e il menu a un gesto dell'utente;
   - **sempre presente:** se Explorer si riavvia l'icona si rimette da sola; se all'accesso l'area di notifica

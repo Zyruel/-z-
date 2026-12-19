@@ -32,6 +32,15 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
   `dragCancelArmed` rimette anche il cursore di prima (come il rettangolo), oppure si lascia così (la
   selezione è già quella di prima) e il DESIGN §7, "Rettangolo", lo dice.
 
+- [ ] **`trayStart` torna `true` con il mutex di un `trayRun` che nasce e non crea la finestra** (`core/tray.cpp`,
+  prompt 151, 19/12; il prompt lasciava la scelta a chi lo eseguiva, qui scelto da Claude: nota, non confermato).
+  Scenario: il launcher (`trayRun`) ha preso il mutex e la sua classe o finestra falliscono (già nel registro del
+  suo processo) e chiude il mutex; `trayStart` di [z]f, in quel millisecondo, ha visto il mutex preso e ha
+  detto `true` senza fare un'icona: niente icona fino alla chiamata dopo di `trayStart`. Due strade: lasciare la
+  nota (consigliata: la finestra nasce in millisecondi e non nasce quasi mai, e un nuovo tentativo costa un thread
+  che aspetta a ogni chiamata) oppure un nuovo tentativo dopo qualche decimo di secondo, se `trayFind` non
+  trova la finestra.
+
 ## Da correggere
 
 - [ ] **Il caso `server` di `prove\aggiornamento-cartella.py` fallisce una volta su tre o quattro** (18/12,
@@ -84,18 +93,25 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
 
 - [ ] **Commenti stantii sul `trayQuit` del motore** (prompt 151, 19/12, sicuro): dopo l'unione di `dev-core`
   `trayQuit` aspetta che la finestra sparisca e il mutex si liberi, non l'uscita del processo, e il tasto Menu
-  è un gesto della tastiera come Invio e Spazio. Da aggiornare in `app/z-f/launcher.cpp` (righe 252-253, 266,
-  278-279, 300-301) e `app/z-f/app.h:747` (su `dev-zf`), e in `.claude/skills/controllo/SKILL.md:365-367`
-  (cartella principale: «quella di `trayQuit` (che la finestra dell'icona sparisca e il suo mutex si liberi, al
-  massimo `ui::TRAY_WAIT_MS`: solo da un thread, come il launcher di un'app)»).
+  è un gesto della tastiera come Invio e Spazio. Da aggiornare su `dev-zf` (i numeri di riga cambiano, si
+  cerca il testo): in `app/z-f/launcher.cpp` il commento di `iconStart` («massimo ui::TRAY_WAIT_MS): l'opzione
+  si libera solo dopo»), `iconStop` («aspetta l'uscita del processo, che libera il mutex»), la riga di
+  `launcherMenuRun` («Invio o Spazio sull'icona») e il commento di `appTrayClick`; in `app/z-f/app.h` quello di
+  `iconStop` («e aspetta che finisca»). La skill `/controllo` è già aggiornata (`4da5d98`, su `dev`).
 
-- [ ] **L'icona nell'area di notifica con [z]f avviato come amministratore** (`core/tray.cpp`, prompt 151,
-  19/12): `ChangeWindowMessageFilterEx` per `TaskbarCreated` e per il messaggio di `trayQuit` c'è e la
-  chiamata riesce, ma non è provato con un processo elevato (qui non c'è): con [z]f come amministratore e
-  un Explorer riavviato l'icona deve ricomparire, e «Chiudi» da un processo non elevato deve chiuderla.
-  Resta anche il limite noto di `trayStart` con il mutex di un `trayRun` che nasce e non crea la finestra
-  (nota in `core/tray.cpp` e in ARCHITETTURA; scelta di Claude di non fare un nuovo tentativo, da
-  confermare con Zyruel).
+- [ ] **`trayQuit` torna `false` anche quando la finestra dell'icona rifiuta il messaggio (UIPI), e `iconStop` lo
+  ignora** (revisione del prompt 151, 19/12, dubbio): con un'icona accesa da un processo elevato di una versione
+  senza il filtro, «Toglila» non fa niente e non dice niente (prima era uguale, aspettando 3 s). Da guardare su
+  `dev-zf` dopo l'unione: `iconStop` può dare un avviso (DESIGN comune §7, «Avvisi») se `trayQuit` torna `false`
+  e `trayFind` trova ancora la finestra.
+
+- [ ] **`fileGet` ripete i codici di rete di `netDown` (`app/z-f/app.cpp`) e ne lascia fuori alcuni** (revisione
+  del prompt 151, 19/12, dubbio): `netDown` elenca gli stessi `ERROR_NETWORK_UNREACHABLE`, `ERROR_HOST_UNREACHABLE`,
+  `ERROR_BAD_NETPATH` e il motore non può chiamarlo; mancano in `fileGet` `ERROR_SEM_TIMEOUT`,
+  `ERROR_NETNAME_DELETED`, `ERROR_NO_NETWORK`, `ERROR_CONNECTION_UNAVAIL`, che per un server spento danno «non si
+  legge (codice N)». Inoltre la soglia `UPD_NET_SLOW_MS` (5 s) presume che un nome sbagliato dia
+  `ERROR_BAD_NETPATH` subito: su questo PC sì (2–30 ms per tre nomi), in una rete con una risoluzione lenta
+  (NetBIOS) un nome sbagliato oltre 5 s direbbe «non risponde». Strada: un solo elenco in `core/` usato da tutti e due.
 
 - [ ] **Skill `/controllo`: `trayThread` e l'attesa di `trayStop` non sono tra le eccezioni** (`.claude/skills/
   controllo/SKILL.md`, righe dell'elenco «thread che vivono quanto qualcosa» e delle eccezioni scritte;

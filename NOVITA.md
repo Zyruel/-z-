@@ -35,6 +35,10 @@ meglio o in modo diverso) e **Correzioni** (errori sistemati). Una parte senza v
 - **Una cartella degli aggiornamenti su un server spento lo dice:** invece di «manca releases.json» dopo
   21 secondi, l'avviso è «il server della cartella degli aggiornamenti non risponde (codice N)»; un nome
   di server che Windows non risolve subito resta «manca releases.json».
+- **L'icona vicino all'orologio ubbidisce a «Toglila» e al riavvio di Explorer anche quando [z]f gira come
+  amministratore**, e toglierla non aspetta più 3 secondi quando l'icona è di un [z]f con le finestre aperte.
+  La parte per l'amministratore è provata solo con un processo a integrità bassa, non con un vero
+  amministratore (`prove\solo-zyruel.md`).
 
 ## 1.0.0-beta.15 (dicembre 2026)
 

@@ -38,6 +38,7 @@ static UINT g_trayMsgQuit = 0;        // il messaggio con cui un altro processo 
 static int g_trayTries = 0;           // tentativi di aggiungere l'icona non riusciti di fila (ui::TRAY_RETRY_MS)
 static bool g_trayFailed = false;     // almeno un tentativo non è riuscito dall'ultima aggiunta: quando riesce lo dice il registro
 static bool g_trayIconOwned = false;  // n.hIcon l'ha dato l'app (appTrayIcon) e il motore la distrugge; quella generica di Windows è condivisa e non si distrugge
+constexpr double TRAY_ADDED_PER_MS = 10.0; // g_trayAddedAt è in decimi di ms
 static volatile LONG g_trayAddedAt = 0; // processAgeMs() di quando l'icona è stata aggiunta la prima volta, in decimi di ms (0: non ancora, e per questo mai meno di 1; al massimo MAXLONG, circa 59 ore): per le misure di avvio, lette anche da altri thread. In ms con trayAddedMs()
 static HANDLE g_trayThread = nullptr; // trayStart: il thread; di chi chiama trayStart e trayStop
 static DWORD g_trayThreadId = 0;
@@ -97,12 +98,12 @@ static bool trayAdd(HWND hwnd) {
     // non risponde. Non si toglie (un tentativo nuovo la rimetterebbe uguale): si scrive
     n.uVersion = NOTIFYICON_VERSION_4;
     if (!Shell_NotifyIconW(NIM_SETVERSION, &n)) hitchLog("icona nell'area di notifica: versione 4 non accettata, i clic non arrivano", 0, 0);
-    if (!g_trayAddedAt) g_trayAddedAt = (LONG)std::max(1.0, std::min(processAgeMs() * 10.0, (double)MAXLONG));
+    if (!g_trayAddedAt) g_trayAddedAt = (LONG)std::max(1.0, std::min(processAgeMs() * TRAY_ADDED_PER_MS, (double)MAXLONG));
     return true;
 }
 
 // Quando l'icona è stata aggiunta, in ms dalla creazione del processo (0: non ancora)
-[[maybe_unused]] static double trayAddedMs() { return g_trayAddedAt / 10.0; }
+[[maybe_unused]] static double trayAddedMs() { return g_trayAddedAt / TRAY_ADDED_PER_MS; }
 
 // trayAdd con il suo nuovo tentativo: se non riesce, un timer ci riprova (ui::TRAY_RETRY_MAX volte). Poi la
 // finestra resta, senza timer e senza CPU, e aspetta solo TaskbarCreated (trayProc): un Explorer lento comunque
@@ -214,8 +215,8 @@ static bool trayWindowCreate() {
     // Un processo elevato (amministratore) non riceve i messaggi di un processo a integrità più bassa (UIPI):
     // senza questo, Explorer riavviato (TaskbarCreated) e un trayQuit dell'app avviata dopo lo trovano sordo.
     // Senza diritti elevati la chiamata riesce e non serve; se fallisce l'icona funziona com'era: si scrive
-    const UINT passed[] = { g_trayMsgTaskbar, g_trayMsgQuit };
-    for (UINT m : passed)
+    const UINT allowed[] = { g_trayMsgTaskbar, g_trayMsgQuit };
+    for (UINT m : allowed)
         if (m && !ChangeWindowMessageFilterEx(g_trayHwnd, m, MSGFLT_ALLOW, nullptr))
             hitchLog("icona nell'area di notifica: messaggio non ammesso da un processo meno protetto (UIPI)", GetLastError(), 0);
     return true;
