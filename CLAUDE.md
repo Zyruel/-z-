@@ -227,7 +227,10 @@ riposo», §1.4, quindi i numeri sotto non coincidono con i suoi). Qui i nomi e 
     (in [z]f data con `lines()`, che rilegge la vista corrente) e il campo del filtro
     `TableFilterBar`, che la lista dell'app eredita; la selezione (`tableSel*`, `tableSelEach`), i
     gruppi nella geometria, lo scorrimento e il cursore in vista (`tableEnsureVisible`, con il
-    richiamo `appRowShowEnd`), la tastiera per linee (`tableLineStep`/`tablePageStep`), il disegno
+    richiamo `appRowShowEnd`), la tastiera per linee (`tableLineStep`/`tablePageStep`), la mappa dei
+    posti delle liste allineate (`TableState::slot`, `tableSlotItem`/`tableSlotsInSpan`/`tableSlotAlong`:
+    la voce di un posto, i posti tra due posizioni, la posizione lungo l'asse; la usa il confronto di
+    due cartelle), il disegno
     (`tableItemBgDraw`, `tableCursorDraw`, `tableGroupHeadsDraw`, `tableFilterBarDraw`, con
     `tableFilterFieldAt`/`tableFilterClearAt` per il mouse); la barra di scorrimento della lista
     (`tableThumb`, `tableScrollBarDraw`, `tableScrollBarDown`/`Move`/`End`, Esc che annulla);
