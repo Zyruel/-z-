@@ -42,12 +42,6 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
 
 ## Da correggere
 
-- [ ] **Icona assente nel menu di un gruppo se gli attributi di un preferito-file non sono ancora letti**
-  (`/code-review` del prompt 143, 19/12, nit). `groupItemOf` (`render.cpp`) dà la copia della voce presa
-  all'apertura del menu: con `attr == 0` (i thread della barra non hanno ancora finito, subito dopo
-  l'avvio) `iconForFile` dà nullptr per un `.exe` o `.lnk`, e la voce resta senza icona finché il menu è
-  aperto; la barra aperta la mostra appena gli attributi arrivano. Non corretto: il menu dura pochi
-  secondi e il caso è l'avvio. Proposta: ritrovare la voce viva con `sideFind` in `groupItemOf`.
 - [ ] **Il DESIGN comune non nomina i glifi dei gruppi tra i pulsanti della cornice** (controllo del prompt
   143, 19/12; è di `dev-core`: da qui non si tocca). `docs/core/DESIGN.md` (§7, doppio clic: «su ⚙ ▯ ☆ ˅ ◨ e
   sul pulsante dei profili conta come un clic») elenca i pulsanti di [z]f; con i glifi della banda

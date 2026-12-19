@@ -25,6 +25,8 @@ static void appFrameBegin(double dt) {
 
 // --- i richiami del disegno del motore (core/draw.cpp) -----------------------------------------
 static DWORD sideOff(const SideItem& it); // sidebar.cpp (viene dopo)
+static int sideFind(const SideItem& it);
+static const SideItem* sideItem(int i);
 // Il preferito-file di una voce del menu di un gruppo, ritrovato dal suo percorso (iconPath è &paths[i], e
 // groupItems ha lo stesso indice): ne servono gli attributi e se la sua rete risponde, come nella barra.
 // nullptr se la voce non è di quel menu
@@ -33,7 +35,12 @@ static const SideItem* groupItemOf(const std::wstring* iconPath) {
     if (!m.open || m.kind != MENU_SIDEGROUP || !iconPath || m.paths.empty() || iconPath < m.paths.data() ||
         iconPath >= m.paths.data() + m.paths.size()) return nullptr;
     size_t i = (size_t)(iconPath - m.paths.data());
-    return i < m.groupItems.size() ? &m.groupItems[i] : nullptr;
+    if (i >= m.groupItems.size()) return nullptr;
+    // La voce viva della barra, se c'è ancora: gli attributi arrivano dai thread della barra dopo
+    // l'apertura del menu, e la copia presa allora li avrebbe a 0 per tutta la vita del menu
+    if (int k = sideFind(m.groupItems[i]); k >= 0)
+        if (const SideItem* live = sideItem(k)) return live;
+    return &m.groupItems[i];
 }
 
 // Le icone di una voce di un pannello (menu, "Vai a"): cartella, unità (o Questo PC, con kThisPc come
