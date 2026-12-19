@@ -28,14 +28,21 @@ può provare, la voce resta con scritto che cosa manca e il resto si corregge lo
 5. `g_trayAddedAt` da `volatile double` a un intero in decimi di ms (`volatile LONG`, come il resto del motore).
 6. `trayAdd`: non scrivere `GetLastError()` dopo `Shell_NotifyIcon` (non lo imposta); controllare `NIM_SETVERSION` e
    scrivere una riga se fallisce.
-7. ARCHITETTURA e NOVITA (Correzioni), `build.bat motore avvio`, `/controllo`, `/zw:close`.
+7. `fileGet` (`core/update.cpp`): l'avviso per i codici di rete (`ERROR_NETWORK_UNREACHABLE`, e `ERROR_BAD_NETPATH`
+   dopo l'attesa lunga) dice che il server non risponde; `ERROR_BAD_NETPATH` subito e `ERROR_BAD_NET_NAME` restano
+   «manca releases.json». Caso prima: `\\192.0.2.1\prova` (21 s, poi «manca»).
+8. ARCHITETTURA e NOVITA (Correzioni), `build.bat motore avvio`, `/controllo`, `/zw:close`.
 
 ## Fuori dal compito
-Il testo «manca releases.json» (è una voce da decidere), il resto del motore.
+Il resto del motore.
 
 ## Deciso con Zyruel (19/12/2026)
-- **Tasto Menu sull'icona:** conta come gesto della tastiera (prima voce evidenziata). Motivo (di Claude, non ancora
-  confermato): il DESIGN comune §7 già dice «come ogni menu aperto dalla tastiera».
+- **Tasto Menu sull'icona:** conta come gesto della tastiera (prima voce evidenziata). Motivo (confermato da
+  Zyruel il 19/12/2026): il DESIGN comune §7 già dice «come ogni menu aperto dalla tastiera». Non scelto: valere come
+  il destro e scriverlo nel DESIGN.
+- **Server spento negli aggiornamenti:** per i codici di rete l'avviso dice che il server non risponde; «manca
+  releases.json» resta per una condivisione scritta male. Motivo proposto da Claude (non ancora confermato): per un
+  server spento «manca» è falso e manda a guardare la cartella. Non scelto: lasciare «manca releases.json».
 
 ## Fatto quando
 Ogni punto è corretto, provato o scritto come non provabile qui; il tasto Menu sull'icona evidenzia la prima voce

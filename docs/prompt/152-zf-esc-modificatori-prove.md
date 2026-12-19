@@ -36,8 +36,9 @@ include il codice vero con `ZF_NO_MAIN`), `prove\aggiornamenti-prova.py`, `core/
 Il confronto (153), `resolveStartArg` (154), il tray.
 
 ## Deciso con Zyruel (19/12/2026)
-- **Esc:** `dragCancelArmed` rimette anche il cursore. Motivo (di Claude, non ancora confermato): un solo
-  comportamento per Esc, come il rettangolo.
+- **Esc:** `dragCancelArmed` rimette anche il cursore. Motivo (confermato da Zyruel il
+  19/12/2026): un solo comportamento per Esc, come il rettangolo. Non scelto: lasciare così e scrivere nel DESIGN §7,
+  «Rettangolo», che il cursore resta sulla voce premuta.
 
 ## Fatto quando
 I due casi di Esc (rettangolo e trascinamento armato) rimettono selezione e cursore, provati con la finestra; `vai-a-misura`

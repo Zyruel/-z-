@@ -35,8 +35,9 @@ controllo delle correzioni prima della 1.0.0-beta.15. L'elenco vero è `docs/z-f
 Il tray (151), `app/z-f/` (152), il formato di `saveFailLog` oltre la deduplicazione.
 
 ## Deciso con Zyruel (19/12/2026)
-- **Tasto Win:** una sola lista dei modificatori nel motore; Win da solo non chiude più un menu. Motivo (di Claude,
-  non ancora confermato da Zyruel): «una cosa in un posto solo» (CLAUDE.md, principio 4).
+- **Tasto Win:** una sola lista dei modificatori nel motore; Win da solo non chiude più un menu. Motivo (confermato
+  da Zyruel il 19/12/2026): «una cosa in un posto solo» (CLAUDE.md, principio 4). Non scelto: lasciare così, con un
+  commento in `menuKey` (due elenchi di modificatori che possono divergere).
 
 ## Fatto quando
 Ogni voce ha il suo caso provato (un test del motore dove si può, o a mano nella finestra di prova), le voci sono
