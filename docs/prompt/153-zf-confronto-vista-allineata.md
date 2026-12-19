@@ -1,5 +1,5 @@
 # 153 · Correzioni del confronto: la vista allineata e il cursore
-Stato: pronto · Dopo: 148 · In parallelo con: — · Esecuzione: Sonnet, sforzo alto · Ramo: dev-zf, in `-z-\.claude\worktrees\z-f`
+Stato: in corso · ramo dev-zf · Dopo: 148 · In parallelo con: — · Esecuzione: Sonnet, sforzo alto · Ramo: dev-zf, in `-z-\.claude\worktrees\z-f`
 
 ## Obiettivo
 Le correzioni «sicure» della vista allineata del confronto, nate dai prompt 146b e 146c, sono fatte; nessuna scelta
