@@ -1403,15 +1403,15 @@ nuova: sono i riquadri affiancati (sezione 7, "Riquadri") con un legame. Il coll
   riempie.
 - **Stato di una voce.** Fatto: la colonna Stato e la tinta di due colori, descritte in sezione 7
   ("Confrontare", "Lista"). *Proposta, da fare con le righe allineate:* la tinta copre anche le righe
-  "manca", e ordinamento e gruppi con le righe unite. *Proposta:* uguale non ha tinta perché una terza
-  renderebbe tutto colorato; in Elenco e Icone il confronto non mostra stati.
+  "manca", e ordinamento e gruppi con le righe unite. In Elenco e Icone il confronto non mostra stati
+  (*Proposta*).
 - **Che cosa vuol dire "diverso".** È un'opzione. Predefinito: *dimensione o data*, diverso se la
   dimensione cambia o la data di modifica differisce di più di 2 s (tolleranza per FAT), senza leggere
   i file. L'altra scelta: *per contenuto* (hash). *Proposta:* per contenuto, diverso se la dimensione
   cambia o l'hash differisce, la data non conta; l'hash si calcola su un thread e la riga dice "in
   calcolo" finché non è pronto; l'opzione sta nel menu del comando Confronta, dopo la prima versione.
-- **Il percorso.** Fatto per il collegamento (sezione 7, "Collegare"). *Proposta:* l'interruttore del
-  confronto si salva con le radici, nei profili e al riavvio.
+- **Il percorso.** Il collegamento si salva (sezione 7, "Collegare"); il confronto no: dopo un riavvio, o
+  riaprendo un profilo, si riaccende con Alt+C.
 - **Proposta — stati e testi.** Nel riquadro dove la voce c'è: *uguale*, *diverso*, *solo qui*; nella
   riga vuota dell'altro: *manca*. Una cartella presente da tutte e due le parti è *uguale* per nome:
   se contiene differenze lo dice solo "con differenze" (sotto). Una cartella e un file con lo stesso

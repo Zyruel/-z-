@@ -14,19 +14,6 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
 
 ## Da decidere
 
-- [ ] **Il confronto, tre scelte fatte da Claude da confermare** (prompt 145, 19/12). Sono *Proposta*,
-  non *Deciso*:
-  1. *uguale* non ha tinta (solo diverso, ambra, e solo qui, verde): il testo del prompt parlava di tre
-     colori; con tre, una cartella quasi uguale sarebbe tutta colorata e il segnale di "differenza"
-     si perderebbe. L'alternativa è una tinta tenue anche per uguale.
-  2. La colonna Stato non si nasconde: c'è sempre col confronto acceso e mai senza; nel menu delle
-     colonne è spuntata e spenta (spenta senza spunta a confronto spento). L'alternativa è la spunta
-     normale come le altre colonne.
-  3. **Confronta** sta nel menu delle schede sotto «Collega a…», con Alt+C, e *non si salva*: il
-     confronto acceso non torna con le radici dei riquadri collegati (`collegati=`), i profili e il
-     riavvio, e va riacceso. Salvarlo vuol dire un campo in più nella riga `collegati=` (e il suo
-     leggere un file di prima); l'alternativa è lasciarlo sempre spento al riavvio.
-
 - [ ] **`z-f-crash.txt` tiene solo l'ultimo crash e non dice quando** (prompt 140, 19/12, dubbio). 
   `crashFilter` (`app/z-f/main.cpp:12`) lo apre con `CREATE_ALWAYS`: ogni crash cancella quello di
   prima, e il file ha solo codice, indirizzo e modulo, senza data, PID né versione. In `build\` del
