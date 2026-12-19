@@ -14,6 +14,21 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
 
 ## Da decidere
 
+- [ ] **`z-f-crash.txt` tiene solo l'ultimo crash e non dice quando** (prompt 140, 19/12, dubbio). 
+  `crashFilter` (`app/z-f/main.cpp:12`) lo apre con `CREATE_ALWAYS`: ogni crash cancella quello di
+  prima, e il file ha solo codice, indirizzo e modulo, senza data, PID né versione. In `build\` del
+  progetto c'è un crash solo (10/12, 0xC0000005 in z-f-dev) e non si può sapere se ce ne siano stati altri.
+  Due strade: scrivere in coda (`OPEN_ALWAYS` e posizione in fondo) con data e ora, PID e la versione
+  (`ZF_TAG`), con un tetto di dimensione; oppure lasciarlo così (un crash è raro e il file serve a chi lo
+  vede subito). Vale solo per i crash che passano dal filtro: uno stack overflow o un processo ucciso no.
+  `prove\stabilita.py` ne tiene una copia ogni volta che cambia.
+- [ ] **«Collega a…» con più di due riquadri: un clic sulla scheda di un altro riquadro lo collega e subito lo
+  scioglie** (controllo del prompt 144, 19/12, dubbio). La scelta del riquadro da collegare si consuma con
+  il primo riquadro che diventa attivo (`paneActivate` → `pairPicked`): un clic sul titolo di una scheda non
+  attiva di quel riquadro lo attiva (collega, avviso «Riquadri collegati») e poi cambia la scheda, quindi
+  `pairCheck` scioglie con «Riquadri scollegati: è cambiata la scheda». Due avvisi di fila e niente
+  collegamento. Due strade: la scelta non si consuma con un clic sulla fila delle schede (solo sul contenuto
+  del riquadro), oppure lo si lascia (è il comportamento coerente con «cambiare scheda scioglie»).
 - [ ] **I glifi dei gruppi nella banda non hanno una scorciatoia** (controllo del prompt 143, 19/12, dubbio).
   ▯ ha Ctrl+B e i profili Ctrl+Shift+P, e il tooltip lo dice (DESIGN comune §8: ogni elemento
   interattivo ha il tooltip con la scorciatoia); ☆ e il monitor, a barra chiusa, aprono il menu di un
@@ -42,6 +57,17 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
 
 ## Da correggere
 
+- [ ] **Con un indirizzo di rete che non risponde nella riga di comando la finestra compare dopo 21 s**
+  (prompt 140, 19/12, misurato tre volte: 21,5 · 21,1 s e una terza nella prova breve;
+  `prove\stabilita.py`, episodio «rete»: `z-f-dev.exe --new-window \\192.0.2.1\prova`, un indirizzo
+  che non risponde). *Misurato:* il processo parte e la finestra non c'è per 21 s; poi c'è e risponde
+  (WM_NULL 0,03–0,05 ms per i 10 s dopo). *Deduzione dal codice, non misurata dentro la chiamata:* è
+  `resolveStartArg` (`app/z-f/main.cpp:69`), che chiede `GetFileAttributesW` sull'argomento prima di
+  creare la finestra («qui il thread non serve ancora l'interfaccia») e su SMB aspetta il timeout.
+  Vale per ogni percorso di rete che non risponde dato come argomento (un collegamento a un server
+  spento, un `/select,`). Contro il principio 3 (CLAUDE.md: il thread dell'interfaccia non aspetta il
+  disco) e il 6. Strada: la finestra compare subito col percorso come arriva e la domanda «è un file
+  da selezionare?» si fa su un thread (o con un tetto di tempo), come le letture della lista.
 - [ ] **Il DESIGN comune non nomina i glifi dei gruppi tra i pulsanti della cornice** (controllo del prompt
   143, 19/12; è di `dev-core`: da qui non si tocca). `docs/core/DESIGN.md` (§7, doppio clic: «su ⚙ ▯ ☆ ˅ ◨ e
   sul pulsante dei profili conta come un clic») elenca i pulsanti di [z]f; con i glifi della banda

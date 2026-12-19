@@ -320,6 +320,28 @@ altri script di `prove\` (sezione 3) e le voci normali del registro (sezione 6).
   fotografato all'inizio, alla fine, dopo un ingresso e dopo F5: "N cartelle" della riga
   "dimensione cartelle (thread)" deve restare 5, poi 10 e 15. Un picco di memoria che dura meno
   di un campione di `memoria.ps1` si cerca prima con `Get-Process` a 50 ms (`.Refresh()`);
+- `stabilita.py [--ore 8] [--giri N] [--episodio 25] [--campione 300] [--avvii 30] [--senza-finale] [--forza]`
+  (140): la stabilità in una sessione lunga, per una notte. Una principale di `z-f-dev` che resta
+  aperta e intorno un ciclo di giri: una finestra nuova (cartella consegnata da fuori con
+  `finestre_separate=1`, quindi niente Ctrl+N), entra e torna, F5, filtro, «Vai a» (F4), anteprima
+  (Alt+P), tasti, rotellina, ridimensiona, riduci e ripristina, poi chiusa; sulla principale una
+  scheda (+ e clic centrale), F12, la cartella con 5000 file in una finestra sua; ogni N giri a
+  rotazione un episodio in un processo suo (GPU persa `ZF_GPU_PERSA`, lettura lenta
+  `ZF_LETTURA_LENTA`, `\\192.0.2.1\prova` che non risponde: la finestra deve comparire subito).
+  Ogni 5 minuti (e ai giri 10, 100, 200…) memoria privata e working set, handle, thread (da
+  `memoria.ps1`), GDI e USER (`GetGuiResources`: F12 non li mostra), le righe nuove del registro
+  non normali (§6) e `z-f-crash.txt`, di cui tiene una copia perché `crashFilter` lo riscrive a ogni
+  crash e senza data. Alla fine cicli di avvio e chiusura, un crash forzato per PID con la ripresa
+  (`schede.txt`) e `build\stabilita\<data-ora>\resoconto.md` (con `eventi.txt` e `campioni.csv`).
+  **Niente tasti né mouse veri e niente schermo**: solo `PostMessage`, `SendMessageTimeout` e
+  `WM_CLOSE`, quindi gira anche con lo schermo spento (con la sola eccezione di una cattura
+  all'inizio per verificare le schede: se non va, le salta); tiene sveglio il sistema
+  (`SetThreadExecutionState`), non parte a batteria né con altri `z-f-dev` aperti né con il PC
+  fermo da meno di 20 s (`--forza` salta il secondo e il terzo), e se durante il ciclo qualcuno usa il
+  PC aspetta. `--breve` (12 giri, un episodio ogni 4, 3 avvii, circa 5 minuti) è la prova dello
+  script; un file `build\stabilita\STOP` lo ferma dopo il giro in corso. La soglia (Deciso, 18/12): privata,
+  handle, GDI, USER o thread oltre il 10% dal giro 10 al giro 100, a finestre chiuse. Le cartelle
+  di prova sono in `%LOCALAPPDATA%\Temp\z-f-prova\stabilita-ciclo` e le toglie lui;
 - `cattura.ps1 <x> <y> <larghezza> <altezza> <file.png> [-colori]`: una zona dello schermo coi
   pixel veri (coordinate dello screenshot dello strumento), per i colori che lo screenshot
   schiarisce (sezione 4, tema chiaro); con `-colori` stampa anche i colori della zona, i più
