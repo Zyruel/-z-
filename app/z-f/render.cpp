@@ -156,7 +156,8 @@ static void drawRowIcon(const Entry& e, float x, float y, double now) {
 // (A.groupHover) solo nel riquadro attivo. In Elenco la riga in alto finisce come il nome in una
 // colonna (listParts)
 static void drawGroupHeads(float s0, float ox, float oy) {
-    tableGroupHeadsDraw(A, lines(), s0, ox, oy, g_paneOther ? -1 : A.groupHover, [](const Group& g) { return colValueLabel(A.groupCol, g.v); });
+    const int gc = cmpHeadState().groupCol; // una volta per frame, non per intestazione
+    tableGroupHeadsDraw(A, lines(), s0, ox, oy, g_paneOther ? -1 : A.groupHover, [gc](const Group& g) { return colValueLabel(gc, g.v); });
 }
 
 // Voci della lista di App (virtualizzate: solo quelle visibili), cursore, rettangolo e barra di
@@ -359,7 +360,7 @@ static void paneDraw(double dt, double now) {
         }
         A.sortX[A.sortN] = x;
     } else { // titoli, freccia, imbuto del filtro e bordo sotto il mouse: il motore (i bordi dei pannelli non sono qui)
-        tableHeadDraw(kCols, A, A, A, colHead(), A.padX, act, colFltMenu(), dt);
+        tableHeadDraw(kCols, A, A, cmpHeadState(), colHead(), A.padX, act, colFltMenu(), dt); // col confronto: i segni sono di chi comanda
     }
 
     drawPreview(dt);

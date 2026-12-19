@@ -348,7 +348,7 @@ static bool tipBuild() {
     case TIP_GROUP: { // intestazione di un gruppo: chiude o apre
         if (T.index < 0 || T.index >= (int)A.groups.size() || T.owner != (const void*)A.cur) return false;
         const Group& g = A.groups[T.index];
-        T.title = colValueLabel(A.groupCol, g.v);
+        T.title = colValueLabel(A.groupCol, g.v); // il tooltip è del riquadro attivo, che comanda: i gruppi sono i suoi
         tipRow(L"Voci", withThousands((uint64_t)g.total));
         tipRow(L"", g.closed ? L"Clic: apri il gruppo" : L"Clic: chiudi il gruppo");
         T.group = g; // ciò che mostra, per tipGroupFollow

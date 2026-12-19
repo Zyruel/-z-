@@ -298,6 +298,30 @@ def prova_misura_vista(p, args):
     return True
 
 
+def prova_misura_filtro_stato(p, args):
+    """Il costo del menu del filtro di Stato con 100.000 voci per lato (prompt 153): dopo Alt+C e F12, l'imbuto di Stato
+    del riquadro destro (la riga «menu filtro» di F12 dà i ms). Le foto sono da guardare; senza «menu del filtro lento»
+    nel registro"""
+    base = os.path.join(TEMP, "confronto-100k")
+    if not os.path.isdir(os.path.join(base, "a")) or not os.path.isdir(os.path.join(base, "b")):
+        raise Ferma("mancano %s\\a e \\b (100.000 file ognuna)" % base)
+    w = due_riquadri(p, base)
+    time.sleep(4)
+    r = Z["W"].RECT(); Z["u"].GetWindowRect(w, Z["ctypes"].byref(r))
+    sx, sy = r.left, r.top
+    p.tasto(ord("C"), ALT)
+    time.sleep(3)
+    p.tasto(0x7B)                                # F12
+    time.sleep(1.0)
+    for i in range(3):                           # tre aperture: la prima è fredda
+        p.clic(sx + 2443, sy + 85)               # l'imbuto di Stato (senza segno d'ordine)
+        time.sleep(1.0)
+        p.png(w, PNG + "-filtro-stato-%d.png" % i)
+        p.tasto(0x1B)
+        time.sleep(0.5)
+    return True
+
+
 def prova_misura_scorri(p, args):
     """Lo scorrimento comune con 100.000 voci per lato e le righe vuote (prompt 146c): dopo Alt+C e F12, la rotellina
     nel riquadro destro (attivo) e nel sinistro, Pag↓ ripetuto, Fine e Home. In F12 si legge il frame (mediana,
@@ -382,6 +406,132 @@ def prova_vuote(p, args):
     time.sleep(0.8)
     p.png(w, PNG + "-vuote-5-inizio.png")
     return True
+
+
+def raggruppa_stato(p, sx, sy, x):
+    """Tasto destro sull'intestazione del riquadro che ha la sua colonna Stato verso x (schermo, relativo alla
+    finestra), «Raggruppa per…», «Stato»: gli scarti dal punto del clic sono quelli di prova_menu"""
+    clic_destro(p, sx + x, sy + 85)
+    p.clic(sx + x + 87, sy + 295)
+    p.clic(sx + x + 53, sy + 233)
+    time.sleep(1.0)
+
+
+def prova_seguente(p, args):
+    """Il riquadro che segue (prompt 153, punti 1 e 3): con il confronto le righe sono di chi comanda e il riquadro
+    che segue deve mostrarlo. 1. il menu del filtro di Stato conta le righe; 2. l'intestazione del riquadro che
+    segue ha i segni di chi comanda (Stato ↑ anche a sinistra); 3. un gruppo per Stato ha il nome nel riquadro che
+    segue («Solo qui · 3», non «· 3»); 4. il clic su un titolo di gruppo del riquadro che segue. Coordinate di una
+    finestra a tutto schermo a 175% (foto di 2552 px); le foto sono da guardare (PNG-seguente-*.png)"""
+    base = cartelle()
+    w = due_riquadri(p, base)
+    p.tasto(ord("C"), ALT)
+    time.sleep(1.5)
+    r = Z["W"].RECT(); Z["u"].GetWindowRect(w, Z["ctypes"].byref(r))
+    sx, sy = r.left, r.top
+    p.clic(sx + 2443, sy + 85)      # l'imbuto di Stato del riquadro destro (attivo, comanda)
+    time.sleep(0.8)
+    p.png(w, PNG + "-seguente-1-imbuto.png")
+    p.clic(sx + 2347, sy + 168)     # «Solo qui»: tre righe (le due vuote a destra comprese), il menu resta aperto
+    time.sleep(0.8)
+    p.png(w, PNG + "-seguente-1b-solo-qui.png")
+    p.clic(sx + 2340, sy + 116)     # «Tutti» toglie il filtro
+    time.sleep(0.5)
+    p.tasto(0x1B)
+    time.sleep(0.4)
+    p.clic(sx + 2420, sy + 85)      # il titolo Stato: ordina; il sinistro segue
+    time.sleep(0.8)
+    p.png(w, PNG + "-seguente-2-testata.png")
+    raggruppa_stato(p, sx, sy, 2100)
+    p.png(w, PNG + "-seguente-3-gruppi.png")
+    p.clic(sx + 700, sy + 111)      # l'intestazione del primo gruppo nel riquadro sinistro, che segue
+    time.sleep(0.8)
+    p.png(w, PNG + "-seguente-4-clic-gruppo.png")
+    return True
+
+
+def prova_cursore(p, args):
+    """Il cursore che segue il cambio di riquadro (prompt 153, punto 2): tutti e due i riquadri per Stato; il cursore
+    del destro su «solo-in-b» (a sinistra, che comanda dopo F6, è l'ultima riga del gruppo «Solo qui» e lì manca): passando a sinistra con F6
+    va alla voce dello stesso gruppo («solo-in-a.txt», una riga sopra), non a «sotto» oltre l'intestazione del gruppo
+    dopo (a pari distanza vinceva la successiva); poi Maiusc+freccia giù parte da lì, non dalla voce su cui si era
+    cliccato prima a sinistra. Coordinate come in prova_seguente (175%, tutto schermo)"""
+    base = cartelle()
+    w = due_riquadri(p, base)
+    p.tasto(ord("C"), ALT)
+    time.sleep(1.5)
+    r = Z["W"].RECT(); Z["u"].GetWindowRect(w, Z["ctypes"].byref(r))
+    sx, sy = r.left, r.top
+    raggruppa_stato(p, sx, sy, 2100)            # destro (attivo)
+    p.tasto(0x75)                               # F6: a sinistra
+    time.sleep(0.8)
+    raggruppa_stato(p, sx, sy, 700)
+    p.clic(sx + 320, sy + 137)                  # una voce di sinistra: l'ancora è lì (data.txt)
+    time.sleep(0.5)
+    p.tasto(0x75)                               # F6: a destra
+    time.sleep(0.8)
+    p.clic(sx + 1480, sy + 223)                 # «solo-in-b.txt»: a destra, che comanda, le voci vengono prima delle righe vuote
+    time.sleep(0.6)
+    p.png(w, PNG + "-cursore-1-destro.png")
+    p.tasto(0x75)                               # F6: a sinistra, il cursore segue
+    time.sleep(0.8)
+    p.png(w, PNG + "-cursore-2-sinistro.png")
+    p.tasto(VK_DOWN, SHIFT)
+    time.sleep(0.6)
+    p.png(w, PNG + "-cursore-3-maiusc-giu.png")
+    return True
+
+
+def png_grezzo(file, w, h, raw):
+    """Un PNG dai pixel BGRA di Prova.cattura, senza librerie (zlib e struct)"""
+    import struct, zlib
+    righe = bytearray()
+    for y in range(h):
+        righe.append(0)
+        riga = raw[y * w * 4:(y + 1) * w * 4]
+        righe += bytes(b for i in range(0, len(riga), 4) for b in (riga[i + 2], riga[i + 1], riga[i]))
+    def chunk(t, d):
+        c = struct.pack(">I", len(d)) + t + d
+        return c + struct.pack(">I", zlib.crc32(t + d) & 0xFFFFFFFF)
+    with open(file, "wb") as f:
+        f.write(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0))
+                + chunk(b"IDAT", zlib.compress(bytes(righe), 1)) + chunk(b"IEND", b""))
+
+
+def prova_rilettura(p, args):
+    """Lo sfarfallio alla rilettura (prompt 153, punto 4): con il confronto acceso un file nuovo (e poi tolto) in b fa
+    rileggere la cartella; fra la lista nuova e l'esito del confronto la vista è quella normale (senza righe
+    vuote)? Si fotografa lo schermo di continuo (Prova.cattura, circa ogni 30 ms) per 2 s dopo ogni modifica e si
+    contano i fotogrammi diversi da quello di prima e da quello di dopo: uno solo basta per dire che si vede. I
+    fotogrammi in più vanno in PNG-rilettura-N-K.png. Dà True se non se ne vede nessuno"""
+    base = cartelle()
+    w = due_riquadri(p, base)
+    p.tasto(ord("C"), ALT)
+    time.sleep(2.0)
+    r = Z["W"].RECT(); Z["u"].GetClientRect(w, Z["ctypes"].byref(r))
+    W, H = r.right, r.bottom
+    tot = 0
+    for giro in range(6):
+        nome = os.path.join(base, "b", "rilettura-%d.txt" % giro)
+        prima = p.cattura(w)
+        t0 = time.time()
+        if giro % 2 == 0: scrivi(nome, b"x", 5, time.time())
+        else: os.remove(os.path.join(base, "b", "rilettura-%d.txt" % (giro - 1)))
+        visti = []
+        while time.time() - t0 < 2.0:
+            c = p.cattura(w)
+            if not visti or c != visti[-1][1]: visti.append((time.time() - t0, c))
+        dopo = visti[-1][1]
+        # I fotogrammi tra il primo cambiamento e l'ultimo: quelli che non sono né prima né dopo
+        mezzo = [(t, c) for t, c in visti if c != prima and c != dopo]
+        print("giro %d: %d fotogrammi diversi, %d intermedi" % (giro, len(visti), len(mezzo)))
+        for k, (t, c) in enumerate(mezzo):
+            png_grezzo(PNG + "-rilettura-%d-%d.png" % (giro, k), W, H, c)
+            print("   intermedio a %.0f ms" % (t * 1000))
+        tot += len(mezzo)
+        time.sleep(0.5)
+    print("intermedi in tutto:", tot)
+    return tot == 0
 
 
 def prova_gesti(p, args):
@@ -716,7 +866,7 @@ def prova_contenuto_100k(p, args):
     return esito("foto 100.000 file (da guardare: " + PNG + "-100k-f12.png)", True)
 
 
-PROVE = {"copia-differenze": prova_copia_differenze, "interrompi": prova_interrompi, "menu-contenuto": prova_menu_contenuto, "contenuto-100k": prova_contenuto_100k, "rete-contenuto": prova_rete_contenuto, "rete-differenze": prova_rete_differenze, "contenuto-grande": prova_contenuto_grande, "contenuto": prova_contenuto, "differenze": prova_differenze, "scorri": prova_misura_scorri, "vuote": prova_vuote, "gesti": prova_gesti, "gruppi": prova_gruppi, "stato": prova_stato, "scioglie": prova_scioglie, "menu": prova_menu, "allineate": prova_allineate, "schede": prova_schede, "misura": prova_misura,
+PROVE = {"misura-filtro-stato": prova_misura_filtro_stato, "rilettura": prova_rilettura, "cursore": prova_cursore, "seguente": prova_seguente, "copia-differenze": prova_copia_differenze, "interrompi": prova_interrompi, "menu-contenuto": prova_menu_contenuto, "contenuto-100k": prova_contenuto_100k, "rete-contenuto": prova_rete_contenuto, "rete-differenze": prova_rete_differenze, "contenuto-grande": prova_contenuto_grande, "contenuto": prova_contenuto, "differenze": prova_differenze, "scorri": prova_misura_scorri, "vuote": prova_vuote, "gesti": prova_gesti, "gruppi": prova_gruppi, "stato": prova_stato, "scioglie": prova_scioglie, "menu": prova_menu, "allineate": prova_allineate, "schede": prova_schede, "misura": prova_misura,
          "misura-vista": prova_misura_vista}
 
 

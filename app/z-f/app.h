@@ -688,6 +688,8 @@ static void cmpLeadChanged();             // compare.cpp: il riquadro attivo è 
 static void cmpCursorFollow(int from);    // compare.cpp: dopo paneActivate, dal riquadro from all'altro dei due: il cursore va alla voce dello stesso posto
 static PaneState* cmpScrollLead();        // compare.cpp: col confronto, in un riquadro che non comanda: lo stato di quello che comanda (lo scorrimento è suo); altrimenti nullptr
 static bool cmpScrollFollow();            // compare.cpp: il riquadro di App prende lo scorrimento di chi comanda (true se lo ha preso)
+static bool cmpMenuFilter(int c, float x, double t0); // compare.cpp: il menu del filtro dello Stato con i conteggi delle righe (menuOpenFilter); false: il menu di sempre
+static const TableState& cmpHeadState();  // compare.cpp: lo stato di ciò che le righe di App mostrano: segni dell'intestazione e colonna dei gruppi (chi comanda, se App lo segue; altrimenti App)
 static void cmpCommand();                 // compare.cpp: M_COMPARE, Alt+C
 static void cmpCopyCommand(bool right);   // compare.cpp: M_CMP_TO_RIGHT (true) e M_CMP_TO_LEFT (false), Ctrl+Alt+→ e ←
 static bool cmpCopyRight(bool* vertical); // compare.cpp: il riquadro di App è quello di sinistra (o sopra) della coppia: la sua copia va a destra (menu della lista); vertical: stanno uno sull'altro

@@ -123,7 +123,25 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
   ordini diversi la riga cliccata è un'altra voce. Due strade: il primo clic su un riquadro non attivo fa solo da
   attivazione, oppure la voce si calcola prima del riordino e si seleziona quella. Il cursore dell'altro riquadro
   (prompt 146c) è fatto (`cmpCursorFollow`, in `paneActivate`); come si comporta il clic, con quel cursore, non è
-  stato provato: da vedere prima di decidere.
+  stato provato: da vedere prima di decidere. Visto il 19/12 (prompt 153, foto `seguente-4-clic-gruppo`): anche
+  il clic sul titolo di un gruppo del riquadro che segue si comporta così, cioè attiva il riquadro e basta (le
+  righe diventano le sue, e lì quel gruppo non c'è se non raggruppa per Stato). Per questo il clic non può cambiare
+  il `groupClosed` di un riquadro che segue: la voce «un clic su un titolo di gruppo del riquadro che segue» non
+  si riproduce, e dipende da questa scelta.
+- [ ] **Il confronto: il menu del filtro delle altre colonne (Tipo, Data…) con le righe «manca»** (prompt 153,
+  19/12, dubbio; `cmpMenuFilter` in `compare.cpp`, `tableMenuFilter`/`tableValues` nel motore). Lo Stato è
+  corretto (conta le righe: «Tutti 8 · Solo qui 3»). Le altre colonne sono della voce, e una riga vuota non ha un
+  valore: i conteggi dei valori sono già quelli delle righe che ne hanno uno (uguali alle voci), ma «Tutti» conta
+  le voci (6) mentre la lista mostra 8 righe, due vuote. *Proposta:* lasciare così (come la barra di stato in
+  fondo, che conta le voci: «1 cartelle · 5 file»). Alternativa: contare le righe, ma allora le righe vuote
+  compaiono come un valore «Manca nel riquadro attivo» scelto dal menu: sceglierlo darebbe un filtro che, a
+  confronto spento, svuota la lista, e il motore (`tableValues`) non permette di non elencarlo (è `dev-core`).
+- [ ] **Il confronto: il primo clic su un segno di ordine o filtro del riquadro che segue** (prompt 153, 19/12,
+  dubbio; controllo del prompt). Il riquadro che segue mostra i segni di chi comanda (per esempio «Stato ↑» con
+  l'imbuto acceso), ma il clic attiva quel riquadro e agisce con il suo stato: sul titolo «Dimensione ↓» ordina
+  per Dimensione col verso di quel riquadro, sull'imbuto di una colonna che lì non è filtrata apre il suo
+  menu. È lo stesso gesto della voce sul clic su un riquadro non attivo (sopra): *Proposta*, deciderli insieme
+  (il primo clic su un riquadro non attivo fa solo da attivazione).
 - [ ] **Il confronto: il tasto destro su una riga vuota «manca»** (prompt 146c, 19/12, dubbio). Oggi apre il menu
   dello spazio vuoto della lista (Incolla, Nuova cartella…) e non cambia la selezione (`itemAt` dà -1, `menu.cpp`).
   Due strade: lasciarlo così (come il rettangolo e il trascinamento, che partono «come dallo spazio vuoto»), oppure
@@ -240,21 +258,14 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
   `deferRow`. Scenario: premere su `b.txt` (indice 4), un file nuovo ordinato prima arriva, rilasciare: il
   cursore va sulla voce che ora ha l'indice 4, non su `b.txt`. Strada: tenere la voce (`A.view[r]`) invece
   dell'indice, come `curBefore`, e ritrovarla con `viewIndexOf` al rilascio.
-- [ ] **Il confronto, la vista allineata: tre cose del riquadro che segue** (prompt 146b e 146c, 19/12, sicuro):
-  - il riquadro che segue ha nell'intestazione i segni di ordine e filtro *suoi* (per esempio «Dimensione ↓»,
-    visto nella foto `allineate-filtro`) mentre le righe seguono chi comanda: mostrare i segni di chi comanda
-    (`tableHeadDraw`);
-  - un clic su un titolo di gruppo del riquadro che segue cambia il suo `groupClosed`, che la vista allineata
-    ignora: il gruppo deve chiudersi in chi comanda (e quindi nei due);
-  - il titolo di un gruppo raggruppato per Stato nel riquadro che segue non ha il nome (si legge «· 40» e non
-    «Solo qui · 40»; foto `gruppi-4-inizio`, prompt 146c): il nome del valore si ricava dalle voci del
-    riquadro, e nel riquadro che segue il gruppo è fatto di posti senza voce.
-- [ ] **Il confronto, il cursore che segue il cambio di riquadro: tre nit** (prompt 146c, 19/12;
-  `cmpCursorFollow`, `app/z-f/compare.cpp`):
-  - la distanza è solo sul posto: con un posto vuoto in fondo a un gruppo, a parità vince la voce successiva anche se
-    è nel gruppo dopo (oltre l'intestazione); preferire una voce vicina dello stesso gruppo;
-  - si muove solo `A.sel`, non `A.anchor`: Maiusc+freccia subito dopo il cambio di riquadro seleziona dall'ancora
-    vecchia al cursore spostato;
+- [ ] **Il confronto: la freccia dell'ordine nel riquadro che segue, con la colonna nascosta** (prompt 153, 19/12,
+  dubbio, non provato; `tableColArrow`, `core/table-cols.cpp:166`, usata da `tableHeadDraw`). Se chi comanda
+  ordina per una colonna che nel riquadro che segue ha larghezza 0 (un riquadro stretto), la freccia finisce su
+  Nome. Con lo stato proprio succedeva già; ora vale quello di chi comanda. Da provare con due riquadri di
+  larghezza diversa; se capita, nascondere la freccia nel riquadro che segue.
+- [ ] **Il confronto, il cursore che segue il cambio di riquadro: un nit** (prompt 146c, 19/12;
+  `cmpCursorFollow`, `app/z-f/compare.cpp`; gli altri due, il gruppo a parità di distanza e `A.anchor`, sono
+  corretti nel prompt 153):
   - la ricerca della voce più vicina è scritta a mano sul vettore dei posti: spostarla nel motore come
     `tableSlotNearest` (`core/table-rows.cpp`, su `dev-core`, con CLAUDE.md), usando anche `tableSlotOf`/`tableSlotItem`
     (e `cellAt` in `listmouse.cpp` ha un caso simile).
@@ -267,13 +278,14 @@ con `/zw:fix` (CLAUDE.md, "Il lavoro"). Il 2/12/2026 10 voci su
   Con il PC fermo da ore Windows non lascia attivare la finestra di prova col solo Alt (`Prova.davanti`, in
   `prove\finestre-prova.py`, che deve restare uguale in [z]f e [z]t): la funzione locale (`AttachThreadInput` e
   `SetForegroundWindow`, solo a PC fermo) va messa lì come secondo tentativo, nei due repository, e tolta da qui.
-- [ ] **Il confronto: una rilettura mostra per un attimo la vista normale** (prompt 146b, 19/12, probabile).
-  Rileggendo una delle due cartelle `Listing::id` cambia e `cmpViewBuild` dà `false` finché non arriva il nuovo
-  esito (`onCompare`): in quell'attimo `applyFilter` fa la vista normale, senza mappa. Se si vede come uno
-  sfarfallio, tenere le righe vecchie per nome (`remapByName`) fino all'esito.
-- [ ] **Il menu del filtro conta le voci, non le righe** (prompt 146b, 19/12, sicuro; `app/z-f/menu.cpp`,
-  `tableValues`). Con il confronto i conteggi accanto ai valori (Tipo, Stato…) sono quelli delle voci del
-  riquadro, non delle righe unite: la somma può non tornare con le righe mostrate.
+- [ ] **Il confronto: una rilettura mostra per un attimo la vista normale?** (prompt 146b, 19/12, probabile dal
+  codice, *non visto*). Rileggendo una delle due cartelle `Listing::id` cambia e `cmpViewBuild` dà `false` finché
+  non arriva il nuovo esito (`onCompare`): in quell'attimo `applyFilter` fa la vista normale, senza mappa.
+  Provato il 19/12 (prompt 153, `prove\confronto-prova.py rilettura`): sei riletture (un file nuovo, poi tolto, in
+  una delle due cartelle) con lo schermo catturato di continuo per 2 s dopo ognuna: tra il fotogramma di prima e
+  quello di dopo nessun fotogramma intermedio (l'unico trovato era la finestra ridimensionata da Windows, non il
+  confronto). Da correggere (tenere le righe vecchie per nome, `remapByName`, fino all'esito) solo se qualcuno lo
+  vede, con cartelle più grandi o il disco lento.
 - [ ] **Il confronto, tre nit del secondo `/code-review` del prompt 145** (`app/z-f/compare.cpp`):
   - `cmpCarry` guarda 32 voci avanti nella lista di prima: dopo più di 32 voci tolte di fila (una
     cancellazione di massa) le seguenti restano senza stato fino al risultato, e con il filtro «solo

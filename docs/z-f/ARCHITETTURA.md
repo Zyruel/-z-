@@ -2351,8 +2351,15 @@ DESIGN §7, "Confrontare", e §10 per ciò che manca. Dopo `menu.cpp` (usa `colH
     `cmpScrollFollow`), quindi in fondo le righe possono non essere di fronte. Se chi comanda non è il riquadro attivo (3 o più riquadri) `scrollBy` non lo anima.
   - **Il cursore passando all'altro riquadro.** `cmpCursorFollow(from)`, chiamata da `paneActivate`
     dopo `cmpLeadChanged`: dal posto del cursore del riquadro lasciato (`slot[sel]`) cerca nel nuovo la
-    voce con quel posto o, se manca, la più vicina (a parità la successiva, `tableSlotLower`); cambia
-    solo `A.sel` e lo porta in vista, la selezione resta.
+    voce con quel posto o, se manca, la più vicina (a parità la successiva, `tableSlotLower`, tranne che
+    solo la precedente stia nel gruppo del posto); cambia `A.sel` e `A.anchor` e lo porta in vista, la
+    selezione resta.
+  - **Ciò che il riquadro che segue mostra.** `cmpHeadState()` (`compare.cpp`) dà lo stato di chi comanda
+    (`cmpScrollLead()`) o, altrimenti, di App: l'intestazione (`tableHeadDraw`), il nome dei gruppi
+    (`drawGroupHeads`, il tooltip) usano quello. Il menu del filtro di Stato è `cmpMenuFilter`: conta le
+    righe unite (`CmpRows` con un `TableState` che ha `order` = tutte le righe), le altre colonne le voci.
+    *Misurato* (19/12/2026, z-f-dev MSVC, due cartelle di 100.000 voci, 110.000 righe unite, 175%):
+    F12 «menu del filtro di una colonna» 0,66 ms per Stato (prova `misura-filtro-stato`).
   - *Misurato* (19/12/2026, z-f-dev MSVC, due cartelle di 100.000 voci, 110.000 righe unite, 175%,
     rotellina in tutti e due i riquadri, Pag↓ e Fine con F12 aperto): «frame: preparazione» 0,25 ms
     (peggiore 1,67), mediana del frame 0,28 ms e 99% 0,56 ms, «vista allineata» 1,81 ms; nessuna riga

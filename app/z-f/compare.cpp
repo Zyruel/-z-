@@ -529,6 +529,35 @@ static bool cmpScrollFollow() {
     return true;
 }
 
+// Lo stato da cui App prende i segni di ordine e filtro dell'intestazione e il nome dei gruppi. Col confronto le righe
+// seguono chi comanda, e il riquadro che segue ha ancora i suoi (un ordinamento per Dimensione, nessun gruppo) che non
+// c'entrano con ciò che mostra: l'intestazione e i gruppi dicono quelli di chi comanda (DESIGN §7, "Righe allineate").
+// Senza il confronto, o con le righe cadute, è App. Il riquadro attivo comanda sempre: il tooltip e il mouse, che
+// agiscono solo su di lui, usano App
+static const TableState& cmpHeadState() {
+    const PaneState* s = cmpScrollLead();
+    return s ? static_cast<const TableState&>(*s) : static_cast<const TableState&>(A);
+}
+
+// Il menu del filtro dello Stato col confronto: i conteggi sono delle righe unite, non delle voci del riquadro. Lo Stato
+// è della riga: una riga "solo qui" che nel riquadro che comanda manca (la voce è dall'altra parte) si vede, vuota, e il
+// filtro per Stato la tiene, ma le voci del riquadro non la contano. Le altre colonne sono della voce, e una riga
+// senza voce non ha un valore: lì le righe con un valore sono tante quante le voci, e il menu di sempre le conta giuste.
+// true se il menu è aperto (colonna Stato, confronto acceso, questo riquadro comanda e le righe valgono)
+static bool cmpMenuFilter(int c, float x, double t0) {
+    if (c != COL_STATE || !cmpHere()) return false;
+    const int me = pairSideOf(pairHereId());
+    if (!cmpRowsValid(paneIndex(A.pair.pane[0]), paneIndex(A.pair.pane[1]))) return false; // il menu è del riquadro attivo, che comanda: le righe sono viste da lui
+    CmpRows rows(A.pair.cmpRows, me, A.cur, paneSt(paneIndex(A.pair.pane[1 - me])).cur, A.colFilter.cols(c) | 1u << c);
+    TableState rs; // il motore conta le righe di st.order: qui sono le righe unite, non le voci di App
+    rs.order.reserve(A.pair.cmpRows.size());
+    for (uint32_t i = 0; i < (uint32_t)A.pair.cmpRows.size(); i++) rs.order.push_back(i);
+    rs.filter = A.filter;
+    rs.colFilter = A.colFilter;
+    tableMenuFilter(kCols, rs, A, rows, MENU_FILTER, M_COLFILTER, c, x, A.listTop, t0);
+    return true;
+}
+
 // Il riquadro attivo era from, ed è uno dei due: il suo cursore va alla voce dello stesso posto di quello che aveva
 // l'altro, o se lì manca (riga vuota) alla voce più vicina, la successiva se a pari distanza (DESIGN §7, "Righe allineate").
 // Dopo cmpLeadChanged: le viste sono già nell'ordine del riquadro nuovo, quindi i posti sono quelli di adesso. La
@@ -551,9 +580,23 @@ static void cmpCursorFollow(int from) {
         if (next < n && (int)A.slot[(size_t)next] == slot) vi = next;
         else if (prev < 0) vi = next;
         else if (next >= n) vi = prev;
-        else vi = (int)A.slot[(size_t)next] - slot <= slot - (int)A.slot[(size_t)prev] ? next : prev;
+        else {
+            const int dn = (int)A.slot[(size_t)next] - slot, dp = slot - (int)A.slot[(size_t)prev];
+            vi = dn <= dp ? next : prev; // a pari distanza la successiva...
+            if (dn == dp) { // ...ma se il posto è in un gruppo e solo una delle due ci sta, quella: oltre l'intestazione è un'altra cosa
+                auto inSlotGroup = [&](int v) {
+                    for (const Group& g : A.groups)
+                        if (g.slots > 0 && slot >= (int)g.slot0 && slot < (int)(g.slot0 + g.slots))
+                            return v >= g.first && v < g.first + g.n;
+                    return true; // senza gruppi (o il posto in nessuno) non c'è niente da preferire
+                };
+                if (inSlotGroup(prev) && !inSlotGroup(next)) vi = prev;
+            }
+        }
     }
-    A.sel = std::max(0, std::min(vi, n - 1));
+    vi = std::max(0, std::min(vi, n - 1));
+    if (vi != A.sel) A.anchor = (int)A.view[(size_t)vi]; // il cursore si è spostato: Maiusc+freccia parte da qui, non dalla voce lasciata. Fermo, l'ancora (e un intervallo selezionato con Maiusc) resta
+    A.sel = vi;
     ensureVisible();
     A.dirty = true;
 }

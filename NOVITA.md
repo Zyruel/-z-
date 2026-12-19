@@ -77,6 +77,12 @@ meglio o in modo diverso) e **Correzioni** (errori sistemati). Una parte senza v
 
 ### Correzioni
 
+- **Il confronto: il riquadro che segue mostra quello che segue:** con le righe allineate, l'intestazione
+  del riquadro che non comanda ha i segni di ordine e filtro di chi comanda (prima «Dimensione ↓» mentre le
+  righe erano per Nome), e un gruppo per Stato ha il nome anche lì («Solo qui · 2», non «· 2»). Il menu del
+  filtro di Stato conta le righe e non le voci (con una riga «manca» «Solo qui» era 1 e non 3), e passando a
+  un altro riquadro il cursore, a parità di distanza, resta nel gruppo del posto invece di saltare oltre
+  l'intestazione; Maiusc+freccia parte dal cursore nuovo.
 - **L'aggiornamento si installa anche con [z]f in una cartella protetta (Program Files):** prima il
   pulsante della versione, dopo aver scaricato e verificato la versione nuova, apriva la pagina
   della Release perché la cartella non si poteva scrivere. Ora l'icona è uno scudo e un clic

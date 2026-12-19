@@ -183,12 +183,16 @@ Preferiti ˅ │[←][→][↑]… › Projects [☆]│[←][→][↑] … › 
     una riga vuota non fa niente, nemmeno toglie la selezione; il rettangolo di selezione e il
     trascinamento che partono o passano da una riga vuota si comportano come sullo spazio vuoto della
     lista. Attivando l'altro riquadro, il suo cursore va sulla voce della stessa riga o, se lì manca,
-    su quella più vicina (a parità, la successiva); la selezione non cambia.
+    su quella più vicina (a parità, la successiva, salvo che solo l'altra stia nel gruppo della riga);
+    la selezione non cambia, l'ancora di Maiusc+freccia va con il cursore.
   - *Ordine, gruppi e filtri:* comanda il riquadro attivo (o, se è attivo uno fuori dalla coppia,
     l'ultimo dei due che lo era); le righe che lì mancano vanno in fondo, per nome, o nel gruppo in
     fondo. Cambiando il riquadro attivo le righe si riordinano. Lo Stato, uguale nei due lati,
     ordina, raggruppa e filtra in ogni caso. Una cartella da un lato e un file con lo stesso nome
-    dall'altro stanno su due righe, ognuna con la sua riga vuota di fronte.
+    dall'altro stanno su due righe, ognuna con la sua riga vuota di fronte. Il riquadro che non comanda
+    mostra nell'intestazione i segni di ordine e filtro di chi comanda, e i suoi gruppi hanno il nome di
+    chi comanda. Il menu del filtro di Stato conta le righe, quelli delle altre colonne le voci (una riga
+    vuota non ha un valore).
   - *Vista fissa:* col confronto acceso i due riquadri stanno in Dettagli, e il cambio di vista e lo
     zoom non fanno niente, con l'avviso «Con il confronto la vista è Dettagli: Alt+C lo spegne».
     Spegnendo, ogni riquadro torna alla vista che aveva.
@@ -1444,9 +1448,7 @@ nuova: sono i riquadri affiancati (sezione 7, "Riquadri") con un legame. Il coll
 
 - **Liste allineate, ordine, gruppi, filtri e vista fissa.** Fatti, descritti in sezione 7,
   "Confrontare" ("Righe allineate"). Restano *Proposta di dettaglio*: una riga senza voce nel
-  riquadro che comanda non passa un filtro per colonna diverso da Stato (non ha il valore); i segni
-  di ordine e di filtro in intestazione del riquadro che segue dicono quelli di chi comanda (oggi
-  mostrano i suoi propri).
+  riquadro che comanda non passa un filtro per colonna diverso da Stato (non ha il valore).
 - **Due interruttori.** *Navigazione collegata*, da sola: doppio clic, Indietro, Avanti e Su di un
   riquadro portano l'altro alla cartella corrispondente; le liste restano normali (senza righe vuote,
   senza scorrimento agganciato). *Confronto*, sopra il primo: righe allineate, stati, scorrimento e
