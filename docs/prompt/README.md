@@ -6,12 +6,15 @@
 
 | Prompt | Stato | Dopo | In parallelo con |
 | --- | --- | --- | --- |
-| [045 · Confronto tra cartelle e navigazione collegata: design e piano](045-confronto-cartelle-design.md) | bozza | 044 | — |
 | [058 · I gruppi di preferiti: design e piano](058-gruppi-preferiti-design.md) | bozza | — | — |
 | [108 · [z]t si aggiorna da solo, prima del suo primo rilascio](108-zt-aggiornamento.md) | pronto | — | — |
 | [139 · L'ombra dei menu a comparsa è la nostra, come negli altri pannelli](139-ombra-menu-a-comparsa.md) | bozza | — | — |
-| [140 · Stabilità di [z]f: una sessione lunga con tutto insieme, senza perdite né cedimenti](140-stabilita-sessione-lunga.md) | pronto | — | — |
-| [143 · [z]f: un glifo per gruppo nella barra laterale, e i gruppi nella banda a barra chiusa](143-gruppi-barra-e-banda.md) | in corso · ramo dev-zf | 142 | — |
+| [140 · Stabilità di [z]f: una sessione lunga con tutto insieme, senza perdite né cedimenti](140-stabilita-sessione-lunga.md) | in corso · ramo dev-zf | — | — |
+| [144 · Confronto, fase 1: due riquadri collegati navigano insieme](144-collegamento-navigazione.md) | pronto | 140 | — |
+| [145 · Confronto, fase 2: lo stato di ogni voce, la colonna Stato e la tinta](145-confronto-stato.md) | pronto | 144 | — |
+| [146 · Confronto, fase 3: le righe allineate, con le righe vuote "manca"](146-confronto-righe-allineate.md) | pronto | 145 | — |
+| [147 · Confronto, fase 4: Copia → e Copia ← sulle differenze](147-confronto-azioni.md) | pronto | 146 | — |
+| [148 · Confronto, fase 5: il confronto per contenuto e le cartelle con differenze](148-confronto-contenuto-differenze.md) | pronto | 147 | — |
 
 Il prossimo passo si sceglie con Zyruel da `docs/z-f/idee.md` e diventa un prompt qui.
 
