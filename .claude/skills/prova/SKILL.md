@@ -210,6 +210,8 @@ altri script di `prove\` (sezione 3) e le voci normali del registro (sezione 6).
   sulla riga di comando (cartella, file, `/select,`, percorso che non c'è, rete che non risponde
   `\\192.0.2.1\prova`, file su `\\localhost\C$`); ogni caso è un processo `z-f-dev` suo, esito OK
   sotto 200 ms;
+- `clic-rimandato-prova.py` (155): il clic rimandato su una voce già selezionata con la cartella che
+  cambia a tasto premuto (messaggi alla finestra, foto in `build\clic-rimandato-N.png`);
 - `giunzione-prova.py [unità]`: la cartella aperta rinominata o spostata da fuori, in 8 casi (giunzioni
   con `mklink /J` verso una cartella altrove o accanto, cartelle normali, solo maiuscole, dentro una
   giunzione); legge il titolo di z-f-dev ridotta a icona, senza mouse né tastiera. Con una lettera
