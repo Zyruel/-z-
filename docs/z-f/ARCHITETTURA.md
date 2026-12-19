@@ -1341,6 +1341,33 @@ avviso e F12: se un file di `core/` usa qualcosa di [z]f, non compila.
       l'asse, per il disegno e il rettangolo), `groupHeadAt` (intestazione sotto il mouse),
       `cursorInView`, `ensureVisible`, `scrollToItem`; la tastiera per linee con `lineStep` (linea
       accanto, attraverso i gruppi aperti) e `pageStep` (PagSu/PagGiù in pixel).
+  - **La mappa dei posti** (`TableState::slot`, solo Dettagli; la usa il confronto di due cartelle, DESIGN
+    di [z]f §10): una lista che allinea due cartelle ha righe che mancano. `slot` dà a ogni indice della
+    vista il suo *posto* (crescente: un posto senza voce è una riga vuota), `slots` i posti in tutto
+    (0: nessuna mappa, il posto è l'indice); ogni `Group` ha `slot0` e `slots` (chiuso: 0). `A.view` resta
+    di sole voci.
+    - **Quando conta** (`tableSlotted`, una sola decisione per tutta la geometria): `slots > 0`, una
+      voce per linea e senza `across`, la mappa lunga come la vista e l'ultimo gruppo che finisce dove
+      finiscono i posti. Altrimenti, per esempio con la vista o i gruppi rifatti prima della mappa, la
+      geometria è quella senza mappa, anche per i gruppi: l'app rifà mappa, vista e gruppi insieme.
+    - **Misurano in posti** `tableGroupLines` e `tableGroupLen` (che chiedono lo stato: decide `tableSlotted`), `tableContentLen`,
+      `tableItemAlong`, `tableItemAlongWithHead` e `tableItemsInSpan` (le voci vere dei posti tra due
+      posizioni); `tableEnsureVisible`, `tableCursorInView`, `tableThumb` e `tableMaxScroll` li seguono.
+      `tableLineStep` e `tablePageStep` contano voci vere: frecce e PagSu/PagGiù saltano le righe vuote.
+      Con la mappa la prima linea di un gruppo è il suo primo posto: una voce con righe vuote sopra non
+      porta lo scorrimento fino all'intestazione.
+    - **Per le righe vuote:** `tableSlotItem(st, ln, posto)` (la voce, -1 se il posto è vuoto o fuori;
+      una ricerca binaria), `tableSlotsInSpan` (i posti, anche vuoti, tra due posizioni: per il disegno
+      e il clic) e `tableSlotAlong` (dove sta un posto). I posti sono assoluti anche con i gruppi.
+    - **Prova:** `prove\tabella-posti-prova.cpp`, senza finestra: ogni funzione con la mappa identità
+      contro nessuna mappa, con e senza gruppi; la mappa ignorata (`perLine` 3, `across`) o incoerente;
+      righe vuote e gruppi con i valori scritti a mano; 400 stati a caso contro il conto voce per voce.
+    - **Misurato** (la stessa prova, 100.000 voci, mediana di 20 giri, di 3 esecuzioni; Ryzen 9 7900,
+      dicembre 2026; ns per chiamata, con 2000 gruppi tra parentesi): senza mappa `tableItemAlong` 2,2
+      (16,5), `tableItemsInSpan` 4,1 (29,6), `tablePageStep` 322 (1405). Con la mappa (una riga vuota
+      ogni quattro voci) 2,6 (17,3), 34 (65), 281 (1170); `tableSlotItem` 31, `tableSlotsInSpan` 7 (36),
+      `tableSlotAlong` 1,8 (12,5). Il costo è la ricerca binaria per clic e per riga vuota, e due per
+      `tableItemsInSpan`: una chiamata per frame.
   - **Clic sull'intestazione** (`groupToggle`): vale al rilascio, come la destinazione di un
     collegamento, e rifiltra con `refilterQuiet`, così la lista non scorre. `A.groupClickAt`: un
     doppio clic non apre la voce che, chiudendo un gruppo in fondo, finisce sotto il mouse.

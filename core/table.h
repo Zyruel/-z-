@@ -78,7 +78,10 @@ static void tableFilterFlip(TableFilter& f, int c, const TableValue& v) {
 // Un gruppo: il valore della colonna di raggruppamento, le sue righe nella vista (da first, n: 0 se
 // è chiuso), quelle che passano i filtri (total), e dove comincia lungo l'asse dello scorrimento, in
 // coordinate del contenuto (at: lo mette la geometria dell'app)
-struct Group { TableValue v; int first = 0, n = 0, total = 0; bool closed = false; float at = 0; };
+// slot0 e slots: i posti del gruppo quando la tabella ha la mappa dei posti (TableState::slot), altrimenti
+// 0 e 0. Un gruppo ha lo stesso numero di posti nei due riquadri di un confronto e meno voci (n) dove ne
+// mancano; chiuso, 0 posti
+struct Group { TableValue v; int first = 0, n = 0, total = 0; bool closed = false; float at = 0; uint32_t slot0 = 0, slots = 0; };
 
 // Lo stato di una tabella: ordine, vista dopo i filtri, selezione, scorrimento, filtri, gruppi,
 // ordinamento. L'app la eredita nella sua lista (in [z]f TabList), così le sue funzioni la leggono
@@ -86,6 +89,17 @@ struct Group { TableValue v; int first = 0, n = 0, total = 0; bool closed = fals
 struct TableState {
     std::vector<uint32_t> order;      // ordinamento corrente
     std::vector<uint32_t> view;       // dopo il filtro
+    // La mappa dei posti (solo Dettagli, un'app che allinea due liste: in [z]f il confronto): per ogni
+    // indice della vista il suo posto, crescente; un posto senza voce è una riga vuota. slots: i posti
+    // in tutto. slots == 0: nessuna mappa, il posto di una voce è il suo indice (la geometria di
+    // core/table-rows.cpp la ignora anche con perLine > 1 o across). Con i gruppi, i posti sono contati
+    // dall'inizio della vista e Group::slot0 dice dove comincia ogni gruppo. Da rifare insieme alla vista
+    // e ai gruppi (e Group::at con tableGroupsPlace): la geometria legge la mappa solo se i controlli
+    // veloci di tableSlotted tornano (lunga come la vista, voci dentro i posti, gruppi da 0 a slots),
+    // altrimenti la ignora. Gruppi contigui, i chiusi senza posti e ogni voce nei posti del suo gruppo
+    // li garantisce chi rifà la mappa
+    std::vector<uint32_t> slot;
+    uint32_t slots = 0;
     std::vector<uint8_t> selFlags;    // selezione, per indice di riga: resiste a ordinamento, filtro e ricariche
     int sel = 0;                      // cursore (indice nella vista)
     int anchor = -1;                  // riga da cui partono gli intervalli con Shift (indice di riga)
