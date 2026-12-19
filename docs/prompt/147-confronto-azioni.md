@@ -1,5 +1,5 @@
 # 147 · Confronto, fase 4: Copia → e Copia ← sulle differenze
-Stato: pronto · Dopo: 146 · In parallelo con: — · Esecuzione: Sonnet, sforzo alto · Ramo: dev-zf, in `-z-\.claude\worktrees\z-f`
+Stato: pronto · Dopo: 146c · In parallelo con: — · Esecuzione: Sonnet, sforzo alto · Ramo: dev-zf, in `-z-\.claude\worktrees\z-f`
 
 ## Obiettivo
 Con il confronto acceso, un comando copia le voci selezionate da un riquadro all'altro, con l'esito
