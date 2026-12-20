@@ -50,7 +50,13 @@ altri script di `prove\` (sezione 3) e le voci normali del registro (sezione 6).
     con il codice di Windows (0x0005), con il file scrivibile nessuna riga; poi si toglie il file.
     `--prova-scrittura-vuota` (senza finestra, dal 150) toglie `APPDATA` e scrive solo in `%TEMP%`: nel
     registro `make` 0, `done(false)` 3, `done(true)` 1 e «righe non scritto» 3. `--prova-menu=300` dà
-    anche «modificatori che lasciano aperto» 5 e «opzioni dopo il layout» 0; `--prova-popup` ha i casi
+    anche «modificatori che lasciano aperto» 5, «modificatori che lasciano la conferma» 5, «tasti che
+    annullano la conferma» 2, «modificatore tenuto premuto lascia la conferma» 1 e «opzioni dopo il
+    layout» 0; `motore-minimo --prova-scambio` (dal 156, con una seconda finestra e una già distrutta):
+    un controllo in corso non è uno scambio (0), uno scambio in corso lo è (1), il richiamo
+    `appUpdateSwapEnded` arriva 1 volta dopo il round con finestra e 2 in tutto dopo quello senza (la
+    seconda finestra dà 2), e alla fine lo scambio non è più in corso (0). `motore-minimo` esce 0 anche
+    con numeri sbagliati: si leggono nel registro. `--prova-popup` ha i casi
     del tasto Windows (con una finestra e un menu per caso: non con Zyruel al PC a schermo intero).
 - **Deve uscire senza avvisi.** Attenzione a C4244 (int → float), che zig non segnala. L'uscita
   normale è solo `z-f.cpp`, una riga vuota e `Fatto: …`.
@@ -129,7 +135,7 @@ altri script di `prove\` (sezione 3) e le voci normali del registro (sezione 6).
   `Start-Process build\z-f-dev.exe -ArgumentList "--new-window" -WindowStyle Minimized -PassThru`
   (dà il PID), e `finestra-prova.py <pid> dietro` la rimette com'era sotto tutte le altre, senza
   attivarla. Non con `cmd //c 'start …""…'` da Bash: Git Bash rovina le virgolette vuote del titolo
-  e Windows mostra a Zyruel "Impossibile trovare '\\'" (successo più volte, l'ultima nel 099). Con lo strumento dello schermo, prima di avviarla uno screenshot; se c'è testo che non
+  e Windows mostra a Zyruel "Impossibile trovare '\\'" (successo più volte, l'ultima nel 099 e il 18/12/2026: dal 20/12/2026 lo ferma `.claude/hooks/regole.sh`, anche da PowerShell). Con lo strumento dello schermo, prima di avviarla uno screenshot; se c'è testo che non
   è nostro, la si chiude per PID e si aspetta.
 - **`build\z-f-dev.exe` in uso da una finestra non nostra** (il link fallisce con LNK1104): non la
   si chiude. Si rinomina l'exe (`mv build/z-f-dev.exe build/z-f-dev-in-uso-<pid>.exe`: Windows lo
@@ -210,6 +216,8 @@ altri script di `prove\` (sezione 3) e le voci normali del registro (sezione 6).
   sulla riga di comando (cartella, file, `/select,`, percorso che non c'è, rete che non risponde
   `\\192.0.2.1\prova`, file su `\\localhost\C$`); ogni caso è un processo `z-f-dev` suo, esito OK
   sotto 200 ms;
+- `clic-rimandato-prova.py` (155): il clic rimandato su una voce già selezionata con la cartella che
+  cambia a tasto premuto (messaggi alla finestra, foto in `build\clic-rimandato-N.png`);
 - `giunzione-prova.py [unità]`: la cartella aperta rinominata o spostata da fuori, in 8 casi (giunzioni
   con `mklink /J` verso una cartella altrove o accanto, cartelle normali, solo maiuscole, dentro una
   giunzione); legge il titolo di z-f-dev ridotta a icona, senza mouse né tastiera. Con una lettera
