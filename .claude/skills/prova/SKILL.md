@@ -206,6 +206,12 @@ altri script di `prove\` (sezione 3) e le voci normali del registro (sezione 6).
   un indirizzo che non risponde; cinque preferiti finti in `%APPDATA%\z-f-dev`). I percorsi di rete
   valgono per tutto l'account: si vedono anche in Explorer e nelle finestre vere di [z]f di
   Zyruel, quindi `togli` appena finita la prova;
+- `rete-avvio.py [--giri N] [--attesa S] [caso …]` (154): il tempo alla finestra con un percorso dato
+  sulla riga di comando (cartella, file, `/select,`, percorso che non c'è, rete che non risponde
+  `\\192.0.2.1\prova`, file su `\\localhost\C$`); ogni caso è un processo `z-f-dev` suo, esito OK
+  sotto 200 ms;
+- `clic-rimandato-prova.py` (155): il clic rimandato su una voce già selezionata con la cartella che
+  cambia a tasto premuto (messaggi alla finestra, foto in `build\clic-rimandato-N.png`);
 - `giunzione-prova.py [unità]`: la cartella aperta rinominata o spostata da fuori, in 8 casi (giunzioni
   con `mklink /J` verso una cartella altrove o accanto, cartelle normali, solo maiuscole, dentro una
   giunzione); legge il titolo di z-f-dev ridotta a icona, senza mouse né tastiera. Con una lettera
@@ -801,6 +807,8 @@ segnalare:
   `menu a comparsa: non parte (…)`, `menu del launcher: … non parte` e `icona nell'area di notifica: non …`
   sono errori, salvo `icona nell'area di notifica: non si aggiunge` ripetuta all'accesso a Windows
   (l'area di notifica non è pronta, fino a `ui::TRAY_RETRY_MAX` righe) se poi l'icona compare;
+- `avvio: è un file?` (solo z-f-dev, prompt 154): la misura della domanda sul thread di lettura, codice 1
+  se è un file, 0 se no: è una misura, non si segnala;
 - il passaggio WARP → GPU può arrivare anche come `messaggio lento 0x0113` (circa 50 ms, al
   posto di `0x8034`): è il timer che lo rimanda se l'interfaccia è occupata (`core/hybrid.cpp`).
 

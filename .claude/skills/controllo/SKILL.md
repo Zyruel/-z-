@@ -162,7 +162,9 @@ codice di `core/` è una segnalazione (D-012). Le macro di `id.h` (`ZF_VERSION`,
     giusto così: i thread che vivono quanto qualcosa (osservatori di `watch.cpp`, `smThread`,
     `filedlg.cpp`, `winThread`, `saveThread`, `logThread`, `trayThread`: quanto l'icona nell'area
     di notifica, `core/tray.cpp`, non consegna niente alla finestra), l'avvio della GPU (`hwThread`,
-    `gpuRecoverThread`, `d3dPreload`), le code del processo (`dsThread`, `iconThread`,
+    `gpuRecoverThread`, `d3dPreload`), `cmpParallel` (`comparefs.cpp`: thread fork-join di un lavoro
+    già su un thread, attesi prima di tornare; non consegnano niente alla finestra), `cmpVerdictTrashRun`
+    (`comparefs.cpp`: thread di sola liberazione dei nodi di `g_cmpV`, non consegna niente), le code del processo (`dsThread`, `iconThread`,
     `linksThread`, `thThread`: consegnano con `workPostOnce`, smettono con `workGone`), `profPost`
     (`profiles.cpp`: la stessa consegna col lock delle finestre), `updFinish` (`core/update.cpp`:
     `PostMessageW` col lock dell'aggiornamento; se non consegna, `updOrphan`, che è anche il
@@ -363,8 +365,8 @@ provare solo a mano va anche in `prove\da-verificare.md`.
   l'attesa del thread del driver con "solo GPU", la breve attesa delle prime letture (`firstWait`,
   `core/avvio.cpp`).
 - L'attesa di `trayStop` (al massimo `ui::TRAY_WAIT_MS`, che la shell tolga l'icona: a fine processo, non
-  durante l'uso) e quella di `trayQuit` (l'uscita del processo che tiene l'icona: solo da un thread, come
-  il launcher di un'app), `core/tray.cpp`.
+  durante l'uso) e quella di `trayQuit` (che la finestra dell'icona sparisca e il suo mutex si liberi, al
+  massimo `ui::TRAY_WAIT_MS`: solo da un thread, come il launcher di un'app), `core/tray.cpp`.
 - I debiti tecnici noti di CLAUDE.md (l'attesa vsync lunga, i ritocchi da 1 px): non si
   segnalano come nuovi, solo se il codice li peggiora.
 
