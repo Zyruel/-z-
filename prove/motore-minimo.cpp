@@ -30,7 +30,7 @@
 //   - le voci del menu: un avviso informativo, un avviso d'errore, uno d'errore con lo scudo prima del
 //     testo (drawNotice con IC_SHIELD), copiare il nome della riga, eliminare la
 //     riga (la conferma sul posto: "Elimina?" in C_ERR; Canc o clic sulla domanda la conferma; Esc,
-//     un altro tasto, il mouse che esce dalla riga o dalla finestra, un clic su altro la annullano; la
+//     un altro tasto (non un modificatore da solo), il mouse che esce dalla riga o dalla finestra, un clic su altro la annullano; la
 //     riga poi non sparisce),
 //     chiudere la finestra
 //   - il pannello ha l'icona grande della shell (iconBigForKey) e un percorso a capo anche dopo un "\"
@@ -119,7 +119,13 @@
 //     --prova-scrittura-vuota (prompt 150): senza APPDATA, con una scrittura MergeWrite: done(false) 3 volte e
 //     nessun make; una riga "non scritto" sola per tre fallimenti uguali, un'altra dopo una scrittura riuscita
 //     (nella cartella temporanea). --prova-menu=N controlla anche i modificatori che lasciano aperto un menu
-//     semplice (5 su 5, il tasto Windows compreso) e l'hover di ⚙ rifatto dal layout (0 dopo)
+//     semplice (5 su 5, il tasto Windows compreso) e l'hover di ⚙ rifatto dal layout (0 dopo); e (prompt 156) i
+//     modificatori che lasciano la conferma sul posto (5 su 5) e i tasti che la annullano (2 su 2: un tasto e Esc), la ripetizione di un tasto tenuto premuto che la lascia (1), e quella di un modificatore (1)
+//   - --prova-scambio (prompt 156): lo scambio dell'exe con i diritti, senza il consenso di Windows: un controllo
+//     in corso non è uno scambio (updSwapRunning 0), uno scambio in corso sì (1); a scambio finito, rifiutato, il
+//     richiamo appUpdateSwapEnded arriva a ogni finestra, con la finestra che ha cliccato (round 1: 1 richiamo)
+//     e senza (round 2, updOrphan: 2 in tutto), e updSwapRunning torna 0; con una seconda finestra del
+//     processo (1 e 2 messaggi) e una già distrutta ancora nell'elenco (nessun danno)
 // Per il resto non scrive impostazioni: niente nella cartella dei dati (%APPDATA%\z-motore-minimo).
 
 // --- chi è l'app (come l'id.h di un'app) -----------------------------------------------------------
@@ -1611,7 +1617,7 @@ static LRESULT CALLBACK appWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         int cmd = shortcutCmd((UINT)wp, mods);
         // Canc è il primo gesto e il secondo; tenuto premuto non fa niente (il tasto che ha chiesto non conferma)
         if (cmd == CMD_DELETE) { if (!(lp & (1 << 30))) rowDelete(); return 0; }
-        if (confirmKey((UINT)wp, lp)) return 0; // Esc annulla la conferma; ogni altro tasto la annulla e prosegue
+        if (confirmKey((UINT)wp, lp)) return 0; // Esc annulla la conferma; ogni altro tasto la annulla e prosegue, un modificatore da solo la lascia
         if (wp == VK_F12) { statsToggle(); return 0; }
         if (wp == VK_ESCAPE) { if (!M.filter.empty()) { M.filter.clear(); viewRebuild(); } return 0; }
         if (wp == VK_BACK && !M.filter.empty()) { M.filter.pop_back(); viewRebuild(); return 0; }
@@ -1690,6 +1696,14 @@ static void appFontSize(int px) { F.px = px; fontCreate(UI.scale); layout(); }
 static bool appSlowPath(const std::wstring&) { return false; } // qui nessun aggiornamento lo chiede
 static std::string appRestartSave() { return std::string(); }
 static std::wstring appRestartArgs() { return std::wstring(); }
+static volatile LONG g_swapEnded = 0; // --prova-scambio: quante volte è arrivato il richiamo (in [z]f closeIfIdle)
+static void appUpdateSwapEnded() { InterlockedIncrement(&g_swapEnded); }
+// --prova-scambio: una seconda finestra del processo (nascosta, senza messaggi dell'app) che conta il messaggio da sé
+static volatile LONG g_swapEnded2 = 0;
+static LRESULT CALLBACK swapProbeProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
+    if (msg == WM_APP_UPDSWAP) { InterlockedIncrement(&g_swapEnded2); return 0; }
+    return DefWindowProcW(hwnd, msg, wp, lp);
+}
 static void appItemIcon(int, const std::wstring*, bool, float, float, float, float) {}
 static bool appRowShowEnd(uint32_t) { return false; } // le righe sono alte una riga
 static void appMenuExec(int i) {
@@ -1823,6 +1837,9 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
     bool probe = false, light = false, noSide = false, writeProbe = false, popupProbe = false, soloPopup = false, noticeProbe = false;
     int menuProbe = 0; // --prova-menu=N: il menu con ricerca di N voci, un tasto per frame
     bool updProbe = false, updAsked = false; // --prova-aggiorna
+    bool swapProbe = false; // --prova-scambio (prompt 156)
+    int swapStep = 0;
+    double swapAt = 0;
     bool cleanProbe = false; // --prova-pulizia
     bool updAdmin = false, updAdminAsked = false; // --prova-admin (con --prova-aggiorna): se l'exe è in una cartella protetta (stato 6), lo scambio con il consenso, senza riavvio
     bool tipProbe = false, textProbe = false; // --prova-tooltip, --prova-testi
@@ -1839,6 +1856,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
         if (!wcscmp(__wargv[i], L"--prova-aggiorna")) updProbe = g_noticeFile = true;
         if (!wcscmp(__wargv[i], L"--prova-admin")) updAdmin = true;
         if (!wcscmp(__wargv[i], L"--prova-pulizia")) cleanProbe = true;
+        if (!wcscmp(__wargv[i], L"--prova-scambio")) swapProbe = true;
         if (!wcsncmp(__wargv[i], L"--aggiorna-da=", 14)) U.base = __wargv[i] + 14; // come in [z]f: un server di prova o una cartella
         if (!wcscmp(__wargv[i], L"--prova-popup")) popupProbe = true;
         if (!wcscmp(__wargv[i], L"--prova-tooltip")) tipProbe = true;
@@ -2160,6 +2178,31 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
                     menuClose();
                 }
                 hitchLogCount("prova menu: modificatori che lasciano aperto", stayed, 0);
+                // La conferma sul posto (prompt 156): un modificatore da solo non la annulla (Win+Maiusc+S: 5 su 5),
+                // un tasto qualunque sì e Esc anche (2 su 2); un tasto tenuto premuto (ripetizione) non annulla né passa
+                unsigned confKept = 0, confCancelled = 0;
+                for (WPARAM vk : { (WPARAM)VK_SHIFT, (WPARAM)VK_CONTROL, (WPARAM)VK_MENU, (WPARAM)VK_LWIN, (WPARAM)VK_RWIN }) {
+                    confirmSet(0);
+                    confirmKey((UINT)vk, 0);
+                    if (confirmIs(0)) confKept++;
+                    confirmCancel();
+                }
+                for (WPARAM vk : { (WPARAM)'A', (WPARAM)VK_ESCAPE }) {
+                    confirmSet(0);
+                    confirmKey((UINT)vk, 0);
+                    if (!confirmOn()) confCancelled++;
+                    confirmCancel();
+                }
+                confirmSet(0); // la ripetizione di un tasto tenuto premuto: consumata (true) e la conferma resta
+                unsigned confHeld = confirmKey((UINT)'A', 1 << 30) && confirmIs(0) ? 1u : 0u;
+                confirmCancel();
+                confirmSet(0); // la ripetizione di un modificatore tenuto premuto: non consumata (false, come la prima pressione) e la conferma resta
+                unsigned confModHeld = !confirmKey((UINT)VK_SHIFT, 1 << 30) && confirmIs(0) ? 1u : 0u;
+                confirmCancel();
+                hitchLogCount("prova menu: modificatore tenuto premuto lascia la conferma", confModHeld, 0); // 1
+                hitchLogCount("prova menu: tasto tenuto premuto lascia la conferma", confHeld, 0); // 1
+                hitchLogCount("prova menu: modificatori che lasciano la conferma", confKept, 0);
+                hitchLogCount("prova menu: tasti che annullano la conferma", confCancelled, 0);
                 // L'hover di ⚙ con il mouse fermo (prompt 150): sopra ⚙, poi un layout con la barra più corta di
                 // 100 px sposta ⚙ in su, via da sotto il mouse; senza nuovo movimento l'hover deve essersi rifatto
                 layout();
@@ -2185,6 +2228,57 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
             UI.dirty = true;
             continue;
         }
+        if (swapProbe && drew && (UI.switched || g_gpuPref == GPU_WARP)) {
+            // --prova-scambio (prompt 156): la domanda «lo scambio è in corso?» e il richiamo a scambio finito, senza il
+            // consenso di Windows (che nessuno clicca): lo stato di uno scambio in corso lo mette la prova (con
+            // il lock, come updAdminStart) e l'esito (rifiutato) lo consegna come farebbe il thread, a una
+            // finestra che c'è (round 1: onUpdate) e a una che non c'è più (round 2: updOrphan)
+            if (swapStep == 0) { // un controllo in corso (running vero, stato UP_CHECKING) non è uno scambio
+                EnterCriticalSection(&g_winsLock); // il programma minimo non ha l'elenco delle finestre (le app ci entrano da sole): senza, updSwapEnded non ha a chi scrivere
+                g_wins.push_back(WinEntry{ UI.hwnd, nullptr });
+                // Più finestre, e una già distrutta ancora nell'elenco (il messaggio le manca senza danni): la seconda conta da sé
+                WNDCLASSW wc = {};
+                wc.lpfnWndProc = swapProbeProc;
+                wc.hInstance = GetModuleHandleW(nullptr);
+                wc.lpszClassName = L"z-motore-scambio";
+                RegisterClassW(&wc);
+                HWND second = CreateWindowExW(0, wc.lpszClassName, L"", 0, 0, 0, 0, 0, HWND_MESSAGE, nullptr, wc.hInstance, nullptr);
+                HWND dead = CreateWindowExW(0, wc.lpszClassName, L"", 0, 0, 0, 0, 0, HWND_MESSAGE, nullptr, wc.hInstance, nullptr);
+                if (dead) DestroyWindow(dead);
+                if (second) g_wins.push_back(WinEntry{ second, nullptr });
+                if (dead) g_wins.push_back(WinEntry{ dead, nullptr });
+                LeaveCriticalSection(&g_winsLock);
+                AcquireSRWLockExclusive(&g_updLock);
+                U.st = UP_CHECKING; U.running = true; U.gen = 1; U.asker = nullptr;
+                ReleaseSRWLockExclusive(&g_updLock);
+                hitchLogCount("prova scambio: un controllo non è uno scambio", updSwapRunning() ? 1u : 0u, 0); // 0
+                swapStep = 1;
+            }
+            if (swapStep == 1 || swapStep == 3) { // la partenza del round 1 e del round 2
+                bool orphan = swapStep == 3;
+                AcquireSRWLockExclusive(&g_updLock);
+                U.st = UP_ADMIN; U.running = true; U.gen = 1;
+                U.asker = orphan ? nullptr : UI.hwnd;
+                ReleaseSRWLockExclusive(&g_updLock);
+                hitchLogCount(orphan ? "prova scambio: in corso (round 2)" : "prova scambio: in corso (round 1)", updSwapRunning() ? 1u : 0u, 0); // 1
+                UpdJob* j = new UpdJob{ 1, false, true, L"" };
+                j->swap = true;
+                j->restart = false;
+                j->cancelled = true; // il «No» del consenso
+                j->st = UP_ADMIN;
+                updFinish(j); // la finestra (onUpdate) o, senza, updOrphan: poi il richiamo arriva per messaggio
+                swapAt = nowMs();
+                swapStep++;
+            } else if ((g_swapEnded >= (swapStep == 2 ? 1 : 2) && g_swapEnded2 >= (swapStep == 2 ? 1 : 2)) || nowMs() - swapAt > 10000) { // 2: aspetta il round 1, 4: il round 2 (al massimo 10 s)
+                hitchLogCount(swapStep == 2 ? "prova scambio: richiami dopo il round 1" : "prova scambio: richiami dopo il round 2", (unsigned)g_swapEnded, 0); // 1, 2
+                hitchLogCount(swapStep == 2 ? "prova scambio: richiami della seconda finestra dopo il round 1" : "prova scambio: richiami della seconda finestra dopo il round 2", (unsigned)g_swapEnded2, 0); // 1, 2
+                hitchLogCount("prova scambio: scambio ancora in corso", updSwapRunning() ? 1u : 0u, 0); // 0
+                swapStep++;
+                if (swapStep == 5) { swapProbe = false; PostMessageW(UI.hwnd, WM_CLOSE, 0, 0); }
+            }
+            UI.dirty = true;
+            continue;
+        }
         if (cleanProbe) { // --prova-pulizia: quello che le app fanno dopo il primo frame (updStartup), senza il controllo: la pulizia dei file di un aggiornamento
             cleanProbe = false;
             updCleanRun(std::unique_ptr<UpdClean>(new UpdClean{ UI.hwnd, exePath(), UI.restartPid }));
@@ -2203,7 +2297,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
                     updAdminStart(false);
                     continue;
                 }
-                if (updAdminAsked && updAdminRunning() && nowMs() - probeFrom < 120000) continue;
+                if (updAdminAsked && updSwapRunning() && nowMs() - probeFrom < 120000) continue;
                 hitchLog("prova aggiornamento: stato", (unsigned)updRead(), 0);
                 hitchLog("prova aggiornamento: winhttp.dll caricata", GetModuleHandleW(L"winhttp.dll") ? 1u : 0u, 0); // da una cartella: 0
                 { // lo stesso nella cartella dei dati: con l'exe in una cartella protetta il registro, accanto all'exe, non si scrive

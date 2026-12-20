@@ -1334,6 +1334,11 @@ static void closeIfIdle() {
     if (A.closePending && !UH.running && !UH.busy && !shellMenuBusy()) DestroyWindow(A.hwnd);
 }
 
+// Lo scambio dell'exe di un aggiornamento è finito (core/update.cpp): una finestra chiusa che aspettava
+// per uscire richiude. Solo la riga minima per compilare: l'attesa vera, in closeDeferred/closeIfIdle,
+// è del prompt 158
+static void appUpdateSwapEnded() { closeIfIdle(); }
+
 // Un'operazione finita (Nuova cartella, rinomina, Annulla, copia "nome (2)") ha appena chiesto la sua
 // voce attesa alla lista. Se la lettura che la lista ha già la contiene (la rilettura dell'osservatore
 // è arrivata prima dell'esito) vale subito; se no la porta quella rilettura, già partita o in arrivo:

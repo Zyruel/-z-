@@ -87,7 +87,7 @@ e cambia tutto subito, anche la cornice e il menu completo di Windows.
 | `C_TEXT` | testo primario |
 | `C_DIM` | testo secondario: date, dimensioni, etichette, scorciatoie; ogni testo da leggere che non è primario (spiegazioni, titoli di sezione, note dei tooltip, messaggi) |
 | `C_DIM_SEL` | `C_DIM` sopra `C_SEL` (voce selezionata, voce attiva di un menu o di "Vai a"): lì `C_DIM` scende a 3,5:1 (2,9 su `C_SEL_HOVER`), questo è 5,4 e 4,4 |
-| `C_FAINT` | voci disattivate, file nascosti, suggerimento a casella vuota ("Cerca…"): ciò che si può non leggere. Contrasto 2,5–3:1, sotto il minimo per il testo: mai per un testo che porta un'informazione |
+| `C_FAINT` | voci disattivate, file nascosti, suggerimento a casella vuota ("Cerca…"), «manca» nelle righe vuote di un confronto (l'informazione c'è già, ripetuta dall'altro lato): ciò che si può non leggere. Contrasto 2,5–3:1, sotto il minimo per il testo: mai per un testo che porta un'informazione che non sta altrove |
 | `C_ACCENT` | stato attivo, informazione, filtro, scheda attiva |
 | `C_ERR` | errori, spazio su disco oltre il 90%, voci non raggiungibili della barra laterale |
 | `C_FOLDER`, `C_FILE` | segnaposto delle icone |
@@ -303,6 +303,8 @@ Se serve un componente nuovo, prima si guarda se uno esistente basta con una pic
     un altro tasto (`confirmKey`), premendo altro (`confirmPress`: solo un clic sulla domanda
     conferma). `confirmCancel` per ciò che l'app sa annullare da sé;
   - un tasto **tenuto premuto** non annulla né conferma (la ripetizione automatica non conta);
+  - un **modificatore da solo** (Maiusc, Ctrl, Alt, il tasto Windows: `keyIsModifier`) non annulla:
+    nessuno vuole annullare con Maiusc, e Win+Maiusc+S con «Elimina?» aperto lascia la domanda;
   - il secondo clic di un **doppio clic** non conferma e non annulla: il primo ha armato.
 - **Barra laterale** (`sidebar*`, `UI.sidebar`, `core/sidebar.cpp`): la colonna a sinistra della
   finestra, sotto le righe in alto e fino in fondo; le barre in fondo stanno alla sua destra. Il

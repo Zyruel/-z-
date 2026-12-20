@@ -103,6 +103,11 @@ meglio o in modo diverso) e **Correzioni** (errori sistemati). Una parte senza v
   rilegge (un file cambia), le righe allineate restano finché non arriva il confronto nuovo; prima, con
   cartelle da 100.000 voci, per un fotogramma un riquadro tornava alla vista normale e l'altro restava
   allineato, sfasati di una riga.
+- **Un tasto modificatore da solo non annulla più «Elimina?» o «Togli?»:** Maiusc, Ctrl, Alt e il tasto
+  Windows (Win+Maiusc+S, per esempio) lasciano la domanda dov'è; ogni altro tasto la annulla, come prima.
+- **Uscire durante lo scambio dell'aggiornamento non lascia un programma che non parte più:** il
+  motore sa se lo scambio dell'exe con il consenso di Windows è in corso e avvisa tutte le finestre a
+  scambio finito (rifiutato, fallito o riuscito), così un'app che aspettava per uscire può chiudersi.
 - **L'aggiornamento si installa anche con [z]f in una cartella protetta (Program Files):** prima il
   pulsante della versione, dopo aver scaricato e verificato la versione nuova, apriva la pagina
   della Release perché la cartella non si poteva scrivere. Ora l'icona è uno scudo e un clic
