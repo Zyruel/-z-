@@ -3918,7 +3918,8 @@ aggiornamento").
   l'utente lo lascia aperto. A scambio finito `updSwapEnded` manda `WM_APP_UPDSWAP` a tutte le finestre
   (anche da `updOrphan`, anche con il riavvio: una finestra nascosta in attesa non si riavvia) e ognuna
   chiama `appUpdateSwapEnded` (in [z]f `closeIfIdle`). Prova: `motore-minimo.exe --prova-scambio`.
-  Misurato: niente a riposo, un messaggio per finestra.
+  Misurato (`--prova-scambio`): un messaggio per finestra e per esito (1 e 1 dopo il primo, 2 e 2 dopo il
+  secondo, con due finestre e una già distrutta nell'elenco); a riposo niente (nessun timer né thread).
 - **La copia di prima e la pulizia:** `updCleanRun` toglie `z-f.old*.exe` e `z-f.nuovo*.exe` dalla
   cartella dei dati (uno ancora tenuto aperto da un'altra finestra non si cancella). Con la cartella
   dei dati su un altro volume la copia di prima resta accanto all'exe con un altro nome (un exe in uso

@@ -120,11 +120,12 @@
 //     nessun make; una riga "non scritto" sola per tre fallimenti uguali, un'altra dopo una scrittura riuscita
 //     (nella cartella temporanea). --prova-menu=N controlla anche i modificatori che lasciano aperto un menu
 //     semplice (5 su 5, il tasto Windows compreso) e l'hover di ⚙ rifatto dal layout (0 dopo); e (prompt 156) i
-//     modificatori che lasciano la conferma sul posto (5 su 5) e i tasti che la annullano (2 su 2: un tasto e Esc), la ripetizione di un tasto tenuto premuto che la lascia (1)
+//     modificatori che lasciano la conferma sul posto (5 su 5) e i tasti che la annullano (2 su 2: un tasto e Esc), la ripetizione di un tasto tenuto premuto che la lascia (1), e quella di un modificatore (1)
 //   - --prova-scambio (prompt 156): lo scambio dell'exe con i diritti, senza il consenso di Windows: un controllo
 //     in corso non è uno scambio (updSwapRunning 0), uno scambio in corso sì (1); a scambio finito, rifiutato, il
 //     richiamo appUpdateSwapEnded arriva a ogni finestra, con la finestra che ha cliccato (round 1: 1 richiamo)
-//     e senza (round 2, updOrphan: 2 in tutto), e updSwapRunning torna 0
+//     e senza (round 2, updOrphan: 2 in tutto), e updSwapRunning torna 0; con una seconda finestra del
+//     processo (1 e 2 messaggi) e una già distrutta ancora nell'elenco (nessun danno)
 // Per il resto non scrive impostazioni: niente nella cartella dei dati (%APPDATA%\z-motore-minimo).
 
 // --- chi è l'app (come l'id.h di un'app) -----------------------------------------------------------
@@ -1697,6 +1698,12 @@ static std::string appRestartSave() { return std::string(); }
 static std::wstring appRestartArgs() { return std::wstring(); }
 static volatile LONG g_swapEnded = 0; // --prova-scambio: quante volte è arrivato il richiamo (in [z]f closeIfIdle)
 static void appUpdateSwapEnded() { InterlockedIncrement(&g_swapEnded); }
+// --prova-scambio: una seconda finestra del processo (nascosta, senza messaggi dell'app) che conta il messaggio da sé
+static volatile LONG g_swapEnded2 = 0;
+static LRESULT CALLBACK swapProbeProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
+    if (msg == WM_APP_UPDSWAP) { InterlockedIncrement(&g_swapEnded2); return 0; }
+    return DefWindowProcW(hwnd, msg, wp, lp);
+}
 static void appItemIcon(int, const std::wstring*, bool, float, float, float, float) {}
 static bool appRowShowEnd(uint32_t) { return false; } // le righe sono alte una riga
 static void appMenuExec(int i) {
@@ -2189,6 +2196,10 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
                 confirmSet(0); // la ripetizione di un tasto tenuto premuto: consumata (true) e la conferma resta
                 unsigned confHeld = confirmKey((UINT)'A', 1 << 30) && confirmIs(0) ? 1u : 0u;
                 confirmCancel();
+                confirmSet(0); // la ripetizione di un modificatore tenuto premuto: non consumata (false, come la prima pressione) e la conferma resta
+                unsigned confModHeld = !confirmKey((UINT)VK_SHIFT, 1 << 30) && confirmIs(0) ? 1u : 0u;
+                confirmCancel();
+                hitchLogCount("prova menu: modificatore tenuto premuto lascia la conferma", confModHeld, 0); // 1
                 hitchLogCount("prova menu: tasto tenuto premuto lascia la conferma", confHeld, 0); // 1
                 hitchLogCount("prova menu: modificatori che lasciano la conferma", confKept, 0);
                 hitchLogCount("prova menu: tasti che annullano la conferma", confCancelled, 0);
@@ -2225,6 +2236,17 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
             if (swapStep == 0) { // un controllo in corso (running vero, stato UP_CHECKING) non è uno scambio
                 EnterCriticalSection(&g_winsLock); // il programma minimo non ha l'elenco delle finestre (le app ci entrano da sole): senza, updSwapEnded non ha a chi scrivere
                 g_wins.push_back(WinEntry{ UI.hwnd, nullptr });
+                // Più finestre, e una già distrutta ancora nell'elenco (il messaggio le manca senza danni): la seconda conta da sé
+                WNDCLASSW wc = {};
+                wc.lpfnWndProc = swapProbeProc;
+                wc.hInstance = GetModuleHandleW(nullptr);
+                wc.lpszClassName = L"z-motore-scambio";
+                RegisterClassW(&wc);
+                HWND second = CreateWindowExW(0, wc.lpszClassName, L"", 0, 0, 0, 0, 0, HWND_MESSAGE, nullptr, wc.hInstance, nullptr);
+                HWND dead = CreateWindowExW(0, wc.lpszClassName, L"", 0, 0, 0, 0, 0, HWND_MESSAGE, nullptr, wc.hInstance, nullptr);
+                if (dead) DestroyWindow(dead);
+                if (second) g_wins.push_back(WinEntry{ second, nullptr });
+                if (dead) g_wins.push_back(WinEntry{ dead, nullptr });
                 LeaveCriticalSection(&g_winsLock);
                 AcquireSRWLockExclusive(&g_updLock);
                 U.st = UP_CHECKING; U.running = true; U.gen = 1; U.asker = nullptr;
@@ -2247,8 +2269,9 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
                 updFinish(j); // la finestra (onUpdate) o, senza, updOrphan: poi il richiamo arriva per messaggio
                 swapAt = nowMs();
                 swapStep++;
-            } else if (g_swapEnded >= (swapStep == 2 ? 1 : 2) || nowMs() - swapAt > 10000) { // 2: aspetta il round 1, 4: il round 2 (al massimo 10 s)
+            } else if ((g_swapEnded >= (swapStep == 2 ? 1 : 2) && g_swapEnded2 >= (swapStep == 2 ? 1 : 2)) || nowMs() - swapAt > 10000) { // 2: aspetta il round 1, 4: il round 2 (al massimo 10 s)
                 hitchLogCount(swapStep == 2 ? "prova scambio: richiami dopo il round 1" : "prova scambio: richiami dopo il round 2", (unsigned)g_swapEnded, 0); // 1, 2
+                hitchLogCount(swapStep == 2 ? "prova scambio: richiami della seconda finestra dopo il round 1" : "prova scambio: richiami della seconda finestra dopo il round 2", (unsigned)g_swapEnded2, 0); // 1, 2
                 hitchLogCount("prova scambio: scambio ancora in corso", updSwapRunning() ? 1u : 0u, 0); // 0
                 swapStep++;
                 if (swapStep == 5) { swapProbe = false; PostMessageW(UI.hwnd, WM_CLOSE, 0, 0); }
