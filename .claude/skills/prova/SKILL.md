@@ -351,8 +351,8 @@ altri script di `prove\` (sezione 3) e le voci normali del registro (sezione 6).
   `ZF_LETTURA_LENTA`, `\\192.0.2.1\prova` che non risponde: la finestra deve comparire subito).
   Ogni 5 minuti (e ai giri 10, 100, 200…) memoria privata e working set, handle, thread (da
   `memoria.ps1`), GDI e USER (`GetGuiResources`: F12 non li mostra), le righe nuove del registro
-  non normali (§6) e `z-f-crash.txt`, di cui tiene una copia perché `crashFilter` lo riscrive a ogni
-  crash e senza data. Alla fine cicli di avvio e chiusura, un crash forzato per PID con la ripresa
+  non normali (§6) e `z-f-crash.txt` (dal 158 in coda, ogni voce con data e ora, PID e versione, tetto
+  64 KB), di cui tiene una copia delle voci nuove. Alla fine cicli di avvio e chiusura, un crash forzato per PID con la ripresa
   (`schede.txt`) e `build\stabilita\<data-ora>\resoconto.md` (con `eventi.txt` e `campioni.csv`).
   **Niente tasti né mouse veri e niente schermo**: solo `PostMessage`, `SendMessageTimeout` e
   `WM_CLOSE`, quindi gira anche con lo schermo spento (con la sola eccezione di una cattura
@@ -363,6 +363,12 @@ altri script di `prove\` (sezione 3) e le voci normali del registro (sezione 6).
   script; un file `build\stabilita\STOP` lo ferma dopo il giro in corso. La soglia (Deciso, 18/12): privata,
   handle, GDI, USER o thread oltre il 10% dal giro 10 al giro 100, a finestre chiuse. Le cartelle
   di prova sono in `%LOCALAPPDATA%\Temp\z-f-prova\stabilita-ciclo` e le toglie lui;
+- `crash-prova.cpp` e `uscita-scambio-prova.cpp` (dal 158, `build.bat prova`): il registro dei crash col
+  codice vero del filtro (tre processi che cedono: tre voci in coda con data, PID e versione; il file di
+  prima resta; il tetto; il filtro senza allocare, con l'heap bloccato) e la chiusura dell'ultima finestra
+  durante lo scambio dell'exe, con una finestra vera e il motore vero (lo stato dello scambio lo mette la
+  prova: il consenso di Windows non si clicca). `correzioni-messaggi-prova.py <collega-vedi|collega-schede|
+  collega-contenuto|esc-ricarica> [--exe <file>]`: «Collega a…» e Esc dopo la ricarica, a soli messaggi;
 - `cattura.ps1 <x> <y> <larghezza> <altezza> <file.png> [-colori]`: una zona dello schermo coi
   pixel veri (coordinate dello screenshot dello strumento), per i colori che lo screenshot
   schiarisce (sezione 4, tema chiaro); con `-colori` stampa anche i colori della zona, i più
