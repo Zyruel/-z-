@@ -40,6 +40,7 @@ static void appFontSize(int px);                // fontSizeStep: il testo cambia
 static bool appSlowPath(const std::wstring& p);  // updCheck, updStartup: il percorso dell'exe è su una rete o un disco lento (lì niente scambio dell'exe), senza toccare il disco
 static std::string appRestartSave();            // restartKeep: lo stato della finestra che si chiude per il riavvio (in [z]f le schede), in riavvio-<pid>.txt
 static std::wstring appRestartArgs();           // restartKeep: argomenti in più per il processo nuovo (" --principale"), "" se nessuno; finché la finestra c'è
+static void appUpdateSwapEnded();               // WM_APP_UPDSWAP (loop.cpp), sul thread di ogni finestra del processo: lo scambio dell'exe con i diritti è finito (riuscito, con o senza riavvio, rifiutato o fallito: una finestra nascosta in attesa non si riavvia). Chi aspettava la fine di updSwapRunning() per uscire richiude (in [z]f closeIfIdle)
 
 // Disegno (core/draw.cpp)
 static void appItemIcon(int icon, const std::wstring* path, bool dim, float x, float y, float ih, float k); // drawPanelItem: le icone MI_FOLDER, MI_DRIVE, MI_FILE (cartella, unità, file) di una voce, alte ih da y

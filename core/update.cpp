@@ -521,13 +521,24 @@ static bool updStore(UpdJob* j) {
     return now;
 }
 
+// Lo scambio con i diritti è finito (U.running già falso, updStore): ogni finestra del processo lo sa sul
+// suo thread (appUpdateSwapEnded), perché chi aspetta per uscire può essere una finestra qualunque, non
+// quella che ha cliccato. Il messaggio si mette in coda dopo il cambio di stato: una finestra che ha
+// guardato updSwapRunning() prima lo riceve dopo, una che guarda dopo vede già lo scambio finito
+static void updSwapEnded() {
+    winsEach([](HWND h, const std::shared_ptr<WinLive>&) { PostMessageW(h, WM_APP_UPDSWAP, 0, 0); });
+}
+
 // L'esito che nessuna finestra riceve: chi l'ha chiesto ha chiuso prima (workDrain, o updFinish dopo
 // updWindowClosed). Senza questo U resterebbe "in controllo" per sempre: nelle altre finestre l'anello
 // girerebbe senza fine e nessun controllo partirebbe più fino al riavvio. Niente avviso né ora salvata:
 // sono della finestra
 static void updOrphan(WPARAM, LPARAM p) {
     std::unique_ptr<UpdJob> j((UpdJob*)p);
-    if (updStore(j.get())) hitchLog("aggiornamento: esito senza finestra", (unsigned)j->st, j->checkMs);
+    if (updStore(j.get())) {
+        hitchLog("aggiornamento: esito senza finestra", (unsigned)j->st, j->checkMs);
+        if (j->swap) updSwapEnded(); // senza finestra che riavvii: chi aspettava per uscire lo sa lo stesso
+    }
 }
 ZF_WORK_FREE(WM_APP_UPDATE, UpdJob, updOrphan)
 
@@ -876,10 +887,15 @@ static void updCheck(bool manual) {
 
 static void updRestartAll();
 
-// Lo scambio con i diritti è in corso (il consenso aspetta)? Solo per le prove (prove\motore-minimo.cpp)
-[[maybe_unused]] static bool updAdminRunning() {
+// Lo scambio dell'exe con i diritti è in corso (il consenso di Windows aspetta, o il lotto lavora)? Per chi
+// decide di uscire: uscire adesso lascerebbe l'exe rinominato e il nuovo a metà, un programma che non
+// parte più. U.running da solo vale anche per un controllo, che si può lasciare; con UP_ADMIN è lo
+// scambio. Chi aspetta, aspetta anche il consenso, che l'utente può lasciare aperto a lungo (come per la
+// finestra di avanzamento della shell nelle operazioni sui file); a scambio finito arriva
+// appUpdateSwapEnded (updSwapEnded) sul thread di ogni finestra
+[[maybe_unused]] static bool updSwapRunning() {
     AcquireSRWLockShared(&g_updLock);
-    bool r = U.running;
+    bool r = U.running && U.st == UP_ADMIN;
     ReleaseSRWLockShared(&g_updLock);
     return r;
 }
@@ -916,6 +932,7 @@ static void updRestartAll();
         U.running = false;
         U.asker = nullptr;
         ReleaseSRWLockExclusive(&g_updLock);
+        updSwapEnded(); // un'altra finestra può aver visto updSwapRunning() nel frattempo
         SetLastError(err);
         workStartFailed(L"Impossibile aggiornare");
     }
@@ -928,10 +945,13 @@ static void onUpdate(UpdJob* j) {
         hitchLog("aggiornamento: scambio con i diritti", (unsigned)j->st, j->checkMs);
         if (!j->err.empty()) hitchLog(("aggiornamento: " + toUtf8(j->err)).c_str(), (unsigned)j->st, 0);
         if (j->st == UP_READY) {
+            // Anche con il riavvio: una finestra chiusa e nascosta in attesa (UI.closePending) non si riavvia
+            // (restartBegin) e senza questo non si chiuderebbe mai; una che si riavvia non ha niente da richiudere
             if (j->restart) updRestartAll();
             else notice(ZF_NAME L" " + j->version + L" è pronto", true);
         } else if (j->cancelled) notice(L"Aggiornamento annullato", false);
         else notice(L"Aggiornamento non riuscito: " + j->err, false);
+        updSwapEnded();
         UI.dirty = true;
         return;
     }

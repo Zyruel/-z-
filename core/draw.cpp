@@ -237,8 +237,8 @@ static void drawTextRight(float left, float right, float y, const wchar_t* s, in
 // --- la conferma sul posto ---------------------------------------------------------------------
 // Lo stato è UI.confirm; l'app dice dove sta la domanda (confirmDraw, confirmAt) e che cosa fa il
 // secondo gesto. Le regole sono del motore e uguali in ogni app (docs/core/DESIGN.md §7): la conferma
-// si annulla uscendo dall'elemento o dalla finestra (confirmHover), con Esc o con un altro tasto
-// (confirmKey), premendo altro (confirmPress). Un tasto tenuto premuto non conta; il secondo clic di
+// si annulla uscendo dall'elemento o dalla finestra (confirmHover), con Esc o con un altro tasto,
+// salvo un modificatore da solo (confirmKey), premendo altro (confirmPress). Un tasto tenuto premuto non conta; il secondo clic di
 // un doppio clic non conferma. confirmCancel per ciò che l'app sa annullare da sé.
 
 [[maybe_unused]] static bool confirmOn() { return UI.confirm.id >= 0; }
@@ -267,10 +267,13 @@ static void drawTextRight(float left, float right, float y, const wchar_t* s, in
 // Un tasto premuto (lp è il lParam di WM_KEYDOWN). Il tasto che conferma lo guarda l'app prima: qui
 // arrivano gli altri. true: il tasto è consumato, Esc (che annulla, un livello alla volta) o la
 // ripetizione di un tasto tenuto premuto (la conferma vuole una pressione nuova: non annulla e non
-// conferma). Ogni altro tasto annulla e prosegue (false): un tasto che deve annullare senza far
-// altro (come Invio nei profili, che aprirebbe il profilo) lo consuma l'app prima di chiamare
+// conferma). Un modificatore da solo (Maiusc, Ctrl, Alt, Win: keyIsModifier, anche Win+Maiusc+S) non
+// annulla e prosegue (false): nessuno vuole annullare con Maiusc, e la domanda resta. Ogni altro
+// tasto annulla e prosegue (false): un tasto che deve annullare senza far altro (come Invio nei
+// profili, che aprirebbe il profilo) lo consuma l'app prima di chiamare
 [[maybe_unused]] static bool confirmKey(UINT vk, LPARAM lp) {
     if (!confirmOn()) return false;
+    if (keyIsModifier(vk)) return false;
     if (vk == VK_ESCAPE) { confirmCancel(); return true; }
     if (lp & (1 << 30)) return true;
     confirmCancel();
