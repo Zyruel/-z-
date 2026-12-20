@@ -32,6 +32,9 @@ clicca (il consenso è sul desktop sicuro: i messaggi non lo raggiungono):
 - con due finestre dello stesso processo e il consenso aperto: chiudere una esce subito, chiudere l'altra aspetta;
 - con `--new-window`: un secondo processo non sa dello scambio del primo, e chiudere le sue finestre non lo aspetta
   (DESIGN §7, «Versione e aggiornamento»).
+- `prove\stabilita.py --breve` con la copia in coda di `z-f-crash.txt` (`controlla_crash`, adattata nel 158): non
+  rifatta nella revisione del 158, perché il PC era in uso (l'attività di tastiera e mouse era di pochi secondi).
+  Si prova con un crash vero della build di prova, con gli altri processi di z-f-dev chiusi per PID.
 
 ## Il confronto per contenuto e le cartelle con differenze (prompt 148, z-f-dev, dicembre 2026)
 

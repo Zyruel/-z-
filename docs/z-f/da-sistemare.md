@@ -43,8 +43,15 @@ trovate nel prompt 157:
   collegamento) non c'è più, ma il clic sulla fila delle schede ora collega, un avviso solo (provato prima e dopo con
   `prove\correzioni-messaggi-prova.py collega-schede`). Strade: (a) tenere così, una regola sola: il primo clic su un riquadro
   non attivo, ovunque cada, sceglie (consiglio; non c'è altro da fare nel codice); (b) alla lettera: il clic sulla fila
-  delle schede attiva il riquadro ma non sceglie, e la scelta resta in attesa nel riquadro di partenza (che non è più
-  l'attivo: il prossimo clic sul suo contenuto la annulla), un caso in più da spiegare.
+  delle schede attiva il riquadro ma non sceglie, e la scelta resta in attesa nel riquadro di partenza, che non è più
+  l'attivo. Costa tre cose da decidere e scrivere: il clic sul contenuto del riquadro appena attivato oggi **annulla** la
+  scelta (`paneClickActivate`: è il riquadro attivo, quindi «quello di partenza») e andrebbe cambiato in «sceglie» se non è
+  quello di partenza; il clic sul contenuto del riquadro di partenza, che non è più attivo, darebbe «Impossibile collegare:
+  un riquadro non c'è più» (`pairMake` con lo stesso riquadro) e andrebbe tradotto in «annulla»; e vanno distinti la fila
+  delle schede (con il «+» e lo spazio vuoto a destra) dal contenuto. Non l'ho fatto nella revisione del 158 perché la
+  premessa della decisione (il difetto) non c'è più e perché due di questi tre punti sono scelte, non righe di codice.
+  Nota: la stessa strada la fanno anche il clic centrale e il destro su un riquadro non attivo, Indietro/Avanti del mouse e
+  F6 (tutti da `paneActivate` → `pairPicked`; il centrale provato con messaggi nella revisione: il collegamento si fa).
 
 ## Da correggere
 
@@ -56,15 +63,19 @@ lavoro del motore è nel prompt 156 (`dev-core`), quello di [z]f nel 157 e nel 1
   `syncTempName`; se [z]f finisce (crash, spegnimento) prima del `MoveFileExW`, il temporaneo resta nella cartella e
   nessuno lo ripulisce (compare come «solo qui» nel confronto). Da fare: toglierlo all'apertura della cartella, o
   scriverlo come limite.
-- [ ] **Due finestre nascoste in attesa dello scambio dell'exe si richiudono insieme, e il consenso può perdere la sua
-  finestra** (controllo del 158; `fileops.cpp`, `closeBusy`, `winsLast`). (a) Con due finestre, la visibile chiusa
-  esce subito (non è l'ultima) mentre la nascosta in attesa aspetta lo scambio; se questo finisce proprio mentre
-  la prima si distrugge, `g_winsOpen` può non essere ancora sceso e nessuna delle due chiude il processo, oppure
-  tutte e due escono a scambio ancora in corso: la finestra stretta tra `winsLast()` e `updSwapRunning()` non è
-  atomica. (b) La finestra proprietaria del consenso di Windows (`updAdminStart`, `j->owner = UI.hwnd`) può essere
-  chiusa subito se non è l'ultima: il consenso resta senza proprietario, ma Windows lo mostra lo stesso (non
-  provato col consenso vero). Da fare, se serve: contare le finestre e lo scambio sotto lo stesso lock, o far
-  aspettare lo scambio alla finestra proprietaria.
+- [ ] **Due finestre chiuse insieme durante lo scambio dell'exe escono tutte e due, e il consenso può perdere la sua
+  finestra** (controllo del 158; `fileops.cpp`, `closeBusy`, `winsLast`, `main.cpp` `g_winsOpen`). (a) Con due
+  finestre visibili e lo scambio in corso, «Chiudi tutte le finestre» dalla barra delle applicazioni manda due `WM_CLOSE`
+  a due thread: `winsLast()` guarda `g_winsOpen`, che scende solo nel `WM_DESTROY` (`winsClosing`), quindi se il secondo
+  `WM_CLOSE` arriva prima del `WM_DESTROY` del primo vede ancora 2 e nessuna delle due aspetta: il processo esce a scambio
+  in corso. Lo stesso per due finestre nascoste in attesa di operazioni sui file che finiscono insieme (`closeIfIdle`). La
+  decisione «sono l'ultima» e il decremento non sono un'operazione sola. Da fare, se serve: un contatore di finestre che
+  stanno uscendo (`g_winsLeaving`, preso con `InterlockedIncrement` al momento di decidere di non aspettare e rilasciato dopo
+  `winsClosing`), e un flag per finestra; non fatto nella revisione perché tocca il conteggio da cui dipende la
+  sessione (`sessionLeave`) e non si può provare con due thread veri qui. (b) La finestra proprietaria del consenso di
+  Windows (`updAdminStart`, `j->owner = UI.hwnd`) può essere chiusa subito se non è l'ultima: il consenso resta senza
+  proprietario, ma Windows lo mostra lo stesso (non provato col consenso vero); l'esito, se la finestra non c'è più,
+  passa da `updOrphan` e `updSwapEnded` richiama chi aspetta (letto nel codice, non provato).
 - [ ] **Un esito ricordato può rientrare in `g_cmpV` dopo `cmpVerdictsClear`** (revisione del 155, nit; `comparefs.cpp`,
   `cmpVerdictPut`). Il confronto si spegne (`cmpOff`: nuova generazione) mentre un thread di `cmpDeepRun` o `cmpParallel`
   sta ancora leggendo: un file finito dopo lo svuotamento mette il suo esito, e a confronto spento restano al più quelli

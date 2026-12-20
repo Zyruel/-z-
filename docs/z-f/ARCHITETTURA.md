@@ -525,11 +525,16 @@ avviso e F12: se un file di `core/` usa qualcosa di [z]f, non compila.
     l'apertura del file (`CreateFileW`) prende dall'heap il percorso NT, come ogni programma che
     scrive un file, e non si evita.
   - Pila usata, dai buffer: circa 1,2 KB (il percorso dell'exe fa anche da buffer di lavoro del nome
-    del modulo): con la pila esaurita il filtro gira sull'ultima pagina.
+    del modulo), più quella di `_snprintf`: con la pila esaurita il filtro gira sull'ultima pagina, e
+    la prova con una ricorsione senza fine (`EXCEPTION_STACK_OVERFLOW`) lascia la sua voce.
+  - Un secondo crash dentro il filtro sullo stesso thread non lo fa rientrare senza fine: `g_crashBusy`
+    tiene l'id del thread che scrive, e il rientro torna subito; un altro thread che cede intanto
+    aspetta fino a 2 s che la voce sia scritta (tornare farebbe finire il processo a metà).
   - Due processi che cedono insieme possono scrivere sulla stessa posizione (la fine si legge e poi
     si scrive): è un file di diagnostica, una voce può andare persa.
   - *Prova:* `prove\crash-prova.cpp` (tre processi che cedono davvero, il file di prima che resta,
-    il tetto, `crashText` con l'heap del processo bloccato, un file bloccato da un altro);
+    il tetto, `crashText` con l'heap del processo bloccato, un file bloccato da un altro, la pila
+    esaurita, il rientro);
     `prove\stabilita.py` ne tiene la copia delle voci nuove.
 - **Diagnostica del rendering:** `--gpu=hw` (solo GPU, attende il driver), `--gpu=warp` (solo
   rendering software).

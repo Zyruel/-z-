@@ -45,7 +45,19 @@ static int crashText(const EXCEPTION_POINTERS* ep, char* buf, int size, wchar_t*
     return len < 0 ? size - 1 : len; // il nome del modulo non c'è tutto: la riga si taglia, il resto c'è
 }
 
+// Il thread che sta scrivendo la voce (0: nessuno). Un secondo crash dentro il filtro, sullo stesso thread, rientrerebbe
+// qui senza fine finché la pila non finisce: torna subito. Un altro thread che cede nel frattempo aspetta (poco) che la
+// voce sia scritta, perché tornare lascerebbe il processo finire a metà della scrittura
+static volatile LONG g_crashBusy = 0;
+
 static LONG WINAPI crashFilter(EXCEPTION_POINTERS* ep) {
+    const LONG me = (LONG)GetCurrentThreadId();
+    const LONG owner = InterlockedCompareExchange(&g_crashBusy, me, 0);
+    if (owner == me) return EXCEPTION_CONTINUE_SEARCH;
+    if (owner != 0) {
+        for (int i = 0; i < 200 && g_crashBusy; i++) Sleep(10);
+        return EXCEPTION_CONTINUE_SEARCH;
+    }
     wchar_t path[MAX_PATH];
     DWORD n = GetModuleFileNameW(nullptr, path, MAX_PATH);
     while (n && path[n - 1] != L'\\') n--;
@@ -66,6 +78,7 @@ static LONG WINAPI crashFilter(EXCEPTION_POINTERS* ep) {
         WriteFile(f, buf, (DWORD)len, &w, nullptr);
         CloseHandle(f);
     }
+    InterlockedExchange(&g_crashBusy, 0);
     return EXCEPTION_CONTINUE_SEARCH;
 }
 

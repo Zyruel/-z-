@@ -80,6 +80,20 @@ static int cedi() {
     return 0;
 }
 
+// Una pila esaurita (ricorsione senza fine): il filtro gira sull'ultima pagina della pila, con pochissimo spazio
+static volatile int g_ricorriFine = 0; // mai vero: serve solo a non avere l'avviso C4717 (ricorsione su tutti i percorsi)
+__declspec(noinline) static int ricorri(int n) {
+    volatile char b[512];
+    b[0] = (char)n;
+    if (g_ricorriFine) return 0;
+    return ricorri(n + 1) + b[0];
+}
+
+static int cediPila() {
+    SetUnhandledExceptionFilter(crashFilter);
+    return ricorri(0);
+}
+
 static DWORD runChild(const wchar_t* arg) {
     wchar_t exe[MAX_PATH];
     GetModuleFileNameW(nullptr, exe, MAX_PATH);
@@ -112,6 +126,7 @@ static DWORD WINAPI heapThread(void* p) {
 
 int main(int argc, char** argv) {
     if (argc > 1 && !strcmp(argv[1], "cedi")) return cedi();
+    if (argc > 1 && !strcmp(argv[1], "pila")) return cediPila();
     SetErrorMode(SEM_NOGPFAULTERRORBOX); // i processi che cedono non aprono la finestra di Windows
     DeleteFileW(crashPath().c_str());
 
@@ -195,6 +210,35 @@ int main(int argc, char** argv) {
         CloseHandle(ex);
     }
     check(ex != INVALID_HANDLE_VALUE && r == EXCEPTION_CONTINUE_SEARCH, "file bloccato da un altro: il filtro torna senza scrivere");
+
+    // 6. Un crash per pila esaurita (EXCEPTION_STACK_OVERFLOW, la ricorsione senza fine): il filtro ha pochissima pila e deve
+    //    lasciare la sua voce lo stesso
+    DeleteFileW(crashPath().c_str());
+    DWORD pidPila = runChild(L"pila");
+    s = readAll();
+    char kp[64];
+    _snprintf(kp, 63, " PID %lu ", (unsigned long)pidPila);
+    check(count(s, "eccezione 0xC00000FD") == 1 && s.find(kp) != std::string::npos, "pila esaurita: il filtro scrive la sua voce");
+    printf("-- il file (pila):\n%s--\n", s.c_str());
+
+    // 7. Un secondo crash dentro il filtro, sullo stesso thread: rientra, e deve tornare subito senza toccare il file
+    //    (a filtro già in corso su questo thread, g_crashBusy ha il suo id)
+#ifndef PROVA_PRIMA
+    {
+        DeleteFileW(crashPath().c_str());
+        EXCEPTION_RECORD er = {};
+        er.ExceptionCode = 0xC0000005;
+        er.ExceptionAddress = (void*)&crashHere;
+        CONTEXT cx = {};
+        EXCEPTION_POINTERS ep = { &er, &cx };
+        InterlockedExchange(&g_crashBusy, (LONG)GetCurrentThreadId());
+        LONG r2 = crashFilter(&ep);
+        InterlockedExchange(&g_crashBusy, 0);
+        check(r2 == EXCEPTION_CONTINUE_SEARCH && readAll().empty(), "rientro sullo stesso thread: torna subito, il file non cambia");
+        crashHere();
+        check(count(readAll(), "eccezione 0xC0000005") == 1, "…e dopo, il filtro scrive di nuovo (la guardia si è liberata)");
+    }
+#endif
 
     DeleteFileW(crashPath().c_str());
     printf("%s\n", g_fail ? "QUALCOSA NON VA" : "tutto bene");
