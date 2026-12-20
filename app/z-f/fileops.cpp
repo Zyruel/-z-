@@ -1324,8 +1324,22 @@ static void invertNotice(const FileJob* j) {
 // arriverebbe nella cronologia. La finestra sparisce subito (l'utente ha chiesto di chiudere) e
 // il processo esce quando l'ultima operazione è finita. La finestra di avanzamento di Windows
 // resta visibile: un proprietario nascosto (non ridotto a icona) non nasconde le sue finestre.
+//
+// Lo stesso per lo scambio dell'exe di un aggiornamento col consenso di Windows (core/update.cpp, updSwapRunning):
+// uscire a metà lascerebbe l'exe rinominato e il nuovo non arrivato, un programma che non parte più. Chi chiude
+// l'ultima finestra aspetta anche quello, e il consenso può restare aperto a lungo come la finestra di avanzamento
+// della shell (DESIGN §7, «Versione e aggiornamento»). Solo l'ultima: con altre finestre il processo resta, e questa
+// si chiude. Lo stato dello scambio è del processo: con --new-window un altro processo non lo sa (uscire non rompe
+// l'exe, che quello scambia da sé, ma il suo scambio non lo aspetta chi chiude la finestra di qui).
+// closeBusy: qualcosa che impedisce di uscire adesso (operazioni sui file, menu della shell, scambio dell'exe)
+
+static bool closeBusy() {
+    return UH.running || UH.busy || shellMenuBusy() || // anche un comando della shell dal suo menu
+           (winsLast() && updSwapRunning());
+}
+
 static bool closeDeferred() {
-    if (!UH.running && !UH.busy && !shellMenuBusy()) return false; // anche un comando della shell dal suo menu
+    if (!closeBusy()) return false;
     if (!A.closePending) winHidden(true); // per schede.txt la sessione finisce con l'ultima finestra che si vedeva
     A.closePending = true;
     ShowWindow(A.hwnd, SW_HIDE);
@@ -1337,13 +1351,18 @@ static bool closeDeferred() {
 // ogni PaneOn (lo chiamano i gestori degli esiti, in input.cpp, e onShellMenu): la chiusura salva schede.txt, che deve
 // vedere attivo il riquadro attivo vero
 static void closeIfIdle() {
-    if (A.closePending && !UH.running && !UH.busy && !shellMenuBusy()) DestroyWindow(A.hwnd);
+    if (A.closePending && !closeBusy()) DestroyWindow(A.hwnd);
 }
 
-// Lo scambio dell'exe di un aggiornamento è finito (core/update.cpp): una finestra chiusa che aspettava
-// per uscire richiude. Solo la riga minima per compilare: l'attesa vera, in closeDeferred/closeIfIdle,
-// è del prompt 158
-static void appUpdateSwapEnded() { closeIfIdle(); }
+// Lo scambio dell'exe di un aggiornamento è finito, riuscito o no (core/update.cpp, updSwapEnded: un messaggio per
+// finestra): una finestra chiusa che aspettava per uscire richiude. Dopo un riavvio riuscito il motore manda
+// WM_CLOSE a tutte (updRestartAll) e poi questo richiamo: closeIfIdle guarda solo le finestre in attesa
+// (A.closePending), e anche una in attesa col riavvio già chiesto (UI.restartOnExit, caso raro: un riavvio chiesto da
+// un altro processo mentre questo aspetta il suo scambio) deve richiudersi come le altre, altrimenti resterebbe
+// nascosta per sempre
+static void appUpdateSwapEnded() {
+    closeIfIdle();
+}
 
 // Un'operazione finita (Nuova cartella, rinomina, Annulla, copia "nome (2)") ha appena chiesto la sua
 // voce attesa alla lista. Se la lettura che la lista ha già la contiene (la rilettura dell'osservatore

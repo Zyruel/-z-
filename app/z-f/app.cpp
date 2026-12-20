@@ -797,6 +797,9 @@ static void listReload(Listing* l, std::wstring& selectAfter, bool& renameAfter,
     // Il clic rimandato su una voce già selezionata (premuto, non ancora rilasciato): una voce, non un indice
     int deferEntry = dragDeferEntry(old);
     bool deferHere = deferEntry >= 0;
+    // Il cursore di prima della pressione (Esc lo rimette): anche lui una voce, non di un Listing::id che la ricarica cambia
+    int beforeEntry = dragCurBeforeEntry(old);
+    bool beforeHere = beforeEntry >= 0;
     A.cur = l;
     A.order.swap(l->order);
     std::vector<uint32_t>().swap(l->order);
@@ -804,7 +807,7 @@ static void listReload(Listing* l, std::wstring& selectAfter, bool& renameAfter,
     applyFilter();
     bool hadSel = false;
     if (old) {
-        hadSel = remapByName(old, l, A.selFlags, { &A.anchor, &renameEntry, &curEntry, &linkEntry, &deferEntry });
+        hadSel = remapByName(old, l, A.selFlags, { &A.anchor, &renameEntry, &curEntry, &linkEntry, &deferEntry, &beforeEntry });
         mqReload(old, l); // un rettangolo in corso: la sua selezione di prima del clic e il punto di partenza
     } else {
         selReset();
@@ -813,6 +816,7 @@ static void listReload(Listing* l, std::wstring& selectAfter, bool& renameAfter,
 
     if (linkHere) { A.linkPressFor = l->id; A.linkPress = viewIndexOf(linkEntry); }
     if (deferHere) dragDeferSet(deferEntry, l->id);
+    if (beforeHere) dragCurBeforeSet(beforeEntry, l->id);
     selKeepVisible();
     A.sel = viewIndexOf(curEntry);
     if (A.sel < 0) A.sel = std::max(0, std::min(oldSel, (int)A.view.size() - 1)); // eliminata: resta lì

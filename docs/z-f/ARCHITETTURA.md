@@ -515,8 +515,22 @@ avviso e F12: se un file di `core/` usa qualcosa di [z]f, non compila.
     si cerca con un ciclo a 50 ms (`prove\dirsize-profondo.py`).
 - **Barra dei tempi** (opzione `barra_tempi`, spenta di solito): lettura, ordinamento, filtro,
   costruzione del frame e avvio, dalla creazione del processo al primo frame.
-- **Crash:** `crashFilter` (`main.cpp`) scrive codice e indirizzo dell'errore, relativo al modulo,
-  in `z-f-crash.txt` accanto all'eseguibile.
+- **Crash:** `crashFilter` (`main.cpp`) scrive in coda a `z-f-crash.txt`, accanto all'eseguibile,
+  una voce per crash: `[AAAA-MM-GG HH:MM:SS] PID <pid> <ZF_TAG><ZF_VERSION>` (con ` (prova)` nella
+  build di prova), il codice e l'indirizzo dell'errore, il modulo (solo il nome, al più 60
+  caratteri) e l'indirizzo relativo. `OPEN_ALWAYS` con condivisione in lettura e scrittura; oltre
+  `kCrashMax` (64 KB) il file riparte da capo.
+  - Il testo si compone in `crashText`, che non alloca (né `new` né `malloc` né
+    `GetModuleFileNameA`, che converte con un buffer preso dall'heap: `WideCharToMultiByte`);
+    l'apertura del file (`CreateFileW`) prende dall'heap il percorso NT, come ogni programma che
+    scrive un file, e non si evita.
+  - Pila usata, dai buffer: circa 1,2 KB (il percorso dell'exe fa anche da buffer di lavoro del nome
+    del modulo): con la pila esaurita il filtro gira sull'ultima pagina.
+  - Due processi che cedono insieme possono scrivere sulla stessa posizione (la fine si legge e poi
+    si scrive): è un file di diagnostica, una voce può andare persa.
+  - *Prova:* `prove\crash-prova.cpp` (tre processi che cedono davvero, il file di prima che resta,
+    il tetto, `crashText` con l'heap del processo bloccato, un file bloccato da un altro);
+    `prove\stabilita.py` ne tiene la copia delle voci nuove.
 - **Diagnostica del rendering:** `--gpu=hw` (solo GPU, attende il driver), `--gpu=warp` (solo
   rendering software).
 - **Scala forzata:** `--scala=<n>` (da 1,0 a 3,0, anche con il DPI del sistema a 96): `main.cpp` la prende da
@@ -2094,7 +2108,10 @@ Ogni riquadro ha i suoi osservatori e le sue miniature, anche se non è quello a
 - **Esc su un file premuto:** `dragCursorTo` ricorda il cursore di prima (la voce e il
   `Listing::id`: `DragState::curBefore`, `curBeforeList`), `dragCursorRestore` lo rimette, da
   `dragCancelArmed` e da `pressCancel` durante l'estrazione da uno zip (`zipDragCancel` non lo
-  tocca). Una ricarica della cartella intanto cambia l'id: il cursore resta sulla voce premuta.
+  tocca). Una ricarica della cartella intanto cambia l'id: `listReload` ritrova il cursore di prima per
+  nome, come il cursore e la voce del clic rimandato (`dragCurBeforeEntry`/`dragCurBeforeSet`, nella lista di
+  `remapByName`), e lo riscrive con l'id nuovo; sparita la voce, Esc non ha dove rimetterlo. Prova:
+  `prove\correzioni-messaggi-prova.py esc-ricarica touch|nuovo|fermo` (messaggi alla finestra e foto).
 - **Selezioni col mouse come gesti:** la selezione del testo dell'anteprima (`PV.selDrag`), la barra
   di una tabella Markdown (`PV.barDrag`) e la selezione in una casella (`g_fieldDrag`) sono in
   `gestureBusy`, e la rotellina vi resta inibita (non è l'eccezione del rettangolo). Il destro
@@ -3812,6 +3829,15 @@ di comando.
   `annulla_dopo_riavvio` (spenta) si salva in `%APPDATA%\z-f\annulla.txt`.
 - **Chiudendo [z]f durante un'operazione** la finestra sparisce subito, ma il processo esce solo
   quando l'operazione è finita; riaprendo [z]f nel frattempo torna la stessa finestra.
+- **Chiudendo l'ultima finestra durante lo scambio dell'exe di un aggiornamento** (`closeBusy`:
+  `UH`, il menu della shell, e `updSwapRunning()` con `winsLast()`): come per un'operazione, la
+  finestra sparisce e `closeIfIdle` la distrugge a scambio finito, quando il motore chiama
+  `appUpdateSwapEnded` (anche per una finestra in attesa con `UI.restartOnExit` già vero, un riavvio
+  chiesto da un altro processo: si richiude come le altre). Con altre finestre aperte
+  (`g_winsOpen` > 1) quella che si chiude esce subito. Lo stato dello scambio è per processo: con
+  `--new-window` un altro processo non lo sa.
+  - *Prova:* `prove\uscita-scambio-prova.cpp` (controlli sul codice vero con una finestra vera); il
+    consenso vero è in `prove\da-verificare.md`.
 
 **Misurato:** registrare un'operazione costa meno di un microsecondo; annullare l'eliminazione di 5
 elementi 3,6 ms sul thread (mandarli nel Cestino 98 ms). Rinomina, cartella e file nuovi: nessuna

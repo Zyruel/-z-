@@ -664,6 +664,8 @@ static bool colDragEnd(bool keep);        // listmouse.cpp: fine del trascinamen
 static void dragDisarm();                 // drag.cpp: una pressione che poteva diventare trascinamento non vale più
 static int dragDeferEntry(const Listing* l); // drag.cpp: la voce del clic rimandato in l (-1 se il clic premuto non è su quella lista)
 static void dragDeferSet(int entry, uint64_t list); // drag.cpp: il clic rimandato è su questa voce della lista nuova, con il suo Listing::id (-1: non c'è più)
+static int dragCurBeforeEntry(const Listing* l); // drag.cpp: la voce del cursore di prima della pressione, che Esc rimette, in l (-1 se non è di quella lista)
+static void dragCurBeforeSet(int entry, uint64_t list); // drag.cpp: la stessa voce nella lista nuova, con il suo Listing::id (-1: non c'è più)
 static void paneActivate(int i);          // panes.cpp
 static void paneSplit(bool down);         // panes.cpp: Dividi a destra, in basso
 static bool paneCloseLast();              // panes.cpp: l'ultima scheda del riquadro attivo si chiude: true se chiude il riquadro
@@ -785,7 +787,8 @@ static bool shellDropInto(HWND hwnd, IDataObject* data, const std::wstring& path
 static const wchar_t* errWhy(DWORD err);          // fileops.cpp: perché un elemento non si è potuto usare, per gli avvisi
 static void deleteSelected(bool permanent);       // fileops.cpp: selezione nel Cestino (permanent: Shift+Canc, alla shell)
 static void recyclePaths(std::vector<std::wstring> src); // fileops.cpp: questi percorsi nel Cestino
-static bool closeDeferred();                      // fileops.cpp: WM_CLOSE con operazioni sui file in corso
+static bool closeDeferred();                      // fileops.cpp: WM_CLOSE con operazioni sui file in corso o lo scambio dell'exe in corso (l'ultima finestra)
+static bool winsLast();                           // main.cpp: questa è l'ultima finestra del processo (anche una nascosta in attesa conta)
 static void closeIfIdle();                        // fileops.cpp: chiusura rimandata, se non resta niente in corso
 static bool shellMenuBusy();                      // shell.cpp: un menu completo della shell, o un suo comando, in corso
 static void undoLoaded(const std::vector<std::wstring>& lines); // fileops.cpp: annulla.txt letto all'avvio

@@ -150,9 +150,13 @@ Preferiti ˅ │[←][→][↑]… › Projects [☆]│[←][→][↑] … › 
 - **Collegare:** "Collega a…" (Alt+L), nel menu delle schede dopo le due divisioni, lega il riquadro
   attivo a un altro: doppio clic su una cartella, Indietro, Avanti e Su di uno portano l'altro alla
   cartella corrispondente (lo stesso percorso relativo alla radice, cioè la cartella di ognuno
-  quando li si è collegati). Con due soli riquadri collega subito; con più di due un avviso chiede il
-  clic sul riquadro da collegare (Esc, o il passare dell'avviso, annulla). Una sola coppia per
-  finestra. Lo stesso comando scollega; la voce ha la spunta finché il riquadro è collegato.
+  quando li si è collegati). Una sola coppia per finestra. Lo stesso comando scollega; la voce ha la spunta
+  finché il riquadro è collegato.
+  - Con due soli riquadri collega subito; con più di due un avviso chiede il clic sul riquadro da
+    collegare (Esc, o il passare dell'avviso, annulla).
+  - Il primo clic su un riquadro non attivo è solo attivazione (§7, «Riquadro attivo»): anche il
+    clic sul titolo di una sua scheda lo sceglie, senza cambiare scheda (che scioglierebbe il
+    collegamento appena fatto).
 - **Confrontare:** "Confronta" (Alt+C), nel menu delle schede sotto "Collega a…", c'è (spenta) solo se
   il riquadro è collegato, con la spunta quando il confronto è acceso; senza collegamento Alt+C dà un
   avviso. Scollegare spegne il confronto.
@@ -495,7 +499,8 @@ Preferiti ˅ │[←][→][↑]… › Projects [☆]│[←][→][↑] … › 
     (tasto premuto, mouse fermo): allora al rilascio non vale nemmeno il clic sulla destinazione di
     un collegamento o sull'intestazione di un gruppo. Lo stesso per un file già selezionato premuto
     e non ancora trascinato (o con l'estrazione da uno zip in corso): Esc rimette il cursore dov'era
-    (la selezione non è cambiata), se la cartella non è stata ricaricata intanto;
+    (la selezione non è cambiata), anche se la cartella si ricarica intanto (il cursore di prima si ritrova per
+    nome, come la voce premuta);
   - una ricarica della stessa cartella (un file arrivato da fuori) non lo chiude: la selezione di
     prima del clic si ritrova per nome e il rettangolo continua dalla voce dove era partito, anche
     se prima arrivano o spariscono voci (o un totale sposta le voci tra i gruppi). Dallo spazio
@@ -659,6 +664,14 @@ Preferiti ˅ │[←][→][↑]… › Projects [☆]│[←][→][↑] … › 
     aggiunge "Serve il consenso di amministratore di Windows". Il clic fa lo scambio con quel consenso
     (la finestra di Windows, non una nostra: §1.7 comune) e riapre le finestre; «No» lascia tutto
     com'è, con l'avviso "Aggiornamento annullato".
+  - chiudere l'**ultima** finestra mentre lo scambio è in corso (anche con il consenso di Windows
+    ancora aperto, che l'utente può lasciare a lungo) la fa sparire e basta: il processo esce a
+    scambio finito, in ogni esito (riuscito, rifiutato, fallito), come per un'operazione sui file;
+    uscire a metà lascerebbe l'exe rinominato e il nuovo non arrivato, un programma che non parte
+    più. Con altre finestre aperte quella che si chiude esce subito.
+  - lo stato dello scambio è del processo: con `--new-window` un altro processo non lo sa, e
+    chiudere le sue finestre non aspetta lo scambio di questo (non rompe l'exe, che questo scambia
+    da sé).
 
   Un clic sull'icona controlla di nuovo con le opzioni aperte (l'anello, poi l'icona del
   risultato); con una versione pronta chiude e riapre tutte le finestre di [z]f con le loro schede.
@@ -1407,11 +1420,12 @@ Mouse e tastiera di base e i tooltip in `docs/core/DESIGN.md` §8; qui i gesti e
   selezione → (nell'anteprima) la tastiera torna alla lista.
   - I gesti: scheda (anche solo premuta), rettangolo (anche solo premuto), colonna, bordo, preferito
     o cursore della barra di scorrimento trascinato, file premuto (anche durante l'estrazione da uno
-    zip; col tasto destro il rilascio non apre il menu). Selezione **e cursore** tornano com'erano
-    prima della pressione: col rettangolo (§7) e con un file già selezionato premuto (che non cambia la
-    selezione ma porta il cursore sulla voce; vale anche col destro, se la cartella non è stata
-    ricaricata intanto). Il destro su un file non selezionato lo seleziona subito, come in Explorer, e
-    Esc non lo disfa.
+    zip; col tasto destro il rilascio non apre il menu).
+  - Selezione **e cursore** tornano com'erano prima della pressione: col rettangolo (§7) e con un
+    file già selezionato premuto (che non cambia la selezione ma porta il cursore sulla voce; vale
+    anche col destro, e dopo una ricarica della cartella a tasto premuto, perché il cursore di prima
+    si ritrova per nome). Il destro su un file non selezionato lo seleziona subito, come in
+    Explorer, e Esc non lo disfa.
   - Nel testo dell'anteprima: selezione del testo → la tastiera torna alla lista. Nei pannelli con
     una ricerca (opzioni, "Vai a"): prima svuota la ricerca, poi chiude; in "Vai a" un Invio che
     aspetta l'esito della verifica si annulla prima di tutto, e basta.
@@ -1552,16 +1566,15 @@ nuova: sono i riquadri affiancati (sezione 7, "Riquadri") con un legame. Il coll
 
 #### Decisioni del 20/12/2026
 
-*Deciso da Zyruel il 20/12/2026*, sulle scelte lasciate dai prompt 147, 148 e 151–155. Il motivo di ognuna è stato
-proposto da Claude e scelto da Zyruel tra le ragioni offerte, non scritto con parole sue. Le strade non scelte sono in
-`idee.md`, «Voci di da-sistemare decise il 20/12/2026». Quello che cambia il codice è nei prompt 156 (motore) e 157
-([z]f); finché non sono fatti il comportamento di oggi resta com'è.
+Scelte lasciate dalle prime sessioni di confronto delle cartelle, tutte decise. Il motivo di ognuna è una delle
+ragioni offerte, non scritto con parole di chi ha deciso. Chi, quando e perché sta in `locale/scelte-design.md`.
 
-- **Da fare, nel codice.**
+- **Nel codice.**
   - *Aspettare lo scambio dell'exe prima di uscire.* Con la finestra di un aggiornamento col consenso di
     amministratore in corso, chiudere l'ultima finestra non fa uscire il processo finché lo scambio non è finito (la
     finestra sparisce subito, come con `closePending` per le operazioni sui file). Motivo: il danno è un programma che
-    non parte più, e il costo è un controllo all'uscita.
+    non parte più, e il costo è un controllo all'uscita. §7, «Versione e aggiornamento»; solo l'ultima
+    finestra aspetta (con altre aperte quella che si chiude esce subito).
   - *Sostituzione senza Cestino, la conferma della shell.* Dove il Cestino non c'è (rete, o un file troppo grande
     per lui) la sostituzione di una voce «diversa» mostra la finestra della shell «eliminare definitivamente?», e solo
     lì (una finestra, non nostra). Motivo: è l'unico caso in cui un comando distrugge un file senza rete di sicurezza e
@@ -1572,13 +1585,17 @@ proposto da Claude e scelto da Zyruel tra le ragioni offerte, non scritto con pa
     Maiusc+freccia dopo un clic fuori dalle voci **resta com'è** (l'attivazione non tocca la selezione). *Fatto
     per il clic sinistro* (§7, «Riquadro attivo»); il destro, il centrale e i laterali no (da-sistemare.md, «Da decidere»).
   - *Esc su un file premuto, dopo una ricarica della cartella,* ritrova la voce per nome e rimette il cursore (§7,
-    «Rettangolo»: oggi lo dice solo «se la cartella non è stata ricaricata»). Motivo: un comportamento solo.
+    «Rettangolo»). Motivo: un comportamento solo. `listReload` ritrova il cursore di prima come la voce premuta.
   - *`confirmKey` ignora i modificatori da soli* (`keyIsModifier`): Maiusc, Ctrl, Alt e Win non annullano più
     «Elimina?». Motivo: nessuno vuole annullare con Maiusc. Si scrive nel DESIGN comune §7, «Conferma sul posto».
   - *`z-f-crash.txt` si scrive in coda,* con data e ora, PID e `ZF_TAG` di ogni crash e un tetto di dimensione. Motivo: la
-    notte di prova cerca i crash.
-  - *«Collega a…» non si consuma col clic sulla fila delle schede,* solo sul contenuto del riquadro. Motivo: il risultato
-    di oggi (due avvisi e niente collegamento) non serve a nessuno.
+    notte di prova cerca i crash. Tetto di 64 KB (`kCrashMax`), oltre il file riparte da capo; la
+    versione è `ZF_TAG` + `ZF_VERSION`.
+  - *«Collega a…» non si consuma col clic sulla fila delle schede,* solo sul contenuto del riquadro.
+    Motivo: due avvisi e niente collegamento non servono a nessuno. Il clic sul titolo di una scheda
+    di un riquadro non attivo attiva il riquadro e collega, senza cambiare scheda, un avviso solo
+    (primo clic solo attivazione). Non è alla lettera «non si consuma»: quel clic sceglie, come il
+    contenuto; la lettera è in da-sistemare.md, «Da decidere».
   - *I gruppi per Stato seguono l'ordine dell'ordinamento* (`cmpRank`: Diversi, Solo qui, Non verificate, Uguali, In
     calcolo). Motivo: due ordini sorprendono. *Fatto*, anche nel menu del filtro di Stato.
 - **Si tiene così** (motivo: scelte misurate o a basso rischio, per quelle del blocco A; quello scritto accanto per le altre).

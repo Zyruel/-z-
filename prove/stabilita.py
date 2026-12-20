@@ -348,16 +348,21 @@ def stato_crash():
 
 
 def controlla_crash():
-    """z-f-crash.txt si riapre con CREATE_ALWAYS (app/z-f/main.cpp, crashFilter): ogni crash cancella quello di prima e
-    il file non ha data né PID, quindi appena cambia se ne tiene una copia con l'ora"""
+    """z-f-crash.txt si scrive in coda (app/z-f/main.cpp, crashFilter: OPEN_ALWAYS, ogni voce con data e ora, PID e versione,
+    tetto kCrashMax oltre il quale riparte da capo): appena cresce se ne tiene una copia delle voci nuove con l'ora; se è
+    più corto di prima è ripartito, e le voci nuove sono tutte quelle che ci sono"""
     s = stato_crash()
     if s != S.crash_prima:
         copia = os.path.join(S.cartella_uscita, "crash-%s.txt" % datetime.datetime.now().strftime("%H%M%S"))
         testo_crash = ""
         try:
-            shutil.copy2(CRASH, copia)
-            with open(copia, encoding="utf-8", errors="replace") as f:
-                testo_crash = " ".join(f.read().split())
+            da = S.crash_prima[0] if S.crash_prima and s and s[0] >= S.crash_prima[0] else 0
+            with open(CRASH, "rb") as f:
+                f.seek(da)
+                nuove = f.read().decode("utf-8", errors="replace")
+            with open(copia, "a", encoding="utf-8", newline="") as f:  # "a": due crash nello stesso secondo, due voci nella stessa copia
+                f.write(nuove)
+            testo_crash = " ".join(nuove.split())
         except OSError:
             pass
         ev("build\\z-f-crash.txt è cambiato (%s → %s): %s" % (S.crash_prima, s, testo_crash), True)

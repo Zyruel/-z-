@@ -121,6 +121,18 @@ meglio o in modo diverso) e **Correzioni** (errori sistemati). Una parte senza v
   clic sia letto); ora attiva il riquadro e basta, ovunque cada (voce, segno di ordine o filtro, titolo di
   gruppo, intestazione, barra di scorrimento). Il secondo clic agisce; un doppio clic apre la voce del primo clic.
   Il destro, il centrale e i tasti laterali non cambiano.
+- **«Collega a…» con più di due riquadri collega anche con il clic sul titolo di una scheda:** il clic su una
+  scheda del riquadro da collegare cambiava la scheda, e la scheda nuova scioglieva il collegamento appena fatto
+  (due avvisi e niente collegamento); ora quel primo clic attiva il riquadro e collega, senza cambiare scheda.
+- **Chiudere l'ultima finestra durante l'aggiornamento non lascia un [z]f che non parte più:** se il consenso
+  di amministratore di Windows per lo scambio dell'exe è aperto o lo scambio sta lavorando, la finestra sparisce e
+  il processo esce a scambio finito (riuscito, rifiutato o fallito), come per un'operazione sui file; con altre
+  finestre aperte quella che si chiude esce subito.
+- **Esc su un file premuto rimette il cursore anche dopo una ricarica della cartella:** se mentre il tasto è
+  premuto arriva un file da fuori (o la cartella si rilegge), Esc ritrova la voce di prima per nome e vi rimette
+  il cursore; prima restava sulla voce premuta.
+- **`z-f-crash.txt` tiene tutti i crash, non solo l'ultimo:** ogni voce in coda con data e ora, PID e versione
+  (come il tag della Release, per esempio `z-f-v1.0.0-beta.15`); il file non supera 64 KB (oltre riparte da capo) e la voce si compone senza allocare.
 - **I gruppi per Stato seguono l'ordine dell'ordinamento per Stato:** Diversi, Solo qui, Non verificate, Uguali,
   In calcolo (prima «In calcolo» stava in testa e «Uguali» prima di «Non verificate»), anche nel menu del filtro.
 - **L'aggiornamento si installa anche con [z]f in una cartella protetta (Program Files):** prima il

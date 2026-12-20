@@ -873,6 +873,17 @@ static void dragDeferSet(int entry, uint64_t list) {
     DD.deferList = list;
 }
 
+// Il cursore di prima della pressione, per Esc: lo stesso trattamento (listReload lo ritrova per nome come il cursore
+// e il clic rimandato). Senza, la ricarica cambia Listing::id e dragCursorRestore non lo rimette (DESIGN §7, «Rettangolo»)
+static int dragCurBeforeEntry(const Listing* l) {
+    return l && DD.curBefore >= 0 && DD.curBeforeList == l->id ? DD.curBefore : -1;
+}
+
+static void dragCurBeforeSet(int entry, uint64_t list) {
+    DD.curBefore = entry; // -1: sparita (eliminata da fuori), Esc non ha dove rimetterlo
+    DD.curBeforeList = list;
+}
+
 // Movimento col tasto premuto: oltre la soglia di Windows parte il trascinamento
 static bool dragCheck(int x, int y, WPARAM wp) {
     if (!DD.armed) return false;
@@ -890,8 +901,8 @@ static bool dragCheck(int x, int y, WPARAM wp) {
 }
 
 // Esc con un file premuto (anche durante l'estrazione da uno zip, che il tasto premuto aspetta): il
-// cursore torna dov'era prima della pressione, se la cartella non è stata ricaricata e quella voce è ancora
-// in vista (DESIGN §7, «Rettangolo»; una ricarica cambia Listing::id e il cursore resta dov'è)
+// cursore torna dov'era prima della pressione, se quella voce è ancora in vista, anche dopo una ricarica
+// della cartella (listReload la ritrova per nome: dragCurBeforeEntry; DESIGN §7, «Rettangolo»)
 static void dragCursorRestore() {
     if (DD.curBefore >= 0 && !dragPaneGone()) {
         PaneScope ps(DD.preview ? pvPane() : nullptr);

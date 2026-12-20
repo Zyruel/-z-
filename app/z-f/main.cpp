@@ -3,24 +3,65 @@
 typedef UINT(WINAPI* PFN_GetDpiForWindow)(HWND);
 static PFN_GetDpiForWindow pGetDpiForWindow;
 
-// In caso di crash: codice e indirizzo (relativo al modulo) in z-f-crash.txt accanto all'exe
+// In caso di crash: data e ora, PID, versione, codice e indirizzo (relativo al modulo) in z-f-crash.txt accanto
+// all'exe, in coda (un crash dopo l'altro: la notte di prova ne cerca, DESIGN §10). Il file non supera
+// kCrashMax: oltre, riparte da capo (il più vecchio non serve a chi cerca l'ultimo). Il filtro gira con il
+// processo nello stato che si è rotto: niente di nostro che alloca (né new né malloc né std::string), solo la pila
+// e chiamate di Windows. La voce si compone in crashText, provata con l'heap del processo bloccato
+// (prove\crash-prova.cpp); l'apertura del file (CreateFileW) prende dall'heap il percorso in forma NT, come
+// ogni programma che scrive un file: non si evita con le chiamate documentate
+static const DWORD kCrashMax = 64 * 1024;
+static int crashText(const EXCEPTION_POINTERS* ep, char* buf, int size, wchar_t* modW /* MAX_PATH, di lavoro */) {
+    HMODULE mod = nullptr;
+    void* addr = ep->ExceptionRecord->ExceptionAddress;
+    GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                       (LPCWSTR)addr, &mod);
+    // Il nome del modulo (senza cartella, al più 60 caratteri) in UTF-8 con WideCharToMultiByte: GetModuleFileNameA
+    // converte con un buffer preso dall'heap. La pila è poca (con una pila esaurita il filtro gira sull'ultima pagina)
+    char modName[3 * 60 + 1] = "?";
+    if (mod && GetModuleFileNameW(mod, modW, MAX_PATH)) {
+        const wchar_t* base = modW;
+        for (const wchar_t* c = modW; *c; c++) if (*c == L'\\') base = c + 1;
+        int n = WideCharToMultiByte(CP_UTF8, 0, base, (int)wcsnlen(base, 60), modName, (int)sizeof(modName) - 1, nullptr, nullptr);
+        modName[n > 0 ? n : 0] = 0;
+        if (n <= 0) { modName[0] = '?'; modName[1] = 0; }
+    }
+    // La versione col prefisso del tag (ZF_TAG + ZF_VERSION), in ASCII: sono letterali stretti
+    static const wchar_t kTagVer[] = ZF_TAG ZF_VERSION
+#ifdef ZF_DEV
+        L" (prova)"
+#endif
+        ;
+    char ver[sizeof(kTagVer) / sizeof(wchar_t)];
+    for (size_t i = 0; i < sizeof(ver); i++) ver[i] = (char)kTagVer[i];
+    SYSTEMTIME t;
+    GetLocalTime(&t);
+    int len = _snprintf(buf, (size_t)size - 1,
+                        "[%04d-%02d-%02d %02d:%02d:%02d] PID %lu %s\r\neccezione 0x%08lX a %p\r\nmodulo %s + 0x%llX\r\n\r\n",
+                        t.wYear, t.wMonth, t.wDay, t.wHour, t.wMinute, t.wSecond,
+                        (unsigned long)GetCurrentProcessId(), ver,
+                        (unsigned long)ep->ExceptionRecord->ExceptionCode, addr, modName,
+                        (unsigned long long)((uint8_t*)addr - (uint8_t*)mod));
+    return len < 0 ? size - 1 : len; // il nome del modulo non c'è tutto: la riga si taglia, il resto c'è
+}
+
 static LONG WINAPI crashFilter(EXCEPTION_POINTERS* ep) {
     wchar_t path[MAX_PATH];
     DWORD n = GetModuleFileNameW(nullptr, path, MAX_PATH);
     while (n && path[n - 1] != L'\\') n--;
     wcscpy(path + n, L"z-f-crash.txt");
-    HANDLE f = CreateFileW(path, GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, 0, nullptr);
+    // Condiviso in lettura e scrittura: due processi che cedono insieme, o la prova che lo legge, non si bloccano
+    HANDLE f = CreateFileW(path, GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_ALWAYS, 0, nullptr);
     if (f != INVALID_HANDLE_VALUE) {
+        DWORD size = GetFileSize(f, nullptr);
+        if (size == INVALID_FILE_SIZE || size >= kCrashMax) { // oltre il tetto (o illeggibile): da capo
+            SetFilePointer(f, 0, nullptr, FILE_BEGIN);
+            SetEndOfFile(f);
+        } else {
+            SetFilePointer(f, 0, nullptr, FILE_END);
+        }
         char buf[512];
-        HMODULE mod = nullptr;
-        void* addr = ep->ExceptionRecord->ExceptionAddress;
-        GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
-                           (LPCWSTR)addr, &mod);
-        char modName[MAX_PATH] = "?";
-        if (mod) GetModuleFileNameA(mod, modName, MAX_PATH);
-        int len = _snprintf(buf, 511, "eccezione 0x%08lX a %p\r\nmodulo %s + 0x%llX\r\n",
-                            (unsigned long)ep->ExceptionRecord->ExceptionCode, addr, modName,
-                            (unsigned long long)((uint8_t*)addr - (uint8_t*)mod));
+        int len = crashText(ep, buf, (int)sizeof(buf), path); // il percorso non serve più: il suo spazio fa da lavoro
         DWORD w;
         WriteFile(f, buf, (DWORD)len, &w, nullptr);
         CloseHandle(f);
@@ -261,6 +302,10 @@ static float g_sysScale = 1;          // scala del sistema, per la misura della 
 // Una finestra comincia a chiudere (WM_DESTROY, una volta): true se è l'ultima del processo, e
 // nessun'altra sta partendo
 static bool winsClosing() { return InterlockedDecrement(&g_winsOpen) == 0; }
+
+// Questa è l'ultima finestra del processo (una nascosta in attesa, closeDeferred, conta come aperta): chiuderla fa uscire
+// il processo, quindi lascia l'exe a metà se lo scambio di un aggiornamento è in corso (fileops.cpp, closeBusy)
+static bool winsLast() { return InterlockedCompareExchange(&g_winsOpen, 0, 0) <= 1; }
 
 // Le finestre chiuse dall'utente che aspettano la fine di un'operazione sui file (closeDeferred): sono
 // ancora in g_winsOpen, ma per schede.txt la sessione è finita con l'ultima che si vedeva

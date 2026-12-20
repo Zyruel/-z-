@@ -36,33 +36,35 @@ trovate nel prompt 157:
   intestazione) no: il primo clic attiva e basta, e la presa serve un secondo clic. DESIGN §7 dice «tranne la presa di
   un bordo». Strade: (a) tenere così, una regola sola per l'intestazione (consiglio); (b) anche la presa di colonna
   vale subito, e §7 lo scrive.
+- [ ] **«Collega a…»: il clic sul titolo di una scheda di un altro riquadro sceglie il riquadro, ma la decisione dice «non
+  si consuma»** (158). La decisione del 20/12 (DESIGN §10): «non si consuma col clic sulla fila delle schede, solo sul
+  contenuto». Dal 157 il primo clic su un riquadro non attivo è sola attivazione, e `paneActivate` → `pairPicked` collega:
+  il difetto che la decisione voleva togliere (il clic cambiava scheda e il collegamento si scioglieva, due avvisi e niente
+  collegamento) non c'è più, ma il clic sulla fila delle schede ora collega, un avviso solo (provato prima e dopo con
+  `prove\correzioni-messaggi-prova.py collega-schede`). Strade: (a) tenere così, una regola sola: il primo clic su un riquadro
+  non attivo, ovunque cada, sceglie (consiglio; non c'è altro da fare nel codice); (b) alla lettera: il clic sulla fila
+  delle schede attiva il riquadro ma non sceglie, e la scelta resta in attesa nel riquadro di partenza (che non è più
+  l'attivo: il prossimo clic sul suo contenuto la annulla), un caso in più da spiegare.
 
 ## Da correggere
 
 I motivi qui sotto sono stati proposti da Claude e scelti da Zyruel tra le ragioni offerte, non scritti con parole sue. Il
-lavoro del motore è nel prompt 156 (`dev-core`), quello di [z]f nel 157 (`dev-zf`).
+lavoro del motore è nel prompt 156 (`dev-core`), quello di [z]f nel 157 e nel 158 (`dev-zf`).
 
-- [ ] **Chiudere l'ultima finestra durante lo scambio dell'exe: aspettarlo** (controllo del 141; deciso da Zyruel il
-  20/12/2026, motivo: «il danno è un programma che non parte più, e il costo è un controllo all'uscita»). Oggi
-  `updSwapRun` (`core/update.cpp`) gira su un thread e `closeDeferred` (`fileops.cpp`) guarda solo `UH` e il menu della
-  shell, non `U.running`: se il processo esce tra lo spostamento di `z-f.exe` e la copia, l'exe manca. Il motore dà
-  una domanda «lo scambio è in corso?» (156), `closeDeferred` la usa come per le operazioni sui file (157).
 - [ ] **`nome.z-nuovo` resta se il processo muore tra la copia accanto e il cambio di nome** (resto della voce sulla
   sostituzione senza Cestino, prompt 147 e 157). `runSync` (`fileops.cpp`) copia la nuova accanto alla vecchia con
   `syncTempName`; se [z]f finisce (crash, spegnimento) prima del `MoveFileExW`, il temporaneo resta nella cartella e
   nessuno lo ripulisce (compare come «solo qui» nel confronto). Da fare: toglierlo all'apertura della cartella, o
   scriverlo come limite.
-- [ ] **Esc su un file premuto, dopo una ricarica della cartella: ritrovare la voce per nome** (controllo del 152; deciso
-  da Zyruel il 20/12/2026, motivo: «un comportamento solo»). `dragCursorTo` (`drag.cpp`) ricorda la voce per
-  `Listing::id`, che una ricarica cambia: ricordare il nome e ritrovarlo, come `listReload` (`curEntry`) e il clic
-  rimandato (`DD.deferEntry`). Poi il DESIGN §7, «Rettangolo», non dice più «se la cartella non è stata ricaricata».
-- [ ] **`z-f-crash.txt`: scrivere in coda con data, ora, PID e versione** (prompt 140; deciso da Zyruel il 20/12/2026,
-  motivo: «la notte di prova cerca i crash»). `crashFilter` (`app/z-f/main.cpp`) usa `OPEN_ALWAYS` e scrive in fondo, con un
-  tetto di dimensione; `prove\stabilita.py` (che ne tiene una copia ogni volta che cambia) si adegua.
-- [ ] **«Collega a…» con più di due riquadri: la scelta non si consuma col clic sulla fila delle schede** (controllo del
-  144; deciso da Zyruel il 20/12/2026, motivo: «il risultato attuale non serve»). `pairPicked` (`pair.cpp`, chiamata da
-  `paneActivate`): un clic sul titolo di una scheda cambia scheda e non collega; solo il contenuto del riquadro sì.
-
+- [ ] **Due finestre nascoste in attesa dello scambio dell'exe si richiudono insieme, e il consenso può perdere la sua
+  finestra** (controllo del 158; `fileops.cpp`, `closeBusy`, `winsLast`). (a) Con due finestre, la visibile chiusa
+  esce subito (non è l'ultima) mentre la nascosta in attesa aspetta lo scambio; se questo finisce proprio mentre
+  la prima si distrugge, `g_winsOpen` può non essere ancora sceso e nessuna delle due chiude il processo, oppure
+  tutte e due escono a scambio ancora in corso: la finestra stretta tra `winsLast()` e `updSwapRunning()` non è
+  atomica. (b) La finestra proprietaria del consenso di Windows (`updAdminStart`, `j->owner = UI.hwnd`) può essere
+  chiusa subito se non è l'ultima: il consenso resta senza proprietario, ma Windows lo mostra lo stesso (non
+  provato col consenso vero). Da fare, se serve: contare le finestre e lo scambio sotto lo stesso lock, o far
+  aspettare lo scambio alla finestra proprietaria.
 - [ ] **Un esito ricordato può rientrare in `g_cmpV` dopo `cmpVerdictsClear`** (revisione del 155, nit; `comparefs.cpp`,
   `cmpVerdictPut`). Il confronto si spegne (`cmpOff`: nuova generazione) mentre un thread di `cmpDeepRun` o `cmpParallel`
   sta ancora leggendo: un file finito dopo lo svuotamento mette il suo esito, e a confronto spento restano al più quelli
